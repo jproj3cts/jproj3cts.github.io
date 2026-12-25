@@ -1,6 +1,8 @@
 import { STD_PLANES, TOOL_FEATURES, appliedCount, fieldValue, normDoc, partLook, prepareDoc } from '../core/doc.js';
+import { fillFlat, loopsOf } from '../core/flat.js';
 import { WELD, arcSweep, carryPt, distToEnt, entCross, regionAt, regionsOf, silhouetteOf, weldEnts } from '../core/sketch-tools.js';
 import { curveIsClosed, curvePts, entKeys, hpt, inside, solveSketch } from '../core/sketch.js';
+import { stepNamed } from '../core/stepnames.js';
 import { extMinor, threadLabel, threadOf } from '../core/threads.js';
 
 /* ==========================================================================
@@ -75,6 +77,8 @@ export function makeKernel(oc) {
   }
   const props = (s, kind) => { const g = T(new oc.GProp_GProps()); if (kind === 'v') oc.BRepGProp.VolumeProperties(s, g, false, false, false); else if (kind === 'a') oc.BRepGProp.SurfaceProperties(s, g, false, false); else oc.BRepGProp.LinearProperties(s, g, false, false); return { m: g.Mass(), c: xyz(T(g.CentreOfMass())) }; };
   const bbox = s => { const b = T(new oc.Bnd_Box()); oc.BRepBndLib.Add(s, b, false); if (b.IsVoid()) return null; return [xyz(T(b.CornerMin())), xyz(T(b.CornerMax()))]; };
+  /* the box a shape just fits, its curves taken as they are (bbox allows for a curve's control points, which may lie off it) */
+  const tightBox = s => { try { const b = T(new oc.Bnd_Box()); oc.BRepBndLib.AddOptimal(s, b, false, false); if (!b.IsVoid()) return [xyz(T(b.CornerMin())), xyz(T(b.CornerMax()))]; } catch (err) { /* the looser one */ } return bbox(s); };
   const distance = (a, b) => { const d = T(new oc.BRepExtrema_DistShapeShape(a, b)); if (!d.IsDone()) return { d: Infinity }; return { d: d.Value(), p: xyz(T(d.PointOnShape1(1))), q: xyz(T(d.PointOnShape2(1))) }; };
   const vertexAt = p => T(new oc.BRepBuilderAPI_MakeVertex(pnt(p))).Vertex();
   const compound = shapes => { const c = new oc.TopoDS_Compound(), b = T(new oc.TopoDS_Builder()); b.MakeCompound(c); for (const s of shapes) b.Add(c, s); return c; };
@@ -147,7 +151,7 @@ export function makeKernel(oc) {
     const b = S.parts.find(p => p.id === pick.part);
     if (!b) throw new Error('that part is not there');
     if (pick.kind === 'part') return { kind: 'part', part: b.id };
-    if (pick.kind === 'face') { const i = pick.index; if (!b.faces[i]) throw new Error('no such face'); return { kind: 'face', part: b.id, names: b.names[i].slice(0, 4), pt: centreOf(b, i).map(r6), type: surfType(b.faces[i]) }; }
+    if (pick.kind === 'face') { const i = pick.index; if (!b.faces[i]) throw new Error('no such face'); const type = surfType(b.faces[i]); return Object.assign({ kind: 'face', part: b.id, names: b.names[i].slice(0, 4), pt: centreOf(b, i).map(r6), type }, type === 'plane' ? { out: true } : {}); }
     if (pick.kind === 'edge') {
       const j = pick.index; edgesOf(b);
       if (!b.edges[j]) throw new Error('no such edge');
@@ -194,6 +198,14 @@ export function makeKernel(oc) {
     if (best && bd < 1e-4) return best;
     throw new Error('a chosen edge is no longer there');
   }
+  /* a face or an edge not found because the feature that makes it comes further down the list (after: the features there)
+     is said to be so */
+  function madeLater(after, rep, f) {
+    const m = rep && rep.ok === false && /^a chosen (edge|face) is no longer there$/.exec(rep.error || '');
+    if (!m) return rep;
+    const ids = new Set(JSON.stringify(f).match(/[A-Za-z0-9]+/g)), g = after.find(x => x.id !== f.id && ids.has(x.id));
+    return g ? Object.assign({}, rep, { error: '“' + g.name + '”, which makes a chosen ' + m[1] + ', comes after it in the list: move it back below “' + g.name + '”' }) : rep;
+  }
   const vertsOf = b => (b.verts || (b.verts = subShapes(b.shape, TA.TopAbs_VERTEX)));
   /* the faces that meet at each vertex of a body (made once asked) */
   function vertFaces(b) {
@@ -219,13 +231,16 @@ export function makeKernel(oc) {
     return t === G.GeomAbs_Plane ? 'plane' : t === G.GeomAbs_Cylinder ? 'cylinder' : t === G.GeomAbs_Cone ? 'cone' : t === G.GeomAbs_Sphere ? 'sphere' : t === G.GeomAbs_Torus ? 'torus' : 'surface';
   }
   function curveType(e) { const c = T(new oc.BRepAdaptor_Curve(e)), t = c.GetType(), G = oc.GeomAbs_CurveType; return t === G.GeomAbs_Line ? 'line' : t === G.GeomAbs_Circle ? 'circle' : 'curve'; }
-  /* a planar face's frame, its normal out of the material */
-  function faceFrame(f) {
+  /* a planar face's frame. out: its normal out of the material, as every reference made now asks (refOf). Without it, as
+     references from before: the plane's own way, which on a face whose plane is written left-handed (most chamfers, a
+     mirrored part's faces) looks into the part; what was made on one stays the way it went */
+  function faceFrame(f, out) {
     const s = T(new oc.BRepAdaptor_Surface(f, true));
     if (s.GetType() !== oc.GeomAbs_SurfaceType.GeomAbs_Plane) throw new Error('the face is not flat');
     const ax = T(T(s.Plane()).Position());
     let n = xyz(T(ax.Direction()));
     if (f.Orientation() === oc.TopAbs_Orientation.TopAbs_REVERSED) n = v3.mul(n, -1);
+    if (out) n = faceNormalMid(f);
     return frameOfNormal(xyz(T(ax.Location())), n);
   }
   function lineOfEdge(e) {
@@ -235,12 +250,17 @@ export function makeKernel(oc) {
     throw new Error('the edge is neither straight nor round');
   }
   /* ---------- planes ---------- */
+  /* the document being made; is a feature no longer in it; and one that is there and suppressed, by its name ('' if it is not) */
+  let docNow = null;
+  const featNow = id => (docNow ? docNow.features.find(f => f.id === id) : null);
+  const gone = id => !!docNow && !featNow(id);
+  const suppName = id => { const f = featNow(id); return f && f.suppressed ? '“' + f.name + '” is suppressed: unsuppress it, or choose another' : ''; };
   function planeFrame(S, ref) {
     if (!ref) throw new Error('no plane chosen');
     if (ref.std) return STD_PLANES[ref.std];
-    if (ref.feature) { const F = S.frames[ref.feature]; if (!F) throw new Error('its plane is not there (it failed, or is after the rollback bar)'); return F; }
+    if (ref.feature) { const F = S.frames[ref.feature]; if (!F) throw new Error(gone(ref.feature) ? 'its plane was deleted: choose another' : suppName(ref.feature) ? 'its plane ' + suppName(ref.feature) : 'its plane is not there (it failed, or is after the rollback bar)'); return F; }
     const { b, i } = findFace(S, ref);
-    return faceFrame(b.faces[i]);
+    return faceFrame(b.faces[i], ref.out === true);
   }
   /* ---------- sketches: their shapes as edges, and their regions as faces ---------- */
   /* a smooth curve through points of the sketch's plane (an ellipse's or a spline's, taken finely along it): one
@@ -412,7 +432,7 @@ export function makeKernel(oc) {
   }
   function sketchOf(S, id) {
     const sk = S.sketches[id];
-    if (!sk) throw new Error(id ? 'its sketch is not there (it failed, or is after the rollback bar)' : 'no sketch chosen');
+    if (!sk) throw new Error(!id ? 'no sketch chosen' : gone(id) ? 'its sketch was deleted: choose another' : suppName(id) ? 'its sketch ' + suppName(id) : 'its sketch is not there (it failed, or is after the rollback bar)');
     return sk;
   }
   function pickRegions(sk0, pts, split) {
@@ -509,6 +529,25 @@ export function makeKernel(oc) {
     const shape = op.Shape(), c = carried(op, ins, shape, fid);
     return mkBody(target.id, shape, c.faces, c.names);
   }
+  /* what a feature adds or takes away, checked: with no solid in it there is nothing to add or cut. (An intersect with
+     nothing keeps nothing of the parts, as it always has: it is warned of, by keptNone, and a saved part stays as it was) */
+  function hasSolid(tool, why, op) { if (op !== 'intersect' && !solidsOf(tool.shape).length) throw new Error(why); return tool; }
+  const keptNone = (tool, op) => (op === 'intersect' && !solidsOf(tool.shape).length ? { warn: 'It makes nothing, so an intersect keeps nothing of the parts' } : {});
+  /* and of a feature that adds nothing to the parts it is for, or takes nothing from them: warned of, the parts left as they
+     are. was, now: the parts before and after it; turn: what sends it the other way ('depth' or 'flip'), if anything does */
+  const volOf = b => (b.vol === undefined ? (b.vol = props(b.shape, 'v').m) : b.vol);
+  function didNothing(was, now, tool, f, made, turn) {
+    if (!(f.op === 'add' || f.op === 'remove') || made.length || was.length !== now.length) return {};
+    const all = L => L.reduce((s, b) => s + volOf(b), 0), v0 = all(was);
+    if (Math.abs(all(now) - v0) > Math.max(1e-6 * Math.abs(volOf(tool)), 1e-9 * v0)) return {};
+    return { warn: (f.op === 'add' ? 'It adds nothing: all of it is inside the part already' : 'It removes nothing: there is nothing of the part where it cuts')
+      + (turn ? '. It may be going the wrong way: try ' + (turn === 'depth' ? 'a depth below 0' : 'Opposite direction') : '. It may be in the wrong place, or going the wrong way') };
+  }
+  /* and of one that leaves nothing at all of a part it cuts or intersects: warned of, by the part's name (lost: the ids) */
+  function leftNone(was, now, lost) {
+    const names = was.map((p, i) => [p.id, partLook(docNow, p.id, i).name]).filter(([id]) => lost.includes(id) && !now.some(p => p.id === id)).map(x => x[1]);
+    return names.length ? { warn: 'It leaves nothing of ' + (names.length > 3 ? names.length + ' parts' : names.join(names.length > 2 ? ', ' : ' and ')) } : {};
+  }
   const touches = (a, b) => distance(a.shape, b.shape).d < 1e-6;
   /* a tool body applied to the parts: new parts, added to them, cut from them, or kept where it meets them */
   function applyTool(S, fid, tool, op, targets) {
@@ -517,7 +556,7 @@ export function makeKernel(oc) {
     if (op === 'new' || (op === 'add' && !pick().length)) {
       const bs = splitBody(tool, k => (k ? fid + '.' + k : fid));
       for (const b of bs) { let id = b.id; while (parts.some(p => p.id === id)) id += "'"; b.id = id; parts.push(b); made.push(id); }
-      return { parts, made };
+      return { parts, made, lost: [] };
     }
     const tg = pick();
     if (!tg.length) throw new Error('there are no parts here to ' + (op === 'remove' ? 'cut' : 'intersect'));
@@ -529,21 +568,41 @@ export function makeKernel(oc) {
       const at = parts.indexOf(tg[0]);
       const rest = parts.filter(p => !tg.includes(p));
       rest.splice(Math.min(at, rest.length), 0, ...bs);
-      return { parts: rest, made: [] };
+      return { parts: rest, made: [], lost: [] };
     }
-    const out = [];
+    const out = [], lost = [];
     for (const p of parts) {
       if (!tg.includes(p)) { out.push(p); continue; }
-      const r = cutBody(p, tool, fid, op === 'intersect' ? 'common' : 'cut');
-      out.push(...splitBody(r, k => (k ? p.id + '.' + fid + '.' + k : p.id)));
+      const bs = splitBody(cutBody(p, tool, fid, op === 'intersect' ? 'common' : 'cut'), k => (k ? p.id + '.' + fid + '.' + k : p.id));
+      if (!bs.length) lost.push(p.id);
+      out.push(...bs);
     }
-    return { parts: out, made: [] };
+    return { parts: out, made: [], lost };
   }
   const nextState = S => ({ parts: S.parts.slice(), frames: Object.assign({}, S.frames), tools: Object.assign({}, S.tools), sketches: Object.assign({}, S.sketches), threads: Object.assign({}, S.threads) });
 
   /* a sketch's shapes that came from edges of the model (src: the edge's ref) follow those edges: each is found
      again in the model as it is now and flattened onto the sketch's plane; if any has moved, the sketch is solved
      again, so what was drawn on it or dimensioned from it moves with it. True if the sketch changed. */
+  /* the edges and corners of the model a sketch was measured from that have come loose: brought in (as construction)
+     without the faces' names that say which they are, in a file from before that was put right, and no longer where
+     the model has one. They are left as they are, so what was saved does not change; what to say of them, or '' */
+  function looseRefs(S, f, F) {
+    let left = f.ents.filter(e => e.ref && e.k && !e.src && ['point', 'line', 'circle', 'arc'].includes(e.t));
+    if (!left.length) return '';
+    const at = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 1e-4;
+    for (const b of S.parts) {
+      if (left.some(e => e.t === 'point')) { const qs = vertsOf(b).map(v => toPlane(F, xyz(T(oc.BRep_Tool.Pnt(v))))); left = left.filter(e => e.t !== 'point' || !qs.some(q => at(q, e.c))); }
+      for (const ed of edgesOf(b)) {
+        if (!left.some(e => e.t !== 'point')) break;
+        const sh = edgeShapes(ed, F), g = sh.length === 1 ? sh[0] : null;
+        if (g) left = left.filter(e => !(e.t === 'line' ? g.t === 'line' && ((at(e.a, g.a) && at(e.b, g.b)) || (at(e.a, g.b) && at(e.b, g.a))) : g.t === e.t && at(e.c, g.c) && Math.abs(e.r - g.r) < 1e-4));
+      }
+    }
+    if (!left.length) return '';
+    const ids = new Set(left.map(e => e.id)), from = f.dims.filter(d => d.r.length > 1 && d.r.some(r => ids.has(r.e))).map(d => +d.v.toFixed(3) + (d.t === 'ang' ? '°' : ' mm')).slice(0, 4), one = left.length === 1, what = left.every(e => e.t === 'point') ? 'corner' : 'edge';
+    return (one ? 'an ' + what + ' of the model' : left.length + ' ' + what + 's of the model') .replace('an corner', 'a corner') + ' brought into this sketch' + (from.length ? ' (' + (one ? 'the one ' : 'those ') + from.join(', ') + (from.length > 1 ? ' are' : ' is') + ' measured from)' : ' (dashed)') + (one ? ' no longer follows it. To mend it, open the sketch, delete that ' + what : ' no longer follow it. To mend it, open the sketch, delete those ' + what + 's') + ' and dimension from the model’s ' + what + ' again';
+  }
   /* where an edge goes through a plane: points of the plane (an edge that lies in it, or misses it: none) */
   function pierceOf(edge, F) {
     const c = T(new oc.BRepAdaptor_Curve(edge)), t0 = c.FirstParameter(), t1 = c.LastParameter(), N = 96, out = [];
@@ -567,7 +626,7 @@ export function makeKernel(oc) {
     for (const e of f.ents) {
       if (!e.ref || !e.src || e.src.kind !== 'silh') continue;
       const key = e.src.names.join('|') + '@' + e.src.pt.join(',');
-      if (!sils.has(key)) { let got = []; try { const hit = findFace(S, { kind: 'face', part: e.src.part, names: e.src.names, pt: e.src.pt }); if (hit) got = silhouetteOf(meshBody(hit.b, hit.b.id), hit.i, F); } catch (err) { got = []; } sils.set(key, got.map(g => ({ g, used: false }))); }
+      if (!sils.has(key)) { let got = []; try { const hit = findFace(S, { kind: 'face', part: e.src.part, names: e.src.names, pt: e.src.pt }); if (hit) got = silhouetteOf(coarseMesh(hit.b), hit.i, F); } catch (err) { got = []; } sils.set(key, got.map(g => ({ g, used: false }))); }
       let best = null, bd = Infinity; const m0 = mid(e);
       for (const c of sils.get(key)) { if (c.used || c.g.t !== e.t || (e.t === 'spline' && (c.g.pts.length !== e.pts.length || !!c.g.closed !== !!e.closed))) continue; const m1 = mid(c.g), d = Math.hypot(m1[0] - m0[0], m1[1] - m0[1]); if (d < bd) { bd = d; best = c; } }
       if (!best) continue;
@@ -602,12 +661,15 @@ export function makeKernel(oc) {
         moved = true; continue;
       }
       let g;
-      try { const hit = findEdge(S, e.src, true), sh = edgeShapes(hit.b.edges[hit.j], F); if (sh.length !== 1 || sh[0].t !== e.t) continue; g = sh[0]; } catch (err) { continue; }
+      try { const hit = findEdge(S, e.src, true), sh = edgeShapes(hit.b.edges[hit.j], F, e.src.round); if (sh.length !== 1 || sh[0].t !== e.t) continue; g = sh[0]; } catch (err) { continue; }
       if (e.t === 'line') {
         // the same way round as it was drawn
         if (Math.hypot(g.a[0] - e.a[0], g.a[1] - e.a[1]) + Math.hypot(g.b[0] - e.b[0], g.b[1] - e.b[1]) > Math.hypot(g.b[0] - e.a[0], g.b[1] - e.a[1]) + Math.hypot(g.a[0] - e.b[0], g.a[1] - e.b[1])) [g.a, g.b] = [g.b, g.a];
         if (!far(g.a, e.a) && !far(g.b, e.b)) continue;
         e.a = g.a; e.b = g.b;
+      } else if (e.t === 'ellipse') {
+        if (!far(g.c, e.c) && ['rx', 'ry', 'rot', 'u0', 'u1'].every(k => g[k] === e[k] || Math.abs(g[k] - e[k]) < 1e-7)) continue;
+        for (const k of ['c', 'rx', 'ry', 'rot', 'u0', 'u1']) if (g[k] !== undefined) e[k] = g[k]; else delete e[k];
       } else {
         if (!far(g.c, e.c) && Math.abs(g.r - e.r) < 1e-7 && (e.t === 'circle' || (Math.abs(g.a0 - e.a0) < 1e-6 && Math.abs(g.a1 - e.a1) < 1e-6))) continue;
         e.c = g.c; e.r = g.r; if (e.t === 'arc') { e.a0 = g.a0; e.a1 = g.a1; }
@@ -657,7 +719,8 @@ export function makeKernel(oc) {
       let extra = []; try { extra = planeEdges(S, frame); } catch (err) { extra = []; }
       S.sketches[f.id] = { frame, ents: f.ents, was: moved ? was : null, extra };
       S.frames[f.id] = frame;
-      return Object.assign({ frame, regions: regionFaces(S.sketches[f.id]).length, extra }, moved ? { ents: f.ents, cons: f.cons, dims: f.dims, was } : {});
+      let loose = ''; try { loose = looseRefs(S, f, frame); } catch (err) { loose = ''; }
+      return Object.assign({ frame, regions: regionFaces(S.sketches[f.id]).length, extra }, loose ? { warn: loose } : {}, moved ? { ents: f.ents, cons: f.cons, dims: f.dims, was } : {});
     },
     plane(S, f, V) {
       const base = planeFrame(S, f.ref), off = fieldValue(f, 'offset', V, 'len') * (f.flip ? -1 : 1);
@@ -667,7 +730,7 @@ export function makeKernel(oc) {
     extrude(S, f, V) {
       // flat faces of the model pushed as they are, each along its own way out; or a sketch's regions
       const onFaces = !!(f.faces && f.faces.length), frames = new Map();
-      const bases = onFaces ? f.faces.map(ref => { const hit = findFace(S, ref); if (!hit) throw new Error('a face to extrude is not there any more'); const face = hit.b.faces[hit.i]; let F; try { F = faceFrame(face); } catch (err) { throw new Error('only a flat face can be extruded: sketch on a plane for a curved one'); } frames.set(face, F); return face; }) : null;
+      const bases = onFaces ? f.faces.map(ref => { const hit = findFace(S, ref); if (!hit) throw new Error('a face to extrude is not there any more'); const face = hit.b.faces[hit.i]; let F; try { F = faceFrame(face, ref.out === true); } catch (err) { throw new Error('only a flat face can be extruded: sketch on a plane for a curved one'); } frames.set(face, F); return face; }) : null;
       const sk = onFaces ? { frame: frames.get(bases[0]), ents: [] } : sketchOf(S, f.sketch);
       // a depth below 0 goes the other way (as Opposite direction does for the ends that have no depth)
       const L = bigLength(S, sk.frame), dv = f.end === 'through' || f.end === 'upto' ? L : fieldValue(f, 'depth', V, 'len'), d1 = Math.abs(dv);
@@ -696,11 +759,13 @@ export function makeKernel(oc) {
       const faces = onFaces ? bases : f.split ? pickRegions(sk, f.regions, true) : pickRegions(sk, f.op === 'remove' ? withEmptyHoles(S, sk, f.regions, f.targets, piecesOf) : f.regions);
       let tool = fuseAll(piecesOf(faces), f.id, f.id);
       const draft = fieldValue(f, 'draft', V, 'ang');
+      hasSolid(tool, f.end === 'upto' || (f.second && f.end2 === 'upto') ? 'it makes nothing: the sketch is already at the face to extrude up to, or past it. Choose another face, or the opposite direction' : 'it makes nothing', f.op);
       if (Math.abs(draft) > 1e-9) tool = drafted(tool, sk.frame, n0, draft, f.id);
-      S.tools[f.id] = { tool, op: f.op, targets: f.targets };
-      const r = applyTool(S, f.id, tool, f.op, f.targets);
+      // (way: where it starts and the way it goes, for the arrow the page draws; both: to each side of there)
+      S.tools[f.id] = { tool, op: f.op, targets: f.targets, way: { o: props(faces[0], 'a').c, n: frames.has(faces[0]) ? v3.mul(frames.get(faces[0]).n, way) : n0, both: f.end === 'symmetric' || !!f.second, on: f.end === 'through' } };
+      const S0 = S.parts, r = applyTool(S, f.id, tool, f.op, f.targets);
       S.parts = r.parts;
-      return { made: r.made };
+      return Object.assign({ made: r.made }, didNothing(S0, S.parts, tool, f, r.made, f.end === 'symmetric' ? 0 : f.end === 'blind' ? 'depth' : 'flip'), leftNone(S0, S.parts, r.lost), keptNone(tool, f.op));
     },
     revolve(S, f, V) {
       const sk = sketchOf(S, f.sketch), faces = pickRegions(sk, f.regions, f.split);
@@ -724,11 +789,13 @@ export function makeKernel(oc) {
         for (const e of subShapes(base, TA.TopAbs_EDGE)) { const nm = f.id + '.' + (entOfEdge(sk, e, [0, 0, 0]) || 'side'); try { for (const g of listOf(mk.Generated(e))) names.set(hash(g), [g, nm]); } catch (err) { /* an edge on the axis generates nothing */ } }
         return fresh(f.id, shape, fc => { if (first && fc.IsSame(first)) return f.id + '.start'; if (last && fc.IsSame(last)) return f.id + '.end'; const s = names.get(hash(fc)); return s && s[0].IsSame(fc) ? s[1] : null; });
       });
-      const tool = fuseAll(pieces, f.id, f.id);
+      const tool = hasSolid(fuseAll(pieces, f.id, f.id), 'it makes nothing', f.op);
+      // (a shape turned about a line through its middle goes over itself, one half taken from the other)
+      const flat = Math.abs(props(tool.shape, 'v').m) < 1e-6 * props(tool.shape, 'a').m ** 1.5;
       S.tools[f.id] = { tool, op: f.op, targets: f.targets };
-      const r = applyTool(S, f.id, tool, f.op, f.targets);
+      const S0 = S.parts, r = applyTool(S, f.id, tool, f.op, f.targets);
       S.parts = r.parts;
-      return { made: r.made };
+      return Object.assign({ made: r.made }, didNothing(S0, S.parts, tool, f, r.made, f.kind === 'one' ? 'flip' : 0), leftNone(S0, S.parts, r.lost), keptNone(tool, f.op), flat ? { warn: 'It makes no volume: the line it turns about runs through the middle of the shape. Choose a line at its edge or beside it' } : {});
     },
     sweep(S, f) {
       const sk = sketchOf(S, f.sketch), faces = pickRegions(sk, f.regions, f.split), path = sketchOf(S, f.path);
@@ -741,11 +808,11 @@ export function makeKernel(oc) {
         mk.MakeSolid();
         return fresh(f.id, mk.Shape(), (fc, i) => f.id + '.m' + i);
       });
-      const tool = fuseAll(pieces, f.id, f.id);
+      const tool = hasSolid(fuseAll(pieces, f.id, f.id), 'it makes nothing', f.op);
       S.tools[f.id] = { tool, op: f.op, targets: f.targets };
-      const r = applyTool(S, f.id, tool, f.op, f.targets);
+      const S0 = S.parts, r = applyTool(S, f.id, tool, f.op, f.targets);
       S.parts = r.parts;
-      return { made: r.made };
+      return Object.assign({ made: r.made }, didNothing(S0, S.parts, tool, f, r.made), leftNone(S0, S.parts, r.lost), keptNone(tool, f.op));
     },
     loft(S, f) {
       if ((f.sections || []).length < 2) throw new Error('choose two profiles or more');
@@ -754,11 +821,11 @@ export function makeKernel(oc) {
       mk.CheckCompatibility(false);
       mk.Build(prog());
       if (!mk.IsDone()) throw new Error('the profiles could not be lofted');
-      const tool = fresh(f.id, mk.Shape(), (fc, i) => f.id + '.m' + i);
+      const tool = hasSolid(fresh(f.id, mk.Shape(), (fc, i) => f.id + '.m' + i), 'it makes nothing', f.op);
       S.tools[f.id] = { tool, op: f.op, targets: f.targets };
-      const r = applyTool(S, f.id, tool, f.op, f.targets);
+      const S0 = S.parts, r = applyTool(S, f.id, tool, f.op, f.targets);
       S.parts = r.parts;
-      return { made: r.made };
+      return Object.assign({ made: r.made }, didNothing(S0, S.parts, tool, f, r.made), leftNone(S0, S.parts, r.lost), keptNone(tool, f.op));
     },
     fillet(S, f, V) { return edgeOp(S, f, fieldValue(f, 'radius', V, 'len'), 'fillet'); },
     chamfer(S, f, V) { return edgeOp(S, f, fieldValue(f, 'distance', V, 'len'), 'chamfer'); },
@@ -784,7 +851,7 @@ export function makeKernel(oc) {
       if ((f.kind === 'tapped' || f.kind === 'clear') && !thr) throw new Error('choose a thread size');
       const d = f.kind === 'tapped' ? thr.tap : f.kind === 'clear' ? (f.fit === 'close' ? thr.close : thr.normal) : fieldValue(f, 'dia', V, 'len'), r = d / 2;
       if (!(r > 1e-9)) throw new Error('the diameter must be more than 0');
-      const w = v3.mul(sk.frame.n, -1), u = sk.frame.x, L = bigLength(S, sk.frame);
+      const w = v3.mul(sk.frame.n, f.flip ? 1 : -1), u = sk.frame.x, L = bigLength(S, sk.frame);      // (down from the sketch's plane, or up)
       const D = f.end === 'through' ? L : fieldValue(f, 'depth', V, 'len'), z0 = -Math.max(0.5, d * 0.2);
       if (!(D > 1e-9)) throw new Error('the depth must be more than 0');
       // the profile, (radius, depth into the material), from the axis round
@@ -818,7 +885,7 @@ export function makeKernel(oc) {
       });
       const tool = fuseAll(tools, f.id, f.id);
       S.tools[f.id] = { tool, op: 'remove', targets: f.targets };
-      const r2 = applyTool(S, f.id, tool, 'remove', f.targets);
+      const S0 = S.parts, r2 = applyTool(S, f.id, tool, 'remove', f.targets);
       S.parts = r2.parts;
       if (f.kind === 'tapped') {
         const td = f.end === 'through' ? null : fieldValue(f, 'threadDepth', V, 'len');
@@ -827,7 +894,8 @@ export function makeKernel(oc) {
         // (the walls are known by the hole's name and their radius: so a pattern's or a mirror's copies are threaded too)
         S.threads[f.id] = { size: f.size, internal: true, prefix: f.id + '.', r, length: td };
       }
-      return { holes: pts.length };
+      const warn = r2.lost.length ? null : holesWarn(S, f, pts.map(pe => toWorld(sk.frame, pe.c)), w, prof, z0, k => S0.every(p => Math.abs(volOf(cutBody(p, tools[k], f.id, 'common'))) < 1e-6 * Math.abs(volOf(tools[k]))));
+      return Object.assign({ holes: pts.length }, warn ? { warn: warn.words } : {}, warn && warn.away ? { away: true } : {}, leftNone(S0, S.parts, r2.lost));
     },
     /* a cosmetic thread on round faces of the model: inside a hole drilled at the size's tap drill, or outside on a
        shaft at its major diameter */
@@ -860,12 +928,26 @@ export function makeKernel(oc) {
       return { threads: names.length };
     },
     lpattern(S, f, V) {
-      const n = Math.round(fieldValue(f, 'count', V, 'num')), s = fieldValue(f, 'spacing', V, 'len');
-      if (!(n >= 1 && n <= 500)) throw new Error('the instances must be from 1 to 500');
-      let d = f.dirRef ? lineOfEdge(edgeOfRef(S, f.dirRef)).d : { x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] }[f.dir] || [1, 0, 0];
-      if (f.flip) d = v3.mul(d, -1);
-      const trs = []; for (let k = 1; k < n; k++) trs.push(shift(v3.mul(d, s * k)));
-      return patterned(S, f, trs);
+      // a direction's instances, spacing and way (two: '2' for the second one's fields)
+      const along = two => {
+        const n = Math.round(fieldValue(f, 'count' + two, V, 'num')), s = fieldValue(f, 'spacing' + two, V, 'len'), ref = f['dirRef' + two];
+        if (!(n >= 1 && n <= 500)) throw new Error('the ' + (two ? 'second ' : '') + 'instances must be from 1 to 500');
+        let d = ref ? lineOfEdge(edgeOfRef(S, ref)).d : { x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] }[f['dir' + two]] || [1, 0, 0];
+        if (f['flip' + two]) d = v3.mul(d, -1);
+        return { n, at: k => v3.mul(d, s * k) };
+      };
+      const A = along(''), at = [], tags = [];
+      for (let k = 1; k < A.n; k++) { at.push(A.at(k)); tags.push(k); }
+      if (f.two === true) {
+        // the first direction's row, itself included, again at each step of the second: a copy is named by its steps along the
+        // two (1x2), so it keeps its name when either count changes. One that would land on another is left out (two ways
+        // along one line)
+        const B = along('2');
+        if (A.n * B.n > 500) throw new Error('the instances must be 500 or fewer in all: these are ' + A.n * B.n);
+        const taken = [[0, 0, 0], ...at];
+        for (let j = 1; j < B.n; j++) for (let i = 0; i < A.n; i++) { const v = v3.add(A.at(i), B.at(j)); if (taken.some(q => near(q, v) < 1e-6)) continue; taken.push(v); at.push(v); tags.push(i + 'x' + j); }
+      }
+      return patterned(S, f, at.map(shift), tags);
     },
     cpattern(S, f, V) {
       const n = Math.round(fieldValue(f, 'count', V, 'num')), A = fieldValue(f, 'angle', V, 'ang');
@@ -900,15 +982,16 @@ export function makeKernel(oc) {
         return {};
       }
       if (!tl.length) throw new Error('choose the tool parts');
-      const tool = fuseAll(tl, f.id, tl[0].id), out = [];
+      const tool = fuseAll(tl, f.id, tl[0].id), out = [], S0 = S.parts, lost = [];
       for (const p of S.parts) {
         if (tl.includes(p)) { if (f.keep) out.push(p); continue; }
         if (!tg.includes(p)) { out.push(p); continue; }
-        const r = cutBody(p, tool, f.id, f.op === 'intersect' ? 'common' : 'cut');
-        out.push(...splitBody(r, k => (k ? p.id + '.' + f.id + '.' + k : p.id)));
+        const bs = splitBody(cutBody(p, tool, f.id, f.op === 'intersect' ? 'common' : 'cut'), k => (k ? p.id + '.' + f.id + '.' + k : p.id));
+        if (!bs.length) lost.push(p.id);
+        out.push(...bs);
       }
       S.parts = out;
-      return {};
+      return leftNone(S0, out, lost);
     },
     import(S, f) {
       if (!f.data) throw new Error('the file is empty');
@@ -954,6 +1037,46 @@ export function makeKernel(oc) {
     });
     if (!made.length) throw new Error(open ? 'the mesh is not closed, so it has no inside to make a solid of' : 'the mesh has no solids in it');
     return { made, solids: made.length, triangles: tris, open };
+  }
+  /* what to say of holes that did not come out as holes, read from the faces they left, each the hole's whose axis it is
+     round. The drill starts a little above the sketch's plane: where the round face it starts with is left whole in the
+     part, there is material over the hole; and where all that is left of the wall is that little, or nothing, the hole
+     goes away from the part or beside it, or an earlier Hole has drilled there. Points in one spot are one hole, and said
+     to be. { words, away: is no part there for any of them }, or null. all: the points' places; w: the way they go; bare(k): does the hole of point k take nothing away */
+  function holesWarn(S, f, all, w, prof, z0, bare) {
+    const parts = S.parts, at = all.filter((c, i) => !all.slice(0, i).some(q => near(q, c) < 1e-3)), twins = all.length - at.length;
+    const n = at.length, cap = new Float64Array(n), wall = new Float64Array(n), seen = new Uint8Array(n), reach = Math.max(...prof.map(q => q[0])) + 1e-6;
+    for (const b of parts) b.names.forEach((ns, i) => {
+      if (!ns.some(nm => nm.startsWith(f.id + '.'))) return;
+      const p = props(b.faces[i], 'a');
+      let k = -1, bd = reach, hgt = 0;
+      at.forEach((c, j) => { const d = v3.sub(p.c, c), t = v3.dot(d, w), r = v3.len(v3.sub(d, v3.mul(w, t))); if (r < bd) { bd = r; k = j; hgt = t; } });
+      if (k < 0) return;
+      seen[k] = 1;
+      if (Math.abs(hgt - z0) < 1e-6 && surfType(b.faces[i]) === 'plane') cap[k] += p.m; else wall[k] += p.m;
+    });
+    const R0 = prof[1][0], [R1, z1] = prof[2], t = (0 - z0) / (z1 - z0), Rp = R0 + (R1 - R0) * t, over = Math.PI * (R0 + Rp) * Math.hypot(R0 - Rp, z0), shut = Math.PI * R0 * R0 * 0.98;
+    let none = 0, stop = 0, again = 0;
+    const by = new Set();
+    for (let k = 0; k < n; k++) {
+      // (one the same size as the hole before it takes that one's wall for its own: asked of the parts, not of the faces)
+      const g = drilledBy(S, f, at[k], w);
+      if (g && bare(all.indexOf(at[k]))) { again++; by.add(g.name); }
+      else if (!seen[k] || (cap[k] > shut && wall[k] < over * 1.02)) none++;
+      else if (f.end === 'through' && cap[k] > shut) stop++;
+    }
+    const of = m => (n === 1 ? 'The hole' : m === n ? 'All ' + n + ' holes' : m + ' of the ' + n + ' holes'), one = m => n === 1 || (m === 1 && m !== n);
+    const out = [], goes = 'a hole goes down from its sketch’s plane', up = 'with Opposite direction on, a hole goes up from its sketch’s plane';
+    if (twins) out.push(twins + ' of the ' + all.length + ' points ' + (twins === 1 ? 'is' : 'are') + ' in the same spot as another, and ' + (twins === 1 ? 'makes no hole of its own: delete it' : 'make no holes of their own: delete them') + ' from the sketch');
+    if (again) out.push(of(again) + (one(again) ? ' is' : ' are') + ' already drilled by ' + [...by].join(' and ') + '. Choose another sketch, or put points in other places');
+    if (none) out.push(of(none) + (one(none) ? ' removes' : ' remove') + ' next to nothing: ' + (f.flip ? up : goes) + ', and the part is not there. Put the sketch on the face to drill');
+    if (stop) out.push(of(stop) + (one(stop) ? ' does' : ' do') + ' not go all the way through: ' + (f.flip ? up : goes) + ', and there is more of the part ' + (f.flip ? 'below' : 'above') + ' it. Put the sketch on the outside face');
+    return out.length ? { words: out.join('. '), away: none === n } : null;
+  }
+  /* the earlier Hole that has drilled at a place, along the same line, if one has */
+  function drilledBy(S, f, c, w) {
+    const i = docNow.features.findIndex(g => g.id === f.id), before = i < 0 ? docNow.features : docNow.features.slice(0, i);
+    return before.find(g => { const sk = g.type === 'hole' && S.tools[g.id] && S.sketches[g.sketch]; return sk && Math.abs(v3.dot(sk.frame.n, w)) > 1 - 1e-9 && sk.ents.some(e => e.t === 'point' && !e.k && near(toWorld(sk.frame, e.c), c) < 1e-3); });
   }
   function uptoTrim(S, b, ref, n, fid) {
     if (!ref) throw new Error('choose the face to extrude up to');
@@ -1019,7 +1142,7 @@ export function makeKernel(oc) {
         kept = [];
         for (const j of ordered) { const tryIt = build(kept.concat([j])); if (tryIt) { kept = kept.concat([j]); got = tryIt; } }
       }
-      if (!got) throw new Error(edgeOpFit(kind, size, sz => !!build(ordered, sz)));
+      if (!got) throw new Error(edgeOpFit(kind, size, partSpan(b), sz => !!build(ordered, sz)));
       used += kept.length; skipped += ordered.length - kept.length;
       const c = carried(got.mk, [b], got.shape, f.id, got.gen);
       replacePart(S, b, mkBody(b.id, got.shape, c.faces, c.names));
@@ -1027,15 +1150,16 @@ export function makeKernel(oc) {
     return Object.assign({ edges: used }, skipped ? { skipped } : {});
   }
   /* why a fillet or chamfer could not be made, with the largest size that does fit the edges chosen: halved until
-     one fits (seven times at most), then narrowed between that and twice it, and given rounded down. A size that
+     one fits (seven times at most; from twice the part's own span, if the size asked for is far beyond it), then narrowed between that and twice it, and given to three figures, rounded down. A size that
      fits nowhere is said too: the edges themselves are the trouble (a corner of no width, a face that is not one). */
-  function edgeOpFit(kind, size, fits) {
-    const what = kind === 'fillet' ? 'radius' : 'distance', nice = v => +v.toPrecision(2) > v ? +(Math.floor(v * 10 ** (1 - Math.floor(Math.log10(v)))) / 10 ** (1 - Math.floor(Math.log10(v)))).toPrecision(2) : +v.toPrecision(2);
-    let lo = 0;
-    for (let s2 = size / 2, k = 0; k < 7; k++, s2 /= 2) if (fits(s2)) { lo = s2; break; }
-    if (!lo) return 'the ' + kind + ' could not be made: these edges cannot be ' + (kind === 'fillet' ? 'rounded' : 'bevelled') + ' at ' + fmtMM(size) + ' or any size down to ' + fmtMM(size / 128) + '. Choose other edges, or fewer';
+  const partSpan = b => { const bb = bbox(b.shape); return bb ? near(bb[0], bb[1]) : Infinity; };
+  function edgeOpFit(kind, size, span, fits) {
+    const what = kind === 'fillet' ? 'radius' : 'distance', nice = v => { const p = 10 ** (2 - Math.floor(Math.log10(v))); return +(Math.floor(v * p) / p).toPrecision(3); };
+    let lo = 0, least = 0;
+    for (let far = size / 2 > 2 * span, s2 = far ? 2 * span : size / 2, k = 0; k < (far ? 10 : 7); k++, s2 /= 2) { least = s2; if (fits(s2)) { lo = s2; break; } }
+    if (!lo) return 'the ' + kind + ' could not be made: these edges cannot be ' + (kind === 'fillet' ? 'rounded' : 'bevelled') + ' at ' + fmtMM(size) + ' or any size down to ' + fmtMM(least) + '. Choose other edges, or fewer';
     let hi = Math.min(size, lo * 2);
-    for (let k = 0; k < 5; k++) { const mid = (lo + hi) / 2; if (fits(mid)) lo = mid; else hi = mid; }
+    for (let k = 0; k < 9; k++) { const mid = (lo + hi) / 2; if (fits(mid)) lo = mid; else hi = mid; }
     return 'the ' + kind + ' could not be made: a ' + what + ' of ' + fmtMM(size) + ' is too big for these edges. Up to about ' + fmtMM(nice(lo)) + ' fits all of them';
   }
   const fmtMM = v => +v.toPrecision(3) + ' mm';
@@ -1070,8 +1194,9 @@ export function makeKernel(oc) {
     if (!mw.IsDone()) throw new Error('the path could not be made into one wire');
     return mw.Wire();
   }
-  /* copies of tool features, or of parts, each moved by one of trs */
-  function patterned(S, f, trs) {
+  /* copies of tool features, or of parts, each moved by one of trs; tags: what each is called (1, 2, 3… if not given) */
+  function patterned(S, f, trs, tags) {
+    const tag = k => (tags ? tags[k] : k + 1);
     if (!f.items.length) throw new Error(f.of === 'parts' ? 'choose the parts' : 'choose the features');
     const copyOf = (b, t, sfx, id) => {
       const mt = T(new oc.BRepBuilderAPI_Transform(b.shape, t, true, false)), shape = mt.Shape(), faces = subShapes(shape, TA.TopAbs_FACE), ix = indexer(faces), names = faces.map(() => []);
@@ -1084,20 +1209,21 @@ export function makeKernel(oc) {
       for (const pid of f.items) {
         const b = S.parts.find(p => p.id === pid);
         if (!b) throw new Error('a chosen part is not there');
-        trs.forEach((t, k) => { S.parts.push(copyOf(b, t, '~' + f.id + '.' + (k + 1), pid + '~' + f.id + '.' + (k + 1))); made++; });
+        trs.forEach((t, k) => { S.parts.push(copyOf(b, t, '~' + f.id + '.' + tag(k), pid + '~' + f.id + '.' + tag(k))); made++; });
       }
       return { copies: made };
     }
+    const S0 = S.parts, lost = [];
     for (const fid of f.items) {
       const tr = S.tools[fid];
       if (!tr) throw new Error('only extrudes, revolves, sweeps, lofts and holes that regenerated can be patterned as features; pattern the part instead');
       trs.forEach((t, k) => {
-        const sfx = '~' + f.id + '.' + (k + 1), tool = copyOf(tr.tool, t, sfx, f.id + '.' + (k + 1));
-        const r = applyTool(S, f.id + '.' + (k + 1), tool, tr.op, tr.targets);
-        S.parts = r.parts; made++;
+        const sfx = '~' + f.id + '.' + tag(k), tool = copyOf(tr.tool, t, sfx, f.id + '.' + tag(k));
+        const r = applyTool(S, f.id + '.' + tag(k), tool, tr.op, tr.targets);
+        S.parts = r.parts; lost.push(...r.lost); made++;
       });
     }
-    return { copies: made };
+    return Object.assign({ copies: made }, leftNone(S0, S.parts, lost));
   }
   void TOOL_FEATURES;
 
@@ -1139,10 +1265,10 @@ export function makeKernel(oc) {
     const tools = {}, sketches = {};
     for (const [k, x] of Object.entries(t.S.tools)) tools[k] = { op: x.op, targets: x.targets, tool: bodyOut(x.tool) };
     for (const [k, x] of Object.entries(t.S.sketches)) sketches[k] = { frame: x.frame, ents: x.ents, was: x.was, extra: x.extra };
-    return JSON.parse(JSON.stringify({ v: 1, key: t.key, reps: t.reps, ran: t.ran, S: { parts: t.S.parts.map(bodyOut), frames: t.S.frames, tools, sketches, threads: t.S.threads } }));
+    return JSON.parse(JSON.stringify({ v: 2, key: t.key, reps: t.reps, ran: t.ran, S: { parts: t.S.parts.map(bodyOut), frames: t.S.frames, tools, sketches, threads: t.S.threads } }));
   }
   function restore(snap, cid) {
-    if (!snap || snap.v !== 1 || !snap.S) return false;
+    if (!snap || snap.v !== 2 || !snap.S) return false;
     const tools = {};
     for (const [k, x] of Object.entries(snap.S.tools || {})) tools[k] = { op: x.op, targets: x.targets, tool: bodyIn(x.tool) };
     const S = { parts: snap.S.parts.map(bodyIn), frames: snap.S.frames || {}, tools, sketches: snap.S.sketches || {}, threads: snap.S.threads || {} };
@@ -1162,11 +1288,14 @@ export function makeKernel(oc) {
     } finally { flush(); }
   }
   /* the document regenerated up to the rollback bar (or opts.upto): every feature's outcome, the parts, the planes;
-     opts.preview = { at, feature } also regenerates that feature (being edited) on the state before place at */
+     opts.preview = { at, feature } also regenerates that feature (being edited) on the state before place at. With it: made,
+     a sketch in hand for it, made first; seek, which way a hole goes is to be found (down from its sketch's plane, unless
+     the part is only on the other side): the way found is the preview's flip */
   function regen(doc0, opts) {
     opts = opts || {};
     const doc = normDoc(JSON.parse(JSON.stringify(doc0))), { vars, errors } = prepareDoc(doc);
     const upto = Math.min(doc.features.length, opts.upto != null ? opts.upto : appliedCount(doc));
+    docNow = doc;
     const cid = typeof doc0.id === 'string' ? doc0.id : '', cache = caches.get(cid) || new Map();
     const fresh2 = new Map(), reports = [], keys = keysOf(doc, vars, upto);
     let S = EMPTY(), top = null, ran = 0;
@@ -1178,6 +1307,7 @@ export function makeKernel(oc) {
         // a step further on read back from a visit before (restore): taken up there, with the outcomes before it
         let j = upto - 1; while (j > i && !(cache.get(keys[j]) && cache.get(keys[j]).reps)) j--;
         if (j > i) { hit = cache.get(keys[j]); fresh2.set(keys[j], hit); S = hit.S; reports.length = 0; reports.push(...hit.reps); top = { key: keys[j], i: j }; i = j; continue; }
+        if (opts.step) opts.step({ i, id: f.id });
         const t0 = Date.now(); hit = runFeature(S, f, vars); ran += Date.now() - t0;
       }
       fresh2.set(key, hit);
@@ -1198,57 +1328,151 @@ export function makeKernel(oc) {
     if (opts.preview && opts.preview.feature) {
       const pf = JSON.parse(JSON.stringify(opts.preview.feature));
       if (pf.type === 'sketch') { const pd = { features: [pf] }; prepareDoc(Object.assign({ variables: doc.variables }, pd)); }
-      const r = runFeature(S, pf, vars);
-      preview = { rep: r.rep, frame: r.S.frames[pf.id] || null };
+      if (opts.step) opts.step({ id: pf.id, preview: true });
+      const pm = opts.preview.made ? JSON.parse(JSON.stringify(opts.preview.made)) : null;
+      if (pm) prepareDoc(Object.assign({ variables: doc.variables }, { features: [pm] }));
+      const m = pm && runFeature(S, pm, vars), seek = pf.type === 'hole' && !!opts.preview.seek, run = () => (m && !m.rep.ok ? { S, rep: Object.assign({}, m.rep, { id: pf.id }) } : runFeature(m ? m.S : S, pf, vars));
+      if (seek) delete pf.flip;
+      let r = run();
+      if (seek && r.rep.ok && r.rep.info.away) {
+        pf.flip = true;
+        const up = run();
+        if (up.rep.ok && !up.rep.info.away) r = up;
+        else { delete pf.flip; r.rep.info.warn = 'The part is on neither side of ' + (r.rep.info.holes === 1 ? 'the hole’s point' : 'these points') + ', so nothing is drilled there. Click the face to drill'; }
+      }
+      preview = { rep: madeLater(doc.features.slice(opts.preview.at === undefined ? upto : opts.preview.at), r.rep, pf), frame: r.S.frames[pf.id] || null };
+      if (seek) preview.flip = !!pf.flip;
+      if (m && m.rep.ok) preview.madeFrame = m.rep.info.frame;
+      // (what an Add joins: the parts it is not a part beside)
+      if (r.rep.ok && pf.op === 'add' && !(r.rep.info && r.rep.info.made && r.rep.info.made.length)) preview.into = S.parts.filter(p => !r.S.parts.includes(p)).map(p => partLook(doc, p.id, S.parts.indexOf(p)).name);
       if (r.rep.ok) {
         const tool = r.S.tools[pf.id];
-        if (tool) preview.tool = meshBody(tool.tool, 'tool');
+        if (tool) { preview.tool = meshBody(tool.tool, 'tool'); preview.way = tool.way || null; }
         else if (pf.type !== 'sketch' && pf.type !== 'plane') preview.parts = r.S.parts.filter(p => !S.parts.includes(p)).map(p => meshBody(p, 'preview'));
       }
       flush();
     }
     const frames = {};
     for (const [k, F] of Object.entries(S.frames)) frames[k] = F;
-    return { features: reports, parts: S.parts.map((b, i) => Object.assign(meshBody(b, b.id), { look: partLook(doc, b.id, i), threads: threadsOf(S, b) })), frames, preview, vars, errors };
+    if (ran && opts.step) opts.step({ draw: true });
+    return { features: reports.map((r, i) => madeLater(doc.features.slice(i + 1), r, doc.features[i])), parts: S.parts.map((b, i) => Object.assign(meshBody(b, b.id), { look: partLook(doc, b.id, i), threads: threadsOf(S, b) })), frames, preview, vars, errors };
   }
   /* ---------- meshes for the page: triangles grouped by face, edges by edge, the vertices ---------- */
   const meshes = new WeakMap();
+  /* how finely round edges and faces are drawn, as the turn (radians) a step may make: a hundred steps to a circle. A
+     face that bends both ways (a ball, a round along a round edge) costs the square of that, so a part with many of
+     them is drawn in sixty */
+  const fineness = kinds => (kinds.filter(k => k === 'sphere' || k === 'torus' || k === 'surface').length > 40 ? 0.2 : 0.12);
+  const meshTol = b => { const bb = bbox(b.shape) || [[0, 0, 0], [1, 1, 1]]; return Math.max(0.005, (near(bb[0], bb[1]) || 1) * 0.0015); };
+  /* the kernel's mesh of a shape: its corners, normals and triangles, and [first place, places, face's hash] a face */
+  function meshRaw(shape, tol, ang) {
+    const raw = oc.ReplicadMeshExtractor.extract(shape, tol, ang, false), buf = oc.wasmMemory.buffer;
+    const m = { pos: new Float32Array(buf, raw.getVerticesPtr(), raw.getVerticesSize()).slice(), nrm: new Float32Array(buf, raw.getNormalsPtr(), raw.getNormalsSize()).slice(),
+      idx: new Uint32Array(buf, raw.getTrianglesPtr(), raw.getTrianglesSize()).slice(), fg: new Int32Array(buf, raw.getFaceGroupsPtr(), raw.getFaceGroupsSize()).slice() };
+    raw.delete();
+    return m;
+  }
+  const byHash = list => { const m = new Map(); list.forEach((s, i) => { const k = hash(s); if (!m.has(k)) m.set(k, i); }); return m; };
+  /* the mesh a sketch's silhouettes are found on, on a copy of the body and as coarse as it has always been: what is
+     drawn from a silhouette is in people's files, so a finer picture of the part must not move it */
+  function coarseMesh(b) {
+    const o = ownBody(b), m = meshRaw(o.shape, meshTol(b), 0.25), fh = byHash(o.faces), faceGroups = new Int32Array(o.faces.length * 2);
+    for (let g = 0; g < m.fg.length; g += 3) { const i = fh.get(m.fg[g + 2]); if (i !== undefined) { faceGroups[2 * i] = m.fg[g]; faceGroups[2 * i + 1] = m.fg[g + 1]; } }
+    return { pos: m.pos, nrm: m.nrm, idx: m.idx, faceGroups };
+  }
+  /* a body's faces as triangles: the round ones the kernel's, the flat ones filled from their edges as drawn
+     (core/flat.js), so both meet along the same points. polys: each edge's points. A flat face with an outline that
+     is not a plain one is left to the kernel. */
+  function meshFaces(b, tol, ang, polys, kinds, round) {
+    const parts = round ? [round] : [], left = [], fh = byHash(b.faces), faceEdges = b.faces.map(() => []), faceGroups = new Int32Array(b.faces.length * 2);
+    b.edgeFaces.forEach((fs, j) => { for (const i of fs) if (kinds[i] === 'plane') faceEdges[i].push(j); });
+    b.faces.forEach((f, i) => {
+      if (kinds[i] !== 'plane') return;
+      let idx = null, loops = null, n = null;
+      if (faceEdges[i].every(j => polys[j])) {
+        try {
+          const F = faceFrame(f); n = v3.unit(faceNormalMid(f)); loops = loopsOf(faceEdges[i].map(j => polys[j]), Math.max(1e-4, tol * 1e-3)); idx = loops && fillFlat(loops.map(l => l.map(q => toPlane(F, q))));
+          // (a face's plane may be written left-handed: its normal is then the other way from the plane's own)
+          if (idx && v3.dot(n, F.n) < 0) idx.reverse();
+        } catch (err) { idx = null; }
+      }
+      if (!idx) { left.push(f); return; }
+      const pts = loops.flat(), nrm = new Float32Array(pts.length * 3);
+      for (let k = 0; k < pts.length; k++) nrm.set(n, 3 * k);
+      parts.push({ pos: Float32Array.from(pts.flat()), nrm, idx: Uint32Array.from(idx), fg: [0, idx.length, hash(f)] });
+    });
+    if (left.length) { const c = compound(left); parts.push(meshRaw(c, tol, ang)); c.delete(); }
+    const sum = k => parts.reduce((n, m) => n + m[k].length, 0), pos = new Float32Array(sum('pos')), nrm = new Float32Array(sum('nrm')), idx = new Uint32Array(sum('idx'));
+    let p = 0, t = 0;
+    for (const m of parts) {
+      pos.set(m.pos, p); nrm.set(m.nrm, p);
+      for (let k = 0; k < m.idx.length; k++) idx[t + k] = m.idx[k] + p / 3;
+      for (let g = 0; g < m.fg.length; g += 3) { const i = fh.get(m.fg[g + 2]); if (i !== undefined) { faceGroups[2 * i] = m.fg[g] + t; faceGroups[2 * i + 1] = m.fg[g + 1]; } }
+      p += m.pos.length; t += m.idx.length;
+    }
+    return { pos, nrm, idx, faceGroups };
+  }
+  /* the edges between two pieces of one smooth surface (an ellipse, a spline or a letter pushed out is made of
+     several, end to end): 1 for each where the faces' normals agree all along it, so the page draws no line there */
+  function smoothEdges(b, m, polys, kinds) {
+    const soft = new Uint8Array(b.edges.length), maps = new Map(), key = (x, y, z) => Math.fround(x).toFixed(3) + ',' + Math.fround(y).toFixed(3) + ',' + Math.fround(z).toFixed(3);
+    const normals = i => {
+      if (!maps.has(i)) { const at = new Map(), s = m.faceGroups[2 * i], e = s + m.faceGroups[2 * i + 1]; for (let k = s; k < e; k++) { const v = 3 * m.idx[k]; at.set(key(m.pos[v], m.pos[v + 1], m.pos[v + 2]), v); } maps.set(i, at); }
+      return maps.get(i);
+    };
+    b.edgeFaces.forEach((fs, j) => {
+      if (fs.length !== 2 || kinds[fs[0]] !== 'surface' || kinds[fs[1]] !== 'surface' || !polys[j]) return;
+      const A = normals(fs[0]), B = normals(fs[1]);
+      let met = 0;
+      for (const q of polys[j]) { const u = A.get(key(...q)), v = B.get(key(...q)); if (u === undefined || v === undefined) continue; if (m.nrm[u] * m.nrm[v] + m.nrm[u + 1] * m.nrm[v + 1] + m.nrm[u + 2] * m.nrm[v + 2] < 0.9995) return; met++; }
+      if (met > 1) soft[j] = 1;
+    });
+    return soft;
+  }
   function meshBody(b, id) {
     const had = meshes.get(b);
     if (had) return Object.assign({}, had, { id });
-    const bb = bbox(b.shape) || [[0, 0, 0], [1, 1, 1]], size = near(bb[0], bb[1]) || 1, tol = Math.max(0.005, size * 0.0015);
-    const raw = oc.ReplicadMeshExtractor.extract(b.shape, tol, 0.25, false);
-    let buf = oc.wasmMemory.buffer;
-    const pos = new Float32Array(buf, raw.getVerticesPtr(), raw.getVerticesSize()).slice(), nrm = new Float32Array(buf, raw.getNormalsPtr(), raw.getNormalsSize()).slice();
-    const idx = new Uint32Array(buf, raw.getTrianglesPtr(), raw.getTrianglesSize()).slice(), fg = new Int32Array(buf, raw.getFaceGroupsPtr(), raw.getFaceGroupsSize()).slice();
-    raw.delete();
-    const fh = new Map(); b.faces.forEach((f, i) => { const k = hash(f); if (!fh.has(k)) fh.set(k, i); });
-    const faceGroups = new Int32Array(b.faces.length * 2);
-    for (let g = 0; g < fg.length; g += 3) { const i = fh.get(fg[g + 2]); if (i !== undefined) { faceGroups[2 * i] = fg[g]; faceGroups[2 * i + 1] = fg[g + 1]; } }
+    const bb = bbox(b.shape) || [[0, 0, 0], [1, 1, 1]], tol = meshTol(b);
+    const faceKinds = b.faces.map(f => surfType(f)), ang = fineness(faceKinds), bent = b.faces.filter((f, i) => faceKinds[i] !== 'plane');
+    // (the round faces first: the edges are then drawn through the same points)
+    let round = null;
+    if (bent.length) { const c = compound(bent); round = meshRaw(c, tol, ang); c.delete(); }
     edgesOf(b);
-    const er = oc.ReplicadEdgeMeshExtractor.extract(b.shape, tol, 0.25);
-    buf = oc.wasmMemory.buffer;
-    const lines = new Float32Array(buf, er.getLinesPtr(), er.getLinesSize()).slice(), eg = new Int32Array(buf, er.getEdgeGroupsPtr(), er.getEdgeGroupsSize()).slice();
-    er.delete();
-    const eh = new Map(); b.edges.forEach((e, j) => { const k = hash(e); if (!eh.has(k)) eh.set(k, j); });
-    // each edge's polyline as segments, grouped
-    let nseg = 0; for (let g = 0; g < eg.length; g += 3) nseg += Math.max(0, eg[g + 1] - 1);
-    const seg = new Float32Array(nseg * 6), edgeGroups = new Int32Array(b.edges.length * 2);
-    // a seam (where a round face of a solid closes on itself: one face on both sides) is no edge to see or pick
-    const solid = solidsOf(b.shape).length > 0;
+    // each edge's points: by its round face where it has one, else (an edge of flat faces alone) by itself. The kernel
+    // gives them as the two ends of each step, one step after another
+    const eh = byHash(b.edges), polys = [], bare = [];
+    const take = shape => {
+      const er = oc.ReplicadEdgeMeshExtractor.extract(shape, tol, ang), buf = oc.wasmMemory.buffer;
+      const L = new Float32Array(buf, er.getLinesPtr(), er.getLinesSize()).slice(), eg = new Int32Array(buf, er.getEdgeGroupsPtr(), er.getEdgeGroupsSize()).slice();
+      er.delete();
+      for (let g = 0; g < eg.length; g += 3) {
+        const j = eh.get(eg[g + 2]), q = [];
+        if (j === undefined || polys[j]) continue;
+        for (let k = eg[g]; k < eg[g] + eg[g + 1]; k++) { const p = [L[3 * k], L[3 * k + 1], L[3 * k + 2]], o = q[q.length - 1]; if (!o || o[0] !== p[0] || o[1] !== p[1] || o[2] !== p[2]) q.push(p); }
+        if (q.length > 1) polys[j] = q;
+      }
+    };
+    if (bent.length) { const c = compound(bent); take(c); c.delete(); }
+    b.edges.forEach((e, j) => { if (!polys[j]) bare.push(e); });
+    if (bare.length) { const c = compound(bare); take(c); c.delete(); }
+    // the edges as segments, edge by edge. A seam (where a round face of a solid closes on itself: one face on both
+    // sides) is no edge to see or pick
+    let nseg = 0; for (const q of polys) if (q) nseg += q.length - 1;
+    const seg = new Float32Array(nseg * 6), edgeGroups = new Int32Array(b.edges.length * 2), solid = solidsOf(b.shape).length > 0;
     let at = 0;
-    for (let g = 0; g < eg.length; g += 3) {
-      const s = eg[g], c = eg[g + 1], j = eh.get(eg[g + 2]), start = at;
-      if (solid && j !== undefined && b.edgeFaces[j].length < 2) continue;
-      for (let k = 0; k + 1 < c; k++) { for (let q = 0; q < 6; q++) seg[at * 6 + q] = lines[(s + k) * 3 + q]; at++; }
-      if (j !== undefined) { edgeGroups[2 * j] = start; edgeGroups[2 * j + 1] = at - start; }
-    }
+    b.edges.forEach((e, j) => {
+      const q = polys[j], start = at;
+      if (!q || (solid && b.edgeFaces[j].length < 2)) return;
+      for (let k = 0; k + 1 < q.length; k++) { seg.set(q[k], at * 6); seg.set(q[k + 1], at * 6 + 3); at++; }
+      edgeGroups[2 * j] = start; edgeGroups[2 * j + 1] = at - start;
+    });
+    const { pos, nrm, idx, faceGroups } = meshFaces(b, tol, ang, polys, faceKinds, round), edgeSoft = smoothEdges(b, { pos, nrm, idx, faceGroups }, polys, faceKinds);
     const vs = vertsOf(b), verts = new Float32Array(vs.length * 3);
     vs.forEach((v, i) => { const p = xyz(T(oc.BRep_Tool.Pnt(v))); verts.set(p, i * 3); });
     const vp = props(b.shape, 'v'), ap = props(b.shape, 'a');
-    const faceKinds = b.faces.map(f => surfType(f)), edgeKinds = b.edges.map(e => curveType(e));
+    const edgeKinds = b.edges.map(e => curveType(e));
     flush();
-    const m = { id, pos, nrm, idx, faceGroups, seg: seg.subarray(0, at * 6), edgeGroups, verts, faceKinds, edgeKinds, faceNames: b.names.map(n => n[0]), edgeFaces: b.edgeFaces.map(L => L.slice(0, 2)), volume: vp.m, area: ap.m, centroid: vp.c, bbox: bb };
+    const m = { id, pos, nrm, idx, faceGroups, seg: seg.subarray(0, at * 6), edgeGroups, edgeSoft, verts, faceKinds, edgeKinds, faceNames: b.names.map(n => n[0]), edgeFaces: b.edgeFaces.map(L => L.slice(0, 2)), volume: vp.m, area: ap.m, centroid: vp.c, bbox: bb };
     meshes.set(b, m);
     return m;
   }
@@ -1275,8 +1499,8 @@ export function makeKernel(oc) {
         const it = { kind: x.kind, part: x.id || x.b.id };
         if (x.kind === 'part') {
           const v = props(x.s, 'v'), a = props(x.s, 'a'), look = x.look;
-          Object.assign(it, { volume: v.m, area: a.m, centroid: v.c, density: look.density, mass: look.density ? v.m / 1000 * look.density : null, name: look.name, bbox: bbox(x.s) });
-        } else if (x.kind === 'face') { const a = props(x.s, 'a'); Object.assign(it, { area: a.m, centroid: a.c, type: surfType(x.s) }); if (it.type === 'cylinder') { const s = T(new oc.BRepAdaptor_Surface(x.s, true)), cy = T(s.Cylinder()), ax = T(cy.Axis()); it.radius = cy.Radius(); it.axis = { p: xyz(T(ax.Location())), d: xyz(T(ax.Direction())) }; } if (it.type === 'plane') it.normal = faceFrame(x.s).n; }
+          Object.assign(it, { volume: v.m, area: a.m, centroid: v.c, density: look.density, mass: look.density ? v.m / 1000 * look.density : null, name: look.name, bbox: tightBox(x.s) });
+        } else if (x.kind === 'face') { const a = props(x.s, 'a'); Object.assign(it, { area: a.m, centroid: a.c, type: surfType(x.s) }); if (it.type === 'cylinder') { const s = T(new oc.BRepAdaptor_Surface(x.s, true)), cy = T(s.Cylinder()), ax = T(cy.Axis()); it.radius = cy.Radius(); it.axis = { p: xyz(T(ax.Location())), d: xyz(T(ax.Direction())) }; } if (it.type === 'plane') it.normal = faceFrame(x.s, true).n; }
         else if (x.kind === 'edge') { const l = props(x.s, 'l'); Object.assign(it, { length: l.m, type: curveType(x.s) }); if (it.type === 'circle') { const c = T(new oc.BRepAdaptor_Curve(x.s)); it.radius = T(c.Circle()).Radius(); } if (it.type === 'line') { const ln = lineOfEdge(x.s); it.dir = ln.d; it.at = ln.p; } else if (it.type === 'circle') it.axis = lineOfEdge(x.s); }
         else it.pt = xyz(T(oc.BRep_Tool.Pnt(x.s)));
         out.items.push(it);
@@ -1285,7 +1509,12 @@ export function makeKernel(oc) {
         const d = distance(shapes[0].s, shapes[1].s);
         out.distance = d.d; out.from = d.p; out.to = d.q;
         const [a, b] = out.items, da = a.normal || a.dir, db = b.normal || b.dir;
-        if (da && db) { const c = Math.abs(v3.dot(da, db)); out.angle = Math.acos(Math.min(1, a.normal && b.normal ? v3.dot(da, db) : c)) / DEGR; if (a.normal && b.normal) out.angle = 180 - out.angle; }
+        if (da && db) {
+          const c = v3.dot(da, db);
+          // (two faces: the angle in the material between them; a face and an edge: how far the edge is out of the face, not off its normal)
+          if (a.normal && b.normal) out.angle = 180 - Math.acos(Math.max(-1, Math.min(1, c))) / DEGR;
+          else { const off = Math.atan2(v3.len(v3.cross(da, db)), Math.abs(c)) / DEGR; out.angle = a.normal || b.normal ? 90 - off : off; }
+        }
       }
     }
   }
@@ -1301,20 +1530,20 @@ export function makeKernel(oc) {
     const keepLast = last, byDoc = new Map(), out = [];
     try {
       // (every studio made first: making one lets go of the kernel's passing objects, a place's transform among them)
-      for (const it of items) if (!byDoc.has(it.doc.id)) { regen(it.doc, {}); byDoc.set(it.doc.id, { S: last.S, doc: last.doc }); }
+      for (const it of items) if (!byDoc.has(it.doc.id)) { regen(it.doc, {}); byDoc.set(it.doc.id, { S: last.S, doc: last.doc, vars: last.vars }); }
       for (const it of items) {
         const D = byDoc.get(it.doc.id), b = D.S.parts.find(x => x.id === it.part);
         if (!b) throw new Error('a part of the assembly is not in its Part Studio any more');
-        out.push({ b, it, S: D.S, t: trsfOf(it.p, it.q), look: Object.assign({}, partLook(D.doc, b.id, D.S.parts.indexOf(b)), it.name ? { name: it.name } : {}) });
+        out.push({ b, it, S: D.S, doc: D.doc, vars: D.vars, t: trsfOf(it.p, it.q), look: Object.assign({}, partLook(D.doc, b.id, D.S.parts.indexOf(b)), it.name ? { name: it.name } : {}) });
       }
     } finally { last = keepLast; }
     return out;
   }
   function asmExport(fmt, items, fine) {
     try {
-      const shapes = asmBodies(items).map(x => moved(x.b.shape, x.t));
+      const bodies = asmBodies(items), shapes = bodies.map(x => moved(x.b.shape, x.t));
       if (!shapes.length) throw new Error('there are no parts to export');
-      return fmt === 'stl' ? writeStl(compound(shapes), fine) : writeStep(compound(shapes));
+      return fmt === 'stl' ? writeStl(compound(shapes), fine) : writeStep(compound(shapes), bodies.map(x => x.look.name), 'Assembly');
     } finally { flush(); }
   }
   /* picks: [{ doc, part, p, q, id, kind, index }] (one or two): measured where the assembly has them */
@@ -1324,10 +1553,207 @@ export function makeKernel(oc) {
       const shapes = asmBodies(picks).map(x => {
         const k = x.it.kind, sub = k === 'part' ? x.b.shape : k === 'face' ? x.b.faces[x.it.index] : k === 'edge' ? edgesOf(x.b)[x.it.index] : vertsOf(x.b)[x.it.index];
         if (!sub) throw new Error('that is not there any more');
-        return { b: x.b, id: x.it.id, s: moved(sub, x.t), kind: k === 'part' || k === 'face' || k === 'edge' ? k : 'vertex', look: x.look };
+        // (what a move gives back is a shape of no kind: named again as the face, edge or corner it is)
+        const m = moved(sub, x.t), s = k === 'part' ? m : k === 'face' ? oc.TopoDS.Face(m) : k === 'edge' ? oc.TopoDS.Edge(m) : oc.TopoDS.Vertex(m);
+        return { b: x.b, id: x.it.id, s, kind: k === 'part' || k === 'face' || k === 'edge' ? k : 'vertex', look: x.look };
       });
       measureInto(shapes, out);
     } finally { flush(); }
+    return out;
+  }
+  /* a curve as points along it: a line its two ends; anything else n0 steps, each cut into k where the curve would be
+     further than tol from a step, or turn more than a 96th of a circle in one. { pts, k } */
+  function curveSteps(c, n0, tol) {
+    const t0 = c.FirstParameter(), t1 = c.LastParameter(), at = (i, n) => xyz(T(c.Value(t0 + (t1 - t0) * i / n)));
+    if (c.GetType() === oc.GeomAbs_CurveType.GeomAbs_Line) return { pts: [at(0, 1), at(1, 1)], k: 1 };
+    const P = [];
+    for (let i = 0; i <= n0; i++) P.push(at(i, n0));
+    let sag = 0, turn = 0;
+    for (let i = 0; i < n0; i++) {
+      const u = v3.sub(P[i + 1], P[i]), len = Math.hypot(...u);
+      if (!(len > 1e-9)) continue;
+      const d = Math.hypot(...v3.cross(u, v3.sub(at(2 * i + 1, 2 * n0), P[i]))) / len;
+      sag = Math.max(sag, d); turn = Math.max(turn, 8 * d / len);
+    }
+    const k = Math.max(1, Math.min(40, Math.ceil(Math.max(Math.sqrt(sag / tol), Math.min(4, turn * 96 / (2 * Math.PI))) - 0.05)));
+    if (k === 1) return { pts: P, k };
+    return { pts: Array.from({ length: n0 * k + 1 }, (_, i) => (i % k ? at(i, n0 * k) : P[i / k])), k };
+  }
+  /* a vector turned by a quaternion */
+  const turnQ = (q, v) => { const [x, y, z, w] = q, ux = [x, y, z], t = v3.mul(v3.cross(ux, v), 2), c = v3.cross(ux, t); return [v[0] + w * t[0] + c[0], v[1] + w * t[1] + c[1], v[2] + w * t[2] + c[2]]; };
+  /* ---------- the edges a drawing's dimension holds to by more than a corner ----------
+     The centre of a round edge, and the corner a section's plane makes where it crosses an edge: each is held by its
+     edge, known by the two faces it lies between. The faces a feature numbers by where they stand (a hole's are: all of
+     a Hole feature's faces in one count) change numbers when one of them moves past another, so those names are not
+     held to as they are. A hole's face is named here by the point of the sketch the hole stands on and what it is of the
+     hole: <hole>.@<point>.<w the wall, b a counterbore's wall, f its floor, s a countersink, e the end>.
+     firmOf: for each face of a body its names in that form, null for one that a rebuild may give to another face.
+     x: { b, S, doc, vars } */
+  function firmOf(x) {
+    const { b, S, doc, vars } = x;
+    if (b.firm) return b.firm;
+    edgesOf(b);
+    const feat = id => doc.features.find(f => f.id === id), beside = i => [...new Set(b.edgeFaces.filter(fs => fs.includes(i)).flat())].filter(k => k !== i);
+    const round = fc => {
+      const s = T(new oc.BRepAdaptor_Surface(fc, true)), k = surfType(fc);
+      if (k === 'cylinder') { const g = T(s.Cylinder()); return { p: xyz(T(T(g.Axis()).Location())), r: g.Radius(), half: 0 }; }
+      if (k !== 'cone') return null;
+      // (this build of the kernel does not give a cone itself: its axis and half angle from points opposite each other on it)
+      const v0 = s.FirstVParameter(), ring = v => { const a = xyz(T(s.Value(0, v))), b = xyz(T(s.Value(Math.PI, v))); return { c: v3.mul(v3.add(a, b), 0.5), d: v3.sub(a, b) }; }, A = ring(v0), B = ring(v0 + 1);
+      return { p: A.c, r: 0, half: Math.atan2(v3.len(v3.sub(A.d, B.d)) / 2, v3.len(v3.sub(A.c, B.c))) };
+    };
+    const same = (p, q) => Math.abs(p - q) < 1e-6;
+    const role = (f, i) => {
+      const k = surfType(b.faces[i]), R = f.kind === 'cbore' ? fieldValue(f, 'cbDia', vars, 'len') / 2 : 0;
+      if (k === 'cylinder') return R && same(round(b.faces[i]).r, R) ? 'b' : 'w';
+      if (k === 'plane') return R && beside(i).some(n => surfType(b.faces[n]) === 'cylinder' && same(round(b.faces[n]).r, R)) ? 'f' : 'e';
+      if (k !== 'cone') return null;
+      const sink = f.kind === 'csink' ? fieldValue(f, 'csAngle', vars, 'ang') / 2 : 0;
+      // (a countersink of the drill point's own angle is not told from it)
+      return !sink ? 'e' : same(sink, 59) ? null : same(round(b.faces[i]).half, sink * DEGR) ? 's' : 'e';
+    };
+    const holeName = (id, base, i) => {
+      let f = feat(id);
+      // (the copies of a hole that stands alone are numbered by the pattern)
+      if (f && f.items && f.of !== 'parts' && f.items.length === 1) f = feat(f.items[0]);
+      if (!f || f.type !== 'hole' || !S.sketches[f.sketch]) return null;
+      const sk = S.sketches[f.sketch], pts = sk.ents.filter(e => e.t === 'point' && !e.k), tool = S.tools[f.id] && S.tools[f.id].tool;
+      let who = pts.length === 1 ? pts[0] : null;
+      if (!who && tool) {
+        // which of several: the one whose axis this face of the drill is round
+        const t = tool.names.findIndex(ns => ns.includes(base));
+        if (t < 0) return null;
+        const ax = round(tool.faces[t]), p = ax ? ax.p : centreOf(tool, t);
+        who = pts.find(e => v3.len(v3.cross(v3.sub(p, toWorld(sk.frame, e.c)), sk.frame.n)) < 1e-5);
+      }
+      const what = who && role(f, i);
+      return what ? f.id + '.@' + who.id + '.' + what : null;
+    };
+    const firm = (i, nm, deep) => {
+      const cut = nm.indexOf('~'), base = cut < 0 ? nm : nm.slice(0, cut), copy = cut < 0 ? '' : nm.slice(cut), m = /^(.+)\.(d?m\d+|side|r([0-9a-z]+)(\.\d+)?)$/.exec(base);
+      if (!m) return nm;
+      const f = feat(m[1]);
+      if (m[3] === undefined) { const h = m[2][0] === 'm' ? holeName(m[1], base, i) : null; return h && h + copy; }
+      if (!f || (f.type !== 'fillet' && f.type !== 'chamfer')) return nm;
+      // a round or a bevel is named after the two faces it lies between: as firm as they are
+      if (m[4] || deep) return null;
+      const by = beside(i), of = k => b.names[k][0];
+      for (const p of by) for (const q of by) if (p < q && hashText([2166136261, 1], [of(p), of(q)].sort().join('|'))[0].toString(36) === m[3]) return [p, q].every(k => firm(k, of(k), true) === of(k)) ? nm : null;
+      return null;
+    };
+    b.firm = b.names.map((ns, i) => ns.map(nm => { try { return firm(i, nm); } catch (err) { return null; } }));
+    return b.firm;
+  }
+  const firmName = (x, i) => firmOf(x)[i].find(Boolean) || null;
+  /* the edges between two faces so named (every piece, where an edge is broken): in the part they were on, or failing
+     that in another. D: { S, doc, vars } */
+  function edgesHeld(D, ref) {
+    for (const b of [bodyFor(D.S, ref), ...D.S.parts].filter(Boolean)) {
+      edgesOf(b);
+      const firm = firmOf(Object.assign({ b }, D)), has = (i, n) => b.names[i].includes(n) || firm[i].includes(n), [n0, n1] = ref.faces, js = [];
+      b.edgeFaces.forEach((fs, j) => { if (fs.length === 2 ? (has(fs[0], n0) && has(fs[1], n1)) || (has(fs[0], n1) && has(fs[1], n0)) : fs.length === 1 && has(fs[0], n0) && (n1 === undefined || n1 === n0)) js.push(j); });
+      if (js.length) return { b, js };
+    }
+    return null;
+  }
+  /* the round edges of the hole one of the ref's faces is of, whatever is left of it (a counterbored hole made plain has
+     no counterbore's rim, but its centre is where it was) */
+  function holeRims(D, ref) {
+    const parts = n => /^(.+\.@[^.~]+)\.\w(~.*)?$/.exec(n || ''), of = ref.faces.map(parts).find(Boolean);
+    if (!of) return null;
+    const mine = n => { const m = parts(n); return !!m && m[1] === of[1] && m[2] === of[2]; };
+    for (const b of [bodyFor(D.S, ref), ...D.S.parts].filter(Boolean)) {
+      const es = edgesOf(b), firm = firmOf(Object.assign({ b }, D)), js = [];
+      b.edgeFaces.forEach((fs, j) => { if (fs.some(i => firm[i].some(mine)) && roundOf(es[j])) js.push(j); });
+      if (js.length) return { b, js };
+    }
+    return null;
+  }
+  const HOLE_FACE = /^.+\.@[^.~]+\.\w(~.*)?$/;
+  const roundOf = e => { const c = T(new oc.BRepAdaptor_Curve(e)); if (c.GetType() !== oc.GeomAbs_CurveType.GeomAbs_Circle) return null; const ci = T(c.Circle()), ax = T(ci.Axis()); return { c: xyz(T(ax.Location())), n: xyz(T(ax.Direction())), r: ci.Radius(), from: xyz(T(c.Value(c.FirstParameter()))), sweep: c.LastParameter() - c.FirstParameter() }; };
+  /* the ref of a round edge for its centre: the edge itself, or, if one of its faces has no firm name (a bevelled hole's
+     rim), another round edge about the same axis whose faces have */
+  function centreRef(x, j) {
+    const { b } = x, es = edgesOf(b), g = roundOf(es[j]), firm = k => b.edgeFaces[k].length > 0 && b.edgeFaces[k].every(i => firmName(x, i));
+    let best = j;
+    if (g && !firm(j)) { let bd = Infinity; es.forEach((e, k) => { const o = roundOf(e); if (!o || v3.len(v3.cross(o.n, g.n)) > 1e-6 || v3.len(v3.cross(v3.sub(o.c, g.c), g.n)) > 1e-6 || !firm(k)) return; const d = near(o.c, g.c); if (d < bd) { bd = d; best = k; } }); }
+    return { kind: 'edge', part: b.id, faces: b.edgeFaces[best].map(i => firmName(x, i) || b.names[i][0]), pt: midOf(b, best).map(r6) };
+  }
+  /* a pick on a round edge of a drilled hole as a drawing keeps it: with its faces' firm names too (firm), so a diameter stays on its
+     own hole whichever way the kernel counts them. Any other edge: as refOf has it */
+  function holeRef(x, pick) {
+    const ref = refOf(x.S, pick);
+    if (pick.kind !== 'edge' || curveType(edgesOf(x.b)[pick.index]) !== 'circle') return ref;
+    const firm = x.b.edgeFaces[pick.index].map(i => firmName(x, i) || x.b.names[i][0]);
+    return firm.some(n => HOLE_FACE.test(n)) ? Object.assign(ref, { firm }) : ref;
+  }
+  /* the edge so held: between the faces so named, or failing that (a bevel on the rim, a counterbore gone) another round edge of
+     the same wall, which has the same diameter; the nearest to where it was */
+  function holeEdge(D, ref) {
+    let hit = edgesHeld(D, Object.assign({}, ref, { faces: ref.firm }));
+    const wall = ref.firm.find(n => HOLE_FACE.test(n) && /\.[wb](~|$)/.test(n));
+    if (!hit && wall) for (const b of [bodyFor(D.S, ref), ...D.S.parts].filter(Boolean)) {
+      const es = edgesOf(b), firm = firmOf(Object.assign({ b }, D)), js = [];
+      b.edgeFaces.forEach((fs, j) => { if (fs.some(i => firm[i].includes(wall)) && roundOf(es[j])) js.push(j); });
+      if (js.length) { hit = { b, js }; break; }
+    }
+    return hit && { b: hit.b, j: hit.js.reduce((a, k) => (near(midOf(hit.b, k), ref.pt) < near(midOf(hit.b, a), ref.pt) ? k : a)) };
+  }
+  /* where an edge goes through the plane at o with normal n: [{ p, side }] (side: for a circle, which is crossed twice,
+     the way from the middle of the two towards this one) */
+  function crossings(e, o, n) {
+    const off = p => v3.dot(v3.sub(p, o), n), g = roundOf(e);
+    if (g) {
+      const t = v3.cross(n, g.n), tl = v3.len(t);
+      if (tl < 1e-6) return [];
+      const u = v3.mul(t, 1 / tl), m = v3.unit(v3.cross(g.n, u)), d = -off(g.c) / v3.dot(m, n);
+      if (Math.abs(d) > g.r - 1e-6) return [];
+      const a = v3.mul(v3.sub(g.from, g.c), 1 / g.r), b = v3.cross(g.n, a), h = Math.sqrt(g.r * g.r - d * d);
+      return [u, v3.mul(u, -1)].map(s => ({ p: v3.add(g.c, v3.add(v3.mul(m, d), v3.mul(s, h))), side: s })).filter(x => { const q = v3.sub(x.p, g.c), w = Math.atan2(v3.dot(q, b), v3.dot(q, a)), tol = 1e-6 / g.r; return (w < -tol ? w + 2 * Math.PI : w) <= g.sweep + tol; });
+    }
+    const c = T(new oc.BRepAdaptor_Curve(e)), t0 = c.FirstParameter(), t1 = c.LastParameter(), at = t => xyz(T(c.Value(t)));
+    if (c.GetType() === oc.GeomAbs_CurveType.GeomAbs_Line) {
+      const a = at(t0), b = at(t1), da = off(a), db = off(b);
+      if (Math.abs(da - db) < 1e-6 || Math.min(da, db) > 1e-7 || Math.max(da, db) < -1e-7) return [];
+      return [{ p: v3.add(a, v3.mul(v3.sub(b, a), Math.max(0, Math.min(1, da / (da - db))))) }];
+    }
+    const N = 128, T_ = i => t0 + (t1 - t0) * i / N, ds = Array.from({ length: N + 1 }, (_, i) => off(at(T_(i)))), out = [];
+    if (ds.every(d => Math.abs(d) < 1e-6)) return [];
+    const put = p => { if (!out.some(x => near(x.p, p) < 1e-5)) out.push({ p }); };
+    for (let i = 0; i <= N; i++) {
+      if (Math.abs(ds[i]) < 1e-7) { put(at(T_(i))); continue; }
+      if (i === N || Math.abs(ds[i + 1]) < 1e-7 || ds[i] * ds[i + 1] > 0) continue;
+      let a = T_(i), b = T_(i + 1); for (let k = 0; k < 60; k++) { const mid = (a + b) / 2; if (off(at(mid)) * ds[i] > 0) a = mid; else b = mid; }
+      put(at((a + b) / 2));
+    }
+    return out;
+  }
+  /* the one crossing meant, of all there are on the edges held to; none if there is any doubt which it is */
+  function crossingOf(all, side) {
+    const xs = []; for (const x of all) if (!xs.some(y => near(x.p, y.p) < 1e-5)) xs.push(x);
+    if (!side) return xs.length === 1 ? xs[0] : null;
+    const way = x => x.side || (xs.length === 2 ? v3.unit(v3.sub(x.p, xs.find(y => y !== x).p)) : null), on = xs.filter(x => { const w = way(x); return w && v3.dot(w, side) > 0.5; });
+    return on.length === 1 ? on[0] : null;
+  }
+  /* the corners a section's plane makes on a part, in the part's own millimetres: each where it crosses an edge between
+     two faces with firm names, and only if that says which corner it is for good. (Where the plane goes through a corner
+     the part has, that corner is there to hold to) */
+  function cutCorners(x, o, n) {
+    const { b } = x, es = edgesOf(b), hits = [], out = [];
+    es.forEach((e, j) => { if (b.edgeFaces[j].length === 2) { const xs = crossings(e, o, n); if (xs.length) hits.push({ j, xs }); } });
+    if (!hits.length) return out;
+    const own = vertsOf(b).filter((v, k) => vertFaces(b)[k].length > 2).map(v => xyz(T(oc.BRep_Tool.Pnt(v)))).filter(p => Math.abs(v3.dot(v3.sub(p, o), n)) < 1e-5), firm = firmOf(x);
+    for (const { j, xs } of hits) {
+      const [f0, f1] = b.edgeFaces[j], faces = [firmName(x, f0), firmName(x, f1)];
+      if (!faces[0] || !faces[1]) continue;
+      const has = (i, nm) => b.names[i].includes(nm) || firm[i].includes(nm);
+      const all = hits.filter(h => { const [a, c] = b.edgeFaces[h.j]; return (has(a, faces[0]) && has(c, faces[1])) || (has(a, faces[1]) && has(c, faces[0])); }).flatMap(h => h.xs);
+      for (const y of xs) {
+        if (own.some(p => near(p, y.p) < 1e-5)) continue;
+        const two = all.filter(z => near(z.p, y.p) > 1e-5), side = y.side || (two.length ? v3.unit(v3.sub(y.p, two[0].p)) : null), got = crossingOf(all, side);
+        if (got && near(got.p, y.p) < 1e-5) out.push(Object.assign({ j, p: y.p, ref: { kind: 'edge', part: b.id, faces, pt: midOf(b, j).map(r6) } }, side ? { side: side.map(r6) } : {}));
+      }
+    }
     return out;
   }
   /* ---------- a drawing: parts seen square on from a direction, as lines on paper ----------
@@ -1338,14 +1764,17 @@ export function makeKernel(oc) {
     const out = [];
     try {
       const bodies = asmBodies(items), shapes = bodies.map(x => moved(x.b.shape, x.t));
+      // how far a curve may be from the lines it is drawn as: 0.01 mm on the paper with the parts right across an A2 sheet
+      const fine = 2.5e-5 * Math.max(1e-3, ...shapes.map(sh => { const bb = bbox(sh); return bb ? near(bb[0], bb[1]) : 0; }));
       // each part's threads, where the drawing has it
-      const turnQ = (q, v) => { const [x, y, z, w] = q, ux = [x, y, z], t = v3.mul(v3.cross(ux, v), 2), c = v3.cross(ux, t); return [v[0] + w * t[0] + c[0], v[1] + w * t[1] + c[1], v[2] + w * t[2] + c[2]]; };
       const threads = bodies.flatMap(x => { let ts = []; try { ts = threadsOf(x.S, x.b); } catch (err) { ts = []; } const q = x.it.q || [0, 0, 0, 1], p = x.it.p || [0, 0, 0]; return ts.map(t => Object.assign({}, t, { from: v3.add(turnQ(q, t.from), p), dir: turnQ(q, t.dir) })); });
       for (const v of views) {
         const res = { id: v.id, vis: [], hid: [], cut: [], circles: [], threads: [] };
         const up = v3.cross(v.n, v.x), P2 = p => [+v3.dot(p, v.x).toFixed(6), +v3.dot(p, up).toFixed(6)];
         let shown = shapes;
         if (v.cut) {
+          // (corners: what a dimension can hold to of the corners the cut makes, each with its item's place in the list)
+          res.corners = bodies.flatMap((x, i) => { const { q = [0, 0, 0, 1], p = [0, 0, 0] } = x.it, back = [-q[0], -q[1], -q[2], q[3]]; try { return cutCorners(x, turnQ(back, v3.sub(v.cut.o, p)), turnQ(back, v.cut.n)).map(k => Object.assign({ i, w: v3.add(turnQ(q, k.p), p), ref: k.ref }, k.side ? { side: k.side } : {})); } catch (err) { return []; } });
           // a section: the half of space on the eye's side of the plane taken away, and the faces left on the plane hatched
           const big = Math.max(1000, ...shapes.map(sh => { const bb = bbox(sh); return bb ? near(bb[0], bb[1]) * 4 : 0; }));
           const pf = T(new oc.BRepBuilderAPI_MakeFace(T(new oc.gp_Pln(pnt(v.cut.o), gdir(v.cut.n))), -big, big, -big, big)).Face();
@@ -1361,7 +1790,7 @@ export function makeKernel(oc) {
             if (!vs.length || !vs.every(p => Math.abs(v3.dot(p, v.cut.n) - h0) < 1e-6)) continue;
             // each of its loops as a ring of points: its edges stepped along and joined end to end
             for (const wr of subShapes(fc, TA.TopAbs_WIRE)) {
-              const segs = subShapes(wr, TA.TopAbs_EDGE).map(e => { const c = T(new oc.BRepAdaptor_Curve(e)), t0 = c.FirstParameter(), t1 = c.LastParameter(), n = c.GetType() === oc.GeomAbs_CurveType.GeomAbs_Line ? 1 : 24, pts = []; for (let k = 0; k <= n; k++) pts.push(P2(xyz(T(c.Value(t0 + (t1 - t0) * k / n))))); return pts; });
+              const segs = subShapes(wr, TA.TopAbs_EDGE).map(e => { return curveSteps(T(new oc.BRepAdaptor_Curve(e)), 24, fine).pts.map(P2); });
               if (!segs.length) continue;
               const ring = segs.shift().slice(), same = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 1e-5;
               for (let guard = 0; segs.length && guard < 10000; guard++) {
@@ -1379,6 +1808,9 @@ export function makeKernel(oc) {
           hlr.Projector(T(new oc.HLRAlgo_Projector(T(new oc.gp_Ax2(pnt([0, 0, 0]), gdir(v.n), gdir(v.x))))));
           hlr.Update(); hlr.Hide();
           const hs = T(new oc.HLRBRep_HLRToShape(hlr));
+          // (box: the view's size as it is placed by on the sheet: by each curve in 32 steps, however finely it is drawn,
+          // so a drawing keeps its views where they were)
+          const bx = [Infinity, Infinity, -Infinity, -Infinity];
           const take = (comp, into) => {
             if (!comp || comp.IsNull()) return;
             try { oc.BRepLib.BuildCurves3d(comp); } catch (err) { /* as they are */ }
@@ -1386,14 +1818,15 @@ export function makeKernel(oc) {
               try {
                 const c = T(new oc.BRepAdaptor_Curve(e)), t0 = c.FirstParameter(), t1 = c.LastParameter();
                 if (!(Math.abs(t1 - t0) > 1e-12) || !Number.isFinite(t0) || !Number.isFinite(t1)) continue;
-                const n = c.GetType() === oc.GeomAbs_CurveType.GeomAbs_Line ? 1 : 32, run = [];
-                for (let i = 0; i <= n; i++) { const p = T(c.Value(t0 + (t1 - t0) * i / n)); run.push(+p.X().toFixed(6), +p.Y().toFixed(6)); }
+                const { pts, k } = curveSteps(c, 32, fine), run = [];
+                pts.forEach((p, i) => { const x = +p[0].toFixed(6), y = +p[1].toFixed(6); run.push(x, y); if (i % k === 0) { bx[0] = Math.min(bx[0], x); bx[1] = Math.min(bx[1], y); bx[2] = Math.max(bx[2], x); bx[3] = Math.max(bx[3], y); } });
                 into.push(run);
               } catch (err) { /* that edge left out */ }
             }
           };
           take(hs.VCompound(), res.vis); take(hs.OutLineVCompound(), res.vis);
           take(hs.HCompound(), res.hid); take(hs.OutLineHCompound(), res.hid);
+          if (bx[0] !== Infinity) res.box = bx;
           // round edges seen end on (each centre once, at its size): where the centre marks go
           for (const sh of shown) for (const e of subShapes(sh, TA.TopAbs_EDGE)) {
             try {
@@ -1423,20 +1856,41 @@ export function makeKernel(oc) {
   }
   /* what a drawing's dimensions hold to, found on the model as it is now. reqs: [{ doc, part, p, q, ref }] (ref: a
      corner's or an edge's, as refs gives them): a corner's place; a round edge's centre, radius and axis; where the
-     assembly puts them. null where it is gone. And the refs of picks, for a studio that is not the one in hand. */
+     assembly puts them. null where it is gone. at: a place on the edge instead, 'centre' (its centre) or 'cut' (where
+     cut, a section's plane, crosses it; side: which of two). And the refs of picks, for a studio that is not the one
+     in hand (a drilled hole's edge with its firm names: holeRef). at 'rim': where a round edge seen from the side is
+     widest, the end of a cone's or a cylinder's outline (eye: the way to the eye of the view; side: which of its two ends). */
   function drawLocate(reqs) {
     const keepLast = last, out = [];
     try {
       const byDoc = new Map();
-      for (const r of reqs) if (!byDoc.has(r.doc.id)) { regen(r.doc, {}); byDoc.set(r.doc.id, last.S); }
+      for (const r of reqs) if (!byDoc.has(r.doc.id)) { regen(r.doc, {}); byDoc.set(r.doc.id, { S: last.S, doc: last.doc, vars: last.vars }); }
       for (const r of reqs) {
-        const S = byDoc.get(r.doc.id), q = r.q || [0, 0, 0, 1], p = r.p || [0, 0, 0];
-        const put = v => { const [x, y, z, w] = q, ux = [x, y, z], t = v3.mul(v3.cross(ux, v), 2), c = v3.cross(ux, t); return [v[0] + w * t[0] + c[0] + p[0], v[1] + w * t[1] + c[1] + p[1], v[2] + w * t[2] + c[2] + p[2]]; };
-        const turn = v => { const o = put([0, 0, 0]), e = put(v); return v3.sub(e, o); };
+        const D = byDoc.get(r.doc.id), S = D.S, q = r.q || [0, 0, 0, 1], p = r.p || [0, 0, 0];
+        const turn = v => turnQ(q, v), put = v => v3.add(turn(v), p);
         try {
-          if (r.pick) { const ref = refOf(S, r.pick); out.push({ ref }); continue; }
+          if (r.pick && r.at === 'centre') { const b = S.parts.find(x => x.id === r.pick.part); out.push({ ref: centreRef(Object.assign({ b }, D), r.pick.index) }); continue; }
+          if (r.pick) {
+            const b = S.parts.find(x => x.id === r.pick.part), x = Object.assign({ b }, D);
+            if (r.at === 'rim') { const j = r.pick.index; edgesOf(b); const faces = b.edgeFaces[j].map(i => firmName(x, i)); out.push(faces.every(Boolean) ? { ref: { kind: 'edge', part: b.id, faces, pt: midOf(b, j).map(r6) } } : null); continue; }
+            out.push({ ref: holeRef(x, r.pick) }); continue;
+          }
           if (r.ref.kind === 'vertex') { out.push({ pt: put(findVertex(S, r.ref)) }); continue; }
-          const hit = findEdge(S, r.ref, true), e = edgesOf(hit.b)[hit.j], c = T(new oc.BRepAdaptor_Curve(e));
+          if (r.at) {
+            const hit = edgesHeld(D, r.ref) || (r.at === 'centre' ? holeRims(D, r.ref) : null), es = hit && edgesOf(hit.b);
+            if (!hit) { out.push(null); continue; }
+            if (r.at === 'centre') { const j = hit.js.reduce((a, k) => (near(midOf(hit.b, k), r.ref.pt) < near(midOf(hit.b, a), r.ref.pt) ? k : a)), g = roundOf(es[j]); out.push(g && { pt: put(g.c) }); continue; }
+            if (r.at === 'rim') {
+              const eye = r.eye && turnQ([-q[0], -q[1], -q[2], q[3]], r.eye), g = hit.js.map(j => ({ j, g: roundOf(es[j]) })).filter(k => k.g && eye && Math.abs(v3.dot(k.g.n, eye)) < 1e-6);
+              const x = g.length ? crossingOf(g.flatMap(k => crossings(es[k.j], k.g.c, eye)), r.side) : null;
+              out.push(x ? { pt: put(x.p) } : null); continue;
+            }
+            const back = [-q[0], -q[1], -q[2], q[3]], o = r.cut && turnQ(back, v3.sub(r.cut.o, p)), n = r.cut && turnQ(back, r.cut.n), x = o && crossingOf(hit.js.flatMap(j => crossings(es[j], o, n)), r.side);
+            out.push(x ? { pt: put(x.p) } : null); continue;
+          }
+          const hit = r.ref.firm ? holeEdge(D, r.ref) : findEdge(S, r.ref, true);
+          if (!hit) { out.push(null); continue; }
+          const e = edgesOf(hit.b)[hit.j], c = T(new oc.BRepAdaptor_Curve(e));
           if (c.GetType() === oc.GeomAbs_CurveType.GeomAbs_Circle) { const ci = T(c.Circle()), ax = T(ci.Axis()); out.push({ c: put(xyz(T(ax.Location()))), r: ci.Radius(), n: turn(xyz(T(ax.Direction()))) }); }
           else out.push(null);
         } catch (err) { out.push(null); }
@@ -1444,19 +1898,32 @@ export function makeKernel(oc) {
     } finally { last = keepLast; flush(); }
     return out;
   }
-  /* which parts run into each other: each pair that shares some volume, and how much */
-  function asmClash(items) {
+  /* a shape of the moment as a mesh and its edges, made on a copy (the faces it shares with the parts keep their own) */
+  function sharedMesh(sh) {
+    const ang = subShapes(sh, TA.TopAbs_FACE).length > 150 ? 0.6 : 0.2;
+    const s = T(new oc.BRepBuilderAPI_Transform(sh, T(new oc.gp_Trsf()), true, false)).Shape(), tol = meshTol({ shape: s }), m = meshRaw(s, tol, ang), er = oc.ReplicadEdgeMeshExtractor.extract(s, tol, ang);
+    const seg = new Float32Array(oc.wasmMemory.buffer, er.getLinesPtr(), er.getLinesSize()).slice();
+    er.delete();
+    return { pos: m.pos, nrm: m.nrm, idx: m.idx, seg };
+  }
+  /* which parts run into each other: each pair that shares some volume, and how much. Two items of one group (a
+     sub-assembly's parts) are not asked about; shapes: what each pair shares too, as a mesh to draw, for as many as
+     two seconds of meshing gives (the volumes are the answer; they are not to wait minutes for a picture) */
+  function asmClash(items, shapes) {
     const out = [];
+    let left = 2000;
     try {
-      const bs = asmBodies(items).map(x => { const s = moved(x.b.shape, x.t); return { id: x.it.id, s, bb: bbox(s) }; });
+      const bs = asmBodies(items).map(x => { const s = moved(x.b.shape, x.t); return { id: x.it.id, group: x.it.group, s, bb: bbox(s) }; });
       for (let i = 0; i < bs.length; i++) for (let j = i + 1; j < bs.length; j++) {
         const a = bs[i], b = bs[j];
-        if (!a.bb || !b.bb || [0, 1, 2].some(k => a.bb[0][k] > b.bb[1][k] - 1e-7 || b.bb[0][k] > a.bb[1][k] - 1e-7)) continue;
+        if ((a.group && a.group === b.group) || !a.bb || !b.bb || [0, 1, 2].some(k => a.bb[0][k] > b.bb[1][k] - 1e-7 || b.bb[0][k] > a.bb[1][k] - 1e-7)) continue;
         const op = T(new oc.BRepAlgoAPI_Common());
         op.SetArguments(listFrom([a.s])); op.SetTools(listFrom([b.s])); op.Build(prog());
         if (!op.IsDone()) continue;
         const sh = op.Shape(), v = solidsOf(sh).length ? props(sh, 'v').m : 0;
-        if (v > 1e-6) out.push({ a: a.id, b: b.id, volume: v });
+        if (!(v > 1e-6)) continue;
+        const c = { a: a.id, b: b.id, volume: v }, t0 = Date.now(); out.push(c);
+        if (shapes && left > 0) { c.mesh = sharedMesh(sh); left -= Date.now() - t0; }
       }
     } finally { flush(); }
     return out;
@@ -1497,15 +1964,16 @@ export function makeKernel(oc) {
     if (!bs.length) throw new Error('there are no parts to export');
     return bs.length === 1 ? bs[0].shape : compound(bs.map(b => b.shape));
   }
-  function exportStep(ids) { try { return writeStep(exportShapes(ids)); } finally { flush(); } }
-  function writeStep(shape) {
+  function exportStep(ids, whole) { try { const S = last.S, bs = ids && ids.length ? S.parts.filter(p => ids.includes(p.id)) : S.parts; return writeStep(exportShapes(ids), bs.map(b => partLook(last.doc, b.id, S.parts.indexOf(b)).name), whole || last.doc.name); } finally { flush(); } }
+  /* names: the parts' own, in the shape's order; whole: what they make together (one part: its name) */
+  function writeStep(shape, names, whole) {
     {
       oc.Interface_Static.SetCVal('write.step.unit', 'MM'); oc.Interface_Static.SetIVal('write.step.schema', 5);
       const w = T(new oc.STEPControl_Writer());
       w.Transfer(shape, oc.STEPControl_StepModelType.STEPControl_AsIs, true, prog());
       if (w.Write('/export.step') !== oc.IFSelect_ReturnStatus.IFSelect_RetDone) throw new Error('the STEP file could not be written');
       const bytes = oc.FS.readFile('/export.step'); oc.FS.unlink('/export.step');
-      return bytes;
+      return new TextEncoder().encode(stepNamed(new TextDecoder().decode(bytes), names, names.length === 1 ? names[0] : whole || 'Parts'));
     }
   }
   function exportStl(ids, fine) { try { return writeStl(exportShapes(ids), fine); } finally { flush(); } }
@@ -1518,9 +1986,36 @@ export function makeKernel(oc) {
       return bytes;
     }
   }
+  /* which side of an extrude's start a face is on: how far its middle is along the start's own normal. from: the sketch's
+     id, or the face extruded (a ref) */
+  function sideOf(from, ref) {
+    try {
+      const S = last.S, hit = typeof from === 'string' ? null : findFace(S, from), F = hit ? faceFrame(hit.b.faces[hit.i], from.out === true) : sketchOf(S, from).frame, to = findFace(S, ref);
+      return v3.dot(v3.sub(centreOf(to.b, to.i), F.o), F.n);
+    } finally { flush(); }
+  }
   function refs(picks) { try { return picks.map(p => refOf(last.S, p)); } finally { flush(); } }
-  /* an edge flattened onto a plane, as sketch shapes: a line or a circle where it is, else steps */
-  function edgeShapes(e, F) {
+  /* a circle (or a part of one, from t0 to t1) not square to a plane, flattened onto it: a straight line where it is seen
+     edge on, else an ellipse (or that part of one) */
+  function slantCircle(c, ci, t0, t1, F) {
+    const r = ci.Radius(), cc = toPlane(F, xyz(T(ci.Location()))), ax = xyz(T(T(ci.Axis()).Direction())), w = v3.cross(ax, F.n), k = 1 / Math.hypot(...w), u = [v3.dot(w, F.x) * k, v3.dot(w, F.y) * k];
+    const tilt = Math.abs(v3.dot(ax, F.n)), full = Math.abs(t1 - t0 - 2 * Math.PI) < 1e-6, at = t => { const q = toPlane(F, xyz(T(c.Value(t)))), d = [q[0] - cc[0], q[1] - cc[1]]; return [d[0] * u[0] + d[1] * u[1], d[1] * u[0] - d[0] * u[1]]; };
+    if (tilt < 1e-6) {
+      // (its ends, or how far round it reaches between them, whichever is further out each way)
+      const xs = [at(t0)[0], at(t1)[0]], top = Math.atan2(at(Math.PI / 2)[0], at(0)[0]);
+      for (let n = -4; n <= 4; n++) { const t = top + n * Math.PI; if (t > t0 && t < t1) xs.push(n % 2 ? -r : r); }
+      const P = x => [cc[0] + u[0] * x, cc[1] + u[1] * x], lo = Math.min(...xs), hi = Math.max(...xs);
+      return hi - lo > 1e-7 ? { t: 'line', a: P(lo), b: P(hi) } : null;
+    }
+    const ry = r * tilt, E = { t: 'ellipse', c: cc, rx: r, ry, rot: Math.atan2(u[1], u[0]) / DEGR };
+    if (full) return E;
+    const m1 = v => ((v % 1) + 1) % 1, uOf = t => { const [x, y] = at(t); return m1(Math.atan2(y / ry, x / r) / (2 * Math.PI)); };
+    let a = uOf(t0), b = uOf(t1); if (m1(uOf((t0 + t1) / 2) - a) > m1(b - a)) [a, b] = [b, a];
+    return Object.assign(E, { u0: a, u1: b > a ? b : b + 1 });
+  }
+  /* an edge flattened onto a plane, as sketch shapes: a line or a circle where it is, else steps. round: a circle at a
+     slant as the one shape it is seen as (what Use brings in now; a sketch from before has the steps) */
+  function edgeShapes(e, F, round) {
     const out = [], c = T(new oc.BRepAdaptor_Curve(e)), t0 = c.FirstParameter(), t1 = c.LastParameter(), G = oc.GeomAbs_CurveType;
     if (c.GetType() === G.GeomAbs_Line) return [{ t: 'line', a: toPlane(F, xyz(T(c.Value(t0)))), b: toPlane(F, xyz(T(c.Value(t1)))) }];
     if (c.GetType() === G.GeomAbs_Circle) {
@@ -1535,6 +2030,7 @@ export function makeKernel(oc) {
         if (!ccw) [a0, a1] = [a1, a0];
         return [{ t: 'arc', c: cc, r, a0, a1 }];
       }
+      if (round) { const g = slantCircle(c, ci, t0, t1, F); return g ? [g] : []; }
     }
     const n = 16; let prev = toPlane(F, xyz(T(c.Value(t0))));
     for (let k = 1; k <= n; k++) { const q = toPlane(F, xyz(T(c.Value(t0 + (t1 - t0) * k / n)))); out.push({ t: 'line', a: prev, b: q }); prev = q; }
@@ -1552,7 +2048,12 @@ export function makeKernel(oc) {
         const sc = T(new oc.BRepAlgoAPI_Section(p.kind === 'face' ? b.faces[p.index] : b.shape, pln, false));
         sc.Build(prog());
         if (!sc.IsDone()) continue;
-        for (const e of subShapes(sc.Shape(), TA.TopAbs_EDGE)) out.push(...edgeShapes(e, F));
+        for (const e of subShapes(sc.Shape(), TA.TopAbs_EDGE)) {
+          // (a flat cut of a curved wall may be straight without being called a line: one line then, not steps along it)
+          const sh = edgeShapes(e, F), a = sh[0].a, z = sh[sh.length - 1].b, L = sh.length > 1 ? Math.hypot(z[0] - a[0], z[1] - a[1]) : 0;
+          const off = q => Math.abs((q[0] - a[0]) * (z[1] - a[1]) - (q[1] - a[1]) * (z[0] - a[0])) / L;
+          out.push(...(L > 1e-6 && sh.every(g => off(g.b) < 1e-6) ? [{ t: 'line', a, b: z }] : sh));
+        }
       }
     } finally { flush(); }
     return out;
@@ -1567,26 +2068,44 @@ export function makeKernel(oc) {
         if (!b) continue;
         const es = p.kind === 'edge' ? [edgesOf(b)[p.index]] : p.kind === 'face' ? subShapes(b.faces[p.index], TA.TopAbs_EDGE) : [];
         for (const e of es) {
-          const sh = edgeShapes(e, F);
-          if (sh.length === 1) { edgesOf(b); const j = p.kind === 'edge' ? p.index : indexer(b.edges)(e); if (j >= 0) { const r = refOf(last.S, { part: b.id, kind: 'edge', index: j }); sh[0].src = { kind: 'edge', part: r.part, faces: r.faces, pt: r.pt }; } }
+          const sh = edgeShapes(e, F, true), slant = sh.length === 1 && edgeShapes(e, F).length !== 1;
+          if (sh.length === 1) { edgesOf(b); const j = p.kind === 'edge' ? p.index : indexer(b.edges)(e); if (j >= 0) { const r = refOf(last.S, { part: b.id, kind: 'edge', index: j }); sh[0].src = Object.assign({ kind: 'edge', part: r.part, faces: r.faces, pt: r.pt }, slant ? { round: true } : {}); } }
           out.push(...sh);
         }
       }
     } finally { flush(); }
     return out;
   }
-  /* where edges of the model go through a sketch's plane: points, each with its edge's ref so it can follow */
+  /* the edges that run on smoothly from one of a part's edges, end to end along one face, it among them: a rim that is
+     seen as one line may be many edges */
+  function smoothRim(b, j0) {
+    const es = edgesOf(b), ends = new Map();
+    const endsOf = j => {
+      if (!ends.has(j)) { const c = T(new oc.BRepAdaptor_Curve(es[j])), p = T(new oc.gp_Pnt()), v = T(new oc.gp_Vec()); ends.set(j, [[c.FirstParameter(), 1], [c.LastParameter(), -1]].map(([t, s]) => { c.D1(t, p, v); const d = xyz(v), l = Math.hypot(...d) || 1; return { p: xyz(p), d: d.map(x => x * s / l) }; })); }
+      return ends.get(j);
+    };
+    // (the two ends in one place, and the way in along the one the way out along the other, within half a degree)
+    const runsOn = (e, f) => Math.hypot(...v3.sub(e.p, f.p)) < 1e-5 && v3.dot(e.d, f.d) < -0.99996;
+    const rim = [j0];
+    for (const j of rim) for (const i of b.edgeFaces[j]) b.edgeFaces.forEach((fs, k) => { if (fs.includes(i) && !rim.includes(k) && endsOf(j).some(e => endsOf(k).some(f => runsOn(e, f)))) rim.push(k); });
+    return rim;
+  }
+  /* where edges of the model go through a sketch's plane: points, each with its edge's ref so it can follow. An edge
+     that is a piece of a smooth rim stands for the rim: of all the places that goes through the plane, the one nearest
+     where it was clicked (the pick's point) */
   function piercePoints(picks, F) {
     const out = [];
     try {
       for (const p of picks) {
         const b = last.S.parts.find(x => x.id === p.part);
         if (!b || p.kind !== 'edge') continue;
-        const r = refOf(last.S, { part: b.id, kind: 'edge', index: p.index });
-        for (const c of pierceOf(edgesOf(b)[p.index], F)) out.push({ t: 'point', c, src: { kind: 'edge', part: r.part, faces: r.faces, pt: r.pt } });
+        const es = edgesOf(b), rim = smoothRim(b, p.index), from = toPlane(F, p.point || midOf(b, p.index)), far = h => Math.hypot(h.c[0] - from[0], h.c[1] - from[1]);
+        let hits = rim.flatMap(j => pierceOf(es[j], F).map(c => ({ j, c })));
+        if (rim.length > 1 && hits.length) hits = [hits.reduce((x, y) => (far(y) < far(x) ? y : x))];
+        for (const { j, c } of hits) { const r = refOf(last.S, { part: b.id, kind: 'edge', index: j }); out.push({ t: 'point', c, src: { kind: 'edge', part: r.part, faces: r.faces, pt: r.pt } }); }
       }
     } finally { flush(); }
     return out;
   }
-  return { regen, stepKeys, has, snapshot, restore, lastRan: () => (lastTop ? lastTop.ran : 0), refs, measure, exportStep, exportStl, project: projectEdges, section: sectionEdges, pierce: piercePoints, asmExport, asmMeasure, asmClash, drawingViews, drawLocate, state: () => last.S };
+  return { regen, frameOf: ref => { try { return planeFrame(last.S, ref); } finally { flush(); } }, stepKeys, has, snapshot, restore, lastRan: () => (lastTop ? lastTop.ran : 0), refs, sideOf, measure, exportStep, exportStl, project: projectEdges, section: sectionEdges, pierce: piercePoints, asmExport, asmMeasure, asmClash, drawingViews, drawLocate, state: () => last.S };
 }

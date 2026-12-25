@@ -155,6 +155,7 @@ export async function check(pw, base, shots) {
       const diff = await p.locator('#diffBody .fields').allTextContents();
       ok('Comparing in reverse selection order shows older values first, then the newer ones', diff.join('|') === 'x: 60 to 70|off to on', JSON.stringify(diff));
       await p.click('#diffClose');
+      await checkUnlike(p, ok);
       // a version restored: the picture of what was there before is not shown for it, until an app saves a new one; and the apps are told
       const b1 = calls.data.benches.w1 ? calls.data.benches.w1.find(x => x.id === 'b1') : Object.values(calls.data.benches).flat().find(x => x.id === 'b1');
       b1.thumb = '/v1/benches/b1/thumb?k=old';
@@ -464,4 +465,39 @@ export async function check(pw, base, shots) {
     }
   } finally { await b.close(); }
   return out;
+}
+/* a file whose contents the comparison does not know (CB-136): Compare says so, Merge is not offered, and one that is
+   asked for all the same (a bench marked another app's) is refused before anything is written */
+async function checkUnlike(p, ok) {
+  const cad = d => JSON.stringify({ format: 'jekcad', version: 1, name: 'Plate', features: [{ id: 'f1', type: 'extrude', depth: d }] }), wrote = [];
+  let tool = 'jekcad';
+  const hook = r => {
+    const req = r.request(), path = new URL(req.url()).pathname, j = o => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': req.headers().origin, 'Access-Control-Allow-Credentials': 'true' }, body: JSON.stringify(o) });
+    if (!/^\/v1\/benches\/unlike/.test(path) || req.method() === 'OPTIONS') return r.fallback();
+    if (req.method() !== 'GET') { wrote.push(req.method() + ' ' + path); return j({ version: 9 }); }
+    const b = { id: 'unlike', name: 'Plate', tool, workspace_id: 'w_me', version: 2, updated_at: 2, size_bytes: 9 };
+    if (path.endsWith('/versions')) return j({ bench: b, versions: [{ version: 2, created_at: 2, size_bytes: 9 }, { version: 1, created_at: 1, size_bytes: 9 }], forks: [{ id: 'unlikefork', name: 'Plate (fork)', version: 1, created_at: 3 }], forked_from: { id: 'unlikefrom', name: 'First plate', version: 1 } });
+    return j(Object.assign({ content: cad(/1$/.test(path) ? '10' : '77') }, b));
+  };
+  await p.route('http://localhost:8787/**', hook);
+  const show = async () => { await p.evaluate(() => { location.hash = '#history=unlike'; }); await p.waitForFunction(() => document.querySelector('.rt-hev.origin') && !location.hash); };
+  const said = id => p.locator('#' + id).innerText(), merges = () => p.locator('.rt-hev button').filter({ hasText: /Merge|Bring its changes/ }).count();
+  await show();
+  const none = await merges();
+  await p.getByText('Compare…', { exact: true }).first().click();
+  const at = await said('diffBody'); await p.click('#diffClose');
+  // marked JEKray's: known only once its content is read
+  tool = 'jekray'; await show();
+  await p.getByText('Compare…', { exact: true }).first().click(); await p.getByText('Compare with v2', { exact: true }).click();
+  await p.waitForFunction(() => !/Comparing/.test(document.getElementById('diffBody').textContent));
+  const read = await said('diffBody'); await p.click('#diffClose');
+  const offered = await merges(), refused = [];
+  for (const words of ['Merge into this bench…', 'Merge this fork into it…', 'Bring its changes in…']) {
+    await p.getByText(words, { exact: true }).click(); await p.waitForFunction(() => !/Working out/.test(document.getElementById('mergeBody').textContent));
+    refused.push(/JEKcad documents cannot be merged yet/.test(await said('mergeBody')) && await p.locator('#mergeGo').isDisabled());
+    await p.click('#mergeCancel');
+  }
+  await p.unroute('http://localhost:8787/**', hook);
+  ok('A JEKcad document: Compare says it cannot be compared yet, and no Merge is offered (CB-136)', /JEKcad documents cannot be compared yet/.test(at) && !/No difference/.test(at) && none === 0, JSON.stringify([at, none]));
+  ok('One marked JEKray’s is told by its content: not compared, and each Merge refused with nothing written (CB-136)', /JEKcad documents cannot be compared yet/.test(read) && offered === 3 && refused.every(Boolean) && !wrote.length, JSON.stringify([read, offered, refused, wrote]));
 }

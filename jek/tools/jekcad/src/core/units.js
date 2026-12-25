@@ -31,6 +31,10 @@ function exprTokens(s) {
 }
 /* an expression's value: kind 'len' (mm), 'ang' (degrees) or 'num'; vars maps a variable's name (no #) to its value */
 export function evalExpr(text, vars, kind) {
+  // (what is wrong with it may be a decimal comma: then what to write instead is said)
+  try { return exprValue(text, vars, kind); } catch (err) { throw new Error((/out of place/.test(err.message) && commaWords(text)) || err.message); }
+}
+function exprValue(text, vars, kind) {
   if (typeof text === 'number') { if (!Number.isFinite(text)) throw new Error('not a number'); return text; }
   const src = String(text == null ? '' : text).trim();
   if (!src) throw new Error('empty');
@@ -75,6 +79,30 @@ export function evalExpr(text, vars, kind) {
   if (p < tk.length) throw new Error('“' + (tk[p].v !== undefined ? tk[p].v : tk[p].t) + '” is out of place');
   if (!Number.isFinite(v)) throw new Error('not a finite number');
   return v;
+}
+/* a value as someone types it now: evalExpr, but a comma in a number is refused with what to write instead. (12,500 in a
+   file reads as 12500, as it did when it was saved; someone who writes a decimal comma means 12.5 by it) */
+export function typedExpr(text, vars, kind) {
+  const why = commaWords(text);
+  if (why) throw new Error(why);
+  return evalExpr(text, vars, kind);
+}
+/* what to write in place of a number with a comma in it, or '' */
+function commaWords(text) {
+  const s = String(text == null ? '' : text), calls = [];
+  let name = false;
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (c === '(') calls.push(name); else if (c === ')') calls.pop();
+    // (between a function's brackets a comma parts its values)
+    else if (c === ',' && !calls[calls.length - 1] && /\d/.test(s[i - 1] || '') && /\d/.test(s[i + 1] || '')) {
+      const from = /[\d.,]*$/.exec(s.slice(0, i))[0], num = from + /^[\d.,]*/.exec(s.slice(i))[0], bare = num.replace(/,/g, '');
+      if (num.split(',').length > 2 || num.includes('.')) return 'write ' + bare + ', without a comma';
+      return 'use a point: ' + num.replace(',', '.') + (/,\d{3}$/.test(num) ? ' (or ' + bare + ', without a comma)' : '');
+    }
+    if (!/\s/.test(c)) name = /[A-Za-z0-9_]/.test(c) && (name || /[A-Za-z_]/.test(c));
+  }
+  return '';
 }
 /* the Variables table, in order (a variable may use those above it): { values: {name: value}, errors: {name: why} } */
 export const VAR_NAME = /^[A-Za-z_][A-Za-z0-9_]{0,31}$/;

@@ -9,7 +9,7 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 {% raw %}
 <div class="dx-releases">
 <p class="dx-lead">Choose an app to see its release history, newest first.</p>
-<nav aria-label="Release notes by app"><a href="#jekray">JEKray<span>v1.1</span></a> <a href="#jekion">JEKion<span>v1.0</span></a> <a href="#jekcad">JEKcad<span>v0.12.0</span></a> <a href="#jekfilm">JEKfilm<span>Milestones</span></a> <a href="#jeksuite">JEKsuite<span>Milestones</span></a></nav>
+<nav aria-label="Release notes by app"><a href="#jekray">JEKray<span>v1.1</span></a> <a href="#jekion">JEKion<span>v1.0</span></a> <a href="#jekcad">JEKcad<span>v0.13.0</span></a> <a href="#jekfilm">JEKfilm<span>Milestones</span></a> <a href="#jeksuite">JEKsuite<span>Milestones</span></a></nav>
 
 <section aria-labelledby="jekray">
 <h2 id="jekray">JEKray</h2>
@@ -650,6 +650,32 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <section aria-labelledby="jekcad">
 <h2 id="jekcad">JEKcad</h2>
 <div class="dx-release">
+<div class="dx-version"><h3 id="jekcad-0-13-0">Version 0.13.0</h3><span>25 December 2026</span></div>
+<details>
+<summary>Release notes <small>17 changes</small></summary>
+<ul>
+<li><b>Hole</b>: click a flat face where the hole goes. No sketch is needed first, and a new hole goes into the part.</li>
+<li><b>Dimensions</b> in a sketch are placed with a click, and are level, upright or straight by where you put them. A corner rounded or cut keeps its sizes.</li>
+<li>In a sketch a click adds to what is selected, a box takes line ends, and the right button has Delete.</li>
+<li>The sketch’s tools stay in two rows, and the constraints are drawn and named. A panel can be dragged by its head, and its OK stays in sight in a small window.</li>
+<li><b>New drawings</b> keep the parts list and title block clear of the views, pick the largest scale that fits, and give each overall size once. Drawings you have saved keep their layout.</li>
+<li>A new mate turns the part as little as it can.</li>
+<li>A document has a name of its own, apart from its tabs, and is asked for one when first saved.</li>
+<li>Finish puts the view back as it was before the sketch, and a section opens in the middle of the part.</li>
+<li><b>Open an example</b> in the File menu needs no account.</li>
+<li>A sketch with one outline inside another asks which pieces to extrude.</li>
+<li><b>Undo and Redo</b> name the step they take back, and say so when it is on another tab.</li>
+<li>A feature left without OK is no longer lost in silence: a message brings it back.</li>
+<li>A mate says when it would put one part into the other, and <b>Interference</b> draws what two parts share in red.</li>
+<li>Trim, Extend and Split leave the rest of the sketch where it is, and a constraint that is refused says what is in its way.</li>
+<li>Silhouette takes the whole side of an ellipse or any other smooth curved shape.</li>
+<li>Large parts rebuild faster, and a long rebuild shows how far it is and can be stopped.</li>
+<li>Many faults found by simulated users are fixed.</li>
+</ul>
+</details>
+</div>
+
+<div class="dx-release">
 <div class="dx-version"><h3 id="jekcad-0-12-0">Version 0.12.0</h3><span>23 November 2026</span></div>
 <details>
 <summary>STL import, sub-assemblies and bills of materials <small>8 changes</small></summary>
@@ -705,6 +731,8 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 </details>
 </div>
 
+<details class="dx-history">
+<summary><span>See more…</span><span>See less</span></summary>
 <div class="dx-release">
 <div class="dx-version"><h3 id="jekcad-0-8-0">Version 0.8.0</h3><span>11 November 2026</span></div>
 <details>
@@ -721,8 +749,6 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 </details>
 </div>
 
-<details class="dx-history">
-<summary><span>See more…</span><span>See less</span></summary>
 <div class="dx-release">
 <div class="dx-version"><h3 id="jekcad-0-7-0">Version 0.7.0</h3><span>11 November 2026</span></div>
 <details>

@@ -77,9 +77,9 @@ export async function cadShare() {
   const dlg = document.getElementById('shareDialog'), box = document.getElementById('shareUrl');
   cadShareLive(true);
   box.value = url;
-  if (short) { document.getElementById('shareNote').textContent = 'Anyone with the link opens this Part Studio as it is now, as a copy of their own. The link is kept with your account: delete it below, or in JEKsuite’s My links.'; document.getElementById('shareCopy').textContent = 'Copy link'; if (!dlg.open) dlg.showModal(); box.focus(); box.select(); track('share', 'cad-link'); try { await navigator.clipboard.writeText(url); document.getElementById('shareCopy').textContent = 'Copied'; } catch (err) { /* the button copies */ } return true; }
+  if (short) { document.getElementById('shareNote').textContent = 'Anyone with the link opens this Part Studio as it is now, as a copy of their own. Changes you make later do not show in it: make a new link for those. The link is kept with your account: delete it below, or in JEKsuite’s My links.'; document.getElementById('shareCopy').textContent = 'Copy link'; if (!dlg.open) dlg.showModal(); box.focus(); box.select(); track('share', 'cad-link'); try { await navigator.clipboard.writeText(url); document.getElementById('shareCopy').textContent = 'Copied'; } catch (err) { /* the button copies */ } return true; }
   const noteWhy = why;
-  document.getElementById('shareNote').textContent = noteWhy + url.length.toLocaleString() + ' characters. ' + (url.length > 2000 ? 'That is long: some chat and email apps cut links this size. If it arrives cut short, send the .jekcad file instead.' : 'Anyone with the link opens this Part Studio as it is now. Nothing is uploaded: the Part Studio travels in the link itself.');
+  document.getElementById('shareNote').textContent = noteWhy + url.length.toLocaleString() + ' characters. ' + (url.length > 2000 ? 'That is long: some chat and email apps cut links this size. If it arrives cut short, send the .jekcad file instead.' : 'Anyone with the link opens this Part Studio as it is now. Changes you make later do not show in it: make a new link for those. Nothing is uploaded: the Part Studio travels in the link itself.');
   document.getElementById('shareCopy').textContent = 'Copy link';
   if (!dlg.open) dlg.showModal();
   box.focus(); box.select();
@@ -91,7 +91,7 @@ export async function cadShare() {
 export async function cadOpenShare(hash) {
   try {
     const d = await cadReadShare(hash);
-    openDocData(d, null, { fresh: true });
+    openDocData(d, null, { fresh: true, copy: true });
     if (!EMBED) toast('Opened the shared Part Studio “' + d.name + '”');
     track('import', 'cad-link');
     return true;

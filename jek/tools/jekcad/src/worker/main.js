@@ -1,4 +1,5 @@
 import { makeKernel } from '../engines/kernel.js';
+import { hiddenAlone } from '../core/drawing.js';
 
 /* ==========================================================================
    The kernel worker: OpenCascade loaded on the first request (from the site, never a CDN: the page sends where),
@@ -16,19 +17,23 @@ export function loadCad(base) {
   return kernelLoad;
 }
 /* one request: what it asks of the kernel */
-export function cadRun(K, kind, a) {
-  if (kind === 'regen') return K.regen(a.doc, a.opts);
+/* (step: told as a regeneration goes, each feature about to be made, then the drawing of the parts) */
+export function cadRun(K, kind, a, step) {
+  if (kind === 'regen') return K.regen(a.doc, step ? Object.assign({}, a.opts, { step }) : a.opts);
   if (kind === 'refs') return K.refs(a.picks);
+  if (kind === 'frame') return K.frameOf(a.ref);
+  if (kind === 'side') return K.sideOf(a.from, a.ref);
   if (kind === 'measure') return K.measure(a.picks, a.doc);
-  if (kind === 'step') return K.exportStep(a.parts);
+  if (kind === 'step') return K.exportStep(a.parts, a.name);
   if (kind === 'stl') return K.exportStl(a.parts, a.fine);
   if (kind === 'project') return K.project(a.picks, a.frame);
   if (kind === 'section') return K.section(a.picks, a.frame);
   if (kind === 'pierce') return K.pierce(a.picks, a.frame);
   if (kind === 'asmStep' || kind === 'asmStl') return K.asmExport(kind === 'asmStl' ? 'stl' : 'step', a.items, a.fine);
   if (kind === 'asmMeasure') return K.asmMeasure(a.picks);
-  if (kind === 'asmClash') return K.asmClash(a.items);
+  if (kind === 'asmClash') return K.asmClash(a.items, a.shapes);
   if (kind === 'drawing') return K.drawingViews(a.items, a.views);
+  if (kind === 'hiddenAlone') return a.views.map(v => hiddenAlone(v.vis, v.hid));
   if (kind === 'drawLocate') return K.drawLocate(a.reqs);
   if (kind === 'ping') return true;
   throw new Error('no such request: ' + kind);
@@ -95,7 +100,7 @@ export function workerMain() {
     try {
       const K = await loadCad(args.base);
       if (kind === 'regen') await stepBefore(K, args);
-      const out = cadRun(K, kind, args);
+      const out = cadRun(K, kind, args, step => self.postMessage({ id, step }));
       self.postMessage({ id, out });
       // (after the answer: a studio that took a while is kept for next time)
       if (kind === 'regen' && args.opts && args.opts.keep && K.lastRan() > STEP_SLOW) stepKeep(K.snapshot());

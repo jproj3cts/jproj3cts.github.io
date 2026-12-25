@@ -26,10 +26,17 @@ let sidN = 0;
 export const sketchId = p => p + Date.now().toString(36).slice(-3) + (sidN++).toString(36) + Math.floor(Math.random() * 1296).toString(36);
 /* a sketch's constraints and dimensions, checked against its shapes: one that names a shape not there is dropped */
 export function normCons(cons, ents) {
-  const ids = new Set(ents.map(e => e.id).concat('origin'));
-  return (Array.isArray(cons) ? cons : []).slice(0, 2000).filter(c => c && CON_KINDS.includes(c.t) && Array.isArray(c.r) && c.r.length >= 1 && c.r.length <= 3 && c.r.every(okRef) && c.r.every(r => ids.has(r.e)))
+  const ids = new Set(ents.map(e => e.id).concat('origin')), of = id => ents.find(e => e.id === id);
+  return (Array.isArray(cons) ? cons : []).slice(0, 2000).filter(c => c && CON_KINDS.includes(c.t) && Array.isArray(c.r) && c.r.length >= 1 && c.r.length <= (c.t === 'equal' ? 4 : 3) && c.r.every(okRef) && c.r.every(r => ids.has(r.e)))
     .map(c => Object.assign({ id: typeof c.id === 'string' && c.id.length < 30 ? c.id : sketchId('c'), t: c.t, r: c.r.map(cleanRef) }, c.t === 'fix' && Array.isArray(c.at) ? { at: c.at.slice(0, 6).map(v => sfin(v, 0)) } : {},
-      c.t === 'tangent' && (c.s === 1 || c.s === -1) ? { s: c.s } : {}, c.t === 'tangent' && (c.at === 'p0' || c.at === 'p1') ? { at: c.at } : {}));
+      c.t === 'tangent' && (c.s === 1 || c.s === -1) ? { s: c.s } : {}, c.t === 'tangent' && (c.at === 'p0' || c.at === 'p1') ? { at: c.at } : {}, c.end !== undefined && endFits(c, of) ? { end: c.end } : {}));
+}
+/* a Tangent's or a Curvature's end: the end (a or b, p0 or p1) of the line or arc that the spline's named end runs on from,
+   and is held to leave the way it goes there, never back over it. One from before has none, and takes either way */
+function endFits(c, of) {
+  if ((c.t !== 'tangent' && c.t !== 'curvature') || c.r.length !== 2) return false;
+  const es = c.r.map(r => of(r.e)), si = es[0] && es[0].t === 'spline' ? 0 : 1, sp = es[si], o = es[1 - si];
+  return !!sp && !!o && sp.t === 'spline' && /^q\d+$/.test(c.r[si].k || '') && (o.t === 'line' ? c.end === 'a' || c.end === 'b' : o.t === 'arc' && (c.end === 'p0' || c.end === 'p1'));
 }
 export function normDims(dims, ents) {
   const ids = new Set(ents.map(e => e.id).concat('origin'));
@@ -169,6 +176,29 @@ function sdCurve(p, e) {
   return sg * bd;
 }
 const isFreeCurve = e => !!e && (e.t === 'ellipse' || e.t === 'spline');
+/* the end of a line or an arc that is within tol of a point, by its key; null if neither is, or it is another shape */
+export function endNear(e, p, tol) {
+  const E = new Map([[e.id, e]]), ks = e.t === 'line' ? ['a', 'b'] : e.t === 'arc' ? ['p0', 'p1'] : [];
+  let best = null, bd = tol;
+  for (const k of ks) { const q = hpt(E, { e: e.id, k }), d = Math.hypot(q[0] - p[0], q[1] - p[1]); if (d <= bd) { bd = d; best = k; } }
+  return best;
+}
+/* the angle between the way a spline leaves its end A (first: its first point) and the way the line or arc o runs out at
+   its end k: 0 when it runs straight on, half a turn when it doubles back */
+function runOnAngle(A, first, o, k) {
+  const s = first ? 1 : -1, t = [A.t[0] * s, A.t[1] * s], w = k === 'b' || k === 'p1' ? 1 : -1;
+  const d = o.t === 'line' ? lineDir(o) : [o.c[1] - A.p[1], A.p[0] - o.c[0]], g = [d[0] * w, d[1] * w];
+  return Math.atan2(g[0] * t[1] - g[1] * t[0], g[0] * t[0] + g[1] * t[1]);
+}
+/* a spline's point next to the end a constraint is on, swung about that end to where the line or arc runs on to, if it is
+   more than 30 degrees off: where a solver that takes small steps is started from */
+function turnEnd(E, c) {
+  const si = E.get(c.r[0].e).t === 'spline' ? 0 : 1, sp = E.get(c.r[si].e), o = E.get(c.r[1 - si].e), A = endOfRef(sp, c.r[si]); if (!A) return;
+  const first = c.r[si].k === 'q0', p = first ? sp.pts[0] : sp.pts[sp.pts.length - 1], q = first ? sp.pts[1] : sp.pts[sp.pts.length - 2];
+  const a = runOnAngle(A, first, o, c.end); if (Math.abs(a) < Math.PI / 6) return;
+  const x = q[0] - p[0], y = q[1] - p[1], cs = Math.cos(a), sn = Math.sin(a);
+  q[0] = p[0] + x * cs + y * sn; q[1] = p[1] + y * cs - x * sn;
+}
 /* the end of a spline a constraint means: the one its reference names (q0, or its last point) */
 const endOfRef = (e, r) => splineEnd(e, !(r.k && r.k !== 'q0'));
 const curveC = e => e.c;
@@ -195,6 +225,8 @@ function conResiduals(E, c, out) {
       return;
     }
     case 'equal': {
+      // (of four points: the first two as far apart as the other two)
+      if (c.r.length === 4) { const [a, b, p, q] = c.r.map(P); out.push(Math.hypot(b[0] - a[0], b[1] - a[1]) - Math.hypot(q[0] - p[0], q[1] - p[1])); return; }
       const e1 = en(c.r[0]), e2 = en(c.r[1]); if (!e1 || !e2) return;
       if (e1.t === 'line' && e2.t === 'line') out.push(Math.hypot(...lineDir(e1)) - Math.hypot(...lineDir(e2)));
       else out.push(radiusOf(e1) - radiusOf(e2));
@@ -221,6 +253,7 @@ function conResiduals(E, c, out) {
           return;
         }
         const A = endOfRef(sp, c.r[si]); if (!A) return;
+        if (c.end) { out.push(runOnAngle(A, c.r[si].k === 'q0', o, c.end) * 50); return; }
         if (o.t === 'line') { const d = lineDir(o), n = Math.hypot(...d) || 1e-12; out.push((A.t[0] * d[1] - A.t[1] * d[0]) / n * 50); }
         else if (o.t === 'arc' || o.t === 'circle') out.push((A.t[0] * (A.p[0] - o.c[0]) + A.t[1] * (A.p[1] - o.c[1])) / (Math.hypot(A.p[0] - o.c[0], A.p[1] - o.c[1]) || 1e-12) * 50);
         else if (o.t === 'spline') { const B = endOfRef(o, c.r[1 - si]); if (B) out.push((A.t[0] * B.t[1] - A.t[1] * B.t[0]) * 50); }
@@ -265,9 +298,17 @@ function conResiduals(E, c, out) {
       if (o.t === 'arc' || o.t === 'circle') ko = (A.t[0] * (o.c[1] - A.p[1]) - A.t[1] * (o.c[0] - A.p[0]) < 0 ? -1 : 1) / (o.r || 1e-12);
       else if (o.t === 'spline') { const B = endOfRef(o, c.r[1 - si]); if (!B) return; const same = c.r[si].k === 'q0' ? c.r[1 - si].k === 'q0' : c.r[1 - si].k !== 'q0'; ko = same ? -B.k : B.k; }
       else if (o.t !== 'line') return;
-      out.push((A.k - ko) * 400); return;
+      out.push((A.k - ko) * 400);
+      // (added where a Tangent from before is already, which may be doubled back: this one says which way)
+      if (c.end) out.push(runOnAngle(A, c.r[si].k === 'q0', o, c.end) * 50);
+      return;
     }
-    case 'midpoint': { const p = P(c.r[0]), e = en(c.r[1]); if (!e) return; const m = hpt(E, { e: c.r[1].e, k: 'm' }); out.push(p[0] - m[0], p[1] - m[1]); return; }
+    case 'midpoint': {
+      const p = P(c.r[0]), e = en(c.r[1]);
+      // (of three points: the first half-way between the other two)
+      if (c.r.length === 3) { const a = P(c.r[1]), b = P(c.r[2]); out.push(p[0] - (a[0] + b[0]) / 2, p[1] - (a[1] + b[1]) / 2); return; }
+      if (!e) return; const m = hpt(E, { e: c.r[1].e, k: 'm' }); out.push(p[0] - m[0], p[1] - m[1]); return;
+    }
     case 'concentric': { const e1 = en(c.r[0]), e2 = en(c.r[1]); if (!e1 || !e2) return; const a = hpt(E, { e: e1.id, k: 'c' }), b = hpt(E, { e: e2.id, k: 'c' }); out.push(a[0] - b[0], a[1] - b[1]); return; }
     case 'fix': { const p = P(c.r[0]), at = c.at || p; out.push(p[0] - at[0], p[1] - at[1]); return; }
     case 'symmetric': {
@@ -293,6 +334,17 @@ function dimResidual(E, d, out) {
       return;
     }
   }
+}
+/* which way a dimension between two points p and q goes, by where its value is put (at; px, a pixel's worth of the
+   sketch): 'h' level, above or below them; 'v' upright, beside them; null straight from one to the other, between them
+   or off a corner of the box they span. Two that are level with each other, or one above the other, have only that one */
+export function dimDir(p, q, at, px) {
+  const lo = [Math.min(p[0], q[0]), Math.min(p[1], q[1])], hi = [Math.max(p[0], q[0]), Math.max(p[1], q[1])];
+  if (hi[0] - lo[0] < 4 * px) return 'v';
+  if (hi[1] - lo[1] < 4 * px) return 'h';
+  const within = (i, m) => at[i] >= lo[i] - m && at[i] <= hi[i] + m;
+  if (within(0, 14 * px) && within(1, 14 * px)) return null;
+  return within(0, 0) ? 'h' : within(1, 0) ? 'v' : null;
 }
 /* what a dimension measures now (to show, or to start a new one at) */
 export function dimMeasure(ents, d) {
@@ -384,7 +436,7 @@ function solveCore(ents, cons, dims, extra, opts) {
   const tol = opts.tol || 1e-9, n = S.vars.length;
   // (a curvature bends sharply with its points: its steps may need holding back further before one helps)
   const deep = (cons || []).some(c => c.t === 'curvature') ? 16 : 8;
-  for (; it < (opts.iters || 60) && err > tol; it++) {
+  for (; it < (opts.iters || 60) && err > tol && !(opts.until && Date.now() > opts.until); it++) {
     const J = jacobian(S, F, rows), m = F.length;
     // the smallest step: dx = -J^T y, (J J^T + lam) y = F
     const A = Array.from({ length: m }, () => new Float64Array(m));
@@ -406,21 +458,99 @@ function solveCore(ents, cons, dims, extra, opts) {
   for (const e of ents) { if (e.r !== undefined && e.t !== 'rect') e.r = Math.abs(e.r) || 1e-4; if (e.t === 'hole') e.d = Math.abs(e.d) || 1e-3; if (e.t === 'rect') { e.w = Math.abs(e.w) || 1e-3; e.h = Math.abs(e.h) || 1e-3; } if (e.t === 'ellipse') { e.rx = Math.abs(e.rx) || 1e-4; e.ry = Math.abs(e.ry) || 1e-4; } }
   return { ok: err <= Math.max(tol * 1e3, 1e-7), err, it };
 }
-/* which shapes are fully defined: none of their numbers can move without breaking a constraint or a dimension (the
-   null space of the equations' Jacobian has no part in them). Returns a Set of their ids */
 /* a sketch solved after one thing in it changed (a dimension typed), the rest left where it was as far as it can
    be: every other shape's points are held, lightly, while the change is taken up, so it is the shape that was
-   dimensioned that moves and a loose shape it touches stays put; then solved once more with nothing held */
+   dimensioned that moves and a loose shape it touches stays put; then solved once more with nothing held. (The shape
+   that moves is held too, ten times more lightly, to where it has got to so far, a few times over: where the others'
+   holds and the change cannot both be met, a way it is free to go would otherwise be tied to nothing but rounding, and
+   it could run off along it by metres) */
 export function solveNear(ents, cons, dims, freeIds, opts) {
   const free = new Set(freeIds || []), E = new Map(ents.map(e => [e.id, e])), hold = [];
-  for (const e of ents) if (!free.has(e.id)) for (const k of entKeys(e)) hold.push({ r: { e: e.id, k }, to: hpt(E, { e: e.id, k }).slice(), w: 0.03 });
-  solveSketch(ents, cons, dims, hold, opts);
+  for (const e of ents) for (const k of entKeys(e)) hold.push({ r: { e: e.id, k }, to: hpt(E, { e: e.id, k }).slice(), w: free.has(e.id) ? 0.003 : 0.03 });
+  for (let n = 0; n < (free.size ? 5 : 1); n++) {
+    if (n) for (const h of hold) if (free.has(h.r.e)) h.to = hpt(E, h.r).slice();
+    solveSketch(ents, cons, dims, hold, opts);
+  }
   return solveSketch(ents, cons, dims, null, opts);
 }
+/* a dimension d of a sketch given a new value (d.v, set already): the shapes solved with it (solveNear), those not tied
+   to what it measures left alone. Taken only if no shape is thrown far off, further than the change of size can account
+   for: solved plainly then, and refused if that throws one too (but an angle, which can truly send a corner a long way).
+   { ok, why ('clash' or 'jump') }; refused, the shapes are as they were */
+export function solveDim(ents, cons, dims, d, freeIds, opts) {
+  const G = tiedTo(ents, cons, dims, d.r.map(r => r.e)), was = JSON.stringify(G.ents), W = JSON.parse(was), back = () => { const o = JSON.parse(was); G.ents.forEach((e, i) => Object.assign(e, o[i])); };
+  const from = Math.abs(dimMeasure(W, d)), E0 = new Map(W.map(e => [e.id, e]));
+  let lo = [0, 0], hi = [0, 0];
+  for (const e of W) for (const k of entKeys(e)) { const p = hpt(E0, { e: e.id, k }), r = e.r || 0; lo = [Math.min(lo[0], p[0] - r), Math.min(lo[1], p[1] - r)]; hi = [Math.max(hi[0], p[0] + r), Math.max(hi[1], p[1] + r)]; }
+  const size = Math.hypot(hi[0] - lo[0], hi[1] - lo[1]), far = 5 * (d.t === 'ang' ? size : size * Math.max(1, from > 1e-9 ? d.v / from : 1) + Math.abs(d.v - from));
+  const moved = () => { const E = new Map(G.ents.map(e => [e.id, e])); let m = 0; for (const e of W) { for (const k of entKeys(e)) { const p = hpt(E, { e: e.id, k }), q = hpt(E0, { e: e.id, k }); m = Math.max(m, Math.hypot(p[0] - q[0], p[1] - q[1])); } if (e.r) m = Math.max(m, Math.abs(E.get(e.id).r - e.r)); } return m; };
+  let why = 'clash', best = null, least = Infinity;
+  for (const way of [() => solveNear(G.ents, G.cons, G.dims, freeIds, opts), () => solveSketch(G.ents, G.cons, G.dims, null, opts)]) {
+    const r = way();
+    if (r.ok) { const m = moved(); if (m <= far) return { ok: true }; why = 'jump'; if (m < least) { least = m; best = JSON.stringify(G.ents); } }
+    else if (why === 'clash') { back(); return { ok: false, why }; }
+    back();
+  }
+  if (best && d.t === 'ang') { const o = JSON.parse(best); G.ents.forEach((e, i) => Object.assign(e, o[i])); return { ok: true }; }
+  return { ok: false, why };
+}
+/* ---------- a sketch's groups: the shapes joined to one another by constraints and dimensions (the origin joins
+   nothing), each group with what holds it. Nothing done to one moves another, so each can be solved by itself ---------- */
+export function sketchGroups(ents, cons, dims) {
+  const up = new Map(ents.map(e => [e.id, e.id])), top = id => { while (up.get(id) !== id) { up.set(id, up.get(up.get(id))); id = up.get(id); } return id; };
+  const join = (a, b) => { if (up.has(a) && up.has(b)) up.set(top(a), top(b)); };
+  const firstOf = x => { const r = x.r.find(y => up.has(y.e)); return r && r.e; };
+  for (const x of (cons || []).concat(dims || [])) { const a = firstOf(x); if (a) for (const r of x.r) join(a, r.e); }
+  for (const e of ents) if (e.of) join(e.id, e.of.e);          // (an offset goes with the curve it is off)
+  const G = new Map(), of = id => { const t = top(id); if (!G.has(t)) G.set(t, { ents: [], cons: [], dims: [] }); return G.get(t); };
+  for (const e of ents) of(e.id).ents.push(e);
+  for (const [list, key] of [[cons, 'cons'], [dims, 'dims']]) for (const x of list || []) { const a = firstOf(x); if (a) of(a)[key].push(x); }
+  return [...G.values()];
+}
+/* the shapes tied to some of a sketch's, those among them, with what holds them (the shapes themselves, not copies) */
+export function tiedTo(ents, cons, dims, ids) {
+  const want = new Set(ids), G = sketchGroups(ents, cons, dims).filter(g => g.ents.some(e => want.has(e.id)));
+  return { ents: G.flatMap(g => g.ents), cons: G.flatMap(g => g.cons), dims: G.flatMap(g => g.dims) };
+}
+/* a drag's step: the shapes pulled to extra, then solved with nothing pulled. A spline held to run on from an end (a
+   constraint's end) could follow a pull to the other side only by its end shrinking to nothing: a step that would break
+   the sketch so is not taken, and it waits where it was for the pointer to come back. Only the shapes tied to what is
+   pulled are solved: the work of a step goes with the cube of how many there are */
+export function dragSketch(ents, cons, dims, extra) {
+  ({ ents, cons, dims } = tiedTo(ents, cons, dims, extra.map(x => x.r.e)));
+  const was = cons.some(c => c.end) && solveSketch(JSON.parse(JSON.stringify(ents)), cons, dims, null, { iters: 1 }).err < 1e-6 ? JSON.stringify(ents) : null;
+  // (a pull that cannot be followed so is taken up by the rest first, and the curvatures, which bend sharply, after)
+  for (const first of was ? [cons, cons.filter(c => c.t !== 'curvature')] : [cons]) {
+    solveSketch(ents, first, dims, extra, { iters: 30 });
+    if (first !== cons) solveSketch(ents, first, dims, null, { iters: 30 });
+    if (solveSketch(ents, cons, dims, null, { iters: first === cons ? 30 : 60 }).err < 1e-6 || !was) return true;
+    const back = JSON.parse(was); ents.forEach((e, i) => Object.assign(e, back[i]));
+  }
+  return false;
+}
+/* is a sketch small enough for definedEnts to work out? Each of its groups is worked out by itself, so it is the largest
+   group that says */
+const DEFINED_MAX = 240, numbersOf = ents => ents.reduce((n, e) => n + paramsOf(e).length, 0);
+export const definedKnown = (ents, cons, dims) => numbersOf(ents) <= DEFINED_MAX || sketchGroups(ents, cons, dims).every(g => numbersOf(g.ents) <= DEFINED_MAX);
+/* which shapes are fully defined: none of their numbers can move without breaking a constraint or a dimension (the
+   null space of the equations' Jacobian has no part in them). Returns a Set of their ids. Each group's answer is kept, so
+   a change to one works out that one again; definedEnts.ran counts those worked out (for the tests) */
+const definedKept = new Map();
 export function definedEnts(ents, cons, dims) {
+  const out = new Set();
+  for (const g of sketchGroups(ents, cons, dims)) {
+    if (numbersOf(g.ents) > DEFINED_MAX) continue;          // (a group this big is not worked out: nothing in it is shown as fully defined)
+    const key = JSON.stringify([g.ents.map(e => [e.id, e.t, e.of, e.cv, e.cn, e.closed, e.u0, e.u1, ...paramsOf(e).map(p => getP(e, p))]), g.cons, g.dims.map(d => [d.t, d.r, d.v, d.dir, d.s, d.rev])]);
+    let ids = definedKept.get(key);
+    if (!ids) { ids = [...definedIn(g.ents, g.cons, g.dims)]; definedEnts.ran = (definedEnts.ran || 0) + 1; }
+    definedKept.delete(key); definedKept.set(key, ids); if (definedKept.size > 600) definedKept.delete(definedKept.keys().next().value);
+    for (const id of ids) out.add(id);
+  }
+  return out;
+}
+function definedIn(ents, cons, dims) {
   const S = system(ents, cons || [], dims || []);
   const n = S.vars.length; if (!n) return new Set();
-  if (n > 240) return new Set();               // (a sketch this big is not worked out: nothing is shown as fully defined)
   const { F, rows } = evalAll(S), J = jacobian(S, F, rows), m = F.length;
   // J^T J, its eigenvectors by Jacobi's rotations; those with a (relatively) zero eigenvalue span the freedom left
   const A = Array.from({ length: n }, () => new Float64Array(n));
@@ -442,6 +572,150 @@ export function definedEnts(ents, cons, dims) {
   for (let k = 0; k < n; k++) if (Math.abs(ev[k]) < 1e-9 * top) for (let i = 0; i < n; i++) free[i] += V[i][k] * V[i][k];
   const out = new Set();
   for (const e of ents) { const a = S.at.get(e.id), np = paramsOf(e).length; let ok = np > 0; for (let j = a; j < a + np; j++) if (free[j] > 1e-8) ok = false; if (ok) out.add(e.id); }
+  // (an offset of a curve has no numbers of its own: it is as fixed as its curve is)
+  for (const e of ents) if (e.of && out.has(e.of.e)) out.add(e.id);
+  return out;
+}
+/* does a constraint or a dimension say nothing that the others do not say already? Its equations' slopes (at the shapes
+   as they are, solved) made of the others' slopes: taking it away would free nothing. (A sketch too big to work it out
+   says no.) */
+export function addsNothing(ents, cons, dims, x) {
+  const S = system(ents, cons.filter(c => c !== x), dims.filter(d => d !== x)), one = system(ents, x.v === undefined ? [x] : [], x.v === undefined ? [] : [x]);
+  if (!S.vars.length || S.vars.length > 400 || S.eqs.length > 800) return false;
+  const slopes = Q => { const { F, rows } = evalAll(Q); return jacobian(Q, F, rows); };
+  const dot = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += a[i] * b[i]; return s; };
+  // each row with the part along the rows before it taken away (twice, against rounding): what is left, of a length of 1
+  const base = [], left = r => { const L = Math.sqrt(dot(r, r)); if (L < 1e-9) return null; const q = r.map(v => v / L); for (let k = 0; k < 2; k++) for (const b of base) { const t = dot(q, b); for (let i = 0; i < q.length; i++) q[i] -= t * b[i]; } return q; };
+  for (const r of slopes(S)) { const q = left(r), L = q ? Math.sqrt(dot(q, q)) : 0; if (L > 1e-5) base.push(q.map(v => v / L)); }
+  return slopes(one).every(r => { const q = left(r); return !q || Math.sqrt(dot(q, q)) < 1e-5; });
+}
+/* ---------- constraints added by hand: taken only if the sketch stays the sketch it was ---------- */
+const SWAPS = { coincident: 1, parallel: 1, perpendicular: 1, equal: 1, tangent: 1, concentric: 1, horizontal: 1, vertical: 1, curvature: 1, normal: 1 };
+const refKey = r => r.e + (r.k ? '.' + r.k : '');
+/* two constraints that say the same thing of the same shapes (in either order, where the order says nothing) */
+export function sameCon(a, b) {
+  if (a.t !== b.t || a.r.length !== b.r.length) return false;
+  const A = a.r.map(refKey), B = b.r.map(refKey);
+  if (a.t === 'symmetric') return A[2] === B[2] && A.slice(0, 2).sort().join() === B.slice(0, 2).sort().join();
+  return SWAPS[a.t] ? A.sort().join() === B.sort().join() : A.join() === B.join();
+}
+/* what a solve did to the shapes: null if they are still themselves, 'collapse' if a line or a round shape shrank to
+   nothing, 'jump' if one was thrown far outside the sketch (or, with round, an arc or circle made a different size),
+   'loop' if (with round) a spline that did not cross itself does now. all: the whole
+   sketch, where was is a part of it */
+function solveHarm(was, now, round, all) {
+  const W = new Map(was.map(e => [e.id, e])), size = e => (e.t === 'line' ? Math.hypot(...lineDir(e)) : e.t === 'ellipse' ? Math.min(e.rx, e.ry) : e.r);
+  for (const e of now) { const a = size(W.get(e.id)), b = size(e); if (a > 1e-6 && b < a * 1e-3) return 'collapse'; }
+  const ptsOf = e => (e.t === 'spline' ? curvePts(e, 6) : entKeys(e).map(k => hpt(new Map([[e.id, e]]), { e: e.id, k })));
+  let lo = [0, 0], hi = [0, 0];
+  for (const e of all || was) for (const p of ptsOf(e).concat(e.t === 'circle' ? [[e.c[0] - e.r, e.c[1] - e.r], [e.c[0] + e.r, e.c[1] + e.r]] : [])) { lo = [Math.min(lo[0], p[0]), Math.min(lo[1], p[1])]; hi = [Math.max(hi[0], p[0]), Math.max(hi[1], p[1])]; }
+  const far = (round ? 0.75 : 1.5) * Math.hypot(hi[0] - lo[0], hi[1] - lo[1]);
+  for (const e of now) {
+    if (e.t !== 'arc' && ptsOf(e).some(p => p[0] < lo[0] - far || p[0] > hi[0] + far || p[1] < lo[1] - far || p[1] > hi[1] + far)) return 'jump';
+    if (round && e.r !== undefined) { const a = W.get(e.id).r; if (e.r > a * 1.5 || e.r < a / 1.5) return 'jump'; }
+  }
+  if (round) for (const e of now) if (e.t === 'spline' && !e.of && ptsMoved(W.get(e.id), e) > 1e-6 && selfCrossed(e) && !selfCrossed(W.get(e.id))) return 'loop';
+  return null;
+}
+/* how far a spline's points have gone, at most */
+const ptsMoved = (a, b) => Math.max(...b.pts.map((p, i) => Math.hypot(p[0] - a.pts[i][0], p[1] - a.pts[i][1])));
+/* does a spline cross itself? */
+export function selfCrossed(e) {
+  const P = curvePts(e, 2), cl = curveIsClosed(e), n = P.length, last = cl ? n : n - 1, side = (a, b, p) => (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]);
+  for (let i = 0; i < last; i++) for (let j = i + 2; j < last; j++) {
+    if (cl && i === 0 && j === n - 1) continue;
+    const a = P[i], b = P[i + 1], p = P[j], q = P[(j + 1) % n];
+    if (Math.max(a[0], b[0]) < Math.min(p[0], q[0]) || Math.max(p[0], q[0]) < Math.min(a[0], b[0]) || Math.max(a[1], b[1]) < Math.min(p[1], q[1]) || Math.max(p[1], q[1]) < Math.min(a[1], b[1])) continue;
+    if (side(a, b, p) * side(a, b, q) < 0 && side(p, q, a) * side(p, q, b) < 0) return true;
+  }
+  return false;
+}
+/* a line turned about its middle to lie along another (o), or square across it (kind), whichever way round is nearer, and
+   with it every line held parallel or square to it */
+function turnLine(ents, cons, id, o, kind) {
+  const E = new Map(ents.map(e => [e.id, e])), a = E.get(id), b = E.get(o);
+  if (!a || !b || a.t !== 'line' || b.t !== 'line') return;
+  const d = lineDir(a), w = kind === 'parallel' ? lineDir(b) : [-lineDir(b)[1], lineDir(b)[0]], g = Math.atan2(d[0] * w[1] - d[1] * w[0], d[0] * w[0] + d[1] * w[1]), t = g > Math.PI / 2 ? g - Math.PI : g < -Math.PI / 2 ? g + Math.PI : g, cs = Math.cos(t), sn = Math.sin(t), all = [id];
+  for (const x of all) for (const c of cons) if ((c.t === 'parallel' || c.t === 'perpendicular') && c.r.some(r => r.e === x)) for (const r of c.r) if (r.e !== o && !all.includes(r.e)) all.push(r.e);
+  for (const x of all) { const e = E.get(x); if (!e || e.t !== 'line') continue; const m = [(e.a[0] + e.b[0]) / 2, (e.a[1] + e.b[1]) / 2]; for (const k of ['a', 'b']) { const u = e[k][0] - m[0], v = e[k][1] - m[1]; e[k] = [m[0] + u * cs - v * sn, m[1] + u * sn + v * cs]; } }
+}
+/* how far a spline's end (that a constraint's end is of) is from its next point */
+function endSide(ents, c) {
+  const r = c.r.find(x => x.k), P = ents.find(e => e.id === r.e).pts, m = P.length, [p, q] = r.k === 'q0' ? [P[0], P[1]] : [P[m - 1], P[m - 2]];
+  return Math.hypot(q[0] - p[0], q[1] - p[1]);
+}
+/* constraints put on a sketch: the shapes solved as gently as they can be, and nothing changed at all if they are held
+   already ('already'), cannot hold with the others ('clash'), or hold only with a shape shrunk to nothing ('collapse')
+   or thrown far off ('jump'). { ok, why, bent (how far a spline's points had to go, where that is more than a quarter of
+   its size), loop (a spline crosses itself now: only where no other way was found) } */
+export function addCons(sk, made, until) {
+  const fresh = made.filter((c, i) => !sk.cons.some(x => sameCon(x, c)) && !made.slice(0, i).some(x => sameCon(x, c)));
+  if (!fresh.length) return { ok: false, why: 'already' };
+  // (only the shapes tied to these are solved: the work goes with the cube of how many there are)
+  const { ents, cons, dims } = tiedTo(sk.ents, sk.cons.concat(fresh), sk.dims, fresh.flatMap(c => c.r.map(r => r.e))), was = JSON.parse(JSON.stringify(ents)), opts = { iters: 80, until };
+  const E = new Map(was.map(e => [e.id, e])), curved = fresh.some(c => (c.t === 'curvature' || c.t === 'tangent') && c.r.some(r => r.k && E.get(r.e) && E.get(r.e).t === 'spline'));
+  // (what is tried besides the plain ways is given up after a moment, in a sketch so big that it is slow)
+  const soon = () => ({ iters: 80, until: Math.min(until || Infinity, Date.now() + 200) });
+  const turns = [], ways = [es => solveSketch(es, cons, dims, null, opts), es => solveNear(es, cons, dims, [], opts)];
+  // (two shapes brought to touch keep their sizes: the radii that nothing holds are held at first, only while it is solved)
+  if (!curved && fresh.some(c => c.t === 'tangent')) ways.unshift(es => {
+    const sized = new Set(dims.filter(d => d.t === 'rad' || d.t === 'dia').map(d => d.r[0].e));
+    return solveSketch(es, cons, dims.concat(es.filter(e => (e.t === 'circle' || e.t === 'arc') && !sized.has(e.id)).map(e => ({ t: 'rad', r: [{ e: e.id }], v: e.r }))), null, soon());
+  });
+  // (two lines square to each other cannot be turned parallel by small steps, nor two parallel ones square, as neither way
+  // round is nearer: one, then the other, is started from where it is to be)
+  if (fresh.some(c => c.t === 'parallel' || c.t === 'perpendicular')) for (const n of [1, 0]) turns.push(es => { for (const c of fresh) if (c.t === 'parallel' || c.t === 'perpendicular') turnLine(es, cons.filter(c => !fresh.includes(c)), c.r[n].e, c.r[1 - n].e, c.t); return solveSketch(es, cons, dims, null, soon()); });
+  if (curved) {
+    // a spline's end is bent to the shape it meets, not that shape to the spline: the shape held where it is first
+    const splines = new Set(fresh.flatMap(c => c.r.map(r => r.e)).filter(id => E.get(id) && E.get(id).t === 'spline').slice(0, 1));
+    // (its own points lightly, by a weight, before they are let go, so it bends where it is)
+    const hold = w => es => {
+      const M = new Map(es.map(e => [e.id, e])), at = (e, w2) => entKeys(e).map(k => ({ r: { e: e.id, k }, to: hpt(M, { e: e.id, k }).slice(), w: w2 }));
+      const still = es.filter(e => !splines.has(e.id)).flatMap(e => at(e, 1));
+      if (w) solveSketch(es, cons, dims, still.concat(es.filter(e => splines.has(e.id)).flatMap(e => at(e, w))), opts);
+      solveSketch(es, cons, dims, still, opts);
+      return solveSketch(es, cons, dims, null, opts);
+    };
+    // (and, where it is to run on from an end it sets off well away from, from its next point put round to that side)
+    const turned = fresh.filter(c => c.end), round = way => es => { const M = new Map(es.map(e => [e.id, e])); for (const c of turned) turnEnd(M, c); return way(es); };
+    const kept = [0.3, 0.03, 0].map(hold); if (turned.length) kept.push(...[0.3, 0.03, 0].map(w => round(hold(w))));
+    // (only if it cannot be so: both free to move)
+    if (kept.some(way => { const es = JSON.parse(JSON.stringify(was)); return way(es).ok && !solveHarm(was, es, true, sk.ents); })) ways.length = 0;
+    ways.unshift(...kept);
+  }
+  // (a spline has many ways to bend: of those that hold, the one that moves its points least, and
+  // the shapes it meets hardly at all)
+  let why = 'clash', best = null, least = Infinity, loop = null, leastLoop = Infinity;
+  for (const way of ways.concat(turns)) {
+    const es = JSON.parse(JSON.stringify(was)), r = way(es), harm = r.ok ? solveHarm(was, es, curved, sk.ents) : null;
+    if (harm && harm !== 'loop' && !turns.includes(way) && why !== 'collapse') why = harm;
+    if (!r.ok || (harm && harm !== 'loop')) continue;
+    let moved = !curved ? 0 : Math.max(...es.map((e, i) => { const at = (x, k) => hpt(new Map([[x.id, x]]), { e: x.id, k }), d = entKeys(e).map(k => { const p = at(e, k), q = at(was[i], k); return Math.hypot(p[0] - q[0], p[1] - q[1]); }); return e.t === 'spline' ? Math.max(...d) : 10 * Math.max(Math.abs((e.r || 0) - (was[i].r || 0)), ...d); }));
+    // (nor its first side shrunk to next to nothing, which is how one drawn doubled back gets round with the least movement)
+    for (const c of fresh) if (c.end) moved *= Math.max(1, endSide(was, c) / Math.max(1e-9, endSide(es, c)) / 2);
+    if (harm) { if (moved < leastLoop) { leastLoop = moved; loop = es; } continue; }
+    if (moved < least) { least = moved; best = es; }
+    if (!curved) break;
+  }
+  const looped = !best && !!loop; if (looped) best = loop;
+  if (best) {
+    const bent = !curved ? 0 : Math.max(0, ...best.filter(e => e.t === 'spline' && !e.of).map(e => { const a = E.get(e.id), m = ptsMoved(a, e), size = i => Math.max(...a.pts.map(p => p[i])) - Math.min(...a.pts.map(p => p[i])); return m > Math.hypot(size(0), size(1)) / 4 ? m : 0; }));
+    const B = new Map(best.map(e => [e.id, e])); sk.ents = sk.ents.map(e => B.get(e.id) || e); sk.cons = sk.cons.concat(fresh); return Object.assign({ ok: true }, bent ? { bent } : {}, looped ? { loop: true } : {});
+  }
+  return { ok: false, why };
+}
+/* what keeps constraints from being put on a sketch (addCons said 'clash'): the constraints and dimensions any one of
+   which, taken away, would let them hold. Joins of ends are left out: they are what makes the shape. ms: how long it may
+   look for; what it has found by then is what it gives */
+export function clashWith(sk, made, ms) {
+  const until = Date.now() + ms, ids = made.flatMap(c => c.r.map(r => r.e)), G = tiedTo(sk.ents, sk.cons.concat(made), sk.dims, ids), E = new Map(G.ents.map(e => [e.id, e])), out = [];
+  const from = r => (E.get(r.e) || {}).ref, near = x => x.r.filter(r => ids.includes(r.e)).length;
+  const could = G.cons.concat(G.dims).filter(x => !made.includes(x) && x.t !== 'coincident' && !(x.r.length === 1 && from(x.r[0]))).sort((a, b) => near(b) - near(a));
+  if (numbersOf(G.ents) > 400) return out;          // (one step of the solver takes too long)
+  for (const x of could) {
+    if (Date.now() > until) break;
+    if (addCons({ ents: JSON.parse(JSON.stringify(G.ents)), cons: G.cons.filter(c => c !== x && !made.includes(c)), dims: G.dims.filter(d => d !== x) }, made, until).ok) out.push(x);
+  }
   return out;
 }
 
@@ -467,8 +741,10 @@ export function sketchRegions(ents, outline) {
   const cuts = segs.map(() => [0, 1]);
   const bb = s => [Math.min(s[0][0], s[1][0]), Math.min(s[0][1], s[1][1]), Math.max(s[0][0], s[1][0]), Math.max(s[0][1], s[1][1])];
   const B = segs.map(bb);
-  for (let i = 0; i < segs.length; i++) for (let j = i + 1; j < segs.length; j++) {
-    const a = B[i], b = B[j];
+  // (in order across, so a piece is tried only against those that begin before it ends: the same pairs meet, far fewer tried)
+  const across = segs.map((x, i) => i).sort((i, j) => B[i][0] - B[j][0]);
+  for (let m = 0; m < across.length; m++) for (let k = m + 1; k < across.length && B[across[k]][0] <= B[across[m]][2] + tol; k++) {
+    const i = Math.min(across[m], across[k]), j = Math.max(across[m], across[k]), a = B[i], b = B[j];
     if (a[0] > b[2] + tol || b[0] > a[2] + tol || a[1] > b[3] + tol || b[1] > a[3] + tol) continue;
     const [p, p2] = segs[i], [q, q2] = segs[j], r = [p2[0] - p[0], p2[1] - p[1]], s = [q2[0] - q[0], q2[1] - q[1]], den = r[0] * s[1] - r[1] * s[0];
     if (Math.abs(den) < 1e-14 * scale * scale) continue;

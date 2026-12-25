@@ -1,9 +1,10 @@
 // The kernel (engines/kernel.js) on the vendored OpenCascade build, in Node: each feature's solid against the volume
 // worked out by hand, names that survive a parametric edit, a variable driving a dimension, STEP out and back.
+import { stepName } from '../../src/core/stepnames.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { kernel, rectSketch, circleSketch, pointsSketch, newDoc, newFeature, okAll, errorsOf } from './helpers.mjs';
-import { slotEnts, regionsOf, defaultRegionPts, silhouetteOf } from '../../src/core/sketch-tools.js';
+import { distToEnt, normEnts, slotEnts, regionsOf, defaultRegionPts, silhouetteOf } from '../../src/core/sketch-tools.js';
 
 const near = (a, b, tol, what) => assert.ok(Math.abs(a - b) <= tol, (what || '') + ' ' + a + ' is not ' + b);
 /* a 40 × 20 block, 10 high, on the Top plane from the origin */
@@ -238,9 +239,17 @@ test('STEP out and back in; STL out; measure of a part’s mass', async () => {
   let out = K.regen(doc);
   const pid = out.parts[0].id;
   doc.parts[pid] = { name: 'Plate', material: 'Aluminium 6061' };
+  K.regen(doc);
   const step = K.exportStep();
   const text = new TextDecoder().decode(step);
   assert.match(text, /^ISO-10303-21/);
+  // the part's name goes with it, whatever is in it, and comes back (CB-195)
+  assert.equal(stepName(text), 'Plate');
+  doc.parts[pid].name = 'Träger 1\\2 “it\'s” №5'; K.regen(doc);
+  const odd = new TextDecoder().decode(K.exportStep());
+  assert.ok(/^[\x00-\x7f]*$/.test(odd), 'the file is ASCII');
+  assert.equal(stepName(odd), 'Träger 1\\2 “it\'s” №5');
+  assert.equal(stepName(odd.replace(/=\s*PRODUCT\s*\(\s*'[^']*(?:''[^']*)*'/, "= PRODUCT('Open CASCADE STEP translator 8.0 1'")), '');
   const stl = K.exportStl();
   assert.equal(stl.length, 84 + 50 * new DataView(stl.buffer, stl.byteOffset).getUint32(80, true), 'binary STL length');
   const d2 = newDoc();
@@ -643,4 +652,115 @@ test('a regeneration written out and read back into a new kernel', async () => {
   const more = K2.regen(doc);
   assert.ok(okAll(more), errorsOf(more).join('; '));
   assert.ok(vol(more) < vol(back));
+});
+
+test('an edge of the model a sketch was measured from, saved without which edge it is, does not move by itself; the sketch says so once the edge has gone from there (CB-135)', async () => {
+  const K = await kernel(), doc = block(60, 40, 6), out0 = K.regen(doc), top = K.refs([faceNear(out0, [30, 20, 6], K)])[0];
+  const sk = newFeature(doc, 'sketch', { plane: top, ents: [{ id: 'l', t: 'line', a: [60, 0], b: [60, 40], ref: true, k: true }, { id: 'p', t: 'point', c: [45, 20] }],
+    cons: [{ id: 'f1', t: 'fix', r: [{ e: 'l', k: 'a' }], at: [60, 0] }, { id: 'f2', t: 'fix', r: [{ e: 'l', k: 'b' }], at: [60, 40] }], dims: [{ id: 'd', t: 'pl', r: [{ e: 'p', k: 'c' }, { e: 'l' }], s: 1, v: 15, x: '15' }] });
+  sk.dims[0].s = 1; doc.features.push(sk);
+  let out = K.regen(doc), rep = out.features.find(f => f.id === sk.id);
+  assert.ok(okAll(out), errorsOf(out).join('; ')); assert.ok(!rep.info.warn, 'where the edge still is: nothing to say');
+  const was = JSON.stringify(rep.info.ents || sk.ents);
+  doc.features[0].dims[0].x = '75';
+  out = K.regen(doc); rep = out.features.find(f => f.id === sk.id);
+  assert.ok(okAll(out)); assert.match(rep.info.warn, /15 mm is measured from.*no longer follows.*open the sketch, delete that edge and dimension/);
+  assert.equal(JSON.stringify(rep.info.ents || sk.ents), was, 'its shapes are left as they were saved');
+  // with the edge's names it follows, and there is nothing to say
+  doc.features[0].dims[0].x = '60'; const o1 = K.regen(doc);
+  sk.ents[0].src = K.refs([edgeNear(o1, [60, 20, 6])])[0];
+  doc.features[0].dims[0].x = '75'; out = K.regen(doc); rep = out.features.find(f => f.id === sk.id);
+  assert.ok(!rep.info.warn); near(rep.info.ents.find(e => e.id === 'l').a[0], 75, 1e-6);
+});
+
+test('Use on a circle seen edge on gives one line; at a slant one ellipse, or the part of one; they follow the model (CB-161)', async () => {
+  const K = await kernel(), doc = newDoc(), cs = circleSketch(doc, [3, 0], 20);
+  doc.features.push(cs, newFeature(doc, 'extrude', { sketch: cs.id, regions: [[3, 0]], depth: '10' }));
+  let out = K.regen(doc);
+  const part = out.parts[0].id, F = (n, x) => ({ o: [0, 0, 0], n, x, y: [n[1] * x[2] - n[2] * x[1], n[2] * x[0] - n[0] * x[2], n[0] * x[1] - n[1] * x[0]] });
+  let j = 0; const n = out.parts[0].edgeGroups.length / 2;
+  const front = F([0, -1, 0], [1, 0, 0]), sq = Math.SQRT1_2, slant = F([0, -sq, sq], [1, 0, 0]);
+  let L = null; for (; j < n && !L; j++) { const g = K.project([{ part, kind: 'edge', index: j }], front); if (g.length === 1 && g[0].t === 'line' && Math.abs(g[0].a[1] - 10) < 1e-6 && Math.abs(g[0].b[1] - 10) < 1e-6) { L = g[0]; break; } }
+  assert.ok(L, 'the top edge is one line');
+  assert.deepEqual([L.a[0], L.b[0]].sort((a, b) => a - b).map(v => +v.toFixed(6)), [-17, 23]); assert.equal(L.src.round, true);
+  const E = K.project([{ part, kind: 'edge', index: j }], slant);
+  assert.equal(E.length, 1); assert.equal(E[0].t, 'ellipse'); near(E[0].rx, 20, 1e-9); near(E[0].ry, 20 * sq, 1e-9); near(E[0].c[0], 3, 1e-9); near(E[0].c[1], 10 * sq, 1e-9);
+  // kept in a sketch, the line follows the cylinder made bigger, and keeps its mark in the file
+  const ents = normEnts([Object.assign({ id: 'u' }, L, { ref: true })]);
+  assert.equal(ents[0].src.round, true);
+  const sk = newFeature(doc, 'sketch', { plane: { std: 'front' }, ents, cons: [], dims: [] }); doc.features.push(sk);
+  doc.features[0].dims[0].x = '50'; out = K.regen(doc);
+  assert.ok(okAll(out), errorsOf(out).join('; '));
+  const u = out.features.find(f => f.id === sk.id).info.ents.find(e => e.id === 'u');
+  near(Math.abs(u.b[0] - u.a[0]), 50, 1e-6);
+  // part of a circle at a slant: the part of the ellipse, its points on the edge's own shadow
+  const d2 = newDoc(), s2 = newFeature(d2, 'sketch', { plane: { std: 'top' }, ents: [{ id: 'a', t: 'arc', c: [0, 0], r: 10, a0: 30, a1: 200 }, { id: 'c', t: 'line', a: [10 * Math.cos(Math.PI / 6), 5], b: [10 * Math.cos(Math.PI * 10 / 9), 10 * Math.sin(Math.PI * 10 / 9)] }], cons: [], dims: [] });
+  d2.features.push(s2, newFeature(d2, 'extrude', { sketch: s2.id, regions: [[-2, 5]], depth: '4' }));
+  const o2 = K.regen(d2), p2 = o2.parts[0]; assert.ok(okAll(o2), errorsOf(o2).join('; '));
+  let arcs = 0;
+  for (let i = 0; i < p2.edgeGroups.length / 2; i++) for (const e of K.project([{ part: p2.id, kind: 'edge', index: i }], slant)) if (e.t === 'ellipse') {
+    arcs++;
+    const z = e.c[1] / sq, on = t => [10 * Math.cos(t), 10 * Math.sin(t) * sq + z * sq], q = [30, 115, 200].map(g => on(g * Math.PI / 180));
+    for (const x of q) assert.ok(distToEnt(e, x) < 0.02, 'on it'); assert.ok(distToEnt(e, on(280 * Math.PI / 180)) > 3, 'and not the rest of the round');
+  }
+  assert.equal(arcs, 2);
+});
+
+test('two parts in a STEP file each keep their own name, on their own solid (CB-195)', async () => {
+  const K = await kernel(), d = newDoc(), a = rectSketch(d, 10, 10), b = rectSketch(d, 20, 20, undefined, [50, 0]);
+  d.features.push(a, newFeature(d, 'extrude', { sketch: a.id, regions: [[1, 1]], depth: '5', op: 'new' }), b, newFeature(d, 'extrude', { sketch: b.id, regions: [[51, 1]], depth: '7', op: 'new' }));
+  const out = K.regen(d); assert.ok(okAll(out), errorsOf(out).join('; '));
+  d.parts = { [out.parts[0].id]: { name: 'Small' }, [out.parts[1].id]: { name: 'Large' } }; K.regen(d);
+  const text = new TextDecoder().decode(K.exportStep());
+  assert.deepEqual([...text.matchAll(/MANIFOLD_SOLID_BREP\('([^']*)'/g)].map(m => m[1]), ['Small', 'Large']);
+  // the points between the two solids are the first one's: none of it further out than 10 mm
+  const at = n => text.indexOf("MANIFOLD_SOLID_BREP('" + n), far = t => Math.max(...[...t.matchAll(/CARTESIAN_POINT\('',\(([-\d.E+]+),/g)].map(m => +m[1]));
+  assert.ok(far(text.slice(at('Small'), at('Large'))) <= 10 + 1e-6 && far(text.slice(at('Large'))) >= 50);
+});
+test('a chamfer moved above the feature that makes its edge says which that is (CB-196)', async () => {
+  const K = await kernel(), d = newDoc(), s = rectSketch(d, 40, 30), top = newFeature(d, 'plane', { offset: '10' }), c = circleSketch(d, [20, 15], 5, { feature: top.id });
+  const post = newFeature(d, 'extrude', { sketch: c.id, regions: [[20, 15]], depth: '8', op: 'add', name: 'Post' });
+  d.features.push(s, newFeature(d, 'extrude', { sketch: s.id, regions: [[1, 1]], depth: '10', op: 'new' }), top, c, post);
+  const out = K.regen(d), P = out.parts[0], n = P.edgeGroups.length / 2;
+  let ref = null; for (let j = 0; j < n && !ref; j++) { const [r] = K.refs([{ part: P.id, kind: 'edge', index: j }]); if (r && r.pt && Math.abs(r.pt[2] - 18) < 1e-6) ref = r; }
+  assert.ok(ref, 'the post has a top edge');
+  const ch = newFeature(d, 'chamfer', { edges: [ref], dist: '1' }); d.features.push(ch);
+  assert.ok(okAll(K.regen(d)), errorsOf(K.regen(d)).join('; '));
+  d.features = d.features.filter(f => f !== ch); d.features.splice(4, 0, ch);
+  const rep = K.regen(d).features.find(r => r.id === ch.id);
+  assert.match(rep.error, /^“Post”, which makes a chosen edge, comes after it in the list: move it back below “Post”$/);
+  // and one whose feature is gone altogether is as it was
+  d.features = d.features.filter(f => f !== post);
+  assert.equal(K.regen(d).features.find(r => r.id === ch.id).error, 'a chosen edge is no longer there');
+});
+
+/* an extruded ellipse: its wall is of no plain kind, and its rims are many edges that are seen as one line each. frame:
+   the Front plane, y back from the middle */
+async function oval() {
+  const K = await kernel(), doc = newDoc(), sk = newFeature(doc, 'sketch', { plane: { std: 'top' }, ents: [{ id: 'el', t: 'ellipse', c: [0, 0], rx: 30, ry: 18, rot: 0 }], cons: [], dims: [] });
+  doc.features.push(sk, newFeature(doc, 'extrude', { sketch: sk.id, regions: [[0, 0]], depth: '20', op: 'new' }));
+  return { K, P: K.regen(doc).parts[0], frame: y => ({ o: [0, y, 0], x: [1, 0, 0], y: [0, 0, 1], n: [0, -1, 0] }) };
+}
+test('a plane through an extruded ellipse cuts it in four lines (CB-191)', async () => {
+  const { K, P, frame } = await oval();
+  for (const y of [0, 5, -17.9]) {
+    const L = K.section([{ part: P.id, kind: 'part' }], frame(y)), x = 30 * Math.sqrt(1 - y * y / 324);
+    assert.equal(L.map(e => e.t).join(), 'line,line,line,line', 'cut at y = ' + y);
+    for (const e of L) for (const q of [e.a, e.b]) { near(Math.abs(q[0]), x, 1e-3); assert.ok(Math.abs(q[1]) < 1e-6 || Math.abs(q[1] - 20) < 1e-6); }
+  }
+  // cut across, the wall's outline stays a curve, in steps
+  assert.ok(K.section([{ part: P.id, kind: 'part' }], { o: [0, 0, 7], x: [1, 0, 0], y: [0, 1, 0], n: [0, 0, 1] }).length > 16);
+});
+
+test('Pierce on an extruded ellipse’s rim, many edges seen as one line: where the rim goes through the plane, the place nearest the click (CB-192)', async () => {
+  const { K, P, frame } = await oval();
+  let rims = 0;
+  for (let j = 0; j < P.edgeGroups.length / 2; j++) {
+    const k = 6 * (P.edgeGroups[2 * j] + (P.edgeGroups[2 * j + 1] >> 1)), m = [P.seg[k], P.seg[k + 1], P.seg[k + 2]];
+    if (P.edgeSoft[j] || Math.abs(m[0]) < 1) continue;
+    const pts = K.pierce([{ part: P.id, kind: 'edge', index: j, point: m }], frame(0)); rims++;
+    assert.equal(pts.length, 1, 'the rim piece at ' + m); near(pts[0].c[0], 30 * Math.sign(m[0]), 1e-4); near(pts[0].c[1], m[2], 1e-6);
+    assert.ok(pts[0].src.faces.length === 2 && Math.abs(Math.abs(pts[0].src.pt[0]) - 30) < 3, 'it keeps the piece that goes through: ' + pts[0].src.pt);
+  }
+  assert.ok(rims >= 16, rims + ' pieces');
 });

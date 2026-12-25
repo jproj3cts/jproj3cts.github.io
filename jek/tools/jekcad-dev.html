@@ -22,25 +22,26 @@
     <div class="rt-toolbar" role="toolbar" aria-label="JEKcad controls">
       <div class="rt-row rt-bar">
         <a class="cad-space" id="btnSpace" href="/jek/tools/jeksuite.html#app=jekcad" target="jeksuite" title="JEKsuite: every part studio and bench you keep in the cloud (in its own tab)"><span class="cad-spacemark" aria-hidden="true"></span>JEKsuite</a>
-        <h1 class="rt-title"><a href="/jek/products/design-software/jekcad/" title="About JEKcad: its product page"><span class="jek-wm">JEK<b>cad</b></span></a></h1>
+        <h1 class="rt-title"><a href="/jek/products/design-software/jekcad/" target="_blank" rel="noopener" title="About JEKcad: its product page"><span class="jek-wm">JEK<b>cad</b></span></a></h1>
         <div class="rt-menubar" role="group" aria-label="Menus">
         <div class="rt-more">
           <button class="rt-btn rt-mbar" id="btnFile" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="fileMenu">File</button>
           <div class="rt-menu rt-imenu" id="fileMenu" role="menu" hidden>
-            <button type="button" role="menuitem" id="btnNew" data-icon="new">New Part Studio</button>
+            <button type="button" role="menuitem" id="btnNew" data-icon="new" title="Another document in place of this one. A Part Studio in this document: the + beside the tabs">New document</button>
             <button type="button" role="menuitem" id="btnOpen" data-icon="open">Open a .jekcad file…</button>
-            <button type="button" role="menuitem" id="btnSnaps" data-icon="history" title="Copies this browser kept as you worked: open one to go back to it">Earlier versions…</button>
+            <button type="button" role="menuitem" id="btnExample" data-icon="cube" title="A part made already, to look at, turn, measure and section. No account is needed">Open an example</button>
+            <button type="button" role="menuitem" id="btnSnaps" data-icon="history" title="Copies this browser kept as you worked, in the cloud or not: open one to go back to it">Earlier versions in this browser…</button>
             <div class="sep"></div>
             <button type="button" role="menuitem" id="btnSaveFile" data-icon="save">Save as .jekcad<span class="k">Ctrl+S</span></button>
             <div class="sep"></div>
-            <button type="button" role="menuitem" id="btnCloudList" class="rt-cloud" data-icon="cloud" hidden title="Your part studios in the cloud, on JEKsuite (it opens in its own tab)">My part studios on JEKsuite…</button>
+            <button type="button" role="menuitem" id="btnCloudList" class="rt-cloud" data-icon="cloud" data-need="account" data-what="see your part studios in the cloud" hidden title="Your part studios in the cloud, on JEKsuite (it opens in its own tab)">My part studios on JEKsuite…</button>
             <button type="button" role="menuitem" id="btnCloudSave" class="rt-cloud" data-icon="upload" data-need="pro" data-what="save to the cloud" hidden title="Put this Part Studio in the cloud, where it saves as you work and keeps its history">Save to cloud</button>
             <button type="button" role="menuitem" id="btnCloudFork" class="rt-cloud" data-icon="fork" hidden>Fork this Part Studio…</button>
-            <button type="button" role="menuitem" id="btnCloudHist" class="rt-cloud" data-icon="history" hidden title="Its versions in the cloud, on JEKsuite: open, compare or restore one (it opens in its own tab)">History of this Part Studio…</button>
+            <button type="button" role="menuitem" id="btnCloudHist" class="rt-cloud" data-icon="cloudhist" hidden title="The versions the cloud keeps, on JEKsuite: open or restore one, on any computer (it opens in its own tab)">History in the cloud…</button>
             <div class="sep"></div>
             <button type="button" role="menuitem" id="btnShare" data-icon="link" data-need="account" data-what="share a link" title="Your share links, and a new one that opens this Part Studio as it is now">Share a link…</button>
             <div class="sep"></div>
-            <button type="button" role="menuitem" id="btnImportStep" data-icon="import" title="Each solid of a STEP file, or each closed mesh of an STL file, becomes a part, from an Import feature in the list">Import STEP or STL…</button>
+            <button type="button" role="menuitem" id="btnImportStep" data-icon="import" data-need="account" data-what="import a file" title="Each solid of a STEP file, or each closed mesh of an STL file, becomes a part, from an Import feature in the list. A DXF drawing goes into a sketch: Sketch, then Insert a DXF drawing">Import STEP or STL…</button>
             <button type="button" role="menuitem" id="btnExportStep" data-icon="export" data-need="account" data-what="export STEP files">Export all parts as STEP</button>
             <button type="button" role="menuitem" id="btnExportStl" data-icon="export" data-need="account" data-what="export STL files">Export all parts as STL</button>
             <div class="sep"></div>
@@ -50,10 +51,11 @@
         <div class="rt-more">
           <button class="rt-btn rt-mbar" id="btnEdit" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="editMenu">Edit</button>
           <div class="rt-menu rt-imenu" id="editMenu" role="menu" hidden>
-            <button type="button" role="menuitem" data-click="btnUndo" data-icon="undo">Undo<span class="k">Ctrl+Z</span></button>
-            <button type="button" role="menuitem" data-click="btnRedo" data-icon="redo">Redo<span class="k">Ctrl+Shift+Z</span></button>
+            <button type="button" role="menuitem" data-click="btnUndo" data-icon="undo" disabled><span class="cad-did">Undo</span><span class="k">Ctrl+Z</span></button>
+            <button type="button" role="menuitem" data-click="btnRedo" data-icon="redo" disabled><span class="cad-did">Redo</span><span class="k">Ctrl+Shift+Z</span></button>
+            <button type="button" role="menuitem" id="btnDelete" data-icon="trash" title="What is selected in the sketch, or the feature or parts chosen" disabled>Delete<span class="k">Del</span></button>
             <div class="sep"></div>
-            <button type="button" role="menuitem" id="btnVariables" data-icon="variables">Variables…</button>
+            <button type="button" role="menuitem" id="btnVariables" data-icon="variables" data-need="account" data-what="change variables">Variables…</button>
           </div>
         </div>
         <div class="rt-more">
@@ -63,6 +65,7 @@
             <button type="button" role="menuitem" id="btnNormal" data-icon="plane">Normal to the selection<span class="k">N</span></button>
             <button type="button" role="menuitem" data-click="btnFly" data-icon="fly">Fly through the model</button>
             <button type="button" role="menuitem" data-click="sideTab" data-icon="panel">Show or hide the feature list</button>
+            <button type="button" role="menuitemcheckbox" id="btnHint" aria-checked="true" data-icon="check" title="The line under the view that says what the mouse does">Hint line</button>
             <button type="button" role="menuitem" data-view="iso" data-icon="cube">Isometric<span class="k">7</span></button>
             <button type="button" role="menuitem" data-view="top" data-icon="cube">Top<span class="k">5</span></button>
             <button type="button" role="menuitem" data-view="front" data-icon="cube">Front<span class="k">1</span></button>
@@ -75,7 +78,7 @@
             <div class="sep"></div>
             <button type="button" role="menuitemcheckbox" id="btnSection" aria-checked="false" data-icon="section">Section view</button>
             <button type="button" role="menuitem" id="btnPlanes" data-icon="plane">Show or hide the planes</button>
-            <button type="button" role="menuitemcheckbox" id="btnDimsShown" aria-checked="true" data-icon="dim">Sketch dimensions on the model</button>
+            <button type="button" role="menuitemcheckbox" id="btnDimsShown" aria-checked="true" data-icon="check">Sketch dimensions on the model</button>
             <div class="sep"></div>
             <button type="button" role="menuitemradio" data-theme="dark" data-icon="check">Dark</button>
             <button type="button" role="menuitemradio" data-theme="light" data-icon="check">Light</button>
@@ -89,10 +92,10 @@
             <button type="button" role="menuitem" id="btnHelpKeys" data-icon="keyboard">Mouse and keys</button>
             <button type="button" role="menuitem" id="btnNews" data-icon="star">What’s new</button>
             <div class="sep"></div>
-            <a role="menuitem" href="/jek/products/design-software/jekcad/" data-icon="info">About JEKcad</a>
-            <a role="menuitem" href="/jek/tools/jekray.html" data-icon="beam">JEKray, the optical bench</a>
-            <a role="menuitem" href="/jek/tools/jekion.html" data-icon="ion">JEKion, charged-particle optics</a>
-            <a role="menuitem" href="/jek/" data-icon="home">JEK Systems website</a>
+            <a role="menuitem" href="/jek/products/design-software/jekcad/" target="_blank" rel="noopener" data-icon="info">About JEKcad</a>
+            <a role="menuitem" href="/jek/tools/jekray.html" target="_blank" rel="noopener" data-icon="beam">JEKray, the optical bench</a>
+            <a role="menuitem" href="/jek/tools/jekion.html" target="_blank" rel="noopener" data-icon="ion">JEKion, charged-particle optics</a>
+            <a role="menuitem" href="/jek/" target="_blank" rel="noopener" data-icon="home">JEK Systems website</a>
             <div class="sep"></div>
             <span class="rt-menunote">JEKcad <span id="appVersion"></span> &middot; kernel: Open CASCADE Technology (LGPL-2.1) &middot; &copy; 2026 JEK Systems</span>
           </div>
@@ -106,7 +109,8 @@
           <button class="rt-btn rt-icon quiet rt-tbi" id="btnFly" type="button" data-icon="fly" title="Fly through the model, full screen: W A S D and the mouse, Esc to land" aria-label="Fly"></button>
         </div>
         <div class="rt-more rt-file">
-          <input class="rt-name" id="docName" type="text" aria-label="Part Studio name" spellcheck="false">
+          <input class="rt-name" id="docName" type="text" aria-label="The document’s name" title="The document’s name: click to change it" maxlength="120" spellcheck="false">
+          <span class="cad-copy" id="docCopy" title="Opened from a link: this is a copy of your own. What you change here does not reach whoever made the link, and what they change later does not show here" hidden>copy</span>
         </div>
         <div class="rt-group rt-right">
           <button class="rt-btn rt-tbl" id="btnSave" data-icon="save" title="Save the Part Studio as a .jekcad file (Ctrl+S)"><span class="rt-savedot" id="saveDot" title="Changed since it was opened or saved" hidden></span>Save</button>
@@ -117,56 +121,57 @@
         </div>
       </div>
       <div class="rt-row cad-fbar" id="featureBar" role="group" aria-label="Features">
-        <button type="button" class="rt-btn quiet cad-fbtn" data-feature="sketch" data-icon="sketch" title="Sketch on a plane or a flat face">Sketch</button>
+        <button type="button" class="rt-btn quiet cad-fbtn" data-feature="sketch" data-need="account" data-what="change a Part Studio" data-icon="sketch" title="Sketch on a plane or a flat face">Sketch</button>
         <span class="rt-qsep" aria-hidden="true"></span>
-        <button type="button" class="rt-btn quiet cad-fbtn" data-feature="extrude" data-icon="extrude" title="Extrude sketch regions">Extrude</button>
-        <button type="button" class="rt-btn quiet cad-fbtn" data-feature="revolve" data-icon="revolve" title="Revolve sketch regions about a line">Revolve</button>
-        <button type="button" class="rt-btn quiet cad-fbtn" data-feature="sweep" data-icon="sweep" title="Sweep a profile along a path">Sweep</button>
-        <button type="button" class="rt-btn quiet cad-fbtn" data-feature="loft" data-icon="loft" title="Loft through profiles">Loft</button>
+        <button type="button" class="rt-btn quiet cad-fbtn" data-feature="extrude" data-need="account" data-what="change a Part Studio" data-icon="extrude" title="Give a closed sketch shape a depth">Extrude</button>
+        <button type="button" class="rt-btn quiet cad-fbtn" data-feature="revolve" data-need="account" data-what="change a Part Studio" data-icon="revolve" title="Turn a closed sketch shape about a line">Revolve</button>
+        <button type="button" class="rt-btn quiet cad-fbtn" data-feature="sweep" data-need="account" data-what="change a Part Studio" data-icon="sweep" title="Sweep a profile along a path">Sweep</button>
+        <button type="button" class="rt-btn quiet cad-fbtn" data-feature="loft" data-need="account" data-what="change a Part Studio" data-icon="loft" title="Loft through profiles">Loft</button>
         <span class="rt-qsep" aria-hidden="true"></span>
-        <button type="button" class="rt-btn quiet cad-fbtn" data-feature="fillet" data-icon="fillet" title="Round edges">Fillet</button>
-        <button type="button" class="rt-btn quiet cad-fbtn" data-feature="chamfer" data-icon="chamfer" title="Bevel edges">Chamfer</button>
-        <button type="button" class="rt-btn quiet cad-fbtn" data-feature="shell" data-icon="shell" title="Hollow a part, faces removed">Shell</button>
-        <button type="button" class="rt-btn quiet cad-fbtn" data-feature="hole" data-icon="hole" title="Holes at a sketch’s points: simple, tapped, clearance, counterbored, countersunk">Hole</button>
-        <button type="button" class="rt-btn quiet cad-fbtn" data-feature="thread" data-icon="thread" title="A thread on a round face: a hole at a tap drill size, or a shaft">Thread</button>
+        <button type="button" class="rt-btn quiet cad-fbtn" data-feature="fillet" data-need="account" data-what="change a Part Studio" data-icon="fillet" title="Round edges">Fillet</button>
+        <button type="button" class="rt-btn quiet cad-fbtn" data-feature="chamfer" data-need="account" data-what="change a Part Studio" data-icon="chamfer" title="Bevel edges">Chamfer</button>
+        <button type="button" class="rt-btn quiet cad-fbtn" data-feature="shell" data-need="account" data-what="change a Part Studio" data-icon="shell" title="Hollow a part, faces removed">Shell</button>
+        <button type="button" class="rt-btn quiet cad-fbtn" data-feature="hole" data-need="account" data-what="change a Part Studio" data-icon="hole" title="Holes at a sketch’s points: simple, tapped, clearance, counterbored, countersunk">Hole</button>
+        <button type="button" class="rt-btn quiet cad-fbtn" data-feature="thread" data-need="account" data-what="change a Part Studio" data-icon="thread" title="A thread on a round face: a hole at a tap drill size, or a shaft">Thread</button>
         <span class="rt-qsep" aria-hidden="true"></span>
-        <button type="button" class="rt-btn quiet cad-fbtn" data-feature="lpattern" data-icon="lpattern" title="Linear pattern">Linear</button>
-        <button type="button" class="rt-btn quiet cad-fbtn" data-feature="cpattern" data-icon="cpattern" title="Circular pattern">Circular</button>
-        <button type="button" class="rt-btn quiet cad-fbtn" data-feature="mirror" data-icon="mirror" title="Mirror features or parts">Mirror</button>
-        <button type="button" class="rt-btn quiet cad-fbtn" data-feature="boolean" data-icon="boolean" title="Union, subtract or intersect parts">Boolean</button>
-        <button type="button" class="rt-btn quiet cad-fbtn" data-feature="plane" data-icon="plane" title="A plane offset from another or from a face">Plane</button>
+        <button type="button" class="rt-btn quiet cad-fbtn" data-feature="lpattern" data-need="account" data-what="change a Part Studio" data-icon="lpattern" title="Linear pattern">Linear</button>
+        <button type="button" class="rt-btn quiet cad-fbtn" data-feature="cpattern" data-need="account" data-what="change a Part Studio" data-icon="cpattern" title="Circular pattern">Circular</button>
+        <button type="button" class="rt-btn quiet cad-fbtn" data-feature="mirror" data-need="account" data-what="change a Part Studio" data-icon="mirror" title="Mirror features or parts">Mirror</button>
+        <button type="button" class="rt-btn quiet cad-fbtn" data-feature="boolean" data-need="account" data-what="change a Part Studio" data-icon="boolean" title="Union, subtract or intersect parts">Boolean</button>
+        <button type="button" class="rt-btn quiet cad-fbtn" data-feature="plane" data-need="account" data-what="change a Part Studio" data-icon="plane" title="A plane offset from another or from a face">Plane</button>
         <span class="rt-qsep" aria-hidden="true"></span>
-        <button type="button" class="rt-btn quiet cad-fbtn" data-click="btnVariables" data-icon="variables" title="The Variables table">Variables</button>
+        <button type="button" class="rt-btn quiet cad-fbtn" data-click="btnVariables" data-icon="variables" data-need="account" data-what="change variables" title="The Variables table"><span class="w">Variables</span></button>
         <span class="cad-grow"></span>
         <label class="cad-filter" title="What a click in the view picks">Select <select id="selFilter" aria-label="Selection filter"><option value="any">Anything</option><option value="face">Faces</option><option value="edge">Edges</option><option value="vertex">Vertices</option><option value="part">Parts</option><option value="region">Sketch regions</option><option value="plane">Planes</option></select></label>
       </div>
       <div class="rt-row cad-fbar" id="asmBar" role="group" aria-label="Assembly" hidden>
-        <button type="button" class="rt-btn quiet cad-fbtn" data-asm="insert" data-icon="import" title="Insert parts from the Part Studios">Insert</button>
+        <button type="button" class="rt-btn quiet cad-fbtn" data-asm="insert" data-need="account" data-what="change an assembly" data-icon="import" title="Insert parts from the Part Studios">Insert</button>
         <span class="rt-qsep" aria-hidden="true"></span>
-        <button type="button" class="rt-btn quiet cad-fbtn" data-asm="fastened" data-icon="mate" title="Fastened mate: a face of one part onto a face of another, nothing left free">Fastened</button>
-        <button type="button" class="rt-btn quiet cad-fbtn" data-asm="revolute" data-icon="revolve" title="Revolute mate: the part turns about the axis">Revolute</button>
-        <button type="button" class="rt-btn quiet cad-fbtn" data-asm="slider" data-icon="slider" title="Slider mate: the part slides along the axis">Slider</button>
-        <button type="button" class="rt-btn quiet cad-fbtn" data-asm="cylindrical" data-icon="hole" title="Cylindrical mate: the part turns about the axis and slides along it">Cylindrical</button>
-        <button type="button" class="rt-btn quiet cad-fbtn" data-asm="planar" data-icon="plane" title="Planar mate: the part slides on the face and turns on it">Planar</button>
+        <button type="button" class="rt-btn quiet cad-fbtn" data-asm="fastened" data-need="account" data-what="change an assembly" data-icon="mate" title="Fastened mate: a face of one part onto a face of another, nothing left free">Fastened</button>
+        <button type="button" class="rt-btn quiet cad-fbtn" data-asm="revolute" data-need="account" data-what="change an assembly" data-icon="revolve" title="Revolute mate: the part turns about the axis">Revolute</button>
+        <button type="button" class="rt-btn quiet cad-fbtn" data-asm="slider" data-need="account" data-what="change an assembly" data-icon="slider" title="Slider mate: the part slides along the axis">Slider</button>
+        <button type="button" class="rt-btn quiet cad-fbtn" data-asm="cylindrical" data-need="account" data-what="change an assembly" data-icon="hole" title="Cylindrical mate: the part turns about the axis and slides along it">Cylindrical</button>
+        <button type="button" class="rt-btn quiet cad-fbtn" data-asm="planar" data-need="account" data-what="change an assembly" data-icon="plane" title="Planar mate: the part slides on the face and turns on it">Planar</button>
         <span class="rt-qsep" aria-hidden="true"></span>
-        <button type="button" class="rt-btn quiet cad-fbtn" data-asm="clash" data-icon="measure" title="Check which parts run into each other as they are placed">Interference</button>
+        <button type="button" class="rt-btn quiet cad-fbtn" data-asm="clash" data-icon="clash" title="Check which parts run into each other as they are placed">Interference</button>
       </div>
       <div class="rt-row cad-fbar" id="drwBar" role="group" aria-label="Drawing" hidden>
         <button type="button" class="rt-btn quiet cad-fbtn on" data-drw="select" data-icon="select" title="Select: drag a view or a dimension to move it (Esc)">Select</button>
-        <button type="button" class="rt-btn quiet cad-fbtn" data-drw="dim" data-icon="dim" title="Dimension (D): click two corners of a view, then where it goes; or click a circle for its diameter, an arc for its radius">Dimension</button>
-        <button type="button" class="rt-btn quiet cad-fbtn" data-drw="ang" data-icon="angle" title="Angle: click two straight lines of a view, then where it goes">Angle</button>
-        <button type="button" class="rt-btn quiet cad-fbtn" data-drw="overall" data-icon="measure" title="Add each view’s overall width and height">Overall sizes</button>
-        <button type="button" class="rt-btn quiet cad-fbtn" data-drw="note" data-icon="text" title="Note: click where the text goes; click a corner or a round edge first for a leader to it">Note</button>
-        <button type="button" class="rt-btn quiet cad-fbtn" data-drw="balloon" data-icon="balloon" title="Balloon: click a corner or a round edge of a part for its item in the bill of materials">Balloon</button>
+        <button type="button" class="rt-btn quiet cad-fbtn" data-drw="dim" data-need="account" data-what="change a drawing" data-icon="dim" title="Dimension (D): click two corners of a view, then where it goes; or click a circle for its diameter, an arc for its radius">Dimension</button>
+        <button type="button" class="rt-btn quiet cad-fbtn" data-drw="ang" data-need="account" data-what="change a drawing" data-icon="angle" title="Angle: click two straight lines of a view, then where it goes">Angle</button>
+        <button type="button" class="rt-btn quiet cad-fbtn" data-drw="overall" data-need="account" data-what="change a drawing" data-icon="measure" title="Add each view’s overall width and height">Overall sizes</button>
+        <button type="button" class="rt-btn quiet cad-fbtn" data-drw="note" data-need="account" data-what="change a drawing" data-icon="text" title="Note: click where the text goes; click a corner or a round edge first for a leader to it">Note</button>
+        <button type="button" class="rt-btn quiet cad-fbtn" data-drw="balloon" data-need="account" data-what="change a drawing" data-icon="balloon" title="Balloon: click a corner or a round edge of a part for its item in the bill of materials">Balloon</button>
         <span class="rt-qsep" aria-hidden="true"></span>
-        <button type="button" class="rt-btn quiet cad-fbtn" data-drw="section" data-icon="section" title="Section: click in a view where it cuts, up the view (Shift: across it)">Section</button>
-        <button type="button" class="rt-btn quiet cad-fbtn" data-drw="detail" data-icon="detail" title="Detail: click the middle of what to enlarge, then how far round it">Detail</button>
+        <button type="button" class="rt-btn quiet cad-fbtn" data-drw="section" data-need="account" data-what="change a drawing" data-icon="section" title="Section: click in a view where it cuts, up the view (Shift: across it)">Section</button>
+        <button type="button" class="rt-btn quiet cad-fbtn" data-drw="detail" data-need="account" data-what="change a drawing" data-icon="detail" title="Detail: click the middle of what to enlarge, then how far round it">Detail</button>
         <span class="rt-qsep" aria-hidden="true"></span>
         <button type="button" class="rt-btn quiet cad-fbtn" data-drw="fit" data-icon="fit" title="Fit the sheet in the window (F)">Fit sheet</button>
         <button type="button" class="rt-btn quiet cad-fbtn" data-drw="pdf" data-icon="export" data-need="account" data-what="export a PDF" title="Export the sheets as a PDF, a page each, at their true size">Export PDF</button>
         <button type="button" class="rt-btn quiet cad-fbtn" data-drw="dxf" data-icon="export" data-need="account" data-what="export a DXF" title="Export the sheets as a DXF (AutoCAD R12, millimetres, side by side) for other CAD programs">Export DXF</button>
       </div>
       <div class="rt-row cad-fbar cad-skbar" id="sketchBar" role="group" aria-label="Sketch tools" hidden></div>
+      <div class="cad-acctline" id="acctLine" hidden><span>Making and changing parts needs a <b>free account</b>. Looking, measuring and sectioning do not.</span><button type="button" class="rt-btn" id="acctLineGo">Sign in</button></div>
     </div>
 
     <div class="cad-main" id="cadMain">
@@ -186,16 +191,16 @@
         <canvas id="over" tabindex="0" aria-label="The model: click to select faces, edges and vertices; right-drag to orbit"></canvas>
         <div class="cad-dialog" id="featureDialog" hidden></div>
         <div class="cad-cube" id="viewCube" aria-label="View cube"><button type="button" class="cad-turn ccw" data-turn="ccw" title="Roll the view 15° anticlockwise" aria-label="Roll the view anticlockwise"><svg viewBox="0 0 22 16" width="22" height="16" aria-hidden="true"><path d="M19 4 Q9 4 6 11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M1.5 9.5 L10 9 L6.5 15.5 Z" fill="currentColor"/></svg></button><button type="button" class="cad-turn cw" data-turn="cw" title="Roll the view 15° clockwise" aria-label="Roll the view clockwise"><svg viewBox="0 0 22 16" width="22" height="16" aria-hidden="true"><path d="M3 4 Q13 4 16 11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M20.5 9.5 L12 9 L15.5 15.5 Z" fill="currentColor"/></svg></button><button type="button" class="cad-turn up" data-turn="up" title="Turn the view 15° up" aria-label="Turn the view up">▲</button><button type="button" class="cad-turn left" data-turn="left" title="Turn the view 15° left" aria-label="Turn the view left">◀</button><button type="button" class="cad-turn right" data-turn="right" title="Turn the view 15° right" aria-label="Turn the view right">▶</button><button type="button" class="cad-turn down" data-turn="down" title="Turn the view 15° down" aria-label="Turn the view down">▼</button><div class="cad-cubebtns"><button type="button" class="rt-btn quiet" data-view="iso" title="Isometric (7)">Iso</button><button type="button" class="rt-btn quiet" data-click="btnFit" title="Zoom to fit (F)">Fit</button></div></div>
-        <div class="cad-section" id="sectionCtl" hidden><label>Section <select id="secPlane"><option value="front">Front</option><option value="top">Top</option><option value="right">Right</option></select></label><input type="range" id="secAt" min="-50" max="50" step="0.1" value="0" aria-label="Where the section cuts"><span id="secAtOut">0 mm</span><label><input type="checkbox" id="secFlip"> Flip</label></div>
+        <div class="cad-section" id="sectionCtl" hidden><label>Section <select id="secPlane"><option value="front">Front</option><option value="top">Top</option><option value="right">Right</option></select></label><input type="range" id="secAt" min="-50" max="50" step="0.1" value="0" aria-label="Where the section cuts"><label><input type="text" id="secAtBox" value="0" inputmode="decimal" size="6" aria-label="Where the section cuts, in mm" title="Where it cuts, in mm from the plane"> mm</label><label><input type="checkbox" id="secFlip"> Flip</label><button type="button" class="cad-more" id="secClose" title="Close the section view" aria-label="Close the section view">×</button></div>
         <div class="cad-measure" id="measure" hidden aria-live="polite"></div>
-        <div class="cad-busy" id="busy" hidden>Regenerating…</div>
+        <div class="cad-busy" id="busy" role="status" hidden><span id="busyText">Regenerating…</span><button type="button" class="rt-btn" id="busyStop" title="Stop making this: the parts stay as they were" hidden>Stop</button></div>
         <p class="cad-note" id="viewNote" hidden></p>
         <div class="rt-benchtabs cad-tabs" id="tabBar" role="tablist" aria-label="Tabs: Part Studios and Assemblies"></div>
-        <div class="cad-hint" id="hint"></div>
         <div class="rt-flyhint" id="flyHint" role="status" hidden></div>
         <div class="rt-toast" id="toast" role="status"></div>
       </div>
     </div>
+    <div class="cad-hintbar" id="hintBar"><div class="cad-hint" id="hint"></div><button type="button" class="cad-hintx" id="hintClose" title="Close the hint line (View › Hint line brings it back)" aria-label="Close the hint line">×</button></div>
   </div>
 
   <dialog class="rt-dialog" id="asmInsert" aria-labelledby="asmInsertTitle">
@@ -203,6 +208,13 @@
     <p class="rt-subsmall">Click a part to put it in the assembly. The first is fixed where its Part Studio has it; drag the others, or mate them.</p>
     <div id="asmInsertList" class="cad-inslist"></div>
     <div class="rt-actions"><button type="button" class="rt-btn primary" id="asmInsertClose">Close</button></div>
+  </dialog>
+
+  <dialog class="rt-dialog" id="noteDialog" aria-labelledby="noteTitle">
+    <h2 id="noteTitle">Note on the sheet</h2>
+    <textarea id="noteText" rows="4" maxlength="400" aria-labelledby="noteTitle"></textarea>
+    <p class="rt-subsmall">Return starts a new line, up to 12 lines. Ctrl+Return puts it on the sheet.</p>
+    <div class="rt-actions"><button type="button" class="rt-btn" id="noteCancel">Cancel</button><button type="button" class="rt-btn primary" id="noteOk">Put it on the sheet</button></div>
   </dialog>
 
   <dialog class="rt-dialog rt-wide" id="varsDialog" aria-labelledby="varsTitle">
@@ -215,9 +227,9 @@
   <dialog class="rt-dialog rt-wide" id="helpDialog" aria-labelledby="helpTitle">
     <h2 id="helpTitle">Mouse and keys</h2>
     <div class="rt-keycols"><h3>Looking</h3><dl class="rt-shortcuts"><dt>Right-drag</dt><dd>orbit</dd><dt>Middle-drag, or Shift and right-drag</dt><dd>pan</dd><dt>Wheel</dt><dd>zoom about the pointer</dd><dt>F, or double-click on nothing</dt><dd>zoom to fit</dd><dt>N</dt><dd>look normal to the flat face, plane or sketch chosen</dd><dt>1 to 7</dt><dd>front, back, left, right, top, bottom, isometric</dd><dt>View cube</dt><dd>click a face to look at it</dd><dt>Fly (the bird in the bar)</dt><dd>W A S D and the mouse, full screen; Esc lands</dd></dl>
-    <h3>Choosing</h3><dl class="rt-shortcuts"><dt>Click</dt><dd>a face, edge, vertex, sketch region or plane (the filter, top right, limits it)</dd><dt>Click again</dt><dd>each click adds to the selection; a click on what is chosen takes it out, a click on nothing empties it</dd><dt>Drag from nothing</dt><dd>select by a box</dd><dt>Esc</dt><dd>select nothing, or close the feature dialog</dd></dl>
+    <h3>Choosing</h3><dl class="rt-shortcuts"><dt>Click</dt><dd>a face, edge, vertex, sketch region or plane (Select, in the bar, limits it)</dd><dt>Click again</dt><dd>on the model, each click adds to the selection; a click on what is chosen takes it out, a click on nothing empties it, in a sketch too</dd><dt>Drag from nothing</dt><dd>select by a box</dd><dt>Esc</dt><dd>select nothing, or close the feature dialog</dd></dl>
     <h3>Features</h3><dl class="rt-shortcuts"><dt>Double-click a plane</dt><dd>sketch on it</dd><dt>Double-click a sketch</dt><dd>edit it</dd><dt>Double-click a feature</dt><dd>edit it</dd><dt>Right-click a feature</dt><dd>rename, suppress, roll to, move, delete</dd><dt>The eye on a row</dt><dd>show or hide the origin, a plane, a sketch or a feature’s parts</dd><dt>Click a sketch or the feature made from it</dt><dd>its dimensions show on the model: double-click one to change it</dd><dt>The tab on the feature list’s edge</dt><dd>close the list, so the view has the whole window; open it again</dd><dt>A part’s ⋯ menu, or Delete with parts selected</dt><dd>delete the part (a feature in the list)</dd><dt>Drag the rollback bar</dt><dd>see the model as it was there</dd><dt>Enter</dt><dd>OK in a feature dialog</dd><dt>Ctrl+Z, Ctrl+Shift+Z</dt><dd>undo, redo</dd></dl>
-    <h3>Sketching</h3><dl class="rt-shortcuts"><dt>L, R, C, A, T, G, P</dt><dd>line, rectangle, circle, 3-point arc, tangent arc, polygon, point</dd><dt>D</dt><dd>dimension: a line, a circle, two points, a point and a line, two lines</dd><dt>Q, U, M, O</dt><dd>construction, use model edges, trim, offset</dd><dt>A number typed while drawing a line, circle or rectangle</dt><dd>its length, diameter, or width then height (Enter)</dd><dt>A number typed after a line, circle or arc</dt><dd>its length, diameter or radius</dd><dt>Shift held while drawing</dt><dd>nothing is inferred</dd><dt>Double-click a line, circle or arc</dt><dd>dimension it; double-click a dimension to change it</dd><dt>Right-click, or Esc</dt><dd>end a chain of lines</dd><dt>S</dt><dd>select</dd><dt>Drag</dt><dd>move what is free (blue)</dd><dt>Ctrl+C, Ctrl+V</dt><dd>copy and paste shapes</dd><dt>Delete</dt><dd>remove what is selected</dd><dt>Enter</dt><dd>finish the sketch</dd></dl></div>
+    <h3>Sketching</h3><dl class="rt-shortcuts"><dt>Click</dt><dd>with Select (S): choose a point, a shape, a dimension or a constraint, each click one more: two points, or a point and a line, for a constraint. One clicked again is let go; a click on nothing lets all go</dd><dt>Right-click with Select</dt><dd>the menu of what is there: delete it, make it construction, separate a joined point</dd><dt>L, R, C, A, T, G, P</dt><dd>line, rectangle, circle, 3-point arc, tangent arc, polygon, point</dd><dt>D</dt><dd>dimension: click a line, a circle, two points, a point and a line or two lines, then where the value goes, and type it</dd><dt>Q, U, M, O</dt><dd>construction, use model edges, trim, offset</dd><dt>A number or a #variable typed while drawing</dt><dd>the size: a line’s length, a circle’s diameter, a rectangle’s width then height, a slot’s length then width (Enter)</dd><dt>A number typed after a line, circle or arc</dt><dd>its length, diameter or radius</dd><dt>Shift held while drawing</dt><dd>nothing is inferred</dd><dt>Double-click a line, circle or arc</dt><dd>dimension it; double-click a dimension to change it</dd><dt>Right-click, or Esc</dt><dd>end a chain of lines</dd><dt>S</dt><dd>select</dd><dt>Drag</dt><dd>move what is free (blue); a point dropped on the origin or on another point is joined to it (hold Shift: not)</dd><dt>Ctrl+C, Ctrl+V</dt><dd>copy and paste shapes</dd><dt>Delete</dt><dd>remove what is selected (Edit › Delete too)</dd><dt>Ctrl+Z, Ctrl+Shift+Z</dt><dd>undo and redo in the sketch; after Cancel, undo opens it again as you left it</dd><dt>Enter</dt><dd>finish the sketch</dd></dl></div>
     <div class="rt-actions"><button class="rt-btn primary" id="helpClose">Close</button></div>
   </dialog>
 

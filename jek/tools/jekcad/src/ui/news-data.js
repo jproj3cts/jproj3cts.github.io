@@ -1,8 +1,27 @@
 /* ==========================================================================
    The version, and what is new in it (Help › What’s new)
    ========================================================================== */
-export const APP_VERSION = '0.12.0';
+export const APP_VERSION = '0.13.0';
 export const NEWS = [
+  { v: '0.13.0', date: '25 Dec 2026', items: [
+    '<b>Hole</b>: click a flat face where the hole goes. No sketch is needed first, and a new hole goes into the part.',
+    '<b>Dimensions</b> in a sketch are placed with a click, and are level, upright or straight by where you put them. A corner rounded or cut keeps its sizes.',
+    'In a sketch a click adds to what is selected, a box takes line ends, and the right button has Delete.',
+    'The sketch’s tools stay in two rows, and the constraints are drawn and named. A panel can be dragged by its head, and its OK stays in sight in a small window.',
+    '<b>New drawings</b> keep the parts list and title block clear of the views, pick the largest scale that fits, and give each overall size once. Drawings you have saved keep their layout.',
+    'A new mate turns the part as little as it can.',
+    'A document has a name of its own, apart from its tabs, and is asked for one when first saved.',
+    'Finish puts the view back as it was before the sketch, and a section opens in the middle of the part.',
+    '<b>Open an example</b> in the File menu needs no account.',
+    'A sketch with one outline inside another asks which pieces to extrude.',
+    '<b>Undo and Redo</b> name the step they take back, and say so when it is on another tab.',
+    'A feature left without OK is no longer lost in silence: a message brings it back.',
+    'A mate says when it would put one part into the other, and <b>Interference</b> draws what two parts share in red.',
+    'Trim, Extend and Split leave the rest of the sketch where it is, and a constraint that is refused says what is in its way.',
+    'Silhouette takes the whole side of an ellipse or any other smooth curved shape.',
+    'Large parts rebuild faster, and a long rebuild shows how far it is and can be stopped.',
+    'Many faults found by simulated users are fixed.',
+  ] },
   { v: '0.12.0', date: '23 Nov 2026', items: [
     'A document in the cloud can now be up to <b>10 MB</b> (it was 2 MB), so a Part Studio can hold a larger imported STEP or STL file.',
     '<b>STL import</b>: File › Import STEP or STL brings in an .stl as solid parts, its flat triangles merged into faces (up to 20,000 triangles, taken as millimetres).',

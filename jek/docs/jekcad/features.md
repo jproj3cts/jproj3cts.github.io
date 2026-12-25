@@ -6,24 +6,30 @@ permalink: /jek/docs/jekcad/features/
 description: "JEKcad's features: extrude, revolve, sweep, loft, fillet, chamfer, shell, hole, linear and circular patterns, mirror, boolean and offset plane, and the Variables table."
 ---
 
-<p class="dx-lead">Each feature has a dialog with its settings and the things it uses. Click a selection box to make it active, then click the regions, faces, edges or parts it takes in the view. The feature's result is drawn over the model while you edit it: green where it adds material, red where it cuts.</p>
+<p class="dx-lead">Each feature has a dialog with its settings and the things it uses. Click a selection box to make it active, then click the regions, faces, edges or parts it takes in the view. A sketch can also be clicked in the feature list. The feature's result is drawn over the model while you edit it: green where it adds material, red where it cuts. A cut's outline shows through the part, and an arrow shows which way an extruded cut goes and how deep.</p>
 
-Every number takes units, expressions and `#variables`, as in a sketch's dimensions. **✓ OK**, or Enter, puts the feature in the list at the rollback bar. **Cancel**, or Esc, leaves the list as it was.
+Every number takes units, expressions and `#variables`, as in a sketch's dimensions. **✓ OK**, or Enter, puts the feature in the list at the rollback bar. **Cancel**, or Esc, leaves the list as it was. A new feature that makes nothing, or cannot be made, is not taken by OK: the dialog stays open and says why. Change what it uses, or cancel it. If you leave a dialog for another tool or tab without OK, a message says it was not kept, with **Bring it back** beside it.
+
+Drag a dialog by its head to put it anywhere in the view. The next one opens in the same place. In a small window its middle scrolls, and its head and buttons stay in sight. As a dialog opens, a part it would cover is moved clear of it; a part you are looking at from close to is left where it is.
+
+While a dialog is open, the parts shown, counted and measured are those before the feature, and the list and the measurement say so ("before Extrude 2").
+
+An extrude, revolve, sweep or loft that adds nothing to the parts it applies to, or removes nothing from them, is made as asked and marked ⚠, in the dialog and in the list. It may be going the wrong way: try a depth below 0, or **Opposite direction**. A feature that leaves nothing at all of a part is marked too, with the part's name.
 
 ## Making solids
 
-**Extrude** pushes sketch regions along their plane's normal. It starts as **Add**: the new solid joins the part it touches, and where it touches none it is a new part. A depth below 0 goes the other way, so **Opposite direction** is only offered for Through all and Up to face. It opens with the regions of the last sketch chosen and the regions box active: click a region in the view to take it out, or one that is not chosen to put it in. Where shapes cross, each piece between them is a region of its own.
+**Extrude** pushes sketch regions along their plane's normal. It starts as **Add**: the new solid joins the part it touches, and where it touches none it is a new part. A depth below 0 goes the other way, so **Opposite direction** is only offered for Through all and Up to face. It opens with the regions of the last sketch chosen and the regions box active: click a region in the view to take it out, or one that is not chosen to put it in. Where three or more outlines lie one inside another, such as three circles, the sketch does not say which rings are solid. The dialog then takes every other region and asks: it numbers the regions in the view, hatches those left out, and lists each with a tick. Click a region or its tick to change it. OK makes the regions ticked. Revolve and Sweep ask in the same way. Where shapes cross, each piece between them is a region of its own.
 
 The model cuts a sketch's regions, for Extrude, Revolve, Sweep and Loft. A circle drawn half over the edge of a face is two regions: the part on the face and the part that hangs over it. Both start chosen, and a click takes either one out. A hole of the model inside a sketched shape is a region of its own in the same way. A part that passes through the sketch's plane cuts the regions along its outline there.
 
-Extrude also takes flat faces of the model with no sketch. Click a face while the dialog's regions field is active, or select faces first and then click **Extrude**. Each face is pushed along its own outward direction, and **Remove** cuts into the part from it. A curved face is refused.
+Extrude also takes flat faces of the model with no sketch. Where a sketch lies hidden behind a face, a click takes the face. Click a face while the dialog's regions field is active, or select faces first and then click **Extrude**. Each face is pushed along its own outward direction, and **Remove** cuts into the part from it. A curved face is refused.
 
 - **New** makes new parts. **Add** joins them to the parts they touch, **Remove** cuts them away, and **Intersect** keeps only what they share. For Add, Remove and Intersect you can name the parts to change; otherwise every part is.
-- **End:** Blind (a depth), Symmetric (half each way), Up to face, or Through all. Remove goes against the sketch's normal unless you choose Opposite direction, so a cut sketched on a part's face goes into the part.
+- **End:** Blind (stops at the depth you type), Symmetric (the depth is the whole of it, half on each side), Up to face, or Through all. Remove goes against the sketch's normal unless you choose Opposite direction, so a cut sketched on a part's face goes into the part. When you choose the face for Up to face in a new extrude, Opposite direction is set so that the extrude goes towards it, unless you have set it yourself.
 - **Second end position** extrudes the other way as well, with its own end.
-- **Draft angle** tapers the sides.
+- **Draft angle** leans the sides by the angle, so that the shape narrows as it goes. It must be less than 90°.
 
-**Revolve** turns regions about a line of the same sketch: Full, One direction (an angle) or Symmetric. Draw the axis as a construction line.
+**Revolve** turns regions about a line of the same sketch: Full, One direction (an angle) or Symmetric. Draw the axis as a construction line, or take the x, y or z axis: click it in the view, or its button under the axis box. The box names the line chosen. A line that runs through the middle of the shape makes a part of no volume, and the feature is marked for it.
 
 **Sweep** carries a profile's regions along a path, which is another sketch whose shapes join end to end.
 
@@ -39,9 +45,13 @@ Where the radius does not fit every edge chosen, the edges it fits are rounded a
 
 **Shell** hollows a part. Choose the faces to remove and the wall thickness, inward unless you choose Thicken outward.
 
-**Hole** puts a hole at each point of a sketch, drilled against the sketch's normal: Simple, Tapped, Clearance, Counterbore or Countersink, blind or through all. A blind hole can end in a 118° drill tip.
+**Hole** drills a hole where you click a flat face: Simple, Tapped, Clearance, Counterbore or Countersink, blind or through all. The list says after a hole's name which kind it is, unless it is Simple. A blind hole can end in a 118° drill tip. Near the middle of the face, or the centre of one of its round edges, the hole goes exactly there. If the part changes size later, the hole stays where it is: **Set its exact place…** gives it sizes from the edges, which hold it to them. Click the face again for another hole, and click a hole's point to take it off. If a face is chosen before you click **Hole**, the hole starts where you clicked it.
 
-A **Tapped** hole takes an ISO metric thread size, from M1.6 to M24 with three common fine pitches. It is drilled at the size's tapping drill (Ø5 for M6) and its wall carries the thread. A blind tapped hole has a thread depth as well as a drill depth; picking a size sets both to usual values. A **Clearance** hole is the hole a screw of the size passes through, with a close or normal fit (ISO 273: Ø6.4 or Ø6.6 for M6).
+The holes are the points of a sketch on that face, which goes into the feature list before the Hole. **Set its exact place…** opens that sketch with Dimension ready: click the point, then an edge of the part, and type the distance. One Hole drills from one face; if you click another, the dialog offers to start again there or to finish this Hole and begin a new one. You can also draw the points yourself: Hole starts with the last sketch that has points and has not been used, or takes the one you click. Edit the Hole later to add points or take them off.
+
+A new Hole starts with the type and sizes of the last one in the list. It goes down from the sketch's plane or, where the part is only on the other side, up into the part. **Opposite direction** turns it round. A hole that removes next to nothing or is already drilled by an earlier Hole, a point on top of another, or a through hole that stops short of going through, is marked ⚠ in the list, with the reason in its tip and in the dialog.
+
+A **Tapped** hole takes an ISO metric thread size, from M1.6 to M24 with three common fine pitches. The list gives each size's pitch and tapping drill. The hole is drilled at that size (Ø5 for M6) and its wall carries the thread. A blind tapped hole has a thread depth as well as a drill depth; picking a size sets both to usual values. A **Clearance** hole is the hole a screw of the size passes through, with a close or normal fit (ISO 273: Ø6.4 or Ø6.6 for M6).
 
 **Thread** puts a thread on round faces that are already there: a hole drilled at a size's tapping drill, or a shaft at its major diameter. The face's size must match the thread chosen, and selecting the face first picks the size for you. A thread runs the whole length of the face, or a length from the face's open end.
 
@@ -49,7 +59,7 @@ Threads are cosmetic, as in most CAD programs. The hole is not cut as a helix. T
 
 ## Patterns and copies
 
-**Linear pattern** repeats features or parts along x, y, z or an edge. Set the number of instances, the original included, and the spacing.
+**Linear pattern** repeats features or parts along x, y, z or an edge. Set the number of instances, the original included, and the spacing. Tick **Second direction** to repeat that row along another direction, with its own instances and spacing: 10 along x and 10 along y make a grid of 100 holes from one. A pattern has up to 500 instances in all.
 
 **Circular pattern** repeats them about x, y, z or an edge, which can be straight or round (its axis). Set the instances and the angle; 360° spaces them equally round.
 
@@ -63,7 +73,11 @@ You can pattern or mirror extrudes, revolves, sweeps, lofts and holes as feature
 
 ## The Variables table
 
-**Edit › Variables** lists the variables: each has a name, an expression and a kind (length, angle or number). A variable can use the ones above it. Use one anywhere as `#name`. When you change it, every dimension and field that uses it follows, and the part is rebuilt.
+**Edit › Variables** lists the variables: each has a name, an expression and a kind (length, angle or number). A variable can use the ones above it. Use one anywhere as `#name`. When you change it, every dimension and field that uses it follows, and the part is rebuilt. **Used by** lists the features and the other variables that name it.
+
+## While the model is made
+
+The parts stay in the view and in the list until the new ones are made. The strip at the top of the view says which feature is being made, and after a moment offers **Stop**: the parts stay as they were, and **Make them now** goes on with the change. A feature whose tool comes out empty, such as an extrude up to a face it already stands at, fails and says so.
 
 ## When the model changes
 
@@ -75,4 +89,4 @@ Faces carry names from the feature that made them: an extrude's sides are named 
 
 To delete a whole part, use **Delete part** in its **⋯** menu in the parts list, or select parts (the Select list set to Parts, or their rows) and press Delete. A Delete part feature goes into the feature list, so the part comes back if you undo, suppress or delete that feature, or roll the bar above it.
 
-Each solid is a part, listed under the features. Double-click a part's name to rename it. Its swatch sets its colour, and its material sets its density, from which the measure box gives its mass. A part's **⋯** exports it alone as STEP or STL.
+Each solid is a part, listed under the features. Double-click a part's name to rename it, or use Rename in its menu (right-click its row, or **⋯**), which has its colour too. **Volume and mass** in the same menu selects the part and opens its figures. The eye on its row hides it. Its swatch sets its colour, which you see at once even while the part is selected. Its material, chosen from the list under its name, sets its density, from which the measure box gives its mass. A part's **⋯** exports it alone as STEP or STL.

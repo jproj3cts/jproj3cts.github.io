@@ -21,7 +21,8 @@ behind `../shared/worker/shim.js` (`page/kernel.js`), or on the dev page the mod
   fully-defined analysis, regions); the letters of a sketch's text (`font-data.js`: the outlines of six fonts, made by `scripts/fonts.py` from the site's Source Sans 3 and IBM Plex Mono and from Liberation Serif, all OFL 1.1); the sketch tools (`sketch-tools.js`: outlines, regions for features, trim,
   fillet, offset, mirror, rectangles, slots, polygons, arcs); the document (`doc.js`: the .jekcad format, every
   feature's fields and defaults in `FEATURE_KINDS`, `normDoc` so old files load, `prepareDoc` which evaluates
-  dimensions and re-solves sketches, reordering rules, materials).
+  dimensions and re-solves sketches, reordering rules, materials). A Part Studio with `palette: 2` has the parts' default
+  colours of 24 Dec 2026; one without it, saved before, keeps the older ones (`partLook`).
 - `src/engines/kernel.js`: `makeKernel(oc)`, the feature list regenerated on OpenCascade. Each feature runs in its
   own try, so a failure is reported on it and the rest carry on; states are cached by the list up to each feature.
   Faces carry names given by the feature that made them and carried by OCCT's history (Modified, Generated,
@@ -35,7 +36,9 @@ behind `../shared/worker/shim.js` (`page/kernel.js`), or on the dev page the mod
   on `JEKcad.regenIdle()` (`settled` in `test/browser.mjs`), not on the next regeneration to finish.
 - `src/ui/`: state, undo, menus and icons (`app.js`); the three.js view, picking, view cube, modes and section
   (`view3d.js`); the sketcher and the overlay of planes and sketches (`sketcher.js`); the feature dialogs and the
-  Variables table (`dialog.js`); the feature list, rollback bar, parts list and measure box (`panel.js`); the pointer
+  Variables table (`dialog.js`); where a Hole goes (`holes.js`: a face clicked puts a point in a sketch kept with the panel,
+  `app.editing.made`, until OK puts both in the list; the kernel previews the Hole on it, `preview.made`, and with
+  `preview.seek` says which way the part is, kept as the Hole's optional `flip`); the feature list, rollback bar, parts list and measure box (`panel.js`); the pointer
   and keys (`pointer.js`); `news.js`; `boot.js`, which also sets `window.JEKcad` for the tests.
   The sketcher infers from the model too (`modelGeom`, `refEnt` in `sketcher.js`): a point snapped to an edge brings
   the edge in as a fixed construction shape with `src`, the kernel's ref for the edge; `followRefs` in the kernel
@@ -43,7 +46,8 @@ behind `../shared/worker/shim.js` (`page/kernel.js`), or on the dev page the mod
   (`info.ents`), and `regenNow` writes it into the document. Chosen regions follow their shapes (`carryPt`,
   `carryRegions` in `core/sketch-tools.js`). Dimensions drawn on the model, and typed there, are `modelDims` and
   `modelDimEdit`; fly mode is `flyStart` in `view3d.js` (a perspective camera of its own).
-- `src/io/`: files and autosave, STEP import, exports (`files.js`); the account's hooks (`cad-account.js`: the
+- `src/io/`: files and autosave, STEP import, exports (`files.js`); the sketch or panel left open, kept beside the
+  autosave, and what the page knows of the document that is not in it: unsaved, a copy (`unfinished.js`); the account's hooks (`cad-account.js`: the
   account itself is in `../shared/io/account.js`); cloud part studios (`cloud.js`, as JEKion's). Import STEP and a sketch's DXF and
   Picture take a file through `chooseFile` in `../shared/io/my-files.js` (signed in: the cloud folders or this computer); an
   Import feature from the folders keeps `src { id, v, name }` and its dialog offers a newer upload (`fileRow` in
@@ -54,7 +58,8 @@ The link to the current cloud document lives in `src/io/cloud.js`.
 The runtime, callbacks, gates, DOM helper and reporting live under `../shared/`. Button definitions are in `src/io/usage-clicks.js`.
 Saving, the Share window's links and Earlier versions are `../shared/io/cloud-save.js`, `share-links.js` and `earlier.js`.
 
-Gates (as JEKion's): modelling, .jekcad files and STEP import need nothing; STEP and STL exports need a free account
+Gates: opening a .jekcad file or a shared link, looking, measuring and saving the file need nothing; changing a Part Studio
+(a STEP brought in too) needs a free account (`editGate` in `src/ui/app.js`), and so do STEP and STL exports
 (`accountGate`); the cloud needs JEKrayPro (`designPro`). A cloud document's tool is `jekcad` (the API reads it from
 the content's `format`).
 
@@ -64,7 +69,7 @@ the content's `format`).
 node build.mjs            # writes ../jekcad.html, ../jekcad-dev.html, src/main.js, src/worker-main.js
 node build.mjs --check    # says whether the page is current
 node --test test/node/*.test.mjs    # the solver, the model, and the kernel on the vendored OpenCascade in Node
-node test/run.mjs         # the build, the Node tests and the browser suite (test/browser.mjs) in Playwright
+node test/run.mjs         # the build, the Node tests and the browser suite (test/browser.mjs, a new drawing's layout and a new mate's way round in test/browser-tidy.mjs, the sketcher's in test/sketching.mjs, the dialogs' and lists' in test/browser-studio.mjs, picking, files and warnings in test/browser-model.mjs, a file's optional fields in test/browser-fields.mjs, the feature panels in test/browser-panels.mjs, holes and parts in test/browser-holes.mjs, clicks, drags and the right button in a sketch in test/browser-picks.mjs, what a sketch does with what is drawn, trimmed, tied and refused in test/browser-sketch2.mjs, the bars, the panels' places, the hint line, what is marked signed out, the document's name and the view after Finish in test/browser-layout.mjs, what is kept and said of it in test/browser-saving.mjs, the view, its cube and section, the menus and a drawing's holds in test/browser-views.mjs, what is said of a step and of work not kept, a double-click's second press, the list of materials and parts that run into each other in test/browser-steps.mjs) in Playwright
 node test/run.mjs --shots <folder>  # and keep pictures of the steps
 ```
 
@@ -80,7 +85,7 @@ version 2 with `tabs`. Undo keeps whole documents.
 
 `core/assembly.js` is pure: an instance's place and turn (a quaternion), a connector found on a face of a part's mesh
 (`faceConnector`: a flat face's middle and normal, a round face's axis), the five mates as equations and their solving
-(`solveMates`, Levenberg and Marquardt's method over each free instance's six numbers; a drag is a soft pull, after
+(`solveMates`; a new mate starts the way round that turns its part least, `waysRound`; Levenberg and Marquardt's method over each free instance's six numbers; a drag is a soft pull, after
 which the mates are solved alone). `ui/assembly.js` has the tab bar, the assembly's bar and lists, Insert, the mate
 panel, dragging, and `asmRegen`: each Part Studio the assembly uses is regenerated by the kernel when it has changed
 and its meshes kept, and an instance is drawn as its part's mesh moved (`bake`), so picking and highlighting work as
@@ -107,6 +112,13 @@ A Drawing is a third kind of tab (`normDrawing` in `core/drawing.js`): what it i
 parts, or an Assembly), its sheet and scale, its views, its dimensions and its title block. The kernel projects each
 view with OpenCascade's hidden-line removal (`drawingViews`: runs of points that show and that are hidden), and finds
 what a dimension holds to (`drawLocate`: a corner or a round edge by the kernel's reference, so it follows the model).
+An end of a length can also be a place on an edge, by the optional `at` beside its `ref` (`normEnd`): `centre`, a round
+edge's centre, or `cut`, where the plane of the section the view shows crosses the edge, with `side` (a direction in the
+part's own frame) telling two crossings of one edge apart; an angle's end can also be `rim`, the end of a round edge seen from the side,
+where a cone's outline ends. A diameter or radius on a Hole feature has the optional `firm` in its `ref` instead: the same
+edge by its faces' firm names (`holeRef`, `holeEdge`), used before `faces`; one saved without it is found as before. Such a ref names a Hole feature's faces by the sketch point the
+hole stands on (`firmOf` in the kernel: `h1.@p0.w`), because the names the kernel gives them are a count by position and
+change hands when a hole moves past another; `cutCorners` offers no corner whose edge has no such firm name.
 `core/drawing.js` is pure: the layout (third angle, the largest usual scale that fits), each dimension's lines
 (`dimGeom`), the whole sheet drawn through a pen (`drawSheet`), and the PDF written with no library (`pdfOfSheet`,
 Helvetica, lines as lines). `ui/drawing.js` draws the sheet on the overlay canvas (`hooks.cadSheet`), and has the
@@ -114,7 +126,10 @@ dimension tool, dragging of views and dimensions, and the side panel. The PDF is
 (`exportPdf` in `io/files.js`).
 
 A drawing has `sheets` (each its paper, scale, views, dimensions, `notes`, `balloons` and `bom`) and `at`, the one
-open. The open sheet's fields are read and written through the drawing itself (`sheetAccess`: accessors that are not
+open. A sheet made since 24 Dec 2026 is `tidy`: laid out by `tidyLayout` (room for sizes and names, clear of the title block
+and the list, views kept in line unless `free`); one without the mark is laid out as it always was, which
+`test/node/tidy.test.mjs` holds it to. A tidy sheet also leaves out the hidden lines that lie on others (`hiddenAlone`) and
+draws one centre mark a centre (`marksOf`); `test/node/steps.test.mjs` holds an older one's PDF and DXF to what they were. The open sheet's fields are read and written through the drawing itself (`sheetAccess`: accessors that are not
 kept, so a file holds only `sheets`), so the code that works on one sheet works on the drawing; `sheetOf(D, k)` is the
 drawing with another sheet open, for writing it. A dimension can carry `tol` (`sym`, `dev`, `lim`, `fit`) and text
 before and after it (`tolText`). The PDF has a page per sheet (`pdfOfSheets`), the DXF the sheets side by side

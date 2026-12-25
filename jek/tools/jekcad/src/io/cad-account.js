@@ -5,7 +5,7 @@ import { account, accountShown, accountsOn, authOutcome, showSubscribe, signInRo
 import { h } from '../../../shared/ui/dom.js';
 import { needsShown } from '../../../shared/ui/pro.js';
 import { keepWorkNow } from './files.js';
-import { cadIcons, toast } from '../ui/app.js';
+import { cadIcons, emit, toast } from '../ui/app.js';
 
 /* ==========================================================================
    JEKcad's part in the account. The account is common to the apps (shared/io/account.js: the same
@@ -24,14 +24,15 @@ function cadPrompt(id) {
 /* an export asked for signed out, a Pro feature, or the cloud: what it needs and the ways in */
 export function cadSignIn(kind, what) {
   if (!accountsOn()) { toast('Accounts are not available here', true); return; }
-  track('prompt', (kind === 'export' || kind === 'edit' ? 'export' : kind === 'cloud' ? 'cloud' : 'pro') + '.shown');
+  track('prompt', (kind === 'export' || kind === 'edit' ? 'export' : kind === 'share' ? 'share' : kind === 'cloud' ? 'cloud' : 'pro') + '.shown');
   const dlg = cadPrompt('cadSignIn'), close = () => dlg.close(), where = kind === 'edit' ? 'export' : kind;      // (counted with the export prompt)
   const pro = kind === 'pro' && account;
-  dlg.replaceChildren(h('h2', { id: 'cadSignInTitle' }, kind === 'edit' ? 'Changing a Part Studio needs a free account' : kind === 'export' ? 'Exporting needs a free account' : kind === 'cloud' ? 'The cloud needs an account' : 'This needs JEKrayPro'),
-    h('p', null, kind === 'edit' ? 'Sign in to sketch, add features and change dimensions. Looking at a Part Studio, opening a .jekcad file or a shared link, and measuring need no account.' : kind === 'export' ? 'Sign in to ' + what + '. Saving the Part Studio as a .jekcad file needs no account.' : kind === 'cloud' ? 'Sign in to ' + what + '. A free account opens your cloud documents; saving there needs JEKrayPro. The .jekcad file on your computer needs no account.' : pro ? 'To ' + what + ', JEKrayPro is needed, or a place in a team with a plan. A free account does not include it.' : 'To ' + what + ', JEKrayPro is needed: a free account does not include it. Sign in if you have JEKrayPro already, through your own plan, a team or your university, or sign in to choose a plan.'),
+  dlg.replaceChildren(h('h2', { id: 'cadSignInTitle' }, kind === 'edit' ? 'Changing a Part Studio needs a free account' : kind === 'export' ? 'Exporting needs a free account' : kind === 'share' ? 'Sharing a link needs a free account' : kind === 'cloud' ? 'The cloud needs an account' : 'This needs JEKrayPro'),
+    h('p', null, kind === 'edit' ? 'Sign in to sketch, add features and change dimensions. Looking at a Part Studio, opening a .jekcad file or a shared link, and measuring need no account.' : kind === 'export' ? 'Sign in to ' + what + '. Saving the Part Studio as a .jekcad file needs no account.' : kind === 'share' ? 'Sign in to ' + what + ': it is kept with your account, for you to delete. Whoever opens it needs no account.' : kind === 'cloud' ? 'Sign in to ' + what + '. A free account opens your cloud documents; saving there needs JEKrayPro. The .jekcad file on your computer needs no account.' : pro ? 'To ' + what + ', JEKrayPro is needed, or a place in a team with a plan. A free account does not include it.' : 'To ' + what + ', JEKrayPro is needed: a free account does not include it. Sign in if you have JEKrayPro already, through your own plan, a team or your university, or sign in to choose a plan.'),
+    ...(kind === 'pro' || kind === 'cloud' ? [h('p', null, h('b', null, 'JEKrayPro'), ' is the paid plan for every JEK app. In JEKcad it keeps your documents in the cloud, with their history, and gives you more share links. Everything else here needs a free account at most.')] : []),
     h('p', null, h('b', null, 'One account for every JEK app.'), ' Your Part Studio stays here while you sign in.'),
     ...(pro ? [] : [h('div', { class: 'rt-actions rt-signrow' }, ...signInRow(where, close))]),
-    h('div', { class: 'rt-actions' }, pro ? h('button', { class: 'rt-btn primary', type: 'button', onclick: () => { track('prompt', kind + '.pro'); close(); showSubscribe(); } }, 'See the plans') : null,
+    h('div', { class: 'rt-actions' }, pro || kind === 'pro' || kind === 'cloud' ? h('button', { class: 'rt-btn' + (pro ? ' primary' : ''), type: 'button', id: 'cadSeePlans', onclick: () => { track('prompt', kind + '.pro'); close(); showSubscribe(); } }, 'See the plans and prices') : null,
       h('button', { class: 'rt-btn', type: 'button', onclick: () => { track('prompt', where + '.no'); close(); } }, 'Not now')));
   dlg.showModal();
 }
@@ -39,7 +40,7 @@ export function cadSignIn(kind, what) {
 export function wireCadAccount() {
   Object.assign(appHooks, {
     appName: 'JEKcad',
-    exportSignIn: what => cadSignIn('export', what),
+    exportSignIn: what => cadSignIn(/share a link/.test(what) ? 'share' : 'export', what),
     cadEditSignIn: () => cadSignIn('edit', 'change a Part Studio'),
     proWhy: () => (accountsOn() ? cadProWhy() : ''),
     proFix: what => cadSignIn('pro', what),
@@ -54,7 +55,7 @@ export function wireCadAccount() {
     openAccountMenu: () => { const btn = document.getElementById('btnAcct'), m = document.getElementById('acctMenu'); if (btn && m && m.hidden) btn.click(); },
     accountChanged: () => {
       const mi = document.getElementById('moreAcct'); if (mi) mi.querySelector('.lbl').textContent = account ? 'Your account…' : 'Sign in…';
-      needsShown(); if (appHooks.cadAccountChanged) appHooks.cadAccountChanged();
+      needsShown(); if (appHooks.cadAccountChanged) appHooks.cadAccountChanged(); emit('account');
     },
   });
   wireAccount();

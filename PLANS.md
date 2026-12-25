@@ -35,6 +35,9 @@ How to keep it:
 
 ## Decided, not started
 
+- **JEKcad, left from its QA campaign** (landed 25 Dec 2026 as 0.13.0; reset point `pre-qa-jekcad`, never push to it). Waiting for the
+  owner's answer: tie an outline's closing edge that is almost upright or level (CB-228), and keep the level tie when a slot's length is
+  typed (CB-227); both recommended. The faults left in shared code and the known gaps are in `jek/tools/jekcad/test/usersim/REPORT.md`.
 - **Vapour cell: rate equations over every Zeeman sublevel** (owner, 22 Dec 2026; pinned, not needed now). Replaces each
   hyperfine line saturating on its own (`cellPlan` / `evalPlan` in `core/nlc.js`) for a cell with no field: populations
   of every m sublevel of the ground and excited levels, Clebsch-Gordan strengths, decay by the branching ratios, and
@@ -98,6 +101,8 @@ merge into it or delete it. Next: real users on the same tasks, then perhaps a s
 - **JEKray's reel bug ledger** is `REEL-BUGS.md` on the branch `claude/reel-bug-ledger`: left alone until the owner
   says to work on it (CLAUDE.md).
 - **Flaky browser checks** (passed on rerun, never reproduced locally):
+  - On `claude/qa-jekcad`, which does not change JEKray, its CI browser suite failed on one check, a different one each time (24 Dec 2026):
+    "3D turned on as the field arrives keeps the workers" (7c9d88b) and "F fits the 2D bench; …" (393058c).
   - 'A rendered sweep plays with a screen open' failed once on CI (437da450, 23 Dec 2026), passed five times here, twice on one
     core; it now logs at which stage a screen's field was worked out on the spot.
   - "Orbiting the 3D view while a rod's tilt sweep plays…" (Smoothness), two ways: a long task over its 200 ms limit

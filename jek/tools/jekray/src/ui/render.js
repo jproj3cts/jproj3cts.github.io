@@ -129,7 +129,7 @@ export function showGhosts(els) { if (!els.length && !ghosts.length) return; gho
    long as nobody has moved the view (now: as it was fitted, and as a panel's coming or going has moved it since) */
 let openFit = null;
 export function openedFit() { fitView(); openFit = document.getElementById('sweepsDock').hidden ? null : { v: V(), now: viewAt(V()) }; }
-let benchMid = 0, benchMidY = 0, benchMidView = null;   // where the bench's middle was on the page, and the view it showed, for resize
+let benchMid = 0, benchMidY = 0, benchMidView = null, benchMidOf = null;   // where the bench's middle was on the page, and the view it showed (and of which project), for resize
 export function resize() {
   const r = stage.getBoundingClientRect();
   DPR = window.devicePixelRatio || 1;
@@ -139,6 +139,9 @@ export function resize() {
   // (only a view already on the screen: one just opened, a file or a link, keeps the place it was saved with)
   const mid = r.left + r.width / 2, midY = r.top + r.height / 2;
   let v = null; try { v = V(); } catch (err) { /* no bench yet */ }
+  // (a file just opened and not drawn yet, a panel opening beside it already: its view is the one with the panel shut, as
+  // it is kept (viewShut), and is moved for the panel as any other; left as it was, it was kept half a panel out)
+  if (v && v !== benchMidView && project !== benchMidOf && r.width < W && Math.abs(benchMid - shutMid()) < 1) benchMidView = v;
   const smaller = dockView && dockView.v === v && ['cx', 'cy', 'scale'].every(k => dockView.now[k] === v[k]) ? dockView : dockView = null;
   const under = Array.isArray(aboveIds) && !V3D.active() && r.height < H && v === benchMidView ? aboveIds.map(getEl).filter(e => e && onTab(e) && sx(e.x) >= 0 && sx(e.x) <= W && sy(e.y) >= 0 && sy(e.y) <= H) : [];
   const closing = aboveIds === 'closing';
@@ -157,7 +160,7 @@ export function resize() {
     if (smaller) { smaller.was.cx += (mid - benchMid) / smaller.was.scale; smaller.was.cy -= (midY - benchMidY) / smaller.was.scale; }
   }
   if (closing) { if (smaller) Object.assign(v, smaller.was); dockView = null; }
-  benchMid = mid; benchMidY = midY; benchMidView = v;
+  benchMid = mid; benchMidY = midY; benchMidView = v; benchMidOf = project;
   const was = W;
   W = r.width; H = r.height;
   canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
@@ -178,6 +181,11 @@ export function resize() {
     }
   }
   requestRender();
+}
+/* where the bench's middle is across the page with the side panel shut */
+function shutMid() {
+  const s = stage.getBoundingClientRect(), col = document.getElementById('stageCol').getBoundingClientRect(), all = document.querySelector('.rt-grid').getBoundingClientRect();
+  return s.left + s.width / 2 + Math.max(0, all.right - col.right) / 2;
 }
 /* the view as it will be with the side panel and the Sweeps dock shut, as they are when a bench is opened: the one a bench
    is kept with. (Kept as it is beside a panel, it came back moved by half the panel's width, at every reload) */
@@ -1639,7 +1647,7 @@ export function render() {
   drawCount++;
   // a view newly on the screen (a bench opened, a tab switched to) is the one a later resize keeps in place, once the
   // bench is the size it is drawn at (a resize still to come, as the panels change, leaves the new view as saved)
-  if (V() !== benchMidView) { const r = stage.getBoundingClientRect(); if (r.width === W && r.height === H) { benchMid = r.left + r.width / 2; benchMidY = r.top + r.height / 2; benchMidView = V(); } }
+  if (V() !== benchMidView) { const r = stage.getBoundingClientRect(); if (r.width === W && r.height === H) { benchMid = r.left + r.width / 2; benchMidY = r.top + r.height / 2; benchMidView = V(); benchMidOf = project; } }
   // stale: the bench moved on and a background trace is catching up; the last whole trace is drawn meanwhile, all of its
   // light, and read as it came (page/workers.js takeBehind): a field for the bench as it is now waits for its own trace
   const stale = traceLater();

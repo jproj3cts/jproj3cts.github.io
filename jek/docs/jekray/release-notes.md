@@ -16,7 +16,7 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <div class="dx-release">
 <div class="dx-version"><h3 id="version-11">Version 1.1</h3><span>12 October 2026</span></div>
 <details>
-<summary>3D benches, STL models and data export <small>529 changes</small></summary>
+<summary>3D benches, STL models and data export <small>530 changes</small></summary>
 <details>
 <summary>Version highlights</summary>
 <ul>
@@ -35,6 +35,7 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <li><b>Copies</b> made by Duplicate and Paste go to the nearest free place, where they landed on the parts they were copied from.</li>
 <li><b>Panels</b> put away with View › Panels stay away until you press Show panels at the bench’s edge. The overview map moves out of the way of parts, and Map brings it back. Names with no room are left out in 3D and on a small 2D view.</li>
 <li>The note about <b>saving your bench</b> no longer opens while you build. <b>Undo</b> stops at the file or example you opened; the bench before it is in File › Versions kept in this browser.</li>
+<li>A part picked <b>as soon as a file opens</b> no longer leaves the bench half a panel to one side at the next visit.</li>
 <li>The <b>wheel over a plot</b> in a panel scrolls the panel. Ctrl and the wheel, or a pinch, zoom the plot.</li>
 <li><b>Sweeps</b> in rays and Gaussian beams move in about 30 steps a second, where they moved in 24 places a cycle. A map in a sweep can be drawn against each step’s own brightest point.</li>
 <li>On a bench slow to trace, a <b>playing sweep</b> shows each step with that step’s own light scattered by its particles, where it could show another step’s.</li>
@@ -50,11 +51,11 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <li><b>Opening, adding and copying</b>: the page opens in your theme with the bench drawn first, a part added is there at once, copying many parts no longer freezes the page, and Undo on a large bench is much quicker.</li>
 <li>The first <b>3D view</b> is got ready while the 2D bench goes on working. Turning from straight above no longer swings the view half round, a ring’s dot stays where you let go of it, the pointer over the empty table shows what a drag will do, and View › In 3D › Fly through the bench is new.</li>
 <li>In 3D the <b>diffracted field’s brightness</b> is right in a cavity and for unpolarised light. In the Fabry-Perot example it read about 30,000 times too high. The field of a thin beam shows as an unbroken line, bright against the dark table.</li>
-<li>Behind <b>slits</b>, fringes far from the middle are as bright as they should be at Normal accuracy, the seventh of Young’s double slit reading 0.047 of the middle one where it read 0.202. Profiles and maps are read between the samples, and the light goes on through a lens with its power and fringes closer to the exact integral.</li>
 </ul>
 <details>
-<summary>Earlier changes <small>509</small></summary>
+<summary>Earlier changes <small>510</small></summary>
 <ul>
+<li>Behind <b>slits</b>, fringes far from the middle are as bright as they should be at Normal accuracy, the seventh of Young’s double slit reading 0.047 of the middle one where it read 0.202. Profiles and maps are read between the samples, and the light goes on through a lens with its power and fringes closer to the exact integral.</li>
 <li>Light on a <b>particle</b> away from a tight focus, or wider than about 10 µm, is right; it could be thousands of times too bright. A trapped sphere’s scattered power and radiation pressure come from Mie theory.</li>
 <li>The <b>diffracted field of many lasers</b> on one bench is drawn for every one of them. Twenty-four lasers of 1 mW read 9.2 mW on a detector and now read 22.0 mW.</li>
 <li>The <b>mean optical path</b> of a screen in Rays counts all its light, and Rays now gives the wavefront error, the free spectral range and every colour that arrives.</li>

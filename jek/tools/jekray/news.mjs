@@ -11,6 +11,7 @@ export const NEWS_ALL = [
     '<b>Copies</b> made by Duplicate and Paste go to the nearest free place, where they landed on the parts they were copied from.',
     '<b>Panels</b> put away with View › Panels stay away until you press Show panels at the bench’s edge. The overview map moves out of the way of parts, and Map brings it back. Names with no room are left out in 3D and on a small 2D view.',
     'The note about <b>saving your bench</b> no longer opens while you build. <b>Undo</b> stops at the file or example you opened; the bench before it is in File › Versions kept in this browser.',
+    'A part picked <b>as soon as a file opens</b> no longer leaves the bench half a panel to one side at the next visit.',
     'The <b>wheel over a plot</b> in a panel scrolls the panel. Ctrl and the wheel, or a pinch, zoom the plot.',
     '<b>Sweeps</b> in rays and Gaussian beams move in about 30 steps a second, where they moved in 24 places a cycle. A map in a sweep can be drawn against each step’s own brightest point.',
     'On a bench slow to trace, a <b>playing sweep</b> shows each step with that step’s own light scattered by its particles, where it could show another step’s.',

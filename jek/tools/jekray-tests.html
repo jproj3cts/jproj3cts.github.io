@@ -18849,7 +18849,8 @@ const TESTS = [
         { type: 'detector', diode: true, name: 'D', x: 0, y: 11, angle: 270, length: 10 }];
       const load = (sf, light) => J.load(bench('particle through', els(sf, light), { minPower: 1e-6, view: { cx: -10, cy: 0, scale: 12 }, light: { rays: true, envelope: true, field: false, byPower: true } }));
       const box = (x0, x1, y0, y1) => {
-        const r = cv.getBoundingClientRect(), k = cv.width / r.width, px = x => (r.width / 2 + (x + 10) * 12) * k, py = y => (r.height / 2 - y * 12) * k;
+        // (where the view is: the panel of the particle picked moves the bench aside)
+        const r = cv.getBoundingClientRect(), k = cv.width / r.width, v = J.serialize().view, px = x => (r.width / 2 + (x - v.cx) * v.scale) * k, py = y => (r.height / 2 - (y - v.cy) * v.scale) * k;
         const X0 = Math.round(px(x0)), Y0 = Math.round(py(y1));
         return cv.getContext('2d').getImageData(X0, Y0, Math.round(px(x1)) - X0, Math.round(py(y0)) - Y0).data;
       };
@@ -21179,6 +21180,24 @@ const TESTS = [
       // (closed, the wider bench keeps what is drawn where it is on the screen: its middle moves half the panel)
       const kept = cx() - moved, ok = one[1] - one[0] > 5 && Math.abs(back - one[0]) < 1e-6 && Math.abs(two[1] - moved - 12) < 0.5 && Math.abs(moved + kept - two[0]) > 5;
       if (!ok) console.log('view back', JSON.stringify({ one, back, two, moved, kept }));
+      return ok ? 1 : 0;
+    },
+  },
+  {
+    name: 'A panel opened on a file before its first drawing moves the bench as one opened after it, and closed puts it back',
+    why: 'left where it was, the bench was kept half a panel (165 px) out, and came back there at the next visit',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const W = rigWin(), D = rigDoc(), frames = async (n = 6) => { for (let i = 0; i < n; i++) await new Promise(r => W.requestAnimationFrame(r)); }, wide = () => D.getElementById('bench').getBoundingClientRect().width, cx = () => J.serialize().view.cx;
+      const open = async early => {
+        J.select(null); await frames(); const w0 = wide();
+        J.load({ format: 'jekray', version: 1, view: { cx: 0, cy: 0, scale: 5 }, elements: [{ type: 'mirror', id: 'M', name: 'M', x: -20, y: 0, angle: 180, length: 25 }] });
+        if (!early) await frames();
+        J.select('M'); await frames(); const at = cx(), gone = w0 - wide(); J.select(null); await frames();
+        return { at, by: -gone / 2 / 5, back: cx() };
+      };
+      const late = await open(false), early = await open(true), ok = [late, early].every(o => o.by < -5 && Math.abs(o.at - o.by) < 0.2 && Math.abs(o.back) < 0.2);
+      if (!ok) console.log('panel before drawing', JSON.stringify({ late, early }));
       return ok ? 1 : 0;
     },
   },

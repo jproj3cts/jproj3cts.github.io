@@ -107,8 +107,6 @@ export async function check(pw, base, shots) {
     ok('Extrude 10 mm: one part of 8000 mm³', near(v, 8000, 1e-3), 'volume ' + v);
     await p.evaluate(() => window.JEKcad.viewFrom('iso'));
     await p.waitForTimeout(400);
-    // (the view come to rest: on a slow machine it is still turning, and the place worked out for the edge is another's)
-    await p.waitForFunction(() => !window.JEKcad.view.anim, null, { timeout: 15000 });
     // fillet the vertical edge at x 40, y 20: picked in the view
     await p.click('[data-feature="fillet"]');
     await p.waitForSelector('#fd-radius');

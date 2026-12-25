@@ -265,3 +265,40 @@ test('RB-75: no example has two parts of one name', async () => {
     assert.deepEqual(names.filter((n, i) => names.indexOf(n) !== i), [], f);
   }
 });
+
+test('RB-76: a beam tipped out of the bench plane meets a round part as one turned in it does', async () => {
+  const { cavEventABCD } = await import('../../src/engines/cavity.js'), { faceArrivals, fibreCoupling } = await import('../../src/engines/fibre-face.js');
+  const laser = o => SRC({ id: 's', x: -100, gauss: true, w0: 1.5, width: 3, rays: 1, pol: 's', ...o });
+  // a concave mirror met at 20 degrees: it focuses at R cos/2 in the plane of incidence and at R / (2 cos) across it
+  const c20 = Math.cos(20 * Math.PI / 180);
+  for (const [o, f] of [[{ angle: 200 }, 100 * c20], [{ angle: 180, tip: 20 }, 100 / c20], [{ angle: 180, tip: -20 }, 100 / c20]]) {
+    const T = load([laser(), { type: 'mirror', id: 'm', name: 'M', x: 0, y: 0, length: 25, R: -200, ...o }]);
+    const b = T.beams.find(q => q.ev && q.ev.mode === 'R');
+    near(1 / Math.abs(b.ev.C), f, 1e-3, 'the focal length in the bench plane, ' + JSON.stringify(o));
+  }
+  // the reported launch: into a single-mode fibre, one beam arriving, its coupling falling alike for a tip and a turn, and its two
+  // focuses changing places
+  const at = o => {
+    load([laser(o), { type: 'lens', name: 'A', x: 0, y: 0, angle: 0, diameter: 7.2, surfaces: [{ R: null }, { R: -5.665 }], gaps: [2.5], materials: [{ glass: 'N-BK7' }] },
+      { type: 'fibre', id: 'f', name: 'F', x: 12.25, y: 0, angle: 180, core: 4.3, na: 0.11 }]);
+    const A = faceArrivals(byId('f')); assert.equal(A.length, 1, 'one beam arrives'); return { e: fibreCoupling(byId('f')).eff, x: A[0].qx[0], y: A[0].qy[0] };
+  };
+  const straight = at({}); assert.ok(straight.e > 0.7, 'coupled: ' + straight.e);
+  for (const d of [0.004, 0.0065, 0.008, 0.011, 0.02]) {
+    const tip = at({ tip: d }), turn = at({ angle: d });
+    near(tip.e, turn.e, 2e-4, d + ' degrees, the coupling'); assert.ok(turn.e < straight.e);
+    near(tip.x, turn.y, 1e-5, d + ' degrees, the focus across the way it leans'); near(tip.y, turn.x, 1e-5, d + ' degrees, the focus the way it leans');
+  }
+  // any way a face stands, its matrix in the plane is what rays through the real surface give
+  const poses = [{ angle: 15, tip: 20, roll: 30 }, { angle: -12, tip: -18, roll: -70 }, { angle: 0, tip: 25, roll: 0 }];
+  for (const o of poses) for (const part of [{ surfaces: [{ R: 60, k: -0.5 }, { R: -70 }] }, { cyl: 'plane', surfaces: [{ R: 60 }, { R: null }] }]) {
+    const T = load([laser({ y: 1.5, w0: 0.3, tip: 0.6 }), { type: 'lens', name: 'L', x: 0, y: 0, z: 77, diameter: 25, gaps: [5], materials: [{ glass: 'N-SF11' }], ...part, ...o }]);
+    const evs = T.beams.filter(b => b.ev && b.ev.surf && b.ev.mode === 'T').map(b => b.ev); assert.ok(evs.length >= 2);
+    for (const ev of evs) {
+      // (where the face mixes the beam's axes, along the one in the plane as it leaves: C A^-1, and the light it came with by (A A^T)^-1)
+      const m = cavEventABCD(ev, 633e-6), [[a, b], [c, d]] = m.m4 ? m.m4.A : [[m.x[0], 0], [0, m.y[0]]], [[e, f]] = m.m4 ? m.m4.C : [[m.x[2], 0]], det = a * d - b * c;
+      const A = Math.abs(det) / Math.hypot(d, c), CA = (e * d - f * c) / det / ev.n2;
+      near(ev.A, A, 1e-6, 'A'); near(ev.C / ev.A, CA, 1e-6, 'C');
+    }
+  }
+});

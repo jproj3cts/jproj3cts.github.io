@@ -1,6 +1,8 @@
+import { beamAxes } from './phase-screen.js';
 import { bxDue, bxHoles, bxLightKey, bxWallMargin, bxWallParts, setBxDue } from '../core/boxes.js';
 import { detHoused, detHousingParts } from '../core/det-housing.js';
-import { isHoused, rotatorHousingParts } from '../core/rotator-housing.js';
+import { laserHoused } from '../core/laser-housing.js';
+import { isHoused, laserHousingParts, rotatorHousingParts } from '../core/rotator-housing.js';
 import { BEAM_Z, EPS, FAR, TRACE_BUDGET, Z_MAX } from '../core/constants.js';
 import { hooks } from '../core/hooks.js';
 import { absorbAt, refIndex } from '../core/glass.js';
@@ -44,7 +46,7 @@ import {
 } from '../core/mask.js';
 import { fibreNetCached, tipSources } from './fibre.js';
 import { modJonesM } from './mods.js';
-import { cavPolProbes, cavPolStep, cavSolved, findCavities, laserSources, laserState, setCavCache } from './cavity.js';
+import { cavEventABCD, cavPolProbes, cavPolStep, cavSolved, findCavities, laserSources, laserState, qThrough, setCavCache } from './cavity.js';
 import { erfA } from './fibre-face.js';
 import { jonesOf, jonesRoll, rollJones } from './polarisation.js';
 import { diffCache } from './diffraction.js';
@@ -81,24 +83,39 @@ const layerIn = (L, ldx) => (ldx > 0 ? L[0] : L[L.length - 1]);
    between that sample's own s and p. The chief's amplitudes are scaled to those powers, their phases kept. Where every
    sample sees the chief's angle (a flat face square to a collimated beam) nothing changes. Faces whose transmission
    depends on more than the angle (a graded coating, a crystal, a zone, a diffractive face, a tipped part) keep the chief's. */
-function beamFootprintT(s, F, n1, n2, nm, ly, lz, d, tn, qr, qi, n, bire, sLoc) {
+/* A beam's q up it at the end of its leg b (the q it carries, qr and qi, is the one across it, in the plane), as a true
+   length: through the parts it has met by their matrices out of the plane, each leg's kept. Null where one has none */
+const Q_UP = new WeakMap();
+function qUpEnd(B, b) {
+  const way = [];
+  for (let j = b; j && !Q_UP.has(j); j = j.parent >= 0 ? B[j.parent] : null) way.push(j);
+  for (const j of way.reverse()) {
+    const up = j.parent >= 0 ? B[j.parent] : null, was = up && Q_UP.get(up), m = was && cavEventABCD(j.ev, j.nm * 1e-6), at = up ? was && m ? qThrough(m.y, was) : null : [j.qr / j.n, j.qi / j.n];
+    Q_UP.set(j, at && [at[0] + (j.len3 || j.len) / j.n, at[1]]);
+  }
+  const q = Q_UP.get(b);
+  return q && [q[0] * b.n, q[1] * b.n];
+}
+function beamFootprintT(s, F, n1, n2, nm, ly, lz, d, tn, qr, qi, n, bire, sLoc, up) {
   if (s.coatAt || s.cyl || s.zone || s.ph || s.tilt || bire || s.kind !== 'refract') return F;
   const bw = beamAt(qr, qi, n, nm, 1), w = bw ? bw.w : 0, q2 = qr * qr + qi * qi, invR = q2 > 0 ? qr / q2 : 0;
   if (!(w > 0)) return F;
-  const y0 = s.y0 || 0, semi = s.semi || Infinity, N = 13, h = 2.6 * w / ((N - 1) / 2), sg = Math.sign(tn[0]) || 1;
+  // (its width and its curvature up it, where they are not those across it: past a face met at a slant, or a cylinder)
+  const qU = up && up(), bU = qU && beamAt(qU[0], qU[1], n, nm, 1), wU = bU && bU.w > 0 ? bU.w : w, invRU = bU && bU.w > 0 ? qU[0] / (qU[0] * qU[0] + qU[1] * qU[1]) : invR;
+  const y0 = s.y0 || 0, semi = s.semi || Infinity, N = 13, h = 2.6 * w / ((N - 1) / 2), hU = h * wU / w, sg = Math.sign(tn[0]) || 1;
   const cr = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], un = v => { const l = Math.hypot(v[0], v[1], v[2]); return l > 1e-12 ? [v[0] / l, v[1] / l, v[2] / l] : null; };
   // the s the amplitudes are given in: the face's own where the trace has turned them into its plane of incidence (off the
   // plane: sLoc), else the beam's own (polFrame, as near up as it can be; an untipped face's frame shares the world's up)
   const Sc = sLoc || polFrame(d, 1)[0];
   let W = 0, Ts = 0, Tp = 0;
   for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
-    const u = (i - (N - 1) / 2) * h, v = (j - (N - 1) / 2) * h, r2 = u * u + v * v, wt = Math.exp(-2 * r2 / (w * w));
+    const u = (i - (N - 1) / 2) * h, v = (j - (N - 1) / 2) * hU, wt = Math.exp(-2 * (u * u / (w * w) + v * v / (wU * wU)));
     if (wt < 1e-6) continue;
     const yy = ly + y0 + u, zz = lz + v, rho = Math.hypot(yy, zz);
     if (rho > semi) continue;
     const Sp = s.flat ? 0 : rawDsag(s, rho), Sy = rho > 0 ? Sp * yy / rho : 0, Sz = rho > 0 ? Sp * zz / rho : 0;
     const nl = Math.hypot(1, Sy, Sz), nv = [sg / nl, -sg * Sy / nl, -sg * Sz / nl];
-    const dv = un([d[0], d[1] + u * invR, d[2] + v * invR]);
+    const dv = un([d[0], d[1] + u * invR, d[2] + v * invRU]);
     const ci = Math.min(1, Math.abs(dv[0] * nv[0] + dv[1] * nv[1] + dv[2] * nv[2]));
     const Fi = faceAmps(s, n1, n2, ci, nm);
     if (Fi.tir) { W += wt; continue; }
@@ -714,7 +731,7 @@ const traceKeyRest = () => (coversOff ? '' : bxLightKey(project)) + '|' + JSON.s
 // what changes nothing in the light: a part's name and where it is written, its import notes, drawings; where a
 // fibre component or a chip part sits (their networks are solved by what joins what: a fibre's length is its own
 // setting), and the way a fibre or waveguide is drawn across the bench
-const COSMETIC = new Set(['hide3d', 'label', 'name', 'assumed', 'design', 'source', 'lineColour', 'fillColour', 'scatScale', 'faceMap', 'mapScale', 'scatField', 'scatShape3d']);   // (scatScale: a particle's plots and pictures; faceMap, mapScale: how a screen's pattern is drawn; scatField, scatShape3d: a particle's pictures, see scatPics)
+const COSMETIC = new Set(['hide3d', 'label', 'name', 'assumed', 'design', 'source', 'lineColour', 'fillColour', 'scatScale', 'faceMap', 'mapScale', 'scatField', 'scatShape3d', 'bodyColour', 'bodyText', 'bodyWarn']);   // (scatScale: a particle's plots and pictures; faceMap, mapScale: how a screen's pattern is drawn; scatField, scatShape3d: a particle's pictures, see scatPics)
 const PLACED = new Set(['x', 'y', 'angle']), DRAWN = new Set(['path', 'ta', 'tb', 'route']);
 function keyCut(k, v) {
   if (COSMETIC.has(k)) return undefined;
@@ -985,7 +1002,7 @@ export function rayPattern(src, n) {
 }
 export const zOf = el => el && el.z !== undefined ? el.z : BEAM_Z;
 export function setZ(el, z) { if (!isFinite(z)) return; z = clamp(+z, 0, Z_MAX); if (Math.abs(z - BEAM_Z) < 1e-9) delete el.z; else el.z = +z.toFixed(4); }
-const anyHeights = () => (!coversOff && (project.boxes || []).some(b => b.collapsed && b.wall)) || project.elements.some(e => detHoused(e) || isHoused(e) || e.type === 'stl' || e.retro || (e.z !== undefined && e.z !== BEAM_Z) || e.tip || e.roll || (e.type === 'source' && ((e.pattern && e.pattern !== 'line') || lampEmits(e))) || (e.type === 'fibre' && e.emitPattern) || (e.type === 'particle' && e.scatLight !== false));
+const anyHeights = () => (!coversOff && (project.boxes || []).some(b => b.collapsed && b.wall)) || project.elements.some(e => detHoused(e) || isHoused(e) || laserHoused(e) || e.type === 'stl' || e.retro || (e.z !== undefined && e.z !== BEAM_Z) || e.tip || e.roll || (e.type === 'source' && ((e.pattern && e.pattern !== 'line') || lampEmits(e))) || (e.type === 'fibre' && e.emitPattern) || (e.type === 'particle' && e.scatLight !== false));
 // a mirror tipped out of the plane: degrees, up positive; kept only when not 0
 export const tippable = el => FREE_3D.has(el.type) && el.type !== 'draw' && el.type !== 'link';
 // rolled about its own axis: degrees, right-handed about the way it faces; kept only when not 0
@@ -1036,6 +1053,29 @@ function normal3(s, y, h) {
   }
   const l = Math.hypot(nx, ny, nz);
   return [nx / l, ny / l, nz / l];
+}
+/* How a face curves where a ray meets it, whichever way it stands: two directions along it there (T) and its curvature
+   between them (S), from how its normal turns a hair to either side */
+function faceShape(s, px, py, h, N) {
+  const l = Math.hypot(N[0], N[1]), T1 = [-N[1] / l, N[0] / l, 0], T2 = [N[1] * T1[2] - N[2] * T1[1], N[2] * T1[0] - N[0] * T1[2], N[0] * T1[1] - N[1] * T1[0]];
+  const e = 1e-3 * Math.max(1e-2, Math.min(s.semi || 1, 1));
+  const turn = T => { const [wx, wy] = toWorldDir(s.f, T[0], T[1]), a = hitNormal(s, px + e * wx, py + e * wy, h + e * T[2]), b = hitNormal(s, px - e * wx, py - e * wy, h - e * T[2]); return a.map((v, i) => (b[i] - v) / (2 * e)); };
+  const D1 = turn(T1), D2 = turn(T2), m = (vdot3(T1, D2) + vdot3(T2, D1)) / 2;
+  return { T: [T1, T2], S: [vdot3(T1, D1), m, m, vdot3(T2, D2)] };
+}
+/* A face's ray matrix across a beam that meets it out of the bench plane: [A, C, D] along the beam's own axis in the plane
+   as it leaves (beamAxes). v is the step along the face that is one step along that axis; the wave's curvature is matched
+   along it: what the face adds is g times its curvature, less a diffractive face's power, and the light it came with is
+   spread as v is across the beam on its way in (d1), whichever way that lies there: a flat mirror that turns the beam
+   about its axis does nothing to it. In the plane this is the tangential matrix; a mirror tipped back has its sagittal one */
+function abcd3(F, d1, d2, g, Pd, n1, n2) {
+  const [T1, T2] = F.T, S = F.S, across = d => { const l = Math.hypot(...d), [x, y] = beamAxes(d.map(v => v / l)); return [vdot3(x, T1), vdot3(x, T2), vdot3(y, T1), vdot3(y, T2)]; };
+  const P = across(d1), Q = across(d2), dq = Q[0] * Q[3] - Q[1] * Q[2];
+  if (Math.abs(dq) < 1e-9) return null;
+  const v = [Q[3] / dq, -Q[2] / dq], came = Math.hypot(P[0] * v[0] + P[1] * v[1], P[2] * v[0] + P[3] * v[1]);
+  if (!(came > 1e-9)) return null;
+  const A = 1 / came, C = A * (g * (S[0] * v[0] * v[0] + (S[1] + S[2]) * v[0] * v[1] + S[3] * v[1] * v[1]) - Pd * (v[0] * v[0] + v[1] * v[1])) / n2;
+  return [A, C, n1 / (n2 * A)];
 }
 // where a ray from (px, py) at h0 up, along (dx, dy) in the plane rising u per unit, first meets
 // a curved surface: t along the plane, as intersectSurf gives it
@@ -1564,8 +1604,8 @@ function benchSurfs() {
   // link planes and their partners: the first two sharing a pair name
   const linkTo = new Map(), linkSurf = new Map();
   // (with the bench's parts, the walls and lids of its covered boxes: core/boxes.js)
-  // (and each amplified photodetector's housing: core/det-housing.js; each Faraday rotator's and isolator's, a solid: core/rotator-housing.js)
-  for (const el of (coversOff ? project.elements : project.elements.concat(bxWallParts(project))).concat(detHousingParts(project), rotatorHousingParts(project))) {
+  // (and each amplified photodetector's housing: core/det-housing.js; each Faraday rotator's and isolator's, a solid: core/rotator-housing.js; each laser's that has one: core/laser-housing.js)
+  for (const el of (coversOff ? project.elements : project.elements.concat(bxWallParts(project))).concat(detHousingParts(project), rotatorHousingParts(project), laserHousingParts(project))) {
     const surfs = surfsBy.get(el.bench), segs = segsBy.get(el.bench);
     if (!surfs) continue;
     const f = frame(el);
@@ -2786,7 +2826,10 @@ function traceSceneAsPosed() {
           };
           const kap = kapIn(s, ly);
           const cth = Math.abs(cosd) || 1;
-          const rf = abcd(1, -2 * (cosd < 0 ? kap : -kap) / cth, 1, nCur, 'R');   // a concave face focuses what it reflects
+          // a face met out of the plane (tipped, off its middle's height, or by light that rises): see abcd3
+          const F3 = (Math.abs(ldz) > 1e-12 || Math.abs(nz) > 1e-12) && !(s.odd && s.odd[0]) ? faceShape(s, px, py, hS, [nx, ny, nz]) : null;
+          const back3 = cosd < 0 ? 1 : -1, r3 = F3 && abcd3(F3, [ldx, ldy, ldz], [ldx - 2 * cosd * nx, ldy - 2 * cosd * ny, ldz - 2 * cosd * nz], -2 * cth * back3, 0, 1, 1);
+          const rf = r3 ? abcd(...r3, nCur, 'R') : abcd(1, -2 * (cosd < 0 ? kap : -kap) / cth, 1, nCur, 'R');   // a concave face focuses what it reflects
           let tr = abcd(1, 0, 1, nCur, 'T');
           if (s.kind === 'refract') {
             const goingBack0 = cosd > 0;
@@ -2799,7 +2842,9 @@ function traceSceneAsPosed() {
               const kp = kap * (goingBack0 ? 1 : -1);
               // a diffractive face's own power on top, as its phase's curvature gives it
               const Pd = s.ph ? dpPower(s.ph, s.dm, nm * 1e-6) : 0;
-              tr = abcd(ct0 / ci0, ((n1 * ci0 - n2 * ct0) * kp - Pd) / (n2 * ci0 * ct0), n1 * ci0 / (n2 * ct0), n2, 'T', n1);
+              const mu = n1 / n2, kN = goingBack0 ? ct0 - mu * ci0 : mu * ci0 - ct0;
+              const t3 = F3 && abcd3(F3, [ldx, ldy, ldz], [mu * ldx + kN * nx, mu * ldy + kN * ny, mu * ldz + kN * nz], (n1 * ci0 - n2 * ct0) * (goingBack0 ? 1 : -1), Pd, n1, n2);
+              tr = t3 ? abcd(...t3, n2, 'T', n1) : abcd(ct0 / ci0, ((n1 * ci0 - n2 * ct0) * kp - Pd) / (n2 * ci0 * ct0), n1 * ci0 / (n2 * ct0), n2, 'T', n1);
             }
             // both media, so the field can work out each sample's own Fresnel coefficients
             rf.ev.nIn = tr.ev.nIn = n1; rf.ev.nOut = tr.ev.nOut = n2;
@@ -2928,7 +2973,7 @@ function traceSceneAsPosed() {
           let F = faceAmps(s.coatAt ? { coat: s.coatAt(Math.sqrt(grR2)) } : s, n1, n2, ci, nm);
           const total = F.tir;
           // a Gaussian beam (the chief ray carries it) passes what its whole footprint passes, each polarisation its own share
-          if (chief && !total && !probe) F = beamFootprintT(s, F, n1, n2, nm, ly, anyZ ? zh - zOf(s.el) : 0, [ldx, ldy, ldz], [tnx, tny, tnz], qr, qi, nCur, tc || mFrom.bire || mInto.bire, sLoc);
+          if (chief && !total && !probe) F = beamFootprintT(s, F, n1, n2, nm, ly, anyZ ? zh - zOf(s.el) : 0, [ldx, ldy, ldz], [tnx, tny, tnz], qr, qi, nCur, tc || mFrom.bire || mInto.bire, sLoc, isQ && beams[bid] ? () => qUpEnd(beams, beams[bid]) : null);
           const rsr = F.rs[0], rsi = F.rs[1], rpr = F.rp[0], rpi = F.rp[1];
           if (probe && s.kind === 'split' && (s.Rs + s.Rp) / 2 >= 0.5) {
             ldx -= 2 * cosd * nx; ldy -= 2 * cosd * ny; ldz -= 2 * cosd * nz;      // the probe takes the stronger arm

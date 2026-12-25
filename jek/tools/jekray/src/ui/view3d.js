@@ -19,9 +19,10 @@ import { MIRROR_SUB, coatOpaque, mirrorCoated } from '../core/mirror-coat.js';
 import { netAccent, netSize } from '../core/net-size.js';
 import { elecSymbol } from './elec.js';
 import { rotatorLength, rotatorOD } from '../core/rotator-housing.js';
+import { laserHoused, laserJacks, laserLabels, laserPieces, laserStand, laserTop, letteringInk, paintLaserWarning } from '../core/laser-housing.js';
 import { DET_HOUSING, detHoused, detJacks, detPowerJack, diodeBarrel } from '../core/det-housing.js';
 import { BASE_SLOT, holderPieces } from '../core/holders.js';
-import { DIODE_FACE, JACKETS, gainGlow, lookR, bodyLook, coatLook, metalRgb, shgAlong, spectrumRgb } from '../core/looks.js';
+import { DIODE_FACE, JACKETS, gainGlow, lookR, bodyFinish, bodyLook, coatLook, metalRgb, shgAlong, spectrumRgb } from '../core/looks.js';
 import { FREE_3D, NET_3D, applyHolders, fieldDec, getEl, heldWhole, holderOf, holderPost, lightMode, lightOf, srcBody } from '../state/elements.js';
 import { FC, fcDepth, fcH, fcLen, fcLive, fibreNetCached, netPower, pkey, portWorld, portsOf, portsOfOptic } from '../engines/fibre.js';
 import { ELEC, ELEC_KINDS, elecPortNames, lockinSensList, scopeExt, scopeSignals, solve, specSignal } from '../engines/elec.js';
@@ -455,7 +456,7 @@ export const V3D = (() => {
      part moved or turned keeps its model and is only put in its new place (a screen showing its
      pattern on its face is made again each time, its picture changing with the light) */
   const POSE = new Set(['x', 'y', 'z', 'angle', 'tip', 'roll', 'name', 'label', 'sweeps', 'hide3d', 'locked', 'group']);
-  const shapeKey = el => { if (el.type === 'screen' && el.faceMap) return null; const o = {}; for (const k in el) if (!POSE.has(k)) o[k] = el[k]; return JSON.stringify(o) + (el.mmw && el.type === 'detector' ? '|' + hornLam(el) : '') + (el.type === 'detector' && !el.mmw ? '|z' + zOf(el) + (el.tip || el.roll ? 't' : '') : '') + (netStyle(el) === 'tube' ? '|' + (project.fibres || []).filter(F => F.a[0] === el.id || F.b[0] === el.id).map(F => (F.a[0] === el.id ? F.a[1] : F.b[1])).sort().join() : '') + (netStyle(el) === 'case' ? '|' + netLook(el)[0] : ''); };   // (an instrument's front as it is now: its menu, what is typed, a screen held)   // (a fused coupler caps the ports nothing is joined to)   // a receiving horn is built for the bench's frequency
+  const shapeKey = el => { if (el.type === 'screen' && el.faceMap) return null; const o = {}; for (const k in el) if (!POSE.has(k)) o[k] = el[k]; return JSON.stringify(o) + (el.mmw && el.type === 'detector' ? '|' + hornLam(el) : '') + ((el.type === 'detector' && !el.mmw) || laserHoused(el) ? '|z' + zOf(el) + (el.tip || el.roll ? 't' : '') : '') + (netStyle(el) === 'tube' ? '|' + (project.fibres || []).filter(F => F.a[0] === el.id || F.b[0] === el.id).map(F => (F.a[0] === el.id ? F.a[1] : F.b[1])).sort().join() : '') + (netStyle(el) === 'case' ? '|' + netLook(el)[0] : ''); };   // (an instrument's front as it is now: its menu, what is typed, a screen held)   // (a fused coupler caps the ports nothing is joined to)   // a receiving horn is built for the bench's frequency
   const disposeAll = g => { for (const o of [...g.children]) { g.remove(o); o.traverse(x => { if (x.geometry) x.geometry.dispose(); if (x.userData.texs) for (const t of x.userData.texs) { phosphorForget(t); t.dispose(); } const ms = Array.isArray(x.material) ? x.material : x.material ? [x.material] : []; for (const m of ms) if (m.map) m.map.dispose(); }); } };
   const col = c => new T.Color(c);
   /* In the Light theme the parts are seen as in a bright lab: a black-anodised housing (a laser, a photodiode, a
@@ -469,9 +470,9 @@ export const V3D = (() => {
   /* A machined finish's grain, worked out in the shader where the part is drawn (no texture, no UVs): a value noise of
      the point's place on the part, in mm along its own axes (so a post scaled to its length keeps its grain's size,
      and a part moved carries its grain with it). 'blast' is bead-blasted anodising: a fine pitting that tips the
-     surface's normal under the sealed clear coat (the coat stays smooth: its own normal) and a faint mottle in its
-     colour and roughness; 'ground' is ground steel: the same, drawn out along the part's z (a post's length, as it is
-     ground). The grain fades as it gets smaller than a pixel, so far off it is the plain finish, never a sparkle. */
+     surface's normal under the sealed clear coat (the coat keeps its own normal: its roughness is the blasting's) and a faint mottle in its
+     colour and roughness; 'ground' is ground steel: the same, drawn out along one of the part's axes (a post's length, z, as
+     it is ground). The grain fades as it gets smaller than a pixel, so far off it is the plain finish, never a sparkle. */
   const GRAIN_GLSL = `
     float grHash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
     float grNoise(vec3 x) {
@@ -479,14 +480,14 @@ export const V3D = (() => {
       return mix(mix(mix(grHash(i), grHash(i + vec3(1, 0, 0)), f.x), mix(grHash(i + vec3(0, 1, 0)), grHash(i + vec3(1, 1, 0)), f.x), f.y),
                  mix(mix(grHash(i + vec3(0, 0, 1)), grHash(i + vec3(1, 0, 1)), f.x), mix(grHash(i + vec3(0, 1, 1)), grHash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
     }`;
-  const GRAIN = { blast: { cell: 0.09, stretch: [1, 1, 1], tip: 0.22, mottle: 0.1, rough: 0.12 }, ground: { cell: 0.06, stretch: [1, 1, 0.12], tip: 0.05, mottle: 0.03, rough: 0.12 } };
-  function grain(m, kind) {
-    const G = GRAIN[kind], f = v => v.toFixed(4);
-    m.customProgramCacheKey = () => 'grain-' + kind;
+  const GRAIN = { blast: { cell: 0.09, along: 1, tip: 0.22, mottle: 0.1, rough: 0.12 }, ground: { cell: 0.06, along: 0.12, tip: 0.05, mottle: 0.03, rough: 0.12 } };
+  function grain(m, kind, axis = 2) {
+    const G = GRAIN[kind], f = v => v.toFixed(4), st = [1, 1, 1]; st[axis] = G.along;
+    m.customProgramCacheKey = () => 'grain-' + kind + axis;
     m.onBeforeCompile = sh => {
       sh.vertexShader = 'varying vec3 vGrainP;\n' + sh.vertexShader.replace('#include <begin_vertex>',
         '#include <begin_vertex>\n  vGrainP = position * vec3(length(modelMatrix[0].xyz), length(modelMatrix[1].xyz), length(modelMatrix[2].xyz));');
-      const q = `(vGrainP * vec3(${G.stretch.map(f).join(', ')}) / ${f(G.cell)})`;
+      const q = `(vGrainP * vec3(${st.map(f).join(', ')}) / ${f(G.cell)})`;
       sh.fragmentShader = 'varying vec3 vGrainP;\n' + GRAIN_GLSL + '\n' + sh.fragmentShader
         .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
           vec3 grQ = ${q};
@@ -516,18 +517,72 @@ export const V3D = (() => {
     // a black-anodised part: dyed oxide on aluminium. The oxide is a dielectric, dark and diffuse, sealed under a thin
     // clear sheen: lit as paint is (every face shaded by the lamps and the room), not as a dark mirror, which showed a
     // flat face turned from the sun as a black hole wherever it reflected a dark part of the room
-    anodised: () => grain(new T.MeshPhysicalMaterial({ color: benchLight() ? 0x2a2e33 : 0x24282c, metalness: 0, roughness: 0.5, clearcoat: 0.6, clearcoatRoughness: 0.28, side: T.DoubleSide, envMapIntensity: benchLight() ? 1.2 : 1.4 }), 'blast'),   // black anodising stays black in either theme: its sheen shows its form
+    // (the sheen is thin and wide, as blasting leaves it: a smoother one lit a holder's chamfer like bare metal);
+    // c: another dye than black
+    anodised: c => grain(new T.MeshPhysicalMaterial({ color: c ? col(c) : benchLight() ? 0x2a2e33 : 0x24282c, metalness: 0, roughness: 0.55, clearcoat: 0.25, clearcoatRoughness: 0.5, side: T.DoubleSide, envMapIntensity: c ? 0.3 : benchLight() ? 1.2 : 1.4 }), 'blast'),   // black anodising stays black in either theme: its sheen shows its form
     // black-oxide steel (a cap screw's head): a dark finish over the metal, some of it still a mirror
     oxide: () => new T.MeshPhysicalMaterial({ color: 0x33383d, metalness: 0.35, roughness: 0.4, clearcoat: 0.4, clearcoatRoughness: 0.25, side: T.DoubleSide, envMapIntensity: 1.3 }),
     // ground stainless steel (a post, an adjuster): bright, its highlights drawn out by the grinding
-    steel: () => grain(new T.MeshPhysicalMaterial({ color: col(0xc9ced3), metalness: 1, roughness: benchLight() ? 0.5 : 0.45, anisotropy: 0.3, side: T.DoubleSide, envMapIntensity: benchLight() ? 1.5 : 0.9 }), 'ground'),   // (rougher and less of the room than it was: a small knob caught the sun and the room's lamps as a white blaze)
+    steel: axis => grain(new T.MeshPhysicalMaterial({ color: col(0xc9ced3), metalness: 1, roughness: benchLight() ? 0.5 : 0.45, anisotropy: 0.3, side: T.DoubleSide, envMapIntensity: benchLight() ? 1.5 : 0.9 }), 'ground', axis),   // (rougher and less of the room than it was: a small knob caught the sun and the room's lamps as a white blaze)
     lamp: c => new T.MeshStandardMaterial({ color: col(c).lerp(new T.Color(0xffffff), 0.5), emissive: col(c), emissiveIntensity: 0.25, roughness: 0.9, metalness: 0, side: T.FrontSide }),
   };
+  /* an opaque body's triangles (P: their corners, n of them, as geo has them) in the finish its colour is (core/looks.js
+     bodyFinish): anodised in its colour, or steel ground along its axis k (-1: its longest side) */
+  function finished(geo, P, n, colour, k) {
+    const finish = bodyFinish(colour);
+    if (finish !== 'steel') return mesh(geo, mat.anodised(finish === 'black' ? null : colour));
+    // each triangle's u runs across the grinding and v along it (the highlight is drawn out by their directions, wherever the part's axis is)
+    if (k < 0) { geo.computeBoundingBox(); const d = geo.boundingBox.getSize(new T.Vector3()).toArray(); k = d.indexOf(Math.max(...d)); }
+    const uv = new Float32Array(6 * n), ax = new T.Vector3().setComponent(k, 1), a = new T.Vector3(), b = new T.Vector3(), c = new T.Vector3(), N = new T.Vector3(), t = new T.Vector3();
+    for (let i = 0; i < n; i++) {
+      a.fromArray(P, 9 * i); b.fromArray(P, 9 * i + 3); c.fromArray(P, 9 * i + 6);
+      N.subVectors(b, a).cross(t.subVectors(c, a)); t.crossVectors(ax, N);
+      if (t.lengthSq() < 1e-6 * N.lengthSq() || !t.lengthSq()) t.set(0, 0, 0).setComponent((k + 1) % 3, 1);   // (an end face)
+      t.normalize();
+      const v = N.cross(t).normalize();
+      [a, b, c].forEach((q, j) => { uv[6 * i + 2 * j] = q.dot(t) * 0.01; uv[6 * i + 2 * j + 1] = q.dot(v) * 0.01; });
+    }
+    geo.setAttribute('uv', new T.BufferAttribute(uv, 2));
+    return mesh(geo, mat.steel(k));
+  }
   const mesh = (g, m) => { const o = new T.Mesh(g, m); o.castShadow = !m.transparent; o.receiveShadow = true; return o; };
   // a solid of revolution about the part's axis (local x): points [x, r]
   const lathe = pts => { const g = new T.LatheGeometry(pts.map(([x, r]) => new T.Vector2(Math.max(0, r), x)), 64); g.rotateZ(-Math.PI / 2); return g; };
   // a disc of thickness t and radius r across the axis, centred at x
   const disc = (t, r, x = 0) => { const g = new T.CylinderGeometry(r, r, t, 64); g.rotateZ(-Math.PI / 2); g.translate(x, 0, 0); return g; };
+  const brightMetal = () => new T.MeshStandardMaterial({ color: 0xd8dcdf, metalness: 0.9, roughness: 0.22, side: T.DoubleSide });
+  // a BNC jack, its foot at (x, y, z) and pointing up, or out of the back: its hex nut, threaded body, bayonet sleeve
+  // with its two studs, and down inside the sleeve its PTFE insulator and gold centre pin
+  function bncJackAt(x, y, z, back) {
+    const nickel = mat.metal(0xcfd3d7, 0.3), ptfe = mat.matte(0xe9e6dc), gold = mat.metal(0xd4af37, 0.25), bright = brightMetal();
+    const J = new T.Group(), up = (r, a, b, n, open) => { const c = new T.CylinderGeometry(r, r, b - a, n || 32, 1, !!open); c.rotateX(Math.PI / 2); c.translate(0, 0, (a + b) / 2); return c; };
+    J.add(mesh(up(7.2, 0, 2.2, 6), nickel), mesh(up(5.9, 2.2, 3.4, 40), nickel), mesh(up(4.8, 3.4, 12.6, 40, true), bright),
+      mesh(new T.RingGeometry(4.05, 4.8, 40).translate(0, 0, 12.6), bright), mesh(up(4.05, 3.4, 12.6, 40, true), mat.metal(0x8d9399, 0.35)),
+      mesh(up(3.2, 3.4, 10.4, 32), ptfe), mesh(up(0.55, 10.4, 11.6, 12), gold));
+    for (const s of [-1, 1]) J.add(mesh(new T.CylinderGeometry(0.75, 0.75, 1.6, 12).rotateZ(Math.PI / 2).translate(s * 5.5, 0, 10.2), bright));
+    J.position.set(x, y, z); if (back) J.rotation.y = -Math.PI / 2;
+    return J;
+  }
+  /* a picture on a laser housing's top, x its middle along it, len by wid mm: flat on a box, round the curve of a HeNe's
+     tube; paint(g, w, h) draws it about the middle, in pixels */
+  function laserLabel(el, x, len, wid, paint) {
+    const hene = el.body === 'hene', k = Math.min(16, 2048 / len), cv = document.createElement('canvas'); cv.width = Math.max(8, Math.round(len * k)); cv.height = Math.max(8, Math.round(wid * k));
+    const g = cv.getContext('2d'); g.translate(cv.width / 2, cv.height / 2); paint(g, cv.width, cv.height, k);
+    const tex = new T.CanvasTexture(cv); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 8;
+    const geo = new T.PlaneGeometry(len, wid, 1, hene ? 24 : 1), p = geo.attributes.position, r = 0.47 * el.bodyW + 0.05;
+    if (hene) for (let i = 0; i < p.count; i++) { const q = p.getY(i) / r; p.setY(i, r * Math.sin(q)); p.setZ(i, r * Math.cos(q)); }
+    geo.translate(x, 0, hene ? 0 : laserTop(el) + 0.05); geo.computeVertexNormals();
+    const o = new T.Mesh(geo, decal(new T.MeshStandardMaterial({ map: tex, transparent: true, depthWrite: false, roughness: 0.7, metalness: 0 })));
+    o.receiveShadow = true; o.userData.texs = [tex]; return o;
+  }
+  function laserLabelMeshes(el) {
+    const { warn, text } = laserLabels(el), out = [];
+    if (warn) out.push(laserLabel(el, warn.x, warn.len, warn.wid, paintLaserWarning));
+    if (text) out.push(laserLabel(el, text.x, text.len, 0.8 * el.bodyW, (g, w, h, k) => {
+      g.font = '600 ' + (text.size * k).toFixed(1) + 'px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = letteringInk(el.bodyColour); g.fillText(el.bodyText, 0, 0, w * 0.98);
+    }));
+    return out;
+  }
   // a picture laid on a face (a part's top plate, an instrument's front): drawn over that face at any distance, where a
   // small gap alone runs out of depth precision far off and the two fight
   const decal = m => Object.assign(m, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
@@ -1892,6 +1947,12 @@ export const V3D = (() => {
       if (el.diode) return { face: at(diodeBarrel(el).x0, 0), d: [-c, -s], z: zOf(el) };
       return null;
     }
+    // a laser's modulation inputs, on its housing's back
+    if (F.wire && laserHoused(el) && !el.tip && !el.roll) {
+      const J = laserJacks(el), j = J[J.length - (portsOf(el).length - port)]; if (!j) return null;
+      const a = el.angle * deg, c = Math.cos(a), s = Math.sin(a);
+      return { face: [el.x + c * j[0] - s * j[1], el.y + s * j[0] + c * j[1]], d: [-c, -s], z: zOf(el) + j[2] };
+    }
     if (!F.wire || !NET_3D.has(el.type)) return null;
     const z = portZ(el, port);
     if (el.type === 'elec' && el.kind === 'node') {
@@ -2159,6 +2220,20 @@ export const V3D = (() => {
           return g;
         }
         const { L: len, hw, none, chip } = srcBody(el);
+        if (laserHoused(el)) {
+          // in its housing, on its posts: the solids the trace meets (core/laser-housing.js), and its lettering
+          const st = laserStand(el, zOf(el));
+          for (const [x, y, z] of laserJacks(el)) add(bncJackAt(x, y, z, true));
+          for (const p of laserPieces(el).filter(q => !q.jack).concat(st || [])) {
+            const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(p.T, 3));
+            const N = creasedNormals(p.T); if (N) geo.setAttribute('normal', new T.BufferAttribute(N, 3)); else geo.computeVertexNormals();
+            add(finished(geo, p.T, p.T.length / 9, p.c, p === st ? 2 : -1));
+          }
+          for (const o of laserLabelMeshes(el)) add(o);
+          const r = Math.max(0.6, Math.min(el.width / 2, el.bodyW / 2));
+          add(mesh(disc(0.3, r, 0.15), mat.glow(el.colour || '#ff3030')));
+          return g;
+        }
         // its emitting face glowing; behind it a laser module (a tube, as one is held in a V-clamp), a chip's die, or nothing
         if (!none) add(mesh(disc(len, hw, -len / 2), chip ? mat.oxide() : mat.anodised()));
         add(mesh(disc(chip || none ? 0.15 : 0.6, Math.max(chip || none ? 0.15 : 0.6, el.width / 2), chip || none ? 0.075 : 0.3), Object.assign(mat.glow(el.colour || '#ff3030'), { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 })));      // (nearer than the module's face just behind it, however far off or slanted it is seen: a wide one flickered)
@@ -2222,19 +2297,8 @@ export const V3D = (() => {
           // (a QPD's gap between its quarters: a dark cross on the chip, at least a line to see)
           if (el.qpd) { const gw = Math.max(el.gap / 2, 0.08), dark = mat.matte(0x15181b); add(mesh(boxG(-0.05, 0.03, -L, L, -gw, gw), dark), mesh(boxG(-0.05, 0.03, -gw, gw, -L, L), dark)); }
           add(mesh(lathe([[-3.2, Math.max(L + 1.6, 3)], [-3.2, 4.6], [-0.1, 4.6], [-0.1, Math.max(L + 1.6, 3)]]), nickel));
-          // a BNC jack, its foot at (x, y, z) and pointing up, or out of the back: its hex nut, threaded body, bayonet sleeve
-          // with its two studs, and down inside the sleeve its PTFE insulator and gold centre pin
-          const ptfe = mat.matte(0xe9e6dc), gold = mat.metal(0xd4af37, 0.25), bright = new T.MeshStandardMaterial({ color: 0xd8dcdf, metalness: 0.9, roughness: 0.22, side: T.DoubleSide });
-          const bnc = (x, y, z, back) => {
-            const J = new T.Group(), up = (r, a, b, n, open) => { const c = new T.CylinderGeometry(r, r, b - a, n || 32, 1, !!open); c.rotateX(Math.PI / 2); c.translate(0, 0, (a + b) / 2); return c; };
-            J.add(mesh(up(7.2, 0, 2.2, 6), nickel), mesh(up(5.9, 2.2, 3.4, 40), nickel), mesh(up(4.8, 3.4, 12.6, 40, true), bright),
-              mesh(new T.RingGeometry(4.05, 4.8, 40).translate(0, 0, 12.6), bright), mesh(up(4.05, 3.4, 12.6, 40, true), mat.metal(0x8d9399, 0.35)),
-              mesh(up(3.2, 3.4, 10.4, 32), ptfe), mesh(up(0.55, 10.4, 11.6, 12), gold));
-            for (const s of [-1, 1]) J.add(mesh(new T.CylinderGeometry(0.75, 0.75, 1.6, 12).rotateZ(Math.PI / 2).translate(s * 5.5, 0, 10.2), bright));
-            J.position.set(x, y, z); if (back) J.rotation.y = -Math.PI / 2;
-            add(J);
-          };
-          for (const [jx, jy, jz, back] of detJacks(el)) bnc(jx, jy, jz, back);   // (a QPD's three on its back: X, Y and the sum)
+          const bright = brightMetal();
+          for (const [jx, jy, jz, back] of detJacks(el)) add(bncJackAt(jx, jy, jz, back));   // (a QPD's three on its back: X, Y and the sum)
           // its power socket: a round three-pin connector, the pins in a dark insert
           const [px, py] = detPowerJack(el);
           add(mesh(new T.CylinderGeometry(5.2, 5.2, 1.6, 6).rotateX(Math.PI / 2).translate(px, py, zt + 0.8), nickel),
@@ -2344,18 +2408,13 @@ export const V3D = (() => {
         const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(P, 3));
         const N = M.n <= 150000 ? creasedNormals(P) : null;                      // (a very large body: each triangle flat, as before)
         if (N) geo.setAttribute('normal', new T.BufferAttribute(N, 3)); else geo.computeVertexNormals();
-        // a stock holder's piece: black anodised, or ground steel (its posts, adjusters and screws)
-        if (el.stock && (el.colour === '#2b3338' || el.colour === '#b9c0c6')) {
-          const steel = el.colour === '#b9c0c6';
-          if (steel) { const uv = new Float32Array(6 * M.n); for (let i = 0; i < 3 * M.n; i++) { uv[2 * i] = Math.atan2(P[3 * i + 1], P[3 * i]) / (2 * Math.PI); uv[2 * i + 1] = P[3 * i + 2] * 0.01; } geo.setAttribute('uv', new T.BufferAttribute(uv, 2)); }
-          add(mesh(geo, steel ? mat.steel() : mat.anodised()));
-          // (a post holder's base: the screw through its slot)
-          const S = el.stock;
-          if (S.piece === 'base' && S.axis && S.at && typeof S.zabs === 'number') add(baseScrew(S.axis[0] - S.at[0], S.axis[1] + BASE_SLOT.off - S.at[1], BASE_SLOT.top - S.zabs));
-          return g;
-        }
         // a clear one as glass, tinted by its colour
-        add(mesh(geo, el.material ? mat.glass(el.colour && el.colour !== '#8a8f96' ? el.colour : 0xa9d8e6, 0.3) : new T.MeshStandardMaterial({ color: col(el.colour || '#8a8f96'), roughness: 0.65, metalness: 0.25, side: T.DoubleSide })));
+        if (el.material) { add(mesh(geo, mat.glass(el.colour && el.colour !== '#8a8f96' ? el.colour : 0xa9d8e6, 0.3))); return g; }
+        // an opaque one, imported or a stock holder's piece; ground along a stock piece's z, an imported one's longest side
+        add(finished(geo, P, M.n, el.colour || '#8a8f96', el.stock ? 2 : -1));
+        // (a post holder's base: the screw through its slot)
+        const S = el.stock;
+        if (S && S.piece === 'base' && S.axis && S.at && typeof S.zabs === 'number') add(baseScrew(S.axis[0] - S.at[0], S.axis[1] + BASE_SLOT.off - S.at[1], BASE_SLOT.top - S.zabs));
         return g;
       }
       case 'crystal': { const G = crystalGeom(el), hz = 2 * Math.max(...G.outline.map(p => Math.abs(p[1]))); add(mesh(upright(G.outline, hz), mat.glass(0xb79bff, 0.3))); return g; }

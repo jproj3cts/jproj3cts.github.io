@@ -20,12 +20,12 @@ How to keep it:
   `jek/tools/jekcad/test/usersim/SYLLABUS.md`, the ledger `CAD-BUGS.md` beside it. JEKcad only.
   Decided by the owner, 24 Dec 2026: its fixes may add optional fields to the .jekcad format, so long as files saved before open
   exactly as they did (the worst drawing and chamfered-face faults cannot be mended without).
-  State: 92 visits done, 164 of 203 reports fixed, full suite green. The owner's answers, 24 Dec 2026: yes to every
-  decision in `jek/tools/jekcad/test/usersim/REPORT.md` but 5 (the view goes on turning freely); being built on the branch. Then the
-  release notes (0.12.0) and, on the owner's word, a pull request.
-- **The reel bug ledger, in batches** (owner, 23 Dec 2026), branch `claude/reel-bugs-1`. First batch done on the branch, for the
-  owner to look at: RB-47, 51, 53, 54, 55, 67, 72, 75 fixed; RB-68 can't be reproduced. Next the rest of the 3D drawing, then
-  RB-38, 40, 50 and 70, each with a plan agreed first. The statuses are on `claude/reel-bug-ledger`.
+  State, 25 Dec 2026: 108 visits. 164 of the first 203 reports fixed, then the 18 decisions the owner approved (all but 5: the view
+  goes on turning freely), then 38 of the 41 found by the repeat visits; two of those wait for the owner. JEKcad is 0.13.0 on the
+  branch, main merged in. What is left, open decisions and known gaps are in `REPORT.md` there. Next: a pull request, on the owner's word.
+- **The reel bug ledger, in batches** (owner, 23 Dec 2026). The first batch is on main (fc13a9d3). Second, branch
+  `claude/reel-bugs-2`: RB-76 done; then the rest of the 3D drawing (RB-41/74, 73, 65, 44/60, 57, 64). After it RB-38, 40, 50
+  and 70, each with a plan agreed first. The statuses are on `claude/reel-bug-ledger`.
 
 ## Decided, not started
 
@@ -71,7 +71,9 @@ merge into it or delete it. Next: real users on the same tasks, then perhaps a s
 - Hikari J-LASF09's published table has 0.43 and 0.39 in 10 mm at 900 and 1000 nm between neighbours of 0.983 and 0.996, probably a misprint; kept as published.
 - N-SF11's extrapolated index at 100 nm is not a number.
 - Rays that leave a lens whose faces cross still count as in its glass, and so absorb along the air.
-- The browser check “What a sweep keeps for its steps…” failed once on GitHub (run 51302212392, at 52452181) and passed in the next run and here; the cause is not known. It now logs what differed when it fails (“sweep store: audit”).
+- A detector gives no signal ("the light not followed through its drive") where a drive moves weak light across the bench's power floor: an EOM with sidebands of its own, driven slowly, at a 2% floor. The reading jumps as they drop out, and the drive's table (`driveTable`, `engines/elec.js`) cannot be fitted. At 0.2% it works. The table should be traced at a finer floor than the bench's, or say that the floor is why.
+- Where a Gaussian beam crosses a part's edge it is judged round, by its width across it in the bench plane, though past a slanted face its width up it is another.
+- The browser check “What a sweep keeps for its steps…” failed twice on GitHub (run 51302212392, and at fc13a9d3) and passed when run again. The second time its log showed no kept step wrong, only not every step kept yet; it now waits for them. If it fails again a step is never kept.
 - The diffracted field is wrong for a beam sent in off a curved cavity's axis (0.807 in one case where the exact answer, and Gaussian beams, give 0.386).
 - Gaussian beams that interfere after different curved optics, with no cavity, lack the Gouy phase between them.
 - A mirror's own light inside a lasing cavity takes about 13 s a reading: each of some 700 passes is evaluated at every point of the face.
@@ -103,6 +105,9 @@ merge into it or delete it. Next: real users on the same tasks, then perhaps a s
     CI's software-drawn orbit still had tasks of 211 to 225 ms.)
   - "Dragging a part, typing a value and playing a sweep keep the page free" (Smoothness): a drag's press did not land
     (`moved: false`), seen on `claude/accuracy` and `claude/servo-loop`, and on `qa-campaign` (run 51348986081; passed here, its longest task 53 ms).
+  - "3D turned on as the field arrives keeps the workers; a screen's face pattern…" (Sweep store) failed once on CI (branch run
+    51678351941, 24 Dec 2026: `built:2`, 7 scene updates in 49 frames); the same commit passed on main's run. Likely, not proved: a
+    slow runner has not drawn every step's light when the count starts, as `quiet()` waits for traces to stop, not for the light.
   - JEKcad's "A dimension typed on the model that grows the part past the view's edge" failed once in the same run, its double-click
     letting go of the feature. Four runs here passed. Likely the view fitted again just after the label was found; the check now
     waits for the labels to stand still.
@@ -110,4 +115,4 @@ merge into it or delete it. Next: real users on the same tasks, then perhaps a s
 
 ## Ideas, undecided
 
-(none written down yet)
+- **More housings like the lasers'** (`core/laser-housing.js`): one for the AOM, and a butterfly package for a source.

@@ -68,7 +68,7 @@ new choice in the View menu). All 18 are built.
 
 ## Known gaps
 
-- A plate with 400 holes takes 2.4 s to rebuild, against a target of 2 s. It shows progress and can be stopped.
+- A plate with 400 holes takes 2.4 to 2.8 s to rebuild, against a target of 2 s. It shows progress and can be stopped.
 - Interference on six overlapping plates of 150 holes each takes about 10 s. The page stays usable meanwhile.
 - A constraint that cannot be met takes 1 to 2.4 s to refuse in one group of about 80 shapes tied together.
 - Extruding a sketch of 240 circles inside one another freezes the page for about 1 s.

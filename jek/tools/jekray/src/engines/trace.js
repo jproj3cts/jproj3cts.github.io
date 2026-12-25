@@ -962,6 +962,8 @@ export function adoptTraceFrom(rest, T, ms, list, held) {
   traceCount++; traceTaken++;
   lastTrace = surfsBack(T); lastTraceKey = traceKeyNow(); lastTraceMs = ms; setVSRC(sourcesFrom(list));
   scatPics(lastTrace);
+  // (a playing sweep's step: kept for its next cycle, as traceScene keeps one made here)
+  if (traceStoreOn() && !stepStore.bypass) keepTrace(traceKeyBase(), lastTrace, ms);
   afterTrace();
   return true;
 }

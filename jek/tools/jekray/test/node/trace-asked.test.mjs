@@ -96,3 +96,28 @@ test('a sweep’s step traced by the worker has the particles’ answers solved 
     assert.deepEqual(Object.values(m.out.T.scat.parts).map(p => p.state), ['ok', 'ok']);
   } finally { playing.clear(); SS.stepInvalidate('file'); }
 });
+
+/* The page took up the worker's trace of a playing step and did not keep it, as it keeps its own: that step was traced
+   again at every cycle, its light late each time. */
+test('a sweep’s step traced by the worker is kept for the next cycle, as one traced here is', async () => {
+  await openBench({ format: 'jekray', version: 1, light: { rays: true, envelope: false, field: false }, elements: [
+    { type: 'source', id: 'S', name: 'S', x: 0, y: 0 }, { type: 'lens', id: 'L', name: 'L', x: 60, y: 0 }, { type: 'screen', id: 'C', name: 'C', x: 160, y: 0, angle: 180 }] });
+  const L = ST.project.elements.find(e => e.id === 'L'), at = [0, 1, 2], shown = () => JSON.stringify([TR.lastTrace.rays, TR.lastTrace.screens]);
+  TR.setTraceStoreTest(true);
+  SS.stepRunBegin([['L', 'y']], 3, (k, i) => at[i], 'three');
+  playing.set('L|y', { id: 'L', path: 'y' });
+  sent.length = 0; TW.busy = false; TW.want = null; TW.proj = null; TW.of = 0;
+  try {
+    L.y = 0; TR.setLastTraceKey(null); TR.traceScene(); TR.setLastTraceMs(400);
+    L.y = 1; assert.equal(traceLater(), true);
+    // (its answer comes once the sweep is at the step after)
+    L.y = 2;
+    { const { project } = ST, G = TR.loadGen, T = TR.lastTrace, K = TR.lastTraceKey, m = await new Promise(r => { got = r; self.onmessage({ data: sent.shift() }); });
+      ST.setProject(project); TR.setLoadGen(G); TR.setLastTrace(T); TR.setLastTraceKey(K); traceReply(m); }
+    L.y = 1; assert.ok(TR.traceAtHand(), 'to hand when the sweep comes round');
+    TR.setLastTraceKey(null); const c = TR.traceCount; TR.traceScene();
+    assert.equal(TR.traceCount, c, 'not traced again');
+    const kept = shown(); TR.dropTraceStore(); TR.setLastTraceKey(null); TR.traceScene();
+    assert.equal(kept, shown(), 'and the light of that step');
+  } finally { playing.clear(); TR.setTraceStoreTest(false); SS.stepInvalidate('file'); }
+});

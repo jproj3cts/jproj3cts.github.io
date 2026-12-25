@@ -15,20 +15,15 @@ How to keep it:
 
 ## In progress
 
-- **QA campaign on JEKcad** (owner, 24 Dec 2026). Branch `claude/qa-jekcad`; reset point `pre-qa-jekcad` (never push to it, merge
-  into it or delete it). Simulated users, as in JEKray's campaigns; plan, targets and what waits for the owner in
-  `jek/tools/jekcad/test/usersim/SYLLABUS.md`, the ledger `CAD-BUGS.md` beside it. JEKcad only.
-  Decided by the owner, 24 Dec 2026: its fixes may add optional fields to the .jekcad format, so long as files saved before open
-  exactly as they did (the worst drawing and chamfered-face faults cannot be mended without).
-  State, 25 Dec 2026: 108 visits. 164 of the first 203 reports fixed, then the 18 decisions the owner approved (all but 5: the view
-  goes on turning freely), then 38 of the 41 found by the repeat visits; two of those wait for the owner. JEKcad is 0.13.0 on the
-  branch, main merged in. What is left, open decisions and known gaps are in `REPORT.md` there. Next: a pull request, on the owner's word.
 - **The reel bug ledger, in batches** (owner, 23 Dec 2026). The first batch is on main (fc13a9d3). Second, branch
   `claude/reel-bugs-2`: RB-76 done; then the rest of the 3D drawing (RB-41/74, 73, 65, 44/60, 57, 64). After it RB-38, 40, 50
   and 70, each with a plan agreed first. The statuses are on `claude/reel-bug-ledger`.
 
 ## Decided, not started
 
+- **JEKcad, left from its QA campaign** (landed 25 Dec 2026 as 0.13.0; reset point `pre-qa-jekcad`, never push to it). Waiting for the
+  owner's answer: tie an outline's closing edge that is almost upright or level (CB-228), and keep the level tie when a slot's length is
+  typed (CB-227); both recommended. The faults left in shared code and the known gaps are in `jek/tools/jekcad/test/usersim/REPORT.md`.
 - **Vapour cell: rate equations over every Zeeman sublevel** (owner, 22 Dec 2026; pinned, not needed now). Replaces each
   hyperfine line saturating on its own (`cellPlan` / `evalPlan` in `core/nlc.js`) for a cell with no field: populations
   of every m sublevel of the ground and excited levels, Clebsch-Gordan strengths, decay by the branching ratios, and

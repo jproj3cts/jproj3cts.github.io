@@ -13,6 +13,7 @@ const { hooks } = await import('../../src/core/hooks.js');
 const { TW, traceLater, traceReply } = await import('../../src/page/workers.js');
 const { activityNow } = await import('../../src/ui/sweeps.js');
 const SC = await import('../../src/engines/scatter.js');
+const CV = await import('../../src/engines/scatter-cavity.js');
 const SS = await import('../../src/engines/sweep-store.js');
 const { playing } = await import('../../src/ui/sweeps.js');
 const { workerMain } = await import('../../src/worker/main.js');
@@ -66,9 +67,13 @@ test('an answer for a place passed leaves the ask for the next as it is: traced 
   assert.equal(activityNow(), null);
 });
 
-/* A playing step traced by the worker had its particles' scattered light from the answers on show, the step before's, though
+/* (The particles' own cavities, an experimental setting, off: it is in an answer's key, and the worker, not told of it, knew none
+   of the answers sent.)
+   A playing step traced by the worker had its particles' scattered light from the answers on show, the step before's, though
    the step's own were solved and kept: it was drawn with the wrong light, and its trace, not the page's own, not kept. */
-test('a sweep’s step traced by the worker has the particles’ answers solved for that step', async () => {
+for (const cavx of [true, false]) test('a sweep’s step traced by the worker has the particles’ answers solved for that step' + (cavx ? '' : ', the cavity setting off'), async () => {
+  const was = hooks.cavExperimental, mode = SC.scatModeNow();
+  hooks.cavExperimental = () => cavx;
   await openBench({ format: 'jekray', version: 1, light: { rays: true, envelope: false, field: true }, elements: [
     ...[['S', 3], ['R', -3]].map(([id, y]) => ({ type: 'source', id, name: id, x: -60, y, wavelength: 1064, power: 100, rays: 7, width: 2, gauss: true, w0: 0.4 })),
     { type: 'lens', id: 'L', name: 'L', x: -20, y: 0, f: 30, length: 20, sweeps: { y: { min: 0, max: 0.2, freq: 0.5, phase: 0, wave: 'ramp', steps: 2 } } },
@@ -90,11 +95,12 @@ test('a sweep’s step traced by the worker has the particles’ answers solved 
     L.y = at[1];
     assert.equal(traceLater(), true);
     assert.deepEqual(sent[0].args.scat.map(q => q.slice(0, 2)), keys[1]);
-    // (a worker has none but those it is sent)
+    // (a worker has none but those it is sent, and of the settings only what it is told)
+    hooks.cavExperimental = was; SC.setScatMode('off');
     SC.scatKept.clear(); SC.scatCache.clear();
     const m = await new Promise(r => { got = r; self.onmessage({ data: sent.shift() }); });
     assert.deepEqual(Object.values(m.out.T.scat.parts).map(p => p.state), ['ok', 'ok']);
-  } finally { playing.clear(); SS.stepInvalidate('file'); }
+  } finally { hooks.cavExperimental = was; CV.setCavExperimental(null); SC.setScatMode(mode); playing.clear(); SS.stepInvalidate('file'); }
 });
 
 /* The page took up the worker's trace of a playing step and did not keep it, as it keeps its own: that step was traced

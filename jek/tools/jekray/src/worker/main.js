@@ -80,6 +80,7 @@ export function workerMain() {
     hooks.jobSaid = at => { const t = performance.now(); if (t - toldAt < 200) return; toldAt = t; self.postMessage({ id, prog: { job: at } }); };
     // (a trace for a page whose particles' scattered light is held: held here too; kind 'steptrace' holds its own)
     const heldWas = hooks.scatHeld;
+    if (args && 'cavx' in args) setCavExperimental(args.cavx);
     if (kind === 'trace' && args && args.held) hooks.scatHeld = () => true;
     try {
       // the page's particles solved in a cavity: what the field runs take the cavity's light by (engines/scatter-cavity.js)

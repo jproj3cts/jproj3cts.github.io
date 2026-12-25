@@ -23,6 +23,7 @@ import { workerShim } from '../../../shared/worker/shim.js';
 import { STUDY } from '../core/study.js';
 import { hooks } from '../core/hooks.js';
 import { stepCav } from '../engines/sweep-store.js';
+import { cavExperimental } from '../engines/scatter-cavity.js';
 
 /* ==========================================================================
    The field worker
@@ -297,7 +298,8 @@ function twPump() {
   // (the bench as it is sent, for its trace to be taken up as it stood: traceBehind)
   TW.busy = { id: ++TW.n, generation: loadGen, was: TW.want.was, t0: TW.want.t0, proj: TW.want.proj, held: TW.want.held, key: TW.want.key };
   // (held: traced with its particles' scattered light held, as the page has it while a sweep's is being solved)
-  const args = { key: TW.want.key, figs: figIds(), held: TW.want.held };
+  // (cavx: the experimental setting an answer's key has in it: without it the worker knows none of those it is sent)
+  const args = { key: TW.want.key, figs: figIds(), held: TW.want.held, cavx: cavExperimental() };
   if (TW.want.any || !TW.want.full) {
     // the particles' answers the page has and the worker has not had yet (it keeps them from one job to the next)
     args.scat = traceAnswers().filter(([id, k]) => TW.sentScat.get(id) !== k);

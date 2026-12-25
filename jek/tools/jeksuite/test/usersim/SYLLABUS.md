@@ -1,6 +1,8 @@
 # JEKsuite test syllabus: files and saving
 
-Draft, 25 Dec 2026, for the owner to change. **Nothing here runs until the owner says so.**
+Agreed with the owner, 25 Dec 2026. **All visits come first; nothing is fixed until they are done.** Reset point
+`pre-qa-jeksuite` (never push to it, merge into it or delete it); work on `claude/qa-jeksuite`; nothing goes to `main` without the
+owner's word each time. The owner's old laptop is not used.
 
 Three questions, in this order. Does anyone lose work, or get told it is saved when it is not? Could an ordinary person work out
 where their file went? Does it run without freezes? 62 visits and about 10 repeats after fixes. The simulated users work
@@ -34,6 +36,7 @@ After every visit in C to I the lead's script compares what is in the local data
 A click answered in 0.2 s; no freeze over 0.5 s; 300 files listed within 1 s of the API's answer; anything over 1 s shows progress.
 
 ## Rules
+- Saving faults found inside any app are fixed; other faults there are only logged. JEKrf and JEKion get one saving visit each.
 - One agent finds, a different one reproduces, another fixes. Each fix has a test that fails without it.
 - **Waits for the owner**: layout; what is free, needs an account or is Pro; file formats; the API's limits; any migration; any
   large change in `shared/`. A fix in `jek-api/` is marked as needing the owner's deploy, and the pages must work without it.

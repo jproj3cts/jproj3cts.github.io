@@ -65,7 +65,7 @@ p.stdout.on('data', d => {
 });
 await new Promise(r => p.on('close', r)); log.end();
 const lines = f => { const g = join(out, 'sealed', f); return existsSync(g) ? readFileSync(g, 'utf8').trim().split('\n').filter(Boolean).map(l => JSON.parse(l)) : []; };
-const all = lines('notes.jsonl'), ticks = all.filter(n => n.tick), notes = all.filter(n => !n.tick), page = lines('page.jsonl').filter(x => !/^(film starts|end|refused)$/.test(x.kind) && !/:8787\//.test(x.url || '')), acts = lines('actions.jsonl'), acct = existsSync(join(out, 'account.json')) ? JSON.parse(readFileSync(join(out, 'account.json'), 'utf8')) : null;
+const all = lines('notes.jsonl'), ticks = all.filter(n => n.tick), notes = all.filter(n => !n.tick), page = lines('page.jsonl').filter(x => !/^(film starts|end|refused)$/.test(x.kind) && !/:8787\//.test(x.url || '') && !/GL Driver Message/.test(x.text || '')), acts = lines('actions.jsonl'), acct = existsSync(join(out, 'account.json')) ? JSON.parse(readFileSync(join(out, 'account.json'), 'utf8')) : null;
 const dl = join(out, 'sealed', 'home', 'Downloads'), down = existsSync(dl) ? readdirSync(dl) : [];
 const after = me && await cloudOf(token), cloud = me ? cloudDiff(before, after) : []; if (me) writeFileSync(join(out, 'sealed', 'cloud.json'), JSON.stringify({ before, after }, null, 1));
 const asked = lines('api.jsonl'), bad = asked.filter(x => typeof x.status !== 'number' || x.status >= 400);

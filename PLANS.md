@@ -67,6 +67,10 @@ merge into it or delete it. Next: real users on the same tasks, then perhaps a s
 
 ## Known problems
 
+- The browser check "View › Zoom to selection in 3D moves the 3D camera, not the 2D view behind it" failed once on GitHub
+  (25 Dec 2026, `6004b1e8`, 1 of 2), having passed on the same commit half an hour before. Not reproduced in 12 repeats on a
+  loaded machine, nor with drawing held back 250 ms; the log does not say which half failed. The 2D view moves in the same
+  steps with and without that commit's change to `resize`, so it is not that.
 - A script that puts another bench in place of the one on the page leaves the old bench's name in the box at the top (`adoptBench`, `ui/tabs.js`), until an Undo and Redo.
 - A bench with cubes traces more slowly in Gaussian beams since the light is shared between faces (US-305): split-laser about 14 to 46 ms a trace, whole-experiment 14 to 56 ms. A mask behind another cut takes 25 to 40 ms (`litShare`'s lattice, `engines/beam-cut.js`).
 - An unpolarised pulse's s and p halves are added as fields (`engines/pulse.js`, from reading, not tested): a crystal and then a polariser may show interference that is not there.

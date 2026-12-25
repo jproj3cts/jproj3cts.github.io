@@ -20710,7 +20710,7 @@ const TESTS = [
       J.load({ format: 'jekray', version: 1, light: { rays: false, envelope: true, field: false }, elements: [{ type: 'source', id: 'S', name: 'S', x: -60, y: 0, gauss: true, w0: 1 }, pol('P1', -40, 0), pol('P2', -20, 45), pol('P3', 0, 90, { sweeps: { axis: { min: 0, max: 180, freq: 0.5, phase: 0, wave: 'sine' } } }), { type: 'screen', id: 'C', name: 'Cam', x: 50, y: 0, angle: 180, length: 25 }] });
       J.select('P3'); await wait(100); J.select(null);
       $('btnScan').click(); await wait(100);
-      $('scanMetric').value = 'power'; $('scanRun').click();
+      $('scanN').value = '41'; $('scanMetric').value = 'power'; $('scanRun').click();
       for (let i = 0; i < 400 && !/steps of/.test(said()); i++) await wait(20);
       const fresh = /^\d+ steps/.test(said()) && !old(), csv = $('scanPlot')._csv.cols[0] === 'P3_Transmission_axis_from_p_deg' && $('scanPlot')._pick($('scanPlot')._area.l + 5).includes(' at Transmission axis from p 0\u00b0 ');
       J.setParam('P3', 'axis', 30); await wait(200); const moved = !old();
@@ -23514,10 +23514,13 @@ const TESTS = [
       await dup(); const copy = J.sel()[0]; out.push(copy !== 'Lens' && J.sel().length === 1);
       J.undo(); out.push(names() === 'Lens');
       J.redo(); out.push(names() === copy);
+      // (and after many steps taken and undone, whose own were being cleared away as it was undone: 14 times over)
+      let lost = 0; for (let i = 0; i < 14; i++) { J.undo(); J.select('Lens'); benchKey('ArrowUp'); await wait(5); J.select('Lens'); await dup(); J.undo(); if (names() !== 'Lens') lost++; J.redo(); if (J.sel().length !== 1 || names() === 'Lens') lost++; }
+      out.push(lost === 0);
       J.undo(); J.select('Mirror'); [...D.querySelectorAll('#panel button')].find(b => b.textContent === 'Delete').click(); await wait(60);
       J.undo(); out.push(names() === 'Mirror');
       benchKey('ArrowUp'); await wait(60); J.select('Lens'); J.undo(); out.push(names() === 'Lens');
-      if (!out.every(Boolean)) console.log('undo selects', JSON.stringify([out, copy, names()]));
+      if (!out.every(Boolean)) console.warn('undo selects', JSON.stringify([out, copy, names(), lost]));
       return out.every(Boolean) ? 1 : 0;
     },
   },

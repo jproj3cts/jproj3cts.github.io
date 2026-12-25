@@ -333,9 +333,9 @@ function tabOfStep(beforeStr) {
    takes them away selects it again. Undo of a paste is back on the originals, Redo on the copies, a part deleted comes back
    selected */
 const picked = new Map();                // a step -> the ids
-function keepPicked(step) {
+function keepPicked(step, back) {           // (back: the step being gone back to, off both lists by now and still to be read)
   picked.delete(step); picked.set(step, [selectedId, ...extraSel].filter(Boolean));
-  if (picked.size > history.length + future.length + 10) { const kept = new Set([...history, ...future]); for (const k of picked.keys()) if (!kept.has(k) && k !== step) picked.delete(k); }
+  if (picked.size > history.length + future.length + 10) { const kept = new Set([...history, ...future]); for (const k of picked.keys()) if (!kept.has(k) && k !== step && k !== back) picked.delete(k); }
 }
 function pickAgain(before, step) {
   const ids = s => JSON.parse(s).e.map(e => e.id).sort().join(), list = (picked.get(step) || []).map(getEl).filter(e => e && onTab(e));
@@ -381,7 +381,7 @@ export function undo() {
   if (!history.length) return;
   const what = undoWords(), step = history.pop();
   const before = snapshot(isWhole(step));        // (what the sweeps move, as it was before them)
-  future.push(before); keepPicked(before);
+  future.push(before); keepPicked(before, step);
   goBack(step);
   showStep(before, step, 'Undone', what);
   changed(true);
@@ -391,7 +391,7 @@ export function redo() {
   if (!future.length) return;
   const what = redoWords(), step = future.pop();
   const before = snapshot(isWhole(step));
-  history.push(before); keepPicked(before);
+  history.push(before); keepPicked(before, step);
   goBack(step);
   showStep(before, step, 'Redone', what);
   changed(true);

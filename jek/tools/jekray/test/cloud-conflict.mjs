@@ -15,7 +15,7 @@
     12  asked and not answered: nothing is saved over the newer one, however long it waits, and after a reload too
     13  two tabs on one bench: a save in one is shown in the other; changes in both are asked about, never written over
     14  renamed elsewhere: the next save sends no old name, and the page shows the new one; a name typed here is sent
-    15  Undo past a cloud bench opened: the bench that comes back is never saved over it, and Redo links it again
+    15  Undo stops at a cloud bench opened, which stays linked with nothing saved over it; the bench before is in Earlier versions
     16  two tabs signed out: each one's bench is in Earlier versions when the other has the autosave
     17  closed or reloaded: the bench as it stood is in Earlier versions, and so is the one before a change after a pause
     18  someone else holds the lease: nothing saved, the edit kept; taken over, theirs is kept first
@@ -297,18 +297,16 @@ await scene('14 a name given elsewhere', async ({ p, S, head, reload, edit, save
   const again = await p.inputValue('#projName'), hist = await p.evaluate(() => { let at = ''; window.open = u => { at = u; return null; }; document.getElementById('btnCloudHist').click(); return at; });
   return [kept === 'Given in JEKsuite' && shown === kept && typed === 'Typed here' && again === 'Again there' && hist === '/jek/tools/jeksuite.html#history=b1', JSON.stringify({ kept, shown, now: typed, again, hist })];
 });
-await scene('15 Undo past a cloud bench opened', async ({ p, S, head, errs }) => {
+await scene('15 Undo stops at a cloud bench opened', async ({ p, S, head, errs }) => {
   await another(p); await p.waitForTimeout(500);
   await p.evaluate(() => { location.hash = '#cloud=b1'; });
   await p.waitForFunction(() => !!window.JEKray.byName('C') && !document.getElementById('benchOpening'), null, { timeout: 15000 }); await p.waitForTimeout(800);
   const was = head();
-  await p.evaluate(() => document.getElementById('btnUndo').click()); await p.waitForTimeout(500);
-  const back = await p.evaluate(() => ({ own: !!window.JEKray.byName('C3'), name: document.getElementById('projName').value, link: !!JSON.parse(localStorage.getItem('jek-raytracer-session-v1')).cloudLink }));
+  const off = await p.evaluate(() => { const u = document.getElementById('btnUndo'), off = u.disabled; u.click(); window.JEKray.undo(); return off; }); await p.waitForTimeout(500);
+  const st = await p.evaluate(() => ({ cloud: !!window.JEKray.byName('C') && !window.JEKray.byName('C3'), dot: !document.getElementById('saveDot').hidden, link: (JSON.parse(localStorage.getItem('jek-raytracer-session-v1')).cloudLink || {}).id }));
   await p.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); window.dispatchEvent(new Event('pagehide')); }); await p.waitForTimeout(800);
-  const over = S.versions.some((v, i) => i > was && /My own bench/.test(v));
-  await p.evaluate(() => document.getElementById('btnRedo').click()); await p.waitForTimeout(900);
-  const again = await p.evaluate(() => ({ c: !!window.JEKray.byName('C'), link: (JSON.parse(localStorage.getItem('jek-raytracer-session-v1')).cloudLink || {}).id }));
-  return [back.own && back.name === 'My own bench' && !back.link && !over && again.c && again.link === 'b1', JSON.stringify({ back, over, again })];
+  const over = S.versions.some((v, i) => i > was && /My own bench/.test(v)), kept = (await earlier(p)).some(e => e.name === 'My own bench');
+  return [off && st.cloud && !st.dot && st.link === 'b1' && !over && kept, JSON.stringify({ off, ...st, over, kept })];
 });
 await scene('16 two tabs signed out', async ({ p, ctx, S, errs }) => {
   S.signedOut = true; await p.evaluate(() => localStorage.clear()); await p.goto('about:blank');
@@ -515,7 +513,7 @@ await scene('33 tolerance trials stay out of local and cloud saves', async ({ p,
 });
 await scene('34 optimisation candidates stay out of saves and undo', async ({ p, S, head, edit }) => {
   // Run one evaluation, then hold just the search continuation. The real save timers keep running.
-  const before = await p.evaluate(() => {
+  const before = await p.evaluate(async () => {
     const J = window.JEKray, get = id => document.getElementById(id);
     const sw = (min, max) => ({ min, max, freq: 0.25, phase: 0, wave: 'sine' });
     J.set('C', { y: 1, sweeps: { x: sw(60, 100), y: sw(-2, 2) } });
@@ -532,12 +530,13 @@ await scene('34 optimisation candidates stay out of saves and undo', async ({ p,
         return timer(fn, ms, ...args);
       };
       get('optRun').click();
+      for (let i = 0; i < 250 && !next; i++) await new Promise(ok => timer(ok, 20));      // (its first slice comes once the press is painted)
       let t = performance.now();
       performance.now = () => (t += 100);
-      for (let i = 0; i < 20 && !/^Best merit so far/.test(get('optResult').textContent); i++) next();
+      for (let i = 0; i < 20 && !/^Best .*so far/.test(get('optResult').textContent); i++) next();
       window.resumeSearch = next;
     } finally { delete performance.now; window.setTimeout = timer; }
-    if (!/^Best merit so far/.test(get('optResult').textContent)) throw new Error('search did not yield');
+    if (!/^Best .*so far/.test(get('optResult').textContent)) throw new Error('search did not yield');
     return { steps, nominal };
   });
   const saveBoth = async name => {

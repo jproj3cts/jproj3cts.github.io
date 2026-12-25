@@ -107,6 +107,18 @@ test('a spectrometer’s readout; a bench with nothing to read gives no readouts
   assert.deepEqual(E2.data(['readouts']), []);
 });
 
+test('a fibre tip’s readouts: what arrives, the coupling efficiency and what goes in, as its panel has them; none in rays, which it cannot be read from', async () => {
+  const bench = light => ({ format: 'jekray', version: 1, light, elements: [{ type: 'source', id: 's', name: 'S', x: -20, y: 0, angle: 0, wavelength: 1550, power: 2, gauss: true, w0: 0.0052 },
+    { type: 'fibre', id: 'f', name: 'Tip', x: -19.99, y: 0.002, angle: 180, core: 8.2, na: 0.14 }] });
+  const B = await openBench(bench({ rays: false, envelope: true, field: false })), R = rowsOf(byName(B.data(['readouts']), 'readouts')), read = w => R.find(r => r.part === 'Tip' && r.reading === w);
+  assert.ok(Math.abs(read('Arriving').value - 2) < 0.05 && read('Arriving').unit === 'mW', JSON.stringify(R));
+  assert.ok(read('Coupling efficiency').unit === '%' && read('Coupling efficiency').value > 50 && read('Coupling efficiency').value < 100);
+  assert.ok(Math.abs(read('Into the fibre').value - read('Arriving').value * read('Coupling efficiency').value / 100) < 1e-3);
+  assert.equal(DX.dataCounts().readouts, 1);
+  const Q = await openBench(bench({ rays: true, envelope: false, field: false }));
+  assert.deepEqual([Q.data(['readouts']), DX.dataCounts().readouts], [[], 0]);
+});
+
 test('the bench’s studies are kept for the export as they are run: sensitivity, Monte Carlo and the optimiser', async () => {
   await openFile(DEMO('michelson'));
   DX.keepStudy('tolerance', { target: 'Output port', metric: 'RMS spot', nominal: 0.8, dist: 'uniform', samples: [0.7, 0.8, 0.9] });

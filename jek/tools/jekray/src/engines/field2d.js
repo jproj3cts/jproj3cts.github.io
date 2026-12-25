@@ -8,7 +8,7 @@ import { beamAxes, popScreen } from './phase-screen.js';
 import { zOf } from './trace.js';
 import { popClear } from './beam-tree.js';
 import { fieldWasm } from './field-wasm.js';
-import { fieldGpu, gpuCutsAsk, gpuDown, gpuPropagate, gpuScale, gpuSlopes, gpuStats, gpuSums, gpuSurface, gpuUp } from './field-gpu.js';
+import { fieldGpu, gpuAt, gpuCutsAsk, gpuDown, gpuPropagate, gpuScale, gpuSlopes, gpuStats, gpuSums, gpuSurface, gpuUp } from './field-gpu.js';
 
 /* ---------- The separable two-dimensional field ----------
    The Fresnel kernel is a product of an x part and a y part, so each axis keeps its own
@@ -107,8 +107,14 @@ function reverseLine(re, im) {
    and far: a far-field step's grid is as wide as the angles the samples carry and no wider, so
    the light an edge off to one side sends out at the steepest of them would land past its end. */
 const axisHeld = (st, t) => st.as > 0 && t > 0 && t <= st.as * (1 + 1e-12) && popInside(st.z, st.zR);
-/* Moving a line a distance t along the beam, steps chosen from its own pilot: { ops, st } */
+/* Moving a line a distance t along the beam, steps chosen from its own pilot: { ops, st } (st.sub, how finely the line
+   is to be read between its samples, goes with it: see SLIT_SUB) */
 function axisPlan(n, st, t, lam, k) {
+  const P = axisSteps(n, st, t, lam, k);
+  if (st.sub) P.st.sub = st.sub;
+  return P;
+}
+function axisSteps(n, st, t, lam, k) {
   const ops = [], z2 = st.z + t;
   const in1 = popInside(st.z, st.zR), in2 = popInside(z2, st.zR);
   if (in1 && in2) return { ops, st: axisASPlan(ops, n, st, t, lam) };
@@ -257,6 +263,178 @@ export function field2Line2(F, axis) {
     }
   }
   return out;
+}
+/* A slit's pattern on its samples. The finer the grid a slit is cut on, the wider the pattern comes out and the further
+   apart its samples: as few as four to a fringe behind a row of slits, up to eight times as far apart as a quarter of a
+   slit a sample gave. Nothing is lost by it, since the pattern comes from openings less than half as wide as their grid
+   and turns too slowly to do anything between its samples that they do not say; but a straight line from one to the next
+   is not it. So the field past a slit is read at SLIT_SUB samples to each along the axis the slit was cut on (sub, on
+   the axis), worked out from the spectrum they hold: never further apart than the coarser grid's, and thirty or more to
+   the finest fringe. */
+const SLIT_SUB = 8;
+/* A line of n samples at s samples to each, by its spectrum. The transform's end frequency goes half to each side. */
+export function lineBetween(re, im, s) {
+  const n = re.length, m = n * s, WK = fieldWasm(), a = Float64Array.from(re), b = Float64Array.from(im), p = new Float64Array(m), q = new Float64Array(m);
+  const turn = (x, y, sign) => { if (WK) WK.fft(x, y, sign, true); else cdft(x, y, sign); };
+  turn(a, b, -1);
+  const o = (m - n) / 2;
+  for (let i = 1; i < n; i++) { p[o + i] = a[i] / n; q[o + i] = b[i] / n; }
+  p[o] = p[o + n] = a[0] / (2 * n); q[o] = q[o + n] = b[0] / (2 * n);
+  turn(p, q, 1);
+  return [p, q];
+}
+/* A field whose samples are to be read between (sub on either axis, see SLIT_SUB), on samples as close as that: square,
+   about its own centre, out to X and Y from it and no further, on at most most samples a side (its own count, where that is
+   more), fewer to a sample until it is. Any other field as it is. Each new sample comes from the twelve about it along each
+   axis, by the polynomial through them, at a tenth of the spectrum's work: the same to a millionth of the brightest light,
+   but close behind the slit, where the light from its edges still fills the grid, to a few hundredths. lit: how far from the
+   middle the field's own plane goes on it (dark past that). */
+const BETWEEN = 6;
+// (a line with nothing on it over this is left dark: a thousandth of what a surface takes for dark, DARK_SAMPLE)
+function darkUnder(F) {
+  let m = 0;
+  for (const kc of fieldComps(F).flat()) { const A = F[kc]; for (let i = 0; i < A.length; i++) { const v = A[i] < 0 ? -A[i] : A[i]; if (v > m) m = v; } }
+  return 3e-10 * m;
+}
+const betweenWeights = s => Array.from({ length: s }, (_, q) => Float64Array.from({ length: 2 * BETWEEN }, (_, a) => {
+  const j = a + 1 - BETWEEN;
+  let l = 1;
+  for (let m = 1 - BETWEEN; m <= BETWEEN; m++) if (m !== j) l *= (q / s - m) / (j - m);
+  return l;
+}));
+export function field2Between(F, X, Y, most) {
+  const N = F.N, cx = F.ax.sub || 1, cy = F.ay.sub || 1, T = 2 * BETWEEN;
+  if (cx === 1 && cy === 1) return F;
+  // (samples from the middle to the edge of what is asked for, two to spare for reading between them)
+  const reach = (R, d) => Math.min(N / 2, Math.ceil(R / d) + 2);
+  const rx = reach(X, F.ax.d), ry = reach(Y, F.ay.d), top = Math.max(N, most || 0);
+  let sx = cx, sy = cy;
+  while (sx > 1 && 2 * rx * sx > top) sx /= 2;
+  while (sy > 1 && 2 * ry * sy > top) sy /= 2;
+  const s = Math.max(sx, sy), M = 2 * s * Math.ceil(Math.max(rx * sx, ry * sy) / s), nx = Math.min(N / 2, M / (2 * sx)), ny = Math.min(N / 2, M / (2 * sy)), hx = nx * sx, hy = ny * sy;
+  const out = Object.assign({}, F, { N: M, ax: Object.assign({}, F.ax, { d: F.ax.d / sx }), ay: Object.assign({}, F.ay, { d: F.ay.d / sy }), lit: [hx, hy] });
+  delete out.ax.sub; delete out.ay.sub;
+  const wx = betweenWeights(sx), wy = betweenWeights(sy), ro = M / 2 - hx, w = 2 * hx;
+  // (the rows wanted, and the six either side that the columns between them are filled in from)
+  const j0 = N / 2 - ny, pad = sy > 1 ? BETWEEN : 0, rows = 2 * ny + 2 * pad, line = new Float64Array(N + T);
+  const least = darkUnder(F);
+  let dark = null;
+  for (const kc of fieldComps(F).flat()) {
+    const A = F[kc];
+    if (!A.some(v => v !== 0)) { out[kc] = dark || (dark = new Float64Array(M * M)); continue; }     // (a polarisation with no light in it)
+    const B = out[kc] = new Float64Array(M * M);
+    const P = sy > 1 ? new Float64Array(rows * w) : B, at = sy > 1 ? j => j * w : j => (M / 2 - hy + j) * M + ro;
+    for (let j = 0; j < rows; j++) {
+      const r = j0 - pad + j, o = at(j);
+      if (r < 0 || r >= N) continue;
+      // (what is as good as nothing is nothing: numbers near the smallest there are take a hundred times as long to add)
+      let any = false;
+      for (let i = 0, e = r * N; i < N; i++, e++) { const v = A[e]; if (v > 1e-60 || v < -1e-60) { line[BETWEEN + i] = v; if (v > least || v < -least) any = true; } else line[BETWEEN + i] = 0; }
+      if (!any) continue;
+      for (let q = 0; q < sx; q++) {
+        const W = wx[q];
+        for (let i = 0, c = BETWEEN + N / 2 - nx; i < 2 * nx; i++, c++) {
+          let v = 0;
+          if (q) for (let k = 0, e = c + 1 - BETWEEN; k < T; k++) v += W[k] * line[e + k]; else v = line[c];
+          P[o + i * sx + q] = v;
+        }
+      }
+    }
+    if (sy > 1) for (let j = 0; j < 2 * hy; j++) {
+      const q = j % sy, W = wy[q], r = (j - q) / sy + pad, o = (M / 2 - hy + j) * M + ro;
+      if (!q) { B.set(P.subarray(r * w, r * w + w), o); continue; }
+      for (let k = 0; k < T; k++) { const e = r + 1 - BETWEEN + k, W1 = W[k]; if (e < rows) for (let i = 0, f = e * w; i < w; i++) B[o + i] += W1 * P[f + i]; }
+    }
+  }
+  return out;
+}
+/* A slit's pattern on samples dx and dy apart, about the same centre and as many: where a surface's own samples, brought back
+   to the light coming in, fall on it. The surface step then finds a sample of the field at every place it reads. Read there
+   by the curve through the four samples about each place, as it reads a field whose samples are close, half a per cent of
+   the light past a row of slits was lost: that from the outermost, which turns the most from one sample to the next. An
+   axis no slit was cut on is left as it is. */
+function field2At(F, dx, dy) {
+  const N = F.N, T = 2 * BETWEEN, H = N / 2, out = Object.assign({}, F, { ax: F.ax.sub ? Object.assign({}, F.ax, { d: dx }) : F.ax, ay: F.ay.sub ? Object.assign({}, F.ay, { d: dy }) : F.ay });
+  // (for each new sample: the first of the twelve and what each is worth; none where the surface step itself
+  // would read nothing, past the grid's last sample but one)
+  const places = d => {
+    const at = new Int32Array(N), w = new Float64Array(N * T);
+    for (let i = 0; i < N; i++) {
+      const u = H + (i - H) * d, f = Math.floor(u), t = u - f;
+      if (!(f >= 1 && f <= N - 3)) { at[i] = -N; continue; }
+      at[i] = f + 1 - BETWEEN;
+      for (let a = 0; a < T; a++) { let l = 1; for (let m = 0; m < T; m++) if (m !== a) l *= (t + BETWEEN - 1 - m) / (a - m); w[i * T + a] = l; }
+    }
+    return { at, w };
+  };
+  const X = F.ax.sub ? places(dx / F.ax.d) : null, Y = F.ay.sub ? places(dy / F.ay.d) : null, line = new Float64Array(N + 2 * T);
+  if (F.g) {
+    // (on the card: the same twelve and their weights)
+    const tab = P => { const t = new Float32Array(N * (T + 1)); for (let i = 0; i < N; i++) { t[i * (T + 1)] = P.at[i]; t.set(P.w.subarray(i * T, i * T + T), i * (T + 1) + 1); } return t; };
+    if (X) out.g = gpuAt(out.g, N, 0, tab(X));
+    if (Y) out.g = gpuAt(out.g, N, 1, tab(Y));
+    return out;
+  }
+  const least = darkUnder(F);
+  for (const kc of fieldComps(F).flat()) {
+    let A = F[kc];
+    if (!A.some(v => v !== 0)) continue;                       // (a polarisation with no light in it)
+    if (X) {
+      const B = new Float64Array(N * N), w = X.w;
+      for (let j = 0; j < N; j++) {
+        // (what is as good as nothing is nothing: see field2Between)
+        let any = false;
+        for (let i = 0, e = j * N; i < N; i++, e++) { const v = A[e]; if (v > 1e-60 || v < -1e-60) { line[T + i] = v; if (v > least || v < -least) any = true; } else line[T + i] = 0; }
+        if (!any) continue;
+        // (past an end of the grid comes the other end, as in the step that made the pattern)
+        for (let i = 0; i < T; i++) { line[i] = line[N + i]; line[N + T + i] = line[T + i]; }
+        for (let i = 0; i < N; i++) {
+          const a = X.at[i] + T;
+          if (a < 0) continue;
+          const e = i * T;
+          // (the twelve written out: a loop over them takes three times as long)
+          B[j * N + i] = w[e] * line[a] + w[e + 1] * line[a + 1] + w[e + 2] * line[a + 2] + w[e + 3] * line[a + 3] + w[e + 4] * line[a + 4] + w[e + 5] * line[a + 5]
+            + w[e + 6] * line[a + 6] + w[e + 7] * line[a + 7] + w[e + 8] * line[a + 8] + w[e + 9] * line[a + 9] + w[e + 10] * line[a + 10] + w[e + 11] * line[a + 11];
+        }
+      }
+      A = B;
+    }
+    if (Y) {
+      const B = new Float64Array(N * N);
+      for (let j = 0; j < N; j++) for (let q = 0; q < T; q++) {
+        const r = (Y.at[j] + q + N) % N, W = Y.w[j * T + q];
+        if (Y.at[j] === -N || W === 0) continue;
+        for (let i = 0, o = j * N, e = r * N; i < N; i++) B[o + i] += W * A[e + i];
+      }
+      A = B;
+    }
+    out[kc] = A;
+  }
+  return out;
+}
+/* A square piece of a field at twice its samples along both axes, n fine samples a side about (xc, yc), from the field's own
+   Fourier series: what is read between the samples there is then the light itself, though what reads it (a fibre's mode, on
+   a focus) is hardly wider than they are apart. Dark past the field's own edges. Read with interpL about (xc, yc). */
+export function field2Piece(F, xc, yc, n) {
+  const N = F.N, dx = F.ax.d / 2, dy = F.ay.d / 2, P = Object.assign({}, F, { N: n, ax: Object.assign({}, F.ax, { d: dx }), ay: Object.assign({}, F.ay, { d: dy }) });
+  // each fine sample's share of every sample along the axis: the series of N terms of a line that is 1 there and 0 at the rest
+  const shares = (c, d, D) => {
+    const W = new Float64Array(n * N);
+    for (let q = 0; q < n; q++) {
+      const at = (c + (q - n / 2) * d) / D + N / 2;
+      if (at < 0 || at > N - 1) continue;
+      for (let i = 0; i < N; i++) { const t = at - i; W[q * N + i] = Math.abs(t) < 1e-9 ? 1 : Math.sin(Math.PI * t) / (N * Math.tan(Math.PI * t / N)); }
+    }
+    return W;
+  };
+  const X = shares(xc, dx, F.ax.d), Y = shares(yc, dy, F.ay.d);
+  for (const k of fieldComps(F).flat()) {
+    const A = F[k], T = new Float64Array(n * N), O = new Float64Array(n * n);
+    for (let j = 0; j < N; j++) for (let q = 0; q < n; q++) { let v = 0; for (let i = 0; i < N; i++) v += X[q * N + i] * A[j * N + i]; T[q * N + j] = v; }
+    for (let r = 0; r < n; r++) for (let q = 0; q < n; q++) { let v = 0; for (let j = 0; j < N; j++) v += Y[r * N + j] * T[q * N + j]; O[r * n + q] = v; }
+    P[k] = O;
+  }
+  return P;
 }
 /* A scalar field made a vector: its profile times a Jones vector [sr, si, pr, pi] from the
    tracer, conjugated into the field's e^{-ikz} convention */
@@ -425,9 +603,9 @@ export function popLeg2(F0) {
     at: t => field2Propagate(F0, t),
     stats: t => popStats2(field2Propagate(F0, t)),
     cut(t) {
-      const c = this.cutC(t), I = new Float64Array(N);
-      for (let i = 0; i < N; i++) I[i] = c.re[i] ** 2 + c.im[i] ** 2 + (c.re2 ? c.re2[i] ** 2 + c.im2[i] ** 2 : 0);
-      return { x: c.x, I, sym: false, w: c.w, half: c.half };
+      const c = this.cutC(t), I = new Float64Array(c.x.length);
+      for (let i = 0; i < I.length; i++) I[i] = c.re[i] ** 2 + c.im[i] ** 2 + (c.re2 ? c.re2[i] ** 2 + c.im2[i] ** 2 : 0);
+      return { x: c.x, I, sym: false, w: c.w, half: c.half, between: c.between };
     },
     /* Cuts about to be asked for, their sums over the rows worked out together in the WebAssembly kernels: the field
        is gone over once for all of them, not once a cut. Each is handed to the cutC that asks for it, once. */
@@ -482,12 +660,14 @@ export function popLeg2(F0) {
         return [gr, gi, st];
       };
       if (base.g && !(pre && pre.g)) throw new Error('JEKray card: a cut not asked for ahead');
-      const [gr, gi, st] = line(base.re, base.im, pre && pre.g);
-      const x = new Float64Array(N);
-      for (let i = 0; i < N; i++) x[i] = (i - N / 2) * st.d;
+      let [gr, gi, st] = line(base.re, base.im, pre && pre.g);
+      // (read between its samples where a slit's pattern is on them: see SLIT_SUB)
+      const s = st.sub || 1, n = N * s, x = new Float64Array(n);
+      if (s > 1) [gr, gi] = lineBetween(gr, gi, s);
+      for (let i = 0; i < n; i++) x[i] = (i - n / 2) * st.d / s;
       const out = { x, re: gr, im: gi, sym: false, b: popInside(st.z, st.zR) ? 0 : -k / (2 * st.z),
-        w: popW(st.z, st.zR, lam), half: N / 2 * st.d, k };
-      if (base.re2 || base.g) { const [p2r, p2i] = line(base.re2, base.im2, pre && pre.g2); out.re2 = p2r; out.im2 = p2i; }
+        w: popW(st.z, st.zR, lam), half: N / 2 * st.d, k, between: s > 1 };
+      if (base.re2 || base.g) { let [p2r, p2i] = line(base.re2, base.im2, pre && pre.g2); if (s > 1) [p2r, p2i] = lineBetween(p2r, p2i, s); out.re2 = p2r; out.im2 = p2i; }
       return out;
     },
   };
@@ -632,16 +812,22 @@ const edgeRipple = t => { if (t <= -EDGE_J || t >= EDGE_J) return 0; const c = M
    to a fifth of both. Past FILL_FULL the light is too close to the edge of what the samples hold: against the same
    bench on 1024 points, the examples' fields from such a leg on are 3% to 6% out, those under it within about 1%. */
 export const FILL_FULL = 0.8;
-function fillHold(m) {
+/* Past a slit's edges (slit) the light always runs out to the end of its band, thinner as it goes: the samples carry the
+   edges as they are over the inner SLIT_BAND of it, and there the fringes are right to a ten-thousandth of the brightest.
+   What lies further out is where a finer grid would put less, so it is that light which is weighed: past two hundredths of
+   the whole, the field is as good as full. */
+const SLIT_BAND = 0.6;
+const fillHold = (m, slit) => slit ? FILL_FULL / SLIT_BAND * fillShare(m, 0.98) : fillShare(m, 0.999);
+function fillShare(m, part) {
   const n = m.length, c = n / 2;
   let tot = 0;
   for (let i = 0; i < n; i++) tot += m[i];
   if (!(tot > 0)) return 0;
   let acc = m[c], k = 0;
-  while (acc < 0.999 * tot && k < c - 1) { k++; acc += m[c - k] + (c + k < n ? m[c + k] : 0); }
+  while (acc < part * tot && k < c - 1) { k++; acc += m[c - k] + (c + k < n ? m[c + k] : 0); }
   return (2 * k + 1) / n;
 }
-export function field2Fill(F) {
+export function field2Fill(F, slit) {
   const N = F.N, mx = new Float64Array(N), my = new Float64Array(N), sx = new Float64Array(N), sy = new Float64Array(N), a = new Float64Array(N), b = new Float64Array(N);
   // (the band from 64 rows and 64 columns spread over the grid: the light's spectrum is no different on the rows between)
   const hop = Math.max(1, N >> 6);
@@ -662,10 +848,10 @@ export function field2Fill(F) {
       for (let j = 0; j < N; j++) sy[j] += a[j] * a[j] + b[j] * b[j];
     }
   }
-  return Math.max(fillHold(mx), fillHold(my), fillHold(sx), fillHold(sy));
+  return fillFrom([mx, my, sx, sy], slit);
 }
 /* the same figure from those four sums worked out elsewhere (on the card: gpuFillAsk) */
-export const fillFrom = ms => Math.max(...ms.map(fillHold));
+export const fillFrom = (ms, slit) => Math.max(...ms.map(m => fillHold(m, slit)));
 /* A sample this far under the brightest (in irradiance: a hundred-millionth of its amplitude) is dark: a surface does
    nothing to it. The fields come out within 2 parts in 100 000 of every sample worked. */
 const DARK_SAMPLE = 1e-16;
@@ -808,23 +994,32 @@ export function* popSurface2Gen(F, ev, gain, paraxial, tNext, pol) {
   // that slope and four times the rate, whichever asks for more.
   const mf2 = ev.mfit && traced ? ev.mfit : null;
   const maskG = (g, su, ku, c) => mf2 ? Math.max(g, 2 * Math.PI * su / c, (2 * Math.PI * su + 4 * ku) / (2 * c)) : g;
-  const gx = replay ? 0 : (maskG(slope(wix, true), mf2 && mf2.su, mf2 && mf2.ku, ev.cth) + (sl ? sl.gx : field2Slope(F, 'x'))) / aAx, gy = replay ? 0 : (maskG(slope(wiy, false), mf2 && mf2.sv, mf2 && mf2.kv, 1) + (sl ? sl.gy : field2Slope(F, 'y'))) / aAy;
+  const ownX = replay ? 0 : maskG(slope(wix, true), mf2 && mf2.su, mf2 && mf2.ku, ev.cth) / aAx, ownY = replay ? 0 : maskG(slope(wiy, false), mf2 && mf2.sv, mf2 && mf2.kv, 1) / aAy;
+  const gx = replay ? 0 : ownX + (sl ? sl.gx : field2Slope(F, 'x')) / aAx, gy = replay ? 0 : ownY + (sl ? sl.gy : field2Slope(F, 'y')) / aAy;
   let steep = 0;
-  const span = (w, g, hold) => {
+  // (said of the surface whose own slope is too steep for the grid, not of what the light brings: a clipped edge's
+  // fringes, met down to a hundred-millionth of the brightest light, are as steep as any grid, and hold none to speak of)
+  const span = (w, g, own, hold, sub) => {
     let L = G * w;
     if (g > 0) L = Math.min(L, N * Math.PI / (2 * g));
-    if (hold > L) L = hold;
-    if (L < 5 * w) { steep = 1; L = 5 * w; }
+    // (as wide as the light, short of where the slope the surface itself adds would outrun the samples; a slit's pattern,
+    // read between its samples, all of it)
+    const held = own > 0 && !sub ? Math.min(hold, N * Math.PI / (2 * own)) : hold;
+    if (held > L) L = held;
+    if (L < 5 * w) { if (own > 0 && N * Math.PI / (2 * own) < 5 * w) steep = 1; L = 5 * w; }
     return L;
   };
-  // A surface the light only passes (a gain sheet, a filter, the cut where a beam goes on past a part's rim), and a flat face,
-  // adds no slope of its own: the light's phase is sampled as finely as the grid it came on, so the new grid is never made
-  // narrower than the light (or that grid) for the sake of the faint fringes of an edge met before, which would lose
-  // the light off its sides
-  const SinH = !replay && (ev.mode === 'P' || ev.surf && ev.surf.onFace) ? statsIn() : null;
+  // The slope the light comes with is sampled as finely as the grid it came on, so the new grid is never made narrower than
+  // the light (or that grid) for the sake of the faint fringes of an edge met before, which would lose the light off its
+  // sides (the ring that goes past a lens, on its way through the next). Only what the surface adds of its own can ask for
+  // that, and not of a slit's pattern, whose light is all an edge's
+  const SinH = !replay ? statsIn() : null;
   const holdOf = (c, w, A, d) => SinH && SinH.power > 0 ? Math.min(N * d, 2.4 * (Math.abs(c) + 1.5 * w) * A) : 0;
-  const ax = { d: span(wxo, gx, holdOf(SinH && SinH.cx, SinH && SinH.wx, aAx, F.ax.d)) / N, z: qxo[0], zR: qxo[1] };
-  const ay = { d: span(wyo2, gy, holdOf(SinH && SinH.cy, SinH && SinH.wy, aAy, F.ay.d)) / N, z: qyo[0], zR: qyo[1] };
+  const ax = { d: span(wxo, gx, ownX, holdOf(SinH && SinH.cx, SinH && SinH.wx, aAx, F.ax.d), F.ax.sub) / N, z: qxo[0], zR: qxo[1] };
+  const ay = { d: span(wyo2, gy, ownY, holdOf(SinH && SinH.cy, SinH && SinH.wy, aAy, F.ay.d), F.ay.sub) / N, z: qyo[0], zR: qyo[1] };
+  // (and it is read between its samples past this surface too: a lens leaves as few of them to a fringe as the slit did)
+  if (F.ax.sub || Ai && F.ay.sub) ax.sub = SLIT_SUB;
+  if (F.ay.sub || Ai && F.ax.sub) ay.sub = SLIT_SUB;
   // An edge that cuts the beam sends out fringes: the first is sqrt(lam t) wide at the next
   // surface, t on, and the later ones finer. The guard band that keeps a clean beam well
   // sampled near and far leaves too few samples inside the beam for them, so here the
@@ -870,6 +1065,18 @@ export function* popSurface2Gen(F, ev, gain, paraxial, tNext, pol) {
       const spanX = M.slits ? 6 * (Math.abs(ev.ly - M.o) + (M.ext || M.a)) * ev.cth * aAx : 6 * Sin.wx * aAx + 2 * Math.abs(Sin.cx) * aAx, spanY = 6 * Sin.wy * aAy + 2 * Math.abs(Sin.cy) * aAy;
       ax.d = Math.min(ax.d, Math.max(feat * ev.cth * aAx / 4, spanX / N));
       if (M.shape === 'disc' || M.h > 0) ay.d = Math.min(ay.d, Math.max((M.h > 0 ? 2 * M.h : feat) * aAy / 4, spanY / N));
+      // Samples d apart carry a slit's light out to lambda t / 2d either side, and what goes further is folded back over
+      // the fringes: at a quarter of a slit that is inside its second dark fringe, and the seventh fringe of two slits
+      // read four times too bright on any count of points. So a slit has eight samples or more where a grid a
+      // quarter wider than its openings need has them to give, and up to 32 while it is half as wide again (which leaves
+      // the narrowest fringe they make the samples to be read between).
+      if (M.slits) {
+        const across = (f, s) => Math.max(f / 32, Math.min(1.5 * s, Math.max(f / 8, 1.25 * s)));
+        // (the finer the samples here, the further apart the pattern's: it is read between them)
+        const finer = (st, d) => { if (d < st.d) { st.d = d; st.sub = SLIT_SUB; } };
+        finer(ax, across(feat * ev.cth * aAx, spanX / N));
+        if (M.h > 0) finer(ay, across(2 * M.h * aAy, 6 * M.h * aAy / N));
+      }
     }
     if (feat * ev.cth * aAx < 3 * ax.d || (!M.slits || M.h > 0) && (M.slits ? 2 * M.h : feat) * aAy < 3 * ay.d) coarse = 1;
     // behind a disc, Poisson's spot at the next surface, 0.38 lambda t / a in radius: narrower
@@ -895,7 +1102,7 @@ export function* popSurface2Gen(F, ev, gain, paraxial, tNext, pol) {
   // a round trip of a cavity replays the first pass's grid, so every pass lands on one grid
   // and the round trip stays one linear operator
   const fixed = pol && pol.fixed;
-  if (fixed) { ax.d = fixed.axd; ay.d = fixed.ayd; }
+  if (fixed) { ax.d = fixed.axd; ay.d = fixed.ayd; ax.sub = fixed.subx; ay.sub = fixed.suby; }
   // An axis an edge cuts, whose samples as they now stand hold the edge's light to the next
   // surface and follow the near-field step's phase there (N d^2 >= lambda t): it goes there on
   // them (see axisHeld), if it starts in its pilot's near field
@@ -992,6 +1199,8 @@ export function* popSurface2Gen(F, ev, gain, paraxial, tNext, pol) {
   const unitPol = grad && coef.unit && ev.mode !== 'R' && !(ev.mode === 'T' && ev.surf && ev.surf.kind === 'refract' && n1 !== n2) && !(ev.surf && ev.surf.kind === 'grating') && eIn.sg === eOut.sg;
   // (the beam's own axis in, the same for every sample: taken out of the loop)
   const cInV = eIn && eIn.d ? eIn.d : [ev.dIn ? ev.dIn[0] : 0, ev.dIn ? ev.dIn[1] : 0, 0], cIn0 = cInV[0], cIn1 = cInV[1], cIn2 = cInV[2];
+  // (a slit's pattern is read at the new samples' own places by twelve of its own, not by the loop's four: see field2At)
+  if (!Ai && (F.ax.sub || F.ay.sub)) { statsIn(); F = field2At(F, ax.d / aAx, ay.d / aAy); }
   // The loop over samples, compiled (wasm/src/lib.rs surface_loop), for a polarised field at every surface the beam tree
   // carries it through (pol.compiled: a cavity's own passes, replayed or not, stay with the loop below, as does a
   // field turned a quarter and one that is not polarised). The same sums in the same order as the loop below. What only the page has is called back: a mask's formula, a coating's
@@ -1374,6 +1583,6 @@ export function* popSurface2Gen(F, ev, gain, paraxial, tNext, pol) {
   if (!replay && pF > 0 && pFe > MASK_EDGE_SHARE * pF) coarse = 1;
   if (card && kPend !== 1) gpuScale(out.g, N, kPend);
   if (wasCard && !card) return { field: gpuUp(out), clipped, steep, coarse, polErr, abcd, decision: null };
-  return { field: out, clipped, steep, coarse, polErr, abcd, decision: { axd: ax.d, ayd: ay.d, asx: asX, asy: asY, clipped, refit: refitted, nx: nxD, ny: nyD, areaScale, resScale } };
+  return { field: out, clipped, steep, coarse, polErr, abcd, decision: { axd: ax.d, ayd: ay.d, asx: asX, asy: asY, subx: ax.sub, suby: ay.sub, clipped, refit: refitted, nx: nxD, ny: nyD, areaScale, resScale } };
 }
 

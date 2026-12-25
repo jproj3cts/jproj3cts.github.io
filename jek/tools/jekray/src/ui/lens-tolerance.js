@@ -7,7 +7,7 @@ import { cloneP, optProblem } from '../engines/lens-opt.js';
 import { compensated, compsFor, mcStats, opValues, rssEstimate, tolOps, tolRun, yieldOf } from '../engines/lens-tol.js';
 import { helpLine, stopButton, throttle } from './panel.js';
 import { h } from '../../../shared/ui/dom.js';
-import { plotCsv, plotSaveRow } from './plots.js';
+import { plotCsv, plotSaveRow, whenLaid } from './plots.js';
 import { fmtSig } from '../core/format.js';
 import { designPro, proMark } from '../../../shared/ui/pro.js';
 import { track } from '../../../shared/io/usage.js';
@@ -75,7 +75,7 @@ function tolBatch(ctx) {
       if (M.trials.length >= M.target) { O.running = false; O.note = 'Done: ' + M.trials.length + ' builds.'; }
     }
     // while it runs, redrawn a few times a second (so its Stop button stays put), and at once when it ends
-    if (O.running) (O.live || (O.live = throttle(() => { if (TOL === O) ctx.redraw(); }, 200)))(); else ctx.redraw();
+    if (O.running) (O.live || (O.live = throttle(() => { if (TOL === O) (ctx.live || ctx.redraw)(); }, 200)))(); else ctx.redraw();
     if (O.running && !ctx.sync) setTimeout(() => tolBatch(ctx), 0);
   };
   if (ctx.sync || TEST_MODE || !hooks.fieldWorker()) take(tolRun(prob, run));
@@ -276,7 +276,7 @@ function histogram(parent, vals, k, u, nominal, p90) {
   const cv = h('canvas', { role: 'img', 'aria-label': 'The criterion over ' + vals.length + ' builds' });
   const wrap = h('div', { class: 'rt-lplot' }, cv);
   parent.append(wrap);
-  requestAnimationFrame(() => {
+  whenLaid(() => {
     const dpr = window.devicePixelRatio || 1, W = Math.max(220, wrap.clientWidth || 360), H = 200;
     cv.width = W * dpr; cv.height = H * dpr; cv.style.height = H + 'px';
     const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);

@@ -220,7 +220,7 @@ export function pdSignal(el) {
   const R = fibre ? pdResp(el) : rd.mw > 0 ? rd.mA / rd.mw : responsivity(el, benchNms()[0]), G = el.diode ? 1 : el.gain, B = el.bandwidth, Bn = Math.PI / 2 * B;
   const V = mw => mw * 1e-3 * R * G;
   for (const t of tones) { const Hm = 1 / Math.sqrt(1 + (t.f / B) ** 2); t.V = V(t.amp) * Hm; t.phV = t.ph - Math.atan(t.f / B); }
-  const out = { dc, Vdc: V(dc), tones, vmax: el.vmax, B, Bn, ...(rd && rd.refused ? { refused: rd.refused } : {}), ...(rd && rd.pending ? { pending: true } : {}) };
+  const out = { dc, Vdc: V(dc), tones, vmax: el.vmax, B, Bn, ...(rd && rd.refused ? { refused: rd.refused } : {}), ...((rd ? rd.pending : fibre && lastTrace.net && lastTrace.net.pending) ? { pending: true } : {}) };
   if (fibre && lastTrace.net) {
     // noise: shot noise on all the light, the gain resistor's Johnson noise, and where an
     // amplifier's ASE arrives, the signal beating with the ASE of its own polarisation and
@@ -253,7 +253,9 @@ export function pdSignal(el) {
       sigAse: cm * sum('sigAse'), aseAse: cm * sum('aseAse'), amp: amp ? ((el.ampNoise || 0) * 1e-12) ** 2 * Bn : 0 };
     const i2 = parts.shot + parts.thermal + parts.sigAse + parts.aseAse + parts.amp, ase = sum('ase');
     const Is = R * Math.abs(sides[0].Ps - (sides[1] ? sides[1].Ps : 0));
-    out.noise = { ase, parts, i2, V: Math.sqrt(i2) * G, snr: Is > 0 && i2 > 0 ? 10 * Math.log10(Is * Is / i2) : null };
+    // (sat: its output at its limit, where what comes out is the limit and has no signal to noise)
+    const sat = !el.diode && V(dc) > el.vmax;
+    out.noise = { ase, parts, i2, V: Math.sqrt(i2) * G, sat, snr: !sat && Is > 0 && i2 > 0 ? 10 * Math.log10(Is * Is / i2) : null };
   }
   if (el.demodF > 0) {
     const fd = el.demodF * 1e6, pd = el.demodPhase * deg;

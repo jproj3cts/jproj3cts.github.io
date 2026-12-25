@@ -7,12 +7,13 @@ import { cohGamma, cohModes, lagOf, splitRoot } from '../core/coherence.js';
 import { m2Of } from '../core/pulses.js';
 import { cavLine, isHigherMode, srcModes } from '../core/beams-hom.js';
 import { project } from '../state/project.js';
+import { tabsJoined } from '../state/tabs.js';
 import { allSources, beamOn, getEl, lightOf } from '../state/elements.js';
 import { popMaskRound } from '../core/mask.js';
 import { sinCosTo } from '../core/special.js';
 import { fieldWasm } from './field-wasm.js';
-import { fieldGpu, fieldGpuMaxN, gpuBegin, gpuCuts, gpuEnd, gpuFillAsk, gpuLaunch, gpuReads, gpuUp, gpuWaited } from './field-gpu.js';
-import { lastTrace, zOf } from './trace.js';
+import { fieldGpu, fieldGpuMaxN, gpuBegin, gpuCuts, gpuEnd, gpuFillAsk, gpuFree, gpuLaunch, gpuReads, gpuUp, gpuWaited } from './field-gpu.js';
+import { cosmeticMark, lastTrace, traceCount, traceIsBench, traceStoreHits, zOf } from './trace.js';
 import { popGaussian, popLeg, popStats, popSurface, popW } from './field.js';
 import { cavNone, cavDot, cavLS, cavLin, cavLoops, cavMiss, cavRunCache, cavSolved, cavSteady, cavWeights } from './cavity.js';
 import { FILL_FULL, cardPre, field2Fill, fillFrom, field2Vector, popGaussAxes, popGaussian2, popLeg2, popStats2, popSurface2Gen } from './field2d.js';
@@ -45,9 +46,25 @@ export function runSlim(R) {
   for (const sg of R.segs) if (sg.eng === '2d' && sg.F0 && !sg.F0.slim) { sg.F0 = fieldSlim(sg.F0); sg.leg = null; R.slim = true; }
   return R;
 }
-export const popState = { key: '', result: null, timer: null, job: null };
+export const popState = { key: '', result: null, timer: null, job: null, of: null };      // (of: what the result is of, ui/heavy.js popHeld)
 
-export const popSources = () => lightOf().field ? allSources().filter(beamOn) : [];
+/* The sources of the field on the tab on show: its own, and any whose beams reach it from another (over a link plane; a fibre
+   tip's light is a source of the tab the tip is on). One whose light stays on another tab is no part of it: a sweep there
+   would have it worked out again at every step, never finished, and a heavy source there held up every change here. */
+let popTab = { beams: null, tab: null, ids: null };
+function reachesTab(id) {
+  const beams = lastTrace && lastTrace.beams;
+  if (!beams) return false;
+  if (popTab.beams !== beams || popTab.tab !== project.tab) popTab = { beams, tab: project.tab, ids: new Set(beams.filter(b => b.bench === project.tab).map(b => b.src)) };
+  return popTab.ids.has(id);
+}
+export const popSources = () => lightOf().field ? allSources().filter(e => beamOn(e) && (e.bench === project.tab || reachesTab(e.id))) : [];
+/* those whose light could come to reach it as a sweep plays: of every tab joined to it (state/tabs.js) */
+export function popSourcesJoined() {
+  if (!lightOf().field) return [];
+  const on = tabsJoined();
+  return allSources().filter(e => beamOn(e) && on.has(e.bench));
+}
 /* The element a beam's surface belongs to, for the keys that say whether a field must be
    worked out again: the tracer's description of the surface leaves out what only the field
    sees (a mask's formula, a coating), so the element's own settings go in with it */
@@ -65,18 +82,26 @@ const evElementKey = ev => { const e = evElement(ev); if (!e || !(e.sweeps || e.
 const keySorted = (k, v) => { if (!v || typeof v !== 'object' || Array.isArray(v) || ArrayBuffer.isView(v)) return v; const o = {}; for (const q of Object.keys(v).sort()) o[q] = v[q]; return o; };
 // (what a run reads of a source, a beam or the bench belongs in here: test/node/field-keys.test.mjs changes each setting in
 // turn and looks for a field that moves while this stays)
-// asked for several times a frame: the beams part once per trace
-let popKeyMemo = { beams: null, cfg: '', key: '' };
+// asked for several times a frame, and of each of a sweep's steps again as it comes round: the beams part once per trace
+// (popKeyKept: by the beams, so kept while their trace is; for the parts named and written on as they were, cosmeticMark)
+let popKeyMemo = { beams: null, cfg: '', turn: -1, key: '' };
+const popKeyKept = new WeakMap();
 export function popKeyOf(beams, srcs, all = beams) {
+  if (!beams) return 'untraced';          // (a page drawn before its first trace is back from the worker: no light yet, and no field is this key's)
   const ids = new Set(srcs.map(e => e.id));
   const cfg = accuracyKey() + JSON.stringify(srcs.map(e => [e.id, e.popN, e.popModel, e.coh, e.lineshape, m2Of(e), splitRoot(e).id, lagOf(e), isHigherMode(e) ? [e.tem, e.hm, e.hn, e.lp, e.ll] : 0, e.gauss ? 0 : fanEdge(e)])) + JSON.stringify(project.cavityLock || {});
-  if (popKeyMemo.beams === beams && popKeyMemo.cfg === cfg) return popKeyMemo.key;
+  // (the last one asked for, until another trace is taken up: this one's, come round again, is read from what was kept)
+  const turn = traceCount + traceStoreHits;
+  if (popKeyMemo.beams === beams && popKeyMemo.cfg === cfg && popKeyMemo.turn === turn) return popKeyMemo.key;
+  const mark = cosmeticMark(), old = popKeyKept.get(beams), had = old && old.mark === mark ? old : { mark, by: new Map() };
+  if (had !== old) popKeyKept.set(beams, had);
+  if (had.by.has(cfg)) { popKeyMemo = { beams, cfg, turn, key: had.by.get(cfg) }; return popKeyMemo.key; }
   // (a beam's parent by its place among these beams, not the whole trace's (all, of which beams may be a part): the same
   // light keeps its key when other sources' beams come before it)
   const mine = beams.filter(b => ids.has(b.src)), at = new Map(mine.map((b, i) => [b, i]));
   const key = '[' + cfg + ',' + JSON.stringify(mine.map(b =>
     [b.parent >= 0 && all[b.parent] ? (at.has(all[b.parent]) ? at.get(all[b.parent]) : -2) : b.parent, b.x0, b.y0, b.dx, b.dy, b.len, b.qr, b.qi, b.n, b.nm, b.w, b.colour, b.ev, b.J, b.coh, evElementKey(b.ev), b.z0, b.uz, b.len3, b.d3, b.par, b.fo, !!b.fan, b.cutQ, b.gpl, b.ng]), keySorted) + ']';
-  popKeyMemo = { beams, cfg, key };
+  popKeyMemo = { beams, cfg, turn, key }; if (beams === lastTrace.beams && traceIsBench()) had.by.set(cfg, key);
   return key;
 }
 
@@ -178,6 +203,9 @@ export function popRoundEv(ev, nm) {
   return true;
 }
 export const POP_MAX_SEGS_2D = 60;
+let RUN_HOLD = 2 ** 30;                                      // bytes of 2D fields a run drawn for the bench holds at once (half of it on the card)
+/* (tests) the same set to n bytes; what it was */
+export function setRunHold(n) { const was = RUN_HOLD; RUN_HOLD = n; return was; }
 
 /* The field run, as a generator so the page can do it a slice at a time between frames */
 /* ---------- Steps kept between runs ----------
@@ -272,20 +300,46 @@ export function legAlong(leg, b) {
   return w;
 }
 export function popRun(beams, srcs, opts = {}) {
-  const g = popRunGen(beams, srcs, opts);
+  const at = {}, g = popRunGen(beams, srcs, Object.assign({}, opts, { at }));
   let r = g.next();
-  while (!r.done) r = g.next();
+  while (!r.done) { runTold.said(at); r = g.next(); }
+  runTold.done();
   return r.value;
 }
+/* How far a run is, for whoever waits on it (worker/main.js sends it to the page): asked at each segment worked out and
+   each group of them drawn. at: { done, of } the beam segments worked out and those to do (as many as the tree has that
+   are followed: a few may prove dark, and are not), then { drawn, draw } */
+export const runTold = { said: () => {}, done: () => {} };
+/* the share of a run done, its segments and then their drawing, each half of the work: what a bar shows */
+export const runShare = at => (at && at.of ? Math.min(1, at.done / at.of) * 0.5 + (at.draw ? 0.5 * at.drawn / at.draw : 0) : 0);
 /* The same with the 2D fields on the graphics card (field-gpu.js), where the run is one the card can take (see
    popRunGen): a promise. Its legs come back without their samples (slim), as a sweep's steps do. */
 export async function popRunCard(beams, srcs, opts = {}) {
-  const g = popRunGen(beams, srcs, Object.assign({}, opts, { card: true }));
+  const at = {}, g = popRunGen(beams, srcs, Object.assign({}, opts, { card: true, at }));
   try {
     let r = g.next();
-    while (!r.done) r = g.next(r.value && typeof r.value.then === 'function' ? await r.value : undefined);
+    while (!r.done) { runTold.said(at); r = g.next(r.value && typeof r.value.then === 'function' ? await r.value : undefined); }
+    runTold.done();
     return r.value;
   } finally { gpuEnd(); }
+}
+/* A run that can be given up on the way (the field worker's, for the bench: worker/main.js), on the card or not: stop, a
+   promise asked every few tens of milliseconds between two segments, says so; null where it was. The steps it had worked
+   out are kept (stepGet), so the run asked for in its place begins with them */
+const RUN_SLICE_MS = 40;
+export async function popRunStop(beams, srcs, opts, stop) {
+  const at = {}, g = popRunGen(beams, srcs, Object.assign({}, opts, { at }));
+  try {
+    let r = g.next(), t0 = performance.now();
+    while (!r.done) {
+      runTold.said(at);
+      const got = r.value && typeof r.value.then === 'function' ? await r.value : undefined;
+      if (performance.now() - t0 > RUN_SLICE_MS) { if (await stop()) { g.return(); return null; } t0 = performance.now(); }
+      r = g.next(got);
+    }
+    runTold.done();
+    return r.value;
+  } finally { if (opts.card) gpuEnd(); }
 }
 /* Generators run side by side, for the graphics card: each goes on until it waits for a read, the reads all of them
    asked for are made together (see readAsk in field-gpu.js) and each is handed its own; their values, in order */
@@ -304,6 +358,15 @@ function* together(gens) {
   }
   return val;
 }
+/* light just cut by a slit's edges, or a row of slits' (field2Fill weighs it its own way) */
+const slitCut = ev => !!(ev && ev.mask && ev.mask.slits);
+/* What a source's panel says of a run (popNote in ui/heavy.js): its notes, how long it took and how many segments each
+   source had. Kept with the 3D view's volume, whose run is the only one while the bench is not drawn */
+export const runSaid = R => { const n = new Map(); for (const sg of R.segs) if (sg.src) n.set(sg.src.id, (n.get(sg.src.id) || 0) + 1); return { notes: R.notes, ms: R.ms, segsOf: n }; };
+/* What a run left out where a source reached its cap: [source id, share of that source's light], the weakest branches (as
+   the tracer weighs them); null where nothing was. For a reader's run (opts.keep) the light that would have come to it,
+   which goes with the reading; for the bench's, the light followed no further from where it was left */
+export const runLeftOut = R => (R.notes.cut && R.notes.cut.size ? [...R.notes.cut].map(([id, v]) => [id, Math.min(1, v)]) : null);
 export function* popRunGen(beams, srcs, opts = {}) {
   let busy = 0, t0 = performance.now();
   const tRun = t0;
@@ -334,8 +397,25 @@ export function* popRunGen(beams, srcs, opts = {}) {
   const todo = (kids.get(-1) || []).flatMap(i => srcModes(bySrc.get(beams[i].src)).map((md, k) =>
     ({ i, F: null, root: beams[i].w || 1, repr: 1, mode: k, mn: md })).reverse());
   const lockOf = new Map();
-  const count = { round: 0, '2d': 0 };
-  let truncated = false;
+  // Each source has a cap of its own on its segments (each mode of its beam its own again: a beam of M^2 above 1 runs the
+  // same tree once per mode, as fieldCost counts it). cut: what a source's cap leaves out, source id -> how much of the
+  // source's light those branches carry, said on the bench and beside what is read of it (runLeftOut)
+  const count = {}, cut = notes.cut = new Map(), capOf = src => (engine.get(src) === '2d' ? POP_MAX_SEGS_2D : POP_MAX_SEGS);
+  const nBeams = new Map();
+  for (const b of beams) if (bySrc.has(b.src)) nBeams.set(b.src, (nBeams.get(b.src) || 0) + 1);
+  // (a reader's run, opts.keep: only what comes to it counts, best the strongest arrival at the end of a branch and all of them)
+  const comes = opts.keep ? new Map() : null;
+  const comesTo = i => {
+    let c = comes.get(i);
+    if (!c) {
+      const at = (kids.get(i) || []).filter(k => !repeats.has(k)).map(comesTo);
+      comes.set(i, c = at.length ? { best: Math.max(...at.map(q => q.best)), all: at.reduce((a, q) => a + q.all, 0) } : { best: beams[i].w, all: beams[i].w });
+    }
+    return c;
+  };
+  const leaveOut = job => { const b = beams[job.i]; cut.set(b.src, (cut.get(b.src) || 0) + Math.min(1, (comes ? comesTo(job.i).all : b.w) * (job.boost || 1) / rootW.get(b.src)) * (job.mn ? job.mn.w : 1)); };
+  const rootW = new Map();
+  for (const i of kids.get(-1) || []) rootW.set(beams[i].src, (rootW.get(beams[i].src) || 0) + (beams[i].w || 1));
   // Cavities: each loop's first pass carries its steady state; the tracer's unrolled
   // repeats of it (and all that branches from them) are already in that sum, so are skipped
   const loops = opts.noCavity ? [] : cavLoops(beams).filter(L => bySrc.has(beams[L.path[0]].src));
@@ -359,14 +439,25 @@ export function* popRunGen(beams, srcs, opts = {}) {
   // no cavity in it. A cavity's solve works on whole fields in arrays, and a screen's figures read them.
   const card = !!opts.card && !!opts.draw && !opts.paraxial && !opts.keep && !loops.length && !loads && !!fieldGpu();
   if (card) gpuBegin();
+  // the branches of beam i that are followed (below, where they are sent on): boost what a cavity builds up on the way
+  const polEl = c => { const e = beams[c].ev; return e && e.mode === 'P' && e.surf && e.surf.el && (JONES_TYPES.has(e.surf.el.type) || !!e.jm); };
+  const follows = (i, eng, root, boost) => (kids.get(i) || []).filter(c => entries.has(i) || beams[c].w * boost >= (eng === '2d' ? 1e-3 : 1e-4) * root * (beams[c].cutQ ?? 1) || (eng === '2d' && polEl(c)));
+  // how far the run is (opts.at, runTold): its segments counted ahead by the same rule, each source's to its cap
+  const at = Object.assign(opts.at || {}, { done: 0, of: 0, drawn: 0, draw: 0 });
+  { const n = new Map(), stack = todo.map(job => [job.i, beams[job.i].src + '|m' + job.mode, job.root]);
+    while (stack.length) {
+      const [i, k, root] = stack.pop(), src = beams[i].src;
+      if (repeats.has(i) || (n.get(k) || 0) >= capOf(src)) continue;
+      n.set(k, (n.get(k) || 0) + 1); at.of++;
+      for (const c of follows(i, engine.get(src), root, 1)) stack.push([c, k, root]);
+    } }
+  const capKey = job => beams[job.i].src + '|m' + (job.mode || 0);
   // One launch's or branch's segment and the surfaces after it; the branches it sends on go in sent
   const runJob = function* (job, sent) {
     if (repeats.has(job.i)) return;
     const b = beams[job.i], src = bySrc.get(b.src), eng = engine.get(b.src);
-    // the cap is each mode's: a beam of M^2 above 1 runs the same tree once per mode (as fieldCost counts it), so its
-    // modes past the first must not share the first's segments, or the weaker ones are dropped after a surface or two
-    const ck = eng + (job.mode ? '|m' + job.mode : '');
-    if ((count[ck] || 0) >= (eng === '2d' ? POP_MAX_SEGS_2D : POP_MAX_SEGS)) { truncated = true; return; }
+    const ck = capKey(job);
+    if ((count[ck] || 0) >= capOf(b.src)) { leaveOut(job); return; }
     count[ck] = (count[ck] || 0) + 1;
     const lam0 = b.nm * 1e-6, q = [b.qr, b.qi];
     let F0 = job.F;
@@ -418,9 +509,10 @@ export function* popRunGen(beams, srcs, opts = {}) {
         // phase's own change with frequency): as the laser would be raised by f, which (the
         // field going as e^{-ikz}) lowers delta
         const LoptF = L.path.slice(L.s, L.s + L.p).reduce((a, i) => a + (beams[i].ng || beams[i].n) * beams[i].len, 0);
-        const base = mode === 'lock' && res ? ((job.mode || b.fo) && lockOf.has(lk) ? lockOf.get(lk) : res.dLock) : 0;
+        const own = lk + '|' + L.path[0], had = lockOf.has(own) ? own : lk;      // (its own launch's, where that has been solved)
+        const base = mode === 'lock' && res ? ((job.mode || b.fo) && lockOf.has(had) ? lockOf.get(had) : res.dLock) : 0;
         const delta = base - (b.fo ? 2 * Math.PI * b.fo * LoptF / C_MM : 0);
-        if (!job.mode && !b.fo) lockOf.set(lk, delta);
+        if (!job.mode && !b.fo) { lockOf.set(lk, delta); lockOf.set(own, delta); }
         let X = F0, Xinc = null;
         if (res) {
           const y = cavLS(res.H, res.m, res.beta, [Math.cos(delta), Math.sin(delta)]);
@@ -484,16 +576,16 @@ export function* popRunGen(beams, srcs, opts = {}) {
     const sg = { i: job.i, b, src, eng, F0, leg, fk: job.fk || null, root: job.root, clipped: !!job.clipped, repr, boost: job.boost || 1, opens: job.opens || fanOpening(b, src), edged: fanned(b, src) || !!job.edged,
       mode: job.mode || 0, coh: b.coh + (job.mode ? '#m' + job.mode : '') + (job.tag || '') };
     segs.push(sg); sg.key = job.key;
+    at.done = segs.length; at.of = Math.max(at.of, at.done);
     busy += performance.now() - t0; yield; t0 = performance.now();
-    // weaker branches go first when the budget runs short: the stack is last in, first out
+    // the strongest is sent on last: the stack is last in, first out
     // Branches the tracer says carry nothing are dropped, except, on the 2D engine, after a
     // waveplate or polariser: the tracer's Jones vector speaks for the beam's centre only, and a
     // vector field can carry light off-centre that the centre lacks (a lens between crossed
     // polarisers leaks at its edges). Those are judged by their field instead, below.
     // (against what the stops and masks on its way let through, cutQ: behind a pinhole all the light there is may be
     // a thousandth of the launch, and it is what the bench is about)
-    const polEl = c => { const e = beams[c].ev; return e && e.mode === 'P' && e.surf && e.surf.el && (JONES_TYPES.has(e.surf.el.type) || !!e.jm); };
-    const ch = (kids.get(job.i) || []).filter(c => entries.has(job.i) || beams[c].w * (job.boost || 1) >= (eng === '2d' ? 1e-3 : 1e-4) * job.root * (beams[c].cutQ ?? 1) || (eng === '2d' && polEl(c)))
+    const ch = follows(job.i, eng, job.root, job.boost || 1)
       .sort((a, c) => beams[a].w - beams[c].w);
     if (!ch.length) return;
     const endKey = job.fk ? stepHash(job.fk + '|end|' + b.len + '|' + (b.len3 || '')) : null;
@@ -502,10 +594,10 @@ export function* popRunGen(beams, srcs, opts = {}) {
     // light that has spread to fill its grid by the leg's end (see field2Fill), put down to the part that sent it on
     if (eng === '2d' && !opts.paraxial && b.ev && b.ev.el && !notes.full.has(b.ev.el)) {
       // (on the card: worked out there, and read with the cuts at the run's end)
-      const el = b.ev.el;
-      if (Fend.g) gpuFillAsk(Fend.g, Fend.N, ms => { if (fillFrom(ms) > FILL_FULL) notes.full.add(el); });
+      const el = b.ev.el, slit = slitCut(b.ev);
+      if (Fend.g) gpuFillAsk(Fend.g, Fend.N, ms => { if (fillFrom(ms, slit) > FILL_FULL) notes.full.add(el); });
       else {
-        if (Fend.fill === undefined) Object.defineProperty(Fend, 'fill', { value: field2Fill(Fend), enumerable: false });
+        if (Fend.fill === undefined) Object.defineProperty(Fend, 'fill', { value: field2Fill(Fend, slit), enumerable: false });
         if (Fend.fill > FILL_FULL) notes.full.add(el);
       }
     }
@@ -524,8 +616,8 @@ export function* popRunGen(beams, srcs, opts = {}) {
         else out = popSurface(Fend, [Fend.z, Fend.zR], { A: ev.A, C: ev.C, D: ev.D, n2: ev.n2, a: popClear(cb.ev), gain, raw: cb.ev, paraxial: opts.paraxial, tNext: onFrom(c),
           disc: cb.ev && cb.ev.mask && cb.ev.mask.shape === 'disc' ? cb.ev.mask.a : cb.ev && cb.ev.surf && cb.ev.surf.ringIn > 0 ? cb.ev.surf.ringIn : null });
         if (eng === '2d' && cb.ev && !opts.paraxial) {
-          if (!out.field.g) out.fill = field2Fill(out.field);
-          else if (ev.el) { const o = out, el = ev.el; gpuFillAsk(o.field.g, o.field.N, ms => { o.fill = fillFrom(ms); if (o.fill > FILL_FULL) notes.full.add(el); }); }
+          if (!out.field.g) out.fill = field2Fill(out.field, slitCut(cb.ev));
+          else if (ev.el) { const o = out, el = ev.el; gpuFillAsk(o.field.g, o.field.N, ms => { o.fill = fillFrom(ms, slitCut(cb.ev)); if (o.fill > FILL_FULL) notes.full.add(el); }); }
         }
         if (outKey) stepSet(outKey, out, out.field);
       }
@@ -544,43 +636,84 @@ export function* popRunGen(beams, srcs, opts = {}) {
   };
   // On the card the tree's branches go on side by side, and whatever they ask to read is read together: each waits for
   // the card once a surface whatever the number of branches. Their segments are put back in the order the processor
-  // makes them (depth first, the strongest branch first). A tree that may outgrow the segments' cap goes one branch at
-  // a time, as on the processor, so that the same branches are left out.
-  const nEng = { round: 0, '2d': 0 };
-  for (const b of beams) if (bySrc.has(b.src)) nEng[engine.get(b.src)]++;
-  if (card && nEng['2d'] <= POP_MAX_SEGS_2D && nEng.round <= POP_MAX_SEGS) {
-    const running = [], go = job => { const sent = []; running.push({ g: runJob(job, sent), job, sent, val: undefined, wait: null }); };
-    todo.splice(0).reverse().forEach((job, r) => { job.key = [r]; go(job); });
-    while (running.length) {
-      const parked = [];
-      for (let k = 0; k < running.length; k++) {
-        const R = running[k];
-        let r = R.g.next(R.val);
-        R.val = undefined;
-        while (!r.done && !(r.value && typeof r.value.then === 'function')) r = R.g.next();
-        if (!r.done) { R.wait = r.value; parked.push(R); continue; }
-        running.splice(k--, 1);
-        // (the branch pushed last is the one the processor takes first)
-        R.sent.slice().reverse().forEach((c, n) => { c.key = R.job.key.concat(n); go(c); });
-      }
-      if (parked.length) { const got = yield Promise.all(parked.map(R => R.wait)); parked.forEach((R, n) => { R.val = got[n]; }); }
+  // makes them (depth first, the strongest branch first).
+  // A source whose tree may outgrow its cap goes one branch at a time, on the processor and on the card alike, the
+  // strongest there is next, so that what the cap leaves out is its weakest light: for a screen or a detector, the weakest
+  // that comes to it (by the branches' own strength the cap could be spent before any got there). (Its loops may send light on twice:
+  // a broad line's part that coheres with nothing.)
+  const looped = new Set(loops.map(L => beams[L.path[0]].src));
+  const mayCut = src => (nBeams.get(src) || 0) * (looped.has(src) ? 2 : 1) > capOf(src);
+  const byStrongest = function* (jobs) {
+    const w = job => (comes ? comesTo(job.i).best : beams[job.i].w) * (job.boost || 1), first = (a, b) => w(b) - w(a) || before(a.key, b.key);
+    const open = jobs.slice();
+    while (open.length) {
+      open.sort(first);
+      // (no more are kept waiting than the cap has room for: each holds a field)
+      for (const j of open.splice(Math.max(1, capOf(beams[jobs[0].i].src) - (count[capKey(jobs[0])] || 0)))) leaveOut(j);
+      const job = open.shift(), sent = [];
+      yield* runJob(job, sent);
+      sent.reverse().forEach((c, n) => { c.key = job.key.concat(n); if (!repeats.has(c.i)) open.push(c); });
     }
-    const before = (a, b) => { for (let k = 0; k < Math.min(a.length, b.length); k++) if (a[k] !== b[k]) return a[k] - b[k]; return a.length - b.length; };
-    segs.sort((a, b) => before(a.key, b.key));
-    // (the time is the run's so far, the waits for the card in it, as one branch at a time counts it)
-    busy = performance.now() - tRun; t0 = performance.now();
-  } else while (todo.length) {
-    const job = todo.pop(), sent = [];
-    yield* runJob(job, sent);
-    todo.push(...sent);
-  }
-  // a loop the run never came to: why, for its card (engines/cavity.js cavNone)
-  if (!opts.paraxial && !opts.keep) for (const L of loops) if (!notes.cavities.includes(L.canon)) cavNone.set(L.canon, { trace: lastTrace, why: truncated ? 'many' : 'faint' });
-  if (opts.draw) {
+  };
+  const before = (a, b) => { for (let k = 0; k < Math.min(a.length, b.length); k++) if (a[k] !== b[k]) return a[k] - b[k]; return a.length - b.length; };
+  todo.reverse().forEach((job, r) => { job.key = [r]; });
+  // Many sources' trees hold their fields at once, each as many as its cap: past RUN_HOLD they are worked out some sources at
+  // a time, each lot drawn and its fields let go before the next. Only where the drawing is all that is wanted of the run
+  // (opts.light, and on the card, whose buffers no one reads after)
+  const holds = src => (engine.get(src) === '2d' ? Math.min(nBeams.get(src) || 0, capOf(src)) * srcModes(bySrc.get(src)).length * 32 * popGridOf(bySrc.get(src), '2d') ** 2 : 0);
+  const lots = [];
+  { const at = new Map(); let lot = null, held = 0;
+    for (const job of todo) {
+      const src = beams[job.i].src;
+      // (light of one launch out of two fibre tips, two sources here, is drawn together where it meets: one lot)
+      const to = at.get(src) || at.get(beams[job.i].coh);
+      if (!to) { const h = holds(src); if (!lot || (opts.draw && (card || opts.light) && held + h > RUN_HOLD)) { lots.push(lot = []); held = 0; } held += h; }
+      at.set(src, to || lot); at.set(beams[job.i].coh, to || lot);
+      (to || lot).push(job);
+    } }
+  const runTrees = function* (roots) {
+    const small = roots.filter(job => !mayCut(beams[job.i].src)), big = new Map();
+    for (const job of roots) if (mayCut(beams[job.i].src)) { const k = capKey(job); if (!big.has(k)) big.set(k, []); big.get(k).push(job); }
+    if (card) {
+      const running = [], go = job => { const sent = []; running.push({ g: runJob(job, sent), job, sent, val: undefined, wait: null }); };
+      small.forEach(go);
+      while (running.length) {
+        const parked = [];
+        for (let k = 0; k < running.length; k++) {
+          const R = running[k];
+          let r = R.g.next(R.val);
+          R.val = undefined;
+          while (!r.done && !(r.value && typeof r.value.then === 'function')) r = R.g.next();
+          if (!r.done) { R.wait = r.value; parked.push(R); continue; }
+          running.splice(k--, 1);
+          // (the branch pushed last is the one the processor takes first)
+          R.sent.slice().reverse().forEach((c, n) => { c.key = R.job.key.concat(n); go(c); });
+        }
+        if (parked.length) { const got = yield Promise.all(parked.map(R => R.wait)); parked.forEach((R, n) => { R.val = got[n]; }); }
+      }
+      // (the time is the run's so far, the waits for the card in it, as one branch at a time counts it)
+      busy = performance.now() - tRun; t0 = performance.now();
+    } else {
+      const stack = small.reverse();
+      while (stack.length) {
+        const job = stack.pop(), sent = [];
+        yield* runJob(job, sent);
+        sent.forEach((c, n) => { c.key = job.key.concat(sent.length - 1 - n); });
+        stack.push(...sent);
+      }
+    }
+    for (const jobs of big.values()) yield* byStrongest(jobs);
+  };
+  const drawLot = function* (segs) {
     // branches that run together add as fields, so they are drawn as one
     const items = popGroups(segs);
+    at.draw += items.length;
     // (on the card: every group's cuts asked for, and read back together)
-    if (card) { for (const item of items) popSlicesAhead([item], opts.per); yield gpuCuts(); }
+    // (and, with them, the power of each beam that meets others: what a slice is drawn against, popGroupCut)
+    if (card) {
+      for (const item of items) popSlicesAhead([item], opts.per);
+      yield* together([...items.flatMap(g => (g.members.length > 1 ? g.members.filter(m => m.F0.g).map(m => cardPre(m.F0)) : [])), (function* () { yield gpuCuts(); })()]);
+    }
     for (const item of items) {
       // (slices kept from a run of the same light are drawn as they are: see popSliceCache)
       const sk = sliceKey(item, opts.per), kept = sk ? sliceGet(sk) : undefined;
@@ -590,16 +723,27 @@ export function* popRunGen(beams, srcs, opts = {}) {
         const D = item.lead.draw;
         if (sk && D) sliceSet(sk, { ts: D.ts.slice(), Ys: D.Ys.slice(), Yi: D.Yi.slice(), lin: D.lin.slice(), gs: D.gs.slice() });
       }
+      at.drawn++;
       busy += performance.now() - t0; yield; t0 = performance.now();
     }
-  }
-  busy += performance.now() - t0;
-  if (card) {
+  };
+  const slimLot = lot => { for (const sg of lot) if (sg.F0 && (sg.F0.g || sg.F0.re2)) { const o = fieldSlim(sg.F0); delete o.g; sg.F0 = o; sg.leg = null; } };
+  for (const lot of lots) {
+    const from = segs.length;
+    yield* runTrees(lot);
+    if (!opts.draw) continue;
+    const got = segs.slice(from).sort((a, b) => before(a.key, b.key));
+    yield* drawLot(got);
     // (the card's buffers are the run's alone: the legs are left without their samples, as a sweep's steps are)
-    for (const sg of segs) if (sg.F0 && sg.F0.g) { const o = fieldSlim(sg.F0); delete o.g; sg.F0 = o; sg.leg = null; }
-    return { segs, notes, truncated, ms: busy, slim: true, card: { reads: gpuReads(), waited: gpuWaited() } };
+    if (card || lots.length > 1) slimLot(got);
+    if (card && lots.length > 1) gpuFree();
   }
-  return { segs, notes, truncated, ms: busy };
+  segs.sort((a, b) => before(a.key, b.key));
+  // a loop the run never came to: why, for its card (engines/cavity.js cavNone)
+  if (!opts.paraxial && !opts.keep) for (const L of loops) if (!notes.cavities.includes(L.canon)) cavNone.set(L.canon, { trace: lastTrace, why: cut.has(beams[L.path[0]].src) ? 'many' : 'faint' });
+  busy += performance.now() - t0;
+  if (card) return { segs, notes, ms: busy, slim: true, card: { reads: gpuReads(), waited: gpuWaited() } };
+  return { segs, notes, ms: busy, ...(opts.draw && lots.length > 1 ? { slim: true } : {}) };
 }
 
 
@@ -760,8 +904,36 @@ export function popGroupAhead(item, ts) {
   }
 }
 /* The cut through a group at distance t along its lead: every member's field, in the
-   lead's frame, with its Jones vector, added. gain is the power the sum carries. */
+   lead's frame, with its Jones vector, added. gain is the power the sum carries, and top the irradiance its slice is
+   drawn against: the brightest of the light that carries real power (REAL_SHARE of the group's). A stray reflection
+   brought to a focus among a wide beam is far brighter there than the beam, with a thousandth of its light: drawn
+   against that, the whole beam went dark at the stray's focus. It is all still in the sum, its focus drawn as bright as
+   the slice goes. */
+const REAL_SHARE = 0.05;
+/* the power a segment's field carries as it starts, stops and rims on its way counted (the tracer's own figure is of the
+   beam's axis, and a ghost wider than its lens has lost most of that); on the card, from the sums read back with its cuts */
+const segPowers = new WeakMap();
+function segPower(sg) {
+  let p = segPowers.get(sg);
+  if (p === undefined) {
+    const F = sg.F0;
+    try { p = (F.g ? F.gpre.S : sg.eng === '2d' ? popStats2(F) : popStats(F)).power * segW(sg); } catch (err) { /* no samples left to add up */ }
+    segPowers.set(sg, p = p >= 0 ? p : popWJ(sg.b) * (sg.boost || 1));       // (a cavity's build-up is in the samples)
+  }
+  return p;
+}
 export function popGroupCut(item, t) {
+  const cuts = new Map(), C = groupCut(item, t, cuts), max = I => I.reduce((a, v) => (v > a ? v : a), 0);
+  const all = [...cuts.keys()], wAll = all.reduce((a, m) => a + segPower(m), 0), real = all.filter(m => segPower(m) >= REAL_SHARE * wAll);
+  C.top = max(C.I);
+  if (!real.length || real.length === all.length) return C;
+  const peak = m => { const c = cuts.get(m), v = !!c.re2; let p = 0; for (let i = 0; i < c.re.length; i++) p = Math.max(p, c.re[i] ** 2 + c.im[i] ** 2 + (v ? c.re2[i] ** 2 + c.im2[i] ** 2 : 0)); return v ? p : p * popWJ(m.b); };
+  const P = Math.max(...real.map(peak));
+  // (only where a weak one is bright enough to matter: its field adds, so a ten-thousandth of the irradiance is 2% of the peak)
+  if (all.some(m => !real.includes(m) && peak(m) > 1e-4 * P)) C.top = Math.min(C.top, max(groupCut({ lead: item.lead, members: real }, t, cuts).I) || Infinity);
+  return C;
+}
+function groupCut(item, t, cuts) {
   const L = item.lead.b, exLx = -L.dy, exLy = L.dx;
   const Px = L.x0 + L.dx * t, Py = L.y0 + L.dy * t;
   const parts = [];
@@ -770,7 +942,8 @@ export function popGroupCut(item, t) {
     const b = m.b, ox = Px - b.x0, oy = Py - b.y0;
     const tm = ox * b.dx + oy * b.dy;
     if (tm < -1e-9 || tm > b.len + 1e-9) continue;
-    const c = m.leg.cutC(clamp(tm, 0, b.len));
+    const c = cuts.get(m) || m.leg.cutC(clamp(tm, 0, b.len));
+    cuts.set(m, c);
     const x0 = -b.dy * ox + b.dx * oy, cx = exLx * -b.dy + exLy * b.dx, cz = exLx * b.dx + exLy * b.dy;
     const reach = Math.abs(x0) + Math.max(2.5 * c.w, 1.3 * popCutExtent(c));
     parts.push({ c, x0, cx, cz, reach, dz: b.dx * L.dx + b.dy * L.dy, J: popJ(b), par: b.par, wJ: popWJ(b) * (m.boost || 1), kn: c.k, L: (b.gpl || 0) + (b.ng || b.n) * tm + lagOf(m.src) });
@@ -788,7 +961,7 @@ export function popGroupCut(item, t) {
   // (popSlices). Yin at half of Yg is the even spacing itself.
   const wAll = parts.reduce((a, p) => a + p.wJ, 0);
   let Yin = 0.5 * Yg;
-  for (const p of parts) if (p.wJ >= 0.05 * wAll) Yin = Math.min(Yin, p.reach);
+  for (const p of parts) if (p.wJ >= REAL_SHARE * wAll) Yin = Math.min(Yin, p.reach);
   const even = Yin === 0.5 * Yg, dys = even ? null : new Float64Array(M);
   // a laser with a line of its own: the members add as its incoherent parts (cohModes)
   const cm = cohModes(item.lead.src, parts.map(p => p.L)), vs = cm ? parts.map(() => [0, 0, 0, 0]) : null;

@@ -1,6 +1,7 @@
 import { V } from '../../state/project.js';
 import { dsagFn, sagFn } from '../../core/geometry.js';
 import { elementSurfaces } from '../../core/stl.js';
+import { hooks } from '../../core/hooks.js';
 import { frame, toWorld } from '../../core/mask.js';
 import { lastTrace } from '../../engines/trace.js';
 import { ctx, getCss, pathLocal, selInk, surfPoints, sx, sy } from '../render.js';
@@ -45,7 +46,7 @@ function drawScreen(el, sel) {
     ctx.fillRect(sx(x1) - 1.5, sy(y1) - 1.5, 3, 3);
   }
   // the intensity profile, coherently summed, drawn behind the screen
-  const st = screenStats(el);
+  const st = hooks.figWaits(el) ? null : screenStats(el);
   if (st && st.profile && st.profile.max > 0) {
     const P = st.profile, k = 1 / V().scale;
     // as tall as the light is strong: a beam 40 dB down gets a sliver, not a full plot of its own

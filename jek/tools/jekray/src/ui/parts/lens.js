@@ -1,6 +1,6 @@
 import { orderRow } from '../../io/order.js';
 import { glassKey } from '../../core/glass.js';
-import { project } from '../../state/project.js';
+import { fmtWl } from '../../core/format.js';
 import { curvedFaces, faceTight, lensStacks, lensSurfaces, sagFn } from '../../core/geometry.js';
 import { elementSurfaces } from '../../core/stl.js';
 import { facesCross, frame, toLocal } from '../../core/mask.js';
@@ -8,6 +8,7 @@ import { ctx, drawMount, getCss, lightLayer, pathLocal, selInk, surfPoints } fro
 import { bindSync, fid, numInput, panel, param, paramCell, selectBox, selectField, setFid } from '../panel.js';
 import { h } from '../../../../shared/ui/dom.js';
 import { lastTrace, paraxial } from '../../engines/trace.js';
+import { partNm } from '../../engines/part-light.js';
 import { absorbRow, coatingRows, coatingSelect, mountSection, rfLensPatternSection } from '../panels.js';
 import { RF_MAT } from '../../core/rf.js';
 import { clipNote } from '../heavy.js';
@@ -27,6 +28,11 @@ import { deg } from '../../core/maths.js';
 
 /* Lens on the page: drawn on the bench, picked by the pointer, edited in its panel. What it is: parts/lens.js */
 
+/* faces that cross before the rim, the glass between them thinner than nothing: said in the panel and beside the designer's table; '' for none */
+export function crossSays(el) {
+  const x = facesCross(el, elementSurfaces(el));
+  return x ? 'Faces ' + (x[0] + 1) + ' and ' + (x[0] + 2) + ' cross before its rim (its edge would be ' + (+x[1].toPrecision(3)) + ' mm thick): make it thicker, or smaller across.' : '';
+}
 /* a stack's face across, [x, y] in the part's frame: sampled over its width, with a point either side of each member's edge */
 function stackPoints(st, n, reverse) {
   const ys = []; for (let i = 0; i <= n; i++) ys.push(st.semi * (2 * i / n - 1));
@@ -125,11 +131,11 @@ export function setLensFocal(el, f, nm) {
 /* whether its focal length can be set by scaling it: a curved face, or a diffractive phase (an axicon's cone and a graded
    rod's index have no focal length of this kind) */
 const lensScalable = el => !el.graded && el.surfaces.some(q => q.R !== null || (q.ph && q.ph.some(v => v)));
-// the wavelength a lens's focal length is given at: the bench's first source's
-const lensNm = () => { const s0 = project.elements.find(e => e.type === 'source'); return s0 ? s0.wavelength : 587.6; };
 function focalRow(el) {
-  const id = 'rtf' + (setFid(fid + 1)), nm = lensNm();
-  const inp = numInput(id, () => { const v = paraxial(el, nm).efl; return isFinite(v) ? +v.toPrecision(6) : ''; }, v => {
+  const id = 'rtf' + (setFid(fid + 1)), name = () => 'Focal length at ' + fmtWl(+nm.toFixed(2));
+  // (at the light that reaches it, as its Readout has it, and named so)
+  let nm = partNm(el);
+  const inp = numInput(id, () => { nm = partNm(el); const v = paraxial(el, nm).efl; return isFinite(v) ? +v.toPrecision(6) : ''; }, v => {
     const tight = curvedFaces(el).map(faceTight), keep = JSON.stringify(el.surfaces);
     const G0 = el.gaps.slice(), was = paraxial(el, nm).efl;
     if (!setLensFocal(el, v, nm)) return 'That focal length cannot be reached by scaling its faces';
@@ -141,8 +147,13 @@ function focalRow(el) {
       return 'That focal length needs faces too curved to reach the lens\u2019s edge';
     }
   }, { commit: true, placeholder: 'none', near: true });
-  return h('div', { class: 'rt-f wide', title: 'Its effective focal length at ' + nm + ' nm (the bench\u2019s first source). Type one to have it: every face\u2019s radius (with its aspheric and diffractive terms) is scaled together, so it keeps its form (a negative one turns convex faces concave); its thickness stays, unless its faces would cross once turned to converge.' },
-    h('label', { for: id }, 'Focal length (mm)'), inp);
+  const lab = h('label', { for: id }, name() + ' (mm)');
+  const row = h('div', { class: 'rt-f wide', title: 'Its effective focal length at the wavelength of the light that reaches it (none reaching it, the bench\u2019s first source\u2019s). Type one to have it: every face\u2019s radius (with its aspheric and diffractive terms) is scaled together, so it keeps its form (a negative one turns convex faces concave); its thickness stays, unless its faces would cross once turned to converge.' },
+    lab, inp);
+  // (moved into another laser's light: known once the bench is traced, when a box is not read again by itself)
+  let said = name();
+  bindSync(row, () => { if (partNm(el) !== nm && document.activeElement !== inp) inp.reread(); if (name() !== said) { lab.firstChild.data = lab.firstChild.data.replace(said, name()); said = name(); } });
+  return row;
 }
 /* which way the strongest light reaching a lens goes through it as traced: 1 by its first face, -1 by its last (the lens
    turned round), 0 when none reaches it. Read where the light first meets the lens, not from its own legs in the glass */
@@ -170,19 +181,25 @@ export function lightWay(el) {
 /* the lens to scale, in its own frame: each glass tinted, each face's outline (a coated face in
    its coating's colour, a mirror in silver), its radius beside it, its thickness and diameter dimensioned, and a warning
    where faces cross. A face clicked: its radius */
+const LENS_PLACE = new Set(['x', 'y', 'z', 'angle', 'name', 'bench', 'held']);      // where a lens stands is nothing of its drawing
 function lensDiagram(el, rIn) {
   const cv = h('canvas', { class: 'rt-lensdiag', role: 'img', 'aria-label': 'The lens drawn to scale' });
   const warn = h('p', { class: 'rt-lenswarn', hidden: '' });
   const box = h('div', { class: 'rt-lensbox' }, cv, warn);
-  let faces = [];
+  let faces = [], drawn = null;
   const draw = () => {
+    // (drawn again only where what it shows has changed: a lens dragged about the bench is the same lens)
+    const W = Math.max(200, box.clientWidth || 280), dpr = window.devicePixelRatio || 1, way = lightWay(el), ink = getCss('--jek-ink') || '#222', soft = getCss('--jek-ink-soft') || '#777';
+    const key = [W, dpr, way, ink, soft, JSON.stringify(el, (k, v) => (LENS_PLACE.has(k) ? undefined : v))].join('|');
+    if (key === drawn) return;
+    drawn = key;
     let ss;
     try { ss = elementSurfaces(el).filter(q => q.kind === 'refract' || q.kind === 'mirror' || q.stack !== undefined); } catch (err) { return; }
     // a face that draws no outline (nothing of it left between its hole and its rim) is left out
     const P = [];
     ss = ss.filter(q => { const pts = surfPoints(q, 64, false, null); if (!pts || pts.length < 2) return false; P.push(pts); return true; });
     if (!ss.length) return;
-    const W = Math.max(200, box.clientWidth || 280), Hh = 132, dpr = window.devicePixelRatio || 1;
+    const Hh = 132;
     cv.width = W * dpr; cv.height = Hh * dpr; cv.style.width = W + 'px'; cv.style.height = Hh + 'px';
     const g = cv.getContext('2d');
     if (!g) return;
@@ -191,10 +208,9 @@ function lensDiagram(el, rIn) {
     let x0 = Infinity, x1 = -Infinity;
     for (const pts of P) for (const [x] of pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); }
     // (the light's way through it: in from the side it comes from on the bench, and no arrow where none reaches the lens)
-    const way = lightWay(el), padL = 34, padR = way < 0 ? 46 : 34, padT = 12, padB = 26, sc = Math.min((W - padL - padR) / Math.max(1e-6, x1 - x0), (Hh - padT - padB) / (2 * a));
+    const padL = 34, padR = way < 0 ? 46 : 34, padT = 12, padB = 26, sc = Math.min((W - padL - padR) / Math.max(1e-6, x1 - x0), (Hh - padT - padB) / (2 * a));
     const cx = padL + ((W - padL - padR) - (x1 - x0) * sc) / 2 - x0 * sc, cy = padT + (Hh - padT - padB) / 2;
     const X = x => cx + x * sc, Y = y => cy - y * sc;
-    const ink = getCss('--jek-ink') || '#222', soft = getCss('--jek-ink-soft') || '#777';
     // the light's way, along the axis
     g.strokeStyle = soft; g.setLineDash([3, 3]); g.lineWidth = 1; g.beginPath(); g.moveTo(6, cy); g.lineTo(W - 6, cy); g.stroke(); g.setLineDash([]);
     const p0 = way > 0 ? 14 : W - 30;                       // (clear of the diameter's figure at the right)
@@ -238,9 +254,7 @@ function lensDiagram(el, rIn) {
     const xd = W - 12; g.beginPath(); g.moveTo(xd, Y(a)); g.lineTo(xd, Y(-a)); g.stroke();
     for (const yy of [Y(a), Y(-a)]) { g.beginPath(); g.moveTo(xd - 3, yy); g.lineTo(xd + 3, yy); g.stroke(); }
     g.save(); g.translate(xd - 7, cy); g.rotate(-Math.PI / 2); g.fillText('\u00d8 ' + (+(2 * a).toPrecision(4)), 0, 0); g.restore();
-    // faces that cross before the rim: the glass between them thinner than nothing
-    const x = facesCross(el, elementSurfaces(el));
-    const cross = x ? 'Faces ' + (x[0] + 1) + ' and ' + (x[0] + 2) + ' cross before its rim (its edge would be ' + (+x[1].toPrecision(3)) + ' mm thick): make it thicker, or smaller across.' : '';
+    const cross = crossSays(el);
     warn.textContent = cross; warn.hidden = !cross;
   };
   bindSync(cv, () => requestAnimationFrame(draw));

@@ -20,8 +20,8 @@ import { NET_SIZE } from '../core/net-size.js';
 import { H, requestRender, selFibre, selFibreId, selection, setSelFibreId, setSelection, showBesidePanel, sy } from './render.js';
 import { drawBarShown, ungroupEls } from './drawings.js';
 import { reachRefused } from '../core/geometry.js';
-import { getPath, setParam } from '../state/params.js';
-import { isPlaying, jobHas, pause, play, playing, sweepDefault, sweepJob, sweepKey } from './sweeps.js';
+import { getPath, notKept, setParam } from '../state/params.js';
+import { isPlaying, pauseByHand, play, playing, sweepDefault, sweepJob, sweepKey, sweepTypedOver } from './sweeps.js';
 import { V3D } from './view3d.js';
 import { ELEC_UI } from './elec.js';
 import { PIC_UI } from './pic.js';
@@ -29,7 +29,7 @@ import { PART_UI } from './parts/registry.js';
 import { readoutsTraced, updateReadouts } from './readouts.js';
 import { coloursRows, fibreLinkPanel, groupPanel, rfHornPanel } from './panels.js';
 import { assumedBox } from './plots.js';
-import { renderOverview, setBenchTab } from './panel-cavity.js';
+import { cavOwn, renderOverview, setBenchTab } from './panel-cavity.js';
 import { namedValues, nameFollowing } from '../engines/part-names.js';
 import { exerciseOn } from './challenge.js';
 import { scriptsName } from './scripts.js';
@@ -51,6 +51,8 @@ export let panel = mainPanel;  // where the panel builders write: the main panel
 let refs = [];          // { node, sync() }, refreshed while dragging or animating
 /* Tabs and plot choices belong to each element, so two pinned screens can show different plots */
 export const viewState = new Map();
+/* another bench opened: a tab its parts' namesakes gave way from (tabLeft, ui/panels.js) is not theirs to open again */
+export function forgetTabsLeft() { for (const v of viewState.values()) v.tabLeft = null; }
 export function vs(el) {
   if (!viewState.has(el.id)) viewState.set(el.id, { screenTab: 'params', rayView: 'power', diffView: 'map' });
   return viewState.get(el.id);
@@ -59,12 +61,14 @@ export function vs(el) {
 export let pins = [];
 export function setPins(v) { return (pins = v); }
 export const pinBoxes = new Map();
-let editing = false;
+let editing = null;              // the box being typed in or slid, null with none
 export let fid = 0;
 export function setFid(v) { return (fid = v); }
 
-export function beginEdit() { if (!editing) { checkpoint(); editing = true; } }
-export function endEdit() { editing = false; }
+/* one Undo step for all that is typed or slid in one box, from its first change to its end. It is kept by the box, not only
+   as going on: a box taken off the page as it is typed in never ends its edit, and the next box's would have no step */
+export function beginEdit(box) { if (editing !== box) { checkpoint(); editing = box; } }
+export function endEdit() { editing = null; }
 
 /* A Stop button for a run that redraws as it goes: it acts as the pointer goes down, not on the click that follows
    (the redraw may have replaced the button by the time the pointer comes up, and a click needs both on the same
@@ -182,7 +186,7 @@ const namesWere = () => (exerciseOn() ? [] : selection().filter(el => !el.named 
 function namesFollow(was) {
   let any = false;
   for (const { el, V: A } of was) {
-    const n = nameFollowing(el.name, A, namedValues(el));
+    const n = nameFollowing(el.name, A, namedValues(el, A.at));
     if (n === el.name || scriptsName(el.name)) continue;
     el.name = project.elements.some(e => e !== el && e.name === n) ? nextName(n.replace(/\s+\d+$/, '')) : n; any = true;
   }
@@ -219,7 +223,7 @@ function rowsFollowed(was) {
   });
 }
 export function numInput(id, get, onValue, opts = {}) {
-  const inp = h('input', { id, type: 'text', inputmode: 'decimal', spellcheck: 'false', placeholder: opts.placeholder });
+  const inp = h('input', { id, type: 'text', inputmode: 'decimal', spellcheck: 'false', autocomplete: 'off', placeholder: opts.placeholder });
   const show = opts.fmt || fmtNum;
   let put = '';                          // the text it was last given: still there, nothing has been typed
   const fill = () => { inp.value = show(get()); put = inp.value; fitBox(inp); };
@@ -254,7 +258,7 @@ export function numInput(id, get, onValue, opts = {}) {
       finish(why, v, at);
     });
     inp.addEventListener('input', () => boxNote(inp, ''));
-    bindSync(inp, fill);
+    bindSync(inp, fill); inp.reread = fill;
     return inp;
   }
   // Typing is kept apart from the bench: each keystroke takes the value at once (the part holds it), and what the bench
@@ -269,10 +273,10 @@ export function numInput(id, get, onValue, opts = {}) {
     const q = readEntry(inp.value, opts.blank);
     edit.why = q.why || '';
     if (!edit.why) {
-      const before = editing ? null : snapshot(), ahead = future;
+      const before = editing === inp ? null : snapshot(), ahead = future;
       edit.why = tryValue(q.v);
       if (!edit.why) {
-        if (before !== null) { checkpointWith(before); editing = true; edit.step = before; edit.ahead = ahead; }
+        if (before !== null) { checkpointWith(before); editing = inp; edit.step = before; edit.ahead = ahead; }
         edit.took = true; owe();
         return;
       }
@@ -335,7 +339,7 @@ function paramBits(label, el, path, opts, id) {
   const sweeps = el.sweeps || (el.sweeps = {});
   const sw = sweeps[path], key = sweepKey(el, path);
   // (a sweep of it playing or rendering stops: looked for first, as pausing redraws the panel)
-  const inp = numInput(id, () => getPath(el, path), v => { const no = (el.locked && POSE.has(path) && lockedSays([el])) || reachRefused(el, path, v); if (no) return no; const H = opts.carry ? mateHold(el) : null; if (isPlaying(el, path) || jobHas(sweepJob, el, path)) pause(el, path); setParam(el, path, v); mateFollow(H); },
+  const inp = numInput(id, () => (notKept(el, path) ? undefined : getPath(el, path)), v => { const no = (el.locked && POSE.has(path) && lockedSays([el])) || reachRefused(el, path, v); if (no) return no; const H = opts.carry ? mateHold(el) : null; sweepTypedOver(el, path); setParam(el, path, v); mateFollow(H); },
     Object.assign({ turn: label.includes('\u00b0'), limit: path === 'wavelength' ? wavelengthLimit : null }, opts));
   inp.dataset.path = path;                      // which setting it is (an exercise lets only some be changed: ui/challenge.js)
   const name = label.replace(/\s*\(.*\)$/, '');
@@ -420,8 +424,8 @@ export function propTable(el, rows) {
       if (r.choose) { c = selectBox(r.choose, r.get, r.set, r.opts || {}); c.id = id; }
       else if (r.tick) { c = h('input', { id, type: 'checkbox' }); bindSync(c, () => { c.checked = !!r.tick(); }); c.addEventListener('change', () => { checkpoint(); r.set(c.checked); changed(true); }); }
       else if (r.text) {
-        c = h('input', { id, type: 'text', spellcheck: 'false', placeholder: r.placeholder });
-        c.addEventListener('input', () => { beginEdit(); r.set(c.value); changed(false); }); c.addEventListener('change', endEdit); c.addEventListener('blur', endEdit);
+        c = h('input', { id, type: 'text', spellcheck: 'false', autocomplete: 'off', placeholder: r.placeholder });
+        c.addEventListener('input', () => { beginEdit(c); r.set(c.value); changed(false); }); c.addEventListener('change', endEdit); c.addEventListener('blur', endEdit);
         bindSync(c, () => { if (document.activeElement !== c) c.value = r.text(); });
       } else c = r.cell;
       const row = h('div', { class: 'rt-pt-row rt-pt-' + (r.choose ? 'choose' : r.tick ? 'tick' : r.text ? 'text' : 'cell'), title: r.title }, h('label', { class: 'rt-pt-name', for: r.cell ? r.cell.id || undefined : id }, r.name), c);
@@ -443,14 +447,29 @@ export function propTable(el, rows) {
     T.append(row);
     if (P.box) T.append(h('div', { class: 'rt-pt-box' }, P.box));
   }
-  // from row to row
-  T.addEventListener('keydown', e => {
-    if (e.key !== 'Enter' && e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
-    if (!e.target.matches || !e.target.matches('.rt-pt-row > input')) return;
-    const all = [...T.querySelectorAll('.rt-pt-row > input')], to = all[all.indexOf(e.target) + (e.key === 'ArrowUp' ? -1 : 1)];
-    if (to) { e.preventDefault(); to.focus(); to.select(); }
-  });
   return T;
+}
+/* From box to box down a panel, whichever of its tables they are in: Enter on through every number and word, a table of
+   numbers' cells among them, the up and down arrows from row to row. What was typed is taken first, which may make the
+   panel afresh (a focal length does): the next box is then found again, by its setting and its place. */
+const STEP_BOXES = 'input[type="text"]:not(:disabled)', stepsHeld = new WeakSet();
+function panelSteps(box) {
+  if (stepsHeld.has(box)) return;
+  stepsHeld.add(box);
+  const boxes = row => [...box.querySelectorAll(row ? '.rt-pt-row > ' + STEP_BOXES : STEP_BOXES)].filter(i => i.offsetParent && !i.readOnly);
+  const named = i => i.dataset.path || i.getAttribute('aria-label') || (i.labels && i.labels[0] ? i.labels[0].textContent : '');
+  box.addEventListener('keydown', e => {
+    const row = e.key !== 'Enter', from = e.target;
+    if (row && e.key !== 'ArrowDown' && e.key !== 'ArrowUp' || e.defaultPrevented || e.isComposing || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (!from.matches || !from.matches(row ? '.rt-pt-row > input' : 'input[inputmode="decimal"], .rt-pt-row > input') || from.closest('.rt-readout')) return;
+    const all = boxes(row), k = all.indexOf(from) + (e.key === 'ArrowUp' ? -1 : 1), to = all[k];
+    if (k < 0 || !to) return;
+    e.preventDefault();
+    const name = named(to);
+    from.blur();
+    const now = to.isConnected ? null : boxes(row), next = !now ? to : now.filter(i => named(i) === name).sort((a, b) => Math.abs(now.indexOf(a) - k) - Math.abs(now.indexOf(b) - k))[0] || now[k];
+    if (next) { next.focus(); next.select(); }
+  });
 }
 /* Which parts' panels are tables: every free-space part (and an imported body), every fibre component, every circuit
    block and every part of a photonic chip. */
@@ -530,7 +549,7 @@ export function sweepPlay(el, path, label, icon) {      // (icon: a small one, a
   const btn = h('button', { class: 'rt-play' + (icon ? ' rt-play-icon' : ''), type: 'button' });
   const rendering = () => !!sweepJob && sweepJob.list.some(([e, p]) => e === el && p === path);
   // while it plays (the field still filling in), Pause: it stops the sweep and the render; rendering before it plays, Cancel
-  btn.addEventListener('click', () => isPlaying(el, path) ? pause(el, path) : rendering() ? sweepJob.cancel() : play(el, path));
+  btn.addEventListener('click', () => isPlaying(el, path) ? pauseByHand(el, path) : rendering() ? sweepJob.cancel() : play(el, path));
   bindSync(btn, () => {
     const on = isPlaying(el, path);
     btn.textContent = icon ? (on ? '\u275a\u275a' : rendering() ? '\u00d7' : '\u25b6') : on ? 'Pause' : rendering() ? 'Cancel' : 'Play';
@@ -542,8 +561,8 @@ export function sweepPlay(el, path, label, icon) {      // (icon: a small one, a
 }
 export function textField(label, get, set, opts = {}) {
   const id = 'rtf' + (++fid);
-  const inp = h('input', { id, type: 'text', spellcheck: 'false', placeholder: opts.placeholder });
-  inp.addEventListener('input', () => { beginEdit(); set(inp.value); changed(false); });
+  const inp = h('input', { id, type: 'text', spellcheck: 'false', autocomplete: 'off', placeholder: opts.placeholder });
+  inp.addEventListener('input', () => { beginEdit(inp); set(inp.value); changed(false); });
   inp.addEventListener('change', endEdit);
   inp.addEventListener('blur', endEdit);
   bindSync(inp, () => { inp.value = get(); });
@@ -720,10 +739,13 @@ function dragPinned(e, title, box, id) {
 export let panelClosed = !TEST_MODE && typeof matchMedia === 'function' && matchMedia('(max-width: 760px), (max-width: 960px) and (pointer: coarse), (max-height: 520px) and (pointer: coarse)').matches;
 /* a phone: the panel is a sheet over the bottom of the bench (style.css), short unless made tall */
 let sheetTall = false, sheetFor = null;
+let mainFor = '';                          // what the main panel was last drawn for (pickKey)
 export const phoneSheet = () => typeof matchMedia === 'function' && matchMedia('(max-width: 760px), (max-width: 960px) and (pointer: coarse), (max-height: 520px) and (pointer: coarse)').matches;
+/* a window with room for one panel beside the bench, 330 px, and not for two: the selection's takes the Bench panel's place */
+const oneColumn = () => typeof innerWidth === 'number' && innerWidth < 900;
 /* something just selected on a phone: if the sheet would cover it, the view moves it up into the bench left showing */
 function sheetReveal(el) {
-  if (!el || !phoneSheet() || el.x === undefined) return;
+  if (!el || !phoneSheet() || el.x === undefined || document.getElementById('coach')) return;      // (a tour keeps its own parts clear of the sheet and its card, tourCardPlace)
   const top = H * (sheetTall ? 0.08 : 0.5), y = sy(el.y);
   if (y > top - 24) V().cy -= (y - top * 0.5) / V().scale;      // (the bench's y is up the screen)
 }
@@ -731,11 +753,16 @@ function sheetReveal(el) {
 export const sheetShows = el => sheetReveal(el);
 export function setPanelClosed(v) { if (!v) hidBy = null; return (panelClosed = v); }
 /* View › Panels, ticked while a panel is out: it puts them all away (the Bench panel, the selection's, the pinned ones),
-   the selection kept, and brings back what it put away, or what a × closed last. A part newly picked brings the panels out
-   again, as after a × */
-let hidBy = null, xClosed = null;         // hidBy: { pick, bench }, while View has them put away; xClosed: what a × closed, a selection's ids or null
+   the selection kept, and brings back what it put away, or what a × closed last. They stay away, whatever is picked, till
+   they are asked for: here, by Show panels on the bench, the tab on its left edge, a menu item for what is in one, a tour,
+   or another bench opened (panelsAsked). On a phone a part newly picked brings its sheet, as after a × */
+let hidBy = null, xClosed = null;         // hidBy: { pick (a phone's), bench }, while View has them put away; xClosed: what a × closed, a selection's ids or null
 const pickKey = () => selection().map(e => e.id).join() + '|' + (selFibreId || '') + '|' + (selectedId || '');
 const panelsOut = () => [mainPanel, benchBox, ...pinBoxes.values()].some(b => b.isConnected && b.style.display !== 'none');
+/* they are to be on show again, if View put them away (true: they were; whoever asks draws them) */
+export function panelsAsked() { if (!hidBy) return false; panelClosed = !hidBy.bench; hidBy = null; return true; }
+export const panelsAway = () => hidBy;
+export function panelsPut(away) { hidBy = away; if (away) panelClosed = true; }
 export function panelsToggle() {
   if (panelsOut()) { hidBy = { pick: pickKey(), bench: !panelClosed }; panelClosed = true; }
   else if (hidBy) { panelClosed = !hidBy.bench && !!(selected() || selFibre() || pins.length); if (phoneSheet()) panelClosed = false; hidBy = null; }
@@ -745,6 +772,13 @@ export function panelsToggle() {
   }
   renderPanel(); requestRender();
 }
+/* a right click's menu is open: a part it picked has its panel come out once the menu is gone, so that nothing on the
+   bench moves under it */
+let menuHolds = false, dragHolds = false;
+export function panelWaits(on) { const was = menuHolds; menuHolds = on; if (was && !on) { renderPanel(); requestRender(); } }
+/* with a panel pinned, a part pressed on has its own panel come out when the button is let go: it is a second one, and a
+   part being dragged would go under it. (on: the press; the click that follows opens it, as a drag's end does) */
+export function panelHeld(on) { const was = dragHolds; dragHolds = on && pins.length > 0 && mainPanel.style.display === 'none'; if (was && !on) { renderPanel(); requestRender(); } }
 export function renderPanel() {
   pins = pins.filter(pinOk);
   for (const [id, box] of pinBoxes) if (!pins.includes(id)) { box.remove(); pinBoxes.delete(id); }
@@ -759,10 +793,11 @@ export function renderPanel() {
   // bench's left edge alone; a selection's panel opens on the right, and closes when it is put down. On a phone one
   // sheet from below shows either: the selection's, or (nothing selected, the tab pulled) the bench's
   if (phone && picked) panelClosed = true;
-  if (hidBy && picked && pickKey() !== hidBy.pick) hidBy = null;
+  if (hidBy && phone && picked && pickKey() !== hidBy.pick) hidBy = null;
   const benchPinned = pins.includes(BENCH_PIN);
-  const benchShows = !hidBy && !phone && !panelClosed && !benchPinned;
-  const mainShows = !hidBy && (picked ? !(sel && pins.includes(sel.id)) : phone && !panelClosed && !benchPinned);
+  const benchShows = !hidBy && !phone && !panelClosed && !benchPinned && !(picked && oneColumn() && !menuHolds && !dragHolds);
+  const waits = (menuHolds || dragHolds) && picked && !phone && mainPanel.style.display === 'none';
+  const mainShows = !hidBy && !waits && (picked ? !(sel && pins.includes(sel.id)) : phone && !panelClosed && !benchPinned);
   const opens = mainShows && mainPanel.style.display === 'none';
   benchBox.style.display = benchShows ? '' : 'none';
   mainPanel.style.display = mainShows ? '' : 'none';
@@ -772,11 +807,14 @@ export function renderPanel() {
   grid.classList.toggle('rt-nopanel', !right && !benchShows);          // the bench across the whole width
   grid.style.gridTemplateColumns = phone ? '' : (benchShows ? '330px ' : '') + 'minmax(240px, 1fr)' + (right ? ' repeat(' + right + ', 330px)' : '');
   if (benchShows) { renderInto(benchBox, null); holdScroll(benchBox, benchScroll); }
+  // (another part's panel starts at its top; the same one's keeps its place)
+  const now = pickKey();
+  if (now !== mainFor) { mainFor = now; mainPanel._hold = null; mainPanel.scrollTop = 0; }
   if (mainShows) renderInto(mainPanel, sel);
   mainPanel.classList.toggle('rt-tall', sheetTall);
   // newly selected on a phone: kept clear of the sheet
   if (sel && sel.id !== sheetFor && mainShows) { sheetReveal(sel); if (opens && !phone) showBesidePanel(selection().length ? selection().map(e => e.id) : [sel.id]); requestRender(); }
-  sheetFor = sel ? sel.id : null;
+  if (!waits) sheetFor = sel ? sel.id : null;
   let after = mainPanel;
   for (const id of pins) {
     let box = pinBoxes.get(id);
@@ -800,6 +838,8 @@ export function renderPanel() {
   }
   const item = document.getElementById('btnShowPanel');
   if (item) item.setAttribute('aria-checked', panelsOut() ? 'true' : 'false');
+  const back = document.getElementById('btnPanelsBack');
+  if (back) back.hidden = !hidBy || phone;                  // (a phone has the handle at the bench's foot)
 }
 /* the tab on the bench's left edge: the Bench panel brought out or put away, the selection left as it is (on a phone,
    where one sheet shows either, the selection put down to show the bench's) */
@@ -809,7 +849,10 @@ export function sideTab() {
     const shown = mainPanel.style.display !== 'none' && !(selected() || selFibre());
     selectOne(null); setSelFibreId(null);
     panelClosed = shown;
-  } else panelClosed = benchBox.style.display !== 'none';
+  } else {
+    panelClosed = benchBox.style.display !== 'none';
+    if (!panelClosed && oneColumn()) { selectOne(null); setSelFibreId(null); }
+  }
   renderPanel();
 }
 /* Put a panel back where it was scrolled to. Its content is rebuilt short and grows as
@@ -836,7 +879,18 @@ export function holdScroll(box, want) {
   };
   requestAnimationFrame(step);
 }
+/* the panels drawn again for something that came of the bench (a cavity made or undone), not of a press in them: all but
+   one being typed in, which would lose the keyboard and what is typed next (what it shows of the light follows by its own
+   syncs) */
+let typedBox = null;
+export function renderPanelsRound() {
+  const a = document.activeElement;
+  typedBox = a && (a.tagName === 'INPUT' && a.type !== 'checkbox' || a.tagName === 'SELECT' || a.tagName === 'TEXTAREA') ? [mainPanel, benchBox, ...pinBoxes.values()].find(b => b.contains(a)) || null : null;
+  try { renderPanel(); } finally { typedBox = null; }
+}
 function renderInto(box, el) {
+  if (box === typedBox) return;
+  panelSteps(box);
   const saved = panel;
   panel = box;
   refs = [];
@@ -870,6 +924,7 @@ function makeSection(h3, body, key, dflt) {
 }
 /* a section of the selection's panel by its heading, opened and scrolled to (a menu item for what is in it) */
 export function showSection(name) {
+  if (panelsAsked()) renderPanel();
   const h3 = [...mainPanel.querySelectorAll('.rt-sech')].find(q => q.textContent.trim() === name);
   if (!h3) return false;
   if (h3.parentElement.classList.contains('shut')) h3.click();
@@ -926,7 +981,9 @@ export function infoDialog(title, nodes) {
   const dlg = document.getElementById('infoDialog');
   document.getElementById('infoTitle').textContent = title;
   document.getElementById('infoBody').replaceChildren(...nodes);
-  if (!dlg.open) dlg.showModal();
+  // (at its top: not where the last one was left, nor down at the first of its boxes, which opening it puts the keyboard
+  // in. One drawn again while open, as a setting in it changes, stays where it is)
+  if (!dlg.open) { dlg.showModal(); dlg.scrollTop = 0; }
 }
 export function showAboutPart() {
   const sel = selected();
@@ -1138,11 +1195,16 @@ function renderPanelBody(el) {
   if (el.type !== 'elec' && el.type !== 'draw') ELEC_UI.opticPanel(el);                                 // ELEC hook
   // its own line and fill colour on the bench and in exported pictures, folded until wanted (a drawing has its own)
   if (el.type !== 'draw') panel.append(h('h3', { 'data-shut': '' }, 'Colours'), coloursRows([el]));
-  for (const c of cavitiesOf(el)) {
-    panel.append(h('div', { class: 'rt-cavlink' },
-      h('span', null, 'Part of ' + c.name + ': ' + c.kind + ', FSR ' + fmtHz(c.fsr) + (c.finesse ? ', finesse ' + (+c.finesse.toPrecision(3)) : '')),
-      h('button', { class: 'rt-btn', type: 'button', onclick: () => { selectOne(null); setBenchTab('cavity'); renderPanel(); requestRender(); } }, 'Show')));
-  }
+  // the cavities it is in, as they come, go and change (the panel is not drawn again for them while it is typed in)
+  const inCavs = h('div', { style: 'display:contents' }); let cavsWere = '';
+  panel.append(inCavs);
+  bindSync(inCavs, () => {
+    const L = cavitiesOf(el).map(c => 'Part of ' + c.name + ': ' + c.kind + ', FSR ' + fmtHz(c.fsr) + (c.finesse ? ', finesse ' + (+(cavOwn(c) || c).finesse.toPrecision(3)) : ''));
+    if (L.join('\n') === cavsWere) return;
+    cavsWere = L.join('\n');
+    inCavs.replaceChildren(...L.map(t => h('div', { class: 'rt-cavlink' }, h('span', null, t),
+      h('button', { class: 'rt-btn', type: 'button', onclick: () => { selectOne(null); setBenchTab('cavity'); renderPanel(); requestRender(); } }, 'Show'))));
+  });
 
   { const H = held || (el.group && panel === mainPanel ? holderOf(el) : null); if (H ? H.optic === el : panel === mainPanel && !el.group) holderSection(el, H && H.optic === el ? H : null); }
   if (asTable) tabulate(panel, el);

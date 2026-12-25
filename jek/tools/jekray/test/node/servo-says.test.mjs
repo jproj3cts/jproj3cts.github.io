@@ -54,17 +54,18 @@ test('a run that ends before the loop has settled says so; one that has does not
 
 /* The page's side, with a stand-in for its worker: it takes the bench as it was when asked, and answers when it is let */
 const { hooks } = await import('../../src/core/hooks.js');
+const { DRV, opticalJob } = await import('../../src/engines/elec.js');
 const { loopRun } = await import('../../src/engines/loop.js');
 const { signalOf } = await import('../../src/engines/elec.js');
 async function onPage(fn) {
-  const was = { fieldWorker: hooks.fieldWorker, fwRequest: hooks.fwRequest, playing: hooks.playing }, jobs = [];
-  hooks.fieldWorker = () => true;
+  const was = { fieldWorker: hooks.fieldWorker, fwRequest: hooks.fwRequest, playing: hooks.playing }, jobs = [], HERE = DRV.HERE;
+  hooks.fieldWorker = () => true; DRV.HERE = Infinity;           // (the loop alone is asked for: the drives' levels traced here)
   // (a job the page asks for in the place of one not done yet drops it, as the real one does)
   hooks.fwRequest = kind => { assert.equal(kind, 'loop'); while (jobs.length) jobs.shift().done(null);
     hooks.fieldWorker = () => null; let R; try { R = loopRun(); } finally { hooks.fieldWorker = () => true; }
     return new Promise(done => jobs.push({ R, done })); };
   const land = async () => { const j = jobs.shift(); j.done({ R: j.R }); await new Promise(r => setTimeout(r, 0)); };
-  try { await fn(jobs, land); } finally { Object.assign(hooks, was); }
+  try { await fn(jobs, land); } finally { DRV.HERE = HERE; Object.assign(hooks, was); }
 }
 const at = y => { getEl('m2').y = y; TRACE.setLastTraceKey(null); TRACE.traceScene(); solve(); };
 const row = name => (ELEC.readout(getEl('servo'))[0].find(r => r[0] === name) || [])[1];
@@ -75,7 +76,7 @@ test('while a sweep plays the servo\u2019s readout keeps its last solved figures
     assert.equal(loopOf(getEl('servo')), null, 'nothing to show before the first answer');
     await land(); at(25);
     const u0 = loopOf(getEl('servo')).u, says0 = row('Output at the end');
-    assert.ok(!loopOf(getEl('servo')).old && row('Loop') === 'Solved');
+    assert.ok(!loopOf(getEl('servo')).old && row('Loop') === 'Solved in time');
     hooks.playing = () => true;
     // three frames go by while the loop is solved for the first of them
     for (const y of [25.00002, 25.00004, 25.00006]) {
@@ -90,7 +91,7 @@ test('while a sweep plays the servo\u2019s readout keeps its last solved figures
     assert.ok(loopOf(getEl('servo')).u < u0 - 0.5, 'the first frame\u2019s answer is shown, not dropped: ' + loopOf(getEl('servo')).u + ' from ' + u0);
     // a step the sweep comes round to again is there as it is reached
     await land(); at(25.00002);
-    assert.ok(!loopOf(getEl('servo')).old && row('Loop') === 'Solved');
+    assert.ok(!loopOf(getEl('servo')).old && row('Loop') === 'Solved in time');
   });
 });
 
@@ -114,11 +115,37 @@ test('a scan with the servo\u2019s loop closed holds the setpoint, one with its 
   assert.match(O.metricRead([[pd, 'lvolt']]), /^read with the servo\u2019s loop solved at each setting/);
   assert.match(O.metricRead([[pd, 'dvolt']]), /^read with the servo\u2019s drives at rest: its loop is not closed/);
   // the panel's line is the loop's, and says so; with the lock off there is no loop closed and nothing is said of one
-  assert.match(O.partHeadline(pd), /1\.25\d+ V out, the servo\u2019s loop closed$/);
+  assert.match(O.partHeadline(pd), /1\.26 V out, the servo\u2019s loop closed$/);
   S.lock = 'off'; TRACE.setLastTraceKey(null); TRACE.traceScene();
   assert.match(O.partHeadline(pd), / V out$/);
   assert.equal(O.metricRead([[pd, 'dvolt']]), '');
   assert.ok(!O.measurable().includes(S) && !O.metricsOf(pd).some(m => m.fam === 'servo'));
+});
+/* US-277: Scan closes the loop whatever is measured. The detector's own two are the loop's answer for it; any other figure is
+   read with the drive where the loop leaves it, which is the bench with the mirror put there by hand (20 nm a
+   volt of the servo's output, along its normal) */
+test('a scan that closes the loop reads any measure where the loop ends', async () => {
+  const B = michelson({ servo: { tsim: 0.05 } });
+  B.elements[3].sweeps = { y: { min: 25, max: 25.0001, freq: 0.5, phase: 0, wave: 'sine' } };
+  B.elements.push({ id: 'c', type: 'screen', name: 'Camera', x: 0, y: -60, angle: 90, length: 10 });
+  const load = b => { loadProject(b); TRACE.setLastTraceKey(null); TRACE.traceScene(); return ['pd', 'm2', 'servo'].map(getEl); };
+  let [pd, m2, S] = load(B);
+  const scan = (k, closed) => O.scanSweep(m2, 'y', pd, k, 3, closed).map(q => q.raw);
+  assert.ok(scan('dvolt', true).every(v => Math.abs(v - 1.26) < 0.01));
+  assert.deepEqual(scan('dvolt', true), scan('lvolt', false));
+  assert.deepEqual([O.closedName(pd, 'dvolt'), O.closedName(pd, 'dsnr'), O.closedName(S, 'sout')], ['Output voltage, the loop closed (V)', 'Signal to noise, the loop closed (dB)', 'Output, where the loop ends (V)']);
+  const shut = scan('dsnr', true), rest = scan('dsnr', false), u = O.scanSweep(m2, 'y', S, 'sout', 3).map(q => q.raw);
+  assert.ok(Math.max(...shut) - Math.min(...shut) < 0.05 && rest[0] - rest[2] > 1, shut + ' / ' + rest);
+  for (const i of [0, 2]) {
+    const C = michelson({ y: [25, 0, 25.0001][i] }); C.elements[2].x -= 20e-6 * u[i]; C.elements[2].piezo = false; C.fibres = [];
+    [pd] = load(C);
+    assert.ok(Math.abs(O.metricRaw(pd, 'dsnr') - shut[i]) < 0.01, i + ': ' + O.metricRaw(pd, 'dsnr') + ' for ' + shut[i]);
+  }
+  assert.match(O.metricRead([[load(B)[0], 'dsnr']], true), /^read with the servo\u2019s loop solved at each setting, where it ends/);
+  // (a loop that cannot be solved: nothing is read for it, and it says why)
+  [pd, m2] = load({ ...B, light: { rays: true, envelope: false, field: false } });
+  const no = O.scanSweep(m2, 'y', pd, 'dsnr', 3, true);
+  assert.ok(no.every(q => q.raw === null && /loop is not solved/.test(q.why)), JSON.stringify(no));
 });
 test('on the page, a scan with the loop closed waits for the worker\u2019s loop at each step', async () => {
   const B = michelson({ servo: { tsim: 0.05 } });
@@ -133,4 +160,52 @@ test('on the page, a scan with the loop closed waits for the worker\u2019s loop 
     assert.ok(asked >= 2, 'asked of the worker: ' + asked);
     r.value.pts.forEach((q, i) => assert.ok(Math.abs(q.raw - want[i]) < 1e-4, i + ': ' + q.raw + ' for ' + want[i]));
   });
+});
+
+/* The light at each level of the drives, traced in the worker where the page would be held by it (engines/elec.js DRV) */
+test('the light at each level of a drive is worked out off the page, once a bench, and a bench come back to has its own at once', async () => {
+  const was = { fieldWorker: hooks.fieldWorker, fwRequest: hooks.fwRequest, fwDrop: hooks.fwDrop, HERE: DRV.HERE }, jobs = [], asked = [], dropped = [];
+  const V = () => { const S = solve().out.get([...solve().out.keys()].find(k => k.startsWith('pd'))); return S.pending ? 'pending' : { dc: S.dc, n: S.psd[100], tones: S.tones }; };
+  const settle = async () => { while (jobs.length) jobs.shift()(); await new Promise(r => setTimeout(r, 0)); };
+  loadProject(michelson({ servo: { tsim: 0.05 } }));
+  at(25); const A = V(); at(25.00003); const B = V();
+  assert.notEqual(A.n, B.n);
+  DRV.kept.clear();                                              // (the loops' own answers are kept: they are asked for at the last bench)
+  hooks.fieldWorker = () => true; DRV.HERE = -1;                 // (no time on the page at all)
+  hooks.fwDrop = slot => { dropped.push(slot); jobs.length = 0; };
+  hooks.fwRequest = (kind, slot, args) => {
+    asked.push(kind);
+    hooks.fieldWorker = () => null; let o; try { o = structuredClone(kind === 'loop' ? { R: loopRun() } : opticalJob(structuredClone(args))); } finally { hooks.fieldWorker = () => true; }
+    return new Promise(done => jobs.push(() => done(o)));
+  };
+  try {
+    at(25); assert.equal(V(), 'pending');
+    assert.deepEqual(asked, ['optical']);
+    await settle(); assert.deepEqual(V(), A, 'the figures worked out on the page');
+    at(25.00003); assert.equal(V(), 'pending'); await settle();
+    assert.deepEqual(V(), B);
+    at(25);
+    assert.deepEqual(V(), A, 'its own answer, at once');
+    assert.equal(asked.length, 2, 'and nothing asked for');
+    // a bench whose loop is still to be solved: nothing asked of the light until the loop has said where its drive stands
+    at(25.00005); assert.equal(V(), 'pending');
+    assert.deepEqual(asked.slice(2), ['loop']);
+    await settle(); assert.equal(V(), 'pending');
+    assert.deepEqual(asked.slice(2), ['loop', 'optical']);
+    // (and a job at work for a bench since left is dropped)
+    at(25); assert.deepEqual(V(), A); assert.deepEqual(dropped, ['optical']);
+    at(25.00007); V(); at(25); V(); assert.deepEqual(dropped, ['optical', 'loop']);
+  } finally { DRV.HERE = was.HERE; delete was.HERE; DRV.slow = DRV.asked = ''; Object.assign(hooks, was); }
+});
+
+test('a loop being solved says how many traces it has made and how far through its time it is, for the bar (SP-276)', async () => {
+  const { hooks } = await import('../../src/core/hooks.js'), { loopSaid } = await import('../../src/ui/sweeps.js');
+  loadProject(michelson({ servo: { tsim: 0.05 } })); TRACE.setLastTraceKey(null);
+  const told = [], was = hooks.jobSaid; hooks.jobSaid = at => { if (at.traces !== undefined) told.push(at); };
+  let R; try { R = loopRun(); } finally { hooks.jobSaid = was; }
+  assert.ok(told.length > 10 && told.every((q, i) => !i || q.traces >= told[i - 1].traces), 'the count goes up');
+  assert.ok(told.at(-1).traces <= R.evals && told.at(-1).traces > 1);
+  assert.ok(Math.max(...told.map(q => q.t)) > 0.9 * 0.05 && Math.abs(told.at(-1).of - 0.05) < 1e-4);
+  assert.deepEqual(loopSaid({ traces: 37, t: 0.021, of: 0.05 }), { text: 'the bench traced 37 times, 21 ms of 50 ms', frac: null });
+  assert.deepEqual(loopSaid({ level: 3, of: 8 }), { text: 'level 3 of 8', frac: 0.25 });
 });

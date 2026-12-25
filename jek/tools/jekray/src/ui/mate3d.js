@@ -109,7 +109,7 @@ function pickFace(P) {
 }
 export async function startMate() {
   if (!V3D.active()) await V3D.setOn(true);
-  if (!kit()) return false;
+  if (!kit() || !V3D.active()) return false;               // (none to be had, or gone back to 2D while it opened)
   MT.on = true; MT.first = null; MT.second = null; MT.hover = null;
   V3D.setTool(TOOL);
   const b = btn(); if (b) { b.classList.add('on'); b.setAttribute('aria-pressed', 'true'); }
@@ -199,7 +199,7 @@ export function groupMovePanel(list) {
   const free = list.filter(e => V3D.free(e)), on3 = free.length === list.length;
   const wrap = h('div', { class: 'rt-rows rt-gmove' });
   const val = {};
-  const field = (k, label) => { const id = 'gmove-' + k; val[k] = 0; const inp = h('input', { id, type: 'text', inputmode: 'decimal', value: '0', 'data-gmove': k }); inp.addEventListener('input', () => { const v = Number(inp.value); val[k] = isFinite(v) ? v : 0; }); return h('div', { class: 'rt-pcell' }, h('div', { class: 'rt-plab' }, h('label', { for: id }, label)), inp); };
+  const field = (k, label) => { const id = 'gmove-' + k; val[k] = 0; const inp = h('input', { id, type: 'text', autocomplete: 'off', inputmode: 'decimal', value: '0', 'data-gmove': k }); inp.addEventListener('input', () => { const v = Number(inp.value); val[k] = isFinite(v) ? v : 0; }); return h('div', { class: 'rt-pcell' }, h('div', { class: 'rt-plab' }, h('label', { for: id }, label)), inp); };
   const net = list.some(e => NET_3D.has(e.type)), tips = on3 && !net && list.every(tippable);
   const B = (label, fn, attr) => h('button', Object.assign({ type: 'button', class: 'rt-btn', onclick: fn }, attr || {}), label);
   wrap.append(h('div', { class: 'rt-pgrid' }, field('dx', 'Move x (mm)'), field('dy', 'Move y (mm)'), on3 && !net ? field('dz', 'Move up (mm)') : h('span')),

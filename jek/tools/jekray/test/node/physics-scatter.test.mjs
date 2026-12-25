@@ -5,6 +5,7 @@
    field; and the bench's own run (a screen's particle in a focused beam). */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { openBench, engine } from '../../headless.mjs';
 const E = await engine();                                       // first: the page's stand-ins, then the modules in order
 const { mieCoeffs, mieQ, mieS, mieTable, mieTerms } = await import('../../src/core/mie.js');
@@ -13,7 +14,8 @@ const { coneGrid, dipoleFar, farPower, gaussLegendre, mieFarExact, mieFarWaves, 
 const { particleDom, scatterModel, scatterNow, scatterPrep, scatterWaves } = await import('../../src/engines/scatter.js');
 const { popRun } = await import('../../src/engines/beam-tree.js');
 const { trapBeams } = await import('../../src/engines/diffraction.js');
-const { vfAt } = await import('../../src/engines/vector-focus.js');
+const { vfAt, vfPupil } = await import('../../src/engines/vector-focus.js');
+const { pupilStep, pupilSum, pupilTake, vfFar } = await import('../../src/engines/pupil-sum.js');
 const { particleOf, sphereAlpha } = await import('../../src/core/traps.js');
 
 const rel = (a, b) => Math.abs(a - b) / Math.abs(b);
@@ -328,4 +330,90 @@ test('bench: two beams of one laser add as fields, and a rod runs as a dipole ar
   const eq = await scat([laser({ w0: 0.5 }), particle({ trapShape: 'cylinder', trapR: 100, trapLen: 1000, trapAz: 90, trapTilt: 0, scatDip: 8, scatModel: 'mie' })]);
   assert.ok(eq.model === 'dda' && eq.flags.includes('mieShape') && !eq.flags.includes('mieNotSphere'), JSON.stringify([eq.model, eq.flags]));
   near(eq.Csca, flat.Csca, 1e-9, 'as the dipole array asked for');
+});
+/* ---------- A particle away from the focus ----------
+   The Scattering by a sphere example (a 100 mW beam of 7.5 mm radius on an f 10 mm objective of NA 0.8) at 1064 nm, and the
+   Levitated nanoparticle one (200 mW, 1.5 mm, f 2 mm) at 1550 nm. The figures, W/cm^2, are a separate program's: the vector
+   Rayleigh and Sommerfeld integral over the converging sphere's field cut off at the rim, on rings, Gauss and Legendre's
+   radii and even angles, more of both until the figure stands still (six digits; up to 48 000 angles by 3 000 radii). */
+const demoFocus = async (name, nm) => {
+  const bench = JSON.parse(readFileSync(new URL('../../../demos/' + name + '.jekray', import.meta.url), 'utf8'));
+  bench.elements.find(e => e.type === 'source').wavelength = nm;
+  const B = await openBench(bench); B.trace();
+  const el = E.ST.project.elements.find(e => e.type === 'particle'), R = popRun(E.TRACE.lastTrace.beams, E.EL.allSources()), sd = particleDom(el, R);
+  return { el, R, P: vfPupil(sd.dom.sg, R, { reach: 3.2, M: 64 }) };
+};
+const wcm2 = (e, watts) => 100 * watts * abs2v(e), abs2v = e => e.reduce((a, v) => a + v * v, 0);
+test('the light at a particle away from the focus is the pupil’s, not a copy of the focus', async () => {
+  for (const [name, nm, watts, pts] of [
+    ['scattering-sphere', 1064, 0.1, [[0, 0, 0, 1.48438e7], [1e-3, 0, 0, 172475], [2e-3, 0, 0, 10930.2], [4e-3, 0, 0, 405.95], [6e-3, 0, 0, 94.978], [0.01, 0, 0, 19.678], [0.02, 0, 0, 2.60711], [0.05, 0, 0, 0.189034], [0.1, 0, 0, 0.0226248],
+      [0.2, 0, 0, 0.00169347], [0, 0, 2e-3, 3.88953e6], [0, 0, 0.01, 116732], [0, 0, 0.05, 4568.27], [0, 0, 0.2, 324.199], [0, 0, 1, 13.0345], [0, 0, -1, 12.2314], [1.5, 0, 3.5, 0.569754]]],
+    ['levitated-nanoparticle', 1550, 0.2, [[0, 0, 0, 1.3989e7], [0.02, 0, 0, 5.70688], [0.1, 0.05, 0.2, 229.78], [0.3, 0, 0.3, 15.1044], [0, 0, 0.5, 81.7986], [0, 0, 2, 5.92853], [0.5, 0, -0.5, 5.02496], [1, 0, 2, 2.92247]]]]) {
+    const { P } = await demoFocus(name, nm);
+    for (const [x, y, z, want] of pts) {
+      near(wcm2(vfFar(P, x, y, P.Rf + z), watts), want, 0.012, name + ' at ' + [x, y, z]);
+      // and the plane waves that a particle there is given add up to it
+      const w = pupilSum(P, x, y, P.Rf + z, { waves: true, a: 5e-4 }), e = [0, 0, 0, 0, 0, 0];
+      w.E.forEach(E => E.forEach((v, i) => { e[i] += v; }));
+      near(wcm2(e, watts), want, 0.015, name + ', the waves at ' + [x, y, z]);
+    }
+  }
+});
+test('away from the focus: one way of summing hands over to the next without a step', async () => {
+  const { el, P } = await demoFocus('scattering-sphere', 1064), I = e => wcm2(e, 0.1);
+  // where the pupil's own samples hand over to finer ones, along the axis and across it: both are the field there
+  for (const [dx, dz] of [[1, 0], [0, 1], [0.6, 0.8]]) for (let s = 2e-4; s < 2.4e-3; s *= 1.12) {
+    const at = [s * dx, 0, P.Rf + s * dz], [step] = pupilStep(P, ...at), own = vfAt(P, ...at), sum = pupilSum(P, ...at).e, got = vfFar(P, ...at), top = Math.sqrt(abs2v(vfAt(P, 0, 0, P.Rf)));
+    if (step < 0.25) assert.deepEqual(got, own);
+    if (step > 0.75) assert.deepEqual(got, sum);
+    if (step < 0.75) assert.ok(Math.hypot(...own.map((v, i) => v - sum[i])) < 1.5e-3 * top, 'the two ways at ' + s + ' um: ' + own + ' and ' + sum);
+  }
+  // where parts of the pupil begin to be left out (20 to 120 um across): against samples brute force, 1536 across
+  const S = P.src, M = 1536, L = [];
+  for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) { const x = -S.hx + (i + 0.5) * 2 * S.hx / M, y = -S.hy + (j + 0.5) * 2 * S.hy / M; if (Math.hypot(x, y) < 14) { const q = S.at(x, y, true); if (q) L.push(q); } }
+  const c = f => Float64Array.from(L, f), dA = 4 * S.hx * S.hy / M ** 2;
+  const F = { ...P, X: c(q => q[0]), Y: c(q => q[1]), W: c(q => q[2] * dA), U: [3, 4, 5, 6, 7, 8].map(m => c(q => q[m])), RHO: c(q => Math.hypot(q[0], q[1], P.Rf)), n: L.length };
+  for (const [x, z] of [[0.006, 0], [0.01, 0.01], [0.012, 0.03], [0, 0.03], [0, 0.06], [0, 0.1], [0.02, 0.06], [0.04, 0.1]]) near(I(vfFar(P, x, 0, P.Rf + z)), I(vfAt(F, x, 0, P.Rf + z)), 0.02, 'against 1536 samples across at ' + [x, z]);
+  // a wide sphere at the focus: 64 samples across make copies of the focus 14 um away, inside a sphere of 15 um; the figures
+  // are the same sum's with 192 and 256 across, and with whole rings, which agree
+  const was = { ...el };
+  for (const [r, want] of [[4000, 330.2], [10000, 379.09], [15000, 297.5]]) { el.trapR = r; near(1e3 * scatterNow(el, { trap: false }).Psca, want, 1e-3, 'a sphere of ' + r + ' nm at the focus, mW'); }
+  // 20 um off the focus: 96.7 mW was read for this sphere, more than all the light within a hundred times its area there
+  Object.assign(el, { trapR: 4000, scatDx: 20 });
+  const S20 = scatterNow(el, { trap: false });
+  near(S20.I0 / 1e4, 2.60711, 0.01, 'the light 20 um off'); assert.ok(S20.Psca < 6e-6 && S20.Psca > 1e-6, 'its scattered power: ' + S20.Psca);
+  Object.assign(el, was);
+});
+test('away from the focus of a beam with its middle stopped: no smooth pupil, so finer samples, and it says when they run out', async () => {
+  const { P } = await demoFocus('scattering-sphere', 1064), at = P.src.at, ring = { ...P, src: { ...P.src, at: (x, y, g) => (Math.hypot(x, y) < 3 ? null : at(x, y, g)) } };
+  assert.equal(pupilSum(ring, 0.01, 0, P.Rf), null);
+  const T = pupilTake(ring, 0.004, 0, P.Rf, 1e-4, true), U = pupilTake(ring, 1, 0, P.Rf, 1e-4, true);
+  assert.ok(!T.coarse && U.coarse, 'finer samples 4 um off, not enough 1 mm off');
+  // (100 000 samples, but not 100 000 waves for the particle to scatter: they are gathered by direction, and add up to the same)
+  for (const t of [T, U]) {
+    const n = (t.sum ? t.sum.n : 0) + t.grids.reduce((a, g) => a + g[0].n, 0); assert.ok(n < 5000, n + ' waves');
+    if (t.sum) { const e = [0, 0, 0, 0, 0, 0]; t.sum.E.forEach(E => E.forEach((v, i) => { e[i] += v; })); assert.ok(Math.hypot(...e.map((v, i) => v - t.sum.e[i])) < 1e-9 * Math.sqrt(abs2v(vfAt(P, 0, 0, P.Rf)))); }
+  }
+  assert.ok(U.sum, 'gathered');
+  // by Babinet: the ring's field and the stopped disc's are the whole's
+  const disc = { ...P, src: { ...P.src, at: (x, y, g) => (Math.hypot(x, y) < 3 ? at(x, y, g) : null) } }, f = Q => vfFar(Q, 0.004, 0, P.Rf);
+  const a = f(ring), b = f(disc), w = vfFar(P, 0.004, 0, P.Rf), focus = Math.sqrt(abs2v(vfAt(P, 0, 0, P.Rf)));
+  assert.ok(Math.hypot(...w.map((v, i) => v - a[i] - b[i])) < 2e-3 * focus);        // (what the samples' steps along a hard edge leave)
+});
+test('away from the focus of an aberrated beam: the light’s own phase counts in what cancels', async () => {
+  // 60 rad of spherical aberration at the rim and 20 of coma, put on the example's pupil: against 1200 samples across, brute force
+  const { P } = await demoFocus('scattering-sphere', 1064), S = P.src, at = (x, y, g) => {
+    const q = S.at(x, y, g); if (!q) return q;
+    const u = Math.hypot(x, y) / 13.3335, ph = 60 * u ** 4 + 20 * u * u * x / 13.3335, c = Math.cos(ph), s = Math.sin(ph), o = q.slice();
+    for (const m of [3, 5, 7]) { o[m] = q[m] * c - q[m + 1] * s; o[m + 1] = q[m] * s + q[m + 1] * c; }
+    return o;
+  };
+  const made = M => {
+    const L = [], dA = 4 * S.hx * S.hy / M ** 2;
+    for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) { const x = -S.hx + (i + 0.5) * 2 * S.hx / M, y = -S.hy + (j + 0.5) * 2 * S.hy / M, q = Math.hypot(x, y) < 14 ? at(x, y, true) : null; if (q) L.push([...q, x, y]); }
+    const c = f => Float64Array.from(L, f);
+    return { ...P, X: c(q => q[0]), Y: c(q => q[1]), W: c(q => q[2] * dA), U: [3, 4, 5, 6, 7, 8].map(m => c(q => q[m])), RHO: c(q => Math.hypot(q[0], q[1], P.Rf)), x0: c(q => q[9]), y0: c(q => q[10]), dA, n: L.length, src: { ...S, at, dark: S.dark } };
+  };
+  const Q = made(64), F = made(1200);
+  for (const [x, z] of [[0.004, 0], [0.01, 0.01], [0, 0.03], [0, -0.03], [0.02, 0.06], [0, -0.1], [0.03, -0.08]]) near(wcm2(pupilSum(Q, x, 0, P.Rf + z).e, 0.1), wcm2(vfAt(F, x, 0, P.Rf + z), 0.1), 0.01, 'at ' + [x, z]);
 });

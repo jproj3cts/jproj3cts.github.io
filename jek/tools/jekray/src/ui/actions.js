@@ -10,15 +10,15 @@ import { makeElement, normElement } from '../state/elements.js';
 import { onTab } from '../state/tabs.js';
 import { lastTrace } from '../engines/trace.js';
 import {
-  H, W, canvas, ctx, fibreAtPx, figure, getCss, halfSize, hornShape, lightLayer, partsBw, removeFibre, requestRender,
-  selection, setSelFibreId, setSelection, sx, sy, themeDark, worldBox, wx, wy, otherHalf
+  answerFirst, H, W, canvas, ctx, fibreAtPx, figure, getCss, halfSize, hornShape, lightLayer, partsBw, removeFibre, requestRender,
+  selection, setSelFibreId, setSelection, sx, sy, themeDark, worldBox, wx, wy, otherHalf, stage
 } from './render.js';
 import { arrowAt, editText, flipEls, groupEls, groupOf, holdName, labelAt, noteAt, partsLocked, penEnded, restack, ungroupEls } from './drawings.js';
-import { RIGHT, drag, hitTest, setDrag, snapStep, snapVal } from './pointer.js';
+import { RIGHT, drag, hitTest, setDrag, snapStep, snapVal, tidyMm } from './pointer.js';
 import { portWorld, portsOf } from '../engines/fibre.js';
 import { V3D } from './view3d.js';
 import { stopSweepsFor, updateSweepButtons } from './optimise.js';
-import { renderPanel, showSection, syncPanel } from './panel.js';
+import { panelWaits, renderPanel, showSection, syncPanel } from './panel.js';
 import { h } from '../../../shared/ui/dom.js';
 import { accountGate, keepHere } from '../../../shared/ui/pro.js';
 import { benchIsOpening } from './opening.js';
@@ -29,11 +29,11 @@ import { goal } from '../../../shared/io/usage.js';
 import { savesToCloud } from '../io/cloud.js';
 import { downloaded } from '../../../shared/io/cloud-save.js';
 import { hooks } from '../core/hooks.js';
-import { autosaveNow, scheduleSave } from '../io/autosave.js';
-import { benchToSave, sweepBenchEdited, sweepsHandDone } from './sweeps.js';
+import { autosaveNow, saveTimer, scheduleSave } from '../io/autosave.js';
+import { benchToSave, playing, sweepBenchEdited, sweepsHandDone } from './sweeps.js';
 import { openDesign } from '../io/designs.js';
 import { deg, num } from '../core/maths.js';
-import { clamp } from '../../../shared/core/limits.js';
+import { ZOOM_MAX, clamp } from '../../../shared/core/limits.js';
 import { EMBED, LOCKED, TEST_MODE } from '../../../shared/core/runtime.js';
 
 /* ==========================================================================
@@ -157,18 +157,19 @@ function standClear(el) {
 /* A design just put on the bench with its light (els, already on it), moved as one to the nearest place where nothing stands
    and no light that was there passes, when its own is taken. Where its light leaves it (dir, the way it goes) is kept clear of
    parts too, if it can be, or what was there would be lit by it. In view first; else past the view's edge (showAll brings it in).
-   Returns whether it was moved */
-export function designStandsClear(els, dir) {
+   Returns whether it was moved. copy: these are copies (copyStandsClear), moved only if one of them stands on a part there,
+   and a copy of one part is kept clear of parts alone, as it may well be wanted in the light */
+export function designStandsClear(els, dir, copy) {
   const box = e => { const b = worldBox(e); return isFinite(b.x0 + b.x1 + b.y0 + b.y1) ? b : null; }, mine = new Set(els.map(e => e.id)), gap = 2;
   const around = L => L.reduce((a, b) => ({ x0: Math.min(a.x0, b.x0), x1: Math.max(a.x1, b.x1), y0: Math.min(a.y0, b.y0), y1: Math.max(a.y1, b.y1) }));
-  const own = els.map(box).filter(Boolean), there = project.elements.filter(e => onTab(e) && e.type !== 'draw' && !mine.has(e.id)).map(box).filter(Boolean);
+  const own = els.filter(e => !copy || e.type !== 'draw').map(box).filter(Boolean), there = project.elements.filter(e => onTab(e) && e.type !== 'draw' && !mine.has(e.id)).map(box).filter(Boolean);
   if (!own.length || !there.length) return false;
   // (the light as it was last drawn, before the design came)
-  const O = around(own), T = around(there), light = lightLines(), far = 1e5;
+  const O = around(own), T = around(there), light = copy && els.length === 1 ? [] : lightLines(), far = 1e5;
   const S = !dir ? O : Math.abs(dir[0]) >= Math.abs(dir[1]) ? { ...O, [dir[0] > 0 ? 'x1' : 'x0']: (dir[0] > 0 ? O.x1 + far : O.x0 - far) } : { ...O, [dir[1] > 0 ? 'y1' : 'y0']: (dir[1] > 0 ? O.y1 + far : O.y0 - far) };
   const hits = (B, dx, dy) => there.some(b => B.x0 + dx < b.x1 + gap && B.x1 + dx > b.x0 - gap && B.y0 + dy < b.y1 + gap && B.y1 + dy > b.y0 - gap);
   const free = (dx, dy) => !hits(O, dx, dy) && !light.some(q => lineHits(q, O.x0 + dx, O.x1 + dx, O.y0 + dy, O.y1 + dy, gap)), ahead = (dx, dy) => !hits(S, dx, dy);
-  if (free(0, 0) && ahead(0, 0)) return false;
+  if (copy ? !own.some(b => hits(b, 0, 0)) : free(0, 0) && ahead(0, 0)) return false;
   const { mL, mR, mT, mB } = stageClear(), seen = (dx, dy) => sx(O.x0 + dx) > mL && sx(O.x1 + dx) < W - mR && sy(O.y1 + dy) > mT && sy(O.y0 + dy) < H - mB;
   // (as far as clear past everything there, in twenty-four steps or fewer each way, whole millimetres; the nearest first)
   const w = O.x1 - O.x0, ht = O.y1 - O.y0, rx = Math.max(Math.abs(T.x1 - O.x0), Math.abs(O.x1 - T.x0)) + 3 * gap, ry = Math.max(Math.abs(T.y1 - O.y0), Math.abs(O.y1 - T.y0)) + 3 * gap;
@@ -181,6 +182,16 @@ export function designStandsClear(els, dir) {
   if (!to) return false;
   for (const e of els) { e.x = +(e.x + to[0]).toFixed(6); e.y = +(e.y + to[1]).toFixed(6); }
   return true;
+}
+/* Copies just put down (made, already on the bench, before it is drawn with them) taken to the nearest free place if they
+   stand on a part, the fibres between them with them. Laid 5 mm off the originals they overlapped them, and a bench copied
+   whole made cavities between them */
+function copyStandsClear(made) {
+  const x0 = made[0].x, y0 = made[0].y;
+  if (!designStandsClear(made, null, true)) return;
+  const dx = made[0].x - x0, dy = made[0].y - y0, ids = new Set(made.map(e => e.id));
+  for (const F of project.fibres || []) if (ids.has(F.a[0]) && ids.has(F.b[0])) for (const n of F.path || []) { n.x += dx; n.y += dy; }
+  showAll(made);
 }
 /* parts just put on the bench brought into view, all of them, once their panel has opened beside it: the view widened no
    more than it takes */
@@ -219,6 +230,7 @@ export function duplicate(el) {
   c.id = uid(); c.name = nextName(el.name.replace(/\s+\d+$/, '')); delete c.group;
   c.x += 5; c.y -= 5;
   project.elements.push(c);
+  copyStandsClear([c]);
   selectOne(c.id);
   changed(true);
 }
@@ -226,7 +238,7 @@ export function duplicate(el) {
 export function moveEls(list, dx, dy) {
   list = mateSpread(list);                                // (what is mated to them goes with them)
   const ids = new Set(list.filter(e => !e.locked).map(e => e.id));
-  for (const e of list) if (!e.locked) { e.x = +(e.x + dx).toFixed(4); e.y = +(e.y + dy).toFixed(4); }
+  for (const e of list) if (!e.locked) { e.x = tidyMm(e.x + dx); e.y = tidyMm(e.y + dy); }
   for (const F of project.fibres || []) if (ids.has(F.a[0]) && ids.has(F.b[0])) for (const n of F.path || []) { n.x += dx; n.y += dy; }
 }
 /* turned by deg about their middle: each element's own angle too, and the shapes of the
@@ -317,7 +329,8 @@ export function pasteClip(clip, at) {
   checkpoint();
   const map = new Map(), made = [], groups = new Map();
   const cx = clip.elements.reduce((a, e) => a + num(e.x, 0), 0) / clip.elements.length, cy = clip.elements.reduce((a, e) => a + num(e.y, 0), 0) / clip.elements.length;
-  // at the point given; else on top of the originals, nudged if they are on this tab
+  // at the point given; else on top of the originals, nudged if they are on this tab, or at the nearest free place if that
+  // is on a part
   let dx = 0, dy = 0;
   if (at) { dx = at[0] - cx; dy = at[1] - cy; }
   else if (clip.from === project.tab && project.elements.some(e => clip.elements.some(c => c.id === e.id))) { dx = 5; dy = -5; }
@@ -327,7 +340,7 @@ export function pasteClip(clip, at) {
     e.id = uid();
     if (e.group) { if (!groups.has(e.group)) groups.set(e.group, 'g' + uid().slice(1)); e.group = groups.get(e.group); }   // a group of its own
     if (project.elements.some(x => x.name === e.name) || made.some(x => x.name === e.name)) e.name = nextName(String(c.name).replace(/\s+\d+$/, ''));
-    e.x = +(e.x + dx).toFixed(4); e.y = +(e.y + dy).toFixed(4);
+    e.x = tidyMm(e.x + dx); e.y = tidyMm(e.y + dy);
     map.set(c.id, e.id); made.push(e);
     project.elements.push(e);             // at once, so the next one's name sees it
   }
@@ -349,6 +362,7 @@ export function pasteClip(clip, at) {
     project.fibres.push(G);
   }
   bxPasteRecords(project, clip.boxes, map);
+  if (!at && made.length) copyStandsClear(made);
   setSelection(made);
   changed(true);
   return true;
@@ -390,12 +404,13 @@ const pasteOnce = fn => {
 };
 
 /* ---------- The right-click menu ---------- */
-export function hideCtxMenu() { const m = document.getElementById('ctxMenu'); if (m) m.hidden = true; }
+export function hideCtxMenu() { const m = document.getElementById('ctxMenu'); if (m) m.hidden = true; panelWaits(false); }
 export function showCtxMenu(x, y, items) {
   const m = document.getElementById('ctxMenu');
   m.replaceChildren(...items.map(it => it === '-' ? h('div', { class: 'sep' }) :
     h('button', { type: 'button', role: 'menuitem', disabled: it.off && !it.why ? '' : null, class: it.off && it.why ? 'rt-off rt-proneed' : null, 'aria-disabled': it.off && it.why ? 'true' : null, title: it.off && it.why ? it.why : null,
-      onclick: () => { hideCtxMenu(); if (it.off) { if (it.why) { if (!/^Sign in/.test(it.why)) toast(it.why, true); hooks.proFix(it.label.toLowerCase()); } } else it.fn(); } }, it.label, it.key && !(it.off && it.why) ? h('span', { class: 'k' }, it.key) : null)));
+      // (shut and that painted before the work of it: a copy of a large body took most of a second)
+      onclick: () => { hideCtxMenu(); if (it.off) { if (it.why) { if (!/^Sign in/.test(it.why)) toast(it.why, true); hooks.proFix(it.label.toLowerCase()); } } else answerFirst(it.fn); } }, it.label, it.key && !(it.off && it.why) ? h('span', { class: 'k' }, it.key) : null)));
   m.hidden = false;
   // placed, then moved by however far off it landed: whatever box it is fixed to
   m.style.left = '0px'; m.style.top = '0px';
@@ -414,7 +429,7 @@ export function benchMenu(X, Y, hit, at, in3d) {
         '-', { label: 'Add a note here', fn: () => noteAt(snapVal(at[0]), snapVal(at[1])) }, { label: 'Add an arrow here', fn: () => arrowAt(snapVal(at[0]), snapVal(at[1])) }])]);
     return;
   }
-  if (!(hit.id === selectedId || extraSel.has(hit.id))) { setSelection(groupOf(hit).sort((a, b) => (b === hit) - (a === hit))); }
+  if (!(hit.id === selectedId || extraSel.has(hit.id))) { panelWaits(true); setSelection(groupOf(hit).sort((a, b) => (b === hit) - (a === hit))); }
   const list = selection(), n = list.length, locked = list.every(x => x.locked), one = n === 1 ? list[0] : null;
   const grouped = n > 1 && list.every(x => x.group && x.group === list[0].group);
   showCtxMenu(X, Y, [
@@ -454,6 +469,12 @@ export function panView(dx, dy) {
   requestRender();
 }
 
+/* the wheel turned by dy: the bench zoomed about the point px, py of the page's view, which stays where it is */
+export function wheelZoom(dy, px, py) {
+  const v = V(), bx = wx(px), by = wy(py), s = Math.min(ZOOM_MAX, Math.max(0.05, v.scale * Math.exp(-dy * 0.0015)));
+  v.scale = s; v.cx = bx - (px - W / 2) / s; v.cy = by + (py - H / 2) / s;
+  scheduleSave(); requestRender();
+}
 function zoomTo(els) {
   if (!els.length) return;
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
@@ -467,6 +488,37 @@ export function zoomToSelection() { if (V3D.active()) { V3D.zoomSel(); return; }
 /* The minimap: everything on this tab small, with the view as a rectangle; shown only when
    some of it is off screen. Click or drag on it to move the view there. */
 let miniMap = null;
+/* The map gives way to what is under it: a part, or a drag on the bench that comes to its corner. It fades out once that
+   has been so for a moment, and in again some while after it is over, so nothing passing makes it flicker; while a sweep
+   plays it is left as it is. A Map button stands in its corner meanwhile and brings it out over the part, until the bench
+   is pressed on again. Not while it is itself in use (the pointer on it) */
+const MAP_GOES = 150, MAP_BACK = 600;                    // ms
+const mapWay = { away: false, timer: 0, want: false, asked: false, over: false, on: false, pt: null, key: '', at: null };
+function mapShown() {
+  const mc = document.getElementById('minimap'), b = document.getElementById('btnMap');
+  mc.classList.toggle('rt-away', mapWay.away);
+  b.hidden = !mapWay.away || mc.hidden;
+}
+/* its place on the bench, read again only when the bench has changed its size */
+function mapPlace(mc) {
+  const key = W + 'x' + H;
+  if (mapWay.key !== key) { mapWay.key = key; mapWay.at = [mc.offsetLeft, mc.offsetTop, mc.offsetLeft + mc.offsetWidth, mc.offsetTop + mc.offsetHeight]; }
+  return mapWay.at;
+}
+function mapGivesWay() {
+  const mc = document.getElementById('minimap'), M = mapWay;
+  if (mc.hidden) { clearTimeout(M.timer); Object.assign(M, { away: false, timer: 0, asked: false, over: false, key: '' }); mapShown(); return; }
+  const [l, t, r, b] = mapPlace(mc), P = M.pt;
+  if (r <= l || playing.size) return;                      // (not drawn: 3D, a phone)
+  const under = !!P && P[0] > l && P[0] < r && P[1] > t && P[1] < b
+    || project.elements.some(e => { if (!onTab(e) || e.type === 'draw' && e.id !== selectedId) return false; const B = worldBox(e); return sx(B.x1) > l && sx(B.x0) < r && sy(B.y0) > t && sy(B.y1) < b; });
+  if (!under) M.asked = false;
+  const want = under && !M.asked && !M.on && !M.over;
+  if (want === M.away) { clearTimeout(M.timer); M.timer = 0; return; }
+  if (M.timer && M.want === want) return;
+  clearTimeout(M.timer); M.want = want;
+  M.timer = setTimeout(() => { M.timer = 0; M.away = want; mapShown(); }, want ? MAP_GOES : MAP_BACK);
+}
 export function drawMinimap() {
   const mc = document.getElementById('minimap');
   if (!mc) return;
@@ -474,8 +526,11 @@ export function drawMinimap() {
   const vx0 = wx(0), vx1 = wx(W), vy0 = wy(H), vy1 = wy(0);
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
   for (const e of els) { const r = halfSize(e); x0 = Math.min(x0, e.x - r); x1 = Math.max(x1, e.x + r); y0 = Math.min(y0, e.y - r); y1 = Math.max(y1, e.y + r); }
-  if (!els.length || (x0 >= vx0 && x1 <= vx1 && y0 >= vy0 && y1 <= vy1)) { mc.hidden = true; miniMap = null; return; }
+  // (kept while a sweep plays: a part swept over the view's edge would have it come and go, and what stands above it jump)
+  const kept = !mc.hidden && playing.size > 0;
+  if (!els.length || (x0 >= vx0 && x1 <= vx1 && y0 >= vy0 && y1 <= vy1) && !kept) { mc.hidden = true; miniMap = null; mapGivesWay(); return; }
   mc.hidden = false;
+  mapGivesWay();
   x0 = Math.min(x0, vx0); x1 = Math.max(x1, vx1); y0 = Math.min(y0, vy0); y1 = Math.max(y1, vy1);
   const mw = 180, mh = 120, d = window.devicePixelRatio || 1;
   if (mc.width !== mw * d) { mc.width = mw * d; mc.height = mh * d; }
@@ -498,10 +553,15 @@ export function drawMinimap() {
     const L = Math.min(b.len, 4 * (x1 - x0 + y1 - y0));
     g.moveTo(MX(b.x0), MY(b.y0)); g.lineTo(MX(b.x0 + b.dx * L), MY(b.y0 + b.dy * L));
   } g.stroke(); }
-  // and the rays, where the light is rays: at this size a couple of hundred, evenly through them, look like all of them
-  const rays = (lastTrace.rays || []).filter(r => r.bench === project.tab && r.pts.length >= 4), every = Math.max(1, Math.ceil(rays.length / 200));
-  for (let i = 0; i < rays.length; i += every) {
-    const p = rays[i].pts; g.strokeStyle = rays[i].colour; g.beginPath(); g.moveTo(MX(p[0]), MY(p[1]));
+  // and the rays, where the light is rays: at this size some of them, evenly through each source's, look like all of
+  // them. Each one drawn is drawn whole, every piece of it from the source on (a lens, a splitter starts a new piece:
+  // every so many pieces kept one place in the ray and left out the rest), and a source with few keeps them all
+  const rays = (lastTrace.rays || []).filter(r => r.bench === project.tab && r.pts.length >= 4), bySrc = new Map();
+  for (const r of rays) { let m = bySrc.get(r.src); if (!m) bySrc.set(r.src, m = new Map()); if (!m.has(r.rid)) m.set(r.rid, m.size); }
+  const thin = Math.ceil(rays.length / 200), every = new Map([...bySrc].map(([s, m]) => [s, clamp(thin, 1, Math.max(1, Math.floor(m.size / 24)))]));
+  for (const r of rays) {
+    const m = bySrc.get(r.src), n = every.get(r.src); if (m.get(r.rid) % n !== (m.size >> 1) % n) continue;      // (its middle one among them)
+    const p = r.pts; g.strokeStyle = r.colour; g.beginPath(); g.moveTo(MX(p[0]), MY(p[1]));
     for (let j = 2; j + 1 < p.length; j += 2) g.lineTo(MX(p[j]), MY(p[j + 1]));
     g.stroke();
   }
@@ -669,18 +729,21 @@ function stageClear() {
   return { mL, mR, mT, mB, vw: Math.max(80, W - mL - mR), vh: Math.max(80, H - mT - mB) };
 }
 /* a part just added that is far bigger than the view (an instrument at a lens's zoom): zoomed out to take it. The first
-   part on its tab is given room for the next beside it; with others there, the view moves no more than takes the part in */
-export function viewTakes(el) {
+   part on its tab is given room for the next beside it; with others there, the view moves no more than takes the part in.
+   One dropped at a point of the page (at) stays under the pointer, the bench made smaller about it, but for what brings
+   its edges in */
+export function viewTakes(el, at) {
   if (V3D.active()) return;
   const B = worldBox(el), { mL, mR, mT, mB, vw, vh } = stageClear(), s0 = V().scale;
   for (let i = 0; i < portsOf(el).length; i++) { const Q = portWorld(el, i); B.x0 = Math.min(B.x0, Q.x); B.x1 = Math.max(B.x1, Q.x); B.y0 = Math.min(B.y0, Q.y); B.y1 = Math.max(B.y1, Q.y); }
-  const w = B.x1 - B.x0, hh = B.y1 - B.y0, first = !project.elements.some(e => e !== el && onTab(e)), most = first ? 0.7 : 1;
+  const w = B.x1 - B.x0, hh = B.y1 - B.y0, first = !project.elements.some(e => e !== el && onTab(e)), most = first && !at ? 0.7 : 1;
   if (!(w * s0 > most * vw || hh * s0 > most * vh)) return;
-  const s = Math.max(0.05, Math.min(vw / w, vh / hh) * (first ? 0.35 : 0.95));
-  if (first) Object.assign(V(), { cx: (B.x0 + B.x1) / 2 - (mL - mR) / (2 * s), cy: (B.y0 + B.y1) / 2 + (mT - mB) / (2 * s), scale: s });
+  const s = Math.max(0.05, Math.min(vw / w, vh / hh) * (!first ? 0.95 : at ? 0.6 : 0.35));
+  if (first && !at) Object.assign(V(), { cx: (B.x0 + B.x1) / 2 - (mL - mR) / (2 * s), cy: (B.y0 + B.y1) / 2 + (mT - mB) / (2 * s), scale: s });
   else {
     // (the point in the middle of the view stays there, but for what brings the part's edges in)
     const fit = (c, lo, hi) => Math.min(Math.max(c, lo), Math.max(lo, hi));
+    if (at) { const r = canvas.getBoundingClientRect(); Object.assign(V(), { cx: el.x - (at[0] - r.left - W / 2) / s, cy: el.y + (at[1] - r.top - H / 2) / s }); }
     Object.assign(V(), { cx: fit(V().cx, B.x1 - (W / 2 - mR) / s, B.x0 + (W / 2 - mL) / s), cy: fit(V().cy, B.y1 - (H / 2 - mT) / s, B.y0 + (H / 2 - mB) / s), scale: s });
   }
   scheduleSave(); requestRender();
@@ -750,12 +813,15 @@ export function downloadFile(filename, blob) {
 export function safeFileName(name) {
   return (name || 'bench').replace(/[\\/:*?"<>|]+/g, '').replace(/\s+/g, ' ').trim().slice(0, 80).trim() || 'bench';
 }
-/* Save's dot: an edit since the bench was opened or saved (a cloud bench is saved as it goes) */
+/* Save's dot: an edit since the bench was opened or saved (a cloud bench is saved as it goes). Kept with the autosave, so
+   that it is there after a reload: written with the edit, and again as it goes */
 export let unsaved = false;
 export function markUnsaved(on) {
+  const was = unsaved;
   unsaved = !!on;
   const d = document.getElementById('saveDot');
   if (d) d.hidden = !on;
+  if (was && !on && !saveTimer && !benchIsOpening()) autosaveNow();
 }
 export function saveFile() {
   if (!accountGate('save the bench as a file')) return;
@@ -835,9 +901,10 @@ export function wireActions() {
   });
   function benchContext(e) {
     const rect = canvas.getBoundingClientRect(), px = e.clientX - rect.left, py = e.clientY - rect.top, at = [wx(px), wy(py)];
-    const hit = hitTest(px, py) || (labelAt(px, py) || {}).el || null, fh = hit || partsLocked() ? null : fibreAtPx(px, py);
+    // (a chosen part under the pointer is the one meant, though another lies over it, as for the left button)
+    const hit = hitTest(px, py, x => x.id === selectedId || extraSel.has(x.id)) || hitTest(px, py) || (labelAt(px, py) || {}).el || null, fh = hit || partsLocked() ? null : fibreAtPx(px, py);
     if (fh) {
-      setSelFibreId(fh.id); selectOne(null); renderPanel(); requestRender();
+      panelWaits(true); setSelFibreId(fh.id); selectOne(null); renderPanel(); requestRender();
       showCtxMenu(e.clientX, e.clientY, [
         { label: 'Straighten', off: !((fh.path && fh.path.length) || fh.ta != null || fh.tb != null), fn: () => { checkpoint(); fh.path = []; fh.ta = null; fh.tb = null; changed(true); } },
         { label: 'Delete fibre', key: 'Del', fn: () => removeFibre(fh) }]);
@@ -848,7 +915,11 @@ export function wireActions() {
 
   document.addEventListener('pointerdown', e => { const m = document.getElementById('ctxMenu'); if (m && !m.hidden && !m.contains(e.target)) hideCtxMenu(); }, true);
 
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') hideCtxMenu(); });
+  // (Escape shuts it, and only it: heard before the bench's own keys, which would drop the selection)
+  document.addEventListener('keydown', e => {
+    const m = document.getElementById('ctxMenu');
+    if (e.key === 'Escape' && m && !m.hidden) { e.preventDefault(); e.stopImmediatePropagation(); hideCtxMenu(); }
+  }, true);
 
   // leaving the page with changes not saved to a file (or the cloud): this browser keeps the bench, up to its last edit,
   // and opens it again next time. The browser's question is asked only when that cannot be done (no room for it, or
@@ -879,7 +950,6 @@ export function wireActions() {
 
   {
     const mc = document.getElementById('minimap');
-    let on = false;
     const go = e => {
       if (!miniMap) return;
       const r = mc.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
@@ -887,10 +957,22 @@ export function wireActions() {
       V().cy = miniMap.y0 + (miniMap.mh - my - miniMap.oy) / miniMap.k;
       requestRender();
     };
-    mc.addEventListener('pointerdown', e => { on = true; mc.setPointerCapture(e.pointerId); go(e); });
-    mc.addEventListener('pointermove', e => { if (on) go(e); });
-    const end = () => { if (on) { on = false; scheduleSave(); } };
+    mc.addEventListener('pointerdown', e => { mapWay.on = true; mc.setPointerCapture(e.pointerId); go(e); });
+    mc.addEventListener('pointermove', e => { if (mapWay.on) go(e); });
+    const end = () => { if (mapWay.on) { mapWay.on = false; scheduleSave(); mapGivesWay(); } };
     mc.addEventListener('pointerup', end); mc.addEventListener('pointercancel', end);
+    // the wheel over it zooms the bench, about the middle of the view: it comes up under the pointer as the bench is zoomed
+    mc.addEventListener('wheel', e => { e.preventDefault(); wheelZoom(e.deltaY, W / 2, H / 2); }, { passive: false });
+    // the pointer resting on it, and a drag on the bench come under it (a part off the palette is the browser's own drag)
+    mc.addEventListener('pointerenter', e => { mapWay.over = !e.buttons; mapGivesWay(); });
+    mc.addEventListener('pointerleave', () => { mapWay.over = false; mapGivesWay(); });
+    const at = e => { const r = stage.getBoundingClientRect(); mapWay.pt = [e.clientX - r.left, e.clientY - r.top]; mapGivesWay(); };
+    const off = () => { if (mapWay.pt) { mapWay.pt = null; mapGivesWay(); } };
+    canvas.addEventListener('pointerdown', () => { mapWay.asked = false; });
+    canvas.addEventListener('pointermove', e => { if (e.buttons) at(e); else off(); });
+    stage.addEventListener('dragover', at);
+    for (const t of ['pointerup', 'pointercancel', 'dragend', 'drop', 'blur']) window.addEventListener(t, off, true);
+    document.getElementById('btnMap').addEventListener('click', () => { clearTimeout(mapWay.timer); Object.assign(mapWay, { timer: 0, asked: true, away: false }); mapShown(); });
   }
 
   document.getElementById('measureBar').addEventListener('click', e => {

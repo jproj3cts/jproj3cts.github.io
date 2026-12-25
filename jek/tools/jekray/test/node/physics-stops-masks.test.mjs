@@ -161,3 +161,11 @@ test('rings finer than the round grid are said to be, wherever its samples fall 
   for (const d of [0.02, 0.021, 0.0195]) { const { T } = open('field', [laser({ w0: 1, width: 2, wavelength: 633, popN: 256 }), mask('step(sin(2*pi*r/' + d + '))')]); assert.deepEqual([...BT.popRun(T.beams, BT.popSources()).notes.coarse], ['M'], d + ' mm'); }
   const { T } = open('field', [laser({ w0: 1, width: 2, popN: 256 }), mask('circ(r/0.5)')]); assert.deepEqual([...BT.popRun(T.beams, BT.popSources()).notes.coarse], [], 'a pinhole is not');
 });
+
+// (SP-168: the refining of an opening's edge stopped by what gets through, so the few per cent an iris stops was a hundredth out)
+test('what an opening wider than the beam stops is as near as what it lets through', () => {
+  for (const [shape, through] of [['iris', hole], ['slit', a => band(-a, a)]]) for (const k of [0.8, 1, 1.25, 1.5]) {
+    const a = k * WM, b = open('gauss', [laser(), stop({ shape, aperture: 2 * a, outer: 200 })]);
+    near(PC.blockedPct(b.el('M')) / 100, 1 - through(a), 1e-3, shape + ' of ' + k + ' beam radii stops');
+  }
+});

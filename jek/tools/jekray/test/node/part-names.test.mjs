@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openBench } from '../../headless.mjs';
 
-const { ST } = await (await import('../../headless.mjs')).engine();
+const E = await (await import('../../headless.mjs')).engine(), { ST } = E;
+//XX (await import('../../headless.mjs')).engine();
 const { namedValues, nameFollowing } = await import('../../src/engines/part-names.js');
 const after = async (el, change) => {
   await openBench({ format: 'jekray', version: 1, elements: [{ id: 'p', ...el }] });
@@ -40,4 +41,14 @@ test('a kind that is a value in words: a diverging lens made to converge, a half
   assert.equal(await after(lens('Lens', 52.2), e => { for (const q of e.surfaces) q.R *= -1; }), 'Lens');
   assert.equal(await after({ type: 'waveplate', name: 'Half-wave plate', retard: 0.5 }, e => { e.retard = 0.25; }), 'Quarter-wave plate');
   assert.equal(await after({ type: 'waveplate', name: 'Waveplate', retard: 0.25 }, e => { e.retard = 0.5; }), 'Waveplate');
+});
+test('a lens is named by its focal length in the light that reaches it, and keeps the name when only the light changes', async () => {
+  await openBench({ format: 'jekray', version: 1, elements: [
+    { type: 'source', name: 'IR', x: -60, y: 60, wavelength: 1550, width: 2 }, { type: 'source', name: 'Blue', x: -60, y: 0, wavelength: 405, width: 2 }, lens('f = 48 mm biconvex')] });
+  E.TRACE.setLastTraceKey(null); E.TRACE.traceScene();
+  const L = ST.project.elements[2], f = nm => E.TRACE.paraxial(L, nm).efl, A = namedValues(L);
+  assert.equal(A.at, 405); assert.equal(A.f, f(405)); assert.ok(Math.abs(f(1550) - f(405)) > 1);
+  L.y = 60; E.TRACE.setLastTraceKey(null); E.TRACE.traceScene();
+  assert.equal(namedValues(L).at, 1550);
+  assert.equal(nameFollowing(L.name, A, namedValues(L, A.at)), L.name);
 });

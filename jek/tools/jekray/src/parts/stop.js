@@ -6,7 +6,7 @@ import { clamp } from '../../../shared/core/limits.js';
 /* Stop: An aperture: iris, slit, double slit, slit comb, knife edge or beam block. */
 export const STOP = {
   type: 'stop', label: 'Stop',
-  picker: [{ key: 'stop', short: 'Stop (iris, slit, block)', long: 'Stop: an iris, a slit, a knife edge or a beam block' }],
+  picker: [{ key: 'stop', short: 'Stop (iris, slits, block)', long: 'Stop: an iris, a slit, a double slit, a comb of slits, a knife edge or a beam block' }],
   keys: ['stop'],
   make: (x, y) => ({ type: 'stop', name: nextName('Stop'), x, y, angle: 0, aperture: 5, outer: 25.4 }),
   norm(e, base) {

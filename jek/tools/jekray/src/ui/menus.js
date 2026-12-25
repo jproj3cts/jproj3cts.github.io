@@ -32,16 +32,19 @@ export function showDisplay() {
   const theme = h('select', { id: 'rtDisplayTheme' }, ...themes.map(b => h('option', { value: b.dataset.theme }, b.textContent.replace('\u2713', '').trim())));
   const on = themes.find(b => b.getAttribute('aria-checked') === 'true'); if (on) theme.value = on.dataset.theme;
   theme.addEventListener('change', () => { const b = document.querySelector('#themeMenu [data-theme="' + theme.value + '"]'); if (b) b.click(); setTimeout(again); });
-  const look = poolItem('btnRayLook');
+  const look = poolItem('btnRayLook'), in3d = V3D.active();
   infoDialog('Display', [
     h('p', { class: 'note', style: 'margin-top:0' }, 'How the bench is drawn. None of it changes what the parts read.'),
     h('h3', null, 'The light'),
     tickRow('btnLightFade', 'Fade weak rays and beams', again),
     ...(look && !look.hidden ? [h('div', { style: 'margin-top:0.5rem' }, btn('btnRayLook', 'How the rays look\u2026'))] : []),
     h('h3', null, 'Names'),
-    tickRow('btnNames', 'Names on the bench', again),
-    h('div', { style: 'display:flex;gap:0.5rem;margin-top:0.3rem' }, btn('btnNamesUp', 'Larger names'), btn('btnNamesDown', 'Smaller names')),
-    tickRow('btnNamesFixed', 'A fixed size on screen', again),
+    // (in 3D its own switch, and the 2D bench's three greyed: they change nothing there)
+    ...(in3d ? [tickRow('btnNames3d', 'Names in 3D', again), h('p', { class: 'note', style: 'margin:0.5rem 0 0' }, 'These are for the bench in 2D:')] : []),
+    h('fieldset', { class: 'rt-plainset', id: 'rtDisplayNames2d', disabled: in3d ? '' : null },
+      tickRow('btnNames', 'Names on the bench', again),
+      h('div', { style: 'display:flex;gap:0.5rem;margin-top:0.3rem' }, btn('btnNamesUp', 'Larger names'), btn('btnNamesDown', 'Smaller names')),
+      tickRow('btnNamesFixed', 'A fixed size on screen', again)),
     h('h3', null, 'The bench'),
     tickRow('btnHoles', 'Grid holes on the bench', again),
     tickRow('btnRailToggle', 'Parts rail on the bench', again),

@@ -13,21 +13,23 @@ element: { palette: Free space, type: screen }
 
 A screen is a line across the bench, flat or curved, facing the light it records. By default it stops the light it records, and its back stops the light that comes from behind: that is not recorded, and the panel says **Light reaches its back**. Untick **Stop the rays it records** and it samples the light without stopping it, from either side, so a screen can sit in the middle of a system or read what a cavity sends back toward its laser.
 
-A screen, detector or camera that no light reaches says why under its name: there is no source, the light meets its back or its edge, it fell below the power floor, or the part it ends at on the way (**The light ends at Stop 1**), a stop, a crossed polariser, the back of a mirror, a housing. Up to three are named, the one that takes the most first, and none where more of the light leaves the bench than ends on it. The Bench panel has the same row. A curved screen's centre of curvature can be on either side. A negative radius puts it on the side the light comes from, like a retina.
+A screen, detector or camera that no light reaches says why under its name: there is no source, the light meets its back or its edge, it fell below the power floor, or the part it ends at on the way (**The light ends at Stop 1**), a stop, a crossed polariser, the back of a mirror, a housing. Up to three are named, the one that takes the most first, with how many others take a hundredth of the light or more (**and 2 others**), and none where more of the light leaves the bench than ends on it. The Bench panel has the same row. A curved screen's centre of curvature can be on either side. A negative radius puts it on the side the light comes from, like a retina.
 
 ### Rays
 
 Each ray that lands is recorded with where it lands, its power, its direction, its optical path and its polarisation. From the rays the screen gives:
 
-- the spot's power, its centroid $$\bar y$$ and its RMS radius about the centroid, weighted by power (the Readout also gives the centroid's place on the bench, X and Y, as the distance along the screen runs down the bench on a screen facing back along x):
+- the spot's power, its centroid $$\bar y$$ and its RMS radius about the centroid, weighted by power (the Readout also gives the centroid's place on the bench, X, Y and Z, as the distance along the screen runs down the bench on a screen facing back along x):
 
   $$
   \sigma_y = \sqrt{\frac{\sum_k P_k\,(y_k - \bar y)^2}{\sum_k P_k}};
   $$
 
+- how many rays its power is **counted from**, where some of those sent miss the screen: each is an equal share, so a small screen in a wide beam reads coarsely, and more rays bring it closer;
 - its **Full width**: the distance between the two outermost rays;
-- the binned intensity, rays of one launch added as fields bin by bin, which shows interference fringes;
-- the wavefront: each ray's optical path to a reference sphere centred on the centroid, as an RMS and peak-to-valley error;
+- the binned intensity, rays of one launch added as fields bin by bin, which shows interference fringes. The Readout's **Fringe visibility, of its profile** and **Interference, of its profile** are read from it; the power and the spot add the paths as powers;
+- its **mean optical path**: over every arrival, weighted by power, so both arms of an interferometer count;
+- the wavefront: each ray's optical path, where it first arrives, to a reference sphere centred on the centroid, as an RMS and peak-to-valley error;
 - which way the light arrives: its **beam direction** on the bench (degrees, as a part's angle: the power-weighted mean of the rays' directions) and its **arrival angle** off the screen's normal. A prism's deviation is the beam direction against the light's direction before it; the optimiser and the exercises can aim at either.
 
 With interpolation on (the default, `binInterp`), each beam of rays is laid onto the bins as a sampled wavefront before the fields are added, which stops fringes aliasing against the ray spacing.
@@ -35,6 +37,8 @@ With interpolation on (the default, `binInterp`), each beam of rays is laid onto
 ### Gaussian beams
 
 With the bench's light worked out as **Gaussian beams** (**Settings › Gaussian beams**), the **Screen** tab's readout is of the beams that arrive, those of one launch added as fields. It says **Read from** the Gaussian beams, and counts **Beams arriving**, where in Rays it counts **Rays hitting**. An unpolarised source sends its light as two beams, its s and p halves, so its one spot counts as two beams. Its rays are counted once each, not once a half. A source with no beam of its own, a lamp for instance, is still traced as rays, and they are counted beside the beams. **Power received** is in mW and as a share of what the sources emit.
+
+Where the beams that arrive cancel all over the screen, as at the dark output of a balanced interferometer, the screen is dark: it says so under its name, gives no spot and draws no profile, and **Power without interference** is what the same beams would bring added as powers. Light under $$10^{-12}$$ of that is taken as none: it is a phase of $$10^{-6}$$ radians, less than the arithmetic keeps of a path of many wavelengths.
 
 A beam has no outermost ray, so in place of Full width the readout gives its **Width (1/e²)** along the screen, four times the RMS radius above:
 
@@ -44,7 +48,7 @@ $$
 
 the second-moment width of ISO 11146. For a Gaussian beam it is $$2w$$, the distance between the points where the intensity has fallen to $$1/e^2$$ of its peak. For fringes, or several beams on one screen, it is still $$4\sigma_y$$ of all their light. The scan, the optimiser and File › Export › Data take the same figure under the same name. Where only rays land, a lamp's for instance, it stays the Full width.
 
-A Gaussian beam stays a Gaussian through every lens, so its radius and waist leave out the lens's **aberration**. Where that would change the radius at the screen by a tenth or more, a row names the part that adds most of it and gives about what the radius is with it. It is told from 512 rays drawn from the beam and bent by the real surfaces. A 4 mm beam through the opening bench's lens is about 1.6 times as wide at the Gaussian figures' focus as they say, and its smallest spot is a little nearer the lens; the diffracted field has both.
+A Gaussian beam stays a Gaussian through every lens, so its radius and waist leave out the lens's **aberration**. Where that would change the radius at the screen by a tenth or more, a row names the part that adds most of it and gives about what the radius is with it. The line under the screen's name gives the spot with it too, and the note under the readout how far off the beam is then narrowest. It is told from 512 rays drawn from the beam and bent by the real surfaces. A 4 mm beam through the opening bench's lens is about 1.6 times as wide at the Gaussian figures' focus as they say, and its smallest spot is a little nearer the lens; the diffracted field has both.
 
 In the diffracted field that readout, and the line under the screen's name, are still the Gaussian beams' and say so. The field's own figures are on the Diffraction tab.
 
@@ -55,13 +59,17 @@ The **Diffraction** tab shows the field that arrives from every Gaussian beam an
 - **Gaussian beams**, from the field engine;
 - **Ray fans**, taken as uniform pupils of their width and curvature.
 
-Light from separate lasers counts for each one's power: the map and figures are per unit power of the strongest arrival's laser, the others in proportion. The irradiance map and the **peak irradiance** count all the light that arrives, at the brightest point: an unpolarised source's two halves, every line and laser, and the interference of one laser's own beams. From the strongest arrival alone it gives the point spread function, the MTF (quoted at a spatial frequency you set), enclosed energy, and the Strehl ratio. Strehl is the peak against the highest peak the same light could make at the screen: every surface’s aberration taken out, and the wave leaving the last surface given the curvature that brings it best together there. So defocus against the screen counts, and the ratio is at most 1. On the radial profile and the enclosed energy, the dashed upright line is the Airy radius of the numerical aperture. On a still bench the figures show first and the Strehl ratio reads **working it out…** until its ideal, a second run of the whole field, is in. While a sweep plays with the diffracted field shown, the Strehl ratio reads **when paused**: working it out takes as long as the field itself, so it is left out of the steps rendered ahead and filled in when the sweep is paused. The optimiser's Strehl goal and File › Export › Data get it at every step. The trap of the Trap tab is treated the same way unless that tab is open when the sweep starts: then it is worked out for every step.
+Light from separate lasers counts for each one's power: the map and figures are per unit power of the strongest arrival's laser, the others in proportion. The irradiance map and the **peak irradiance** count all the light that arrives, at the brightest point: an unpolarised source's two halves, every line and laser, and the interference of one laser's own beams. From the strongest arrival alone it gives the point spread function, the MTF (quoted at a spatial frequency you set), enclosed energy, and the Strehl ratio. Strehl is the peak against the highest peak the same light could make at the screen: every surface’s aberration taken out, and the wave leaving the last surface given the curvature that brings it best together there. So defocus against the screen counts, and the ratio is at most 1. On the radial profile and the enclosed energy, the dashed upright line is the Airy radius of the numerical aperture. On a still bench the figures show first and the Strehl ratio reads **working it out…** until its ideal, a second run of the whole field, is in. While a sweep plays, each plot keeps one scale, the brightest and the widest any step has had so far, so a spot that dims or narrows is seen to. While a sweep plays with the diffracted field shown, the Strehl ratio reads **when paused**: working it out takes as long as the field itself, so it is left out of the steps rendered ahead and filled in when the sweep is paused. The optimiser's Strehl goal and File › Export › Data get it at every step. The trap of the Trap tab is treated the same way unless that tab is open when the sweep starts: then it is worked out for every step.
 
 The MTF ends at its **cut-off frequency**, which the tightest opening on the light’s way sets (a stop, a lens’s rim or a ray fan’s own width): $$2a / \lambda B$$ for an opening of half width $$a$$, where $$B$$ is how far off the axis a ray leaving its middle lands on the screen, per radian. That is $$2a / \lambda f$$ at the focus of a lens. Past it the MTF is 0. A slit has a cut-off across its width only. A Gaussian beam that no opening cuts has no cut-off, and its curve is drawn to where it has died away.
 
 **Beam radius w** is twice the standard deviation of the irradiance along each direction, the 1/e² radius for a Gaussian. Behind a hard edge that has no limit, since the rings of an Airy pattern fall off too slowly, so the panel gives the **radius at 1/e² of the peak** instead: where the irradiance last falls to 13.5% of its highest.
 
-**Map scale** draws the map linear, or logarithmic over 30 or 60 dB below its brightest point; the bar under the map says which colour is what. It is the map's alone: **Field intensity** in Bench settings is for the field drawn between the parts.
+On this plot, and every plot in a panel, **Ctrl** with the wheel, or a pinch on a trackpad, zooms about the cursor (**Shift** across only, **Alt** up and down only). Drag to pan and double-click to see it whole again. The wheel alone scrolls the panel.
+
+**Map scale** draws the map linear, or logarithmic over 30 or 60 dB below its brightest point; the bar under the map says which colour is what. It is the map's alone: **Field intensity** in Bench settings is for the field drawn between the parts. While a sweep plays the map is drawn against the brightest the sweep has shown. **Its top in a sweep** (there once something is swept) set to *Each step's own* draws each step against its own brightest point, so a dim step's shape is seen.
+
+A pixel of the map is its light's mean over the pixel's area wherever the light has detail finer than the pixel: a spot smaller than one, or fringes finer than three of them. Such fringes fade to an even brightness on the map, which says so, and no coarser ones appear in their place. The **Fringe visibility** and the **peak irradiance** are still the fringes' own. The map's PNG, its CSV, the data export and a camera's picture have the same pixels.
 
 Near a steep focus the vector focal field is used (**Vector focus**: auto, on or off), so a screen at the focus of a high-NA objective shows the field along the axis too (see [Free-space optics: steep foci](/jek/docs/jekray/free-space/#steep-foci)).
 
@@ -108,7 +116,9 @@ $$
 \alpha = \frac{\alpha_0}{1 - i k^3 \alpha_0/(6\pi\varepsilon_0 n_m^2)}.
 $$
 
-From the brightest point, Newton's method on the force finds where it is zero. The stiffness there gives the trap frequencies each way. The tab also gives the depth (in kelvin, and in units of $$kT$$), the scattering rate and recoil heating, and for a sphere the damping by the gas around it.
+The real part of $$\alpha$$ is the pull towards bright light. The imaginary part is the push of the light, radiation pressure, and it is taken from Mie theory for the sphere's size: $$\operatorname{Im}\alpha = \varepsilon_0 n_m^2 C_{pr}/k$$, with $$C_{pr} = C_{ext} - \langle\cos\theta\rangle C_{sca}$$. The scattered power and the radiation pressure the tab gives are $$C_{sca} I$$ and $$n_m C_{pr} I/c$$ of the same calculation. The pull is a small dipole's at any size. Past a $$ka$$ of 0.5 ($$a$$ the radius; 0.15 for a metal) it is rough, and so are the depth, the frequencies and whether the particle is held; the tab says so there.
+
+From the brightest point, Newton's method on the force finds where it is zero. The stiffness there, given for a sphere in pN/µm, gives the trap frequencies each way. The tab also gives the depth (in kelvin, and in units of $$kT$$), the scattering rate and recoil heating, and for a sphere the damping by the gas or water around it. **Where** gives the trap's place, and for a Particle part how far the part is from it.
 
 ### A particle from an older bench
 
@@ -141,6 +151,7 @@ The glow is drawn, not measured: it is the same however strong the light, and it
 - Aberrations are the tangential section only, as the bench is two-dimensional.
 - The PSF and MTF are the true 2D ones for a round pupil, and the tangential line spread function otherwise.
 - A trap's atoms are taken as two-level lines from their ground state. The excited states' hyperfine structure, the vector light shift of circular light and higher transitions are left out.
+- A particle's pull towards bright light is that of a small dipole. Against Mie theory's force in a standing wave, where the intensity varies fastest, it is within 10% (13% for germanium and aluminium) up to $$ka = 0.5$$ for a dielectric sphere (0.4 for germanium, whose index of 4.3 brings its first resonance near) and $$ka = 0.15$$ for a metal one (a radius of 85 nm and 25 nm in air at 1064 nm). Silica at $$ka = 1$$ is pulled 26% less than it gives. Past those sizes the Trap tab says that its depth, frequencies and whether the particle is held are rough.
 </div>
 
 ## Related

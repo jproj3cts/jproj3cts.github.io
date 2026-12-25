@@ -1,4 +1,4 @@
-import { WGSL_CUTPLAN, WGSL_CUTS, WGSL_EDGE, WGSL_FILL, WGSL_FILLFFT, WGSL_LAUNCH, WGSL_LINE, WGSL_MARG, WGSL_PLAN, WGSL_REDUCE, WGSL_SCALE, WGSL_SLOPE, WGSL_STATS, WGSL_STEEP, WGSL_SURFACE } from './field-gpu-wgsl.js';
+import { WGSL_AT, WGSL_CUTPLAN, WGSL_CUTS, WGSL_EDGE, WGSL_FILL, WGSL_FILLFFT, WGSL_LAUNCH, WGSL_LINE, WGSL_MARG, WGSL_PLAN, WGSL_REDUCE, WGSL_SCALE, WGSL_SLOPE, WGSL_STATS, WGSL_STEEP, WGSL_SURFACE } from './field-gpu-wgsl.js';
 
 /* ---------- The 2D field on the graphics card (WebGPU) ----------
    A field's samples stay on the card from its launch to its slices: F.g = { s, p }, two buffers of [re, im] a sample
@@ -32,8 +32,8 @@ export function fieldGpuStart() {
       const device = await ad.requestDevice({ requiredLimits: want, requiredFeatures: ad.features.has('timestamp-query') ? ['timestamp-query'] : [] });
       const info = ad.info || {};
       const pipe = code => device.createComputePipelineAsync({ layout: 'auto', compute: { module: device.createShaderModule({ code }), entryPoint: 'main' } });
-      const [line, cuts, stats, reduce, surface, slope, edge, scale, fill, steep, plan, fillfft, marg, cutplan, launch] = await Promise.all([WGSL_LINE, WGSL_CUTS, WGSL_STATS, WGSL_REDUCE, WGSL_SURFACE, WGSL_SLOPE, WGSL_EDGE, WGSL_SCALE, WGSL_FILL, WGSL_STEEP, WGSL_PLAN, WGSL_FILLFFT, WGSL_MARG, WGSL_CUTPLAN, WGSL_LAUNCH].map(pipe));
-      GPU = { device, pipes: { line, cuts, stats, reduce, surface, slope, edge, scale, fill, steep, plan, fillfft, marg, cutplan, launch }, sizes: new Map(), uni: new Map(), temp: [], enc: null, slot: 0, cutJobs: [], fillJobs: [], cutAt: 0, reads: 0, waited: 0,
+      const [line, cuts, stats, reduce, surface, slope, edge, scale, fill, steep, plan, fillfft, marg, cutplan, launch, at] = await Promise.all([WGSL_LINE, WGSL_CUTS, WGSL_STATS, WGSL_REDUCE, WGSL_SURFACE, WGSL_SLOPE, WGSL_EDGE, WGSL_SCALE, WGSL_FILL, WGSL_STEEP, WGSL_PLAN, WGSL_FILLFFT, WGSL_MARG, WGSL_CUTPLAN, WGSL_LAUNCH, WGSL_AT].map(pipe));
+      GPU = { device, pipes: { line, cuts, stats, reduce, surface, slope, edge, scale, fill, steep, plan, fillfft, marg, cutplan, launch, at }, sizes: new Map(), uni: new Map(), temp: [], enc: null, slot: 0, cutJobs: [], fillJobs: [], cutAt: 0, reads: 0, waited: 0,
         limit: want.maxStorageBufferBindingSize, ts: device.features.has('timestamp-query'),
         info: { vendor: info.vendor || '', arch: info.architecture || '', name: info.description || info.device || '', soft: !!info.isFallbackAdapter || /swiftshader|llvmpipe|software/i.test((info.vendor || '') + (info.architecture || '') + (info.description || '')) } };
       device.lost.then(() => { GPU = null; gpuStarted = null; });
@@ -135,15 +135,19 @@ function take(Z) {
   Z.out.push(g.s, g.p);
   return g;
 }
+/* What a run has taken so far goes back, its one-pass numbers are let go (also part way through one worked out in lots) */
+export function gpuFree() {
+  submit();
+  for (const Z of GPU.sizes.values()) { Z.pool.push(...Z.out); Z.out = []; }
+  for (const b of GPU.temp) b.destroy();
+  GPU.temp = [];
+}
 /* A run's start and end: what it took goes back, its one-pass numbers are let go */
 export function gpuBegin() { if (GPU) { for (const Z of GPU.sizes.values()) Z.slot = 0; GPU.enc = null; GPU.cutJobs = []; GPU.fillJobs = []; GPU.cutLines = 0; GPU.cutAt = 0; GPU.reads = 0; GPU.waited = 0; } }
 export function gpuEnd() {
   const G = GPU;
   if (!G) return;
-  submit();
-  for (const Z of G.sizes.values()) { Z.pool.push(...Z.out); Z.out = []; }
-  for (const b of G.temp) b.destroy();
-  G.temp = [];
+  gpuFree();
   if (G.uni.size > 4096) { for (const b of G.uni.values()) b.destroy(); G.uni.clear(); for (const Z of G.sizes.values()) Z.red = Z.levels.slice(0, -1).map((L, k) => ({ g: bind(G.pipes.reduce, [uniform(new Uint32Array([L.count, 0, 0, 0])), L.buf, Z.levels[k + 1].buf]), n: Math.ceil(Math.ceil(L.count / 64) / 64) })); }
 }
 /* how many times the last run waited for the card, and for how long in all (ms: the card's work queued before each read
@@ -207,9 +211,18 @@ function readAsk(r) {
   });
 }
 async function readFlush() {
+  const R = readTake();
+  if (!R) return;                              // (taken along with the cuts: gpuCuts)
+  submit();
+  try { await mapped(R.maps); } catch (err) { R.fail(err); return; }
+  R.give();
+}
+/* the reads asked for, their copies queued: the buffers to wait for, and what to do once they are in or have failed (null: none asked) */
+function readTake() {
   const q = readQ, G = GPU;
   readQ = null;
-  if (!G) { for (const r of q) r.rej(new Error('JEKray card: lost')); return; }
+  if (!q) return null;
+  if (!G) { for (const r of q) r.rej(new Error('JEKray card: lost')); return null; }
   // each size's sums since its last read, and each field asked for in a buffer of its own (the size's own, then new ones)
   const sums = new Map(), maps = [], made = [];
   for (const r of q) {
@@ -220,8 +233,9 @@ async function readFlush() {
     enc().copyBufferToBuffer(r.F.g.s, 0, b, 0, 8 * NN); enc().copyBufferToBuffer(r.F.g.p, 0, b, 8 * NN, 8 * NN);
     maps.push(b); r.buf = b;
   }
-  submit();
-  try { await mapped(maps); } catch (err) { for (const r of q) r.rej(err); for (const b of made) b.destroy(); return; }
+  return { maps, fail: err => { for (const r of q) r.rej(err); for (const b of made) b.destroy(); }, give: () => readGive(q, sums, made) };
+}
+function readGive(q, sums, made) {
   const got = new Map();
   for (const [Z, n] of sums) {
     if (!n) { got.set(Z, () => null); continue; }
@@ -381,6 +395,13 @@ export function gpuScale(g, N, f) {
   pass(G.pipes.scale, bind(G.pipes.scale, [uniform(new Uint8Array(d)), g.s, g.p]), Z.wg, Z.wg);
 }
 
+/* a field on other samples along an axis: tab, for each of them, the first of twelve and their weights (see WGSL_AT) */
+export function gpuAt(g, N, axis, tab) {
+  const G = GPU, Z = gpuSizeOf(N), out = take(Z);
+  pass(G.pipes.at, bind(G.pipes.at, [uniform(new Uint32Array([N, axis, 0, 0])), tempData(tab), g.s, g.p, out.s, out.p]), Z.wg, Z.wg);
+  return out;
+}
+
 /* A leg's cuts (popLeg2's cutAhead): each cut's weights down the rows of the field, queued. give(k, c) is handed cut
    k's line of component c (0: s, 1: p) as [re, im] when gpuCuts has read them. */
 export function gpuCutsAsk(g, N, hs, give, plans) {
@@ -422,7 +443,8 @@ function cutRecords(R, at, plan) {
 /* How much of its grid a field fills (field2Fill in field2d.js), queued: the sums it is worked out from are read with
    the cuts, and give is handed them then (field2Fill's four sums: fillFrom in field2d.js makes them the figure) */
 export function gpuFillAsk(g, N, give) { GPU.fillJobs.push({ g, N, give }); }
-/* every cut asked for, worked out and read back together, and the fills asked for with them (a promise) */
+/* every cut asked for, worked out and read back together, and the fills asked for with them (a promise); whatever else
+   has been asked for by then (readAsk) is read in the same wait */
 export async function gpuCuts() {
   const G = GPU, jobs = G.cutJobs, fills = G.fillJobs;
   G.cutJobs = []; G.fillJobs = [];
@@ -485,8 +507,10 @@ export async function gpuCuts() {
     e.end();
   }
   enc().copyBufferToBuffer(Z.cutsOut, 0, Z.cutsRead, 0, 8 * total);
+  const more = readTake();
   submit();
-  await mapped(Z.cutsRead);
+  try { await mapped(more ? [Z.cutsRead, ...more.maps] : Z.cutsRead); } catch (err) { if (more) more.fail(err); throw err; }
+  if (more) more.give();
   const T = new Float32Array(Z.cutsRead.getMappedRange(0, 8 * total));
   for (const f of fills) { const n = f.N, o = 2 * f.at, m = k => Float64Array.from(T.subarray(o + k * n, o + (k + 1) * n)); f.give([0, 1, 2, 3].map(m)); }
   for (const j of jobs) for (let c = 0; c < 2; c++) for (let k = 0; k < j.t; k++) {

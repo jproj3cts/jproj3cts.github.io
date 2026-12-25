@@ -132,6 +132,8 @@ One row a surface, from the object to the image:
 | Clear radius | a lens surface's own (set larger than its lens, the lens grows); the stop's is set by the aperture |
 | Conic | the conic constant k |
 
+A glass so thin that its two faces cross before the rim is named under the table, with the thickness its edge would come to. The design is still traced as typed.
+
 Beside each radius, thickness and conic:
 
 - **V** marks a variable for the optimiser. A glass's V makes it a model glass.
@@ -178,7 +180,7 @@ Mark the values the optimiser may change with **V**: radii, thicknesses, conics 
 - **Global search** starts again and again from the best design so far, each variable shaken (radii and thicknesses by about 30%, conics by 0.3, glasses along nd and Vd), takes each start downhill, and keeps what is better, until stopped.
 - **Substitute glasses** finds real glasses for the model ones (below).
 
-All run in a background worker, and the design and its parts on the bench change as they go. **Undo** takes it all back. Changing the design by hand stops a run.
+All run in a background worker, and the design and its parts on the bench change as they go. **Undo** takes it all back. Changing the design by hand stops a run. The other tabs can be used while it works: **Optimising…** and **Stop** stand beside them, and the analyses follow the design. One that takes longer to make than the design stays still (an image simulation, a Huygens PSF) stays as it was last made, and says so, until the next is ready.
 
 **Limits on the variables.** Each value marked V can have a least and a greatest, in the element data's units. Every method keeps to them: a step stops at a limit, shaken starts are brought back inside, and a design started outside is brought to the nearest limit first. A value on a limit is marked. A radius is varied as its curvature, so its two limits must have one sign, or one alone lies on its own side of flat (at least 20: from 20 out to flat). Aspheric, freeform, phase and gradient terms, and values that differ between configurations, take no limits.
 

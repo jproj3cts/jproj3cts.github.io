@@ -31,3 +31,13 @@ test('every interfering segment of the 3D field is cut to its end', async () => 
     assert.ok(Math.abs(v.ts[v.ts.length - 1] - end) < 1e-3, 'segment ' + v.i + ' cut to ' + v.ts[v.ts.length - 1] + ' of ' + end);
   }
 });
+
+/* The even cuts of a length: the last is the length itself. len * k / k came a hair past len for one length in six
+   and was dropped with everything past the end, so the drawn beam stopped a whole slice short of the lens (SP-85). */
+test('a beam of any length is cut to its end', async () => {
+  await engine();
+  const { popTimes } = await import('../../src/engines/volume.js');
+  const F0 = { z: -13, zR: 1240 }, short = [];
+  for (const n of [24, 48, 96, 97]) for (let q = 1; q <= 400; q++) { const len = q * 0.37, ts = popTimes(F0, len, n); if (ts[ts.length - 1] !== len) short.push([n, len, ts[ts.length - 1]]); }
+  assert.deepEqual(short.slice(0, 5), [], short.length + ' of 1600 lengths stop short');
+});

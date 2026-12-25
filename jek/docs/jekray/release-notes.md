@@ -16,7 +16,7 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <div class="dx-release">
 <div class="dx-version"><h3 id="version-11">Version 1.1</h3><span>12 October 2026</span></div>
 <details>
-<summary>3D benches, STL models and data export <small>493 changes</small></summary>
+<summary>3D benches, STL models and data export <small>529 changes</small></summary>
 <details>
 <summary>Version highlights</summary>
 <ul>
@@ -31,6 +31,46 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 </ul>
 </details>
 <ul>
+<li>In <b>3D</b> the view turns about its middle and goes with the hand: drag down and the bench comes down, seen from higher up (it went the other way). Going back to 2D leaves the view as it was. A mirror’s back and edge are grey, so it no longer looks like a lens.</li>
+<li><b>Copies</b> made by Duplicate and Paste go to the nearest free place, where they landed on the parts they were copied from.</li>
+<li><b>Panels</b> put away with View › Panels stay away until you press Show panels at the bench’s edge. The overview map moves out of the way of parts, and Map brings it back. Names with no room are left out in 3D and on a small 2D view.</li>
+<li>The note about <b>saving your bench</b> no longer opens while you build. <b>Undo</b> stops at the file or example you opened; the bench before it is in File › Versions kept in this browser.</li>
+<li>The <b>wheel over a plot</b> in a panel scrolls the panel. Ctrl and the wheel, or a pinch, zoom the plot.</li>
+<li><b>Sweeps</b> in rays and Gaussian beams move in about 30 steps a second, where they moved in 24 places a cycle. A map in a sweep can be drawn against each step’s own brightest point.</li>
+<li>On a bench slow to trace, a <b>playing sweep</b> shows each step with that step’s own light scattered by its particles, where it could show another step’s.</li>
+<li>On the <b>Scan</b> tab, ∿ picks the setting to scan, and From and To are typed there. Scan closes a servo’s loop unless you turn that off.</li>
+<li>A screen’s <b>irradiance map</b> gives each pixel’s mean where the light has finer detail, so fringes too fine for it no longer show as false, wider ones.</li>
+<li><b>Fibres and horns</b> in the diffracted field: the light coupled in is right when a little stray light is present. Some couplings read 12 to 25% more than before.</li>
+<li>Beams cut by the same edge now <b>interfere</b>, and an opaque part behind a lens stops the light that passed it. In the levitated trap example the two ports read 821 mW and almost nothing, where both read 410.5 mW.</li>
+<li>A <b>laser followed for hundreds of round trips</b> no longer freezes the page for a minute or more: what its screens and photodiodes read is worked out in the background, many times faster.</li>
+<li>The <b>Cavity</b> card gives the finesse and linewidth of the mode itself, with the coatings’ own below. The Fox-Li example’s finesse is 16.65, where it read 62,830.</li>
+<li>The <b>spectroscopy</b> and DAVLL examples show their dispersive signal on a scope, and the lock-in example no longer opens overloaded. A source says when its rays and its waist are not of one beam, and the Trap tab when a sphere is too large for its pull to be exact.</li>
+<li><b>Dragging on a large bench</b> is smoother: the part stays under the pointer, its light stays drawn in full and catches up, and this holds while sweeps play. The diffracted field stays drawn too, its figures dimmed until they are current. Letting go of a part on a large bench no longer holds the page.</li>
+<li><b>Play</b> starts at once on benches that are slow to trace, and a sweep no longer stands still through its first cycle. The Sweeps bar counts the steps and beam segments worked out, gives the time left and says when steps are skipped, without moving the bench.</li>
+<li><b>Opening, adding and copying</b>: the page opens in your theme with the bench drawn first, a part added is there at once, copying many parts no longer freezes the page, and Undo on a large bench is much quicker.</li>
+<li>The first <b>3D view</b> is got ready while the 2D bench goes on working. Turning from straight above no longer swings the view half round, a ring’s dot stays where you let go of it, the pointer over the empty table shows what a drag will do, and View › In 3D › Fly through the bench is new.</li>
+<li>In 3D the <b>diffracted field’s brightness</b> is right in a cavity and for unpolarised light. In the Fabry-Perot example it read about 30,000 times too high. The field of a thin beam shows as an unbroken line, bright against the dark table.</li>
+<li>Behind <b>slits</b>, fringes far from the middle are as bright as they should be at Normal accuracy, the seventh of Young’s double slit reading 0.047 of the middle one where it read 0.202. Profiles and maps are read between the samples, and the light goes on through a lens with its power and fringes closer to the exact integral.</li>
+</ul>
+<details>
+<summary>Earlier changes <small>509</small></summary>
+<ul>
+<li>Light on a <b>particle</b> away from a tight focus, or wider than about 10 µm, is right; it could be thousands of times too bright. A trapped sphere’s scattered power and radiation pressure come from Mie theory.</li>
+<li>The <b>diffracted field of many lasers</b> on one bench is drawn for every one of them. Twenty-four lasers of 1 mW read 9.2 mW on a detector and now read 22.0 mW.</li>
+<li>The <b>mean optical path</b> of a screen in Rays counts all its light, and Rays now gives the wavefront error, the free spectral range and every colour that arrives.</li>
+<li>A screen where <b>beams cancel</b> reads dark and says so, with the power there would be without interference. <b>Absorbed in glass</b> counts only the light that reaches the glass, and the f/number of a lamp that spreads is that of its own cone.</li>
+<li>A <b>servo-locked detector</b> settles on its set point, a servo says whether it holds, and choosing or changing a servo no longer holds the page.</li>
+<li>A <b>tolerance study</b> leaves out every trial in which parts would overlap, keeps lenses that only touch, and shows the trials it has made if you stop it early.</li>
+<li><b>Sweeps</b>: a paused sweep’s “Back to” is still there after a reload, a render that is stopped keeps its finished steps, Undo and Redo leave sweeps playing, a part dragged from where a sweep left it lands on the grid, and a setting with no value yet can be swept and is kept with the file.</li>
+<li><b>Scan</b>, Optimise and Tolerance start on a reading the swept part’s light reaches. A scan’s plot names its part and reading, gives powers in mW, µW or nW, and says when the bench has changed since.</li>
+<li>The <b>Optics designer</b> stays in use while it optimises, with Stop beside its tabs, and Optimise says why it ended.</li>
+<li><b>Picking parts</b>: a click and a right click mean the part drawn on top, a chosen part can be dragged even with another lying over it, and a locked part says so when it is dragged.</li>
+<li><b>Undo</b> says what it did when the bench does not show it, names sweeps, heights and locks, keeps the parts selected after a paste or a delete, and brings back the dot on Save.</li>
+<li><b>Right-click menus</b> close at once, menus follow Escape and the pointer, and windows and panels open at their top and fit a laptop’s window. A panel’s name, pin and close button stay in sight as it scrolls, and Display has the switch for the names in 3D.</li>
+<li>A screen’s <b>Diffraction tab</b> says why it is empty where the plot would be, plots have one scale across and up for a spot, and a profile’s axis stays still while a sweep plays.</li>
+<li>The <b>Scripts</b> window stays one size, keeps the last run’s output and says on the bench when a script’s changes were not applied. A new example, “Move a part”, uses J.set.</li>
+<li>Beams stop at the face of an <b>opaque body</b>, and SVG, PDF and figure exports cut beams where the bench does. In 2D, beams of several colours along one path are drawn as their mix.</li>
+<li>The <b>tours</b> can be followed on a laptop and a phone, Enter moves through every box of a dialog, and closing a bench tab asks in JEKray’s own window and says that Undo brings it back.</li>
 <li>A <b>source can have a laser’s housing</b>: a laser head, a tunable diode laser or a HeNe tube, under Body in its panel, with its size, colour, lettering and warning label. It stands on its own posts, shows in 2D and 3D, and stops light that meets it.</li>
 <li>In the <b>3D view</b>, black-anodised parts have a softer sheen: a post holder’s collar no longer shines like bare metal. An <b>imported STL or STEP part</b> has the same finish as the stock holders: near-black as black anodising, light grey as ground steel, any other colour as anodising dyed that colour.</li>
 <li>A Gaussian beam met by a <b>curved part out of the bench plane</b> (a mirror or lens tipped, or a beam that rises) has the right focus in the plane: a concave mirror tipped back has its two focuses the right way round, and a fibre launch falls off alike for a tip and a turn. Before, the whole angle was counted in the plane.</li>
@@ -51,10 +91,6 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <li>An <b>opaque object</b> cuts a Gaussian beam and the diffracted field along its whole depth, and a <b>Faraday rotator</b> and an <b>isolator</b> have a housing, with the outer diameter a setting.</li>
 <li>In Gaussian light a <b>screen</b> gives the beam’s 1/e² width. A dark part says where the light ends, a lens or mirror says when most of the beam misses it, and an aperture’s share of an evenly lit beam says how many rays it is counted from.</li>
 <li><b>Beams</b> dim more clearly with their power, an electronic filter gives its gain and phase from its input, and an unpolarised pulse is listed once.</li>
-</ul>
-<details>
-<summary>Earlier changes <small>473</small></summary>
-<ul>
 <li><b>Save</b> and Ctrl+S put your bench in the cloud with JEKrayPro; the file is in File › Save as .jekray. Leaving the page asks only if your work could not be kept in this browser.</li>
 <li>A <b>newer cloud version</b> saved elsewhere waits until you pause and keeps your view and panel, Undo no longer goes back past it, and an old version opens as a copy that says so.</li>
 <li><b>Share</b> shows your links first, and makes one when you press Make a link; Earlier versions is directly in the File menu.</li>

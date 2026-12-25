@@ -5,16 +5,17 @@ import { cdotc, deg } from '../core/maths.js';
 import { C_MM } from '../core/modulators.js';
 import { cohGamma, lagOf, splitRoot } from '../core/coherence.js';
 import { project } from '../state/project.js';
-import { getEl, lightMode } from '../state/elements.js';
+import { beamOn, getEl, lightMode } from '../state/elements.js';
 import { frame, toLocal } from '../core/mask.js';
 import { lastTrace, sourceLines, traceScene } from './trace.js';
 import { arrival3, cellShare, deviceCache, faceCells, faceSets, qpdAdd, qpdOut } from './fibre-face.js';
 import { popStats, qdht } from './field.js';
-import { cavLoops } from './cavity.js';
-import { field2I, popStats2 } from './field2d.js';
-import { popRun, popRunGen, segW } from './beam-tree.js';
-import { diffFns, popDiffraction, popScreenPrep, popStrehlFill, popStrehlSet, popTrapOf, popTrapSet, segFieldAt } from './diffraction.js';
+import { cavLoops, cavSolved, findCavities } from './cavity.js';
+import { field2Between, field2I, popStats2 } from './field2d.js';
+import { runLeftOut, popRun, popRunGen, segW } from './beam-tree.js';
+import { diffFns, popDiffraction, popScreenPrep, popStrehlFill, popStrehlIdeal, popStrehlSet, popTrapOf, popTrapSet, segFieldAt } from './diffraction.js';
 import { cavLoadKey } from './scatter-cavity.js';
+import { stepStore } from './sweep-store.js';
 
 /* ---------- A photodiode behind a cavity ----------
    The tracer follows a cavity's light round only as many times as its interaction limit
@@ -28,16 +29,29 @@ export function viaCavity(el) {
   return lightMode() === 'field' && throughCavity(el);
 }
 /* does light reach this part by way of a cavity on the bench, whatever the light model (its beams' paths)? */
-export function throughCavity(el) {
+export const throughCavity = el => cavsTo().has(el.id);
+/* ...and which: part -> the cavities' ids */
+function cavsTo() {
   let m = cavReach.get(lastTrace);
   if (!m) {
-    const B = lastTrace.beams || [], inLoop = new Set();
-    for (const L of cavLoops(B)) for (let j = L.s; j < L.path.length; j++) inLoop.add(L.path[j]);
-    m = new Set();
-    if (inLoop.size) B.forEach((b, i) => { if (!b.endEl) return; for (let j = i; j >= 0; j = B[j].parent) if (inLoop.has(j)) { m.add(b.endEl); break; } });
+    const B = lastTrace.beams || [], inLoop = new Map();
+    for (const L of cavLoops(B)) for (let j = L.s; j < L.path.length; j++) inLoop.set(L.path[j], L.canon);
+    m = new Map();
+    if (inLoop.size) B.forEach((b, i) => { if (!b.endEl) return; for (let j = i; j >= 0; j = B[j].parent) if (inLoop.has(j)) { if (!m.has(b.endEl)) m.set(b.endEl, new Set()); m.get(b.endEl).add(inLoop.get(j)); } });
     cavReach.set(lastTrace, m);
   }
-  return m.has(el.id);
+  return m;
+}
+/* how far (Hz) the laser stands from the strongest resonance of each cavity this part's light comes by, with the bench as it
+   is traced now, and that cavity's linewidth: from their steady states where they are solved, nothing worked out for it */
+export function cavitiesOff(el) {
+  const ids = cavsTo().get(el.id);
+  return !ids ? [] : findCavities().filter(c => ids.has(c.id) && c.seen.linewidth > 0).flatMap(c => {
+    const S = cavSolved.get(c.id);
+    if (!S || !S.res || S.trace !== lastTrace) return [];
+    const f = -S.res.dLock / (2 * Math.PI);
+    return [{ id: c.id, name: c.name, off: (f - Math.round(f)) * c.fsr, linewidth: c.seen.linewidth }];
+  });
 }
 /* Where a field's light is packed closer than its widths say. Cut light brought to a focus is a bright core among faint rings
    that reach far, and the rings set the widths (they are moments); the core's own radius is that of a Gaussian of its power
@@ -58,7 +72,9 @@ function fieldCores(G, st, two) {
    field: how much of it lies within each radius (each sample its own ring's), taken along each direction from where the
    beam lands as far as the disc reaches. A field on a square grid: its cells, those the rim crosses by their share */
 function fieldOnDisc(h2, a, cz) {
-  const G = h2.G, vs = h2.vs || 0, hx = 1 / Math.sqrt(1 + vs * vs), ez = vs * hx, p = h2.p || 1, L = h2.ldy3 || cz;
+  const vs = h2.vs || 0, hx = 1 / Math.sqrt(1 + vs * vs), ez = vs * hx, p = h2.p || 1, L = h2.ldy3 || cz;
+  // (behind a slit, on samples between the field's own as far as the disc reaches)
+  const s = a + Math.abs(h2.ly), G = h2.sg.eng === '2d' ? field2Between(h2.G, s * Math.abs(p), a + Math.abs(h2.lz || 0) + Math.abs(vs) * s, 1024) : h2.G;
   // a step (x across, y up) of the beam's cross-section on the face (segFieldAt's, the other way round)
   const du = (x, y) => x / p, dv = (x, y) => (y + ez * L * x / p) / hx, u0 = h2.ly, v0 = h2.lz || 0;
   if (h2.sg.eng === '2d') {
@@ -95,7 +111,7 @@ function fieldOnDisc(h2, a, cz) {
 export function detectorField(el, R) {
   const f = frame(el), a0 = el.angle * deg, sYx = -Math.sin(a0), sYy = Math.cos(a0), nX = Math.cos(a0), nY = Math.sin(a0);
   const arr = R.segs.filter(sg => sg.b.endEl === el.id && sg.b.dx * nX + sg.b.dy * nY < 0);
-  const out = { mw: 0, tones: [], byNm: [] };
+  const out = { mw: 0, tones: [], byNm: [], cut: runLeftOut(R) };
   if (!arr.length) return out;
   const hits = arr.map(sg => {
     const G = sg.leg.at(sg.b.len), st = sg.eng === '2d' ? popStats2(G) : popStats(G);
@@ -175,37 +191,52 @@ export function detectorField(el, R) {
    a slow drive (a square wave's two, a sine's several: engines/elec.js), each sending its own light to a photodiode or a
    fibre tip. With one answer kept, the levels took turns to replace it, each answer asked for the other's again, and the
    worker never stopped (a modulator on a 1 Hz square wave, a reading or a tip's coupling asked for without end). Up to
-   ANSWERS_KEPT are kept, the latest shown meanwhile; one is asked for at a time. */
-const ANSWERS_KEPT = 16;
+   ANSWERS_KEPT are kept, and while a sweep plays one for each of its steps and more while they are small (a sweep of 24
+   steps on 16 answers would ask for every one of them again each cycle). One is asked for at a time.
+   Until the answer for the bench as it stands is in, the latest one is given marked old: it is another bench's, and what
+   is read from it is pending, never kept as this one's own (deviceMemo). answersLate counts the times that happened,
+   answersGen the answers come back, whatever they were. */
+const ANSWERS_KEPT = 16, ANSWERS_BYTES = 96e6;
+export let answersLate = 0, answersGen = 0;
+// (worked out on the spot in the tests and in the worker; a test of the waiting itself asks the stand-in for one)
+let answersHere = TEST_MODE;
+export function setAnswersHere(on) { answersHere = on; }
 function workerAnswer(cache, el, key, kind, now, took) {
   // (a study's step: its own answer, never the last one shown nor one kept for the page; the electronics and the network read it again)
   if (STUDY.step) {
     const r = studyAnswer(kind + '|' + el.id + '|' + key, () => { took(); return now(); },
       () => hooks.fwRequest(kind, kind + ':' + el.id, { id: el.id }).then(o => { took(); return o && o.key === key ? o.r : undefined; }));
+    if (r === undefined) answersLate++;
     return r === undefined ? null : r;
   }
   let c = cache.get(el.id);
   if (c && c.got.has(key)) return c.got.get(key);
-  if (TEST_MODE || !hooks.fieldWorker()) { const r = now(); keepAnswer(cache, el.id, key, r); return r; }
-  if (!c) cache.set(el.id, c = { got: new Map(), last: null, asked: null });
+  if (answersHere || !hooks.fieldWorker()) { const r = now(); keepAnswer(cache, el.id, key, r); return r; }
+  if (!c) cache.set(el.id, c = { got: new Map(), last: null, old: null, asked: null });
   // while the bench keeps changing, the answer being worked out is finished and shown (the last one meanwhile), then the
   // next is asked for
   if (!c.asked) {
     c.asked = key;
     hooks.fwRequest(kind, kind + ':' + el.id, { id: el.id }).then(o => {
       if (cache.get(el.id) !== c) return;
-      c.asked = null;
+      c.asked = null; answersGen++;
       if (o && o.key === key) { keepAnswer(cache, el.id, key, o.r); took(); }
       deviceCache.delete(lastTrace); hooks.syncPanel(); hooks.requestRender();
-    }).catch(() => { cache.delete(el.id); hooks.syncPanel(); });
+    }).catch(() => { cache.delete(el.id); answersGen++; hooks.syncPanel(); });
   }
-  return c.last;
+  answersLate++;
+  if (c.last && !c.old) c.old = Object.assign(Array.isArray(c.last) ? c.last.slice() : Object.assign({}, c.last), { old: true });
+  return c.last && c.old;
 }
+/* the numbers an answer holds, in bytes: a face's legs bring their fields' samples */
+const answerBytes = r => Array.isArray(r) ? r.reduce((a, h2) => a + Object.values(h2.G || {}).reduce((b, v) => b + (ArrayBuffer.isView(v) ? v.byteLength : 0), 0), 0) : 0;
 function keepAnswer(cache, id, key, r) {
   let c = cache.get(id);
-  if (!c) cache.set(id, c = { got: new Map(), last: null, asked: null });
-  c.got.delete(key); c.got.set(key, r); c.last = r;
-  while (c.got.size > ANSWERS_KEPT) c.got.delete(c.got.keys().next().value);
+  if (!c) cache.set(id, c = { got: new Map(), last: null, old: null, asked: null });
+  c.got.delete(key); c.got.set(key, r); c.last = r; c.old = null;
+  const steps = stepStore.run ? stepStore.run.keys.size : 0;
+  let bytes = 0; for (const v of c.got.values()) bytes += answerBytes(v);
+  while (c.got.size > Math.max(ANSWERS_KEPT, steps) && (bytes > ANSWERS_BYTES || c.got.size > 4096 || !steps)) { const [k, v] = c.got.entries().next().value; bytes -= answerBytes(v); c.got.delete(k); }
 }
 /* its reading: at once in the tests and the worker, from the worker on the page (the tracer's
    meanwhile) */
@@ -226,18 +257,18 @@ export function detectorFieldResult(el) {
 const plainOf = o => Object.fromEntries(Object.entries(o).filter(([, v]) => typeof v !== 'function'));
 const LEG_B = ['dx', 'dy', 'par', 'J', 'nm', 'lmw', 'gpl', 'ng', 'n', 'len', 'fo', 'x0', 'y0', 'src'];
 export function faceFieldLegs(el, R) {
-  const f = frame(el), a0 = el.angle * deg, sYx = -Math.sin(a0), sYy = Math.cos(a0), nX = Math.cos(a0), nY = Math.sin(a0);
+  const f = frame(el), a0 = el.angle * deg, sYx = -Math.sin(a0), sYy = Math.cos(a0), nX = Math.cos(a0), nY = Math.sin(a0), cut = runLeftOut(R);
   return R.segs.filter(sg => sg.b.endEl === el.id && sg.b.dx * nX + sg.b.dy * nY < 0).map(sg => {
     const G = sg.leg.at(sg.b.len), st = sg.eng === '2d' ? popStats2(G) : popStats(G);
     const [, ly] = toLocal(f, sg.b.x0 + sg.b.dx * sg.b.len, sg.b.y0 + sg.b.dy * sg.b.len);
     const b = {}; for (const k of LEG_B) if (sg.b[k] !== undefined) b[k] = sg.b[k];
     return Object.assign({ G: plainOf(G), sg: { i: sg.i, eng: sg.eng, b, coh: sg.coh, src: sg.src.id, repr: sg.repr }, ly, p: sYx * -sg.b.dy + sYy * sg.b.dx,
-      st: { w: st.w, wx: st.wx, wy: st.wy }, lag: lagOf(sg.src) }, arrival3(el, sg.b));
+      st: { power: st.power, w: st.w, wx: st.wx, wy: st.wy }, lag: lagOf(sg.src), ...(cut ? { cut } : {}) }, arrival3(el, sg.b));
   });
 }
 const faceKey = (el, J) => J.key + '|face' + JSON.stringify([el.x, el.y, el.angle, el.length]) + cavLoadKey();
 /* its legs now: at once in the tests and the worker, from the worker on the page (null while they are worked out; meanwhile
-   the legs of the bench as it was, as a detector's reading is) */
+   the legs of the bench as it was, marked old, as a detector's reading is) */
 const faceFieldCache = new Map();
 export let faceFieldGen = 0;
 export function faceFieldResult(el) {
@@ -250,6 +281,14 @@ export function faceFieldResult(el) {
    couples back into a fibre and sends out of another, through a circulator), so their traces differ until it comes;
    with faceFieldGen, what tells such a difference from a fault (fwMismatch) */
 export const faceAsked = () => [...faceFieldCache.values()].some(c => c.asked);
+/* the parts whose field is being worked out for a reading, each a run of its own: fibre tips, horns, slits, detectors (ids) */
+export const fieldAsked = () => [faceFieldCache, detFieldCache].flatMap(C => [...C].filter(([, c]) => c.asked).map(([id]) => id));
+/* What the field read at a part leaves out: its sources that reached the cap on their beam segments, [source id, share of its
+   light] (runLeftOut), from the answer on show; null where all of it is there */
+export function fieldLeftOut(el) {
+  const last = c => (c && c.last && !c.last.old ? c.last : null), F = last(detFieldCache.get(el.id)), legs = last(faceFieldCache.get(el.id)), S = popScreenCache.get(el.id);
+  return (F && F.cut) || (legs && legs[0] && legs[0].cut) || (S && S.D && S.D.cut) || null;
+}
 /* the worker's answer for a face, its key with it */
 export function faceFieldJob(el) {
   const J = popScreenPrep(el);
@@ -266,6 +305,13 @@ export function diffraction(el) {
   if (c && c.key === job.key) return c.D;
   const F = hooks.frames();          // (none without a page: the script worker, Node)
   if (F && F.screens.has(job.key)) return F.screens.get(job.key);
+  // (a study's step: asked of the field worker where the study can wait, and without the Strehl ratio, whose ideal is a
+  // field run as long as the real one: strehlOf asks for that where it is what is measured)
+  if (STUDY.step) {
+    const D = studyAnswer('screen|' + el.id + '|' + job.key, () => { liveScreens++; return popDiffraction(el, popRun(lastTrace.beams, job.srcs, { keep: job.keep }), { noStrehl: true }); },
+      () => hooks.fwRequest('screen', 'screen:' + el.id, { id: el.id, noStrehl: true }).then(o => (o && o.key === job.key && o.D ? diffFns(o.D) : undefined)));
+    return D || null;
+  }
   liveScreens++;
   const D = popDiffraction(el, popRun(lastTrace.beams, job.srcs, { keep: job.keep }));
   popScreenCache.set(el.id, { key: job.key, D });
@@ -276,6 +322,14 @@ export function diffraction(el) {
    goal, a module's reading, the data export) asks here, and it is worked out on the spot and kept in the figures. */
 export function strehlOf(el) {
   const D = diffraction(el);
+  if (STUDY.step) {
+    // (the ideal asked for beside the figures: the second field worker's)
+    const job = (!D || D.strehlLeft) && popScreenPrep(el);
+    const I = job && studyAnswer('strehl|' + el.id + '|' + job.key, () => popStrehlIdeal(el, popRun(lastTrace.beams, job.srcs, { keep: job.keep })),
+      () => hooks.fwRequest('strehl', 'strehl:' + el.id, { id: el.id }).then(o => (o && o.key === job.key ? o.I : undefined)));
+    if (D && D.strehlLeft && I !== undefined) popStrehlSet(D, I);
+    return D && !D.strehlLeft ? D.strehl : null;
+  }
   if (!D) return null;
   if (D.strehlLeft) { const job = popScreenPrep(el); popStrehlFill(el, popRun(lastTrace.beams, job.srcs, { keep: job.keep }), D); }
   return D.strehl;
@@ -632,6 +686,21 @@ export function blockedPct(el) {
 }
 /* how many rays the share a stop stops is counted from: 0 where it is worked out from beams alone */
 export const blockedRays = el => [...((lastTrace.blockedSrc || {})[el.id] || [])].reduce((n, id) => n + ((lastTrace.emittedBy || {})[id] > 0 ? (lastTrace.rayN || {})[id] || 0 : 0), 0);
+/* how many rays a screen's or a detector's reading is counted from: those sent by the sources whose rays land on it, where
+   some of them miss it (all of them there: their whole power, no count), and 0 where it is read from beams or the field */
+export function countedRays(el) {
+  const mode = lightMode(), sent = new Map(), here = new Set(), n = lastTrace.rayN || {};
+  const asField = id => mode === 'field' && el.type !== 'screen' && (lastTrace.beams || []).some(b => b.endEl === el.id && b.src === id);
+  for (const t of (lastTrace.screens || {})[el.id] || []) {
+    const sid = t.sid || t.id.split(':')[0];
+    if (t.chief || !(n[sid] > 0) || mode !== 'rays' && beamOn(getEl(t.id.split(':')[0])) || asField(sid)) continue;
+    sent.set(sid, n[sid]); here.add(t.id + '|' + t.nm);
+  }
+  const all = [...sent.values()].reduce((a, v) => a + v, 0);
+  return here.size < all ? all : 0;
+}
+/* the words for it, as a stop's share has them */
+export const countedFrom = n => (n ? ', counted from ' + n + (n === 1 ? ' ray' : ' rays') : '');
 /* which light that is: rays, Gaussian beams (a source that sent no rays) or both */
 export function blockedFrom(el) {
   const rays = ((lastTrace.blockedSrc || {})[el.id] ? [...lastTrace.blockedSrc[el.id]] : []).map(id => (lastTrace.emittedBy || {})[id] > 0);

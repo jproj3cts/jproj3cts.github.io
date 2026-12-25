@@ -1,8 +1,8 @@
-import { popFieldSeries, popInside, popRadii, popStats, qdht } from './field.js';
+import { fieldNear, popFieldSeries, popInside, popRadii, popStats, qdht } from './field.js';
 import { accN } from '../state/accuracy.js';
 import { polCoeff, polMatrix } from './polarisation.js';
 import { beamAxes, popScreen } from './phase-screen.js';
-import { cdft, interp2, popStats2 } from './field2d.js';
+import { cdft, popStats2 } from './field2d.js';
 import { popJ, segW } from './beam-tree.js';
 
 /* ---------- Vector focusing at a steep focus ----------
@@ -41,14 +41,23 @@ export function vfPupil(sg, R, opts) {
   const out = { k, lamM, Rf, route: traced ? 'traced' : 'field' };
   const X = [], Y = [], U = [[], [], [], [], [], []], W = [];
   const g = sg.b.par ? -1 : 1;
-  const push = (x, y, S, P, dir, w) => {
+  const x0 = [], y0 = [], dark = [];                    // where each sample is on the entrance, and the places no light gets through
+  const sample = (x, y, S, P, dir, w) => {
     // square to the light's own ray: E_z = -(E_x d_x + E_y d_y) / d_z
     const dz = dir[2] || 1, Zr = -(P[0] * dir[0] + S[0] * dir[1]) / dz, Zi = -(P[1] * dir[0] + S[1] * dir[1]) / dz;
     const rho = Math.sqrt(x * x + y * y + Rf * Rf), ph = -k * (rho - Rf), c = Math.cos(ph), sn = Math.sin(ph);
     const rot = (a, b) => [a * c - b * sn, a * sn + b * c];
     const v = [rot(P[0], P[1]), rot(S[0], S[1]), rot(Zr, Zi)];
-    X.push(x); Y.push(y); W.push(w);
-    for (let m = 0; m < 3; m++) { U[2 * m].push(v[m][0]); U[2 * m + 1].push(v[m][1]); }
+    return [x, y, w, v[0][0], v[0][1], v[1][0], v[1][1], v[2][0], v[2][1]];
+  };
+  // the grid's samples, each with its area on the entrance; at(x, y) gives one: X, Y, the exit's area for the entrance's, U
+  const grid = (hx, hy, M, dA, at) => {
+    for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) {
+      const x = -hx + (i + 0.5) * 2 * hx / M, y = -hy + (j + 0.5) * 2 * hy / M, q = at(x, y, true);
+      if (!q) { if (q === null) dark.push([x, y]); continue; }
+      x0.push(x); y0.push(y); X.push(q[0]); Y.push(q[1]); W.push(q[2] * dA);
+      for (let m = 0; m < 6; m++) U[m].push(q[3 + m]);
+    }
   };
   if (traced) {
     const Fin = par.leg.at(par.b.len), twoIn = !!Fin.ax, n1 = Fin.n, k1 = 2 * Math.PI * n1 / lam0;
@@ -73,31 +82,32 @@ export function vfPupil(sg, R, opts) {
     if (ev.dout3 && ev.dout3[2]) eOut = ax3(ev.dout3, g);
     const dIn3 = ev.din3 && ev.din3[2] ? eIn.d : [dI[0], dI[1], 0];
     const exo = [-dO[1], dO[0]];                        // the exit frame's across direction, unsigned
-    for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) {
-      const x = -hx + (i + 0.5) * 2 * hx / M, y = -hy + (j + 0.5) * 2 * hy / M;
+    // (null where the opening stops the light, undefined where there is none to sample: on the grid alone)
+    const at = (x, y, onGrid) => {
       // the incoming transverse field here, [s, p] in the parity basis, and its whole phase
       let s, p;
       if (twoIn) {
-        s = interp2(Fin, x, y);
-        if (Fin.re2) p = interp2(Fin, x, y, Fin.re2, Fin.im2);
+        s = fieldNear(Fin, x, y);
+        if (Fin.re2) p = fieldNear(Fin, x, y, Fin.re2, Fin.im2);
         else { const a = s; s = [a[0] * J[0] - a[1] * J[1], a[0] * J[1] + a[1] * J[0]]; p = [a[0] * J[2] - a[1] * J[3], a[0] * J[3] + a[1] * J[2]]; }
       } else {
         const q = Math.hypot(x, y);
-        if (q >= rR[rR.length - 1]) continue;
+        if (q >= rR[rR.length - 1]) return undefined;
         // the round field between its radii exactly, by its Hankel series (a straight line between the samples of a
         // 256-point grid put 8e-4 on a steep focus's peak), as the trap's legs take it
         const [er, ei] = serIn(q);
         s = [er * J[0] - ei * J[1], er * J[1] + ei * J[0]]; p = [er * J[2] - ei * J[3], er * J[3] + ei * J[2]];
         if (gi < 0) p = [-p[0], -p[1]];                  // the round field's Jones p is physical; back to the parity basis
       }
-      if (s[0] === 0 && s[1] === 0 && p[0] === 0 && p[1] === 0) continue;
+      if (s[0] === 0 && s[1] === 0 && p[0] === 0 && p[1] === 0 && onGrid) return undefined;
       const r = tr(x, y);
-      if (!r[4] || r[3] < 0) continue;
+      if (!r[4] || r[3] < 0) return null;
       // the ray tube: how an input cell's area maps onto the exit plane
-      const rx = tr(x + hs, y), ry = tr(x, y + hs);
-      if (!rx[4] || !ry[4]) continue;
-      const jac = Math.abs((rx[1] - r[1]) * (ry[2] - r[2]) - (rx[2] - r[2]) * (ry[1] - r[1])) / (hs * hs);
-      if (!(jac > 0)) continue;
+      // (off the grid, the differences are taken inwards of the rim and finely)
+      const h = onGrid ? hs : 1e-3 * hs, sx = !onGrid && x > 0 ? -h : h, sy = !onGrid && y > 0 ? -h : h, rx = tr(x + sx, y), ry = tr(x, y + sy);
+      if (!rx[4] || !ry[4]) return null;
+      const jac = Math.abs((rx[1] - r[1]) * (ry[2] - r[2]) - (rx[2] - r[2]) * (ry[1] - r[1])) / (h * h);
+      if (!(jac > 0)) return null;
       // phase: what the light had, and the ray's own path to the exit plane
       const ph = (twoIn ? refX * x * x + refY * y * y : refR * (x * x + y * y)) - 2 * Math.PI / lam0 * r[0];
       const c = Math.cos(ph), sn = Math.sin(ph), amp = r[5] / Math.sqrt(jac);
@@ -115,8 +125,11 @@ export function vfPupil(sg, R, opts) {
       // which the plane meets at the ray's angle: 1 / sqrt(cos) (not after a thin mask, which
       // holds the field in its plane)
       const ob = ev.mode === 'M' ? 1 : Math.sqrt(rho0 / Rf);
-      push(r[1], r[2], [S[0] * ob, S[1] * ob], [Pv[0] * ob, Pv[1] * ob], [-r[1] / rho0, -r[2] / rho0, Rf / rho0], jac * dA);
-    }
+      return sample(r[1], r[2], [S[0] * ob, S[1] * ob], [Pv[0] * ob, Pv[1] * ob], [-r[1] / rho0, -r[2] / rho0, Rf / rho0], jac);
+    };
+    grid(hx, hy, M, dA, at);
+    out.src = { at, hx, hy, cx: stI.cx || 0, cy: stI.cy || 0, wx, wy, ex: twoIn ? (Fin.N / 2 - 1) * Fin.ax.d : Infinity, ey: twoIn ? (Fin.N / 2 - 1) * Fin.ay.d : Infinity, er: twoIn ? Infinity : 0.999 * rR[rR.length - 1] };
+    out.pitch = Math.max(2 * hx, 2 * hy) / M; out.dA = dA;
     out.M = M;
   } else {
     const st = two ? popStats2(F) : popStats(F);
@@ -126,20 +139,19 @@ export function vfPupil(sg, R, opts) {
     const rR = two ? null : popRadii(qdht(F.re.length), F.R), ser = two ? null : popFieldSeries(F);
     const refX = two ? (popInside(F.ax.z, F.ax.zR) ? 0 : -k / (2 * F.ax.z)) : 0, refY = two ? (popInside(F.ay.z, F.ay.zR) ? 0 : -k / (2 * F.ay.z)) : 0;
     const refR = two ? 0 : (F.sphere ? -k / (2 * F.z) : 0);
-    for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) {
-      const x = -hx + (i + 0.5) * 2 * hx / M, y = -hy + (j + 0.5) * 2 * hy / M;
+    const at = (x, y, onGrid) => {
       let s, p;
       if (two) {
-        const a = interp2(F, x, y);
-        if (F.re2) { s = a; const b = interp2(F, x, y, F.re2, F.im2); p = [g * b[0], g * b[1]]; }
+        const a = fieldNear(F, x, y);
+        if (F.re2) { s = a; const b = fieldNear(F, x, y, F.re2, F.im2); p = [g * b[0], g * b[1]]; }
         else { s = [a[0] * J[0] - a[1] * J[1], a[0] * J[1] + a[1] * J[0]]; p = [a[0] * J[2] - a[1] * J[3], a[0] * J[3] + a[1] * J[2]]; }
       } else {
         const q = Math.hypot(x, y);
-        if (q >= rR[rR.length - 1]) continue;
+        if (q >= rR[rR.length - 1]) return undefined;
         const [er, ei] = ser(q);                       // (the round field by its series, as above)
         s = [er * J[0] - ei * J[1], er * J[1] + ei * J[0]]; p = [er * J[2] - ei * J[3], er * J[3] + ei * J[2]];
       }
-      if (s[0] === 0 && s[1] === 0 && p[0] === 0 && p[1] === 0) continue;
+      if (s[0] === 0 && s[1] === 0 && p[0] === 0 && p[1] === 0 && onGrid) return undefined;
       // the field is held against the paraxial sphere, a quadratic; the light it stands for
       // converges on a true one. Taken as the quadratic, a beam spread wide at its start (a
       // small waist not far off) would carry a quartic error, a false spherical aberration of
@@ -148,14 +160,18 @@ export function vfPupil(sg, R, opts) {
       const exact = two ? (refX && refX === refY && Math.abs(F.ax.z + Rf) < 1e-9 * Rf) : (refR && Math.abs(F.z + Rf) < 1e-9 * Rf);
       const ph = exact ? Math.sign(two ? refX : refR) * k * (rho - Rf) : two ? refX * x * x + refY * y * y : refR * (x * x + y * y), c = Math.cos(ph), sn = Math.sin(ph);
       const rot = v => [v[0] * c - v[1] * sn, v[0] * sn + v[1] * c];
-      push(x, y, rot(s), rot(p), [-x / rho, -y / rho, Rf / rho], dA);
-    }
+      return sample(x, y, rot(s), rot(p), [-x / rho, -y / rho, Rf / rho], 1);
+    };
+    grid(hx, hy, M, dA, at);
+    out.src = { at, hx, hy, cx: st.cx || 0, cy: st.cy || 0, wx, wy, ex: two ? (F.N / 2 - 1) * F.ax.d : Infinity, ey: two ? (F.N / 2 - 1) * F.ay.d : Infinity, er: two ? Infinity : 0.999 * rR[rR.length - 1] };
+    out.pitch = Math.max(2 * hx, 2 * hy) / M; out.dA = dA;
     out.M = M;
   }
   const n = X.length;
   if (!n) return null;
   const arr = a => Float64Array.from(a);
-  Object.assign(out, { X: arr(X), Y: arr(Y), W: arr(W), U: U.map(arr), n });
+  Object.assign(out, { X: arr(X), Y: arr(Y), W: arr(W), U: U.map(arr), n, x0, y0 });
+  out.src.dark = dark;
   out.RHO = new Float64Array(n);
   for (let o = 0; o < n; o++) out.RHO[o] = Math.sqrt(out.X[o] ** 2 + out.Y[o] ** 2 + Rf * Rf);
   // the numerical aperture: the cone holding all but 1% of the light
@@ -218,8 +234,21 @@ export function polMaps(MN) {
       s1[o] += pr * pr + pi * pi - sr * sr - si * si; s2[o] += 2 * (pr * sr + pi * si); s3[o] += -2 * (pi * sr - pr * si);
       if (dom) { E[4 * o] = sr; E[4 * o + 1] = si; E[4 * o + 2] = pr; E[4 * o + 3] = pi; }
     },
+    /* the same, the Stokes sums given (their means over the pixel, where the fringes are finer than it) */
+    put(o, a1, a2, a3, sr, si, pr, pi, dom) {
+      s1[o] += a1; s2[o] += a2; s3[o] += a3;
+      if (dom) { E[4 * o] = sr; E[4 * o + 1] = si; E[4 * o + 2] = pr; E[4 * o + 3] = pi; }
+    },
     /* the sums as a kernel made them (screen_map), in place of add() pixel by pixel */
     take(a1, a2, a3, aE) { s1.set(a1); s2.set(a2); s3.set(a3); E.set(aE); },
+    /* the same map with K by K of its points a pixel (K odd): their Stokes sums' mean, the field at the middle one */
+    binned(K) {
+      const m = MN / K, out = polMaps(m), mean = A => { const B = new Float32Array(m * m); for (let j = 0; j < MN; j++) for (let i = 0; i < MN; i++) B[Math.floor(j / K) * m + Math.floor(i / K)] += A[j * MN + i] / (K * K); return B; };
+      const F = new Float32Array(4 * m * m), c = K >> 1;
+      for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) { const o = 4 * ((j * K + c) * MN + i * K + c); for (let q = 0; q < 4; q++) F[4 * (j * m + i) + q] = E[o + q]; }
+      out.take(mean(s1), mean(s2), mean(s3), F);
+      return out;
+    },
     done(map) {
       let k = 0, best = -1;
       for (let o = 0; o < n; o++) { const I = E[4 * o] ** 2 + E[4 * o + 1] ** 2 + E[4 * o + 2] ** 2 + E[4 * o + 3] ** 2; if (I > best) { best = I; k = o; } }
@@ -253,6 +282,12 @@ export function vfApply(el, D, hits, launches, R, sYx, sYy, MNv) {
     if (mode === 'on' || (P.NA > VF_NA && near)) pupils.set(h2, P);
   }
   if (!pupils.size) return;
+  // (the figures are of the light as a whole: where the steep arrivals carry less than half of it, a stray reflection
+  // brought to a focus on a wide beam's screen, they stay those of the beam that carries it)
+  const powerOf = h2 => h2.st.power * segW(h2.sg) * (h2.Pl || 1);
+  let steep = 0, all = 0;
+  for (const h2 of hits) { const w = powerOf(h2); all += w; if (pupils.has(h2)) steep += w; }
+  if (!(steep >= 0.5 * all)) return;
   const MN = MNv || 48;
   // the map: a few spot sizes of the steepest arrival about the paraxial map's centre
   let NAmax = 0; for (const P of pupils.values()) NAmax = Math.max(NAmax, P.NA);

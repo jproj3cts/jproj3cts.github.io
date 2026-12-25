@@ -214,7 +214,7 @@ test('a detector or a camera that reads nothing in Rays gives no figure, and say
     load(bench(end), RAYS);
     assert.match(notRead(byId('D')), /path/, 'not read: ' + end.type);
     for (const k of keys) assert.equal(metricRaw(byId('D'), k), null, end.type + ' ' + k);
-    assert.equal(partHeadline(byId('D')), 'Not read in Rays');
+    assert.equal(partHeadline(byId('D')), 'Not read in Rays: light of S reaches it by 2 paths, and rays carry no phase');
     load(bench(end), GAUSS);
     assert.ok(metricRaw(byId('D'), keys[0]) > 0, 'read with Gaussian beams');
     assert.match(partHeadline(byId('D')), /mW on i?t/);
@@ -297,4 +297,29 @@ test('the Bench panel names a glass the light meets outside its range, and the p
   assert.match(benchRows()['N-BK7\u2019s absorption'], /^100 nm: none held \(its maker.s table runs 300.2500 nm\).*\(L, L2\)$/);
   // a lens no light reaches changes no figure
   assert.match(row(100, [{ ...LENS, id: 'L2', name: 'L2', x: 20, y: 200 }]), /\(L\)$/);
+});
+
+/* A source narrowed to a point on the way to being a point source: with no divergence yet nothing fixes its waist
+   (it became lam/(pi 1e-9), 201 m); then its divergence alone does, w0 = lam/(pi tan(half)). */
+test('a beam width of 0 leaves the waist alone until there is a divergence, which then sets it', async () => {
+  const { setParam } = await import('../../src/state/params.js');
+  load([{ ...SRC, width: 4, w0: 2, divergence: 0 }], GAUSS);
+  const s = byId('S');
+  setParam(s, 'width', 0);
+  near(s.w0, 2, 1e-9, 'the waist at width 0');
+  setParam(s, 'divergence', 4);
+  near(s.w0, 632.8e-6 / (Math.PI * Math.tan(2 * Math.PI / 180)), 1e-9, 'the waist of 4 degrees');
+});
+
+/* Moving one arm of a Michelson left the mean optical path in Rays where it was: only each ray's shortest way was in it
+   (SP-222). Worked out: 60 in, twice each arm, 45 out, and 25.4 mm of glass where there was air; the arms bring equal power. */
+test('the mean optical path at a Michelson’s port is over both arms, in rays and in Gaussian beams', () => {
+  for (const [what, mode] of [['rays', RAYS], ['beams', GAUSS]]) for (const arm of [45, 50, 55, 80]) {
+    load([{ ...SRC, width: 2, w0: 1, rays: 3, pattern: 'line' }, { type: 'cube', id: 'B', name: 'B', x: 0, y: 0, angle: 0, size: 12.7, reflect: 50, coat: { mode: 'custom', R: 0 } },
+      { type: 'mirror', id: 'M', name: 'M', x: arm, y: 0, angle: 180, length: 25, reflect: 100 }, { type: 'mirror', id: 'F', name: 'F', x: 0, y: 50, angle: -90, length: 25, reflect: 100 },
+      { type: 'screen', id: 'D', name: 'D', x: 0, y: -45, angle: 90, length: 20 }], mode);
+    const st = screenStats(byId('D'));
+    near(st.oplMean, 60 + arm + 50 + 45 + 25.4 * (refIndex({ glass: 'N-BK7' }, 632.8) - 1), 2e-3, what + ', an arm of ' + arm);
+    if (mode === RAYS) { near(st.wfPV, 0, 1e-9, 'a flat wavefront'); near(st.wfRMS, 0, 1e-9, 'a flat wavefront'); }
+  }
 });

@@ -52,7 +52,8 @@
       "name": "Sample detector",
       "x": 120,
       "y": 0,
-      "angle": 180
+      "angle": 180,
+      "gain": 5000
     },
     {
       "id": "pdr",
@@ -60,7 +61,8 @@
       "name": "Reference detector",
       "x": 40,
       "y": 45,
-      "angle": 270
+      "angle": 270,
+      "gain": 5000
     },
     {
       "id": "gen",

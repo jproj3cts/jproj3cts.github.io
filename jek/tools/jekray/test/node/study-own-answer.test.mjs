@@ -15,18 +15,21 @@ const O = await import('../../src/ui/optimise.js');
 const TR = E.TRACE, by = id => E.ST.project.elements.find(e => e.id === id);
 const none = { fieldWorker: hooks.fieldWorker, fwRequest: hooks.fwRequest, scatterAsk: hooks.scatterAsk };
 let asks = 0;
+const kinds = [];
 /* the worker's answer for the bench as it stands when it is asked (worked out now, sent later) */
 const work = (kind, a) => {
   const el = a && a.id && by(a.id), J = el && DF.popScreenPrep(el);
   if (kind === 'face') return PD.faceFieldJob(el);
   if (kind === 'detector') return J ? { key: J.key + '|' + el.length + CL.cavLoadKey(), r: PD.detectorField(el, BT.popRun(TR.lastTrace.beams, J.srcs, { keep: J.keep })) } : null;
+  if (kind === 'screen') return J ? { key: J.key, D: DF.popDiffraction(el, BT.popRun(TR.lastTrace.beams, J.srcs, { keep: J.keep }), { noStrehl: !!a.noStrehl }) } : { key: null, D: null };
+  if (kind === 'strehl') return J ? { key: J.key, I: DF.popStrehlIdeal(el, BT.popRun(TR.lastTrace.beams, J.srcs, { keep: J.keep })) } : { key: null, I: 0 };
   if (kind === 'detlevels') return { mw: EL.detLevels(a.states) };
   if (kind === 'loop') return { R: LP.loopRun() };
   if (kind === 'spm') return PU.fibreSPM(a.F, a.nm, a.len, a.P, a.Pavg, a.gdd, a.sp);
   throw new Error('not asked here: ' + kind);
 };
 const later = v => new Promise(r => setTimeout(() => r(v), 1));
-const page = () => Object.assign(hooks, { fieldWorker: () => true, fwRequest: (kind, slot, args) => { asks++; const on = hooks.fieldWorker; hooks.fieldWorker = () => null; try { return later(work(kind, args)); } finally { hooks.fieldWorker = on; } } });
+const page = () => Object.assign(hooks, { fieldWorker: () => true, fwRequest: (kind, slot, args) => { asks++; kinds.push(kind); const on = hooks.fieldWorker; hooks.fieldWorker = () => null; try { return later(work(kind, args)); } finally { hooks.fieldWorker = on; } } });
 const alone = () => Object.assign(hooks, none);
 const light = m => ({ rays: false, envelope: m === 'gauss', field: m === 'field' });
 const open = (els, extra = {}) => openBench({ format: 'jekray', version: 1, light: light('field'), elements: els, ...extra });
@@ -128,4 +131,22 @@ test('a pulse’s spectrum through a fibre: a scan of the laser’s power reads 
   PU.spmCache.clear(); PU.spmLast.clear();
   close(O.scanSweep(el, 'power', D, 'pdur', 3).map(q => q.raw), want, 'at once');
   alone();
+});
+
+/* A screen's figures were worked out on the page at each step, the field run and the Strehl ratio's ideal, another run as
+   long, for a width too: seconds a step at 1024 points, the page held (SP-191) */
+test('a screen in the diffracted field: a scan of its width asks the worker for each step\u2019s figures alone, one of its Strehl ratio for the ideal too', async () => {
+  await open([src(3, { x: -30, z0: 30, popN: 128, popModel: 'round' }), { type: 'lens', id: 'L', name: 'L', x: 0, y: 0, angle: 0, diameter: 12, gaps: [3], materials: [{ glass: 'N-BK7' }], surfaces: [{ R: 26 }, { R: null }] },
+    { type: 'screen', id: 'C', name: 'C', x: 48, y: 0, angle: 180, length: 5, sweeps: { x: { min: 47.6, max: 48.8 } } }]);
+  const el = by('C'), vs = [47.6, 47.9, 48.2, 48.5, 48.8];
+  for (const [key, ask] of [['fwhm', ['screen']], ['fw', ['screen']], ['strehl', ['screen', 'strehl']]]) {
+    const want = vs.map(v => hand(el, 'x', v, el, key));
+    assert.ok(Math.max(...want) > 1.05 * Math.min(...want) && want.every(v => v > 0), key + ' changes across the range: ' + want);
+    page(); TR.setLastTraceKey(null); TR.traceScene();
+    const live = PD.liveScreens; kinds.length = 0; PD.popScreenCache.clear();
+    close((await wait(O.scanGen(el, 'x', el, key, 5, 0))).pts.map(q => q.raw), want, key);
+    assert.equal(PD.liveScreens, live, key + ': none worked out on the page');
+    assert.deepEqual([...new Set(kinds)].sort(), ask, key); assert.equal(kinds.length, 5 * ask.length);
+    alone();
+  }
 });

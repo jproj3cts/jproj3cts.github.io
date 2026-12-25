@@ -3,7 +3,8 @@ import { LIGHT_NAMES, benchNms, getEl, lightMode, serialize } from '../state/ele
 import { beamAt, m2Env } from '../core/beams-hom.js';
 import { mirrorFocus } from '../core/assembly.js';
 import { lastTrace, traceScene } from './trace.js';
-import { detectorReading } from './fibre-face.js';
+import { detectorReading, fibreCoupling, notRead } from './fibre-face.js';
+import { studyNow } from '../core/study.js';
 import { isNetPd, netPdReading } from './detector.js';
 import { specReading } from './spectrometer.js';
 import { ccdRead } from './ccd.js';
@@ -49,7 +50,7 @@ export function partSettings(el) {
 const col = (name, unit, values, type) => ({ name, unit: unit || '', values, ...(type ? { type } : {}) });
 const isRf = () => benchNms().some(nm => nm > 1e5);
 const isAntenna = el => (el.type === 'lens' && (el.mmw || el.grin) && isRf()) || (el.type === 'mirror' && isRf() && (F => !!F && !F.h)(mirrorFocus(el)));
-const readoutParts = () => project.elements.filter(el => el.type === 'screen' || el.type === 'detector' || el.type === 'spectrometer' || el.type === 'ccd' || el.type === 'particle' || isNetPd(el) || isAntenna(el));
+const readoutParts = () => project.elements.filter(el => el.type === 'screen' || el.type === 'detector' || el.type === 'spectrometer' || el.type === 'ccd' || el.type === 'particle' || (el.type === 'fibre' && !notRead(el)) || isNetPd(el) || isAntenna(el));
 
 /* ---------- Readouts: every screen, detector (fibre and on-chip photodiodes with them), spectrometer and antenna on the bench, as one long table ---------- */
 export function readoutsData() {
@@ -126,7 +127,7 @@ export function readoutsData() {
         add(el, 'Scattered light not collected', R.lostShare, '', 'share of the scattered power'); add(el, 'Scattered power not collected', R.lost, 'W');
       }
     } else if (el.type === 'detector') {
-      const r = detectorReading(el);
+      const r = studyNow(() => detectorReading(el));      // (its light worked out here where the page still waits for it)
       if (el.mmw) {
         add(el, 'Power into its mode', r.mw, 'mW'); if (r.rf) add(el, 'Coupling into its mode', r.rf.eff, '');
         add(el, r.mixer ? 'IF tone, peak' : 'Video output', r.V, 'V'); if (r.mixer) add(el, 'IF power', r.ifMw, 'mW');
@@ -143,6 +144,10 @@ export function readoutsData() {
         add(el, 'From the cavity’s field', !!viaCavity(el));
         if (r.scat) { add(el, 'Scattered light on it', r.scat.mw - r.scat.cross, 'mW', 'a particle’s'); add(el, 'Its interference with the beam', r.scat.cross, 'mW'); }
       }
+    } else if (el.type === 'fibre') {
+      const r = studyNow(() => fibreCoupling(el));
+      add(el, 'Arriving', r ? r.inMw : 0, 'mW');
+      if (r) { add(el, 'Coupling efficiency', 100 * r.eff, '%'); add(el, 'Into the fibre', r.mw, 'mW'); }
     } else if (isNetPd(el)) {
       const r = netPdReading(el);
       from = 'Fibre network';
@@ -154,7 +159,7 @@ export function readoutsData() {
       add(el, 'Highest count', r.max, 'counts'); add(el, 'Mean count', r.mean, 'counts'); add(el, 'Pixels at the full well', r.full, ''); add(el, 'Pixels at the last count', r.top, '');
       add(el, 'Gain', r.gain, 'e⁻/count');
     } else if (el.type === 'spectrometer') {
-      const r = specReading(el);
+      const r = studyNow(() => specReading(el));
       add(el, 'Peak', r.peak, 'nm'); add(el, 'Peak width (FWHM)', r.fwhm, 'nm'); add(el, 'Resolution', r.R, 'nm');
       add(el, 'Power through the entrance', r.mw, 'mW'); add(el, 'Share of the light at its face', r.share, ''); add(el, 'Counts at the peak', r.counts, 'e⁻');
       add(el, 'Signal to noise at the peak', r.snr, ''); add(el, 'Saturated', !!r.sat);
@@ -169,7 +174,7 @@ export function readoutsData() {
       add(el, 'Far field from', A.farField, 'mm', '2D²/λ'); add(el, 'Focus', A.focus, 'mm');
     }
   }
-  const item = { kind: 'table', name: 'readouts', about: 'every screen, detector, spectrometer and antenna on the bench: one row for each reading, as its panel gives it',
+  const item = { kind: 'table', name: 'readouts', about: 'every screen, detector, fibre tip, spectrometer and antenna on the bench: one row for each reading, as its panel gives it',
     cols: [col('part', '', part, 'str'), col('type', '', type, 'str'), col('tab', '', tab, 'str'), col('reading', '', reading, 'str'), col('value', '', value, 'num'), col('unit', '', unit, 'str'), col('note', '', text, 'str'), col('read from', '', read, 'str')] };
   return { items: part.length ? [item] : [], parts: ids };
 }
@@ -277,19 +282,20 @@ export function sweepsData() {
   const T = STUDIES.sensitivity;
   if (T) items.push({ kind: 'table', name: 'sensitivity', about: 'Sweeps › Tolerance › Sensitivity: each setting alone at each end of its spread, and how far ' + T.metric + ' on ' + T.target + ' moved from ' + T.base + ' (RSS ' + T.rss + ')',
     cols: [col('part', '', T.rows.map(r => r.part), 'str'), col('parameter', '', T.rows.map(r => r.path), 'str'), col('at the low end', '', T.rows.map(r => r.lo)), col('at the high end', '', T.rows.map(r => r.hi)),
-      col('change at the low end', '', T.rows.map(r => r.dLo)), col('change at the high end', '', T.rows.map(r => r.dHi)), col('worst swing', '', T.rows.map(r => r.worst))] });
+      col('change at the low end', '', T.rows.map(r => r.dLo)), col('change at the high end', '', T.rows.map(r => r.dHi)), col('worst swing', '', T.rows.map(r => r.worst)),
+      ...(T.rows.some(r => r.meetLo || r.meetHi) ? [col('parts that meet at the low end', '', T.rows.map(r => r.meetLo || ''), 'str'), col('parts that meet at the high end', '', T.rows.map(r => r.meetHi || ''), 'str')] : [])] });
   const M = STUDIES.tolerance;
-  if (M) items.push({ kind: 'table', name: 'monte carlo', about: 'Sweeps › Tolerance › Monte Carlo: ' + M.samples.length + ' trials of ' + M.metric + ' on ' + M.target + ' (' + M.dist + '), sorted; nominal ' + M.nominal,
+  if (M) items.push({ kind: 'table', name: 'monte carlo', about: 'Sweeps › Tolerance › Monte Carlo: ' + M.samples.length + ' trials of ' + M.metric + ' on ' + M.target + ' (' + M.dist + '), sorted; nominal ' + M.nominal + (M.met ? '; ' + M.met + ' more trials left out, as parts met in them' : ''),
     cols: [col('trial', '', M.samples.map((_, i) => i + 1), 'int'), col(M.metric, '', M.samples.slice())] });
   const Sc = STUDIES.scan;
   if (Sc) items.push({ kind: 'table', name: 'scan', about: 'Sweeps › Scan: ' + Sc.setting + ' stepped through its range, the bench traced at each step, and ' + Sc.metric + ' on ' + Sc.target + ' (set at ' + Sc.start + ')',
     cols: [col(Sc.setting, Sc.unit || '', Sc.points.map(q => q.v)), col(Sc.metric, '', Sc.points.map(q => (q.raw === null ? NaN : q.raw)))] });
   const O = STUDIES.optimiser;
   if (O) {
-    items.push({ kind: 'table', name: 'optimiser', about: 'Sweeps › Optimise: each value varied and each goal, at the start and at the best found (' + O.evals + ' traces' + (O.stopped ? ', stopped early' : '') + '; merit ' + O.startMerit + ' to ' + O.bestMerit + ')',
+    items.push({ kind: 'table', name: 'optimiser', about: 'Sweeps › Optimise: each value varied and each goal, at the start and at the best found (' + O.evals + ' traces' + (O.stopped ? ', stopped early' : O.settled === false ? ', out of traces before it settled' : '') + '; merit ' + O.startMerit + ' to ' + O.bestMerit + ')',
       cols: [col('what', '', [...O.vars.map(v => v.part + ': ' + v.path), ...O.terms.map(q => q.target + ': ' + q.metric + ' (' + q.goal + ')')], 'str'),
         col('at the start', '', [...O.vars.map(v => v.start), ...O.terms.map(q => q.start)]), col('best', '', [...O.vars.map(v => v.best), ...O.terms.map(q => q.best)])] });
-    if (O.history && O.history.length) items.push({ kind: 'table', name: 'optimiser merit', about: 'the best merit found, trace by trace', cols: [col('trace', '', O.history.map((_, i) => i), 'int'), col('best merit', '', O.history.slice())] });
+    if (O.history && O.history.length) items.push({ kind: 'table', name: 'optimiser merit', about: 'the best merit found, trace by trace', cols: [col('trace', '', O.history.map((_, i) => i), 'int'), col('best merit', '', O.history.slice()), ...(O.reads ? [col('best ' + O.terms[0].metric, '', O.reads.map(v => (v === null ? NaN : v)))] : [])] });
     if (O.scan && O.scan.length) items.push({ kind: 'table', name: 'optimiser scan', about: 'the coarse scan of the one value varied', cols: [col('value tried', '', O.scan.map(q => q.v)), col('reading', '', O.scan.map(q => (q.raw === null ? NaN : q.raw)))] });
   }
   return { items, parts: ids };

@@ -111,7 +111,7 @@
       "type": "particle",
       "name": "Particle at the focus",
       "x": 2,
-      "y": 2.098651897091267e-16,
+      "y": 0,
       "angle": 90,
       "bench": "b1",
       "trap": "sphere",

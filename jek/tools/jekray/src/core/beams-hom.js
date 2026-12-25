@@ -107,6 +107,14 @@ export function fanFromGauss(el) {
   el.divergence = clamp(2 * Math.atan(wsrc * invR) / deg, -179, 179);
 }
 
+/* Where to take a beam's envelope from t0 to t1 along a leg, for drawing: even steps, and about each waist the steps would
+   step over (its q at the leg's start, [qr, qi]), points out to where the envelope runs straight, 8 Rayleigh ranges */
+export function envelopeSteps(t0, t1, n, qs) {
+  const ts = Array.from({ length: n + 1 }, (_, i) => t0 + (t1 - t0) * i / n), step = (t1 - t0) / n;
+  for (const q of qs) if (q && step > q[1] / 4) for (const k of [0, 0.25, 0.5, 1, 2, 4, 8]) for (const t of k ? [-q[0] - k * q[1], -q[0] + k * q[1]] : [-q[0]]) if (t > t0 && t < t1) ts.push(t);
+  return ts.sort((a, b) => a - b);
+}
+
 /* Beam radius, wavefront radius and waist from the complex parameter q */
 export function beamAt(qr, qi, n, nm, M2) {
   const den = qr * qr + qi * qi;

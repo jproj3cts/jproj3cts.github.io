@@ -4,7 +4,7 @@ import { clamp } from '../../../shared/core/limits.js';
 import { TEST_MODE } from '../../../shared/core/runtime.js';
 import { fmtHz, fmtLen } from '../core/format.js';
 import { hornGeom } from '../core/rf.js';
-import { beamAt, m2Env } from '../core/beams-hom.js';
+import { beamAt, envelopeSteps, m2Env } from '../core/beams-hom.js';
 import { wavelengthColour } from '../core/colour.js';
 import { partTint } from '../core/part-colours.js';
 import { deg } from '../core/maths.js';
@@ -15,11 +15,11 @@ import { isHoused, rotatorOD } from '../core/rotator-housing.js';
 import { FIBRE_COLOUR, NET_3D, getEl, heldWhole, holderPost, lightMode, lightOf, selected, srcBody, holderOf } from '../state/elements.js';
 import { benchName, linkPartner, onTab } from '../state/tabs.js';
 import { polyVerts, sagFn } from '../core/geometry.js';
-import { crystalGeom, elementSurfaces, meshHull } from '../core/stl.js';
+import { crystalGeom, elementSurfaces, meshAcross, meshHull, meshRay } from '../core/stl.js';
 import { SPEC_L, SPEC_W } from '../parts/spectrometer.js';
 import { frame, toLocal, toWorld } from '../core/mask.js';
 import { asmCheck, asmMembers, assemblies } from '../core/assembly.js';
-import { exporting, lastTrace, zOf } from '../engines/trace.js';
+import { exporting, lastTrace, traceOther, zOf } from '../engines/trace.js';
 import { bodyTop, topView } from '../core/topview.js';
 import { mirrorSolid, partSolids } from '../core/part-solids.js';
 import { drawHalf, drawToolOverlay, labelBoxes, partsLocked, textEdit } from './drawings.js';
@@ -39,7 +39,7 @@ import { h } from '../../../shared/ui/dom.js';
 import { partAssumptions } from './plots.js';
 import { popSources } from '../engines/beam-tree.js';
 import { closeupOn, setCloseupOn } from '../engines/closeup.js';
-import { drawPop } from './heavy.js';
+import { drawPop, fieldCutShown } from './heavy.js';
 import { playing, sweepJob } from './sweeps.js';
 import { drawCloseup } from './closeup.js';
 import { changed, drawMeasures, drawMinimap, fitView } from './actions.js';
@@ -47,7 +47,7 @@ import { checkpoint } from './tabs.js';
 import { cssColour } from '../../../shared/io/pdf.js';
 import { scheduleSave } from '../io/autosave.js';
 import { updateEmpty } from './tours.js';
-import { TW, traceLater } from '../page/workers.js';
+import { lightBehind, traceLater } from '../page/workers.js';
 import { drawScatField, scatterKeepUp } from './scatter.js';
 
 /* ==========================================================================
@@ -85,17 +85,18 @@ function besidePanel(el) {
   const v = V(), was = viewAt(v);
   if (x1 > W && by > 0) { v.cx += by / v.scale; requestRender(); }
   // (the bench narrower, its rail takes another row: with the Sweeps dock under it, up and down too)
-  if (!document.getElementById('sweepsDock').hidden) aboveDock([el]);
+  if (!document.getElementById('sweepsDock').hidden) { aboveDock([el]); if (dockView) dockView.now = viewAt(v); }
   // (put back as the panel closes, as for several)
   if (v.cx !== was.cx || v.cy !== was.cy) besideView = { v, was, now: viewAt(v) };
+  if (openFit && openFit.v === v && sameView(openFit.now, was)) openFit.now = viewAt(v);
 }
 /* the Sweeps dock about to open under the bench, or to grow (ui/sweeps-window.js): once the bench has given up the room,
    those of these parts that were in sight and are now under the dock are brought back by the least that shows them,
    smaller only where what is left of the bench cannot hold them at their size; while a sweep plays, nothing moves.
-   'closing': the dock giving the room back, the bench made smaller for it is its own size again, if it was left so */
+   'closing': the dock giving the room back, the bench moved or made smaller for it is as it was, if it was left so */
 let aboveIds = null, dockView = null;                            // { v, was, now }: the view before it was made smaller, and since
 export function showAboveDock(ids) { aboveIds = ids; }
-const viewAt = v => ({ cx: v.cx, cy: v.cy, scale: v.scale });
+const viewAt = v => ({ cx: v.cx, cy: v.cy, scale: v.scale }), sameView = (a, b) => a.cx === b.cx && a.cy === b.cy && a.scale === b.scale;
 function aboveDock(els, dock) {
   if (!els.length || playing.size || sweepJob) return;
   const v = V(), rail = document.getElementById('rail'), top = (rail && !rail.hidden ? rail.offsetHeight : 0) + 8, foot = H - 44;      // under the rail, over the tabs
@@ -115,6 +116,8 @@ function aboveDock(els, dock) {
   if (by) v.cy -= by / v.scale;
   const over = Math.max(sx(x1) + 12 - W, 0) || Math.min(sx(x0) - 12, 0);
   if (over && fit < 1) v.cx += over / v.scale;
+  // (moved without being made smaller: put back all the same as the dock closes, if the view is left so)
+  if (!dockView && (v.cx !== was.cx || v.cy !== was.cy)) dockView = { v, was, now: null };
   // clear of the minimap, in the corner over the tabs, where there is room beside it
   const mini = document.getElementById('minimap'), mr = mini && !mini.hidden ? mini.getBoundingClientRect() : null, s = stage.getBoundingClientRect();
   if (mr && by) { const l = sx(x1) + 12 - (mr.left - s.left); if (l > 0 && sy(y0) > mr.top - s.top && sx(x0) - l >= 12) v.cx += l / v.scale; }
@@ -122,6 +125,10 @@ function aboveDock(els, dock) {
 /* a part being dragged in from its list (ui/rail.js), drawn where it would land; not on the bench till it is let go */
 let ghosts = [];
 export function showGhosts(els) { if (!els.length && !ghosts.length) return; ghosts = els; V3D.carry3(els); requestRender(); }
+/* a bench fitted as it was opened, above the Sweeps dock: fitted again to all of the bench once the dock shuts (or folds), as
+   long as nobody has moved the view (now: as it was fitted, and as a panel's coming or going has moved it since) */
+let openFit = null;
+export function openedFit() { fitView(); openFit = document.getElementById('sweepsDock').hidden ? null : { v: V(), now: viewAt(V()) }; }
 let benchMid = 0, benchMidY = 0, benchMidView = null;   // where the bench's middle was on the page, and the view it showed, for resize
 export function resize() {
   const r = stage.getBoundingClientRect();
@@ -135,6 +142,7 @@ export function resize() {
   const smaller = dockView && dockView.v === v && ['cx', 'cy', 'scale'].every(k => dockView.now[k] === v[k]) ? dockView : dockView = null;
   const under = Array.isArray(aboveIds) && !V3D.active() && r.height < H && v === benchMidView ? aboveIds.map(getEl).filter(e => e && onTab(e) && sx(e.x) >= 0 && sx(e.x) <= W && sy(e.y) >= 0 && sy(e.y) <= H) : [];
   const closing = aboveIds === 'closing';
+  if (openFit && !(openFit.v === v && sameView(openFit.now, v))) openFit = null;
   aboveIds = null;
   const beside = besideId && !V3D.active() ? besideId.map(getEl).filter(e => e && onTab(e)) : [], several = beside.length > 1 && r.width < W && v === benchMidView && beside.length === selection().length ? beside.filter(e => sx(e.x) >= 0 && sx(e.x) <= W) : [];
   const wider = besideView && besideView.v === v && r.width > W && ['cx', 'cy', 'scale'].every(k => besideView.now[k] === v[k]) ? besideView : null;
@@ -144,6 +152,7 @@ export function resize() {
   if (W > 0 && H > 0 && r.width > 0 && r.height > 0 && v && v === benchMidView && v.scale > 0) {
     if (mid !== benchMid) v.cx += (mid - benchMid) / v.scale;
     if (midY !== benchMidY) v.cy -= (midY - benchMidY) / v.scale;
+    V3D.slid(v, (mid - benchMid) / v.scale, -(midY - benchMidY) / v.scale);
     if (wider) Object.assign(v, wider.was, { cx: wider.was.cx + (mid - benchMid) / wider.was.scale });
     if (smaller) { smaller.was.cx += (mid - benchMid) / smaller.was.scale; smaller.was.cy -= (midY - benchMidY) / smaller.was.scale; }
   }
@@ -157,6 +166,7 @@ export function resize() {
   else if (several.length) besideSeveral(several);
   aboveDock(under, true);
   if (dockView) dockView.now = viewAt(v);
+  if (openFit) { if (closing) fitView(); if (document.getElementById('sweepsDock').hidden) openFit = null; else openFit.now = viewAt(v); }
   // a window narrowed until none of the bench's parts is left in it (a wide window made a phone's width): the bench is
   // fitted to what there is now, and on a phone the part chosen is brought out from under its sheet
   if (was > 0 && W > 0 && W < was && v) {
@@ -184,11 +194,43 @@ export const sy = y => H / 2 - (y - V().cy) * V().scale;
 export const wx = px => V().cx + (px - W / 2) / V().scale;
 export const wy = py => V().cy - (py - H / 2) / V().scale;
 
-let renderQueued = false;
+let renderQueued = false, renderDue = false;
 export function requestRender() {
+  renderDue = true;
   if (renderQueued) return;
   renderQueued = true;
-  requestAnimationFrame(() => { renderQueued = false; render(); });
+  requestAnimationFrame(() => { renderQueued = false; if (!renderDue) return; renderDue = false; if (project && roomChanged()) resize(); renderDue = false; render(); });
+}
+/* A press answered before a slow drawing (SP-87): what the press changed on the page (a bar gone, a window out, a word)
+   is painted in the press's own frame, and the bench, 2D and 3D, is drawn in the frame after; a sweep playing waits it
+   out too. then: work of the press's own, done once that is painted. (The tests have it all at once.) */
+let answers = 0;
+export const answering = () => answers > 0;
+export function answerFirst(then) {
+  if (TEST_MODE) { if (then) then(); return; }
+  answers++;
+  let gone = false;
+  const go = () => { if (gone) return; gone = true; clearTimeout(late); answers--; try { if (then) then(); } finally { requestRender(); } };
+  const late = setTimeout(go, 250);                    // (a tab in the background paints nothing)
+  requestAnimationFrame(() => setTimeout(go, 0));
+}
+/* drawn in the frame it is called from (a sweep's step: its panels, readings and bench together), and not again for a
+   drawing already asked for */
+export function renderNow() {
+  if (project && roomChanged()) resize();
+  renderDue = false; render();
+}
+/* The bench's room changed (a panel opened or closed, the Sweeps dock dragged, the window resized): the canvas is
+   cleared as its size changes, so it is drawn again there and then. Drawn in the next frame, as it was, the whole bench
+   went blank for one. Seen before a frame that is to be drawn (requestRender), or after its layout (the observer). */
+function roomChanged() {
+  const r = stage.getBoundingClientRect();
+  return r.width !== W || r.height !== H;
+}
+function resized() {
+  if (!project) { resize(); return; }
+  if (!roomChanged()) return;
+  resize(); renderDue = false; render();
 }
 
 /* ---------- The theme ----------
@@ -507,10 +549,12 @@ export function drawHorn(el, sel) {
 /* The surfaces a beam segment runs between, so it is drawn cut along them, not square across
    its axis: at a 45° mirror the beam in ends on the mirror and the beam out starts on it, each
    edge where it meets the surface. Each plane is its point on the axis and its normal, turned so
-   the segment lies on its positive side. The normal at a surface comes from what it did to the
-   axis: a reflection's along the change in direction, a refraction's from Snell's law (n1 d1 -
-   n2 d2 lies along it); where the axis went straight on, from the part's own facing. The end's
-   is the next segment's start, or the part the beam ends on. Null where there is none. */
+   the segment lies on its positive side. The normal is the one the tracer met there (sn), whatever
+   the surface did to the axis (a grating's orders and a mask's light leave by no law of reflection
+   or refraction); with none told, from what it did to the axis: a reflection's along the change in
+   direction, a refraction's from Snell's law (n1 d1 - n2 d2 lies along it), or, where the axis went
+   straight on, the part's own facing. The end's is the next segment's start, or the part the beam
+   ends on. Null where there is none. */
 // each segment's first child (the segment that leaves its end), by index
 function segKids(B) {
   if (segKids.B === B) return segKids.m;
@@ -519,16 +563,46 @@ function segKids(B) {
   segKids.B = B; segKids.m = m;
   return m;
 }
+/* The opaque imported bodies a segment is cut by or has just gone past: { el, ends (the segment stops at the last of it),
+   from (how far back along the segment's line the light set out) }. A body is met in planes square to the beam (meshCuts),
+   each a segment's end, so what is drawn is cut along the body itself: each line of the beam stops where it meets it */
+const opaqueBody = el => !!el && el.type === 'stl' && !el.material;
+function segBodies(B, i) {
+  const b = B[i], end = getEl(b.endEl), out = opaqueBody(end) ? [{ el: end, ends: true }] : [];
+  let from = 0;
+  for (let q = b; q.ev && q.ev.mode === 'P'; q = B[q.parent]) {
+    const el = getEl(q.ev.el);
+    if (opaqueBody(el) && !out.some(o => o.el === el)) out.push({ el, ends: false });
+    if (!(q.parent >= 0)) break;
+    from -= B[q.parent].len3 || B[q.parent].len;
+  }
+  for (const o of out) o.from = from;
+  return out;
+}
+/* how far along a segment the line beside its axis by the vector q meets a body it is cut by (Infinity: none) */
+export function bodyAhead(P, q) {
+  let t = Infinity;
+  for (const s of P.bodies || []) if (s.ends) { const o = P.o.map((v, k) => v + q[k] + P.dir[k] * (s.from || 0)), r = meshRay(s.el, o, P.dir, 1e-6); if (r !== null) t = Math.min(t, Math.max(0, r + (s.from || 0))); }
+  return t;
+}
+const bodyRuns = new WeakMap();        // a segment → each body's runs, for the width they were last asked for
+function runsOf(P, s, n, R) {
+  let m = bodyRuns.get(P.seg); if (!m) bodyRuns.set(P.seg, m = new Map());
+  const had = m.get(s.el.id); if (had && had.R === R) return had.runs;
+  const runs = meshAcross(s.el, P.o, P.dir, n, R, s.from);
+  m.set(s.el.id, { R, runs });
+  return runs;
+}
 export function segPlanes(B, i) {
   const b = B[i], len = b.len3 || b.len, d3 = b.d3 || [b.dx, b.dy, b.uz || 0], dl = Math.hypot(...d3), dir = d3.map(v => v / dl);
   const plane = (ev, hx, hy, hz, sgn, el) => {
+    if (opaqueBody(el)) return null;                          // (cut along the body itself: clipSegPlanes)
     let n = [0, 0, 0];
-    if (ev && ev.dIn && ev.dOut) {
+    if (ev && ev.sn) n = ev.sn.slice();
+    else if (ev && ev.dIn && ev.dOut) {
       const a = ev.din3 || [...ev.dIn, 0], c = ev.dout3 || [...ev.dOut, 0], n1 = ev.n1 || 1, n2 = ev.n2 || 1;
       n = ev.mode === 'R' ? [0, 1, 2].map(k => c[k] - a[k]) : [0, 1, 2].map(k => n1 * a[k] - n2 * c[k]);
     }
-    // straight on through a surface with the same index either side (a cube's diagonal): the surface's own normal
-    if (Math.hypot(...n) < 1e-6 && ev && ev.sn) n = ev.sn.slice();
     if (Math.hypot(...n) < 1e-6 && el && !['source', 'fcomp', 'elec', 'pic', 'draw', 'fibre'].includes(el.type)) n = [Math.cos(el.angle * deg), Math.sin(el.angle * deg), 0];
     const m = Math.hypot(...n);
     if (m < 1e-6) return null;
@@ -544,7 +618,8 @@ export function segPlanes(B, i) {
   const p0 = ev0 ? plane(ev0, b.x0, b.y0, ev0.hz !== undefined ? ev0.hz : z0, 1, getEl(ev0.el)) : null;
   const k = segKids(B).get(i), ev1 = k !== undefined ? B[k].ev : null, end = getEl(b.endEl);
   const p1 = (ev1 || end) ? plane(ev1, b.x0 + b.dx * b.len, b.y0 + b.dy * b.len, ev1 && ev1.hz !== undefined ? ev1.hz : z0 + dir[2] * len, -1, ev1 ? getEl(ev1.el) : end) : null;
-  return { p0, p1, len };
+  const bodies = segBodies(B, i);
+  return bodies.length ? { p0, p1, len, bodies, o: [b.x0, b.y0, z0], dir, seg: b } : { p0, p1, len };
 }
 // the canvas clipped to between a segment's planes (screen coordinates); W the widest it is drawn, mm
 export function clipSegPlanes(P, W, c = ctx, sq = false) {
@@ -559,11 +634,73 @@ export function clipSegPlanes(P, W, c = ctx, sq = false) {
     c.lineTo(sx(q.x - tx * big + q.nx * big), sy(q.y - ty * big + q.ny * big)); c.lineTo(sx(q.x + tx * big + q.nx * big), sy(q.y + ty * big + q.ny * big));
     c.closePath(); c.clip();
   }
+  for (const s of P.bodies || []) {
+    // everywhere but the body, seen along the beam: from where each line meets it to where it is clear of it, or on to the
+    // segment's end where the body ends it
+    const h = Math.hypot(P.dir[0], P.dir[1]); if (h < 1e-6) continue;
+    const d = P.dir, n = [-d[1] / h, d[0] / h, 0], far = P.len + big, at = (u, t) => [sx(P.o[0] + n[0] * u + d[0] * t), sy(P.o[1] + n[1] * u + d[1] * t)];
+    const runs = runsOf(P, s, n, big);
+    if (!runs.length) continue;
+    c.beginPath();
+    const E = [at(-big, -big), at(big, -big), at(big, far + big), at(-big, far + big)];
+    E.forEach((q, k) => (k ? c.lineTo(...q) : c.moveTo(...q))); c.closePath();
+    for (const r of runs) {
+      r.forEach(([u, t], k) => (k ? c.lineTo(...at(u, t)) : c.moveTo(...at(u, t))));
+      for (let k = r.length - 1; k >= 0; k--) c.lineTo(...at(r[k][0], s.ends ? far : r[k][2]));
+      c.closePath();
+    }
+    c.clip('evenodd');
+  }
 }
+/* Beams of several colours along one path (a source's lines before a prism, two lasers on one dichroic) are the light of
+   them together: their mix, each by its power, as bright as their powers' sum, as in 3D. Laid on one another as they came,
+   the last drawn hid the rest: eight colours made a yellow-green beam. items: { at: its two ends and its width at each on
+   the screen, px, colour, share }; gives each its group { all: the items, widest first, total }, or none where a beam is
+   alone or its path has one colour. Together: both ends within a pixel and a bit, either way along, and widths within a
+   factor of two (a colour spreads as its wavelength) */
+export function beamMates(items) {
+  const of = new Map();
+  if (new Set(items.map(q => q.colour)).size < 2) return of;
+  const cell = (x, y) => Math.round(x / 2) + ',' + Math.round(y / 2), cells = new Map(), tol = 1.3;
+  const near = (a, b, i, j) => Math.abs(a[i] - b[j]) <= tol && Math.abs(a[i + 1] - b[j + 1]) <= tol, like = (u, v) => Math.max(u, v) <= 2 * Math.min(u, v) + tol;
+  const groups = [];
+  for (const q of items) {
+    const a = q.at; let G = null;
+    for (let i = -1; i < 2 && !G; i++) for (let j = -1; j < 2 && !G; j++) for (const g of cells.get(cell(a[0] + 2 * i, a[1] + 2 * j)) || []) {
+      const b = g.all[0].at;
+      if (g.all[0].hole !== q.hole) continue;
+      if (near(a, b, 0, 0) && near(a, b, 2, 2) && like(a[4], b[4]) && like(a[5], b[5]) || near(a, b, 0, 2) && near(a, b, 2, 0) && like(a[4], b[5]) && like(a[5], b[4])) { G = g; break; }
+    }
+    if (G) {
+      if (!near(a, G.all[0].at, 0, 0) || !near(a, G.all[0].at, 2, 2)) q.at = [a[2], a[3], a[0], a[1], a[5], a[4]];      // (its ends and widths the way the first of them has them)
+      G.all.push(q); continue;
+    }
+    groups.push(G = { all: [q] });
+    for (const c of new Set([cell(a[0], a[1]), cell(a[2], a[3])])) { let L = cells.get(c); if (!L) cells.set(c, L = []); L.push(G); }
+  }
+  for (const G of groups) if (new Set(G.all.map(q => q.colour)).size > 1) {
+    G.all.sort((a, b) => b.at[4] + b.at[5] - a.at[4] - a.at[5]);
+    G.total = G.all.reduce((t, q) => t + q.share, 0);
+    for (const q of G.all) of.set(q, G);
+  }
+  return of;
+}
+/* The colour of beams together: the mean of theirs by their powers, its brightest channel as bright as theirs are by the
+   same mean. A colour says the hue alone, at its full; how much light there is, the strength it is drawn at says */
+export function mixColour(all) {
+  const m = [0, 0, 0]; let t = 0, top = 0;
+  for (const q of all) { const c = cssColour(q.colour), rgb = [c.r, c.g, c.b]; t += q.share; top += q.share * Math.max(...rgb); rgb.forEach((v, i) => { m[i] += q.share * v; }); }
+  const k = top / Math.max(...m, 1e-12) / (t || 1);
+  return 'rgb(' + m.map(v => Math.round(v * k)).join(',') + ')';
+}
+/* The strength to draw one of a list at, in its order, for the whole to come out at strength A: what is laid over it takes
+   its part of it away again. Where only some of them reach, at the rim, there is their part of it alone */
+export const mixAlpha = (all, q, A) => { const t = all.reduce((v, o) => v + o.share, 0); let over = 0; for (let k = all.length - 1; all[k] !== q; k--) over += all[k].share; return t > 0 ? A * q.share / t / (1 - A * over / t) : 0; };
 function drawBeams(fieldShown) {
   const B = lastTrace.beams;
   // (with Gaussian beams, each beam's envelope; in the diffracted field, a beam's only until its field is drawn in its place)
-  const mode = lightMode();
+  // (just put to Rays, these stay until the rays are traced)
+  const mode = lightMode() === 'rays' && traceOther() ? 'gauss' : lightMode();
   if (!B || !B.length || mode === 'rays') return;
   const byPow = byPowerOn() ? powerTop(lastTrace, project.tab) : 0;
   ctx.save();
@@ -573,6 +710,7 @@ function drawBeams(fieldShown) {
      bench's longest side): run to the figure's edge, a spreading beam was a wedge across half the page */
   let stray = 0;
   if (figure && figure.tidy) { let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (const e of project.elements) if (onTab(e) && e.type !== 'draw') { const b = worldBox(e); x0 = Math.min(x0, b.x0); x1 = Math.max(x1, b.x1); y0 = Math.min(y0, b.y0); y1 = Math.max(y1, b.y1); } if (isFinite(x0)) stray = Math.max(5, 0.125 * Math.max(x1 - x0, y1 - y0)); }
+  const items = [];
   for (const seg0 of B) {
     if (figure && figure.noLight) break;
     const seg = stray && !seg0.endEl && seg0.len > stray ? Object.assign({}, seg0, { len: stray }) : seg0;
@@ -580,12 +718,13 @@ function drawBeams(fieldShown) {
     if (closeupOn && fieldShown && fieldShown.has(seg.src)) continue;   // meaningless at this scale
     if (mode === 'field' && fieldShown && fieldShown.has(seg.src)) continue;
     const outline = false;
-    let drawnAs = null;
+    let drawnAs = null, at = null;
     if (!m2.has(seg.src)) m2.set(seg.src, m2Env(getEl(seg.src)));
     const M2 = m2.get(seg.src);
     const bA = beamAt(seg.qr, seg.qi, seg.n, seg.nm, M2), bB = beamAt(seg.qr + seg.len, seg.qi, seg.n, seg.nm, M2);
     if (bA && bB) {
-      const k = [sx(seg.x0), sy(seg.y0), sx(seg.x0 + seg.dx * seg.len), sy(seg.y0 + seg.dy * seg.len), bA.w * V().scale, bB.w * V().scale].map(Math.round).join(',') + seg.colour + outline;
+      at = [sx(seg.x0), sy(seg.y0), sx(seg.x0 + seg.dx * seg.len), sy(seg.y0 + seg.dy * seg.len), bA.w * V().scale, bB.w * V().scale];
+      const k = at.map(Math.round).join(',') + seg.colour + outline;
       if (done.has(k)) continue;
       drawnAs = k;
     }
@@ -595,9 +734,7 @@ function drawBeams(fieldShown) {
     // past each end as far as its surface runs across the beam, then cut along the surface
     const PL = segPlanes(B, idx.get(seg0)), wMax = Math.max(bA ? bA.w : 0, bB ? bB.w : 0, seg.hole || 0) * 1.6;
     const e0 = PL.p0 ? Math.min(5, PL.p0.tan) * wMax : 0, e1 = PL.p1 ? Math.min(5, PL.p1.tan) * wMax : 0;
-    for (let i = -1; i <= steps + 1; i++) {
-      const t = i < 0 ? -e0 : i > steps ? seg.len + e1 : seg.len * i / steps;
-      if ((i < 0 && !e0) || (i > steps && !e1)) continue;
+    for (const t of [...(e0 ? [-e0] : []), ...envelopeSteps(0, seg.len, steps, [[seg.qr, seg.qi]]), ...(e1 ? [seg.len + e1] : [])]) {
       const b = beamAt(seg.qr + t, seg.qi, seg.n, seg.nm, M2);
       if (!b) continue;
       const x = seg.x0 + seg.dx * t, y = seg.y0 + seg.dy * t;
@@ -622,34 +759,50 @@ function drawBeams(fieldShown) {
     const share = byPow ? beamPowerShare(seg, lastTrace, byPow) : (seg.w === undefined ? 1 : seg.w) / (tops.get(seg.src) || 1);
     if (byPow && !(powerFade(share) > 0.0025)) continue;
     if (drawnAs) done.add(drawnAs);         // (only once it is drawn: an unpolarised source's blocked half is not to stand for its lit half)
-    ctx.save(); clipSegPlanes(PL, seg.len + wMax * 6);
-    ctx.beginPath();
-    if (upIn.length === up.length) {
-      // two bands, either side of the hole
-      for (const [A, B2] of [[up, upIn], [dn, dnIn]]) {
-        A.forEach(([X, Y], i) => i ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y));
-        for (let i = B2.length - 1; i >= 0; i--) ctx.lineTo(B2[i][0], B2[i][1]);
-        ctx.closePath();
-      }
-    } else {
-      up.forEach(([X, Y], i) => i ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y));
-      for (let i = dn.length - 1; i >= 0; i--) ctx.lineTo(dn[i][0], dn[i][1]);
+    items.push({ at: at || [NaN, NaN, NaN, NaN, 0, 0], colour: seg.colour, share, hole: seg.hole || 0, seg, PL, wMax, up, dn, upIn, dnIn, outline });
+  }
+  const mates = beamMates(items);
+  for (const q of items) if (!mates.has(q)) drawBeam(q, !byPow);
+  for (const G of new Set(mates.values())) {
+    // (an edge of its own where the colours have spread apart, one of them all where they run together)
+    let edge = null;
+    for (const q of G.all) { if (!edge || Math.abs(q.at[4] - edge[0].at[4]) > 1.3 || Math.abs(q.at[5] - edge[0].at[5]) > 1.3) edge = []; edge.push(q); q.edge = edge; }
+    const part = (all, q, a) => mixAlpha(all, q, a(Math.min(1, all.reduce((t, o) => t + o.share, 0))));
+    const colour = mixColour(G.all);
+    for (const q of G.all) drawBeam(q, !byPow, a => part(G.all, q, a), a => part(q.edge, q, a), colour, mixColour(q.edge));
+  }
+  ctx.restore();
+}
+/* one beam's envelope, its edges and what is between them; fill, line: its part of a mix's strength (beamMates), given how
+   that follows from the mix's share; colour, edge: the mix's own */
+function drawBeam({ seg, share, PL, wMax, up, dn, upIn, dnIn, outline }, all, fill, line, colour = seg.colour, edge = colour) {
+  const own = a => a(share);
+  ctx.save(); clipSegPlanes(PL, seg.len + wMax * 6);
+  ctx.beginPath();
+  if (upIn.length === up.length) {
+    // two bands, either side of the hole
+    for (const [A, B2] of [[up, upIn], [dn, dnIn]]) {
+      A.forEach(([X, Y], i) => i ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y));
+      for (let i = B2.length - 1; i >= 0; i--) ctx.lineTo(B2[i][0], B2[i][1]);
       ctx.closePath();
     }
-    ctx.fillStyle = lightInk(seg.colour);
-    ctx.globalAlpha = outline ? 0 : glowA(0.22 * beamFill(share, !byPow));
-    ctx.fill();
-    // stroke the two edges only: closing the path would draw a bar at every surface
-    ctx.globalAlpha = glowA((outline ? 0.35 * Math.min(1, seg.w || 1) : 0.6) * beamEdge(share, !byPow));
-    ctx.setLineDash(outline ? [3, 4] : []);
-    ctx.strokeStyle = lightInk(seg.colour);
-    ctx.lineWidth = 1;
-    for (const side of [up, dn]) {
-      ctx.beginPath();
-      side.forEach(([X, Y], i) => i ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y));
-      ctx.stroke();
-    }
-    ctx.restore();
+  } else {
+    up.forEach(([X, Y], i) => i ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y));
+    for (let i = dn.length - 1; i >= 0; i--) ctx.lineTo(dn[i][0], dn[i][1]);
+    ctx.closePath();
+  }
+  ctx.fillStyle = lightInk(colour);
+  ctx.globalAlpha = outline ? 0 : (fill || own)(p => glowA(0.22 * beamFill(p, all)));
+  ctx.fill();
+  // stroke the two edges only: closing the path would draw a bar at every surface
+  ctx.globalAlpha = (line || own)(p => glowA((outline ? 0.35 * Math.min(1, seg.w || 1) : 0.6) * beamEdge(p, all)));
+  ctx.setLineDash(outline ? [3, 4] : []);
+  ctx.strokeStyle = lightInk(edge);
+  ctx.lineWidth = 1;
+  for (const side of [up, dn]) {
+    ctx.beginPath();
+    side.forEach(([X, Y], i) => i ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y));
+    ctx.stroke();
   }
   ctx.restore();
 }
@@ -683,9 +836,9 @@ function drawTrail() {
   ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 0.7; ctx.globalCompositeOperation = glowOp();
   ctx.drawImage(cv, 0, 0); ctx.restore();
 }
-function drawRays(stale) {
+function drawRays() {
   if (figure && figure.noLight) return;                                  // a figure with the light left out
-  const rays = stale && TW.rays ? TW.rays : lastTrace.rays;
+  const rays = lastTrace.rays;
   if (rays.length < RAY_LAYER_MIN || exporting || typeof document.createElement !== 'function') { drawRaysOn(ctx, rays); return; }
   // (while sweeps play the rays change every frame: drawn at the screen's own resolution then, and finer once they stop)
   const moving = hooks.playing(), frameKey = [W, H, DPR, project.tab, lightLayer, byPowerOn(), lightOf().rayWidth || 0, !!lightOf().glow, moving].join('|'), key = [V().cx, V().cy, V().scale, frameKey].join('|');
@@ -1154,6 +1307,11 @@ function drawAssumed(els) {
     ctx.restore();
   }
 }
+/* Names on a small, crowded view (the parts drawn small beside the letters): one shows only where there is room for it, by
+   its own part, clear of the other names and of the other parts; else it is left out. The chosen parts' names and the one
+   pointed at always show. Closer in, every name shows, as ever. */
+let namePointed = null, namesSmall = false;
+export function pointName(id) { if (id === namePointed) return; namePointed = id; if (namesSmall) requestRender(); }
 function drawLabels() {
   const sans = figure && figure.font || getCss('--jek-sans');
   ctx.textAlign = 'center';
@@ -1262,7 +1420,17 @@ function drawLabels() {
     }
     figure.placed = { n: list.length, far, clash };              // how it went: a crowded figure is given numbers and a key (io/figure.js)
   }
-  for (const el of project.elements) {
+  const seen = new Map(), boxOf = el => { let b = seen.get(el); if (!b) seen.set(el, b = worldBox(el)); return b; }, others = [];
+  namesSmall = false;
+  if (!figure && !exporting) {
+    const s = V().scale, px = project.labelFixed ? project.labelPx || 12 : Math.min(26, Math.max(8, labelMm() * s)), wide = [];
+    for (const el of project.elements) if (onTab(el) && el.type !== 'draw' && el.type !== 'stl' && !(el.type === 'elec' && el.kind === 'node') && !benchHidden(el)) {
+      const b = boxOf(el); wide.push(Math.max(b.x1 - b.x0, b.y1 - b.y0) * s); others.push([el, b]);
+    }
+    namesSmall = wide.length > 1 && wide.sort((a, b) => a - b)[wide.length >> 1] < 3 * 13 / 11 * px;
+  }
+  const always = el => el.id === selectedId || extraSel.has(el.id) || el.id === namePointed || !!(textEdit && textEdit.el === el);
+  for (const el of namesSmall ? [...project.elements.filter(always), ...project.elements.filter(e => !always(e))] : project.elements) {
     if (!onTab(el) || el.type === 'draw' || benchHidden(el)) continue;                   // a drawing has no label; a hidden part none shown
     if (el.type === 'stl' && el.group && holderOf(el) && !(el.id === selectedId && !extraSel.size)) continue;   // a holder's body is part of its optic: named only when picked alone
     if (figure && figure.unnamed && figure.unnamed.has(el.id)) continue;       // a figure's hardware, left unnamed
@@ -1276,17 +1444,17 @@ function drawLabels() {
     if (figure && figure.labelPx) fs = figure.labelPx * k;                // a figure's labels at its own size
     const u = fs / 11;
     // below the part's body, whichever way it is turned, centred under it
-    const B = worldBox(el);
+    const B = boxOf(el);
     let X = sx((B.x0 + B.x1) / 2), Y = sy(B.y0) + 14 * u + (el.type === 'lens' ? 4 * u : 0);
     // moved or scaled with the select tool: where it was put, at its size
     if (el.label) { X = sx(el.x + el.label.dx); Y = sy(el.y + el.label.dy); }
     ctx.font = +fs.toFixed(3) + 'px ' + sans;
     // two names in the same place: the later one steps down until clear
     const nm = nameOf(el), w = ctx.measureText(nm).width;
-    // the lines under its name [colour, words]: a part not at the beam height, by how much (see zOf); one tipped or
+    // the lines under its name [colour, words]: a part not at the usual height, its height (see zOf; the light may stand as high, so not as above or below a beam); one tipped or
     // rolled out of the plane, by how much; where a link or a feed-through leads
     const under = [], d = el.z !== undefined ? el.z - BEAM_Z : 0;
-    if (Math.abs(d) > 1e-9) under.push(['#ffb347', (+Math.abs(d).toPrecision(4)) + ' mm ' + (d > 0 ? 'above' : 'below') + ' beam height']);
+    if (Math.abs(d) > 1e-9) under.push(['#ffb347', 'height ' + (+el.z.toPrecision(5)) + ' mm (usual ' + BEAM_Z + ')']);
     if (el.tip || el.roll) under.push(['#ffb347', [el.tip ? 'tipped ' + (el.tip > 0 ? 'up ' : 'down ') + (+Math.abs(el.tip).toPrecision(4)) + '\u00b0' : '', el.roll ? 'rolled ' + (+el.roll.toPrecision(4)) + '\u00b0' : ''].filter(Boolean).join(', ')]);
     if (el.type === 'link' || (el.type === 'fcomp' && el.kind === 'thru')) {
       const link = el.type === 'link', P = link ? linkPartner(el) : thruPartner(el);
@@ -1302,7 +1470,13 @@ function drawLabels() {
       const Ya = sy(B.y1) - 4 * u - 13 * u * (rows - 1), tries = figure ? [Y, Ya, Y + 13 * u, Ya - 13 * u, Y + 26 * u, Ya - 26 * u] : [0, 1, 2, 3, 4, 5, 6, 7].map(k => Y + 13 * u * k);
       // clear of the others and the lines under them, with a word's gap either side: two names side by side never read as one
       const gap = 0.6 * fs, clear = y => { const box = { x: X - wide / 2 - gap, y: y - 10 * u, w: wide + 2 * gap, h: 13 * u * rows }; return ![...labelBoxes.values(), ...taken].some(b => box.x < b.x + b.w && b.x < box.x + box.w && box.y < b.y + b.h && b.y < box.y + box.h); };
-      Y = tries.find(clear) ?? (figure ? tries[tries.length - 1] : Y + 52 * u);
+      if (namesSmall && !always(el)) {
+        // (a body it stands in, a chamber's, is no part beside it)
+        const x0 = X - wide / 2, x1 = X + wide / 2, off = y => !others.some(([e, b]) => e !== el && x0 < sx(b.x1) && sx(b.x0) < x1 && y - 10 * u < sy(b.y0) && sy(b.y1) < y + 13 * u * rows - 10 * u && !(el.x > b.x0 && el.x < b.x1 && el.y > b.y0 && el.y < b.y1));
+        const at = tries.slice(0, 2).find(y => clear(y) && off(y));
+        if (at === undefined) continue;
+        Y = at;
+      } else Y = tries.find(clear) ?? (figure ? tries[tries.length - 1] : Y + 52 * u);
     }
     labelBoxes.set(el.id, { x: X - w / 2, y: Y - 10 * u, w, h: 13 * u, ax: X, ay: Y });
     if (under.length) taken.push({ x: X - wide / 2, y: Y + 3 * u, w: wide, h: 13 * u * under.length });
@@ -1460,15 +1634,16 @@ let resizedSinceDraw = false;
 export function setDrawHeld(f) { drawHeld = f; }
 export let drawCount = 0;
 export function render() {
-  if (!W || !H || (drawHeld() && !resizedSinceDraw)) return;
+  if (!W || !H || ((drawHeld() || (answers && !exporting)) && !resizedSinceDraw)) return;
   resizedSinceDraw = false;
   drawCount++;
   // a view newly on the screen (a bench opened, a tab switched to) is the one a later resize keeps in place, once the
   // bench is the size it is drawn at (a resize still to come, as the panels change, leaves the new view as saved)
   if (V() !== benchMidView) { const r = stage.getBoundingClientRect(); if (r.width === W && r.height === H) { benchMid = r.left + r.width / 2; benchMidY = r.top + r.height / 2; benchMidView = V(); } }
-  // stale: the bench moved on and a background trace is catching up; its rays are drawn,
-  // and the beams and fields, which need the full trace, wait for it
+  // stale: the bench moved on and a background trace is catching up; the last whole trace is drawn meanwhile, all of its
+  // light, and read as it came (page/workers.js takeBehind): a field for the bench as it is now waits for its own trace
   const stale = traceLater();
+  document.body.classList.toggle('rt-behind', stale && lightBehind());
   if (!stale) scatterKeepUp();       // a Particle part's scattered light, where the bench has moved on from it
   phosphorKick();                    // a phosphor screen's glow moves on with the light
   // a tab shown in 3D draws there instead (the 2D bench under it waits)
@@ -1477,13 +1652,13 @@ export function render() {
   lightSwitchShown();
   // (the empty bench's note is looked at in 3D too: a part added there takes it away)
   // (a figure is of the bench from above whichever view is up: recorded, it is drawn here all the same)
-  if (in3d && !exporting) { updateReadouts(); updateEmpty(); return; }
+  if (in3d && !exporting) { if (!stale) updateReadouts(); updateEmpty(); return; }
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   // a light bench: the parts as ever, the words dark, the light stronger (see benchLight)
   lightLayer = benchLight(); inBench = true;
   if (lightLayer) ctx.fillText = inkedText;
   try { renderAll(stale); } finally { if (ctx.fillText === inkedText) delete ctx.fillText; lightLayer = false; inBench = false; }
-  updateReadouts();
+  if (!stale) updateReadouts();
 }
 /* a part hidden (the eye in the parts list, hide3d): not drawn on the bench, 2D or 3D, and its name not shown; the light
    still meets it. Chosen in the list, it is drawn faintly, so the choice can be seen. */
@@ -1499,18 +1674,17 @@ function renderAll(stale) {
   drawFibres();
   for (const el of els) if (el.type !== 'source' && el.type !== 'draw' && el.type !== 'particle') draw(el);
   // (a particle's scattered field under the rays: laid on paper, over them it would tint the beam's rays)
-  if (!stale) drawScatField();
+  drawScatField();
   // (the rays traced: every source's in Rays, a source's with no beam in the others)
   if (lightOf().trail && !exporting) drawTrail();
-  drawRays(stale);
-  if (!stale) drawScatFans();
+  drawRays();
+  drawScatFans();
   // (a particle is a dot on a beam: drawn over the light, where it can be seen)
   for (const el of els) if (el.type === 'particle') draw(el);
-  if (!stale) {
-    setCloseupOn(drawCloseup());
-    const fieldShown = closeupOn ? new Set(popSources().map(e => e.id)) : drawPop();
-    drawBeams(fieldShown);
-  }
+  setCloseupOn(drawCloseup(stale));
+  const fieldShown = closeupOn ? new Set(popSources().map(e => e.id)) : drawPop(stale);
+  fieldCutShown();
+  drawBeams(fieldShown);
   // (the boxes over the light: under a cover it is out of sight, as the parts are; it shows again at the cover's holes)
   hooks.boxDraw(ctx);
   // (the parts' outlines over the light)
@@ -2365,16 +2539,38 @@ export function paintTopView(f, tv, sc, o) {
 /* A part's body seen from above, piece by piece, kept for as long as the part stays what it is (every setting but
    where it stands and what it is called): make() gives its pieces, each { T: triangles, … }. */
 const BODY_KEEP = 300, BODY_VIEWS = new WeakMap(), BODY_SKIP = new Set(['x', 'y', 'angle', 'name', 'label', 'sweeps', 'z', 'id', 'group', 'locked', 'bench']);
+/* The same views by what they are of, whichever object the part is now: Undo, Redo and a bench opened again make every
+   part anew, and each one's body was worked out again (forty parts: over a second). The latest used, to BODY_BYTES of
+   them (the numbers they hold), so a long session keeps no more than that. */
+const BODY_BYTES = 48e6, BODY_SEEN = { M: new Map(), bytes: 0 };
+/* a part's settings as one text: its own place and name left out (a hole's place in it kept), a long one by what long makes of it */
+const bodyJson = (el, long) => JSON.stringify(el, function (k, v) { return this === el && BODY_SKIP.has(k) ? undefined : typeof v === 'string' && v.length > 200 ? long(v) : v; });
+/* a long text (an imported body's triangles) by its length and two sums of it */
+const longSum = s => { let a = 0x811c9dc5, b = 5381; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 0x01000193); b = (Math.imul(b, 33) + c) | 0; } return s.length + ':' + a + ':' + b; };
+const viewBytes = views => { let n = 0; const add = L => { for (const P of L || []) n += 8 * P.length; }; for (const { p, v } of views || []) { n += (p.T ? p.T.byteLength || 8 * p.T.length : 0) + 200; for (const k of ['loops', 'edges', 'folds', 'light', 'dark']) add(v[k]); } return n; };
+function bodySeen(key, work) {
+  const S = BODY_SEEN; let q = S.M.get(key);
+  if (q) { S.M.delete(key); S.M.set(key, q); return q.views; }
+  const views = work();
+  q = { views, bytes: viewBytes(views) + 2 * key.length };
+  S.M.set(key, q); S.bytes += q.bytes;
+  for (const [k, x] of S.M) { if (S.bytes <= BODY_BYTES || k === key) break; S.M.delete(k); S.bytes -= x.bytes; }
+  return views;
+}
+export let bodiesMade = 0;                    // (the tests: how many were worked out)
 export function bodyViews(el, make, grid = 256) {
-  const sig = JSON.stringify(el, (k, v) => BODY_SKIP.has(k) ? undefined : typeof v === 'string' && v.length > 200 ? v.length : v);
+  const sig = bodyJson(el, v => v.length);
   // (the latest BODY_KEEP of the ways it has stood: a part a sweep tips comes back to the same poses every cycle, and
   // with one kept its body was worked out again at every step)
   let M = BODY_VIEWS.get(el);
   if (!M) BODY_VIEWS.set(el, M = new Map());
   let views = M.get(sig);
   if (views !== undefined) { M.delete(sig); M.set(sig, views); return views; }
-  const pieces = make();
-  views = (pieces && pieces.map(p => ({ p, v: topView(p.T, el.tip || 0, el.roll || 0, { grid }) }))) || null;
+  views = bodySeen(grid + bodyJson(el, longSum), () => {
+    bodiesMade++;
+    const pieces = make();
+    return (pieces && pieces.map(p => ({ p, v: topView(p.T, el.tip || 0, el.roll || 0, { grid }) }))) || null;
+  });
   M.set(sig, views);
   if (M.size > BODY_KEEP) M.delete(M.keys().next().value);
   return views;
@@ -2441,7 +2637,7 @@ function drawBody(el) {
 
 /* the page's wiring for this module: done once, from boot.js, after every module is loaded */
 export function wireRender() {
-  new ResizeObserver(resize).observe(stage);
+  new ResizeObserver(resized).observe(stage);
 
   document.documentElement.classList.add('rt-noscroll');
 

@@ -8,7 +8,7 @@ import { PACKS } from '../state/packs.js';
 import { allSources, benchNms, fieldDec, getEl, lightMode } from '../state/elements.js';
 import { finerHint, steepHint } from './accuracy.js';
 import { getCss, inkA, niceStep } from './render.js';
-import { playing } from './sweeps.js';
+import { allSweeps, playing } from './sweeps.js';
 import { pctTxt, stopSweepsFor } from './optimise.js';
 import { bindSync, naming, panel, propTable, vs } from './panel.js';
 import { h } from '../../../shared/ui/dom.js';
@@ -17,14 +17,16 @@ import { changed, downloadFile, safeFileName, toast } from './actions.js';
 import { acctMark, accountGate } from '../../../shared/ui/pro.js';
 import { checkpoint } from './tabs.js';
 import { ffTurn } from '../core/freeform.js';
+import { leftOutWords } from './heavy.js';
 import { clamp } from '../../../shared/core/limits.js';
 
 const gaussSrcs = () => allSources().filter(s => s.gauss);
 
 /* ---------- Zooming a panel plot ----------
    Each plot of each element keeps its own window: a zoom factor and a centre for each
-   axis, the centre as a fraction of the plot's full range. The wheel zooms about the
-   cursor (Shift: across only, Alt: up and down only), dragging pans, a double click
+   axis, the centre as a fraction of the plot's full range. Ctrl and the wheel (or a trackpad's
+   pinch, the same event) zoom about the cursor (Shift: across only, Alt: up and down only); the
+   wheel alone scrolls the panel, which a plot can fill. Dragging pans, a double click
    resets, and the buttons under the plot zoom one axis about the middle of the view. */
 /* ---------- Axes: ticks and labels, shared by every plot ----------
    An axis is described by { kind, title, fmt }: kind 'len' (mm, shown in m, mm, µm or nm to
@@ -42,7 +44,8 @@ function axisScale(kind, a, b) {
 function axisTicks(a, b, spec, target) {
   const [k, unit] = axisScale(spec.kind, a, b);
   const A = a * k, B = b * k, span = B - A, ticks = [];
-  if (!(span > 0) || !isFinite(span)) return { ticks, unit };
+  // (none over a range that is rounding alone: a step that small cannot be counted by)
+  if (!(span > 1e-12 * Math.max(Math.abs(A), Math.abs(B))) || !isFinite(span)) return { ticks, unit };
   // (two labels at least, whatever round numbers the range happens to miss: one alone gives no scale)
   const held = s => Math.floor(B / s + 1e-9) - Math.ceil(A / s - 1e-9) + 1;
   let step = niceStep(span / Math.max(1, target));
@@ -240,18 +243,21 @@ function zoomAxis(Z, axis, f, p) {
 /* A map of a face opens framed on the light, when that is a small part of the face (under a quarter of it across): on the
    rectangle the field was worked out over. It keeps to the light until the view is changed by hand (Z.own); Reset goes
    back to it, Whole face shows all of the face. While sweeps play the frame only grows, to hold the light wherever they
-   take it, so a spot that moves is seen to move. */
+   take it, so a spot that moves is seen to move; where the light is that small at any step, it is framed on the widest
+   step's rectangle, however wide, not put back to the whole face, on which the small ones are a dot (SP-285). */
 const wholeFace = Z => { Object.assign(Z, { kx: 1, ky: 1, cx: 0.5, cy: 0.5, own: true }); };
-function frameLight(Z, L, M) {
+export function frameLight(Z, L, M) {
   if (Z.own || Z.freeze) return;
   let r = [M.u0, M.u1, M.v0, M.v1];
   if (!r.every(isFinite)) return;
+  const across = () => 2 * L / Math.max(r[1] - r[0], r[3] - r[2]);
+  Z.few = across() > 4 || playing.size > 0 && !!Z.at && !!Z.few;
   if (playing.size && Z.at) r = [Math.min(r[0], Z.at[0]), Math.max(r[1], Z.at[1]), Math.min(r[2], Z.at[2]), Math.max(r[3], Z.at[3])];
   Z.at = r;
-  const k = 2 * L / Math.max(r[1] - r[0], r[3] - r[2]), small = k > 4;
+  const k = across(), small = Z.few && k > 1;
   Object.assign(Z, small ? { kx: k, ky: k, cx: ((r[0] + r[1]) / 2 + L) / (2 * L), cy: ((r[2] + r[3]) / 2 + L) / (2 * L), light: k } : { kx: 1, ky: 1, cx: 0.5, cy: 0.5, light: 0 });
 }
-/* Wheel, drag and double click on a plot canvas, plus the buttons under it. getZ gives the
+/* Ctrl and the wheel, drag and double click on a plot canvas, plus the buttons under it. getZ gives the
    zoom state of whatever the canvas is showing now; the drawing code leaves the plot's
    area in cv._area as { l, t, w, h } in CSS pixels. */
 /* Every plot saves as a picture, and as the numbers behind it: each draw leaves them on the
@@ -281,20 +287,23 @@ function plotSaveBtns(cv, more) {
   // one Free account badge for them all, the reason in each one's title (more: another save beside them, a part's Data)
   return acctMark(h('span', { class: 'rt-save' }, b('PNG', 'png', 'Save this plot as a picture'), b('CSV', 'csv', 'Save the numbers behind this plot'), more || null), 'save plots');
 }
-export function plotSaveRow(cv, hidden) { const r = h('div', { class: 'rt-zoom rt-saverow' }, plotSaveBtns(cv)); r.hidden = !!hidden; cv._saveRow = r; return r; }
+export function plotSaveRow(cv, hidden, more) { const r = h('div', { class: 'rt-zoom rt-saverow' }, plotSaveBtns(cv, more)); r.hidden = !!hidden; cv._saveRow = r; return r; }
 export function zoomControls(cv, getZ, redraw, yFromBase, more, beside) {       // (beside: a button that goes next to Reset)
   // curves that rise from zero stretch up and down from their baseline, wherever the cursor is
   const yAt = p => yFromBase && yFromBase() ? 0 : p;
   // (an axis that starts at 0, a radius or a frequency, keeps its 0 where the view shows it: the light is there)
   const xAt = Z => { const F = Z.freeze && Z.freeze.x || cv._full && cv._full.x; return F && F[0] === 0 && Z.cx - 0.5 / Z.kx < 1e-9 ? 0 : 0.5; };
   const area = () => cv._area || { l: 0, t: 0, w: cv.clientWidth || 1, h: cv.clientHeight || 1 };
-  cv.style.cursor = 'crosshair';
+  const tip = 'Ctrl+scroll, or pinch, to zoom about the cursor (Shift: across only, Alt: up and down only), drag to pan, double-click to reset. Scroll alone moves the panel';
+  cv.style.cursor = 'crosshair'; cv.title = tip;
   cv.addEventListener('wheel', e => {
+    if (!(e.ctrlKey || e.metaKey)) return;
     const Z = getZ(); if (!Z) return;
     e.preventDefault();
     const A = area(), r = cv.getBoundingClientRect();
     const px = clamp((e.clientX - r.left - A.l) / A.w, 0, 1), py = clamp(1 - (e.clientY - r.top - A.t) / A.h, 0, 1);
-    const f = Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0025));
+    // (a pinch comes in steps of a few pixels, a wheel's of a hundred; Shift can turn either on its side)
+    const by = e.deltaY || e.deltaX, f = Math.exp(-by * (e.deltaMode === 1 ? 0.05 : Math.abs(by) < 40 ? 0.01 : 0.0025));
     if (!e.altKey) zoomAxis(Z, 'x', f, px);
     if (!e.shiftKey) zoomAxis(Z, 'y', f, yAt(py));
     redraw();
@@ -318,7 +327,7 @@ export function zoomControls(cv, getZ, redraw, yFromBase, more, beside) {       
   const reset = Z => { Object.assign(Z, { kx: 1, ky: 1, cx: 0.5, cy: 0.5 }); delete Z.own; delete Z.at; };
   cv.addEventListener('dblclick', () => { const Z = getZ(); if (!Z) return; reset(Z); redraw(); });
   const btn = (text, title, fn) => h('button', { class: 'rt-zb', type: 'button', title, onclick: () => { const Z = getZ(); if (Z) { fn(Z); redraw(); } } }, text);
-  return h('div', { class: 'rt-zoom', title: 'Scroll on the plot to zoom about the cursor (Shift: across only, Alt: up and down only), drag to pan, double-click to reset' },
+  return h('div', { class: 'rt-zoom', title: tip },
     h('span', null, 'Across'),
     btn('\u2212', 'Zoom out across', Z => zoomAxis(Z, 'x', 1 / 1.5, xAt(Z))),
     btn('+', 'Zoom in across', Z => zoomAxis(Z, 'x', 1.5, xAt(Z))),
@@ -352,21 +361,26 @@ export function scatRamp(v, paper) {
 }
 /* While sweeps play, a screen's irradiance keeps the brightest scale it has shown, so light
    that dims across the whole spot (a Michelson's port going dark) dims on the plot rather
-   than being scaled back up to fill it; once they stop, each plot scales to itself again */
-function holdScale(el, which, v) {
+   than being scaled back up to fill it, and its curves the widest axis; once they stop, each plot scales to itself again.
+   A plot asked for each step's own scale (its view's ownScale: a light too dim to see beside the sweep's brightest) has it */
+export function holdScale(el, which, v) {
   const st = vs(el);
   if (!playing.size) { st.hold = null; return v; }
   st.hold = st.hold || {};
   st.hold[which] = Math.max(st.hold[which] || 0, v);
-  return st.hold[which];
+  return st.ownScale && (which === 'map' || which === 'psf') ? v : st.hold[which];
 }
+/* whether the irradiance is drawn against the whole sweep's peak, as it is while sweeps play unless each step's own is asked for */
+const sweepTop = el => playing.size > 0 && !vs(el).ownScale;
 /* (more: another save beside its plot's PNG and CSV, the screen's Data) */
 export function diffractionSection(el, more) {
   // (its views chosen as a readout tab's views are: a row of tabs, the one shown marked)
   const tabs = h('div', { class: 'rt-views' });
-  const cv = h('canvas', { style: 'width:100%;display:block' });
-  const scaleRow = propTable(el, [{ name: 'Map scale', choose: [['lin', 'Linear'], ['log', 'Logarithmic, 30 dB'], ['log60', 'Logarithmic, 60 dB']], get: () => el.mapScale, set: v => { el.mapScale = v; }, opts: { rebuild: false } }]);
-  const box = h('div', { class: 'rt-readout' });
+  const cv = h('canvas', { class: 'rt-diffcv', style: 'width:100%;display:block' });
+  const scaleRow = propTable(el, [{ name: 'Map scale', choose: [['lin', 'Linear'], ['log', 'Logarithmic, 30 dB'], ['log60', 'Logarithmic, 60 dB']], get: () => el.mapScale, set: v => { el.mapScale = v; }, opts: { rebuild: false } },
+    allSweeps().length ? { name: 'Its top in a sweep', choose: [['sweep', 'The sweep\u2019s peak'], ['own', 'Each step\u2019s own']], get: () => (vs(el).ownScale ? 'own' : 'sweep'), set: v => { vs(el).ownScale = v === 'own'; }, opts: { rebuild: false },
+      title: 'What the map and the profiles are drawn against while a sweep plays: the brightest the whole sweep has shown, so light that dims is seen to dim, or each step\u2019s own brightest point, so a dim step\u2019s shape is seen' } : null]);
+  const box = h('div', { class: 'rt-readout rt-difffigs' });
   const views = [['map', 'Irradiance'], ['phase', 'Phase'], ['pol', 'Polarisation'], ['psf', 'Profiles'], ['mtf', 'MTF'], ['ee', 'Enclosed energy']];
   // (the two long names shown short, so the six fit a row: each keeps its words for a screen reader and in its tooltip)
   const SHORT = { Polarisation: 'Polar.', 'Enclosed energy': 'Energy' };
@@ -387,12 +401,17 @@ export function diffractionSection(el, more) {
     scaleRow.style.display = vs(el).diffView === 'map' ? '' : 'none';
     const says = D ? curveWords(D, vs(el).diffView) : '';
     curveKey.textContent = says; curveKey.hidden = !says;
-    cv.style.opacity = busy && !playing.size ? '0.5' : '1';      // while sweeps play, each field shows as it arrives
+    cv.style.opacity = box.style.opacity = busy && !playing.size ? '0.5' : '';      // while sweeps play, each field shows as it arrives
+    // (nothing to draw: why, where the plot would be, and no plot or buttons for it. Its field on the way: the plot keeps its place)
+    const none = !D && !busy;
+    why.hidden = !none; frame.hidden = zoom.hidden = none;
     if (!D) {
       keyBox.style.display = 'none';
+      if (none) scaleRow.style.display = 'none';
       drawDiff(cv, null, el);
-      box.replaceChildren(h('p', { class: 'note' }, busy ? 'Computing the field\u2026' : lightMode() !== 'field' ? 'The diffracted field is worked out in the Diffracted field light model (Settings \u203a Diffracted field). In this model the readout reads the ' + (lightMode() === 'gauss' ? 'Gaussian beams.' : 'rays.') :
-        'No beam reaches the front of this screen. The field comes from Gaussian sources and from ray fans with a width or a divergence: a single ray has no aperture to diffract.'));
+      why.textContent = !none ? '' : lightMode() !== 'field' ? 'The diffracted field is worked out in the Diffracted field light model (Settings \u203a Diffracted field). In this model the readout reads the ' + (lightMode() === 'gauss' ? 'Gaussian beams.' : 'rays.') :
+        'No beam reaches the front of this screen. The field comes from Gaussian sources and from ray fans with a width or a divergence: a single ray has no aperture to diffract.';
+      box.replaceChildren(...(busy ? [h('p', { class: 'note' }, 'Computing the field\u2026')] : []));
       return;
     }
     drawDiff(cv, D, el);
@@ -429,6 +448,7 @@ export function diffractionSection(el, more) {
     rows2.push(['MTF drops to 0.5 at', D.mtf50 === null && (!two || D.mtf50Y === null) ? 'beyond the curve' : both(D.mtf50, D.mtf50Y, 4, 'beyond the curve') + ' lp/mm']);
     if (D.cutoff || D.cutoffY) rows2.push(['Cut-off frequency', (D.cutoff === D.cutoffY || !two ? some(D.cutoff, 4, 'none') : both(D.cutoff, D.cutoffY, 4, 'none')) + ' lp/mm']);
     const notes = [];
+    if (D.dark) notes.push('The beams that reach this screen cancel all over it, so it is dark and their light leaves by another way. The numerical aperture, Strehl ratio, widths and MTF are the strongest beam\u2019s, as it would be alone.');
     if (D.vector) notes.push('The focus is steep, so these figures come from the vector field there: the Rayleigh\u2013Sommerfeld integral from the light leaving the last surface, taken ray by ray through that surface (or from the field after a flat one), with the part of the field along the axis included. The paraxial step\u2019s quadratic is not the sphere the light converges on beyond NA 0.3 or so. The Strehl ratio is against the same pupil with its wavefront made perfect.');
     notes.push(two ? 'A 2D field, carrying its polarisation at every point: pairs of figures are in the bench plane, then out of it, and the MTF is from the line spread in each direction. S1 is the bench-plane polarisation against the out-of-plane, S2 the same at 45\u00b0, S3 the circular part, positive right-handed.'
       : 'A round field, so these are the full two-dimensional figures. Its polarisation is the same across the beam; choose \u201cAlways 2D\u201d on the source to follow polarisation point by point.');
@@ -438,14 +458,16 @@ export function diffractionSection(el, more) {
     else if (D.arrivals > 1) notes.push(D.arrivals + ' beams arrive here. ' + (D.coherent
       ? 'Those from the same launch add as fields, with their phases, so the map shows their interference' + (D.launches > 1 ? '; separate launches (another source, wavelength or an unpolarised beam\u2019s other half) add as intensities' : '') + '. The peak irradiance counts them all; the profiles, Strehl ratio and MTF are for the strongest beam alone.'
       : 'They come from separate launches, so the map adds their intensities. The peak irradiance and the power arriving count them all; the profiles, widths, Strehl ratio and MTF are for the strongest.'));
-    if (D.fine) notes.push('Some fringes here are finer than three map pixels, so the map can alias them: the powers stay right, the picture may not.');
+    if (D.fine) notes.push('Some fringes here are finer than three map pixels. Each pixel is the mean over its own area, so they fade to an even brightness on the map; the fringe visibility and the peak irradiance are still the fringes\u2019 own.');
     if (D.tilt > 1) notes.push('The screen is tilted ' + (+D.tilt.toPrecision(3)) + '\u00b0 to the beam: the map is the beam\u2019s cross-section projected onto it, without the extra spread along the tilt.');
     if (el.type === 'mirror') notes.push('The field is the light arriving, on the plane where it meets the mirror: before it reflects, and without the mirror\u2019s curvature.');
     else if (D.curved) notes.push('The screen\u2019s curvature is not included in the field.');
+    if (D.cut) notes.push('This field leaves out ' + leftOutWords(D.cut) + ', the weakest that comes here, by more beam segments than a source\u2019s field follows.');
     if (D.coarse.length) notes.push(D.coarse.map(id => (getEl(id) || {}).name).join(', ') + ' has detail finer than three grid samples, so its diffraction here is only roughly right: ' + finerHint(gaussSrcs(), 'raise the source\u2019s grid points') + '.');
     if (D.full && D.full.length) notes.push('After ' + D.full.map(id => (getEl(id) || {}).name).join(', ') + ' the light fills its grid, so the field here can be a few percent out: ' + finerHint(gaussSrcs(), 'raise the source\u2019s grid points') + '.');
     // (beside the figures it is about, not under them)
-    const steep = D.steep.length ? D.steep.map(id => (getEl(id) || {}).name).join(', ') + ': the wavefront after it turns faster than the grid can follow, so these figures leave its aberration out and the spot reads smaller and brighter than it is. '
+    const steep = D.steep.length ? D.steep.map(id => (getEl(id) || {}).name).join(', ') + ': the wavefront after it turns faster than the grid can follow, so ' + (D.engine === 'round' ? 'these figures leave its aberration out and the spot reads smaller and brighter than it is. '
+        : 'the light from its steepest part lands in the wrong place and these figures are only roughly right. ')
       + steepHint(D.engine === 'round', gaussSrcs(), 'Raise the source\u2019s grid points') + '.' : '';
     if (vs(el).diffView === 'phase') notes.unshift('The phase of the field across the screen, \u2212\u03c0 to \u03c0 as hue, brightness by its amplitude: taken along the polarisation of its brightest point, whose phase is zero. A beam meeting the screen at an angle shows tilt fringes; a diverging or converging one, rings of its curvature; a vortex, its turns of phase round a dark core.' + (D.launches > 1 ? ' Only the strongest laser\u2019s light has a phase here; the others add to the irradiance alone.' : ''));
     if (vs(el).diffView === 'pol') notes.unshift('The polarisation at each point: the colour is how circular it is (S3/S0: red right-handed, blue left-handed, white linear), its brightness the irradiance, and each ellipse the shape the field traces there, its long axis the direction of the polarisation (across the map is in the bench plane, p; up it, out of the plane, s). Separate lasers add as Stokes parameters, so where they overlap the light is partly polarised and the ellipses shrink by its degree of polarisation.');
@@ -454,8 +476,10 @@ export function diffractionSection(el, more) {
       ...notes.map(t => h('p', { class: 'note' }, t)));
   };
   const getZ = () => plotZoom(el, vs(el).diffView), redraw = () => drawDiff(cv, diffractionLater(el).D, el);
-  panel.append(tabs, scaleRow, plotFrame(cv, () => 'diff-' + vs(el).diffView, getZ, redraw), keyBox, curveKey,
-    zoomControls(cv, getZ, redraw, () => !['map', 'phase', 'pol'].includes(vs(el).diffView), more, face), box);
+  const why = h('p', { class: 'rt-plotnone', hidden: true }), frame = plotFrame(cv, () => 'diff-' + vs(el).diffView, getZ, redraw);
+  // (no zoom while nothing is drawn: the plot would come up later zoomed to where the wheel had been)
+  const zoom = zoomControls(cv, () => (cv._full ? getZ() : null), redraw, () => !['map', 'phase', 'pol'].includes(vs(el).diffView), more, face);
+  panel.append(tabs, scaleRow, why, frame, keyBox, curveKey, zoom, box);
   bindSync(cv, refresh);
 }
 
@@ -489,9 +513,50 @@ function diffKey(view, el) {
   const g = bar.getContext('2d'), im = g.createImageData(240, 1);
   for (let i = 0; i < 240; i++) { const t = i / 239, q = view === 'map' ? magma(t) : view === 'phase' ? phaseRgb(-Math.PI + 2 * Math.PI * t, 1) : polRgb(2 * t - 1, 1); im.data.set([q[0], q[1], q[2], 255], i * 4); }
   g.putImageData(im, 0, 0);
-  const dB = 10 * fieldDec(el.mapScale);
-  const ticks = view === 'map' ? (dB ? [[0, '\u2212' + dB + ' dB and below'], [0.5, '\u2212' + dB / 2 + ' dB'], [1, '0 dB, the peak']] : [[0, '0'], [0.5, 'half'], [1, 'the peak']]) : view === 'phase' ? [[0, '\u2212\u03c0'], [0.5, '0'], [1, '+\u03c0']] : [[0, 'left circular'], [0.5, 'linear'], [1, 'right circular']];
+  // (while sweeps play the map's scale is the whole sweep's, unless each step's own is asked for: holdScale)
+  const dB = 10 * fieldDec(el.mapScale), top = sweepTop(el) ? 'the sweep\u2019s peak' : playing.size ? 'this step\u2019s peak' : 'the peak';
+  const ticks = view === 'map' ? (dB ? [[0, '\u2212' + dB + ' dB and below'], [0.5, '\u2212' + dB / 2 + ' dB'], [1, '0 dB, ' + top]] : [[0, '0'], [0.5, 'half'], [1, top]]) : view === 'phase' ? [[0, '\u2212\u03c0'], [0.5, '0'], [1, '+\u03c0']] : [[0, 'left circular'], [0.5, 'linear'], [1, 'right circular']];
   return [bar, h('div', { class: 'tk' }, ...ticks.map(([f, t]) => h('span', { style: 'left:' + (100 * f) + '%' }, t)))];
+}
+/* A map's picture, a pixel a sample, kept with the map for as long as it is asked for in the same way (view, peak, decades):
+   the panel is drawn again with every move of a part dragged, its map the one it had until the field's next is in, and
+   colouring it again each time was most of a frame (SP-223). B: samples a side to a pixel of the picture, each its samples'
+   mean, where the map has more of them than the panel has pixels: fringes finer than the panel's pixels come out even, not as
+   coarser ones that are not there. (The phase is the middle sample's.) */
+const mapKept = new WeakMap();
+const mapOwn = P => { let k = mapKept.get(P); if (!k) mapKept.set(P, k = {}); return k; };
+function mapTops(P) {
+  const k = mapOwn(P);
+  if (k.v !== P.v || k.i !== P.inc) { let peak = 0, inc = 0; for (let i = 0; i < P.v.length; i++) { peak = Math.max(peak, P.v[i]); inc = Math.max(inc, P.inc[i]); } Object.assign(k, { v: P.v, i: P.inc, peak, inc }); }
+  return k;
+}
+function mapPicture(P, view, pk, dec, B = 1) {
+  const k = mapOwn(P), N = P.n, M = Math.ceil(N / B), as = [view, pk, dec, B].join('|'), from = view === 'phase' ? P.ph : view === 'pol' ? P.s3 : P.v;
+  if (k.img && k.as === as && k.from === from && k.of === P.v) return k.img;
+  const mean = (A, i, j) => {
+    if (B === 1) return A[j * N + i];
+    let s = 0, n = 0;
+    for (let y = j * B; y < Math.min(N, j * B + B); y++) for (let x = i * B; x < Math.min(N, i * B + B); x++) { s += A[y * N + x]; n++; }
+    return s / n;
+  };
+  const off = document.createElement('canvas'); off.width = M; off.height = M;
+  const c = off.getContext('2d'), img = c.createImageData(M, M);
+  let pa = 0; if (view === 'phase' && P.pa) for (let i = 0; i < P.pa.length; i++) pa = Math.max(pa, P.pa[i]);
+  for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) {
+    const q = Math.min(N - 1, j * B + (B >> 1)) * N + Math.min(N - 1, i * B + (B >> 1)), o = ((M - 1 - j) * M + i) * 4;
+    let rgb;
+    if (view === 'phase' && P.ph) rgb = phaseRgb(P.ph[q], Math.sqrt(P.pa[q] / (pa || 1)));
+    else if (view === 'pol' && P.s3) { const v = mean(P.v, i, j); rgb = polRgb(mean(P.s3, i, j) / (v || 1), Math.sqrt(v / (pk || 1))); }
+    else {
+      let v = mean(P.v, i, j) / (pk || 1);
+      if (dec) v = Math.max(0, 1 + Math.log10(Math.max(v, 1e-12)) / dec);
+      rgb = magma(v);
+    }
+    img.data[o] = rgb[0]; img.data[o + 1] = rgb[1]; img.data[o + 2] = rgb[2]; img.data[o + 3] = 255;
+  }
+  c.putImageData(img, 0, 0);
+  Object.assign(k, { img: off, as, from, of: P.v });
+  return off;
 }
 function drawDiff(cv, D, el) {
   const dpr = window.devicePixelRatio || 1, view = vs(el).diffView, Z = plotZoom(el, view);
@@ -522,7 +587,6 @@ function drawDiff(cv, D, el) {
     cv._area = A; cv._full = { x: [-L, L], y: [-L, L] };
     const M = D.map.n;
     if (!(M >= 1 && Number.isFinite(M) && D.map.v && D.map.v.length >= M * M)) return;   // no map to draw (none is better than a page error)
-    const img = c.createImageData(M, M);
     // the numbers of the map shown: its irradiance, its phase (with the irradiance along the polarisation it is taken on,
     // to weigh it by), or its Stokes parameters in the irradiance's units
     const P = D.map, [what, cols, of] = view === 'phase' && P.ph ? ['phase map', ['phase_rad', 'irradiance_along_its_polarisation'], [P.ph, P.pa]]
@@ -535,26 +599,10 @@ function drawDiff(cv, D, el) {
     });
     // scaled to its own peak, but never above what the beams would give without interfering,
     // so a dark port shows dark rather than its rounding error blown up
-    let pk = 0, pi = 0; for (let i = 0; i < D.map.v.length; i++) { pk = Math.max(pk, D.map.v[i]); pi = Math.max(pi, D.map.inc[i]); }
-    pk = holdScale(el, 'map', Math.max(pk, 0.02 * pi));
+    const { peak, inc } = mapTops(P);
+    let pk = holdScale(el, 'map', Math.max(peak, 0.02 * inc));
     if (Z.freeze && Z.freeze.pk) pk = Z.freeze.pk;
     cv._full.pk = pk;
-    const dec = fieldDec(el.mapScale);
-    let pa = 0; if (view === 'phase' && P.pa) for (let i = 0; i < P.pa.length; i++) pa = Math.max(pa, P.pa[i]);
-    for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) {
-      const q = j * M + i, o = ((M - 1 - j) * M + i) * 4;
-      let rgb;
-      if (view === 'phase' && P.ph) rgb = phaseRgb(P.ph[q], Math.sqrt(P.pa[q] / (pa || 1)));
-      else if (view === 'pol' && P.s3) rgb = polRgb(P.s3[q] / (P.v[q] || 1), Math.sqrt(P.v[q] / (pk || 1)));
-      else {
-        let v = P.v[q] / (pk || 1);
-        if (dec) v = Math.max(0, 1 + Math.log10(Math.max(v, 1e-12)) / dec);
-        rgb = magma(v);
-      }
-      img.data[o] = rgb[0]; img.data[o + 1] = rgb[1]; img.data[o + 2] = rgb[2]; img.data[o + 3] = 255;
-    }
-    const off = document.createElement('canvas'); off.width = M; off.height = M;
-    off.getContext('2d').putImageData(img, 0, 0);
     // the face in the window, and the map's rectangle on it, cut to the window; past the map's edges is
     // outside the field computed, drawn as its darkest colour with the map's edge dashed where it shows
     const ux = u => A.l + (u - xa) / (xb - xa) * side, vy = v => A.t + (yb - v) / (yb - ya) * side;
@@ -563,8 +611,9 @@ function drawDiff(cv, D, el) {
     c.fillRect(A.l, A.t, side, side);
     const px = side * (u1 - u0) / ((xb - xa) * M);                // screen pixels per map sample
     c.imageSmoothingEnabled = px < 3;                              // show the samples once they are big
+    const B = Math.max(1, Math.floor(1 / (px * dpr))), off = mapPicture(P, view, pk, fieldDec(el.mapScale), B), Mp = M / B;   // (picture pixels across the map)
     const mu = f => u0 + f * (u1 - u0), mv = f => v0 + f * (v1 - v0);
-    if (U1 > U0 && V1 > V0) c.drawImage(off, U0 * M, (1 - V1) * M, (U1 - U0) * M, (V1 - V0) * M, ux(mu(U0)), vy(mv(V1)), ux(mu(U1)) - ux(mu(U0)), vy(mv(V0)) - vy(mv(V1)));
+    if (U1 > U0 && V1 > V0) c.drawImage(off, U0 * Mp, off.height - V1 * Mp, (U1 - U0) * Mp, (V1 - V0) * Mp, ux(mu(U0)), vy(mv(V1)), ux(mu(U1)) - ux(mu(U0)), vy(mv(V0)) - vy(mv(V1)));
     if (U1 > U0 && V1 > V0 && (u0 > xa || u1 < xb || v0 > ya || v1 < yb)) {
       c.strokeStyle = 'rgba(255,255,255,0.35)'; c.setLineDash([3, 3]);
       c.strokeRect(ux(mu(U0)) + 0.5, vy(mv(V1)) + 0.5, ux(mu(U1)) - ux(mu(U0)) - 1, vy(mv(V0)) - vy(mv(V1)) - 1); c.setLineDash([]);
@@ -583,6 +632,14 @@ function drawDiff(cv, D, el) {
         c.beginPath(); c.ellipse(x, y, Math.max(0.6, a * Math.cos(chi)), Math.max(0.6, a * Math.abs(Math.sin(chi))), -psi, 0, 2 * Math.PI); c.stroke();
       }
       c.restore();
+    }
+    // (said on the map itself, not only in the notes at the foot of the panel: the even light seen has fringes in it)
+    if (D.fine) {
+      const say = ['Fringes too fine for this map:', 'each pixel shows their mean'], px = 11, lh = 14;
+      c.save(); c.font = '600 ' + px + 'px ' + getCss('--jek-sans'); c.textAlign = 'left'; c.textBaseline = 'middle';
+      const tw = Math.min(side, Math.max(...say.map(t => c.measureText(t).width)) + 12);
+      c.fillStyle = 'rgba(0,0,0,0.72)'; c.fillRect(A.l, A.t, tw, 2 * lh + 6);
+      c.fillStyle = '#ffd9a8'; say.forEach((t, i) => c.fillText(t, A.l + 6, A.t + 3 + lh * (i + 0.5), side - 12)); c.restore();
     }
     drawAxes(c, A, [xa, xb], [ya, yb], sx, sy, { noGrid: true });
     updateSyncButtons();
@@ -610,7 +667,9 @@ function drawDiff(cv, D, el) {
     series.push({ x: D.cutX.x, y: D.cutX.I, name: 'in the plane' }, { x: D.cutY.x, y: D.cutY.I, dash: true, name: 'out of the plane' });
     xs1 = D.rho[D.rho.length - 1]; xs0 = -xs1; top = Math.max(...D.cutX.I, ...D.cutY.I);
   }
-  if (view !== 'mtf' && view !== 'ee') { top = holdScale(el, 'psf', top); if (playing.size) yName = 'of the sweep\u2019s peak'; }
+  if (view !== 'mtf' && view !== 'ee') { top = holdScale(el, 'psf', top); if (sweepTop(el)) yName = 'of the sweep\u2019s peak'; }
+  // (and as far along: each step's curves end where its own grid does, and the axis jumped with it)
+  { const r = holdScale(el, view === 'mtf' ? 'freq' : 'reach', xs1); if (xs0 < 0) xs0 = -r; xs1 = r; }
   if (Z.freeze && Z.freeze.top) top = Z.freeze.top;
   plotCsv(cv, el.name + ' ' + ({ mtf: 'MTF', ee: 'enclosed energy' }[view] || 'profile'),
     ['series', view === 'mtf' ? 'lp_per_mm' : 'position_mm', view === 'mtf' ? 'MTF' : view === 'ee' ? 'share_of_the_light' : 'irradiance'],
@@ -798,3 +857,14 @@ export function flipLens(el) {
   el.materials = el.materials.slice().reverse();
 }
 
+/* A chart is drawn once its card is on the page, as it takes its size from there: at the next frame, or at once when
+   whoever put the cards in says they are all there (drawLaid). Left to the next frame a canvas stands at the browser's own
+   size for a moment, and all below it jumps: seen at each redraw while a design is optimised. */
+let laidQueue = [];
+export function whenLaid(draw) {
+  const one = { draw };
+  laidQueue.push(one);
+  requestAnimationFrame(() => { laidQueue = laidQueue.filter(q => q !== one); runLaid(one); });
+}
+function runLaid(one) { const f = one.draw; one.draw = null; if (f) f(); }
+export function drawLaid() { const all = laidQueue; laidQueue = []; for (const one of all) { try { runLaid(one); } catch (e) { setTimeout(() => { throw e; }, 0); } } }

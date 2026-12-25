@@ -7,8 +7,8 @@ import { H, W, ctx, getCss, glowOp, lightLayer, requestRender } from './render.j
 import { benchFrame, benchWhole, fieldFrames, fieldHeld } from './sweeps.js';
 import { popKeyOf, popSources, popState } from '../engines/beam-tree.js';
 import { CLOSEUP_MM, CLOSEUP_STEP, closeupImage } from '../engines/closeup.js';
-import { schedulePop } from './heavy.js';
-import { fieldWorker, fwMismatch, fwRequest } from '../page/workers.js';
+import { popHeld, schedulePop } from './heavy.js';
+import { fieldWorker, fwMismatch, fwRequest, midDrag } from '../page/workers.js';
 
 /* ==========================================================================
    The close-up on the page: drawn over the bench when the view is close enough, worked out in
@@ -19,19 +19,21 @@ const closeState = { key: '', img: null, info: null, step: 2, timer: null };
 
 /* Draws the close-up; returns true when it has taken over from the ordinary overlay. A new
    view is drawn coarse first, then refined once it has been still for a moment. */
-export function drawCloseup() {
+export function drawCloseup(stale) {
   const s = V().scale, wmm = W / s;
   if (wmm >= CLOSEUP_MM) return false;
   const srcs = popSources();
   if (!srcs.length || fieldHeld()) return false;     // (a sweep's field still rendering: none shown)
   const key = popKeyOf(lastTrace.beams, srcs);
   if (key !== popState.key && fieldFrames.bench.has(key)) { popState.key = key; popState.result = benchFrame(key); popState.job = null; }
-  if (key !== popState.key || !popState.result) { schedulePop(); return false; }
+  // (a part dragged: the close-up last drawn stays until the part is let go and its own is worked out)
+  const held = popHeld(key) && closeState.img && closeState.view.tab === project.tab;
+  if (key !== popState.key || !popState.result) { if (!stale || midDrag()) schedulePop(); if (!held) return false; }
   const vkey = closeupKey(key);
   // a sweep rendered ahead has this frame's close-up already
-  const pre = closeState.key !== vkey && fieldFrames.closeup.get(vkey);
+  const pre = !held && closeState.key !== vkey && fieldFrames.closeup.get(vkey);
   if (pre) { Object.assign(closeState, pre, { key: vkey, asked: vkey }); clearTimeout(closeState.timer); }
-  if (closeState.key !== vkey && closeState.asked !== vkey) {
+  if (!stale && !held && closeState.key !== vkey && closeState.asked !== vkey) {
     closeState.asked = vkey;
     closeupCompute(vkey, srcs, 2 * CLOSEUP_STEP);
     clearTimeout(closeState.timer);
@@ -58,19 +60,20 @@ export function drawCloseup() {
   return true;
 }
 
-export const closeupKey = key => key.length + '|' + key.slice(0, 64) + '|' + [project.tab, V().cx, V().cy, V().scale, W, H, lightOf().scale].join(',');   // its image is drawn at the intensity scale
+export const closeupView = () => ({ cx: V().cx, cy: V().cy, s: V().scale, W, H, tab: project.tab });
+export const closeupKey = (key, view = closeupView(), scale = lightOf().scale) => key.length + '|' + key.slice(0, 64) + '|' + [view.tab, view.cx, view.cy, view.s, view.W, view.H, scale].join(',');   // its image is drawn at the intensity scale
 
 export const closeupOnShow = () => W / V().scale < CLOSEUP_MM && popSources().length > 0;
 
 /* a close-up for the sweep's frames: the current view, its field, stored as drawCloseup keeps it */
-export function closeupFrame(r, step) {
+export function closeupFrame(r, step, view = closeupView()) {
   const cv = mkCanvas(r.img.width, r.img.height);
   cv.getContext('2d').putImageData(r.img, 0, 0);
-  return { img: cv, step, info: r.info, view: { cx: V().cx, cy: V().cy, s: V().scale, W, H, tab: project.tab } };
+  return { img: cv, step, info: r.info, view };
 }
 
-/* the close-up's caption: just below the bench tabs, which sit over the top left corner */
-const closeupCaptionY = () => { const tb = document.getElementById('benchTabs'); return (tb && tb.offsetHeight ? tb.offsetHeight : 0) + 18; };
+/* the close-up's caption: just below the parts rail, however many rows it wraps to */
+const closeupCaptionY = () => { const r = document.getElementById('rail'); return (r ? r.offsetHeight : 0) + 18; };
 
 function closeupCompute(vkey, srcs, step) {
   const view = { cx: V().cx, cy: V().cy, s: V().scale, W, H, tab: project.tab }, log = fieldDec(lightOf().scale);

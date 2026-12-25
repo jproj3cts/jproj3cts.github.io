@@ -12,6 +12,7 @@ import { H, W, canvas, halfSize, render, requestRender, resize, setSelection, se
 import { h } from '../../../shared/ui/dom.js';
 import { markUnsaved, saveFile, setStatus, toast, updateUndoButtons } from '../ui/actions.js';
 import { openProjectData } from './open.js';
+import { panelsAway, panelsPut } from '../ui/panel.js';
 import { KIND_WORD, diffProject, merge3, resolve, showValue } from '../../../shared/io/merge.js';
 import { diffNodes } from '../../../shared/ui/diff.js';
 import { setExpGate } from '../ui/experimental.js';
@@ -50,7 +51,7 @@ function cloudKeep() {
 }
 function setBenchName(name) { project.name = name; document.getElementById('projName').value = name; }
 export const saver = cloudSaver({
-  thing: 'bench', api, link: () => cloud, setLink: link => setLink(link), on: () => cloudOn(), me: () => (account && account.user ? account.user.id : null),
+  thing: 'bench', keptIn: 'File \u203a Versions kept in this browser', api, link: () => cloud, setLink: link => setLink(link), on: () => cloudOn(), me: () => (account && account.user ? account.user.id : null),
   content: () => JSON.stringify(benchToSave()), name: () => project.name, setName: setBenchName, keep: () => cloudKeep(),
   say: text => cloudSay(text), toast: (text, bad, action) => toast(text, bad, action),
   open: (id, still) => cloudOpen(id, undefined, still),
@@ -162,7 +163,7 @@ export function newCloudBench(ws, folder, saveThis, then) {
   const sayWhere = () => {
     const w = places.find(x => x.id === where.value), inFolder = where.value === ws && folder;
     note.textContent = (w.kind === 'personal' ? 'Yours alone, in My benches' : 'Shared with everyone in ' + w.name + ', who can open and edit it as their role allows') + (inFolder ? ', in the folder you are looking at.' : '.') +
-      (!saveThis && project.elements.length ? ' What is on the bench now is kept in Earlier versions (File menu).' : '');
+      (!saveThis && project.elements.length ? ' What is on the bench now is kept in File \u203a Versions kept in this browser.' : '');
   };
   where.addEventListener('change', sayWhere); sayWhere();
   const go = h('button', { class: 'rt-btn primary', type: 'button', id: 'cloudNewMake' }, saveThis ? 'Save' : 'Make it');
@@ -277,20 +278,20 @@ async function cloudOpen(id, version, still) {
   try { openProjectData(data, '“' + (meta.name || 'bench') + '”' + (version ? ', version ' + version : '') + ' from the cloud'); }
   finally { setCloudOpening(false); }
   // an old version opens as a copy: Save to cloud makes it a new bench
-  if (version) { cloudLink(null); toast(openedOld(meta.name || 'bench', version, 'bench'), false, { label: 'Open the newest', fn: () => openCloudBench(meta.id).catch(err => toast(err.message, true)) }); }
+  if (version) { cloudLink(null); toast(openedOld(meta.name || 'bench', version, 'bench', false), false, { label: 'Open the newest', fn: () => openCloudBench(meta.id).catch(err => toast(err.message, true)) }); }
   else { cloudLink({ id: meta.id, ws: meta.workspace_id, version: meta.version, name: meta.name, dirty: false }); noteRecent({ kind: 'cloud', id: meta.id, label: meta.name || 'Cloud bench' }); }
   return true;
 }
 /* The newer version of the bench that is here, taken up under someone's eyes: the tab on show, each tab's view, the 3D view,
    what is selected, the panels and where they are scrolled, as they are now, put back on it */
 function stayAsSeen() {
-  const ui = uiState(), several = [...extraSel], tab = project.tab, views = project.benches.map(b => [b.id, Object.assign({}, b.view)]);
+  const ui = uiState(), away = panelsAway(), several = [...extraSel], tab = project.tab, views = project.benches.map(b => [b.id, Object.assign({}, b.view)]);
   return () => { setCloudOpening(true); try { put(); } finally { setCloudOpening(false); } };        // (looking is no edit)
   function put() {
     if (project.tab !== tab && project.benches.some(b => b.id === tab)) switchTab(tab);
     for (const [id, v] of views) { const b = project.benches.find(x => x.id === id); if (b) Object.assign(b.view, v); }
     Object.assign(V(), (views.find(([id]) => id === project.tab) || [0, V()])[1]);
-    applyUi(ui);
+    panelsPut(away); applyUi(ui);
     const list = [ui.sel, ...several].map(getEl).filter(Boolean);
     if (several.length && list.length) setSelection(list);
     resize();                                     // (its view is the one on the screen from here on: a panel closed keeps it in its place)
@@ -425,7 +426,7 @@ async function mergeDialog(o) {
         body: JSON.stringify({ content: T.content, name: T.name, checkpoint: true, label: o.keptLabel }) });
       const merged = resolve(m); merged.name = T.name;
       setCloudOpening(true);
-      try { openProjectData(merged, o.openWord(T)); } finally { setCloudOpening(false); }
+      try { openProjectData(merged, o.openWord(T), true); } finally { setCloudOpening(false); }
       cloudLink({ id: target.id, ws: T.workspace_id, version: kept.version, name: T.name, dirty: true, label: o.mergedLabel(T, S) });
       cloudChanged();
       dlg.close();

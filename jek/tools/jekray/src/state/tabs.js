@@ -16,6 +16,20 @@ export function ensureBenches(p) {
 export const curBench = () => project.benches.find(b => b.id === project.tab) || project.benches[0];
 export const onTab = el => el.bench === project.tab;
 export const benchName = id => { const b = project.benches.find(b2 => b2.id === id); return b ? b.name : '?'; };
+/* The tabs light or a signal can pass between, the one given among them: joined by a link plane and its partner, a fibre or
+   a wire, or a feedthrough and its partner, one after another */
+export function tabsJoined(id = project.tab) {
+  if (project.benches.length < 2) return new Set([id]);
+  const on = new Map(project.elements.map(e => [e.id, e.bench])), ways = [], pairs = new Map(), end = q => on.get(Array.isArray(q) ? q[0] : q);
+  for (const f of project.fibres || []) ways.push([end(f.a), end(f.b)]);
+  for (const e of project.elements) if (e.pair && (e.type === 'link' || e.kind === 'thru')) {
+    const k = e.type + '|' + e.pair, was = pairs.get(k);
+    if (was) ways.push([was, e.bench]); else pairs.set(k, e.bench);
+  }
+  const out = new Set([id]);
+  for (let n = 0; n < out.size;) { n = out.size; for (const [a, b] of ways) if (a && b && a !== b && (out.has(a) || out.has(b))) { out.add(a); out.add(b); } }
+  return out;
+}
 /* link planes by pair name, in bench order: the first two of a name are partners */
 export function linkPairs() {
   const m = new Map();

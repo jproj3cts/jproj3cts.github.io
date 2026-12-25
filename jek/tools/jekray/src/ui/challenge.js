@@ -106,7 +106,7 @@ export function exerciseTick() {
   if (!EX) return;
   exLocks();
   if (EX.seen === lastTrace) return;
-  // another bench opened (or Undo past the start): the exercise is over
+  // another bench opened: the exercise is over
   if (![...EX.snap.keys()].some(id => project.elements.some(e => e.id === id))) { exerciseLeave(true); return; }
   if (exEnforce()) return;
   EX.seen = lastTrace;

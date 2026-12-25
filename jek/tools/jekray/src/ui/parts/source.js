@@ -14,7 +14,7 @@ import { ctx, drawHorn, getCss, bodyText, partsBw, pathLocal, selInk, sx, sy, un
 import { applyFibre } from '../../engines/fibre-face.js';
 import { mfdRow } from './fibre.js';
 import { setParam } from '../../state/params.js';
-import { gaussFromFan } from '../../engines/cavity.js';
+import { fanApart, gaussFromFan } from '../../engines/cavity.js';
 import { fanEdgeAuto } from '../../core/fan-edge.js';
 import { beginEdit, bindSync, coherenceNote, coherenceRows, endEdit, panel, propTable, renderPanel, helpLine, setStockHolder } from '../panel.js';
 import { h } from '../../../../shared/ui/dom.js';
@@ -24,6 +24,15 @@ import { changed } from '../actions.js';
 import { gridRow, raysRow } from '../accuracy.js';
 
 /* Source on the page: drawn on the bench, picked by the pointer, edited in its panel. What it is: parts/source.js */
+
+/* what a source whose fan and waist are not of one beam (engines/cavity.js fanApart) says of itself; '' where they are */
+export function fanApartSaid(el) {
+  const F = fanApart(el);
+  if (!F) return '';
+  // (kept short: the panel sends a note of more than 240 characters to Help › About, ui/panel.js sectionise)
+  const say = (w, d) => fmtLen(w) + ' wide, ' + (Math.abs(d) > 1e-4 ? 'divergence ' + String(+d.toPrecision(3)).replace('-', '\u2212') + '\u00b0' : 'collimated');
+  return 'Its rays and its waist are not of one beam. At the source the rays are ' + say(el.width, el.divergence || 0) + '; the waist, which Gaussian beams and the field use, makes it ' + say(F.width, F.divergence) + '. Changing either sets the other to match.';
+}
 
 /* a Lamp: its shape seen from above at its size (a circle, or a tube's rectangle), filled with its light, and short
    strokes round it for its glow; drawn at least a few pixels across, so a millimetre's lamp can be found and picked */
@@ -212,7 +221,7 @@ function sourcePanel(el) {
   if (el.lamp) return lampPanel(el);
   panel.append(h('h3', null, 'Light'));
   const col = h('input', { type: 'color', 'aria-label': 'Colour' });
-  col.addEventListener('input', () => { beginEdit(); el.colour = col.value; el.colourAuto = false; changed(false); });
+  col.addEventListener('input', () => { beginEdit(col); el.colour = col.value; el.colourAuto = false; changed(false); });
   col.addEventListener('change', endEdit);
   bindSync(col, () => { col.value = el.colour; });
   const root = splitRoot(el), linked = root !== el;
@@ -223,7 +232,7 @@ function sourcePanel(el) {
     ...wlRows(el),
     { name: 'Colour from its wavelength', tick: () => !!el.colourAuto, set: on => { el.colourAuto = on; if (on) el.colour = wavelengthColour(el.wavelength); } },
     el.colourAuto ? null : { name: 'Colour', cell: col }]));
-  panel.append(h('p', null, 'Each extra wavelength fires the same fan of rays, so chromatic focal shift and lateral colour show up directly. Set width to 0 for a point source, or divergence to 0 for a collimated beam.'));
+  panel.append(h('p', null, 'Each extra wavelength fires the same fan of rays, so chromatic focal shift and lateral colour show up directly. Set width to 0 and give a divergence for a point source, or divergence to 0 for a collimated beam.'));
 
   // what it looks like: a laser module, a laser in its housing, a chip's die (a VCSEL, an LED), or nothing (inside a device drawn round it)
   if (!el.mmw) {
@@ -249,7 +258,10 @@ function sourcePanel(el) {
     panel.append(propTable(el, [
       { name: 'Beam width', path: 'width', unit: 'mm' },
       { name: 'Divergence', path: 'divergence', unit: '°', dflt: 0, title: 'Its full angle of spread: 0 collimated, negative converging' },
+      { name: 'Point source', read: () => (el.width > 0 || el.divergence ? null : 'needs a divergence'), title: 'With no width, the divergence alone sets the beam' },
       raysRow(el, 'Rays'),
+      // (those spread up and down too, or from more than one point of what it looks like: more than the row above says)
+      { name: 'Rays in all', read: () => { const n = rayPattern(el, el.rays).length * (el.angularSize > 0 ? el.angularRays || 5 : 1); return n === el.rays ? null : n; }, title: 'What its pattern makes of that many rays across the beam, at each wavelength' },
       // how wide the source looks (the sun, half a degree): rays across that angle from each point of the beam
       { name: 'Angular size', path: 'angularSize', unit: '°', dflt: 0, opts: { placeholder: 'a point', blank: 0 } },
       el.angularSize > 0 ? { name: 'Rays across it', path: 'angularRays' } : null,
@@ -288,6 +300,10 @@ function sourcePanel(el) {
       // what follows from them, for a plain Gaussian beam (a higher mode's are in the line under)
       { name: 'Rayleigh range', read: () => (isHigherMode(el) ? null : fmtLen(Math.PI * el.w0 * el.w0 / (m2Of(el) * lam0()))) },
       { name: 'Far-field half-angle', unit: 'mrad', read: () => (isHigherMode(el) ? null : String(+(1000 * m2Of(el) * lam0() / (Math.PI * el.w0)).toPrecision(3))) }]));
+    // a file's fan and waist that are not of one beam: which light uses which
+    const apart = h('p', { class: 'note', style: 'margin-top:0.5rem' });
+    bindSync(apart, () => { apart.textContent = fanApartSaid(el); apart.hidden = !apart.textContent; });
+    panel.append(apart);
     const line = h('p', { class: 'note', style: 'margin-top:0.5rem' });
     bindSync(line, () => {
       if (isHigherMode(el)) {

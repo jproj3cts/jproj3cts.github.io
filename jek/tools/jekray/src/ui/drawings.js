@@ -13,7 +13,7 @@ import {
   W, benchLight, canvas, ctx, getCss, halfSize, pathLocal, requestRender, selFibreId, selInk, selection,
   setSelFibreId, stage, sx, sy, wx, wy
 } from './render.js';
-import { drag, hitTest, inPolygon, setDrag, snapVal } from './pointer.js';
+import { drag, hitTest, inPolygon, setDrag, snapVal, turnHandleAt } from './pointer.js';
 import { fcDepth, fcLen } from '../engines/fibre.js';
 import { elecFit } from '../engines/elec.js';
 import { helpLine, beginEdit, bindSync, endEdit, fid, numInput, panel, renderPanel, setFid, syncPanel, vs } from './panel.js';
@@ -298,7 +298,8 @@ export function drawDown(px, py, e) {
     if (g) { setDrag({ mode: 'dscale', el, g, orig: JSON.parse(JSON.stringify(el)), started: false, px0: px, py0: py }); return true; }
     const own = heldName; heldName = null;
     const lab = labelAt(px, py, own);
-    if (lab && (lab.k === 'scale' || lab.el.id === own || !hitTest(px, py))) {
+    // (the turning handle of the part picked is met before a name it lies over, unless that name was asked for)
+    if (lab && (lab.el.id === own || !turnHandleAt(px, py) && (lab.k === 'scale' || !hitTest(px, py)))) {
       // in Draw just the name is picked, not its part; elsewhere the part with it
       if (partsLocked()) { if (selectedId || extraSel.size || selFibreId) { selectOne(null); setSelFibreId(null); renderPanel(); } }
       else if (selectedId !== lab.el.id || extraSel.size) { selectOne(lab.el.id); setSelFibreId(null); renderPanel(); }
@@ -972,7 +973,7 @@ export function drawPanel(el) {
   };
   const slider = (key, label) => {
     const r = h('input', { type: 'range', min: '0', max: '100', step: '1', 'aria-label': label }), out = h('span', { class: 'rt-dval' });
-    r.addEventListener('input', () => { beginEdit(); el[key] = r.value / 100; out.textContent = r.value + '%'; keep(); changed(false); });
+    r.addEventListener('input', () => { beginEdit(r); el[key] = r.value / 100; out.textContent = r.value + '%'; keep(); changed(false); });
     r.addEventListener('change', endEdit);
     bindSync(r, () => { r.value = String(Math.round(el[key] * 100)); out.textContent = r.value + '%'; });
     return row(label, r, out);
@@ -990,7 +991,7 @@ export function drawPanel(el) {
       row('Radius y', ...num(() => el.ry, v => { if (v > 0) el.ry = v; }, 'mm'))));
     else if (isText) {
       const ta = h('textarea', { class: 'rt-dtext', rows: String(Math.min(6, Math.max(2, el.text.split('\n').length))), spellcheck: 'false', 'aria-label': 'Text' });
-      ta.addEventListener('input', () => { beginEdit(); el.text = ta.value; changed(false); });
+      ta.addEventListener('input', () => { beginEdit(ta); el.text = ta.value; changed(false); });
       ta.addEventListener('change', endEdit); ta.addEventListener('blur', endEdit);
       bindSync(ta, () => { ta.value = el.text; });
       panel.append(box(ta,
@@ -1033,7 +1034,7 @@ export function drawPanel(el) {
     }))];
     if (el[key] === 'none') return out;
     const col = h('input', { type: 'color', class: 'rt-dcol', 'aria-label': title + ' colour' }), hex = h('input', { type: 'text', class: 'rt-dhex', maxlength: '7', spellcheck: 'false', 'aria-label': title + ' colour, hex' });
-    col.addEventListener('input', () => { beginEdit(); el[key] = col.value; hex.value = col.value; keep(); changed(false); });
+    col.addEventListener('input', () => { beginEdit(col); el[key] = col.value; hex.value = col.value; keep(); changed(false); });
     col.addEventListener('change', endEdit);
     hex.addEventListener('change', () => { const v = hex.value.trim().replace(/^#?/, '#').toLowerCase(); if (hexColour(v)) { checkpoint(); el[key] = v; keep(); changed(false); } hex.value = el[key]; });
     bindSync(col, () => { col.value = el[key]; if (document.activeElement !== hex) hex.value = el[key]; });

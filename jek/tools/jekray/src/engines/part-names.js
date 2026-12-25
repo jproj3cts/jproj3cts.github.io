@@ -1,5 +1,5 @@
-import { project } from '../state/project.js';
 import { paraxial } from './trace.js';
+import { partNm } from './part-light.js';
 
 /* ---------- Names that state a value ----------
    The program's own names say what a part is by its value: "HeNe 633 nm", "f = 50 mm biconvex", "Prism, N-SF11". Such a
@@ -36,14 +36,15 @@ function lensForm(el) {
   const S = el.surfaces, a = S[0].R, b = S[S.length - 1].R, p = a === null ? 0 : Math.sign(a), q = b === null ? 0 : -Math.sign(b);
   return p + q === 0 ? (p ? 'meniscus' : '') : p && q ? (p > 0 ? 'biconvex' : 'biconcave') : p + q > 0 ? 'plano-convex' : 'plano-concave';
 }
-/* the values a part's name can state: { kind: value }, a glass and a form in their own words */
-export function namedValues(el) {
+/* the values a part's name can state: { kind: value }, a glass and a form in their own words. at: the wavelength a lens's
+   focal length is taken at, so that before and after an edit it is the same light (kept with them as at) */
+export function namedValues(el, at) {
   const o = {};
   if (el.type === 'source' && !el.mmw) Object.assign(o, { nm: el.wavelength, power: el.power, mm: el.width });
   else if (el.type === 'fcomp' && el.kind === 'laser') Object.assign(o, { nm: el.wavelength, power: el.power });
   else if (el.type === 'lens') {
-    const s0 = project.elements.find(e => e.type === 'source');
-    Object.assign(o, { f: paraxial(el, s0 ? s0.wavelength : 587.6).efl, mm: el.diameter, glass: el.materials.map(m => m.glass), form: lensForm(el) });
+    o.at = at ?? partNm(el);
+    Object.assign(o, { f: paraxial(el, o.at).efl, mm: el.diameter, glass: el.materials.map(m => m.glass), form: lensForm(el) });
     o.kind = o.f < 0 ? 'Diverging lens' : 'Lens';
   } else if (el.type === 'mirror') Object.assign(o, { mm: el.length }, el.R ? { f: el.R / 2 } : {});
   else if (el.type === 'prism' || el.type === 'cube') Object.assign(o, { mm: el.size, glass: [el.material && el.material.glass] });

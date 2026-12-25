@@ -6,7 +6,7 @@ import { fmtDbm, fmtFs, fmtFs2, fmtFs3, fmtHz, fmtJ, fmtLen, fmtMw, fmtNum, fmtW
 import { wavelengthColour } from '../core/colour.js';
 import { absorbRange, glassKey, matLabel, refIndex } from '../core/glass.js';
 import { ATOMS, ATOM_ISO, C_SI, KB } from '../core/cells.js';
-import { TRAP_ATOMS, atomLines, particleOf, trapFLabel } from '../core/traps.js';
+import { TRAP_ATOMS, atomLines, particleOf, smallKa, trapFLabel } from '../core/traps.js';
 import { MU_B } from '../core/zeeman.js';
 import { cellDensity, cellPlan, cellProfile, cellResponse, evalPlan, nlcConvert } from '../core/nlc.js';
 import { C_MM } from '../core/modulators.js';
@@ -46,8 +46,8 @@ import {
 } from './plots.js';
 import { aberCache, aberSource, aberrations, diffractionLater } from '../engines/pd-cavity.js';
 import { pulseReport } from '../engines/pulse.js';
-import { lampRays, screenStats, trapReport } from '../engines/screen-stats.js';
-import { beamsSaid, particleTrapLater, scatterSection } from './scatter.js';
+import { lampRays, rayCount, screenStats, trapReport } from '../engines/screen-stats.js';
+import { beamsSaid, particleTrapLater, scatterSection, trapProgress } from './scatter.js';
 import { scatterPrep } from '../engines/scatter.js';
 import { alignEls, changed, duplicateSel, lockedSays, moveToTab, removeEls, rotateEls, setLocked, zoomToSelection } from './actions.js';
 import { addBench, checkpoint, selectEl } from './tabs.js';
@@ -145,6 +145,9 @@ export function pulseSection(el) {
   });
   panel.append(helpLine('From the spectral phase across each pulsed laser’s spectrum.', ['Worked out from reference rays traced at ' + PULSE_SAMPLES + ' wavelengths across each pulsed laser’s spectrum: their optical paths through glass, prisms, gratings, chirped mirrors and fibre are the spectral phase, taken at the centre of the arriving beam with each wavelength’s own wavefront tilt, so prism and grating compressors come out without formulas. Pulses by different paths of one laser add as fields (a delay line shows spectral fringes); separate lasers and the two polarisations add as powers. Group delay dispersion (GDD) and third-order dispersion (TOD) are from a fit to the phase; the plot uses the full fit. A pulse whose spectrum a fibre\u2019s nonlinearity reshaped (self-phase modulation) carries that spectrum and its phase on top.'], 'note', 'margin-top:0.4rem'));
 }
+/* what the Trap tab says of a sphere too large for the pull it is given, a small particle's (core/traps.js smallKa); '' for one that is not */
+export const trapRough = (mat, T) => (T.ka <= smallKa(mat, T.np / T.nMed) ? '' : 'The pull of the light is worked out as for a small particle, and this one is large for that: its radius is ' + (+T.ka.toPrecision(2)) + ' of a wavelength/2\u03c0 (ka), past ' + (+smallKa(mat, T.np / T.nMed).toPrecision(2)) + '. So ' +
+  (T.trap ? 'where it is held, the depth and the frequencies are' : 'whether it is held is') + ' rough. The scattered power and the radiation pressure are for its size (Mie theory).');
 /* The screen's Trap tab: an optical trap for a chosen atom or dielectric sphere where the light here is brightest */
 function trapSection(el) {
   const isPart = el.type === 'particle';           // a Particle part: the trap for it where it is, from its scattering run
@@ -167,7 +170,9 @@ function trapSection(el) {
     return;
   }
   const box = h('div', { class: 'rt-readout' });
+  const run = isPart ? trapProgress() : null;
   panel.append(box);
+  if (run) panel.append(run.box);
   let sig = '';
   const fq = f => f === null || f === undefined ? 'none (not trapped this way)' : f >= 1e3 ? (+(f / 1e3).toPrecision(4)) + ' kHz' : (+f.toPrecision(4)) + ' Hz';
   const tK = K => Math.abs(K) >= 1 ? (+K.toPrecision(4)) + ' K' : Math.abs(K) >= 1e-3 ? (+(K * 1e3).toPrecision(4)) + ' mK' : Math.abs(K) >= 1e-6 ? (+(K * 1e6).toPrecision(4)) + ' µK' : (+(K * 1e9).toPrecision(4)) + ' nK';
@@ -175,21 +180,27 @@ function trapSection(el) {
   bindSync(box, () => {
     const PT = isPart ? particleTrapLater(el) : null, { D, busy } = isPart ? { D: null, busy: PT.busy } : diffractionLater(el), rows = [];
     const T = isPart ? PT.T : D && D.trap ? trapReport(el, D.trap) : null;
-    if (!T) rows.push(['', isPart ? (PT.none ? 'No Gaussian beam passes the particle.' : 'Working out the trap…') : D && D.trapLeft && !D.trapAsked ? 'The trap is worked out when the sweep is paused: this tab was not open when the sweep began.' : busy || (D && !D.trap) ? 'Working out the trap…' : 'No Gaussian beam reaches this screen.']);
+    if (run) run.show(!T && !PT.none && busy);
+    if (!T) rows.push(['', isPart ? (PT.none ? 'No Gaussian beam passes the particle.' : PT.says || 'Working out the trap…') : D && D.trapLeft && !D.trapAsked ? 'The trap is worked out when the sweep is paused: this tab was not open when the sweep began.' : busy || (D && !D.trap) ? 'Working out the trap…' : 'No Gaussian beam reaches this screen.']);
     else if (T.error) rows.push(['', 'No trap: ' + (T.error === 'no focused beam' ? 'no beam through here has a field to take.' : T.error)]);
     else {
       const sph = el.trap === 'sphere';
-      rows.push(['Light', beamsSaid(T) + ', ' + (T.I >= 1e7 ? (+(T.I / 1e7).toPrecision(4)) + ' kW/cm²' : (+(T.I / 1e4).toPrecision(4)) + ' W/cm²') + (T.trap ? ' where it sits' : isPart ? ' at the particle' : ' at the screen, on the beam’s axis')]);
+      rows.push(['Light', beamsSaid(T) + ', ' + (T.I >= 1e7 ? (+(T.I / 1e7).toPrecision(4)) + ' kW/cm²' : (+(T.I / 1e4).toPrecision(4)) + ' W/cm²') + (T.trap ? ' where the trap holds it' : isPart ? ' at the particle' : ' at the screen, on the beam’s axis')]);
       if (sph && el.trapShape !== 'sphere') rows.push(['', 'The particle is ' + ({ cylinder: 'a rod', capsule: 'a rod', spheroid: 'a spheroid' })[el.trapShape] + ' (the Scattering tab has its shape): the trap is read for the sphere of the same volume, ' + fmtLen(particleOf(el).rEq * 1e-6) + ' in radius.']);
       if (sph) rows.push(['Particle', (METAL_NAMES[el.trapMat] || el.trapMat) + ', n = ' + (+T.np.toPrecision(5)) + (T.kap > 0 ? ' + ' + (+T.kap.toPrecision(4)) + 'i' : '') + ', radius ' + fmtLen(particleOf(el).rEq * 1e-6) + ' in a medium of n = ' + (+T.nMed.toPrecision(5)) + (el.trapMed === 'bench' ? ' (the bench’s, where the light is)' : '') + ', mass ' + (+(T.mass * 1e3).toPrecision(3)) + ' g']);
+      const rough = sph ? trapRough(el.trapMat, T) : '';
+      if (rough) rows.push(['Pull', rough]);
       if (!T.trap && T.depthK < 0) rows.push(['', 'The particle is repelled by the light (' + (sph ? 'its index is below the medium’s' : 'blue of the D lines') + '): a barrier ' + tK(-T.depthK) + ' high at the brightest point, not a trap.']);
       else if (!T.trap && T.away) rows.push(['', 'No trap near ' + (isPart ? 'the part' : 'the screen') + ': the light pulls the particle away along the beam (' + off(T.dz, T.dz >= 0 ? (isPart ? 'past the part' : 'past the screen') : 'before it') + '), as a collimated beam on its own does. A focus, or a second beam against it for a standing wave, would hold it here.']);
       else if (!T.trap) rows.push(['', 'No stable trap: ' + (sph ? 'radiation pressure outweighs the pull of the focus along the beam (a higher numerical aperture, a smaller particle, or a second beam against it would hold it)' : 'the force does not settle to zero here') + '.']);
       else {
-        rows.push(['Where', 'along the beam ' + off(T.dz, T.dz >= 0 ? (isPart ? 'past the part' : 'past the screen') : 'before it') + (Math.abs(T.dx) > 1e-7 || Math.abs(T.dy) > 1e-7 ? '; across ' + fmtLen(T.dx) + (T.tilted ? ' (level), ' + fmtLen(T.dy) + ' up from the beam (square to it)' : ' in the plane, ' + fmtLen(T.dy) + ' out of it') : '')]);
+        rows.push(['Where', 'along the beam ' + off(T.dz, T.dz >= 0 ? (isPart ? 'past the part' : 'past the screen') : 'before it') + (Math.abs(T.dx) > 1e-7 || Math.abs(T.dy) > 1e-7 ? '; across ' + fmtLen(T.dx) + (T.tilted ? ' (level), ' + fmtLen(T.dy) + ' up from the beam (square to it)' : ' in the plane, ' + fmtLen(T.dy) + ' out of it') : '') + (isPart && el.scatAt !== 'trap' && T.apart > 1e-6 ? '. The particle is ' + fmtLen(T.apart) + ' from there' : '')]);
         rows.push(['Depth', tK(T.depthK) + (sph ? ' (' + (+T.kT.toPrecision(4)) + ' kT at ' + el.trapT + ' K)' : ' (' + fmtHz(T.depthHz) + ')')]);
         // (a beam that rises: its own axes, across it level and up from it square to it)
         rows.push(['Frequencies', 'across ' + fq(T.fx) + (T.tilted ? ' level, ' + fq(T.fy) + ' up from the beam' : ' in the plane, ' + fq(T.fy) + ' out of it') + '; along the beam ' + fq(T.fz)]);
+        // (N/m, as pN per µm: what a trap's calibration is quoted in)
+        const kq = v => (+(v * 1e6).toPrecision(4)) + ' pN/\u00b5m';
+        if (sph && T.k) rows.push(['Stiffness', 'across ' + kq(T.k[0]) + (T.tilted ? ' level, ' + kq(T.k[1]) + ' up from the beam' : ' in the plane, ' + kq(T.k[1]) + ' out of it') + '; along the beam ' + kq(T.k[2])]);
       }
       const pw = v => v >= 1e-3 ? (+(v * 1e3).toPrecision(3)) + ' mW' : v >= 1e-6 ? (+(v * 1e6).toPrecision(3)) + ' \u00b5W' : v >= 1e-9 ? (+(v * 1e9).toPrecision(3)) + ' nW' : (+(v * 1e12).toPrecision(3)) + ' pW';
       if (sph && T.trap) {
@@ -198,7 +209,7 @@ function trapSection(el) {
           '; Q ' + q(T.Q[0]) + ', ' + q(T.Q[1]) + ', ' + q(T.Q[2]) + ' (x, y, z)' + (T.Q.some(v => v !== null && v < 0.5) ? ': overdamped where Q is under \u00bd' : '')]);
         // gas damping is still beta: Gieseler et al.'s own measurements differ from the formula it uses
         if (T.G > 0 && T.dampBy === 'air') rows.push(['Gas damping (beta)', 'Gieseler et al.\u2019s formula for a sphere of the nominal size and density. Their own measurements differ from it by 25 to 55% (see the validation page), so read the damping and Q as estimates.']);
-        else rows.push(['Damping', T.dampBy === 'vacuum' ? 'none from a gas (vacuum): only photon recoil and the laser\u2019s noise, not modelled' : 'none from a gas here: set the medium to Air for a pressure']);
+        if (!(T.G > 0)) rows.push(['Damping', T.dampBy === 'vacuum' ? 'none from a gas (vacuum): only photon recoil and the laser\u2019s noise, not modelled' : 'none from a gas here: set the medium to Air for a pressure']);
       }
       if (sph) rows.push(['Scattering', pw(T.Psc) + ' scattered; radiation pressure ' + (+(T.Fscat * 1e15).toPrecision(3)) + ' fN from one beam of this intensity']);
       else {
@@ -206,7 +217,6 @@ function trapSection(el) {
         rows.push(['Recoil heating', tK(T.heat) + '/s' + (T.trap && T.heat > 0 ? ', the depth in ' + (+(T.depthK / T.heat).toPrecision(3)) + ' s' : '')]);
         if (T.near) rows.push(['', 'Within 1 THz of a D line: hyperfine structure and saturation, left out here, matter.']);
       }
-      if (sph && T.ka > 0.6) rows.push(['', 'The sphere is ' + (+T.ka.toPrecision(2)) + ' of a wavelength/2π across (ka): past the Rayleigh regime (ka below about 0.5) these forces are only a guide; a Mie calculation is needed.']);
       if (sph && el.trapMed !== 'bench' && Math.abs(T.nMed - T.nBench) > 1e-3) rows.push(['', 'The medium set here (n = ' + (+T.nMed.toPrecision(4)) + ') is not the bench’s where the light is (n = ' + (+T.nBench.toPrecision(4)) + '): the focus is the bench’s. For a liquid, put the trap in a block of it on the bench (Water is in the catalogue) so the focus is right too.']);
       if (T.skipped) rows.push(['', T.skipped + ' beam' + (T.skipped > 1 ? 's' : '') + ' through here left out: no field could be taken for ' + (T.skipped > 1 ? 'them.' : 'it.')]);
     }
@@ -214,7 +224,7 @@ function trapSection(el) {
     if (s2 !== sig) { sig = s2; box.replaceChildren(h('dl', null, ...rows.flatMap(([a, b]) => [h('dt', null, a), h('dd', null, b)]))); }
   });
   panel.append(helpLine('The force on the particle from each beam’s full field near the focus.', [(isPart ? 'The trap is looked for from where the strongest beam passes the part, and its place is given from there. ' : '') + 'Every beam through the screen’s region is taken as its full vector field near the focus (the Rayleigh–Sommerfeld integral from its pupil, so a steep focus and polarisation count); one not converging to a focus ahead (collimated, or past its focus) is taken as its propagated field instead. Beams of one laser added as fields. The particle is a dipole: the force on it is Re(α Σ Eⱼ ∇Eⱼ*)/2, its real part the pull towards bright light, its imaginary part radiation pressure. Beams may come in from any direction in the bench plane (crossed standing waves make a 2D lattice); their relative phases follow their path lengths, which in the lab drift unless locked. Nothing can come in from above or below the bench. Newton’s method finds where the force is zero, starting from the brightest point, and the stiffness there gives the trap frequencies (x across the arriving beam in the bench plane, y out of it, z along it). ' +
-    (el.trap === 'sphere' ? 'A sphere’s polarisability is Clausius–Mossotti in its medium, with the radiation reaction that makes it scatter; good for radii well below the wavelength (Rayleigh particles).' : 'An atom’s is from its D lines, counter-rotating terms and core included, for linear polarisation; hyperfine structure and the vector shift of circular light are left out; heating is photon recoil only.')], 'note', 'margin-top:0.4rem'));
+    (el.trap === 'sphere' ? 'A sphere’s pull is that of a small dipole, Clausius–Mossotti in its medium: good for radii well below the wavelength (Rayleigh particles). Its scattered power and the radiation pressure that pushes it are Mie theory’s, for a sphere of its size.' : 'An atom’s is from its D lines, counter-rotating terms and core included, for linear polarisation; hyperfine structure and the vector shift of circular light are left out; heating is photon recoil only.')], 'note', 'margin-top:0.4rem'));
 }
 const pulsedFibreLaser = () => project.elements.find(e => e.type === 'fcomp' && e.kind === 'laser' && e.tau > 0);
 /* the checkbox that makes a laser pulsed (mode-locked) or continuous. Turning it on restores
@@ -280,17 +290,21 @@ export function readoutTabs(el, stabs) {
     Object.assign(S, { tabSeen: S.screenTab, tabLight: m, tabHad: has, tabTrace: lastTrace });
     return false;
   };
-  if (gone()) { S.screenTab = 'params'; gone(); }
+  // (tabLeft: the tab given way so, opened again once it has something to show, unless another is chosen by hand meanwhile)
+  const back = () => S.tabLeft && !tabWhy(el)[S.tabLeft];
+  if (gone()) { S.tabLeft = S.screenTab; S.screenTab = 'params'; gone(); }
+  else if (S.screenTab !== 'params') S.tabLeft = null;
+  else if (back()) { S.screenTab = S.tabLeft; S.tabLeft = null; gone(); }
   const btns = {};
   for (const [key, label] of stabs) {
     btns[key] = h('button', { class: 'rt-tab' + (vs(el).screenTab === key ? ' on' : ''), type: 'button',
-      onclick: () => { vs(el).screenTab = key; renderPanel(); } }, label);
+      onclick: () => { vs(el).screenTab = key; vs(el).tabLeft = null; renderPanel(); } }, label);
     tabs.append(btns[key]);
   }
   bindSync(tabs, () => {
     const why = tabWhy(el);
     for (const [k, w] of Object.entries(why)) if (btns[k]) { btns[k].classList.toggle('empty', !!w); btns[k].title = w; }
-    if (gone()) setTimeout(renderPanel);
+    if (gone() || back()) setTimeout(renderPanel);
   });
   panel.append(tabs);
   const tab = vs(el).screenTab;
@@ -354,7 +368,6 @@ const RAY_PLOTS = [
 /* a plot's file is named as the plot is in its list ("Spot diagram: across and up" is "Screen spot diagram") */
 const plotName = (el, list, view) => el.name + ' ' + (list.find(([v]) => v === view) || ['', view])[1].split(':')[0].replace(/^[A-Z](?=[a-z])/, a => a.toLowerCase());
 function rayPlots(el) {
-  const st = screenStats(el);
   if (!RAY_PLOTS.some(([v]) => v === vs(el).rayView)) vs(el).rayView = 'power';
   const sel = h('select', { id: 'rtf' + (setFid(fid + 1)) });
   for (const [v, t] of RAY_PLOTS) sel.append(h('option', { value: v }, t));
@@ -515,6 +528,7 @@ function drawAberPlot(cv, note, el) {
 function drawRayPlot(cv, note, el) {
   plotNone(cv, note, '');
   const all = (lastTrace.screens[el.id] || []).filter(t => !t.chief);
+  if (hooks.figWaits(el)) { plotNone(cv, note, 'Its light is being worked out\u2026'); return; }
   const st = screenStats(el);
   const dpr = window.devicePixelRatio || 1;
   const w = cv.clientWidth || 280, hgt = 170;
@@ -561,6 +575,12 @@ function drawRayPlot(cv, note, el) {
   let x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
   if (x1 - x0 < 1e-12) { x0 -= 1; x1 += 1; }
   if (y1 - y0 < 1e-12) { y0 -= Math.abs(y0 || 1) * 0.1 + 1e-9; y1 += Math.abs(y1 || 1) * 0.1 + 1e-9; }
+  // (a spot's shape is its own: the full view as many millimetres to a pixel up as across, about the middle of the spot;
+  // twice, as the labels up the side are measured over the range they are for)
+  if (vs(el).rayView === 'spot') for (let k = 0; k < 2; k++) {
+    const B = plotArea(c, w, hgt, [y0, y1], sy), s = Math.max((x1 - x0) / B.w, (y1 - y0) / B.h) / 2, mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+    x0 = mx - s * B.w; x1 = mx + s * B.w; y0 = my - s * B.h; y1 = my + s * B.h;
+  }
   const [xa, xb] = zoomRange(Z, 'x', x0, x1), [ya, yb] = zoomRange(Z, 'y', y0, y1);
   const A = plotArea(c, w, hgt, [ya, yb], sy);
   cv._area = A; cv._full = { x: [x0, x1], y: [y0, y1] };
@@ -579,7 +599,8 @@ function drawRayPlot(cv, note, el) {
   updateSyncButtons();
   // (the words give a length in the unit its axis is in; the CSV keeps to mm)
   const inUnit = (t, s, a, b) => (s.kind === 'len' ? t.replace(/\(mm\)$/, '(' + axisUnit('len', a, b) + ')') : t);
-  note.textContent = inUnit(yl, sy, ya, yb) + ' against ' + inUnit(xl, sx, xa, xb) + ', ' + pts.length + ' rays' +
+  const nRays = rayCount(pts.map(q => q[2]));                  // (an unpolarised ray's s and p halves are one ray, as the Readout counts it)
+  note.textContent = inUnit(yl, sy, ya, yb) + ' against ' + inUnit(xl, sx, xa, xb) + ', ' + nRays + (nRays === 1 ? ' ray' : ' rays') +
     (st.mixed && vs(el).rayView === 'wave' ? ', ' + (+st.nm.toPrecision(6)) + ' nm only' : '') + '.' +
     (vs(el).rayView === 'spot' ? (all.some(t => t.z) ? ' Every ray is traced exactly in 3D, up and down as across, so the spot shows the aberrations as they are.'
       : ' Every ray lands at the beam height: give a source a pattern across the beam (a cross, a grid or hexapolar rings, with the 3D view on) to spread them up and down.') : '');
@@ -614,7 +635,7 @@ function filmOptions(holder) {
   return out;
 }
 const coatingValue = (el, holder) => (holder.coat.src ? 'film:' + holder.coat.src.id : holder.coat.label === 'Matching layer' && el.mmw ? 'match' : holder.coat.mode === 'band' && holder.coat.label === 'Dielectric HR' ? 'hr' : holder.coat.mode);
-function setCoating(el, holder, v) {
+export function setCoating(el, holder, v) {
   const keep = holder.coat;
   // the coating design workspace, on this face; a coating kept by name there, written here
   // RF's matching layer in JEKray's own coating workspace; an optical face's coating in JEKfilm, which sends it back to this face
@@ -650,12 +671,12 @@ export function mirrorCoatRows(el) {
     setCoating(el, el, v);
   };
   const pc = v => (100 * v >= 99.995 ? '100' : (100 * v).toFixed(100 * v >= 99 ? 2 : 1));
-  const at = c => { const F = mirrorCoatAmps(el.coat, c, nm, false); return [cabs2(F.rs), cabs2(F.rp), cabs2(F.ts), cabs2(F.tp)]; };
+  const seen = benchNms()[0], at = c => { const F = mirrorCoatAmps(el.coat, c, seen, false); return [cabs2(F.rs), cabs2(F.rp), cabs2(F.ts), cabs2(F.tp)]; };
   return [
     { name: 'Coating', choose: opts, get, set, title: 'What its face is coated with. Set by hand: a reflectance and what it passes, the same at every wavelength and angle. A protected metal or a dielectric mirror: traced from its layers on glass, so what it reflects changes with the wavelength, the angle and the polarisation.' },
     ...(el.coat ? [
-      { name: 'Reflects, square on', unit: '%', read: () => pc(at(1)[0]), title: 'At the bench\u2019s first wavelength, ' + Math.round(nm) + ' nm, from its layers.' },
-      { name: 'At 45\u00b0, s / p', unit: '%', read: () => { const r = at(Math.SQRT1_2); return pc(r[0]) + ' / ' + pc(r[1]); }, title: 'Light polarised across the plane of incidence (s) and in it (p), met at 45\u00b0, at ' + Math.round(nm) + ' nm.' },
+      { name: 'Reflects, square on', unit: '%', read: () => pc(at(1)[0]), title: 'At the bench\u2019s first wavelength, ' + Math.round(seen) + ' nm, from its layers.' },
+      { name: 'At 45\u00b0, s / p', unit: '%', read: () => { const r = at(Math.SQRT1_2); return pc(r[0]) + ' / ' + pc(r[1]); }, title: 'Light polarised across the plane of incidence (s) and in it (p), met at 45\u00b0, at ' + Math.round(seen) + ' nm.' },
       { name: 'Passes, square on', unit: '%', read: () => { const r = at(1); return pc((r[2] + r[3]) / 2); }, title: 'What goes through into the glass; the rest of what is not reflected is absorbed in the coating.' },
     ] : [
       { name: 'Reflectance', path: 'reflect', unit: '%', dflt: 100 },
@@ -1139,14 +1160,15 @@ export function coloursRows(list, only) {
     const state = h('span', { class: 'rt-colstate' });
     const def = h('button', { class: 'rt-btn', type: 'button', 'data-default': key, title: 'Back to the colour the tool draws it in',
       onclick: () => { checkpoint(); for (const e of list) delete e[key]; changed(false); } }, 'Default');
-    col.addEventListener('input', () => { beginEdit(); for (const e of list) e[key] = col.value; changed(false); });
+    col.addEventListener('input', () => { beginEdit(col); for (const e of list) e[key] = col.value; changed(false); });
     col.addEventListener('change', endEdit);
-    bindSync(col, () => {
+    bindSync(col, () => { const v = cur(); if (document.activeElement !== col || v) col.value = v || blank; });
+    // (apart from the box's own colour: a box in focus is not synced, and this one is in focus as its colour is chosen)
+    bindSync(state, () => {
       const v = cur();
-      if (document.activeElement !== col || v) col.value = v || blank;
       col.classList.toggle('unset', !v);
-      state.textContent = v === null ? 'mixed' : v ? '' : 'default';
       col.title = title + (v ? ' Now ' + v + '.' : '');
+      state.textContent = v === null ? 'mixed' : v ? '' : 'default';
       def.disabled = v === '';
     });
     rows.append(h('div', { class: 'rt-f rt-partcol' }, h('label', { for: id }, label), h('span', { class: 'rt-colpick' }, col, state, def)));

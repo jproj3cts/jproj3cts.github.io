@@ -8,15 +8,17 @@ import { beamAt, fanFromGauss, m2Env, srcModes } from '../core/beams-hom.js';
 import { beamOn, benchNms, getEl, lightMode } from '../state/elements.js';
 import { frame, toLocal, toLocalDir, toWorld } from '../core/mask.js';
 import { beamTurn, sameLine } from './beam-cut.js';
-import { beamAmp, beamCut, cutBy, lastTrace, polFrame, raysLaunched, rollFrame, sourceLines, throughShare, tipFrame, zOf } from './trace.js';
+import { addField, addWhole, cellsIn, cellsLit, cutBoth, roundCut, roundShare } from './face-sum.js';
+import { beamAmp, beamCut, cutBy, lastTrace, polFrame, raysLaunched, rollFrame, sourceLines, throughShare, tipFrame, traceIsBench, traceStoreOn, traceBeingMade, zOf } from './trace.js';
 import { beamFrame } from './phase-screen.js';
 import { QEig, QRot, beamQ, beamQM, cavEventABCD, ccInv, mfree, qThrough } from './cavity.js';
 import { gaussCavities } from './gauss-cavity.js';
-import { detectorFieldResult, faceFieldGen, faceFieldResult, viaCavity } from './pd-cavity.js';
-import { popScreenPrep, segFieldAt } from './diffraction.js';
+import { STUDY } from '../core/study.js';
+import { answersGen, answersLate, detectorFieldResult, faceFieldResult, viaCavity } from './pd-cavity.js';
+import { segFieldAt } from './diffraction.js';
 import { popJ } from './beam-tree.js';
 import { cdft } from './field2d.js';
-import { deg } from '../core/maths.js';
+import { cancels, deg } from '../core/maths.js';
 
 /* ---------- Fibres and photodetectors: the field that reaches their face ----------
    A fibre takes in the overlap of the arriving field with its own mode; a photodiode takes
@@ -97,8 +99,12 @@ export function faceArrivals(el) {
   let M = FACE_ARRIVALS.get(B);
   if (!M) FACE_ARRIVALS.set(B, M = new Map());
   const k = el.id + '|' + B.length + '|' + JSON.stringify([el.x, el.y, el.z, el.angle, el.tip, el.roll, el.length, el.core, el.na, el.mm, el.coll, el.type]);
-  if (!M.has(k)) M.set(k, faceArrivalsOf(el));
-  return M.get(k);
+  if (M.has(k)) return M.get(k);
+  const out = faceArrivalsOf(el);
+  // (a trace that may come round again, a sweep's: only what is read with the parts where it has them, traceIsBench; the
+  // stops on the way are the parts' own)
+  if (!traceStoreOn() || traceBeingMade() || traceIsBench()) M.set(k, out);
+  return out;
 }
 function faceArrivalsOf(el) {
   const B = lastTrace.beams || [], out = [], f = frame(el);
@@ -125,10 +131,11 @@ export function gouyRun(A) {
 function heldArrivals(B, i, out, n) {
   const K = gaussCavities(B), got = K && out.length > n ? out.splice(n).map((A, k) => [gouyRun(A), K.held(i, k)]) : null;
   if (!got) return;
-  const way = K.way(i);
+  const pass = K.cutPass(i);
   for (const [A, H] of got) {
-    // (passes cut alike on their one way here from the loop are one light still, and add as fields)
-    if (way) A.coh = A.coh.replace('#split' + i, '#split' + way);
+    // (a cavity whose light is cut on its way has no steady state here: its passes, no longer the Gaussian they were, stand
+    // for their powers. Passes cut alike after they left a solved loop are one light still, and add as fields)
+    if (pass && A.clip) A.coh += pass;
     if (!H) { out.push(A); continue; }
     // (the face's field takes J conjugated: arrivalField)
     for (const h of H) out.push(Object.assign({}, A, { J: [0, 2].flatMap(q => [A.J[q] * h.w[0] + A.J[q + 1] * h.w[1], A.J[q + 1] * h.w[0] - A.J[q] * h.w[1]]), coh: A.coh + h.inc, gpl: A.gpl - h.back }));
@@ -170,7 +177,9 @@ function beamArrivals(el, B, i, b, out) {
     const qx = [(b.qr + bL) / b.n, b.qi / b.n];
     const { u0, v0, ldx, ldy, vs } = faceHit(el, b);
     // a branch of a beam split at an element's edge: a Gaussian here can only stand for its share
-    // of the power, and the parts do not add as whole Gaussians (the diffracted field has their shapes)
+    // of the power, and the parts do not add as whole Gaussians (the diffracted field has their shapes): the parts of one
+    // split are told apart by what sent each its way (cutName). Light that comes by two ways cut alike, or cut on one and
+    // not on the other, is one light still, and adds as fields: round a loop both ways, past the same rims
     const jj = b.J.reduce((a2, v) => a2 + v * v, 0), share = jj > 0 ? b.w / jj : 1;
     const split = share < 0.999;
     // the cuts it took on its straight way here, each an iris, a housing's bore or the edge of a part it went past: kept
@@ -181,7 +190,7 @@ function beamArrivals(el, B, i, b, out) {
     const cuts = split ? beamCuts(el, B, chain, b, lam0, ups) : null;
     // a beam whose axes were turned on its way: its whole Q (see beamQ)
     const QG = beamQ(B, i, lam0);
-    const A = { b, src, lam0, qx, qy: qy || qx, ...(QG ? { Q: QG } : {}), u0, v0, vs, ldx, ldy, gj, gx, J: split ? b.J.map(v => v * Math.sqrt(share)) : b.J, ...(cuts ? { cut: cuts.open } : {}), coh: split ? b.coh + '#split' + i : b.coh, opl: (b.opl || 0) + b.n * bL, gpl: (b.gpl || 0) + (b.ng || b.n) * bL, lag: lagOf(src), nm: b.nm, fo: b.fo || 0 };
+    const A = { b, src, lam0, qx, qy: qy || qx, ...(QG ? { Q: QG } : {}), u0, v0, vs, ldx, ldy, gj, gx, J: split ? b.J.map(v => v * Math.sqrt(share)) : b.J, ...(cuts ? { cut: cuts.open } : {}), coh: split ? b.coh + cutName(B, chain) : b.coh, ...(split ? { clip: true } : {}), opl: (b.opl || 0) + b.n * bL, gpl: (b.gpl || 0) + (b.ng || b.n) * bL, lag: lagOf(src), nm: b.nm, fo: b.fo || 0 };
     // cut to its shadows, its power is what it had before them (less what else it lost on the way): the cuts' shares put
     // back, the shadows taking them out again where it lands; and where it can land, the shadows' extent, so a face's
     // grid is spent on the light and not on the dark round a small hole's
@@ -209,6 +218,21 @@ function beamArrivals(el, B, i, b, out) {
 function cutShare(seg, prev) {
   const ev = seg.ev, s = ev && ev.surf, fn = ev && ev.kind === 'mask' && s ? s.maskFn : null, graded = !!fn && !(fn.amp && fn.constA != null);      // (one amplitude all over is no shape)
   return { graded, sh: ev && ev.cut !== undefined ? ev.cut : ev && (ev.kind === 'iris' || ev.bypass || graded) && prev.w > 0 ? seg.w / prev.w : 1 };
+}
+/* what tells a branch of a split beam from the others of the same split: the parts it went past, and the face of a body or
+   the ring of a face it came by, whatever the order it met them in; '' for the light that went through them all, the beam
+   itself less what the edges took. The larger part of a beam that meets two faces of a body is the beam itself: only what
+   another face took of it is named by that face */
+function cutName(B, chain) {
+  const on = new Set(), r = v => (+v).toFixed(6);
+  for (let c = 1; c < chain.length; c++) {
+    const ev = B[chain[c]].ev, s = ev && ev.surf;
+    if (!ev) continue;
+    if (ev.bypass) on.add('past ' + ev.el);
+    else if (s && s.onFace && ev.cut <= 0.5) on.add('face ' + ev.el + ' ' + [s.f.ox, s.f.oy, s.f.c, s.f.s].map(r));
+    else if (s && s.ringIn !== undefined) on.add('ring ' + ev.el + ' ' + r(s.ringIn));
+  }
+  return on.size ? '#split ' + [...on].sort().join('|') : '';
 }
 /* was a Gaussian beam that reaches a part cut by a hundredth or more anywhere on its way? It is carried on without the
    spread the cut gives it, which is in the diffracted field alone */
@@ -261,8 +285,8 @@ function beamCuts(el, B, chain, b, lam0, ups) {
       // (a point of the beam at the face, in its radii there, as beamCut and beamAmp take a point where the cut was made: they
       // tell a beam that rises by its upright cross-section)
       const sg = g.map(v => (Math.cos(v) < 0 ? -1 : 1)), T = [M[0] * sg[0] * w / h, M[1] * sg[1] * w / h, M[2] * sg[0] * wUp / h, M[3] * sg[1] * wUp / h];
-      const dark = amp ? (x, y) => amp(x, y) === 0 : beamCut(s, at[0], at[1], at[2], d[0], d[1], d[2], true, false), on = f => (x, y) => f(T[0] * x + T[1] * y, T[2] * x + T[3] * y);
-      L.push({ amp: amp && on(amp), box: bx && bx.length > 1 ? bx.slice(1) : null, dark: on(dark), T, sh, of, d, at, solidOf: s.solidOf, turns });
+      const dark = amp ? (x, y) => amp(x, y) === 0 : beamCut(s, at[0], at[1], at[2], d[0], d[1], d[2], true, false), round = dark.round, on = f => (x, y) => f(T[0] * x + T[1] * y, T[2] * x + T[3] * y);
+      L.push({ amp: amp && on(amp), box: bx && bx.length > 1 ? bx.slice(1) : null, dark: on(dark), round, T, sh, of, d, at, solidOf: s.solidOf, turns });
     }
     g = gouy(leg).map((v, k) => v + g[k]);
   }
@@ -285,11 +309,16 @@ function beamCuts(el, B, chain, b, lam0, ups) {
     box = [X[0] - pu, X[1] + pu, X[2] - pv, X[3] + pv];
   }
   const amps = L.filter(q => q.amp);
+  // (every cut a round edge: the face's point against each, straight from u and v)
+  const rounds = L.every(q => q.round) && L.map(({ T, round: { o, a, b, r2, out } }) => {
+    const x0 = T[0] * xc + T[1] * yc, y0 = T[2] * xc + T[3] * yc, way = i => [o[i] + a[i] * x0 + b[i] * y0, (a[i] * T[0] + b[i] * T[2]) * kx, (a[i] * T[1] + b[i] * T[3]) * ky];
+    return { p: way(0), q: way(1), r2, out };
+  });
   return {
     kept: L.reduce((a, q) => a * q.sh, 1), box,
     amp: amps.length ? (u, v) => { const x = xc + kx * u, y = yc + ky * v; return amps.reduce((a, q) => a * q.amp(x, y), 1); } : null,
     // whether the face's point (u across it, v up it) lies in the light every cut let through
-    open: (u, v) => {
+    open: rounds ? roundCut(rounds) : (u, v) => {
       const x = xc + kx * u, y = yc + ky * v;
       return !L.some(q => q.dark(x, y));
     },
@@ -385,10 +414,10 @@ export function faceCells(lo, hi, n, wins, N) {
   return out;
 }
 /* The arrivals given on a face of radius a, a set at a time (faceSets), each with its cells across (U) and up (V): the grid
-   over box ([u0, u1, v0, v1], nu by nv) made finer where a set's smallest needs it */
+   over box ([u0, u1, v0, v1], nu by nv) made finer where a set's smallest needs it; and the window each lands in (W) */
 export function faceGrids(arr, a, box, nu, nv) {
   const wins = arr.map(A => arrivalWindow([A], a)), own = n => Math.max(64, Math.min(n, 128));      // (a window's own cells, whatever a screen's bins)
-  return faceSets(wins).map(set => ({ G: set.map(i => arr[i]), U: faceCells(box[0], box[1], nu, set.map(i => wins[i].slice(0, 2)), own(nu)), V: faceCells(box[2], box[3], nv, set.map(i => wins[i].slice(2)), own(nv)) }));
+  return faceSets(wins).map(set => ({ G: set.map(i => arr[i]), W: set.map(i => wins[i]), U: faceCells(box[0], box[1], nu, set.map(i => wins[i].slice(0, 2)), own(nu)), V: faceCells(box[2], box[3], nv, set.map(i => wins[i].slice(2)), own(nv)) }));
 }
 /* One arrival's s and p field at a point (u along the face, v out of the plane), in power
    per unit face area, in the field's e^{-ikz} convention */
@@ -436,6 +465,12 @@ const NO_FIELD = Object.freeze([0, 0, 0, 0]);
    agree is all in or all out; one the edge crosses more than twice (a corner of a slit, two edges) is split in four and
    each quarter taken so, to four splits (the last taken straight between its crossings). */
 export function cellShare(inside, u, v, hu, hv, depth = 0) {
+  const quarters = () => {
+    const h2 = hu / 2, v2 = hv / 2;
+    return (cellShare(inside, u - h2, v - v2, h2, v2, depth + 1) + cellShare(inside, u + h2, v - v2, h2, v2, depth + 1) +
+      cellShare(inside, u - h2, v + v2, h2, v2, depth + 1) + cellShare(inside, u + h2, v + v2, h2, v2, depth + 1)) / 4;
+  };
+  if (inside.rounds) { const s = roundShare(inside, u, v, hu, hv); if (s >= 0) return s; if (depth < 4) return quarters(); }
   const P = [[u - hu, v - hv], [u + hu, v - hv], [u + hu, v + hv], [u - hu, v + hv]], c = P.map(([x, y]) => !!inside(x, y));
   const n = c.filter(Boolean).length;
   if (n === 0 || n === 4) return n / 4;
@@ -458,10 +493,7 @@ export function cellShare(inside, u, v, hu, hv, depth = 0) {
     straight = !!inside(mx + nx / L * e, my + ny / L * e) !== !!inside(mx - nx / L * e, my - ny / L * e);
   }
   if (!straight && (depth < 4 || cross.length !== 2)) {
-    if (depth >= 4) return n / 4;
-    const h2 = hu / 2, v2 = hv / 2;
-    return (cellShare(inside, u - h2, v - v2, h2, v2, depth + 1) + cellShare(inside, u + h2, v - v2, h2, v2, depth + 1) +
-      cellShare(inside, u - h2, v + v2, h2, v2, depth + 1) + cellShare(inside, u + h2, v + v2, h2, v2, depth + 1)) / 4;
+    return depth >= 4 ? n / 4 : quarters();
   }
   let ar = 0;
   for (let i = 0; i < poly.length; i++) { const [x1, y1] = poly[i], [x2, y2] = poly[(i + 1) % poly.length]; ar += x1 * y2 - x2 * y1; }
@@ -556,6 +588,29 @@ export function arrivalField(A, u, v0, raw) {
   const J = A.J;
   // the tracer's Jones vector, conjugated into this convention
   return [c * J[0] + sn * J[1], sn * J[0] - c * J[1], c * J[2] + sn * J[3], sn * J[2] - c * J[3]];
+}
+/* An arrival's field at the cells U[i0..i1) by V[j0..j1), a column of V at a time: row(i, o, F), F its s re, s im, p re and p im at each,
+   o the column's first place in lit (V's running fastest; a cell dark there is not worked out, its F stale): arrivalField's own, without its cuts. A plain Gaussian met level is a factor across the
+   face times one up it, so each is worked out once a row and once a column; any other, point by point */
+export function arrivalOn(A, U, V, [i0, i1], [j0, j1], lit, row) {
+  const nv = j1 - j0, F = [0, 1, 2, 3].map(() => new Float64Array(nv)), [F0, F1, F2, F3] = F;
+  if (A.fieldAt || A.amp || A.QM || A.Q || A.comps || A.vs && A.ldy) {
+    for (let i = i0, o = 0; i < i1; i++, o += nv) {
+      for (let j = 0; j < nv; j++) if (lit[o + j]) { const E = arrivalField(A, U[i].x, V[j0 + j].x, true); F0[j] = E[0]; F1[j] = E[1]; F2[j] = E[2]; F3[j] = E[3]; }
+      row(i, o, F);
+    }
+    return;
+  }
+  const k = 2 * Math.PI / A.lam0, hx = A.vs ? 1 / Math.sqrt(1 + A.vs * A.vs) : 1, ez = (A.vs || 0) * hx, J = A.J;
+  const { ix, iy, gx, gy, sa, sc } = arrivalConsts(A, (Math.abs(A.ldx) || 1) * hx), Yr = new Float64Array(nv), Yi = new Float64Array(nv);
+  for (let j = 0; j < nv; j++) { const dv = V[j0 + j].x - (A.v0 || 0), v = hx * dv, g = Math.exp(0.5 * k * iy[1] * v * v), p = -0.5 * k * iy[0] * v * v - k * dv * ez; Yr[j] = g * Math.cos(p); Yi[j] = g * Math.sin(p); }
+  for (let i = i0, o = 0; i < i1; i++, o += nv) {
+    const du = U[i].x - A.u0, xb = du * A.ldx, g = sa * sc * Math.exp(0.5 * k * ix[1] * xb * xb), p = -0.5 * k * ix[0] * xb * xb - k * (A.opl + du * A.ldy * hx) - 0.5 * gx - 0.5 * gy, c = g * Math.cos(p), s = g * Math.sin(p);
+    // (with the tracer's Jones vector, conjugated into this convention)
+    const ar = c * J[0] + s * J[1], ai = s * J[0] - c * J[1], br = c * J[2] + s * J[3], bi = s * J[2] - c * J[3];
+    for (let j = 0; j < nv; j++) { const yr = Yr[j], yi = Yi[j]; F0[j] = ar * yr - ai * yi; F1[j] = ar * yi + ai * yr; F2[j] = br * yr - bi * yi; F3[j] = br * yi + bi * yr; }
+    row(i, o, F);
+  }
 }
 /* ---------- A particle's scattered light on a face ----------
    The cones the trace launched from a Particle part (engines/scatter-light.js) arrive as rays, kept apart from the
@@ -955,9 +1010,14 @@ export const deviceCache = new WeakMap();
 export function deviceMemo(el, fn, tag = '') {
   let M = deviceCache.get(lastTrace);
   if (!M) { M = new Map(); deviceCache.set(lastTrace, M); }
-  const key = tag + el.id + JSON.stringify(el);
-  if (!M.has(key)) M.set(key, fn());
-  return M.get(key);
+  const key = tag + readingKey(el);
+  // (a reading taken while the diffracted field on a face was still being worked out is not this trace's own, and a
+  // sweep keeps its steps' traces: it stands only until an answer comes, answersGen, and is then taken again)
+  const c = M.get(key);
+  if (c && (!c.late || !STUDY.step && c.gen === answersGen)) return c.v;
+  const late = answersLate, v = fn();
+  M.set(key, { v, late: answersLate !== late, gen: answersGen });
+  return v;
 }
 /* What a fibre takes in: per launch, |<E, mode>|^2 for each polarisation */
 /* The error function (Abramowitz and Stegun 7.1.26, to 1.5e-7) */
@@ -1047,43 +1107,42 @@ function mmShareOf(el, A) {
    what clips, aberrates or diffracts the light before the face counts as it does to the light. */
 export const readsFaceField = el => !!el && (el.type === 'fibre' || el.type === 'spectrometer' || (!!el.mmw && !el.mmw.part && el.type === 'detector'));
 const FIELD_ARR = new WeakMap();
+let fieldLegsN = 0;
 export function fieldArrivals(el) {
   const legs = faceFieldResult(el);
   if (!legs) return null;
   let M = FIELD_ARR.get(legs);
-  if (!M) { M = new Map(); FIELD_ARR.set(legs, M); }
+  if (!M) { M = new Map(); M.n = ++fieldLegsN; FIELD_ARR.set(legs, M); }
   const k = JSON.stringify([el.x, el.y, el.z, el.angle, el.tip, el.roll, el.length]);
-  if (!M.has(k)) M.set(k, fieldArrivalsOf(el, legs));
+  if (!M.has(k)) M.set(k, Object.assign(fieldArrivalsOf(el, legs, M.n), legs.old ? { old: true } : {}));
   return M.get(k);
 }
-function fieldArrivalsOf(el, legs) {
+function fieldArrivalsOf(el, legs, n) {
   const f = frame(el), a0 = el.angle * deg, sYx = -Math.sin(a0), sYy = Math.cos(a0), half = Math.max(el.length || 0, 1e-3) / 2;
   return legs.map((h2, i) => {
     const b = h2.sg.b, src = getEl(h2.sg.src);
     if (!src) return null;
-    const fn = segFieldAt(h2, sYx, sYy), hx = h2.vs ? 1 / Math.sqrt(1 + h2.vs * h2.vs) : 1;
+    const fn = segFieldAt(h2, sYx, sYy, el.type !== 'fibre' ? half * Math.SQRT2 : el.mm ? el.core / 2 * 1e-3 : 3.5 * tipModeW(el, b.nm)), hx = h2.vs ? 1 / Math.sqrt(1 + h2.vs * h2.vs) : 1;
     // power per unit area of the face: |E|^2 over the beam's representative power, the beam's cross-section met at a slant
     const sc = Math.sqrt(Math.abs(h2.p) * hx / (h2.sg.repr || 1));
     const fieldAt = (u, v) => { const E = fn(u, v); return E ? [E[0] * sc, E[1] * sc, E[2] * sc, E[3] * sc] : null; };
     // where it lands: four widths round it, across (stretched by its slant) and up
     const wx = (h2.st.wx || h2.st.w) / (Math.abs(h2.p) || 1), wy = h2.st.wy || h2.st.w, c = h2.lz || 0;
     const win = [h2.ly - 4 * wx, h2.ly + 4 * wx, c - 4 * wy, c + 4 * wy];
-    // its power on the whole of it (the face's share of it is the reader's to take)
-    const N = 96, du = (win[1] - win[0]) / N, dv = (win[3] - win[2]) / N;
-    let pin = 0;
-    for (let ii = 0; ii < N; ii++) for (let j = 0; j < N; j++) { const E = fieldAt(win[0] + (ii + 0.5) * du, win[2] + (j + 0.5) * dv); if (E) pin += E[0] ** 2 + E[1] ** 2 + E[2] ** 2 + E[3] ** 2; }
-    pin *= du * dv;
-    const Jb = popJ(b), jn = Math.hypot(Jb[0], Jb[1], Jb[2], Jb[3]) || 1, Jn = Math.sqrt(pin);
+    // its power on the whole of it, from the field's own samples (the face's share of it is the reader's to take)
+    // (a polarised field on the 2D engine carries its Jones vector itself; any other is its profile's, times the beam's)
+    const Jb = popJ(b), jn = Math.hypot(Jb[0], Jb[1], Jb[2], Jb[3]) || 1, Jn = Math.sqrt(h2.st.power / (h2.sg.repr || 1)) * (h2.G.re2 ? 1 : jn);
     const [ldx, ldy] = toLocalDir(f, b.dx, b.dy), lam0 = b.nm * 1e-6;
     return { fieldAt, win: [Math.max(win[0], -half), Math.min(win[1], half), Math.max(win[2], -half), Math.min(win[3], half)],
       J: Jb.map(v => v / jn * Jn), Jn, nm: b.nm, lam0, coh: h2.sg.coh, src, b: (lastTrace.beams || [])[h2.sg.i] || b,
       gpl: (b.gpl || 0) + (b.ng || b.n || 1) * b.len, lag: h2.lag || 0, u0: h2.ly, v0: c, vs: h2.vs || 0, ldx, ldy, opl: 0,
-      // (what a network's memo compares: the field's own, leg by leg)
-      qx: 'field' + faceFieldGen + ':' + i, qy: null };
+      // (what a network's memo compares: the field's own, leg by leg; n, which answer it is)
+      qx: 'field' + n + ':' + i, qy: null };
   }).filter(Boolean);
 }
-/* is a face's field still being worked out (on the page, by the field worker)? */
-export const facePending = el => lightMode() === 'field' && readsFaceField(el) && !!popScreenPrep(el) && !fieldArrivals(el);
+/* is a face's field still being worked out (on the page, by the field worker)? What is read meanwhile, if anything, is
+   from the field as it last was */
+export const facePending = el => { if (lightMode() !== 'field' || !readsFaceField(el)) return false; const A = fieldArrivals(el); return !A || !!A.old; };
 /* A multimode fibre from the field: the light on its core whose plane waves come within its NA. The field on the core is
    taken to its angular spectrum (a 2D Fourier transform of the core's field, zero-padded round it), and the share of that
    spectrum within sin(theta) <= NA kept: the guided modes' phase space, the core by the cone, as the field fills it. */
@@ -1280,6 +1339,17 @@ export function rfCoupling(el) {
     return { eff: inS > 0 ? gotS / inS : 0, mw: coupledMw, inMw, beam, lines: [...lines.values()] };
   }, 'rf');
 }
+/* whether a beam reaches a face twisted: a higher-order one whose axes parts at odd angles to each other turned apart */
+export const facesTwisted = el => deviceMemo(el, () => faceArrivals(el).some(A => A.QM && A.QM.twisted), 'twisted');
+/* A photodiode's reading as a worker gives it, for the trace the page has (page/workers.js figWaits): what it is kept
+   under, whether it is there, and putting it there */
+export const readingKey = el => el.id + JSON.stringify(el);
+export const readingKept = el => { const M = deviceCache.get(lastTrace); return !!(M && M.has(readingKey(el))); };
+export function readingKeep(T, key, { r, twisted }) {
+  let M = deviceCache.get(T);
+  if (!M) deviceCache.set(T, M = new Map());
+  M.set(key, { v: r, late: false, gen: answersGen }); M.set('twisted' + key, { v: twisted, late: false, gen: answersGen });
+}
 /* What a photodiode sees, and what its amplifier makes of it */
 export function detectorReading(el) {
   return deviceMemo(el, () => {
@@ -1297,7 +1367,7 @@ export function detectorReading(el) {
       // the NEP over the video bandwidth's noise bandwidth: a single pole at vbw (as elec.js filters it), (pi/2) vbw
       const V = P * 1e-3 * rf.rv, Bn = Math.PI / 2 * rf.vbw * 1e6, noiseV = rf.rv * rf.nep * 1e-12 * Math.sqrt(Bn);
       return { mw: P, V: Math.min(V, el.vmax), sat: V > el.vmax, noiseV, pending: facePending(el), field: true, rf: C, mds: rf.nep * 1e-12 * Math.sqrt(Bn) * 1e3, bn: Bn,
-        snr: V > 0 ? 20 * Math.log10(V / noiseV) : null };
+        snr: V > 0 && V <= el.vmax ? 20 * Math.log10(V / noiseV) : null };
     }
     const a = el.length / 2, mode = lightMode();
     let I = 0, P = 0, pending = false;
@@ -1306,7 +1376,7 @@ export function detectorReading(el) {
     const no = notRead(el);
     if (no) return { mw: 0, mA: 0, V: 0, sat: false, noiseV: 0, noiseI: 0, pending: false, field: false, refused: no, ...(el.qpd ? { qpd: qpdReading(el, [0, 0, 0, 0], [0, 0, 0, 0], 0, 0) } : {}), snr: null };
     const F = mode === 'field' ? detectorFieldResult(el) : null;
-    if (mode === 'field' && !F) pending = true;    // being worked out
+    if (mode === 'field' && (!F || F.old)) pending = true;    // being worked out (F.old: read from the field as it last was)
     // Gaussian launches: |E|^2 over the active disc, fields added within each launch
     // (a QPD's quarters too, Q4 in mW and QI in mA: a cell of the grid its gap runs through goes to each side by how much of
     // it lies there, the rest to the gap)
@@ -1318,42 +1388,39 @@ export function detectorReading(el) {
     }
     let SCA = null;
     // (each launch's arrivals that reach one another, on a grid as fine as the smallest of them needs where it lands)
-    if (mode === 'gauss') for (const { G, U, V } of groupsOf(faceArrivals(el)).flatMap(L => faceGrids(L, a, arrivalWindow(L, a), 128, 128))) {
+    if (mode === 'gauss') for (const { G, W, U, V } of groupsOf(faceArrivals(el)).flatMap(L => faceGrids(L, a, arrivalWindow(L, a), 128, 128))) {
       let pw = 0;
       const q4 = qpd ? [0, 0, 0, 0] : null;
       // (light cut on its way is lit by its share of each cell across a cut's edge (arrivalField): the disc's own rim then
       // likewise, so a cut the size of the disc, its housing's bore, is the disc's rim and not a ring of half-lit cells)
       // each cell by the share of it the light reaches: inside the disc's rim and through each arrival's cuts (cellShare,
-      // smooth as an edge moves). Arrivals cut alike share one mask; two masks overlap only where both let light through,
-      // so their fields interfere over that share alone. A cut whose edge is the disc's rim (its housing's bore) is that
-      // rim, once
-      const in2 = (u, v) => u * u + v * v <= a * a;
-      const masks = [];
-      for (const A of G) { const f = A.cut || null; let m = masks.find(q => q.f === f); if (!m) masks.push(m = { f, ks: [] }); m.ks.push(G.indexOf(A)); }
-      const plain = masks.length === 1 && !masks[0].f;
-      for (const { x: u, d: du } of U) for (const { x: v, d: dv } of V) {
-        const r = Math.hypot(u, v), rimBand = Math.hypot(du, dv);
-        if (r > a + rimBand) continue;
-        const nearRim = Math.abs(r - a) < rimBand;
-        let c = 0;
-        if (plain) {
-          const sh = nearRim ? cellShare(in2, u, v, du / 2, dv / 2) : 1;
-          if (!sh) continue;
-          let e0 = 0, e1 = 0, e2 = 0, e3 = 0;
-          for (const A of G) { const E = arrivalField(A, u, v, true); e0 += E[0]; e1 += E[1]; e2 += E[2]; e3 += E[3]; }
-          c = sh * (e0 * e0 + e1 * e1 + e2 * e2 + e3 * e3);
-        } else {
-          const Es = G.map(A => arrivalField(A, u, v, true));
-          const Em = masks.map(m => { const e = [0, 0, 0, 0]; for (const k of m.ks) for (let q = 0; q < 4; q++) e[q] += Es[k][q]; return e; });
-          const open = (m, n) => (x, y) => (!nearRim || in2(x, y)) && (!m.f || m.f(x, y)) && (!n.f || n.f(x, y));
-          for (let x = 0; x < masks.length; x++) for (let y = x; y < masks.length; y++) {
-            const sh = cellShare(open(masks[x], masks[y]), u, v, du / 2, dv / 2);
-            if (!sh) continue;
-            const dot = Em[x][0] * Em[y][0] + Em[x][1] * Em[y][1] + Em[x][2] * Em[y][2] + Em[x][3] * Em[y][3];
-            c += (x === y ? 1 : 2) * sh * dot;
-          }
-          if (!c) continue;
+      // smooth as an edge moves). Two cuts overlap only where both let light through, so their fields interfere over that
+      // share alone. A cut whose edge is the disc's rim (its housing's bore) is that rim, once
+      // So: what lights a whole cell adds up there (E), and a cell an edge crosses has besides a list of the arrivals cut
+      // in it (part), each with its field
+      const in2 = roundCut([{ p: [0, 1, 0], q: [0, 0, 1], r2: a * a }]), nv = V.length, E = Array.from({ length: 4 }, () => new Float64Array(U.length * nv)), part = new Map();
+      G.forEach((A, q) => {
+        const I = cellsIn(U, W[q][0], W[q][1]), J = cellsIn(V, W[q][2], W[q][3]), lit = cellsLit(A.cut, U, V, I, J);
+        arrivalOn(A, U, V, I, J, lit, (i, n0, F) => {
+          const o = i * nv + J[0], nj = J[1] - J[0];
+          if (A.fieldAt || A.J[0] || A.J[1]) addWhole(F[0], F[1], lit, n0, nj, E[0], E[1], o);
+          if (A.fieldAt || A.J[2] || A.J[3]) addWhole(F[2], F[3], lit, n0, nj, E[2], E[3], o);
+          for (let q = 0; q < nj; q++) if (lit[n0 + q] === 2) { let L = part.get(o + q); if (!L) part.set(o + q, L = []); L.push({ f: A.cut, e: [F[0][q], F[1][q], F[2][q], F[3][q]] }); }
+        });
+      });
+      for (let i = 0, o = 0; i < U.length; i++) for (let j = 0; j < nv; j++, o++) {
+        const { x: u, d: du } = U[i], { x: v, d: dv } = V[j], r = Math.sqrt(u * u + v * v), rimBand = Math.sqrt(du * du + dv * dv), L = part.get(o);
+        if (r > a + rimBand || !L && !E[0][o] && !E[1][o] && !E[2][o] && !E[3][o]) continue;
+        const nearRim = Math.abs(r - a) < rimBand, share = (f, h) => cellShare(cutBoth(nearRim && in2, f, h), u, v, du / 2, dv / 2);
+        const e0 = E[0][o], e1 = E[1][o], e2 = E[2][o], e3 = E[3][o], whole = e0 * e0 + e1 * e1 + e2 * e2 + e3 * e3;
+        let c = whole && (nearRim ? share() : 1) * whole;
+        if (L) for (let x = 0; x < L.length; x++) {
+          const { f, e } = L[x], own = share(f);
+          if (!own) continue;
+          c += own * (e[0] * e[0] + e[1] * e[1] + e[2] * e[2] + e[3] * e[3] + 2 * (e[0] * e0 + e[1] * e1 + e[2] * e2 + e[3] * e3));
+          for (let y = x + 1; y < L.length; y++) { const h = L[y].e; c += 2 * (L[y].f === f ? own : share(f, L[y].f)) * (e[0] * h[0] + e[1] * h[1] + e[2] * h[2] + e[3] * h[3]); }
         }
+        if (!c) continue;
         c *= du * dv;
         pw += c;
         if (q4) qpdAdd(q4, u, v, c, g, du, dv);
@@ -1390,9 +1457,10 @@ export function detectorReading(el) {
     const q = 1.602176634e-19, kT = 1.380649e-23 * 295, B = Math.PI / 2 * el.bandwidth, Ia = I * 1e-3;
     const i2 = 2 * q * (Ia + el.dark * 1e-9) * B + (el.gain > 0 ? 4 * kT * B / el.gain : 0) + (el.ampNoise * 1e-12) ** 2 * B;
     const noiseI = Math.sqrt(i2), V = Ia * el.gain;
-    return { mw: P, mA: I, V: Math.min(V, el.vmax), sat: V > el.vmax, noiseV: noiseI * el.gain, noiseI, pending, field: !!F, ...(SCA && SCA.cones ? { scat: { mw: SCA.mw, cross: SCA.cross, mutual: SCA.mutual, cones: SCA.cones } } : {}),
+    return { mw: P, mA: I, V: Math.min(V, el.vmax), sat: V > el.vmax, noiseV: noiseI * el.gain, noiseI, pending, field: !!F, ...(F && F.cut ? { cut: F.cut } : {}), ...(SCA && SCA.cones ? { scat: { mw: SCA.mw, cross: SCA.cross, mutual: SCA.mutual, cones: SCA.cones } } : {}),
       ...(qpd ? { qpd: qpdReading(el, Q4, QI, P, I) } : {}),
-      snr: Ia > 0 ? 20 * Math.log10(Ia / noiseI) : null };
+      // (none at the output's limit: what comes out there is the limit, not the light. A bare photodiode has none)
+      snr: Ia > 0 && (el.diode || V <= el.vmax) ? 20 * Math.log10(Ia / noiseI) : null };
   });
 }
 
@@ -1431,30 +1499,33 @@ export function gaussScreen(el, nb, rays, bins) {
   if (!(hi > lo)) { lo -= 0.005; hi += 0.005; }
   const width = (hi - lo) / n, dv = vhi > vlo ? (vhi - vlo) / NV : 0;
   const coh = new Float64Array(n), inc = new Float64Array(n), cross = new Float64Array(n);
-  let W0 = 0, m1 = 0, m2 = 0, S0 = 0, S1 = 0, S2 = 0, S3 = 0;
-  const perNm = new Map(), nmAdd = (nm, w, u, c) => { const P = perNm.get(nm) || { w: 0, m: 0, q: 0, count: 0 }; P.w += w; P.m += w * u; P.q += w * u * u; P.count += c; perNm.set(nm, P); };
+  let W0 = 0, I0 = 0, m1 = 0, mv = 0, m2 = 0, S0 = 0, S1 = 0, S2 = 0, S3 = 0;       // (I0: W0 were nothing to interfere)
+  const perNm = new Map(), nmAdd = (nm, w, u, c, i = w) => { const P = perNm.get(nm) || { w: 0, i: 0, m: 0, q: 0, count: 0 }; P.w += w; P.i += i; I0 += i; P.m += w * u; P.q += w * u * u; P.count += c; perNm.set(nm, P); };
   if (dv > 0) for (const L of G) {
     const nm = L[0].nm || L[0].b.nm;
     nmAdd(nm, 0, 0, L.length);
+    const N = perNm.get(nm);
     // (those of its arrivals that reach one another, on a grid as fine as the smallest of them needs where it lands)
-    for (const { G: g, U, V } of faceGrids(L, a, [lo, hi, vlo, vhi], n, NV)) {
-      for (const { x: u, d: du, b } of U) for (const { x: v, d: dw } of V) {
-        const k = g[0].b.lmw * du * dw;
-        let sr = 0, si = 0, pr = 0, pi = 0, xr = 0, xi = 0, ii = 0;
-        const Es = g.length > 1 ? [] : null;
-        for (const A of g) {
+    for (const { G: g, W, U, V } of faceGrids(L, a, [lo, hi, vlo, vhi], n, NV)) {
+      // the field summed at each cell, a pass at a time where it lands: the sum (s, p), each pass against the sum of those
+      // before it (x: every pair once), and their powers added (ii)
+      const nv = V.length, [sr, si, pr, pi, xr, xi, ii] = Array.from({ length: 7 }, () => new Float64Array(U.length * nv));
+      g.forEach((A, q) => {
+        const I = cellsIn(U, W[q][0], W[q][1]), J = cellsIn(V, W[q][2], W[q][3]), lit = cellsLit(A.cut, U, V, I, J), c = new Float64Array(J[1] - J[0]);
+        arrivalOn(A, U, V, I, J, lit, (i, n0, [F0, F1, F2, F3]) => {
           // (light cut on its way: the share of the cell its cuts let it reach, as a detector counts it)
-          const c = A.cut ? Math.sqrt(cellShare(A.cut, u, v, du / 2, dw / 2)) : 1;
-          if (!c) { if (Es) Es.push(NO_FIELD); continue; }
-          const F = arrivalField(A, u, v, true), E = c < 1 ? [F[0] * c, F[1] * c, F[2] * c, F[3] * c] : F;
-          sr += E[0]; si += E[1]; pr += E[2]; pi += E[3]; ii += E[0] * E[0] + E[1] * E[1] + E[2] * E[2] + E[3] * E[3]; if (Es) Es.push(E);
-        }
-        if (!ii) continue;
-        if (Es) for (let x = 0; x < Es.length; x++) for (let y = x + 1; y < Es.length; y++) { const E = Es[x], F = Es[y]; xr += E[0] * F[0] + E[1] * F[1] + E[2] * F[2] + E[3] * F[3]; xi += E[1] * F[0] - E[0] * F[1] + E[3] * F[2] - E[2] * F[3]; }
-        const Is = sr * sr + si * si, Ip = pr * pr + pi * pi, w = (Is + Ip) * k;
-        coh[b] += w; inc[b] += ii * k; cross[b] += 2 * Math.hypot(xr, xi) * k;
-        W0 += w; m1 += w * u; m2 += w * u * u; nmAdd(nm, w, u, 0);
-        S0 += w; S1 += (Ip - Is) * k; S2 += 2 * (pr * sr + pi * si) * k; S3 -= 2 * (pi * sr - pr * si) * k;   // (the field's e^{-ikz} against the rays' convention: Im(Ep conj(Es)) the other way round)
+          for (let j = J[0], q = 0; j < J[1]; j++, q++) { const l = lit[n0 + q]; c[q] = l === 2 ? Math.sqrt(cellShare(A.cut, U[i].x, V[j].x, U[i].d / 2, V[j].d / 2)) : l; }
+          if (A.fieldAt || A.J[0] || A.J[1]) addField(F0, F1, c, sr, si, xr, xi, ii, i * nv + J[0]);
+          if (A.fieldAt || A.J[2] || A.J[3]) addField(F2, F3, c, pr, pi, xr, xi, ii, i * nv + J[0]);
+        });
+      });
+      for (let i = 0, o = 0; i < U.length; i++) for (let j = 0; j < nv; j++, o++) {
+        if (!ii[o]) continue;
+        const { x: u, d: du, b } = U[i], { x: v, d: dw } = V[j], k = g[0].b.lmw * du * dw, r0 = sr[o], r1 = si[o], q0 = pr[o], q1 = pi[o];
+        const Is = r0 * r0 + r1 * r1, Ip = q0 * q0 + q1 * q1, w = (Is + Ip) * k;
+        coh[b] += w; inc[b] += ii[o] * k; cross[b] += 2 * Math.hypot(xr[o], xi[o]) * k;
+        W0 += w; m1 += w * u; mv += w * v; m2 += w * u * u; N.w += w; N.i += ii[o] * k; I0 += ii[o] * k; N.m += w * u; N.q += w * u * u;
+        S0 += w; S1 += (Ip - Is) * k; S2 += 2 * (q0 * r0 + q1 * r1) * k; S3 -= 2 * (q1 * r0 - q0 * r1) * k;   // (the field's e^{-ikz} against the rays' convention: Im(Ep conj(Es)) the other way round)
       }
     }
   }
@@ -1464,15 +1535,18 @@ export function gaussScreen(el, nb, rays, bins) {
   for (const t of R) {
     const b = Math.min(n - 1, Math.max(0, Math.floor((t.y - lo) / width))), Is = t.sr * t.sr + t.si * t.si, Ip = t.pr * t.pr + t.pi * t.pi, f = Is + Ip > 0 ? t.w / (Is + Ip) : 0;
     if (!RB) { coh[b] += t.w; inc[b] += t.w; }
-    W0 += t.w; m1 += t.w * t.y; m2 += t.w * t.y * t.y; nmAdd(t.nm, t.w, t.y, 1);
+    W0 += t.w; m1 += t.w * t.y; mv += t.w * (t.z || 0); m2 += t.w * t.y * t.y; nmAdd(t.nm, t.w, t.y, 1);
     S0 += t.w; S1 += (Ip - Is) * f; S2 += 2 * (t.pr * t.sr + t.pi * t.si) * f; S3 += 2 * (t.pi * t.sr - t.pr * t.si) * f;
   }
-  const centroid = W0 > 0 ? m1 / W0 : 0, rms = W0 > 0 ? Math.sqrt(Math.max(0, m2 / W0 - centroid * centroid)) : 0;
+  // beams that cancel over the whole face: no light, and so no spot nor any place for it, not those of the sum's rounding
+  const dark = cancels(W0, I0);
+  if (dark) { W0 = S0 = S1 = S2 = S3 = 0; coh.fill(0); }
+  const centroid = dark ? null : W0 > 0 ? m1 / W0 : 0, rms = dark ? null : W0 > 0 ? Math.sqrt(Math.max(0, m2 / W0 - centroid * centroid)) : 0;
   let cMax = 0, iMax = 0, sumC = 0, sumI = 0;
   for (let b = 0; b < n; b++) { sumC += coh[b]; sumI += inc[b]; cMax = Math.max(cMax, coh[b]); iMax = Math.max(iMax, inc[b]); }
   let vis = null;
   if (cMax > 0.05 * iMax) { let v = 0; for (let b = 0; b < n; b++) if (inc[b] >= 0.05 * iMax) v = Math.max(v, Math.min(1, cross[b] / inc[b])); if (v > 1e-6) vis = v; }
-  return { arr, power: W0, centroid, rms, stokes: { S0, S1, S2, S3 }, lo, hi, width, n, coh, inc, max: cMax, incMax: iMax,
+  return { arr, ...(dark ? { dark } : {}), power: W0, incPower: I0, centroid, centroidV: !dark && W0 > 0 ? mv / W0 : 0, rms, stokes: { S0, S1, S2, S3 }, lo, hi, width, n, coh, inc, max: cMax, incMax: iMax,
     visibility: vis, interference: sumI > 0 ? sumC / sumI : null,
-    perNm: [...perNm.entries()].map(([nm, P]) => ({ nm, centroid: P.w > 0 ? P.m / P.w : 0, rms: P.w > 0 ? Math.sqrt(Math.max(0, P.q / P.w - (P.m / P.w) ** 2)) : 0, count: P.count })).sort((x, y) => x.nm - y.nm) };
+    perNm: [...perNm.entries()].map(([nm, P]) => cancels(P.w, P.i) ? { nm, centroid: null, rms: null, count: P.count, dark: true } : ({ nm, centroid: P.w > 0 ? P.m / P.w : 0, rms: P.w > 0 ? Math.sqrt(Math.max(0, P.q / P.w - (P.m / P.w) ** 2)) : 0, count: P.count })).sort((x, y) => x.nm - y.nm) };
 }

@@ -153,6 +153,11 @@ export function stepRunEntries(name) {
   for (const [k, x] of stepMaps[name]) if (stepInRun(x)) out.push([k, x]);
   return out;
 }
+/* what a layer keeps for the step the bench is at now: [key, value] each */
+export function stepEntriesNow(name) {
+  const s = stepNow();
+  return s === null ? [] : stepRunEntries(name).filter(([, x]) => stepMeta.get(x).step === s);
+}
 /* The run: the sweeps moving together, list [[part id, path], …], over n steps, valueAt(k, i) the value of the k-th
    at step i; shape whatever else its steps depend on (their ranges, phases, waveforms, Steps). The same run begun
    again is the run it was; another is a new generation, which takes over what is kept for steps it has too.

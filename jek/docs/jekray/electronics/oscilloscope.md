@@ -63,7 +63,7 @@ A key's name never changes: what it sets shows by its light or on the screen. A 
 - **EXT TRIG** is an input on the front, under TRIGGER. Its level is read at the scale of CH1.
 - **ACQUIRE**: averaging, 1 to 256 sweeps.
 - **CURSOR**: two time cursors (Δt and 1/Δt shown) or two voltage cursors (ΔV) on a channel. SELECT picks A, B or both and ADJUST moves them.
-- **MEASURE**: up to four measurements of either channel, picked with ADJUST and added with SELECT: frequency, period, peak to peak, maximum, minimum, mean, RMS, rise and fall time (10 % to 90 %), duty cycle, and the phase and delay of CH1 against CH2. With none picked it shows each channel's frequency and peak to peak.
+- **MEASURE**: up to four measurements of either channel, picked with ADJUST and added with SELECT: frequency, period, peak to peak, maximum, minimum, mean, RMS, rise and fall time (10 % to 90 %), duty cycle, and how far CH2 is behind CH1, as a phase or as a delay (negative where it is ahead). With none picked it shows each channel's frequency and peak to peak.
 - **DISPLAY**: YT, or XY (CH1 across, CH2 up).
 - **SAVE**: the traces as numbers (CSV, 1000 rows) or the screen as a picture (PNG), from the USB port, with a free account.
 - **DEFAULT** puts every setting back to a new scope's.

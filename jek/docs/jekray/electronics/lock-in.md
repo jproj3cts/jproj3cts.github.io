@@ -76,7 +76,7 @@ The stage is one pole at its bandwidth, and its current noise is added before th
 
 ### Sensitivity
 
-With **Sensitivity** at 0, as before it had one, the x and y outputs carry X and Y themselves. Set to a full scale (in volts, or amps on a current input), they carry X and Y as volts: 10 V when X or Y equals the sensitivity,
+With **Sensitivity** at 0, as before it had one, the x and y outputs carry X and Y themselves. The row **Outputs carry** says which. Set to a full scale (in volts, or amps on a current input), they carry X and Y as volts: 10 V when X or Y equals the sensitivity,
 
 $$
 V_x = 10\ \text{V}\ \frac{X}{S}, \qquad V_y = 10\ \text{V}\ \frac{Y}{S}.

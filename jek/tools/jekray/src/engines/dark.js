@@ -63,6 +63,8 @@ function mwOn(el) {
   const st = screenStats(el);
   return st && !st.empty ? st.mw : 0;
 }
+/* a screen whose beams cancel over its whole face */
+const allCancel = el => { const st = el.type === 'screen' ? screenStats(el) : null; return !!(st && st.dark); };
 export function underFloor(el) {
   const T = lastTrace, t = T && T.tally && T.tally[el.bench], floor = project.minPower;
   if (!t || !t.dropped || hooks.playing() || lastTraceMs > 250 || floor <= 1e-6) return null;
@@ -71,7 +73,7 @@ export function underFloor(el) {
   let M = FLOOR_ASKED.get(T);
   if (!M) FLOOR_ASKED.set(T, M = new Map());
   if (M.has(el.id)) return M.get(el.id);
-  if (mwOn(el) > 0) { M.set(el.id, null); return null; }
+  if (mwOn(el) > 0 || allCancel(el)) { M.set(el.id, null); return null; }
   const back = holdTrace(), was = stepStore.bypass;
   let r = null;
   try {
@@ -84,7 +86,7 @@ export function underFloor(el) {
   return r;
 }
 /* where a bench's light ends, for a part or a tab it does not reach: the parts that take most of it, as the trace told them (its
-   tally's ends), up to three of them; '' where some of it does end on that part (its reading may still be on its way), or where half of it or more leaves the bench without ending on any */
+   tally's ends), up to three of them by name and the rest that take a hundredth of it or more by their number; '' where some of it does end on that part (its reading may still be on its way), or where half of it or more leaves the bench without ending on any */
 export function lightEnds(bench, el) {
   const t = lastTrace && lastTrace.tally && lastTrace.tally[bench]; if (!t || !t.ends || (el && t.ends[el.id] > 1e-20)) return '';
   const name = id => (getEl(id) || (project.boxes || []).find(b => b.id === id) || {}).name;
@@ -92,6 +94,8 @@ export function lightEnds(bench, el) {
   if (!(all > t.gone)) return '';
   const at = []; let n = 0;
   for (const [id, mw] of L) { if (at.length === 3 || n >= 0.9 * all) break; at.push(name(id)); n += mw; }
+  const more = L.slice(at.length).filter(([, mw]) => mw >= 0.01 * all).length;
+  if (more) at.push(more + (more > 1 ? ' others' : ' other'));
   return 'The light ends at ' + (at.length > 1 ? at.slice(0, -1).join(', ') + ' and ' : '') + at[at.length - 1];
 }
 /* does a part that reads light on its face get none? */
@@ -101,9 +105,19 @@ export function darkLine(el) {
   const s = noSource();
   if (s) return 'No light: ' + s;
   if (el.type !== 'screen' && el.type !== 'detector' && el.type !== 'ccd') return el.type === 'fibre' ? lightEnds(el.bench, el) : '';
+  if (allCancel(el)) return 'Dark: the beams that reach it cancel' + (lightMode() === 'field' ? '. The field\u2019s figures: Diffraction tab' : '');
   const m = missedSide(el);
   if (m) return m === 'back' ? (el.type === 'screen' && el.absorb ? 'Light reaches its back, which stops it' : 'The light meets its back') + ': right-click it \u203a Turn round' : 'The light meets it edge-on: turn it to face the light';
-  return underFloor(el) ? 'Its light is below the power floor' : lightEnds(el.bench, el);
+  return underFloor(el) ? 'Its light is below the power floor' : noRayThrough(el.bench) || lightEnds(el.bench, el);
+}
+/* in Rays, every ray of a tab stopped at one stop that has an opening (a double slit far narrower than the gaps between
+   the rays): none met it, though light would go through. Said so, with what shows it; '' otherwise */
+function noRayThrough(bench) {
+  const t = lastTrace && lastTrace.tally && lastTrace.tally[bench], ends = t && t.ends && Object.entries(t.ends).filter(([, mw]) => mw > 0);
+  if (lightMode() !== 'rays' || !ends || ends.length !== 1 || t.gone > 0) return '';
+  const S = getEl(ends[0][0]);
+  if (!S || S.type !== 'stop' || S.shape === 'knife' || S.shape === 'disc' || !(S.aperture > 0)) return '';
+  return 'No ray meets an opening of ' + S.name + ': choose Gaussian beams or Diffracted field, or give the source more rays';
 }
 /* a lens or a mirror that less than a hundredth of a beam lands on: the trace neither splits the beam there nor cuts it, but
    sends it on through the part, or off it, whole (trace.js), its field cut to the part; '' for any other */

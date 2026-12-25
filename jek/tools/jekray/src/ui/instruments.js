@@ -286,11 +286,14 @@ export const INST = (() => {
     // two channels in one unit, both on auto, on comparable scales (two lock-in outputs, say): one scale for both, so each sits
     // at its own height rather than both filling the screen; a channel whose swing would shrink to a sliver keeps its own
     const autoCh = i => !(st.ch && st.ch[i] && st.ch[i].vdiv > 0);
-    let shared = false;
+    let shared = false, own = false;
     if (tr[0] && tr[1] && tr[0].unit === tr[1].unit && autoCh(0) && autoCh(1)) {
       const lo = Math.min(rg[0][0], rg[1][0]), hi = Math.max(rg[0][1], rg[1][1]);
       // each either flat at this scale (its swing under a percent of its level) or still filling a third of the screen
-      if (rg.every(r => r.swing <= 0.01 * Math.abs(r.mid) || r.swing >= (hi - lo) / 3)) { const m = 0.08 * (hi - lo); rg[0] = rg[1] = [lo - m, hi + m]; shared = true; }
+      // (st.share: which it was as a sweep began to play, kept while it plays, so that the axes do not come and go)
+      own = true;
+      if (st.share != null ? st.share : rg.every(r => r.swing <= 0.01 * Math.abs(r.mid) || r.swing >= (hi - lo) / 3)) { const m = 0.08 * (hi - lo); rg[0] = rg[1] = [lo - m, hi + m]; shared = true; own = false; }
+      cv._share = shared;
     }
     tr.forEach((T, i) => { if (T) T.range = rg[i]; });
     // a small swing on a large level, auto-scaled, is read as an offset and the swing about it
@@ -310,7 +313,7 @@ export const INST = (() => {
         const v = i * step;
         side.push([o + v, i === 0 ? fmtSig(o, u) : (o && v > 0 ? '+' : v < 0 ? '\u2212' : '') + fmtSig(Math.abs(v), u)]);
       }
-      sideTitle = 'ch' + (other + 1) + ' ' + (set ? fmtSig(st.ch[other].vdiv, u) + '/div' : u);
+      sideTitle = 'ch' + (other + 1) + (own ? ' on its own scale, ' : ' ') + (set ? fmtSig(st.ch[other].vdiv, u) + '/div' : u);
       c.font = axisFont(); right = Math.ceil(Math.max(...side.map(q => c.measureText(q[1]).width), 0)) + 9;
     }
     const A = plotArea(c, w, hgt, [lo, hi], sy, { right });
@@ -402,7 +405,7 @@ export const INST = (() => {
   /* the settings rows for a view, from a settings object kept wherever the caller keeps it */
   // a view's own number: changing it is not an edit of the bench (no undo step); blank is auto (0)
   function viewNum(id, get, set, auto) {
-    const inp = h('input', { id, type: 'text', inputmode: 'decimal', spellcheck: 'false', placeholder: auto ? 'auto' : '' });
+    const inp = h('input', { id, type: 'text', inputmode: 'decimal', spellcheck: 'false', autocomplete: 'off', placeholder: auto ? 'auto' : '' });
     const show = () => { const v = get(); inp.value = auto && !v ? '' : String(+(+v || 0).toPrecision(6)); };
     show();
     inp.addEventListener('change', () => { const r = inp.value.trim(), v = r === '' ? 0 : Number(r); if (isFinite(v)) set(v); show(); });
@@ -516,7 +519,7 @@ export function signalSection(el) {
       const N = S.noise, big = Object.entries(N.parts).sort((a, b) => b[1] - a[1])[0];
       if (N.ase > 0) r.push(['Broadband light (ASE, LEDs) reaching it', fmtMw(N.ase) + ' (in the DC)']);
       r.push(['Noise', f(N.V) + ' V rms over a noise bandwidth of ' + fmtHz(S.Bn) + ' (\u03c0/2 \u00d7 ' + fmtHz(S.B) + '), mostly ' + { shot: 'shot noise', thermal: 'the gain resistor\u2019s', sigAse: 'signal\u2013ASE beat', aseAse: 'ASE\u2013ASE beat', amp: 'the amplifier\u2019s' }[big[0]]]);
-      if (N.snr !== null) r.push(['Signal to noise', N.snr.toFixed(1) + ' dB (electrical, DC signal)']);
+      if (N.sat || N.snr !== null) r.push(['Signal to noise', N.sat ? 'none: at its limit' : N.snr.toFixed(1) + ' dB (electrical, DC signal)']);
     }
     const s2 = JSON.stringify(r);
     if (s2 !== sig) { sig = s2; rows.replaceChildren(h('dl', null, ...r.flatMap(([a, b]) => [h('dt', null, a), h('dd', null, b)]))); }

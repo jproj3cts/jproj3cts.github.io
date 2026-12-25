@@ -6,8 +6,9 @@ import { V, project, selectOne } from '../state/project.js';
 import { makeElement, normElement, selected } from '../state/elements.js';
 import { STL_UNITS, meshCache, meshEncode, meshHullCache, parseSTL } from '../core/stl.js';
 import { DPR, H, W, asOnBench, benchBg, canvas, ctx, draw, halfSize, requestRender, setCtx, setDPR, setH, setW, wx, wy } from './render.js';
-import { snapVal } from './pointer.js';
+import { drag, snapVal } from './pointer.js';
 import { V3D } from './view3d.js';
+import { playing } from './sweeps.js';
 import { renderPanel, sheetShows } from './panel.js';
 import { h } from '../../../shared/ui/dom.js';
 import { addElement, changed, toast, turnToLight, viewTakes } from './actions.js';
@@ -132,6 +133,58 @@ export function partIcon(key) {
   partIcons.set(ck, url);
   return url;
 }
+/* The symbols on the page are made a few at a time, each few after a frame has been drawn, so that neither the bench's
+   first drawing nor a click waits for them all. A symbol still to come has its room kept, in the bench's colour. */
+const ICON_MS = 8, iconWaits = new Map();                                 // the pictures waiting for their symbol, with its part
+// (a clear dot stands in it meanwhile: a picture with none is drawn with a frame round it)
+const ICON_CLEAR = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+let iconsDue = false;
+export function iconOf(key, size) {
+  const img = h('img', { alt: '', class: 'rt-picon', 'data-icon': key, width: size, height: size });
+  iconInto(img, key);
+  return img;
+}
+function iconInto(img, key) {
+  const kept = partIcons.get(key + '|' + benchBg());
+  if (kept !== undefined) { iconPut(img, kept); return; }
+  if (!img.src) img.src = ICON_CLEAR;
+  img.dataset.wait = ''; iconWaits.set(img, key); iconsSoon();
+}
+/* the theme changed: each symbol on show made again on the new bench's colour, the old one there until it is */
+export function iconsAgain() { for (const img of document.querySelectorAll('.rt-picon')) if (!img.closest('[hidden]')) iconInto(img, img.dataset.icon); }
+function iconPut(img, src) { iconWaits.delete(img); delete img.dataset.wait; img.src = src; }
+function iconsSoon() {
+  if (iconsDue) return;
+  iconsDue = true;
+  // (after the frame, not in it: what has just been asked for is seen first)
+  requestAnimationFrame(() => setTimeout(iconsSome, 0));
+}
+function iconsSome() {
+  iconsDue = false;
+  const t0 = performance.now();
+  for (const [img, key] of project ? iconWaits : []) {
+    if (!img.isConnected) { iconWaits.delete(img); continue; }            // (its list closed or made again since)
+    iconPut(img, partIcon(key));
+    if (performance.now() - t0 > ICON_MS) break;
+  }
+  if (iconWaits.size) iconsSoon(); else iconsAhead();
+}
+/* with none on show left to make, the others are made while the page has nothing else to do, so that Add opens with them */
+let aheadDue = false;
+function iconsAhead() {
+  if (aheadDue || TEST_MODE || typeof window.requestIdleCallback !== 'function') return;
+  aheadDue = true;
+  window.requestIdleCallback(d => {
+    aheadDue = false;
+    // (a hand on the bench, or a sweep playing, has the time between two frames to itself: a symbol takes as long as a frame)
+    if (drag || playing.size) { setTimeout(iconsAhead, 1000); return; }
+    if (iconWaits.size) return;                                           // (those first: iconsSome comes back here)
+    const p = project && palettesOn().flatMap(partsOf).find(q => !partIcons.has(q.key + '|' + benchBg()));
+    if (!p) return;
+    if (d.timeRemaining() > 8) partIcon(p.key);
+    iconsAhead();
+  });
+}
 const RECENT_KEY = 'jek-raytracer-recent-parts';
 export const recentParts = () => { try { return JSON.parse(localStorage.getItem(RECENT_KEY) || '[]').filter(k => palettesOn().some(p => partsOf(p).some(q => q.key === k))); } catch (err) { return []; } };
 /* add a part: in the middle of the view, or where it was dropped (screen point) */
@@ -188,16 +241,17 @@ export function addPart(key, at) {
   addElement(key); track('part', key);
   const el = selected();
   if (el && put) { Object.assign(V(), v0); [el.x, el.y, el.angle] = [put.x, put.y, put.angle]; sheetShows(el); changed(true); }
-  if (el) viewTakes(el);
+  if (el) viewTakes(el, put && at);
   try { localStorage.setItem(RECENT_KEY, JSON.stringify([key, ...recentParts().filter(k => k !== key)].slice(0, 8))); } catch (err) { /* not kept: fine */ }
   railRecent();
 }
 export const PART_DRAG = 'application/x-jekray-part';
 // a part's tile: its symbol and name; clicked to add, dragged onto the bench
 export function partTile(p, onAdd, where) {
-  const img = h('img', { alt: '', src: partIcon(p.key), width: '48', height: '48' });
+  const img = iconOf(p.key, 48);
   const b = h('button', { type: 'button', class: 'rt-ptile ' + p.pal, 'data-add': p.key, title: p.long, draggable: 'true' }, img, h('span', null, p.short, where ? h('small', null, PALETTE_NAMES[p.pal]) : null));
   b.addEventListener('click', e => { e.stopPropagation(); onAdd(p.key, e); });
+  b.addEventListener('pointerdown', () => { if (iconWaits.has(img)) iconPut(img, partIcon(p.key)); });     // (a drag carries it)
   b.addEventListener('dragstart', e => carryPart(e, p.key, img, () => [makeElement(p.key, 0, 0)]));
   return b;
 }

@@ -9683,11 +9683,13 @@ const TESTS = [
       const tab = [...doc.querySelectorAll('#panel .rt-tab')].find(b => b.textContent === 'Diffraction'); if (tab) tab.click();
       try {
         await J.sweepPlay('Lens', 'y');
-        const n0 = J.framesInfo().live;
-        for (let i = 0; i < 20; i++) await raf();
+        // (counted from the last frame before the lens leaves its place: there it is no step, and the panel has its field worked out once)
+        let n0 = J.framesInfo().live; for (let i = 0; i < 60 && J.byName('Lens').y === 0; i++) { n0 = J.framesInfo().live; await raf(); }
+        if (J.byName('Lens').y === 0) return -1;
+        for (let i = 0; i < 40; i++) await raf();
         const n1 = J.framesInfo().live; J.sweepPause(); const n2 = J.framesInfo().live, at = J.byName('Lens').y;
         await J.sweepPlay('Lens', 'y'); const n3 = J.framesInfo().live;
-        for (let i = 0; i < 20; i++) await raf();
+        for (let i = 0; i < 40; i++) await raf();
         const n4 = J.framesInfo().live;
         if (n4 !== n0) console.warn('rendered sweep, worked out on the spot: playing', n1 - n0, 'pausing', n2 - n1, 'at y', at, 'playing again', n3 - n2, 'then', n4 - n3);
         return n4 - n0;

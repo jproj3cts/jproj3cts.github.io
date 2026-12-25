@@ -248,7 +248,8 @@ export function trisTopView(name, T, tip, roll, grid) {
 /* how high a body's highest point stands over the bench (mm): bodies are drawn lowest first, so one lying over
    another covers the lines of the one beneath */
 export function bodyTop(el, z) { const v = meshTopView(el); return z + (v ? v.top * (el.scale || 1) : 0); }
+/* (an imported body's by its mesh, not the part: a copy of it is drawn with the view its original has) */
 export function meshTopView(el) {
   const M = meshOf(el); if (!M || !M.n) return null;
-  return topKept(el.id, meshMark(el.mesh) + '|' + (el.tip || 0) + '|' + (el.roll || 0), () => topView(M.T, el.tip || 0, el.roll || 0));
+  return topKept('mesh', meshMark(el.mesh) + '|' + (el.tip || 0) + '|' + (el.roll || 0), () => topView(M.T, el.tip || 0, el.roll || 0));
 }

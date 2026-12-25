@@ -30,8 +30,18 @@ export function layoutSvg(rec, title, unit = '') {     // unit: 'pt' for a figur
   const out = ['<?xml version="1.0" encoding="UTF-8"?>',
     '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="' + svgNum(rec.w) + unit + '" height="' + svgNum(rec.h) + unit +
     '" viewBox="0 0 ' + svgNum(rec.w) + ' ' + svgNum(rec.h) + '">', '<title>' + xmlEsc(title || project.name) + '</title>'];
+  // each clip once, before what it cuts; one within another is cut by it
+  const clips = new Map(), cut = c => {
+    if (!c) return '';
+    if (!clips.has(c)) {
+      const within = cut(c.up), id = 'clip' + (clips.size + 1);
+      clips.set(c, id);
+      out.push('<clipPath id="' + id + '"' + within + '><path d="' + segsD(c.segs) + '"' + (c.rule === 'evenodd' ? ' clip-rule="evenodd"' : '') + '/></clipPath>');
+    }
+    return ' clip-path="url(#' + clips.get(c) + ')"';
+  };
   for (const o of rec.ops) {
-    const bl = o.blend ? ' style="mix-blend-mode:' + o.blend + '"' : '';
+    const bl = cut(o.clip) + (o.blend ? ' style="mix-blend-mode:' + o.blend + '"' : '');
     if (o.k === 'path') {
       let a = '<path d="' + segsD(o.segs) + '"';
       if (o.fill) { a += ' fill="' + hex(o.fill) + '"'; const q = op(o.fill, o.alpha); if (q) a += ' fill-opacity="' + q.trim() + '"'; }

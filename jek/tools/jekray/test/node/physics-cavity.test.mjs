@@ -230,3 +230,19 @@ test('Gaussian beams through a cavity: a screen, a camera and a photodiode read 
   const mw = detectorReading(named('Det')).mw;
   assert.ok(mw > 0 && mw < 1, 'and what it reads is still the passes’: ' + mw);
 });
+
+test('a cavity\u2019s modes are listed as far from one another, and on the same side, as their lines stand in its scan', async () => {
+  const { openBench } = await import('../../headless.mjs'), { cavModes, cavSolved } = await import('../../src/engines/cavity.js');
+  const { popRun } = await import('../../src/engines/beam-tree.js'), { allSources } = await import('../../src/state/elements.js');
+  // three quarters of a confocal cavity's length: its second mode is not half a free spectral range off, where either sign would do
+  const demo = JSON.parse((await import('node:fs')).readFileSync(new URL('../../../demos/fabry-perot.jekray', import.meta.url)));
+  const M = demo.elements.find(e => e.name === 'End mirror'); M.R *= 1.4;
+  (await openBench(demo)).trace(); popRun(TRACE.lastTrace.beams, allSources());
+  const c = findCavities()[0], r = cavSolved.get(c.id).res, md = cavModes(r, c.fsr, 6).sort((a, b) => b.share - a.share), n = 200000;
+  const P = i => r.at(-2 * Math.PI * (i % n) / n).P, peaks = [];
+  for (let i = 1; i <= n; i++) if (P(i) > P(i - 1) && P(i) >= P(i + 1)) peaks.push([i / n, P(i)]);
+  peaks.sort((a, b) => b[1] - a[1]);
+  const turn = v => v - Math.round(v), want = turn(peaks[1][0] - peaks[0][0]), got = turn((md[1].offset - md[0].offset) / c.fsr);
+  assert.ok(Math.abs(want) > 0.05 && Math.abs(want) < 0.45, 'off centre: ' + want);
+  assert.ok(Math.abs(got - want) < 1e-3, got + ' of a free spectral range in the list, ' + want + ' in the scan');
+});

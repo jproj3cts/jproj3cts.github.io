@@ -3,7 +3,7 @@ import { appStoreKey } from '../core/constants.js';
 import { h } from '../../../shared/ui/dom.js';
 import { toast } from '../ui/actions.js';
 import { openDemo } from '../ui/tours.js';
-import { openProjectData } from './open.js';
+import { opening, openProjectData } from './open.js';
 import { openCloudBench } from './cloud.js';
 import { keepHere } from '../../../shared/ui/pro.js';
 
@@ -28,10 +28,12 @@ export function noteRecent(item) {
   }
 }
 export function openRecent(r) {
-  if (r.kind === 'example') return openDemo(r.id, true);
+  if (r.kind === 'example') return openDemo(r.id);
   if (r.kind === 'cloud') return openCloudBench(r.id).catch(err => toast('Could not open ' + r.label + ': ' + err.message, true));
-  try { openProjectData(JSON.parse(r.json), r.label); noteRecent(r); }
-  catch (err) { toast(r.label + ' could not be opened: ' + err.message, true); }
+  opening(r.label, () => {
+    try { openProjectData(JSON.parse(r.json), r.label); noteRecent(r); }
+    catch (err) { toast(r.label + ' could not be opened: ' + err.message, true); }
+  });
 }
 const KIND = { file: 'file', example: 'example', cloud: 'cloud' };
 export function fillRecent() {

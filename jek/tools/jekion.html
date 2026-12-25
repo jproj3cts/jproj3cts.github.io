@@ -406,6 +406,8 @@
   .rt-readout dt:empty + dd { grid-column: 1 / -1; justify-content: flex-start !important; text-align: left; font-family: var(--jek-sans); font-style: normal; font-size: 0.8125rem; color: var(--jek-ink-soft); }
   /* (a figure sits at the right; one in words that runs over a line reads from its left edge, as text does) */
   .rt-readout dd { margin: 0; padding-left: 0.6rem; display: flex; justify-content: flex-end; text-align: left; font-family: var(--jek-mono); font-style: italic; color: var(--jek-ink); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  /* (a figure of the bench as it was, its own still being worked out) */
+  .rt-readout dd.rt-late { opacity: 0.45; }
   .rt-readout .note { margin: 0.4rem 0 0; font-size: 0.75rem; }
 
   .rt-sweep-toggle, .rt-link {
@@ -925,7 +927,7 @@
   .rt-panel input, .rt-panel select { min-height: 2.25rem; font-size: 16px; }
 }
 
-/* the note on a bench worked on, small in the bench's corner: beside two open panels, the parts in the middle stay in sight */
+/* the note on a bench worked on and then left for another, small in the bench's corner: beside two open panels, the parts in the middle stay in sight */
 @media (min-width: 761px) { .rt-app .rt-welcome#workNudge { width: 17.5rem; padding: 0.6rem 0.75rem; font-size: 0.8rem; } #workNudge .rt-actions { justify-content: flex-start; } #workNudge .rt-btn { padding: 0.25rem 0.5rem; font-size: 0.8rem; } }
 dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; margin: 0.6rem 0; }
 
@@ -4390,7 +4392,7 @@ const textMark = t => { let h1 = 0x811c9dc5, h2 = 0x1b873593; for (let i = 0; i 
 function benchMark(text) {
   try {
     const a = JSON.parse(text);
-    for (const k of ['saved', 'view', 'tab', 'active', 'name', 'cloudOf', 'cloudLink', 'keptBy', 'keptAt']) delete a[k];
+    for (const k of ['saved', 'view', 'tab', 'active', 'name', 'cloudOf', 'cloudLink', 'keptBy', 'keptAt', 'unsaved', 'swept']) delete a[k];
     if (!a.labelFixed) delete a.labelMm;                         // (worked out from the view, once it is drawn)
     if (Array.isArray(a.benches)) a.benches = a.benches.map(b => ({ id: b.id, name: b.name }));
     return textMark(JSON.stringify(a));
@@ -4428,7 +4430,7 @@ async function saveOver({ api, id, put, body, seen, only, label, tries = 5 }) {
    the bench is kept, until it is saved to the cloud as one of its own */
 const versionName = (name, version) => (name || 'Untitled').slice(0, 100) + ' (version ' + version + ')';
 const hereSays = name => { const m = /\(version (\d+)\)$/.exec(name || ''); return m ? 'A copy of version ' + m[1] + ', in this browser: not in the cloud' : 'Autosaved in this browser'; };
-const openedOld = (name, version, what) => 'Version ' + version + ' of \u201c' + name + '\u201d opened as a copy, which is not in the cloud. Save to cloud makes it a ' + what + ' of its own; Undo goes back';
+const openedOld = (name, version, what, undo = true) => 'Version ' + version + ' of \u201c' + name + '\u201d opened as a copy, which is not in the cloud. Save to cloud makes it a ' + what + ' of its own' + (undo ? '; Undo goes back' : '');
 /* ---------- the bar's Save ----------
    Save and Ctrl+S put the work in the cloud for someone who can keep it there (JEKrayPro, or a team with a plan), and in a
    file for anyone else; the File menu has both, and the key beside the one it does. settled: the account being looked up,
@@ -4556,7 +4558,7 @@ function cloudSaver(app) {
       }
       Object.assign(link, { version: out.version, name: out.name || link.name, base: mark, sent: [], dirty: false });
       tell({ id: link.id, version: out.version, name: out.name });
-    } catch (err) { app.toast('The last changes to \u201c' + link.name + '\u201d did not reach the cloud. They are in Earlier versions, in this browser.', true); }
+    } catch (err) { app.toast('The last changes to \u201c' + link.name + '\u201d did not reach the cloud. They are in ' + (app.keptIn || 'Earlier versions, in this browser') + '.', true); }
   }
   /* opts: checkpoint (kept in the history: Save to cloud), over (saved over a newer one, which is kept first), keepalive
      (the page may be closing), quiet */
@@ -4778,7 +4780,7 @@ function cloudSaver(app) {
    ========================================================================== */
 const EARLIER_MAX = 16;
 const EARLIER_EVERY = 5 * 60e3, EARLIER_PAUSE = 2 * 60e3, EARLIER_CHARS = 2.5e6;
-/* an autosave's own words, before the bench: { cloudOf, cloudLink, keptBy, keptAt } (an older one has cloudOf alone, or none) */
+/* an autosave's own words, before the bench: { cloudOf, cloudLink, keptBy, keptAt, unsaved, swept } (an older one has cloudOf alone, or none) */
 function keptHead(text) {
   if (typeof text !== 'string' || !text) return {};
   const m = /^\{"cloudOf":(?:null|"(?:[^"\\]|\\.)*"),"keptBy":"(\w*)","keptAt":(\d+)[,}]/.exec(text.slice(0, 400));
@@ -4806,17 +4808,19 @@ function withEarlier(list, entry) {
   return thinned([...rest, twin && twin.t > entry.t ? twin : entry].sort((a, b) => b.t - a.t));
 }
 /* app: { store, snaps } the two keys; bench() what is kept, as data; link() its cloud link; may() whether anything is kept
-   here at all; parts(data) how many things are on it, and what they are called (word) */
+   here at all; parts(data) how many things are on it, and what they are called (word); unsaved(), for an app with a mark
+   of changes not saved, whether it is up, and swept(), for one with sweeps, where the paused ones began (a list): both kept
+   with the bench, for the page opened next to put them up again */
 function benchKeeper(app) {
   const page = Math.random().toString(36).slice(2, 12);
   let seen = null, kept = 0, touched = 0, wrote = false, last = '';
   const get = k => { try { return localStorage.getItem(k); } catch (err) { return null; } };
   const read = () => { try { const v = JSON.parse(get(app.snaps)); return Array.isArray(v) ? v.filter(s => s && typeof s.json === 'string') : []; } catch (err) { return []; } };
-  const text = () => { const link = app.link(); return JSON.stringify(Object.assign({ cloudOf: link ? link.id : null, keptBy: page, keptAt: Date.now() }, link ? { cloudLink: link } : {}, app.bench())); };
+  const text = () => { const link = app.link(); return JSON.stringify(Object.assign({ cloudOf: link ? link.id : null, keptBy: page, keptAt: Date.now() }, link ? { cloudLink: link } : {}, app.unsaved && app.unsaved() ? { unsaved: true } : {}, app.swept && app.swept().length ? { swept: app.swept() } : {}, app.bench())); };
   /* into the list; false when the browser has no room for it even alone */
   function add(json, why, t, by) {
     let data; try { data = JSON.parse(json); } catch (err) { return true; }
-    for (const k of ['cloudOf', 'cloudLink', 'keptBy', 'keptAt']) delete data[k];
+    for (const k of ['cloudOf', 'cloudLink', 'keptBy', 'keptAt', 'unsaved', 'swept']) delete data[k];
     const n = app.parts(data);
     if (!n) return true;
     json = JSON.stringify(data);

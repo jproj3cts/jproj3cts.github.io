@@ -197,7 +197,11 @@ function elecPanelFor(el) {
   for (const [k, label, , opts, show] of K.params) {
     if (show && !show(el)) continue;            // (a setting that means nothing as the others stand: a modulation's depth with none on)
     if (opts) box.append(selectField(label, opts.map(([v, t]) => [String(v), t]), () => String(el[k]), v => { const o = opts.find(([x]) => String(x) === v); el[k] = o ? o[0] : el[k]; if (el.kind === 'scope' && /^m[1-4]$/.test(k) && el[k] !== 'off') el.meas = 'on'; }));   // (a measurement chosen is one to show)
-    else box.append(param(label, el, k));
+    else if (el.kind === 'lockin' && k === 'sens') {
+      // its full scale in its input's unit, and what its outputs carry (at 0, as a new one has it, X and Y as they are)
+      box.append(param(label.replace('V or A', el.input && el.input[0] === 'i' ? 'A' : 'V'), el, k),
+        readRow({ name: 'Outputs carry', read: () => (el.sens > 0 ? 'X and Y, 10 V at full scale' : 'X and Y themselves'), title: 'With a sensitivity of 0 the x and y outputs carry X and Y as they are; with a full scale, 10 V where X or Y equals it.' }));
+    } else box.append(param(label, el, k));
   }
   // a figure or two that follow from a block's settings alone, among them
   const sg = v => String(+(+v).toPrecision(4)), pick = { amp: () => [{ name: 'Gain, in decibels', unit: 'dB', read: () => (el.gain > 0 ? sg(20 * Math.log10(el.gain)) : null) }],
@@ -309,7 +313,7 @@ function customDcEditor(el) {
         ' to declare variables, and ', h('code', null, 'if / else'), ' to choose a calculation. End declarations and assignments with a semicolon.'),
       h('dt', null, 'Example'), h('dd', null, example, 'Enter ', h('code', null, 'output'), ' at the return line.')));
   const sampleValue = () => input.value === 'V' ? '8' : input.value === 'A' ? '0.001' : '';
-  const sample = h('input', { id: id + 'sample', type: 'number', step: 'any', value: sampleValue() });
+  const sample = h('input', { id: id + 'sample', type: 'number', autocomplete: 'off', step: 'any', value: sampleValue() });
   const sampleLabel = h('label', { for: sample.id });
   const status = h('output', { class: 'rt-script-out', role: 'status', 'aria-live': 'polite' });
   const settings = () => ({ input: input.value || null, output: output.value || null, body: body.value.trim(), returnName: returnName.value.trim() });
@@ -402,12 +406,13 @@ function scopeMeasRows(el, ch) {
   const said = R => !R ? '\u2014' : R.unit === 'Hz' ? fmtHz(R.v) : R.unit === 's' ? (R.v < 0 ? '\u2212' : '') + fmtTime(Math.abs(R.v)) : R.unit === '%' ? R.v.toFixed(1) + '%' : R.unit === '\u00b0' ? R.v.toFixed(1) + '\u00b0' : ELEC.fmtSig(R.v, R.unit);
   return (set.length ? set : el.meas === 'on' ? ['freq1', 'vpp1', 'freq2', 'vpp2'].filter(m => ch[+m.slice(-1) - 1]) : []).map(m => {
     const two = m === 'phase' || m === 'delay', i = two ? 0 : +m.slice(-1) - 1, kind = two ? m : m.slice(0, -1);
-    return [two ? (kind === 'phase' ? 'Phase, Ch1 to Ch2' : 'Delay, Ch1 to Ch2') : (SCOPE_MEAS.find(q => q[0] === kind) || [0, kind])[1] + ', Ch' + (i + 1), said(INST.measureOne(kind, ch[i], ch[1 - i]))];
+    return [two ? (kind === 'phase' ? 'Phase, Ch2 behind Ch1' : 'Delay, Ch2 behind Ch1') : (SCOPE_MEAS.find(q => q[0] === kind) || [0, kind])[1] + ', Ch' + (i + 1), said(INST.measureOne(kind, ch[i], ch[1 - i]))];
   });
 }
 function drawScope(cv, el) {
   const chans = scopeInputs(cv, el);
-  return INST.scope(cv, chans, { mode: el.mode, span: el.span, trig: el.trig, tlev: el.tlev, tsrc: el.tsrc, ext: el.tsrc === 'ext' ? scopeExt(el) : null, tmode: el.tmode, hpos: el.hpos, ch: [{ vdiv: el.v1div, off: el.v1off }, { vdiv: el.v2div, off: el.v2off }] }, el.name, () => drawScope(cv, el));
+  return INST.scope(cv, chans, { mode: el.mode, span: el.span, trig: el.trig, tlev: el.tlev, tsrc: el.tsrc, ext: el.tsrc === 'ext' ? scopeExt(el) : null, tmode: el.tmode, hpos: el.hpos, ch: [{ vdiv: el.v1div, off: el.v1off }, { vdiv: el.v2div, off: el.v2off }],
+    share: playing.size && cv._share !== undefined ? cv._share : null }, el.name, () => drawScope(cv, el));
 }
 export function drawSpectrum(cv, el) {
   return INST.spectrum(cv, specSignal(el).S, { scale: el.scale, fmin: el.fmin, fmax: el.fmax, rbw: el.rbw, dbdiv: el.dbdiv, ref: el.ref }, el.name);
@@ -514,8 +519,8 @@ function elecOpticPanel(el) {
     rows.append(param('Power modulation (%/V)', el, 'modk'), param('Frequency tuning (GHz/V)', el, 'fmk'), ...actRows(el, ['modBw', 'fmBw', 'fmF0', 'fmQ']));
     what = 'Its mod input sets the power: P = P₀ (1 + m v), never below zero. Its fm input tunes its frequency: Δν = k v (its wavelength shortens as the frequency rises), so a cell’s line, a cavity or an etalon turns it into a change in power.';
   } else if (steerable) {
-    // a mirror steered by a signal: offered on a bench with electronics (or a mirror that is one already)
-    if (!el.steer && !project.elements.some(e => e.type === 'elec')) return;
+    // a mirror steered by a signal: offered on a bench with electronics (or a mirror that is one already, or stands on a piezo)
+    if (!el.steer && !el.piezo && !project.elements.some(e => e.type === 'elec')) return;
     const tick = h('input', { type: 'checkbox' });
     tick.checked = !!el.steer;
     tick.addEventListener('change', () => {

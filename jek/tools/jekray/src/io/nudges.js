@@ -1,12 +1,12 @@
 import { cloud } from '../core/constants.js';
 import { phoneSheet } from '../ui/panel.js';
 import { h } from '../../../shared/ui/dom.js';
-import { measureMode, saveFile, toast } from '../ui/actions.js';
-import { cloudLink, cloudMenuShown, cloudPush, newCloudBench, personalWs, proWhy } from './cloud.js';
+import { saveFile, toast } from '../ui/actions.js';
+import { cloudLink, cloudMenuShown, cloudPush } from './cloud.js';
 import { menuIcons } from './packs.js';
 import { autosaveNow, scheduleSave } from './autosave.js';
 import { goal, track } from '../../../shared/io/usage.js';
-import { WORK_EDITS, WORK_MS, nudgeCapOk, offerDue, quietNow, returnDue, workDue } from '../core/nudge.js';
+import { leftDue, nudgeCapOk, offerDue, quietNow, returnDue } from '../core/nudge.js';
 import { V, extraSel, project, selectedId } from '../state/project.js';
 import { getEl } from '../state/elements.js';
 import { onTab } from '../state/tabs.js';
@@ -18,6 +18,7 @@ import {
   FREE_GIVES, UNI_LINE, account, accountKnown, accountsOn, showEmailSignIn, showSubscribe, signIn, signInRow
 } from '../../../shared/io/account.js';
 import { EMBED } from '../../../shared/core/runtime.js';
+import { keepHere } from '../../../shared/ui/pro.js';
 
 /* ==========================================================================
    JEKray's own sign-in prompts, on the bench; the account itself is io/account.js, shared with JEKion and JEKsuite,
@@ -142,31 +143,29 @@ function offerShown() {
     h('p', null, h('b', null, 'Free account, one click:'), ' save files, export images, part packs and the experimental features. Your bench stays as it is.'),
     h('div', { class: 'rt-actions' }, ...signInRow(where, () => {})));
 }
-/* ---------- A bench worked on, signed out ----------
-   Once a signed-out visitor has made a bench their own (ten edits, or five minutes since the first), one note offers
-   a free account for what it gives (exports, part packs, the experimental features), once a session and only
-   in a quiet moment (core/nudge.js quietNow), and the bench is kept across the sign-in. Back signed in, it goes to the cloud when their plan saves
-   there (Save to cloud's dialog, named already); on the free plan it stays here, and they are told what is theirs. Counted as 'prompt' work.<answer>, and against where the visit came from: the first edit
-   ('goal' edit), the note shown (ask) and a way in chosen (ask-yes). */
+/* ---------- A bench worked on, then another opened over it, signed out ----------
+   Nothing is asked of someone while they build. Save, an export and the rest ask when they are pressed (exportSignIn).
+   Opening a file, an example or a link over a bench with changes not saved shows one note, once a session: that bench is
+   kept in this browser, and a free account saves it as a file (core/nudge.js leftDue). Leaving the page shows nothing: a
+   page has no card of its own to show then. Counted as 'prompt' work.<answer>, and against where the visit came from:
+   the first edit ('goal' edit), the note shown (ask) and a way in chosen (ask-yes). */
 const WORK_KEY = 'jek-work-ask';             // in this tab's store: 'shown' once asked, 'signin' while signing in from it
-const WORK_AGAIN = 1500;                      // and looked at again so long after, while it is not a quiet moment
-const WORK_QUIET = 2000;                     // still this long after an edit before it is looked at
-const work = { n: 0, t0: 0, timer: 0 };
+const WORK_AGAIN = 500;                       // looked at again so long after, while something else is up
+const work = { n: 0, timer: 0, left: null };  // left: the bench left { parts, unsaved, kept, t0, changed }
 const workState = () => { try { return sessionStorage.getItem(WORK_KEY) || ''; } catch (err) { return 'shown'; } };
 const setWork = v => { try { if (v) sessionStorage.setItem(WORK_KEY, v); else sessionStorage.removeItem(WORK_KEY); } catch (err) { /* asked again next visit: fine */ } };
-// on a phone, the settings sheet over the bench's lower half, where the note would go: it waits for the sheet to close
+// on a phone, the settings sheet over the bench's lower half, where the note would go
 const sheetUp = () => phoneSheet() && document.getElementById('panel').style.display !== 'none';
-/* What the hand is at, for a quiet moment (core/nudge.js quietNow): what is held down, and when it last stirred */
-const hand = { down: new Set(), at: 0 };
+/* What is held down */
+const hand = new Set();
 function watchHand() {
-  const stir = () => { hand.at = Date.now(); }, on = (types, f) => { for (const t of types) window.addEventListener(t, e => { f(e); stir(); }, { capture: true, passive: true }); };
-  on(['pointerdown'], e => hand.down.add(e.pointerId));
-  on(['pointerup', 'pointercancel'], e => hand.down.delete(e.pointerId));
+  const on = (types, f) => { for (const t of types) window.addEventListener(t, f, { capture: true, passive: true }); };
+  on(['pointerdown'], e => hand.add(e.pointerId));
+  on(['pointerup', 'pointercancel'], e => hand.delete(e.pointerId));
   // (a part dragged off the palette is the browser's own drag, which ends the pointer's)
-  on(['dragstart'], () => hand.down.add('drag'));
-  on(['dragend', 'drop'], () => hand.down.delete('drag'));
-  on(['pointermove', 'keydown', 'wheel', 'dragover'], () => {});
-  window.addEventListener('blur', () => hand.down.clear());
+  on(['dragstart'], () => hand.add('drag'));
+  on(['dragend', 'drop'], () => hand.delete('drag'));
+  window.addEventListener('blur', () => hand.clear());
 }
 const shownAny = sel => [...document.querySelectorAll(sel)].some(e => e.getClientRects().length > 0);
 function listOpen() {
@@ -185,51 +184,54 @@ function underNote(R) {
     return x + r > R.left && x - r < R.right && y + r > R.top && y - r < R.bottom;
   });
 }
-const quiet = R => quietNow({ held: !!drag || hand.down.size > 0, still: Date.now() - hand.at, measuring: measureMode, running: hooks.playing() || !!hooks.sweepJob() || shownAny('.rt-activity'), open: listOpen(), typing: typing(), under: !!R && underNote(R) });
-/* an edit of the bench (tabs.js checkpoint): counted, and the note looked at once the bench has been still a moment */
+const quiet = R => quietNow({ held: !!drag || hand.size > 0, open: listOpen(), typing: typing(), under: !!R && underNote(R) });
+/* an edit of the bench (tabs.js checkpoint): counted. Building has begun, so a note still waiting is let go of */
 export function benchEdited() {
-  if (!work.n++) { work.t0 = Date.now(); goal('edit'); }
-  if (!accountsOn() || account || workState()) return;
-  clearTimeout(work.timer);
-  work.timer = setTimeout(workNudge, WORK_QUIET);
+  if (!work.n++) goal('edit');
+  if (work.left) work.left.changed = true;
 }
-export function workNudge() {
+/* another bench has taken the place of one with changes not saved (io/open.js): parts, how many it had */
+export function workLeft(parts) {
+  work.left = { parts, unsaved: true, kept: keepHere(), t0: Date.now(), changed: false };
+  clearTimeout(work.timer);
+  work.timer = setTimeout(workNudge, WORK_AGAIN);
+}
+function workNudge() {
   work.timer = 0;
-  const since = Date.now() - work.t0, notes = ['welcome'].map(id => document.getElementById(id)).filter(Boolean);
-  // only in a quiet moment, nor over a tour or another prompt: looked at again shortly (the welcome note gives way)
-  const due = workDue({ on: accountsOn(), signedOut: account === null && accountKnown, asked: !!workState(), parts: project ? project.elements.length : 0, edits: work.n, since,
+  const L = work.left, notes = ['welcome'].map(id => document.getElementById(id)).filter(Boolean);
+  // not over a dialog, a tour or another prompt: looked at again shortly (the welcome note gives way)
+  const due = leftDue({ ...L, on: accountsOn(), signedOut: account === null && accountKnown, asked: !!workState(), since: Date.now() - L.t0,
     busy: !quiet() || ['saveNudge', 'returnNudge', 'coach'].some(id => document.getElementById(id)) || sheetUp() });
-  if (due === 'later') { work.timer = setTimeout(workNudge, work.n < WORK_EDITS && since < WORK_MS ? WORK_MS - since : WORK_AGAIN); return; }
+  if (due === 'later') { work.timer = setTimeout(workNudge, WORK_AGAIN); return; }
+  work.left = due ? L : null;
   if (due !== 'now') return;
   const card = h('div', { class: 'rt-welcome rt-nudge', id: 'workNudge', role: 'status' });
   const close = () => card.remove(), no = () => { track('prompt', 'work.no'); close(); };
-  // a way in: the bench comes back as it is, and is saved for them when it can be
   const yes = (p, fn) => () => { track('prompt', 'work.' + p); goal('ask-yes'); setWork('signin'); close(); fn(); };
   card.append(h('button', { class: 'rt-wx', type: 'button', title: 'Close', 'aria-label': 'Close this note', onclick: no }, '\u00d7'),
-    h('h3', null, 'Save this bench as a file? Free account, one click'),
-    freeLead('One click with Google, Microsoft or your email.', 'Your bench stays as it is while you sign in.'),
+    h('h3', null, 'Save the bench you had as a file?'),
+    h('p', null, 'It is kept in this browser: File \u203a Versions kept in this browser.'),
+    h('p', null, 'With a free account you can open it from there and save it as a file. What is on the bench now stays as it is while you sign in.'),
     uniNote(),
     h('div', { class: 'rt-actions' },
       h('button', { class: 'rt-btn primary', type: 'button', onclick: yes('google', () => signIn('google')) }, 'Continue with Google'),
       h('button', { class: 'rt-btn', type: 'button', onclick: yes('microsoft', () => signIn('microsoft')) }, 'Microsoft'),
       h('button', { class: 'rt-btn', type: 'button', onclick: yes('email', () => showEmailSignIn(false)) }, 'Email'),
       h('button', { class: 'rt-btn', type: 'button', onclick: no }, 'Not now')));
-  // (put there out of sight first: not over a part that is selected, which waits as a busy moment does)
+  // (put there out of sight first: not over a part that is selected, which waits as something else up does)
   card.style.visibility = 'hidden';
   document.getElementById('stage').append(card);
   if (!quiet(card.getBoundingClientRect())) { card.remove(); work.timer = setTimeout(workNudge, WORK_AGAIN); return; }
   card.style.visibility = '';
   for (const n of notes) n.remove();
-  setWork('shown'); nudgeTaken(); goal('ask'); track('prompt', 'work.shown');
+  work.left = null; setWork('shown'); nudgeTaken(); goal('ask'); track('prompt', 'work.shown');
 }
-/* back from a sign-in begun at that note: the bench into the cloud where the plan allows, else said where it is */
+/* back from a sign-in begun at that note: where the bench they had is, to be saved */
 function workSignedIn() {
   if (workState() !== 'signin' || !accountKnown) return;
   setWork('shown');
   if (!account) return;                               // cancelled, or it failed: nothing more
-  if (cloud) return;                                  // already a cloud bench, saving as it goes
-  if (!proWhy()) { const ws = personalWs(); if (ws) newCloudBench(ws.id, null, true); return; }
-  setTimeout(() => toast('Signed in: saving the file, exports, part packs and the experimental features are yours. Your bench is here as you left it.'), 900);
+  setTimeout(() => toast('Signed in. The bench you had is in File \u203a Versions kept in this browser: open it there and press Save.'), 900);
 }
 /* Save a copy, from a shared bench's bar, without a plan to save it to the cloud: signed out, an account and the
    file; signed in on the free plan, the file, and where cloud saving comes from */

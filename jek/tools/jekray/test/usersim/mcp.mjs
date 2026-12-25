@@ -38,6 +38,10 @@ const text = t => ({ type: 'text', text: t }), image = f => ({ type: 'image', da
 
 /* most people work with the mouse: unless the task is about the keyboard (KEYS), only the keys that writing in a box takes */
 const PLAIN = /^(Return|KP_Enter|Tab|Escape|BackSpace|Left|Right|Up|Down|Home|End|F5|space)$/;
+/* how the screen answered, as an eye would have it: the user sees one picture an action and would not know a wait or a jerk */
+const s1 = t => (t < 0.1 ? 'at once' : t.toFixed(1) + ' s'), felt = (name, l) => l.first === null ? 'Watching the screen: nothing on it changed in the second or so after that.'
+  : name === 'move' ? `Watching the screen: something changed ${l.first < 0.1 ? 'as you moved' : s1(l.first) + ' after you set off'}.`
+  : `Watching the screen: it first changed ${l.first < 0.1 ? 'at once' : s1(l.first) + ' after you ' + ({ drag: 'pressed', click: 'clicked', scroll: 'turned the wheel', type: 'began typing', key: 'pressed the key' }[name] || 'acted')}, ` + (l.going ? 'and was still changing 5 s later' : l.last - l.first < 0.15 ? 'and was then still' : `and went on changing until ${s1(l.last)}`) + (l.still >= 0.25 ? `; in between it stood still for up to ${l.still.toFixed(1)} s at a time.` : '.');
 async function call(name, a) {
   if (!KEYS && ((name === 'key' && !a.keys.trim().split(/\s+/).every(k => PLAIN.test(k))) || a.hold)) throw new Error('You work with the mouse: no shortcuts and no keys held down. Find it on the screen instead.');
   await opened;
@@ -47,6 +51,7 @@ async function call(name, a) {
   if (name === 'finish') { await screen.act('look'); writeFileSync(join(OUT, 'account.json'), JSON.stringify(a, null, 1)); await screen.close(); return [text('The visit is over. Thank you.')]; }
   const r = await screen.act(name, a), c = [];
   if (r.film) c.push(text(`Nine frames over ${r.film.sec} s, left to right then down:`), image(r.film.f), text('The screen now:'));
+  if (r.lag) c.push(text(felt(name, r.lag)));
   return [...c, image(r.image)];
 }
 const send = o => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...o }) + '\n');

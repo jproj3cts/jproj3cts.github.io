@@ -4,9 +4,9 @@
   "name": "DAVLL: a laser lock from a magnetic field",
   "saved": "2026-09-27T19:37:28.369Z",
   "view": {
-    "cx": 10,
-    "cy": 15,
-    "scale": 4.2
+    "cx": 180,
+    "cy": 0,
+    "scale": 1.2
   },
   "snap": 1,
   "maxBounces": 30,
@@ -19,9 +19,9 @@
       "id": "b1",
       "name": "Bench 1",
       "view": {
-        "cx": 10,
-        "cy": 15,
-        "scale": 4.2
+        "cx": 180,
+        "cy": 0,
+        "scale": 1.2
       }
     }
   ],
@@ -74,7 +74,8 @@
           "max": 780.2464449555159,
           "freq": 0.25,
           "phase": 0,
-          "wave": "triangle"
+          "wave": "triangle",
+          "steps": 60
         }
       }
     },
@@ -172,13 +173,71 @@
       "demodPhase": 0,
       "absorb": true,
       "sweeps": {}
+    },
+    {
+      "id": "diff",
+      "type": "elec",
+      "kind": "sum",
+      "name": "A − B",
+      "x": 105,
+      "y": -85,
+      "angle": 0,
+      "bench": "b1",
+      "ga": 1,
+      "gb": -1
+    },
+    {
+      "id": "scope",
+      "type": "elec",
+      "kind": "scope",
+      "name": "Scope, A − B",
+      "x": 300,
+      "y": 5,
+      "angle": 0,
+      "bench": "b1",
+      "mode": "roll",
+      "span": 4
     }
   ],
-  "fibres": [],
+  "fibres": [
+    {
+      "a": [
+        "pdA",
+        0
+      ],
+      "b": [
+        "diff",
+        0
+      ],
+      "wire": true
+    },
+    {
+      "a": [
+        "pdB",
+        0
+      ],
+      "b": [
+        "diff",
+        1
+      ],
+      "wire": true
+    },
+    {
+      "a": [
+        "diff",
+        2
+      ],
+      "b": [
+        "scope",
+        0
+      ],
+      "wire": true
+    }
+  ],
   "measures": [],
-  "notes": "Dichroic atomic vapour laser lock (Corwin et al. 1998) on the rubidium D2 line. A linearly polarised probe crosses a natural rubidium cell in an 80 G field along it (a solenoid or ring magnets in the lab). The field shifts the σ+ lines up and the σ− lines down, so the two circular halves of the linear light are absorbed differently. A quarter-wave plate at 45° turns the two hands into p and s, and a polarising cube sends them to two photodiodes. Their difference, A − B, crosses zero at the centre of the Doppler-broadened line with a steep slope over a range as wide as the line itself: an error signal a laser can be locked to without modulation. Select the cell to see the σ+ (blue) and σ− (orange) spectra; press Play on the laser’s sweep and watch the two diodes swap. Raise the field to widen the capture range.",
+  "notes": "Dichroic atomic vapour laser lock (Corwin et al. 1998) on the rubidium D2 line. A linearly polarised probe crosses a natural rubidium cell in an 80 G field along it (a solenoid or ring magnets in the lab). The field shifts the σ+ lines up and the σ− lines down, so the two circular halves of the linear light are absorbed differently. A quarter-wave plate at 45° turns the two hands into p and s, and a polarising cube sends them to two photodiodes. Their difference, A − B, crosses zero at the centre of the Doppler-broadened line with a steep slope over a range as wide as the line itself: an error signal a laser can be locked to without modulation. Select the cell to see the σ+ (blue) and σ− (orange) spectra; press Play on the laser’s sweep and watch the two diodes swap, and on the scope their difference, taken by a summing junction with a gain of −1 on Diode B. Raise the field to widen the capture range.",
   "ui": {
-    "sel": "cell",
+    "sel": "scope",
     "pins": [],
     "views": {
       "cell": {}

@@ -152,7 +152,7 @@
     {
       "id": "trapScreen",
       "type": "particle",
-      "name": "Particle at the focus",
+      "name": "Nanorod (modelled as a sphere)",
       "x": 0,
       "y": 0,
       "angle": 90,

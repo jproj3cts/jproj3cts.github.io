@@ -19,7 +19,7 @@ import { saveBench, savesToCloud } from './cloud.js';
 import { accountGate } from '../../../shared/ui/pro.js';
 import { packDecide, packKeyFor, packTrustHelp, packTrustLabel, packVerify } from '../core/packsig.js';
 import { API_BASE, account, api } from '../../../shared/io/account.js';
-import { wireMenuAim } from '../ui/menu-aim.js';
+import { barAim, wireMenuAim } from '../ui/menu-aim.js';
 
 /* ==========================================================================
    Part packs: sets of parts and glasses made by others (a maker's catalogue, a course's kit),
@@ -347,7 +347,7 @@ export const MENU_ICONS = {
   eye: 'M1.5 8Q8 1.5 14.5 8Q8 14.5 1.5 8Z M8 6A2 2 0 1 1 8 10A2 2 0 1 1 8 6', wave: 'M1.5 8Q4 2 6.5 8T11.5 8T14.5 5', chart: 'M2 2V14H14 M4 11L7 7L10 9L14 4',
   cart: 'M1.5 2.5H3.5L5 10.5H12.5L14 5H4 M6 13.5A0.8 0.8 0 1 0 6 13.4 M11.5 13.5A0.8 0.8 0 1 0 11.5 13.4',
   new: 'M4 1.5h5.5L12.5 4.5V14.5H4Z M9.5 1.5V4.5H12.5', open: 'M1.5 4.5V13.5H13L14.5 7.5H4L2.5 13 M1.5 4.5V2.5H6L7.5 4H12.5V7.5',
-  paste: 'M5 2.5H3.5V14.5H12.5V2.5H11 M5.5 1.5H10.5V3.5H5.5Z', history: 'M8 2.5A5.5 5.5 0 1 1 2.6 7 M2.5 3V7H6.5 M8 5V8.5L10.5 10',
+  paste: 'M5 2.5H3.5V14.5H12.5V2.5H11 M5.5 1.5H10.5V3.5H5.5Z', history: 'M8 2.5A5.5 5.5 0 1 1 2.6 7 M2.5 3V7H6.5 M8 5V8.5L10.5 10', pagehist: 'M6 12.5H1.5V2.5H14.5V6 M1.5 5.5H14.5 M11 7.5A3.5 3.5 0 1 1 10.99 7.5 M11 9V11.2L12.6 12.2', cloudhist: 'M6 12.5H4.5A3 3 0 0 1 4.3 6.5A4 4 0 0 1 11.8 5.5 M11 7.5A3.5 3.5 0 1 1 10.99 7.5 M11 9V11.2L12.6 12.2',
   save: 'M2.5 2.5H11.5L13.5 4.5V13.5H2.5Z M5 2.5V6H10.5V2.5 M5 13.5V9.5H11V13.5', import: 'M8 1.5V10 M4.5 6.5L8 10L11.5 6.5 M2.5 10.5V14H13.5V10.5',
   export: 'M8 10.5V2 M4.5 5.5L8 2L11.5 5.5 M2.5 10.5V14H13.5V10.5', image: 'M2 3H14V13H2Z M2 11L6 7L9 10L11 8L14 11 M10.5 5.6A0.9 0.9 0 1 0 10.49 5.6',
   vector: 'M3 13C5 4 11 12 13 3 M2 12H4V14H2Z M12 2H14V4H12Z', pdf: 'M4 1.5H9.5L12.5 4.5V14.5H4Z M6 9H10 M6 11.5H10 M6 6.5H8',
@@ -355,7 +355,7 @@ export const MENU_ICONS = {
   fit: 'M2 5.5V2H5.5 M10.5 2H14V5.5 M14 10.5V14H10.5 M5.5 14H2V10.5', zoom: 'M7 2.5A4.5 4.5 0 1 1 6.99 2.5 M10.3 10.3L14 14 M5 7H9 M7 5V9',
   ruler: 'M1.5 10.5L10.5 1.5L14.5 5.5L5.5 14.5Z M4.5 7.5L6 9 M6.5 5.5L8.5 7.5 M8.5 3.5L10 5', parts: 'M8 2V14 M2 8H14',
   check: 'M3 8.5L6.5 12L13 4.5', play: 'M4.5 2.5L13 8L4.5 13.5Z', pause: 'M4.5 2.5V13.5 M11.5 2.5V13.5',
-  sync: 'M13 6A5.2 5.2 0 0 0 3.4 4.6 M3 2V5H6 M3 10A5.2 5.2 0 0 0 12.6 11.4 M13 14V11H10', target: 'M8 1.5A6.5 6.5 0 1 1 7.99 1.5 M8 4.5A3.5 3.5 0 1 1 7.99 4.5 M8 7.5A0.5 0.5 0 1 1 7.99 7.5',
+  zero: 'M5.8 1.5V14.5 M5.8 4.5A4.3 3.6 0 1 1 5.79 4.5 M13 9.5A1.6 2.4 0 1 1 12.99 9.5', sync: 'M13 6A5.2 5.2 0 0 0 3.4 4.6 M3 2V5H6 M3 10A5.2 5.2 0 0 0 12.6 11.4 M13 14V11H10', target: 'M8 1.5A6.5 6.5 0 1 1 7.99 1.5 M8 4.5A3.5 3.5 0 1 1 7.99 4.5 M8 7.5A0.5 0.5 0 1 1 7.99 7.5',
   dice: 'M2.5 2.5H13.5V13.5H2.5Z M5.5 5.5H5.6 M10.5 5.5H10.6 M8 8H8.1 M5.5 10.5H5.6 M10.5 10.5H10.6', keyboard: 'M1.5 4H14.5V12H1.5Z M4 6.5H4.1 M6.5 6.5H6.6 M9 6.5H9.1 M11.5 6.5H11.6 M4.5 9.5H11.5',
   flag: 'M3 14.5V2 M3 2.5H12L10 5.5L12 8.5H3', cube: 'M8 1.5L14 4.5V11.5L8 14.5L2 11.5V4.5Z M2 4.5L8 7.5L14 4.5 M8 7.5V14.5', beam: 'M1.5 8H6 M6 8L14 4 M6 8L14 12 M5.5 5V11', split: 'M1.5 8H14.5 M8 1.5V14.5 M5 5L11 11',
   star: 'M8 1.5L9.9 5.6L14.3 6L11 9L12 13.5L8 11.2L4 13.5L5 9L1.7 6L6.1 5.6Z', quote: 'M3 4H7V8H5L3.5 12 M9 4H13V8H11L9.5 12',
@@ -534,8 +534,11 @@ export function wirePacks() {
   const shows = new Map();
   for (const [bId, mId] of [['btnFile', 'fileMenu'], ['btnEdit', 'editMenu'], ['btnView', 'viewMenu'], ['btnSettings', 'settingsMenu'], ['btnTools', 'toolsMenu'], ['btnSweeps', 'sweepsMenu'], ['btnHelpMenu', 'helpMenu'], ['btnAcct', 'acctMenu'], ['btnMore', 'moreMenu']]) {
     const btn = document.getElementById(bId), menu = document.getElementById(mId);
+    let tip = '', pointed = false;
     const show = on => {
-      menu.hidden = !on; btn.setAttribute('aria-expanded', on ? 'true' : 'false');
+      menu.hidden = !on; pointed = false; btn.setAttribute('aria-expanded', on ? 'true' : 'false');
+      // (its button's tooltip put away while it is open: it would lie over the menu's first lines)
+      if (on && btn.title) { tip = btn.title; btn.removeAttribute('title'); } else if (!on && tip) { if (!btn.title) btn.title = tip; tip = ''; }
       if (!on) return;
       // the others shut (the phone's ⋯ menu has closed already, as its item was clicked)
       for (const [b, sh] of shows) if (b !== btn && b.getAttribute('aria-expanded') === 'true') sh(false);
@@ -546,16 +549,21 @@ export function wirePacks() {
       if (dx) menu.style.translate = dx + 'px 0';
       const f = menu.querySelector('button:not(:disabled)'); if (f) f.focus();
     };
-    btn.addEventListener('click', e => { e.stopPropagation(); show(menu.hidden); });
-    shows.set(btn, show);
-    if (btn.closest('.rt-menubar')) btn.addEventListener('pointerenter', e => {
-      if (e.pointerType !== 'mouse' || !menu.hidden) return;
-      const open = [...document.querySelectorAll('.rt-menubar .rt-mbar[aria-expanded="true"]')];
-      if (open.length) btn.click();    // as a click opens it: the Edit menu sets its items then
+    btn.addEventListener('click', e => {
+      e.stopPropagation();
+      // (the first click after the pointing that opened it is the same wish, to open it, however long after: the next shuts it)
+      if (!menu.hidden && pointed) { pointed = false; return; }
+      show(menu.hidden);
     });
+    shows.set(btn, show);
+    if (btn.closest('.rt-menubar')) barAim(btn, menu, () => { btn.click(); pointed = true; });    // as a click opens it: the Edit menu sets its items then
     menu.addEventListener('click', e => { if (e.target.closest('button')) show(false); });
     document.addEventListener('click', e => { if (!menu.hidden && !menu.contains(e.target)) show(false); });
-    document.addEventListener('keydown', e => { if (e.key === 'Escape' && !menu.hidden) { show(false); btn.focus(); } });
+    // Escape shuts it, and only it: heard before the bench's own keys, which would drop the selection
+    document.addEventListener('keydown', e => {
+      if (e.key !== 'Escape' || menu.hidden || document.querySelector('dialog[open]')) return;
+      e.preventDefault(); e.stopImmediatePropagation(); show(false); btn.focus();
+    }, true);
   }
 
   wireMenuAim();

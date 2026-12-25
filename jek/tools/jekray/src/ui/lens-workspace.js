@@ -6,7 +6,7 @@ import { OPTIC } from '../core/constants.js';
 import { TEST_MODE } from '../../../shared/core/runtime.js';
 import { hooks } from '../core/hooks.js';
 import { glassKey, glassSearch, matLabel } from '../core/glass.js';
-import { glassFacts } from './plots.js';
+import { drawLaid, glassFacts, whenLaid } from './plots.js';
 import { project, history } from '../state/project.js';
 import { getEl, normElement } from '../state/elements.js';
 import { benchName } from '../state/tabs.js';
@@ -26,6 +26,7 @@ import {
   trackOf
 } from '../engines/lens-design.js';
 import { helpLine, stopButton, throttle } from './panel.js';
+import { crossSays } from './parts/lens.js';
 import { h } from '../../../shared/ui/dom.js';
 import { FF_KEYS, ffLabel } from '../core/freeform.js';
 import { DP_KEYS, DP_N, dpLabel } from '../core/diffractive.js';
@@ -129,6 +130,7 @@ function shell() {
     e.stopPropagation();
   });
   ['keyup', 'copy', 'cut', 'paste'].forEach(t => sec.addEventListener(t, e => e.stopPropagation()));
+  wsPress(sec);
   document.body.append(sec);
   return sec;
 }
@@ -172,6 +174,35 @@ function renderWs() {
   rendering = true;
   try { drawWs(); } finally { rendering = false; }
 }
+/* the tab chosen, as a card */
+const tabCard = (asm, P, F) => WS.tab === 'data' ? dataCard(asm, P) : WS.tab === 'cfg' ? configsCard(asm, P) : WS.tab === 'merit' ? meritCard(asm, P) : WS.tab === 'opt' ? optCard(asm, P) : WS.tab === 'tol' ? tolCard({ asm, P, redraw: renderWs, live: liveRender, state: WS.tolState || (WS.tolState = {}), edit: tolEdit }) : WS.tab === 'draw' ? drawTab(asm) : WS.tab === 'stock' ? stockCard({ asm, P, redraw: renderWs, edit, toast }) : analysesPanel(asm, P, F, WS.ana || (WS.ana = {}), lateRedraw);
+/* Drawn again while an optimiser or a tolerance run works the design (a few times a second): the layout, the figures and
+   the tab's own card alone, put in place of what was there, so the page stays scrolled where it is (a wheel's scroll goes
+   on through it), and never between a press and its release, nor under a box being typed in: a click is never lost. */
+let wsPressed = false, wsOwed = false;
+function wsPress(sec) {
+  const up = () => { if (wsPressed) setTimeout(() => { wsPressed = false; if (wsOwed) { wsOwed = false; liveRender(); } }, 50); };     // (the click that follows the release, first)
+  sec.addEventListener('pointerdown', e => { wsPressed = !e.target.classList.contains('rt-lbody'); }, true);       // (the scroll bar's own press: it stays as it is)
+  for (const t of ['pointerup', 'pointercancel']) window.addEventListener(t, up, true);
+}
+const wsTyping = card => { const a = document.activeElement; return !!a && card.contains(a) && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName); };
+function drawLive() {
+  if (!WS) return;
+  if (wsPressed) { wsOwed = true; return; }
+  const sec = document.getElementById('lensWs'), asm = WS.asm, main = sec.querySelector('.rt-lmain'), cond = sec.querySelector('.rt-lcond');
+  if (!main || !cond || main.children.length !== 4 || !asmCheck(asmMembers(asm), { ref: asm.ref, rev: asm.rev }).ok) { renderWs(); return; }
+  const P = designPrescription(asm), F = designFigures(asm, P), [layout, figs, , card] = main.children;
+  rendering = true;
+  try {
+    main.style.minHeight = main.offsetHeight + 'px';                    // (no shorter while its cards are changed over: the scroll would jump)
+    layout.replaceWith(layoutCard(asm, P, F)); figs.replaceWith(figuresStrip(F));
+    const c2 = conditionsCard(asm, F); if (c2.outerHTML !== cond.outerHTML && !wsTyping(cond)) cond.replaceWith(c2);
+    if (!wsTyping(card)) card.replaceWith(tabCard(asm, P, F));
+    drawLaid();
+  } finally { rendering = false; main.style.minHeight = ''; }
+}
+/* what an analysis asks for once its own work is done (redraw.late): drawn as a run draws it, the page left where it is */
+const lateRedraw = Object.assign(() => renderWs(), { late: () => liveRender() });
 function drawWs() {
   const sec = document.getElementById('lensWs'), asm = WS.asm;
   const C = asmCheck(asmMembers(asm), { ref: asm.ref, rev: asm.rev });
@@ -205,8 +236,9 @@ function drawWs() {
   // (the sign beside Save, made again beside it: ui/pro.js)
   if (OPTIC) keepSign();
   const body = h('div', { class: 'rt-lbody' });
-  body.append(conditionsCard(asm, F), h('div', { class: 'rt-lmain' }, layoutCard(asm, P, F), figuresStrip(F), tabsRow(), WS.tab === 'data' ? dataCard(asm, P) : WS.tab === 'cfg' ? configsCard(asm, P) : WS.tab === 'merit' ? meritCard(asm, P) : WS.tab === 'opt' ? optCard(asm, P) : WS.tab === 'tol' ? tolCard({ asm, P, redraw: renderWs, state: WS.tolState || (WS.tolState = {}), edit: tolEdit }) : WS.tab === 'draw' ? drawTab(asm) : WS.tab === 'stock' ? stockCard({ asm, P, redraw: renderWs, edit, toast }) : analysesPanel(asm, P, F, WS.ana || (WS.ana = {}), renderWs)));
+  body.append(conditionsCard(asm, F), h('div', { class: 'rt-lmain' }, layoutCard(asm, P, F), figuresStrip(F), tabsBar(), tabCard(asm, P, F)));
   sec.append(body, said || h('div', { class: 'rt-toast', id: 'lensToast', role: 'status', 'aria-live': 'polite' }));
+  drawLaid();                              // (its charts at their own heights before the scroll is put back)
   body.scrollTop = scroll;
 }
 
@@ -339,7 +371,7 @@ function layoutCard(asm, P, F) {
   card.append(h('div', { class: 'rt-lltop' }, h('span', null, 'Layout, in the plane of the fields'), stats));
   const cv = h('canvas', { role: 'img', 'aria-label': 'The design’s layout: its lenses, stop and image plane, with rays from each field' });
   card.append(cv);
-  requestAnimationFrame(() => drawLayout(cv, asm, P, F));
+  whenLaid(() => drawLayout(cv, asm, P, F));
   return card;
 }
 /* the layout in the plane of the fields, in the engine's own frame (y across, z along the first
@@ -514,6 +546,11 @@ function figuresStrip(F) {
 function tabsRow() {
   const tab = (id, label) => h('button', { type: 'button', role: 'tab', class: 'rt-ltab', 'aria-selected': String(WS.tab === id), onclick: () => { WS.tab = id; track('analysis', 'optical.' + id); renderWs(); } }, label);
   return h('div', { class: 'rt-ltabs', role: 'tablist', 'aria-label': 'Design' }, tab('data', 'Element data'), tab('cfg', 'Configurations'), tab('merit', 'Merit'), tab('opt', 'Optimise the design'), tab('analyses', 'Analyses'), tab('tol', 'Tolerance the design'), tab('stock', 'Stock lenses'), tab('draw', 'Drawings'));
+}
+/* the tabs, and while the optimiser works, from any other tab than its own, that it does and a Stop */
+function tabsBar() {
+  const on = OPT && OPT.running && WS.asm.id === OPT.id && WS.tab !== 'opt';
+  return h('div', { class: 'rt-ltabbar' }, tabsRow(), on ? h('div', { class: 'rt-lrun', role: 'status' }, 'Optimising… ', stopButton('Stop', () => optStop('Stopped.'))) : '');
 }
 
 /* a button that opens a small menu above itself (a drop-up) of the kinds to choose from: [key, label, title] each */
@@ -710,6 +747,8 @@ function dataCard(asm, P) {
   tb.append(h('tr', { class: 'obj' }, h('td', { class: 'n' }, 'IMA'), h('td', null, 'Image'), h('td', { class: 'mono' }, 'Flat'), h('td'), h('td'), h('td'), h('td', { class: 'mono ro', title: 'Paraxial image height at the largest field' }, wsFmt(Math.abs(F.imgH), 5)), h('td'), h('td'), ...PQ.map(() => h('td'))));
   tbl.append(tb);
   card.append(h('div', { class: 'rt-ltwrap' }, tbl));
+  // a glass too thin for its edge, in the words of the lens's own panel (its faces numbered as the Surface column names them)
+  for (const part of P.parts) { const el = part.kind === 'lens' ? getEl(part.id) : null, no = el && crossSays(el); if (no) card.append(h('div', { class: 'rt-lnote bad', role: 'status' }, el.name + ': ' + no[0].toLowerCase() + no.slice(1))); }
   if (pathed) {
     // the light's path: each meeting of a surface in the order the light makes them, read only (the surfaces are edited above)
     const pt = h('table', { class: 'rt-ltable rt-lpath' });
@@ -1072,9 +1111,9 @@ function meritCard(asm, P) {
    A few cycles (or trials) at a time, in the background worker where there is one, each batch's
    result written to the design and shown before the next; Stop ends it, Undo takes it all back. */
 let OPT = null;
-export function lensTolRun(mode, sync) { if (!WS) return null; tolStart(mode, { asm: WS.asm, P: designPrescription(WS.asm), redraw: renderWs, sync: sync !== false, state: WS.tolState || (WS.tolState = {}) }); return lensTolState(); }
+export function lensTolRun(mode, sync) { if (!WS) return null; tolStart(mode, { asm: WS.asm, P: designPrescription(WS.asm), redraw: renderWs, live: liveRender, sync: sync !== false, state: WS.tolState || (WS.tolState = {}) }); return lensTolState(); }
 export const lensOptState = () => OPT && { running: OPT.running, mode: OPT.mode, start: OPT.start, now: OPT.now, cycles: OPT.cycles, trials: OPT.trials, better: OPT.better, note: OPT.note, subs: OPT.sub ? OPT.sub.log.map(l => ({ gi: l.gi, from: l.from, to: l.to, merit: l.merit, tried: l.tried.length })) : null };
-const liveRender = throttle(() => renderWs(), 200);
+const liveRender = throttle(() => drawLive(), 200);
 function optStop(note) { if (OPT && OPT.running) { OPT.running = false; OPT.note = note || 'Stopped.'; if (WS) renderWs(); } }
 export function optStart(mode, opts) {
   if (!WS) return false;
@@ -1159,7 +1198,7 @@ function substBatch(O, asm, prob) {
         S.moved = false;
       }
     }
-    renderWs();
+    if (O.running) liveRender(); else renderWs();
     if (O.running && !O.sync) setTimeout(optBatch, 0);
   };
   const run = { mode: 'dls', iters: SUBST_ITERS };

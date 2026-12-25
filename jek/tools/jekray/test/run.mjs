@@ -104,8 +104,8 @@ if (!failed && !flag('--no-browser') && (plan.full || plan.browser.length)) {
     }
     const errs = [], bad = [], times = {}; let pass = 0, fail = 0;
     // one page working through some groups (null: all of them), in a context of its own
-    const runPage = async groups => {
-      const ctx = await b.newContext({ viewport: { width: 1400, height: 900 } }), p = await ctx.newPage();
+    const runPage = async (groups, br = b) => {
+      const ctx = await br.newContext({ viewport: { width: 1400, height: 900 } }), p = await ctx.newPage();
       p.on('pageerror', e => errs.push(e.message));
       // what the tests log, to see why one failed: all of it with --console, else the last lines of a page whose checks failed
       const said = [], warned = [];     // (warned: what a check says of its own failure, kept however long ago it was)
@@ -137,11 +137,13 @@ if (!failed && !flag('--no-browser') && (plan.full || plan.browser.length)) {
       const shards = Array.from({ length: Math.min(pages, rest.length || 1) }, () => ({ t: 0, g: [] }));
       for (const g of rest) { const sh = shards.reduce((m, x) => x.t < m.t ? x : m); sh.g.push(g); sh.t += w(g); }
       await Promise.all(shards.filter(sh => sh.g.length).map(sh => runPage(sh.g)));
-      if (solo.length) await runPage(solo);
+      // (the checks that time the page, in a browser of their own: after a hundred groups in this one, 3D opened with a hold of 1 s
+      // where a fresh one holds for 0.2)
+      if (solo.length) { const b1 = await pw.chromium.launch({ args: ['--enable-unsafe-webgpu'] }); try { await runPage(solo, b1); } finally { await b1.close(); } }
       try { writeFileSync(timesFile, JSON.stringify(Object.assign(last, Object.fromEntries(Object.entries(times).map(([g, ms]) => [g, Math.round(ms)]))))); } catch { /* not kept: the next run shares them out evenly */ }
     }
     console.log('browser: ' + (fail ? `${fail} of ${pass + fail} checks failed` : `all ${pass} checks passed`));
-    if (fail || !pass) failed = true;
+    if (fail || !pass || errs.length) failed = true;                    // (an error on the page is a fault though no check met it)
     bad.slice(0, 30).forEach(x => console.log('  FAIL ' + x));
     errs.slice(0, 10).forEach(e => console.log('  page error: ' + e.slice(0, 200)));
     // the groups' times, for keeping the areas honest

@@ -11,17 +11,17 @@ import { hooks } from '../core/hooks.js';
 import { getCss, inkA, requestRender, selection, setSelection } from './render.js';
 import { V3D } from './view3d.js';
 import { updateReadouts } from './readouts.js';
-import { BENCH_PIN, bindSync, fid, infoDialog, numInput, panel, pinTitle, renderPanel, selectField, setFid, syncPanel } from './panel.js';
+import { BENCH_PIN, bindSync, fid, infoDialog, numInput, panel, pinTitle, renderPanel, renderPanelsRound, selectField, setFid, syncPanel } from './panel.js';
 import { h } from '../../../shared/ui/dom.js';
 import { axisFont, drawAxes, magma, plotArea, plotCsv, plotFrame, plotZoom, updateSyncButtons, zoomControls, zoomRange } from './plots.js';
-import { popRadii, popStats, qdht } from '../engines/field.js';
-import { cavCold, cavHolds, cavModes, cavNone, cavRunCache, cavSolved, findCavities, laserState } from '../engines/cavity.js';
-import { interp2, popStats2 } from '../engines/field2d.js';
+import { fieldNear, popRadii, popStats, qdht } from '../engines/field.js';
+import { cavByMode, cavCold, cavHolds, cavModes, cavNone, cavRunCache, cavSolved, findCavities, laserState } from '../engines/cavity.js';
+import { popStats2 } from '../engines/field2d.js';
 import { popRunGen } from '../engines/beam-tree.js';
 import { changed, partsListMenu } from './actions.js';
 import { checkpoint, selectEl } from './tabs.js';
 import { scheduleSave } from '../io/autosave.js';
-import { cavByTrace, fieldWorker, fwRequest } from '../page/workers.js';
+import { cavByTrace, fieldWorker, fwDrop, fwRequest } from '../page/workers.js';
 import { deg } from '../core/maths.js';
 
 /* A card with nothing solved yet starts a field run of the bench in the background, in
@@ -29,6 +29,9 @@ import { deg } from '../core/maths.js';
 export let cavJob = null;
 export function cavityLater() {
   if (TEST_MODE || (cavJob && cavJob.trace === lastTrace)) return;
+  // the bench has no cavity any more (another opened, the mirrors moved apart): the one being solved is stopped, not let hold
+  // the worker and the bar. (While a sweep plays it goes on: the next step may have the cavity again)
+  if (!findCavities().length) { if (cavJob && !hooks.playing()) { const on = !cavJob.done && cavJob.worker; cavJob = null; if (on) fwDrop('cavity'); } return; }
   // a trace whose cavities were solved before (a sweep's step played again): taken as they were, nothing asked
   // (a cavity the worker found nothing to solve in, no light in it, is kept as such: asked again at every step, it held the
   // worker at work for nothing all the time a sweep played)
@@ -85,9 +88,17 @@ const CAV_NONE = {
 const lasing = c => { const L = c.gained !== 1 ? laserState(c) : null; return !!(L && L.above); };
 const cavShown = (c, S) => (lasing(c) ? cavCold(S, c.gained) : S);
 const cavNoneOf = (id, S) => { if (S && !S.res) return 'faint'; const N = S ? null : cavNone.get(id); return N && N.trace === lastTrace ? N.why : null; };
+/* the modes as the list has them: the tallest line of the scan first (a mode's share of the light let in, built up by its own
+   round trips), each line's offset from that one. A copy: the engine's own order, by loss, is what its solves pick by */
+function strongestFirst(modes, fsr) {
+  const tall = m => m.share / Math.max(1e-300, (1 - m.abs) ** 2), S = modes.slice().sort((a, b) => tall(b) - tall(a));
+  return S.map(m => { const f = (m.offset - S[0].offset) / fsr; return { ...m, offset: (f - Math.round(f)) * fsr }; });
+}
+/* its figures by its own mode on the trace on show, or null: not solved, or the coatings' figures are its own */
+export const cavOwn = c => { const S = cavSolved.get(c.id); return S && S.trace === lastTrace ? cavByMode(c, cavCold(S, c.gained)) : null; };
 function cavityCard(c) {
   const box = h('div', { class: 'rt-cavity' });
-  const head = h('h3', null, c.name + ': ' + (c.kind === 'linear' ? 'linear, ' : 'ring, ') + c.names.join(' \u2192 ') + (c.kind === 'ring' ? ' \u2192 ' + c.names[0] : ''));
+  const head = h('h3');
   const lockSel = selectField('Laser', [['lock', 'Locked to its strongest resonance'], ['built', 'As built (its own frequency and lengths)']],
     () => (project.cavityLock && project.cavityLock[c.id]) || 'lock',
     v => { project.cavityLock = Object.assign({}, project.cavityLock, { [c.id]: v }); cavSolved.delete(c.id); cavRunCache.delete(lastTrace); }, { wide: true });
@@ -98,8 +109,12 @@ function cavityCard(c) {
   box.append(head, h('div', { class: 'rt-rows' }, lockSel), dl,
     h('div', { style: 'margin-top:0.4rem' }, plotFrame(cv, () => 'cav-scan', () => plotZoom(pseudo, 'scan'), () => drawCavityScan(cv, c, pseudo))),
     zoomControls(cv, () => plotZoom(pseudo, 'scan'), () => drawCavityScan(cv, c, pseudo), () => true), modesBox, note);
-  let sig = '', modesFor = null;
+  let sig = '', modesFor = null, solvedFor = null, ms = [];
   const refresh = () => {
+    // (the cavity as the trace on show has it: a mirror moved is the same loop, with a length and a mode of its own)
+    c = findCavities().find(q => q.id === c.id) || c;
+    const title = c.name + ': ' + (c.kind === 'linear' ? 'linear, ' : 'ring, ') + c.names.join(' \u2192 ') + (c.kind === 'ring' ? ' \u2192 ' + c.names[0] : '');
+    if (head.textContent !== title) head.textContent = title;
     let S = cavSolved.get(c.id);
     if (S && S.trace !== lastTrace) S = null;
     const laser = lasing(c), bare = c.gained !== 1 ? ', without the gain' : '';
@@ -107,16 +122,22 @@ function cavityCard(c) {
     const P = S && S.res;
     const none = cavNoneOf(c.id, S);
     if (!P && !none) cavityLater();
+    // its own modes, from the round trip: once per solve
+    if (P !== solvedFor) { solvedFor = P; ms = P ? strongestFirst(cavModes(cavCold(cavSolved.get(c.id), c.gained).res, c.fsr, 12), c.fsr).slice(0, 6) : []; }
+    // the figures of its own mode, once it is solved; those of the coatings alone in a row of their own, where the mode loses more
+    const own = cavOwn(c), pick = own || { finesse: c.finesse, linewidth: c.linewidth, kept: c.rho0 !== null ? c.rho0 * c.rho0 : null, buildup: c.buildup };
+    const SAY = { finesse: v => String(+v.toPrecision(4)), linewidth: fmtHz, kept: v => (100 * v).toPrecision(5) + '%', buildup: v => String(+v.toPrecision(4)) + '\u00d7' }, say = k => (pick[k] === null ? 'n/a' : SAY[k](pick[k]));
     const rows = [
       ['Free spectral range', fmtHz(c.fsr)],
       ['Round-trip optical path', fmtLen(c.Lopt)],
-      ['Finesse' + bare, c.finesse ? String(+c.finesse.toPrecision(4)) : '\u2014'.replace('\u2014', 'n/a')],
-      ['Linewidth (FWHM)' + bare, c.linewidth ? fmtHz(c.linewidth) : 'n/a'],
-      ['Round-trip power kept' + bare, c.rho0 !== null ? (100 * c.rho0 * c.rho0).toPrecision(5) + '%' : 'n/a'],
+      ['Finesse' + bare, say('finesse')],
+      ['Linewidth (FWHM)' + bare, say('linewidth')],
+      ['Round-trip power kept' + bare, say('kept')],
       ...(bare && !laser && c.rho !== null ? [['Round-trip power kept, with it', (100 * c.rho * c.rho).toPrecision(5) + '%']] : []),
       ...cavGainRows(c),
       ['Input coupler lets in', c.Tin !== null ? (100 * c.Tin).toPrecision(3) + '%' : 'n/a'],
-      ['Build-up on resonance' + bare, c.buildup !== null ? String(+c.buildup.toPrecision(4)) + '\u00d7' : 'n/a'],
+      ['Build-up on resonance' + bare, say('buildup')],
+      ...(own ? [['From the coatings alone', 'finesse ' + SAY.finesse(c.finesse) + ', line ' + fmtHz(c.linewidth) + ', ' + SAY.kept(c.rho0 * c.rho0) + ' kept a round trip' + (c.buildup !== null ? ', build-up ' + SAY.buildup(c.buildup) : '')]] : []),
       ['Stability', c.stability.x === c.stability.y && Math.abs(c.stability.hx - c.stability.hy) < 1e-9 ? c.stability.x + ', m = ' + (+c.stability.hx.toFixed(4))
         : c.stability.turned ? c.stability.x + ' along one axis (m = ' + (+c.stability.hx.toFixed(4)) + '), ' + c.stability.y + ' along the other (m = ' + (+c.stability.hy.toFixed(4)) + '); its axes turned out of the plane'
         : c.stability.x + ' in the plane, ' + c.stability.y + ' out of it'],
@@ -159,20 +180,22 @@ function cavityCard(c) {
     const s2 = JSON.stringify(rows);
     if (s2 !== sig) { sig = s2; dl.replaceChildren(h('dl', null, ...rows.flatMap(([a, b]) => [h('dt', null, a), h('dd', null, b)]))); }
     drawCavityScan(cv, c, pseudo);
-    // its own modes, from the round trip: once per solve
+    // (the modes of the bench as it was are not this cavity's: gone until its own are worked out)
+    if (!P && modesFor) { modesFor = null; modesBox.replaceChildren(); }
     if (P && modesFor !== P) {
       modesFor = P;
-      const ms = cavModes(cavCold(cavSolved.get(c.id), c.gained).res, c.fsr, 6);
       modesBox.replaceChildren(h('h4', null, 'Modes of the cavity' + bare));
       if (!ms.length) modesBox.append(h('p', { class: 'note' }, 'None settled yet.'));
       for (const md of ms) {
         const th = h('canvas');
         modesBox.append(h('div', { class: 'rt-mode' }, th, h('div', null,
           h('div', null, md.loss >= 0 ? 'Loses ' + (100 * md.loss).toPrecision(4) + '% a round trip' : 'Gains ' + (-100 * md.loss).toPrecision(4) + '% a round trip, so it lases'),
-          h('div', null, md.offset === 0 ? 'The strongest line' : (md.offset > 0 ? '+' : '\u2212') + fmtHz(Math.abs(md.offset)) + ' from it'),
-          h('div', { class: 'note' }, 'Takes ' + (100 * md.share).toPrecision(3) + '% of the light let in'))));
+          h('div', null, md === ms[0] ? 'The strongest line' : (md.offset > 0 ? '+' : '\u2212') + fmtHz(Math.abs(md.offset)) + ' from it'),
+          h('div', { class: 'note' }, 'Overlaps ' + (100 * md.share).toPrecision(3) + '% of the light let in'))));
         drawModeThumb(th, md.field);
       }
+      // (lossy modes are not square to one another: each share is its own overlap, not a part of one whole)
+      if (ms.reduce((a, md) => a + md.share, 0) > 1.0005) modesBox.append(h('p', { class: 'note' }, 'With losses at the edges the modes overlap one another, so these can add to more than 100%.'));
     }
     note.textContent = 'Found from the light\u2019s own path: the run of surfaces that repeats. Its mode is the Gaussian its round trip reproduces, in the bench plane and out of it; the field inside is the sum of every round trip, solved at once, so the screens outside see what a real cavity sends them (the reflected light cancelling on resonance, the transmitted light built up). The plot is the circulating power against the laser\u2019s frequency over one free spectral range: the tall peaks are its fundamental mode, the small ones the higher modes a mismatched or misaligned input also excites. Scroll on it to zoom in on a line. The modes are the cavity\u2019s own, found from its round trip as Fox and Li found them: each with its loss per round trip (mirrors, and whatever its edges cut away) and its frequency from the strongest line, for those the input excites.';
   };
@@ -188,7 +211,7 @@ function drawModeThumb(cv, F) {
   let I = null, half = 1;
   if (F.ax) {
     const st = popStats2(F); half = 2.5 * Math.max(st.wx, st.wy) || F.N / 2 * F.ax.d;
-    I = (x, y) => { const a = interp2(F, x, y); let v = a[0] * a[0] + a[1] * a[1]; if (F.re2) { const b = interp2(F, x, y, F.re2, F.im2); v += b[0] * b[0] + b[1] * b[1]; } return v; };
+    I = (x, y) => { const a = fieldNear(F, x, y); let v = a[0] * a[0] + a[1] * a[1]; if (F.re2) { const b = fieldNear(F, x, y, F.re2, F.im2); v += b[0] * b[0] + b[1] * b[1]; } return v; };
   } else {
     const r = popRadii(qdht(F.re.length), F.R), st = popStats(F); half = 2.5 * st.w || F.R;
     I = (x, y) => { const q = Math.hypot(x, y); if (q >= r[r.length - 1]) return 0; let lo = 0, hi = r.length - 1; if (q <= r[0]) return F.re[0] ** 2 + F.im[0] ** 2; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (r[m] <= q) lo = m; else hi = m; } const t = (q - r[lo]) / (r[hi] - r[lo]), re = F.re[lo] + (F.re[hi] - F.re[lo]) * t, im = F.im[lo] + (F.im[hi] - F.im[lo]) * t; return re * re + im * im; };
@@ -252,6 +275,9 @@ function drawCavityScan(cv, c, pseudo) {
 export let benchTab = 'bench';
 // the Bench panel's list: the bench whose parts it shows, and the bench on show when it was chosen
 let listTab = null, listShown = null;
+// the cavity whose tab was up when a change to the bench undid it: its tab comes back with it
+let cavLost = '';
+const cavIds = cavs => cavs.map(c => c.id).join('\n');
 export function setBenchTab(v) { return (benchTab = v); }
 /* the Bench panel's list, by kind: free-space parts, the fibre network, circuits, chips, objects brought in, drawings */
 const LIST_KINDS = [['free', 'Free space'], ['fibre', 'Fibre'], ['elec', 'Circuits'], ['pic', 'Photonic'], ['stl', 'Objects'], ['draw', 'Drawings']];
@@ -264,12 +290,23 @@ export function renderOverview() {
   panel.append(title);
   // a bench with a cavity gets a Cavity tab, boxed in orange so it is plain there is one
   const cavs = project.elements.length ? findCavities() : [];
-  if (!cavs.length) benchTab = 'bench';
+  if (cavLost && benchTab === 'bench' && cavs.some(c => c.id === cavLost)) benchTab = 'cavity';
+  if (cavs.length) cavLost = '';
+  else benchTab = 'bench';
+  // a cavity made or undone by a change to the bench, with the panel out: the tab and the cards follow it (not while
+  // something in the panel is being typed in or dragged, nor is another panel drawn again while it is: renderPanelsRound)
+  const ids = cavIds(cavs), at = panel; let asked = false;
+  bindSync(title, () => {
+    if (asked || cavIds(project.elements.length ? findCavities() : []) === ids) return;
+    const a = document.activeElement; if (a && a.tagName === 'INPUT' && a.type !== 'checkbox' && at.contains(a)) return;
+    asked = true; if (benchTab === 'cavity' && cavs.length) cavLost = cavs[0].id;
+    queueMicrotask(() => { if (title.isConnected) renderPanelsRound(); });
+  });
   if (cavs.length) {
     const tabs = h('div', { class: 'rt-tabs' });
     for (const [key, label] of [['bench', 'Bench'], ['cavity', cavs.length > 1 ? 'Cavities (' + cavs.length + ')' : 'Cavity']])
       tabs.append(h('button', { class: 'rt-tab' + (key === 'cavity' ? ' cav' : '') + (benchTab === key ? ' on' : ''), type: 'button',
-        onclick: () => { benchTab = key; renderPanel(); } }, label));
+        onclick: () => { benchTab = key; cavLost = ''; renderPanel(); } }, label));
     panel.append(tabs);
     if (benchTab === 'cavity') { for (const c of cavs) panel.append(cavityCard(c)); return; }
   }
@@ -433,7 +470,9 @@ export function showAccCustom() {
     h('h3', null, 'What each reading samples'),
     h('div', { class: 'rt-rows' }, ...ACC_ROWS.slice(1).map(fsel)),
     h('p', { class: 'note', style: 'margin-top:0.6rem' }, 'A part\u2019s rays or grid points set by hand in its panel, and a power floor typed in Bench settings, stay as set. Higher is slower: the field grid and the 3D field most of all.'),
-    h('div', { class: 'rt-actions rt-actions-even', style: 'margin-top:0.6rem' }, from('draft'), from('normal'), from('fine'))]);
+    h('div', { class: 'rt-actions rt-actions-even', style: 'margin-top:0.6rem' }, from('draft'), from('normal'), from('fine')),
+    // (what the change set going, said here too, the bench's own bar being under this window: ui/sweeps.js updateActivity)
+    h('p', { class: 'rt-accbusy', id: 'accBusy', role: 'status' })]);
 }
 /* the bench's accuracy set, as one Undo step: the parts' counts that followed it and the power floor with it */
 export function applyAccuracy(level) {
@@ -490,7 +529,7 @@ export function showUsingBench() {
     h('li', null, 'The tabs at the bottom left of the bench are benches of their own: + adds one, double-click a tab to rename it. A link plane and its partner on another tab carry light between them.'),
     h('li', null, 'Drag across empty bench to select a boxful; Shift- or Ctrl-click to add to the selection. Right-click for copy, paste, rotate, lock and more.'),
     h('li', null, 'Drag with the middle button, or hold Space and drag, to pan (one finger on a touch screen). Scroll or pinch to zoom; below 50 \u00b5m across, a beam shown as its diffracted field is drawn pixel by pixel, standing waves and all.'),
-    h('li', null, 'On a screen\u2019s plots, scroll to zoom about the cursor (Shift: across only, Alt: up and down only), drag to pan and double-click to see the whole plot again; the buttons under each plot zoom one axis at a time. Curves that rise from zero stretch up from their baseline.'),
+    h('li', null, 'On the plots in a panel, Ctrl+scroll or pinch to zoom about the cursor (Shift: across only, Alt: up and down only), drag to pan and double-click to see the whole plot again; the buttons under each plot zoom one axis at a time. Curves that rise from zero stretch up from their baseline.'),
     h('li', null, 'The tab on the bench\u2019s left edge brings out the Bench panel (the parts list and the count of rays; snapping and the light\u2019s ticks are in Settings \u203a Bench settings\u2026); a part\u2019s panel opens on the right. The pin in a panel\u2019s title keeps it open: what you select next opens beside it, so a screen\u2019s plots stay in view while you change other things. Click a pinned panel\u2019s title to select its element.'),
     h('li', null, h('kbd', null, '\u2190\u2191\u2192\u2193'), ' nudge, ', h('kbd', null, 'Del'), ' delete, ', h('kbd', null, 'Ctrl'), ' ', h('kbd', null, 'D'), ' duplicate, ', h('kbd', null, 'Ctrl'), ' ', h('kbd', null, 'Z'), ' undo.')),
     h('p', { style: 'margin-top:0.75rem' }, 'Your work is kept in this browser automatically. To move a bench to another browser or share it, use Save .jekray and open the file there.')]);

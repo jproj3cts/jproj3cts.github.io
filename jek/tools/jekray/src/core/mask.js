@@ -546,7 +546,9 @@ export function stopMargin(el) {
         const i = clamp(Math.round((u - c0) / pitch), 0, n - 1);
         for (const j of [i - 1, i, i + 1]) if (j >= 0 && j < n) best = Math.max(best, a - Math.abs(u - (c0 + j * pitch)));
       } else for (const c of cs) best = Math.max(best, a - Math.abs(u - c));
-      return Math.max(Math.min(best, h > 0 ? h - Math.abs(v) : Infinity), plate(u, v));
+      if (h > 0) best = Math.min(best, h - Math.abs(v));
+      // (|u| + |v| is no less than the distance: where that is short of the plate's edge by more, the root is not wanted)
+      return Math.abs(u) + Math.abs(v) - b <= best ? best : Math.max(best, plate(u, v));
     };
   }
   return (u, v) => Math.max(a - Math.hypot(u - o, v), plate(u, v));

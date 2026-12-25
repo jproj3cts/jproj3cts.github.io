@@ -5,7 +5,7 @@ import { typingIn } from './actions.js';
 import { PALETTE_NAMES, addPart, palette, palettesOn, partGroups, partTile, partsOf, recentParts } from './experimental.js';
 import { setPalette, setRailPopup } from './rail.js';
 import { packHits, packTile, packsBody } from '../io/packs.js';
-import { partWords } from './part-uses.js';
+import { partCalled, partWords } from './part-uses.js';
 
 /* ---------- the picker ---------- */
 export const picker = h('div', { class: 'rt-picker', id: 'picker', role: 'dialog', 'aria-label': 'Add a part', hidden: '' });
@@ -41,8 +41,10 @@ export function fillPicker(q) {
     if (t) {
       // every palette's parts whose name has each word typed
       const words = t.split(/\s+/), named = p => words.every(w => (p.short + ' ' + p.long + ' ' + PALETTE_NAMES[p.pal]).toLowerCase().includes(w));
-      // by name first, then by what a part is for (“focus”, “split”, “measure power”)
-      const all = palettesOn().flatMap(pal => partsOf(pal)), hits = [...all.filter(named), ...all.filter(p => !named(p) && words.every(w => partWords(p, PALETTE_NAMES[p.pal]).includes(w)))];
+      // by name first (on the palette on show, one called just that, or that at the bench, before the rest: “laser”), then by what a part is
+      // for (“focus”, “split”, “measure power”)
+      const all = palettesOn().flatMap(pal => partsOf(pal)), first = all.filter(p => p.pal === palette && (partCalled(p.key, t) || p.short.toLowerCase() === t)), rest = all.filter(p => !first.includes(p));
+      const hits = [...first, ...rest.filter(named), ...rest.filter(p => !named(p) && words.every(w => partWords(p, PALETTE_NAMES[p.pal]).includes(w)))];
       const ph = packHits(words);
       if (ph.length) body.append(h('h4', null, 'From packs'), h('div', { class: 'rt-pgrid' }, ...ph.map(({ pk, i }) => packTile(pk, i, e => { if (!e.shiftKey) pickerShown(false); }))), ...(hits.length ? [h('h4', null, 'Parts')] : []));
       if (hits.length) body.append(h('div', { class: 'rt-pgrid' }, ...hits.map(p => partTile(p, add, true))));
@@ -60,7 +62,6 @@ export function fillPicker(q) {
   search.addEventListener('input', show);
   search.addEventListener('keydown', e => {
     if (e.key === 'Enter') { const b = body.querySelector('[data-add]'); if (b) add(b.dataset.add, e); }
-    if (e.key === 'Escape') { pickerShown(false); if (addBtn.isConnected) addBtn.focus(); }
     e.stopPropagation();
   });
   const tabs = h('div', { class: 'rt-ptabs', role: 'tablist' }, ...palettesOn().map(pal => {
@@ -95,7 +96,11 @@ export function wirePicker() {
   document.addEventListener('keydown', e => {
     if (EMBED || e.ctrlKey || e.metaKey || e.altKey || typingIn(e.target) || document.querySelector('dialog[open]')) return;
     if (e.key === 'a' || e.key === 'A' || e.key === '/') { e.preventDefault(); pickerShown(true); }
-    else if (e.key === 'Escape' && !picker.hidden) pickerShown(false);
   });
+  // (Escape shuts it, and only it, wherever in it the keyboard is; the menu on one of its parts, open over it, goes first)
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape' || picker.hidden || document.querySelector('dialog[open], #ctxMenu:not([hidden])')) return;
+    e.preventDefault(); e.stopPropagation(); pickerShown(false); if (addBtn.isConnected) addBtn.focus();
+  }, true);
 
 }

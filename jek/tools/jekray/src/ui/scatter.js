@@ -5,7 +5,7 @@ import { rangeWords } from '../../../shared/core/glass-cat.js';
 import { METAL_NAMES } from '../../../shared/core/metals.js';
 import { particleOf } from '../core/traps.js';
 import { deg } from '../core/maths.js';
-import { V, project } from '../state/project.js';
+import { V, project, selectedId } from '../state/project.js';
 import { getEl } from '../state/elements.js';
 import { modDelta } from '../engines/mods.js';
 import { cavExperimental } from '../engines/scatter-cavity.js';
@@ -14,15 +14,15 @@ import {
   scatterRun, setScatMode, trapKeep, trapKeyOf, trapKept
 } from '../engines/scatter.js';
 import { popRun } from '../engines/beam-tree.js';
-import { lastTrace, lastTraceMs, offerTrace } from '../engines/trace.js';
-import { trapReport } from '../engines/screen-stats.js';
+import { lastTrace, offerTrace } from '../engines/trace.js';
+import { lightMs, trapReport } from '../engines/screen-stats.js';
 import { DPR, H, W, benchLight, ctx, getCss, glowA, glowOp, inkA, lightLayer, requestRender, sx, sy } from './render.js';
 import { SCAT_SCALES, scatDbOf, scatFieldLevel, scatPlaneAt, scatReach } from '../engines/scatter-field.js';
-import { bindSync, helpLine, panel, param, selectField, syncPanel, vs } from './panel.js';
+import { bindSync, helpLine, panel, param, pins, selectField, syncPanel, vs } from './panel.js';
 import { h } from '../../../shared/ui/dom.js';
 import { axisFont, drawAxes, magma, plotArea, plotCsv, plotSaveRow, scatRamp } from './plots.js';
-import { WORKERS_OK, fwProject, midDrag, newAppWorker } from '../page/workers.js';
-import { TRACE_SHARE_MS, traceAhead } from './sweeps.js';
+import { WORKERS_OK, figIds, fwProject, midDrag, newAppWorker } from '../page/workers.js';
+import { TRACE_SHARE_MS, leftText, poolClock, traceAhead } from './sweeps.js';
 import { stepKeyOf, stepStore } from '../engines/sweep-store.js';
 import { changed } from './actions.js';
 import { checkpoint } from './tabs.js';
@@ -135,7 +135,7 @@ export function drawScatField() {
 /* The worker: this app again, asked for kind 'scatter' (worker/main.js), which sends its
    progress as it goes and the answer at the end. One run at a time; a run whose bench has
    moved on is let finish if it is nearly instant and stopped otherwise; Stop ends the worker. */
-const SCW = { w: null, failed: false, job: null, queue: [], stopped: new Map(), seq: 0, timer: null, ahead: null, done: 0, letFinish: () => false };
+const SCW = { w: null, failed: false, job: null, queue: [], stopped: new Map(), seq: 0, timer: null, ahead: null, done: 0, letFinish: () => false, inSweep: () => false };
 export const scatWork = SCW;
 function scatWorker() {
   if (SCW.w) return SCW.w;
@@ -202,7 +202,7 @@ function scatPump() {
     // (one asked for live: still wanted only if the bench still asks for it)
     if (!w || (!q.proj && (!scatterPrep(el) || scatterPrep(el).key !== q.key))) { if (q.resolve) q.resolve(null); syncPanel(); scatPump(); return; }
     SCW.job = Object.assign(q, { id: ++SCW.seq, t0: performance.now(), prog: null });
-    w.postMessage({ id: SCW.job.id, kind: q.kind, args: { id: q.elId, sets: q.sets || null, trap: false, trace: !!q.trace, cavx: cavExperimental() }, proj: q.proj || fwProject(), mods: modDelta(w) });
+    w.postMessage({ id: SCW.job.id, kind: q.kind, args: { id: q.elId, sets: q.sets || null, trap: false, trace: !!q.trace, figs: figIds(), cavx: cavExperimental() }, proj: q.proj || fwProject(), mods: modDelta(w) });
     syncPanel();
   }, SCW.queue[0].proj ? 0 : 120);
 }
@@ -210,7 +210,7 @@ function scatPump() {
    is replaced, and one running for a state the bench has left is dropped */
 function scatWant(el, key, kind) {
   SCW.queue = SCW.queue.filter(q => q.proj || q.elId !== el.id || q.kind !== kind);
-  const live = { kind, elId: el.id, key, trace: kind === 'scatter' && lastTraceMs > TRACE_SHARE_MS };
+  const live = { kind, elId: el.id, key, trace: kind === 'scatter' && lightMs() > TRACE_SHARE_MS };
   // (live work goes before a sweep's steps solved ahead)
   const at = SCW.queue.findIndex(q => q.proj);
   if (at < 0) SCW.queue.push(live); else SCW.queue.splice(at, 0, live);
@@ -222,9 +222,9 @@ function scatWant(el, key, kind) {
 }
 /* A sweep's step solved ahead: the bench as it is (proj) with the step's values set (sets: [id, path, value]); resolves
    with { key, S }, or null when it was dropped */
-export function scatterAhead(elId, proj, sets, trace) {
+export function scatterAhead(elId, proj, sets, trace, kind = 'scatter') {
   if (TEST_MODE || SCW.failed || !WORKERS_OK || !scatWorker()) return null;
-  return new Promise((resolve, reject) => { SCW.queue.push({ kind: 'scatter', elId, key: null, proj, sets, trace, gen: stepStore.gen, resolve, reject }); scatPump(); });
+  return new Promise((resolve, reject) => { SCW.queue.push({ kind, elId, key: null, proj, sets, trace, gen: stepStore.gen, resolve, reject }); scatPump(); });
 }
 /* a study's step (core/study.js): the bench as it is now, solved on the worker and kept by its key, ahead of what the
    page asks for (it is waited for) */
@@ -239,13 +239,14 @@ export function scatterAsk(el) {
    Its progress is SCW.ahead, which the activity bar reads. On the page alone (no workers, the tests) the steps are
    solved where the field's own render does them (particlesAheadNow). */
 export async function particlesAhead(list, n, valueAt, live, wanted) {
+  SCW.sweep = { list, n, valueAt, live, wanted, traps: new Map() };
   const parts = project.elements.filter(e => e.type === 'particle' && e.scatLight !== false && scatterPrep(e));
   if (!parts.length || TEST_MODE || SCW.failed || !WORKERS_OK || !scatWorker()) return;
   scatterAheadStop();
-  const run = SCW.ahead = { i: 0, n, done: 0, of: n * parts.length, t0: performance.now(), names: parts.map(e => e.name) };
+  const run = SCW.ahead = { i: 0, n, done: 0, of: n * parts.length, t0: performance.now(), names: parts.map(e => e.name), clock: poolClock(1) };
   // (on a bench slow to trace, each step's trace comes back with its answer, the last particle's of the step, so that the
   // page need not trace the step when it plays: TRACE_SHARE_MS in ui/sweeps.js)
-  const proj = fwProject(), slow = lastTraceMs > TRACE_SHARE_MS;
+  const proj = fwProject(), slow = lightMs() > TRACE_SHARE_MS;
   try {
     // (a step the render does not keep is put by, not solved and not counted in what is left, and looked at again after
     // the rest: the render may take it up after all, once it knows what each step takes: ui/sweeps.js stepDone)
@@ -260,7 +261,7 @@ export async function particlesAhead(list, n, valueAt, live, wanted) {
       if (wanted && !wanted(i)) { put.push(i); run.of -= parts.length; continue; }
       for (const [k, el] of parts.entries()) {
         if (SCW.ahead !== run || !live()) { if (SCW.ahead === run) SCW.ahead = null; return; }
-        run.i = i;
+        run.i = i; run.clock.step(0);
         await scatterAhead(el.id, proj, list.map(([e, p]) => [e.id, p, valueAt(e, p, i)]), slow && k === parts.length - 1);
         if (SCW.ahead !== run) return;
         run.done++;
@@ -271,6 +272,47 @@ export async function particlesAhead(list, n, valueAt, live, wanted) {
   if (SCW.ahead === run) SCW.ahead = null;
   // (every step's answer in: the scattered light, held meanwhile, is added to the playing sweep now)
   requestRender(); syncPanel();
+}
+/* The trap of a Particle part whose Trap tab is read while sweeps play, solved for every step of the sweep once the
+   scattering is, as particlesAhead does it: its figures come when all are in, where a trap asked for at each step came
+   and went with it. Left (another tab, a pause) part way, it goes on from there when it is read again. */
+async function trapsAhead(el, W, run) {
+  const on = () => SCW.sweep === W && W.live() && SCW.inSweep() && vs(el).screenTab === 'trap' && (el.id === selectedId || pins.includes(el.id)) && getEl(el.id) === el;
+  run.going = true;
+  const proj = fwProject();
+  try {
+    while (on() && (scatAheadOn() || run.i < W.n)) {
+      if (scatAheadOn()) { await new Promise(r => setTimeout(r, 100)); continue; }
+      const i = run.i;
+      if (!W.wanted || W.wanted(i)) { run.solving = true; if (!await scatterAhead(el.id, proj, W.list.map(([e, p]) => [e.id, p, W.valueAt(e, p, i)]), false, 'trap')) break; }
+      run.i++;
+    }
+  } catch (err) { /* the worker failed: worked out on the page */ }
+  run.going = run.solving = false;
+  syncPanel();
+}
+/* a particle's trap while sweeps play, or their steps are worked out before they play, as
+   particleTrapLater gives it */
+const TRAP_SWEEP = 'Being worked out for every step of the sweep: shown once all of them are';
+function trapInSweep(el) {
+  const J = scatterPrep(el), W = SCW.sweep;
+  if (!J) return { T: null, busy: false, none: true };
+  // (sweeps at unlike rates come to no set of steps: a trap at each would never be the one on show)
+  if (!W) return { T: null, busy: false, says: 'The trap is worked out when the sweep is paused.' };
+  if (scatAheadOn() && SCW.ahead.names.includes(el.name)) { trapRun(el, W); return { T: null, busy: true, says: TRAP_SWEEP }; }
+  const c = scatFind(el.id, J.key, true), S = c && c.S, own = S && S.error ? { error: S.error === 'no beam' ? 'no focused beam' : S.error } : S && S.trapRaw;
+  if (own) return { T: own.error ? { error: own.error } : trapReport(el, own), busy: false };
+  if (trapRun(el, W).i < W.n) return { T: null, busy: true, says: TRAP_SWEEP };
+  const T = trapKept.get(trapKeyOf(J.key));
+  // (a step the sweep does not keep has none: asked for as it goes by, it would be dropped at the next)
+  return T ? { T: T.error ? { error: T.error } : trapReport(el, T), busy: false } : { T: null, busy: false, says: 'This step\u2019s trap is worked out when the sweep is paused.' };
+}
+function trapRun(el, W) {
+  let r = W.traps.get(el.id);
+  if (!r) W.traps.set(el.id, r = { i: 0, going: false, solving: false });
+  // (a particle put where the trap holds it has its trap in its scattering's answers, unless its light is not sent: none are solved)
+  if (!r.going && r.i < W.n && (el.scatAt !== 'trap' || el.scatLight === false)) trapsAhead(el, W, r);
+  return r;
 }
 /* the same on the page, for one step as the bench now stands (the render on the page sets each step's values) */
 export function particlesAheadNow(i, n) {
@@ -296,6 +338,8 @@ export function scatActivity() {
     const part = J && J.proj ? frac(J.prog) : 0;
     return { text: 'Scattering' + (A.names.length === 1 ? ' by ' + A.names[0] : '') + ' for the sweep: step ' + (Math.min(A.n, A.i + 1)) + ' of ' + A.n + (J && J.proj && J.prog ? ', ' + stage(J.prog) : '') + (scatWork.letFinish() ? '; added once every step is solved' : ''), frac: (A.done + part) / A.of };
   }
+  const TR = SCW.sweep && [...SCW.sweep.traps].find(([, r]) => r.solving);
+  if (TR && getEl(TR[0])) return { text: 'The trap that holds ' + getEl(TR[0]).name + ' for the sweep: step ' + (TR[1].i + 1) + ' of ' + SCW.sweep.n, frac: TR[1].i / SCW.sweep.n };
   if (J && now - J.t0 > 250) {
     const el = getEl(J.elId), who = el ? el.name : 'the particle';
     if (J.kind === 'trap') return { text: 'Finding the trap that holds ' + who, frac: null };
@@ -303,11 +347,38 @@ export function scatActivity() {
   }
   return null;
 }
+/* the same with the time left, once a step has told how long they take */
+export function scatSaid() {
+  const s = scatActivity(), A = s && scatAheadEta(), left = A && A.done >= 1 ? leftText(A.left) : '';
+  return s && left ? Object.assign({}, s, { text: s.text + ' (' + left + ')' }) : s;
+}
+/* The same for a particle's Trap tab, which waits for its scattering too (ui/panels.js): a line and a bar, up while the
+   trap is worked out and none is on show. Past its first few seconds, how long it has been at it: a trap's solve has no
+   steps to count */
+export function trapProgress() {
+  const line = h('span'), fill = h('i'), bar = h('div', { class: 'rt-pbar rt-busy', role: 'progressbar', 'aria-label': 'Trap progress', style: 'flex:1;min-width:4rem' }, fill);
+  const box = h('div', { class: 'rt-traprun', style: 'display:flex;align-items:center;flex-wrap:wrap;gap:0.6rem;margin-top:0.6rem;font-size:0.8125rem;color:var(--jek-ink-soft)' }, line, bar);
+  let since = null, tick = null;
+  const show = busy => {
+    clearTimeout(tick);
+    box.style.display = busy ? 'flex' : 'none';
+    if (!busy) { since = null; return; }
+    since ??= performance.now();
+    const A = scatSaid(), frac = A ? A.frac : null, s = Math.floor((performance.now() - since) / 1000);
+    const text = (A ? A.text : 'Finding the trap') + (frac === null && s >= 3 ? ', ' + s + ' s so far' : '');
+    if (line.textContent !== text) line.textContent = text;
+    bar.classList.toggle('rt-indet', frac === null);
+    fill.style.width = frac === null ? '' : (100 * Math.max(0, Math.min(1, frac))).toFixed(1) + '%';
+    tick = setTimeout(() => { if (box.isConnected) show(true); }, 500);
+  };
+  show(false);
+  return { box, show };
+}
 /* the steps solved ahead on the worker, for a sweep's estimate (ui/sweeps.js): seconds so far, steps done and in all; null when none are */
 /* whether a sweep's steps are being solved ahead on the worker (not the page's own, the tests'): its scattered light is
    held meanwhile (ui/sweeps.js scatLayerHeld) */
 export const scatAheadOn = () => !!(SCW.ahead && !SCW.ahead.page);
-export function scatAheadEta() { const A = SCW.ahead; return A && !A.page ? { dt: (performance.now() - A.t0) / 1000, done: A.done, of: A.of } : null; }
+export function scatAheadEta() { const A = SCW.ahead; return A && !A.page ? { dt: (performance.now() - A.t0) / 1000, done: A.done, of: A.of, left: A.clock ? A.clock.left(A.of - A.done - 1) || 0 : 0 } : null; }
 /* every step solved ahead dropped (the sweep stopped or rendered again) */
 export function scatterAheadStop() {
   for (const q of SCW.queue) if (q.proj && q.resolve) q.resolve(null);
@@ -393,6 +464,7 @@ const FLAG_TEXT = {
   mieNotSphere: 'Mie is for a sphere: shown for the sphere of this particle’s volume, not its shape.',
   mieShape: 'Mie is for spheres: the dipole array is used for this shape, so its scattering follows the shape and how it is turned.',
   medium: 'The medium set here is not the bench’s where the light is: the focus is the bench’s, the wavelength in the medium the one set.',
+  unsampled: 'The light at the particle is not to be relied on: it is too far from the focus, or too wide, for the samples of a lens or an opening of this shape.',
   varies: 'The beam changes across the particle but is taken as one plane wave (it is too gently focused for the vector focus model, above NA 0.3): rough for this size.',
   skipped: 'A beam through here was left out: no field could be taken for it.',
   notrap: 'No stable trap was found, so the particle is where the beam meets the screen.',
@@ -480,6 +552,7 @@ function caughtRows(el) {
 }
 /* A Particle part's trap, from its scattering run (which solves the trap where it is): { T, busy } as the Trap tab takes them */
 export function particleTrapLater(el) {
+  if (!TEST_MODE && !SCW.failed && WORKERS_OK && SCW.inSweep()) return trapInSweep(el);
   const A = scatterLater(el), S = A.S;
   if (S && S.error) return { T: { error: S.error === 'no beam' ? 'no focused beam' : S.error }, busy: !!A.busy, none: !!A.none };
   const P = trapLater(el);
@@ -558,13 +631,13 @@ function drawPolar(cv, el, S, which) {
 }
 /* the pattern over every direction: the angle from the beam across, the angle round it up */
 function drawScatMap(cv, el, S) {
-  const dpr = window.devicePixelRatio || 1, w = cv.clientWidth || 280, hgt = Math.min(260, Math.round(w * 0.8)), c = cv.getContext('2d');
-  cv.style.height = hgt + 'px'; cv.width = Math.round(w * dpr); cv.height = Math.round(hgt * dpr);
-  c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, hgt);
+  const dpr = window.devicePixelRatio || 1, w = cv.clientWidth || 280, hgt = Math.min(260, Math.round(w * 0.8)), key = 30, c = cv.getContext('2d');       // (key: its colours' scale, under it)
+  cv.style.height = hgt + key + 'px'; cv.width = Math.round(w * dpr); cv.height = Math.round((hgt + key) * dpr);
+  c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, hgt + key);
   cv._csv = null;
   if (!S || !S.map) return;
   const M = S.map, dB = scatDbOf(el.scatScale), log = dB > 0;
-  const sxA = { kind: 'plain', title: 'angle from the beam (°)' }, syA = { kind: 'plain', title: S.dir && Math.abs(S.dir[2]) > 1e-9 ? 'round the beam (°): 0 across it level, 90 up from it' : 'round the beam (°): 0 across in the plane, 90 up' };
+  const sxA = { kind: 'plain', title: 'angle from the beam (°)' }, syA = { kind: 'plain', title: S.dir && Math.abs(S.dir[2]) > 1e-9 ? 'round the beam (°): 0 level, 90 up from it' : 'round the beam (°): 0 in the plane, 90 up' };
   const A = plotArea(c, w, hgt, [0, 360], syA);
   let mx = 0; for (const v of M.I) if (v > mx) mx = v;
   if (!(mx > 0)) return;
@@ -584,6 +657,11 @@ function drawScatMap(cv, el, S) {
   const off = document.createElement('canvas'); off.width = W2; off.height = H2; off.getContext('2d').putImageData(img, 0, 0);
   c.imageSmoothingEnabled = true; c.drawImage(off, A.l, A.t, A.w, A.h);
   drawAxes(c, A, [0, 180], [0, 360], sxA, syA, { noGrid: true });
+  // what its colours stand for: a bar of them from the floor to the brightest direction
+  for (let i = 0; i < A.w; i++) { c.fillStyle = 'rgb(' + magma(i / Math.max(1, A.w - 1)).map(Math.round).join() + ')'; c.fillRect(A.l + i, hgt + 6, 1.5, 7); }
+  c.font = axisFont(); c.fillStyle = getCss('--jek-ink-soft'); c.textBaseline = 'alphabetic';
+  c.textAlign = 'left'; c.fillText(log ? '\u2212' + dB + ' dB' : '0', A.l, hgt + 25);
+  c.textAlign = 'right'; c.fillText((log ? '0 dB, ' : '') + scatSig(mx, 3) + ' W/sr', A.l + A.w, hgt + 25);
   plotCsv(cv, el.name + ' scattering map', ['angle from the beam (deg)', 'angle round the beam (deg)', 'intensity (W/sr)'],
     () => { const out = []; for (let i = nT - 1; i >= 0; i--) for (let j = 0; j < nP; j++) out.push([th[i], M.phi[j], M.I[i * nP + j]]); return out; });
 }

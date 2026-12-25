@@ -50,3 +50,12 @@ test('a scan reads nothing where the lens cannot be, and says why', async () => 
   }
   assert.equal(L.gaps[0], 3.6, 'put back');
 });
+
+test('powers said in one sentence share a unit, and the rounding left at a dark step is 0', () => {
+  // (light through crossed polarisers: 1.3666e-26 nW was said beside 1000 µW)
+  assert.deepEqual(O.metricTexts('mw', [1.3666e-32, 0.9999999999]), ['0 mW', '1 mW']);
+  assert.deepEqual(O.metricTexts('mw', [0.0003, 0.5]), ['0.3 \u00b5W', '500 \u00b5W']);
+  assert.deepEqual(O.metricTexts('mw', [null, 0.002]), ['n/a', '2 \u00b5W']);
+  assert.deepEqual(O.metricTexts('psca', [2e-9, 40]), ['2e-09 nW', '40 nW'].map(t => t.replace('e-09', 'e-9')));
+  assert.equal(O.metricText('mw', 0.9999999999), '1 mW');
+});

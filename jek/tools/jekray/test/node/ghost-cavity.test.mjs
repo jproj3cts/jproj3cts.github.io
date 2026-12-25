@@ -44,9 +44,10 @@ test('a bare prism is not a cavity, the light going round inside it a ghost', ()
 test('a cavity the field run never comes to says why', () => {
   const mirror = (id, x, angle, R) => ({ id, type: 'mirror', name: id, x, y: 0, angle, bench: 'b1', diameter: 25, R: 0, coat: { mode: 'band', R, lo: 380, hi: 780 }, thickness: 3, sweeps: {} });
   const b = bench({ mode: 'bare', R: 4 }); b.minPower = 0.001;
-  // (a prism in eight colours, more beams than a run of 2D fields follows, taken before a laser on two mirrors)
-  b.elements = [{ ...spectrum, id: 's2', gauss: true, w0: 0.3, x: -30, y: -200, lines: [], popN: 64, popModel: '2d' }, { ...mirror('A', 0, 180, 60), y: -200 }, { ...mirror('B', 50, 180, 60), y: -200 },
-    { ...spectrum, popN: 64, popModel: '2d' }, prism];
+  // (a prism in eight colours, more beams than a source's 2D field follows; a hundredth of the light picked off before it, to
+  // two mirrors: among its weakest branches. Another laser's beams would not count against it, SP-179)
+  b.elements = [{ ...spectrum, gauss: true, w0: 0.3, popN: 64, popModel: '2d' }, { id: 'c', type: 'cube', name: 'Pick-off', x: -20, y: 4, angle: 0, bench: 'b1', size: 6, reflect: 1, material: { glass: 'N-BK7' }, sweeps: {} },
+    ...[1, -1].flatMap(q => [{ ...mirror('A' + q, 0, 90, 60), x: -20, y: 4 + 40 * q }, { ...mirror('B' + q, 0, 90, 60), x: -20, y: 4 + 90 * q }]), prism];
   loadProject(b); TRACE.setLastTraceKey(null); TRACE.traceScene();
   const found = findCavities();
   assert.ok(found.length > 0);

@@ -134,4 +134,8 @@ export const PART_USES = {
   'pic:pd': USE_DETECT,
 };
 // the words a part is found by: its names, its palette and what it is for
+/* what a part is called at the bench where its own name is another: typed, it finds that part first (three letters or more,
+   as "la" may be a lamp) */
+const PART_CALLED = { source: 'laser' };
+export const partCalled = (key, q) => q.length > 2 && (PART_CALLED[key] || '').startsWith(q.toLowerCase());
 export const partWords = (p, palName) => (p.short + ' ' + p.long + ' ' + (palName || '') + ' ' + (PART_USES[p.key] || '')).toLowerCase();

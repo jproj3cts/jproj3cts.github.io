@@ -54,7 +54,7 @@ $$
 \sigma^2_{\mathrm{ASE}\text{-}\mathrm{ASE}} = \mathcal R^2 B_n \sum_j \frac{P_j^2}{B_j},
 $$
 
-with $$P_s$$ the signal's power, $$S(\lambda_s)$$ the broadband light's power per hertz at the signal's wavelength, and $$P_j$$ the power in each slice of it, $$B_j$$ wide in frequency. The panel gives the noise in volts (or amps, for a bare photodiode), which part of it is largest, and the electrical signal-to-noise ratio of the DC signal.
+with $$P_s$$ the signal's power, $$S(\lambda_s)$$ the broadband light's power per hertz at the signal's wavelength, and $$P_j$$ the power in each slice of it, $$B_j$$ wide in frequency. The panel gives the noise in volts (or amps, for a bare photodiode), which part of it is largest, and the electrical signal-to-noise ratio of the DC signal (none with the output at its limit).
 
 ### Balanced detection
 

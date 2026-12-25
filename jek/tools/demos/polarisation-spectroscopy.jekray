@@ -4,9 +4,9 @@
   "name": "Polarisation spectroscopy",
   "saved": "2026-09-27T19:37:28.711Z",
   "view": {
-    "cx": 20,
-    "cy": 25,
-    "scale": 4
+    "cx": 205,
+    "cy": 0,
+    "scale": 1.15
   },
   "snap": 1,
   "maxBounces": 30,
@@ -19,9 +19,9 @@
       "id": "b1",
       "name": "Bench 1",
       "view": {
-        "cx": 20,
-        "cy": 25,
-        "scale": 4
+        "cx": 205,
+        "cy": 0,
+        "scale": 1.15
       }
     }
   ],
@@ -74,7 +74,8 @@
           "max": 780.2443,
           "freq": 0.25,
           "phase": 0,
-          "wave": "triangle"
+          "wave": "triangle",
+          "steps": 60
         }
       }
     },
@@ -342,13 +343,71 @@
       "abN": 7,
       "abRays": 61,
       "sweeps": {}
+    },
+    {
+      "id": "diff",
+      "type": "elec",
+      "kind": "sum",
+      "name": "A − B",
+      "x": 150,
+      "y": -35,
+      "angle": 0,
+      "bench": "b1",
+      "ga": 1,
+      "gb": -1
+    },
+    {
+      "id": "scope",
+      "type": "elec",
+      "kind": "scope",
+      "name": "Scope, A − B",
+      "x": 345,
+      "y": 0,
+      "angle": 0,
+      "bench": "b1",
+      "mode": "roll",
+      "span": 4
     }
   ],
-  "fibres": [],
+  "fibres": [
+    {
+      "a": [
+        "pdA",
+        0
+      ],
+      "b": [
+        "diff",
+        0
+      ],
+      "wire": true
+    },
+    {
+      "a": [
+        "pdB",
+        0
+      ],
+      "b": [
+        "diff",
+        1
+      ],
+      "wire": true
+    },
+    {
+      "a": [
+        "diff",
+        2
+      ],
+      "b": [
+        "scope",
+        0
+      ],
+      "wire": true
+    }
+  ],
   "measures": [],
-  "notes": "Polarisation spectroscopy (Wieman and Hänsch 1976) on the rubidium D2 line, with no field. A strong pump, made circular by a quarter-wave plate, meets a weak linearly polarised probe head on in the cell. Atoms the pump talks to (one velocity class, as in saturated absorption) are saturated more for one hand of circular light than the other, so there the cell becomes birefringent and dichroic for the probe: its polarisation turns a little, only at the sub-Doppler resonances. A polarising cube at 45° to the probe (after a half-wave plate at 22.5°) splits it evenly onto two diodes; their difference is a narrow dispersive signal with no Doppler background, ready for a lock. Press Play on the laser’s sweep. Take the quarter-wave plate out (drag it away) and the signal goes. The model saturates each transition alone, with no optical pumping between levels: the positions and shapes are right, the sizes only roughly.",
+  "notes": "Polarisation spectroscopy (Wieman and Hänsch 1976) on the rubidium D2 line, with no field. A strong pump, made circular by a quarter-wave plate, meets a weak linearly polarised probe head on in the cell. Atoms the pump talks to (one velocity class, as in saturated absorption) are saturated more for one hand of circular light than the other, so there the cell becomes birefringent and dichroic for the probe: its polarisation turns a little, only at the sub-Doppler resonances. A polarising cube at 45° to the probe (after a half-wave plate at 22.5°) splits it evenly onto two diodes; their difference is a narrow dispersive signal with no Doppler background, ready for a lock. A summing junction with a gain of −1 on Diode B takes that difference, and the scope, in Roll, draws it as the laser is tuned. Press Play on the laser’s sweep. Take the quarter-wave plate out (drag it away) and the signal goes. The model saturates each transition alone, with no optical pumping between levels: the positions and shapes are right, the sizes only roughly.",
   "ui": {
-    "sel": "cell",
+    "sel": "scope",
     "pins": [],
     "views": {
       "cell": {}

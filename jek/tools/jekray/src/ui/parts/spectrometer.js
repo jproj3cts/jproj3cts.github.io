@@ -66,6 +66,8 @@ function specSpectrumSection(el) {
     const r = [['Resolution', (+R.R.toPrecision(3)) + ' nm'], ['Dispersion on the array', (+specDispersion(el).toPrecision(3)) + ' nm/\u00b5m']];
     if (!(R.face > 0)) r.push(['Light', facePending(el) ? 'The diffracted field, being worked out\u2026' : 'None reaches its face']);
     else {
+      const from = r.length, late = facePending(el);
+      if (late) r.push(['Its light', 'the diffracted field, being worked out\u2026']);
       r.push(['Through the entrance', specFmtMw(R.mw)]);
       if (R.share !== null) r.push(['Share of what reaches its face', (100 * R.share).toFixed(R.share < 0.1 ? 2 : 1) + '%']);
       if (R.peak !== null) {
@@ -76,9 +78,11 @@ function specSpectrumSection(el) {
         r.push(['Signal-to-noise at the peak', R.snr === null ? 'none while saturated' : String(+R.snr.toPrecision(3))]);
       } else if (R.mw > 0) r.push(['Peak', 'Outside its range, ' + el.wmin + ' to ' + el.wmax + ' nm']);
       if (R.lines.length > 1) r.push(['Lines through the entrance', R.lines.length + ': ' + R.lines.slice(0, 6).map(L => specFmtNm(L.nm)).join(', ') + (R.lines.length > 6 ? '\u2026' : '')]);
+      // (the figures still those of the field as it last was: faint)
+      if (late) for (const q of r.slice(from + 1)) q[2] = true;
     }
     const s2 = JSON.stringify(r);
-    if (s2 !== sig) { sig = s2; rows.replaceChildren(h('dl', null, ...r.flatMap(([a, b]) => [h('dt', null, a), h('dd', null, b)]))); }
+    if (s2 !== sig) { sig = s2; rows.replaceChildren(h('dl', null, ...r.flatMap(([a, b, old]) => [h('dt', null, a), h('dd', old ? { class: 'rt-late' } : null, b)]))); }
     draw();
   });
 }

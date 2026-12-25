@@ -6,7 +6,7 @@ import { wavelengthColour } from '../core/colour.js';
 import { deg } from '../core/maths.js';
 import { getEl } from '../state/elements.js';
 import { maskOf } from '../core/geometry.js';
-import { lastTrace, vdot3 } from './trace.js';
+import { cosmeticMark, lastTrace, traceIsBench, traceStoreOn, traceBeingMade, vdot3 } from './trace.js';
 import { popInside, popLeg, popRadii, popSurface, qdht } from './field.js';
 import { beamAxes, popScreen } from './phase-screen.js';
 import { fft, fieldComps, popLeg2, popSurface2 } from './field2d.js';
@@ -24,7 +24,9 @@ import { mirrorRT } from '../core/mirror-coat.js';
    Gaussian mode, spectrum and losses. */
 const CAV_TOL_ANGLE = 0.01;          // rad: incoming directions this close count as the same event
 export let cavCache = null;
-export function setCavCache(v) { return (cavCache = v); }
+export function setCavCache(v) { if (lastTrace) cavKept.delete(lastTrace); return (cavCache = v); }
+// (and by the trace, for a sweep's step that comes round again: traceIsBench, engines/trace.js)
+const cavKept = new WeakMap();
 const surfIds = new WeakMap(); let surfNext = 1;
 const surfId = s => {
   // an element and where along it: the same across reloads, so a cavity keeps its name and settings
@@ -414,6 +416,8 @@ export function cavLoops(beams) {
 }
 export function findCavities() {
   if (cavCache && cavCache.trace === lastTrace) return cavCache.list;
+  const had = lastTrace && cavKept.get(lastTrace);
+  if (had && had.mark === cosmeticMark()) { cavCache = had; return had.list; }
   const beams = (lastTrace && lastTrace.beams) || [];
   const best = new Map();
   for (const L of cavLoops(beams)) { const had = best.get(L.canon); if (!had || L.reps > had.reps) best.set(L.canon, L); }
@@ -427,6 +431,7 @@ export function findCavities() {
     list.push(c);
   }
   cavCache = { trace: lastTrace, list };
+  if (lastTrace && traceStoreOn() && (traceBeingMade() || traceIsBench())) cavKept.set(lastTrace, Object.assign(cavCache, { mark: cosmeticMark() }));
   return list;
 }
 function cavAnalyse(path, s, p, beams) {
@@ -919,29 +924,39 @@ function hessEig(H0, m) {
   }
   return eig;
 }
-/* An eigenvector of H for eigenvalue lam, by inverse iteration */
+/* An eigenvector of H for eigenvalue lam, by inverse iteration. H has one diagonal under its main one and nothing below
+   that, so each step of the elimination has one row to pivot with and to clear: m^2 of work, where a full matrix takes m^3
+   (a mirror of a cavity held the page a fifth of a second as it was picked: cavModes asks for a vector a mode) */
 function hessVec(H0, m, lam) {
-  const M = []; for (let i = 0; i < m; i++) { M.push([]); for (let j = 0; j < m; j++) M[i].push(H0[i] && H0[i][j] ? [H0[i][j][0], H0[i][j][1]] : [0, 0]); M[i][i] = cx.sub(M[i][i], cx.add(lam, [1e-10 * (1 + cx.abs(lam)), 0])); }
-  // LU with partial pivoting, then a few solves
-  const P = [...Array(m).keys()];
+  const M = new Float64Array(2 * m * m), at = (i, j) => 2 * (i * m + j);
+  for (let i = 0; i < m; i++) for (let j = Math.max(0, i - 1); j < m; j++) if (H0[i] && H0[i][j]) { M[at(i, j)] = H0[i][j][0]; M[at(i, j) + 1] = H0[i][j][1]; }
+  const e = 1e-10 * (1 + cx.abs(lam)); for (let i = 0; i < m; i++) { M[at(i, i)] -= lam[0] + e; M[at(i, i) + 1] -= lam[1]; }
+  // LU with partial pivoting (swap: the row under came up; F: what of it each row was cleared by), then a few solves
+  const swap = new Uint8Array(m), F = new Float64Array(2 * m);
   for (let k = 0; k < m; k++) {
-    let p = k; for (let i = k + 1; i < m; i++) if (cx.abs(M[i][k]) > cx.abs(M[p][k])) p = i;
-    [M[k], M[p]] = [M[p], M[k]]; [P[k], P[p]] = [P[p], P[k]];
-    if (cx.abs(M[k][k]) === 0) M[k][k] = [1e-300, 0];
-    for (let i = k + 1; i < m; i++) { const f = cx.div(M[i][k], M[k][k]); M[i][k] = f; for (let j = k + 1; j < m; j++) M[i][j] = cx.sub(M[i][j], cx.mul(f, M[k][j])); }
+    const a = at(k, k), c = a + 2 * m;
+    if (k + 1 < m && Math.hypot(M[c], M[c + 1]) > Math.hypot(M[a], M[a + 1])) { swap[k] = 1; for (let q = 0; q < 2 * (m - k); q++) { const t = M[a + q]; M[a + q] = M[c + q]; M[c + q] = t; } }
+    if (M[a] === 0 && M[a + 1] === 0) M[a] = 1e-300;
+    if (k + 1 === m) break;
+    const [fr, fi] = cx.div([M[c], M[c + 1]], [M[a], M[a + 1]]); F[2 * k] = fr; F[2 * k + 1] = fi;
+    for (let q = 2; q < 2 * (m - k); q += 2) { const r = M[a + q], i = M[a + q + 1]; M[c + q] -= fr * r - fi * i; M[c + q + 1] -= fr * i + fi * r; }
   }
-  let y = new Array(m).fill(null).map(() => [1, 0]);
+  const y = new Float64Array(2 * m); for (let i = 0; i < m; i++) y[2 * i] = 1;
   for (let it = 0; it < 3; it++) {
-    const b = P.map(i => y[i]);
-    for (let i = 0; i < m; i++) for (let j = 0; j < i; j++) b[i] = cx.sub(b[i], cx.mul(M[i][j], b[j]));
-    for (let i = m - 1; i >= 0; i--) { for (let j = i + 1; j < m; j++) b[i] = cx.sub(b[i], cx.mul(M[i][j], b[j])); b[i] = cx.div(b[i], M[i][i]); }
-    const nrm = Math.sqrt(b.reduce((a, c) => a + c[0] * c[0] + c[1] * c[1], 0)) || 1;
-    y = b.map(c => [c[0] / nrm, c[1] / nrm]);
+    for (let k = 0; k + 1 < m; k++) {
+      const p = 2 * k; if (swap[k]) for (let q = p; q < p + 2; q++) { const t = y[q]; y[q] = y[q + 2]; y[q + 2] = t; }
+      y[p + 2] -= F[p] * y[p] - F[p + 1] * y[p + 1]; y[p + 3] -= F[p] * y[p + 1] + F[p + 1] * y[p];
+    }
+    for (let i = m - 1; i >= 0; i--) {
+      let r = y[2 * i], s = y[2 * i + 1]; for (let j = i + 1; j < m; j++) { const q = at(i, j); r -= M[q] * y[2 * j] - M[q + 1] * y[2 * j + 1]; s -= M[q] * y[2 * j + 1] + M[q + 1] * y[2 * j]; }
+      [y[2 * i], y[2 * i + 1]] = cx.div([r, s], [M[at(i, i)], M[at(i, i) + 1]]);
+    }
+    let n = 0; for (const v of y) n += v * v; n = Math.sqrt(n) || 1; for (let q = 0; q < 2 * m; q++) y[q] /= n;
   }
-  return y;
+  return Array.from({ length: m }, (_, i) => [y[2 * i], y[2 * i + 1]]);
 }
 /* The cavity's leading modes from a solved steady state: round-trip factor, loss, frequency
-   from the strongest (as the scan counts it), share of the input, and field */
+   from the first (up in the laser's frequency, as the scan's plot counts it), share of the input, and field */
 export function cavModes(res, fsr, count) {
   if (!res || !res.m) return [];
   const { H, m, Q, beta } = res;
@@ -962,8 +977,28 @@ export function cavModes(res, fsr, count) {
     const nF = cavDot(F, F, w)[0], ov = cavDot(F, Q[0], w);
     out.push({ lam, abs: cx.abs(lam), loss: 1 - cx.abs(lam) ** 2, arg: Math.atan2(lam[1], lam[0]), field: F, share: (ov[0] ** 2 + ov[1] ** 2) / (nF || 1) });
   }
-  if (out.length) { const a0 = out[0].arg; for (const md of out) { let f = -(md.arg - a0) / (2 * Math.PI); f -= Math.round(f); md.offset = f * fsr; } }
+  if (out.length) { const a0 = out[0].arg; for (const md of out) { let f = (md.arg - a0) / (2 * Math.PI); f -= Math.round(f); md.offset = f * fsr; } }
   return out;
+}
+
+/* A cavity's finesse, line width, power kept a round trip and build-up by its solved mode: the one whose line stands
+   tallest in the scan (its share of the light let in, built up by its own round trips), which loses what the mirrors' edges
+   cut from it and what it spills past them as well as what the coatings take. S: its solve, without its gain (cavCold).
+   null until it is solved, and where the mode loses what the coatings do, to a fiftieth, as near as a solve tells them
+   apart: then the figures from the coatings (findCavities) are the cavity's */
+const MAINS = new WeakMap();
+export function cavByMode(c, S) {
+  const res = S && S.res;
+  if (!res || c.rho0 === null) return null;
+  if (!MAINS.has(res)) {
+    let top = null;
+    for (const m of cavModes(res, c.fsr, 12)) { const tall = m.share / Math.max(1e-300, (1 - m.abs) ** 2); if (m.abs < 1 && (!top || tall > top.tall)) top = { abs: m.abs, loss: m.loss, tall }; }
+    MAINS.set(res, top);
+  }
+  const m = MAINS.get(res);
+  if (!m || m.loss <= 1.02 * (1 - c.rho0 ** 2) + 1e-5) return null;
+  const finesse = Math.PI * Math.sqrt(m.abs) / (1 - m.abs);
+  return { finesse, linewidth: c.fsr / finesse, kept: m.abs ** 2, buildup: c.Tin !== null ? c.Tin / (1 - m.abs) ** 2 : null };
 }
 
 /* A cavity with gain in its loop, as a laser. The round trip's passive loss is what the
@@ -1213,6 +1248,7 @@ export function gaussFromFan(el) {
   const wsrc = el.width / 2 / fm;
   const half = el.divergence * deg / 2;
   if (wsrc <= 0) {                       // a point source: the divergence alone fixes the waist
+    if (half === 0) return;              // (with none yet, nothing does: the waist it had is kept)
     const th = Math.max(1e-9, Math.abs(Math.tan(half)));
     el.w0 = fm * lam / (Math.PI * th);
     el.z0 = 0;
@@ -1223,4 +1259,20 @@ export function gaussFromFan(el) {
   const den = invR * invR + invI * invI;
   el.w0 = Math.sqrt(Math.max(1e-12, lam * (-invI / den) / Math.PI));
   el.z0 = -(invR / den);
+}
+/* A laser whose ray fan and waist are not of one beam, as a file may have them (they are kept in step only as one of them
+   is changed): the fan its waist would have, { width, divergence }; null where the two agree, to 5% of the width and of
+   the beam's own spread. A fan with no width is a point's, and is held against the waist it gives. (A fibre's fan and a
+   horn's are set by their own rules) */
+export function fanApart(el) {
+  if (el.type !== 'source' || !el.gauss || el.lamp || el.fibre || el.mmw) return null;
+  const own = Object.assign({}, el), off = (a, b, s) => Math.abs(a - b) > 0.05 * s;
+  if (!(el.width > 0)) {
+    gaussFromFan(own);
+    if (!off(own.w0, el.w0, el.w0) && !off(own.z0, el.z0, Math.PI * el.w0 * el.w0 / (el.wavelength * 1e-6))) return null;
+    Object.assign(own, el);
+  }
+  fanFromGauss(own);
+  const spread = 2 * m2Of(el) * el.wavelength * 1e-6 / (Math.PI * el.w0) / deg;
+  return off(own.width, el.width, own.width) || off(own.divergence, el.divergence || 0, Math.max(spread, Math.abs(own.divergence))) ? { width: own.width, divergence: own.divergence } : null;
 }

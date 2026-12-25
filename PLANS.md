@@ -21,6 +21,12 @@ How to keep it:
 
 ## Decided, not started
 
+- **What JEKray's second QA campaign left for later** (owner, 24 and 25 Dec 2026; the numbers are the report's, the details in
+  `jek/tools/jekray/test/usersim/SPEED-BUGS.md`). 35: a Scan of the field worked out several steps at once (SP-91). 37:
+  degenerate cavities' old samples. 40: scan curves kept over a reload. 44: flying with the mouse. 46: the speed misses left
+  on a slow laptop, and a laser of hundreds of passes, whose trace still holds the page 3 to 8 s. Full detail always: no
+  fix may thin rays, coarsen the field or simplify 3D to gain speed. Settled as no: 17 (the 2D/3D buttons keep moving with
+  the panel) and 45 (no line from a part down to the table). Never push to, merge into or delete `pre-qa-campaign-2`.
 - **JEKcad, left from its QA campaign** (landed 25 Dec 2026 as 0.13.0; reset point `pre-qa-jekcad`, never push to it): the faults in
   shared code and the known gaps, in `jek/tools/jekcad/test/usersim/REPORT.md`.
 - **Vapour cell: rate equations over every Zeeman sublevel** (owner, 22 Dec 2026; pinned, not needed now). Replaces each
@@ -59,7 +65,7 @@ merge into it or delete it. Next: real users on the same tasks, then perhaps a s
 
 ## Known problems
 
-- An older check, “A scan's plot says when the bench has been changed since…”, fails after certain other groups in one browser run, and did before the campaign's last fixes; it passes alone.
+- A script that puts another bench in place of the one on the page leaves the old bench's name in the box at the top (`adoptBench`, `ui/tabs.js`), until an Undo and Redo.
 - A bench with cubes traces more slowly in Gaussian beams since the light is shared between faces (US-305): split-laser about 14 to 46 ms a trace, whole-experiment 14 to 56 ms. A mask behind another cut takes 25 to 40 ms (`litShare`'s lattice, `engines/beam-cut.js`).
 - An unpolarised pulse's s and p halves are added as fields (`engines/pulse.js`, from reading, not tested): a crystal and then a polariser may show interference that is not there.
 - Hikari J-LASF09's published table has 0.43 and 0.39 in 10 mm at 900 and 1000 nm between neighbours of 0.983 and 0.996, probably a misprint; kept as published.

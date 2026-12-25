@@ -1,6 +1,6 @@
 import { MASK_EDGE_SHARE, maskFootprint, maskJumps } from '../core/mask.js';
 import { popScreen } from './phase-screen.js';
-import { fieldComps, interp2 } from './field2d.js';
+import { fieldComps, interp2, lineBetween } from './field2d.js';
 import { besselJ0, besselJ01, besselZerosJ0 } from '../core/special.js';
 import { fieldWasm } from './field-wasm.js';
 
@@ -356,22 +356,37 @@ export function interpL(F, x, y, RE, IM) {
   }
   return [r / (sx * sy), i / (sx * sy)];
 }
+/* A 2D field at a point for a reader that takes its samples as they are (interp2), but past a slit, whose samples are to be
+   read between (SLIT_SUB in field2d.js): there from eight each way, within three ten-thousandths of the light's */
+export const fieldNear = (F, x, y, RE, IM) => F.ax.sub || F.ay.sub ? interpL(F, x, y, RE, IM) : interp2(F, x, y, RE, IM);
 /* A 2D field between its samples along a row (axis 'x', row j) or a column ('y', column i),
    by the trigonometric interpolation its periodic grid implies; both polarisations. Returns
    offset (in grid steps from the grid's centre) -> intensity. */
+const sampleWeights = (W, N, u) => {
+  for (let n = 0; n < N; n++) {
+    const t = u - n;
+    if (Math.abs(t) < 1e-9) W[n] = 1;
+    else { const s1 = Math.sin(Math.PI * t); W[n] = Math.abs(s1) < 1e-12 ? 0 : s1 / (N * Math.tan(Math.PI * t / N)); }
+  }
+  return W;
+};
+/* the line's samples, a pair a polarisation; a row or a column between two of the grid's (idx not whole) by the same
+   interpolation across them */
+function lineSamples(F, axis, idx) {
+  const N = F.N, whole = Number.isInteger(idx), at = (n, i) => axis === 'x' ? i * N + n : n * N + i, W = whole ? null : sampleWeights(new Float64Array(N), N, idx);
+  return fieldComps(F).map(([kr, ki]) => {
+    const R = F[kr], Im = F[ki], a = new Float64Array(N), b = new Float64Array(N);
+    if (whole) for (let n = 0; n < N; n++) { a[n] = R[at(n, idx)]; b[n] = Im[at(n, idx)]; }
+    else for (let n = 0; n < N; n++) for (let i = 0; i < N; i++) { a[n] += W[i] * R[at(n, i)]; b[n] += W[i] * Im[at(n, i)]; }
+    return [a, b];
+  });
+}
 export function field2LineAt(F, axis, idx) {
-  const N = F.N, comps = fieldComps(F).map(([kr, ki]) => [F[kr], F[ki]]);
-  const at = n => axis === 'x' ? idx * N + n : n * N + idx;
   // (the line itself, gathered once, and each sample's weight worked out once for both polarisations: the sums are
   // the same ones in the same order)
-  const lines = comps.map(([R, Im]) => { const a = new Float64Array(N), b = new Float64Array(N); for (let n = 0; n < N; n++) { a[n] = R[at(n)]; b[n] = Im[at(n)]; } return [a, b]; });
-  const W = new Float64Array(N);
+  const N = F.N, lines = lineSamples(F, axis, idx), W = new Float64Array(N);
   return u => {                                   // u in samples, the grid's index space
-    for (let n = 0; n < N; n++) {
-      const t = u - n;
-      if (Math.abs(t) < 1e-9) W[n] = 1;
-      else { const s1 = Math.sin(Math.PI * t); W[n] = Math.abs(s1) < 1e-12 ? 0 : s1 / (N * Math.tan(Math.PI * t / N)); }
-    }
+    sampleWeights(W, N, u);
     let I = 0;
     for (const [R, Im] of lines) {
       let a = 0, b = 0;
@@ -380,6 +395,33 @@ export function field2LineAt(F, axis, idx) {
     }
     return I;
   };
+}
+/* The same line at sub points a sample, all along it from sample a to b: values at a, a + 1/sub, … A point between
+   samples weighs each sample by how far off it is alone, so one row of weights serves every point at the same
+   fraction of a sample: 3 N² products for four a sample, where the function above works out N sines a point */
+export function field2LineFine(F, axis, idx, sub, a, b) {
+  const N = F.N, out = new Float64Array((b - a + 1) * sub), lines = lineSamples(F, axis, idx);
+  // (many to a sample, sub a power of two: all of them in one transform)
+  if (sub > 16) {
+    for (const [R, Im] of lines) { const [x, y] = lineBetween(R, Im, sub); for (let i = 0; i < out.length; i++) { const o = a * sub + i; if (o < N * sub) out[i] += x[o] * x[o] + y[o] * y[o]; } }
+    return out;
+  }
+  for (let q = 0; q < sub; q++) {
+    // w[N − 1 + i − n]: the weight at i + q/sub of the sample n
+    const w = new Float64Array(2 * N - 1);
+    for (let m = 1 - N; m < N; m++) { const t = m + q / sub; w[N - 1 + m] = q ? Math.sin(Math.PI * t) / (N * Math.tan(Math.PI * t / N)) : m ? 0 : 1; }
+    for (let i = a; i <= b; i++) {
+      let I = 0;
+      for (const [R, Im] of lines) {
+        if (!q) { I += R[i] * R[i] + Im[i] * Im[i]; continue; }
+        let x = 0, y = 0;
+        for (let n = 0, k = N - 1 + i; n < N; n++, k--) { const v = w[k]; x += v * R[n]; y += v * Im[n]; }
+        I += x * x + y * y;
+      }
+      out[(i - a) * sub + q] = I;
+    }
+  }
+  return out;
 }
 /* The half width at half maximum of a peaked curve f about its peak near x0, found by
    bisection on each side within [x0 - span, x0 + span]; the peak refined first. */

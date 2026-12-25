@@ -1,6 +1,7 @@
 import { absorbAt, glassKey, refIndex } from './glass.js';
 import { METAL_NK, metalNK } from '../../../shared/core/metals.js';
 import { ddaVolume } from './dda.js';
+import { mieCoeffs, mieQ } from './mie.js';
 import { AMU, ATOMS, ATOM_ISO, C_SI, HPL, KB } from './cells.js';
 
 /* ---------- Dipole traps ----------
@@ -50,7 +51,8 @@ export function trapAlpha(atom, nm, F) {
      alpha0 = 4 pi eps0 nm^2 a^3 (m^2 - 1) / (m^2 + 2),  alpha = alpha0 / (1 - i k^3 alpha0 / (6 pi eps0 nm^2)),
    k = 2 pi nm / lambda. The force in a field E (V/m, the physicists' convention) is then
    F = Re(alpha sum_j E_j grad E_j*) / 2: its real part the gradient force, its imaginary
-   part the scattering force (radiation pressure, and none in a standing wave's balance). */
+   part the scattering force (radiation pressure, and none in a standing wave's balance). A trap takes
+   the imaginary part from Mie theory (spherePush), which holds for a sphere of any size. */
 export const EPS0 = 8.8541878128e-12;
 export const SPHERE_DENSITY = { Au: 19300, Ag: 10490, Al: 2700, 'Fused silica': 2200, 'Polystyrene': 1050, 'N-BK7': 2510, 'Sapphire': 3980, 'CaF2': 3180, 'Silicon': 2330, 'Germanium': 5323, 'ZnSe': 5270, 'MgF2': 3170 };
 /* A particle's material: a glass of the list, or one of the metals the thin films have (Au, Ag,
@@ -69,6 +71,11 @@ export function particleOf(el) {
   const D = 2 * el.trapR * 1e-9, L = shape === 'sphere' ? D : Math.max(shape === 'capsule' ? D : 0, (el.trapLen || 2 * el.trapR) * 1e-9), V = ddaVolume(shape, D, L);
   return { shape, D, L, V, rEq: shape === 'sphere' ? el.trapR : Math.cbrt(3 * V / (4 * Math.PI)) * 1e9 };
 }
+/* The size, k a, up to which that is a sphere's pull to about a tenth, against Mie theory's in a standing wave, where the intensity
+   varies fastest across it (test/node/trap-small.test.mjs): a glass's to 0.5, where the sphere averages the wave's bright and
+   dark over itself (3 j1(2ka) / 2ka = 0.90), or less where its relative index m brings its first resonance (m k a = pi) near;
+   a metal’s to 0.15, as currents round it, which a dipole of its electric field leaves out, grow sooner */
+export const smallKa = (mat, m) => (METAL_NK[mat] ? 0.15 : Math.min(0.5, 1.7 / m));
 export function sphereAlpha(glass, radiusNm, nm, nMed) {
   const [np, kap] = particleIndex(glass, nm), a = radiusNm * 1e-9, k = 2 * Math.PI * nMed / (nm * 1e-9);
   if (kap > 0) {
@@ -85,9 +92,21 @@ export function sphereAlpha(glass, radiusNm, nm, nMed) {
   const g = k ** 3 * a0 / (6 * Math.PI * EPS0 * nMed * nMed);                     // alpha = a0 / (1 - i g)
   return { re: a0 / (1 + g * g), im: a0 * g / (1 + g * g), a0, np, m, cm, sigma: k ** 4 * (a0 / (EPS0 * nMed * nMed)) ** 2 / (6 * Math.PI), ka: k * a };
 }
+/* What the same sphere takes out of a plane wave, by Mie theory at any size (core/mie.js): Csca scattered, Cpr = Cext - g Csca
+   the share of the light's momentum it takes (m^2), g the mean cosine of the angle it scatters by; and im, the imaginary
+   part of the polarisability that gives a dipole that push, F = im k |E|^2 / 2. A small sphere's im is sphereAlpha's own */
+export function spherePush(glass, radiusNm, nm, nMed) {
+  const [np, kap] = particleIndex(glass, nm), a = radiusNm * 1e-9, k = 2 * Math.PI * nMed / (nm * 1e-9);
+  const Q = mieQ(mieCoeffs(k * a, np / nMed, kap / nMed)), A = Math.PI * a * a, Cpr = (Q.Qext - Q.g * Q.Qsca) * A;
+  return { Csca: Q.Qsca * A, Cpr, g: Q.g, im: EPS0 * nMed * nMed * Cpr / k };
+}
 /* Air's index at a pressure (mbar) and temperature (K): n - 1 = 2.74e-4 at 1013.25 mbar and
    15 C in the near infrared, in proportion to the density */
 export const airIndex = (mbar, T) => 1 + 2.74e-4 * (mbar / 1013.25) * (288.15 / T);
+/* a particle's mass (kg): its density (kg/m^3) times the volume of the sphere it is, or has the volume of (radius in nm) */
+export const sphereMass = (rho, radiusNm) => rho * 4 / 3 * Math.PI * (radiusNm * 1e-9) ** 3;
+/* how fast a mass swings on a stiffness k (N/m), Hz: null where nothing pulls it back */
+export const swingHz = (k, mass) => (k > 0 ? Math.sqrt(k / mass) / (2 * Math.PI) : null);
 /* A sphere's damping by the medium, the rate G in x'' + G x' + W^2 x = 0 (1/s): in air, Gieseler
    et al.'s interpolation (PRL 109, 103603, 2012) from the viscous (Stokes) limit to the free-
    molecular one, through the Knudsen number; in water, Stokes */

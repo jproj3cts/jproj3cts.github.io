@@ -1,5 +1,5 @@
 import { PAGE_QUERY } from '../core/constants.js';
-import { history, project, selectOne, selectedId } from '../state/project.js';
+import { project, selectOne, selectedId } from '../state/project.js';
 import { getEl } from '../state/elements.js';
 import { linkKey, slimBench } from '../state/slim.js';
 import { traceScene } from '../engines/trace.js';
@@ -9,7 +9,7 @@ import { V3D } from '../ui/view3d.js';
 import { holdScroll, mainPanel, pinBoxes, pinOk, pins, renderPanel, setPins, viewState, vs } from '../ui/panel.js';
 import { h } from '../../../shared/ui/dom.js';
 import { saveFile, toast } from '../ui/actions.js';
-import { undo } from '../ui/tabs.js';
+import { asideBack, asideDrop, benchAside } from '../ui/tabs.js';
 import { openProjectData } from './open.js';
 import { account, accountsOn, api } from '../../../shared/io/account.js';
 import { shareLinksInto, shareWords, sharesOpen } from '../../../shared/io/share-links.js';
@@ -217,13 +217,14 @@ export async function openShortLink(id) {
   if (other) { location.replace('/jek/tools/' + other + '.html#s=' + encodeURIComponent(id)); return; }
   return openShareHash(r.data);
 }
-/* a link opened: its bench replaces this one (Ctrl+Z brings this one back) */
+/* a link opened: its bench replaces this one, which the bar over it brings back */
 export async function openShareHash(h) {
   try {
     const data = await readShareHash(h);
     const had = project && project.elements.length && !EMBED;
-    openProjectData(data, 'the shared bench');
-    if (had) sharedBar();
+    const mine = had ? benchAside() : null;
+    try { openProjectData(data, 'the shared bench'); } catch (err) { asideDrop(); throw err; }
+    if (mine) sharedBar(mine);
   } catch (err) { toast('Could not open that link: ' + err.message + '.', true); }
 }
 /* ?embed: the bench alone, filling the frame, with a way to open it in the full tool and to
@@ -244,15 +245,15 @@ function playButton(cls = '') {
   return b;
 }
 /* A shared bench opened over the user's own: keep it (and change it as they like), save a copy, or go
-   straight back to their work. Their work is kept under Open \u25be Earlier versions either way. */
-function sharedBar() {
+   straight back to their work. Their work is among the versions kept in this browser either way. */
+function sharedBar(mine) {
   const old = document.getElementById('sharedBar');
   if (old) old.remove();
-  const mark = history.length, bar = h('div', { class: 'rt-sharedbar', id: 'sharedBar', role: 'status' },
+  const shut = () => { bar.remove(); asideDrop(); }, bar = h('div', { class: 'rt-sharedbar', id: 'sharedBar', role: 'status' },
     h('span', null, h('b', null, 'A shared bench.'), ' Change it as you like; your own work is kept.'), playButton('rt-btn'),
-    h('button', { class: 'rt-btn', type: 'button', onclick: () => { bar.remove(); if (history.length >= mark) { while (history.length > mark) undo(); undo(); toast('Back to your work'); } } }, 'Back to my work'),
-    h('button', { class: 'rt-btn', type: 'button', onclick: () => { bar.remove(); saveSharedCopy(); } }, 'Save a copy'),
-    h('button', { class: 'rt-btn primary', type: 'button', onclick: () => bar.remove() }, 'Keep this bench'));
+    h('button', { class: 'rt-btn', type: 'button', onclick: () => { bar.remove(); asideBack(mine); toast('Back to your work'); } }, 'Back to my work'),
+    h('button', { class: 'rt-btn', type: 'button', onclick: () => { shut(); saveSharedCopy(); } }, 'Save a copy'),
+    h('button', { class: 'rt-btn primary', type: 'button', onclick: shut }, 'Keep this bench'));
   document.getElementById('stage').append(bar);
 }
 /* Save a copy: with a plan, a new cloud bench of theirs (their own workspace first, else a team they can save in);

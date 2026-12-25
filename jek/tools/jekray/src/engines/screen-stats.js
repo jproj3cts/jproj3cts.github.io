@@ -1,11 +1,12 @@
 import { refIndex } from '../core/glass.js';
 import { C_SI, HPL, KB } from '../core/cells.js';
-import { EPS0, HBAR, TRAP_ATOMS, gasDamping, particleOf, waterDamping } from '../core/traps.js';
+import { EPS0, HBAR, TRAP_ATOMS, gasDamping, particleOf, sphereMass, swingHz, waterDamping } from '../core/traps.js';
 import { cohGamma, lagOf, splitRoot } from '../core/coherence.js';
 import { beamAt, isHigherMode, m2Env, modeM2 } from '../core/beams-hom.js';
 import { getEl, lightMode } from '../state/elements.js';
-import { gaussScreen } from './fibre-face.js';
-import { lastTrace } from './trace.js';
+import { gaussScreen, readingKept } from './fibre-face.js';
+import { cancels } from '../core/maths.js';
+import { lastTrace, lastTraceMs, loadGen, traceIsBench, traceStoreOn } from './trace.js';
 import { pctOfSources, statsCache } from './pd-cavity.js';
 
 
@@ -21,17 +22,63 @@ export const binCache = new Map();
 export const binKey = el => el.id + '|' + el.binWidth + '|' + (el.binInterp !== false);
 
 export function binnedField(el) {
-  const key = binKey(el);
-  if (binCache.has(key)) return binCache.get(key);
-  const out = binnedFieldRaw(el);
-  binCache.set(key, out);
+  return screenFigKept(binCache, 'B|' + binKey(el), binKey(el), () => binnedFieldRaw(el));
+}
+/* A screen's figures and its light in bins, worked out once for a trace. They are kept for the trace on show (cache, let
+   go when another is taken up) and, while a sweep's traces are kept, with the trace (its figs, by name), so a step played
+   again reads them and works nothing out: only what was read of the bench the trace is of (traceIsBench). The workers
+   that trace for the page send them with the trace (figsFor). figMs: the time they took, which a drag or a sweep
+   weighs with the trace's own (page/workers.js). */
+let figMsOf = { gen: -1, ms: 0 };         // (the last trace's that was read, and the bench it was of: lightMs)
+function screenFigKept(cache, name, key, work) {
+  if (cache.has(key)) return cache.get(key);
+  const T = lastTrace;
+  if (T.figs && T.figs.has(name)) return T.figs.get(name);
+  const t0 = performance.now(), out = work(), ms = performance.now() - t0;
+  if (name[0] === 'S') { T.figMs = (T.figMs || 0) + ms; figMsOf = { gen: loadGen, ms: T.figMs }; }
+  if (traceStoreOn() && traceIsBench()) (T.figs || (T.figs = new Map())).set(name, out);
+  else cache.set(key, out);
   return out;
+}
+/* how long the bench's light takes, traced and read at its screens (ms): what is weighed for whether a worker does it */
+// (a trace not read yet is taken to be as slow to read as the one before it, on the same bench)
+export function lightMs() {
+  if (lastTrace.figMs !== undefined) figMsOf = { gen: loadGen, ms: lastTrace.figMs };
+  return lastTraceMs + (figMsOf.gen === loadGen ? figMsOf.ms : 0);
+}
+/* how much there is to read on a screen or a photodiode: the beams that land on it, each summed over its face (some 5 ms
+   each in a cavity with hundreds of passes); none once its figures are kept */
+const beamsLanding = new WeakMap();
+export function figWork(el) {
+  const B = lastTrace.beams;
+  if (!B || lightMode() === 'rays') return 0;
+  if (el.type === 'detector' ? lightMode() !== 'gauss' || el.mmw || readingKept(el) : statsCache.has(binKey(el)) || lastTrace.figs && lastTrace.figs.has('S|' + binKey(el))) return 0;
+  let by = beamsLanding.get(B);
+  if (!by) { beamsLanding.set(B, by = new Map()); for (const b of B) if (!b.fan) by.set(b.endEl, (by.get(b.endEl) || 0) + 1); }
+  return by.get(el.id) || 0;
+}
+/* a screen's figures from a worker (figsFor there), kept with the trace they are of */
+export function figsKeep(T, figs, ms) {
+  if (!T.figs) T.figs = new Map();
+  for (const [k, v] of figs) T.figs.set(k, v);
+  T.figMs = (T.figMs || 0) + ms;
+}
+/* the figures of the screens asked for (ids), worked out in a worker for the trace it has just made, to go with it */
+export function figsFor(ids) {
+  const T = lastTrace;
+  for (const id of ids || []) {
+    const el = getEl(id);
+    if (!el || el.type !== 'screen') continue;
+    const st = screenStats(el);
+    (T.figs || (T.figs = new Map())).set('S|' + binKey(el), st);
+    if (lightMode() !== 'rays') T.figs.set('B|' + binKey(el), binnedField(el));      // (the same sum: no work of its own)
+  }
 }
 
 function binnedFieldRaw(el) {
   // (in the Gaussian model, from the beams on its face: gaussScreen)
   if (lightMode() !== 'rays') {
-    const g = gaussScreen(el, el.binWidth > 0 ? Math.min(4000, Math.max(1, Math.round((el.length) / el.binWidth))) : 96, lampRays(el), lampBins(el));
+    const g = gaussOf(el);
     if (!g || g.empty) return null;
     return { lo: g.lo, hi: g.hi, width: g.width, n: g.n, interp: true, coh: g.coh, inc: g.inc, max: g.max, incMax: g.incMax, visibility: g.visibility, interference: g.interference, total: g.power };
   }
@@ -61,6 +108,7 @@ function binnedFieldRaw(el) {
     for (let b = 0; b < n; b++) if (inc[b] >= 0.05 * iMax) vMax = Math.max(vMax, Math.min(1, cross[b] / inc[b]));
     if (vMax > 1e-6) vis = vMax;
   }
+  if (cancels(sumC, sumI)) { coh.fill(0); sumC = cMax = 0; }          // (dark by interference: no curve of the sum's rounding)
   return { lo, hi, width, n, interp, coh, inc, max: cMax, incMax: iMax,
     visibility: vis, interference: sumI > 0 ? sumC / sumI : null,
     total: all.reduce((a, t) => a + t.w, 0) };
@@ -138,14 +186,11 @@ export function rayBins(all, lo, width, n, interp) {
 }
 export function screenStats(el) {
   const key = el.type === 'screen' ? binKey(el) : el.id;
-  if (statsCache.has(key)) return statsCache.get(key);
-  const out = screenStatsRaw(el);
-  statsCache.set(key, out);
-  return out;
+  return screenFigKept(statsCache, 'S|' + key, key, () => screenStatsRaw(el));
 }
 
 /* how many rays arrived: an unpolarised source's s and p halves, on the same line at the same path, are one ray */
-function rayCount(hits) {
+export function rayCount(hits) {
   const by = new Map();
   for (const t of hits) {
     const k = t.id + '|' + t.path + '|' + t.y.toPrecision(12) + '|' + t.opl.toPrecision(12);
@@ -173,10 +218,10 @@ function screenStatsRaw(el) {
   if (beam && isHigherMode(chiefSrc)) { const [mx, my] = modeM2(chiefSrc); if (mx !== my) beam.wy = beam.w * Math.sqrt(my / mx); }
   if (lightMode() !== 'rays') return gaussStats(el, beam);
   if (!hits.length) return beam ? { count: 0, power: 0, beam, empty: true } : null;
-  let W0 = 0, m = 0, lo = Infinity, hi = -Infinity;
+  let W0 = 0, m = 0, mv = 0, lo = Infinity, hi = -Infinity;
   let S0 = 0, S1 = 0, S2 = 0, S3 = 0;
   for (const t of hits) {
-    W0 += t.w; m += t.y * t.w;
+    W0 += t.w; m += t.y * t.w; mv += (t.z || 0) * t.w;
     if (t.y < lo) lo = t.y;
     if (t.y > hi) hi = t.y;
     const Is = t.sr * t.sr + t.si * t.si, Ip = t.pr * t.pr + t.pi * t.pi;
@@ -188,7 +233,8 @@ function screenStatsRaw(el) {
   let v2 = 0;
   for (const t of hits) v2 += t.w * (t.y - m) * (t.y - m);
 
-  // optical path: use the largest group of one wavelength, first crossing per ray
+  // optical path, in the largest group of one wavelength: its mean over every arrival, by power (both arms of an
+  // interferometer, as gaussStats has it); its spread, the wavefront's, over each ray's first arrival
   const byNm = new Map();
   for (const t of hits) { if (!byNm.has(t.nm)) byNm.set(t.nm, []); byNm.get(t.nm).push(t); }
   let set = [], nm = 0;
@@ -197,12 +243,12 @@ function screenStatsRaw(el) {
   for (const t of set) if (!firstOf.has(t.id) || t.opl < firstOf.get(t.id).opl) firstOf.set(t.id, t);
   const front = [...firstOf.values()];
   let pw = 0, pmean = 0;
-  const paths = front.map(t => {
-    const L = t.opl + t.n * (m - t.y) * t.dly;    // to a reference point at the centroid
-    pw += t.w; pmean += L * t.w;
-    return { L, w: t.w };
-  });
+  const pathOf = t => t.opl + t.n * (m - t.y) * t.dly;    // to a reference point at the centroid
+  const paths = front.map(t => { const L = pathOf(t); pw += t.w; pmean += L * t.w; return { L, w: t.w }; });
   pmean /= pw;
+  let aw = 0, oplMean = 0;
+  for (const t of set) { aw += t.w; oplMean += pathOf(t) * t.w; }
+  oplMean /= aw;
   let plo = Infinity, phi = -Infinity, pv2 = 0;
   for (const q of paths) { if (q.L < plo) plo = q.L; if (q.L > phi) phi = q.L; pv2 += q.w * (q.L - pmean) * (q.L - pmean); }
 
@@ -249,11 +295,11 @@ function screenStatsRaw(el) {
     beam,
     perNm,
     // of the light the sources that reach this screen send out, not every source on the bench
-    powerPct: pctOfSources(W0, new Set(hits.map(t => t.sid))),
-    centroid: m,
+    powerPct: pctOfSources(W0, new Set(hits.map(t => t.sid))), srcs: [...new Set(hits.map(t => t.sid))],
+    centroid: m, centroidV: mv / W0,        // (centroidV: up the screen, mm from its centre)
     rms: Math.sqrt(v2 / W0),
     full: hi - lo,
-    nm, oplMean: pmean,
+    nm, oplMean,
     wfPV: front.length > 1 ? phi - plo : null,
     wfRMS: front.length > 1 ? Math.sqrt(pv2 / pw) : null,
     roundTrip: trips.length ? trips[trips.length >> 1] : null,
@@ -268,7 +314,7 @@ function screenStatsRaw(el) {
    the plot of each ray's power */
 export function lampRays(el) {
   const sc = lastTrace.raySc || {};
-  return ((lastTrace.screens && lastTrace.screens[el.id]) || []).filter(t => !t.chief).map(t => ({ y: t.y, w: t.w * (sc[t.sid] || sc[t.id.split(':')[0]] || 0), sr: t.sr, si: t.si, pr: t.pr, pi: t.pi, nm: t.nm, sid: t.sid || t.id.split(':')[0], dly: t.dly, opl: t.opl }));
+  return ((lastTrace.screens && lastTrace.screens[el.id]) || []).filter(t => !t.chief).map(t => ({ y: t.y, z: t.z, w: t.w * (sc[t.sid] || sc[t.id.split(':')[0]] || 0), sr: t.sr, si: t.si, pr: t.pr, pi: t.pi, nm: t.nm, sid: t.sid || t.id.split(':')[0], dly: t.dly, opl: t.opl }));
 }
 /* those rays binned as the Rays model bins them, each source's apart (separate launches add as powers), in mW */
 const lampBins = el => (lo, width, n) => {
@@ -290,9 +336,18 @@ const raysMw = id => ((lastTrace.emittedBy || {})[id] || 0) * ((lastTrace.raySc 
 /* what an arrival's source sends in all, mW: its power, shared among every line it has whether or not that line gets here
    (b.lmw is one line's); a copy split from a laser has its own share as its power. A tip's or a harmonic's is one line */
 const sentMw = a => a.src.virtual ? a.b.lmw : Math.max(0, a.src.power || 0);
+/* the beams on a screen summed (gaussScreen): its figures and its light in bins are both read from the one sum, the last kept */
+let gaussLast = { T: null };
+function gaussOf(el) {
+  const k = binKey(el);
+  if (gaussLast.T === lastTrace && gaussLast.k === k && traceIsBench()) return gaussLast.g;
+  const g = gaussScreen(el, el.binWidth > 0 ? Math.min(4000, Math.max(1, Math.round(el.length / el.binWidth))) : 96, lampRays(el), lampBins(el));
+  gaussLast = traceIsBench() ? { T: lastTrace, k, g } : { T: null };
+  return g;
+}
 function gaussStats(el, beam) {
-  const LR = lampRays(el), g = gaussScreen(el, el.binWidth > 0 ? Math.min(4000, Math.max(1, Math.round(el.length / el.binWidth))) : 96, LR, lampBins(el));
-  if (!g || g.empty || !(g.power > 0)) return beam ? { count: 0, power: 0, beam, empty: true, model: 'gauss' } : null;
+  const LR = lampRays(el), g = gaussOf(el);
+  if (!g || g.empty || !(g.power > 0 || g.dark)) return beam ? { count: 0, power: 0, beam, empty: true, model: 'gauss' } : null;
   const A = g.arr;
   let dX = 0, dY = 0, tilt = 0, pw = 0, pm = 0;
   const wOf = a => a.J.reduce((s, v) => s + v * v, 0) * a.b.lmw;
@@ -315,7 +370,7 @@ function gaussStats(el, beam) {
   trips.sort((x, y) => x - y);
   const profile = { lo: g.lo, hi: g.hi, binC: g.coh, binI: g.inc, nb: g.n, max: g.max }, nLR = LR.length ? rayCount(((lastTrace.screens || {})[el.id] || []).filter(t => !t.chief)) : 0;
   return {
-    model: 'gauss',
+    model: 'gauss', ...(g.dark ? { dark: true, incMw: g.incPower } : {}),       // (dark: beams arrive, and cancel; incMw, what they would give added as powers)
     count: new Set(A.map(a => a.b)).size + nLR,
     beams: new Set(A.map(a => a.b)).size, rays: nLR,
     power: g.power, mw: g.power,
@@ -328,19 +383,23 @@ function gaussStats(el, beam) {
     perNm: g.perNm,
     // (of what the sources whose beams reach it send out, mW against mW)
     powerPct: (() => { const by = new Map(A.map(a => [a.src.id, sentMw(a)])); for (const t of LR) if (!by.has(t.sid)) by.set(t.sid, raysMw(t.sid)); const E = [...by.values()].reduce((x, y) => x + y, 0); return E > 0 ? 100 * g.power / E : 0; })(),
-    centroid: g.centroid,
+    srcs: [...new Set([...A.map(a => a.src.id), ...LR.map(t => t.sid)])],
+    centroid: g.centroid, centroidV: g.centroidV,
     rms: g.rms,
-    full: A.length ? 4 * g.rms : g.hi - g.lo,      // (see widthName)
+    full: g.dark ? null : A.length ? 4 * g.rms : g.hi - g.lo,      // (see widthName)
     nm: nmMain, oplMean: pw > 0 ? pm / pw : null,
     wfPV: null, wfRMS: null,
     roundTrip: trips.length ? trips[trips.length >> 1] : null,
     mixed: g.perNm.length > 1,
   };
 }
-/* What a trap solution means for its particle: intensity, depth, frequencies, scattering */
+/* What a trap solution means for its particle: intensity, depth, frequencies, scattering. A particle's density and, but in
+   air, its temperature change none of its light: a solution is kept whatever they are (engines/scatter.js), and its mass
+   and frequencies are the part's as it is now */
 export function trapReport(el, T) {
   if (!T || T.error) return T || null;
   // the light it is in: where the trap holds it, and with no trap where it is (the search's end is not a place it sits)
+  if (!T.isAtom && el.trapRho > 0) { const mass = sphereMass(el.trapRho, particleOf(el).rEq); if (mass !== T.mass) { const f = (T.k || []).map(k => swingHz(k, mass)); T = Object.assign({}, T, { mass }, T.k ? { fx: f[0], fy: f[1], fz: f[2] } : null); } }
   const E2 = T.trap || !(T.E2at >= 0) ? T.E2 : T.E2at, I = 0.5 * T.nMed * EPS0 * C_SI * E2;     // W/m^2
   const out = { I, dx: T.x, dy: T.y, dz: T.z, fx: T.fx, fy: T.fy, fz: T.fz, k: T.k, U: T.U, depthK: -T.U / KB, depthHz: -T.U / HPL,
     trap: T.trap, tilted: !!T.tilted, converged: T.converged, nMed: T.nMed, nBench: T.nBench, beams: T.beams, launches: T.launches, lasers: T.lasers, skipped: T.skipped, mass: T.mass, away: T.away };
@@ -354,8 +413,11 @@ export function trapReport(el, T) {
   } else {
     const S = T.sphere;
     out.kT = -T.U / (KB * el.trapT);
-    out.Psc = S.sigma * I;                                                // W scattered
-    out.Fscat = T.nMed * S.sigma * I / C_SI;                              // N, one beam's worth
+    // by Mie theory, as the Scattering tab has them (core/traps.js spherePush): W scattered, and N, one beam's worth
+    out.Psc = S.mie.Csca * I;
+    out.Fscat = T.nMed * S.mie.Cpr * I / C_SI;
+    // how far the particle is from the trap (mm)
+    if (T.here) out.apart = Math.hypot(T.x - T.here[0], T.y - T.here[1], T.z - T.here[2]);
     out.np = S.np; out.kap = S.kap || 0; out.m = S.m; out.ka = S.ka;
     const rEq = particleOf(el).rEq;
     // damping by the medium, and each direction's quality factor

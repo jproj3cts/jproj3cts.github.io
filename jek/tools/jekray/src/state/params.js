@@ -26,8 +26,18 @@ export function getPath(el, path) {
   if (path === 'outer' && isHoused(el)) return rotatorOD(el);          // (as it stands: round an aperture set wider than it was)
   let o = el;
   for (const k of path.split('.')) { if (o === null || o === undefined) return undefined; o = o[k]; }
-  return o;
+  return o === undefined ? absentIs(el, path) : o;
 }
+/* Settings a part keeps only once they are given, by the parts that have them: what each is while it is not kept. A number
+   is what it counts as (a source with no Angular size is a point: 0); null, that it has none (a mirror passes what it does
+   not reflect). Read as such, a sweep of one has a place to stand at and to go back to; as nothing at all it read NaN,
+   would not play, and was lost with the file */
+const ABSENT = { angularSize: [0, 'source'], height: [0, 'mirror'], hole: [0, 'mirror'], transmit: [null, 'mirror'], fresnel: [null, 'lens'], lift: [0, 'fcomp', 'elec', 'pic'],
+  modBw: [0, 'source', 'fcomp', 'eom'], fmBw: [0, 'source', 'fcomp'], fmF0: [0, 'source', 'fcomp'], fmQ: [10, 'source', 'fcomp'], rfBw: [0, 'aom', 'fcomp'],
+  steerF0: [0, 'mirror'], steerQ: [10, 'mirror'], piezoF0: [0, 'mirror', 'fcomp'], piezoQ: [10, 'mirror', 'fcomp'] };
+const absentIs = (el, path) => { const A = ABSENT[path.slice(path.lastIndexOf('.') + 1)]; return A && A.includes(el.type, 1) ? A[0] : undefined; };
+/* whether a setting is one of those and not kept now: its box is blank */
+export const notKept = (el, path) => { if (absentIs(el, path) === undefined) return false; const keys = path.split('.'), last = keys.pop(); return keys.reduce((o, k) => (o ? o[k] : o), el)?.[last] === undefined; };
 /* a face's settings asked for past what it can reach, kept until this run of settings is over: several set one after
    another (a sweep's step, a bench put back) are each had once the others allow it, whatever their order */
 let asked = null;
@@ -70,6 +80,7 @@ function setOne(el, path, v) {
   for (const k of keys) { o = o[k]; if (!o) return; }
   if (last === 'R') v = (v === null || v === 0 || !isFinite(v)) ? null : v;
   else if (last === 'semi' && (v === null || !(v > 0))) v = null;      // a surface's clear radius: blank is the lens's own
+  else if (v === null && absentIs(el, path) === null) { delete o[last]; return; }       // (none again: its box emptied, a sweep's way back)
   else if (v === null || !isFinite(v)) return;
   switch (last) {
     case 'wavelength':

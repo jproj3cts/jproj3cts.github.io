@@ -381,6 +381,31 @@ struct U { n: u32, p0: u32, f: f32, p1: f32 }
   let o = g.y * u.n + g.x; fs[o] = fs[o] * u.f; fp[o] = fp[o] * u.f;
 }`;
 
+// ---- a slit's pattern on samples set elsewhere along an axis (field2At): each of them twelve of the line's, by weights
+// worked out on the page. t, for each sample along the axis: the first of the twelve (none, below -n / 2), then their weights;
+// past an end of the line comes its other end
+export const WGSL_AT = `
+struct U { n: u32, axis: u32, p0: u32, p1: u32 }
+@group(0) @binding(0) var<uniform> u: U;
+@group(0) @binding(1) var<storage, read> t: array<f32>;
+@group(0) @binding(2) var<storage, read> fs: array<vec2f>;
+@group(0) @binding(3) var<storage, read> fp: array<vec2f>;
+@group(0) @binding(4) var<storage, read_write> os: array<vec2f>;
+@group(0) @binding(5) var<storage, read_write> op: array<vec2f>;
+@compute @workgroup_size(16, 16) fn main(@builtin(global_invocation_id) g: vec3u) {
+  if (g.x >= u.n || g.y >= u.n) { return; }
+  let n = i32(u.n); let k = 13u * select(g.x, g.y, u.axis == 1u); let a = i32(t[k]);
+  var s = vec2f(0.0); var p = vec2f(0.0);
+  if (2 * a > -n) {
+    for (var q = 0; q < 12; q++) {
+      let r = u32((a + q + n) % n); let w = t[k + 1u + u32(q)];
+      let o = select(g.y * u.n + r, r * u.n + g.x, u.axis == 1u);
+      s += w * fs[o]; p += w * fp[o];
+    }
+  }
+  let o = g.y * u.n + g.x; os[o] = s; op[o] = p;
+}`;
+
 // ---- a launched beam made on the card (gpuLaunch): each sample the sum over its terms of the term's x factor at its
 // column times its y factor at its row times the term's two coefficients (s, p). d: [n, terms, 0, 0], then each term's
 // [x factor's start, y factor's start, s re, s im, p re, p im, 0, 0], then the factors ([re, im] a sample)

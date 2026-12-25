@@ -4,7 +4,7 @@ import { lastTrace } from '../engines/trace.js';
 import { onTab } from '../state/tabs.js';
 import { fmtLen } from '../core/format.js';
 import { TYPE_LABEL } from '../parts/registry.js';
-import { W, H, benchBg, figName, benchHoles, benchLight, drawnBox, niceStep, requestRender, setFigure, sx, sy, worldBox } from '../ui/render.js';
+import { W, H, answerFirst, benchBg, figName, benchHoles, benchLight, drawnBox, niceStep, requestRender, setFigure, sx, sy, worldBox } from '../ui/render.js';
 import { V3D } from '../ui/view3d.js';
 import { layoutSvg, recordLayout } from './layout.js';
 import { VecCtx, pdfDoc } from '../../../shared/io/pdf.js';
@@ -112,9 +112,12 @@ function figBox(rec) {
    thinner than minLw; noField: the diffracted field's glow (a coloured picture) left out, as for light in one ink */
 function figPlace(dst, src, box, ox, oy, s, minLw = 0, noField = false) {
   const X = x => ox + (x - box.x) * s, Y = y => oy + (y - box.y) * s;
-  for (const o of src.ops) {
+  const moved = segs => segs.map(g => g.length === 1 ? g : [g[0], ...g.slice(1).map((v, i) => i % 2 ? Y(v) : X(v))]);
+  const clips = new Map(), clipOn = c => { if (!clips.has(c)) clips.set(c, { segs: moved(c.segs), rule: c.rule, up: c.up && clipOn(c.up) }); return clips.get(c); };
+  for (const o0 of src.ops) {
+    const o = o0.clip ? Object.assign({}, o0, { clip: clipOn(o0.clip) }) : o0;
     if (o.k === 'path') {
-      const q = Object.assign({}, o, { segs: o.segs.map(g => g.length === 1 ? g : [g[0], ...g.slice(1).map((v, i) => i % 2 ? Y(v) : X(v))]) });
+      const q = Object.assign({}, o, { segs: moved(o.segs) });
       if (o.stroke) { q.lw = Math.max(minLw, o.lw * s); q.dash = o.dash.map(v => v * s); }
       dst.ops.push(q);
     } else if (o.k === 'text') dst.ops.push(Object.assign({}, o, { x: X(o.x), y: Y(o.y), size: o.size * s, w: o.w * s }));
@@ -485,7 +488,14 @@ function figFill() {
   }
   figPreview();
 }
+/* (the window, or the kind just chosen, painted first: a large bench's preview takes a second. The one before stays till then) */
+let figAsk = 0;
 function figPreview() {
+  const ask = ++figAsk;
+  figDlg.querySelector('.rt-fignote').textContent = 'Drawing the preview…';
+  answerFirst(() => { if (ask === figAsk && figDlg.open) figDraw(); });
+}
+function figDraw() {
   const st = figState(), img = figDlg.querySelector('.rt-figprev img'), note = figDlg.querySelector('.rt-fignote');
   try {
     const F = makeFigure(st.preset, st.o);

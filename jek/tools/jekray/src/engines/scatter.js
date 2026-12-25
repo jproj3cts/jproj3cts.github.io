@@ -18,7 +18,8 @@ import { lastTrace, zOf } from './trace.js';
 import { popKeyOf, popRun } from './beam-tree.js';
 import { trapBeams, trapLegAt, trapMedium, trapSolve } from './diffraction.js';
 import { beamFrame } from './phase-screen.js';
-import { stepClaim, stepKeep, stepMaps, stepTouch } from './sweep-store.js';
+import { pupilTake } from './pupil-sum.js';
+import { stepClaim, stepEntriesNow, stepKeep, stepMaps, stepTouch } from './sweep-store.js';
 import { cavExperimental, cavUnchecked, cavitySolve, cavityModes, cavityPlan } from './scatter-cavity.js';
 import { PUP_FRESNEL, pupApplyChains, pupChains, pupGmres, pupGrid, pupLock, pupMapAt, pupReturns, pupilPlan } from './scatter-pupil.js';
 import { IN_WORKER } from '../../../shared/core/runtime.js';
@@ -80,7 +81,8 @@ function particlePrep(el) {
   const srcs = allSources().filter(e => ids.has(e.id));
   const kept = [...keep].sort((x, y) => x - y).map(i => B[i]);
   const key = el.id + '|' + [el.x, el.y, el.z] + '|' + popKeyOf(kept, srcs, B) + JSON.stringify(srcs.map(e => [e.popModel, beamOn(e)])) + JSON.stringify(project.cavityLock || {})
-    + '|trap' + JSON.stringify([el.trap, el.trapMat, el.trapR, el.trapRho, el.trapMed, el.trapP, el.trapT, el.trapShape, el.trapLen, el.scatDx || 0, el.scatDy || 0, el.scatDz || 0])
+    + '|trap' + JSON.stringify([el.trap, el.trapMat, el.trapR, el.trapMed, ...(el.trapMed === 'air' ? [el.trapP, el.trapT] : []), el.trapShape, el.trapLen, el.scatDx || 0, el.scatDy || 0, el.scatDz || 0])
+    // (not its density, nor its temperature and pressure unless it is in air, whose index they set: no light depends on them)
     + '|mw' + kept.map(b => b.lmw || 0);       // (the answer is in watts and kelvin, so the light's power is part of what it is for)
   return { keep, srcs, key };
 }
@@ -141,18 +143,20 @@ export function scatterWaves(parts, C, nMed, size, zRef = BEAM_Z) {
         s * (e[0] * ex[2] + e[2] * ey[2] + e[4] * dd[2]), -s * (e[1] * ex[2] + e[3] * ey[2] + e[5] * dd[2]));
     };
     if (q.P) {
-      const { X, Y, RHO, U, W, n, k, lamM, Rf } = q.P;
+      // (its own samples near the focus; away from it, or for a particle wider than they can follow, finer ones: engines/pupil-sum.js)
+      const T = size === null ? { grids: [[q.P, 1]] } : pupilTake(q.P, px, py, pz, size, true);
       notes.pupils++;
-      for (let o = 0; o < n; o++) {
+      if (T.coarse) notes.unsampled = true;
+      // a plane wave is square to its direction (the pupil's field is square to the ray to the focus, a hair off it when the particle is off the focus)
+      const wave = (dv, e) => { const lr = e[0] * dv[0] + e[2] * dv[1] + e[4] * dv[2], li = e[1] * dv[0] + e[3] * dv[1] + e[5] * dv[2]; for (let m = 0; m < 3; m++) { e[2 * m] -= lr * dv[m]; e[2 * m + 1] -= li * dv[m]; } push(dv, e); };
+      if (T.sum) T.sum.d.forEach((dv, i) => wave(dv, T.sum.E[i].map(v => v * T.b)));
+      for (const [{ X, Y, RHO, U, W, n, k, lamM, Rf }, share] of T.grids) for (let o = 0; o < n; o++) {
         const vx = px - X[o], vy = py - Y[o], r = Math.sqrt(vx * vx + vy * vy + pz * pz), dv = [vx / r, vy / r, pz / r];
         // this sample's term of the pupil sum (vfAt), i / lam and the sphere's own path with it
-        const ph = -k * (r - RHO[o]) - k * Rf + Math.PI / 2, w = pz / (r * r) * W[o] / lamM, c = Math.cos(ph) * w, sn = Math.sin(ph) * w;
+        const ph = -k * (r - RHO[o]) - k * Rf + Math.PI / 2, w = share * pz / (r * r) * W[o] / lamM, c = Math.cos(ph) * w, sn = Math.sin(ph) * w;
         const e = [0, 0, 0, 0, 0, 0];
         for (let m = 0; m < 3; m++) { e[2 * m] = U[2 * m][o] * c - U[2 * m + 1][o] * sn; e[2 * m + 1] = U[2 * m][o] * sn + U[2 * m + 1][o] * c; }
-        // a plane wave is square to its direction (the pupil's field is square to the ray to the focus, a hair off it when the particle is off the focus)
-        const lr = e[0] * dv[0] + e[2] * dv[1] + e[4] * dv[2], li = e[1] * dv[0] + e[3] * dv[1] + e[5] * dv[2];
-        for (let m = 0; m < 3; m++) { e[2 * m] -= lr * dv[m]; e[2 * m + 1] -= li * dv[m]; }
-        push(dv, e);
+        wave(dv, e);
       }
     } else {
       const e = trapLegAt(q.leg, px, py, pz);
@@ -374,6 +378,7 @@ export function* scatterGen(el, R, opts) {
   if (pick.mieShape) flags.push('mieShape');
   if (Math.abs(nMed - nBench) > 1e-3) flags.push('medium');
   if (W.notes.varies) flags.push('varies');
+  if (W.notes.unsampled) flags.push('unsampled');
   if (TB.skipped.length) flags.push('skipped');
   if (trapMiss) flags.push('notrap');
   const out = { model, auto: pick.auto, shape: P.shape, D: P.D * 1e9, L: P.L * 1e9, rEq: P.rEq, mat: el.trapMat, np: [npr, npi], m: [mr, mi], nMed, nBench, nm, k,
@@ -447,7 +452,7 @@ export function* scatterGen(el, R, opts) {
         for (const [li, LS] of allSpec.entries()) {
           const half = 4 * Math.max(LS.w0, 0.004), h = 2 * half / NS, smp = [];
           const fieldAt = (u, v) => {
-            const Pt = [0, 1, 2].map(q => C[q] + u * PP.ex[q] + v * PP.ey[q]), W = scatterWaves([LS.q], Pt, nMed, 0, zRef).launches[0], e = W && W.n ? W.E : null;
+            const Pt = [0, 1, 2].map(q => C[q] + u * PP.ex[q] + v * PP.ey[q]), W = scatterWaves([LS.q], Pt, nMed, null, zRef).launches[0], e = W && W.n ? W.E : null;
             return e ? pr(e) : null;
           };
           const probe = [];
@@ -872,6 +877,7 @@ export const scatCache = new Map();
    stepped back and forth, an Undo) finds its answer at once. A trap found apart is kept the same way, by the
    particle's key without its scattering settings. */
 export const SCAT_KEEP = 64, SCAT_BYTES = 96e6;
+const TRAP_KEEP = 1024;                                    // traps kept, a few numbers each: a sweep's every step with room over
 export const scatKept = stepMaps.scat, trapKept = new Map();
 const sizeOf = S => { let b = 2000; const walk = (o, d) => { if (!o || typeof o !== 'object' || d > 4) return; if (ArrayBuffer.isView(o)) { b += o.byteLength; return; } for (const v of Array.isArray(o) ? o : Object.values(o)) walk(v, d + 1); }; walk(S, 0); return b; };
 /* (in the sweeps' one store, engines/sweep-store.js: a sweep's steps' answers are kept with their steps, however many;
@@ -881,7 +887,7 @@ function keepKept(key, S, step) {
   stepKeep('scat', key, { S, bytes }, { bytes, step, loose: { count: SCAT_KEEP, bytes: SCAT_BYTES } });
 }
 export const trapKeyOf = key => key.slice(0, key.lastIndexOf('|scat'));
-export function trapKeep(tkey, T) { trapKept.delete(tkey); trapKept.set(tkey, T); while (trapKept.size > SCAT_KEEP) trapKept.delete(trapKept.keys().next().value); }
+export function trapKeep(tkey, T) { trapKept.delete(tkey); trapKept.set(tkey, T); while (trapKept.size > TRAP_KEEP) trapKept.delete(trapKept.keys().next().value); }
 /* An answer taken into the cache. The bench's trace launches a Particle part's scattered light from the answer kept
    for it, so the trace's key counts the answers taken (scatRevNow): a new one is a new trace (quiet: the trace taking it
    is the one that asked, so it needs no other). */
@@ -913,6 +919,12 @@ export function scatFind(id, key, quiet) {
   if (k.S && k.S.trapRaw) trapKeep(trapKeyOf(key), k.S.trapRaw);
   { const el = getEl(id); if (el && el.type === 'particle' && !quiet) scatRev++; }
   return { key, S: k.S, fresh: true };
+}
+/* the answer a trace of the bench as it now stands would take for a particle, as near as is known before it is traced: the
+   one solved for the sweep's step the bench is at, else the one on show; null for none. (A particle's key begins with its id.) */
+export function scatAnswer(id) {
+  const own = stepEntriesNow('scat').findLast(([k]) => k.startsWith(id + '|')), c = own ? { key: own[0], S: own[1].S } : scatCache.get(id);
+  return c && c.key && c.S && !c.S.error ? c : null;
 }
 /* A Particle part's trap, worked out apart from its scattering (the page's worker asks for it while the Trap tab is
    read): what scatterGen would have put in trapRaw */

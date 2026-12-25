@@ -15,9 +15,9 @@ const OP = await import('../../src/ui/optimise.js');
 const TR = await import('../../src/engines/trace.js');
 
 /* played for `secs` s of frames `ms` apart: how far the clock went, the pace said, and how many frames gave a new trace */
-function played(freq, ms, secs) {
+function played(freq, ms, secs, steps) {
   loadProject({ format: 'jekray', version: 1, elements: [{ type: 'source', id: 'S', name: 'S', x: -50, y: 0 },
-    { type: 'lens', id: 'L', name: 'L', x: 0, y: 0, surfaces: [{ R: 50 }, { R: -50 }], gaps: [5], materials: [{ glass: 'N-BK7' }], sweeps: { x: { min: -10, max: 10, freq, phase: 0, wave: 'sine' } } }] });
+    { type: 'lens', id: 'L', name: 'L', x: 0, y: 0, surfaces: [{ R: 50 }, { R: -50 }], gaps: [5], materials: [{ glass: 'N-BK7' }], sweeps: { x: { min: -10, max: 10, freq, phase: 0, wave: 'sine', ...(steps ? { steps } : null) } } }] });
   const el = ST.project.elements[1];
   SW.playing.clear(); SW.playing.set(SW.sweepKey(el, 'x'), { id: 'L', path: 'x' }); SW.setAnimLast(null);
   const from = SW.clockT; let traces = 0, was = null;
@@ -27,8 +27,9 @@ function played(freq, ms, secs) {
   return out;
 }
 test('at 4 frames a second a 0.05 Hz sweep keeps its time, and a frame on the same step traces nothing', () => {
-  const r = played(0.05, 250, 20);
+  const r = played(0.05, 250, 20, 24), auto = played(0.05, 250, 20);
   assert.ok(Math.abs(r.gone - 1) < 0.02 && Math.abs(r.pace - 1) < 0.02, JSON.stringify(r));
+  assert.ok(Math.abs(auto.gone - 1) < 0.02, JSON.stringify(auto));
   assert.ok(r.traces <= r.n + 1, JSON.stringify(r));
 });
 test('one whose steps take longer than they last goes a step a frame, no more, and its pace says how slow that is', () => {
@@ -39,4 +40,39 @@ test('one whose steps take longer than they last goes a step a frame, no more, a
 });
 test('at 60 frames a second a sweep of any rate keeps its time', () => {
   for (const f of [0.05, 0.5, 5, 20]) { const r = played(f, 1000 / 60, 4); assert.ok(Math.abs(r.gone - 1) < 0.02, f + ' Hz: ' + JSON.stringify(r)); }
+});
+
+/* SP-21: how many steps a cycle a sweep with no Steps set plays on */
+const bench = (light, sweep, more = []) => {
+  loadProject({ format: 'jekray', version: 1, light: { rays: false, envelope: false, field: false, ...light }, elements: [{ type: 'source', id: 'S', name: 'S', x: -50, y: 0, gauss: true, w0: 1 },
+    { type: 'lens', id: 'L', name: 'L', x: 0, y: 0, surfaces: [{ R: 50 }, { R: -50 }], gaps: [5], materials: [{ glass: 'N-BK7' }], sweeps: { x: { min: -10, max: 10, freq: 0.5, phase: 0, wave: 'sine', ...sweep } } }, ...more] });
+  TR.traceScene();
+  return ST.project.elements[1].sweeps.x;
+};
+test('with no Steps set a sweep moves in about 30 steps a second in rays and Gaussian beams, a typed count kept, a field’s 24', () => {
+  for (const light of [{ rays: true }, { envelope: true }]) {
+    for (const [freq, n] of [[0.5, 60], [0.25, 120], [0.05, 600], [0.01, 600], [5, 24]]) assert.equal(SW.playStepsOf(bench(light, { freq })), n, JSON.stringify(light) + freq);
+    assert.equal(SW.playStepsOf(bench(light, { steps: 10 })), 10);
+  }
+  assert.equal(SW.playStepsOf(bench({ field: true }, {})), 24);
+  assert.equal(SW.playStepsOf(bench({ field: true }, { steps: 90 })), 90);
+  assert.equal(SW.playStepsOf(bench({ rays: true }, {}, [{ type: 'particle', id: 'P', name: 'P', x: 60, y: 0 }])), 24, 'a particle solved for each step');
+  // (played: as many places in a second of its way as it has steps then)
+  bench({ envelope: true }, { wave: 'ramp' }); SW.playing.clear(); SW.playing.set('L|x', { id: 'L', path: 'x' }); SW.setAnimLast(null); SW.setClockT(0);
+  const at = new Set();
+  for (let t = 0; t < 1000; t += 1000 / 60) { OP.tick(t); at.add(ST.project.elements[1].x); }
+  SW.playing.clear();
+  assert.ok(at.size >= 29 && at.size <= 32, at.size + ' places');
+});
+test('a page that draws under 22 frames a second is asked for fewer steps, never under 24 a cycle; one that keeps up for no fewer', () => {
+  assert.equal(SW.plainHz(30, 50, 30, 1000), 30);
+  assert.equal(SW.plainHz(30, 15, 0, 1000), 30);
+  assert.ok(Math.abs(SW.plainHz(30, 20, 20, 1000) - 13) < 1e-9);         // 50 ms a step: 13 a second, 65% of its time
+  assert.ok(Math.abs(SW.plainHz(30, 20, 10, 1000) - 7.8) < 1e-9);        // ten that moved nothing at a sixtieth: 83 ms a step
+  const run = (freq, ms) => { const sw = bench({ envelope: true }, { freq }); SW.playing.clear(); SW.playing.set('L|x', { id: 'L', path: 'x' }); SW.setAnimLast(null); let was = null; for (let t = 0; t < 4000;) { OP.tick(t); const x = ST.project.elements[1].x; t += x === was ? 1000 / 60 : ms; was = x; } const n = SW.playStepsOf(sw); SW.playing.clear(); return n; };
+  assert.equal(run(0.1, 1000 / 60), 300);
+  const slow = run(0.1, 50);                                             // (a step 50 ms, a frame between a sixtieth: 13 a second)
+  assert.ok(slow >= 124 && slow <= 132, slow + ' steps');
+  assert.equal(run(0.5, 200), 24);
+  assert.equal(SW.playStepsOf(bench({ envelope: true }, {})), 60, 'another bench begins afresh');
 });

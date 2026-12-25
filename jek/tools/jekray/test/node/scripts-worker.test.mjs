@@ -49,7 +49,7 @@ function same(a, b, at = '') {
 }
 
 for (const lang of ['js', 'py']) {
-  for (const name of ['Read a screen', 'Sweep a part to a table', 'Check a figure', 'Every part']) {
+  for (const name of ['Read a screen', 'Move a part', 'Sweep a part to a table', 'Check a figure', 'Every part']) {
     test('the ' + (lang === 'py' ? 'Python' : 'JavaScript') + ' example “' + name + '” gives in the worker what it gives on the page', async () => {
       const page = await S.execScript(example(name, lang), onPage(), lang, () => {}, undefined);
       const W = await inWorker(example(name, lang), lang);
@@ -58,7 +58,8 @@ for (const lang of ['js', 'py']) {
       same(W.R.result, page.result, name);
       assert.deepEqual(W.R.logs, page.logs, 'the same lines logged');
       assert.deepEqual(W.sent.filter(m => m.t === 'log').map(m => m.line), page.logs, 'each line sent as it was logged');
-      assert.equal(W.done.bench, null, 'nothing on the bench changed (a sweep puts its part back)');
+      if (name === 'Move a part') { const x = d => d.elements.find(e => e.type === 'lens').x; assert.equal(x(JSON.parse(W.done.bench)), x(BENCH) + 5, 'the lens moved, and nothing put it back'); assert.match(example(name, lang), /J\.set\(/); }
+      else assert.equal(W.done.bench, null, 'nothing on the bench changed (a sweep puts its part back)');
       assert.ok(W.R.ms >= 0);
     });
   }

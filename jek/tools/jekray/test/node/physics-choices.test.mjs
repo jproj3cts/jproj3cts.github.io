@@ -242,3 +242,14 @@ test('an isolator stops the light outside its aperture, both ways', () => {
   near(reads([{ ...P, w0: 8 }, I, { ...D, length: 80 }], 'gauss'), 1 - Math.exp(-2 * 2.5 ** 2 / 64) + Math.exp(-2 * 7.5 ** 2 / 64), 0.004, 'round the housing');
   load([P, I, D], 'rays'); assert.equal(TRACE.lastTrace.rays.filter(r => r.pts[r.pts.length - 2] > 100).length, 21);
 });
+
+/* SP-167: two screens, each with "of the light" under its name: 13.65% of both lasers' on one, 28.36% of one's on the other */
+test('the line under a screen\'s name says whose light its share is of', () => {
+  const two = { ...SRC, id: 'S2', name: 'Source 2', x: 0, y: 40 }, scr = (id, y, length) => ({ type: 'screen', id, name: id, x: 200, y, angle: 180, length }), says = id => partHeadline(byId(id)).replace(/^.*RMS · /, '');
+  const cube = { type: 'cube', id: 'B', name: 'B', x: 100, y: 40, angle: 0, size: 12.7, reflect: 50 };
+  for (const m of ['rays', 'gauss']) {
+    load([SRC, scr('One', 0, 25)], m); assert.match(says('One'), /^[\d.]+% of the light$/, m + ': one laser');
+    load([SRC, two, cube, scr('Both', 20, 100)], m); assert.match(says('Both'), /^[\d.]+% of its 2 sources\u2019 light$/, m + ': both');
+    load([SRC, two, cube, scr('Second', 40, 10)], m); assert.match(says('Second'), /^[\d.]+% of Source 2\u2019s light$/, m + ': the second alone');
+  }
+});

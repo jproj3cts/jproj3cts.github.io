@@ -1,7 +1,7 @@
 import { STORE_KEY, cloud, appStoreKey } from '../core/constants.js';
 import { project } from '../state/project.js';
-import { benchToSave } from '../ui/sweeps.js';
-import { setStatus } from '../ui/actions.js';
+import { benchToSave, sweepsBegan } from '../ui/sweeps.js';
+import { setStatus, unsaved } from '../ui/actions.js';
 import { cloudChanged, cloudNote, cloudOn } from './cloud.js';
 import { keepHere, workChanged } from '../../../shared/ui/pro.js';
 import { opticChanged } from './designs.js';
@@ -15,7 +15,7 @@ import { EMBED, TEST_MODE } from '../../../shared/core/runtime.js';
    ========================================================================== */
 export const keeper = benchKeeper({
   store: STORE_KEY, snaps: appStoreKey('jek-raytracer-snapshots'), bench: () => benchToSave(), link: () => cloud,
-  may: () => !TEST_MODE && !EMBED && !!project && keepHere(), parts: d => (d.elements || []).length,
+  may: () => !TEST_MODE && !EMBED && !!project && keepHere(), parts: d => (d.elements || []).length, unsaved: () => unsaved, swept: () => sweepsBegan(),
 });
 /* a copy of the bench just before something replaces it */
 export const keepSnapshot = why => keeper.keep(why);

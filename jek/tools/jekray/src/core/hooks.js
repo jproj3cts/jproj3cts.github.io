@@ -19,7 +19,7 @@ export const hooks = Object.assign(appHooks, {
   boxFrames: () => [], boxTurnDraw() {}, boxTurnAt: () => null, boxTurned() {}, boxFloor: () => 0, boxWalls() {},
   boxSave() {}, boxUpdate() {}, boxNewer: () => null, boxInsert() {}, boxOpened() {},
   // the page redraws, or rebuilds a panel, after something the engines worked out
-  requestRender() {}, renderPanel() {}, syncPanel() {}, showActivityNow() {}, cavityLater() {},
+  requestRender() {}, renderPanel() {}, renderPanelsRound() {}, syncPanel() {}, showActivityNow() {}, cavityLater() {},
   benchStyleShown() {}, view3dReset() {},
   // an exercise on the bench (ui/challenge.js): drawn, read after each render, a part's panel limited, a change counted
   exerciseDraw() {}, exerciseTick() {}, exercisePanel() {}, exerciseStep() {},
@@ -35,10 +35,16 @@ export const hooks = Object.assign(appHooks, {
   cavExperimental: () => true,
   // a particle's scattering for the bench as it is now, asked of its own worker for a study: a promise of it kept, or null
   scatterAsk: () => null,
+  // how far a servo's loop or a drive's levels are, said as they go (engines/loop.js, elec.js; worker/main.js, for the bar)
+  jobSaid() {},
   // the field worker, when the page has one
-  fieldWorker: () => null, fwRequest: () => Promise.reject(new Error('no field worker')), fwMismatch() {},
+  fieldWorker: () => null, fwRequest: () => Promise.reject(new Error('no field worker')), fwDrop() {}, fwMismatch() {},
+  // the bench's accuracy set: the fields under way were for the old one
+  accuracySet() {},
   // the bench linked to a cloud bench, or unlinked (io/cloud.js cloudLink): what goes with it (io/film-coats.js)
   cloudLinked() {},
+  // a screen's figures, or a photodiode's, are being worked out in the worker, or are asked of it now (page/workers.js): not to be read yet
+  figWaits: () => false,
   // mods run in their sandbox on the page
   modAsk: () => Promise.reject(new Error('no modules here')),
 });

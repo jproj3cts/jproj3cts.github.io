@@ -21183,6 +21183,24 @@ const TESTS = [
     },
   },
   {
+    name: 'A panel opened on a file before its first drawing moves the bench as one opened after it, and closed puts it back',
+    why: 'left where it was, the bench was kept half a panel (165 px) out, and came back there at the next visit',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const W = rigWin(), D = rigDoc(), frames = async (n = 6) => { for (let i = 0; i < n; i++) await new Promise(r => W.requestAnimationFrame(r)); }, wide = () => D.getElementById('bench').getBoundingClientRect().width, cx = () => J.serialize().view.cx;
+      const open = async early => {
+        J.select(null); await frames(); const w0 = wide();
+        J.load({ format: 'jekray', version: 1, view: { cx: 0, cy: 0, scale: 5 }, elements: [{ type: 'mirror', id: 'M', name: 'M', x: -20, y: 0, angle: 180, length: 25 }] });
+        if (!early) await frames();
+        J.select('M'); await frames(); const at = cx(), gone = w0 - wide(); J.select(null); await frames();
+        return { at, by: -gone / 2 / 5, back: cx() };
+      };
+      const late = await open(false), early = await open(true), ok = [late, early].every(o => o.by < -5 && Math.abs(o.at - o.by) < 0.2 && Math.abs(o.back) < 0.2);
+      if (!ok) console.log('panel before drawing', JSON.stringify({ late, early }));
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'Or a set says Typed as other wavelengths are typed, and the set again once they are its own',
     why: 'it went on reading F and C lines until the source was picked again',
     want: 1, tol: 0, unit: ' (1 = as described)',

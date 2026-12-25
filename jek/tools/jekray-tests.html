@@ -20705,6 +20705,7 @@ const TESTS = [
     want: 1, tol: 0, unit: '',
     run: async J => {
       const d = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), $ = id => d.getElementById(id), said = () => $('scanResult').textContent, old = () => /^Of the bench as it was before it was changed/.test(said()) && $('scanPlot').style.opacity !== '';
+      const until = async f => { for (let i = 0; i < 100 && !f(); i++) await wait(50); return f(); };      // (the page looks at the plot in its own time)
       const pol = (id, x, axis, more) => Object.assign({ type: 'polariser', id, name: id, x, y: 0, axis, length: 20 }, more);
       J.load({ format: 'jekray', version: 1, light: { rays: false, envelope: true, field: false }, elements: [{ type: 'source', id: 'S', name: 'S', x: -60, y: 0, gauss: true, w0: 1 }, pol('P1', -40, 0), pol('P2', -20, 45), pol('P3', 0, 90, { sweeps: { axis: { min: 0, max: 180, freq: 0.5, phase: 0, wave: 'sine' } } }), { type: 'screen', id: 'C', name: 'Cam', x: 50, y: 0, angle: 180, length: 25 }] });
       J.select('P3'); await wait(100); J.select(null);
@@ -20713,11 +20714,11 @@ const TESTS = [
       for (let i = 0; i < 400 && !/steps of/.test(said()); i++) await wait(20);
       const fresh = /^\d+ steps/.test(said()) && !old(), csv = $('scanPlot')._csv.cols[0] === 'P3_Transmission_axis_from_p_deg' && $('scanPlot')._pick($('scanPlot')._area.l + 5).includes(' at Transmission axis from p 0\u00b0 ');
       J.setParam('P3', 'axis', 30); await wait(200); const moved = !old();
-      J.select('P2'); await wait(60); [...d.querySelectorAll('#panel button')].find(b => b.textContent === 'Delete').click(); await wait(250); const gone = old();
-      $('btnUndo').click(); await wait(300); const undone = !old();
+      J.select('P2'); await wait(60); [...d.querySelectorAll('#panel button')].find(b => b.textContent === 'Delete').click(); const gone = await until(old);
+      $('btnUndo').click(); const undone = await until(() => !old());
       $('sweepsClose').click(); await wait(50);
       const ok = fresh && csv && moved && gone && undone;
-      if (!ok) console.log('scan of another bench', JSON.stringify({ fresh, csv, cols: $('scanPlot')._csv && $('scanPlot')._csv.cols, moved, gone, undone, said: said() }));
+      if (!ok) console.warn('scan of another bench', JSON.stringify({ fresh, csv, cols: $('scanPlot')._csv && $('scanPlot')._csv.cols, moved, gone, undone, said: said() }));
       return ok ? 1 : 0;
     },
   },
@@ -22396,7 +22397,7 @@ const TESTS = [
         await until(tab); tab().click(); await until(() => D.querySelector('.rt-mode'));
         said.push([...D.querySelectorAll('.rt-cavity dt')].filter(e => /^(Finesse|Linewidth|Round-trip power kept|Build-up|From the coatings alone)/.test(e.textContent)).map(e => e.textContent + ': ' + e.nextElementSibling.textContent));
       }
-      const ok = said[0].length === 5 && /^Finesse: 16\.6\d$/.test(said[0][0]) && /^Linewidth \(FWHM\): 22\.8 MHz$/.test(said[0][1]) && /^From the coatings alone: finesse 62830, line 6\.04 kHz/.test(said[0][4])
+      const ok = said[0].length === 5 && /^Finesse: 16\.6\d$/.test(said[0][0]) && /^Linewidth \(FWHM\): 22\.79 MHz$/.test(said[0][1]) && /^From the coatings alone: finesse 62830, line 6\.041 kHz/.test(said[0][4])
         && said[1].length === 4 && !said[1].some(t => /coatings/.test(t));
       if (!ok) console.warn('coatings alone', JSON.stringify(said));
       return ok ? 1 : 0;
@@ -23930,7 +23931,7 @@ const TESTS = [
       const says = () => [...D.querySelectorAll('#swPlayList .rt-swsub')].filter(r => !r.hidden).map(r => r.textContent).join();
       try {
         const load = field => J.load({ format: 'jekray', version: 1, light: { rays: false, envelope: !field, field, scale: 'lin' }, elements: [
-          { type: 'source', id: 'S', name: 'Laser', x: 0, y: 0, angle: 0, gauss: true, w0: 0.5, z0: 0, wavelength: 780.24375, rays: 1, popN: 64, sweeps: { wavelength: { min: 780.2432, max: 780.2443, freq: 0.1, phase: 0, wave: 'triangle' } } },
+          { type: 'source', id: 'S', name: 'Laser', x: 0, y: 0, angle: 0, gauss: true, w0: 0.5, z0: 0, wavelength: 780.24375, rays: 1, popN: 64, sweeps: { wavelength: { min: 780.2432, max: 780.2443, freq: 0.1, phase: 0, wave: 'triangle', steps: 24 } } },
           bk7Lens({ id: 'L', name: 'Lens', x: 40, sweeps: { y: { min: -1, max: 1, freq: 0.5, phase: 0, wave: 'sine', steps: 24 } } })] });
         load(false); D.getElementById('btnSweepsWin').click(); await wait(100);
         const reads = new Set(); const now = [...D.querySelectorAll('#swPlayList .rt-swat')].find(o => /avelength/.test(o.title)), sl = now.parentNode.querySelector('input');

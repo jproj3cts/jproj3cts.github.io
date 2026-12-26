@@ -242,3 +242,8 @@ test('a bench left with nothing changed in it is not sent as it leaves', async (
   const C = cloud(T(1), true), P = tab(C); await P.s.leaseStart(); P.s.edited();
   await P.s.sendLeft(P.link, T(1, { view: { cx: 3 } }), 'B'); assert.equal(C.puts.length, 0); P.stop();
 });
+test('Save pressed twice, or as a failed one has just gone up: one version', async () => {
+  const C = cloud(T(1), true), P = tab(C); await P.s.leaseStart(); P.edit(2);
+  await P.s.push({ checkpoint: true }); assert.equal(await P.s.push({ checkpoint: true }), true); assert.equal(C.head(), 2);
+  P.edit(3); await P.s.push({ checkpoint: true }); assert.equal(C.head(), 3); P.stop();
+});

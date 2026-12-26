@@ -120,6 +120,16 @@ function fieldDiff(a, b) {
    from a to b: for each keyed list, the items added, removed and changed (with their fields);
    and the settings that differ. `count` is the number of changes in all: each setting listed is one, and each item
    added or removed. */
+/* A bench of one tab may leave its tab out, of the file and of its parts (JEKray's normProject takes it to be the first):
+   beside one that says it, it is said for both, and is no change */
+function tabbed(...all) {
+  if (!all.some(p => p && Array.isArray(p.elements) && Array.isArray(p.benches) && p.benches.length)) return all;
+  return all.map(p => {
+    if (!p || !Array.isArray(p.elements)) return p;
+    const own = Array.isArray(p.benches) && p.benches.length ? p.benches : null, benches = own || [{ id: 'b1', name: 'Bench 1' }];
+    return Object.assign({}, p, { benches, elements: p.elements.map(e => (e && typeof e === 'object' && e.bench === undefined ? Object.assign({}, e, { bench: benches[0].id }) : e)) });
+  });
+}
 export function diffProject(a, b) {
   if (isFilm(a) || isFilm(b)) {
     // a coating: its settings by name, its layers by place
@@ -127,7 +137,7 @@ export function diffProject(a, b) {
     for (const s of d.settings) s.key = FILM_SETTING_NAMES[s.key] || s.key;
     return d;
   }
-  return diffWith(a, b, KEYED, SETTINGS);
+  return diffWith(...tabbed(a, b), KEYED, SETTINGS);
 }
 function diffWith(a, b, KEYED, SETTINGS) {
   const out = { items: [], settings: [], count: 0 };
@@ -157,7 +167,7 @@ export function merge3(base, target, source) {
     for (const c of m.conflicts) c.label = FILM_SETTING_NAMES[c.key] || c.key;
     return Object.assign(m, { film: copy(target) });
   }
-  return mergeWith(base, target, source, KEYED, SETTINGS);
+  return mergeWith(...tabbed(base, target, source), KEYED, SETTINGS);
 }
 function mergeWith(base, target, source, KEYED, SETTINGS) {
   const conflicts = [], taken = { target: 0, source: 0, both: 0 };

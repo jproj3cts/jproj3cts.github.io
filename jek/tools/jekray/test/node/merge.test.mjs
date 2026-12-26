@@ -19,6 +19,14 @@ test('compare: added, removed and changed items, and settings', () => {
   assert.equal(diffProject(a, clone(a)).count, 0);
 });
 
+test('SU-13: a file of one tab that leaves the tab out, beside one that says it: no change, in a compare and in a merge', () => {
+  const a = bench([el('m', 'mirror', { x: 5 }), el('s', 'screen')]), old = clone(a); delete old.benches; delete old.tab; for (const e of old.elements) delete e.bench;
+  const b = clone(a); b.elements[0].x = 9;
+  assert.deepEqual(diffProject(old, b).items.map(i => [i.change, i.id, i.fields.map(f => f.key).join()]), [['changed', 'm', 'x']]); assert.equal(diffProject(old, b).count, 1);
+  b.benches.push({ id: 'b2', name: 'Two' }); b.elements[1].bench = 'b2';                        // (a tab added, and a part put on it, are)
+  assert.deepEqual(diffProject(old, b).items.map(i => i.change + ' ' + i.id).sort(), ['added b2', 'changed m', 'changed s']);
+  const m = merge3(old, a, b); assert.equal(m.conflicts.length, 0); assert.equal(resolve(m).elements[0].x, 9);
+});
 test('compare: what one file leaves out is compared at its default, and only what a person changed is listed', () => {
   const a = bench([el('m', 'mirror', { length: 25.4 }), el('l', 'fcomp', { kind: 'laser', wavelength: 1550 }), el('q', 'some-mod')]);
   const b = clone(a);

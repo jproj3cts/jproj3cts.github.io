@@ -255,12 +255,12 @@ The same people and jobs, marks before and after, out of 7: easy to start 6.0 to
 - **SU-60 again** (F3E): the "… is editing" notice, pale on cream, and a tall column over the bench beside an open panel. **Fixed** 26 Dec (cloud-conflict 18).
 - **SU-131** At 1366 and 1280 JEKray's saved line is only its mark: the words need the pointer on it. (D1S, B1S, K2S) Offline is only a struck-through mark, and only after an edit. (K2S) **Fixed** 26 Dec (cloud-conflict 58; offline before an edit is still unsaid).
 - **SU-132** Clicking a part with nothing changed says "Not saved yet". (F2S, K2S; the page's half of SU-71) **Fixed** 26 Dec (cloud-conflict 58).
-- **SU-133** Files lists only each app's last work kept in the browser: after New the one before is gone from it, though in Versions kept in this browser. (A2N) Under the list it says "No files yet".
-- **SU-46 again**: the Bin says "My files" of what was in a folder deleted with it. (C2D, C4E) The API forgets the folder: its part waits for a change there. Search leaves the Bin. (C4E)
-- **SU-13 again**: "bench: none to b1" on every part, 9 changes for one. (K2S)
-- **SU-134** Files shows changes waiting only once it has read them again (G1S: not at first), and sending them needs the app opened: offer it there. "Not connected" stays 10 s and more after the connection is back. (G1S)
-- **SU-135** Opening one's own kept version of a cloud file: the note still offers "Open mine"; Save offers the top folder, not the file's. (F2S)
-- **SU-6 again**: the picture behind what was saved. (D1S) A restored or merged file has none until opened and saved. (E3E)
-- **SU-136** The clash window lists both sides' differences as if all were made here. (F2S)
-- **SU-137** Signed out part way, Files greets one as a stranger and does not say that work is kept in this browser. (G5N)
-- Small: Undo after 8 s only in the Bin, "Put back all 5" for 4 items (C2D); names cut in Recent though there is room (B1S); "Lab / in" on a phone's card (J1N); "current, not kept as a version yet" of a version just said to be kept (G1S).
+- **SU-133** Files lists only each app's last work kept in the browser: after New the one before is gone from it, though in Versions kept in this browser. (A2N) Under the list it says "No files yet". **Fixed** 26 Dec: each app's earlier versions are listed under the kept work and open there (`#versions`).
+- **SU-46 again**: the Bin says "My files" of what was in a folder deleted with it. (C2D, C4E) The API forgets the folder: its part waits for a change there. Search leaves the Bin. (C4E) The search is **fixed** 26 Dec; the folder waits for the API.
+- **SU-13 again**: "bench: none to b1" on every part, 9 changes for one. (K2S) **Fixed** 26 Dec (merge.test).
+- **SU-134** Files shows changes waiting only once it has read them again (G1S: not at first), and sending them needs the app opened: offer it there. "Not connected" stays 10 s and more after the connection is back. (G1S) **Fixed** 26 Dec: marked with no connection too, looked at again every 5 s, and the strip opens the app to send them.
+- **SU-135** Opening one's own kept version of a cloud file: the note still offers "Open mine"; Save offers the top folder, not the file's. (F2S) **Fixed** 26 Dec (cloud-conflict 59).
+- **SU-6 again**: the picture behind what was saved. (D1S) A restored or merged file has none until opened and saved. (E3E) **Fixed** 26 Dec for the picture behind: the last change's own follows within 20 s (cloud-conflict 60). A page shut sooner than that, and a restored or merged file, still wait for the next opening.
+- **SU-136** The clash window lists both sides' differences as if all were made here. (F2S) **Fixed** 26 Dec in JEKray (cloud-conflict 46, 59); the other apps' windows list no differences.
+- **SU-137** Signed out part way, Files greets one as a stranger and does not say that work is kept in this browser. (G5N) **Fixed** 26 Dec.
+- Small: Undo after 8 s only in the Bin, "Put back all 5" for 4 items (C2D); names cut in Recent though there is room (B1S); "Lab / in" on a phone's card (J1N); "current, not kept as a version yet" of a version just said to be kept (G1S). **Fixed** 26 Dec: "Put back", the names in Recent, "in" on a phone. Left: Undo only in the note and the Bin; the words of the history.

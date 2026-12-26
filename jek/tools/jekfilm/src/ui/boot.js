@@ -1,6 +1,7 @@
 import { appHooks } from '../../../shared/core/app-hooks.js';
 import { filmText } from '../../../shared/core/film.js';
 import { keptNote } from '../../../shared/ui/stay-note.js';
+import { wireVersionsLink } from '../../../shared/io/earlier.js';
 import { benchMark } from '../../../shared/io/cloud-save.js';
 import { EMBED, TEST_MODE } from '../../../shared/core/runtime.js';
 import { installHooks } from '../../../shared/core/app-hooks.js';
@@ -54,6 +55,7 @@ document.addEventListener('keydown', e => {
 document.addEventListener('rt-theme', render);
 needsShown();
 usageStart(kept ? 'film-restored' : 'film-fresh');
+if (!TEST_MODE && !EMBED) wireVersionsLink();
 // #cloud=<id> (or <id>@<version>, a copy of that version) opens a cloud coating; #new starts a new one here
 const filmHash = async () => {
   if (!location.hash && /[?&]demo=[a-z0-9-]+/.test(location.search)) { const slug = location.search.match(/[?&]demo=([a-z0-9-]+)/)[1]; window.history.replaceState(null, '', location.pathname); openFilmExample(slug); return; }

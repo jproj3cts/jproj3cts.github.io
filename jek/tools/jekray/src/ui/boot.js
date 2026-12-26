@@ -1,4 +1,5 @@
 import { keptNote } from '../../../shared/ui/stay-note.js';
+import { wireVersionsLink } from '../../../shared/io/earlier.js';
 import { labelBoxes } from './drawings.js';
 import { wireBoxes } from './boxes.js';
 import { boxTestKit, wireBoxFiles } from '../io/box-files.js';
@@ -902,6 +903,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     }, 0);
     return true;
   };
+  if (!TEST_MODE && !EMBED) wireVersionsLink();
   // this tab is the JEKray one: JEKion's My files opens here rather than in a new tab each time (the Optics
   // designer's is its own, where a bench's Edit in the Optics designer opens)
   if (!TEST_MODE && !EMBED && (!window.name || PAGE_MODE !== 'ray')) window.name = { ray: 'jekray', optic: 'jekoptic', rf: 'jekrf', rfd: 'jekrfd' }[PAGE_MODE];

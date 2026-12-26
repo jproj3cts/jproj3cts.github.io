@@ -4691,6 +4691,8 @@ function saveShown(toCloud, words, out) {
     else if (k && !on) k.remove();
   }
 }
+/* the cloud document whose kept version was opened last, and is on the page with no link of its own: where Save's window begins */
+const versionFrom = { link: null };
 /* where a new one goes unless another place is chosen: the person's own when it can keep it, else a team's that can */
 const savePlace = places => (places.find(w => w.kind === 'personal' && w.active) || places.find(w => w.active) || places[0] || {}).id;
 const downloaded = (name, old) => 'Downloaded \u201c' + name + '\u201d to this computer' + (old ? '. The copy in the cloud is still the older one' : '');
@@ -5171,7 +5173,7 @@ function cloudSaver(app) {
     };
   }
   /* a new link, or none */
-  function relink(link) { looked = 0; since = 0; fault = null; following = false; own = false; clearTimeout(timer); clearTimeout(waiting); timer = waiting = null; touched = null; again = false; app.unask(); app.setLink(link); return leaseStart(); }
+  function relink(link) { if (link) versionFrom.link = null; looked = 0; since = 0; fault = null; following = false; own = false; clearTimeout(timer); clearTimeout(waiting); timer = waiting = null; touched = null; again = false; app.unask(); app.setLink(link); return leaseStart(); }
   /* how things stand, for savedWords. (Offline is said of changes the cloud has not had) */
   const state = () => { const link = app.link(); return { link, same: !!(link && link.dirty && touched && touched.link === link && touched.same), standing: standing(link), busy: busy && !(link && link.dirty === false), editing: lease.editing && !lease.held ? lease.editing.name : '', at: link && link.at,
     offline: !!(fault && fault.offline) || typeof navigator !== 'undefined' && navigator.onLine === false, failed: fault && fault.text ? fault.text : '', following }; };
@@ -5186,6 +5188,7 @@ function cloudSaver(app) {
     /* another bench has taken this one's place (File > New, Open, an example): the last changes to the one that left
        (text, name: as it was) go up, and what is here now is no longer the cloud's */
     leave(text, name) {
+      versionFrom.link = null;
       const was = app.link();
       if (was) { sendLeft(was, text, name); leaseStop(was); }
       placeNew(was);
@@ -5764,7 +5767,7 @@ function benchKeeper(app) {
     return add(was, another ? 'From another tab' : 'Autosave', H.keptAt || t, another ? H.keptBy : null) || !another;
   }
   return {
-    read, text,
+    read, text, link: app.link,
     /* whether the browser took the last of what was written here (io/saved-line.js says when not) */
     room: () => !full,
     /* the bench as it stands now, as the list has them (null when there is nothing on it) */
@@ -5830,7 +5833,7 @@ function earlierWhen(t) {
   const d = new Date(t), hm = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
   return new Date().toDateString() === d.toDateString() ? 'Today ' + hm : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) + ' ' + hm;
 }
-/* opt: { word: ['part', 'parts'], now() the bench on the screen as text, differs(json) how one differs from it in a few
+/* opt: { word: ['part', 'parts'], now() the bench on the screen as text, link() the page's cloud link, differs(json) how one differs from it in a few
    words (or none), open(data, when), empty } */
 function earlierRows(list, opt) {
   const cur = opt.current || null;
@@ -5846,8 +5849,25 @@ function earlierRows(list, opt) {
     return h('div', null,
       h('span', { class: 'when' }, earlierWhen(s.t)),
       h('span', { class: 'what', title: s.name }, s.name || 'Untitled', ' ', h('small', null, s.n + ' ' + opt.word[s.n === 1 ? 0 : 1] + ' \u00b7 ' + String(s.why).replace(/^Before opening Opening the (shared )?bench\u2026$/, 'Before opening another bench')), how ? h('small', { class: 'how', title: how }, how) : null),
-      h('button', { class: 'rt-btn', type: 'button', onclick: () => opt.open(JSON.parse(s.json), earlierWhen(s.t).replace('Today ', '')) }, 'Open'));
+      h('button', { class: 'rt-btn', type: 'button', onclick: () => openEarlier(s, opt) }, 'Open'));
   }));
+}
+/* one opened: the note that offered it (cloud-save.js takeUp) has been answered, and Save, which asks where, begins at the
+   folder of the cloud document it was opened from */
+async function openEarlier(s, opt) {
+  const from = opt.link && opt.link();
+  await opt.open(JSON.parse(s.json), earlierWhen(s.t).replace('Today ', ''));
+  stayNoteOff('replaced');
+  if (from && !opt.link()) versionFrom.link = from;
+}
+/* #versions (JEKsuite's Files: Earlier versions of an app's work): the list opened with the page, or in the page as it is */
+function wireVersionsLink() {
+  const look = () => {
+    if (location.hash !== '#versions') return;
+    window.history.replaceState(null, '', location.pathname + location.search);
+    setTimeout(() => { if (!document.querySelector('dialog[open]')) document.getElementById('btnSnaps').click(); });
+  };
+  look(); window.addEventListener('hashchange', look);
 }
 /* the list in a dialog of its own, for an app whose page has none */
 function earlierDialog(keeper, opt) {
@@ -5860,7 +5880,7 @@ function earlierDialog(keeper, opt) {
       h('div', { class: 'rt-actions' }, h('button', { class: 'rt-btn primary', type: 'button', onclick: () => dlg.close() }, 'Close')));
     document.body.append(dlg);
   }
-  document.getElementById('snapsList').replaceChildren(...earlierRows(keeper.read(), Object.assign({ current: keeper.current() }, opt, { open: (d, when) => { dlg.close(); opt.open(d, when); } })));
+  document.getElementById('snapsList').replaceChildren(...earlierRows(keeper.read(), Object.assign({ current: keeper.current(), link: keeper.link }, opt, { open: (d, when) => { dlg.close(); opt.open(d, when); } })));
   dlg.showModal();
 }
 /* ==========================================================================
@@ -8984,7 +9004,7 @@ const saveBench = () => barSave({ out: saver.outAtSave, settled: accountsOn() &&
 /* the bench put in the cloud: its name and folder asked in the folder window (ui/folder-window.js) */
 function newCloudBench() {
   return folderWindow({
-    title: 'Save to the cloud', app: 'jekion', name: project.name || 'Untitled bench',
+    title: 'Save to the cloud', app: 'jekion', at: folderOf(versionFrom.link), name: project.name || 'Untitled bench',
     take: async at => {
       const nm = at.name; setName(nm); scheduleSave();
       const b = await api('/v1/workspaces/' + at.ws + '/benches', Object.assign({ method: 'POST' }, jsonBody({ name: nm, folder_id: at.folder, content: cloudContent() })));
@@ -9008,7 +9028,8 @@ async function cloudFork() {
   await copier.make();
 }
 /* ---------- the picture ---------- */
-const THUMB_W = 320, THUMB_H = 200, THUMB_EVERY = 2 * 60 * 1000;
+const THUMB_W = 320, THUMB_H = 200, THUMB_EVERY = 20 * 1000;
+let thumbSoon = null;
 function benchThumb() {
   return new Promise(resolve => {
     try {
@@ -9026,7 +9047,9 @@ function benchThumb() {
 async function cloudThumb(link, force) {
   if (!link || TEST_MODE) return;
   link.thumbOld = true;                    // (until this one is there: sent as the page is looked away from, io/cloud-save.js)
-  if (!force && Date.now() - (link.thumbAt || 0) < THUMB_EVERY) return;
+  const wait = THUMB_EVERY - (Date.now() - (link.thumbAt || 0));
+  clearTimeout(thumbSoon);
+  if (!force && wait > 0) { thumbSoon = setTimeout(() => { if (cloud === link) cloudThumb(link, true); }, wait); return; }       // (too soon after the last: the last changes' own picture follows)
   link.thumbAt = Date.now();
   const blob = await benchThumb();
   if (!blob || cloud !== link) return;
@@ -9211,6 +9234,7 @@ const hubNew = () => {
 };
 if (!TEST_MODE && !EMBED && location.hash === '#new') hubNew();
 if (!TEST_MODE && !EMBED) window.addEventListener('hashchange', () => { const cl = location.hash.match(/^#cloud=([A-Za-z0-9_-]+)(?:@(\d+))?$/); if (cl || location.hash === '#benches') cloudHash(cl, location.hash === '#benches'); else if (location.hash === '#new') hubNew(); });
+if (!TEST_MODE && !EMBED) wireVersionsLink();
 // the tests' and the console's handle on the tool
 window.JEKion = {
   version: APP_VERSION,

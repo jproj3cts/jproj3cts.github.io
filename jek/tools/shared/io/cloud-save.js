@@ -117,6 +117,8 @@ export function saveShown(toCloud, words, out) {
     else if (k && !on) k.remove();
   }
 }
+/* the cloud document whose kept version was opened last, and is on the page with no link of its own: where Save's window begins */
+export const versionFrom = { link: null };
 /* where a new one goes unless another place is chosen: the person's own when it can keep it, else a team's that can */
 export const savePlace = places => (places.find(w => w.kind === 'personal' && w.active) || places.find(w => w.active) || places[0] || {}).id;
 export const downloaded = (name, old) => 'Downloaded \u201c' + name + '\u201d to this computer' + (old ? '. The copy in the cloud is still the older one' : '');
@@ -597,7 +599,7 @@ export function cloudSaver(app) {
     };
   }
   /* a new link, or none */
-  function relink(link) { looked = 0; since = 0; fault = null; following = false; own = false; clearTimeout(timer); clearTimeout(waiting); timer = waiting = null; touched = null; again = false; app.unask(); app.setLink(link); return leaseStart(); }
+  function relink(link) { if (link) versionFrom.link = null; looked = 0; since = 0; fault = null; following = false; own = false; clearTimeout(timer); clearTimeout(waiting); timer = waiting = null; touched = null; again = false; app.unask(); app.setLink(link); return leaseStart(); }
   /* how things stand, for savedWords. (Offline is said of changes the cloud has not had) */
   const state = () => { const link = app.link(); return { link, same: !!(link && link.dirty && touched && touched.link === link && touched.same), standing: standing(link), busy: busy && !(link && link.dirty === false), editing: lease.editing && !lease.held ? lease.editing.name : '', at: link && link.at,
     offline: !!(fault && fault.offline) || typeof navigator !== 'undefined' && navigator.onLine === false, failed: fault && fault.text ? fault.text : '', following }; };
@@ -612,6 +614,7 @@ export function cloudSaver(app) {
     /* another bench has taken this one's place (File > New, Open, an example): the last changes to the one that left
        (text, name: as it was) go up, and what is here now is no longer the cloud's */
     leave(text, name) {
+      versionFrom.link = null;
       const was = app.link();
       if (was) { sendLeft(was, text, name); leaseStop(was); }
       placeNew(was);

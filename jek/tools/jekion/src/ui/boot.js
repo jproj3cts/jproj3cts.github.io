@@ -1,6 +1,7 @@
 import { markUnsaved, unsaved } from './actions.js';
 import { savedHere } from '../io/open.js';
 import { keptNote } from '../../../shared/ui/stay-note.js';
+import { wireVersionsLink } from '../../../shared/io/earlier.js';
 import { EMBED, TEST_MODE } from '../../../shared/core/runtime.js';
 import { installHooks } from '../../../shared/core/app-hooks.js';
 import { needsShown } from '../../../shared/ui/pro.js';
@@ -122,6 +123,7 @@ const hubNew = () => {
 };
 if (!TEST_MODE && !EMBED && location.hash === '#new') hubNew();
 if (!TEST_MODE && !EMBED) window.addEventListener('hashchange', () => { const cl = location.hash.match(/^#cloud=([A-Za-z0-9_-]+)(?:@(\d+))?$/); if (cl || location.hash === '#benches') cloudHash(cl, location.hash === '#benches'); else if (location.hash === '#new') hubNew(); });
+if (!TEST_MODE && !EMBED) wireVersionsLink();
 // the tests' and the console's handle on the tool
 window.JEKion = {
   version: APP_VERSION,

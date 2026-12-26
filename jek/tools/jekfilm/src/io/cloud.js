@@ -10,10 +10,10 @@ import { film, forgetUndo, render } from '../ui/designer.js';
 import { toast } from '../ui/bar.js';
 import { filmAutosave, filmKeepNow, keeper, openFilmData, saveFilmFile, savedLink } from './files.js';
 import { placeNew, placeNow } from '../../../shared/core/bench-place.js';
-import { askOpen, barSave, cloudSaver, openedOld, saveShown, versionName } from '../../../shared/io/cloud-save.js';
+import { askOpen, barSave, cloudSaver, openedOld, saveShown, versionFrom, versionName } from '../../../shared/io/cloud-save.js';
 import { savedShown, wireSavedLine } from '../../../shared/io/saved-line.js';
 import { cloudCopier } from '../../../shared/io/cloud-copy.js';
-import { folderWindow, openFromFiles } from '../../../shared/ui/folder-window.js';
+import { folderOf, folderWindow, openFromFiles } from '../../../shared/ui/folder-window.js';
 
 /* ==========================================================================
    Coatings in the cloud: the same accounts, workspaces, folders and API as every JEK app's benches, so a coating sits
@@ -163,7 +163,7 @@ export async function saveToCloud() {
   if (!account) return;
   if (!newPlaces().length) { designPro('save to the cloud'); return; }
   await folderWindow({
-    title: 'Save to the cloud', app: 'jekfilm', name: film.name, at: filmFor && filmFor.ws ? { ws: filmFor.ws, folder: filmFor.folder } : null,
+    title: 'Save to the cloud', app: 'jekfilm', name: film.name, at: filmFor && filmFor.ws ? { ws: filmFor.ws, folder: filmFor.folder } : folderOf(versionFrom.link),
     words: filmFor ? 'It opens on the bench’s own folder: a coating kept there is offered in its faces’ Coating lists.' : 'Kept in the folder of the benches it is for, it is offered in their faces’ Coating lists.',
     take: async at => {
       film.name = at.name;
@@ -189,7 +189,8 @@ function filmTell(link) {
   } catch (err) { /* no channel: JEKray finds out when the bench is next opened */ }
 }
 /* ---------- the picture JEKsuite shows: the stack, and its reflectance across the band ---------- */
-const FILM_THUMB_EVERY = 5 * 60000;
+const FILM_THUMB_EVERY = 20000;
+let thumbSoon = null;
 export function filmThumbCanvas(f) {
   const W = 480, H = 300, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const g = cv.getContext('2d'), C = filmCurves(f);
@@ -213,7 +214,9 @@ export function filmThumbCanvas(f) {
 async function filmThumb(link, force) {
   if (!link || TEST_MODE) return;
   link.thumbOld = true;                    // (until this one is there: sent as the page is looked away from, io/cloud-save.js)
-  if (!force && Date.now() - (link.thumbAt || 0) < FILM_THUMB_EVERY) return;
+  const wait = FILM_THUMB_EVERY - (Date.now() - (link.thumbAt || 0));
+  clearTimeout(thumbSoon);
+  if (!force && wait > 0) { thumbSoon = setTimeout(() => { if (filmLink === link) filmThumb(link, true); }, wait); return; }       // (too soon after the last: the last changes' own picture follows)
   link.thumbAt = Date.now();
   const blob = await new Promise(res => filmThumbCanvas(film).toBlob(res, 'image/webp', 0.85));
   if (!blob || filmLink !== link) return;

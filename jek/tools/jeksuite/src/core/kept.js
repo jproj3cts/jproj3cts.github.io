@@ -43,3 +43,22 @@ export function keptHere(get, keys = []) {
   }
   return out.sort((a, b) => b.at - a.at);
 }
+/* the earlier versions each app keeps beside its autosave (shared/io/earlier.js: snaps), for the ones that have any, as
+   { app, n, name (the last one's), at }. Theirs to open: File › Earlier versions there */
+export const EARLIER_KEYS = { jekray: 'jek-raytracer-snapshots', jekoptic: 'jek-raytracer-snapshots-optic', jekrf: 'jek-raytracer-snapshots-rf', jekrfd: 'jek-raytracer-snapshots-rfd',
+  jekfilm: 'jek-film-snapshots', jekion: 'jek-ion-snapshots', jekcad: 'jek-cad-snapshots' };
+const earlierRead = new Map();
+export function earlierHere(get) {
+  const out = [];
+  for (const [app, key] of Object.entries(EARLIER_KEYS)) {
+    const text = get(key) || '', was = earlierRead.get(key);
+    let e = was && was.text === text ? was.e : null;
+    if (text && !(was && was.text === text)) try {
+      const L = JSON.parse(text).filter(s => s && typeof s.json === 'string');
+      if (L.length) e = { app, n: L.length, name: String(L[0].name || '').trim() || 'Untitled', at: +L[0].t || 0 };
+    } catch (err) { /* unreadable: none */ }
+    earlierRead.set(key, { text, e });
+    if (e) out.push(Object.assign({}, e));
+  }
+  return out.sort((a, b) => b.at - a.at);
+}

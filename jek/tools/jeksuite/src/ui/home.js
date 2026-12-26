@@ -8,7 +8,7 @@ import { h } from '../../../shared/ui/dom.js';
 import { wireSwitcher } from '../../../shared/ui/switcher.js';
 import { SORTS, countOf, doneSay, folderCounts, folderFits, folderTree, kindMany, manyOf, notCompared, runOf, sortBenches } from '../core/files.js';
 import { changedAgo, docKind, folderKids, folderPath, folderStats, nameOrder, sizeWords } from '../../../shared/core/folders.js';
-import { KEPT_KEYS, keptHere } from '../core/kept.js';
+import { EARLIER_KEYS, KEPT_KEYS, earlierHere, keptHere } from '../core/kept.js';
 import { API_BASE, account, accountKnown, accountMenuRows, api, avatarNode, fillAccount, setAccount, showSubscribe, showTeam } from '../../../shared/io/account.js';
 import { FILE_KINDS, MAX_CLOUD_FILE, acceptOf, fileKind, readCloudFile, replaceFile, uploadFile } from '../../../shared/io/my-files.js';
 
@@ -302,13 +302,20 @@ const homeSay = (fn, ok, not, undo) => async () => {
    in Recent, among what a search finds, and under the sign-in panel. Only read here (core/kept.js); Open opens the app,
    which brings it back. */
 const keptNow = () => { try { return keptHere(k => localStorage.getItem(k), Object.keys(localStorage)); } catch (err) { return []; } };
-function keptList(list) {
-  if (!list.length) return null;
+const earlierNow = () => { try { return earlierHere(k => localStorage.getItem(k)); } catch (err) { return []; } };
+/* signed out: also a cloud file's changes the cloud has not had */
+const keptAlone = () => keptNow().filter(k => !k.id || (!account && k.waiting));
+/* found: only what a search found, so no word of the earlier versions */
+function keptList(list, found) {
+  const before = found ? [] : earlierNow();
+  // (nothing but earlier versions: said where the cloud does not have the work)
+  if (!list.length && !(before.length && (!account || proWhy()))) return null;
   return h('section', { class: 'rt-hkept', id: 'homeKept', 'aria-labelledby': 'homeKeptTitle' },
     h('h3', { id: 'homeKeptTitle' }, 'In this browser only'),
-    h('p', { class: 'rt-subsmall' }, 'The last work of each app that is not in the cloud. ' + (!account ? 'It stays when you sign in.' : proWhy() ? 'To keep it elsewhere, open it and save it as a file from the File menu.' : 'To keep it with your files, open it and press Save to cloud in the File menu.')),
+    !list.length ? null : h('p', { class: 'rt-subsmall' }, 'The last work of each app that is not in the cloud. ' + (!account ? 'It stays when you sign in.' : proWhy() ? 'To keep it elsewhere, open it and save it as a file from the File menu.' : 'To keep it with your files, open it and press Save to cloud in the File menu.')),
     ...list.map(k => h('div', { class: 'rt-hkeptrow', 'data-kept': k.app }, h('span', { class: 'rt-htool ' + k.app }, shortOf(k.app)), h('b', { title: k.name }, k.name),
-      h('small', null, k.at ? 'Kept ' + changedAgo(k.at) : ''), h('button', { type: 'button', class: 'rt-btn', title: 'Open it in ' + inApp(k.app), onclick: () => { track('cloud', 'app.' + k.app); openApp(k.app); } }, 'Open'))));
+      h('small', null, (k.id ? 'Changes not in the cloud yet \u00b7 ' : '') + (k.at ? 'Kept ' + changedAgo(k.at) : '')), h('button', { type: 'button', class: 'rt-btn', title: 'Open it in ' + inApp(k.app), onclick: () => { track('cloud', 'app.' + k.app); openApp(k.app, k.id ? 'cloud=' + k.id : undefined); } }, 'Open'))),
+    before.length ? h('p', { class: 'rt-hbefore', id: 'homeBefore' }, 'Older work kept in this browser: ', ...before.flatMap((e, i) => [i ? ', ' : '', h('button', { type: 'button', class: 'rt-link', 'data-before': e.app, title: 'The last is \u201c' + e.name + '\u201d, ' + changedAgo(e.at), onclick: () => openApp(e.app, 'versions') }, shortOf(e.app) + ' (' + e.n + ')')])) : null);
 }
 /* what each role in a team may do (the API's rules: jek-api/src/benches.js, teams.js) */
 const MAY = { owner: 'Opens and changes everything, moves files out of the team, invites people and sets their roles, and pays for the team.',
@@ -584,10 +591,21 @@ const stay = new Map();
 /* when and where a folder was opened by a click: the second click of a double-click there is not for what comes up under it */
 let wentAt = null;
 const sameClick = e => wentAt && e.detail > 0 && e.timeStamp - wentAt.t < 600 && Math.hypot(e.clientX - wentAt.x, e.clientY - wentAt.y) < 8;
+let offT = null;
+/* a cloud file with changes made in this browser that the cloud has not had: they go up as the app opens it, with a connection */
+const waitsMark = tool => h('small', { class: 'rt-hwaits', title: 'Changes made in this browser that are not in the cloud yet. They are sent when ' + inApp(tool) + ' is next open and there is a connection.' }, homeIcon('cloud'), 'Changes waiting in this browser');
+/* the list as it last was, with no connection: what has been changed here since is marked on it */
+function markWaits() {
+  const waiting = keptNow().filter(k => k.id && k.waiting);
+  for (const k of waiting) for (const card of document.querySelectorAll('#homeList [data-bench]')) if (card.dataset.bench === k.id && !card.querySelector('.rt-hwaits')) (card.querySelector('.rt-hinfo') || card).append(waitsMark(k.app));
+}
 function sayOff(err) {
   const note = document.getElementById('homeOff');
   note.hidden = !err;
+  clearTimeout(offT);
   if (!err) { offPlace = null; return; }
+  // (asked again by itself every few seconds: a connection can be back without the browser saying so)
+  offT = setTimeout(homeQuiet, 5000); markWaits();
   const what = offLine(err) ? 'There is no connection' : err.status === 429 ? 'Too many requests were made just now' : 'The service did not answer';
   note.replaceChildren(what + (drawnPlace ? ', so this is the list as it last was. ' : ', so your files cannot be shown. '), h('button', { type: 'button', class: 'rt-link', id: 'homeAgain', onclick: homeAgain }, 'Try again'));
 }
@@ -613,6 +631,7 @@ export async function fillHome({ quiet } = {}) {
   document.title = cloudPlace.view === 'home' ? 'JEKsuite' : 'Files \u00b7 JEKsuite';
   if (cloudPlace.view === 'home') { await drawStart(); return; }
   if (!account) { signedOutView(); return; }
+  wentOut = false;
   { const s = document.getElementById('homeSearch'); s.disabled = false; s.title = ''; }
   const places = account.workspaces.filter(w => w.kind !== 'institution');
   if (!cloudPlace.ws || !places.some(w => w.id === cloudPlace.ws)) cloudPlace.ws = (personalWs() || places[0] || {}).id;
@@ -630,7 +649,7 @@ export async function fillHome({ quiet } = {}) {
     if (seq !== homeSeq) return;
     box.removeAttribute('aria-busy');
     if (err.status === 404 && P.view === 'history') { Object.assign(P, { view: 'folder', history: null }); toast('That file is not available to you', true); fillHome(); return; }
-    if (err.status === 401) { box.replaceChildren(h('p', { class: 'rt-hempty' }, 'You are signed out. Sign in again, top right.')); setAccount(null); fillAccount(); return; }
+    if (err.status === 401) { wentOut = true; setAccount(null); fillAccount(); return; }
     // the list stays as it was, and so does the place it is of; Try again goes to the one asked for
     if (!drawnPlace) box.replaceChildren();
     // (what is done meanwhile in the list still shown does not change where Try again goes)
@@ -704,8 +723,8 @@ export async function fillHome({ quiet } = {}) {
     fillHome();
   };
   const undoJobs = async done => {
-    const jobs = done.filter(j => j.back).reverse().map(j => ({ name: j.name, run: j.back }));
-    sayJobs(await runJobs(jobs, 'Putting back'), jobs.length, 'Put back ' + (jobs.length === 1 ? '“' + jobs[0].name + '”' : 'all ' + jobs.length), 'put back');
+    const jobs = done.filter(j => j.back).reverse().map(j => ({ name: j.name, run: j.back })), dirs = done.filter(j => j.back && j.folder).length;
+    sayJobs(await runJobs(jobs, 'Putting back'), jobs.length, 'Put back ' + (jobs.length === 1 ? '“' + jobs[0].name + '”' : dirs ? [jobs.length > dirs ? countOf(jobs.length - dirs, 'file') : null, countOf(dirs, 'folder')].filter(Boolean).join(' and ') : 'all ' + jobs.length), 'put back');
     fillHome();
   };
   // files go to the bin, and a folder with all it holds: its files (those in the folders inside it too) to the bin, then the
@@ -730,7 +749,7 @@ export async function fillHome({ quiet } = {}) {
       try { await api('/v1/benches/' + b.id + '/undelete', { method: 'POST' }); } catch (err) { if (err.status !== 409) throw err; }   // (back already: the step after it is tried again)
       if (made.has(b.folder_id)) await api('/v1/benches/' + b.id, Object.assign({ method: 'PATCH' }, jsonBody({ folder_id: made.get(b.folder_id) })));
     } })),
-    ...gone.slice().reverse().map(f => ({ name: f.name, id: f.id, run: del('/v1/workspaces/' + ws + '/folders/' + f.id), back: can ? async () => {
+    ...gone.slice().reverse().map(f => ({ name: f.name, id: f.id, folder: true, run: del('/v1/workspaces/' + ws + '/folders/' + f.id), back: can ? async () => {
       const n = await api('/v1/workspaces/' + ws + '/folders', Object.assign({ method: 'POST' }, jsonBody({ name: f.name, parent_id: made.get(f.parent_id) || f.parent_id || null })));
       made.set(f.id, n.id);
     } : null }))];
@@ -925,7 +944,7 @@ export async function fillHome({ quiet } = {}) {
   if (P.view === 'history') {
     const b = data.bench;
     crumbs.replaceChildren(cr(null), ...pathOf(b.folder_id).flatMap(f => [sep, cr(f)]), sep, b.name);
-  } else crumbs.replaceChildren(...(P.q ? [cr(null), sep, 'Search: “' + P.q + '”']
+  } else crumbs.replaceChildren(...(P.q ? [cr(null), sep, ...(P.view === 'bin' ? [link('Bin', go('bin')), sep] : []), 'Search: “' + P.q + '”']
     : P.view === 'bin' ? [cr(null), sep, 'Bin'] : P.view === 'recent' ? [cr(null), sep, 'Recent'] : every ? [cr(null), sep, everyWord[0].toUpperCase() + everyWord.slice(1)]
     : pathOf(P.folder).length ? [cr(null), ...pathOf(P.folder).flatMap((f, i, a) => [sep, i === a.length - 1 ? last(f) : cr(f)])] : [last(null)]));
   if (viewing) crumbs.append(' ', h('span', { class: 'rt-hviewonly', title: VIEW_ONLY + ' Its owner or an admin can make you an editor.' }, 'View only'));
@@ -934,7 +953,7 @@ export async function fillHome({ quiet } = {}) {
   const under = P.folder && byId.get(P.folder);
   upTo = P.view === 'history' ? go('folder', data.bench.folder_id) : under && !P.q ? go('folder', under.parent_id && byId.has(under.parent_id) ? under.parent_id : null) : P.q ? go('folder', P.folder) : P.view !== 'folder' ? go('folder', null) : null;
   upWhy = 'This is the top of ' + top; sayNav();
-  document.getElementById('homeSearch').placeholder = narrow ? 'Search by name' : 'Search ' + (under && P.view === 'folder' ? under.name : top);
+  document.getElementById('homeSearch').placeholder = narrow ? 'Search by name' : P.view === 'bin' ? 'Search the Bin' : 'Search ' + (under && P.view === 'folder' ? under.name : top);
   note.hidden = active || P.view === 'history';
   note.replaceChildren('Saving, copying and organising need JEKrayPro. Files here can still be opened and downloaded. ', link('Subscribe', () => showSubscribe()));
   // the tools: sort, grid or rows, a new folder
@@ -1027,9 +1046,9 @@ export async function fillHome({ quiet } = {}) {
   // the strip: what is here and picked, the storage, and what is not in the cloud when something is not
   const strip = (shown, items) => {
     const size = items ? items.benches.reduce((t, b) => t + b.size_bytes, 0) : 0, n = items ? items.benches.length + items.folders.length : 0;
-    const waits = kept.filter(k => k.waiting).length;
+    const waiting = kept.filter(k => k.waiting), waits = waiting.length;
     sayStrip(P.view === 'history' ? '' : countOf(shown, 'item') + (n ? ' · ' + n + ' selected' + (items.benches.length ? ', ' + sizeWords(size) : '') : ''), foot().some(Boolean) ? h('span', { id: 'stripStore' }, ...foot().reverse()) : null,
-      waits ? 'Changes waiting in this browser' : !active ? 'Saving to the cloud needs JEKrayPro' : 'In the cloud, up to date', waits > 0 || !active);
+      waits ? h('button', { type: 'button', class: 'rt-link', id: 'stripSend', title: 'Open \u201c' + waiting[0].name + '\u201d in ' + inApp(waiting[0].app) + ', which sends them', onclick: () => openApp(waiting[0].app, 'cloud=' + waiting[0].id) }, 'Changes waiting in this browser: open to send') : !active ? 'Saving to the cloud needs JEKrayPro' : 'In the cloud, up to date', waits > 0 || !active);
   };
   if (narrow) tools.replaceChildren(...[team ? h('button', { type: 'button', class: 'rt-btn', id: 'homeMembers', title: 'Who is in ' + top + ', and what each may do', onclick: () => showMembers(wsInfo) }, homeIcon('users'), ' Members') : null, sortSel,
     P.view !== 'history' ? h('button', { type: 'button', class: 'rt-btn', title: homeView.rows ? 'Show as cards' : 'Show as a list', 'aria-label': homeView.rows ? 'Show as cards' : 'Show as a list',
@@ -1218,7 +1237,7 @@ export async function fillHome({ quiet } = {}) {
   // the folders here; in a search, those whose names match it, wherever they are
   // (a search is of the folder shown and all inside it, until all of the workspace is asked for)
   const scope = P.q && P.folder && !P.qAll ? new Set(folderTree(folders, P.folder).map(f => f.id)) : null;
-  const foldersHere = P.q ? (P.view === 'links' ? [] : folders.filter(f => (!scope || (scope.has(f.id) && f.id !== P.folder)) && f.name.toLowerCase().includes(P.q.toLowerCase()) || stay.has('f:' + f.id)).sort((a, b) => nameOrder(a.name, b.name)))
+  const foldersHere = P.q ? (P.view === 'links' || bin ? [] : folders.filter(f => (!scope || (scope.has(f.id) && f.id !== P.folder)) && f.name.toLowerCase().includes(P.q.toLowerCase()) || stay.has('f:' + f.id)).sort((a, b) => nameOrder(a.name, b.name)))
     : P.view === 'folder' ? (kids.get(P.folder) || []).slice() : [];
   // in a wider window than a phone's, one maker for a folder's and a file's row or picture. A click selects it (with Ctrl one more,
   // with Shift a run), a double-click opens it, and so does Enter, or a press with no pointer (e.detail 0), on its button
@@ -1294,7 +1313,7 @@ export async function fillHome({ quiet } = {}) {
     return dropOn(card, { folder: f.id });
   });
   if (!narrow && sortKey === 'name' && ord.flip) foldersHere.reverse();
-  let benches = data.benches.filter(b => !scope || scope.has(b.folder_id));
+  let benches = data.benches.filter(b => (!scope || scope.has(b.folder_id)) && (!bin || !P.q || P.q.toLowerCase().split(/\s+/).every(w => b.name.toLowerCase().includes(w))));
   const whereText = b => (b.folder_id && byId.get(b.folder_id) ? pathText(b.folder_id) : '');
   // (a search is of everything, wherever it was made from)
   if (P.view === 'recent' && !P.q) benches = sortBenches(benches, 'changed').slice(0, 24);
@@ -1448,12 +1467,13 @@ export async function fillHome({ quiet } = {}) {
     const fork = b.forked_from ? h('small', { class: 'rt-hfork', title: 'Copied from “' + b.forked_from.name + '”, version ' + b.forked_from.version }, homeIcon('fork'), 'from “' + b.forked_from.name + '”') : null;
     const who = b.editing && account && b.editing.id !== account.user.id ? h('small', { class: 'rt-hwho', title: b.editing.name + ' has this file open to edit' }, avatarNode(b.editing, 'small'), b.editing.name + ' is editing') : null;
     // changes made in this browser that the cloud has not had yet: they go up when the app next has it open
-    const waits = !bin && kept.some(k => k.id === b.id && k.waiting) ? h('small', { class: 'rt-hwaits', title: 'Changes made in this browser that are not in the cloud yet. They are sent when ' + inApp(b.tool) + ' is next open and there is a connection.' }, homeIcon('cloud'), 'Changes waiting in this browser') : null;
+    const waits = !bin && kept.some(k => k.id === b.id && k.waiting) ? waitsMark(b.tool) : null;
     if (!narrow) detailOf.set(b.id, () => {
       const by = b.updated_by && b.updated_by.name ? (account && b.updated_by.id === account.user.id ? ', by you' : ', by ' + b.updated_by.name) : '', waiting = kept.some(k => k.id === b.id && k.waiting);
       const big = file || !b.thumb ? pic.cloneNode(true) : h('img', { class: 'thumb', src: API_BASE + b.thumb, alt: 'The picture of “' + b.name + '”' });
       return [...face(big, b.name, docKind(b)), facts([['Folder', b.folder_id && byId.get(b.folder_id) ? pathText(b.folder_id) : top], ['Changed', changedAgo(b.updated_at) + by], bin ? ['Deleted', changedAgo(b.deleted_at) + ', ' + countOf(daysLeft, 'day') + ' left'] : null, ['Size', sizeWords(b.size_bytes)],
         ['Kept', bin ? 'In the Bin' : waiting ? 'Changes waiting in this browser' : 'In the cloud' + (b.version ? ', version ' + b.version : ''), bin || waiting ? '' : 'ok']]),
+      waiting ? h('p', { class: 'rt-subsmall', id: 'sideWaits' }, 'Opening it in ' + inApp(b.tool) + ' sends them.') : null,
       bin ? (writer ? act('Restore', 'restore', () => restoreItems([b]), 'primary') : null) : file ? act('Download', 'download', () => homeDownload(b), 'primary') : Object.assign(act('Open in ' + inApp(b.tool), null, () => homeOpenBench(b.id, null, b), 'primary'), { id: 'sideOpen' }),
       h('div', { class: 'rt-hsideacts' }, file ? null : act('History', 'history', () => { Object.assign(P, { app: null, view: 'history', history: { id: b.id, name: b.name } }); fillHome(); }), file || bin ? null : act('Download', 'download', () => homeSaveFile(b)),
         bin && purges ? act('Delete for good', 'trash', () => purgeItems([b]), 'danger') : null)];
@@ -1476,8 +1496,8 @@ export async function fillHome({ quiet } = {}) {
   });
   P.flash = null;
   // (the person's own place, or a search; on an app's page that app's alone)
-  const words = P.q.toLowerCase().split(/\s+/).filter(Boolean), here0 = P.q ? true : wsInfo && wsInfo.kind === 'personal' && !P.folder && !bin;
-  const local = here0 ? keptList(kept.filter(k => !k.id && (!every || k.app === every.id) && words.every(w => k.name.toLowerCase().includes(w)))) : null;
+  const words = P.q.toLowerCase().split(/\s+/).filter(Boolean), here0 = P.q ? !bin : wsInfo && wsInfo.kind === 'personal' && !P.folder && !bin;
+  const local = here0 ? keptList(kept.filter(k => !k.id && (!every || k.app === every.id) && words.every(w => k.name.toLowerCase().includes(w))), !!P.q) : null;
   const said = [every && !P.q ? h('p', { class: 'rt-hsaid', id: 'homeEvery', role: 'status' }, 'Only ' + everyWord + ' shown, from every folder of ' + top + '. ', link('Show all files', go('folder', null))) : null, only ? h('p', { class: 'rt-hsaid', id: 'homeOnly', role: 'status' }, 'Only ' + kindMany(only) + ' shown: ' + (benches.length + foldersHere.length) + ' of ' + countOf(wholeList, 'item') + '. ', link('Show all', showOnly(null))) : null,
     P.q && P.folder ? h('p', { class: 'rt-hsaid', id: 'homeScope' }, P.qAll ? 'All of ' + top + ' was searched. ' : 'Searched in “' + byId.get(P.folder).name + '” and the folders inside it. ',
       link(P.qAll ? 'Search only “' + byId.get(P.folder).name + '”' : 'Search all of ' + top, () => { P.qAll = !P.qAll; fillHome(); })) : null];
@@ -1499,10 +1519,10 @@ export async function fillHome({ quiet } = {}) {
     if (folderCards.length) out.push(benchCards.length ? h('h3', null, 'Folders') : null, h('div', { class: 'rt-hgrid folders' }, ...folderCards));
     if (benchCards.length) out.push(folderCards.length ? h('h3', null, 'Benches') : null, h('div', { class: 'rt-hgrid' }, ...benchCards));
   }
-  if (!folderCards.length && !benchCards.length && !(local && P.q)) out.push(h('p', { class: 'rt-hempty' }, bin ? 'The bin is empty. Deleted files stay here for 30 days.'
+  if (!folderCards.length && !benchCards.length && !(local && P.q)) out.push(h('p', { class: 'rt-hempty' }, bin && P.q ? 'Nothing in the Bin matches “' + P.q + '”.' : bin ? 'The bin is empty. Deleted files stay here for 30 days.'
     : only ? 'None here.' : homeView.only && !every ? 'No ' + filesOf(homeView.only) + ' here.'
     : P.q ? 'Nothing matches “' + P.q + '”.' : P.view === 'recent' ? (proWhy() ? 'Nothing in the cloud yet. ' + NO_CLOUD : 'Nothing yet.') : P.folder ? 'This folder is empty.'
-    : every ? 'No ' + everyWord + ' here yet. ' + (proWhy() ? NO_CLOUD : 'Start one, or save one from ' + inApp(every.id) + ' with File › Save to cloud.') : proWhy() ? 'No files yet. ' + NO_CLOUD : 'No files yet. Start one with New, or use Save to cloud in an app’s File menu.'));
+    : every ? 'No ' + everyWord + ' here yet. ' + (proWhy() ? NO_CLOUD : 'Start one, or save one from ' + inApp(every.id) + ' with File › Save to cloud.') : proWhy() ? (local ? 'No files in the cloud yet. ' : 'No files yet. ') + NO_CLOUD : (local ? 'No files in the cloud yet.' : 'No files yet.') + ' Start one with New, or use Save to cloud in an app’s File menu.'));
   homeKeys = {
     clear: () => { noneOf(); paintPicked(); },
     up: () => { if (upTo) upTo(); },
@@ -1556,7 +1576,7 @@ async function drawStart() {
       subs.length ? h('div', { class: 'rt-htilesubs' }, ...subs.map(x => h('button', { type: 'button', class: 'rt-htilesub ' + x.id, title: 'Open the ' + x.name, onclick: run(x) }, homeIcon(x.icon), x.name))) : null],
     [btn('Open', run(a), out && a.id === 'jekray'), out && EXAMPLES[a.id] ? btn('Try an example', run(a, EXAMPLES[a.id])) : btn('New ' + (a.id === 'jekcad' ? 'part' : thingOf(a.id)), () => startNew(a.id))]);
   })];
-  const carry = h('div', { id: 'startCarry' }), kept = keptList(keptNow().filter(k => !k.id));
+  const carry = h('div', { id: 'startCarry' }), kept = keptList(keptAlone());
   start.replaceChildren(...[h('h1', null, out ? 'Optics, coatings and CAD in your browser' : 'JEKsuite'), h('p', { class: 'rt-hstartline' }, out ? 'Open any app and try it now. A free account lets you save your work as a file.' : 'Optics, coatings and CAD in your browser.'),
     h('div', { class: 'rt-htiles' }, ...tiles), carry, kept].filter(Boolean));
   if (out) return;
@@ -1671,7 +1691,8 @@ export function startNew(app, into) {
 }
 
 /* Signed out: what the hub is, the ways in, and the apps (which need no account to use) */
-export function signedOutView() {
+export let wentOut = false;              // signed out while the page was open, unasked
+function signedOutView() {
   const rail = document.getElementById('homeRail'), box = document.getElementById('homeList');
   { const s = document.getElementById('homeSearch'); s.disabled = true; s.value = ''; s.title = 'Sign in to search your files'; }
   document.getElementById('homeDetails').hidden = true;
@@ -1685,12 +1706,13 @@ export function signedOutView() {
   box.classList.remove('rows', 'tbl', 'picking');
   box.replaceChildren(
     h('div', { class: 'rt-hsignin' },
-      h('h2', null, 'Sign in to see your files'),
-      h('p', null, 'JEKsuite holds every file you keep in the cloud, from every JEK app, in your workspace and your teams’: open any of them in its app, see its history, make copies, compare versions and bring changes together, and manage your account, plan and teams. One account signs you in to every app.'),
-      h('div', { class: 'rt-actions', style: 'justify-content:flex-start' }, h('button', { type: 'button', class: 'rt-btn primary', id: 'homeSignIn', onclick: openAccountMenu }, 'Sign in or create an account'),
+      h('h2', null, wentOut ? 'You have been signed out' : 'Sign in to see your files'),
+      wentOut ? h('p', { id: 'homeWentOut' }, 'Your files are still in the cloud: sign in again to see them.' + (keptAlone().length ? ' Work that is not there yet is kept in this browser, below.' : '')) : null,
+      wentOut ? null : h('p', null, 'JEKsuite holds every file you keep in the cloud, from every JEK app, in your workspace and your teams’: open any of them in its app, see its history, make copies, compare versions and bring changes together, and manage your account, plan and teams. One account signs you in to every app.'),
+      h('div', { class: 'rt-actions', style: 'justify-content:flex-start' }, h('button', { type: 'button', class: 'rt-btn primary', id: 'homeSignIn', onclick: openAccountMenu }, wentOut ? 'Sign in again' : 'Sign in or create an account'),
         h('button', { type: 'button', class: 'rt-btn', onclick: () => showSubscribe() }, 'JEKrayPro: plans and prices')),
       homePriceLine()),
-    keptList(keptNow().filter(k => !k.id)) || '',
+    keptList(keptAlone()) || '',
     appLinks());
 }
 /* JEKrayPro's price, signed out: the monthly and yearly Pro prices as the API (Stripe) has them, the same the plans
@@ -1825,7 +1847,7 @@ export function wireHome() {
   let searchT = null;
   search.addEventListener('input', () => {
     clearTimeout(searchT);
-    searchT = setTimeout(() => { Object.assign(cloudPlace, { q: search.value.trim(), history: null }); if (['history', 'bin', 'kind', 'home'].includes(cloudPlace.view)) cloudPlace.view = 'folder'; fillHome(); document.getElementById('homeMain').scrollTop = 0; }, 250);
+    searchT = setTimeout(() => { Object.assign(cloudPlace, { q: search.value.trim(), history: null }); if (['history', 'kind', 'home'].includes(cloudPlace.view)) cloudPlace.view = 'folder'; fillHome(); document.getElementById('homeMain').scrollTop = 0; }, 250);
   });
   window.addEventListener('keydown', e => { if (e.key === 'Escape' && document.querySelector('.rt-hmenu') && !document.querySelector('dialog[open]')) closeMenu(); });
   // the list's keys: Escape lets go of what is picked, Ctrl+A picks every bench shown, Delete bins the picked, F2
@@ -1854,8 +1876,8 @@ export function wireHome() {
   window.addEventListener('focus', homeQuiet);
   window.addEventListener('online', homeQuiet);
   // (an app in another tab keeping its work: what is said of it here follows)
-  const keptKeys = new Set(Object.values(KEPT_KEYS).flat());
-  window.addEventListener('storage', e => { if (keptKeys.has(e.key)) homeQuiet(); });
+  const keptKeys = new Set([...Object.values(KEPT_KEYS).flat(), ...Object.values(EARLIER_KEYS)]);
+  window.addEventListener('storage', e => { if (keptKeys.has(e.key) || e.key && e.key.includes(':unsent:')) homeQuiet(); });
   for (const [ev, on] of [['pointerdown', true], ['pointerup', false], ['pointercancel', false], ['dragend', false]]) window.addEventListener(ev, () => { pressed = on; }, true);
   // (leaving while files are being moved would leave the rest where they are: the browser asks)
   window.addEventListener('beforeunload', e => { if (jobsOn) { e.preventDefault(); e.returnValue = ''; } });

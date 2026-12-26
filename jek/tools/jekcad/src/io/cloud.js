@@ -10,10 +10,10 @@ import { keepWorkNow, keeper, nameOffer, openDocData, saveFile, savedLink, sched
 import { API_BASE, account, accountKnown, accountLoaded, accountsOn, cloudStanding, lookAgain, viewsOnly, api, fillAccount, setAccount } from '../../../shared/io/account.js';
 import { cadSignIn } from './cad-account.js';
 import { placeNow } from '../../../shared/core/bench-place.js';
-import { askOpen, barSave, cloudSaver, openedOld, saveShown, versionName } from '../../../shared/io/cloud-save.js';
+import { askOpen, barSave, cloudSaver, openedOld, saveShown, versionFrom, versionName } from '../../../shared/io/cloud-save.js';
 import { savedShown, wireSavedLine } from '../../../shared/io/saved-line.js';
 import { cloudCopier } from '../../../shared/io/cloud-copy.js';
-import { folderWindow, openFromFiles } from '../../../shared/ui/folder-window.js';
+import { folderOf, folderWindow, openFromFiles } from '../../../shared/ui/folder-window.js';
 
 export let cloud = null, cloudOpening = false;       // the cloud document this one is linked to, and while one is being opened
 const setCloud = v => { cloud = v; }, setCloudOpening = v => { cloudOpening = v; };
@@ -109,7 +109,7 @@ export const saveBench = () => barSave({ out: saver.outAtSave, settled: accounts
 /* the Part Studio put in the cloud: its name and folder asked in the folder window (ui/folder-window.js) */
 function newCloudBench() {
   return folderWindow({
-    title: 'Save to the cloud', app: 'jekcad', name: nameOffer(),
+    title: 'Save to the cloud', app: 'jekcad', at: folderOf(versionFrom.link), name: nameOffer(),
     take: async at => {
       const nm = at.name; setName(nm); scheduleSave();
       const b = await api('/v1/workspaces/' + at.ws + '/benches', Object.assign({ method: 'POST' }, jsonBody({ name: nm, folder_id: at.folder, content: cloudContent() })));
@@ -134,7 +134,8 @@ async function cloudFork() {
   await copier.make();
 }
 /* ---------- the picture ---------- */
-const THUMB_W = 320, THUMB_H = 200, THUMB_EVERY = 2 * 60 * 1000;
+const THUMB_W = 320, THUMB_H = 200, THUMB_EVERY = 20 * 1000;
+let thumbSoon = null;
 function benchThumb() {
   return new Promise(resolve => {
     try {
@@ -153,7 +154,9 @@ function benchThumb() {
 async function cloudThumb(link, force) {
   if (!link || TEST_MODE) return;
   link.thumbOld = true;                    // (until this one is there: sent as the page is looked away from, io/cloud-save.js)
-  if (!force && Date.now() - (link.thumbAt || 0) < THUMB_EVERY) return;
+  const wait = THUMB_EVERY - (Date.now() - (link.thumbAt || 0));
+  clearTimeout(thumbSoon);
+  if (!force && wait > 0) { thumbSoon = setTimeout(() => { if (cloud === link) cloudThumb(link, true); }, wait); return; }       // (too soon after the last: the last changes' own picture follows)
   link.thumbAt = Date.now();
   const blob = await benchThumb();
   if (!blob || cloud !== link) return;

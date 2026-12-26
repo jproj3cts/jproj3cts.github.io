@@ -1,4 +1,5 @@
 import { keptNote } from '../../../shared/ui/stay-note.js';
+import { wireVersionsLink } from '../../../shared/io/earlier.js';
 import { EMBED, TEST_MODE } from '../../../shared/core/runtime.js';
 import { appHooks, installHooks } from '../../../shared/core/app-hooks.js';
 import { acctWhy, needsShown } from '../../../shared/ui/pro.js';
@@ -218,6 +219,7 @@ const hubNew = () => {
   if (was) keptNote(was.name, 'File \u203a Earlier versions in this browser', () => openDocData(JSON.parse(was.text), null, { unsaved: true }));
 };
 if (!TEST_MODE && !EMBED && location.hash === '#new') hubNew();
+if (!TEST_MODE && !EMBED) wireVersionsLink();
 // #demo=<name>: the example (JEKsuite's home, signed out)
 if (!TEST_MODE && !EMBED && /^#demo=/.test(location.hash)) { window.history.replaceState(null, '', location.pathname); openExample(); }
 // #p=<the Part Studio itself>: a shared link

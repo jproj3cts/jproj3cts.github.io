@@ -283,7 +283,8 @@ html, body { margin: 0; background: var(--jek-well); }
 .rt-hprev span.thumb.rt-happpic { display: flex; flex-direction: column; justify-content: center; gap: 0.6rem; }
 .rt-hprev span.thumb.rt-happpic small { color: var(--jek-ink-soft); font-size: 0.78rem; line-height: 1.4; }
 /* where a found bench is: its folder, which goes there */
-.rt-hcard .rt-hinfo small.rt-hwhere { white-space: normal; overflow-wrap: anywhere; }
+.rt-hcard .rt-hinfo small.rt-hwhere { display: flex; gap: 0.3em; white-space: normal; overflow-wrap: anywhere; }
+.rt-hcard .rt-hinfo small.rt-hwhere > :last-child { flex: 0 1 auto; min-width: 0; }
 .rt-hcard .rt-hinfo small.rt-hwhere .rt-link, .rt-hc.where .rt-link { font-size: inherit; }
 
 /* picking: a tick on each bench (shown under the pointer, and on all once one is picked), and what to do with them */
@@ -344,6 +345,7 @@ html, body { margin: 0; background: var(--jek-well); }
 .rt-hkept > p { margin: 0 0 0.4rem; }
 .rt-hkeptrow { display: flex; align-items: center; gap: 0.7rem; padding: 0.4rem 0; border-top: 1px solid var(--jek-line); font-size: 0.9rem; }
 .rt-hkeptrow b { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.rt-hkept .rt-hbefore { margin: 0.5rem 0 0; font-size: 0.85rem; color: var(--jek-ink-soft); }
 .rt-hkeptrow small { flex: none; color: var(--jek-ink-soft); }
 .rt-hcard .rt-hwaits { display: flex; align-items: center; gap: 0.3rem; color: var(--jek-ink); font-weight: 600; }
 .rt-hcard .rt-hwaits .ic { width: 14px; height: 14px; flex: none; }
@@ -591,7 +593,7 @@ html, body { margin: 0; background: var(--jek-well); }
   .rt-hlaunch > .rt-happhead { margin: 0.8rem 1rem; }
   .desk .rt-htable { border: 0; border-radius: 0; background: none; }
   .desk .rt-htable .rt-hrow, .rt-hlaunch .rt-htable .rt-hrow { grid-template-columns: 1.9rem minmax(8rem, 1fr) 8.5rem 8.5rem 5rem 1.8rem; column-gap: 0.6rem; min-height: 2.25rem; padding: 0 0.6rem 0 0.8rem; border: 1px solid transparent; }
-  .desk .rt-htable.where .rt-hrow, .rt-hlaunch .rt-htable.where .rt-hrow { grid-template-columns: 1.9rem minmax(8rem, 1fr) 8.5rem minmax(6rem, 13rem) 8.5rem 5rem 1.8rem; }
+  .desk .rt-htable.where .rt-hrow, .rt-hlaunch .rt-htable.where .rt-hrow { grid-template-columns: 1.9rem minmax(8rem, 2.3fr) 7.5rem minmax(5rem, 1.2fr) 7.5rem 4.4rem 1.8rem; }
   .desk .rt-htable.bin.where .rt-hrow { grid-template-columns: 1.9rem minmax(8rem, 1fr) 8rem minmax(5rem, 9rem) 14rem 5rem 6rem 1.8rem; }
   .desk .rt-htable .rt-hrow.rt-hth { position: sticky; top: 0; z-index: 2; min-height: 2rem; font-size: 0.8rem; text-transform: none; letter-spacing: normal; background: var(--jek-well); border-bottom-color: var(--jek-line); }
   .desk .rt-htable .rt-hth > * { display: flex; }

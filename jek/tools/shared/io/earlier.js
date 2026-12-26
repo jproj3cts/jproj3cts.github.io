@@ -1,5 +1,6 @@
 import { h } from '../ui/dom.js';
-import { benchMark } from './cloud-save.js';
+import { benchMark, versionFrom } from './cloud-save.js';
+import { stayNoteOff } from '../ui/stay-note.js';
 
 /* ==========================================================================
    The bench kept in this browser, for every app: the autosave (one for all the app's tabs) and the earlier versions beside
@@ -96,7 +97,7 @@ export function benchKeeper(app) {
     return add(was, another ? 'From another tab' : 'Autosave', H.keptAt || t, another ? H.keptBy : null) || !another;
   }
   return {
-    read, text,
+    read, text, link: app.link,
     /* whether the browser took the last of what was written here (io/saved-line.js says when not) */
     room: () => !full,
     /* the bench as it stands now, as the list has them (null when there is nothing on it) */
@@ -162,7 +163,7 @@ export function earlierWhen(t) {
   const d = new Date(t), hm = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
   return new Date().toDateString() === d.toDateString() ? 'Today ' + hm : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) + ' ' + hm;
 }
-/* opt: { word: ['part', 'parts'], now() the bench on the screen as text, differs(json) how one differs from it in a few
+/* opt: { word: ['part', 'parts'], now() the bench on the screen as text, link() the page's cloud link, differs(json) how one differs from it in a few
    words (or none), open(data, when), empty } */
 export function earlierRows(list, opt) {
   const cur = opt.current || null;
@@ -178,8 +179,25 @@ export function earlierRows(list, opt) {
     return h('div', null,
       h('span', { class: 'when' }, earlierWhen(s.t)),
       h('span', { class: 'what', title: s.name }, s.name || 'Untitled', ' ', h('small', null, s.n + ' ' + opt.word[s.n === 1 ? 0 : 1] + ' \u00b7 ' + String(s.why).replace(/^Before opening Opening the (shared )?bench\u2026$/, 'Before opening another bench')), how ? h('small', { class: 'how', title: how }, how) : null),
-      h('button', { class: 'rt-btn', type: 'button', onclick: () => opt.open(JSON.parse(s.json), earlierWhen(s.t).replace('Today ', '')) }, 'Open'));
+      h('button', { class: 'rt-btn', type: 'button', onclick: () => openEarlier(s, opt) }, 'Open'));
   }));
+}
+/* one opened: the note that offered it (cloud-save.js takeUp) has been answered, and Save, which asks where, begins at the
+   folder of the cloud document it was opened from */
+async function openEarlier(s, opt) {
+  const from = opt.link && opt.link();
+  await opt.open(JSON.parse(s.json), earlierWhen(s.t).replace('Today ', ''));
+  stayNoteOff('replaced');
+  if (from && !opt.link()) versionFrom.link = from;
+}
+/* #versions (JEKsuite's Files: Earlier versions of an app's work): the list opened with the page, or in the page as it is */
+export function wireVersionsLink() {
+  const look = () => {
+    if (location.hash !== '#versions') return;
+    window.history.replaceState(null, '', location.pathname + location.search);
+    setTimeout(() => { if (!document.querySelector('dialog[open]')) document.getElementById('btnSnaps').click(); });
+  };
+  look(); window.addEventListener('hashchange', look);
 }
 /* the list in a dialog of its own, for an app whose page has none */
 export function earlierDialog(keeper, opt) {
@@ -192,6 +210,6 @@ export function earlierDialog(keeper, opt) {
       h('div', { class: 'rt-actions' }, h('button', { class: 'rt-btn primary', type: 'button', onclick: () => dlg.close() }, 'Close')));
     document.body.append(dlg);
   }
-  document.getElementById('snapsList').replaceChildren(...earlierRows(keeper.read(), Object.assign({ current: keeper.current() }, opt, { open: (d, when) => { dlg.close(); opt.open(d, when); } })));
+  document.getElementById('snapsList').replaceChildren(...earlierRows(keeper.read(), Object.assign({ current: keeper.current(), link: keeper.link }, opt, { open: (d, when) => { dlg.close(); opt.open(d, when); } })));
   dlg.showModal();
 }

@@ -393,7 +393,45 @@ async function decided(visit) {
     ok('SU-23: Recent has it, a folder does not, the search finds it, and Open opens its app', recent === home && !folder && found === 'jekray:Ring cavity' && !/Nothing matches/.test(none) && /jekfilm\.html$/.test(opened[0]), [recent, folder, found, opened]);
     ok('SU-23: the apps’ stores are as they were', await p.evaluate(() => JSON.stringify(Object.entries(localStorage).filter(([k]) => /session|film-v1/.test(k)))) === was, 'changed');
   }, keeps());
-  await visit('Kept in this browser, signed out', async (p, ok) => { ok('SU-23: it is under the sign-in panel', await kept(p) === 'jekray:Ring cavity,jekfilm:V coat', await kept(p)); }, Object.assign(keeps(), { signedIn: false, wait: '#homeSignIn' }));
+  await visit('Kept in this browser, signed out', async (p, ok) => { ok('SU-23: it is under the sign-in panel, with a cloud file\u2019s changes the cloud has not had', await kept(p) === 'jekray:Ring cavity,jekfilm:V coat,jekion:Quadrupole trap', await kept(p)); }, Object.assign(keeps(), { signedIn: false, wait: '#homeSignIn' }));
+  /* what a tab's New took the place of is in that app's earlier versions */
+  const olds = { store: { 'jek-raytracer-session-v1': { cloudOf: null, keptBy: 'x', keptAt: 9, name: 'Untitled bench', elements: [] }, 'jek-raytracer-snapshots': [{ t: Date.now() - HOUR, why: 'Before a new bench', name: 'My first laser', n: 2, json: '{}' }, { t: 5, why: 'Autosave', name: 'Older', n: 1, json: '{}' }] } };
+  const before = p => p.evaluate(() => { const n = document.getElementById('homeBefore'); return n && [n.textContent, n.querySelector('button').title].join(' | '); });
+  await visit('Earlier versions, a free account', async (p, ok) => {
+    const said = await before(p); await p.click('#homeBefore button'); const opened = await p.evaluate(() => window.__opened.pop());
+    ok('SU-133: with nothing but an empty bench in the app, Files says there are earlier versions, and opens the app at them', /JEKray \(2\) \| The last is “My first laser”/.test(said) && /jekray\.html#versions$/.test(opened[0]), [said, opened]);
+  }, Object.assign({ free: true, wait: '#homeBefore', usage: 0 }, olds));
+  await visit('Kept work beside no cloud files', async (p, ok) => {
+    const said = await p.textContent('.rt-hempty'); ok('SU-133: under work kept in this browser it is said that the cloud has none, not that there is none', /^No files in the cloud yet/.test(said), said);
+  }, Object.assign(keeps(), { data: D => { D.benches[WS].length = 0; D.folders[WS].length = 0; }, wait: '.rt-hempty' }));
+  await visit('Signed out part way', async (p, ok, t, calls) => {
+    calls.fail = () => ({ status: 401, message: 'Sign in' }); await p.evaluate(() => window.dispatchEvent(new Event('focus'))); await p.waitForSelector('#homeSignIn');
+    const said = await p.textContent('.rt-hsignin'), rows = await kept(p); await p.click('[data-kept=jekion] button'); const opened = await p.evaluate(() => window.__opened.pop());
+    ok('SU-137: signed out part way, it says so, that the files are in the cloud still, and lists the changes that are not', /You have been signed out/.test(said) && /still in the cloud/.test(said) && /Sign in again/.test(said) && /jekion:Quadrupole trap/.test(rows) && /#cloud=b2$/.test(opened[0]), [said.slice(0, 200), rows, opened]);
+  }, keeps());
+  await visit('No connection, and changes made since', async (p, ok, t, calls) => {
+    const marks = () => p.evaluate(() => [...document.querySelectorAll('.rt-hwaits')].map(x => x.closest('[data-bench]').dataset.bench).join()), was = await marks();
+    calls.fail = () => 'offline'; await p.evaluate(() => { localStorage.setItem('jek-raytracer-session-v1', JSON.stringify({ cloudOf: 'b1', keptBy: 'x', keptAt: Date.now(), cloudLink: { id: 'b1', dirty: true }, name: 'Spectrophotometer', elements: [{ id: 'a' }] })); window.dispatchEvent(new Event('focus')); });
+    await p.waitForSelector('#homeOff:not([hidden])'); const off = await marks(); calls.fail = null;
+    await p.waitForSelector('#homeOff[hidden]', { state: 'attached', timeout: 9000 }); await p.waitForTimeout(300); const on = await marks(), strip = await p.textContent('#stripSend'); await p.click('#stripSend'); const opened = await p.evaluate(() => window.__opened.pop());
+    ok('SU-134: with no connection the list as it was still marks what was changed since; it looks again by itself, and says how to send them, with the way', was === '' && off === 'b1' && on === 'b1' && /open to send/.test(strip) && /jekray\.html#cloud=b1$/.test(opened[0]), [was, off, on, strip, opened]);
+  });
+  await visit('A search in the Bin', async (p, ok, t) => {
+    const names = () => p.evaluate(() => [...document.querySelectorAll('.rt-hcard[data-bench] .rt-hname')].map(x => x.textContent));
+    await p.keyboard.press('Control+a'); await p.keyboard.press('Delete'); await p.click('#spaceAskOk'); await t.said(/moved to the bin/); await t.rail('Bin'); const all = await names(), hint = await p.getAttribute('#homeSearch', 'placeholder');
+    await p.fill('#homeSearch', all[0].slice(0, 5)); await p.waitForTimeout(600); const found = await names(), at = await p.textContent('#homeCrumbs'), restore = await p.locator('.rt-hrestore').count();
+    await p.fill('#homeSearch', 'zzz'); await p.waitForTimeout(600); const none = await p.textContent('.rt-hempty'); await p.fill('#homeSearch', ''); await p.waitForTimeout(600); const back = await names();
+    ok('SU-46: a search in the Bin is of the Bin, and stays there', hint === 'Search the Bin' && all.length > found.length && found.length > 0 && found.every(n => n.toLowerCase().includes(all[0].slice(0, 5).toLowerCase())) && /Bin/.test(at) && restore === found.length && /Nothing in the Bin/.test(none) && back.length === all.length, [hint, all, found, at, restore, none, back]);
+  });
+  await visit('Where a found file is, on a phone', async (p, ok) => {
+    await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(300); await p.fill('#homeSearch', 'lens'); await p.waitForTimeout(700);
+    const at = await p.evaluate(() => { const w = document.querySelector('.rt-hwhere'), r = document.createRange(); r.selectNodeContents(w.firstChild); return [w.textContent, Math.round(r.getBoundingClientRect().top), Math.round(w.lastElementChild.getBoundingClientRect().top)]; });
+    ok('Small: \u201cin\u201d and the folder\u2019s name are on one line', /^in ?Levisense/.test(at[0]) && Math.abs(at[1] - at[2]) < 6, at);
+  });
+  await visit('A folder put back', async (p, ok, t) => {
+    await t.menu('.rt-hcard.folder:has-text("Levisense")', 'Delete'); await p.click('#spaceAskOk'); await t.said(/moved to the bin/); await t.undo(); await t.said(/Put back/); const said = await t.toast();
+    ok('Small: a folder\u2019s Undo counts files and folders as they were counted', /^Put back 3 files and 1 folder/.test(said), said);
+  });
   await visit('A free account', async (p, ok, t) => {
     const foot = await p.textContent('#homeStrip'); await t.rail('Recent'); const recent = await p.textContent('#homeList');
     ok('SU-9: no storage shown that a free account cannot use; Recent says where the work is', !/used/.test(foot) && /each app keeps yours in this browser/.test(recent), [foot, recent]);

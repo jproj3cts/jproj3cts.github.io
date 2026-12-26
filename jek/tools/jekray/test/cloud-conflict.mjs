@@ -748,7 +748,7 @@ await scene('46 the clash window, and the note after it', async ({ p, S, other, 
   st.x = (await say()).x; st.note = await p.evaluate(() => document.getElementById('stay-replaced')?.textContent || '');
   await p.click('#stay-replaced button', { timeout: 3000 }).catch(e => { throw new Error('note ' + JSON.stringify(st)); }); await p.waitForTimeout(1000); st.back = (await say()).x;
   st.link = await p.evaluate(() => (JSON.parse(localStorage.getItem('jek-raytracer-session-v1')).cloudLink || {}).id || null);
-  return [st.open && !st.main && st.later && /Versions kept in this browser/.test(st.text) && /Cloud history/.test(st.text) && /X 120 \(yours 70\)/.test(st.text) && st.x === 120 && /Sam saved/.test(st.note) && st.back === 70 && !st.link, JSON.stringify(st)];
+  return [st.open && !st.main && st.later && /Versions kept in this browser/.test(st.text) && /Cloud history/.test(st.text) && /Changed here: C \(screen\), X 70 \(was 80\)\. Changed in the newer one: C \(screen\), X 120 \(was 80\)\./.test(st.text) && st.x === 120 && /Sam saved/.test(st.note) && st.back === 70 && !st.link, JSON.stringify(st)];
 });
 await scene('47 New over a bench that is not saved', async ({ p, ctx, say }) => {
   await p.close(); let q = await ctx.newPage(); await q.goto(origin + '/jek/tools/jekray.html'); await ready(q);
@@ -837,6 +837,28 @@ await scene('58 a part picked says nothing of saving; on a laptop the line is a 
   await nudge(p, 91); await p.waitForTimeout(500); st.edit = await see();
   await p.waitForTimeout(6500); st.after = await see(); st.x = at(S, head());
   return [st.said.every(t => /^Saved to the cloud/.test(t)) && st.saved.mid === 'Saved' && st.edit.mid === 'Not saved yet' && st.after.mid === 'Saved' && st.x === 91 && st.saved.name >= 60, JSON.stringify(st)];
+});
+await scene('59 the clash window says which change is whose; one\u2019s own version opened puts the note away, and Save begins at its folder', async ({ p, S, other, edit, save, say }) => {
+  S.folder = true; S.versions.push(await other(o => { o.elements[0].y = 12; })); S.by = SAM; await edit(70); await save();
+  const st = { text: await p.evaluate(() => document.getElementById('ccDiffers').textContent) };
+  await p.click('#ccTheirs'); await p.waitForTimeout(1500); st.note = await p.evaluate(() => !!document.getElementById('stay-replaced'));
+  await p.evaluate(() => document.getElementById('btnSnaps').click()); await p.locator('#snapsList > div', { hasText: 'X 70 (now 80)' }).first().locator('button').click(); await p.waitForTimeout(800);
+  st.x = (await say()).x; st.after = await p.evaluate(() => !!document.getElementById('stay-replaced'));
+  await p.click('#btnSave'); await p.waitForFunction(() => document.getElementById('folderWindow')?.open, null, { timeout: 4000 }); await p.waitForTimeout(700);
+  await p.locator('#folderWindow .rt-btn.primary').click(); await p.waitForTimeout(1200); st.folder = S.made.length ? S.made[0].folder_id : 'not made';
+  return [/^Changed here: C \(screen\), X 70 \(was 80\)\. Changed in the newer one: S \(source\), Y 12 \(was 0\)\.$/.test(st.text) && st.note && st.x === 70 && !st.after && st.folder === 'f1', JSON.stringify(st)];
+});
+await scene('60 the picture in the cloud follows the last change, not only the first of a run', async ({ p, S }) => {
+  const st = []; for (const x of [90, 95]) { await nudge(p, x); await p.waitForTimeout(6500); st.push(S.pics.length); }
+  await p.waitForTimeout(15000); st.push(S.pics.length); await p.waitForTimeout(3000); st.push(S.pics.length);
+  return [st.join() === '1,1,2,2', st.join()];
+});
+await scene('61 #versions opens every app at its earlier versions', async ({ ctx, errs }) => {
+  const st = {}; for (const a of ['jekray', 'jekcad', 'jekion', 'jekfilm']) {
+    const q = await ctx.newPage(); q.on('pageerror', e => errs.push(a + ' ' + String(e.message).slice(0, 200))); await q.goto(origin + '/jek/tools/' + a + '.html#versions');
+    st[a] = await q.waitForFunction(() => document.getElementById('snapsDialog')?.open && !location.hash, null, { timeout: 15000 }).then(() => true, () => false); await q.close();
+  }
+  return [Object.values(st).every(Boolean), JSON.stringify(st)];
 });
 if (!process.argv.some(a => /^--(offline|tabs|only=)/.test(a)) && (!PART.length || PART[0] === PART[1])) failed += await cloudApps(b);
 await b.close(); srv.close();

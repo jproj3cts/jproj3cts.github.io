@@ -26,11 +26,11 @@ import {
 } from '../../../shared/io/account.js';
 import { gateSignIn } from './nudges.js';
 import { autosaveCloudOf, autosaveNow, keepSnapshot, keeper, scheduleSave } from './autosave.js';
-import { askOpen, barSave, cloudSaver, openedOld, saveShown, versionName } from '../../../shared/io/cloud-save.js';
+import { askOpen, barSave, cloudSaver, openedOld, saveShown, versionFrom, versionName } from '../../../shared/io/cloud-save.js';
 import { savedShown, wireSavedLine } from '../../../shared/io/saved-line.js';
-import { benchDiffers } from '../ui/news.js';
+import { benchDiffers, changesSaid } from '../ui/news.js';
 import { cloudCopier } from '../../../shared/io/cloud-copy.js';
-import { folderWindow, openFromFiles } from '../../../shared/ui/folder-window.js';
+import { folderOf, folderWindow, openFromFiles } from '../../../shared/ui/folder-window.js';
 import { loadTasters } from './tasters.js';
 import { studyJob } from '../ui/optimise.js';
 import { lensOptState } from '../ui/lens-workspace.js';
@@ -155,7 +155,7 @@ const MODE_TOOL = { ray: 'jekray', optic: 'jekoptic', rf: 'jekrf', rfd: 'jekrfd'
 export function newCloudBench() {
   if (!cloudOn()) return null;
   return folderWindow({
-    title: 'Save to the cloud', app: MODE_TOOL[PAGE_MODE], name: project.name || (DESIGNER ? 'Untitled design' : 'Untitled bench'),
+    title: 'Save to the cloud', app: MODE_TOOL[PAGE_MODE], at: folderOf(versionFrom.link), name: project.name || (DESIGNER ? 'Untitled design' : 'Untitled bench'),
     take: async at => {
       setBenchName(at.name); scheduleSave();
       const b = await api('/v1/workspaces/' + at.ws + '/benches', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: at.name, folder_id: at.folder, content: cloudContent() }) });
@@ -166,9 +166,11 @@ export function newCloudBench() {
   });
 }
 /* My files' picture of a bench: the view as it was last seen, without the handles, cut to
-   8:5 and drawn small. Sent after a save at most every two minutes, and always after Save to
+   8:5 and drawn small. Sent after a save at most every 20 seconds (the last
+   changes' own once that is over), and always after Save to
    cloud; a failure is no matter (the next save tries again) */
-const THUMB_W = 320, THUMB_H = 200, THUMB_EVERY = 2 * 60 * 1000;
+const THUMB_W = 320, THUMB_H = 200, THUMB_EVERY = 20 * 1000;
+let thumbSoon = null;
 function benchThumb() {
   return new Promise(resolve => {
     try {
@@ -204,7 +206,9 @@ function benchThumb() {
 async function cloudThumb(link, force) {
   if (!link || TEST_MODE) return;
   link.thumbOld = true;                    // (until this one is there: sent as the page is looked away from, io/cloud-save.js)
-  if (!force && Date.now() - (link.thumbAt || 0) < THUMB_EVERY) return;
+  const wait = THUMB_EVERY - (Date.now() - (link.thumbAt || 0));
+  clearTimeout(thumbSoon);
+  if (!force && wait > 0) { thumbSoon = setTimeout(() => { if (cloud === link) cloudThumb(link, true); }, wait); return; }       // (too soon after the last: the last changes' own picture follows)
   link.thumbAt = Date.now();
   const blob = await benchThumb();
   if (!blob || cloud !== link) return;
@@ -317,6 +321,11 @@ function cloudConflict(head, words, answers) {
   if (link.version) versionContent(link.id, link.version).catch(err => { const b = baseHere(link); if (b) return b; throw err; }).then(base => {
     if (!dlg.open || cloud !== link) return;
     mergeBtn.hidden = false;
+    // (which change is whose, now that what both came from is here)
+    try {
+      const plain = s => s.replace(/ \(now /g, ' (was '), here = plain(changesSaid(base, benchToSave())), there = plain(changesSaid(base, JSON.parse(head.content)));
+      if (here && there) { dif.replaceChildren(h('b', null, 'Changed here: '), here + '. ', h('b', null, 'Changed in the newer one: '), there + '.'); dif.hidden = false; }
+    } catch (err) { /* said against each other, then */ }
     mergeBtn.onclick = () => { done(); conflictMerge(link, base, head.updated_by && account && head.updated_by.id !== account.user.id ? 'by ' + head.updated_by.name : 'from another tab or device'); };
   }).catch(err => {
     if (cloud !== link) return;

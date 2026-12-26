@@ -183,12 +183,14 @@ export function showWelcome() {
 }
 
 /* how a copy differs from the bench on the screen: its first differences, and how many more ('' for none) */
-export function benchDiffers(json) {
+export function benchDiffers(json) { const s = changesSaid(benchToSave(), JSON.parse(json)); return s && 'Against now: ' + s; }
+/* what is different in one bench (to) from another, in a few words */
+export function changesSaid(from, to) {
   const seen = b => ({ ...b, benches: (b.benches || []).map(({ view, ...rest }) => rest) });     // (where each tab was looked at from is no difference)
-  const d = diffProject(seen(benchToSave()), seen(JSON.parse(json)));
+  const d = diffProject(seen(from), seen(to));
   const say = [...d.items.map(i => (i.change === 'added' ? 'with ' : i.change === 'removed' ? 'without ' : '') + i.label + (i.fields && i.fields.length ? ', ' + (i.fields[0].label || i.fields[0].key) + ' ' + showValue(i.fields[0].to) + ' (now ' + showValue(i.fields[0].from) + ')' : '')),
     ...d.settings.filter(f => !['view', 'tab', 'labelMm'].includes(f.key)).map(f => f.key + ' differs')];
-  return say.length ? 'Against now: ' + say.slice(0, 2).join('; ') + (say.length > 2 ? '; and ' + (say.length - 2) + ' more' : '') : '';
+  return say.length ? say.slice(0, 2).join('; ') + (say.length > 2 ? '; and ' + (say.length - 2) + ' more' : '') : '';
 }
 
 /* the page's wiring for this module: done once, from boot.js, after every module is loaded */
@@ -286,7 +288,7 @@ export function wireNews() {
   {
     const dlg = document.getElementById('snapsDialog'), box = document.getElementById('snapsList');
     const differs = json => benchDiffers(json) || 'As it is on the screen now, but for the view';
-    const fill = () => box.replaceChildren(...earlierRows(keeper.read(), { current: keeper.current(), word: ['part', 'parts'], now: () => JSON.stringify(benchToSave()), differs, open: (data, when) => {
+    const fill = () => box.replaceChildren(...earlierRows(keeper.read(), { current: keeper.current(), link: keeper.link, word: ['part', 'parts'], now: () => JSON.stringify(benchToSave()), differs, open: (data, when) => {
       dlg.close();
       try { openProjectData(data, 'the version from ' + when); }
       catch (err) { toast('Could not open that version (' + err.message + ').', true); }

@@ -1,8 +1,5 @@
   /* JEKcad styles, loaded after shared/base.css. */
   .cad-app .rt-wrap { max-width: none; }
-  .cad-space { display: inline-flex; align-items: center; gap: 0.4rem; flex: none; margin: 0 0.8rem 0 0.1rem; padding: 0.2rem 0.45rem 0.2rem 0.3rem; border-radius: 4px; font-size: 0.95rem; font-weight: 700; letter-spacing: -0.01em; color: var(--jek-ink); text-decoration: none; }
-  .cad-space:hover { background: var(--jek-well); text-decoration: none; }
-  .cad-spacemark { width: 18px; height: 18px; border-radius: 5px; background: linear-gradient(135deg, var(--jek-amber) 0 20%, var(--jek-orange) 20% 40%, var(--jek-red) 40% 60%, var(--jek-sky) 60% 80%, var(--jek-cyan) 80% 100%); }
   /* the feature bar and the sketch bar */
   .cad-fbar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.15rem; padding: 0.2rem 0.3rem; background: var(--rt-surface); border: 1px solid var(--jek-line); border-radius: var(--jek-radius); border-top: 3px solid transparent; border-image: linear-gradient(90deg, var(--jek-amber) 0 20%, var(--jek-orange) 20% 40%, var(--jek-red) 40% 60%, var(--jek-sky) 60% 80%, var(--jek-cyan) 80% 100%) 3 0 0 0; }
   .cad-fbar[hidden] { display: none; }

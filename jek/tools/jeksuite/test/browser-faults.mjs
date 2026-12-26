@@ -551,6 +551,15 @@ async function folders(visit) {
     ok('Details puts them away, for the next visit too, and brings them back', !away && await p.isVisible('#homeDetails'), away);
     await t.view('Pictures'); await p.reload(); await p.waitForSelector('.rt-hcard'); ok('Pictures is kept for the next visit', !!(await p.$('.rt-hpics')), 'a list');
   });
+  await visit('The switcher', async (p, ok, t) => {
+    await p.click('#btnSpace'); const menu = await p.evaluate(() => [...document.querySelectorAll('#suiteMenu [role=menuitem]')].map(x => (x.classList.contains('sub') ? '- ' : '') + x.textContent).join());
+    const at = () => p.evaluate(() => (document.activeElement.dataset || {}).place), here = await at(); await p.keyboard.press('ArrowDown'); const next = await at(); await p.keyboard.press('ArrowUp'); await p.keyboard.press('ArrowUp'); const up = await at(); await p.keyboard.press('Escape');
+    const shut = [await p.evaluate(() => document.activeElement.id), !!(await p.$('#suiteMenu'))]; await p.click('#btnSpace'); await p.mouse.click(700, 600); shut.push(!!(await p.$('#suiteMenu')));
+    ok('JEKsuite’s mark opens its home, the files, the apps with their designers and the account, the place shown marked; the arrows, Escape and a press beside it', menu === 'JEKsuite home,Filesyou are here,JEKray,- Optics designer,- Coating designer,JEKcad,JEKrf,- RF designer,JEKion,Account, plan and teams' && here === 'files' && next === 'jekray' && up === 'home' && shut.join() === 'btnSpace,false,false', [menu, here, next, up, shut]);
+    await p.click('#btnSpace'); await p.click('#suiteMenu [data-place=jekcad]'); const cad = await p.evaluate(() => window.__opened.pop()); await p.click('#btnSpace'); await p.click('#suiteMenu [data-place=account]'); await p.waitForSelector('.rt-acctmenu'); await p.keyboard.press('Escape');
+    await p.click('#btnSpace'); await p.click('#suiteMenu [data-place=home]'); await p.waitForSelector('#startFiles', { state: 'visible' });
+    ok('and each goes there: an app to its tab, the home on the page itself', cad.join() === '/jek/tools/jekcad.html,jekcad' && await p.evaluate(() => location.hash) === '', cad);
+  });
   await visit('A search in a folder', async (p, ok, t) => {
     await t.rail('Absorption'); await p.fill('#homeSearch', 'r'); await p.waitForTimeout(600); const inside = (await t.benches()).sort().join(), said = await p.textContent('#homeScope');
     await p.click('#homeScope button'); await p.waitForTimeout(400); const all = await t.benches();

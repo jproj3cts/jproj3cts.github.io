@@ -10,6 +10,7 @@ import { onTab } from '../state/tabs.js';
 import { setExporting } from '../engines/trace.js';
 import { H, W, canvas, halfSize, render, requestRender, resize, setSelection, setThumbing, sx, sy } from '../ui/render.js';
 import { h } from '../../../shared/ui/dom.js';
+import { wireSwitcher } from '../../../shared/ui/switcher.js';
 import { markUnsaved, saveFile, toast, updateUndoButtons } from '../ui/actions.js';
 import { openProjectData } from './open.js';
 import { panelsAway, panelsPut } from '../ui/panel.js';
@@ -387,7 +388,7 @@ function conflictMerge(link, base, who) {
    (named, so it is the same tab each time): the bar's cloud button, File › My files, #benches and My parts' Manage
    link open it there. A bench opened from it comes back here as #cloud=<id>. */
 export const SPACE_URL = '/jek/tools/jeksuite.html';
-export function openSpace(hash) { const w = window.open(SPACE_URL + (hash ? '#' + hash : ''), 'jeksuite'); if (w) w.focus(); }
+export function openSpace(hash) { const w = window.open(SPACE_URL + '#' + (hash || 'files'), 'jeksuite'); if (w) w.focus(); }
 // where Save to cloud puts a bench first: the person's own workspace
 export const cloudPlace = { ws: null, folder: null };
 const whenAgo = t => {
@@ -523,7 +524,7 @@ export function wireCloud() {
     document.getElementById('btnCloudHist').addEventListener('click', e => { if (gated(e.currentTarget) || !cloud) return; if (cloud.dirty) cloudPush({ quiet: true }); openSpace('history=' + cloud.id); });
     // JEKsuite's mark at the bar's far left, always there (JEKsuite signs people in itself): its own tab, the same one
     // each time, brought to the front
-    document.getElementById('btnSpace').addEventListener('click', e => { e.preventDefault(); const w = window.open(e.currentTarget.href, 'jeksuite'); if (w) w.focus(); });
+    wireSwitcher(PAGE_MODE === 'optic' ? 'jekoptic' : PAGE_MODE === 'rf' ? 'jekrf' : PAGE_MODE === 'rfd' ? 'jekrfd' : 'jekray', { signedIn: () => !!account });
     // Make a copy: what is on the bench now becomes a cloud bench of its own, which remembers this one
     document.getElementById('btnCloudFork').addEventListener('click', e => { if (!gated(e.currentTarget) && cloud) copier.make(); });
     document.getElementById('mergeCancel').addEventListener('click', () => document.getElementById('mergeDialog').close());

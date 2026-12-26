@@ -9,6 +9,8 @@ import { makeElectrode } from '../parts/electrodes.js';
 import { normDetector, normIon } from '../parts/ions.js';
 import { renderPanel, setPanelClosed, syncPanel } from './panel.js';
 import { h } from '../../../shared/ui/dom.js';
+import { account } from '../../../shared/io/account.js';
+import { wireSwitcher } from '../../../shared/ui/switcher.js';
 import { fitView, requestRender, pointOf } from './render.js';
 import { simChanged, flyNow } from './sim.js';
 
@@ -162,9 +164,8 @@ export function wireActions({ scheduleSave, cloudChanged, saver }) {
   scheduleLocalSave = scheduleSave;
   notifyCloudChange = cloudChanged;
   cloudKeeper = saver;
-  // the arrow at the bar's left: JEKsuite, in its own tab (named, so the same one each time), brought to the front
-  const space = document.getElementById('btnSpace');
-  if (space) space.addEventListener('click', e => { e.preventDefault(); const w = window.open(space.href, 'jeksuite'); if (w) w.focus(); });
+  // JEKsuite's mark at the bar's left: the files, the apps and the account
+  wireSwitcher('jekion', { signedIn: () => !!account });
   document.getElementById('cutRange').addEventListener('input', e => cutTo(+e.target.value));
   document.getElementById('cutAt').addEventListener('change', e => { cutTo(Number(e.target.value)); e.target.blur(); });
   document.getElementById('cutDown').addEventListener('click', () => cutTo(V().slice - project.grid.h));

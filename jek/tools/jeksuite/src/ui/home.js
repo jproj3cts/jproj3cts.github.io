@@ -5,6 +5,7 @@ import { expRead, expWrite } from '../../../shared/core/exp-list.js';
 import { expWindow } from '../../../shared/ui/exp-window.js';
 import { APPS, OTHER_KINDS, appOf, appsShown, shortOf, thingOf, closeMenu, helpLine, iconNode, menuIcons, menuOpenFor, openApp, openMenu, setSpaceTheme, spaceTheme, toast } from './dom.js';
 import { h } from '../../../shared/ui/dom.js';
+import { wireSwitcher } from '../../../shared/ui/switcher.js';
 import { SORTS, countOf, doneSay, folderCounts, folderFits, folderKids, folderPath, folderStats, folderTree, kindMany, kindOf, manyOf, nameOrder, notCompared, runOf, sortBenches } from '../core/files.js';
 import { KEPT_KEYS, keptHere } from '../core/kept.js';
 import { API_BASE, account, accountKnown, accountMenuRows, api, avatarNode, fillAccount, setAccount, showSubscribe, showTeam } from '../../../shared/io/account.js';
@@ -1813,6 +1814,11 @@ export function wireHome() {
   });
   document.getElementById('diffClose').addEventListener('click', () => document.getElementById('diffDialog').close());
   document.getElementById('mergeCancel').addEventListener('click', () => document.getElementById('mergeDialog').close());
+  wireSwitcher(() => (cloudPlace.view === 'home' ? 'home' : 'files'), { signedIn: () => !!account, place: id => {
+    if (id !== 'home' && id !== 'files') return false;
+    closeRail(); Object.assign(cloudPlace, { view: id === 'home' ? 'home' : 'folder', folder: null, app: null, history: null, q: '' }); document.getElementById('homeSearch').value = ''; fillHome();
+    return true;
+  } });
   // dark or light, from the bar (System is with them in the account menu)
   wireRail();
   const themeBtn = document.getElementById('homeTheme');

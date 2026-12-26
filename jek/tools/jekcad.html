@@ -1004,7 +1004,8 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
   .rt-switch:focus-visible { outline: 2px solid var(--jek-cyan); outline-offset: 1px; }
   .rt-switchmark { width: 18px; height: 18px; flex: none; border-radius: 5px; background: linear-gradient(135deg, var(--jek-amber) 0 20%, var(--jek-orange) 20% 40%, var(--jek-red) 40% 60%, var(--jek-sky) 60% 80%, var(--jek-cyan) 80% 100%); }
   .rt-switch::after { content: '\25BE'; font-size: 0.7rem; color: var(--jek-ink-soft); }
-  @media (max-width: 760px) { .rt-switchword { display: none; } }
+  .rt-toolbar .rt-switch { margin: 0 0.5rem 0 0.1rem; }
+  @media (max-width: 760px) { .rt-switchword { display: none; } .rt-toolbar .rt-switch { margin-right: 0.3rem; } }
   .rt-switchmenu { position: fixed; z-index: 1200; box-sizing: border-box; width: 17rem; max-width: calc(100vw - 16px); max-height: calc(100vh - 16px); overflow-y: auto; padding: 5px; font-family: var(--jek-sans); font-size: 0.9rem; text-align: left; color: var(--jek-ink); background: var(--jek-panel); border: 1px solid var(--jek-line-2, var(--jek-line)); border-radius: 3px; box-shadow: 0 10px 30px rgba(0,0,0,0.25); }
   .rt-switchmenu > :is(a, button) { display: flex; align-items: center; gap: 0.65rem; box-sizing: border-box; width: 100%; min-height: 32px; padding: 0.2rem 0.65rem; font: inherit; text-align: left; background: none; border: 0; border-radius: 2px; cursor: pointer; }
   .rt-switchmenu > :is(a, button), .rt-switchmenu > a:hover, :root[data-rt-theme="dark"] .rt-switchmenu > a { color: var(--jek-ink); text-decoration: none; }
@@ -1018,9 +1019,6 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
   @media (pointer: coarse), (max-width: 700px) { .rt-switchmenu > :is(a, button) { min-height: 42px; } .rt-switch { min-height: 40px; } }
   /* JEKcad styles, loaded after shared/base.css. */
   .cad-app .rt-wrap { max-width: none; }
-  .cad-space { display: inline-flex; align-items: center; gap: 0.4rem; flex: none; margin: 0 0.8rem 0 0.1rem; padding: 0.2rem 0.45rem 0.2rem 0.3rem; border-radius: 4px; font-size: 0.95rem; font-weight: 700; letter-spacing: -0.01em; color: var(--jek-ink); text-decoration: none; }
-  .cad-space:hover { background: var(--jek-well); text-decoration: none; }
-  .cad-spacemark { width: 18px; height: 18px; border-radius: 5px; background: linear-gradient(135deg, var(--jek-amber) 0 20%, var(--jek-orange) 20% 40%, var(--jek-red) 40% 60%, var(--jek-sky) 60% 80%, var(--jek-cyan) 80% 100%); }
   /* the feature bar and the sketch bar */
   .cad-fbar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.15rem; padding: 0.2rem 0.3rem; background: var(--rt-surface); border: 1px solid var(--jek-line); border-radius: var(--jek-radius); border-top: 3px solid transparent; border-image: linear-gradient(90deg, var(--jek-amber) 0 20%, var(--jek-orange) 20% 40%, var(--jek-red) 40% 60%, var(--jek-sky) 60% 80%, var(--jek-cyan) 80% 100%) 3 0 0 0; }
   .cad-fbar[hidden] { display: none; }
@@ -1285,7 +1283,7 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
   <div class="rt-wrap">
     <div class="rt-toolbar" role="toolbar" aria-label="JEKcad controls">
       <div class="rt-row rt-bar">
-        <a class="cad-space" id="btnSpace" href="/jek/tools/jeksuite.html#app=jekcad" target="jeksuite" title="JEKsuite: every part studio and bench you keep in the cloud (in its own tab)"><span class="cad-spacemark" aria-hidden="true"></span>JEKsuite</a>
+        <a class="rt-switch" id="btnSpace" href="/jek/tools/jeksuite.html" target="jeksuite" title="JEKsuite: your files, the apps and your account"><span class="rt-switchmark" aria-hidden="true"></span><span class="rt-switchword">JEKsuite</span></a>
         <h1 class="rt-title"><a href="/jek/products/design-software/jekcad/" target="_blank" rel="noopener" title="About JEKcad: its product page"><span class="jek-wm">JEK<b>cad</b></span></a></h1>
         <div class="rt-menubar" role="group" aria-label="Menus">
         <div class="rt-more">
@@ -1298,7 +1296,7 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
             <div class="sep"></div>
             <button type="button" role="menuitem" id="btnSaveFile" data-icon="save">Save as .jekcad<span class="k">Ctrl+S</span></button>
             <div class="sep"></div>
-            <button type="button" role="menuitem" id="btnCloudList" class="rt-cloud" data-icon="cloud" data-need="account" data-what="see your part studios in the cloud" hidden title="Your part studios in the cloud, on JEKsuite, with your other files (it opens in its own tab)">My files on JEKsuite…</button>
+            <button type="button" role="menuitem" id="btnCloudList" class="rt-cloud" data-icon="cloud" data-need="account" data-what="see your part studios in the cloud" hidden title="Your part studios in the cloud, on JEKsuite, with your other files (it opens in its own tab)">Files…</button>
             <button type="button" role="menuitem" id="btnCloudSave" class="rt-cloud" data-icon="upload" data-need="pro" data-what="save to the cloud" hidden title="Put this Part Studio in the cloud, where it saves as you work and keeps its history">Save to cloud</button>
             <button type="button" role="menuitem" id="btnCloudFork" class="rt-cloud" data-icon="fork" hidden>Make a copy…</button>
             <button type="button" role="menuitem" id="btnCloudHist" class="rt-cloud" data-icon="cloudhist" hidden title="The versions the cloud keeps, on JEKsuite: open or restore one, on any computer (it opens in its own tab)">History in the cloud…</button>
@@ -1603,6 +1601,44 @@ const TEST_MODE = IN_WORKER || !IN_PAGE || /(^|[#?&])test\b/.test(QUERY);
 const EMBED = IN_PAGE && !TEST_MODE && /(^|[?&])embed\b/.test(QUERY);
 // ?embed=locked: the parts stay where they are; the reader pans, zooms, turns the 3D view and plays the sweeps
 const LOCKED = EMBED && /(^|[?&])embed=locked\b/.test(QUERY);
+/* ==========================================================================
+   The experimental features, as every app reads them
+   New features start here, off until someone switches them on, then move to beta (a Beta badge on their examples),
+   then into the tool proper. Apps not yet validated are here too (app: true): JEKsuite shows them only to someone who has
+   switched them on, and the site not at all until they are ready. The switch and each feature's tick are kept in this
+   browser (one store for every app on the site) and set in JEKsuite's account menu, every app's, or in an app's own
+   window of its features (JEKray's Settings menu; both are ui/exp-window.js); each app follows them, as they change,
+   from the store (ui/experimental.js in JEKray, the storage event). A feature of another app than JEKray says so
+   (in: 'JEKfilm'), and is listed under it.
+   ========================================================================== */
+const EXPERIMENTAL = [
+  { key: 'jekrf', app: true, name: 'JEKrf', what: 'RF and millimetre-wave quasi-optics: feed horns, RF lenses and mirrors on a bench of their own (.jekrf), and the RF designer, whose designs (.rfd) the benches use. Not yet fully validated, so treat its numbers as a guide. Shown in JEKsuite while this is ticked.' },
+  { key: 'jekion', app: true, name: 'JEKion', what: 'charged-particle optics: electrodes, ion traps, lenses and time of flight, solved and flown live. Not yet fully validated, so treat its numbers as a guide. Shown in JEKsuite while this is ticked.' },
+  // { key: 'example', name: 'Short name', what: 'One line on what it does and how far to trust it.' },
+  { key: 'tryme', name: 'Try me QR code', what: 'while flying through the bench (the bird on the 3D view\u2019s bar), a white box in the bottom right corner with a QR code that opens a copy of the bench on a phone, \u201cTry me!\u201d above it: for a stand or a lecture. The bench travels in the link itself, so a big one can be too much for a QR code.' },
+  { key: 'mods', name: 'Modules (parts with code)', what: 'part packs that carry code, run in a sandbox: new plates, polarisation plates, fibre components, electronics blocks and readouts written by anyone, installed from a file or a link (Tools \u203a Part packs and modules\u2026) after a prompt saying what each adds. Their code cannot reach your account, your files or the internet.' },
+  { key: 'raylook', name: 'How the rays look', what: 'a window of settings for how rays are drawn in 2D, for figures and recordings: fading trails as the light changes, a glow round each ray, and the rays\u2019 width (the button under Light in the Bench panel, and View \u203a Display\u2026 \u203a How the rays look\u2026). Kept with the bench; a bench that has them set is drawn with them whether this is on or not.' },
+  { key: 'boxes', name: 'Boxes', what: 'put parts in a box (right-click a selection): a group under a cover, with only its unconnected ports showing, turned and moved as one, on a floor of its own that can be raised above the table as a second breadboard, and kept in your cloud folders to put on other benches. Needs JEKrayPro. A bench that has boxes is drawn with them whether this is on or not.' },
+  { key: 'customDC', name: 'Custom component', what: 'add a block under Circuits and write a function that converts a voltage or a current. Saved blocks keep working when this is off.' },
+  { key: 'cavx', name: 'Particles in degenerate cavities', what: 'a Particle between the mirrors of a cavity whose transverse modes share resonances or nearly do (confocal, concentric and the like), or of an unstable one: its returned light followed through every round trip. Checked to 2\u20135% near the cavity that re-images its light and known to be 28% out further from it; the Scattering tab says where each answer stands. A stable cavity away from degeneracy is solved without this.' },
+  { key: 'gpu', name: 'Diffracted field on the graphics card', what: 'the 2D diffracted field worked out on the graphics card (WebGPU) for what the bench draws and a sweep plays: on a real card a 512 grid comes about three times sooner, a 1024 grid about five times. Settings \u203a Field rendering \u203a the processor, the graphics card, or whichever is quicker. The card works in 32 bits: flat faces agree with the processor to a few parts in a million, curved ones to about one in a hundred thousand on most benches, and a bench that sits on a threshold (a beam a rim just clips) can be drawn a little differently. Faces the card has no pass for yet (masks, stops, outlines) and benches with a cavity go to the processor. The optimiser, tolerancing, scripts and the data export always use the processor.' },
+  { key: 'pic', name: 'Photonic circuits', what: 'a set of parts of its own (Add part, and the rail), in green: grating couplers, directional couplers, MMIs, rings, phase shifters and on-chip photodiodes, joined by waveguides, TE near 1550 nm, with a spectrum view. Checked against closed forms and SAX on the validation page.' },
+];
+const EXP_KEY = 'jek-raytracer-experimental', EXP_PICKS = 'jek-raytracer-experimental-picks';
+/* the switch and the ticks as this browser keeps them: { on, picks } (a private window, or a test page: off) */
+function expRead() {
+  try {
+    if (TEST_MODE) return { on: false, picks: {} };
+    const v = JSON.parse(localStorage.getItem(EXP_PICKS) || '{}');
+    return { on: localStorage.getItem(EXP_KEY) === '1', picks: v && typeof v === 'object' ? v : {} };
+  } catch (err) { return { on: false, picks: {} }; }
+}
+function expWrite(on, picks) {
+  if (TEST_MODE) return;
+  try { localStorage.setItem(EXP_KEY, on ? '1' : '0'); localStorage.setItem(EXP_PICKS, JSON.stringify(picks || {})); } catch (err) { /* not kept: fine */ }
+}
+/* a feature is on when the switch is and its own tick is (ticked unless unticked) */
+const expHas = (S, key) => !!S && S.on && (S.picks || {})[key] !== false && EXPERIMENTAL.some(f => f.key === key);
 // One set of callbacks per loaded app. Its boot module supplies the implementations.
 // Workers and Node tests start with inert defaults and no account.
 const appHooks = {
@@ -8082,6 +8118,74 @@ function h(tag, attrs, ...kids) {
   }
   for (const k of kids) if (k !== null && k !== undefined && k !== false) n.append(k);
   return n;
+}
+/* ==========================================================================
+   JEKsuite's mark at the left of every app's bar, and what it opens: JEKsuite's home and its files, the apps and their
+   designers with the one the person is in marked, and the account. Each opens in its own named tab, so that the same one
+   comes to the front each time. wireSwitcher(here, { signedIn, place }): here, the id of the app this is ('home' or 'files' in
+   JEKsuite); signedIn(), for the experimental apps, which show only to someone signed in who has switched them on; place(id),
+   JEKsuite's own, goes to 'home' or 'files' on the page itself. The link the mark is stays one, for a middle click.
+   ========================================================================== */
+const SUITE = '/jek/tools/jeksuite.html';
+const SUITE_PLACES = [
+  { id: 'home', name: 'JEKsuite home', url: SUITE, tab: 'jeksuite', pic: 'M2 7.5L8 2.5L14 7.5 M3.5 6.5V13.5H12.5V6.5 M6.5 13.5V9.5H9.5V13.5' },
+  { id: 'files', name: 'Files', url: SUITE + '#files', tab: 'jeksuite', ink: 'var(--jek-cyan)', pic: 'M1.5 3.5H6L7.5 5H14.5V13H1.5Z' },
+  { id: 'jekray', name: 'JEKray', url: '/jek/tools/jekray.html', tab: 'jekray', ink: 'var(--jek-amber)', pic: 'M1.5 3.5H14.5V12.5H1.5Z M4 6H4.1 M8 6H8.1 M12 6H12.1 M4 10H4.1 M8 10H8.1 M12 10H12.1' },
+  { id: 'jekoptic', name: 'Optics designer', sub: true, url: '/jek/tools/jekray.html?optic', tab: 'jekoptic', ink: 'var(--jek-amber)', pic: 'M8 1.5Q11 8 8 14.5Q5 8 8 1.5Z M1 8H15' },
+  { id: 'jekfilm', name: 'Coating designer', sub: true, url: '/jek/tools/jekfilm.html', tab: 'jekfilm', ink: '#9478dc', pic: 'M2 4H14 M2 8H14 M2 12H14' },
+  { id: 'jekcad', name: 'JEKcad', url: '/jek/tools/jekcad.html', tab: 'jekcad', ink: 'var(--jek-red)', pic: 'M8 1.5L14 5V11L8 14.5L2 11V5Z M8 8L14 5 M8 8V14.5 M8 8L2 5' },
+  { id: 'jekrf', name: 'JEKrf', exp: 'jekrf', url: '/jek/tools/jekray.html?rf', tab: 'jekrf', ink: 'var(--jek-orange)', pic: 'M3 13L8 3L13 13 M5 9H11' },
+  { id: 'jekrfd', name: 'RF designer', sub: true, exp: 'jekrf', url: '/jek/tools/jekray.html?rfd', tab: 'jekrfd', ink: 'var(--jek-orange)', pic: 'M8 1.5Q11 8 8 14.5Q5 8 8 1.5Z M1 8H15' },
+  { id: 'jekion', name: 'JEKion', exp: 'jekion', url: '/jek/tools/jekion.html', tab: 'jekion', ink: 'var(--jek-sky)', pic: 'M8 1.5A6.5 6.5 0 1 1 7.99 1.5 M5 8H11 M8 5V11' },
+];
+const ACCOUNT_PIC = 'M6 2.5A2.5 2.5 0 1 1 5.99 2.5 M1.5 13.5A4.5 4.5 0 0 1 10.5 13.5 M10.5 3A2.5 2.5 0 0 1 11 8 M11.5 9.5A4 4 0 0 1 14.5 13.5';
+function switchPic(d, ink) {
+  const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg'), p = document.createElementNS(ns, 'path');
+  svg.setAttribute('viewBox', '0 0 16 16'); svg.setAttribute('aria-hidden', 'true'); if (ink) svg.style.color = ink;
+  p.setAttribute('d', d); svg.append(p);
+  return svg;
+}
+function wireSwitcher(here, { signedIn = () => false, place = null } = {}) {
+  const btn = document.getElementById('btnSpace'), at = () => (typeof here === 'function' ? here() : here);
+  if (!btn) return;
+  let menu = null;
+  btn.setAttribute('role', 'button'); btn.setAttribute('aria-haspopup', 'menu'); btn.setAttribute('aria-expanded', 'false'); btn.setAttribute('aria-label', 'JEKsuite: files, apps and account');
+  const outside = e => { if (menu && !menu.contains(e.target) && !btn.contains(e.target)) shut(); };
+  const shut = back => {
+    if (!menu) return;
+    menu.remove(); menu = null; btn.setAttribute('aria-expanded', 'false');
+    document.removeEventListener('pointerdown', outside, true); window.removeEventListener('resize', gone);
+    if (back) btn.focus();
+  };
+  const gone = () => shut();
+  const open = () => {
+    const now = at(), shown = SUITE_PLACES.filter(p => !p.exp || p.id === now || (signedIn() && expHas(expRead(), p.exp)));
+    const items = shown.flatMap(p => [p.id === 'jekray' ? h('hr') : null, h('a', { role: 'menuitem', href: p.url, target: p.tab, 'data-place': p.id, class: p.sub ? 'sub' : null, 'aria-current': p.id === now ? 'page' : null, onclick: e => {
+      if (e.ctrlKey || e.metaKey || e.shiftKey) { shut(); return; }
+      e.preventDefault(); shut(true);
+      if (p.id === now) return;
+      if (place && place(p.id)) return;
+      const w = window.open(p.url, p.tab); if (w) w.focus();
+    } }, switchPic(p.pic, p.ink), p.name, p.id === now ? h('small', null, 'you are here') : null)]);
+    // (this press is still on its way: the app's own menu, which closes at a press outside it, opens after it)
+    menu = h('div', { class: 'rt-switchmenu', id: 'suiteMenu', role: 'menu', 'aria-label': 'JEKsuite' }, ...items.filter(Boolean), h('hr'),
+      h('button', { type: 'button', role: 'menuitem', 'data-place': 'account', onclick: () => { shut(true); setTimeout(() => appHooks.openAccountMenu()); } }, switchPic(ACCOUNT_PIC), 'Account, plan and teams'));
+    document.body.append(menu);
+    const r = btn.getBoundingClientRect();
+    menu.style.left = Math.max(8, Math.min(r.left, innerWidth - menu.offsetWidth - 8)) + 'px'; menu.style.top = Math.max(8, Math.min(r.bottom + 4, innerHeight - menu.offsetHeight - 8)) + 'px';
+    btn.setAttribute('aria-expanded', 'true');
+    document.addEventListener('pointerdown', outside, true); window.addEventListener('resize', gone);
+    // its keys are its own: an app's shortcuts do not hear them
+    menu.addEventListener('keydown', e => {
+      e.stopPropagation();
+      const all = [...menu.querySelectorAll('[role=menuitem]')], i = all.indexOf(document.activeElement);
+      const to = { ArrowDown: (i + 1) % all.length, ArrowUp: (i + all.length - 1) % all.length, Home: 0, End: all.length - 1 }[e.key];
+      if (to !== undefined) { e.preventDefault(); all[to].focus(); } else if (e.key === 'Escape') { e.preventDefault(); shut(true); } else if (e.key === 'Tab') shut(true); else if (e.key === ' ') { e.preventDefault(); document.activeElement.click(); }
+    });
+    (menu.querySelector('[aria-current]') || menu.querySelector('[role=menuitem]')).focus({ preventScroll: true });
+  };
+  btn.addEventListener('click', e => { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); if (menu) shut(true); else open(); });
+  btn.addEventListener('keydown', e => { if (e.key === 'ArrowDown' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); if (!menu) open(); } });
 }
 /* A note that stays until it is put away (one of each name at a time): something the person will want to know whenever
    they come back to the page, with what they can do about it. acts: [{ label, fn }] */
@@ -17193,7 +17297,7 @@ const SPACE_URL = '/jek/tools/jeksuite.html';
 function openCloudList() {
   if (!accountsOn()) { toast('Accounts are not available here', true); return; }
   track('view', 'cad-benches');
-  const w = window.open(SPACE_URL + '#app=jekcad', 'jeksuite'); if (w) w.focus();
+  const w = window.open(SPACE_URL + '#files', 'jeksuite'); if (w) w.focus();
 }
 /* ---------- the gates and the wiring ---------- */
 function cloudGates() {
@@ -17219,6 +17323,7 @@ function wireCloud() {
   cloudRestore();
   cloudGates();
   document.getElementById('btnCloudList').addEventListener('click', openCloudList);
+  wireSwitcher('jekcad', { signedIn: () => !!account });
   document.getElementById('btnCloudSave').addEventListener('click', cloudSave);
   document.getElementById('btnCloudFork').addEventListener('click', cloudFork);
   // its history, on JEKsuite, with the last changes made here in it

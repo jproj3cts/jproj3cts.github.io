@@ -3,6 +3,7 @@ import { appHooks } from '../../../shared/core/app-hooks.js';
 import { designPro, designWhy, needsShown } from '../../../shared/ui/pro.js';
 import { track } from '../../../shared/io/usage.js';
 import { h } from '../../../shared/ui/dom.js';
+import { wireSwitcher } from '../../../shared/ui/switcher.js';
 import { app, closeMenus, emit, fileText, nameShown, toast, toastOffStaying } from '../ui/app.js';
 import { copyHere } from './unfinished.js';
 import { plainView } from '../ui/view3d.js';
@@ -245,7 +246,7 @@ const SPACE_URL = '/jek/tools/jeksuite.html';
 export function openCloudList() {
   if (!accountsOn()) { toast('Accounts are not available here', true); return; }
   track('view', 'cad-benches');
-  const w = window.open(SPACE_URL + '#app=jekcad', 'jeksuite'); if (w) w.focus();
+  const w = window.open(SPACE_URL + '#files', 'jeksuite'); if (w) w.focus();
 }
 /* ---------- the gates and the wiring ---------- */
 export function cloudGates() {
@@ -271,6 +272,7 @@ export function wireCloud() {
   cloudRestore();
   cloudGates();
   document.getElementById('btnCloudList').addEventListener('click', openCloudList);
+  wireSwitcher('jekcad', { signedIn: () => !!account });
   document.getElementById('btnCloudSave').addEventListener('click', cloudSave);
   document.getElementById('btnCloudFork').addEventListener('click', cloudFork);
   // its history, on JEKsuite, with the last changes made here in it

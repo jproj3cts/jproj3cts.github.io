@@ -4,6 +4,7 @@ import { designPro, designWhy, proMark } from '../../../shared/ui/pro.js';
 import { track } from '../../../shared/io/usage.js';
 import { API_BASE, account, accountKnown, accountLoaded, accountsOn, cloudStanding, lookAgain, viewsOnly, api, fillAccount, setAccount } from '../../../shared/io/account.js';
 import { h } from '../../../shared/ui/dom.js';
+import { wireSwitcher } from '../../../shared/ui/switcher.js';
 import { filmCurves, filmText } from '../../../shared/core/film.js';
 import { film, forgetUndo, render } from '../ui/designer.js';
 import { toast } from '../ui/bar.js';
@@ -284,8 +285,8 @@ export async function openCloudFilm(id, version) {
   try { await filmCloudOpen(id, version); if (again) forgetUndo(); }
   catch (err) { toast(err.status === 401 ? 'Sign in, top right, to open that coating' : err.status === 404 ? 'That coating is not available to you' : err.message, true); }
 }
-/* JEKsuite, in its own tab, at JEKfilm's page: every coating, in its folders */
-export function openSpace(at = 'app=jekfilm') {
+/* JEKsuite, in its own tab, at the files */
+export function openSpace(at = 'files') {
   track('view', 'film-space');
   const w = window.open(SPACE_URL + '#' + at, 'jeksuite'); if (w) w.focus();
 }
@@ -298,7 +299,7 @@ export function wireCloud() {
   document.getElementById('btnSave').addEventListener('click', saveCoating);
   // its history, on JEKsuite, with the last changes made here in it
   document.getElementById('btnCloudHist').addEventListener('click', () => { if (!filmLink) return; if (filmLink.dirty) filmPush({ quiet: true }); openSpace('history=' + filmLink.id); });
-  document.getElementById('btnSpace').addEventListener('click', e => { if (accountsOn()) { e.preventDefault(); openSpace(); } });
+  wireSwitcher('jekfilm', { signedIn: () => !!account });
   saver.wire();                      // (the page hidden or closed, the browser's other tabs: io/cloud-save.js)
   window.addEventListener('online', () => { if (filmLink && filmLink.dirty) filmPush({ quiet: true }); });
   // a coating restored with the page takes its lease once the account is known

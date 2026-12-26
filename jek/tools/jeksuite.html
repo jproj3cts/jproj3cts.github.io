@@ -1662,6 +1662,8 @@ html, body { margin: 0; background: var(--jek-well); }
 .rt-hsideacts { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 .rt-hsideacts:empty { display: none; }
 @media (max-width: 1099px) { .rt-hdetails { display: none; } }
+.rt-hmenu button kbd { padding: 0 0 0 1.4rem; border: 0; background: none; box-shadow: none; }
+@media (min-width: 701px) { .rt-home .rt-toast { top: auto; bottom: 3rem; } }
 </style>
 </head>
 <body class="space-app">
@@ -2728,7 +2730,7 @@ function menuItem(it) {
   const m = it[4] || {};
   const x = h('button', { type: 'button', role: m.checked === undefined ? 'menuitem' : 'menuitemradio', class: it[3] || null, 'aria-checked': m.checked === undefined ? null : String(m.checked),
     'aria-disabled': m.why ? 'true' : null, title: m.why || null, 'aria-haspopup': m.sub ? 'menu' : null, 'aria-expanded': m.sub ? 'false' : null,
-    onclick: () => { if (m.sub) { openSub(x, m.sub, true); return; } closeMenu(); if (m.why) toast(m.why); else it[2](); } }, iconNode(m.checked ? 'check' : it[1]), it[0], m.key ? h('kbd', { 'aria-hidden': 'true' }, m.key) : null, m.sub ? h('span', { class: 'arrow', 'aria-hidden': 'true' }, '▸') : null);
+    onclick: () => { if (m.sub) { openSub(x, m.sub, true); return; } closeMenu(); if (m.why) toast(it[0] + ': ' + m.why); else it[2](); } }, iconNode(m.checked ? 'check' : it[1]), it[0], m.key ? h('kbd', { 'aria-hidden': 'true' }, m.key) : null, m.sub ? h('span', { class: 'arrow', 'aria-hidden': 'true' }, '▸') : null);
   x.addEventListener('pointerenter', e => { if (e.pointerType !== 'mouse') return; if (m.sub) openSub(x, m.sub); else if (!x.closest('.rt-hsubmenu')) shutSub(); });
   x.addEventListener('keydown', e => { if (e.key === 'ArrowRight' && m.sub) { e.preventDefault(); e.stopPropagation(); openSub(x, m.sub, true); } });
   return x;
@@ -3949,6 +3951,9 @@ const homeView = { sort: null, flip: false, rows: false, view: 'list', details: 
 /* the benches picked (Ctrl-click, Shift-click, a card's tick): kept while the place shown stays the same */
 const picked = new Set(), pickedF = new Set();   // benches, and folders
 let pickedAt = '', pickAnchor = null;
+/* what was cut or copied, until it is pasted or let go of: { cut, ws, benches, folders }; and what a paste has made or moved,
+   to be selected once the list is drawn with it */
+let clip = null, pickNext = null;
 /* what is being dragged ({ benches, folders }), every bench of the workspace as last read (for what each folder
    holds), and what the keys do in the list shown (Ctrl+A, Delete, F2, Escape) */
 let dragItems = null, noDrop = '', noDropT = null, allSeen = null, homeKeys = null;
@@ -4082,7 +4087,7 @@ const sideFits = () => typeof matchMedia !== 'function' || matchMedia('(min-widt
 function wireCommands() {
   document.getElementById('homeCmd').append(...COMMANDS.map(c => (c === null ? h('span', { class: 'sep' }) : c === undefined ? h('span', { class: 'gap' })
     : h('button', { type: 'button', class: 'rt-btn quiet', id: c[0], 'aria-label': c[2], 'aria-haspopup': c[4] ? 'menu' : null, 'aria-expanded': c[4] ? 'false' : null,
-      onclick: e => { const now = cmdNow[c[0]]; if (now && now.why) toast(now.why); else if (now) now.fn(e.currentTarget); } }, homeIcon(c[1]), h('span', { class: 'w' }, c[2] + (c[4] ? ' ▾' : ''))))));
+      onclick: e => { const now = cmdNow[c[0]]; if (now && now.why) toast(c[2] + ': ' + now.why); else if (now) now.fn(e.currentTarget); } }, homeIcon(c[1]), h('span', { class: 'w' }, c[2] + (c[4] ? ' ▾' : ''))))));
 }
 function setCommands(now) {
   cmdNow = now;
@@ -4601,6 +4606,8 @@ async function fillHome({ quiet } = {}) {
   if (!P.q) P.qAll = false;
   const placeKey = [ws, P.view, P.folder, P.q, P.app, P.qAll].join('|');
   if (placeKey !== pickedAt) { picked.clear(); pickedF.clear(); pickAnchor = null; pickedAt = placeKey; P.order = null; stay.clear(); }
+  if (pickNext && P.view === 'folder') { picked.clear(); pickedF.clear(); for (const k of pickNext) (k[0] === 'f' ? pickedF : picked).add(k.slice(2)); }
+  pickNext = null;
   // the chip pressed is this place's: let go of in another, or in a search
   if (P.view !== 'history' && homeView.onlyAt !== placeKey) homeView.only = null;
   // (Recent and the bin are by date, the newest first, until a heading is pressed there: an order of their own, not kept)
@@ -4613,19 +4620,20 @@ async function fillHome({ quiet } = {}) {
     fs.length === 1 && !bs.length ? 'the folder “' + fs[0].name + '”' : fs.length ? countOf(fs.length, 'folder') : null].filter(Boolean).join(' and ');
   const goesInto = (items, into) => ({ benches: items.benches.filter(b => (b.folder_id || null) !== into),
     folders: items.folders.filter(f => f.id !== into && (f.parent_id || null) !== into && folderFits(folders, f.id, into)) });
-  const moveItems = (items, into) => {
+  const moveItems = (items, into, then) => {
     const { benches: bs, folders: fs } = goesInto(items, into);
     if (!bs.length && !fs.length) return;
     const put = (kind, x, to) => () => (kind === 'f' ? api('/v1/workspaces/' + ws + '/folders/' + x.id, Object.assign({ method: 'PATCH' }, jsonBody({ parent_id: to })))
       : api('/v1/benches/' + x.id, Object.assign({ method: 'PATCH' }, jsonBody({ folder_id: to }))));
     const jobs = [...bs.map(b => ({ name: b.name, id: b.id, run: put('b', b, into), back: put('b', b, b.folder_id || null) })), ...fs.map(f => ({ name: f.name, id: f.id, run: put('f', f, into), back: put('f', f, f.parent_id || null) }))];
-    doJobs(jobs, 'Moving', 'Moved ' + sayItems(bs, fs) + ' to ' + placeSay(into), 'moved');
+    doJobs(jobs, 'Moving', 'Moved ' + sayItems(bs, fs) + ' to ' + placeSay(into), 'moved', then);
   };
   // where something is, in a note: a folder by its whole path, or the workspace
   const placeSay = id => (id && byId.get(id) ? '“' + pathText(id) + '”' : top);
   // changes made together, each with its way back: the note's Undo puts back those that were made
-  const doJobs = async (jobs, doing, all, did) => {
+  const doJobs = async (jobs, doing, all, did, then) => {
     const r = await runJobs(jobs, doing);
+    if (then) then(r);
     for (const j of r.done) { picked.delete(j.id); pickedF.delete(j.id); if (did === 'deleted') { stay.delete(j.id); stay.delete('f:' + j.id); } }
     sayJobs(r, jobs.length, all, did, r.done.some(j => j.back) ? () => undoJobs(r.done) : null);
     fillHome();
@@ -4693,13 +4701,14 @@ async function fillHome({ quiet } = {}) {
   const moveOut = can && wsInfo && (wsInfo.kind === 'personal' || myRole === 'owner' || myRole === 'admin') ? copyPlaces(ws) : [];
   // (its Undo, where the person may take one out of that workspace again)
   // (into a team, or out of one, it is said first who will see it then, or who will no longer)
-  const moveToWs = async (bs, w, { folder = null } = {}) => {
+  const moveToWs = async (bs, w, { folder = null, from = wsInfo, then } = {}) => {
+    const leaves = from && from.kind !== 'personal';
     const what = sayItems(bs, []), it = bs.length === 1 ? 'it' : 'them', boss = ['owner', 'admin'].includes(w.role || 'owner');
     const says = [w.kind === 'personal' ? null : 'Everyone in ' + w.name + ' will be able to open ' + it + ', and its owner, admins and editors to change ' + it + '.' + (boss ? '' : ' Only its owner and admins can move ' + it + ' out again.'),
-      team ? 'The team ' + top + ' will no longer have ' + it + ': ' + (bs.length === 1 ? 'its history goes with it.' : 'their histories go with them.') : null].filter(Boolean);
+      leaves ? 'The team ' + from.name + ' will no longer have ' + it + ': ' + (bs.length === 1 ? 'its history goes with it.' : 'their histories go with them.') : null].filter(Boolean);
     if (says.length && !await askYes('Move ' + what + ' to ' + placeName(w) + '?', says.join(' '), 'Move ' + it, true)) return;
     const send = (b, body) => () => api('/v1/benches/' + b.id, Object.assign({ method: 'PATCH' }, jsonBody(body))), back = w.kind === 'personal' || boss;
-    doJobs(bs.map(b => ({ name: b.name, id: b.id, run: send(b, Object.assign({ workspace_id: w.id }, folder ? { folder_id: folder } : {})), back: back ? send(b, { workspace_id: ws, folder_id: b.folder_id || null }) : null })), 'Moving', 'Moved ' + sayItems(bs, []) + ' to ' + placeName(w), 'moved');
+    doJobs(bs.map(b => ({ name: b.name, id: b.id, run: send(b, Object.assign({ workspace_id: w.id }, folder ? { folder_id: folder } : {})), back: back ? send(b, { workspace_id: from.id, folder_id: b.folder_id || null }) : null })), 'Moving', 'Moved ' + sayItems(bs, []) + ' to ' + (folder && w.id === ws ? placeSay(folder) : placeName(w)), 'moved', then);
   };
   // what cannot be done here and why: under the places to move to, and when something is dropped where it may not go
   const viewing = team && !writer, keepsIt = team && writer && !['owner', 'admin'].includes(myRole);
@@ -4911,11 +4920,55 @@ async function fillHome({ quiet } = {}) {
     kindItems ? 'sep' : null, kindItems ? ['Show only', '', null, null, { sub: kindItems }] : null].filter(Boolean);
   let kindItems = null;   // (the kinds there are in the list, once it is worked out)
   newInto = inPlace && can ? newFolder : null;
+  // Cut, Copy and Paste. What was cut is moved when it is pasted; what was copied is made again there (the API's fork, which
+  // takes neither a folder nor an uploaded file)
+  const selected = () => ({ benches: (data.benches || []).concat([...stay.values()].filter(b => b.id && !b.folder)).filter((b, i, a) => picked.has(b.id) && a.findIndex(x => x.id === b.id) === i), folders: folders.filter(f => pickedF.has(f.id)) });
+  const nothing = () => (!['folder', 'recent', 'bin'].includes(P.view) && !P.q ? 'there are no files to pick here' : picked.size + pickedF.size ? '' : 'nothing is selected');
+  const noCut = () => nothing() || (P.view === 'bin' ? 'restore it first' : !can ? NEEDS : '');
+  const noCopy = () => {
+    const g = selected();
+    return nothing() || (P.view === 'bin' ? 'restore it first' : g.folders.length ? 'a folder cannot be copied. Open it and copy the files in it' : g.benches.some(b => b.tool === 'file') ? 'an uploaded file cannot be copied here. Download it and upload it again'
+      : !copyPlaces().length ? 'it needs JEKrayPro' : '');
+  };
+  const noPaste = () => {
+    if (!clip) return 'nothing has been cut or copied';
+    if (noPlace) return noPlace;
+    if (!clip.cut) return '';
+    const from = places.find(w => w.id === clip.ws);
+    if (clip.ws === ws) {
+      const g = goesInto(clip, P.folder);
+      return g.benches.length + g.folders.length ? '' : clip.folders.some(f => !folderFits(folders, f.id, P.folder)) ? 'a folder cannot go into itself' : 'what was cut is here already';
+    }
+    return clip.folders.length ? 'a folder stays in its workspace. Cut the files in it' : !from ? 'the team it was cut from is not yours to open now' : from.kind !== 'personal' && !['owner', 'admin'].includes(from.role) ? 'only the owner and admins of ' + from.name + ' can move files out of the team' : '';
+  };
+  const take = cut => { clip = Object.assign({ cut, ws }, selected()); paintNow(); toast((cut ? 'Cut ' : 'Copied ') + sayItems(clip.benches, clip.folders) + ': go to a folder and paste'); };
+  const paste = async () => {
+    const c = clip, into = P.folder, from = places.find(w => w.id === c.ws);
+    if (c.cut) {
+      // (what could not be moved stays cut)
+      const then = r => { const ids = new Set(r.done.map(j => j.id)); clip = r.err ? Object.assign({}, c, { benches: c.benches.filter(b => !ids.has(b.id)), folders: c.folders.filter(f => !ids.has(f.id)) }) : null; pickNext = [...c.folders.filter(f => ids.has(f.id)).map(f => 'f:' + f.id), ...c.benches.filter(b => ids.has(b.id)).map(b => 'b:' + b.id)]; };
+      if (c.ws === ws) moveItems(c, into, then); else moveToWs(c.benches, wsInfo, { folder: into, from, then });
+      return;
+    }
+    const n = c.benches.length, it = n === 1 ? 'the copy' : 'the copies', away = c.ws !== ws, out = away && from && from.kind !== 'personal';
+    const says = [away && team ? 'Everyone in ' + top + ' will be able to open ' + it + ', and its owner, admins and editors to change ' + it + '.' : null,
+      out ? (n === 1 ? 'The copy' : 'The copies') + ' will be outside the team ' + from.name + ', which keeps what it has.' : null].filter(Boolean);
+    if (says.length && !await askYes('Copy ' + sayItems(c.benches, []) + ' to ' + placeName(wsInfo) + '?', says.join(' '), 'Copy ' + (n === 1 ? 'it' : 'them'), true)) return;
+    // (a name taken there gets '(copy)', then '(copy 2)')
+    const taken = new Set((data.benches || []).map(b => b.name)), named = b => { let to = b.name; for (let i = 1; taken.has(to); i++) to = b.name + (i === 1 ? ' (copy)' : ' (copy ' + i + ')'); taken.add(to); return to; };
+    const jobs = c.benches.map(b => { const nm = named(b), j = { name: nm, id: b.id, run: async () => { j.made = (await api('/v1/benches/' + b.id + '/fork', Object.assign({ method: 'POST' }, jsonBody({ name: nm, workspace_id: ws, folder_id: into || null })))).id; }, back: () => api('/v1/benches/' + j.made, { method: 'DELETE' }) }; return j; });
+    doJobs(jobs, 'Copying', 'Copied ' + sayItems(c.benches, []) + ' to ' + placeSay(into), 'copied', r => { pickNext = r.done.map(j => 'b:' + j.made); });
+  };
+  const copyTip = 'Copy: paste it in a folder to make a copy there. A folder and an uploaded file cannot be copied here';
+  const clipItems = () => [noCut() && (viewing || !can) ? null : ['Cut', 'cut', () => take(true), null, { key: 'Ctrl+X', why: noCut() }], ['Copy', 'dup', () => take(false), null, { key: 'Ctrl+C', why: noCopy() }], 'sep'];
   const sayCommands = () => {
     const n = picked.size + pickedF.size, bin = P.view === 'bin', none = P.view === 'history' || P.view === 'links' ? 'there are no files to pick here' : n ? '' : 'nothing is selected';
     setCommands({
       cmdNewFolder: appPage ? { why: noPlace, fn: newFolder, tip: 'New folder here' } : null,
       cmdUpload: { why: appPage ? 'open My files first' : noPlace, fn: upload, tip: 'Keep files the apps read in here: .stl, .step, .zmx, .zar, .dxf and pictures' },
+      cmdCut: { why: noCut(), fn: () => take(true), tip: 'Cut: paste it in a folder to move it there' },
+      cmdCopy: { why: noCopy(), fn: () => take(false), tip: copyTip },
+      cmdPaste: { why: noPaste(), fn: paste, tip: clip ? 'Paste ' + sayItems(clip.benches, clip.folders) + ' here' : 'Paste' },
       cmdRename: { why: none || (bin ? 'restore it first' : !can ? NEEDS : n > 1 ? 'select one alone' : ''), fn: () => homeKeys.rename() },
       cmdDelete: { why: none || (!writer ? VIEW_ONLY : bin && !purges ? 'it is in the Bin already' : ''), fn: () => homeKeys.del(), tip: bin ? 'Delete for good' : 'Delete: to the Bin for 30 days' },
       cmdMembers: team ? { fn: () => showMembers(wsInfo), tip: 'Who is in ' + top + ', and what each may do' } : null,
@@ -5136,7 +5189,8 @@ async function fillHome({ quiet } = {}) {
       card.draggable = false; name.replaceChildren(inp); inp.focus(); inp.select();
       return true;
     };
-    const aside = e => e.target.closest('.rt-hmore, .rt-link, .rt-hrename, .rt-hrestore, .rt-hmenu'), items = () => (picked.size + pickedF.size > 1 && isPicked(o.key) ? manyItems(o.more) : o.items(rename));
+    const aside = e => e.target.closest('.rt-hmore, .rt-link, .rt-hrename, .rt-hrestore, .rt-hmenu'), items = () => (picked.size + pickedF.size > 1 && isPicked(o.key) ? manyItems(o.more) : withClip(o.items(rename)));
+    const withClip = list => { if (bin) return list; const i = list.indexOf('sep'), at = i < 0 ? 1 : i + 1; return [...list.slice(0, at), ...(i < 0 ? ['sep'] : []), ...clipItems(), ...list.slice(at)]; };
     card.renameHere = rename; card.openHere = o.openIt;
     card.addEventListener('click', e => { if (aside(e)) return; open.focus({ preventScroll: true }); pressRow(o.key, e); });
     card.addEventListener('dblclick', e => { if (!aside(e) && !e.ctrlKey && !e.metaKey && !e.shiftKey) o.openIt(e); });
@@ -5163,7 +5217,7 @@ async function fillHome({ quiet } = {}) {
   const manyItems = x => {
     const { benches: bs, folders: fs } = pickedNow();
     return bin ? [writer ? ['Restore', 'restore', () => restoreItems(bs)] : viewing ? viewNote() : null, purges ? ['Delete for good…', 'trash', () => purgeItems(bs), 'danger'] : null]
-      : [can ? ['Move to…', 'move', () => setTimeout(() => moveMany(x, bs, fs))] : null, bs.length && !fs.length && copyPlaces(ws).length ? ['Copy to…', 'copy', () => setTimeout(() => copyMany(x, bs))] : null,
+      : [...clipItems(), can ? ['Move to…', 'move', () => setTimeout(() => moveMany(x, bs, fs))] : null, bs.length && !fs.length && copyPlaces(ws).length ? ['Copy to…', 'copy', () => setTimeout(() => copyMany(x, bs))] : null,
         viewing ? viewNote() : null, writer ? ['Delete', 'trash', () => binItems(bs, fs), 'danger'] : null];
   };
   let folderCards = foldersHere.map(f => {
@@ -5225,7 +5279,7 @@ async function fillHome({ quiet } = {}) {
   // everything here: the benches shown, and the folders while no app's chip is pressed (it is of that app's alone)
   const foldersToo = () => can && !homeView.only, allPicked = () => picked.size + pickedF.size > 0 && order.every(id => picked.has(id)) && (!foldersToo() || foldersHere.every(f => pickedF.has(f.id)));
   const paintPicked = () => {   // (in a wider window the commands and the strip follow it)
-    for (const c of box.querySelectorAll('.rt-hcard[data-bench], .rt-hcard[data-folder]')) { const on = c.dataset.bench ? picked.has(c.dataset.bench) : pickedF.has(c.dataset.folder); c.classList.toggle('picked', on); const k = c.querySelector('input.rt-hpick'); if (k) k.checked = on; }
+    for (const c of box.querySelectorAll('.rt-hcard[data-bench], .rt-hcard[data-folder]')) { const on = c.dataset.bench ? picked.has(c.dataset.bench) : pickedF.has(c.dataset.folder); c.classList.toggle('picked', on); c.classList.toggle('cut', !!clip && clip.cut && (c.dataset.bench ? clip.benches : clip.folders).some(x => x.id === (c.dataset.bench || c.dataset.folder))); const k = c.querySelector('input.rt-hpick'); if (k) k.checked = on; }
     const n = picked.size + pickedF.size, whole = allPicked();
     sayCommands(); strip(cardsShown().length, pickedNow());
     if (!narrow) { for (const c of box.querySelectorAll('.rt-hcard.desk')) c.querySelector('.rt-hopen').setAttribute('aria-pressed', String(c.classList.contains('picked'))); fillSide(); return; }
@@ -5265,7 +5319,7 @@ async function fillHome({ quiet } = {}) {
       now = [...face(tile('dup', 'file'), bs.length + fs.length + ' selected', [fs.length ? countOf(fs.length, 'folder') : null, bs.length ? countOf(bs.length, 'file') : null].filter(Boolean).join(' and ')),
         facts([['Size', kb(size)], ['Kinds', [...new Set(bs.map(kindOf))].join(', ')]]),
         h('div', { class: 'rt-hsideacts' }, bin && writer ? act('Restore', 'restore', () => restoreItems(bs)) : null, bin && purges ? act('Delete for good', 'trash', () => purgeItems(bs), 'danger') : null,
-          !bin && can ? act('Move to…', 'move', x => moveMany(x, bs, fs)) : null, !bin && bs.length && !fs.length && copyPlaces(ws).length ? act('Copy to…', 'copy', x => copyMany(x, bs)) : null, !bin && writer ? act('Delete', 'trash', () => binItems(bs, fs), 'danger') : null)];
+          !bin && can ? act('Cut', 'cut', () => take(true)) : null, !bin && !noCopy() ? act('Copy', 'dup', () => take(false)) : null, !bin && can ? act('Move to…', 'move', x => moveMany(x, bs, fs)) : null, !bin && bs.length && !fs.length && copyPlaces(ws).length ? act('Copy to…', 'copy', x => copyMany(x, bs)) : null, !bin && writer ? act('Delete', 'trash', () => binItems(bs, fs), 'danger') : null)];
     } else if (fs.length) {
       const f = fs[0];
       now = [...face(tile('folder', 'file'), f.name, 'Folder'), facts([['In', f.parent_id && byId.get(f.parent_id) ? pathText(f.parent_id) : top], ['Holds', holds(f)], ['Changed', st(f).changed ? whenAgo(st(f).changed) : ''], ['Size', whole(f)]]),
@@ -5415,6 +5469,8 @@ async function fillHome({ quiet } = {}) {
     cards: cardsShown,
     // a box dragged over the empty part: what it touches, with what was selected before when Ctrl is held
     box: (r, was) => { noneOf(); for (const k of was) setPick(k, true); for (const c of cardsShown()) { const q = c.getBoundingClientRect(); if (q.left < r.right && q.right > r.left && q.top < r.bottom && q.bottom > r.top) setPick(keyOf(c), true); } paintPicked(); },
+    clip: what => { const c = cmdNow[what]; if (!c) return; if (c.why) toast(c.why[0].toUpperCase() + c.why.slice(1) + '.'); else c.fn(); },
+    letGo: () => { if (!clip || !clip.cut) return false; clip = null; paintPicked(); return true; },
     keys: () => [...[...pickedF].map(id => 'f:' + id), ...[...picked].map(id => 'b:' + id)],
     all: () => { if (!order.length && !foldersHere.length) return false; for (const id of order) picked.add(id); if (foldersToo()) for (const f of foldersHere) pickedF.add(f.id); paintPicked(); return true; },
     del: () => { const g = pickedNow(); if (writer && g.benches.length + g.folders.length) { if (!bin) binItems(g.benches, g.folders); else if (purges) purgeItems(g.benches); } },
@@ -5423,7 +5479,7 @@ async function fillHome({ quiet } = {}) {
   // the menu of the empty part of the list
   const emptyItems = () => [
     newInto ? ['New folder', 'folder', newInto] : null, can && inPlace ? ['New', 'plus', null, null, { sub: () => newKinds() }] : null, can && inPlace && !appPage ? ['Upload files…', 'upload', upload] : null, viewing ? viewNote() : null, 'sep',
-    ['Select all', '', () => homeKeys.all(), null, { key: 'Ctrl+A', why: cardsShown().length ? '' : 'there is nothing here' }], 'sep',
+    ['Paste', 'paste', paste, null, { key: 'Ctrl+V', why: noPaste() }], 'sep', ['Select all', '', () => homeKeys.all(), null, { key: 'Ctrl+A', why: cardsShown().length ? '' : 'there is nothing here' }], 'sep',
     ['Sort by', 'sort', null, null, { sub: sortItems }], ['View', rowsNow ? 'list' : 'grid', null, null, { sub: viewItems }]];
   // (the keyboard stays on the one it was on, when the list is drawn again)
   const wasOn = !narrow && document.activeElement && document.activeElement.closest ? document.activeElement.closest('#homeList .rt-hcard.desk') : null, wasKey = wasOn && keyOf(wasOn);
@@ -5543,12 +5599,12 @@ function signedOutView() {
   document.getElementById('homeCrumbs').replaceChildren('JEKsuite');
   arrange(); newInto = null; upTo = null; upWhy = 'Sign in first';
   if (onPhone()) document.getElementById('homeTools').replaceChildren(newButton()); else newButton();
-  { const why = 'sign in, top right'; setCommands({ cmdUpload: { why }, cmdRename: { why }, cmdDelete: { why }, cmdSort: { why }, cmdView: { why } }); sayStrip('', null, accountKnown ? 'Signed out' : '', true); sayNav(); }
+  { const why = 'sign in, top right'; setCommands({ cmdUpload: { why }, cmdCut: { why }, cmdCopy: { why }, cmdPaste: { why }, cmdRename: { why }, cmdDelete: { why }, cmdSort: { why }, cmdView: { why } }); sayStrip('', null, accountKnown ? 'Signed out' : '', true); sayNav(); }
   document.getElementById('homeNote').hidden = true;
   document.getElementById('homeWhere').textContent = 'Your apps and files';
   const P = cloudPlace, appPage = P.app ? appOf(P.app) : null;
   fillRail([h('h2', null, 'Apps'), ...appsShown(false).map(a => h('button', { type: 'button', onclick: () => showApp(a.id), title: a.name + ': what it does, and its files', class: 'rt-happbtn ' + a.id + (a.parent ? ' rt-hsub' : ''), 'aria-current': String(P.app === a.id) }, homeIcon(a.icon), h('span', null, a.name)))]);
-  homeKeys = null; picked.clear(); pickedF.clear(); drawnPlace = null; drawnFrom = ''; sayOff(null);
+  homeKeys = null; clip = null; picked.clear(); pickedF.clear(); drawnPlace = null; drawnFrom = ''; sayOff(null);
   box.classList.remove('rows', 'tbl', 'picking');
   if (appPage) {
     document.getElementById('homeCrumbs').replaceChildren(appPage.name);
@@ -5609,7 +5665,8 @@ let typed = '', typedAt = 0;
 function deskKeys(e) {
   const at = document.activeElement, card = at && at.closest ? at.closest('#homeList .rt-hcard') : null, inList = card || !at || at === document.body || at.id === 'homeMain', mod = e.ctrlKey || e.metaKey, n = picked.size + pickedF.size;
   const done = () => e.preventDefault();
-  if (e.key === 'Escape') { if (n) homeKeys.clear(); }
+  if (e.key === 'Escape') { if (!homeKeys.letGo() && n) homeKeys.clear(); }
+  else if (mod && !e.shiftKey && !e.altKey && /^[xcv]$/i.test(e.key)) { if (/[xc]/i.test(e.key) && String(document.getSelection())) return; done(); homeKeys.clip({ x: 'cmdCut', c: 'cmdCopy', v: 'cmdPaste' }[e.key.toLowerCase()]); }
   else if (mod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'a') { if (homeKeys.all()) done(); }
   else if (e.key === 'Delete' && n) homeKeys.del();
   else if (e.key === 'F2') { if (homeKeys.rename(card)) done(); }

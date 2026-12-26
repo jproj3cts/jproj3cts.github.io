@@ -664,3 +664,5 @@ html, body { margin: 0; background: var(--jek-well); }
 .rt-hsideacts { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 .rt-hsideacts:empty { display: none; }
 @media (max-width: 1099px) { .rt-hdetails { display: none; } }
+.rt-hmenu button kbd { padding: 0 0 0 1.4rem; border: 0; background: none; box-shadow: none; }
+@media (min-width: 701px) { .rt-home .rt-toast { top: auto; bottom: 3rem; } }

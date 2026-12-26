@@ -122,7 +122,7 @@ function menuItem(it) {
   const m = it[4] || {};
   const x = h('button', { type: 'button', role: m.checked === undefined ? 'menuitem' : 'menuitemradio', class: it[3] || null, 'aria-checked': m.checked === undefined ? null : String(m.checked),
     'aria-disabled': m.why ? 'true' : null, title: m.why || null, 'aria-haspopup': m.sub ? 'menu' : null, 'aria-expanded': m.sub ? 'false' : null,
-    onclick: () => { if (m.sub) { openSub(x, m.sub, true); return; } closeMenu(); if (m.why) toast(m.why); else it[2](); } }, iconNode(m.checked ? 'check' : it[1]), it[0], m.key ? h('kbd', { 'aria-hidden': 'true' }, m.key) : null, m.sub ? h('span', { class: 'arrow', 'aria-hidden': 'true' }, '▸') : null);
+    onclick: () => { if (m.sub) { openSub(x, m.sub, true); return; } closeMenu(); if (m.why) toast(it[0] + ': ' + m.why); else it[2](); } }, iconNode(m.checked ? 'check' : it[1]), it[0], m.key ? h('kbd', { 'aria-hidden': 'true' }, m.key) : null, m.sub ? h('span', { class: 'arrow', 'aria-hidden': 'true' }, '▸') : null);
   x.addEventListener('pointerenter', e => { if (e.pointerType !== 'mouse') return; if (m.sub) openSub(x, m.sub); else if (!x.closest('.rt-hsubmenu')) shutSub(); });
   x.addEventListener('keydown', e => { if (e.key === 'ArrowRight' && m.sub) { e.preventDefault(); e.stopPropagation(); openSub(x, m.sub, true); } });
   return x;

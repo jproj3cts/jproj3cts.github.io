@@ -21,6 +21,7 @@
   "io/usage-clicks.js",
   "../../shared/io/usage.js",
   "../../shared/ui/dom.js",
+  "../../shared/ui/stay-note.js",
   "../../shared/io/cloud-save.js",
   "../../shared/io/cloud-copy.js",
   "../../shared/io/earlier.js",

@@ -1014,6 +1014,12 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
 .rt-toast .rt-toastact { margin-left: 0.3rem; font-weight: 600; }
 .rt-save.rt-acctneed { align-items: center; }
 .rt-save.rt-acctneed::after { margin-left: 0.1em; font-size: 0.66rem; }
+
+/* a note that stays until it is put away (ui/stay-note.js) */
+.jek-stay { position: fixed; left: 1rem; bottom: 3rem; z-index: 900; width: min(23rem, calc(100vw - 2rem)); box-sizing: border-box; padding: 0.7rem 0.85rem; border: 1px solid var(--jek-line); border-radius: 8px; background: var(--jek-panel); color: var(--jek-ink); font-size: 0.875rem; box-shadow: 0 6px 20px rgb(0 0 0 / 0.18); }
+.jek-stay p { margin: 0; }
+.jek-stay .rt-actions { margin-top: 0.6rem; }
+.rt-kiosk .jek-stay { display: none; }
   /* JEKray styles, loaded after shared/base.css. */
   /* with panels pinned, the tool takes the window's width so the bench keeps its room */
   .rt-wrap.wide { width: calc(100vw - 3rem); max-width: none; margin-left: calc(50% - 50vw + 1.5rem); }
@@ -3105,12 +3111,14 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
   <dialog class="rt-dialog" id="cloudConflict" aria-labelledby="ccTitle">
     <h2 id="ccTitle">Saved somewhere else</h2>
     <p id="cloudConflictText"></p>
+    <p class="rt-subsmall" id="ccDiffers" hidden></p>
     <p class="rt-subsmall" id="ccWhyNot" hidden></p>
     <div class="rt-actions rt-ccacts">
       <button class="rt-btn" id="ccTheirs">Open the newer one</button>
       <button class="rt-btn" id="ccCopy">Keep mine as a copy</button>
       <button class="rt-btn" id="ccMerge" hidden>Merge the two…</button>
-      <button class="rt-btn primary" id="ccMine">Save mine over it</button>
+      <button class="rt-btn" id="ccMine">Save mine over it</button>
+      <button class="rt-btn" id="ccLater">Decide later</button>
     </div>
   </dialog>
 
@@ -48437,6 +48445,19 @@ function h(tag, attrs, ...kids) {
   for (const k of kids) if (k !== null && k !== undefined && k !== false) n.append(k);
   return n;
 }
+/* A note that stays until it is put away (one of each name at a time): something the person will want to know whenever
+   they come back to the page, with what they can do about it. acts: [{ label, fn }] */
+function stayNote(name, text, acts = []) {
+  const id = 'stay-' + name, old = document.getElementById(id); if (old) old.remove();
+  const el = h('div', { id, class: 'jek-stay', role: 'status' }, h('p', null, text), h('div', { class: 'rt-actions' },
+    ...acts.map(a => h('button', { type: 'button', class: 'rt-btn', onclick: () => { el.remove(); a.fn(); } }, a.label)),
+    h('button', { type: 'button', class: 'rt-btn', 'data-shut': '', onclick: () => el.remove() }, 'Close')));
+  document.body.append(el);
+  return el;
+}
+function stayNoteOff(name) { const el = document.getElementById('stay-' + name); if (el) el.remove(); }
+/* New, from JEKsuite, over work that is nowhere but in this browser: said, with the way back to it */
+const keptNote = (name, where, again) => stayNote('kept', '\u201c' + (name || 'Untitled') + '\u201d was not saved to the cloud or a file. It is kept in this browser, in ' + where + '.', [{ label: 'Open it again', fn: again }]);
 /* ==========================================================================
    Saving a cloud bench, for every app (JEKray, JEKion, JEKfilm, JEKcad): one set of rules, so that none of them writes
    over work it has not seen. Each app gives its own words and its own screen (cloudSaver's `app`); what is saved, when,
@@ -48605,11 +48626,13 @@ const savedAgo = t => {
      unask()                     that question taken away: another bench is here now
      lease()                     who is editing changed: shown; askLock(): said, when a save was wanted
      saved(link, opts), kept(link, version), refused(err, opts) (402), signedOut()
+     keptIn, historyIn           the app's own words for where its earlier versions and the cloud's are ('File \u203a \u2026')
+     openMine(text, name)        a version that was here opened again, no longer the cloud's
      standing(link)              '', 'out' (signed out, for sure) or 'ended' (no plan where the bench is now); lookAgain(): the
                                  account looked at again, whether someone is signed in; signIn(): the ways in, opened
      thing                       'bench', 'Part Studio', 'coating' */
 function cloudSaver(app) {
-  let timer = null, waiting = null, idle = [], busy = false, again = false, edits = 0, looked = 0, told = 0, chan = null;
+  let timer = null, waiting = null, idle = [], busy = false, again = false, edits = 0, looked = 0, told = 0, own = false, heardTab = null, chan = null;
   const lease = { held: false, editing: null, timer: null, keeps: false };        // keeps: the API keeps what a save goes over (else saveOver does, in two steps)
   const page = Math.random().toString(36).slice(2);
   const other = 'another tab or device', lockedBy = () => 'Not saved: ' + (lease.editing ? lease.editing.name : 'someone') + ' is editing';
@@ -48677,6 +48700,11 @@ function cloudSaver(app) {
     if (link.newer && !opts.checkpoint && !opts.over) { app.say(askLater); return false; }
     if (busy && opts.checkpoint && !opts.keepalive) { await new Promise(r => idle.push(r)); return app.link() === link ? push(opts) : false; }      // (Save pressed while one is on its way: after it)
     if (busy) { again = true; return false; }
+    // nothing is different from what is in the cloud (a part picked, the view moved): no version is made of it
+    if (!opts.checkpoint && !opts.over && link.dirty && !link.newer && !link.label && !link.byHand && !link.keepFirst && !(link.sent || []).length && nothingNew(link) && nameToSend(link, app.name()) === undefined) {
+      clearTimeout(timer); timer = null; link.dirty = false; app.keep(); app.say('Saved to the cloud'); app.saved(link, { same: true });
+      return true;
+    }
     clearTimeout(timer); timer = null;
     busy = true; again = false;
     if (opts.checkpoint && !opts.quiet) link.byHand = true;              // (asked for: kept in the history even when it only goes up at a later try, after a reload perhaps)
@@ -48697,6 +48725,7 @@ function cloudSaver(app) {
         : { out: await put(link.version, body), kept: null };
       if (body.name !== undefined) link.named = typed;
       Object.assign(link, { version: out.version, safe: out.version, base: mark, sent: [], dirty: app.link() === link && edits !== at });
+      own = true;                                                  // (work done here is in the cloud's version now)
       delete link.newer; delete link.label; delete link.keepFirst; delete link.byHand;
       tell({ id: link.id, version: out.version, name: out.name });
       if (app.link() !== link) { if (out.name) link.name = out.name; return false; }             // another bench was opened meanwhile
@@ -48749,28 +48778,32 @@ function cloudSaver(app) {
     if (link.newer === head.version && !opts.checkpoint) return false;
     if (!opts.checkpoint && stirring()) { waitFor(link); return false; }
     link.newer = head.version;
-    app.ask(head, '\u201c' + link.name + '\u201d was saved ' + (theirs(head.updated_by) ? 'by ' + head.updated_by.name : 'from ' + other) + (head.updated_at ? ', ' + savedAgo(head.updated_at) : '') + ', after it was opened here. There are changes here that are not in it. Which one do you want to carry on with? The other is kept: yours in Earlier versions (File menu), the cloud\u2019s in its history.', {
-      theirs: async () => { try { if (app.link() === link) await takeUp(link, () => true); } catch (err) { app.toast(err.message, true); } },
+    app.ask(head, '\u201c' + link.name + '\u201d was saved ' + (theirs(head.updated_by) ? 'by ' + head.updated_by.name : 'from ' + other) + (head.updated_at ? ', ' + savedAgo(head.updated_at) : '') + ', after it was opened here. There are changes here that are not in it. Which one do you want to carry on with? The other is kept: yours in ' + (app.keptIn || 'Earlier versions, in this browser') + ', the cloud\u2019s in ' + (app.historyIn || 'its history') + '.', {
+      theirs: async () => { try { if (app.link() === link) await takeUp(link, () => true, head.updated_by, true); } catch (err) { app.toast(err.message, true); } },
       mine: () => { if (app.link() === link) push({ over: true, checkpoint: true }); },
     });
     return false;
   }
   /* the cloud's newer version in the place of what is here, everything else as it was: true when it is, false when free()
      called it off, else undefined (it went elsewhere) */
-  async function takeUp(link, free) {
+  async function takeUp(link, free, by, asked) {
     let back = null, off = false;
+    // (what was here is the person's own work, unsaved or the last they saved: a word that stays until they have seen it)
+    const mine = asked || !nothingNew(link) || (own && link.safe === link.version && heardTab !== link.id) ? { text: app.content(), name: app.name() } : null;
     const ok = await app.open(link.id, () => { off = app.link() !== link || !free(); if (!off && app.stay) back = app.stay(); return !off; });
     if (off) return false;
     if (!ok) return undefined;
     app.forget();
     if (back) back();
+    if (mine && app.openMine && typeof document !== 'undefined') stayNote('replaced', '\u201c' + mine.name + '\u201d is now the version ' + (theirs(by) ? by.name + ' saved' : 'saved from ' + other) + '. Yours, as it was here, is kept in ' + (app.keptIn || 'this browser') + '.', [{ label: 'Open mine', fn: () => app.openMine(mine.text, mine.name) }]);
+    own = false; heardTab = null;
     return true;
   }
   const atWork = () => handsFull() || !!(app.atWork && app.atWork());
   /* the same, by itself, when nothing here would be lost by it; it waits until the person's hands are off the bench */
   async function follow(link, by) {
     try {
-      const ok = atWork() ? false : await takeUp(link, () => nothingNew(link) && !atWork());
+      const ok = atWork() ? false : await takeUp(link, () => nothingNew(link) && !atWork(), by);
       if (ok === false && app.link() === link) { app.say('A newer version is in the cloud: it is shown once you are done here'); waitFor(link); }
       if (!ok) return false;
       whenSeen(() => app.toast(theirs(by) ? by.name + ' saved a newer version of this ' + app.thing + ': it is shown now.' : 'Opened the newer version of \u201c' + link.name + '\u201d, saved from ' + other));
@@ -48849,7 +48882,7 @@ function cloudSaver(app) {
     if (!m || m.page === page || !link || m.id !== link.id) return;
     if (m.name && !(m.version > link.version)) { takeName(link, m.name); app.keep(); }
     if (m.gone) setTimeout(() => leaseRenew(), 1500);            // (this tab is still here: the lease taken again, which an API from before a lease a tab let go of)
-    else if (m.version > link.version || m.changed) leaseRenew();
+    else if (m.version > link.version || m.changed) { heardTab = link.id; leaseRenew(); }
   }
   function wire() {
     watchHands();
@@ -48862,7 +48895,7 @@ function cloudSaver(app) {
     window.addEventListener('pageshow', e => { if (e.persisted) leaseStart(); });
   }
   /* a new link, or none */
-  function relink(link) { looked = 0; clearTimeout(timer); clearTimeout(waiting); timer = waiting = null; again = false; app.unask(); app.setLink(link); return leaseStart(); }
+  function relink(link) { looked = 0; own = false; clearTimeout(timer); clearTimeout(waiting); timer = waiting = null; again = false; app.unask(); app.setLink(link); return leaseStart(); }
   return {
     stand, halted: () => !!standing(app.link()), linkSays: link => (!link ? '' : haltWords[standing(link)] && (link.dirty || standing(link) === 'out') ? haltWords[standing(link)] : link.dirty ? 'Saving to the cloud shortly' : 'Saved to the cloud'),
     /* signed out with a cloud bench here: said, true. outAtSave: at a Save, once the account has been looked at again */
@@ -49058,6 +49091,8 @@ function benchKeeper(app) {
   }
   return {
     read, text,
+    /* the bench as it stands now, as the list has them (null when there is nothing on it) */
+    current() { const data = JSON.parse(JSON.stringify(app.bench())), n = app.parts(data); return n ? { t: Date.now(), name: data.name, n, now: true, kept: !!app.may() } : null; },
     /* the autosave this page begins from: its own from here on */
     begin() { const s = get(app.store), H = keptHead(s); seen = H.keptBy ? H.keptBy + H.keptAt : null; return s; },
     /* the bench written now. Throws when the browser will not have it. handed: to a sign-in, which leaves the page, so
@@ -49105,17 +49140,21 @@ function earlierWhen(t) {
 /* opt: { word: ['part', 'parts'], now() the bench on the screen as text, differs(json) how one differs from it in a few
    words (or none), open(data, when), empty } */
 function earlierRows(list, opt) {
-  if (!list.length) return [h('p', null, opt.empty || 'Nothing kept yet. Copies appear here as you work, and when you close the page.')];
+  const cur = opt.current || null;
+  if (!list.length && !cur) return [h('p', null, opt.empty || 'Nothing kept yet. Copies appear here as you work, and when you close the page.')];
   const now = benchMark(opt.now());
-  return list.map(s => {
+  // (first, the one on the screen: it is kept here too, and a copy that is the same is not said twice)
+  const first = cur ? [h('div', { class: 'now' }, h('span', { class: 'when' }, 'Now, ' + earlierWhen(cur.t).replace('Today ', '')),
+    h('span', { class: 'what', title: cur.name }, cur.name || 'Untitled', ' ', h('small', null, cur.n + ' ' + opt.word[cur.n === 1 ? 0 : 1] + ' \u00b7 ' + (cur.kept ? 'As it is on the screen, kept in this browser' : 'As it is on the screen'))))] : [];
+  return first.concat(list.filter(s => !cur || (s.m || benchMark(s.json)) !== now).map(s => {
     const same = (s.m || benchMark(s.json)) === now;
     let how = same ? 'As it is on the screen now' : '';
     if (!same && opt.differs) try { how = opt.differs(s.json); } catch (err) { how = ''; }
     return h('div', null,
       h('span', { class: 'when' }, earlierWhen(s.t)),
-      h('span', { class: 'what', title: s.name }, s.name || 'Untitled', ' ', h('small', null, s.n + ' ' + opt.word[s.n === 1 ? 0 : 1] + ' \u00b7 ' + s.why), how ? h('small', { class: 'how', title: how }, how) : null),
+      h('span', { class: 'what', title: s.name }, s.name || 'Untitled', ' ', h('small', null, s.n + ' ' + opt.word[s.n === 1 ? 0 : 1] + ' \u00b7 ' + String(s.why).replace(/^Before opening Opening the (shared )?bench\u2026$/, 'Before opening another bench')), how ? h('small', { class: 'how', title: how }, how) : null),
       h('button', { class: 'rt-btn', type: 'button', onclick: () => opt.open(JSON.parse(s.json), earlierWhen(s.t).replace('Today ', '')) }, 'Open'));
-  });
+  }));
 }
 /* the list in a dialog of its own, for an app whose page has none */
 function earlierDialog(keeper, opt) {
@@ -49128,7 +49167,7 @@ function earlierDialog(keeper, opt) {
       h('div', { class: 'rt-actions' }, h('button', { class: 'rt-btn primary', type: 'button', onclick: () => dlg.close() }, 'Close')));
     document.body.append(dlg);
   }
-  document.getElementById('snapsList').replaceChildren(...earlierRows(keeper.read(), Object.assign({}, opt, { open: (d, when) => { dlg.close(); opt.open(d, when); } })));
+  document.getElementById('snapsList').replaceChildren(...earlierRows(keeper.read(), Object.assign({ current: keeper.current() }, opt, { open: (d, when) => { dlg.close(); opt.open(d, when); } })));
   dlg.showModal();
 }
 /* ==========================================================================
@@ -87205,8 +87244,10 @@ function cloudKeep() {
 }
 function setBenchName(name) { project.name = name; document.getElementById('projName').value = name; }
 const saver = cloudSaver({
+  keptIn: 'File \u203a Versions kept in this browser', historyIn: 'File \u203a Cloud history',
+  openMine: (text, name) => openProjectData(JSON.parse(text), '\u201c' + name + '\u201d as it was here'),
   standing: link => cloudStanding(link), lookAgain, signIn: () => hooks.openAccountMenu(),
-  thing: 'bench', keptIn: 'File \u203a Versions kept in this browser', api, link: () => cloud, setLink: link => setLink(link), on: () => cloudOn(), me: () => (account && account.user ? account.user.id : null),
+  thing: 'bench', api, link: () => cloud, setLink: link => setLink(link), on: () => cloudOn(), me: () => (account && account.user ? account.user.id : null),
   content: () => JSON.stringify(benchToSave()), name: () => project.name, setName: setBenchName, keep: () => cloudKeep(),
   say: text => cloudSay(text), toast: (text, bad, action) => toast(text, bad, action),
   open: (id, still) => cloudOpen(id, undefined, still),
@@ -87484,8 +87525,13 @@ function cloudConflict(head, words, answers) {
     await copier.keep(link);
   };
   document.getElementById('ccMine').onclick = () => { done(); answers.mine(); };
-  dlg.oncancel = () => toast('Your changes stay in this browser, and are not saved to the cloud until you choose: Save to cloud asks again.', true);
+  const later = () => toast('Your changes stay in this browser, and are not saved to the cloud until you choose: Save to cloud asks again.', true);
+  dlg.oncancel = later;
+  document.getElementById('ccLater').onclick = () => { done(); later(); };
   // merging the two: only when the version this copy came from is still in the history
+  const dif = document.getElementById('ccDiffers'); dif.textContent = '';
+  try { dif.textContent = benchDiffers(head.content).replace('Against now', 'The newer one, against yours').replace(/ \(now /g, ' (yours '); } catch (err) { /* not said */ }
+  dif.hidden = !dif.textContent;
   const mergeBtn = document.getElementById('ccMerge'), why = document.getElementById('ccWhyNot');
   mergeBtn.hidden = why.hidden = true;
   if (link.version) versionContent(link.id, link.version).then(base => {
@@ -88809,6 +88855,15 @@ function showWelcome() {
       h('button', { class: 'rt-btn primary', type: 'button', onclick: hideWelcome }, 'Got it'))));
 }
 
+/* how a copy differs from the bench on the screen: its first differences, and how many more ('' for none) */
+function benchDiffers(json) {
+  const seen = b => ({ ...b, benches: (b.benches || []).map(({ view, ...rest }) => rest) });     // (where each tab was looked at from is no difference)
+  const d = diffProject(seen(benchToSave()), seen(JSON.parse(json)));
+  const say = [...d.items.map(i => (i.change === 'added' ? 'with ' : i.change === 'removed' ? 'without ' : '') + i.label + (i.fields && i.fields.length ? ', ' + i.fields[0].key + ' ' + showValue(i.fields[0].to) + ' (now ' + showValue(i.fields[0].from) + ')' : '')),
+    ...d.settings.filter(f => !['view', 'tab', 'labelMm'].includes(f.key)).map(f => f.key + ' differs')];
+  return say.length ? 'Against now: ' + say.slice(0, 2).join('; ') + (say.length > 2 ? '; and ' + (say.length - 2) + ' more' : '') : '';
+}
+
 /* the page's wiring for this module: done once, from boot.js, after every module is loaded */
 function wireNews() {
   {
@@ -88903,15 +88958,8 @@ function wireNews() {
 
   {
     const dlg = document.getElementById('snapsDialog'), box = document.getElementById('snapsList');
-    // how a copy differs from the bench on the screen: its first differences, and how many more
-    const differs = json => {
-      const seen = b => ({ ...b, benches: (b.benches || []).map(({ view, ...rest }) => rest) });     // (where each tab was looked at from is no difference)
-      const d = diffProject(seen(benchToSave()), seen(JSON.parse(json)));
-      const say = [...d.items.map(i => (i.change === 'added' ? 'with ' : i.change === 'removed' ? 'without ' : '') + i.label + (i.fields && i.fields.length ? ', ' + i.fields[0].key + ' ' + showValue(i.fields[0].to) + ' (now ' + showValue(i.fields[0].from) + ')' : '')),
-        ...d.settings.filter(f => !['view', 'tab', 'labelMm'].includes(f.key)).map(f => f.key + ' differs')];
-      return say.length ? 'Against now: ' + say.slice(0, 2).join('; ') + (say.length > 2 ? '; and ' + (say.length - 2) + ' more' : '') : 'As it is on the screen now, but for the view';
-    };
-    const fill = () => box.replaceChildren(...earlierRows(keeper.read(), { word: ['part', 'parts'], now: () => JSON.stringify(benchToSave()), differs, open: (data, when) => {
+    const differs = json => benchDiffers(json) || 'As it is on the screen now, but for the view';
+    const fill = () => box.replaceChildren(...earlierRows(keeper.read(), { current: keeper.current(), word: ['part', 'parts'], now: () => JSON.stringify(benchToSave()), differs, open: (data, when) => {
       dlg.close();
       try { openProjectData(data, 'the version from ' + when); }
       catch (err) { toast('Could not open that version (' + err.message + ').', true); }
@@ -91293,7 +91341,7 @@ const heldLink = link => (held ? held.cloud : link);
 function benchOpening(label) {
   if (held || !project) return;
   if (saveTimer) autosaveNow();
-  if (project.elements.length) keepSnapshot('Before opening ' + (label || 'a bench'));
+  if (project.elements.length) keepSnapshot('Before opening another bench');
   held = { project, cloud, name: nameInput.value, place: placeNow(), history, future, text: cloud && cloud.dirty ? JSON.stringify(benchToSave()) : null };
   // (Undo has nothing to go back to meanwhile, nor past the bench that comes)
   setHistory([]); setFuture([]); updateUndoButtons();
@@ -94574,7 +94622,11 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
         catch (err) { toast(err.status === 401 ? 'Sign in, top right, to open that bench' : err.status === 404 ? 'That bench is not available to you' : err.message, true); }
         finally { benchOpened(); }
       }
-      else if (nw) { startNewBench(); into(nw[1]); }
+      else if (nw) {
+        const was = unsaved && !cloud && project.elements.length ? { text: JSON.stringify(benchToSave()), name: project.name } : null;
+        startNewBench(); into(nw[1]);
+        if (was) keptNote(was.name, 'File \u203a Versions kept in this browser', () => { openProjectData(JSON.parse(was.text), '\u201c' + was.name + '\u201d'); markUnsaved(true); });
+      }
       else if (benches) openSpace();
       else openGallery();
     }, 0);

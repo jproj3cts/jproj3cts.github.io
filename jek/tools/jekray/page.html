@@ -612,12 +612,14 @@
   <dialog class="rt-dialog" id="cloudConflict" aria-labelledby="ccTitle">
     <h2 id="ccTitle">Saved somewhere else</h2>
     <p id="cloudConflictText"></p>
+    <p class="rt-subsmall" id="ccDiffers" hidden></p>
     <p class="rt-subsmall" id="ccWhyNot" hidden></p>
     <div class="rt-actions rt-ccacts">
       <button class="rt-btn" id="ccTheirs">Open the newer one</button>
       <button class="rt-btn" id="ccCopy">Keep mine as a copy</button>
       <button class="rt-btn" id="ccMerge" hidden>Merge the two…</button>
-      <button class="rt-btn primary" id="ccMine">Save mine over it</button>
+      <button class="rt-btn" id="ccMine">Save mine over it</button>
+      <button class="rt-btn" id="ccLater">Decide later</button>
     </div>
   </dialog>
 

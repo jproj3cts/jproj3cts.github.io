@@ -79,6 +79,8 @@ export function benchKeeper(app) {
   }
   return {
     read, text,
+    /* the bench as it stands now, as the list has them (null when there is nothing on it) */
+    current() { const data = JSON.parse(JSON.stringify(app.bench())), n = app.parts(data); return n ? { t: Date.now(), name: data.name, n, now: true, kept: !!app.may() } : null; },
     /* the autosave this page begins from: its own from here on */
     begin() { const s = get(app.store), H = keptHead(s); seen = H.keptBy ? H.keptBy + H.keptAt : null; return s; },
     /* the bench written now. Throws when the browser will not have it. handed: to a sign-in, which leaves the page, so
@@ -126,17 +128,21 @@ export function earlierWhen(t) {
 /* opt: { word: ['part', 'parts'], now() the bench on the screen as text, differs(json) how one differs from it in a few
    words (or none), open(data, when), empty } */
 export function earlierRows(list, opt) {
-  if (!list.length) return [h('p', null, opt.empty || 'Nothing kept yet. Copies appear here as you work, and when you close the page.')];
+  const cur = opt.current || null;
+  if (!list.length && !cur) return [h('p', null, opt.empty || 'Nothing kept yet. Copies appear here as you work, and when you close the page.')];
   const now = benchMark(opt.now());
-  return list.map(s => {
+  // (first, the one on the screen: it is kept here too, and a copy that is the same is not said twice)
+  const first = cur ? [h('div', { class: 'now' }, h('span', { class: 'when' }, 'Now, ' + earlierWhen(cur.t).replace('Today ', '')),
+    h('span', { class: 'what', title: cur.name }, cur.name || 'Untitled', ' ', h('small', null, cur.n + ' ' + opt.word[cur.n === 1 ? 0 : 1] + ' \u00b7 ' + (cur.kept ? 'As it is on the screen, kept in this browser' : 'As it is on the screen'))))] : [];
+  return first.concat(list.filter(s => !cur || (s.m || benchMark(s.json)) !== now).map(s => {
     const same = (s.m || benchMark(s.json)) === now;
     let how = same ? 'As it is on the screen now' : '';
     if (!same && opt.differs) try { how = opt.differs(s.json); } catch (err) { how = ''; }
     return h('div', null,
       h('span', { class: 'when' }, earlierWhen(s.t)),
-      h('span', { class: 'what', title: s.name }, s.name || 'Untitled', ' ', h('small', null, s.n + ' ' + opt.word[s.n === 1 ? 0 : 1] + ' \u00b7 ' + s.why), how ? h('small', { class: 'how', title: how }, how) : null),
+      h('span', { class: 'what', title: s.name }, s.name || 'Untitled', ' ', h('small', null, s.n + ' ' + opt.word[s.n === 1 ? 0 : 1] + ' \u00b7 ' + String(s.why).replace(/^Before opening Opening the (shared )?bench\u2026$/, 'Before opening another bench')), how ? h('small', { class: 'how', title: how }, how) : null),
       h('button', { class: 'rt-btn', type: 'button', onclick: () => opt.open(JSON.parse(s.json), earlierWhen(s.t).replace('Today ', '')) }, 'Open'));
-  });
+  }));
 }
 /* the list in a dialog of its own, for an app whose page has none */
 export function earlierDialog(keeper, opt) {
@@ -149,6 +155,6 @@ export function earlierDialog(keeper, opt) {
       h('div', { class: 'rt-actions' }, h('button', { class: 'rt-btn primary', type: 'button', onclick: () => dlg.close() }, 'Close')));
     document.body.append(dlg);
   }
-  document.getElementById('snapsList').replaceChildren(...earlierRows(keeper.read(), Object.assign({}, opt, { open: (d, when) => { dlg.close(); opt.open(d, when); } })));
+  document.getElementById('snapsList').replaceChildren(...earlierRows(keeper.read(), Object.assign({ current: keeper.current() }, opt, { open: (d, when) => { dlg.close(); opt.open(d, when); } })));
   dlg.showModal();
 }

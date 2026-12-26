@@ -34,11 +34,13 @@ export function scheduleSave() {
     keepWorkNow();
   }, 350);
 }
-let restoredLink = null;
+let restoredLink = null, here = false;
+/* whether the page began from a bench kept in this browser */
+export const savedHere = () => here;
 export const savedLink = () => restoredLink;
 export function restoreSaved() {
   if (TEST_MODE || EMBED) return null;
-  try { const d = JSON.parse(keeper.begin() || 'null'); if (d && d.format === ION_FORMAT) { restoredLink = linkKept(d, JSON.parse(localStorage.getItem('jek-ion-cloud-link') || 'null')); return d; } } catch (err) { /* nothing kept */ }
+  try { const d = JSON.parse(keeper.begin() || 'null'); if (d && d.format === ION_FORMAT) { here = true; restoredLink = linkKept(d, JSON.parse(localStorage.getItem('jek-ion-cloud-link') || 'null')); return d; } } catch (err) { /* nothing kept */ }
   return null;
 }
 /* another bench is about to come in place of this one: a copy kept, and what its cloud copy needs as it leaves */

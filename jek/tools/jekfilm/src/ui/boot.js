@@ -1,3 +1,7 @@
+import { appHooks } from '../../../shared/core/app-hooks.js';
+import { filmText } from '../../../shared/core/film.js';
+import { keptNote } from '../../../shared/ui/stay-note.js';
+import { benchMark } from '../../../shared/io/cloud-save.js';
 import { EMBED, TEST_MODE } from '../../../shared/core/runtime.js';
 import { installHooks } from '../../../shared/core/app-hooks.js';
 import { needsShown } from '../../../shared/ui/pro.js';
@@ -58,7 +62,13 @@ const filmHash = async () => {
   else if (/^#s=[A-Za-z2-7]{10}$/.test(location.hash)) { const id = location.hash.slice(3); window.history.replaceState(null, '', location.pathname); openFilmShort(id); }
   else if (/^#p=[fg][A-Za-z0-9_-]+$/.test(location.hash)) { const hash = location.hash.slice(3); window.history.replaceState(null, '', location.pathname); openFilmHash(hash); }
   else if (/^#demo=[a-z0-9-]+$/.test(location.hash)) { const slug = location.hash.slice(6); window.history.replaceState(null, '', location.pathname); openFilmExample(slug); }
-  else if (location.hash === '#new') { window.history.replaceState(null, '', location.pathname); newFilmHere(); }
+  else if (location.hash === '#new') {
+    window.history.replaceState(null, '', location.pathname);
+    // (a coating that is nowhere but in this browser is said to be kept, with the way back to it)
+    const was = !appHooks.filmLinked() && benchMark(filmText(film)) !== benchMark(filmText(newFilm())) ? { text: filmText(film), name: film.name } : null;
+    newFilmHere();
+    if (was) keptNote(was.name, 'File \u203a Earlier versions', () => { openFilmData(JSON.parse(was.text)); filmAutosave(); });
+  }
   else if (/^#design=/.test(location.hash)) {
     // from a JEKray face: its glass, wavelength and stack to start from, and where to send the coating back
     let pass = null;

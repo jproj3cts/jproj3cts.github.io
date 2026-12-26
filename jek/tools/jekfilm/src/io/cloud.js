@@ -71,6 +71,8 @@ export function linkRestore() {
 let filmOpening = false;
 const filmStatus = text => setStatus(text && text[0].toLowerCase() + text.slice(1));
 export const saver = cloudSaver({
+  keptIn: 'File \u203a Earlier versions', historyIn: 'File \u203a History of this coating',
+  openMine: (text, name) => openFilmData(JSON.parse(text), name),
   standing: link => cloudStanding(link), lookAgain, signIn: () => appHooks.openAccountMenu(),
   thing: 'coating', api, link: () => filmLink, on: () => filmCloudOn() && !TEST_MODE, me: () => (account && account.user ? account.user.id : null),
   setLink: link => { filmLink = link; linkKeep(); cloudShown(); },
@@ -146,10 +148,11 @@ function filmConflict(words, answers) {
   const link = filmLink;
   let dlg = document.getElementById('filmConflict');
   if (!dlg) { dlg = h('dialog', { class: 'rt-dialog', id: 'filmConflict', 'aria-labelledby': 'filmConflictTitle' }); document.body.append(dlg); }
-  const done = () => dlg.close(), b = (label, fn, main) => h('button', { class: 'rt-btn' + (main ? ' primary' : ''), type: 'button', onclick: () => { done(); fn(); } }, label);
+  const done = () => dlg.close(), b = (label, fn) => h('button', { class: 'rt-btn', type: 'button', onclick: () => { done(); fn(); } }, label);
   dlg.replaceChildren(h('h2', { id: 'filmConflictTitle' }, 'Saved somewhere else'), h('p', null, words),
-    h('div', { class: 'rt-actions' }, b('Open the newer one', answers.theirs), b('Keep mine as a copy', () => copier.keep(link)), b('Save mine over it', answers.mine, true)));
-  dlg.oncancel = () => toast('Your changes stay in this browser, and are not saved to the cloud until you choose: Save to cloud asks again.', true);
+    h('div', { class: 'rt-actions' }, b('Open the newer one', answers.theirs), b('Keep mine as a copy', () => copier.keep(link)), b('Save mine over it', answers.mine), b('Decide later', () => later())));
+  const later = () => toast('Your changes stay in this browser, and are not saved to the cloud until you choose: Save to cloud asks again.', true);
+  dlg.oncancel = later;
   askOpen(dlg);
 }
 /* Save to the cloud: the linked coating saved as a version; one not in the cloud yet put there, named and placed */

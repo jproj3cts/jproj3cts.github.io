@@ -42,6 +42,8 @@ export function cloudRestore() {
 function setName(name) { project.name = name; document.getElementById('projName').value = name; }
 const cloudContent = () => JSON.stringify(serialize());
 export const saver = cloudSaver({
+  keptIn: 'File \u203a Earlier versions', historyIn: 'File \u203a History of this bench',
+  openMine: (text, name) => openProjectData(JSON.parse(text), name),
   standing: link => cloudStanding(link), lookAgain, signIn: () => appHooks.openAccountMenu(),
   thing: 'bench', api, link: () => cloud, on: () => cloudOn() && !TEST_MODE, me: () => (account && account.user ? account.user.id : null),
   setLink: link => { setCloud(link); cloudKeep(); cloudSay(saver.linkSays(link)); cloudGates(); },
@@ -215,7 +217,9 @@ function cloudConflict(words, answers) {
   document.getElementById('ccTheirs').onclick = () => { done(); answers.theirs(); };
   document.getElementById('ccCopy').onclick = async () => { done(); await copier.keep(link); };
   document.getElementById('ccMine').onclick = () => { done(); answers.mine(); };
-  dlg.oncancel = () => toast('Your changes stay in this browser, and are not saved to the cloud until you choose: Save to cloud asks again.', true);
+  const later = () => toast('Your changes stay in this browser, and are not saved to the cloud until you choose: Save to cloud asks again.', true);
+  dlg.oncancel = later;
+  document.getElementById('ccLater').onclick = () => { done(); later(); };
   askOpen(dlg);
 }
 /* ---------- My benches ----------

@@ -180,6 +180,14 @@ export async function cloudApps(b, only) {
       S.out = false; await p.click('#btnSave'); await p.waitForTimeout(2500);
       return [[one, two].every(x => /you have been signed out/i.test(x.line) && /You have been signed out/.test(x.toast) && x.dot !== false && !x.ask) && !got.length && inCloud() === 21, JSON.stringify({ one, two, got, at: inCloud() })];
     });
+    await scene('n New from JEKsuite over one that is not saved', async ({ ctx, open, set, at }) => {
+      let p = await ctx.newPage(); const go = async hash => { await p.goto(origin + '/jek/tools/' + app + '.html' + hash); await p.waitForTimeout(2500); };
+      await go(''); await open(p, A.file('Mine', 11)); await p.waitForTimeout(800); await set(p, 21); await p.close({ runBeforeUnload: true }); await new Promise(r => setTimeout(r, 400));
+      p = await ctx.newPage(); await go('#new');
+      const st = { fresh: await at(p).catch(() => null), note: await p.evaluate(() => document.getElementById('stay-kept')?.textContent || '') };
+      await p.click('#stay-kept button'); await p.waitForTimeout(1000); st.back = await at(p);
+      return [st.fresh !== 21 && /was not saved/.test(st.note) && st.back === 21, JSON.stringify(st)];
+    });
   }
   srv.close();
   return failed;

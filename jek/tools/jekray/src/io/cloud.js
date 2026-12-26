@@ -26,6 +26,7 @@ import {
 import { gateSignIn } from './nudges.js';
 import { autosaveCloudOf, autosaveNow, keepSnapshot, scheduleSave } from './autosave.js';
 import { askOpen, barSave, cloudSaver, hereSays, openedOld, savePlace, saveShown, versionName } from '../../../shared/io/cloud-save.js';
+import { benchDiffers } from '../ui/news.js';
 import { cloudCopier } from '../../../shared/io/cloud-copy.js';
 import { loadTasters } from './tasters.js';
 import { newProject } from '../ui/tours.js';
@@ -52,8 +53,10 @@ function cloudKeep() {
 }
 function setBenchName(name) { project.name = name; document.getElementById('projName').value = name; }
 export const saver = cloudSaver({
+  keptIn: 'File \u203a Versions kept in this browser', historyIn: 'File \u203a Cloud history',
+  openMine: (text, name) => openProjectData(JSON.parse(text), '\u201c' + name + '\u201d as it was here'),
   standing: link => cloudStanding(link), lookAgain, signIn: () => hooks.openAccountMenu(),
-  thing: 'bench', keptIn: 'File \u203a Versions kept in this browser', api, link: () => cloud, setLink: link => setLink(link), on: () => cloudOn(), me: () => (account && account.user ? account.user.id : null),
+  thing: 'bench', api, link: () => cloud, setLink: link => setLink(link), on: () => cloudOn(), me: () => (account && account.user ? account.user.id : null),
   content: () => JSON.stringify(benchToSave()), name: () => project.name, setName: setBenchName, keep: () => cloudKeep(),
   say: text => cloudSay(text), toast: (text, bad, action) => toast(text, bad, action),
   open: (id, still) => cloudOpen(id, undefined, still),
@@ -331,8 +334,13 @@ function cloudConflict(head, words, answers) {
     await copier.keep(link);
   };
   document.getElementById('ccMine').onclick = () => { done(); answers.mine(); };
-  dlg.oncancel = () => toast('Your changes stay in this browser, and are not saved to the cloud until you choose: Save to cloud asks again.', true);
+  const later = () => toast('Your changes stay in this browser, and are not saved to the cloud until you choose: Save to cloud asks again.', true);
+  dlg.oncancel = later;
+  document.getElementById('ccLater').onclick = () => { done(); later(); };
   // merging the two: only when the version this copy came from is still in the history
+  const dif = document.getElementById('ccDiffers'); dif.textContent = '';
+  try { dif.textContent = benchDiffers(head.content).replace('Against now', 'The newer one, against yours').replace(/ \(now /g, ' (yours '); } catch (err) { /* not said */ }
+  dif.hidden = !dif.textContent;
   const mergeBtn = document.getElementById('ccMerge'), why = document.getElementById('ccWhyNot');
   mergeBtn.hidden = why.hidden = true;
   if (link.version) versionContent(link.id, link.version).then(base => {

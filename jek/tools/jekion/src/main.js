@@ -32,6 +32,7 @@ import './io/usage-clicks.js';
 import './../../shared/io/usage.js';
 import './../../shared/io/step-reader.js';
 import './../../shared/ui/dom.js';
+import './../../shared/ui/stay-note.js';
 import './../../shared/io/cloud-save.js';
 import './../../shared/io/cloud-copy.js';
 import './../../shared/io/earlier.js';

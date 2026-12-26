@@ -44,7 +44,12 @@
     40  the bench of a team one may only look at: the copy goes in one's own benches
     41  Keep mine as a copy: in the original's folder, and it says which
     42  signed out part way: said, and said again at Save; no file in its place, no "free account", the dot stays; signed in again, Save saves
-    43  the plan has ended: never "Saving to the cloud shortly"; Save's file says that the cloud's copy is the older one, and the dot stays */
+    43  the plan has ended: never "Saving to the cloud shortly"; Save's file says that the cloud's copy is the older one, and the dot stays
+    44  a part picked and the view moved, nothing changed: no version is made, as the page is left either
+    45  Versions kept in this browser: the bench as it stands first, and no "Before opening Opening the bench"
+    46  the clash window: the menu's own words, what differs, Decide later, no button picked out; the newer one opened: a note that stays,
+        and Open mine
+    47  New from JEKsuite over a bench that is not saved: said, and opened again */
 import { createServer } from 'node:http'; import { readFile } from 'node:fs'; import { extname, join } from 'node:path'; import { fileURLToPath } from 'node:url';
 import { cloudApps } from './cloud-apps.mjs';
 // --new-api: the API as migration 0025 makes it, else as before; --root=<dir>: another build of the site (an old page)
@@ -351,7 +356,7 @@ await scene('17 closed, reloaded, and changed after a pause', async ({ p, S, rel
   await put(63); await p.waitForTimeout(600); const list = await xs();
   // the rows tell one from another: the second it was kept, and what is different in it, never where it was looked at from
   const rows = await p.evaluate(() => { document.getElementById('btnSnaps').click(); const t = [...document.getElementById('snapsList').children].map(r => r.textContent); document.getElementById('snapsDialog').close(); return t; });
-  return [shut.some(s => s.x === 62) && list.some(s => s.x === 62) && rows.length === list.length && rows.every(r => /\d\d:\d\d:\d\d/.test(r) && !/view \{/.test(r)) && rows.some(r => /x 62 \(now 63\)/.test(r)), JSON.stringify({ shut, list, rows })];
+  return [shut.some(s => s.x === 62) && list.some(s => s.x === 62) && rows.length === list.length + 1 && /^Now, /.test(rows[0]) && rows.every(r => /\d\d:\d\d:\d\d/.test(r) && !/view \{/.test(r)) && rows.some(r => /x 62 \(now 63\)/.test(r)), JSON.stringify({ shut, list, rows })];
 });
 await scene('18 someone else holds the lease', async ({ p, S, head, other, say, save }) => {
   S.lease = SAM; S.versions.push(await other(o => { o.elements[1].x = 120; })); S.by = SAM;
@@ -695,6 +700,36 @@ await scene('43 the plan has ended', async ({ p, S, reload }) => {
   await p.click('#btnSave'); await p.waitForTimeout(1200); const two = await bar(p);
   await reload(); const three = await bar(p);
   return [[one, two, three].every(x => /plan has ended/.test(x.line) && x.dot) && got.length === 1 && /older one/.test(two.toast), JSON.stringify({ one, two, three, got })];
+});
+await scene('44 nothing changed', async ({ p, S, head }) => {
+  const at0 = await p.evaluate(() => { const r = document.getElementById('bench').getBoundingClientRect(), q = window.JEKray.elScreen('C'); return [r.x + q[0], r.y + q[1]]; });
+  await p.mouse.click(...at0); await p.waitForTimeout(300); await p.mouse.wheel(0, 200); await p.waitForTimeout(300);
+  await p.evaluate(() => { const n = document.getElementById('projName'); n.dispatchEvent(new Event('input', { bubbles: true })); }); await p.waitForTimeout(700);     // (something that says it changed, and did not)
+  await p.close({ runBeforeUnload: true }); await new Promise(r => setTimeout(r, 1200));
+  return [head() === 2 && !S.puts.length, JSON.stringify({ head: head(), puts: S.puts })];
+});
+await scene('45 the versions kept in this browser', async ({ p }) => {
+  await nudge(p, 91); await p.waitForTimeout(700); await p.evaluate(() => { location.hash = '#cloud=none'; }); await p.waitForTimeout(2000);
+  const rows = await p.evaluate(() => { document.getElementById('btnSnaps').click(); return [...document.getElementById('snapsList').children].map(r => r.textContent); });
+  return [/^Now, \d\d:\d\d:\d\d.*kept in this browser/.test(rows[0]) && rows.filter(r => /^Now/.test(r)).length === 1 && !rows.some(r => /opening Opening/i.test(r)), JSON.stringify(rows)];
+});
+await scene('46 the clash window, and the note after it', async ({ p, S, other, edit, save, say }) => {
+  S.versions.push(await other(o => { o.elements[1].x = 120; })); S.by = SAM;
+  await edit(70); await save();
+  const st = await p.evaluate(() => { const d = document.getElementById('cloudConflict'); return { open: d.open, text: d.textContent.replace(/\s+/g, ' '), main: d.querySelectorAll('.primary').length }; });
+  await p.click('#ccLater'); await p.waitForTimeout(300); st.later = await p.evaluate(() => !document.getElementById('cloudConflict').open);
+  await save(); await p.click('#ccTheirs', { timeout: 3000 }).catch(e => { throw new Error('ccTheirs ' + JSON.stringify(st)); }); await p.waitForTimeout(14000);                       // (longer than a passing word is up)
+  st.x = (await say()).x; st.note = await p.evaluate(() => document.getElementById('stay-replaced')?.textContent || '');
+  await p.click('#stay-replaced button', { timeout: 3000 }).catch(e => { throw new Error('note ' + JSON.stringify(st)); }); await p.waitForTimeout(1000); st.back = (await say()).x;
+  st.link = await p.evaluate(() => (JSON.parse(localStorage.getItem('jek-raytracer-session-v1')).cloudLink || {}).id || null);
+  return [st.open && !st.main && st.later && /Versions kept in this browser/.test(st.text) && /Cloud history/.test(st.text) && /x 120 \(yours 70\)/.test(st.text) && st.x === 120 && /Sam saved/.test(st.note) && st.back === 70 && !st.link, JSON.stringify(st)];
+});
+await scene('47 New over a bench that is not saved', async ({ p, ctx, say }) => {
+  await p.close(); let q = await ctx.newPage(); await q.goto(origin + '/jek/tools/jekray.html'); await ready(q);
+  await q.evaluate(b => { window.JEKray.load(b); }, bench({ name: 'Mine' })); await nudge(q, 95); await q.waitForTimeout(900); await q.close({ runBeforeUnload: true }); await new Promise(r => setTimeout(r, 500));
+  q = await again(ctx, '#new'); const n = () => q.evaluate(() => [window.JEKray.project().elements.length, window.JEKray.byName('C')?.x ?? null]), st = { fresh: await n(), note: await q.evaluate(() => document.getElementById('stay-kept')?.textContent || '') };
+  await q.click('#stay-kept button'); await q.waitForTimeout(800); st.back = await n(); st.dot = await q.evaluate(() => !document.getElementById('saveDot').hidden);
+  return [st.fresh[0] === 0 && /“Mine” was not saved/.test(st.note) && st.back[1] === 95 && st.dot, JSON.stringify(st)];
 });
 // the other apps that save to the cloud, by the same rules
 if (!process.argv.some(a => /^--(offline|tabs|only=)/.test(a))) failed += await cloudApps(b);

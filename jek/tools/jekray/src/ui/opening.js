@@ -27,7 +27,7 @@ export const heldLink = link => (held ? held.cloud : link);
 export function benchOpening(label) {
   if (held || !project) return;
   if (saveTimer) autosaveNow();
-  if (project.elements.length) keepSnapshot('Before opening ' + (label || 'a bench'));
+  if (project.elements.length) keepSnapshot('Before opening another bench');
   held = { project, cloud, name: nameInput.value, place: placeNow(), history, future, text: cloud && cloud.dirty ? JSON.stringify(benchToSave()) : null };
   // (Undo has nothing to go back to meanwhile, nor past the bench that comes)
   setHistory([]); setFuture([]); updateUndoButtons();

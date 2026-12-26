@@ -228,3 +228,9 @@ test('a plan that has ended never says that it is about to save', () => {
   const C = cloud(), P = tab(C); P.app.standing = () => 'ended'; P.edit(2);
   assert.equal(P.said.at(-1), PLAN_ENDED); assert.equal(P.s.linkSays(P.link), PLAN_ENDED); P.stop();
 });
+test('told that something changed when nothing has: no version is made of it', async () => {
+  const C = cloud(T(1), true), P = tab(C); await P.s.leaseStart();
+  P.text = T(1, { view: { cx: 9 } }); P.s.edited(); assert.equal(await P.s.push({ keepalive: true }), true);
+  assert.equal(C.puts.length, 0); assert.equal(P.link.dirty, false);
+  P.name = 'Renamed'; P.s.edited(); await P.s.push({}); assert.equal(C.name, 'Renamed'); P.stop();
+});

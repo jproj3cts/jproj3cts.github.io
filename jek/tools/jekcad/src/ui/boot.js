@@ -1,3 +1,4 @@
+import { keptNote } from '../../../shared/ui/stay-note.js';
 import { EMBED, TEST_MODE } from '../../../shared/core/runtime.js';
 import { appHooks, installHooks } from '../../../shared/core/app-hooks.js';
 import { acctWhy, needsShown } from '../../../shared/ui/pro.js';
@@ -213,14 +214,21 @@ const cloudAt = !TEST_MODE && !EMBED && location.hash.match(/^#cloud=([A-Za-z0-9
 const cloudHash = async cl => { window.history.replaceState(null, '', location.pathname); await accountLoaded; openCloudBench(cl[1], cl[2] ? Number(cl[2]) : undefined); };
 if (cloudAt) cloudHash(cloudAt);
 if (!TEST_MODE && !EMBED && location.hash === '#benches') { window.history.replaceState(null, '', location.pathname); openCloudList(); }
-if (!TEST_MODE && !EMBED && location.hash === '#new') { window.history.replaceState(null, '', location.pathname); openDocData(normDoc({}), null, { fresh: true }); }
+// (a document that is nowhere but in this browser is said to be kept, with the way back to it)
+const hubNew = () => {
+  window.history.replaceState(null, '', location.pathname);
+  const was = !cloud && app.unsaved ? { text: fileText(), name: app.file.name } : null;
+  openDocData(normDoc({}), null, { fresh: true });
+  if (was) keptNote(was.name, 'File \u203a Earlier versions in this browser', () => openDocData(JSON.parse(was.text), null, { unsaved: true }));
+};
+if (!TEST_MODE && !EMBED && location.hash === '#new') hubNew();
 // #p=<the Part Studio itself>: a shared link
 const sharedAt = location.hash.match(/^#p=([cd][A-Za-z0-9_-]+)$/);
 if (sharedAt) { window.history.replaceState(null, '', location.pathname + location.search); cadOpenShare(sharedAt[1]); }
 // #s=<id>: a short link (/c/<id> on the site)
 const shortAt = location.hash.match(/^#s=([A-Za-z2-7]{10})$/);
 if (shortAt) { window.history.replaceState(null, '', location.pathname + location.search); cadOpenShort(shortAt[1].toUpperCase()); }
-if (!TEST_MODE && !EMBED) window.addEventListener('hashchange', () => { const sh = location.hash.match(/^#p=([cd][A-Za-z0-9_-]+)$/); if (sh) { window.history.replaceState(null, '', location.pathname); cadOpenShare(sh[1]); return; } const ss = location.hash.match(/^#s=([A-Za-z2-7]{10})$/); if (ss) { window.history.replaceState(null, '', location.pathname); cadOpenShort(ss[1].toUpperCase()); return; } const cl = location.hash.match(/^#cloud=([A-Za-z0-9_-]+)(?:@(\d+))?$/); if (cl) cloudHash(cl); else if (location.hash === '#new') { window.history.replaceState(null, '', location.pathname); openDocData(normDoc({}), null, { fresh: true }); } });
+if (!TEST_MODE && !EMBED) window.addEventListener('hashchange', () => { const sh = location.hash.match(/^#p=([cd][A-Za-z0-9_-]+)$/); if (sh) { window.history.replaceState(null, '', location.pathname); cadOpenShare(sh[1]); return; } const ss = location.hash.match(/^#s=([A-Za-z2-7]{10})$/); if (ss) { window.history.replaceState(null, '', location.pathname); cadOpenShort(ss[1].toUpperCase()); return; } const cl = location.hash.match(/^#cloud=([A-Za-z0-9_-]+)(?:@(\d+))?$/); if (cl) cloudHash(cl); else if (location.hash === '#new') hubNew(); });
 // the tests' and the console's handle on the app
 window.JEKcad = {
   version: APP_VERSION, app, sk: SK, view: V,

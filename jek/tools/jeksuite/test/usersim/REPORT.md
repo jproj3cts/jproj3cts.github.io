@@ -1,9 +1,25 @@
 # JEKsuite QA campaign: findings, 26 Dec 2026
 
 76 visits: the 62 of the syllabus, 6 more on the API as it was before migration 0025 (one of them the storage-full visit, whose first two tries were not full), and 8 on clarity. **No one lost work for good in any
-of them.** `SUITE-BUGS.md` has 128 entries, most still one person's word: each is to be reproduced before it is fixed. Nothing has been fixed yet.
+of them.** `SUITE-BUGS.md` has 128 entries, most still one person's word: each is to be reproduced before it is fixed. What has been fixed since is at the end of that file and in *Where it ended*, below.
 
 Average marks of the first 61 visits, out of 7: easy to start 6.0, would use again 5.5, easy to find things 5.0, trust 5.0, clear what it is doing 4.2.
+
+## Where it ended
+Twelve of the visits were made again on the branch with everything built (26 Dec 2026): the same people and jobs, nothing lost, eleven done and one partly.
+
+| Average mark, out of 7 | before | after |
+|---|---|---|
+| Easy to start | 6.0 | 6.4 |
+| Easy to find things | 4.8 | 5.8 |
+| Clear what it is doing | 3.8 | 4.8 |
+| Trust | 4.7 | 5.3 |
+| Would use again | 5.2 | 5.9 |
+
+What they still met (SU-130 to 137, and SU-6, 13, 46 and 60 again) has been repaired since, each with a check, and has not been visited again. Left: the Bin
+forgets the folder of a file deleted with its folder (needs the API), the picture of a file shut within 20 s of its last change, and a tab for each file
+(decision 7, to be built by itself). `clarity.mjs`, 17 screens in both looks at two widths: nothing cut off without a tip, no control without a name, no page
+too wide; three kinds of link are 20 px high.
 
 ## What matters most
 1. **Work that can go astray or look lost.** A design reopened as a stock lens, edits to it not saved (SU-15, reproduced). "Work on a copy" refused in a circle (55).

@@ -620,7 +620,7 @@ html, body { margin: 0; background: var(--jek-well); }
   .desk .rt-hcard .rt-hmore { opacity: 0; width: 26px; height: 26px; }
   .desk .rt-hcard:is(:hover, .picked) .rt-hmore, .desk .rt-hcard .rt-hmore:is(:focus-visible, [aria-expanded=true]) { opacity: 1; }
   .rt-hsaid { margin: 0 !important; padding: 0.45rem 1.2rem; font-size: 0.85rem; background: var(--rt-pick); border-bottom: 1px solid var(--jek-line); }
-  .rt-hsaid .rt-link { font-weight: 600; min-height: 24px; }
+  .rt-hsaid .rt-link { font-weight: 600; color: var(--jek-ink); text-decoration: underline; min-height: 24px; }
   .rt-hcard.cut { opacity: 0.45; }
   /* pictures */
   .rt-hpics { display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: 0.6rem; padding: 0.9rem 1rem; align-items: start; }

@@ -40,10 +40,15 @@ const look = () => {
   if (document.documentElement.scrollWidth > innerWidth + 1) out.push({ kind: 'page too wide', at: 'html', text: '', what: document.documentElement.scrollWidth + ' of ' + innerWidth });
   return out;
 };
-const rail = t => async p => { await p.locator('#homeRail').getByText(t, { exact: true }).first().click(); await p.waitForTimeout(900); };
-const SCREENS = [['signed out', null], ['free, empty', 'free'], ['top', 'full'], ['table', 'full', async p => { await p.locator('#homeTools button').first().click(); await p.waitForTimeout(700); }], ['Recent', 'full', rail('Recent')], ['My links', 'full', rail('My links')], ['Bin', 'full', rail('Bin')], ['app page', 'full', null, '#app=jekray'],
-  ['search', 'full', async p => { await p.fill('#homeSearch', 'trap'); await p.waitForTimeout(1200); }], ['New menu', 'full', async p => { await p.locator('#homeNew').click().catch(() => p.getByText('New ▾').click()); await p.waitForTimeout(400); }], ['account menu', 'full', async p => { await p.click('#btnAcct'); await p.waitForTimeout(400); }],
-  ['card menu', 'full', async p => { await p.locator('.rt-hcard[data-bench]').first().locator('button').last().click(); await p.waitForTimeout(400); }], ['picked', 'full', async p => { await p.locator('.rt-hcard[data-bench]').first().hover(); await p.locator('.rt-hcard[data-bench] input[type=checkbox], .rt-hcard[data-bench] .rt-hpick').first().click({ force: true }); await p.waitForTimeout(400); }],
+const phone = p => p.viewportSize().width < 760, wait = (p, ms) => p.waitForTimeout(ms), card = p => p.locator('.rt-hcard[data-bench]').first();
+const rail = (...names) => async p => { if (phone(p)) { await p.click('#homeMenu'); await wait(p, 300); } await p.locator('#homeRail button', { hasText: new RegExp('^\\s*(' + names.join('|') + ')') }).first().click(); await wait(p, 900); };
+const menu = async p => { await card(p).locator('.rt-hmore').click(); await wait(p, 400); };
+/* the name, who it is shown to, what is done to reach it, the address it begins at (Files, when none is given; '' JEKsuite's home) */
+const SCREENS = [['home, signed out', null, null, ''], ['home', 'full', null, ''], ['switcher', 'full', async p => { await p.locator('.rt-suite, [aria-haspopup=menu]').first().click(); await wait(p, 400); }, ''],
+  ['signed out', null], ['free, empty', 'free'], ['top', 'full'], ['the other view', 'full', async p => { if (phone(p)) await p.locator('#homeTools button').first().click(); else { await p.click('#cmdView'); await p.click('.rt-hmenu button:text-is("Pictures")'); } await wait(p, 700); }],
+  ['Recent', 'full', rail('Recent')], ['Shared links', 'full', rail('Shared links', 'My links')], ['Bin', 'full', rail('Bin')], ['app page', 'full', null, '#app=jekray'],
+  ['search', 'full', async p => { await p.fill('#homeSearch', 'trap'); await wait(p, 1200); }], ['New menu', 'full', async p => { await p.click('#homeNew'); await wait(p, 400); }], ['account menu', 'full', async p => { await p.click('#btnAcct'); await wait(p, 400); }],
+  ['card menu', 'full', menu], ['picked', 'full', async p => { if (phone(p)) { await menu(p); await p.click('.rt-hmenu button:text-is("Select")'); } else await card(p).locator('.rt-hname').click(); await wait(p, 400); }],
   ['history', 'full', async (p, me) => { const l = await p.evaluate(ws => fetch('http://localhost:8787/v1/workspaces/' + ws + '/benches', { credentials: 'include' }).then(r => r.json()), me.ws); await p.evaluate(id => { location.hash = '#history=' + id; }, l.benches.find(b => b.version > 1).id); await p.waitForTimeout(1200); }], ['team, viewer', 'teamV', rail('Levitation lab')]];
 const b = await chromium.launch(), all = new Map();
 const jobs = ['dark', 'light'].flatMap(theme => [[1366, 660], [412, 772]].flatMap(size => SCREENS.map(s => [theme, size, s])));
@@ -52,7 +57,7 @@ await Promise.all(Array.from({ length: 3 }, async () => {
     const [theme, [width, height], [name, who, act, hash]] = j, c = await b.newContext({ viewport: { width, height }, hasTouch: width < 500, isMobile: width < 500 }), me = who && people[who], where = `${name} (${theme}, ${width})`;
     if (me) await c.addCookies([{ name: 'jek_session', value: me.token, url: 'http://localhost:8787/', httpOnly: true, secure: true }]);
     await c.addInitScript(t => localStorage.setItem('jekray-theme', t), theme);
-    const p = await c.newPage(); await p.goto(`http://localhost:${port}/jek/tools/jeksuite.html${hash || ''}`); await p.waitForTimeout(1300);
+    const p = await c.newPage(); p.setDefaultTimeout(6000); await p.goto(`http://localhost:${port}/jek/tools/jeksuite.html${hash ?? '#files'}`); await p.waitForLoadState('networkidle').catch(() => {}); await p.waitForTimeout(900);
     try { if (act) await act(p, me); } catch (e) { console.log(`not reached: ${where}: ${e.message.split('\n')[0]}`); await c.close(); continue; }
     if (shots) await p.screenshot({ path: join(shots, where.replace(/[^\w]+/g, '-') + '.png') });
     for (const f of await p.evaluate(look)) { const k = f.kind + '|' + f.at, o = all.get(k) || { ...f, where: new Set(), n: 0 }; o.n++; o.where.add(where); all.set(k, o); }

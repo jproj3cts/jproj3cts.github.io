@@ -13,6 +13,7 @@ import { placeNew, placeNow } from '../../../shared/core/bench-place.js';
 import { askOpen, barSave, cloudSaver, openedOld, saveShown, versionName } from '../../../shared/io/cloud-save.js';
 import { savedShown, wireSavedLine } from '../../../shared/io/saved-line.js';
 import { cloudCopier } from '../../../shared/io/cloud-copy.js';
+import { folderWindow, openFromFiles } from '../../../shared/ui/folder-window.js';
 
 /* ==========================================================================
    Coatings in the cloud: the same accounts, workspaces, folders and API as every JEK app's benches, so a coating sits
@@ -124,7 +125,7 @@ function filmLockAsk() {
 const newPlaces = () => (account.workspaces || []).filter(w => w.kind !== 'institution' && w.active && ['owner', 'admin', 'editor'].includes(w.role || 'owner')), placeName = w => (w.kind === 'personal' ? 'My files' : w.name);
 /* the coating as it is here, as a new cloud coating (io/cloud-copy.js) */
 const copier = cloudCopier({
-  keeper: () => keeper, api, saver, link: () => filmLink, relink: link => setFilmLink(link), places: newPlaces, placeName, toast,
+  tool: 'jekfilm', keeper: () => keeper, api, saver, link: () => filmLink, relink: link => setFilmLink(link), places: newPlaces, placeName, toast,
   name: () => film.name, setName: name => { film.name = name; render(); }, content: name => filmText(Object.assign({}, film, { name: name || film.name })),
   copied: link => filmThumb(link, true),
 });
@@ -134,7 +135,7 @@ export function cloudShown() {
   const on = accountsOn();
   saveShown(savesToCloud(), { cloud: 'Save the coating to the cloud, and a version in its history', file: 'Save the coating as a .coat file' }, cloudStanding(filmLink) === 'out');
   savedShown();
-  for (const id of ['btnCloudSave', 'btnCloudHist', 'cloudSep']) { const el = document.getElementById(id); if (el) el.hidden = !on; }
+  for (const id of ['btnOpenFiles', 'btnCloudSave', 'btnCloudHist', 'cloudSep']) { const el = document.getElementById(id); if (el) el.hidden = !on; }
   const hist = document.getElementById('btnCloudHist');
   if (hist) hist.disabled = !filmLink;
   const b = document.getElementById('btnCloudSave');
@@ -160,51 +161,19 @@ export async function saveToCloud() {
   if (!designPro('save to the cloud')) return;
   if (filmLink) { await filmPush({ checkpoint: true }); return; }
   if (!account) return;
-  const places = newPlaces();
-  if (!places.length) { designPro('save to the cloud'); return; }
-  let dlg = document.getElementById('filmCloudNew');
-  if (dlg) dlg.remove();
-  const name = h('input', { type: 'text', id: 'filmCloudName', value: film.name, spellcheck: 'false', maxlength: '120' });
-  const where = h('select', { id: 'filmCloudWhere' }, ...places.map(w => h('option', { value: w.id }, w.kind === 'personal' ? 'My files' : w.name)));
-  const wantFolder = filmFor && places.some(w => w.id === filmFor.ws) ? filmFor.folder : null;
-  if (filmFor && places.some(w => w.id === filmFor.ws)) where.value = filmFor.ws;
-  // the workspace's folders, each by its path, to put the coating beside the benches it is for
-  const folder = h('select', { id: 'filmCloudFolder' }, h('option', { value: '' }, 'The top folder'));
-  const fillFolders = async () => {
-    folder.replaceChildren(h('option', { value: '' }, 'The top folder'));
-    try {
-      const fs = (await api('/v1/workspaces/' + where.value + '/folders')).folders || [], byId = new Map(fs.map(f => [f.id, f]));
-      const path = f => { const out = []; for (let x = f, i = 0; x && i < 20; x = byId.get(x.parent_id), i++) out.unshift(x.name); return out.join(' › '); };
-      for (const [id, p] of fs.map(f => [f.id, path(f)]).sort((x, y) => x[1].localeCompare(y[1]))) folder.append(h('option', { value: id }, p));
-      if (wantFolder && where.value === filmFor.ws && fs.some(f => f.id === wantFolder)) folder.value = wantFolder;
-    } catch (err) { /* the top folder only */ }
-  };
-  where.addEventListener('change', fillFolders); fillFolders();
-  const go = h('button', { class: 'rt-btn primary', type: 'button', id: 'filmCloudMake' }, 'Save');
-  dlg = h('dialog', { class: 'rt-dialog', id: 'filmCloudNew', 'aria-labelledby': 'filmCloudNewTitle' },
-    h('h2', { id: 'filmCloudNewTitle' }, 'Save to cloud'),
-    h('div', { class: 'rt-rows' }, h('div', { class: 'rt-f wide' }, h('label', { for: 'filmCloudName' }, 'Name'), name), h('div', { class: 'rt-f wide' }, h('label', { for: 'filmCloudWhere' }, 'In'), where),
-      h('div', { class: 'rt-f wide' }, h('label', { for: 'filmCloudFolder' }, 'Folder'), folder)),
-    h('p', { class: 'rt-subsmall' }, filmFor ? 'The bench’s own folder is chosen, so its faces’ Coating lists offer it. It saves as you work, with its history on JEKsuite.' : 'Keep it in the folder of the benches it is for. It saves as you work, with its history on JEKsuite.'),
-    h('div', { class: 'rt-actions' }, h('button', { class: 'rt-btn', type: 'button', onclick: () => dlg.close() }, 'Cancel'), go));
-  document.body.append(dlg);
-  go.addEventListener('click', async () => {
-    go.disabled = true;
-    const nm = name.value.trim() || 'Untitled coating';
-    try {
-      film.name = nm;
-      const b = await api('/v1/workspaces/' + where.value + '/benches', Object.assign({ method: 'POST' }, filmJson({ name: nm, folder_id: folder.value || null, content: filmText(film) })));
-      dlg.close();
-      setFilmLink({ id: b.id, ws: b.workspace_id || where.value, folder: folder.value || null, version: b.version || 1, name: b.name || nm, dirty: false });
+  if (!newPlaces().length) { designPro('save to the cloud'); return; }
+  await folderWindow({
+    title: 'Save to the cloud', app: 'jekfilm', name: film.name, at: filmFor && filmFor.ws ? { ws: filmFor.ws, folder: filmFor.folder } : null,
+    words: filmFor ? 'It opens on the bench’s own folder: a coating kept there is offered in its faces’ Coating lists.' : 'Kept in the folder of the benches it is for, it is offered in their faces’ Coating lists.',
+    take: async at => {
+      film.name = at.name;
+      const b = await api('/v1/workspaces/' + at.ws + '/benches', Object.assign({ method: 'POST' }, filmJson({ name: at.name, folder_id: at.folder, content: filmText(film) })));
+      setFilmLink({ id: b.id, ws: b.workspace_id || at.ws, folder: at.folder, version: b.version || 1, name: b.name || at.name, dirty: false });
       filmThumb(filmLink, true); filmTell(filmLink);
       render(); filmAutosave();
-      toast('Saved to the cloud: it is on JEKsuite with your files'); track('cloud', 'film-new');
-    } catch (err) {
-      go.disabled = false;
-      toast(err.status === 402 ? 'Coatings in the cloud need JEKrayPro.' : 'Could not save it: ' + err.message, true);
-    }
+      toast('Saved to the cloud: “' + (b.name || at.name) + '” is in ' + at.path + ', and saves there as you work'); track('cloud', 'film-new');
+    },
   });
-  dlg.showModal(); name.select();
 }
 /* the bar's Save and Ctrl+S: to the cloud with JEKrayPro, else a file (io/cloud-save.js barSave) */
 const savesToCloud = () => filmCloudOn() && !designWhy('save to the cloud');
@@ -296,6 +265,7 @@ export function wireCloud() {
   Object.assign(appHooks, { signedOutOf: () => saver.sayOut(), filmLinked: () => !!filmLink, filmLink: () => filmLink, filmPlaced: (text, name) => { if (filmOpening) placeNew(filmLink); else saver.leave(text, name); },
     filmBack: (at, text, name) => { if (at !== placeNow()) saver.sendLeft(filmLink, text, name); saver.backTo(at); }, filmCloudShown: cloudShown });
   document.getElementById('btnCloudSave').addEventListener('click', saveToCloud);
+  document.getElementById('btnOpenFiles').addEventListener('click', () => openFromFiles({ app: 'jekfilm', tools: ['jekfilm'], link: filmLink, words: 'Your coatings in the cloud, and your teams\u2019.', empty: 'No coatings in this folder.' }));
   document.getElementById('btnSave').addEventListener('click', saveCoating);
   // its history, on JEKsuite, with the last changes made here in it
   document.getElementById('btnCloudHist').addEventListener('click', () => { if (!filmLink) return; if (filmLink.dirty) filmPush({ quiet: true }); openSpace('history=' + filmLink.id); });

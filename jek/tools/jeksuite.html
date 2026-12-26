@@ -961,22 +961,84 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
 /* (narrower still, Get Pro leaves the bar: the plans are in the account menu) */
 @media (max-width: 1340px) { .rt-toolbar #btnGetPro { display: none; } }
 
-/* the cloud folders' file picker (io/my-files.js): where, then the folder's folders and files as a list */
-.rt-dialog.rt-filepick { width: min(40rem, calc(100vw - 2rem)); }
-.rt-fpwhere { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; margin: 0 0 0.6rem; }
-.rt-fpwhere select { margin-right: 0.4rem; padding: 0.3rem 0.5rem; font: inherit; font-size: 0.875rem; color: var(--jek-ink); background: var(--rt-surface); border: 1px solid var(--jek-line-2); border-radius: 2px; cursor: pointer; }
-.rt-fpwhere select:focus { outline: none; border-color: var(--jek-cyan); box-shadow: var(--jek-focus); }
-/* the way here as a path in the page's own ink, the folder shown bold */
-.rt-fpwhere .rt-link { color: var(--jek-ink-soft); text-decoration: none; }
-.rt-fpwhere .rt-link:hover, .rt-fpwhere .rt-link:focus-visible { color: var(--jek-ink); text-decoration: underline; }
-.rt-fplist { display: flex; flex-direction: column; max-height: 50vh; min-height: 8rem; overflow: auto; border: 1px solid var(--rt-line, rgba(127,127,127,0.35)); border-radius: 3px; }
-.rt-fprow { display: flex; align-items: baseline; gap: 0.5rem; width: 100%; padding: 0.5rem 0.75rem; border: 0; border-bottom: 1px solid var(--rt-line, rgba(127,127,127,0.2)); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.rt-fprow:hover, .rt-fprow:focus-visible { background: var(--rt-surface); outline: none; }
-.rt-fprow small { margin-left: auto; opacity: 0.7; white-space: nowrap; }
-.rt-fpico { flex: none; width: 1.05rem; height: 1.05rem; align-self: center; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linejoin: round; opacity: 0.8; }
-.rt-fplist > p { margin: 0.75rem; }
-.rt-filepick .rt-actions { align-items: center; }
-.rt-fpkeep { margin-right: auto; display: inline-flex; gap: 0.4rem; align-items: center; }
+/* what is selected in a list of files, here and on JEKsuite: its ground, and its edge */
+:root { --rt-pick: #d9eef5; --rt-pick-line: #007d99; }
+:root[data-rt-theme="dark"] { --rt-pick: #143843; --rt-pick-line: #3aa9c4; }
+/* the folder window (ui/folder-window.js), for saving to and opening from the cloud: the look of JEKsuite's Files */
+dialog.rt-dialog.rt-foldwin { width: min(56rem, calc(100vw - 2rem)); height: min(36rem, calc(100dvh - 3rem)); max-width: none; max-height: none; box-sizing: border-box; padding: 0; text-align: left; overflow: hidden; }
+dialog.rt-foldwin[open] { display: flex; flex-direction: column; }
+.rt-foldwin.busy { cursor: progress; }
+.rt-fwic { flex: none; width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linejoin: round; stroke-linecap: round; }
+.rt-fwtop { display: flex; align-items: center; justify-content: space-between; padding: 0.7rem 0.8rem 0.4rem 1rem; }
+dialog.rt-foldwin .rt-fwtop h2 { margin: 0; }
+dialog.rt-foldwin .rt-fwwords { margin: 0; padding: 0 1rem 0.6rem; }
+.rt-fwbar { display: flex; align-items: center; gap: 0.5rem; padding: 0.3rem 0.8rem 0.7rem; border-bottom: 1px solid var(--jek-line); }
+.rt-btn.rt-fwnav { flex: none; display: grid; place-items: center; width: 2.1rem; height: 2.1rem; padding: 0; background: none; border-color: transparent; }
+.rt-btn.rt-fwnav:hover:not(:disabled), .rt-btn.rt-fwnav:focus-visible { border-color: var(--jek-line); background: var(--jek-well); }
+.rt-btn.rt-fwmake { flex: none; display: inline-flex; align-items: center; gap: 0.45rem; height: 2.1rem; }
+.rt-fwpath { flex: 1 1 0; min-width: 0; height: 2.1rem; box-sizing: border-box; display: flex; align-items: center; gap: 0.15rem; padding: 0 0.6rem; overflow: auto hidden; scrollbar-width: none; white-space: nowrap; background: var(--jek-well); border: 1px solid var(--jek-line); border-radius: 2px; color: var(--jek-ink-soft); }
+.rt-fwstep { flex: none; min-height: 1.6rem; padding: 0 0.35rem; font: inherit; font-size: 0.9rem; color: var(--jek-ink); background: none; border: 0; border-radius: 2px; cursor: pointer; }
+.rt-fwstep:hover { background: var(--rt-pick); }
+.rt-fwstep:focus-visible, .rt-fwsort:focus-visible, .rt-fwlist:focus-visible { outline: 2px solid var(--rt-pick-line); outline-offset: -2px; }
+.rt-foldwin input:not([type="checkbox"]) { min-width: 0; height: 2.1rem; box-sizing: border-box; padding: 0 0.6rem; font: inherit; font-size: 0.9rem; color: var(--jek-ink); background: var(--rt-surface); border: 1px solid var(--jek-line-2); border-radius: 2px; }
+.rt-foldwin input:not([type="checkbox"]):focus { outline: none; border-color: var(--jek-cyan); box-shadow: var(--jek-focus); }
+.rt-foldwin .rt-fwsearch { flex: 0 1 11rem; }
+.rt-fwmid { flex: 1; min-height: 0; display: flex; }
+.rt-fwtree { flex: none; width: 15rem; box-sizing: border-box; padding: 0.5rem; overflow: auto; border-right: 1px solid var(--jek-line); }
+.rt-fwnode { display: flex; align-items: center; gap: 0.45rem; min-height: 1.9rem; padding: 0 0.4rem 0 calc(0.2rem + var(--deep) * 1rem); font-size: 0.9rem; border-radius: 2px; cursor: default; user-select: none; -webkit-user-select: none; }
+.rt-fwnode:hover { background: var(--jek-well); }
+.rt-fwnode[aria-selected="true"] { background: var(--rt-pick); box-shadow: inset 3px 0 0 var(--rt-pick-line); }
+.rt-fwnode:focus-visible, .rt-fwrow[role="option"]:focus-visible { outline: 2px solid var(--rt-pick-line); outline-offset: -2px; }
+.rt-fwnode.off { color: var(--jek-ink-soft); }
+.rt-fwnode.off .rt-fwic { opacity: 0.55; }
+.rt-fwnm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rt-fwnm small { display: block; overflow: hidden; text-overflow: ellipsis; font-weight: 400; font-size: 0.76rem; color: var(--jek-ink-soft); }
+.rt-fwtwist { flex: none; width: 1rem; align-self: stretch; display: grid; place-items: center; font-size: 0.75rem; color: var(--jek-ink-soft); }
+.rt-fwmain { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.rt-fwlist { flex: 1; min-height: 0; overflow: auto; }
+.rt-fwrow { display: grid; grid-template-columns: 1.5rem minmax(6rem, 1fr) 7.4rem 7.4rem 4.6rem; align-items: center; column-gap: 0.6rem; min-height: 2.25rem; box-sizing: border-box; padding: 0 0.8rem; border-bottom: 1px solid var(--jek-line); font-size: 0.84rem; color: var(--jek-ink-soft); cursor: default; user-select: none; -webkit-user-select: none; }
+.rt-fwrow.rt-fwhead { min-height: 2rem; background: var(--jek-well); scrollbar-gutter: stable; }
+.rt-fwsort { justify-self: start; min-height: 1.7rem; margin-left: -0.3rem; padding: 0 0.3rem; font: inherit; font-size: 0.8rem; font-weight: 600; color: inherit; background: none; border: 0; border-radius: 2px; cursor: pointer; }
+.rt-fwsort.size { justify-self: end; margin: 0 -0.3rem 0 0; }
+.rt-fwrow > .rt-fwnm { font-size: 0.92rem; font-weight: 600; color: var(--jek-ink); }
+.rt-fwrow > .size { text-align: right; white-space: nowrap; }
+.rt-fwrow[role="option"]:hover { background: var(--jek-well); }
+.rt-fwrow[aria-selected="true"], .rt-fwrow[aria-selected="true"]:hover { background: var(--rt-pick); box-shadow: inset 0 0 0 1px var(--rt-pick-line); color: var(--jek-ink); }
+.rt-foldwin.saving .rt-fwrow.file > * { opacity: 0.62; }
+.rt-fwrow.naming input { grid-column: 2 / -1; height: 1.8rem; }
+dialog.rt-foldwin .rt-fwnone { margin: 1rem; }
+/* (the kinds' colours, as JEKsuite's --app-ink) */
+.rt-fwrow.jekray > .rt-fwic { color: #c27a12; } .rt-fwrow.jekoptic > .rt-fwic { color: #a8740f; } .rt-fwrow.jekfilm > .rt-fwic { color: #6a4cb4; } .rt-fwrow.jekbox > .rt-fwic { color: #6b470a; }
+.rt-fwrow.jekrf > .rt-fwic { color: #c4541f; } .rt-fwrow.jekrfd > .rt-fwic { color: #b04a18; } .rt-fwrow.jekion > .rt-fwic { color: #3d93aa; } .rt-fwrow.jekcad > .rt-fwic { color: var(--jek-red); }
+:root[data-rt-theme="dark"] .rt-fwrow.jekray > .rt-fwic { color: var(--jek-amber); } :root[data-rt-theme="dark"] .rt-fwrow.jekoptic > .rt-fwic { color: #f6cf6e; } :root[data-rt-theme="dark"] .rt-fwrow.jekfilm > .rt-fwic { color: #a78bea; } :root[data-rt-theme="dark"] .rt-fwrow.jekbox > .rt-fwic { color: #c9963a; }
+:root[data-rt-theme="dark"] .rt-fwrow.jekrf > .rt-fwic { color: var(--jek-orange); } :root[data-rt-theme="dark"] .rt-fwrow.jekrfd > .rt-fwic { color: #f7a37a; } :root[data-rt-theme="dark"] .rt-fwrow.jekion > .rt-fwic { color: var(--jek-sky); } :root[data-rt-theme="dark"] .rt-fwrow.jekcad > .rt-fwic { color: #ef5d75; }
+dialog.rt-foldwin .rt-fwsaid { margin: 0; padding: 0.5rem 1rem; border-top: 1px solid var(--jek-line); display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.5rem; color: var(--jek-ink); }
+dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
+.rt-fwfoot { display: flex; align-items: center; justify-content: flex-end; gap: 0.6rem; padding: 0.7rem 1rem; border-top: 1px solid var(--jek-line); }
+.rt-fwfoot #fwName { flex: 1; }
+.rt-fpfoot { margin-right: auto; display: inline-flex; flex-wrap: wrap; gap: 0.4rem 0.7rem; align-items: center; font-size: 0.875rem; }
+.rt-fpkeep { display: inline-flex; gap: 0.4rem; align-items: center; }
+/* a phone: the window is the page, the places a row of their own, a row its name with the rest under it */
+@media (max-width: 700px) {
+  dialog.rt-dialog.rt-foldwin { width: 100vw; height: 100dvh; margin: 0; border: 0; border-radius: 0; }
+  .rt-fwbar { flex-wrap: wrap; padding: 0.3rem 0.6rem 0.6rem; }
+  .rt-btn.rt-fwnav, .rt-btn.rt-fwmake, .rt-fwpath, .rt-foldwin input:not([type="checkbox"]) { min-width: 2.75rem; height: 2.75rem; }
+  .rt-fwpath { flex: 1 1 60%; order: 1; } .rt-foldwin .rt-fwsearch { flex: 1 1 8rem; }
+  .rt-fwbar .rt-fwmake { margin-left: auto; }
+  .rt-fwstep { min-height: 2.5rem; }
+  .rt-foldwin input:not([type="checkbox"]) { font-size: 1rem; }
+  .rt-fwmid { flex-direction: column; }
+  .rt-fwtree { width: auto; display: flex; gap: 0.3rem; padding: 0.4rem 0.6rem; overflow: auto hidden; border-right: 0; border-bottom: 1px solid var(--jek-line); }
+  .rt-fwtree:not(:has(.root + .rt-fwnode, .root ~ .root)) { display: none; }
+  .rt-fwnode { flex: none; min-height: 2.75rem; padding: 0 0.8rem 0 0.6rem; }
+  .rt-fwnode:not(.root), .rt-fwtwist, .rt-fwhead { display: none; }
+  .rt-fwmain { min-height: 0; }
+  .rt-fwrow { grid-template-columns: 1.6rem auto auto 1fr; min-height: 3.4rem; padding: 0.35rem 0.9rem; align-content: center; }
+  .rt-fwrow > .rt-fwic { grid-row: 1 / 3; } .rt-fwrow > .rt-fwnm { grid-column: 2 / -1; } .rt-fwrow > .size { text-align: left; }
+  .rt-fwrow.naming input { height: 2.75rem; }
+  .rt-fwfoot { flex-wrap: wrap; padding: 0.7rem 0.8rem calc(0.7rem + env(safe-area-inset-bottom)); }
+  .rt-fwfoot #fwName { flex: 1 1 70%; } .rt-fwfoot > .rt-btn { flex: 1; min-height: 2.75rem; } .rt-fpfoot { flex: 1 1 100%; }
+}
 
 /* Earlier versions, in every app (io/earlier.js), a notice’s own button, and the Save key’s account chip */
 .rt-snaps { max-height: 50vh; overflow-y: auto; margin-bottom: 0.8rem; border: 1px solid var(--jek-line); border-radius: 2px; }
@@ -1547,8 +1609,6 @@ html, body { margin: 0; background: var(--jek-well); }
 /* ---------- the frame, in a window wider than a phone's ----------
    The bar (Back, Forward, Up, the path, the search), the row of commands, the places at the left, the list, the details of what
    is selected at the right, and a strip at the foot. */
-:root { --rt-pick: #d9eef5; --rt-pick-line: #007d99; }
-:root[data-rt-theme="dark"] { --rt-pick: #143843; --rt-pick-line: #3aa9c4; }
 .rt-hhead .rt-hnav { display: flex; gap: 0.15rem; flex: none; }
 .space-home .rt-hhead .rt-hnav .rt-btn { width: var(--ctl); padding: 0; }
 .rt-hhead .rt-hnav .ic { width: 17px; height: 17px; }
@@ -1896,6 +1956,8 @@ const appHooks = {
   account: () => ({ on: false, signedIn: false, known: false }), exportSignIn() {},
   // signed out part way with a cloud document here: said, with the way back in, in place of any other prompt (true when so)
   signedOutOf: () => false,
+  // the cloud link of the document on the page (null: not in the cloud), for a window to open on its folder
+  docLink: () => null,
   // the usage counts (io/usage.js, all apps): the API's address, and the plan tier the counts are filed under
   apiBase: () => '', usageTier: () => 'anon',
   // the account (io/account.js, all apps): what each app adds to it or does around it
@@ -3774,12 +3836,311 @@ function authOutcome() {
   if (billing === 'success' && accountsOn()) setTimeout(() => awaitPlan(), 300);
 }
 /* ==========================================================================
+   The folder window: the one window for saving to and opening from the cloud, in every app (Save to cloud, Make a copy,
+   a file read in, Open from Files). Its look and habits are JEKsuite's Files: the places at the left as a tree, the path
+   as buttons, the folder's own list; a click selects and a double-click opens, on a phone one tap opens.
+
+     folderWindow(opts) → what take gave, or null when it was closed without
+       title, words       its heading, and a line under it (or none)
+       app                the app asking: the folder last used is remembered for each
+       at                 { ws, folder } of the document, or a promise of it; null for one with no folder of its own
+       name               saving: the name offered. Left out, it is a window to open from
+       go                 the button's words ('Save here', 'Open')
+       want(file)         opening: is it of the kinds asked for? empty: said of a folder with none
+       foot(state)        opening: more for the foot, a node; state() gives { ws, folder, can }, changed(fn) hears of a move
+       take({ ws, folder, name, place, path, file })
+                          does the work while the window is open: what it gives closes it, what it throws is said here,
+                          with the name typed kept
+   Saving never writes over a file: the API makes another, so a name already in the folder is asked about first.
+   ========================================================================== */
+const LAST_KEY = 'jek-folder-last';
+const lastPlaces = () => { try { return JSON.parse(localStorage.getItem(LAST_KEY)) || {}; } catch (err) { return {}; } };
+function lastKeep(app, at) { try { localStorage.setItem(LAST_KEY, JSON.stringify(Object.assign(lastPlaces(), { [app]: at }))); } catch (err) { /* no store */ } }
+
+const FOLDER_ICONS = {
+  folder: 'M1.5 3.5H6L7.5 5H14.5V13H1.5Z', home: 'M2 7.5L8 2.5L14 7.5 M3.5 6.5V13.5H12.5V6.5',
+  team: 'M6 2.5A2.5 2.5 0 1 1 5.99 2.5 M1.5 13.5A4.5 4.5 0 0 1 10.5 13.5 M10.5 3A2.5 2.5 0 0 1 11 8 M11.5 9.5A4 4 0 0 1 14.5 13.5',
+  back: 'M10 3L5 8L10 13', up: 'M8 13.5V3 M3.5 7.5L8 3L12.5 7.5', close: 'M3.5 3.5L12.5 12.5 M12.5 3.5L3.5 12.5',
+  jekray: 'M1.5 3.5H14.5V12.5H1.5Z M4 6H4.1 M8 6H8.1 M12 6H12.1 M4 10H4.1 M8 10H8.1 M12 10H12.1', jekoptic: 'M8 1.5Q11 8 8 14.5Q5 8 8 1.5Z M1 8H15',
+  jekrfd: 'M8 1.5Q11 8 8 14.5Q5 8 8 1.5Z M1 8H15', jekfilm: 'M2 4H14 M2 8H14 M2 12H14', jekrf: 'M3 13L8 3L13 13 M5 9H11',
+  jekion: 'M8 1.5A6.5 6.5 0 1 1 7.99 1.5 M5 8H11 M8 5V11', jekcad: 'M8 1.5L14 5V11L8 14.5L2 11V5Z M8 8L14 5 M8 8V14.5 M8 8L2 5',
+  jekbox: 'M8 1.5L14 5V11L8 14.5L2 11V5Z M8 8L14 5 M8 8V14.5 M8 8L2 5', file: 'M3.5 1.5H9.5L12.5 4.5V14.5H3.5Z M9.5 1.5V4.5H12.5',
+};
+function fwIcon(name) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  svg.setAttribute('viewBox', '0 0 16 16'); svg.setAttribute('aria-hidden', 'true'); svg.setAttribute('class', 'rt-fwic');
+  p.setAttribute('d', FOLDER_ICONS[name] || FOLDER_ICONS.file); svg.append(p);
+  return svg;
+}
+/* what stopped it, in words; saving: something was to be saved */
+function cloudWhyNot(err, w, saving) {
+  const kept = saving ? ' Nothing was saved, and the name is kept here.' : '';
+  if (err.status === 401) return 'You have been signed out.' + kept + ' Sign in again on JEKsuite, in another tab, then come back to this window.';
+  if (err.status === 402) return (w.kind === 'personal' ? 'Files in the cloud need JEKrayPro.' : w.name + ' has no active plan.') + kept;
+  if (err.code === 'quota') return 'The storage is full. ' + err.message + kept + ' Make room on JEKsuite, or choose another place.';
+  if (!err.status) return 'The cloud cannot be reached: there may be no connection.' + kept;
+  return err.message + kept;
+}
+/* where the keyboard was before a window opened: given back to it, or to the button of the menu it was in */
+function focusBack(was) {
+  if (!was || !was.isConnected) return;
+  let n = was;
+  for (let i = 0; i < 4 && n && !n.offsetParent; i++) { const m = n.parentElement && n.parentElement.closest('[role="menu"]'); n = m && (document.querySelector('[aria-controls="' + m.id + '"]') || m.previousElementSibling); }
+  if (n && n.focus) n.focus();
+}
+
+function folderWindow(opts) {
+  const saving = opts.name !== undefined, places = account ? account.workspaces.filter(w => w.kind !== 'institution') : [], who = appHooks.account();
+  if (!places.length) {
+    if (who.on && who.known && !who.signedIn) appHooks.exportSignIn('use your files in the cloud'); else appHooks.toast('Sign in to use your files in the cloud', true);
+    return Promise.resolve(null);
+  }
+  const was = document.activeElement, app = opts.app || 'files', want = saving ? () => true : opts.want || (() => true), phone = () => window.matchMedia('(max-width: 700px)').matches;
+  const got = new Map();                        // each workspace's folders and files: { folders, files, can }, once read
+  const open = new Set();                       // the tree's folders laid open ('ws' or 'ws/folder')
+  let at = startPlace(places, null, null, saving), sel = null, sort = 'name', flip = false, q = '', naming = false, asking = false, busy = false, trouble = null, finished = false, first = true;
+  const past = [], movers = [];
+  const placeOf = id => places.find(w => w.id === id), data = () => got.get(at.ws), can = () => (data() ? data().can : !noSaveWhy(placeOf(at.ws)));
+  const pathHere = () => [placeTitle(placeOf(at.ws)), ...folderPath(data() ? data().folders : [], at.folder).map(f => f.name)];
+
+  return new Promise(done => {
+    const btn = (cls, attrs, ...kids) => h('button', Object.assign({ type: 'button', class: cls }, attrs), ...kids);
+    const back = btn('rt-btn rt-fwnav', { id: 'fwBack', 'aria-label': 'Back', title: 'Back', onclick: () => { if (past.length) go(past.pop(), true); } }, fwIcon('back'));
+    const up = btn('rt-btn rt-fwnav', { id: 'fwUp', 'aria-label': 'Up to the folder this one is in', title: 'Up', onclick: () => goUp() }, fwIcon('up'));
+    const path = h('nav', { class: 'rt-fwpath', id: 'fwPath', 'aria-label': 'The folder shown' });
+    const make = btn('rt-btn rt-fwmake', { id: 'fwNewFolder', onclick: () => { if (!can()) return; q = search.value = ''; naming = true; fillList(); } }, fwIcon('folder'), 'New folder');
+    const search = h('input', { type: 'search', id: 'fwSearch', class: 'rt-fwsearch', 'aria-label': 'Search', placeholder: 'Search', spellcheck: 'false', oninput: () => { q = search.value; sel = null; fillList(); fillFoot(); } });
+    const tree = h('div', { class: 'rt-fwtree', id: 'fwTree', role: 'tree', 'aria-label': 'Places' }), head = h('div', { class: 'rt-fwrow rt-fwhead' });
+    const list = h('div', { class: 'rt-fwlist', id: 'fwList', role: 'listbox', 'aria-label': 'Folders and files' }), said = h('p', { class: 'rt-fwsaid', id: 'fwSaid', role: 'status' });
+    const name = saving ? h('input', { type: 'text', id: 'fwName', value: opts.name, spellcheck: 'false', autocomplete: 'off', maxlength: '120', oninput: () => { if (asking || (trouble && !trouble.list)) { asking = false; trouble = null; tell(); } fillFoot(); } }) : null;
+    const goBtn = btn('rt-btn primary', { id: 'fwGo', onclick: () => press() }, opts.go || (saving ? 'Save here' : 'Open'));
+    const extra = opts.foot ? opts.foot({ state: () => ({ ws: at.ws, folder: at.folder, can: can(), file: sel && sel.file }), changed: fn => movers.push(fn), busy: on => { busy = on; fillFoot(); }, say: err => { trouble = { text: cloudWhyNot(err, placeOf(at.ws), false) }; tell(); }, finish: v => finish(v) }) : null;
+    const dlg = h('dialog', { class: 'rt-dialog rt-foldwin' + (saving ? ' saving' : ''), id: 'folderWindow', 'aria-labelledby': 'fwTitle' },
+      h('div', { class: 'rt-fwtop' }, h('h2', { id: 'fwTitle' }, opts.title), btn('rt-btn quiet rt-fwnav', { id: 'fwClose', 'aria-label': 'Close', title: 'Close', onclick: () => finish(null) }, fwIcon('close'))),
+      opts.words ? h('p', { class: 'rt-fwwords', id: 'fwWords' }, opts.words) : null,
+      h('div', { class: 'rt-fwbar' }, back, up, path, saving ? null : search, saving || opts.foot ? make : null),
+      h('div', { class: 'rt-fwmid' }, tree, h('div', { class: 'rt-fwmain' }, head, list)), said,
+      h('div', { class: 'rt-fwfoot' }, saving ? h('label', { for: 'fwName' }, 'Name') : null, name, extra, btn('rt-btn', { id: 'fwCancel', onclick: () => finish(null) }, 'Cancel'), goBtn));
+    function finish(v) {
+      if (finished) return;
+      finished = true;
+      if (v && data()) lastKeep(app, { ws: at.ws, folder: at.folder });
+      if (dlg.open) dlg.close();
+      dlg.remove(); focusBack(was); done(v);
+    }
+
+    /* ---------- where it is ---------- */
+    function read(ws, again) {
+      if (got.has(ws) && !again) return Promise.resolve(got.get(ws));
+      const w = placeOf(ws);
+      return Promise.all([api('/v1/workspaces/' + ws + '/folders'), api('/v1/workspaces/' + ws + '/benches')]).then(([f, b]) => {
+        const role = b.role || w.role || 'owner', d = { folders: f.folders || [], files: b.benches || [], can: !noSaveWhy({ kind: w.kind, role, active: b.active === undefined ? w.active : b.active }) };
+        got.set(ws, d); return d;
+      });
+    }
+    async function go(to, noPast) {
+      if (busy) return;
+      const w = placeOf(to.ws);
+      if (saving && noSaveWhy(w)) { trouble = { text: w.name + ': ' + noSaveWhy(w).toLowerCase() + '.' }; tell(); return; }
+      if (!noPast && (to.ws !== at.ws || to.folder !== at.folder)) past.push(at);
+      at = { ws: to.ws, folder: to.folder || null }; sel = null; naming = asking = false; trouble = null; q = search.value = '';
+      await load();
+    }
+    const goUp = () => { if (!at.folder) return; const p = folderPath(data() ? data().folders : [], at.folder), from = at.folder; go({ ws: at.ws, folder: p.length > 1 ? p[p.length - 2].id : null }).then(() => { sel = { folder: from }; fillList(); fillFoot(); }); };
+    async function load(again) {
+      const here = at;
+      if (!got.has(at.ws) || again) { fill(true); }
+      try {
+        const d = await read(at.ws, again);
+        if (finished || here !== at) return !finished;
+        if (at.folder && !d.folders.some(f => f.id === at.folder)) at.folder = null;            // (gone since)
+        trouble = null; open.add(at.ws);
+        for (const f of folderPath(d.folders, at.folder).slice(0, -1)) open.add(at.ws + '/' + f.id);
+      } catch (err) { if (finished || here !== at) return false; trouble = { text: cloudWhyNot(err, placeOf(at.ws), false), list: true }; }
+      fill();
+      return !trouble;
+    }
+
+    /* ---------- drawing it: what had the keyboard has it again ---------- */
+    function keeping(box, draw, next) { const had = box.contains(document.activeElement); draw(); if (had) { const n = next(); if (n) n.focus(); } }
+    function fill(loading) { fillPath(); fillTree(); fillList(loading); fillFoot(); tell(); for (const fn of movers) fn(); }
+    function fillPath() {
+      back.disabled = !past.length; up.disabled = !at.folder;
+      const w = placeOf(at.ws), steps = [{ id: null, name: placeTitle(w) }, ...folderPath(data() ? data().folders : [], at.folder)];
+      keeping(path, () => path.replaceChildren(fwIcon('folder'), ...steps.flatMap((f, i) => [i ? h('span', { 'aria-hidden': 'true' }, '\u203a') : null,
+        btn('rt-fwstep', { 'aria-current': i === steps.length - 1 ? 'location' : null, onclick: () => (i === steps.length - 1 ? load(true) : go({ ws: at.ws, folder: f.id })) }, f.name)]).filter(Boolean)), () => path.querySelector('button:last-of-type'));
+    }
+    function fillTree() {
+      const nodes = [];
+      const node = (w, f, depth, kids, parent) => {
+        const key = f ? w.id + '/' + f.id : w.id, why = saving ? noSaveWhy(w) : '', here = at.ws === w.id && (at.folder || null) === (f ? f.id : null), isOpen = open.has(key);
+        const more = f ? kids.has(f.id) : !why && (!got.has(w.id) || kids.size > 0);
+        const n = h('div', { class: 'rt-fwnode' + (f ? '' : ' root') + (why ? ' off' : ''), role: 'treeitem', tabindex: here ? '0' : '-1', style: '--deep:' + depth, 'data-key': key, 'data-in': parent, 'aria-level': String(depth + 1),
+          'aria-selected': String(here), 'aria-expanded': more ? String(isOpen) : null, 'aria-disabled': why ? 'true' : null, title: why ? why : f ? f.name : placeTitle(w), onclick: () => go({ ws: w.id, folder: f ? f.id : null }) },
+          h('span', { class: 'rt-fwtwist', 'aria-hidden': 'true', onclick: e => { if (!more) return; e.stopPropagation(); twist(key, !isOpen); } }, more ? (isOpen ? '\u25be' : '\u25b8') : ''),
+          fwIcon(f ? 'folder' : w.kind === 'personal' ? 'home' : 'team'), h('span', { class: 'rt-fwnm' }, f ? f.name : placeTitle(w), why ? h('small', null, why) : null));
+        nodes.push(n);
+        if (more && isOpen) for (const k of kids.get(f ? f.id : null) || []) node(w, k, depth + 1, kids, key);
+      };
+      const had = tree.contains(document.activeElement) && document.activeElement.dataset.key;
+      for (const w of places) node(w, null, 0, got.has(w.id) ? folderKids(got.get(w.id).folders) : new Map(), '');
+      keeping(tree, () => tree.replaceChildren(...nodes), () => nodes.find(n => n.dataset.key === had) || nodes.find(n => n.tabIndex === 0));
+      if (!nodes.some(n => n.tabIndex === 0)) nodes[0].tabIndex = 0;
+    }
+    function twist(key, on) {
+      if (on) open.add(key); else open.delete(key);
+      const ws = key.split('/')[0];
+      if (on && !got.has(ws)) read(ws).then(() => { if (!finished) fillTree(); }, err => { open.delete(key); trouble = { text: cloudWhyNot(err, placeOf(ws), false) }; tell(); fillTree(); });
+      fillTree();
+    }
+    function fillHead() {
+      const col = (k, text) => btn('rt-fwsort ' + k, { 'aria-pressed': String(sort === k), onclick: () => { flip = sort === k ? !flip : false; sort = k; fillList(); } }, text + (sort === k ? (flip ? ' \u25be' : ' \u25b4') : ''));
+      keeping(head, () => head.replaceChildren(h('span'), col('name', 'Name'), col('kind', 'Kind'), col('changed', 'Changed'), col('size', 'Size')), () => head.querySelector('.' + sort));
+    }
+    function fillList(loading) {
+      fillHead();
+      const d = data(), rows = d ? windowRows({ folders: d.folders, files: d.files, folder: at.folder, q, want, sort, flip }) : { folders: [], files: [] };
+      const under = id => (q.trim() ? h('small', null, [placeTitle(placeOf(at.ws)), ...folderPath(d.folders, id).map(f => f.name)].join(' \u203a ')) : null);
+      const row = (key, id, kids, cls, more) => h('div', Object.assign({ class: 'rt-fwrow ' + cls, role: 'option', tabindex: '-1', 'data-id': id, 'aria-selected': String(!!sel && sel[key] === id) }, more), ...kids);
+      const made = [
+        ...rows.folders.map(f => row('folder', f.id, [fwIcon('folder'), h('span', { class: 'rt-fwnm' }, f.name, under(f.parent_id)), h('span', { class: 'kind' }, 'Folder'), h('span', { class: 'changed' }, f.changed ? changedAgo(f.changed) : ''),
+          h('span', { class: 'size' }, f.items + (f.items === 1 ? ' item' : ' items'))], 'folder', { onclick: () => pick({ folder: f.id }), ondblclick: () => go({ ws: at.ws, folder: f.id }) })),
+        ...rows.files.map(b => row('id', b.id, [fwIcon(b.tool || 'jekray'), h('span', { class: 'rt-fwnm' }, b.name, under(b.folder_id)), h('span', { class: 'kind' }, docKind(b)), h('span', { class: 'changed' }, b.updated_at ? changedAgo(b.updated_at) : ''),
+          h('span', { class: 'size' }, b.size_bytes === undefined ? '' : sizeWords(b.size_bytes))], 'file ' + (b.tool || 'jekray'), { title: saving ? 'Take this name' : null, onclick: () => pick({ id: b.id, file: b }), ondblclick: () => { if (!saving) press(); } }))];
+      const none = loading ? 'Loading\u2026' : !d ? '' : q.trim() ? 'Nothing is called that in ' + placeTitle(placeOf(at.ws)) + '.' : opts.empty && !saving ? opts.empty : 'Nothing in this folder yet.';
+      keeping(list, () => {
+        list.replaceChildren(...(naming ? [nameRow()] : []), ...made, ...(made.length || naming || !none ? [] : [h('p', { class: 'rt-fwnone' }, none)]));
+        const on = made.find(r => r.getAttribute('aria-selected') === 'true') || made[0];
+        if (on) on.tabIndex = 0;
+      }, () => list.querySelector('[tabindex="0"]') || (list.tabIndex = -1, list));
+      if (naming) { const i = list.querySelector('input'); i.focus(); i.select(); }
+    }
+    /* a new folder, named where it will stand: Return makes it and goes into it, Escape makes none */
+    function nameRow() {
+      const inp = h('input', { type: 'text', id: 'fwFolderName', value: 'New folder', maxlength: '120', spellcheck: 'false', 'aria-label': 'The new folder\u2019s name' });
+      let sent = false;
+      const end = async keep => {
+        const nm = inp.value.trim();
+        if (sent || !naming || finished) return;
+        if (!keep || !nm) { naming = false; fillList(); make.focus(); return; }
+        sent = true;
+        try {
+          const ws = at.ws, f = await api('/v1/workspaces/' + ws + '/folders', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: nm, parent_id: at.folder }) });
+          if (finished) return;
+          got.get(ws).folders.push(Object.assign({ parent_id: at.folder, name: nm }, f));
+          naming = false; await go({ ws, folder: f.id }); (name || make).focus();
+        } catch (err) { sent = false; trouble = { text: 'The folder was not made. ' + cloudWhyNot(err, placeOf(at.ws), false) }; tell(); inp.focus(); }
+      };
+      inp.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); end(e.key === 'Enter'); } });
+      // (left by a press elsewhere: kept if a name was typed)
+      inp.addEventListener('blur', () => setTimeout(() => { if (inp.isConnected && document.hasFocus() && document.activeElement !== inp) end(inp.value !== 'New folder'); }));
+      return h('div', { class: 'rt-fwrow folder naming' }, fwIcon('folder'), inp);
+    }
+    function fillFoot() {
+      const ok = saving ? !!name.value.trim() && !noSaveWhy(placeOf(at.ws)) : !!sel;
+      goBtn.disabled = busy || !ok; make.disabled = busy || !can() || !data();
+      make.title = can() ? '' : 'You cannot make a folder in ' + placeTitle(placeOf(at.ws));
+      dlg.classList.toggle('busy', busy);
+    }
+    /* what is said above the foot: what went wrong, the question of a name already there, or who will see it */
+    function tell() {
+      const w = placeOf(at.ws);
+      said.classList.toggle('bad', !!trouble);
+      if (trouble) said.replaceChildren(trouble.text, ...(trouble.list ? [' ', btn('rt-link', { id: 'fwAgain', onclick: () => load(true) }, 'Try again')] : []));
+      else if (asking) said.replaceChildren(h('b', null, '\u201c' + name.value.trim() + '\u201d is in this folder already.'), ' It stays as it is. ',
+        btn('rt-btn', { id: 'fwSecond', onclick: () => { asking = false; commit(); } }, 'Save a second one of that name'), btn('rt-btn', { id: 'fwOther', onclick: () => otherName() }, 'Choose another name'));
+      else said.textContent = saving && w.kind !== 'personal' ? 'Everyone in ' + w.name + ' can open it here.' : '';
+      said.hidden = !said.textContent;
+    }
+    const otherName = () => { asking = false; tell(); name.focus(); name.select(); };
+
+    /* ---------- choosing ---------- */
+    function pick(s) {
+      if (busy) return;
+      if (phone() && s.folder) { go({ ws: at.ws, folder: s.folder }); return; }
+      sel = s;
+      if (saving && s.file) { name.value = s.file.name; asking = false; trouble = null; tell(); }
+      for (const r of list.querySelectorAll('[role="option"]')) { const on = r.dataset.id === (s.folder || s.id); r.setAttribute('aria-selected', String(on)); r.tabIndex = on ? 0 : -1; }
+      fillFoot(); for (const fn of movers) fn();
+      if (phone() && !saving) press();
+    }
+    async function press() {
+      if (busy) return;
+      if (!saving) { if (sel && sel.folder) go({ ws: at.ws, folder: sel.folder }); else if (sel) commit(); return; }
+      if (!name.value.trim()) { name.focus(); return; }
+      if (asking) return;
+      busy = true; fillFoot();                              // (its folder may still be being looked up)
+      await ready; const ok = data() || await load(true);
+      busy = false; fillFoot();
+      if (!ok || finished) return;
+      if (nameTaken(data().files, at.folder, name.value)) { asking = true; trouble = null; tell(); document.getElementById('fwOther').focus(); return; }
+      commit();
+    }
+    async function commit() {
+      const w = placeOf(at.ws);
+      busy = true; trouble = null; fillFoot(); tell();
+      try {
+        const v = await opts.take({ ws: at.ws, folder: at.folder, name: name ? name.value.trim() : '', place: w, path: pathHere().join(' \u203a '), file: sel && sel.file });
+        busy = false; finish(v === undefined ? true : v);
+      } catch (err) { busy = false; trouble = { text: cloudWhyNot(err, w, saving) }; fillFoot(); tell(); (name || list.querySelector('[tabindex="0"]') || dlg).focus(); }
+    }
+
+    /* ---------- the keyboard ---------- */
+    dlg.addEventListener('keydown', e => {
+      const t = e.target, k = e.key;
+      if (!e.defaultPrevented) {
+        const row = t.closest && t.closest('[role="option"]'), node = t.closest && t.closest('[role="treeitem"]');
+        const step = (all, n) => { const x = all[Math.max(0, Math.min(all.length - 1, n))]; if (x) x.focus(); return x; };
+        let mine = true;
+        if (k === 'Escape') { if (asking) otherName(); else if (q) { q = search.value = ''; fillList(); } else finish(null); }
+        else if (k === 'Enter' && t === name) press();
+        else if (k === 'Tab') {
+          const all = [...dlg.querySelectorAll('button, input, [tabindex="0"]')].filter(n => !n.disabled && n.tabIndex >= 0 && n.offsetParent), i = all.indexOf(t);
+          if (!e.shiftKey && i === all.length - 1) all[0].focus(); else if (e.shiftKey && i <= 0) all[all.length - 1].focus(); else mine = false;
+        } else if (e.altKey && (k === 'ArrowUp' || k === 'ArrowLeft')) (k === 'ArrowUp' ? up : back).click();
+        else if (row) {
+          const all = [...list.querySelectorAll('[role="option"]')], i = all.indexOf(row), to = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: all.length - 1 }[k];
+          // (saving, the arrows look without taking a file's name: Space or Return takes it)
+          if (to !== undefined) { const x = step(all, to); if (saving) for (const r of all) r.tabIndex = r === x ? 0 : -1; else if (!phone()) x.click(); }
+          else if (k === 'Enter') { if (row.classList.contains('folder')) go({ ws: at.ws, folder: row.dataset.id }); else { row.click(); if (saving) name.focus(); else if (!busy) press(); } }
+          else if (k === ' ') row.click(); else if (k === 'Backspace') goUp(); else mine = false;
+        } else if (node) {
+          const all = [...tree.children], i = all.indexOf(node), opened = node.getAttribute('aria-expanded'), key = node.dataset.key;
+          if (k === 'ArrowDown') step(all, i + 1); else if (k === 'ArrowUp') step(all, i - 1); else if (k === 'Home') step(all, 0); else if (k === 'End') step(all, all.length - 1);
+          else if (k === 'ArrowRight') { if (opened === 'false') twist(key, true); else if (opened === 'true') step(all, i + 1); }
+          else if (k === 'ArrowLeft') { if (opened === 'true') twist(key, false); else { const p = all.find(n => n.dataset.key === node.dataset.in); if (p) p.focus(); } }
+          else if (k === 'Enter' || k === ' ') node.click(); else mine = false;
+        } else if (t === search && k === 'ArrowDown') { const r = list.querySelector('[role="option"]'); if (r) r.focus(); }
+        else if ((e.ctrlKey || e.metaKey) && k.toLowerCase() === 's') { if (saving) press(); }
+        else mine = false;
+        if (mine) e.preventDefault();
+      }
+      e.stopPropagation();                                  // (the app's own keys are for the page behind)
+    });
+    dlg.addEventListener('close', () => { if (!dlg.open) finish(null); });
+
+    const old = document.getElementById('folderWindow'); if (old) old.close();
+    document.body.append(dlg); fill(true); dlg.showModal();
+    if (name) { name.focus(); name.select(); } else { list.tabIndex = -1; list.focus(); }
+    // where the document is, if it has to be asked for; what was typed meanwhile stays
+    const ready = Promise.resolve(opts.at).catch(() => null).then(own => { if (finished) return; at = startPlace(places, own, lastPlaces()[app], saving); return load(); })
+      .then(() => { if (first && !finished && !name && document.activeElement === list) { first = false; const r = list.querySelector('[role="option"]'); if (r) r.focus(); } });
+  });
+}
+/* the folder a cloud document is in, for a window to open on */
+const folderOf = link => (link && link.id ? api('/v1/benches/' + link.id).then(m => ({ ws: m.workspace_id || link.ws, folder: m.folder_id || null })).catch(() => null) : null);
+/* File › Open from Files…: one of these kinds of document chosen and opened as a link to it is (#cloud=<id>) */
+async function openFromFiles({ app, tools, link, words, empty }) {
+  const b = await folderWindow({ title: 'Open from Files', app, at: folderOf(link), want: f => tools.includes(f.tool || 'jekray'), words, empty, take: x => x.file });
+  if (b) location.hash = '#cloud=' + b.id;
+}
+/* ==========================================================================
    Files in the cloud folders, for every app (JEKray, JEKcad, JEKsuite)
    A cloud folder holds projects and, beside them, files an app reads in: an .stl or .step for an object or a part,
    a .zmx or .zar lens, a .dxf to sketch on, a picture. The API keeps the latest upload of each and counts its uploads
    (its version: jek-api/src/files.js). An app that takes a file in keeps its own copy, as it always has, and where it
    came from: src { id, v, name }, so it can say when the file has been uploaded again since (never changing the copy
-   unasked). pickCloudFile is the one dialog every import offers, beside its file from this computer.
+   unasked). pickCloudFile is the one window every import offers, beside its file from this computer.
    ========================================================================== */
 const FILE_KINDS = {
   stl: { label: 'STL mesh', exts: ['stl'] }, step: { label: 'STEP model', exts: ['step', 'stp'] },
@@ -3812,100 +4173,52 @@ async function readCloudFile(id) {
   }
   return { bytes: await res.arrayBuffer(), version: Number((res.headers.get('ETag') || '').replace(/\D/g, '')) || null };
 }
-/* the kept files' listing: a folder's files of these kinds, and its folders */
-async function listHere(ws, folder, tool = 'file') {
-  const [{ folders }, { benches, role, active }] = await Promise.all([api('/v1/workspaces/' + ws + '/folders'),
-    api('/v1/workspaces/' + ws + '/benches?' + new URLSearchParams({ tool, folder: folder || '' }))]);
-  return { folders, files: benches, can: active && ['owner', 'admin', 'editor'].includes(role) };
-}
 /* has a file taken in from the cloud been uploaded again since? (the newer version, or null) */
 async function newerCloudFile(src) {
   if (!src || !src.id || !account) return null;
   try { const m = await api('/v1/benches/' + src.id); return m && m.version > (src.v || 0) ? m.version : null; } catch (err) { return null; }
 }
 
-/* a folder's mark in the list (the folder icon JEKsuite and the apps' menus draw) */
-function folderIcon() {
-  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-  svg.setAttribute('viewBox', '0 0 16 16'); svg.setAttribute('aria-hidden', 'true'); svg.setAttribute('class', 'rt-fpico');
-  p.setAttribute('d', 'M1.5 3.5H6L7.5 5H14.5V13H1.5Z'); svg.append(p);
-  return svg;
-}
 /* ---------- the dialog ----------
    pickCloudFile({ kinds, title, ws, folder }) → { file: File, src: { id, v, name } } for a file from the folders, or
    { file: File, src: null } for one from this computer (kept in the folder shown as well, when the person can and
-   leaves its box ticked), or null. ws and folder: where it opens (the project's own folder, when it has one).
-   With tool (a kind of project kept in the folders, such as 'jekbox'), the same dialog lists those in place of files
-   and gives { bench } (the list's row: id, name, version); its note and empty are the dialog's words for them. */
-const PICK = { ws: null, folder: null };
+   leaves its box ticked), or null. It is the folder window (ui/folder-window.js), with From this computer at its foot;
+   ws and folder: where it opens (the project's own folder, when it has one).
+   With tool (a kind of project kept in the folders, such as 'jekbox'), it lists those in place of files and gives
+   { bench } (the list's row: id, name, version); its note and empty are the window's words for them. */
 function pickCloudFile(opts = {}) {
   const kinds = opts.kinds || Object.keys(FILE_KINDS), tool = opts.tool || 'file';
-  const places = account ? account.workspaces.filter(w => w.kind !== 'institution') : [];
-  // (signed out for sure: the window with the ways in, as whatever else needs an account opens it)
-  const who = appHooks.account();
-  if (!places.length && who.on && who.known && !who.signedIn) { appHooks.exportSignIn('use the files in your cloud folders'); return Promise.resolve(null); }
-  if (!places.length) { appHooks.toast('Sign in to use the files in your cloud folders', true); return Promise.resolve(null); }
-  const at = { ws: opts.ws || PICK.ws || (places.find(w => w.kind === 'personal') || places[0]).id, folder: opts.ws ? opts.folder || null : PICK.folder };
-  if (!places.some(w => w.id === at.ws)) Object.assign(at, { ws: places[0].id, folder: null });
-  return new Promise(done => {
-    const dlg = h('dialog', { class: 'rt-dialog rt-wide rt-filepick', id: 'filePickDialog', 'aria-labelledby': 'filePickTitle' });
-    const where = h('div', { class: 'rt-fpwhere' }), list = h('div', { class: 'rt-fplist', role: 'list' }), foot = h('div', { class: 'rt-actions' });
-    const note = h('p', { class: 'rt-subsmall' }, tool !== 'file' ? opts.note || '' : 'Shows ' + kinds.map(k => FILE_KINDS[k].label.replace(/sh$/, 'she') + 's').join(', ').replace(/, ([^,]*)$/, ' and $1') + '.');
-    let finished = false;
-    const finish = v => { if (finished) return; finished = true; Object.assign(PICK, { ws: at.ws, folder: at.folder }); dlg.close(); dlg.remove(); done(v); };
-    dlg.addEventListener('close', () => finish(null));
-    const local = h('input', { type: 'file', accept: acceptOf(kinds), hidden: true });
-    const keep = h('input', { type: 'checkbox', id: 'filePickKeep' });
-    let can = false;
-    local.addEventListener('change', async () => {
-      const f = local.files && local.files[0]; local.value = '';
-      if (!f) return;
-      if (!keep.checked || !can) { finish({ file: f, src: null }); return; }
-      try {
-        const m = await uploadFile(at.ws, at.folder, f);
-        finish({ file: f, src: { id: m.id, v: m.version, name: m.name } });
-      } catch (err) { appHooks.toast('Not kept in the folder (' + err.message + '): used from this computer only', true); finish({ file: f, src: null }); }
+  const kindsSaid = kinds.map(k => FILE_KINDS[k].label.replace(/sh$/, 'she') + 's').join(', ').replace(/, ([^,]*)$/, ' and $1');
+  /* a file from this computer, and whether it is kept in the folder shown too: the tick is about that file alone, and goes
+     while a file already in the folder is the one chosen */
+  const foot = win => {
+    const local = h('input', { type: 'file', accept: acceptOf(kinds), hidden: true }), keep = h('input', { type: 'checkbox', id: 'filePickKeep', checked: true });
+    const keepRow = h('label', { class: 'rt-fpkeep' }, keep, 'Keep it in this folder too');
+    let could = true;
+    win.changed(() => {
+      const s = win.state();
+      if (s.can !== could) keep.checked = could = s.can;
+      keep.disabled = !s.can; keepRow.hidden = !!s.file; keepRow.title = s.can ? '' : 'You cannot keep files in this place';
     });
-    const take = async (b, btn) => {
-      if (tool !== 'file') { finish({ bench: b }); return; }
-      btn.disabled = true;
-      try {
-        const { bytes, version } = await readCloudFile(b.id);
-        finish({ file: new File([bytes], b.name), src: { id: b.id, v: version || b.version, name: b.name } });
-      } catch (err) { btn.disabled = false; appHooks.toast('Could not read “' + b.name + '”: ' + err.message, true); }
-    };
-    const fill = async () => {
-      list.replaceChildren(h('p', { class: 'rt-subsmall' }, 'Loading…'));
-      let got;
-      try { got = await listHere(at.ws, at.folder, tool); } catch (err) { list.replaceChildren(h('p', { class: 'rt-subsmall' }, 'Your folders could not be reached: ' + err.message)); return; }
-      can = got.can;
-      const byId = new Map(got.folders.map(f => [f.id, f])), path = [];
-      for (let f = byId.get(at.folder); f && path.length < 50; f = byId.get(f.parent_id)) path.unshift(f);
-      if (at.folder && !byId.has(at.folder)) { at.folder = null; fill(); return; }
-      const go = id => () => { at.folder = id; fill(); };
-      const wsSel = places.length > 1 ? h('select', { 'aria-label': 'Workspace', onchange: e => { at.ws = e.target.value; at.folder = null; fill(); } },
-        ...places.map(w => { const o = h('option', { value: w.id }, w.kind === 'personal' ? 'My files' : w.name); o.selected = w.id === at.ws; return o; })) : null;
-      const top = (places.find(w => w.id === at.ws) || {}).kind === 'personal' ? 'My files' : (places.find(w => w.id === at.ws) || {}).name;
-      where.replaceChildren(...[wsSel, h('button', { type: 'button', class: 'rt-link', onclick: go(null) }, top),
-        ...path.flatMap((f, i) => [' › ', i === path.length - 1 ? h('b', null, f.name) : h('button', { type: 'button', class: 'rt-link', onclick: go(f.id) }, f.name)])].filter(Boolean));
-      const sub = got.folders.filter(f => (f.parent_id || null) === (at.folder || null)).sort((a, b) => a.name.localeCompare(b.name));
-      const files = got.files.filter(b => (tool === 'file' ? kinds.includes(fileKind(b.name)) : b.tool === tool)).sort((a, b) => a.name.localeCompare(b.name));
-      list.replaceChildren(...sub.map(f => h('button', { type: 'button', class: 'rt-fprow folder', role: 'listitem', onclick: go(f.id) }, folderIcon(), f.name)),
-        ...files.map(b => { const btn = h('button', { type: 'button', class: 'rt-fprow', role: 'listitem', 'data-file': b.id, onclick: () => take(b, btn) }, b.name,
-          h('small', null, tool !== 'file' ? ' version ' + b.version : ' ' + FILE_KINDS[fileKind(b.name)].label + ' · ' + (b.size_bytes < 1048576 ? Math.max(1, Math.round(b.size_bytes / 1024)) + ' KB' : (b.size_bytes / 1048576).toFixed(1) + ' MB'))); return btn; }),
-        ...(sub.length || files.length ? [] : [h('p', { class: 'rt-subsmall' }, tool !== 'file' ? opts.empty || 'Nothing here.' : 'Nothing of these kinds here. Upload one from this computer below, or keep files in your folders from JEKsuite.')]));
-      keep.disabled = !can; keep.checked = can;
-      // the keyboard starts on the list (the first folder or file), not on the tick box
-      const first = list.querySelector('button'); if (first && dlg.contains(document.activeElement) && document.activeElement === keep) first.focus();
-      keepRow.title = can ? '' : 'Keeping files in your folders needs JEKrayPro';
-    };
-    const keepRow = h('label', { class: 'rt-fpkeep' }, keep, ' Keep it in this folder too');
-    foot.append(...(tool === 'file' ? [keepRow, h('button', { type: 'button', class: 'rt-btn', onclick: () => local.click() }, 'From this computer…')] : []),
-      h('button', { type: 'button', class: 'rt-btn', onclick: () => finish(null) }, 'Cancel'));
-    dlg.append(h('h2', { id: 'filePickTitle' }, opts.title || 'Choose a file'), where, list, note, local, foot);
-    document.body.append(dlg);
-    dlg.showModal();
-    fill();
+    local.addEventListener('change', async () => {
+      const f = local.files && local.files[0], s = win.state(); local.value = '';
+      if (!f) return;
+      if (!keep.checked || !s.can) { win.finish({ file: f, src: null }); return; }
+      win.busy(true);
+      try { const m = await uploadFile(s.ws, s.folder, f); win.finish({ file: f, src: { id: m.id, v: m.version, name: m.name } }); }
+      catch (err) { appHooks.toast('Not kept in the folder (' + err.message + '): used from this computer only', true); win.finish({ file: f, src: null }); }
+    });
+    return h('span', { class: 'rt-fpfoot' }, local, h('button', { type: 'button', class: 'rt-btn', id: 'filePickLocal', onclick: () => local.click() }, 'From this computer\u2026'), keepRow);
+  };
+  return folderWindow({
+    title: opts.title || 'Choose a file', app: 'files', at: opts.ws ? { ws: opts.ws, folder: opts.folder || null } : folderOf(appHooks.docLink()),
+    words: tool !== 'file' ? opts.note || '' : 'Shows ' + kindsSaid + '.', empty: tool !== 'file' ? opts.empty || 'Nothing here.' : 'Nothing of these kinds here. Take one from this computer below, or keep files in your folders from JEKsuite.',
+    want: b => (tool === 'file' ? b.tool === 'file' && kinds.includes(fileKind(b.name)) : b.tool === tool), foot: tool === 'file' ? foot : null,
+    take: async ({ file: b }) => {
+      if (tool !== 'file') return { bench: b };
+      const { bytes, version } = await readCloudFile(b.id);
+      return { file: new File([bytes], b.name), src: { id: b.id, v: version || b.version, name: b.name } };
+    },
   });
 }
 
@@ -3921,20 +4234,14 @@ function chooseFile(opts = {}) {
   });
 }
 /* ==========================================================================
-   The file system's arithmetic, with no page in it: the folders as a tree, what each holds (its folders inside it
-   counted too), whether a folder may go into another, the benches in the order asked for, and the run of benches a
-   Shift-click picks. home.js draws from these; test/node/files.test.mjs checks them.
+   The cloud's folders in arithmetic, with no page in it, for the folder window every app saves to and opens from
+   (ui/folder-window.js) and for JEKsuite's Files: the folders as a tree, what each holds, what a row says, which places
+   may be saved to and why not, where the window opens, and its rows in order. test/folders.test.mjs checks them.
    ========================================================================== */
 
-/* The kinds of file the shared comparison (shared/io/merge.js) knows too little of to be believed, by format or by tool,
-   and what they are called. A JEKcad document and a JEKion bench are lists it never reads (features, tabs; electrodes, ions,
-   detectors), and a Box's own record (its wall, floor and members) is one too: it says there is no difference where there
-   is, and a merge by it leaves work out. Compare says so, and Merge is not offered, until it has a branch for each. */
-const NOT_COMPARED = { jekcad: 'JEKcad documents', jekion: 'JEKion benches', jekbox: 'Boxes' };
-const notCompared = kind => (Object.hasOwn(NOT_COMPARED, String(kind)) ? NOT_COMPARED[kind] : '');
 /* what a file is, in the list's Kind column: an app's own by its tool, one the apps read in by its ending ('STL file') */
 const KIND_WORDS = { jekray: 'JEKray bench', jekoptic: 'Optical design', jekfilm: 'Coating', jekbox: 'Box', jekrf: 'JEKrf bench', jekrfd: 'RF design', jekion: 'JEKion bench', jekcad: 'JEKcad part' };
-function kindOf(b) {
+function docKind(b) {
   if (b.tool !== 'file') return KIND_WORDS[b.tool] || KIND_WORDS.jekray;
   const m = /\.(\w+)$/.exec(b.name || '');
   return m ? m[1].toUpperCase() + ' file' : 'File';
@@ -3960,6 +4267,74 @@ function folderPathFrom(byId, id) {
 function folderPath(folders, id) {
   return folderPathFrom(folderIndex(folders), id);
 }
+/* what a folder's row says: how many things are in it (its folders and its files), when anything in it, or in the folders
+   inside it, was last changed (made, when it is empty), and how much that is: Map(id -> { items, changed, size }) */
+function folderStats(folders, benches) {
+  const byId = folderIndex(folders), out = new Map(folders.map(f => [f.id, { items: 0, changed: f.created_at || 0, size: 0, full: false }]));
+  for (const f of folders) if (out.has(f.parent_id)) out.get(f.parent_id).items++;
+  for (const b of benches || []) {
+    if (!out.has(b.folder_id)) continue;
+    out.get(b.folder_id).items++;
+    for (const f of folderPathFrom(byId, b.folder_id)) { const s = out.get(f.id); s.changed = s.full ? Math.max(s.changed, b.updated_at) : b.updated_at; s.full = true; s.size += b.size_bytes; }
+  }
+  return out;
+}
+/* a size and a time of change, as a row says them */
+const sizeWords = n => n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(n < 10240 ? 1 : 0) + ' KB' : n < 1073741824 ? (n / 1048576).toFixed(1) + ' MB' : (n / 1073741824).toFixed(2) + ' GB';
+const changedAgo = t => {
+  const d = new Date(t), s = (Date.now() - t) / 1000;
+  if (s < 60) return 'just now';
+  if (s < 3600) return Math.floor(s / 60) + ' min ago';
+  const hm = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  return new Date().toDateString() === d.toDateString() ? 'today ' + hm : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' }) + ' ' + hm;
+};
+
+/* why nothing can be saved in a workspace, in a few words ('' when it can) */
+function noSaveWhy(w) {
+  if (!['owner', 'admin', 'editor'].includes(w.role || 'owner')) return 'You can look, not save';
+  return w.active === false ? (w.kind === 'personal' ? 'Needs JEKrayPro' : 'No active plan') : '';
+}
+const placeTitle = w => (w.kind === 'personal' ? 'My files' : w.name);
+/* where the window opens: the document's own folder, else the one last used in that app, else the top of the person's own
+   files (of a team's, when only that can be saved to). Each { ws, folder } or nothing */
+function startPlace(places, own, last, saving) {
+  const fits = p => { const w = p && places.find(x => x.id === p.ws); return !!w && !(saving && noSaveWhy(w)); };
+  const at = [own, last].find(fits);
+  if (at) return { ws: at.ws, folder: at.folder || null };
+  const w = places.find(x => x.kind === 'personal' && !(saving && noSaveWhy(x))) || places.find(x => !(saving && noSaveWhy(x))) || places[0];
+  return w ? { ws: w.id, folder: null } : null;
+}
+/* is there a file of this name in the folder already (capitals aside)? */
+const nameTaken = (files, folder, name) => files.some(b => (b.folder_id || null) === (folder || null) && b.name.trim().toLowerCase() === name.trim().toLowerCase());
+/* the window's rows, folders first: a folder's own, or what a search finds in the whole workspace. want(file): is it of the
+   kinds asked for? sort: name, kind, changed or size; flip turns the order round. → { folders, files } */
+function windowRows({ folders, files, folder, q, want, sort = 'name', flip = false }) {
+  const words = (q || '').trim().toLowerCase(), stats = folderStats(folders, files.filter(want));
+  const here = x => (words ? x.name.toLowerCase().includes(words) : true);
+  const by = (a, b, kind, changed, size) => {
+    const n = sort === 'kind' ? nameOrder(kind(a), kind(b)) : sort === 'changed' ? changed(b) - changed(a) : sort === 'size' ? size(b) - size(a) : 0;
+    return (n || nameOrder(a.name, b.name)) * (flip ? -1 : 1);
+  };
+  const ids = new Set(folders.map(f => f.id)), up = f => (ids.has(f.parent_id) ? f.parent_id : null);
+  return {
+    folders: folders.filter(f => (words ? here(f) : up(f) === (folder || null))).map(f => Object.assign({}, f, stats.get(f.id)))
+      .sort((a, b) => by(a, b, () => '', f => f.changed, f => f.size)),
+    files: files.filter(b => want(b) && (words ? here(b) : (b.folder_id || null) === (folder || null))).sort((a, b) => by(a, b, docKind, x => x.updated_at || 0, x => x.size_bytes || 0)),
+  };
+}
+/* ==========================================================================
+   The file system's arithmetic, with no page in it: the folders as a tree, what each holds (its folders inside it
+   counted too), whether a folder may go into another, the benches in the order asked for, and the run of benches a
+   Shift-click picks (what the apps' folder window needs of it too is shared/core/folders.js). home.js
+   draws from these; test/node/files.test.mjs checks them.
+   ========================================================================== */
+
+/* The kinds of file the shared comparison (shared/io/merge.js) knows too little of to be believed, by format or by tool,
+   and what they are called. A JEKcad document and a JEKion bench are lists it never reads (features, tabs; electrodes, ions,
+   detectors), and a Box's own record (its wall, floor and members) is one too: it says there is no difference where there
+   is, and a merge by it leaves work out. Compare says so, and Merge is not offered, until it has a branch for each. */
+const NOT_COMPARED = { jekcad: 'JEKcad documents', jekion: 'JEKion benches', jekbox: 'Boxes' };
+const notCompared = kind => (Object.hasOwn(NOT_COMPARED, String(kind)) ? NOT_COMPARED[kind] : '');
 /* what each folder holds, the folders inside it counted too: Map(id -> { n, apps: { app: n } }); only one app's
    benches when app is given */
 function folderCounts(folders, benches, app) {
@@ -3973,18 +4348,6 @@ function folderCounts(folders, benches, app) {
       const c = out.get(f.id) || { n: 0, apps: {} };
       c.n++; c.apps[tool] = (c.apps[tool] || 0) + 1; out.set(f.id, c);
     }
-  }
-  return out;
-}
-/* what a folder's row says: how many things are in it (its folders and its files), when anything in it, or in the folders
-   inside it, was last changed (made, when it is empty), and how much that is: Map(id -> { items, changed, size }) */
-function folderStats(folders, benches) {
-  const byId = folderIndex(folders), out = new Map(folders.map(f => [f.id, { items: 0, changed: f.created_at || 0, size: 0, full: false }]));
-  for (const f of folders) if (out.has(f.parent_id)) out.get(f.parent_id).items++;
-  for (const b of benches || []) {
-    if (!out.has(b.folder_id)) continue;
-    out.get(b.folder_id).items++;
-    for (const f of folderPathFrom(byId, b.folder_id)) { const s = out.get(f.id); s.changed = s.full ? Math.max(s.changed, b.updated_at) : b.updated_at; s.full = true; s.size += b.size_bytes; }
   }
   return out;
 }
@@ -4005,7 +4368,7 @@ function sortBenches(benches, key, flip, where, when = 'updated_at') {
   const by = {
     name,
     app: (a, b) => appRank(a) - appRank(b) || name(a, b),
-    kind: (a, b) => nameOrder(kindOf(a), kindOf(b)) || name(a, b),
+    kind: (a, b) => nameOrder(docKind(a), docKind(b)) || name(a, b),
     folder: (a, b) => (where ? nameOrder(where(a), where(b)) : 0) || name(a, b),
     changed: (a, b) => b[when] - a[when],
     size: (a, b) => b.size_bytes - a.size_bytes,
@@ -4136,14 +4499,6 @@ function nameInput(value, label, save, cancel) {
   for (const ev of ['click', 'dblclick', 'pointerdown', 'dragstart']) inp.addEventListener(ev, e => e.stopPropagation());
   return inp;
 }
-const kb = n => n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(n < 10240 ? 1 : 0) + ' KB' : n < 1073741824 ? (n / 1048576).toFixed(1) + ' MB' : (n / 1073741824).toFixed(2) + ' GB';
-const whenAgo = t => {
-  const d = new Date(t), s = (Date.now() - t) / 1000;
-  if (s < 60) return 'just now';
-  if (s < 3600) return Math.floor(s / 60) + ' min ago';
-  const hm = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
-  return new Date().toDateString() === d.toDateString() ? 'today ' + hm : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' }) + ' ' + hm;
-};
 const homeIcon = name => iconNode(name);
 const closeHomeMenu = () => closeMenu();
 const openHomeMenu = (btn, items) => openMenu(btn, items);
@@ -4381,7 +4736,7 @@ function keptList(list) {
     h('h3', { id: 'homeKeptTitle' }, 'In this browser only'),
     h('p', { class: 'rt-subsmall' }, 'The last work of each app that is not in the cloud. ' + (!account ? 'It stays when you sign in.' : proWhy() ? 'To keep it elsewhere, open it and save it as a file from the File menu.' : 'To keep it with your files, open it and press Save to cloud in the File menu.')),
     ...list.map(k => h('div', { class: 'rt-hkeptrow', 'data-kept': k.app }, h('span', { class: 'rt-htool ' + k.app }, shortOf(k.app)), h('b', { title: k.name }, k.name),
-      h('small', null, k.at ? 'Kept ' + whenAgo(k.at) : ''), h('button', { type: 'button', class: 'rt-btn', title: 'Open it in ' + inApp(k.app), onclick: () => { track('cloud', 'app.' + k.app); openApp(k.app); } }, 'Open'))));
+      h('small', null, k.at ? 'Kept ' + changedAgo(k.at) : ''), h('button', { type: 'button', class: 'rt-btn', title: 'Open it in ' + inApp(k.app), onclick: () => { track('cloud', 'app.' + k.app); openApp(k.app); } }, 'Open'))));
 }
 /* what each role in a team may do (the API's rules: jek-api/src/benches.js, teams.js) */
 const MAY = { owner: 'Opens and changes everything, moves files out of the team, invites people and sets their roles, and pays for the team.',
@@ -4727,7 +5082,7 @@ async function fillHome({ quiet } = {}) {
   box.removeAttribute('aria-busy');
   if (Array.isArray(data.benches)) binPurges = data.purges === true;
   const byId = new Map(folders.map(f => [f.id, f]));
-  const every = P.view === 'kind' && P.app ? appOf(P.app) : null, everyWord = every ? kindMany(kindOf({ tool: every.id })) : '';
+  const every = P.view === 'kind' && P.app ? appOf(P.app) : null, everyWord = every ? kindMany(docKind({ tool: every.id })) : '';
   if (P.folder && !byId.has(P.folder)) P.folder = null;
   // share links are the person's own, not a workspace's: shown with their personal workspace
   if (P.view === 'links' && wsInfo && wsInfo.kind !== 'personal') { P.view = 'folder'; fillHome(); return; }
@@ -4896,7 +5251,7 @@ async function fillHome({ quiet } = {}) {
       if (cnt && stats) {
         const st = stats.get(c.dataset.folder), what = [...APPS, ...OTHER_KINDS].filter(a => k.apps[a.id]).map(a => countOf(k.apps[a.id], (a.parent || a.id === 'file' ? '' : a.name + ' ') + thingOf(a.id))).join(', ');
         cnt.title = cnt.textContent === 'Empty' ? '' : cnt.textContent + ', with what is in the folders inside it' + (what ? ': ' + what : ''); cnt.textContent = st && st.items ? countOf(st.items, 'item') : 'Empty';
-        const w = c.querySelector('.rt-hc.when'); if (w && st && st.changed) w.textContent = whenAgo(st.changed);
+        const w = c.querySelector('.rt-hc.when'); if (w && st && st.changed) w.textContent = changedAgo(st.changed);
       }
       if (dots) dots.title = [...APPS, ...OTHER_KINDS].filter(a => k.apps[a.id]).map(a => countOf(k.apps[a.id], (a.parent || a.id === 'file' ? '' : a.name + ' ') + thingOf(a.id))).join(', ');
       if (dots) dots.replaceChildren(...[...APPS, ...OTHER_KINDS].filter(a => k.apps[a.id]).map(a => h('i', { class: a.id, title: dots.title })));
@@ -4965,7 +5320,7 @@ async function fillHome({ quiet } = {}) {
     const node = h('div', { class: 'rt-htnode root' }, none ? h('span', { class: 'rt-htwist' }) : twister(placeName(w), isOpen, () => { homeView.roots[w.id] = !isOpen; keepView(); drawRail(); }), rootBtn(w));
     return [node, ...(isOpen ? treeNodes(null, 1, on ? null : { ws: w, kids: folderKids(list || []) }) : [])];
   };
-  const foot = () => [used && (active || used.bytes) ? h('span', null, kb(used.bytes) + ' of ' + kb(used.quota) + ' used') : null,
+  const foot = () => [used && (active || used.bytes) ? h('span', null, sizeWords(used.bytes) + ' of ' + sizeWords(used.quota) + ' used') : null,
     used && (active || used.bytes) ? h('div', { class: 'rt-hmeter', role: 'progressbar', 'aria-label': 'Cloud storage used', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(Math.round(100 * used.bytes / used.quota)) },
       h('span', { style: 'width:' + Math.min(100, Math.max(1, 100 * used.bytes / used.quota)).toFixed(1) + '%' })) : null];
   const everything = () => h('button', { type: 'button', class: 'rt-link', id: 'homeExport', onclick: downloadAll }, 'Download everything (.zip)');
@@ -5101,7 +5456,7 @@ async function fillHome({ quiet } = {}) {
   const strip = (shown, items) => {
     const size = items ? items.benches.reduce((t, b) => t + b.size_bytes, 0) : 0, n = items ? items.benches.length + items.folders.length : 0;
     const waits = kept.filter(k => k.waiting).length;
-    sayStrip(P.view === 'history' ? '' : countOf(shown, 'item') + (n ? ' · ' + n + ' selected' + (items.benches.length ? ', ' + kb(size) : '') : ''), foot().some(Boolean) ? h('span', { id: 'stripStore' }, ...foot().reverse()) : null,
+    sayStrip(P.view === 'history' ? '' : countOf(shown, 'item') + (n ? ' · ' + n + ' selected' + (items.benches.length ? ', ' + sizeWords(size) : '') : ''), foot().some(Boolean) ? h('span', { id: 'stripStore' }, ...foot().reverse()) : null,
       waits ? 'Changes waiting in this browser' : !active ? 'Saving to the cloud needs JEKrayPro' : 'In the cloud, up to date', waits > 0 || !active);
   };
   if (narrow) tools.replaceChildren(...[team ? h('button', { type: 'button', class: 'rt-btn', id: 'homeMembers', title: 'Who is in ' + top + ', and what each may do', onclick: () => showMembers(wsInfo) }, homeIcon('users'), ' Members') : null, sortSel,
@@ -5129,7 +5484,7 @@ async function fillHome({ quiet } = {}) {
     const toHist = (id, name) => () => { Object.assign(P, { view: 'history', history: { id, name }, cmp: null }); fillHome(); document.getElementById('homeMain').scrollTop = 0; };
     const side = h('div', { class: 'rt-hside' },
       b.thumb ? h('img', { src: API_BASE + b.thumb, alt: '' }) : h('span', { class: 'thumb rt-nopic' }, 'Its picture is drawn the next time it is opened and saved'),
-      h('p', null, 'Version ' + b.version + ' · changed ' + whenAgo(b.updated_at) + (b.updated_by && wsInfo && wsInfo.kind !== 'personal' ? ' by ' + b.updated_by.name : '') + ' · ' + kb(b.size_bytes) + (mine ? ' · open on the bench' : '')),
+      h('p', null, 'Version ' + b.version + ' · changed ' + changedAgo(b.updated_at) + (b.updated_by && wsInfo && wsInfo.kind !== 'personal' ? ' by ' + b.updated_by.name : '') + ' · ' + sizeWords(b.size_bytes) + (mine ? ' · open on the bench' : '')),
       team ? h('p', { class: 'rt-hteamline' }, 'Shared with everyone in ' + top + '. ', link('Members', () => showMembers(wsInfo))) : null,
       h('div', { class: 'rt-actions' },
         h('button', { type: 'button', class: 'rt-btn primary', onclick: () => homeOpenBench(b.id, null, b) }, 'Open in ' + inApp(b.tool)),
@@ -5180,8 +5535,8 @@ async function fillHome({ quiet } = {}) {
       if (e.kind === 'v') {
         const v = e.v;
         return h('div', { class: 'rt-hev' + (v.version === b.version ? ' head' : '') + (P.cmp === v.version ? ' cmp' : ''), 'aria-current': P.cmp === v.version ? 'true' : null },
-          h('span', { class: 'when' }, whenAgo(v.created_at)),
-          h('span', { class: 'what' }, 'Version ' + v.version, ' ', h('small', null, [P.cmp === v.version ? 'to compare' : null, v.now ? 'as it is now, not kept as a version yet' : v.version === b.version ? 'current' : null, v.created_by && v.created_by.name, v.label && v.label.replace(/^Forked from /, 'Copied from '), kb(v.size_bytes)].filter(Boolean).join(' · '))),
+          h('span', { class: 'when' }, changedAgo(v.created_at)),
+          h('span', { class: 'what' }, 'Version ' + v.version, ' ', h('small', null, [P.cmp === v.version ? 'to compare' : null, v.now ? 'as it is now, not kept as a version yet' : v.version === b.version ? 'current' : null, v.created_by && v.created_by.name, v.label && v.label.replace(/^Forked from /, 'Copied from '), sizeWords(v.size_bytes)].filter(Boolean).join(' · '))),
           h('span', { class: 'acts' },
             v.now ? link('Open', () => homeOpenBench(b.id, null, b)) : link('Open a copy', () => homeOpenBench(b.id, v.version, b)),
             states.length < 2 ? null : P.cmp === v.version ? link('Cancel compare', () => { P.cmp = null; fillHome(); })
@@ -5195,7 +5550,7 @@ async function fillHome({ quiet } = {}) {
         return h('div', { class: 'rt-hev fork', style: '--lane:' + COLOURS[(e.lane - 1) % COLOURS.length] },
           f.thumb ? h('img', { class: 'thumb', src: API_BASE + f.thumb, alt: '', loading: 'lazy' }) : h('span', { class: 'thumb', 'aria-hidden': 'true' }),
           h('span', { class: 'what' }, homeIcon('fork'), ' ', link(f.name, toHist(f.id, f.name)), ' ',
-            h('small', null, ['copied from version ' + f.version, f.created_by, whenAgo(f.created_at), f.forks ? (f.forks === 1 ? '1 copy of its own' : f.forks + ' copies of its own') : null].filter(Boolean).join(' · '))),
+            h('small', null, ['copied from version ' + f.version, f.created_by, changedAgo(f.created_at), f.forks ? (f.forks === 1 ? '1 copy of its own' : f.forks + ' copies of its own') : null].filter(Boolean).join(' · '))),
           h('span', { class: 'acts' }, link('Open', () => homeOpenBench(f.id, null, { tool: b.tool })), link('History', toHist(f.id, f.name)),
             can ? mergeLink('Bring its changes into this one…', () => homeMerge({ id: b.id, name: b.name }, { id: f.id, name: f.name }, f.version, b.id)) : null));
       }
@@ -5271,8 +5626,8 @@ async function fillHome({ quiet } = {}) {
         h('button', { type: 'button', class: 'rt-hopen', title: 'Open “' + l.name + '” as it was shared', onclick: () => open(l) }, homeIcon('link'), h('span', { class: 'mono' }, '/s/' + l.id)),
         h('div', { class: 'rt-hinfo' },
           h('b', { title: l.name }, l.name),
-          h('small', null, 'Made ' + whenAgo(l.created_at) + ' · ' + kb(l.size_bytes)),
-          h('small', null, l.opens ? 'Opened ' + l.opens + (l.opens === 1 ? ' time' : ' times') + (l.opened_at ? ', last ' + whenAgo(l.opened_at) : '') : 'Not opened yet'),
+          h('small', null, 'Made ' + changedAgo(l.created_at) + ' · ' + sizeWords(l.size_bytes)),
+          h('small', null, l.opens ? 'Opened ' + l.opens + (l.opens === 1 ? ' time' : ' times') + (l.opened_at ? ', last ' + changedAgo(l.opened_at) : '') : 'Not opened yet'),
           h('small', null, copyBtn)),
         more);
     });
@@ -5384,11 +5739,11 @@ async function fillHome({ quiet } = {}) {
     chip(null, 'All', total), ...[...APPS, ...OTHER_KINDS].filter(a => appsHere[a.id] || homeView.only === a.id).map(a => chip(a.id, a.id === 'file' ? 'Files' : a.id === 'jekbox' ? 'Boxes' : shortOf(a.id), appsHere[a.id] || 0))) : null;
   if (narrow && !every && homeView.only) benches = benches.filter(b => (b.tool || 'jekray') === homeView.only);
   // the list of one kind alone, from the small menu of the Kind heading (and View's): said over the list, with Show all
-  const kinds = new Map([...(foldersHere.length ? [['Folder', foldersHere.length]] : []), ...[...new Set(benches.map(kindOf))].sort(nameOrder).map(k => [k, benches.filter(b => kindOf(b) === k).length])]);
+  const kinds = new Map([...(foldersHere.length ? [['Folder', foldersHere.length]] : []), ...[...new Set(benches.map(docKind))].sort(nameOrder).map(k => [k, benches.filter(b => docKind(b) === k).length])]);
   const only = !narrow && !every ? homeView.only || null : null, wholeList = benches.length + foldersHere.length;
   const showOnly = k => () => { homeView.only = k; homeView.onlyAt = placeKey; keepView(); fillHome(); };
   if (!narrow && !every && (kinds.size > 1 || only)) kindItems = () => [['Every kind', '', showOnly(null), null, { checked: !only }], 'sep', ...[...kinds].map(([k, n]) => [k, '', showOnly(k), null, { checked: only === k, key: String(n) }])];
-  if (only) { benches = benches.filter(b => kindOf(b) === only); if (only !== 'Folder') { foldersHere.length = 0; folderCards = []; } }
+  if (only) { benches = benches.filter(b => docKind(b) === only); if (only !== 'Folder') { foldersHere.length = 0; folderCards = []; } }
   // the benches picked: a tick on each, Ctrl-click one more, Shift-click a run; what can be done with them in a bar
   const order = benches.map(b => b.id), benchOf = new Map(benches.map(b => [b.id, b]));
   for (const id of [...picked]) if (!benchOf.has(id)) picked.delete(id);
@@ -5431,24 +5786,24 @@ async function fillHome({ quiet } = {}) {
     if (side.hidden) return;
     const { benches: bs, folders: fs } = pickedNow(), stats = allSeen && allSeen.ws === ws ? folderStats(folders, allSeen.benches) : new Map();
     const held = P.folder && inPlace ? byId.get(P.folder) : null, st = f => stats.get(f.id) || {}, holds = f => (st(f).items ? countOf(st(f).items, 'item') : allSeen ? 'Nothing yet' : '');
-    const whole = f => (st(f).size ? kb(st(f).size) + ', with the folders inside it' : '');
+    const whole = f => (st(f).size ? sizeWords(st(f).size) + ', with the folders inside it' : '');
     let on = '', now;
     if (bs.length + fs.length > 1) {
       const size = bs.reduce((t, b) => t + b.size_bytes, 0) + fs.reduce((t, f) => t + (st(f).size || 0), 0);
       now = [...face(tile('dup', 'file'), bs.length + fs.length + ' selected', [fs.length ? countOf(fs.length, 'folder') : null, bs.length ? countOf(bs.length, 'file') : null].filter(Boolean).join(' and ')),
-        facts([['Size', kb(size)], ['Kinds', [...new Set(bs.map(kindOf))].join(', ')]]),
+        facts([['Size', sizeWords(size)], ['Kinds', [...new Set(bs.map(docKind))].join(', ')]]),
         h('div', { class: 'rt-hsideacts' }, bin && writer ? act('Restore', 'restore', () => restoreItems(bs)) : null, bin && purges ? act('Delete for good', 'trash', () => purgeItems(bs), 'danger') : null,
           !bin && can ? act('Cut', 'cut', () => take(true)) : null, !bin && !noCopy() ? act('Copy', 'dup', () => take(false)) : null, !bin && can ? act('Move to…', 'move', x => moveMany(x, bs, fs)) : null, !bin && bs.length && !fs.length && copyPlaces(ws).length ? act('Copy to…', 'copy', x => copyMany(x, bs)) : null, !bin && writer ? act('Delete', 'trash', () => binItems(bs, fs), 'danger') : null)];
     } else if (fs.length) {
       const f = fs[0];
-      now = [...face(tile('folder', 'file'), f.name, 'Folder'), facts([['In', f.parent_id && byId.get(f.parent_id) ? pathText(f.parent_id) : top], ['Holds', holds(f)], ['Changed', st(f).changed ? whenAgo(st(f).changed) : ''], ['Size', whole(f)]]),
+      now = [...face(tile('folder', 'file'), f.name, 'Folder'), facts([['In', f.parent_id && byId.get(f.parent_id) ? pathText(f.parent_id) : top], ['Holds', holds(f)], ['Changed', st(f).changed ? changedAgo(st(f).changed) : ''], ['Size', whole(f)]]),
         act('Open', null, () => goFolder(f.id), 'primary')];
     } else if (bs.length) now = detailOf.get(bs[0].id)();
     else {
       const n = cardsShown().length;
       now = [...face(tile(P.q ? 'open' : bin ? 'trash' : P.view === 'recent' ? 'recent' : every ? every.icon : held ? 'folder' : team ? 'users' : 'home', every ? every.id : 'file'), P.q ? 'Search: “' + P.q + '”' : bin ? 'Bin' : P.view === 'recent' ? 'Recent' : held ? held.name : every ? everyWord[0].toUpperCase() + everyWord.slice(1) : top,
         P.q ? countOf(n, 'item') + ' found' : bin ? 'Kept for 30 days' : P.view === 'recent' ? 'The last changed, in ' + top : held ? 'Folder' : every ? 'In every folder of ' + top : team ? 'Team' : 'Your own files'),
-      facts([['Holds', P.q ? '' : countOf(n, 'item')], held ? ['In', held.parent_id && byId.get(held.parent_id) ? pathText(held.parent_id) : top] : null, held ? ['Changed', st(held).changed ? whenAgo(st(held).changed) : ''] : null, held ? ['Size', whole(held)] : null]),
+      facts([['Holds', P.q ? '' : countOf(n, 'item')], held ? ['In', held.parent_id && byId.get(held.parent_id) ? pathText(held.parent_id) : top] : null, held ? ['Changed', st(held).changed ? changedAgo(st(held).changed) : ''] : null, held ? ['Size', whole(held)] : null]),
       h('p', { class: 'rt-subsmall' }, 'Select a file to see its picture and what can be done with it here.')];
     }
     side.replaceChildren(...now.filter(Boolean));
@@ -5517,7 +5872,7 @@ async function fillHome({ quiet } = {}) {
     tick.addEventListener('click', e => { e.stopPropagation(); pick(b.id, e); });
     const whereLink = b.folder_id && byId.get(b.folder_id) ? pathLink(b.folder_id) : null;
     const daysLeft = bin ? Math.max(0, Math.ceil(30 - (Date.now() - b.deleted_at) / 864e5)) : 0;
-    const when = (bin ? (tbl || !narrow ? '' : 'Deleted ') + whenAgo(b.deleted_at) + ' · ' + countOf(daysLeft, 'day') + ' left' : (tbl ? '' : 'Changed ') + whenAgo(b.updated_at)) + (team && b.updated_by ? ' by ' + b.updated_by.name : '');
+    const when = (bin ? (tbl || !narrow ? '' : 'Deleted ') + changedAgo(b.deleted_at) + ' · ' + countOf(daysLeft, 'day') + ' left' : (tbl ? '' : 'Changed ') + changedAgo(b.updated_at)) + (team && b.updated_by ? ' by ' + b.updated_by.name : '');
     const fork = b.forked_from ? h('small', { class: 'rt-hfork', title: 'Copied from “' + b.forked_from.name + '”, version ' + b.forked_from.version }, homeIcon('fork'), 'from “' + b.forked_from.name + '”') : null;
     const who = b.editing && account && b.editing.id !== account.user.id ? h('small', { class: 'rt-hwho', title: b.editing.name + ' has this file open to edit' }, avatarNode(b.editing, 'small'), b.editing.name + ' is editing') : null;
     // changes made in this browser that the cloud has not had yet: they go up when the app next has it open
@@ -5525,22 +5880,22 @@ async function fillHome({ quiet } = {}) {
     if (!narrow) detailOf.set(b.id, () => {
       const by = b.updated_by && b.updated_by.name ? (account && b.updated_by.id === account.user.id ? ', by you' : ', by ' + b.updated_by.name) : '', waiting = kept.some(k => k.id === b.id && k.waiting);
       const big = file || !b.thumb ? pic.cloneNode(true) : h('img', { class: 'thumb', src: API_BASE + b.thumb, alt: 'The picture of “' + b.name + '”' });
-      return [...face(big, b.name, kindOf(b)), facts([['Folder', b.folder_id && byId.get(b.folder_id) ? pathText(b.folder_id) : top], ['Changed', whenAgo(b.updated_at) + by], bin ? ['Deleted', whenAgo(b.deleted_at) + ', ' + countOf(daysLeft, 'day') + ' left'] : null, ['Size', kb(b.size_bytes)],
+      return [...face(big, b.name, docKind(b)), facts([['Folder', b.folder_id && byId.get(b.folder_id) ? pathText(b.folder_id) : top], ['Changed', changedAgo(b.updated_at) + by], bin ? ['Deleted', changedAgo(b.deleted_at) + ', ' + countOf(daysLeft, 'day') + ' left'] : null, ['Size', sizeWords(b.size_bytes)],
         ['Kept', bin ? 'In the Bin' : waiting ? 'Changes waiting in this browser' : 'In the cloud' + (b.version ? ', version ' + b.version : ''), bin || waiting ? '' : 'ok']]),
       bin ? (writer ? act('Restore', 'restore', () => restoreItems([b]), 'primary') : null) : file ? act('Download', 'download', () => homeDownload(b), 'primary') : Object.assign(act('Open in ' + inApp(b.tool), null, () => homeOpenBench(b.id, null, b), 'primary'), { id: 'sideOpen' }),
       h('div', { class: 'rt-hsideacts' }, file ? null : act('History', 'history', () => { Object.assign(P, { app: null, view: 'history', history: { id: b.id, name: b.name } }); fillHome(); }), file || bin ? null : act('Download', 'download', () => homeSaveFile(b)),
         bin && purges ? act('Delete for good', 'trash', () => purgeItems([b]), 'danger') : null)];
     });
-    if (!narrow) return deskCard({ key: 'b:' + b.id, name: b.name, more, app: app.id, icon: app.icon || 'bench', kind: kindOf(b), pic, cls: P.flash === b.id ? ' flash' : '', data: { 'data-bench': b.id }, drag,
-      tip: bin ? 'In the Bin: Restore brings it back' : file ? 'A double-click or Enter downloads it' : 'A double-click or Enter opens it in ' + app.name, where: whereLink || top, when, size: kb(b.size_bytes),
+    if (!narrow) return deskCard({ key: 'b:' + b.id, name: b.name, more, app: app.id, icon: app.icon || 'bench', kind: docKind(b), pic, cls: P.flash === b.id ? ' flash' : '', data: { 'data-bench': b.id }, drag,
+      tip: bin ? 'In the Bin: Restore brings it back' : file ? 'A double-click or Enter downloads it' : 'A double-click or Enter opens it in ' + app.name, where: whereLink || top, when, size: sizeWords(b.size_bytes),
       foot: bin ? when : '', extra: [!tbl && showWhere && whereLink ? h('small', { class: 'rt-hwhere' }, 'in ', whereLink) : null, waits, fork, who],
       openIt: () => { if (bin) openHomeMenu(more, items()); else if (file) homeDownload(b); else homeOpenBench(b.id, null, b); }, can: can && !bin, save: saveName, label: 'Name of the ' + thingOf(b.tool),
       items: ren => { renameNow = ren; return items(); }, button: bin && writer ? h('button', { type: 'button', class: 'rt-btn rt-hrestore', onclick: () => restoreItems([b]) }, homeIcon('restore'), ' Restore') : null });
     const card = h('div', { class: 'rt-hcard' + (tbl ? ' rt-hrow' : '') + (P.flash === b.id ? ' flash' : ''), 'data-bench': b.id, draggable: drag ? 'true' : null },
       tick, open,
-      ...(tbl ? [h('div', { class: 'rt-hinfo' }, name, h('small', null, tag(), [showWhere ? whereText(b) || top : null, when, kb(b.size_bytes)].filter(Boolean).join(' · ')), waits, fork, who)]
+      ...(tbl ? [h('div', { class: 'rt-hinfo' }, name, h('small', null, tag(), [showWhere ? whereText(b) || top : null, when, sizeWords(b.size_bytes)].filter(Boolean).join(' · ')), waits, fork, who)]
         : [h('div', { class: 'rt-hinfo' }, name,
-        h('small', null, [when, kb(b.size_bytes)].join(' · ')),
+        h('small', null, [when, sizeWords(b.size_bytes)].join(' · ')),
         showWhere && whereLink ? h('small', { class: 'rt-hwhere' }, 'in ', whereLink) : null, waits, fork, who)]),
       bin && writer ? h('button', { type: 'button', class: 'rt-btn rt-hrestore', onclick: () => restoreItems([b]) }, homeIcon('restore'), ' Restore') : null, more);
     card.renameHere = rename; asked(card);
@@ -5639,7 +5994,7 @@ async function drawStart() {
   if (seq !== homeSeq) return;
   const own = got.find(g => mine && g.w.id === mine.id);
   for (const g of got) { trueTools(g.d.benches || [], () => {}); freshPics(g.d.benches || []); }
-  if (own && !free && own.d.usage) used.textContent = countOf(own.d.benches.length, 'file') + ' \u00b7 ' + kb(own.d.usage.bytes) + ' of ' + kb(own.d.usage.quota) + ' used';
+  if (own && !free && own.d.usage) used.textContent = countOf(own.d.benches.length, 'file') + ' \u00b7 ' + sizeWords(own.d.usage.bytes) + ' of ' + sizeWords(own.d.usage.quota) + ' used';
   if (!got.length) { carry.replaceChildren(h('p', { class: 'rt-hempty' }, 'Your files could not be read just now. '), h('button', { type: 'button', class: 'rt-link', onclick: () => fillHome() }, 'Try again')); return; }
   const last = sortBenches(got.flatMap(g => (g.d.benches || []).filter(b => b.tool !== 'file').map(b => Object.assign({ at: g }, b))), 'changed').slice(0, 4);
   if (!last.length) return;
@@ -5648,7 +6003,7 @@ async function drawStart() {
       const a = appOf(b.tool), f = b.folder_id && b.at.f.find(x => x.id === b.folder_id);
       return h('button', { type: 'button', class: 'rt-hcarrycard', 'data-carry': b.id, title: 'Open it in ' + inApp(b.tool), onclick: () => homeOpenBench(b.id, null, b) },
         b.thumb ? h('img', { class: 'thumb', src: API_BASE + b.thumb, alt: '' }) : h('span', { class: 'thumb rt-happpic ' + a.id }, homeIcon(a.icon || 'bench')),
-        h('b', null, b.name), h('small', null, kindOf(b) + ' \u00b7 ' + whenAgo(b.updated_at)), h('small', null, 'in ' + (f ? f.name : placeName(b.at.w))));
+        h('b', null, b.name), h('small', null, docKind(b) + ' \u00b7 ' + changedAgo(b.updated_at)), h('small', null, 'in ' + (f ? f.name : placeName(b.at.w))));
     })));
 }
 /* the page left to sign in or to pay comes back to the place it was at (the way back has no hash of its own) */

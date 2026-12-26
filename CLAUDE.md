@@ -116,7 +116,7 @@ through `core/hooks.js`.
 - **Files in the cloud folders** (an .stl, .step, .zmx/.zar, .dxf or picture an app reads in, kept beside the projects: a
   `benches` row with tool `file`, bytes in R2, the latest upload only; API `jek-api/src/files.js`, migration 0023, which
   also made each old My parts row a project in a "My parts" folder — My parts itself is gone): used by JEKray, JEKcad and JEKsuite,
-  `../../shared/io/my-files.js` (`pickCloudFile`, the one dialog, opening on the project's folder, with From this computer and Keep it
+  `../../shared/io/my-files.js` (`pickCloudFile`, in the folder window, opening on the project's folder, with From this computer and Keep it
   in this folder too; `chooseFile` for apps that offer one button; `readCloudFile`, `newerCloudFile`). What took a file
   in keeps its own copy and `src { id, v, name }`, and offers a newer upload, never forced: JEKray's STL/STEP objects
   (`io/cloud-files.js`, `parts/stl.js` `src`), the .zmx dialog and stock lenses; JEKcad's Import feature, DXF and
@@ -325,6 +325,8 @@ new sections with `propTable`. When adding to a panel:
   `node build.mjs` in all five folders and commit the five built pages; CI's `build.mjs --check` fails for each app left out.
 - Saving to the cloud is one module, `jek/tools/shared/io/cloud-save.js` (`cloudSaver`), with `shared/core/bench-place.js` (which
   bench is on the page), `shared/io/earlier.js` (the autosave, a copy of its own for each cloud bench with changes not sent, `<store>:unsent:<id>`, and Earlier versions), `shared/io/saved-line.js` (the bar's line beside the name; its words, and the File menu's and the dot's, are `savedWords` in `cloud-save.js`) and `shared/io/share-links.js` (the Share window's links).
+- The window for saving to and opening from the cloud is one, `jek/tools/shared/ui/folder-window.js` (`folderWindow`; its arithmetic `shared/core/folders.js`): every app's first Save to cloud,
+  Make a copy, `pickCloudFile` and File › Open from Files… (`openFromFiles`). Its browser checks, run by each app's suite, are `shared/test/folder-window.mjs`.
 - Site search: the box in the nav bar (`_includes/site-nav.html`, `.nav-search`) sends `?q=` to `jek/search-results.html`, which reads
   only the pages listed in its `PAGES`: add a new page there.
 - Thorlabs/vendor files are not committed; reproduce them in tests with synthetic text.

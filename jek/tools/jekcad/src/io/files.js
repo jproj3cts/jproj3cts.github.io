@@ -131,11 +131,9 @@ export async function saveFile() {
   if (!savesToCloud() && !(cloud && cloud.dirty)) { app.unsaved = false; emit('saved'); }
   track('save', 'cad-file');
 }
-/* saved before something goes (ui/app.js askFirst): in the cloud, once its dialog there is done with, or as a file. Is it kept */
+/* saved before something goes (ui/app.js askFirst): in the cloud, its window there done with, or as a file. Is it kept */
 async function keepFirst() {
   await saveBench();
-  const dlg = document.getElementById('cloudNewDialog');
-  if (dlg && dlg.open) await new Promise(r => dlg.addEventListener('close', () => setTimeout(r), { once: true }));
   if (app.unsaved) toast('It was not saved, so nothing has been changed', true);
   return !app.unsaved;
 }

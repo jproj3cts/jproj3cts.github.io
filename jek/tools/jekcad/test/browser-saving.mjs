@@ -140,8 +140,8 @@ export async function checkSaving(b, base, ok, shot) {
     await J(() => window.JEKcad.editFeature(1)); await P.settle(); await elsewhere(block(20, 10, 10)); await P.wait(1800); r.push(await P.open()); await J(() => window.JEKcad.closeDialog()); await q.waitForFunction(() => window.JEKcad.app.result.parts.length && Math.round(window.JEKcad.app.result.parts[0].volume) === 2000, null, { timeout: 8000 }).catch(() => {}); r.push(await sizes());
     ok('Closed, the newer one comes; an open panel holds it off too (CB-120)', r.join('|') === '1000|Extrude 1,10|2000', JSON.stringify(r));
     // a fork, named in the page's own dialog
-    await q.click('#btnFile'); await q.click('#btnCloudFork'); await P.wait(200); r = [await J(() => [!!document.getElementById('cloudForkDialog')?.open, document.getElementById('fileMenu').hidden])]; await shot(q, 'saving-fork');
-    await q.keyboard.press('Escape'); await P.wait(150); r.push(C.benches.size); await q.click('#btnFile'); await q.click('#btnCloudFork'); await q.fill('#cloudForkName', 'Plate C'); await q.keyboard.press('Enter'); await P.settle(); r.push(C.benches.size, await q.inputValue('#docName'));
+    await q.click('#btnFile'); await q.click('#btnCloudFork'); await P.wait(200); r = [await J(() => [!!document.getElementById('folderWindow')?.open, document.getElementById('fileMenu').hidden])]; await shot(q, 'saving-fork');
+    await q.keyboard.press('Escape'); await P.wait(150); r.push(C.benches.size); await q.click('#btnFile'); await q.click('#btnCloudFork'); await q.fill('#fwName', 'Plate C'); await q.keyboard.press('Enter'); await P.settle(); r.push(C.benches.size, await q.inputValue('#docName'));
     ok('A fork is named in the page’s own dialog, the menu closed; Escape makes none (CB-126)', r[0].join() === 'true,true' && r[1] === 1 && r[2] === 2 && r[3] === 'Plate C', JSON.stringify(r));
     // an old version: the way to the newest stays until it is wanted
     await at(plate.id + '@1'); r = [await P.said(), await P.dot()]; await P.wait(12600); r.push(await P.said());

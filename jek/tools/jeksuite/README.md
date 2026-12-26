@@ -9,7 +9,7 @@ billing and teams. Served as `jek/tools/jeksuite.html`, built from the sources h
   whether they are current. The modules in `order.json` are joined into one scope, with the lint in `../shared/`: unique
   top-level names, imports from where a name is declared, nothing run at load but `ui/boot.js`.
 - All five apps use `../shared/core/src-tag.js` to read the source of a visit.
-- JEKsuite uses `core/exp-list.js`, `ui/exp-window.js`, `io/merge.js` and `io/my-files.js` under `../shared/`.
+- JEKsuite uses `core/folders.js` (the folders' arithmetic, shared with the apps' folder window, `ui/folder-window.js`), `core/exp-list.js`, `ui/exp-window.js`, `io/merge.js` and `io/my-files.js` under `../shared/`.
   The runtime, callbacks, DOM helper and reporting live under `../shared/`. The hub counts its opening
   as `open` `space` and supplies no editor button list. It uses `../shared/io/account.js`, the account all the apps share (sign-in, plans, billing, the account dialog, teams, a
   university's licence, deleting the account), whose hooks are installed in `src/ui/boot.js`: the hub's name and

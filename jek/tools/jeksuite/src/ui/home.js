@@ -6,7 +6,8 @@ import { expWindow } from '../../../shared/ui/exp-window.js';
 import { APPS, OTHER_KINDS, appOf, appsShown, shortOf, thingOf, closeMenu, helpLine, iconNode, menuIcons, menuOpenFor, openApp, openMenu, setSpaceTheme, spaceTheme, toast } from './dom.js';
 import { h } from '../../../shared/ui/dom.js';
 import { wireSwitcher } from '../../../shared/ui/switcher.js';
-import { SORTS, countOf, doneSay, folderCounts, folderFits, folderKids, folderPath, folderStats, folderTree, kindMany, kindOf, manyOf, nameOrder, notCompared, runOf, sortBenches } from '../core/files.js';
+import { SORTS, countOf, doneSay, folderCounts, folderFits, folderTree, kindMany, manyOf, notCompared, runOf, sortBenches } from '../core/files.js';
+import { changedAgo, docKind, folderKids, folderPath, folderStats, nameOrder, sizeWords } from '../../../shared/core/folders.js';
 import { KEPT_KEYS, keptHere } from '../core/kept.js';
 import { API_BASE, account, accountKnown, accountMenuRows, api, avatarNode, fillAccount, setAccount, showSubscribe, showTeam } from '../../../shared/io/account.js';
 import { FILE_KINDS, MAX_CLOUD_FILE, acceptOf, fileKind, readCloudFile, replaceFile, uploadFile } from '../../../shared/io/my-files.js';
@@ -70,14 +71,6 @@ function nameInput(value, label, save, cancel) {
   for (const ev of ['click', 'dblclick', 'pointerdown', 'dragstart']) inp.addEventListener(ev, e => e.stopPropagation());
   return inp;
 }
-export const kb = n => n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(n < 10240 ? 1 : 0) + ' KB' : n < 1073741824 ? (n / 1048576).toFixed(1) + ' MB' : (n / 1073741824).toFixed(2) + ' GB';
-const whenAgo = t => {
-  const d = new Date(t), s = (Date.now() - t) / 1000;
-  if (s < 60) return 'just now';
-  if (s < 3600) return Math.floor(s / 60) + ' min ago';
-  const hm = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
-  return new Date().toDateString() === d.toDateString() ? 'today ' + hm : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' }) + ' ' + hm;
-};
 const homeIcon = name => iconNode(name);
 const closeHomeMenu = () => closeMenu();
 const openHomeMenu = (btn, items) => openMenu(btn, items);
@@ -315,7 +308,7 @@ function keptList(list) {
     h('h3', { id: 'homeKeptTitle' }, 'In this browser only'),
     h('p', { class: 'rt-subsmall' }, 'The last work of each app that is not in the cloud. ' + (!account ? 'It stays when you sign in.' : proWhy() ? 'To keep it elsewhere, open it and save it as a file from the File menu.' : 'To keep it with your files, open it and press Save to cloud in the File menu.')),
     ...list.map(k => h('div', { class: 'rt-hkeptrow', 'data-kept': k.app }, h('span', { class: 'rt-htool ' + k.app }, shortOf(k.app)), h('b', { title: k.name }, k.name),
-      h('small', null, k.at ? 'Kept ' + whenAgo(k.at) : ''), h('button', { type: 'button', class: 'rt-btn', title: 'Open it in ' + inApp(k.app), onclick: () => { track('cloud', 'app.' + k.app); openApp(k.app); } }, 'Open'))));
+      h('small', null, k.at ? 'Kept ' + changedAgo(k.at) : ''), h('button', { type: 'button', class: 'rt-btn', title: 'Open it in ' + inApp(k.app), onclick: () => { track('cloud', 'app.' + k.app); openApp(k.app); } }, 'Open'))));
 }
 /* what each role in a team may do (the API's rules: jek-api/src/benches.js, teams.js) */
 const MAY = { owner: 'Opens and changes everything, moves files out of the team, invites people and sets their roles, and pays for the team.',
@@ -661,7 +654,7 @@ export async function fillHome({ quiet } = {}) {
   box.removeAttribute('aria-busy');
   if (Array.isArray(data.benches)) binPurges = data.purges === true;
   const byId = new Map(folders.map(f => [f.id, f]));
-  const every = P.view === 'kind' && P.app ? appOf(P.app) : null, everyWord = every ? kindMany(kindOf({ tool: every.id })) : '';
+  const every = P.view === 'kind' && P.app ? appOf(P.app) : null, everyWord = every ? kindMany(docKind({ tool: every.id })) : '';
   if (P.folder && !byId.has(P.folder)) P.folder = null;
   // share links are the person's own, not a workspace's: shown with their personal workspace
   if (P.view === 'links' && wsInfo && wsInfo.kind !== 'personal') { P.view = 'folder'; fillHome(); return; }
@@ -830,7 +823,7 @@ export async function fillHome({ quiet } = {}) {
       if (cnt && stats) {
         const st = stats.get(c.dataset.folder), what = [...APPS, ...OTHER_KINDS].filter(a => k.apps[a.id]).map(a => countOf(k.apps[a.id], (a.parent || a.id === 'file' ? '' : a.name + ' ') + thingOf(a.id))).join(', ');
         cnt.title = cnt.textContent === 'Empty' ? '' : cnt.textContent + ', with what is in the folders inside it' + (what ? ': ' + what : ''); cnt.textContent = st && st.items ? countOf(st.items, 'item') : 'Empty';
-        const w = c.querySelector('.rt-hc.when'); if (w && st && st.changed) w.textContent = whenAgo(st.changed);
+        const w = c.querySelector('.rt-hc.when'); if (w && st && st.changed) w.textContent = changedAgo(st.changed);
       }
       if (dots) dots.title = [...APPS, ...OTHER_KINDS].filter(a => k.apps[a.id]).map(a => countOf(k.apps[a.id], (a.parent || a.id === 'file' ? '' : a.name + ' ') + thingOf(a.id))).join(', ');
       if (dots) dots.replaceChildren(...[...APPS, ...OTHER_KINDS].filter(a => k.apps[a.id]).map(a => h('i', { class: a.id, title: dots.title })));
@@ -899,7 +892,7 @@ export async function fillHome({ quiet } = {}) {
     const node = h('div', { class: 'rt-htnode root' }, none ? h('span', { class: 'rt-htwist' }) : twister(placeName(w), isOpen, () => { homeView.roots[w.id] = !isOpen; keepView(); drawRail(); }), rootBtn(w));
     return [node, ...(isOpen ? treeNodes(null, 1, on ? null : { ws: w, kids: folderKids(list || []) }) : [])];
   };
-  const foot = () => [used && (active || used.bytes) ? h('span', null, kb(used.bytes) + ' of ' + kb(used.quota) + ' used') : null,
+  const foot = () => [used && (active || used.bytes) ? h('span', null, sizeWords(used.bytes) + ' of ' + sizeWords(used.quota) + ' used') : null,
     used && (active || used.bytes) ? h('div', { class: 'rt-hmeter', role: 'progressbar', 'aria-label': 'Cloud storage used', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(Math.round(100 * used.bytes / used.quota)) },
       h('span', { style: 'width:' + Math.min(100, Math.max(1, 100 * used.bytes / used.quota)).toFixed(1) + '%' })) : null];
   const everything = () => h('button', { type: 'button', class: 'rt-link', id: 'homeExport', onclick: downloadAll }, 'Download everything (.zip)');
@@ -1035,7 +1028,7 @@ export async function fillHome({ quiet } = {}) {
   const strip = (shown, items) => {
     const size = items ? items.benches.reduce((t, b) => t + b.size_bytes, 0) : 0, n = items ? items.benches.length + items.folders.length : 0;
     const waits = kept.filter(k => k.waiting).length;
-    sayStrip(P.view === 'history' ? '' : countOf(shown, 'item') + (n ? ' · ' + n + ' selected' + (items.benches.length ? ', ' + kb(size) : '') : ''), foot().some(Boolean) ? h('span', { id: 'stripStore' }, ...foot().reverse()) : null,
+    sayStrip(P.view === 'history' ? '' : countOf(shown, 'item') + (n ? ' · ' + n + ' selected' + (items.benches.length ? ', ' + sizeWords(size) : '') : ''), foot().some(Boolean) ? h('span', { id: 'stripStore' }, ...foot().reverse()) : null,
       waits ? 'Changes waiting in this browser' : !active ? 'Saving to the cloud needs JEKrayPro' : 'In the cloud, up to date', waits > 0 || !active);
   };
   if (narrow) tools.replaceChildren(...[team ? h('button', { type: 'button', class: 'rt-btn', id: 'homeMembers', title: 'Who is in ' + top + ', and what each may do', onclick: () => showMembers(wsInfo) }, homeIcon('users'), ' Members') : null, sortSel,
@@ -1063,7 +1056,7 @@ export async function fillHome({ quiet } = {}) {
     const toHist = (id, name) => () => { Object.assign(P, { view: 'history', history: { id, name }, cmp: null }); fillHome(); document.getElementById('homeMain').scrollTop = 0; };
     const side = h('div', { class: 'rt-hside' },
       b.thumb ? h('img', { src: API_BASE + b.thumb, alt: '' }) : h('span', { class: 'thumb rt-nopic' }, 'Its picture is drawn the next time it is opened and saved'),
-      h('p', null, 'Version ' + b.version + ' · changed ' + whenAgo(b.updated_at) + (b.updated_by && wsInfo && wsInfo.kind !== 'personal' ? ' by ' + b.updated_by.name : '') + ' · ' + kb(b.size_bytes) + (mine ? ' · open on the bench' : '')),
+      h('p', null, 'Version ' + b.version + ' · changed ' + changedAgo(b.updated_at) + (b.updated_by && wsInfo && wsInfo.kind !== 'personal' ? ' by ' + b.updated_by.name : '') + ' · ' + sizeWords(b.size_bytes) + (mine ? ' · open on the bench' : '')),
       team ? h('p', { class: 'rt-hteamline' }, 'Shared with everyone in ' + top + '. ', link('Members', () => showMembers(wsInfo))) : null,
       h('div', { class: 'rt-actions' },
         h('button', { type: 'button', class: 'rt-btn primary', onclick: () => homeOpenBench(b.id, null, b) }, 'Open in ' + inApp(b.tool)),
@@ -1114,8 +1107,8 @@ export async function fillHome({ quiet } = {}) {
       if (e.kind === 'v') {
         const v = e.v;
         return h('div', { class: 'rt-hev' + (v.version === b.version ? ' head' : '') + (P.cmp === v.version ? ' cmp' : ''), 'aria-current': P.cmp === v.version ? 'true' : null },
-          h('span', { class: 'when' }, whenAgo(v.created_at)),
-          h('span', { class: 'what' }, 'Version ' + v.version, ' ', h('small', null, [P.cmp === v.version ? 'to compare' : null, v.now ? 'as it is now, not kept as a version yet' : v.version === b.version ? 'current' : null, v.created_by && v.created_by.name, v.label && v.label.replace(/^Forked from /, 'Copied from '), kb(v.size_bytes)].filter(Boolean).join(' · '))),
+          h('span', { class: 'when' }, changedAgo(v.created_at)),
+          h('span', { class: 'what' }, 'Version ' + v.version, ' ', h('small', null, [P.cmp === v.version ? 'to compare' : null, v.now ? 'as it is now, not kept as a version yet' : v.version === b.version ? 'current' : null, v.created_by && v.created_by.name, v.label && v.label.replace(/^Forked from /, 'Copied from '), sizeWords(v.size_bytes)].filter(Boolean).join(' · '))),
           h('span', { class: 'acts' },
             v.now ? link('Open', () => homeOpenBench(b.id, null, b)) : link('Open a copy', () => homeOpenBench(b.id, v.version, b)),
             states.length < 2 ? null : P.cmp === v.version ? link('Cancel compare', () => { P.cmp = null; fillHome(); })
@@ -1129,7 +1122,7 @@ export async function fillHome({ quiet } = {}) {
         return h('div', { class: 'rt-hev fork', style: '--lane:' + COLOURS[(e.lane - 1) % COLOURS.length] },
           f.thumb ? h('img', { class: 'thumb', src: API_BASE + f.thumb, alt: '', loading: 'lazy' }) : h('span', { class: 'thumb', 'aria-hidden': 'true' }),
           h('span', { class: 'what' }, homeIcon('fork'), ' ', link(f.name, toHist(f.id, f.name)), ' ',
-            h('small', null, ['copied from version ' + f.version, f.created_by, whenAgo(f.created_at), f.forks ? (f.forks === 1 ? '1 copy of its own' : f.forks + ' copies of its own') : null].filter(Boolean).join(' · '))),
+            h('small', null, ['copied from version ' + f.version, f.created_by, changedAgo(f.created_at), f.forks ? (f.forks === 1 ? '1 copy of its own' : f.forks + ' copies of its own') : null].filter(Boolean).join(' · '))),
           h('span', { class: 'acts' }, link('Open', () => homeOpenBench(f.id, null, { tool: b.tool })), link('History', toHist(f.id, f.name)),
             can ? mergeLink('Bring its changes into this one…', () => homeMerge({ id: b.id, name: b.name }, { id: f.id, name: f.name }, f.version, b.id)) : null));
       }
@@ -1205,8 +1198,8 @@ export async function fillHome({ quiet } = {}) {
         h('button', { type: 'button', class: 'rt-hopen', title: 'Open “' + l.name + '” as it was shared', onclick: () => open(l) }, homeIcon('link'), h('span', { class: 'mono' }, '/s/' + l.id)),
         h('div', { class: 'rt-hinfo' },
           h('b', { title: l.name }, l.name),
-          h('small', null, 'Made ' + whenAgo(l.created_at) + ' · ' + kb(l.size_bytes)),
-          h('small', null, l.opens ? 'Opened ' + l.opens + (l.opens === 1 ? ' time' : ' times') + (l.opened_at ? ', last ' + whenAgo(l.opened_at) : '') : 'Not opened yet'),
+          h('small', null, 'Made ' + changedAgo(l.created_at) + ' · ' + sizeWords(l.size_bytes)),
+          h('small', null, l.opens ? 'Opened ' + l.opens + (l.opens === 1 ? ' time' : ' times') + (l.opened_at ? ', last ' + changedAgo(l.opened_at) : '') : 'Not opened yet'),
           h('small', null, copyBtn)),
         more);
     });
@@ -1318,11 +1311,11 @@ export async function fillHome({ quiet } = {}) {
     chip(null, 'All', total), ...[...APPS, ...OTHER_KINDS].filter(a => appsHere[a.id] || homeView.only === a.id).map(a => chip(a.id, a.id === 'file' ? 'Files' : a.id === 'jekbox' ? 'Boxes' : shortOf(a.id), appsHere[a.id] || 0))) : null;
   if (narrow && !every && homeView.only) benches = benches.filter(b => (b.tool || 'jekray') === homeView.only);
   // the list of one kind alone, from the small menu of the Kind heading (and View's): said over the list, with Show all
-  const kinds = new Map([...(foldersHere.length ? [['Folder', foldersHere.length]] : []), ...[...new Set(benches.map(kindOf))].sort(nameOrder).map(k => [k, benches.filter(b => kindOf(b) === k).length])]);
+  const kinds = new Map([...(foldersHere.length ? [['Folder', foldersHere.length]] : []), ...[...new Set(benches.map(docKind))].sort(nameOrder).map(k => [k, benches.filter(b => docKind(b) === k).length])]);
   const only = !narrow && !every ? homeView.only || null : null, wholeList = benches.length + foldersHere.length;
   const showOnly = k => () => { homeView.only = k; homeView.onlyAt = placeKey; keepView(); fillHome(); };
   if (!narrow && !every && (kinds.size > 1 || only)) kindItems = () => [['Every kind', '', showOnly(null), null, { checked: !only }], 'sep', ...[...kinds].map(([k, n]) => [k, '', showOnly(k), null, { checked: only === k, key: String(n) }])];
-  if (only) { benches = benches.filter(b => kindOf(b) === only); if (only !== 'Folder') { foldersHere.length = 0; folderCards = []; } }
+  if (only) { benches = benches.filter(b => docKind(b) === only); if (only !== 'Folder') { foldersHere.length = 0; folderCards = []; } }
   // the benches picked: a tick on each, Ctrl-click one more, Shift-click a run; what can be done with them in a bar
   const order = benches.map(b => b.id), benchOf = new Map(benches.map(b => [b.id, b]));
   for (const id of [...picked]) if (!benchOf.has(id)) picked.delete(id);
@@ -1365,24 +1358,24 @@ export async function fillHome({ quiet } = {}) {
     if (side.hidden) return;
     const { benches: bs, folders: fs } = pickedNow(), stats = allSeen && allSeen.ws === ws ? folderStats(folders, allSeen.benches) : new Map();
     const held = P.folder && inPlace ? byId.get(P.folder) : null, st = f => stats.get(f.id) || {}, holds = f => (st(f).items ? countOf(st(f).items, 'item') : allSeen ? 'Nothing yet' : '');
-    const whole = f => (st(f).size ? kb(st(f).size) + ', with the folders inside it' : '');
+    const whole = f => (st(f).size ? sizeWords(st(f).size) + ', with the folders inside it' : '');
     let on = '', now;
     if (bs.length + fs.length > 1) {
       const size = bs.reduce((t, b) => t + b.size_bytes, 0) + fs.reduce((t, f) => t + (st(f).size || 0), 0);
       now = [...face(tile('dup', 'file'), bs.length + fs.length + ' selected', [fs.length ? countOf(fs.length, 'folder') : null, bs.length ? countOf(bs.length, 'file') : null].filter(Boolean).join(' and ')),
-        facts([['Size', kb(size)], ['Kinds', [...new Set(bs.map(kindOf))].join(', ')]]),
+        facts([['Size', sizeWords(size)], ['Kinds', [...new Set(bs.map(docKind))].join(', ')]]),
         h('div', { class: 'rt-hsideacts' }, bin && writer ? act('Restore', 'restore', () => restoreItems(bs)) : null, bin && purges ? act('Delete for good', 'trash', () => purgeItems(bs), 'danger') : null,
           !bin && can ? act('Cut', 'cut', () => take(true)) : null, !bin && !noCopy() ? act('Copy', 'dup', () => take(false)) : null, !bin && can ? act('Move to…', 'move', x => moveMany(x, bs, fs)) : null, !bin && bs.length && !fs.length && copyPlaces(ws).length ? act('Copy to…', 'copy', x => copyMany(x, bs)) : null, !bin && writer ? act('Delete', 'trash', () => binItems(bs, fs), 'danger') : null)];
     } else if (fs.length) {
       const f = fs[0];
-      now = [...face(tile('folder', 'file'), f.name, 'Folder'), facts([['In', f.parent_id && byId.get(f.parent_id) ? pathText(f.parent_id) : top], ['Holds', holds(f)], ['Changed', st(f).changed ? whenAgo(st(f).changed) : ''], ['Size', whole(f)]]),
+      now = [...face(tile('folder', 'file'), f.name, 'Folder'), facts([['In', f.parent_id && byId.get(f.parent_id) ? pathText(f.parent_id) : top], ['Holds', holds(f)], ['Changed', st(f).changed ? changedAgo(st(f).changed) : ''], ['Size', whole(f)]]),
         act('Open', null, () => goFolder(f.id), 'primary')];
     } else if (bs.length) now = detailOf.get(bs[0].id)();
     else {
       const n = cardsShown().length;
       now = [...face(tile(P.q ? 'open' : bin ? 'trash' : P.view === 'recent' ? 'recent' : every ? every.icon : held ? 'folder' : team ? 'users' : 'home', every ? every.id : 'file'), P.q ? 'Search: “' + P.q + '”' : bin ? 'Bin' : P.view === 'recent' ? 'Recent' : held ? held.name : every ? everyWord[0].toUpperCase() + everyWord.slice(1) : top,
         P.q ? countOf(n, 'item') + ' found' : bin ? 'Kept for 30 days' : P.view === 'recent' ? 'The last changed, in ' + top : held ? 'Folder' : every ? 'In every folder of ' + top : team ? 'Team' : 'Your own files'),
-      facts([['Holds', P.q ? '' : countOf(n, 'item')], held ? ['In', held.parent_id && byId.get(held.parent_id) ? pathText(held.parent_id) : top] : null, held ? ['Changed', st(held).changed ? whenAgo(st(held).changed) : ''] : null, held ? ['Size', whole(held)] : null]),
+      facts([['Holds', P.q ? '' : countOf(n, 'item')], held ? ['In', held.parent_id && byId.get(held.parent_id) ? pathText(held.parent_id) : top] : null, held ? ['Changed', st(held).changed ? changedAgo(st(held).changed) : ''] : null, held ? ['Size', whole(held)] : null]),
       h('p', { class: 'rt-subsmall' }, 'Select a file to see its picture and what can be done with it here.')];
     }
     side.replaceChildren(...now.filter(Boolean));
@@ -1451,7 +1444,7 @@ export async function fillHome({ quiet } = {}) {
     tick.addEventListener('click', e => { e.stopPropagation(); pick(b.id, e); });
     const whereLink = b.folder_id && byId.get(b.folder_id) ? pathLink(b.folder_id) : null;
     const daysLeft = bin ? Math.max(0, Math.ceil(30 - (Date.now() - b.deleted_at) / 864e5)) : 0;
-    const when = (bin ? (tbl || !narrow ? '' : 'Deleted ') + whenAgo(b.deleted_at) + ' · ' + countOf(daysLeft, 'day') + ' left' : (tbl ? '' : 'Changed ') + whenAgo(b.updated_at)) + (team && b.updated_by ? ' by ' + b.updated_by.name : '');
+    const when = (bin ? (tbl || !narrow ? '' : 'Deleted ') + changedAgo(b.deleted_at) + ' · ' + countOf(daysLeft, 'day') + ' left' : (tbl ? '' : 'Changed ') + changedAgo(b.updated_at)) + (team && b.updated_by ? ' by ' + b.updated_by.name : '');
     const fork = b.forked_from ? h('small', { class: 'rt-hfork', title: 'Copied from “' + b.forked_from.name + '”, version ' + b.forked_from.version }, homeIcon('fork'), 'from “' + b.forked_from.name + '”') : null;
     const who = b.editing && account && b.editing.id !== account.user.id ? h('small', { class: 'rt-hwho', title: b.editing.name + ' has this file open to edit' }, avatarNode(b.editing, 'small'), b.editing.name + ' is editing') : null;
     // changes made in this browser that the cloud has not had yet: they go up when the app next has it open
@@ -1459,22 +1452,22 @@ export async function fillHome({ quiet } = {}) {
     if (!narrow) detailOf.set(b.id, () => {
       const by = b.updated_by && b.updated_by.name ? (account && b.updated_by.id === account.user.id ? ', by you' : ', by ' + b.updated_by.name) : '', waiting = kept.some(k => k.id === b.id && k.waiting);
       const big = file || !b.thumb ? pic.cloneNode(true) : h('img', { class: 'thumb', src: API_BASE + b.thumb, alt: 'The picture of “' + b.name + '”' });
-      return [...face(big, b.name, kindOf(b)), facts([['Folder', b.folder_id && byId.get(b.folder_id) ? pathText(b.folder_id) : top], ['Changed', whenAgo(b.updated_at) + by], bin ? ['Deleted', whenAgo(b.deleted_at) + ', ' + countOf(daysLeft, 'day') + ' left'] : null, ['Size', kb(b.size_bytes)],
+      return [...face(big, b.name, docKind(b)), facts([['Folder', b.folder_id && byId.get(b.folder_id) ? pathText(b.folder_id) : top], ['Changed', changedAgo(b.updated_at) + by], bin ? ['Deleted', changedAgo(b.deleted_at) + ', ' + countOf(daysLeft, 'day') + ' left'] : null, ['Size', sizeWords(b.size_bytes)],
         ['Kept', bin ? 'In the Bin' : waiting ? 'Changes waiting in this browser' : 'In the cloud' + (b.version ? ', version ' + b.version : ''), bin || waiting ? '' : 'ok']]),
       bin ? (writer ? act('Restore', 'restore', () => restoreItems([b]), 'primary') : null) : file ? act('Download', 'download', () => homeDownload(b), 'primary') : Object.assign(act('Open in ' + inApp(b.tool), null, () => homeOpenBench(b.id, null, b), 'primary'), { id: 'sideOpen' }),
       h('div', { class: 'rt-hsideacts' }, file ? null : act('History', 'history', () => { Object.assign(P, { app: null, view: 'history', history: { id: b.id, name: b.name } }); fillHome(); }), file || bin ? null : act('Download', 'download', () => homeSaveFile(b)),
         bin && purges ? act('Delete for good', 'trash', () => purgeItems([b]), 'danger') : null)];
     });
-    if (!narrow) return deskCard({ key: 'b:' + b.id, name: b.name, more, app: app.id, icon: app.icon || 'bench', kind: kindOf(b), pic, cls: P.flash === b.id ? ' flash' : '', data: { 'data-bench': b.id }, drag,
-      tip: bin ? 'In the Bin: Restore brings it back' : file ? 'A double-click or Enter downloads it' : 'A double-click or Enter opens it in ' + app.name, where: whereLink || top, when, size: kb(b.size_bytes),
+    if (!narrow) return deskCard({ key: 'b:' + b.id, name: b.name, more, app: app.id, icon: app.icon || 'bench', kind: docKind(b), pic, cls: P.flash === b.id ? ' flash' : '', data: { 'data-bench': b.id }, drag,
+      tip: bin ? 'In the Bin: Restore brings it back' : file ? 'A double-click or Enter downloads it' : 'A double-click or Enter opens it in ' + app.name, where: whereLink || top, when, size: sizeWords(b.size_bytes),
       foot: bin ? when : '', extra: [!tbl && showWhere && whereLink ? h('small', { class: 'rt-hwhere' }, 'in ', whereLink) : null, waits, fork, who],
       openIt: () => { if (bin) openHomeMenu(more, items()); else if (file) homeDownload(b); else homeOpenBench(b.id, null, b); }, can: can && !bin, save: saveName, label: 'Name of the ' + thingOf(b.tool),
       items: ren => { renameNow = ren; return items(); }, button: bin && writer ? h('button', { type: 'button', class: 'rt-btn rt-hrestore', onclick: () => restoreItems([b]) }, homeIcon('restore'), ' Restore') : null });
     const card = h('div', { class: 'rt-hcard' + (tbl ? ' rt-hrow' : '') + (P.flash === b.id ? ' flash' : ''), 'data-bench': b.id, draggable: drag ? 'true' : null },
       tick, open,
-      ...(tbl ? [h('div', { class: 'rt-hinfo' }, name, h('small', null, tag(), [showWhere ? whereText(b) || top : null, when, kb(b.size_bytes)].filter(Boolean).join(' · ')), waits, fork, who)]
+      ...(tbl ? [h('div', { class: 'rt-hinfo' }, name, h('small', null, tag(), [showWhere ? whereText(b) || top : null, when, sizeWords(b.size_bytes)].filter(Boolean).join(' · ')), waits, fork, who)]
         : [h('div', { class: 'rt-hinfo' }, name,
-        h('small', null, [when, kb(b.size_bytes)].join(' · ')),
+        h('small', null, [when, sizeWords(b.size_bytes)].join(' · ')),
         showWhere && whereLink ? h('small', { class: 'rt-hwhere' }, 'in ', whereLink) : null, waits, fork, who)]),
       bin && writer ? h('button', { type: 'button', class: 'rt-btn rt-hrestore', onclick: () => restoreItems([b]) }, homeIcon('restore'), ' Restore') : null, more);
     card.renameHere = rename; asked(card);
@@ -1573,7 +1566,7 @@ async function drawStart() {
   if (seq !== homeSeq) return;
   const own = got.find(g => mine && g.w.id === mine.id);
   for (const g of got) { trueTools(g.d.benches || [], () => {}); freshPics(g.d.benches || []); }
-  if (own && !free && own.d.usage) used.textContent = countOf(own.d.benches.length, 'file') + ' \u00b7 ' + kb(own.d.usage.bytes) + ' of ' + kb(own.d.usage.quota) + ' used';
+  if (own && !free && own.d.usage) used.textContent = countOf(own.d.benches.length, 'file') + ' \u00b7 ' + sizeWords(own.d.usage.bytes) + ' of ' + sizeWords(own.d.usage.quota) + ' used';
   if (!got.length) { carry.replaceChildren(h('p', { class: 'rt-hempty' }, 'Your files could not be read just now. '), h('button', { type: 'button', class: 'rt-link', onclick: () => fillHome() }, 'Try again')); return; }
   const last = sortBenches(got.flatMap(g => (g.d.benches || []).filter(b => b.tool !== 'file').map(b => Object.assign({ at: g }, b))), 'changed').slice(0, 4);
   if (!last.length) return;
@@ -1582,7 +1575,7 @@ async function drawStart() {
       const a = appOf(b.tool), f = b.folder_id && b.at.f.find(x => x.id === b.folder_id);
       return h('button', { type: 'button', class: 'rt-hcarrycard', 'data-carry': b.id, title: 'Open it in ' + inApp(b.tool), onclick: () => homeOpenBench(b.id, null, b) },
         b.thumb ? h('img', { class: 'thumb', src: API_BASE + b.thumb, alt: '' }) : h('span', { class: 'thumb rt-happpic ' + a.id }, homeIcon(a.icon || 'bench')),
-        h('b', null, b.name), h('small', null, kindOf(b) + ' \u00b7 ' + whenAgo(b.updated_at)), h('small', null, 'in ' + (f ? f.name : placeName(b.at.w))));
+        h('b', null, b.name), h('small', null, docKind(b) + ' \u00b7 ' + changedAgo(b.updated_at)), h('small', null, 'in ' + (f ? f.name : placeName(b.at.w))));
     })));
 }
 /* the page left to sign in or to pay comes back to the place it was at (the way back has no hash of its own) */

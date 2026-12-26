@@ -4,16 +4,16 @@ import { designPro, designWhy, needsShown } from '../../../shared/ui/pro.js';
 import { track } from '../../../shared/io/usage.js';
 import { cloud, cloudOpening, setCloud, setCloudOpening, V, project, selectedId, setFuture, setHistory, setSelectedId } from '../state/project.js';
 import { serialize } from '../state/elements.js';
-import { h } from '../../../shared/ui/dom.js';
 import { markUnsaved, toast, updateUndoButtons } from '../ui/actions.js';
 import { canvas, requestRender } from '../ui/render.js';
 import { renderPanel } from '../ui/panel.js';
 import { keepWorkNow, openProjectData, saveFile, savedLink, scheduleSave, keeper } from './open.js';
 import { API_BASE, account, accountKnown, accountLoaded, accountsOn, cloudStanding, lookAgain, viewsOnly, api, fillAccount, setAccount } from '../../../shared/io/account.js';
 import { showSignIn } from './ion-account.js';
-import { askOpen, barSave, cloudSaver, openedOld, savePlace, saveShown, versionName } from '../../../shared/io/cloud-save.js';
+import { askOpen, barSave, cloudSaver, openedOld, saveShown, versionName } from '../../../shared/io/cloud-save.js';
 import { savedShown, wireSavedLine } from '../../../shared/io/saved-line.js';
 import { cloudCopier } from '../../../shared/io/cloud-copy.js';
+import { folderWindow, openFromFiles } from '../../../shared/ui/folder-window.js';
 
 /* ==========================================================================
    Cloud benches, as JEKray's: the same accounts, workspaces and API, so a person's My files holds both tools'
@@ -91,54 +91,28 @@ async function cloudSave() {
   if (!cloudOn()) { showSignIn('cloud', 'save this bench to the cloud'); return; }
   if (!designPro('save to the cloud')) return;
   if (cloud) { if ((await cloudPush({ checkpoint: true })) === true) toast('Saved to the cloud, and kept in its history'); return; }
-  newCloudBench(savePlace(newPlaces()));
+  await newCloudBench();
 }
 /* the bar's Save and Ctrl+S: to the cloud with JEKrayPro, else a file (io/cloud-save.js barSave) */
 export const savesToCloud = () => cloudOn() && !designWhy('save to the cloud');
 export const saveBench = () => barSave({ out: saver.outAtSave, settled: accountsOn() && !accountKnown ? accountLoaded : null, toCloud: savesToCloud, cloud: cloudSave, file: saveFile });
-/* the bench put in the cloud, in My files or in a team: asked where it goes and its name */
-export function newCloudBench(ws) {
-  if (!cloudOn()) return;
-  const places = newPlaces();
-  if (!places.length) return;
-  let dlg = document.getElementById('cloudNewDialog');
-  if (dlg) dlg.remove();
-  const name = h('input', { type: 'text', id: 'cloudNewName', value: project.name || 'Untitled bench', spellcheck: 'false', maxlength: '120' });
-  const where = h('select', { id: 'cloudNewWhere' }, ...places.map(w => h('option', { value: w.id }, placeName(w))));
-  where.value = places.some(w => w.id === ws) ? ws : places[0].id;
-  const note = h('p', { class: 'rt-subsmall' });
-  const sayWhere = () => { const w = places.find(x => x.id === where.value); note.textContent = (w.kind === 'personal' ? 'Yours alone, in My files' : 'Shared with everyone in ' + w.name + ', who can open and edit it as their role allows') + '. It then saves there as you work, and JEKsuite lists it too, marked JEKion.'; };
-  where.addEventListener('change', sayWhere); sayWhere();
-  const go = h('button', { class: 'rt-btn primary', type: 'button', id: 'cloudNewMake' }, 'Save');
-  dlg = h('dialog', { class: 'rt-dialog', id: 'cloudNewDialog', 'aria-labelledby': 'cloudNewTitle' },
-    h('h2', { id: 'cloudNewTitle' }, 'Save to the cloud'),
-    h('div', { class: 'rt-rows' }, h('div', { class: 'rt-f wide' }, h('label', { for: 'cloudNewName' }, 'Name'), name), h('div', { class: 'rt-f wide' }, h('label', { for: 'cloudNewWhere' }, 'In'), where)),
-    note,
-    h('div', { class: 'rt-actions' }, h('button', { class: 'rt-btn', type: 'button', onclick: () => dlg.close() }, 'Cancel'), go));
-  document.body.append(dlg);
-  go.addEventListener('click', async () => {
-    const wsId = where.value, nm = name.value.trim() || 'Untitled bench';
-    go.disabled = true;
-    try {
-      setName(nm); scheduleSave();
-      const b = await api('/v1/workspaces/' + wsId + '/benches', Object.assign({ method: 'POST' }, jsonBody({ name: nm, content: cloudContent() })));
-      dlg.close();
-      const w = places.find(x => x.id === wsId);
-      cloudLink({ id: b.id, ws: b.workspace_id, version: b.version, name: b.name, dirty: false });
+/* the bench put in the cloud: its name and folder asked in the folder window (ui/folder-window.js) */
+function newCloudBench() {
+  return folderWindow({
+    title: 'Save to the cloud', app: 'jekion', name: project.name || 'Untitled bench',
+    take: async at => {
+      const nm = at.name; setName(nm); scheduleSave();
+      const b = await api('/v1/workspaces/' + at.ws + '/benches', Object.assign({ method: 'POST' }, jsonBody({ name: nm, folder_id: at.folder, content: cloudContent() })));
+      cloudLink({ id: b.id, ws: b.workspace_id, folder: at.folder, version: b.version, name: b.name, dirty: false });
       cloudThumb(cloud, true);
       track('save', 'ion-cloud');
-      toast('Saved to the cloud: “' + b.name + '” is in ' + placeName(w) + ', and saves there as you work');
-    } catch (err) {
-      go.disabled = false;
-      toast(err.status === 402 ? (places.find(x => x.id === wsId).kind === 'personal' ? 'Benches in the cloud need JEKrayPro.' : 'That team has no active plan.') : 'Could not save the bench: ' + err.message, true);
-    }
+      toast('Saved to the cloud: “' + b.name + '” is in ' + at.path + ', and saves there as you work');
+    },
   });
-  dlg.showModal();
-  name.select();
 }
 /* a copy of this bench (io/cloud-copy.js) */
 const copier = cloudCopier({
-  keeper: () => keeper, api, saver, link: () => cloud, relink: link => cloudLink(link), places: newPlaces, placeName, toast,
+  tool: 'jekion', keeper: () => keeper, api, saver, link: () => cloud, relink: link => cloudLink(link), places: newPlaces, placeName, toast,
   name: () => project.name, setName: name => { setName(name); scheduleSave(); }, content: () => cloudContent(),
   copied: (link, kind) => { if (kind === 'fork') track('save', 'ion-fork'); cloudThumb(link, true); },
 });
@@ -240,7 +214,7 @@ export function cloudGates() {
   saveShown(savesToCloud(), { cloud: 'Save the bench to the cloud, and a version in its history', file: 'Save the bench as a .jekion file' }, cloudStanding(cloud) === 'out');
   savedShown();
   const show = accountsOn();
-  for (const id of ['btnCloudList', 'btnCloudSave', 'btnCloudFork', 'btnCloudHist']) { const el = document.getElementById(id); if (el) el.hidden = !show; }
+  for (const id of ['btnOpenFiles', 'btnCloudList', 'btnCloudSave', 'btnCloudFork', 'btnCloudHist']) { const el = document.getElementById(id); if (el) el.hidden = !show; }
   if (!show) return;
   needsShown();
   const fork = document.getElementById('btnCloudFork');
@@ -255,6 +229,7 @@ export function wireCloud() {
   cloudRestore();
   cloudGates();
   document.getElementById('btnCloudList').addEventListener('click', openCloudList);
+  document.getElementById('btnOpenFiles').addEventListener('click', () => { openFromFiles({ app: 'jekion', tools: ['jekion'], link: cloud, words: 'Your JEKion benches in the cloud, and your teams\u2019.', empty: 'No JEKion benches in this folder.' }); });
   document.getElementById('btnCloudSave').addEventListener('click', cloudSave);
   document.getElementById('btnCloudFork').addEventListener('click', cloudFork);
   // its history, on JEKsuite, with the last changes made here in it

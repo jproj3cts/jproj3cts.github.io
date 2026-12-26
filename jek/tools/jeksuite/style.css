@@ -578,7 +578,7 @@ html, body { margin: 0; background: var(--jek-well); }
   .space-home .rt-hcmd .rt-btn:not(#homeNew) { width: 32px; padding: 0; justify-content: center; }
   .rt-hrail { width: 12.5rem; }
 }
-@media (max-width: 700px) { .rt-hnav, .rt-haddr, .rt-hcmd, .rt-hstrip, .rt-hside2 { display: none !important; } }
+@media (max-width: 700px) { .rt-hnav, .rt-haddr, .rt-hcmd, .rt-hstrip, .rt-hdetails { display: none !important; } }
 /* the list: a row for each, and the pictures. What is selected is marked by its colour and its edge */
 @media (min-width: 701px) {
   .rt-hmain { padding: 0; display: flex; flex-direction: column; user-select: none; -webkit-user-select: none; }
@@ -647,3 +647,20 @@ html, body { margin: 0; background: var(--jek-well); }
 .rt-hcard.desk > .rt-hopen, .rt-hcard.desk > .rt-hopen:focus { outline: none; box-shadow: none; }
 .rt-hcard.desk:has(> .rt-hopen:focus-visible) { outline: 2px solid var(--rt-pick-line); outline-offset: -2px; }
 .desk .rt-hsort { gap: 0.25rem; }
+/* the details of what is selected */
+.rt-hdetails { flex: none; box-sizing: border-box; width: 18rem; overflow-y: auto; display: flex; flex-direction: column; gap: 0.7rem; padding: 0.9rem 1rem; background: var(--jek-panel); border-left: 1px solid var(--jek-line); font-size: 0.875rem; }
+.rt-hdetails > * { flex: none; margin: 0; }
+.rt-hdetails .thumb { display: grid; place-items: center; box-sizing: border-box; width: 100%; aspect-ratio: 7 / 4; object-fit: cover; border-radius: 2px; background: var(--rt-bench); }
+.rt-hdetails span.thumb { background: color-mix(in srgb, var(--app-ink) 13%, var(--jek-panel)); color: var(--app-ink); }
+.rt-hdetails span.thumb small { font-size: 0.75rem; }
+.rt-hdetails h2 { font-size: 1.05rem; line-height: 1.3; overflow-wrap: anywhere; }
+.rt-hdetails .rt-hsidekind { margin-top: -0.5rem; color: var(--jek-ink-soft); }
+.rt-hdetails dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.4rem 1rem; }
+.rt-hdetails dt { color: var(--jek-ink-soft); }
+.rt-hdetails dd { margin: 0; overflow-wrap: anywhere; }
+.rt-hdetails dd.ok { color: var(--rt-help-ink); }
+.rt-hdetails .rt-btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; min-height: 32px; padding: 0 0.75rem; }
+.rt-hdetails .rt-btn.danger { color: var(--rt-danger-ink); }
+.rt-hsideacts { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.rt-hsideacts:empty { display: none; }
+@media (max-width: 1099px) { .rt-hdetails { display: none; } }

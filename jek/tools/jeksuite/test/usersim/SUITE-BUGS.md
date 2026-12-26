@@ -142,7 +142,7 @@ Fourth batch, 26 Dec 2026 (F, H, I1, on the API with migration 0025). In all six
 
 G6 was not full enough again (the files just fitted): once more, with 5 KB left.
 
-Fifth batch, 26 Dec 2026 (I2, I3, B, C3, C5, C6, J, A). With it all 62 are made. No file was lost.
+Fifth batch, 26 Dec 2026 (I2, I3, B, C3, C5, C6, J, A). With it 61 of 62 are made (A2S to come). No file was lost.
 ### Finding
 - **SU-2 again**: B3E ("All 24" for a search that 300 names nearly all match).
 - **SU-76** A bench's folder is cut off at its end, with no dots and no tip: the last folder, the one that matters. (B1E, B1S, B2N, B4D, B5S, J2S)

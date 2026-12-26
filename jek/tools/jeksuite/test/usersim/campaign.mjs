@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-/* Visits side by side:  node campaign.mjs --out <folder> --api <api.mjs's folder> [--at 3] [--model name] A1N C1S D1 …
-   (a task and who does it; no letter: everyone the syllabus names; /3: the page three times slower; @1366x768: that size). Stops at 70% of the five-hour allowance or 88% of the week. Serves USERSIM_SITE, a frozen copy of the repository.
+/* Visits side by side:  node campaign.mjs --out <folder> --api <api.mjs's folder> [--at 3] [--model name] [--week 88] A1N C1S D1 …
+   (a task and who does it; no letter: everyone the syllabus names; /3: the page three times slower; @1366x768: that size). Stops at 70% of the five-hour allowance or --week % of the week. Serves USERSIM_SITE, a frozen copy of the repository.
    A visit whose folder is there already is not made again. Stops handing out visits when the plan's allowance runs low. */
 import { spawn } from 'node:child_process';
 import { existsSync, readFileSync, rmSync } from 'node:fs';
@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { HERE } from './screen.mjs';
 import { TASKS } from './tasks.mjs';
 const a = process.argv.slice(2), val = (n, d) => { const i = a.indexOf(n); return i < 0 ? d : a.splice(i, 2)[1]; };
-const out = val('--out'), api = val('--api'), at = +val('--at', 2), model = val('--model');
+const out = val('--out'), api = val('--api'), at = +val('--at', 2), model = val('--model'), week = +val('--week', 88) / 100;
 const jobs = a.flatMap(x => { const [, id, w] = /^([A-Z]\d+)([NSED]*)/.exec(x), slow = /\/(\d+)/.exec(x), size = /@(\d+x\d+)/.exec(x); return [...(w || TASKS[id].who)].map(k => [id, k, slow ? slow[1] : '', size ? size[1] : '']); });
 const kids = new Set();
 let low = false;
@@ -22,7 +22,7 @@ async function worker(k) {
     try {
       const l = readFileSync(join(dir, 'sealed', 'transcript.jsonl'), 'utf8').split('\n').filter(x => x.includes('"rate_limit_event"')).pop(), win = JSON.parse(l).rate_limit_info.unifiedWindows;
       console.log(`  allowance used: five hours ${Math.round(win.five_hour.utilization * 100)}%, week ${Math.round(win.seven_day.utilization * 100)}%`);
-      if (win.five_hour.utilization > 0.7 || win.seven_day.utilization > 0.88) { low = true; console.log('  allowance low: no more visits are started'); }
+      if (win.five_hour.utilization > 0.7 || win.seven_day.utilization >= week) { low = true; console.log('  allowance low: no more visits are started'); }
     } catch { /* not told */ }
   }
 }

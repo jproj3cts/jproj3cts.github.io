@@ -606,7 +606,7 @@ export async function fillHome({ quiet } = {}) {
   // out of the bin for good, where the API can (purges): each asked about by name first; or the whole bin, as it was listed
   const purges = writer && data.purges === true;
   const names = bs => bs.slice(0, 5).map(b => '“' + b.name + '”').join(', ') + (bs.length > 5 ? ' and ' + (bs.length - 5) + ' more' : '');
-  const GONE = 'Nothing brings it back: its history goes with it, for everyone.', ALL_GONE = GONE.replace('it back: its', 'them back: their').replace('goes with it', 'goes with them');
+  const GONE = 'Nothing brings it back: its history goes with it' + (team ? ', for everyone in the team.' : '.'), ALL_GONE = GONE.replace('it back: its', 'them back: their').replace('goes with it', 'goes with them');
   const purgeItems = async bs => {
     if (!await askYes('Delete ' + sayItems(bs, []) + ' for good?', (bs.length === 1 ? '' : 'These go: ' + names(bs) + '. ') + (bs.length === 1 ? GONE : ALL_GONE), 'Delete for good')) return;
     doJobs(bs.map(b => ({ name: b.name, id: b.id, run: () => api('/v1/workspaces/' + ws + '/bin/' + b.id, { method: 'DELETE' }) })), 'Deleting', 'Deleted ' + sayItems(bs, []) + ' for good', 'deleted');

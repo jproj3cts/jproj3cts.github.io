@@ -39,10 +39,17 @@ billing and teams. Served as `jek/tools/jeksuite.html`, built from the sources h
   `#links`, `#versions=<id>`), written as it is drawn; an app's `#history=<id>` becomes `#versions=<id>`, so that asking again
   is a change of address. A list that cannot be read stays as it was (`sayOff`, `homeAgain`).
   The apps' colours (`--app`, `--app-on`, `--app-ink` in `style.css`) are JEKsuite's alone.
+  `src/core/kept.js` reads what each app keeps in this browser (its autosave; never written here) for "In this browser
+  only" and for a card's "Changes waiting in this browser"; `KEPT_KEYS` are the apps' own keys, checked by
+  `test/node/kept.test.mjs`. "Make a copy" is the API's fork. What a list's answer says with `purges` (deleting for good) is
+  offered only then: the page works with the API from before.
+- Compare and merge (`../shared/io/merge.js`) name a part's settings and fill in what a file leaves out from
+  `../shared/core/part-words.js`, written by JEKray's `docs.mjs`: run that after changing a part's panel or `norm`.
 - What it sends the apps: `#cloud=<id>` (and `@<version>` for a copy of one; `:lens`, `:rf`, `:coat` into one of
   JEKray's designers), `#new` (and `#new=lens|rf|coat`) when there is nowhere in the cloud to make the bench, and
   JEKray's `#s=<id>` for a share link. The apps' My benches open this page in the tab named `jeksuite`; an older page's
   Manage My parts opens it at `#parts` (now the top, where the My parts folder is).
 - Tests: `node test/run.mjs` (the build and lint, `test/node/`, then `test/browser.mjs`, and the faults of the visits in
   `test/browser-faults.mjs`, in Playwright against the
-  stand-in API in `test/fake-api.mjs`); `--shots <folder>` keeps pictures of the page signed in.
+  stand-in API in `test/fake-api.mjs`); `--shots <folder>` keeps pictures of the page signed in;
+  `--only <words>` runs only the visits of `browser-faults.mjs` so named.

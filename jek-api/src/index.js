@@ -105,6 +105,11 @@ const router = new Router()
   })
   .on('POST', '/v1/benches/:b/fork', async (req, env, ctx, { b }) => json(await B.fork(req, env, await requireUser(req, env, ctx), b), 201))
   .on('POST', '/v1/benches/:b/undelete', async (req, env, ctx, { b }) => json(await B.undelete(env, await requireUser(req, env, ctx), b)))
+  .on('DELETE', '/v1/workspaces/:w/bin/:b', async (req, env, ctx, { w, b }) => {
+    await B.purgeOne(env, await requireUser(req, env, ctx), w, b);
+    return json({ ok: true });
+  })
+  .on('DELETE', '/v1/workspaces/:w/bin', async (req, env, ctx, { w }) => json(await B.emptyBin(req, env, await requireUser(req, env, ctx), w)))
   .on('PUT', '/v1/benches/:b/thumb', async (req, env, ctx, { b }) => json(await B.putThumb(req, env, await requireUser(req, env, ctx), b)))
   .on('GET', '/v1/benches/:b/thumb', async (req, env, ctx, { b }) => B.getThumb(env, await requireUser(req, env, ctx), b))
   .on('GET', '/v1/benches/:b/versions', async (req, env, ctx, { b }) => json(await B.versions(env, await requireUser(req, env, ctx), b)))

@@ -211,6 +211,15 @@ keeps the version it goes over in two saves of its own (`saveOver` in `jek/tools
 page from before asks this API for none of it (`test/saving-over.test.js`; the pages against either API in
 `jek/tools/jekray/test/cloud-conflict.mjs`, with `--new-api` for this one).
 
+## Emptying the bin (no migration)
+
+What is in the bin counts towards the storage for its 30 days. `DELETE /v1/workspaces/:w/bin/:b` deletes one thing there
+for good, `DELETE /v1/workspaces/:w/bin?before=<time>` everything deleted no later than that, 50 at a time (`left` in the
+answer: how many are still to go; call it again). For anyone who may delete in the workspace, with or without a plan;
+neither touches what is not in the bin. `purges: true` in the list's answer tells the page that it may offer them.
+
+Turning it on: `npm run deploy`. No migration and no new secret. The pages can go out before or after.
+
 ## Working on it
 
 ```sh

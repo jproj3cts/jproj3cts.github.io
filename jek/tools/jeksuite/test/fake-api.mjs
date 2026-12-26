@@ -56,10 +56,10 @@ export async function route(page, opts = {}) {
     if (mm && m === 'GET') {
       const all = D.benches[mm[1]] || [], q = u.searchParams.get('q'), folder = u.searchParams.get('folder');
       const tool = u.searchParams.get('tool');
-      if (u.searchParams.get('bin') === '1') return j({ benches: binned.filter(x => x[0] === mm[1]).map(x => x[1]), role: 'owner', active: !opts.free, usage: { bytes: 43500, quota: 1073741824 } });
+      if (u.searchParams.get('bin') === '1') return j({ benches: binned.filter(x => x[0] === mm[1]).map(x => x[1]), role: 'owner', active: !opts.free, purges: opts.purges, usage: { bytes: 43500, quota: 1073741824 } });
       let list = q ? all.filter(b => b.name.toLowerCase().includes(q.toLowerCase())) : u.searchParams.has('folder') ? all.filter(b => (b.folder_id || '') === folder) : all;
       if (tool) list = list.filter(b => b.tool === tool);
-      return j({ benches: list, role: mm[1] === TEAM ? 'owner' : 'owner', active: !opts.free, usage: { bytes: 43500, quota: 1073741824 } });
+      return j({ benches: list, role: mm[1] === TEAM ? 'owner' : 'owner', active: !opts.free, purges: opts.purges, usage: { bytes: 43500, quota: 1073741824 } });
     }
     if (mm && m === 'POST') { const b = JSON.parse(req.postData()); return j({ id: 'bnew', name: b.name, workspace_id: mm[1], version: 1, tool: JSON.parse(b.content).format }); }
     // files: uploaded (the name in the query), uploaded again over, read
@@ -84,6 +84,14 @@ export async function route(page, opts = {}) {
       for (const [w, list] of Object.entries(D.benches)) { const i = list.findIndex(x => x.id === mm[1]); if (i < 0) continue; if (m === 'DELETE') { const [b] = list.splice(i, 1); b.deleted_at = Date.now(); binned.push([w, b]); } else { const body = JSON.parse(req.postData()); Object.assign(list[i], body); if (body.workspace_id && body.workspace_id !== w) { const [b] = list.splice(i, 1); b.folder_id = body.folder_id || null; D.benches[body.workspace_id].push(b); } } return j({ ok: true }); }
       return j({ error: { code: 'not_found', message: 'No such bench.' } }, 404);
     }
+    // (opts.purges: the API that can delete for good; the one before it knows no such address)
+    mm = opts.purges && m === 'DELETE' && p.match(/^\/v1\/workspaces\/(\w+)\/bin(?:\/(\w+))?$/);
+    if (mm) {
+      const upTo = Number(u.searchParams.get('before')) || Infinity, go = binned.filter(([w, b]) => w === mm[1] && (mm[2] ? b.id === mm[2] : b.deleted_at <= upTo)).slice(0, 2);
+      if (mm[2] && !go.length) return j({ error: { code: 'not_found', message: 'That is not in the bin.' } }, 404);
+      for (const x of go) binned.splice(binned.indexOf(x), 1);
+      return j({ ok: true, deleted: go.length, left: binned.filter(([w, b]) => w === mm[1] && b.deleted_at <= upTo).length });
+    }
     mm = p.match(/^\/v1\/benches\/(\w+)\/undelete$/);
     if (mm) { const i = binned.findIndex(x => x[1].id === mm[1]); if (i >= 0) { const [w, b] = binned.splice(i, 1)[0]; delete b.deleted_at; D.benches[w].push(b); return j(b); } return j({ error: { code: 'not_deleted', message: 'That bench is not in the bin.' } }, 409); }
     mm = p.match(/^\/v1\/benches\/(\w+)\/fork$/);
@@ -105,6 +113,6 @@ export async function route(page, opts = {}) {
   });
   // the apps the hub opens: kept, not opened
   await page.addInitScript(() => { window.__opened = []; window.open = (url, name) => { window.__opened.push([url, name]); return { focus() {} }; }; });
-  calls.data = D;
+  calls.data = D; calls.binned = binned;
   return calls;
 }

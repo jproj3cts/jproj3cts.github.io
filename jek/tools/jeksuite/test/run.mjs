@@ -29,8 +29,9 @@ if (!failed && !flag('--no-browser')) {
   else {
     const { server, port } = await serve(+val('--port') || 8767);
     console.log(`\n== browser: http://localhost:${port}/jek/tools/jeksuite.html`);
-    const res = await check(pw, `http://localhost:${port}`, val('--shots'));
-    res.push(...await checkFaults(pw, `http://localhost:${port}`));
+    // (--only <words>: just the visits of browser-faults.mjs so named)
+    const only = val('--only'), res = only ? [] : await check(pw, `http://localhost:${port}`, val('--shots'));
+    res.push(...await checkFaults(pw, `http://localhost:${port}`, only));
     const bad = res.filter(r => !r.ok);
     console.log(`browser: ${bad.length ? bad.length + ' failed, ' + (res.length - bad.length) + ' passed' : 'all ' + res.length + ' checks passed'}`);
     for (const r of bad) console.log('  FAIL ' + r.name + ': ' + r.why);

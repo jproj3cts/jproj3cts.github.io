@@ -163,10 +163,14 @@ const homeSay = (fn, ok, not, undo) => async () => {
   fillHome();
   return true;
 };
+/* what the bin has to do with a full storage: said where something did not fit. Set by each list as it is read (an API that
+   can delete for good says so: purges) */
+let binPurges = false;
+const binCounts = () => 'What is in the Bin counts towards it for its 30 days' + (binPurges ? ': empty the Bin to make room.' : '.');
 /* why something was not done, in plain words, to follow a colon (or, start, to stand alone) */
 const offLine = err => !err.status;
 function whyNot(err, start) {
-  const s = offLine(err) ? 'there is no connection. Try again when you are online.' : err.status === 402 ? 'that needs JEKrayPro.'
+  const s = offLine(err) ? 'there is no connection. Try again when you are online.' : err.status === 402 ? 'that needs JEKrayPro.' : err.code === 'quota' ? err.message.replace(/^This/, 'this') + ' ' + binCounts()
     : err.status === 404 ? 'it was deleted elsewhere, and may be in the Bin.' : err.status === 429 ? 'too many changes were made just now. Try again in a minute.'
     : err.status >= 500 ? 'the service did not answer. Try again in a minute.' : err.message;
   return start ? s[0].toUpperCase() + s.slice(1) : s;
@@ -447,6 +451,7 @@ export async function fillHome({ quiet } = {}) {
   if (data && P.view === 'history' && data.bench) P.history.name = data.bench.name;
   if (data && Array.isArray(data.benches)) trueTools(data.benches, () => { if (seq === homeSeq) fillHome(); });
   box.removeAttribute('aria-busy');
+  if (Array.isArray(data.benches)) binPurges = data.purges === true;
   const byId = new Map(folders.map(f => [f.id, f]));
   const appPage = P.app && P.view === 'folder' ? appOf(P.app) : null;
   if (P.folder && !byId.has(P.folder)) P.folder = null;
@@ -534,6 +539,20 @@ export async function fillHome({ quiet } = {}) {
     const places = [...to].map(([id, n]) => (to.size > 1 ? n + ' ' : '') + 'to ' + placeSay(id));
     sayJobs(r, bs.length, 'Restored ' + sayItems(bs, []) + (to.size > 3 ? ' to the ' + to.size + ' places they were in' : (to.size > 1 ? ': ' : ' ') + places.join(', ')), 'restored');
     fillHome();
+  };
+  // out of the bin for good, where the API can (purges): each asked about by name first; or the whole bin, as it was listed
+  const purges = writer && data.purges === true;
+  const names = bs => bs.slice(0, 5).map(b => '“' + b.name + '”').join(', ') + (bs.length > 5 ? ' and ' + (bs.length - 5) + ' more' : '');
+  const GONE = 'Nothing brings it back: its history goes with it, for everyone.', ALL_GONE = GONE.replace('it back: its', 'them back: their').replace('goes with it', 'goes with them');
+  const purgeItems = async bs => {
+    if (!await askYes('Delete ' + sayItems(bs, []) + ' for good?', (bs.length === 1 ? '' : 'These go: ' + names(bs) + '. ') + (bs.length === 1 ? GONE : ALL_GONE), 'Delete for good')) return;
+    doJobs(bs.map(b => ({ name: b.name, id: b.id, run: () => api('/v1/workspaces/' + ws + '/bin/' + b.id, { method: 'DELETE' }) })), 'Deleting', 'Deleted ' + sayItems(bs, []) + ' for good', 'deleted');
+  };
+  const emptyTheBin = async bs => {
+    if (!await askYes('Empty the Bin' + (wsInfo && wsInfo.kind !== 'personal' ? ' of ' + wsInfo.name : '') + '?', (bs.length === 1 ? 'This goes: ' : countOf(bs.length, 'item') + ' go: ') + names(bs) + '. ' + (bs.length === 1 ? GONE : ALL_GONE), 'Empty the Bin')) return;
+    // (what was binned by someone else since the list was read stays; the API takes so many at a time)
+    const upTo = Math.max(...bs.map(b => b.deleted_at));
+    doJobs([{ name: 'The Bin', id: '', run: async () => { while ((await api('/v1/workspaces/' + ws + '/bin?before=' + upTo, { method: 'DELETE' })).left) { /* the next ones */ } } }], 'Emptying the Bin,', 'The Bin is empty', 'emptied');
   };
   const choose = choosePlace;
   const placesFor = fs => [['', top], ...folders.filter(x => fs.every(f => f.id !== x.id && folderFits(folders, f.id, x.id))).map(x => [x.id, pathText(x.id)]).sort((a, b) => nameOrder(a[1], b[1]))];
@@ -931,6 +950,7 @@ export async function fillHome({ quiet } = {}) {
         'Copied ' + sayItems(bs, []) + ' to ' + placeName(copyPlaces(ws).find(w => w.id === v)), 'copied'))) : null,
       !bin && writer ? act('Delete', 'trash', () => binItems(bs, fs), 'danger') : null,
       bin && writer ? act('Restore', 'restore', () => restoreItems(bs)) : null,
+      bin && purges ? act('Delete for good', 'trash', () => purgeItems(bs), 'danger') : null,
       tbl || whole ? null : h('button', { type: 'button', class: 'rt-link', id: 'homePickAll', title: 'Ctrl+A', onclick: () => homeKeys.all() }, 'Select all'),
       h('button', { type: 'button', class: 'rt-link', title: 'Escape', onclick: () => { picked.clear(); pickedF.clear(); paintPicked(); } }, 'Clear')].filter(Boolean));
   };
@@ -958,7 +978,9 @@ export async function fillHome({ quiet } = {}) {
       inp.addEventListener('change', () => { const f = inp.files[0]; if (f) homeSay(() => replaceFile(b.id, f, b.version), m => 'Uploaded again: “' + b.name + '” is version ' + m.version + ' now. Projects that took it in are offered the new one.')(); }); inp.click(); };
     const items = () => bin ? [
       writer ? ['Restore', 'restore', () => restoreItems([b])] : null,
-      file ? null : ['History', 'history', () => { Object.assign(P, { view: 'history', history: { id: b.id, name: b.name } }); fillHome(); }]] : file ? [
+      file ? null : ['History', 'history', () => { Object.assign(P, { view: 'history', history: { id: b.id, name: b.name } }); fillHome(); }],
+      purges ? 'sep' : null,
+      purges ? ['Delete for good…', 'trash', () => purgeItems([b]), 'danger'] : null] : file ? [
       ['Download', 'download', () => homeDownload(b)],
       can ? ['Upload a new version…', 'upload', again] : null,
       'sep',
@@ -1011,7 +1033,8 @@ export async function fillHome({ quiet } = {}) {
     return card;
   });
   P.flash = null;
-  const out = [chips, bar, bin && benches.length ? h('p', { class: 'rt-subsmall rt-hbinnote' }, 'What is deleted stays here for 30 days, then it is gone for good.') : null];
+  const out = [chips, bar, bin && benches.length ? h('p', { class: 'rt-subsmall rt-hbinnote' }, 'What is deleted stays here for 30 days, then it is gone for good. Until then it counts towards the storage.',
+    purges ? h('button', { type: 'button', class: 'rt-btn danger', id: 'homeEmptyBin', onclick: () => emptyTheBin(data.benches) }, homeIcon('trash'), ' Empty the Bin') : null) : null];
   if (tbl && (folderCards.length || benchCards.length)) {
     const th = (key, label) => {
       const on = sortKey === key, down = (key === 'changed' || key === 'size') !== !!ord.flip;

@@ -3,10 +3,11 @@
 import { WS, route } from './fake-api.mjs';
 
 const HOUR = 3600e3;
-export async function checkFaults(pw, base) {
+export async function checkFaults(pw, base, only) {
   const out = [], b = await pw.chromium.launch(), url = base + '/jek/tools/jeksuite.html';
   /* a page of its own for each group of checks: what it does and what it needs */
   const visit = async (name, run, opts = {}) => {
+    if (only && !new RegExp(only, 'i').test(name)) return;
     const p = await b.newPage({ viewport: { width: 1300, height: 860 } }), errs = [];
     p.setDefaultTimeout(5000); p.on('pageerror', e => errs.push(e.message));
     const ok = (what, pass, why) => out.push({ name: what, ok: !!pass, why: pass ? '' : JSON.stringify(why) });
@@ -319,5 +320,35 @@ async function layout(visit) {
     ok('SU-90: “You are a viewer”', /You are a viewer of this team/.test(await p.textContent('#teamBody')), await p.textContent('#teamBody'));
   });
 }
+/* ---------- the owner's decisions on the bin, teams, this browser, comparing and copies ---------- */
+async function decided(visit) {
+  const ask = async p => { await p.waitForSelector('#spaceAskDialog[open]'); return p.textContent('#spaceAskDialog'); };
+  const binAll = async (p, t) => { for (const id of ['b1', 'b2']) await t.menu('.rt-hcard[data-bench=' + id + ']', 'Delete').then(() => t.said(/moved to the bin/)).then(() => p.waitForTimeout(150)); };
+  await visit('Emptying the bin', async (p, ok, t, calls) => {
+    await binAll(p, t); await t.rail('Levisense'); await p.keyboard.press('Control+a'); await p.keyboard.press('Delete'); await t.said(/3 items moved/);
+    await t.rail('Bin'); await t.menu('.rt-hcard[data-bench=b1]', 'Delete for good…'); const one = await ask(p); await p.click('#spaceAskDialog button >> text=Cancel');
+    const kept = calls.binned.length; await t.menu('.rt-hcard[data-bench=b1]', 'Delete for good…'); await p.click('#spaceAskOk'); await t.said(/Deleted “Spectrophotometer” for good/); await p.waitForTimeout(200);
+    ok('SU-104: one thing in the bin is deleted for good, asked first by its name', /“Spectrophotometer”/.test(one) && /history/.test(one) && kept === 5 && !calls.binned.some(x => x[1].id === 'b1') && calls.binned.length === 4, [one, kept, calls.binned.length]);
+    // several picked
+    await p.click('.rt-hcard[data-bench=b2] .rt-hpick'); await p.click('.rt-hcard[data-bench=b3] .rt-hpick'); await p.click('#homePicked button >> text=Delete for good');
+    const two = await ask(p); await p.click('#spaceAskOk'); await t.said(/Deleted 2 benches for good/); await p.waitForTimeout(200);
+    ok('SU-104: and several picked', /“Quadrupole trap”/.test(two) && /“Michelson, 1064 nm”/.test(two) && calls.binned.map(x => x[1].id).sort().join() === 'b6,b9', [two, calls.binned.map(x => x[1].id)]);
+    // the whole bin: what is binned since the list was read stays, and the API's turns are all taken
+    calls.binned.push([WS, { id: 'late', name: 'Late', tool: 'jekray', deleted_at: Date.now() + 1e6, updated_at: 0, size_bytes: 1 }], [WS, { id: 'old', name: 'Old', tool: 'jekray', deleted_at: 5, updated_at: 0, size_bytes: 1 }]);
+    await p.click('#homeEmptyBin'); const all = await ask(p); await p.click('#spaceAskOk'); await t.said(/The Bin is empty/);
+    ok('SU-104: Empty the Bin asks, naming what goes, and takes what was listed', /2 items go/.test(all) && /“Lens mount”/.test(all) && calls.binned.map(x => x[1].id).join() === 'late', [all, calls.binned.map(x => x[1].id)]);
+    calls.fail = m => (m === 'POST' ? { status: 413, code: 'quota', message: 'This workspace has used its 1 GB of cloud storage.' } : null);
+    await t.rail('My benches'); await p.click('#homeNew'); await p.click('.rt-hmenu button:has-text("JEKray bench")'); await p.click('#spaceNewMake'); await t.said(/was not made/);
+    ok('SU-104: a full storage says that the bin counts, and that emptying it makes room', /used its 1 GB of cloud storage\. What is in the Bin counts towards it for its 30 days: empty the Bin to make room\./.test(await t.toast()), await t.toast());
+  }, { purges: true });
+  await visit('The bin of an API that cannot empty it', async (p, ok, t, calls) => {
+    await t.menu('.rt-hcard[data-bench=b1]', 'Delete'); await t.said(/moved to the bin/); await t.rail('Bin'); await p.click('.rt-hcard[data-bench=b1] .rt-hmore');
+    const items = await p.evaluate(() => document.querySelector('.rt-hmenu').textContent), note = await p.textContent('.rt-hbinnote'); await p.keyboard.press('Escape'); await p.click('.rt-hcard[data-bench=b1] .rt-hpick');
+    ok('SU-104: with the API from before, nothing is offered that it cannot do, and the bin says that it counts', !/for good/.test(items + await p.textContent('#homePicked')) && !(await p.$('#homeEmptyBin')) && /counts towards the storage/.test(note), [items, note]);
+    calls.fail = m => (m === 'POST' ? { status: 413, code: 'quota', message: 'This workspace has used its 1 GB of cloud storage.' } : null);
+    await t.rail('My benches'); await p.click('#homeNew'); await p.click('.rt-hmenu button:has-text("JEKray bench")'); await p.click('#spaceNewMake'); await t.said(/was not made/);
+    ok('SU-104: and so does a full storage', /counts towards it for its 30 days\.$/.test(await t.toast()), await t.toast());
+  });
+}
 const base0 = p => new URL(p.url()).origin;
-const GROUPS = [saying, finding, layout];
+const GROUPS = [saying, finding, layout, decided];

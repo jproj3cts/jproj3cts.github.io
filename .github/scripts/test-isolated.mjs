@@ -44,6 +44,7 @@ try {
   }
   for (const f of ['base.css', 'build.mjs', 'lint.mjs', 'package.json', 'vendor']) tools('shared/' + f);
   if (app === 'jekion' || app === 'jekcad') tools('shared/test/cloud.mjs');
+  if (app !== 'jeksuite') tools('shared/test/folder-window.mjs');
   for (const name of sharedTests) tools('shared/test/' + name + '.test.mjs');
   for (const entry of JSON.parse(readFileSync(join(source, 'order.json'), 'utf8'))) {
     const f = posix.join(app, 'src', entry);

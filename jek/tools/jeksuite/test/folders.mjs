@@ -54,7 +54,7 @@ async function capture(browser, build, theme, phone) {
   const press = selector => phone ? p.tap(selector) : p.click(selector);
   const rail = title => press('#homeRail button[title="' + title + '"]');
   const foldersReady = () => p.waitForFunction(() =>
-    document.querySelector('[data-folder=f2] .rt-hcount')?.textContent === '3 benches, 1 file' &&
+    document.querySelector('[data-folder=f2] .rt-hcount')?.textContent === '1 folder, 4 items' &&
     document.querySelector('[data-folder=f2] .jekcad') && document.querySelector('[data-tree=f1] .rt-hcount')?.textContent === '3');
   async function shot(step) {
     // Let hover styling and the account button finish transitioning before reading layout.
@@ -80,7 +80,7 @@ async function capture(browser, build, theme, phone) {
       });
       return { theme: document.documentElement.dataset.rtTheme, text: document.body.innerText, elements,
         focus: visible.indexOf(document.activeElement), scroll: [scrollX, scrollY], storage: Object.entries(localStorage).sort(),
-        choices: [...document.querySelectorAll('.rt-hmenu option')].map(o => [o.value, o.textContent]),
+        choices: [...document.querySelectorAll('.rt-hmenu [data-to]')].map(o => [o.dataset.to, o.textContent]),
         cards: [...document.querySelectorAll('.rt-hcard')].map(e => [e.dataset.folder || e.dataset.bench, e.hidden, e.classList.contains('picked')]) };
     });
     assert.equal(state.theme, theme);
@@ -100,13 +100,14 @@ async function capture(browser, build, theme, phone) {
   await shot('root');
   await press('[data-folder=f2] .rt-hpick');
   await press('#homePicked button:has-text("Move to")');
-  await p.waitForSelector('.rt-hmenu select');
+  await p.waitForSelector('.rt-hmenu [data-to]');
   await shot('move');
-  assert.deepEqual(states.at(-1).choices.map(x => x[1]), ['Choose…', 'My benches', 'Levisense']);
+  assert.deepEqual(states.at(-1).choices.map(x => x[1]), ['My benches', 'Levisense']);
   await p.keyboard.press('Escape');
   await p.keyboard.press('Escape');
   await press('[data-folder=f2] .rt-hopen');
   await p.waitForSelector('[data-folder=f3]');
+  await p.waitForTimeout(700);   // (a second press at the same place sooner is a double-click's, and is let pass)
   await press('[data-folder=f3] .rt-hopen');
   await p.waitForSelector('[data-bench=b7]');
   assert.equal(await p.textContent('#homeCrumbs'), 'My benches › Absorption › Old runs');
@@ -135,7 +136,7 @@ async function capture(browser, build, theme, phone) {
   await p.route(failure, r => r.fulfill({ status: 503, json: { error: { message: 'Offline' } },
     headers: { 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Credentials': 'true' } }), { times: 1 });
   await press('[data-folder=f2] .rt-hopen');
-  await p.getByText('Could not reach your benches: Offline').waitFor();
+  await p.getByText('The service did not answer, so this is the list as it last was.').waitFor();
   await shot('error');
   simulateFailure = false;
   // Complete the outgoing page's usage batch before Chromium discards its response on reload.

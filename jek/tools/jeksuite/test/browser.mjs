@@ -76,21 +76,21 @@ export async function check(pw, base, shots) {
       await p.click('#appPreviewOpen'); await p.waitForTimeout(200);
       const op = await p.evaluate(() => window.__opened.slice(-1)[0]);
       ok('Open in JEKion: the bench in JEKion’s tab, at #cloud=<id>', op && op[0] === '/jek/tools/jekion.html#cloud=b2' && op[1] === 'jekion', JSON.stringify(op));
-      // JEKray's: the bench under the pointer is shown beside the list, a click or Enter opens it; its folders count its benches
+      // JEKray's: a click shows a bench beside the list, a double-click or Enter opens it; its folders count its benches
       await p.evaluate(() => [...document.querySelectorAll('#homeRail button')].find(x => x.textContent === 'JEKray').click());
       await p.waitForSelector('.rt-happhead.jekray', { timeout: 5000 }).catch(() => {}); await p.waitForTimeout(300);
       const n1 = await p.evaluate(() => window.__opened.length);
-      await p.hover('.rt-hcard[data-bench=b1] .rt-hopen'); await p.waitForTimeout(150);
+      await p.click('.rt-hcard[data-bench=b1] .rt-hopen'); await p.waitForTimeout(150);
       const ray = await p.evaluate(() => ({ benches: [...document.querySelectorAll('.rt-hcard[data-bench]')].map(c => c.dataset.bench), sel: !!document.querySelector('.rt-hcard[data-bench=b1].sel'), opened: window.__opened.length,
         counts: [...document.querySelectorAll('.rt-hcard.folder .rt-hcount')].map(x => x.textContent), starts: [...document.querySelectorAll('.rt-happhead button.rt-btn')].map(x => x.textContent) }));
-      ok('JEKray’s launch page: its benches alone, the one under the pointer shown (not opened), its folders count its benches (Absorption the one in its folder Old runs), New bench (its designers are in the rail, under it)', ray.benches.join() === 'b1' && ray.sel && ray.opened === n1 && ray.counts.join() === '1 bench,1 bench'
+      ok('JEKray’s launch page: its benches alone, the one clicked shown (not opened), its folders count its benches (Absorption the one in its folder Old runs), New bench (its designers are in the rail, under it)', ray.benches.join() === 'b1' && ray.sel && ray.opened === n1 && ray.counts.join() === '1 bench,1 bench'
         && ray.starts.join('|') === 'Open JEKray|New bench', JSON.stringify(ray));
       if (shots) await p.screenshot({ path: shots + '/jeksuite-launch-dark.png' });
-      await p.click('.rt-hcard[data-bench=b1] .rt-hopen'); await p.waitForTimeout(150);
+      await p.dblclick('.rt-hcard[data-bench=b1] .rt-hopen'); await p.waitForTimeout(150);
       const dbl = await p.evaluate(() => window.__opened.slice(-1)[0]);
       await p.focus('.rt-hcard[data-bench=b1] .rt-hopen'); await p.keyboard.press('Enter'); await p.waitForTimeout(150);
       const ent = await p.evaluate(() => [window.__opened.slice(-1)[0], window.__opened.length]);
-      ok('A single click, or Enter, opens the bench in JEKray', dbl && dbl[0] === '/jek/tools/jekray.html#cloud=b1' && ent[0][0] === '/jek/tools/jekray.html#cloud=b1' && ent[1] === n1 + 2, JSON.stringify([dbl, ent]));
+      ok('A double-click, or Enter, opens the bench in JEKray', dbl && dbl[0] === '/jek/tools/jekray.html#cloud=b1' && ent[0][0] === '/jek/tools/jekray.html#cloud=b1' && ent[1] === n1 + 2, JSON.stringify([dbl, ent]));
       // anything else in the rail leaves it; the back button comes back to it
       await p.evaluate(() => [...document.querySelectorAll('#homeRail button')].find(x => x.textContent === 'My benches' || x.textContent === 'All benches').click());
       await p.waitForTimeout(300);
@@ -167,7 +167,7 @@ export async function check(pw, base, shots) {
       const pic1 = await p.evaluate(() => ({ side: !!document.querySelector('.rt-hside img'), told: window.__told, hash: location.hash }));
       b1.thumb = '/v1/benches/b1/thumb?k=new'; await p.evaluate(() => { location.hash = '#history=b1'; }); await p.waitForSelector('.rt-hside img', { timeout: 5000 }).catch(() => {});
       const pic2 = await p.evaluate(() => !!document.querySelector('.rt-hside img')); delete b1.thumb;
-      ok('#history=<id> opens a bench’s history (an app’s File › History of this bench…), again when asked again; a version restored shows no picture of the one before; the apps are told', pic0 && !pic1.side && pic2 && !pic1.hash && pic1.told.some(m => m.id === 'b1' && m.changed), JSON.stringify([pic0, pic1, pic2]));
+      ok('#history=<id> opens a bench’s history (an app’s File › History of this bench…), again when asked again; a version restored shows no picture of the one before; the apps are told', pic0 && !pic1.side && pic2 && pic1.hash === '#versions=b1' && pic1.told.some(m => m.id === 'b1' && m.changed), JSON.stringify([pic0, pic1, pic2]));
       // the team's workspace
       await p.evaluate(() => [...document.querySelectorAll('#homeRail button')].find(x => x.textContent === 'Levitation lab').click());
       await p.waitForSelector('.rt-hcard[data-bench=b4]', { timeout: 5000 }).catch(() => {});
@@ -309,7 +309,7 @@ export async function check(pw, base, shots) {
       // a folder's card says what it holds; a bench with no picture has its app's mark
       const cards = await p.evaluate(() => ({ counts: [...document.querySelectorAll('.rt-hcard.folder')].map(c => c.querySelector('.rt-hcount').textContent + ':' + [...c.querySelectorAll('.rt-hdots i')].map(i => i.className).join('+')),
         pics: [...document.querySelectorAll('.rt-hcard[data-bench] .rt-happpic')].map(x => x.className.split(' ').pop() + (x.querySelector('svg') ? '' : '?')) }));
-      ok('A folder’s card: how many benches are in it and which apps’; a bench with no picture: its app’s mark', cards.counts.join() === '3 benches, 1 file:jekray+jekfilm+jekcad+file,3 benches:jekray+jekoptic+jekcad' && cards.pics.join() === 'jekray,jekion', JSON.stringify(cards));
+      ok('A folder’s card: how many benches are in it and which apps’; a bench with no picture: its app’s mark', cards.counts.join() === '1 folder, 4 items:jekray+jekfilm+jekcad+file,3 items:jekray+jekoptic+jekcad' && cards.pics.join() === 'jekray,jekion', JSON.stringify(cards));
       // a chip: that app's benches alone, and again for all
       await p.click('#homeChips .rt-hchip.jekion'); await p.waitForSelector('#homeChips .rt-hchip.jekion[aria-pressed=true]', { timeout: 5000 }).catch(() => {});
       const one = await benchesNow();
@@ -350,7 +350,7 @@ export async function check(pw, base, shots) {
       const all = await p.evaluate(() => document.querySelectorAll('.rt-hcard.picked').length);
       await p.keyboard.press('Escape');
       const none = await p.evaluate(() => [document.querySelectorAll('.rt-hcard.picked').length, document.getElementById('homePicked').hidden]);
-      ok('Recent: a bench’s folder in full, as a link; a tick and a Shift-click pick a run (nothing opens), Ctrl+A all, Escape none', where === 'in Absorption › Old runs' && run.picked.join() === 'b1,b5,b6' && run.bar === '3 benches picked' && run.opened === 0 && all === 10 && none[0] === 0 && none[1], JSON.stringify([where, run, all, none]));
+      ok('Recent: a bench’s folder in full, as a link; a tick and a Shift-click pick a run (nothing opens), Ctrl+A all, Escape none', where === 'in Absorption › Old runs' && run.picked.join() === 'b1,b5,b6' && run.bar === '3 items picked' && run.opened === 0 && all === 10 && none[0] === 0 && none[1], JSON.stringify([where, run, all, none]));
       // the list: a table, sorted by a heading, turned round by pressing it again
       await p.click('#homeTools .rt-btn'); await p.waitForSelector('.rt-htable', { timeout: 5000 }).catch(() => {});
       const heads = await p.evaluate(() => [...document.querySelectorAll('.rt-hth .rt-hsort')].map(x => x.textContent.trim()));
@@ -365,7 +365,7 @@ export async function check(pw, base, shots) {
       // picked benches moved with the bar, then binned with Delete
       await p.click('.rt-hcard[data-bench=b1] .rt-hpick'); await p.click('.rt-hcard[data-bench=b2] .rt-hpick');
       await p.evaluate(() => [...document.querySelectorAll('#homePicked .rt-btn')].find(x => /Move to/.test(x.textContent)).click());
-      await p.selectOption('.rt-hmenu select', 'f1'); await p.waitForTimeout(400);
+      await p.click('.rt-hmenu [data-to=f1]'); await p.waitForTimeout(400);
       const movedBar = sent(/^PATCH \/v1\/benches\/b[12]$/).length;
       await p.click('.rt-hcard[data-bench=b2] .rt-hpick'); await p.keyboard.press('Delete'); await p.waitForTimeout(400);
       ok('The picked benches move together from the bar, and Delete bins them', movedBar === 2 && sent(/^DELETE \/v1\/benches\/b2$/).length === 1 && !(await benchesNow()).includes('b2'), JSON.stringify(calls.slice(-8)));
@@ -402,11 +402,11 @@ export async function check(pw, base, shots) {
       const newF = await p.evaluate(() => document.querySelector('.rt-hcard.folder[data-folder^=fnew]').dataset.folder);
       await p.click('.rt-hcard.folder[data-folder=' + newF + '] .rt-hmore');
       await p.evaluate(() => [...document.querySelectorAll('.rt-hmenu button')].find(x => x.textContent === 'Move to…').click());
-      await p.waitForSelector('.rt-hmenu select', { timeout: 5000 }).catch(() => {});
-      const offered = await p.evaluate(() => [...document.querySelectorAll('.rt-hmenu select option')].map(o => o.textContent));
-      await p.selectOption('.rt-hmenu select', 'f2'); await p.waitForTimeout(400);
+      await p.waitForSelector('.rt-hmenu [data-to]', { timeout: 5000 }).catch(() => {});
+      const offered = await p.evaluate(() => [...document.querySelectorAll('.rt-hmenu [data-to]')].map(o => o.textContent));
+      await p.click('.rt-hmenu [data-to=f2]'); await p.waitForTimeout(400);
       const fmoved = sent(new RegExp('^PATCH /v1/workspaces/w_me/folders/' + newF + '$')).length === 1 && !(await p.$('.rt-hcard.folder[data-folder=' + newF + ']'));
-      ok('A folder’s menu moves it into another folder (not into itself, nor where it is)', fmoved && offered.join('|') === 'Choose…|Absorption cell|Absorption cell › Levisense|Absorption cell › Old runs', JSON.stringify([fmoved, offered]));
+      ok('A folder’s menu moves it into another folder (not into itself, nor where it is)', fmoved && offered.join('|') === 'Absorption cell|Absorption cell › Levisense|Absorption cell › Old runs', JSON.stringify([fmoved, offered]));
       await railGo('Absorption cell'); await p.waitForSelector('.rt-hcard[data-bench=b5]', { timeout: 5000 }).catch(() => {}); await p.waitForTimeout(300);
       await p.click('.rt-hcard.folder[data-folder=f3] .rt-hpick'); await p.click('.rt-hcard[data-bench=b5] .rt-hpick');
       const mixed = await p.evaluate(() => document.querySelector('#homePicked b').textContent);
@@ -417,7 +417,7 @@ export async function check(pw, base, shots) {
       await p.waitForSelector('#homeToast.act button', { timeout: 5000 }).catch(() => {}); await p.waitForTimeout(300);
       const gone = !(await benchesNow()).includes('b5'), note = await p.evaluate(() => document.getElementById('homeToast').textContent);
       await p.click('#homeToast button'); await p.waitForSelector('.rt-hcard[data-bench=b5]', { timeout: 5000 }).catch(() => {});
-      ok('Folders are picked with benches; a bench binned has an Undo in its note, which brings it back', mixed === '1 bench and 1 folder picked' && gone && /moved to the bin for 30 days Undo$/.test(note) && sent(/^POST \/v1\/benches\/b5\/undelete$/).length === n0 + 1 && (await benchesNow()).includes('b5'), JSON.stringify([mixed, gone, note]));
+      ok('Folders are picked with benches; a bench binned has an Undo in its note, which brings it back', mixed === '1 coating and 1 folder picked' && gone && /moved to the bin for 30 days Undo$/.test(note) && sent(/^POST \/v1\/benches\/b5\/undelete$/).length === n0 + 1 && (await benchesNow()).includes('b5'), JSON.stringify([mixed, gone, note]));
       // to another workspace: a bench dragged onto it in the rail, or chosen in Move to…
       await railGo('My benches'); await p.waitForSelector('.rt-hcard[data-bench]', { timeout: 5000 }).catch(() => {}); await p.waitForTimeout(300);
       await railGo('Absorption cell'); await p.waitForSelector('.rt-hcard[data-bench=b8]', { timeout: 5000 }).catch(() => {}); await p.waitForTimeout(300);
@@ -425,8 +425,7 @@ export async function check(pw, base, shots) {
       const draggedOut = !(await benchesNow()).includes('b8'), said = await p.evaluate(() => document.getElementById('homeToast').textContent);
       await p.click('.rt-hcard[data-bench=b1] .rt-hmore');
       await p.evaluate(() => [...document.querySelectorAll('.rt-hmenu button')].find(x => x.textContent === 'Move to…').click());
-      await p.waitForSelector('.rt-hmenu select', { timeout: 5000 }).catch(() => {});
-      await p.selectOption('.rt-hmenu select', 'ws:w_lab'); await p.waitForTimeout(500);
+      await p.click('.rt-hmenu [data-to="ws:w_lab"]'); await p.waitForTimeout(500);
       await railGo('Levitation lab'); await p.waitForSelector('.rt-hcard[data-bench=b4]', { timeout: 5000 }).catch(() => {}); await p.waitForTimeout(300);
       const inTeam = await benchesNow();
       await railGo('My benches'); await p.waitForSelector('.rt-hcard.folder', { timeout: 5000 }).catch(() => {}); await p.waitForTimeout(300);
@@ -480,7 +479,7 @@ async function checkUnlike(p, ok) {
     return j(Object.assign({ content: cad(/1$/.test(path) ? '10' : '77') }, b));
   };
   await p.route('http://localhost:8787/**', hook);
-  const show = async () => { await p.evaluate(() => { location.hash = '#history=unlike'; }); await p.waitForFunction(() => document.querySelector('.rt-hev.origin') && !location.hash); };
+  const show = async () => { await p.evaluate(() => { location.hash = '#history=unlike'; }); await p.waitForFunction(() => document.querySelector('.rt-hev.origin') && !/history=/.test(location.hash)); };
   const said = id => p.locator('#' + id).innerText(), merges = () => p.locator('.rt-hev button').filter({ hasText: /Merge|Bring its changes/ }).count();
   await show();
   const none = await merges();

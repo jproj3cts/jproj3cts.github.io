@@ -10,11 +10,13 @@
    is, and a merge by it leaves work out. Compare says so, and Merge is not offered, until it has a branch for each. */
 const NOT_COMPARED = { jekcad: 'JEKcad documents', jekion: 'JEKion benches', jekbox: 'Boxes' };
 export const notCompared = kind => (Object.hasOwn(NOT_COMPARED, String(kind)) ? NOT_COMPARED[kind] : '');
+/* names in order, the numbers in them as numbers: Trap 2 before Trap 10 */
+export const nameOrder = (a, b) => a.localeCompare(b, undefined, { numeric: true });
 /* each folder's own folders, by name: Map(parent id or null -> [folder]) */
 export function folderKids(folders) {
   const ids = new Set(folders.map(f => f.id)), kids = new Map();
   for (const f of folders) { const p = f.parent_id && ids.has(f.parent_id) ? f.parent_id : null; if (!kids.has(p)) kids.set(p, []); kids.get(p).push(f); }
-  for (const list of kids.values()) list.sort((a, b) => a.name.localeCompare(b.name));
+  for (const list of kids.values()) list.sort((a, b) => nameOrder(a.name, b.name));
   return kids;
 }
 function folderIndex(folders) {
@@ -55,17 +57,17 @@ export const APP_ORDER = ['jekray', 'jekoptic', 'jekfilm', 'jekbox', 'jekrf', 'j
 const appRank = b => { const i = APP_ORDER.indexOf(b.tool || 'jekray'); return i < 0 ? APP_ORDER.length : i; };
 /* the benches in an order: 'changed' and 'size' largest first, 'name' and 'folder' by the alphabet, 'app' as the hub
    lists the apps; flip
-   turns it round. where(b) is the bench's folder as text */
+   turns it round. where(b) is the bench's folder as text; when, the date 'changed' goes by (deleted_at in the bin) */
 export const SORTS = { name: 'Name', app: 'App', folder: 'Folder', changed: 'Last changed', size: 'Size' };
-export function sortBenches(benches, key, flip, where) {
-  const name = (a, b) => a.name.localeCompare(b.name);
+export function sortBenches(benches, key, flip, where, when = 'updated_at') {
+  const name = (a, b) => nameOrder(a.name, b.name);
   const by = {
     name,
     app: (a, b) => appRank(a) - appRank(b) || name(a, b),
-    folder: (a, b) => (where ? where(a).localeCompare(where(b)) : 0) || name(a, b),
-    changed: (a, b) => b.updated_at - a.updated_at,
+    folder: (a, b) => (where ? nameOrder(where(a), where(b)) : 0) || name(a, b),
+    changed: (a, b) => b[when] - a[when],
     size: (a, b) => b.size_bytes - a.size_bytes,
-  }[key] || ((a, b) => b.updated_at - a.updated_at);
+  }[key] || ((a, b) => b[when] - a[when]);
   const out = benches.slice().sort(by);
   return flip ? out.reverse() : out;
 }
@@ -77,4 +79,12 @@ export function runOf(ids, from, to) {
   return ids.slice(Math.min(a, b), Math.max(a, b) + 1);
 }
 /* '1 bench', '3 benches', '2 coatings' */
-export const countOf = (n, thing) => n + ' ' + thing + (n === 1 ? '' : /(ch|s|x)$/.test(thing) ? 'es' : 's');
+export const manyOf = thing => thing + (/(ch|s|x)$/.test(thing) ? 'es' : 's');
+export const countOf = (n, thing) => n + ' ' + (n === 1 ? thing : manyOf(thing));
+/* a folder and every folder inside it, itself first: a folder always comes before those in it */
+export function folderTree(folders, id) {
+  return folders.filter(f => f.id === id).concat(folders.filter(f => f.id !== id && folderPath(folders, f.id).some(x => x.id === id))
+    .map(f => ({ f, d: folderPath(folders, f.id).length })).sort((a, b) => a.d - b.d).map(x => x.f));
+}
+/* what the numbers in a run of changes come to: 'Moved 3 benches to “A”', or how far it got when it stopped */
+export const doneSay = (done, n, did) => done + ' of ' + n + ' ' + did;

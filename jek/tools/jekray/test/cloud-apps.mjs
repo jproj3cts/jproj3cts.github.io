@@ -48,6 +48,7 @@ export async function cloudApps(b, only) {
         const v = path.match(/^\/v1\/benches\/b1\/versions\/(\d+)$/);
         if (v) return S.kept.has(+v[1]) ? j({ version: +v[1], content: S.versions[+v[1]] }) : j({ error: { code: 'not_found', message: 'That version is not kept' } }, 404);
         if (path === '/v1/benches/b1/versions') return j({ versions: [...S.kept].map(version => ({ version, label: S.labels[version] || null })) });
+        if (path === '/v1/benches/b1/lease' && m === 'POST') S.leases = (S.leases || 0) + 1;
         if (path === '/v1/benches/b1/lease') return j({ held: true, editing: ME, version: head(), updated_by: ME, updated_at: Date.now(), ...(NEW_API ? { name: S.name, keeps: true } : {}) });
         if (path === '/v1/benches/b1' && m === 'GET') return j({ id: 'b1', name: S.name, tool: app, workspace_id: 'w1', version: head(), content: S.versions[head()], updated_at: Date.now(), updated_by: ME });
         if (path === '/v1/benches/b1' && m === 'PUT') {
@@ -160,6 +161,15 @@ export async function cloudApps(b, only) {
       S.free = true; await p.reload(); await up(p, 22); st.freeTitle = await title();
       await p.click('#btnSave'); await p.waitForTimeout(600); st.free = got.length; st.toast = await toast();
       return [st.cloud === 21 && st.kept && /to the cloud/.test(st.title) && !st.files && st.key === 22 && !st.files2 && st.file === 1 && /file/.test(st.freeTitle) && st.free === 2 && /Downloaded/.test(st.toast), JSON.stringify(st)];
+    });
+    await scene('l worked on offline, closed and opened again: in the cloud, and leased', async ({ S, tab, set, up, inCloud, ctx }) => {
+      let p = await tab();
+      const menu = () => p.evaluate(() => ['btnCloudFork', 'btnCloudHist'].map(id => document.getElementById(id)).filter(Boolean).map(e => !e.hidden && e.getAttribute('aria-disabled') !== 'true' && !e.disabled && !e.classList.contains('rt-off')).join());
+      const st = { first: await menu() };
+      S.offline = true; await set(p, 21); await p.close(); await new Promise(r => setTimeout(r, 400)); S.offline = false;
+      const n = S.leases; p = await ctx.newPage(); await p.goto(origin + '/jek/tools/' + app + '.html#cloud=b1'); await up(p, 21); await p.waitForTimeout(1500);
+      Object.assign(st, { menu: await menu(), leased: S.leases > n, cloud: inCloud() });
+      return [/true/.test(st.first) && st.menu === st.first && st.leased && st.cloud === 21, JSON.stringify(st)];
     });
   }
   srv.close();

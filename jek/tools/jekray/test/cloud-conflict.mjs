@@ -34,7 +34,10 @@
     31  leaving with changes: not asked when they are kept in this browser, the last one too; asked when there is no room
     32  Share opens on the links there are, making none; Make a link makes one, once for the same bench; one deleted there makes room
     33  local and cloud saves during a tolerance study keep the design, without the trial values
-    34  a paused optimisation saves only the design, and cannot overwrite a subsequent edit */
+    34  a paused optimisation saves only the design, and cannot overwrite a subsequent edit
+    35  a design changed, its tab closed at once and opened again: the designer shows that design, and a change to it goes up
+    36  the same of a bench, and of work done offline: the File menu knows it is in the cloud, and its lease is asked for
+    37  opening another bench fails: the one that was here is linked and leased as before */
 import { createServer } from 'node:http'; import { readFile } from 'node:fs'; import { extname, join } from 'node:path'; import { fileURLToPath } from 'node:url';
 import { cloudApps } from './cloud-apps.mjs';
 // --new-api: the API as migration 0025 makes it, else as before; --root=<dir>: another build of the site (an old page)
@@ -68,7 +71,7 @@ async function scene(name, run) {
     let mm = path.match(/^\/v1\/benches\/b1\/versions\/(\d+)$/);
     if (mm) return S.kept.has(+mm[1]) ? j(route, { version: +mm[1], content: S.versions[+mm[1]] }) : j(route, { error: { code: 'not_found', message: 'That version is not kept' } }, 404);
     if (path === '/v1/benches/b1/versions') return j(route, { bench: 'b1', versions: [...S.kept].sort((a, b) => b - a).map(v => ({ version: v, label: S.labels[v] || null, created_at: 1 })) });
-    if (path === '/v1/benches/b1' && m === 'GET' && S.missing) return j(route, { error: { code: 'not_found', message: 'Not found' } }, 404);
+    if ((path === '/v1/benches/none' || path === '/v1/benches/b1' && S.missing) && m === 'GET') return j(route, { error: { code: 'not_found', message: 'Not found' } }, 404);
     if (path === '/v1/benches/b1' && m === 'GET' && S.delay) await new Promise(r => setTimeout(r, S.delay));
     if (path === '/v1/benches/b1' && m === 'GET') return j(route, { id: 'b1', name: S.name, tool: 'jekray', workspace_id: 'w1', version: head(), content: S.versions[head()], updated_at: Date.now() - 4000, updated_by: S.by });
     if (path === '/v1/benches/b1' && m === 'PUT') {
@@ -92,6 +95,7 @@ async function scene(name, run) {
     if (path === '/v1/workspaces/w1/benches' && m === 'POST') { const x = JSON.parse(q.postData()); S.made.push(x); return j(route, { id: 'n' + S.made.length, workspace_id: 'w1', name: x.name, version: 1 }, 201); }
     if (path.endsWith('/thumb') && m === 'PUT') { S.pics.push(path.split('/')[3]); return j(route, { thumb: '/x' }); }
     if (path.endsWith('/lease')) {
+      if (m === 'POST') S.leases = (S.leases || 0) + 1;
       if (m === 'POST' && S.lease && JSON.parse(q.postData() || '{}').take) S.lease = null;
       return j(route, { held: !S.lease, editing: S.lease, version: head(), updated_at: Date.now() - 4000, updated_by: S.by, ...(NEW_API ? { name: S.name, keeps: true } : {}) });
     }
@@ -576,6 +580,53 @@ await scene('34 optimisation candidates stay out of saves and undo', async ({ p,
   return [first.every(([x, y, m]) => x === 80 && y === 1 && m === before.nominal && Number.isFinite(m)) &&
     second.every(([x, y, m]) => x === 91 && y === 1 && m === edited && Number.isFinite(m)) &&
     after[0] === 91 && after[1] === 1 && after[2] === before.steps + 1 && /changed/.test(after[3]), JSON.stringify({ first, second, after })];
+});
+/* the page opened again in a new tab at the bench's address */
+const again = async (ctx, where) => { const q = await ctx.newPage(); await q.goto(origin + '/jek/tools/jekray.html' + where); await ready(q); await q.waitForTimeout(1200); return q; };
+for (const [mode, ws] of [['optic', '#lensWs'], ['rfd', '#rfWs']]) await scene('35 a design (' + mode + ') closed at once and opened again', async ({ p, ctx, S, head, errs }) => {
+  // (its numbers as they stand in the designer, and the design the page holds)
+  const boxes = q => q.locator(ws + ' input').filter({ visible: true }).evaluateAll(l => l.map(i => i.value).filter(v => /^-?\d+(\.\d+)?$/.test(v)).join(' '));
+  const type = async (q, from, to) => { const l = q.locator(ws + ' input').filter({ visible: true }); for (let i = 0; i < await l.count(); i++) if (await l.nth(i).inputValue() === from) { await l.nth(i).fill(to); await l.nth(i).press('Enter'); await q.waitForTimeout(700); return true; } return false; };
+  const press = async q => { await q.evaluate(() => window.JEKray && document.getElementById('btnCloudSave').click()); await q.waitForTimeout(1800); };
+  await p.close();
+  let q = await ctx.newPage(); await q.goto(origin + '/jek/tools/jekray.html?' + mode); await ready(q);
+  const made = await q.evaluate(() => window.JEKray.serialize()); made.name = 'Mine'; await q.close();
+  S.name = 'Mine'; S.versions[1] = S.versions[2] = JSON.stringify(made);
+  q = await again(ctx, '?' + mode + '#cloud=b1'); q.on('pageerror', e => errs.push(e.message));
+  const stock = await boxes(q), first = stock.split(' ').find(v => v !== '0' && v !== '1');
+  if (!first || !await type(q, first, '75')) return [false, 'no box to type in: ' + stock];
+  const was = await boxes(q);
+  S.drop = true; await q.evaluate(() => { document.getElementById('btnCloudSave').click(); }); await q.waitForTimeout(400); await q.close(); await new Promise(r => setTimeout(r, 600));
+  const sent = head();
+  q = await again(ctx, '?' + mode + '#cloud=b1'); q.on('pageerror', e => errs.push(e.message));
+  const shown = await boxes(q), name = await q.evaluate(() => document.getElementById('projName')?.value ?? '');
+  const typed = await type(q, '75', '77'); await press(q);
+  const up = S.versions[head()], held = await q.evaluate(() => JSON.stringify(window.JEKray.serialize().elements)), open = await q.evaluate(() => document.getElementById('cloudConflict').open);
+  return [sent === 3 && was !== stock && shown === was && typed && !open && JSON.stringify(JSON.parse(up).elements) === held && /\b77\b/.test(await boxes(q)) && JSON.parse(up).name === 'Mine', JSON.stringify({ sent, head: head(), stock, was, shown, name, typed, puts: S.puts })];
+});
+/* whether the File menu offers what a bench in the cloud has */
+const inMenu = q => q.evaluate(() => ['btnCloudFork', 'btnCloudHist'].map(id => document.getElementById(id).getAttribute('aria-disabled')).join());
+await scene('36 a bench closed at once, or worked on offline, and opened again', async ({ p, ctx, S, head }) => {
+  const st = { first: await inMenu(p), leases: S.leases };
+  await nudge(p, 90); await p.waitForTimeout(700); S.drop = true; await p.close({ runBeforeUnload: true }); await new Promise(r => setTimeout(r, 1500));
+  let n = S.leases, q = await again(ctx, '#cloud=b1'); await q.waitForTimeout(1500);
+  st.closed = { menu: await inMenu(q), leased: S.leases > n, up: at(S, head()), puts: S.puts.splice(0).map(x => x.match + ">" + x.head).join() };
+  S.offline = true; await nudge(q, 95); await q.waitForTimeout(1500); await q.close(); await new Promise(r => setTimeout(r, 500)); S.offline = false;
+  n = S.leases; q = await again(ctx, '#cloud=b1'); await q.waitForTimeout(1500);
+  st.offline = { menu: await inMenu(q), leased: S.leases > n, up: at(S, head()), puts: S.puts.splice(0).map(x => x.match + ">" + x.head).join() };
+  await nudge(q, 97); await q.waitForTimeout(1500); await q.close();
+  // someone else has it meanwhile: said, as on any bench of theirs
+  S.lease = SAM; q = await again(ctx, '#cloud=b1');
+  st.sam = await q.evaluate(() => !document.getElementById('cloudLock').hidden);
+  const good = (x, to) => x.menu === 'false,false' && x.leased && x.up === to;
+  return [st.first === 'false,false' && good(st.closed, 90) && good(st.offline, 95) && st.sam, JSON.stringify(st)];
+});
+await scene('37 another bench cannot be opened', async ({ p, S, head, say }) => {
+  const n = S.leases;
+  await p.evaluate(() => { location.hash = '#cloud=none'; }); await p.waitForTimeout(2500);
+  const st = { menu: await inMenu(p), leased: S.leases > n, link: await p.evaluate(() => (JSON.parse(localStorage.getItem('jek-raytracer-session-v1')).cloudLink || {}).id), x: (await say()).x, head: head() };
+  await nudge(p, 91); await p.evaluate(() => document.getElementById('btnCloudSave').click()); await p.waitForTimeout(1800); st.up = at(S, head());
+  return [st.menu === 'false,false' && st.leased && st.link === 'b1' && st.x === 80 && st.head === 2 && st.up === 91, JSON.stringify(st)];
 });
 // the other apps that save to the cloud, by the same rules
 if (!process.argv.some(a => /^--(offline|tabs|only=)/.test(a))) failed += await cloudApps(b);

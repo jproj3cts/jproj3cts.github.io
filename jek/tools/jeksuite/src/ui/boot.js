@@ -8,7 +8,7 @@ import { EXP_KEY, EXP_PICKS } from '../../../shared/core/exp-list.js';
 /* ==========================================================================
    JEKsuite's start: the theme (JEKray's, so the hub and the apps look alike), the account and the home wired, the
    visit counted, and the account looked up; the benches come once it is known. This tab is the hub's: the apps'
-   My benches open here (window 'jeksuite') rather than a new tab each time.
+   My files open here (window 'jeksuite') rather than a new tab each time.
    ========================================================================== */
 themeApply();
 if (typeof matchMedia === 'function') matchMedia('(prefers-color-scheme: dark)').addEventListener('change', themeApply);

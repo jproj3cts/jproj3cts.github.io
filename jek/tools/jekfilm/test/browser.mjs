@@ -179,11 +179,11 @@ export async function check(pw, base, shots) {
       await p.waitForFunction(() => window.JEKfilm.link()?.version === 3);
       await p.click('#filmAddLayer');
       await p.keyboard.press('Control+s');
-      await p.waitForFunction(t => document.getElementById('filmStatus').textContent.includes(t), status === 401 ? 'have been signed out. Sign in to go on saving' : 'not saved');
+      await p.waitForFunction(t => document.getElementById('status').textContent.includes(t), status === 401 ? 'have been signed out. Sign in to go on saving' : 'Not saved');
       await p.waitForFunction(() => JSON.parse(localStorage.getItem('jek-film-v1'))?.layers.length === 3);
       const state = await p.evaluate(() => ({
         link: window.JEKfilm.link(), layers: window.JEKfilm.film().layers,
-        kept: JSON.parse(localStorage.getItem('jek-film-v1')).layers, status: document.getElementById('filmStatus').textContent,
+        kept: JSON.parse(localStorage.getItem('jek-film-v1')).layers, status: document.getElementById('status').textContent,
       }));
       ok('Save refused (' + status + '): visible failure, edits and local copy kept, cloud version unchanged',
         state.link?.dirty && state.link.version === 3 && api.benches.c1.version === 3 && state.layers.length === 3
@@ -202,13 +202,13 @@ export async function check(pw, base, shots) {
     {
       const { p, errs, api } = await page('#cloud=c1', { signedIn: true, pro: true });
       await p.waitForFunction(() => window.JEKfilm.link(), null, { timeout: 8000 }).catch(() => {});
-      const o = await p.evaluate(() => ({ name: window.JEKfilm.film().name, link: window.JEKfilm.link(), where: document.getElementById('filmWhere').textContent, hash: location.hash }));
-      ok('#cloud=<id>: the coating opened from the cloud and linked to it', o.name === 'V-coat 1064' && o.link && o.link.id === 'c1' && o.link.version === 3 && o.where === 'In the cloud' && !o.hash, JSON.stringify(o));
+      const o = await p.evaluate(() => ({ name: window.JEKfilm.film().name, link: window.JEKfilm.link(), where: document.getElementById('savedLine').textContent, hash: location.hash }));
+      ok('#cloud=<id>: the coating opened from the cloud and linked to it', o.name === 'V-coat 1064' && o.link && o.link.id === 'c1' && o.link.version === 3 && /^Saved to the cloud/.test(o.where) && !o.hash, JSON.stringify(o));
       await p.click('#filmAddLayer'); await p.waitForTimeout(100);
-      const dirty = await p.evaluate(() => document.getElementById('filmWhere').textContent);
+      const dirty = await p.evaluate(() => document.getElementById('savedLine').textContent);
       await p.keyboard.press('Control+s'); await p.waitForTimeout(400);
       const put = api.bodies.slice(-1)[0], saved = await p.evaluate(() => window.JEKfilm.link());
-      ok('Edited, then Ctrl+S: saved to the cloud as a version, with three layers', dirty === 'In the cloud, not saved yet' && put && put.checkpoint && JSON.parse(put.content).layers.length === 3 && saved.version === 4 && !saved.dirty, JSON.stringify([dirty, put && put.checkpoint, saved]));
+      ok('Edited, then Ctrl+S: saved to the cloud as a version, with three layers', dirty === 'Not saved yet' && put && put.checkpoint && JSON.parse(put.content).layers.length === 3 && saved.version === 4 && !saved.dirty, JSON.stringify([dirty, put && put.checkpoint, saved]));
       ok('Its picture sent for JEKsuite', api.calls.includes('PUT /v1/benches/c1/thumb'), api.calls.join(' '));
       // a newer version saved elsewhere: the person chooses
       api.benches.c1.version = 9; api.benches.c1.content = JSON.stringify(Object.assign(JSON.parse(api.benches.c1.content), { layers: [{ n: 1.38, d: 111 }] }));
@@ -255,7 +255,7 @@ export async function check(pw, base, shots) {
     {
       const { p, errs, api } = await page('#cloud=c2', { signedIn: true, pro: true, othersEditing: true });
       await p.waitForSelector('#filmLock[open]', { timeout: 8000 }).catch(() => {});
-      const asked = await p.evaluate(() => ({ open: !!document.querySelector('#filmLock[open]'), h: (document.querySelector('#filmLock h2') || {}).textContent, where: document.getElementById('filmWhere').textContent }));
+      const asked = await p.evaluate(() => ({ open: !!document.querySelector('#filmLock[open]'), h: (document.querySelector('#filmLock h2') || {}).textContent, where: document.getElementById('savedLine').textContent }));
       ok('A coating someone else is editing: who, and look, take over or copy', asked.open && asked.h === 'Sam Reid is editing this coating' && /Sam Reid is editing/.test(asked.where), JSON.stringify(asked));
       await p.click('#flLook');
       await p.click('#filmAddLayer'); await p.keyboard.press('Control+s'); await p.waitForTimeout(300);

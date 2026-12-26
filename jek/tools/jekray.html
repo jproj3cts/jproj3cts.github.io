@@ -2578,7 +2578,7 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
             <div class="rt-menu rt-imenu" role="menu" id="recentMenu"></div>
             </div>
             <button type="button" role="menuitem" data-icon="gallery" data-click="btnExamples">Open an example…</button>
-            <button type="button" role="menuitem" id="btnCloudList" class="rt-cloud" data-icon="cloud" hidden title="Every cloud bench, of every app, on JEKsuite (in its own tab)">My benches on JEKsuite…</button>
+            <button type="button" role="menuitem" id="btnCloudList" class="rt-cloud" data-icon="cloud" hidden title="Every file in the cloud, of every app, on JEKsuite (in its own tab)">My files on JEKsuite…</button>
             <div class="sep"></div>
             <button type="button" role="menuitem" id="btnSaveFile" data-icon="save" data-need="account" data-what="save the bench as a file">Save as .jekray<span class="k">Ctrl+S</span></button>
             <button type="button" role="menuitem" id="btnCloudSave" class="rt-cloud" data-icon="upload" hidden>Save to cloud</button>
@@ -14343,7 +14343,7 @@ function exerciseArrival(search) {
 const NUDGE_DAYS = 7;
 const nudgeCapOk = (last, now) => !(now - (Number(last) || 0) < NUDGE_DAYS * 864e5);
 // a link that opens something of its own: a shared bench, an example, a tour, the gallery, the JEKrayPro box,
-// My benches, a pack, an invitation, or a sign-in or payment coming back
+// My files, a pack, an invitation, or a sign-in or payment coming back
 const OWN_LINK = /[#?&](p=|s=|demo=|tour=|examples|pro\b|benches|pack=|jekinvite=|jekauth=|jekbilling=)/;
 /* The return-visit card: the bench was restored from this browser on a later visit (not a reload in the same
    session), the person is known to be signed out, the bench has parts, nothing else is up (the welcome note, a
@@ -26434,7 +26434,7 @@ function renderAll(stale) {
   if (exporting && !thumbing && !figure) drawCredit();
 }
 /* on an exported picture: where it was made */
-let thumbing = false;                 // drawing My benches' picture of the bench: no credit line
+let thumbing = false;                 // drawing My files' picture of the bench: no credit line
 function setThumbing(v) { return (thumbing = v); }
 function drawCredit() {
   ctx.save();
@@ -48602,7 +48602,7 @@ function savedWords(s) {
   if (s.viewer) return W('view', 'View only', 'View only: your role in its team does not save to it' + (dirty ? '. Your changes are kept in this browser' : ''));
   if (s.editing) return W('other', s.editing + ' is editing', s.editing + ' is editing' + (dirty ? '. Your changes are kept in this browser, not in the cloud' : ''));
   if (s.busy) return W('saving', 'Saving\u2026', 'Saving to the cloud\u2026');
-  if (!dirty) return W('saved', 'Saved to the cloud' + (s.at ? ' ' + savedTime(s.at) : ''));
+  if (!dirty) return W('saved', 'Saved to the cloud' + (s.at ? ' ' + savedTime(s.at) : ''), s.following ? 'A newer version is in the cloud: it is shown once you are done here' : '');
   if (s.standing === 'ended') return W('here', 'In this browser only', PLAN_ENDED);
   if (link.newer) return W('dirty', 'Not saved yet', 'Not saved: changed in another tab or device. Save to cloud asks which to keep');
   if (s.offline) return W('offline', 'Offline: kept in this browser', 'Offline: kept in this browser, and saved to the cloud when back');
@@ -48677,7 +48677,7 @@ const savedAgo = t => {
      keeper()                    (or none) what keeps the bench in this browser (io/earlier.js), for the copies not sent
      thing                       'bench', 'Part Studio', 'coating' */
 function cloudSaver(app) {
-  let timer = null, waiting = null, idle = [], busy = false, again = false, edits = 0, looked = 0, told = 0, own = false, heardTab = null, cut = {}, chan = null, since = 0, last = 0, size = 0, fault = null;
+  let timer = null, waiting = null, idle = [], busy = false, again = false, edits = 0, looked = 0, told = 0, own = false, heardTab = null, cut = {}, chan = null, since = 0, last = 0, size = 0, fault = null, following = false;
   const text = () => { const t = app.content(); size = t.length; return t; };
   /* what is said, and the bar's line looked at again */
   const say = t => { app.say(t); shown(); }, shown = () => { if (app.shown) app.shown(); };
@@ -48828,7 +48828,7 @@ function cloudSaver(app) {
       return true;
     }
     clearTimeout(timer); timer = null;
-    busy = true; again = false; fault = null;
+    busy = true; again = false; fault = null; following = false;
     if (opts.checkpoint && !opts.quiet) link.byHand = true;              // (asked for: kept in the history even when it only goes up at a later try, after a reload perhaps)
     const byHand = !!link.byHand, tried = byHand && opts.quiet;
     const content = text(), typed = app.name(), at = edits, mark = benchMark(content), label = link.label;
@@ -48929,7 +48929,7 @@ function cloudSaver(app) {
   async function follow(link, by) {
     try {
       const ok = atWork() ? false : await takeUp(link, () => nothingNew(link) && !atWork(), by);
-      if (ok === false && app.link() === link) { say('A newer version is in the cloud: it is shown once you are done here'); waitFor(link); }
+      if (ok === false && app.link() === link) { following = true; say('A newer version is in the cloud: it is shown once you are done here'); waitFor(link); }
       if (!ok) return false;
       whenSeen(() => app.toast(theirs(by) ? by.name + ' saved a newer version of this ' + app.thing + ': it is shown now.' : 'Opened the newer version of \u201c' + link.name + '\u201d, saved from ' + other));
       return true;
@@ -49024,10 +49024,10 @@ function cloudSaver(app) {
     window.addEventListener('pageshow', e => { if (e.persisted) leaseStart(); });
   }
   /* a new link, or none */
-  function relink(link) { looked = 0; since = 0; fault = null; own = false; clearTimeout(timer); clearTimeout(waiting); timer = waiting = null; again = false; app.unask(); app.setLink(link); return leaseStart(); }
+  function relink(link) { looked = 0; since = 0; fault = null; following = false; own = false; clearTimeout(timer); clearTimeout(waiting); timer = waiting = null; again = false; app.unask(); app.setLink(link); return leaseStart(); }
   /* how things stand, for savedWords. (Offline is said of changes the cloud has not had) */
   const state = () => { const link = app.link(); return { link, standing: standing(link), busy: busy && !(link && link.dirty === false), editing: lease.editing && !lease.held ? lease.editing.name : '', at: link && link.at,
-    offline: !!(fault && fault.offline) || typeof navigator !== 'undefined' && navigator.onLine === false, failed: fault && fault.text ? fault.text : '' }; };
+    offline: !!(fault && fault.offline) || typeof navigator !== 'undefined' && navigator.onLine === false, failed: fault && fault.text ? fault.text : '', following }; };
   return {
     state, stand, halted: () => !!standing(app.link()), linkSays: link => (!link ? '' : haltWords[standing(link)] && (link.dirty || standing(link) === 'out') ? haltWords[standing(link)] : link.dirty ? 'Saving to the cloud shortly' : 'Saved to the cloud'),
     /* signed out with a cloud bench here: said, true. outAtSave: at a Save, once the account has been looked at again */
@@ -82560,7 +82560,7 @@ function tasterOut(what) {
     if (m('academic_monthly')) price.replaceChildren(h('b', null, 'Students and university staff: '), 'JEKrayPro is ' + m('academic_monthly') + ' a month' + (m('academic_yearly') ? ' or ' + m('academic_yearly') + ' a year' : '') + ' with your university email' + (m('pro_monthly') ? ' (' + m('pro_monthly') + ' a month otherwise)' : '') + '.');
   }).catch(() => { /* the line as it is */ });
   dlg.replaceChildren(h('h2', { id: 'tasterOutTitle' }, 'Your free share links are all in use'),
-    h('p', null, 'A free account keeps ' + lim + ' share links at once: delete an old one in My benches, under My links, to make another. JEKrayPro has them without a limit, with saving to the cloud.'),
+    h('p', null, 'A free account keeps ' + lim + ' share links at once: delete an old one in My files, under My links, to make another. JEKrayPro has them without a limit, with saving to the cloud.'),
     price,
     h('p', null, h('b', null, 'Founding members: '), 'subscribe during the open beta and keep that price for as long as you stay subscribed.'),
     h('div', { class: 'rt-actions' },
@@ -86601,9 +86601,9 @@ async function showSubscribe() {
   else licNote.append('Pay now and your account is made from the address you pay with; you are signed in when you come back. Already have an account? ',
     h('button', { type: 'button', class: 'rt-link', onclick: () => { dlg.close(); proSignIn(); } }, 'Sign in'), ' first.');
   box.replaceChildren(licNote, tabs, h('div', { class: 'rt-subcards' },
-    card('pro', 'JEKrayPro', 'For anyone: your benches in the cloud, with their history, on every device; copies, folders, your own parts and any number of share links.'),
+    card('pro', 'JEKrayPro', 'For anyone: your files in the cloud, with their history, on every device; copies, folders, your own parts and any number of share links.'),
     card('academic', 'Academic', 'The same, at half the price, for students and staff at a university.', { node: acNode, email: ac ? null : acMail, err: acErr }),
-    card('team', 'Team', 'For a lab, group or company: one workspace everyone works in, with roles, invitations by email and an activity record. A seat each for the owner, admins and editors, at least three; viewers are free. Each seat has JEKrayPro on their own benches too.', { seat: true, go: teamGo })));
+    card('team', 'Team', 'For a lab, group or company: one workspace everyone works in, with roles, invitations by email and an activity record. A seat each for the owner, admins and editors, at least three; viewers are free. Each seat has JEKrayPro on their own files too.', { seat: true, go: teamGo })));
 }
 // Continue to payment: straight to Stripe, signed in or not (POST /v1/billing/checkout); an API from before it, signed in,
 // takes the account's own checkout instead
@@ -86771,7 +86771,7 @@ function showEmailSignIn(link) {
     other.hidden = !!link; other.textContent = code ? 'I have a password' : 'New here, or forgotten your password? Email me a code instead';
     note.textContent = link ? 'The address is added to this account as a way to sign in, and becomes its verified email. We send a 6-digit code to it; type the code here.'
       : code ? 'We email you a link: click it and you are signed in (or type the 6-digit code in it here). New here? That makes your account, and you may choose a password for next time. Forgotten a password? Sign in this way and choose a new one.'
-      : 'Your JEKray account: the address and the password you chose. If you have signed in with Google or Microsoft before, use those, or link the address from the account menu so your benches stay in one account.';
+      : 'Your JEKray account: the address and the password you chose. If you have signed in with Google or Microsoft before, use those, or link the address from the account menu so your files stay in one account.';
   };
   const finish = async r => {
     dlg.close();
@@ -86878,7 +86878,7 @@ function showAccount() {
   name.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); save.click(); } });
   const ids = (account.identities || []).map(i => PROVIDER_NAMES[i.provider] + (i.provider === 'orcid' || i.provider === 'email' ? ' ' + i.subject : ''));
   body.replaceChildren(
-    h('div', { class: 'rt-acctpic' }, pic, h('div', null, h('p', null, 'Your picture is shown beside your name to the people you share a team with: on their benches, and while you are editing one.'), h('div', { class: 'rt-row' }, choose, remove, file))),
+    h('div', { class: 'rt-acctpic' }, pic, h('div', null, h('p', null, 'Your picture is shown beside your name to the people you share a team with: on their files, and while you are editing one.'), h('div', { class: 'rt-row' }, choose, remove, file))),
     h('label', { for: 'acctName' }, 'Your name, as others see it'), h('div', { class: 'rt-row' }, name, save),
     h('p', null, u.email ? 'Email: ' + u.email + ' (from your sign-in; it is where invitations and receipts go).' : 'Your sign-in gave no email address.'),
     h('p', null, 'Signed in with ' + (ids.join(' and ') || 'nothing yet') + '. Link another, or delete the account, from the account menu.'),
@@ -86892,7 +86892,7 @@ function showAccount() {
    activity record; the owner hands the team on or deletes it. The seats follow the members:
    the API brings the subscription's quantity to the paid members on every change. */
 const ROLE_NAMES = { owner: 'Owner', admin: 'Admin', editor: 'Editor', viewer: 'Viewer' };
-const ROLE_NOTES = { admin: 'invites, removes and sets roles; takes a seat', editor: 'saves benches; takes a seat', viewer: 'opens and exports benches; free' };
+const ROLE_NOTES = { admin: 'invites, removes and sets roles; takes a seat', editor: 'saves files; takes a seat', viewer: 'opens and exports files; free' };
 const jsonReq = (method, obj) => ({ method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(obj) });
 const when = t => new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 async function createTeam() {
@@ -86949,9 +86949,9 @@ async function showTeam(id) {
       plan.push(h('p', null, 'Your seat here gives you JEKrayPro, so your own subscription' + (mine.plan.period_end ? ', which renews ' + shortDate(mine.plan.period_end) + ',' : '') + ' is no longer needed. ',
         h('button', { type: 'button', class: 'rt-link', onclick: act(async () => {
           const r = await api('/v1/workspaces/' + mine.id + '/billing/cancel', jsonReq('POST', {}));
-          acctSay('Your own subscription ends ' + (r.cancel_at ? shortDate(r.cancel_at) : 'at the end of its period') + '; your personal benches stay yours and keep saving through the team’s seat.');
+          acctSay('Your own subscription ends ' + (r.cancel_at ? shortDate(r.cancel_at) : 'at the end of its period') + '; your personal files stay yours and keep saving through the team’s seat.');
         }) }, 'Stop it at the end of its period'),
-        '. Nothing is lost: your personal workspace and its benches stay, and the seat covers saving to them.'));
+        '. Nothing is lost: your personal workspace and its files stay, and the seat covers saving to them.'));
     }
     if (owner && p.billing) {
       const other = p.interval === 'month' ? 'year' : 'month';
@@ -86959,7 +86959,7 @@ async function showTeam(id) {
         !p.cancel_at && p.interval ? h('button', { type: 'button', class: 'rt-btn', onclick: () => switchInterval(id, other) }, other === 'year' ? 'Switch to yearly billing' : 'Switch to monthly billing') : null));
     }
   } else {
-    plan.push(h('p', null, h('b', null, p ? 'The team’s subscription has ' + (p.status === 'past_due' ? 'paused: a payment failed' : 'ended') : 'No subscription yet'), '. Until the team is subscribed its members can open and export its benches but not save to it. ' + seatsLine + '.'));
+    plan.push(h('p', null, h('b', null, p ? 'The team’s subscription has ' + (p.status === 'past_due' ? 'paused: a payment failed' : 'ended') : 'No subscription yet'), '. Until the team is subscribed its members can open and export its files but not save to it. ' + seatsLine + '.'));
     if (owner) {
       const tabs = h('div', { class: 'rt-subtabs', role: 'radiogroup', 'aria-label': 'Billing period' },
         ...[['month', 'Monthly'], ['year', 'Yearly']].map(([v, label]) => h('button', { type: 'button', role: 'radio', 'aria-checked': subInterval === v ? 'true' : 'false', class: 'rt-btn', onclick: () => { subInterval = v; again(); } }, label)));
@@ -86980,7 +86980,7 @@ async function showTeam(id) {
   };
   const members = h('table', null, h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Name'), manages ? h('th', { scope: 'col' }, 'Email') : null, h('th', { scope: 'col' }, 'Role'), h('th', { scope: 'col' }, 'Since'), h('th', { scope: 'col' }))),
     h('tbody', null, ...t.members.map(m => h('tr', null, h('td', null, h('span', { class: 'rt-name' }, avatarNode({ name: m.name, avatar: m.avatar }), m.name + (me && m.user_id === me.id ? ' (you)' : ''))), manages ? h('td', { class: 'team-muted' }, m.email || '') : null, roleCell(m), h('td', { class: 'team-muted' }, shortDate(m.joined_at)),
-      h('td', { class: 'team-act' }, manages && canSet(m) && !(me && m.user_id === me.id) ? h('button', { type: 'button', class: 'rt-link', onclick: act(async () => { if (!confirm('Remove ' + m.name + ' from the team? Their benches here stay with the team.')) throw Object.assign(new Error(''), { quiet: true }); await api('/v1/teams/' + id + '/members/' + m.user_id, { method: 'DELETE' }); }, 'Removed') }, 'Remove') : null)))));
+      h('td', { class: 'team-act' }, manages && canSet(m) && !(me && m.user_id === me.id) ? h('button', { type: 'button', class: 'rt-link', onclick: act(async () => { if (!confirm('Remove ' + m.name + ' from the team? Their files here stay with the team.')) throw Object.assign(new Error(''), { quiet: true }); await api('/v1/teams/' + id + '/members/' + m.user_id, { method: 'DELETE' }); }, 'Removed') }, 'Remove') : null)))));
   // invitations
   const invites = [];
   if (manages) {
@@ -87020,13 +87020,13 @@ async function showTeam(id) {
       ends.push(h('p', null, 'Hand the team on: the new owner takes over its subscription and billing, and you stay as an admin.'),
         h('div', { class: 'uni-row' }, sel, h('button', { type: 'button', class: 'rt-btn', onclick: act(async () => { const m = others.find(o => o.user_id === sel.value); if (!confirm('Make ' + m.name + ' the owner of ' + t.name + '? They take over its billing.')) throw Object.assign(new Error(''), { quiet: true }); await api('/v1/teams/' + id + '/transfer', jsonReq('POST', { user_id: sel.value })); }, 'The team has a new owner') }, 'Hand on')));
     }
-    ends.push(h('p', null, 'Deleting the team cancels its subscription now and takes every bench in it, with its history, for everyone. It cannot be undone.'),
+    ends.push(h('p', null, 'Deleting the team cancels its subscription now and takes every file in it, with its history, for everyone. It cannot be undone.'),
       h('button', { type: 'button', class: 'rt-btn danger', onclick: async () => {
-        if ((prompt('To delete the team and all its benches, type its name: ' + t.name) || '').trim() !== t.name) return;
+        if ((prompt('To delete the team and all its files, type its name: ' + t.name) || '').trim() !== t.name) return;
         try { await api('/v1/teams/' + id, { method: 'DELETE' }); dlg.close(); await loadAccount(); acctSay('Team deleted'); } catch (err) { acctSay(err.message, true); }
       } }, 'Delete the team…'));
   } else {
-    ends.push(h('p', null, 'Benches you saved here stay with the team.'), h('button', { type: 'button', class: 'rt-btn', onclick: async () => {
+    ends.push(h('p', null, 'Files you saved here stay with the team.'), h('button', { type: 'button', class: 'rt-btn', onclick: async () => {
       if (!confirm('Leave ' + t.name + '?')) return;
       try { await api('/v1/teams/' + id + '/leave', { method: 'POST' }); dlg.close(); await loadAccount(); acctSay('You have left ' + t.name); } catch (err) { acctSay(err.message, true); }
     } }, 'Leave the team'));
@@ -87147,7 +87147,7 @@ async function showUniAdmin(id) {
   catch (err) { body.replaceChildren(h('p', { class: 'rt-error' }, err.message)); return; }
   document.getElementById('uniTitle').textContent = d.name;
   const l = d.licence, post = (path, obj) => api('/v1/institutions/' + id + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(obj) });
-  const status = !l ? 'There is no licence yet.' : l.active ? 'JEKrayPro licence, active' + (l.until ? ' until ' + shortDate(l.until) : '') + (l.invoiced ? ', invoiced yearly.' : '.') : 'The licence has ended. People keep their accounts and can open and export their benches.';
+  const status = !l ? 'There is no licence yet.' : l.active ? 'JEKrayPro licence, active' + (l.until ? ' until ' + shortDate(l.until) : '') + (l.invoiced ? ', invoiced yearly.' : '.') : 'The licence has ended. People keep their accounts and can open and export their files.';
   const tier = l ? (l.max_users ? 'Tier: ' + l.max_users + ' people in any 12 months. ' : 'Tier: no limit on people. ') + d.users_12_months + (d.users_12_months === 1 ? ' person has' : ' people have') + ' used it in the last 12 months.' : '';
   const full = l && l.max_users && d.users_12_months >= l.max_users ? h('p', null, h('b', null, 'The tier is full: '), 'someone new can join once a place frees, when a person has not used it for 12 months or you take someone off below. For a larger tier, email ', h('a', { href: 'mailto:sales@jeksys.net' }, 'sales@jeksys.net'), '.') : null;
   const months = d.months.length ? h('table', null, h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Month'), h('th', { scope: 'col' }, 'People who used it'))),
@@ -87184,7 +87184,7 @@ async function showUniAdmin(id) {
     h('p', null, 'They are covered when they sign in with Google or Microsoft using this address.'),
     h('div', { class: 'uni-row' }, invEmail, invite), invites,
     h('h3', null, 'Take someone off'),
-    h('p', null, 'By their email address. Their place frees at once; their benches stay theirs.'),
+    h('p', null, 'By their email address. Their place frees at once; their files stay theirs.'),
     h('div', { class: 'uni-row' }, offEmail,
       h('button', { type: 'button', class: 'rt-btn', onclick: act('/remove', e => 'If ' + e + ' was using the licence, they no longer can, and their place is free.') }, 'Take off'),
       h('button', { type: 'button', class: 'rt-btn', onclick: act('/restore', e => 'If ' + e + ' was taken off, they can use the licence again.') }, 'Restore')),
@@ -87202,12 +87202,12 @@ function showDeleteAccount() {
   document.getElementById('deleteBody').replaceChildren(
     h('p', null, 'This deletes, at once and for good:'),
     h('ul', null,
-      h('li', null, 'every bench in your personal workspace, with its history, its folders and anything in the bin;'),
+      h('li', null, 'every file in your personal workspace, with its history, its folders and anything in the bin;'),
       h('li', null, 'your name, email address, sign-ins (' + (account.identities || []).map(i => PROVIDER_NAMES[i.provider]).join(' and ') + ') and every session, on every device.'),
       paying.length ? h('li', null, h('b', null, 'Your JEKrayPro subscription is cancelled now'), ', not at the end of the period, and the rest of the period is not refunded. If you subscribed in the last 14 days, email ', h('a', { href: 'mailto:support@jeksys.net' }, 'support@jeksys.net'), ' for your refund.') : null,
       mine && mine.plan && mine.plan.billing ? h('li', null, 'Stripe keeps your invoices for six years, as UK tax law requires.') : null),
-    ...(teams.length ? [h('p', null, 'Benches you saved in ' + teams.map(w => '\u201c' + w.name + '\u201d').join(', ') + ' stay there, marked as by a deleted user.' + (owned.length ? ' A team with other people in it needs a new owner first.' : ''))] : []),
-    h('p', null, 'This cannot be undone. Your benches in this browser are kept. ', h('a', { href: API_BASE + '/v1/me/export', class: 'rt-link' }, 'Download all your cloud benches (.zip)'), ' first if you want a copy.'));
+    ...(teams.length ? [h('p', null, 'Files you saved in ' + teams.map(w => '\u201c' + w.name + '\u201d').join(', ') + ' stay there, marked as by a deleted user.' + (owned.length ? ' A team with other people in it needs a new owner first.' : ''))] : []),
+    h('p', null, 'This cannot be undone. Your files in this browser are kept. ', h('a', { href: API_BASE + '/v1/me/export', class: 'rt-link' }, 'Download all your cloud files (.zip)'), ' first if you want a copy.'));
   input.value = ''; go.disabled = true; err.hidden = true;
   dlg.showModal(); input.focus();
 }
@@ -87487,8 +87487,8 @@ function pickCloudFile(opts = {}) {
       if (at.folder && !byId.has(at.folder)) { at.folder = null; fill(); return; }
       const go = id => () => { at.folder = id; fill(); };
       const wsSel = places.length > 1 ? h('select', { 'aria-label': 'Workspace', onchange: e => { at.ws = e.target.value; at.folder = null; fill(); } },
-        ...places.map(w => { const o = h('option', { value: w.id }, w.kind === 'personal' ? 'My benches' : w.name); o.selected = w.id === at.ws; return o; })) : null;
-      const top = (places.find(w => w.id === at.ws) || {}).kind === 'personal' ? 'My benches' : (places.find(w => w.id === at.ws) || {}).name;
+        ...places.map(w => { const o = h('option', { value: w.id }, w.kind === 'personal' ? 'My files' : w.name); o.selected = w.id === at.ws; return o; })) : null;
+      const top = (places.find(w => w.id === at.ws) || {}).kind === 'personal' ? 'My files' : (places.find(w => w.id === at.ws) || {}).name;
       where.replaceChildren(...[wsSel, h('button', { type: 'button', class: 'rt-link', onclick: go(null) }, top),
         ...path.flatMap((f, i) => [' › ', i === path.length - 1 ? h('b', null, f.name) : h('button', { type: 'button', class: 'rt-link', onclick: go(f.id) }, f.name)])].filter(Boolean));
       const sub = got.folders.filter(f => (f.parent_id || null) === (at.folder || null)).sort((a, b) => a.name.localeCompare(b.name));
@@ -87829,17 +87829,17 @@ const personalWs = () => account && (account.workspaces.find(w => w.kind === 'pe
 async function cloudSave() {
   if (!cloudOn()) return;
   if (cloud) { if ((await cloudPush({ checkpoint: true })) === true) toast('Saved to the cloud, and kept in its history'); return; }   // ('said': saved, and what happened already said)
-  // not in the cloud yet: asked where it goes (My benches or a team) and its name
+  // not in the cloud yet: asked where it goes (My files or a team) and its name
   newCloudBench(cloudPlace.ws || savePlace(newPlaces()), cloudPlace.folder, true);
 }
 /* the bar's Save and Ctrl+S: to the cloud with JEKrayPro, else a file (io/cloud-save.js barSave) */
 const savesToCloud = () => cloudOn() && !proWhy();
 const saveBench = () => barSave({ out: saver.outAtSave, settled: accountsOn() && !accountKnown ? accountLoaded : null, toCloud: savesToCloud, cloud: cloudSave, file: saveFile });
-/* A bench put in the cloud, in My benches or in a team the person can edit in (and in the folder shown,
-   when made from My benches' page there), then linked and saving there: what is on the bench (Save to
-   cloud), or a new, empty one (New bench on My benches' page; the bench being worked on is kept in
+/* A bench put in the cloud, in My files or in a team the person can edit in (and in the folder shown,
+   when made from My files' page there), then linked and saving there: what is on the bench (Save to
+   cloud), or a new, empty one (New bench on My files' page; the bench being worked on is kept in
    Earlier versions first, and nothing is cleared unless the new one is made). A new bench can open
-   straight into a workspace (then: 'lens', 'rf' or 'coat'), from My benches' Open a workspace. */
+   straight into a workspace (then: 'lens', 'rf' or 'coat'), from My files' Open a workspace. */
 const newPlaces = () => (account ? account.workspaces : []).filter(w => w.kind === 'personal' || (w.kind !== 'institution' && w.active && ['owner', 'admin', 'editor'].includes(w.role || 'owner')));
 function newCloudBench(ws, folder, saveThis, then) {
   if (!cloudOn()) return;
@@ -87853,7 +87853,7 @@ function newCloudBench(ws, folder, saveThis, then) {
   const note = h('p', { class: 'rt-subsmall' });
   const sayWhere = () => {
     const w = places.find(x => x.id === where.value), inFolder = where.value === ws && folder;
-    note.textContent = (w.kind === 'personal' ? 'Yours alone, in My benches' : 'Shared with everyone in ' + w.name + ', who can open and edit it as their role allows') + (inFolder ? ', in the folder you are looking at.' : '.') +
+    note.textContent = (w.kind === 'personal' ? 'Yours alone, in My files' : 'Shared with everyone in ' + w.name + ', who can open and edit it as their role allows') + (inFolder ? ', in the folder you are looking at.' : '.') +
       (!saveThis && project.elements.length ? ' What is on the bench now is kept in File \u203a Versions kept in this browser.' : '');
   };
   where.addEventListener('change', sayWhere); sayWhere();
@@ -87878,14 +87878,14 @@ function newCloudBench(ws, folder, saveThis, then) {
       if (saveThis) {
         cloudLink({ id: b.id, ws: b.workspace_id, version: b.version, name: b.name, dirty: false });
         cloudThumb(cloud, true);
-        toast('Saved to the cloud: “' + b.name + '” is in ' + (w.kind === 'personal' ? 'My benches' : w.name) + ', and saves there as you work');
+        toast('Saved to the cloud: “' + b.name + '” is in ' + (w.kind === 'personal' ? 'My files' : w.name) + ', and saves there as you work');
         return;
       }
       if (project.elements.length) keepSnapshot('Before a new cloud bench');
       setCloudOpening(true);
       try { newProject(); setBenchName(b.name); } finally { setCloudOpening(false); }
       cloudLink({ id: b.id, ws: b.workspace_id, version: b.version, name: b.name, dirty: false });
-      toast('“' + b.name + '” is made ' + (w.kind === 'personal' ? 'in My benches' : 'in ' + w.name) + ', and open on the bench: it saves there as you work');
+      toast('“' + b.name + '” is made ' + (w.kind === 'personal' ? 'in My files' : 'in ' + w.name) + ', and open on the bench: it saves there as you work');
       // straight into a workspace: a starting design on the new bench, or the coating workspace on its own
       if (then === 'lens') newLensDesign(); else if (then === 'rf') newRfDesign(); else if (then === 'coat') hooks.designInFilm(null);
     } catch (err) {
@@ -87896,7 +87896,7 @@ function newCloudBench(ws, folder, saveThis, then) {
   dlg.showModal();
   name.select();
 }
-/* My benches' picture of a bench: the view as it was last seen, without the handles, cut to
+/* My files' picture of a bench: the view as it was last seen, without the handles, cut to
    8:5 and drawn small. Sent after a save at most every two minutes, and always after Save to
    cloud; a failure is no matter (the next save tries again) */
 const THUMB_W = 320, THUMB_H = 200, THUMB_EVERY = 2 * 60 * 1000;
@@ -88068,9 +88068,9 @@ function conflictMerge(link, base, who) {
     toastWord: 'Merged: look it over. It saves to the cloud as a version of its own; undo takes it back.',
   });
 }
-/* ---------- My benches: JEKsuite ----------
+/* ---------- My files: JEKsuite ----------
    Every cloud bench, of every app, is on JEKsuite (jek/tools/jeksuite.html), the JEK hub, opened in a tab of its own
-   (named, so it is the same tab each time): the bar's cloud button, File › My benches, #benches and My parts' Manage
+   (named, so it is the same tab each time): the bar's cloud button, File › My files, #benches and My parts' Manage
    link open it there. A bench opened from it comes back here as #cloud=<id>. */
 const SPACE_URL = '/jek/tools/jeksuite.html';
 function openSpace(hash) { const w = window.open(SPACE_URL + (hash ? '#' + hash : ''), 'jeksuite'); if (w) w.focus(); }
@@ -88092,7 +88092,7 @@ const JEKFILM_URL = '/jek/tools/jekfilm.html';
 const openInJekfilm = (b, version) => { const w = window.open(JEKFILM_URL + '#cloud=' + b.id + (version ? '@' + version : ''), 'jekfilm'); if (w) w.focus(); };    // the one JEKfilm tab
 // the workspaces (but one) the person can save a bench to: a copy goes to one of them
 const copyPlaces = (notWs) => (account ? account.workspaces : []).filter(w => w.id !== notWs && w.kind !== 'institution' && w.active && ['owner', 'admin', 'editor'].includes(w.role || 'owner'));
-const placeName = w => w.kind === 'personal' ? 'My benches' : w.name;
+const placeName = w => w.kind === 'personal' ? 'My files' : w.name;
 /* ---------- merging a save conflict ----------
    This copy's changes and the cloud's newer version, item by item (shared/io/merge.js), over the version this copy
    came from. The cloud's is kept as a version first ("Before merging"), the merged bench is opened on the bench
@@ -88200,7 +88200,7 @@ function wireCloud() {
       if (link && link.id) { delete link.newer; setCloud(link); }
       else if (v && v.id) {
         localStorage.removeItem(CLOUD_KEY);
-        setTimeout(() => toast('Restored your last session in this browser. It is not linked to \u201c' + (v.name || 'your cloud bench') + '\u201d in the cloud, as it may have come from another tab: open that bench again from My benches to carry on with it.'), 2500);
+        setTimeout(() => toast('Restored your last session in this browser. It is not linked to \u201c' + (v.name || 'your cloud bench') + '\u201d in the cloud, as it may have come from another tab: open that bench again from My files to carry on with it.'), 2500);
       }
     } catch (err) { /* none */ }
     document.getElementById('btnCloudSave').addEventListener('click', e => { if (!gated(e.currentTarget)) cloudSave(); });
@@ -88870,7 +88870,7 @@ function opticPageSetup() {
   say('#btnNew', K.key === 'rfd' ? 'New RF design' : 'New design');
   say('#btnOpen', 'Open a ' + K.ext + ' file…');
   say('#btnSaveFile', 'Save as ' + K.ext);
-  say('#btnCloudList', 'My designs on JEKsuite…', 'Every design and bench in the cloud, on JEKsuite (in its own tab)');
+  say('#btnCloudList', 'My files on JEKsuite…', 'Every file in the cloud, of every app, on JEKsuite (in its own tab)');
   say('#btnCloudFork', 'Make a copy…', 'Carry on in a new cloud design, leaving this one as it is');
   const file = document.getElementById('fileJekray'); if (file) file.accept = K.ext + ',application/json';
   const nd = document.querySelector('#newDialog p'); if (nd) nd.textContent = 'The current design will be cleared. Save it as a ' + K.ext + ' file first if you want to keep it. You can still undo this.';
@@ -88944,7 +88944,7 @@ function exportSignIn(what) {
 }
 /* something that needs more than being signed out, asked for signed out: a JEKrayPro feature (the optimiser, scripts,
    the cloud, My parts…) or the experimental features (a free account is enough). In place of a toast and the account
-   menu, what it needs and the ways in, as for an export; counted as 'prompt' pro.<answer>, acct.<answer> (an account is enough: My benches) or exp.<answer>. */
+   menu, what it needs and the ways in, as for an export; counted as 'prompt' pro.<answer>, acct.<answer> (an account is enough: My files) or exp.<answer>. */
 function gateSignIn(kind, what) {
   if (!accountsOn()) { toast('Accounts are not available here', true); return; }
   const exp = kind === 'exp', acct = kind === 'acct', where = exp ? 'exp' : acct ? 'acct' : 'pro';
@@ -89115,7 +89115,7 @@ function sharedCopyPrompt() {
   const dlg = promptDialog('sharedCopy'), close = () => dlg.close();
   const file = (primary) => h('button', { class: 'rt-btn' + (primary ? ' primary' : ''), type: 'button', onclick: () => { track('prompt', 'shared.file'); close(); saveFile(); } }, 'Save as a file');
   const no = h('button', { class: 'rt-btn', type: 'button', onclick: () => { track('prompt', 'shared.no'); close(); } }, 'Not now');
-  const cloudLine = 'Saving to the cloud comes with JEKrayPro or a university licence: the copy is then yours in My benches, on any computer.';
+  const cloudLine = 'Saving to the cloud comes with JEKrayPro or a university licence: the copy is then yours in My files, on any computer.';
   dlg.replaceChildren(h('h2', { id: 'sharedCopyTitle' }, 'Save a copy of this bench'), ...(account
     ? [h('p', null, cloudLine + ' For now, save it as a .jekray file.'),
       h('div', { class: 'rt-actions' }, h('button', { class: 'rt-btn', type: 'button', onclick: () => { track('prompt', 'shared.pro'); close(); showSubscribe(); } }, 'JEKrayPro and licences\u2026'), no, file(true))]
@@ -89196,7 +89196,7 @@ function wireAutosave() {
 }
 // Generated by build.mjs from news.mjs: what the page shows under Help › What’s new. Do not edit: add an entry in news.mjs.
 const NEWS = [
-  ["1.1","12 October 2026",["In <b>3D</b> the view turns about its middle and goes with the hand: drag down and the bench comes down, seen from higher up (it went the other way). Going back to 2D leaves the view as it was. A mirror’s back and edge are grey, so it no longer looks like a lens.","<b>Copies</b> made by Duplicate and Paste go to the nearest free place, where they landed on the parts they were copied from.","<b>Panels</b> put away with View › Panels stay away until you press Show panels at the bench’s edge. The overview map moves out of the way of parts, and Map brings it back. Names with no room are left out in 3D and on a small 2D view.","The note about <b>saving your bench</b> no longer opens while you build. <b>Undo</b> stops at the file or example you opened; the bench before it is in File › Versions kept in this browser.","A part picked <b>as soon as a file opens</b> no longer leaves the bench half a panel to one side at the next visit.","The <b>wheel over a plot</b> in a panel scrolls the panel. Ctrl and the wheel, or a pinch, zoom the plot.","<b>Sweeps</b> in rays and Gaussian beams move in about 30 steps a second, where they moved in 24 places a cycle. A map in a sweep can be drawn against each step’s own brightest point.","On a bench slow to trace, a <b>playing sweep</b> shows each step with that step’s own light scattered by its particles, where it could show another step’s.","On the <b>Scan</b> tab, ∿ picks the setting to scan, and From and To are typed there. Scan closes a servo’s loop unless you turn that off.","A screen’s <b>irradiance map</b> gives each pixel’s mean where the light has finer detail, so fringes too fine for it no longer show as false, wider ones.","<b>Fibres and horns</b> in the diffracted field: the light coupled in is right when a little stray light is present. Some couplings read 12 to 25% more than before.","Beams cut by the same edge now <b>interfere</b>, and an opaque part behind a lens stops the light that passed it. In the levitated trap example the two ports read 821 mW and almost nothing, where both read 410.5 mW.","A <b>laser followed for hundreds of round trips</b> no longer freezes the page for a minute or more: what its screens and photodiodes read is worked out in the background, many times faster.","The <b>Cavity</b> card gives the finesse and linewidth of the mode itself, with the coatings’ own below. The Fox-Li example’s finesse is 16.65, where it read 62,830.","The <b>spectroscopy</b> and DAVLL examples show their dispersive signal on a scope, and the lock-in example no longer opens overloaded. A source says when its rays and its waist are not of one beam, and the Trap tab when a sphere is too large for its pull to be exact.","<b>Dragging on a large bench</b> is smoother: the part stays under the pointer, its light stays drawn in full and catches up, and this holds while sweeps play. The diffracted field stays drawn too, its figures dimmed until they are current. Letting go of a part on a large bench no longer holds the page.","<b>Play</b> starts at once on benches that are slow to trace, and a sweep no longer stands still through its first cycle. The Sweeps bar counts the steps and beam segments worked out, gives the time left and says when steps are skipped, without moving the bench.","<b>Opening, adding and copying</b>: the page opens in your theme with the bench drawn first, a part added is there at once, copying many parts no longer freezes the page, and Undo on a large bench is much quicker.","The first <b>3D view</b> is got ready while the 2D bench goes on working. Turning from straight above no longer swings the view half round, a ring’s dot stays where you let go of it, the pointer over the empty table shows what a drag will do, and View › In 3D › Fly through the bench is new.","In 3D the <b>diffracted field’s brightness</b> is right in a cavity and for unpolarised light. In the Fabry-Perot example it read about 30,000 times too high. The field of a thin beam shows as an unbroken line, bright against the dark table."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],530],
+  ["1.1","12 October 2026",["Beside the bench’s name the bar says whether it is <b>saved</b>: to the cloud and when, not yet, or in this browser only. A cloud bench is saved about 5 seconds after your last change, where it took up to 30.","Changes made <b>offline</b> to a cloud bench are kept apart from what other tabs keep, and go up when JEKray next opens with a connection. <b>My benches</b> is now called <b>My files</b>.","In <b>3D</b> the view turns about its middle and goes with the hand: drag down and the bench comes down, seen from higher up (it went the other way). Going back to 2D leaves the view as it was. A mirror’s back and edge are grey, so it no longer looks like a lens.","<b>Copies</b> made by Duplicate and Paste go to the nearest free place, where they landed on the parts they were copied from.","<b>Panels</b> put away with View › Panels stay away until you press Show panels at the bench’s edge. The overview map moves out of the way of parts, and Map brings it back. Names with no room are left out in 3D and on a small 2D view.","The note about <b>saving your bench</b> no longer opens while you build. <b>Undo</b> stops at the file or example you opened; the bench before it is in File › Versions kept in this browser.","A part picked <b>as soon as a file opens</b> no longer leaves the bench half a panel to one side at the next visit.","The <b>wheel over a plot</b> in a panel scrolls the panel. Ctrl and the wheel, or a pinch, zoom the plot.","<b>Sweeps</b> in rays and Gaussian beams move in about 30 steps a second, where they moved in 24 places a cycle. A map in a sweep can be drawn against each step’s own brightest point.","On a bench slow to trace, a <b>playing sweep</b> shows each step with that step’s own light scattered by its particles, where it could show another step’s.","On the <b>Scan</b> tab, ∿ picks the setting to scan, and From and To are typed there. Scan closes a servo’s loop unless you turn that off.","A screen’s <b>irradiance map</b> gives each pixel’s mean where the light has finer detail, so fringes too fine for it no longer show as false, wider ones.","<b>Fibres and horns</b> in the diffracted field: the light coupled in is right when a little stray light is present. Some couplings read 12 to 25% more than before.","Beams cut by the same edge now <b>interfere</b>, and an opaque part behind a lens stops the light that passed it. In the levitated trap example the two ports read 821 mW and almost nothing, where both read 410.5 mW.","A <b>laser followed for hundreds of round trips</b> no longer freezes the page for a minute or more: what its screens and photodiodes read is worked out in the background, many times faster.","The <b>Cavity</b> card gives the finesse and linewidth of the mode itself, with the coatings’ own below. The Fox-Li example’s finesse is 16.65, where it read 62,830.","The <b>spectroscopy</b> and DAVLL examples show their dispersive signal on a scope, and the lock-in example no longer opens overloaded. A source says when its rays and its waist are not of one beam, and the Trap tab when a sphere is too large for its pull to be exact.","<b>Dragging on a large bench</b> is smoother: the part stays under the pointer, its light stays drawn in full and catches up, and this holds while sweeps play. The diffracted field stays drawn too, its figures dimmed until they are current. Letting go of a part on a large bench no longer holds the page.","<b>Play</b> starts at once on benches that are slow to trace, and a sweep no longer stands still through its first cycle. The Sweeps bar counts the steps and beam segments worked out, gives the time left and says when steps are skipped, without moving the bench.","<b>Opening, adding and copying</b>: the page opens in your theme with the bench drawn first, a part added is there at once, copying many parts no longer freezes the page, and Undo on a large bench is much quicker."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],532],
   ["1.0","28 September 2026",["The free edition. An <b>examples gallery</b> with a picture of each bench, and a search.","<b>Guided tours</b>: focus a laser beam, and build a Michelson interferometer, step by step on a tab of their own.","<b>Earlier versions</b> (Open ▾): this browser keeps copies of your project as you work, and before you open something else.","<b>Embed</b> a live bench in a web page or course notes, from the Share link dialog.","A shared link opens with a bar to keep the bench, or go straight back to your own work.","A <b>Cite</b> button, and a licence page.","Short pulses, nonlinear optics, vapour cells and optical traps are no longer beta: each is now checked on the validation page. Polarisation spectroscopy, optical lattices and the gas damping of levitated particles stay in beta until they are checked too.","An <b>Experimental features</b> switch (under the toolbar): new features arrive there, off until you turn them on, before they reach beta.","<b>Photonic circuits</b> (experimental): grating couplers, directional couplers, MMIs, rings, phase shifters and on-chip photodiodes, joined by waveguides on a green palette, with a spectrum view; TE near 1550 nm, checked on the validation page against closed forms and SAX.","A <b>validation page</b> that runs JEKray against published results and independent codes in your browser. Vapour cells now use Alcock et al.’s vapour pressures, which put about 2.5% fewer atoms in a rubidium cell at 50 °C than before."],null,10],
   ["Before 1.0","23–27 September 2026",["Beams split where they cross an element’s edge: the part that misses carries on.","Aberration analysis across the field: Seidel and Zernike terms, spot diagrams, field curvature and distortion, with the chief ray aimed through the stop.","Nonlinear optics (beta): frequency doubling in PPLN and PPKTP, self-phase modulation and solitons in fibre.","Atoms and traps (beta): rubidium, caesium and potassium vapour cells, saturated absorption, Zeeman shifts (DAVLL, Faraday filters, polarisation spectroscopy), dipole traps, lattices, tweezers and levitated particles.","Short pulses (beta): spectral phase through glass, prisms, gratings, chirped mirrors and fibre; compressors and stretchers.","Lasers that settle at their output power; fibre subsystems with PM and multimode fibre and amplifiers.","Higher-order modes (Hermite–Gauss, Laguerre–Gauss, vortices) and SLM masks.","An optimiser over several parameters and goals, and tolerancing.","Tabs of benches joined by link planes; share links; an AI assistant guide; background tracing for big benches."],null,9]
 ];
@@ -94251,7 +94251,7 @@ function boxTell() {
   if (stale.length) toast('“' + stale[0].name + '”' + (stale.length > 1 ? ' and ' + (stale.length - 1) + ' more' : '') + ' has a newer version in your folders: the box’s panel offers it');
 }
 /* a box saved to the folders: again over the Box it came from, or (anew, or its first time) as a new Box beside the
-   bench's own project, at the top of My benches for a bench not in the cloud */
+   bench's own project, at the top of My files for a bench not in the cloud */
 async function boxSave(b, anew) {
   if (!boxCan()) return;
   if (!account) { toast('Sign in to keep a Box in your cloud folders', true); return; }
@@ -95139,7 +95139,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     }, 0);
     return true;
   };
-  // this tab is the JEKray one: JEKion's My benches opens here rather than in a new tab each time (the Optics
+  // this tab is the JEKray one: JEKion's My files opens here rather than in a new tab each time (the Optics
   // designer's is its own, where a bench's Edit in the Optics designer opens)
   if (!TEST_MODE && !EMBED && (!window.name || PAGE_MODE !== 'ray')) window.name = { ray: 'jekray', optic: 'jekoptic', rf: 'jekrf', rfd: 'jekrfd' }[PAGE_MODE];
   if (!TEST_MODE && !EMBED) helpLink();

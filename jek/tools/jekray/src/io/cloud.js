@@ -143,17 +143,17 @@ export const personalWs = () => account && (account.workspaces.find(w => w.kind 
 async function cloudSave() {
   if (!cloudOn()) return;
   if (cloud) { if ((await cloudPush({ checkpoint: true })) === true) toast('Saved to the cloud, and kept in its history'); return; }   // ('said': saved, and what happened already said)
-  // not in the cloud yet: asked where it goes (My benches or a team) and its name
+  // not in the cloud yet: asked where it goes (My files or a team) and its name
   newCloudBench(cloudPlace.ws || savePlace(newPlaces()), cloudPlace.folder, true);
 }
 /* the bar's Save and Ctrl+S: to the cloud with JEKrayPro, else a file (io/cloud-save.js barSave) */
 export const savesToCloud = () => cloudOn() && !proWhy();
 export const saveBench = () => barSave({ out: saver.outAtSave, settled: accountsOn() && !accountKnown ? accountLoaded : null, toCloud: savesToCloud, cloud: cloudSave, file: saveFile });
-/* A bench put in the cloud, in My benches or in a team the person can edit in (and in the folder shown,
-   when made from My benches' page there), then linked and saving there: what is on the bench (Save to
-   cloud), or a new, empty one (New bench on My benches' page; the bench being worked on is kept in
+/* A bench put in the cloud, in My files or in a team the person can edit in (and in the folder shown,
+   when made from My files' page there), then linked and saving there: what is on the bench (Save to
+   cloud), or a new, empty one (New bench on My files' page; the bench being worked on is kept in
    Earlier versions first, and nothing is cleared unless the new one is made). A new bench can open
-   straight into a workspace (then: 'lens', 'rf' or 'coat'), from My benches' Open a workspace. */
+   straight into a workspace (then: 'lens', 'rf' or 'coat'), from My files' Open a workspace. */
 export const newPlaces = () => (account ? account.workspaces : []).filter(w => w.kind === 'personal' || (w.kind !== 'institution' && w.active && ['owner', 'admin', 'editor'].includes(w.role || 'owner')));
 export function newCloudBench(ws, folder, saveThis, then) {
   if (!cloudOn()) return;
@@ -167,7 +167,7 @@ export function newCloudBench(ws, folder, saveThis, then) {
   const note = h('p', { class: 'rt-subsmall' });
   const sayWhere = () => {
     const w = places.find(x => x.id === where.value), inFolder = where.value === ws && folder;
-    note.textContent = (w.kind === 'personal' ? 'Yours alone, in My benches' : 'Shared with everyone in ' + w.name + ', who can open and edit it as their role allows') + (inFolder ? ', in the folder you are looking at.' : '.') +
+    note.textContent = (w.kind === 'personal' ? 'Yours alone, in My files' : 'Shared with everyone in ' + w.name + ', who can open and edit it as their role allows') + (inFolder ? ', in the folder you are looking at.' : '.') +
       (!saveThis && project.elements.length ? ' What is on the bench now is kept in File \u203a Versions kept in this browser.' : '');
   };
   where.addEventListener('change', sayWhere); sayWhere();
@@ -192,14 +192,14 @@ export function newCloudBench(ws, folder, saveThis, then) {
       if (saveThis) {
         cloudLink({ id: b.id, ws: b.workspace_id, version: b.version, name: b.name, dirty: false });
         cloudThumb(cloud, true);
-        toast('Saved to the cloud: “' + b.name + '” is in ' + (w.kind === 'personal' ? 'My benches' : w.name) + ', and saves there as you work');
+        toast('Saved to the cloud: “' + b.name + '” is in ' + (w.kind === 'personal' ? 'My files' : w.name) + ', and saves there as you work');
         return;
       }
       if (project.elements.length) keepSnapshot('Before a new cloud bench');
       setCloudOpening(true);
       try { newProject(); setBenchName(b.name); } finally { setCloudOpening(false); }
       cloudLink({ id: b.id, ws: b.workspace_id, version: b.version, name: b.name, dirty: false });
-      toast('“' + b.name + '” is made ' + (w.kind === 'personal' ? 'in My benches' : 'in ' + w.name) + ', and open on the bench: it saves there as you work');
+      toast('“' + b.name + '” is made ' + (w.kind === 'personal' ? 'in My files' : 'in ' + w.name) + ', and open on the bench: it saves there as you work');
       // straight into a workspace: a starting design on the new bench, or the coating workspace on its own
       if (then === 'lens') newLensDesign(); else if (then === 'rf') newRfDesign(); else if (then === 'coat') hooks.designInFilm(null);
     } catch (err) {
@@ -210,7 +210,7 @@ export function newCloudBench(ws, folder, saveThis, then) {
   dlg.showModal();
   name.select();
 }
-/* My benches' picture of a bench: the view as it was last seen, without the handles, cut to
+/* My files' picture of a bench: the view as it was last seen, without the handles, cut to
    8:5 and drawn small. Sent after a save at most every two minutes, and always after Save to
    cloud; a failure is no matter (the next save tries again) */
 const THUMB_W = 320, THUMB_H = 200, THUMB_EVERY = 2 * 60 * 1000;
@@ -382,9 +382,9 @@ function conflictMerge(link, base, who) {
     toastWord: 'Merged: look it over. It saves to the cloud as a version of its own; undo takes it back.',
   });
 }
-/* ---------- My benches: JEKsuite ----------
+/* ---------- My files: JEKsuite ----------
    Every cloud bench, of every app, is on JEKsuite (jek/tools/jeksuite.html), the JEK hub, opened in a tab of its own
-   (named, so it is the same tab each time): the bar's cloud button, File › My benches, #benches and My parts' Manage
+   (named, so it is the same tab each time): the bar's cloud button, File › My files, #benches and My parts' Manage
    link open it there. A bench opened from it comes back here as #cloud=<id>. */
 export const SPACE_URL = '/jek/tools/jeksuite.html';
 export function openSpace(hash) { const w = window.open(SPACE_URL + (hash ? '#' + hash : ''), 'jeksuite'); if (w) w.focus(); }
@@ -406,7 +406,7 @@ const JEKFILM_URL = '/jek/tools/jekfilm.html';
 const openInJekfilm = (b, version) => { const w = window.open(JEKFILM_URL + '#cloud=' + b.id + (version ? '@' + version : ''), 'jekfilm'); if (w) w.focus(); };    // the one JEKfilm tab
 // the workspaces (but one) the person can save a bench to: a copy goes to one of them
 export const copyPlaces = (notWs) => (account ? account.workspaces : []).filter(w => w.id !== notWs && w.kind !== 'institution' && w.active && ['owner', 'admin', 'editor'].includes(w.role || 'owner'));
-const placeName = w => w.kind === 'personal' ? 'My benches' : w.name;
+const placeName = w => w.kind === 'personal' ? 'My files' : w.name;
 /* ---------- merging a save conflict ----------
    This copy's changes and the cloud's newer version, item by item (shared/io/merge.js), over the version this copy
    came from. The cloud's is kept as a version first ("Before merging"), the merged bench is opened on the bench
@@ -514,7 +514,7 @@ export function wireCloud() {
       if (link && link.id) { delete link.newer; setCloud(link); }
       else if (v && v.id) {
         localStorage.removeItem(CLOUD_KEY);
-        setTimeout(() => toast('Restored your last session in this browser. It is not linked to \u201c' + (v.name || 'your cloud bench') + '\u201d in the cloud, as it may have come from another tab: open that bench again from My benches to carry on with it.'), 2500);
+        setTimeout(() => toast('Restored your last session in this browser. It is not linked to \u201c' + (v.name || 'your cloud bench') + '\u201d in the cloud, as it may have come from another tab: open that bench again from My files to carry on with it.'), 2500);
       }
     } catch (err) { /* none */ }
     document.getElementById('btnCloudSave').addEventListener('click', e => { if (!gated(e.currentTarget)) cloudSave(); });

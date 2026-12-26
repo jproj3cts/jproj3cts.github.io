@@ -1278,7 +1278,7 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
             <div class="sep"></div>
             <button type="button" role="menuitem" id="btnSaveFile" data-icon="save">Save as .jekcad<span class="k">Ctrl+S</span></button>
             <div class="sep"></div>
-            <button type="button" role="menuitem" id="btnCloudList" class="rt-cloud" data-icon="cloud" data-need="account" data-what="see your part studios in the cloud" hidden title="Your part studios in the cloud, on JEKsuite (it opens in its own tab)">My part studios on JEKsuite…</button>
+            <button type="button" role="menuitem" id="btnCloudList" class="rt-cloud" data-icon="cloud" data-need="account" data-what="see your part studios in the cloud" hidden title="Your part studios in the cloud, on JEKsuite, with your other files (it opens in its own tab)">My files on JEKsuite…</button>
             <button type="button" role="menuitem" id="btnCloudSave" class="rt-cloud" data-icon="upload" data-need="pro" data-what="save to the cloud" hidden title="Put this Part Studio in the cloud, where it saves as you work and keeps its history">Save to cloud</button>
             <button type="button" role="menuitem" id="btnCloudFork" class="rt-cloud" data-icon="fork" hidden>Make a copy…</button>
             <button type="button" role="menuitem" id="btnCloudHist" class="rt-cloud" data-icon="cloudhist" hidden title="The versions the cloud keeps, on JEKsuite: open or restore one, on any computer (it opens in its own tab)">History in the cloud…</button>
@@ -8210,7 +8210,7 @@ function savedWords(s) {
   if (s.viewer) return W('view', 'View only', 'View only: your role in its team does not save to it' + (dirty ? '. Your changes are kept in this browser' : ''));
   if (s.editing) return W('other', s.editing + ' is editing', s.editing + ' is editing' + (dirty ? '. Your changes are kept in this browser, not in the cloud' : ''));
   if (s.busy) return W('saving', 'Saving\u2026', 'Saving to the cloud\u2026');
-  if (!dirty) return W('saved', 'Saved to the cloud' + (s.at ? ' ' + savedTime(s.at) : ''));
+  if (!dirty) return W('saved', 'Saved to the cloud' + (s.at ? ' ' + savedTime(s.at) : ''), s.following ? 'A newer version is in the cloud: it is shown once you are done here' : '');
   if (s.standing === 'ended') return W('here', 'In this browser only', PLAN_ENDED);
   if (link.newer) return W('dirty', 'Not saved yet', 'Not saved: changed in another tab or device. Save to cloud asks which to keep');
   if (s.offline) return W('offline', 'Offline: kept in this browser', 'Offline: kept in this browser, and saved to the cloud when back');
@@ -8285,7 +8285,7 @@ const savedAgo = t => {
      keeper()                    (or none) what keeps the bench in this browser (io/earlier.js), for the copies not sent
      thing                       'bench', 'Part Studio', 'coating' */
 function cloudSaver(app) {
-  let timer = null, waiting = null, idle = [], busy = false, again = false, edits = 0, looked = 0, told = 0, own = false, heardTab = null, cut = {}, chan = null, since = 0, last = 0, size = 0, fault = null;
+  let timer = null, waiting = null, idle = [], busy = false, again = false, edits = 0, looked = 0, told = 0, own = false, heardTab = null, cut = {}, chan = null, since = 0, last = 0, size = 0, fault = null, following = false;
   const text = () => { const t = app.content(); size = t.length; return t; };
   /* what is said, and the bar's line looked at again */
   const say = t => { app.say(t); shown(); }, shown = () => { if (app.shown) app.shown(); };
@@ -8436,7 +8436,7 @@ function cloudSaver(app) {
       return true;
     }
     clearTimeout(timer); timer = null;
-    busy = true; again = false; fault = null;
+    busy = true; again = false; fault = null; following = false;
     if (opts.checkpoint && !opts.quiet) link.byHand = true;              // (asked for: kept in the history even when it only goes up at a later try, after a reload perhaps)
     const byHand = !!link.byHand, tried = byHand && opts.quiet;
     const content = text(), typed = app.name(), at = edits, mark = benchMark(content), label = link.label;
@@ -8537,7 +8537,7 @@ function cloudSaver(app) {
   async function follow(link, by) {
     try {
       const ok = atWork() ? false : await takeUp(link, () => nothingNew(link) && !atWork(), by);
-      if (ok === false && app.link() === link) { say('A newer version is in the cloud: it is shown once you are done here'); waitFor(link); }
+      if (ok === false && app.link() === link) { following = true; say('A newer version is in the cloud: it is shown once you are done here'); waitFor(link); }
       if (!ok) return false;
       whenSeen(() => app.toast(theirs(by) ? by.name + ' saved a newer version of this ' + app.thing + ': it is shown now.' : 'Opened the newer version of \u201c' + link.name + '\u201d, saved from ' + other));
       return true;
@@ -8632,10 +8632,10 @@ function cloudSaver(app) {
     window.addEventListener('pageshow', e => { if (e.persisted) leaseStart(); });
   }
   /* a new link, or none */
-  function relink(link) { looked = 0; since = 0; fault = null; own = false; clearTimeout(timer); clearTimeout(waiting); timer = waiting = null; again = false; app.unask(); app.setLink(link); return leaseStart(); }
+  function relink(link) { looked = 0; since = 0; fault = null; following = false; own = false; clearTimeout(timer); clearTimeout(waiting); timer = waiting = null; again = false; app.unask(); app.setLink(link); return leaseStart(); }
   /* how things stand, for savedWords. (Offline is said of changes the cloud has not had) */
   const state = () => { const link = app.link(); return { link, standing: standing(link), busy: busy && !(link && link.dirty === false), editing: lease.editing && !lease.held ? lease.editing.name : '', at: link && link.at,
-    offline: !!(fault && fault.offline) || typeof navigator !== 'undefined' && navigator.onLine === false, failed: fault && fault.text ? fault.text : '' }; };
+    offline: !!(fault && fault.offline) || typeof navigator !== 'undefined' && navigator.onLine === false, failed: fault && fault.text ? fault.text : '', following }; };
   return {
     state, stand, halted: () => !!standing(app.link()), linkSays: link => (!link ? '' : haltWords[standing(link)] && (link.dirty || standing(link) === 'out') ? haltWords[standing(link)] : link.dirty ? 'Saving to the cloud shortly' : 'Saved to the cloud'),
     /* signed out with a cloud bench here: said, true. outAtSave: at a Save, once the account has been looked at again */
@@ -15911,9 +15911,9 @@ async function showSubscribe() {
   else licNote.append('Pay now and your account is made from the address you pay with; you are signed in when you come back. Already have an account? ',
     h('button', { type: 'button', class: 'rt-link', onclick: () => { dlg.close(); proSignIn(); } }, 'Sign in'), ' first.');
   box.replaceChildren(licNote, tabs, h('div', { class: 'rt-subcards' },
-    card('pro', 'JEKrayPro', 'For anyone: your benches in the cloud, with their history, on every device; copies, folders, your own parts and any number of share links.'),
+    card('pro', 'JEKrayPro', 'For anyone: your files in the cloud, with their history, on every device; copies, folders, your own parts and any number of share links.'),
     card('academic', 'Academic', 'The same, at half the price, for students and staff at a university.', { node: acNode, email: ac ? null : acMail, err: acErr }),
-    card('team', 'Team', 'For a lab, group or company: one workspace everyone works in, with roles, invitations by email and an activity record. A seat each for the owner, admins and editors, at least three; viewers are free. Each seat has JEKrayPro on their own benches too.', { seat: true, go: teamGo })));
+    card('team', 'Team', 'For a lab, group or company: one workspace everyone works in, with roles, invitations by email and an activity record. A seat each for the owner, admins and editors, at least three; viewers are free. Each seat has JEKrayPro on their own files too.', { seat: true, go: teamGo })));
 }
 // Continue to payment: straight to Stripe, signed in or not (POST /v1/billing/checkout); an API from before it, signed in,
 // takes the account's own checkout instead
@@ -16081,7 +16081,7 @@ function showEmailSignIn(link) {
     other.hidden = !!link; other.textContent = code ? 'I have a password' : 'New here, or forgotten your password? Email me a code instead';
     note.textContent = link ? 'The address is added to this account as a way to sign in, and becomes its verified email. We send a 6-digit code to it; type the code here.'
       : code ? 'We email you a link: click it and you are signed in (or type the 6-digit code in it here). New here? That makes your account, and you may choose a password for next time. Forgotten a password? Sign in this way and choose a new one.'
-      : 'Your JEKray account: the address and the password you chose. If you have signed in with Google or Microsoft before, use those, or link the address from the account menu so your benches stay in one account.';
+      : 'Your JEKray account: the address and the password you chose. If you have signed in with Google or Microsoft before, use those, or link the address from the account menu so your files stay in one account.';
   };
   const finish = async r => {
     dlg.close();
@@ -16188,7 +16188,7 @@ function showAccount() {
   name.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); save.click(); } });
   const ids = (account.identities || []).map(i => PROVIDER_NAMES[i.provider] + (i.provider === 'orcid' || i.provider === 'email' ? ' ' + i.subject : ''));
   body.replaceChildren(
-    h('div', { class: 'rt-acctpic' }, pic, h('div', null, h('p', null, 'Your picture is shown beside your name to the people you share a team with: on their benches, and while you are editing one.'), h('div', { class: 'rt-row' }, choose, remove, file))),
+    h('div', { class: 'rt-acctpic' }, pic, h('div', null, h('p', null, 'Your picture is shown beside your name to the people you share a team with: on their files, and while you are editing one.'), h('div', { class: 'rt-row' }, choose, remove, file))),
     h('label', { for: 'acctName' }, 'Your name, as others see it'), h('div', { class: 'rt-row' }, name, save),
     h('p', null, u.email ? 'Email: ' + u.email + ' (from your sign-in; it is where invitations and receipts go).' : 'Your sign-in gave no email address.'),
     h('p', null, 'Signed in with ' + (ids.join(' and ') || 'nothing yet') + '. Link another, or delete the account, from the account menu.'),
@@ -16202,7 +16202,7 @@ function showAccount() {
    activity record; the owner hands the team on or deletes it. The seats follow the members:
    the API brings the subscription's quantity to the paid members on every change. */
 const ROLE_NAMES = { owner: 'Owner', admin: 'Admin', editor: 'Editor', viewer: 'Viewer' };
-const ROLE_NOTES = { admin: 'invites, removes and sets roles; takes a seat', editor: 'saves benches; takes a seat', viewer: 'opens and exports benches; free' };
+const ROLE_NOTES = { admin: 'invites, removes and sets roles; takes a seat', editor: 'saves files; takes a seat', viewer: 'opens and exports files; free' };
 const jsonReq = (method, obj) => ({ method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(obj) });
 const when = t => new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 async function createTeam() {
@@ -16259,9 +16259,9 @@ async function showTeam(id) {
       plan.push(h('p', null, 'Your seat here gives you JEKrayPro, so your own subscription' + (mine.plan.period_end ? ', which renews ' + shortDate(mine.plan.period_end) + ',' : '') + ' is no longer needed. ',
         h('button', { type: 'button', class: 'rt-link', onclick: act(async () => {
           const r = await api('/v1/workspaces/' + mine.id + '/billing/cancel', jsonReq('POST', {}));
-          acctSay('Your own subscription ends ' + (r.cancel_at ? shortDate(r.cancel_at) : 'at the end of its period') + '; your personal benches stay yours and keep saving through the team’s seat.');
+          acctSay('Your own subscription ends ' + (r.cancel_at ? shortDate(r.cancel_at) : 'at the end of its period') + '; your personal files stay yours and keep saving through the team’s seat.');
         }) }, 'Stop it at the end of its period'),
-        '. Nothing is lost: your personal workspace and its benches stay, and the seat covers saving to them.'));
+        '. Nothing is lost: your personal workspace and its files stay, and the seat covers saving to them.'));
     }
     if (owner && p.billing) {
       const other = p.interval === 'month' ? 'year' : 'month';
@@ -16269,7 +16269,7 @@ async function showTeam(id) {
         !p.cancel_at && p.interval ? h('button', { type: 'button', class: 'rt-btn', onclick: () => switchInterval(id, other) }, other === 'year' ? 'Switch to yearly billing' : 'Switch to monthly billing') : null));
     }
   } else {
-    plan.push(h('p', null, h('b', null, p ? 'The team’s subscription has ' + (p.status === 'past_due' ? 'paused: a payment failed' : 'ended') : 'No subscription yet'), '. Until the team is subscribed its members can open and export its benches but not save to it. ' + seatsLine + '.'));
+    plan.push(h('p', null, h('b', null, p ? 'The team’s subscription has ' + (p.status === 'past_due' ? 'paused: a payment failed' : 'ended') : 'No subscription yet'), '. Until the team is subscribed its members can open and export its files but not save to it. ' + seatsLine + '.'));
     if (owner) {
       const tabs = h('div', { class: 'rt-subtabs', role: 'radiogroup', 'aria-label': 'Billing period' },
         ...[['month', 'Monthly'], ['year', 'Yearly']].map(([v, label]) => h('button', { type: 'button', role: 'radio', 'aria-checked': subInterval === v ? 'true' : 'false', class: 'rt-btn', onclick: () => { subInterval = v; again(); } }, label)));
@@ -16290,7 +16290,7 @@ async function showTeam(id) {
   };
   const members = h('table', null, h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Name'), manages ? h('th', { scope: 'col' }, 'Email') : null, h('th', { scope: 'col' }, 'Role'), h('th', { scope: 'col' }, 'Since'), h('th', { scope: 'col' }))),
     h('tbody', null, ...t.members.map(m => h('tr', null, h('td', null, h('span', { class: 'rt-name' }, avatarNode({ name: m.name, avatar: m.avatar }), m.name + (me && m.user_id === me.id ? ' (you)' : ''))), manages ? h('td', { class: 'team-muted' }, m.email || '') : null, roleCell(m), h('td', { class: 'team-muted' }, shortDate(m.joined_at)),
-      h('td', { class: 'team-act' }, manages && canSet(m) && !(me && m.user_id === me.id) ? h('button', { type: 'button', class: 'rt-link', onclick: act(async () => { if (!confirm('Remove ' + m.name + ' from the team? Their benches here stay with the team.')) throw Object.assign(new Error(''), { quiet: true }); await api('/v1/teams/' + id + '/members/' + m.user_id, { method: 'DELETE' }); }, 'Removed') }, 'Remove') : null)))));
+      h('td', { class: 'team-act' }, manages && canSet(m) && !(me && m.user_id === me.id) ? h('button', { type: 'button', class: 'rt-link', onclick: act(async () => { if (!confirm('Remove ' + m.name + ' from the team? Their files here stay with the team.')) throw Object.assign(new Error(''), { quiet: true }); await api('/v1/teams/' + id + '/members/' + m.user_id, { method: 'DELETE' }); }, 'Removed') }, 'Remove') : null)))));
   // invitations
   const invites = [];
   if (manages) {
@@ -16330,13 +16330,13 @@ async function showTeam(id) {
       ends.push(h('p', null, 'Hand the team on: the new owner takes over its subscription and billing, and you stay as an admin.'),
         h('div', { class: 'uni-row' }, sel, h('button', { type: 'button', class: 'rt-btn', onclick: act(async () => { const m = others.find(o => o.user_id === sel.value); if (!confirm('Make ' + m.name + ' the owner of ' + t.name + '? They take over its billing.')) throw Object.assign(new Error(''), { quiet: true }); await api('/v1/teams/' + id + '/transfer', jsonReq('POST', { user_id: sel.value })); }, 'The team has a new owner') }, 'Hand on')));
     }
-    ends.push(h('p', null, 'Deleting the team cancels its subscription now and takes every bench in it, with its history, for everyone. It cannot be undone.'),
+    ends.push(h('p', null, 'Deleting the team cancels its subscription now and takes every file in it, with its history, for everyone. It cannot be undone.'),
       h('button', { type: 'button', class: 'rt-btn danger', onclick: async () => {
-        if ((prompt('To delete the team and all its benches, type its name: ' + t.name) || '').trim() !== t.name) return;
+        if ((prompt('To delete the team and all its files, type its name: ' + t.name) || '').trim() !== t.name) return;
         try { await api('/v1/teams/' + id, { method: 'DELETE' }); dlg.close(); await loadAccount(); acctSay('Team deleted'); } catch (err) { acctSay(err.message, true); }
       } }, 'Delete the team…'));
   } else {
-    ends.push(h('p', null, 'Benches you saved here stay with the team.'), h('button', { type: 'button', class: 'rt-btn', onclick: async () => {
+    ends.push(h('p', null, 'Files you saved here stay with the team.'), h('button', { type: 'button', class: 'rt-btn', onclick: async () => {
       if (!confirm('Leave ' + t.name + '?')) return;
       try { await api('/v1/teams/' + id + '/leave', { method: 'POST' }); dlg.close(); await loadAccount(); acctSay('You have left ' + t.name); } catch (err) { acctSay(err.message, true); }
     } }, 'Leave the team'));
@@ -16457,7 +16457,7 @@ async function showUniAdmin(id) {
   catch (err) { body.replaceChildren(h('p', { class: 'rt-error' }, err.message)); return; }
   document.getElementById('uniTitle').textContent = d.name;
   const l = d.licence, post = (path, obj) => api('/v1/institutions/' + id + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(obj) });
-  const status = !l ? 'There is no licence yet.' : l.active ? 'JEKrayPro licence, active' + (l.until ? ' until ' + shortDate(l.until) : '') + (l.invoiced ? ', invoiced yearly.' : '.') : 'The licence has ended. People keep their accounts and can open and export their benches.';
+  const status = !l ? 'There is no licence yet.' : l.active ? 'JEKrayPro licence, active' + (l.until ? ' until ' + shortDate(l.until) : '') + (l.invoiced ? ', invoiced yearly.' : '.') : 'The licence has ended. People keep their accounts and can open and export their files.';
   const tier = l ? (l.max_users ? 'Tier: ' + l.max_users + ' people in any 12 months. ' : 'Tier: no limit on people. ') + d.users_12_months + (d.users_12_months === 1 ? ' person has' : ' people have') + ' used it in the last 12 months.' : '';
   const full = l && l.max_users && d.users_12_months >= l.max_users ? h('p', null, h('b', null, 'The tier is full: '), 'someone new can join once a place frees, when a person has not used it for 12 months or you take someone off below. For a larger tier, email ', h('a', { href: 'mailto:sales@jeksys.net' }, 'sales@jeksys.net'), '.') : null;
   const months = d.months.length ? h('table', null, h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Month'), h('th', { scope: 'col' }, 'People who used it'))),
@@ -16494,7 +16494,7 @@ async function showUniAdmin(id) {
     h('p', null, 'They are covered when they sign in with Google or Microsoft using this address.'),
     h('div', { class: 'uni-row' }, invEmail, invite), invites,
     h('h3', null, 'Take someone off'),
-    h('p', null, 'By their email address. Their place frees at once; their benches stay theirs.'),
+    h('p', null, 'By their email address. Their place frees at once; their files stay theirs.'),
     h('div', { class: 'uni-row' }, offEmail,
       h('button', { type: 'button', class: 'rt-btn', onclick: act('/remove', e => 'If ' + e + ' was using the licence, they no longer can, and their place is free.') }, 'Take off'),
       h('button', { type: 'button', class: 'rt-btn', onclick: act('/restore', e => 'If ' + e + ' was taken off, they can use the licence again.') }, 'Restore')),
@@ -16512,12 +16512,12 @@ function showDeleteAccount() {
   document.getElementById('deleteBody').replaceChildren(
     h('p', null, 'This deletes, at once and for good:'),
     h('ul', null,
-      h('li', null, 'every bench in your personal workspace, with its history, its folders and anything in the bin;'),
+      h('li', null, 'every file in your personal workspace, with its history, its folders and anything in the bin;'),
       h('li', null, 'your name, email address, sign-ins (' + (account.identities || []).map(i => PROVIDER_NAMES[i.provider]).join(' and ') + ') and every session, on every device.'),
       paying.length ? h('li', null, h('b', null, 'Your JEKrayPro subscription is cancelled now'), ', not at the end of the period, and the rest of the period is not refunded. If you subscribed in the last 14 days, email ', h('a', { href: 'mailto:support@jeksys.net' }, 'support@jeksys.net'), ' for your refund.') : null,
       mine && mine.plan && mine.plan.billing ? h('li', null, 'Stripe keeps your invoices for six years, as UK tax law requires.') : null),
-    ...(teams.length ? [h('p', null, 'Benches you saved in ' + teams.map(w => '\u201c' + w.name + '\u201d').join(', ') + ' stay there, marked as by a deleted user.' + (owned.length ? ' A team with other people in it needs a new owner first.' : ''))] : []),
-    h('p', null, 'This cannot be undone. Your benches in this browser are kept. ', h('a', { href: API_BASE + '/v1/me/export', class: 'rt-link' }, 'Download all your cloud benches (.zip)'), ' first if you want a copy.'));
+    ...(teams.length ? [h('p', null, 'Files you saved in ' + teams.map(w => '\u201c' + w.name + '\u201d').join(', ') + ' stay there, marked as by a deleted user.' + (owned.length ? ' A team with other people in it needs a new owner first.' : ''))] : []),
+    h('p', null, 'This cannot be undone. Your files in this browser are kept. ', h('a', { href: API_BASE + '/v1/me/export', class: 'rt-link' }, 'Download all your cloud files (.zip)'), ' first if you want a copy.'));
   input.value = ''; go.disabled = true; err.hidden = true;
   dlg.showModal(); input.focus();
 }
@@ -16827,8 +16827,8 @@ function pickCloudFile(opts = {}) {
       if (at.folder && !byId.has(at.folder)) { at.folder = null; fill(); return; }
       const go = id => () => { at.folder = id; fill(); };
       const wsSel = places.length > 1 ? h('select', { 'aria-label': 'Workspace', onchange: e => { at.ws = e.target.value; at.folder = null; fill(); } },
-        ...places.map(w => { const o = h('option', { value: w.id }, w.kind === 'personal' ? 'My benches' : w.name); o.selected = w.id === at.ws; return o; })) : null;
-      const top = (places.find(w => w.id === at.ws) || {}).kind === 'personal' ? 'My benches' : (places.find(w => w.id === at.ws) || {}).name;
+        ...places.map(w => { const o = h('option', { value: w.id }, w.kind === 'personal' ? 'My files' : w.name); o.selected = w.id === at.ws; return o; })) : null;
+      const top = (places.find(w => w.id === at.ws) || {}).kind === 'personal' ? 'My files' : (places.find(w => w.id === at.ws) || {}).name;
       where.replaceChildren(...[wsSel, h('button', { type: 'button', class: 'rt-link', onclick: go(null) }, top),
         ...path.flatMap((f, i) => [' › ', i === path.length - 1 ? h('b', null, f.name) : h('button', { type: 'button', class: 'rt-link', onclick: go(f.id) }, f.name)])].filter(Boolean));
       const sub = got.folders.filter(f => (f.parent_id || null) === (at.folder || null)).sort((a, b) => a.name.localeCompare(b.name));
@@ -16999,7 +16999,7 @@ function lockAsk() {
 }
 /* ---------- saving ---------- */
 const personalWs = () => account && (account.workspaces.find(w => w.kind === 'personal') || account.workspaces[0]);
-const placeName = w => (w.kind === 'personal' ? 'My benches' : w.name);
+const placeName = w => (w.kind === 'personal' ? 'My files' : w.name);
 /* the workspaces a bench can be saved to: the person's own, and a team they edit in with a plan */
 const newPlaces = () => (account ? account.workspaces : []).filter(w => w.kind === 'personal' || (w.kind !== 'institution' && w.active && ['owner', 'admin', 'editor'].includes(w.role || 'owner')));
 /* Save to cloud: a new cloud bench, or a kept version of the linked one */
@@ -17012,7 +17012,7 @@ async function cloudSave() {
 /* the bar's Save and Ctrl+S: to the cloud with JEKrayPro, else a file (io/cloud-save.js barSave) */
 const savesToCloud = () => cloudOn() && !designWhy('save to the cloud');
 const saveBench = () => barSave({ out: saver.outAtSave, settled: accountsOn() && !accountKnown ? accountLoaded : null, toCloud: savesToCloud, cloud: cloudSave, file: saveFile });
-/* the bench put in the cloud, in My benches or in a team: asked where it goes and its name */
+/* the bench put in the cloud, in My files or in a team: asked where it goes and its name */
 function newCloudBench(ws) {
   if (!cloudOn()) return;
   const places = newPlaces();
@@ -17023,7 +17023,7 @@ function newCloudBench(ws) {
   const where = h('select', { id: 'cloudNewWhere' }, ...places.map(w => h('option', { value: w.id }, placeName(w))));
   where.value = places.some(w => w.id === ws) ? ws : places[0].id;
   const note = h('p', { class: 'rt-subsmall' });
-  const sayWhere = () => { const w = places.find(x => x.id === where.value); note.textContent = (w.kind === 'personal' ? 'Yours alone, in My benches on JEKsuite' : 'Shared with everyone in ' + w.name + ', who can open and edit it as their role allows') + '. It then saves there as you work, and JEKsuite lists it too, marked JEKcad.'; };
+  const sayWhere = () => { const w = places.find(x => x.id === where.value); note.textContent = (w.kind === 'personal' ? 'Yours alone, in My files on JEKsuite' : 'Shared with everyone in ' + w.name + ', who can open and edit it as their role allows') + '. It then saves there as you work, and JEKsuite lists it too, marked JEKcad.'; };
   where.addEventListener('change', sayWhere); sayWhere();
   const go = h('button', { class: 'rt-btn primary', type: 'button', id: 'cloudNewMake' }, 'Save');
   dlg = h('dialog', { class: 'rt-dialog', id: 'cloudNewDialog', 'aria-labelledby': 'cloudNewTitle' },
@@ -17128,7 +17128,7 @@ async function openCloudBench(id, version) {
   if (!version && await saver.openUnsent(id)) return;
   const again = !version && !!cloud && cloud.id === id;
   try { await cloudOpen(id, version); if (again) undoFromHere(); }
-  catch (err) { toast(err.status === 401 ? 'Sign in, top right, to open that bench' : err.status === 404 ? 'That Part Studio is not available to you' : err.message, true); }
+  catch (err) { toast(err.status === 401 ? 'Sign in, top right, to open that document' : err.status === 404 ? 'That Part Studio is not available to you' : err.message, true); }
 }
 /* the conflict: saved elsewhere since this copy was opened, and changed here too. One question; whichever is not chosen is
    kept. Closed without an answer, it stays in this browser and is saved nowhere until Save to cloud asks again */
@@ -17143,7 +17143,7 @@ function cloudConflict(words, answers) {
   document.getElementById('ccLater').onclick = () => { done(); later(); };
   askOpen(dlg);
 }
-/* ---------- My benches ----------
+/* ---------- My files ----------
    The home of every app's cloud work is JEKsuite (jek/tools/jeksuite.html), the JEK hub: places and
    folders down the side, the benches as cards with their pictures, each one's history and forks, the bin, parts and
    links, the account and teams. It opens in its own tab (each app's and the hub's tab named, so they hand benches to

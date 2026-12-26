@@ -458,10 +458,10 @@ describe('export', () => {
     expect(res.headers.get('Content-Disposition')).toMatch(/attachment; filename="jek-files-\d{4}-\d\d-\d\d\.zip"/);
     const files = unzip(await res.arrayBuffer());
     expect(Object.keys(files).sort()).toEqual([
-      'My benches/BBAR.coat', 'My benches/Lasers/In folder.jekray', 'My benches/Same (2).jekray', 'My benches/Same.jekray', 'My benches/Trap.jekion', 'account.json',
+      'My files/BBAR.coat', 'My files/Lasers/In folder.jekray', 'My files/Same (2).jekray', 'My files/Same.jekray', 'My files/Trap.jekion', 'account.json',
     ]);
     expect(JSON.parse(files['account.json']).user.name).toBe('Exporter');
-    expect(files['My benches/Same.jekray']).toBe(bench('Same'));
+    expect(files['My files/Same.jekray']).toBe(bench('Same'));
   });
 });
 
@@ -472,7 +472,7 @@ describe('the export', () => {
     await make(s, '../../evil', { folder_id: f.id });
     const r = await call('/v1/me/export', { token: s.token });
     // each name appears twice in a zip: with its file, and in the index at the end
-    const names = [...new Set([...new TextDecoder('latin1').decode(new Uint8Array(await r.arrayBuffer())).matchAll(/My benches\/[^\u0000]*?\.jekray/g)].map((m) => m[0]))];
+    const names = [...new Set([...new TextDecoder('latin1').decode(new Uint8Array(await r.arrayBuffer())).matchAll(/My files\/[^\u0000]*?\.jekray/g)].map((m) => m[0]))];
     expect(names.length).toBe(1);
     expect(names[0].split('/').every((p) => p !== '..' && p !== '.' && !p.startsWith('.'))).toBe(true);
   });

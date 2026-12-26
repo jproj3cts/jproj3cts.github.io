@@ -92,7 +92,7 @@ function lockAsk() {
 }
 /* ---------- saving ---------- */
 export const personalWs = () => account && (account.workspaces.find(w => w.kind === 'personal') || account.workspaces[0]);
-const placeName = w => (w.kind === 'personal' ? 'My benches' : w.name);
+const placeName = w => (w.kind === 'personal' ? 'My files' : w.name);
 /* the workspaces a bench can be saved to: the person's own, and a team they edit in with a plan */
 const newPlaces = () => (account ? account.workspaces : []).filter(w => w.kind === 'personal' || (w.kind !== 'institution' && w.active && ['owner', 'admin', 'editor'].includes(w.role || 'owner')));
 /* Save to cloud: a new cloud bench, or a kept version of the linked one */
@@ -105,7 +105,7 @@ async function cloudSave() {
 /* the bar's Save and Ctrl+S: to the cloud with JEKrayPro, else a file (io/cloud-save.js barSave) */
 export const savesToCloud = () => cloudOn() && !designWhy('save to the cloud');
 export const saveBench = () => barSave({ out: saver.outAtSave, settled: accountsOn() && !accountKnown ? accountLoaded : null, toCloud: savesToCloud, cloud: cloudSave, file: saveFile });
-/* the bench put in the cloud, in My benches or in a team: asked where it goes and its name */
+/* the bench put in the cloud, in My files or in a team: asked where it goes and its name */
 export function newCloudBench(ws) {
   if (!cloudOn()) return;
   const places = newPlaces();
@@ -116,7 +116,7 @@ export function newCloudBench(ws) {
   const where = h('select', { id: 'cloudNewWhere' }, ...places.map(w => h('option', { value: w.id }, placeName(w))));
   where.value = places.some(w => w.id === ws) ? ws : places[0].id;
   const note = h('p', { class: 'rt-subsmall' });
-  const sayWhere = () => { const w = places.find(x => x.id === where.value); note.textContent = (w.kind === 'personal' ? 'Yours alone, in My benches on JEKsuite' : 'Shared with everyone in ' + w.name + ', who can open and edit it as their role allows') + '. It then saves there as you work, and JEKsuite lists it too, marked JEKcad.'; };
+  const sayWhere = () => { const w = places.find(x => x.id === where.value); note.textContent = (w.kind === 'personal' ? 'Yours alone, in My files on JEKsuite' : 'Shared with everyone in ' + w.name + ', who can open and edit it as their role allows') + '. It then saves there as you work, and JEKsuite lists it too, marked JEKcad.'; };
   where.addEventListener('change', sayWhere); sayWhere();
   const go = h('button', { class: 'rt-btn primary', type: 'button', id: 'cloudNewMake' }, 'Save');
   dlg = h('dialog', { class: 'rt-dialog', id: 'cloudNewDialog', 'aria-labelledby': 'cloudNewTitle' },
@@ -221,7 +221,7 @@ export async function openCloudBench(id, version) {
   if (!version && await saver.openUnsent(id)) return;
   const again = !version && !!cloud && cloud.id === id;
   try { await cloudOpen(id, version); if (again) undoFromHere(); }
-  catch (err) { toast(err.status === 401 ? 'Sign in, top right, to open that bench' : err.status === 404 ? 'That Part Studio is not available to you' : err.message, true); }
+  catch (err) { toast(err.status === 401 ? 'Sign in, top right, to open that document' : err.status === 404 ? 'That Part Studio is not available to you' : err.message, true); }
 }
 /* the conflict: saved elsewhere since this copy was opened, and changed here too. One question; whichever is not chosen is
    kept. Closed without an answer, it stays in this browser and is saved nowhere until Save to cloud asks again */
@@ -236,7 +236,7 @@ function cloudConflict(words, answers) {
   document.getElementById('ccLater').onclick = () => { done(); later(); };
   askOpen(dlg);
 }
-/* ---------- My benches ----------
+/* ---------- My files ----------
    The home of every app's cloud work is JEKsuite (jek/tools/jeksuite.html), the JEK hub: places and
    folders down the side, the benches as cards with their pictures, each one's history and forks, the bin, parts and
    links, the account and teams. It opens in its own tab (each app's and the hub's tab named, so they hand benches to

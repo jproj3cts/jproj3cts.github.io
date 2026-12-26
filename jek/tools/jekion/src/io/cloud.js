@@ -16,7 +16,7 @@ import { savedShown, wireSavedLine } from '../../../shared/io/saved-line.js';
 import { cloudCopier } from '../../../shared/io/cloud-copy.js';
 
 /* ==========================================================================
-   Cloud benches, as JEKray's: the same accounts, workspaces and API, so a person's My benches holds both tools'
+   Cloud benches, as JEKray's: the same accounts, workspaces and API, so a person's My files holds both tools'
    benches, each marked with its tool (the API keeps a bench's tool from its content: a .jekion is JEKion's for good).
    A bench opened from, or saved to, the cloud stays linked to it: `cloud` holds its id, workspace and the version
    this copy is based on. Edits save themselves at most every 30 seconds and when the page is hidden; Save to cloud
@@ -83,7 +83,7 @@ function lockAsk() {
 }
 /* ---------- saving ---------- */
 export const personalWs = () => account && (account.workspaces.find(w => w.kind === 'personal') || account.workspaces[0]);
-const placeName = w => (w.kind === 'personal' ? 'My benches' : w.name);
+const placeName = w => (w.kind === 'personal' ? 'My files' : w.name);
 /* the workspaces a bench can be saved to: the person's own, and a team they edit in with a plan */
 const newPlaces = () => (account ? account.workspaces : []).filter(w => w.kind === 'personal' || (w.kind !== 'institution' && w.active && ['owner', 'admin', 'editor'].includes(w.role || 'owner')));
 /* Save to cloud: a new cloud bench, or a kept version of the linked one */
@@ -96,7 +96,7 @@ async function cloudSave() {
 /* the bar's Save and Ctrl+S: to the cloud with JEKrayPro, else a file (io/cloud-save.js barSave) */
 export const savesToCloud = () => cloudOn() && !designWhy('save to the cloud');
 export const saveBench = () => barSave({ out: saver.outAtSave, settled: accountsOn() && !accountKnown ? accountLoaded : null, toCloud: savesToCloud, cloud: cloudSave, file: saveFile });
-/* the bench put in the cloud, in My benches or in a team: asked where it goes and its name */
+/* the bench put in the cloud, in My files or in a team: asked where it goes and its name */
 export function newCloudBench(ws) {
   if (!cloudOn()) return;
   const places = newPlaces();
@@ -107,7 +107,7 @@ export function newCloudBench(ws) {
   const where = h('select', { id: 'cloudNewWhere' }, ...places.map(w => h('option', { value: w.id }, placeName(w))));
   where.value = places.some(w => w.id === ws) ? ws : places[0].id;
   const note = h('p', { class: 'rt-subsmall' });
-  const sayWhere = () => { const w = places.find(x => x.id === where.value); note.textContent = (w.kind === 'personal' ? 'Yours alone, in My benches' : 'Shared with everyone in ' + w.name + ', who can open and edit it as their role allows') + '. It then saves there as you work, and JEKray’s My benches lists it too, marked JEKion.'; };
+  const sayWhere = () => { const w = places.find(x => x.id === where.value); note.textContent = (w.kind === 'personal' ? 'Yours alone, in My files' : 'Shared with everyone in ' + w.name + ', who can open and edit it as their role allows') + '. It then saves there as you work, and JEKsuite lists it too, marked JEKion.'; };
   where.addEventListener('change', sayWhere); sayWhere();
   const go = h('button', { class: 'rt-btn primary', type: 'button', id: 'cloudNewMake' }, 'Save');
   dlg = h('dialog', { class: 'rt-dialog', id: 'cloudNewDialog', 'aria-labelledby': 'cloudNewTitle' },
@@ -224,7 +224,7 @@ function cloudConflict(words, answers) {
   document.getElementById('ccLater').onclick = () => { done(); later(); };
   askOpen(dlg);
 }
-/* ---------- My benches ----------
+/* ---------- My files ----------
    The home of every bench, JEKion's with JEKray's, is JEKsuite (jek/tools/jeksuite.html), the JEK hub: places and
    folders down the side, the benches as cards with their pictures, each one's history and forks, the bin, parts and
    links, the account and teams. It opens in its own tab (each app's and the hub's tab named, so they hand benches to

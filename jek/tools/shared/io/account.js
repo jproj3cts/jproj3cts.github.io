@@ -128,9 +128,9 @@ export async function showSubscribe() {
   else licNote.append('Pay now and your account is made from the address you pay with; you are signed in when you come back. Already have an account? ',
     h('button', { type: 'button', class: 'rt-link', onclick: () => { dlg.close(); proSignIn(); } }, 'Sign in'), ' first.');
   box.replaceChildren(licNote, tabs, h('div', { class: 'rt-subcards' },
-    card('pro', 'JEKrayPro', 'For anyone: your benches in the cloud, with their history, on every device; copies, folders, your own parts and any number of share links.'),
+    card('pro', 'JEKrayPro', 'For anyone: your files in the cloud, with their history, on every device; copies, folders, your own parts and any number of share links.'),
     card('academic', 'Academic', 'The same, at half the price, for students and staff at a university.', { node: acNode, email: ac ? null : acMail, err: acErr }),
-    card('team', 'Team', 'For a lab, group or company: one workspace everyone works in, with roles, invitations by email and an activity record. A seat each for the owner, admins and editors, at least three; viewers are free. Each seat has JEKrayPro on their own benches too.', { seat: true, go: teamGo })));
+    card('team', 'Team', 'For a lab, group or company: one workspace everyone works in, with roles, invitations by email and an activity record. A seat each for the owner, admins and editors, at least three; viewers are free. Each seat has JEKrayPro on their own files too.', { seat: true, go: teamGo })));
 }
 // Continue to payment: straight to Stripe, signed in or not (POST /v1/billing/checkout); an API from before it, signed in,
 // takes the account's own checkout instead
@@ -298,7 +298,7 @@ export function showEmailSignIn(link) {
     other.hidden = !!link; other.textContent = code ? 'I have a password' : 'New here, or forgotten your password? Email me a code instead';
     note.textContent = link ? 'The address is added to this account as a way to sign in, and becomes its verified email. We send a 6-digit code to it; type the code here.'
       : code ? 'We email you a link: click it and you are signed in (or type the 6-digit code in it here). New here? That makes your account, and you may choose a password for next time. Forgotten a password? Sign in this way and choose a new one.'
-      : 'Your JEKray account: the address and the password you chose. If you have signed in with Google or Microsoft before, use those, or link the address from the account menu so your benches stay in one account.';
+      : 'Your JEKray account: the address and the password you chose. If you have signed in with Google or Microsoft before, use those, or link the address from the account menu so your files stay in one account.';
   };
   const finish = async r => {
     dlg.close();
@@ -405,7 +405,7 @@ export function showAccount() {
   name.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); save.click(); } });
   const ids = (account.identities || []).map(i => PROVIDER_NAMES[i.provider] + (i.provider === 'orcid' || i.provider === 'email' ? ' ' + i.subject : ''));
   body.replaceChildren(
-    h('div', { class: 'rt-acctpic' }, pic, h('div', null, h('p', null, 'Your picture is shown beside your name to the people you share a team with: on their benches, and while you are editing one.'), h('div', { class: 'rt-row' }, choose, remove, file))),
+    h('div', { class: 'rt-acctpic' }, pic, h('div', null, h('p', null, 'Your picture is shown beside your name to the people you share a team with: on their files, and while you are editing one.'), h('div', { class: 'rt-row' }, choose, remove, file))),
     h('label', { for: 'acctName' }, 'Your name, as others see it'), h('div', { class: 'rt-row' }, name, save),
     h('p', null, u.email ? 'Email: ' + u.email + ' (from your sign-in; it is where invitations and receipts go).' : 'Your sign-in gave no email address.'),
     h('p', null, 'Signed in with ' + (ids.join(' and ') || 'nothing yet') + '. Link another, or delete the account, from the account menu.'),
@@ -419,7 +419,7 @@ export function showAccount() {
    activity record; the owner hands the team on or deletes it. The seats follow the members:
    the API brings the subscription's quantity to the paid members on every change. */
 const ROLE_NAMES = { owner: 'Owner', admin: 'Admin', editor: 'Editor', viewer: 'Viewer' };
-const ROLE_NOTES = { admin: 'invites, removes and sets roles; takes a seat', editor: 'saves benches; takes a seat', viewer: 'opens and exports benches; free' };
+const ROLE_NOTES = { admin: 'invites, removes and sets roles; takes a seat', editor: 'saves files; takes a seat', viewer: 'opens and exports files; free' };
 const jsonReq = (method, obj) => ({ method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(obj) });
 const when = t => new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 export async function createTeam() {
@@ -476,9 +476,9 @@ export async function showTeam(id) {
       plan.push(h('p', null, 'Your seat here gives you JEKrayPro, so your own subscription' + (mine.plan.period_end ? ', which renews ' + shortDate(mine.plan.period_end) + ',' : '') + ' is no longer needed. ',
         h('button', { type: 'button', class: 'rt-link', onclick: act(async () => {
           const r = await api('/v1/workspaces/' + mine.id + '/billing/cancel', jsonReq('POST', {}));
-          acctSay('Your own subscription ends ' + (r.cancel_at ? shortDate(r.cancel_at) : 'at the end of its period') + '; your personal benches stay yours and keep saving through the team’s seat.');
+          acctSay('Your own subscription ends ' + (r.cancel_at ? shortDate(r.cancel_at) : 'at the end of its period') + '; your personal files stay yours and keep saving through the team’s seat.');
         }) }, 'Stop it at the end of its period'),
-        '. Nothing is lost: your personal workspace and its benches stay, and the seat covers saving to them.'));
+        '. Nothing is lost: your personal workspace and its files stay, and the seat covers saving to them.'));
     }
     if (owner && p.billing) {
       const other = p.interval === 'month' ? 'year' : 'month';
@@ -486,7 +486,7 @@ export async function showTeam(id) {
         !p.cancel_at && p.interval ? h('button', { type: 'button', class: 'rt-btn', onclick: () => switchInterval(id, other) }, other === 'year' ? 'Switch to yearly billing' : 'Switch to monthly billing') : null));
     }
   } else {
-    plan.push(h('p', null, h('b', null, p ? 'The team’s subscription has ' + (p.status === 'past_due' ? 'paused: a payment failed' : 'ended') : 'No subscription yet'), '. Until the team is subscribed its members can open and export its benches but not save to it. ' + seatsLine + '.'));
+    plan.push(h('p', null, h('b', null, p ? 'The team’s subscription has ' + (p.status === 'past_due' ? 'paused: a payment failed' : 'ended') : 'No subscription yet'), '. Until the team is subscribed its members can open and export its files but not save to it. ' + seatsLine + '.'));
     if (owner) {
       const tabs = h('div', { class: 'rt-subtabs', role: 'radiogroup', 'aria-label': 'Billing period' },
         ...[['month', 'Monthly'], ['year', 'Yearly']].map(([v, label]) => h('button', { type: 'button', role: 'radio', 'aria-checked': subInterval === v ? 'true' : 'false', class: 'rt-btn', onclick: () => { subInterval = v; again(); } }, label)));
@@ -507,7 +507,7 @@ export async function showTeam(id) {
   };
   const members = h('table', null, h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Name'), manages ? h('th', { scope: 'col' }, 'Email') : null, h('th', { scope: 'col' }, 'Role'), h('th', { scope: 'col' }, 'Since'), h('th', { scope: 'col' }))),
     h('tbody', null, ...t.members.map(m => h('tr', null, h('td', null, h('span', { class: 'rt-name' }, avatarNode({ name: m.name, avatar: m.avatar }), m.name + (me && m.user_id === me.id ? ' (you)' : ''))), manages ? h('td', { class: 'team-muted' }, m.email || '') : null, roleCell(m), h('td', { class: 'team-muted' }, shortDate(m.joined_at)),
-      h('td', { class: 'team-act' }, manages && canSet(m) && !(me && m.user_id === me.id) ? h('button', { type: 'button', class: 'rt-link', onclick: act(async () => { if (!confirm('Remove ' + m.name + ' from the team? Their benches here stay with the team.')) throw Object.assign(new Error(''), { quiet: true }); await api('/v1/teams/' + id + '/members/' + m.user_id, { method: 'DELETE' }); }, 'Removed') }, 'Remove') : null)))));
+      h('td', { class: 'team-act' }, manages && canSet(m) && !(me && m.user_id === me.id) ? h('button', { type: 'button', class: 'rt-link', onclick: act(async () => { if (!confirm('Remove ' + m.name + ' from the team? Their files here stay with the team.')) throw Object.assign(new Error(''), { quiet: true }); await api('/v1/teams/' + id + '/members/' + m.user_id, { method: 'DELETE' }); }, 'Removed') }, 'Remove') : null)))));
   // invitations
   const invites = [];
   if (manages) {
@@ -547,13 +547,13 @@ export async function showTeam(id) {
       ends.push(h('p', null, 'Hand the team on: the new owner takes over its subscription and billing, and you stay as an admin.'),
         h('div', { class: 'uni-row' }, sel, h('button', { type: 'button', class: 'rt-btn', onclick: act(async () => { const m = others.find(o => o.user_id === sel.value); if (!confirm('Make ' + m.name + ' the owner of ' + t.name + '? They take over its billing.')) throw Object.assign(new Error(''), { quiet: true }); await api('/v1/teams/' + id + '/transfer', jsonReq('POST', { user_id: sel.value })); }, 'The team has a new owner') }, 'Hand on')));
     }
-    ends.push(h('p', null, 'Deleting the team cancels its subscription now and takes every bench in it, with its history, for everyone. It cannot be undone.'),
+    ends.push(h('p', null, 'Deleting the team cancels its subscription now and takes every file in it, with its history, for everyone. It cannot be undone.'),
       h('button', { type: 'button', class: 'rt-btn danger', onclick: async () => {
-        if ((prompt('To delete the team and all its benches, type its name: ' + t.name) || '').trim() !== t.name) return;
+        if ((prompt('To delete the team and all its files, type its name: ' + t.name) || '').trim() !== t.name) return;
         try { await api('/v1/teams/' + id, { method: 'DELETE' }); dlg.close(); await loadAccount(); acctSay('Team deleted'); } catch (err) { acctSay(err.message, true); }
       } }, 'Delete the team…'));
   } else {
-    ends.push(h('p', null, 'Benches you saved here stay with the team.'), h('button', { type: 'button', class: 'rt-btn', onclick: async () => {
+    ends.push(h('p', null, 'Files you saved here stay with the team.'), h('button', { type: 'button', class: 'rt-btn', onclick: async () => {
       if (!confirm('Leave ' + t.name + '?')) return;
       try { await api('/v1/teams/' + id + '/leave', { method: 'POST' }); dlg.close(); await loadAccount(); acctSay('You have left ' + t.name); } catch (err) { acctSay(err.message, true); }
     } }, 'Leave the team'));
@@ -674,7 +674,7 @@ async function showUniAdmin(id) {
   catch (err) { body.replaceChildren(h('p', { class: 'rt-error' }, err.message)); return; }
   document.getElementById('uniTitle').textContent = d.name;
   const l = d.licence, post = (path, obj) => api('/v1/institutions/' + id + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(obj) });
-  const status = !l ? 'There is no licence yet.' : l.active ? 'JEKrayPro licence, active' + (l.until ? ' until ' + shortDate(l.until) : '') + (l.invoiced ? ', invoiced yearly.' : '.') : 'The licence has ended. People keep their accounts and can open and export their benches.';
+  const status = !l ? 'There is no licence yet.' : l.active ? 'JEKrayPro licence, active' + (l.until ? ' until ' + shortDate(l.until) : '') + (l.invoiced ? ', invoiced yearly.' : '.') : 'The licence has ended. People keep their accounts and can open and export their files.';
   const tier = l ? (l.max_users ? 'Tier: ' + l.max_users + ' people in any 12 months. ' : 'Tier: no limit on people. ') + d.users_12_months + (d.users_12_months === 1 ? ' person has' : ' people have') + ' used it in the last 12 months.' : '';
   const full = l && l.max_users && d.users_12_months >= l.max_users ? h('p', null, h('b', null, 'The tier is full: '), 'someone new can join once a place frees, when a person has not used it for 12 months or you take someone off below. For a larger tier, email ', h('a', { href: 'mailto:sales@jeksys.net' }, 'sales@jeksys.net'), '.') : null;
   const months = d.months.length ? h('table', null, h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Month'), h('th', { scope: 'col' }, 'People who used it'))),
@@ -711,7 +711,7 @@ async function showUniAdmin(id) {
     h('p', null, 'They are covered when they sign in with Google or Microsoft using this address.'),
     h('div', { class: 'uni-row' }, invEmail, invite), invites,
     h('h3', null, 'Take someone off'),
-    h('p', null, 'By their email address. Their place frees at once; their benches stay theirs.'),
+    h('p', null, 'By their email address. Their place frees at once; their files stay theirs.'),
     h('div', { class: 'uni-row' }, offEmail,
       h('button', { type: 'button', class: 'rt-btn', onclick: act('/remove', e => 'If ' + e + ' was using the licence, they no longer can, and their place is free.') }, 'Take off'),
       h('button', { type: 'button', class: 'rt-btn', onclick: act('/restore', e => 'If ' + e + ' was taken off, they can use the licence again.') }, 'Restore')),
@@ -729,12 +729,12 @@ function showDeleteAccount() {
   document.getElementById('deleteBody').replaceChildren(
     h('p', null, 'This deletes, at once and for good:'),
     h('ul', null,
-      h('li', null, 'every bench in your personal workspace, with its history, its folders and anything in the bin;'),
+      h('li', null, 'every file in your personal workspace, with its history, its folders and anything in the bin;'),
       h('li', null, 'your name, email address, sign-ins (' + (account.identities || []).map(i => PROVIDER_NAMES[i.provider]).join(' and ') + ') and every session, on every device.'),
       paying.length ? h('li', null, h('b', null, 'Your JEKrayPro subscription is cancelled now'), ', not at the end of the period, and the rest of the period is not refunded. If you subscribed in the last 14 days, email ', h('a', { href: 'mailto:support@jeksys.net' }, 'support@jeksys.net'), ' for your refund.') : null,
       mine && mine.plan && mine.plan.billing ? h('li', null, 'Stripe keeps your invoices for six years, as UK tax law requires.') : null),
-    ...(teams.length ? [h('p', null, 'Benches you saved in ' + teams.map(w => '\u201c' + w.name + '\u201d').join(', ') + ' stay there, marked as by a deleted user.' + (owned.length ? ' A team with other people in it needs a new owner first.' : ''))] : []),
-    h('p', null, 'This cannot be undone. Your benches in this browser are kept. ', h('a', { href: API_BASE + '/v1/me/export', class: 'rt-link' }, 'Download all your cloud benches (.zip)'), ' first if you want a copy.'));
+    ...(teams.length ? [h('p', null, 'Files you saved in ' + teams.map(w => '\u201c' + w.name + '\u201d').join(', ') + ' stay there, marked as by a deleted user.' + (owned.length ? ' A team with other people in it needs a new owner first.' : ''))] : []),
+    h('p', null, 'This cannot be undone. Your files in this browser are kept. ', h('a', { href: API_BASE + '/v1/me/export', class: 'rt-link' }, 'Download all your cloud files (.zip)'), ' first if you want a copy.'));
   input.value = ''; go.disabled = true; err.hidden = true;
   dlg.showModal(); input.focus();
 }

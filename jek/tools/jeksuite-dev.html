@@ -6,7 +6,7 @@
 <!-- What this page may load and talk to: itself and the JEK API (the same accounts as the apps). Its code is inline. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://api.jeksys.net http://localhost:8787; connect-src 'self' https://api.jeksys.net http://localhost:8787; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'">
 <title>Dev: JEKsuite</title>
-<meta name="description" content="JEKsuite: the JEK apps, JEKray with its Optics and Coating designers and JEKcad (in development), and every bench you keep in the cloud, in one place, with your account, plan and teams.">
+<meta name="description" content="JEKsuite: the JEK apps, JEKray with its Optics and Coating designers and JEKcad (in development), and every file you keep in the cloud, in one place, with your account, plan and teams.">
 <script>if (location.hostname === 'www.jeksys.net') location.replace('https://jeksys.net' + location.pathname + location.search + location.hash);</script>
 <script>try { var t = localStorage.getItem('jekray-theme'); if (t === 'light' || (t === 'system' && !matchMedia('(prefers-color-scheme: dark)').matches)) document.documentElement.dataset.rtTheme = 'light'; } catch (e) {}</script>
 <link rel="icon" type="image/png" href="/jek/assets/img/favicon.png">
@@ -19,8 +19,8 @@
   <!-- JEKsuite: the apps and every cloud bench, on a page of its own -->
   <section class="rt-home space-home" id="home" aria-labelledby="homeTitle">
     <header class="rt-hhead">
-      <h1 id="homeTitle"><a class="rt-hmark space-mark" href="/jek/tools/jeksuite.html" title="JEKsuite: your apps and benches">JEK<b>suite</b></a> <span id="homeWhere">Your apps and benches</span></h1>
-      <input type="search" id="homeSearch" placeholder="Search by name" aria-label="Search benches">
+      <h1 id="homeTitle"><a class="rt-hmark space-mark" href="/jek/tools/jeksuite.html" title="JEKsuite: your apps and files">JEK<b>suite</b></a> <span id="homeWhere">Your apps and files</span></h1>
+      <input type="search" id="homeSearch" placeholder="Search by name" aria-label="Search files">
       <button class="rt-btn rt-getpro" id="btnGetPro" type="button" hidden title="JEKrayPro: plans and prices">Get Pro</button>
       <button class="rt-btn quiet rt-htheme" id="homeTheme" type="button" title="Dark or light" aria-label="Dark or light"></button>
       <button class="rt-btn rt-acct quiet" id="btnAcct" type="button" aria-haspopup="menu" aria-expanded="false">Sign in</button>
@@ -32,7 +32,7 @@
           <p class="rt-hcrumbs" id="homeCrumbs"></p>
           <span class="rt-htools" id="homeTools"></span>
           <!-- New, at the end of the list's tools (home.js puts it there each time they are drawn) -->
-          <button class="rt-btn primary" id="homeNew" type="button" aria-haspopup="menu" aria-expanded="false" title="Open one of the apps, or start a new bench in one" hidden>New ▾</button>
+          <button class="rt-btn primary" id="homeNew" type="button" aria-haspopup="menu" aria-expanded="false" title="Open one of the apps, or start something new in one" hidden>New ▾</button>
         </div>
         <p class="rt-cloudnote" id="homeOff" role="status" hidden></p>
         <p class="rt-cloudnote" id="homeNote" hidden></p>
@@ -82,7 +82,7 @@
 
   <dialog class="rt-dialog rt-wide" id="subDialog" aria-labelledby="subTitle">
     <h2 id="subTitle">JEKrayPro</h2>
-    <p>Keep your benches in the cloud, from every JEK app: open them on any computer, go back to any earlier version, make a copy to try an idea without touching the original, and organise them in folders here. Keep your own parts and assemblies to use on any bench, work with a team in a shared workspace, and make any number of share links. The optimisers and tolerancing, scripts and File › Export › Data need JEKrayPro too. Saving files, the other exports and the rest of the work in the apps need only a free account.</p>
+    <p>Keep your files in the cloud, from every JEK app: open them on any computer, go back to any earlier version, make a copy to try an idea without touching the original, and organise them in folders here. Keep your own parts and assemblies to use on any bench, work with a team in a shared workspace, and make any number of share links. The optimisers and tolerancing, scripts and File › Export › Data need JEKrayPro too. Saving files, the other exports and the rest of the work in the apps need only a free account.</p>
     <p class="rt-founding"><b>Founding member price.</b> Subscribe while JEKray is in its open beta and you keep the price you start on for as long as your subscription carries on, whatever later prices are.</p>
     <div id="subPlans"></div>
     <p class="rt-subsmall">Prices include VAT where it applies. Payment is taken securely by Stripe; cancel any time from Billing in the account menu. By subscribing you agree to the <a href="/jek/terms.html" target="_blank">JEKrayPro Terms</a>.</p>

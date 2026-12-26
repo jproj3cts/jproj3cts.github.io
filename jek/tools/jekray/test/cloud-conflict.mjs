@@ -674,18 +674,18 @@ await scene('39 a copy while someone else is editing', async ({ p, S, head, relo
   S.lease = SAM; S.folder = true; await reload(); await nudge(p, 95);
   const st = await copied(p, () => p.click('#cloudLockCopy', { timeout: 3000 }).catch(async e => { throw new Error(e.message.replace(/\n/g, ' ').slice(0, 900)); }));
   st.x = JSON.parse(S.fork.content).elements[1].x; st.lock = await p.evaluate(() => document.getElementById('cloudLock').hidden);
-  return [!st.asked && /My benches › Autumn, beside/.test(st.where) && /Autumn/.test(st.toast) && st.link === 'k1' && st.name === 'Mine now' && st.x === 95 && st.lock && head() === 2 && !S.puts.length && S.fork.version === 2, JSON.stringify({ st, puts: S.puts })];
+  return [!st.asked && /My files › Autumn, beside/.test(st.where) && /Autumn/.test(st.toast) && st.link === 'k1' && st.name === 'Mine now' && st.x === 95 && st.lock && head() === 2 && !S.puts.length && S.fork.version === 2, JSON.stringify({ st, puts: S.puts })];
 });
 await scene('40 a copy of a bench one may only look at', async ({ p, S, reload }) => {
   S.team = 'viewer'; await p.goto(origin + '/jek/tools/jekray.html?x#cloud=b1'); await ready(p);
   const st = await copied(p, () => p.evaluate(() => document.getElementById('btnCloudFork').click()));
-  return [!st.asked && /My benches: you cannot save where/.test(st.where) && st.link === 'k1' && S.fork.workspace_id === 'w1' && /My benches/.test(st.toast), JSON.stringify({ st, f: S.fork?.workspace_id })];
+  return [!st.asked && /My files: you cannot save where/.test(st.where) && st.link === 'k1' && S.fork.workspace_id === 'w1' && /My files/.test(st.toast), JSON.stringify({ st, f: S.fork?.workspace_id })];
 });
 await scene('41 mine kept as a copy, beside the original', async ({ p, S, other, edit, save, say }) => {
   S.folder = true; S.versions.push(await other(o => { o.elements[1].x = 120; }));
   await edit(70); await save(); await p.click('#ccCopy'); await p.waitForTimeout(1500);
   const t = (await say()).toast;
-  return [S.made.length === 1 && S.made[0].folder_id === 'f1' && JSON.parse(S.made[0].content).elements[1].x === 70 && /My benches › Autumn/.test(t), JSON.stringify({ made: S.made.map(x => x.folder_id), t })];
+  return [S.made.length === 1 && S.made[0].folder_id === 'f1' && JSON.parse(S.made[0].content).elements[1].x === 70 && /My files › Autumn/.test(t), JSON.stringify({ made: S.made.map(x => x.folder_id), t })];
 });
 const bar = p => p.evaluate(() => ({ line: document.getElementById('status').textContent, toast: document.getElementById('toast').textContent, dot: !document.getElementById('saveDot').hidden, ask: [...document.querySelectorAll('dialog[open]')].map(d => d.id).join() }));
 await scene('42 signed out part way', async ({ p, S, head }) => {

@@ -12253,7 +12253,7 @@ const TESTS = [
   },
   {
     name: 'Search commands (Ctrl+K) finds the menus’ items by their words and runs the one chosen',
-    why: 'Ctrl+K opens a box; “coating” finds Tools › Coating designer first, and Enter opens the Coating designer in its tab; “png” finds the two PNG pictures of the bench under File › Export; an item hidden in its menu (My benches, signed out) is not offered; a word in no item says nothing matches (1 when all hold)',
+    why: 'Ctrl+K opens a box; “coating” finds Tools › Coating designer first, and Enter opens the Coating designer in its tab; “png” finds the two PNG pictures of the bench under File › Export; an item hidden in its menu (My files, signed out) is not offered; a word in no item says nothing matches (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const W = rigWin(), D = rigDoc(), wait = async (f, n = 80) => { for (let k = 0; k < n && !f(); k++) await new Promise(r => setTimeout(r, 25)); return f(); };
@@ -12265,7 +12265,7 @@ const TESTS = [
       const coatFirst = coat[0] === 'Tools | Coating designer…';
       const png = find('png');
       const pngs = png.length === 2 && png.every(x => /^File › Export \| Picture of the (whole bench|current view), PNG/.test(x));
-      const noCloud = !find('my benches').length && !!dlg.querySelector('.rt-cmdnone');
+      const noCloud = !find('my files').length && !!dlg.querySelector('.rt-cmdnone');
       find('coating');
       const wasOpen = W.open, opens = [];
       W.open = (url, name) => { opens.push([url, name]); return { focus() {} }; };

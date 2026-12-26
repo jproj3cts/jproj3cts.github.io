@@ -120,7 +120,7 @@ function filmLockAsk() {
   dlg.showModal();
 }
 /* the workspaces a coating can be saved to */
-const newPlaces = () => (account.workspaces || []).filter(w => w.kind !== 'institution' && w.active && ['owner', 'admin', 'editor'].includes(w.role || 'owner')), placeName = w => (w.kind === 'personal' ? 'My benches' : w.name);
+const newPlaces = () => (account.workspaces || []).filter(w => w.kind !== 'institution' && w.active && ['owner', 'admin', 'editor'].includes(w.role || 'owner')), placeName = w => (w.kind === 'personal' ? 'My files' : w.name);
 /* the coating as it is here, as a new cloud coating (io/cloud-copy.js) */
 const copier = cloudCopier({
   keeper: () => keeper, api, saver, link: () => filmLink, relink: link => setFilmLink(link), places: newPlaces, placeName, toast,
@@ -164,7 +164,7 @@ export async function saveToCloud() {
   let dlg = document.getElementById('filmCloudNew');
   if (dlg) dlg.remove();
   const name = h('input', { type: 'text', id: 'filmCloudName', value: film.name, spellcheck: 'false', maxlength: '120' });
-  const where = h('select', { id: 'filmCloudWhere' }, ...places.map(w => h('option', { value: w.id }, w.kind === 'personal' ? 'My benches' : w.name)));
+  const where = h('select', { id: 'filmCloudWhere' }, ...places.map(w => h('option', { value: w.id }, w.kind === 'personal' ? 'My files' : w.name)));
   const wantFolder = filmFor && places.some(w => w.id === filmFor.ws) ? filmFor.folder : null;
   if (filmFor && places.some(w => w.id === filmFor.ws)) where.value = filmFor.ws;
   // the workspace's folders, each by its path, to put the coating beside the benches it is for
@@ -197,7 +197,7 @@ export async function saveToCloud() {
       setFilmLink({ id: b.id, ws: b.workspace_id || where.value, folder: folder.value || null, version: b.version || 1, name: b.name || nm, dirty: false });
       filmThumb(filmLink, true); filmTell(filmLink);
       render(); filmAutosave();
-      toast('Saved to the cloud: it is on JEKsuite with your benches'); track('cloud', 'film-new');
+      toast('Saved to the cloud: it is on JEKsuite with your files'); track('cloud', 'film-new');
     } catch (err) {
       go.disabled = false;
       toast(err.status === 402 ? 'Coatings in the cloud need JEKrayPro.' : 'Could not save it: ' + err.message, true);

@@ -102,7 +102,7 @@ async function capture(browser, build, theme, phone) {
   await press('#homePicked button:has-text("Move to")');
   await p.waitForSelector('.rt-hmenu [data-to]');
   await shot('move');
-  assert.deepEqual(states.at(-1).choices.map(x => x[1]), ['My benches', 'Levisense']);
+  assert.deepEqual(states.at(-1).choices.map(x => x[1]), ['My files', 'Levisense']);
   await p.keyboard.press('Escape');
   await p.keyboard.press('Escape');
   await press('[data-folder=f2] .rt-hopen');
@@ -110,7 +110,7 @@ async function capture(browser, build, theme, phone) {
   await p.waitForTimeout(700);   // (a second press at the same place sooner is a double-click's, and is let pass)
   await press('[data-folder=f3] .rt-hopen');
   await p.waitForSelector('[data-bench=b7]');
-  assert.equal(await p.textContent('#homeCrumbs'), 'My benches › Absorption › Old runs');
+  assert.equal(await p.textContent('#homeCrumbs'), 'My files › Absorption › Old runs');
   await shot('nested');
   await rail('Recent');
   await p.waitForSelector('[data-bench=b1]');
@@ -125,7 +125,7 @@ async function capture(browser, build, theme, phone) {
   await rail('Levitation lab');
   await p.waitForSelector('[data-bench=b4]');
   await shot('team');
-  await rail('My benches');
+  await rail('My files');
   await foldersReady();
   await shot('return');
   await press('#homeRail .rt-happbtn.jekfilm');

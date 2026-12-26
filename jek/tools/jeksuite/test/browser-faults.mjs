@@ -75,7 +75,7 @@ async function saying(visit) {
     calls.fail = () => 'offline';
     await t.rail('Levisense');
     const off = await p.evaluate(() => ({ cards: document.querySelectorAll('.rt-hcard[data-bench]').length, note: document.getElementById('homeOff').textContent, crumbs: document.getElementById('homeCrumbs').textContent }));
-    ok('SU-24: with no connection the list stays, with plain words and Try again', off.cards === 2 && /^There is no connection, so this is the list as it last was\. Try again$/.test(off.note) && off.crumbs === 'My benches', off);
+    ok('SU-24: with no connection the list stays, with plain words and Try again', off.cards === 2 && /^There is no connection, so this is the list as it last was\. Try again$/.test(off.note) && off.crumbs === 'My files', off);
     await p.click('#homeNewFolder'); await p.fill('.rt-hnewfolder input', 'Traps'); await p.keyboard.press('Enter'); await t.said(/not made/);
     const kept = await p.evaluate(() => (document.querySelector('.rt-hnewfolder input') || {}).value), said = await t.toast();
     await p.keyboard.press('Enter'); await p.waitForTimeout(200);
@@ -86,7 +86,7 @@ async function saying(visit) {
     calls.fail = null;
     await p.evaluate(() => window.dispatchEvent(new Event('online')));
     await p.waitForSelector('.rt-hcard[data-bench=b3]');
-    ok('SU-24: online again, it goes by itself to the folder asked for', await p.evaluate(() => document.getElementById('homeOff').hidden && document.getElementById('homeCrumbs').textContent === 'My benches › Levisense'), 'not there');
+    ok('SU-24: online again, it goes by itself to the folder asked for', await p.evaluate(() => document.getElementById('homeOff').hidden && document.getElementById('homeCrumbs').textContent === 'My files › Levisense'), 'not there');
   });
   await visit('Changed elsewhere', async (p, ok, t, calls) => {
     t.me().find(x => x.id === 'b1').name = 'Renamed on another computer';
@@ -116,7 +116,7 @@ async function saying(visit) {
     const one = await t.toast();
     await p.waitForFunction(() => document.querySelectorAll('.rt-hcard[data-bench]').length === 2);
     await p.keyboard.press('Control+a'); await p.click('#homePicked .rt-btn:has-text("Restore")'); await t.said(/Restored 2/);
-    ok('SU-46: what is restored says where it went', one === 'Restored “First absorption run” to “Absorption › Old runs”' && await t.toast() === 'Restored 2 benches: 1 to “Levisense”, 1 to My benches' || /^Restored 2 benches: 1 to My benches, 1 to “Levisense”$/.test(await t.toast()), [one, await t.toast()]);
+    ok('SU-46: what is restored says where it went', one === 'Restored “First absorption run” to “Absorption › Old runs”' && await t.toast() === 'Restored 2 benches: 1 to “Levisense”, 1 to My files' || /^Restored 2 benches: 1 to My files, 1 to “Levisense”$/.test(await t.toast()), [one, await t.toast()]);
   });
   await visit('A folder deleted', async (p, ok, t, calls) => {
     const before = JSON.stringify(t.me().map(x => [x.id, x.folder_id]).sort());
@@ -150,12 +150,12 @@ async function finding(visit) {
     await t.rail('Recent'); const recent = await hash(); await t.rail('Bin'); const bin = await hash(); await t.rail('My links'); const links = await hash();
     await p.goBack(); await p.goBack(); await p.waitForFunction(() => /Recent/.test(document.getElementById('homeCrumbs').textContent));
     await p.goBack(); await p.waitForSelector('.rt-hcard[data-bench=b7]'); const back = [await hash(), await crumbs()];
-    ok('SU-14: the folder is in the address: a reload stays in it, and Back goes through the places', deep.join() === '#folder=f3,My benches › Absorption › Old runs' && again === deep[1] && [recent, bin, links].join() === '#recent,#bin,#links' && back.join() === deep.join(), [deep, again, recent, bin, links, back]);
+    ok('SU-14: the folder is in the address: a reload stays in it, and Back goes through the places', deep.join() === '#folder=f3,My files › Absorption › Old runs' && again === deep[1] && [recent, bin, links].join() === '#recent,#bin,#links' && back.join() === deep.join(), [deep, again, recent, bin, links, back]);
     await t.menu('.rt-hcard[data-bench=b7]', 'History'); await p.waitForSelector('.rt-hevs'); await p.reload(); await p.waitForSelector('.rt-hevs');
     const h = await hash(); await p.goBack(); await p.waitForSelector('.rt-hcard[data-bench=b7]');
     ok('SU-14: a history is still there after a reload, and Back leaves it', h === '#versions=b7' && await hash() === '#folder=f3', [h, await hash()]);
     await p.evaluate(() => { location.hash = '#parts'; }); await p.waitForSelector('.rt-hcard[data-bench=b1]');
-    ok('SU-14: #parts is still the top', await crumbs() === 'My benches' && await hash() === '', await hash());
+    ok('SU-14: #parts is still the top', await crumbs() === 'My files' && await hash() === '', await hash());
   });
   await visit('Clicks', async (p, ok, t) => {
     const opened = () => p.evaluate(() => window.__opened.map(x => x[0]));
@@ -167,7 +167,7 @@ async function finding(visit) {
     ok('SU-27: a double-click on a folder does not open what comes up under it', under && !(await opened()).length, [under, await opened()]);
     await p.waitForTimeout(700); await p.mouse.click(...r); await p.waitForTimeout(100);
     ok('SU-27: a click there a moment later does', (await opened()).length === 1, await opened());
-    await t.rail('My benches'); await p.click('.rt-hcard[data-bench=b1] .rt-hname'); const card = (await opened()).slice(-1)[0];
+    await t.rail('My files'); await p.click('.rt-hcard[data-bench=b1] .rt-hname'); const card = (await opened()).slice(-1)[0];
     await p.focus('.rt-hcard[data-bench=b1] .rt-hopen'); await p.keyboard.press('F2'); const f2 = !!(await p.$('.rt-hrename')); await p.keyboard.press('Escape');
     await p.click('#homeTools .rt-btn'); await p.waitForSelector('.rt-htable'); await p.click('.rt-hcard[data-bench=b2] .rt-hname'); const row = (await opened()).slice(-1)[0];
     ok('SU-28: a click on a bench’s name opens it, on a card and in the table; F2 still renames it', /jekray\.html#cloud=b1$/.test(card) && /jekion\.html#cloud=b2$/.test(row) && f2, [card, row, f2]);
@@ -204,7 +204,7 @@ async function finding(visit) {
     const first = (await t.benches()).slice(0, 3).join(), at = await sel(); await p.selectOption('#homeTools select', 'name'); await p.waitForTimeout(300); const named = (await t.benches())[0];
     await t.rail('Levisense'); const kept = await sel(); await t.rail('Recent');
     ok('SU-108: Recent is by date, the newest first, whatever the last folder’s order, until another is chosen there', first === 'b1,b5,b6' && at === 'changed' && named === 'b9' && kept === 'app' && (await t.benches())[0] === 'b1', [first, at, named, kept]);
-    await t.rail('My benches'); await p.click('#homeChips .rt-hchip.jekion'); await p.waitForTimeout(300); const chip = (await t.benches()).join();
+    await t.rail('My files'); await p.click('#homeChips .rt-hchip.jekion'); await p.waitForTimeout(300); const chip = (await t.benches()).join();
     await t.rail('Levisense');
     const after = [(await t.benches()).length, await p.evaluate(() => document.querySelector('#homeChips [aria-pressed=true]').textContent)];
     await p.click('#homeChips .rt-hchip.jekcad'); await p.waitForTimeout(300); await p.fill('#homeSearch', 'mich'); await p.waitForTimeout(600);
@@ -267,7 +267,7 @@ async function layout(visit) {
     ok('SU-36: the bench as it is now is in its history when it is not kept as a version, and can be compared', rows.length === 2 && /^Version 7 as it is now, not kept/.test(rows[0]) && /x: 60 to 75/.test(diff), [rows, diff]);
     calls.kept.b1 = [6, 7]; await p.click('.rt-hev >> text=Restore'); await t.said(/Restored version 6 Undo/); await t.undo(); await t.said(/Put back as it was/);
     ok('SU-37: a restore has an Undo, which puts back the version there was', t.sent(/restore$/).map(c => c.split('/')[5]).join() === '6,7', t.sent(/restore$/));
-    await t.rail('My benches'); await t.menu('.rt-hcard[data-bench=b2]', 'History'); await p.waitForSelector('.rt-hevs');
+    await t.rail('My files'); await t.menu('.rt-hcard[data-bench=b2]', 'History'); await p.waitForSelector('.rt-hevs');
     ok('SU-36: with one state only, Compare is not offered', !(await p.$('.rt-hev >> text=Compare…')), 'offered');
   });
   await visit('An app’s page', async (p, ok, t) => {
@@ -279,7 +279,7 @@ async function layout(visit) {
     await p.dblclick('.rt-hcard[data-bench=zz] .rt-hname'); const twice = await opened();
     ok('SU-109: an app’s page has two starting buttons, and no New ▾', s.starts.join() === 'Open JEKray,New bench' && !s.nu, s);
     ok('SU-110: the bench beside the list changes at a click, not as the pointer passes; a double-click opens it', first === 'Spectrophotometer' && over === first && clicked.join() === 'Zinc cell,0' && twice === 1, [first, over, clicked, twice]);
-    await t.rail('My benches'); ok('SU-109: New ▾ is back with the benches', await p.isVisible('#homeNew'), 'hidden');
+    await t.rail('My files'); ok('SU-109: New ▾ is back with the benches', await p.isVisible('#homeNew'), 'hidden');
     await p.click('.rt-hcard[data-bench=zz] .rt-hopen'); ok('SU-110: with the benches a click still opens one', await opened() === 2, await opened());
   }, { data: D => D.benches[WS].push({ id: 'zz', name: 'Zinc cell', tool: 'jekray', folder_id: null, workspace_id: WS, updated_at: 1e12, size_bytes: 900, version: 1 }) });
   await visit('An empty app’s page', async (p, ok, t) => {
@@ -339,7 +339,7 @@ async function decided(visit) {
     await p.click('#homeEmptyBin'); const all = await ask(p); await p.click('#spaceAskOk'); await t.said(/The Bin is empty/);
     ok('SU-104: Empty the Bin asks, naming what goes, and takes what was listed', /2 items go/.test(all) && /“Lens mount”/.test(all) && calls.binned.map(x => x[1].id).join() === 'late', [all, calls.binned.map(x => x[1].id)]);
     calls.fail = m => (m === 'POST' ? { status: 413, code: 'quota', message: 'This workspace has used its 1 GB of cloud storage.' } : null);
-    await t.rail('My benches'); await p.click('#homeNew'); await p.click('.rt-hmenu button:has-text("JEKray bench")'); await p.click('#spaceNewMake'); await t.said(/was not made/);
+    await t.rail('My files'); await p.click('#homeNew'); await p.click('.rt-hmenu button:has-text("JEKray bench")'); await p.click('#spaceNewMake'); await t.said(/was not made/);
     ok('SU-104: a full storage says that the bin counts, and that emptying it makes room', /used its 1 GB of cloud storage\. What is in the Bin counts towards it for its 30 days: empty the Bin to make room\./.test(await t.toast()), await t.toast());
   }, { purges: true });
   await visit('The bin of an API that cannot empty it', async (p, ok, t, calls) => {
@@ -347,18 +347,18 @@ async function decided(visit) {
     const items = await p.evaluate(() => document.querySelector('.rt-hmenu').textContent), note = await p.textContent('.rt-hbinnote'); await p.keyboard.press('Escape'); await p.click('.rt-hcard[data-bench=b1] .rt-hpick');
     ok('SU-104: with the API from before, nothing is offered that it cannot do, and the bin says that it counts', !/for good/.test(items + await p.textContent('#homePicked')) && !(await p.$('#homeEmptyBin')) && /counts towards the storage/.test(note), [items, note]);
     calls.fail = m => (m === 'POST' ? { status: 413, code: 'quota', message: 'This workspace has used its 1 GB of cloud storage.' } : null);
-    await t.rail('My benches'); await p.click('#homeNew'); await p.click('.rt-hmenu button:has-text("JEKray bench")'); await p.click('#spaceNewMake'); await t.said(/was not made/);
+    await t.rail('My files'); await p.click('#homeNew'); await p.click('.rt-hmenu button:has-text("JEKray bench")'); await p.click('#spaceNewMake'); await t.said(/was not made/);
     ok('SU-104: and so does a full storage', /counts towards it for its 30 days\.$/.test(await t.toast()), await t.toast());
   });
   /* a drag from one thing to another, by the mouse: taken, or not */
   const drag = async (p, from, to) => { await p.dragAndDrop(from, to); await p.waitForTimeout(300); };
-  const railTeam = '#homeRail button[title="Levitation lab"]', railMine = '#homeRail button[title="My benches"]';
+  const railTeam = '#homeRail button[title="Levitation lab"]', railMine = '#homeRail button[title="My files"]';
   await visit('A team’s owner', async (p, ok, t, calls) => {
     await drag(p, '.rt-hcard[data-bench=b1]', railTeam); const into = await ask(p); await p.click('#spaceAskDialog button >> text=Cancel'); await p.waitForTimeout(150);
     const none = t.sent(/^PATCH/).length; await drag(p, '.rt-hcard[data-bench=b1]', railTeam); await p.click('#spaceAskOk'); await t.said(/Moved “Spectrophotometer” to Levitation lab Undo/);
     ok('SU-74: a move into a team asks first, saying who will see it', /Everyone in Levitation lab will be able to open it, and its owner, admins and editors to change it\.$/.test(into.split('Cancel')[0]) && !none && calls.data.benches.w_lab.some(b => b.id === 'b1'), [into, none]);
     await t.undo(); await t.said(/Put back/); await t.rail('Levitation lab');
-    await drag(p, '.rt-hcard[data-bench=b4]', railMine); const out = await ask(p); await p.click('#spaceAskOk'); await t.said(/Moved “Shared trap” to My benches Undo/); await t.undo(); await t.said(/Put back/);
+    await drag(p, '.rt-hcard[data-bench=b4]', railMine); const out = await ask(p); await p.click('#spaceAskOk'); await t.said(/Moved “Shared trap” to My files Undo/); await t.undo(); await t.said(/Put back/);
     ok('SU-88: a move out of a team asks first, saying that the team will no longer have it, and can be undone', /The team Levitation lab will no longer have it/.test(out) && calls.data.benches.w_lab.map(b => b.id).join() === 'b4' && t.me().some(b => b.id === 'b1'), out);
     await p.waitForTimeout(200); await p.click('#homeMembers'); const who = await p.textContent('#spaceMembers');
     ok('SU-75: Members on a team’s page: each person’s role and what it may do', /You are the owner of this team/.test(who) && /OwnerOpens and changes everything.*Jo Kelly \(you\)/.test(who), who);
@@ -378,9 +378,9 @@ async function decided(visit) {
     await t.rail('Levitation lab'); const top = await p.textContent('#homeCrumbs'); await p.click('.rt-hcard[data-bench=b4] .rt-hmore');
     const items = await p.evaluate(() => [...document.querySelectorAll('.rt-hmenu > *')].map(x => x.textContent).filter(Boolean)); await p.keyboard.press('Escape');
     ok('SU-87: a viewer sees “View only” beside the team’s name, and in the menu in place of what they may not do', top === 'Levitation lab View only' && items.some(x => /^View only: you are a viewer of Levitation lab/.test(x)) && !items.some(x => /^(Rename|Delete|Move)/.test(x)), [top, items]);
-    calls.data.folders.w_lab.push({ id: 'g1', name: 'Rigs', parent_id: null }); await t.rail('My benches'); await t.rail('Levitation lab');
+    calls.data.folders.w_lab.push({ id: 'g1', name: 'Rigs', parent_id: null }); await t.rail('My files'); await t.rail('Levitation lab');
     await drag(p, '.rt-hcard[data-bench=b4]', '.rt-hcard[data-folder=g1]'); await t.said(/View only: you are a viewer/);
-    await t.rail('My benches'); await drag(p, '.rt-hcard[data-bench=b1]', railTeam); await t.said(/Nothing was moved: you are a viewer of Levitation lab/);
+    await t.rail('My files'); await drag(p, '.rt-hcard[data-bench=b1]', railTeam); await t.said(/Nothing was moved: you are a viewer of Levitation lab/);
     ok('SU-87: and a drag there says so', !t.sent(/^PATCH/).length, t.sent(/^PATCH/));
   }, { teamRole: 'viewer' });
   const keeps = (more = {}) => ({ store: Object.assign({
@@ -392,7 +392,7 @@ async function decided(visit) {
   await visit('Kept in this browser', async (p, ok, t) => {
     const was = await p.evaluate(() => JSON.stringify(Object.entries(localStorage).filter(([k]) => /session|film-v1/.test(k)))), home = await kept(p), row = await p.textContent('[data-kept=jekray]');
     const cards = await p.evaluate(() => [...document.querySelectorAll('.rt-hwaits')].map(x => x.closest('[data-bench]').dataset.bench + ' ' + x.textContent).join());
-    ok('SU-23: My benches lists the work kept in this browser alone, with its app, name and time', home === 'jekray:Ring cavity,jekfilm:V coat' && /^JEKrayRing cavityKept .+Open$/.test(row), [home, row]);
+    ok('SU-23: My files lists the work kept in this browser alone, with its app, name and time', home === 'jekray:Ring cavity,jekfilm:V coat' && /^JEKrayRing cavityKept .+Open$/.test(row), [home, row]);
     ok('SU-17: a cloud bench with changes waiting in this browser says so on its card', cards === 'b2 Changes waiting in this browser', cards);
     await p.click('[data-kept=jekfilm] button'); const opened = await p.evaluate(() => window.__opened.pop());
     await t.rail('Recent'); const recent = await kept(p); await t.rail('Levisense'); const folder = await kept(p);
@@ -423,7 +423,7 @@ async function decided(visit) {
     ok('SU-32: “Make a copy”, in the page’s own box, names the folder', /It goes in the folder “Levisense”/.test(box) && name === 'Michelson, 1064 nm (copy)' && /in the folder “Levisense”$/.test(note), [box, name, note]);
     // a copy's changes brought into what it was made from
     b3.forked_from = { id: 'b1', version: 6, name: 'Spectrophotometer' }; b1.content = JSON.stringify(doc([mirror({ named: true })])); b3.content = JSON.stringify(doc([mirror({ length: 30, k: 0 }), { id: 's', type: 'screen', name: 'Screen', x: 5 }], { view: { cx: 3 } })); calls.data.contents = { 'b1@6': doc([mirror()]) };
-    await t.rail('My benches'); await t.rail('Levisense'); const from = await p.textContent('.rt-hcard[data-bench=b3] .rt-hfork'); await t.menu('.rt-hcard[data-bench=b3]', 'Bring its changes into “Spectrophotometer”…');
+    await t.rail('My files'); await t.rail('Levisense'); const from = await p.textContent('.rt-hcard[data-bench=b3] .rt-hfork'); await t.menu('.rt-hcard[data-bench=b3]', 'Bring its changes into “Spectrophotometer”…');
     await p.waitForSelector('#mergeBody .rt-difflist'); const m = await p.textContent('#mergeBody'), title = await p.textContent('#mergeTitle'), n = await p.textContent('#mergeCount'), listed = await p.locator('#mergeBody .rt-difflist > li').count();
     ok('SU-32: a copy says where it came from, and its menu offers its changes to it', from === 'from “Spectrophotometer”' && title === 'Bring the changes of “Michelson, 1064 nm” into “Spectrophotometer”', [from, title]);
     ok('SU-13: a merge counts what it lists', n === '2 changes go in' && listed === 2 && /Width: 25.4 to 30 mm/.test(m) && /Nothing clashes/.test(m), [n, listed, m]);

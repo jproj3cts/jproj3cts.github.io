@@ -303,7 +303,7 @@ new sections with `propTable`. When adding to a panel:
   Add automatic button counts only to the relevant editor's `src/io/usage-clicks.js`.
   JEKion's usage tokens are prefixed `ion-`, JEKfilm's (and JEKray's about JEKfilm) `film-`: the usage
   report's "Visits by app" (`byApp` in `jek-api/scripts/usage.mjs`) tells the apps apart by that prefix.
-- My benches is JEKsuite (`jek/tools/jeksuite.html`): every app's My benches opens it in the tab named `jeksuite`
+- My files is JEKsuite (`jek/tools/jeksuite.html`): every app's My files opens it in the tab named `jeksuite`
   (JEKray `openSpace` in `io/cloud.js`, JEKion `openCloudList`), and it opens a bench in its app's named tab at
   `#cloud=<id>[@v][:lens|rf|coat]`, or `#new[=lens|rf|coat]` (JEKray `startNewBench` in `ui/tours.js`, JEKion
   `newProject`). The rail's apps open each app's launch page in JEKsuite (`#app=jekray|jekion`, `showApp` in
@@ -323,7 +323,7 @@ new sections with `propTable`. When adding to a panel:
 - `jek/tools/shared/base.css` is built into all five apps' pages, before each app's own `style.css`. After changing it, run
   `node build.mjs` in all five folders and commit the five built pages; CI's `build.mjs --check` fails for each app left out.
 - Saving to the cloud is one module, `jek/tools/shared/io/cloud-save.js` (`cloudSaver`), with `shared/core/bench-place.js` (which
-  bench is on the page), `shared/io/earlier.js` (Earlier versions) and `shared/io/share-links.js` (the Share window's links).
+  bench is on the page), `shared/io/earlier.js` (the autosave, a copy of its own for each cloud bench with changes not sent, `<store>:unsent:<id>`, and Earlier versions), `shared/io/saved-line.js` (the bar's line beside the name; its words, and the File menu's and the dot's, are `savedWords` in `cloud-save.js`) and `shared/io/share-links.js` (the Share window's links).
 - Site search: the box in the nav bar (`_includes/site-nav.html`, `.nav-search`) sends `?q=` to `jek/search-results.html`, which reads
   only the pages listed in its `PAGES`: add a new page there.
 - Thorlabs/vendor files are not committed; reproduce them in tests with synthetic text.

@@ -69,7 +69,7 @@ export function exportSignIn(what) {
 }
 /* something that needs more than being signed out, asked for signed out: a JEKrayPro feature (the optimiser, scripts,
    the cloud, My parts…) or the experimental features (a free account is enough). In place of a toast and the account
-   menu, what it needs and the ways in, as for an export; counted as 'prompt' pro.<answer>, acct.<answer> (an account is enough: My benches) or exp.<answer>. */
+   menu, what it needs and the ways in, as for an export; counted as 'prompt' pro.<answer>, acct.<answer> (an account is enough: My files) or exp.<answer>. */
 export function gateSignIn(kind, what) {
   if (!accountsOn()) { toast('Accounts are not available here', true); return; }
   const exp = kind === 'exp', acct = kind === 'acct', where = exp ? 'exp' : acct ? 'acct' : 'pro';
@@ -240,7 +240,7 @@ export function sharedCopyPrompt() {
   const dlg = promptDialog('sharedCopy'), close = () => dlg.close();
   const file = (primary) => h('button', { class: 'rt-btn' + (primary ? ' primary' : ''), type: 'button', onclick: () => { track('prompt', 'shared.file'); close(); saveFile(); } }, 'Save as a file');
   const no = h('button', { class: 'rt-btn', type: 'button', onclick: () => { track('prompt', 'shared.no'); close(); } }, 'Not now');
-  const cloudLine = 'Saving to the cloud comes with JEKrayPro or a university licence: the copy is then yours in My benches, on any computer.';
+  const cloudLine = 'Saving to the cloud comes with JEKrayPro or a university licence: the copy is then yours in My files, on any computer.';
   dlg.replaceChildren(h('h2', { id: 'sharedCopyTitle' }, 'Save a copy of this bench'), ...(account
     ? [h('p', null, cloudLine + ' For now, save it as a .jekray file.'),
       h('div', { class: 'rt-actions' }, h('button', { class: 'rt-btn', type: 'button', onclick: () => { track('prompt', 'shared.pro'); close(); showSubscribe(); } }, 'JEKrayPro and licences\u2026'), no, file(true))]

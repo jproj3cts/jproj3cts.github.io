@@ -280,7 +280,7 @@ export function wireNews() {
     const differs = json => {
       const seen = b => ({ ...b, benches: (b.benches || []).map(({ view, ...rest }) => rest) });     // (where each tab was looked at from is no difference)
       const d = diffProject(seen(benchToSave()), seen(JSON.parse(json)));
-      const say = [...d.items.map(i => (i.change === 'added' ? 'with ' : i.change === 'removed' ? 'without ' : '') + i.label + (i.fields && i.fields.length ? ', ' + i.fields[0].key + ' ' + showValue(i.fields[0].to) + ' (now ' + showValue(i.fields[0].from) + ')' : '')),
+      const say = [...d.items.map(i => (i.change === 'added' ? 'with ' : i.change === 'removed' ? 'without ' : '') + i.label + (i.fields && i.fields.length ? ', ' + (i.fields[0].label || i.fields[0].key) + ' ' + showValue(i.fields[0].to) + ' (now ' + showValue(i.fields[0].from) + ')' : '')),
         ...d.settings.filter(f => !['view', 'tab', 'labelMm'].includes(f.key)).map(f => f.key + ' differs')];
       return say.length ? 'Against now: ' + say.slice(0, 2).join('; ') + (say.length > 2 ? '; and ' + (say.length - 2) + ' more' : '') : 'As it is on the screen now, but for the view';
     };

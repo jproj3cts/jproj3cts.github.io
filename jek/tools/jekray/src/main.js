@@ -276,6 +276,7 @@ import './ui/rail.js';
 import './ui/part-icon.js';
 import './ui/menu-aim.js';
 import './io/packs.js';
+import './../../shared/core/part-words.js';
 import './../../shared/io/merge.js';
 import './../../shared/ui/diff.js';
 import './../../shared/io/account.js';

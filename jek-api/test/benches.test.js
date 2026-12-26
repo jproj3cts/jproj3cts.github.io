@@ -272,7 +272,7 @@ describe('other people’s benches', () => {
     const back = await json(await send(`/v1/benches/${b.id}`, 'PATCH', me.token, { workspace_id: me.workspaceId }));
     expect(back.body.workspace_id).toBe(me.workspaceId);
     expect(back.body.folder_id).toBe(null);
-    const acts = (await env.DB.prepare("SELECT action FROM audit WHERE target = ? AND action LIKE 'bench.move%' ORDER BY at").bind(b.id).all()).results.map((x) => x.action);
+    const acts = (await env.DB.prepare("SELECT action FROM audit WHERE substr(target, 1, 32) = ? AND action LIKE 'bench.move%' ORDER BY at").bind(b.id).all()).results.map((x) => x.action);
     expect(acts.sort()).toEqual(['bench.move_in', 'bench.move_in', 'bench.move_out', 'bench.move_out']);
   });
 
@@ -455,7 +455,7 @@ describe('export', () => {
     await call(`/v1/benches/${gone.id}`, { method: 'DELETE', token: s.token });
     const res = await call('/v1/me/export', { token: s.token });
     expect(res.headers.get('Content-Type')).toBe('application/zip');
-    expect(res.headers.get('Content-Disposition')).toMatch(/attachment; filename="jekray-export-\d{4}-\d\d-\d\d\.zip"/);
+    expect(res.headers.get('Content-Disposition')).toMatch(/attachment; filename="jek-files-\d{4}-\d\d-\d\d\.zip"/);
     const files = unzip(await res.arrayBuffer());
     expect(Object.keys(files).sort()).toEqual([
       'My benches/BBAR.coat', 'My benches/Lasers/In folder.jekray', 'My benches/Same (2).jekray', 'My benches/Same.jekray', 'My benches/Trap.jekion', 'account.json',
@@ -629,5 +629,96 @@ describe('the tools', () => {
     expect(over.status).toBe(400);
     expect(over.body.error.message).toMatch(/a Box: a \.jekray cannot/);
     expect((await json(await put(s, r.id, 1, box('Not a bench')))).status).toBe(400);
+  });
+});
+
+describe('deleting for good', () => {
+  const bin = (s, ws, id = '') => call(`/v1/workspaces/${ws}/bin${id}`, { method: 'DELETE', token: s.token });
+  const drop = (s, id) => call(`/v1/benches/${id}`, { method: 'DELETE', token: s.token });
+  const stored = async (ws, id) => (await env.BENCHES.list({ prefix: `w/${ws}/b/${id}/` })).objects.length;
+  const row = (id) => env.DB.prepare('SELECT * FROM benches WHERE id = ?').bind(id).first();
+  // someone in another's workspace, with a role
+  const joins = async (ws, role) => {
+    const s = await signedIn();
+    await env.DB.prepare('INSERT INTO members (workspace_id, user_id, role, created_at) VALUES (?, ?, ?, 0)').bind(ws, s.user.id, role).run();
+    return s;
+  };
+
+  it('takes one binned bench whole: its head, versions, picture and rows, and only from the bin', async () => {
+    const s = await pro();
+    const b = await make(s, 'Going', { content: bench('Going', { pad: 'x'.repeat(1.2 * 1024 * 1024) }) }), other = await make(s, 'Staying');
+    await env.BENCHES.put(`w/${s.workspaceId}/b/${b.id}/t/pic`, 'p');
+    await env.DB.prepare('UPDATE benches SET thumb_key = ? WHERE id = ?').bind(`w/${s.workspaceId}/b/${b.id}/t/pic`, b.id).run();
+    expect(await stored(s.workspaceId, b.id)).toBe(3);
+    // not one that is not in the bin
+    expect((await bin(s, s.workspaceId, '/' + b.id)).status).toBe(404);
+    expect(await row(b.id)).not.toBeNull();
+    await drop(s, b.id);
+    await drop(s, other.id);
+    const before = (await json(await call(`/v1/workspaces/${s.workspaceId}/benches?bin=1`, { token: s.token }))).body;
+    expect(before.purges).toBe(true);
+    expect((await bin(s, s.workspaceId, '/' + b.id)).status).toBe(200);
+    expect(await row(b.id)).toBeNull();
+    expect(await env.DB.prepare('SELECT 1 FROM bench_versions WHERE bench_id = ?').bind(b.id).first()).toBeNull();
+    expect(await stored(s.workspaceId, b.id)).toBe(0);
+    // the other is still in the bin, comes back, and the room is free again
+    const after = (await json(await call(`/v1/workspaces/${s.workspaceId}/benches?bin=1`, { token: s.token }))).body;
+    expect(after.benches.map((x) => x.id)).toEqual([other.id]);
+    expect(after.usage.bytes).toBeLessThan(before.usage.bytes - 2 * 1024 * 1024);
+    expect((await call(`/v1/benches/${other.id}/undelete`, { method: 'POST', token: s.token })).status).toBe(200);
+    expect((await bin(s, s.workspaceId, '/' + b.id)).status).toBe(404);
+    expect((await env.DB.prepare("SELECT target FROM audit WHERE workspace_id = ? AND action = 'bench.purge'").bind(s.workspaceId).first()).target).toBe('Going');
+  });
+
+  it('empties a bin, so many at a time, leaving what was binned since and what is not in it', async () => {
+    const s = await pro();
+    const kept = await make(s, 'Kept'), late = await make(s, 'Late'), first = await make(s, 'First');
+    const t = Date.now();
+    await drop(s, first.id);
+    await env.DB.prepare('UPDATE benches SET deleted_at = ? WHERE id = ?').bind(t - 1000, first.id).run();
+    await env.DB.batch(Array.from({ length: 60 }, (_, i) => env.DB.prepare(
+      "INSERT INTO benches (id, workspace_id, name, head_json, head_version, size_bytes, created_at, created_by, updated_at, updated_by, deleted_at, tool) VALUES (?, ?, 'x', '{}', 1, 2, 0, ?, 0, ?, ?, 'jekray')",
+    ).bind(`${s.workspaceId}-${i}`, s.workspaceId, s.user.id, s.user.id, t - 500)));
+    await env.DB.prepare('UPDATE benches SET deleted_at = ? WHERE id = ?').bind(t + 5000, late.id).run();
+    const one = await json(await bin(s, s.workspaceId, '?before=' + t));
+    expect(one.body).toEqual({ deleted: 50, left: 11 });
+    const two = await json(await bin(s, s.workspaceId, '?before=' + t));
+    expect(two.body).toEqual({ deleted: 11, left: 0 });
+    expect(await row(first.id)).toBeNull();
+    expect(await stored(s.workspaceId, first.id)).toBe(0);
+    expect(await row(late.id)).not.toBeNull();
+    expect(await row(kept.id)).toMatchObject({ deleted_at: null });
+    expect(await stored(s.workspaceId, kept.id)).toBe(1);
+  });
+
+  it('is for the owner and admins, with or without a plan, not for an editor, and in no one else’s workspace', async () => {
+    const s = await pro();
+    const b = await make(s, 'Shared'), c = await make(s, 'Shared too');
+    await drop(s, b.id);
+    await drop(s, c.id);
+    const viewer = await joins(s.workspaceId, 'viewer'), editor = await joins(s.workspaceId, 'editor'), admin = await joins(s.workspaceId, 'admin'), stranger = await pro();
+    expect((await bin(viewer, s.workspaceId, '/' + b.id)).status).toBe(403);
+    expect((await bin(viewer, s.workspaceId)).status).toBe(403);
+    expect((await bin(editor, s.workspaceId, '/' + b.id)).status).toBe(403);
+    expect((await bin(editor, s.workspaceId)).status).toBe(403);
+    expect((await json(await call(`/v1/workspaces/${s.workspaceId}/benches?bin=1`, { token: editor.token }))).body.purges).toBe(false);
+    expect((await bin(stranger, s.workspaceId, '/' + b.id)).status).toBe(404);
+    expect((await bin(stranger, stranger.workspaceId, '/' + b.id)).status).toBe(404);   // (named as if in their own)
+    expect((await json(await bin(stranger, stranger.workspaceId))).body.deleted).toBe(0);
+    expect((await call(`/v1/workspaces/${s.workspaceId}/bin`, { method: 'DELETE' })).status).toBe(401);
+    expect(await row(b.id)).not.toBeNull();
+    await env.DB.prepare('DELETE FROM subscriptions WHERE workspace_id = ?').bind(s.workspaceId).run();
+    expect((await bin(admin, s.workspaceId, '/' + b.id)).status).toBe(200);
+    expect((await json(await bin(admin, s.workspaceId))).body).toEqual({ deleted: 1, left: 0 });
+  });
+
+  it('one on its way out cannot be brought back, is not listed, and the daily job finishes it', async () => {
+    const s = await pro();
+    const b = await make(s, 'Half gone');
+    await env.DB.prepare('UPDATE benches SET deleted_at = 1 WHERE id = ?').bind(b.id).run();
+    expect((await call(`/v1/benches/${b.id}/undelete`, { method: 'POST', token: s.token })).status).toBe(409);
+    expect((await json(await call(`/v1/workspaces/${s.workspaceId}/benches?bin=1`, { token: s.token }))).body.benches).toEqual([]);
+    await purgeBin(env);
+    expect(await row(b.id)).toBeNull();
   });
 });

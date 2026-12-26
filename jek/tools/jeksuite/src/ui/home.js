@@ -1,4 +1,4 @@
-import { KIND_WORD, diffProject, merge3, resolve, showValue } from '../../../shared/io/merge.js';
+import { KIND_WORD, diffProject, merge3, plainWord, resolve, showChange } from '../../../shared/io/merge.js';
 import { diffNodes } from '../../../shared/ui/diff.js';
 import { track } from '../../../shared/io/usage.js';
 import { expRead, expWrite } from '../../../shared/core/exp-list.js';
@@ -6,7 +6,8 @@ import { expWindow } from '../../../shared/ui/exp-window.js';
 import { APPS, OTHER_KINDS, appOf, appsShown, shortOf, thingOf, closeMenu, helpLine, iconNode, menuIcons, menuOpenFor, openApp, openMenu, setSpaceTheme, spaceTheme, toast } from './dom.js';
 import { h } from '../../../shared/ui/dom.js';
 import { SORTS, countOf, doneSay, folderCounts, folderFits, folderKids, folderPath, folderTree, manyOf, nameOrder, notCompared, runOf, sortBenches } from '../core/files.js';
-import { API_BASE, account, accountMenuRows, api, avatarNode, fillAccount, setAccount, showSubscribe } from '../../../shared/io/account.js';
+import { KEPT_KEYS, keptHere } from '../core/kept.js';
+import { API_BASE, account, accountMenuRows, api, avatarNode, fillAccount, setAccount, showSubscribe, showTeam } from '../../../shared/io/account.js';
 import { FILE_KINDS, MAX_CLOUD_FILE, acceptOf, fileKind, readCloudFile, replaceFile, uploadFile } from '../../../shared/io/my-files.js';
 
 /* ==========================================================================
@@ -26,28 +27,28 @@ const picked = new Set(), pickedF = new Set();   // benches, and folders
 let pickedAt = '', pickAnchor = null;
 /* what is being dragged ({ benches, folders }), every bench of the workspace as last read (for what each folder
    holds), and what the keys do in the list shown (Ctrl+A, Delete, F2, Escape) */
-let dragItems = null, allSeen = null, homeKeys = null;
-/* a name asked for in a small dialog (a fork's, a copy's): the name given, or null when it is cancelled */
-function askName(title, label, value, okLabel) {
+let dragItems = null, noDrop = '', noDropT = null, allSeen = null, homeKeys = null;
+/* a name asked for in a small dialog (a copy's): the name given, or null when it is cancelled */
+function askName(title, label, value, okLabel, note) {
   return new Promise(res => {
     let dlg = document.getElementById('spaceNameDialog'), out = null;
     if (dlg) dlg.remove();
     const inp = h('input', { type: 'text', id: 'spaceNameInput', value, spellcheck: 'false', maxlength: '120' });
     dlg = h('dialog', { class: 'rt-dialog', id: 'spaceNameDialog', 'aria-labelledby': 'spaceNameTitle' }, h('h2', { id: 'spaceNameTitle' }, title),
       h('form', { method: 'dialog', onsubmit: e => { e.preventDefault(); out = inp.value.trim(); dlg.close(); } },
-        h('div', { class: 'rt-rows' }, h('div', { class: 'rt-f wide' }, h('label', { for: 'spaceNameInput' }, label), inp)),
+        h('div', { class: 'rt-rows' }, h('div', { class: 'rt-f wide' }, h('label', { for: 'spaceNameInput' }, label), inp)), note ? h('p', { class: 'rt-subsmall' }, note) : null,
         h('div', { class: 'rt-actions' }, h('button', { class: 'rt-btn', type: 'button', onclick: () => dlg.close() }, 'Cancel'), h('button', { class: 'rt-btn primary', type: 'submit', id: 'spaceNameOk' }, okLabel))));
     dlg.addEventListener('close', () => { dlg.remove(); res(out); });
     document.body.append(dlg); dlg.showModal(); inp.select();
   });
 }
 /* a question asked in the page's own dialog: true for yes */
-function askYes(title, text, okLabel) {
+function askYes(title, text, okLabel, plain) {
   return new Promise(res => {
     let out = false;
     const dlg = h('dialog', { class: 'rt-dialog', id: 'spaceAskDialog', 'aria-labelledby': 'spaceAskTitle' }, h('h2', { id: 'spaceAskTitle' }, title), h('p', null, text),
       h('div', { class: 'rt-actions' }, h('button', { class: 'rt-btn', type: 'button', onclick: () => dlg.close() }, 'Cancel'),
-        h('button', { class: 'rt-btn primary danger', type: 'button', id: 'spaceAskOk', onclick: () => { out = true; dlg.close(); } }, okLabel)));
+        h('button', { class: 'rt-btn primary' + (plain ? '' : ' danger'), type: 'button', id: 'spaceAskOk', onclick: () => { out = true; dlg.close(); } }, okLabel)));
     dlg.addEventListener('close', () => { dlg.remove(); res(out); });
     document.body.append(dlg); dlg.showModal(); document.getElementById('spaceAskOk').focus();
   });
@@ -75,8 +76,8 @@ const homeIcon = name => iconNode(name);
 const closeHomeMenu = () => closeMenu();
 const openHomeMenu = (btn, items) => openMenu(btn, items);
 /* a place chosen from a list in a pop-up: every one shown at once ([what it stands for, its name, its icon]) */
-function choosePlace(btn, note, options, done) {
-  openMenu(btn, [h('div', { class: 'rt-menunote' }, note), ...options.map(([v, t, icon]) => h('button', { type: 'button', role: 'menuitem', 'data-to': v, title: t, onclick: () => { closeMenu(); done(v); } }, iconNode(icon || 'folder'), h('span', null, t)))], 'rt-hchoose');
+function choosePlace(btn, note, options, done, foot) {
+  openMenu(btn, [h('div', { class: 'rt-menunote' }, note), ...options.map(([v, t, icon]) => h('button', { type: 'button', role: 'menuitem', 'data-to': v, title: t, onclick: () => { closeMenu(); done(v); } }, iconNode(icon || 'folder'), h('span', null, t))), foot ? h('div', { class: 'rt-menunote rt-hfootnote' }, foot) : null], 'rt-hchoose');
 }
 const jsonBody = body => ({ headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 const shortUrl = id => location.origin + '/s/' + id;
@@ -163,10 +164,49 @@ const homeSay = (fn, ok, not, undo) => async () => {
   fillHome();
   return true;
 };
+/* ---------- in this browser only ----------
+   The work each app keeps in this browser that is no cloud bench's copy: a short list, over the benches in My benches and
+   in Recent, among what a search finds, and under the sign-in panel. Only read here (core/kept.js); Open opens the app,
+   which brings it back. */
+const keptNow = () => { try { return keptHere(k => localStorage.getItem(k)); } catch (err) { return []; } };
+function keptList(list) {
+  if (!list.length) return null;
+  return h('section', { class: 'rt-hkept', id: 'homeKept', 'aria-labelledby': 'homeKeptTitle' },
+    h('h3', { id: 'homeKeptTitle' }, 'In this browser only'),
+    h('p', { class: 'rt-subsmall' }, 'The last work of each app that is not in the cloud. ' + (!account ? 'It stays when you sign in.' : proWhy() ? 'To keep it elsewhere, open it and save it as a file from the File menu.' : 'To keep it with your benches, open it and press Save to cloud in the File menu.')),
+    ...list.map(k => h('div', { class: 'rt-hkeptrow', 'data-kept': k.app }, h('span', { class: 'rt-htool ' + k.app }, shortOf(k.app)), h('b', { title: k.name }, k.name),
+      h('small', null, k.at ? 'Kept ' + whenAgo(k.at) : ''), h('button', { type: 'button', class: 'rt-btn', title: 'Open it in ' + inApp(k.app), onclick: () => { track('cloud', 'app.' + k.app); openApp(k.app); } }, 'Open'))));
+}
+/* what each role in a team may do (the API's rules: jek-api/src/benches.js, teams.js) */
+const MAY = { owner: 'Opens and changes everything, moves files out of the team, invites people and sets their roles, and pays for the team.',
+  admin: 'Opens and changes everything, moves files out of the team, and invites people and sets their roles.',
+  editor: 'Opens, saves, renames, moves and deletes the team’s files, and brings in files of their own. Cannot move files out of the team.',
+  viewer: 'Opens and downloads the team’s files. Cannot change, move or delete them.' };
+const ROLE_WORD = { owner: 'the owner', admin: 'an admin', editor: 'an editor', viewer: 'a viewer' };
+/* the people of a team, each with their role and what it may do; inviting people and setting roles is in the team's own
+   window (shared/io/account.js) */
+async function showMembers(ws) {
+  let t;
+  try { t = await api('/v1/teams/' + ws.id); } catch (err) { toast('The members cannot be shown: ' + whyNot(err), true); return; }
+  const manages = t.role === 'owner' || t.role === 'admin', me = account && account.user;
+  const dlg = h('dialog', { class: 'rt-dialog', id: 'spaceMembers', 'aria-labelledby': 'spaceMembersTitle' }, h('h2', { id: 'spaceMembersTitle' }, 'Members of ' + t.name),
+    h('p', null, 'You are ' + (ROLE_WORD[t.role] || t.role) + ' of this team.'),
+    ...['owner', 'admin', 'editor', 'viewer'].filter(r => t.members.some(m => m.role === r)).map(r => h('div', { class: 'rt-hrole' },
+      h('h3', null, r[0].toUpperCase() + r.slice(1)), h('p', { class: 'rt-subsmall' }, MAY[r]),
+      h('ul', null, ...t.members.filter(m => m.role === r).map(m => h('li', null, avatarNode({ name: m.name, avatar: m.avatar }, 'small'), ' ' + m.name + (me && m.user_id === me.id ? ' (you)' : '')))))),
+    h('div', { class: 'rt-actions' }, h('button', { class: 'rt-btn', type: 'button', id: 'spaceMembersTeam', onclick: () => { dlg.close(); showTeam(t.id); } }, manages ? 'Invite people and set roles…' : 'About the team…'),
+      h('button', { class: 'rt-btn primary', type: 'button', onclick: () => dlg.close() }, 'Close')));
+  dlg.addEventListener('close', () => dlg.remove());
+  document.body.append(dlg); dlg.showModal();
+}
+/* what the bin has to do with a full storage: said where something did not fit. Set by each list as it is read (an API that
+   can delete for good says so: purges) */
+let binPurges = false;
+const binCounts = () => 'What is in the Bin counts towards it for its 30 days' + (binPurges ? ': empty the Bin to make room.' : '.');
 /* why something was not done, in plain words, to follow a colon (or, start, to stand alone) */
 const offLine = err => !err.status;
 function whyNot(err, start) {
-  const s = offLine(err) ? 'there is no connection. Try again when you are online.' : err.status === 402 ? 'that needs JEKrayPro.'
+  const s = offLine(err) ? 'there is no connection. Try again when you are online.' : err.status === 402 ? 'that needs JEKrayPro.' : err.code === 'quota' ? err.message.replace(/^This/, 'this') + ' ' + binCounts()
     : err.status === 404 ? 'it was deleted elsewhere, and may be in the Bin.' : err.status === 429 ? 'too many changes were made just now. Try again in a minute.'
     : err.status >= 500 ? 'the service did not answer. Try again in a minute.' : err.message;
   return start ? s[0].toUpperCase() + s.slice(1) : s;
@@ -213,6 +253,25 @@ async function homeDownload(b) {
     document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
     track('cloud', 'file.download');
   } catch (err) { toast('Could not download “' + b.name + '”: ' + err.message, true); }
+}
+/* a project saved to this computer as its app's own file, as it is in the cloud now */
+const FILE_EXT = { jekray: 'jekray', jekoptic: 'optic', jekfilm: 'coat', jekrf: 'jekrf', jekrfd: 'rfd', jekion: 'jekion', jekcad: 'jekcad', jekbox: 'jekbox' };
+async function homeSaveFile(b) {
+  try {
+    const { content } = await api('/v1/benches/' + b.id);
+    let kind = b.tool; try { kind = TOOL_OF_FORMAT[JSON.parse(content).format] || kind; } catch (err) { /* as marked */ }
+    const name = (b.name.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '').trim() || 'Untitled') + '.' + (FILE_EXT[kind] || 'jekray');
+    const url = URL.createObjectURL(new Blob([content], { type: 'application/json' })), a = h('a', { href: url, download: name });
+    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
+    track('cloud', 'bench.download');
+  } catch (err) { toast('“' + b.name + '” was not downloaded: ' + whyNot(err), true); }
+}
+/* everything, as a zip the API makes (jek-api/src/export.js): what is in it said first */
+async function downloadAll() {
+  if (!await askYes('Download everything', 'One zip with what you and your teams keep in the cloud, in its folders: each bench and design as its app’s own file, each uploaded file as it was, the benches behind your share links, and your account’s details as text. '
+    + 'What is in the Bin is not in it, nor earlier versions. Unzip it first: a file from it opens with File › Open in its app.', 'Download the zip', true)) return;
+  const a = h('a', { href: API_BASE + '/v1/me/export', download: '' });
+  document.body.append(a); a.click(); a.remove();
 }
 /* files from this computer kept in a folder: each checked here for its kind and size first, then uploaded */
 async function homeUpload(ws, folder, list) {
@@ -278,15 +337,20 @@ function homeCopy(b, btn) {
     });
   });
 }
-// a fork: of the bench as it is now, or of one of its versions; named first
+// a copy beside it, in the same folder, of the bench as it is now or of one of its versions; named first. It remembers what
+// it was made from (the API calls it a fork)
 function homeFork(b, version, after) {
-  askName('Fork “' + b.name + '”' + (version ? ' from version ' + version : ''), 'Name of the fork', b.name + (version ? ' (v' + version + ')' : ' (fork)'), 'Fork').then(name => {
+  const w = (account ? account.workspaces : []).find(x => x.id === (b.workspace_id || cloudPlace.ws));
+  const path = b.folder_id && allSeen && allSeen.ws === (w && w.id) ? folderPath(allSeen.folders, b.folder_id).map(f => f.name).join(' › ') : '';
+  const where = path ? 'the folder “' + path + '”' : b.folder_id ? 'the same folder' : w ? placeName(w) : 'the same place', team = w && w.kind !== 'personal' && path ? ' of ' + w.name : '';
+  askName('Make a copy of “' + b.name + '”' + (version ? ', version ' + version : ''), 'Name of the copy', b.name + (version ? ' (v' + version + ')' : ' (copy)'), 'Make the copy',
+    'It goes in ' + where + team + '. “' + b.name + '” is not changed, and changes made to the copy can be brought into it later.').then(name => {
     if (name === null) return;
     homeSay(async () => {
-      const f = await api('/v1/benches/' + b.id + '/fork', Object.assign({ method: 'POST' }, jsonBody(Object.assign({ name: name || undefined }, version ? { version } : {}))));
+      const f = await api('/v1/benches/' + b.id + '/fork', Object.assign({ method: 'POST' }, jsonBody(Object.assign({ name: name || b.name + ' (copy)' }, version ? { version } : {}))));
       if (after) after(f); else cloudPlace.flash = f.id;
       return f;
-    }, f => 'Forked as “' + f.name + '”')();
+    }, f => 'Made the copy “' + f.name + '” in ' + where + team, 'The copy was not made')();
   });
 }
 /* ---------- compare and merge ----------
@@ -319,7 +383,7 @@ async function homeCompare(b, va, vb, now) {
 }
 function homeMerge(target, source, baseVersion, baseBench) {
   mergeDialog({
-    title: 'Merge “' + source.name + '” into “' + target.name + '”', target, source,
+    title: 'Bring the changes of “' + source.name + '” into “' + target.name + '”', target, source,
     baseWord: 'version ' + baseVersion + ' of “' + (baseBench === target.id ? target.name : source.name) + '”',
     parts: async () => { const [base, T, S] = await Promise.all([versionContent(baseBench, baseVersion), api('/v1/benches/' + target.id), api('/v1/benches/' + source.id)]); return { base, T, S }; },
     sourceWord: '“' + source.name + '”', keptLabel: 'Before merging “' + source.name + '”', mergedLabel: (T, S) => 'Merged from “' + source.name + '”, version ' + S.version,
@@ -344,19 +408,21 @@ async function mergeDialog(o) {
     m = merge3(parts.base, tc, sc);
   } catch (err) { body.replaceChildren(h('p', { class: 'rt-error' }, err.message)); return; }
   const brings = diffProject(JSON.parse(T.content), resolve(m));
-  const n = m.taken.source + m.taken.both;
   const rows = m.conflicts.map((c, i) => {
-    const pick = side => h('label', null, h('input', { type: 'radio', name: 'mc' + i, value: side, checked: side === 'target', onchange: () => { c.choice = side; } }), ' ' + (side === 'target' ? '“' + target.name + '”: ' : (source.id ? '“' + source.name + '”: ' : 'Mine: ')) + (c.key ? showValue(c[side]) : c[side] ? 'keep it' : 'remove it'));
-    return h('li', null, h('span', null, KIND_WORD[c.kind] + ' ' + c.label + (c.key && c.kind !== 'settings' ? ', ' + c.key : '')), pick('target'), pick('source'));
+    const [mineIs, theirsIs] = c.key ? showChange(c.target, c.source, c.words && c.words[1]) : [c.target, c.source].map(v => (v ? 'keep it' : 'remove it'));
+    const pick = side => h('label', null, h('input', { type: 'radio', name: 'mc' + i, value: side, checked: side === 'target', onchange: () => { c.choice = side; } }), ' ' + (side === 'target' ? '“' + target.name + '”: ' : (source.id ? '“' + source.name + '”: ' : 'Mine: ')) + (side === 'target' ? mineIs : theirsIs));
+    return h('li', null, h('span', null, KIND_WORD[c.kind] + ' ' + c.label + (c.key && c.kind !== 'settings' ? ', ' + (c.words ? c.words[0] : plainWord(c.key)) : '')), pick('target'), pick('source'));
   });
+  // (how many go in is how many are listed under it, and follows the choices)
+  const goesIn = d => d.count + (d.count === 1 ? ' change goes in' : ' changes go in'), count = h('span', { id: 'mergeCount' }, goesIn(brings));
   body.replaceChildren(
-    h('p', null, o.sourceWord + (S.version ? ' (version ' + S.version + ')' : '') + ', since ' + o.baseWord + ': ' + n + (n === 1 ? ' change goes in' : ' changes go in') + (m.taken.target ? ', beside ' + m.taken.target + ' of “' + target.name + '”’s own' : '') + '. ' +
+    h('p', null, o.sourceWord + (S.version ? ' (version ' + S.version + ')' : '') + ', since ' + o.baseWord + ': ', count, '. ' +
       (m.conflicts.length ? 'Both changed the same thing in ' + m.conflicts.length + (m.conflicts.length === 1 ? ' place: choose which to keep.' : ' places: choose which to keep.') : 'Nothing clashes.')),
     ...(m.conflicts.length ? [h('h3', null, 'Choose'), h('ul', { class: 'rt-difflist conflicts' }, ...rows)] : []),
     h('h3', null, 'What “' + target.name + '” will gain'), ...diffNodes(brings, 'now', 'merged').slice(1),
     h('p', { class: 'rt-subsmall' }, '“' + target.name + '” as it is now is kept as a version first (“' + o.keptLabel + '”). The merged bench is saved as a version of its own, at the head of “' + target.name + '”’s history; restore the version before to take it back.'));
   // the gains list follows the choices
-  body.addEventListener('change', () => { const d = diffProject(JSON.parse(T.content), resolve(m)); const ul = body.querySelectorAll('ul.rt-difflist:not(.conflicts)')[0]; const fresh = diffNodes(d, 'now', 'merged').slice(1)[0]; if (ul && fresh) ul.replaceWith(fresh); });
+  body.addEventListener('change', () => { const d = diffProject(JSON.parse(T.content), resolve(m)); const ul = body.querySelectorAll('ul.rt-difflist:not(.conflicts)')[0]; const fresh = diffNodes(d, 'now', 'merged').slice(1)[0]; if (ul && fresh) ul.replaceWith(fresh); count.textContent = goesIn(d); });
   go.disabled = false;
   go.onclick = async () => {
     go.disabled = true;
@@ -439,7 +505,8 @@ export async function fillHome({ quiet } = {}) {
   }
   if (seq !== homeSeq) return;
   sayOff(null);
-  const from = JSON.stringify([P.ws, P.view, P.folder, P.q, P.app, P.history && P.history.id, folders, data]);
+  const kept = keptNow();
+  const from = JSON.stringify([P.ws, P.view, P.folder, P.q, P.app, P.history && P.history.id, folders, data, kept]);
   if (quiet && from === drawnFrom) { box.removeAttribute('aria-busy'); return; }
   if (quiet && document.querySelector('.rt-hrename, .rt-hmenu')) { box.removeAttribute('aria-busy'); return; }
   drawnFrom = from;
@@ -447,6 +514,7 @@ export async function fillHome({ quiet } = {}) {
   if (data && P.view === 'history' && data.bench) P.history.name = data.bench.name;
   if (data && Array.isArray(data.benches)) trueTools(data.benches, () => { if (seq === homeSeq) fillHome(); });
   box.removeAttribute('aria-busy');
+  if (Array.isArray(data.benches)) binPurges = data.purges === true;
   const byId = new Map(folders.map(f => [f.id, f]));
   const appPage = P.app && P.view === 'folder' ? appOf(P.app) : null;
   if (P.folder && !byId.has(P.folder)) P.folder = null;
@@ -460,7 +528,7 @@ export async function fillHome({ quiet } = {}) {
   const pathText = id => pathOf(id).map(f => f.name).join(' › ');
   const writer = data.role ? ['owner', 'admin', 'editor'].includes(data.role) : wsInfo ? ['owner', 'admin', 'editor'].includes(wsInfo.role || 'owner') : true;
   const active = data.active !== undefined ? data.active : !!(wsInfo && wsInfo.active);
-  const can = writer && active;
+  const can = writer && active, team = !!wsInfo && wsInfo.kind !== 'personal';
   const keepView = () => { try { localStorage.setItem(HOME_KEY, JSON.stringify(homeView)); } catch (err) { /* this visit only */ } };
   const placeKey = [ws, P.view, P.folder, P.q, P.app].join('|');
   if (placeKey !== pickedAt) { picked.clear(); pickedF.clear(); pickAnchor = null; pickedAt = placeKey; P.order = null; stay.clear(); }
@@ -535,22 +603,49 @@ export async function fillHome({ quiet } = {}) {
     sayJobs(r, bs.length, 'Restored ' + sayItems(bs, []) + (to.size > 3 ? ' to the ' + to.size + ' places they were in' : (to.size > 1 ? ': ' : ' ') + places.join(', ')), 'restored');
     fillHome();
   };
+  // out of the bin for good, where the API can (purges): each asked about by name first; or the whole bin, as it was listed
+  const purges = writer && data.purges === true;
+  const names = bs => bs.slice(0, 5).map(b => '“' + b.name + '”').join(', ') + (bs.length > 5 ? ' and ' + (bs.length - 5) + ' more' : '');
+  const GONE = 'Nothing brings it back: its history goes with it' + (team ? ', for everyone in the team.' : '.'), ALL_GONE = GONE.replace('it back: its', 'them back: their').replace('goes with it', 'goes with them');
+  const purgeItems = async bs => {
+    if (!await askYes('Delete ' + sayItems(bs, []) + ' for good?', (bs.length === 1 ? '' : 'These go: ' + names(bs) + '. ') + (bs.length === 1 ? GONE : ALL_GONE), 'Delete for good')) return;
+    doJobs(bs.map(b => ({ name: b.name, id: b.id, run: () => api('/v1/workspaces/' + ws + '/bin/' + b.id, { method: 'DELETE' }) })), 'Deleting', 'Deleted ' + sayItems(bs, []) + ' for good', 'deleted');
+  };
+  const emptyTheBin = async bs => {
+    if (!await askYes('Empty the Bin' + (wsInfo && wsInfo.kind !== 'personal' ? ' of ' + wsInfo.name : '') + '?', (bs.length === 1 ? 'This goes: ' : countOf(bs.length, 'item') + ' go: ') + names(bs) + '. ' + (bs.length === 1 ? GONE : ALL_GONE), 'Empty the Bin')) return;
+    // (what was binned by someone else since the list was read stays; the API takes so many at a time)
+    const upTo = Math.max(...bs.map(b => b.deleted_at));
+    doJobs([{ name: 'The Bin', id: '', run: async () => { while ((await api('/v1/workspaces/' + ws + '/bin?before=' + upTo, { method: 'DELETE' })).left) { /* the next ones */ } } }], 'Emptying the Bin,', 'The Bin is empty', 'emptied');
+  };
   const choose = choosePlace;
   const placesFor = fs => [['', top], ...folders.filter(x => fs.every(f => f.id !== x.id && folderFits(folders, f.id, x.id))).map(x => [x.id, pathText(x.id)]).sort((a, b) => nameOrder(a[1], b[1]))];
   // to another workspace: benches only, to one the person can save to; out of a team, its owner and admins alone
   const myRole = data.role || (wsInfo && wsInfo.role) || 'owner';
   const moveOut = can && wsInfo && (wsInfo.kind === 'personal' || myRole === 'owner' || myRole === 'admin') ? copyPlaces(ws) : [];
   // (its Undo, where the person may take one out of that workspace again)
-  const moveToWs = (bs, w) => {
-    const send = (b, body) => () => api('/v1/benches/' + b.id, Object.assign({ method: 'PATCH' }, jsonBody(body))), back = w.kind === 'personal' || ['owner', 'admin'].includes(w.role || 'owner');
-    return doJobs(bs.map(b => ({ name: b.name, id: b.id, run: send(b, { workspace_id: w.id }), back: back ? send(b, { workspace_id: ws, folder_id: b.folder_id || null }) : null })), 'Moving', 'Moved ' + sayItems(bs, []) + ' to ' + placeName(w), 'moved');
+  // (into a team, or out of one, it is said first who will see it then, or who will no longer)
+  const moveToWs = async (bs, w) => {
+    const what = sayItems(bs, []), it = bs.length === 1 ? 'it' : 'them', boss = ['owner', 'admin'].includes(w.role || 'owner');
+    const says = [w.kind === 'personal' ? null : 'Everyone in ' + w.name + ' will be able to open ' + it + ', and its owner, admins and editors to change ' + it + '.' + (boss ? '' : ' Only its owner and admins can move ' + it + ' out again.'),
+      team ? 'The team ' + top + ' will no longer have ' + it + ': ' + (bs.length === 1 ? 'its history goes with it.' : 'their histories go with them.') : null].filter(Boolean);
+    if (says.length && !await askYes('Move ' + what + ' to ' + placeName(w) + '?', says.join(' '), 'Move ' + it, true)) return;
+    const send = (b, body) => () => api('/v1/benches/' + b.id, Object.assign({ method: 'PATCH' }, jsonBody(body))), back = w.kind === 'personal' || boss;
+    doJobs(bs.map(b => ({ name: b.name, id: b.id, run: send(b, { workspace_id: w.id }), back: back ? send(b, { workspace_id: ws, folder_id: b.folder_id || null }) : null })), 'Moving', 'Moved ' + sayItems(bs, []) + ' to ' + placeName(w), 'moved');
   };
+  // what cannot be done here and why: under the places to move to, and when something is dropped where it may not go
+  const viewing = team && !writer, keepsIt = team && writer && !['owner', 'admin'].includes(myRole);
+  const NOT_OUT = 'Only the owner and admins of ' + top + ' can move files out of the team.' + (copyPlaces(ws).length ? ' Copy to… makes a copy elsewhere.' : ''), VIEW_ONLY = 'View only: you are a viewer of ' + top + '.';
+  const moveFoot = fs => (keepsIt ? NOT_OUT : fs.length && moveOut.length ? 'A folder stays in its workspace: move the files in it.' : null);
+  const viewNote = () => h('div', { class: 'rt-menunote rt-hfootnote' }, VIEW_ONLY + ' Its owner or an admin can make you an editor.');
+  const whyNoDrop = target => (!dragItems || target.ws === wsInfo ? '' : viewing ? VIEW_ONLY : !can ? 'Moving files needs JEKrayPro.' : target.bin ? 'Folders are deleted from their ⋯ menu.'
+    : !target.ws ? '' : dragItems.folders.length ? 'A folder stays in its workspace: move the files in it.' : keepsIt ? NOT_OUT
+    : target.ws.role === 'viewer' ? 'Nothing was moved: you are a viewer of ' + target.ws.name + '.' : 'Nothing was moved: saving to ' + placeName(target.ws) + ' needs JEKrayPro.');
   const wsChoices = fs => (fs.length ? [] : moveOut.map(w => ['ws:' + w.id, placeName(w) + ' (workspace)', 'users']));
   const moveChosen = (bs, fs) => v => { const w = v.startsWith('ws:') ? moveOut.find(x => 'ws:' + x.id === v) : null; if (w) moveToWs(bs, w); else moveItems({ benches: bs, folders: fs }, v || null); };
   const takes = target => { if (!dragItems || !can) return false; if (target.ws) return moveOut.includes(target.ws) && dragItems.benches.length > 0 && !dragItems.folders.length; if (target.bin) return dragItems.benches.length > 0 && !dragItems.folders.length; const g = goesInto(dragItems, target.folder); return g.benches.length + g.folders.length > 0; };
   const dropOn = (el, target) => {
-    el.addEventListener('dragover', e => { if (!takes(target)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'move'; el.classList.add('drop'); });
-    el.addEventListener('dragleave', () => el.classList.remove('drop'));
+    el.addEventListener('dragover', e => { if (!takes(target)) { clearTimeout(noDropT); noDrop = whyNoDrop(target); return; } noDrop = ''; e.preventDefault(); e.dataTransfer.dropEffect = 'move'; el.classList.add('drop'); });
+    el.addEventListener('dragleave', () => { el.classList.remove('drop'); clearTimeout(noDropT); noDropT = setTimeout(() => { noDrop = ''; }, 150); });
     el.addEventListener('drop', e => { el.classList.remove('drop'); if (!takes(target)) return; e.preventDefault(); const items = dragItems; dragItems = null; if (target.ws) moveToWs(items.benches, target.ws); else if (target.bin) binItems(items.benches); else moveItems(items, target.folder); });
     return el;
   };
@@ -563,7 +658,7 @@ export async function fillHome({ quiet } = {}) {
   };
   const dragFrom = (el, items) => {
     el.addEventListener('dragstart', e => { dragItems = items(); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', sayItems(dragItems.benches, dragItems.folders)); dragPicture(e, dragItems); el.classList.add('dragging'); document.getElementById('home').classList.add('dragging'); });
-    el.addEventListener('dragend', () => { dragItems = null; el.classList.remove('dragging'); document.getElementById('home').classList.remove('dragging'); for (const d of document.querySelectorAll('.drop')) d.classList.remove('drop'); });
+    el.addEventListener('dragend', () => { if (dragItems && noDrop) toast(noDrop, true, null, 7000); noDrop = ''; dragItems = null; el.classList.remove('dragging'); document.getElementById('home').classList.remove('dragging'); for (const d of document.querySelectorAll('.drop')) d.classList.remove('drop'); });
     return el;
   };
   // what each folder holds, on its card and in the rail's tree: from every bench of the workspace, read once it is drawn
@@ -598,8 +693,9 @@ export async function fillHome({ quiet } = {}) {
   // a folder's menu, on its card and in the rail: anchor, what Move to… opens from; rename, its name typed in place there
   const folderItems = (f, anchor, rename) => [
     ['Open', 'open', go('folder', f.id)],
+    viewing ? viewNote() : null,
     can ? ['Rename', 'rename', () => setTimeout(rename)] : null,
-    can && placesFor([f]).length > 1 ? ['Move to…', 'move', () => setTimeout(() => choose(anchor, 'Move the folder “' + f.name + '” to', placesFor([f]).filter(([v]) => v !== (f.parent_id || '')), v => moveItems({ benches: [], folders: [f] }, v || null)))] : null,
+    can && placesFor([f]).length > 1 ? ['Move to…', 'move', () => setTimeout(() => choose(anchor, 'Move the folder “' + f.name + '” to', placesFor([f]).filter(([v]) => v !== (f.parent_id || '')), v => moveItems({ benches: [], folders: [f] }, v || null), moveFoot([f])))] : null,
     writer ? 'sep' : null,
     writer ? ['Delete', 'trash', () => binItems([], [f]), 'danger'] : null];
   const renameFolder = (f, name) => { if (P.q) stay.set('f:' + f.id, { folder: true }); return homeSay(() => api('/v1/workspaces/' + ws + '/folders/' + f.id, Object.assign({ method: 'PATCH' }, jsonBody({ name }))), null, 'The folder was not renamed')(); };
@@ -647,10 +743,10 @@ export async function fillHome({ quiet } = {}) {
     wsInfo && wsInfo.kind === 'personal' ? railBtn('My links', 'link', P.view === 'links', leave(go('links'))) : null,
     dropOn(railBtn('Bin', 'trash', here('bin'), leave(go('bin'))), { bin: true }),
     h('div', { class: 'rt-hfoot' },
-      used ? h('span', null, kb(used.bytes) + ' of ' + kb(used.quota) + ' used') : null,
-      used ? h('div', { class: 'rt-hmeter', role: 'progressbar', 'aria-label': 'Cloud storage used', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(Math.round(100 * used.bytes / used.quota)) },
+      used && (active || used.bytes) ? h('span', null, kb(used.bytes) + ' of ' + kb(used.quota) + ' used') : null,
+      used && (active || used.bytes) ? h('div', { class: 'rt-hmeter', role: 'progressbar', 'aria-label': 'Cloud storage used', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(Math.round(100 * used.bytes / used.quota)) },
         h('span', { style: 'width:' + Math.min(100, Math.max(1, 100 * used.bytes / used.quota)).toFixed(1) + '%' })) : null,
-      h('a', { href: API_BASE + '/v1/me/export', class: 'rt-link' }, 'Download everything (.zip)'),
+      h('button', { type: 'button', class: 'rt-link', id: 'homeExport', onclick: downloadAll }, 'Download everything (.zip)'),
       h('span', null, 'Signed in as ' + (account.user.name || account.user.email || 'you')))].filter(Boolean));
   decorate();
   (P.view === 'recent' && !P.q && Array.isArray(data.benches) ? Promise.resolve(data) : api('/v1/workspaces/' + ws + '/benches')).then(all => {
@@ -669,9 +765,10 @@ export async function fillHome({ quiet } = {}) {
     : P.view === 'bin' ? [cr(null), sep, 'Bin'] : P.view === 'recent' ? [cr(null), sep, 'Recent']
     : pathOf(P.folder).length ? [cr(null), ...pathOf(P.folder).flatMap((f, i, a) => [sep, i === a.length - 1 ? f.name : cr(f)])] : [top]));
   if (appPage) crumbs.replaceChildren(link(appPage.name, go('folder', null)), sep, ...(P.q ? ['Search: “' + P.q + '”'] : pathOf(P.folder).length ? [cr(null), ...pathOf(P.folder).flatMap((f, i, a) => [sep, i === a.length - 1 ? f.name : cr(f)])] : [top]));
+  if (viewing) crumbs.append(' ', h('span', { class: 'rt-hviewonly', title: VIEW_ONLY + ' Its owner or an admin can make you an editor.' }, 'View only'));
   document.getElementById('homeWhere').textContent = appPage ? appPage.name : top;
   note.hidden = active || P.view === 'history';
-  note.replaceChildren('Saving, forking and organising need JEKrayPro. Benches here can still be opened and downloaded. ', link('Subscribe', () => showSubscribe()));
+  note.replaceChildren('Saving, copying and organising need JEKrayPro. Benches here can still be opened and downloaded. ', link('Subscribe', () => showSubscribe()));
   // the tools: sort, grid or rows, a new folder
   const listing = P.view !== 'history' && P.view !== 'bin', sortHere = P.view === 'links' ? ['changed', 'name', 'size'] : Object.keys(SORTS);
   // (the benches as a table: its headings sort it, so the list of orders is for the cards)
@@ -688,7 +785,7 @@ export async function fillHome({ quiet } = {}) {
     const inp = nameInput('', 'Name of the new folder', name => homeSay(() => api('/v1/workspaces/' + ws + '/folders', Object.assign({ method: 'POST' }, jsonBody({ name, parent_id: P.folder }))), null, 'The folder “' + name + '” was not made')(), () => row.remove());
     row.append(inp); box.prepend(row); inp.focus();
   };
-  tools.replaceChildren(...[sortSel,
+  tools.replaceChildren(...[team ? h('button', { type: 'button', class: 'rt-btn', id: 'homeMembers', title: 'Who is in ' + top + ', and what each may do', onclick: () => showMembers(wsInfo) }, homeIcon('users'), ' Members') : null, sortSel,
     P.view !== 'history' ? h('button', { type: 'button', class: 'rt-btn', title: homeView.rows ? 'Show as cards' : 'Show as a list', 'aria-label': homeView.rows ? 'Show as cards' : 'Show as a list',
       onclick: () => { homeView.rows = !homeView.rows; keepView(); fillHome(); } }, homeIcon(homeView.rows ? 'grid' : 'list')) : null,
     P.view === 'folder' && !P.q && can ? h('button', { type: 'button', class: 'rt-btn', id: 'homeNewFolder', onclick: newFolder }, homeIcon('folder'), ' New folder') : null,
@@ -712,10 +809,11 @@ export async function fillHome({ quiet } = {}) {
     const side = h('div', { class: 'rt-hside' },
       b.thumb ? h('img', { src: API_BASE + b.thumb, alt: '' }) : h('span', { class: 'thumb rt-nopic' }, 'Its picture is drawn the next time it is opened and saved'),
       h('p', null, 'Version ' + b.version + ' · changed ' + whenAgo(b.updated_at) + (b.updated_by && wsInfo && wsInfo.kind !== 'personal' ? ' by ' + b.updated_by.name : '') + ' · ' + kb(b.size_bytes) + (mine ? ' · open on the bench' : '')),
+      team ? h('p', { class: 'rt-hteamline' }, 'Shared with everyone in ' + top + '. ', link('Members', () => showMembers(wsInfo))) : null,
       h('div', { class: 'rt-actions' },
         h('button', { type: 'button', class: 'rt-btn primary', onclick: () => homeOpenBench(b.id, null, b) }, 'Open in ' + inApp(b.tool)),
-        can ? h('button', { type: 'button', class: 'rt-btn', onclick: () => homeFork(b, null, () => {}) }, homeIcon('fork'), ' Fork') : null),
-      helpLine('Not every save is kept as a version, so the numbers can skip.', ['A version is kept on Save to cloud, about every 10 minutes while it saves itself, when one is saved over another from a different tab or person, before a restore, and wherever a fork was made. The last 50 are kept, then one a day for 90 days, and every fork’s starting point for good.'], 'rt-subsmall'));
+        can ? h('button', { type: 'button', class: 'rt-btn', onclick: () => homeFork(b, null, () => {}) }, homeIcon('fork'), ' Make a copy') : null),
+      helpLine('Not every save is kept as a version, so the numbers can skip.', ['A version is kept on Save to cloud, about every 10 minutes while it saves itself, when one is saved over another from a different tab or person, before a restore, and wherever a copy was made. The last 50 are kept, then one a day for 90 days, and what every copy was made from for good.'], 'rt-subsmall'));
     // the events, newest first: a fork comes just after the version it was made from
     // the bench as it is now has a row too when it is not kept as a version (yet), so that it can be compared
     const kept = data.versions.some(v => v.version === b.version), states = kept ? data.versions : [{ version: b.version, created_at: b.updated_at, size_bytes: b.size_bytes, created_by: b.updated_by, now: true }, ...data.versions];
@@ -760,15 +858,15 @@ export async function fillHome({ quiet } = {}) {
     const rows = ev.map(e => {
       if (e.kind === 'v') {
         const v = e.v;
-        return h('div', { class: 'rt-hev' + (v.version === b.version ? ' head' : '') },
+        return h('div', { class: 'rt-hev' + (v.version === b.version ? ' head' : '') + (P.cmp === v.version ? ' cmp' : ''), 'aria-current': P.cmp === v.version ? 'true' : null },
           h('span', { class: 'when' }, whenAgo(v.created_at)),
-          h('span', { class: 'what' }, 'Version ' + v.version, ' ', h('small', null, [v.now ? 'as it is now, not kept as a version yet' : v.version === b.version ? 'current' : null, v.created_by && v.created_by.name, v.label, kb(v.size_bytes)].filter(Boolean).join(' · '))),
+          h('span', { class: 'what' }, 'Version ' + v.version, ' ', h('small', null, [P.cmp === v.version ? 'to compare' : null, v.now ? 'as it is now, not kept as a version yet' : v.version === b.version ? 'current' : null, v.created_by && v.created_by.name, v.label && v.label.replace(/^Forked from /, 'Copied from '), kb(v.size_bytes)].filter(Boolean).join(' · '))),
           h('span', { class: 'acts' },
             v.now ? link('Open', () => homeOpenBench(b.id, null, b)) : link('Open a copy', () => homeOpenBench(b.id, v.version, b)),
             states.length < 2 ? null : P.cmp === v.version ? link('Cancel compare', () => { P.cmp = null; fillHome(); })
               : P.cmp ? link('Compare with v' + P.cmp, () => { const a = P.cmp; P.cmp = null; fillHome(); compare(a, v.version); })
               : link('Compare…', () => { if (unlike) { cannotCompare(b, unlike); return; } P.cmp = v.version; fillHome(); toast('Now choose the version to compare it with'); }),
-            can ? link('Fork from here', () => homeFork(b, v.now ? null : v.version, () => {})) : null,
+            can ? link('Make a copy of it', () => homeFork(b, v.now ? null : v.version, () => {})) : null,
             can && v.version !== b.version ? link('Restore', restore(v.version)) : null));
       }
       if (e.kind === 'f') {
@@ -776,14 +874,14 @@ export async function fillHome({ quiet } = {}) {
         return h('div', { class: 'rt-hev fork', style: '--lane:' + COLOURS[(e.lane - 1) % COLOURS.length] },
           f.thumb ? h('img', { class: 'thumb', src: API_BASE + f.thumb, alt: '', loading: 'lazy' }) : h('span', { class: 'thumb', 'aria-hidden': 'true' }),
           h('span', { class: 'what' }, homeIcon('fork'), ' ', link(f.name, toHist(f.id, f.name)), ' ',
-            h('small', null, ['forked from version ' + f.version, f.created_by, whenAgo(f.created_at), f.forks ? (f.forks === 1 ? '1 fork of its own' : f.forks + ' forks of its own') : null].filter(Boolean).join(' · '))),
+            h('small', null, ['copied from version ' + f.version, f.created_by, whenAgo(f.created_at), f.forks ? (f.forks === 1 ? '1 copy of its own' : f.forks + ' copies of its own') : null].filter(Boolean).join(' · '))),
           h('span', { class: 'acts' }, link('Open', () => homeOpenBench(f.id, null, { tool: b.tool })), link('History', toHist(f.id, f.name)),
-            can ? mergeLink('Merge into this bench…', () => homeMerge({ id: b.id, name: b.name }, { id: f.id, name: f.name }, f.version, b.id)) : null));
+            can ? mergeLink('Bring its changes into this one…', () => homeMerge({ id: b.id, name: b.name }, { id: f.id, name: f.name }, f.version, b.id)) : null));
       }
       return h('div', { class: 'rt-hev origin' },
-        h('span', { class: 'what' }, 'Forked from ', link('“' + origin.name + '”', toHist(origin.id, origin.name)), ', version ' + origin.version),
+        h('span', { class: 'what' }, 'Copied from ', link('“' + origin.name + '”', toHist(origin.id, origin.name)), ', version ' + origin.version),
         h('span', { class: 'acts' },
-          mergeLink('Merge this fork into it…', () => homeMerge({ id: origin.id, name: origin.name }, { id: b.id, name: b.name }, origin.version, origin.id)),
+          mergeLink('Bring this copy’s changes into it…', () => homeMerge({ id: origin.id, name: origin.name }, { id: b.id, name: b.name }, origin.version, origin.id)),
           can ? mergeLink('Bring its changes in…', () => homeMerge({ id: b.id, name: b.name }, { id: origin.id, name: origin.name }, origin.version, origin.id)) : null));
     });
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -816,7 +914,7 @@ export async function fillHome({ quiet } = {}) {
       });
     };
     box.replaceChildren(h('div', { class: 'rt-hhist' }, side, h('div', null,
-      h('h3', null, 'Versions and forks'),
+      h('h3', null, 'Versions and copies'),
       ev.length ? graph : h('p', { class: 'rt-hempty' }, 'No versions kept yet.'))));
     if (homeRO) homeRO.disconnect();
     if (ev.length) { draw(); homeRO = new ResizeObserver(() => requestAnimationFrame(draw)); homeRO.observe(list); }
@@ -872,19 +970,19 @@ export async function fillHome({ quiet } = {}) {
     if (can) tick.addEventListener('click', e => { e.stopPropagation(); pickF(); });
     const open = h('button', { type: 'button', class: 'rt-hopen', title: 'Open the folder “' + (P.q ? pathText(f.id) : f.name) + '”', onclick: e => { if (can && (e.ctrlKey || e.metaKey || e.shiftKey)) { e.preventDefault(); pickF(); } else goFolder(f.id, e); } }, homeIcon('folder'), h('span', null, f.name),
       tbl ? null : h('small', { class: 'rt-hdots' }), tbl ? null : h('small', { class: 'rt-hcount' }));
-    const card = h('div', { class: 'rt-hcard folder' + (tbl ? ' rt-hrow' : ''), 'data-folder': f.id, draggable: can ? 'true' : null, hidden: !!appPage },
+    const card = h('div', { class: 'rt-hcard folder' + (tbl ? ' rt-hrow' : ''), 'data-folder': f.id, draggable: 'true', hidden: !!appPage },
       ...(tbl ? [tick, open, h('span', { class: 'rt-hc app rt-hdots' }), showWhere ? h('span', { class: 'rt-hc where' }, f.parent_id && byId.get(f.parent_id) ? pathLink(f.parent_id) : top) : null, h('span', { class: 'rt-hc when' }), h('span', { class: 'rt-hc size rt-hcount' })] : [can ? tick : null, open]),
       writer ? more : null);
     const rename = () => {
       if (!can) return false;
       const edit = h('div', { class: 'rt-hopen editing' }, homeIcon('folder'));
-      const inp = nameInput(f.name, 'Name of the folder', name => renameFolder(f, name), () => { edit.replaceWith(open); card.draggable = can; });
+      const inp = nameInput(f.name, 'Name of the folder', name => renameFolder(f, name), () => { edit.replaceWith(open); card.draggable = true; });
       edit.append(inp); card.draggable = false; open.replaceWith(edit); inp.focus(); inp.select();
       return true;
     };
     card.renameHere = rename;
     more.addEventListener('click', () => openHomeMenu(more, folderItems(f, more, rename)));
-    if (can) dragFrom(card, () => (pickedF.has(f.id) ? pickedNow() : { benches: [], folders: [f] }));
+    dragFrom(card, () => (pickedF.has(f.id) ? pickedNow() : { benches: [], folders: [f] }));
     onMenu(card, more, () => folderItems(f, more, rename));
     return dropOn(card, { folder: f.id });
   });
@@ -905,7 +1003,6 @@ export async function fillHome({ quiet } = {}) {
   const chips = !appPage && (Object.keys(appsHere).length > 1 || homeView.only) ? h('div', { class: 'rt-hchips', id: 'homeChips', role: 'group', 'aria-label': 'The benches of one app' },
     chip(null, 'All', total), ...[...APPS, ...OTHER_KINDS].filter(a => appsHere[a.id] || homeView.only === a.id).map(a => chip(a.id, a.id === 'file' ? 'Files' : a.id === 'jekbox' ? 'Boxes' : shortOf(a.id), appsHere[a.id] || 0))) : null;
   if (!appPage && homeView.only) benches = benches.filter(b => (b.tool || 'jekray') === homeView.only);
-  const team = wsInfo && wsInfo.kind !== 'personal';
   const menuOf = new Map();
   // the benches picked: a tick on each, Ctrl-click one more, Shift-click a run; what can be done with them in a bar
   const order = benches.map(b => b.id), benchOf = new Map(benches.map(b => [b.id, b]));
@@ -926,11 +1023,13 @@ export async function fillHome({ quiet } = {}) {
     const { benches: bs, folders: fs } = pickedNow();
     const act = (label, icon, fn, cls) => { const x = h('button', { type: 'button', class: 'rt-btn' + (cls ? ' ' + cls : '') }, homeIcon(icon), ' ' + label); x.addEventListener('click', () => fn(x)); return x; };
     bar.replaceChildren(...[h('b', null, [bs.length ? sayCount(bs) : null, fs.length ? countOf(fs.length, 'folder') : null].filter(Boolean).join(' and ') + ' picked'),
-      !bin && can ? act('Move to…', 'move', x => choose(x, 'Move ' + sayItems(bs, fs) + ' to', [...placesFor(fs), ...wsChoices(fs)], moveChosen(bs, fs))) : null,
+      !bin && can ? act('Move to…', 'move', x => choose(x, 'Move ' + sayItems(bs, fs) + ' to', [...placesFor(fs), ...wsChoices(fs)], moveChosen(bs, fs), moveFoot(fs))) : null,
+      viewing ? h('span', { class: 'rt-hviewonly', title: VIEW_ONLY }, 'View only') : null,
       !bin && bs.length && !fs.length && copyPlaces(ws).length ? act('Copy to…', 'copy', x => choose(x, 'Copy ' + sayItems(bs, []) + ' to', copyPlaces(ws).map(w => [w.id, placeName(w), 'users']), v => doJobs(bs.map(b => ({ name: b.name, id: b.id, run: () => api('/v1/benches/' + b.id + '/fork', Object.assign({ method: 'POST' }, jsonBody({ workspace_id: v }))) })), 'Copying',
         'Copied ' + sayItems(bs, []) + ' to ' + placeName(copyPlaces(ws).find(w => w.id === v)), 'copied'))) : null,
       !bin && writer ? act('Delete', 'trash', () => binItems(bs, fs), 'danger') : null,
       bin && writer ? act('Restore', 'restore', () => restoreItems(bs)) : null,
+      bin && purges ? act('Delete for good', 'trash', () => purgeItems(bs), 'danger') : null,
       tbl || whole ? null : h('button', { type: 'button', class: 'rt-link', id: 'homePickAll', title: 'Ctrl+A', onclick: () => homeKeys.all() }, 'Select all'),
       h('button', { type: 'button', class: 'rt-link', title: 'Escape', onclick: () => { picked.clear(); pickedF.clear(); paintPicked(); } }, 'Clear')].filter(Boolean));
   };
@@ -940,11 +1039,11 @@ export async function fillHome({ quiet } = {}) {
     paintPicked();
   };
   const benchCards = benches.map(b => {
-    const app = appOf(b.tool), drag = can && !bin, file = b.tool === 'file';
+    const app = appOf(b.tool), drag = !bin, file = b.tool === 'file';
     // a file's tag is its kind (STL, ZMX…); a project's its app
     const kindTag = file ? (b.name.slice(b.name.lastIndexOf('.') + 1) || 'file').toUpperCase() : shortOf(app.id), kindTitle = file ? (FILE_KINDS[fileKind(b.name)] || { label: 'File' }).label + ': a file the apps read in' : oneOf(app.id) + ': it opens in ' + inApp(app.id);
     const more = h('button', { type: 'button', class: 'rt-hmore', 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': 'More for ' + b.name, title: 'More' }, '⋯');
-    const moveTo = () => choose(more, 'Move “' + b.name + '” to', [...placesFor([]).filter(([v]) => v !== (b.folder_id || '')), ...wsChoices([])], moveChosen([b], []));
+    const moveTo = () => choose(more, 'Move “' + b.name + '” to', [...placesFor([]).filter(([v]) => v !== (b.folder_id || '')), ...wsChoices([])], moveChosen([b], []), moveFoot([]));
     const name = h('b', { class: 'rt-hname', title: b.name, onclick: e => press(e), ondblclick: () => twice() }, tbl ? null : h('span', { class: 'rt-htool ' + app.id, title: kindTitle }, kindTag), b.name);
     const rename = () => {
       if (!can || bin) return false;
@@ -957,21 +1056,27 @@ export async function fillHome({ quiet } = {}) {
     const again = () => { const inp = h('input', { type: 'file', accept: acceptOf([fileKind(b.name)].filter(Boolean)) });
       inp.addEventListener('change', () => { const f = inp.files[0]; if (f) homeSay(() => replaceFile(b.id, f, b.version), m => 'Uploaded again: “' + b.name + '” is version ' + m.version + ' now. Projects that took it in are offered the new one.')(); }); inp.click(); };
     const items = () => bin ? [
-      writer ? ['Restore', 'restore', () => restoreItems([b])] : null,
-      file ? null : ['History', 'history', () => { Object.assign(P, { view: 'history', history: { id: b.id, name: b.name } }); fillHome(); }]] : file ? [
+      writer ? ['Restore', 'restore', () => restoreItems([b])] : viewing ? viewNote() : null,
+      file ? null : ['History', 'history', () => { Object.assign(P, { view: 'history', history: { id: b.id, name: b.name } }); fillHome(); }],
+      purges ? 'sep' : null,
+      purges ? ['Delete for good…', 'trash', () => purgeItems([b]), 'danger'] : null] : file ? [
       ['Download', 'download', () => homeDownload(b)],
       can ? ['Upload a new version…', 'upload', again] : null,
       'sep',
+      viewing ? viewNote() : null,
       can ? ['Rename', 'rename', () => setTimeout(rename)] : null,
-      can && (folders.length || moveOut.length) ? ['Move to…', 'move', () => setTimeout(moveTo)] : null,
+      can && (folders.length || moveOut.length || keepsIt) ? ['Move to…', 'move', () => setTimeout(moveTo)] : null,
       writer ? ['Delete', 'trash', () => binItems([b]), 'danger'] : null] : [
       ['Open in ' + app.name, 'open', () => homeOpenBench(b.id, null, b)],
       ['History', 'history', () => { Object.assign(P, { view: 'history', history: { id: b.id, name: b.name } }); fillHome(); }],
-      can ? ['Fork…', 'fork', () => homeFork(b)] : null,
+      can ? ['Make a copy…', 'fork', () => homeFork(b)] : null,
+      b.forked_from && !notCompared(app.id) ? ['Bring its changes into “' + b.forked_from.name + '”…', 'move', () => homeMerge({ id: b.forked_from.id, name: b.forked_from.name }, { id: b.id, name: b.name }, b.forked_from.version, b.forked_from.id)] : null,
       copyPlaces(ws).length ? ['Copy to…', 'copy', () => setTimeout(() => homeCopy(b, more))] : null,
+      ['Download', 'download', () => homeSaveFile(b)],
       'sep',
+      viewing ? viewNote() : null,
       can ? ['Rename', 'rename', () => setTimeout(rename)] : null,
-      can && (folders.length || moveOut.length) ? ['Move to…', 'move', () => setTimeout(moveTo)] : null,
+      can && (folders.length || moveOut.length || keepsIt) ? ['Move to…', 'move', () => setTimeout(moveTo)] : null,
       writer ? ['Delete', 'trash', () => binItems([b]), 'danger'] : null];
     more.addEventListener('click', () => openHomeMenu(more, items()));
     menuOf.set(b.id, items);
@@ -994,24 +1099,30 @@ export async function fillHome({ quiet } = {}) {
     const whereLink = b.folder_id && byId.get(b.folder_id) ? pathLink(b.folder_id) : null;
     const daysLeft = bin ? Math.max(0, Math.ceil(30 - (Date.now() - b.deleted_at) / 864e5)) : 0;
     const when = (bin ? (tbl ? '' : 'Deleted ') + whenAgo(b.deleted_at) + ' · ' + countOf(daysLeft, 'day') + ' left' : (tbl ? '' : 'Changed ') + whenAgo(b.updated_at)) + (team && b.updated_by ? ' by ' + b.updated_by.name : '');
-    const fork = b.forked_from ? h('small', { class: 'rt-hfork', title: 'Forked from “' + b.forked_from.name + '”, version ' + b.forked_from.version }, homeIcon('fork'), 'from “' + b.forked_from.name + '”') : null;
+    const fork = b.forked_from ? h('small', { class: 'rt-hfork', title: 'Copied from “' + b.forked_from.name + '”, version ' + b.forked_from.version }, homeIcon('fork'), 'from “' + b.forked_from.name + '”') : null;
     const who = b.editing && account && b.editing.id !== account.user.id ? h('small', { class: 'rt-hwho', title: b.editing.name + ' has this bench open to edit' }, avatarNode(b.editing, 'small'), b.editing.name + ' is editing') : null;
+    // changes made in this browser that the cloud has not had yet: they go up when the app next has it open
+    const waits = !bin && kept.some(k => k.id === b.id && k.waiting) ? h('small', { class: 'rt-hwaits', title: 'Changes made in this browser that are not in the cloud yet. They are sent when it is open in ' + inApp(b.tool) + ' and there is a connection.' }, homeIcon('cloud'), 'Changes waiting in this browser') : null;
     const card = h('div', { class: 'rt-hcard' + (tbl ? ' rt-hrow' : '') + (P.flash === b.id ? ' flash' : ''), 'data-bench': b.id, draggable: drag ? 'true' : null },
       tick, open,
-      ...(tbl ? [h('div', { class: 'rt-hinfo' }, name, fork, who),
+      ...(tbl ? [h('div', { class: 'rt-hinfo' }, name, waits, fork, who),
         h('span', { class: 'rt-hc app' }, h('span', { class: 'rt-htool ' + app.id, title: kindTitle }, kindTag)),
         showWhere ? h('span', { class: 'rt-hc where' }, whereLink || top) : null,
         h('span', { class: 'rt-hc when' }, when), h('span', { class: 'rt-hc size' }, kb(b.size_bytes))]
       : [h('div', { class: 'rt-hinfo' }, name,
         h('small', null, [when, kb(b.size_bytes)].join(' · ')),
-        showWhere && whereLink ? h('small', { class: 'rt-hwhere' }, 'in ', whereLink) : null, fork, who)]),
+        showWhere && whereLink ? h('small', { class: 'rt-hwhere' }, 'in ', whereLink) : null, waits, fork, who)]),
       bin && writer ? h('button', { type: 'button', class: 'rt-btn rt-hrestore', onclick: () => restoreItems([b]) }, homeIcon('restore'), ' Restore') : null, more);
     card.renameHere = rename; asked(card);
     if (drag) dragFrom(card, () => (picked.has(b.id) ? pickedNow() : { benches: [b], folders: [] }));
     return card;
   });
   P.flash = null;
-  const out = [chips, bar, bin && benches.length ? h('p', { class: 'rt-subsmall rt-hbinnote' }, 'What is deleted stays here for 30 days, then it is gone for good.') : null];
+  // (the person's own place, or a search; on an app's page that app's alone)
+  const words = P.q.toLowerCase().split(/\s+/).filter(Boolean), here0 = P.q ? true : wsInfo && wsInfo.kind === 'personal' && !P.folder && !bin;
+  const local = here0 ? keptList(kept.filter(k => !k.id && (!appPage || k.app === appPage.id) && words.every(w => k.name.toLowerCase().includes(w)))) : null;
+  const out = [local, chips, bar, bin && benches.length ? h('p', { class: 'rt-subsmall rt-hbinnote' }, 'What is deleted stays here for 30 days, then it is gone for good. Until then it counts towards the storage.' + (data.purges === false && writer ? ' The team’s owner and admins can empty it.' : ''),
+    purges ? h('button', { type: 'button', class: 'rt-btn danger', id: 'homeEmptyBin', onclick: () => emptyTheBin(data.benches) }, homeIcon('trash'), ' Empty the Bin') : null) : null];
   if (tbl && (folderCards.length || benchCards.length)) {
     const th = (key, label) => {
       const on = sortKey === key, down = (key === 'changed' || key === 'size') !== !!ord.flip;
@@ -1029,9 +1140,9 @@ export async function fillHome({ quiet } = {}) {
   }
   // (an app's page with folders but no benches here: said once the folders with none of its benches are put away)
   if (appPage && folderCards.length && !benchCards.length) out.push(h('p', { class: 'rt-hempty rt-hnone', hidden: true }, P.q ? 'Nothing matches “' + P.q + '”.' : P.folder ? 'No ' + filesOf(appPage.id) + ' in this folder.' : 'No ' + filesOf(appPage.id) + ' here yet.'));
-  if (!folderCards.length && !benchCards.length) out.push(h('p', { class: 'rt-hempty' }, bin ? 'The bin is empty. Deleted benches stay here for 30 days.'
+  if (!folderCards.length && !benchCards.length && !(local && P.q)) out.push(h('p', { class: 'rt-hempty' }, bin ? 'The bin is empty. Deleted benches stay here for 30 days.'
     : !appPage && homeView.only ? 'No ' + filesOf(homeView.only) + ' here.'
-    : P.q ? 'Nothing matches “' + P.q + '”.' : P.view === 'recent' ? 'Nothing yet.' : P.folder ? 'This folder is empty.'
+    : P.q ? 'Nothing matches “' + P.q + '”.' : P.view === 'recent' ? (proWhy() ? 'Nothing in the cloud yet. ' + NO_CLOUD : 'Nothing yet.') : P.folder ? 'This folder is empty.'
     : appPage ? 'No ' + filesOf(appPage.id) + ' here yet.' : proWhy() ? 'No benches yet. ' + NO_CLOUD : 'No benches yet. Start one with New, top right, or use Save to cloud in an app’s File menu.'));
   homeKeys = {
     clear: () => { picked.clear(); pickedF.clear(); paintPicked(); },
@@ -1198,10 +1309,11 @@ export function signedOutView() {
   box.replaceChildren(
     h('div', { class: 'rt-hsignin' },
       h('h2', null, 'Sign in to see your benches'),
-      h('p', null, 'JEKsuite holds every bench you keep in the cloud, from every JEK app, in your workspace and your teams’: open any of them in its app, see its history, fork, compare and merge versions, and manage your account, plan and teams. One account signs you in to every app.'),
+      h('p', null, 'JEKsuite holds every bench you keep in the cloud, from every JEK app, in your workspace and your teams’: open any of them in its app, see its history, make copies, compare versions and bring changes together, and manage your account, plan and teams. One account signs you in to every app.'),
       h('div', { class: 'rt-actions', style: 'justify-content:flex-start' }, h('button', { type: 'button', class: 'rt-btn primary', id: 'homeSignIn', onclick: openAccountMenu }, 'Sign in or create an account'),
         h('button', { type: 'button', class: 'rt-btn', onclick: () => showSubscribe() }, 'JEKrayPro: plans and prices')),
       homePriceLine()),
+    keptList(keptNow().filter(k => !k.id)) || '',
     appLinks());
 }
 /* JEKrayPro's price, signed out: the monthly and yearly Pro prices as the API (Stripe) has them, the same the plans
@@ -1305,6 +1417,9 @@ export function wireHome() {
   document.addEventListener('visibilitychange', homeQuiet);
   window.addEventListener('focus', homeQuiet);
   window.addEventListener('online', homeQuiet);
+  // (an app in another tab keeping its work: what is said of it here follows)
+  const keptKeys = new Set(Object.values(KEPT_KEYS).flat());
+  window.addEventListener('storage', e => { if (keptKeys.has(e.key)) homeQuiet(); });
   for (const [ev, on] of [['pointerdown', true], ['pointerup', false], ['pointercancel', false], ['dragend', false]]) window.addEventListener(ev, () => { pressed = on; }, true);
   // (leaving while files are being moved would leave the rest where they are: the browser asks)
   window.addEventListener('beforeunload', e => { if (jobsOn) { e.preventDefault(); e.returnValue = ''; } });

@@ -3,16 +3,18 @@
 import { WS, route } from './fake-api.mjs';
 
 const HOUR = 3600e3;
-export async function checkFaults(pw, base) {
+export async function checkFaults(pw, base, only) {
   const out = [], b = await pw.chromium.launch(), url = base + '/jek/tools/jeksuite.html';
   /* a page of its own for each group of checks: what it does and what it needs */
   const visit = async (name, run, opts = {}) => {
+    if (only && !new RegExp(only, 'i').test(name)) return;
     const p = await b.newPage({ viewport: { width: 1300, height: 860 } }), errs = [];
     p.setDefaultTimeout(5000); p.on('pageerror', e => errs.push(e.message));
     const ok = (what, pass, why) => out.push({ name: what, ok: !!pass, why: pass ? '' : JSON.stringify(why) });
     try {
       const calls = await route(p, Object.assign({ signedIn: true }, opts));
       if (opts.data) opts.data(calls.data);
+      if (opts.store) await p.addInitScript(s => { for (const [k, v] of Object.entries(s)) localStorage.setItem(k, JSON.stringify(v)); }, opts.store);
       await p.goto(url + (opts.hash || ''));
       await p.waitForSelector(opts.wait || '.rt-hcard'); await p.waitForTimeout(250);
       await run(p, ok, tools(p, calls), calls);
@@ -66,7 +68,7 @@ async function saying(visit) {
     await p.waitForTimeout(6000);
     await t.undo(); await t.said(/Put back/);
     ok('SU-11: a move has an Undo, still there after 6 s, which puts it back', said === 'Moved “Spectrophotometer” to “Levisense” Undo' && there === 'f1' && !t.me().find(x => x.id === 'b1').folder_id, [said, there]);
-    await p.dragAndDrop('.rt-hcard[data-bench=b1]', '#homeRail button:has-text("Levitation lab")'); await t.said(/Moved/); await t.undo(); await t.said(/Put back/);
+    await p.dragAndDrop('.rt-hcard[data-bench=b1]', '#homeRail button:has-text("Levitation lab")'); await p.click('#spaceAskOk'); await t.said(/Moved/); await t.undo(); await t.said(/Put back/);
     ok('SU-11: a move to another workspace too', t.me().some(x => x.id === 'b1'), t.me().map(x => x.id));
   });
   await visit('No connection', async (p, ok, t, calls) => {
@@ -174,7 +176,7 @@ async function finding(visit) {
     const got = [await items('.rt-hcard[data-bench=b1] .rt-hopen'), await items('.rt-hcard[data-folder=f1] .rt-hopen'), await items('#homeRail [data-tree=f1] .rt-htgo')];
     await p.click('#homeRail [data-tree=f1] .rt-htgo', { button: 'right' }); await p.click('.rt-hmenu button:has-text("Rename")'); await p.fill('#homeRail .rt-hrename', 'Sensing'); await p.keyboard.press('Enter');
     await p.waitForSelector('.rt-hcard[data-folder=f1]:has-text("Sensing")').catch(() => {});
-    ok('SU-29: the right button opens the page’s own menu on a card, a folder and a folder in the rail, where Rename types in place', /^Open in JEKray,History,Fork/.test(got[0]) && got[1] === 'Open,Rename,Move to…,Delete' && got[2] === got[1] && !!(await p.$('.rt-hcard[data-folder=f1]:has-text("Sensing")')), got);
+    ok('SU-29: the right button opens the page’s own menu on a card, a folder and a folder in the rail, where Rename types in place', /^Open in JEKray,History,Make a copy/.test(got[0]) && got[1] === 'Open,Rename,Move to…,Delete' && got[2] === got[1] && !!(await p.$('.rt-hcard[data-folder=f1]:has-text("Sensing")')), got);
   });
   await visit('Search', async (p, ok, t, calls) => {
     const find = async q => { await p.fill('#homeSearch', q); await p.waitForTimeout(600); };
@@ -319,5 +321,122 @@ async function layout(visit) {
     ok('SU-90: “You are a viewer”', /You are a viewer of this team/.test(await p.textContent('#teamBody')), await p.textContent('#teamBody'));
   });
 }
+/* ---------- the owner's decisions on the bin, teams, this browser, comparing and copies ---------- */
+async function decided(visit) {
+  const ask = async p => { await p.waitForSelector('#spaceAskDialog[open]'); return p.textContent('#spaceAskDialog'); };
+  const binAll = async (p, t) => { for (const id of ['b1', 'b2']) await t.menu('.rt-hcard[data-bench=' + id + ']', 'Delete').then(() => t.said(/moved to the bin/)).then(() => p.waitForTimeout(150)); };
+  await visit('Emptying the bin', async (p, ok, t, calls) => {
+    await binAll(p, t); await t.rail('Levisense'); await p.keyboard.press('Control+a'); await p.keyboard.press('Delete'); await t.said(/3 items moved/);
+    await t.rail('Bin'); await t.menu('.rt-hcard[data-bench=b1]', 'Delete for good…'); const one = await ask(p); await p.click('#spaceAskDialog button >> text=Cancel');
+    const kept = calls.binned.length; await t.menu('.rt-hcard[data-bench=b1]', 'Delete for good…'); await p.click('#spaceAskOk'); await t.said(/Deleted “Spectrophotometer” for good/); await p.waitForTimeout(200);
+    ok('SU-104: one thing in the bin is deleted for good, asked first by its name', /“Spectrophotometer”/.test(one) && /history/.test(one) && kept === 5 && !calls.binned.some(x => x[1].id === 'b1') && calls.binned.length === 4, [one, kept, calls.binned.length]);
+    // several picked
+    await p.click('.rt-hcard[data-bench=b2] .rt-hpick'); await p.click('.rt-hcard[data-bench=b3] .rt-hpick'); await p.click('#homePicked button >> text=Delete for good');
+    const two = await ask(p); await p.click('#spaceAskOk'); await t.said(/Deleted 2 benches for good/); await p.waitForTimeout(200);
+    ok('SU-104: and several picked', /“Quadrupole trap”/.test(two) && /“Michelson, 1064 nm”/.test(two) && calls.binned.map(x => x[1].id).sort().join() === 'b6,b9', [two, calls.binned.map(x => x[1].id)]);
+    // the whole bin: what is binned since the list was read stays, and the API's turns are all taken
+    calls.binned.push([WS, { id: 'late', name: 'Late', tool: 'jekray', deleted_at: Date.now() + 1e6, updated_at: 0, size_bytes: 1 }], [WS, { id: 'old', name: 'Old', tool: 'jekray', deleted_at: 5, updated_at: 0, size_bytes: 1 }]);
+    await p.click('#homeEmptyBin'); const all = await ask(p); await p.click('#spaceAskOk'); await t.said(/The Bin is empty/);
+    ok('SU-104: Empty the Bin asks, naming what goes, and takes what was listed', /2 items go/.test(all) && /“Lens mount”/.test(all) && calls.binned.map(x => x[1].id).join() === 'late', [all, calls.binned.map(x => x[1].id)]);
+    calls.fail = m => (m === 'POST' ? { status: 413, code: 'quota', message: 'This workspace has used its 1 GB of cloud storage.' } : null);
+    await t.rail('My benches'); await p.click('#homeNew'); await p.click('.rt-hmenu button:has-text("JEKray bench")'); await p.click('#spaceNewMake'); await t.said(/was not made/);
+    ok('SU-104: a full storage says that the bin counts, and that emptying it makes room', /used its 1 GB of cloud storage\. What is in the Bin counts towards it for its 30 days: empty the Bin to make room\./.test(await t.toast()), await t.toast());
+  }, { purges: true });
+  await visit('The bin of an API that cannot empty it', async (p, ok, t, calls) => {
+    await t.menu('.rt-hcard[data-bench=b1]', 'Delete'); await t.said(/moved to the bin/); await t.rail('Bin'); await p.click('.rt-hcard[data-bench=b1] .rt-hmore');
+    const items = await p.evaluate(() => document.querySelector('.rt-hmenu').textContent), note = await p.textContent('.rt-hbinnote'); await p.keyboard.press('Escape'); await p.click('.rt-hcard[data-bench=b1] .rt-hpick');
+    ok('SU-104: with the API from before, nothing is offered that it cannot do, and the bin says that it counts', !/for good/.test(items + await p.textContent('#homePicked')) && !(await p.$('#homeEmptyBin')) && /counts towards the storage/.test(note), [items, note]);
+    calls.fail = m => (m === 'POST' ? { status: 413, code: 'quota', message: 'This workspace has used its 1 GB of cloud storage.' } : null);
+    await t.rail('My benches'); await p.click('#homeNew'); await p.click('.rt-hmenu button:has-text("JEKray bench")'); await p.click('#spaceNewMake'); await t.said(/was not made/);
+    ok('SU-104: and so does a full storage', /counts towards it for its 30 days\.$/.test(await t.toast()), await t.toast());
+  });
+  /* a drag from one thing to another, by the mouse: taken, or not */
+  const drag = async (p, from, to) => { await p.dragAndDrop(from, to); await p.waitForTimeout(300); };
+  const railTeam = '#homeRail button[title="Levitation lab"]', railMine = '#homeRail button[title="My benches"]';
+  await visit('A team’s owner', async (p, ok, t, calls) => {
+    await drag(p, '.rt-hcard[data-bench=b1]', railTeam); const into = await ask(p); await p.click('#spaceAskDialog button >> text=Cancel'); await p.waitForTimeout(150);
+    const none = t.sent(/^PATCH/).length; await drag(p, '.rt-hcard[data-bench=b1]', railTeam); await p.click('#spaceAskOk'); await t.said(/Moved “Spectrophotometer” to Levitation lab Undo/);
+    ok('SU-74: a move into a team asks first, saying who will see it', /Everyone in Levitation lab will be able to open it, and its owner, admins and editors to change it\.$/.test(into.split('Cancel')[0]) && !none && calls.data.benches.w_lab.some(b => b.id === 'b1'), [into, none]);
+    await t.undo(); await t.said(/Put back/); await t.rail('Levitation lab');
+    await drag(p, '.rt-hcard[data-bench=b4]', railMine); const out = await ask(p); await p.click('#spaceAskOk'); await t.said(/Moved “Shared trap” to My benches Undo/); await t.undo(); await t.said(/Put back/);
+    ok('SU-88: a move out of a team asks first, saying that the team will no longer have it, and can be undone', /The team Levitation lab will no longer have it/.test(out) && calls.data.benches.w_lab.map(b => b.id).join() === 'b4' && t.me().some(b => b.id === 'b1'), out);
+    await p.waitForTimeout(200); await p.click('#homeMembers'); const who = await p.textContent('#spaceMembers');
+    ok('SU-75: Members on a team’s page: each person’s role and what it may do', /You are the owner of this team/.test(who) && /OwnerOpens and changes everything.*Jo Kelly \(you\)/.test(who), who);
+    calls.data.activity = [{ action: 'bench.move_out', target: '308a6d49308a6d49308a6d49308a6d49', at: 1, who: 'Sam' }, { action: 'bench.delete', target: '308a6d49308a6d49308a6d49308a6d49', name: 'Ring', at: 1, who: 'Sam' }, { action: 'folder.delete', target: 'Old', at: 1, who: 'Sam' }];
+    await p.click('#spaceMembersTeam'); await p.waitForSelector('#teamBody .team-log'); const log = await p.textContent('#teamBody .team-log');
+    ok('SU-89: the activity is in words and names, with no codes (an API from before too), folders among them', /Moved a file no longer here out of the team/.test(log) && /Deleted “Ring”/.test(log) && /Deleted the folder “Old”/.test(log) && !/308a/.test(log), log);
+  });
+  await visit('A team’s editor', async (p, ok, t, calls) => {
+    await drag(p, '.rt-hcard[data-bench=b1]', railTeam); const into = await ask(p); await p.click('#spaceAskOk'); await t.said(/Moved “Spectrophotometer” to Levitation lab$/); await p.waitForTimeout(200);
+    ok('SU-74: an editor is told that they cannot take it out again', /Only its owner and admins can move it out again/.test(into), into);
+    await t.rail('Levitation lab'); await t.menu('.rt-hcard[data-bench=b4]', 'Move to…'); const m = await p.textContent('.rt-hmenu'); await p.keyboard.press('Escape');
+    ok('SU-74: and why a team’s file cannot be moved out, where Move to lists places', /Only the owner and admins of Levitation lab can move files out of the team\. Copy to… makes a copy elsewhere/.test(m), m);
+    const n = calls.length; await drag(p, '.rt-hcard[data-bench=b4]', railMine); await t.said(/Only the owner and admins/);
+    ok('SU-87: a drag that cannot be done says why', !calls.slice(n).some(c => /^PATCH/.test(c)), calls.slice(n));
+  }, { teamRole: 'editor' });
+  await visit('A team’s viewer', async (p, ok, t, calls) => {
+    await t.rail('Levitation lab'); const top = await p.textContent('#homeCrumbs'); await p.click('.rt-hcard[data-bench=b4] .rt-hmore');
+    const items = await p.evaluate(() => [...document.querySelectorAll('.rt-hmenu > *')].map(x => x.textContent).filter(Boolean)); await p.keyboard.press('Escape');
+    ok('SU-87: a viewer sees “View only” beside the team’s name, and in the menu in place of what they may not do', top === 'Levitation lab View only' && items.some(x => /^View only: you are a viewer of Levitation lab/.test(x)) && !items.some(x => /^(Rename|Delete|Move)/.test(x)), [top, items]);
+    calls.data.folders.w_lab.push({ id: 'g1', name: 'Rigs', parent_id: null }); await t.rail('My benches'); await t.rail('Levitation lab');
+    await drag(p, '.rt-hcard[data-bench=b4]', '.rt-hcard[data-folder=g1]'); await t.said(/View only: you are a viewer/);
+    await t.rail('My benches'); await drag(p, '.rt-hcard[data-bench=b1]', railTeam); await t.said(/Nothing was moved: you are a viewer of Levitation lab/);
+    ok('SU-87: and a drag there says so', !t.sent(/^PATCH/).length, t.sent(/^PATCH/));
+  }, { teamRole: 'viewer' });
+  const keeps = (more = {}) => ({ store: Object.assign({
+    'jek-raytracer-session-v1': { cloudOf: null, keptBy: 'x', keptAt: Date.now() - 3 * HOUR, name: 'Ring cavity', elements: [{ id: 'a', type: 'mirror' }] },
+    'jek-film-v1': { cloudOf: null, keptBy: 'x', keptAt: 5e11, name: 'V coat', format: 'jekfilm', layers: [{ n: 2, d: 100 }] },
+    'jek-ion-session-v1': { cloudOf: 'b2', keptBy: 'x', keptAt: 9, cloudLink: { id: 'b2', dirty: true }, name: 'Quadrupole trap', electrodes: [{}] },
+  }, more) });
+  const kept = p => p.evaluate(() => [...document.querySelectorAll('#homeKept .rt-hkeptrow')].map(x => x.dataset.kept + ':' + x.querySelector('b').textContent).join());
+  await visit('Kept in this browser', async (p, ok, t) => {
+    const was = await p.evaluate(() => JSON.stringify(Object.entries(localStorage).filter(([k]) => /session|film-v1/.test(k)))), home = await kept(p), row = await p.textContent('[data-kept=jekray]');
+    const cards = await p.evaluate(() => [...document.querySelectorAll('.rt-hwaits')].map(x => x.closest('[data-bench]').dataset.bench + ' ' + x.textContent).join());
+    ok('SU-23: My benches lists the work kept in this browser alone, with its app, name and time', home === 'jekray:Ring cavity,jekfilm:V coat' && /^JEKrayRing cavityKept .+Open$/.test(row), [home, row]);
+    ok('SU-17: a cloud bench with changes waiting in this browser says so on its card', cards === 'b2 Changes waiting in this browser', cards);
+    await p.click('[data-kept=jekfilm] button'); const opened = await p.evaluate(() => window.__opened.pop());
+    await t.rail('Recent'); const recent = await kept(p); await t.rail('Levisense'); const folder = await kept(p);
+    await p.fill('#homeSearch', 'ring'); await p.waitForTimeout(600); const found = await kept(p), none = await p.textContent('#homeList');
+    ok('SU-23: Recent has it, a folder does not, the search finds it, and Open opens its app', recent === home && !folder && found === 'jekray:Ring cavity' && !/Nothing matches/.test(none) && /jekfilm\.html$/.test(opened[0]), [recent, folder, found, opened]);
+    ok('SU-23: the apps’ stores are as they were', await p.evaluate(() => JSON.stringify(Object.entries(localStorage).filter(([k]) => /session|film-v1/.test(k)))) === was, 'changed');
+  }, keeps());
+  await visit('Kept in this browser, signed out', async (p, ok) => { ok('SU-23: it is under the sign-in panel', await kept(p) === 'jekray:Ring cavity,jekfilm:V coat', await kept(p)); }, Object.assign(keeps(), { signedIn: false, wait: '#homeSignIn' }));
+  await visit('A free account', async (p, ok, t) => {
+    const foot = await p.textContent('.rt-hfoot'); await t.rail('Recent'); const recent = await p.textContent('#homeList');
+    ok('SU-9: no storage shown that a free account cannot use; Recent says where the work is', !/used/.test(foot) && /each app keeps yours in this browser/.test(recent), [foot, recent]);
+  }, { free: true, wait: '.rt-hempty', usage: 0 });
+  const mirror = (o = {}) => ({ id: 'm', type: 'mirror', name: 'M1', x: 0, y: 0, length: 25.4, ...o }), doc = (els, o = {}) => ({ format: 'jekray', version: 1, name: 'Spectrophotometer', elements: els, fibres: [], ...o });
+  await visit('Compare', async (p, ok, t, calls) => {
+    const long = 'Run at 20 °C with the cell filled and the lamp warmed for an hour, then ';
+    calls.data.contents = { 'b1@6': doc([mirror()], { notes: long + 'once more', view: { cx: 1 } }), 'b1@7': doc([mirror({ length: 30, named: true, k: 0, reflect: 100, beamView: 'field' })], { notes: long + 'twice', view: { cx: 9 }, tab: 'b2', maxBounces: 200 }) };
+    await t.menu('.rt-hcard[data-bench=b1]', 'History'); await p.waitForSelector('.rt-hevs'); await p.click('.rt-hev >> nth=0 >> text=Compare…'); await p.waitForSelector('.rt-hev.cmp');
+    const picked = await p.evaluate(() => [...document.querySelectorAll('.rt-hev.cmp')].map(x => x.querySelector('.what').textContent).join());
+    ok('SU-128: the version picked to compare is marked', /^Version 7 to compare/.test(picked), picked);
+    await p.click('text=Compare with v7'); await p.waitForSelector('#diffBody .rt-difflist'); const said = await p.textContent('#diffBody'), rows = await p.evaluate(() => [...document.querySelectorAll('#diffBody .fields')].map(x => x.textContent));
+    ok('SU-13: Compare lists what was changed, by the panel’s names with units, and counts what it lists', /: 2 changes\./.test(said) && rows[0] === 'Width: 25.4 to 30 mm' && rows.length === 2, [said, rows]);
+    ok('SU-128: a long value is shown from where it differs', /once more/.test(rows[1]) && /twice/.test(rows[1]), rows);
+  });
+  await visit('Copies', async (p, ok, t, calls) => {
+    const b3 = t.me().find(x => x.id === 'b3'), b1 = t.me().find(x => x.id === 'b1');
+    await t.rail('Levisense'); await t.menu('.rt-hcard[data-bench=b3]', 'Make a copy…'); const box = await p.textContent('#spaceNameDialog'), name = await p.inputValue('#spaceNameInput');
+    await p.click('#spaceNameOk'); await t.said(/Made the copy/); const note = await t.toast();
+    ok('SU-32: “Make a copy”, in the page’s own box, names the folder', /It goes in the folder “Levisense”/.test(box) && name === 'Michelson, 1064 nm (copy)' && /in the folder “Levisense”$/.test(note), [box, name, note]);
+    // a copy's changes brought into what it was made from
+    b3.forked_from = { id: 'b1', version: 6, name: 'Spectrophotometer' }; b1.content = JSON.stringify(doc([mirror({ named: true })])); b3.content = JSON.stringify(doc([mirror({ length: 30, k: 0 }), { id: 's', type: 'screen', name: 'Screen', x: 5 }], { view: { cx: 3 } })); calls.data.contents = { 'b1@6': doc([mirror()]) };
+    await t.rail('My benches'); await t.rail('Levisense'); const from = await p.textContent('.rt-hcard[data-bench=b3] .rt-hfork'); await t.menu('.rt-hcard[data-bench=b3]', 'Bring its changes into “Spectrophotometer”…');
+    await p.waitForSelector('#mergeBody .rt-difflist'); const m = await p.textContent('#mergeBody'), title = await p.textContent('#mergeTitle'), n = await p.textContent('#mergeCount'), listed = await p.locator('#mergeBody .rt-difflist > li').count();
+    ok('SU-32: a copy says where it came from, and its menu offers its changes to it', from === 'from “Spectrophotometer”' && title === 'Bring the changes of “Michelson, 1064 nm” into “Spectrophotometer”', [from, title]);
+    ok('SU-13: a merge counts what it lists', n === '2 changes go in' && listed === 2 && /Width: 25.4 to 30 mm/.test(m) && /Nothing clashes/.test(m), [n, listed, m]);
+  });
+  await visit('Downloads', async (p, ok, t) => {
+    const got = async go => { const [d] = await Promise.all([p.waitForEvent('download'), go()]); return d.suggestedFilename(); };
+    t.me().find(x => x.id === 'b1').content = JSON.stringify(doc([])); t.me().find(x => x.id === 'b2').content = JSON.stringify({ format: 'jekion', name: 'Q' });
+    const names = [await got(() => t.menu('.rt-hcard[data-bench=b1]', 'Download')), await got(() => t.menu('.rt-hcard[data-bench=b2]', 'Download'))]; Object.assign(t.me().find(x => x.id === 'b5'), { name: 'BBAR', content: JSON.stringify({ format: 'jekfilm', name: 'BBAR' }) }); await t.rail('Absorption');
+    names.push(await got(() => t.menu('.rt-hcard[data-bench=b5]', 'Download')));
+    ok('SU-30: a bench and a coating have Download, each as its app’s own file', names[0] === 'Spectrophotometer.jekray' && names[1] === 'Quadrupole trap.jekion' && names[2] === 'BBAR.coat', names);
+    await p.click('#homeExport'); const what = await ask(p), zip = await got(() => p.click('#spaceAskOk'));
+    ok('SU-70: Download everything says what is in it, and to unzip it', /in its folders/.test(what) && /Bin is not in it/.test(what) && /Unzip it first/.test(what) && /zip$/.test(zip), [what, zip]);
+  });
+}
 const base0 = p => new URL(p.url()).origin;
-const GROUPS = [saying, finding, layout];
+const GROUPS = [saying, finding, layout, decided];

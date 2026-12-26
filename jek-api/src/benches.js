@@ -295,7 +295,7 @@ export async function list(req, env, user, wsId) {
                FROM benches b LEFT JOIN users u ON u.id = b.updated_by
                LEFT JOIN bench_leases l ON l.bench_id = b.id AND l.until > ?
                LEFT JOIN users lu ON lu.id = l.user_id
-              WHERE b.workspace_id = ? AND b.deleted_at IS ${bin ? 'NOT NULL' : 'NULL'}`;
+              WHERE b.workspace_id = ? AND b.deleted_at ${bin ? `> ${PURGING}` : 'IS NULL'}`;
   const args = [now(), a.ws];
   if (TOOLS[tool]) {
     sql += ' AND b.tool = ?';
@@ -318,6 +318,8 @@ export async function list(req, env, user, wsId) {
     benches: results.map(meta),
     role: a.role,
     active: a.active,
+    // this API can delete for good what is in the bin (purgeOne, emptyBin): the page offers it only when told so here
+    purges: MOVERS.has(a.role),
     usage: { bytes: used, quota: QUOTA[a.kind] || QUOTA.personal },
   };
 }
@@ -493,7 +495,7 @@ export async function patch(req, env, user, benchId) {
   await env.DB.prepare(`UPDATE benches SET ${sets.join(', ')} WHERE id = ?`).bind(...args, a.bench.id).run();
   if (body.name !== undefined && a.bench.tool !== 'file') await nameWithin(env, a.bench.id);
   if (to) {
-    await audit(env, a.bench.workspace_id, user.id, 'bench.move_out', a.bench.id);
+    await audit(env, a.bench.workspace_id, user.id, 'bench.move_out', `${a.bench.id} ${a.bench.name}`);   // (its name as it left: what it is called after is not the team's to see)
     await audit(env, to.ws, user.id, 'bench.move_in', a.bench.id);
   }
   const { bench } = await benchAccess(env, user, benchId);
@@ -514,7 +516,8 @@ export async function undelete(env, user, benchId) {
   const a = await benchAccess(env, user, benchId, { bin: true });
   canWrite(a, { plan: false });
   if (!a.bench.deleted_at) throw new ApiError(409, 'not_deleted', 'That bench is not in the bin.');
-  await env.DB.prepare('UPDATE benches SET deleted_at = NULL WHERE id = ?').bind(a.bench.id).run();
+  const back = await env.DB.prepare(`UPDATE benches SET deleted_at = NULL WHERE id = ? AND deleted_at > ${PURGING}`).bind(a.bench.id).run();
+  if (!back.meta.changes) throw new ApiError(409, 'not_deleted', 'That bench is not in the bin.');
   await audit(env, a.bench.workspace_id, user.id, 'bench.undelete', a.bench.id);
   const { bench } = await benchAccess(env, user, benchId);
   return meta(bench);
@@ -837,7 +840,8 @@ export async function deleteFolder(env, user, wsId, folderId) {
   if (!id) throw new ApiError(404, 'not_found', 'No such folder.');
   const r = await env.DB.prepare(
     `SELECT (SELECT COUNT(*) FROM benches WHERE folder_id = ?1 AND deleted_at IS NULL)
-          + (SELECT COUNT(*) FROM folders WHERE parent_id = ?1) AS n`,
+          + (SELECT COUNT(*) FROM folders WHERE parent_id = ?1) AS n,
+            (SELECT name FROM folders WHERE id = ?1) AS name`,
   )
     .bind(id)
     .first();
@@ -846,21 +850,64 @@ export async function deleteFolder(env, user, wsId, folderId) {
     env.DB.prepare('UPDATE benches SET folder_id = NULL WHERE folder_id = ?').bind(id),
     env.DB.prepare('DELETE FROM folders WHERE id = ?').bind(id),
   ]);
+  await audit(env, a.ws, user.id, 'folder.delete', r.name);
 }
 
 // ---------- the bin, emptied daily ----------
+
+// What goes with a bench: its picture, a large head, a file's bytes, every version, then its row (the versions' rows go
+// with it). PURGING marks one on its way out: an undelete can no longer reach it, so nothing comes back without its
+// history, and what an interrupted request leaves is past its 30 days, for the daily job.
+const PURGING = 1;
+const PURGE_AT_ONCE = 50;   // (D1 binds at most 100 values in a statement)
+
+async function purge(env, rows) {
+  if (!rows.length) return;
+  const ids = rows.map((r) => r.id), marks = ids.map(() => '?').join(', ');
+  const keys = rows.flatMap((r) => [r.thumb_key, r.head_key, r.file_key]).filter(Boolean);
+  const { results: vs } = await env.DB.prepare(`SELECT r2_key FROM bench_versions WHERE bench_id IN (${marks})`).bind(...ids).all();
+  keys.push(...vs.map((v) => v.r2_key));
+  for (let i = 0; i < keys.length; i += 1000) await env.BENCHES.delete(keys.slice(i, i + 1000));
+  await env.DB.prepare(`DELETE FROM benches WHERE id IN (${marks})`).bind(...ids).run();
+}
 
 export async function purgeBin(env, t = now()) {
   const { results } = await env.DB.prepare('SELECT id, thumb_key, file_key, head_key FROM benches WHERE deleted_at IS NOT NULL AND deleted_at < ?')
     .bind(t - BIN_MS)
     .all();
-  for (const { id, thumb_key, file_key, head_key } of results) {
-    if (thumb_key) await env.BENCHES.delete(thumb_key);
-    await dropHead(env, head_key);
-    if (file_key) await env.BENCHES.delete(file_key);
-    const { results: vs } = await env.DB.prepare('SELECT r2_key FROM bench_versions WHERE bench_id = ?').bind(id).all();
-    for (let i = 0; i < vs.length; i += 1000) await env.BENCHES.delete(vs.slice(i, i + 1000).map((v) => v.r2_key));
-    await env.DB.prepare('DELETE FROM benches WHERE id = ?').bind(id).run(); // versions go with it
-  }
+  for (let i = 0; i < results.length; i += PURGE_AT_ONCE) await purge(env, results.slice(i, i + PURGE_AT_ONCE));
   return results.length;
+}
+
+// Deleting for good is for the owner and, in a team, its admins too, as taking a bench out of the team is; with or without a plan.
+async function binOf(env, user, wsId) {
+  const a = await workspaceAccess(env, user, wsId);
+  canWrite(a, { plan: false });
+  if (!MOVERS.has(a.role)) throw new ApiError(403, 'forbidden', 'Only the team’s owner and admins can delete for good.');
+  return a.ws;
+}
+const TAKEN = 'RETURNING id, name, thumb_key, file_key, head_key';
+
+// DELETE /v1/workspaces/:w/bin/:b: one thing in the bin, for good.
+export async function purgeOne(env, user, wsId, benchId) {
+  const ws = await binOf(env, user, wsId);
+  const row = await env.DB.prepare(`UPDATE benches SET deleted_at = ${PURGING} WHERE id = ? AND workspace_id = ? AND deleted_at > ${PURGING} ${TAKEN}`).bind(benchId, ws).first();
+  if (!row) throw new ApiError(404, 'not_found', 'That is not in the bin.');
+  await purge(env, [row]);
+  await audit(env, ws, user.id, 'bench.purge', row.name);   // (its name: nothing is left to look it up by)
+}
+
+// DELETE /v1/workspaces/:w/bin?before=<time>: everything in the bin deleted no later than that (what the person was
+// shown, and not what someone else binned since). So many at a time: `left` says how many are still to go.
+export async function emptyBin(req, env, user, wsId) {
+  const ws = await binOf(env, user, wsId);
+  const before = Number(new URL(req.url).searchParams.get('before')) || now();
+  const { results } = await env.DB.prepare(
+    `UPDATE benches SET deleted_at = ${PURGING} WHERE id IN
+       (SELECT id FROM benches WHERE workspace_id = ? AND deleted_at > ${PURGING} AND deleted_at <= ? ORDER BY deleted_at LIMIT ${PURGE_AT_ONCE}) ${TAKEN}`,
+  ).bind(ws, before).all();
+  await purge(env, results);
+  if (results.length) await audit(env, ws, user.id, 'bin.empty', String(results.length));
+  const { n } = await env.DB.prepare(`SELECT COUNT(*) AS n FROM benches WHERE workspace_id = ? AND deleted_at > ${PURGING} AND deleted_at <= ?`).bind(ws, before).first();
+  return { deleted: results.length, left: n };
 }

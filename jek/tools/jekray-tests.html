@@ -10429,22 +10429,28 @@ const TESTS = [
   },
   {
     name: 'View › Zoom to selection in 3D moves the 3D camera, not the 2D view behind it',
-    why: 'a mirror selected and the menu item clicked in 3D: the camera is nearer the mirror (1), the 2D view where it was (1)',
+    why: 'a mirror selected and the menu item clicked in 3D: once the camera has come to rest it is nearer the mirror (1), and back in 2D the view is where it was before 3D (1)',
     want: 2, tol: 0, unit: ' of 2',
     run: async J => {
       const V = J.view3d, W = ms => new Promise(r => setTimeout(r, ms));
       try {
-        J.load(bench('zoom', [src({}), { type: 'mirror', name: 'M', x: 80, y: 0, angle: 135, length: 12 }]));
-        await V.set(true); J.select('M'); await W(500);
-        // (from the view of the whole bench, the camera and the 2D view both at rest: slow on a busy machine)
+        // (the mirror chosen before 3D and in sight in 2D with its panel open: one out of sight would rightly be brought into it on the way back)
+        const B = bench('zoom', [src({}), { type: 'mirror', name: 'M', x: 80, y: 0, angle: 135, length: 12 }]); B.view = { cx: 60, cy: 0, scale: 2 };
+        J.load(B); J.select('M'); await W(500);
+        const v0 = JSON.stringify(J.serialize().view);
+        await V.set(true); await W(500);
+        // (each move of the camera is a glide drawn frame by frame, so its end is waited for in frames drawn, not in time: a
+        // busy machine draws them seconds apart. While 3D is on the 2D view follows the camera, once a glide is over)
+        const frame = () => new Promise(r => rigDoc().defaultView.requestAnimationFrame(r)), far = c => Math.hypot(c.p[0] - c.t[0], c.p[1] - c.t[1], c.p[2] - c.t[2]);
+        const rest = async () => { const t0 = performance.now(); for (let was = '', still = 0; still < 4 && performance.now() - t0 < 60000;) { await frame(); await W(100); const now = JSON.stringify(V.camera()); still = now === was ? still + 1 : 0; was = now; } return V.camera(); };
         rigDoc().getElementById('btnFit').click();
-        for (let i = 0, was = '', still = 0; i < 60 && still < 3; i++) { await W(150); const now = JSON.stringify([V.camera(), J.serialize().view]); still = now === was ? still + 1 : 0; was = now; }
-        const v0 = JSON.stringify(J.serialize().view), c0 = V.camera(), far = c => Math.hypot(c.p[0] - c.t[0], c.p[1] - c.t[1], c.p[2] - c.t[2]);
+        const c0 = await rest();
         rigDoc().getElementById('btnZoomSel').click();
-        for (let i = 0; i < 20 && far(V.camera()) >= 0.9 * far(c0); i++) await W(200);
-        const c1 = V.camera();
-        if (far(c1) >= 0.9 * far(c0) || JSON.stringify(J.serialize().view) !== v0) console.log('zoomed', far(c0), far(c1), v0, JSON.stringify(J.serialize().view));
-        return (far(c1) < 0.9 * far(c0) ? 1 : 0) + (JSON.stringify(J.serialize().view) === v0 ? 1 : 0);
+        const c1 = await rest();
+        await V.set(false);
+        const v1 = JSON.stringify(J.serialize().view);
+        if (far(c1) >= 0.9 * far(c0) || v1 !== v0) console.warn('zoomed', far(c0), far(c1), v0, v1);
+        return (far(c1) < 0.9 * far(c0) ? 1 : 0) + (v1 === v0 ? 1 : 0);
       } finally { await V.set(false); }
     },
   },
@@ -11653,15 +11659,17 @@ const TESTS = [
         { type: 'screen', id: 'C', name: 'Scr', x: -100, y: -120, angle: 90 }] });
       const row = re => [...D.querySelectorAll('#panel .rt-pt-row')].find(x => re.test(x.textContent)), stock = () => J.project().elements.filter(e => e.type === 'stl' && e.stock).length;
       const lit = () => { J.retrace && J.retrace(); return (J.lastTrace().screens[J.byName('Scr').id] || []).length; };
+      // (the light once the bench is drawn again after a change, frames on a busy machine being seconds apart: what it comes to, or stays at)
+      const litTo = async ok => { const t0 = performance.now(); let n = lit(); while (!ok(n) && performance.now() - t0 < 30000) { await tick(); n = lit(); } return n; };
       const choose = async (re, v) => { const s = row(re).querySelector('select'); s.value = v; s.dispatchEvent(new Event('change', { bubbles: true })); await tick(); await tick(); };
       J.select('Laser'); await tick(); const h = row(/^Stock holder/).querySelector('select'); await choose(/^Stock holder/, h.options[1].value);
-      const clamp = stock(), before = lit();
+      const clamp = stock(), before = await litTo(n => n > 0);
       J.select('Laser'); await tick(); await choose(/^Body/, 'hene');
-      const on = J.byName('Laser').body === 'hene' && !stock() && !!row(/^Diameter/) && !row(/^Height/), after = lit();
+      const on = J.byName('Laser').body === 'hene' && !stock() && !!row(/^Diameter/) && !row(/^Height/), after = await litTo(n => n === 0);
       J.undo(); await tick();
-      const back = J.byName('Laser').body !== 'hene' && stock() === clamp && lit() === before;
+      const back = J.byName('Laser').body !== 'hene' && stock() === clamp && await litTo(n => n === before) === before;
       const ok = clamp > 0 && before > 0 && on && after === 0 && back;
-      if (!ok) console.log('laser housing', JSON.stringify({ clamp, before, on, after, back, stock: stock() }));
+      if (!ok) console.warn('laser housing', JSON.stringify({ clamp, before, on, after, back, stock: stock() }));
       return ok ? 1 : 0;
     },
   },

@@ -18,7 +18,8 @@ How to keep it:
 - **JEKsuite's QA campaign: files and saving** (branch `claude/qa-jeksuite`; the owner's session, 25 Dec 2026). Syllabus agreed
   (`jek/tools/jeksuite/test/usersim/SYLLABUS.md`), simulator built; the 62 visits come first, all fixing after them. Reset point
   `pre-qa-jeksuite`: never push to it, merge into it or delete it. All visits made (76): findings in
-  `SUITE-BUGS.md`, summary and the owner's twelve decisions in `REPORT.md`, beside it. Next: each finding reproduced, then fixed. Whether migration 0025 is live is not known, and
+  `SUITE-BUGS.md`, summary and the owner's twelve decisions in `REPORT.md`, beside it. The owner said yes to all twelve
+  (26 Dec 2026; phones: pictures first). Next: each finding reproduced, then fixed. Whether migration 0025 is live is not known, and
   the owner is away from the computer they deploy from: every fix must work with the API before and after it (part F is visited on
   both), and the owner deploys the API just before the push to main (owner, 26 Dec 2026).
 - **The reel bug ledger, in batches** (owner, 23 Dec 2026). The first batch is on main (fc13a9d3). Second, branch

@@ -18,6 +18,8 @@ Average marks of the first 61 visits, out of 7: easy to start 6.0, would use aga
    targets (60, 99 to 101); a phone (91, 92, 102, 103).
 
 ## Decisions for the owner
+**The owner said yes to all twelve as recommended, 26 Dec 2026.** For 12 (phones) pictures are shown to the owner before it is built.
+
 Each with what is recommended. Everything else above is repaired without asking, and nothing here changes a saved file.
 
 1. **Empty the Bin.** Storage counts the Bin for 30 days and nothing can be deleted for good. *Recommended:* add Delete for good and Empty the Bin, each asking first. Needs an API change, in the deploy at the

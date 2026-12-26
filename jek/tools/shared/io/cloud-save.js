@@ -410,7 +410,7 @@ export function cloudSaver(app) {
   /* a new link, or none */
   function relink(link) { looked = 0; clearTimeout(timer); clearTimeout(waiting); timer = waiting = null; again = false; app.unask(); app.setLink(link); return leaseStart(); }
   return {
-    lease, push, edited, linked, takeName, leaseStart, leaseRenew, leaseStop, takeOver, heard, wire,
+    lease, push, edited, linked, unchanged: link => nothingNew(link), takeName, leaseStart, leaseRenew, leaseStop, takeOver, heard, wire,
     relink,
     sendLeft,
     /* another bench has taken this one's place (File > New, Open, an example): the last changes to the one that left

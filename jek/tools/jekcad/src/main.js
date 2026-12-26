@@ -23,6 +23,7 @@ import './io/usage-clicks.js';
 import './../../shared/io/usage.js';
 import './../../shared/ui/dom.js';
 import './../../shared/io/cloud-save.js';
+import './../../shared/io/cloud-copy.js';
 import './../../shared/io/earlier.js';
 import './ui/app.js';
 import './ui/view3d.js';

@@ -26,6 +26,7 @@ import {
 import { gateSignIn } from './nudges.js';
 import { autosaveCloudOf, autosaveNow, keepSnapshot, scheduleSave } from './autosave.js';
 import { askOpen, barSave, cloudSaver, hereSays, openedOld, savePlace, saveShown, versionName } from '../../../shared/io/cloud-save.js';
+import { cloudCopier } from '../../../shared/io/cloud-copy.js';
 import { loadTasters } from './tasters.js';
 import { newProject } from '../ui/tours.js';
 import { newLensDesign } from '../ui/assembly.js';
@@ -310,6 +311,13 @@ export async function openCloudBench(id, version) {
   try { await cloudOpen(id, version); } finally { benchOpened(); }
   if (again && cloud && cloud.id === id) undoFromHere();           // (the same bench as it is now: Undo does not go back behind it)
 }
+/* a copy of this bench (io/cloud-copy.js) */
+const copier = cloudCopier({
+  api, saver, link: () => cloud, relink: link => cloudLink(link), places: () => newPlaces(), placeName: w => placeName(w), toast,
+  name: () => project.name, content: () => cloudContent(),
+  setName: name => { setCloudOpening(true); try { setBenchName(name); scheduleSave(); } finally { setCloudOpening(false); } },
+  copied: link => cloudThumb(link, true),
+});
 /* the conflict: saved elsewhere since this copy was opened, and changed here too. One question; whichever is not chosen is
    kept. Closed without an answer, the bench stays in this browser and is saved nowhere until Save to cloud asks again */
 function cloudConflict(head, words, answers) {
@@ -319,14 +327,7 @@ function cloudConflict(head, words, answers) {
   document.getElementById('ccTheirs').onclick = () => { done(); keepSnapshot('Before opening the cloud\u2019s newer version'); answers.theirs(); };
   document.getElementById('ccCopy').onclick = async () => {
     done();
-    try {
-      const b = await api('/v1/workspaces/' + link.ws + '/benches', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: project.name + ' (my copy)', content: cloudContent() }) });
-      setBenchName(b.name);
-      cloudLink({ id: b.id, ws: b.workspace_id, version: b.version, name: b.name, dirty: false });
-      cloudThumb(cloud, true);
-      toast('Kept yours as “' + b.name + '”');
-    } catch (err) { toast(err.message, true); }
+    await copier.keep(link);
   };
   document.getElementById('ccMine').onclick = () => { done(); answers.mine(); };
   dlg.oncancel = () => toast('Your changes stay in this browser, and are not saved to the cloud until you choose: Save to cloud asks again.', true);
@@ -499,21 +500,8 @@ export function wireCloud() {
     // JEKsuite's mark at the bar's far left, always there (JEKsuite signs people in itself): its own tab, the same one
     // each time, brought to the front
     document.getElementById('btnSpace').addEventListener('click', e => { e.preventDefault(); const w = window.open(e.currentTarget.href, 'jeksuite'); if (w) w.focus(); });
-    // Fork this bench: what is on the bench now becomes a new cloud bench, remembering this one
-    document.getElementById('btnCloudFork').addEventListener('click', async e => {
-      if (gated(e.currentTarget) || !cloud) return;
-      const link = cloud, name = prompt('Name of the fork', (project.name || link.name) + ' (fork)');
-      if (name === null) return;
-      if (link.dirty && !(await cloudPush({ checkpoint: true }))) return;
-      try {
-        const f = await api('/v1/benches/' + link.id + '/fork', Object.assign({ method: 'POST' }, jsonBody({ name: name.trim() || undefined })));
-        setCloudOpening(true);
-        try { setBenchName(f.name); scheduleSave(); } finally { setCloudOpening(false); }
-        cloudLink({ id: f.id, ws: f.workspace_id, version: f.version, name: f.name, dirty: false });
-        cloudThumb(cloud, true);
-        toast('Forked: you are now working on “' + f.name + '”. “' + link.name + '” is as it was.');
-      } catch (err) { toast(err.status === 402 ? 'Forking needs JEKrayPro.' : 'Could not fork: ' + err.message, true); }
-    });
+    // Make a copy: what is on the bench now becomes a cloud bench of its own, which remembers this one
+    document.getElementById('btnCloudFork').addEventListener('click', e => { if (!gated(e.currentTarget) && cloud) copier.make(); });
     document.getElementById('mergeCancel').addEventListener('click', () => document.getElementById('mergeDialog').close());
     document.getElementById('cloudLockTake').addEventListener('click', async () => {
       if (!cloud) return;

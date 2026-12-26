@@ -184,6 +184,7 @@
   "ui/optimise.js",
   "../../shared/ui/dom.js",
   "../../shared/io/cloud-save.js",
+  "../../shared/io/cloud-copy.js",
   "../../shared/io/earlier.js",
   "../../shared/ui/exp-window.js",
   "ui/panel.js",

@@ -1237,7 +1237,7 @@ html, body { margin: 0; background: var(--jek-well); }
 
   <dialog class="rt-dialog rt-wide" id="subDialog" aria-labelledby="subTitle">
     <h2 id="subTitle">JEKrayPro</h2>
-    <p>Keep your benches in the cloud, from every JEK app: open them on any computer, go back to any earlier version, fork one to try an idea without touching the original, and organise them in folders in JEKsuite. Keep your own parts and assemblies to use on any bench, work with a team in a shared workspace, and make any number of share links. The optimisers and tolerancing, scripts and File › Export › Data need JEKrayPro too. Saving files, the other exports and the rest of the work in the apps need only a free account.</p>
+    <p>Keep your benches in the cloud, from every JEK app: open them on any computer, go back to any earlier version, copy one to try an idea without touching the original, and organise them in folders in JEKsuite. Keep your own parts and assemblies to use on any bench, work with a team in a shared workspace, and make any number of share links. The optimisers and tolerancing, scripts and File › Export › Data need JEKrayPro too. Saving files, the other exports and the rest of the work in the apps need only a free account.</p>
     <p class="rt-founding"><b>Founding member price.</b> Subscribe while JEKray is in its open beta and you keep the price you start on for as long as your subscription carries on, whatever later prices are.</p>
     <div id="subPlans"></div>
     <p class="rt-subsmall">Prices include VAT where it applies. Payment is taken securely by Stripe; cancel any time from Billing in the account menu. By subscribing you agree to the <a href="/jek/terms.html" target="_blank">JEKrayPro Terms</a>.</p>
@@ -6876,7 +6876,7 @@ function cloudSaver(app) {
   /* a new link, or none */
   function relink(link) { looked = 0; clearTimeout(timer); clearTimeout(waiting); timer = waiting = null; again = false; app.unask(); app.setLink(link); return leaseStart(); }
   return {
-    lease, push, edited, linked, takeName, leaseStart, leaseRenew, leaseStop, takeOver, heard, wire,
+    lease, push, edited, linked, unchanged: link => nothingNew(link), takeName, leaseStart, leaseRenew, leaseStop, takeOver, heard, wire,
     relink,
     sendLeft,
     /* another bench has taken this one's place (File > New, Open, an example): the last changes to the one that left
@@ -6898,6 +6898,95 @@ function cloudSaver(app) {
       relink(link);
     },
   };
+}
+/* ==========================================================================
+   A copy of a cloud document, for every app (JEKray, JEKion, JEKfilm, JEKcad): File › Make a copy…, Work on a copy while
+   someone else is editing, and Keep mine as a copy. The copy is of what is here, changes not in the cloud included, and
+   nothing is saved to the original first. It goes beside the original (its workspace and folder) where the person may
+   save there, else to a place of their own; and what is said names the place.
+     app: api, saver, thing ('bench'…)
+          places()               the workspaces the person can save to; placeName(w)
+          link(), relink(link)   the document's link; the page carried on in another
+          name(), setName(name), content(name)
+          copied(link, kind)     'fork' (Make a copy) or 'keep': the picture, the count
+          toast(text, bad)
+   ========================================================================== */
+const send = body => ({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+function cloudCopier(app) {
+  const wordsOf = p => app.placeName(p.w) + (p.folderName ? ' \u203a ' + p.folderName : '');
+  /* where a copy goes: { w, beside, folder, folderName } */
+  function placeOf(link) {
+    const places = app.places(), own = places.find(w => w.id === link.ws && (w.active || w.kind === 'personal'));
+    return { w: own || places.find(w => w.id === savePlace(places)), beside: !!own, folder: null, folderName: '' };
+  }
+  async function folderOf(link, p) {
+    if (!p.beside) return p;
+    try {
+      const at = (await app.api('/v1/benches/' + link.id)).folder_id;
+      if (at) { p.folder = at; const l = await app.api('/v1/workspaces/' + link.ws + '/folders'); p.folderName = ((l.folders || []).find(f => f.id === at) || {}).name || ''; }
+    } catch (err) { /* at the top, then */ }
+    return p;
+  }
+  const refused = (err, p) => app.toast(err.status === 402 ? (p.w.kind === 'personal' ? 'A copy in the cloud needs JEKrayPro.' : p.w.name + ' has no active plan.') : 'Could not make a copy: ' + err.message, true);
+  /* the copy's name, asked in the page's own dialog, which says where it goes: the name, or '' */
+  function ask(link, p, folder) {
+    return new Promise(res => {
+      const old = document.getElementById('cloudForkDialog'); if (old) old.close();
+      let out = '';
+      const it = '\u201c' + link.name + '\u201d', note = h('p', { class: 'rt-subsmall', id: 'cloudForkWhere' });
+      const say = () => { note.textContent = p.beside ? 'It goes in ' + wordsOf(p) + ', beside ' + it + '.' : 'It goes in ' + wordsOf(p) + ': you cannot save where ' + it + ' is.'; };
+      say(); folder.then(say);
+      const inp = h('input', { type: 'text', id: 'cloudForkName', value: (link.name || app.name()) + ' (copy)', spellcheck: 'false', maxlength: '120' });
+      const dlg = h('dialog', { class: 'rt-dialog', id: 'cloudForkDialog', 'aria-labelledby': 'cloudForkTitle' }, h('h2', { id: 'cloudForkTitle' }, 'Make a copy'),
+        h('p', null, 'You carry on in the copy, with what is here now. ' + it + ' stays as it is in the cloud.'),
+        h('form', { method: 'dialog', onsubmit: e => { e.preventDefault(); out = inp.value.trim(); if (out) dlg.close(); } },
+          h('div', { class: 'rt-rows' }, h('div', { class: 'rt-f wide' }, h('label', { for: 'cloudForkName' }, 'Name of the copy'), inp)), note,
+          h('div', { class: 'rt-actions' }, h('button', { class: 'rt-btn', type: 'button', onclick: () => dlg.close() }, 'Cancel'), h('button', { class: 'rt-btn primary', type: 'submit', id: 'cloudForkMake' }, 'Make a copy'))));
+      dlg.addEventListener('close', () => { dlg.remove(); res(out); });
+      document.body.append(dlg); dlg.showModal(); inp.select();
+    });
+  }
+  /* File › Make a copy…, and Work on a copy. The cloud's fork is of a version it has, and remembers which (so that the two
+     can be compared and merged): the version this copy is based on, then what has been changed here saved on top of it */
+  async function make() {
+    const link = app.link(), p = link && placeOf(link);
+    if (!p || !p.w) return false;
+    const folder = folderOf(link, p), name = await ask(link, p, folder);
+    if (!name || app.link() !== link) return false;
+    try {
+      await folder;
+      const to = { name, workspace_id: p.w.id, ...(p.beside ? {} : { folder_id: null }) }, fork = more => app.api('/v1/benches/' + link.id + '/fork', send(Object.assign({}, to, more)));
+      let changed = !app.saver.unchanged(link), f;
+      if (changed) try { f = await fork({ version: link.version }); } catch (err) { if (err.status !== 404) throw err; }      // (an autosave, not in the history: of the newest, then)
+      if (!f) f = await fork();
+      if (f.forked_version !== undefined && f.forked_version !== link.version) changed = true;                              // (what is here is not what was copied)
+      if (app.link() !== link) return false;
+      app.setName(f.name);
+      app.relink({ id: f.id, ws: f.workspace_id, folder: p.folder, version: f.version, safe: f.version, name: f.name, dirty: false });
+      const now = app.link();
+      if (changed) { now.base = null; now.dirty = true; await app.saver.push({ checkpoint: true, quiet: true }); }
+      if (app.link() === now) app.copied(now, 'fork');
+      app.toast('You are now working on \u201c' + f.name + '\u201d, in ' + wordsOf(p) + '. \u201c' + link.name + '\u201d is as it was.');
+      return true;
+    } catch (err) { refused(err, p); return false; }
+  }
+  /* what is here as a copy of its own, at once (Keep mine as a copy) */
+  async function keepMine(link) {
+    const p = placeOf(link);
+    if (!p.w) return false;
+    try {
+      await folderOf(link, p);
+      const name = app.name() + ' (my copy)';
+      const b = await app.api('/v1/workspaces/' + p.w.id + '/benches', send({ name, folder_id: p.folder || undefined, content: app.content(name) }));
+      if (app.link() !== link) return false;
+      app.setName(b.name || name);
+      app.relink({ id: b.id, ws: b.workspace_id || p.w.id, folder: p.folder, version: b.version || 1, safe: b.version || 1, name: b.name || name, dirty: false });
+      app.copied(app.link(), 'keep');
+      app.toast('Kept yours as \u201c' + (b.name || name) + '\u201d, in ' + wordsOf(p));
+      return true;
+    } catch (err) { refused(err, p); return false; }
+  }
+  return { make, keep: keepMine };
 }
 /* ==========================================================================
    The bench kept in this browser, for every app: the autosave (one for all the app's tabs) and the earlier versions beside
@@ -7298,7 +7387,7 @@ async function showSubscribe() {
   else licNote.append('Pay now and your account is made from the address you pay with; you are signed in when you come back. Already have an account? ',
     h('button', { type: 'button', class: 'rt-link', onclick: () => { dlg.close(); proSignIn(); } }, 'Sign in'), ' first.');
   box.replaceChildren(licNote, tabs, h('div', { class: 'rt-subcards' },
-    card('pro', 'JEKrayPro', 'For anyone: your benches in the cloud, with their history, on every device; forks, folders, your own parts and any number of share links.'),
+    card('pro', 'JEKrayPro', 'For anyone: your benches in the cloud, with their history, on every device; copies, folders, your own parts and any number of share links.'),
     card('academic', 'Academic', 'The same, at half the price, for students and staff at a university.', { node: acNode, email: ac ? null : acMail, err: acErr }),
     card('team', 'Team', 'For a lab, group or company: one workspace everyone works in, with roles, invitations by email and an activity record. A seat each for the owner, admins and editors, at least three; viewers are free. Each seat has JEKrayPro on their own benches too.', { seat: true, go: teamGo })));
 }
@@ -8871,21 +8960,18 @@ function filmLockAsk() {
     h('p', null, e.name + ' has “' + link.name + '” open to edit. You can look at it (changes you make stay in this browser), take over (what you have here is saved over theirs, which stays in its history), or carry on in a copy of your own.'),
     h('div', { class: 'rt-actions' },
       h('button', { class: 'rt-btn', type: 'button', id: 'flLook', onclick: done }, 'Look'),
-      h('button', { class: 'rt-btn', type: 'button', id: 'flCopy', onclick: async () => { done(); await keepAsCopy(link); } }, 'Work on a copy'),
+      h('button', { class: 'rt-btn', type: 'button', id: 'flCopy', onclick: async () => { done(); await copier.keep(link); } }, 'Work on a copy'),
       h('button', { class: 'rt-btn primary', type: 'button', id: 'flTake', onclick: () => { done(); saver.takeOver(); } }, 'Take over')));
   dlg.showModal();
 }
-/* the coating as it is here, as a new cloud coating beside the one it came from */
-async function keepAsCopy(link) {
-  try {
-    const nm = film.name + ' (my copy)';
-    const b = await api('/v1/workspaces/' + link.ws + '/benches', Object.assign({ method: 'POST' }, filmJson({ name: nm, folder_id: link.folder || null, content: filmText(Object.assign({}, film, { name: nm })) })));
-    film.name = b.name || nm; render();
-    setFilmLink({ id: b.id, ws: b.workspace_id || link.ws, folder: link.folder || null, version: b.version || 1, name: b.name || nm, dirty: false });
-    filmThumb(filmLink, true);
-    toast('Carrying on in “' + film.name + '”');
-  } catch (err) { toast(err.status === 402 ? 'Coatings in the cloud need JEKrayPro.' : 'Could not make a copy: ' + err.message, true); }
-}
+/* the workspaces a coating can be saved to */
+const newPlaces = () => (account.workspaces || []).filter(w => w.kind !== 'institution' && w.active && ['owner', 'admin', 'editor'].includes(w.role || 'owner')), placeName = w => (w.kind === 'personal' ? 'My benches' : w.name);
+/* the coating as it is here, as a new cloud coating (io/cloud-copy.js) */
+const copier = cloudCopier({
+  api, saver, link: () => filmLink, relink: link => setFilmLink(link), places: newPlaces, placeName, toast,
+  name: () => film.name, setName: name => { film.name = name; render(); }, content: name => filmText(Object.assign({}, film, { name: name || film.name })),
+  copied: link => filmThumb(link, true),
+});
 /* where the coating is, in the bar: its place in the cloud, or this browser */
 function cloudShown() {
   forShown();
@@ -8909,7 +8995,7 @@ function filmConflict(words, answers) {
   if (!dlg) { dlg = h('dialog', { class: 'rt-dialog', id: 'filmConflict', 'aria-labelledby': 'filmConflictTitle' }); document.body.append(dlg); }
   const done = () => dlg.close(), b = (label, fn, main) => h('button', { class: 'rt-btn' + (main ? ' primary' : ''), type: 'button', onclick: () => { done(); fn(); } }, label);
   dlg.replaceChildren(h('h2', { id: 'filmConflictTitle' }, 'Saved somewhere else'), h('p', null, words),
-    h('div', { class: 'rt-actions' }, b('Open the newer one', answers.theirs), b('Keep mine as a copy', () => keepAsCopy(link)), b('Save mine over it', answers.mine, true)));
+    h('div', { class: 'rt-actions' }, b('Open the newer one', answers.theirs), b('Keep mine as a copy', () => copier.keep(link)), b('Save mine over it', answers.mine, true)));
   dlg.oncancel = () => toast('Your changes stay in this browser, and are not saved to the cloud until you choose: Save to cloud asks again.', true);
   askOpen(dlg);
 }
@@ -8918,7 +9004,7 @@ async function saveToCloud() {
   if (!designPro('save to the cloud')) return;
   if (filmLink) { await filmPush({ checkpoint: true }); return; }
   if (!account) return;
-  const places = (account.workspaces || []).filter(w => w.kind !== 'institution' && w.active && ['owner', 'admin', 'editor'].includes(w.role || 'owner'));
+  const places = newPlaces();
   if (!places.length) { designPro('save to the cloud'); return; }
   let dlg = document.getElementById('filmCloudNew');
   if (dlg) dlg.remove();

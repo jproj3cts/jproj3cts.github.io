@@ -22,6 +22,7 @@
   "../../shared/io/usage.js",
   "../../shared/ui/dom.js",
   "../../shared/io/cloud-save.js",
+  "../../shared/io/cloud-copy.js",
   "../../shared/io/earlier.js",
   "ui/app.js",
   "ui/view3d.js",

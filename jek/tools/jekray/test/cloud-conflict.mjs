@@ -38,7 +38,11 @@
     35  a design changed, its tab closed at once and opened again: the designer shows that design, and a change to it goes up
     36  the same of a bench, and of work done offline: the File menu knows it is in the cloud, and its lease is asked for
     37  opening another bench fails: the one that was here is linked and leased as before
-    38  someone else's autosave, in no history: opened and changed here, it is kept before it is replaced, and that once */
+    38  someone else's autosave, in no history: opened and changed here, it is kept before it is replaced, and that once
+    39  someone else is editing, a change here: Work on a copy asks for a name, says where the copy goes, and takes the change; nothing is
+        saved to theirs
+    40  the bench of a team one may only look at: the copy goes in one's own benches
+    41  Keep mine as a copy: in the original's folder, and it says which */
 import { createServer } from 'node:http'; import { readFile } from 'node:fs'; import { extname, join } from 'node:path'; import { fileURLToPath } from 'node:url';
 import { cloudApps } from './cloud-apps.mjs';
 // --new-api: the API as migration 0025 makes it, else as before; --root=<dir>: another build of the site (an old page)
@@ -68,13 +72,13 @@ async function scene(name, run) {
     const q = route.request(), u = new URL(q.url()), m = q.method(), path = u.pathname;
     if (m === 'OPTIONS') return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': origin, 'access-control-allow-credentials': 'true', 'access-control-allow-headers': 'content-type,if-match,accept', 'access-control-allow-methods': 'GET,PUT,POST,DELETE' } });
     if (path === '/v1/me' && S.signedOut) return j(route, { error: { code: 'unauthorized', message: 'Signed out' } }, 401);
-    if (path === '/v1/me') return j(route, { user: { ...ME, email: 'jo@example.ac.uk', created_at: 1 }, identities: [], workspaces: [{ id: 'w1', kind: 'personal', name: 'Jo', role: 'owner', active: !S.free, plan: S.free ? null : { plan: 'individual', billing: true, status: 'active' } }] });
+    if (path === '/v1/me') return j(route, { user: { ...ME, email: 'jo@example.ac.uk', created_at: 1 }, identities: [], workspaces: [...(S.team ? [{ id: 'w2', kind: 'team', name: 'Lab', role: S.team, active: true }] : []), { id: 'w1', kind: 'personal', name: 'Jo', role: 'owner', active: !S.free, plan: S.free ? null : { plan: 'individual', billing: true, status: 'active' } }] });
     let mm = path.match(/^\/v1\/benches\/b1\/versions\/(\d+)$/);
     if (mm) return S.kept.has(+mm[1]) ? j(route, { version: +mm[1], content: S.versions[+mm[1]] }) : j(route, { error: { code: 'not_found', message: 'That version is not kept' } }, 404);
     if (path === '/v1/benches/b1/versions') return j(route, { bench: 'b1', versions: [...S.kept].sort((a, b) => b - a).map(v => ({ version: v, label: S.labels[v] || null, created_at: 1 })) });
     if ((path === '/v1/benches/none' || path === '/v1/benches/b1' && S.missing) && m === 'GET') return j(route, { error: { code: 'not_found', message: 'Not found' } }, 404);
     if (path === '/v1/benches/b1' && m === 'GET' && S.delay) await new Promise(r => setTimeout(r, S.delay));
-    if (path === '/v1/benches/b1' && m === 'GET') return j(route, { id: 'b1', name: S.name, tool: 'jekray', workspace_id: 'w1', version: head(), content: S.versions[head()], updated_at: Date.now() - 4000, updated_by: S.by });
+    if (path === '/v1/benches/b1' && m === 'GET') return j(route, { id: 'b1', name: S.name, tool: 'jekray', workspace_id: S.team ? 'w2' : 'w1', folder_id: S.folder ? 'f1' : null, version: head(), content: S.versions[head()], updated_at: Date.now() - 4000, updated_by: S.by });
     if (path === '/v1/benches/b1' && m === 'PUT') {
       const match = +(q.headers()['if-match'] || '').replace(/"/g, ''), body = JSON.parse(q.postData());
       S.puts.push({ match, head: head(), name: body.name, label: body.label, over: body.over });
@@ -89,6 +93,16 @@ async function scene(name, run) {
       if (S.drop) { S.drop = false; return route.abort(); }                // (saved, and the answer lost: the page was closing)
       return j(route, Object.assign({ id: 'b1', name: S.name, version: head() }, NEW_API ? { kept } : {}));
     }
+    if (/^\/v1\/workspaces\/w\d\/folders$/.test(path)) return j(route, { folders: [{ id: 'f1', name: 'Autumn' }] });
+    if (path === '/v1/benches/b1/fork') {
+      const x = JSON.parse(q.postData());
+      if (S.team === 'viewer' && x.workspace_id !== 'w1') return j(route, { error: { code: 'forbidden', message: 'Your role in this workspace cannot change it.' } }, 403);
+      if (x.version && !S.kept.has(x.version)) return j(route, { error: { code: 'not_found', message: 'That version is not kept' } }, 404);
+      S.fork = { ...x, content: S.versions[x.version || head()], puts: 0 };
+      return j(route, { id: 'k1', workspace_id: x.workspace_id || 'w1', name: x.name, version: 1, forked_from: 'b1', forked_version: x.version || head() }, 201);
+    }
+    if (path === '/v1/benches/k1' && m === 'PUT') { S.fork.content = JSON.parse(q.postData()).content; S.fork.puts++; return j(route, { id: 'k1', name: S.fork.name, version: 1 + S.fork.puts, kept: null }); }
+    if (path === '/v1/benches/k1/lease') return j(route, { held: true, editing: ME, version: 1 + S.fork.puts, updated_by: ME, ...(NEW_API ? { name: S.fork.name, keeps: true } : {}) });
     if (path === '/v1/tasters') return j(route, { month: '2026-12', limits: { share: 3 }, left: { share: 3 - S.links.length } });
     if (path === '/v1/me/links') return j(route, { links: S.links });
     if (path === '/v1/links' && m === 'POST') { const l = { id: 'ABCDEFGH' + (22 + S.links.length), name: JSON.parse(q.postData()).name, created_at: 1.8e12, opens: 0 }; S.links.unshift(l); return j(route, { id: l.id }, 201); }
@@ -635,6 +649,30 @@ await scene('38 someone else\u2019s autosave replaced', async ({ p, S, head, oth
   await edit(130); await save(); const first = [...S.kept].map(v => at(S, v)).filter(x => x === 120).length, n = S.puts.length;
   await edit(131); await save();
   return [first === 1 && Object.values(S.labels).includes('Saved by Sam') && at(S, head()) === 131 && S.puts.length === n + 1 && [...S.kept].filter(v => at(S, v) === 120).length === 1, JSON.stringify({ first, labels: S.labels, kept: [...S.kept], puts: S.puts })];
+});
+const copied = async (p, press) => {
+  let asked = 0; p.on('dialog', d => { asked++; d.accept('x'); });                                   // (the browser's own box: never)
+  await press(); await p.waitForFunction(() => document.getElementById('cloudForkDialog')?.open, null, { timeout: 4000 }); await p.waitForTimeout(400);
+  const where = await p.locator('#cloudForkWhere').textContent();
+  await p.fill('#cloudForkName', 'Mine now'); await p.click('#cloudForkMake'); await p.waitForTimeout(1800);
+  return { asked, where, toast: await p.evaluate(() => document.getElementById('toast').textContent), link: await p.evaluate(() => (JSON.parse(localStorage.getItem('jek-raytracer-session-v1')).cloudLink || {}).id), name: await p.evaluate(() => window.JEKray.serialize().name) };
+};
+await scene('39 a copy while someone else is editing', async ({ p, S, head, reload }) => {
+  S.lease = SAM; S.folder = true; await reload(); await nudge(p, 95);
+  const st = await copied(p, () => p.click('#cloudLockCopy', { timeout: 3000 }).catch(async e => { throw new Error(e.message.replace(/\n/g, ' ').slice(0, 900)); }));
+  st.x = JSON.parse(S.fork.content).elements[1].x; st.lock = await p.evaluate(() => document.getElementById('cloudLock').hidden);
+  return [!st.asked && /My benches › Autumn, beside/.test(st.where) && /Autumn/.test(st.toast) && st.link === 'k1' && st.name === 'Mine now' && st.x === 95 && st.lock && head() === 2 && !S.puts.length && S.fork.version === 2, JSON.stringify({ st, puts: S.puts })];
+});
+await scene('40 a copy of a bench one may only look at', async ({ p, S, reload }) => {
+  S.team = 'viewer'; await p.goto(origin + '/jek/tools/jekray.html?x#cloud=b1'); await ready(p);
+  const st = await copied(p, () => p.evaluate(() => document.getElementById('btnCloudFork').click()));
+  return [!st.asked && /My benches: you cannot save where/.test(st.where) && st.link === 'k1' && S.fork.workspace_id === 'w1' && /My benches/.test(st.toast), JSON.stringify({ st, f: S.fork?.workspace_id })];
+});
+await scene('41 mine kept as a copy, beside the original', async ({ p, S, other, edit, save, say }) => {
+  S.folder = true; S.versions.push(await other(o => { o.elements[1].x = 120; }));
+  await edit(70); await save(); await p.click('#ccCopy'); await p.waitForTimeout(1500);
+  const t = (await say()).toast;
+  return [S.made.length === 1 && S.made[0].folder_id === 'f1' && JSON.parse(S.made[0].content).elements[1].x === 70 && /My benches › Autumn/.test(t), JSON.stringify({ made: S.made.map(x => x.folder_id), t })];
 });
 // the other apps that save to the cloud, by the same rules
 if (!process.argv.some(a => /^--(offline|tabs|only=)/.test(a))) failed += await cloudApps(b);

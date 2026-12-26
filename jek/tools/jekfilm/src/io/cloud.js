@@ -10,6 +10,7 @@ import { setStatus, toast } from '../ui/bar.js';
 import { filmAutosave, filmKeepNow, openFilmData, saveFilmFile, savedLink } from './files.js';
 import { placeNew, placeNow } from '../../../shared/core/bench-place.js';
 import { askOpen, barSave, cloudSaver, openedOld, saveShown, versionName } from '../../../shared/io/cloud-save.js';
+import { cloudCopier } from '../../../shared/io/cloud-copy.js';
 
 /* ==========================================================================
    Coatings in the cloud: the same accounts, workspaces, folders and API as every JEK app's benches, so a coating sits
@@ -110,21 +111,18 @@ function filmLockAsk() {
     h('p', null, e.name + ' has “' + link.name + '” open to edit. You can look at it (changes you make stay in this browser), take over (what you have here is saved over theirs, which stays in its history), or carry on in a copy of your own.'),
     h('div', { class: 'rt-actions' },
       h('button', { class: 'rt-btn', type: 'button', id: 'flLook', onclick: done }, 'Look'),
-      h('button', { class: 'rt-btn', type: 'button', id: 'flCopy', onclick: async () => { done(); await keepAsCopy(link); } }, 'Work on a copy'),
+      h('button', { class: 'rt-btn', type: 'button', id: 'flCopy', onclick: async () => { done(); await copier.keep(link); } }, 'Work on a copy'),
       h('button', { class: 'rt-btn primary', type: 'button', id: 'flTake', onclick: () => { done(); saver.takeOver(); } }, 'Take over')));
   dlg.showModal();
 }
-/* the coating as it is here, as a new cloud coating beside the one it came from */
-async function keepAsCopy(link) {
-  try {
-    const nm = film.name + ' (my copy)';
-    const b = await api('/v1/workspaces/' + link.ws + '/benches', Object.assign({ method: 'POST' }, filmJson({ name: nm, folder_id: link.folder || null, content: filmText(Object.assign({}, film, { name: nm })) })));
-    film.name = b.name || nm; render();
-    setFilmLink({ id: b.id, ws: b.workspace_id || link.ws, folder: link.folder || null, version: b.version || 1, name: b.name || nm, dirty: false });
-    filmThumb(filmLink, true);
-    toast('Carrying on in “' + film.name + '”');
-  } catch (err) { toast(err.status === 402 ? 'Coatings in the cloud need JEKrayPro.' : 'Could not make a copy: ' + err.message, true); }
-}
+/* the workspaces a coating can be saved to */
+const newPlaces = () => (account.workspaces || []).filter(w => w.kind !== 'institution' && w.active && ['owner', 'admin', 'editor'].includes(w.role || 'owner')), placeName = w => (w.kind === 'personal' ? 'My benches' : w.name);
+/* the coating as it is here, as a new cloud coating (io/cloud-copy.js) */
+const copier = cloudCopier({
+  api, saver, link: () => filmLink, relink: link => setFilmLink(link), places: newPlaces, placeName, toast,
+  name: () => film.name, setName: name => { film.name = name; render(); }, content: name => filmText(Object.assign({}, film, { name: name || film.name })),
+  copied: link => filmThumb(link, true),
+});
 /* where the coating is, in the bar: its place in the cloud, or this browser */
 export function cloudShown() {
   forShown();
@@ -148,7 +146,7 @@ function filmConflict(words, answers) {
   if (!dlg) { dlg = h('dialog', { class: 'rt-dialog', id: 'filmConflict', 'aria-labelledby': 'filmConflictTitle' }); document.body.append(dlg); }
   const done = () => dlg.close(), b = (label, fn, main) => h('button', { class: 'rt-btn' + (main ? ' primary' : ''), type: 'button', onclick: () => { done(); fn(); } }, label);
   dlg.replaceChildren(h('h2', { id: 'filmConflictTitle' }, 'Saved somewhere else'), h('p', null, words),
-    h('div', { class: 'rt-actions' }, b('Open the newer one', answers.theirs), b('Keep mine as a copy', () => keepAsCopy(link)), b('Save mine over it', answers.mine, true)));
+    h('div', { class: 'rt-actions' }, b('Open the newer one', answers.theirs), b('Keep mine as a copy', () => copier.keep(link)), b('Save mine over it', answers.mine, true)));
   dlg.oncancel = () => toast('Your changes stay in this browser, and are not saved to the cloud until you choose: Save to cloud asks again.', true);
   askOpen(dlg);
 }
@@ -157,7 +155,7 @@ export async function saveToCloud() {
   if (!designPro('save to the cloud')) return;
   if (filmLink) { await filmPush({ checkpoint: true }); return; }
   if (!account) return;
-  const places = (account.workspaces || []).filter(w => w.kind !== 'institution' && w.active && ['owner', 'admin', 'editor'].includes(w.role || 'owner'));
+  const places = newPlaces();
   if (!places.length) { designPro('save to the cloud'); return; }
   let dlg = document.getElementById('filmCloudNew');
   if (dlg) dlg.remove();

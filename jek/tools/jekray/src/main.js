@@ -184,6 +184,7 @@ import './ui/readouts.js';
 import './ui/optimise.js';
 import './../../shared/ui/dom.js';
 import './../../shared/io/cloud-save.js';
+import './../../shared/io/cloud-copy.js';
 import './../../shared/io/earlier.js';
 import './../../shared/ui/exp-window.js';
 import './ui/panel.js';

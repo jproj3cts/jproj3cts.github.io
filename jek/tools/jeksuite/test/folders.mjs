@@ -54,7 +54,7 @@ async function capture(browser, build, theme, phone) {
   const press = selector => phone ? p.tap(selector) : p.click(selector);
   const rail = title => press('#homeRail button[title="' + title + '"]');
   const foldersReady = () => p.waitForFunction(() =>
-    document.querySelector('[data-folder=f2] .rt-hcount')?.textContent === '3 benches, 1 file' &&
+    document.querySelector('[data-folder=f2] .rt-hcount')?.textContent === '1 folder, 4 items' &&
     document.querySelector('[data-folder=f2] .jekcad') && document.querySelector('[data-tree=f1] .rt-hcount')?.textContent === '3');
   async function shot(step) {
     // Let hover styling and the account button finish transitioning before reading layout.
@@ -135,7 +135,7 @@ async function capture(browser, build, theme, phone) {
   await p.route(failure, r => r.fulfill({ status: 503, json: { error: { message: 'Offline' } },
     headers: { 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Credentials': 'true' } }), { times: 1 });
   await press('[data-folder=f2] .rt-hopen');
-  await p.getByText('Could not reach your benches: Offline').waitFor();
+  await p.getByText('The service did not answer, so this is the list as it last was. ').waitFor();
   await shot('error');
   simulateFailure = false;
   // Complete the outgoing page's usage batch before Chromium discards its response on reload.

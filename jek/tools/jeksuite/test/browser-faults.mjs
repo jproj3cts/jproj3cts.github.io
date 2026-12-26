@@ -227,4 +227,97 @@ async function finding(visit) {
     ok('SU-95: signed out, the search box is off and says why', s[0] && s[1] === 'Sign in to search your benches', s);
   }, { signedIn: false, wait: '#homeSignIn' });
 }
-const GROUPS = [saying, finding];
+/* ---------- layout, and the owner's decisions ---------- */
+async function layout(visit) {
+  const box = (p, sel) => p.evaluate(s => { const r = document.querySelector(s).getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height }; }, sel);
+  const apart = (x, y) => x.r <= y.l || y.r <= x.l || x.b <= y.t || y.b <= x.t;
+  await visit('Ticks and menus', async (p, ok, t) => {
+    const a = await box(p, '.rt-hcard[data-bench=b2]'); await p.click('.rt-hcard[data-bench=b1] .rt-hpick'); const c = await box(p, '.rt-hcard[data-bench=b2]');
+    ok('SU-10: a tick moves nothing in the list', a.t === c.t && a.l === c.l && await p.isVisible('#homePicked'), [a, c]);
+    await p.keyboard.press('Escape');
+    await p.click('.rt-hcard[data-bench=b1] .rt-hmore'); const tall = apart(await box(p, '.rt-hmenu'), await box(p, '.rt-hcard[data-bench=b1]')); await p.keyboard.press('Escape');
+    await p.setViewportSize({ width: 1300, height: 520 }); await p.click('.rt-hcard[data-bench=b1] .rt-hmore');
+    const low = apart(await box(p, '.rt-hmenu'), await box(p, '.rt-hcard[data-bench=b1]')); await p.keyboard.press('Escape'); await p.setViewportSize({ width: 1300, height: 860 });
+    ok('SU-126: a card’s menu is clear of the card, near the foot of the page too', tall && low, [tall, low]);
+    await t.menu('.rt-hcard[data-bench=b1]', 'Move to…'); await p.waitForSelector('.rt-hmenu [data-to]');
+    const places = await p.evaluate(() => [...document.querySelectorAll('.rt-hmenu [data-to]')].map(x => x.textContent));
+    await p.keyboard.press('Escape');
+    ok('SU-127: Move to… shows the places at once', places.join() === 'Absorption,Absorption › Old runs,Levisense,Levitation lab (workspace)', places);
+    const f2 = await p.evaluate(() => ({ count: document.querySelector('[data-folder=f2] .rt-hcount').textContent, rail: document.querySelector('[data-tree=f2] .rt-hcount').title, dots: document.querySelector('[data-folder=f2] .rt-hdots').title }));
+    ok('SU-52, 84, 112: a folder’s card says its folders, and items for a mix; the rail’s number says it counts the folders inside; the dots name the apps', f2.count === '1 folder, 4 items' && f2.rail === '4, with the folders inside it' && f2.dots === '1 JEKray bench, 1 coating, 1 JEKcad part studio, 1 file', f2);
+    await p.evaluate(() => { window.__drag = []; const f = DataTransfer.prototype.setDragImage; DataTransfer.prototype.setDragImage = function (el, x, y) { window.__drag.push([el.textContent, el.getBoundingClientRect().height]); return f.call(this, el, x, y); }; });
+    await p.click('.rt-hcard[data-bench=b1] .rt-hpick'); await p.click('.rt-hcard[data-bench=b2] .rt-hpick'); await p.dragAndDrop('.rt-hcard[data-bench=b1]', '#homeCrumbs');
+    const drag = await p.evaluate(() => window.__drag[0]);
+    ok('SU-50, 85: what is dragged is a small label, with how many there are', drag && drag[0] === '2 benches' && drag[1] < 60, drag);
+  });
+  await visit('New, in a folder', async (p, ok, t) => {
+    await t.rail('Levisense'); await p.click('#homeNew'); await p.click('.rt-hmenu button:has-text("JEKray bench")');
+    const note = await p.textContent('#spaceNewDialog .rt-subsmall'); await p.fill('#spaceNewName', 'Ring'); await p.keyboard.press('Enter'); await p.waitForTimeout(400);
+    ok('SU-33: Return in the New window makes it, and the window names the folder', t.sent(/^POST .*w_me\/benches$/).length === 1 && !(await p.$('#spaceNewDialog[open]')) && /in the folder “Levisense”/.test(note), note);
+  }, {});
+  await visit('History', async (p, ok, t, calls) => {
+    calls.kept = { b1: [6], b2: [3] };
+    t.me().find(x => x.id === 'b1').content = JSON.stringify({ elements: [{ id: 'S', name: 'Screen', x: 75 }] });
+    await t.menu('.rt-hcard[data-bench=b1]', 'History'); await p.waitForSelector('.rt-hevs');
+    const rows = await p.evaluate(() => [...document.querySelectorAll('.rt-hev .what')].map(x => x.textContent));
+    await p.click('.rt-hev >> nth=0 >> text=Compare…'); await p.click('text=Compare with v7'); await p.waitForSelector('#diffBody .rt-difflist');
+    const diff = await p.textContent('#diffBody .fields'); await p.click('#diffClose');
+    ok('SU-36: the bench as it is now is in its history when it is not kept as a version, and can be compared', rows.length === 2 && /^Version 7 as it is now, not kept/.test(rows[0]) && /x: 60 to 75/.test(diff), [rows, diff]);
+    calls.kept.b1 = [6, 7]; await p.click('.rt-hev >> text=Restore'); await t.said(/Restored version 6 Undo/); await t.undo(); await t.said(/Put back as it was/);
+    ok('SU-37: a restore has an Undo, which puts back the version there was', t.sent(/restore$/).map(c => c.split('/')[5]).join() === '6,7', t.sent(/restore$/));
+    await t.rail('My benches'); await t.menu('.rt-hcard[data-bench=b2]', 'History'); await p.waitForSelector('.rt-hevs');
+    ok('SU-36: with one state only, Compare is not offered', !(await p.$('.rt-hev >> text=Compare…')), 'offered');
+  });
+  await visit('An app’s page', async (p, ok, t) => {
+    await t.rail('JEKray');
+    const opened = () => p.evaluate(() => window.__opened.length), at = () => p.evaluate(() => document.querySelector('#appPreview h3').lastChild.textContent);
+    const s = await p.evaluate(() => ({ starts: [...document.querySelectorAll('.rt-happhead button')].map(x => x.textContent), nu: document.getElementById('homeNew').offsetParent !== null }));
+    const first = await at(); await p.hover('.rt-hcard[data-bench=zz] .rt-hopen'); await p.waitForTimeout(150); const over = await at();
+    await p.click('.rt-hcard[data-bench=zz] .rt-hopen'); const clicked = [await at(), await opened()];
+    await p.dblclick('.rt-hcard[data-bench=zz] .rt-hname'); const twice = await opened();
+    ok('SU-109: an app’s page has two starting buttons, and no New ▾', s.starts.join() === 'Open JEKray,New bench' && !s.nu, s);
+    ok('SU-110: the bench beside the list changes at a click, not as the pointer passes; a double-click opens it', first === 'Spectrophotometer' && over === first && clicked.join() === 'Zinc cell,0' && twice === 1, [first, over, clicked, twice]);
+    await t.rail('My benches'); ok('SU-109: New ▾ is back with the benches', await p.isVisible('#homeNew'), 'hidden');
+    await p.click('.rt-hcard[data-bench=zz] .rt-hopen'); ok('SU-110: with the benches a click still opens one', await opened() === 2, await opened());
+  }, { data: D => D.benches[WS].push({ id: 'zz', name: 'Zinc cell', tool: 'jekray', folder_id: null, workspace_id: WS, updated_at: 1e12, size_bytes: 900, version: 1 }) });
+  await visit('An empty app’s page', async (p, ok, t) => {
+    await t.rail('JEKion'); const words = await p.textContent('#homeList');
+    ok('SU-40: no “benchs” on an empty page', /No JEKion benches here yet/.test(words) && !/benchs/.test(words), words);
+  }, { data: D => { D.benches[WS] = D.benches[WS].filter(b => b.tool !== 'jekion'); } });
+  await visit('Signed out, at 1366', async (p, ok) => {
+    await p.setViewportSize({ width: 1366, height: 768 });
+    ok('SU-3: Sign in is not cut off', await p.evaluate(() => { const b = document.getElementById('btnAcct'); return b.scrollWidth <= b.clientWidth && b.offsetWidth > 50; }), 'cut off');
+  }, { signedIn: false, wait: '#homeSignIn' });
+  for (const theme of ['dark', 'light']) await visit('Reading and pressing, ' + theme, async (p, ok, t) => {
+    await p.evaluate(v => { localStorage.setItem('jekray-theme', v); document.documentElement.dataset.rtTheme = v; }, theme); await p.waitForTimeout(400);
+    await p.evaluate(() => { document.getElementById('btnGetPro').hidden = false; }); await p.click('.rt-hcard[data-bench=b1] .rt-hpick'); await t.rail('Absorption'); await p.click('.rt-hcard[data-bench=b5] .rt-hpick');
+    // the contrast of an element's words with what is behind them (each colour painted to read it)
+    const read = sel => p.evaluate(sel => {
+      const x = document.createElement('canvas').getContext('2d', { willReadFrequently: true }), el = document.querySelector(sel), stack = [];
+      for (let n = el; n; n = n.parentElement) stack.unshift(getComputedStyle(n).backgroundColor);
+      const px = cs => { x.clearRect(0, 0, 1, 1); for (const c of cs) { x.fillStyle = c; x.fillRect(0, 0, 1, 1); } return [...x.getImageData(0, 0, 1, 1).data].slice(0, 3); };
+      const lum = c => { const [r, g, b] = c.map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+      const a = lum(px(stack)), b = lum(px([...stack, getComputedStyle(el).color]));
+      return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+    }, sel);
+    const got = { pro: await read('#btnGetPro'), coating: await read('.rt-hcard .rt-htool.jekfilm'), bar: await read('#homePicked .danger') };
+    await p.keyboard.press('Escape'); await p.click('.rt-hcard[data-bench=b5] .rt-hmore'); got.del = await read('.rt-hmenu .danger'); await p.keyboard.press('Escape');
+    await p.click('#btnAcct'); got.initials = await read('.rt-hmenu .rt-avatar'); await p.keyboard.press('Escape');
+    const small = await p.evaluate(() => ({ tag: parseFloat(getComputedStyle(document.querySelector('.rt-hcard .rt-htool')).fontSize), chip: parseFloat(getComputedStyle(document.querySelector('.rt-hchip small')).fontSize), tick: document.querySelector('.rt-hcard .rt-hpick').offsetWidth }));
+    await t.rail('My links'); got.help = await read('.rt-helpbtn'); const i = await box(p, '.rt-helpbtn');
+    ok('SU-41, 99: Get Pro, the Coating tag, Delete, the initials and ⓘ have a contrast of 4.5, ' + theme, Object.values(got).every(v => v >= 4.5), got);
+    ok('SU-100, 101: tags and numbers 11 px, ticks and ⓘ 24 px, ' + theme, small.tag >= 11 && small.chip >= 11 && small.tick >= 24 && i.w >= 24 && i.h >= 24, [small, i]);
+  });
+  await visit('A short window', async (p, ok) => {
+    await p.setViewportSize({ width: 1366, height: 500 });
+    const hs = await p.evaluate(() => [...document.querySelectorAll('#homeRail button')].map(b => b.offsetHeight));
+    ok('SU-82: the rail’s rows are not squeezed when there are many', Math.min(...hs) >= 24, hs);
+  }, { data: D => { for (let i = 0; i < 20; i++) D.folders[WS].push({ id: 'x' + i, name: 'Folder ' + i, parent_id: null }); } });
+  await visit('A viewer', async (p, ok) => {
+    await p.route('**/v1/teams/**', r => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': base0(p), 'Access-Control-Allow-Credentials': 'true' }, body: JSON.stringify({ id: 'w_lab', name: 'Levitation lab', role: 'viewer', active: true, plan: null, seats: { paid: 3, min: 3, billed: 3 }, members: [], invites: [], activity: [] }) }));
+    await p.click('#btnAcct'); await p.click('.rt-hmenu button:has-text("Levitation lab…")'); await p.waitForFunction(() => /You are/.test(document.getElementById('teamBody').textContent));
+    ok('SU-90: “You are a viewer”', /You are a viewer of this team/.test(await p.textContent('#teamBody')), await p.textContent('#teamBody'));
+  });
+}
+const base0 = p => new URL(p.url()).origin;
+const GROUPS = [saying, finding, layout];

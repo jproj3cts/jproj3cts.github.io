@@ -127,6 +127,12 @@ export function openMenu(btn, items, cls, at) {
   el.style.left = x + 'px'; el.style.top = y + 'px';
   btn.setAttribute('aria-expanded', 'true');
   popMenu = { el, btn };
+  // the arrows go up and down it
+  el.addEventListener('keydown', e => {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    const all = [...el.querySelectorAll('button, a')], i = all.indexOf(document.activeElement);
+    if (all.length) { e.preventDefault(); all[(i + (e.key === 'ArrowDown' ? 1 : all.length - 1)) % all.length].focus(); }
+  });
   const first = el.querySelector('button, select, a'); if (first) first.focus();
 }
 

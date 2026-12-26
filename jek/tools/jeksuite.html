@@ -1030,8 +1030,6 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
   .rt-hcard .rt-hinfo small.rt-hfork { display: flex; align-items: center; gap: 0.25rem; }
   /* the other tool's bench: a chip before its name (both tools' benches share the workspaces) */
   .rt-hcard .rt-hinfo .rt-htool { display: inline-block; margin-right: 0.4rem; padding: 0.05rem 0.4rem; border-radius: 2px; background: var(--jek-cyan); color: #fff; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; vertical-align: 0.1em; }
-  .rt-hcard .rt-hinfo .rt-htool.ion, .rt-hcard .rt-hinfo .rt-htool.jekion { background: var(--jek-orange); }
-  .rt-hcard .rt-hinfo .rt-htool.jekfilm { background: var(--jek-amber); color: #1a1a1a; }
   .rt-hcard .rt-hinfo small.rt-hfork .ic { width: 12px; height: 12px; }
   .rt-hcard .rt-hmore { position: absolute; right: 0.35rem; bottom: 0.45rem; width: 1.9rem; height: 1.9rem; padding: 0; border: 1px solid transparent; border-radius: 2px; background: none; color: var(--jek-ink-soft); font-size: 1.1rem; line-height: 1; cursor: pointer; }
   .rt-hcard .rt-hmore:hover, .rt-hcard .rt-hmore[aria-expanded="true"] { background: var(--jek-well); border-color: var(--jek-line); color: var(--jek-ink); }
@@ -1056,7 +1054,7 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
   .rt-hmenu { position: fixed; z-index: 75; min-width: 12rem; padding: 4px; display: flex; flex-direction: column; background: var(--jek-panel); border: 1px solid var(--jek-line-2, var(--jek-line)); border-radius: 2px; box-shadow: 0 10px 30px rgba(0,0,0,0.22); }
   .rt-hmenu button { display: flex; align-items: center; gap: 0.5rem; padding: 0.42rem 0.65rem; font: inherit; font-size: 0.875rem; text-align: left; color: inherit; background: none; border: 0; border-radius: 2px; cursor: pointer; }
   .rt-hmenu button:hover, .rt-hmenu button:focus-visible { background: var(--jek-well); outline: none; }
-  .rt-hmenu button.danger { color: var(--jek-red); }
+  .rt-hmenu button.danger { color: var(--rt-danger-ink); }
   .rt-hmenu .sep { height: 1px; margin: 4px 2px; background: var(--jek-line); }
   .rt-hmenu select { margin: 0.2rem 0.4rem 0.4rem; padding: 0.3rem; font: inherit; font-size: 0.85rem; }
   /* a bench's history */
@@ -1181,13 +1179,14 @@ html, body { margin: 0; background: var(--jek-well); }
 .rt-hprev .rt-actions .rt-btn { display: inline-flex; align-items: center; gap: 0.3rem; }
 .rt-hprev .rt-hprevmore { margin-left: auto; }
 /* each app's colour, here in the suite only: JEKray yellow, JEKrf orange, JEKion light blue, JEKcad red; each one's
-   designers (listed under it) shades of its colour. --app is the colour itself (a tag's fill, an
+   designers (listed under it) shades of its colour, but for the Coating designer's violet: beside JEKray's yellow in a
+   folder's dots a shade of it could not be told apart. --app is the colour itself (a tag's fill, an
    edge), --app-on what is written on it, --app-ink the colour as a line on the page (an icon, a pressed chip's edge),
    darker where amber or blue on white would be faint. */
 .space-home .jekray { --app: var(--jek-amber); --app-on: #1a1a1a; --app-ink: #c27a12; }
 .space-home .jekoptic { --app: #f6cf6e; --app-on: #1a1a1a; --app-ink: #a8740f; }
 .space-home .jekrfd { --app: #e3a33a; --app-on: #1a1a1a; --app-ink: #9a5f0a; }
-.space-home .jekfilm { --app: #c98a1c; --app-on: #fff; --app-ink: #7d5208; }
+.space-home .jekfilm { --app: #7a5cc4; --app-on: #fff; --app-ink: #6a4cb4; }
 .space-home .jekbox { --app: #8c5f10; --app-on: #fff; --app-ink: #6b470a; }
 .space-home .jekrf { --app: var(--jek-orange); --app-on: #1a1a1a; --app-ink: #c4541f; }
 .space-home .jekrfd { --app: #f7a37a; --app-on: #1a1a1a; --app-ink: #b04a18; }
@@ -1198,7 +1197,7 @@ html, body { margin: 0; background: var(--jek-well); }
 :root[data-rt-theme="dark"] .space-home .jekray { --app-ink: var(--jek-amber); }
 :root[data-rt-theme="dark"] .space-home .jekoptic { --app-ink: #f6cf6e; }
 :root[data-rt-theme="dark"] .space-home .jekrfd { --app-ink: #e8ad4c; }
-:root[data-rt-theme="dark"] .space-home .jekfilm { --app-ink: #d99a2b; }
+:root[data-rt-theme="dark"] .space-home .jekfilm { --app: #a78bea; --app-on: #1a1a1a; --app-ink: #a78bea; }
 :root[data-rt-theme="dark"] .space-home .jekbox { --app-ink: #c9963a; }
 :root[data-rt-theme="dark"] .space-home .jekrf { --app-ink: var(--jek-orange); }
 :root[data-rt-theme="dark"] .space-home .jekrfd { --app-ink: #f7a37a; }
@@ -1207,9 +1206,8 @@ html, body { margin: 0; background: var(--jek-well); }
 /* JEKray's designers under it, in the rail and New's menu; on a designer's page, JEKray above its name */
 .rt-hrail .rt-happbtn.rt-hsub { padding-left: 1.55rem; font-size: 0.92em; }
 .rt-hmenu button.rt-hsub { padding-left: 1.9rem; }
-.space-home .rt-htool, .space-home .rt-hcard .rt-hinfo .rt-htool { display: inline-block; margin-right: 0.4rem; padding: 0.05rem 0.4rem; border-radius: 2px; background: var(--app, var(--jek-cyan)); color: var(--app-on, #fff); font-size: 0.68rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; vertical-align: 0.1em; white-space: nowrap; }
+.space-home .rt-htool, .space-home .rt-hcard .rt-hinfo .rt-htool { display: inline-block; margin-right: 0.4rem; padding: 0.05rem 0.4rem; border-radius: 2px; background: var(--app, var(--jek-cyan)); color: var(--app-on, #fff); font-size: 0.72rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; vertical-align: 0.1em; white-space: nowrap; }
 .rt-hprev .rt-htool { margin-right: 0; }
-:root[data-rt-theme="dark"] .rt-htool.jekfilm { box-shadow: 0 0 0 1px var(--jek-line-2); }
 .rt-hlaunch .rt-hgrid.folders { grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); }
 .rt-hcard.sel { box-shadow: 0 0 0 2px var(--jek-cyan); }
 .rt-hcount { margin-left: auto; padding-left: 0.6rem; font-size: 0.75rem; font-weight: 400; color: var(--jek-ink-soft); white-space: nowrap; }
@@ -1228,7 +1226,7 @@ html, body { margin: 0; background: var(--jek-well); }
 /* the rail: each app's own mark in its colour; the workspace's folders as a tree under it */
 .rt-hrail .rt-happbtn .ic { color: var(--app-ink); }
 .rt-hrail .rt-htnode { display: flex; align-items: center; min-width: 0; }
-.rt-hrail .rt-htnode .rt-htwist { flex: none; width: 1.15rem; height: 1.6rem; padding: 0; display: grid; place-items: center; justify-content: center; font-size: 0.7rem; color: var(--jek-ink-soft); }
+.rt-hrail .rt-htnode .rt-htwist { flex: none; width: 1.5rem; height: 1.6rem; padding: 0; display: grid; place-items: center; justify-content: center; font-size: 0.7rem; color: var(--jek-ink-soft); }
 .rt-hrail .rt-htnode span.rt-htwist { visibility: hidden; }
 .rt-hrail .rt-htnode .rt-htgo { flex: 1; width: auto; min-width: 0; padding-left: 0.3rem; }
 .rt-hrail .rt-htgo span { overflow: hidden; text-overflow: ellipsis; }
@@ -1245,9 +1243,8 @@ html, body { margin: 0; background: var(--jek-well); }
 .rt-hchip { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.22rem 0.6rem; font: inherit; font-size: 0.8rem; color: inherit; background: var(--jek-panel); border: 1px solid var(--jek-line); border-radius: 999px; cursor: pointer; }
 .rt-hchip:hover { border-color: var(--jek-line-2); }
 .rt-hchip[aria-pressed=true] { border-color: var(--app-ink, var(--jek-ink)); box-shadow: inset 0 0 0 1px var(--app-ink, var(--jek-ink)); font-weight: 600; }
-.rt-hchip small { color: var(--jek-ink-soft); font-weight: 400; }
+.rt-hchip small { color: var(--jek-ink-soft); font-size: 0.72rem; font-weight: 400; }
 .rt-hchip i, .rt-hdots i { display: inline-block; width: 0.55rem; height: 0.55rem; border-radius: 50%; background: var(--app); }
-:root[data-rt-theme="dark"] .rt-hchip i.jekfilm, :root[data-rt-theme="dark"] .rt-hdots i.jekfilm { box-shadow: 0 0 0 1px var(--jek-ink-soft); }
 
 /* a folder's card: what it holds */
 .rt-hcard.folder > .rt-hopen .rt-hdots { display: inline-flex; gap: 0.2rem; margin-left: auto; padding-left: 0.5rem; }
@@ -1273,15 +1270,16 @@ html, body { margin: 0; background: var(--jek-well); }
 .rt-hcard .rt-hinfo small.rt-hwhere .rt-link, .rt-hc.where .rt-link { font-size: inherit; }
 
 /* picking: a tick on each bench (shown under the pointer, and on all once one is picked), and what to do with them */
-.rt-hcard .rt-hpick { position: absolute; z-index: 1; top: 0.45rem; left: 0.45rem; width: 1.05rem; height: 1.05rem; margin: 0; opacity: 0; cursor: pointer; accent-color: var(--jek-cyan); }
+.rt-hcard .rt-hpick { position: absolute; z-index: 1; top: 0.3rem; left: 0.3rem; opacity: 0; }
 .rt-hcard:hover .rt-hpick, .rt-hcard .rt-hpick:focus-visible, .rt-hlist.picking .rt-hpick, .rt-hcard.picked .rt-hpick { opacity: 1; }
 .rt-hcard.picked, .rt-hlist.tbl .rt-hcard.picked { border-color: var(--jek-cyan); box-shadow: 0 0 0 1px var(--jek-cyan); background: color-mix(in srgb, var(--jek-cyan) 9%, var(--jek-panel)); }
-.rt-hpickbar { position: sticky; top: -0.9rem; z-index: 3; display: flex; align-items: center; flex-wrap: wrap; gap: 0.45rem; margin: 0 0 0.9rem; padding: 0.45rem 0.7rem; background: var(--jek-panel); border: 1px solid var(--jek-cyan); border-radius: 3px; font-size: 0.875rem; }
+.rt-hpickbar { position: fixed; bottom: 1rem; left: calc(15rem + 1.2rem); right: 1.2rem; z-index: 3; width: fit-content; margin-inline: auto; box-shadow: 0 6px 20px rgba(0,0,0,0.3); display: flex; align-items: center; flex-wrap: wrap; gap: 0.45rem; margin-bottom: 0; padding: 0.45rem 0.7rem; background: var(--jek-panel); border: 1px solid var(--jek-cyan); border-radius: 3px; font-size: 0.875rem; }
 .rt-hpickbar[hidden] { display: none; }
 .rt-hpickbar b { margin-right: 0.4rem; }
 .rt-hpickbar .rt-btn { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.25rem 0.6rem; }
-.rt-hpickbar .rt-btn.danger { color: var(--jek-red); }
-.rt-hpickbar .rt-link { margin-left: auto; }
+.rt-hpickbar .rt-btn.danger { color: var(--rt-danger-ink); }
+.rt-hpickbar .rt-link { margin-left: 0.4rem; }
+.rt-hmain { padding-bottom: 4.5rem; }
 
 /* the list: a table, a column each for the name, the app, the folder (where benches of several folders are shown),
    when it changed and its size; a heading sorts by its column */
@@ -1294,7 +1292,7 @@ html, body { margin: 0; background: var(--jek-well); }
 .rt-htable .rt-hcard { flex-direction: unset; border: 0; border-radius: 0; background: none; overflow: visible; }
 .rt-htable .rt-hcard + .rt-hcard, .rt-htable .rt-hth + .rt-hcard { border-top: 1px solid var(--jek-line); }
 .rt-htable .rt-hcard:hover, .rt-htable .rt-hcard:focus-within { box-shadow: none; background: var(--jek-well); }
-.rt-htable .rt-hcard .rt-hpick, .rt-htable .rt-hpickall { position: static; opacity: 1; width: 1rem; height: 1rem; margin: 0; accent-color: var(--jek-cyan); cursor: pointer; }
+.rt-htable .rt-hcard .rt-hpick, .rt-htable .rt-hpickall { position: static; opacity: 1; }
 .rt-htable .rt-hcard .thumb { width: 3.3rem; margin: 0.3rem 0; border-radius: 2px; }
 .rt-htable .rt-happpic .ic { width: 1.25rem; height: 1.25rem; stroke-width: 1.2; }
 .rt-htable .rt-hcard .rt-hinfo { padding: 0; }
@@ -1315,7 +1313,7 @@ html, body { margin: 0; background: var(--jek-well); }
 
 /* a folder picked with the rest: its tick before its mark */
 .rt-hgrid.folders .rt-hcard.folder > .rt-hopen { padding-left: 2.1rem; }
-.rt-hgrid.folders .rt-hcard.folder .rt-hpick { top: 50%; left: 0.6rem; transform: translateY(-50%); }
+.rt-hgrid.folders .rt-hcard.folder .rt-hpick { top: 50%; left: 0.4rem; transform: translateY(-50%); }
 /* the bin: its Restore on each card and row */
 .rt-hlist p.rt-hbinnote { margin: 0 0 0.9rem; }
 .rt-hcard > .rt-hrestore { align-self: flex-start; display: inline-flex; align-items: center; gap: 0.3rem; margin: 0 0 0.6rem 0.7rem; padding: 0.25rem 0.6rem; font-size: 0.8rem; }
@@ -1338,7 +1336,8 @@ html, body { margin: 0; background: var(--jek-well); }
   display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem; padding-left: 0.8rem; padding-right: 0.8rem; font-size: 0.875rem; }
 .space-home #homeTools select { padding: 0 0.6rem; font-size: 0.875rem; width: 9.5rem; }
 .space-home #homeTheme, .space-home #homeTools .rt-btn.rt-icon, .space-home #homeTools .rt-btn:not([id]), .space-home .rt-hprevmore { width: var(--ctl); padding: 0; }
-.space-home .rt-hhead #btnAcct { width: var(--ctl); height: var(--ctl); padding: 0; overflow: hidden; }
+.space-home .rt-hhead #btnAcct { height: var(--ctl); white-space: nowrap; }
+.space-home .rt-hhead #btnAcct.in { width: var(--ctl); padding: 0; overflow: hidden; }
 .space-home .rt-hhead #btnAcct .rt-avatar { width: 100%; height: 100%; }
 .space-home .rt-hhead #btnAcct img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
 .space-home .rt-hhead, .space-home #homeTools { align-items: center; }
@@ -1363,6 +1362,29 @@ html, body { margin: 0; background: var(--jek-well); }
 .rt-hcard .rt-hinfo .rt-hname { cursor: pointer; }
 .space-home #homeSearch:disabled { opacity: 0.6; cursor: not-allowed; }
 .rt-hrail .rt-hrename { flex: 1; width: auto; font-size: inherit; }
+/* the ticks: 24 px to press, the box itself smaller */
+.space-home .rt-hpick, .space-home .rt-hpickall { appearance: none; -webkit-appearance: none; flex: none; display: grid; place-content: center; width: 24px; height: 24px; margin: 0; padding: 0; border: 0; background: none; cursor: pointer; }
+.space-home .rt-hpick::before, .space-home .rt-hpickall::before { content: ''; box-sizing: border-box; width: 16px; height: 16px; border: 1.5px solid var(--jek-ink-soft); border-radius: 2px; background: var(--jek-panel) center / 12px no-repeat; }
+.space-home .rt-hpick:checked::before, .space-home .rt-hpickall:checked::before { border-color: #007d99; background-color: #007d99; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2 6.5L5 9.5L10 3' fill='none' stroke='%23fff' stroke-width='2'/%3E%3C/svg%3E"); }
+.space-home .rt-hpickall:indeterminate::before { border-color: #007d99; background-color: #007d99; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6H9.5' stroke='%23fff' stroke-width='2'/%3E%3C/svg%3E"); }
+.space-home .rt-helpbtn { min-width: 24px; min-height: 24px; color: var(--rt-help-ink); }
+.space-home .rt-helpbtn:hover, .space-home .rt-helpbtn[aria-expanded="true"] { color: var(--jek-ink); }
+/* reds, blues and the orange's words, dark or light enough to read (4.5 to 1) */
+:root { --rt-danger-ink: #b8243d; --rt-help-ink: #006075; }
+:root[data-rt-theme="dark"] { --rt-danger-ink: #f27a8d; --rt-help-ink: var(--jek-sky); }
+.space-home .rt-btn.rt-getpro { color: #1a1a1a; }
+.space-home .rt-toast.bad { color: var(--rt-danger-ink); }
+/* the account menu's circle: the initials in its middle, in the ink that goes on it */
+.rt-hmenu.rt-acctmenu .rt-accthead .rt-avatar { display: inline-grid; place-items: center; color: var(--rt-on-strong); }
+.rt-hrail > * { flex: none; }
+/* a list of places to choose from */
+.rt-hmenu.rt-hchoose { max-width: min(26rem, calc(100vw - 16px)); max-height: 50vh; overflow-y: auto; }
+.rt-hchoose button { flex: none; }
+.rt-hchoose button span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* what goes with the pointer in a drag: clear of the place under it */
+.rt-hdrag { position: fixed; left: -100vw; top: 0; padding: 14px 0 0 16px; }
+.rt-hdrag span { display: block; max-width: 14rem; padding: 0.25rem 0.6rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.8rem; font-weight: 600; color: #fff; background: #006075; border-radius: 2px; }
+@media (max-width: 760px) { .rt-hpickbar { left: 16px; right: 16px; } }
 </style>
 </head>
 <body class="space-app">
@@ -2167,6 +2189,12 @@ function openMenu(btn, items, cls, at) {
   el.style.left = x + 'px'; el.style.top = y + 'px';
   btn.setAttribute('aria-expanded', 'true');
   popMenu = { el, btn };
+  // the arrows go up and down it
+  el.addEventListener('keydown', e => {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    const all = [...el.querySelectorAll('button, a')], i = all.indexOf(document.activeElement);
+    if (all.length) { e.preventDefault(); all[(i + (e.key === 'ArrowDown' ? 1 : all.length - 1)) % all.length].focus(); }
+  });
   const first = el.querySelector('button, select, a'); if (first) first.focus();
 }
 
@@ -3300,6 +3328,10 @@ const whenAgo = t => {
 const homeIcon = name => iconNode(name);
 const closeHomeMenu = () => closeMenu();
 const openHomeMenu = (btn, items) => openMenu(btn, items);
+/* a place chosen from a list in a pop-up: every one shown at once ([what it stands for, its name, its icon]) */
+function choosePlace(btn, note, options, done) {
+  openMenu(btn, [h('div', { class: 'rt-menunote' }, note), ...options.map(([v, t, icon]) => h('button', { type: 'button', role: 'menuitem', 'data-to': v, title: t, onclick: () => { closeMenu(); done(v); } }, iconNode(icon || 'folder'), h('span', null, t)))], 'rt-hchoose');
+}
 const jsonBody = body => ({ headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 const shortUrl = id => location.origin + '/s/' + id;
 let homeSeq = 0, homeRO = null;
@@ -3488,11 +3520,8 @@ const placeName = w => w.kind === 'personal' ? 'My benches' : w.name;
 // a copy of a bench, as it is now, into another workspace: a fork there, so it remembers where it came from
 function homeCopy(b, btn) {
   const places = copyPlaces(b.workspace_id);
-  const sel = h('select', { 'aria-label': 'Copy to workspace' }, h('option', { value: '' }, 'Choose…'), ...places.map(w => h('option', { value: w.id }, placeName(w))));
-  sel.addEventListener('change', () => {
-    const w = places.find(x => x.id === sel.value);
-    if (!w) return;
-    closeHomeMenu();
+  choosePlace(btn, 'Copy “' + b.name + '” to', places.map(w => [w.id, placeName(w), 'users']), v => {
+    const w = places.find(x => x.id === v);
     askName('Copy “' + b.name + '” to ' + placeName(w), 'Name of the copy', b.name, 'Copy').then(name => {
       if (name === null) return;
       homeSay(async () => {
@@ -3502,7 +3531,6 @@ function homeCopy(b, btn) {
       }, f => 'Copied to ' + placeName(w) + ' as “' + f.name + '”')();
     });
   });
-  openHomeMenu(btn, [h('div', { class: 'rt-menunote' }, 'Copy “' + b.name + '” to'), sel]);
 }
 // a fork: of the bench as it is now, or of one of its versions; named first
 function homeFork(b, version, after) {
@@ -3529,14 +3557,16 @@ function cannotCompare(b, what) {
   document.getElementById('diffBody').replaceChildren(noCompare(what));
   document.getElementById('diffDialog').showModal();
 }
-async function homeCompare(b, va, vb) {
+/* (now: the version the bench is at, when that is not kept in its history: its content is the bench's own) */
+async function homeCompare(b, va, vb, now) {
   const dlg = document.getElementById('diffDialog'), body = document.getElementById('diffBody');
   const [lo, hi] = va < vb ? [va, vb] : [vb, va];
   document.getElementById('diffTitle').textContent = '“' + b.name + '”: version ' + lo + ' to ' + hi;
   body.replaceChildren(h('p', null, 'Comparing…'));
   if (!dlg.open) dlg.showModal();
+  const at = async v => (v === now ? JSON.parse((await api('/v1/benches/' + b.id)).content) : versionContent(b.id, v));
   try {
-    const [A, B] = await Promise.all([versionContent(b.id, lo), versionContent(b.id, hi)]), what = notCompared(A.format) || notCompared(B.format);
+    const [A, B] = await Promise.all([at(lo), at(hi)]), what = notCompared(A.format) || notCompared(B.format);
     if (what) { body.replaceChildren(noCompare(what)); return; }
     body.replaceChildren(...diffNodes(diffProject(A, B), 'version ' + lo, 'version ' + hi));
   } catch (err) { body.replaceChildren(h('p', { class: 'rt-error' }, err.message)); }
@@ -3759,12 +3789,7 @@ async function fillHome({ quiet } = {}) {
     sayJobs(r, bs.length, 'Restored ' + sayItems(bs, []) + (to.size > 3 ? ' to the ' + to.size + ' places they were in' : (to.size > 1 ? ': ' : ' ') + places.join(', ')), 'restored');
     fillHome();
   };
-  // a place chosen from a list in a pop-up (where to move or copy to)
-  const choose = (x, note, options, done) => {
-    const sel = h('select', { 'aria-label': note }, h('option', { value: '?' }, 'Choose…'), ...options.map(([v, t]) => h('option', { value: v }, t)));
-    sel.addEventListener('change', () => { if (sel.value === '?') return; closeHomeMenu(); done(sel.value); });
-    openHomeMenu(x, [h('div', { class: 'rt-menunote' }, note), sel]);
-  };
+  const choose = choosePlace;
   const placesFor = fs => [['', top], ...folders.filter(x => fs.every(f => f.id !== x.id && folderFits(folders, f.id, x.id))).map(x => [x.id, pathText(x.id)]).sort((a, b) => nameOrder(a[1], b[1]))];
   // to another workspace: benches only, to one the person can save to; out of a team, its owner and admins alone
   const myRole = data.role || (wsInfo && wsInfo.role) || 'owner';
@@ -3774,7 +3799,7 @@ async function fillHome({ quiet } = {}) {
     const send = (b, body) => () => api('/v1/benches/' + b.id, Object.assign({ method: 'PATCH' }, jsonBody(body))), back = w.kind === 'personal' || ['owner', 'admin'].includes(w.role || 'owner');
     return doJobs(bs.map(b => ({ name: b.name, id: b.id, run: send(b, { workspace_id: w.id }), back: back ? send(b, { workspace_id: ws, folder_id: b.folder_id || null }) : null })), 'Moving', 'Moved ' + sayItems(bs, []) + ' to ' + placeName(w), 'moved');
   };
-  const wsChoices = fs => (fs.length ? [] : moveOut.map(w => ['ws:' + w.id, placeName(w) + ' (workspace)']));
+  const wsChoices = fs => (fs.length ? [] : moveOut.map(w => ['ws:' + w.id, placeName(w) + ' (workspace)', 'users']));
   const moveChosen = (bs, fs) => v => { const w = v.startsWith('ws:') ? moveOut.find(x => 'ws:' + x.id === v) : null; if (w) moveToWs(bs, w); else moveItems({ benches: bs, folders: fs }, v || null); };
   const takes = target => { if (!dragItems || !can) return false; if (target.ws) return moveOut.includes(target.ws) && dragItems.benches.length > 0 && !dragItems.folders.length; if (target.bin) return dragItems.benches.length > 0 && !dragItems.folders.length; const g = goesInto(dragItems, target.folder); return g.benches.length + g.folders.length > 0; };
   const dropOn = (el, target) => {
@@ -3783,8 +3808,15 @@ async function fillHome({ quiet } = {}) {
     el.addEventListener('drop', e => { el.classList.remove('drop'); if (!takes(target)) return; e.preventDefault(); const items = dragItems; dragItems = null; if (target.ws) moveToWs(items.benches, target.ws); else if (target.bin) binItems(items.benches); else moveItems(items, target.folder); });
     return el;
   };
+  // what goes with the pointer: a small label beside it, so that the place under it shows, with how many are dragged
+  const dragPicture = (e, items) => {
+    const n = items.benches.length + items.folders.length, tag = h('div', { class: 'rt-hdrag' }, h('span', null, n === 1 ? (items.benches[0] || items.folders[0]).name : sayItems(items.benches, items.folders)));
+    document.getElementById('home').append(tag);
+    e.dataTransfer.setDragImage(tag, 0, 0);
+    setTimeout(() => tag.remove());
+  };
   const dragFrom = (el, items) => {
-    el.addEventListener('dragstart', e => { dragItems = items(); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', sayItems(dragItems.benches, dragItems.folders)); el.classList.add('dragging'); document.getElementById('home').classList.add('dragging'); });
+    el.addEventListener('dragstart', e => { dragItems = items(); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', sayItems(dragItems.benches, dragItems.folders)); dragPicture(e, dragItems); el.classList.add('dragging'); document.getElementById('home').classList.add('dragging'); });
     el.addEventListener('dragend', () => { dragItems = null; el.classList.remove('dragging'); document.getElementById('home').classList.remove('dragging'); for (const d of document.querySelectorAll('.drop')) d.classList.remove('drop'); });
     return el;
   };
@@ -3792,14 +3824,18 @@ async function fillHome({ quiet } = {}) {
   const decorate = () => {
     const all = allSeen && allSeen.ws === ws ? allSeen.benches : null;
     if (!all) return;
-    const every = folderCounts(folders, all), shown = appPage ? folderCounts(folders, all, appPage.id) : every, thing = appPage ? thingOf(appPage.id) : 'bench';
-    for (const n of rail.querySelectorAll('.rt-htnode[data-tree]')) { const c = n.querySelector('.rt-hcount'), k = every.get(n.dataset.tree); if (c) c.textContent = k ? String(k.n) : ''; }
+    const every = folderCounts(folders, all), shown = appPage ? folderCounts(folders, all, appPage.id) : every, thing = appPage ? thingOf(appPage.id) : '';
+    for (const n of rail.querySelectorAll('.rt-htnode[data-tree]')) { const c = n.querySelector('.rt-hcount'), k = every.get(n.dataset.tree); if (c) { c.textContent = k ? String(k.n) : ''; c.title = k ? k.n + ', with the folders inside it' : ''; } }
     for (const c of box.querySelectorAll('.rt-hcard.folder[data-folder]')) {
       const k = shown.get(c.dataset.folder) || { n: 0, apps: {} }, cnt = c.querySelector('.rt-hcount'), dots = c.querySelector('.rt-hdots');
-      // (its projects, and its files apart: '3 benches, 1 file')
-      const nf = appPage ? 0 : k.apps.file || 0;
-      if (cnt) cnt.textContent = [k.n - nf || !nf ? countOf(k.n - nf, thing) : null, nf ? countOf(nf, 'file') : null].filter(Boolean).join(', ');
-      if (dots) dots.replaceChildren(...(appPage ? [] : [...APPS, ...OTHER_KINDS].filter(a => k.apps[a.id]).map(a => h('i', { class: a.id, title: countOf(k.apps[a.id], (a.parent ? '' : a.name + ' ') + thingOf(a.id)) }))));
+      // (the folders in it, then what they and it hold: '2 folders, 3 benches', or items where they are of several kinds)
+      const nf = appPage ? 0 : (kids.get(c.dataset.folder) || []).length, words = [...new Set(Object.keys(k.apps).map(thingOf))];
+      if (cnt) {
+        cnt.textContent = appPage ? countOf(k.n, thing) : [nf ? countOf(nf, 'folder') : null, k.n ? countOf(k.n, words.length === 1 ? words[0] : 'item') : null].filter(Boolean).join(', ') || 'Empty';
+        cnt.title = nf && k.n ? k.n + ', with the folders inside it' : '';
+      }
+      if (dots && !appPage) dots.title = [...APPS, ...OTHER_KINDS].filter(a => k.apps[a.id]).map(a => countOf(k.apps[a.id], (a.parent || a.id === 'file' ? '' : a.name + ' ') + thingOf(a.id))).join(', ');
+      if (dots) dots.replaceChildren(...(appPage ? [] : [...APPS, ...OTHER_KINDS].filter(a => k.apps[a.id]).map(a => h('i', { class: a.id, title: dots.title }))));
       // on an app's page, a folder with none of the app's benches in it (or in the folders inside it) is not shown
       c.hidden = !!appPage && !k.n;
     }
@@ -3874,7 +3910,7 @@ async function fillHome({ quiet } = {}) {
   (P.view === 'recent' && !P.q && Array.isArray(data.benches) ? Promise.resolve(data) : api('/v1/workspaces/' + ws + '/benches')).then(all => {
     if (seq !== homeSeq) return;
     trueTools(all.benches, () => { if (seq === homeSeq) fillHome(); });
-    allSeen = { ws, benches: all.benches || [] };
+    allSeen = { ws, benches: all.benches || [], folders };
     decorate();
   }, () => { if (seq === homeSeq) for (const c of box.querySelectorAll('.rt-hcard.folder[hidden]')) c.hidden = false; });
   // where we are
@@ -3935,7 +3971,18 @@ async function fillHome({ quiet } = {}) {
         can ? h('button', { type: 'button', class: 'rt-btn', onclick: () => homeFork(b, null, () => {}) }, homeIcon('fork'), ' Fork') : null),
       helpLine('Not every save is kept as a version, so the numbers can skip.', ['A version is kept on Save to cloud, about every 10 minutes while it saves itself, when one is saved over another from a different tab or person, before a restore, and wherever a fork was made. The last 50 are kept, then one a day for 90 days, and every fork’s starting point for good.'], 'rt-subsmall'));
     // the events, newest first: a fork comes just after the version it was made from
-    const ev = [...data.versions.map(v => ({ kind: 'v', t: v.created_at, v })), ...data.forks.map(f => ({ kind: 'f', t: f.created_at, f }))]
+    // the bench as it is now has a row too when it is not kept as a version (yet), so that it can be compared
+    const kept = data.versions.some(v => v.version === b.version), states = kept ? data.versions : [{ version: b.version, created_at: b.updated_at, size_bytes: b.size_bytes, created_by: b.updated_by, now: true }, ...data.versions];
+    const compare = (x, y) => homeCompare(b, x, y, kept ? null : b.version);
+    const restore = v => homeSay(async () => {
+      await api('/v1/benches/' + b.id + '/versions/' + v + '/restore', { method: 'POST' });
+      tellApps(b.id); await picIsOld(b.id);
+    }, 'Restored version ' + v, 'Version ' + v + ' was not restored', homeSay(async () => {
+      // (the API keeps what a restore replaces as a version: that one is put back)
+      await api('/v1/benches/' + b.id + '/versions/' + b.version + '/restore', { method: 'POST' });
+      tellApps(b.id); await picIsOld(b.id);
+    }, 'Put back as it was, from version ' + b.version, 'Not put back'));
+    const ev = [...states.map(v => ({ kind: 'v', t: v.created_at, v })), ...data.forks.map(f => ({ kind: 'f', t: f.created_at, f }))]
       .sort((x, y) => y.t - x.t || (x.kind === 'f' ? -1 : 1));
     if (origin) ev.push({ kind: 'o' });
     const rowOf = new Map();
@@ -3969,17 +4016,14 @@ async function fillHome({ quiet } = {}) {
         const v = e.v;
         return h('div', { class: 'rt-hev' + (v.version === b.version ? ' head' : '') },
           h('span', { class: 'when' }, whenAgo(v.created_at)),
-          h('span', { class: 'what' }, 'Version ' + v.version, ' ', h('small', null, [v.version === b.version ? 'current' : null, v.created_by && v.created_by.name, v.label, kb(v.size_bytes)].filter(Boolean).join(' · '))),
+          h('span', { class: 'what' }, 'Version ' + v.version, ' ', h('small', null, [v.now ? 'as it is now, not kept as a version yet' : v.version === b.version ? 'current' : null, v.created_by && v.created_by.name, v.label, kb(v.size_bytes)].filter(Boolean).join(' · '))),
           h('span', { class: 'acts' },
-            link('Open a copy', () => homeOpenBench(b.id, v.version, b)),
-            P.cmp === v.version ? link('Cancel compare', () => { P.cmp = null; fillHome(); })
-              : P.cmp ? link('Compare with v' + P.cmp, () => { const a = P.cmp; P.cmp = null; fillHome(); homeCompare(b, a, v.version); })
+            v.now ? link('Open', () => homeOpenBench(b.id, null, b)) : link('Open a copy', () => homeOpenBench(b.id, v.version, b)),
+            states.length < 2 ? null : P.cmp === v.version ? link('Cancel compare', () => { P.cmp = null; fillHome(); })
+              : P.cmp ? link('Compare with v' + P.cmp, () => { const a = P.cmp; P.cmp = null; fillHome(); compare(a, v.version); })
               : link('Compare…', () => { if (unlike) { cannotCompare(b, unlike); return; } P.cmp = v.version; fillHome(); toast('Now choose the version to compare it with'); }),
-            can ? link('Fork from here', () => homeFork(b, v.version, () => {})) : null,
-            can && v.version !== b.version ? link('Restore', homeSay(async () => {
-              await api('/v1/benches/' + b.id + '/versions/' + v.version + '/restore', { method: 'POST' });
-              tellApps(b.id); await picIsOld(b.id);
-            }, 'Restored version ' + v.version)) : null));
+            can ? link('Fork from here', () => homeFork(b, v.now ? null : v.version, () => {})) : null,
+            can && v.version !== b.version ? link('Restore', restore(v.version)) : null));
       }
       if (e.kind === 'f') {
         const f = e.f;
@@ -4110,7 +4154,7 @@ async function fillHome({ quiet } = {}) {
   for (const b of benches) appsHere[b.tool || 'jekray'] = (appsHere[b.tool || 'jekray'] || 0) + 1;
   const total = benches.length;
   if (homeView.only && !APPS.some(a => a.id === homeView.only) && homeView.only !== 'file') homeView.only = null;
-  const chip = (id, label, n) => h('button', { type: 'button', class: 'rt-hchip' + (id ? ' ' + id : ''), 'aria-pressed': String((homeView.only || null) === id), title: id === 'file' ? 'Only the files here' : id ? 'Only the ' + label + ' ' + thingOf(id) + 's here' : 'Every app’s benches here',
+  const chip = (id, label, n) => h('button', { type: 'button', class: 'rt-hchip' + (id ? ' ' + id : ''), 'aria-pressed': String((homeView.only || null) === id), title: id === 'file' ? 'Only the files here' : id ? 'Only the ' + label + ' ' + manyOf(thingOf(id)) + ' here' : 'Every app’s benches here',
     onclick: () => { homeView.only = homeView.only === id ? null : id; homeView.onlyAt = placeKey; keepView(); fillHome(); } }, id ? h('i', { class: id }) : null, label, h('small', null, String(n)));
   const chips = !appPage && (Object.keys(appsHere).length > 1 || homeView.only) ? h('div', { class: 'rt-hchips', id: 'homeChips', role: 'group', 'aria-label': 'The benches of one app' },
     chip(null, 'All', total), ...[...APPS, ...OTHER_KINDS].filter(a => appsHere[a.id] || homeView.only === a.id).map(a => chip(a.id, a.id === 'file' ? 'Files' : a.id === 'jekbox' ? 'Boxes' : shortOf(a.id), appsHere[a.id] || 0))) : null;
@@ -4135,9 +4179,9 @@ async function fillHome({ quiet } = {}) {
     if (!n) { bar.replaceChildren(); return; }
     const { benches: bs, folders: fs } = pickedNow();
     const act = (label, icon, fn, cls) => { const x = h('button', { type: 'button', class: 'rt-btn' + (cls ? ' ' + cls : '') }, homeIcon(icon), ' ' + label); x.addEventListener('click', () => fn(x)); return x; };
-    bar.replaceChildren(...[h('b', null, [bs.length ? countOf(bs.length, 'bench') : null, fs.length ? countOf(fs.length, 'folder') : null].filter(Boolean).join(' and ') + ' picked'),
+    bar.replaceChildren(...[h('b', null, [bs.length ? sayCount(bs) : null, fs.length ? countOf(fs.length, 'folder') : null].filter(Boolean).join(' and ') + ' picked'),
       !bin && can ? act('Move to…', 'move', x => choose(x, 'Move ' + sayItems(bs, fs) + ' to', [...placesFor(fs), ...wsChoices(fs)], moveChosen(bs, fs))) : null,
-      !bin && bs.length && !fs.length && copyPlaces(ws).length ? act('Copy to…', 'copy', x => choose(x, 'Copy ' + sayItems(bs, []) + ' to', copyPlaces(ws).map(w => [w.id, placeName(w)]), v => doJobs(bs.map(b => ({ name: b.name, id: b.id, run: () => api('/v1/benches/' + b.id + '/fork', Object.assign({ method: 'POST' }, jsonBody({ workspace_id: v }))) })), 'Copying',
+      !bin && bs.length && !fs.length && copyPlaces(ws).length ? act('Copy to…', 'copy', x => choose(x, 'Copy ' + sayItems(bs, []) + ' to', copyPlaces(ws).map(w => [w.id, placeName(w), 'users']), v => doJobs(bs.map(b => ({ name: b.name, id: b.id, run: () => api('/v1/benches/' + b.id + '/fork', Object.assign({ method: 'POST' }, jsonBody({ workspace_id: v }))) })), 'Copying',
         'Copied ' + sayItems(bs, []) + ' to ' + placeName(copyPlaces(ws).find(w => w.id === v)), 'copied'))) : null,
       !bin && writer ? act('Delete', 'trash', () => binItems(bs, fs), 'danger') : null,
       bin && writer ? act('Restore', 'restore', () => restoreItems(bs)) : null,
@@ -4155,7 +4199,7 @@ async function fillHome({ quiet } = {}) {
     const kindTag = file ? (b.name.slice(b.name.lastIndexOf('.') + 1) || 'file').toUpperCase() : shortOf(app.id), kindTitle = file ? (FILE_KINDS[fileKind(b.name)] || { label: 'File' }).label + ': a file the apps read in' : oneOf(app.id) + ': it opens in ' + inApp(app.id);
     const more = h('button', { type: 'button', class: 'rt-hmore', 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': 'More for ' + b.name, title: 'More' }, '⋯');
     const moveTo = () => choose(more, 'Move “' + b.name + '” to', [...placesFor([]).filter(([v]) => v !== (b.folder_id || '')), ...wsChoices([])], moveChosen([b], []));
-    const name = h('b', { class: 'rt-hname', title: b.name, onclick: e => press(e) }, tbl ? null : h('span', { class: 'rt-htool ' + app.id, title: kindTitle }, kindTag), b.name);
+    const name = h('b', { class: 'rt-hname', title: b.name, onclick: e => press(e), ondblclick: () => twice() }, tbl ? null : h('span', { class: 'rt-htool ' + app.id, title: kindTitle }, kindTag), b.name);
     const rename = () => {
       if (!can || bin) return false;
       const old = [...name.childNodes];
@@ -4191,12 +4235,13 @@ async function fillHome({ quiet } = {}) {
       : h('span', { class: 'thumb rt-nopic rt-happpic file' }, homeIcon('file'), h('small', null, kindTag)))
       : b.thumb ? h('img', { class: 'thumb', src: API_BASE + b.thumb, alt: '', loading: 'lazy', decoding: 'async', draggable: 'false' })
       : h('span', { class: 'thumb rt-nopic rt-happpic ' + app.id, title: 'No picture yet: it is drawn the next time this is saved in ' + app.name }, homeIcon(app.icon || 'bench'));
-    // a click opens it in its app (Ctrl or Shift picks it instead); on an app's page, the bench under the pointer
-    // or the keyboard is the one shown beside the list
+    // a click opens it in its app (Ctrl or Shift picks it instead). On an app's page a click, or the keyboard on it, shows
+    // it beside the list, where Open is; a double-click or Enter opens it
     const show = () => { if (appPage && P.sel !== b.id) { P.sel = b.id; fillPreview(); } };
-    const press = e => { if (e.ctrlKey || e.metaKey || e.shiftKey) { e.preventDefault(); pick(b.id, e); } else if (bin) more.click(); else if (file) homeDownload(b); else homeOpenBench(b.id, null, b); };
-    const open = h('button', { type: 'button', class: 'rt-hopen', title: bin ? b.name : file ? 'Download “' + b.name + '”' : 'Open “' + b.name + '” in ' + app.name,
-      onclick: e => press(e),
+    const press = e => { if (e.ctrlKey || e.metaKey || e.shiftKey) { e.preventDefault(); pick(b.id, e); } else if (bin) more.click(); else if (file) homeDownload(b); else if (appPage && e.detail > 0) show(); else homeOpenBench(b.id, null, b); };
+    const twice = () => { if (appPage) homeOpenBench(b.id, null, b); };
+    const open = h('button', { type: 'button', class: 'rt-hopen', title: bin ? b.name : appPage ? 'Show “' + b.name + '” beside the list; a double-click opens it' : file ? 'Download “' + b.name + '”' : 'Open “' + b.name + '” in ' + app.name,
+      onclick: e => press(e), ondblclick: twice,
       onfocus: show }, pic);
     const tick = h('input', { type: 'checkbox', class: 'rt-hpick', 'aria-label': 'Pick “' + b.name + '”', title: 'Pick it (Ctrl-click picks one more, Shift-click a run)' });
     tick.addEventListener('click', e => { e.stopPropagation(); pick(b.id, e); });
@@ -4205,7 +4250,7 @@ async function fillHome({ quiet } = {}) {
     const when = (bin ? (tbl ? '' : 'Deleted ') + whenAgo(b.deleted_at) + ' · ' + countOf(daysLeft, 'day') + ' left' : (tbl ? '' : 'Changed ') + whenAgo(b.updated_at)) + (team && b.updated_by ? ' by ' + b.updated_by.name : '');
     const fork = b.forked_from ? h('small', { class: 'rt-hfork', title: 'Forked from “' + b.forked_from.name + '”, version ' + b.forked_from.version }, homeIcon('fork'), 'from “' + b.forked_from.name + '”') : null;
     const who = b.editing && account && b.editing.id !== account.user.id ? h('small', { class: 'rt-hwho', title: b.editing.name + ' has this bench open to edit' }, avatarNode(b.editing, 'small'), b.editing.name + ' is editing') : null;
-    const card = h('div', { class: 'rt-hcard' + (tbl ? ' rt-hrow' : '') + (P.flash === b.id ? ' flash' : ''), 'data-bench': b.id, draggable: drag ? 'true' : null, onpointerenter: show },
+    const card = h('div', { class: 'rt-hcard' + (tbl ? ' rt-hrow' : '') + (P.flash === b.id ? ' flash' : ''), 'data-bench': b.id, draggable: drag ? 'true' : null },
       tick, open,
       ...(tbl ? [h('div', { class: 'rt-hinfo' }, name, fork, who),
         h('span', { class: 'rt-hc app' }, h('span', { class: 'rt-htool ' + app.id, title: kindTitle }, kindTag)),
@@ -4259,8 +4304,7 @@ async function fillHome({ quiet } = {}) {
     const b = benches.find(x => x.id === P.sel);
     if (!b) {
       prev.replaceChildren(h('span', { class: 'thumb rt-nopic' }, 'No bench picked'), h('h3', null, 'No ' + filesOf(appPage.id) + (P.folder || P.q ? ' here' : ' yet')),
-        h('p', null, P.folder || P.q ? 'Pick another folder, or start one.' : proWhy() ? NO_CLOUD : 'Start one, or save one from ' + inApp(appPage.id) + ' with File › Save to cloud.'),
-        h('div', { class: 'rt-actions' }, h('button', { type: 'button', class: 'rt-btn primary', onclick: () => startNew(appPage.id) }, 'New ' + thingOf(appPage.id))));
+        h('p', null, P.folder || P.q ? 'Pick another folder, or start one.' : proWhy() ? NO_CLOUD : 'Start one, or save one from ' + inApp(appPage.id) + ' with File › Save to cloud.'));
       return;
     }
     const pmore = h('button', { type: 'button', class: 'rt-btn rt-hprevmore', 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': 'More for ' + b.name, title: 'More' }, '⋯');
@@ -4289,7 +4333,7 @@ async function fillHome({ quiet } = {}) {
 /* an app's files, as a page or a note says them: JEKray benches, coatings, optical designs */
 const oneOf = id => { const t = (appOf(id).parent ? '' : appOf(id).name + ' ') + thingOf(id); return (/^(?:[aeiou]|RF)/i.test(t) ? 'An ' : 'A ') + t; };
 const inApp = id => (appOf(id).parent ? 'the ' : '') + appOf(id).name;
-const filesOf = id => (appOf(id).parent ? '' : appOf(id).name + ' ') + thingOf(id) + 's';
+const filesOf = id => (appOf(id).parent || id === 'file' ? '' : appOf(id).name + ' ') + manyOf(thingOf(id));
 /* an app's head on its launch page: what it does, and the ways to start in it */
 function appHead(a) {
   // one strip: the name (the app it is under before it) and what it does, the ways in at its right
@@ -4313,7 +4357,8 @@ function appLinks() {
 }
 /* New's menu: what can be started, a bench in each app first (opening an app is on its page, from the rail) */
 /* New: at the end of the list's tools, in the same row as Sort, New folder and Upload files */
-const newButton = () => { const b = document.getElementById('homeNew'); b.hidden = false; return b; };
+/* (not on an app's page, which has its own two: Open, and New of what the app makes) */
+const newButton = () => { const b = document.getElementById('homeNew'); b.hidden = !!cloudPlace.app; return b; };
 function newMenuItems() {
   const shown = new Set(appsShown(!!account).map(a => a.id));
   return NEW_KINDS.filter(k => shown.has(k.app)).map(k => [k.label, k.icon, () => startNew(k.app, k.into), k.sub ? 'rt-hsub' : null]);
@@ -4352,10 +4397,11 @@ function startNew(app, into) {
   const kind = NEW_KINDS.find(k => k.app === app && k.into === (into || null)) || NEW_KINDS[0];
   const name = h('input', { type: 'text', id: 'spaceNewName', value: 'Untitled ' + thingOf(app), spellcheck: 'false', maxlength: '120' });
   const ws = cloudPlace.ws, folder = cloudPlace.view === 'folder' ? cloudPlace.folder : null;
+  const inFolder = folder && allSeen && allSeen.ws === ws ? folderPath(allSeen.folders, folder).map(f => f.name).join(' › ') : '';
   const where = h('select', { id: 'spaceNewWhere' }, ...places.map(w => h('option', { value: w.id }, placeName(w))));
   where.value = places.some(w => w.id === ws) ? ws : places[0].id;
   const note = h('p', { class: 'rt-subsmall' });
-  const sayWhere = () => { const w = places.find(x => x.id === where.value); note.textContent = (w.kind === 'personal' ? 'Yours alone, in My benches' : 'Shared with everyone in ' + w.name + ', who can open and edit it as their role allows') + (where.value === ws && folder ? ', in the folder you are looking at.' : '.') + ' It opens in ' + appOf(app).name + ', where it saves as you work.'; };
+  const sayWhere = () => { const w = places.find(x => x.id === where.value); note.textContent = (w.kind === 'personal' ? 'Yours alone, in My benches' : 'Shared with everyone in ' + w.name + ', who can open and edit it as their role allows') + (where.value === ws && inFolder ? ', in the folder “' + inFolder + '”.' : '.') + ' It opens in ' + appOf(app).name + ', where it saves as you work.'; };
   where.addEventListener('change', sayWhere); sayWhere();
   const go = h('button', { class: 'rt-btn primary', type: 'button', id: 'spaceNewMake' }, 'Make it');
   dlg = h('dialog', { class: 'rt-dialog', id: 'spaceNewDialog', 'aria-labelledby': 'spaceNewTitle' },
@@ -4363,6 +4409,7 @@ function startNew(app, into) {
     h('div', { class: 'rt-rows' }, h('div', { class: 'rt-f wide' }, h('label', { for: 'spaceNewName' }, 'Name'), name), h('div', { class: 'rt-f wide' }, h('label', { for: 'spaceNewWhere' }, 'In'), where)),
     note, h('div', { class: 'rt-actions' }, h('button', { class: 'rt-btn', type: 'button', onclick: () => dlg.close() }, 'Cancel'), go));
   document.body.append(dlg);
+  name.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); go.click(); } });
   go.addEventListener('click', async () => {
     const wsId = where.value, nm = name.value.trim() || 'Untitled ' + thingOf(app), fid = wsId === ws ? folder || null : null;
     go.disabled = true;
@@ -4375,7 +4422,7 @@ function startNew(app, into) {
       fillHome();
     } catch (err) {
       go.disabled = false;
-      toast(err.status === 402 ? 'Benches in the cloud need JEKrayPro.' : 'Could not make the bench: ' + err.message, true);
+      toast('“' + nm + '” was not made: ' + whyNot(err), true, null, 7000);
     }
   });
   dlg.showModal(); name.select();
@@ -4506,7 +4553,7 @@ function wireHome() {
     }
     else if (e.key === 'F2') { const c = document.activeElement && document.activeElement.closest ? document.activeElement.closest('.rt-hcard') : null; if (homeKeys.rename(c)) e.preventDefault(); }
   });
-  document.getElementById('home').addEventListener('scroll', closeMenu, true);
+  document.getElementById('home').addEventListener('scroll', e => { if (!e.target.closest || !e.target.closest('.rt-hmenu')) closeMenu(); }, true);
   window.addEventListener('resize', closeMenu);
   // back in the hub from an app: what changed there shows
   document.addEventListener('visibilitychange', homeQuiet);

@@ -116,3 +116,14 @@ test('the kinds of file the comparison does not know are named, those it knows a
   }
   for (const known of ['jekray', 'jekfilm', 'jekoptic', 'jekrf', 'jekrfd', undefined, null, 'toString']) assert.equal(notCompared(known), '', String(known));
 });
+
+test('names: the numbers in them are in order as numbers (SU-78)', async () => {
+  const { nameOrder } = await import('../../src/core/files.js');
+  assert.deepEqual(['Trap 10', 'Trap 2', 'trap 1', 'Trap 20'].sort(nameOrder), ['trap 1', 'Trap 2', 'Trap 10', 'Trap 20']);
+});
+test('a folder with all the folders inside it, each after the one it is in; words for many of a thing', async () => {
+  const { folderTree, manyOf } = await import('../../src/core/files.js');
+  const F = [{ id: 'c', parent_id: 'b' }, { id: 'a', parent_id: null }, { id: 'b', parent_id: 'a' }, { id: 'z', parent_id: null }].map(f => ({ name: f.id, ...f }));
+  assert.deepEqual(folderTree(F, 'a').map(f => f.id), ['a', 'b', 'c']);
+  assert.deepEqual(['bench', 'box', 'coating', 'part studio'].map(manyOf), ['benches', 'boxes', 'coatings', 'part studios']);
+});

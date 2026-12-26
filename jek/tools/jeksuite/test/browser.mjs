@@ -443,11 +443,11 @@ export async function check(pw, base, shots) {
       ok('The arrow keys go from card to card, up to the folders, End to the last', here.length > 1 && right === here[1] && !!up && end === here[here.length - 1], JSON.stringify([here, right, up, end]));
       let asked = 0; p.on('dialog', d => { asked++; d.dismiss(); });
       await p.click('.rt-hcard[data-bench=b5] .rt-hmore');
-      await p.evaluate(() => [...document.querySelectorAll('.rt-hmenu button')].find(x => x.textContent === 'Fork…').click());
+      await p.evaluate(() => [...document.querySelectorAll('.rt-hmenu button')].find(x => x.textContent === 'Make a copy…').click());
       await p.waitForSelector('#spaceNameDialog[open]', { timeout: 5000 }).catch(() => {});
       await p.fill('#spaceNameInput', 'BBAR try'); await p.click('#spaceNameOk'); await p.waitForTimeout(400);
       const forked = calls.includes('POST /v1/benches/b5/fork') && !(await p.$('#spaceNameDialog'));
-      ok('A fork’s name is asked for in the page, not in the browser’s own box', forked && !asked, JSON.stringify([forked, asked]));
+      ok('A copy’s name is asked for in the page, not in the browser’s own box', forked && !asked, JSON.stringify([forked, asked]));
       await p.click('#homeChips .rt-hchip.jekfilm'); await p.waitForTimeout(300);
       await p.reload(); await p.waitForSelector('#homeChips', { timeout: 10000 }).catch(() => {}); await p.waitForTimeout(400);
       const keptChip = await p.evaluate(() => (document.querySelector('#homeChips .rt-hchip[aria-pressed=true]') || {}).textContent);
@@ -480,7 +480,7 @@ async function checkUnlike(p, ok) {
   };
   await p.route('http://localhost:8787/**', hook);
   const show = async () => { await p.evaluate(() => { location.hash = '#history=unlike'; }); await p.waitForFunction(() => document.querySelector('.rt-hev.origin') && !/history=/.test(location.hash)); };
-  const said = id => p.locator('#' + id).innerText(), merges = () => p.locator('.rt-hev button').filter({ hasText: /Merge|Bring its changes/ }).count();
+  const said = id => p.locator('#' + id).innerText(), merges = () => p.locator('.rt-hev button').filter({ hasText: /Merge|Bring / }).count();
   await show();
   const none = await merges();
   await p.getByText('Compare…', { exact: true }).first().click();
@@ -491,7 +491,7 @@ async function checkUnlike(p, ok) {
   await p.waitForFunction(() => !/Comparing/.test(document.getElementById('diffBody').textContent));
   const read = await said('diffBody'); await p.click('#diffClose');
   const offered = await merges(), refused = [];
-  for (const words of ['Merge into this bench…', 'Merge this fork into it…', 'Bring its changes in…']) {
+  for (const words of ['Bring its changes into this one…', 'Bring this copy’s changes into it…', 'Bring its changes in…']) {
     await p.getByText(words, { exact: true }).click(); await p.waitForFunction(() => !/Working out/.test(document.getElementById('mergeBody').textContent));
     refused.push(/JEKcad documents cannot be merged yet/.test(await said('mergeBody')) && await p.locator('#mergeGo').isDisabled());
     await p.click('#mergeCancel');

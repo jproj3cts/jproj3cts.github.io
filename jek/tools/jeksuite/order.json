@@ -3,6 +3,7 @@
   "../../shared/core/exp-list.js",
   "../../shared/core/app-hooks.js",
   "../../shared/core/src-tag.js",
+  "../../shared/core/part-words.js",
   "../../shared/io/merge.js",
   "../../shared/io/usage.js",
   "../../shared/ui/dom.js",

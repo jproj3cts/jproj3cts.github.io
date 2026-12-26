@@ -72,7 +72,11 @@ export async function route(page, opts = {}) {
     if (mm && m === 'PUT') { const b = Object.values(D.benches).flat().find(x => x.id === mm[1]); b.version++; return j(b); }
     if (mm) { const stl = new Uint8Array(184); new DataView(stl.buffer).setUint32(80, 2, true); return r.fulfill({ status: 200, contentType: 'model/stl', headers: Object.assign({ ETag: '"2"', 'Access-Control-Expose-Headers': 'ETag' }, cors), body: Buffer.from(stl) }); }
     mm = p.match(/^\/v1\/benches\/(\w+)\/versions$/);
-    if (mm) { const b = Object.values(D.benches).flat().find(x => x.id === mm[1]); if (!b) return j({ error: { message: 'No such bench.' } }, 404); const kept = calls.kept && calls.kept[b.id]; return j({ bench: b, versions: kept ? kept.map(v => ({ version: v, created_at: b.updated_at - (b.version - v) * 6e5, size_bytes: b.size_bytes })) : [{ version: b.version, created_at: b.updated_at, size_bytes: b.size_bytes }, { version: b.version - 1, created_at: b.updated_at - 6e5, size_bytes: b.size_bytes }], forks: [], forked_from: null }); }
+    if (mm) { const b = Object.values(D.benches).flat().find(x => x.id === mm[1]); if (!b) return j({ error: { message: 'No such bench.' } }, 404); const kept = calls.kept && calls.kept[b.id]; return j({ bench: b, versions: kept ? kept.map(v => ({ version: v, created_at: b.updated_at - (b.version - v) * 6e5, size_bytes: b.size_bytes })) : [{ version: b.version, created_at: b.updated_at, size_bytes: b.size_bytes }, { version: b.version - 1, created_at: b.updated_at - 6e5, size_bytes: b.size_bytes }], forks: (D.forks || {})[b.id] || [], forked_from: b.forked_from || null }); }
+    // (D.contents: what a version holds, by 'id@version')
+    mm = p.match(/^\/v1\/benches\/(\w+)\/versions\/(\d+)$/);
+    if (mm && D.contents && D.contents[mm[1] + '@' + mm[2]]) return j({ content: JSON.stringify(D.contents[mm[1] + '@' + mm[2]]) });
+    if (p === '/v1/me/export') return r.fulfill({ status: 200, headers: Object.assign({ 'Content-Disposition': 'attachment; filename="jek-files-2026-12-26.zip"' }, cors), contentType: 'application/zip', body: 'PK' });
     mm = p.match(/^\/v1\/benches\/b1\/versions\/(6|7)$/);
     if (mm) {
       const newer = mm[1] === '7';

@@ -1,3 +1,5 @@
+import { BENCH_NORMS, PART_NORMS, PART_WORDS, PART_ZEROS } from '../core/part-words.js';
+
 /* ---------- Comparing and merging benches ----------
    A saved bench is a few bench-wide settings and some lists keyed by id: elements, fibres, the
    tabs (benches), the parts it carries (library), the mates holding parts together. Two versions are compared item by item and
@@ -7,9 +9,9 @@
    Nothing here knows the physics: the merged bench is for the person to look at before keeping. */
 
 /* the lists keyed by id, and the settings compared whole; the rest (format, version, saved,
-   the name) is left to the bench the merge lands in */
+   the name, and how it is looked at: LOOKS) is left to the bench the merge lands in */
 const KEYED = ['elements', 'fibres', 'benches', 'library', 'mates'];
-const SETTINGS = ['view', 'snap', 'maxBounces', 'minPower', 'ghosts', 'light', 'cavityLock', 'notes', 'labelMm', 'style', 'tab', 'measures', 'mods'];
+const SETTINGS = ['snap', 'maxBounces', 'minPower', 'ghosts', 'light', 'cavityLock', 'notes', 'measures', 'mods'];
 /* A JEKfilm coating (format 'jekfilm') is its design settings (spec) and its layers, from the outside in, which have no
    ids: compared, each setting by its name and each layer by its place; merged, the settings one by one and the layer
    stack whole (two sides' layers put together by place would make a stack neither designed). */
@@ -37,6 +39,39 @@ const same = (a, b) => JSON.stringify(a === undefined ? null : a) === JSON.strin
 const copy = v => v === undefined ? undefined : JSON.parse(JSON.stringify(v));
 const listOf = (p, k) => Array.isArray(p && p[k]) ? p[k].filter(e => e && typeof e === 'object' && typeof e.id === 'string') : [];
 const mapOf = (p, k) => new Map(listOf(p, k).map(e => [e.id, e]));
+/* ---------- what is a change ----------
+   Files leave out what is at its default, and a newer app writes settings an older one did not have, so a setting on one
+   side and not on the other is compared at what the app takes it to be when it is left out: from the table made of
+   JEKray's own parts (core/part-words.js), by the part's type. What the table does not know, and what is inside a setting,
+   is the same when one side has none and the other has nothing in it (0, off, no text, an empty list). Where 0 and none
+   differ (a mirror's transmittance: all that is not reflected), the table says so.
+   How the bench is looked at (its views, the tab on show, its labels and colours of the drawing, how a beam is drawn) and an
+   app's own notes on a part (named: its name was typed) are not changes a person made: they are not listed, and a merge
+   leaves them the target's (a part's notes follow the side that wrote them). */
+const NOT_A_CHANGE = new Set(['view', 'named', 'spun', 'beamView', 'beamScale', 'emitView', 'vectorFocus', 'v3d', 'view3d', 'cam']);
+const isNone = v => v === undefined || v === null || v === 0 || v === false || v === '' || (Array.isArray(v) ? !v.length : typeof v === 'object' && Object.values(v).every(isNone));
+const plainObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
+function alike(a, b) {
+  if (isNone(a) && isNone(b)) return true;
+  if (Array.isArray(a) && Array.isArray(b)) return a.length === b.length && a.every((x, i) => alike(x, b[i]));
+  if (plainObj(a) && plainObj(b)) return [...new Set([...Object.keys(a), ...Object.keys(b)])].every(k => alike(a[k], b[k]));
+  return same(a, b);
+}
+const partKind = e => (e && PART_NORMS[e.type + ':' + e.kind] ? e.type + ':' + e.kind : e && e.type);
+/* are these the same setting (key) of an item (e: either side's)? */
+function sameField(e, key, a, b) {
+  const kind = partKind(e), D = PART_NORMS[kind] || {};
+  if (Object.hasOwn(D, key)) { if (a === undefined) a = D[key]; if (b === undefined) b = D[key]; }
+  else if ((PART_ZEROS[kind] || []).includes(key) && (a === 0) !== (b === 0)) return false;
+  return alike(a, b);
+}
+const sameSetting = (key, a, b) => alike(a === undefined ? BENCH_NORMS[key] : a, b === undefined ? BENCH_NORMS[key] : b);
+/* a setting as its panel names it, and its unit: ['Width', 'mm']. One the table does not know, by the file's word for it */
+export const plainWord = key => key.split('.').map(k => k.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase()).join(', ');
+export function fieldWords(e, key) {
+  for (const k of [partKind(e), e && e.type, e && e.type ? '*' : null]) { const w = k && PART_WORDS[k] && PART_WORDS[k][key]; if (w) return w.split('|'); }
+  return null;
+}
 /* what an item is called, for a person */
 export function itemLabel(kind, e) {
   if (!e) return '';
@@ -58,18 +93,33 @@ export function showValue(v) {
   const s = JSON.stringify(v);
   return s.length > 48 ? s.slice(0, 45) + '…' : s;
 }
-/* the fields of two items that differ: [{key, from, to}] */
+/* two values that differ, as [from, to] in words: long ones from where they differ, so that the two do not read the same */
+export function showChange(from, to, unit) {
+  const long = v => (typeof v === 'string' ? v : v && typeof v === 'object' ? JSON.stringify(v) : null), a = long(from), b = long(to);
+  if (a !== null && b !== null && Math.max(a.length, b.length) > 40) {
+    let i = 0; while (i < a.length && a[i] === b[i]) i++;
+    const at = i > 24 ? i - 12 : 0, cut = s => (at ? '…' : '') + s.slice(at, at + 40) + (s.length > at + 40 ? '…' : '');
+    return [a, b].map(s => (typeof from === 'string' ? '“' + cut(s) + '”' : cut(s)));
+  }
+  const say = v => showValue(v) + (unit && typeof v === 'number' ? (/^[°%×]/.test(unit) ? '' : ' ') + unit : '');
+  return [say(from), say(to)];
+}
+/* the settings of two items that differ: [{ key, from, to, label?, unit? }], label the panel's name for it where it is
+   known; one holding several (a film's index and thickness) by each of them */
 function fieldDiff(a, b) {
-  const out = [];
+  const out = [], e = b || a;
+  const put = (key, from, to) => { const w = fieldWords(e, key); out.push(Object.assign({ key, from: copy(from), to: copy(to) }, w ? { label: w[0], unit: w[1] || '' } : {})); };
+  const inside = (key, x, y) => { for (const k of new Set([...Object.keys(x), ...Object.keys(y)])) if (!alike(x[k], y[k])) { if (plainObj(x[k]) && plainObj(y[k])) inside(key + '.' + k, x[k], y[k]); else put(key + '.' + k, x[k], y[k]); } };
   for (const key of new Set([...Object.keys(a || {}), ...Object.keys(b || {})])) {
-    if (key === 'id' || same(a && a[key], b && b[key])) continue;
-    out.push({ key, from: copy(a && a[key]), to: copy(b && b[key]) });
+    if (key === 'id' || NOT_A_CHANGE.has(key) || sameField(e, key, a[key], b[key])) continue;
+    if (plainObj(a[key]) && plainObj(b[key])) inside(key, a[key], b[key]); else put(key, a[key], b[key]);
   }
   return out;
 }
 /* ---------- compare ----------
    from a to b: for each keyed list, the items added, removed and changed (with their fields);
-   and the settings that differ. `count` is the number of changes in all. */
+   and the settings that differ. `count` is the number of changes in all: each setting listed is one, and each item
+   added or removed. */
 export function diffProject(a, b) {
   if (isFilm(a) || isFilm(b)) {
     // a coating: its settings by name, its layers by place
@@ -89,8 +139,8 @@ function diffWith(a, b, KEYED, SETTINGS) {
     }
     for (const [id, e] of B) if (!A.has(id)) out.items.push({ kind, id, change: 'added', label: itemLabel(kind, e), item: copy(e) });
   }
-  for (const key of SETTINGS) if (!same(a && a[key], b && b[key])) out.settings.push({ key, from: copy(a && a[key]), to: copy(b && b[key]) });
-  out.count = out.items.length + out.settings.length;
+  for (const key of SETTINGS) if (!sameSetting(key, a && a[key], b && b[key])) out.settings.push({ key, from: copy(a && a[key]), to: copy(b && b[key]) });
+  out.count = out.items.reduce((n, i) => n + (i.fields ? i.fields.length : 1), 0) + out.settings.length;
   return out;
 }
 /* ---------- merge ----------
@@ -122,7 +172,7 @@ function mergeWith(base, target, source, KEYED, SETTINGS) {
       const b = B.get(id), t = T.get(id), s = S.get(id);
       if (!b) {
         // new on one side, or on both
-        if (t && s) { if (same(t, s)) { push(copy(t)); taken.both++; } else conflicts.push({ kind, id, label: itemLabel(kind, t), key: null, base: null, target: copy(t), source: copy(s), choice: null }); }
+        if (t && s) { if (!fieldDiff(t, s).length) { push(copy(t)); taken.both++; } else conflicts.push({ kind, id, label: itemLabel(kind, t), key: null, base: null, target: copy(t), source: copy(s), choice: null }); }
         else if (t) { push(copy(t)); taken.target++; }
         else if (s) { push(copy(s)); taken.source++; }
         continue;
@@ -131,7 +181,7 @@ function mergeWith(base, target, source, KEYED, SETTINGS) {
       if (!t || !s) {
         // removed on one side: fine unless the other changed it
         const kept = t || s, side = t ? 'target' : 'source';
-        if (same(b, kept)) { taken[side === 'target' ? 'source' : 'target']++; continue; }
+        if (!fieldDiff(b, kept).length) { taken[side === 'target' ? 'source' : 'target']++; continue; }
         conflicts.push({ kind, id, label: itemLabel(kind, kept), key: null, base: copy(b), target: copy(t), source: copy(s), choice: null });
         continue;
       }
@@ -140,10 +190,14 @@ function mergeWith(base, target, source, KEYED, SETTINGS) {
       let fromT = false, fromS = false;
       for (const key of new Set([...Object.keys(b), ...Object.keys(t), ...Object.keys(s)])) {
         if (key === 'id') continue;
-        const tChanged = !same(b[key], t[key]), sChanged = !same(b[key], s[key]);
+        if (NOT_A_CHANGE.has(key)) {                                                       // (goes in without a word, unless the target has its own)
+          if (same(b[key], t[key]) && !same(b[key], s[key])) { if (s[key] === undefined) delete merged[key]; else merged[key] = copy(s[key]); }
+          continue;
+        }
+        const eq = (x, y) => sameField(t, key, x, y), tChanged = !eq(b[key], t[key]), sChanged = !eq(b[key], s[key]);
         if (!sChanged) { if (tChanged) fromT = true; continue; }                    // target's, or nobody's
-        if (!tChanged || same(t[key], s[key])) { if (s[key] === undefined) delete merged[key]; else merged[key] = copy(s[key]); if (tChanged) fromT = true; else fromS = true; continue; }
-        conflicts.push({ kind, id, label: itemLabel(kind, t), key, base: copy(b[key]), target: copy(t[key]), source: copy(s[key]), choice: null });
+        if (!tChanged || eq(t[key], s[key])) { if (s[key] === undefined) delete merged[key]; else merged[key] = copy(s[key]); if (tChanged) fromT = true; else fromS = true; continue; }
+        conflicts.push({ kind, id, label: itemLabel(kind, t), key, words: fieldWords(t, key), base: copy(b[key]), target: copy(t[key]), source: copy(s[key]), choice: null });
       }
       if (fromT && fromS) taken.both++; else if (fromT) taken.target++; else if (fromS) taken.source++;
       push(merged);
@@ -152,9 +206,9 @@ function mergeWith(base, target, source, KEYED, SETTINGS) {
   }
   for (const key of SETTINGS) {
     const b = base && base[key], t = target && target[key], s = source && source[key];
-    const tChanged = !same(b, t), sChanged = !same(b, s);
+    const tChanged = !sameSetting(key, b, t), sChanged = !sameSetting(key, b, s);
     if (!sChanged) continue;
-    if (!tChanged || same(t, s)) { if (s === undefined) delete result[key]; else result[key] = copy(s); taken.source++; continue; }
+    if (!tChanged || sameSetting(key, t, s)) { if (s === undefined) delete result[key]; else result[key] = copy(s); taken.source++; continue; }
     conflicts.push({ kind: 'settings', id: key, label: key, key, base: copy(b), target: copy(t), source: copy(s), choice: null });
   }
   return { result, conflicts, taken };

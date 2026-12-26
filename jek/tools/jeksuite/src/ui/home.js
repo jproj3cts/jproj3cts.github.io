@@ -1,4 +1,4 @@
-import { KIND_WORD, diffProject, merge3, resolve, showValue } from '../../../shared/io/merge.js';
+import { KIND_WORD, diffProject, merge3, plainWord, resolve, showChange } from '../../../shared/io/merge.js';
 import { diffNodes } from '../../../shared/ui/diff.js';
 import { track } from '../../../shared/io/usage.js';
 import { expRead, expWrite } from '../../../shared/core/exp-list.js';
@@ -28,15 +28,15 @@ let pickedAt = '', pickAnchor = null;
 /* what is being dragged ({ benches, folders }), every bench of the workspace as last read (for what each folder
    holds), and what the keys do in the list shown (Ctrl+A, Delete, F2, Escape) */
 let dragItems = null, noDrop = '', noDropT = null, allSeen = null, homeKeys = null;
-/* a name asked for in a small dialog (a fork's, a copy's): the name given, or null when it is cancelled */
-function askName(title, label, value, okLabel) {
+/* a name asked for in a small dialog (a copy's): the name given, or null when it is cancelled */
+function askName(title, label, value, okLabel, note) {
   return new Promise(res => {
     let dlg = document.getElementById('spaceNameDialog'), out = null;
     if (dlg) dlg.remove();
     const inp = h('input', { type: 'text', id: 'spaceNameInput', value, spellcheck: 'false', maxlength: '120' });
     dlg = h('dialog', { class: 'rt-dialog', id: 'spaceNameDialog', 'aria-labelledby': 'spaceNameTitle' }, h('h2', { id: 'spaceNameTitle' }, title),
       h('form', { method: 'dialog', onsubmit: e => { e.preventDefault(); out = inp.value.trim(); dlg.close(); } },
-        h('div', { class: 'rt-rows' }, h('div', { class: 'rt-f wide' }, h('label', { for: 'spaceNameInput' }, label), inp)),
+        h('div', { class: 'rt-rows' }, h('div', { class: 'rt-f wide' }, h('label', { for: 'spaceNameInput' }, label), inp)), note ? h('p', { class: 'rt-subsmall' }, note) : null,
         h('div', { class: 'rt-actions' }, h('button', { class: 'rt-btn', type: 'button', onclick: () => dlg.close() }, 'Cancel'), h('button', { class: 'rt-btn primary', type: 'submit', id: 'spaceNameOk' }, okLabel))));
     dlg.addEventListener('close', () => { dlg.remove(); res(out); });
     document.body.append(dlg); dlg.showModal(); inp.select();
@@ -254,6 +254,25 @@ async function homeDownload(b) {
     track('cloud', 'file.download');
   } catch (err) { toast('Could not download “' + b.name + '”: ' + err.message, true); }
 }
+/* a project saved to this computer as its app's own file, as it is in the cloud now */
+const FILE_EXT = { jekray: 'jekray', jekoptic: 'optic', jekfilm: 'coat', jekrf: 'jekrf', jekrfd: 'rfd', jekion: 'jekion', jekcad: 'jekcad', jekbox: 'jekbox' };
+async function homeSaveFile(b) {
+  try {
+    const { content } = await api('/v1/benches/' + b.id);
+    let kind = b.tool; try { kind = TOOL_OF_FORMAT[JSON.parse(content).format] || kind; } catch (err) { /* as marked */ }
+    const name = (b.name.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '').trim() || 'Untitled') + '.' + (FILE_EXT[kind] || 'jekray');
+    const url = URL.createObjectURL(new Blob([content], { type: 'application/json' })), a = h('a', { href: url, download: name });
+    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
+    track('cloud', 'bench.download');
+  } catch (err) { toast('“' + b.name + '” was not downloaded: ' + whyNot(err), true); }
+}
+/* everything, as a zip the API makes (jek-api/src/export.js): what is in it said first */
+async function downloadAll() {
+  if (!await askYes('Download everything', 'One zip with what you and your teams keep in the cloud, in its folders: each bench and design as its app’s own file, each uploaded file as it was, the benches behind your share links, and your account’s details as text. '
+    + 'What is in the Bin is not in it, nor earlier versions. Unzip it first: a file from it opens with File › Open in its app.', 'Download the zip', true)) return;
+  const a = h('a', { href: API_BASE + '/v1/me/export', download: '' });
+  document.body.append(a); a.click(); a.remove();
+}
 /* files from this computer kept in a folder: each checked here for its kind and size first, then uploaded */
 async function homeUpload(ws, folder, list) {
   const files = [...list], left = [], ok = [];
@@ -318,15 +337,20 @@ function homeCopy(b, btn) {
     });
   });
 }
-// a fork: of the bench as it is now, or of one of its versions; named first
+// a copy beside it, in the same folder, of the bench as it is now or of one of its versions; named first. It remembers what
+// it was made from (the API calls it a fork)
 function homeFork(b, version, after) {
-  askName('Fork “' + b.name + '”' + (version ? ' from version ' + version : ''), 'Name of the fork', b.name + (version ? ' (v' + version + ')' : ' (fork)'), 'Fork').then(name => {
+  const w = (account ? account.workspaces : []).find(x => x.id === (b.workspace_id || cloudPlace.ws));
+  const path = b.folder_id && allSeen && allSeen.ws === (w && w.id) ? folderPath(allSeen.folders, b.folder_id).map(f => f.name).join(' › ') : '';
+  const where = path ? 'the folder “' + path + '”' : b.folder_id ? 'the same folder' : w ? placeName(w) : 'the same place', team = w && w.kind !== 'personal' && path ? ' of ' + w.name : '';
+  askName('Make a copy of “' + b.name + '”' + (version ? ', version ' + version : ''), 'Name of the copy', b.name + (version ? ' (v' + version + ')' : ' (copy)'), 'Make the copy',
+    'It goes in ' + where + team + '. “' + b.name + '” is not changed, and changes made to the copy can be brought into it later.').then(name => {
     if (name === null) return;
     homeSay(async () => {
-      const f = await api('/v1/benches/' + b.id + '/fork', Object.assign({ method: 'POST' }, jsonBody(Object.assign({ name: name || undefined }, version ? { version } : {}))));
+      const f = await api('/v1/benches/' + b.id + '/fork', Object.assign({ method: 'POST' }, jsonBody(Object.assign({ name: name || b.name + ' (copy)' }, version ? { version } : {}))));
       if (after) after(f); else cloudPlace.flash = f.id;
       return f;
-    }, f => 'Forked as “' + f.name + '”')();
+    }, f => 'Made the copy “' + f.name + '” in ' + where + team, 'The copy was not made')();
   });
 }
 /* ---------- compare and merge ----------
@@ -359,7 +383,7 @@ async function homeCompare(b, va, vb, now) {
 }
 function homeMerge(target, source, baseVersion, baseBench) {
   mergeDialog({
-    title: 'Merge “' + source.name + '” into “' + target.name + '”', target, source,
+    title: 'Bring the changes of “' + source.name + '” into “' + target.name + '”', target, source,
     baseWord: 'version ' + baseVersion + ' of “' + (baseBench === target.id ? target.name : source.name) + '”',
     parts: async () => { const [base, T, S] = await Promise.all([versionContent(baseBench, baseVersion), api('/v1/benches/' + target.id), api('/v1/benches/' + source.id)]); return { base, T, S }; },
     sourceWord: '“' + source.name + '”', keptLabel: 'Before merging “' + source.name + '”', mergedLabel: (T, S) => 'Merged from “' + source.name + '”, version ' + S.version,
@@ -384,19 +408,21 @@ async function mergeDialog(o) {
     m = merge3(parts.base, tc, sc);
   } catch (err) { body.replaceChildren(h('p', { class: 'rt-error' }, err.message)); return; }
   const brings = diffProject(JSON.parse(T.content), resolve(m));
-  const n = m.taken.source + m.taken.both;
   const rows = m.conflicts.map((c, i) => {
-    const pick = side => h('label', null, h('input', { type: 'radio', name: 'mc' + i, value: side, checked: side === 'target', onchange: () => { c.choice = side; } }), ' ' + (side === 'target' ? '“' + target.name + '”: ' : (source.id ? '“' + source.name + '”: ' : 'Mine: ')) + (c.key ? showValue(c[side]) : c[side] ? 'keep it' : 'remove it'));
-    return h('li', null, h('span', null, KIND_WORD[c.kind] + ' ' + c.label + (c.key && c.kind !== 'settings' ? ', ' + c.key : '')), pick('target'), pick('source'));
+    const [mineIs, theirsIs] = c.key ? showChange(c.target, c.source, c.words && c.words[1]) : [c.target, c.source].map(v => (v ? 'keep it' : 'remove it'));
+    const pick = side => h('label', null, h('input', { type: 'radio', name: 'mc' + i, value: side, checked: side === 'target', onchange: () => { c.choice = side; } }), ' ' + (side === 'target' ? '“' + target.name + '”: ' : (source.id ? '“' + source.name + '”: ' : 'Mine: ')) + (side === 'target' ? mineIs : theirsIs));
+    return h('li', null, h('span', null, KIND_WORD[c.kind] + ' ' + c.label + (c.key && c.kind !== 'settings' ? ', ' + (c.words ? c.words[0] : plainWord(c.key)) : '')), pick('target'), pick('source'));
   });
+  // (how many go in is how many are listed under it, and follows the choices)
+  const goesIn = d => d.count + (d.count === 1 ? ' change goes in' : ' changes go in'), count = h('span', { id: 'mergeCount' }, goesIn(brings));
   body.replaceChildren(
-    h('p', null, o.sourceWord + (S.version ? ' (version ' + S.version + ')' : '') + ', since ' + o.baseWord + ': ' + n + (n === 1 ? ' change goes in' : ' changes go in') + (m.taken.target ? ', beside ' + m.taken.target + ' of “' + target.name + '”’s own' : '') + '. ' +
+    h('p', null, o.sourceWord + (S.version ? ' (version ' + S.version + ')' : '') + ', since ' + o.baseWord + ': ', count, '. ' +
       (m.conflicts.length ? 'Both changed the same thing in ' + m.conflicts.length + (m.conflicts.length === 1 ? ' place: choose which to keep.' : ' places: choose which to keep.') : 'Nothing clashes.')),
     ...(m.conflicts.length ? [h('h3', null, 'Choose'), h('ul', { class: 'rt-difflist conflicts' }, ...rows)] : []),
     h('h3', null, 'What “' + target.name + '” will gain'), ...diffNodes(brings, 'now', 'merged').slice(1),
     h('p', { class: 'rt-subsmall' }, '“' + target.name + '” as it is now is kept as a version first (“' + o.keptLabel + '”). The merged bench is saved as a version of its own, at the head of “' + target.name + '”’s history; restore the version before to take it back.'));
   // the gains list follows the choices
-  body.addEventListener('change', () => { const d = diffProject(JSON.parse(T.content), resolve(m)); const ul = body.querySelectorAll('ul.rt-difflist:not(.conflicts)')[0]; const fresh = diffNodes(d, 'now', 'merged').slice(1)[0]; if (ul && fresh) ul.replaceWith(fresh); });
+  body.addEventListener('change', () => { const d = diffProject(JSON.parse(T.content), resolve(m)); const ul = body.querySelectorAll('ul.rt-difflist:not(.conflicts)')[0]; const fresh = diffNodes(d, 'now', 'merged').slice(1)[0]; if (ul && fresh) ul.replaceWith(fresh); count.textContent = goesIn(d); });
   go.disabled = false;
   go.onclick = async () => {
     go.disabled = true;
@@ -720,7 +746,7 @@ export async function fillHome({ quiet } = {}) {
       used && (active || used.bytes) ? h('span', null, kb(used.bytes) + ' of ' + kb(used.quota) + ' used') : null,
       used && (active || used.bytes) ? h('div', { class: 'rt-hmeter', role: 'progressbar', 'aria-label': 'Cloud storage used', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(Math.round(100 * used.bytes / used.quota)) },
         h('span', { style: 'width:' + Math.min(100, Math.max(1, 100 * used.bytes / used.quota)).toFixed(1) + '%' })) : null,
-      h('a', { href: API_BASE + '/v1/me/export', class: 'rt-link' }, 'Download everything (.zip)'),
+      h('button', { type: 'button', class: 'rt-link', id: 'homeExport', onclick: downloadAll }, 'Download everything (.zip)'),
       h('span', null, 'Signed in as ' + (account.user.name || account.user.email || 'you')))].filter(Boolean));
   decorate();
   (P.view === 'recent' && !P.q && Array.isArray(data.benches) ? Promise.resolve(data) : api('/v1/workspaces/' + ws + '/benches')).then(all => {
@@ -742,7 +768,7 @@ export async function fillHome({ quiet } = {}) {
   if (viewing) crumbs.append(' ', h('span', { class: 'rt-hviewonly', title: VIEW_ONLY + ' Its owner or an admin can make you an editor.' }, 'View only'));
   document.getElementById('homeWhere').textContent = appPage ? appPage.name : top;
   note.hidden = active || P.view === 'history';
-  note.replaceChildren('Saving, forking and organising need JEKrayPro. Benches here can still be opened and downloaded. ', link('Subscribe', () => showSubscribe()));
+  note.replaceChildren('Saving, copying and organising need JEKrayPro. Benches here can still be opened and downloaded. ', link('Subscribe', () => showSubscribe()));
   // the tools: sort, grid or rows, a new folder
   const listing = P.view !== 'history' && P.view !== 'bin', sortHere = P.view === 'links' ? ['changed', 'name', 'size'] : Object.keys(SORTS);
   // (the benches as a table: its headings sort it, so the list of orders is for the cards)
@@ -786,8 +812,8 @@ export async function fillHome({ quiet } = {}) {
       team ? h('p', { class: 'rt-hteamline' }, 'Shared with everyone in ' + top + '. ', link('Members', () => showMembers(wsInfo))) : null,
       h('div', { class: 'rt-actions' },
         h('button', { type: 'button', class: 'rt-btn primary', onclick: () => homeOpenBench(b.id, null, b) }, 'Open in ' + inApp(b.tool)),
-        can ? h('button', { type: 'button', class: 'rt-btn', onclick: () => homeFork(b, null, () => {}) }, homeIcon('fork'), ' Fork') : null),
-      helpLine('Not every save is kept as a version, so the numbers can skip.', ['A version is kept on Save to cloud, about every 10 minutes while it saves itself, when one is saved over another from a different tab or person, before a restore, and wherever a fork was made. The last 50 are kept, then one a day for 90 days, and every fork’s starting point for good.'], 'rt-subsmall'));
+        can ? h('button', { type: 'button', class: 'rt-btn', onclick: () => homeFork(b, null, () => {}) }, homeIcon('fork'), ' Make a copy') : null),
+      helpLine('Not every save is kept as a version, so the numbers can skip.', ['A version is kept on Save to cloud, about every 10 minutes while it saves itself, when one is saved over another from a different tab or person, before a restore, and wherever a copy was made. The last 50 are kept, then one a day for 90 days, and what every copy was made from for good.'], 'rt-subsmall'));
     // the events, newest first: a fork comes just after the version it was made from
     // the bench as it is now has a row too when it is not kept as a version (yet), so that it can be compared
     const kept = data.versions.some(v => v.version === b.version), states = kept ? data.versions : [{ version: b.version, created_at: b.updated_at, size_bytes: b.size_bytes, created_by: b.updated_by, now: true }, ...data.versions];
@@ -832,15 +858,15 @@ export async function fillHome({ quiet } = {}) {
     const rows = ev.map(e => {
       if (e.kind === 'v') {
         const v = e.v;
-        return h('div', { class: 'rt-hev' + (v.version === b.version ? ' head' : '') },
+        return h('div', { class: 'rt-hev' + (v.version === b.version ? ' head' : '') + (P.cmp === v.version ? ' cmp' : ''), 'aria-current': P.cmp === v.version ? 'true' : null },
           h('span', { class: 'when' }, whenAgo(v.created_at)),
-          h('span', { class: 'what' }, 'Version ' + v.version, ' ', h('small', null, [v.now ? 'as it is now, not kept as a version yet' : v.version === b.version ? 'current' : null, v.created_by && v.created_by.name, v.label, kb(v.size_bytes)].filter(Boolean).join(' · '))),
+          h('span', { class: 'what' }, 'Version ' + v.version, ' ', h('small', null, [P.cmp === v.version ? 'to compare' : null, v.now ? 'as it is now, not kept as a version yet' : v.version === b.version ? 'current' : null, v.created_by && v.created_by.name, v.label && v.label.replace(/^Forked from /, 'Copied from '), kb(v.size_bytes)].filter(Boolean).join(' · '))),
           h('span', { class: 'acts' },
             v.now ? link('Open', () => homeOpenBench(b.id, null, b)) : link('Open a copy', () => homeOpenBench(b.id, v.version, b)),
             states.length < 2 ? null : P.cmp === v.version ? link('Cancel compare', () => { P.cmp = null; fillHome(); })
               : P.cmp ? link('Compare with v' + P.cmp, () => { const a = P.cmp; P.cmp = null; fillHome(); compare(a, v.version); })
               : link('Compare…', () => { if (unlike) { cannotCompare(b, unlike); return; } P.cmp = v.version; fillHome(); toast('Now choose the version to compare it with'); }),
-            can ? link('Fork from here', () => homeFork(b, v.now ? null : v.version, () => {})) : null,
+            can ? link('Make a copy of it', () => homeFork(b, v.now ? null : v.version, () => {})) : null,
             can && v.version !== b.version ? link('Restore', restore(v.version)) : null));
       }
       if (e.kind === 'f') {
@@ -848,14 +874,14 @@ export async function fillHome({ quiet } = {}) {
         return h('div', { class: 'rt-hev fork', style: '--lane:' + COLOURS[(e.lane - 1) % COLOURS.length] },
           f.thumb ? h('img', { class: 'thumb', src: API_BASE + f.thumb, alt: '', loading: 'lazy' }) : h('span', { class: 'thumb', 'aria-hidden': 'true' }),
           h('span', { class: 'what' }, homeIcon('fork'), ' ', link(f.name, toHist(f.id, f.name)), ' ',
-            h('small', null, ['forked from version ' + f.version, f.created_by, whenAgo(f.created_at), f.forks ? (f.forks === 1 ? '1 fork of its own' : f.forks + ' forks of its own') : null].filter(Boolean).join(' · '))),
+            h('small', null, ['copied from version ' + f.version, f.created_by, whenAgo(f.created_at), f.forks ? (f.forks === 1 ? '1 copy of its own' : f.forks + ' copies of its own') : null].filter(Boolean).join(' · '))),
           h('span', { class: 'acts' }, link('Open', () => homeOpenBench(f.id, null, { tool: b.tool })), link('History', toHist(f.id, f.name)),
-            can ? mergeLink('Merge into this bench…', () => homeMerge({ id: b.id, name: b.name }, { id: f.id, name: f.name }, f.version, b.id)) : null));
+            can ? mergeLink('Bring its changes into this one…', () => homeMerge({ id: b.id, name: b.name }, { id: f.id, name: f.name }, f.version, b.id)) : null));
       }
       return h('div', { class: 'rt-hev origin' },
-        h('span', { class: 'what' }, 'Forked from ', link('“' + origin.name + '”', toHist(origin.id, origin.name)), ', version ' + origin.version),
+        h('span', { class: 'what' }, 'Copied from ', link('“' + origin.name + '”', toHist(origin.id, origin.name)), ', version ' + origin.version),
         h('span', { class: 'acts' },
-          mergeLink('Merge this fork into it…', () => homeMerge({ id: origin.id, name: origin.name }, { id: b.id, name: b.name }, origin.version, origin.id)),
+          mergeLink('Bring this copy’s changes into it…', () => homeMerge({ id: origin.id, name: origin.name }, { id: b.id, name: b.name }, origin.version, origin.id)),
           can ? mergeLink('Bring its changes in…', () => homeMerge({ id: b.id, name: b.name }, { id: origin.id, name: origin.name }, origin.version, origin.id)) : null));
     });
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -888,7 +914,7 @@ export async function fillHome({ quiet } = {}) {
       });
     };
     box.replaceChildren(h('div', { class: 'rt-hhist' }, side, h('div', null,
-      h('h3', null, 'Versions and forks'),
+      h('h3', null, 'Versions and copies'),
       ev.length ? graph : h('p', { class: 'rt-hempty' }, 'No versions kept yet.'))));
     if (homeRO) homeRO.disconnect();
     if (ev.length) { draw(); homeRO = new ResizeObserver(() => requestAnimationFrame(draw)); homeRO.observe(list); }
@@ -1043,8 +1069,10 @@ export async function fillHome({ quiet } = {}) {
       writer ? ['Delete', 'trash', () => binItems([b]), 'danger'] : null] : [
       ['Open in ' + app.name, 'open', () => homeOpenBench(b.id, null, b)],
       ['History', 'history', () => { Object.assign(P, { view: 'history', history: { id: b.id, name: b.name } }); fillHome(); }],
-      can ? ['Fork…', 'fork', () => homeFork(b)] : null,
+      can ? ['Make a copy…', 'fork', () => homeFork(b)] : null,
+      b.forked_from && !notCompared(app.id) ? ['Bring its changes into “' + b.forked_from.name + '”…', 'move', () => homeMerge({ id: b.forked_from.id, name: b.forked_from.name }, { id: b.id, name: b.name }, b.forked_from.version, b.forked_from.id)] : null,
       copyPlaces(ws).length ? ['Copy to…', 'copy', () => setTimeout(() => homeCopy(b, more))] : null,
+      ['Download', 'download', () => homeSaveFile(b)],
       'sep',
       viewing ? viewNote() : null,
       can ? ['Rename', 'rename', () => setTimeout(rename)] : null,
@@ -1071,7 +1099,7 @@ export async function fillHome({ quiet } = {}) {
     const whereLink = b.folder_id && byId.get(b.folder_id) ? pathLink(b.folder_id) : null;
     const daysLeft = bin ? Math.max(0, Math.ceil(30 - (Date.now() - b.deleted_at) / 864e5)) : 0;
     const when = (bin ? (tbl ? '' : 'Deleted ') + whenAgo(b.deleted_at) + ' · ' + countOf(daysLeft, 'day') + ' left' : (tbl ? '' : 'Changed ') + whenAgo(b.updated_at)) + (team && b.updated_by ? ' by ' + b.updated_by.name : '');
-    const fork = b.forked_from ? h('small', { class: 'rt-hfork', title: 'Forked from “' + b.forked_from.name + '”, version ' + b.forked_from.version }, homeIcon('fork'), 'from “' + b.forked_from.name + '”') : null;
+    const fork = b.forked_from ? h('small', { class: 'rt-hfork', title: 'Copied from “' + b.forked_from.name + '”, version ' + b.forked_from.version }, homeIcon('fork'), 'from “' + b.forked_from.name + '”') : null;
     const who = b.editing && account && b.editing.id !== account.user.id ? h('small', { class: 'rt-hwho', title: b.editing.name + ' has this bench open to edit' }, avatarNode(b.editing, 'small'), b.editing.name + ' is editing') : null;
     // changes made in this browser that the cloud has not had yet: they go up when the app next has it open
     const waits = !bin && kept.some(k => k.id === b.id && k.waiting) ? h('small', { class: 'rt-hwaits', title: 'Changes made in this browser that are not in the cloud yet. They are sent when it is open in ' + inApp(b.tool) + ' and there is a connection.' }, homeIcon('cloud'), 'Changes waiting in this browser') : null;
@@ -1281,7 +1309,7 @@ export function signedOutView() {
   box.replaceChildren(
     h('div', { class: 'rt-hsignin' },
       h('h2', null, 'Sign in to see your benches'),
-      h('p', null, 'JEKsuite holds every bench you keep in the cloud, from every JEK app, in your workspace and your teams’: open any of them in its app, see its history, fork, compare and merge versions, and manage your account, plan and teams. One account signs you in to every app.'),
+      h('p', null, 'JEKsuite holds every bench you keep in the cloud, from every JEK app, in your workspace and your teams’: open any of them in its app, see its history, make copies, compare versions and bring changes together, and manage your account, plan and teams. One account signs you in to every app.'),
       h('div', { class: 'rt-actions', style: 'justify-content:flex-start' }, h('button', { type: 'button', class: 'rt-btn primary', id: 'homeSignIn', onclick: openAccountMenu }, 'Sign in or create an account'),
         h('button', { type: 'button', class: 'rt-btn', onclick: () => showSubscribe() }, 'JEKrayPro: plans and prices')),
       homePriceLine()),

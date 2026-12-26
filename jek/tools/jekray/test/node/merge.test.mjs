@@ -1,7 +1,7 @@
 /* Comparing and merging benches: the pure module, on hand-built benches. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { diffProject, merge3, resolve } from '../../../shared/io/merge.js';
+import { diffProject, merge3, resolve, showChange } from '../../../shared/io/merge.js';
 
 const el = (id, type, extra = {}) => ({ id, type, name: type, x: 0, y: 0, angle: 0, bench: 'b1', ...extra });
 const bench = (elements, extra = {}) => ({ format: 'jekray', version: 3, name: 'B', benches: [{ id: 'b1', name: 'Bench 1' }], tab: 'b1', elements, fibres: [], notes: '', snap: 1, ...extra });
@@ -12,11 +12,49 @@ test('compare: added, removed and changed items, and settings', () => {
   const a = bench([el('l', 'laser'), el('m', 'mirror', { x: 50 }), el('s', 'screen')]);
   const b = bench([el('l', 'laser'), el('m', 'mirror', { x: 60, angle: 45 }), el('n', 'lens')], { snap: 5, notes: 'hi' });
   const d = diffProject(a, b);
-  assert.equal(d.count, 5);
+  assert.equal(d.count, 6);                     // (each setting listed is a change: m's x and angle, one removed, one added, two of the bench)
   assert.deepEqual(d.items.map(i => [i.change, i.id]), [['changed', 'm'], ['removed', 's'], ['added', 'n']]);
   assert.deepEqual(d.items[0].fields.map(f => [f.key, f.from, f.to]), [['x', 50, 60], ['angle', 0, 45]]);
   assert.deepEqual(d.settings.map(s => s.key), ['snap', 'notes']);
   assert.equal(diffProject(a, clone(a)).count, 0);
+});
+
+test('compare: what one file leaves out is compared at its default, and only what a person changed is listed', () => {
+  const a = bench([el('m', 'mirror', { length: 25.4 }), el('l', 'fcomp', { kind: 'laser', wavelength: 1550 }), el('q', 'some-mod')]);
+  const b = clone(a);
+  // written by a newer app, or by looking at it: no change
+  Object.assign(b.elements[0], { named: true, beamView: 'field', reflect: 100, k: 0, R: null, hide3d: false, sweeps: {} });
+  Object.assign(b.elements[1], { coh: 0, rep: 80, pol: 's' }); Object.assign(b.elements[2], { size: 0, on: false, note: '' });
+  Object.assign(b, { view: { cx: 9 }, tab: 'b2', style: { parts: 'solid' }, labelMm: 4, maxBounces: 200, ghosts: false, measures: [] }); b.benches[0].view = { cx: 1 };
+  assert.deepEqual(diffProject(a, b), { items: [], settings: [], count: 0 });
+  assert.equal(diffProject(b, a).count, 0);
+  // what is not at its default is one: a mirror's reflectance (100 when left out), and passing nothing is not leaving it out
+  const c = clone(a); Object.assign(c.elements[0], { reflect: 0, transmit: 0, length: 30 }); c.elements[1].tau = 90; c.elements[2].size = 3;
+  const d = diffProject(a, c);
+  assert.deepEqual(d.items.map(i => i.fields.map(f => [f.label || f.key, f.unit])), [[['Width', 'mm'], ['Reflectance', '%'], ['Passes through', '%']], [['Pulse duration', 'fs']], [['size', undefined]]]);
+  assert.equal(d.count, 5);
+  // inside a setting: only what differs of it
+  const f = clone(a), g = clone(a); f.elements[0].film = { n: 1.5, t: 0.1 }; g.elements[0].film = { n: 1.5, t: 0.2 };
+  assert.deepEqual(diffProject(f, g).items[0].fields, [{ key: 'film.t', from: 0.1, to: 0.2, label: 'Thickness', unit: 'mm' }]);
+});
+
+test('merge: defaults written in, and how it is looked at, clash with nothing and are not counted', () => {
+  const base = bench([el('m', 'mirror', { length: 25 })], { view: { cx: 0 } });
+  const target = bench([el('m', 'mirror', { length: 25, named: true, reflect: 100, k: 0 })], { view: { cx: 1 }, tab: 'b1' });
+  const source = bench([el('m', 'mirror', { length: 30, k: 0, offset: 0, beamView: 'field' })], { view: { cx: 2 }, tab: 'b2' });
+  const m = merge3(base, target, source);
+  assert.deepEqual(m.conflicts, []);
+  assert.deepEqual(m.taken, { target: 0, source: 1, both: 0 });
+  const out = resolve(m);
+  assert.equal(out.elements[0].length, 30); assert.equal(out.elements[0].named, true); assert.equal(out.view.cx, 1);
+  assert.equal(diffProject(target, out).count, 1);
+});
+
+test('two long values are shown from where they differ, and a number with its unit', () => {
+  const long = 'A note on the bench that runs on for a while before it says ';
+  const [x, y] = showChange(long + 'one', long + 'two');
+  assert.notEqual(x, y); assert.match(x, /^“….*one”$/); assert.match(y, /^“….*two”$/);
+  assert.deepEqual(showChange(25.4, 30, 'mm'), ['25.4 mm', '30 mm']); assert.deepEqual(showChange(0, 45, '°'), ['0°', '45°']); assert.deepEqual(showChange(null, true), ['none', 'on']);
 });
 
 test('merge: each side’s own changes go in, the same change once, and target’s order is kept', () => {

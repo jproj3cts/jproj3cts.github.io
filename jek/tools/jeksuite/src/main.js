@@ -3,6 +3,7 @@ import './../../shared/core/runtime.js';
 import './../../shared/core/exp-list.js';
 import './../../shared/core/app-hooks.js';
 import './../../shared/core/src-tag.js';
+import './../../shared/core/part-words.js';
 import './../../shared/io/merge.js';
 import './../../shared/io/usage.js';
 import './../../shared/ui/dom.js';

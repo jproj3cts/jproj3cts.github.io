@@ -176,7 +176,7 @@ async function finding(visit) {
     const got = [await items('.rt-hcard[data-bench=b1] .rt-hopen'), await items('.rt-hcard[data-folder=f1] .rt-hopen'), await items('#homeRail [data-tree=f1] .rt-htgo')];
     await p.click('#homeRail [data-tree=f1] .rt-htgo', { button: 'right' }); await p.click('.rt-hmenu button:has-text("Rename")'); await p.fill('#homeRail .rt-hrename', 'Sensing'); await p.keyboard.press('Enter');
     await p.waitForSelector('.rt-hcard[data-folder=f1]:has-text("Sensing")').catch(() => {});
-    ok('SU-29: the right button opens the page’s own menu on a card, a folder and a folder in the rail, where Rename types in place', /^Open in JEKray,History,Fork/.test(got[0]) && got[1] === 'Open,Rename,Move to…,Delete' && got[2] === got[1] && !!(await p.$('.rt-hcard[data-folder=f1]:has-text("Sensing")')), got);
+    ok('SU-29: the right button opens the page’s own menu on a card, a folder and a folder in the rail, where Rename types in place', /^Open in JEKray,History,Make a copy/.test(got[0]) && got[1] === 'Open,Rename,Move to…,Delete' && got[2] === got[1] && !!(await p.$('.rt-hcard[data-folder=f1]:has-text("Sensing")')), got);
   });
   await visit('Search', async (p, ok, t, calls) => {
     const find = async q => { await p.fill('#homeSearch', q); await p.waitForTimeout(600); };
@@ -405,6 +405,38 @@ async function decided(visit) {
     const foot = await p.textContent('.rt-hfoot'); await t.rail('Recent'); const recent = await p.textContent('#homeList');
     ok('SU-9: no storage shown that a free account cannot use; Recent says where the work is', !/used/.test(foot) && /each app keeps yours in this browser/.test(recent), [foot, recent]);
   }, { free: true, wait: '.rt-hempty', usage: 0 });
+  const mirror = (o = {}) => ({ id: 'm', type: 'mirror', name: 'M1', x: 0, y: 0, length: 25.4, ...o }), doc = (els, o = {}) => ({ format: 'jekray', version: 1, name: 'Spectrophotometer', elements: els, fibres: [], ...o });
+  await visit('Compare', async (p, ok, t, calls) => {
+    const long = 'Run at 20 °C with the cell filled and the lamp warmed for an hour, then ';
+    calls.data.contents = { 'b1@6': doc([mirror()], { notes: long + 'once more', view: { cx: 1 } }), 'b1@7': doc([mirror({ length: 30, named: true, k: 0, reflect: 100, beamView: 'field' })], { notes: long + 'twice', view: { cx: 9 }, tab: 'b2', maxBounces: 200 }) };
+    await t.menu('.rt-hcard[data-bench=b1]', 'History'); await p.waitForSelector('.rt-hevs'); await p.click('.rt-hev >> nth=0 >> text=Compare…'); await p.waitForSelector('.rt-hev.cmp');
+    const picked = await p.evaluate(() => [...document.querySelectorAll('.rt-hev.cmp')].map(x => x.querySelector('.what').textContent).join());
+    ok('SU-128: the version picked to compare is marked', /^Version 7 to compare/.test(picked), picked);
+    await p.click('text=Compare with v7'); await p.waitForSelector('#diffBody .rt-difflist'); const said = await p.textContent('#diffBody'), rows = await p.evaluate(() => [...document.querySelectorAll('#diffBody .fields')].map(x => x.textContent));
+    ok('SU-13: Compare lists what was changed, by the panel’s names with units, and counts what it lists', /: 2 changes\./.test(said) && rows[0] === 'Width: 25.4 mm to 30 mm' && rows.length === 2, [said, rows]);
+    ok('SU-128: a long value is shown from where it differs', /once more/.test(rows[1]) && /twice/.test(rows[1]), rows);
+  });
+  await visit('Copies', async (p, ok, t, calls) => {
+    const b3 = t.me().find(x => x.id === 'b3'), b1 = t.me().find(x => x.id === 'b1');
+    await t.rail('Levisense'); await t.menu('.rt-hcard[data-bench=b3]', 'Make a copy…'); const box = await p.textContent('#spaceNameDialog'), name = await p.inputValue('#spaceNameInput');
+    await p.click('#spaceNameOk'); await t.said(/Made the copy/); const note = await t.toast();
+    ok('SU-32: “Make a copy”, in the page’s own box, names the folder', /It goes in the folder “Levisense”/.test(box) && name === 'Michelson, 1064 nm (copy)' && /in the folder “Levisense”$/.test(note), [box, name, note]);
+    // a copy's changes brought into what it was made from
+    b3.forked_from = { id: 'b1', version: 6, name: 'Spectrophotometer' }; b1.content = JSON.stringify(doc([mirror({ named: true })])); b3.content = JSON.stringify(doc([mirror({ length: 30, k: 0 }), { id: 's', type: 'screen', name: 'Screen', x: 5 }], { view: { cx: 3 } })); calls.data.contents = { 'b1@6': doc([mirror()]) };
+    await t.rail('My benches'); await t.rail('Levisense'); const from = await p.textContent('.rt-hcard[data-bench=b3] .rt-hfork'); await t.menu('.rt-hcard[data-bench=b3]', 'Bring its changes into “Spectrophotometer”…');
+    await p.waitForSelector('#mergeBody .rt-difflist'); const m = await p.textContent('#mergeBody'), title = await p.textContent('#mergeTitle'), n = await p.textContent('#mergeCount'), listed = await p.locator('#mergeBody .rt-difflist > li').count();
+    ok('SU-32: a copy says where it came from, and its menu offers its changes to it', from === 'from “Spectrophotometer”' && title === 'Bring the changes of “Michelson, 1064 nm” into “Spectrophotometer”', [from, title]);
+    ok('SU-13: a merge counts what it lists', n === '2 changes go in' && listed === 2 && /Width: 25.4 mm to 30 mm/.test(m) && /Nothing clashes/.test(m), [n, listed, m]);
+  });
+  await visit('Downloads', async (p, ok, t) => {
+    const got = async go => { const [d] = await Promise.all([p.waitForEvent('download'), go()]); return d.suggestedFilename(); };
+    t.me().find(x => x.id === 'b1').content = JSON.stringify(doc([])); t.me().find(x => x.id === 'b2').content = JSON.stringify({ format: 'jekion', name: 'Q' });
+    const names = [await got(() => t.menu('.rt-hcard[data-bench=b1]', 'Download')), await got(() => t.menu('.rt-hcard[data-bench=b2]', 'Download'))]; Object.assign(t.me().find(x => x.id === 'b5'), { name: 'BBAR', content: JSON.stringify({ format: 'jekfilm', name: 'BBAR' }) }); await t.rail('Absorption');
+    names.push(await got(() => t.menu('.rt-hcard[data-bench=b5]', 'Download')));
+    ok('SU-30: a bench and a coating have Download, each as its app’s own file', names[0] === 'Spectrophotometer.jekray' && names[1] === 'Quadrupole trap.jekion' && names[2] === 'BBAR.coat', names);
+    await p.click('#homeExport'); const what = await ask(p), zip = await got(() => p.click('#spaceAskOk'));
+    ok('SU-70: Download everything says what is in it, and to unzip it', /in its folders/.test(what) && /Bin is not in it/.test(what) && /Unzip it first/.test(what) && /zip$/.test(zip), [what, zip]);
+  });
 }
 const base0 = p => new URL(p.url()).origin;
 const GROUPS = [saying, finding, layout, decided];

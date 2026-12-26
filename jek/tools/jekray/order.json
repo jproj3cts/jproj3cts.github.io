@@ -276,6 +276,7 @@
   "ui/part-icon.js",
   "ui/menu-aim.js",
   "io/packs.js",
+  "../../shared/core/part-words.js",
   "../../shared/io/merge.js",
   "../../shared/ui/diff.js",
   "../../shared/io/account.js",

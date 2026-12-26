@@ -1,6 +1,7 @@
 // What the apps keep in this browser, as JEKsuite reads it (src/core/kept.js).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { KEPT_KEYS, keptHere } from '../../src/core/kept.js';
 
 const store = o => k => (k in o ? (typeof o[k] === 'string' ? o[k] : JSON.stringify(o[k])) : null);

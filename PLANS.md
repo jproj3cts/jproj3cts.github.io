@@ -72,6 +72,8 @@ merge into it or delete it. Next: real users on the same tasks, then perhaps a s
 
 ## Known problems
 
+- JEKray's browser check 'A laser’s housing: chosen in the source’s panel…' failed once on GitHub (26 Dec 2026, run 51890834078, with 'Zoom to selection in 3D' in the same run), on a commit that
+  changed nothing of JEKray's own. Why was not seen: the log cuts the reason off.
 - JEKray's browser check 'A photodiode’s Roll view while a sweep plays…' failed once on main (25 Dec 2026, run 51820420615, first try) and passed on the re-run. It may read the plot after only four of the sweep's eight steps on a slow machine: not proved.
 - JEKray's browser check 'View › Zoom to selection in 3D…' failed twice on GitHub (25 Dec 2026, run 51777669941 and once at 6004b1e8), passing on the same code each time: it gives the camera 4 s to move. Probably a slow machine, not proved.
 - JEKray's own merge dialog (`io/cloud.js`) still counts by `m.taken`, and says Fork; JEKsuite counts what it lists (`mergeCount`) and says Make a copy.

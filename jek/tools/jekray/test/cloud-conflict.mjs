@@ -724,7 +724,7 @@ await scene('46 the clash window, and the note after it', async ({ p, S, other, 
   st.x = (await say()).x; st.note = await p.evaluate(() => document.getElementById('stay-replaced')?.textContent || '');
   await p.click('#stay-replaced button', { timeout: 3000 }).catch(e => { throw new Error('note ' + JSON.stringify(st)); }); await p.waitForTimeout(1000); st.back = (await say()).x;
   st.link = await p.evaluate(() => (JSON.parse(localStorage.getItem('jek-raytracer-session-v1')).cloudLink || {}).id || null);
-  return [st.open && !st.main && st.later && /Versions kept in this browser/.test(st.text) && /Cloud history/.test(st.text) && /x 120 \(yours 70\)/.test(st.text) && st.x === 120 && /Sam saved/.test(st.note) && st.back === 70 && !st.link, JSON.stringify(st)];
+  return [st.open && !st.main && st.later && /Versions kept in this browser/.test(st.text) && /Cloud history/.test(st.text) && /X 120 \(yours 70\)/.test(st.text) && st.x === 120 && /Sam saved/.test(st.note) && st.back === 70 && !st.link, JSON.stringify(st)];
 });
 await scene('47 New over a bench that is not saved', async ({ p, ctx, say }) => {
   await p.close(); let q = await ctx.newPage(); await q.goto(origin + '/jek/tools/jekray.html'); await ready(q);

@@ -106,3 +106,38 @@ Third batch, 25 Dec 2026 (C1E C2D C4E C7E; then the allowance was low). Every fi
 - **SU-10, 11, 12, 14, 29 again**: C1E, C4E, C7E.
 
 Not a fault: a bench's size falling as it is renamed (C2D). The test's copies kept the size of the indented file they were made from; mended.
+
+Fourth batch, 26 Dec 2026 (F, H, I1, on the API with migration 0025). In all six visits of F every version made could still be got back.
+### Two places at once
+- **SU-55** Someone else is editing, a change here: "Work on a copy" does not make the copy, but says "… is editing this bench … Take over, or work
+  on a copy" again. A circle. (F3E)
+- **SU-56** A bench replaced by a newer one from another computer, or taken over, says so for a few seconds only; whoever comes back finds their change
+  gone, Undo grey, and no word of where it is. (F1D, F2E, F2S twice, F3E)
+- **SU-57** "Saved somewhere else" sends people to "Earlier versions (File menu)", which JEKray's menu calls "Versions kept in this browser…". (F1D, F2E,
+  F2S) It does not say what differs, and "Save mine over it" is the button picked out. (F1D, F2E, F2S)
+- **SU-58** It offers no merge, as "version 6 is no longer in the history", where the version both came from was an autosave not kept. (F1D)
+- **SU-59** What is typed just as a newer version comes in is dropped (F1D): US-299 again?
+- **SU-60** The "… is editing this bench" notice is pale text on cream in the dark theme, and a tall box over the bench once a panel is open; no way to close it. (F3E)
+- **SU-61** A bench brought back from Versions kept in this browser looks like the cloud's own, and Save makes a second of the same name. (F2S)
+- **SU-62** JEKsuite's list does not follow what is done on another computer; a rename there is written over unsaid; renaming a deleted one says "No such
+  bench." and nothing of the bin. (F4D)
+### Files and links
+- **SU-63** Several files uploaded, one of a kind not kept: only "Kept 4 files in the folder" is seen, not the one refused. Alone it is told clearly, but not by
+  name. The kinds taken are not said beforehand. (H1E, H1S)
+- **SU-64** A project already open does not offer the new version of a file it uses, though JEKsuite has just said it would, until the part is picked. (H2D)
+- **SU-65** A file's card says no version number, nor that the version before is not kept. (H2D)
+- **SU-66** A deleted link says so for a moment over the last shared bench, still named and shown as if the link worked. (H3S)
+- **SU-67** A bench opened from a link looks like one's own; the address no longer holds the link. (H3S) No Share in a bench's menu in JEKsuite. (H3S)
+- **SU-68** A JEKcad document that holds only a sketch has an empty dark picture. (H1E, H1S)
+- **SU-69** "Keep it in this folder too" stands ticked when choosing a file already in the folder. (H1E, H1S, H2D)
+- **SU-70** The zip of everything, opened in JEKray, "is not valid JSON at line 47"; it is named jekray-export and nothing says what is in it. (G7S, H4E)
+- **SU-71** Opening a bench and picking a part made a new version with nothing changed. (H2D)
+- **SU-72** Insert a DXF is found only by guessing at an unlabelled button in a sketch. (H1E, H1S; JEKcad's own, only logged)
+- **SU-73** The New window says "in the folder you are looking at" beside "In: My benches", and does not name the folder. (H1E, H2D)
+### Teams
+- **SU-74** An editor can move their own bench into the team with one choice in a list, unasked, and cannot take it back; Move to does not say why the team's
+  files cannot be moved out. (I1S)
+- **SU-75** On the bench's page nothing says it is the team's. Who may do what is only in the account menu, and is not explained. (I1S)
+- **Again**: SU-7 F2S; SU-13 F1D, H2D; SU-14 H1E; SU-28 F2S; SU-29 F4D, H1E, H4E; SU-30 H4E; SU-33 H1E; SU-36 F3E, H2D; SU-42 F2S; SU-6 G6E.
+
+G6 was not full enough again (the files just fitted): once more, with 5 KB left.

@@ -96,7 +96,7 @@ const filled = (ws, by) => {
   put(ws, by, 'polarisation-spectroscopy.jekray', 'Untitled bench', F[4], 6.3, 6.1); put(ws, by, 'optical-tweezers.jekray', 'Trap for the poster', F[6], 71, 70); put(ws, by, 'optical-tweezers.jekray', 'Trap for the poster', F[11], 71, 40);
   put(ws, by, film, 'Notch for 780', F[3], 100, 99); put(ws, by, 'cube.stl', 'detector housing.stl', F[13], 100, 99);
 };
-for (const x of people) { if (x.kind === 'some' || x.kind === 'ended' || x.kind === 'big') dozen(x.ws, x.id); if (x.kind === 'full') filled(x.ws, x.id); if (x.kind === 'big') put(x.ws, x.id, 'cube.stl', 'scan of the whole room.stl', null, 80, 80, 1024 ** 3 - 80000); }
+for (const x of people) { if (x.kind === 'some' || x.kind === 'ended' || x.kind === 'big') dozen(x.ws, x.id); if (x.kind === 'full') filled(x.ws, x.id); if (x.kind === 'big') put(x.ws, x.id, 'cube.stl', 'scan of the whole room.stl', null, 80, 80, 1024 ** 3 - 66800); }
 for (const { id, m } of teams) { dozen(id, m[0].id); put(m[1].ws, m[1].id, 'mach-zehnder.jekray', 'My own Mach-Zehnder', null, 9, 8); }
 sql('files.sql', out);
 writeFileSync(join(dir, 'people.json'), JSON.stringify(people.slice(1)));

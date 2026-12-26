@@ -33,7 +33,7 @@ export function wireSavedLine(app) {
   // (the account, the connection and other people's leases change without a word to anyone)
   setInterval(() => { if (document.visibilityState !== 'hidden') savedShown(); }, 1000);
   for (const t of ['online', 'offline', 'focus']) window.addEventListener(t, savedShown);
-  if (typeof ResizeObserver === 'function') { const bar = savedBar(), ro = new ResizeObserver(savedFit); if (bar) for (const n of [bar, ...bar.children]) if (!n.contains(savedLine.el) || n === bar) ro.observe(n); }
+  if (typeof ResizeObserver === 'function') { const bar = savedBar(), ro = new ResizeObserver(savedFit); if (bar) for (const n of [bar, ...bar.children, ...bar.querySelectorAll('input[type="text"]')]) if (!n.contains(savedLine.el) || n === bar) ro.observe(n); }      // (the name too: a longer one in the same frame, before the bar is drawn)
   window.addEventListener('resize', savedFit);
 }
 /* what is said now */

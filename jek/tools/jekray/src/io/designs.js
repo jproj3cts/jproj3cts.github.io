@@ -381,7 +381,7 @@ export function opticPageSetup() {
     return;
   }
   const K = PAGE_KIND;
-  document.title = K.name + ' | ' + K.app;
+  document.title = K.name + ' | ' + K.app;                  // (until its file's name is known: io/saved-line.js)
   say('#btnNew', K.key === 'rfd' ? 'New RF design' : 'New design');
   say('#btnOpen', 'Open a ' + K.ext + ' file…');
   say('#btnSaveFile', 'Save as ' + K.ext);

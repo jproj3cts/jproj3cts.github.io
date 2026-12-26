@@ -2774,7 +2774,7 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
         </div>
         <div class="rt-more rt-file">
           <input class="rt-name" id="projName" type="text" aria-label="Bench name" spellcheck="false">
-          <span class="rt-saved" id="savedLine"></span>
+          <span class="rt-saved short" id="savedLine"></span>
         </div>
         <div class="rt-group rt-right">
           <button class="rt-btn rt-tbl rt-getpro" id="btnGetPro" type="button" hidden title="JEKrayPro: plans and prices">Get Pro</button>
@@ -87345,7 +87345,7 @@ function wireSavedLine(app) {
   // (the account, the connection and other people's leases change without a word to anyone)
   setInterval(() => { if (document.visibilityState !== 'hidden') savedShown(); }, 1000);
   for (const t of ['online', 'offline', 'focus']) window.addEventListener(t, savedShown);
-  if (typeof ResizeObserver === 'function') { const bar = savedBar(), ro = new ResizeObserver(savedFit); if (bar) for (const n of [bar, ...bar.children]) if (!n.contains(savedLine.el) || n === bar) ro.observe(n); }
+  if (typeof ResizeObserver === 'function') { const bar = savedBar(), ro = new ResizeObserver(savedFit); if (bar) for (const n of [bar, ...bar.children, ...bar.querySelectorAll('input[type="text"]')]) if (!n.contains(savedLine.el) || n === bar) ro.observe(n); }      // (the name too: a longer one in the same frame, before the bar is drawn)
   window.addEventListener('resize', savedFit);
 }
 /* what is said now */
@@ -88872,7 +88872,7 @@ function opticPageSetup() {
     return;
   }
   const K = PAGE_KIND;
-  document.title = K.name + ' | ' + K.app;
+  document.title = K.name + ' | ' + K.app;                  // (until its file's name is known: io/saved-line.js)
   say('#btnNew', K.key === 'rfd' ? 'New RF design' : 'New design');
   say('#btnOpen', 'Open a ' + K.ext + ' file…');
   say('#btnSaveFile', 'Save as ' + K.ext);

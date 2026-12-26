@@ -1266,7 +1266,7 @@ export async function fillHome({ quiet } = {}) {
       return true;
     };
     const aside = e => e.target.closest('.rt-hmore, .rt-link, .rt-hrename, .rt-hrestore, .rt-hmenu'), items = () => (picked.size + pickedF.size > 1 && isPicked(o.key) ? manyItems(o.more) : withClip(o.items(rename)));
-    const withClip = list => { if (bin) return list; const i = list.indexOf('sep'), at = i < 0 ? 1 : i + 1; return [...list.slice(0, at), ...(i < 0 ? ['sep'] : []), ...clipItems(), ...list.slice(at)]; };
+    const withClip = list => { if (bin) return list; const i = o.key[0] === 'f' ? -1 : list.indexOf('sep'), at = i < 0 ? 1 : i + 1; return [...list.slice(0, at), ...(i < 0 ? ['sep'] : []), ...clipItems(), ...list.slice(at)]; };
     card.renameHere = rename; card.openHere = o.openIt;
     card.addEventListener('click', e => { if (aside(e)) return; open.focus({ preventScroll: true }); pressRow(o.key, e); });
     card.addEventListener('dblclick', e => { if (!aside(e) && !e.ctrlKey && !e.metaKey && !e.shiftKey) o.openIt(e); });

@@ -19,7 +19,9 @@ How to keep it:
   (`jek/tools/jeksuite/test/usersim/SYLLABUS.md`), simulator built; the 62 visits come first, all fixing after them. Reset point
   `pre-qa-jeksuite`: never push to it, merge into it or delete it. All visits made (76): findings in
   `SUITE-BUGS.md`, summary and the owner's twelve decisions in `REPORT.md`, beside it. The owner said yes to all twelve
-  (26 Dec 2026; phones: pictures first). Next: each finding reproduced, then fixed. Whether migration 0025 is live is not known, and
+  (26 Dec 2026; phones: pictures first). Built and on the branch: the faults confirmed, and decisions 1 to 6 and 8 to 11 (what is
+  repaired: the end of `SUITE-BUGS.md`). Waiting: 12, phones, drafted on a local branch, for the owner's yes to the pictures; 7, a tab for each file, stopped as not safe yet
+  (below). Then about ten repeat visits, main merged in, the full suites, and a report. Whether migration 0025 is live is not known, and
   the owner is away from the computer they deploy from: every fix must work with the API before and after it (part F is visited on
   both), and the owner deploys the API just before the push to main (owner, 26 Dec 2026).
 - **The reel bug ledger, in batches** (owner, 23 Dec 2026). The first batch is on main (fc13a9d3). Second, branch

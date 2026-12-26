@@ -245,4 +245,5 @@ Last clarity visits (K4E K5S K5E).
 - **JEKsuite's page, first round**: SU-1 to 3, 10 to 12, 14, 24, 25, 27 to 29, 33 (Return and the folder's name), 36, 37 (the pointer), 40, 41, 45 to 52, 62, 63, 76 to 79, 81, 82, 84, 85, 90, 93, 95, 99 to 101, 106, 108 to 110, 112, 114, 126,
   127. **Second**: SU-9, 13, 17 and 23 (said in JEKsuite), 30, 32, 70, 74, 75, 87 to 89, 104 (its API part waits for the owner's deploy), 128.
 - **Saving**: SU-4, 8, 15, 16, 18 to 20, 42, 55 to 58, 61 (by the note), 71, 86, 96, 98, 105, 119, 121, 129. The lead ran the checker's own scripts for SU-129, 86 and 18 again on the merged build: put right.
-- Left, small: signed out, Save's tip still begins "Needs a free account" while the note says it rightly.
+- **The last decisions**: SU-7, 21, 22 and 120 (saved or not in words, in every app), 17 (unsent changes kept for each file), 53, 107 (My files), 83 (the tab's title).
+- Put right since: signed out, Save's tip still begins "Needs a free account" while the note says it rightly.

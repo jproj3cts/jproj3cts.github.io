@@ -319,7 +319,7 @@ export async function list(req, env, user, wsId) {
     role: a.role,
     active: a.active,
     // this API can delete for good what is in the bin (purgeOne, emptyBin): the page offers it only when told so here
-    purges: true,
+    purges: MOVERS.has(a.role),
     usage: { bytes: used, quota: QUOTA[a.kind] || QUOTA.personal },
   };
 }
@@ -879,10 +879,11 @@ export async function purgeBin(env, t = now()) {
   return results.length;
 }
 
-// Who may delete here may delete for good what is already in the bin, with or without a plan.
+// Deleting for good is for the owner and, in a team, its admins too, as taking a bench out of the team is; with or without a plan.
 async function binOf(env, user, wsId) {
   const a = await workspaceAccess(env, user, wsId);
   canWrite(a, { plan: false });
+  if (!MOVERS.has(a.role)) throw new ApiError(403, 'forbidden', 'Only the team’s owner and admins can delete for good.');
   return a.ws;
 }
 const TAKEN = 'RETURNING id, name, thumb_key, file_key, head_key';

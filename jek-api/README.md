@@ -215,7 +215,7 @@ page from before asks this API for none of it (`test/saving-over.test.js`; the p
 
 What is in the bin counts towards the storage for its 30 days. `DELETE /v1/workspaces/:w/bin/:b` deletes one thing there
 for good, `DELETE /v1/workspaces/:w/bin?before=<time>` everything deleted no later than that, 50 at a time (`left` in the
-answer: how many are still to go; call it again). For anyone who may delete in the workspace, with or without a plan;
+answer: how many are still to go; call it again). For a workspace's owner and a team's admins (not its editors: it cannot be undone), with or without a plan;
 neither touches what is not in the bin. `purges: true` in the list's answer tells the page that it may offer them.
 
 A team's activity (`GET /v1/teams/:id`) says what each record is about in names (`name`: what the file is called now, or

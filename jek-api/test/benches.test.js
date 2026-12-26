@@ -691,22 +691,25 @@ describe('deleting for good', () => {
     expect(await stored(s.workspaceId, kept.id)).toBe(1);
   });
 
-  it('is for those who may delete there, with or without a plan, and in no one else’s workspace', async () => {
+  it('is for the owner and admins, with or without a plan, not for an editor, and in no one else’s workspace', async () => {
     const s = await pro();
     const b = await make(s, 'Shared'), c = await make(s, 'Shared too');
     await drop(s, b.id);
     await drop(s, c.id);
-    const viewer = await joins(s.workspaceId, 'viewer'), editor = await joins(s.workspaceId, 'editor'), stranger = await pro();
+    const viewer = await joins(s.workspaceId, 'viewer'), editor = await joins(s.workspaceId, 'editor'), admin = await joins(s.workspaceId, 'admin'), stranger = await pro();
     expect((await bin(viewer, s.workspaceId, '/' + b.id)).status).toBe(403);
     expect((await bin(viewer, s.workspaceId)).status).toBe(403);
+    expect((await bin(editor, s.workspaceId, '/' + b.id)).status).toBe(403);
+    expect((await bin(editor, s.workspaceId)).status).toBe(403);
+    expect((await json(await call(`/v1/workspaces/${s.workspaceId}/benches?bin=1`, { token: editor.token }))).body.purges).toBe(false);
     expect((await bin(stranger, s.workspaceId, '/' + b.id)).status).toBe(404);
     expect((await bin(stranger, stranger.workspaceId, '/' + b.id)).status).toBe(404);   // (named as if in their own)
     expect((await json(await bin(stranger, stranger.workspaceId))).body.deleted).toBe(0);
     expect((await call(`/v1/workspaces/${s.workspaceId}/bin`, { method: 'DELETE' })).status).toBe(401);
     expect(await row(b.id)).not.toBeNull();
     await env.DB.prepare('DELETE FROM subscriptions WHERE workspace_id = ?').bind(s.workspaceId).run();
-    expect((await bin(editor, s.workspaceId, '/' + b.id)).status).toBe(200);
-    expect((await json(await bin(editor, s.workspaceId))).body).toEqual({ deleted: 1, left: 0 });
+    expect((await bin(admin, s.workspaceId, '/' + b.id)).status).toBe(200);
+    expect((await json(await bin(admin, s.workspaceId))).body).toEqual({ deleted: 1, left: 0 });
   });
 
   it('one on its way out cannot be brought back, is not listed, and the daily job finishes it', async () => {

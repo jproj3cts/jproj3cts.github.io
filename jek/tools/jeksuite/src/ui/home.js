@@ -1121,7 +1121,7 @@ export async function fillHome({ quiet } = {}) {
   // (the person's own place, or a search; on an app's page that app's alone)
   const words = P.q.toLowerCase().split(/\s+/).filter(Boolean), here0 = P.q ? true : wsInfo && wsInfo.kind === 'personal' && !P.folder && !bin;
   const local = here0 ? keptList(kept.filter(k => !k.id && (!appPage || k.app === appPage.id) && words.every(w => k.name.toLowerCase().includes(w)))) : null;
-  const out = [local, chips, bar, bin && benches.length ? h('p', { class: 'rt-subsmall rt-hbinnote' }, 'What is deleted stays here for 30 days, then it is gone for good. Until then it counts towards the storage.',
+  const out = [local, chips, bar, bin && benches.length ? h('p', { class: 'rt-subsmall rt-hbinnote' }, 'What is deleted stays here for 30 days, then it is gone for good. Until then it counts towards the storage.' + (data.purges === false && writer ? ' The team’s owner and admins can empty it.' : ''),
     purges ? h('button', { type: 'button', class: 'rt-btn danger', id: 'homeEmptyBin', onclick: () => emptyTheBin(data.benches) }, homeIcon('trash'), ' Empty the Bin') : null) : null];
   if (tbl && (folderCards.length || benchCards.length)) {
     const th = (key, label) => {

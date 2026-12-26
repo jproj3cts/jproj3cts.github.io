@@ -226,7 +226,7 @@ async function finding(visit) {
   }, { data: D => { D.folders[WS][1].name = 'A folder with a long name for the absorption cell'; } });
   await visit('Signed out', async (p, ok) => {
     const s = await p.evaluate(() => { const x = document.getElementById('homeSearch'); return [x.disabled, x.title]; });
-    ok('SU-95: signed out, the search box is off and says why', s[0] && s[1] === 'Sign in to search your benches', s);
+    ok('SU-95: signed out, the search box is off and says why', s[0] && s[1] === 'Sign in to search your files', s);
   }, { signedIn: false, wait: '#homeSignIn' });
 }
 /* ---------- layout, and the owner's decisions ---------- */

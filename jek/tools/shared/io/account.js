@@ -785,6 +785,8 @@ function proSignIn() { appHooks.openAccountMenu(); }
 /* how things stand for a document linked to the cloud (link): '', 'out' (signed out, for sure) or 'ended' (its place there
    has no plan now) */
 export const cloudStanding = link => (!accountsOn() || !link ? '' : !account ? (accountKnown ? 'out' : '') : ((account.workspaces || []).find(w => w.id === link.ws) || { active: true }).active ? '' : 'ended');
+/* whether the person only looks at what is in that team */
+export const viewsOnly = link => !!(link && account && (account.workspaces || []).some(w => w.id === link.ws && w.role === 'viewer'));
 /* the account looked at again (signed in meanwhile in another tab, perhaps): whether someone is signed in now */
 export async function lookAgain() { account = undefined; accountShown(); await accountLoaded; return !!account; }
 export function accountShown() {

@@ -1,4 +1,4 @@
-import { account, accountsOn } from './account.js';
+import { appHooks } from '../core/app-hooks.js';
 import { savedWords } from './cloud-save.js';
 import { h } from '../ui/dom.js';
 import { keepHere } from '../ui/pro.js';
@@ -19,7 +19,7 @@ const SAVED_MARKS = {
   other: 'M8 3a2.4 2.4 0 1 0 0 4.8A2.4 2.4 0 0 0 8 3zM3.2 13c.4-2.4 2.4-3.6 4.8-3.6s4.4 1.2 4.8 3.6',
 };
 const savedLine = { el: null, words: null, mark: null, app: null, key: '', full: '' };
-/* app: { saver, name(), room() (false while the browser would not take the last autosave), toCloud() (whether Save goes to
+/* app: { saver, viewer(link) (io/account.js viewsOnly), name(), room() (false while the browser would not take the last autosave), toCloud() (whether Save goes to
    the cloud), title: the app's name, after the document's in the browser's tab (or none: the app writes its own) } */
 export function wireSavedLine(app) {
   savedLine.app = app;
@@ -38,8 +38,8 @@ export function wireSavedLine(app) {
 }
 /* what is said now */
 export function savedNow() {
-  const A = savedLine.app, s = A.saver.state(), ws = s.link && account && (account.workspaces || []).find(w => w.id === s.link.ws);
-  return savedWords(Object.assign(s, { name: A.name(), viewer: !!ws && ws.role === 'viewer', unkept: !keepHere() && accountsOn() ? 'out' : A.room() ? '' : 'room' }));
+  const A = savedLine.app, s = A.saver.state();
+  return savedWords(Object.assign(s, { name: A.name(), viewer: A.viewer(s.link), unkept: !keepHere() && appHooks.account().on ? 'out' : A.room() ? '' : 'room' }));
 }
 export function savedShown() {
   const L = savedLine;

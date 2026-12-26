@@ -7931,6 +7931,8 @@ function proSignIn() { appHooks.openAccountMenu(); }
 /* how things stand for a document linked to the cloud (link): '', 'out' (signed out, for sure) or 'ended' (its place there
    has no plan now) */
 const cloudStanding = link => (!accountsOn() || !link ? '' : !account ? (accountKnown ? 'out' : '') : ((account.workspaces || []).find(w => w.id === link.ws) || { active: true }).active ? '' : 'ended');
+/* whether the person only looks at what is in that team */
+const viewsOnly = link => !!(link && account && (account.workspaces || []).some(w => w.id === link.ws && w.role === 'viewer'));
 /* the account looked at again (signed in meanwhile in another tab, perhaps): whether someone is signed in now */
 async function lookAgain() { account = undefined; accountShown(); await accountLoaded; return !!account; }
 function accountShown() {
@@ -8002,7 +8004,7 @@ const SAVED_MARKS = {
   other: 'M8 3a2.4 2.4 0 1 0 0 4.8A2.4 2.4 0 0 0 8 3zM3.2 13c.4-2.4 2.4-3.6 4.8-3.6s4.4 1.2 4.8 3.6',
 };
 const savedLine = { el: null, words: null, mark: null, app: null, key: '', full: '' };
-/* app: { saver, name(), room() (false while the browser would not take the last autosave), toCloud() (whether Save goes to
+/* app: { saver, viewer(link) (io/account.js viewsOnly), name(), room() (false while the browser would not take the last autosave), toCloud() (whether Save goes to
    the cloud), title: the app's name, after the document's in the browser's tab (or none: the app writes its own) } */
 function wireSavedLine(app) {
   savedLine.app = app;
@@ -8021,8 +8023,8 @@ function wireSavedLine(app) {
 }
 /* what is said now */
 function savedNow() {
-  const A = savedLine.app, s = A.saver.state(), ws = s.link && account && (account.workspaces || []).find(w => w.id === s.link.ws);
-  return savedWords(Object.assign(s, { name: A.name(), viewer: !!ws && ws.role === 'viewer', unkept: !keepHere() && accountsOn() ? 'out' : A.room() ? '' : 'room' }));
+  const A = savedLine.app, s = A.saver.state();
+  return savedWords(Object.assign(s, { name: A.name(), viewer: A.viewer(s.link), unkept: !keepHere() && appHooks.account().on ? 'out' : A.room() ? '' : 'room' }));
 }
 function savedShown() {
   const L = savedLine;
@@ -8518,7 +8520,7 @@ function cloudGates() {
   document.getElementById('btnCloudHist').disabled = !cloud;
 }
 function wireCloud() {
-  wireSavedLine({ title: 'JEKion', saver, name: () => project && project.name, room: () => keeper.room(), toCloud: savesToCloud });
+  wireSavedLine({ title: 'JEKion', saver, viewer: viewsOnly, name: () => project && project.name, room: () => keeper.room(), toCloud: savesToCloud });
   appHooks.signedOutOf = () => saver.sayOut();
   appHooks.ionAccountChanged = () => { cloudGates(); saver.leaseStart(); if (cloud && cloud.dirty) cloudPush({ quiet: true }); };
   if (!accountsOn()) { cloudGates(); return; }

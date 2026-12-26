@@ -7,7 +7,7 @@ import { app, closeMenus, emit, fileText, nameShown, toast, toastOffStaying } fr
 import { copyHere } from './unfinished.js';
 import { plainView } from '../ui/view3d.js';
 import { keepWorkNow, keeper, nameOffer, openDocData, saveFile, savedLink, scheduleSave } from './files.js';
-import { API_BASE, account, accountKnown, accountLoaded, accountsOn, cloudStanding, lookAgain, api, fillAccount, setAccount } from '../../../shared/io/account.js';
+import { API_BASE, account, accountKnown, accountLoaded, accountsOn, cloudStanding, lookAgain, viewsOnly, api, fillAccount, setAccount } from '../../../shared/io/account.js';
 import { cadSignIn } from './cad-account.js';
 import { placeNow } from '../../../shared/core/bench-place.js';
 import { askOpen, barSave, cloudSaver, openedOld, savePlace, saveShown, versionName } from '../../../shared/io/cloud-save.js';
@@ -262,7 +262,7 @@ export function cloudGates() {
   hist.disabled = !cloud; hist.title = cloud ? 'The versions the cloud keeps, on JEKsuite: open or restore one, on any computer (it opens in its own tab)' : 'This Part Studio is not in the cloud yet: Save to cloud first';
 }
 export function wireCloud() {
-  wireSavedLine({ saver, name: () => app.file && app.file.name, room: () => keeper.room(), toCloud: savesToCloud });
+  wireSavedLine({ saver, viewer: viewsOnly, name: () => app.file && app.file.name, room: () => keeper.room(), toCloud: savesToCloud });
   appHooks.cadBack = (at, text, name) => { if (at !== placeNow()) { toastOffStaying(); saver.sendLeft(cloud, text, name); } saver.backTo(at); nameShown(); };
   appHooks.cadCloudChanged = cloudChanged; appHooks.cadCloudLinked = () => !!cloud;
   appHooks.signedOutOf = () => saver.sayOut();

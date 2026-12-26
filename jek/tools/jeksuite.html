@@ -3278,6 +3278,8 @@ function proSignIn() { appHooks.openAccountMenu(); }
 /* how things stand for a document linked to the cloud (link): '', 'out' (signed out, for sure) or 'ended' (its place there
    has no plan now) */
 const cloudStanding = link => (!accountsOn() || !link ? '' : !account ? (accountKnown ? 'out' : '') : ((account.workspaces || []).find(w => w.id === link.ws) || { active: true }).active ? '' : 'ended');
+/* whether the person only looks at what is in that team */
+const viewsOnly = link => !!(link && account && (account.workspaces || []).some(w => w.id === link.ws && w.role === 'viewer'));
 /* the account looked at again (signed in meanwhile in another tab, perhaps): whether someone is signed in now */
 async function lookAgain() { account = undefined; accountShown(); await accountLoaded; return !!account; }
 function accountShown() {
@@ -4907,7 +4909,7 @@ function signedOutView() {
     document.getElementById('homeCrumbs').replaceChildren(appPage.name);
     document.getElementById('homeWhere').textContent = appPage.name;
     box.replaceChildren(appHead(appPage), h('div', { class: 'rt-hsignin rt-hsigninline' },
-      h('p', null, 'Sign in to see your ' + appPage.name + ' files here. ' + appPage.name + ' itself opens without an account.'),
+      h('p', null, 'Sign in to see your ' + filesOf(appPage.id) + ' here. ' + appPage.name + ' itself opens without an account.'),
       h('div', { class: 'rt-actions', style: 'justify-content:flex-start' }, h('button', { type: 'button', class: 'rt-btn primary', id: 'homeSignIn', onclick: openAccountMenu }, 'Sign in or create an account'))));
     return;
   }

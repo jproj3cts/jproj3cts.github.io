@@ -20,7 +20,7 @@ import { needsShown } from '../../../shared/ui/pro.js';
 import { fillRail } from '../ui/rail.js';
 import { benchIsOpening, benchOpened, benchOpening, heldLink } from '../ui/opening.js';
 import {
-  API_BASE, AUTH_OUTCOMES, account, accountKnown, accountLoaded, accountShown, accountsOn, cloudStanding, lookAgain, api, avatarNode,
+  API_BASE, AUTH_OUTCOMES, account, accountKnown, accountLoaded, accountShown, accountsOn, cloudStanding, lookAgain, viewsOnly, api, avatarNode,
   awaitPlan, fillAccount, setAccount, showSubscribe
 } from '../../../shared/io/account.js';
 import { gateSignIn } from './nudges.js';
@@ -483,7 +483,7 @@ export function cloudMenuShown() {
 
 /* the page's wiring for this module: done once, from boot.js, after every module is loaded */
 export function wireCloud() {
-  wireSavedLine({ title: { ray: 'JEKray', rf: 'JEKrf', optic: 'Optics designer', rfd: 'RF designer' }[PAGE_MODE], saver, name: () => project && project.name, room: () => keeper.room(), toCloud: savesToCloud });
+  wireSavedLine({ title: { ray: 'JEKray', rf: 'JEKrf', optic: 'Optics designer', rfd: 'RF designer' }[PAGE_MODE], saver, viewer: viewsOnly, name: () => project && project.name, room: () => keeper.room(), toCloud: savesToCloud });
   hooks.signedOutOf = () => saver.sayOut();
   hooks.proWhy = proWhy; hooks.proFix = proFix;
   setExpGate(() => (accountsOn() && !account ? 'Sign in, top right, to use experimental features: a free account is enough' : ''));    // any account: a free one or JEKrayPro

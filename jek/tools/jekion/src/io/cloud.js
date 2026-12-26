@@ -9,7 +9,7 @@ import { markUnsaved, toast, updateUndoButtons } from '../ui/actions.js';
 import { canvas, requestRender } from '../ui/render.js';
 import { renderPanel } from '../ui/panel.js';
 import { keepWorkNow, openProjectData, saveFile, savedLink, scheduleSave, keeper } from './open.js';
-import { API_BASE, account, accountKnown, accountLoaded, accountsOn, cloudStanding, lookAgain, api, fillAccount, setAccount } from '../../../shared/io/account.js';
+import { API_BASE, account, accountKnown, accountLoaded, accountsOn, cloudStanding, lookAgain, viewsOnly, api, fillAccount, setAccount } from '../../../shared/io/account.js';
 import { showSignIn } from './ion-account.js';
 import { askOpen, barSave, cloudSaver, openedOld, savePlace, saveShown, versionName } from '../../../shared/io/cloud-save.js';
 import { savedShown, wireSavedLine } from '../../../shared/io/saved-line.js';
@@ -248,7 +248,7 @@ export function cloudGates() {
   document.getElementById('btnCloudHist').disabled = !cloud;
 }
 export function wireCloud() {
-  wireSavedLine({ title: 'JEKion', saver, name: () => project && project.name, room: () => keeper.room(), toCloud: savesToCloud });
+  wireSavedLine({ title: 'JEKion', saver, viewer: viewsOnly, name: () => project && project.name, room: () => keeper.room(), toCloud: savesToCloud });
   appHooks.signedOutOf = () => saver.sayOut();
   appHooks.ionAccountChanged = () => { cloudGates(); saver.leaseStart(); if (cloud && cloud.dirty) cloudPush({ quiet: true }); };
   if (!accountsOn()) { cloudGates(); return; }

@@ -38,6 +38,7 @@ import {
 import { isCopy, reopenWork, restoreState, whenKept, wireUnfinished } from '../io/unfinished.js';
 import { wireCadAccount } from '../io/cad-account.js';
 import { cadOpenShare, cadOpenShort, cadReadShare, cadShare, cadShareHash, wireShare } from '../io/share.js';
+import { savedShown } from '../../../shared/io/saved-line.js';
 import { cloud, cloudPush, openCloudBench, openCloudList, saveBench, wireCloud } from '../io/cloud.js';
 import { kernelAsk } from '../page/kernel.js';
 import { wireNews } from './news.js';
@@ -114,10 +115,12 @@ for (const ev of ['history', 'sketch', 'doc', 'tab', 'editing']) on(ev, () => { 
 for (const id of ['btnUndo', 'btnRedo']) for (const ev of ['pointerenter', 'focus']) document.getElementById(id).addEventListener(ev, () => editShown(true));
 click('btnEdit', () => editShown(true));
 wireBusy();
-/* the dot at Save (what it means is in its tip, and in the line beside the name: io/saved-line.js), and the mark of a copy opened from a link */
+/* the dot at Save (what it means is in the button’s own tip too, and in the line beside the name: io/saved-line.js), and the mark of a copy opened from a link */
 function dotShown() {
-  const d = document.getElementById('saveDot');
-  d.hidden = !app.unsaved;
+  const b = document.getElementById('btnSave'), d = document.getElementById('saveDot'), tip = b.dataset.needTitle || b.title;
+  savedShown();
+  d.hidden = !app.unsaved; b.title = tip + (app.unsaved ? '. The dot: ' + d.title[0].toLowerCase() + d.title.slice(1) : '');
+  if (!b.dataset.needTitle) b.dataset.needTitle = tip;
   document.getElementById('docCopy').hidden = !isCopy();
 }
 on('saved', dotShown);

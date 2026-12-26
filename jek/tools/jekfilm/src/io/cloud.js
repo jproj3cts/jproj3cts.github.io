@@ -2,7 +2,7 @@ import { EMBED, TEST_MODE } from '../../../shared/core/runtime.js';
 import { appHooks } from '../../../shared/core/app-hooks.js';
 import { designPro, designWhy, proMark } from '../../../shared/ui/pro.js';
 import { track } from '../../../shared/io/usage.js';
-import { API_BASE, account, accountKnown, accountLoaded, accountsOn, cloudStanding, lookAgain, api, fillAccount, setAccount } from '../../../shared/io/account.js';
+import { API_BASE, account, accountKnown, accountLoaded, accountsOn, cloudStanding, lookAgain, viewsOnly, api, fillAccount, setAccount } from '../../../shared/io/account.js';
 import { h } from '../../../shared/ui/dom.js';
 import { filmCurves, filmText } from '../../../shared/core/film.js';
 import { film, forgetUndo, render } from '../ui/designer.js';
@@ -290,7 +290,7 @@ export function openSpace(at = 'app=jekfilm') {
   const w = window.open(SPACE_URL + '#' + at, 'jeksuite'); if (w) w.focus();
 }
 export function wireCloud() {
-  wireSavedLine({ saver, name: () => film.name, room: () => keeper.room(), toCloud: savesToCloud });
+  wireSavedLine({ saver, viewer: viewsOnly, name: () => film.name, room: () => keeper.room(), toCloud: savesToCloud });
   linkRestore();
   Object.assign(appHooks, { signedOutOf: () => saver.sayOut(), filmLinked: () => !!filmLink, filmLink: () => filmLink, filmPlaced: (text, name) => { if (filmOpening) placeNew(filmLink); else saver.leave(text, name); },
     filmBack: (at, text, name) => { if (at !== placeNow()) saver.sendLeft(filmLink, text, name); saver.backTo(at); }, filmCloudShown: cloudShown });

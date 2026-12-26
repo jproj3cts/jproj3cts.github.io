@@ -137,4 +137,94 @@ async function saying(visit) {
     ok('SU-45: an empty folder goes with no question, and its Undo makes it again', !asked && calls.data.folders[WS].some(f => f.name === 'Empty one'), asked);
   });
 }
-const GROUPS = [saying];
+/* ---------- finding and opening ---------- */
+async function finding(visit) {
+  await visit('The place in the address', async (p, ok, t) => {
+    const hash = () => p.evaluate(() => location.hash), crumbs = () => p.textContent('#homeCrumbs');
+    await t.rail('Absorption'); await p.click('.rt-hcard[data-folder=f3] .rt-hopen'); await p.waitForSelector('.rt-hcard[data-bench=b7]');
+    const deep = [await hash(), await crumbs()];
+    await p.reload(); await p.waitForSelector('.rt-hcard[data-bench=b7]');
+    const again = await crumbs();
+    await t.rail('Recent'); const recent = await hash(); await t.rail('Bin'); const bin = await hash(); await t.rail('My links'); const links = await hash();
+    await p.goBack(); await p.goBack(); await p.waitForFunction(() => /Recent/.test(document.getElementById('homeCrumbs').textContent));
+    await p.goBack(); await p.waitForSelector('.rt-hcard[data-bench=b7]'); const back = [await hash(), await crumbs()];
+    ok('SU-14: the folder is in the address: a reload stays in it, and Back goes through the places', deep.join() === '#folder=f3,My benches › Absorption › Old runs' && again === deep[1] && [recent, bin, links].join() === '#recent,#bin,#links' && back.join() === deep.join(), [deep, again, recent, bin, links, back]);
+    await t.menu('.rt-hcard[data-bench=b7]', 'History'); await p.waitForSelector('.rt-hevs'); await p.reload(); await p.waitForSelector('.rt-hevs');
+    const h = await hash(); await p.goBack(); await p.waitForSelector('.rt-hcard[data-bench=b7]');
+    ok('SU-14: a history is still there after a reload, and Back leaves it', h === '#versions=b7' && await hash() === '#folder=f3', [h, await hash()]);
+    await p.evaluate(() => { location.hash = '#parts'; }); await p.waitForSelector('.rt-hcard[data-bench=b1]');
+    ok('SU-14: #parts is still the top', await crumbs() === 'My benches' && await hash() === '', await hash());
+  });
+  await visit('Clicks', async (p, ok, t) => {
+    const opened = () => p.evaluate(() => window.__opened.map(x => x[0]));
+    // (the place of the folder's card is where the first bench of the folder comes up)
+    const r = await p.evaluate(() => { const c = document.querySelector('.rt-hcard[data-folder=f1] .rt-hopen').getBoundingClientRect(); return [c.left + 40, c.top + 20]; });
+    await p.mouse.click(...r); await p.waitForSelector('.rt-hcard[data-bench=b3]');
+    const under = await p.evaluate(([x, y]) => !!(document.elementFromPoint(x, y) || document.body).closest('.rt-hcard[data-bench]'), r);
+    await p.mouse.click(...r); await p.waitForTimeout(100);
+    ok('SU-27: a double-click on a folder does not open what comes up under it', under && !(await opened()).length, [under, await opened()]);
+    await p.waitForTimeout(700); await p.mouse.click(...r); await p.waitForTimeout(100);
+    ok('SU-27: a click there a moment later does', (await opened()).length === 1, await opened());
+    await t.rail('My benches'); await p.click('.rt-hcard[data-bench=b1] .rt-hname'); const card = (await opened()).slice(-1)[0];
+    await p.focus('.rt-hcard[data-bench=b1] .rt-hopen'); await p.keyboard.press('F2'); const f2 = !!(await p.$('.rt-hrename')); await p.keyboard.press('Escape');
+    await p.click('#homeTools .rt-btn'); await p.waitForSelector('.rt-htable'); await p.click('.rt-hcard[data-bench=b2] .rt-hname'); const row = (await opened()).slice(-1)[0];
+    ok('SU-28: a click on a bench’s name opens it, on a card and in the table; F2 still renames it', /jekray\.html#cloud=b1$/.test(card) && /jekion\.html#cloud=b2$/.test(row) && f2, [card, row, f2]);
+    await p.click('#homeTools .rt-btn'); await p.waitForSelector('.rt-hgrid');
+    const items = async sel => { await p.click(sel, { button: 'right' }); const m = await p.evaluate(() => [...document.querySelectorAll('.rt-hmenu button')].map(x => x.textContent).join()); await p.keyboard.press('Escape'); return m; };
+    const got = [await items('.rt-hcard[data-bench=b1] .rt-hopen'), await items('.rt-hcard[data-folder=f1] .rt-hopen'), await items('#homeRail [data-tree=f1] .rt-htgo')];
+    await p.click('#homeRail [data-tree=f1] .rt-htgo', { button: 'right' }); await p.click('.rt-hmenu button:has-text("Rename")'); await p.fill('#homeRail .rt-hrename', 'Sensing'); await p.keyboard.press('Enter');
+    await p.waitForSelector('.rt-hcard[data-folder=f1]:has-text("Sensing")').catch(() => {});
+    ok('SU-29: the right button opens the page’s own menu on a card, a folder and a folder in the rail, where Rename types in place', /^Open in JEKray,History,Fork/.test(got[0]) && got[1] === 'Open,Rename,Move to…,Delete' && got[2] === got[1] && !!(await p.$('.rt-hcard[data-folder=f1]:has-text("Sensing")')), got);
+  });
+  await visit('Search', async (p, ok, t, calls) => {
+    const find = async q => { await p.fill('#homeSearch', q); await p.waitForTimeout(600); };
+    await t.rail('Recent'); await find('trap');
+    ok('SU-2: a search from Recent covers everything', (await t.benches()).length === 41, (await t.benches()).length);
+    await p.evaluate(() => { document.getElementById('homeMain').scrollTop = 900; });
+    await find('trap 1');
+    ok('SU-77: a new search starts at the top', await p.evaluate(() => document.getElementById('homeMain').scrollTop) === 0, 'scrolled');
+    await p.selectOption('#homeTools select', 'name'); await p.waitForTimeout(300);
+    const names = await p.evaluate(() => [...document.querySelectorAll('.rt-hcard[data-bench] .rt-hname')].map(x => x.lastChild.textContent));
+    ok('SU-78: the numbers in names are in order as numbers', names.join() === ['Trap 1', ...Array.from({ length: 10 }, (_, i) => 'Trap ' + (i + 10))].join(), names);
+    await p.click('.rt-hcard[data-bench=m1] .rt-hopen', { trial: true }); await p.focus('.rt-hcard[data-bench=m1] .rt-hopen'); await p.keyboard.press('F2'); await p.fill('.rt-hrename', 'Paul'); await p.keyboard.press('Enter'); await p.waitForTimeout(500);
+    const kept = await p.evaluate(() => (document.querySelector('.rt-hcard[data-bench=m1] .rt-hname') || {}).textContent);
+    await find('trap 2');
+    ok('SU-93: a card renamed out of a search stays until the next search', /Paul$/.test(kept || '') && !(await t.benches()).includes('m1'), [kept, await t.benches()]);
+    await find('old');
+    ok('SU-49: a search shows the folders that match too', !!(await p.$('.rt-hcard[data-folder=f3]')) && !(await p.$('.rt-hcard[data-folder=f1]')), await p.textContent('#homeList'));
+  }, { data: many(40) });
+  await visit('Orders and chips', async (p, ok, t) => {
+    const sel = () => p.evaluate(() => (document.querySelector('#homeTools select') || {}).value);
+    await p.fill('#homeSearch', 'r'); await p.waitForTimeout(600); await p.selectOption('#homeTools select', 'folder'); await p.waitForTimeout(300);
+    await t.rail('Levisense');
+    ok('SU-79: the sort box shows the order in use', await sel() === 'changed', await sel());
+    await p.selectOption('#homeTools select', 'app'); await p.waitForTimeout(300); await t.rail('Recent');
+    const first = (await t.benches()).slice(0, 3).join(), at = await sel(); await p.selectOption('#homeTools select', 'name'); await p.waitForTimeout(300); const named = (await t.benches())[0];
+    await t.rail('Levisense'); const kept = await sel(); await t.rail('Recent');
+    ok('SU-108: Recent is by date, the newest first, whatever the last folder’s order, until another is chosen there', first === 'b1,b5,b6' && at === 'changed' && named === 'b9' && kept === 'app' && (await t.benches())[0] === 'b1', [first, at, named, kept]);
+    await t.rail('My benches'); await p.click('#homeChips .rt-hchip.jekion'); await p.waitForTimeout(300); const chip = (await t.benches()).join();
+    await t.rail('Levisense');
+    const after = [(await t.benches()).length, await p.evaluate(() => document.querySelector('#homeChips [aria-pressed=true]').textContent)];
+    await p.click('#homeChips .rt-hchip.jekcad'); await p.waitForTimeout(300); await p.fill('#homeSearch', 'mich'); await p.waitForTimeout(600);
+    ok('SU-48, 81: a chip is let go of in another folder, and in a search', chip === 'b2' && after.join() === '3,All3' && (await t.benches()).join() === 'b3', [chip, after, await t.benches()]);
+  });
+  await visit('Picking everything', async (p, ok, t) => {
+    const n = () => p.evaluate(() => [document.querySelectorAll('.rt-hcard[data-bench].picked').length, document.querySelectorAll('.rt-hcard[data-folder].picked').length].join());
+    await p.click('.rt-hcard[data-bench=b1] .rt-hpick'); await p.click('#homePickAll'); const cards = await n(); await p.keyboard.press('Escape');
+    await p.click('#homeTools .rt-btn'); await p.waitForSelector('.rt-htable');
+    await p.click('.rt-hcard[data-bench=b1] .rt-hpick'); await p.click('.rt-hpickall'); const all = await n(); await p.click('.rt-hpickall'); const none = await n();
+    await p.click('#homeChips .rt-hchip.jekion'); await p.waitForTimeout(300); await p.click('.rt-hpickall'); const chip = await n();
+    ok('SU-51: Select all in the bar; the heading’s tick picks all with one picked, and clears when all are', cards === '2,2' && all === '2,2' && none === '0,0', [cards, all, none]);
+    ok('SU-12: with a chip pressed, the heading’s tick leaves the folders alone', chip === '1,0', chip);
+  });
+  await visit('A long path', async (p, ok, t, calls) => {
+    await t.rail('Recent'); await p.click('#homeTools .rt-btn'); await p.waitForSelector('.rt-htable');
+    const at = await p.evaluate(() => { const l = document.querySelector('.rt-hcard[data-bench=b7] .rt-hpath'), c = l.closest('.rt-hc').getBoundingClientRect(), e = l.querySelector('.last').getBoundingClientRect(); return { title: l.title, seen: e.right <= c.right + 1 && e.width > 20, cut: l.querySelector('.up').scrollWidth > l.querySelector('.up').clientWidth }; });
+    ok('SU-76: a long path keeps its last folder in sight, with all of it in its title', at.seen && at.cut && at.title === 'A folder with a long name for the absorption cell › Old runs', at);
+  }, { data: D => { D.folders[WS][1].name = 'A folder with a long name for the absorption cell'; } });
+  await visit('Signed out', async (p, ok) => {
+    const s = await p.evaluate(() => { const x = document.getElementById('homeSearch'); return [x.disabled, x.title]; });
+    ok('SU-95: signed out, the search box is off and says why', s[0] && s[1] === 'Sign in to search your benches', s);
+  }, { signedIn: false, wait: '#homeSignIn' });
+}
+const GROUPS = [saying, finding];

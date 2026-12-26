@@ -2,7 +2,7 @@ import { installHooks } from '../../../shared/core/app-hooks.js';
 import { usageStart, wireUsage } from '../../../shared/io/usage.js';
 import { closeMenu, themeApply, toast } from './dom.js';
 import { account, accountKnown, accountLoaded, accountShown, authOutcome, wireAccount } from '../../../shared/io/account.js';
-import { fillHome, openAccountMenu, showExperimental, spaceAccountExtra, wireHome } from './home.js';
+import { fillHome, openAccountMenu, placeAddress, showExperimental, spaceAccountExtra, wireHome } from './home.js';
 import { EXP_KEY, EXP_PICKS } from '../../../shared/core/exp-list.js';
 
 /* ==========================================================================
@@ -30,5 +30,5 @@ usageStart('space');
 accountShown();
 if (accountLoaded) accountLoaded.then(() => fillHome());
 // #experimental (JEKray's Settings › Experimental features): the dialog, once the account is known
-if (location.hash === '#experimental') { window.history.replaceState(null, '', location.pathname); Promise.resolve(accountLoaded).then(() => showExperimental()); }
-window.addEventListener('hashchange', () => { if (location.hash === '#experimental') { window.history.replaceState(null, '', location.pathname); showExperimental(); } });
+if (location.hash === '#experimental') { window.history.replaceState(null, '', location.pathname + placeAddress()); Promise.resolve(accountLoaded).then(() => showExperimental()); }
+window.addEventListener('hashchange', () => { if (location.hash === '#experimental') { window.history.replaceState(null, '', location.pathname + placeAddress()); showExperimental(); } });

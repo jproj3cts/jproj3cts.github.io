@@ -167,7 +167,7 @@ export async function check(pw, base, shots) {
       const pic1 = await p.evaluate(() => ({ side: !!document.querySelector('.rt-hside img'), told: window.__told, hash: location.hash }));
       b1.thumb = '/v1/benches/b1/thumb?k=new'; await p.evaluate(() => { location.hash = '#history=b1'; }); await p.waitForSelector('.rt-hside img', { timeout: 5000 }).catch(() => {});
       const pic2 = await p.evaluate(() => !!document.querySelector('.rt-hside img')); delete b1.thumb;
-      ok('#history=<id> opens a bench’s history (an app’s File › History of this bench…), again when asked again; a version restored shows no picture of the one before; the apps are told', pic0 && !pic1.side && pic2 && !pic1.hash && pic1.told.some(m => m.id === 'b1' && m.changed), JSON.stringify([pic0, pic1, pic2]));
+      ok('#history=<id> opens a bench’s history (an app’s File › History of this bench…), again when asked again; a version restored shows no picture of the one before; the apps are told', pic0 && !pic1.side && pic2 && pic1.hash === '#versions=b1' && pic1.told.some(m => m.id === 'b1' && m.changed), JSON.stringify([pic0, pic1, pic2]));
       // the team's workspace
       await p.evaluate(() => [...document.querySelectorAll('#homeRail button')].find(x => x.textContent === 'Levitation lab').click());
       await p.waitForSelector('.rt-hcard[data-bench=b4]', { timeout: 5000 }).catch(() => {});
@@ -480,7 +480,7 @@ async function checkUnlike(p, ok) {
     return j(Object.assign({ content: cad(/1$/.test(path) ? '10' : '77') }, b));
   };
   await p.route('http://localhost:8787/**', hook);
-  const show = async () => { await p.evaluate(() => { location.hash = '#history=unlike'; }); await p.waitForFunction(() => document.querySelector('.rt-hev.origin') && !location.hash); };
+  const show = async () => { await p.evaluate(() => { location.hash = '#history=unlike'; }); await p.waitForFunction(() => document.querySelector('.rt-hev.origin') && !/history=/.test(location.hash)); };
   const said = id => p.locator('#' + id).innerText(), merges = () => p.locator('.rt-hev button').filter({ hasText: /Merge|Bring its changes/ }).count();
   await show();
   const none = await merges();

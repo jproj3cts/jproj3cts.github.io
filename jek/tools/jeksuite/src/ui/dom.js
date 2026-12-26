@@ -108,15 +108,23 @@ export function closeMenu() {
   el.remove(); btn.setAttribute('aria-expanded', 'false');
 }
 export const menuOpenFor = () => popMenu;
-export function openMenu(btn, items, cls) {
-  if (popMenu && popMenu.btn === btn) { closeMenu(); return; }
+/* (at: { x, y }, where it was asked for with the right button, rather than by its button) */
+export function openMenu(btn, items, cls, at) {
+  if (popMenu && popMenu.btn === btn && !at) { closeMenu(); return; }
   closeMenu();
   const el = h('div', { class: 'rt-hmenu' + (cls ? ' ' + cls : ''), role: 'menu' }, ...items.filter(Boolean).map(it => it === 'sep' ? h('div', { class: 'sep' }) : it instanceof Node ? it
     : h('button', { type: 'button', role: 'menuitem', class: it[3] || null, onclick: () => { closeMenu(); it[2](); } }, iconNode(it[1]), it[0])));
   document.getElementById('home').append(el);
   const r = btn.getBoundingClientRect(), w = el.offsetWidth, hh = el.offsetHeight;
-  el.style.left = Math.max(8, Math.min(r.right - w, innerWidth - w - 8)) + 'px';
-  el.style.top = (r.bottom + 4 + hh > innerHeight - 8 ? Math.max(8, r.top - 4 - hh) : r.bottom + 4) + 'px';
+  // under its button, or above it; a card's is clear of the whole card, so its name and picture stay in sight: under it,
+  // above it, or else beside it
+  const card = !at && btn.closest('.rt-hcard'), k = card ? card.getBoundingClientRect() : r, fitX = x => Math.max(8, Math.min(x, innerWidth - w - 8));
+  let x = at ? fitX(at.x) : fitX(r.right - w), y = at ? Math.max(8, Math.min(at.y, innerHeight - hh - 8)) : k.bottom + 4;
+  if (!at && y + hh > innerHeight - 8) {
+    y = k.top - 4 - hh;
+    if (y < 8) { y = Math.max(8, innerHeight - hh - 8); if (card) x = k.right + 4 + w <= innerWidth - 8 ? k.right + 4 : fitX(k.left - 4 - w); }
+  }
+  el.style.left = x + 'px'; el.style.top = y + 'px';
   btn.setAttribute('aria-expanded', 'true');
   popMenu = { el, btn };
   const first = el.querySelector('button, select, a'); if (first) first.focus();

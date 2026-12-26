@@ -47,6 +47,7 @@ export async function route(page, opts = {}) {
     if (bad) return j({ error: Object.assign({ code: 'failed', message: 'Failed' }, bad) }, bad.status);
     if (p === '/v1/events') return j({ ok: true });
     if (p === '/v1/me') return opts.signedIn ? j(D.me) : j({ error: { code: 'signed_out', message: 'Sign in' } }, 401);
+    if (p === '/v1/me/links') return j({ links: [{ id: 'abc123', name: 'Spectrophotometer', created_at: T0 - 9e6, size_bytes: 9000, opens: 2, opened_at: T0 }] });
     if (p === '/v1/billing/prices') return j({ pro_monthly: { amount: 999, currency: 'gbp', interval: 'month' }, pro_yearly: { amount: 9900, currency: 'gbp', interval: 'year' }, academic_monthly: { amount: 499, currency: 'gbp', interval: 'month' }, academic_yearly: { amount: 4900, currency: 'gbp', interval: 'year' }, team_monthly: { amount: 999, currency: 'gbp', interval: 'month' }, team_yearly: { amount: 9999, currency: 'gbp', interval: 'year' } });
     let mm = p.match(/^\/v1\/workspaces\/(\w+)\/folders$/);
     if (mm && m === 'POST') { const f = Object.assign({ id: 'fnew' + (++made > 1 ? made : ''), parent_id: null }, JSON.parse(req.postData())); (D.folders[mm[1]] = D.folders[mm[1]] || []).push(f); return j(f); }

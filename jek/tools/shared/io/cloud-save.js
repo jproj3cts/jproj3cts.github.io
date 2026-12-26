@@ -91,8 +91,9 @@ export const openedOld = (name, version, what, undo = true) => 'Version ' + vers
    Save and Ctrl+S put the work in the cloud for someone who can keep it there (JEKrayPro, or a team with a plan), and in a
    file for anyone else; the File menu has both, and the key beside the one it does. settled: the account being looked up,
    waited for a moment, so that a Save pressed as the page opens goes to the right place */
-export async function barSave({ settled, toCloud, cloud, file }) {
+export async function barSave({ settled, out, toCloud, cloud, file }) {
   if (settled) await Promise.race([settled, new Promise(r => setTimeout(r, 3000))]);
+  if (out && await out()) return undefined;             // (signed out part way: neither, until signed in again)
   return toCloud() ? cloud() : file();
 }
 /* the button, its dot and the menu's key saying which. words: { cloud, file }, what Save does */
@@ -109,7 +110,10 @@ export function saveShown(toCloud, words) {
 }
 /* where a new one goes unless another place is chosen: the person's own when it can keep it, else a team's that can */
 export const savePlace = places => (places.find(w => w.kind === 'personal' && w.active) || places.find(w => w.active) || places[0] || {}).id;
-export const downloaded = name => 'Downloaded \u201c' + name + '\u201d to this computer';
+export const downloaded = (name, old) => 'Downloaded \u201c' + name + '\u201d to this computer' + (old ? '. The copy in the cloud is still the older one' : '');
+/* what is said of a cloud document that is not being saved there: signed out part way, or its plan over */
+export const SIGNED_OUT = 'You have been signed out. Sign in to go on saving; your work is kept in this browser';
+export const PLAN_ENDED = 'Not saved to the cloud: its plan has ended. Your work is kept in this browser';
 /* ---------- what the person is at ----------
    A bench must not change under someone's hands. held: a pointer down (a part, a pan, a slider); boxed: in a box to type in,
    on the page they are in, or with something typed in it and not yet entered; a dialog open. stirring: any of these just now */
@@ -164,14 +168,21 @@ export const savedAgo = t => {
      unask()                     that question taken away: another bench is here now
      lease()                     who is editing changed: shown; askLock(): said, when a save was wanted
      saved(link, opts), kept(link, version), refused(err, opts) (402), signedOut()
+     standing(link)              '', 'out' (signed out, for sure) or 'ended' (no plan where the bench is now); lookAgain(): the
+                                 account looked at again, whether someone is signed in; signIn(): the ways in, opened
      thing                       'bench', 'Part Studio', 'coating' */
 export function cloudSaver(app) {
-  let timer = null, waiting = null, idle = [], busy = false, again = false, edits = 0, looked = 0, chan = null;
+  let timer = null, waiting = null, idle = [], busy = false, again = false, edits = 0, looked = 0, told = 0, chan = null;
   const lease = { held: false, editing: null, timer: null, keeps: false };        // keeps: the API keeps what a save goes over (else saveOver does, in two steps)
   const page = Math.random().toString(36).slice(2);
   const other = 'another tab or device', lockedBy = () => 'Not saved: ' + (lease.editing ? lease.editing.name : 'someone') + ' is editing';
   const labelOf = h => (theirs(h.updated_by) ? 'Saved by ' + h.updated_by.name : 'From ' + other);
   const theirs = by => !!by && by.id !== app.me();
+  const standing = link => (app.standing && link ? app.standing(link) : '');
+  const haltWords = { out: SIGNED_OUT, ended: PLAN_ENDED };
+  const sayOut = () => { app.say(SIGNED_OUT); app.toast(SIGNED_OUT, true, app.signIn ? { label: 'Sign in', stays: true, fn: app.signIn } : undefined); };
+  /* the API says no one is signed in */
+  function out() { const link = app.link(), known = standing(link) === 'out'; app.signedOut(); if (link && !known) sayOut(); }
   const later = (ms, opts) => { clearTimeout(timer); timer = setTimeout(() => { timer = null; push(opts); }, ms); };
   const askLater = 'Not saved: changed in ' + other + '. Save to cloud asks which to keep';
   /* the link as it is once the bench here and the cloud's agree */
@@ -187,6 +198,7 @@ export function cloudSaver(app) {
     const link = app.link();
     if (!link) return;
     edits++; link.dirty = true;
+    if (standing(link)) { app.say(haltWords[standing(link)]); return; }       // (kept here, and it goes on saying so)
     if (!app.on()) return;
     if (!timer) later(CLOUD_SAVE_EVERY, {});       // (from the first change: someone who never stops is saved too)
   }
@@ -205,7 +217,7 @@ export function cloudSaver(app) {
     try {
       if (!app.on() || link.newer || link.keepFirst) throw new Error('not now');
       sending(link, mark);
-      const body = { content, name: nameToSend(link, name) };
+      const body = { content, name: nameToSend(link, name), ...(link.byHand ? { checkpoint: true } : {}) };
       let out;
       try { out = !owed(link) ? await putBench(link.id, link.version, body, true) : lease.keeps ? await putBench(link.id, link.version, Object.assign({ keep: true }, body), true)
         : (await saveOver({ api: app.api, id: link.id, put: (v, x) => putBench(link.id, v, x), body, only: link.version, label: labelOf })).out; }
@@ -215,7 +227,7 @@ export function cloudSaver(app) {
         if (!head || !link.sent.includes(benchMark(head.content))) throw err;
         out = await putBench(link.id, head.version, body, true);
       }
-      Object.assign(link, { version: out.version, safe: out.version, name: out.name || link.name, base: mark, sent: [], dirty: false });
+      Object.assign(link, { version: out.version, safe: out.version, name: out.name || link.name, base: mark, sent: [], dirty: false }); delete link.byHand;
       tell({ id: link.id, version: out.version, name: out.name });
     } catch (err) { app.toast('The last changes to \u201c' + link.name + '\u201d did not reach the cloud. They are in ' + (app.keptIn || 'Earlier versions, in this browser') + '.', true); }
   }
@@ -230,6 +242,8 @@ export function cloudSaver(app) {
     if (busy) { again = true; return false; }
     clearTimeout(timer); timer = null;
     busy = true; again = false;
+    if (opts.checkpoint && !opts.quiet) link.byHand = true;              // (asked for: kept in the history even when it only goes up at a later try, after a reload perhaps)
+    const byHand = !!link.byHand, tried = byHand && opts.quiet;
     const content = app.content(), typed = app.name(), at = edits, mark = benchMark(content), label = link.label;
     const put = (version, body) => putBench(link.id, version, body, opts.keepalive);
     if (!opts.keepalive) app.say('Saving to the cloud\u2026');
@@ -239,14 +253,14 @@ export function cloudSaver(app) {
     // (asked for by hand: said where it is seen, not only in the File menu's line)
     const failed = text => { app.say(text); if (opts.checkpoint && !opts.quiet) app.toast(text + '. It is kept in this browser meanwhile', true); };
     try {
-      const body = { content, name: nameToSend(link, typed), checkpoint: !!opts.checkpoint || !!label, label: label || undefined };
+      const body = { content, name: nameToSend(link, typed), checkpoint: !!opts.checkpoint || byHand || !!label, label: label || undefined };
       const over = opts.over || owed(link), atOnce = over && lease.keeps && await put(link.version, Object.assign({ over: !!opts.over, keep: !!owed(link) }, body));
       const { out, kept } = atOnce ? { out: atOnce, kept: atOnce.kept } : over
         ? await saveOver({ api: app.api, id: link.id, put, body, seen: owed(link) ? null : link.version, only: opts.over ? null : link.version, label: labelOf })
         : { out: await put(link.version, body), kept: null };
       if (body.name !== undefined) link.named = typed;
       Object.assign(link, { version: out.version, safe: out.version, base: mark, sent: [], dirty: app.link() === link && edits !== at });
-      delete link.newer; delete link.label; delete link.keepFirst;
+      delete link.newer; delete link.label; delete link.keepFirst; delete link.byHand;
       tell({ id: link.id, version: out.version, name: out.name });
       if (app.link() !== link) { if (out.name) link.name = out.name; return false; }             // another bench was opened meanwhile
       takeName(link, out.name);
@@ -254,6 +268,7 @@ export function cloudSaver(app) {
       app.keep();
       app.say('Saved to the cloud ' + new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }));
       app.saved(link, opts);
+      if (tried && !opts.keepalive) app.toast('Saved to the cloud now, and kept in its history');
       if (kept && opts.over) { app.kept(link, kept); return 'said'; }
       return true;
     } catch (err) {
@@ -264,8 +279,8 @@ export function cloudSaver(app) {
         app.say(lockedBy());
         if (!opts.quiet && !opts.keepalive) app.askLock();
       }
-      else if (err.status === 402) { app.say('Not saved to the cloud: that needs JEKrayPro'); app.refused(err, opts); }
-      else if (err.status === 401) { app.say('Not saved: signed out'); app.signedOut(); }
+      else if (err.status === 402) { app.say(PLAN_ENDED); app.refused(err, opts); }
+      else if (err.status === 401) out();
       else if (err.status === 404) app.unlink();
       else if (err.status && err.status < 500 && err.status !== 429) failed('Not saved to the cloud: ' + err.message);
       else { failed(err.status ? 'Not saved to the cloud: ' + err.message + ' It is tried again in a minute' : 'Offline: will save to the cloud when back'); later(CLOUD_TRY_AGAIN, { quiet: true }); }
@@ -337,9 +352,11 @@ export function cloudSaver(app) {
   async function leaseStart() {
     clearTimeout(lease.timer); lease.timer = null;
     Object.assign(lease, { held: false, editing: null });
-    app.lease();
+    app.lease(); stand();
     if (app.link() && app.on()) await leaseRenew();
   }
+  /* the line that says where the bench is kept, when it is not being saved to the cloud */
+  function stand() { const s = standing(app.link()); if (s === 'out' || s && app.link().dirty) app.say(haltWords[s]); return s; }
   async function leaseRenew(take) {
     const link = app.link();
     if (!link || !app.on()) return;
@@ -348,7 +365,7 @@ export function cloudSaver(app) {
     catch (err) {
       if (app.link() !== link) return;
       if (err.status === 404) { app.unlink(); return; }
-      if (err.status === 401) { app.signedOut(); return; }
+      if (err.status === 401) { out(); return; }
     } finally {
       if (app.link() === link) { clearTimeout(lease.timer); lease.timer = setTimeout(() => leaseRenew(), CLOUD_LEASE_EVERY); }
     }
@@ -364,7 +381,7 @@ export function cloudSaver(app) {
     if (!(r.version > link.version) || busy) return;             // (busy: the newer one may be the save on its way)
     if (nothingNew(link)) { if (!waiting) await meet(link, { renewed: true }); return; }
     if (take) return;                                            // (taking over: what is here goes on top, below)
-    if (!lease.held && lease.editing) { if (was) app.toast(lease.editing.name + ' took over this ' + app.thing + ' and saved it. Your changes here are not in the cloud: take it back, or work on a copy.', true); return; }
+    if (!lease.held && lease.editing) { if (was || told !== r.version) app.toast(lease.editing.name + (was ? ' took over this ' + app.thing + ' and saved it' : ' saved a newer version of this ' + app.thing) + '. Your changes here are not in the cloud: take it back, or work on a copy.', true); told = r.version; return; }
     if (link.newer !== r.version) await meet(link);
   }
   async function inHistory(link) {
@@ -410,6 +427,10 @@ export function cloudSaver(app) {
   /* a new link, or none */
   function relink(link) { looked = 0; clearTimeout(timer); clearTimeout(waiting); timer = waiting = null; again = false; app.unask(); app.setLink(link); return leaseStart(); }
   return {
+    stand, halted: () => !!standing(app.link()), linkSays: link => (!link ? '' : haltWords[standing(link)] && (link.dirty || standing(link) === 'out') ? haltWords[standing(link)] : link.dirty ? 'Saving to the cloud shortly' : 'Saved to the cloud'),
+    /* signed out with a cloud bench here: said, true. outAtSave: at a Save, once the account has been looked at again */
+    sayOut: () => (standing(app.link()) === 'out' ? (sayOut(), true) : false),
+    outAtSave: async () => (standing(app.link()) === 'out' && !(app.lookAgain && await app.lookAgain()) ? (sayOut(), true) : false),
     lease, push, edited, linked, unchanged: link => nothingNew(link), takeName, leaseStart, leaseRenew, leaseStop, takeOver, heard, wire,
     relink,
     sendLeft,

@@ -9,7 +9,7 @@ import { markUnsaved, setStatus, toast, updateUndoButtons } from '../ui/actions.
 import { canvas, requestRender } from '../ui/render.js';
 import { renderPanel } from '../ui/panel.js';
 import { keepWorkNow, openProjectData, saveFile, savedLink, scheduleSave } from './open.js';
-import { API_BASE, account, accountKnown, accountLoaded, accountsOn, api, fillAccount, setAccount } from '../../../shared/io/account.js';
+import { API_BASE, account, accountKnown, accountLoaded, accountsOn, cloudStanding, lookAgain, api, fillAccount, setAccount } from '../../../shared/io/account.js';
 import { showSignIn } from './ion-account.js';
 import { askOpen, barSave, cloudSaver, hereSays, openedOld, savePlace, saveShown, versionName } from '../../../shared/io/cloud-save.js';
 import { cloudCopier } from '../../../shared/io/cloud-copy.js';
@@ -42,8 +42,9 @@ export function cloudRestore() {
 function setName(name) { project.name = name; document.getElementById('projName').value = name; }
 const cloudContent = () => JSON.stringify(serialize());
 export const saver = cloudSaver({
+  standing: link => cloudStanding(link), lookAgain, signIn: () => appHooks.openAccountMenu(),
   thing: 'bench', api, link: () => cloud, on: () => cloudOn() && !TEST_MODE, me: () => (account && account.user ? account.user.id : null),
-  setLink: link => { setCloud(link); cloudKeep(); cloudSay(link ? link.dirty ? 'Saving to the cloud shortly' : 'Saved to the cloud' : ''); cloudGates(); },
+  setLink: link => { setCloud(link); cloudKeep(); cloudSay(saver.linkSays(link)); cloudGates(); },
   content: cloudContent, name: () => project.name, setName, keep: cloudKeep, say: text => cloudSay(text), toast,
   open: (id, still) => cloudOpen(id, undefined, still), stay: () => stayAsSeen(), forget: () => undoFromHere(),
   unlink: () => { toast('That bench is no longer in the cloud (it may be in the bin). This copy is kept in this browser.', true); cloudLink(null); },
@@ -91,7 +92,7 @@ async function cloudSave() {
 }
 /* the bar's Save and Ctrl+S: to the cloud with JEKrayPro, else a file (io/cloud-save.js barSave) */
 export const savesToCloud = () => cloudOn() && !designWhy('save to the cloud');
-export const saveBench = () => barSave({ settled: accountsOn() && !accountKnown ? accountLoaded : null, toCloud: savesToCloud, cloud: cloudSave, file: saveFile });
+export const saveBench = () => barSave({ out: saver.outAtSave, settled: accountsOn() && !accountKnown ? accountLoaded : null, toCloud: savesToCloud, cloud: cloudSave, file: saveFile });
 /* the bench put in the cloud, in My benches or in a team: asked where it goes and its name */
 export function newCloudBench(ws) {
   if (!cloudOn()) return;
@@ -240,6 +241,7 @@ export function cloudGates() {
   document.getElementById('btnCloudHist').disabled = !cloud;
 }
 export function wireCloud() {
+  appHooks.signedOutOf = () => saver.sayOut();
   appHooks.ionAccountChanged = () => { cloudGates(); saver.leaseStart(); if (cloud && cloud.dirty) cloudPush({ quiet: true }); };
   if (!accountsOn()) { cloudGates(); return; }
   cloudRestore();

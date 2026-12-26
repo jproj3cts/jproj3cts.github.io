@@ -767,6 +767,11 @@ export async function proLink() {
 }
 // sign in from the plans (an existing account, or to make a team)
 function proSignIn() { appHooks.openAccountMenu(); }
+/* how things stand for a document linked to the cloud (link): '', 'out' (signed out, for sure) or 'ended' (its place there
+   has no plan now) */
+export const cloudStanding = link => (!accountsOn() || !link ? '' : !account ? (accountKnown ? 'out' : '') : ((account.workspaces || []).find(w => w.id === link.ws) || { active: true }).active ? '' : 'ended');
+/* the account looked at again (signed in meanwhile in another tab, perhaps): whether someone is signed in now */
+export async function lookAgain() { account = undefined; accountShown(); await accountLoaded; return !!account; }
 export function accountShown() {
   const on = accountsOn();
   const box = document.getElementById('acct'); if (box) box.hidden = !on;

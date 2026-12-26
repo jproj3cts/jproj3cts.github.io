@@ -7,7 +7,7 @@ import { app, closeMenus, emit, fileText, nameShown, setStatus, toast, toastOffS
 import { copyHere } from './unfinished.js';
 import { plainView } from '../ui/view3d.js';
 import { keepWorkNow, nameOffer, openDocData, saveFile, savedLink, scheduleSave } from './files.js';
-import { API_BASE, account, accountKnown, accountLoaded, accountsOn, api, fillAccount, setAccount } from '../../../shared/io/account.js';
+import { API_BASE, account, accountKnown, accountLoaded, accountsOn, cloudStanding, lookAgain, api, fillAccount, setAccount } from '../../../shared/io/account.js';
 import { cadSignIn } from './cad-account.js';
 import { placeNow } from '../../../shared/core/bench-place.js';
 import { askOpen, barSave, cloudSaver, hereSays, openedOld, savePlace, saveShown, versionName } from '../../../shared/io/cloud-save.js';
@@ -47,8 +47,9 @@ export function cloudRestore() {
 function setName(name) { app.file.name = name; nameShown(); }
 const cloudContent = () => fileText();
 export const saver = cloudSaver({
+  standing: link => cloudStanding(link), lookAgain, signIn: () => appHooks.openAccountMenu(),
   thing: 'Part Studio', api, link: () => cloud, on: () => cloudOn() && !TEST_MODE, me: () => (account && account.user ? account.user.id : null),
-  setLink: link => { setCloud(link); cloudKeep(); cloudSay(link ? link.dirty ? 'Saving to the cloud shortly' : 'Saved to the cloud' : ''); cloudGates(); },
+  setLink: link => { setCloud(link); cloudKeep(); cloudSay(saver.linkSays(link)); cloudGates(); },
   content: cloudContent, name: () => app.file.name, setName, keep: cloudKeep, say: text => cloudSay(text), toast,
   open: (id, still) => cloudOpen(id, undefined, still), stay: () => stayAsSeen(), forget: () => undoFromHere(),
   atWork: () => !!(app.sketch || app.editing),       // (a sketch or a panel that is open is not in the document yet)
@@ -69,7 +70,7 @@ export const cloudChanged = () => {
   if (cloudOpening) return;
   saver.edited();
   // (the line went on saying "Saved to the cloud" until the save, up to half a minute on)
-  if (cloud && savesToCloud() && !cloud.newer && !(lease.editing && !lease.held) && navigator.onLine !== false) cloudSay('Changed, saving shortly');
+  if (cloud && savesToCloud() && !saver.stand() && !cloud.newer && !(lease.editing && !lease.held) && navigator.onLine !== false) cloudSay('Changed, saving shortly');
 };          // (opening replaces the Part Studio: not an edit of the old link)
 export function cloudLink(link) {
   if (cloud && (!link || link.id !== cloud.id)) saver.leaseStop(cloud);
@@ -102,7 +103,7 @@ async function cloudSave() {
 }
 /* the bar's Save and Ctrl+S: to the cloud with JEKrayPro, else a file (io/cloud-save.js barSave) */
 export const savesToCloud = () => cloudOn() && !designWhy('save to the cloud');
-export const saveBench = () => barSave({ settled: accountsOn() && !accountKnown ? accountLoaded : null, toCloud: savesToCloud, cloud: cloudSave, file: saveFile });
+export const saveBench = () => barSave({ out: saver.outAtSave, settled: accountsOn() && !accountKnown ? accountLoaded : null, toCloud: savesToCloud, cloud: cloudSave, file: saveFile });
 /* the bench put in the cloud, in My benches or in a team: asked where it goes and its name */
 export function newCloudBench(ws) {
   if (!cloudOn()) return;
@@ -258,6 +259,7 @@ export function cloudGates() {
 export function wireCloud() {
   appHooks.cadBack = (at, text, name) => { if (at !== placeNow()) { toastOffStaying(); saver.sendLeft(cloud, text, name); } saver.backTo(at); nameShown(); };
   appHooks.cadCloudChanged = cloudChanged; appHooks.cadCloudLinked = () => !!cloud;
+  appHooks.signedOutOf = () => saver.sayOut();
   appHooks.cadAccountChanged = () => { cloudGates(); saver.leaseStart(); if (cloud && cloud.dirty) cloudPush({ quiet: true }); };
   if (!accountsOn()) { cloudGates(); return; }
   cloudRestore();

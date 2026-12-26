@@ -20,7 +20,7 @@ import { needsShown } from '../../../shared/ui/pro.js';
 import { fillRail } from '../ui/rail.js';
 import { benchIsOpening, benchOpened, benchOpening, heldLink } from '../ui/opening.js';
 import {
-  API_BASE, AUTH_OUTCOMES, account, accountKnown, accountLoaded, accountShown, accountsOn, api, avatarNode,
+  API_BASE, AUTH_OUTCOMES, account, accountKnown, accountLoaded, accountShown, accountsOn, cloudStanding, lookAgain, api, avatarNode,
   awaitPlan, fillAccount, setAccount, showSubscribe
 } from '../../../shared/io/account.js';
 import { gateSignIn } from './nudges.js';
@@ -52,6 +52,7 @@ function cloudKeep() {
 }
 function setBenchName(name) { project.name = name; document.getElementById('projName').value = name; }
 export const saver = cloudSaver({
+  standing: link => cloudStanding(link), lookAgain, signIn: () => hooks.openAccountMenu(),
   thing: 'bench', keptIn: 'File \u203a Versions kept in this browser', api, link: () => cloud, setLink: link => setLink(link), on: () => cloudOn(), me: () => (account && account.user ? account.user.id : null),
   content: () => JSON.stringify(benchToSave()), name: () => project.name, setName: setBenchName, keep: () => cloudKeep(),
   say: text => cloudSay(text), toast: (text, bad, action) => toast(text, bad, action),
@@ -74,7 +75,7 @@ export const cloudChanged = () => { if (!cloudOpening) saver.edited(); };       
 /* the link set, and kept together with the bench here: a reload restores the one with the other */
 function setLink(link) {
   setCloud(link);
-  cloudKeep(); cloudSay(link ? link.dirty ? 'Saving to the cloud shortly' : 'Saved to the cloud' : '');
+  cloudKeep(); cloudSay(saver.linkSays(link));
   cloudGates();
   hooks.cloudLinked(link);
 }
@@ -144,7 +145,7 @@ async function cloudSave() {
 }
 /* the bar's Save and Ctrl+S: to the cloud with JEKrayPro, else a file (io/cloud-save.js barSave) */
 export const savesToCloud = () => cloudOn() && !proWhy();
-export const saveBench = () => barSave({ settled: accountsOn() && !accountKnown ? accountLoaded : null, toCloud: savesToCloud, cloud: cloudSave, file: saveFile });
+export const saveBench = () => barSave({ out: saver.outAtSave, settled: accountsOn() && !accountKnown ? accountLoaded : null, toCloud: savesToCloud, cloud: cloudSave, file: saveFile });
 /* A bench put in the cloud, in My benches or in a team the person can edit in (and in the folder shown,
    when made from My benches' page there), then linked and saving there: what is on the bench (Save to
    cloud), or a new, empty one (New bench on My benches' page; the bench being worked on is kept in
@@ -456,11 +457,12 @@ export function cloudMenuShown() {
   const on = cloudOn();
   fillRail();
   cloudGates();
-  if (!TEST_MODE && !on && cloud) cloudSay('Linked to the cloud: sign in to keep saving there');
+  if (!TEST_MODE && !saver.stand() && !on && cloud) cloudSay('Linked to the cloud: sign in to keep saving there');
 }
 
 /* the page's wiring for this module: done once, from boot.js, after every module is loaded */
 export function wireCloud() {
+  hooks.signedOutOf = () => saver.sayOut();
   hooks.proWhy = proWhy; hooks.proFix = proFix;
   setExpGate(() => (accountsOn() && !account ? 'Sign in, top right, to use experimental features: a free account is enough' : ''));    // any account: a free one or JEKrayPro
   window.addEventListener('online', async () => {

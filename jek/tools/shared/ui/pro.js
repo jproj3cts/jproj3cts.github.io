@@ -32,6 +32,7 @@ export function designPro(what) {
   if (freeWork(what) || (shareWork(what) && !appHooks.account().signedIn)) return accountGate(what);
   const why = designWhy(what);
   if (!why) return true;
+  if (/^Sign in/.test(why) && appHooks.signedOutOf()) return false;
   // a free account's share links, while it has any left (io/tasters.js)
   if (!/^Sign in/.test(why) && appHooks.tasterUse(what)) return true;
   // signed out, the sign-in card says what is needed (cloud.js proFix); signed in, why, and the plans (or the card for share links all in use)
@@ -56,6 +57,7 @@ export const acctWhy = what => { const a = appHooks.account(); return acctWhyOf(
 /* before the export is done: true when it may be; otherwise the sign-in prompt, saying why */
 export function accountGate(what) {
   if (!acctWhy(what)) return true;
+  if (appHooks.signedOutOf()) return false;
   appHooks.exportSignIn(what);
   return false;
 }

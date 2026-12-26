@@ -42,7 +42,9 @@
     39  someone else is editing, a change here: Work on a copy asks for a name, says where the copy goes, and takes the change; nothing is
         saved to theirs
     40  the bench of a team one may only look at: the copy goes in one's own benches
-    41  Keep mine as a copy: in the original's folder, and it says which */
+    41  Keep mine as a copy: in the original's folder, and it says which
+    42  signed out part way: said, and said again at Save; no file in its place, no "free account", the dot stays; signed in again, Save saves
+    43  the plan has ended: never "Saving to the cloud shortly"; Save's file says that the cloud's copy is the older one, and the dot stays */
 import { createServer } from 'node:http'; import { readFile } from 'node:fs'; import { extname, join } from 'node:path'; import { fileURLToPath } from 'node:url';
 import { cloudApps } from './cloud-apps.mjs';
 // --new-api: the API as migration 0025 makes it, else as before; --root=<dir>: another build of the site (an old page)
@@ -71,6 +73,7 @@ async function scene(name, run) {
     if (S.offline) return route.abort();
     const q = route.request(), u = new URL(q.url()), m = q.method(), path = u.pathname;
     if (m === 'OPTIONS') return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': origin, 'access-control-allow-credentials': 'true', 'access-control-allow-headers': 'content-type,if-match,accept', 'access-control-allow-methods': 'GET,PUT,POST,DELETE' } });
+    if (S.out) return j(route, { error: { code: 'unauthorized', message: 'Signed out' } }, 401);
     if (path === '/v1/me' && S.signedOut) return j(route, { error: { code: 'unauthorized', message: 'Signed out' } }, 401);
     if (path === '/v1/me') return j(route, { user: { ...ME, email: 'jo@example.ac.uk', created_at: 1 }, identities: [], workspaces: [...(S.team ? [{ id: 'w2', kind: 'team', name: 'Lab', role: S.team, active: true }] : []), { id: 'w1', kind: 'personal', name: 'Jo', role: 'owner', active: !S.free, plan: S.free ? null : { plan: 'individual', billing: true, status: 'active' } }] });
     let mm = path.match(/^\/v1\/benches\/b1\/versions\/(\d+)$/);
@@ -82,6 +85,7 @@ async function scene(name, run) {
     if (path === '/v1/benches/b1' && m === 'PUT') {
       const match = +(q.headers()['if-match'] || '').replace(/"/g, ''), body = JSON.parse(q.postData());
       S.puts.push({ match, head: head(), name: body.name, label: body.label, over: body.over });
+      if (S.free) return j(route, { error: { code: 'plan_required', message: 'Saving to the cloud needs JEKrayPro.' } }, 402);
       if (S.lease) return j(route, { error: { code: 'locked', message: 'Sam is editing this bench.', editing: S.lease } }, 423);
       if (S.third && body.label && !S.thirdDone) { S.thirdDone = true; S.versions.push(S.third); S.by = ME; }
       if (NEW_API && body.over && S.third && !S.thirdDone) { S.thirdDone = true; S.kept.add(head()); S.versions.push(S.third); S.by = ME; }
@@ -673,6 +677,24 @@ await scene('41 mine kept as a copy, beside the original', async ({ p, S, other,
   await edit(70); await save(); await p.click('#ccCopy'); await p.waitForTimeout(1500);
   const t = (await say()).toast;
   return [S.made.length === 1 && S.made[0].folder_id === 'f1' && JSON.parse(S.made[0].content).elements[1].x === 70 && /My benches › Autumn/.test(t), JSON.stringify({ made: S.made.map(x => x.folder_id), t })];
+});
+const bar = p => p.evaluate(() => ({ line: document.getElementById('status').textContent, toast: document.getElementById('toast').textContent, dot: !document.getElementById('saveDot').hidden, ask: [...document.querySelectorAll('dialog[open]')].map(d => d.id).join() }));
+await scene('42 signed out part way', async ({ p, S, head }) => {
+  const got = []; p.on('download', d => got.push(d.suggestedFilename()));
+  await nudge(p, 90); S.out = true; await p.click('#btnSave'); await p.waitForTimeout(1500); const one = await bar(p);
+  await p.click('#btnSave'); await p.waitForTimeout(1500); const two = await bar(p);
+  await p.evaluate(() => document.getElementById('btnSaveFile').click()); await p.waitForTimeout(500); const file = await bar(p);
+  await nudge(p, 91); await p.waitForTimeout(300); const more = await bar(p);
+  S.out = false; await p.click('#btnSave'); await p.waitForTimeout(2500); const back = await bar(p);
+  const says = x => /You have been signed out/.test(x.line) && /You have been signed out/.test(x.toast) && x.dot && !x.ask;
+  return [says(one) && says(two) && says(file) && says(more) && !got.length && !back.dot && at(S, head()) === 91 && S.kept.has(head()), JSON.stringify({ one, two, file, more, back, got })];
+});
+await scene('43 the plan has ended', async ({ p, S, reload }) => {
+  S.free = true; await reload(); const got = []; p.on('download', d => got.push(d.suggestedFilename()));
+  await nudge(p, 90); await p.waitForTimeout(800); const one = await bar(p);
+  await p.click('#btnSave'); await p.waitForTimeout(1200); const two = await bar(p);
+  await reload(); const three = await bar(p);
+  return [[one, two, three].every(x => /plan has ended/.test(x.line) && x.dot) && got.length === 1 && /older one/.test(two.toast), JSON.stringify({ one, two, three, got })];
 });
 // the other apps that save to the cloud, by the same rules
 if (!process.argv.some(a => /^--(offline|tabs|only=)/.test(a))) failed += await cloudApps(b);

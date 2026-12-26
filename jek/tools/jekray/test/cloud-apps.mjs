@@ -44,6 +44,7 @@ export async function cloudApps(b, only) {
         const cors = { 'access-control-allow-origin': origin, 'access-control-allow-credentials': 'true', 'access-control-allow-headers': 'content-type,if-match,accept', 'access-control-allow-methods': 'GET,PUT,POST,DELETE' };
         const j = (o, status = 200) => r.fulfill({ status, contentType: 'application/json', headers: cors, body: JSON.stringify(o) });
         if (m === 'OPTIONS') return r.fulfill({ status: 204, headers: cors });
+        if (S.out) return j({ error: { code: 'unauthorized', message: 'Signed out' } }, 401);
         if (path === '/v1/me') return j({ user: { ...ME, email: 'jo@example.ac.uk', created_at: 1 }, identities: [], workspaces: [{ id: 'w1', kind: 'personal', name: 'Jo', role: 'owner', active: !S.free, plan: S.free ? null : { plan: 'individual', billing: true, status: 'active' } }] });
         const v = path.match(/^\/v1\/benches\/b1\/versions\/(\d+)$/);
         if (v) return S.kept.has(+v[1]) ? j({ version: +v[1], content: S.versions[+v[1]] }) : j({ error: { code: 'not_found', message: 'That version is not kept' } }, 404);
@@ -170,6 +171,14 @@ export async function cloudApps(b, only) {
       const n = S.leases; p = await ctx.newPage(); await p.goto(origin + '/jek/tools/' + app + '.html#cloud=b1'); await up(p, 21); await p.waitForTimeout(1500);
       Object.assign(st, { menu: await menu(), leased: S.leases > n, cloud: inCloud() });
       return [/true/.test(st.first) && st.menu === st.first && st.leased && st.cloud === 21, JSON.stringify(st)];
+    });
+    await scene('m signed out part way', async ({ S, tab, set, inCloud }) => {
+      const p = await tab(), got = []; p.on('download', d => got.push(d.suggestedFilename()));
+      const says = () => p.evaluate(() => ({ line: (document.getElementById('status') || document.getElementById('filmStatus')).textContent, toast: (document.getElementById('toast') || document.getElementById('filmToast')).textContent, dot: document.getElementById('saveDot') ? !document.getElementById('saveDot').hidden : null, ask: [...document.querySelectorAll('dialog[open]')].map(d => d.id).join() }));
+      await set(p, 21); S.out = true; await p.click('#btnSave'); await p.waitForTimeout(1500); const one = await says();
+      await p.click('#btnSave'); await p.waitForTimeout(1500); const two = await says();
+      S.out = false; await p.click('#btnSave'); await p.waitForTimeout(2500);
+      return [[one, two].every(x => /you have been signed out/i.test(x.line) && /You have been signed out/.test(x.toast) && x.dot !== false && !x.ask) && !got.length && inCloud() === 21, JSON.stringify({ one, two, got, at: inCloud() })];
     });
   }
   srv.close();

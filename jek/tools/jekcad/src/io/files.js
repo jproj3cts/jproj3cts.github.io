@@ -126,8 +126,8 @@ function nameFirst() {
 export async function saveFile() {
   if (!await nameFirst()) return;
   const name = safeName(app.file.name) + '.jekcad';
-  downloadFile(name, fileText(true), 'application/json'); toast(downloaded(name));
-  if (!savesToCloud()) { app.unsaved = false; emit('saved'); }
+  downloadFile(name, fileText(true), 'application/json'); { const old = !!cloud && cloud.dirty && !savesToCloud(); toast(downloaded(name, old)); }
+  if (!savesToCloud() && !(cloud && cloud.dirty)) { app.unsaved = false; emit('saved'); }
   track('save', 'cad-file');
 }
 /* saved before something goes (ui/app.js askFirst): in the cloud, once its dialog there is done with, or as a file. Is it kept */

@@ -51,7 +51,7 @@ export function saveFile() {
   if (!accountGate('save the bench as a file')) return;
   const name = safeFileName(project.name) + '.jekion';
   downloadFile(name, new Blob([JSON.stringify(serialize(), null, 2)], { type: 'application/json' }));
-  toast(downloaded(name)); if (!savesToCloud()) markUnsaved(false); goal('save');
+  toast(downloaded(name, !!cloud && cloud.dirty && !savesToCloud())); if (!savesToCloud() && !(cloud && cloud.dirty)) markUnsaved(false); goal('save');
 }
 /* a project's data opened onto the bench (undoable), with a note of what was changed on the way */
 export function openProjectData(d, name, opts = {}) {

@@ -141,3 +141,41 @@ Fourth batch, 26 Dec 2026 (F, H, I1, on the API with migration 0025). In all six
 - **Again**: SU-7 F2S; SU-13 F1D, H2D; SU-14 H1E; SU-28 F2S; SU-29 F4D, H1E, H4E; SU-30 H4E; SU-33 H1E; SU-36 F3E, H2D; SU-42 F2S; SU-6 G6E.
 
 G6 was not full enough again (the files just fitted): once more, with 5 KB left.
+
+Fifth batch, 26 Dec 2026 (I2, I3, B, C3, C5, C6, J, A). With it all 62 are made. No file was lost.
+### Finding
+- **SU-2 again**: B3E ("All 24" for a search that 300 names nearly all match).
+- **SU-76** A bench's folder is cut off at its end, with no dots and no tip: the last folder, the one that matters. (B1E, B1S, B2N, B4D, B5S, J2S)
+- **SU-77** A new search keeps the page scrolled where it was, so the results open part way down. (B4D, B5S)
+- **SU-78** Names sort letter by letter: 10, 14, 2, 20, 4. (B4D)
+- **SU-79** The sort box says Name while the rows are by date, after sorting a search by Folder and going into a folder. (B4D)
+- **SU-80** No way to see, count or sort everything in all folders. Sizes are not shown finely enough to rank; no year on the dates. (B2N, B3E, B5S, B6E)
+- **SU-81** An app's page chip carries into a search and hides its results ("No JEKcad part studios here"). As SU-48. (B3E)
+- **SU-82** The rail's rows are squeezed together once the tree is open. (B1S, B2N)
+- **SU-83** JEKray does not say which folder the open bench is in; its browser tab says only JEKray. (B2N, B4D, C5S, F5S, A3S, A3E, E4S)
+### Folders and picking
+- **SU-84** A folder's card counts what is in its folders as its own and does not mention the folders: "0 benches" with two folders in it. A coating or a file
+  is called a bench. (A3E, A3S, C3N, C6D; with SU-52)
+- **SU-85** A dragged card hides the folder it is over; several picked go as one card (SU-50). (C6D)
+### Teams
+- **SU-86** A viewer: File > Fork this bench, whose tip promises a bench of their own, is refused ("Your role in this workspace cannot change
+  benches.."), as it is aimed at the team; My benches is never offered. (I2N)
+- **SU-87** A viewer's bench opens as if it could be saved; told only at Save, after the work. In JEKsuite nothing says view only; dragging does nothing, unsaid. (I2N)
+- **SU-88** The owner drags a team's bench into their own files: no question, no Undo, nothing about the others losing it. (I3E)
+- **SU-89** The team's Activity shows long codes for names ("bench move out: 308a6d49…"), and a folder deleted is not in it. (I3E)
+- **SU-90** "You are an viewer of this team". (I2N) What a role may do is told only in the Invite list. (I3E)
+### Phone
+- **SU-91** Cards and rows cut names to "Trap for t…"; the list has no date or folder. (J1N, J2S)
+- **SU-92** The Bin is at the far end of the strip of apps, two swipes away; the tree's folders are there as icons with no names, one drawn over Recent. (J2S)
+- **SU-93** Renaming a bench found by a search makes its card vanish, unsaid. (J2S)
+### Arriving
+- **SU-94** The first page does not say what a bench is or what each app does; nor that JEKcad needs an account to make anything. (A1N, A1S)
+- **SU-95** Signed out, the search takes words and does nothing. (A1N)
+- **SU-96** Signed out or free, New bench puts the unsaved one aside unsaid. As SU-8. (A1N, A1S)
+- **SU-97** The Upload window does not take the apps' own files (.jekray), nor say to open them in the app. (I2N)
+- **SU-98** The browser's own box asks for a fork's name in JEKray. (I2N)
+- **Again**: SU-3 A1N, A1S; SU-7 A3S, A3E, B1E, B1S; SU-10 C6D; SU-14 A3S, A3E, B6E, C3N, C5S; SU-19 A1N, A1S, I2N; SU-21 A3S, A3E; SU-22 A1N, A1S; SU-23 A1N, A1S; SU-27 B6E;
+  SU-28 B4D, I3E; SU-29 B6E, C3N, I3E; SU-31 B4D, C5S; SU-32 C5S, J1N; SU-33 A3E; SU-36 I3E; SU-41 B5S, C3N, C6D, I3E; SU-45 I3E; SU-49 B4D; SU-53 B5S, C3N, C6D;
+  SU-67 J1N; SU-73 A3S, A3E.
+
+Not a fault: a team's folder vanishing under a viewer (I2N): the owner's visit (I3E) was deleting it in the same team at the time.

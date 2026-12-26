@@ -218,3 +218,16 @@ Clarity visits, 26 Dec 2026 (K1N K1S K1E K2S K3N). Of the controls the first two
 - **SU-120** The apps tell of saving differently: JEKfilm in words, the rest by a dot. (K3N, A3S, A3E)
 - **Again**: SU-2-like limits unsaid in Recent, SU-5 K2S; SU-7 K2S; SU-10 K1N, K1S, K1E; SU-13 K2S; SU-17 is right on the open page (K2S: it went up by itself once back);
   SU-19 K2S; SU-21 K3N; SU-29 K1E; SU-31 K1E; SU-33 K1E; SU-37 K1N; SU-41 K1N, K1E; SU-78 K1N; SU-79 K1E; SU-82 K1N, K1E; SU-14's Back K1N, K1S, K1E.
+
+Last clarity visits (K4E K5S K5E).
+- **SU-121** Someone taken over from, with a change of their own, is not told that a newer version was saved (40 s watched). (K4E)
+- **SU-122** Taking a bench over while both had changed asked nothing; the clash was met only when the other closed it. All eight versions were in the history. (K4E: to be
+  reproduced first, as it is about overwriting)
+- **SU-123** The clash window has no "later" or Cancel, and its title does not say that two versions clash. (K4E; with SU-57)
+- **SU-124** The red note about a locked bench lies over the two buttons it speaks of. (K4E) Notes in JEKsuite cover the sort box, the title or the bench's name. (K5S, K5E, G2E, G6E)
+- **SU-125** Pictures are drawn in the look the bench was last saved in, so the page mixes dark and light, and cut to the view. (K5S, K5E; with SU-6)
+- **SU-126** The ⋯ menu covers the name and picture of the bench it is for. (K5S)
+- **SU-127** Move to… needs a second press to show the folders. (K5S)
+- **SU-128** Compare: the version picked is not marked, and a long value is cut before the difference, so both sides read the same. (K5E, K5S, H2D)
+- JEKray at 1100 wide, only logged: Map half covered by Diffracted field, the parts bar in three rows, labels under the panel. (K5S, K5E)
+- **Again**: SU-10, 11, 13, 14, 28 (four more tries), 29, 60, 76, 82, 84, 85, 106, 114.

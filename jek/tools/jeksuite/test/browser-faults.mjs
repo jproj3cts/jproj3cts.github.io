@@ -118,7 +118,7 @@ async function saying(visit) {
     await p.evaluate(async () => { for (const i of ['b1', 'b3', 'b7']) await fetch('http://localhost:8787/v1/benches/' + i, { method: 'DELETE' }); });
     await t.rail('Bin');
     const bin = await p.evaluate(() => ({ note: /30 days/.test(document.getElementById('homeList').textContent), days: [...document.querySelectorAll('.rt-hcard[data-bench] .rt-hc.when')].map(x => / · 30 days left/.test(x.textContent)), restore: document.querySelectorAll('.rt-hcard .rt-hrestore').length }));
-    ok('SU-114: the bin says 30 days with something in it, the days left on each, and Restore on each card', bin.note && bin.days.length === 3 && bin.days.every(Boolean) && bin.restore === 3, bin);
+    ok('SU-114: the bin says 30 days with something in it, the days left on each, and Restore on each card', bin.note && bin.days.length === 3 && bin.days.every(Boolean) && bin.restore === 3 && await p.evaluate(() => { const m = document.getElementById('homeMain'); return m.scrollWidth <= m.clientWidth && document.querySelector('.rt-hcard .rt-hmore').getBoundingClientRect().right <= m.getBoundingClientRect().right; }), bin);
     await p.click('.rt-hcard[data-bench=b7] .rt-hrestore'); await t.said(/Restored/);
     const one = await t.toast();
     await p.waitForFunction(() => document.querySelectorAll('.rt-hcard[data-bench]').length === 2);
@@ -309,7 +309,7 @@ async function layout(visit) {
       const a = lum(px(stack)), b = lum(px([...stack, getComputedStyle(el).color]));
       return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
     }, sel);
-    const got = { pro: await read('#btnGetPro'), kind: await read('.rt-hcard.picked .rt-hkind'), other: await read('.rt-hcard:not(.picked) .rt-hkind'), head: await read('.rt-hsort'), state: await read('#stripState'), count: await read('#stripCount'), kept: await read('#homeDetails dd.ok'), about: await read('#homeDetails dt'), open: await read('#sideOpen'), path: await read('#homeCrumbs .rt-link') }; await p.keyboard.press('Control+a'); got.bar = await read('#homeDetails .danger'); await t.pick('b5');
+    const got = { pro: await read('#btnGetPro'), kind: await read('.rt-hcard.picked .rt-hkind'), other: await read('.rt-hcard:not(.picked) .rt-hkind'), head: await read('.rt-hsort'), state: await read('#stripState'), count: await read('#stripCount'), kept: await read('#homeDetails dd.ok'), about: await read('#homeDetails dt'), open: await read('#sideOpen'), path: await read('#homeCrumbs .rt-link'), pressed: await read('#cmdDetails') }; await p.keyboard.press('Control+a'); got.bar = await read('#homeDetails .danger'); await t.pick('b5');
     await p.keyboard.press('Escape'); await p.click('.rt-hcard[data-bench=b5] .rt-hmore'); got.del = await read('.rt-hmenu .danger'); await p.keyboard.press('Escape');
     await p.click('#btnAcct'); got.initials = await read('.rt-hmenu .rt-avatar'); await p.keyboard.press('Escape');
     const small = await p.evaluate(() => ({ words: [...document.querySelectorAll('.rt-hkind, .rt-hcount, #homeStrip span')].filter(e => e.textContent && e.offsetWidth).map(e => parseFloat(getComputedStyle(e).fontSize)),

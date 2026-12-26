@@ -666,3 +666,11 @@ html, body { margin: 0; background: var(--jek-well); }
 @media (max-width: 1099px) { .rt-hdetails { display: none; } }
 .rt-hmenu button kbd { padding: 0 0 0 1.4rem; border: 0; background: none; box-shadow: none; }
 @media (min-width: 701px) { .rt-home .rt-toast { top: auto; bottom: 3rem; } }
+.space-home .rt-hcmd .rt-btn[aria-pressed=true] { color: var(--jek-ink); }
+#homeNew .ic { width: 15px; height: 15px; }
+@media (max-width: 700px) { #homeNew .ic { display: none; } }
+@media (min-width: 701px) {
+  .rt-hlist > p.rt-hbinnote { margin: 0.7rem 1.2rem; }
+  .rt-hbinnote .rt-btn { min-height: 28px; }
+}
+@media (min-width: 62.01rem) { .desk .rt-htable.bin.where .rt-hrow { grid-template-columns: 1.9rem minmax(7rem, 1fr) 7rem minmax(4.5rem, 9rem) 11.5rem 4rem 5.8rem 1.8rem; column-gap: 0.5rem; } }

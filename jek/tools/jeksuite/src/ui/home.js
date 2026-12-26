@@ -1257,7 +1257,7 @@ export async function fillHome({ quiet } = {}) {
     open.addEventListener('keyup', e => { if (e.key === ' ') e.preventDefault(); });
     const card = h('div', Object.assign({ class: 'rt-hcard desk' + (o.cls || '') + (tbl ? ' rt-hrow' : ''), draggable: o.drag ? 'true' : null }, o.data), open,
       h('div', { class: 'rt-hinfo' }, name, tbl ? null : h('small', { class: 'rt-hkind' }, o.kind), !tbl && o.foot ? h('small', null, o.foot) : null, ...(o.extra || [])),
-      ...(tbl ? [h('span', { class: 'rt-hc app rt-hkind' }, o.kind), showWhere ? h('span', { class: 'rt-hc where' }, o.where) : null, h('span', { class: 'rt-hc when', title: o.whenTip || null }, o.when || ''), size] : [h('span', { hidden: true }, size)]),
+      ...(tbl ? [h('span', { class: 'rt-hc app rt-hkind' }, o.kind), showWhere ? h('span', { class: 'rt-hc where' }, o.where) : null, h('span', { class: 'rt-hc when', title: o.when || null }, o.when || ''), size] : [h('span', { hidden: true }, size)]),
       o.button || null, o.more);
     const rename = () => {
       if (!o.can) return false;
@@ -1820,6 +1820,7 @@ export function wireHome() {
   themeBtn.addEventListener('click', () => setSpaceTheme(document.documentElement.dataset.rtTheme === 'dark' ? 'light' : 'dark'));
   // New: an app to open, or a bench to start in one (in the workspace and folder shown)
   const newBtn = document.getElementById('homeNew');
+  newBtn.prepend(iconNode('plus'), ' ');
   newBtn.addEventListener('click', () => openMenu(newBtn, newMenuItems()));
   const search = document.getElementById('homeSearch');
   let searchT = null;

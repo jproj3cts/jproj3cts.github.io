@@ -125,7 +125,7 @@ function filmLockAsk() {
 const newPlaces = () => (account.workspaces || []).filter(w => w.kind !== 'institution' && w.active && ['owner', 'admin', 'editor'].includes(w.role || 'owner')), placeName = w => (w.kind === 'personal' ? 'My files' : w.name);
 /* the coating as it is here, as a new cloud coating (io/cloud-copy.js) */
 const copier = cloudCopier({
-  keeper: () => keeper, api, saver, link: () => filmLink, relink: link => setFilmLink(link), places: newPlaces, placeName, toast,
+  tool: 'jekfilm', keeper: () => keeper, api, saver, link: () => filmLink, relink: link => setFilmLink(link), places: newPlaces, placeName, toast,
   name: () => film.name, setName: name => { film.name = name; render(); }, content: name => filmText(Object.assign({}, film, { name: name || film.name })),
   copied: link => filmThumb(link, true),
 });

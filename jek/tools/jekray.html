@@ -3487,6 +3487,8 @@ const appHooks = {
   account: () => ({ on: false, signedIn: false, known: false }), exportSignIn() {},
   // signed out part way with a cloud document here: said, with the way back in, in place of any other prompt (true when so)
   signedOutOf: () => false,
+  // the cloud link of the document on the page (null: not in the cloud), for a window to open on its folder
+  docLink: () => null,
   // the usage counts (io/usage.js, all apps): the API's address, and the plan tier the counts are filed under
   apiBase: () => '', usageTier: () => 'anon',
   // the account (io/account.js, all apps): what each app adds to it or does around it
@@ -49344,7 +49346,7 @@ function fwIcon(name) {
   return svg;
 }
 /* what stopped it, in words; saving: something was to be saved */
-function whyNot(err, w, saving) {
+function cloudWhyNot(err, w, saving) {
   const kept = saving ? ' Nothing was saved, and the name is kept here.' : '';
   if (err.status === 401) return 'You have been signed out.' + kept + ' Sign in again on JEKsuite, in another tab, then come back to this window.';
   if (err.status === 402) return (w.kind === 'personal' ? 'Files in the cloud need JEKrayPro.' : w.name + ' has no active plan.') + kept;
@@ -49385,11 +49387,11 @@ function folderWindow(opts) {
     const list = h('div', { class: 'rt-fwlist', id: 'fwList', role: 'listbox', 'aria-label': 'Folders and files' }), said = h('p', { class: 'rt-fwsaid', id: 'fwSaid', role: 'status' });
     const name = saving ? h('input', { type: 'text', id: 'fwName', value: opts.name, spellcheck: 'false', autocomplete: 'off', maxlength: '120', oninput: () => { if (asking || (trouble && !trouble.list)) { asking = false; trouble = null; tell(); } fillFoot(); } }) : null;
     const goBtn = btn('rt-btn primary', { id: 'fwGo', onclick: () => press() }, opts.go || (saving ? 'Save here' : 'Open'));
-    const extra = opts.foot ? opts.foot({ state: () => ({ ws: at.ws, folder: at.folder, can: can(), file: sel && sel.file }), changed: fn => movers.push(fn), busy: on => { busy = on; fillFoot(); }, say: err => { trouble = { text: whyNot(err, placeOf(at.ws), false) }; tell(); }, finish: v => finish(v) }) : null;
+    const extra = opts.foot ? opts.foot({ state: () => ({ ws: at.ws, folder: at.folder, can: can(), file: sel && sel.file }), changed: fn => movers.push(fn), busy: on => { busy = on; fillFoot(); }, say: err => { trouble = { text: cloudWhyNot(err, placeOf(at.ws), false) }; tell(); }, finish: v => finish(v) }) : null;
     const dlg = h('dialog', { class: 'rt-dialog rt-foldwin' + (saving ? ' saving' : ''), id: 'folderWindow', 'aria-labelledby': 'fwTitle' },
       h('div', { class: 'rt-fwtop' }, h('h2', { id: 'fwTitle' }, opts.title), btn('rt-btn quiet rt-fwnav', { id: 'fwClose', 'aria-label': 'Close', title: 'Close', onclick: () => finish(null) }, fwIcon('close'))),
       opts.words ? h('p', { class: 'rt-fwwords', id: 'fwWords' }, opts.words) : null,
-      h('div', { class: 'rt-fwbar' }, back, up, path, saving ? null : search, make),
+      h('div', { class: 'rt-fwbar' }, back, up, path, saving ? null : search, saving || opts.foot ? make : null),
       h('div', { class: 'rt-fwmid' }, tree, h('div', { class: 'rt-fwmain' }, head, list)), said,
       h('div', { class: 'rt-fwfoot' }, saving ? h('label', { for: 'fwName' }, 'Name') : null, name, extra, btn('rt-btn', { id: 'fwCancel', onclick: () => finish(null) }, 'Cancel'), goBtn));
     function finish(v) {
@@ -49427,7 +49429,7 @@ function folderWindow(opts) {
         if (at.folder && !d.folders.some(f => f.id === at.folder)) at.folder = null;            // (gone since)
         trouble = null; open.add(at.ws);
         for (const f of folderPath(d.folders, at.folder).slice(0, -1)) open.add(at.ws + '/' + f.id);
-      } catch (err) { if (finished || here !== at) return false; trouble = { text: whyNot(err, placeOf(at.ws), false), list: true }; }
+      } catch (err) { if (finished || here !== at) return false; trouble = { text: cloudWhyNot(err, placeOf(at.ws), false), list: true }; }
       fill();
       return !trouble;
     }
@@ -49461,7 +49463,7 @@ function folderWindow(opts) {
     function twist(key, on) {
       if (on) open.add(key); else open.delete(key);
       const ws = key.split('/')[0];
-      if (on && !got.has(ws)) read(ws).then(() => { if (!finished) fillTree(); }, err => { open.delete(key); trouble = { text: whyNot(err, placeOf(ws), false) }; tell(); fillTree(); });
+      if (on && !got.has(ws)) read(ws).then(() => { if (!finished) fillTree(); }, err => { open.delete(key); trouble = { text: cloudWhyNot(err, placeOf(ws), false) }; tell(); fillTree(); });
       fillTree();
     }
     function fillHead() {
@@ -49500,7 +49502,7 @@ function folderWindow(opts) {
           if (finished) return;
           got.get(ws).folders.push(Object.assign({ parent_id: at.folder, name: nm }, f));
           naming = false; await go({ ws, folder: f.id }); (name || make).focus();
-        } catch (err) { sent = false; trouble = { text: 'The folder was not made. ' + whyNot(err, placeOf(at.ws), false) }; tell(); inp.focus(); }
+        } catch (err) { sent = false; trouble = { text: 'The folder was not made. ' + cloudWhyNot(err, placeOf(at.ws), false) }; tell(); inp.focus(); }
       };
       inp.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); end(e.key === 'Enter'); } });
       // (left by a press elsewhere: kept if a name was typed)
@@ -49553,7 +49555,7 @@ function folderWindow(opts) {
       try {
         const v = await opts.take({ ws: at.ws, folder: at.folder, name: name ? name.value.trim() : '', place: w, path: pathHere().join(' \u203a '), file: sel && sel.file });
         busy = false; finish(v === undefined ? true : v);
-      } catch (err) { busy = false; trouble = { text: whyNot(err, w, saving) }; fillFoot(); tell(); (name || list.querySelector('[tabindex="0"]') || dlg).focus(); }
+      } catch (err) { busy = false; trouble = { text: cloudWhyNot(err, w, saving) }; fillFoot(); tell(); (name || list.querySelector('[tabindex="0"]') || dlg).focus(); }
     }
 
     /* ---------- the keyboard ---------- */
@@ -49609,8 +49611,9 @@ async function openFromFiles({ app, tools, link, words, empty }) {
    A copy of a cloud document, for every app (JEKray, JEKion, JEKfilm, JEKcad): File › Make a copy…, Work on a copy while
    someone else is editing, and Keep mine as a copy. The copy is of what is here, changes not in the cloud included, and
    nothing is saved to the original first. It goes beside the original (its workspace and folder) where the person may
-   save there, else to a place of their own; and what is said names the place.
-     app: api, saver, thing ('bench'…)
+   save there, else to a place of their own; and what is said names the place. Make a copy asks its name and place in the
+   folder window (ui/folder-window.js), which opens there.
+     app: tool (the app, for the folder it used last), api, saver, thing ('bench'…)
           places()               the workspaces the person can save to; placeName(w)
           link(), relink(link)   the document's link; the page carried on in another
           name(), setName(name), content(name)
@@ -49634,48 +49637,34 @@ function cloudCopier(app) {
     return p;
   }
   const refused = (err, p) => app.toast(err.status === 402 ? (p.w.kind === 'personal' ? 'A copy in the cloud needs JEKrayPro.' : p.w.name + ' has no active plan.') : 'Could not make a copy: ' + err.message, true);
-  /* the copy's name, asked in the page's own dialog, which says where it goes: the name, or '' */
-  function ask(link, p, folder) {
-    return new Promise(res => {
-      const old = document.getElementById('cloudForkDialog'); if (old) old.close();
-      let out = '';
-      const it = '\u201c' + link.name + '\u201d', note = h('p', { class: 'rt-subsmall', id: 'cloudForkWhere' });
-      const say = () => { note.textContent = p.beside ? 'It goes in ' + wordsOf(p) + ', beside ' + it + '.' : 'It goes in ' + wordsOf(p) + ': you cannot save where ' + it + ' is.'; };
-      say(); folder.then(say);
-      const inp = h('input', { type: 'text', id: 'cloudForkName', value: (link.name || app.name()) + ' (copy)', spellcheck: 'false', maxlength: '120' });
-      const dlg = h('dialog', { class: 'rt-dialog', id: 'cloudForkDialog', 'aria-labelledby': 'cloudForkTitle' }, h('h2', { id: 'cloudForkTitle' }, 'Make a copy'),
-        h('p', null, 'You carry on in the copy, with what is here now. ' + it + ' stays as it is in the cloud.'),
-        h('form', { method: 'dialog', onsubmit: e => { e.preventDefault(); out = inp.value.trim(); if (out) dlg.close(); } },
-          h('div', { class: 'rt-rows' }, h('div', { class: 'rt-f wide' }, h('label', { for: 'cloudForkName' }, 'Name of the copy'), inp)), note,
-          h('div', { class: 'rt-actions' }, h('button', { class: 'rt-btn', type: 'button', onclick: () => dlg.close() }, 'Cancel'), h('button', { class: 'rt-btn primary', type: 'submit', id: 'cloudForkMake' }, 'Make a copy'))));
-      dlg.addEventListener('close', () => { dlg.remove(); res(out); });
-      document.body.append(dlg); dlg.showModal(); inp.select();
-    });
-  }
   /* File › Make a copy…, and Work on a copy. The cloud's fork is of a version it has, and remembers which (so that the two
      can be compared and merged): the version this copy is based on, then what has been changed here saved on top of it */
   async function make() {
     const link = app.link(), p = link && placeOf(link);
     if (!p || !p.w) return false;
-    const folder = homeOf(link, p), name = await ask(link, p, folder);
-    if (!name || app.link() !== link) return false;
-    try {
-      await folder;
-      const to = { name, workspace_id: p.w.id, ...(p.beside ? {} : { folder_id: null }) }, fork = more => app.api('/v1/benches/' + link.id + '/fork', send(Object.assign({}, to, more)));
-      let changed = !app.saver.unchanged(link), f;
-      if (changed) try { f = await fork({ version: link.version }); } catch (err) { if (err.status !== 404) throw err; }      // (an autosave, not in the history: of the newest, then)
-      if (!f) f = await fork();
-      if (f.forked_version !== undefined && f.forked_version !== link.version) changed = true;                              // (what is here is not what was copied)
-      if (app.link() !== link) return false;
-      app.setName(f.name);
-      app.relink({ id: f.id, ws: f.workspace_id, folder: p.folder, version: f.version, safe: f.version, name: f.name, dirty: false });
-      if (app.keeper) app.keeper().unsentDrop(link.id);                    // (its changes are the copy's now)
-      const now = app.link();
-      if (changed) { now.base = null; now.dirty = true; await app.saver.push({ checkpoint: true, quiet: true }); }
-      if (app.link() === now) app.copied(now, 'fork');
-      app.toast('You are now working on \u201c' + f.name + '\u201d, in ' + wordsOf(p) + '. \u201c' + link.name + '\u201d is as it was.');
-      return true;
-    } catch (err) { refused(err, p); return false; }
+    const it = '\u201c' + link.name + '\u201d';
+    return !!await folderWindow({
+      title: 'Make a copy', app: app.tool, go: 'Make a copy', name: (link.name || app.name()) + ' (copy)',
+      words: 'You carry on in the copy, with what is here now. ' + it + ' stays as it is in the cloud.' + (p.beside ? '' : ' You cannot save where ' + it + ' is, so choose a place of your own.'),
+      at: homeOf(link, p).then(x => ({ ws: x.w.id, folder: x.folder })),
+      take: async at => {
+        if (app.link() !== link) return false;
+        const to = { name: at.name, workspace_id: at.ws, folder_id: at.folder }, fork = more => app.api('/v1/benches/' + link.id + '/fork', send(Object.assign({}, to, more)));
+        let changed = !app.saver.unchanged(link), f;
+        if (changed) try { f = await fork({ version: link.version }); } catch (err) { if (err.status !== 404) throw err; }      // (an autosave, not in the history: of the newest, then)
+        if (!f) f = await fork();
+        if (f.forked_version !== undefined && f.forked_version !== link.version) changed = true;                              // (what is here is not what was copied)
+        if (app.link() !== link) return false;
+        app.setName(f.name);
+        app.relink({ id: f.id, ws: f.workspace_id, folder: at.folder, version: f.version, safe: f.version, name: f.name, dirty: false });
+        if (app.keeper) app.keeper().unsentDrop(link.id);                    // (its changes are the copy's now)
+        const now = app.link();
+        if (changed) { now.base = null; now.dirty = true; await app.saver.push({ checkpoint: true, quiet: true }); }
+        if (app.link() === now) app.copied(now, 'fork');
+        app.toast('You are now working on \u201c' + f.name + '\u201d, in ' + at.path + '. ' + it + ' is as it was.');
+        return true;
+      },
+    });
   }
   /* what is here as a copy of its own, at once (Keep mine as a copy) */
   async function keepMine(link) {
@@ -87936,7 +87925,7 @@ function savedFit() {
    a .zmx or .zar lens, a .dxf to sketch on, a picture. The API keeps the latest upload of each and counts its uploads
    (its version: jek-api/src/files.js). An app that takes a file in keeps its own copy, as it always has, and where it
    came from: src { id, v, name }, so it can say when the file has been uploaded again since (never changing the copy
-   unasked). pickCloudFile is the one dialog every import offers, beside its file from this computer.
+   unasked). pickCloudFile is the one window every import offers, beside its file from this computer.
    ========================================================================== */
 const FILE_KINDS = {
   stl: { label: 'STL mesh', exts: ['stl'] }, step: { label: 'STEP model', exts: ['step', 'stp'] },
@@ -87969,100 +87958,52 @@ async function readCloudFile(id) {
   }
   return { bytes: await res.arrayBuffer(), version: Number((res.headers.get('ETag') || '').replace(/\D/g, '')) || null };
 }
-/* the kept files' listing: a folder's files of these kinds, and its folders */
-async function listHere(ws, folder, tool = 'file') {
-  const [{ folders }, { benches, role, active }] = await Promise.all([api('/v1/workspaces/' + ws + '/folders'),
-    api('/v1/workspaces/' + ws + '/benches?' + new URLSearchParams({ tool, folder: folder || '' }))]);
-  return { folders, files: benches, can: active && ['owner', 'admin', 'editor'].includes(role) };
-}
 /* has a file taken in from the cloud been uploaded again since? (the newer version, or null) */
 async function newerCloudFile(src) {
   if (!src || !src.id || !account) return null;
   try { const m = await api('/v1/benches/' + src.id); return m && m.version > (src.v || 0) ? m.version : null; } catch (err) { return null; }
 }
 
-/* a folder's mark in the list (the folder icon JEKsuite and the apps' menus draw) */
-function folderIcon() {
-  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-  svg.setAttribute('viewBox', '0 0 16 16'); svg.setAttribute('aria-hidden', 'true'); svg.setAttribute('class', 'rt-fpico');
-  p.setAttribute('d', 'M1.5 3.5H6L7.5 5H14.5V13H1.5Z'); svg.append(p);
-  return svg;
-}
 /* ---------- the dialog ----------
    pickCloudFile({ kinds, title, ws, folder }) → { file: File, src: { id, v, name } } for a file from the folders, or
    { file: File, src: null } for one from this computer (kept in the folder shown as well, when the person can and
-   leaves its box ticked), or null. ws and folder: where it opens (the project's own folder, when it has one).
-   With tool (a kind of project kept in the folders, such as 'jekbox'), the same dialog lists those in place of files
-   and gives { bench } (the list's row: id, name, version); its note and empty are the dialog's words for them. */
-const PICK = { ws: null, folder: null };
+   leaves its box ticked), or null. It is the folder window (ui/folder-window.js), with From this computer at its foot;
+   ws and folder: where it opens (the project's own folder, when it has one).
+   With tool (a kind of project kept in the folders, such as 'jekbox'), it lists those in place of files and gives
+   { bench } (the list's row: id, name, version); its note and empty are the window's words for them. */
 function pickCloudFile(opts = {}) {
   const kinds = opts.kinds || Object.keys(FILE_KINDS), tool = opts.tool || 'file';
-  const places = account ? account.workspaces.filter(w => w.kind !== 'institution') : [];
-  // (signed out for sure: the window with the ways in, as whatever else needs an account opens it)
-  const who = appHooks.account();
-  if (!places.length && who.on && who.known && !who.signedIn) { appHooks.exportSignIn('use the files in your cloud folders'); return Promise.resolve(null); }
-  if (!places.length) { appHooks.toast('Sign in to use the files in your cloud folders', true); return Promise.resolve(null); }
-  const at = { ws: opts.ws || PICK.ws || (places.find(w => w.kind === 'personal') || places[0]).id, folder: opts.ws ? opts.folder || null : PICK.folder };
-  if (!places.some(w => w.id === at.ws)) Object.assign(at, { ws: places[0].id, folder: null });
-  return new Promise(done => {
-    const dlg = h('dialog', { class: 'rt-dialog rt-wide rt-filepick', id: 'filePickDialog', 'aria-labelledby': 'filePickTitle' });
-    const where = h('div', { class: 'rt-fpwhere' }), list = h('div', { class: 'rt-fplist', role: 'list' }), foot = h('div', { class: 'rt-actions' });
-    const note = h('p', { class: 'rt-subsmall' }, tool !== 'file' ? opts.note || '' : 'Shows ' + kinds.map(k => FILE_KINDS[k].label.replace(/sh$/, 'she') + 's').join(', ').replace(/, ([^,]*)$/, ' and $1') + '.');
-    let finished = false;
-    const finish = v => { if (finished) return; finished = true; Object.assign(PICK, { ws: at.ws, folder: at.folder }); dlg.close(); dlg.remove(); done(v); };
-    dlg.addEventListener('close', () => finish(null));
-    const local = h('input', { type: 'file', accept: acceptOf(kinds), hidden: true });
-    const keep = h('input', { type: 'checkbox', id: 'filePickKeep' });
-    let can = false;
-    local.addEventListener('change', async () => {
-      const f = local.files && local.files[0]; local.value = '';
-      if (!f) return;
-      if (!keep.checked || !can) { finish({ file: f, src: null }); return; }
-      try {
-        const m = await uploadFile(at.ws, at.folder, f);
-        finish({ file: f, src: { id: m.id, v: m.version, name: m.name } });
-      } catch (err) { appHooks.toast('Not kept in the folder (' + err.message + '): used from this computer only', true); finish({ file: f, src: null }); }
+  const kindsSaid = kinds.map(k => FILE_KINDS[k].label.replace(/sh$/, 'she') + 's').join(', ').replace(/, ([^,]*)$/, ' and $1');
+  /* a file from this computer, and whether it is kept in the folder shown too: the tick is about that file alone, and goes
+     while a file already in the folder is the one chosen */
+  const foot = win => {
+    const local = h('input', { type: 'file', accept: acceptOf(kinds), hidden: true }), keep = h('input', { type: 'checkbox', id: 'filePickKeep', checked: true });
+    const keepRow = h('label', { class: 'rt-fpkeep' }, keep, 'Keep it in this folder too');
+    let could = true;
+    win.changed(() => {
+      const s = win.state();
+      if (s.can !== could) keep.checked = could = s.can;
+      keep.disabled = !s.can; keepRow.hidden = !!s.file; keepRow.title = s.can ? '' : 'You cannot keep files in this place';
     });
-    const take = async (b, btn) => {
-      if (tool !== 'file') { finish({ bench: b }); return; }
-      btn.disabled = true;
-      try {
-        const { bytes, version } = await readCloudFile(b.id);
-        finish({ file: new File([bytes], b.name), src: { id: b.id, v: version || b.version, name: b.name } });
-      } catch (err) { btn.disabled = false; appHooks.toast('Could not read “' + b.name + '”: ' + err.message, true); }
-    };
-    const fill = async () => {
-      list.replaceChildren(h('p', { class: 'rt-subsmall' }, 'Loading…'));
-      let got;
-      try { got = await listHere(at.ws, at.folder, tool); } catch (err) { list.replaceChildren(h('p', { class: 'rt-subsmall' }, 'Your folders could not be reached: ' + err.message)); return; }
-      can = got.can;
-      const byId = new Map(got.folders.map(f => [f.id, f])), path = [];
-      for (let f = byId.get(at.folder); f && path.length < 50; f = byId.get(f.parent_id)) path.unshift(f);
-      if (at.folder && !byId.has(at.folder)) { at.folder = null; fill(); return; }
-      const go = id => () => { at.folder = id; fill(); };
-      const wsSel = places.length > 1 ? h('select', { 'aria-label': 'Workspace', onchange: e => { at.ws = e.target.value; at.folder = null; fill(); } },
-        ...places.map(w => { const o = h('option', { value: w.id }, w.kind === 'personal' ? 'My files' : w.name); o.selected = w.id === at.ws; return o; })) : null;
-      const top = (places.find(w => w.id === at.ws) || {}).kind === 'personal' ? 'My files' : (places.find(w => w.id === at.ws) || {}).name;
-      where.replaceChildren(...[wsSel, h('button', { type: 'button', class: 'rt-link', onclick: go(null) }, top),
-        ...path.flatMap((f, i) => [' › ', i === path.length - 1 ? h('b', null, f.name) : h('button', { type: 'button', class: 'rt-link', onclick: go(f.id) }, f.name)])].filter(Boolean));
-      const sub = got.folders.filter(f => (f.parent_id || null) === (at.folder || null)).sort((a, b) => a.name.localeCompare(b.name));
-      const files = got.files.filter(b => (tool === 'file' ? kinds.includes(fileKind(b.name)) : b.tool === tool)).sort((a, b) => a.name.localeCompare(b.name));
-      list.replaceChildren(...sub.map(f => h('button', { type: 'button', class: 'rt-fprow folder', role: 'listitem', onclick: go(f.id) }, folderIcon(), f.name)),
-        ...files.map(b => { const btn = h('button', { type: 'button', class: 'rt-fprow', role: 'listitem', 'data-file': b.id, onclick: () => take(b, btn) }, b.name,
-          h('small', null, tool !== 'file' ? ' version ' + b.version : ' ' + FILE_KINDS[fileKind(b.name)].label + ' · ' + (b.size_bytes < 1048576 ? Math.max(1, Math.round(b.size_bytes / 1024)) + ' KB' : (b.size_bytes / 1048576).toFixed(1) + ' MB'))); return btn; }),
-        ...(sub.length || files.length ? [] : [h('p', { class: 'rt-subsmall' }, tool !== 'file' ? opts.empty || 'Nothing here.' : 'Nothing of these kinds here. Upload one from this computer below, or keep files in your folders from JEKsuite.')]));
-      keep.disabled = !can; keep.checked = can;
-      // the keyboard starts on the list (the first folder or file), not on the tick box
-      const first = list.querySelector('button'); if (first && dlg.contains(document.activeElement) && document.activeElement === keep) first.focus();
-      keepRow.title = can ? '' : 'Keeping files in your folders needs JEKrayPro';
-    };
-    const keepRow = h('label', { class: 'rt-fpkeep' }, keep, ' Keep it in this folder too');
-    foot.append(...(tool === 'file' ? [keepRow, h('button', { type: 'button', class: 'rt-btn', onclick: () => local.click() }, 'From this computer…')] : []),
-      h('button', { type: 'button', class: 'rt-btn', onclick: () => finish(null) }, 'Cancel'));
-    dlg.append(h('h2', { id: 'filePickTitle' }, opts.title || 'Choose a file'), where, list, note, local, foot);
-    document.body.append(dlg);
-    dlg.showModal();
-    fill();
+    local.addEventListener('change', async () => {
+      const f = local.files && local.files[0], s = win.state(); local.value = '';
+      if (!f) return;
+      if (!keep.checked || !s.can) { win.finish({ file: f, src: null }); return; }
+      win.busy(true);
+      try { const m = await uploadFile(s.ws, s.folder, f); win.finish({ file: f, src: { id: m.id, v: m.version, name: m.name } }); }
+      catch (err) { appHooks.toast('Not kept in the folder (' + err.message + '): used from this computer only', true); win.finish({ file: f, src: null }); }
+    });
+    return h('span', { class: 'rt-fpfoot' }, local, h('button', { type: 'button', class: 'rt-btn', id: 'filePickLocal', onclick: () => local.click() }, 'From this computer\u2026'), keepRow);
+  };
+  return folderWindow({
+    title: opts.title || 'Choose a file', app: 'files', at: opts.ws ? { ws: opts.ws, folder: opts.folder || null } : folderOf(appHooks.docLink()),
+    words: tool !== 'file' ? opts.note || '' : 'Shows ' + kindsSaid + '.', empty: tool !== 'file' ? opts.empty || 'Nothing here.' : 'Nothing of these kinds here. Take one from this computer below, or keep files in your folders from JEKsuite.',
+    want: b => (tool === 'file' ? b.tool === 'file' && kinds.includes(fileKind(b.name)) : b.tool === tool), foot: tool === 'file' ? foot : null,
+    take: async ({ file: b }) => {
+      if (tool !== 'file') return { bench: b };
+      const { bytes, version } = await readCloudFile(b.id);
+      return { file: new File([bytes], b.name), src: { id: b.id, v: version || b.version, name: b.name } };
+    },
   });
 }
 
@@ -88526,7 +88467,7 @@ function baseHere(link) {
 }
 /* a copy of this bench (io/cloud-copy.js) */
 const copier = cloudCopier({
-  keeper: () => keeper, api, saver, link: () => cloud, relink: link => cloudLink(link), places: () => newPlaces(), placeName: w => placeName(w), toast,
+  tool: MODE_TOOL[PAGE_MODE], keeper: () => keeper, api, saver, link: () => cloud, relink: link => cloudLink(link), places: () => newPlaces(), placeName: w => placeName(w), toast,
   name: () => project.name, content: () => cloudContent(),
   setName: name => { setCloudOpening(true); try { setBenchName(name); scheduleSave(); } finally { setCloudOpening(false); } },
   copied: link => cloudThumb(link, true),

@@ -112,7 +112,7 @@ function newCloudBench() {
 }
 /* a copy of this bench (io/cloud-copy.js) */
 const copier = cloudCopier({
-  keeper: () => keeper, api, saver, link: () => cloud, relink: link => cloudLink(link), places: newPlaces, placeName, toast,
+  tool: 'jekion', keeper: () => keeper, api, saver, link: () => cloud, relink: link => cloudLink(link), places: newPlaces, placeName, toast,
   name: () => project.name, setName: name => { setName(name); scheduleSave(); }, content: () => cloudContent(),
   copied: (link, kind) => { if (kind === 'fork') track('save', 'ion-fork'); cloudThumb(link, true); },
 });

@@ -286,7 +286,7 @@ function baseHere(link) {
 }
 /* a copy of this bench (io/cloud-copy.js) */
 const copier = cloudCopier({
-  keeper: () => keeper, api, saver, link: () => cloud, relink: link => cloudLink(link), places: () => newPlaces(), placeName: w => placeName(w), toast,
+  tool: MODE_TOOL[PAGE_MODE], keeper: () => keeper, api, saver, link: () => cloud, relink: link => cloudLink(link), places: () => newPlaces(), placeName: w => placeName(w), toast,
   name: () => project.name, content: () => cloudContent(),
   setName: name => { setCloudOpening(true); try { setBenchName(name); scheduleSave(); } finally { setCloudOpening(false); } },
   copied: link => cloudThumb(link, true),

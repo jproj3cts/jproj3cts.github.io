@@ -667,21 +667,21 @@ await scene('38 someone else\u2019s autosave replaced', async ({ p, S, head, oth
 });
 const copied = async (p, press) => {
   let asked = 0; p.on('dialog', d => { asked++; d.accept('x'); });                                   // (the browser's own box: never)
-  await press(); await p.waitForFunction(() => document.getElementById('cloudForkDialog')?.open, null, { timeout: 4000 }); await p.waitForTimeout(400);
-  const where = await p.locator('#cloudForkWhere').textContent();
-  await p.fill('#cloudForkName', 'Mine now'); await p.click('#cloudForkMake'); await p.waitForTimeout(1800);
+  await press(); await p.waitForFunction(() => document.getElementById('folderWindow')?.open, null, { timeout: 4000 }); await p.waitForTimeout(400);
+  const where = await p.evaluate(() => [...document.querySelectorAll('#fwPath button')].map(b => b.textContent).join(' › ') + ': ' + document.getElementById('fwWords').textContent);
+  await p.fill('#fwName', 'Mine now'); await p.click('#fwGo'); await p.waitForTimeout(1800);
   return { asked, where, toast: await p.evaluate(() => document.getElementById('toast').textContent), link: await p.evaluate(() => (JSON.parse(localStorage.getItem('jek-raytracer-session-v1')).cloudLink || {}).id), name: await p.evaluate(() => window.JEKray.serialize().name) };
 };
 await scene('39 a copy while someone else is editing', async ({ p, S, head, reload }) => {
   S.lease = SAM; S.folder = true; await reload(); await nudge(p, 95);
   const st = await copied(p, () => p.click('#cloudLockCopy', { timeout: 3000 }).catch(async e => { throw new Error(e.message.replace(/\n/g, ' ').slice(0, 900)); }));
   st.x = JSON.parse(S.fork.content).elements[1].x; st.lock = await p.evaluate(() => document.getElementById('cloudLock').hidden);
-  return [!st.asked && /My files › Autumn, beside/.test(st.where) && /Autumn/.test(st.toast) && st.link === 'k1' && st.name === 'Mine now' && st.x === 95 && st.lock && head() === 2 && !S.puts.length && S.fork.version === 2, JSON.stringify({ st, puts: S.puts })];
+  return [!st.asked && /^My files › Autumn: /.test(st.where) && S.fork.folder_id === 'f1' && /Autumn/.test(st.toast) && st.link === 'k1' && st.name === 'Mine now' && st.x === 95 && st.lock && head() === 2 && !S.puts.length && S.fork.version === 2, JSON.stringify({ st, puts: S.puts })];
 });
 await scene('40 a copy of a bench one may only look at', async ({ p, S, reload }) => {
   S.team = 'viewer'; await p.goto(origin + '/jek/tools/jekray.html?x#cloud=b1'); await ready(p);
   const st = await copied(p, () => p.evaluate(() => document.getElementById('btnCloudFork').click()));
-  return [!st.asked && /My files: you cannot save where/.test(st.where) && st.link === 'k1' && S.fork.workspace_id === 'w1' && /My files/.test(st.toast), JSON.stringify({ st, f: S.fork?.workspace_id })];
+  return [!st.asked && /^My files: .*You cannot save where/.test(st.where) && st.link === 'k1' && S.fork.workspace_id === 'w1' && /My files/.test(st.toast), JSON.stringify({ st, f: S.fork?.workspace_id })];
 });
 await scene('41 mine kept as a copy, beside the original', async ({ p, S, other, edit, save, say }) => {
   S.folder = true; S.versions.push(await other(o => { o.elements[1].x = 120; }));

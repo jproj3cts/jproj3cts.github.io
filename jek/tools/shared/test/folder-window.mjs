@@ -43,7 +43,7 @@ export const windowNow = page => page.evaluate(() => {
     name: (d.querySelector('#fwName') || {}).value, focus: document.activeElement.id || document.activeElement.getAttribute('role') || document.activeElement.tagName } : null;
 });
 /* opts: page (its path), tool, content (a document of its own), ready (in the page), link (its cloud link's id, in the page), ok(what, held, detail), shot(page, name) */
-export async function checkFolderWindow(browser, base, { page: at, tool, content, ready, link, ok, shot = async () => {} }) {
+export async function checkFolderWindow(browser, base, { page: at, tool, content, ready, link, pick, ok, shot = async () => {} }) {
   const ctx = await browser.newContext({ viewport: { width: 1300, height: 820 } }), p = await ctx.newPage(), errs = [], S = await folderCloud(p, tool, content);
   p.setDefaultTimeout(8000); p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => { errs.push('the browser\u2019s own box: ' + d.message()); d.accept().catch(() => {}); });
   const now = () => windowNow(p), wait = ms => p.waitForTimeout(ms), press = id => p.evaluate(k => document.getElementById(k).click(), id), row = n => p.locator('#fwList [role="option"]', { hasText: n }).first();
@@ -72,16 +72,44 @@ export async function checkFolderWindow(browser, base, { page: at, tool, content
     await p.focus('#fwName'); await p.keyboard.press('Enter'); await p.waitForFunction(() => !document.getElementById('folderWindow'), null, { timeout: 4000 }).catch(() => {}); await wait(200);
     const id = await p.evaluate(link);
     ok('Return saves it there: the name, the folder, and the document linked to it', S.posts.length === 1 && S.posts[0].name === 'Third beam bench' && S.posts[0].ws === 'w_me' && S.posts[0].folder_id === S.folders.w_me.at(-1).id && /^n/.test(id || ''), JSON.stringify([S.posts.map(x => [x.name, x.folder_id]), id]));
-    await checkMore({ p, S, ok, now, wait, press, row, listed, link, shot, tool, id });
+    await checkMore({ p, S, ok, now, wait, press, row, listed, link, shot, id, pick });
     ok('The folder window raised no error', !errs.length, errs.join(' | '));
   } catch (e) { ok('The folder window\u2019s checks ran to the end', false, e.message.split('\n')[0] + ' ' + JSON.stringify(await now().catch(() => null))); }
   await ctx.close();
 }
-async function checkMore() { /* Make a copy and Open from Files, as they come to use it */ }
+async function checkMore({ p, S, ok, now, wait, press, row, listed, link, shot, id, pick }) {
+  const path = 'My files > PhD > Rubidium experiment > Third beam';
+  if (await p.evaluate(() => !!document.getElementById('btnCloudFork'))) {
+    await press('btnCloudFork'); await p.waitForSelector('#folderWindow[open]'); await listed(); await wait(200); const w = await now(), at = S.folders.w_me.at(-1).id;
+    await p.fill('#fwName', 'Third beam, a copy'); await p.keyboard.press('Enter'); await p.waitForFunction(() => !document.getElementById('folderWindow'), null, { timeout: 4000 }).catch(() => {}); await wait(300);
+    const now2 = await p.evaluate(link);
+    ok('Make a copy: the same window, on the original\u2019s folder; the page carries on in the copy', w.title === 'Make a copy' && w.path === path && S.forks.length === 1 && S.forks[0].name === 'Third beam, a copy' && S.forks[0].folder_id === at && /^k/.test(now2 || '') && now2 !== id, JSON.stringify([w, S.forks, now2]));
+  }
+  // a file read in (io/my-files.js pickCloudFile): its kinds alone, or one from this computer, kept in the folder shown or not
+  if (pick) {
+    const keep = () => p.evaluate(() => { const k = document.getElementById('filePickKeep'); return [k.checked, k.disabled, !!k.offsetParent].join(); }), open = async () => { await press(pick); await p.waitForSelector('#folderWindow[open]'); await listed(); await wait(300); };
+    await open(); await p.click('#fwUp'); await wait(150); const w = await now(), before = await keep(); await row('Cage.stl').click(); const on = await keep(); await shot(p, 'pick');
+    await p.locator('#fwTree [role="treeitem"]', { hasText: 'Imaging group' }).click(); await listed(); await wait(150); const see = await keep(), sent = () => S.calls.filter(c => c === 'POST /v1/workspaces/w_me/files').length;
+    await p.click('#fwBack'); await wait(150); const back = await keep(), choose = p.waitForEvent('filechooser'); await p.click('#filePickLocal'); await (await choose).setFiles({ name: 'Mine.stl', mimeType: 'model/stl', buffer: Buffer.alloc(84) });
+    await p.waitForFunction(() => !document.getElementById('folderWindow'), null, { timeout: 4000 }).catch(() => {}); await wait(300);
+    ok('A file to read in: its kinds alone; “Keep it in this folder too” is for one from this computer, gone while one in the folder is chosen and off where one may not save', w.rows.join() === 'Third beam,Cage.stl' && before === 'true,false,true' && /false$/.test(on) && see === 'false,true,true' && back === before && sent() === 1 && !(await now()), JSON.stringify([w, before, on, see, back, sent()]));
+    await p.evaluate(() => document.querySelectorAll('dialog[open]').forEach(d => d.close()));
+  }
+  await press('btnOpenFiles'); await p.waitForSelector('#folderWindow[open]'); await listed(); await wait(200); const w = await now(); await p.click('#fwUp'); await wait(200); const up = await now();
+  ok('Open from Files: on the document\u2019s own folder, this app\u2019s kinds alone', w.title === 'Open from Files' && w.path === path && up.rows.join() === 'Third beam,Double-pass AOM,Saturated absorption', JSON.stringify([w, up]));
+  await shot(p, 'open');
+  await p.fill('#fwSearch', 'shared'); const none = await now(); await p.fill('#fwSearch', 'double'); const found = await now(); await p.keyboard.press('ArrowDown'); await p.keyboard.press('Enter');
+  await p.waitForFunction(() => !document.getElementById('folderWindow'), null, { timeout: 4000 }).catch(() => {}); await wait(1500); const then = await p.evaluate(link);
+  ok('A search looks through every folder; Return opens the file as its link does', !none.rows.length && found.rows.length === 1 && /^Double-pass AOM/.test(found.rows[0]) && then === 'b1', JSON.stringify([none.rows, found.rows, then]));
+  await p.setViewportSize({ width: 390, height: 800 }); await press('btnOpenFiles'); await p.waitForSelector('#folderWindow[open]'); await listed(); await wait(200);
+  const full = await p.evaluate(() => { const r = document.getElementById('folderWindow').getBoundingClientRect(); return [r.width, r.height, document.getElementById('folderWindow').scrollWidth]; });
+  await shot(p, 'open-phone'); await row('Saturated').click(); await p.waitForFunction(() => !document.getElementById('folderWindow'), null, { timeout: 4000 }).catch(() => {}); await wait(1500);
+  ok('On a phone it fills the screen, and one tap opens', full.join() === '390,800,390' && await p.evaluate(link) === 'b2', full.join());
+}
 /* what each app is asked with */
 export const FW_APPS = {
-  jekray: { page: '/jek/tools/jekray.html', tool: 'jekray', content: JSON.stringify({ format: 'jekray', version: 1, name: 'Double-pass AOM', elements: [], fibres: [] }), ready: () => !!(window.JEKray && window.JEKray.load), link: () => (JSON.parse(localStorage.getItem('jek-raytracer-session-v1') || '{}').cloudLink || {}).id },
+  jekray: { page: '/jek/tools/jekray.html', pick: 'btnImportCloud', tool: 'jekray', content: JSON.stringify({ format: 'jekray', version: 1, name: 'Double-pass AOM', elements: [], fibres: [] }), ready: () => !!(window.JEKray && window.JEKray.load), link: () => (JSON.parse(localStorage.getItem('jek-raytracer-session-v1') || '{}').cloudLink || {}).id },
   jekfilm: { page: '/jek/tools/jekfilm.html', tool: 'jekfilm', content: JSON.stringify({ format: 'jekfilm', version: 1, name: 'Double-pass AOM', spec: { target: 'ar', sub: { glass: 'Fused silica' }, lo: 1000, hi: 1120, design: 1064 }, layers: [{ n: 1.38, d: 190 }] }), ready: () => !!window.JEKfilm, link: () => (window.JEKfilm.link() || {}).id },
   jekion: { page: '/jek/tools/jekion.html', tool: 'jekion', content: JSON.stringify({ format: 'jekion', version: 1, name: 'Double-pass AOM', electrodes: [], ions: [], detectors: [] }), ready: () => !!window.JEKion, link: () => (window.JEKion.cloud.link() || {}).id },
-  jekcad: { page: '/jek/tools/jekcad.html', tool: 'jekcad', content: JSON.stringify({ format: 'jekcad', version: 1, name: 'Double-pass AOM', features: [] }), ready: () => !!(window.JEKcad && window.JEKcad.view.ready), link: () => (JSON.parse(localStorage.getItem('jek-cad-session-v1') || '{}').cloudLink || {}).id },
+  jekcad: { page: '/jek/tools/jekcad.html', pick: 'btnImportStep', tool: 'jekcad', content: JSON.stringify({ format: 'jekcad', version: 1, name: 'Double-pass AOM', features: [] }), ready: () => !!(window.JEKcad && window.JEKcad.view.ready), link: () => (JSON.parse(localStorage.getItem('jek-cad-session-v1') || '{}').cloudLink || {}).id },
 };

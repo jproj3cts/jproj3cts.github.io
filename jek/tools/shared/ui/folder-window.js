@@ -41,7 +41,7 @@ function fwIcon(name) {
   return svg;
 }
 /* what stopped it, in words; saving: something was to be saved */
-function whyNot(err, w, saving) {
+function cloudWhyNot(err, w, saving) {
   const kept = saving ? ' Nothing was saved, and the name is kept here.' : '';
   if (err.status === 401) return 'You have been signed out.' + kept + ' Sign in again on JEKsuite, in another tab, then come back to this window.';
   if (err.status === 402) return (w.kind === 'personal' ? 'Files in the cloud need JEKrayPro.' : w.name + ' has no active plan.') + kept;
@@ -82,11 +82,11 @@ export function folderWindow(opts) {
     const list = h('div', { class: 'rt-fwlist', id: 'fwList', role: 'listbox', 'aria-label': 'Folders and files' }), said = h('p', { class: 'rt-fwsaid', id: 'fwSaid', role: 'status' });
     const name = saving ? h('input', { type: 'text', id: 'fwName', value: opts.name, spellcheck: 'false', autocomplete: 'off', maxlength: '120', oninput: () => { if (asking || (trouble && !trouble.list)) { asking = false; trouble = null; tell(); } fillFoot(); } }) : null;
     const goBtn = btn('rt-btn primary', { id: 'fwGo', onclick: () => press() }, opts.go || (saving ? 'Save here' : 'Open'));
-    const extra = opts.foot ? opts.foot({ state: () => ({ ws: at.ws, folder: at.folder, can: can(), file: sel && sel.file }), changed: fn => movers.push(fn), busy: on => { busy = on; fillFoot(); }, say: err => { trouble = { text: whyNot(err, placeOf(at.ws), false) }; tell(); }, finish: v => finish(v) }) : null;
+    const extra = opts.foot ? opts.foot({ state: () => ({ ws: at.ws, folder: at.folder, can: can(), file: sel && sel.file }), changed: fn => movers.push(fn), busy: on => { busy = on; fillFoot(); }, say: err => { trouble = { text: cloudWhyNot(err, placeOf(at.ws), false) }; tell(); }, finish: v => finish(v) }) : null;
     const dlg = h('dialog', { class: 'rt-dialog rt-foldwin' + (saving ? ' saving' : ''), id: 'folderWindow', 'aria-labelledby': 'fwTitle' },
       h('div', { class: 'rt-fwtop' }, h('h2', { id: 'fwTitle' }, opts.title), btn('rt-btn quiet rt-fwnav', { id: 'fwClose', 'aria-label': 'Close', title: 'Close', onclick: () => finish(null) }, fwIcon('close'))),
       opts.words ? h('p', { class: 'rt-fwwords', id: 'fwWords' }, opts.words) : null,
-      h('div', { class: 'rt-fwbar' }, back, up, path, saving ? null : search, make),
+      h('div', { class: 'rt-fwbar' }, back, up, path, saving ? null : search, saving || opts.foot ? make : null),
       h('div', { class: 'rt-fwmid' }, tree, h('div', { class: 'rt-fwmain' }, head, list)), said,
       h('div', { class: 'rt-fwfoot' }, saving ? h('label', { for: 'fwName' }, 'Name') : null, name, extra, btn('rt-btn', { id: 'fwCancel', onclick: () => finish(null) }, 'Cancel'), goBtn));
     function finish(v) {
@@ -124,7 +124,7 @@ export function folderWindow(opts) {
         if (at.folder && !d.folders.some(f => f.id === at.folder)) at.folder = null;            // (gone since)
         trouble = null; open.add(at.ws);
         for (const f of folderPath(d.folders, at.folder).slice(0, -1)) open.add(at.ws + '/' + f.id);
-      } catch (err) { if (finished || here !== at) return false; trouble = { text: whyNot(err, placeOf(at.ws), false), list: true }; }
+      } catch (err) { if (finished || here !== at) return false; trouble = { text: cloudWhyNot(err, placeOf(at.ws), false), list: true }; }
       fill();
       return !trouble;
     }
@@ -158,7 +158,7 @@ export function folderWindow(opts) {
     function twist(key, on) {
       if (on) open.add(key); else open.delete(key);
       const ws = key.split('/')[0];
-      if (on && !got.has(ws)) read(ws).then(() => { if (!finished) fillTree(); }, err => { open.delete(key); trouble = { text: whyNot(err, placeOf(ws), false) }; tell(); fillTree(); });
+      if (on && !got.has(ws)) read(ws).then(() => { if (!finished) fillTree(); }, err => { open.delete(key); trouble = { text: cloudWhyNot(err, placeOf(ws), false) }; tell(); fillTree(); });
       fillTree();
     }
     function fillHead() {
@@ -197,7 +197,7 @@ export function folderWindow(opts) {
           if (finished) return;
           got.get(ws).folders.push(Object.assign({ parent_id: at.folder, name: nm }, f));
           naming = false; await go({ ws, folder: f.id }); (name || make).focus();
-        } catch (err) { sent = false; trouble = { text: 'The folder was not made. ' + whyNot(err, placeOf(at.ws), false) }; tell(); inp.focus(); }
+        } catch (err) { sent = false; trouble = { text: 'The folder was not made. ' + cloudWhyNot(err, placeOf(at.ws), false) }; tell(); inp.focus(); }
       };
       inp.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); end(e.key === 'Enter'); } });
       // (left by a press elsewhere: kept if a name was typed)
@@ -250,7 +250,7 @@ export function folderWindow(opts) {
       try {
         const v = await opts.take({ ws: at.ws, folder: at.folder, name: name ? name.value.trim() : '', place: w, path: pathHere().join(' \u203a '), file: sel && sel.file });
         busy = false; finish(v === undefined ? true : v);
-      } catch (err) { busy = false; trouble = { text: whyNot(err, w, saving) }; fillFoot(); tell(); (name || list.querySelector('[tabindex="0"]') || dlg).focus(); }
+      } catch (err) { busy = false; trouble = { text: cloudWhyNot(err, w, saving) }; fillFoot(); tell(); (name || list.querySelector('[tabindex="0"]') || dlg).focus(); }
     }
 
     /* ---------- the keyboard ---------- */

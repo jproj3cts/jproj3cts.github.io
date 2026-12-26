@@ -1,5 +1,6 @@
 import { appHooks } from '../core/app-hooks.js';
 import { h } from '../ui/dom.js';
+import { folderOf, folderWindow } from '../ui/folder-window.js';
 import { API_BASE, account, api } from './account.js';
 
 /* ==========================================================================
@@ -8,7 +9,7 @@ import { API_BASE, account, api } from './account.js';
    a .zmx or .zar lens, a .dxf to sketch on, a picture. The API keeps the latest upload of each and counts its uploads
    (its version: jek-api/src/files.js). An app that takes a file in keeps its own copy, as it always has, and where it
    came from: src { id, v, name }, so it can say when the file has been uploaded again since (never changing the copy
-   unasked). pickCloudFile is the one dialog every import offers, beside its file from this computer.
+   unasked). pickCloudFile is the one window every import offers, beside its file from this computer.
    ========================================================================== */
 export const FILE_KINDS = {
   stl: { label: 'STL mesh', exts: ['stl'] }, step: { label: 'STEP model', exts: ['step', 'stp'] },
@@ -41,100 +42,52 @@ export async function readCloudFile(id) {
   }
   return { bytes: await res.arrayBuffer(), version: Number((res.headers.get('ETag') || '').replace(/\D/g, '')) || null };
 }
-/* the kept files' listing: a folder's files of these kinds, and its folders */
-async function listHere(ws, folder, tool = 'file') {
-  const [{ folders }, { benches, role, active }] = await Promise.all([api('/v1/workspaces/' + ws + '/folders'),
-    api('/v1/workspaces/' + ws + '/benches?' + new URLSearchParams({ tool, folder: folder || '' }))]);
-  return { folders, files: benches, can: active && ['owner', 'admin', 'editor'].includes(role) };
-}
 /* has a file taken in from the cloud been uploaded again since? (the newer version, or null) */
 export async function newerCloudFile(src) {
   if (!src || !src.id || !account) return null;
   try { const m = await api('/v1/benches/' + src.id); return m && m.version > (src.v || 0) ? m.version : null; } catch (err) { return null; }
 }
 
-/* a folder's mark in the list (the folder icon JEKsuite and the apps' menus draw) */
-function folderIcon() {
-  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-  svg.setAttribute('viewBox', '0 0 16 16'); svg.setAttribute('aria-hidden', 'true'); svg.setAttribute('class', 'rt-fpico');
-  p.setAttribute('d', 'M1.5 3.5H6L7.5 5H14.5V13H1.5Z'); svg.append(p);
-  return svg;
-}
 /* ---------- the dialog ----------
    pickCloudFile({ kinds, title, ws, folder }) → { file: File, src: { id, v, name } } for a file from the folders, or
    { file: File, src: null } for one from this computer (kept in the folder shown as well, when the person can and
-   leaves its box ticked), or null. ws and folder: where it opens (the project's own folder, when it has one).
-   With tool (a kind of project kept in the folders, such as 'jekbox'), the same dialog lists those in place of files
-   and gives { bench } (the list's row: id, name, version); its note and empty are the dialog's words for them. */
-const PICK = { ws: null, folder: null };
+   leaves its box ticked), or null. It is the folder window (ui/folder-window.js), with From this computer at its foot;
+   ws and folder: where it opens (the project's own folder, when it has one).
+   With tool (a kind of project kept in the folders, such as 'jekbox'), it lists those in place of files and gives
+   { bench } (the list's row: id, name, version); its note and empty are the window's words for them. */
 export function pickCloudFile(opts = {}) {
   const kinds = opts.kinds || Object.keys(FILE_KINDS), tool = opts.tool || 'file';
-  const places = account ? account.workspaces.filter(w => w.kind !== 'institution') : [];
-  // (signed out for sure: the window with the ways in, as whatever else needs an account opens it)
-  const who = appHooks.account();
-  if (!places.length && who.on && who.known && !who.signedIn) { appHooks.exportSignIn('use the files in your cloud folders'); return Promise.resolve(null); }
-  if (!places.length) { appHooks.toast('Sign in to use the files in your cloud folders', true); return Promise.resolve(null); }
-  const at = { ws: opts.ws || PICK.ws || (places.find(w => w.kind === 'personal') || places[0]).id, folder: opts.ws ? opts.folder || null : PICK.folder };
-  if (!places.some(w => w.id === at.ws)) Object.assign(at, { ws: places[0].id, folder: null });
-  return new Promise(done => {
-    const dlg = h('dialog', { class: 'rt-dialog rt-wide rt-filepick', id: 'filePickDialog', 'aria-labelledby': 'filePickTitle' });
-    const where = h('div', { class: 'rt-fpwhere' }), list = h('div', { class: 'rt-fplist', role: 'list' }), foot = h('div', { class: 'rt-actions' });
-    const note = h('p', { class: 'rt-subsmall' }, tool !== 'file' ? opts.note || '' : 'Shows ' + kinds.map(k => FILE_KINDS[k].label.replace(/sh$/, 'she') + 's').join(', ').replace(/, ([^,]*)$/, ' and $1') + '.');
-    let finished = false;
-    const finish = v => { if (finished) return; finished = true; Object.assign(PICK, { ws: at.ws, folder: at.folder }); dlg.close(); dlg.remove(); done(v); };
-    dlg.addEventListener('close', () => finish(null));
-    const local = h('input', { type: 'file', accept: acceptOf(kinds), hidden: true });
-    const keep = h('input', { type: 'checkbox', id: 'filePickKeep' });
-    let can = false;
-    local.addEventListener('change', async () => {
-      const f = local.files && local.files[0]; local.value = '';
-      if (!f) return;
-      if (!keep.checked || !can) { finish({ file: f, src: null }); return; }
-      try {
-        const m = await uploadFile(at.ws, at.folder, f);
-        finish({ file: f, src: { id: m.id, v: m.version, name: m.name } });
-      } catch (err) { appHooks.toast('Not kept in the folder (' + err.message + '): used from this computer only', true); finish({ file: f, src: null }); }
+  const kindsSaid = kinds.map(k => FILE_KINDS[k].label.replace(/sh$/, 'she') + 's').join(', ').replace(/, ([^,]*)$/, ' and $1');
+  /* a file from this computer, and whether it is kept in the folder shown too: the tick is about that file alone, and goes
+     while a file already in the folder is the one chosen */
+  const foot = win => {
+    const local = h('input', { type: 'file', accept: acceptOf(kinds), hidden: true }), keep = h('input', { type: 'checkbox', id: 'filePickKeep', checked: true });
+    const keepRow = h('label', { class: 'rt-fpkeep' }, keep, 'Keep it in this folder too');
+    let could = true;
+    win.changed(() => {
+      const s = win.state();
+      if (s.can !== could) keep.checked = could = s.can;
+      keep.disabled = !s.can; keepRow.hidden = !!s.file; keepRow.title = s.can ? '' : 'You cannot keep files in this place';
     });
-    const take = async (b, btn) => {
-      if (tool !== 'file') { finish({ bench: b }); return; }
-      btn.disabled = true;
-      try {
-        const { bytes, version } = await readCloudFile(b.id);
-        finish({ file: new File([bytes], b.name), src: { id: b.id, v: version || b.version, name: b.name } });
-      } catch (err) { btn.disabled = false; appHooks.toast('Could not read “' + b.name + '”: ' + err.message, true); }
-    };
-    const fill = async () => {
-      list.replaceChildren(h('p', { class: 'rt-subsmall' }, 'Loading…'));
-      let got;
-      try { got = await listHere(at.ws, at.folder, tool); } catch (err) { list.replaceChildren(h('p', { class: 'rt-subsmall' }, 'Your folders could not be reached: ' + err.message)); return; }
-      can = got.can;
-      const byId = new Map(got.folders.map(f => [f.id, f])), path = [];
-      for (let f = byId.get(at.folder); f && path.length < 50; f = byId.get(f.parent_id)) path.unshift(f);
-      if (at.folder && !byId.has(at.folder)) { at.folder = null; fill(); return; }
-      const go = id => () => { at.folder = id; fill(); };
-      const wsSel = places.length > 1 ? h('select', { 'aria-label': 'Workspace', onchange: e => { at.ws = e.target.value; at.folder = null; fill(); } },
-        ...places.map(w => { const o = h('option', { value: w.id }, w.kind === 'personal' ? 'My files' : w.name); o.selected = w.id === at.ws; return o; })) : null;
-      const top = (places.find(w => w.id === at.ws) || {}).kind === 'personal' ? 'My files' : (places.find(w => w.id === at.ws) || {}).name;
-      where.replaceChildren(...[wsSel, h('button', { type: 'button', class: 'rt-link', onclick: go(null) }, top),
-        ...path.flatMap((f, i) => [' › ', i === path.length - 1 ? h('b', null, f.name) : h('button', { type: 'button', class: 'rt-link', onclick: go(f.id) }, f.name)])].filter(Boolean));
-      const sub = got.folders.filter(f => (f.parent_id || null) === (at.folder || null)).sort((a, b) => a.name.localeCompare(b.name));
-      const files = got.files.filter(b => (tool === 'file' ? kinds.includes(fileKind(b.name)) : b.tool === tool)).sort((a, b) => a.name.localeCompare(b.name));
-      list.replaceChildren(...sub.map(f => h('button', { type: 'button', class: 'rt-fprow folder', role: 'listitem', onclick: go(f.id) }, folderIcon(), f.name)),
-        ...files.map(b => { const btn = h('button', { type: 'button', class: 'rt-fprow', role: 'listitem', 'data-file': b.id, onclick: () => take(b, btn) }, b.name,
-          h('small', null, tool !== 'file' ? ' version ' + b.version : ' ' + FILE_KINDS[fileKind(b.name)].label + ' · ' + (b.size_bytes < 1048576 ? Math.max(1, Math.round(b.size_bytes / 1024)) + ' KB' : (b.size_bytes / 1048576).toFixed(1) + ' MB'))); return btn; }),
-        ...(sub.length || files.length ? [] : [h('p', { class: 'rt-subsmall' }, tool !== 'file' ? opts.empty || 'Nothing here.' : 'Nothing of these kinds here. Upload one from this computer below, or keep files in your folders from JEKsuite.')]));
-      keep.disabled = !can; keep.checked = can;
-      // the keyboard starts on the list (the first folder or file), not on the tick box
-      const first = list.querySelector('button'); if (first && dlg.contains(document.activeElement) && document.activeElement === keep) first.focus();
-      keepRow.title = can ? '' : 'Keeping files in your folders needs JEKrayPro';
-    };
-    const keepRow = h('label', { class: 'rt-fpkeep' }, keep, ' Keep it in this folder too');
-    foot.append(...(tool === 'file' ? [keepRow, h('button', { type: 'button', class: 'rt-btn', onclick: () => local.click() }, 'From this computer…')] : []),
-      h('button', { type: 'button', class: 'rt-btn', onclick: () => finish(null) }, 'Cancel'));
-    dlg.append(h('h2', { id: 'filePickTitle' }, opts.title || 'Choose a file'), where, list, note, local, foot);
-    document.body.append(dlg);
-    dlg.showModal();
-    fill();
+    local.addEventListener('change', async () => {
+      const f = local.files && local.files[0], s = win.state(); local.value = '';
+      if (!f) return;
+      if (!keep.checked || !s.can) { win.finish({ file: f, src: null }); return; }
+      win.busy(true);
+      try { const m = await uploadFile(s.ws, s.folder, f); win.finish({ file: f, src: { id: m.id, v: m.version, name: m.name } }); }
+      catch (err) { appHooks.toast('Not kept in the folder (' + err.message + '): used from this computer only', true); win.finish({ file: f, src: null }); }
+    });
+    return h('span', { class: 'rt-fpfoot' }, local, h('button', { type: 'button', class: 'rt-btn', id: 'filePickLocal', onclick: () => local.click() }, 'From this computer\u2026'), keepRow);
+  };
+  return folderWindow({
+    title: opts.title || 'Choose a file', app: 'files', at: opts.ws ? { ws: opts.ws, folder: opts.folder || null } : folderOf(appHooks.docLink()),
+    words: tool !== 'file' ? opts.note || '' : 'Shows ' + kindsSaid + '.', empty: tool !== 'file' ? opts.empty || 'Nothing here.' : 'Nothing of these kinds here. Take one from this computer below, or keep files in your folders from JEKsuite.',
+    want: b => (tool === 'file' ? b.tool === 'file' && kinds.includes(fileKind(b.name)) : b.tool === tool), foot: tool === 'file' ? foot : null,
+    take: async ({ file: b }) => {
+      if (tool !== 'file') return { bench: b };
+      const { bytes, version } = await readCloudFile(b.id);
+      return { file: new File([bytes], b.name), src: { id: b.id, v: version || b.version, name: b.name } };
+    },
   });
 }
 

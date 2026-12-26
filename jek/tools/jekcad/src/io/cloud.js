@@ -122,7 +122,7 @@ function newCloudBench() {
 }
 /* a copy of this Part Studio (io/cloud-copy.js) */
 const copier = cloudCopier({
-  keeper: () => keeper, api, saver, link: () => cloud, relink: link => cloudLink(link), places: newPlaces, placeName, toast,
+  tool: 'jekcad', keeper: () => keeper, api, saver, link: () => cloud, relink: link => cloudLink(link), places: newPlaces, placeName, toast,
   name: () => app.file.name, setName: name => { setName(name); scheduleSave(); }, content: () => cloudContent(),
   copied: (link, kind) => { if (kind === 'fork') track('save', 'cad-fork'); cloudThumb(link, true); },
 });
@@ -239,7 +239,7 @@ export function cloudGates() {
 export function wireCloud() {
   wireSavedLine({ dotInTip: true, saver, viewer: viewsOnly, name: () => app.file && app.file.name, room: () => keeper.room(), toCloud: savesToCloud });
   appHooks.cadBack = (at, text, name) => { if (at !== placeNow()) { toastOffStaying(); saver.sendLeft(cloud, text, name); } saver.backTo(at); nameShown(); };
-  appHooks.cadCloudChanged = cloudChanged; appHooks.cadCloudLinked = () => !!cloud;
+  appHooks.cadCloudChanged = cloudChanged; appHooks.cadCloudLinked = () => !!cloud; appHooks.docLink = () => cloud;
   appHooks.signedOutOf = () => saver.sayOut();
   appHooks.cadAccountChanged = () => { cloudGates(); saver.leaseStart(); if (cloud && cloud.dirty) cloudPush({ quiet: true }); };
   if (!accountsOn()) { cloudGates(); return; }

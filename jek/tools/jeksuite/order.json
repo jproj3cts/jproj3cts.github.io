@@ -12,6 +12,7 @@
   "../../shared/ui/exp-window.js",
   "ui/dom.js",
   "../../shared/io/account.js",
+  "../../shared/ui/folder-window.js",
   "../../shared/io/my-files.js",
   "../../shared/core/folders.js",
   "core/files.js",

@@ -107,6 +107,7 @@ async function capture(browser, build, theme, phone) {
   await p.keyboard.press('Escape');
   await press('[data-folder=f2] .rt-hopen');
   await p.waitForSelector('[data-folder=f3]');
+  await p.waitForTimeout(700);   // (a second press at the same place sooner is a double-click's, and is let pass)
   await press('[data-folder=f3] .rt-hopen');
   await p.waitForSelector('[data-bench=b7]');
   assert.equal(await p.textContent('#homeCrumbs'), 'My benches › Absorption › Old runs');

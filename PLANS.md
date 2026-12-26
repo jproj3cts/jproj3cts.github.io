@@ -22,7 +22,8 @@ How to keep it:
   (26 Dec 2026; phones: pictures first). Built and on the branch: the faults confirmed, and decisions 1 to 6 and 8 to 11 (what is
   repaired: the end of `SUITE-BUGS.md`). 12, phones: the owner said yes to the pictures. 7, a tab for each file: after all the rest (below). The owner also asked (26 Dec 2026) for JEKsuite's files to feel more like a
   folder system: a design with pictures to agree first, before the repeat visits. Settled so far (owner, 26 Dec 2026): like Windows Explorer;
-  on a computer a click selects and a double-click opens (one tap on a phone). Then about ten repeat visits, main merged in, the full suites, and a report. Whether migration 0025 is live is not known, and
+  on a computer a click selects and a double-click opens (one tap on a phone). The owner said yes to the drawings
+  the same day: JEKsuite's page first (being built, local branch `qs-folders`), then one folder window for Save and Open in every app. Then about ten repeat visits, main merged in, the full suites, and a report. Whether migration 0025 is live is not known, and
   the owner is away from the computer they deploy from: every fix must work with the API before and after it (part F is visited on
   both), and the owner deploys the API just before the push to main (owner, 26 Dec 2026).
 - **The reel bug ledger, in batches** (owner, 23 Dec 2026). The first batch is on main (fc13a9d3). Second, branch

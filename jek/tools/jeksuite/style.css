@@ -716,3 +716,4 @@ html, body { margin: 0; background: var(--jek-well); }
   .rt-hcarrycard .thumb { grid-row: 1 / 4; height: 100%; aspect-ratio: auto; margin: 0; }
 }
 @media (max-width: 700px) { .rt-hsaid { margin: 0 0 0.6rem !important; padding: 0 0.6rem; font-size: 0.85rem; background: var(--jek-panel); border-left: 3px solid var(--jek-cyan); } .rt-hsaid .rt-link { min-height: 40px; } }
+@media (max-width: 700px) { .space-home .rt-hhead #homeSearch { flex: 1 1 100%; } }

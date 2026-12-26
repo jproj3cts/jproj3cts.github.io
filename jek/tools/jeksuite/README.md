@@ -15,6 +15,12 @@ billing and teams. Served as `jek/tools/jeksuite.html`, built from the sources h
   university's licence, deleting the account), whose hooks are installed in `src/ui/boot.js`: the hub's name and
   toasts, its pop-up account menu made as it opens (`openAccountMenu` in `src/ui/home.js`, with the theme in it).
   The page loads `../shared/base.css` first. The project browser and app colours live in `style.css` here.
+- JEKsuite is the parent of the apps, and the files are one place in it, called Files. With nothing in its address the page is its home
+  (`drawStart` in `src/ui/home.js`, view `home`: tiles from `APPS`, the last four files of every workspace, `keptList`); `#files`
+  is the top of My files, and so are `#benches`, `#parts` and any other hash of an older link. `keepPlace` / `backToPlace` bring a
+  person back from signing in or paying (`?jekauth`, `?jekbilling`) to the place they left.
+- `../shared/ui/switcher.js` is the mark at the left of every app's bar (`#btnSpace`) and its menu: home, Files, the apps
+  (`SUITE_PLACES`, a list of its own as it imports no app: a new app goes there and in `APPS`), the account. `../shared/test/switcher.test.mjs`.
 - `src/ui/dom.js`: elements, icons, menus, the theme (JEKray's `jekray-theme`), and `APPS`, the apps it lists and
   opens, each in its own named tab (`jekray`, `jekion`).
   `src/ui/home.js`: the files, like Windows Explorer (the owner, 26 Dec 2026), in a window wider than 700 px:
@@ -31,15 +37,14 @@ billing and teams. Served as `jek/tools/jeksuite.html`, built from the sources h
   - A search asks the API for the workspace and shows what is in the folder shown (`scope`), or all of it (`cloudPlace.qAll`).
   On a phone it is as it was: cards or two-line rows, chips, ticks and the bar of what is picked, a tap to open (`narrow`).
   In both: history, compare, merge, copies, Shared links, New (what can be started: a folder, or a file of an app), files kept
-  beside the benches (`../shared/io/my-files.js`), each app's page (`#app=<id>`, `showApp`: its description and starts over its files
-  alone, a folder with none of them hidden by `decorate`). Changes to many go through `runJobs`, which waits out the API's limit a minute, and
+  beside the benches (`../shared/io/my-files.js`), every file of one app (`#app=<id>`, view `kind`; an app's own page there is gone). Changes to many go through `runJobs`, which waits out the API's limit a minute, and
   `doJobs`, whose note has an Undo. Files and folders are dragged onto a folder (its row, the tree, a part of the path), the bin or another
   workspace (`dragFrom`, `dropOn`; out of a team for its owner and admins alone), and names typed in place (`nameInput`) or asked
   for in a dialog (`askName`; never the browser's `prompt`). The bar's `#homeTheme` turns the page dark or light.
   `src/core/files.js`: the arithmetic of that with no page in it (the tree, what a folder holds, where a folder may
   go, the orders, a Shift-click's run), checked by `test/node/files.test.mjs`.
   The place shown is in the address (`placeAddress`, `readAddress`: `#folder=`, `#ws=`, `#app=`, `#recent`, `#bin`,
-  `#links`, `#versions=<id>`), written as it is drawn; an app's `#history=<id>` becomes `#versions=<id>`, so that asking again
+  `#links`, `#versions=<id>`, `#files`; nothing for the home), written as it is drawn; an app's `#history=<id>` becomes `#versions=<id>`, so that asking again
   is a change of address. A list that cannot be read stays as it was (`sayOff`, `homeAgain`).
   The apps' colours (`--app`, `--app-on`, `--app-ink` in `style.css`) are JEKsuite's alone.
   `src/core/kept.js` reads what each app keeps in this browser (its autosave; never written here) for "In this browser

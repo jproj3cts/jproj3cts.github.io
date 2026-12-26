@@ -12,6 +12,7 @@
   "../../shared/io/account.js",
   "../../shared/io/my-files.js",
   "core/files.js",
+  "core/kept.js",
   "ui/home.js",
   "ui/boot.js"
 ]

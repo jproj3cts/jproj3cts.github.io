@@ -59,10 +59,10 @@ export async function route(page, opts = {}) {
     if (mm && m === 'GET') {
       const all = D.benches[mm[1]] || [], q = u.searchParams.get('q'), folder = u.searchParams.get('folder');
       const tool = u.searchParams.get('tool');
-      if (u.searchParams.get('bin') === '1') return j({ benches: binned.filter(x => x[0] === mm[1]).map(x => x[1]), role: mm[1] === TEAM ? teamRole : 'owner', active: !opts.free, purges: opts.purges, usage: { bytes: 43500, quota: 1073741824 } });
+      if (u.searchParams.get('bin') === '1') return j({ benches: binned.filter(x => x[0] === mm[1]).map(x => x[1]), role: mm[1] === TEAM ? teamRole : 'owner', active: !opts.free, purges: opts.purges, usage: { bytes: opts.usage ?? 43500, quota: 1073741824 } });
       let list = q ? all.filter(b => b.name.toLowerCase().includes(q.toLowerCase())) : u.searchParams.has('folder') ? all.filter(b => (b.folder_id || '') === folder) : all;
       if (tool) list = list.filter(b => b.tool === tool);
-      return j({ benches: list, role: mm[1] === TEAM ? teamRole : 'owner', active: !opts.free, purges: opts.purges, usage: { bytes: 43500, quota: 1073741824 } });
+      return j({ benches: list, role: mm[1] === TEAM ? teamRole : 'owner', active: !opts.free, purges: opts.purges, usage: { bytes: opts.usage ?? 43500, quota: 1073741824 } });
     }
     if (mm && m === 'POST') { const b = JSON.parse(req.postData()); return j({ id: 'bnew', name: b.name, workspace_id: mm[1], version: 1, tool: JSON.parse(b.content).format }); }
     // files: uploaded (the name in the query), uploaded again over, read

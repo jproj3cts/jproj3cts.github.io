@@ -1,0 +1,39 @@
+/* ==========================================================================
+   What the apps keep in this browser, read and never written: each app has one autosave, its bench as it was last on the
+   page, with the cloud bench it is a copy of, if any (shared/io/earlier.js: cloudOf, cloudLink, keptAt). Work that is a
+   copy of none is in this browser alone; a copy with changes the cloud has not had is said on its card.
+   ========================================================================== */
+/* each app's autosave, and the store an older one kept its cloud link in (test/node/kept.test.mjs checks them against
+   the apps' sources) */
+export const KEPT_KEYS = {
+  jekray: ['jek-raytracer-session-v1', 'jek-cloud-link'], jekoptic: ['jek-raytracer-session-v1-optic', 'jek-cloud-link-optic'],
+  jekrf: ['jek-raytracer-session-v1-rf', 'jek-cloud-link-rf'], jekrfd: ['jek-raytracer-session-v1-rfd', 'jek-cloud-link-rfd'],
+  jekfilm: ['jek-film-v1', 'jek-film-cloud-link'], jekion: ['jek-ion-session-v1', 'jek-ion-cloud-link'], jekcad: ['jek-cad-session-v1', 'jek-cad-cloud-link'],
+};
+/* is there anything on it: an empty bench is not work */
+const THINGS = ['elements', 'fibres', 'electrodes', 'ions', 'detectors', 'layers', 'features'];
+const some = d => THINGS.some(k => Array.isArray(d[k]) && d[k].length > 0);
+function keptOf(app, text, old) {
+  let d; try { d = JSON.parse(text); } catch (err) { return null; }
+  if (!d || typeof d !== 'object') return null;
+  // (one from before the autosave said what it is a copy of: the link kept beside it, if it is of the same name)
+  let link = d.cloudLink || null;
+  if (!d.keptBy && d.cloudOf === undefined) try { const o = JSON.parse(old); if (o && o.id && o.name === d.name) link = o; } catch (err) { /* none */ }
+  const id = d.cloudOf || (link && link.id) || null;
+  if (!id && ![d, ...(Array.isArray(d.benches) ? d.benches : []), ...(Array.isArray(d.tabs) ? d.tabs : [])].some(x => x && some(x))) return null;
+  return { app, name: String(d.name || '').trim() || 'Untitled', at: +d.keptAt || Date.parse(d.saved) || 0, id, waiting: !!(link && link.dirty) };
+}
+/* get(key): the browser's store. The newest first: { app, name, at, id (the cloud bench it is a copy of, or null), waiting } */
+const readBefore = new Map();
+export function keptHere(get) {
+  const out = [];
+  for (const [app, [key, linkKey]] of Object.entries(KEPT_KEYS)) {
+    const text = get(key); if (!text) continue;
+    const old = get(linkKey) || '', was = readBefore.get(key);
+    // (read again only when it has changed: a bench can be megabytes)
+    const k = was && was.text === text && was.old === old ? was.k : keptOf(app, text, old);
+    readBefore.set(key, { text, old, k });
+    if (k) out.push(k);
+  }
+  return out.sort((a, b) => b.at - a.at);
+}

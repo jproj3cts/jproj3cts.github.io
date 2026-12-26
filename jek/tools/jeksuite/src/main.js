@@ -12,5 +12,6 @@ import './ui/dom.js';
 import './../../shared/io/account.js';
 import './../../shared/io/my-files.js';
 import './core/files.js';
+import './core/kept.js';
 import './ui/home.js';
 import './ui/boot.js';

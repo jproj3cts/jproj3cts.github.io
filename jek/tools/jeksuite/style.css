@@ -337,6 +337,14 @@ html, body { margin: 0; background: var(--jek-well); }
 .rt-hcard > .rt-hrestore { align-self: flex-start; display: inline-flex; align-items: center; gap: 0.3rem; margin: 0 0 0.6rem 0.7rem; padding: 0.25rem 0.6rem; font-size: 0.8rem; }
 .rt-htable .rt-hcard > .rt-hrestore { align-self: auto; justify-self: end; margin: 0; }
 .rt-htable.bin.where .rt-hrow { grid-template-columns: 1.7rem 3.3rem minmax(9rem, 1fr) 5.4rem minmax(5rem, 10rem) 13rem 5rem 6rem 2.3rem; }
+/* the work kept in this browser alone, and a cloud bench with changes waiting here */
+.rt-hkept { margin: 0 0 1.4rem; max-width: 46rem; }
+.rt-hkept > p { margin: 0 0 0.4rem; }
+.rt-hkeptrow { display: flex; align-items: center; gap: 0.7rem; padding: 0.4rem 0; border-top: 1px solid var(--jek-line); font-size: 0.9rem; }
+.rt-hkeptrow b { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.rt-hkeptrow small { flex: none; color: var(--jek-ink-soft); }
+.rt-hcard .rt-hwaits { display: flex; align-items: center; gap: 0.3rem; color: var(--jek-ink); font-weight: 600; }
+.rt-hcard .rt-hwaits .ic { width: 14px; height: 14px; flex: none; }
 /* a team: what its viewers cannot do said in place of it, and its members by role */
 .rt-hviewonly { display: inline-block; margin-left: 0.4rem; padding: 0.1rem 0.45rem; border: 1px solid var(--jek-ink-soft); border-radius: 3px; font-size: 0.75rem; font-weight: 600; color: var(--jek-ink-soft); }
 .rt-hmenu .rt-hfootnote { max-width: 17rem; white-space: normal; }

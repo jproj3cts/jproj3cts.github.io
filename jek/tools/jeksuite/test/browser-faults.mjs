@@ -14,6 +14,7 @@ export async function checkFaults(pw, base, only) {
     try {
       const calls = await route(p, Object.assign({ signedIn: true }, opts));
       if (opts.data) opts.data(calls.data);
+      if (opts.store) await p.addInitScript(s => { for (const [k, v] of Object.entries(s)) localStorage.setItem(k, JSON.stringify(v)); }, opts.store);
       await p.goto(url + (opts.hash || ''));
       await p.waitForSelector(opts.wait || '.rt-hcard'); await p.waitForTimeout(250);
       await run(p, ok, tools(p, calls), calls);
@@ -382,6 +383,28 @@ async function decided(visit) {
     await t.rail('My benches'); await drag(p, '.rt-hcard[data-bench=b1]', railTeam); await t.said(/Nothing was moved: you are a viewer of Levitation lab/);
     ok('SU-87: and a drag there says so', !t.sent(/^PATCH/).length, t.sent(/^PATCH/));
   }, { teamRole: 'viewer' });
+  const keeps = (more = {}) => ({ store: Object.assign({
+    'jek-raytracer-session-v1': { cloudOf: null, keptBy: 'x', keptAt: Date.now() - 3 * HOUR, name: 'Ring cavity', elements: [{ id: 'a', type: 'mirror' }] },
+    'jek-film-v1': { cloudOf: null, keptBy: 'x', keptAt: 5e11, name: 'V coat', format: 'jekfilm', layers: [{ n: 2, d: 100 }] },
+    'jek-ion-session-v1': { cloudOf: 'b2', keptBy: 'x', keptAt: 9, cloudLink: { id: 'b2', dirty: true }, name: 'Quadrupole trap', electrodes: [{}] },
+  }, more) });
+  const kept = p => p.evaluate(() => [...document.querySelectorAll('#homeKept .rt-hkeptrow')].map(x => x.dataset.kept + ':' + x.querySelector('b').textContent).join());
+  await visit('Kept in this browser', async (p, ok, t) => {
+    const was = await p.evaluate(() => JSON.stringify(Object.entries(localStorage).filter(([k]) => /session|film-v1/.test(k)))), home = await kept(p), row = await p.textContent('[data-kept=jekray]');
+    const cards = await p.evaluate(() => [...document.querySelectorAll('.rt-hwaits')].map(x => x.closest('[data-bench]').dataset.bench + ' ' + x.textContent).join());
+    ok('SU-23: My benches lists the work kept in this browser alone, with its app, name and time', home === 'jekray:Ring cavity,jekfilm:V coat' && /^JEKrayRing cavityKept .+Open$/.test(row), [home, row]);
+    ok('SU-17: a cloud bench with changes waiting in this browser says so on its card', cards === 'b2 Changes waiting in this browser', cards);
+    await p.click('[data-kept=jekfilm] button'); const opened = await p.evaluate(() => window.__opened.pop());
+    await t.rail('Recent'); const recent = await kept(p); await t.rail('Levisense'); const folder = await kept(p);
+    await p.fill('#homeSearch', 'ring'); await p.waitForTimeout(600); const found = await kept(p), none = await p.textContent('#homeList');
+    ok('SU-23: Recent has it, a folder does not, the search finds it, and Open opens its app', recent === home && !folder && found === 'jekray:Ring cavity' && !/Nothing matches/.test(none) && /jekfilm\.html$/.test(opened[0]), [recent, folder, found, opened]);
+    ok('SU-23: the apps’ stores are as they were', await p.evaluate(() => JSON.stringify(Object.entries(localStorage).filter(([k]) => /session|film-v1/.test(k)))) === was, 'changed');
+  }, keeps());
+  await visit('Kept in this browser, signed out', async (p, ok) => { ok('SU-23: it is under the sign-in panel', await kept(p) === 'jekray:Ring cavity,jekfilm:V coat', await kept(p)); }, Object.assign(keeps(), { signedIn: false, wait: '#homeSignIn' }));
+  await visit('A free account', async (p, ok, t) => {
+    const foot = await p.textContent('.rt-hfoot'); await t.rail('Recent'); const recent = await p.textContent('#homeList');
+    ok('SU-9: no storage shown that a free account cannot use; Recent says where the work is', !/used/.test(foot) && /each app keeps yours in this browser/.test(recent), [foot, recent]);
+  }, { free: true, wait: '.rt-hempty', usage: 0 });
 }
 const base0 = p => new URL(p.url()).origin;
 const GROUPS = [saying, finding, layout, decided];

@@ -1320,6 +1320,14 @@ html, body { margin: 0; background: var(--jek-well); }
 .rt-hcard > .rt-hrestore { align-self: flex-start; display: inline-flex; align-items: center; gap: 0.3rem; margin: 0 0 0.6rem 0.7rem; padding: 0.25rem 0.6rem; font-size: 0.8rem; }
 .rt-htable .rt-hcard > .rt-hrestore { align-self: auto; justify-self: end; margin: 0; }
 .rt-htable.bin.where .rt-hrow { grid-template-columns: 1.7rem 3.3rem minmax(9rem, 1fr) 5.4rem minmax(5rem, 10rem) 13rem 5rem 6rem 2.3rem; }
+/* the work kept in this browser alone, and a cloud bench with changes waiting here */
+.rt-hkept { margin: 0 0 1.4rem; max-width: 46rem; }
+.rt-hkept > p { margin: 0 0 0.4rem; }
+.rt-hkeptrow { display: flex; align-items: center; gap: 0.7rem; padding: 0.4rem 0; border-top: 1px solid var(--jek-line); font-size: 0.9rem; }
+.rt-hkeptrow b { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.rt-hkeptrow small { flex: none; color: var(--jek-ink-soft); }
+.rt-hcard .rt-hwaits { display: flex; align-items: center; gap: 0.3rem; color: var(--jek-ink); font-weight: 600; }
+.rt-hcard .rt-hwaits .ic { width: 14px; height: 14px; flex: none; }
 /* a team: what its viewers cannot do said in place of it, and its members by role */
 .rt-hviewonly { display: inline-block; margin-left: 0.4rem; padding: 0.1rem 0.45rem; border: 1px solid var(--jek-ink-soft); border-radius: 3px; font-size: 0.75rem; font-weight: 600; color: var(--jek-ink-soft); }
 .rt-hmenu .rt-hfootnote { max-width: 17rem; white-space: normal; }
@@ -3287,6 +3295,45 @@ function folderTree(folders, id) {
 /* what the numbers in a run of changes come to: 'Moved 3 benches to “A”', or how far it got when it stopped */
 const doneSay = (done, n, did) => done + ' of ' + n + ' ' + did;
 /* ==========================================================================
+   What the apps keep in this browser, read and never written: each app has one autosave, its bench as it was last on the
+   page, with the cloud bench it is a copy of, if any (shared/io/earlier.js: cloudOf, cloudLink, keptAt). Work that is a
+   copy of none is in this browser alone; a copy with changes the cloud has not had is said on its card.
+   ========================================================================== */
+/* each app's autosave, and the store an older one kept its cloud link in (test/node/kept.test.mjs checks them against
+   the apps' sources) */
+const KEPT_KEYS = {
+  jekray: ['jek-raytracer-session-v1', 'jek-cloud-link'], jekoptic: ['jek-raytracer-session-v1-optic', 'jek-cloud-link-optic'],
+  jekrf: ['jek-raytracer-session-v1-rf', 'jek-cloud-link-rf'], jekrfd: ['jek-raytracer-session-v1-rfd', 'jek-cloud-link-rfd'],
+  jekfilm: ['jek-film-v1', 'jek-film-cloud-link'], jekion: ['jek-ion-session-v1', 'jek-ion-cloud-link'], jekcad: ['jek-cad-session-v1', 'jek-cad-cloud-link'],
+};
+/* is there anything on it: an empty bench is not work */
+const THINGS = ['elements', 'fibres', 'electrodes', 'ions', 'detectors', 'layers', 'features'];
+const some = d => THINGS.some(k => Array.isArray(d[k]) && d[k].length > 0);
+function keptOf(app, text, old) {
+  let d; try { d = JSON.parse(text); } catch (err) { return null; }
+  if (!d || typeof d !== 'object') return null;
+  // (one from before the autosave said what it is a copy of: the link kept beside it, if it is of the same name)
+  let link = d.cloudLink || null;
+  if (!d.keptBy && d.cloudOf === undefined) try { const o = JSON.parse(old); if (o && o.id && o.name === d.name) link = o; } catch (err) { /* none */ }
+  const id = d.cloudOf || (link && link.id) || null;
+  if (!id && ![d, ...(Array.isArray(d.benches) ? d.benches : []), ...(Array.isArray(d.tabs) ? d.tabs : [])].some(x => x && some(x))) return null;
+  return { app, name: String(d.name || '').trim() || 'Untitled', at: +d.keptAt || Date.parse(d.saved) || 0, id, waiting: !!(link && link.dirty) };
+}
+/* get(key): the browser's store. The newest first: { app, name, at, id (the cloud bench it is a copy of, or null), waiting } */
+const readBefore = new Map();
+function keptHere(get) {
+  const out = [];
+  for (const [app, [key, linkKey]] of Object.entries(KEPT_KEYS)) {
+    const text = get(key); if (!text) continue;
+    const old = get(linkKey) || '', was = readBefore.get(key);
+    // (read again only when it has changed: a bench can be megabytes)
+    const k = was && was.text === text && was.old === old ? was.k : keptOf(app, text, old);
+    readBefore.set(key, { text, old, k });
+    if (k) out.push(k);
+  }
+  return out.sort((a, b) => b.at - a.at);
+}
+/* ==========================================================================
    JEKsuite's home: every cloud bench of every app, as a CAD system's documents page. Places down the left (the
    apps, each workspace, Recent, its folders, My parts, My links, the bin), the benches as cards with their pictures,
    or as rows, of every app or one. A bench opens in its own app, in that app's tab (#cloud=<id>); a card's ⋯ menu
@@ -3440,6 +3487,19 @@ const homeSay = (fn, ok, not, undo) => async () => {
   fillHome();
   return true;
 };
+/* ---------- in this browser only ----------
+   The work each app keeps in this browser that is no cloud bench's copy: a short list, over the benches in My benches and
+   in Recent, among what a search finds, and under the sign-in panel. Only read here (core/kept.js); Open opens the app,
+   which brings it back. */
+const keptNow = () => { try { return keptHere(k => localStorage.getItem(k)); } catch (err) { return []; } };
+function keptList(list) {
+  if (!list.length) return null;
+  return h('section', { class: 'rt-hkept', id: 'homeKept', 'aria-labelledby': 'homeKeptTitle' },
+    h('h3', { id: 'homeKeptTitle' }, 'In this browser only'),
+    h('p', { class: 'rt-subsmall' }, 'The last work of each app that is not in the cloud. ' + (!account ? 'It stays when you sign in.' : proWhy() ? 'To keep it elsewhere, open it and save it as a file from the File menu.' : 'To keep it with your benches, open it and press Save to cloud in the File menu.')),
+    ...list.map(k => h('div', { class: 'rt-hkeptrow', 'data-kept': k.app }, h('span', { class: 'rt-htool ' + k.app }, shortOf(k.app)), h('b', { title: k.name }, k.name),
+      h('small', null, k.at ? 'Kept ' + whenAgo(k.at) : ''), h('button', { type: 'button', class: 'rt-btn', title: 'Open it in ' + inApp(k.app), onclick: () => { track('cloud', 'app.' + k.app); openApp(k.app); } }, 'Open'))));
+}
 /* what each role in a team may do (the API's rules: jek-api/src/benches.js, teams.js) */
 const MAY = { owner: 'Opens and changes everything, moves files out of the team, invites people and sets their roles, and pays for the team.',
   admin: 'Opens and changes everything, moves files out of the team, and invites people and sets their roles.',
@@ -3742,7 +3802,8 @@ async function fillHome({ quiet } = {}) {
   }
   if (seq !== homeSeq) return;
   sayOff(null);
-  const from = JSON.stringify([P.ws, P.view, P.folder, P.q, P.app, P.history && P.history.id, folders, data]);
+  const kept = keptNow();
+  const from = JSON.stringify([P.ws, P.view, P.folder, P.q, P.app, P.history && P.history.id, folders, data, kept]);
   if (quiet && from === drawnFrom) { box.removeAttribute('aria-busy'); return; }
   if (quiet && document.querySelector('.rt-hrename, .rt-hmenu')) { box.removeAttribute('aria-busy'); return; }
   drawnFrom = from;
@@ -3979,8 +4040,8 @@ async function fillHome({ quiet } = {}) {
     wsInfo && wsInfo.kind === 'personal' ? railBtn('My links', 'link', P.view === 'links', leave(go('links'))) : null,
     dropOn(railBtn('Bin', 'trash', here('bin'), leave(go('bin'))), { bin: true }),
     h('div', { class: 'rt-hfoot' },
-      used ? h('span', null, kb(used.bytes) + ' of ' + kb(used.quota) + ' used') : null,
-      used ? h('div', { class: 'rt-hmeter', role: 'progressbar', 'aria-label': 'Cloud storage used', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(Math.round(100 * used.bytes / used.quota)) },
+      used && (active || used.bytes) ? h('span', null, kb(used.bytes) + ' of ' + kb(used.quota) + ' used') : null,
+      used && (active || used.bytes) ? h('div', { class: 'rt-hmeter', role: 'progressbar', 'aria-label': 'Cloud storage used', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(Math.round(100 * used.bytes / used.quota)) },
         h('span', { style: 'width:' + Math.min(100, Math.max(1, 100 * used.bytes / used.quota)).toFixed(1) + '%' })) : null,
       h('a', { href: API_BASE + '/v1/me/export', class: 'rt-link' }, 'Download everything (.zip)'),
       h('span', null, 'Signed in as ' + (account.user.name || account.user.email || 'you')))].filter(Boolean));
@@ -4335,22 +4396,27 @@ async function fillHome({ quiet } = {}) {
     const when = (bin ? (tbl ? '' : 'Deleted ') + whenAgo(b.deleted_at) + ' · ' + countOf(daysLeft, 'day') + ' left' : (tbl ? '' : 'Changed ') + whenAgo(b.updated_at)) + (team && b.updated_by ? ' by ' + b.updated_by.name : '');
     const fork = b.forked_from ? h('small', { class: 'rt-hfork', title: 'Forked from “' + b.forked_from.name + '”, version ' + b.forked_from.version }, homeIcon('fork'), 'from “' + b.forked_from.name + '”') : null;
     const who = b.editing && account && b.editing.id !== account.user.id ? h('small', { class: 'rt-hwho', title: b.editing.name + ' has this bench open to edit' }, avatarNode(b.editing, 'small'), b.editing.name + ' is editing') : null;
+    // changes made in this browser that the cloud has not had yet: they go up when the app next has it open
+    const waits = !bin && kept.some(k => k.id === b.id && k.waiting) ? h('small', { class: 'rt-hwaits', title: 'Changes made in this browser that are not in the cloud yet. They are sent when it is open in ' + inApp(b.tool) + ' and there is a connection.' }, homeIcon('cloud'), 'Changes waiting in this browser') : null;
     const card = h('div', { class: 'rt-hcard' + (tbl ? ' rt-hrow' : '') + (P.flash === b.id ? ' flash' : ''), 'data-bench': b.id, draggable: drag ? 'true' : null },
       tick, open,
-      ...(tbl ? [h('div', { class: 'rt-hinfo' }, name, fork, who),
+      ...(tbl ? [h('div', { class: 'rt-hinfo' }, name, waits, fork, who),
         h('span', { class: 'rt-hc app' }, h('span', { class: 'rt-htool ' + app.id, title: kindTitle }, kindTag)),
         showWhere ? h('span', { class: 'rt-hc where' }, whereLink || top) : null,
         h('span', { class: 'rt-hc when' }, when), h('span', { class: 'rt-hc size' }, kb(b.size_bytes))]
       : [h('div', { class: 'rt-hinfo' }, name,
         h('small', null, [when, kb(b.size_bytes)].join(' · ')),
-        showWhere && whereLink ? h('small', { class: 'rt-hwhere' }, 'in ', whereLink) : null, fork, who)]),
+        showWhere && whereLink ? h('small', { class: 'rt-hwhere' }, 'in ', whereLink) : null, waits, fork, who)]),
       bin && writer ? h('button', { type: 'button', class: 'rt-btn rt-hrestore', onclick: () => restoreItems([b]) }, homeIcon('restore'), ' Restore') : null, more);
     card.renameHere = rename; asked(card);
     if (drag) dragFrom(card, () => (picked.has(b.id) ? pickedNow() : { benches: [b], folders: [] }));
     return card;
   });
   P.flash = null;
-  const out = [chips, bar, bin && benches.length ? h('p', { class: 'rt-subsmall rt-hbinnote' }, 'What is deleted stays here for 30 days, then it is gone for good. Until then it counts towards the storage.',
+  // (the person's own place, or a search; on an app's page that app's alone)
+  const words = P.q.toLowerCase().split(/\s+/).filter(Boolean), here0 = P.q ? true : wsInfo && wsInfo.kind === 'personal' && !P.folder && !bin;
+  const local = here0 ? keptList(kept.filter(k => !k.id && (!appPage || k.app === appPage.id) && words.every(w => k.name.toLowerCase().includes(w)))) : null;
+  const out = [local, chips, bar, bin && benches.length ? h('p', { class: 'rt-subsmall rt-hbinnote' }, 'What is deleted stays here for 30 days, then it is gone for good. Until then it counts towards the storage.',
     purges ? h('button', { type: 'button', class: 'rt-btn danger', id: 'homeEmptyBin', onclick: () => emptyTheBin(data.benches) }, homeIcon('trash'), ' Empty the Bin') : null) : null];
   if (tbl && (folderCards.length || benchCards.length)) {
     const th = (key, label) => {
@@ -4369,9 +4435,9 @@ async function fillHome({ quiet } = {}) {
   }
   // (an app's page with folders but no benches here: said once the folders with none of its benches are put away)
   if (appPage && folderCards.length && !benchCards.length) out.push(h('p', { class: 'rt-hempty rt-hnone', hidden: true }, P.q ? 'Nothing matches “' + P.q + '”.' : P.folder ? 'No ' + filesOf(appPage.id) + ' in this folder.' : 'No ' + filesOf(appPage.id) + ' here yet.'));
-  if (!folderCards.length && !benchCards.length) out.push(h('p', { class: 'rt-hempty' }, bin ? 'The bin is empty. Deleted benches stay here for 30 days.'
+  if (!folderCards.length && !benchCards.length && !(local && P.q)) out.push(h('p', { class: 'rt-hempty' }, bin ? 'The bin is empty. Deleted benches stay here for 30 days.'
     : !appPage && homeView.only ? 'No ' + filesOf(homeView.only) + ' here.'
-    : P.q ? 'Nothing matches “' + P.q + '”.' : P.view === 'recent' ? 'Nothing yet.' : P.folder ? 'This folder is empty.'
+    : P.q ? 'Nothing matches “' + P.q + '”.' : P.view === 'recent' ? (proWhy() ? 'Nothing in the cloud yet. ' + NO_CLOUD : 'Nothing yet.') : P.folder ? 'This folder is empty.'
     : appPage ? 'No ' + filesOf(appPage.id) + ' here yet.' : proWhy() ? 'No benches yet. ' + NO_CLOUD : 'No benches yet. Start one with New, top right, or use Save to cloud in an app’s File menu.'));
   homeKeys = {
     clear: () => { picked.clear(); pickedF.clear(); paintPicked(); },
@@ -4542,6 +4608,7 @@ function signedOutView() {
       h('div', { class: 'rt-actions', style: 'justify-content:flex-start' }, h('button', { type: 'button', class: 'rt-btn primary', id: 'homeSignIn', onclick: openAccountMenu }, 'Sign in or create an account'),
         h('button', { type: 'button', class: 'rt-btn', onclick: () => showSubscribe() }, 'JEKrayPro: plans and prices')),
       homePriceLine()),
+    keptList(keptNow().filter(k => !k.id)) || '',
     appLinks());
 }
 /* JEKrayPro's price, signed out: the monthly and yearly Pro prices as the API (Stripe) has them, the same the plans
@@ -4645,6 +4712,9 @@ function wireHome() {
   document.addEventListener('visibilitychange', homeQuiet);
   window.addEventListener('focus', homeQuiet);
   window.addEventListener('online', homeQuiet);
+  // (an app in another tab keeping its work: what is said of it here follows)
+  const keptKeys = new Set(Object.values(KEPT_KEYS).flat());
+  window.addEventListener('storage', e => { if (keptKeys.has(e.key)) homeQuiet(); });
   for (const [ev, on] of [['pointerdown', true], ['pointerup', false], ['pointercancel', false], ['dragend', false]]) window.addEventListener(ev, () => { pressed = on; }, true);
   // (leaving while files are being moved would leave the rest where they are: the browser asks)
   window.addEventListener('beforeunload', e => { if (jobsOn) { e.preventDefault(); e.returnValue = ''; } });

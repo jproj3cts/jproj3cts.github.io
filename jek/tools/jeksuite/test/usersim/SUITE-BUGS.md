@@ -179,3 +179,13 @@ Fifth batch, 26 Dec 2026 (I2, I3, B, C3, C5, C6, J, A). With it 61 of 62 are mad
   SU-67 J1N; SU-73 A3S, A3E.
 
 Not a fault: a team's folder vanishing under a viewer (I2N): the owner's visit (I3E) was deleting it in the same team at the time.
+
+## Measured (`clarity.mjs`, 26 Dec 2026: 15 screens, dark and light, 1366 and 412 wide)
+No control without a name, no page wider than its window, and the body text passes in both looks. What does not:
+- **SU-99** Contrast under 4.5: Get Pro 2.8 (white on orange), the COATING tag 2.9, Delete in a card's menu 3.6 (both looks) and in the picked bar 3.2 (dark), the
+  ⓘ beside My links and the history 3.2 (light), the account menu's initials 2.1 (SU-41).
+- **SU-100** Text under 11 px: the apps' tags on the cards (10.9) and the numbers in the chips (10.7).
+- **SU-101** Under 24 px high or wide to press: the rail's rows (20 to 21 on a screen 660 high, SU-82), the ▸ that opens a folder (18), the ticks (16),
+  ⓘ (17 × 12), a folder's name in the table (22). Of these the ticks and ⓘ are as small on a phone.
+- **SU-102** On a phone the table shows no date, size or folder, so the two of one name cannot be told apart (with SU-91); "Changed … by …" is cut with no tip.
+- **SU-103** On a phone the bar takes three rows before the first folder, and the apps' strip cuts JEKcad and all after it off the side (with SU-92).

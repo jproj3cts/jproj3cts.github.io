@@ -26,11 +26,15 @@ the rest 1920 × 1080 and 1280 × 720. The full account holds 300 files: long na
 | H. Files and links | upload .stl, .step, .zmx, .dxf and a picture, use them, upload a newer one; share links; Download everything | 5 |
 | I. Teams | an editor, a viewer and an owner each do what they may, and try what they may not; moving a bench out of a team | 3 |
 | J. A phone | find and open a bench, send its link, bin a file and get it back | 2 |
+| K. Clarity (added by the owner, 26 Dec 2026) | say what each screen and control is for before touching it; what each state of saving makes one believe; the light look in a small window | 8 |
 
 Order: a pilot (one each of A, C, D, G), then D to G, as losing work matters most, then the rest, then repeats.
 
 After every visit in C to I the lead's script compares what is in the local database with what the person was told: every
 "saved", "moved" and "deleted" must be true, and nothing they made may be in neither the cloud, the bin, the history nor the browser.
+
+`clarity.mjs` measures what a script can: contrast, text size, the size of what is pressed, and text cut off, on every JEKsuite screen in
+both looks, at a laptop's and a phone's width.
 
 ## Speed targets
 A click answered in 0.2 s; no freeze over 0.5 s; 300 files listed within 1 s of the API's answer; anything over 1 s shows progress.

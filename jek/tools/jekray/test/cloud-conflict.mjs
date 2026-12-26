@@ -143,7 +143,7 @@ async function scene(name, run) {
 const at = (S, v) => JSON.parse(S.versions[v]).elements.find(e => e.id === 'C')?.x;
 const ready = async q => { await q.waitForFunction(() => window.JEKray && window.JEKray.load, null, { timeout: 60000 }); await q.waitForTimeout(1500); await q.locator('button', { hasText: 'Got it' }).first().click({ timeout: 1500 }).catch(() => {}); };
 /* the browser gone without a word: no closing save, no pagehide */
-const crash = async (ctx, q) => { const c = await ctx.newCDPSession(q); c.send('Page.crash').catch(() => {}); await new Promise(r => setTimeout(r, 800));
+const crash = async (ctx, q, last = true) => { const c = await ctx.newCDPSession(q); c.send('Page.crash').catch(() => {}); await new Promise(r => setTimeout(r, 800)); if (!last) return;      // (another goes with it, at once)
   // (gone when the browser has let go of the bench it had open, which takes a slow machine seconds)
   const w = await ctx.newPage(); await w.goto(origin + '/robots.txt').catch(() => {}); await w.evaluate(async () => { for (let i = 0; i < 80 && navigator.locks && (await navigator.locks.query()).held.some(l => l.name.startsWith('jek-doc:')); i++) await new Promise(r => setTimeout(r, 250)); }).catch(() => {}); await w.close(); };
 /* a change as a person makes it: the part picked and moved with the arrow keys, told to the autosave */
@@ -241,7 +241,7 @@ await scene('8 two tabs and a crash: the other tab\u2019s bench is never saved o
   await q.waitForFunction(k => /Other bench, edited/.test(localStorage.getItem(k) || ''), STORE);
   const putsBefore = S.puts.length;
   // the crash: both tabs gone without a word (no closing save), and the page opened again
-  S.offline = true; await crash(ctx, q); await crash(ctx, p); S.offline = false;
+  S.offline = true; await crash(ctx, q, false); await crash(ctx, p); S.offline = false;
   const r = await ctx.newPage(); r.on('pageerror', e => errs.push(String(e.message).slice(0, 200)));
   await r.goto(origin + '/jek/tools/jekray.html'); await ready(r);
   await r.evaluate(() => { const J = window.JEKray; J.checkpoint(); J.set('C2', { x: 44 }); });

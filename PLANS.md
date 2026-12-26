@@ -86,8 +86,6 @@ would open a new tab beside the bench they are meant for.
 
 ## Known problems
 
-- **`cloud-conflict.mjs` scene 8** (two tabs and a crash) fails every time from `ed88ea29` on ("No part called C2": the page opened after the
-  crash is not the second tab's bench). It was so before the folder window; not looked into (26 Dec 2026).
 - JEKray's browser check 'A laser’s housing: chosen in the source’s panel…' failed once on GitHub (26 Dec 2026, run 51890834078, with 'Zoom to selection in 3D' in the same run), on a commit that
   changed nothing of JEKray's own. Why was not seen: the log cuts the reason off.
 - JEKray's browser check 'A photodiode’s Roll view while a sweep plays…' failed once on main (25 Dec 2026, run 51820420615, first try) and passed on the re-run. It may read the plot after only four of the sweep's eight steps on a slow machine: not proved.

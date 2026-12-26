@@ -231,3 +231,12 @@ Last clarity visits (K4E K5S K5E).
 - **SU-128** Compare: the version picked is not marked, and a long value is cut before the difference, so both sides read the same. (K5E, K5S, H2D)
 - JEKray at 1100 wide, only logged: Map half covered by Diffracted field, the parts bar in three rows, labels under the panel. (K5S, K5E)
 - **Again**: SU-10, 11, 13, 14, 28 (four more tries), 29, 60, 76, 82, 84, 85, 106, 114.
+
+## Checked, 26 Dec 2026 (by agents who made none of the visits)
+- **SU-129 (new, CONFIRMED 4 of 4, work leaves the cloud)** A's change is autosaved, never saved by hand. B opens the bench, or takes it over, with no change of their own, then changes
+  and saves: A's version is replaced and is not in the history, though Take over had promised "their last save stays in its history". It is left only in A's own
+  browser. Up to ten minutes' work. (`cloud-save.js` sends `over` only when the taker has changes; the API then lets a plain save replace another's autosave.)
+- **SU-122 not a fault**: in every order tried what was replaced was in the history. The rest of its kind CONFIRMED: SU-4, 8, 17 (it goes up when the app is next opened in that browser, at any bench), 18, 19, 20, 55, 58,
+  61, 71, 86, 96, 105, 119, 121.
+- **JEKsuite's page** CONFIRMED: SU-1 (moving too: 120 of 209), 2, 3, 10, 12, 14, 24, 25, 27, 28, 33, 36, 37 (the pointer; not the blank picture), 45 to 49, 51, 62, 63, 76 to 79, 81, 82, 84 (partly), 89, 93,
+  95, 108, 110, 112, 126, 127. SU-54 did not happen again.

@@ -247,3 +247,4 @@ Last clarity visits (K4E K5S K5E).
 - **Saving**: SU-4, 8, 15, 16, 18 to 20, 42, 55 to 58, 61 (by the note), 71, 86, 96, 98, 105, 119, 121, 129. The lead ran the checker's own scripts for SU-129, 86 and 18 again on the merged build: put right.
 - **The last decisions**: SU-7, 21, 22 and 120 (saved or not in words, in every app), 17 (unsent changes kept for each file), 53, 107 (My files), 83 (the tab's title).
 - Put right since: signed out, Save's tip still begins "Needs a free account" while the note says it rightly.
+- **The folder window** (branch `qs-window`): SU-33 (New folder in Save to cloud) and 69 (the tick is for a file from this computer, and goes while one in the folder is chosen).

@@ -24,7 +24,7 @@ How to keep it:
   folder system: a design with pictures to agree first, before the repeat visits. Settled so far (owner, 26 Dec 2026): like Windows Explorer;
   on a computer a click selects and a double-click opens (one tap on a phone). Built and on the branch: Files as folders, JEKsuite's home page and the switcher on its mark in every app. One
   folder window for Save, Make a copy, files read in and Open from Files in every app; a note, with the way back, when a file takes another's place in an app's one tab. Share
-  from Files is not possible yet (JEKsuite has no way to make a link). Next: twelve repeat visits, main merged in, the full suites, and a report. Whether migration 0025 is live is not known, and
+  from Files is not possible yet (JEKsuite has no way to make a link). The twelve repeat visits are made (every mark up; SU-130 to 137 in `SUITE-BUGS.md`; 130, 131, 132 and 60 fixed). Next: the rest of those, the clarity run again, main merged in, the full suites, and a report. Whether migration 0025 is live is not known, and
   the owner is away from the computer they deploy from: every fix must work with the API before and after it (part F is visited on
   both), and the owner deploys the API just before the push to main (owner, 26 Dec 2026).
 - **The reel bug ledger, in batches** (owner, 23 Dec 2026). The first batch is on main (fc13a9d3). Second, branch

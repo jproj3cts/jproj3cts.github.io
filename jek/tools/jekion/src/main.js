@@ -2,6 +2,7 @@
 import './../../shared/core/bench-place.js';
 import './../../shared/core/runtime.js';
 import './../../shared/core/limits.js';
+import './../../shared/core/exp-list.js';
 import './../../shared/core/app-hooks.js';
 import './../../shared/core/numeric.js';
 import './../../shared/core/datafiles.js';
@@ -32,6 +33,7 @@ import './io/usage-clicks.js';
 import './../../shared/io/usage.js';
 import './../../shared/io/step-reader.js';
 import './../../shared/ui/dom.js';
+import './../../shared/ui/switcher.js';
 import './../../shared/ui/stay-note.js';
 import './../../shared/io/cloud-save.js';
 import './../../shared/io/cloud-copy.js';

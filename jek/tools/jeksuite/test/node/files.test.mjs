@@ -127,3 +127,16 @@ test('a folder with all the folders inside it, each after the one it is in; word
   assert.deepEqual(folderTree(F, 'a').map(f => f.id), ['a', 'b', 'c']);
   assert.deepEqual(['bench', 'box', 'coating', 'part studio'].map(manyOf), ['benches', 'boxes', 'coatings', 'part studios']);
 });
+
+test('what a file is, for the list’s Kind column and its order, and a kind in the plural', async () => {
+  const { kindMany, kindOf, sortBenches } = await import('../../src/core/files.js');
+  assert.deepEqual([{ tool: 'jekray' }, {}, { tool: 'jekoptic' }, { tool: 'file', name: 'Cage plate.stl' }, { tool: 'file', name: 'plain' }].map(kindOf), ['JEKray bench', 'JEKray bench', 'Optical design', 'STL file', 'File']);
+  assert.deepEqual(['JEKray bench', 'Coating', 'Box', 'STL file', 'Folder'].map(kindMany), ['JEKray benches', 'coatings', 'boxes', 'STL files', 'folders']);
+  assert.equal(sortBenches([{ id: 1, name: 'b', tool: 'jekray' }, { id: 2, name: 'c', tool: 'jekfilm' }, { id: 3, name: 'a', tool: 'jekray' }], 'kind').map(b => b.id).join(), '2,3,1');
+});
+test('a folder’s row: what is in it, when anything inside was last changed, and how much it all is', async () => {
+  const { folderStats } = await import('../../src/core/files.js');
+  const s = folderStats([{ id: 'a', parent_id: null, created_at: 5 }, { id: 'b', parent_id: 'a', created_at: 90 }, { id: 'c', parent_id: null, created_at: 7 }], [{ folder_id: 'b', updated_at: 40, size_bytes: 3 }, { folder_id: 'a', updated_at: 20, size_bytes: 4 }, { folder_id: null, updated_at: 99, size_bytes: 9 }]);
+  assert.deepEqual([s.get('a').items, s.get('a').changed, s.get('a').size], [2, 40, 7]);
+  assert.deepEqual([s.get('b').items, s.get('b').changed, s.get('c').items, s.get('c').changed], [1, 40, 0, 7]);
+});

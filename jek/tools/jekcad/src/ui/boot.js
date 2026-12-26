@@ -33,8 +33,7 @@ import { deleteFeature, deletePart, moveFeature, renderPanel, setRollback, toggl
 import { deletable, normalToSel, pickHere, selectPick, wirePointer } from './pointer.js';
 import {
   begunFrom, cadParts, exportBom, exportDxf, exportParts, exportPdf, importStep, newDocument, openDocData, openFile, restoreSaved,
-  saveFile, wireFiles
-} from '../io/files.js';
+  saveFile, wireFiles, openExample } from '../io/files.js';
 import { isCopy, reopenWork, restoreState, whenKept, wireUnfinished } from '../io/unfinished.js';
 import { wireCadAccount } from '../io/cad-account.js';
 import { cadOpenShare, cadOpenShort, cadReadShare, cadShare, cadShareHash, wireShare } from '../io/share.js';
@@ -219,6 +218,8 @@ const hubNew = () => {
   if (was) keptNote(was.name, 'File \u203a Earlier versions in this browser', () => openDocData(JSON.parse(was.text), null, { unsaved: true }));
 };
 if (!TEST_MODE && !EMBED && location.hash === '#new') hubNew();
+// #demo=<name>: the example (JEKsuite's home, signed out)
+if (!TEST_MODE && !EMBED && /^#demo=/.test(location.hash)) { window.history.replaceState(null, '', location.pathname); openExample(); }
 // #p=<the Part Studio itself>: a shared link
 const sharedAt = location.hash.match(/^#p=([cd][A-Za-z0-9_-]+)$/);
 if (sharedAt) { window.history.replaceState(null, '', location.pathname + location.search); cadOpenShare(sharedAt[1]); }

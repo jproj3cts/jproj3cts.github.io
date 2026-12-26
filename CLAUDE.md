@@ -303,11 +303,12 @@ new sections with `propTable`. When adding to a panel:
   Add automatic button counts only to the relevant editor's `src/io/usage-clicks.js`.
   JEKion's usage tokens are prefixed `ion-`, JEKfilm's (and JEKray's about JEKfilm) `film-`: the usage
   report's "Visits by app" (`byApp` in `jek-api/scripts/usage.mjs`) tells the apps apart by that prefix.
-- My files is JEKsuite (`jek/tools/jeksuite.html`): every app's My files opens it in the tab named `jeksuite`
+- Files is JEKsuite's file page (`jek/tools/jeksuite.html#files`): every app's Files… opens it in the tab named `jeksuite`
   (JEKray `openSpace` in `io/cloud.js`, JEKion `openCloudList`), and it opens a bench in its app's named tab at
   `#cloud=<id>[@v][:lens|rf|coat]`, or `#new[=lens|rf|coat]` (JEKray `startNewBench` in `ui/tours.js`, JEKion
-  `newProject`). The rail's apps open each app's launch page in JEKsuite (`#app=jekray|jekion`, `showApp` in
-  `jeksuite/src/ui/home.js`): its benches alone, the one picked beside them; New › Open opens the apps. The project browser’s
+  `newProject`). JEKsuite with nothing in its address is its home page (a tile for Files and each app, the last files); the files are at `#files`,
+  a place's folder in the address after it; an old `#app=<id>` opens Files with that app's kind alone. Its mark in every app's bar opens the switcher
+  (`shared/ui/switcher.js`: home, Files, the apps, the account). On a computer a click selects a file and a double-click opens it; on a phone a tap opens. The project browser’s
   CSS lives in `jeksuite/style.css`. All five apps load `shared/base.css` before their own styles. JEKray keeps the
   merge dialog for a save conflict. JEKsuite compares versions and merges forks.
 - One account for every app: `jek/tools/shared/io/account.js` (sign-in incl. the email dialog, the account menu's

@@ -233,7 +233,7 @@ const SPACE_URL = '/jek/tools/jeksuite.html';
 export function openCloudList() {
   if (!accountsOn()) { toast('Accounts are not available here', true); return; }
   track('view', 'ion-benches');
-  const w = window.open(SPACE_URL, 'jeksuite'); if (w) w.focus();
+  const w = window.open(SPACE_URL + '#files', 'jeksuite'); if (w) w.focus();
 }
 /* ---------- the gates and the wiring ---------- */
 export function cloudGates() {

@@ -2,9 +2,6 @@
 html, body { margin: 0; background: var(--jek-well); }
 .film-ws { z-index: 1; }
 .film-head { gap: 0.4rem 0.6rem; }
-.film-space { display: inline-flex; align-items: center; gap: 0.4rem; flex: none; padding: 0.2rem 0.45rem 0.2rem 0.3rem; border-radius: 4px; font-size: 0.95rem; font-weight: 700; letter-spacing: -0.01em; color: var(--jek-ink); text-decoration: none; }
-.film-space:hover { background: var(--jek-well); text-decoration: none; }
-.film-spacemark { width: 18px; height: 18px; border-radius: 5px; background: linear-gradient(135deg, var(--jek-amber) 0 20%, var(--jek-orange) 20% 40%, var(--jek-red) 40% 60%, var(--jek-sky) 60% 80%, var(--jek-cyan) 80% 100%); }
 .film-title { margin: 0; padding: 0 0.6rem 0 0.7rem; border-left: 1px solid var(--jek-line); font-size: 1rem; font-weight: 700; letter-spacing: 0.01em; }
 .film-name { font: inherit; font-size: 0.95rem; font-weight: 600; min-width: 8rem; field-sizing: content; max-width: 16rem; padding: 0.3rem 0.45rem; color: var(--jek-ink); background: transparent; border: 1px solid transparent; border-radius: 2px; }
 .film-name:hover { border-color: var(--jek-line); }

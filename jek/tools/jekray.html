@@ -1029,6 +1029,27 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
 .jek-stay p { margin: 0; }
 .jek-stay .rt-actions { margin-top: 0.6rem; }
 .rt-kiosk .jek-stay { display: none; }
+
+  /* JEKsuite's mark at the left of every app's bar, and what it opens (ui/switcher.js) */
+  .rt-switch { display: inline-flex; align-items: center; gap: 0.4rem; flex: none; min-height: 28px; box-sizing: border-box; margin: 0; padding: 0.2rem 0.45rem 0.2rem 0.3rem; font: inherit; font-size: 0.95rem; font-weight: 700; letter-spacing: -0.01em; border-radius: 4px; text-decoration: none; cursor: pointer; }
+  .rt-switch, .rt-switch:hover, :root[data-rt-theme="dark"] a.rt-switch, :root[data-rt-theme="dark"] a.rt-switch:hover { color: var(--jek-ink); text-decoration: none; }
+  .rt-switch:hover, .rt-switch[aria-expanded="true"] { background: var(--jek-well); }
+  .rt-switch:focus-visible { outline: 2px solid var(--jek-cyan); outline-offset: 1px; }
+  .rt-switchmark { width: 18px; height: 18px; flex: none; border-radius: 5px; background: linear-gradient(135deg, var(--jek-amber) 0 20%, var(--jek-orange) 20% 40%, var(--jek-red) 40% 60%, var(--jek-sky) 60% 80%, var(--jek-cyan) 80% 100%); }
+  .rt-switch::after { content: '\25BE'; font-size: 0.7rem; color: var(--jek-ink-soft); }
+  .rt-toolbar .rt-switch { margin: 0 0.5rem 0 0.1rem; }
+  @media (max-width: 760px) { .rt-switchword { display: none; } .rt-toolbar .rt-switch { margin-right: 0.3rem; } }
+  .rt-switchmenu { position: fixed; z-index: 1200; box-sizing: border-box; width: 17rem; max-width: calc(100vw - 16px); max-height: calc(100vh - 16px); overflow-y: auto; padding: 5px; font-family: var(--jek-sans); font-size: 0.9rem; text-align: left; color: var(--jek-ink); background: var(--jek-panel); border: 1px solid var(--jek-line-2, var(--jek-line)); border-radius: 3px; box-shadow: 0 10px 30px rgba(0,0,0,0.25); }
+  .rt-switchmenu > :is(a, button) { display: flex; align-items: center; gap: 0.65rem; box-sizing: border-box; width: 100%; min-height: 32px; padding: 0.2rem 0.65rem; font: inherit; text-align: left; background: none; border: 0; border-radius: 2px; cursor: pointer; }
+  .rt-switchmenu > :is(a, button), .rt-switchmenu > a:hover, :root[data-rt-theme="dark"] .rt-switchmenu > a { color: var(--jek-ink); text-decoration: none; }
+  .rt-switchmenu > .sub { padding-left: 1.8rem; }
+  .rt-switchmenu > :is(a, button):is(:hover, :focus-visible) { background: var(--jek-well); outline: none; box-shadow: inset 0 0 0 1px var(--jek-cyan); }
+  .rt-switchmenu > [aria-current] { background: #d9eef5; }
+  :root[data-rt-theme="dark"] .rt-switchmenu > [aria-current] { background: #143843; }
+  .rt-switchmenu small { margin-left: auto; font-size: 0.78rem; color: var(--jek-ink-soft); }
+  .rt-switchmenu hr { margin: 5px 8px; border: 0; border-top: 1px solid var(--jek-line); }
+  .rt-switchmenu svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+  @media (pointer: coarse), (max-width: 700px) { .rt-switchmenu > :is(a, button) { min-height: 42px; } .rt-switch { min-height: 40px; } }
   /* JEKray styles, loaded after shared/base.css. */
   /* with panels pinned, the tool takes the window's width so the bench keeps its room */
   .rt-wrap.wide { width: calc(100vw - 3rem); max-width: none; margin-left: calc(50% - 50vw + 1.5rem); }
@@ -1699,13 +1720,7 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
 
 
   /* JEKsuite, at the bar's far left: the five-colour mark and the word, opening the hub in its own tab (as JEKion's) */
-  .rt-space { display: inline-flex; align-items: center; gap: 0.4rem; flex: none; margin: 0 0.8rem 0 0.1rem; padding: 0.2rem 0.45rem 0.2rem 0.3rem; border-radius: 4px; font-size: 0.95rem; font-weight: 700; letter-spacing: -0.01em; color: var(--jek-ink); text-decoration: none; }
-  .rt-space:hover { background: var(--jek-well); text-decoration: none; }
-  .rt-bar a.rt-space, .rt-bar a.rt-space:hover { color: var(--jek-ink); }        /* not the themes' link colour (role="link" keeps the dark theme's off it) */
-  :root[data-rt-theme="dark"] .rt-bar a.rt-space, :root[data-rt-theme="dark"] .rt-bar a.rt-space:hover { color: #4fc0d8; }   /* in the dark, cyan, as on JEKion's bar */
   /* on a phone the bar is full: the mark alone (its name in its title and label) */
-  @media (max-width: 760px) { .rt-spaceword { display: none; } .rt-space { margin-right: 0.4rem; padding-right: 0.3rem; } }
-  .rt-spacemark { width: 18px; height: 18px; border-radius: 5px; background: linear-gradient(135deg, var(--jek-amber) 0 20%, var(--jek-orange) 20% 40%, var(--jek-red) 40% 60%, var(--jek-sky) 60% 80%, var(--jek-cyan) 80% 100%); }
 
   /* a pinned panel being dragged to a new place by its title */
   .rt-pinned h2 { touch-action: none; user-select: none; -webkit-user-select: none; }
@@ -1947,7 +1962,7 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
   /* the Optics designer (?optic, io/optic.js): the page's bar moved into the workspace's head, out of .rt-wrap, whose
      rule hides [hidden] there; its name in place of JEKray's mark */
   .rt-ophead [hidden] { display: none !important; }
-  .rt-ophead .rt-space { margin-right: 0.2rem; }
+  .rt-ophead .rt-switch { margin-right: 0.2rem; }
   .rt-ophead a.rt-opmark, .rt-ophead a.rt-opmark:hover { color: var(--jek-ink); text-decoration: none; }
   .rt-ophead .rt-more { position: relative; }
 
@@ -2566,7 +2581,7 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
            bench's name, then Add part, Share, Save, Examples, the cart and the account. On a phone: the name,
            + Add part, Save and ⋯, whose items open the same menus under the bar's right end -->
       <div class="rt-row rt-bar">
-        <a class="rt-space" id="btnSpace" role="link" href="/jek/tools/jeksuite.html" target="jeksuite" aria-label="JEKsuite" title="JEKsuite: every bench of every app, in the cloud (in its own tab)"><span class="rt-spacemark" aria-hidden="true"></span><span class="rt-spaceword">JEKsuite</span></a>
+        <a class="rt-switch" id="btnSpace" href="/jek/tools/jeksuite.html" target="jeksuite" title="JEKsuite: your files, the apps and your account"><span class="rt-switchmark" aria-hidden="true"></span><span class="rt-switchword">JEKsuite</span></a>
         <h1 class="rt-title"><a href="/jek/products/design-software/jekray/" title="About JEKray: its product page" ><span class="jek-wm">JEK<b>ray</b></span></a></h1>
         <div class="rt-menubar" role="group" aria-label="Menus">
         <div class="rt-more rt-phonegone">
@@ -2578,7 +2593,7 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
             <div class="rt-menu rt-imenu" role="menu" id="recentMenu"></div>
             </div>
             <button type="button" role="menuitem" data-icon="gallery" data-click="btnExamples">Open an example…</button>
-            <button type="button" role="menuitem" id="btnCloudList" class="rt-cloud" data-icon="cloud" hidden title="Every file in the cloud, of every app, on JEKsuite (in its own tab)">My files on JEKsuite…</button>
+            <button type="button" role="menuitem" id="btnCloudList" class="rt-cloud" data-icon="cloud" hidden title="Every file in the cloud, of every app, on JEKsuite (in its own tab)">Files…</button>
             <div class="sep"></div>
             <button type="button" role="menuitem" id="btnSaveFile" data-icon="save" data-need="account" data-what="save the bench as a file">Save as .jekray<span class="k">Ctrl+S</span></button>
             <button type="button" role="menuitem" id="btnCloudSave" class="rt-cloud" data-icon="upload" hidden>Save to cloud</button>
@@ -48455,6 +48470,74 @@ function h(tag, attrs, ...kids) {
   for (const k of kids) if (k !== null && k !== undefined && k !== false) n.append(k);
   return n;
 }
+/* ==========================================================================
+   JEKsuite's mark at the left of every app's bar, and what it opens: JEKsuite's home and its files, the apps and their
+   designers with the one the person is in marked, and the account. Each opens in its own named tab, so that the same one
+   comes to the front each time. wireSwitcher(here, { signedIn, place }): here, the id of the app this is ('home' or 'files' in
+   JEKsuite); signedIn(), for the experimental apps, which show only to someone signed in who has switched them on; place(id),
+   JEKsuite's own, goes to 'home' or 'files' on the page itself. The link the mark is stays one, for a middle click.
+   ========================================================================== */
+const SUITE = '/jek/tools/jeksuite.html';
+const SUITE_PLACES = [
+  { id: 'home', name: 'JEKsuite home', url: SUITE, tab: 'jeksuite', pic: 'M2 7.5L8 2.5L14 7.5 M3.5 6.5V13.5H12.5V6.5 M6.5 13.5V9.5H9.5V13.5' },
+  { id: 'files', name: 'Files', url: SUITE + '#files', tab: 'jeksuite', ink: 'var(--jek-cyan)', pic: 'M1.5 3.5H6L7.5 5H14.5V13H1.5Z' },
+  { id: 'jekray', name: 'JEKray', url: '/jek/tools/jekray.html', tab: 'jekray', ink: 'var(--jek-amber)', pic: 'M1.5 3.5H14.5V12.5H1.5Z M4 6H4.1 M8 6H8.1 M12 6H12.1 M4 10H4.1 M8 10H8.1 M12 10H12.1' },
+  { id: 'jekoptic', name: 'Optics designer', sub: true, url: '/jek/tools/jekray.html?optic', tab: 'jekoptic', ink: 'var(--jek-amber)', pic: 'M8 1.5Q11 8 8 14.5Q5 8 8 1.5Z M1 8H15' },
+  { id: 'jekfilm', name: 'Coating designer', sub: true, url: '/jek/tools/jekfilm.html', tab: 'jekfilm', ink: '#9478dc', pic: 'M2 4H14 M2 8H14 M2 12H14' },
+  { id: 'jekcad', name: 'JEKcad', url: '/jek/tools/jekcad.html', tab: 'jekcad', ink: 'var(--jek-red)', pic: 'M8 1.5L14 5V11L8 14.5L2 11V5Z M8 8L14 5 M8 8V14.5 M8 8L2 5' },
+  { id: 'jekrf', name: 'JEKrf', exp: 'jekrf', url: '/jek/tools/jekray.html?rf', tab: 'jekrf', ink: 'var(--jek-orange)', pic: 'M3 13L8 3L13 13 M5 9H11' },
+  { id: 'jekrfd', name: 'RF designer', sub: true, exp: 'jekrf', url: '/jek/tools/jekray.html?rfd', tab: 'jekrfd', ink: 'var(--jek-orange)', pic: 'M8 1.5Q11 8 8 14.5Q5 8 8 1.5Z M1 8H15' },
+  { id: 'jekion', name: 'JEKion', exp: 'jekion', url: '/jek/tools/jekion.html', tab: 'jekion', ink: 'var(--jek-sky)', pic: 'M8 1.5A6.5 6.5 0 1 1 7.99 1.5 M5 8H11 M8 5V11' },
+];
+const ACCOUNT_PIC = 'M6 2.5A2.5 2.5 0 1 1 5.99 2.5 M1.5 13.5A4.5 4.5 0 0 1 10.5 13.5 M10.5 3A2.5 2.5 0 0 1 11 8 M11.5 9.5A4 4 0 0 1 14.5 13.5';
+function switchPic(d, ink) {
+  const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg'), p = document.createElementNS(ns, 'path');
+  svg.setAttribute('viewBox', '0 0 16 16'); svg.setAttribute('aria-hidden', 'true'); if (ink) svg.style.color = ink;
+  p.setAttribute('d', d); svg.append(p);
+  return svg;
+}
+function wireSwitcher(here, { signedIn = () => false, place = null } = {}) {
+  const btn = document.getElementById('btnSpace'), at = () => (typeof here === 'function' ? here() : here);
+  if (!btn) return;
+  let menu = null;
+  btn.setAttribute('role', 'button'); btn.setAttribute('aria-haspopup', 'menu'); btn.setAttribute('aria-expanded', 'false'); btn.setAttribute('aria-label', 'JEKsuite: files, apps and account');
+  const outside = e => { if (menu && !menu.contains(e.target) && !btn.contains(e.target)) shut(); };
+  const shut = back => {
+    if (!menu) return;
+    menu.remove(); menu = null; btn.setAttribute('aria-expanded', 'false');
+    document.removeEventListener('pointerdown', outside, true); window.removeEventListener('resize', gone);
+    if (back) btn.focus();
+  };
+  const gone = () => shut();
+  const open = () => {
+    const now = at(), shown = SUITE_PLACES.filter(p => !p.exp || p.id === now || (signedIn() && expHas(expRead(), p.exp)));
+    const items = shown.flatMap(p => [p.id === 'jekray' ? h('hr') : null, h('a', { role: 'menuitem', href: p.url, target: p.tab, 'data-place': p.id, class: p.sub ? 'sub' : null, 'aria-current': p.id === now ? 'page' : null, onclick: e => {
+      if (e.ctrlKey || e.metaKey || e.shiftKey) { shut(); return; }
+      e.preventDefault(); shut(true);
+      if (p.id === now) return;
+      if (place && place(p.id)) return;
+      const w = window.open(p.url, p.tab); if (w) w.focus();
+    } }, switchPic(p.pic, p.ink), p.name, p.id === now ? h('small', null, 'you are here') : null)]);
+    // (this press is still on its way: the app's own menu, which closes at a press outside it, opens after it)
+    menu = h('div', { class: 'rt-switchmenu', id: 'suiteMenu', role: 'menu', 'aria-label': 'JEKsuite' }, ...items.filter(Boolean), h('hr'),
+      h('button', { type: 'button', role: 'menuitem', 'data-place': 'account', onclick: () => { shut(true); setTimeout(() => appHooks.openAccountMenu()); } }, switchPic(ACCOUNT_PIC), 'Account, plan and teams'));
+    document.body.append(menu);
+    const r = btn.getBoundingClientRect();
+    menu.style.left = Math.max(8, Math.min(r.left, innerWidth - menu.offsetWidth - 8)) + 'px'; menu.style.top = Math.max(8, Math.min(r.bottom + 4, innerHeight - menu.offsetHeight - 8)) + 'px';
+    btn.setAttribute('aria-expanded', 'true');
+    document.addEventListener('pointerdown', outside, true); window.addEventListener('resize', gone);
+    // its keys are its own: an app's shortcuts do not hear them
+    menu.addEventListener('keydown', e => {
+      e.stopPropagation();
+      const all = [...menu.querySelectorAll('[role=menuitem]')], i = all.indexOf(document.activeElement);
+      const to = { ArrowDown: (i + 1) % all.length, ArrowUp: (i + all.length - 1) % all.length, Home: 0, End: all.length - 1 }[e.key];
+      if (to !== undefined) { e.preventDefault(); all[to].focus(); } else if (e.key === 'Escape') { e.preventDefault(); shut(true); } else if (e.key === 'Tab') shut(true); else if (e.key === ' ') { e.preventDefault(); document.activeElement.click(); }
+    });
+    (menu.querySelector('[aria-current]') || menu.querySelector('[role=menuitem]')).focus({ preventScroll: true });
+  };
+  btn.addEventListener('click', e => { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); if (menu) shut(true); else open(); });
+  btn.addEventListener('keydown', e => { if (e.key === 'ArrowDown' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); if (!menu) open(); } });
+}
 /* A note that stays until it is put away (one of each name at a time): something the person will want to know whenever
    they come back to the page, with what they can do about it. acts: [{ label, fn }] */
 function stayNote(name, text, acts = []) {
@@ -88094,7 +88177,7 @@ function conflictMerge(link, base, who) {
    (named, so it is the same tab each time): the bar's cloud button, File › My files, #benches and My parts' Manage
    link open it there. A bench opened from it comes back here as #cloud=<id>. */
 const SPACE_URL = '/jek/tools/jeksuite.html';
-function openSpace(hash) { const w = window.open(SPACE_URL + (hash ? '#' + hash : ''), 'jeksuite'); if (w) w.focus(); }
+function openSpace(hash) { const w = window.open(SPACE_URL + '#' + (hash || 'files'), 'jeksuite'); if (w) w.focus(); }
 // where Save to cloud puts a bench first: the person's own workspace
 const cloudPlace = { ws: null, folder: null };
 const whenAgo = t => {
@@ -88230,7 +88313,7 @@ function wireCloud() {
     document.getElementById('btnCloudHist').addEventListener('click', e => { if (gated(e.currentTarget) || !cloud) return; if (cloud.dirty) cloudPush({ quiet: true }); openSpace('history=' + cloud.id); });
     // JEKsuite's mark at the bar's far left, always there (JEKsuite signs people in itself): its own tab, the same one
     // each time, brought to the front
-    document.getElementById('btnSpace').addEventListener('click', e => { e.preventDefault(); const w = window.open(e.currentTarget.href, 'jeksuite'); if (w) w.focus(); });
+    wireSwitcher(PAGE_MODE === 'optic' ? 'jekoptic' : PAGE_MODE === 'rf' ? 'jekrf' : PAGE_MODE === 'rfd' ? 'jekrfd' : 'jekray', { signedIn: () => !!account });
     // Make a copy: what is on the bench now becomes a cloud bench of its own, which remembers this one
     document.getElementById('btnCloudFork').addEventListener('click', e => { if (!gated(e.currentTarget) && cloud) copier.make(); });
     document.getElementById('mergeCancel').addEventListener('click', () => document.getElementById('mergeDialog').close());
@@ -88891,7 +88974,7 @@ function opticPageSetup() {
   say('#btnNew', K.key === 'rfd' ? 'New RF design' : 'New design');
   say('#btnOpen', 'Open a ' + K.ext + ' file…');
   say('#btnSaveFile', 'Save as ' + K.ext);
-  say('#btnCloudList', 'My files on JEKsuite…', 'Every file in the cloud, of every app, on JEKsuite (in its own tab)');
+  say('#btnCloudList', 'Files…', 'Every file in the cloud, of every app, on JEKsuite (in its own tab)');
   say('#btnCloudFork', 'Make a copy…', 'Carry on in a new cloud design, leaving this one as it is');
   const file = document.getElementById('fileJekray'); if (file) file.accept = K.ext + ',application/json';
   const nd = document.querySelector('#newDialog p'); if (nd) nd.textContent = 'The current design will be cleared. Save it as a ' + K.ext + ' file first if you want to keep it. You can still undo this.';
@@ -89217,7 +89300,7 @@ function wireAutosave() {
 }
 // Generated by build.mjs from news.mjs: what the page shows under Help › What’s new. Do not edit: add an entry in news.mjs.
 const NEWS = [
-  ["1.1","12 October 2026",["Beside the bench’s name the bar says whether it is <b>saved</b>: to the cloud and when, not yet, or in this browser only. A cloud bench is saved about 5 seconds after your last change, where it took up to 30.","Changes made <b>offline</b> to a cloud bench are kept apart from what other tabs keep, and go up when JEKray next opens with a connection. <b>My benches</b> is now called <b>My files</b>.","In <b>3D</b> the view turns about its middle and goes with the hand: drag down and the bench comes down, seen from higher up (it went the other way). Going back to 2D leaves the view as it was. A mirror’s back and edge are grey, so it no longer looks like a lens.","<b>Copies</b> made by Duplicate and Paste go to the nearest free place, where they landed on the parts they were copied from.","<b>Panels</b> put away with View › Panels stay away until you press Show panels at the bench’s edge. The overview map moves out of the way of parts, and Map brings it back. Names with no room are left out in 3D and on a small 2D view.","The note about <b>saving your bench</b> no longer opens while you build. <b>Undo</b> stops at the file or example you opened; the bench before it is in File › Versions kept in this browser.","A part picked <b>as soon as a file opens</b> no longer leaves the bench half a panel to one side at the next visit.","The <b>wheel over a plot</b> in a panel scrolls the panel. Ctrl and the wheel, or a pinch, zoom the plot.","<b>Sweeps</b> in rays and Gaussian beams move in about 30 steps a second, where they moved in 24 places a cycle. A map in a sweep can be drawn against each step’s own brightest point.","On a bench slow to trace, a <b>playing sweep</b> shows each step with that step’s own light scattered by its particles, where it could show another step’s.","On the <b>Scan</b> tab, ∿ picks the setting to scan, and From and To are typed there. Scan closes a servo’s loop unless you turn that off.","A screen’s <b>irradiance map</b> gives each pixel’s mean where the light has finer detail, so fringes too fine for it no longer show as false, wider ones.","<b>Fibres and horns</b> in the diffracted field: the light coupled in is right when a little stray light is present. Some couplings read 12 to 25% more than before.","Beams cut by the same edge now <b>interfere</b>, and an opaque part behind a lens stops the light that passed it. In the levitated trap example the two ports read 821 mW and almost nothing, where both read 410.5 mW.","A <b>laser followed for hundreds of round trips</b> no longer freezes the page for a minute or more: what its screens and photodiodes read is worked out in the background, many times faster.","The <b>Cavity</b> card gives the finesse and linewidth of the mode itself, with the coatings’ own below. The Fox-Li example’s finesse is 16.65, where it read 62,830.","The <b>spectroscopy</b> and DAVLL examples show their dispersive signal on a scope, and the lock-in example no longer opens overloaded. A source says when its rays and its waist are not of one beam, and the Trap tab when a sphere is too large for its pull to be exact.","<b>Dragging on a large bench</b> is smoother: the part stays under the pointer, its light stays drawn in full and catches up, and this holds while sweeps play. The diffracted field stays drawn too, its figures dimmed until they are current. Letting go of a part on a large bench no longer holds the page.","<b>Play</b> starts at once on benches that are slow to trace, and a sweep no longer stands still through its first cycle. The Sweeps bar counts the steps and beam segments worked out, gives the time left and says when steps are skipped, without moving the bench.","<b>Opening, adding and copying</b>: the page opens in your theme with the bench drawn first, a part added is there at once, copying many parts no longer freezes the page, and Undo on a large bench is much quicker."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],532],
+  ["1.1","12 October 2026",["The <b>JEKsuite</b> mark at the left of the bar opens a menu of its home page, your files, the apps and your account. <b>Files</b> there works like the folders on your computer: click to select, double-click to open, and cut, copy and paste.","Beside the bench’s name the bar says whether it is <b>saved</b>: to the cloud and when, not yet, or in this browser only. A cloud bench is saved about 5 seconds after your last change, where it took up to 30.","Changes made <b>offline</b> to a cloud bench are kept apart from what other tabs keep, and go up when JEKray next opens with a connection. <b>My benches</b> is now called <b>Files</b>.","In <b>3D</b> the view turns about its middle and goes with the hand: drag down and the bench comes down, seen from higher up (it went the other way). Going back to 2D leaves the view as it was. A mirror’s back and edge are grey, so it no longer looks like a lens.","<b>Copies</b> made by Duplicate and Paste go to the nearest free place, where they landed on the parts they were copied from.","<b>Panels</b> put away with View › Panels stay away until you press Show panels at the bench’s edge. The overview map moves out of the way of parts, and Map brings it back. Names with no room are left out in 3D and on a small 2D view.","The note about <b>saving your bench</b> no longer opens while you build. <b>Undo</b> stops at the file or example you opened; the bench before it is in File › Versions kept in this browser.","A part picked <b>as soon as a file opens</b> no longer leaves the bench half a panel to one side at the next visit.","The <b>wheel over a plot</b> in a panel scrolls the panel. Ctrl and the wheel, or a pinch, zoom the plot.","<b>Sweeps</b> in rays and Gaussian beams move in about 30 steps a second, where they moved in 24 places a cycle. A map in a sweep can be drawn against each step’s own brightest point.","On a bench slow to trace, a <b>playing sweep</b> shows each step with that step’s own light scattered by its particles, where it could show another step’s.","On the <b>Scan</b> tab, ∿ picks the setting to scan, and From and To are typed there. Scan closes a servo’s loop unless you turn that off.","A screen’s <b>irradiance map</b> gives each pixel’s mean where the light has finer detail, so fringes too fine for it no longer show as false, wider ones.","<b>Fibres and horns</b> in the diffracted field: the light coupled in is right when a little stray light is present. Some couplings read 12 to 25% more than before.","Beams cut by the same edge now <b>interfere</b>, and an opaque part behind a lens stops the light that passed it. In the levitated trap example the two ports read 821 mW and almost nothing, where both read 410.5 mW.","A <b>laser followed for hundreds of round trips</b> no longer freezes the page for a minute or more: what its screens and photodiodes read is worked out in the background, many times faster.","The <b>Cavity</b> card gives the finesse and linewidth of the mode itself, with the coatings’ own below. The Fox-Li example’s finesse is 16.65, where it read 62,830.","The <b>spectroscopy</b> and DAVLL examples show their dispersive signal on a scope, and the lock-in example no longer opens overloaded. A source says when its rays and its waist are not of one beam, and the Trap tab when a sphere is too large for its pull to be exact.","<b>Dragging on a large bench</b> is smoother: the part stays under the pointer, its light stays drawn in full and catches up, and this holds while sweeps play. The diffracted field stays drawn too, its figures dimmed until they are current. Letting go of a part on a large bench no longer holds the page.","<b>Play</b> starts at once on benches that are slow to trace, and a sweep no longer stands still through its first cycle. The Sweeps bar counts the steps and beam segments worked out, gives the time left and says when steps are skipped, without moving the bench."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],533],
   ["1.0","28 September 2026",["The free edition. An <b>examples gallery</b> with a picture of each bench, and a search.","<b>Guided tours</b>: focus a laser beam, and build a Michelson interferometer, step by step on a tab of their own.","<b>Earlier versions</b> (Open ▾): this browser keeps copies of your project as you work, and before you open something else.","<b>Embed</b> a live bench in a web page or course notes, from the Share link dialog.","A shared link opens with a bar to keep the bench, or go straight back to your own work.","A <b>Cite</b> button, and a licence page.","Short pulses, nonlinear optics, vapour cells and optical traps are no longer beta: each is now checked on the validation page. Polarisation spectroscopy, optical lattices and the gas damping of levitated particles stay in beta until they are checked too.","An <b>Experimental features</b> switch (under the toolbar): new features arrive there, off until you turn them on, before they reach beta.","<b>Photonic circuits</b> (experimental): grating couplers, directional couplers, MMIs, rings, phase shifters and on-chip photodiodes, joined by waveguides on a green palette, with a spectrum view; TE near 1550 nm, checked on the validation page against closed forms and SAX.","A <b>validation page</b> that runs JEKray against published results and independent codes in your browser. Vapour cells now use Alcock et al.’s vapour pressures, which put about 2.5% fewer atoms in a rubidium cell at 50 °C than before."],null,10],
   ["Before 1.0","23–27 September 2026",["Beams split where they cross an element’s edge: the part that misses carries on.","Aberration analysis across the field: Seidel and Zernike terms, spot diagrams, field curvature and distortion, with the chief ray aimed through the stop.","Nonlinear optics (beta): frequency doubling in PPLN and PPKTP, self-phase modulation and solitons in fibre.","Atoms and traps (beta): rubidium, caesium and potassium vapour cells, saturated absorption, Zeeman shifts (DAVLL, Faraday filters, polarisation spectroscopy), dipole traps, lattices, tweezers and levitated particles.","Short pulses (beta): spectral phase through glass, prisms, gratings, chirped mirrors and fibre; compressors and stretchers.","Lasers that settle at their output power; fibre subsystems with PM and multimode fibre and amplifiers.","Higher-order modes (Hermite–Gauss, Laguerre–Gauss, vortices) and SLM masks.","An optimiser over several parameters and goals, and tolerancing.","Tabs of benches joined by link planes; share links; an AI assistant guide; background tracing for big benches."],null,9]
 ];

@@ -1,6 +1,7 @@
 [
   "../../shared/core/bench-place.js",
   "../../shared/core/runtime.js",
+  "../../shared/core/exp-list.js",
   "../../shared/core/app-hooks.js",
   "../../shared/core/src-tag.js",
   "core/units.js",
@@ -21,6 +22,7 @@
   "io/usage-clicks.js",
   "../../shared/io/usage.js",
   "../../shared/ui/dom.js",
+  "../../shared/ui/switcher.js",
   "../../shared/ui/stay-note.js",
   "../../shared/io/cloud-save.js",
   "../../shared/io/cloud-copy.js",

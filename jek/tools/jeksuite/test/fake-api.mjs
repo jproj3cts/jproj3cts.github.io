@@ -102,7 +102,12 @@ export async function route(page, opts = {}) {
     mm = p.match(/^\/v1\/benches\/(\w+)\/undelete$/);
     if (mm) { const i = binned.findIndex(x => x[1].id === mm[1]); if (i >= 0) { const [w, b] = binned.splice(i, 1)[0]; delete b.deleted_at; D.benches[w].push(b); return j(b); } return j({ error: { code: 'not_deleted', message: 'That bench is not in the bin.' } }, 409); }
     mm = p.match(/^\/v1\/benches\/(\w+)\/fork$/);
-    if (mm) { const body = JSON.parse(req.postData() || '{}'); return j({ id: 'bfork', name: body.name || 'A fork' }); }
+    if (mm) { const body = JSON.parse(req.postData() || '{}'); // (a copy named and put somewhere is kept there, as the API does; an uploaded file has none)
+      const src = Object.values(D.benches).flat().find(x => x.id === mm[1]), w = body.workspace_id || (src && src.workspace_id);
+      if (src && src.tool === 'file') return j({ error: { code: 'not_a_project', message: 'A file cannot be forked: download it and upload a copy.' } }, 400);
+      if (!src || !('folder_id' in body)) return j({ id: 'bfork', name: body.name || 'A fork' });
+      const b = Object.assign({}, src, { id: 'bcopy' + (++made > 1 ? made : ''), name: body.name || src.name + ' (fork)', workspace_id: w, folder_id: body.folder_id, version: 1, forked_from: { id: src.id, version: src.version, name: src.name } });
+      D.benches[w].push(b); return j(b); }
     mm = p.match(/^\/v1\/workspaces\/(\w+)\/folders\/(\w+)$/);
     // (a folder goes only when it is empty, as the API has it; what of it is in the bin loses its folder)
     if (mm && m === 'DELETE') {

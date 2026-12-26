@@ -13,7 +13,8 @@ test('the site forwards short links and JEKsuite manages personal links', () => 
   // My links, on JEKsuite (which took over My files): the person's links, opened, copied and deleted there, with their personal workspace only
   const cl = readFileSync(new URL('../../../jek/tools/jeksuite/src/ui/home.js', import.meta.url), 'utf8');
   assert.match(cl, /P\.view === 'links' \? api\('\/v1\/me\/links'\)/);
-  assert.match(cl, /wsInfo && wsInfo\.kind === 'personal' \? railBtn\('My links', 'link'/);
+  assert.match(cl, /team \? null : railBtn\('My links', 'link'/, 'on a phone');
+  assert.match(cl, /railBtn\('Shared links', 'link', P\.view === 'links', \(\) => \{ if \(mine\) P\.ws = mine\.id; go\('links'\)\(\); \}\)/, 'elsewhere, from a team too, to the person\u2019s own');
   assert.match(cl, /api\('\/v1\/links\/' \+ l\.id, \{ method: 'DELETE' \}\)/);
 });
 

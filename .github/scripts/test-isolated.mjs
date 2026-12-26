@@ -17,7 +17,7 @@ const inputs = {
     files: ['src/worker/entry.js'], sharedTests: [], args: [],
     fixtures: ['jek/tools/jekion-tests.html', 'jek/assets/vendor/three', 'jek/assets/vendor/occt-import-js'],
   },
-  jeksuite: { files: [], sharedTests: [], fixtures: [], args: [] },
+  jeksuite: { files: [], sharedTests: ['switcher'], fixtures: ['jek/tools/shared/io/earlier.js'], args: [] },
   jekfilm: { files: [], sharedTests: ['film'], fixtures: [], args: [] },
   jekray: {
     files: ['news.mjs', 'src/state/shared.md', 'headless.mjs', 'cli.mjs', 'glasses.mjs', 'src/worker/entry.js'],

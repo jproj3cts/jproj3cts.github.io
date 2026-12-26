@@ -15,28 +15,36 @@ billing and teams. Served as `jek/tools/jeksuite.html`, built from the sources h
   university's licence, deleting the account), whose hooks are installed in `src/ui/boot.js`: the hub's name and
   toasts, its pop-up account menu made as it opens (`openAccountMenu` in `src/ui/home.js`, with the theme in it).
   The page loads `../shared/base.css` first. The project browser and app colours live in `style.css` here.
+- JEKsuite is the parent of the apps, and the files are one place in it, called Files. With nothing in its address the page is its home
+  (`drawStart` in `src/ui/home.js`, view `home`: tiles from `APPS`, the last four files of every workspace, `keptList`); `#files`
+  is the top of My files, and so are `#benches`, `#parts` and any other hash of an older link. `keepPlace` / `backToPlace` bring a
+  person back from signing in or paying (`?jekauth`, `?jekbilling`) to the place they left.
+- `../shared/ui/switcher.js` is the mark at the left of every app's bar (`#btnSpace`) and its menu: home, Files, the apps
+  (`SUITE_PLACES`, a list of its own as it imports no app: a new app goes there and in `APPS`), the account. `../shared/test/switcher.test.mjs`.
 - `src/ui/dom.js`: elements, icons, menus, the theme (JEKray's `jekray-theme`), and `APPS`, the apps it lists and
   opens, each in its own named tab (`jekray`, `jekion`).
-  `src/ui/home.js`: the benches, from what was JEKray's My files page (folders, history, compare, merge, fork,
-  copy, move, rename, bin, My links; files beside the benches: tagged by kind, downloaded, uploaded from the bar or
-  dropped in, uploaded again over, through `../shared/io/my-files.js`), New (what can be started: a JEKray or JEKion bench, or one of JEKray's designers), the
-  apps under the sign-in panel when signed out, and each app's launch page (`#app=<id>`, `showApp`: the app's
-  description and starts, its benches alone through the same `fillHome` path, the bench picked shown in `#appPreview`).
-  The file system: the rail has the workspace's folders as a tree (open folders kept in `jek-home-view`), a list has
-  a chip for each app with benches in it (`cloudPlace.only`, for the visit), cards or a table whose headings sort it,
-  benches and folders picked together (`picked`, `pickedF`: ticks, Ctrl and Shift, a bar to move, copy or bin them;
-  changes to many go through `runJobs`, which waits out the API's limit a minute, and `doJobs`, whose note has an Undo), the arrow keys from card to card (`arrowTo`), benches and folders
-  dragged onto a folder (its card, the tree, the breadcrumbs) or the bin (`dragFrom`, `dropOn`), benches onto another
-  workspace in the rail or chosen in Move to… (`moveToWs`: the API's `PATCH /v1/benches/:b {workspace_id}`, out of a
-  team for its owner and admins alone), and names typed in
-  place (`nameInput`: F2, the menu's Rename, New folder, a part) or asked for in a dialog (`askName`: a fork, a copy;
-  never the browser's `prompt`). The chip pressed is kept in `jek-home-view` (`only`, for the place `onlyAt`). On an app's page a click, or the
-  keyboard, shows a bench beside the list, and a double-click or Enter opens it; a folder with none of the app's benches is hidden
-  (`decorate`, once every bench of the workspace is read). The bar's `#homeTheme` turns the page dark or light.
+  `src/ui/home.js`: the files, like Windows Explorer (the owner, 26 Dec 2026), in a window wider than 700 px:
+  - The frame: Back, Forward and Up (`step`, `readStep`: each history entry carries its number in `state.at`; `upTo`), the
+    path (`#homeCrumbs`, in `#homeAddr`), the search; the row of commands (`COMMANDS`, made once; `setCommands` gives each
+    what it does in the place shown, or `why` it does nothing); the rail (`drawRail`: every workspace a tree, a team's folders
+    read when it is opened there, `wsFolders`; what is open kept in `jek-home-view`, `open` and `roots`); the strip (`strip`).
+  - The list (`deskCard`, a row or a picture; `homeView.view`): folders first, `kindOf` in the Kind column, one kind alone from
+    the heading's menu (`homeView.only`, for the place `onlyAt`). What is selected is `picked` (files) and `pickedF` (folders):
+    `pressRow` for clicks, `deskKeys` for the keys, `wireEmpty` for the empty part (its menu, the box dragged). `paintPicked`
+    marks it and brings the commands, the strip and the details (`fillSide`, `detailOf`) after it.
+  - Cut, Copy and Paste: `clip`, `take`, `paste`. A cut is a move (`moveItems`, `moveToWs`), a copy the API's fork with a name,
+    a folder and a workspace; it takes neither folders nor uploaded files, and `noCopy` says so.
+  - A search asks the API for the workspace and shows what is in the folder shown (`scope`), or all of it (`cloudPlace.qAll`).
+  On a phone it is as it was: cards or two-line rows, chips, ticks and the bar of what is picked, a tap to open (`narrow`).
+  In both: history, compare, merge, copies, Shared links, New (what can be started: a folder, or a file of an app), files kept
+  beside the benches (`../shared/io/my-files.js`), every file of one app (`#app=<id>`, view `kind`; an app's own page there is gone). Changes to many go through `runJobs`, which waits out the API's limit a minute, and
+  `doJobs`, whose note has an Undo. Files and folders are dragged onto a folder (its row, the tree, a part of the path), the bin or another
+  workspace (`dragFrom`, `dropOn`; out of a team for its owner and admins alone), and names typed in place (`nameInput`) or asked
+  for in a dialog (`askName`; never the browser's `prompt`). The bar's `#homeTheme` turns the page dark or light.
   `src/core/files.js`: the arithmetic of that with no page in it (the tree, what a folder holds, where a folder may
   go, the orders, a Shift-click's run), checked by `test/node/files.test.mjs`.
   The place shown is in the address (`placeAddress`, `readAddress`: `#folder=`, `#ws=`, `#app=`, `#recent`, `#bin`,
-  `#links`, `#versions=<id>`), written as it is drawn; an app's `#history=<id>` becomes `#versions=<id>`, so that asking again
+  `#links`, `#versions=<id>`, `#files`; nothing for the home), written as it is drawn; an app's `#history=<id>` becomes `#versions=<id>`, so that asking again
   is a change of address. A list that cannot be read stays as it was (`sayOff`, `homeAgain`).
   The apps' colours (`--app`, `--app-on`, `--app-ink` in `style.css`) are JEKsuite's alone.
   `src/core/kept.js` reads what each app keeps in this browser (its autosave; never written here) for "In this browser

@@ -146,9 +146,18 @@ async function scene(name, run) {
 const at = (S, v) => JSON.parse(S.versions[v]).elements.find(e => e.id === 'C')?.x;
 const ready = async q => { await q.waitForFunction(() => window.JEKray && window.JEKray.load, null, { timeout: 60000 }); await q.waitForTimeout(1500); await q.locator('button', { hasText: 'Got it' }).first().click({ timeout: 1500 }).catch(() => {}); };
 /* the browser gone without a word: no closing save, no pagehide */
-const crash = async (ctx, q, last = true) => { const c = await ctx.newCDPSession(q); c.send('Page.crash').catch(() => {}); await new Promise(r => setTimeout(r, 800)); if (!last) return;      // (another goes with it, at once)
-  // (gone when the browser has let go of the bench it had open, which takes a slow machine seconds)
-  const w = await ctx.newPage(); await w.goto(origin + '/robots.txt').catch(() => {}); await w.evaluate(async () => { for (let i = 0; i < 80 && navigator.locks && (await navigator.locks.query()).held.some(l => l.name.startsWith('jek-doc:')); i++) await new Promise(r => setTimeout(r, 250)); }).catch(() => {}); await w.close(); };
+/* the page's own process, found by keeping it busy, is killed: gone at once, as one that runs out of memory is. (Page.crash
+   leaves the dying process to the system, and on GitHub's machines it still held its bench's lock when these checks looked) */
+const crash = async (ctx, q, last = true) => {
+  const c = await b.newBrowserCDPSession(), cpu = async () => new Map((await c.send('SystemInfo.getProcessInfo')).processInfo.filter(x => x.type === 'renderer').map(x => [x.id, x.cpuTime]));
+  const was = await cpu(); await q.evaluate(() => { const t = performance.now(); while (performance.now() - t < 700); });
+  const [pid, spent] = [...await cpu()].map(([id, t]) => [id, t - (was.get(id) || 0)]).sort((x, y) => y[1] - x[1])[0]; await c.detach();
+  if (spent < 0.4) throw new Error('crash: no process was the page\u2019s');
+  const gone = new Promise(r => q.once('crash', r)); process.kill(pid, 'SIGKILL'); await gone;
+  if (!last) return;      // (another goes with it, at once)
+  const w = await ctx.newPage(); await w.goto(origin + '/robots.txt').catch(() => {});
+  const held = await w.evaluate(async () => { const has = async () => (await navigator.locks.query()).held.some(l => l.name.startsWith('jek-doc:')); for (let i = 0; i < 80 && await has(); i++) await new Promise(r => setTimeout(r, 250)); return has(); }); await w.close();
+  if (held) throw new Error('crash: the bench it had open is still held'); };
 /* a change as a person makes it: the part picked and moved with the arrow keys, told to the autosave */
 const nudge = async (q, x) => q.evaluate(x => { const J = window.JEKray; J.checkpoint(); J.set('C', { x }); const n = document.getElementById('projName'); n.dispatchEvent(new Event('input', { bubbles: true })); }, x);
 const earlier = q => q.evaluate(() => JSON.parse(localStorage.getItem('jek-raytracer-snapshots') || '[]').map(s => ({ why: s.why, name: s.name, x: (JSON.parse(s.json).elements.find(e => e.id === 'C') || {}).x })));

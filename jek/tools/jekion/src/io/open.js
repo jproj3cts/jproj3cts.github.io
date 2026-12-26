@@ -40,7 +40,7 @@ export const savedHere = () => here;
 export const savedLink = () => restoredLink;
 export function restoreSaved() {
   if (TEST_MODE || EMBED) return null;
-  try { const d = JSON.parse(keeper.begin() || 'null'); if (d && d.format === ION_FORMAT) { here = true; restoredLink = linkKept(d, JSON.parse(localStorage.getItem('jek-ion-cloud-link') || 'null')); return d; } } catch (err) { /* nothing kept */ }
+  try { const d = JSON.parse(keeper.begin((location.hash.match(/^#cloud=([A-Za-z0-9_-]+)(?::\w+)?$/) || [])[1]) || 'null'); if (d && d.format === ION_FORMAT) { here = true; restoredLink = linkKept(d, JSON.parse(localStorage.getItem('jek-ion-cloud-link') || 'null')); return d; } } catch (err) { /* nothing kept */ }
   return null;
 }
 /* another bench is about to come in place of this one: a copy kept, and what its cloud copy needs as it leaves */

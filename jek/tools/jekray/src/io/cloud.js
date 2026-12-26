@@ -1,4 +1,4 @@
-import { DESIGNER, PAGE_MODE, STORE_KEY, cloud, cloudOpening, appStoreKey, setCloud, setCloudOpening } from '../core/constants.js';
+import { DESIGNER, PAGE_MODE, cloud, cloudOpening, appStoreKey, setCloud, setCloudOpening } from '../core/constants.js';
 import { modePage } from './designs.js';
 import { hooks } from '../core/hooks.js';
 import { V, extraSel, project, setFuture, setHistory } from '../state/project.js';
@@ -59,7 +59,7 @@ export const saver = cloudSaver({
   openMine: (text, name) => openProjectData(JSON.parse(text), '\u201c' + name + '\u201d as it was here'),
   based: (link, text) => baseKeep(link, text),
   standing: link => cloudStanding(link), lookAgain, signIn: () => hooks.openAccountMenu(),
-  shown: () => savedShown(), changing: () => !!hooks.sweepJob() || !!studyJob || !!(lensOptState() || {}).running || rfOptimising(),
+  keeper: () => keeper, shown: () => savedShown(), changing: () => !!hooks.sweepJob() || !!studyJob || !!(lensOptState() || {}).running || rfOptimising(),
   thing: 'bench', api, link: () => cloud, setLink: link => setLink(link), on: () => cloudOn(), me: () => (account && account.user ? account.user.id : null),
   content: () => JSON.stringify(benchToSave()), name: () => project.name, setName: setBenchName, keep: () => cloudKeep(),
   say: () => {}, toast: (text, bad, action) => toast(text, bad, action),
@@ -311,6 +311,7 @@ export async function openCloudBench(id, version) {
   // that very bench is here, with changes not in the cloud yet: they go up (or the person is asked), and it stays
   const here = !version && heldLink(cloud);
   if (here && here.id === id && here.dirty) { benchOpened(); cloudPush({ checkpoint: true, quiet: true }); return; }
+  if (!version && await saver.openUnsent(id)) return;
   benchOpening('Opening the bench\u2026');
   try { await cloudOpen(id, version); } finally { benchOpened(); }
   if (again && cloud && cloud.id === id) undoFromHere();           // (the same bench as it is now: Undo does not go back behind it)
@@ -330,7 +331,7 @@ function baseHere(link) {
 }
 /* a copy of this bench (io/cloud-copy.js) */
 const copier = cloudCopier({
-  api, saver, link: () => cloud, relink: link => cloudLink(link), places: () => newPlaces(), placeName: w => placeName(w), toast,
+  keeper: () => keeper, api, saver, link: () => cloud, relink: link => cloudLink(link), places: () => newPlaces(), placeName: w => placeName(w), toast,
   name: () => project.name, content: () => cloudContent(),
   setName: name => { setCloudOpening(true); try { setBenchName(name); scheduleSave(); } finally { setCloudOpening(false); } },
   copied: link => cloudThumb(link, true),
@@ -482,7 +483,7 @@ export function cloudMenuShown() {
 
 /* the page's wiring for this module: done once, from boot.js, after every module is loaded */
 export function wireCloud() {
-  wireSavedLine({ saver, name: () => project && project.name, room: () => keeper.room(), toCloud: savesToCloud });
+  wireSavedLine({ title: { ray: 'JEKray', rf: 'JEKrf', optic: 'Optics designer', rfd: 'RF designer' }[PAGE_MODE], saver, name: () => project && project.name, room: () => keeper.room(), toCloud: savesToCloud });
   hooks.signedOutOf = () => saver.sayOut();
   hooks.proWhy = proWhy; hooks.proFix = proFix;
   setExpGate(() => (accountsOn() && !account ? 'Sign in, top right, to use experimental features: a free account is enough' : ''));    // any account: a free one or JEKrayPro
@@ -508,7 +509,7 @@ export function wireCloud() {
     // together. (An autosave from before it did: the link kept beside it, when it names the same bench; every tab wrote
     // both, so after a crash they could come from two tabs, and the bench restored would be saved over the other's.)
     try {
-      const raw = !TEST_MODE && !EMBED && localStorage.getItem(STORE_KEY), v = raw && JSON.parse(localStorage.getItem(CLOUD_KEY)), of = autosaveCloudOf(raw);
+      const raw = !TEST_MODE && !EMBED && keeper.begin((location.hash.match(/^#cloud=([A-Za-z0-9_-]+)(?::\w+)?$/) || [])[1]), v = raw && JSON.parse(localStorage.getItem(CLOUD_KEY)), of = autosaveCloudOf(raw);
       const link = raw && /^\{"cloudOf":[^{]*"keptBy"/.test(raw.slice(0, 400)) ? JSON.parse(raw).cloudLink : v && v.id && of === v.id ? v : null;
       if (link && link.id) { delete link.newer; setCloud(link); }
       else if (v && v.id) {

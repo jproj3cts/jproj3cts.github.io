@@ -207,6 +207,7 @@ export const savedAgo = t => {
                                  account looked at again, whether someone is signed in; signIn(): the ways in, opened
      shown()                     (or none) what state() gives may have changed: the bar's line is looked at again
      changing()                  (or none) the app itself is changing the bench (a sweep, a study, an optimiser): not saved meanwhile
+     keeper()                    (or none) what keeps the bench in this browser (io/earlier.js), for the copies not sent
      thing                       'bench', 'Part Studio', 'coating' */
 export function cloudSaver(app) {
   let timer = null, waiting = null, idle = [], busy = false, again = false, edits = 0, looked = 0, told = 0, own = false, heardTab = null, cut = {}, chan = null, since = 0, last = 0, size = 0, fault = null;
@@ -224,6 +225,8 @@ export function cloudSaver(app) {
   /* the API says no one is signed in */
   function out() { const link = app.link(), known = standing(link) === 'out'; app.signedOut(); if (link && !known) sayOut(); }
   const later = (ms, opts) => { clearTimeout(timer); timer = setTimeout(() => { timer = null; push(opts); }, ms); };
+  /* no longer in the cloud: what is here is this browser's own from now on */
+  function gone(link) { app.unlink(); if (app.keeper && !app.link()) app.keeper().unsentDrop(link.id); }
   const askLater = 'Not saved: changed in ' + other + '. Save to cloud asks which to keep';
   /* the link as it is once the bench here and the cloud's agree */
   function linked(link) { Object.assign(link, { base: benchMark(text()), sent: [], named: app.name() }); delete link.newer; return link; }
@@ -250,7 +253,7 @@ export function cloudSaver(app) {
     if (!link) return;
     edits++; last = Date.now();
     if (!link.dirty || !since) since = last;
-    link.dirty = true; shown();
+    link.dirty = true; shown(); hold();
     if (standing(link)) { say(haltWords[standing(link)]); return; }       // (kept here, and it goes on saying so)
     if (!app.on()) return;
     if (!timer) soon();          // (it looks again at when, as it comes due; after a failure, trying again has its own time)
@@ -266,8 +269,10 @@ export function cloudSaver(app) {
   /* the last changes to a bench another has taken the place of (its content as it left): a plain save, or a word */
   async function sendLeft(link, content, name) {
     if (!link || !link.dirty) return;
+    const K = app.keeper && app.keeper();
+    if (K) K.unsentLeft(link, content);
     const mark = benchMark(content);
-    if (mark === link.base && !link.keepFirst && !link.byHand && !link.label && !(link.sent || []).length && nameToSend(link, name) === undefined) { link.dirty = false; return; }        // (nothing in it that the cloud has not)
+    if (mark === link.base && !link.keepFirst && !link.byHand && !link.label && !(link.sent || []).length && nameToSend(link, name) === undefined) { link.dirty = false; if (K) K.unsentDrop(link.id); return; }        // (nothing in it that the cloud has not)
     try {
       if (!app.on() || link.newer || link.keepFirst) throw new Error('not now');
       sending(link, mark);
@@ -282,8 +287,62 @@ export function cloudSaver(app) {
         out = await putBench(link.id, head.version, body, true);
       }
       Object.assign(link, { version: out.version, safe: out.version, name: out.name || link.name, base: mark, sent: [], dirty: false }); delete link.byHand;
+      if (K && !(app.link() && app.link().id === link.id)) K.unsentDrop(link.id);
       tell({ id: link.id, version: out.version, name: out.name });
     } catch (err) { app.toast('The last changes to \u201c' + link.name + '\u201d did not reach the cloud. They are in ' + (app.keptIn || 'Earlier versions, in this browser') + '.', true); }
+  }
+  /* ---------- changes no page has any more ----------
+     A cloud bench worked on without a connection, its page closed since: its own copy (io/earlier.js) sent by the next page of
+     the app that can. Only over the version it was based on, or its own save: a newer one is the person's to decide on, when
+     that bench is opened (the copy opens then, and asks). A page with a bench open holds its lock, in every tab, and what an
+     open page has is that page's to send. A browser without locks sends none this way */
+  const lockName = id => 'jek-doc:' + id, locks = () => (typeof navigator !== 'undefined' && navigator.locks) || null;
+  const holding = { id: null, free: null };
+  function hold() {
+    const id = (app.link() || {}).id || null;
+    if (id === holding.id || !locks() || !app.keeper) return;
+    if (holding.free) holding.free();
+    holding.id = id; holding.free = null;
+    if (id) { const p = new Promise(r => { holding.free = r; }); locks().request(lockName(id), { mode: 'shared' }, () => p).catch(() => {}); }
+  }
+  /* whether another page has it open */
+  async function elsewhere(id) {
+    if (!locks()) return false;
+    const n = (await locks().query()).held.filter(l => l.name === lockName(id)).length;
+    return n > (holding.id === id ? 1 : 0);
+  }
+  async function sendOne(c, K) {
+    const d = JSON.parse(c.text), link = d.cloudLink, name = d.name;
+    for (const k of ['cloudOf', 'cloudLink', 'keptBy', 'keptAt', 'unsaved', 'swept']) delete d[k];
+    if (!link || link.id !== c.id || link.newer || link.keepFirst) return;
+    const content = JSON.stringify(d), mark = benchMark(content), head = await app.api('/v1/benches/' + c.id), theirsNow = benchMark(head.content), body = { content, name: nameToSend(link, name), ...(link.byHand ? { checkpoint: true } : {}) };
+    if (!(theirsNow === mark && body.name === undefined)) {
+      const own = (link.sent || []).includes(theirsNow);
+      if (head.version !== link.version && !own && theirsNow !== link.base && theirsNow !== mark) return;
+      const out = own || link.version === link.safe && head.version === link.version ? await putBench(c.id, head.version, body)
+        : (await saveOver({ api: app.api, id: c.id, put: (v, x) => putBench(c.id, v, x), body, only: head.version, label: labelOf })).out;
+      tell({ id: c.id, version: out.version, name: out.name });
+      app.toast('The changes to \u201c' + (out.name || name) + '\u201d that were waiting in this browser are in the cloud now');
+    }
+    K.unsentDrop(c.id, c.text);
+  }
+  async function sendKept() {
+    const K = app.keeper && app.keeper();
+    if (!K || !app.on() || !locks()) return;
+    for (const c of K.unsent()) {
+      if ((app.link() || {}).id === c.id) continue;
+      try { await locks().request(lockName(c.id), { ifAvailable: true }, l => (l ? sendOne(c, K) : null)); }
+      catch (err) { if (!err.status || err.status === 401) return; }          // (no connection: the next page, or when it is back; else it stays here, for when it is opened)
+    }
+  }
+  /* before a cloud bench is opened in this page: when its own copy, with changes not sent, is here and no other page has it,
+     the page begins again from that (true), and it is sent, or the person asked, as for any bench worked on offline */
+  async function openUnsent(id) {
+    const K = app.keeper && app.keeper();
+    if (!K || K.took() === id || !K.unsentOf(id) || await elsewhere(id)) return false;
+    app.keep();
+    location.replace(location.pathname + location.search + '#cloud=' + id); location.reload();
+    return true;
   }
   /* opts: checkpoint (kept in the history: Save to cloud), over (saved over a newer one, which is kept first), keepalive
      (the page may be closing), quiet */
@@ -346,7 +405,7 @@ export function cloudSaver(app) {
       }
       else if (err.status === 402) { say(PLAN_ENDED); app.refused(err, opts); }
       else if (err.status === 401) out();
-      else if (err.status === 404) app.unlink();
+      else if (err.status === 404) gone(link);
       else if (err.status && err.status < 500 && err.status !== 429) failed('Not saved to the cloud: ' + err.message);
       else { if (!err.status) fault = { offline: true }; failed(err.status ? 'Not saved to the cloud: ' + err.message + ' It is tried again in a minute' : 'Offline: will save to the cloud when back'); later(CLOUD_TRY_AGAIN, { quiet: true }); }
       if (!met) return false;
@@ -421,7 +480,7 @@ export function cloudSaver(app) {
   async function leaseStart() {
     clearTimeout(lease.timer); lease.timer = null;
     Object.assign(lease, { held: false, editing: null });
-    app.lease(); stand();
+    app.lease(); stand(); hold();
     if (app.link() && app.on()) await leaseRenew();
   }
   /* the line that says where the bench is kept, when it is not being saved to the cloud */
@@ -433,7 +492,7 @@ export function cloudSaver(app) {
     try { r = await app.api('/v1/benches/' + link.id + '/lease', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(take ? { take: true, tab: page } : { tab: page }) }); }
     catch (err) {
       if (app.link() !== link) return;
-      if (err.status === 404) { app.unlink(); return; }
+      if (err.status === 404) { gone(link); return; }
       if (err.status === 401) { out(); return; }
     } finally {
       if (app.link() === link) { clearTimeout(lease.timer); lease.timer = setTimeout(() => leaseRenew(), CLOUD_LEASE_EVERY); }
@@ -491,6 +550,10 @@ export function cloudSaver(app) {
     const away = async () => { const link = app.link(); await up(); if (app.picture && link && link.thumbOld && app.link() === link && app.on()) { await app.picture(link); tell({ id: link.id, picture: true }); } };
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') away(); });
     window.addEventListener('pagehide', () => { up(); leaseStop(app.link()); });
+    hold();
+    const waitOn = n => { if (app.on()) sendKept(); else if (n) setTimeout(() => waitOn(n - 1), 1000); };
+    setTimeout(() => waitOn(30), 1500);
+    window.addEventListener('online', () => setTimeout(sendKept, 1500));
     window.addEventListener('pageshow', e => { if (e.persisted) leaseStart(); });
   }
   /* a new link, or none */
@@ -504,7 +567,7 @@ export function cloudSaver(app) {
     sayOut: () => (standing(app.link()) === 'out' ? (sayOut(), true) : false),
     outAtSave: async () => (standing(app.link()) === 'out' && !(app.lookAgain && await app.lookAgain()) ? (sayOut(), true) : false),
     lease, push, edited, linked, unchanged: link => nothingNew(link), takeName, leaseStart, leaseRenew, leaseStop, takeOver, heard, wire,
-    relink,
+    relink, openUnsent, sendKept,
     sendLeft,
     /* another bench has taken this one's place (File > New, Open, an example): the last changes to the one that left
        (text, name: as it was) go up, and what is here now is no longer the cloud's */

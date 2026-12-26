@@ -251,10 +251,12 @@ await scene('8 two tabs and a crash: the other tab\u2019s bench is never saved o
   const keptOf = await earlier(r);
   const overB1 = S.versions.slice(3).some(v => /Other bench/.test(v));
   await r.close();
-  // nothing went up over the cloud bench after the crash, the bench restored is the other one, linked to nothing, and the
+  // nothing of the other bench went up over the cloud bench after the crash, the bench restored is the other one, linked to nothing, and the
   // cloud bench's edit, which the autosave could not hold as well, is in Earlier versions
   st.kept = keptOf.some(s => s.name === 'Bench edited' && s.x === 91);
-  return [!overB1 && S.puts.length === putsBefore && st.C2 && !st.link && st.kept, JSON.stringify({ overB1, head: head(), st, puts: S.puts.slice(putsBefore) })];
+  // (what did go up is that edit, from the cloud bench's own copy, once)
+  const up = S.versions.slice(3).map(v => { const d = JSON.parse(v); return (d.elements.find(e => e.id === 'C') || {}).x; });
+  return [!overB1 && S.puts.length === putsBefore + 1 && up.at(-1) === 91 && S.name === 'Bench edited' && st.C2 && !st.link && st.kept, JSON.stringify({ overB1, head: head(), up, name: S.name, st, puts: S.puts.slice(putsBefore) })];
 });
 // a bench of this browser's own (opened from a file, not linked), then the cloud bench asked for by the address
 async function another(p) {
@@ -741,6 +743,46 @@ await scene('48 merged from a version in no history', async ({ p, S, other, edit
   return [st.every(x => x.open && x.merge) && /Nothing clashes/.test(text), JSON.stringify({ st, text: text.slice(0, 200) })];
 });
 // the other apps that save to the cloud, by the same rules
+/* changes made offline to two cloud documents in two tabs, each kept as its own (io/earlier.js) */
+const unsentOf = p => p.evaluate(() => Object.keys(localStorage).filter(k => k.includes(':unsent:')).map(k => k.split(':').pop() + '=' + JSON.parse(localStorage.getItem(k)).elements.find(e => e.id === 'C')?.x).sort().join());
+const openMine = async q => { await q.setInputFiles('#fileJekray', { name: 'mine.jekray', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ format: 'jekray', version: 1, name: 'My own bench', elements: [{ type: 'screen', id: 'C3', name: 'C3', x: 50, y: -30, angle: 180 }] })) }); await q.waitForFunction(() => !!window.JEKray.byName('C3'), null, { timeout: 15000 }); };
+const offlineThenOther = async ({ p, ctx, S }, x) => {
+  S.offline = true; await nudge(p, x); await p.waitForTimeout(700);
+  const q = await ctx.newPage(); await q.goto(origin + '/jek/tools/jekray.html'); await ready(q);
+  await crash(ctx, p); await openMine(q); await q.waitForTimeout(700); return q;
+};
+await scene('51 changes made offline, another tab\u2019s bench in the autosave since: they go up as the app next opens', async c => {
+  const { ctx, S, head } = c, q = await offlineThenOther(c, 91), st = { kept: await unsentOf(q), store: await q.evaluate(() => JSON.parse(localStorage.getItem('jek-raytracer-session-v1')).name) };
+  await crash(ctx, q); S.offline = false;
+  const r = await ctx.newPage(); await r.goto(origin + '/jek/tools/jekray.html'); await ready(r); await r.waitForTimeout(5000);
+  Object.assign(st, { up: at(S, head()), head: head(), left: await unsentOf(r), here: await r.evaluate(() => !!window.JEKray.byName('C3')) });
+  return [st.kept === 'b1=91' && st.store === 'My own bench' && st.up === 91 && st.head === 3 && st.left === '' && st.here, JSON.stringify(st)];
+});
+await scene('52 the same, and saved elsewhere since: nothing is written over; opened, it asks', async c => {
+  const { ctx, S, head } = c, q = await offlineThenOther(c, 91);
+  await crash(ctx, q); S.offline = false; S.versions.push(JSON.stringify(Object.assign(JSON.parse(S.versions[2]), { elements: JSON.parse(S.versions[2]).elements.map(e => (e.id === 'C' ? { ...e, x: 55 } : e)) }))); const n = head();
+  const r = await ctx.newPage(); await r.goto(origin + '/jek/tools/jekray.html'); await ready(r); await r.waitForTimeout(4000);
+  const st = { head: head() === n, waits: await unsentOf(r) };
+  await r.evaluate(() => { location.hash = '#cloud=b1'; }); await r.waitForTimeout(1000); await ready(r); await r.waitForTimeout(3500);
+  Object.assign(st, { asks: await r.evaluate(() => document.getElementById('cloudConflict').open), here: await r.evaluate(() => window.JEKray.byName('C')?.x), cloud: at(S, head()) });
+  return [st.head && st.waits === 'b1=91' && st.asks && st.here === 91 && st.cloud === 55, JSON.stringify(st)];
+});
+await scene('53 what an open tab has not sent is that tab\u2019s: another tab of the app leaves it', async ({ p, ctx, S, head }) => {
+  S.offline = true; await nudge(p, 91); await p.waitForTimeout(700);
+  const q = await ctx.newPage(); await q.goto(origin + '/jek/tools/jekray.html'); await ready(q); await q.waitForTimeout(5000);         // (the first tab's own try has failed: the next is a minute on)
+  await openMine(q); await q.waitForTimeout(700); let n = 0; q.on('request', x => { if (x.method() === 'PUT' && /benches\/b1$/.test(x.url())) n++; });
+  S.offline = false; await q.reload(); await ready(q); await q.waitForTimeout(4000);
+  const st = { others: n, waits: await unsentOf(q) };
+  await p.evaluate(() => window.dispatchEvent(new Event('online'))); await p.waitForTimeout(2500);
+  Object.assign(st, { up: at(S, head()), left: await unsentOf(q), ask: await p.evaluate(() => document.getElementById('cloudConflict').open) });
+  return [st.others === 0 && st.waits === 'b1=91' && st.up === 91 && st.left === '' && !st.ask, JSON.stringify(st)];
+});
+await scene('54 the bar\u2019s line: not saved yet, then saved a few seconds after the change, and nothing in the bar moves', async ({ p, S, head }) => {
+  const see = () => p.evaluate(() => ({ line: document.getElementById('savedLine').textContent, menu: document.getElementById('status').textContent, dot: document.getElementById('saveDot').title, tab: document.title, at: ['projName', 'btnShare', 'btnAcct', 'btnUndo'].map(i => Math.round(document.getElementById(i).getBoundingClientRect().left)).join() }));
+  const st = [await see()]; await nudge(p, 91); await p.waitForTimeout(300); st.push(await see()); await p.waitForTimeout(6500); st.push(await see());
+  S.out = true; await nudge(p, 92); await p.waitForTimeout(6500); st.push(await see()); const tip = await p.evaluate(() => document.getElementById('btnSave').title);
+  return [/^Saved to the cloud/.test(st[0].line) && st[1].line === 'Not saved yet' && /^Not saved/.test(st[1].menu) && st[1].dot === st[1].menu && /^Saved to the cloud \d\d:\d\d$/.test(st[2].line) && st[2].menu === st[2].line && head() === 3 && st[3].line === 'Signed out: kept in this browser' && /^Signed out/.test(tip) && !/free account/.test(tip) && st[0].at === st[1].at && st[1].tab === 'Bench | JEKray', JSON.stringify({ st, tip })];
+});
 if (!process.argv.some(a => /^--(offline|tabs|only=)/.test(a))) failed += await cloudApps(b);
 await b.close(); srv.close();
 console.log(failed ? failed + ' failed' : 'all passed'); process.exit(failed ? 1 : 0);

@@ -51,7 +51,7 @@ export const saver = cloudSaver({
   keptIn: 'File \u203a Earlier versions in this browser', historyIn: 'File \u203a History in the cloud',
   openMine: text => openDocData(JSON.parse(text), null, { unsaved: true }),
   standing: link => cloudStanding(link), lookAgain, signIn: () => appHooks.openAccountMenu(),
-  shown: () => savedShown(),
+  keeper: () => keeper, shown: () => savedShown(),
   thing: 'Part Studio', api, link: () => cloud, on: () => cloudOn() && !TEST_MODE, me: () => (account && account.user ? account.user.id : null),
   setLink: link => { setCloud(link); cloudKeep(); cloudGates(); },
   content: cloudContent, name: () => app.file.name, setName, keep: cloudKeep, say: () => {}, toast,
@@ -147,7 +147,7 @@ export function newCloudBench(ws) {
 }
 /* a copy of this Part Studio (io/cloud-copy.js) */
 const copier = cloudCopier({
-  api, saver, link: () => cloud, relink: link => cloudLink(link), places: newPlaces, placeName, toast,
+  keeper: () => keeper, api, saver, link: () => cloud, relink: link => cloudLink(link), places: newPlaces, placeName, toast,
   name: () => app.file.name, setName: name => { setName(name); scheduleSave(); }, content: () => cloudContent(),
   copied: (link, kind) => { if (kind === 'fork') track('save', 'cad-fork'); cloudThumb(link, true); },
 });
@@ -218,6 +218,7 @@ export async function openCloudBench(id, version) {
   if (!version && cloud && cloud.id === id && cloud.dirty) { cloudPush({ checkpoint: true, quiet: true }); return; }
   // (nor from under a sketch or a panel that is open: it is shown once that is done with, io/cloud-save.js)
   if (!version && cloud && cloud.id === id && (app.sketch || app.editing)) { toast('“' + app.file.name + '” is open here, with “' + (app.sketch || app.editing).f.name + '” not finished'); return; }
+  if (!version && await saver.openUnsent(id)) return;
   const again = !version && !!cloud && cloud.id === id;
   try { await cloudOpen(id, version); if (again) undoFromHere(); }
   catch (err) { toast(err.status === 401 ? 'Sign in, top right, to open that bench' : err.status === 404 ? 'That Part Studio is not available to you' : err.message, true); }

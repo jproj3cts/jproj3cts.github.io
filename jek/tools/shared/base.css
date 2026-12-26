@@ -110,7 +110,8 @@
   .rt-btn.quiet:hover, .rt-btn.quiet[aria-expanded="true"] { background: var(--jek-well); border-color: var(--jek-line); }
   .rt-btn.quiet:disabled:hover { background: none; border-color: transparent; }
   /* Save: a cyan dot while there is something it has not saved */
-  .rt-btn .rt-savedot { display: inline-block; width: 7px; height: 7px; margin-right: 0.4rem; border-radius: 50%; background: var(--jek-cyan); vertical-align: 0.1em; }
+  .rt-btn .rt-savedot { position: absolute; top: 3px; right: 3px; width: 7px; height: 7px; border-radius: 50%; background: var(--jek-cyan); }      /* (in the button's corner: the bar does not move as it comes and goes) */
+  .rt-btn:has(> .rt-savedot) { position: relative; }
   .rt-btn .rt-savedot[hidden] { display: none; }
   .rt-btn.danger { color: var(--jek-red); }
   .rt-btn.primary.danger, .rt-btn.primary.danger:hover { color: #fff; background: var(--jek-red); border-color: var(--jek-red); }

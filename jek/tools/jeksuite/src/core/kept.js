@@ -23,17 +23,23 @@ function keptOf(app, text, old) {
   if (!id && ![d, ...(Array.isArray(d.benches) ? d.benches : []), ...(Array.isArray(d.tabs) ? d.tabs : [])].some(x => x && some(x))) return null;
   return { app, name: String(d.name || '').trim() || 'Untitled', at: +d.keptAt || Date.parse(d.saved) || 0, id, waiting: !!(link && link.dirty) };
 }
-/* get(key): the browser's store. The newest first: { app, name, at, id (the cloud bench it is a copy of, or null), waiting } */
+/* a cloud bench with changes not sent has a copy of its own, under its id (shared/io/earlier.js UNSENT_MARK) */
+const UNSENT = ':unsent:';
+/* get(key): the browser's store, keys: what is in it. The newest first: { app, name, at, id (the cloud bench it is a copy of, or null), waiting } */
 const readBefore = new Map();
-export function keptHere(get) {
+export function keptHere(get, keys = []) {
   const out = [];
   for (const [app, [key, linkKey]] of Object.entries(KEPT_KEYS)) {
-    const text = get(key); if (!text) continue;
+    const text = get(key) || '';
     const old = get(linkKey) || '', was = readBefore.get(key);
     // (read again only when it has changed: a bench can be megabytes)
-    const k = was && was.text === text && was.old === old ? was.k : keptOf(app, text, old);
+    const k = !text ? null : was && was.text === text && was.old === old ? was.k : keptOf(app, text, old);
     readBefore.set(key, { text, old, k });
-    if (k) out.push(k);
+    if (k) out.push(Object.assign({}, k));
+    for (const own of keys.filter(x => x.startsWith(key + UNSENT))) {
+      const w = keptOf(app, get(own), ''), same = w && w.id && out.find(o => o.app === app && o.id === w.id);
+      if (same) same.waiting = same.waiting || w.waiting; else if (w && w.waiting) out.push(w);
+    }
   }
   return out.sort((a, b) => b.at - a.at);
 }

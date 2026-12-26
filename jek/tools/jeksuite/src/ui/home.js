@@ -168,7 +168,7 @@ const homeSay = (fn, ok, not, undo) => async () => {
    The work each app keeps in this browser that is no cloud bench's copy: a short list, over the benches in My benches and
    in Recent, among what a search finds, and under the sign-in panel. Only read here (core/kept.js); Open opens the app,
    which brings it back. */
-const keptNow = () => { try { return keptHere(k => localStorage.getItem(k)); } catch (err) { return []; } };
+const keptNow = () => { try { return keptHere(k => localStorage.getItem(k), Object.keys(localStorage)); } catch (err) { return []; } };
 function keptList(list) {
   if (!list.length) return null;
   return h('section', { class: 'rt-hkept', id: 'homeKept', 'aria-labelledby': 'homeKeptTitle' },
@@ -1102,7 +1102,7 @@ export async function fillHome({ quiet } = {}) {
     const fork = b.forked_from ? h('small', { class: 'rt-hfork', title: 'Copied from “' + b.forked_from.name + '”, version ' + b.forked_from.version }, homeIcon('fork'), 'from “' + b.forked_from.name + '”') : null;
     const who = b.editing && account && b.editing.id !== account.user.id ? h('small', { class: 'rt-hwho', title: b.editing.name + ' has this bench open to edit' }, avatarNode(b.editing, 'small'), b.editing.name + ' is editing') : null;
     // changes made in this browser that the cloud has not had yet: they go up when the app next has it open
-    const waits = !bin && kept.some(k => k.id === b.id && k.waiting) ? h('small', { class: 'rt-hwaits', title: 'Changes made in this browser that are not in the cloud yet. They are sent when it is open in ' + inApp(b.tool) + ' and there is a connection.' }, homeIcon('cloud'), 'Changes waiting in this browser') : null;
+    const waits = !bin && kept.some(k => k.id === b.id && k.waiting) ? h('small', { class: 'rt-hwaits', title: 'Changes made in this browser that are not in the cloud yet. They are sent when ' + inApp(b.tool) + ' is next open and there is a connection.' }, homeIcon('cloud'), 'Changes waiting in this browser') : null;
     const card = h('div', { class: 'rt-hcard' + (tbl ? ' rt-hrow' : '') + (P.flash === b.id ? ' flash' : ''), 'data-bench': b.id, draggable: drag ? 'true' : null },
       tick, open,
       ...(tbl ? [h('div', { class: 'rt-hinfo' }, name, waits, fork, who),

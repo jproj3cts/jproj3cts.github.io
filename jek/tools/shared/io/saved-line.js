@@ -20,7 +20,7 @@ const SAVED_MARKS = {
 };
 const savedLine = { el: null, words: null, mark: null, app: null, key: '', full: '' };
 /* app: { saver, name(), room() (false while the browser would not take the last autosave), toCloud() (whether Save goes to
-   the cloud) } */
+   the cloud), title: the app's name, after the document's in the browser's tab (or none: the app writes its own) } */
 export function wireSavedLine(app) {
   savedLine.app = app;
   savedLine.el = document.getElementById('savedLine');
@@ -51,6 +51,7 @@ export function savedShown() {
   if (menu && menu.textContent !== w.tip) menu.textContent = w.tip;
   const tip = L.app.toCloud() || (L.app.saver.state().link) ? w.tip : 'Changed since it was opened or saved as a file. ' + w.tip;
   if (dot && dot.title !== tip) dot.title = tip;
+  if (L.app.title) { const t = (L.app.name() || 'Untitled') + ' | ' + L.app.title; if (document.title !== t) document.title = t; }
   if (L.full !== L.el.parentNode) savedFit();                                    // (a designer's head, made again)
 }
 const savedBar = () => savedLine.el.closest('.rt-bar, .rt-lhead');

@@ -201,7 +201,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
   // ?ex=<id>: the visit starts in that exercise (ui/challenge.js)
   const exArr = TEST_MODE || EMBED ? null : exerciseArrival(location.search);
   try {
-    const raw = TEST_MODE || EMBED ? null : keeper.begin();
+    const raw = TEST_MODE || EMBED ? null : keeper.begin((location.hash.match(/^#cloud=([A-Za-z0-9_-]+)(?::\w+)?$/) || [])[1]);
     if (raw) { const kept = JSON.parse(raw); loadProject(kept); restored = true; sweepsCarry([], kept.swept); if (kept.unsaved && !(cloud && !cloud.dirty)) markUnsaved(true); }
   } catch (err) { setProject(null); }
   const shared = !TEST_MODE && location.hash.match(/^#p=([zjq][A-Za-z0-9_-]+)/), short = !TEST_MODE && location.hash.match(/^#s=([A-Za-z2-7]{10})$/);

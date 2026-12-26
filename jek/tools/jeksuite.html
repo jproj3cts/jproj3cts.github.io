@@ -124,7 +124,8 @@
   .rt-btn.quiet:hover, .rt-btn.quiet[aria-expanded="true"] { background: var(--jek-well); border-color: var(--jek-line); }
   .rt-btn.quiet:disabled:hover { background: none; border-color: transparent; }
   /* Save: a cyan dot while there is something it has not saved */
-  .rt-btn .rt-savedot { display: inline-block; width: 7px; height: 7px; margin-right: 0.4rem; border-radius: 50%; background: var(--jek-cyan); vertical-align: 0.1em; }
+  .rt-btn .rt-savedot { position: absolute; top: 3px; right: 3px; width: 7px; height: 7px; border-radius: 50%; background: var(--jek-cyan); }      /* (in the button's corner: the bar does not move as it comes and goes) */
+  .rt-btn:has(> .rt-savedot) { position: relative; }
   .rt-btn .rt-savedot[hidden] { display: none; }
   .rt-btn.danger { color: var(--jek-red); }
   .rt-btn.primary.danger, .rt-btn.primary.danger:hover { color: #fff; background: var(--jek-red); border-color: var(--jek-red); }
@@ -3594,17 +3595,23 @@ function keptOf(app, text, old) {
   if (!id && ![d, ...(Array.isArray(d.benches) ? d.benches : []), ...(Array.isArray(d.tabs) ? d.tabs : [])].some(x => x && some(x))) return null;
   return { app, name: String(d.name || '').trim() || 'Untitled', at: +d.keptAt || Date.parse(d.saved) || 0, id, waiting: !!(link && link.dirty) };
 }
-/* get(key): the browser's store. The newest first: { app, name, at, id (the cloud bench it is a copy of, or null), waiting } */
+/* a cloud bench with changes not sent has a copy of its own, under its id (shared/io/earlier.js UNSENT_MARK) */
+const UNSENT = ':unsent:';
+/* get(key): the browser's store, keys: what is in it. The newest first: { app, name, at, id (the cloud bench it is a copy of, or null), waiting } */
 const readBefore = new Map();
-function keptHere(get) {
+function keptHere(get, keys = []) {
   const out = [];
   for (const [app, [key, linkKey]] of Object.entries(KEPT_KEYS)) {
-    const text = get(key); if (!text) continue;
+    const text = get(key) || '';
     const old = get(linkKey) || '', was = readBefore.get(key);
     // (read again only when it has changed: a bench can be megabytes)
-    const k = was && was.text === text && was.old === old ? was.k : keptOf(app, text, old);
+    const k = !text ? null : was && was.text === text && was.old === old ? was.k : keptOf(app, text, old);
     readBefore.set(key, { text, old, k });
-    if (k) out.push(k);
+    if (k) out.push(Object.assign({}, k));
+    for (const own of keys.filter(x => x.startsWith(key + UNSENT))) {
+      const w = keptOf(app, get(own), ''), same = w && w.id && out.find(o => o.app === app && o.id === w.id);
+      if (same) same.waiting = same.waiting || w.waiting; else if (w && w.waiting) out.push(w);
+    }
   }
   return out.sort((a, b) => b.at - a.at);
 }
@@ -3766,7 +3773,7 @@ const homeSay = (fn, ok, not, undo) => async () => {
    The work each app keeps in this browser that is no cloud bench's copy: a short list, over the benches in My benches and
    in Recent, among what a search finds, and under the sign-in panel. Only read here (core/kept.js); Open opens the app,
    which brings it back. */
-const keptNow = () => { try { return keptHere(k => localStorage.getItem(k)); } catch (err) { return []; } };
+const keptNow = () => { try { return keptHere(k => localStorage.getItem(k), Object.keys(localStorage)); } catch (err) { return []; } };
 function keptList(list) {
   if (!list.length) return null;
   return h('section', { class: 'rt-hkept', id: 'homeKept', 'aria-labelledby': 'homeKeptTitle' },
@@ -4700,7 +4707,7 @@ async function fillHome({ quiet } = {}) {
     const fork = b.forked_from ? h('small', { class: 'rt-hfork', title: 'Copied from “' + b.forked_from.name + '”, version ' + b.forked_from.version }, homeIcon('fork'), 'from “' + b.forked_from.name + '”') : null;
     const who = b.editing && account && b.editing.id !== account.user.id ? h('small', { class: 'rt-hwho', title: b.editing.name + ' has this bench open to edit' }, avatarNode(b.editing, 'small'), b.editing.name + ' is editing') : null;
     // changes made in this browser that the cloud has not had yet: they go up when the app next has it open
-    const waits = !bin && kept.some(k => k.id === b.id && k.waiting) ? h('small', { class: 'rt-hwaits', title: 'Changes made in this browser that are not in the cloud yet. They are sent when it is open in ' + inApp(b.tool) + ' and there is a connection.' }, homeIcon('cloud'), 'Changes waiting in this browser') : null;
+    const waits = !bin && kept.some(k => k.id === b.id && k.waiting) ? h('small', { class: 'rt-hwaits', title: 'Changes made in this browser that are not in the cloud yet. They are sent when ' + inApp(b.tool) + ' is next open and there is a connection.' }, homeIcon('cloud'), 'Changes waiting in this browser') : null;
     const card = h('div', { class: 'rt-hcard' + (tbl ? ' rt-hrow' : '') + (P.flash === b.id ? ' flash' : ''), 'data-bench': b.id, draggable: drag ? 'true' : null },
       tick, open,
       ...(tbl ? [h('div', { class: 'rt-hinfo' }, name, waits, fork, who),

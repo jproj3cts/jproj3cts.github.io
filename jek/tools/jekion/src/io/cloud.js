@@ -46,7 +46,7 @@ export const saver = cloudSaver({
   keptIn: 'File \u203a Earlier versions', historyIn: 'File \u203a History of this bench',
   openMine: (text, name) => openProjectData(JSON.parse(text), name),
   standing: link => cloudStanding(link), lookAgain, signIn: () => appHooks.openAccountMenu(),
-  shown: () => savedShown(),
+  keeper: () => keeper, shown: () => savedShown(),
   thing: 'bench', api, link: () => cloud, on: () => cloudOn() && !TEST_MODE, me: () => (account && account.user ? account.user.id : null),
   setLink: link => { setCloud(link); cloudKeep(); cloudGates(); },
   content: cloudContent, name: () => project.name, setName, keep: cloudKeep, say: () => {}, toast,
@@ -138,7 +138,7 @@ export function newCloudBench(ws) {
 }
 /* a copy of this bench (io/cloud-copy.js) */
 const copier = cloudCopier({
-  api, saver, link: () => cloud, relink: link => cloudLink(link), places: newPlaces, placeName, toast,
+  keeper: () => keeper, api, saver, link: () => cloud, relink: link => cloudLink(link), places: newPlaces, placeName, toast,
   name: () => project.name, setName: name => { setName(name); scheduleSave(); }, content: () => cloudContent(),
   copied: (link, kind) => { if (kind === 'fork') track('save', 'ion-fork'); cloudThumb(link, true); },
 });
@@ -206,6 +206,7 @@ export async function openCloudBench(id, version) {
   if (!accountsOn()) return;
   // that very one is here, with changes not in the cloud yet: they go up (or the person is asked), and it stays
   if (!version && cloud && cloud.id === id && cloud.dirty) { cloudPush({ checkpoint: true, quiet: true }); return; }
+  if (!version && await saver.openUnsent(id)) return;
   const again = !version && !!cloud && cloud.id === id;
   try { await cloudOpen(id, version); if (again) undoFromHere(); }
   catch (err) { toast(err.status === 401 ? 'Sign in, top right, to open that bench' : err.status === 404 ? 'That bench is not available to you' : err.message, true); }
@@ -247,7 +248,7 @@ export function cloudGates() {
   document.getElementById('btnCloudHist').disabled = !cloud;
 }
 export function wireCloud() {
-  wireSavedLine({ saver, name: () => project && project.name, room: () => keeper.room(), toCloud: savesToCloud });
+  wireSavedLine({ title: 'JEKion', saver, name: () => project && project.name, room: () => keeper.room(), toCloud: savesToCloud });
   appHooks.signedOutOf = () => saver.sayOut();
   appHooks.ionAccountChanged = () => { cloudGates(); saver.leaseStart(); if (cloud && cloud.dirty) cloudPush({ quiet: true }); };
   if (!accountsOn()) { cloudGates(); return; }

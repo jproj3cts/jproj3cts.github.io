@@ -37,7 +37,7 @@ let restoredLink = null;
 export const savedLink = () => restoredLink;
 export function filmRestore() {
   if (TEST_MODE || EMBED) return null;
-  try { const d = JSON.parse(keeper.begin() || 'null'); if (d && d.format === FILM_FORMAT) { restoredLink = linkKept(d, JSON.parse(localStorage.getItem('jek-film-cloud-link') || 'null')); return normFilm(d); } } catch (err) { /* nothing kept */ }
+  try { const d = JSON.parse(keeper.begin((location.hash.match(/^#cloud=([A-Za-z0-9_-]+)(?::\w+)?$/) || [])[1]) || 'null'); if (d && d.format === FILM_FORMAT) { restoredLink = linkKept(d, JSON.parse(localStorage.getItem('jek-film-cloud-link') || 'null')); return normFilm(d); } } catch (err) { /* nothing kept */ }
   return null;
 }
 /* another coating put in place of this one (Undo brings it back): a copy of this one kept, and, unless it is the same

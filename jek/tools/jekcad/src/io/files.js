@@ -46,7 +46,7 @@ export const begunFrom = () => begun;
 export const savedLink = () => restoredLink;
 export function restoreSaved() {
   if (TEST_MODE || EMBED) return null;
-  try { const text = keeper.begin(), d = JSON.parse(text || 'null'); begun = keptHead(text); if (d && d.format === CAD_FORMAT) { restoredLink = linkKept(d, JSON.parse(localStorage.getItem('jek-cad-cloud-link') || 'null')); return d; } } catch (err) { /* nothing kept */ }
+  try { const text = keeper.begin((location.hash.match(/^#cloud=([A-Za-z0-9_-]+)(?::\w+)?$/) || [])[1]), d = JSON.parse(text || 'null'); begun = keptHead(text); if (d && d.format === CAD_FORMAT) { restoredLink = linkKept(d, JSON.parse(localStorage.getItem('jek-cad-cloud-link') || 'null')); return d; } } catch (err) { /* nothing kept */ }
   return null;
 }
 export function earlierVersions() {

@@ -6821,20 +6821,35 @@ function cloudSaver(app) {
     }
     K.unsentDrop(c.id, c.text);
   }
+  /* tried again, a little later each time, while one could not go: the tab that held it is still closing (or is open, and
+     sends it itself), or there was no answer. One that waits for the person (left) is not asked about again as it is */
+  const left = new Map(); let keptTimer = null, keptWait = 0;
   async function sendKept() {
     const K = app.keeper && app.keeper();
+    clearTimeout(keptTimer); keptTimer = null;
     if (!K || !app.on() || !locks()) return;
+    let again = false;
     for (const c of K.unsent()) {
-      if ((app.link() || {}).id === c.id) continue;
-      try { await locks().request(lockName(c.id), { ifAvailable: true }, l => (l ? sendOne(c, K) : null)); }
-      catch (err) { if (!err.status || err.status === 401) return; }          // (no connection: the next page, or when it is back; else it stays here, for when it is opened)
+      if ((app.link() || {}).id === c.id || left.get(c.id) === c.text) continue;
+      try {
+        const went = await locks().request(lockName(c.id), { ifAvailable: true }, async l => { if (!l) return false; await sendOne(c, K); return true; });
+        if (!went) again = true; else if (K.unsentOf(c.id) === c.text) left.set(c.id, c.text);
+      } catch (err) {
+        if (err.status === 401) return;                                       // (signed out: the next page)
+        if (!err.status || err.status >= 500 || err.status === 429) again = true; else left.set(c.id, c.text);      // (else it stays here, for when it is opened)
+      }
     }
+    keptWait = again ? Math.min(60000, keptWait ? keptWait * 2 : 3000) : 0;
+    if (again) keptTimer = setTimeout(sendKept, keptWait);
   }
   /* before a cloud bench is opened in this page: when its own copy, with changes not sent, is here and no other page has it,
      the page begins again from that (true), and it is sent, or the person asked, as for any bench worked on offline */
   async function openUnsent(id) {
     const K = app.keeper && app.keeper();
-    if (!K || K.took() === id || !K.unsentOf(id) || await elsewhere(id)) return false;
+    if (!K || K.took() === id || !K.unsentOf(id)) return false;
+    // (a tab just closed can hold it a moment longer: a few seconds before it is taken to be open there)
+    for (let i = 0; await elsewhere(id); i++) { if (i === 12) return false; await new Promise(r => setTimeout(r, 250)); }
+    if (!K.unsentOf(id)) return false;
     app.keep();
     location.replace(location.pathname + location.search + '#cloud=' + id); location.reload();
     return true;

@@ -143,7 +143,9 @@ async function scene(name, run) {
 const at = (S, v) => JSON.parse(S.versions[v]).elements.find(e => e.id === 'C')?.x;
 const ready = async q => { await q.waitForFunction(() => window.JEKray && window.JEKray.load, null, { timeout: 60000 }); await q.waitForTimeout(1500); await q.locator('button', { hasText: 'Got it' }).first().click({ timeout: 1500 }).catch(() => {}); };
 /* the browser gone without a word: no closing save, no pagehide */
-const crash = async (ctx, q) => { const c = await ctx.newCDPSession(q); c.send('Page.crash').catch(() => {}); await new Promise(r => setTimeout(r, 800)); };
+const crash = async (ctx, q) => { const c = await ctx.newCDPSession(q); c.send('Page.crash').catch(() => {}); await new Promise(r => setTimeout(r, 800));
+  // (gone when the browser has let go of the bench it had open, which takes a slow machine seconds)
+  const w = await ctx.newPage(); await w.goto(origin + '/robots.txt').catch(() => {}); await w.evaluate(async () => { for (let i = 0; i < 80 && navigator.locks && (await navigator.locks.query()).held.some(l => l.name.startsWith('jek-doc:')); i++) await new Promise(r => setTimeout(r, 250)); }).catch(() => {}); await w.close(); };
 /* a change as a person makes it: the part picked and moved with the arrow keys, told to the autosave */
 const nudge = async (q, x) => q.evaluate(x => { const J = window.JEKray; J.checkpoint(); J.set('C', { x }); const n = document.getElementById('projName'); n.dispatchEvent(new Event('input', { bubbles: true })); }, x);
 const earlier = q => q.evaluate(() => JSON.parse(localStorage.getItem('jek-raytracer-snapshots') || '[]').map(s => ({ why: s.why, name: s.name, x: (JSON.parse(s.json).elements.find(e => e.id === 'C') || {}).x })));
@@ -766,6 +768,21 @@ await scene('52 the same, and saved elsewhere since: nothing is written over; op
   await r.evaluate(() => { location.hash = '#cloud=b1'; }); await r.waitForTimeout(1000); await ready(r); await r.waitForTimeout(3500);
   Object.assign(st, { asks: await r.evaluate(() => document.getElementById('cloudConflict').open), here: await r.evaluate(() => window.JEKray.byName('C')?.x), cloud: at(S, head()) });
   return [st.head && st.waits === 'b1=91' && st.asks && st.here === 91 && st.cloud === 55, JSON.stringify(st)];
+});
+/* a page that has b1 open (its lock) for so long, then lets go */
+const holdB1 = async (ctx, ms) => { const w = await ctx.newPage(); await w.goto(origin + '/robots.txt'); await w.evaluate(ms => new Promise(r => { navigator.locks.request('jek-doc:b1', { mode: 'shared' }, () => { r(); return new Promise(q => setTimeout(q, ms)); }); }), ms); return w; };
+await scene('51b a closed tab lets go of the bench late: its changes go up all the same, with no page opened again', async c => {
+  const { ctx, S, head } = c, q = await offlineThenOther(c, 91); await crash(ctx, q); S.offline = false;
+  await holdB1(ctx, 9000); const r = await ctx.newPage(); await r.goto(origin + '/jek/tools/jekray.html'); await ready(r); await r.waitForTimeout(3000);
+  const st = { early: head() }; for (let i = 0; i < 80 && head() === 2; i++) await r.waitForTimeout(250);
+  Object.assign(st, { up: at(S, head()), head: head() }); await r.waitForTimeout(600); st.left = await unsentOf(r);
+  return [st.early === 2 && st.up === 91 && st.head === 3 && st.left === '', JSON.stringify(st)];
+});
+await scene('52b the same, the bench itself opened: with the changes kept here, not the cloud\u2019s copy', async c => {
+  const { ctx, S } = c, q = await offlineThenOther(c, 91); await crash(ctx, q); S.offline = false;
+  const w = await holdB1(ctx, 60000), r = await ctx.newPage(); await r.goto(origin + '/jek/tools/jekray.html'); await ready(r); await r.waitForTimeout(500);
+  await r.evaluate(() => { location.hash = '#cloud=b1'; }); await r.waitForTimeout(1300); await w.close(); await r.waitForTimeout(5000); await ready(r);
+  const x = await r.evaluate(() => window.JEKray.byName('C')?.x); return [x === 91, JSON.stringify({ x })];
 });
 await scene('53 what an open tab has not sent is that tab\u2019s: another tab of the app leaves it', async ({ p, ctx, S, head }) => {
   S.offline = true; await nudge(p, 91); await p.waitForTimeout(700);

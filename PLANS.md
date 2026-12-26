@@ -20,8 +20,7 @@ How to keep it:
   `pre-qa-jeksuite`: never push to it, merge into it or delete it. All visits made (76): findings in
   `SUITE-BUGS.md`, summary and the owner's twelve decisions in `REPORT.md`, beside it. The owner said yes to all twelve
   (26 Dec 2026; phones: pictures first). Built and on the branch: the faults confirmed, and decisions 1 to 6 and 8 to 11 (what is
-  repaired: the end of `SUITE-BUGS.md`). Waiting: 12, phones, drafted on a local branch, for the owner's yes to the pictures; 7, a tab for each file, stopped as not safe yet
-  (below). Then about ten repeat visits, main merged in, the full suites, and a report. Whether migration 0025 is live is not known, and
+  repaired: the end of `SUITE-BUGS.md`). 12, phones: the owner said yes to the pictures. 7, a tab for each file: after all the rest (below). Then about ten repeat visits, main merged in, the full suites, and a report. Whether migration 0025 is live is not known, and
   the owner is away from the computer they deploy from: every fix must work with the API before and after it (part F is visited on
   both), and the owner deploys the API just before the push to main (owner, 26 Dec 2026).
 - **The reel bug ledger, in batches** (owner, 23 Dec 2026). The first batch is on main (fc13a9d3). Second, branch
@@ -63,6 +62,8 @@ merge into it or delete it. Next: real users on the same tasks, then perhaps a s
 - Left as they are: US-91, 171, 172, 223, 248.
 
 ### A tab for each cloud file (owner asked, 26 Dec 2026; not built)
+The owner's decision, 26 Dec 2026: to be built after the rest of JEKsuite's campaign, as a piece of its own with its own testing. Until then a file that takes another's place in the
+one tab says so, with the way back.
 Done first: each cloud document's unsent changes are kept under its own id. The tabs themselves wait on two things that put work at
 risk or send people to the wrong tab. A page opened for one file starts from the browser's one autosave, which may be a file still open
 and unsaved in another tab, and sends that file's changes as it leaves it. The hand-overs (`#take`, `#place-optic`, `#place-rfd`, `#design`, and a

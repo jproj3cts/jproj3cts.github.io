@@ -947,22 +947,84 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
 /* (narrower still, Get Pro leaves the bar: the plans are in the account menu) */
 @media (max-width: 1340px) { .rt-toolbar #btnGetPro { display: none; } }
 
-/* the cloud folders' file picker (io/my-files.js): where, then the folder's folders and files as a list */
-.rt-dialog.rt-filepick { width: min(40rem, calc(100vw - 2rem)); }
-.rt-fpwhere { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; margin: 0 0 0.6rem; }
-.rt-fpwhere select { margin-right: 0.4rem; padding: 0.3rem 0.5rem; font: inherit; font-size: 0.875rem; color: var(--jek-ink); background: var(--rt-surface); border: 1px solid var(--jek-line-2); border-radius: 2px; cursor: pointer; }
-.rt-fpwhere select:focus { outline: none; border-color: var(--jek-cyan); box-shadow: var(--jek-focus); }
-/* the way here as a path in the page's own ink, the folder shown bold */
-.rt-fpwhere .rt-link { color: var(--jek-ink-soft); text-decoration: none; }
-.rt-fpwhere .rt-link:hover, .rt-fpwhere .rt-link:focus-visible { color: var(--jek-ink); text-decoration: underline; }
-.rt-fplist { display: flex; flex-direction: column; max-height: 50vh; min-height: 8rem; overflow: auto; border: 1px solid var(--rt-line, rgba(127,127,127,0.35)); border-radius: 3px; }
-.rt-fprow { display: flex; align-items: baseline; gap: 0.5rem; width: 100%; padding: 0.5rem 0.75rem; border: 0; border-bottom: 1px solid var(--rt-line, rgba(127,127,127,0.2)); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.rt-fprow:hover, .rt-fprow:focus-visible { background: var(--rt-surface); outline: none; }
-.rt-fprow small { margin-left: auto; opacity: 0.7; white-space: nowrap; }
-.rt-fpico { flex: none; width: 1.05rem; height: 1.05rem; align-self: center; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linejoin: round; opacity: 0.8; }
-.rt-fplist > p { margin: 0.75rem; }
-.rt-filepick .rt-actions { align-items: center; }
-.rt-fpkeep { margin-right: auto; display: inline-flex; gap: 0.4rem; align-items: center; }
+/* what is selected in a list of files, here and on JEKsuite: its ground, and its edge */
+:root { --rt-pick: #d9eef5; --rt-pick-line: #007d99; }
+:root[data-rt-theme="dark"] { --rt-pick: #143843; --rt-pick-line: #3aa9c4; }
+/* the folder window (ui/folder-window.js), for saving to and opening from the cloud: the look of JEKsuite's Files */
+dialog.rt-dialog.rt-foldwin { width: min(56rem, calc(100vw - 2rem)); height: min(36rem, calc(100dvh - 3rem)); max-width: none; max-height: none; box-sizing: border-box; padding: 0; text-align: left; overflow: hidden; }
+dialog.rt-foldwin[open] { display: flex; flex-direction: column; }
+.rt-foldwin.busy { cursor: progress; }
+.rt-fwic { flex: none; width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linejoin: round; stroke-linecap: round; }
+.rt-fwtop { display: flex; align-items: center; justify-content: space-between; padding: 0.7rem 0.8rem 0.4rem 1rem; }
+dialog.rt-foldwin .rt-fwtop h2 { margin: 0; }
+dialog.rt-foldwin .rt-fwwords { margin: 0; padding: 0 1rem 0.6rem; }
+.rt-fwbar { display: flex; align-items: center; gap: 0.5rem; padding: 0.3rem 0.8rem 0.7rem; border-bottom: 1px solid var(--jek-line); }
+.rt-btn.rt-fwnav { flex: none; display: grid; place-items: center; width: 2.1rem; height: 2.1rem; padding: 0; background: none; border-color: transparent; }
+.rt-btn.rt-fwnav:hover:not(:disabled), .rt-btn.rt-fwnav:focus-visible { border-color: var(--jek-line); background: var(--jek-well); }
+.rt-btn.rt-fwmake { flex: none; display: inline-flex; align-items: center; gap: 0.45rem; height: 2.1rem; }
+.rt-fwpath { flex: 1 1 0; min-width: 0; height: 2.1rem; box-sizing: border-box; display: flex; align-items: center; gap: 0.15rem; padding: 0 0.6rem; overflow: auto hidden; scrollbar-width: none; white-space: nowrap; background: var(--jek-well); border: 1px solid var(--jek-line); border-radius: 2px; color: var(--jek-ink-soft); }
+.rt-fwstep { flex: none; min-height: 1.6rem; padding: 0 0.35rem; font: inherit; font-size: 0.9rem; color: var(--jek-ink); background: none; border: 0; border-radius: 2px; cursor: pointer; }
+.rt-fwstep:hover { background: var(--rt-pick); }
+.rt-fwstep:focus-visible, .rt-fwsort:focus-visible, .rt-fwlist:focus-visible { outline: 2px solid var(--rt-pick-line); outline-offset: -2px; }
+.rt-foldwin input:not([type="checkbox"]) { min-width: 0; height: 2.1rem; box-sizing: border-box; padding: 0 0.6rem; font: inherit; font-size: 0.9rem; color: var(--jek-ink); background: var(--rt-surface); border: 1px solid var(--jek-line-2); border-radius: 2px; }
+.rt-foldwin input:not([type="checkbox"]):focus { outline: none; border-color: var(--jek-cyan); box-shadow: var(--jek-focus); }
+.rt-foldwin .rt-fwsearch { flex: 0 1 11rem; }
+.rt-fwmid { flex: 1; min-height: 0; display: flex; }
+.rt-fwtree { flex: none; width: 15rem; box-sizing: border-box; padding: 0.5rem; overflow: auto; border-right: 1px solid var(--jek-line); }
+.rt-fwnode { display: flex; align-items: center; gap: 0.45rem; min-height: 1.9rem; padding: 0 0.4rem 0 calc(0.2rem + var(--deep) * 1rem); font-size: 0.9rem; border-radius: 2px; cursor: default; user-select: none; -webkit-user-select: none; }
+.rt-fwnode:hover { background: var(--jek-well); }
+.rt-fwnode[aria-selected="true"] { background: var(--rt-pick); box-shadow: inset 3px 0 0 var(--rt-pick-line); }
+.rt-fwnode:focus-visible, .rt-fwrow[role="option"]:focus-visible { outline: 2px solid var(--rt-pick-line); outline-offset: -2px; }
+.rt-fwnode.off { color: var(--jek-ink-soft); }
+.rt-fwnode.off .rt-fwic { opacity: 0.55; }
+.rt-fwnm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rt-fwnm small { display: block; overflow: hidden; text-overflow: ellipsis; font-weight: 400; font-size: 0.76rem; color: var(--jek-ink-soft); }
+.rt-fwtwist { flex: none; width: 1rem; align-self: stretch; display: grid; place-items: center; font-size: 0.75rem; color: var(--jek-ink-soft); }
+.rt-fwmain { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.rt-fwlist { flex: 1; min-height: 0; overflow: auto; }
+.rt-fwrow { display: grid; grid-template-columns: 1.5rem minmax(6rem, 1fr) 7.4rem 7.4rem 4.6rem; align-items: center; column-gap: 0.6rem; min-height: 2.25rem; box-sizing: border-box; padding: 0 0.8rem; border-bottom: 1px solid var(--jek-line); font-size: 0.84rem; color: var(--jek-ink-soft); cursor: default; user-select: none; -webkit-user-select: none; }
+.rt-fwrow.rt-fwhead { min-height: 2rem; background: var(--jek-well); scrollbar-gutter: stable; }
+.rt-fwsort { justify-self: start; min-height: 1.7rem; margin-left: -0.3rem; padding: 0 0.3rem; font: inherit; font-size: 0.8rem; font-weight: 600; color: inherit; background: none; border: 0; border-radius: 2px; cursor: pointer; }
+.rt-fwsort.size { justify-self: end; margin: 0 -0.3rem 0 0; }
+.rt-fwrow > .rt-fwnm { font-size: 0.92rem; font-weight: 600; color: var(--jek-ink); }
+.rt-fwrow > .size { text-align: right; white-space: nowrap; }
+.rt-fwrow[role="option"]:hover { background: var(--jek-well); }
+.rt-fwrow[aria-selected="true"], .rt-fwrow[aria-selected="true"]:hover { background: var(--rt-pick); box-shadow: inset 0 0 0 1px var(--rt-pick-line); color: var(--jek-ink); }
+.rt-foldwin.saving .rt-fwrow.file > * { opacity: 0.62; }
+.rt-fwrow.naming input { grid-column: 2 / -1; height: 1.8rem; }
+dialog.rt-foldwin .rt-fwnone { margin: 1rem; }
+/* (the kinds' colours, as JEKsuite's --app-ink) */
+.rt-fwrow.jekray > .rt-fwic { color: #c27a12; } .rt-fwrow.jekoptic > .rt-fwic { color: #a8740f; } .rt-fwrow.jekfilm > .rt-fwic { color: #6a4cb4; } .rt-fwrow.jekbox > .rt-fwic { color: #6b470a; }
+.rt-fwrow.jekrf > .rt-fwic { color: #c4541f; } .rt-fwrow.jekrfd > .rt-fwic { color: #b04a18; } .rt-fwrow.jekion > .rt-fwic { color: #3d93aa; } .rt-fwrow.jekcad > .rt-fwic { color: var(--jek-red); }
+:root[data-rt-theme="dark"] .rt-fwrow.jekray > .rt-fwic { color: var(--jek-amber); } :root[data-rt-theme="dark"] .rt-fwrow.jekoptic > .rt-fwic { color: #f6cf6e; } :root[data-rt-theme="dark"] .rt-fwrow.jekfilm > .rt-fwic { color: #a78bea; } :root[data-rt-theme="dark"] .rt-fwrow.jekbox > .rt-fwic { color: #c9963a; }
+:root[data-rt-theme="dark"] .rt-fwrow.jekrf > .rt-fwic { color: var(--jek-orange); } :root[data-rt-theme="dark"] .rt-fwrow.jekrfd > .rt-fwic { color: #f7a37a; } :root[data-rt-theme="dark"] .rt-fwrow.jekion > .rt-fwic { color: var(--jek-sky); } :root[data-rt-theme="dark"] .rt-fwrow.jekcad > .rt-fwic { color: #ef5d75; }
+dialog.rt-foldwin .rt-fwsaid { margin: 0; padding: 0.5rem 1rem; border-top: 1px solid var(--jek-line); display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.5rem; color: var(--jek-ink); }
+dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
+.rt-fwfoot { display: flex; align-items: center; justify-content: flex-end; gap: 0.6rem; padding: 0.7rem 1rem; border-top: 1px solid var(--jek-line); }
+.rt-fwfoot #fwName { flex: 1; }
+.rt-fpfoot { margin-right: auto; display: inline-flex; flex-wrap: wrap; gap: 0.4rem 0.7rem; align-items: center; font-size: 0.875rem; }
+.rt-fpkeep { display: inline-flex; gap: 0.4rem; align-items: center; }
+/* a phone: the window is the page, the places a row of their own, a row its name with the rest under it */
+@media (max-width: 700px) {
+  dialog.rt-dialog.rt-foldwin { width: 100vw; height: 100dvh; margin: 0; border: 0; border-radius: 0; }
+  .rt-fwbar { flex-wrap: wrap; padding: 0.3rem 0.6rem 0.6rem; }
+  .rt-btn.rt-fwnav, .rt-btn.rt-fwmake, .rt-fwpath, .rt-foldwin input:not([type="checkbox"]) { min-width: 2.75rem; height: 2.75rem; }
+  .rt-fwpath { flex: 1 1 60%; order: 1; } .rt-foldwin .rt-fwsearch { flex: 1 1 8rem; }
+  .rt-fwbar .rt-fwmake { margin-left: auto; }
+  .rt-fwstep { min-height: 2.5rem; }
+  .rt-foldwin input:not([type="checkbox"]) { font-size: 1rem; }
+  .rt-fwmid { flex-direction: column; }
+  .rt-fwtree { width: auto; display: flex; gap: 0.3rem; padding: 0.4rem 0.6rem; overflow: auto hidden; border-right: 0; border-bottom: 1px solid var(--jek-line); }
+  .rt-fwtree:not(:has(.root + .rt-fwnode, .root ~ .root)) { display: none; }
+  .rt-fwnode { flex: none; min-height: 2.75rem; padding: 0 0.8rem 0 0.6rem; }
+  .rt-fwnode:not(.root), .rt-fwtwist, .rt-fwhead { display: none; }
+  .rt-fwmain { min-height: 0; }
+  .rt-fwrow { grid-template-columns: 1.6rem auto auto 1fr; min-height: 3.4rem; padding: 0.35rem 0.9rem; align-content: center; }
+  .rt-fwrow > .rt-fwic { grid-row: 1 / 3; } .rt-fwrow > .rt-fwnm { grid-column: 2 / -1; } .rt-fwrow > .size { text-align: left; }
+  .rt-fwrow.naming input { height: 2.75rem; }
+  .rt-fwfoot { flex-wrap: wrap; padding: 0.7rem 0.8rem calc(0.7rem + env(safe-area-inset-bottom)); }
+  .rt-fwfoot #fwName { flex: 1 1 70%; } .rt-fwfoot > .rt-btn { flex: 1; min-height: 2.75rem; } .rt-fpfoot { flex: 1 1 100%; }
+}
 
 /* Earlier versions, in every app (io/earlier.js), a notice’s own button, and the Save key’s account chip */
 .rt-snaps { max-height: 50vh; overflow-y: auto; margin-bottom: 0.8rem; border: 1px solid var(--jek-line); border-radius: 2px; }

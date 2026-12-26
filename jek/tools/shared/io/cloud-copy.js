@@ -21,7 +21,7 @@ export function cloudCopier(app) {
     const places = app.places(), own = places.find(w => w.id === link.ws && (w.active || w.kind === 'personal'));
     return { w: own || places.find(w => w.id === savePlace(places)), beside: !!own, folder: null, folderName: '' };
   }
-  async function folderOf(link, p) {
+  async function homeOf(link, p) {
     if (!p.beside) return p;
     try {
       const at = (await app.api('/v1/benches/' + link.id)).folder_id;
@@ -53,7 +53,7 @@ export function cloudCopier(app) {
   async function make() {
     const link = app.link(), p = link && placeOf(link);
     if (!p || !p.w) return false;
-    const folder = folderOf(link, p), name = await ask(link, p, folder);
+    const folder = homeOf(link, p), name = await ask(link, p, folder);
     if (!name || app.link() !== link) return false;
     try {
       await folder;
@@ -78,7 +78,7 @@ export function cloudCopier(app) {
     const p = placeOf(link);
     if (!p.w) return false;
     try {
-      await folderOf(link, p);
+      await homeOf(link, p);
       const name = app.name() + ' (my copy)';
       const b = await app.api('/v1/workspaces/' + p.w.id + '/benches', send({ name, folder_id: p.folder || undefined, content: app.content(name) }));
       if (app.link() !== link) return false;

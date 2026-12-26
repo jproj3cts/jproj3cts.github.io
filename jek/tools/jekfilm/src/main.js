@@ -25,6 +25,8 @@ import './../../shared/ui/dom.js';
 import './../../shared/ui/switcher.js';
 import './../../shared/ui/stay-note.js';
 import './../../shared/io/cloud-save.js';
+import './../../shared/core/folders.js';
+import './../../shared/ui/folder-window.js';
 import './../../shared/io/cloud-copy.js';
 import './../../shared/io/earlier.js';
 import './../../shared/ui/pro.js';

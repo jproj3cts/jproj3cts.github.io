@@ -25,6 +25,8 @@
   "../../shared/ui/switcher.js",
   "../../shared/ui/stay-note.js",
   "../../shared/io/cloud-save.js",
+  "../../shared/core/folders.js",
+  "../../shared/ui/folder-window.js",
   "../../shared/io/cloud-copy.js",
   "../../shared/io/earlier.js",
   "ui/app.js",

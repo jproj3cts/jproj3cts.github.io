@@ -528,8 +528,6 @@ html, body { margin: 0; background: var(--jek-well); }
 /* ---------- the frame, in a window wider than a phone's ----------
    The bar (Back, Forward, Up, the path, the search), the row of commands, the places at the left, the list, the details of what
    is selected at the right, and a strip at the foot. */
-:root { --rt-pick: #d9eef5; --rt-pick-line: #007d99; }
-:root[data-rt-theme="dark"] { --rt-pick: #143843; --rt-pick-line: #3aa9c4; }
 .rt-hhead .rt-hnav { display: flex; gap: 0.15rem; flex: none; }
 .space-home .rt-hhead .rt-hnav .rt-btn { width: var(--ctl); padding: 0; }
 .rt-hhead .rt-hnav .ic { width: 17px; height: 17px; }

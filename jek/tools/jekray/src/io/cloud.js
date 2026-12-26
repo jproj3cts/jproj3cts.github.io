@@ -26,16 +26,15 @@ import {
 } from '../../../shared/io/account.js';
 import { gateSignIn } from './nudges.js';
 import { autosaveCloudOf, autosaveNow, keepSnapshot, keeper, scheduleSave } from './autosave.js';
-import { askOpen, barSave, cloudSaver, openedOld, savePlace, saveShown, versionName } from '../../../shared/io/cloud-save.js';
+import { askOpen, barSave, cloudSaver, openedOld, saveShown, versionName } from '../../../shared/io/cloud-save.js';
 import { savedShown, wireSavedLine } from '../../../shared/io/saved-line.js';
 import { benchDiffers } from '../ui/news.js';
 import { cloudCopier } from '../../../shared/io/cloud-copy.js';
+import { folderWindow, openFromFiles } from '../../../shared/ui/folder-window.js';
 import { loadTasters } from './tasters.js';
-import { newProject } from '../ui/tours.js';
-import { newLensDesign } from '../ui/assembly.js';
 import { studyJob } from '../ui/optimise.js';
 import { lensOptState } from '../ui/lens-workspace.js';
-import { newRfDesign, rfOptimising } from '../ui/rf-workspace.js';
+import { rfOptimising } from '../ui/rf-workspace.js';
 import { noteRecent } from './recent.js';
 import { EMBED, TEST_MODE } from '../../../shared/core/runtime.js';
 
@@ -144,72 +143,27 @@ export const personalWs = () => account && (account.workspaces.find(w => w.kind 
 async function cloudSave() {
   if (!cloudOn()) return;
   if (cloud) { if ((await cloudPush({ checkpoint: true })) === true) toast('Saved to the cloud, and kept in its history'); return; }   // ('said': saved, and what happened already said)
-  // not in the cloud yet: asked where it goes (My files or a team) and its name
-  newCloudBench(cloudPlace.ws || savePlace(newPlaces()), cloudPlace.folder, true);
+  await newCloudBench();                               // (not in the cloud yet: asked its name and where it goes)
 }
 /* the bar's Save and Ctrl+S: to the cloud with JEKrayPro, else a file (io/cloud-save.js barSave) */
 export const savesToCloud = () => cloudOn() && !proWhy();
 export const saveBench = () => barSave({ out: saver.outAtSave, settled: accountsOn() && !accountKnown ? accountLoaded : null, toCloud: savesToCloud, cloud: cloudSave, file: saveFile });
-/* A bench put in the cloud, in My files or in a team the person can edit in (and in the folder shown,
-   when made from My files' page there), then linked and saving there: what is on the bench (Save to
-   cloud), or a new, empty one (New bench on My files' page; the bench being worked on is kept in
-   Earlier versions first, and nothing is cleared unless the new one is made). A new bench can open
-   straight into a workspace (then: 'lens', 'rf' or 'coat'), from My files' Open a workspace. */
 export const newPlaces = () => (account ? account.workspaces : []).filter(w => w.kind === 'personal' || (w.kind !== 'institution' && w.active && ['owner', 'admin', 'editor'].includes(w.role || 'owner')));
-export function newCloudBench(ws, folder, saveThis, then) {
-  if (!cloudOn()) return;
-  const places = newPlaces();
-  if (!places.length) return;
-  let dlg = document.getElementById('cloudNewDialog');
-  if (dlg) dlg.remove();
-  const name = h('input', { type: 'text', id: 'cloudNewName', value: saveThis ? project.name || 'Untitled bench' : 'Untitled bench', spellcheck: 'false', maxlength: '120' });
-  const where = h('select', { id: 'cloudNewWhere' }, ...places.map(w => h('option', { value: w.id }, placeName(w))));
-  where.value = places.some(w => w.id === ws) ? ws : places[0].id;
-  const note = h('p', { class: 'rt-subsmall' });
-  const sayWhere = () => {
-    const w = places.find(x => x.id === where.value), inFolder = where.value === ws && folder;
-    note.textContent = (w.kind === 'personal' ? 'Yours alone, in My files' : 'Shared with everyone in ' + w.name + ', who can open and edit it as their role allows') + (inFolder ? ', in the folder you are looking at.' : '.') +
-      (!saveThis && project.elements.length ? ' What is on the bench now is kept in File \u203a Versions kept in this browser.' : '');
-  };
-  where.addEventListener('change', sayWhere); sayWhere();
-  const go = h('button', { class: 'rt-btn primary', type: 'button', id: 'cloudNewMake' }, saveThis ? 'Save' : 'Make it');
-  dlg = h('dialog', { class: 'rt-dialog', id: 'cloudNewDialog', 'aria-labelledby': 'cloudNewTitle' },
-    h('h2', { id: 'cloudNewTitle' }, saveThis ? 'Save to the cloud' : then === 'lens' ? 'New optical design' : then === 'rf' ? 'New RF design' : then === 'coat' ? 'New bench, with a coating to design' : 'New cloud bench'),
-    h('div', { class: 'rt-rows' },
-      h('div', { class: 'rt-f wide' }, h('label', { for: 'cloudNewName' }, 'Name'), name),
-      h('div', { class: 'rt-f wide' }, h('label', { for: 'cloudNewWhere' }, 'In'), where)),
-    note,
-    h('div', { class: 'rt-actions' }, h('button', { class: 'rt-btn', type: 'button', onclick: () => dlg.close() }, 'Cancel'), go));
-  document.body.append(dlg);
-  go.addEventListener('click', async () => {
-    const wsId = where.value, nm = name.value.trim() || 'Untitled bench', fid = wsId === ws ? folder || null : null;
-    go.disabled = true;
-    try {
-      if (saveThis) { setBenchName(nm); scheduleSave(); }
-      const content = saveThis ? cloudContent() : JSON.stringify({ format: 'jekray', version: 1, name: nm, elements: [], fibres: [] });
-      const b = await api('/v1/workspaces/' + wsId + '/benches', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: nm, folder_id: fid, content }) });
-      dlg.close();
-      const w = places.find(x => x.id === wsId);
-      if (saveThis) {
-        cloudLink({ id: b.id, ws: b.workspace_id, version: b.version, name: b.name, dirty: false });
-        cloudThumb(cloud, true);
-        toast('Saved to the cloud: “' + b.name + '” is in ' + (w.kind === 'personal' ? 'My files' : w.name) + ', and saves there as you work');
-        return;
-      }
-      if (project.elements.length) keepSnapshot('Before a new cloud bench');
-      setCloudOpening(true);
-      try { newProject(); setBenchName(b.name); } finally { setCloudOpening(false); }
-      cloudLink({ id: b.id, ws: b.workspace_id, version: b.version, name: b.name, dirty: false });
-      toast('“' + b.name + '” is made ' + (w.kind === 'personal' ? 'in My files' : 'in ' + w.name) + ', and open on the bench: it saves there as you work');
-      // straight into a workspace: a starting design on the new bench, or the coating workspace on its own
-      if (then === 'lens') newLensDesign(); else if (then === 'rf') newRfDesign(); else if (then === 'coat') hooks.designInFilm(null);
-    } catch (err) {
-      go.disabled = false;
-      toast(err.status === 402 ? (places.find(x => x.id === wsId).kind === 'personal' ? 'Benches in the cloud need JEKrayPro.' : 'That team has no active plan.') : 'Could not make the bench: ' + err.message, true);
-    }
+/* what is on the bench put in the cloud, then linked and saving there: its name and folder asked in the folder window
+   (ui/folder-window.js) */
+const MODE_TOOL = { ray: 'jekray', optic: 'jekoptic', rf: 'jekrf', rfd: 'jekrfd' }, MODE_THINGS = { ray: 'JEKray benches', optic: 'optical designs', rf: 'JEKrf benches', rfd: 'RF designs' };
+export function newCloudBench() {
+  if (!cloudOn()) return null;
+  return folderWindow({
+    title: 'Save to the cloud', app: MODE_TOOL[PAGE_MODE], name: project.name || (DESIGNER ? 'Untitled design' : 'Untitled bench'),
+    take: async at => {
+      setBenchName(at.name); scheduleSave();
+      const b = await api('/v1/workspaces/' + at.ws + '/benches', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: at.name, folder_id: at.folder, content: cloudContent() }) });
+      cloudLink({ id: b.id, ws: b.workspace_id, folder: at.folder, version: b.version, name: b.name, dirty: false });
+      cloudThumb(cloud, true);
+      toast('Saved to the cloud: “' + b.name + '” is in ' + at.path + ', and saves there as you work');
+    },
   });
-  dlg.showModal();
-  name.select();
 }
 /* My files' picture of a bench: the view as it was last seen, without the handles, cut to
    8:5 and drawn small. Sent after a save at most every two minutes, and always after Save to
@@ -389,8 +343,6 @@ function conflictMerge(link, base, who) {
    link open it there. A bench opened from it comes back here as #cloud=<id>. */
 export const SPACE_URL = '/jek/tools/jeksuite.html';
 export function openSpace(hash) { const w = window.open(SPACE_URL + '#' + (hash || 'files'), 'jeksuite'); if (w) w.focus(); }
-// where Save to cloud puts a bench first: the person's own workspace
-export const cloudPlace = { ws: null, folder: null };
 const whenAgo = t => {
   const d = new Date(t), s = (Date.now() - t) / 1000;
   if (s < 60) return 'just now';
@@ -470,9 +422,9 @@ function cloudGates() {
   loadTasters(!!account && !!why);                     // signed in without a plan: this month's free uses
   // the badges (Pro, Free account) on what needs them, Share link among them, shown while it is needed
   needsShown();
-  for (const id of ['btnCloudList', 'btnCloudSave', 'btnCloudFork', 'btnCloudHist']) document.getElementById(id).hidden = !show;
+  for (const id of ['btnOpenFiles', 'btnCloudList', 'btnCloudSave', 'btnCloudFork', 'btnCloudHist']) document.getElementById(id).hidden = !show;
   if (!show) return;
-  gateItem(document.getElementById('btnCloudList'), account ? '' : why, 'account');
+  for (const id of ['btnOpenFiles', 'btnCloudList']) gateItem(document.getElementById(id), account ? '' : why, 'account');
   gateItem(document.getElementById('btnCloudSave'), why);
   gateItem(document.getElementById('btnCloudFork'), why || (cloud ? '' : 'This bench is not in the cloud yet: Save to cloud first'), why ? null : 'Not in the cloud');
   gateItem(document.getElementById('btnCloudHist'), !account ? why : cloud ? '' : 'This bench is not in the cloud yet: Save to cloud first', account ? 'Not in the cloud' : 'account');
@@ -520,6 +472,7 @@ export function wireCloud() {
     } catch (err) { /* none */ }
     document.getElementById('btnCloudSave').addEventListener('click', e => { if (!gated(e.currentTarget)) cloudSave(); });
     document.getElementById('btnCloudList').addEventListener('click', e => { if (!gated(e.currentTarget)) openSpace(); });
+    document.getElementById('btnOpenFiles').addEventListener('click', e => { if (!gated(e.currentTarget)) openFromFiles({ app: MODE_TOOL[PAGE_MODE], tools: [MODE_TOOL[PAGE_MODE]], link: cloud, words: 'Your ' + MODE_THINGS[PAGE_MODE] + ' in the cloud, and your teams\u2019.', empty: 'No ' + MODE_THINGS[PAGE_MODE] + ' in this folder.' }); });
     // its history, on JEKsuite, with the last changes made here in it
     document.getElementById('btnCloudHist').addEventListener('click', e => { if (gated(e.currentTarget) || !cloud) return; if (cloud.dirty) cloudPush({ quiet: true }); openSpace('history=' + cloud.id); });
     // JEKsuite's mark at the bar's far left, always there (JEKsuite signs people in itself): its own tab, the same one

@@ -473,8 +473,8 @@ const saveLooks = p => p.evaluate(() => ({ dot: !document.getElementById('saveDo
 await scene('29 Save with JEKrayPro', async ({ p, S, head }) => {
   const got = files(p); await another(p); await typed(p, 'C3', 55);
   const st = { before: await saveLooks(p) };
-  await p.click('#btnSave'); await p.waitForTimeout(500); st.asked = await p.evaluate(() => !!(document.getElementById('cloudNewDialog') || {}).open);
-  await p.click('#cloudNewMake'); await p.waitForTimeout(1500); st.after = await saveLooks(p); st.made = S.made.map(x => x.name);
+  await p.click('#btnSave'); await p.waitForTimeout(500); st.asked = await p.evaluate(() => !!(document.getElementById('folderWindow') || {}).open);
+  await p.click('#fwGo'); await p.waitForTimeout(1500); st.after = await saveLooks(p); st.made = S.made.map(x => x.name);
   await p.evaluate(() => { location.hash = '#cloud=b1'; }); await p.waitForFunction(() => !!window.JEKray.byName('C'), null, { timeout: 15000 }); await p.waitForTimeout(1000);
   await typed(p, 'C', 66); await p.keyboard.press('Control+s'); await p.waitForTimeout(1500);
   st.cloud = at(S, head()); st.kept = S.kept.has(head()); st.toast = await p.textContent('#toast'); st.none = got.length;

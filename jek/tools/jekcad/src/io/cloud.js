@@ -2,7 +2,6 @@ import { EMBED, TEST_MODE } from '../../../shared/core/runtime.js';
 import { appHooks } from '../../../shared/core/app-hooks.js';
 import { designPro, designWhy, needsShown } from '../../../shared/ui/pro.js';
 import { track } from '../../../shared/io/usage.js';
-import { h } from '../../../shared/ui/dom.js';
 import { wireSwitcher } from '../../../shared/ui/switcher.js';
 import { app, closeMenus, emit, fileText, nameShown, toast, toastOffStaying } from '../ui/app.js';
 import { copyHere } from './unfinished.js';
@@ -11,9 +10,10 @@ import { keepWorkNow, keeper, nameOffer, openDocData, saveFile, savedLink, sched
 import { API_BASE, account, accountKnown, accountLoaded, accountsOn, cloudStanding, lookAgain, viewsOnly, api, fillAccount, setAccount } from '../../../shared/io/account.js';
 import { cadSignIn } from './cad-account.js';
 import { placeNow } from '../../../shared/core/bench-place.js';
-import { askOpen, barSave, cloudSaver, openedOld, savePlace, saveShown, versionName } from '../../../shared/io/cloud-save.js';
+import { askOpen, barSave, cloudSaver, openedOld, saveShown, versionName } from '../../../shared/io/cloud-save.js';
 import { savedShown, wireSavedLine } from '../../../shared/io/saved-line.js';
 import { cloudCopier } from '../../../shared/io/cloud-copy.js';
+import { folderWindow, openFromFiles } from '../../../shared/ui/folder-window.js';
 
 export let cloud = null, cloudOpening = false;       // the cloud document this one is linked to, and while one is being opened
 const setCloud = v => { cloud = v; }, setCloudOpening = v => { cloudOpening = v; };
@@ -101,50 +101,24 @@ async function cloudSave() {
   if (!cloudOn()) { cadSignIn('cloud', 'save this Part Studio to the cloud'); return; }
   if (!designPro('save to the cloud')) return;
   if (cloud) { if ((await cloudPush({ checkpoint: true })) === true) toast('Saved to the cloud, and kept in its history'); return; }
-  newCloudBench(savePlace(newPlaces()));
+  await newCloudBench();
 }
 /* the bar's Save and Ctrl+S: to the cloud with JEKrayPro, else a file (io/cloud-save.js barSave) */
 export const savesToCloud = () => cloudOn() && !designWhy('save to the cloud');
 export const saveBench = () => barSave({ out: saver.outAtSave, settled: accountsOn() && !accountKnown ? accountLoaded : null, toCloud: savesToCloud, cloud: cloudSave, file: saveFile });
-/* the bench put in the cloud, in My files or in a team: asked where it goes and its name */
-export function newCloudBench(ws) {
-  if (!cloudOn()) return;
-  const places = newPlaces();
-  if (!places.length) return;
-  let dlg = document.getElementById('cloudNewDialog');
-  if (dlg) dlg.remove();
-  const name = h('input', { type: 'text', id: 'cloudNewName', value: nameOffer(), spellcheck: 'false', maxlength: '120' });
-  const where = h('select', { id: 'cloudNewWhere' }, ...places.map(w => h('option', { value: w.id }, placeName(w))));
-  where.value = places.some(w => w.id === ws) ? ws : places[0].id;
-  const note = h('p', { class: 'rt-subsmall' });
-  const sayWhere = () => { const w = places.find(x => x.id === where.value); note.textContent = (w.kind === 'personal' ? 'Yours alone, in My files on JEKsuite' : 'Shared with everyone in ' + w.name + ', who can open and edit it as their role allows') + '. It then saves there as you work, and JEKsuite lists it too, marked JEKcad.'; };
-  where.addEventListener('change', sayWhere); sayWhere();
-  const go = h('button', { class: 'rt-btn primary', type: 'button', id: 'cloudNewMake' }, 'Save');
-  dlg = h('dialog', { class: 'rt-dialog', id: 'cloudNewDialog', 'aria-labelledby': 'cloudNewTitle' },
-    h('h2', { id: 'cloudNewTitle' }, 'Save to the cloud'),
-    h('div', { class: 'rt-rows' }, h('div', { class: 'rt-f wide' }, h('label', { for: 'cloudNewName' }, 'Name'), name), h('div', { class: 'rt-f wide' }, h('label', { for: 'cloudNewWhere' }, 'In'), where)),
-    note,
-    h('div', { class: 'rt-actions' }, h('button', { class: 'rt-btn', type: 'button', onclick: () => dlg.close() }, 'Cancel'), go));
-  document.body.append(dlg);
-  go.addEventListener('click', async () => {
-    const wsId = where.value, nm = name.value.trim() || nameOffer();
-    go.disabled = true;
-    try {
-      setName(nm); scheduleSave();
-      const b = await api('/v1/workspaces/' + wsId + '/benches', Object.assign({ method: 'POST' }, jsonBody({ name: nm, content: cloudContent() })));
-      dlg.close();
-      const w = places.find(x => x.id === wsId);
-      cloudLink({ id: b.id, ws: b.workspace_id, version: b.version, name: b.name, dirty: false });
+/* the Part Studio put in the cloud: its name and folder asked in the folder window (ui/folder-window.js) */
+function newCloudBench() {
+  return folderWindow({
+    title: 'Save to the cloud', app: 'jekcad', name: nameOffer(),
+    take: async at => {
+      const nm = at.name; setName(nm); scheduleSave();
+      const b = await api('/v1/workspaces/' + at.ws + '/benches', Object.assign({ method: 'POST' }, jsonBody({ name: nm, folder_id: at.folder, content: cloudContent() })));
+      cloudLink({ id: b.id, ws: b.workspace_id, folder: at.folder, version: b.version, name: b.name, dirty: false });
       cloudThumb(cloud, true);
       track('save', 'cad-cloud');
-      toast('Saved to the cloud: “' + b.name + '” is in ' + placeName(w) + ', and saves there as you work');
-    } catch (err) {
-      go.disabled = false;
-      toast(err.status === 402 ? (places.find(x => x.id === wsId).kind === 'personal' ? 'Documents in the cloud need JEKrayPro.' : 'That team has no active plan.') : 'Could not save the Part Studio: ' + err.message, true);
-    }
+      toast('Saved to the cloud: “' + b.name + '” is in ' + at.path + ', and saves there as you work');
+    },
   });
-  dlg.showModal();
-  name.select();
 }
 /* a copy of this Part Studio (io/cloud-copy.js) */
 const copier = cloudCopier({
@@ -254,7 +228,7 @@ export function cloudGates() {
   savedShown();
   emit('saved');                     // (the dot, and what the button's tip says of it)
   const show = accountsOn();
-  for (const id of ['btnCloudList', 'btnCloudSave', 'btnCloudFork', 'btnCloudHist']) { const el = document.getElementById(id); if (el) el.hidden = !show; }
+  for (const id of ['btnOpenFiles', 'btnCloudList', 'btnCloudSave', 'btnCloudFork', 'btnCloudHist']) { const el = document.getElementById(id); if (el) el.hidden = !show; }
   if (!show) return;
   needsShown();
   const fork = document.getElementById('btnCloudFork');
@@ -272,6 +246,7 @@ export function wireCloud() {
   cloudRestore();
   cloudGates();
   document.getElementById('btnCloudList').addEventListener('click', openCloudList);
+  document.getElementById('btnOpenFiles').addEventListener('click', () => { closeMenus(); openFromFiles({ app: 'jekcad', tools: ['jekcad'], link: cloud, words: 'Your JEKcad documents in the cloud, and your teams\u2019.', empty: 'No JEKcad documents in this folder.' }); });
   wireSwitcher('jekcad', { signedIn: () => !!account });
   document.getElementById('btnCloudSave').addEventListener('click', cloudSave);
   document.getElementById('btnCloudFork').addEventListener('click', cloudFork);

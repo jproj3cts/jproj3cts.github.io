@@ -26,8 +26,9 @@ How to keep it:
      `test/node/physics-drives-bench.test.mjs` holds the bench's light against the electronics'.
   3. A fast drive on a wire makes sidebands. Today it makes none: a 20 MHz phase modulator before a 1 m delay reads 0 V
      from a generator and 3.5 V from its own drive.
-  4. (Proposed next, before 3: it is wrong at any speed. Scope to agree with the owner first.) Several drives at once, and tones with no common period. Today each is worked out alone and they are multiplied: one
-     generator on both arms of an interferometer, which should move nothing, reads 3.6 V where 0 V stands, at any speed.
+  4. Several drives at once, and one drive with two unrelated frequencies: branch `claude/modulation-together`, built (done
+     before 3, owner 26 Dec 2026). `drivesTogether`, `jointLight` in `engines/elec.js`;
+     `test/node/physics-drives-together.test.mjs`. Three unrelated frequencies that all interact are refused.
   5. The three views, on the bench, the scope, the analyser and the detectors.
   6. Servo loops on the same laws and clock, their solver their own.
 - **The reel bug ledger, in batches** (owner, 23 Dec 2026; paused 24 Dec for the modulation work). The first batch and RB-76

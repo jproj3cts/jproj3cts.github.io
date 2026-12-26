@@ -7,6 +7,7 @@
 export const NEWS_RECENT = 20;
 export const NEWS_ALL = [
   ['1.1', '12 October 2026', [
+    '<b>Several drives at once</b>: a photodiode now follows modulators that change each other’s light together, such as one in each arm of an interferometer. One generator on both arms moves nothing, and two generators give their sums and differences. Before, their effects were always multiplied, two lasers modulated onto one photodiode included. A drive carrying two unrelated frequencies is followed too.',
     '<b>Driven parts</b> stand on the bench where their signal puts them: lasers, AOMs, EOMs, fibre stretchers, chip phase shifters and mirrors on a piezo, as steering mirrors did. A drive of 5 Hz or slower, a chopper’s too, moves its part once you press <b>Play</b> in its panel or on the Sweeps dock, on the same clock as the sweeps. An AOM with 0 V on its RF input now sends nothing into its order.',
     'A <b>photodiode</b> behind a modulator no longer loses its signal where the light is weak enough to cross the bench’s power floor. The copies split from a modulated laser are modulated with it.',
     'A <b>steering mirror</b> on a slow drive keeps time with sweeps and the scope’s Roll view, and a sweep’s diffracted field can be rendered ahead with the mirror moving. With the field shown the mirror used to stop most of its fields from ever being drawn; now each is worked out once and shown again every cycle.',

@@ -61,6 +61,8 @@ await Promise.all(DEMOS.map(async f => {
   src[f] = b.id;
 }));
 for (const f of ['cube.stl', 'block.step', 'lens.zmx', 'gasket.dxf']) src[f] = (await call('POST', `/v1/workspaces/${maker.ws}/files?name=${f}`, readFileSync(join(HERE, 'files', f)), 'application/octet-stream')).id;
+/* the copies share one stored picture, which goes with the first new one a copy is given: kept here for the rest */
+const pics = new Map(); for (const b of (await call('GET', `/v1/workspaces/${maker.ws}/benches`)).benches) if (b.thumb) pics.set(b.thumb.split('k=')[1], Buffer.from(await (await fetch(`http://127.0.0.1:${API}${b.thumb}`, { headers: { Cookie: 'jek_session=' + maker.token } })).arrayBuffer()));
 const C = JSON.parse(String(w('d1', 'execute', 'jek', '--local', '--json', '--command', 'PRAGMA table_info(benches)')))[0].results.map(c => c.name), out = [];
 const folder = (ws, name, parent, at) => { const id = hex(16); out.push(`INSERT INTO folders (id,workspace_id,parent_id,name,created_at) VALUES ('${id}','${ws}',${parent ? q(parent) : 'NULL'},${q(name)},${at || t0 - 300 * DAY});`); return id; };
 /* one file: its days ago made and changed; its content's own name is changed with it, and it has a version or two behind it */
@@ -99,8 +101,6 @@ for (const { id, m } of teams) { dozen(id, m[0].id); put(m[1].ws, m[1].id, 'mach
 sql('files.sql', out);
 writeFileSync(join(dir, 'people.json'), JSON.stringify(people.slice(1)));
 
-/* the copies share one stored picture, which goes with the first new one a copy is given: kept here for the rest */
-const pics = new Map(); for (const b of (await call('GET', `/v1/workspaces/${maker.ws}/benches`)).benches) if (b.thumb) pics.set(b.thumb.split('k=')[1], Buffer.from(await (await fetch(`http://127.0.0.1:${API}${b.thumb}`, { headers: { Cookie: 'jek_session=' + maker.token } })).arrayBuffer()));
 const visits = new Map(), CORS = o => ({ 'Access-Control-Allow-Origin': o, 'Access-Control-Allow-Credentials': 'true', 'Content-Type': 'application/json' });
 const say = { dead: [500, 'server_error', 'Something went wrong on our side.'], out: [401, 'signed_out', 'Sign in'], plan: [402, 'no_plan', 'Saving to the cloud needs JEKrayPro.'] };
 createServer((req, rs) => {

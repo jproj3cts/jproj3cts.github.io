@@ -41,6 +41,7 @@
   "io/files.js",
   "io/share.js",
   "../../shared/io/account.js",
+  "../../shared/io/saved-line.js",
   "../../shared/io/share-links.js",
   "../../shared/io/my-files.js",
   "io/cad-account.js",

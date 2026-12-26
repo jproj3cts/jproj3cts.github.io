@@ -184,7 +184,7 @@ function rwDraw() {
   if (RFD) name.addEventListener('change', () => { project.name = asm.name; const n = document.getElementById('projName'); if (n) n.value = asm.name; });
   sec.append(h('header', { class: 'rt-lhead' + (RFD ? ' rt-ophead' : '') },
     ...(RFD ? [barPiece('btnSpace'), h('a', { class: 'rt-hmark rt-opmark', href: '/jek/docs/jekray/rf/designer/', target: '_blank', rel: 'noopener', title: 'About the RF designer: its pages in the docs' }, 'RF designer'), barPiece('btnFile'),
-      h('nav', { class: 'rt-lcrumb', 'aria-label': 'The design' }, name)]
+      h('nav', { class: 'rt-lcrumb', 'aria-label': 'The design' }, name, barPiece('savedLine'))]
       : [h('span', { class: 'rt-hmark' }, 'JEKray'),
         h('nav', { class: 'rt-lcrumb', 'aria-label': 'Where you are' }, h('span', { class: 'from' }, benchName(asm.bench)), h('span', { 'aria-hidden': 'true' }, '›'), name, h('span', { class: 'rt-lpill rt-rfpill' }, 'RF design'))]),
     h('span', { class: 'rt-lgap' }),
@@ -874,6 +874,7 @@ function rwAnaCard(asm, P, T) {
 
 /* ---------- Optimise ---------- */
 let RW_OPT = null;           // { asm, prob, st, running, note }
+export const rfOptimising = () => !!(RW_OPT && RW_OPT.running);
 /* the optimiser's settings on the assembly: the variables (keys from rfOptVars; to start, each lens's radii and front conic) and its bounds */
 function rwOptSpec(asm, P) {
   // the one object, kept: the V buttons hold it between renders

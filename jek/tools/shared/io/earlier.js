@@ -48,7 +48,7 @@ export function withEarlier(list, entry) {
    with the bench, for the page opened next to put them up again */
 export function benchKeeper(app) {
   const page = Math.random().toString(36).slice(2, 12);
-  let seen = null, kept = 0, touched = 0, wrote = false, last = '';
+  let seen = null, kept = 0, touched = 0, wrote = false, last = '', full = false;
   const get = k => { try { return localStorage.getItem(k); } catch (err) { return null; } };
   const read = () => { try { const v = JSON.parse(get(app.snaps)); return Array.isArray(v) ? v.filter(s => s && typeof s.json === 'string') : []; } catch (err) { return []; } };
   const text = () => { const link = app.link(); return JSON.stringify(Object.assign({ cloudOf: link ? link.id : null, keptBy: page, keptAt: Date.now() }, link ? { cloudLink: link } : {}, app.unsaved && app.unsaved() ? { unsaved: true } : {}, app.swept && app.swept().length ? { swept: app.swept() } : {}, app.bench())); };
@@ -79,6 +79,8 @@ export function benchKeeper(app) {
   }
   return {
     read, text,
+    /* whether the browser took the last of what was written here (io/saved-line.js says when not) */
+    room: () => !full,
     /* the bench as it stands now, as the list has them (null when there is nothing on it) */
     current() { const data = JSON.parse(JSON.stringify(app.bench())), n = app.parts(data); return n ? { t: Date.now(), name: data.name, n, now: true, kept: !!app.may() } : null; },
     /* the autosave this page begins from: its own from here on */
@@ -88,9 +90,10 @@ export function benchKeeper(app) {
     write(handed) {
       if (handed !== true && !app.may()) return;
       const now = text(), m = benchMark(now);
+      full = true;                                                  // (until it is in)
       if (!mind(get(app.store), m)) throw new Error('no room');
       for (;;) {
-        try { localStorage.setItem(app.store, now); wrote = true; last = m; return; }
+        try { localStorage.setItem(app.store, now); wrote = true; last = m; full = false; return; }
         catch (err) {
           // no room: this tab's own older copies give way to the work itself, another tab's do not
           const list = read(), i = list.map(s => !s.by).lastIndexOf(true);

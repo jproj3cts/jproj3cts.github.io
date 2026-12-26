@@ -4,7 +4,8 @@ import { accountGate, designPro, keepHere, workChanged } from '../../../shared/u
 import { goal, track } from '../../../shared/io/usage.js';
 import { FILM_FORMAT, FILM_STORE_KEY, filmCurves, filmText, newFilm, normFilm } from '../../../shared/core/film.js';
 import { film, setFilm } from '../ui/designer.js';
-import { setStatus, toast } from '../ui/bar.js';
+import { toast } from '../ui/bar.js';
+import { savedShown } from '../../../shared/io/saved-line.js';
 import { h } from '../../../shared/ui/dom.js';
 import { benchKeeper, earlierDialog, linkKept, wireKeeper } from '../../../shared/io/earlier.js';
 
@@ -27,9 +28,10 @@ export function filmKeepNow(handed) {
   if (TEST_MODE || EMBED) return;
   clearTimeout(filmSaveTimer); filmSaveTimer = null;
   // (ui/pro.js keepHere: kept signed in or not, unless its switch says otherwise; the coating handed to a sign-in always)
-  if (handed !== true && !keepHere()) { workChanged(); setStatus('not saved: a free account keeps your work'); return; }
+  if (handed !== true && !keepHere()) { workChanged(); savedShown(); return; }
   try { keeper.write(handed); }
-  catch (err) { setStatus('not kept: this browser has no room for it'); }
+  catch (err) { /* said in the bar */ }
+  savedShown();
 }
 let restoredLink = null;
 export const savedLink = () => restoredLink;

@@ -19,7 +19,6 @@ export function toast(msg, bad, action) {
   clearTimeout(barToastTimer);
   if (!action || !action.stays) barToastTimer = setTimeout(() => t.classList.remove('show', 'act'), action ? 12000 : bad ? 5000 : 2600);
 }
-export function setStatus(text) { const s = document.getElementById('filmStatus'); if (s) s.textContent = text || ''; }
 
 /* the menus' icons, by name (data-icon) */
 export const FILM_ICONS = {

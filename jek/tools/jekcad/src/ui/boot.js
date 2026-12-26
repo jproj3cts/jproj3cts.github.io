@@ -17,7 +17,7 @@ import { definedEnts } from '../core/sketch.js';
 import { regionsOf } from '../core/sketch-tools.js';
 import {
   app, cadIcons, cadTheme, changed, checkpoint, closeMenus, editGate, emit, fileText, nameShown, on, redo, regenDone, regenNow,
-  regenPending, setCadTheme, setFile, setStatus, stepNow, themeNow, toast, undo, wireBusy, wireMenus
+  regenPending, setCadTheme, setFile, stepNow, themeNow, toast, undo, wireBusy, wireMenus
 } from './app.js';
 import {
   V, cubeLabels, cubePart, editedEdges, fit, flyStart, flyStop, flyTurn, turnStep, initView, pickAt, project, setMode, setSection, viewFrom,
@@ -38,7 +38,6 @@ import {
 import { isCopy, reopenWork, restoreState, whenKept, wireUnfinished } from '../io/unfinished.js';
 import { wireCadAccount } from '../io/cad-account.js';
 import { cadOpenShare, cadOpenShort, cadReadShare, cadShare, cadShareHash, wireShare } from '../io/share.js';
-import { hereSays } from '../../../shared/io/cloud-save.js';
 import { cloud, cloudPush, openCloudBench, openCloudList, saveBench, wireCloud } from '../io/cloud.js';
 import { kernelAsk } from '../page/kernel.js';
 import { wireNews } from './news.js';
@@ -115,15 +114,14 @@ for (const ev of ['history', 'sketch', 'doc', 'tab', 'editing']) on(ev, () => { 
 for (const id of ['btnUndo', 'btnRedo']) for (const ev of ['pointerenter', 'focus']) document.getElementById(id).addEventListener(ev, () => editShown(true));
 click('btnEdit', () => editShown(true));
 wireBusy();
-/* the dot at Save (what it means is in the button's own tip too), and the mark of a copy opened from a link */
-function savedShown() {
-  const b = document.getElementById('btnSave'), d = document.getElementById('saveDot'), tip = b.dataset.needTitle || b.title;
-  d.hidden = !app.unsaved; b.title = tip + (app.unsaved ? '. The dot: ' + d.title[0].toLowerCase() + d.title.slice(1) : '');
-  if (!b.dataset.needTitle) b.dataset.needTitle = tip;
+/* the dot at Save (what it means is in its tip, and in the line beside the name: io/saved-line.js), and the mark of a copy opened from a link */
+function dotShown() {
+  const d = document.getElementById('saveDot');
+  d.hidden = !app.unsaved;
   document.getElementById('docCopy').hidden = !isCopy();
 }
-on('saved', savedShown);
-on('doc', () => { savedShown(); nameShown(); });
+on('saved', dotShown);
+on('doc', () => { dotShown(); nameShown(); });
 /* the section view: a plane and where along it */
 function sectionToggle() {
   const ctl = document.getElementById('sectionCtl'), on2 = ctl.hidden;
@@ -191,14 +189,13 @@ emit('sketch');
 bootModes(); themeMenu();
 cadIcons(document);
 renderPanel();
-savedShown();
+dotShown();
 initView().then(async () => {
   // (a sketch or a panel that was open as the page closed is opened again, unless another document has come meanwhile)
   const back = !!left && app.file === began && await reopenWork(left);
   if (!back) await regenNow();
   if (!V.fitted && !app.sketch) fit(true);
   usageDrawn();
-  if (app.file === began && cadParts(app.file) && !cloud && !TEST_MODE && !document.getElementById('status').textContent) setStatus(hereSays(app.file.name));
   if (app.file !== began || !(back || (saved && cadParts(saved) && !document.getElementById('toast').textContent))) return;
   toast('Your work from ' + whenKept((back && left.t) || begunFrom().keptAt) + ' is back' + (back ? ', with “' + left.f.name + '” open as you left it' : ''));
 });

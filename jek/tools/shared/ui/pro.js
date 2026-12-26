@@ -66,7 +66,7 @@ export function accountGate(what) {
    el.dataset.need is 'pro' or 'account', el.dataset.what the work; needsShown() redoes them all as the account changes */
 function needShow(el) {
   // (work marked Pro that a free account does, and a share link asked for signed out, carry the Free account badge)
-  const what = el.dataset.what, pro = el.dataset.need === 'pro' && !freeWork(what) && !(shareWork(what) && !appHooks.account().signedIn), why = el.dataset.need === 'pro' ? designWhy(what) : acctWhy(what);
+  const what = el.dataset.what, pro = el.dataset.need === 'pro' && !freeWork(what) && !(shareWork(what) && !appHooks.account().signedIn), why = el.dataset.out ? '' : el.dataset.need === 'pro' ? designWhy(what) : acctWhy(what);        // (out: Save, signed out with a cloud document here: io/cloud-save.js saveShown)
   el.classList.toggle('rt-proneed', pro && !!why); el.classList.toggle('rt-acctneed', !pro && !!why);
   // a free account's share links left, on the badge ("3 free"; none left: Pro again)
   const left = pro && why && !/^Sign in/.test(why) ? appHooks.tasterLeft(el.dataset.what) : null;

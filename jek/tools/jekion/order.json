@@ -51,6 +51,7 @@
   "ui/scripts.js",
   "ui/view3d.js",
   "../../shared/io/account.js",
+  "../../shared/io/saved-line.js",
   "../../shared/io/share-links.js",
   "io/ion-account.js",
   "io/data-export.js",

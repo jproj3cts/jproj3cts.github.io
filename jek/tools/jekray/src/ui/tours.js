@@ -1005,6 +1005,7 @@ export function wireTours() {
     // (worked out again when the bar or either side of it changes: Get Pro shown, the 3D view's icons)
     const ro = new ResizeObserver(centreName);
     ro.observe(document.querySelector('.rt-bar'));
+    if (nameInput.closest('.rt-file')) ro.observe(nameInput.closest('.rt-file'));          // (and when the line beside the name becomes a mark: io/saved-line.js)
     for (const n of document.querySelectorAll('.rt-bar .rt-right, .rt-bar .rt-quick')) ro.observe(n);
     const d = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
     Object.defineProperty(nameInput, 'value', { configurable: true, get() { return d.get.call(this); }, set(v) { d.set.call(this, v); fit(); } });

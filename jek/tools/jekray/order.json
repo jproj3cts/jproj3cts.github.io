@@ -282,6 +282,7 @@
   "../../shared/io/merge.js",
   "../../shared/ui/diff.js",
   "../../shared/io/account.js",
+  "../../shared/io/saved-line.js",
   "../../shared/io/my-files.js",
   "io/usage-clicks.js",
   "../../shared/io/usage.js",

@@ -4,7 +4,7 @@ import { accountGate, keepHere } from '../../../shared/ui/pro.js';
 import { drwDxf, drwPdf } from '../ui/drawing.js';
 import { asmItems, bomOf } from '../ui/assembly.js';
 import { bomCsv, drawingFile } from '../core/drawing.js';
-import { editGate, app, askFirst, nameShown, changed, checkpoint, downloadFile, emit, fileText, on, regenNow, safeName, setFile, setStatus, stepBack, toast, toastOffStaying, undo } from '../ui/app.js';
+import { editGate, app, askFirst, nameShown, changed, checkpoint, downloadFile, emit, fileText, on, regenNow, safeName, setFile, stepBack, toast, toastOffStaying, undo } from '../ui/app.js';
 import { track } from '../../../shared/io/usage.js';
 import { CAD_FORMAT, CAD_STORE_KEY, UNTITLED, appliedCount, exportName, nameIdea, newDoc, newFeature, partLook, untitled } from '../core/doc.js';
 import { stepName } from '../core/stepnames.js';
@@ -16,7 +16,8 @@ import { benchKeeper, earlierDialog, keptHead, linkKept, wireKeeper } from '../.
 import { placeNew, placeNow } from '../../../shared/core/bench-place.js';
 import { copyHere, keepState, leftOf, openLeaves, openWork, reopenWork } from './unfinished.js';
 import { cloud, cloudOpening, saveBench, saver, savesToCloud } from './cloud.js';
-import { downloaded, hereSays } from '../../../shared/io/cloud-save.js';
+import { downloaded } from '../../../shared/io/cloud-save.js';
+import { savedShown } from '../../../shared/io/saved-line.js';
 
 /* ==========================================================================
    Files: the .jekcad (the Part Studio as JSON: saving it needs no account), opened from a file or dropped on the
@@ -32,12 +33,12 @@ export const keeper = benchKeeper({
 /* how much is in a document: the features of its Part Studios, an Assembly's parts, a Drawing's views */
 export function cadParts(d) { return (d.tabs || [d]).reduce((n, t) => { const x = t.doc || t; return n + ['features', 'instances', 'views'].reduce((k, a) => k + (Array.isArray(x[a]) ? x[a].length : 0), 0); }, 0); }
 /* the document and its cloud link, kept now */
-export function keepWorkNow(handed) { clearTimeout(saveTimer); saveTimer = null; try { keeper.write(handed); keepState(handed); return true; } catch (err) { setStatus('Not autosaved: this browser has no room for it. Save it as a file.'); return false; } }
+export function keepWorkNow(handed) { clearTimeout(saveTimer); saveTimer = null; try { keeper.write(handed); keepState(handed); savedShown(); return true; } catch (err) { savedShown(); return false; } }
 export function scheduleSave() {
   if (TEST_MODE || EMBED) return;
   clearTimeout(saveTimer);
   // (ui/pro.js keepHere: kept signed in or not; signed out, a Part Studio cannot be changed anyway)
-  saveTimer = setTimeout(() => { saveTimer = null; if (keepHere() && keepWorkNow() && !cloud) setStatus(hereSays(app.file.name)); }, SAVE_EVERY);
+  saveTimer = setTimeout(() => { saveTimer = null; if (keepHere()) keepWorkNow(); }, SAVE_EVERY);
 }
 let restoredLink = null, begun = {};
 /* which page kept the autosave this one began from, and when (io/unfinished.js) */

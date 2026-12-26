@@ -27,6 +27,7 @@ import './../../shared/io/cloud-copy.js';
 import './../../shared/io/earlier.js';
 import './../../shared/ui/pro.js';
 import './../../shared/io/account.js';
+import './../../shared/io/saved-line.js';
 import './../../shared/io/share-links.js';
 import './ui/bar.js';
 import './ui/plot.js';

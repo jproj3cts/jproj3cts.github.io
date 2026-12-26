@@ -3,14 +3,15 @@ import { appHooks } from '../../../shared/core/app-hooks.js';
 import { designPro, designWhy, needsShown } from '../../../shared/ui/pro.js';
 import { track } from '../../../shared/io/usage.js';
 import { h } from '../../../shared/ui/dom.js';
-import { app, closeMenus, emit, fileText, nameShown, setStatus, toast, toastOffStaying } from '../ui/app.js';
+import { app, closeMenus, emit, fileText, nameShown, toast, toastOffStaying } from '../ui/app.js';
 import { copyHere } from './unfinished.js';
 import { plainView } from '../ui/view3d.js';
-import { keepWorkNow, nameOffer, openDocData, saveFile, savedLink, scheduleSave } from './files.js';
+import { keepWorkNow, keeper, nameOffer, openDocData, saveFile, savedLink, scheduleSave } from './files.js';
 import { API_BASE, account, accountKnown, accountLoaded, accountsOn, cloudStanding, lookAgain, api, fillAccount, setAccount } from '../../../shared/io/account.js';
 import { cadSignIn } from './cad-account.js';
 import { placeNow } from '../../../shared/core/bench-place.js';
-import { askOpen, barSave, cloudSaver, hereSays, openedOld, savePlace, saveShown, versionName } from '../../../shared/io/cloud-save.js';
+import { askOpen, barSave, cloudSaver, openedOld, savePlace, saveShown, versionName } from '../../../shared/io/cloud-save.js';
+import { savedShown, wireSavedLine } from '../../../shared/io/saved-line.js';
 import { cloudCopier } from '../../../shared/io/cloud-copy.js';
 
 export let cloud = null, cloudOpening = false;       // the cloud document this one is linked to, and while one is being opened
@@ -50,9 +51,10 @@ export const saver = cloudSaver({
   keptIn: 'File \u203a Earlier versions in this browser', historyIn: 'File \u203a History in the cloud',
   openMine: text => openDocData(JSON.parse(text), null, { unsaved: true }),
   standing: link => cloudStanding(link), lookAgain, signIn: () => appHooks.openAccountMenu(),
+  shown: () => savedShown(),
   thing: 'Part Studio', api, link: () => cloud, on: () => cloudOn() && !TEST_MODE, me: () => (account && account.user ? account.user.id : null),
-  setLink: link => { setCloud(link); cloudKeep(); cloudSay(saver.linkSays(link)); cloudGates(); },
-  content: cloudContent, name: () => app.file.name, setName, keep: cloudKeep, say: text => cloudSay(text), toast,
+  setLink: link => { setCloud(link); cloudKeep(); cloudGates(); },
+  content: cloudContent, name: () => app.file.name, setName, keep: cloudKeep, say: () => {}, toast,
   open: (id, still) => cloudOpen(id, undefined, still), stay: () => stayAsSeen(), forget: () => undoFromHere(),
   atWork: () => !!(app.sketch || app.editing),       // (a sketch or a panel that is open is not in the document yet)
   unlink: () => { toast('That Part Studio is no longer in the cloud (it may be in the bin). This copy is kept in this browser.', true); cloudLink(null); },
@@ -71,15 +73,12 @@ export const cloudPush = opts => saver.push(opts);
 export const cloudChanged = () => {
   if (cloudOpening) return;
   saver.edited();
-  // (the line went on saying "Saved to the cloud" until the save, up to half a minute on)
-  if (cloud && savesToCloud() && !saver.stand() && !cloud.newer && !(lease.editing && !lease.held) && navigator.onLine !== false) cloudSay('Changed, saving shortly');
 };          // (opening replaces the Part Studio: not an edit of the old link)
 export function cloudLink(link) {
   if (cloud && (!link || link.id !== cloud.id)) saver.leaseStop(cloud);
   saver.relink(link ? saver.linked(link) : null);
   if (link) { copyHere(false); markSaved(); }                            // (as it is in the cloud: the first save, a copy, a fork)
 }
-function cloudSay(text) { setStatus(cloud ? text : hereSays(app.file.name)); }
 /* someone else is editing the bench just opened: look, take over, or work on a copy */
 function lockAsk() {
   const dlg = document.getElementById('cloudLockDialog'), e = lease.editing, link = cloud;
@@ -249,7 +248,8 @@ export function openCloudList() {
 }
 /* ---------- the gates and the wiring ---------- */
 export function cloudGates() {
-  saveShown(savesToCloud(), { cloud: 'Save the Part Studio to the cloud, and a version in its history', file: 'Save the Part Studio as a .jekcad file' });
+  saveShown(savesToCloud(), { cloud: 'Save the Part Studio to the cloud, and a version in its history', file: 'Save the Part Studio as a .jekcad file' }, cloudStanding(cloud) === 'out');
+  savedShown();
   emit('saved');                     // (the dot, and what the button's tip says of it)
   const show = accountsOn();
   for (const id of ['btnCloudList', 'btnCloudSave', 'btnCloudFork', 'btnCloudHist']) { const el = document.getElementById(id); if (el) el.hidden = !show; }
@@ -261,6 +261,7 @@ export function cloudGates() {
   hist.disabled = !cloud; hist.title = cloud ? 'The versions the cloud keeps, on JEKsuite: open or restore one, on any computer (it opens in its own tab)' : 'This Part Studio is not in the cloud yet: Save to cloud first';
 }
 export function wireCloud() {
+  wireSavedLine({ saver, name: () => app.file && app.file.name, room: () => keeper.room(), toCloud: savesToCloud });
   appHooks.cadBack = (at, text, name) => { if (at !== placeNow()) { toastOffStaying(); saver.sendLeft(cloud, text, name); } saver.backTo(at); nameShown(); };
   appHooks.cadCloudChanged = cloudChanged; appHooks.cadCloudLinked = () => !!cloud;
   appHooks.signedOutOf = () => saver.sayOut();
@@ -275,5 +276,4 @@ export function wireCloud() {
   document.getElementById('btnCloudHist').addEventListener('click', () => { if (!cloud) return; if (cloud.dirty) cloudPush({ quiet: true }); const w = window.open(SPACE_URL + '#history=' + cloud.id, 'jeksuite'); if (w) w.focus(); });
   saver.wire();                      // (the page hidden or closed, the browser's other tabs: io/cloud-save.js)
   window.addEventListener('online', () => { if (cloud && cloud.dirty) cloudPush({ quiet: true }); });
-  if (cloud) cloudSay(cloud.dirty ? 'Not yet saved to the cloud' : 'Saved to the cloud');
 }

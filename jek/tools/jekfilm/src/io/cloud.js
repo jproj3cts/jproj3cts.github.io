@@ -6,10 +6,11 @@ import { API_BASE, account, accountKnown, accountLoaded, accountsOn, cloudStandi
 import { h } from '../../../shared/ui/dom.js';
 import { filmCurves, filmText } from '../../../shared/core/film.js';
 import { film, forgetUndo, render } from '../ui/designer.js';
-import { setStatus, toast } from '../ui/bar.js';
-import { filmAutosave, filmKeepNow, openFilmData, saveFilmFile, savedLink } from './files.js';
+import { toast } from '../ui/bar.js';
+import { filmAutosave, filmKeepNow, keeper, openFilmData, saveFilmFile, savedLink } from './files.js';
 import { placeNew, placeNow } from '../../../shared/core/bench-place.js';
 import { askOpen, barSave, cloudSaver, openedOld, saveShown, versionName } from '../../../shared/io/cloud-save.js';
+import { savedShown, wireSavedLine } from '../../../shared/io/saved-line.js';
 import { cloudCopier } from '../../../shared/io/cloud-copy.js';
 
 /* ==========================================================================
@@ -18,7 +19,7 @@ import { cloudCopier } from '../../../shared/io/cloud-copy.js';
    coating's tool from its content (format 'jekfilm'): it opens here, and no other app's file saves over it. Keeping a
    coating in the cloud is JEKrayPro's (the API refuses it otherwise, 402). A coating opened from, or saved to, the
    cloud stays linked to it (filmLink: its id, workspace, the version this copy is based on): changes save themselves
-   after 30 seconds and when the page is hidden, Save to cloud keeps a version in its history. When and how, and what
+   a few seconds after the last and when the page is hidden, Save to cloud keeps a version in its history. When and how, and what
    happens when the cloud has moved on, is io/cloud-save.js, the same for every app.
    ========================================================================== */
 const FILM_LINK_KEY = 'jek-film-cloud-link';
@@ -69,15 +70,15 @@ export function linkRestore() {
   if (filmLink) delete filmLink.newer;
 }
 let filmOpening = false;
-const filmStatus = text => setStatus(text && text[0].toLowerCase() + text.slice(1));
 export const saver = cloudSaver({
   keptIn: 'File \u203a Earlier versions', historyIn: 'File \u203a History of this coating',
   openMine: (text, name) => openFilmData(JSON.parse(text), name),
   standing: link => cloudStanding(link), lookAgain, signIn: () => appHooks.openAccountMenu(),
+  shown: () => savedShown(),
   thing: 'coating', api, link: () => filmLink, on: () => filmCloudOn() && !TEST_MODE, me: () => (account && account.user ? account.user.id : null),
   setLink: link => { filmLink = link; linkKeep(); cloudShown(); },
   content: () => filmText(film), name: () => film.name, setName: name => { film.name = name; render(); }, keep: linkKeep,
-  say: filmStatus, toast,
+  say: () => {}, toast,
   open: (id, still) => filmCloudOpen(id, undefined, still), forget: () => forgetUndo(),
   unlink: () => { toast('That coating is no longer in the cloud (it may be in the bin). This copy is kept in this browser.', true); setFilmLink(null); },
   ask: (head, words, answers) => filmConflict(words, answers),
@@ -128,13 +129,11 @@ const copier = cloudCopier({
 });
 /* where the coating is, in the bar: its place in the cloud, or this browser */
 export function cloudShown() {
-  const halted = filmLink && saver.stand();
   forShown();
   const on = accountsOn();
-  saveShown(savesToCloud(), { cloud: 'Save the coating to the cloud, and a version in its history', file: 'Save the coating as a .coat file' });
+  saveShown(savesToCloud(), { cloud: 'Save the coating to the cloud, and a version in its history', file: 'Save the coating as a .coat file' }, cloudStanding(filmLink) === 'out');
+  savedShown();
   for (const id of ['btnCloudSave', 'btnCloudHist', 'cloudSep']) { const el = document.getElementById(id); if (el) el.hidden = !on; }
-  const where = document.getElementById('filmWhere');
-  if (where) where.textContent = filmLink ? 'In the cloud' + (halted === 'out' ? ', signed out' : filmLease.editing && !filmLease.held ? ', ' + filmLease.editing.name + ' is editing' : filmLink.dirty ? ', not saved yet' : '') : /\(version \d+\)$/.test(film.name) ? 'A copy, in this browser: not in the cloud' : 'In this browser';
   const hist = document.getElementById('btnCloudHist');
   if (hist) hist.disabled = !filmLink;
   const b = document.getElementById('btnCloudSave');
@@ -198,7 +197,7 @@ export async function saveToCloud() {
       setFilmLink({ id: b.id, ws: b.workspace_id || where.value, folder: folder.value || null, version: b.version || 1, name: b.name || nm, dirty: false });
       filmThumb(filmLink, true); filmTell(filmLink);
       render(); filmAutosave();
-      setStatus('saved'); toast('Saved to the cloud: it is on JEKsuite with your benches'); track('cloud', 'film-new');
+      toast('Saved to the cloud: it is on JEKsuite with your benches'); track('cloud', 'film-new');
     } catch (err) {
       go.disabled = false;
       toast(err.status === 402 ? 'Coatings in the cloud need JEKrayPro.' : 'Could not save it: ' + err.message, true);
@@ -271,7 +270,7 @@ async function filmCloudOpen(id, version, still) {
   try { if (!openFilmData(Object.assign(d, { name: version ? versionName(meta.name, version) : meta.name }))) return; } finally { filmOpening = false; }
   // an old version opens as a copy: Save to the cloud makes it a coating of its own
   if (version) { setFilmLink(null); toast(openedOld(meta.name, version, 'coating'), false, { label: 'Open the newest', fn: () => openCloudFilm(meta.id) }); }
-  else { setFilmLink({ id: meta.id, ws: meta.workspace_id, folder: meta.folder_id || null, version: meta.version, name: meta.name, dirty: false }); setStatus(''); }
+  else { setFilmLink({ id: meta.id, ws: meta.workspace_id, folder: meta.folder_id || null, version: meta.version, name: meta.name, dirty: false }); }
   filmAutosave(); track('cloud', 'film-open');
   return true;
 }
@@ -290,6 +289,7 @@ export function openSpace(at = 'app=jekfilm') {
   const w = window.open(SPACE_URL + '#' + at, 'jeksuite'); if (w) w.focus();
 }
 export function wireCloud() {
+  wireSavedLine({ saver, name: () => film.name, room: () => keeper.room(), toCloud: savesToCloud });
   linkRestore();
   Object.assign(appHooks, { signedOutOf: () => saver.sayOut(), filmLinked: () => !!filmLink, filmLink: () => filmLink, filmPlaced: (text, name) => { if (filmOpening) placeNew(filmLink); else saver.leave(text, name); },
     filmBack: (at, text, name) => { if (at !== placeNow()) saver.sendLeft(filmLink, text, name); saver.backTo(at); }, filmCloudShown: cloudShown });

@@ -781,10 +781,6 @@ export function updateUndoButtons() {
   document.getElementById('btnRedo').disabled = !future.length;
 }
 
-export function setStatus(t) {
-  const el = document.getElementById('status');
-  if (el) el.textContent = t;
-}
 let toastTimer = null;
 /* (action: { label, fn }, a button in the note, which then stays longer: an offer to take up) */
 export function toast(msg, bad, action) {

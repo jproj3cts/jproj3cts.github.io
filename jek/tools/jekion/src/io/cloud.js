@@ -5,13 +5,14 @@ import { track } from '../../../shared/io/usage.js';
 import { cloud, cloudOpening, setCloud, setCloudOpening, V, project, selectedId, setFuture, setHistory, setSelectedId } from '../state/project.js';
 import { serialize } from '../state/elements.js';
 import { h } from '../../../shared/ui/dom.js';
-import { markUnsaved, setStatus, toast, updateUndoButtons } from '../ui/actions.js';
+import { markUnsaved, toast, updateUndoButtons } from '../ui/actions.js';
 import { canvas, requestRender } from '../ui/render.js';
 import { renderPanel } from '../ui/panel.js';
-import { keepWorkNow, openProjectData, saveFile, savedLink, scheduleSave } from './open.js';
+import { keepWorkNow, openProjectData, saveFile, savedLink, scheduleSave, keeper } from './open.js';
 import { API_BASE, account, accountKnown, accountLoaded, accountsOn, cloudStanding, lookAgain, api, fillAccount, setAccount } from '../../../shared/io/account.js';
 import { showSignIn } from './ion-account.js';
-import { askOpen, barSave, cloudSaver, hereSays, openedOld, savePlace, saveShown, versionName } from '../../../shared/io/cloud-save.js';
+import { askOpen, barSave, cloudSaver, openedOld, savePlace, saveShown, versionName } from '../../../shared/io/cloud-save.js';
+import { savedShown, wireSavedLine } from '../../../shared/io/saved-line.js';
 import { cloudCopier } from '../../../shared/io/cloud-copy.js';
 
 /* ==========================================================================
@@ -45,9 +46,10 @@ export const saver = cloudSaver({
   keptIn: 'File \u203a Earlier versions', historyIn: 'File \u203a History of this bench',
   openMine: (text, name) => openProjectData(JSON.parse(text), name),
   standing: link => cloudStanding(link), lookAgain, signIn: () => appHooks.openAccountMenu(),
+  shown: () => savedShown(),
   thing: 'bench', api, link: () => cloud, on: () => cloudOn() && !TEST_MODE, me: () => (account && account.user ? account.user.id : null),
-  setLink: link => { setCloud(link); cloudKeep(); cloudSay(saver.linkSays(link)); cloudGates(); },
-  content: cloudContent, name: () => project.name, setName, keep: cloudKeep, say: text => cloudSay(text), toast,
+  setLink: link => { setCloud(link); cloudKeep(); cloudGates(); },
+  content: cloudContent, name: () => project.name, setName, keep: cloudKeep, say: () => {}, toast,
   open: (id, still) => cloudOpen(id, undefined, still), stay: () => stayAsSeen(), forget: () => undoFromHere(),
   unlink: () => { toast('That bench is no longer in the cloud (it may be in the bin). This copy is kept in this browser.', true); cloudLink(null); },
   ask: (head, words, answers) => cloudConflict(words, answers),
@@ -68,7 +70,6 @@ export function cloudLink(link) {
   saver.relink(link ? saver.linked(link) : null);
   if (link) markSaved();                            // (as it is in the cloud: the first save, a copy, a fork)
 }
-function cloudSay(text) { setStatus(cloud ? text : hereSays(project.name)); }
 /* someone else is editing the bench just opened: look, take over, or work on a copy */
 function lockAsk() {
   const dlg = document.getElementById('cloudLockDialog'), e = lease.editing, link = cloud;
@@ -235,7 +236,8 @@ export function openCloudList() {
 }
 /* ---------- the gates and the wiring ---------- */
 export function cloudGates() {
-  saveShown(savesToCloud(), { cloud: 'Save the bench to the cloud, and a version in its history', file: 'Save the bench as a .jekion file' });
+  saveShown(savesToCloud(), { cloud: 'Save the bench to the cloud, and a version in its history', file: 'Save the bench as a .jekion file' }, cloudStanding(cloud) === 'out');
+  savedShown();
   const show = accountsOn();
   for (const id of ['btnCloudList', 'btnCloudSave', 'btnCloudFork', 'btnCloudHist']) { const el = document.getElementById(id); if (el) el.hidden = !show; }
   if (!show) return;
@@ -245,6 +247,7 @@ export function cloudGates() {
   document.getElementById('btnCloudHist').disabled = !cloud;
 }
 export function wireCloud() {
+  wireSavedLine({ saver, name: () => project && project.name, room: () => keeper.room(), toCloud: savesToCloud });
   appHooks.signedOutOf = () => saver.sayOut();
   appHooks.ionAccountChanged = () => { cloudGates(); saver.leaseStart(); if (cloud && cloud.dirty) cloudPush({ quiet: true }); };
   if (!accountsOn()) { cloudGates(); return; }
@@ -257,5 +260,4 @@ export function wireCloud() {
   document.getElementById('btnCloudHist').addEventListener('click', () => { if (!cloud) return; if (cloud.dirty) cloudPush({ quiet: true }); const w = window.open(SPACE_URL + '#history=' + cloud.id, 'jeksuite'); if (w) w.focus(); });
   saver.wire();                      // (the page hidden or closed, the browser's other tabs: io/cloud-save.js)
   window.addEventListener('online', () => { if (cloud && cloud.dirty) cloudPush({ quiet: true }); });
-  if (cloud) cloudSay(cloud.dirty ? 'Not yet saved to the cloud' : 'Saved to the cloud');
 }

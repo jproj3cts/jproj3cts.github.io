@@ -82,7 +82,7 @@ import { pulseReport } from '../engines/pulse.js';
 import { lightMs, trapReport } from '../engines/screen-stats.js';
 import {
   addElement, alignEls, changed, clipOf, fitView, markUnsaved, unsaved, measureLabels, measureOpl, measureSnap, pasteClip, rotateEls,
-  setStatus, toast, updateUndoButtons, wireActions
+  toast, updateUndoButtons, wireActions
 } from './actions.js';
 import { addBench, adoptBench, renderBenchTabs, switchTab, undo, redo, checkpoint } from './tabs.js';
 import { layoutSvg, recordLayout } from '../io/layout.js';
@@ -215,7 +215,6 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
   nameInput.value = project.name;
   if (blankFirst) benchOpening(shared || short ? 'Opening the shared bench\u2026' : 'Opening the bench\u2026', true);
   renderBenchTabs();
-  setStatus(restored && !blankFirst ? 'Restored your last session' : '');
   if (EMBED) embedMode();
   if (shared || short) {
     if (!EMBED) window.history.replaceState(null, '', location.pathname + PAGE_QUERY);

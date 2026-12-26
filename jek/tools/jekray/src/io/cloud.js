@@ -10,7 +10,7 @@ import { onTab } from '../state/tabs.js';
 import { setExporting } from '../engines/trace.js';
 import { H, W, canvas, halfSize, render, requestRender, resize, setSelection, setThumbing, sx, sy } from '../ui/render.js';
 import { h } from '../../../shared/ui/dom.js';
-import { markUnsaved, saveFile, setStatus, toast, updateUndoButtons } from '../ui/actions.js';
+import { markUnsaved, saveFile, toast, updateUndoButtons } from '../ui/actions.js';
 import { openProjectData } from './open.js';
 import { panelsAway, panelsPut } from '../ui/panel.js';
 import { KIND_WORD, diffProject, merge3, resolve, showValue } from '../../../shared/io/merge.js';
@@ -24,27 +24,29 @@ import {
   awaitPlan, fillAccount, setAccount, showSubscribe
 } from '../../../shared/io/account.js';
 import { gateSignIn } from './nudges.js';
-import { autosaveCloudOf, autosaveNow, keepSnapshot, scheduleSave } from './autosave.js';
-import { askOpen, barSave, cloudSaver, hereSays, openedOld, savePlace, saveShown, versionName } from '../../../shared/io/cloud-save.js';
+import { autosaveCloudOf, autosaveNow, keepSnapshot, keeper, scheduleSave } from './autosave.js';
+import { askOpen, barSave, cloudSaver, openedOld, savePlace, saveShown, versionName } from '../../../shared/io/cloud-save.js';
+import { savedShown, wireSavedLine } from '../../../shared/io/saved-line.js';
 import { benchDiffers } from '../ui/news.js';
 import { cloudCopier } from '../../../shared/io/cloud-copy.js';
 import { loadTasters } from './tasters.js';
 import { newProject } from '../ui/tours.js';
 import { newLensDesign } from '../ui/assembly.js';
-import { newRfDesign } from '../ui/rf-workspace.js';
+import { studyJob } from '../ui/optimise.js';
+import { lensOptState } from '../ui/lens-workspace.js';
+import { newRfDesign, rfOptimising } from '../ui/rf-workspace.js';
 import { noteRecent } from './recent.js';
 import { EMBED, TEST_MODE } from '../../../shared/core/runtime.js';
 
 /* each program's tab, by its mode (a cloud bench of another program opens there) */
 const MODE_TABS = { ray: 'jekray', optic: 'jekoptic', rf: 'jekrf', rfd: 'jekrfd' };
 /* ---------- Cloud benches ----------
-   A bench opened from, or saved to, the cloud stays linked to it (`cloud`). Edits save themselves within 30 seconds, and
+   A bench opened from, or saved to, the cloud stays linked to it (`cloud`). Edits save themselves a few seconds after the last, and
    at once when the tab is hidden; Save to cloud also keeps a version in its history. Offline, the bench stays in this
    browser's autosave, with its link, and goes up when the connection returns. When and how it is saved, what happens when
    the cloud has moved on, and the editing lease are io/cloud-save.js, the same for every app; here is JEKray's side. */
 const jsonBody = body => ({ headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 const CLOUD_KEY = appStoreKey('jek-cloud-link');
-export let cloudNote = '';
 /* the bench and its link kept together: in the autosave (io/earlier.js), and the link beside it for a page from before */
 function cloudKeep() {
   if (TEST_MODE || EMBED) return;
@@ -57,12 +59,13 @@ export const saver = cloudSaver({
   openMine: (text, name) => openProjectData(JSON.parse(text), '\u201c' + name + '\u201d as it was here'),
   based: (link, text) => baseKeep(link, text),
   standing: link => cloudStanding(link), lookAgain, signIn: () => hooks.openAccountMenu(),
+  shown: () => savedShown(), changing: () => !!hooks.sweepJob() || !!studyJob || !!(lensOptState() || {}).running || rfOptimising(),
   thing: 'bench', api, link: () => cloud, setLink: link => setLink(link), on: () => cloudOn(), me: () => (account && account.user ? account.user.id : null),
   content: () => JSON.stringify(benchToSave()), name: () => project.name, setName: setBenchName, keep: () => cloudKeep(),
-  say: text => cloudSay(text), toast: (text, bad, action) => toast(text, bad, action),
+  say: () => {}, toast: (text, bad, action) => toast(text, bad, action),
   open: (id, still) => cloudOpen(id, undefined, still),
   stay: () => stayAsSeen(), forget: () => undoFromHere(), atWork: () => !!hooks.sweepJob(),
-  unlink: () => { cloudSay(''); toast('That bench is no longer in the cloud (it may be in the bin). This copy is kept in this browser.', true); cloudLink(null); },
+  unlink: () => { toast('That bench is no longer in the cloud (it may be in the bin). This copy is kept in this browser.', true); cloudLink(null); },
   ask: (head, words, answers) => cloudConflict(head, words, answers),
   unask: () => document.getElementById('cloudConflict').close(),
   lease: () => lockShow(),
@@ -79,7 +82,7 @@ export const cloudChanged = () => { if (!cloudOpening) saver.edited(); };       
 /* the link set, and kept together with the bench here: a reload restores the one with the other */
 function setLink(link) {
   setCloud(link);
-  cloudKeep(); cloudSay(saver.linkSays(link));
+  cloudKeep();
   cloudGates();
   hooks.cloudLinked(link);
 }
@@ -98,10 +101,6 @@ function lockShow() {
   const e = lease.editing;
   document.getElementById('cloudLockWho').replaceChildren(avatarNode(e));
   document.getElementById('cloudLockText').textContent = e.name + ' is editing this bench. You are looking at it: changes you make here stay in this browser.';
-}
-function cloudSay(text) {
-  cloudNote = text;
-  setStatus(cloud ? text : hereSays(project.name));
 }
 export const cloudOn = () => accountsOn() && !!account;
 /* why saving to the cloud, forking and keeping parts are not possible now: not signed in, or no plan anywhere the
@@ -464,7 +463,8 @@ async function mergeDialog(o) {
 /* the File menu's cloud items: there with accounts, greyed when not possible (JEKsuite's mark at the bar's left is always there) */
 function cloudGates() {
   const show = accountsOn(), why = proWhy(), it = DESIGNER ? 'design' : 'bench';
-  saveShown(savesToCloud(), { cloud: 'Save the ' + it + ' to the cloud, and a version in its history', file: 'Save the ' + it + ' as a .' + { ray: 'jekray', optic: 'optic', rf: 'jekrf', rfd: 'rfd' }[PAGE_MODE] + ' file' });
+  saveShown(savesToCloud(), { cloud: 'Save the ' + it + ' to the cloud, and a version in its history', file: 'Save the ' + it + ' as a .' + { ray: 'jekray', optic: 'optic', rf: 'jekrf', rfd: 'rfd' }[PAGE_MODE] + ' file' }, cloudStanding(cloud) === 'out');
+  savedShown();
   loadTasters(!!account && !!why);                     // signed in without a plan: this month's free uses
   // the badges (Pro, Free account) on what needs them, Share link among them, shown while it is needed
   needsShown();
@@ -476,14 +476,13 @@ function cloudGates() {
   gateItem(document.getElementById('btnCloudHist'), !account ? why : cloud ? '' : 'This bench is not in the cloud yet: Save to cloud first', account ? 'Not in the cloud' : 'account');
 }
 export function cloudMenuShown() {
-  const on = cloudOn();
   fillRail();
   cloudGates();
-  if (!TEST_MODE && !saver.stand() && !on && cloud) cloudSay('Linked to the cloud: sign in to keep saving there');
 }
 
 /* the page's wiring for this module: done once, from boot.js, after every module is loaded */
 export function wireCloud() {
+  wireSavedLine({ saver, name: () => project && project.name, room: () => keeper.room(), toCloud: savesToCloud });
   hooks.signedOutOf = () => saver.sayOut();
   hooks.proWhy = proWhy; hooks.proFix = proFix;
   setExpGate(() => (accountsOn() && !account ? 'Sign in, top right, to use experimental features: a free account is enough' : ''));    // any account: a free one or JEKrayPro

@@ -7,6 +7,7 @@
 export const NEWS_RECENT = 20;
 export const NEWS_ALL = [
   ['1.1', '12 October 2026', [
+    'A <b>steering mirror</b> on a slow drive keeps time with sweeps and the scope’s Roll view, and a sweep’s diffracted field can be rendered ahead with the mirror moving. With the field shown the mirror used to stop most of its fields from ever being drawn; now each is worked out once and shown again every cycle.',
     'In <b>3D</b> the view turns about its middle and goes with the hand: drag down and the bench comes down, seen from higher up (it went the other way). Going back to 2D leaves the view as it was. A mirror’s back and edge are grey, so it no longer looks like a lens.',
     '<b>Copies</b> made by Duplicate and Paste go to the nearest free place, where they landed on the parts they were copied from.',
     '<b>Panels</b> put away with View › Panels stay away until you press Show panels at the bench’s edge. The overview map moves out of the way of parts, and Map brings it back. Names with no room are left out in 3D and on a small 2D view.',

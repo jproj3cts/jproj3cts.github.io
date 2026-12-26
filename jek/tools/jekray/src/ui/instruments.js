@@ -6,7 +6,8 @@ import { ELEC } from '../engines/elec.js';
 import { osaLines, osaPeak, osaSpan, osaTrace, pdInstSignal, pdSignalAll } from '../engines/detector.js';
 import { helpLine, bindSync, fid, panel, param, setFid, vs } from './panel.js';
 import { h } from '../../../shared/ui/dom.js';
-import { clockT, playing } from './sweeps.js';
+import { clockT } from '../state/clock.js';
+import { clockIdle, playing } from './sweeps.js';
 import { LIGHT_NAMES, getEl, lightMode } from '../state/elements.js';
 import { axisFont, drawAxes, plotArea, plotCsv, plotSaveRow } from './plots.js';
 import { deg } from '../core/maths.js';
@@ -19,7 +20,7 @@ import { deg } from '../core/maths.js';
    and a noise density on ELEC's frequency grid, in volts or amps.
    The scope: Normal rebuilds the steady-state waveform from the tones over the time span, a
    tone too fast for the span filling a band as on a real scope, with +-1 sigma of noise round
-   it; Roll draws the level over the last span of the real clock, the tones at each moment, flat
+   it; Roll draws the level over the last span of the bench's clock, the tones at each moment, flat
    with the same bands when nothing changes; while sweeps play, the reading step by step against
    the sweeps' own clock (sweepRoll). Time: auto (three periods of the slowest
    tone) or a span; each channel's vertical scale auto or volts a division and an offset (the
@@ -32,17 +33,17 @@ export const INST = (() => {
   const CH = ['#db3550', '#0092b2', '#d98a1c'];   // Jek red, Jek blue; a math trace in orange
   const BW = 1e8;                      // the scope's own bandwidth, for its noise band
   const DIV_X = 10, DIV_Y = 8;
-  /* Roll runs on the real clock: the level each channel had, recorded at every redraw while a
+  /* Roll runs on the bench's clock (state/clock.js), in real time while no sweep plays: the level each channel had, recorded at every redraw while a
      Roll view is showing ([seconds, dc]), the tones laid on it at the moment each sample stands
      for, so a 1 kHz wave rolls past as it would on a bench scope */
-  const wallT = () => performance.now() / 1000;
   const hist = new Map();
   let histGen = -1;
   function record(key, dc) {
     if (histGen !== loadGen) { hist.clear(); histGen = loadGen; }   // a bench loaded: its scopes start afresh
     let H = hist.get(key);
     if (!H) hist.set(key, H = []);
-    const t = wallT();
+    const t = clockT;
+    if (H.length && t < H[H.length - 1][2]) H.length = 0;                       // (the clock put back, a sweep having played: afresh)
     if (H.length && H[H.length - 1][1] === dc) { H[H.length - 1][2] = t; return; }       // unchanged: the last entry lasts longer
     H.push([t, dc, t]);
     while (H.length > 20000 || (H.length && H[0][2] < t - 3600)) H.shift();
@@ -64,9 +65,9 @@ export const INST = (() => {
     rollRaf = rolling.size ? requestAnimationFrame(rollTick) : 0;
   }
   /* ---------- Roll while sweeps play: the reading against the sweeps' own time ----------
-     A sweep moves over seconds and a beat over nanoseconds: a Roll view three beat periods wide, on the real clock, shows
+     A sweep moves over seconds and a beat over nanoseconds: a Roll view three beat periods wide, in real time, shows
      nothing of the sweep (and with the level flat across it, nothing at all moved). So while any sweep plays, Roll is
-     drawn on the sweeps' clock (ui/sweeps.js clockT, simulated seconds: every sweep's value is its waveform at that
+     drawn on the sweeps' clock (simulated seconds: every sweep's value is its waveform at that
      time, at its own rate, so it is one axis for however many play together). At each step shown the channel's level
      and each tone's swing are recorded at the step's clock time, which is the time the step stands for, not when the
      page got round to drawing it. Drawn over the last span of that clock (auto: one cycle of the slowest sweep
@@ -239,11 +240,11 @@ export const INST = (() => {
     const toned = first && first.S.tones.some(t => !t.incoh && t.f > 0);
     const span = st.span > 0 ? st.span : roll && !toned ? 10 : autoSpan(first && first.S);
     // each channel as drawn: Normal from its tones over the span from t = 0; Roll over the last span of
-    // the real clock, its level as recorded and its tones at each sample's own moment
+    // the bench's clock, its level as recorded and its tones at each sample's own moment
     if (roll && redraw) { rolling.set(cv, redraw); if (!rollRaf) rollRaf = requestAnimationFrame(rollTick); } else rolling.delete(cv);
     // (while sweeps play: on their clock, the reading step by step)
     if (roll && playing.size > 0) return sweepRoll(cv, c, w, hgt, chans, st, title);
-    const t1 = wallT();
+    const t1 = clockIdle();
     // (Normal, triggered: every channel from the moment the first connected one crosses the level)
     // (its trigger source's channel, the other if that one is open; the trace from its delay after the trigger)
     // (or its external trigger input; and in Normal, a trigger not found draws nothing)

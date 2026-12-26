@@ -9413,6 +9413,30 @@ const TESTS = [
     },
   },
   {
+    name: 'A sweep and a steering mirror’s slow drive share one clock: the field rendered ahead holds the mirror at each step’s own time',
+    why: 'a beam’s waist swept at 0.25 Hz, shown as its field, off a mirror on a 0.5 Hz sine: the share of the rendered steps found again as it plays (none, while the mirror went by a clock of its own), the mirror seen at more than four places, and each place where the sine has it at one of the steps; then with the sweep paused the mirror still moves',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const wait = ms => new Promise(r => setTimeout(r, ms));
+      J.load({ format: 'jekray', version: 1, name: 't', light: { rays: false, envelope: false, field: true, scale: 'lin' }, elements: [
+        { type: 'source', id: 'S', name: 'Laser', x: 0, y: 0, angle: 0, gauss: true, w0: 0.4, z0: 0, wavelength: 633, rays: 1, popN: 64,
+          sweeps: { w0: { min: 0.3, max: 0.6, freq: 0.25, phase: 0, wave: 'sine', field: true, steps: 8 } } },
+        { type: 'mirror', id: 'M', name: 'Galvo', x: 80, y: 0, angle: 135, length: 25, steer: true, steerK: 1 },
+        { type: 'elec', kind: 'sig', id: 'G', name: 'G', x: 0, y: 60, f: 0.5, amp: 0.5, offset: 0, wave: 'sine' }], fibres: [{ a: ['G', 0], b: ['M', 0], wire: true }] });
+      const seen = async ms => { const S = new Set(), t0 = performance.now(); while (performance.now() - t0 < ms) { S.add(J.steerPose('Galvo')[0].toFixed(6)); await wait(20); } return [...S].map(Number); };
+      try {
+        for (let i = 0; i < 50 && !J.steerPlaying(); i++) await wait(20);
+        await J.sweepPlay('Laser', 'w0');
+        const ready = J.renderedSteps(), on = await seen(2500), n = 24, at = Array.from({ length: n }, (_, i) => 0.5 * Math.sin(2 * Math.PI * 2 * i / n));
+        const placed = on.every(v => at.some(a => Math.abs(a - v) < 2e-6));
+        J.sweepPause();
+        const off = await seen(1200), ok = ready === 1 && on.length > 4 && placed && off.length > 4;
+        if (!ok) console.warn('one clock', JSON.stringify({ ready, on, placed, off }));
+        return ok ? 1 : 0;
+      } finally { J.sweepPause(); }
+    },
+  },
+  {
     name: 'A rendered sweep keeps its steps when its rate changes',
     why: 'a lens swept across a beam shown as its field, rendered at 6 steps a cycle, then played twice as fast: the share of its steps that still find their field ready, with no new rendering',
     want: 1, tol: 0, unit: '',

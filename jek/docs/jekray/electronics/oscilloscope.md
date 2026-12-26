@@ -27,7 +27,7 @@ from $$t = 0$$, where every generator's cycle starts. Round it is a band of $$\p
 
 ### Roll
 
-Roll shows the level recorded as a parameter sweep plays, over the last span of the sweep's clock (10 s on auto). Slow changes, a mirror scanning or a laser tuning, show as they happen. When nothing changes the trace is flat, with the same bands.
+Roll shows the level recorded as a parameter sweep plays, over the last span of the sweep's clock (10 s on auto). Slow changes, a mirror scanning or a laser tuning, show as they happen. When nothing changes the trace is flat, with the same bands. With no sweep playing, Roll scrolls in real time on the bench's clock, which a slow steering mirror moves by too.
 
 ### Scales
 

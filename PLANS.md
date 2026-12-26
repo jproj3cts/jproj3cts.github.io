@@ -15,8 +15,23 @@ How to keep it:
 
 ## In progress
 
-- **The reel bug ledger, in batches** (owner, 23 Dec 2026). The first batch is on main (fc13a9d3). Second, branch
-  `claude/reel-bugs-2`: RB-76 done; then the rest of the 3D drawing (RB-41/74, 73, 65, 44/60, 57, 64). After it RB-38, 40, 50
+- **Modulation: one system for slow and fast** (owner, 24 Dec 2026). Sweeps, generators and the parts' own drives become
+  one signal into a part, by one clock and one law a part; the method (the bench retraced at each moment, or sidebands)
+  follows from the drive's speed against the light's; the views are Live, Slow motion and Steady state. Steps, each to main
+  by itself:
+  1. Parity tests and one clock: branch `claude/modulation-clock`, built. `test/node/physics-drive-parity.test.mjs` holds
+     where the three agree (any one drive on one modulator, 1 Hz to 1 GHz) and, as `todo`, where they do not;
+     `state/clock.js` is the clock of the sweeps, the steering mirrors, Roll, the renders, recordings and workers.
+  2. One drive input a part (EOM, AOM, laser, stretcher, chopper, steering and piezo mirrors), and the drive's table and
+     the power floor (*Known problems*). The other slow drives are then shown moving, as a steering mirror is.
+  3. A fast drive on a wire makes sidebands. Today it makes none: a 20 MHz phase modulator before a 1 m delay reads 0 V
+     from a generator and 3.5 V from its own drive.
+  4. Several drives at once, and tones with no common period. Today each is worked out alone and they are multiplied: one
+     generator on both arms of an interferometer, which should move nothing, reads 3.6 V where 0 V stands, at any speed.
+  5. The three views, on the bench, the scope, the analyser and the detectors.
+  6. Servo loops on the same laws and clock, their solver their own.
+- **The reel bug ledger, in batches** (owner, 23 Dec 2026; paused 24 Dec for the modulation work). The first batch and RB-76
+  are on main (fc13a9d3, 8eb9612e). Next the rest of the 3D drawing (RB-41/74, 73, 65, 44/60, 57, 64). After it RB-38, 40, 50
   and 70, each with a plan agreed first. The statuses are on `claude/reel-bug-ledger`.
 
 ## Decided, not started

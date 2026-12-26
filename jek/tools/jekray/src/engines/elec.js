@@ -7,6 +7,7 @@ import { MODS } from '../core/modulators.js';
 import { hornGeom, pdResp, responsivity, rfBeam } from '../core/rf.js';
 import { num } from '../core/maths.js';
 import { V, nextName, project } from '../state/project.js';
+import { CLOCK, clockShown } from '../state/clock.js';
 import { VSRC, benchNms, detR, getEl, lightMode, normElement, setVSRC, srcBody } from '../state/elements.js';
 import { makeSurf } from '../core/geometry.js';
 import {
@@ -877,15 +878,19 @@ let memo = { key: null, R: null }, liteMemo = { key: null, R: null };
    is what the file keeps and the panel shows) plus its Turn (degrees a volt) times the volts on its turn and tip
    inputs. What the wires carry to it is the network's alone (a photodiode's output into a drive is a loop through the
    light, which reads nothing), so it is worked out without the light (solve(true)), and is the same on the page and in
-   every worker. The level shown is the drive's DC, and with a clock set (the page's, while a slow drive plays: ui/steer.js)
-   its tones up to STEER_SLOW_HZ as they stand at that moment; quicker tones are left to the photodiodes, which follow
+   every worker. The level shown is the drive's DC, and with the bench's clock live (state/clock.js, while a slow drive
+   plays: ui/steer.js) its tones up to STEER_SLOW_HZ as they stand at its time; quicker tones are left to the photodiodes, which follow
    every drive quasi-statically (opticalSignals), from the mirrors at rest (steer.hold). The tracer poses the mirrors
    for the length of a trace (steerOn, in traceSceneOnce) and its key carries their poses (steerKey). */
 export const STEER_SLOW_HZ = 5;
-const steer = { hold: 0, t: null };
+const steer = { hold: 0 };
 const steerMirrors = () => project.elements.filter(e => e.type === 'mirror' && e.steer && !e.retro);
 const restKey = () => { steer.hold++; try { return traceKeyNow(); } finally { steer.hold--; } };
-const steerVolts = S => !S ? 0 : S.dc + (steer.t === null ? 0 : S.tones.reduce((a, t) => a + (t.f <= STEER_SLOW_HZ ? t.re * Math.cos(2 * Math.PI * t.f * steer.t) - t.im * Math.sin(2 * Math.PI * t.f * steer.t) : 0), 0));
+const steerVolts = S => {
+  if (!S) return 0;
+  const T = clockShown();
+  return S.dc + (CLOCK.live ? S.tones.reduce((a, t) => a + (t.f <= STEER_SLOW_HZ ? t.re * Math.cos(2 * Math.PI * t.f * T) - t.im * Math.sin(2 * Math.PI * t.f * T) : 0), 0) : 0);
+};
 /* how far a mirror stands from rest now, degrees: [turned in the plane, tipped out of it] */
 function steerPose(el) {
   if (steer.hold || !el.steer || el.type !== 'mirror') return [0, 0];
@@ -907,7 +912,10 @@ function steerOn(one) {
 /* a mirror's drives as the page shows them: is any slow enough to play, and which are too quick to */
 const steerTones = (el, slow) => { const L = el.steer ? solve(true).get(el.id) : null; return L ? [L.turn, L.tip].some(S => S && S.tones.some(t => (t.f <= STEER_SLOW_HZ) === slow && Math.hypot(t.re, t.im) > 0)) : false; };
 const steerMoving = () => steerMirrors().some(e => steerTones(e, true));
-const setSteerTime = t => { steer.t = t; };
+/* the slow tones that move the mirrors: [Hz, …], each once, slowest first; and what of them a cycle's steps depend on */
+const steerSlow = () => steerMirrors().flatMap(e => { const L = solve(true).get(e.id); return L ? [L.turn, L.tip].flatMap(S => S ? S.tones.filter(t => t.f <= STEER_SLOW_HZ && Math.hypot(t.re, t.im) > 0) : []) : []; });
+const steerRates = () => [...new Set(steerSlow().map(t => t.f))].sort((a, b) => a - b);
+const steerShape = () => steerSlow().map(t => [t.f, t.re, t.im]);
 export function solve(lite) {
   const els = project.elements.filter(e => e.type === 'elec' && ELEC_KINDS[e.kind]), wires = (project.fibres || []).filter(F => F.wire);
   // with light in it, the bench as a whole (the trace's key) decides it
@@ -2080,7 +2088,7 @@ export const ELEC = {
   chopperReadout: elecChopperReadout,
   moreReadout: elecMoreReadout,
   ports: portList,
-  steerOn, steerKey, steerPose, steerMoving, steerTones, setSteerTime,
+  steerOn, steerKey, steerPose, steerMoving, steerTones, steerRates, steerShape,
   names: elecNames,
   label: el => ELEC_KINDS[el.kind] ? ELEC_KINDS[el.kind].label : 'Electronics',
 };

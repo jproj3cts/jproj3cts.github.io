@@ -12,6 +12,7 @@ workerShim();
 const { loadProject, makeElement } = await import('../../src/state/elements.js');
 const ST = await import('../../src/state/project.js');
 const TRACE = await import('../../src/engines/trace.js');
+const { CLOCK, setClockT } = await import('../../src/state/clock.js');
 const E = await import('../../src/engines/elec.js');
 const { portsOf } = await import('../../src/engines/fibre.js');
 const { detectorReading } = await import('../../src/engines/fibre-face.js');
@@ -150,12 +151,12 @@ test('a steering mirror turns and tips by its volts: the bench shows it where a 
   assert.deepEqual(t1.rest, [135, undefined]);
 });
 
-test('a slow drive moves the mirror on the bench at the page’s clock; a quick one leaves it at its mean for the photodiodes to follow', () => {
+test('a slow drive moves the mirror on the bench at the bench’s clock; a quick one leaves it at its mean for the photodiodes to follow', () => {
   const els = f => [src({ width: 1, rays: 11, power: 1 }), kind('steering', { steerK: 1 }),
     { type: 'detector', id: 'D', name: 'D', x: 100, y: 200, angle: 270, length: 2 }, { type: 'elec', kind: 'sig', id: 'G', name: 'G', x: -60, y: 40, f, amp: 0.3, offset: 0.1, wave: 'sine' }];
   load(els(1));
   const k = portsOf(byId('M')).length - E.elecExtra(byId('M')).length, wire = [{ a: ['G', 0], b: ['M', k], wire: true }];
-  const at = (f, t) => { E.ELEC.setSteerTime(t); load(els(f), wire); const p = E.ELEC.steerPose(byId('M'))[0]; E.ELEC.setSteerTime(null); return p; };
+  const at = (f, t) => { CLOCK.live = t !== null; setClockT(t || 0); load(els(f), wire); const p = E.ELEC.steerPose(byId('M'))[0]; CLOCK.live = false; setClockT(0); return p; };
   // no clock (a worker, a script): the mean
   assert.ok(Math.abs(at(1, null) - 0.1) < 1e-9);
   // 1 Hz, on the clock: over a cycle it swings 0.3° either side of 0.1°

@@ -21,12 +21,12 @@ How to keep it:
   by itself:
   1. Parity tests and one clock: on main (08849561). `test/node/physics-drive-parity.test.mjs` holds where the three agree
      (any one drive on one modulator, 1 Hz to 1 GHz) and, as `todo`, where they do not.
-  2. One drive input a part: branch `claude/modulation-drives`, built. `applyDrive` is the one law, and the bench is set by it
+  2. One drive input a part: on main (26c9596d). `applyDrive` is the one law, and the bench is set by it
      (`driveOn`, `engines/elec.js`); slow drives move on Play (owner, 26 Dec 2026), `ui/drives.js`.
      `test/node/physics-drives-bench.test.mjs` holds the bench's light against the electronics'.
   3. A fast drive on a wire makes sidebands. Today it makes none: a 20 MHz phase modulator before a 1 m delay reads 0 V
      from a generator and 3.5 V from its own drive.
-  4. Several drives at once, and tones with no common period. Today each is worked out alone and they are multiplied: one
+  4. (Proposed next, before 3: it is wrong at any speed. Scope to agree with the owner first.) Several drives at once, and tones with no common period. Today each is worked out alone and they are multiplied: one
      generator on both arms of an interferometer, which should move nothing, reads 3.6 V where 0 V stands, at any speed.
   5. The three views, on the bench, the scope, the analyser and the detectors.
   6. Servo loops on the same laws and clock, their solver their own.

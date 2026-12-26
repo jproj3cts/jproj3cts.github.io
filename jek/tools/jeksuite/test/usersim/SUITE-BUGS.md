@@ -240,3 +240,9 @@ Last clarity visits (K4E K5S K5E).
   61, 71, 86, 96, 105, 119, 121.
 - **JEKsuite's page** CONFIRMED: SU-1 (moving too: 120 of 209), 2, 3, 10, 12, 14, 24, 25, 27, 28, 33, 36, 37 (the pointer; not the blank picture), 45 to 49, 51, 62, 63, 76 to 79, 81, 82, 84 (partly), 89, 93,
   95, 108, 110, 112, 126, 127. SU-54 did not happen again.
+
+## Repaired, 26 Dec 2026 (on `claude/qa-jeksuite`)
+- **JEKsuite's page, first round**: SU-1 to 3, 10 to 12, 14, 24, 25, 27 to 29, 33 (Return and the folder's name), 36, 37 (the pointer), 40, 41, 45 to 52, 62, 63, 76 to 79, 81, 82, 84, 85, 90, 93, 95, 99 to 101, 106, 108 to 110, 112, 114, 126,
+  127. **Second**: SU-9, 13, 17 and 23 (said in JEKsuite), 30, 32, 70, 74, 75, 87 to 89, 104 (its API part waits for the owner's deploy), 128.
+- **Saving**: SU-4, 8, 15, 16, 18 to 20, 42, 55 to 58, 61 (by the note), 71, 86, 96, 98, 105, 119, 121, 129. The lead ran the checker's own scripts for SU-129, 86 and 18 again on the merged build: put right.
+- Left, small: signed out, Save's tip still begins "Needs a free account" while the note says it rightly.

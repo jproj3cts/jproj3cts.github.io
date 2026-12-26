@@ -31,6 +31,7 @@ export const app = {
    (an account not yet known, or the API down, is let through, as an export is). Not in the tests, nor without accounts. */
 export function editGate() {
   if (!acctWhy('change a Part Studio')) return true;
+  if (appHooks.signedOutOf()) return false;
   if (appHooks.cadEditSignIn) appHooks.cadEditSignIn();
   return false;
 }

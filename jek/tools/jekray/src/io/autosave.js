@@ -2,7 +2,7 @@ import { STORE_KEY, cloud, appStoreKey } from '../core/constants.js';
 import { project } from '../state/project.js';
 import { benchToSave, sweepsBegan } from '../ui/sweeps.js';
 import { setStatus, unsaved } from '../ui/actions.js';
-import { cloudChanged, cloudNote, cloudOn } from './cloud.js';
+import { cloudChanged, cloudNote, cloudOn, saver } from './cloud.js';
 import { keepHere, workChanged } from '../../../shared/ui/pro.js';
 import { opticChanged } from './designs.js';
 import { benchKeeper } from '../../../shared/io/earlier.js';
@@ -44,7 +44,7 @@ export function scheduleSave() {
     if (!keepHere()) { workChanged(); setStatus('Not saved: a free account keeps your work'); return; }
     try {
       keeper.write();
-      setStatus(cloud ? (cloud.dirty && !cloud.newer && cloudOn() ? 'Saving to the cloud shortly' : cloudNote || 'Linked to the cloud') : hereSays(project.name));
+      setStatus(cloud ? (cloud.dirty && !cloud.newer && cloudOn() || saver.halted() ? saver.linkSays(cloud) : cloudNote || 'Linked to the cloud') : hereSays(project.name));
     } catch (err) {
       setStatus('This browser has no room to keep your work. Use File \u203a Save as .jekray to keep it as a file.');
     }

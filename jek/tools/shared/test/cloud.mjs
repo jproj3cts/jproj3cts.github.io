@@ -18,6 +18,7 @@ export async function mockCloud(page, bench) {
     if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
     if (path === '/v1/me') return send(me);
     if (path.endsWith('/lease')) return send({ ok: true, held: true });
+    if (path === '/v1/benches/' + bench.id + '/versions') return send({ versions: [{ version: bench.version }] });       // (as it is now, in its history)
     if (path !== '/v1/benches/' + bench.id) return send({});
     if (req.method() === 'GET') return send(bench);
     if (req.method() !== 'PUT') return send({}, 405);

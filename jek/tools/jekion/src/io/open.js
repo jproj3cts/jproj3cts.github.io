@@ -34,11 +34,13 @@ export function scheduleSave() {
     keepWorkNow();
   }, 350);
 }
-let restoredLink = null;
+let restoredLink = null, here = false;
+/* whether the page began from a bench kept in this browser */
+export const savedHere = () => here;
 export const savedLink = () => restoredLink;
 export function restoreSaved() {
   if (TEST_MODE || EMBED) return null;
-  try { const d = JSON.parse(keeper.begin() || 'null'); if (d && d.format === ION_FORMAT) { restoredLink = linkKept(d, JSON.parse(localStorage.getItem('jek-ion-cloud-link') || 'null')); return d; } } catch (err) { /* nothing kept */ }
+  try { const d = JSON.parse(keeper.begin() || 'null'); if (d && d.format === ION_FORMAT) { here = true; restoredLink = linkKept(d, JSON.parse(localStorage.getItem('jek-ion-cloud-link') || 'null')); return d; } } catch (err) { /* nothing kept */ }
   return null;
 }
 /* another bench is about to come in place of this one: a copy kept, and what its cloud copy needs as it leaves */
@@ -51,7 +53,7 @@ export function saveFile() {
   if (!accountGate('save the bench as a file')) return;
   const name = safeFileName(project.name) + '.jekion';
   downloadFile(name, new Blob([JSON.stringify(serialize(), null, 2)], { type: 'application/json' }));
-  toast(downloaded(name)); if (!savesToCloud()) markUnsaved(false); goal('save');
+  toast(downloaded(name, !!cloud && cloud.dirty && !savesToCloud())); if (!savesToCloud() && !(cloud && cloud.dirty)) markUnsaved(false); goal('save');
 }
 /* a project's data opened onto the bench (undoable), with a note of what was changed on the way */
 export function openProjectData(d, name, opts = {}) {

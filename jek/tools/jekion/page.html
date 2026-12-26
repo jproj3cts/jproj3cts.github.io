@@ -38,7 +38,7 @@
             <div class="sep"></div>
             <button type="button" role="menuitem" id="btnCloudList" class="rt-cloud" data-icon="cloud" hidden title="Every bench in the cloud, JEKion’s and JEKray’s, on JEKsuite (it opens in its own tab)">My benches on JEKsuite…</button>
             <button type="button" role="menuitem" id="btnCloudSave" class="rt-cloud" data-icon="upload" data-need="pro" data-what="save to the cloud" hidden title="Put this bench in the cloud, where it saves as you work and keeps its history">Save to cloud</button>
-            <button type="button" role="menuitem" id="btnCloudFork" class="rt-cloud" data-icon="fork" hidden title="Carry on in a new cloud bench, leaving this one as it is">Fork this bench…</button>
+            <button type="button" role="menuitem" id="btnCloudFork" class="rt-cloud" data-icon="fork" hidden title="Carry on in a new cloud bench, leaving this one as it is">Make a copy…</button>
             <button type="button" role="menuitem" id="btnCloudHist" class="rt-cloud" data-icon="history" hidden title="Its versions in the cloud, on JEKsuite: open, compare or restore one (it opens in its own tab)">History of this bench…</button>
             <div class="sep"></div>
             <button type="button" role="menuitem" id="btnImportCad" data-icon="cube" title="Each body of a STEP file becomes an electrode of its own; an STL file one electrode">Import electrodes (.step, .stl)…</button>
@@ -217,7 +217,7 @@
   </dialog>
   <dialog class="rt-dialog rt-wide" id="subDialog" aria-labelledby="subTitle">
     <h2 id="subTitle">JEKrayPro</h2>
-    <p>Keep your benches in the cloud, from every JEK app: open them on any computer, go back to any earlier version, fork one to try an idea without touching the original, and organise them in folders in JEKsuite. Keep your own parts and assemblies to use on any bench, work with a team in a shared workspace, and make any number of share links. The optimisers and tolerancing, scripts and File › Export › Data need JEKrayPro too. Saving files, the other exports and the rest of the work in the apps need only a free account.</p>
+    <p>Keep your benches in the cloud, from every JEK app: open them on any computer, go back to any earlier version, copy one to try an idea without touching the original, and organise them in folders in JEKsuite. Keep your own parts and assemblies to use on any bench, work with a team in a shared workspace, and make any number of share links. The optimisers and tolerancing, scripts and File › Export › Data need JEKrayPro too. Saving files, the other exports and the rest of the work in the apps need only a free account.</p>
     <p class="rt-founding"><b>Founding member price.</b> Subscribe while JEKray is in its open beta and you keep the price you start on for as long as your subscription carries on, whatever later prices are.</p>
     <div id="subPlans"></div>
     <p class="rt-subsmall">Prices include VAT where it applies. Payment is taken securely by Stripe; cancel any time from Billing in the account menu. By subscribing you agree to the <a href="/jek/terms.html" target="_blank">JEKrayPro Terms</a>.</p>
@@ -322,7 +322,8 @@
     <div class="rt-actions">
       <button class="rt-btn" id="ccTheirs" type="button">Open the newer one</button>
       <button class="rt-btn" id="ccCopy" type="button">Keep mine as a copy</button>
-      <button class="rt-btn primary" id="ccMine" type="button">Save mine over it</button>
+      <button class="rt-btn" id="ccMine" type="button">Save mine over it</button>
+      <button class="rt-btn" id="ccLater" type="button">Decide later</button>
     </div>
   </dialog>
 

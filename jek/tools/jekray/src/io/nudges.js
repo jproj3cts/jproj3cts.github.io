@@ -2,7 +2,7 @@ import { cloud } from '../core/constants.js';
 import { phoneSheet } from '../ui/panel.js';
 import { h } from '../../../shared/ui/dom.js';
 import { saveFile, toast } from '../ui/actions.js';
-import { cloudLink, cloudMenuShown, cloudPush } from './cloud.js';
+import { cloudLink, cloudMenuShown, cloudPush, saver } from './cloud.js';
 import { menuIcons } from './packs.js';
 import { autosaveNow, scheduleSave } from './autosave.js';
 import { goal, track } from '../../../shared/io/usage.js';
@@ -260,7 +260,7 @@ export function wireNudges() {
     keepWork: () => { if (!EMBED) autosaveNow(true); },
     // a cloud bench with unsaved edits goes up once a plan, or the account, is there (edits made offline, or before a reload)
     planActive: () => { if (cloud && cloud.dirty) cloudPush({ quiet: true }); },
-    accountLoadedHere: () => { if (account && cloud && cloud.dirty) cloudPush({ quiet: true }); offerShown(); workSignedIn(); },
+    accountLoadedHere: () => { if (account && cloud && !saver.lease.held) saver.leaseStart(); if (account && cloud && cloud.dirty) cloudPush({ quiet: true }); offerShown(); workSignedIn(); },
     accountChanged: () => cloudMenuShown(),
     // what was changed while the account was still being looked up, kept once it is known to be signed in
     keepNow: () => { if (!cloud) scheduleSave(); },

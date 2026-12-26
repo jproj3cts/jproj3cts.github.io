@@ -981,6 +981,12 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
 .rt-toast .rt-toastact { margin-left: 0.3rem; font-weight: 600; }
 .rt-save.rt-acctneed { align-items: center; }
 .rt-save.rt-acctneed::after { margin-left: 0.1em; font-size: 0.66rem; }
+
+/* a note that stays until it is put away (ui/stay-note.js) */
+.jek-stay { position: fixed; left: 1rem; bottom: 3rem; z-index: 900; width: min(23rem, calc(100vw - 2rem)); box-sizing: border-box; padding: 0.7rem 0.85rem; border: 1px solid var(--jek-line); border-radius: 8px; background: var(--jek-panel); color: var(--jek-ink); font-size: 0.875rem; box-shadow: 0 6px 20px rgb(0 0 0 / 0.18); }
+.jek-stay p { margin: 0; }
+.jek-stay .rt-actions { margin-top: 0.6rem; }
+.rt-kiosk .jek-stay { display: none; }
   /* JEKcad styles, loaded after shared/base.css. */
   .cad-app .rt-wrap { max-width: none; }
   .cad-space { display: inline-flex; align-items: center; gap: 0.4rem; flex: none; margin: 0 0.8rem 0 0.1rem; padding: 0.2rem 0.45rem 0.2rem 0.3rem; border-radius: 4px; font-size: 0.95rem; font-weight: 700; letter-spacing: -0.01em; color: var(--jek-ink); text-decoration: none; }
@@ -1265,7 +1271,7 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
             <div class="sep"></div>
             <button type="button" role="menuitem" id="btnCloudList" class="rt-cloud" data-icon="cloud" data-need="account" data-what="see your part studios in the cloud" hidden title="Your part studios in the cloud, on JEKsuite (it opens in its own tab)">My part studios on JEKsuite…</button>
             <button type="button" role="menuitem" id="btnCloudSave" class="rt-cloud" data-icon="upload" data-need="pro" data-what="save to the cloud" hidden title="Put this Part Studio in the cloud, where it saves as you work and keeps its history">Save to cloud</button>
-            <button type="button" role="menuitem" id="btnCloudFork" class="rt-cloud" data-icon="fork" hidden>Fork this Part Studio…</button>
+            <button type="button" role="menuitem" id="btnCloudFork" class="rt-cloud" data-icon="fork" hidden>Make a copy…</button>
             <button type="button" role="menuitem" id="btnCloudHist" class="rt-cloud" data-icon="cloudhist" hidden title="The versions the cloud keeps, on JEKsuite: open or restore one, on any computer (it opens in its own tab)">History in the cloud…</button>
             <div class="sep"></div>
             <button type="button" role="menuitem" id="btnShare" data-icon="link" data-need="account" data-what="share a link" title="Your share links, and a new one that opens this Part Studio as it is now">Share a link…</button>
@@ -1501,7 +1507,7 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
   </dialog>
   <dialog class="rt-dialog rt-wide" id="subDialog" aria-labelledby="subTitle">
     <h2 id="subTitle">JEKrayPro</h2>
-    <p>Keep your benches in the cloud, from every JEK app: open them on any computer, go back to any earlier version, fork one to try an idea without touching the original, and organise them in folders in JEKsuite. Keep your own parts and assemblies to use on any bench, work with a team in a shared workspace, and make any number of share links. The optimisers and tolerancing, scripts and File › Export › Data need JEKrayPro too. Saving files, the other exports and the rest of the work in the apps need only a free account.</p>
+    <p>Keep your benches in the cloud, from every JEK app: open them on any computer, go back to any earlier version, copy one to try an idea without touching the original, and organise them in folders in JEKsuite. Keep your own parts and assemblies to use on any bench, work with a team in a shared workspace, and make any number of share links. The optimisers and tolerancing, scripts and File › Export › Data need JEKrayPro too. Saving files, the other exports and the rest of the work in the apps need only a free account.</p>
     <p class="rt-founding"><b>Founding member price.</b> Subscribe while JEKray is in its open beta and you keep the price you start on for as long as your subscription carries on, whatever later prices are.</p>
     <div id="subPlans"></div>
     <p class="rt-subsmall">Prices include VAT where it applies. Payment is taken securely by Stripe; cancel any time from Billing in the account menu. By subscribing you agree to the <a href="/jek/terms.html" target="_blank">JEKrayPro Terms</a>.</p>
@@ -1514,7 +1520,8 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
     <div class="rt-actions">
       <button class="rt-btn" id="ccTheirs" type="button">Open the newer one</button>
       <button class="rt-btn" id="ccCopy" type="button">Keep mine as a copy</button>
-      <button class="rt-btn primary" id="ccMine" type="button">Save mine over it</button>
+      <button class="rt-btn" id="ccMine" type="button">Save mine over it</button>
+      <button class="rt-btn" id="ccLater" type="button">Decide later</button>
     </div>
   </dialog>
 
@@ -1576,6 +1583,8 @@ const appHooks = {
   tasterLeft: () => null, tasterUse: () => false, tasterOut: () => false, tasterRefresh() {},
   // the account as an export asks after it (ui/pro.js): accounts here, signed in, known (the API has said); and its sign-in prompt
   account: () => ({ on: false, signedIn: false, known: false }), exportSignIn() {},
+  // signed out part way with a cloud document here: said, with the way back in, in place of any other prompt (true when so)
+  signedOutOf: () => false,
   // the usage counts (io/usage.js, all apps): the API's address, and the plan tier the counts are filed under
   apiBase: () => '', usageTier: () => 'anon',
   // the account (io/account.js, all apps): what each app adds to it or does around it
@@ -7750,6 +7759,7 @@ function designPro(what) {
   if (freeWork(what) || (shareWork(what) && !appHooks.account().signedIn)) return accountGate(what);
   const why = designWhy(what);
   if (!why) return true;
+  if (/^Sign in/.test(why) && appHooks.signedOutOf()) return false;
   // a free account's share links, while it has any left (io/tasters.js)
   if (!/^Sign in/.test(why) && appHooks.tasterUse(what)) return true;
   // signed out, the sign-in card says what is needed (cloud.js proFix); signed in, why, and the plans (or the card for share links all in use)
@@ -7774,6 +7784,7 @@ const acctWhy = what => { const a = appHooks.account(); return acctWhyOf(a.on, a
 /* before the export is done: true when it may be; otherwise the sign-in prompt, saying why */
 function accountGate(what) {
   if (!acctWhy(what)) return true;
+  if (appHooks.signedOutOf()) return false;
   appHooks.exportSignIn(what);
   return false;
 }
@@ -8042,6 +8053,19 @@ function h(tag, attrs, ...kids) {
   for (const k of kids) if (k !== null && k !== undefined && k !== false) n.append(k);
   return n;
 }
+/* A note that stays until it is put away (one of each name at a time): something the person will want to know whenever
+   they come back to the page, with what they can do about it. acts: [{ label, fn }] */
+function stayNote(name, text, acts = []) {
+  const id = 'stay-' + name, old = document.getElementById(id); if (old) old.remove();
+  const el = h('div', { id, class: 'jek-stay', role: 'status' }, h('p', null, text), h('div', { class: 'rt-actions' },
+    ...acts.map(a => h('button', { type: 'button', class: 'rt-btn', onclick: () => { el.remove(); a.fn(); } }, a.label)),
+    h('button', { type: 'button', class: 'rt-btn', 'data-shut': '', onclick: () => el.remove() }, 'Close')));
+  document.body.append(el);
+  return el;
+}
+function stayNoteOff(name) { const el = document.getElementById('stay-' + name); if (el) el.remove(); }
+/* New, from JEKsuite, over work that is nowhere but in this browser: said, with the way back to it */
+const keptNote = (name, where, again) => stayNote('kept', '\u201c' + (name || 'Untitled') + '\u201d was not saved to the cloud or a file. It is kept in this browser, in ' + where + '.', [{ label: 'Open it again', fn: again }]);
 /* ==========================================================================
    Saving a cloud bench, for every app (JEKray, JEKion, JEKfilm, JEKcad): one set of rules, so that none of them writes
    over work it has not seen. Each app gives its own words and its own screen (cloudSaver's `app`); what is saved, when,
@@ -8061,6 +8085,9 @@ function h(tag, attrs, ...kids) {
      named            the bench's name here when it last agreed with the cloud's: the name is sent only once it has been
                       changed here, so a save never puts back a name changed elsewhere (JEKsuite's Rename, a fork)
      keepFirst        an Undo has gone back past a newer version opened here: that one is kept before this is saved over it
+     safe             the version of the cloud's this copy need not keep before it is replaced: saved from here, or known to
+                      be in the history. Any other (someone else's, another tab's or device's, an autosave perhaps) is kept
+                      by the first save from here that replaces it, and that once
      newer            the version the person has been asked about and has not answered: nothing is saved meanwhile
 
    The rules. A save says which version it is based on, and the API refuses it (409) when the cloud has a newer one. Then:
@@ -8073,12 +8100,15 @@ function h(tag, attrs, ...kids) {
    Saving over the newer one keeps it first. The API as deployed keeps a version in the history only now and then, so what
    is about to be replaced may be in no history: it is put back up as a labelled version of itself, and this copy's saved on
    top of that. Each of the two is refused if anything was saved in between, and then both start again from what is there.
-   A closing page (keepalive) only ever makes the plain save, which the API refuses rather than write over anything.
+   A closing page (keepalive) makes the plain save, which the API refuses rather than write over anything. When what it
+   replaces has to be kept first, an API that keeps does both in the one request; with one that does not, the keeping is
+   seen to while the page is open (kept in the history already? leaseRenew looks), so that this is rare as a page closes.
    ========================================================================== */
-const CLOUD_SAVE_EVERY = 30000, CLOUD_TRY_AGAIN = 60000, CLOUD_LEASE_EVERY = 60000;
+const CLOUD_SAVE_EVERY = 30000, CLOUD_TRY_AGAIN = 60000, CLOUD_LEASE_EVERY = 60000, CLOUD_CUT_AGAIN = 10000;
 /* a request a closing page makes may carry 64 KB in all, in bytes */
 const KEEPALIVE_MAX = 60000;
 const textMark = t => { let h1 = 0x811c9dc5, h2 = 0x1b873593; for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); h1 = Math.imul(h1 ^ c, 0x01000193); h2 = Math.imul(h2 + c, 0x5bd1e995) ^ (h2 >>> 13); } return t.length + ':' + (h1 >>> 0).toString(36) + (h2 >>> 0).toString(36); };
+const FILLED_IN = { modk: 100, fmk: 1, vsat: 1, vpi: 5 };
 /* A bench's mark. Two copies have the same one when all that differs is when each was saved, what it is called and where
    it was being looked at from (the views, the tab on show): looking around is not a change to quarrel over. */
 function benchMark(text) {
@@ -8086,16 +8116,19 @@ function benchMark(text) {
     const a = JSON.parse(text);
     for (const k of ['saved', 'view', 'tab', 'active', 'name', 'cloudOf', 'cloudLink', 'keptBy', 'keptAt', 'unsaved', 'swept']) delete a[k];
     if (!a.labelFixed) delete a.labelMm;                         // (worked out from the view, once it is drawn)
+    // (a modulation input's strength, written in by a part's panel as it is first opened: the same as when it is left out)
+    if (Array.isArray(a.elements)) a.elements = a.elements.map(e => (e && Object.keys(FILLED_IN).some(k => e[k] === FILLED_IN[k]) ? Object.fromEntries(Object.entries(e).filter(([k, v]) => FILLED_IN[k] !== v)) : e));
     if (Array.isArray(a.benches)) a.benches = a.benches.map(b => ({ id: b.id, name: b.name }));
     return textMark(JSON.stringify(a));
   } catch (err) { return textMark(String(text)); }
 }
 /* the name to send with a save: only one changed here since it last agreed with the cloud's */
 const nameToSend = (link, now) => (now === (link.named === undefined ? link.name : link.named) ? undefined : now);
-/* what a newer version in the cloud (its text) is to this copy: 'same', 'own', 'newer' (nothing changed here) or 'ask' */
+/* what a newer version in the cloud (its text) is to this copy: 'same', 'own' (or what this one was made from, put back
+   up to keep it), 'newer' (nothing changed here) or 'ask' */
 function meetHow(link, theirs, mine) {
   const t = benchMark(theirs), m = benchMark(mine);
-  return t === m ? 'same' : (link.sent || []).includes(t) ? 'own' : m === link.base ? 'newer' : 'ask';
+  return t === m ? 'same' : (link.sent || []).includes(t) || t === link.base ? 'own' : m === link.base ? 'newer' : 'ask';
 }
 /* This copy saved over whatever is in the cloud now, which is kept in the history first. put(version, body) saves on top
    of that version. seen: the version this copy is based on, which needs no keeping. only: the one version it may be saved
@@ -8127,8 +8160,9 @@ const openedOld = (name, version, what, undo = true) => 'Version ' + version + '
    Save and Ctrl+S put the work in the cloud for someone who can keep it there (JEKrayPro, or a team with a plan), and in a
    file for anyone else; the File menu has both, and the key beside the one it does. settled: the account being looked up,
    waited for a moment, so that a Save pressed as the page opens goes to the right place */
-async function barSave({ settled, toCloud, cloud, file }) {
+async function barSave({ settled, out, toCloud, cloud, file }) {
   if (settled) await Promise.race([settled, new Promise(r => setTimeout(r, 3000))]);
+  if (out && await out()) return undefined;             // (signed out part way: neither, until signed in again)
   return toCloud() ? cloud() : file();
 }
 /* the button, its dot and the menu's key saying which. words: { cloud, file }, what Save does */
@@ -8145,7 +8179,10 @@ function saveShown(toCloud, words) {
 }
 /* where a new one goes unless another place is chosen: the person's own when it can keep it, else a team's that can */
 const savePlace = places => (places.find(w => w.kind === 'personal' && w.active) || places.find(w => w.active) || places[0] || {}).id;
-const downloaded = name => 'Downloaded \u201c' + name + '\u201d to this computer';
+const downloaded = (name, old) => 'Downloaded \u201c' + name + '\u201d to this computer' + (old ? '. The copy in the cloud is still the older one' : '');
+/* what is said of a cloud document that is not being saved there: signed out part way, or its plan over */
+const SIGNED_OUT = 'You have been signed out. Sign in to go on saving; your work is kept in this browser';
+const PLAN_ENDED = 'Not saved to the cloud: its plan has ended. Your work is kept in this browser';
 /* ---------- what the person is at ----------
    A bench must not change under someone's hands. held: a pointer down (a part, a pan, a slider); boxed: in a box to type in,
    on the page they are in, or with something typed in it and not yet entered; a dialog open. stirring: any of these just now */
@@ -8200,13 +8237,24 @@ const savedAgo = t => {
      unask()                     that question taken away: another bench is here now
      lease()                     who is editing changed: shown; askLock(): said, when a save was wanted
      saved(link, opts), kept(link, version), refused(err, opts) (402), signedOut()
+     based(link, text)           (or none) the version this copy is based on now, as it is in the cloud
+     keptIn, historyIn           the app's own words for where its earlier versions and the cloud's are ('File \u203a \u2026')
+     openMine(text, name)        a version that was here opened again, no longer the cloud's
+     standing(link)              '', 'out' (signed out, for sure) or 'ended' (no plan where the bench is now); lookAgain(): the
+                                 account looked at again, whether someone is signed in; signIn(): the ways in, opened
      thing                       'bench', 'Part Studio', 'coating' */
 function cloudSaver(app) {
-  let timer = null, waiting = null, idle = [], busy = false, again = false, edits = 0, chan = null;
+  let timer = null, waiting = null, idle = [], busy = false, again = false, edits = 0, looked = 0, told = 0, own = false, heardTab = null, cut = {}, chan = null;
   const lease = { held: false, editing: null, timer: null, keeps: false };        // keeps: the API keeps what a save goes over (else saveOver does, in two steps)
   const page = Math.random().toString(36).slice(2);
   const other = 'another tab or device', lockedBy = () => 'Not saved: ' + (lease.editing ? lease.editing.name : 'someone') + ' is editing';
+  const labelOf = h => (theirs(h.updated_by) ? 'Saved by ' + h.updated_by.name : 'From ' + other);
   const theirs = by => !!by && by.id !== app.me();
+  const standing = link => (app.standing && link ? app.standing(link) : '');
+  const haltWords = { out: SIGNED_OUT, ended: PLAN_ENDED };
+  const sayOut = () => { app.say(SIGNED_OUT); app.toast(SIGNED_OUT, true, app.signIn ? { label: 'Sign in', stays: true, fn: app.signIn } : undefined); };
+  /* the API says no one is signed in */
+  function out() { const link = app.link(), known = standing(link) === 'out'; app.signedOut(); if (link && !known) sayOut(); }
   const later = (ms, opts) => { clearTimeout(timer); timer = setTimeout(() => { timer = null; push(opts); }, ms); };
   const askLater = 'Not saved: changed in ' + other + '. Save to cloud asks which to keep';
   /* the link as it is once the bench here and the cloud's agree */
@@ -8222,9 +8270,11 @@ function cloudSaver(app) {
     const link = app.link();
     if (!link) return;
     edits++; link.dirty = true;
+    if (standing(link)) { app.say(haltWords[standing(link)]); return; }       // (kept here, and it goes on saying so)
     if (!app.on()) return;
     if (!timer) later(CLOUD_SAVE_EVERY, {});       // (from the first change: someone who never stops is saved too)
   }
+  const owed = link => link.keepFirst || link.version !== link.safe;           // (what the next save replaces is to be kept first)
   const nothingNew = link => !link.dirty || (!!link.base && benchMark(app.content()) === link.base);
   const putBench = (id, version, body, closing) => {
     const text = JSON.stringify(body);
@@ -8236,19 +8286,21 @@ function cloudSaver(app) {
   async function sendLeft(link, content, name) {
     if (!link || !link.dirty) return;
     const mark = benchMark(content);
+    if (mark === link.base && !link.keepFirst && !link.byHand && !link.label && !(link.sent || []).length && nameToSend(link, name) === undefined) { link.dirty = false; return; }        // (nothing in it that the cloud has not)
     try {
       if (!app.on() || link.newer || link.keepFirst) throw new Error('not now');
       sending(link, mark);
-      const body = { content, name: nameToSend(link, name) };
+      const body = { content, name: nameToSend(link, name), ...(link.byHand ? { checkpoint: true } : {}) };
       let out;
-      try { out = await putBench(link.id, link.version, body, true); }
+      try { out = !owed(link) ? await putBench(link.id, link.version, body, true) : lease.keeps ? await putBench(link.id, link.version, Object.assign({ keep: true }, body), true)
+        : (await saveOver({ api: app.api, id: link.id, put: (v, x) => putBench(link.id, v, x), body, only: link.version, label: labelOf })).out; }
       catch (err) {
         // (refused, when the newer one is this copy's own save, still on its way as the bench was left: on top of that)
         const head = err.status === 409 && await app.api('/v1/benches/' + link.id);
         if (!head || !link.sent.includes(benchMark(head.content))) throw err;
         out = await putBench(link.id, head.version, body, true);
       }
-      Object.assign(link, { version: out.version, name: out.name || link.name, base: mark, sent: [], dirty: false });
+      Object.assign(link, { version: out.version, safe: out.version, name: out.name || link.name, base: mark, sent: [], dirty: false }); delete link.byHand;
       tell({ id: link.id, version: out.version, name: out.name });
     } catch (err) { app.toast('The last changes to \u201c' + link.name + '\u201d did not reach the cloud. They are in ' + (app.keptIn || 'Earlier versions, in this browser') + '.', true); }
   }
@@ -8261,8 +8313,17 @@ function cloudSaver(app) {
     if (link.newer && !opts.checkpoint && !opts.over) { app.say(askLater); return false; }
     if (busy && opts.checkpoint && !opts.keepalive) { await new Promise(r => idle.push(r)); return app.link() === link ? push(opts) : false; }      // (Save pressed while one is on its way: after it)
     if (busy) { again = true; return false; }
+    // just now kept in the history, by a Save before this one (or the try that made up for one): not a second time
+    if (opts.checkpoint && !opts.over && cut.id === link.id && cut.version === link.version && Date.now() - cut.t < CLOUD_CUT_AGAIN && benchMark(app.content()) === link.base && !link.newer && !(link.sent || []).length && nameToSend(link, app.name()) === undefined) return true;
+    // nothing is different from what is in the cloud (a part picked, the view moved): no version is made of it
+    if (!opts.checkpoint && !opts.over && link.dirty && !link.newer && !link.label && !link.byHand && !link.keepFirst && !(link.sent || []).length && nothingNew(link) && nameToSend(link, app.name()) === undefined) {
+      clearTimeout(timer); timer = null; link.dirty = false; app.keep(); app.say('Saved to the cloud'); app.saved(link, { same: true });
+      return true;
+    }
     clearTimeout(timer); timer = null;
     busy = true; again = false;
+    if (opts.checkpoint && !opts.quiet) link.byHand = true;              // (asked for: kept in the history even when it only goes up at a later try, after a reload perhaps)
+    const byHand = !!link.byHand, tried = byHand && opts.quiet;
     const content = app.content(), typed = app.name(), at = edits, mark = benchMark(content), label = link.label;
     const put = (version, body) => putBench(link.id, version, body, opts.keepalive);
     if (!opts.keepalive) app.say('Saving to the cloud\u2026');
@@ -8272,14 +8333,17 @@ function cloudSaver(app) {
     // (asked for by hand: said where it is seen, not only in the File menu's line)
     const failed = text => { app.say(text); if (opts.checkpoint && !opts.quiet) app.toast(text + '. It is kept in this browser meanwhile', true); };
     try {
-      const body = { content, name: nameToSend(link, typed), checkpoint: !!opts.checkpoint || !!label, label: label || undefined };
-      const over = opts.over || link.keepFirst, atOnce = over && lease.keeps && await put(link.version, Object.assign({ over: !!opts.over, keep: !!link.keepFirst }, body));
+      const body = { content, name: nameToSend(link, typed), checkpoint: !!opts.checkpoint || byHand || !!label, label: label || undefined };
+      const over = opts.over || owed(link), atOnce = over && lease.keeps && await put(link.version, Object.assign({ over: !!opts.over, keep: !!owed(link) }, body));
       const { out, kept } = atOnce ? { out: atOnce, kept: atOnce.kept } : over
-        ? await saveOver({ api: app.api, id: link.id, put, body, seen: link.keepFirst ? null : link.version, only: opts.over ? null : link.version, label: h => (theirs(h.updated_by) ? 'Saved by ' + h.updated_by.name : 'From ' + other) })
+        ? await saveOver({ api: app.api, id: link.id, put, body, seen: owed(link) ? null : link.version, only: opts.over ? null : link.version, label: labelOf })
         : { out: await put(link.version, body), kept: null };
       if (body.name !== undefined) link.named = typed;
-      Object.assign(link, { version: out.version, base: mark, sent: [], dirty: app.link() === link && edits !== at });
-      delete link.newer; delete link.label; delete link.keepFirst;
+      if (app.based) app.based({ id: link.id, version: out.version }, content);
+      Object.assign(link, { version: out.version, safe: out.version, base: mark, sent: [], dirty: app.link() === link && edits !== at });
+      if (body.checkpoint) cut = { id: link.id, version: out.version, t: Date.now() };
+      own = true;                                                  // (work done here is in the cloud's version now)
+      delete link.newer; delete link.label; delete link.keepFirst; delete link.byHand;
       tell({ id: link.id, version: out.version, name: out.name });
       if (app.link() !== link) { if (out.name) link.name = out.name; return false; }             // another bench was opened meanwhile
       takeName(link, out.name);
@@ -8287,6 +8351,7 @@ function cloudSaver(app) {
       app.keep();
       app.say('Saved to the cloud ' + new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }));
       app.saved(link, opts);
+      if (tried && !opts.keepalive) app.toast('Saved to the cloud now, and kept in its history');
       if (kept && opts.over) { app.kept(link, kept); return 'said'; }
       return true;
     } catch (err) {
@@ -8297,8 +8362,8 @@ function cloudSaver(app) {
         app.say(lockedBy());
         if (!opts.quiet && !opts.keepalive) app.askLock();
       }
-      else if (err.status === 402) { app.say('Not saved to the cloud: that needs JEKrayPro'); app.refused(err, opts); }
-      else if (err.status === 401) { app.say('Not saved: signed out'); app.signedOut(); }
+      else if (err.status === 402) { app.say(PLAN_ENDED); app.refused(err, opts); }
+      else if (err.status === 401) out();
       else if (err.status === 404) app.unlink();
       else if (err.status && err.status < 500 && err.status !== 429) failed('Not saved to the cloud: ' + err.message);
       else { failed(err.status ? 'Not saved to the cloud: ' + err.message + ' It is tried again in a minute' : 'Offline: will save to the cloud when back'); later(CLOUD_TRY_AGAIN, { quiet: true }); }
@@ -8318,39 +8383,44 @@ function cloudSaver(app) {
     if (app.link() !== link || busy || !(head.version > link.version)) return false;
     const how = (h => (h === 'ask' && opts.renewed && nothingNew(link) ? 'newer' : h))(meetHow(link, head.content, app.content()));
     if (how === 'same') {
-      link.version = head.version; link.dirty = false; link.base = benchMark(app.content()); link.sent = []; delete link.newer;
+      link.version = head.version; if ((link.sent || []).includes(benchMark(head.content))) link.safe = head.version;
+      link.dirty = false; link.base = benchMark(app.content()); if (app.based) app.based(link, head.content); link.sent = []; delete link.newer;
       takeName(link, head.name); app.keep(); app.say('Saved to the cloud'); app.saved(link, { same: true });
       return true;
     }
-    if (how === 'own') { link.version = head.version; delete link.newer; takeName(link, head.name); return push(Object.assign({}, opts, { keepalive: false })); }
+    if (how === 'own') { link.version = link.safe = head.version; delete link.newer; takeName(link, head.name); return push(Object.assign({}, opts, { keepalive: false })); }
     if (how === 'newer') return (await follow(link, head.updated_by)) ? 'said' : false;
     // both changed: asked, once for each newer version (Save to cloud asks again)
     app.say(askLater);
     if (link.newer === head.version && !opts.checkpoint) return false;
     if (!opts.checkpoint && stirring()) { waitFor(link); return false; }
     link.newer = head.version;
-    app.ask(head, '\u201c' + link.name + '\u201d was saved ' + (theirs(head.updated_by) ? 'by ' + head.updated_by.name : 'from ' + other) + (head.updated_at ? ', ' + savedAgo(head.updated_at) : '') + ', after it was opened here. There are changes here that are not in it. Which one do you want to carry on with? The other is kept: yours in Earlier versions (File menu), the cloud\u2019s in its history.', {
-      theirs: async () => { try { if (app.link() === link) await takeUp(link, () => true); } catch (err) { app.toast(err.message, true); } },
+    app.ask(head, '\u201c' + link.name + '\u201d was saved ' + (theirs(head.updated_by) ? 'by ' + head.updated_by.name : 'from ' + other) + (head.updated_at ? ', ' + savedAgo(head.updated_at) : '') + ', after it was opened here. There are changes here that are not in it. Which one do you want to carry on with? The other is kept: yours in ' + (app.keptIn || 'Earlier versions, in this browser') + ', the cloud\u2019s in ' + (app.historyIn || 'its history') + '.', {
+      theirs: async () => { try { if (app.link() === link) await takeUp(link, () => true, head.updated_by, true); } catch (err) { app.toast(err.message, true); } },
       mine: () => { if (app.link() === link) push({ over: true, checkpoint: true }); },
     });
     return false;
   }
   /* the cloud's newer version in the place of what is here, everything else as it was: true when it is, false when free()
      called it off, else undefined (it went elsewhere) */
-  async function takeUp(link, free) {
+  async function takeUp(link, free, by, asked) {
     let back = null, off = false;
+    // (what was here is the person's own work, unsaved or the last they saved: a word that stays until they have seen it)
+    const mine = asked || !nothingNew(link) || (own && link.safe === link.version && heardTab !== link.id) ? { text: app.content(), name: app.name() } : null;
     const ok = await app.open(link.id, () => { off = app.link() !== link || !free(); if (!off && app.stay) back = app.stay(); return !off; });
     if (off) return false;
     if (!ok) return undefined;
     app.forget();
     if (back) back();
+    if (mine && app.openMine && typeof document !== 'undefined') stayNote('replaced', '\u201c' + mine.name + '\u201d is now the version ' + (theirs(by) ? by.name + ' saved' : 'saved from ' + other) + '. Yours, as it was here, is kept in ' + (app.keptIn || 'this browser') + '.', [{ label: 'Open mine', fn: () => app.openMine(mine.text, mine.name) }]);
+    own = false; heardTab = null;
     return true;
   }
   const atWork = () => handsFull() || !!(app.atWork && app.atWork());
   /* the same, by itself, when nothing here would be lost by it; it waits until the person's hands are off the bench */
   async function follow(link, by) {
     try {
-      const ok = atWork() ? false : await takeUp(link, () => nothingNew(link) && !atWork());
+      const ok = atWork() ? false : await takeUp(link, () => nothingNew(link) && !atWork(), by);
       if (ok === false && app.link() === link) { app.say('A newer version is in the cloud: it is shown once you are done here'); waitFor(link); }
       if (!ok) return false;
       whenSeen(() => app.toast(theirs(by) ? by.name + ' saved a newer version of this ' + app.thing + ': it is shown now.' : 'Opened the newer version of \u201c' + link.name + '\u201d, saved from ' + other));
@@ -8369,9 +8439,11 @@ function cloudSaver(app) {
   async function leaseStart() {
     clearTimeout(lease.timer); lease.timer = null;
     Object.assign(lease, { held: false, editing: null });
-    app.lease();
+    app.lease(); stand();
     if (app.link() && app.on()) await leaseRenew();
   }
+  /* the line that says where the bench is kept, when it is not being saved to the cloud */
+  function stand() { const s = standing(app.link()); if (s === 'out' || s && app.link().dirty) app.say(haltWords[s]); return s; }
   async function leaseRenew(take) {
     const link = app.link();
     if (!link || !app.on()) return;
@@ -8380,7 +8452,7 @@ function cloudSaver(app) {
     catch (err) {
       if (app.link() !== link) return;
       if (err.status === 404) { app.unlink(); return; }
-      if (err.status === 401) { app.signedOut(); return; }
+      if (err.status === 401) { out(); return; }
     } finally {
       if (app.link() === link) { clearTimeout(lease.timer); lease.timer = setTimeout(() => leaseRenew(), CLOUD_LEASE_EVERY); }
     }
@@ -8390,12 +8462,19 @@ function cloudSaver(app) {
     app.lease(was, take);
     if (!lease.held && lease.editing) app.say(lockedBy());
     else if (!was && lease.held && !link.newer) { app.say(link.dirty ? 'Saving to the cloud\u2026' : 'Saved to the cloud'); if (link.dirty && !timer && !take) later(2000, { quiet: true }); }
+    // (an API that keeps nothing by itself as a save replaces it: whether this version is in the history, looked at now)
+    if (!r.keeps && r.version === link.version && !link.keepFirst && link.version !== link.safe && looked !== link.version) inHistory(link);
     if (r.version === link.version && !busy && r.name && r.name !== link.name) { takeName(link, r.name); app.keep(); }        // (renamed on another computer)
     if (!(r.version > link.version) || busy) return;             // (busy: the newer one may be the save on its way)
     if (nothingNew(link)) { if (!waiting) await meet(link, { renewed: true }); return; }
     if (take) return;                                            // (taking over: what is here goes on top, below)
-    if (!lease.held && lease.editing) { if (was) app.toast(lease.editing.name + ' took over this ' + app.thing + ' and saved it. Your changes here are not in the cloud: take it back, or work on a copy.', true); return; }
+    if (!lease.held && lease.editing) { if (was || told !== r.version) app.toast(lease.editing.name + (was ? ' took over this ' + app.thing + ' and saved it' : ' saved a newer version of this ' + app.thing) + '. Your changes here are not in the cloud: take it back, or work on a copy.', true); told = r.version; return; }
     if (link.newer !== r.version) await meet(link);
+  }
+  async function inHistory(link) {
+    const v = looked = link.version;
+    try { const list = await app.api('/v1/benches/' + link.id + '/versions'); if (link.version === v && (list.versions || []).some(x => x.version === v)) link.safe = v; }
+    catch (err) { looked = 0; }
   }
   /* taken over from whoever is editing: what is here saved over theirs, which is kept first */
   async function takeOver() {
@@ -8420,7 +8499,7 @@ function cloudSaver(app) {
     if (!m || m.page === page || !link || m.id !== link.id) return;
     if (m.name && !(m.version > link.version)) { takeName(link, m.name); app.keep(); }
     if (m.gone) setTimeout(() => leaseRenew(), 1500);            // (this tab is still here: the lease taken again, which an API from before a lease a tab let go of)
-    else if (m.version > link.version || m.changed) leaseRenew();
+    else if (m.version > link.version || m.changed) { heardTab = link.id; leaseRenew(); }
   }
   function wire() {
     watchHands();
@@ -8433,9 +8512,13 @@ function cloudSaver(app) {
     window.addEventListener('pageshow', e => { if (e.persisted) leaseStart(); });
   }
   /* a new link, or none */
-  function relink(link) { clearTimeout(timer); clearTimeout(waiting); timer = waiting = null; again = false; app.unask(); app.setLink(link); return leaseStart(); }
+  function relink(link) { looked = 0; own = false; clearTimeout(timer); clearTimeout(waiting); timer = waiting = null; again = false; app.unask(); app.setLink(link); return leaseStart(); }
   return {
-    lease, push, edited, linked, takeName, leaseStart, leaseRenew, leaseStop, takeOver, heard, wire,
+    stand, halted: () => !!standing(app.link()), linkSays: link => (!link ? '' : haltWords[standing(link)] && (link.dirty || standing(link) === 'out') ? haltWords[standing(link)] : link.dirty ? 'Saving to the cloud shortly' : 'Saved to the cloud'),
+    /* signed out with a cloud bench here: said, true. outAtSave: at a Save, once the account has been looked at again */
+    sayOut: () => (standing(app.link()) === 'out' ? (sayOut(), true) : false),
+    outAtSave: async () => (standing(app.link()) === 'out' && !(app.lookAgain && await app.lookAgain()) ? (sayOut(), true) : false),
+    lease, push, edited, linked, unchanged: link => nothingNew(link), takeName, leaseStart, leaseRenew, leaseStop, takeOver, heard, wire,
     relink,
     sendLeft,
     /* another bench has taken this one's place (File > New, Open, an example): the last changes to the one that left
@@ -8457,6 +8540,95 @@ function cloudSaver(app) {
       relink(link);
     },
   };
+}
+/* ==========================================================================
+   A copy of a cloud document, for every app (JEKray, JEKion, JEKfilm, JEKcad): File › Make a copy…, Work on a copy while
+   someone else is editing, and Keep mine as a copy. The copy is of what is here, changes not in the cloud included, and
+   nothing is saved to the original first. It goes beside the original (its workspace and folder) where the person may
+   save there, else to a place of their own; and what is said names the place.
+     app: api, saver, thing ('bench'…)
+          places()               the workspaces the person can save to; placeName(w)
+          link(), relink(link)   the document's link; the page carried on in another
+          name(), setName(name), content(name)
+          copied(link, kind)     'fork' (Make a copy) or 'keep': the picture, the count
+          toast(text, bad)
+   ========================================================================== */
+const send = body => ({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+function cloudCopier(app) {
+  const wordsOf = p => app.placeName(p.w) + (p.folderName ? ' \u203a ' + p.folderName : '');
+  /* where a copy goes: { w, beside, folder, folderName } */
+  function placeOf(link) {
+    const places = app.places(), own = places.find(w => w.id === link.ws && (w.active || w.kind === 'personal'));
+    return { w: own || places.find(w => w.id === savePlace(places)), beside: !!own, folder: null, folderName: '' };
+  }
+  async function folderOf(link, p) {
+    if (!p.beside) return p;
+    try {
+      const at = (await app.api('/v1/benches/' + link.id)).folder_id;
+      if (at) { p.folder = at; const l = await app.api('/v1/workspaces/' + link.ws + '/folders'); p.folderName = ((l.folders || []).find(f => f.id === at) || {}).name || ''; }
+    } catch (err) { /* at the top, then */ }
+    return p;
+  }
+  const refused = (err, p) => app.toast(err.status === 402 ? (p.w.kind === 'personal' ? 'A copy in the cloud needs JEKrayPro.' : p.w.name + ' has no active plan.') : 'Could not make a copy: ' + err.message, true);
+  /* the copy's name, asked in the page's own dialog, which says where it goes: the name, or '' */
+  function ask(link, p, folder) {
+    return new Promise(res => {
+      const old = document.getElementById('cloudForkDialog'); if (old) old.close();
+      let out = '';
+      const it = '\u201c' + link.name + '\u201d', note = h('p', { class: 'rt-subsmall', id: 'cloudForkWhere' });
+      const say = () => { note.textContent = p.beside ? 'It goes in ' + wordsOf(p) + ', beside ' + it + '.' : 'It goes in ' + wordsOf(p) + ': you cannot save where ' + it + ' is.'; };
+      say(); folder.then(say);
+      const inp = h('input', { type: 'text', id: 'cloudForkName', value: (link.name || app.name()) + ' (copy)', spellcheck: 'false', maxlength: '120' });
+      const dlg = h('dialog', { class: 'rt-dialog', id: 'cloudForkDialog', 'aria-labelledby': 'cloudForkTitle' }, h('h2', { id: 'cloudForkTitle' }, 'Make a copy'),
+        h('p', null, 'You carry on in the copy, with what is here now. ' + it + ' stays as it is in the cloud.'),
+        h('form', { method: 'dialog', onsubmit: e => { e.preventDefault(); out = inp.value.trim(); if (out) dlg.close(); } },
+          h('div', { class: 'rt-rows' }, h('div', { class: 'rt-f wide' }, h('label', { for: 'cloudForkName' }, 'Name of the copy'), inp)), note,
+          h('div', { class: 'rt-actions' }, h('button', { class: 'rt-btn', type: 'button', onclick: () => dlg.close() }, 'Cancel'), h('button', { class: 'rt-btn primary', type: 'submit', id: 'cloudForkMake' }, 'Make a copy'))));
+      dlg.addEventListener('close', () => { dlg.remove(); res(out); });
+      document.body.append(dlg); dlg.showModal(); inp.select();
+    });
+  }
+  /* File › Make a copy…, and Work on a copy. The cloud's fork is of a version it has, and remembers which (so that the two
+     can be compared and merged): the version this copy is based on, then what has been changed here saved on top of it */
+  async function make() {
+    const link = app.link(), p = link && placeOf(link);
+    if (!p || !p.w) return false;
+    const folder = folderOf(link, p), name = await ask(link, p, folder);
+    if (!name || app.link() !== link) return false;
+    try {
+      await folder;
+      const to = { name, workspace_id: p.w.id, ...(p.beside ? {} : { folder_id: null }) }, fork = more => app.api('/v1/benches/' + link.id + '/fork', send(Object.assign({}, to, more)));
+      let changed = !app.saver.unchanged(link), f;
+      if (changed) try { f = await fork({ version: link.version }); } catch (err) { if (err.status !== 404) throw err; }      // (an autosave, not in the history: of the newest, then)
+      if (!f) f = await fork();
+      if (f.forked_version !== undefined && f.forked_version !== link.version) changed = true;                              // (what is here is not what was copied)
+      if (app.link() !== link) return false;
+      app.setName(f.name);
+      app.relink({ id: f.id, ws: f.workspace_id, folder: p.folder, version: f.version, safe: f.version, name: f.name, dirty: false });
+      const now = app.link();
+      if (changed) { now.base = null; now.dirty = true; await app.saver.push({ checkpoint: true, quiet: true }); }
+      if (app.link() === now) app.copied(now, 'fork');
+      app.toast('You are now working on \u201c' + f.name + '\u201d, in ' + wordsOf(p) + '. \u201c' + link.name + '\u201d is as it was.');
+      return true;
+    } catch (err) { refused(err, p); return false; }
+  }
+  /* what is here as a copy of its own, at once (Keep mine as a copy) */
+  async function keepMine(link) {
+    const p = placeOf(link);
+    if (!p.w) return false;
+    try {
+      await folderOf(link, p);
+      const name = app.name() + ' (my copy)';
+      const b = await app.api('/v1/workspaces/' + p.w.id + '/benches', send({ name, folder_id: p.folder || undefined, content: app.content(name) }));
+      if (app.link() !== link) return false;
+      app.setName(b.name || name);
+      app.relink({ id: b.id, ws: b.workspace_id || p.w.id, folder: p.folder, version: b.version || 1, safe: b.version || 1, name: b.name || name, dirty: false });
+      app.copied(app.link(), 'keep');
+      app.toast('Kept yours as \u201c' + (b.name || name) + '\u201d, in ' + wordsOf(p));
+      return true;
+    } catch (err) { refused(err, p); return false; }
+  }
+  return { make, keep: keepMine };
 }
 /* ==========================================================================
    The bench kept in this browser, for every app: the autosave (one for all the app's tabs) and the earlier versions beside
@@ -8536,6 +8708,8 @@ function benchKeeper(app) {
   }
   return {
     read, text,
+    /* the bench as it stands now, as the list has them (null when there is nothing on it) */
+    current() { const data = JSON.parse(JSON.stringify(app.bench())), n = app.parts(data); return n ? { t: Date.now(), name: data.name, n, now: true, kept: !!app.may() } : null; },
     /* the autosave this page begins from: its own from here on */
     begin() { const s = get(app.store), H = keptHead(s); seen = H.keptBy ? H.keptBy + H.keptAt : null; return s; },
     /* the bench written now. Throws when the browser will not have it. handed: to a sign-in, which leaves the page, so
@@ -8583,17 +8757,21 @@ function earlierWhen(t) {
 /* opt: { word: ['part', 'parts'], now() the bench on the screen as text, differs(json) how one differs from it in a few
    words (or none), open(data, when), empty } */
 function earlierRows(list, opt) {
-  if (!list.length) return [h('p', null, opt.empty || 'Nothing kept yet. Copies appear here as you work, and when you close the page.')];
+  const cur = opt.current || null;
+  if (!list.length && !cur) return [h('p', null, opt.empty || 'Nothing kept yet. Copies appear here as you work, and when you close the page.')];
   const now = benchMark(opt.now());
-  return list.map(s => {
+  // (first, the one on the screen: it is kept here too, and a copy that is the same is not said twice)
+  const first = cur ? [h('div', { class: 'now' }, h('span', { class: 'when' }, 'Now, ' + earlierWhen(cur.t).replace('Today ', '')),
+    h('span', { class: 'what', title: cur.name }, cur.name || 'Untitled', ' ', h('small', null, cur.n + ' ' + opt.word[cur.n === 1 ? 0 : 1] + ' \u00b7 ' + (cur.kept ? 'As it is on the screen, kept in this browser' : 'As it is on the screen'))))] : [];
+  return first.concat(list.filter(s => !cur || (s.m || benchMark(s.json)) !== now).map(s => {
     const same = (s.m || benchMark(s.json)) === now;
     let how = same ? 'As it is on the screen now' : '';
     if (!same && opt.differs) try { how = opt.differs(s.json); } catch (err) { how = ''; }
     return h('div', null,
       h('span', { class: 'when' }, earlierWhen(s.t)),
-      h('span', { class: 'what', title: s.name }, s.name || 'Untitled', ' ', h('small', null, s.n + ' ' + opt.word[s.n === 1 ? 0 : 1] + ' \u00b7 ' + s.why), how ? h('small', { class: 'how', title: how }, how) : null),
+      h('span', { class: 'what', title: s.name }, s.name || 'Untitled', ' ', h('small', null, s.n + ' ' + opt.word[s.n === 1 ? 0 : 1] + ' \u00b7 ' + String(s.why).replace(/^Before opening Opening the (shared )?bench\u2026$/, 'Before opening another bench')), how ? h('small', { class: 'how', title: how }, how) : null),
       h('button', { class: 'rt-btn', type: 'button', onclick: () => opt.open(JSON.parse(s.json), earlierWhen(s.t).replace('Today ', '')) }, 'Open'));
-  });
+  }));
 }
 /* the list in a dialog of its own, for an app whose page has none */
 function earlierDialog(keeper, opt) {
@@ -8606,7 +8784,7 @@ function earlierDialog(keeper, opt) {
       h('div', { class: 'rt-actions' }, h('button', { class: 'rt-btn primary', type: 'button', onclick: () => dlg.close() }, 'Close')));
     document.body.append(dlg);
   }
-  document.getElementById('snapsList').replaceChildren(...earlierRows(keeper.read(), Object.assign({}, opt, { open: (d, when) => { dlg.close(); opt.open(d, when); } })));
+  document.getElementById('snapsList').replaceChildren(...earlierRows(keeper.read(), Object.assign({ current: keeper.current() }, opt, { open: (d, when) => { dlg.close(); opt.open(d, when); } })));
   dlg.showModal();
 }
 /* ==========================================================================
@@ -8634,6 +8812,7 @@ const app = {
    (an account not yet known, or the API down, is let through, as an export is). Not in the tests, nor without accounts. */
 function editGate() {
   if (!acctWhy('change a Part Studio')) return true;
+  if (appHooks.signedOutOf()) return false;
   if (appHooks.cadEditSignIn) appHooks.cadEditSignIn();
   return false;
 }
@@ -15189,8 +15368,8 @@ function nameFirst() {
 async function saveFile() {
   if (!await nameFirst()) return;
   const name = safeName(app.file.name) + '.jekcad';
-  downloadFile(name, fileText(true), 'application/json'); toast(downloaded(name));
-  if (!savesToCloud()) { app.unsaved = false; emit('saved'); }
+  downloadFile(name, fileText(true), 'application/json'); { const old = !!cloud && cloud.dirty && !savesToCloud(); toast(downloaded(name, old)); }
+  if (!savesToCloud() && !(cloud && cloud.dirty)) { app.unsaved = false; emit('saved'); }
   track('save', 'cad-file');
 }
 /* saved before something goes (ui/app.js askFirst): in the cloud, once its dialog there is done with, or as a file. Is it kept */
@@ -15571,7 +15750,7 @@ async function showSubscribe() {
   else licNote.append('Pay now and your account is made from the address you pay with; you are signed in when you come back. Already have an account? ',
     h('button', { type: 'button', class: 'rt-link', onclick: () => { dlg.close(); proSignIn(); } }, 'Sign in'), ' first.');
   box.replaceChildren(licNote, tabs, h('div', { class: 'rt-subcards' },
-    card('pro', 'JEKrayPro', 'For anyone: your benches in the cloud, with their history, on every device; forks, folders, your own parts and any number of share links.'),
+    card('pro', 'JEKrayPro', 'For anyone: your benches in the cloud, with their history, on every device; copies, folders, your own parts and any number of share links.'),
     card('academic', 'Academic', 'The same, at half the price, for students and staff at a university.', { node: acNode, email: ac ? null : acMail, err: acErr }),
     card('team', 'Team', 'For a lab, group or company: one workspace everyone works in, with roles, invitations by email and an activity record. A seat each for the owner, admins and editors, at least three; viewers are free. Each seat has JEKrayPro on their own benches too.', { seat: true, go: teamGo })));
 }
@@ -16225,6 +16404,11 @@ async function proLink() {
 }
 // sign in from the plans (an existing account, or to make a team)
 function proSignIn() { appHooks.openAccountMenu(); }
+/* how things stand for a document linked to the cloud (link): '', 'out' (signed out, for sure) or 'ended' (its place there
+   has no plan now) */
+const cloudStanding = link => (!accountsOn() || !link ? '' : !account ? (accountKnown ? 'out' : '') : ((account.workspaces || []).find(w => w.id === link.ws) || { active: true }).active ? '' : 'ended');
+/* the account looked at again (signed in meanwhile in another tab, perhaps): whether someone is signed in now */
+async function lookAgain() { account = undefined; accountShown(); await accountLoaded; return !!account; }
 function accountShown() {
   const on = accountsOn();
   const box = document.getElementById('acct'); if (box) box.hidden = !on;
@@ -16547,8 +16731,11 @@ function cloudRestore() {
 function setName(name) { app.file.name = name; nameShown(); }
 const cloudContent = () => fileText();
 const saver = cloudSaver({
+  keptIn: 'File \u203a Earlier versions in this browser', historyIn: 'File \u203a History in the cloud',
+  openMine: text => openDocData(JSON.parse(text), null, { unsaved: true }),
+  standing: link => cloudStanding(link), lookAgain, signIn: () => appHooks.openAccountMenu(),
   thing: 'Part Studio', api, link: () => cloud, on: () => cloudOn() && !TEST_MODE, me: () => (account && account.user ? account.user.id : null),
-  setLink: link => { setCloud(link); cloudKeep(); cloudSay(link ? link.dirty ? 'Saving to the cloud shortly' : 'Saved to the cloud' : ''); cloudGates(); },
+  setLink: link => { setCloud(link); cloudKeep(); cloudSay(saver.linkSays(link)); cloudGates(); },
   content: cloudContent, name: () => app.file.name, setName, keep: cloudKeep, say: text => cloudSay(text), toast,
   open: (id, still) => cloudOpen(id, undefined, still), stay: () => stayAsSeen(), forget: () => undoFromHere(),
   atWork: () => !!(app.sketch || app.editing),       // (a sketch or a panel that is open is not in the document yet)
@@ -16569,7 +16756,7 @@ const cloudChanged = () => {
   if (cloudOpening) return;
   saver.edited();
   // (the line went on saying "Saved to the cloud" until the save, up to half a minute on)
-  if (cloud && savesToCloud() && !cloud.newer && !(lease.editing && !lease.held) && navigator.onLine !== false) cloudSay('Changed, saving shortly');
+  if (cloud && savesToCloud() && !saver.stand() && !cloud.newer && !(lease.editing && !lease.held) && navigator.onLine !== false) cloudSay('Changed, saving shortly');
 };          // (opening replaces the Part Studio: not an edit of the old link)
 function cloudLink(link) {
   if (cloud && (!link || link.id !== cloud.id)) saver.leaseStop(cloud);
@@ -16585,7 +16772,7 @@ function lockAsk() {
   const done = () => dlg.close();
   document.getElementById('clLook').onclick = done;
   document.getElementById('clTake').onclick = () => { done(); saver.takeOver(); };
-  document.getElementById('clCopy').onclick = async () => { done(); await keepAsCopy(link, ' (my copy)'); };
+  document.getElementById('clCopy').onclick = async () => { done(); await copier.keep(link); };
   dlg.showModal();
 }
 /* ---------- saving ---------- */
@@ -16602,7 +16789,7 @@ async function cloudSave() {
 }
 /* the bar's Save and Ctrl+S: to the cloud with JEKrayPro, else a file (io/cloud-save.js barSave) */
 const savesToCloud = () => cloudOn() && !designWhy('save to the cloud');
-const saveBench = () => barSave({ settled: accountsOn() && !accountKnown ? accountLoaded : null, toCloud: savesToCloud, cloud: cloudSave, file: saveFile });
+const saveBench = () => barSave({ out: saver.outAtSave, settled: accountsOn() && !accountKnown ? accountLoaded : null, toCloud: savesToCloud, cloud: cloudSave, file: saveFile });
 /* the bench put in the cloud, in My benches or in a team: asked where it goes and its name */
 function newCloudBench(ws) {
   if (!cloudOn()) return;
@@ -16643,47 +16830,18 @@ function newCloudBench(ws) {
   dlg.showModal();
   name.select();
 }
-/* this Part Studio kept as a copy of its own in the same workspace (a conflict, or someone else's lease) */
-async function keepAsCopy(link, suffix) {
-  try {
-    const b = await api('/v1/workspaces/' + link.ws + '/benches', Object.assign({ method: 'POST' }, jsonBody({ name: app.file.name + suffix, content: cloudContent() })));
-    setName(b.name);
-    cloudLink({ id: b.id, ws: b.workspace_id, version: b.version, name: b.name, dirty: false });
-    cloudThumb(cloud, true);
-    toast('Kept yours as “' + b.name + '”');
-  } catch (err) { toast(err.message, true); }
-}
-/* the fork's name, asked in a dialog of the page: the name given, or '' */
-function askFork(value) {
-  closeMenus();
-  return new Promise(res => {
-    const old = document.getElementById('cloudForkDialog'); if (old) old.close();
-    let out = '';
-    const inp = h('input', { type: 'text', id: 'cloudForkName', value, spellcheck: 'false', maxlength: '120' });
-    const dlg = h('dialog', { class: 'rt-dialog', id: 'cloudForkDialog', 'aria-labelledby': 'cloudForkTitle' }, h('h2', { id: 'cloudForkTitle' }, 'Fork this Part Studio'),
-      h('p', null, 'A fork is a copy of its own in the cloud. You carry on in the copy, and this one stays as it is.'),
-      h('form', { method: 'dialog', onsubmit: e => { e.preventDefault(); out = inp.value.trim(); if (out) dlg.close(); } },
-        h('div', { class: 'rt-rows' }, h('div', { class: 'rt-f wide' }, h('label', { for: 'cloudForkName' }, 'Name of the fork'), inp)),
-        h('div', { class: 'rt-actions' }, h('button', { class: 'rt-btn', type: 'button', onclick: () => dlg.close() }, 'Cancel'), h('button', { class: 'rt-btn primary', type: 'submit', id: 'cloudForkMake' }, 'Fork'))));
-    dlg.addEventListener('close', () => { dlg.remove(); res(out); });
-    document.body.append(dlg); dlg.showModal(); inp.select();
-  });
-}
-/* Fork this Part Studio: a new cloud bench from the linked one as it is now, which this page carries on in */
+/* a copy of this Part Studio (io/cloud-copy.js) */
+const copier = cloudCopier({
+  api, saver, link: () => cloud, relink: link => cloudLink(link), places: newPlaces, placeName, toast,
+  name: () => app.file.name, setName: name => { setName(name); scheduleSave(); }, content: () => cloudContent(),
+  copied: (link, kind) => { if (kind === 'fork') track('save', 'cad-fork'); cloudThumb(link, true); },
+});
+/* Make a copy: this page carries on in it */
 async function cloudFork() {
   if (!cloud || !cloudOn()) return;
-  if (!designPro('fork a Part Studio')) return;
-  const link = cloud, name = await askFork((cloud.name || app.file.name) + ' (fork)');
-  if (!name || cloud !== link) return;
-  try {
-    if (cloud.dirty && !(await cloudPush({ quiet: true }))) return;            // (not saved: the fork would be of an older one; what is wrong has been said)
-    const f = await api('/v1/benches/' + cloud.id + '/fork', Object.assign({ method: 'POST' }, jsonBody({ name })));
-    setName(f.name); scheduleSave();
-    cloudLink({ id: f.id, ws: f.workspace_id, version: f.version, name: f.name, dirty: false });
-    track('save', 'cad-fork');
-    cloudThumb(cloud, true);
-    toast('Forked: you are now working on “' + f.name + '”');
-  } catch (err) { toast('Could not fork: ' + err.message, true); }
+  if (!designPro('make a copy of a Part Studio')) return;
+  closeMenus();
+  await copier.make();
 }
 /* ---------- the picture ---------- */
 const THUMB_W = 320, THUMB_H = 200, THUMB_EVERY = 2 * 60 * 1000;
@@ -16755,9 +16913,11 @@ function cloudConflict(words, answers) {
   const dlg = document.getElementById('cloudConflict'), link = cloud, done = () => dlg.close();
   document.getElementById('cloudConflictText').textContent = words;
   document.getElementById('ccTheirs').onclick = () => { done(); answers.theirs(); };
-  document.getElementById('ccCopy').onclick = async () => { done(); await keepAsCopy(link, ' (my copy)'); };
+  document.getElementById('ccCopy').onclick = async () => { done(); await copier.keep(link); };
   document.getElementById('ccMine').onclick = () => { done(); answers.mine(); };
-  dlg.oncancel = () => toast('Your changes stay in this browser, and are not saved to the cloud until you choose: Save to cloud asks again.', true);
+  const later = () => toast('Your changes stay in this browser, and are not saved to the cloud until you choose: Save to cloud asks again.', true);
+  dlg.oncancel = later;
+  document.getElementById('ccLater').onclick = () => { done(); later(); };
   askOpen(dlg);
 }
 /* ---------- My benches ----------
@@ -16787,6 +16947,7 @@ function cloudGates() {
 function wireCloud() {
   appHooks.cadBack = (at, text, name) => { if (at !== placeNow()) { toastOffStaying(); saver.sendLeft(cloud, text, name); } saver.backTo(at); nameShown(); };
   appHooks.cadCloudChanged = cloudChanged; appHooks.cadCloudLinked = () => !!cloud;
+  appHooks.signedOutOf = () => saver.sayOut();
   appHooks.cadAccountChanged = () => { cloudGates(); saver.leaseStart(); if (cloud && cloud.dirty) cloudPush({ quiet: true }); };
   if (!accountsOn()) { cloudGates(); return; }
   cloudRestore();
@@ -16969,14 +17130,21 @@ const cloudAt = !TEST_MODE && !EMBED && location.hash.match(/^#cloud=([A-Za-z0-9
 const cloudHash = async cl => { window.history.replaceState(null, '', location.pathname); await accountLoaded; openCloudBench(cl[1], cl[2] ? Number(cl[2]) : undefined); };
 if (cloudAt) cloudHash(cloudAt);
 if (!TEST_MODE && !EMBED && location.hash === '#benches') { window.history.replaceState(null, '', location.pathname); openCloudList(); }
-if (!TEST_MODE && !EMBED && location.hash === '#new') { window.history.replaceState(null, '', location.pathname); openDocData(normDoc({}), null, { fresh: true }); }
+// (a document that is nowhere but in this browser is said to be kept, with the way back to it)
+const hubNew = () => {
+  window.history.replaceState(null, '', location.pathname);
+  const was = !cloud && app.unsaved ? { text: fileText(), name: app.file.name } : null;
+  openDocData(normDoc({}), null, { fresh: true });
+  if (was) keptNote(was.name, 'File \u203a Earlier versions in this browser', () => openDocData(JSON.parse(was.text), null, { unsaved: true }));
+};
+if (!TEST_MODE && !EMBED && location.hash === '#new') hubNew();
 // #p=<the Part Studio itself>: a shared link
 const sharedAt = location.hash.match(/^#p=([cd][A-Za-z0-9_-]+)$/);
 if (sharedAt) { window.history.replaceState(null, '', location.pathname + location.search); cadOpenShare(sharedAt[1]); }
 // #s=<id>: a short link (/c/<id> on the site)
 const shortAt = location.hash.match(/^#s=([A-Za-z2-7]{10})$/);
 if (shortAt) { window.history.replaceState(null, '', location.pathname + location.search); cadOpenShort(shortAt[1].toUpperCase()); }
-if (!TEST_MODE && !EMBED) window.addEventListener('hashchange', () => { const sh = location.hash.match(/^#p=([cd][A-Za-z0-9_-]+)$/); if (sh) { window.history.replaceState(null, '', location.pathname); cadOpenShare(sh[1]); return; } const ss = location.hash.match(/^#s=([A-Za-z2-7]{10})$/); if (ss) { window.history.replaceState(null, '', location.pathname); cadOpenShort(ss[1].toUpperCase()); return; } const cl = location.hash.match(/^#cloud=([A-Za-z0-9_-]+)(?:@(\d+))?$/); if (cl) cloudHash(cl); else if (location.hash === '#new') { window.history.replaceState(null, '', location.pathname); openDocData(normDoc({}), null, { fresh: true }); } });
+if (!TEST_MODE && !EMBED) window.addEventListener('hashchange', () => { const sh = location.hash.match(/^#p=([cd][A-Za-z0-9_-]+)$/); if (sh) { window.history.replaceState(null, '', location.pathname); cadOpenShare(sh[1]); return; } const ss = location.hash.match(/^#s=([A-Za-z2-7]{10})$/); if (ss) { window.history.replaceState(null, '', location.pathname); cadOpenShort(ss[1].toUpperCase()); return; } const cl = location.hash.match(/^#cloud=([A-Za-z0-9_-]+)(?:@(\d+))?$/); if (cl) cloudHash(cl); else if (location.hash === '#new') hubNew(); });
 // the tests' and the console's handle on the app
 window.JEKcad = {
   version: APP_VERSION, app, sk: SK, view: V,

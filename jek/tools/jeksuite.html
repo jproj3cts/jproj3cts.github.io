@@ -981,6 +981,12 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
 .rt-toast .rt-toastact { margin-left: 0.3rem; font-weight: 600; }
 .rt-save.rt-acctneed { align-items: center; }
 .rt-save.rt-acctneed::after { margin-left: 0.1em; font-size: 0.66rem; }
+
+/* a note that stays until it is put away (ui/stay-note.js) */
+.jek-stay { position: fixed; left: 1rem; bottom: 3rem; z-index: 900; width: min(23rem, calc(100vw - 2rem)); box-sizing: border-box; padding: 0.7rem 0.85rem; border: 1px solid var(--jek-line); border-radius: 8px; background: var(--jek-panel); color: var(--jek-ink); font-size: 0.875rem; box-shadow: 0 6px 20px rgb(0 0 0 / 0.18); }
+.jek-stay p { margin: 0; }
+.jek-stay .rt-actions { margin-top: 0.6rem; }
+.rt-kiosk .jek-stay { display: none; }
 /* JEKsuite styles, loaded after shared/base.css. */
   /* Project browser, folders, cards and history */
   .rt-home { position: fixed; inset: 0; z-index: 70; display: flex; flex-direction: column; background: var(--jek-well); color: var(--jek-ink); font-family: var(--jek-sans); text-align: left; }
@@ -1545,6 +1551,8 @@ const appHooks = {
   tasterLeft: () => null, tasterUse: () => false, tasterOut: () => false, tasterRefresh() {},
   // the account as an export asks after it (ui/pro.js): accounts here, signed in, known (the API has said); and its sign-in prompt
   account: () => ({ on: false, signedIn: false, known: false }), exportSignIn() {},
+  // signed out part way with a cloud document here: said, with the way back in, in place of any other prompt (true when so)
+  signedOutOf: () => false,
   // the usage counts (io/usage.js, all apps): the API's address, and the plan tier the counts are filed under
   apiBase: () => '', usageTier: () => 'anon',
   // the account (io/account.js, all apps): what each app adds to it or does around it
@@ -2604,7 +2612,7 @@ async function showSubscribe() {
   else licNote.append('Pay now and your account is made from the address you pay with; you are signed in when you come back. Already have an account? ',
     h('button', { type: 'button', class: 'rt-link', onclick: () => { dlg.close(); proSignIn(); } }, 'Sign in'), ' first.');
   box.replaceChildren(licNote, tabs, h('div', { class: 'rt-subcards' },
-    card('pro', 'JEKrayPro', 'For anyone: your benches in the cloud, with their history, on every device; forks, folders, your own parts and any number of share links.'),
+    card('pro', 'JEKrayPro', 'For anyone: your benches in the cloud, with their history, on every device; copies, folders, your own parts and any number of share links.'),
     card('academic', 'Academic', 'The same, at half the price, for students and staff at a university.', { node: acNode, email: ac ? null : acMail, err: acErr }),
     card('team', 'Team', 'For a lab, group or company: one workspace everyone works in, with roles, invitations by email and an activity record. A seat each for the owner, admins and editors, at least three; viewers are free. Each seat has JEKrayPro on their own benches too.', { seat: true, go: teamGo })));
 }
@@ -3258,6 +3266,11 @@ async function proLink() {
 }
 // sign in from the plans (an existing account, or to make a team)
 function proSignIn() { appHooks.openAccountMenu(); }
+/* how things stand for a document linked to the cloud (link): '', 'out' (signed out, for sure) or 'ended' (its place there
+   has no plan now) */
+const cloudStanding = link => (!accountsOn() || !link ? '' : !account ? (accountKnown ? 'out' : '') : ((account.workspaces || []).find(w => w.id === link.ws) || { active: true }).active ? '' : 'ended');
+/* the account looked at again (signed in meanwhile in another tab, perhaps): whether someone is signed in now */
+async function lookAgain() { account = undefined; accountShown(); await accountLoaded; return !!account; }
 function accountShown() {
   const on = accountsOn();
   const box = document.getElementById('acct'); if (box) box.hidden = !on;

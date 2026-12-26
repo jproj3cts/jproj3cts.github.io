@@ -1,3 +1,4 @@
+import { keptNote } from '../../../shared/ui/stay-note.js';
 import { labelBoxes } from './drawings.js';
 import { wireBoxes } from './boxes.js';
 import { boxTestKit, wireBoxFiles } from '../io/box-files.js';
@@ -80,7 +81,7 @@ import { aberCache, aberrations, liveScreens, popScreenCache, trapOf } from '../
 import { pulseReport } from '../engines/pulse.js';
 import { lightMs, trapReport } from '../engines/screen-stats.js';
 import {
-  addElement, alignEls, changed, clipOf, fitView, markUnsaved, measureLabels, measureOpl, measureSnap, pasteClip, rotateEls,
+  addElement, alignEls, changed, clipOf, fitView, markUnsaved, unsaved, measureLabels, measureOpl, measureSnap, pasteClip, rotateEls,
   setStatus, toast, updateUndoButtons, wireActions
 } from './actions.js';
 import { addBench, adoptBench, renderBenchTabs, switchTab, undo, redo, checkpoint } from './tabs.js';
@@ -892,7 +893,11 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
         catch (err) { toast(err.status === 401 ? 'Sign in, top right, to open that bench' : err.status === 404 ? 'That bench is not available to you' : err.message, true); }
         finally { benchOpened(); }
       }
-      else if (nw) { startNewBench(); into(nw[1]); }
+      else if (nw) {
+        const was = unsaved && !cloud && project.elements.length ? { text: JSON.stringify(benchToSave()), name: project.name } : null;
+        startNewBench(); into(nw[1]);
+        if (was) keptNote(was.name, 'File \u203a Versions kept in this browser', () => { openProjectData(JSON.parse(was.text), '\u201c' + was.name + '\u201d'); markUnsaved(true); });
+      }
       else if (benches) openSpace();
       else openGallery();
     }, 0);

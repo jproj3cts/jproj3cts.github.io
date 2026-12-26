@@ -34,7 +34,23 @@
     31  leaving with changes: not asked when they are kept in this browser, the last one too; asked when there is no room
     32  Share opens on the links there are, making none; Make a link makes one, once for the same bench; one deleted there makes room
     33  local and cloud saves during a tolerance study keep the design, without the trial values
-    34  a paused optimisation saves only the design, and cannot overwrite a subsequent edit */
+    34  a paused optimisation saves only the design, and cannot overwrite a subsequent edit
+    35  a design changed, its tab closed at once and opened again: the designer shows that design, and a change to it goes up
+    36  the same of a bench, and of work done offline: the File menu knows it is in the cloud, and its lease is asked for
+    37  opening another bench fails: the one that was here is linked and leased as before
+    38  someone else's autosave, in no history: opened and changed here, it is kept before it is replaced, and that once
+    39  someone else is editing, a change here: Work on a copy asks for a name, says where the copy goes, and takes the change; nothing is
+        saved to theirs
+    40  the bench of a team one may only look at: the copy goes in one's own benches
+    41  Keep mine as a copy: in the original's folder, and it says which
+    42  signed out part way: said, and said again at Save; no file in its place, no "free account", the dot stays; signed in again, Save saves
+    43  the plan has ended: never "Saving to the cloud shortly"; Save's file says that the cloud's copy is the older one, and the dot stays
+    44  a part picked and the view moved, nothing changed: no version is made, as the page is left either
+    45  Versions kept in this browser: the bench as it stands first, and no "Before opening Opening the bench"
+    46  the clash window: the menu's own words, what differs, Decide later, no button picked out; the newer one opened: a note that stays,
+        and Open mine
+    47  New from JEKsuite over a bench that is not saved: said, and opened again
+    48  the version both came from is in no history (the other side's autosave): the two can still be merged, after a reload too */
 import { createServer } from 'node:http'; import { readFile } from 'node:fs'; import { extname, join } from 'node:path'; import { fileURLToPath } from 'node:url';
 import { cloudApps } from './cloud-apps.mjs';
 // --new-api: the API as migration 0025 makes it, else as before; --root=<dir>: another build of the site (an old page)
@@ -63,17 +79,19 @@ async function scene(name, run) {
     if (S.offline) return route.abort();
     const q = route.request(), u = new URL(q.url()), m = q.method(), path = u.pathname;
     if (m === 'OPTIONS') return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': origin, 'access-control-allow-credentials': 'true', 'access-control-allow-headers': 'content-type,if-match,accept', 'access-control-allow-methods': 'GET,PUT,POST,DELETE' } });
+    if (S.out) return j(route, { error: { code: 'unauthorized', message: 'Signed out' } }, 401);
     if (path === '/v1/me' && S.signedOut) return j(route, { error: { code: 'unauthorized', message: 'Signed out' } }, 401);
-    if (path === '/v1/me') return j(route, { user: { ...ME, email: 'jo@example.ac.uk', created_at: 1 }, identities: [], workspaces: [{ id: 'w1', kind: 'personal', name: 'Jo', role: 'owner', active: !S.free, plan: S.free ? null : { plan: 'individual', billing: true, status: 'active' } }] });
+    if (path === '/v1/me') return j(route, { user: { ...ME, email: 'jo@example.ac.uk', created_at: 1 }, identities: [], workspaces: [...(S.team ? [{ id: 'w2', kind: 'team', name: 'Lab', role: S.team, active: true }] : []), { id: 'w1', kind: 'personal', name: 'Jo', role: 'owner', active: !S.free, plan: S.free ? null : { plan: 'individual', billing: true, status: 'active' } }] });
     let mm = path.match(/^\/v1\/benches\/b1\/versions\/(\d+)$/);
     if (mm) return S.kept.has(+mm[1]) ? j(route, { version: +mm[1], content: S.versions[+mm[1]] }) : j(route, { error: { code: 'not_found', message: 'That version is not kept' } }, 404);
     if (path === '/v1/benches/b1/versions') return j(route, { bench: 'b1', versions: [...S.kept].sort((a, b) => b - a).map(v => ({ version: v, label: S.labels[v] || null, created_at: 1 })) });
-    if (path === '/v1/benches/b1' && m === 'GET' && S.missing) return j(route, { error: { code: 'not_found', message: 'Not found' } }, 404);
+    if ((path === '/v1/benches/none' || path === '/v1/benches/b1' && S.missing) && m === 'GET') return j(route, { error: { code: 'not_found', message: 'Not found' } }, 404);
     if (path === '/v1/benches/b1' && m === 'GET' && S.delay) await new Promise(r => setTimeout(r, S.delay));
-    if (path === '/v1/benches/b1' && m === 'GET') return j(route, { id: 'b1', name: S.name, tool: 'jekray', workspace_id: 'w1', version: head(), content: S.versions[head()], updated_at: Date.now() - 4000, updated_by: S.by });
+    if (path === '/v1/benches/b1' && m === 'GET') return j(route, { id: 'b1', name: S.name, tool: 'jekray', workspace_id: S.team ? 'w2' : 'w1', folder_id: S.folder ? 'f1' : null, version: head(), content: S.versions[head()], updated_at: Date.now() - 4000, updated_by: S.by });
     if (path === '/v1/benches/b1' && m === 'PUT') {
       const match = +(q.headers()['if-match'] || '').replace(/"/g, ''), body = JSON.parse(q.postData());
       S.puts.push({ match, head: head(), name: body.name, label: body.label, over: body.over });
+      if (S.free) return j(route, { error: { code: 'plan_required', message: 'Saving to the cloud needs JEKrayPro.' } }, 402);
       if (S.lease) return j(route, { error: { code: 'locked', message: 'Sam is editing this bench.', editing: S.lease } }, 423);
       if (S.third && body.label && !S.thirdDone) { S.thirdDone = true; S.versions.push(S.third); S.by = ME; }
       if (NEW_API && body.over && S.third && !S.thirdDone) { S.thirdDone = true; S.kept.add(head()); S.versions.push(S.third); S.by = ME; }
@@ -85,6 +103,16 @@ async function scene(name, run) {
       if (S.drop) { S.drop = false; return route.abort(); }                // (saved, and the answer lost: the page was closing)
       return j(route, Object.assign({ id: 'b1', name: S.name, version: head() }, NEW_API ? { kept } : {}));
     }
+    if (/^\/v1\/workspaces\/w\d\/folders$/.test(path)) return j(route, { folders: [{ id: 'f1', name: 'Autumn' }] });
+    if (path === '/v1/benches/b1/fork') {
+      const x = JSON.parse(q.postData());
+      if (S.team === 'viewer' && x.workspace_id !== 'w1') return j(route, { error: { code: 'forbidden', message: 'Your role in this workspace cannot change it.' } }, 403);
+      if (x.version && !S.kept.has(x.version)) return j(route, { error: { code: 'not_found', message: 'That version is not kept' } }, 404);
+      S.fork = { ...x, content: S.versions[x.version || head()], puts: 0 };
+      return j(route, { id: 'k1', workspace_id: x.workspace_id || 'w1', name: x.name, version: 1, forked_from: 'b1', forked_version: x.version || head() }, 201);
+    }
+    if (path === '/v1/benches/k1' && m === 'PUT') { S.fork.content = JSON.parse(q.postData()).content; S.fork.puts++; return j(route, { id: 'k1', name: S.fork.name, version: 1 + S.fork.puts, kept: null }); }
+    if (path === '/v1/benches/k1/lease') return j(route, { held: true, editing: ME, version: 1 + S.fork.puts, updated_by: ME, ...(NEW_API ? { name: S.fork.name, keeps: true } : {}) });
     if (path === '/v1/tasters') return j(route, { month: '2026-12', limits: { share: 3 }, left: { share: 3 - S.links.length } });
     if (path === '/v1/me/links') return j(route, { links: S.links });
     if (path === '/v1/links' && m === 'POST') { const l = { id: 'ABCDEFGH' + (22 + S.links.length), name: JSON.parse(q.postData()).name, created_at: 1.8e12, opens: 0 }; S.links.unshift(l); return j(route, { id: l.id }, 201); }
@@ -92,6 +120,7 @@ async function scene(name, run) {
     if (path === '/v1/workspaces/w1/benches' && m === 'POST') { const x = JSON.parse(q.postData()); S.made.push(x); return j(route, { id: 'n' + S.made.length, workspace_id: 'w1', name: x.name, version: 1 }, 201); }
     if (path.endsWith('/thumb') && m === 'PUT') { S.pics.push(path.split('/')[3]); return j(route, { thumb: '/x' }); }
     if (path.endsWith('/lease')) {
+      if (m === 'POST') S.leases = (S.leases || 0) + 1;
       if (m === 'POST' && S.lease && JSON.parse(q.postData() || '{}').take) S.lease = null;
       return j(route, { held: !S.lease, editing: S.lease, version: head(), updated_at: Date.now() - 4000, updated_by: S.by, ...(NEW_API ? { name: S.name, keeps: true } : {}) });
     }
@@ -328,7 +357,7 @@ await scene('17 closed, reloaded, and changed after a pause', async ({ p, S, rel
   await put(63); await p.waitForTimeout(600); const list = await xs();
   // the rows tell one from another: the second it was kept, and what is different in it, never where it was looked at from
   const rows = await p.evaluate(() => { document.getElementById('btnSnaps').click(); const t = [...document.getElementById('snapsList').children].map(r => r.textContent); document.getElementById('snapsDialog').close(); return t; });
-  return [shut.some(s => s.x === 62) && list.some(s => s.x === 62) && rows.length === list.length && rows.every(r => /\d\d:\d\d:\d\d/.test(r) && !/view \{/.test(r)) && rows.some(r => /X 62 \(now 63\)/.test(r)), JSON.stringify({ shut, list, rows })];
+  return [shut.some(s => s.x === 62) && list.some(s => s.x === 62) && rows.length === list.length + 1 && /^Now, /.test(rows[0]) && rows.every(r => /\d\d:\d\d:\d\d/.test(r) && !/view \{/.test(r)) && rows.some(r => /X 62 \(now 63\)/.test(r)), JSON.stringify({ shut, list, rows })];
 });
 await scene('18 someone else holds the lease', async ({ p, S, head, other, say, save }) => {
   S.lease = SAM; S.versions.push(await other(o => { o.elements[1].x = 120; })); S.by = SAM;
@@ -411,7 +440,8 @@ await scene('25 kept as a copy', async ({ p, S, other, edit, save }) => {
   await p.click('#ccCopy'); await p.waitForTimeout(1800);
   return [was && !(await dot()) && S.made.length === 1 && S.pics.includes('n1'), JSON.stringify({ was, dot: await dot(), made: S.made.length, pics: S.pics })];
 });
-await scene('26 not to be merged', async ({ p, S, other, edit, save }) => {
+await scene('26 not to be merged', async ({ p, S, other, edit, save, reload }) => {
+  await p.evaluate(() => sessionStorage.removeItem('jek-cloud-base')); await reload();                       // (nor in this tab: a copy from another day; scene 48 has it here)
   S.kept.delete(2); S.versions.push(await other(o => { o.elements[1].x = 120; }));
   await edit(70); await save();
   const st = await p.evaluate(() => ({ merge: !document.getElementById('ccMerge').hidden, why: document.getElementById('ccWhyNot') && !document.getElementById('ccWhyNot').hidden ? document.getElementById('ccWhyNot').textContent : '' }));
@@ -576,6 +606,139 @@ await scene('34 optimisation candidates stay out of saves and undo', async ({ p,
   return [first.every(([x, y, m]) => x === 80 && y === 1 && m === before.nominal && Number.isFinite(m)) &&
     second.every(([x, y, m]) => x === 91 && y === 1 && m === edited && Number.isFinite(m)) &&
     after[0] === 91 && after[1] === 1 && after[2] === before.steps + 1 && /changed/.test(after[3]), JSON.stringify({ first, second, after })];
+});
+/* the page opened again in a new tab at the bench's address */
+const again = async (ctx, where) => { const q = await ctx.newPage(); await q.goto(origin + '/jek/tools/jekray.html' + where); await ready(q); await q.waitForTimeout(1200); return q; };
+for (const [mode, ws] of [['optic', '#lensWs'], ['rfd', '#rfWs']]) await scene('35 a design (' + mode + ') closed at once and opened again', async ({ p, ctx, S, head, errs }) => {
+  // (its numbers as they stand in the designer, and the design the page holds)
+  const boxes = q => q.locator(ws + ' input').filter({ visible: true }).evaluateAll(l => l.map(i => i.value).filter(v => /^-?\d+(\.\d+)?$/.test(v)).join(' '));
+  const type = async (q, from, to) => { const l = q.locator(ws + ' input').filter({ visible: true }); for (let i = 0; i < await l.count(); i++) if (await l.nth(i).inputValue() === from) { await l.nth(i).fill(to); await l.nth(i).press('Enter'); await q.waitForTimeout(700); return true; } return false; };
+  const press = async q => { await q.evaluate(() => window.JEKray && document.getElementById('btnCloudSave').click()); await q.waitForTimeout(1800); };
+  await p.close();
+  let q = await ctx.newPage(); await q.goto(origin + '/jek/tools/jekray.html?' + mode); await ready(q);
+  const made = await q.evaluate(() => window.JEKray.serialize()); made.name = 'Mine'; await q.close();
+  S.name = 'Mine'; S.versions[1] = S.versions[2] = JSON.stringify(made);
+  q = await again(ctx, '?' + mode + '#cloud=b1'); q.on('pageerror', e => errs.push(e.message));
+  const stock = await boxes(q), first = stock.split(' ').find(v => v !== '0' && v !== '1');
+  if (!first || !await type(q, first, '75')) return [false, 'no box to type in: ' + stock];
+  const was = await boxes(q);
+  S.drop = true; await q.evaluate(() => { document.getElementById('btnCloudSave').click(); }); await q.waitForTimeout(400); await q.close(); await new Promise(r => setTimeout(r, 600));
+  const sent = head();
+  q = await again(ctx, '?' + mode + '#cloud=b1'); q.on('pageerror', e => errs.push(e.message));
+  const shown = await boxes(q), name = await q.evaluate(() => document.getElementById('projName')?.value ?? '');
+  const typed = await type(q, '75', '77'); await press(q);
+  const up = S.versions[head()], held = await q.evaluate(() => JSON.stringify(window.JEKray.serialize().elements)), open = await q.evaluate(() => document.getElementById('cloudConflict').open);
+  return [sent === 3 && was !== stock && shown === was && typed && !open && JSON.stringify(JSON.parse(up).elements) === held && /\b77\b/.test(await boxes(q)) && JSON.parse(up).name === 'Mine', JSON.stringify({ sent, head: head(), stock, was, shown, name, typed, puts: S.puts })];
+});
+/* whether the File menu offers what a bench in the cloud has */
+const inMenu = q => q.evaluate(() => ['btnCloudFork', 'btnCloudHist'].map(id => document.getElementById(id).getAttribute('aria-disabled')).join());
+await scene('36 a bench closed at once, or worked on offline, and opened again', async ({ p, ctx, S, head }) => {
+  const st = { first: await inMenu(p), leases: S.leases };
+  await nudge(p, 90); await p.waitForTimeout(700); S.drop = true; await p.close({ runBeforeUnload: true }); await new Promise(r => setTimeout(r, 1500));
+  let n = S.leases, q = await again(ctx, '#cloud=b1'); await q.waitForTimeout(1500);
+  st.closed = { menu: await inMenu(q), leased: S.leases > n, up: at(S, head()), puts: S.puts.splice(0).map(x => x.match + ">" + x.head).join() };
+  S.offline = true; await nudge(q, 95); await q.waitForTimeout(1500); await q.close(); await new Promise(r => setTimeout(r, 500)); S.offline = false;
+  n = S.leases; q = await again(ctx, '#cloud=b1'); await q.waitForTimeout(1500);
+  st.offline = { menu: await inMenu(q), leased: S.leases > n, up: at(S, head()), puts: S.puts.splice(0).map(x => x.match + ">" + x.head).join() };
+  await nudge(q, 97); await q.waitForTimeout(1500); await q.close();
+  // someone else has it meanwhile: said, as on any bench of theirs
+  S.lease = SAM; q = await again(ctx, '#cloud=b1');
+  st.sam = await q.evaluate(() => !document.getElementById('cloudLock').hidden);
+  const good = (x, to) => x.menu === 'false,false' && x.leased && x.up === to;
+  return [st.first === 'false,false' && good(st.closed, 90) && good(st.offline, 95) && st.sam, JSON.stringify(st)];
+});
+await scene('37 another bench cannot be opened', async ({ p, S, head, say }) => {
+  const n = S.leases;
+  await p.evaluate(() => { location.hash = '#cloud=none'; }); await p.waitForTimeout(2500);
+  const st = { menu: await inMenu(p), leased: S.leases > n, link: await p.evaluate(() => (JSON.parse(localStorage.getItem('jek-raytracer-session-v1')).cloudLink || {}).id), x: (await say()).x, head: head() };
+  await nudge(p, 91); await p.evaluate(() => document.getElementById('btnCloudSave').click()); await p.waitForTimeout(1800); st.up = at(S, head());
+  return [st.menu === 'false,false' && st.leased && st.link === 'b1' && st.x === 80 && st.head === 2 && st.up === 91, JSON.stringify(st)];
+});
+await scene('38 someone else\u2019s autosave replaced', async ({ p, S, head, other, edit, save, reload }) => {
+  S.versions.push(await other(o => { o.elements[1].x = 120; })); S.by = SAM;
+  await p.goto(origin + '/jek/tools/jekray.html?x#cloud=b1'); await ready(p);
+  await edit(130); await save(); const first = [...S.kept].map(v => at(S, v)).filter(x => x === 120).length, n = S.puts.length;
+  await edit(131); await save();
+  return [first === 1 && Object.values(S.labels).includes('Saved by Sam') && at(S, head()) === 131 && S.puts.length === n + 1 && [...S.kept].filter(v => at(S, v) === 120).length === 1, JSON.stringify({ first, labels: S.labels, kept: [...S.kept], puts: S.puts })];
+});
+const copied = async (p, press) => {
+  let asked = 0; p.on('dialog', d => { asked++; d.accept('x'); });                                   // (the browser's own box: never)
+  await press(); await p.waitForFunction(() => document.getElementById('cloudForkDialog')?.open, null, { timeout: 4000 }); await p.waitForTimeout(400);
+  const where = await p.locator('#cloudForkWhere').textContent();
+  await p.fill('#cloudForkName', 'Mine now'); await p.click('#cloudForkMake'); await p.waitForTimeout(1800);
+  return { asked, where, toast: await p.evaluate(() => document.getElementById('toast').textContent), link: await p.evaluate(() => (JSON.parse(localStorage.getItem('jek-raytracer-session-v1')).cloudLink || {}).id), name: await p.evaluate(() => window.JEKray.serialize().name) };
+};
+await scene('39 a copy while someone else is editing', async ({ p, S, head, reload }) => {
+  S.lease = SAM; S.folder = true; await reload(); await nudge(p, 95);
+  const st = await copied(p, () => p.click('#cloudLockCopy', { timeout: 3000 }).catch(async e => { throw new Error(e.message.replace(/\n/g, ' ').slice(0, 900)); }));
+  st.x = JSON.parse(S.fork.content).elements[1].x; st.lock = await p.evaluate(() => document.getElementById('cloudLock').hidden);
+  return [!st.asked && /My benches › Autumn, beside/.test(st.where) && /Autumn/.test(st.toast) && st.link === 'k1' && st.name === 'Mine now' && st.x === 95 && st.lock && head() === 2 && !S.puts.length && S.fork.version === 2, JSON.stringify({ st, puts: S.puts })];
+});
+await scene('40 a copy of a bench one may only look at', async ({ p, S, reload }) => {
+  S.team = 'viewer'; await p.goto(origin + '/jek/tools/jekray.html?x#cloud=b1'); await ready(p);
+  const st = await copied(p, () => p.evaluate(() => document.getElementById('btnCloudFork').click()));
+  return [!st.asked && /My benches: you cannot save where/.test(st.where) && st.link === 'k1' && S.fork.workspace_id === 'w1' && /My benches/.test(st.toast), JSON.stringify({ st, f: S.fork?.workspace_id })];
+});
+await scene('41 mine kept as a copy, beside the original', async ({ p, S, other, edit, save, say }) => {
+  S.folder = true; S.versions.push(await other(o => { o.elements[1].x = 120; }));
+  await edit(70); await save(); await p.click('#ccCopy'); await p.waitForTimeout(1500);
+  const t = (await say()).toast;
+  return [S.made.length === 1 && S.made[0].folder_id === 'f1' && JSON.parse(S.made[0].content).elements[1].x === 70 && /My benches › Autumn/.test(t), JSON.stringify({ made: S.made.map(x => x.folder_id), t })];
+});
+const bar = p => p.evaluate(() => ({ line: document.getElementById('status').textContent, toast: document.getElementById('toast').textContent, dot: !document.getElementById('saveDot').hidden, ask: [...document.querySelectorAll('dialog[open]')].map(d => d.id).join() }));
+await scene('42 signed out part way', async ({ p, S, head }) => {
+  const got = []; p.on('download', d => got.push(d.suggestedFilename()));
+  await nudge(p, 90); S.out = true; await p.click('#btnSave'); await p.waitForTimeout(1500); const one = await bar(p);
+  await p.click('#btnSave'); await p.waitForTimeout(1500); const two = await bar(p);
+  await p.evaluate(() => document.getElementById('btnSaveFile').click()); await p.waitForTimeout(500); const file = await bar(p);
+  await nudge(p, 91); await p.waitForTimeout(300); const more = await bar(p);
+  S.out = false; await p.click('#btnSave'); await p.waitForTimeout(2500); const back = await bar(p);
+  const says = x => /You have been signed out/.test(x.line) && /You have been signed out/.test(x.toast) && x.dot && !x.ask;
+  return [says(one) && says(two) && says(file) && says(more) && !got.length && !back.dot && at(S, head()) === 91 && S.kept.has(head()), JSON.stringify({ one, two, file, more, back, got })];
+});
+await scene('43 the plan has ended', async ({ p, S, reload }) => {
+  S.free = true; await reload(); const got = []; p.on('download', d => got.push(d.suggestedFilename()));
+  await nudge(p, 90); await p.waitForTimeout(800); const one = await bar(p);
+  await p.click('#btnSave'); await p.waitForTimeout(1200); const two = await bar(p);
+  await reload(); const three = await bar(p);
+  return [[one, two, three].every(x => /plan has ended/.test(x.line) && x.dot) && got.length === 1 && /older one/.test(two.toast), JSON.stringify({ one, two, three, got })];
+});
+await scene('44 nothing changed', async ({ p, S, head }) => {
+  const at0 = await p.evaluate(() => { const r = document.getElementById('bench').getBoundingClientRect(), q = window.JEKray.elScreen('C'); return [r.x + q[0], r.y + q[1]]; });
+  await p.mouse.click(...at0); await p.waitForTimeout(300); await p.mouse.wheel(0, 200); await p.waitForTimeout(300);
+  await p.evaluate(() => { const n = document.getElementById('projName'); n.dispatchEvent(new Event('input', { bubbles: true })); }); await p.waitForTimeout(700);     // (something that says it changed, and did not)
+  await p.close({ runBeforeUnload: true }); await new Promise(r => setTimeout(r, 1200));
+  return [head() === 2 && !S.puts.length, JSON.stringify({ head: head(), puts: S.puts })];
+});
+await scene('45 the versions kept in this browser', async ({ p }) => {
+  await nudge(p, 91); await p.waitForTimeout(700); await p.evaluate(() => { location.hash = '#cloud=none'; }); await p.waitForTimeout(2000);
+  const rows = await p.evaluate(() => { document.getElementById('btnSnaps').click(); return [...document.getElementById('snapsList').children].map(r => r.textContent); });
+  return [/^Now, \d\d:\d\d:\d\d.*kept in this browser/.test(rows[0]) && rows.filter(r => /^Now/.test(r)).length === 1 && !rows.some(r => /opening Opening/i.test(r)), JSON.stringify(rows)];
+});
+await scene('46 the clash window, and the note after it', async ({ p, S, other, edit, save, say }) => {
+  S.versions.push(await other(o => { o.elements[1].x = 120; })); S.by = SAM;
+  await edit(70); await save();
+  const st = await p.evaluate(() => { const d = document.getElementById('cloudConflict'); return { open: d.open, text: d.textContent.replace(/\s+/g, ' '), main: d.querySelectorAll('.primary').length }; });
+  await p.click('#ccLater'); await p.waitForTimeout(300); st.later = await p.evaluate(() => !document.getElementById('cloudConflict').open);
+  await save(); await p.click('#ccTheirs', { timeout: 3000 }).catch(e => { throw new Error('ccTheirs ' + JSON.stringify(st)); }); await p.waitForTimeout(14000);                       // (longer than a passing word is up)
+  st.x = (await say()).x; st.note = await p.evaluate(() => document.getElementById('stay-replaced')?.textContent || '');
+  await p.click('#stay-replaced button', { timeout: 3000 }).catch(e => { throw new Error('note ' + JSON.stringify(st)); }); await p.waitForTimeout(1000); st.back = (await say()).x;
+  st.link = await p.evaluate(() => (JSON.parse(localStorage.getItem('jek-raytracer-session-v1')).cloudLink || {}).id || null);
+  return [st.open && !st.main && st.later && /Versions kept in this browser/.test(st.text) && /Cloud history/.test(st.text) && /x 120 \(yours 70\)/.test(st.text) && st.x === 120 && /Sam saved/.test(st.note) && st.back === 70 && !st.link, JSON.stringify(st)];
+});
+await scene('47 New over a bench that is not saved', async ({ p, ctx, say }) => {
+  await p.close(); let q = await ctx.newPage(); await q.goto(origin + '/jek/tools/jekray.html'); await ready(q);
+  await q.evaluate(b => { window.JEKray.load(b); }, bench({ name: 'Mine' })); await nudge(q, 95); await q.waitForTimeout(900); await q.close({ runBeforeUnload: true }); await new Promise(r => setTimeout(r, 500));
+  q = await again(ctx, '#new'); const n = () => q.evaluate(() => [window.JEKray.project().elements.length, window.JEKray.byName('C')?.x ?? null]), st = { fresh: await n(), note: await q.evaluate(() => document.getElementById('stay-kept')?.textContent || '') };
+  await q.click('#stay-kept button'); await q.waitForTimeout(800); st.back = await n(); st.dot = await q.evaluate(() => !document.getElementById('saveDot').hidden);
+  return [st.fresh[0] === 0 && /“Mine” was not saved/.test(st.note) && st.back[1] === 95 && st.dot, JSON.stringify(st)];
+});
+await scene('48 merged from a version in no history', async ({ p, S, other, edit, save, reload }) => {
+  await p.goto(origin + '/jek/tools/jekray.html?x#cloud=b1'); await ready(p); S.kept.delete(2);
+  await nudge(p, 70); await p.waitForTimeout(700); S.versions.push(await other(o => { const c = o.elements.find(e => e.id === 'C'), s = o.elements.find(e => e.id === 'S'); c.x = 80; s.y = 5; })); S.by = SAM;
+  const st = []; for (const again of [false, true]) { if (again) { await p.click('#ccLater'); await reload(); } await save(); await p.waitForTimeout(600); st.push(await p.evaluate(() => ({ open: document.getElementById('cloudConflict').open, merge: !document.getElementById('ccMerge').hidden }))); }
+  await p.click('#ccMerge'); await p.waitForTimeout(1200); const text = await p.evaluate(() => document.querySelector('dialog[open]')?.textContent || '');
+  return [st.every(x => x.open && x.merge) && /Nothing clashes/.test(text), JSON.stringify({ st, text: text.slice(0, 200) })];
 });
 // the other apps that save to the cloud, by the same rules
 if (!process.argv.some(a => /^--(offline|tabs|only=)/.test(a))) failed += await cloudApps(b);

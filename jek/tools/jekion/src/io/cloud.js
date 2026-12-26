@@ -9,9 +9,10 @@ import { markUnsaved, setStatus, toast, updateUndoButtons } from '../ui/actions.
 import { canvas, requestRender } from '../ui/render.js';
 import { renderPanel } from '../ui/panel.js';
 import { keepWorkNow, openProjectData, saveFile, savedLink, scheduleSave } from './open.js';
-import { API_BASE, account, accountKnown, accountLoaded, accountsOn, api, fillAccount, setAccount } from '../../../shared/io/account.js';
+import { API_BASE, account, accountKnown, accountLoaded, accountsOn, cloudStanding, lookAgain, api, fillAccount, setAccount } from '../../../shared/io/account.js';
 import { showSignIn } from './ion-account.js';
 import { askOpen, barSave, cloudSaver, hereSays, openedOld, savePlace, saveShown, versionName } from '../../../shared/io/cloud-save.js';
+import { cloudCopier } from '../../../shared/io/cloud-copy.js';
 
 /* ==========================================================================
    Cloud benches, as JEKray's: the same accounts, workspaces and API, so a person's My benches holds both tools'
@@ -41,8 +42,11 @@ export function cloudRestore() {
 function setName(name) { project.name = name; document.getElementById('projName').value = name; }
 const cloudContent = () => JSON.stringify(serialize());
 export const saver = cloudSaver({
+  keptIn: 'File \u203a Earlier versions', historyIn: 'File \u203a History of this bench',
+  openMine: (text, name) => openProjectData(JSON.parse(text), name),
+  standing: link => cloudStanding(link), lookAgain, signIn: () => appHooks.openAccountMenu(),
   thing: 'bench', api, link: () => cloud, on: () => cloudOn() && !TEST_MODE, me: () => (account && account.user ? account.user.id : null),
-  setLink: link => { setCloud(link); cloudKeep(); cloudSay(link ? link.dirty ? 'Saving to the cloud shortly' : 'Saved to the cloud' : ''); cloudGates(); },
+  setLink: link => { setCloud(link); cloudKeep(); cloudSay(saver.linkSays(link)); cloudGates(); },
   content: cloudContent, name: () => project.name, setName, keep: cloudKeep, say: text => cloudSay(text), toast,
   open: (id, still) => cloudOpen(id, undefined, still), stay: () => stayAsSeen(), forget: () => undoFromHere(),
   unlink: () => { toast('That bench is no longer in the cloud (it may be in the bin). This copy is kept in this browser.', true); cloudLink(null); },
@@ -73,7 +77,7 @@ function lockAsk() {
   const done = () => dlg.close();
   document.getElementById('clLook').onclick = done;
   document.getElementById('clTake').onclick = () => { done(); saver.takeOver(); };
-  document.getElementById('clCopy').onclick = async () => { done(); await keepAsCopy(link, ' (my copy)'); };
+  document.getElementById('clCopy').onclick = async () => { done(); await copier.keep(link); };
   dlg.showModal();
 }
 /* ---------- saving ---------- */
@@ -90,7 +94,7 @@ async function cloudSave() {
 }
 /* the bar's Save and Ctrl+S: to the cloud with JEKrayPro, else a file (io/cloud-save.js barSave) */
 export const savesToCloud = () => cloudOn() && !designWhy('save to the cloud');
-export const saveBench = () => barSave({ settled: accountsOn() && !accountKnown ? accountLoaded : null, toCloud: savesToCloud, cloud: cloudSave, file: saveFile });
+export const saveBench = () => barSave({ out: saver.outAtSave, settled: accountsOn() && !accountKnown ? accountLoaded : null, toCloud: savesToCloud, cloud: cloudSave, file: saveFile });
 /* the bench put in the cloud, in My benches or in a team: asked where it goes and its name */
 export function newCloudBench(ws) {
   if (!cloudOn()) return;
@@ -131,31 +135,17 @@ export function newCloudBench(ws) {
   dlg.showModal();
   name.select();
 }
-/* this bench kept as a copy of its own in the same workspace (a conflict, or someone else's lease) */
-async function keepAsCopy(link, suffix) {
-  try {
-    const b = await api('/v1/workspaces/' + link.ws + '/benches', Object.assign({ method: 'POST' }, jsonBody({ name: project.name + suffix, content: cloudContent() })));
-    setName(b.name);
-    cloudLink({ id: b.id, ws: b.workspace_id, version: b.version, name: b.name, dirty: false });
-    cloudThumb(cloud, true);
-    toast('Kept yours as “' + b.name + '”');
-  } catch (err) { toast(err.message, true); }
-}
-/* Fork this bench: a new cloud bench from the linked one as it is now, which this page carries on in */
+/* a copy of this bench (io/cloud-copy.js) */
+const copier = cloudCopier({
+  api, saver, link: () => cloud, relink: link => cloudLink(link), places: newPlaces, placeName, toast,
+  name: () => project.name, setName: name => { setName(name); scheduleSave(); }, content: () => cloudContent(),
+  copied: (link, kind) => { if (kind === 'fork') track('save', 'ion-fork'); cloudThumb(link, true); },
+});
+/* Make a copy: this page carries on in it */
 async function cloudFork() {
   if (!cloud || !cloudOn()) return;
-  if (!designPro('fork a bench')) return;
-  const name = (prompt('Name of the fork', (cloud.name || project.name) + ' (fork)') || '').trim();
-  if (!name) return;
-  try {
-    if (cloud.dirty && !(await cloudPush({ quiet: true }))) return;            // (not saved: the fork would be of an older one; what is wrong has been said)
-    const f = await api('/v1/benches/' + cloud.id + '/fork', Object.assign({ method: 'POST' }, jsonBody({ name })));
-    setName(f.name); scheduleSave();
-    cloudLink({ id: f.id, ws: f.workspace_id, version: f.version, name: f.name, dirty: false });
-    track('save', 'ion-fork');
-    cloudThumb(cloud, true);
-    toast('Forked: you are now working on “' + f.name + '”');
-  } catch (err) { toast('Could not fork: ' + err.message, true); }
+  if (!designPro('make a copy of a bench')) return;
+  await copier.make();
 }
 /* ---------- the picture ---------- */
 const THUMB_W = 320, THUMB_H = 200, THUMB_EVERY = 2 * 60 * 1000;
@@ -225,9 +215,11 @@ function cloudConflict(words, answers) {
   const dlg = document.getElementById('cloudConflict'), link = cloud, done = () => dlg.close();
   document.getElementById('cloudConflictText').textContent = words;
   document.getElementById('ccTheirs').onclick = () => { done(); answers.theirs(); };
-  document.getElementById('ccCopy').onclick = async () => { done(); await keepAsCopy(link, ' (my copy)'); };
+  document.getElementById('ccCopy').onclick = async () => { done(); await copier.keep(link); };
   document.getElementById('ccMine').onclick = () => { done(); answers.mine(); };
-  dlg.oncancel = () => toast('Your changes stay in this browser, and are not saved to the cloud until you choose: Save to cloud asks again.', true);
+  const later = () => toast('Your changes stay in this browser, and are not saved to the cloud until you choose: Save to cloud asks again.', true);
+  dlg.oncancel = later;
+  document.getElementById('ccLater').onclick = () => { done(); later(); };
   askOpen(dlg);
 }
 /* ---------- My benches ----------
@@ -253,6 +245,7 @@ export function cloudGates() {
   document.getElementById('btnCloudHist').disabled = !cloud;
 }
 export function wireCloud() {
+  appHooks.signedOutOf = () => saver.sayOut();
   appHooks.ionAccountChanged = () => { cloudGates(); saver.leaseStart(); if (cloud && cloud.dirty) cloudPush({ quiet: true }); };
   if (!accountsOn()) { cloudGates(); return; }
   cloudRestore();

@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { placeNew, placeNow } from '../../../shared/core/bench-place.js';
-import { KEEPALIVE_MAX, benchMark, cloudSaver, meetHow, nameToSend, saveOver } from '../../../shared/io/cloud-save.js';
+import { KEEPALIVE_MAX, PLAN_ENDED, SIGNED_OUT, barSave, benchMark, cloudSaver, meetHow, nameToSend, saveOver } from '../../../shared/io/cloud-save.js';
 
 const T = (x, more = {}) => JSON.stringify({ format: 'jekray', name: 'B', saved: 'now', view: { cx: x }, elements: [{ x }], ...more });
 const X = text => JSON.parse(text).elements[0].x;
@@ -14,6 +14,8 @@ function cloud(content = T(1), keeps = false) {
   C.head = () => C.v.length - 1;
   C.save = (text, by = C.by) => { C.v.push(text); C.by = by; return C.head(); };
   C.api = async (path, o = {}) => {
+    if (C.down) throw fail(500, 'down');
+    if (C.out) throw fail(401, 'unauthorized');
     if (C.offline) throw new Error('no connection');
     if (path.endsWith('/lease')) { const take = JSON.parse(o.body).take; if (take) C.lease = null; return { held: !C.lease, editing: C.lease, version: C.head(), updated_by: C.by, ...(keeps ? { name: C.name, keeps: true } : {}) }; }
     if (path.endsWith('/versions')) return { versions: [...C.kept].map(version => ({ version })) };
@@ -169,4 +171,79 @@ test('a save as the page closes is kept alive only when it fits, counted in byte
   A.text = T(3, { notes: '\u00b5'.repeat(KEEPALIVE_MAX / 2) }); await A.s.push({ keepalive: true });
   assert.deepEqual(C.puts.map(p => p.keepalive), [true, false]);
   A.stop();
+});
+
+test('someone else\u2019s autosave opened here and then changed is kept by the first save that replaces it, and only that', async () => {
+  for (const keeps of [false, true]) {
+    const C = cloud(T(1), keeps); C.save(T(2), { id: 'sam', name: 'Sam' });              // (Sam's, by itself: in no history)
+    const P = tab(C); if (keeps) await P.s.leaseStart();
+    P.edit(3); assert.equal(await P.s.push({}), true);
+    assert.deepEqual(inHistory(C), [1, 2]); assert.deepEqual(Object.values(C.labels), ['Saved by Sam']);
+    P.edit(4); await P.s.push({}); P.edit(5); await P.s.push({});
+    assert.deepEqual(inHistory(C), [1, 2], 'its own saves are not kept each time'); assert.equal(X(C.v[C.head()]), 5);
+    // Sam saves over it, it is followed here, and changed again: that one is kept too
+    C.save(T(6), { id: 'sam', name: 'Sam' }); P.link.dirty = false; await P.s.leaseRenew(); assert.equal(X(P.text), 6);
+    P.edit(7); await P.s.push({}); assert.deepEqual(inHistory(C), [1, 2, 6]);
+    // the last changes as another bench takes its place: the same
+    C.save(T(8), { id: 'sam', name: 'Sam' }); P.link.dirty = false; await P.s.leaseRenew(); assert.equal(X(P.text), 8);
+    P.edit(9); await P.s.sendLeft(P.link, P.text, P.name); assert.deepEqual(inHistory(C), [1, 2, 6, 8]); assert.equal(X(C.v[C.head()]), 9);
+    P.stop();
+  }
+});
+test('kept in the history already: an API that keeps nothing by itself is asked once, and the page\u2019s closing save is the plain one', async () => {
+  const C = cloud(), P = tab(C); await P.s.leaseStart(); await new Promise(r => setTimeout(r));
+  assert.equal(P.link.safe, 1);
+  P.edit(2); await P.s.push({ keepalive: true }); assert.equal(C.puts.length, 1); assert.equal(X(C.v[C.head()]), 2); P.stop();
+});
+test('what was put back up to be kept, and nothing saved on it: the next save goes on top, unasked', async () => {
+  const C = cloud(T(1)); C.save(T(2), { id: 'sam', name: 'Sam' });
+  const P = tab(C); P.edit(3); C.save(C.v[2]); C.kept.add(3);
+  await P.s.push({}); assert.equal(P.asked.length, 0); assert.equal(X(C.v[C.head()]), 3); assert.deepEqual(inHistory(C), [1, 2]); P.stop();
+});
+
+test('a Save asked for that fails goes up at a later try as the version asked for, and says so once', async () => {
+  const C = cloud(T(1), true), P = tab(C); await P.s.leaseStart(); P.edit(2); C.down = true;
+  assert.equal(await P.s.push({ checkpoint: true }), false); assert.equal(P.link.byHand, true);
+  C.down = false; await P.s.push({ quiet: true });
+  assert.ok(C.kept.has(C.head()) && X(C.v[C.head()]) === 2); assert.deepEqual(P.toasts.filter(t => /Saved to the cloud now/.test(t)).length, 1);
+  P.edit(3); await P.s.push({ quiet: true }); assert.ok(!C.kept.has(C.head())); assert.equal(P.toasts.filter(t => /now/.test(t)).length, 1); P.stop();
+});
+test('someone taken over from, with a change of their own, is told when a newer version is saved, once for each', async () => {
+  const sam = { id: 'sam', name: 'Sam' }, C = cloud(T(1), true), P = tab(C); await P.s.leaseStart(); P.edit(2);
+  C.lease = sam; await P.s.leaseRenew(); assert.equal(P.toasts.length, 0);
+  C.save(T(5), sam); await P.s.leaseRenew(); await P.s.leaseRenew(); assert.equal(P.toasts.filter(t => /Sam saved a newer version/.test(t)).length, 1);
+  C.save(T(6), sam); await P.s.leaseRenew(); assert.equal(P.toasts.length, 2); assert.equal(X(P.text), 2); P.stop();
+});
+test('signed out part way: said at once, and again at each change and Save, until signed in again', async () => {
+  const C = cloud(T(1), true), P = tab(C); let who = 'me';
+  Object.assign(P.app, { on: () => !!who, standing: () => (who ? '' : 'out'), signedOut: () => { who = null; }, lookAgain: async () => { if (!C.out) who = 'me'; return !!who; } });
+  await P.s.leaseStart(); P.edit(2); C.out = true; await P.s.push({});
+  assert.equal(P.said.at(-1), SIGNED_OUT); assert.deepEqual(P.toasts, [SIGNED_OUT]); assert.equal(P.link.dirty, true);
+  P.said.push('-'); P.edit(3); assert.equal(P.said.at(-1), SIGNED_OUT); assert.equal(P.s.linkSays(P.link), SIGNED_OUT);
+  const did = []; const save = () => barSave({ out: P.s.outAtSave, toCloud: () => !!who, cloud: () => did.push('cloud'), file: () => did.push('file') });
+  await save(); assert.deepEqual(did, []); assert.equal(P.toasts.length, 2);
+  C.out = false; await save(); assert.deepEqual(did, ['cloud']); P.stop();
+});
+test('a plan that has ended never says that it is about to save', () => {
+  const C = cloud(), P = tab(C); P.app.standing = () => 'ended'; P.edit(2);
+  assert.equal(P.said.at(-1), PLAN_ENDED); assert.equal(P.s.linkSays(P.link), PLAN_ENDED); P.stop();
+});
+test('a strength a panel writes in as it opens is no change', () => {
+  const e = { type: 'source', x: 1 }, B = x => JSON.stringify({ elements: [x] });
+  assert.equal(benchMark(B(e)), benchMark(B({ ...e, modk: 100, fmk: 1 }))); assert.notEqual(benchMark(B(e)), benchMark(B({ ...e, modk: 50 })));
+});
+test('told that something changed when nothing has: no version is made of it', async () => {
+  const C = cloud(T(1), true), P = tab(C); await P.s.leaseStart();
+  P.text = T(1, { view: { cx: 9 } }); P.s.edited(); assert.equal(await P.s.push({ keepalive: true }), true);
+  assert.equal(C.puts.length, 0); assert.equal(P.link.dirty, false);
+  P.name = 'Renamed'; P.s.edited(); await P.s.push({}); assert.equal(C.name, 'Renamed'); P.stop();
+});
+test('a bench left with nothing changed in it is not sent as it leaves', async () => {
+  const C = cloud(T(1), true), P = tab(C); await P.s.leaseStart(); P.s.edited();
+  await P.s.sendLeft(P.link, T(1, { view: { cx: 3 } }), 'B'); assert.equal(C.puts.length, 0); P.stop();
+});
+test('Save pressed twice, or as a failed one has just gone up: one version', async () => {
+  const C = cloud(T(1), true), P = tab(C); await P.s.leaseStart(); P.edit(2);
+  await P.s.push({ checkpoint: true }); assert.equal(await P.s.push({ checkpoint: true }), true); assert.equal(C.head(), 2);
+  P.edit(3); await P.s.push({ checkpoint: true }); assert.equal(C.head(), 3); P.stop();
 });

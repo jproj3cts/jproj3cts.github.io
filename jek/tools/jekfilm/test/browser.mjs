@@ -179,7 +179,7 @@ export async function check(pw, base, shots) {
       await p.waitForFunction(() => window.JEKfilm.link()?.version === 3);
       await p.click('#filmAddLayer');
       await p.keyboard.press('Control+s');
-      await p.waitForFunction(() => document.getElementById('filmStatus').textContent.includes('not saved'));
+      await p.waitForFunction(t => document.getElementById('filmStatus').textContent.includes(t), status === 401 ? 'have been signed out. Sign in to go on saving' : 'not saved');
       await p.waitForFunction(() => JSON.parse(localStorage.getItem('jek-film-v1'))?.layers.length === 3);
       const state = await p.evaluate(() => ({
         link: window.JEKfilm.link(), layers: window.JEKfilm.film().layers,
@@ -261,7 +261,7 @@ export async function check(pw, base, shots) {
       await p.click('#filmAddLayer'); await p.keyboard.press('Control+s'); await p.waitForTimeout(300);
       const refused = !api.calls.some(c => c === 'PUT /v1/benches/c2') && await p.evaluate(() => !!document.querySelector('#filmLock[open]'));
       await p.click('#flTake'); await p.waitForTimeout(500);
-      const took = api.calls.filter(c => c === 'POST /v1/benches/c2/lease').length >= 2 && api.calls.includes('PUT /v1/benches/c2') && api.benches.c2.version === 3;
+      const took = api.calls.filter(c => c === 'POST /v1/benches/c2/lease').length >= 2 && api.calls.filter(c => c === 'PUT /v1/benches/c2').length === 2 && api.benches.c2.version === 4 && !!api.benches.c2.kept?.[3];     // (theirs, in no history, is kept there first)
       ok('Looking, Ctrl+S saves nothing and asks again; Take over takes the lease and saves', refused && took, JSON.stringify([refused, api.calls.filter(c => /c2/.test(c))]));
       await p.evaluate(() => window.dispatchEvent(new Event('pagehide'))); await p.waitForTimeout(200);
       ok('Leaving the page lets the lease go', api.calls.includes('DELETE /v1/benches/c2/lease'), api.calls.filter(c => /lease/.test(c)).join(' '));

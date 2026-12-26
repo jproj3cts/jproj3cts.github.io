@@ -181,11 +181,11 @@ async function finding(visit) {
     await t.rail('Recent'); await find('trap');
     ok('SU-2: a search from Recent covers everything', (await t.benches()).length === 41, (await t.benches()).length);
     await p.evaluate(() => { document.getElementById('homeMain').scrollTop = 900; });
-    await find('trap 1');
+    await find('tra');
     ok('SU-77: a new search starts at the top', await p.evaluate(() => document.getElementById('homeMain').scrollTop) === 0, 'scrolled');
-    await p.selectOption('#homeTools select', 'name'); await p.waitForTimeout(300);
+    await find('trap '); await p.selectOption('#homeTools select', 'name'); await p.waitForTimeout(300);
     const names = await p.evaluate(() => [...document.querySelectorAll('.rt-hcard[data-bench] .rt-hname')].map(x => x.lastChild.textContent));
-    ok('SU-78: the numbers in names are in order as numbers', names.join() === ['Trap 1', ...Array.from({ length: 10 }, (_, i) => 'Trap ' + (i + 10))].join(), names);
+    ok('SU-78: the numbers in names are in order as numbers', names.filter(x => /^Trap/.test(x)).join() === Array.from({ length: 40 }, (_, i) => 'Trap ' + i).join(), names);
     await p.click('.rt-hcard[data-bench=m1] .rt-hopen', { trial: true }); await p.focus('.rt-hcard[data-bench=m1] .rt-hopen'); await p.keyboard.press('F2'); await p.fill('.rt-hrename', 'Paul'); await p.keyboard.press('Enter'); await p.waitForTimeout(500);
     const kept = await p.evaluate(() => (document.querySelector('.rt-hcard[data-bench=m1] .rt-hname') || {}).textContent);
     await find('trap 2');

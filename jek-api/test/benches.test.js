@@ -272,7 +272,7 @@ describe('other people’s benches', () => {
     const back = await json(await send(`/v1/benches/${b.id}`, 'PATCH', me.token, { workspace_id: me.workspaceId }));
     expect(back.body.workspace_id).toBe(me.workspaceId);
     expect(back.body.folder_id).toBe(null);
-    const acts = (await env.DB.prepare("SELECT action FROM audit WHERE target = ? AND action LIKE 'bench.move%' ORDER BY at").bind(b.id).all()).results.map((x) => x.action);
+    const acts = (await env.DB.prepare("SELECT action FROM audit WHERE substr(target, 1, 32) = ? AND action LIKE 'bench.move%' ORDER BY at").bind(b.id).all()).results.map((x) => x.action);
     expect(acts.sort()).toEqual(['bench.move_in', 'bench.move_in', 'bench.move_out', 'bench.move_out']);
   });
 
@@ -455,7 +455,7 @@ describe('export', () => {
     await call(`/v1/benches/${gone.id}`, { method: 'DELETE', token: s.token });
     const res = await call('/v1/me/export', { token: s.token });
     expect(res.headers.get('Content-Type')).toBe('application/zip');
-    expect(res.headers.get('Content-Disposition')).toMatch(/attachment; filename="jekray-export-\d{4}-\d\d-\d\d\.zip"/);
+    expect(res.headers.get('Content-Disposition')).toMatch(/attachment; filename="jek-files-\d{4}-\d\d-\d\d\.zip"/);
     const files = unzip(await res.arrayBuffer());
     expect(Object.keys(files).sort()).toEqual([
       'My benches/BBAR.coat', 'My benches/Lasers/In folder.jekray', 'My benches/Same (2).jekray', 'My benches/Same.jekray', 'My benches/Trap.jekion', 'account.json',

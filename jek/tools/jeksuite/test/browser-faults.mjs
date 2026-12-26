@@ -67,7 +67,7 @@ async function saying(visit) {
     await p.waitForTimeout(6000);
     await t.undo(); await t.said(/Put back/);
     ok('SU-11: a move has an Undo, still there after 6 s, which puts it back', said === 'Moved “Spectrophotometer” to “Levisense” Undo' && there === 'f1' && !t.me().find(x => x.id === 'b1').folder_id, [said, there]);
-    await p.dragAndDrop('.rt-hcard[data-bench=b1]', '#homeRail button:has-text("Levitation lab")'); await t.said(/Moved/); await t.undo(); await t.said(/Put back/);
+    await p.dragAndDrop('.rt-hcard[data-bench=b1]', '#homeRail button:has-text("Levitation lab")'); await p.click('#spaceAskOk'); await t.said(/Moved/); await t.undo(); await t.said(/Put back/);
     ok('SU-11: a move to another workspace too', t.me().some(x => x.id === 'b1'), t.me().map(x => x.id));
   });
   await visit('No connection', async (p, ok, t, calls) => {
@@ -349,6 +349,39 @@ async function decided(visit) {
     await t.rail('My benches'); await p.click('#homeNew'); await p.click('.rt-hmenu button:has-text("JEKray bench")'); await p.click('#spaceNewMake'); await t.said(/was not made/);
     ok('SU-104: and so does a full storage', /counts towards it for its 30 days\.$/.test(await t.toast()), await t.toast());
   });
+  /* a drag from one thing to another, by the mouse: taken, or not */
+  const drag = async (p, from, to) => { await p.dragAndDrop(from, to); await p.waitForTimeout(300); };
+  const railTeam = '#homeRail button[title="Levitation lab"]', railMine = '#homeRail button[title="My benches"]';
+  await visit('A team’s owner', async (p, ok, t, calls) => {
+    await drag(p, '.rt-hcard[data-bench=b1]', railTeam); const into = await ask(p); await p.click('#spaceAskDialog button >> text=Cancel'); await p.waitForTimeout(150);
+    const none = t.sent(/^PATCH/).length; await drag(p, '.rt-hcard[data-bench=b1]', railTeam); await p.click('#spaceAskOk'); await t.said(/Moved “Spectrophotometer” to Levitation lab Undo/);
+    ok('SU-74: a move into a team asks first, saying who will see it', /Everyone in Levitation lab will be able to open it, and its owner, admins and editors to change it\.$/.test(into.split('Cancel')[0]) && !none && calls.data.benches.w_lab.some(b => b.id === 'b1'), [into, none]);
+    await t.undo(); await t.said(/Put back/); await t.rail('Levitation lab');
+    await drag(p, '.rt-hcard[data-bench=b4]', railMine); const out = await ask(p); await p.click('#spaceAskOk'); await t.said(/Moved “Shared trap” to My benches Undo/); await t.undo(); await t.said(/Put back/);
+    ok('SU-88: a move out of a team asks first, saying that the team will no longer have it, and can be undone', /The team Levitation lab will no longer have it/.test(out) && calls.data.benches.w_lab.map(b => b.id).join() === 'b4' && t.me().some(b => b.id === 'b1'), out);
+    await p.waitForTimeout(200); await p.click('#homeMembers'); const who = await p.textContent('#spaceMembers');
+    ok('SU-75: Members on a team’s page: each person’s role and what it may do', /You are the owner of this team/.test(who) && /OwnerOpens and changes everything.*Jo Kelly \(you\)/.test(who), who);
+    calls.data.activity = [{ action: 'bench.move_out', target: '308a6d49308a6d49308a6d49308a6d49', at: 1, who: 'Sam' }, { action: 'bench.delete', target: '308a6d49308a6d49308a6d49308a6d49', name: 'Ring', at: 1, who: 'Sam' }, { action: 'folder.delete', target: 'Old', at: 1, who: 'Sam' }];
+    await p.click('#spaceMembersTeam'); await p.waitForSelector('#teamBody .team-log'); const log = await p.textContent('#teamBody .team-log');
+    ok('SU-89: the activity is in words and names, with no codes (an API from before too), folders among them', /Moved a file no longer here out of the team/.test(log) && /Deleted “Ring”/.test(log) && /Deleted the folder “Old”/.test(log) && !/308a/.test(log), log);
+  });
+  await visit('A team’s editor', async (p, ok, t, calls) => {
+    await drag(p, '.rt-hcard[data-bench=b1]', railTeam); const into = await ask(p); await p.click('#spaceAskOk'); await t.said(/Moved “Spectrophotometer” to Levitation lab$/); await p.waitForTimeout(200);
+    ok('SU-74: an editor is told that they cannot take it out again', /Only its owner and admins can move it out again/.test(into), into);
+    await t.rail('Levitation lab'); await t.menu('.rt-hcard[data-bench=b4]', 'Move to…'); const m = await p.textContent('.rt-hmenu'); await p.keyboard.press('Escape');
+    ok('SU-74: and why a team’s file cannot be moved out, where Move to lists places', /Only the owner and admins of Levitation lab can move files out of the team\. Copy to… makes a copy elsewhere/.test(m), m);
+    const n = calls.length; await drag(p, '.rt-hcard[data-bench=b4]', railMine); await t.said(/Only the owner and admins/);
+    ok('SU-87: a drag that cannot be done says why', !calls.slice(n).some(c => /^PATCH/.test(c)), calls.slice(n));
+  }, { teamRole: 'editor' });
+  await visit('A team’s viewer', async (p, ok, t, calls) => {
+    await t.rail('Levitation lab'); const top = await p.textContent('#homeCrumbs'); await p.click('.rt-hcard[data-bench=b4] .rt-hmore');
+    const items = await p.evaluate(() => [...document.querySelectorAll('.rt-hmenu > *')].map(x => x.textContent).filter(Boolean)); await p.keyboard.press('Escape');
+    ok('SU-87: a viewer sees “View only” beside the team’s name, and in the menu in place of what they may not do', top === 'Levitation lab View only' && items.some(x => /^View only: you are a viewer of Levitation lab/.test(x)) && !items.some(x => /^(Rename|Delete|Move)/.test(x)), [top, items]);
+    calls.data.folders.w_lab.push({ id: 'g1', name: 'Rigs', parent_id: null }); await t.rail('My benches'); await t.rail('Levitation lab');
+    await drag(p, '.rt-hcard[data-bench=b4]', '.rt-hcard[data-folder=g1]'); await t.said(/View only: you are a viewer/);
+    await t.rail('My benches'); await drag(p, '.rt-hcard[data-bench=b1]', railTeam); await t.said(/Nothing was moved: you are a viewer of Levitation lab/);
+    ok('SU-87: and a drag there says so', !t.sent(/^PATCH/).length, t.sent(/^PATCH/));
+  }, { teamRole: 'viewer' });
 }
 const base0 = p => new URL(p.url()).origin;
 const GROUPS = [saying, finding, layout, decided];

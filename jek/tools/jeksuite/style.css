@@ -337,6 +337,13 @@ html, body { margin: 0; background: var(--jek-well); }
 .rt-hcard > .rt-hrestore { align-self: flex-start; display: inline-flex; align-items: center; gap: 0.3rem; margin: 0 0 0.6rem 0.7rem; padding: 0.25rem 0.6rem; font-size: 0.8rem; }
 .rt-htable .rt-hcard > .rt-hrestore { align-self: auto; justify-self: end; margin: 0; }
 .rt-htable.bin.where .rt-hrow { grid-template-columns: 1.7rem 3.3rem minmax(9rem, 1fr) 5.4rem minmax(5rem, 10rem) 13rem 5rem 6rem 2.3rem; }
+/* a team: what its viewers cannot do said in place of it, and its members by role */
+.rt-hviewonly { display: inline-block; margin-left: 0.4rem; padding: 0.1rem 0.45rem; border: 1px solid var(--jek-ink-soft); border-radius: 3px; font-size: 0.75rem; font-weight: 600; color: var(--jek-ink-soft); }
+.rt-hmenu .rt-hfootnote { max-width: 17rem; white-space: normal; }
+.rt-hrole h3 { margin: 0.9rem 0 0.1rem; font-size: 0.95rem; }
+.rt-hrole p { margin: 0; }
+.rt-hrole ul { margin: 0.35rem 0 0; padding: 0; list-style: none; }
+.rt-hrole li { display: flex; align-items: center; gap: 0.4rem; padding: 0.15rem 0; }
 /* a note with something to press in it (Undo) */
 .rt-home .rt-toast.act { pointer-events: auto; }
 .rt-home .rt-toast .rt-link { margin-left: 0.5rem; font-weight: 700; }

@@ -102,6 +102,23 @@ export async function create(req, env, user) {
   return get(env, user, id);
 }
 
+// The activity with the names of what it is about. A record of a file keeps its id (and what follows it: a version, what
+// a copy was made from): `name` is what it is called now, while it is still the team's; what left the team has the name
+// it left with. Nothing is given for what is gone.
+async function withNames(env, ws, activity) {
+  const idOf = (a) => (/^bench\./.test(a.action) && a.action !== 'bench.purge' && /^[0-9a-f]{32}(?![0-9a-f])/.test(a.target || '') ? a.target.slice(0, 32) : null);
+  const ids = [...new Set(activity.map(idOf).filter(Boolean))];
+  if (!ids.length) return activity;
+  const { results } = await env.DB.prepare(`SELECT id, name FROM benches WHERE workspace_id = ? AND id IN (${ids.map(() => '?').join(', ')})`).bind(ws, ...ids).all();
+  const names = new Map(results.map((r) => [r.id, r.name]));
+  return activity.map((a) => {
+    const id = idOf(a);
+    if (!id) return a;
+    const left = a.action === 'bench.move_out' && a.target[32] === ' ' ? a.target.slice(33) : null;
+    return { ...a, target: left ? id : a.target, name: left || names.get(id) || null };
+  });
+}
+
 // GET /v1/teams/:id — the team as its members see it; its invitations and
 // activity record only for the owner and admins.
 export async function get(env, user, id) {
@@ -131,7 +148,7 @@ export async function get(env, user, id) {
         WHERE a.workspace_id = ? ORDER BY a.at DESC LIMIT 50`,
     ).bind(id).all();
     out.invites = invites.filter((i) => i.expires_at > now());
-    out.activity = activity;
+    out.activity = await withNames(env, id, activity);
     out.signing = await domainState(env, id);   // its domain for signing packs as the team
   }
   return out;

@@ -79,7 +79,7 @@ const router = new Router()
     return new Response(await exportAll(env, user), {
       headers: {
         'Content-Type': 'application/zip',
-        'Content-Disposition': `attachment; filename="jekray-export-${new Date().toISOString().slice(0, 10)}.zip"`,
+        'Content-Disposition': `attachment; filename="jek-files-${new Date().toISOString().slice(0, 10)}.zip"`,
       },
     });
   })

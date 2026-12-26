@@ -6,7 +6,7 @@ import { expWindow } from '../../../shared/ui/exp-window.js';
 import { APPS, OTHER_KINDS, appOf, appsShown, shortOf, thingOf, closeMenu, helpLine, iconNode, menuIcons, menuOpenFor, openApp, openMenu, setSpaceTheme, spaceTheme, toast } from './dom.js';
 import { h } from '../../../shared/ui/dom.js';
 import { SORTS, countOf, doneSay, folderCounts, folderFits, folderKids, folderPath, folderTree, manyOf, nameOrder, notCompared, runOf, sortBenches } from '../core/files.js';
-import { API_BASE, account, accountMenuRows, api, avatarNode, fillAccount, setAccount, showSubscribe } from '../../../shared/io/account.js';
+import { API_BASE, account, accountMenuRows, api, avatarNode, fillAccount, setAccount, showSubscribe, showTeam } from '../../../shared/io/account.js';
 import { FILE_KINDS, MAX_CLOUD_FILE, acceptOf, fileKind, readCloudFile, replaceFile, uploadFile } from '../../../shared/io/my-files.js';
 
 /* ==========================================================================
@@ -26,7 +26,7 @@ const picked = new Set(), pickedF = new Set();   // benches, and folders
 let pickedAt = '', pickAnchor = null;
 /* what is being dragged ({ benches, folders }), every bench of the workspace as last read (for what each folder
    holds), and what the keys do in the list shown (Ctrl+A, Delete, F2, Escape) */
-let dragItems = null, allSeen = null, homeKeys = null;
+let dragItems = null, noDrop = '', noDropT = null, allSeen = null, homeKeys = null;
 /* a name asked for in a small dialog (a fork's, a copy's): the name given, or null when it is cancelled */
 function askName(title, label, value, okLabel) {
   return new Promise(res => {
@@ -42,12 +42,12 @@ function askName(title, label, value, okLabel) {
   });
 }
 /* a question asked in the page's own dialog: true for yes */
-function askYes(title, text, okLabel) {
+function askYes(title, text, okLabel, plain) {
   return new Promise(res => {
     let out = false;
     const dlg = h('dialog', { class: 'rt-dialog', id: 'spaceAskDialog', 'aria-labelledby': 'spaceAskTitle' }, h('h2', { id: 'spaceAskTitle' }, title), h('p', null, text),
       h('div', { class: 'rt-actions' }, h('button', { class: 'rt-btn', type: 'button', onclick: () => dlg.close() }, 'Cancel'),
-        h('button', { class: 'rt-btn primary danger', type: 'button', id: 'spaceAskOk', onclick: () => { out = true; dlg.close(); } }, okLabel)));
+        h('button', { class: 'rt-btn primary' + (plain ? '' : ' danger'), type: 'button', id: 'spaceAskOk', onclick: () => { out = true; dlg.close(); } }, okLabel)));
     dlg.addEventListener('close', () => { dlg.remove(); res(out); });
     document.body.append(dlg); dlg.showModal(); document.getElementById('spaceAskOk').focus();
   });
@@ -75,8 +75,8 @@ const homeIcon = name => iconNode(name);
 const closeHomeMenu = () => closeMenu();
 const openHomeMenu = (btn, items) => openMenu(btn, items);
 /* a place chosen from a list in a pop-up: every one shown at once ([what it stands for, its name, its icon]) */
-function choosePlace(btn, note, options, done) {
-  openMenu(btn, [h('div', { class: 'rt-menunote' }, note), ...options.map(([v, t, icon]) => h('button', { type: 'button', role: 'menuitem', 'data-to': v, title: t, onclick: () => { closeMenu(); done(v); } }, iconNode(icon || 'folder'), h('span', null, t)))], 'rt-hchoose');
+function choosePlace(btn, note, options, done, foot) {
+  openMenu(btn, [h('div', { class: 'rt-menunote' }, note), ...options.map(([v, t, icon]) => h('button', { type: 'button', role: 'menuitem', 'data-to': v, title: t, onclick: () => { closeMenu(); done(v); } }, iconNode(icon || 'folder'), h('span', null, t))), foot ? h('div', { class: 'rt-menunote rt-hfootnote' }, foot) : null], 'rt-hchoose');
 }
 const jsonBody = body => ({ headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 const shortUrl = id => location.origin + '/s/' + id;
@@ -163,6 +163,28 @@ const homeSay = (fn, ok, not, undo) => async () => {
   fillHome();
   return true;
 };
+/* what each role in a team may do (the API's rules: jek-api/src/benches.js, teams.js) */
+const MAY = { owner: 'Opens and changes everything, moves files out of the team, invites people and sets their roles, and pays for the team.',
+  admin: 'Opens and changes everything, moves files out of the team, and invites people and sets their roles.',
+  editor: 'Opens, saves, renames, moves and deletes the team’s files, and brings in files of their own. Cannot move files out of the team.',
+  viewer: 'Opens and downloads the team’s files. Cannot change, move or delete them.' };
+const ROLE_WORD = { owner: 'the owner', admin: 'an admin', editor: 'an editor', viewer: 'a viewer' };
+/* the people of a team, each with their role and what it may do; inviting people and setting roles is in the team's own
+   window (shared/io/account.js) */
+async function showMembers(ws) {
+  let t;
+  try { t = await api('/v1/teams/' + ws.id); } catch (err) { toast('The members cannot be shown: ' + whyNot(err), true); return; }
+  const manages = t.role === 'owner' || t.role === 'admin', me = account && account.user;
+  const dlg = h('dialog', { class: 'rt-dialog', id: 'spaceMembers', 'aria-labelledby': 'spaceMembersTitle' }, h('h2', { id: 'spaceMembersTitle' }, 'Members of ' + t.name),
+    h('p', null, 'You are ' + (ROLE_WORD[t.role] || t.role) + ' of this team.'),
+    ...['owner', 'admin', 'editor', 'viewer'].filter(r => t.members.some(m => m.role === r)).map(r => h('div', { class: 'rt-hrole' },
+      h('h3', null, r[0].toUpperCase() + r.slice(1)), h('p', { class: 'rt-subsmall' }, MAY[r]),
+      h('ul', null, ...t.members.filter(m => m.role === r).map(m => h('li', null, avatarNode({ name: m.name, avatar: m.avatar }, 'small'), ' ' + m.name + (me && m.user_id === me.id ? ' (you)' : '')))))),
+    h('div', { class: 'rt-actions' }, h('button', { class: 'rt-btn', type: 'button', id: 'spaceMembersTeam', onclick: () => { dlg.close(); showTeam(t.id); } }, manages ? 'Invite people and set roles…' : 'About the team…'),
+      h('button', { class: 'rt-btn primary', type: 'button', onclick: () => dlg.close() }, 'Close')));
+  dlg.addEventListener('close', () => dlg.remove());
+  document.body.append(dlg); dlg.showModal();
+}
 /* what the bin has to do with a full storage: said where something did not fit. Set by each list as it is read (an API that
    can delete for good says so: purges) */
 let binPurges = false;
@@ -465,7 +487,7 @@ export async function fillHome({ quiet } = {}) {
   const pathText = id => pathOf(id).map(f => f.name).join(' › ');
   const writer = data.role ? ['owner', 'admin', 'editor'].includes(data.role) : wsInfo ? ['owner', 'admin', 'editor'].includes(wsInfo.role || 'owner') : true;
   const active = data.active !== undefined ? data.active : !!(wsInfo && wsInfo.active);
-  const can = writer && active;
+  const can = writer && active, team = !!wsInfo && wsInfo.kind !== 'personal';
   const keepView = () => { try { localStorage.setItem(HOME_KEY, JSON.stringify(homeView)); } catch (err) { /* this visit only */ } };
   const placeKey = [ws, P.view, P.folder, P.q, P.app].join('|');
   if (placeKey !== pickedAt) { picked.clear(); pickedF.clear(); pickAnchor = null; pickedAt = placeKey; P.order = null; stay.clear(); }
@@ -560,16 +582,29 @@ export async function fillHome({ quiet } = {}) {
   const myRole = data.role || (wsInfo && wsInfo.role) || 'owner';
   const moveOut = can && wsInfo && (wsInfo.kind === 'personal' || myRole === 'owner' || myRole === 'admin') ? copyPlaces(ws) : [];
   // (its Undo, where the person may take one out of that workspace again)
-  const moveToWs = (bs, w) => {
-    const send = (b, body) => () => api('/v1/benches/' + b.id, Object.assign({ method: 'PATCH' }, jsonBody(body))), back = w.kind === 'personal' || ['owner', 'admin'].includes(w.role || 'owner');
-    return doJobs(bs.map(b => ({ name: b.name, id: b.id, run: send(b, { workspace_id: w.id }), back: back ? send(b, { workspace_id: ws, folder_id: b.folder_id || null }) : null })), 'Moving', 'Moved ' + sayItems(bs, []) + ' to ' + placeName(w), 'moved');
+  // (into a team, or out of one, it is said first who will see it then, or who will no longer)
+  const moveToWs = async (bs, w) => {
+    const what = sayItems(bs, []), it = bs.length === 1 ? 'it' : 'them', boss = ['owner', 'admin'].includes(w.role || 'owner');
+    const says = [w.kind === 'personal' ? null : 'Everyone in ' + w.name + ' will be able to open ' + it + ', and its owner, admins and editors to change ' + it + '.' + (boss ? '' : ' Only its owner and admins can move ' + it + ' out again.'),
+      team ? 'The team ' + top + ' will no longer have ' + it + ': ' + (bs.length === 1 ? 'its history goes with it.' : 'their histories go with them.') : null].filter(Boolean);
+    if (says.length && !await askYes('Move ' + what + ' to ' + placeName(w) + '?', says.join(' '), 'Move ' + it, true)) return;
+    const send = (b, body) => () => api('/v1/benches/' + b.id, Object.assign({ method: 'PATCH' }, jsonBody(body))), back = w.kind === 'personal' || boss;
+    doJobs(bs.map(b => ({ name: b.name, id: b.id, run: send(b, { workspace_id: w.id }), back: back ? send(b, { workspace_id: ws, folder_id: b.folder_id || null }) : null })), 'Moving', 'Moved ' + sayItems(bs, []) + ' to ' + placeName(w), 'moved');
   };
+  // what cannot be done here and why: under the places to move to, and when something is dropped where it may not go
+  const viewing = team && !writer, keepsIt = team && writer && !['owner', 'admin'].includes(myRole);
+  const NOT_OUT = 'Only the owner and admins of ' + top + ' can move files out of the team.' + (copyPlaces(ws).length ? ' Copy to… makes a copy elsewhere.' : ''), VIEW_ONLY = 'View only: you are a viewer of ' + top + '.';
+  const moveFoot = fs => (keepsIt ? NOT_OUT : fs.length && moveOut.length ? 'A folder stays in its workspace: move the files in it.' : null);
+  const viewNote = () => h('div', { class: 'rt-menunote rt-hfootnote' }, VIEW_ONLY + ' Its owner or an admin can make you an editor.');
+  const whyNoDrop = target => (!dragItems || target.ws === wsInfo ? '' : viewing ? VIEW_ONLY : !can ? 'Moving files needs JEKrayPro.' : target.bin ? 'Folders are deleted from their ⋯ menu.'
+    : !target.ws ? '' : dragItems.folders.length ? 'A folder stays in its workspace: move the files in it.' : keepsIt ? NOT_OUT
+    : target.ws.role === 'viewer' ? 'Nothing was moved: you are a viewer of ' + target.ws.name + '.' : 'Nothing was moved: saving to ' + placeName(target.ws) + ' needs JEKrayPro.');
   const wsChoices = fs => (fs.length ? [] : moveOut.map(w => ['ws:' + w.id, placeName(w) + ' (workspace)', 'users']));
   const moveChosen = (bs, fs) => v => { const w = v.startsWith('ws:') ? moveOut.find(x => 'ws:' + x.id === v) : null; if (w) moveToWs(bs, w); else moveItems({ benches: bs, folders: fs }, v || null); };
   const takes = target => { if (!dragItems || !can) return false; if (target.ws) return moveOut.includes(target.ws) && dragItems.benches.length > 0 && !dragItems.folders.length; if (target.bin) return dragItems.benches.length > 0 && !dragItems.folders.length; const g = goesInto(dragItems, target.folder); return g.benches.length + g.folders.length > 0; };
   const dropOn = (el, target) => {
-    el.addEventListener('dragover', e => { if (!takes(target)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'move'; el.classList.add('drop'); });
-    el.addEventListener('dragleave', () => el.classList.remove('drop'));
+    el.addEventListener('dragover', e => { if (!takes(target)) { clearTimeout(noDropT); noDrop = whyNoDrop(target); return; } noDrop = ''; e.preventDefault(); e.dataTransfer.dropEffect = 'move'; el.classList.add('drop'); });
+    el.addEventListener('dragleave', () => { el.classList.remove('drop'); clearTimeout(noDropT); noDropT = setTimeout(() => { noDrop = ''; }, 150); });
     el.addEventListener('drop', e => { el.classList.remove('drop'); if (!takes(target)) return; e.preventDefault(); const items = dragItems; dragItems = null; if (target.ws) moveToWs(items.benches, target.ws); else if (target.bin) binItems(items.benches); else moveItems(items, target.folder); });
     return el;
   };
@@ -582,7 +617,7 @@ export async function fillHome({ quiet } = {}) {
   };
   const dragFrom = (el, items) => {
     el.addEventListener('dragstart', e => { dragItems = items(); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', sayItems(dragItems.benches, dragItems.folders)); dragPicture(e, dragItems); el.classList.add('dragging'); document.getElementById('home').classList.add('dragging'); });
-    el.addEventListener('dragend', () => { dragItems = null; el.classList.remove('dragging'); document.getElementById('home').classList.remove('dragging'); for (const d of document.querySelectorAll('.drop')) d.classList.remove('drop'); });
+    el.addEventListener('dragend', () => { if (dragItems && noDrop) toast(noDrop, true, null, 7000); noDrop = ''; dragItems = null; el.classList.remove('dragging'); document.getElementById('home').classList.remove('dragging'); for (const d of document.querySelectorAll('.drop')) d.classList.remove('drop'); });
     return el;
   };
   // what each folder holds, on its card and in the rail's tree: from every bench of the workspace, read once it is drawn
@@ -617,8 +652,9 @@ export async function fillHome({ quiet } = {}) {
   // a folder's menu, on its card and in the rail: anchor, what Move to… opens from; rename, its name typed in place there
   const folderItems = (f, anchor, rename) => [
     ['Open', 'open', go('folder', f.id)],
+    viewing ? viewNote() : null,
     can ? ['Rename', 'rename', () => setTimeout(rename)] : null,
-    can && placesFor([f]).length > 1 ? ['Move to…', 'move', () => setTimeout(() => choose(anchor, 'Move the folder “' + f.name + '” to', placesFor([f]).filter(([v]) => v !== (f.parent_id || '')), v => moveItems({ benches: [], folders: [f] }, v || null)))] : null,
+    can && placesFor([f]).length > 1 ? ['Move to…', 'move', () => setTimeout(() => choose(anchor, 'Move the folder “' + f.name + '” to', placesFor([f]).filter(([v]) => v !== (f.parent_id || '')), v => moveItems({ benches: [], folders: [f] }, v || null), moveFoot([f])))] : null,
     writer ? 'sep' : null,
     writer ? ['Delete', 'trash', () => binItems([], [f]), 'danger'] : null];
   const renameFolder = (f, name) => { if (P.q) stay.set('f:' + f.id, { folder: true }); return homeSay(() => api('/v1/workspaces/' + ws + '/folders/' + f.id, Object.assign({ method: 'PATCH' }, jsonBody({ name }))), null, 'The folder was not renamed')(); };
@@ -688,6 +724,7 @@ export async function fillHome({ quiet } = {}) {
     : P.view === 'bin' ? [cr(null), sep, 'Bin'] : P.view === 'recent' ? [cr(null), sep, 'Recent']
     : pathOf(P.folder).length ? [cr(null), ...pathOf(P.folder).flatMap((f, i, a) => [sep, i === a.length - 1 ? f.name : cr(f)])] : [top]));
   if (appPage) crumbs.replaceChildren(link(appPage.name, go('folder', null)), sep, ...(P.q ? ['Search: “' + P.q + '”'] : pathOf(P.folder).length ? [cr(null), ...pathOf(P.folder).flatMap((f, i, a) => [sep, i === a.length - 1 ? f.name : cr(f)])] : [top]));
+  if (viewing) crumbs.append(' ', h('span', { class: 'rt-hviewonly', title: VIEW_ONLY + ' Its owner or an admin can make you an editor.' }, 'View only'));
   document.getElementById('homeWhere').textContent = appPage ? appPage.name : top;
   note.hidden = active || P.view === 'history';
   note.replaceChildren('Saving, forking and organising need JEKrayPro. Benches here can still be opened and downloaded. ', link('Subscribe', () => showSubscribe()));
@@ -707,7 +744,7 @@ export async function fillHome({ quiet } = {}) {
     const inp = nameInput('', 'Name of the new folder', name => homeSay(() => api('/v1/workspaces/' + ws + '/folders', Object.assign({ method: 'POST' }, jsonBody({ name, parent_id: P.folder }))), null, 'The folder “' + name + '” was not made')(), () => row.remove());
     row.append(inp); box.prepend(row); inp.focus();
   };
-  tools.replaceChildren(...[sortSel,
+  tools.replaceChildren(...[team ? h('button', { type: 'button', class: 'rt-btn', id: 'homeMembers', title: 'Who is in ' + top + ', and what each may do', onclick: () => showMembers(wsInfo) }, homeIcon('users'), ' Members') : null, sortSel,
     P.view !== 'history' ? h('button', { type: 'button', class: 'rt-btn', title: homeView.rows ? 'Show as cards' : 'Show as a list', 'aria-label': homeView.rows ? 'Show as cards' : 'Show as a list',
       onclick: () => { homeView.rows = !homeView.rows; keepView(); fillHome(); } }, homeIcon(homeView.rows ? 'grid' : 'list')) : null,
     P.view === 'folder' && !P.q && can ? h('button', { type: 'button', class: 'rt-btn', id: 'homeNewFolder', onclick: newFolder }, homeIcon('folder'), ' New folder') : null,
@@ -731,6 +768,7 @@ export async function fillHome({ quiet } = {}) {
     const side = h('div', { class: 'rt-hside' },
       b.thumb ? h('img', { src: API_BASE + b.thumb, alt: '' }) : h('span', { class: 'thumb rt-nopic' }, 'Its picture is drawn the next time it is opened and saved'),
       h('p', null, 'Version ' + b.version + ' · changed ' + whenAgo(b.updated_at) + (b.updated_by && wsInfo && wsInfo.kind !== 'personal' ? ' by ' + b.updated_by.name : '') + ' · ' + kb(b.size_bytes) + (mine ? ' · open on the bench' : '')),
+      team ? h('p', { class: 'rt-hteamline' }, 'Shared with everyone in ' + top + '. ', link('Members', () => showMembers(wsInfo))) : null,
       h('div', { class: 'rt-actions' },
         h('button', { type: 'button', class: 'rt-btn primary', onclick: () => homeOpenBench(b.id, null, b) }, 'Open in ' + inApp(b.tool)),
         can ? h('button', { type: 'button', class: 'rt-btn', onclick: () => homeFork(b, null, () => {}) }, homeIcon('fork'), ' Fork') : null),
@@ -891,19 +929,19 @@ export async function fillHome({ quiet } = {}) {
     if (can) tick.addEventListener('click', e => { e.stopPropagation(); pickF(); });
     const open = h('button', { type: 'button', class: 'rt-hopen', title: 'Open the folder “' + (P.q ? pathText(f.id) : f.name) + '”', onclick: e => { if (can && (e.ctrlKey || e.metaKey || e.shiftKey)) { e.preventDefault(); pickF(); } else goFolder(f.id, e); } }, homeIcon('folder'), h('span', null, f.name),
       tbl ? null : h('small', { class: 'rt-hdots' }), tbl ? null : h('small', { class: 'rt-hcount' }));
-    const card = h('div', { class: 'rt-hcard folder' + (tbl ? ' rt-hrow' : ''), 'data-folder': f.id, draggable: can ? 'true' : null, hidden: !!appPage },
+    const card = h('div', { class: 'rt-hcard folder' + (tbl ? ' rt-hrow' : ''), 'data-folder': f.id, draggable: 'true', hidden: !!appPage },
       ...(tbl ? [tick, open, h('span', { class: 'rt-hc app rt-hdots' }), showWhere ? h('span', { class: 'rt-hc where' }, f.parent_id && byId.get(f.parent_id) ? pathLink(f.parent_id) : top) : null, h('span', { class: 'rt-hc when' }), h('span', { class: 'rt-hc size rt-hcount' })] : [can ? tick : null, open]),
       writer ? more : null);
     const rename = () => {
       if (!can) return false;
       const edit = h('div', { class: 'rt-hopen editing' }, homeIcon('folder'));
-      const inp = nameInput(f.name, 'Name of the folder', name => renameFolder(f, name), () => { edit.replaceWith(open); card.draggable = can; });
+      const inp = nameInput(f.name, 'Name of the folder', name => renameFolder(f, name), () => { edit.replaceWith(open); card.draggable = true; });
       edit.append(inp); card.draggable = false; open.replaceWith(edit); inp.focus(); inp.select();
       return true;
     };
     card.renameHere = rename;
     more.addEventListener('click', () => openHomeMenu(more, folderItems(f, more, rename)));
-    if (can) dragFrom(card, () => (pickedF.has(f.id) ? pickedNow() : { benches: [], folders: [f] }));
+    dragFrom(card, () => (pickedF.has(f.id) ? pickedNow() : { benches: [], folders: [f] }));
     onMenu(card, more, () => folderItems(f, more, rename));
     return dropOn(card, { folder: f.id });
   });
@@ -924,7 +962,6 @@ export async function fillHome({ quiet } = {}) {
   const chips = !appPage && (Object.keys(appsHere).length > 1 || homeView.only) ? h('div', { class: 'rt-hchips', id: 'homeChips', role: 'group', 'aria-label': 'The benches of one app' },
     chip(null, 'All', total), ...[...APPS, ...OTHER_KINDS].filter(a => appsHere[a.id] || homeView.only === a.id).map(a => chip(a.id, a.id === 'file' ? 'Files' : a.id === 'jekbox' ? 'Boxes' : shortOf(a.id), appsHere[a.id] || 0))) : null;
   if (!appPage && homeView.only) benches = benches.filter(b => (b.tool || 'jekray') === homeView.only);
-  const team = wsInfo && wsInfo.kind !== 'personal';
   const menuOf = new Map();
   // the benches picked: a tick on each, Ctrl-click one more, Shift-click a run; what can be done with them in a bar
   const order = benches.map(b => b.id), benchOf = new Map(benches.map(b => [b.id, b]));
@@ -945,7 +982,8 @@ export async function fillHome({ quiet } = {}) {
     const { benches: bs, folders: fs } = pickedNow();
     const act = (label, icon, fn, cls) => { const x = h('button', { type: 'button', class: 'rt-btn' + (cls ? ' ' + cls : '') }, homeIcon(icon), ' ' + label); x.addEventListener('click', () => fn(x)); return x; };
     bar.replaceChildren(...[h('b', null, [bs.length ? sayCount(bs) : null, fs.length ? countOf(fs.length, 'folder') : null].filter(Boolean).join(' and ') + ' picked'),
-      !bin && can ? act('Move to…', 'move', x => choose(x, 'Move ' + sayItems(bs, fs) + ' to', [...placesFor(fs), ...wsChoices(fs)], moveChosen(bs, fs))) : null,
+      !bin && can ? act('Move to…', 'move', x => choose(x, 'Move ' + sayItems(bs, fs) + ' to', [...placesFor(fs), ...wsChoices(fs)], moveChosen(bs, fs), moveFoot(fs))) : null,
+      viewing ? h('span', { class: 'rt-hviewonly', title: VIEW_ONLY }, 'View only') : null,
       !bin && bs.length && !fs.length && copyPlaces(ws).length ? act('Copy to…', 'copy', x => choose(x, 'Copy ' + sayItems(bs, []) + ' to', copyPlaces(ws).map(w => [w.id, placeName(w), 'users']), v => doJobs(bs.map(b => ({ name: b.name, id: b.id, run: () => api('/v1/benches/' + b.id + '/fork', Object.assign({ method: 'POST' }, jsonBody({ workspace_id: v }))) })), 'Copying',
         'Copied ' + sayItems(bs, []) + ' to ' + placeName(copyPlaces(ws).find(w => w.id === v)), 'copied'))) : null,
       !bin && writer ? act('Delete', 'trash', () => binItems(bs, fs), 'danger') : null,
@@ -960,11 +998,11 @@ export async function fillHome({ quiet } = {}) {
     paintPicked();
   };
   const benchCards = benches.map(b => {
-    const app = appOf(b.tool), drag = can && !bin, file = b.tool === 'file';
+    const app = appOf(b.tool), drag = !bin, file = b.tool === 'file';
     // a file's tag is its kind (STL, ZMX…); a project's its app
     const kindTag = file ? (b.name.slice(b.name.lastIndexOf('.') + 1) || 'file').toUpperCase() : shortOf(app.id), kindTitle = file ? (FILE_KINDS[fileKind(b.name)] || { label: 'File' }).label + ': a file the apps read in' : oneOf(app.id) + ': it opens in ' + inApp(app.id);
     const more = h('button', { type: 'button', class: 'rt-hmore', 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': 'More for ' + b.name, title: 'More' }, '⋯');
-    const moveTo = () => choose(more, 'Move “' + b.name + '” to', [...placesFor([]).filter(([v]) => v !== (b.folder_id || '')), ...wsChoices([])], moveChosen([b], []));
+    const moveTo = () => choose(more, 'Move “' + b.name + '” to', [...placesFor([]).filter(([v]) => v !== (b.folder_id || '')), ...wsChoices([])], moveChosen([b], []), moveFoot([]));
     const name = h('b', { class: 'rt-hname', title: b.name, onclick: e => press(e), ondblclick: () => twice() }, tbl ? null : h('span', { class: 'rt-htool ' + app.id, title: kindTitle }, kindTag), b.name);
     const rename = () => {
       if (!can || bin) return false;
@@ -977,23 +1015,25 @@ export async function fillHome({ quiet } = {}) {
     const again = () => { const inp = h('input', { type: 'file', accept: acceptOf([fileKind(b.name)].filter(Boolean)) });
       inp.addEventListener('change', () => { const f = inp.files[0]; if (f) homeSay(() => replaceFile(b.id, f, b.version), m => 'Uploaded again: “' + b.name + '” is version ' + m.version + ' now. Projects that took it in are offered the new one.')(); }); inp.click(); };
     const items = () => bin ? [
-      writer ? ['Restore', 'restore', () => restoreItems([b])] : null,
+      writer ? ['Restore', 'restore', () => restoreItems([b])] : viewing ? viewNote() : null,
       file ? null : ['History', 'history', () => { Object.assign(P, { view: 'history', history: { id: b.id, name: b.name } }); fillHome(); }],
       purges ? 'sep' : null,
       purges ? ['Delete for good…', 'trash', () => purgeItems([b]), 'danger'] : null] : file ? [
       ['Download', 'download', () => homeDownload(b)],
       can ? ['Upload a new version…', 'upload', again] : null,
       'sep',
+      viewing ? viewNote() : null,
       can ? ['Rename', 'rename', () => setTimeout(rename)] : null,
-      can && (folders.length || moveOut.length) ? ['Move to…', 'move', () => setTimeout(moveTo)] : null,
+      can && (folders.length || moveOut.length || keepsIt) ? ['Move to…', 'move', () => setTimeout(moveTo)] : null,
       writer ? ['Delete', 'trash', () => binItems([b]), 'danger'] : null] : [
       ['Open in ' + app.name, 'open', () => homeOpenBench(b.id, null, b)],
       ['History', 'history', () => { Object.assign(P, { view: 'history', history: { id: b.id, name: b.name } }); fillHome(); }],
       can ? ['Fork…', 'fork', () => homeFork(b)] : null,
       copyPlaces(ws).length ? ['Copy to…', 'copy', () => setTimeout(() => homeCopy(b, more))] : null,
       'sep',
+      viewing ? viewNote() : null,
       can ? ['Rename', 'rename', () => setTimeout(rename)] : null,
-      can && (folders.length || moveOut.length) ? ['Move to…', 'move', () => setTimeout(moveTo)] : null,
+      can && (folders.length || moveOut.length || keepsIt) ? ['Move to…', 'move', () => setTimeout(moveTo)] : null,
       writer ? ['Delete', 'trash', () => binItems([b]), 'danger'] : null];
     more.addEventListener('click', () => openHomeMenu(more, items()));
     menuOf.set(b.id, items);

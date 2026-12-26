@@ -394,3 +394,27 @@ describe('seats and billing', () => {
     expect((await send(`/v1/workspaces/${s.workspaceId}/billing/checkout`, 'POST', s.token, { plan: 'pro', interval: 'month' })).status).toBe(409);
   });
 });
+
+describe('the activity, in names', () => {
+  it('names what is still there, what left as it left, and folders deleted', async () => {
+    const t = await team('Optics group');
+    await withPlan(t.id);
+    await withPlan(t.owner.workspaceId);
+    const token = t.owner.token, make = async (name) => (await json(await send(`/v1/workspaces/${t.id}/benches`, 'POST', token, { name, content: bench(name) }))).body.id;
+    const a = await make('Ring'), b = await make('Trap'), c = await make('Old');
+    for (const id of [a, c]) await call(`/v1/benches/${id}`, { method: 'DELETE', token });
+    await call(`/v1/workspaces/${t.id}/bin/${c}`, { method: 'DELETE', token });
+    await send(`/v1/benches/${b}`, 'PATCH', token, { workspace_id: t.owner.workspaceId });
+    await send(`/v1/benches/${b}`, 'PATCH', token, { name: 'My secret' });
+    const f = (await json(await send(`/v1/workspaces/${t.id}/folders`, 'POST', token, { name: 'Levitation' }))).body;
+    await call(`/v1/workspaces/${t.id}/folders/${f.id}`, { method: 'DELETE', token });
+    const { body } = await json(await call(`/v1/teams/${t.id}`, { token }));
+    const said = body.activity.map((x) => [x.action, x.name === undefined ? x.target : x.name]);
+    expect(said).toContainEqual(['bench.delete', 'Ring']);
+    expect(said).toContainEqual(['bench.delete', null]);            // (Old: gone for good)
+    expect(said).toContainEqual(['bench.purge', 'Old']);
+    expect(said).toContainEqual(['bench.move_out', 'Trap']);
+    expect(said).toContainEqual(['folder.delete', 'Levitation']);
+    expect(JSON.stringify(body)).not.toContain('My secret');
+  });
+});

@@ -495,7 +495,7 @@ export async function patch(req, env, user, benchId) {
   await env.DB.prepare(`UPDATE benches SET ${sets.join(', ')} WHERE id = ?`).bind(...args, a.bench.id).run();
   if (body.name !== undefined && a.bench.tool !== 'file') await nameWithin(env, a.bench.id);
   if (to) {
-    await audit(env, a.bench.workspace_id, user.id, 'bench.move_out', a.bench.id);
+    await audit(env, a.bench.workspace_id, user.id, 'bench.move_out', `${a.bench.id} ${a.bench.name}`);   // (its name as it left: what it is called after is not the team's to see)
     await audit(env, to.ws, user.id, 'bench.move_in', a.bench.id);
   }
   const { bench } = await benchAccess(env, user, benchId);
@@ -840,7 +840,8 @@ export async function deleteFolder(env, user, wsId, folderId) {
   if (!id) throw new ApiError(404, 'not_found', 'No such folder.');
   const r = await env.DB.prepare(
     `SELECT (SELECT COUNT(*) FROM benches WHERE folder_id = ?1 AND deleted_at IS NULL)
-          + (SELECT COUNT(*) FROM folders WHERE parent_id = ?1) AS n`,
+          + (SELECT COUNT(*) FROM folders WHERE parent_id = ?1) AS n,
+            (SELECT name FROM folders WHERE id = ?1) AS name`,
   )
     .bind(id)
     .first();
@@ -849,6 +850,7 @@ export async function deleteFolder(env, user, wsId, folderId) {
     env.DB.prepare('UPDATE benches SET folder_id = NULL WHERE folder_id = ?').bind(id),
     env.DB.prepare('DELETE FROM folders WHERE id = ?').bind(id),
   ]);
+  await audit(env, a.ws, user.id, 'folder.delete', r.name);
 }
 
 // ---------- the bin, emptied daily ----------

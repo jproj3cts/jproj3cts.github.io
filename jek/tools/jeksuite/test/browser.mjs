@@ -421,11 +421,11 @@ export async function check(pw, base, shots) {
       // to another workspace: a bench dragged onto it in the rail, or chosen in Move to…
       await railGo('My benches'); await p.waitForSelector('.rt-hcard[data-bench]', { timeout: 5000 }).catch(() => {}); await p.waitForTimeout(300);
       await railGo('Absorption cell'); await p.waitForSelector('.rt-hcard[data-bench=b8]', { timeout: 5000 }).catch(() => {}); await p.waitForTimeout(300);
-      await p.dragAndDrop('.rt-hcard[data-bench=b8]', '#homeRail button:has-text("Levitation lab")'); await p.waitForTimeout(500);
+      await p.dragAndDrop('.rt-hcard[data-bench=b8]', '#homeRail button:has-text("Levitation lab")'); await p.click('#spaceAskOk'); await p.waitForTimeout(500);
       const draggedOut = !(await benchesNow()).includes('b8'), said = await p.evaluate(() => document.getElementById('homeToast').textContent);
       await p.click('.rt-hcard[data-bench=b1] .rt-hmore');
       await p.evaluate(() => [...document.querySelectorAll('.rt-hmenu button')].find(x => x.textContent === 'Move to…').click());
-      await p.click('.rt-hmenu [data-to="ws:w_lab"]'); await p.waitForTimeout(500);
+      await p.click('.rt-hmenu [data-to="ws:w_lab"]'); await p.click('#spaceAskOk'); await p.waitForTimeout(500);
       await railGo('Levitation lab'); await p.waitForSelector('.rt-hcard[data-bench=b4]', { timeout: 5000 }).catch(() => {}); await p.waitForTimeout(300);
       const inTeam = await benchesNow();
       await railGo('My benches'); await p.waitForSelector('.rt-hcard.folder', { timeout: 5000 }).catch(() => {}); await p.waitForTimeout(300);

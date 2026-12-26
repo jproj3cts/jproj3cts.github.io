@@ -34,6 +34,9 @@ export async function route(page, opts = {}) {
   let made = 0;
   // a free account: the workspace without a plan, and nothing in it
   if (opts.free) { D.me.workspaces = [{ id: WS, kind: 'personal', name: 'Jo', role: 'owner', active: false, plan: null }]; D.folders[WS] = []; D.benches[WS] = []; }
+  // someone who is not the team's owner
+  const teamRole = opts.teamRole || 'owner';
+  D.me.workspaces.forEach(w => { if (w.id === TEAM) w.role = teamRole; });
   // the experimental features switched on (JEKion shown to a signed-in account), unless asked not to (exp: false)
   if (opts.exp !== false) await page.addInitScript(() => { try { if (localStorage.getItem('jek-raytracer-experimental') === null) localStorage.setItem('jek-raytracer-experimental', '1'); } catch (err) { /* none */ } });
   const corsOf = req => ({ 'Access-Control-Allow-Origin': req.headers().origin || '*', 'Access-Control-Allow-Credentials': 'true', 'Access-Control-Allow-Headers': 'Content-Type, If-Match', 'Access-Control-Allow-Methods': 'GET,POST,PUT,PATCH,DELETE' });
@@ -56,10 +59,10 @@ export async function route(page, opts = {}) {
     if (mm && m === 'GET') {
       const all = D.benches[mm[1]] || [], q = u.searchParams.get('q'), folder = u.searchParams.get('folder');
       const tool = u.searchParams.get('tool');
-      if (u.searchParams.get('bin') === '1') return j({ benches: binned.filter(x => x[0] === mm[1]).map(x => x[1]), role: 'owner', active: !opts.free, purges: opts.purges, usage: { bytes: 43500, quota: 1073741824 } });
+      if (u.searchParams.get('bin') === '1') return j({ benches: binned.filter(x => x[0] === mm[1]).map(x => x[1]), role: mm[1] === TEAM ? teamRole : 'owner', active: !opts.free, purges: opts.purges, usage: { bytes: 43500, quota: 1073741824 } });
       let list = q ? all.filter(b => b.name.toLowerCase().includes(q.toLowerCase())) : u.searchParams.has('folder') ? all.filter(b => (b.folder_id || '') === folder) : all;
       if (tool) list = list.filter(b => b.tool === tool);
-      return j({ benches: list, role: mm[1] === TEAM ? 'owner' : 'owner', active: !opts.free, purges: opts.purges, usage: { bytes: 43500, quota: 1073741824 } });
+      return j({ benches: list, role: mm[1] === TEAM ? teamRole : 'owner', active: !opts.free, purges: opts.purges, usage: { bytes: 43500, quota: 1073741824 } });
     }
     if (mm && m === 'POST') { const b = JSON.parse(req.postData()); return j({ id: 'bnew', name: b.name, workspace_id: mm[1], version: 1, tool: JSON.parse(b.content).format }); }
     // files: uploaded (the name in the query), uploaded again over, read
@@ -108,7 +111,7 @@ export async function route(page, opts = {}) {
     mm = p.match(/^\/v1\/benches\/(\w+)$/);
     if (mm) { const b = Object.values(D.benches).flat().find(x => x.id === mm[1]); return b ? j(b) : j({ error: { message: 'not found' } }, 404); }
     if (p === '/v1/teams' && m === 'POST') return j({ id: 'w_new' });
-    if (p.startsWith('/v1/teams/')) return j({ id: TEAM, name: 'Levitation lab', role: 'owner', active: true, plan: D.me.workspaces[1].plan, seats: { paid: 3, min: 3, billed: 3 }, members: [{ user_id: 'u1', name: 'Jo Kelly', role: 'owner', seat: true, joined_at: T0 - 9e9 }], invites: [], activity: [] });
+    if (p.startsWith('/v1/teams/')) return j({ id: TEAM, name: 'Levitation lab', role: teamRole, active: true, plan: D.me.workspaces[1].plan, seats: { paid: 3, min: 3, billed: 3 }, members: teamRole === 'owner' ? [{ user_id: 'u1', name: 'Jo Kelly', role: 'owner', seat: true, joined_at: T0 - 9e9 }] : [{ user_id: 'u2', name: 'Sam', role: 'owner', seat: true, joined_at: T0 - 9e9 }, { user_id: 'u1', name: 'Jo Kelly', role: teamRole, seat: teamRole !== 'viewer', joined_at: T0 - 8e9 }], invites: [], activity: D.activity || [] });
     return j({ ok: true });
   });
   // the apps the hub opens: kept, not opened

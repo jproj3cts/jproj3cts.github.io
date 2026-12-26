@@ -86316,6 +86316,21 @@ async function createTeam() {
   } catch (err) { acctSay(err.message, true); }
 }
 let teamPrices = null;
+/* a line of the team's activity in words: the API's record { action, target, name? }, name being what the file is called
+   (null: it is gone; an API from before gave only the file's code, which is not shown) */
+function activityWords(a) {
+  const t = a.target || '', f = a.name ? '“' + a.name + '”' : 'a file no longer here', v = (/@(\d+)$/.exec(t) || [])[1];
+  const W = {
+    'team.create': 'Made the team “' + t + '”', 'team.rename': 'Renamed the team “' + t + '”', 'team.transfer': 'Handed the team on to ' + t,
+    'invite.send': 'Invited ' + t, 'invite.withdraw': 'Withdrew the invitation to ' + t, 'invite.used': 'Used an invitation: ' + t,
+    'member.join': 'Joined: ' + t, 'member.role': 'Changed the role of ' + t, 'member.remove': 'Removed ' + t, 'member.leave': 'Left: ' + t,
+    'bench.move_in': 'Moved ' + f + ' into the team', 'bench.move_out': 'Moved ' + f + ' out of the team', 'bench.delete': 'Deleted ' + f, 'bench.undelete': 'Restored ' + f + ' from the Bin',
+    'bench.restore': 'Put back ' + (v ? 'version ' + v + ' of ' : '') + f, 'bench.fork': 'Made a copy: ' + f, 'bench.takeover': 'Took over editing ' + f,
+    'bench.purge': 'Deleted “' + t + '” for good', 'bin.empty': 'Emptied the Bin: ' + t + (t === '1' ? ' file' : ' files') + ' deleted for good', 'folder.delete': 'Deleted the folder “' + t + '”',
+    'domain.asked': 'Gave the domain ' + t + ' to verify', 'domain.verified': 'Verified the domain ' + t, 'domain.removed': 'Removed the domain ' + t, 'domain.lapsed': 'The domain ' + t + ' could no longer be verified',
+  };
+  return W[a.action] || a.action.replace('.', ' ').replace(/_/g, ' ') + (t && !/^[0-9a-f]{32}/.test(t) ? ': ' + t : '');
+}
 async function showTeam(id) {
   const dlg = document.getElementById('teamDialog'), body = document.getElementById('teamBody');
   if (!dlg.open) dlg.showModal();
@@ -86426,7 +86441,7 @@ async function showTeam(id) {
     } }, 'Leave the team'));
   }
   // the activity record
-  const log = manages && t.activity ? [h('h3', null, 'Activity'), t.activity.length ? h('div', { class: 'team-log' }, h('table', null, h('tbody', null, ...t.activity.map(a => h('tr', null, h('td', { class: 'team-muted' }, when(a.at)), h('td', null, a.who || 'Someone'), h('td', null, a.action.replace('.', ' ').replace(/_/g, ' ') + (a.target ? ': ' + a.target : ''))))))) : h('p', null, 'Nothing yet.')] : [];
+  const log = manages && t.activity ? [h('h3', null, 'Activity'), t.activity.length ? h('div', { class: 'team-log' }, h('table', null, h('tbody', null, ...t.activity.map(a => h('tr', null, h('td', { class: 'team-muted' }, when(a.at)), h('td', null, a.who || 'Someone'), h('td', null, activityWords(a))))))) : h('p', null, 'Nothing yet.')] : [];
   body.replaceChildren(...[
     h('p', null, 'You are ' + (t.role === 'owner' ? 'the owner' : (t.role === 'viewer' ? 'a ' : 'an ') + ROLE_NAMES[t.role].toLowerCase()) + ' of this team. ', rename),
     h('h3', null, 'Plan'), ...plan,

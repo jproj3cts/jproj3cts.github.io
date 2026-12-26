@@ -170,3 +170,31 @@ test('a save as the page closes is kept alive only when it fits, counted in byte
   assert.deepEqual(C.puts.map(p => p.keepalive), [true, false]);
   A.stop();
 });
+
+test('someone else\u2019s autosave opened here and then changed is kept by the first save that replaces it, and only that', async () => {
+  for (const keeps of [false, true]) {
+    const C = cloud(T(1), keeps); C.save(T(2), { id: 'sam', name: 'Sam' });              // (Sam's, by itself: in no history)
+    const P = tab(C); if (keeps) await P.s.leaseStart();
+    P.edit(3); assert.equal(await P.s.push({}), true);
+    assert.deepEqual(inHistory(C), [1, 2]); assert.deepEqual(Object.values(C.labels), ['Saved by Sam']);
+    P.edit(4); await P.s.push({}); P.edit(5); await P.s.push({});
+    assert.deepEqual(inHistory(C), [1, 2], 'its own saves are not kept each time'); assert.equal(X(C.v[C.head()]), 5);
+    // Sam saves over it, it is followed here, and changed again: that one is kept too
+    C.save(T(6), { id: 'sam', name: 'Sam' }); P.link.dirty = false; await P.s.leaseRenew(); assert.equal(X(P.text), 6);
+    P.edit(7); await P.s.push({}); assert.deepEqual(inHistory(C), [1, 2, 6]);
+    // the last changes as another bench takes its place: the same
+    C.save(T(8), { id: 'sam', name: 'Sam' }); P.link.dirty = false; await P.s.leaseRenew(); assert.equal(X(P.text), 8);
+    P.edit(9); await P.s.sendLeft(P.link, P.text, P.name); assert.deepEqual(inHistory(C), [1, 2, 6, 8]); assert.equal(X(C.v[C.head()]), 9);
+    P.stop();
+  }
+});
+test('kept in the history already: an API that keeps nothing by itself is asked once, and the page\u2019s closing save is the plain one', async () => {
+  const C = cloud(), P = tab(C); await P.s.leaseStart(); await new Promise(r => setTimeout(r));
+  assert.equal(P.link.safe, 1);
+  P.edit(2); await P.s.push({ keepalive: true }); assert.equal(C.puts.length, 1); assert.equal(X(C.v[C.head()]), 2); P.stop();
+});
+test('what was put back up to be kept, and nothing saved on it: the next save goes on top, unasked', async () => {
+  const C = cloud(T(1)); C.save(T(2), { id: 'sam', name: 'Sam' });
+  const P = tab(C); P.edit(3); C.save(C.v[2]); C.kept.add(3);
+  await P.s.push({}); assert.equal(P.asked.length, 0); assert.equal(X(C.v[C.head()]), 3); assert.deepEqual(inHistory(C), [1, 2]); P.stop();
+});

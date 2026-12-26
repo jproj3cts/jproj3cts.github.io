@@ -37,7 +37,8 @@
     34  a paused optimisation saves only the design, and cannot overwrite a subsequent edit
     35  a design changed, its tab closed at once and opened again: the designer shows that design, and a change to it goes up
     36  the same of a bench, and of work done offline: the File menu knows it is in the cloud, and its lease is asked for
-    37  opening another bench fails: the one that was here is linked and leased as before */
+    37  opening another bench fails: the one that was here is linked and leased as before
+    38  someone else's autosave, in no history: opened and changed here, it is kept before it is replaced, and that once */
 import { createServer } from 'node:http'; import { readFile } from 'node:fs'; import { extname, join } from 'node:path'; import { fileURLToPath } from 'node:url';
 import { cloudApps } from './cloud-apps.mjs';
 // --new-api: the API as migration 0025 makes it, else as before; --root=<dir>: another build of the site (an old page)
@@ -627,6 +628,13 @@ await scene('37 another bench cannot be opened', async ({ p, S, head, say }) => 
   const st = { menu: await inMenu(p), leased: S.leases > n, link: await p.evaluate(() => (JSON.parse(localStorage.getItem('jek-raytracer-session-v1')).cloudLink || {}).id), x: (await say()).x, head: head() };
   await nudge(p, 91); await p.evaluate(() => document.getElementById('btnCloudSave').click()); await p.waitForTimeout(1800); st.up = at(S, head());
   return [st.menu === 'false,false' && st.leased && st.link === 'b1' && st.x === 80 && st.head === 2 && st.up === 91, JSON.stringify(st)];
+});
+await scene('38 someone else\u2019s autosave replaced', async ({ p, S, head, other, edit, save, reload }) => {
+  S.versions.push(await other(o => { o.elements[1].x = 120; })); S.by = SAM;
+  await p.goto(origin + '/jek/tools/jekray.html?x#cloud=b1'); await ready(p);
+  await edit(130); await save(); const first = [...S.kept].map(v => at(S, v)).filter(x => x === 120).length, n = S.puts.length;
+  await edit(131); await save();
+  return [first === 1 && Object.values(S.labels).includes('Saved by Sam') && at(S, head()) === 131 && S.puts.length === n + 1 && [...S.kept].filter(v => at(S, v) === 120).length === 1, JSON.stringify({ first, labels: S.labels, kept: [...S.kept], puts: S.puts })];
 });
 // the other apps that save to the cloud, by the same rules
 if (!process.argv.some(a => /^--(offline|tabs|only=)/.test(a))) failed += await cloudApps(b);

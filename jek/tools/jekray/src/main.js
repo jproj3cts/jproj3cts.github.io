@@ -94,6 +94,7 @@ import './parts/gain.js';
 import './parts/rf.js';
 import './parts/registry.js';
 import './state/project.js';
+import './state/clock.js';
 import './state/accuracy.js';
 import './state/packs.js';
 import './../../shared/core/metals.js';

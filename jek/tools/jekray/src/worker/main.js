@@ -4,7 +4,8 @@ import { detectorReading, facesTwisted } from '../engines/fibre-face.js';
 import { figsFor } from '../engines/screen-stats.js';
 import { hooks } from '../core/hooks.js';
 import { lastTrace, lastTraceMs, setLastTraceKey, surfsNoted, traceKeepable, traceKeyRestNow, traceScene } from '../engines/trace.js';
-import { setParam } from '../state/params.js';
+import { CLOCK } from '../state/clock.js';
+import { setStep } from '../engines/sweep-store.js';
 import { modAbsorb } from '../engines/mods.js';
 import { popLeg } from '../engines/field.js';
 import { cavNone, cavSolved, findCavities } from '../engines/cavity.js';
@@ -23,6 +24,12 @@ import { optRun } from '../engines/lens-opt.js';
 import { tolRun } from '../engines/lens-tol.js';
 import { loopRun } from '../engines/loop.js';
 
+/* the bench the page sent, its slow drives at the page's time (page/workers.js fwProject), or at their mean where it sent none */
+function loadBench(proj) {
+  const d = JSON.parse(proj);
+  loadProject(d);
+  CLOCK.live = isFinite(d.clock); CLOCK.at = CLOCK.live ? d.clock : null;
+}
 /* the 3D view's field volume for a step, cut to its board, keyed as the view asks for it (by the board as the light
    meets it: volLightBox) */
 function volOut(R, key, vol, transfer) {
@@ -90,7 +97,7 @@ export function workerMain() {
       // the particles' answers the page has, for a full trace to be taken as the page's own (page/workers.js)
       const keepScat = () => { if ((kind === 'fullany' || kind === 'trace') && args && args.scat) for (const [sid, k, S] of args.scat) scatKeep(sid, k, S, true); };
       // (a sweep's step to be traced alone: traced once, at the step, not here first as the bench was sent)
-      if (proj) { loadProject(JSON.parse(proj)); keepScat(); if (kind !== 'steptrace' && kind !== 'stepref') traceScene(); bench = { key: null, R: null }; sent = { bench: null, vol: '', screens: new Map() }; }
+      if (proj) { loadBench(proj); keepScat(); if (kind !== 'steptrace' && kind !== 'stepref') traceScene(); bench = { key: null, R: null }; sent = { bench: null, vol: '', screens: new Map() }; }
       else if (e.data.mods) { traceScene(); bench = { key: null, R: null }; }   // traced again with them
       if ((proj || e.data.mods) && wLoad && kind !== 'steptrace' && kind !== 'stepref') lastTrace.cavLoad = wLoad;
       const before = kind === 'cavity' ? null : new Map(cavSolved);
@@ -143,7 +150,7 @@ export function workerMain() {
         out = { none: [...cavNone].filter(([, v]) => v.trace === lastTrace).map(([k, v]) => [k, v.why]) };
       } else if (kind === 'step') {
         // a sweep's step for the render pool: the swept values set as the page sets them, then its fields
-        for (const [id, path, v] of args.sets) { const el = getEl(id); if (el) setParam(el, path, v); }
+        setStep(args.sets);
         traceScene();
         // (asked for on a bench slow to trace: the step's trace too, as it stands before the fields are run on it)
         const tr = args.trace ? stepTrace(args.figs) : null;
@@ -194,7 +201,7 @@ export function workerMain() {
       } else if (kind === 'steptrace') {
         // a sweep's step traced, and nothing else (ui/sweeps.js tracesAhead); held: its particles' light held, as the
         // page has it while their scattering is still being solved
-        for (const [id, path, v] of args.sets) { const el = getEl(id); if (el) setParam(el, path, v); }
+        setStep(args.sets);
         const was = hooks.scatHeld;
         hooks.scatHeld = () => !!args.held;
         try { traceScene(); out = stepTrace(args.figs); } finally { hooks.scatHeld = was; }
@@ -202,7 +209,7 @@ export function workerMain() {
       } else if (kind === 'stepref') {
         // what a sweep's frames are kept for: its field's key at its first step, of every source whose light could reach
         // the tab, and the 3D view's board as the light meets it (ui/sweeps.js sweepRef)
-        for (const [id, path, v] of args.sets) { const el = getEl(id); if (el) setParam(el, path, v); }
+        setStep(args.sets);
         traceScene();
         out = { light: popKeyOf(lastTrace.beams, popSourcesJoined()), box: args.box ? args.box.tab + '|' + volLightBox(args.box.bb, lastTrace.beams, popSources()).map(Math.round).join() : '', faces: litFaces(args.ids || []) };
       } else if (kind === 'antenna') {
@@ -282,8 +289,8 @@ export function workerMain() {
     try {
       if (m.mods) modAbsorb(m.mods);
       if (args && 'cavx' in args) setCavExperimental(args.cavx);
-      if (proj && (proj !== lastProj || dirty || m.mods)) { wLoad = JSON.parse(proj).cavLoad || null; loadProject(JSON.parse(proj)); traceScene(); bench = { key: null, R: null }; lastProj = proj; dirty = false; if (wLoad) lastTrace.cavLoad = wLoad; }
-      if (args.sets && args.sets.length) { for (const [eid, path, v] of args.sets) { const el = getEl(eid); if (el) setParam(el, path, v); } traceScene(); dirty = true; }
+      if (proj && (proj !== lastProj || dirty || m.mods)) { wLoad = JSON.parse(proj).cavLoad || null; loadBench(proj); traceScene(); bench = { key: null, R: null }; lastProj = proj; dirty = false; if (wLoad) lastTrace.cavLoad = wLoad; }
+      if (args.sets && args.sets.length) { setStep(args.sets); traceScene(); dirty = true; }
       const el = getEl(args.id), J = el && scatterPrep(el);
       if (!J) { self.postMessage({ id, ok: true, out: { key: null, S: null } }); return; }
       // (a trap this worker has solved before, a step come back to: sent again as it is)

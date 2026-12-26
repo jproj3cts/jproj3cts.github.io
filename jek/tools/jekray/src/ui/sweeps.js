@@ -1,12 +1,13 @@
 import { reachHeld } from '../core/geometry.js';
 import { spmAsked } from '../core/pulses.js';
 import { V, future, project, selectedId } from '../state/project.js';
+import { CLOCK, CLOCK_ID, clockT, setClockT } from '../state/clock.js';
 import { fieldDec, getEl, lightOf, serialize } from '../state/elements.js';
 import { holdTrace, keepTraceFrom, lastTrace, lastTraceKey, lastTraceMs, loadGen, setLastTraceKey, traceAdoptable, traceAtHand, traceKeyNow, traceReadAtHand, traceScene, traceStoreCan } from '../engines/trace.js';
 import { lightMs } from '../engines/screen-stats.js';
 import {
   STEP_BUDGET, setStepBudget, stepBytes, stepClaim, stepInvalidate, stepKeep, stepKeyOf, stepMaps, stepDelete,
-  stepRunBegin, stepStore, stepSwap
+  setStep, stepRunBegin, stepStore, stepSwap
 } from '../engines/sweep-store.js';
 import { H, W, answerFirst, answering, requestRender, setDrawHeld, viewShut } from './render.js';
 import { heavyLook, heavySaid } from './heavy.js';
@@ -45,8 +46,25 @@ import { fieldCardArg } from './field-card.js';
    to one another and "Zero phases" simply zeroes them all. */
 
 export const playing = new Map();          // "id|path" → { id, path }
-export let clockT = 0;                     // seconds; advances while anything plays
-export function setClockT(v) { return (clockT = v); }
+/* The clock with no sweep playing: it runs in real time while something on the page goes by it (a steering mirror's slow
+   drive, ui/steer.js; a scope's Roll view, ui/instruments.js), and is the sweeps' own to run while any plays, or its
+   steps are rendered (ui/optimise.js tick). Nobody asking for a while, the tab hidden, and it has stood still. */
+let idleLast = null;
+export function clockIdle() {
+  const now = performance.now(), dt = idleLast === null ? 0 : (now - idleLast) / 1000;
+  if (playing.size || sweepJob) { idleLast = null; return clockT; }
+  idleLast = now;
+  return dt < 5 ? setClockT(clockT + dt) : clockT;
+}
+/* A cycle's step i of n over P seconds, with the drives that move a part (a steering mirror's, up to 5 Hz) at the step's
+   own time: they are swept by the clock as a setting is by its sweep. Where none does, the settings are the whole of it.
+   driveSweeps: their tones as sweeps' rates, for the cycle that brings everything back (commonPeriod) */
+// (live from the first that asks: a sweep played as its bench opens is rendered with them moving, not at their mean)
+const drivesMove = () => ELEC.steerMoving() && (CLOCK.live = true);
+const driveSweeps = () => drivesMove() ? ELEC.steerRates().map(freq => ({ freq })) : [];
+const clockStep = (i, n, P) => { CLOCK.at = drivesMove() ? (((i % n) + n) % n) * P / n : null; };
+export const putStep = (list, i, n, P) => { list.forEach(([el, path]) => setParam(el, path, stepValue(el.sweeps[path], i, n, P))); clockStep(i, n, P); };
+const stepSets = (list, i, n, P) => [...list.map(([el, path]) => [el.id, path, stepValue(el.sweeps[path], i, n, P)]), ...(drivesMove() ? [[CLOCK_ID, '', i * P / n]] : [])];
 export let animFrame = null, animLast = null;
 export function setAnimLast(v) { return (animLast = v); }
 export function setAnimFrame(v) { return (animFrame = v); }
@@ -196,7 +214,9 @@ export const TRACES = { run: null, min: TRACE_SHARE_MS, max: 250, here: 0, edite
 export const tracesStop = () => { TRACES.run = null; };
 function tracesAhead(list, n, valueAt, live, behind) {
   tracesStop(); TRACES.edited = false;
-  const pool = lightMs() > TRACES.min && traceStoreCan() && !closeupOnShow() && swPool();
+  // (none where a slow drive moves a part beside them: with no field to render the sweeps step on their own and the drives
+  // go by the clock, so no two times round are the same light)
+  const pool = !drivesMove() && lightMs() > TRACES.min && traceStoreCan() && !closeupOnShow() && swPool();
   TRACES.here = 0;
   if (!pool) return Promise.resolve(false);
   const run = TRACES.run = { in: new Set(), n, held: scatLayerHeld(), behind: !!behind, cold: !behind && !pool.some(W => W.up) && lightMs() <= 4 * TRACES.max, at: null }, proj = fwProject(), order = sweepCoarseToFine(n), on = () => TRACES.run === run && run.held === scatLayerHeld() && live();
@@ -492,7 +512,7 @@ function playNow(el, path) {
   if (!playing.size) {
     // first one to start: move the shared clock so this value carries on from where it is
     const u = waveInverse(sw.wave, sweepFrac(el, path));
-    clockT = (u - sw.phase / 360) / sw.freq;
+    setClockT((u - sw.phase / 360) / sw.freq);
   }
   playing.set(sweepKey(el, path), { id: el.id, path });
   startLoop();
@@ -625,12 +645,12 @@ const SWEEP_CHECK_MS = 250, SWEEP_SLOW_MS = 200;
 function traceBack(back) { if (back) back(); if (lastTraceKey !== null && lastTraceKey === traceKeyNow()) return; if (TEST_MODE || !(lastTraceMs > SWEEP_SLOW_MS)) traceScene(); else requestRender(); }
 function sweepRef(list, n, period) {
   if (!popSourcesJoined().length) return { key: '', n, period, tab: project.tab, faces: {} };
-  const saved = list.map(([el, path]) => getPath(el, path)), back = holdTrace();
-  list.forEach(([el, path]) => setParam(el, path, stepValue(el.sweeps[path], 0, n, period)));
+  const saved = list.map(([el, path]) => getPath(el, path)), back = holdTrace(), at = CLOCK.at;
+  putStep(list, 0, n, period);
   traceScene();
   // (every source whose light could reach this tab at one of the steps, not only those that do at the first)
   const light = popKeyOf(lastTrace.beams, popSourcesJoined()), key = light + '|' + sweepVol.boxKey(), faces = litFaces(fieldReadouts().map(e => e.id));
-  list.forEach(([el, path], k) => setParam(el, path, saved[k]));
+  list.forEach(([el, path], k) => setParam(el, path, saved[k])); CLOCK.at = at;
   traceBack(back);
   return { key, light, n, period, shape: sweepShapes(list), tab: project.tab, faces };
 }
@@ -643,7 +663,7 @@ function withRef(list, n, period, wanted, go) {
   const W = lightMs() > REF_HERE_MS && !MODS.packs.size && popSourcesJoined().length ? swLook() : null;
   if (!W) { go(sweepRef(list, n, period)); return; }
   const shape = sweepShapes(list), tab = project.tab;
-  swAsk(W, fwProject(), { sets: list.map(([el, path]) => [el.id, path, stepValue(el.sweeps[path], 0, n, period)]), box: sweepVol.box(), ids: fieldReadouts().map(e => e.id) }, 'stepref')
+  swAsk(W, fwProject(), { sets: stepSets(list, 0, n, period), box: sweepVol.box(), ids: fieldReadouts().map(e => e.id) }, 'stepref')
     .then(o => wanted() && go({ key: o.light + '|' + o.box, light: o.light, n, period, shape, tab, faces: o.faces }), err => {
       // (the workers stopped on purpose, for another render: asked again, if it is not this one's place that was taken)
       if (!wanted()) return;
@@ -652,7 +672,7 @@ function withRef(list, n, period, wanted, go) {
 }
 /* what a sweep's steps are, other than its rate (which the steps hold at): From, To, its phase and shape; the frames
    are for these, so a change to any of them while its field is rendered renders it again (as Steps does) */
-const sweepShapes = list => JSON.stringify(list.map(([el, path]) => { const sw = el.sweeps && el.sweeps[path]; return sw ? [el.id, path, sw.min, sw.max, sw.phase, sw.wave, sw.steps] : null; }));
+const sweepShapes = list => JSON.stringify(list.map(([el, path]) => { const sw = el.sweeps && el.sweeps[path]; return sw ? [el.id, path, sw.min, sw.max, sw.phase, sw.wave, sw.steps] : null; }).concat(drivesMove() ? [ELEC.steerShape()] : []));
 /* whether a render is for this sweep (or, without a path, any of this part's) */
 export const jobHas = (job, el, path) => !!job && job.list.some(([e, p]) => e.id === el.id && (path === undefined || p === path || (path.endsWith('.') && p.startsWith(path))));
 /* a sweep paused, removed, typed over or its part deleted: the render for it is stopped too (else it renders on, and
@@ -730,7 +750,7 @@ export function syncPhases() {
   const list = allSweeps();
   if (!list.length) return;
   checkpoint();
-  clockT = 0;
+  setClockT(0);
   for (const [el, path] of list) {
     const sw = el.sweeps[path];
     sw.phase = 0;
@@ -758,7 +778,13 @@ const FIELD_KEEP = 400;                // rendered fields kept, oldest dropped f
 export const fieldFrames = { bench: stepMaps.bench, screens: stepMaps.screens, closeup: stepMaps.closeup };
 let framesLast = FIELD_FRAMES;         // samples a cycle in the render last run, for what is kept
 /* the samples a cycle for sweeps rendered together: the most any of them asks for */
-const sweepFrames = list => Math.max(...list.map(([el, path]) => fieldFramesOf(el.sweeps[path])));
+// (and where a slow drive moves a part beside them, at least DRIVE_STEPS to a cycle of its quickest tone over the P seconds
+// they share, a whole number of times the sweeps' own, up to DRIVE_FRAMES in all)
+const DRIVE_STEPS = 12, DRIVE_FRAMES = 96;
+const sweepFrames = (list, P) => {
+  const n = Math.max(...list.map(([el, path]) => fieldFramesOf(el.sweeps[path]))), need = DRIVE_STEPS * P * Math.max(0, ...driveSweeps().map(s => s.freq));
+  return n * Math.max(1, Math.min(Math.ceil(need / n - 1e-9), Math.floor(DRIVE_FRAMES / n)));
+};
 /* What a sweep's steps kept may take, in bytes, the frames of all three kinds together: an eighth of the computer's
    memory (as the browser says it, at most 8 GB), from 384 MB to 1.5 GB. A frame of a 2D field holds every segment's
    starting field (59 segments of 256 × 256 points, both polarisations, are 140 MB a step), and a cycle of 240 such steps
@@ -845,8 +871,9 @@ export function renderedPeriod() {
   if (!fieldRendered || !fieldWanted() || ![...playing.keys()].every(k => fieldRendered.keys.has(k))) return 0;
   const sws = [...playing.values()].map(p => { const e = getEl(p.id); return e && e.sweeps && e.sweeps[p.path]; });
   if (!sws.length || sws.some(sw => !sw || !(sw.freq > 0))) return 0;
-  if (sws.length === 1 && fieldRendered.keys.size === 1) return 1 / sws[0].freq;
-  const T = commonPeriod(sws);
+  const driven = driveSweeps();
+  if (sws.length === 1 && fieldRendered.keys.size === 1 && !driven.length) return 1 / sws[0].freq;
+  const T = commonPeriod([...sws, ...driven]);
   return T && Math.abs(T - fieldRendered.period) < 1e-9 * T ? T : 0;
 }
 /* the step on show is drawn in full: the bench's field and every open screen's are there */
@@ -961,7 +988,7 @@ const openScreens = () => project.elements.filter(e => (e.type === 'screen' || e
    open screen, on a tab joined to one of theirs. A sweep on a tab apart moves none of it, and plays without: the field on
    show, one for all its steps, is worked out as on a still bench */
 const sweepsMoving = () => (sweepJob ? sweepJob.list.map(q => q[0]) : [...playing.values()].map(p => getEl(p.id)).filter(Boolean));
-function fieldWanted(els = sweepsMoving()) {
+export function fieldWanted(els = sweepsMoving()) {
   const by = id => { if (!els.length) return true; const on = tabsJoined(id); return els.some(e => on.has(e.bench)); };
   return popSourcesJoined().length > 0 && by(project.tab) || openScreens().some(e => by(e.bench));
 }
@@ -997,7 +1024,7 @@ export const fieldReadouts = () => {
 const trapScreens = () => openScreens().filter(e => vs(e).screenTab === 'trap').map(e => e.id);
 /* one cycle of the clock that brings every sweep in the list back to its start, if there is
    a short one: equal rates, or rates in small whole ratios */
-function commonPeriod(sws) {
+export function commonPeriod(sws) {
   const P = sws.map(sw => 1 / sw.freq), Pmax = Math.max(...P);
   for (let k = 1; k <= 8; k++) {
     const T = Pmax * k;
@@ -1006,15 +1033,15 @@ function commonPeriod(sws) {
   return null;
 }
 function renderSweepFrames(list, onDone) {
-  const period = commonPeriod(list.map(([el, path]) => el.sweeps[path]));
+  const period = commonPeriod([...list.map(([el, path]) => el.sweeps[path]), ...driveSweeps()]);
   if (!period) {
     scatWork.sweep = null;
-    toast('These sweeps run at unrelated rates, so their field cannot be rendered ahead; it will be worked out live.', true);
+    toast(commonPeriod(list.map(([el, path]) => el.sweeps[path])) ? 'The sweep and a steering mirror\u2019s drive run at unrelated rates, so the field cannot be rendered ahead; it will be worked out live. Rates a whole number of times apart (0.25 and 1 Hz) can be.' : 'These sweeps run at unrelated rates, so their field cannot be rendered ahead; it will be worked out live.', true);
     onDone();
     return;
   }
   const saved = list.map(([el, path]) => getPath(el, path));
-  const n = sweepFrames(list);
+  const n = sweepFrames(list, period);
   framesLast = n;
   sweepRun(list, n, () => period);
   scatWork.inSweep = () => playing.size > 0 || !!sweepJob || HOLD.on;
@@ -1030,11 +1057,11 @@ function renderSweepFrames(list, onDone) {
     // as all of them took, 48 s for 30 steps of a bench at 1.6 s a trace, at every Play and every change of Steps. So it is
     // given a quarter of a second: not through them by then, it is not known, and the render sees to it on the workers,
     // where a step whose field is kept already costs its trace alone.)
-    let all = true; const back = holdTrace();
+    let all = true; const back = holdTrace(), clockWas = CLOCK.at;
     const tEnd = performance.now() + SWEEP_CHECK_MS;
     for (let i = 0; i < n && all; i++) {
       if (!TEST_MODE && performance.now() > tEnd) { all = false; break; }
-      list.forEach(([el, path]) => setParam(el, path, stepValue(el.sweeps[path], i, n, period)));
+      putStep(list, i, n, period);
       // (nor is one step traced here where a trace is slow and the step's is not kept: the workers trace them, tracesAhead)
       if (lightMs() > TRACES.min && (!TEST_MODE || traceStoreCan() && !closeupOnShow() && !SW.failed) && !traceAtHand()) { all = false; break; }
       traceScene();
@@ -1046,19 +1073,19 @@ function renderSweepFrames(list, onDone) {
       const traps = trapScreens();
       for (const scr of fieldReadouts()) { const J = all && popScreenPrep(scr); if (J && (!fieldFrames.screens.has(J.key) || (traps.includes(scr.id) && fieldFrames.screens.get(J.key).trapLeft))) all = false; else if (J) stepClaim('screens', J.key); }
     }
-    list.forEach(([el, path], k) => setParam(el, path, saved[k]));
+    list.forEach(([el, path], k) => setParam(el, path, saved[k])); CLOCK.at = clockWas;
     traceBack(back);
     if (all) { fieldRendered = { keys: new Set(list.map(([el, path]) => sweepKey(el, path))), period, n, ref: sweepRef(list, n, period) }; changed(false); onDone(); return; }
   }
   // the cycle as it is now: a rate changed meanwhile moves the steps with it, each the same point of its cycle
-  const cyc = () => commonPeriod(list.map(([el, path]) => el.sweeps[path] || { freq: 1 / period })) || period;
+  const cyc = () => commonPeriod([...list.map(([el, path]) => el.sweeps[path] || { freq: 1 / period }), ...driveSweeps()]) || period;
   const job = { list, saved, i: 0, n, t0: null, i0: 0, ref: null, done: new Set(), stride: 1, rs, slow: lightMs() > TRACES.min && !MODS.packs.size, todo: Array.from({ length: n }, (_, k) => k), held: [] };
   keptNow.bytes = 0;
   const timing = i => { if (job.t0 === null) { job.t0 = performance.now(); job.i0 = i; } };   // timed from the first step that needs working out
   sweepJob = job;
   const finish = ok => {
     if (sweepJob !== job) return;
-    sweepJob = null; particlesAheadDone();
+    sweepJob = null; particlesAheadDone(); CLOCK.at = null;
     list.forEach(([el, path], k) => { if (getEl(el.id)) setParam(el, path, saved[k]); });
     if (ok) fieldRendered = Object.assign({ keys: new Set(list.map(([el, path]) => sweepKey(el, path))), period: cyc(), n, ref: job.ref }, job.stride > 1 ? { done: job.done } : null);
     if (!ok && !job.quiet) { jobStopped(job); barsDown(); }
@@ -1103,7 +1130,7 @@ function renderSweepFrames(list, onDone) {
         if (job.stride > 1 && i % job.stride) { job.held.push(i); continue; }           // (a cycle too large to keep whole: see renderStride; put by, see stepDone)
         if (gone()) { job.quiet = true; job.cancel(); return; }
         job.i = i;
-        const at = () => list.forEach(([el, path]) => setParam(el, path, stepValue(el.sweeps[path], i, n, cyc())));
+        const at = () => putStep(list, i, n, cyc());
         at();
         job.stage = 'tracing'; job.part = 0;
         traceScene();
@@ -1168,7 +1195,7 @@ function renderSweepFrames(list, onDone) {
       if (job.stride > 1 && i % job.stride) { job.held.push(i); continue; }
       if (gone()) { job.quiet = true; job.cancel(); return; }
       job.i = i;
-      list.forEach(([el, path]) => setParam(el, path, stepValue(el.sweeps[path], i, n, cyc())));
+      putStep(list, i, n, cyc());
       job.stage = 'tracing'; job.part = 0;
       traceScene();
       requestRender(); syncPanel();
@@ -1286,10 +1313,11 @@ function modsPrep(list) {
   let chain = Promise.resolve();
   return sets => (chain = chain.then(async () => {
     const saved = list.map(([el, path]) => getPath(el, path));
-    for (const [id, path, v] of sets) { const el = getEl(id); if (el) setParam(el, path, v); }
+    const at = CLOCK.at, live = CLOCK.live;
+    setStep(sets);
     setLastTraceKey(null); traceScene();
     await modsReady();
-    list.forEach(([el, path], k) => setParam(el, path, saved[k]));
+    list.forEach(([el, path], k) => setParam(el, path, saved[k])); CLOCK.at = at; CLOCK.live = live;
     setLastTraceKey(null); traceScene();
   }));
 }
@@ -1334,7 +1362,7 @@ function renderOnPool(pool, list, n, cyc, job, onDone) {
   if (!stepsFor(job.ref, n)) stepsIn = { ref: job.ref.light, faces: job.ref.faces, n, stride: 1, M: new Map() };
   // zoomed in to the close-up: its picture for each step too, for the view as it is when the step is sent
   const closeNow = () => closeupOnShow() ? { view: closeupView(), step: CLOSEUP_STEP, log: fieldDec(lightOf().scale), scale: lightOf().scale } : null;
-  const setsAt = i => list.map(([el, path]) => [el.id, path, stepValue(el.sweeps[path], i, n, cyc())]);
+  const setsAt = i => stepSets(list, i, n, cyc());
   const had = stepsIn.M.size ? order.filter(i => i % stepsIn.stride === 0 && stepHave(setsAt(i), ids, traps, closeNow())) : [], K = had.length;
   if (K) {
     job.stride = job.rs.k = stepsIn.stride;
@@ -1362,7 +1390,7 @@ function renderOnPool(pool, list, n, cyc, job, onDone) {
       job.clock.step(W);
       // the step at the rate as it is now (one changed meanwhile moves the steps with it), and the 3D view's board as
       // it is now (the view may have been opened meanwhile)
-      const sets = list.map(([el, path]) => [el.id, path, stepValue(el.sweeps[path], i, n, cyc())]), vol = sweepVol.box(), close = closeNow();
+      const sets = setsAt(i), vol = sweepVol.box(), close = closeNow();
       await prep(sets);
       if (!live()) return;
       const cz = pass === 'coarse' ? PREVIEW_N : 0, t0 = performance.now();

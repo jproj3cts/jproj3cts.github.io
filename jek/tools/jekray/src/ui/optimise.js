@@ -5,6 +5,7 @@ import { facesCross } from '../core/mask.js';
 import { elementSurfaces } from '../core/stl.js';
 import { studyNow, studyStep } from '../core/study.js';
 import { project } from '../state/project.js';
+import { CLOCK, clockT, setClockT } from '../state/clock.js';
 import { LIGHT_NAMES, getEl, lightMode } from '../state/elements.js';
 import { traceWaits } from '../page/workers.js';
 import { holdTrace, paraxial, setLastTraceKey, traceCount, traceKeyRestNow, traceScene, waitsLight } from '../engines/trace.js';
@@ -15,8 +16,8 @@ import { isNetPd, netPdReading } from '../engines/detector.js';
 import { answerFirst, getCss, inkA, renderNow } from './render.js';
 import { getPath, holdSettings, setParam } from '../state/params.js';
 import {
-  allSweeps, animLast, clockT, fieldFramesOf, fieldRendered, pauseAll, plainPace, playStep, playStepsOf, playing, renderedPeriod,
-  sampleShown, setAnimFrame, setAnimLast, setClockT, setPlayStep, setStepSince, stepSince, stepValue, sweepHoldTick,
+  allSweeps, animLast, fieldFramesOf, fieldRendered, pauseAll, plainPace, playStep, playStepsOf, playing, renderedPeriod,
+  sampleShown, setAnimFrame, setAnimLast, setPlayStep, setStepSince, stepSince, stepValue, sweepHoldTick,
   sweepJob, sweepLimit, sweepMoved, sweepRested, tracedHere, tracedStep, tracesLeft, tracesStop
 } from './sweeps.js';
 import { detectorReading, facePending, fibreCoupling, notRead, twoPaths } from '../engines/fibre-face.js';
@@ -904,7 +905,9 @@ export function tick(t) {
     if (D && D.size) for (let k = 0; k < n && !D.has(tq); k++) tq = (tq - 1 + n) % n;
     // (its steps still being traced ahead: the nearest that is, or none moves yet)
     tq = tracedStep(tq, n);
-  } else setPlayStep(null);
+    // (a slow drive's mirror at the step's time, as it was rendered)
+    if (tq !== null) CLOCK.at = tq * P / n;
+  } else { setPlayStep(null); CLOCK.at = null; }
   paceStep(t, last, clockT - from);
   let moved = !!P;
   for (const [k, p] of playing) {

@@ -10,6 +10,7 @@ workerShim();
 globalThis.requestAnimationFrame = () => 1;
 const { loadProject } = await import('../../src/state/elements.js');
 const ST = await import('../../src/state/project.js');
+const CK = await import('../../src/state/clock.js');
 const SW = await import('../../src/ui/sweeps.js');
 const OP = await import('../../src/ui/optimise.js');
 const TR = await import('../../src/engines/trace.js');
@@ -20,9 +21,9 @@ function played(freq, ms, secs, steps) {
     { type: 'lens', id: 'L', name: 'L', x: 0, y: 0, surfaces: [{ R: 50 }, { R: -50 }], gaps: [5], materials: [{ glass: 'N-BK7' }], sweeps: { x: { min: -10, max: 10, freq, phase: 0, wave: 'sine', ...(steps ? { steps } : null) } } }] });
   const el = ST.project.elements[1];
   SW.playing.clear(); SW.playing.set(SW.sweepKey(el, 'x'), { id: 'L', path: 'x' }); SW.setAnimLast(null);
-  const from = SW.clockT; let traces = 0, was = null;
+  const from = CK.clockT; let traces = 0, was = null;
   for (let t = 1000; t <= 1000 + 1000 * secs; t += ms) { OP.tick(t); if (TR.lastTrace !== was) { was = TR.lastTrace; traces++; } }
-  const out = { gone: (SW.clockT - from) / secs, pace: OP.sweepPace(), traces, n: SW.fieldFramesOf(el.sweeps.x) };
+  const out = { gone: (CK.clockT - from) / secs, pace: OP.sweepPace(), traces, n: SW.fieldFramesOf(el.sweeps.x) };
   SW.playing.clear();
   return out;
 }
@@ -58,7 +59,7 @@ test('with no Steps set a sweep moves in about 30 steps a second in rays and Gau
   assert.equal(SW.playStepsOf(bench({ field: true }, { steps: 90 })), 90);
   assert.equal(SW.playStepsOf(bench({ rays: true }, {}, [{ type: 'particle', id: 'P', name: 'P', x: 60, y: 0 }])), 24, 'a particle solved for each step');
   // (played: as many places in a second of its way as it has steps then)
-  bench({ envelope: true }, { wave: 'ramp' }); SW.playing.clear(); SW.playing.set('L|x', { id: 'L', path: 'x' }); SW.setAnimLast(null); SW.setClockT(0);
+  bench({ envelope: true }, { wave: 'ramp' }); SW.playing.clear(); SW.playing.set('L|x', { id: 'L', path: 'x' }); SW.setAnimLast(null); CK.setClockT(0);
   const at = new Set();
   for (let t = 0; t < 1000; t += 1000 / 60) { OP.tick(t); at.add(ST.project.elements[1].x); }
   SW.playing.clear();

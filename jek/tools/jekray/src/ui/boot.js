@@ -39,7 +39,7 @@ import { getPath, setParam } from '../state/params.js';
 import {
   benchToSave, fieldFrames, fieldHeld, fieldReadouts, fieldRendered, pauseAll, TRACES, scatLayerHeld, play, playAll, playing,
   renderedPeriod, showActivityNow, activityBars, activityNow, frameBytes, framesBytes, playStepsOf, setFrameBudget,
-  setSweepHoldLimit, setSweepPreview, stepValue, sweepHolding, SW, sweepEdited, sweepJob, sweepsCarry, updateActivity
+  putStep, setSweepHoldLimit, setSweepPreview, stepValue, sweepHolding, SW, sweepEdited, sweepJob, sweepsCarry, updateActivity
 } from './sweeps.js';
 import { sweepAudit } from './sweep-audit.js';
 import { stepInfo } from '../engines/sweep-store.js';
@@ -337,7 +337,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
       const list = [...playing.values()].map(p => [getEl(p.id), p.path]), saved = list.map(([e, p]) => getPath(e, p)), n = fieldRendered.n;
       let found = 0;
       for (let i = 0; i < n; i++) {
-        list.forEach(([e, p]) => setParam(e, p, stepValue(e.sweeps[p], i, n, P)));
+        putStep(list, i, n, P);
         traceScene();
         if (fieldFrames.bench.has(popKeyOf(lastTrace.beams, popSources()))) found++;
       }

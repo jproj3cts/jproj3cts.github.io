@@ -94,6 +94,7 @@
   "parts/rf.js",
   "parts/registry.js",
   "state/project.js",
+  "state/clock.js",
   "state/accuracy.js",
   "state/packs.js",
   "../../shared/core/metals.js",

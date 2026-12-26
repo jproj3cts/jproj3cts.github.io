@@ -16050,6 +16050,25 @@ function bandCoat(spec, tag) {
 }
 
 const V = () => project.view;
+/* ==========================================================================
+   The bench's clock
+   One time, in seconds, for everything on the bench that moves: a sweep's value is its waveform at this time (ui/sweeps.js),
+   a slow drive's volts are its tones at it (engines/elec.js: a steering mirror stands where they put it), and a scope's
+   Roll view scrolls along it (ui/instruments.js). So whatever plays together keeps step, a sweep's rendered steps and a
+   recording's frames hold the drives where the clock has them, and a worker told the time answers for the bench the page
+   shows.
+   The page runs it (ui/sweeps.js clockIdle, ui/optimise.js tick) while something is watching it. A step of a cycle is
+   shown, traced and rendered at the step's own time, whatever the clock says meanwhile (CLOCK.at).
+   ========================================================================== */
+let clockT = 0;                     // seconds; advances while anything plays
+function setClockT(v) { return (clockT = v); }
+/* live: the drives are shown at the clock's time (off, as in a test or a script, they stand at their mean); at: the time
+   of the step the bench stands at, null when it goes by the clock itself */
+const CLOCK = { live: false, at: null };
+const clockShown = () => (CLOCK.at === null ? clockT : CLOCK.at);
+/* the time as one of a step's values, beside the swept settings a worker is sent ([part id, path, value], sent by
+   ui/sweeps.js stepSets, set by engines/sweep-store.js setStep) */
+const CLOCK_ID = 'clock';
 /* The bench's accuracy: Draft, Normal, Fine or Custom, one choice for how finely its light is worked out, as the light
    model is one choice for which model works it out. Normal is the figures the bench always had. It sets the numbers
    that are the model's resolution, never its physics:
@@ -20497,8 +20516,17 @@ function stepOnDrop(name, fn) { stepDrops[name] = fn; }
    cavities with it), read by ui/panel-cavity.js */
 const stepCav = new WeakMap();
 
-/* a step's key: the swept values, [[part id, path, value], …] in the run's order */
-const stepKeyOf = sets => JSON.stringify(sets);
+/* a step's key: the swept values, [[part id, path, value], …] in the run's order (its time, sent with them where a drive
+   moves a part, goes with the step and is no value of its own) */
+const stepKeyOf = sets => JSON.stringify(sets.filter(q => q[0] !== CLOCK_ID));
+/* the bench put at a step: each swept value set as the page sets it, and the drives at the step's time */
+function setStep(sets) {
+  for (const [id, path, v] of sets) {
+    if (id === CLOCK_ID) { CLOCK.live = true; CLOCK.at = v; continue; }
+    const el = getEl(id);
+    if (el) setParam(el, path, v);
+  }
+}
 /* the step the bench is at now, if it is one of the run's; null otherwise */
 function stepNow() {
   const R = stepStore.run;
@@ -29402,8 +29430,25 @@ const SWEEP_STEPS_MAX = 600;           // a sweep's steps a cycle, at most: enou
    to one another and "Zero phases" simply zeroes them all. */
 
 const playing = new Map();          // "id|path" → { id, path }
-let clockT = 0;                     // seconds; advances while anything plays
-function setClockT(v) { return (clockT = v); }
+/* The clock with no sweep playing: it runs in real time while something on the page goes by it (a steering mirror's slow
+   drive, ui/steer.js; a scope's Roll view, ui/instruments.js), and is the sweeps' own to run while any plays, or its
+   steps are rendered (ui/optimise.js tick). Nobody asking for a while, the tab hidden, and it has stood still. */
+let idleLast = null;
+function clockIdle() {
+  const now = performance.now(), dt = idleLast === null ? 0 : (now - idleLast) / 1000;
+  if (playing.size || sweepJob) { idleLast = null; return clockT; }
+  idleLast = now;
+  return dt < 5 ? setClockT(clockT + dt) : clockT;
+}
+/* A cycle's step i of n over P seconds, with the drives that move a part (a steering mirror's, up to 5 Hz) at the step's
+   own time: they are swept by the clock as a setting is by its sweep. Where none does, the settings are the whole of it.
+   driveSweeps: their tones as sweeps' rates, for the cycle that brings everything back (commonPeriod) */
+// (live from the first that asks: a sweep played as its bench opens is rendered with them moving, not at their mean)
+const drivesMove = () => ELEC.steerMoving() && (CLOCK.live = true);
+const driveSweeps = () => drivesMove() ? ELEC.steerRates().map(freq => ({ freq })) : [];
+const clockStep = (i, n, P) => { CLOCK.at = drivesMove() ? (((i % n) + n) % n) * P / n : null; };
+const putStep = (list, i, n, P) => { list.forEach(([el, path]) => setParam(el, path, stepValue(el.sweeps[path], i, n, P))); clockStep(i, n, P); };
+const stepSets = (list, i, n, P) => [...list.map(([el, path]) => [el.id, path, stepValue(el.sweeps[path], i, n, P)]), ...(drivesMove() ? [[CLOCK_ID, '', i * P / n]] : [])];
 let animFrame = null, animLast = null;
 function setAnimLast(v) { return (animLast = v); }
 function setAnimFrame(v) { return (animFrame = v); }
@@ -29553,7 +29598,9 @@ const TRACES = { run: null, min: TRACE_SHARE_MS, max: 250, here: 0, edited: fals
 const tracesStop = () => { TRACES.run = null; };
 function tracesAhead(list, n, valueAt, live, behind) {
   tracesStop(); TRACES.edited = false;
-  const pool = lightMs() > TRACES.min && traceStoreCan() && !closeupOnShow() && swPool();
+  // (none where a slow drive moves a part beside them: with no field to render the sweeps step on their own and the drives
+  // go by the clock, so no two times round are the same light)
+  const pool = !drivesMove() && lightMs() > TRACES.min && traceStoreCan() && !closeupOnShow() && swPool();
   TRACES.here = 0;
   if (!pool) return Promise.resolve(false);
   const run = TRACES.run = { in: new Set(), n, held: scatLayerHeld(), behind: !!behind, cold: !behind && !pool.some(W => W.up) && lightMs() <= 4 * TRACES.max, at: null }, proj = fwProject(), order = sweepCoarseToFine(n), on = () => TRACES.run === run && run.held === scatLayerHeld() && live();
@@ -29849,7 +29896,7 @@ function playNow(el, path) {
   if (!playing.size) {
     // first one to start: move the shared clock so this value carries on from where it is
     const u = waveInverse(sw.wave, sweepFrac(el, path));
-    clockT = (u - sw.phase / 360) / sw.freq;
+    setClockT((u - sw.phase / 360) / sw.freq);
   }
   playing.set(sweepKey(el, path), { id: el.id, path });
   startLoop();
@@ -29982,12 +30029,12 @@ const SWEEP_CHECK_MS = 250, SWEEP_SLOW_MS = 200;
 function traceBack(back) { if (back) back(); if (lastTraceKey !== null && lastTraceKey === traceKeyNow()) return; if (TEST_MODE || !(lastTraceMs > SWEEP_SLOW_MS)) traceScene(); else requestRender(); }
 function sweepRef(list, n, period) {
   if (!popSourcesJoined().length) return { key: '', n, period, tab: project.tab, faces: {} };
-  const saved = list.map(([el, path]) => getPath(el, path)), back = holdTrace();
-  list.forEach(([el, path]) => setParam(el, path, stepValue(el.sweeps[path], 0, n, period)));
+  const saved = list.map(([el, path]) => getPath(el, path)), back = holdTrace(), at = CLOCK.at;
+  putStep(list, 0, n, period);
   traceScene();
   // (every source whose light could reach this tab at one of the steps, not only those that do at the first)
   const light = popKeyOf(lastTrace.beams, popSourcesJoined()), key = light + '|' + sweepVol.boxKey(), faces = litFaces(fieldReadouts().map(e => e.id));
-  list.forEach(([el, path], k) => setParam(el, path, saved[k]));
+  list.forEach(([el, path], k) => setParam(el, path, saved[k])); CLOCK.at = at;
   traceBack(back);
   return { key, light, n, period, shape: sweepShapes(list), tab: project.tab, faces };
 }
@@ -30000,7 +30047,7 @@ function withRef(list, n, period, wanted, go) {
   const W = lightMs() > REF_HERE_MS && !MODS.packs.size && popSourcesJoined().length ? swLook() : null;
   if (!W) { go(sweepRef(list, n, period)); return; }
   const shape = sweepShapes(list), tab = project.tab;
-  swAsk(W, fwProject(), { sets: list.map(([el, path]) => [el.id, path, stepValue(el.sweeps[path], 0, n, period)]), box: sweepVol.box(), ids: fieldReadouts().map(e => e.id) }, 'stepref')
+  swAsk(W, fwProject(), { sets: stepSets(list, 0, n, period), box: sweepVol.box(), ids: fieldReadouts().map(e => e.id) }, 'stepref')
     .then(o => wanted() && go({ key: o.light + '|' + o.box, light: o.light, n, period, shape, tab, faces: o.faces }), err => {
       // (the workers stopped on purpose, for another render: asked again, if it is not this one's place that was taken)
       if (!wanted()) return;
@@ -30009,7 +30056,7 @@ function withRef(list, n, period, wanted, go) {
 }
 /* what a sweep's steps are, other than its rate (which the steps hold at): From, To, its phase and shape; the frames
    are for these, so a change to any of them while its field is rendered renders it again (as Steps does) */
-const sweepShapes = list => JSON.stringify(list.map(([el, path]) => { const sw = el.sweeps && el.sweeps[path]; return sw ? [el.id, path, sw.min, sw.max, sw.phase, sw.wave, sw.steps] : null; }));
+const sweepShapes = list => JSON.stringify(list.map(([el, path]) => { const sw = el.sweeps && el.sweeps[path]; return sw ? [el.id, path, sw.min, sw.max, sw.phase, sw.wave, sw.steps] : null; }).concat(drivesMove() ? [ELEC.steerShape()] : []));
 /* whether a render is for this sweep (or, without a path, any of this part's) */
 const jobHas = (job, el, path) => !!job && job.list.some(([e, p]) => e.id === el.id && (path === undefined || p === path || (path.endsWith('.') && p.startsWith(path))));
 /* a sweep paused, removed, typed over or its part deleted: the render for it is stopped too (else it renders on, and
@@ -30087,7 +30134,7 @@ function syncPhases() {
   const list = allSweeps();
   if (!list.length) return;
   checkpoint();
-  clockT = 0;
+  setClockT(0);
   for (const [el, path] of list) {
     const sw = el.sweeps[path];
     sw.phase = 0;
@@ -30115,7 +30162,13 @@ const FIELD_KEEP = 400;                // rendered fields kept, oldest dropped f
 const fieldFrames = { bench: stepMaps.bench, screens: stepMaps.screens, closeup: stepMaps.closeup };
 let framesLast = FIELD_FRAMES;         // samples a cycle in the render last run, for what is kept
 /* the samples a cycle for sweeps rendered together: the most any of them asks for */
-const sweepFrames = list => Math.max(...list.map(([el, path]) => fieldFramesOf(el.sweeps[path])));
+// (and where a slow drive moves a part beside them, at least DRIVE_STEPS to a cycle of its quickest tone over the P seconds
+// they share, a whole number of times the sweeps' own, up to DRIVE_FRAMES in all)
+const DRIVE_STEPS = 12, DRIVE_FRAMES = 96;
+const sweepFrames = (list, P) => {
+  const n = Math.max(...list.map(([el, path]) => fieldFramesOf(el.sweeps[path]))), need = DRIVE_STEPS * P * Math.max(0, ...driveSweeps().map(s => s.freq));
+  return n * Math.max(1, Math.min(Math.ceil(need / n - 1e-9), Math.floor(DRIVE_FRAMES / n)));
+};
 /* What a sweep's steps kept may take, in bytes, the frames of all three kinds together: an eighth of the computer's
    memory (as the browser says it, at most 8 GB), from 384 MB to 1.5 GB. A frame of a 2D field holds every segment's
    starting field (59 segments of 256 × 256 points, both polarisations, are 140 MB a step), and a cycle of 240 such steps
@@ -30202,8 +30255,9 @@ function renderedPeriod() {
   if (!fieldRendered || !fieldWanted() || ![...playing.keys()].every(k => fieldRendered.keys.has(k))) return 0;
   const sws = [...playing.values()].map(p => { const e = getEl(p.id); return e && e.sweeps && e.sweeps[p.path]; });
   if (!sws.length || sws.some(sw => !sw || !(sw.freq > 0))) return 0;
-  if (sws.length === 1 && fieldRendered.keys.size === 1) return 1 / sws[0].freq;
-  const T = commonPeriod(sws);
+  const driven = driveSweeps();
+  if (sws.length === 1 && fieldRendered.keys.size === 1 && !driven.length) return 1 / sws[0].freq;
+  const T = commonPeriod([...sws, ...driven]);
   return T && Math.abs(T - fieldRendered.period) < 1e-9 * T ? T : 0;
 }
 /* the step on show is drawn in full: the bench's field and every open screen's are there */
@@ -30363,15 +30417,15 @@ function commonPeriod(sws) {
   return null;
 }
 function renderSweepFrames(list, onDone) {
-  const period = commonPeriod(list.map(([el, path]) => el.sweeps[path]));
+  const period = commonPeriod([...list.map(([el, path]) => el.sweeps[path]), ...driveSweeps()]);
   if (!period) {
     scatWork.sweep = null;
-    toast('These sweeps run at unrelated rates, so their field cannot be rendered ahead; it will be worked out live.', true);
+    toast(commonPeriod(list.map(([el, path]) => el.sweeps[path])) ? 'The sweep and a steering mirror\u2019s drive run at unrelated rates, so the field cannot be rendered ahead; it will be worked out live. Rates a whole number of times apart (0.25 and 1 Hz) can be.' : 'These sweeps run at unrelated rates, so their field cannot be rendered ahead; it will be worked out live.', true);
     onDone();
     return;
   }
   const saved = list.map(([el, path]) => getPath(el, path));
-  const n = sweepFrames(list);
+  const n = sweepFrames(list, period);
   framesLast = n;
   sweepRun(list, n, () => period);
   scatWork.inSweep = () => playing.size > 0 || !!sweepJob || HOLD.on;
@@ -30387,11 +30441,11 @@ function renderSweepFrames(list, onDone) {
     // as all of them took, 48 s for 30 steps of a bench at 1.6 s a trace, at every Play and every change of Steps. So it is
     // given a quarter of a second: not through them by then, it is not known, and the render sees to it on the workers,
     // where a step whose field is kept already costs its trace alone.)
-    let all = true; const back = holdTrace();
+    let all = true; const back = holdTrace(), clockWas = CLOCK.at;
     const tEnd = performance.now() + SWEEP_CHECK_MS;
     for (let i = 0; i < n && all; i++) {
       if (!TEST_MODE && performance.now() > tEnd) { all = false; break; }
-      list.forEach(([el, path]) => setParam(el, path, stepValue(el.sweeps[path], i, n, period)));
+      putStep(list, i, n, period);
       // (nor is one step traced here where a trace is slow and the step's is not kept: the workers trace them, tracesAhead)
       if (lightMs() > TRACES.min && (!TEST_MODE || traceStoreCan() && !closeupOnShow() && !SW.failed) && !traceAtHand()) { all = false; break; }
       traceScene();
@@ -30403,19 +30457,19 @@ function renderSweepFrames(list, onDone) {
       const traps = trapScreens();
       for (const scr of fieldReadouts()) { const J = all && popScreenPrep(scr); if (J && (!fieldFrames.screens.has(J.key) || (traps.includes(scr.id) && fieldFrames.screens.get(J.key).trapLeft))) all = false; else if (J) stepClaim('screens', J.key); }
     }
-    list.forEach(([el, path], k) => setParam(el, path, saved[k]));
+    list.forEach(([el, path], k) => setParam(el, path, saved[k])); CLOCK.at = clockWas;
     traceBack(back);
     if (all) { fieldRendered = { keys: new Set(list.map(([el, path]) => sweepKey(el, path))), period, n, ref: sweepRef(list, n, period) }; changed(false); onDone(); return; }
   }
   // the cycle as it is now: a rate changed meanwhile moves the steps with it, each the same point of its cycle
-  const cyc = () => commonPeriod(list.map(([el, path]) => el.sweeps[path] || { freq: 1 / period })) || period;
+  const cyc = () => commonPeriod([...list.map(([el, path]) => el.sweeps[path] || { freq: 1 / period }), ...driveSweeps()]) || period;
   const job = { list, saved, i: 0, n, t0: null, i0: 0, ref: null, done: new Set(), stride: 1, rs, slow: lightMs() > TRACES.min && !MODS.packs.size, todo: Array.from({ length: n }, (_, k) => k), held: [] };
   keptNow.bytes = 0;
   const timing = i => { if (job.t0 === null) { job.t0 = performance.now(); job.i0 = i; } };   // timed from the first step that needs working out
   sweepJob = job;
   const finish = ok => {
     if (sweepJob !== job) return;
-    sweepJob = null; particlesAheadDone();
+    sweepJob = null; particlesAheadDone(); CLOCK.at = null;
     list.forEach(([el, path], k) => { if (getEl(el.id)) setParam(el, path, saved[k]); });
     if (ok) fieldRendered = Object.assign({ keys: new Set(list.map(([el, path]) => sweepKey(el, path))), period: cyc(), n, ref: job.ref }, job.stride > 1 ? { done: job.done } : null);
     if (!ok && !job.quiet) { jobStopped(job); barsDown(); }
@@ -30460,7 +30514,7 @@ function renderSweepFrames(list, onDone) {
         if (job.stride > 1 && i % job.stride) { job.held.push(i); continue; }           // (a cycle too large to keep whole: see renderStride; put by, see stepDone)
         if (gone()) { job.quiet = true; job.cancel(); return; }
         job.i = i;
-        const at = () => list.forEach(([el, path]) => setParam(el, path, stepValue(el.sweeps[path], i, n, cyc())));
+        const at = () => putStep(list, i, n, cyc());
         at();
         job.stage = 'tracing'; job.part = 0;
         traceScene();
@@ -30525,7 +30579,7 @@ function renderSweepFrames(list, onDone) {
       if (job.stride > 1 && i % job.stride) { job.held.push(i); continue; }
       if (gone()) { job.quiet = true; job.cancel(); return; }
       job.i = i;
-      list.forEach(([el, path]) => setParam(el, path, stepValue(el.sweeps[path], i, n, cyc())));
+      putStep(list, i, n, cyc());
       job.stage = 'tracing'; job.part = 0;
       traceScene();
       requestRender(); syncPanel();
@@ -30643,10 +30697,11 @@ function modsPrep(list) {
   let chain = Promise.resolve();
   return sets => (chain = chain.then(async () => {
     const saved = list.map(([el, path]) => getPath(el, path));
-    for (const [id, path, v] of sets) { const el = getEl(id); if (el) setParam(el, path, v); }
+    const at = CLOCK.at, live = CLOCK.live;
+    setStep(sets);
     setLastTraceKey(null); traceScene();
     await modsReady();
-    list.forEach(([el, path], k) => setParam(el, path, saved[k]));
+    list.forEach(([el, path], k) => setParam(el, path, saved[k])); CLOCK.at = at; CLOCK.live = live;
     setLastTraceKey(null); traceScene();
   }));
 }
@@ -30691,7 +30746,7 @@ function renderOnPool(pool, list, n, cyc, job, onDone) {
   if (!stepsFor(job.ref, n)) stepsIn = { ref: job.ref.light, faces: job.ref.faces, n, stride: 1, M: new Map() };
   // zoomed in to the close-up: its picture for each step too, for the view as it is when the step is sent
   const closeNow = () => closeupOnShow() ? { view: closeupView(), step: CLOSEUP_STEP, log: fieldDec(lightOf().scale), scale: lightOf().scale } : null;
-  const setsAt = i => list.map(([el, path]) => [el.id, path, stepValue(el.sweeps[path], i, n, cyc())]);
+  const setsAt = i => stepSets(list, i, n, cyc());
   const had = stepsIn.M.size ? order.filter(i => i % stepsIn.stride === 0 && stepHave(setsAt(i), ids, traps, closeNow())) : [], K = had.length;
   if (K) {
     job.stride = job.rs.k = stepsIn.stride;
@@ -30719,7 +30774,7 @@ function renderOnPool(pool, list, n, cyc, job, onDone) {
       job.clock.step(W);
       // the step at the rate as it is now (one changed meanwhile moves the steps with it), and the 3D view's board as
       // it is now (the view may have been opened meanwhile)
-      const sets = list.map(([el, path]) => [el.id, path, stepValue(el.sweeps[path], i, n, cyc())]), vol = sweepVol.box(), close = closeNow();
+      const sets = setsAt(i), vol = sweepVol.box(), close = closeNow();
       await prep(sets);
       if (!live()) return;
       const cz = pass === 'coarse' ? PREVIEW_N : 0, t0 = performance.now();
@@ -31134,24 +31189,44 @@ function sweepAudit(opts = {}) {
   out.traces = traceStore.size;
   return out;
 }
-/* Steering mirrors on the page: a mirror whose drive has a slow tone (up to STEER_SLOW_HZ) is shown moving. The bench
-   is traced again at the page's clock while one plays, as often as its trace allows (never more than a third of the
-   time), and left at the drives' mean when none does. A quicker drive is not drawn: the mirror stands at its mean and
-   the photodiodes follow it (engines/elec.js). */
-let steerPlaying = false, steerNext = 0;
+/* Steering mirrors on the page: a mirror whose drive has a slow tone (up to STEER_SLOW_HZ) is shown moving, along the
+   bench's clock (state/clock.js), the one the sweeps play on. With rays and beams the bench is traced again as often as
+   its trace allows (never more than a third of the time). Where the diffracted field is on show the mirror goes through its
+   drives' cycle in FIELD_FRAMES steps, as a sweep does: each is shown until its field is, the clock held for it, and the
+   field kept, so the next time round it is there. (Moved on at every moment the field was let go for the next place, and
+   never came.) While sweeps play over a field rendered ahead, their steps have the mirror at the step's time
+   (ui/optimise.js tick). With no slow drive it is left at the drives' mean. A quicker drive is not drawn: the mirror
+   stands at its mean and the photodiodes follow it (engines/elec.js). */
+const STEER_WAIT_MS = 30000;            // the longest a step waits for its field (one that never comes does not stop the mirror)
+let steerPlaying = false, steerNext = 0, steerStep = null, steerSince = 0;
+const steerDraw = () => { traceScene(); requestRender(); };
 function steerTick() {
   if (studyJob || (typeof document !== 'undefined' && document.hidden)) return;       // (a study: every step of it at the one instant)
-  const moving = project && project.elements.some(e => e.type === 'mirror' && e.steer) && ELEC.steerMoving();
-  if (!moving) {
-    if (steerPlaying) { steerPlaying = false; ELEC.setSteerTime(null); traceScene(); requestRender(); }
+  if (!ELEC.steerMoving()) {
+    if (steerPlaying) { steerPlaying = CLOCK.live = false; CLOCK.at = steerStep = null; steerDraw(); }
     return;
   }
-  const now = performance.now();
+  steerPlaying = CLOCK.live = true;
+  // (a recording, or a sweep's field being rendered, puts the bench at its own steps)
+  if (recHolds() || sweepHolding() || (sweepJob && !sweepJob.layered) || (playing.size && renderedPeriod())) { steerStep = null; return; }
+  clockIdle();
+  const now = performance.now(), P = !playing.size && fieldWanted() ? commonPeriod(ELEC.steerRates().map(freq => ({ freq }))) : null;
+  if (P) { steerFieldStep(now, P, FIELD_FRAMES); return; }
+  steerStep = null;
   if (now < steerNext) return;
-  steerPlaying = true;
-  ELEC.setSteerTime(now / 1000);
-  traceScene(); requestRender();
+  CLOCK.at = null;
+  steerDraw();
   steerNext = now + Math.max(40, 3 * (lastTraceMs || 0));
+}
+/* the mirror at step n of its drives' cycle, P seconds long, its field waited for and kept */
+function steerFieldStep(now, P, n) {
+  const want = Math.round(clockT * n / P), shown = steerStep !== null && (TEST_MODE || sampleShown());       // (the tests' page works no field out live: none to wait for)
+  if (shown && popState.key && popState.result && !fieldFrames.bench.has(popState.key)) keepFrame(fieldFrames.bench, popState.key, popState.result);
+  if (steerStep !== null && want !== steerStep && !shown && now - steerSince < STEER_WAIT_MS) { setClockT((steerStep + 0.49) * P / n); return; }
+  if (want === steerStep) return;
+  steerStep = want; steerSince = now;
+  CLOCK.at = ((want % n) + n) % n * P / n;
+  steerDraw();
 }
 const steerIsPlaying = () => steerPlaying;
 function wireSteer() { setInterval(steerTick, 40); }
@@ -34972,15 +35047,19 @@ let memo = { key: null, R: null }, liteMemo = { key: null, R: null };
    is what the file keeps and the panel shows) plus its Turn (degrees a volt) times the volts on its turn and tip
    inputs. What the wires carry to it is the network's alone (a photodiode's output into a drive is a loop through the
    light, which reads nothing), so it is worked out without the light (solve(true)), and is the same on the page and in
-   every worker. The level shown is the drive's DC, and with a clock set (the page's, while a slow drive plays: ui/steer.js)
-   its tones up to STEER_SLOW_HZ as they stand at that moment; quicker tones are left to the photodiodes, which follow
+   every worker. The level shown is the drive's DC, and with the bench's clock live (state/clock.js, while a slow drive
+   plays: ui/steer.js) its tones up to STEER_SLOW_HZ as they stand at its time; quicker tones are left to the photodiodes, which follow
    every drive quasi-statically (opticalSignals), from the mirrors at rest (steer.hold). The tracer poses the mirrors
    for the length of a trace (steerOn, in traceSceneOnce) and its key carries their poses (steerKey). */
 const STEER_SLOW_HZ = 5;
-const steer = { hold: 0, t: null };
+const steer = { hold: 0 };
 const steerMirrors = () => project.elements.filter(e => e.type === 'mirror' && e.steer && !e.retro);
 const restKey = () => { steer.hold++; try { return traceKeyNow(); } finally { steer.hold--; } };
-const steerVolts = S => !S ? 0 : S.dc + (steer.t === null ? 0 : S.tones.reduce((a, t) => a + (t.f <= STEER_SLOW_HZ ? t.re * Math.cos(2 * Math.PI * t.f * steer.t) - t.im * Math.sin(2 * Math.PI * t.f * steer.t) : 0), 0));
+const steerVolts = S => {
+  if (!S) return 0;
+  const T = clockShown();
+  return S.dc + (CLOCK.live ? S.tones.reduce((a, t) => a + (t.f <= STEER_SLOW_HZ ? t.re * Math.cos(2 * Math.PI * t.f * T) - t.im * Math.sin(2 * Math.PI * t.f * T) : 0), 0) : 0);
+};
 /* how far a mirror stands from rest now, degrees: [turned in the plane, tipped out of it] */
 function steerPose(el) {
   if (steer.hold || !el.steer || el.type !== 'mirror') return [0, 0];
@@ -35002,7 +35081,10 @@ function steerOn(one) {
 /* a mirror's drives as the page shows them: is any slow enough to play, and which are too quick to */
 const steerTones = (el, slow) => { const L = el.steer ? solve(true).get(el.id) : null; return L ? [L.turn, L.tip].some(S => S && S.tones.some(t => (t.f <= STEER_SLOW_HZ) === slow && Math.hypot(t.re, t.im) > 0)) : false; };
 const steerMoving = () => steerMirrors().some(e => steerTones(e, true));
-const setSteerTime = t => { steer.t = t; };
+/* the slow tones that move the mirrors: [Hz, …], each once, slowest first; and what of them a cycle's steps depend on */
+const steerSlow = () => steerMirrors().flatMap(e => { const L = solve(true).get(e.id); return L ? [L.turn, L.tip].flatMap(S => S ? S.tones.filter(t => t.f <= STEER_SLOW_HZ && Math.hypot(t.re, t.im) > 0) : []) : []; });
+const steerRates = () => [...new Set(steerSlow().map(t => t.f))].sort((a, b) => a - b);
+const steerShape = () => steerSlow().map(t => [t.f, t.re, t.im]);
 function solve(lite) {
   const els = project.elements.filter(e => e.type === 'elec' && ELEC_KINDS[e.kind]), wires = (project.fibres || []).filter(F => F.wire);
   // with light in it, the bench as a whole (the trace's key) decides it
@@ -36175,7 +36257,7 @@ const ELEC = {
   chopperReadout: elecChopperReadout,
   moreReadout: elecMoreReadout,
   ports: portList,
-  steerOn, steerKey, steerPose, steerMoving, steerTones, setSteerTime,
+  steerOn, steerKey, steerPose, steerMoving, steerTones, steerRates, steerShape,
   names: elecNames,
   label: el => ELEC_KINDS[el.kind] ? ELEC_KINDS[el.kind].label : 'Electronics',
 };
@@ -43246,7 +43328,7 @@ const MATE3D_API = {
    and a noise density on ELEC's frequency grid, in volts or amps.
    The scope: Normal rebuilds the steady-state waveform from the tones over the time span, a
    tone too fast for the span filling a band as on a real scope, with +-1 sigma of noise round
-   it; Roll draws the level over the last span of the real clock, the tones at each moment, flat
+   it; Roll draws the level over the last span of the bench's clock, the tones at each moment, flat
    with the same bands when nothing changes; while sweeps play, the reading step by step against
    the sweeps' own clock (sweepRoll). Time: auto (three periods of the slowest
    tone) or a span; each channel's vertical scale auto or volts a division and an offset (the
@@ -43259,17 +43341,17 @@ const INST = (() => {
   const CH = ['#db3550', '#0092b2', '#d98a1c'];   // Jek red, Jek blue; a math trace in orange
   const BW = 1e8;                      // the scope's own bandwidth, for its noise band
   const DIV_X = 10, DIV_Y = 8;
-  /* Roll runs on the real clock: the level each channel had, recorded at every redraw while a
+  /* Roll runs on the bench's clock (state/clock.js), in real time while no sweep plays: the level each channel had, recorded at every redraw while a
      Roll view is showing ([seconds, dc]), the tones laid on it at the moment each sample stands
      for, so a 1 kHz wave rolls past as it would on a bench scope */
-  const wallT = () => performance.now() / 1000;
   const hist = new Map();
   let histGen = -1;
   function record(key, dc) {
     if (histGen !== loadGen) { hist.clear(); histGen = loadGen; }   // a bench loaded: its scopes start afresh
     let H = hist.get(key);
     if (!H) hist.set(key, H = []);
-    const t = wallT();
+    const t = clockT;
+    if (H.length && t < H[H.length - 1][2]) H.length = 0;                       // (the clock put back, a sweep having played: afresh)
     if (H.length && H[H.length - 1][1] === dc) { H[H.length - 1][2] = t; return; }       // unchanged: the last entry lasts longer
     H.push([t, dc, t]);
     while (H.length > 20000 || (H.length && H[0][2] < t - 3600)) H.shift();
@@ -43291,9 +43373,9 @@ const INST = (() => {
     rollRaf = rolling.size ? requestAnimationFrame(rollTick) : 0;
   }
   /* ---------- Roll while sweeps play: the reading against the sweeps' own time ----------
-     A sweep moves over seconds and a beat over nanoseconds: a Roll view three beat periods wide, on the real clock, shows
+     A sweep moves over seconds and a beat over nanoseconds: a Roll view three beat periods wide, in real time, shows
      nothing of the sweep (and with the level flat across it, nothing at all moved). So while any sweep plays, Roll is
-     drawn on the sweeps' clock (ui/sweeps.js clockT, simulated seconds: every sweep's value is its waveform at that
+     drawn on the sweeps' clock (simulated seconds: every sweep's value is its waveform at that
      time, at its own rate, so it is one axis for however many play together). At each step shown the channel's level
      and each tone's swing are recorded at the step's clock time, which is the time the step stands for, not when the
      page got round to drawing it. Drawn over the last span of that clock (auto: one cycle of the slowest sweep
@@ -43466,11 +43548,11 @@ const INST = (() => {
     const toned = first && first.S.tones.some(t => !t.incoh && t.f > 0);
     const span = st.span > 0 ? st.span : roll && !toned ? 10 : autoSpan(first && first.S);
     // each channel as drawn: Normal from its tones over the span from t = 0; Roll over the last span of
-    // the real clock, its level as recorded and its tones at each sample's own moment
+    // the bench's clock, its level as recorded and its tones at each sample's own moment
     if (roll && redraw) { rolling.set(cv, redraw); if (!rollRaf) rollRaf = requestAnimationFrame(rollTick); } else rolling.delete(cv);
     // (while sweeps play: on their clock, the reading step by step)
     if (roll && playing.size > 0) return sweepRoll(cv, c, w, hgt, chans, st, title);
-    const t1 = wallT();
+    const t1 = clockIdle();
     // (Normal, triggered: every channel from the moment the first connected one crosses the level)
     // (its trigger source's channel, the other if that one is open; the trace from its delay after the trigger)
     // (or its external trigger input; and in Normal, a trigger not found draws nothing)
@@ -48471,7 +48553,9 @@ function tick(t) {
     if (D && D.size) for (let k = 0; k < n && !D.has(tq); k++) tq = (tq - 1 + n) % n;
     // (its steps still being traced ahead: the nearest that is, or none moves yet)
     tq = tracedStep(tq, n);
-  } else setPlayStep(null);
+    // (a slow drive's mirror at the step's time, as it was rendered)
+    if (tq !== null) CLOCK.at = tq * P / n;
+  } else { setPlayStep(null); CLOCK.at = null; }
   paceStep(t, last, clockT - from);
   let moved = !!P;
   for (const [k, p] of playing) {
@@ -82980,7 +83064,7 @@ async function recordSweep(q, list, F, c, sink) {
         if (P) setParam(el, path, stepValue(sw, ((i % n) + n) % n, n, P));
         else { const m = playStepsOf(sw), own = Math.round(t * m * sw.freq); setParam(el, path, stepValue(sw, ((own % m) + m) % m, m, 1 / sw.freq)); }
       }
-      setClockT(t);
+      setClockT(t); CLOCK.at = P ? (((i % n) + n) % n) * P / n : null;      // (the slow drives with it)
       traceScene(); syncPanel();
       if (!(await stepReady(30000)) && REC.stop) { stopped = true; break; }
       drawView(q, c, F);
@@ -82993,7 +83077,7 @@ async function recordSweep(q, list, F, c, sink) {
     // as it was: what was not playing stops, every swept setting and the clock back, no Undo step added
     for (const [el, path] of allSweeps()) if (!before.has(el.id + '|' + path) && isPlaying(el, path)) pause(el, path);
     list.forEach(([el, path], k) => { if (getEl(el.id)) setParam(el, path, saved[k]); });
-    setClockT(t0);
+    setClockT(t0); CLOCK.at = null;
     if (history.length > hist) { setHistory(history.slice(0, hist)); setFuture(fut); markUnsaved(uns); updateUndoButtons(); }
     traceScene(); syncPanel(); requestRender();
   }
@@ -89679,7 +89763,7 @@ function wireAutosave() {
 }
 // Generated by build.mjs from news.mjs: what the page shows under Help › What’s new. Do not edit: add an entry in news.mjs.
 const NEWS = [
-  ["1.1","12 October 2026",["<b>Save to cloud</b> asks where in a window of your folders: open one, make a new one, or take a team’s. <b>Make a copy</b> asks there too, and <b>File › Open from Files…</b> opens a bench from the same folders.","The <b>JEKsuite</b> mark at the left of the bar opens a menu of its home page, your files, the apps and your account. <b>Files</b> there works like the folders on your computer: click to select, double-click to open, and cut, copy and paste.","Beside the bench’s name the bar says whether it is <b>saved</b>: to the cloud and when, not yet, or in this browser only. A cloud bench is saved about 5 seconds after your last change, where it took up to 30.","Changes made <b>offline</b> to a cloud bench are kept apart from what other tabs keep, and go up when JEKray next opens with a connection. <b>My benches</b> is now called <b>Files</b>.","In <b>3D</b> the view turns about its middle and goes with the hand: drag down and the bench comes down, seen from higher up (it went the other way). Going back to 2D leaves the view as it was. A mirror’s back and edge are grey, so it no longer looks like a lens.","<b>Copies</b> made by Duplicate and Paste go to the nearest free place, where they landed on the parts they were copied from.","<b>Panels</b> put away with View › Panels stay away until you press Show panels at the bench’s edge. The overview map moves out of the way of parts, and Map brings it back. Names with no room are left out in 3D and on a small 2D view.","The note about <b>saving your bench</b> no longer opens while you build. <b>Undo</b> stops at the file or example you opened; the bench before it is in File › Versions kept in this browser.","A part picked <b>as soon as a file opens</b> no longer leaves the bench half a panel to one side at the next visit.","The <b>wheel over a plot</b> in a panel scrolls the panel. Ctrl and the wheel, or a pinch, zoom the plot.","<b>Sweeps</b> in rays and Gaussian beams move in about 30 steps a second, where they moved in 24 places a cycle. A map in a sweep can be drawn against each step’s own brightest point.","On a bench slow to trace, a <b>playing sweep</b> shows each step with that step’s own light scattered by its particles, where it could show another step’s.","On the <b>Scan</b> tab, ∿ picks the setting to scan, and From and To are typed there. Scan closes a servo’s loop unless you turn that off.","A screen’s <b>irradiance map</b> gives each pixel’s mean where the light has finer detail, so fringes too fine for it no longer show as false, wider ones.","<b>Fibres and horns</b> in the diffracted field: the light coupled in is right when a little stray light is present. Some couplings read 12 to 25% more than before.","Beams cut by the same edge now <b>interfere</b>, and an opaque part behind a lens stops the light that passed it. In the levitated trap example the two ports read 821 mW and almost nothing, where both read 410.5 mW.","A <b>laser followed for hundreds of round trips</b> no longer freezes the page for a minute or more: what its screens and photodiodes read is worked out in the background, many times faster.","The <b>Cavity</b> card gives the finesse and linewidth of the mode itself, with the coatings’ own below. The Fox-Li example’s finesse is 16.65, where it read 62,830.","The <b>spectroscopy</b> and DAVLL examples show their dispersive signal on a scope, and the lock-in example no longer opens overloaded. A source says when its rays and its waist are not of one beam, and the Trap tab when a sphere is too large for its pull to be exact.","<b>Dragging on a large bench</b> is smoother: the part stays under the pointer, its light stays drawn in full and catches up, and this holds while sweeps play. The diffracted field stays drawn too, its figures dimmed until they are current. Letting go of a part on a large bench no longer holds the page."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],534],
+  ["1.1","12 October 2026",["<b>Save to cloud</b> asks where in a window of your folders: open one, make a new one, or take a team’s. <b>Make a copy</b> asks there too, and <b>File › Open from Files…</b> opens a bench from the same folders.","The <b>JEKsuite</b> mark at the left of the bar opens a menu of its home page, your files, the apps and your account. <b>Files</b> there works like the folders on your computer: click to select, double-click to open, and cut, copy and paste.","Beside the bench’s name the bar says whether it is <b>saved</b>: to the cloud and when, not yet, or in this browser only. A cloud bench is saved about 5 seconds after your last change, where it took up to 30.","Changes made <b>offline</b> to a cloud bench are kept apart from what other tabs keep, and go up when JEKray next opens with a connection. <b>My benches</b> is now called <b>Files</b>.","A <b>steering mirror</b> on a slow drive keeps time with sweeps and the scope’s Roll view, and a sweep’s diffracted field can be rendered ahead with the mirror moving. With the field shown the mirror used to stop most of its fields from ever being drawn; now each is worked out once and shown again every cycle.","In <b>3D</b> the view turns about its middle and goes with the hand: drag down and the bench comes down, seen from higher up (it went the other way). Going back to 2D leaves the view as it was. A mirror’s back and edge are grey, so it no longer looks like a lens.","<b>Copies</b> made by Duplicate and Paste go to the nearest free place, where they landed on the parts they were copied from.","<b>Panels</b> put away with View › Panels stay away until you press Show panels at the bench’s edge. The overview map moves out of the way of parts, and Map brings it back. Names with no room are left out in 3D and on a small 2D view.","The note about <b>saving your bench</b> no longer opens while you build. <b>Undo</b> stops at the file or example you opened; the bench before it is in File › Versions kept in this browser.","A part picked <b>as soon as a file opens</b> no longer leaves the bench half a panel to one side at the next visit.","The <b>wheel over a plot</b> in a panel scrolls the panel. Ctrl and the wheel, or a pinch, zoom the plot.","<b>Sweeps</b> in rays and Gaussian beams move in about 30 steps a second, where they moved in 24 places a cycle. A map in a sweep can be drawn against each step’s own brightest point.","On a bench slow to trace, a <b>playing sweep</b> shows each step with that step’s own light scattered by its particles, where it could show another step’s.","On the <b>Scan</b> tab, ∿ picks the setting to scan, and From and To are typed there. Scan closes a servo’s loop unless you turn that off.","A screen’s <b>irradiance map</b> gives each pixel’s mean where the light has finer detail, so fringes too fine for it no longer show as false, wider ones.","<b>Fibres and horns</b> in the diffracted field: the light coupled in is right when a little stray light is present. Some couplings read 12 to 25% more than before.","Beams cut by the same edge now <b>interfere</b>, and an opaque part behind a lens stops the light that passed it. In the levitated trap example the two ports read 821 mW and almost nothing, where both read 410.5 mW.","A <b>laser followed for hundreds of round trips</b> no longer freezes the page for a minute or more: what its screens and photodiodes read is worked out in the background, many times faster.","The <b>Cavity</b> card gives the finesse and linewidth of the mode itself, with the coatings’ own below. The Fox-Li example’s finesse is 16.65, where it read 62,830.","The <b>spectroscopy</b> and DAVLL examples show their dispersive signal on a scope, and the lock-in example no longer opens overloaded. A source says when its rays and its waist are not of one beam, and the Trap tab when a sphere is too large for its pull to be exact."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],535],
   ["1.0","28 September 2026",["The free edition. An <b>examples gallery</b> with a picture of each bench, and a search.","<b>Guided tours</b>: focus a laser beam, and build a Michelson interferometer, step by step on a tab of their own.","<b>Earlier versions</b> (Open ▾): this browser keeps copies of your project as you work, and before you open something else.","<b>Embed</b> a live bench in a web page or course notes, from the Share link dialog.","A shared link opens with a bar to keep the bench, or go straight back to your own work.","A <b>Cite</b> button, and a licence page.","Short pulses, nonlinear optics, vapour cells and optical traps are no longer beta: each is now checked on the validation page. Polarisation spectroscopy, optical lattices and the gas damping of levitated particles stay in beta until they are checked too.","An <b>Experimental features</b> switch (under the toolbar): new features arrive there, off until you turn them on, before they reach beta.","<b>Photonic circuits</b> (experimental): grating couplers, directional couplers, MMIs, rings, phase shifters and on-chip photodiodes, joined by waveguides on a green palette, with a spectrum view; TE near 1550 nm, checked on the validation page against closed forms and SAX.","A <b>validation page</b> that runs JEKray against published results and independent codes in your browser. Vapour cells now use Alcock et al.’s vapour pressures, which put about 2.5% fewer atoms in a rubidium cell at 50 °C than before."],null,10],
   ["Before 1.0","23–27 September 2026",["Beams split where they cross an element’s edge: the part that misses carries on.","Aberration analysis across the field: Seidel and Zernike terms, spot diagrams, field curvature and distortion, with the chief ray aimed through the stop.","Nonlinear optics (beta): frequency doubling in PPLN and PPKTP, self-phase modulation and solitons in fibre.","Atoms and traps (beta): rubidium, caesium and potassium vapour cells, saturated absorption, Zeeman shifts (DAVLL, Faraday filters, polarisation spectroscopy), dipole traps, lattices, tweezers and levitated particles.","Short pulses (beta): spectral phase through glass, prisms, gratings, chirped mirrors and fibre; compressors and stretchers.","Lasers that settle at their output power; fibre subsystems with PM and multimode fibre and amplifiers.","Higher-order modes (Hermite–Gauss, Laguerre–Gauss, vortices) and SLM masks.","An optimiser over several parameters and goals, and tolerancing.","Tabs of benches joined by link planes; share links; an AI assistant guide; background tracing for big benches."],null,9]
 ];
@@ -93353,9 +93437,9 @@ function laneWorker(L) {
   return L.w;
 }
 function fieldWorker() { return laneWorker(FW); }
-/* the bench as the worker needs it: what is saved, less the view and the time (the tab on show with it: the field is that
-   tab's, popSources) */
-function fwProject() { const d = serialize(); delete d.mods; d.saved = ''; d.view = null; d.benches = d.benches.map(b => ({ id: b.id, name: b.name })); if (lastTrace && lastTrace.cavLoad) d.cavLoad = lastTrace.cavLoad; return JSON.stringify(d); }
+/* the bench as the worker needs it: what is saved, less the view and when it was saved (the tab on show with it: the field
+   is that tab's, popSources), and the clock's time where a slow drive moves a part, which stands where the page has it */
+function fwProject() { const d = serialize(); delete d.mods; d.saved = ''; d.view = null; d.benches = d.benches.map(b => ({ id: b.id, name: b.name })); if (lastTrace && lastTrace.cavLoad) d.cavLoad = lastTrace.cavLoad; if (CLOCK.live && ELEC.steerMoving()) d.clock = clockShown(); return JSON.stringify(d); }
 /* Asks the worker for a job; resolves with its answer, or null if it was replaced or
    abandoned, and rejects if the worker failed (the caller then does it on the page). proj: the bench as it stood for the
    trace on show, where that is behind the bench (TW.proj) */
@@ -93789,6 +93873,12 @@ function scriptWorkerMain() {
     post(Object.assign({ t: 'done', R: { result: res, logs: R.logs, error: R.error, traceback: R.traceback, ms: R.ms }, saves: kept }, out));
   };
 }
+/* the bench the page sent, its slow drives at the page's time (page/workers.js fwProject), or at their mean where it sent none */
+function loadBench(proj) {
+  const d = JSON.parse(proj);
+  loadProject(d);
+  CLOCK.live = isFinite(d.clock); CLOCK.at = CLOCK.live ? d.clock : null;
+}
 /* the 3D view's field volume for a step, cut to its board, keyed as the view asks for it (by the board as the light
    meets it: volLightBox) */
 function volOut(R, key, vol, transfer) {
@@ -93856,7 +93946,7 @@ function workerMain() {
       // the particles' answers the page has, for a full trace to be taken as the page's own (page/workers.js)
       const keepScat = () => { if ((kind === 'fullany' || kind === 'trace') && args && args.scat) for (const [sid, k, S] of args.scat) scatKeep(sid, k, S, true); };
       // (a sweep's step to be traced alone: traced once, at the step, not here first as the bench was sent)
-      if (proj) { loadProject(JSON.parse(proj)); keepScat(); if (kind !== 'steptrace' && kind !== 'stepref') traceScene(); bench = { key: null, R: null }; sent = { bench: null, vol: '', screens: new Map() }; }
+      if (proj) { loadBench(proj); keepScat(); if (kind !== 'steptrace' && kind !== 'stepref') traceScene(); bench = { key: null, R: null }; sent = { bench: null, vol: '', screens: new Map() }; }
       else if (e.data.mods) { traceScene(); bench = { key: null, R: null }; }   // traced again with them
       if ((proj || e.data.mods) && wLoad && kind !== 'steptrace' && kind !== 'stepref') lastTrace.cavLoad = wLoad;
       const before = kind === 'cavity' ? null : new Map(cavSolved);
@@ -93909,7 +93999,7 @@ function workerMain() {
         out = { none: [...cavNone].filter(([, v]) => v.trace === lastTrace).map(([k, v]) => [k, v.why]) };
       } else if (kind === 'step') {
         // a sweep's step for the render pool: the swept values set as the page sets them, then its fields
-        for (const [id, path, v] of args.sets) { const el = getEl(id); if (el) setParam(el, path, v); }
+        setStep(args.sets);
         traceScene();
         // (asked for on a bench slow to trace: the step's trace too, as it stands before the fields are run on it)
         const tr = args.trace ? stepTrace(args.figs) : null;
@@ -93960,7 +94050,7 @@ function workerMain() {
       } else if (kind === 'steptrace') {
         // a sweep's step traced, and nothing else (ui/sweeps.js tracesAhead); held: its particles' light held, as the
         // page has it while their scattering is still being solved
-        for (const [id, path, v] of args.sets) { const el = getEl(id); if (el) setParam(el, path, v); }
+        setStep(args.sets);
         const was = hooks.scatHeld;
         hooks.scatHeld = () => !!args.held;
         try { traceScene(); out = stepTrace(args.figs); } finally { hooks.scatHeld = was; }
@@ -93968,7 +94058,7 @@ function workerMain() {
       } else if (kind === 'stepref') {
         // what a sweep's frames are kept for: its field's key at its first step, of every source whose light could reach
         // the tab, and the 3D view's board as the light meets it (ui/sweeps.js sweepRef)
-        for (const [id, path, v] of args.sets) { const el = getEl(id); if (el) setParam(el, path, v); }
+        setStep(args.sets);
         traceScene();
         out = { light: popKeyOf(lastTrace.beams, popSourcesJoined()), box: args.box ? args.box.tab + '|' + volLightBox(args.box.bb, lastTrace.beams, popSources()).map(Math.round).join() : '', faces: litFaces(args.ids || []) };
       } else if (kind === 'antenna') {
@@ -94048,8 +94138,8 @@ function workerMain() {
     try {
       if (m.mods) modAbsorb(m.mods);
       if (args && 'cavx' in args) setCavExperimental(args.cavx);
-      if (proj && (proj !== lastProj || dirty || m.mods)) { wLoad = JSON.parse(proj).cavLoad || null; loadProject(JSON.parse(proj)); traceScene(); bench = { key: null, R: null }; lastProj = proj; dirty = false; if (wLoad) lastTrace.cavLoad = wLoad; }
-      if (args.sets && args.sets.length) { for (const [eid, path, v] of args.sets) { const el = getEl(eid); if (el) setParam(el, path, v); } traceScene(); dirty = true; }
+      if (proj && (proj !== lastProj || dirty || m.mods)) { wLoad = JSON.parse(proj).cavLoad || null; loadBench(proj); traceScene(); bench = { key: null, R: null }; lastProj = proj; dirty = false; if (wLoad) lastTrace.cavLoad = wLoad; }
+      if (args.sets && args.sets.length) { setStep(args.sets); traceScene(); dirty = true; }
       const el = getEl(args.id), J = el && scatterPrep(el);
       if (!J) { self.postMessage({ id, ok: true, out: { key: null, S: null } }); return; }
       // (a trap this worker has solved before, a step come back to: sent again as it is)
@@ -95059,7 +95149,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
       const list = [...playing.values()].map(p => [getEl(p.id), p.path]), saved = list.map(([e, p]) => getPath(e, p)), n = fieldRendered.n;
       let found = 0;
       for (let i = 0; i < n; i++) {
-        list.forEach(([e, p]) => setParam(e, p, stepValue(e.sweeps[p], i, n, P)));
+        putStep(list, i, n, P);
         traceScene();
         if (fieldFrames.bench.has(popKeyOf(lastTrace.beams, popSources()))) found++;
       }

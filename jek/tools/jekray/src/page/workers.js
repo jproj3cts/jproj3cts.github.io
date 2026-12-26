@@ -1,5 +1,7 @@
 import { APP_SRC, DEV_WORKER, TEST_MODE } from '../../../shared/core/runtime.js';
 import { project } from '../state/project.js';
+import { CLOCK, clockShown } from '../state/clock.js';
+import { ELEC } from '../engines/elec.js';
 import { VSRC, applyHolders, getEl, serialize } from '../state/elements.js';
 import {
   TW_FREE, adoptTraceFrom, afterTrace, benchPose, lastTrace, lastTraceKey, setLastTrace, setLastTraceKey,
@@ -97,9 +99,9 @@ function laneWorker(L) {
   return L.w;
 }
 export function fieldWorker() { return laneWorker(FW); }
-/* the bench as the worker needs it: what is saved, less the view and the time (the tab on show with it: the field is that
-   tab's, popSources) */
-export function fwProject() { const d = serialize(); delete d.mods; d.saved = ''; d.view = null; d.benches = d.benches.map(b => ({ id: b.id, name: b.name })); if (lastTrace && lastTrace.cavLoad) d.cavLoad = lastTrace.cavLoad; return JSON.stringify(d); }
+/* the bench as the worker needs it: what is saved, less the view and when it was saved (the tab on show with it: the field
+   is that tab's, popSources), and the clock's time where a slow drive moves a part, which stands where the page has it */
+export function fwProject() { const d = serialize(); delete d.mods; d.saved = ''; d.view = null; d.benches = d.benches.map(b => ({ id: b.id, name: b.name })); if (lastTrace && lastTrace.cavLoad) d.cavLoad = lastTrace.cavLoad; if (CLOCK.live && ELEC.steerMoving()) d.clock = clockShown(); return JSON.stringify(d); }
 /* Asks the worker for a job; resolves with its answer, or null if it was replaced or
    abandoned, and rejects if the worker failed (the caller then does it on the page). proj: the bench as it stood for the
    trace on show, where that is behind the bench (TW.proj) */

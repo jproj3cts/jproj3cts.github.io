@@ -1,4 +1,5 @@
 import { project, history, future, setHistory, setFuture } from '../state/project.js';
+import { CLOCK, clockT, setClockT } from '../state/clock.js';
 import { getEl } from '../state/elements.js';
 import { getPath, setParam } from '../state/params.js';
 import { benchName } from '../state/tabs.js';
@@ -11,8 +12,8 @@ import { DPR, H, W, ctx, render, requestRender, setCtx, setDPR, benchBg } from '
 import { V3D } from '../ui/view3d.js';
 import { benchBox, mainPanel, syncPanel } from '../ui/panel.js';
 import {
-  allSweeps, clockT, playStepsOf, fieldRendered, isPlaying, pause, play, playAll, playing, renderedPeriod,
-  sampleShown, setClockT, stepValue, sweepHolding, sweepJob
+  allSweeps, playStepsOf, fieldRendered, isPlaying, pause, play, playAll, playing, renderedPeriod,
+  sampleShown, stepValue, sweepHolding, sweepJob
 } from '../ui/sweeps.js';
 import { downloadFile, markUnsaved, safeFileName, toast, unsaved, updateUndoButtons } from '../ui/actions.js';
 import { settingName } from '../ui/sweeps-window.js';
@@ -380,7 +381,7 @@ async function recordSweep(q, list, F, c, sink) {
         if (P) setParam(el, path, stepValue(sw, ((i % n) + n) % n, n, P));
         else { const m = playStepsOf(sw), own = Math.round(t * m * sw.freq); setParam(el, path, stepValue(sw, ((own % m) + m) % m, m, 1 / sw.freq)); }
       }
-      setClockT(t);
+      setClockT(t); CLOCK.at = P ? (((i % n) + n) % n) * P / n : null;      // (the slow drives with it)
       traceScene(); syncPanel();
       if (!(await stepReady(30000)) && REC.stop) { stopped = true; break; }
       drawView(q, c, F);
@@ -393,7 +394,7 @@ async function recordSweep(q, list, F, c, sink) {
     // as it was: what was not playing stops, every swept setting and the clock back, no Undo step added
     for (const [el, path] of allSweeps()) if (!before.has(el.id + '|' + path) && isPlaying(el, path)) pause(el, path);
     list.forEach(([el, path], k) => { if (getEl(el.id)) setParam(el, path, saved[k]); });
-    setClockT(t0);
+    setClockT(t0); CLOCK.at = null;
     if (history.length > hist) { setHistory(history.slice(0, hist)); setFuture(fut); markUnsaved(uns); updateUndoButtons(); }
     traceScene(); syncPanel(); requestRender();
   }

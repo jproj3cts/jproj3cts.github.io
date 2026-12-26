@@ -189,3 +189,9 @@ No control without a name, no page wider than its window, and the body text pass
   ⓘ (17 × 12), a folder's name in the table (22). Of these the ticks and ⓘ are as small on a phone.
 - **SU-102** On a phone the table shows no date, size or folder, so the two of one name cannot be told apart (with SU-91); "Changed … by …" is cut with no tip.
 - **SU-103** On a phone the bar takes three rows before the first folder, and the apps' strip cuts JEKcad and all after it off the side (with SU-92).
+
+Old API (before migration 0025), 26 Dec 2026: F1D F2S F2E F3E F5S again, and G6E with an account that is full. No work was lost there either; every
+version could be got back. SU-55 to 58, 27, 28, 29 and 13 were met again.
+- **SU-104** Storage full: binning a file frees nothing, as the bin counts for its 30 days, and there is no way to empty it or delete for good, nor is
+  either said. Someone who is full cannot make room. (G6E) An emptying needs a new API route: the owner's to decide.
+- **SU-105** "Keep mine as a copy" puts the copy at the top level, not beside the original, and does not say where. (F1D)

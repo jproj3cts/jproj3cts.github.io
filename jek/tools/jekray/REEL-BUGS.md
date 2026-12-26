@@ -1100,3 +1100,16 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
 - Reproduce: build the bench above, fibre at best focus; step `J.set('M1', { tip: d })`, `J.trace()`, read
   `J.metric('SM fibre','couple')` and `J.arrivals('SM fibre')`.
 - Reel's handling: to be decided by the user (walk the in-plane knobs only, where the numbers are clean, or wait).
+
+## RB-77: The "Three-layer broadband AR" preset has an eighth-wave middle layer where the design is a half-wave
+- Status: reported (26 Dec 2026).
+- Area: Coating designer presets (`jek/tools/shared/core/film.js`, `filmPreset`, kind `bb3`: `qwot(2.10, design) / 2`).
+- Found: 26 Dec 2026, the coating-designer tutorial reel (origin/main 8ca2c255).
+- What happens: the preset gives MgF2 1.000 / Ta2O5 0.500 / Al2O3 1.000 QWOT (32.74 nm of Ta2O5 at 550 nm). On N-BK7 over
+  420–680 nm, square on, it averages 1.70% (max 4.02%), worse than the single MgF2 layer's 1.42%.
+- Expected: the usual quarter–half–quarter broadband design, the middle layer 2.000 QWOT (130.95 nm): with that thickness
+  typed in, the same designer reads 0.186% mean, 1.91% max. Probably `* 2`, not `/ 2`.
+- Also: from the preset, Optimise thicknesses stops at 0.405%; from the half-wave start it reaches 0.111%.
+- Reproduce: Coating designer, λ₀ 550, band 420–680, substrate N-BK7, Preset… › Three-layer broadband AR; then type 130.95
+  for layer 2.
+- Reel's handling: the preset is not used; the reel adds its own layers.

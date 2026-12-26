@@ -9,7 +9,7 @@ import { beamOn, benchNms, getEl, lightMode } from '../state/elements.js';
 import { frame, toLocal, toLocalDir, toWorld } from '../core/mask.js';
 import { beamTurn, sameLine } from './beam-cut.js';
 import { addField, addWhole, cellsIn, cellsLit, cutBoth, roundCut, roundShare } from './face-sum.js';
-import { beamAmp, beamCut, cutBy, lastTrace, polFrame, raysLaunched, rollFrame, sourceLines, throughShare, tipFrame, traceIsBench, traceStoreOn, traceBeingMade, zOf } from './trace.js';
+import { beamAmp, beamCut, cutBy, lastTrace, polFrame, raysLaunched, rollFrame, sourceLines, throughShare, tipFrame, traceIsBench, traceStoreOn, traceBeingMade, zOf, sourceMw } from './trace.js';
 import { beamFrame } from './phase-screen.js';
 import { QEig, QRot, beamQ, beamQM, cavEventABCD, ccInv, mfree, qThrough } from './cavity.js';
 import { gaussCavities } from './gauss-cavity.js';
@@ -1447,7 +1447,7 @@ export function detectorReading(el) {
     for (const t of hits) {
       const src = getEl(t.id.split(':')[0]);
       if (!src || beamOn(src) || asField.has(src.id)) continue;
-      const mw = t.w * splitRoot(src).power / (raysLaunched(src) * sourceLines(src).length), R = responsivity(el, t.nm);
+      const mw = t.w * sourceMw(splitRoot(src)) / (raysLaunched(src) * sourceLines(src).length), R = responsivity(el, t.nm);
       P += mw; I += mw * R;
       if (qpd) { const q4 = [0, 0, 0, 0]; qpdAdd(q4, t.y, t.z || 0, mw, g); for (let n = 0; n < 4; n++) { Q4[n] += q4[n]; QI[n] += q4[n] * R; } }
     }

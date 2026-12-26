@@ -40,7 +40,7 @@ test('a step\u2019s time puts the mirror where the clock would, whatever the clo
 
 test('a step\u2019s key is its swept values alone, and the slow drives say their rates, a quick one none', () => {
   assert.equal(stepKeyOf([['S', 'power', 2], [CLOCK_ID, '', 0.25]]), stepKeyOf([['S', 'power', 2]]));
-  bench(1, 'square'); assert.deepEqual(ELEC.steerRates(), [1, 3, 5]);
-  bench(1); assert.deepEqual(ELEC.steerRates(), [1]);
-  bench(1000); assert.deepEqual(ELEC.steerRates(), []);
+  bench(1, 'square'); assert.deepEqual(ELEC.driveRates(), [1], 'a square repeats at its lowest');
+  bench(1); assert.deepEqual(ELEC.driveRates(), [1]);
+  bench(1000); assert.deepEqual(ELEC.driveRates(), []);
 });

@@ -435,7 +435,7 @@ export function surfsBack(T) {
   const M = T && T.made;
   if (!M) return T;
   delete T.made; outlines.clear();
-  const rest = ELEC.steerOn();
+  const rest = ELEC.driveOn();
   try {
     const by = benchSurfs().surfsBy, S = [], bench = [];
     M.list.forEach(([a, b, args], i) => {
@@ -712,6 +712,9 @@ export function sourceLines(src) {
 /* The mW its laser puts into each of a source's lines: its power shared equally among them, as
    its rays share it (a fibre tip's or a harmonic's light is one line, with what it came with).
    Each beam launched carries it as lmw, so every power read from a beam is that line's own */
+/* a source's power in the trace on show, mW: its setting, times what its drive makes of it (a driven laser's setting is
+   where it rests). Whatever reads a source's power after the trace asks here */
+export const sourceMw = src => { const p = lastTrace && lastTrace.srcPw && !src.virtual ? lastTrace.srcPw[src.id] : undefined; return p === undefined ? src.power : p; };
 export function lineMw(src) {
   if (src.virtual) return src.vLp !== undefined ? src.vLp : src.vRoot.power;
   return splitRoot(src).power / sourceLines(src).length;
@@ -747,7 +750,7 @@ export const traceKeyNow = () => loadGen + '|' + MODS.rev + '|' + scatRevNow() +
 const traceKeyBase = () => loadGen + '|' + MODS.rev + '|' + heldMark() + traceKeyRest();
 // (a cavity's laser locked or as built among it: what is read from a trace, a detector's reading, a tip's light, is kept with it)
 const traceKeyRest = () => (coversOff ? '' : bxLightKey(project)) + '|' + JSON.stringify(project.cavityLock || {}) + '|' + project.maxBounces + '|' + project.minPower + '|' + project.ghosts + '|' + lightMode() + '|' + accuracyKey() + '|' + project.benches.map(b => b.id).join(',') + '|' +
-  JSON.stringify(project.elements.filter(e => e.type !== 'elec' && e.type !== 'draw'), keyCut) + '|' + JSON.stringify((project.fibres || []).filter(F => !F.wire), keyCut) + ELEC.steerKey();   // (and where the steering mirrors' drives put them)
+  JSON.stringify(project.elements.filter(e => e.type !== 'elec' && e.type !== 'draw'), keyCut) + '|' + JSON.stringify((project.fibres || []).filter(F => !F.wire), keyCut) + ELEC.driveKey();   // (and where their drives put the driven parts)
 // what changes nothing in the light: a part's name and where it is written, its import notes, drawings; where a
 // fibre component or a chip part sits (their networks are solved by what joins what: a fibre's length is its own
 // setting), and the way a fibre or waveguide is drawn across the bench
@@ -1705,8 +1708,8 @@ function benchSurfs() {
   }
   return { surfsBy, segsBy, bodiesBy, facetsBy, linkTo };
 }
-/* (the steering mirrors stand where their drives put them for the length of the trace, and at rest again after) */
-function traceSceneOnce() { const rest = ELEC.steerOn(); try { return traceSceneAsPosed(); } finally { rest(); } }
+/* (the driven parts stand where their drives put them for the length of the trace, and at rest again after) */
+function traceSceneOnce() { const rest = ELEC.driveOn(); try { return traceSceneAsPosed(); } finally { rest(); } }
 function traceSceneAsPosed() {
   ensureBenches(project);
   rfNotes.clear(); outlines.clear();
@@ -1746,6 +1749,7 @@ function traceSceneAsPosed() {
   const isLight = (chief, aside) => !aside && (!chief || !raysOnly);          // (aside: a pulse's sample, a ray fan's own reference ray)
   const countDrop = (b, chief, aside, weak) => { dropped++; if (isLight(chief, aside)) tallyOf(b)[weak ? 'weak' : 'dropped']++; };
   const raySc = {}, srcMw = {};      // srcMw: each source's launch, mW (its strongest line), the scale light is drawn by power against
+  const srcPw = {};           // each source's power as traced, mW: as its drive had it (sourceMw)
   const rayN = {};            // source id -> how many rays it was traced with (an unpolarised source's two halves are one ray)
   const emittedBy = {};       // source id -> its rays' launch power, a split source's by its share of its laser
   // stop's or opaque object's id -> the light it stopped, in mW (a ray's own power, or the share of a Gaussian beam's its opening leaves out),
@@ -1762,7 +1766,7 @@ function traceSceneAsPosed() {
   const solidLines = new Map();                  // the planes opaque objects cut each line of light at (solidAhead)
   setCellPlanMemo(new Map());
 
-  for (const src of project.elements) if (src.type === 'source') syncSplit(src);
+  for (const src of project.elements) if (src.type === 'source') { syncSplit(src); srcPw[src.id] = src.power; }
   const runSources = list => {
   for (const src of list) {
     if (src.type !== 'source') continue;
@@ -3141,7 +3145,7 @@ function traceSceneAsPosed() {
   };
   runSources(project.elements);
   // The fibre network, from what reached its tips, and the light it sends back out of them
-  lastTrace = { light: lightMode(), raySc, srcMw, rays, screens, beams, blocked, touched, limited, truncated, dropped, emitted, emittedBy, blockedMw, blockedSrc, caught, rayN, absorbed, tally, systems: {}, pulses };
+  lastTrace = { light: lightMode(), raySc, srcMw, srcPw, rays, screens, beams, blocked, touched, limited, truncated, dropped, emitted, emittedBy, blockedMw, blockedSrc, caught, rayN, absorbed, tally, systems: {}, pulses };
   let net = fibreNetCached();
   // on a second pass, what the tips sent out last pass, which already includes the light
   // that came back into them
@@ -3161,7 +3165,7 @@ function traceSceneAsPosed() {
     const at = [...probeAt].find(([k, p]) => p.bent && k.startsWith(e.id) && Math.sign(+k.slice(e.id.length)) === hgt);
     if (at) { tallyOf(b).axisStop = at[1].el; break; }
   }
-  lastTrace = { light: lightMode(), raySc, srcMw, rays, screens, beams, blocked, touched, limited, truncated, dropped, emitted, emittedBy, blockedMw, blockedSrc, caught, rayN, absorbed,
+  lastTrace = { light: lightMode(), raySc, srcMw, srcPw, rays, screens, beams, blocked, touched, limited, truncated, dropped, emitted, emittedBy, blockedMw, blockedSrc, caught, rayN, absorbed,
     tally, systems: Object.fromEntries([...probeSrcs].map(([b, e]) => [b, firstOrder(probes.filter(p => p.src === e.id), e)])), net, pulses };
   // Light the tips sent out may come back into a fibre (off a mirror into the same tip, or
   // across to another): the network again with it, so it reaches the photodiodes. If that
@@ -3209,14 +3213,14 @@ function traceSceneAsPosed() {
     const shg = nlcSources(nlcDone);
     for (const v of shg) VSRC.set(v.id, v);
     runSources(shg);
-    lastTrace = { light: lightMode(), raySc, srcMw, rays, screens, beams, blocked, touched, limited, truncated, dropped, emitted, emittedBy, blockedMw, blockedSrc, caught, rayN, absorbed, tally, systems: lastTrace.systems, net: lastTrace.net, pulses, cells: cellHits, nlc: nlcDone };
+    lastTrace = { light: lightMode(), raySc, srcMw, srcPw, rays, screens, beams, blocked, touched, limited, truncated, dropped, emitted, emittedBy, blockedMw, blockedSrc, caught, rayN, absorbed, tally, systems: lastTrace.systems, net: lastTrace.net, pulses, cells: cellHits, nlc: nlcDone };
   }
   if (hasGain) {
     const las = laserSources();
     if (las.length) {
       for (const v of las) VSRC.set(v.id, v);
       runSources(las);
-      lastTrace = { light: lightMode(), raySc, srcMw, rays, screens, beams, blocked, touched, limited, truncated, dropped, emitted, emittedBy, blockedMw, blockedSrc, caught, rayN, absorbed, tally, systems: lastTrace.systems, net, pulses, cells: cellHits, nlc: lastTrace.nlc };
+      lastTrace = { light: lightMode(), raySc, srcMw, srcPw, rays, screens, beams, blocked, touched, limited, truncated, dropped, emitted, emittedBy, blockedMw, blockedSrc, caught, rayN, absorbed, tally, systems: lastTrace.systems, net, pulses, cells: cellHits, nlc: lastTrace.nlc };
       setCavCache(null);
     }
   }

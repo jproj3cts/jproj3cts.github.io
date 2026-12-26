@@ -7,7 +7,7 @@ import { cohGamma, lagOf, splitRoot } from '../core/coherence.js';
 import { project } from '../state/project.js';
 import { beamOn, getEl, lightMode } from '../state/elements.js';
 import { frame, toLocal } from '../core/mask.js';
-import { lastTrace, sourceLines, traceScene } from './trace.js';
+import { lastTrace, sourceLines, traceScene, sourceMw } from './trace.js';
 import { arrival3, cellShare, deviceCache, faceCells, faceSets, qpdAdd, qpdOut } from './fibre-face.js';
 import { popStats, qdht } from './field.js';
 import { cavLoops, cavSolved, findCavities } from './cavity.js';
@@ -680,7 +680,7 @@ export function blockedPct(el) {
   let sent = 0;
   for (const id of ids) {
     const rays = ((lastTrace.emittedBy || {})[id] || 0) * ((lastTrace.raySc || {})[id] || 0), src = getEl(id);
-    sent += rays || (src ? Math.max(0, src.power || 0) : (lastTrace.srcMw || {})[id] || 0);
+    sent += rays || (src ? Math.max(0, sourceMw(src) || 0) : (lastTrace.srcMw || {})[id] || 0);
   }
   return sent > 0 ? 100 * ((lastTrace.blockedMw || {})[el.id] || 0) / sent : null;
 }

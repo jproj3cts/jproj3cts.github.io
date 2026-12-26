@@ -1,3 +1,5 @@
+import { ELEC } from '../engines/elec.js';
+import { drivesPlayAll, drivesPlaying } from '../ui/drives.js';
 import { PAGE_QUERY } from '../core/constants.js';
 import { project, selectOne, selectedId } from '../state/project.js';
 import { getEl } from '../state/elements.js';
@@ -238,8 +240,9 @@ export function embedMode() {
 }
 /* Play and Pause for all the bench's sweeps, out of sight while it has none: in the embed's bar and a shared bench's */
 function playButton(cls = '') {
-  const b = h('button', { class: cls, type: 'button', title: 'Play or pause the sweeps on this bench', onclick: () => { if (playing.size) pauseAll(); else playAll(); show(); } });
-  const show = () => { b.hidden = !allSweeps().length; b.textContent = playing.size ? '\u275a\u275a Pause' : '\u25b6 Play'; };
+  const going = () => playing.size > 0 || drivesPlaying();
+  const b = h('button', { class: cls, type: 'button', title: 'Play or pause what moves on this bench', onclick: () => { if (going()) pauseAll(); else { drivesPlayAll(); playAll(); } show(); } });
+  const show = () => { b.hidden = !allSweeps().length && !ELEC.driveGroups().length; b.textContent = going() ? '\u275a\u275a Pause' : '\u25b6 Play'; };
   show();
   const t = setInterval(() => { if (b.isConnected) show(); else clearInterval(t); }, 400);
   return b;

@@ -131,7 +131,7 @@ import './ui/overlaps.js';
 import './state/params.js';
 import './ui/sweeps.js';
 import './ui/sweep-audit.js';
-import './ui/steer.js';
+import './ui/drives.js';
 import './engines/fibre-face.js';
 import './engines/gauss-cavity.js';
 import './engines/fibre.js';

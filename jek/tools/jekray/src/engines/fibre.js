@@ -383,7 +383,9 @@ function tipInputs(el) {
 /* the network again only when something it depends on has changed */
 export let fibreNetMemo = { key: null, net: null };
 export function setFibreNetMemo(v) { return (fibreNetMemo = v); }
-export function fibreNetCached() {
+/* (asked for after the trace too: its driven parts are then set as the trace had them) */
+export function fibreNetCached() { const rest = ELEC.driveOn(); try { return fibreNetNow(); } finally { rest(); } }
+function fibreNetNow() {
   const fels = project.elements.filter(e => e.type === 'fcomp' || e.type === 'fibre' || e.type === 'pic');   // PIC hook
   if (!fels.length) { fibreNetMemo = { key: null, net: null }; return null; }
   const conn = new Set((project.fibres || []).filter(F => !F.wire).flatMap(F => [F.a[0], F.b[0]]));

@@ -8,6 +8,8 @@ import { curBench, ensureBenches, onTab } from '../state/tabs.js';
 import { lastTrace, setZ, traceScene, zOf } from '../engines/trace.js';
 import { H, W, openedFit, requestRender, resize, selection, stage, sx, sy } from './render.js';
 import { drag, snapVal } from './pointer.js';
+import { drivesRest } from '../state/clock.js';
+import { drivesPlayAll } from './drives.js';
 import { allSweeps, benchToSave, isPlaying, pauseAll, playAll, stopAll, sweepEdited, sweepLimit, syncPhases } from './sweeps.js';
 import { V3D } from './view3d.js';
 import {
@@ -390,7 +392,7 @@ export function newProject() {
   // (the step kept before the sweeps stop: a setting a sweep is moving is kept as it was before it, as opening a bench has it)
   checkpoint(true);
   panelsAsked();
-  stopAll();
+  stopAll(); drivesRest();
   studiesNew();
   project.elements = []; project.fibres = []; project.suppressed = []; project.parked = []; project.boxes = [];
   newBenchSettings(project);
@@ -512,7 +514,7 @@ export function wireTours() {
 
   document.getElementById('fileMenu').addEventListener('click', e => { const b = e.target.closest('[data-export]'); if (b) exportLayout(b.dataset.export, !!b.dataset.view); });
 
-  document.getElementById('btnPlayAll').addEventListener('click', playAll);
+  document.getElementById('btnPlayAll').addEventListener('click', () => { drivesPlayAll(); playAll(); });
 
   document.getElementById('btnPauseAll').addEventListener('click', pauseAll);
 

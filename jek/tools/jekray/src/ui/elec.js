@@ -11,11 +11,12 @@ import { pkey, portName, portWorld, portsOf, portsOfOptic } from '../engines/fib
 import {
   CHOP_HUB, CUSTOM_DC_MAX, CUSTOM_DC_TYPES, DARK, ELEC_KINDS, elecFit, ELEC_YELLOW, INK, NODE_PORT, NODE_R, PITCH,
   boxH, circ, customDcFunction, customDcValue, elecExtra, elecNoiseRms, elecPsdAt, isDet, isLaser, SCOPE_MEAS, line,
-  partner, portList, scopeExt, scopeSignals, signalOf, solve, specSignal, elecPortNames, ELEC, STEER_SLOW_HZ
+  partner, portList, scopeExt, scopeSignals, signalOf, solve, specSignal, elecPortNames, ELEC, SLOW_HZ
 } from '../engines/elec.js';
 import { loopOf, loopSystem } from '../engines/loop.js';
 import { INST } from './instruments.js';
 import { playing } from './sweeps.js';
+import { driveSection } from './drives.js';
 import { helpLine, bindSync, panel, param, propTable, readRow, selectField, textField } from './panel.js';
 import { h } from '../../../shared/ui/dom.js';
 import { readoutBox, partnerSection } from './panels.js';
@@ -218,6 +219,7 @@ function elecPanelFor(el) {
   panel.append(h('p', null,
     'Drag from an output to an input to wire them; an output can feed several inputs, an input takes one wire.' +
     (el.kind === 'node' ? ' A node is one point on the wiring: wire an output into it, then draw as many wires out of it as you like (drag from its centre dot; drag its ring to move it). It hands on what reaches it unchanged. Its name shows only when it is selected.' : el.kind === 'thru' ? ' A feedthrough has one connector: wire an output into it on either tab, and draw as many wires out of it as you like on both.' : '')));
+  panel.append(...driveSection(el));
   instrumentSection(el);
   panel.append(readoutBox('elec'));
   if (el.kind === 'servo') servoPlots(el);
@@ -474,7 +476,7 @@ function elecChopperPanel(el) {
   panel.append(h('div', { class: 'rt-rows' }, param('Frequency (Hz)', el, 'f'), param('Open (% of cycle)', el, 'duty'),
     param('Phase (°)', el, 'phase'), param('Diameter (mm)', el, 'length')));
   panel.append(readoutBox('chopper'));
-  panel.append(h('p', { style: 'margin-top:0.6rem' }, 'A slotted wheel across the beam: open for the first part of each cycle, shut for the rest, with sharp edges. The bench shows it open; photodetectors behind it see the chopped light in their Signal views. Its phase is when in the cycle it opens, against the start of the generators\u2019 cycles (t = 0): 0\u00b0 opens at t = 0, 90\u00b0 a quarter of a cycle later. It matters only against something else on the same clock (another chopper, a generator\u2019s drive); a lock-in referenced to this chopper\u2019s own ref output sees no change, its reference shifting with it.' +
+  panel.append(h('p', { style: 'margin-top:0.6rem' }, 'A slotted wheel across the beam: open for the first part of each cycle, shut for the rest, with sharp edges. The bench shows it open, and one of 5 Hz or slower opening and shutting once played; photodetectors behind it see the chopped light in their Signal views. Its phase is when in the cycle it opens, against the start of the generators\u2019 cycles (t = 0): 0\u00b0 opens at t = 0, 90\u00b0 a quarter of a cycle later. It matters only against something else on the same clock (another chopper, a generator\u2019s drive); a lock-in referenced to this chopper\u2019s own ref output sees no change, its reference shifting with it.' +
     ' Its ref output is 0 to 5 V, rising as it opens: wire it to a lock-in\u2019s reference.'));
 }
 /* how quickly a drive is followed (ACT_RESP: a pole, a resonance and its Q; nothing set, at once), as rows */
@@ -485,7 +487,8 @@ const actRows = (el, keys) => keys.map(k => param(ACT_LABEL[k], el, k, { wide: t
 function elecOpticPanel(el) {
   const X = elecExtra(el);
   const steerable = el.type === 'mirror' && !el.film && !el.metal && !el.retro;
-  if (el.type === 'chopper' || (!X.length && !isLaser(el) && !steerable)) return;
+  if (el.type === 'chopper') { panel.append(...driveSection(el)); return; }
+  if (!X.length && !isLaser(el) && !steerable) return;
   if (!isLaser(el) && !steerable) panel.append(h('h3', null, 'Electronics'));   // a laser's, and a mirror's, has its tickbox first
   const rows = h('div', { class: 'rt-rows' });
   let what = '';
@@ -559,9 +562,11 @@ function elecOpticPanel(el) {
       return;
     }
     rows.append(param('Turn (°/V)', el, 'steerK', { wide: true }), ...actRows(el, ['steerF0', 'steerQ']));
-    const [pa, pt] = ELEC.steerPose(el), quick = ELEC.steerTones(el, false), slow = ELEC.steerTones(el, true), fmt = v => (v >= 0 ? '+' : '\u2212') + (+Math.abs(v).toPrecision(4)) + '\u00b0';
-    if (pa || pt || quick || slow) rows.append(h('p', { class: 'note wide', id: 'steerNow' }, (slow ? '' : 'Now ' + fmt(pa) + ' turned, ' + fmt(pt) + ' tipped from the angle and tip set above.')
-      + (slow ? ' Its drive is slow enough to watch: the bench shows it moving.' : '') + (quick ? ' A drive quicker than ' + STEER_SLOW_HZ + ' Hz is not drawn: the bench shows the mirror at its mean, and photodetectors follow the motion.' : '')));
+    if (ELEC.drivesOf(el).length) {
+      const now = h('p', { class: 'note wide', id: 'steerNow' }), fmt = v => (v >= 0 ? '+' : '\u2212') + (+Math.abs(v).toPrecision(4)) + '\u00b0';
+      bindSync(now, () => { const [pa, pt] = ELEC.steerPose(el); now.textContent = 'Now ' + fmt(pa) + ' turned, ' + fmt(pt) + ' tipped from the angle and tip set above.'; });
+      rows.append(now);
+    }
     what = 'Its turn input turns the mirror in the bench plane about its centre and its tip input tips it out of the plane, each by θ = k v; the reflected beam turns by twice that. The Angle and Tip above are where it rests, at 0 V.';
   } else {
     const key = isLaser(el) ? 'modk' : el.kind === 'aom' || el.type === 'aom' ? 'vsat' : 'vpi', d = { modk: 100, vsat: 1, vpi: 5 }[key];
@@ -572,7 +577,11 @@ function elecOpticPanel(el) {
       vpi: el.emode === 'amplitude' ? 'Its mod input adds to the bias: v = Vπ moves it 180°.' : 'Its ' + ((X.find(P => P.elec === 'in') || {}).name || 'mod') + ' input adds a phase of π v / Vπ to the light through it (seen where it interferes).' }[key];
   }
   panel.append(rows);
-  panel.append(h('p', { class: 'note', style: 'margin-top:0.4rem' }, what + ' Slow drives are worked out quasi-statically: the bench is traced again across the drive’s swing.'));
+  const D = ELEC.drivesOf(el), quick = D.some(d => d.S.tones.some(q => q.f > SLOW_HZ)) && !D.some(d => d.S.tones.some(q => q.f <= SLOW_HZ));
+  panel.append(...driveSection(el));
+  if (quick) panel.append(h('div', { class: 'rt-driveline' }, 'A drive quicker than ' + SLOW_HZ + ' Hz is not drawn moving: the bench shows its average, and photodetectors follow it.'));
+  panel.append(h('p', { class: 'note', style: 'margin-top:0.4rem' }, what + (isDet(el) ? '' : ' The settings here are where it rests; the bench shows it where its drive puts it.')
+    + ' Drives are worked out quasi-statically: the bench is traced again across the drive’s swing.'));
 }
 
 export const ELEC_UI = {

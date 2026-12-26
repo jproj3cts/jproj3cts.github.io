@@ -7,6 +7,8 @@
 export const NEWS_RECENT = 20;
 export const NEWS_ALL = [
   ['1.1', '12 October 2026', [
+    '<b>Driven parts</b> stand on the bench where their signal puts them: lasers, AOMs, EOMs, fibre stretchers, chip phase shifters and mirrors on a piezo, as steering mirrors did. A drive of 5 Hz or slower, a chopper’s too, moves its part once you press <b>Play</b> in its panel or on the Sweeps dock, on the same clock as the sweeps. An AOM with 0 V on its RF input now sends nothing into its order.',
+    'A <b>photodiode</b> behind a modulator no longer loses its signal where the light is weak enough to cross the bench’s power floor. The copies split from a modulated laser are modulated with it.',
     'A <b>steering mirror</b> on a slow drive keeps time with sweeps and the scope’s Roll view, and a sweep’s diffracted field can be rendered ahead with the mirror moving. With the field shown the mirror used to stop most of its fields from ever being drawn; now each is worked out once and shown again every cycle.',
     'In <b>3D</b> the view turns about its middle and goes with the hand: drag down and the bench comes down, seen from higher up (it went the other way). Going back to 2D leaves the view as it was. A mirror’s back and edge are grey, so it no longer looks like a lens.',
     '<b>Copies</b> made by Duplicate and Paste go to the nearest free place, where they landed on the parts they were copied from.',

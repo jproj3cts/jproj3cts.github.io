@@ -5,7 +5,7 @@ import { splitRoot } from '../core/coherence.js';
 import { deg } from '../core/maths.js';
 import { project } from '../state/project.js';
 import { allSources, beamOn, fieldDec, lightOf } from '../state/elements.js';
-import { lastTrace } from './trace.js';
+import { lastTrace, sourceMw } from './trace.js';
 import { interpL, popInside, popRadii, popStats, qdht } from './field.js';
 import { field2Between, field2I, field2Propagate, field2Slope, fieldComps, popStats2 } from './field2d.js';
 import { POP_ROWS, POP_SLICES, popGroupAhead, popGroupCut, popKeyOf, popRun, segW } from './beam-tree.js';
@@ -76,7 +76,7 @@ function volCutAt(L, G, px, py, J) {
    has unit power, or what a cavity builds it up to, and the segment's Jones vector carries its launch's share and every
    reflection, transmission and loss on its way, so a 5 % leak through a mirror is 5 % here too; a 2D field holds all of
    that itself (segW) */
-const volPw = sg => Math.max(0, (sg.b && sg.b.lmw !== undefined ? sg.b.lmw : splitRoot(sg.src).power) || 0) * 1e-3 * (sg.b && sg.b.J ? segW(sg) : (sg.root || 1));
+const volPw = sg => Math.max(0, (sg.b && sg.b.lmw !== undefined ? sg.b.lmw : sourceMw(splitRoot(sg.src))) || 0) * 1e-3 * (sg.b && sg.b.J ? segW(sg) : (sg.root || 1));
 /* Beams of one launch that run the same way through the same space interfere, and fringes
    across them are on a scale the 3D view can show: each such segment's mates, the others of its
    launch on the bench plane running within 6 degrees of it, side by side within a few beam

@@ -1646,13 +1646,20 @@ const TESTS = [
       const dc = !!tick() && tick().checked && labels().includes('Turn (°/V)') && !!unit && unit.textContent === '°/V' && wires() === 1 && Math.abs(J.steerPose('Galvo')[0] - 2) < 1e-9 && Math.abs(Math.abs(off) - 4) < 1e-6 && J.byName('Galvo').angle === 135 && /Now \+2° turned/.test(note());
       // slow: played
       J.load(bench(gen(0.5, 0))); J.select('Galvo');
+      // (at its mean until its drive is played; paused, it stays where it was)
+      await wait(200);
+      const still = !J.steerPlaying() && J.steerPose('Galvo')[0] === 0;
+      [...doc.querySelectorAll('#panel .rt-driveline .rt-play')][0].click();
       const seen = [];
       for (let i = 0; i < 8; i++) { await wait(120); seen.push(J.steerPose('Galvo')[0]); }
-      const slow = J.steerPlaying() && Math.max(...seen) - Math.min(...seen) > 0.3 && seen.every(v => Math.abs(v) <= 2 + 1e-9) && J.byName('Galvo').angle === 135 && /shows it moving/.test(note());
+      const slow = still && J.steerPlaying() && Math.max(...seen) - Math.min(...seen) > 0.3 && seen.every(v => Math.abs(v) <= 2 + 1e-9) && J.byName('Galvo').angle === 135;
+      J.drivePause('G'); const p0 = J.steerPose('Galvo')[0]; await wait(200);
+      const held = J.steerPose('Galvo')[0] === p0 && !J.steerPlaying(); J.driveBack('G');
+      const back = J.steerPose('Galvo')[0] === 0;
       // quick: at its mean
       J.load(bench(gen(1000, 0.5))); J.select('Galvo');
       await wait(200);
-      const quick = !J.steerPlaying() && Math.abs(J.steerPose('Galvo')[0] - 1) < 1e-9 && /not drawn/.test(note());
+      const quick = held && back && !J.steerPlaying() && Math.abs(J.steerPose('Galvo')[0] - 1) < 1e-9 && /not drawn moving/.test(doc.getElementById('panel').textContent);
       tick().click();
       const un = !!tick() && !tick().checked && !labels().includes('Turn (°/V)') && wires() === 0 && J.byName('Galvo').steer === undefined && J.steerPose('Galvo')[0] === 0;
       tick().click();
@@ -1663,7 +1670,7 @@ const TESTS = [
       J.load({ format: 'jekray', version: 1, elements: [parts[0], { type: 'mirror', id: 'M', name: 'Cube', x: 100, y: 0, angle: 180, retro: true }, { type: 'elec', kind: 'dc', id: 'G', name: 'V', x: 40, y: 60, v: 1 }] });
       J.select('Cube');
       none = none && !tick() && labels().includes('Opening (mm)') && !labels().includes('Radius (mm)');
-      if (!(dc && slow && quick && un && again && none)) console.log('steering mirror', JSON.stringify({ dc, slow, quick, un, again, none, off, seen, note: note(), pose: J.steerPose('Galvo') }));
+      if (!(dc && slow && quick && un && again && none)) console.log('steering mirror', JSON.stringify({ held, back, dc, slow, quick, un, again, none, off, seen, note: note(), pose: J.steerPose('Galvo') }));
       return dc && slow && quick && un && again && none ? 1 : 0;
     },
   },
@@ -9413,6 +9420,36 @@ const TESTS = [
     },
   },
   {
+    name: 'A part on a slow generator stands at its average until its drive is played, from its panel or the Sweeps dock, and moves the light with it',
+    why: 'a 1 Hz square of 2 V into an amplitude EOM (V_pi 5 V, biased half way): the bench passes half of the 2 mW until Play is pressed, then goes between 2 sin²(π/4 ± π/5) mW, 1.951 and 0.049; Pause holds it, and Back to its average passes half again. The dock lists the drive with no sweep on the bench, and the EOM as set is left alone',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const doc = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms));
+      J.load({ format: 'jekray', version: 1, name: 't', light: { rays: true, envelope: false, field: false, scale: 'lin' }, elements: [
+        { type: 'source', id: 'S', name: 'Laser', x: 0, y: 0, angle: 0, wavelength: 633, rays: 5, width: 1, power: 2 },
+        { type: 'eom', id: 'M', name: 'EOM', x: 80, y: 0, angle: 0, length: 20, emode: 'amplitude', bias: 90, beta: 0, loss: 0, vpi: 5 },
+        { type: 'detector', id: 'D', name: 'PD', x: 200, y: 0, angle: 180, length: 12 },
+        { type: 'elec', kind: 'sig', id: 'G', name: 'Generator', x: 0, y: 60, f: 1, amp: 2, offset: 0, wave: 'square' }], fibres: [{ a: ['G', 0], b: ['M', 0], wire: true }] });
+      J.select('EOM');
+      const mw = () => J.detector('PD').mw, play = () => doc.querySelector('#panel .rt-driveline .rt-play'), half = v => Math.abs(v - 1) < 1e-6;
+      await wait(150);
+      const rest = half(mw()) && play().textContent === 'Play' && !J.steerPlaying();
+      play().click();
+      let lo = 9, hi = 0; const t0 = performance.now();
+      while (performance.now() - t0 < 1500) { await wait(20); lo = Math.min(lo, mw()); hi = Math.max(hi, mw()); }
+      const moved = Math.abs(hi - 1.951) < 0.02 && Math.abs(lo - 0.049) < 0.02;
+      play().click(); await wait(100);
+      const p = mw(); await wait(700); const held = mw() === p;
+      doc.getElementById('btnSweepsWin').click(); await wait(100);
+      const row = doc.querySelector('#swDriveList .rt-driveline'), listed = !!row && /Generator, 1 Hz/.test(row.textContent) && /EOM \(mod\)/.test(row.textContent) && !doc.getElementById('swDrives').hidden && doc.getElementById('swNone').hidden;
+      if (row) row.querySelector('.rt-link').click(); await wait(100);
+      const back = half(mw()), kept = J.byName('EOM').bias === 90 && J.byName('EOM')._v === undefined;
+      const ok = rest && moved && held && listed && back && kept;
+      if (!ok) console.warn('played drive', JSON.stringify({ rest, moved, held, listed, back, kept, lo, hi, p }));
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'A sweep and a steering mirror’s slow drive share one clock: the field rendered ahead holds the mirror at each step’s own time',
     why: 'a beam’s waist swept at 0.25 Hz, shown as its field, off a mirror on a 0.5 Hz sine: the share of the rendered steps found again as it plays (none, while the mirror went by a clock of its own), the mirror seen at more than four places, and each place where the sine has it at one of the steps; then with the sweep paused the mirror still moves',
     want: 1, tol: 0, unit: '',
@@ -9425,12 +9462,14 @@ const TESTS = [
         { type: 'elec', kind: 'sig', id: 'G', name: 'G', x: 0, y: 60, f: 0.5, amp: 0.5, offset: 0, wave: 'sine' }], fibres: [{ a: ['G', 0], b: ['M', 0], wire: true }] });
       const seen = async ms => { const S = new Set(), t0 = performance.now(); while (performance.now() - t0 < ms) { S.add(J.steerPose('Galvo')[0].toFixed(6)); await wait(20); } return [...S].map(Number); };
       try {
+        J.drivePlay('G');
         for (let i = 0; i < 50 && !J.steerPlaying(); i++) await wait(20);
         await J.sweepPlay('Laser', 'w0');
         const ready = J.renderedSteps(), on = await seen(2500), n = 24, at = Array.from({ length: n }, (_, i) => 0.5 * Math.sin(2 * Math.PI * 2 * i / n));
         const placed = on.every(v => at.some(a => Math.abs(a - v) < 2e-6));
-        J.sweepPause();
-        const off = await seen(1200), ok = ready === 1 && on.length > 4 && placed && off.length > 4;
+        // (Pause all holds the mirror with the sweep; played by itself again, it moves by itself)
+        J.sweepPause(); const held = (await seen(400)).length === 1; J.drivePlay('G');
+        const off = await seen(1200), ok = held && ready === 1 && on.length > 4 && placed && off.length > 4;
         if (!ok) console.warn('one clock', JSON.stringify({ ready, on, placed, off }));
         return ok ? 1 : 0;
       } finally { J.sweepPause(); }

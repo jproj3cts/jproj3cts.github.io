@@ -131,7 +131,7 @@
   "state/params.js",
   "ui/sweeps.js",
   "ui/sweep-audit.js",
-  "ui/steer.js",
+  "ui/drives.js",
   "engines/fibre-face.js",
   "engines/gauss-cavity.js",
   "engines/fibre.js",

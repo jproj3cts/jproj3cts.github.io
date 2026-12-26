@@ -163,10 +163,10 @@ test('a slow drive moves the mirror on the bench at the bench’s clock; a quick
   const P = [0, 0.125, 0.25, 0.5, 0.75].map(t => at(1, t));
   assert.ok(Math.max(...P) - Math.min(...P) > 0.55 && Math.max(...P) <= 0.4 + 1e-9 && Math.min(...P) >= -0.2 - 1e-9, 'it follows the sine: ' + P);
   assert.ok(Math.abs(at(1, 0.3) - at(1, 1.3)) < 1e-9, 'a second on, the same');
-  load(els(1), wire); assert.equal(E.ELEC.steerMoving(), true); assert.equal(E.ELEC.steerTones(byId('M'), false), false);
+  load(els(1), wire); assert.equal(E.ELEC.drivesMoving(), true);
   // 1 kHz: too quick to draw, so the bench keeps the mean whatever the clock, and says the drive is quick
   for (const t of [0, 0.0003, 0.7]) assert.ok(Math.abs(at(1000, t) - 0.1) < 1e-9);
-  load(els(1000), wire); assert.equal(E.ELEC.steerMoving(), false); assert.equal(E.ELEC.steerTones(byId('M'), true), false); assert.equal(E.ELEC.steerTones(byId('M'), false), true);
+  load(els(1000), wire); assert.equal(E.ELEC.drivesMoving(), false); assert.equal(E.ELEC.driveGroups().length, 0);
   // and the photodiode's signal carries the scan: a tone at the drive, the beam swept on and off the diode
   const S = E.ELEC.detSignalFull(byId('D'));
   assert.ok(S.tones.some(t => Math.abs(t.f - 1000) < 1e-6 && Math.hypot(t.re, t.im) > 0.01 * S.dc), 'a 1 kHz tone on the diode');

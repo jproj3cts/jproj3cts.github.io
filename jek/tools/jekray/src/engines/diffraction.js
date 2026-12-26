@@ -6,7 +6,7 @@ import { EPS0, TRAP_ATOMS, airIndex, particleOf, sphereAlpha, sphereMass, sphere
 import { cohModes, lagOf, lasersIn, splitRoot } from '../core/coherence.js';
 import { allSources, beamOn, getEl, lightMode } from '../state/elements.js';
 import { frame, toLocal } from '../core/mask.js';
-import { lastTrace } from './trace.js';
+import { lastTrace, sourceMw } from './trace.js';
 import { arrival3 } from './fibre-face.js';
 import {
   field2LineAt, field2LineFine, halfWidthOf, ihankel, interpL, popFieldSeries, popFine, popGuard, popInside, popIntensityAt, popInvR,
@@ -150,7 +150,7 @@ export function popScreenPrep(el) {
   // (where its face is and how it is turned, not only where the light ends: a screen slid along its own face, or turned about
   // where the light lands, reads the same beams elsewhere on it; and each laser's power, which the figures and a sensor's
   // watts are in)
-  const key = el.id + '|' + readFaceAt(el) + '|' + popKeyOf(kept, srcs, B) + JSON.stringify(srcs.map(e => { const r = splitRoot(e); return [beamOn(e), r.name, r.power]; })) + '|mw' + kept.map(b => b.lmw || 0) + (el.trap && el.trap !== 'none' ? '|trap' + JSON.stringify([el.trap, el.trapF, el.trapMat, el.trapR, el.trapRho, el.trapMed, el.trapP, el.trapT, el.trapShape, el.trapLen]) : '');
+  const key = el.id + '|' + readFaceAt(el) + '|' + popKeyOf(kept, srcs, B) + JSON.stringify(srcs.map(e => { const r = splitRoot(e); return [beamOn(e), r.name, sourceMw(r)]; })) + '|mw' + kept.map(b => b.lmw || 0) + (el.trap && el.trap !== 'none' ? '|trap' + JSON.stringify([el.trap, el.trapF, el.trapMat, el.trapR, el.trapRho, el.trapMed, el.trapP, el.trapT, el.trapShape, el.trapLen]) : '');
   return { keep, srcs, key };
 }
 
@@ -614,7 +614,7 @@ export function popDiffraction(el, R, opts) {
   for (const h2 of hits) h2.Pl = Math.max(0, h2.sg.b.lmw || 0);
   const dom = hits.reduce((x, y) => y.st.power * segW(y.sg) * (y.Pl || 1) > x.st.power * segW(x.sg) * (x.Pl || 1) ? y : x);
   // so the map stays per unit of the strongest arrival's laser power (all its lines), the others scaled to it
-  const PL = Math.max(0, splitRoot(dom.sg.src).power || 0);
+  const PL = Math.max(0, sourceMw(splitRoot(dom.sg.src)) || 0);
   for (const h2 of hits) h2.lw = PL > 0 ? Math.sqrt(h2.Pl / PL) : 1;
   const { sg, G, st } = dom;
   const lam = G.lam0 / G.n, len = sg.b.len3 || sg.b.len;

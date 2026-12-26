@@ -6,7 +6,7 @@ import { beamAt, isHigherMode, m2Env, modeM2 } from '../core/beams-hom.js';
 import { getEl, lightMode } from '../state/elements.js';
 import { gaussScreen, readingKept } from './fibre-face.js';
 import { cancels } from '../core/maths.js';
-import { lastTrace, lastTraceMs, loadGen, traceIsBench, traceStoreOn } from './trace.js';
+import { lastTrace, lastTraceMs, loadGen, traceIsBench, traceStoreOn, sourceMw } from './trace.js';
 import { pctOfSources, statsCache } from './pd-cavity.js';
 
 
@@ -335,7 +335,7 @@ const lampBins = el => (lo, width, n) => {
 const raysMw = id => ((lastTrace.emittedBy || {})[id] || 0) * ((lastTrace.raySc || {})[id] || 0) || (lastTrace.srcMw || {})[id] || 0;
 /* what an arrival's source sends in all, mW: its power, shared among every line it has whether or not that line gets here
    (b.lmw is one line's); a copy split from a laser has its own share as its power. A tip's or a harmonic's is one line */
-const sentMw = a => a.src.virtual ? a.b.lmw : Math.max(0, a.src.power || 0);
+const sentMw = a => a.src.virtual ? a.b.lmw : Math.max(0, sourceMw(a.src) || 0);
 /* the beams on a screen summed (gaussScreen): its figures and its light in bins are both read from the one sum, the last kept */
 let gaussLast = { T: null };
 function gaussOf(el) {

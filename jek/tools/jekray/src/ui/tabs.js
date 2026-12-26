@@ -11,6 +11,7 @@ import { getEl, loadProject, selected } from '../state/elements.js';
 import { normMates } from '../core/mates.js';
 import { benchName, curBench, ensureBenches, onTab } from '../state/tabs.js';
 import { requestRender, setSelection } from './render.js';
+import { drivesRest } from '../state/clock.js';
 import { benchToSave, restParts, stopAll, sweepBenchEdited, sweepsBegan, sweepsCarry, sweepsThrough } from './sweeps.js';
 import { stopSweepsFor } from './optimise.js';
 import { renderPanel } from './panel.js';
@@ -359,7 +360,7 @@ function goBack(step) {
   const whole = isWhole(step) ? JSON.parse(step).whole : null, was = whole && cloud, text = was && whole.at !== placeNow() ? JSON.stringify(benchToSave()) : '', name = project.name;
   if (text) keepSnapshot('Before Undo');
   // (another bench's: the sweeps stop. The bench's own: they play on)
-  if (whole) { stopAll(); restore(step); } else sweepsThrough(() => restore(step));
+  if (whole) { stopAll(); drivesRest(); restore(step); } else sweepsThrough(() => restore(step));
   if (text) saver.sendLeft(was, text, name);
   if (whole) saver.backTo(whole.at);
   // (another bench's: its dot as it was. The bench's own: it is not what was saved any more)

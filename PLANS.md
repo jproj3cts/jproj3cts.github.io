@@ -19,11 +19,11 @@ How to keep it:
   one signal into a part, by one clock and one law a part; the method (the bench retraced at each moment, or sidebands)
   follows from the drive's speed against the light's; the views are Live, Slow motion and Steady state. Steps, each to main
   by itself:
-  1. Parity tests and one clock: branch `claude/modulation-clock`, built. `test/node/physics-drive-parity.test.mjs` holds
-     where the three agree (any one drive on one modulator, 1 Hz to 1 GHz) and, as `todo`, where they do not;
-     `state/clock.js` is the clock of the sweeps, the steering mirrors, Roll, the renders, recordings and workers.
-  2. One drive input a part (EOM, AOM, laser, stretcher, chopper, steering and piezo mirrors), and the drive's table and
-     the power floor (*Known problems*). The other slow drives are then shown moving, as a steering mirror is.
+  1. Parity tests and one clock: on main (08849561). `test/node/physics-drive-parity.test.mjs` holds where the three agree
+     (any one drive on one modulator, 1 Hz to 1 GHz) and, as `todo`, where they do not.
+  2. One drive input a part: branch `claude/modulation-drives`, built. `applyDrive` is the one law, and the bench is set by it
+     (`driveOn`, `engines/elec.js`); slow drives move on Play (owner, 26 Dec 2026), `ui/drives.js`.
+     `test/node/physics-drives-bench.test.mjs` holds the bench's light against the electronics'.
   3. A fast drive on a wire makes sidebands. Today it makes none: a 20 MHz phase modulator before a 1 m delay reads 0 V
      from a generator and 3.5 V from its own drive.
   4. Several drives at once, and tones with no common period. Today each is worked out alone and they are multiplied: one
@@ -89,7 +89,6 @@ merge into it or delete it. Next: real users on the same tasks, then perhaps a s
 - Hikari J-LASF09's published table has 0.43 and 0.39 in 10 mm at 900 and 1000 nm between neighbours of 0.983 and 0.996, probably a misprint; kept as published.
 - N-SF11's extrapolated index at 100 nm is not a number.
 - Rays that leave a lens whose faces cross still count as in its glass, and so absorb along the air.
-- A detector gives no signal ("the light not followed through its drive") where a drive moves weak light across the bench's power floor: an EOM with sidebands of its own, driven slowly, at a 2% floor. The reading jumps as they drop out, and the drive's table (`driveTable`, `engines/elec.js`) cannot be fitted. At 0.2% it works. The table should be traced at a finer floor than the bench's, or say that the floor is why.
 - Where a Gaussian beam crosses a part's edge it is judged round, by its width across it in the bench plane, though past a slanted face its width up it is another.
 - The browser check “What a sweep keeps for its steps…” failed twice on GitHub (run 51302212392, and at fc13a9d3) and passed when run again. The second time its log showed no kept step wrong, only not every step kept yet; it now waits for them. If it fails again a step is never kept.
 - The diffracted field is wrong for a beam sent in off a curved cavity's axis (0.807 in one case where the exact answer, and Gaussian beams, give 0.386).

@@ -19,7 +19,7 @@ import { mirrorCoatDetail, mirrorCoatRows, readoutBox, readoutTabs } from '../pa
 /* Mirror on the page: drawn on the bench, picked by the pointer, edited in its panel. What it is: parts/mirror.js */
 
 /* (a steering mirror is drawn where its drive puts it: posed for the drawing, at rest again after) */
-function drawMirror(el, sel) { const rest = ELEC.steerOn(el); try { drawMirrorPosed(el, sel); } finally { rest(); } }
+function drawMirror(el, sel) { const rest = ELEC.driveOn(el); try { drawMirrorPosed(el, sel); } finally { rest(); } }
 function drawMirrorPosed(el, sel) {
   const f = frame(el);
   // a corner cube: its open face, and the mirrors behind it meeting at their corner

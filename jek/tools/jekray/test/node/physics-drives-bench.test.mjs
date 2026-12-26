@@ -103,3 +103,13 @@ test('weak light crossing the power floor as a drive moves is followed, not lost
   assert.ok(!S.refused, 'it gives a signal: ' + S.refused);
   assert.ok(Math.abs(S.dc - fine.dc) < 1e-3 * Math.abs(fine.dc) + 1e-9, 'the same as with a low floor: ' + S.dc + ' against ' + fine.dc);
 });
+
+/* what the scope shows is the drive's, so it is the same at rest, playing or paused, whenever it is worked out */
+test('a photodetector\u2019s output does not depend on the moment the drive is shown at', () => {
+  const two = [src({ ext: true, modk: 100 }), { ...src({ power: 1, wavelength: 1064 }), id: 'S2', name: 'S2', y: 3 }, { ...det, length: 40 }];
+  for (const [els, fibres, to] of [[two, [], ['L', 'mod']], CASES['a fibre acousto-optic modulator']]) {
+    const S = t => { load([...els, gen(1, { offset: 0.2 })], fibres, [['G', 0, ...to]]); const q = ELEC.detSignalFull(getEl('P')); return [q.dc, ...q.tones.flatMap(x => [x.re, x.im]), Math.sqrt(q.psd[40])]; };
+    const rest = S();
+    for (const t of [0.1, 0.45, 0.75]) at(t, S).forEach((v, i) => assert.ok(Math.abs(v - rest[i]) <= 1e-9 * Math.abs(rest[0]), 'at ' + t + ' s, ' + i + ': ' + v + ' against ' + rest[i]));
+  }
+});

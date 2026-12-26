@@ -13763,13 +13763,16 @@ const TESTS = [
       J.experimental(true);
       try {
         const mk = rxo => { const B = rfBench(120, [elecPart('sig', 'G', { f: 1e9, amp: 1, x: -60, y: 40 })], { ghz: 150 }); B.elements[0].id = 'H'; B.elements[0].mmw.kind = 'smooth'; B.elements[0].mmw.tx = 'up'; B.elements[0].mmw.cl = 6; Object.assign(B.elements[2].mmw, rxo); B.elements[2].id = 'R'; B.fibres = [{ a: ['G', 0], b: ['H', 0], wire: true }]; return B; };
+        // (the link from the horn at its nominal 0 dBm, g in it: with no wire on its IF; driven, the bench shows what it sends)
+        const B0 = mk({ rx: 'mixer', lo: 149, cl: 6, ifbw: 5000 }); B0.fibres = []; J.load(B0);
+        const G = J.detector('Rx').mw / 1;
         J.load(mk({ rx: 'mixer', lo: 149, cl: 6, ifbw: 5000 }));
-        const G = J.detector('Rx').mw / 1;                                    // from the nominal 0 dBm (g in it)
+        const ok0 = Math.abs(J.detector('Rx').mw / (1000 * 0.5 / 50 * Math.pow(10, -0.6) * G) - 1) < 1e-3;
         const S = J.elec.signal('Rx', 0), t = S.tones.find(q => Math.abs(q.f - 2e9) < 1);
         const ok1 = t && Math.abs(t.amp / (0.5 * Math.sqrt(G * Math.pow(10, -1.2)) / Math.sqrt(1 + (2e9 / 5e9) ** 2)) - 1) < 1e-6;
         J.load(mk({ rx: 'video', rv: 1000, nep: 5, vbw: 5000 }));
         const V = J.elec.signal('Rx', 0).dc, want = 1000 * G * 0.5 / 50 * Math.pow(10, -0.6);
-        return ok1 && Math.abs(V / want - 1) < 0.01 ? 1 : 0;
+        return ok0 && ok1 && Math.abs(V / want - 1) < 0.01 ? 1 : 0;
       } finally { J.experimental(false); }
     },
   },

@@ -13,7 +13,7 @@ import { VSRC, benchNms, detR, getEl, lightMode, normElement, setVSRC, srcBody }
 import { makeSurf } from '../core/geometry.js';
 import {
   lastTrace, lastTraceKey, lastTraceMs, loadGen, setLastTrace, setLastTraceKey, setLastTraceMs, traceAnswers, traceKeyNow, traceScene,
-  traceSceneRaw
+  traceSceneRaw, sourceMw
 } from './trace.js';
 import { QPD_CH, detectorReading, notRead, qpdOut, rfCoupling, scatOnDet } from './fibre-face.js';
 import { FC_H, FC_W, fcDepth, fcFit, netPower, pkey, portName, portsOf } from './fibre.js';
@@ -888,7 +888,7 @@ let memo = { key: null, R: null }, liteMemo = { key: null, R: null };
    The tracer sets the parts for the length of a trace (driveOn, in traceSceneOnce), its key carries their levels
    (driveKey), and what each laser launched is noted on the trace for whatever reads it after (srcPw). */
 export const SLOW_HZ = 5;
-const drv = { hold: 0, posed: 0 };
+const drv = { hold: 0, posed: 0, mean: 0 };
 const restKey = () => { drv.hold++; try { return traceKeyNow(); } finally { drv.hold--; } };
 const isSlow = t => t.f > 0 && t.f <= SLOW_HZ && Math.hypot(t.re, t.im) > 0;
 /* a signal at time T: its whole waveform where it repeats slowly and can be followed (a slow square's edges with it), else
@@ -929,7 +929,7 @@ function chopKept(el) {
 }
 /* the level a drive puts its part at now */
 function driveLevel(d) {
-  const T = driveTime(d.id);
+  const T = drv.mean ? null : driveTime(d.id);
   if (!d.port) return T === null ? 1 : signalAt(d.S, T);
   const v = signalAt(d.S, T);
   if (d.port !== 'if') return v;
@@ -1055,7 +1055,7 @@ export function solve(lite) {
       }
       curDrives = drives;
       const OS = opticalSignals(drives, dets, stand.startsWith('|loopwait'));
-      for (const D of dets) {
+      meanBench(() => { for (const D of dets) {
         const E = D.el, n = portsOf(E).length, k = D.ch ? n - QPD_CH.length + QPD_CH.indexOf(D.ch) : n - 1;
         const P = OS.P.get(detKey(D)), why = E.type === 'detector' ? detectorReading(E).refused : '';
         if (why) { if (D.ch !== 'y' && D.ch !== 'sum') note(E, why); out.set(pkey(E.id, k), refusedSig('V', 'not read in this light model', 'its light is not read in this light model')); continue; }
@@ -1064,7 +1064,7 @@ export function solve(lite) {
         if (P.refused && D.ch !== 'y' && D.ch !== 'sum') note(E, 'Its light is not worked out (' + P.refused + '): neither is its output');
         if (!P.refused && !D.ch) light.set(E.id, P.dc);
         out.set(pkey(E.id, k), P.refused ? refusedSig('V', P.refused) : detOutput(E, P, m => note(E, m), D.ch));
-      }
+      } });
       for (const m of OS.notes) for (const { el: E, ch } of dets) if (ch !== 'y' && ch !== 'sum' && wires.some(F => F.a[0] === E.id)) note(E, m);
       optState = 2;
     }
@@ -1565,6 +1565,21 @@ function withOptics(apply, read) {
     statsCache.clear(); diffCache.clear(); binCache.clear();
   }
 }
+/* the bench read with its drives at their means, where one is shown at a moment of its own: what a photodetector's output
+   takes from the bench beside its light through time (its responsivity to the light there, the amplifiers' noise, a
+   horn's link) is the drive's, not the moment's the solve happened on. (In the diffracted field it is read as it stands:
+   that bench's field is not the page's to ask for) */
+function meanBench(read) {
+  if (lightMode() === 'field' || !drivesNow().some(d => driveTime(d.id) !== null)) return read();
+  traceScene();
+  const keep = { T: lastTrace, K: lastTraceKey, ms: lastTraceMs, V: VSRC };
+  drv.mean++;
+  try { traceSceneRaw(); return read(); } finally {
+    drv.mean--;
+    setLastTrace(keep.T); setLastTraceKey(keep.K); setLastTraceMs(keep.ms); setVSRC(keep.V);
+    statsCache.clear(); diffCache.clear(); binCache.clear();
+  }
+}
 /* what a level changed on the bench, as [id, the fields set, the fields taken away] a part: what the field worker sets to
    trace the bench as it was here (detLevels) */
 function setsOf(snap) {
@@ -2026,8 +2041,9 @@ function rfMixerOutput(el, P, note) {
     if (src && src.mmw && src.mmw.tx === 'up') {
       const d = curDrives.find(q => q.el.id === ln.id && q.port === 'if');
       if (!d || !d.S) { note((src.name) + ' is an upconverter with nothing on its IF input: no carrier'); continue; }
-      // from the IF in to the IF out: the bench, traced at the horn's nominal power, gives the link's power gain
-      const G = ln.mw / Math.pow(10, src.mmw.dbm / 10) * Math.pow(10, -src.mmw.cl / 10) * gcl;
+      // from the IF in to the IF out: what arrives against what the horn sends as the bench is traced (its nominal power
+      // times what its drive makes of it) gives the link's power gain
+      const G = ln.mw / Math.pow(10, src.mmw.dbm / 10) * src.power / sourceMw(src) * Math.pow(10, -src.mmw.cl / 10) * gcl;
       out = sum(out, mixer(scaled(d.S, Math.sqrt(G), 'V'), tone(fif, ph), 1), 1, 1);
       continue;
     }

@@ -1403,6 +1403,110 @@ html, body { margin: 0; background: var(--jek-well); }
 .rt-hdrag { position: fixed; left: -100vw; top: 0; padding: 14px 0 0 16px; }
 .rt-hdrag span { display: block; max-width: 14rem; padding: 0.25rem 0.6rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.8rem; font-weight: 600; color: #fff; background: #006075; border-radius: 2px; }
 @media (max-width: 760px) { .rt-hpickbar { left: 16px; right: 16px; } }
+
+/* ---------- on a phone: 700 px across or less (home.js has the same width, onPhone) ----------
+   One row for the bar and one for the search; the rail a drawer over the page; the place's name, then the list's tools in one
+   row; cards two across and rows of two lines, their names on two lines; everything to press 40px high. */
+#homeMenu { display: none; }
+@media (max-width: 700px) {
+  .space-home { --ctl: 40px; }
+  .rt-hhead { padding: 0.4rem 16px 0.5rem; gap: 0.4rem; }
+  .space-home .rt-hhead #homeMenu { display: inline-flex; width: var(--ctl); padding: 0; margin-left: -10px; }
+  #homeMenu .ic { width: 20px; height: 20px; }
+  .rt-hhead h1 { order: 0; flex: 1 1 0; font-size: 1.05rem; }
+  .rt-hhead .space-mark { display: inline-block; line-height: 40px; border: 0; }
+  .rt-hhead #homeWhere { display: none; }
+  .rt-hhead .rt-getpro { order: 0; }
+  .space-home input[type=search], .space-home .rt-hrename { font-size: 16px; }   /* (smaller, iOS zooms the page in on it) */
+  .rt-hrename { min-height: 40px; }
+
+  /* the drawer */
+  .rt-hshade { position: fixed; inset: 0; z-index: 73; background: rgba(0, 0, 0, 0.5); }
+  .rt-hrail { position: fixed; inset: 0 auto 0 0; z-index: 74; width: min(19rem, 86vw); box-sizing: border-box; flex-direction: column; overflow: hidden auto; overscroll-behavior: contain; padding: 0.4rem 0.5rem 1rem; border: 0; border-right: 1px solid var(--jek-line); font-size: 0.95rem;
+    visibility: hidden; transform: translateX(-100%); transition: transform 0.18s ease-out, visibility 0.18s; }
+  .rt-hrail.open { visibility: visible; transform: none; transition: transform 0.18s ease-out; box-shadow: 0 0 30px rgba(0, 0, 0, 0.4); }
+  .rt-hrail h2 { display: block; }
+  .rt-hrail .rt-hfoot { display: flex; }
+  .rt-hrail button { width: 100%; min-height: 42px; white-space: normal; overflow-wrap: anywhere; }
+  .rt-hrail button[aria-current="true"] { box-shadow: inset 3px 0 0 var(--jek-cyan); }
+  .rt-hrail .rt-htnode .rt-htwist { width: 40px; height: 42px; font-size: 0.95rem; }
+  .rt-hrail .rt-htnode .rt-htgo { width: auto; }
+  .rt-hrail .rt-htnode .rt-htwist { margin-left: -14px; }
+  .rt-hrail .rt-hfoot .rt-link { padding-left: 0; }
+
+  /* the place and the list's tools */
+  .rt-hmain { padding: 0.5rem 16px 5rem; }
+  .rt-hmain:has(.rt-hlist.picking) { padding-bottom: 10rem; }   /* (the last row clear of the bar of what is picked) */
+  .rt-hbar { gap: 0.3rem; margin-bottom: 0.7rem; }
+  .rt-hcrumbs { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; column-gap: 0.4rem; min-height: 40px; font-size: 1.1rem; overflow-wrap: anywhere; }
+  .rt-hcrumbs .rt-link { min-height: 40px; text-align: left; overflow-wrap: anywhere; }
+  .space-home #homeTools { flex: 1 1 100%; min-width: 0; flex-wrap: nowrap; gap: 0.4rem; }
+  .space-home #homeTools > * { flex: none; }
+  .space-home #homeTools select { flex: 0 1 11rem; width: auto; min-width: 0; padding: 0 0.4rem; }
+  .space-home #homeTools :is(#homeNewFolder, #homeUpload, #homeMembers) { width: var(--ctl); padding: 0; gap: 0 !important; font-size: 0; }
+  .space-home #homeTools .ic { width: 17px; height: 17px; }
+  .space-home #homeTools #homeNew { margin-left: auto; }
+  .rt-hchip { min-height: 40px; }
+
+  /* cards: the whole of one opens it; the app's tag beside ⋯, then the name. Ticks over the picture, once picking */
+  .rt-hgrid { grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 0.6rem; }
+  .rt-hgrid.folders { grid-template-columns: minmax(0, 1fr); }
+  .rt-hcard > .rt-hopen::after { content: ''; position: absolute; inset: 0; }
+  .rt-hcard :is(.rt-hmore, .rt-hrestore, .rt-hpick, .rt-hrename, .rt-link) { z-index: 1; }
+  .rt-hcard :is(.rt-hrestore, .rt-hrename, .rt-link) { position: relative; }
+  .rt-hcard .rt-hmore { width: 40px; height: 40px; right: 0; }
+  .rt-hcard .rt-hinfo b.rt-hname, .rt-hcard.rt-hlink .rt-hinfo b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; line-height: 1.3; }
+  .rt-hcard .rt-hinfo small, .rt-hcard .rt-hinfo small.rt-hfork { white-space: normal; overflow-wrap: anywhere; line-height: 1.4; }
+  .rt-hcard.folder > .rt-hopen > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; line-height: 1.3; }
+  .rt-hgrid.folders .rt-hcard.folder > .rt-hopen { padding-left: 0.9rem; }
+  .rt-hgrid.folders .rt-hcard.folder .rt-hpick { left: 0.2rem; }
+  .rt-hlist.picking .rt-hcard.folder > .rt-hopen > .ic, .rt-hlist.picking .rt-htable .rt-hopen > .thumb { visibility: hidden; }   /* (its tick is in its place, and nothing moves) */
+  .rt-hcard.folder > .rt-hopen { min-height: 48px; }
+  .space-home .rt-hcard .rt-hpick { visibility: hidden; width: 40px; height: 40px; top: 0; left: 0; }
+  .space-home .rt-hlist.picking .rt-hcard .rt-hpick { visibility: visible; }
+  .space-home .rt-hcard .rt-hpick::before { width: 22px; height: 22px; background-size: 16px; }
+  .rt-hcard.sel:not(.picked) { box-shadow: none; }
+  .rt-hlist:not(.rows, .tbl) .rt-hcard:not(.folder) .rt-hinfo { position: relative; padding: 0 0.7rem 0.6rem; }
+  .rt-hlist:not(.rows, .tbl) .rt-hcard:not(.folder) { display: grid; grid-template-columns: minmax(0, 1fr) 40px; grid-template-rows: auto auto 1fr; }
+  .rt-hlist:not(.rows, .tbl) .rt-hcard:not(.folder) > * { grid-column: 1 / 3; }
+  .rt-hlist:not(.rows, .tbl) .rt-hcard:not(.folder) > .rt-hinfo { grid-row: 2; }
+  .rt-hlist:not(.rows, .tbl) .rt-hcard:not(.folder) > .rt-hmore { grid-area: 2 / 2; position: static; align-self: start; }
+  .rt-hlist:not(.rows, .tbl) .rt-hinfo b.rt-hname { -webkit-line-clamp: 3; }   /* (the tag's line, and two of the name) */
+  .space-home .rt-hlist:not(.rows, .tbl) .rt-hinfo b .rt-htool { display: block; width: max-content; max-width: calc(100% - 40px); box-sizing: border-box; margin: 10px 0 9px; }
+  .rt-hlist:not(.rows, .tbl) .rt-hlink .rt-hinfo { padding-top: 0.55rem; }
+  .rt-hlist:not(.rows, .tbl) .rt-hlink .rt-hinfo b { padding-right: 32px; }
+  .rt-hcard .rt-hinfo .rt-link { min-height: 40px; }
+
+  /* the list: a row is the name over its app, folder, date and size */
+  .rt-htable .rt-hrow, .rt-htable.where .rt-hrow, .rt-htable.bin.where .rt-hrow, .rt-hlaunch .rt-htable .rt-hrow, .rt-hlaunch .rt-htable.where .rt-hrow { grid-template-columns: 3.3rem minmax(0, 1fr) auto auto; column-gap: 0.6rem; padding: 0 0 0 0.5rem; min-height: 3.6rem; }
+  .rt-htable .rt-hcard .rt-hinfo { padding: 0.45rem 0; }
+  .rt-htable .rt-hcard > .rt-hopen { min-height: 44px; }
+  .rt-htable .rt-hcard .rt-hmore { grid-column: 4; }
+  .rt-htable .rt-hcard .rt-hpick { position: absolute; top: 50%; left: 0.7rem; transform: translateY(-50%); }
+  .rt-htable .rt-hcard > .rt-hrestore { width: 40px; height: 40px; padding: 0; justify-content: center; gap: 0; font-size: 0; margin-right: -0.6rem; }
+  .space-home .rt-htable .rt-hinfo .rt-htool { font-size: 0.66rem; }
+  .space-home .rt-htable .rt-hcard.folder > .rt-hopen { grid-column: 1 / 4; display: grid; grid-template-columns: 3.3rem minmax(0, 1fr) auto; align-items: center; gap: 0 0.6rem; padding: 0.35rem 0; }
+  .rt-htable .rt-hcard.folder > .rt-hopen .ic { grid-row: 1 / 3; margin: 0; justify-self: center; }
+  .rt-htable .rt-hcard.folder > .rt-hopen .rt-hdots { grid-area: 1 / 3 / 3 / 4; margin: 0; }
+  .rt-htable .rt-hcard.folder > .rt-hopen .rt-hcount { grid-area: 2 / 2; justify-self: start; }
+
+  /* the rest that is pressed */
+  .space-app .rt-btn { min-height: 40px; }
+  .space-home .rt-hmenu :is(button, a) { min-height: 40px; }
+  .rt-hmenu { box-sizing: border-box; max-width: calc(100vw - 16px); max-height: calc(100dvh - 16px); overflow-y: auto; }
+  .rt-hmenu > * { flex: none; }
+  .space-home .rt-helpbtn { min-width: 40px; min-height: 40px; }
+  .rt-cloudnote .rt-link, .rt-home .rt-toast .rt-link, .rt-hside .rt-link, .rt-hevs .rt-link, .rt-hpickbar .rt-link, .rt-happlinks .rt-link { min-height: 40px; }
+  .rt-happlinks a.rt-link { display: inline-flex; align-items: center; }
+  .rt-hevs .acts { gap: 0 1rem; }
+  .rt-hlist p.rt-hbinnote .rt-btn { display: flex; margin: 0.5rem 0 0; }
+  .rt-hlaunch { display: block; }
+  .rt-happhead { gap: 0.6rem; }
+  .rt-happhead .rt-happtext, .rt-happhead .rt-actions { flex: 1 1 100%; justify-content: flex-start; }
+  .rt-hkeptrow { flex-wrap: wrap; gap: 0.2rem 0.6rem; }
+  .rt-hkeptrow b { flex: 1 1 60%; white-space: normal; overflow-wrap: anywhere; }
+  .rt-hkeptrow small { flex: 1; }
+}
 </style>
 </head>
 <body class="space-app">
@@ -1410,6 +1514,7 @@ html, body { margin: 0; background: var(--jek-well); }
   <!-- JEKsuite: the apps and every cloud bench, on a page of its own -->
   <section class="rt-home space-home" id="home" aria-labelledby="homeTitle">
     <header class="rt-hhead">
+      <button class="rt-btn quiet" id="homeMenu" type="button" title="Menu" aria-label="Menu: apps, folders and the Bin" aria-haspopup="dialog" aria-expanded="false" aria-controls="homeRail"></button>
       <h1 id="homeTitle"><a class="rt-hmark space-mark" href="/jek/tools/jeksuite.html" title="JEKsuite: your apps and benches">JEK<b>suite</b></a> <span id="homeWhere">Your apps and benches</span></h1>
       <input type="search" id="homeSearch" placeholder="Search by name" aria-label="Search benches">
       <button class="rt-btn rt-getpro" id="btnGetPro" type="button" hidden title="JEKrayPro: plans and prices">Get Pro</button>
@@ -1430,6 +1535,8 @@ html, body { margin: 0; background: var(--jek-well); }
         <div id="homeList" class="rt-hlist"><p class="rt-hempty">Loading…</p></div>
       </div>
     </div>
+    <!-- on a phone: what is behind the places while they are open over the page; a tap on it closes them -->
+    <div class="rt-hshade" id="homeShade" hidden></div>
     <div class="rt-toast" id="homeToast" role="status"></div>
   </section>
 
@@ -2417,6 +2524,7 @@ const SPACE_ICONS = {
   card: 'M1.5 3.5H14.5V12.5H1.5Z M1.5 6.5H14.5 M4 10H7', sync: 'M13 6A5.2 5.2 0 0 0 3.4 4.6 M3 2V5H6 M3 10A5.2 5.2 0 0 0 12.6 11.4 M13 14V11H10',
   home: 'M2 7.5L8 2.5L14 7.5 M3.5 6.5V13.5H12.5V6.5 M6.5 13.5V9.5H9.5V13.5', check: 'M3 8.5L6.5 12L13 4.5',
   theme: 'M8 1.5A6.5 6.5 0 1 1 7.99 1.5 M8 1.5V14.5 M8 4H12.5 M8 7H14 M8 10H13.5', cloud: 'M4.5 12.5H12A2.75 2.75 0 0 0 12.2 7A4 4 0 0 0 4.4 6.6A3 3 0 0 0 4.5 12.5Z',
+  menu: 'M2 4H14 M2 8H14 M2 12H14', close: 'M3.5 3.5L12.5 12.5 M12.5 3.5L3.5 12.5',
   file: 'M3.5 1.5H9.5L12.5 4.5V14.5H3.5Z M9.5 1.5V4.5H12.5', upload: 'M8 11V2.5 M4.5 6L8 2.5L11.5 6 M2.5 11V13.5H13.5V11', download: 'M8 2.5V11 M4.5 7.5L8 11L11.5 7.5 M2.5 11V13.5H13.5V11',
   flask: 'M6 1.5H10 M6.5 1.5V6L2.5 13.5H13.5L9.5 6V1.5 M4.3 10H11.7', lens: 'M8 1.5Q11 8 8 14.5Q5 8 8 1.5Z M1 8H15', rf: 'M3 13L8 3L13 13 M5 9H11', coat: 'M2 4H14 M2 8H14 M2 12H14', ion: 'M8 1.5A6.5 6.5 0 1 1 7.99 1.5 M5 8H11 M8 5V11',
 };
@@ -3683,10 +3791,79 @@ function placeAddress() {
   if (P.view !== 'folder') bits.push(P.view); else if (P.folder) bits.push('folder=' + P.folder);
   return bits.length ? '#' + bits.join('&') : '';
 }
+/* ---------- on a phone ----------
+   700 px or less across (style.css has the same width): the rail is a drawer over the page, opened by the bar's menu
+   button; closed by a tap beside it, Escape, Back or a choice in it. While it is open the rest of the page is out of reach
+   and the focus stays in it; closed, the focus is the button's again. Being open is an entry in the history, so that Back
+   closes it: a place chosen in it takes that entry's place, and anything else that closes it goes back over it. */
+const onPhone = () => typeof matchMedia === 'function' && matchMedia('(max-width: 700px)').matches;
+let railAt = null, railEntry = false, railBack = false;   // the address it was opened at; its entry left to the place chosen; a step back of its own
+function openRail() {
+  const rail = document.getElementById('homeRail');
+  if (railAt !== null || !onPhone()) return;
+  closeMenu();
+  railAt = location.hash;
+  window.history.pushState(null, '', location.href);
+  rail.classList.add('open'); rail.setAttribute('role', 'dialog'); rail.setAttribute('aria-modal', 'true');
+  railRest(true);
+  (rail.querySelector('[aria-current=true]') || rail.querySelector('button')).focus();
+}
+function closeRail(how) {
+  if (railAt === null) return;
+  const rail = document.getElementById('homeRail');
+  railAt = null;
+  rail.classList.remove('open'); rail.removeAttribute('role'); rail.removeAttribute('aria-modal');
+  railRest(false);
+  document.getElementById('homeMenu').focus();
+  if (how === 'chosen') railEntry = true; else if (how !== 'back') { railBack = true; window.history.back(); }
+}
+const railRest = open => {
+  document.getElementById('homeShade').hidden = !open;
+  document.getElementById('homeMenu').setAttribute('aria-expanded', String(open));
+  for (const el of [document.querySelector('.rt-hhead'), document.getElementById('homeMain')]) el.inert = open;
+};
+/* what the rail holds, put in it: on a phone with a Close at its top; drawn again while it is open (a folder of the tree
+   opened, or something changed elsewhere), the focus stays where it was */
+function fillRail(items) {
+  const rail = document.getElementById('homeRail'), at = railAt === null ? -1 : [...rail.querySelectorAll('button')].indexOf(document.activeElement);
+  rail.replaceChildren(...(onPhone() ? [h('button', { type: 'button', class: 'rt-hrailclose', onclick: () => closeRail() }, homeIcon('close'), h('span', null, 'Close'))] : []), ...items);
+  if (at >= 0) { const all = rail.querySelectorAll('button'); all[Math.min(at, all.length - 1)].focus(); }
+}
+function wireRail() {
+  const rail = document.getElementById('homeRail'), btn = document.getElementById('homeMenu');
+  btn.append(iconNode('menu'));
+  btn.addEventListener('click', openRail);
+  document.getElementById('homeShade').addEventListener('click', () => closeRail());
+  // (before the button's own: what it does then finds the drawer closed. Download everything goes nowhere)
+  rail.addEventListener('click', e => { const b = e.target.closest('button'); if (b && !b.matches('.rt-htwist, .rt-hrailclose')) closeRail(b.id === 'homeExport' ? '' : 'chosen'); }, true);
+  rail.addEventListener('keydown', e => {
+    if (e.key !== 'Tab' || railAt === null) return;
+    const all = [...rail.querySelectorAll('button, input')], end = e.shiftKey ? all[0] : all[all.length - 1];
+    if (document.activeElement === end) { e.preventDefault(); (e.shiftKey ? all[all.length - 1] : all[0]).focus(); }
+  });
+  window.addEventListener('keydown', e => {
+    if (e.key !== 'Escape' || railAt === null || document.querySelector('.rt-hmenu, dialog[open]') || e.target.matches('input')) return;
+    e.stopPropagation(); closeRail();
+  }, true);
+  matchMedia('(max-width: 700px)').addEventListener('change', () => { closeRail(); fillHome(); });
+}
+/* a step in the history that was the drawer's alone: the place is as it was */
+function railStep() {
+  if (railBack) { railBack = false; return true; }
+  const same = railAt === location.hash;
+  closeRail('back');
+  return same;
+}
+
 let addressRead = true;   // the place is the one the address gave: written over it, not after it
 function writeAddress() {
   const to = placeAddress(), was = addressRead;
   addressRead = false;
+  if (railEntry) {
+    railEntry = false;
+    if (to !== location.hash) window.history.replaceState(null, '', location.pathname + location.search + to); else { railBack = true; window.history.back(); }
+    return;
+  }
   if (to !== location.hash) window.history[was ? 'replaceState' : 'pushState'](null, '', location.pathname + location.search + to);
 }
 /* the address read into cloudPlace: true when that is another place than the one shown */
@@ -4309,7 +4486,7 @@ async function fillHome({ quiet } = {}) {
   });
   const used = data.usage || (P.lastUsage && P.lastUsage.ws === ws ? P.lastUsage : null);
   if (data.usage) P.lastUsage = Object.assign({ ws }, data.usage);
-  rail.replaceChildren(...[
+  fillRail([
     h('h2', null, 'Apps'), ...appsShown(true).map(a => railBtn(a.name, a.icon, P.app === a.id, () => { track('cloud', 'app.' + a.id); showApp(a.id); }, 'rt-happbtn ' + a.id + (a.parent ? ' rt-hsub' : ''))),
     h('h2', null, 'Benches'),
     ...places.flatMap(w => w.id === ws
@@ -4349,7 +4526,7 @@ async function fillHome({ quiet } = {}) {
   // the tools: sort, grid or rows, a new folder
   const listing = P.view !== 'history' && P.view !== 'bin', sortHere = P.view === 'links' ? ['changed', 'name', 'size'] : Object.keys(SORTS);
   // (the benches as a table: its headings sort it, so the list of orders is for the cards)
-  const tbl = homeView.rows && !['history', 'links'].includes(P.view);
+  const tbl = homeView.rows && !['history', 'links'].includes(P.view), phone = onPhone();
   const showWhere = !!(P.q || P.view === 'recent' || P.view === 'bin');
   // the order in use: the one kept, where it is among those of this list
   const sortKey = sortHere.includes(ord.sort) && (ord.sort !== 'folder' || showWhere) ? ord.sort : 'changed';
@@ -4536,6 +4713,10 @@ async function fillHome({ quiet } = {}) {
     return;
   }
   // folders, then benches: as cards, or as the rows of a table
+  // (on a phone a row is two lines in place of cells: the name, then the rest. Its ticks show once something is picked, with
+  // Select in a ⋯ menu; a tap picks then, and otherwise opens, on an app's page too, which has no preview beside it there)
+  const cells = tbl && !phone, beside = appPage && !phone, tapPicks = () => phone && picked.size + pickedF.size > 0;
+  const withSelect = (items, fn, more) => (phone ? [items[0], ['Select', 'check', fn], more, ...items.slice(1)] : items);
   const bin = P.view === 'bin';
   // the folders here; in a search, those whose names match it, wherever they are
   const foldersHere = P.q ? (P.view === 'links' ? [] : folders.filter(f => f.name.toLowerCase().includes(P.q.toLowerCase()) || stay.has('f:' + f.id)).sort((a, b) => nameOrder(a.name, b.name)))
@@ -4545,10 +4726,10 @@ async function fillHome({ quiet } = {}) {
     const tick = can ? h('input', { type: 'checkbox', class: 'rt-hpick', 'aria-label': 'Pick the folder “' + f.name + '”', title: 'Pick it' }) : h('span');
     const pickF = () => { if (pickedF.has(f.id)) pickedF.delete(f.id); else pickedF.add(f.id); paintPicked(); };
     if (can) tick.addEventListener('click', e => { e.stopPropagation(); pickF(); });
-    const open = h('button', { type: 'button', class: 'rt-hopen', title: 'Open the folder “' + (P.q ? pathText(f.id) : f.name) + '”', onclick: e => { if (can && (e.ctrlKey || e.metaKey || e.shiftKey)) { e.preventDefault(); pickF(); } else goFolder(f.id, e); } }, homeIcon('folder'), h('span', null, f.name),
-      tbl ? null : h('small', { class: 'rt-hdots' }), tbl ? null : h('small', { class: 'rt-hcount' }));
+    const open = h('button', { type: 'button', class: 'rt-hopen', title: 'Open the folder “' + (P.q ? pathText(f.id) : f.name) + '”', onclick: e => { if (can && (tapPicks() || e.ctrlKey || e.metaKey || e.shiftKey)) { e.preventDefault(); pickF(); } else goFolder(f.id, e); } }, homeIcon('folder'), h('span', null, f.name),
+      cells ? null : h('small', { class: 'rt-hdots' }), cells ? null : h('small', { class: 'rt-hcount' }));
     const card = h('div', { class: 'rt-hcard folder' + (tbl ? ' rt-hrow' : ''), 'data-folder': f.id, draggable: 'true', hidden: !!appPage },
-      ...(tbl ? [tick, open, h('span', { class: 'rt-hc app rt-hdots' }), showWhere ? h('span', { class: 'rt-hc where' }, f.parent_id && byId.get(f.parent_id) ? pathLink(f.parent_id) : top) : null, h('span', { class: 'rt-hc when' }), h('span', { class: 'rt-hc size rt-hcount' })] : [can ? tick : null, open]),
+      ...(cells ? [tick, open, h('span', { class: 'rt-hc app rt-hdots' }), showWhere ? h('span', { class: 'rt-hc where' }, f.parent_id && byId.get(f.parent_id) ? pathLink(f.parent_id) : top) : null, h('span', { class: 'rt-hc when' }), h('span', { class: 'rt-hc size rt-hcount' })] : [can ? tick : null, open]),
       writer ? more : null);
     const rename = () => {
       if (!can) return false;
@@ -4558,9 +4739,10 @@ async function fillHome({ quiet } = {}) {
       return true;
     };
     card.renameHere = rename;
-    more.addEventListener('click', () => openHomeMenu(more, folderItems(f, more, rename)));
+    const cardItems = () => (can ? withSelect(folderItems(f, more, rename), pickF) : folderItems(f, more, rename));
+    more.addEventListener('click', () => openHomeMenu(more, cardItems()));
     dragFrom(card, () => (pickedF.has(f.id) ? pickedNow() : { benches: [], folders: [f] }));
-    onMenu(card, more, () => folderItems(f, more, rename));
+    onMenu(card, more, cardItems);
     return dropOn(card, { folder: f.id });
   });
   let benches = data.benches.slice();
@@ -4607,7 +4789,7 @@ async function fillHome({ quiet } = {}) {
       !bin && writer ? act('Delete', 'trash', () => binItems(bs, fs), 'danger') : null,
       bin && writer ? act('Restore', 'restore', () => restoreItems(bs)) : null,
       bin && purges ? act('Delete for good', 'trash', () => purgeItems(bs), 'danger') : null,
-      tbl || whole ? null : h('button', { type: 'button', class: 'rt-link', id: 'homePickAll', title: 'Ctrl+A', onclick: () => homeKeys.all() }, 'Select all'),
+      cells || whole ? null : h('button', { type: 'button', class: 'rt-link', id: 'homePickAll', title: 'Ctrl+A', onclick: () => homeKeys.all() }, 'Select all'),
       h('button', { type: 'button', class: 'rt-link', title: 'Escape', onclick: () => { picked.clear(); pickedF.clear(); paintPicked(); } }, 'Clear')].filter(Boolean));
   };
   const pick = (id, e) => {
@@ -4619,9 +4801,10 @@ async function fillHome({ quiet } = {}) {
     const app = appOf(b.tool), drag = !bin, file = b.tool === 'file';
     // a file's tag is its kind (STL, ZMX…); a project's its app
     const kindTag = file ? (b.name.slice(b.name.lastIndexOf('.') + 1) || 'file').toUpperCase() : shortOf(app.id), kindTitle = file ? (FILE_KINDS[fileKind(b.name)] || { label: 'File' }).label + ': a file the apps read in' : oneOf(app.id) + ': it opens in ' + inApp(app.id);
+    const tag = () => h('span', { class: 'rt-htool ' + app.id, title: kindTitle }, kindTag);
     const more = h('button', { type: 'button', class: 'rt-hmore', 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': 'More for ' + b.name, title: 'More' }, '⋯');
     const moveTo = () => choose(more, 'Move “' + b.name + '” to', [...placesFor([]).filter(([v]) => v !== (b.folder_id || '')), ...wsChoices([])], moveChosen([b], []), moveFoot([]));
-    const name = h('b', { class: 'rt-hname', title: b.name, onclick: e => press(e), ondblclick: () => twice() }, tbl ? null : h('span', { class: 'rt-htool ' + app.id, title: kindTitle }, kindTag), b.name);
+    const name = h('b', { class: 'rt-hname', title: b.name, onclick: e => press(e), ondblclick: () => twice() }, tbl ? null : tag(), b.name);
     const rename = () => {
       if (!can || bin) return false;
       const old = [...name.childNodes];
@@ -4632,7 +4815,8 @@ async function fillHome({ quiet } = {}) {
     // a file: downloaded, or uploaded again over (the same kind), renamed, moved and deleted as a project is
     const again = () => { const inp = h('input', { type: 'file', accept: acceptOf([fileKind(b.name)].filter(Boolean)) });
       inp.addEventListener('change', () => { const f = inp.files[0]; if (f) homeSay(() => replaceFile(b.id, f, b.version), m => 'Uploaded again: “' + b.name + '” is version ' + m.version + ' now. Projects that took it in are offered the new one.')(); }); inp.click(); };
-    const items = () => bin ? [
+    const items = () => withSelect(does(), () => pick(b.id), tbl && showWhere && b.folder_id && byId.has(b.folder_id) && !bin ? ['Go to its folder', 'folder', go('folder', b.folder_id)] : null);
+    const does = () => bin ? [
       writer ? ['Restore', 'restore', () => restoreItems([b])] : viewing ? viewNote() : null,
       file ? null : ['History', 'history', () => { Object.assign(P, { view: 'history', history: { id: b.id, name: b.name } }); fillHome(); }],
       purges ? 'sep' : null,
@@ -4665,10 +4849,10 @@ async function fillHome({ quiet } = {}) {
       : h('span', { class: 'thumb rt-nopic rt-happpic ' + app.id, title: 'No picture yet: it is drawn the next time this is saved in ' + app.name }, homeIcon(app.icon || 'bench'));
     // a click opens it in its app (Ctrl or Shift picks it instead). On an app's page a click, or the keyboard on it, shows
     // it beside the list, where Open is; a double-click or Enter opens it
-    const show = () => { if (appPage && P.sel !== b.id) { P.sel = b.id; fillPreview(); } };
-    const press = e => { if (e.ctrlKey || e.metaKey || e.shiftKey) { e.preventDefault(); pick(b.id, e); } else if (bin) more.click(); else if (file) homeDownload(b); else if (appPage && e.detail > 0) show(); else homeOpenBench(b.id, null, b); };
-    const twice = () => { if (appPage) homeOpenBench(b.id, null, b); };
-    const open = h('button', { type: 'button', class: 'rt-hopen', title: bin ? b.name : appPage ? 'Show “' + b.name + '” beside the list; a double-click opens it' : file ? 'Download “' + b.name + '”' : 'Open “' + b.name + '” in ' + app.name,
+    const show = () => { if (beside && P.sel !== b.id) { P.sel = b.id; fillPreview(); } };
+    const press = e => { if (tapPicks() || e.ctrlKey || e.metaKey || e.shiftKey) { e.preventDefault(); pick(b.id, e); } else if (bin) more.click(); else if (file) homeDownload(b); else if (beside && e.detail > 0) show(); else homeOpenBench(b.id, null, b); };
+    const twice = () => { if (beside) homeOpenBench(b.id, null, b); };
+    const open = h('button', { type: 'button', class: 'rt-hopen', title: bin ? b.name : beside ? 'Show “' + b.name + '” beside the list; a double-click opens it' : file ? 'Download “' + b.name + '”' : 'Open “' + b.name + '” in ' + app.name,
       onclick: e => press(e), ondblclick: twice,
       onfocus: show }, pic);
     const tick = h('input', { type: 'checkbox', class: 'rt-hpick', 'aria-label': 'Pick “' + b.name + '”', title: 'Pick it (Ctrl-click picks one more, Shift-click a run)' });
@@ -4682,8 +4866,9 @@ async function fillHome({ quiet } = {}) {
     const waits = !bin && kept.some(k => k.id === b.id && k.waiting) ? h('small', { class: 'rt-hwaits', title: 'Changes made in this browser that are not in the cloud yet. They are sent when it is open in ' + inApp(b.tool) + ' and there is a connection.' }, homeIcon('cloud'), 'Changes waiting in this browser') : null;
     const card = h('div', { class: 'rt-hcard' + (tbl ? ' rt-hrow' : '') + (P.flash === b.id ? ' flash' : ''), 'data-bench': b.id, draggable: drag ? 'true' : null },
       tick, open,
-      ...(tbl ? [h('div', { class: 'rt-hinfo' }, name, waits, fork, who),
-        h('span', { class: 'rt-hc app' }, h('span', { class: 'rt-htool ' + app.id, title: kindTitle }, kindTag)),
+      ...(tbl && phone ? [h('div', { class: 'rt-hinfo' }, name, h('small', null, tag(), [showWhere ? whereText(b) || top : null, when, kb(b.size_bytes)].filter(Boolean).join(' · ')), waits, fork, who)]
+        : tbl ? [h('div', { class: 'rt-hinfo' }, name, waits, fork, who),
+        h('span', { class: 'rt-hc app' }, tag()),
         showWhere ? h('span', { class: 'rt-hc where' }, whereLink || top) : null,
         h('span', { class: 'rt-hc when' }, when), h('span', { class: 'rt-hc size' }, kb(b.size_bytes))]
       : [h('div', { class: 'rt-hinfo' }, name,
@@ -4709,7 +4894,7 @@ async function fillHome({ quiet } = {}) {
     const all = h('input', { type: 'checkbox', class: 'rt-hpickall', 'aria-label': 'Pick everything here', title: 'Pick everything here' });
     all.addEventListener('click', () => { if (allPicked()) homeKeys.clear(); else homeKeys.all(); });
     out.push(h('div', { class: 'rt-htable' + (showWhere ? ' where' : '') + (bin ? ' bin' : ''), role: 'table' },
-      h('div', { class: 'rt-hrow rt-hth' }, order.length || (foldersToo() && foldersHere.length) ? all : h('span'), h('span'), th('name'), th('app'), showWhere ? th('folder') : null, th('changed', bin ? 'Deleted' : 'Changed'), th('size'), bin ? h('span') : null, h('span')),
+      phone ? null : h('div', { class: 'rt-hrow rt-hth' }, order.length || (foldersToo() && foldersHere.length) ? all : h('span'), h('span'), th('name'), th('app'), showWhere ? th('folder') : null, th('changed', bin ? 'Deleted' : 'Changed'), th('size'), bin ? h('span') : null, h('span')),
       ...folderCards, ...benchCards));
   } else {
     if (folderCards.length) out.push(benchCards.length ? h('h3', null, 'Folders') : null, h('div', { class: 'rt-hgrid folders' }, ...folderCards));
@@ -4761,7 +4946,7 @@ async function fillHome({ quiet } = {}) {
   // (the picked one beside the app's head and its list, from the top: the grid's areas in style.css)
   // the list's tools (sort, view, New folder) over the list they act on, under the app's head
   const listTools = h('div', { class: 'rt-hlisttools' }, document.getElementById('homeTools'));
-  box.replaceChildren(h('div', { class: 'rt-hlaunch' }, appHead(appPage), h('div', { class: 'rt-hexplore' }, listTools, ...out.filter(Boolean)), prev));
+  box.replaceChildren(h('div', { class: 'rt-hlaunch' }, appHead(appPage), h('div', { class: 'rt-hexplore' }, listTools, ...out.filter(Boolean)), beside ? prev : null));
   fillPreview(); paintPicked(); decorate();
 }
 /* an app's files, as a page or a note says them: JEKray benches, coatings, optical designs */
@@ -4872,7 +5057,7 @@ function signedOutView() {
   document.getElementById('homeNote').hidden = true;
   document.getElementById('homeWhere').textContent = 'Your apps and benches';
   const P = cloudPlace, appPage = P.app ? appOf(P.app) : null;
-  rail.replaceChildren(h('h2', null, 'Apps'), ...appsShown(false).map(a => h('button', { type: 'button', onclick: () => showApp(a.id), title: a.name + ': what it does, and its benches', class: 'rt-happbtn ' + a.id + (a.parent ? ' rt-hsub' : ''), 'aria-current': String(P.app === a.id) }, homeIcon(a.icon), h('span', null, a.name))));
+  fillRail([h('h2', null, 'Apps'), ...appsShown(false).map(a => h('button', { type: 'button', onclick: () => showApp(a.id), title: a.name + ': what it does, and its benches', class: 'rt-happbtn ' + a.id + (a.parent ? ' rt-hsub' : ''), 'aria-current': String(P.app === a.id) }, homeIcon(a.icon), h('span', null, a.name)))]);
   homeKeys = null; picked.clear(); pickedF.clear(); drawnPlace = null; drawnFrom = ''; sayOff(null);
   box.classList.remove('rows', 'tbl', 'picking');
   if (appPage) {
@@ -4937,7 +5122,7 @@ function wireHome() {
   // the place in the address: as the page opens, on Back and Forward, and when an app sends this tab somewhere (#parts, an
   // older page's Manage My parts, is the top, where the My parts folder is now)
   readAddress();
-  for (const ev of ['popstate', 'hashchange']) window.addEventListener(ev, () => { closeMenu(); if (readAddress()) { fillHome(); document.getElementById('homeMain').scrollTop = 0; } });
+  for (const ev of ['popstate', 'hashchange']) window.addEventListener(ev, () => { closeMenu(); if (railStep()) return; if (readAddress()) { fillHome(); document.getElementById('homeMain').scrollTop = 0; } });
   // (a double-click on a folder: its second click is not for what has come up in its place)
   for (const ev of ['click', 'dblclick']) document.getElementById('homeList').addEventListener(ev, e => { if (sameClick(e)) { e.preventDefault(); e.stopPropagation(); } }, true);
   document.addEventListener('pointerdown', e => { const m = document.querySelector('.rt-hmenu'); if (m && !m.contains(e.target) && !e.target.closest('[aria-expanded="true"]')) closeMenu(); }, true);
@@ -4957,6 +5142,7 @@ function wireHome() {
   document.getElementById('diffClose').addEventListener('click', () => document.getElementById('diffDialog').close());
   document.getElementById('mergeCancel').addEventListener('click', () => document.getElementById('mergeDialog').close());
   // dark or light, from the bar (System is with them in the account menu)
+  wireRail();
   const themeBtn = document.getElementById('homeTheme');
   themeBtn.append(iconNode('theme'));
   themeBtn.addEventListener('click', () => setSpaceTheme(document.documentElement.dataset.rtTheme === 'dark' ? 'light' : 'dark'));

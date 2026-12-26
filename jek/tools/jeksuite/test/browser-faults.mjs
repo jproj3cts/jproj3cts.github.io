@@ -439,4 +439,61 @@ async function decided(visit) {
   });
 }
 const base0 = p => new URL(p.url()).origin;
-const GROUPS = [saying, finding, layout, decided];
+/* ---------- on a phone (412 px across), and a wide window as it was ---------- */
+const twins = D => {
+  const T = D.benches[WS][0].updated_at, twin = (id, days, size) => ({ id, name: 'Trap for the levitated nanosphere, 1550 nm', tool: 'jekray', folder_id: null, workspace_id: WS, updated_at: T - days * 24 * HOUR, size_bytes: size, version: 1 });
+  D.benches[WS].push(twin('t1', 1, 22000), twin('t2', 9, 15400));
+  D.folders[WS].push({ id: 'f9', name: 'Measurements_for_the_absorption_paper_of_autumn_2026', parent_id: null });
+};
+async function phone(visit) {
+  const PLACES = ['JEKray', 'Optics designer', 'Coating designer', 'JEKrf', 'RF designer', 'JEKion', 'JEKcad', 'My benches', 'Absorption', 'Levisense', 'Levitation lab', 'Recent', 'My links', 'Bin', 'Download everything (.zip)'];
+  const at412 = { width: 412, height: 772 }, isOpen = p => p.evaluate(() => { const r = document.getElementById('homeRail'); return r.classList.contains('open') && getComputedStyle(r).visibility === 'visible' && r.contains(document.activeElement); });
+  const closed = p => p.evaluate(() => getComputedStyle(document.getElementById('homeRail')).visibility === 'hidden' && document.activeElement.id === 'homeMenu' && !document.getElementById('homeMain').inert);
+  const open = async p => { await p.click('#homeMenu'); await p.waitForTimeout(300); };
+  await visit('On a phone, the drawer', async (p, ok, t) => {
+    await p.setViewportSize(at412); await p.waitForTimeout(400);
+    await open(p); const was = await isOpen(p), missed = [];
+    for (const name of PLACES) {
+      const b = p.locator('#homeRail button').filter({ has: p.locator('xpath=self::*[starts-with(normalize-space(.), "' + name + '")]') }).first();
+      try { await b.click({ trial: true, timeout: 1500 }); const r = await b.boundingBox(); if (r.x < 0 || r.x + r.width > 412 || r.height < 40) missed.push([name, r]); } catch (err) { missed.push(name); }
+    }
+    ok('SU-92, 103: on a phone every place in the rail can be pressed, in the drawer, by its name', was && !missed.length, [was, missed]);
+    const inside = []; await p.focus('#homeExport'); await p.keyboard.press('Tab'); inside.push(await isOpen(p)); await p.keyboard.press('Shift+Tab'); inside.push(await p.evaluate(() => document.activeElement.id === 'homeExport'));
+    await p.keyboard.press('Escape'); await p.waitForTimeout(300); const shut = [await closed(p)];
+    await open(p); await p.mouse.click(400, 500); await p.waitForTimeout(300); shut.push(await closed(p));
+    await p.fill('#homeSearch', 'trap'); await p.waitForTimeout(600); await open(p); await p.goBack(); await p.waitForTimeout(400); shut.push(await closed(p) && (await t.benches()).length > 0 && await p.inputValue('#homeSearch') === 'trap');
+    ok('On a phone the drawer keeps the focus, and Escape, a tap beside it and Back close it, the place and the search as they were', inside.every(Boolean) && shut.every(Boolean), [inside, shut]);
+    await open(p); await p.click('#homeRail .rt-htgo:has-text("Levisense")'); await p.waitForSelector('.rt-hcard[data-bench=b3]'); await p.waitForTimeout(300); const there = [await closed(p), new URL(p.url()).hash];
+    await p.goBack(); await p.waitForSelector('.rt-hcard[data-bench=b1]'); const back = [await closed(p), new URL(p.url()).hash];
+    ok('On a phone a place chosen closes the drawer, and one Back is the place before', there.join() === 'true,#folder=f1' && back.join() === 'true,', [there, back]);
+  }, { data: twins });
+  await visit('On a phone, the list', async (p, ok, t) => {
+    await p.setViewportSize(at412); await p.waitForTimeout(400);
+    const small = () => p.evaluate(() => [...document.querySelectorAll('#home button, #home select, #home a, #home input')].filter(e => e.checkVisibility({ visibilityProperty: true }) && e.getBoundingClientRect().height < 39.5).map(e => e.id || e.className));
+    const wide = [], low = [];
+    for (const width of [412, 360]) for (const rows of [false, true]) for (const hash of ['', 'recent', 'bin', 'links', 'app=jekray', 'versions=b1', 'ws=w_lab']) {
+      await p.setViewportSize({ width, height: 700 });
+      await p.evaluate(([rows, hash]) => { localStorage.setItem('jek-home-view', JSON.stringify({ rows })); history.replaceState(null, '', location.pathname + (hash ? '#' + hash : '')); }, [rows, hash]);
+      await p.reload(); await p.waitForSelector('#homeRail h2', { state: 'attached' }); await p.waitForTimeout(150);
+      const over = await p.evaluate(() => ['homeMain', 'homeList', 'homeTools'].map(id => document.getElementById(id)).concat(document.documentElement).filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.id || 'page'));
+      if (over.length) wide.push([width, rows, hash, over]);
+      const s = await small(); if (s.length) low.push([width, rows, hash, s]);
+    }
+    ok('SU-103: on a phone no page is wider than its window, as cards or a list', !wide.length, wide);
+    ok('On a phone everything to press is 40 px high', !low.length, low);
+    await p.setViewportSize(at412); await p.evaluate(() => { localStorage.setItem('jek-home-view', '{"rows":true}'); history.replaceState(null, '', location.pathname); }); await p.reload(); await p.waitForSelector('.rt-hcard[data-bench=t1]');
+    const said = await p.evaluate(() => ['t1', 't2'].map(id => { const c = document.querySelector('.rt-hcard[data-bench=' + id + '] .rt-hinfo'), n = c.querySelector('.rt-hname'), s = c.querySelector('small'); return { name: n.textContent, cut: n.scrollHeight > n.clientHeight + 1 || s.scrollWidth > s.clientWidth + 1, more: s.innerText }; }));
+    ok('SU-91, 102: in a phone’s list a long name is whole, and two of one name are told apart by date and size', said[0].name === said[1].name && !said.some(x => x.cut) && said[0].more !== said[1].more && said.every(x => /\d \w+ \d\d:\d\d.* KB/.test(x.more)), said);
+    const ticks = () => p.evaluate(() => [...document.querySelectorAll('.rt-hpick')].filter(x => x.checkVisibility({ visibilityProperty: true })).length), none = await ticks();
+    await t.menu('.rt-hcard[data-bench=t1]', 'Select'); const all = await ticks(); await p.click('.rt-hcard[data-bench=t2]', { position: { x: 200, y: 20 } });
+    const n = await p.evaluate(() => document.querySelectorAll('.rt-hcard.picked').length), opened = await p.evaluate(() => window.__opened.length);
+    ok('On a phone Select in the ⋯ menu shows the ticks, and a tap then picks', none === 0 && all > 2 && n === 2 && opened === 0, [none, all, n, opened]);
+  }, { data: twins });
+  await visit('A wide window', async (p, ok) => {
+    await p.setViewportSize({ width: 1366, height: 768 }); await p.waitForTimeout(300);
+    const r = await p.evaluate(() => { const e = document.getElementById('homeRail'), b = e.getBoundingClientRect(), s = getComputedStyle(e); return { box: [b.left, b.width, Math.round(innerHeight - b.bottom)], at: s.position, seen: s.visibility, menu: getComputedStyle(document.getElementById('homeMenu')).display, h: e.querySelector('.rt-happbtn').offsetHeight,
+      words: [...e.querySelectorAll('button > span:not(.rt-htwist), #homeExport')].map(x => x.textContent) }; });
+    ok('The rail of a wide window (1366 px) is as it was: 15rem down the side, every place in it, no menu button', r.box.join() === '0,240,0' && r.at === 'static' && r.seen === 'visible' && r.menu === 'none' && r.h < 34 && r.words.join() === PLACES.join(), r);
+  });
+}
+const GROUPS = [saying, finding, layout, decided, phone];

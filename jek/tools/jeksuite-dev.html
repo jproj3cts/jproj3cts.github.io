@@ -19,6 +19,7 @@
   <!-- JEKsuite: the apps and every cloud bench, on a page of its own -->
   <section class="rt-home space-home" id="home" aria-labelledby="homeTitle">
     <header class="rt-hhead">
+      <button class="rt-btn quiet" id="homeMenu" type="button" title="Menu" aria-label="Menu: apps, folders and the Bin" aria-haspopup="dialog" aria-expanded="false" aria-controls="homeRail"></button>
       <h1 id="homeTitle"><a class="rt-hmark space-mark" href="/jek/tools/jeksuite.html" title="JEKsuite: your apps and files">JEK<b>suite</b></a> <span id="homeWhere">Your apps and files</span></h1>
       <input type="search" id="homeSearch" placeholder="Search by name" aria-label="Search files">
       <button class="rt-btn rt-getpro" id="btnGetPro" type="button" hidden title="JEKrayPro: plans and prices">Get Pro</button>
@@ -39,6 +40,8 @@
         <div id="homeList" class="rt-hlist"><p class="rt-hempty">Loading…</p></div>
       </div>
     </div>
+    <!-- on a phone: what is behind the places while they are open over the page; a tap on it closes them -->
+    <div class="rt-hshade" id="homeShade" hidden></div>
     <div class="rt-toast" id="homeToast" role="status"></div>
   </section>
 

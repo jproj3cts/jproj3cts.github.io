@@ -20,7 +20,8 @@
   <section class="rt-home space-home" id="home" aria-labelledby="homeTitle">
     <header class="rt-hhead">
       <button class="rt-btn quiet" id="homeMenu" type="button" title="Menu" aria-label="Menu: apps, folders and the Bin" aria-haspopup="dialog" aria-expanded="false" aria-controls="homeRail"></button>
-      <h1 id="homeTitle"><a class="rt-hmark space-mark" href="/jek/tools/jeksuite.html" title="JEKsuite: your apps and files">JEK<b>suite</b></a> <span id="homeWhere">Your apps and files</span></h1>
+      <a class="rt-switch" id="btnSpace" href="/jek/tools/jeksuite.html" title="JEKsuite: your files and the apps"><span class="rt-switchmark" aria-hidden="true"></span><span class="rt-switchword">JEKsuite</span></a>
+      <h1 id="homeTitle">Files</h1>
       <!-- (a phone has none of these: the browser's own Back, and the path over the list) -->
       <div class="rt-hnav" role="group" aria-label="Go">
         <button class="rt-btn quiet" id="homeBack" type="button" aria-label="Back"></button>
@@ -29,10 +30,12 @@
       </div>
       <nav class="rt-haddr" id="homeAddr" aria-label="Where you are"></nav>
       <input type="search" id="homeSearch" placeholder="Search by name" aria-label="Search files">
+      <button class="rt-btn quiet" id="homePlans" type="button">Plans and prices</button>
       <button class="rt-btn rt-getpro" id="btnGetPro" type="button" hidden title="JEKrayPro: plans and prices">Get Pro</button>
       <button class="rt-btn quiet rt-htheme" id="homeTheme" type="button" title="Dark or light" aria-label="Dark or light"></button>
       <button class="rt-btn rt-acct quiet" id="btnAcct" type="button" aria-haspopup="menu" aria-expanded="false">Sign in</button>
     </header>
+    <main class="rt-hstart" id="homeStart"><p>Loading…</p></main>
     <div class="rt-hcmd" id="homeCmd" role="group" aria-label="Commands"></div>
     <div class="rt-hbody">
       <nav class="rt-hrail" id="homeRail" aria-label="Places"></nav>

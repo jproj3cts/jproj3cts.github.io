@@ -9,21 +9,21 @@ import { expHas, expRead } from '../../../shared/core/exp-list.js';
    listed under it, indented (parent): the Optics designer is JEKray's page as a program of its own (?optic), its
    designs .optic files (the cloud's 'jekoptic'); the Coating designer is JEKfilm's page, its files the cloud's
    'jekfilm'. JEKrf (JEKray's page with ?rf, its benches .jekrf) has its RF designer under it (?rfd, designs .rfd);
-   both are experimental (exp), as JEKion is. short is the name on a bench's tag and a chip. */
+   both are experimental (exp), as JEKion is. short is the name on a bench's tag and a chip; does, its line on JEKsuite's home. */
 export const APPS = [
-  { id: 'jekray', name: 'JEKray', url: '/jek/tools/jekray.html', tab: 'jekray', icon: 'bench', about: '/jek/products/design-software/jekray/',
+  { id: 'jekray', name: 'JEKray', url: '/jek/tools/jekray.html', tab: 'jekray', does: 'Build an optical bench: lasers, lenses, fibre and electronics, in 2D and 3D.', icon: 'bench', about: '/jek/products/design-software/jekray/',
     line: 'A bench simulator for optics, fibre and electronics. Light is traced as rays, Gaussian beams and the diffracted field, in 2D and 3D.' },
   { id: 'jekoptic', name: 'Optics designer', short: 'Optics', parent: 'jekray', url: '/jek/tools/jekray.html?optic', tab: 'jekoptic', icon: 'lens', about: '/jek/products/design-software/jekray/#optics-designer', thing: 'optical design',
     line: 'Lenses, mirrors and stops on one axis designed together, surface by surface: conditions, analyses, the optimiser, tolerancing, drawings and a report. Each design is a .optic, used on any bench.' },
   { id: 'jekfilm', name: 'Coating designer', short: 'Coating', parent: 'jekray', url: '/jek/tools/jekfilm.html', tab: 'jekfilm', icon: 'coat', about: '/jek/products/design-software/jekray/#coating-designer', thing: 'coating',
     line: 'Thin-film coatings designed over a band and a range of angles: anti-reflection, high reflectors, beam splitters and dichroic edges.' },
-  { id: 'jekrf', name: 'JEKrf', exp: 'jekrf', url: '/jek/tools/jekray.html?rf', tab: 'jekrf', icon: 'rf', about: '/jek/docs/jekray/rf/',
+  { id: 'jekrf', name: 'JEKrf', exp: 'jekrf', url: '/jek/tools/jekray.html?rf', tab: 'jekrf', does: 'Put feed horns, RF lenses and mirrors on a bench, traced as rays and Gaussian beams.', icon: 'rf', about: '/jek/docs/jekray/rf/',
     line: 'RF and millimetre-wave quasi-optics: feed horns, RF lenses and mirrors on a bench, traced as rays and Gaussian beams. Each bench is a .jekrf.' },
   { id: 'jekrfd', name: 'RF designer', short: 'RF', parent: 'jekrf', exp: 'jekrf', url: '/jek/tools/jekray.html?rfd', tab: 'jekrfd', icon: 'lens', about: '/jek/docs/jekray/rf/designer/', thing: 'RF design',
     line: 'A feed horn’s beam through RF lenses and mirrors, designed as a whole: conditions, analyses, the optimiser, tolerancing and a lens that can be made. Each design is a .rfd, used on any JEKrf bench.' },
-  { id: 'jekion', name: 'JEKion', exp: 'jekion', url: '/jek/tools/jekion.html', tab: 'jekion', icon: 'ion', about: '/jek/products/design-software/jekion/',
+  { id: 'jekion', name: 'JEKion', exp: 'jekion', url: '/jek/tools/jekion.html', tab: 'jekion', does: 'Fly charged particles through electrodes, traps and lenses.', icon: 'ion', about: '/jek/products/design-software/jekion/',
     line: 'Charged-particle optics: electrodes, ion traps, lenses and time of flight, solved and flown live.' },
-  { id: 'jekcad', name: 'JEKcad', url: '/jek/tools/jekcad.html', tab: 'jekcad', icon: 'cube', about: '/jek/products/design-software/jekcad/', thing: 'part studio',
+  { id: 'jekcad', name: 'JEKcad', url: '/jek/tools/jekcad.html', tab: 'jekcad', does: 'Draw parts and assemblies in 3D, and make drawings from them.', icon: 'cube', about: '/jek/products/design-software/jekcad/', thing: 'part studio',
     line: 'Parametric CAD: sketches with constraints and dimensions, a feature list you can roll back, and solids made on OpenCascade, with STEP in and out.' },
 ];
 /* the apps shown: an experimental one (exp) only to someone signed in who has switched it on (core/exp-list.js) */

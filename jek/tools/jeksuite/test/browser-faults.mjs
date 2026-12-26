@@ -15,7 +15,7 @@ export async function checkFaults(pw, base, only) {
       const calls = await route(p, Object.assign({ signedIn: true }, opts));
       if (opts.data) opts.data(calls.data);
       if (opts.store) await p.addInitScript(s => { for (const [k, v] of Object.entries(s)) localStorage.setItem(k, JSON.stringify(v)); }, opts.store);
-      await p.goto(url + (opts.hash || ''));
+      await p.goto(url + (opts.hash || '#files'));
       await p.waitForSelector(opts.wait || '.rt-hcard'); await p.waitForTimeout(250);
       await run(p, ok, tools(p, calls), calls);
     } catch (err) { ok(name + ': ran to its end', false, err.message.slice(0, 400)); }
@@ -162,7 +162,7 @@ async function finding(visit) {
     const h = await hash(); await p.goBack(); await p.waitForSelector('.rt-hcard[data-bench=b7]');
     ok('SU-14: a history is still there after a reload, and Back leaves it', h === '#versions=b7' && await hash() === '#folder=f3', [h, await hash()]);
     await p.evaluate(() => { location.hash = '#parts'; }); await p.waitForSelector('.rt-hcard[data-bench=b1]');
-    ok('SU-14: #parts is still the top', await crumbs() === 'My files' && await hash() === '', await hash());
+    ok('SU-14: #parts is still the top', await crumbs() === 'My files' && await hash() === '#files', await hash());
   });
   await visit('Clicks', async (p, ok, t) => {
     const opened = () => p.evaluate(() => window.__opened.map(x => x[0]));
@@ -277,22 +277,6 @@ async function layout(visit) {
     await t.rail('My files'); await t.menu('.rt-hcard[data-bench=b2]', 'History'); await p.waitForSelector('.rt-hevs');
     ok('SU-36: with one state only, Compare is not offered', !(await p.$('.rt-hev >> text=Compare…')), 'offered');
   });
-  await visit('An app’s page', async (p, ok, t) => {
-    await t.rail('JEKray');
-    const opened = () => p.evaluate(() => window.__opened.length), at = () => p.evaluate(() => document.querySelector('#homeDetails h2').textContent);
-    const s = await p.evaluate(() => ({ starts: [...document.querySelectorAll('.rt-happhead button')].map(x => x.textContent), nu: document.getElementById('homeNew').offsetParent !== null }));
-    const first = await at(); await p.hover('.rt-hcard[data-bench=zz] .rt-hopen'); await p.waitForTimeout(150); const over = await at();
-    await p.click('.rt-hcard[data-bench=zz] .rt-hopen'); const clicked = [await at(), await opened()];
-    await p.dblclick('.rt-hcard[data-bench=zz] .rt-hname'); const twice = await opened();
-    ok('SU-109: an app’s page has two starting buttons, and no New ▾', s.starts.join() === 'Open JEKray,New bench' && !s.nu, s);
-    ok('SU-110: the details change at a click, not as the pointer passes; a double-click opens it', first === 'JEKray' && over === first && clicked.join() === 'Zinc cell,0' && twice === 1, [first, over, clicked, twice]);
-    await t.rail('My files'); ok('SU-109: New ▾ is back with the benches', await p.isVisible('#homeNew'), 'hidden');
-    await p.click('.rt-hcard[data-bench=zz] .rt-hname'); const sel = await opened(); await p.dblclick('.rt-hcard[data-bench=zz] .rt-hname'); ok('SU-110: and the same in My files', sel === 1 && await opened() === 2, await opened());
-  }, { data: D => D.benches[WS].push({ id: 'zz', name: 'Zinc cell', tool: 'jekray', folder_id: null, workspace_id: WS, updated_at: 1e12, size_bytes: 900, version: 1 }) });
-  await visit('An empty app’s page', async (p, ok, t) => {
-    await t.rail('JEKion'); const words = await p.textContent('#homeList');
-    ok('SU-40: no “benchs” on an empty page', /No JEKion benches here yet/.test(words) && !/benchs/.test(words), words);
-  }, { data: D => { D.benches[WS] = D.benches[WS].filter(b => b.tool !== 'jekion'); } });
   await visit('Signed out, at 1366', async (p, ok) => {
     await p.setViewportSize({ width: 1366, height: 768 });
     ok('SU-3: Sign in is not cut off', await p.evaluate(() => { const b = document.getElementById('btnAcct'); return b.scrollWidth <= b.clientWidth && b.offsetWidth > 50; }), 'cut off');
@@ -457,7 +441,7 @@ const twins = D => {
 };
 async function phone(visit) {
   const PLACES = ['JEKray', 'Optics designer', 'Coating designer', 'JEKrf', 'RF designer', 'JEKion', 'JEKcad', 'My files', 'Absorption', 'Levisense', 'Levitation lab', 'Recent', 'My links', 'Bin', 'Download everything (.zip)'];
-  const WIDE = ['My files', 'Absorption', 'Levisense', 'Levitation lab', 'Recent', 'Shared links', 'Bin', 'JEKray', 'Optics designer', 'Coating designer', 'JEKrf', 'RF designer', 'JEKion', 'JEKcad', 'Download everything (.zip)'];
+  const WIDE = ['My files', 'Absorption', 'Levisense', 'Levitation lab', 'Recent', 'Shared links', 'Bin', 'Download everything (.zip)'];
   const at412 = { width: 412, height: 772 }, isOpen = p => p.evaluate(() => { const r = document.getElementById('homeRail'); return r.classList.contains('open') && getComputedStyle(r).visibility === 'visible' && r.contains(document.activeElement); });
   const closed = p => p.evaluate(() => getComputedStyle(document.getElementById('homeRail')).visibility === 'hidden' && document.activeElement.id === 'homeMenu' && !document.getElementById('homeMain').inert);
   const open = async p => { await p.click('#homeMenu'); await p.waitForTimeout(300); };
@@ -476,13 +460,13 @@ async function phone(visit) {
     ok('On a phone the drawer keeps the focus, and Escape, a tap beside it and Back close it, the place and the search as they were', inside.every(Boolean) && shut.every(Boolean), [inside, shut]);
     await open(p); await p.click('#homeRail .rt-htgo:has-text("Levisense")'); await p.waitForSelector('.rt-hcard[data-bench=b3]'); await p.waitForTimeout(300); const there = [await closed(p), new URL(p.url()).hash];
     await p.goBack(); await p.waitForSelector('.rt-hcard[data-bench=b1]'); const back = [await closed(p), new URL(p.url()).hash];
-    ok('On a phone a place chosen closes the drawer, and one Back is the place before', there.join() === 'true,#folder=f1' && back.join() === 'true,', [there, back]);
+    ok('On a phone a place chosen closes the drawer, and one Back is the place before', there.join() === 'true,#folder=f1' && back.join() === 'true,#files', [there, back]);
   }, { data: twins });
   await visit('On a phone, the list', async (p, ok, t) => {
     await p.setViewportSize(at412); await p.waitForTimeout(400);
     const small = () => p.evaluate(() => [...document.querySelectorAll('#home button, #home select, #home a, #home input')].filter(e => e.checkVisibility({ visibilityProperty: true }) && e.getBoundingClientRect().height < 39.5).map(e => e.id || e.className));
     const wide = [], low = [];
-    for (const width of [412, 360]) for (const rows of [false, true]) for (const hash of ['', 'recent', 'bin', 'links', 'app=jekray', 'versions=b1', 'ws=w_lab']) {
+    for (const width of [412, 360]) for (const rows of [false, true]) for (const hash of ['files', 'recent', 'bin', 'links', 'app=jekray', 'versions=b1', 'ws=w_lab']) {
       await p.setViewportSize({ width, height: 700 });
       await p.evaluate(([rows, hash]) => { localStorage.setItem('jek-home-view', JSON.stringify({ rows })); history.replaceState(null, '', location.pathname + (hash ? '#' + hash : '')); }, [rows, hash]);
       await p.reload(); await p.waitForSelector('#homeRail h2', { state: 'attached' }); await p.waitForTimeout(150);
@@ -492,7 +476,7 @@ async function phone(visit) {
     }
     ok('SU-103: on a phone no page is wider than its window, as cards or a list', !wide.length, wide);
     ok('On a phone everything to press is 40 px high', !low.length, low);
-    await p.setViewportSize(at412); await p.evaluate(() => { localStorage.setItem('jek-home-view', '{"rows":true}'); history.replaceState(null, '', location.pathname); }); await p.reload(); await p.waitForSelector('.rt-hcard[data-bench=t1]');
+    await p.setViewportSize(at412); await p.evaluate(() => { localStorage.setItem('jek-home-view', '{"rows":true}'); history.replaceState(null, '', location.pathname + '#files'); }); await p.reload(); await p.waitForSelector('.rt-hcard[data-bench=t1]');
     const said = await p.evaluate(() => ['t1', 't2'].map(id => { const c = document.querySelector('.rt-hcard[data-bench=' + id + '] .rt-hinfo'), n = c.querySelector('.rt-hname'), s = c.querySelector('small'); return { name: n.textContent, cut: n.scrollHeight > n.clientHeight + 1 || s.scrollWidth > s.clientWidth + 1, more: s.innerText }; }));
     ok('SU-91, 102: in a phone’s list a long name is whole, and two of one name are told apart by date and size', said[0].name === said[1].name && !said.some(x => x.cut) && said[0].more !== said[1].more && said.every(x => /\d \w+ \d\d:\d\d.* KB/.test(x.more)), said);
     const ticks = () => p.evaluate(() => [...document.querySelectorAll('.rt-hpick')].filter(x => x.checkVisibility({ visibilityProperty: true })).length), none = await ticks();
@@ -502,9 +486,9 @@ async function phone(visit) {
   }, { data: twins });
   await visit('A wide window', async (p, ok) => {
     await p.setViewportSize({ width: 1366, height: 768 }); await p.waitForTimeout(300);
-    const r = await p.evaluate(() => { const e = document.getElementById('homeRail'), b = e.getBoundingClientRect(), s = getComputedStyle(e); return { box: [b.left, b.width, Math.round(innerHeight - b.bottom)], at: s.position, seen: s.visibility, menu: getComputedStyle(document.getElementById('homeMenu')).display, h: e.querySelector('.rt-happbtn').offsetHeight,
+    const r = await p.evaluate(() => { const e = document.getElementById('homeRail'), b = e.getBoundingClientRect(), s = getComputedStyle(e); return { box: [b.left, b.width, Math.round(innerHeight - b.bottom)], at: s.position, seen: s.visibility, menu: getComputedStyle(document.getElementById('homeMenu')).display, h: e.querySelector('.rt-htgo').offsetHeight,
       words: [...e.querySelectorAll('button > span:not(.rt-htwist), #homeExport')].map(x => x.textContent) }; });
-    ok('The rail of a wide window (1366 px): 15rem down the side between the commands and the strip, the workspaces and their folders first, then Recent, the links and the Bin, then the apps; no menu button', r.box.slice(0, 2).join() === '0,240' && r.box[2] > 20 && r.at === 'static' && r.seen === 'visible' && r.menu === 'none' && r.h < 34 && r.words.join() === WIDE.join(), r);
+    ok('The rail of a wide window (1366 px): 15rem down the side between the commands and the strip, the workspaces and their folders first, then Recent, the links and the Bin; no apps, no menu button', r.box.slice(0, 2).join() === '0,240' && r.box[2] > 20 && r.at === 'static' && r.seen === 'visible' && r.menu === 'none' && r.h < 34 && r.words.join() === WIDE.join(), r);
     // narrower, the commands are marks with their names in tips, and the details give way; nothing is wider than the window
     await p.setViewportSize({ width: 1024, height: 768 }); await p.waitForTimeout(400);
     const m = await p.evaluate(() => ({ words: [...document.querySelectorAll('#homeCmd .w')].filter(x => x.offsetWidth).length, tips: [...document.querySelectorAll('#homeCmd button')].filter(x => x.offsetWidth).every(x => x.title && (x.getAttribute('aria-label') || x.id === 'homeNew')), side: document.getElementById('homeDetails').offsetWidth, over: document.documentElement.scrollWidth > innerWidth || document.getElementById('homeMain').scrollWidth > document.getElementById('homeMain').clientWidth }));

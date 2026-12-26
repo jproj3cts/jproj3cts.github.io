@@ -2,7 +2,7 @@ import { installHooks } from '../../../shared/core/app-hooks.js';
 import { usageStart, wireUsage } from '../../../shared/io/usage.js';
 import { closeMenu, themeApply, toast } from './dom.js';
 import { account, accountKnown, accountLoaded, accountShown, authOutcome, wireAccount } from '../../../shared/io/account.js';
-import { fillHome, openAccountMenu, placeAddress, showExperimental, spaceAccountExtra, step, wireHome } from './home.js';
+import { fillHome, keepPlace, openAccountMenu, placeAddress, showExperimental, spaceAccountExtra, step, wireHome } from './home.js';
 import { EXP_KEY, EXP_PICKS } from '../../../shared/core/exp-list.js';
 
 /* ==========================================================================
@@ -17,7 +17,7 @@ if (!window.name) window.name = 'jeksuite';
 // the benches, once the account is known (signed in, or signed out for sure)
 // the shared account's hooks: the hub's name and toasts, its pop-up account menu (made as it opens) with the theme in it
 installHooks({
-  appName: 'JEKsuite', toast,
+  appName: 'JEKsuite', toast, keepWork: keepPlace,
   accountChanged: () => { if (account || accountKnown) fillHome(); },
   accountMenuExtra: spaceAccountExtra, accountMenuDone: closeMenu, openAccountMenu,
 });

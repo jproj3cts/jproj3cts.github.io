@@ -11,7 +11,7 @@ export async function check(pw, base, shots) {
     {
       const p = await b.newPage({ viewport: { width: 1300, height: 860 } }), errs = []; p.on('pageerror', e => errs.push(e.message));
       await route(p, { signedIn: false });
-      await p.goto(base + '/jek/tools/jeksuite.html');
+      await p.goto(base + '/jek/tools/jeksuite.html#files');
       await p.waitForSelector('#homeSignIn', { timeout: 10000 }).catch(() => {});
       const s = await p.evaluate(() => ({ signIn: !!document.getElementById('homeSignIn'), apps: [...document.querySelectorAll('.rt-happlinks button')].map(a => a.textContent), cards: document.querySelectorAll('.rt-happ').length, appsBtn: !!document.getElementById('homeApps'), btn: document.getElementById('btnAcct').textContent }));
       ok('Signed out: a sign-in panel, and the apps under it as buttons (no cards, no Apps button), JEKrf and JEKion not among them (experimental, for accounts)', s.signIn && s.apps.join() === 'Open JEKray,Open Optics designer,Open Coating designer,Open JEKcad' && !s.cards && !s.appsBtn && s.btn === 'Sign in', JSON.stringify(s));
@@ -26,12 +26,6 @@ export async function check(pw, base, shots) {
       await p.evaluate(() => [...document.querySelectorAll('.rt-hmenu button')].find(x => x.textContent === 'JEKray bench').click());
       const nw = await p.evaluate(() => window.__opened.slice(-1)[0]);
       ok('Signed out: New › JEKray bench starts one in the app itself (#new)', nw && nw[0] === '/jek/tools/jekray.html#new', JSON.stringify(nw));
-      // an app's launch page, signed out: what it does, the ways to start, and a sign-in line for its benches
-      await p.evaluate(() => [...document.querySelectorAll('#homeRail button')].find(x => x.textContent === 'JEKray').click());
-      await p.waitForSelector('.rt-happhead', { timeout: 5000 }).catch(() => {});
-      const so = await p.evaluate(() => ({ hash: location.hash, head: !!document.querySelector('.rt-happhead.jekray'), open: !!document.getElementById('appOpen'), signIn: /Sign in to see your JEKray benches/.test(document.getElementById('homeList').textContent), opened: window.__opened.length }));
-      ok('Signed out: the rail’s JEKray opens its launch page here, with a sign-in line for its benches', so.hash === '#app=jekray' && so.head && so.open && so.signIn, JSON.stringify(so));
-      if (shots) await p.screenshot({ path: shots + '/jeksuite-launch-signed-out.png' });
       ok('Signed out: no page errors', !errs.length, errs.join(' | '));
       await p.close();
     }
@@ -39,14 +33,13 @@ export async function check(pw, base, shots) {
     {
       const p = await b.newPage({ viewport: { width: 1300, height: 860 } }), errs = []; p.on('pageerror', e => errs.push(e.message));
       await route(p, { signedIn: true, free: true });
-      await p.goto(base + '/jek/tools/jeksuite.html');
+      await p.goto(base + '/jek/tools/jeksuite.html#files');
       await p.waitForSelector('.rt-hempty', { timeout: 10000 }).catch(() => {});
       const list = await p.evaluate(() => (document.querySelector('.rt-hempty') || {}).textContent);
       if (shots) await p.screenshot({ path: shots + '/jeksuite-free.png' });
-      await p.evaluate(() => [...document.querySelectorAll('#homeRail button')].find(x => x.textContent === 'JEKray').click());
-      await p.waitForSelector('.rt-happhead', { timeout: 5000 }).catch(() => {});
-      const app = await p.evaluate(() => (document.querySelector('#homeList .rt-hempty') || {}).textContent);
-      ok('A free account’s empty list says that the cloud needs JEKrayPro and where its work is kept, and does not send it to Save to cloud', [list, app].every(t => /needs JEKrayPro.*in this browser/.test(t) && !/Save to cloud/.test(t)), JSON.stringify([list, app]));
+      await p.goto(base + '/jek/tools/jeksuite.html'); await p.waitForSelector('#startFiles', { timeout: 5000 }).catch(() => {});
+      const app = await p.evaluate(() => (document.querySelector('.rt-htile.files p') || {}).textContent);
+      ok('A free account’s empty list, and its home, say that the cloud needs JEKrayPro and where its work is kept, and does not send it to Save to cloud', [list, app].every(t => /needs? JEKrayPro.*in this browser/.test(t) && !/Save to cloud/.test(t)), JSON.stringify([list, app]));
       ok('A free account: no page errors', !errs.length, errs.join(' | '));
       await p.close();
     }
@@ -55,7 +48,7 @@ export async function check(pw, base, shots) {
       const p = await b.newPage({ viewport: { width: 1300, height: 860 } }), errs = []; p.on('pageerror', e => errs.push(e.message));
       const calls = await route(p, { signedIn: true });
       await p.addInitScript(() => { try { localStorage.removeItem('jek-home-view'); } catch (e) { /* fine */ } });
-      await p.goto(base + '/jek/tools/jeksuite.html');
+      await p.goto(base + '/jek/tools/jeksuite.html#files');
       await p.waitForSelector('.rt-hcard[data-bench]', { timeout: 10000 }).catch(() => {});
       const s = await p.evaluate(() => ({ benches: [...document.querySelectorAll('.rt-hcard[data-bench]')].map(c => c.dataset.bench), tools: [...document.querySelectorAll('.rt-hcard[data-bench] .rt-hkind')].map(t => t.textContent),
         folders: document.querySelectorAll('.rt-hcard.folder').length, cards: document.querySelectorAll('.rt-happ').length, acct: document.getElementById('btnAcct').classList.contains('in') }));
@@ -64,45 +57,11 @@ export async function check(pw, base, shots) {
       const rail = await p.evaluate(() => [...document.querySelectorAll('#homeRail button')].map(x => x.textContent));
       const tree = await p.evaluate(() => [...document.querySelectorAll('#homeRail .rt-htnode .rt-htgo')].map(x => x.textContent));
       await p.click('#homeKinds'); const chips0 = await p.evaluate(() => [...document.querySelectorAll('.rt-hmenu button')].map(x => x.textContent)); await p.keyboard.press('Escape');
-      ok('My files: the workspace’s folders as a tree in the rail, each with what it holds, and the kinds there are here under the Kind heading', tree.join() === 'Absorption4,Levisense3' && rail.includes('My files') && rail.includes('Bin') && !rail.includes('All benches') && chips0.join() === 'Every kind,Folder2,JEKion bench1,JEKray bench1' && rail.indexOf('My files') < rail.indexOf('Recent') && rail.indexOf('Shared links') < rail.indexOf('JEKray'), JSON.stringify([rail, tree, chips0]));
-      // the rail's JEKion: its launch page here (not a new tab), its benches alone, the last changed picked, Open in JEKion
-      const n0 = await p.evaluate(() => window.__opened.length);
-      await p.evaluate(() => [...document.querySelectorAll('#homeRail button')].find(x => x.textContent === 'JEKion').click());
-      await p.waitForSelector('.rt-happhead.jekion', { timeout: 5000 }).catch(() => {}); await p.waitForTimeout(200);
-      const ion = await p.evaluate(() => ({ hash: location.hash, opened: window.__opened.length, benches: [...document.querySelectorAll('.rt-hcard[data-bench]')].map(c => c.dataset.bench),
-        side: (document.querySelector('#homeDetails h2') || {}).textContent, cur: [...document.querySelectorAll('#homeRail button[aria-current=true]')].map(x => x.textContent) }));
-      ok('The rail’s JEKion opens its launch page here: its benches alone, in the same list with the same details', ion.hash === '#app=jekion' && ion.opened === n0 && ion.benches.join() === 'b2' && ion.side === 'JEKion' && ion.cur.join() === 'JEKion', JSON.stringify(ion));
-      if (shots) await p.screenshot({ path: shots + '/jeksuite-launch-jekion.png' });
-      await p.click('.rt-hcard[data-bench=b2]'); await p.click('#sideOpen'); await p.waitForTimeout(200);
-      const op = await p.evaluate(() => window.__opened.slice(-1)[0]);
-      ok('Open in JEKion: the bench in JEKion’s tab, at #cloud=<id>', op && op[0] === '/jek/tools/jekion.html#cloud=b2' && op[1] === 'jekion', JSON.stringify(op));
-      // JEKray's: a click shows a bench beside the list, a double-click or Enter opens it; its folders count its benches
-      await p.evaluate(() => [...document.querySelectorAll('#homeRail button')].find(x => x.textContent === 'JEKray').click());
-      await p.waitForSelector('.rt-happhead.jekray', { timeout: 5000 }).catch(() => {}); await p.waitForTimeout(300);
-      const n1 = await p.evaluate(() => window.__opened.length);
-      await p.click('.rt-hcard[data-bench=b1] .rt-hopen'); await p.waitForTimeout(150);
-      const ray = await p.evaluate(() => ({ benches: [...document.querySelectorAll('.rt-hcard[data-bench]')].map(c => c.dataset.bench), sel: !!document.querySelector('.rt-hcard[data-bench=b1].picked') && document.querySelector('#homeDetails h2').textContent === 'Spectrophotometer', opened: window.__opened.length,
-        counts: [...document.querySelectorAll('.rt-hcard.folder .rt-hcount')].map(x => x.textContent), starts: [...document.querySelectorAll('.rt-happhead button.rt-btn')].map(x => x.textContent) }));
-      ok('JEKray’s launch page: its benches alone, the one clicked shown (not opened), its folders count its benches (Absorption the one in its folder Old runs), New bench (its designers are in the rail, under it)', ray.benches.join() === 'b1' && ray.sel && ray.opened === n1 && ray.counts.join() === '1 bench,1 bench'
-        && ray.starts.join('|') === 'Open JEKray|New bench', JSON.stringify(ray));
-      if (shots) await p.screenshot({ path: shots + '/jeksuite-launch-dark.png' });
-      await p.dblclick('.rt-hcard[data-bench=b1] .rt-hopen'); await p.waitForTimeout(150);
-      const dbl = await p.evaluate(() => window.__opened.slice(-1)[0]);
-      await p.focus('.rt-hcard[data-bench=b1] .rt-hopen'); await p.keyboard.press('Enter'); await p.waitForTimeout(150);
-      const ent = await p.evaluate(() => [window.__opened.slice(-1)[0], window.__opened.length]);
-      ok('A double-click, or Enter, opens the bench in JEKray', dbl && dbl[0] === '/jek/tools/jekray.html#cloud=b1' && ent[0][0] === '/jek/tools/jekray.html#cloud=b1' && ent[1] === n1 + 2, JSON.stringify([dbl, ent]));
-      // anything else in the rail leaves it; the back button comes back to it
-      await p.evaluate(() => [...document.querySelectorAll('#homeRail button')].find(x => x.textContent === 'My files' || x.textContent === 'All benches').click());
-      await p.waitForTimeout(300);
-      const left = await p.evaluate(() => ({ hash: location.hash, head: !!document.querySelector('.rt-happhead'), benches: [...document.querySelectorAll('.rt-hcard[data-bench]')].map(c => c.dataset.bench) }));
-      await p.goBack(); await p.waitForTimeout(400);
-      const back = await p.evaluate(() => ({ hash: location.hash, head: !!document.querySelector('.rt-happhead.jekray') }));
-      ok('My files in the rail leaves the launch page; Back returns to it', !left.hash && !left.head && left.benches.join() === 'b2,b1' && back.hash === '#app=jekray' && back.head, JSON.stringify([left, back]));
-      await p.evaluate(() => [...document.querySelectorAll('#homeRail button')].find(x => x.textContent === 'All benches' || x.textContent === 'My files').click());
-      await p.waitForTimeout(300);
+      ok('My files: the workspace’s folders as a tree in the rail, each with what it holds, no app among them, and the kinds there are here under the Kind heading', tree.join() === 'Absorption4,Levisense3' && rail.includes('My files') && rail.includes('Bin') && !rail.includes('All benches') && chips0.join() === 'Every kind,Folder2,JEKion bench1,JEKray bench1' && rail.indexOf('My files') < rail.indexOf('Recent') && rail.includes('Shared links') && !rail.includes('JEKray'), JSON.stringify([rail, tree, chips0]));
       await p.dblclick('.rt-hcard[data-bench=b1] .rt-hname'); await p.waitForTimeout(200);
       const op2 = await p.evaluate(() => window.__opened.slice(-1)[0]);
-      ok('A JEKray bench opens in JEKray’s tab', op2 && op2[0] === '/jek/tools/jekray.html#cloud=b1' && op2[1] === 'jekray', JSON.stringify(op2));
+      await p.focus('.rt-hcard[data-bench=b2] .rt-hopen'); await p.keyboard.press('Enter'); await p.waitForTimeout(150); const ent = await p.evaluate(() => window.__opened.slice(-1)[0]);
+      ok('A double-click opens a JEKray bench in JEKray’s tab, and Enter a JEKion one in JEKion’s', op2 && op2[0] === '/jek/tools/jekray.html#cloud=b1' && op2[1] === 'jekray' && ent[0] === '/jek/tools/jekion.html#cloud=b2' && ent[1] === 'jekion', JSON.stringify([op2, ent]));
       // New: only what can be started (opening an app is on its page), a bench in each app first, then JEKray's designers
       await p.click('#homeNew');
       const kinds = await p.evaluate(() => [...document.querySelectorAll('.rt-hmenu button')].map(x => x.textContent));
@@ -177,33 +136,62 @@ export async function check(pw, base, shots) {
         await p.evaluate(() => { localStorage.setItem('jekray-theme', 'light'); document.documentElement.dataset.rtTheme = 'light'; });
         await p.waitForTimeout(500);
         await p.screenshot({ path: shots + '/jeksuite-light.png' });
-        await p.evaluate(() => { location.hash = 'app=jekray'; }); await p.waitForTimeout(600);
-        await p.screenshot({ path: shots + '/jeksuite-launch-light.png' });
         await p.setViewportSize({ width: 390, height: 800 }); await p.waitForTimeout(400);
-        await p.screenshot({ path: shots + '/jeksuite-launch-phone.png', fullPage: true });
-        await p.evaluate(() => { location.hash = ''; }); await p.waitForTimeout(500);
         await p.screenshot({ path: shots + '/jeksuite-phone.png' });
       }
       ok('Signed in: no page errors', !errs.length, errs.join(' | '));
       await p.close();
     }
-    // a link to an app's launch page: #app=jekion
+    // an app's page there used to be: its link opens every file of that app, in every folder
     {
       const p = await b.newPage({ viewport: { width: 1300, height: 860 } }), errs = []; p.on('pageerror', e => errs.push(e.message));
       await route(p, { signedIn: true });
-      await p.goto(base + '/jek/tools/jeksuite.html#app=jekion');
-      await p.waitForSelector('.rt-happhead.jekion', { timeout: 10000 }).catch(() => {}); await p.waitForTimeout(200);
-      const d = await p.evaluate(() => ({ benches: [...document.querySelectorAll('.rt-hcard[data-bench]')].map(c => c.dataset.bench), where: document.getElementById('homeWhere').textContent }));
-      ok('#app=jekion opens JEKion’s launch page', d.benches.join() === 'b2' && d.where === 'JEKion' && !errs.length, JSON.stringify(d) + errs.join(' | '));
+      const got = {};
+      for (const app of ['jekion', 'jekoptic', 'jekfilm', 'jekcad']) {
+        await p.goto(base + '/jek/tools/jeksuite.html#app=' + app); await p.reload(); await p.waitForSelector('#homeEvery', { timeout: 10000 }).catch(() => {}); await p.waitForTimeout(300);
+        got[app] = await p.evaluate(() => [[...document.querySelectorAll('.rt-hcard')].map(c => c.dataset.bench).join(), document.getElementById('homeEvery').textContent, document.getElementById('homeCrumbs').textContent, location.hash].join('|'));
+      }
+      ok('#app=<id> opens Files with every file of that app alone, from every folder (one the API marked JEKray’s known by its content), and says so', got.jekion === 'b2|Only JEKion benches shown, from every folder of My files. Show all files|My files › JEKion benches|#app=jekion'
+        && /^b9\|Only optical designs/.test(got.jekoptic) && /^b5\|Only coatings/.test(got.jekfilm) && /^b8,b6\|Only JEKcad parts/.test(got.jekcad), JSON.stringify(got));
+      await p.click('#homeEvery button'); await p.waitForSelector('.rt-hcard.folder');
+      ok('Show all files leaves it for My files', await p.evaluate(() => location.hash) === '#files' && !errs.length, errs.join(' | '));
       await p.close();
+    }
+    // JEKsuite's home: what the page is with nothing in its address
+    {
+      const p = await b.newPage({ viewport: { width: 1366, height: 768 } }), errs = []; p.on('pageerror', e => errs.push(e.message));
+      const calls = await route(p, { signedIn: true });
+      await p.goto(base + '/jek/tools/jeksuite.html'); await p.waitForSelector('[data-carry]', { timeout: 10000 }).catch(() => {});
+      const at = await p.evaluate(() => ({ h1: [...document.querySelectorAll('h1')].filter(x => x.offsetWidth).map(x => x.textContent).join(), tiles: [...document.querySelectorAll('.rt-htile')].map(t => t.querySelector('h2').textContent + ':' + [...t.querySelectorAll('button')].map(x => x.textContent).join('/')), carry: [...document.querySelectorAll('[data-carry]')].map(c => c.dataset.carry).join(), team: document.querySelector('[data-carry=b4]').textContent, use: document.getElementById('startUse').textContent, files: !!document.getElementById('homeRail').offsetWidth }));
+      ok('The home, signed in: Files, the apps with their designers under them, and the last four files of every workspace', at.h1 === 'JEKsuite' && at.tiles.join('|') === 'Files:Open Files|JEKray:Optics designer/Coating designer/Open/New bench|JEKcad:Open/New part|JEKrf:RF designer/Open/New bench|JEKion:Open/New bench' && at.carry === 'b1,b4,b5,b6' && /Shared trapJEKion bench .*in Levitation lab/.test(at.team) && /^9 files · 42 KB of 1.00 GB used$/.test(at.use) && !at.files, JSON.stringify(at));
+      await p.click('[data-carry=b1]'); const op = await p.evaluate(() => window.__opened.pop());
+      await p.click('.rt-htilesub.jekoptic'); const sub = await p.evaluate(() => window.__opened.pop());
+      await p.click('#startFiles'); await p.waitForSelector('.rt-hcard[data-bench=b1]'); const there = await p.evaluate(() => [location.hash, document.getElementById('homeTitle').offsetWidth > 0]);
+      await p.goBack(); await p.waitForSelector('#startFiles', { state: 'visible' }); const back = await p.evaluate(() => location.hash);
+      await p.waitForSelector('#startRecent'); await p.click('#startRecent'); await p.waitForSelector('.rt-hcard[data-bench=b7]');
+      ok('and each goes where it says: a file and a designer to its tab, Files and the recent ones to the page, Back to the home', op[0].endsWith('jekray.html#cloud=b1') && sub[1] === 'jekoptic' && there.join() === '#files,true' && back === '' && await p.evaluate(() => location.hash) === '#recent' && !errs.length, JSON.stringify([op, sub, there, back, errs]));
+      for (const h of ['benches', 'parts']) { await p.goto(base + '/jek/tools/jeksuite.html#' + h); await p.reload(); await p.waitForSelector('.rt-hcard[data-bench=b1]', { timeout: 5000 }).catch(() => {}); ok('#' + h + ', an older link, is still the files', !!(await p.$('.rt-hcard[data-bench=b1]')), 'not there'); }
+      // back from signing in or paying: the place left
+      for (const way of ['jekauth=ok', 'jekbilling=done']) {
+        await p.goto(base + '/jek/tools/jeksuite.html#folder=f1'); await p.reload(); await p.waitForSelector('.rt-hcard[data-bench=b3]');
+        await p.evaluate(() => sessionStorage.setItem('jeksuite-back', location.hash)); await p.goto(base + '/jek/tools/jeksuite.html?' + way); await p.waitForSelector('.rt-hcard[data-bench=b3]', { timeout: 5000 }).catch(() => {});
+        ok('Back with ?' + way.split('=')[0] + ': the folder it was left at', await p.evaluate(() => location.hash) === '#folder=f1' && !!(await p.$('.rt-hcard[data-bench=b3]')), await p.evaluate(() => location.href));
+      }
+      await p.close();
+      const q = await b.newPage({ viewport: { width: 390, height: 800 } }); q.on('pageerror', e => errs.push(e.message)); await route(q, { signedIn: false });
+      await q.goto(base + '/jek/tools/jeksuite.html'); await q.waitForSelector('#startSignIn');
+      const out = await q.evaluate(() => ({ h1: document.querySelector('#homeStart h1').textContent, tiles: [...document.querySelectorAll('.rt-htile')].map(t => t.querySelector('h2').textContent + ':' + [...t.querySelectorAll('.rt-actions button')].map(x => x.textContent).join('/')).join('|'), cad: /Making a part needs a free account/.test(document.querySelector('.rt-htile.jekcad').textContent), one: new Set([...document.querySelectorAll('.rt-htile')].map(t => t.getBoundingClientRect().left)).size, over: document.documentElement.scrollWidth > innerWidth || document.getElementById('homeStart').scrollWidth > innerWidth, low: [...document.querySelectorAll('#home button, #home a')].filter(e => e.checkVisibility() && e.offsetHeight < 40).map(e => e.id || e.textContent) }));
+      await q.click('.rt-htile.jekray .rt-btn >> text=Try an example'); await q.click('.rt-htile.jekcad .rt-btn >> text=Try an example'); const tried = await q.evaluate(() => window.__opened.map(x => x[0]).join());
+      ok('The home, signed out, on a phone: one column, the apps to open or try, and what an account is for', out.h1 === 'Optics, coatings and CAD in your browser' && out.tiles === 'Files:Sign in to see your files|JEKray:Open/Try an example|JEKcad:Open/Try an example' && out.cad && out.one === 1 && !out.over && !out.low.length && tried === '/jek/tools/jekray.html#demo=michelson,/jek/tools/jekcad.html#demo=lens-mount-plate' && !errs.length, JSON.stringify([out, tried, errs]));
+      await q.close();
     }
     // experimental features: off, JEKion is out of the rail and New; JEKsuite's dialog turns it on, for every app
     {
       const p = await b.newPage({ viewport: { width: 1300, height: 860 } }), errs = []; p.on('pageerror', e => errs.push(e.message));
       await route(p, { signedIn: true, exp: false });
-      await p.goto(base + '/jek/tools/jeksuite.html');
+      await p.goto(base + '/jek/tools/jeksuite.html#files');
       await p.waitForSelector('.rt-hcard[data-bench]', { timeout: 10000 }).catch(() => {}); await p.waitForTimeout(300);
-      const rail = () => p.evaluate(() => [...document.querySelectorAll('#homeRail .rt-happbtn')].map(x => x.textContent));
+      const rail = async () => { await p.goto(base + '/jek/tools/jeksuite.html'); await p.waitForSelector('#startCarry > *', { timeout: 5000 }).catch(() => {}); const x = await p.evaluate(() => [...document.querySelectorAll('.rt-htile h2, .rt-htilesub')].map(x => x.textContent)); await p.goto(base + '/jek/tools/jeksuite.html#files'); await p.waitForSelector('.rt-hcard[data-bench]'); return x; };
       const off = await rail();
       await p.click('#homeNew');
       const kinds = await p.evaluate(() => [...document.querySelectorAll('.rt-hmenu button')].map(x => x.textContent));
@@ -229,79 +217,18 @@ export async function check(pw, base, shots) {
       const stored = await p.evaluate(() => localStorage.getItem('jek-raytracer-experimental'));
       await p.evaluate(() => document.getElementById('homeExpDialog').close()); await p.waitForTimeout(300);
       const on = await rail();
-      ok('Experimental features off: JEKrf, its RF designer and JEKion are not in the rail or New', !off.includes('JEKion') && !off.includes('JEKrf') && !off.includes('RF designer') && !kinds.includes('JEKion bench') && !kinds.includes('RF design') && off.includes('JEKcad'), JSON.stringify([off, kinds]));
-      ok('The account menu’s Experimental features: the apps JEKrf and JEKion first, the switch kept for every app, both then in the rail', dlg.apps.slice(0, 2).join() === 'jekrf,jekion' && dlg.apps.includes('pic') && !dlg.on && stored === '1' && on.includes('JEKion') && on.includes('JEKrf') && !errs.length, JSON.stringify([dlg, stored, on, errs]));
+      ok('Experimental features off: JEKrf, its RF designer and JEKion are not on the home or in New', !off.includes('JEKion') && !off.includes('JEKrf') && !off.includes('RF designer') && !kinds.includes('JEKion bench') && !kinds.includes('RF design') && off.includes('JEKcad'), JSON.stringify([off, kinds]));
+      ok('The account menu’s Experimental features: the apps JEKrf and JEKion first, the switch kept for every app, both then on the home', dlg.apps.slice(0, 2).join() === 'jekrf,jekion' && dlg.apps.includes('pic') && !dlg.on && stored === '1' && on.includes('JEKion') && on.includes('JEKrf') && !errs.length, JSON.stringify([dlg, stored, on, errs]));
       await p.goto(base + '/jek/tools/jeksuite.html#experimental');
       await p.waitForSelector('#homeExpDialog[open]', { timeout: 5000 }).catch(() => {});
       ok('#experimental (JEKray’s Help item) opens the dialog', !!(await p.$('#homeExpDialog[open]')), '');
-      await p.close();
-    }
-    // JEKray's designers: under it in the rail, indented; the Optics designer's page lists its designs (.optic), and
-    // New there makes one in the cloud, opened in the designer's own tab
-    {
-      const p = await b.newPage({ viewport: { width: 1300, height: 860 } }), errs = []; p.on('pageerror', e => errs.push(e.message));
-      const calls = await route(p, { signedIn: true });
-      await p.goto(base + '/jek/tools/jeksuite.html#app=jekoptic');
-      await p.waitForSelector('.rt-happhead.jekoptic', { timeout: 10000 }).catch(() => {}); await p.waitForTimeout(300);
-      const d = await p.evaluate(() => ({ rail: [...document.querySelectorAll('#homeRail .rt-happbtn')].map(x => (x.classList.contains('rt-hsub') ? '  ' : '') + x.textContent),
-        head: document.querySelector('.rt-happhead h2').textContent, parent: (document.querySelector('.rt-happhead .rt-hparent') || {}).textContent, held: !!document.getElementById('appHeld'),
-        benches: document.querySelectorAll('.rt-hcard[data-bench]').length, counts: [...document.querySelectorAll('.rt-hcard.folder:not([hidden]) .rt-hcount')].map(x => x.textContent), where: document.getElementById('homeWhere').textContent }));
-      ok('The rail lists each app’s designers under it, indented: JEKray’s Optics and Coating designers, JEKrf’s RF designer; then JEKion and JEKcad', d.rail.join('|') === 'JEKray|  Optics designer|  Coating designer|JEKrf|  RF designer|JEKion|JEKcad', d.rail.join('|'));
-      ok('#app=jekoptic: the Optics designer’s page, JEKray above its name, its designs alone, counted in their folder', d.head === 'Optics designer' && d.parent === 'JEKray' && !d.held && !d.benches && d.counts.join() === '1 optical design' && d.where === 'Optics designer', JSON.stringify(d));
-      const posted = p.waitForRequest(r => r.method() === 'POST' && /\/v1\/workspaces\/w_me\/benches$/.test(r.url()));
-      await p.click('#appNew'); await p.click('#spaceNewMake');
-      const made = JSON.parse(JSON.parse((await posted).postData()).content); await p.waitForTimeout(300);
-      const op = await p.evaluate(() => window.__opened.slice(-1)[0]);
-      ok('New optical design: a .optic made in the cloud (its own uid), opened in the Optics designer’s tab', made.format === 'jekoptic' && /^o[a-z0-9]{8,}$/.test(made.uid) && op && op[0] === '/jek/tools/jekray.html?optic#cloud=bnew' && op[1] === 'jekoptic', JSON.stringify([made, op]));
-      await p.click('#appOpen'); await p.waitForTimeout(200);
-      const op2 = await p.evaluate(() => window.__opened.slice(-1)[0]);
-      ok('Open Optics designer: its own page, in its own tab', op2 && op2[0] === '/jek/tools/jekray.html?optic' && op2[1] === 'jekoptic', JSON.stringify(op2));
-      if (shots) await p.screenshot({ path: shots + '/jeksuite-launch-jekoptic.png' });
-      ok('The Optics designer’s page: no page errors', !errs.length, errs.join(' | '));
-      await p.close();
-    }
-    // JEKfilm's launch page: its coatings alone, in their folders, counted as coatings; one opens in JEKfilm
-    {
-      const p = await b.newPage({ viewport: { width: 1300, height: 860 } }), errs = []; p.on('pageerror', e => errs.push(e.message));
-      await route(p, { signedIn: true });
-      await p.goto(base + '/jek/tools/jeksuite.html#app=jekfilm');
-      await p.waitForSelector('.rt-happhead.jekfilm', { timeout: 10000 }).catch(() => {}); await p.waitForTimeout(300);
-      const d = await p.evaluate(() => ({ benches: [...document.querySelectorAll('.rt-hcard[data-bench]')].map(c => c.dataset.bench), counts: [...document.querySelectorAll('.rt-hcard.folder:not([hidden]) .rt-hcount')].map(x => x.textContent), put: [...document.querySelectorAll('.rt-hcard.folder[hidden]')].map(c => c.dataset.folder),
-        starts: [...document.querySelectorAll('.rt-happhead button.rt-btn')].map(x => x.textContent), about: !!document.querySelector('.rt-happhead a') }));
-      ok('#app=jekfilm: the Coating designer’s launch page, its coatings counted in their folders, a folder with none of them not shown, New coating, About', !d.benches.length && d.counts.join() === '1 coating' && d.put.join() === 'f1' && d.starts.join('|') === 'Open Coating designer|New coating' && d.about, JSON.stringify(d));
-      await p.dblclick('.rt-hcard.folder:has-text("Absorption")');
-      await p.waitForSelector('.rt-hcard[data-bench=b5]', { timeout: 5000 }).catch(() => {}); await p.waitForTimeout(200);
-      const tag = await p.evaluate(() => { const c = document.querySelector('.rt-hcard[data-bench=b5]'); return c && [c.querySelector('.rt-hkind').textContent, c.querySelector('.rt-hkindic').className, c.querySelector('.rt-hopen').title]; });
-      await p.click('.rt-hcard[data-bench=b5]'); await p.click('#sideOpen'); await p.waitForTimeout(200);
-      const op = await p.evaluate(() => window.__opened.slice(-1)[0]);
-      ok('A coating in its folder, marked Coating, opens in the Coating designer’s tab', tag && tag[0] === 'Coating' && /jekfilm/.test(tag[1]) && /opens it in Coating designer/.test(tag[2]) && op && op[0] === '/jek/tools/jekfilm.html#cloud=b5' && op[1] === 'jekfilm', JSON.stringify([tag, op]));
-      if (shots) await p.screenshot({ path: shots + '/jeksuite-launch-jekfilm.png' });
-      ok('JEKfilm’s launch page: no page errors', !errs.length, errs.join(' | '));
-      await p.close();
-    }
-    // JEKcad's launch page: its part studios alone, counted in their folders; one opens in JEKcad's tab
-    {
-      const p = await b.newPage({ viewport: { width: 1300, height: 860 } }), errs = []; p.on('pageerror', e => errs.push(e.message));
-      await route(p, { signedIn: true });
-      await p.goto(base + '/jek/tools/jeksuite.html#app=jekcad');
-      await p.waitForSelector('.rt-happhead.jekcad', { timeout: 10000 }).catch(() => {}); await p.waitForTimeout(300);
-      const d = await p.evaluate(() => ({ counts: [...document.querySelectorAll('.rt-hcard.folder .rt-hcount')].map(x => x.textContent), starts: [...document.querySelectorAll('.rt-happhead button.rt-btn')].map(x => x.textContent), where: document.getElementById('homeWhere').textContent }));
-      ok('#app=jekcad: JEKcad’s launch page, its part studios counted in their folders (one the API marked JEKray’s among them, known by its content), New part studio', d.where === 'JEKcad' && d.counts.join() === '1 part studio,1 part studio' && d.starts.join('|') === 'Open JEKcad|New part studio', JSON.stringify(d));
-      await p.dblclick('.rt-hcard.folder:has-text("Levisense")');
-      await p.waitForSelector('.rt-hcard[data-bench=b6]', { timeout: 5000 }).catch(() => {}); await p.waitForTimeout(200);
-      const tag = await p.evaluate(() => { const c = document.querySelector('.rt-hcard[data-bench=b6]'); return c && [c.querySelector('.rt-hkind').textContent, c.querySelector('.rt-hkindic').className]; });
-      await p.click('.rt-hcard[data-bench=b6]'); await p.click('#sideOpen'); await p.waitForTimeout(200);
-      const op = await p.evaluate(() => window.__opened.slice(-1)[0]);
-      ok('A part studio in its folder, marked JEKcad, opens in JEKcad’s tab', tag && tag[0] === 'JEKcad part' && /jekcad/.test(tag[1]) && op && op[0] === '/jek/tools/jekcad.html#cloud=b6' && op[1] === 'jekcad', JSON.stringify([tag, op]));
-      if (shots) await p.screenshot({ path: shots + '/jeksuite-launch-jekcad.png' });
-      ok('JEKcad’s launch page: no page errors', !errs.length, errs.join(' | '));
       await p.close();
     }
     // the file system: the tree, the chips, the table, picking, dragging, names typed in place
     {
       const p = await b.newPage({ viewport: { width: 1300, height: 860 } }), errs = []; p.on('pageerror', e => errs.push(e.message));
       const calls = await route(p, { signedIn: true });
-      await p.goto(base + '/jek/tools/jeksuite.html');
+      await p.goto(base + '/jek/tools/jeksuite.html#files');
       await p.waitForSelector('.rt-hcard[data-bench]', { timeout: 10000 }).catch(() => {}); await p.waitForTimeout(300);
       const benchesNow = () => p.evaluate(() => [...document.querySelectorAll('.rt-hcard[data-bench]')].map(c => c.dataset.bench));
       const railGo = t => p.evaluate(t => [...document.querySelectorAll('#homeRail button')].find(x => x.textContent.startsWith(t)).click(), t);

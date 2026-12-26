@@ -674,3 +674,45 @@ html, body { margin: 0; background: var(--jek-well); }
   .rt-hbinnote .rt-btn { min-height: 28px; }
 }
 @media (min-width: 62.01rem) { .desk .rt-htable.bin.where .rt-hrow { grid-template-columns: 1.9rem minmax(7rem, 1fr) 7rem minmax(4.5rem, 6rem) 10.5rem 3.6rem 5.8rem 1.6rem; column-gap: 0.5rem; } }
+
+/* ---------- JEKsuite's home, and the mark in every bar's corner ---------- */
+.rt-hhead #homeTitle { flex: none; margin: 0; padding-left: 0.8rem; border-left: 1px solid var(--jek-line); font-size: 1.1rem; }
+.space-home .rt-hhead #homePlans { display: none; margin-left: auto; }
+.at-home :is(#homeTitle, .rt-hnav, .rt-haddr, #homeSearch, .rt-hcmd, .rt-hbody, .rt-hstrip, #homeMenu, #btnGetPro) { display: none !important; }
+.at-home .rt-hhead #homePlans { display: inline-flex; }
+.rt-hstart { display: none; }
+.at-home .rt-hstart { display: block; flex: 1; overflow-y: auto; padding: 2rem max(1.2rem, calc((100% - 74rem) / 2)) 3rem; }
+.rt-hstart h1 { margin: 0; font-size: 1.75rem; line-height: 1.2; }
+.rt-hstart .rt-hstartline { margin: 0.4rem 0 1.4rem; font-size: 1.05rem; color: var(--jek-ink-soft); }
+.rt-htiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(19rem, 100%), 1fr)); gap: 0.9rem; }
+.rt-htile { display: flex; flex-direction: column; gap: 0.5rem; padding: 1rem 1.1rem 1.1rem; background: var(--jek-panel); border: 1px solid var(--jek-line); border-top: 3px solid var(--app-ink, var(--rt-pick-line)); border-radius: 3px; }
+.rt-htile.files { --app-ink: var(--rt-pick-line); }
+.rt-htile h2 { display: flex; align-items: center; gap: 0.6rem; margin: 0; font-size: 1.2rem; }
+.rt-htile h2 .ic { width: 22px; height: 22px; color: var(--app-ink); }
+.rt-htile p { margin: 0; font-size: 0.92rem; line-height: 1.45; color: var(--jek-ink-soft); }
+.rt-htile .rt-actions { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 0.4rem; margin: auto 0 0; padding-top: 0.3rem; }
+.rt-htilesubs { display: flex; flex-wrap: wrap; gap: 0.2rem 1rem; margin-left: -0.3rem; }
+.rt-htilesub { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 28px; padding: 0 0.3rem; font: inherit; font-size: 0.9rem; color: var(--jek-ink); background: none; border: 0; border-radius: 2px; cursor: pointer; }
+.rt-htilesub:hover { background: var(--jek-well); }
+.rt-htilesub .ic { color: var(--app-ink); }
+.rt-hcarryhead { display: flex; align-items: baseline; justify-content: space-between; margin: 1.8rem 0 0.7rem; }
+.rt-hcarryhead h2 { margin: 0; font-size: 1.15rem; }
+.rt-hcarryhead .rt-link { min-height: 24px; }
+.rt-hcarry { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr)); gap: 0.9rem; }
+.rt-hcarrycard { display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; padding: 0 0 0.7rem; font: inherit; text-align: left; color: var(--jek-ink); background: var(--jek-panel); border: 1px solid var(--jek-line); border-radius: 3px; overflow: hidden; cursor: pointer; }
+.rt-hcarrycard:hover { border-color: var(--jek-line-2, var(--jek-ink-soft)); }
+.rt-hcarrycard .thumb { display: grid; place-items: center; width: 100%; aspect-ratio: 5 / 2; object-fit: cover; margin-bottom: 0.45rem; background: var(--rt-bench); }
+.rt-hcarrycard span.thumb { background: color-mix(in srgb, var(--app-ink) 13%, var(--jek-panel)); color: var(--app-ink); }
+.rt-hcarrycard :is(b, small) { padding: 0 0.8rem; overflow: hidden; text-overflow: ellipsis; }
+.rt-hcarrycard small { font-size: 0.82rem; color: var(--jek-ink-soft); }
+.rt-hstart .rt-hkept { margin-top: 1.8rem; }
+@media (max-width: 700px) {
+  .at-home .rt-hstart { padding: 1.2rem 16px 3rem; }
+  .rt-hstart h1 { font-size: 1.45rem; }
+  .rt-hhead #homeTitle { flex: 1; padding-left: 0.6rem; }
+  .rt-htilesub { min-height: 40px; }
+  .rt-hcarryhead .rt-link { min-height: 40px; }
+  .rt-hcarrycard { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); padding: 0; column-gap: 0; min-height: 4.6rem; align-content: center; }
+  .rt-hcarrycard .thumb { grid-row: 1 / 4; height: 100%; aspect-ratio: auto; margin: 0; }
+}
+@media (max-width: 700px) { .rt-hsaid { margin: 0 0 0.6rem !important; padding: 0 0.6rem; font-size: 0.85rem; background: var(--jek-panel); border-left: 3px solid var(--jek-cyan); } .rt-hsaid .rt-link { min-height: 40px; } }

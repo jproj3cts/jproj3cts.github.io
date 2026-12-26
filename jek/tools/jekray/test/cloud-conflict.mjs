@@ -800,6 +800,13 @@ await scene('54 the bar\u2019s line: not saved yet, then saved a few seconds aft
   S.out = true; await nudge(p, 92); await p.waitForTimeout(6500); st.push(await see()); const tip = await p.evaluate(() => document.getElementById('btnSave').title);
   return [/^Saved to the cloud/.test(st[0].line) && st[1].line === 'Not saved yet' && /^Not saved/.test(st[1].menu) && st[1].dot === st[1].menu && /^Saved to the cloud \d\d:\d\d$/.test(st[2].line) && st[2].menu === st[2].line && head() === 3 && st[3].line === 'Signed out: kept in this browser' && /^Signed out/.test(tip) && !/free account/.test(tip) && st[0].at === st[1].at && st[1].tab === 'Bench | JEKray', JSON.stringify({ st, tip })];
 });
+await scene('57 another file opened in the one tab: what was there is said to be closed, with the way back', async ({ p, edit, save }) => {
+  await edit(91); await save(); const note = () => p.evaluate(() => (document.getElementById('stay-closed') || {}).textContent || ''), st = {};
+  await p.evaluate(() => { location.hash = '#cloud=b1@1'; }); await p.waitForTimeout(1500); await ready(p); st.note = await note(); st.name = await p.inputValue('#projName');
+  await p.click('#stay-closed button', { timeout: 3000 }).catch(() => { throw new Error('no note ' + JSON.stringify(st)); }); await p.waitForTimeout(1500); await ready(p); st.back = await p.evaluate(() => window.JEKray.byName('C').x); st.linked = await p.evaluate(() => (JSON.parse(localStorage.getItem('jek-raytracer-session-v1')).cloudLink || {}).id || null); st.same = await note();
+  await p.evaluate(() => { location.hash = '#cloud=b1'; }); await p.waitForTimeout(1200); st.again = await note();
+  return [/is closed: .*\(version 1\).* opened in its place\. It is saved in the cloud/.test(st.note) && st.back === 91 && st.linked === 'b1' && !st.same && !st.again, JSON.stringify(st)];
+});
 if (!process.argv.some(a => /^--(offline|tabs|only=)/.test(a))) failed += await cloudApps(b);
 await b.close(); srv.close();
 console.log(failed ? failed + ' failed' : 'all passed'); process.exit(failed ? 1 : 0);

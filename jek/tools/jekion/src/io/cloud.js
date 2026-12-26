@@ -164,12 +164,14 @@ async function cloudOpen(id, version, still) {
     const w = window.open(app.url + '#cloud=' + id + (version ? '@' + version : ''), app.tab); if (w) w.focus(); toast('“' + meta.name + '” is ' + app.what + ': opened in ' + app.name); return;
   }
   // (its name is the cloud's, whatever the content was called when it was saved: renamed or forked in JEKsuite since)
+  const left = saver.tookPlace();
   if (!version) setCloudOpening(true);
   try { if (!openProjectData(Object.assign(JSON.parse(b.content), meta.name ? { name: version ? versionName(meta.name, version) : meta.name } : {}), '“' + (meta.name || 'bench') + '”' + (version ? ', version ' + version : '') + ' from the cloud')) return; }
   finally { setCloudOpening(false); }
   // an old version opens as a copy: Save to cloud makes it a new bench
   if (version) { cloudLink(null); toast(openedOld(meta.name, version, 'bench'), false, { label: 'Open the newest', fn: () => openCloudBench(meta.id) }); }
   else { cloudLink({ id: meta.id, ws: meta.workspace_id, version: meta.version, name: meta.name, dirty: false }); }
+  left(version ? null : meta.id, version ? versionName(meta.name, version) : meta.name);
   return true;
 }
 /* a newer version taken up: the view and what is selected stay as they are; and nothing is left to undo behind it */

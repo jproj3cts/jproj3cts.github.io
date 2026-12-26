@@ -234,12 +234,14 @@ async function cloudOpen(id, version, still) {
   }
   // (its name is the cloud's, whatever the content was called when it was saved: renamed or forked in JEKsuite since)
   const data = Object.assign(JSON.parse(b.content), meta.name ? { name: version ? versionName(meta.name, version) : meta.name } : {});
+  const left = saver.tookPlace(heldLink(cloud));
   if (!version) setCloudOpening(true);
   try { openProjectData(data, '“' + (meta.name || 'bench') + '”' + (version ? ', version ' + version : '') + ' from the cloud'); }
   finally { setCloudOpening(false); }
   // an old version opens as a copy: Save to cloud makes it a new bench
   if (version) { cloudLink(null); toast(openedOld(meta.name || 'bench', version, 'bench', false), false, { label: 'Open the newest', fn: () => openCloudBench(meta.id).catch(err => toast(err.message, true)) }); }
   else { baseKeep(meta, b.content); cloudLink({ id: meta.id, ws: meta.workspace_id, version: meta.version, name: meta.name, dirty: false }); noteRecent({ kind: 'cloud', id: meta.id, label: meta.name || 'Cloud bench' }); }
+  left(version ? null : meta.id, data.name);
   return true;
 }
 /* The newer version of the bench that is here, taken up under someone's eyes: the tab on show, each tab's view, the 3D view,

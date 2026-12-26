@@ -1,5 +1,5 @@
 import { placeBack, placeNew } from '../core/bench-place.js';
-import { stayNote } from '../ui/stay-note.js';
+import { stayNote, stayNoteOff } from '../ui/stay-note.js';
 
 /* ==========================================================================
    Saving a cloud bench, for every app (JEKray, JEKion, JEKfilm, JEKcad): one set of rules, so that none of them writes
@@ -571,6 +571,17 @@ export function cloudSaver(app) {
     window.addEventListener('online', () => setTimeout(sendKept, 1500));
     window.addEventListener('pageshow', e => { if (e.persisted) leaseStart(); });
   }
+  /* asked as another file is about to open here (an app has one tab), and what it gives called once it has (its id, or null
+     for a copy of a version, and its name): what was here is said to be closed, for a while, with the way back to it */
+  function tookPlace(l = app.link()) {
+    const was = l && { id: l.id, name: l.name, dirty: l.dirty };
+    return (id, name) => {
+      if (!was || was.id === id || typeof document === 'undefined') return;
+      const el = stayNote('closed', '\u201c' + was.name + '\u201d is closed: \u201c' + name + '\u201d opened in its place. ' + (was.dirty ? 'Its last changes are on their way to the cloud.' : 'It is saved in the cloud.'),
+        [{ label: 'Open it again', fn: () => { location.hash = '#cloud=' + was.id; } }]);
+      setTimeout(() => { if (el.isConnected) stayNoteOff('closed'); }, 15000);
+    };
+  }
   /* a new link, or none */
   function relink(link) { looked = 0; since = 0; fault = null; following = false; own = false; clearTimeout(timer); clearTimeout(waiting); timer = waiting = null; again = false; app.unask(); app.setLink(link); return leaseStart(); }
   /* how things stand, for savedWords. (Offline is said of changes the cloud has not had) */
@@ -582,7 +593,7 @@ export function cloudSaver(app) {
     sayOut: () => (standing(app.link()) === 'out' ? (sayOut(), true) : false),
     outAtSave: async () => (standing(app.link()) === 'out' && !(app.lookAgain && await app.lookAgain()) ? (sayOut(), true) : false),
     lease, push, edited, linked, unchanged: link => nothingNew(link), takeName, leaseStart, leaseRenew, leaseStop, takeOver, heard, wire,
-    relink, openUnsent, sendKept,
+    relink, tookPlace, openUnsent, sendKept,
     sendLeft,
     /* another bench has taken this one's place (File > New, Open, an example): the last changes to the one that left
        (text, name: as it was) go up, and what is here now is no longer the cloud's */

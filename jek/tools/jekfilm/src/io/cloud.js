@@ -236,11 +236,13 @@ async function filmCloudOpen(id, version, still) {
   }
   let d = null;
   try { d = JSON.parse(b.content); } catch (err) { toast('That coating could not be read', true); return; }
+  const left = saver.tookPlace();
   filmOpening = !version;
   try { if (!openFilmData(Object.assign(d, { name: version ? versionName(meta.name, version) : meta.name }))) return; } finally { filmOpening = false; }
   // an old version opens as a copy: Save to the cloud makes it a coating of its own
   if (version) { setFilmLink(null); toast(openedOld(meta.name, version, 'coating'), false, { label: 'Open the newest', fn: () => openCloudFilm(meta.id) }); }
   else { setFilmLink({ id: meta.id, ws: meta.workspace_id, folder: meta.folder_id || null, version: meta.version, name: meta.name, dirty: false }); }
+  left(version ? null : meta.id, version ? versionName(meta.name, version) : meta.name);
   filmAutosave(); track('cloud', 'film-open');
   return true;
 }

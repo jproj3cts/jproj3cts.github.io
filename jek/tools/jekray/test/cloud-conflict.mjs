@@ -49,7 +49,8 @@
     45  Versions kept in this browser: the bench as it stands first, and no "Before opening Opening the bench"
     46  the clash window: the menu's own words, what differs, Decide later, no button picked out; the newer one opened: a note that stays,
         and Open mine
-    47  New from JEKsuite over a bench that is not saved: said, and opened again */
+    47  New from JEKsuite over a bench that is not saved: said, and opened again
+    48  the version both came from is in no history (the other side's autosave): the two can still be merged, after a reload too */
 import { createServer } from 'node:http'; import { readFile } from 'node:fs'; import { extname, join } from 'node:path'; import { fileURLToPath } from 'node:url';
 import { cloudApps } from './cloud-apps.mjs';
 // --new-api: the API as migration 0025 makes it, else as before; --root=<dir>: another build of the site (an old page)
@@ -439,7 +440,8 @@ await scene('25 kept as a copy', async ({ p, S, other, edit, save }) => {
   await p.click('#ccCopy'); await p.waitForTimeout(1800);
   return [was && !(await dot()) && S.made.length === 1 && S.pics.includes('n1'), JSON.stringify({ was, dot: await dot(), made: S.made.length, pics: S.pics })];
 });
-await scene('26 not to be merged', async ({ p, S, other, edit, save }) => {
+await scene('26 not to be merged', async ({ p, S, other, edit, save, reload }) => {
+  await p.evaluate(() => sessionStorage.removeItem('jek-cloud-base')); await reload();                       // (nor in this tab: a copy from another day; scene 48 has it here)
   S.kept.delete(2); S.versions.push(await other(o => { o.elements[1].x = 120; }));
   await edit(70); await save();
   const st = await p.evaluate(() => ({ merge: !document.getElementById('ccMerge').hidden, why: document.getElementById('ccWhyNot') && !document.getElementById('ccWhyNot').hidden ? document.getElementById('ccWhyNot').textContent : '' }));
@@ -730,6 +732,13 @@ await scene('47 New over a bench that is not saved', async ({ p, ctx, say }) => 
   q = await again(ctx, '#new'); const n = () => q.evaluate(() => [window.JEKray.project().elements.length, window.JEKray.byName('C')?.x ?? null]), st = { fresh: await n(), note: await q.evaluate(() => document.getElementById('stay-kept')?.textContent || '') };
   await q.click('#stay-kept button'); await q.waitForTimeout(800); st.back = await n(); st.dot = await q.evaluate(() => !document.getElementById('saveDot').hidden);
   return [st.fresh[0] === 0 && /“Mine” was not saved/.test(st.note) && st.back[1] === 95 && st.dot, JSON.stringify(st)];
+});
+await scene('48 merged from a version in no history', async ({ p, S, other, edit, save, reload }) => {
+  await p.goto(origin + '/jek/tools/jekray.html?x#cloud=b1'); await ready(p); S.kept.delete(2);
+  await nudge(p, 70); await p.waitForTimeout(700); S.versions.push(await other(o => { const c = o.elements.find(e => e.id === 'C'), s = o.elements.find(e => e.id === 'S'); c.x = 80; s.y = 5; })); S.by = SAM;
+  const st = []; for (const again of [false, true]) { if (again) { await p.click('#ccLater'); await reload(); } await save(); await p.waitForTimeout(600); st.push(await p.evaluate(() => ({ open: document.getElementById('cloudConflict').open, merge: !document.getElementById('ccMerge').hidden }))); }
+  await p.click('#ccMerge'); await p.waitForTimeout(1200); const text = await p.evaluate(() => document.querySelector('dialog[open]')?.textContent || '');
+  return [st.every(x => x.open && x.merge) && /Nothing clashes/.test(text), JSON.stringify({ st, text: text.slice(0, 200) })];
 });
 // the other apps that save to the cloud, by the same rules
 if (!process.argv.some(a => /^--(offline|tabs|only=)/.test(a))) failed += await cloudApps(b);

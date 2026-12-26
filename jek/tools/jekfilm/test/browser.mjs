@@ -179,7 +179,7 @@ export async function check(pw, base, shots) {
       await p.waitForFunction(() => window.JEKfilm.link()?.version === 3);
       await p.click('#filmAddLayer');
       await p.keyboard.press('Control+s');
-      await p.waitForFunction(() => document.getElementById('filmStatus').textContent.includes('not saved'));
+      await p.waitForFunction(t => document.getElementById('filmStatus').textContent.includes(t), status === 401 ? 'have been signed out. Sign in to go on saving' : 'not saved');
       await p.waitForFunction(() => JSON.parse(localStorage.getItem('jek-film-v1'))?.layers.length === 3);
       const state = await p.evaluate(() => ({
         link: window.JEKfilm.link(), layers: window.JEKfilm.film().layers,

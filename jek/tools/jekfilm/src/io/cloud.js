@@ -148,9 +148,9 @@ function filmConflict(words, answers) {
   const link = filmLink;
   let dlg = document.getElementById('filmConflict');
   if (!dlg) { dlg = h('dialog', { class: 'rt-dialog', id: 'filmConflict', 'aria-labelledby': 'filmConflictTitle' }); document.body.append(dlg); }
-  const done = () => dlg.close(), b = (label, fn) => h('button', { class: 'rt-btn', type: 'button', onclick: () => { done(); fn(); } }, label);
+  const done = () => dlg.close(), b = (label, fn, id) => h('button', { id, class: 'rt-btn', type: 'button', onclick: () => { done(); fn(); } }, label);
   dlg.replaceChildren(h('h2', { id: 'filmConflictTitle' }, 'Saved somewhere else'), h('p', null, words),
-    h('div', { class: 'rt-actions' }, b('Open the newer one', answers.theirs), b('Keep mine as a copy', () => copier.keep(link)), b('Save mine over it', answers.mine), b('Decide later', () => later())));
+    h('div', { class: 'rt-actions' }, b('Open the newer one', answers.theirs), b('Keep mine as a copy', () => copier.keep(link)), b('Save mine over it', answers.mine, 'fcMine'), b('Decide later', () => later(), 'fcLater')));
   const later = () => toast('Your changes stay in this browser, and are not saved to the cloud until you choose: Save to cloud asks again.', true);
   dlg.oncancel = later;
   askOpen(dlg);

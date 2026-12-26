@@ -43,6 +43,7 @@ const CLOUD_SAVE_EVERY = 30000, CLOUD_TRY_AGAIN = 60000, CLOUD_LEASE_EVERY = 600
 /* a request a closing page makes may carry 64 KB in all, in bytes */
 export const KEEPALIVE_MAX = 60000;
 const textMark = t => { let h1 = 0x811c9dc5, h2 = 0x1b873593; for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); h1 = Math.imul(h1 ^ c, 0x01000193); h2 = Math.imul(h2 + c, 0x5bd1e995) ^ (h2 >>> 13); } return t.length + ':' + (h1 >>> 0).toString(36) + (h2 >>> 0).toString(36); };
+const FILLED_IN = { modk: 100, fmk: 1, vsat: 1, vpi: 5 };
 /* A bench's mark. Two copies have the same one when all that differs is when each was saved, what it is called and where
    it was being looked at from (the views, the tab on show): looking around is not a change to quarrel over. */
 export function benchMark(text) {
@@ -50,6 +51,8 @@ export function benchMark(text) {
     const a = JSON.parse(text);
     for (const k of ['saved', 'view', 'tab', 'active', 'name', 'cloudOf', 'cloudLink', 'keptBy', 'keptAt', 'unsaved', 'swept']) delete a[k];
     if (!a.labelFixed) delete a.labelMm;                         // (worked out from the view, once it is drawn)
+    // (a modulation input's strength, written in by a part's panel as it is first opened: the same as when it is left out)
+    if (Array.isArray(a.elements)) a.elements = a.elements.map(e => (e && Object.keys(FILLED_IN).some(k => e[k] === FILLED_IN[k]) ? Object.fromEntries(Object.entries(e).filter(([k, v]) => FILLED_IN[k] !== v)) : e));
     if (Array.isArray(a.benches)) a.benches = a.benches.map(b => ({ id: b.id, name: b.name }));
     return textMark(JSON.stringify(a));
   } catch (err) { return textMark(String(text)); }
@@ -169,6 +172,7 @@ export const savedAgo = t => {
      unask()                     that question taken away: another bench is here now
      lease()                     who is editing changed: shown; askLock(): said, when a save was wanted
      saved(link, opts), kept(link, version), refused(err, opts) (402), signedOut()
+     based(link, text)           (or none) the version this copy is based on now, as it is in the cloud
      keptIn, historyIn           the app's own words for where its earlier versions and the cloud's are ('File \u203a \u2026')
      openMine(text, name)        a version that was here opened again, no longer the cloud's
      standing(link)              '', 'out' (signed out, for sure) or 'ended' (no plan where the bench is now); lookAgain(): the
@@ -217,6 +221,7 @@ export function cloudSaver(app) {
   async function sendLeft(link, content, name) {
     if (!link || !link.dirty) return;
     const mark = benchMark(content);
+    if (mark === link.base && !link.keepFirst && !link.byHand && !link.label && !(link.sent || []).length && nameToSend(link, name) === undefined) { link.dirty = false; return; }        // (nothing in it that the cloud has not)
     try {
       if (!app.on() || link.newer || link.keepFirst) throw new Error('not now');
       sending(link, mark);
@@ -267,6 +272,7 @@ export function cloudSaver(app) {
         ? await saveOver({ api: app.api, id: link.id, put, body, seen: owed(link) ? null : link.version, only: opts.over ? null : link.version, label: labelOf })
         : { out: await put(link.version, body), kept: null };
       if (body.name !== undefined) link.named = typed;
+      if (app.based) app.based({ id: link.id, version: out.version }, content);
       Object.assign(link, { version: out.version, safe: out.version, base: mark, sent: [], dirty: app.link() === link && edits !== at });
       own = true;                                                  // (work done here is in the cloud's version now)
       delete link.newer; delete link.label; delete link.keepFirst; delete link.byHand;
@@ -310,7 +316,7 @@ export function cloudSaver(app) {
     const how = (h => (h === 'ask' && opts.renewed && nothingNew(link) ? 'newer' : h))(meetHow(link, head.content, app.content()));
     if (how === 'same') {
       link.version = head.version; if ((link.sent || []).includes(benchMark(head.content))) link.safe = head.version;
-      link.dirty = false; link.base = benchMark(app.content()); link.sent = []; delete link.newer;
+      link.dirty = false; link.base = benchMark(app.content()); if (app.based) app.based(link, head.content); link.sent = []; delete link.newer;
       takeName(link, head.name); app.keep(); app.say('Saved to the cloud'); app.saved(link, { same: true });
       return true;
     }

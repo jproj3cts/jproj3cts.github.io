@@ -55,6 +55,7 @@ function setBenchName(name) { project.name = name; document.getElementById('proj
 export const saver = cloudSaver({
   keptIn: 'File \u203a Versions kept in this browser', historyIn: 'File \u203a Cloud history',
   openMine: (text, name) => openProjectData(JSON.parse(text), '\u201c' + name + '\u201d as it was here'),
+  based: (link, text) => baseKeep(link, text),
   standing: link => cloudStanding(link), lookAgain, signIn: () => hooks.openAccountMenu(),
   thing: 'bench', api, link: () => cloud, setLink: link => setLink(link), on: () => cloudOn(), me: () => (account && account.user ? account.user.id : null),
   content: () => JSON.stringify(benchToSave()), name: () => project.name, setName: setBenchName, keep: () => cloudKeep(),
@@ -284,7 +285,7 @@ async function cloudOpen(id, version, still) {
   finally { setCloudOpening(false); }
   // an old version opens as a copy: Save to cloud makes it a new bench
   if (version) { cloudLink(null); toast(openedOld(meta.name || 'bench', version, 'bench', false), false, { label: 'Open the newest', fn: () => openCloudBench(meta.id).catch(err => toast(err.message, true)) }); }
-  else { cloudLink({ id: meta.id, ws: meta.workspace_id, version: meta.version, name: meta.name, dirty: false }); noteRecent({ kind: 'cloud', id: meta.id, label: meta.name || 'Cloud bench' }); }
+  else { baseKeep(meta, b.content); cloudLink({ id: meta.id, ws: meta.workspace_id, version: meta.version, name: meta.name, dirty: false }); noteRecent({ kind: 'cloud', id: meta.id, label: meta.name || 'Cloud bench' }); }
   return true;
 }
 /* The newer version of the bench that is here, taken up under someone's eyes: the tab on show, each tab's view, the 3D view,
@@ -315,6 +316,19 @@ export async function openCloudBench(id, version) {
   try { await cloudOpen(id, version); } finally { benchOpened(); }
   if (again && cloud && cloud.id === id) undoFromHere();           // (the same bench as it is now: Undo does not go back behind it)
 }
+/* the version this copy came from, as text, kept in this tab: the other side may have saved it by itself and then over it,
+   so that it is in no history, and without it the two cannot be merged */
+const BASE_KEY = 'jek-cloud-base';
+let baseText = null;
+function baseKeep(link, text) {
+  baseText = { id: link.id, version: link.version, text };
+  try { sessionStorage.setItem(BASE_KEY, JSON.stringify(baseText)); } catch (err) { try { sessionStorage.removeItem(BASE_KEY); } catch (e) { /* no store: in memory */ } }
+}
+function baseHere(link) {
+  let b = baseText;
+  if (!b) try { b = JSON.parse(sessionStorage.getItem(BASE_KEY)); } catch (err) { /* none */ }
+  return b && b.id === link.id && b.version === link.version ? JSON.parse(b.text) : null;
+}
 /* a copy of this bench (io/cloud-copy.js) */
 const copier = cloudCopier({
   api, saver, link: () => cloud, relink: link => cloudLink(link), places: () => newPlaces(), placeName: w => placeName(w), toast,
@@ -343,7 +357,7 @@ function cloudConflict(head, words, answers) {
   dif.hidden = !dif.textContent;
   const mergeBtn = document.getElementById('ccMerge'), why = document.getElementById('ccWhyNot');
   mergeBtn.hidden = why.hidden = true;
-  if (link.version) versionContent(link.id, link.version).then(base => {
+  if (link.version) versionContent(link.id, link.version).catch(err => { const b = baseHere(link); if (b) return b; throw err; }).then(base => {
     if (!dlg.open || cloud !== link) return;
     mergeBtn.hidden = false;
     mergeBtn.onclick = () => { done(); conflictMerge(link, base, head.updated_by && account && head.updated_by.id !== account.user.id ? 'by ' + head.updated_by.name : 'from another tab or device'); };

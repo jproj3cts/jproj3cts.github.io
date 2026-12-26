@@ -126,9 +126,11 @@ export const PLAN_ENDED = 'Not saved to the cloud: its plan has ended. Your work
 /* ---------- saved or not, in words ----------
    The one place that decides what is said of where a document is kept (the bar's line, the File menu's, Save's dot:
    io/saved-line.js). s: cloudSaver's state(), and signedOut (for sure), viewer (of the team it is in), name, unkept (this browser has not
-   kept it: 'room' or 'out'). Gives { key, text, tip }: the few words in the bar, and the whole of it */
+   kept it: 'room' or 'out'), same (touched, and nothing in it is different). Gives { key, text, tip, brief }: the few words
+   in the bar, the whole of it, and the word or two where the bar has little room */
+const SAVED_BRIEF = { unkept: 'Not saved', here: 'Not in the cloud', out: 'Signed out', view: 'View only', other: 'Being edited', saving: 'Saving\u2026', saved: 'Saved', dirty: 'Not saved yet', offline: 'Offline' };
 export function savedWords(s) {
-  const link = s.link, dirty = !!(link && link.dirty), W = (key, text, tip) => ({ key, text, tip: tip || text });
+  const link = s.link, dirty = !!(link && link.dirty) && !s.same, W = (key, text, tip) => ({ key, text, tip: tip || text, brief: SAVED_BRIEF[key] });
   if (s.unkept && (!link || dirty)) return W('unkept', 'Not saved', s.unkept === 'out' ? 'Not saved: a free account keeps your work' : 'Not saved: this browser has no room for it. Use File to save it as a file');
   if (!link) return W('here', 'In this browser only', /\(version \d+\)$/.test(s.name || '') ? hereSays(s.name) : 'In this browser only, not in the cloud');
   if (s.standing === 'out') return W('out', 'Signed out: kept in this browser', SIGNED_OUT);
@@ -210,7 +212,7 @@ export const savedAgo = t => {
      keeper()                    (or none) what keeps the bench in this browser (io/earlier.js), for the copies not sent
      thing                       'bench', 'Part Studio', 'coating' */
 export function cloudSaver(app) {
-  let timer = null, waiting = null, idle = [], busy = false, again = false, edits = 0, looked = 0, told = 0, own = false, heardTab = null, cut = {}, chan = null, since = 0, last = 0, size = 0, fault = null, following = false;
+  let timer = null, waiting = null, idle = [], busy = false, again = false, edits = 0, looked = 0, told = 0, own = false, heardTab = null, cut = {}, chan = null, since = 0, last = 0, size = 0, fault = null, following = false, touched = null;
   const text = () => { const t = app.content(); size = t.length; return t; };
   /* what is said, and the bar's line looked at again */
   const say = t => { app.say(t); shown(); }, shown = () => { if (app.shown) app.shown(); };
@@ -221,7 +223,8 @@ export function cloudSaver(app) {
   const theirs = by => !!by && by.id !== app.me();
   const standing = link => (app.standing && link ? app.standing(link) : '');
   const haltWords = { out: SIGNED_OUT, ended: PLAN_ENDED };
-  const sayOut = () => { say(SIGNED_OUT); app.toast(SIGNED_OUT, true, app.signIn ? { label: 'Sign in', stays: true, fn: app.signIn } : undefined); };
+  /* (the menu opened once this click is over: a click outside a menu shuts it) */
+  const sayOut = () => { say(SIGNED_OUT); app.toast(SIGNED_OUT, true, app.signIn ? { label: 'Sign in', stays: true, fn: () => setTimeout(app.signIn) } : undefined); };
   /* the API says no one is signed in */
   function out() { const link = app.link(), known = standing(link) === 'out'; app.signedOut(); if (link && !known) sayOut(); }
   const later = (ms, opts) => { clearTimeout(timer); timer = setTimeout(() => { timer = null; push(opts); }, ms); };
@@ -248,12 +251,23 @@ export function cloudSaver(app) {
       timer = null; push({});
     }, Math.max(wait, due()));
   }
+  /* A part picked or the view moved comes here as a change does, and it is nothing the cloud has not: nothing is said of it
+     (it stays dirty until the next save looks, as the safe side). Looked at with the change, a large one's a moment later, and
+     again a moment later for what was not in place yet; once something is different it is no longer looked at */
+  const asInCloud = link => !link.newer && !link.label && !link.byHand && !link.keepFirst && !(link.sent || []).length && nothingNew(link) && nameToSend(link, app.name()) === undefined;
+  function touchedLook(link) {
+    const t = touched;
+    if (!t || t.link !== link || !t.same) return;
+    if (size < 2e5) t.same = asInCloud(link);
+    if (t.same && !t.timer) t.timer = setTimeout(() => { t.timer = null; if (touched !== t || app.link() !== link || !link.dirty) return; t.same = asInCloud(link); if (!t.same) shown(); }, 300);
+  }
   function edited() {
     const link = app.link();
     if (!link) return;
     edits++; last = Date.now();
     if (!link.dirty || !since) since = last;
-    link.dirty = true; shown(); hold();
+    if (!link.dirty) touched = { link, same: true, timer: null };
+    link.dirty = true; touchedLook(link); shown(); hold();
     if (standing(link)) { say(haltWords[standing(link)]); return; }       // (kept here, and it goes on saying so)
     if (!app.on()) return;
     if (!timer) soon();          // (it looks again at when, as it comes due; after a failure, trying again has its own time)
@@ -371,7 +385,7 @@ export function cloudSaver(app) {
     // just now kept in the history, by a Save before this one (or the try that made up for one): not a second time
     if (opts.checkpoint && !opts.over && cut.id === link.id && cut.version === link.version && Date.now() - cut.t < CLOUD_CUT_AGAIN && benchMark(text()) === link.base && !link.newer && !(link.sent || []).length && nameToSend(link, app.name()) === undefined) return true;
     // nothing is different from what is in the cloud (a part picked, the view moved): no version is made of it
-    if (!opts.checkpoint && !opts.over && link.dirty && !link.newer && !link.label && !link.byHand && !link.keepFirst && !(link.sent || []).length && nothingNew(link) && nameToSend(link, app.name()) === undefined) {
+    if (!opts.checkpoint && !opts.over && link.dirty && asInCloud(link)) {
       clearTimeout(timer); timer = null; link.dirty = false; app.keep(); say('Saved to the cloud'); app.saved(link, { same: true });
       return true;
     }
@@ -583,9 +597,9 @@ export function cloudSaver(app) {
     };
   }
   /* a new link, or none */
-  function relink(link) { looked = 0; since = 0; fault = null; following = false; own = false; clearTimeout(timer); clearTimeout(waiting); timer = waiting = null; again = false; app.unask(); app.setLink(link); return leaseStart(); }
+  function relink(link) { looked = 0; since = 0; fault = null; following = false; own = false; clearTimeout(timer); clearTimeout(waiting); timer = waiting = null; touched = null; again = false; app.unask(); app.setLink(link); return leaseStart(); }
   /* how things stand, for savedWords. (Offline is said of changes the cloud has not had) */
-  const state = () => { const link = app.link(); return { link, standing: standing(link), busy: busy && !(link && link.dirty === false), editing: lease.editing && !lease.held ? lease.editing.name : '', at: link && link.at,
+  const state = () => { const link = app.link(); return { link, same: !!(link && link.dirty && touched && touched.link === link && touched.same), standing: standing(link), busy: busy && !(link && link.dirty === false), editing: lease.editing && !lease.held ? lease.editing.name : '', at: link && link.at,
     offline: !!(fault && fault.offline) || typeof navigator !== 'undefined' && navigator.onLine === false, failed: fault && fault.text ? fault.text : '', following }; };
   return {
     state, stand, halted: () => !!standing(app.link()), linkSays: link => (!link ? '' : haltWords[standing(link)] && (link.dirty || standing(link) === 'out') ? haltWords[standing(link)] : link.dirty ? 'Saving to the cloud shortly' : 'Saved to the cloud'),

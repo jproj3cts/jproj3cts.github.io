@@ -267,6 +267,13 @@ test('the saver\u2019s state gives those words as a save goes', async () => {
   P.edit(3); C.offline = true; await P.s.push({}); assert.equal(now(), 'Offline: kept in this browser');
   C.offline = false; await P.s.push({}); assert.match(now(), /^Saved to the cloud \d/); P.edit(4); C.lease = { id: 'sam', name: 'Sam' }; await P.s.leaseRenew(); assert.equal(now(), 'Sam is editing'); P.stop();
 });
+test('touched, and nothing in it different: nothing is said of it; a change not in place yet when it is told is still said, and saved', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: Date.now() });
+  const C = cloud(T(1), true), P = tab(C), now = () => savedWords({ ...P.s.state(), name: P.name }), go = async ms => { for (let i = 0; i < ms; i += 100) { t.mock.timers.tick(100); for (let k = 0; k < 20; k++) await Promise.resolve(); } };
+  await P.s.leaseStart(); P.s.edited(); assert.match(now().text, /^Saved to the cloud/); assert.equal(now().brief, 'Saved'); await go(400); assert.match(now().text, /^Saved to the cloud/);
+  P.s.edited(); const was = P.app.content; P.app.content = () => T(5); await go(400); assert.equal(now().text, 'Not saved yet'); assert.equal(now().brief, 'Not saved yet');
+  await go(7000); assert.equal(C.puts.length, 1); P.app.content = was; P.stop();
+});
 test('saved by itself soon after the last change, at the longest time when they go on, and not while the app is at work', async t => {
   t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: Date.now() });
   const C = cloud(T(1), true), P = tab(C), go = async ms => { for (let i = 0; i < ms; i += 500) { t.mock.timers.tick(500); for (let k = 0; k < 20; k++) await Promise.resolve(); } };

@@ -772,8 +772,10 @@
   .rt-saved svg { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
   .rt-ophead .rt-lcrumb { flex-wrap: nowrap; }
   .rt-saved .w { overflow: hidden; text-overflow: ellipsis; }
+  .rt-saved.mid { width: 7rem; }
+  .rt-saved.mid::after { content: attr(data-brief); content: attr(data-brief) / ''; }
   .rt-saved.short { width: 16px; }
-  .rt-saved.short .w { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
+  .rt-saved:is(.short, .mid) .w { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
   .rt-saved:is([data-saved="dirty"], [data-saved="offline"], [data-saved="out"], [data-saved="unkept"]) { color: var(--jek-ink); font-weight: 600; }
   /* the menu bar's own items: flat words, lit on hover, as a menu bar's */
   .rt-btn.rt-mbar { background: none; border-color: transparent; font-weight: 600; }

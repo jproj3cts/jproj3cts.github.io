@@ -54,6 +54,8 @@
 import { createServer } from 'node:http'; import { readFile } from 'node:fs'; import { extname, join } from 'node:path'; import { fileURLToPath } from 'node:url';
 import { cloudApps } from './cloud-apps.mjs';
 // --new-api: the API as migration 0025 makes it, else as before; --root=<dir>: another build of the site (an old page)
+// (--part=2/4: the second of four parts of the checks, to run them side by side)
+const PART = (process.argv.find(a => /^--part=/.test(a)) || '').slice(7).split('/').map(Number).filter(Boolean); let seen = 0;
 const NEW_API = process.argv.includes('--new-api'), AT = process.argv.find(a => /^--root=/.test(a));
 const ROOT = AT ? AT.slice(7) : fileURLToPath(new URL('../../../../', import.meta.url));
 const pw = await import('playwright').catch(async () => (await import('node:module')).createRequire(import.meta.url)('playwright'));
@@ -67,6 +69,7 @@ const b = await pw.chromium.launch(); let failed = 0;
 async function scene(name, run) {
   if (process.argv.includes('--offline') && !/^[67] /.test(name)) return;
   if (process.argv.includes('--tabs') && !/^(8|9|10) /.test(name)) return;
+  if (PART.length && seen++ % PART[1] !== PART[0] - 1) return;
   const only = process.argv.find(a => /^--only=/.test(a));
   if (only && !only.slice(7).split(',').includes(name.split(' ')[0])) return;
   const ctx = await b.newContext({ viewport: { width: 1300, height: 850 } }), p = await ctx.newPage();
@@ -367,9 +370,15 @@ await scene('18 someone else holds the lease', async ({ p, S, head, other, say, 
   S.lease = SAM; S.versions.push(await other(o => { o.elements[1].x = 120; })); S.by = SAM;
   await nudge(p, 70); await save(); const s = await say(), h = head();
   const bar = await p.evaluate(() => { const b = document.getElementById('cloudLock'); return b.hidden ? '' : b.textContent; });
+  // the notice can be read in the light and in the dark, and beside a part's panel it is a bar, not a column over the bench
+  const looks = []; await p.evaluate(() => window.JEKray.select && window.JEKray.select('C'));
+  for (const colorScheme of ['light', 'dark']) { await p.evaluate(t => document.querySelector('#themeMenu [data-theme="' + t + '"]').click(), colorScheme); await p.waitForTimeout(300); looks.push(await p.evaluate(() => {
+    const b = document.getElementById('cloudLock'), c = getComputedStyle(b), t = getComputedStyle(document.getElementById('cloudLockText'));
+    const lum = v => { const [x, y, z] = v.match(/[\d.]+/g).map(n => { n /= 255; return n <= 0.03928 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4; }); return 0.2126 * x + 0.7152 * y + 0.0722 * z; };
+    const l = [lum(c.backgroundColor), lum(t.color)].sort((a, b) => b - a); return { contrast: +((l[0] + 0.05) / (l[1] + 0.05)).toFixed(1), h: b.offsetHeight, w: b.offsetWidth }; })); }
   p.on('dialog', d => d.accept());
   await p.click('#cloudLockTake'); await p.waitForTimeout(2000);
-  return [h === 3 && s.x === 70 && /Sam is editing/.test(bar) && at(S, head()) === 70 && [...S.kept].some(v => at(S, v) === 120) && /Sam/.test(Object.values(S.labels).join()), JSON.stringify({ s, h, bar, head: head(), labels: S.labels })];
+  return [h === 3 && s.x === 70 && /Sam is editing/.test(bar) && looks.every(l => l.contrast >= 4.5 && l.h < 90) && at(S, head()) === 70 && [...S.kept].some(v => at(S, v) === 120) && /Sam/.test(Object.values(S.labels).join()), JSON.stringify({ s, h, bar, looks, head: head(), labels: S.labels })];
 });
 await scene('19 offline', async ({ p, S, head, say, save }) => {
   S.offline = true; await nudge(p, 66); await save();
@@ -696,9 +705,11 @@ await scene('42 signed out part way', async ({ p, S, head }) => {
   await p.click('#btnSave'); await p.waitForTimeout(1500); const two = await bar(p);
   await p.evaluate(() => document.getElementById('btnSaveFile').click()); await p.waitForTimeout(500); const file = await bar(p);
   await nudge(p, 91); await p.waitForTimeout(300); const more = await bar(p);
+  const ways = await p.evaluate(async () => { const b = [...document.querySelectorAll('.rt-toastact')].find(x => x.textContent === 'Sign in'); if (!b) return 'no button'; b.click(); await new Promise(r => setTimeout(r, 300));
+    const m = document.getElementById('acctMenu'); const open = !m.hidden && m.getBoundingClientRect().height > 20; if (open) document.getElementById('btnAcct').click(); return open; });     // (its Sign in opens the ways in, and they stay open)
   S.out = false; await p.click('#btnSave'); await p.waitForTimeout(2500); const back = await bar(p);
   const says = x => /You have been signed out/.test(x.line) && /You have been signed out/.test(x.toast) && x.dot && !x.ask;
-  return [says(one) && says(two) && says(file) && says(more) && !got.length && !back.dot && at(S, head()) === 91 && S.kept.has(head()), JSON.stringify({ one, two, file, more, back, got })];
+  return [says(one) && says(two) && says(file) && says(more) && ways === true && !got.length && !back.dot && at(S, head()) === 91 && S.kept.has(head()), JSON.stringify({ one, two, file, more, ways, back, got })];
 });
 await scene('43 the plan has ended', async ({ p, S, reload }) => {
   S.free = true; await reload(); const got = []; p.on('download', d => got.push(d.suggestedFilename()));
@@ -807,6 +818,17 @@ await scene('57 another file opened in the one tab: what was there is said to be
   await p.evaluate(() => { location.hash = '#cloud=b1'; }); await p.waitForTimeout(1200); st.again = await note();
   return [/is closed: .*\(version 1\).* opened in its place\. It is saved in the cloud/.test(st.note) && st.back === 91 && st.linked === 'b1' && !st.same && !st.again, JSON.stringify(st)];
 });
-if (!process.argv.some(a => /^--(offline|tabs|only=)/.test(a))) failed += await cloudApps(b);
+await scene('58 a part picked says nothing of saving; on a laptop the line is a word or two, not only its mark', async ({ p, S, head }) => {
+  const see = () => p.evaluate(() => { const e = document.getElementById('savedLine'); return { line: e.textContent, short: e.classList.contains('short'), mid: e.classList.contains('mid') ? e.dataset.brief : '', name: document.getElementById('projName').offsetWidth }; });
+  const put = async id => { const q = await p.evaluate(id => { const r = document.getElementById('bench').getBoundingClientRect(), q = window.JEKray.elScreen(id); return [r.x + q[0], r.y + q[1]]; }, id); await p.mouse.click(...q); };
+  await p.setViewportSize({ width: 1500, height: 850 }); await p.waitForTimeout(500);
+  const st = { said: [] };
+  for (const id of ['C', 'S', 'C']) { await put(id); for (let i = 0; i < 5; i++) { st.said.push((await see()).line); await p.waitForTimeout(120); } }
+  await p.setViewportSize({ width: 1366, height: 768 }); await p.waitForTimeout(500); st.saved = await see();
+  await nudge(p, 91); await p.waitForTimeout(500); st.edit = await see();
+  await p.waitForTimeout(6500); st.after = await see(); st.x = at(S, head());
+  return [st.said.every(t => /^Saved to the cloud/.test(t)) && st.saved.mid === 'Saved' && st.edit.mid === 'Not saved yet' && st.after.mid === 'Saved' && st.x === 91 && st.saved.name >= 60, JSON.stringify(st)];
+});
+if (!process.argv.some(a => /^--(offline|tabs|only=)/.test(a)) && (!PART.length || PART[0] === PART[1])) failed += await cloudApps(b);
 await b.close(); srv.close();
 console.log(failed ? failed + ' failed' : 'all passed'); process.exit(failed ? 1 : 0);

@@ -7,7 +7,7 @@ import { keepHere } from '../ui/pro.js';
    Whether the work is saved, in words, beside the document's name in every app's bar. The words are savedWords'
    (io/cloud-save.js), from the saver's own state and the account, and are said alike by the File menu's line (#status) and
    Save's dot. The line has one width whatever it says, so nothing in the bar moves as it changes; where the bar has no room
-   for it beside the name it is a mark, with the words in its title.
+   for it beside the name it is a word or two, and where there is none for those a mark, with the words in its title.
    ========================================================================== */
 const SAVED_MARKS = {
   saved: 'M4.5 12.5h7a2.5 2.5 0 0 0 .3-5A4 4 0 0 0 4.2 7a2.8 2.8 0 0 0 .3 5.5zM5.8 9l1.6 1.6L10.4 7.4',
@@ -47,6 +47,7 @@ export function savedShown() {
   const w = savedNow(), dot = document.getElementById('saveDot'), menu = document.getElementById('status');
   if (L.key !== w.key) { L.key = w.key; L.el.dataset.saved = w.key; L.mark.setAttribute('d', SAVED_MARKS[w.key] || SAVED_MARKS.offline); }
   if (L.words.textContent !== w.text) L.words.textContent = w.text;
+  if (L.el.dataset.brief !== w.brief) L.el.dataset.brief = w.brief;
   if (L.el.title !== w.tip) L.el.title = w.tip;
   if (menu && menu.textContent !== w.tip) menu.textContent = w.tip;
   const tip = L.app.toCloud() || (L.app.saver.state().link) ? w.tip : 'Changed since it was opened or saved as a file. ' + w.tip;
@@ -65,8 +66,11 @@ export function savedFit() {
   if (!bar) return;
   savedLine.full = el.parentNode;
   const name = bar.querySelector('input[type="text"]'), at = () => [bar.offsetHeight, name ? name.offsetWidth : 0, bar.scrollWidth - bar.clientWidth, name ? name.offsetTop : 0];
-  el.classList.add('short'); const a = at();
-  el.classList.remove('short'); const b = at();
+  el.classList.remove('mid'); el.classList.add('short'); const a = at();
   const right = el.parentNode.nextElementSibling && el.closest('.rt-file') ? el.parentNode.nextElementSibling.getBoundingClientRect().left : Infinity;
-  el.classList.toggle('short', b[0] > a[0] || b[1] < a[1] || b[2] > a[2] || b[3] !== a[3] || el.getBoundingClientRect().right > right - 6);
+  const costs = () => { const b = at(); return b[0] > a[0] || b[1] < a[1] || b[2] > a[2] || b[3] !== a[3] || el.getBoundingClientRect().right > right - 6; };
+  el.classList.remove('short');
+  if (!costs()) return;
+  el.classList.add('mid');
+  if (costs()) { el.classList.remove('mid'); el.classList.add('short'); }
 }

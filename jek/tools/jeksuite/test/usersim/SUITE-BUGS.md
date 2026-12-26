@@ -248,3 +248,19 @@ Last clarity visits (K4E K5S K5E).
 - **The last decisions**: SU-7, 21, 22 and 120 (saved or not in words, in every app), 17 (unsent changes kept for each file), 53, 107 (My files), 83 (the tab's title).
 - Put right since: signed out, Save's tip still begins "Needs a free account" while the note says it rightly.
 - **The folder window** (branch `qs-window`): SU-33 (New folder in Save to cloud) and 69 (the tick is for a file from this computer, and goes while one in the folder is chosen).
+
+## Repeat visits, 26 Dec 2026 (twelve, on the branch at e1b45622 with its own API)
+The same people and jobs, marks before and after, out of 7: easy to start 6.0 to 6.4, to find things 4.8 to 5.8, clear 3.8 to 4.8, trust 4.7 to 5.3, would use again 5.2 to 5.9. Nothing lost. Still met:
+- **SU-130** "Sign in" in the red signed-out note closes the note and does nothing else. (G5N, twice) Pressing Save again changes nothing to be seen. **Fixed** 26 Dec (cloud-conflict 42).
+- **SU-60 again** (F3E): the "… is editing" notice, pale on cream, and a tall column over the bench beside an open panel. **Fixed** 26 Dec (cloud-conflict 18).
+- **SU-131** At 1366 and 1280 JEKray's saved line is only its mark: the words need the pointer on it. (D1S, B1S, K2S) Offline is only a struck-through mark, and only after an edit. (K2S) **Fixed** 26 Dec (cloud-conflict 58; offline before an edit is still unsaid).
+- **SU-132** Clicking a part with nothing changed says "Not saved yet". (F2S, K2S; the page's half of SU-71) **Fixed** 26 Dec (cloud-conflict 58).
+- **SU-133** Files lists only each app's last work kept in the browser: after New the one before is gone from it, though in Versions kept in this browser. (A2N) Under the list it says "No files yet".
+- **SU-46 again**: the Bin says "My files" of what was in a folder deleted with it. (C2D, C4E) The API forgets the folder: its part waits for a change there. Search leaves the Bin. (C4E)
+- **SU-13 again**: "bench: none to b1" on every part, 9 changes for one. (K2S)
+- **SU-134** Files shows changes waiting only once it has read them again (G1S: not at first), and sending them needs the app opened: offer it there. "Not connected" stays 10 s and more after the connection is back. (G1S)
+- **SU-135** Opening one's own kept version of a cloud file: the note still offers "Open mine"; Save offers the top folder, not the file's. (F2S)
+- **SU-6 again**: the picture behind what was saved. (D1S) A restored or merged file has none until opened and saved. (E3E)
+- **SU-136** The clash window lists both sides' differences as if all were made here. (F2S)
+- **SU-137** Signed out part way, Files greets one as a stranger and does not say that work is kept in this browser. (G5N)
+- Small: Undo after 8 s only in the Bin, "Put back all 5" for 4 items (C2D); names cut in Recent though there is room (B1S); "Lab / in" on a phone's card (J1N); "current, not kept as a version yet" of a version just said to be kept (G1S).

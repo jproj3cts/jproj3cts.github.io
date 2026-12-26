@@ -997,7 +997,9 @@ export function wireTours() {
         return [Math.max(B.left, ...rights), right ? right.getBoundingClientRect().left : B.right];
       };
       // too little room between the two sides to read it: the bar's own words and icons give way, one lot at a time
-      for (const c of ['rt-short', 'rt-shorter', 'rt-shortest']) { const [a, b] = ends(); if (b - a < 112 + 24) bar.classList.add(c); }
+      const give = (room, ...words) => { for (const c of words) { const [a, b] = ends(); if (b - a >= room) return true; bar.classList.add(c); } const [a, b] = ends(); return b - a >= room; };
+      // (first for the name with a word or two on whether it is saved, where Share's word and two icons are enough for that)
+      if (!give(112 + 24 + 96, 'rt-short', 'rt-shorter')) { bar.classList.remove('rt-short', 'rt-shorter'); give(112 + 24, 'rt-short', 'rt-shorter', 'rt-shortest'); }
       const B = bar.getBoundingClientRect(), F = file.getBoundingClientRect(), [leftEnd, rightStart] = ends();
       const l = B.left + B.width / 2 - F.width / 2;
       if (l > leftEnd + 12 && l + F.width < rightStart - 12) file.classList.add('rt-centred');

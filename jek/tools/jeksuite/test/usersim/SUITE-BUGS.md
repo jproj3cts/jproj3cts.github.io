@@ -195,3 +195,26 @@ version could be got back. SU-55 to 58, 27, 28, 29 and 13 were met again.
 - **SU-104** Storage full: binning a file frees nothing, as the bin counts for its 30 days, and there is no way to empty it or delete for good, nor is
   either said. Someone who is full cannot make room. (G6E) An emptying needs a new API route: the owner's to decide.
 - **SU-105** "Keep mine as a copy" puts the copy at the top level, not beside the original, and does not say where. (F1D)
+
+Clarity visits, 26 Dec 2026 (K1N K1S K1E K2S K3N). Of the controls the first two people guessed at, 48 of 58 did as thought.
+- **SU-106** JEKray and Coating are two nearly equal ambers in the dots and chips; a folder's dots have no words and their tip is "Open the folder". (K1N, K1S, K1E)
+- **SU-107** "Bench" is used for a JEKray file, for any file, and for a coating; the page never says what one is. Optics designer (rail), Optical design (New), and no
+  chip of its own. (K1N, K1S, K1E; with SU-52, 84, 94)
+- **SU-108** Recent keeps the sort of the folder looked at before: sorted by App, the file changed just now came third. (K1N, K1E)
+- **SU-109** An app in the rail opens a page about it, not the app; on it Open JEKray, New bench, New ▾ and Open in JEKray compete. (K1N, K1E)
+- **SU-110** On that page the file beside the list follows the pointer, so passing over other rows to its buttons changes which file they act on. (K1N)
+- **SU-111** "Open JEKray" brings an example called "Untitled bench", the name of the file just picked, with nothing saying it is an example. (K1N, K1E)
+- **SU-112** The rail counts a folder with all inside it (148), All counts the folder alone (18), an app's page that app's alone (100), on one screen, unsaid. (K1N, K1S, K1E)
+- **SU-113** History: the pictures and New stand out before the versions; "Open a copy", "Fork" and "Fork from here" are not told apart; nothing says whether Restore throws the
+  later ones away. (K1N, K1E)
+- **SU-114** The bin's line about 30 days goes once something is in it; no days left; Restore only behind ⋯. (K1N, K1E; with SU-104)
+- **SU-115** Account menu: "Your account…" and "Your account on the JEK Systems site" not told apart; Delete account just under Sign out, not red; "monthly, renews 22 Oct 2027". (K1N, K1E; the
+  renewal date is the test's)
+- **SU-116** Create a team asks for its name in the browser's own box, with no word of what a team is or costs. (K1N; with SU-98)
+- **SU-117** Experimental features: every tick shows on under a switch that is off. (K1N, D6S)
+- **SU-118** The text over an empty picture ("Its picture is drawn the next time…") is pale grey on near white in the light look. (K1N)
+- **SU-119** Signed out part way in JEKcad: "Making and changing parts needs a free account"; Save then downloads a file and its dot goes, as if the cloud had
+  it. The tabs do not agree on who is signed in; the bar growing a row moved a box under a click, and a value was typed in the wrong one. (K3N; with SU-18)
+- **SU-120** The apps tell of saving differently: JEKfilm in words, the rest by a dot. (K3N, A3S, A3E)
+- **Again**: SU-2-like limits unsaid in Recent, SU-5 K2S; SU-7 K2S; SU-10 K1N, K1S, K1E; SU-13 K2S; SU-17 is right on the open page (K2S: it went up by itself once back);
+  SU-19 K2S; SU-21 K3N; SU-29 K1E; SU-31 K1E; SU-33 K1E; SU-37 K1N; SU-41 K1N, K1E; SU-78 K1N; SU-79 K1E; SU-82 K1N, K1E; SU-14's Back K1N, K1S, K1E.

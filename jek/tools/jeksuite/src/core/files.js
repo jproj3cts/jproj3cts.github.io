@@ -77,4 +77,12 @@ export function runOf(ids, from, to) {
   return ids.slice(Math.min(a, b), Math.max(a, b) + 1);
 }
 /* '1 bench', '3 benches', '2 coatings' */
-export const countOf = (n, thing) => n + ' ' + thing + (n === 1 ? '' : /(ch|s|x)$/.test(thing) ? 'es' : 's');
+export const manyOf = thing => thing + (/(ch|s|x)$/.test(thing) ? 'es' : 's');
+export const countOf = (n, thing) => n + ' ' + (n === 1 ? thing : manyOf(thing));
+/* a folder and every folder inside it, itself first: a folder always comes before those in it */
+export function folderTree(folders, id) {
+  return folders.filter(f => f.id === id).concat(folders.filter(f => f.id !== id && folderPath(folders, f.id).some(x => x.id === id))
+    .map(f => ({ f, d: folderPath(folders, f.id).length })).sort((a, b) => a.d - b.d).map(x => x.f));
+}
+/* what the numbers in a run of changes come to: 'Moved 3 benches to “A”', or how far it got when it stopped */
+export const doneSay = (done, n, did) => done + ' of ' + n + ' ' + did;

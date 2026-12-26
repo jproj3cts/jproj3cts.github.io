@@ -8,6 +8,7 @@ import { createReadStream, existsSync, readdirSync, statSync } from 'node:fs';
 import { dirname, extname, join, normalize, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { check } from './browser.mjs';
+import { checkFaults } from './browser-faults.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url)), root = resolve(here, '..'), repo = resolve(root, '../../..');
 const args = process.argv.slice(2), flag = n => args.includes(n), val = n => { const i = args.indexOf(n); return i >= 0 && !args[i + 1]?.startsWith('--') ? args[i + 1] : null; };
@@ -29,6 +30,7 @@ if (!failed && !flag('--no-browser')) {
     const { server, port } = await serve(+val('--port') || 8767);
     console.log(`\n== browser: http://localhost:${port}/jek/tools/jeksuite.html`);
     const res = await check(pw, `http://localhost:${port}`, val('--shots'));
+    res.push(...await checkFaults(pw, `http://localhost:${port}`));
     const bad = res.filter(r => !r.ok);
     console.log(`browser: ${bad.length ? bad.length + ' failed, ' + (res.length - bad.length) + ' passed' : 'all ' + res.length + ' checks passed'}`);
     for (const r of bad) console.log('  FAIL ' + r.name + ': ' + r.why);

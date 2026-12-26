@@ -7179,7 +7179,7 @@ async function api(path, opts = {}) {
   const body = res.status === 204 ? null : await res.json().catch(() => null);
   if (!res.ok) {
     const e = new Error((body && body.error && body.error.message) || 'The service is unavailable.'); e.status = res.status;
-    for (const k of ['code', 'version', 'editing', 'updated_by', 'updated_at']) e[k] = body && body.error ? body.error[k] : undefined;
+    for (const k of ['code', 'version', 'editing', 'updated_by', 'updated_at', 'retry_after']) e[k] = body && body.error ? body.error[k] : undefined;
     throw e;
   }
   return body;
@@ -7699,7 +7699,7 @@ async function showTeam(id) {
   // the activity record
   const log = manages && t.activity ? [h('h3', null, 'Activity'), t.activity.length ? h('div', { class: 'team-log' }, h('table', null, h('tbody', null, ...t.activity.map(a => h('tr', null, h('td', { class: 'team-muted' }, when(a.at)), h('td', null, a.who || 'Someone'), h('td', null, a.action.replace('.', ' ').replace(/_/g, ' ') + (a.target ? ': ' + a.target : ''))))))) : h('p', null, 'Nothing yet.')] : [];
   body.replaceChildren(...[
-    h('p', null, 'You are ' + (t.role === 'owner' ? 'the owner' : 'an ' + ROLE_NAMES[t.role].toLowerCase()) + ' of this team. ', rename),
+    h('p', null, 'You are ' + (t.role === 'owner' ? 'the owner' : (t.role === 'viewer' ? 'a ' : 'an ') + ROLE_NAMES[t.role].toLowerCase()) + ' of this team. ', rename),
     h('h3', null, 'Plan'), ...plan,
     h('h3', null, 'Members'), members,
     ...invites, ...(manages ? teamSigningSection(t, id, again) : []), ...ends, ...log].filter(Boolean));

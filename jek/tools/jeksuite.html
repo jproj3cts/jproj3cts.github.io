@@ -1307,6 +1307,7 @@ html, body { margin: 0; background: var(--jek-well); }
 .rt-htable .rt-hcard.folder > .rt-hopen.editing { display: flex; align-items: center; }
 @media (max-width: 62rem) {
   .rt-htable .rt-hrow, .rt-htable.where .rt-hrow { grid-template-columns: 1.7rem 3.3rem minmax(7rem, 1fr) 5.4rem 2.3rem; }
+  .rt-htable.bin.where .rt-hrow { grid-template-columns: 1.7rem 3.3rem minmax(7rem, 1fr) 5.4rem 6rem 2.3rem; }
   .rt-htable .rt-hc.where, .rt-htable .rt-hc.when, .rt-htable .rt-hc.size, .rt-htable .rt-hth > :nth-child(n+5):not(:last-child) { display: none; }
 }
 .rt-hlaunch .rt-htable .rt-hrow, .rt-hlaunch .rt-htable.where .rt-hrow { grid-template-columns: 1.7rem 3.3rem minmax(7rem, 1fr) 8.5rem 5rem 2.3rem; }
@@ -1315,6 +1316,11 @@ html, body { margin: 0; background: var(--jek-well); }
 /* a folder picked with the rest: its tick before its mark */
 .rt-hgrid.folders .rt-hcard.folder > .rt-hopen { padding-left: 2.1rem; }
 .rt-hgrid.folders .rt-hcard.folder .rt-hpick { top: 50%; left: 0.6rem; transform: translateY(-50%); }
+/* the bin: its Restore on each card and row */
+.rt-hlist p.rt-hbinnote { margin: 0 0 0.9rem; }
+.rt-hcard > .rt-hrestore { align-self: flex-start; display: inline-flex; align-items: center; gap: 0.3rem; margin: 0 0 0.6rem 0.7rem; padding: 0.25rem 0.6rem; font-size: 0.8rem; }
+.rt-htable .rt-hcard > .rt-hrestore { align-self: auto; justify-self: end; margin: 0; }
+.rt-htable.bin.where .rt-hrow { grid-template-columns: 1.7rem 3.3rem minmax(9rem, 1fr) 5.4rem minmax(5rem, 10rem) 13rem 5rem 6rem 2.3rem; }
 /* a note with something to press in it (Undo) */
 .rt-home .rt-toast.act { pointer-events: auto; }
 .rt-home .rt-toast .rt-link { margin-left: 0.5rem; font-weight: 700; }
@@ -1372,6 +1378,7 @@ html, body { margin: 0; background: var(--jek-well); }
           <!-- New, at the end of the list's tools (home.js puts it there each time they are drawn) -->
           <button class="rt-btn primary" id="homeNew" type="button" aria-haspopup="menu" aria-expanded="false" title="Open one of the apps, or start a new bench in one" hidden>New ▾</button>
         </div>
+        <p class="rt-cloudnote" id="homeOff" role="status" hidden></p>
         <p class="rt-cloudnote" id="homeNote" hidden></p>
         <div id="homeList" class="rt-hlist"><p class="rt-hempty">Loading…</p></div>
       </div>
@@ -2081,8 +2088,9 @@ function helpLine(short, long, cls) {
   return h('p', { class: cls || 'rt-lsub' }, short, ' ', btn, more);
 }
 let toastTimer = null;
-/* (action: { label, fn }, a button beside the note for as long as it shows, which is longer: an Undo) */
-function toast(msg, bad, action) {
+/* (action: { label, fn }, a button beside the note for as long as it shows, which is longer: an Undo; stay: how long it
+   shows, in ms, or true until the next note) */
+function toast(msg, bad, action, stay) {
   const t = document.getElementById('homeToast');
   t.textContent = msg;
   if (action) t.append(' ', h('button', { type: 'button', class: 'rt-link', onclick: () => { t.classList.remove('show', 'act'); action.fn(); } }, action.label));
@@ -2090,7 +2098,7 @@ function toast(msg, bad, action) {
   t.classList.toggle('act', !!action);
   t.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.remove('show', 'act'), action ? 9000 : bad ? 5000 : 2500);
+  if (stay !== true) toastTimer = setTimeout(() => t.classList.remove('show', 'act'), stay || (action ? 8000 : bad ? 5000 : 2500));
 }
 
 /* the icons (JEKray's menu icons, those used here) */
@@ -2181,7 +2189,7 @@ async function api(path, opts = {}) {
   const body = res.status === 204 ? null : await res.json().catch(() => null);
   if (!res.ok) {
     const e = new Error((body && body.error && body.error.message) || 'The service is unavailable.'); e.status = res.status;
-    for (const k of ['code', 'version', 'editing', 'updated_by', 'updated_at']) e[k] = body && body.error ? body.error[k] : undefined;
+    for (const k of ['code', 'version', 'editing', 'updated_by', 'updated_at', 'retry_after']) e[k] = body && body.error ? body.error[k] : undefined;
     throw e;
   }
   return body;
@@ -2701,7 +2709,7 @@ async function showTeam(id) {
   // the activity record
   const log = manages && t.activity ? [h('h3', null, 'Activity'), t.activity.length ? h('div', { class: 'team-log' }, h('table', null, h('tbody', null, ...t.activity.map(a => h('tr', null, h('td', { class: 'team-muted' }, when(a.at)), h('td', null, a.who || 'Someone'), h('td', null, a.action.replace('.', ' ').replace(/_/g, ' ') + (a.target ? ': ' + a.target : ''))))))) : h('p', null, 'Nothing yet.')] : [];
   body.replaceChildren(...[
-    h('p', null, 'You are ' + (t.role === 'owner' ? 'the owner' : 'an ' + ROLE_NAMES[t.role].toLowerCase()) + ' of this team. ', rename),
+    h('p', null, 'You are ' + (t.role === 'owner' ? 'the owner' : (t.role === 'viewer' ? 'a ' : 'an ') + ROLE_NAMES[t.role].toLowerCase()) + ' of this team. ', rename),
     h('h3', null, 'Plan'), ...plan,
     h('h3', null, 'Members'), members,
     ...invites, ...(manages ? teamSigningSection(t, id, again) : []), ...ends, ...log].filter(Boolean));
@@ -3201,7 +3209,15 @@ function runOf(ids, from, to) {
   return ids.slice(Math.min(a, b), Math.max(a, b) + 1);
 }
 /* '1 bench', '3 benches', '2 coatings' */
-const countOf = (n, thing) => n + ' ' + thing + (n === 1 ? '' : /(ch|s|x)$/.test(thing) ? 'es' : 's');
+const manyOf = thing => thing + (/(ch|s|x)$/.test(thing) ? 'es' : 's');
+const countOf = (n, thing) => n + ' ' + (n === 1 ? thing : manyOf(thing));
+/* a folder and every folder inside it, itself first: a folder always comes before those in it */
+function folderTree(folders, id) {
+  return folders.filter(f => f.id === id).concat(folders.filter(f => f.id !== id && folderPath(folders, f.id).some(x => x.id === id))
+    .map(f => ({ f, d: folderPath(folders, f.id).length })).sort((a, b) => a.d - b.d).map(x => x.f));
+}
+/* what the numbers in a run of changes come to: 'Moved 3 benches to “A”', or how far it got when it stopped */
+const doneSay = (done, n, did) => done + ' of ' + n + ' ' + did;
 /* ==========================================================================
    JEKsuite's home: every cloud bench of every app, as a CAD system's documents page. Places down the left (the
    apps, each workspace, Recent, its folders, My parts, My links, the bin), the benches as cards with their pictures,
@@ -3234,11 +3250,23 @@ function askName(title, label, value, okLabel) {
     document.body.append(dlg); dlg.showModal(); inp.select();
   });
 }
-/* a name typed in place: Enter or leaving it keeps it, Escape puts things back */
+/* a question asked in the page's own dialog: true for yes */
+function askYes(title, text, okLabel) {
+  return new Promise(res => {
+    let out = false;
+    const dlg = h('dialog', { class: 'rt-dialog', id: 'spaceAskDialog', 'aria-labelledby': 'spaceAskTitle' }, h('h2', { id: 'spaceAskTitle' }, title), h('p', null, text),
+      h('div', { class: 'rt-actions' }, h('button', { class: 'rt-btn', type: 'button', onclick: () => dlg.close() }, 'Cancel'),
+        h('button', { class: 'rt-btn primary danger', type: 'button', id: 'spaceAskOk', onclick: () => { out = true; dlg.close(); } }, okLabel)));
+    dlg.addEventListener('close', () => { dlg.remove(); res(out); });
+    document.body.append(dlg); dlg.showModal(); document.getElementById('spaceAskOk').focus();
+  });
+}
+/* a name typed in place: Enter or leaving it keeps it, Escape puts things back. A save that answers false was not made:
+   the name typed stays in its box, to try again */
 function nameInput(value, label, save, cancel) {
   const inp = h('input', { type: 'text', class: 'rt-hrename', value, maxlength: '120', spellcheck: 'false', 'aria-label': label, placeholder: label });
   let done = false;
-  const end = keep => { if (done) return; done = true; const v = inp.value.trim(); if (keep && v && v !== value) save(v); else cancel(); };
+  const end = keep => { if (done) return; done = true; const v = inp.value.trim(); if (!keep || !v || v === value) { cancel(); return; } Promise.resolve(save(v)).then(ok => { if (ok === false) done = false; }); };
   inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); end(true); } else if (e.key === 'Escape') { e.preventDefault(); end(false); } });
   inp.addEventListener('blur', () => end(true));
   for (const ev of ['click', 'dblclick', 'pointerdown', 'dragstart']) inp.addEventListener(ev, e => e.stopPropagation());
@@ -3300,11 +3328,56 @@ const newPlaces = () => (account ? account.workspaces : []).filter(w => w.kind =
 const proWhy = () => (!account ? 'Sign in, top right' : newPlaces().some(w => w.active) ? '' : 'Needs JEKrayPro');
 /* an empty list without a plan: where the work is instead */
 const NO_CLOUD = 'Keeping work in the cloud needs JEKrayPro. Without it, each app keeps yours in this browser, and saves it as a file from its File menu.';
-const homeSay = (fn, ok) => async () => {
-  try { const out = await fn(); if (ok) toast(typeof ok === 'function' ? ok(out) : ok); }
-  catch (err) { toast(err.status === 402 ? 'That needs JEKrayPro.' : err.message, true); }
+/* (not: what to say was not done, before the reason: 'The folder was not made'. The list is left as it is then, so that a
+   name being typed stays in its box; it answers whether it was done. undo: a function giving the note's Undo) */
+const homeSay = (fn, ok, not, undo) => async () => {
+  try { const out = await fn(); if (ok) toast(typeof ok === 'function' ? ok(out) : ok, false, undo ? { label: 'Undo', fn: undo } : null); }
+  catch (err) { toast((not ? not + ': ' : '') + whyNot(err, !not), true, null, 7000); if (err.status !== 404) return false; }
   fillHome();
+  return true;
 };
+/* why something was not done, in plain words, to follow a colon (or, start, to stand alone) */
+const offLine = err => !err.status;
+function whyNot(err, start) {
+  const s = offLine(err) ? 'there is no connection. Try again when you are online.' : err.status === 402 ? 'that needs JEKrayPro.'
+    : err.status === 404 ? 'it was deleted elsewhere, and may be in the Bin.' : err.status === 429 ? 'too many changes were made just now. Try again in a minute.'
+    : err.status >= 500 ? 'the service did not answer. Try again in a minute.' : err.message;
+  return start ? s[0].toUpperCase() + s.slice(1) : s;
+}
+/* many changes made one after another ({ name, run }). The API takes so many a minute (429, with how long to wait): then it
+   waits and carries on by itself, saying how far it is. What was deleted elsewhere is passed over; anything else that goes
+   wrong stops it (each: is passed over too). It answers what was done, what was passed over, and why it stopped. */
+let jobsOn = 0;
+async function runJobs(jobs, doing, each) {
+  const done = [], missed = [], n = jobs.length;
+  let err = null;
+  jobsOn++;
+  try {
+    for (const j of jobs) {
+      for (let waits = 0; !err;) {
+        try { await j.run(); done.push(j); break; }
+        catch (e) {
+          if (e.status === 429 && waits++ < 5) {
+            toast(doing + ' ' + done.length + ' of ' + n + '… Only so many changes can be made a minute: it carries on by itself.', false, null, true);
+            await new Promise(res => setTimeout(res, (e.retry_after || 60) * 1000));
+          } else if (each || e.status === 404) { missed.push({ job: j, err: e }); break; } else err = e;
+        }
+      }
+      if (err) break;
+      if (n > 20 && done.length % 10 === 0) toast(doing + ' ' + done.length + ' of ' + n + '…', false, null, true);
+    }
+  } finally { jobsOn--; }
+  return { done, missed, err };
+}
+/* what a run of changes says when it ends: all of it, or how far it got and why, with an Undo of what was done */
+function sayJobs(r, n, all, did, undo) {
+  const gone = r.missed.length ? (r.missed.length === 1 ? '“' + r.missed[0].job.name + '” was' : r.missed.length + ' were') + ' deleted elsewhere, and may be in the Bin' : '';
+  const act = undo && r.done.length ? { label: 'Undo', fn: undo } : null;
+  if (r.err) toast((n === 1 ? 'Not ' + did : doneSay(r.done.length, n, did)) + ': ' + whyNot(r.err), true, act, 8000);
+  else if (gone) toast((r.done.length ? doneSay(r.done.length, n, did) + '. ' : '') + gone, !r.done.length, act, 8000);
+  else toast(all, false, act);
+  return !r.err;
+}
 /* a file in the folders saved to this computer, as it was uploaded */
 async function homeDownload(b) {
   try {
@@ -3316,13 +3389,19 @@ async function homeDownload(b) {
 }
 /* files from this computer kept in a folder: each checked here for its kind and size first, then uploaded */
 async function homeUpload(ws, folder, list) {
-  const files = [...list], ok = files.filter(f => fileKind(f.name) && f.size <= MAX_CLOUD_FILE), bad = files.length - ok.length;
-  if (bad) toast(countOf(bad, 'file') + ' not kept: the folders keep .stl, .step, .zmx, .zar, .dxf and pictures, up to 50 MB each', true);
-  if (!ok.length) return;
-  let done = 0;
-  for (const f of ok) { try { await uploadFile(ws, folder, f); done++; } catch (err) { toast('“' + f.name + '” not kept: ' + (err.status === 402 ? 'that needs JEKrayPro.' : err.message), true); } }
-  if (done) { track('cloud', 'file.upload'); toast('Kept ' + (done === 1 ? '“' + ok[0].name + '”' : countOf(done, 'file')) + ' in the folder'); }
-  fillHome();
+  const files = [...list], left = [], ok = [];
+  for (const f of files) {
+    if (!fileKind(f.name)) left.push('“' + f.name + '” (the folders keep .stl, .step, .zmx, .zar, .dxf and pictures)');
+    else if (f.size > MAX_CLOUD_FILE) left.push('“' + f.name + '” (over 50 MB)');
+    else ok.push(f);
+  }
+  const r = await runJobs(ok.map(f => ({ name: f.name, run: () => uploadFile(ws, folder, f) })), 'Uploading', true);
+  for (const x of r.missed) left.push('“' + x.job.name + '” (' + whyNot(x.err).replace(/\.$/, '') + ')');
+  const kept = r.done.map(j => j.name);
+  // one note for all of them: what was kept, and what was not and why
+  toast([kept.length ? 'Kept ' + (kept.length === 1 ? '“' + kept[0] + '”' : countOf(kept.length, 'file')) + ' in the folder' : null,
+    left.length ? 'Not kept: ' + left.slice(0, 4).join(', ') + (left.length > 4 ? ' and ' + (left.length - 4) + ' more' : '') : null].filter(Boolean).join('. '), !kept.length, null, left.length ? 10000 : 0);
+  if (kept.length) { track('cloud', 'file.upload'); fillHome(); }
 }
 /* a cloud bench opened in its app, in that app's tab: a version as a copy (#cloud=<id>@<version>) */
 async function homeOpenBench(id, version, b) {
@@ -3473,7 +3552,29 @@ async function mergeDialog(o) {
     }
   };
 }
-async function fillHome() {
+/* what was last drawn: the place, and what it was drawn from (asked for again quietly, nothing new is not drawn again); and
+   the place that could not be reached, for Try again */
+let drawnPlace = null, drawnFrom = '', offPlace = null;
+function sayOff(err) {
+  const note = document.getElementById('homeOff');
+  note.hidden = !err;
+  if (!err) { offPlace = null; return; }
+  const what = offLine(err) ? 'There is no connection' : err.status === 429 ? 'Too many requests were made just now' : 'The service did not answer';
+  note.replaceChildren(what + (drawnPlace ? ', so this is the list as it last was. ' : ', so your benches cannot be shown. '), h('button', { type: 'button', class: 'rt-link', id: 'homeAgain', onclick: homeAgain }, 'Try again'));
+}
+function homeAgain() { if (offPlace) Object.assign(cloudPlace, offPlace); fillHome(); }
+/* the list asked for again without being asked to: back in the page, or online. Not while a name is typed, a menu or a
+   dialog is open, or something is dragged or pressed */
+let pressed = false, quietT = null;
+function homeQuiet() {
+  clearTimeout(quietT);
+  quietT = setTimeout(() => {
+    if (!account || document.visibilityState !== 'visible' || jobsOn || dragItems || document.querySelector('dialog[open], .rt-hmenu, .rt-hrename')) return;
+    if (pressed) { homeQuiet(); return; }
+    if (offPlace) homeAgain(); else fillHome({ quiet: true });
+  }, 250);
+}
+async function fillHome({ quiet } = {}) {
   const box = document.getElementById('homeList'), rail = document.getElementById('homeRail');
   const crumbs = document.getElementById('homeCrumbs'), tools = document.getElementById('homeTools'), note = document.getElementById('homeNote');
   // (the list's tools are in the bar by the path, but under an app's head on its page: put back here, moved below)
@@ -3484,7 +3585,6 @@ async function fillHome() {
   const ws = cloudPlace.ws, wsInfo = places.find(w => w.id === ws), P = cloudPlace;
   const top = wsInfo && wsInfo.kind !== 'personal' ? wsInfo.name : 'My benches';
   const seq = ++homeSeq;
-  if (!box.children.length) box.replaceChildren(h('p', { class: 'rt-hempty' }, 'Loading…'));
   box.setAttribute('aria-busy', 'true');
   let folders = [], data;
   try {
@@ -3496,11 +3596,22 @@ async function fillHome() {
     if (seq !== homeSeq) return;
     box.removeAttribute('aria-busy');
     if (err.status === 404 && P.view === 'history') { Object.assign(P, { view: 'folder', history: null }); toast('That bench is not available to you', true); fillHome(); return; }
-    box.replaceChildren(h('p', { class: 'rt-hempty' }, err.status === 401 ? 'You are signed out. Sign in again, top right.' : 'Could not reach your benches: ' + err.message));
-    if (err.status === 401) { setAccount(null); fillAccount(); }
+    if (err.status === 401) { box.replaceChildren(h('p', { class: 'rt-hempty' }, 'You are signed out. Sign in again, top right.')); setAccount(null); fillAccount(); return; }
+    // the list stays as it was, and so does the place it is of; Try again goes to the one asked for
+    if (!drawnPlace) box.replaceChildren();
+    // (what is done meanwhile in the list still shown does not change where Try again goes)
+    const samePlace = drawnPlace && ['ws', 'view', 'folder', 'q', 'app'].every(k => drawnPlace[k] === P[k]);
+    if (!offPlace || !samePlace) offPlace = Object.assign({}, P);
+    if (drawnPlace) Object.assign(P, drawnPlace);
+    sayOff(err);
     return;
   }
   if (seq !== homeSeq) return;
+  sayOff(null);
+  const from = JSON.stringify([P.ws, P.view, P.folder, P.q, P.app, P.history && P.history.id, folders, data]);
+  if (quiet && from === drawnFrom) { box.removeAttribute('aria-busy'); return; }
+  if (quiet && document.querySelector('.rt-hrename, .rt-hmenu')) { box.removeAttribute('aria-busy'); return; }
+  drawnFrom = from;
   freshPics([...(data.benches || []), data.bench, ...(data.forks || [])]);
   if (data && P.view === 'history' && data.bench) P.history.name = data.bench.name;
   if (data && Array.isArray(data.benches)) trueTools(data.benches, () => { if (seq === homeSeq) fillHome(); });
@@ -3510,6 +3621,7 @@ async function fillHome() {
   if (P.folder && !byId.has(P.folder)) P.folder = null;
   // share links are the person's own, not a workspace's: shown with their personal workspace
   if (P.view === 'links' && wsInfo && wsInfo.kind !== 'personal') { P.view = 'folder'; fillHome(); return; }
+  drawnPlace = Object.assign({}, P, { flash: null });
   const go = (view, folder = null) => () => { closeHomeMenu(); Object.assign(P, { view, folder, q: '', history: null }); document.getElementById('homeSearch').value = ''; fillHome(); document.getElementById('homeMain').scrollTop = 0; };
   const pathOf = id => { const out = []; for (let f = byId.get(id); f; f = byId.get(f.parent_id)) out.unshift(f); return out; };
   const pathText = id => pathOf(id).map(f => f.name).join(' › ');
@@ -3521,30 +3633,68 @@ async function fillHome() {
   if (placeKey !== pickedAt) { picked.clear(); pickedF.clear(); pickAnchor = null; pickedAt = placeKey; }
   homeKeys = null;
   // what is dragged goes where it is dropped: benches and folders into a folder (or the top), benches onto the bin
-  const sayItems = (bs, fs) => [bs.length === 1 && !fs.length ? '“' + bs[0].name + '”' : bs.length ? countOf(bs.length, 'bench') : null,
+  const sayCount = bs => { const kinds = new Set(bs.map(b => thingOf(b.tool || 'jekray'))); return countOf(bs.length, kinds.size === 1 ? [...kinds][0] : 'item'); };
+  const sayItems = (bs, fs) => [bs.length === 1 && !fs.length ? '“' + bs[0].name + '”' : bs.length ? sayCount(bs) : null,
     fs.length === 1 && !bs.length ? 'the folder “' + fs[0].name + '”' : fs.length ? countOf(fs.length, 'folder') : null].filter(Boolean).join(' and ');
   const goesInto = (items, into) => ({ benches: items.benches.filter(b => (b.folder_id || null) !== into),
     folders: items.folders.filter(f => f.id !== into && (f.parent_id || null) !== into && folderFits(folders, f.id, into)) });
   const moveItems = (items, into) => {
     const { benches: bs, folders: fs } = goesInto(items, into);
     if (!bs.length && !fs.length) return;
-    homeSay(async () => {
-      for (const b of bs) await api('/v1/benches/' + b.id, Object.assign({ method: 'PATCH' }, jsonBody({ folder_id: into })));
-      for (const f of fs) await api('/v1/workspaces/' + ws + '/folders/' + f.id, Object.assign({ method: 'PATCH' }, jsonBody({ parent_id: into })));
-      picked.clear(); pickedF.clear();
-    }, 'Moved ' + sayItems(bs, fs) + ' to ' + (into && byId.get(into) ? '“' + byId.get(into).name + '”' : top))();
+    const put = (kind, x, to) => () => (kind === 'f' ? api('/v1/workspaces/' + ws + '/folders/' + x.id, Object.assign({ method: 'PATCH' }, jsonBody({ parent_id: to })))
+      : api('/v1/benches/' + x.id, Object.assign({ method: 'PATCH' }, jsonBody({ folder_id: to }))));
+    const jobs = [...bs.map(b => ({ name: b.name, id: b.id, run: put('b', b, into), back: put('b', b, b.folder_id || null) })), ...fs.map(f => ({ name: f.name, id: f.id, run: put('f', f, into), back: put('f', f, f.parent_id || null) }))];
+    doJobs(jobs, 'Moving', 'Moved ' + sayItems(bs, fs) + ' to ' + placeSay(into), 'moved');
   };
-  // benches go to the bin, with an Undo beside the note that says so; a folder goes only when it is empty
+  // where something is, in a note: a folder by its whole path, or the workspace
+  const placeSay = id => (id && byId.get(id) ? '“' + pathText(id) + '”' : top);
+  // changes made together, each with its way back: the note's Undo puts back those that were made
+  const doJobs = async (jobs, doing, all, did) => {
+    const r = await runJobs(jobs, doing);
+    for (const j of r.done) { picked.delete(j.id); pickedF.delete(j.id); }
+    sayJobs(r, jobs.length, all, did, r.done.some(j => j.back) ? () => undoJobs(r.done) : null);
+    fillHome();
+  };
+  const undoJobs = async done => {
+    const jobs = done.filter(j => j.back).reverse().map(j => ({ name: j.name, run: j.back }));
+    sayJobs(await runJobs(jobs, 'Putting back'), jobs.length, 'Put back ' + (jobs.length === 1 ? '“' + jobs[0].name + '”' : 'all ' + jobs.length), 'put back');
+    fillHome();
+  };
+  // files go to the bin, and a folder with all it holds: its files (those in the folders inside it too) to the bin, then the
+  // folders, the innermost first. A folder with something in it is asked about once. The note's Undo makes the folders
+  // again and puts everything back in its place
   const binItems = async (bs, fs = []) => {
-    let kept = 0;
-    try {
-      for (const b of bs) await api('/v1/benches/' + b.id, { method: 'DELETE' });
-      for (const f of fs) { try { await api('/v1/workspaces/' + ws + '/folders/' + f.id, { method: 'DELETE' }); } catch (err) { if (err.status === 409) kept++; else throw err; } }
-    } catch (err) { toast(err.status === 402 ? 'That needs JEKrayPro.' : err.message, true); fillHome(); return; }
-    picked.clear(); pickedF.clear();
-    toast([bs.length ? sayItems(bs, []) + ' moved to the bin for 30 days' : null, fs.length - kept ? (fs.length - kept === 1 ? 'Folder' : countOf(fs.length - kept, 'folder')) + ' deleted' : null,
-      kept ? countOf(kept, 'folder') + ' kept: empty ' + (kept === 1 ? 'it' : 'them') + ' first' : null].filter(Boolean).join('. '), !bs.length && kept === fs.length,
-    bs.length ? { label: 'Undo', fn: homeSay(async () => { for (const b of bs) await api('/v1/benches/' + b.id + '/undelete', { method: 'POST' }); }, 'Restored ' + sayItems(bs, [])) } : null);
+    let inside = [], gone = [];
+    if (fs.length) {
+      let now, all;
+      try { [{ folders: now }, { benches: all }] = await Promise.all([api('/v1/workspaces/' + ws + '/folders'), api('/v1/workspaces/' + ws + '/benches')]); }
+      catch (err) { toast('Nothing was deleted: ' + whyNot(err), true, null, 7000); return; }
+      gone = [...new Map(fs.flatMap(f => folderTree(now, f.id)).map(f => [f.id, f])).values()];
+      const ids = new Set(gone.map(f => f.id));
+      inside = all.filter(b => ids.has(b.folder_id) && !bs.some(x => x.id === b.id));
+      const more = gone.length - fs.length, one = fs.length === 1;
+      if ((inside.length || more > 0) && !await askYes('Delete ' + (one ? '“' + fs[0].name + '”' : countOf(fs.length, 'folder')) + '?',
+        (one ? 'It has ' : 'They have ') + [inside.length ? sayCount(inside) : null, more > 0 ? countOf(more, 'folder') : null].filter(Boolean).join(' and ') + ' in ' + (one ? 'it' : 'them') + (more > 0 && inside.length ? ', counting those in the folders inside' : '') + '. '
+        + (inside.length ? (inside.length === 1 ? 'The file goes' : 'The files go') + ' to the Bin for 30 days, and the ' : 'The ') + (gone.length === 1 ? 'folder is' : 'folders are') + ' deleted.', 'Delete')) return;
+    }
+    const made = new Map(), del = path => () => api(path, { method: 'DELETE' }), files = [...bs, ...inside];
+    const jobs = [...files.map(b => ({ name: b.name, id: b.id, run: del('/v1/benches/' + b.id), back: async () => {
+      try { await api('/v1/benches/' + b.id + '/undelete', { method: 'POST' }); } catch (err) { if (err.status !== 409) throw err; }   // (back already: the step after it is tried again)
+      if (made.has(b.folder_id)) await api('/v1/benches/' + b.id, Object.assign({ method: 'PATCH' }, jsonBody({ folder_id: made.get(b.folder_id) })));
+    } })),
+    ...gone.slice().reverse().map(f => ({ name: f.name, id: f.id, run: del('/v1/workspaces/' + ws + '/folders/' + f.id), back: can ? async () => {
+      const n = await api('/v1/workspaces/' + ws + '/folders', Object.assign({ method: 'POST' }, jsonBody({ name: f.name, parent_id: made.get(f.parent_id) || f.parent_id || null })));
+      made.set(f.id, n.id);
+    } : null }))];
+    doJobs(jobs, 'Deleting', [files.length ? sayItems(files, []) + ' moved to the bin for 30 days' : null, gone.length ? (gone.length === 1 ? 'The folder “' + gone[0].name + '”' : countOf(gone.length, 'folder')) + ' deleted' : null].filter(Boolean).join('. '), 'deleted');
+  };
+  // out of the bin: each to the folder it was in, or the top when that has gone; the note says where
+  const restoreItems = async bs => {
+    const r = await runJobs(bs.map(b => ({ name: b.name, id: b.id, to: b.folder_id && byId.has(b.folder_id) ? b.folder_id : null, run: () => api('/v1/benches/' + b.id + '/undelete', { method: 'POST' }) })), 'Restoring');
+    const to = new Map();
+    for (const j of r.done) { picked.delete(j.id); to.set(j.to, (to.get(j.to) || 0) + 1); }
+    const places = [...to].map(([id, n]) => (to.size > 1 ? n + ' ' : '') + 'to ' + placeSay(id));
+    sayJobs(r, bs.length, 'Restored ' + sayItems(bs, []) + (to.size > 3 ? ' to the ' + to.size + ' places they were in' : (to.size > 1 ? ': ' : ' ') + places.join(', ')), 'restored');
     fillHome();
   };
   // a place chosen from a list in a pop-up (where to move or copy to)
@@ -3557,11 +3707,11 @@ async function fillHome() {
   // to another workspace: benches only, to one the person can save to; out of a team, its owner and admins alone
   const myRole = data.role || (wsInfo && wsInfo.role) || 'owner';
   const moveOut = can && wsInfo && (wsInfo.kind === 'personal' || myRole === 'owner' || myRole === 'admin') ? copyPlaces(ws) : [];
-  const moveToWs = (bs, w) => homeSay(async () => {
-    try { for (const b of bs) await api('/v1/benches/' + b.id, Object.assign({ method: 'PATCH' }, jsonBody({ workspace_id: w.id }))); }
-    catch (err) { if (err.status === 400) throw new Error('Moving a bench to another workspace is not available yet.'); throw err; }
-    picked.clear(); pickedF.clear();
-  }, 'Moved ' + sayItems(bs, []) + ' to ' + placeName(w))();
+  // (its Undo, where the person may take one out of that workspace again)
+  const moveToWs = (bs, w) => {
+    const send = (b, body) => () => api('/v1/benches/' + b.id, Object.assign({ method: 'PATCH' }, jsonBody(body))), back = w.kind === 'personal' || ['owner', 'admin'].includes(w.role || 'owner');
+    return doJobs(bs.map(b => ({ name: b.name, id: b.id, run: send(b, { workspace_id: w.id }), back: back ? send(b, { workspace_id: ws, folder_id: b.folder_id || null }) : null })), 'Moving', 'Moved ' + sayItems(bs, []) + ' to ' + placeName(w), 'moved');
+  };
   const wsChoices = fs => (fs.length ? [] : moveOut.map(w => ['ws:' + w.id, placeName(w) + ' (workspace)']));
   const moveChosen = (bs, fs) => v => { const w = v.startsWith('ws:') ? moveOut.find(x => 'ws:' + x.id === v) : null; if (w) moveToWs(bs, w); else moveItems({ benches: bs, folders: fs }, v || null); };
   const takes = target => { if (!dragItems || !can) return false; if (target.ws) return moveOut.includes(target.ws) && dragItems.benches.length > 0 && !dragItems.folders.length; if (target.bin) return dragItems.benches.length > 0 && !dragItems.folders.length; const g = goesInto(dragItems, target.folder); return g.benches.length + g.folders.length > 0; };
@@ -3667,7 +3817,7 @@ async function fillHome() {
   const newFolder = () => {
     if (box.querySelector('.rt-hnewfolder')) { box.querySelector('.rt-hnewfolder input').focus(); return; }
     const row = h('div', { class: 'rt-hnewfolder' }, homeIcon('folder'));
-    const inp = nameInput('', 'Name of the new folder', name => homeSay(() => api('/v1/workspaces/' + ws + '/folders', Object.assign({ method: 'POST' }, jsonBody({ name, parent_id: P.folder }))))(), () => row.remove());
+    const inp = nameInput('', 'Name of the new folder', name => homeSay(() => api('/v1/workspaces/' + ws + '/folders', Object.assign({ method: 'POST' }, jsonBody({ name, parent_id: P.folder }))), null, 'The folder “' + name + '” was not made')(), () => row.remove());
     row.append(inp); box.prepend(row); inp.focus();
   };
   tools.replaceChildren(...[sortSel,
@@ -3849,7 +3999,7 @@ async function fillHome() {
     const rename = () => {
       if (!can) return false;
       const edit = h('div', { class: 'rt-hopen editing' }, homeIcon('folder'));
-      const inp = nameInput(f.name, 'Name of the folder', name => homeSay(() => api('/v1/workspaces/' + ws + '/folders/' + f.id, Object.assign({ method: 'PATCH' }, jsonBody({ name }))))(), () => { edit.replaceWith(open); card.draggable = can; });
+      const inp = nameInput(f.name, 'Name of the folder', name => homeSay(() => api('/v1/workspaces/' + ws + '/folders/' + f.id, Object.assign({ method: 'PATCH' }, jsonBody({ name }))), null, 'The folder was not renamed')(), () => { edit.replaceWith(open); card.draggable = can; });
       edit.append(inp); card.draggable = false; open.replaceWith(edit); inp.focus(); inp.select();
       return true;
     };
@@ -3900,12 +4050,10 @@ async function fillHome() {
     const act = (label, icon, fn, cls) => { const x = h('button', { type: 'button', class: 'rt-btn' + (cls ? ' ' + cls : '') }, homeIcon(icon), ' ' + label); x.addEventListener('click', () => fn(x)); return x; };
     bar.replaceChildren(...[h('b', null, [bs.length ? countOf(bs.length, 'bench') : null, fs.length ? countOf(fs.length, 'folder') : null].filter(Boolean).join(' and ') + ' picked'),
       !bin && can ? act('Move to…', 'move', x => choose(x, 'Move ' + sayItems(bs, fs) + ' to', [...placesFor(fs), ...wsChoices(fs)], moveChosen(bs, fs))) : null,
-      !bin && bs.length && !fs.length && copyPlaces(ws).length ? act('Copy to…', 'copy', x => choose(x, 'Copy ' + sayItems(bs, []) + ' to', copyPlaces(ws).map(w => [w.id, placeName(w)]), v => homeSay(async () => {
-        for (const b of bs) await api('/v1/benches/' + b.id + '/fork', Object.assign({ method: 'POST' }, jsonBody({ workspace_id: v })));
-        picked.clear();
-      }, 'Copied ' + sayItems(bs, []) + ' to ' + placeName(copyPlaces(ws).find(w => w.id === v)))())) : null,
+      !bin && bs.length && !fs.length && copyPlaces(ws).length ? act('Copy to…', 'copy', x => choose(x, 'Copy ' + sayItems(bs, []) + ' to', copyPlaces(ws).map(w => [w.id, placeName(w)]), v => doJobs(bs.map(b => ({ name: b.name, id: b.id, run: () => api('/v1/benches/' + b.id + '/fork', Object.assign({ method: 'POST' }, jsonBody({ workspace_id: v }))) })), 'Copying',
+        'Copied ' + sayItems(bs, []) + ' to ' + placeName(copyPlaces(ws).find(w => w.id === v)), 'copied'))) : null,
       !bin && writer ? act('Delete', 'trash', () => binItems(bs, fs), 'danger') : null,
-      bin && writer ? act('Restore', 'restore', () => homeSay(async () => { for (const b of bs) await api('/v1/benches/' + b.id + '/undelete', { method: 'POST' }); picked.clear(); }, 'Restored ' + sayItems(bs, []))()) : null,
+      bin && writer ? act('Restore', 'restore', () => restoreItems(bs)) : null,
       h('button', { type: 'button', class: 'rt-link', title: 'Escape', onclick: () => { picked.clear(); pickedF.clear(); paintPicked(); } }, 'Clear')].filter(Boolean));
   };
   const pick = (id, e) => {
@@ -3923,7 +4071,7 @@ async function fillHome() {
     const rename = () => {
       if (!can || bin) return false;
       const old = [...name.childNodes];
-      const inp = nameInput(b.name, 'Name of the ' + thingOf(b.tool), nm => homeSay(async () => { await api('/v1/benches/' + b.id, Object.assign({ method: 'PATCH' }, jsonBody({ name: nm }))); tellApps(b.id, nm); })(), () => { name.replaceChildren(...old); card.draggable = drag; });
+      const inp = nameInput(b.name, 'Name of the ' + thingOf(b.tool), nm => homeSay(async () => { await api('/v1/benches/' + b.id, Object.assign({ method: 'PATCH' }, jsonBody({ name: nm }))); tellApps(b.id, nm); }, null, '“' + b.name + '” was not renamed')(), () => { name.replaceChildren(...old); card.draggable = drag; });
       card.draggable = false; name.replaceChildren(inp); inp.focus(); inp.select();
       return true;
     };
@@ -3931,7 +4079,7 @@ async function fillHome() {
     const again = () => { const inp = h('input', { type: 'file', accept: acceptOf([fileKind(b.name)].filter(Boolean)) });
       inp.addEventListener('change', () => { const f = inp.files[0]; if (f) homeSay(() => replaceFile(b.id, f, b.version), m => 'Uploaded again: “' + b.name + '” is version ' + m.version + ' now. Projects that took it in are offered the new one.')(); }); inp.click(); };
     const items = () => bin ? [
-      writer ? ['Restore', 'restore', homeSay(() => api('/v1/benches/' + b.id + '/undelete', { method: 'POST' }), 'Restored “' + b.name + '”')] : null,
+      writer ? ['Restore', 'restore', () => restoreItems([b])] : null,
       file ? null : ['History', 'history', () => { Object.assign(P, { view: 'history', history: { id: b.id, name: b.name } }); fillHome(); }]] : file ? [
       ['Download', 'download', () => homeDownload(b)],
       can ? ['Upload a new version…', 'upload', again] : null,
@@ -3963,7 +4111,8 @@ async function fillHome() {
     const tick = h('input', { type: 'checkbox', class: 'rt-hpick', 'aria-label': 'Pick “' + b.name + '”', title: 'Pick it (Ctrl-click picks one more, Shift-click a run)' });
     tick.addEventListener('click', e => { e.stopPropagation(); pick(b.id, e); });
     const whereLink = b.folder_id && byId.get(b.folder_id) ? link(pathText(b.folder_id), go('folder', b.folder_id)) : null;
-    const when = (bin ? 'Deleted ' + whenAgo(b.deleted_at) : (tbl ? '' : 'Changed ') + whenAgo(b.updated_at)) + (team && b.updated_by ? ' by ' + b.updated_by.name : '');
+    const daysLeft = bin ? Math.max(0, Math.ceil(30 - (Date.now() - b.deleted_at) / 864e5)) : 0;
+    const when = (bin ? (tbl ? '' : 'Deleted ') + whenAgo(b.deleted_at) + ' · ' + countOf(daysLeft, 'day') + ' left' : (tbl ? '' : 'Changed ') + whenAgo(b.updated_at)) + (team && b.updated_by ? ' by ' + b.updated_by.name : '');
     const fork = b.forked_from ? h('small', { class: 'rt-hfork', title: 'Forked from “' + b.forked_from.name + '”, version ' + b.forked_from.version }, homeIcon('fork'), 'from “' + b.forked_from.name + '”') : null;
     const who = b.editing && account && b.editing.id !== account.user.id ? h('small', { class: 'rt-hwho', title: b.editing.name + ' has this bench open to edit' }, avatarNode(b.editing, 'small'), b.editing.name + ' is editing') : null;
     const card = h('div', { class: 'rt-hcard' + (tbl ? ' rt-hrow' : '') + (P.flash === b.id ? ' flash' : ''), 'data-bench': b.id, draggable: drag ? 'true' : null, onpointerenter: show },
@@ -3975,13 +4124,13 @@ async function fillHome() {
       : [h('div', { class: 'rt-hinfo' }, name,
         h('small', null, [when, kb(b.size_bytes)].join(' · ')),
         showWhere && whereLink ? h('small', { class: 'rt-hwhere' }, 'in ', whereLink) : null, fork, who)]),
-      more);
+      bin && writer ? h('button', { type: 'button', class: 'rt-btn rt-hrestore', onclick: () => restoreItems([b]) }, homeIcon('restore'), ' Restore') : null, more);
     card.renameHere = rename;
     if (drag) dragFrom(card, () => (picked.has(b.id) ? pickedNow() : { benches: [b], folders: [] }));
     return card;
   });
   P.flash = null;
-  const out = [chips, bar];
+  const out = [chips, bar, bin && benches.length ? h('p', { class: 'rt-subsmall rt-hbinnote' }, 'What is deleted stays here for 30 days, then it is gone for good.') : null];
   if (tbl && (folderCards.length || benchCards.length)) {
     const th = (key, label) => {
       const on = sortKey === key, down = (key === 'changed' || key === 'size') !== !!homeView.flip;
@@ -3990,8 +4139,8 @@ async function fillHome() {
     };
     const all = h('input', { type: 'checkbox', class: 'rt-hpickall', 'aria-label': 'Pick every bench here', title: 'Pick every bench here' });
     all.addEventListener('click', () => { if (picked.size + pickedF.size) { picked.clear(); pickedF.clear(); paintPicked(); } else homeKeys.all(); });
-    out.push(h('div', { class: 'rt-htable' + (showWhere ? ' where' : ''), role: 'table' },
-      h('div', { class: 'rt-hrow rt-hth' }, order.length || (can && foldersHere.length) ? all : h('span'), h('span'), th('name'), th('app'), showWhere ? th('folder') : null, th('changed', bin ? 'Deleted' : 'Changed'), th('size'), h('span')),
+    out.push(h('div', { class: 'rt-htable' + (showWhere ? ' where' : '') + (bin ? ' bin' : ''), role: 'table' },
+      h('div', { class: 'rt-hrow rt-hth' }, order.length || (can && foldersHere.length) ? all : h('span'), h('span'), th('name'), th('app'), showWhere ? th('folder') : null, th('changed', bin ? 'Deleted' : 'Changed'), th('size'), bin ? h('span') : null, h('span')),
       ...folderCards, ...benchCards));
   } else {
     if (folderCards.length) out.push(benchCards.length ? h('h3', null, 'Folders') : null, h('div', { class: 'rt-hgrid folders' }, ...folderCards));
@@ -4151,7 +4300,7 @@ function signedOutView() {
   document.getElementById('homeWhere').textContent = 'Your apps and benches';
   const P = cloudPlace, appPage = P.app ? appOf(P.app) : null;
   rail.replaceChildren(h('h2', null, 'Apps'), ...appsShown(false).map(a => h('button', { type: 'button', onclick: () => showApp(a.id), title: a.name + ': what it does, and its benches', class: 'rt-happbtn ' + a.id + (a.parent ? ' rt-hsub' : ''), 'aria-current': String(P.app === a.id) }, homeIcon(a.icon), h('span', null, a.name))));
-  homeKeys = null; picked.clear(); pickedF.clear();
+  homeKeys = null; picked.clear(); pickedF.clear(); drawnPlace = null; drawnFrom = ''; sayOff(null);
   box.classList.remove('rows', 'tbl', 'picking');
   if (appPage) {
     document.getElementById('homeCrumbs').replaceChildren(appPage.name);
@@ -4268,7 +4417,12 @@ function wireHome() {
   document.getElementById('home').addEventListener('scroll', closeMenu, true);
   window.addEventListener('resize', closeMenu);
   // back in the hub from an app: what changed there shows
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && account) fillHome(); });
+  document.addEventListener('visibilitychange', homeQuiet);
+  window.addEventListener('focus', homeQuiet);
+  window.addEventListener('online', homeQuiet);
+  for (const [ev, on] of [['pointerdown', true], ['pointerup', false], ['pointercancel', false], ['dragend', false]]) window.addEventListener(ev, () => { pressed = on; }, true);
+  // (leaving while files are being moved would leave the rest where they are: the browser asks)
+  window.addEventListener('beforeunload', e => { if (jobsOn) { e.preventDefault(); e.returnValue = ''; } });
   // (its picture comes a moment after the page it is open in is left: io/cloud-save.js)
   if (typeof BroadcastChannel === 'function') try { new BroadcastChannel('jek-cloud').onmessage = e => { if (e.data && e.data.picture && account && document.visibilityState === 'visible' && !document.querySelector('dialog[open]')) fillHome(); }; } catch (err) { /* as it is next looked at */ }
 }

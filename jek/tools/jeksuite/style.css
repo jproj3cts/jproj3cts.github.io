@@ -324,6 +324,7 @@ html, body { margin: 0; background: var(--jek-well); }
 .rt-htable .rt-hcard.folder > .rt-hopen.editing { display: flex; align-items: center; }
 @media (max-width: 62rem) {
   .rt-htable .rt-hrow, .rt-htable.where .rt-hrow { grid-template-columns: 1.7rem 3.3rem minmax(7rem, 1fr) 5.4rem 2.3rem; }
+  .rt-htable.bin.where .rt-hrow { grid-template-columns: 1.7rem 3.3rem minmax(7rem, 1fr) 5.4rem 6rem 2.3rem; }
   .rt-htable .rt-hc.where, .rt-htable .rt-hc.when, .rt-htable .rt-hc.size, .rt-htable .rt-hth > :nth-child(n+5):not(:last-child) { display: none; }
 }
 .rt-hlaunch .rt-htable .rt-hrow, .rt-hlaunch .rt-htable.where .rt-hrow { grid-template-columns: 1.7rem 3.3rem minmax(7rem, 1fr) 8.5rem 5rem 2.3rem; }
@@ -332,6 +333,11 @@ html, body { margin: 0; background: var(--jek-well); }
 /* a folder picked with the rest: its tick before its mark */
 .rt-hgrid.folders .rt-hcard.folder > .rt-hopen { padding-left: 2.1rem; }
 .rt-hgrid.folders .rt-hcard.folder .rt-hpick { top: 50%; left: 0.6rem; transform: translateY(-50%); }
+/* the bin: its Restore on each card and row */
+.rt-hlist p.rt-hbinnote { margin: 0 0 0.9rem; }
+.rt-hcard > .rt-hrestore { align-self: flex-start; display: inline-flex; align-items: center; gap: 0.3rem; margin: 0 0 0.6rem 0.7rem; padding: 0.25rem 0.6rem; font-size: 0.8rem; }
+.rt-htable .rt-hcard > .rt-hrestore { align-self: auto; justify-self: end; margin: 0; }
+.rt-htable.bin.where .rt-hrow { grid-template-columns: 1.7rem 3.3rem minmax(9rem, 1fr) 5.4rem minmax(5rem, 10rem) 13rem 5rem 6rem 2.3rem; }
 /* a note with something to press in it (Undo) */
 .rt-home .rt-toast.act { pointer-events: auto; }
 .rt-home .rt-toast .rt-link { margin-left: 0.5rem; font-weight: 700; }

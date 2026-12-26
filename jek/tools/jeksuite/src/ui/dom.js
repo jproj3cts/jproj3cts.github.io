@@ -55,8 +55,9 @@ export function helpLine(short, long, cls) {
   return h('p', { class: cls || 'rt-lsub' }, short, ' ', btn, more);
 }
 let toastTimer = null;
-/* (action: { label, fn }, a button beside the note for as long as it shows, which is longer: an Undo) */
-export function toast(msg, bad, action) {
+/* (action: { label, fn }, a button beside the note for as long as it shows, which is longer: an Undo; stay: how long it
+   shows, in ms, or true until the next note) */
+export function toast(msg, bad, action, stay) {
   const t = document.getElementById('homeToast');
   t.textContent = msg;
   if (action) t.append(' ', h('button', { type: 'button', class: 'rt-link', onclick: () => { t.classList.remove('show', 'act'); action.fn(); } }, action.label));
@@ -64,7 +65,7 @@ export function toast(msg, bad, action) {
   t.classList.toggle('act', !!action);
   t.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.remove('show', 'act'), action ? 9000 : bad ? 5000 : 2500);
+  if (stay !== true) toastTimer = setTimeout(() => t.classList.remove('show', 'act'), stay || (action ? 8000 : bad ? 5000 : 2500));
 }
 
 /* the icons (JEKray's menu icons, those used here) */

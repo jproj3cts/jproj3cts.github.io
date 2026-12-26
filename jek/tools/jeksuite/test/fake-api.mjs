@@ -1,6 +1,7 @@
 /* A stand-in for the JEK API at http://localhost:8787 (the page's API on localhost), for the browser check and its
    screenshots: one person, their workspace and a team, two folders, benches of every app (a JEKfilm coating and a JEKcad part studio among them), a bench's history, prices.
-   route(page, { signedIn }) installs it on a Playwright page; what the page asked for is kept in calls. */
+   route(page, { signedIn }) installs it on a Playwright page; what the page asked for is kept in calls. A check may set
+   calls.fail = (method, path) => 'offline' or { status, code, message, retry_after }, to have a call fail. */
 const T0 = Date.UTC(2026, 10, 8, 12);
 export const WS = 'w_me', TEAM = 'w_lab';
 export function fakeData() {
@@ -30,6 +31,7 @@ export function fakeData() {
 }
 export async function route(page, opts = {}) {
   const D = fakeData(), calls = [], binned = [];
+  let made = 0;
   // a free account: the workspace without a plan, and nothing in it
   if (opts.free) { D.me.workspaces = [{ id: WS, kind: 'personal', name: 'Jo', role: 'owner', active: false, plan: null }]; D.folders[WS] = []; D.benches[WS] = []; }
   // the experimental features switched on (JEKion shown to a signed-in account), unless asked not to (exp: false)
@@ -40,16 +42,20 @@ export async function route(page, opts = {}) {
     const j = (o, s = 200) => r.fulfill({ status: s, contentType: 'application/json', headers: cors, body: JSON.stringify(o) });
     if (m === 'OPTIONS') return r.fulfill({ status: 204, headers: cors });
     calls.push(m + ' ' + p + u.search);
+    const bad = calls.fail && calls.fail(m, p, u.search);
+    if (bad === 'offline') return r.abort('internetdisconnected');
+    if (bad) return j({ error: Object.assign({ code: 'failed', message: 'Failed' }, bad) }, bad.status);
     if (p === '/v1/events') return j({ ok: true });
     if (p === '/v1/me') return opts.signedIn ? j(D.me) : j({ error: { code: 'signed_out', message: 'Sign in' } }, 401);
     if (p === '/v1/billing/prices') return j({ pro_monthly: { amount: 999, currency: 'gbp', interval: 'month' }, pro_yearly: { amount: 9900, currency: 'gbp', interval: 'year' }, academic_monthly: { amount: 499, currency: 'gbp', interval: 'month' }, academic_yearly: { amount: 4900, currency: 'gbp', interval: 'year' }, team_monthly: { amount: 999, currency: 'gbp', interval: 'month' }, team_yearly: { amount: 9999, currency: 'gbp', interval: 'year' } });
     let mm = p.match(/^\/v1\/workspaces\/(\w+)\/folders$/);
-    if (mm && m === 'POST') { const f = Object.assign({ id: 'fnew' + (D.folders[mm[1]] || []).length, parent_id: null }, JSON.parse(req.postData())); (D.folders[mm[1]] = D.folders[mm[1]] || []).push(f); return j(f); }
+    if (mm && m === 'POST') { const f = Object.assign({ id: 'fnew' + (++made > 1 ? made : ''), parent_id: null }, JSON.parse(req.postData())); (D.folders[mm[1]] = D.folders[mm[1]] || []).push(f); return j(f); }
     if (mm) return j({ folders: D.folders[mm[1]] || [] });
     mm = p.match(/^\/v1\/workspaces\/(\w+)\/benches$/);
     if (mm && m === 'GET') {
       const all = D.benches[mm[1]] || [], q = u.searchParams.get('q'), folder = u.searchParams.get('folder');
       const tool = u.searchParams.get('tool');
+      if (u.searchParams.get('bin') === '1') return j({ benches: binned.filter(x => x[0] === mm[1]).map(x => x[1]), role: 'owner', active: !opts.free, usage: { bytes: 43500, quota: 1073741824 } });
       let list = q ? all.filter(b => b.name.toLowerCase().includes(q.toLowerCase())) : u.searchParams.has('folder') ? all.filter(b => (b.folder_id || '') === folder) : all;
       if (tool) list = list.filter(b => b.tool === tool);
       return j({ benches: list, role: mm[1] === TEAM ? 'owner' : 'owner', active: !opts.free, usage: { bytes: 43500, quota: 1073741824 } });
@@ -62,7 +68,7 @@ export async function route(page, opts = {}) {
     if (mm && m === 'PUT') { const b = Object.values(D.benches).flat().find(x => x.id === mm[1]); b.version++; return j(b); }
     if (mm) { const stl = new Uint8Array(184); new DataView(stl.buffer).setUint32(80, 2, true); return r.fulfill({ status: 200, contentType: 'model/stl', headers: Object.assign({ ETag: '"2"', 'Access-Control-Expose-Headers': 'ETag' }, cors), body: Buffer.from(stl) }); }
     mm = p.match(/^\/v1\/benches\/(\w+)\/versions$/);
-    if (mm) { const b = Object.values(D.benches).flat().find(x => x.id === mm[1]); return j({ bench: b, versions: [{ version: b.version, created_at: b.updated_at, size_bytes: b.size_bytes }, { version: b.version - 1, created_at: b.updated_at - 6e5, size_bytes: b.size_bytes }], forks: [], forked_from: null }); }
+    if (mm) { const b = Object.values(D.benches).flat().find(x => x.id === mm[1]); if (!b) return j({ error: { message: 'No such bench.' } }, 404); const kept = calls.kept && calls.kept[b.id]; return j({ bench: b, versions: kept ? kept.map(v => ({ version: v, created_at: b.updated_at - (b.version - v) * 6e5, size_bytes: b.size_bytes })) : [{ version: b.version, created_at: b.updated_at, size_bytes: b.size_bytes }, { version: b.version - 1, created_at: b.updated_at - 6e5, size_bytes: b.size_bytes }], forks: [], forked_from: null }); }
     mm = p.match(/^\/v1\/benches\/b1\/versions\/(6|7)$/);
     if (mm) {
       const newer = mm[1] === '7';
@@ -74,14 +80,21 @@ export async function route(page, opts = {}) {
     // what the file system changes: a bench moved, renamed or binned, a folder made, renamed or moved
     mm = p.match(/^\/v1\/benches\/(\w+)$/);
     if (mm && (m === 'PATCH' || m === 'DELETE')) {
-      for (const [w, list] of Object.entries(D.benches)) { const i = list.findIndex(x => x.id === mm[1]); if (i < 0) continue; if (m === 'DELETE') binned.push([w, list.splice(i, 1)[0]]); else { const body = JSON.parse(req.postData()); Object.assign(list[i], body); if (body.workspace_id && body.workspace_id !== w) { const [b] = list.splice(i, 1); b.folder_id = body.folder_id || null; D.benches[body.workspace_id].push(b); } } break; }
-      return j({ ok: true });
+      for (const [w, list] of Object.entries(D.benches)) { const i = list.findIndex(x => x.id === mm[1]); if (i < 0) continue; if (m === 'DELETE') { const [b] = list.splice(i, 1); b.deleted_at = Date.now(); binned.push([w, b]); } else { const body = JSON.parse(req.postData()); Object.assign(list[i], body); if (body.workspace_id && body.workspace_id !== w) { const [b] = list.splice(i, 1); b.folder_id = body.folder_id || null; D.benches[body.workspace_id].push(b); } } return j({ ok: true }); }
+      return j({ error: { code: 'not_found', message: 'No such bench.' } }, 404);
     }
     mm = p.match(/^\/v1\/benches\/(\w+)\/undelete$/);
-    if (mm) { const i = binned.findIndex(x => x[1].id === mm[1]); if (i >= 0) { const [w, b] = binned.splice(i, 1)[0]; D.benches[w].push(b); } return j({ ok: true }); }
+    if (mm) { const i = binned.findIndex(x => x[1].id === mm[1]); if (i >= 0) { const [w, b] = binned.splice(i, 1)[0]; delete b.deleted_at; D.benches[w].push(b); return j(b); } return j({ error: { code: 'not_deleted', message: 'That bench is not in the bin.' } }, 409); }
     mm = p.match(/^\/v1\/benches\/(\w+)\/fork$/);
     if (mm) { const body = JSON.parse(req.postData() || '{}'); return j({ id: 'bfork', name: body.name || 'A fork' }); }
     mm = p.match(/^\/v1\/workspaces\/(\w+)\/folders\/(\w+)$/);
+    // (a folder goes only when it is empty, as the API has it; what of it is in the bin loses its folder)
+    if (mm && m === 'DELETE') {
+      if (D.folders[mm[1]].some(f => f.parent_id === mm[2]) || D.benches[mm[1]].some(b => b.folder_id === mm[2])) return j({ error: { code: 'not_empty', message: 'Empty the folder first.' } }, 409);
+      D.folders[mm[1]] = D.folders[mm[1]].filter(f => f.id !== mm[2]);
+      for (const [, b] of binned) if (b.folder_id === mm[2]) b.folder_id = null;
+      return j({ ok: true });
+    }
     if (mm && m === 'PATCH') { const f = (D.folders[mm[1]] || []).find(x => x.id === mm[2]); if (f) Object.assign(f, JSON.parse(req.postData())); return j(f || {}); }
     mm = p.match(/^\/v1\/benches\/(\w+)$/);
     if (mm) { const b = Object.values(D.benches).flat().find(x => x.id === mm[1]); return b ? j(b) : j({ error: { message: 'not found' } }, 404); }

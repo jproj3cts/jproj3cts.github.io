@@ -117,10 +117,7 @@ click('btnEdit', () => editShown(true));
 wireBusy();
 /* the dot at Save (what it means is in the button’s own tip too, and in the line beside the name: io/saved-line.js), and the mark of a copy opened from a link */
 function dotShown() {
-  const b = document.getElementById('btnSave'), d = document.getElementById('saveDot'), tip = b.dataset.needTitle || b.title;
-  savedShown();
-  d.hidden = !app.unsaved; b.title = tip + (app.unsaved ? '. The dot: ' + d.title[0].toLowerCase() + d.title.slice(1) : '');
-  if (!b.dataset.needTitle) b.dataset.needTitle = tip;
+  document.getElementById('saveDot').hidden = !app.unsaved; savedShown();
   document.getElementById('docCopy').hidden = !isCopy();
 }
 on('saved', dotShown);

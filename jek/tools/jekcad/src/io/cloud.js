@@ -262,7 +262,7 @@ export function cloudGates() {
   hist.disabled = !cloud; hist.title = cloud ? 'The versions the cloud keeps, on JEKsuite: open or restore one, on any computer (it opens in its own tab)' : 'This Part Studio is not in the cloud yet: Save to cloud first';
 }
 export function wireCloud() {
-  wireSavedLine({ saver, viewer: viewsOnly, name: () => app.file && app.file.name, room: () => keeper.room(), toCloud: savesToCloud });
+  wireSavedLine({ dotInTip: true, saver, viewer: viewsOnly, name: () => app.file && app.file.name, room: () => keeper.room(), toCloud: savesToCloud });
   appHooks.cadBack = (at, text, name) => { if (at !== placeNow()) { toastOffStaying(); saver.sendLeft(cloud, text, name); } saver.backTo(at); nameShown(); };
   appHooks.cadCloudChanged = cloudChanged; appHooks.cadCloudLinked = () => !!cloud;
   appHooks.signedOutOf = () => saver.sayOut();

@@ -8348,9 +8348,9 @@ const SAVED_MARKS = {
   view: 'M1.8 8S4 4 8 4s6.2 4 6.2 4S12 12 8 12 1.8 8 1.8 8zM8 6.3a1.7 1.7 0 1 0 0 3.4 1.7 1.7 0 0 0 0-3.4z',
   other: 'M8 3a2.4 2.4 0 1 0 0 4.8A2.4 2.4 0 0 0 8 3zM3.2 13c.4-2.4 2.4-3.6 4.8-3.6s4.4 1.2 4.8 3.6',
 };
-const savedLine = { el: null, words: null, mark: null, app: null, key: '', full: '' };
+const savedLine = { el: null, words: null, mark: null, app: null, key: '', full: null, name: null };
 /* app: { saver, viewer(link) (io/account.js viewsOnly), name(), room() (false while the browser would not take the last autosave), toCloud() (whether Save goes to
-   the cloud), title: the app's name, after the document's in the browser's tab (or none: the app writes its own) } */
+   the cloud), dotInTip (JEKcad's), title: the app's name, after the document's in the browser's tab (or none: the app writes its own) } */
 function wireSavedLine(app) {
   savedLine.app = app;
   savedLine.el = document.getElementById('savedLine');
@@ -8363,7 +8363,7 @@ function wireSavedLine(app) {
   // (the account, the connection and other people's leases change without a word to anyone)
   setInterval(() => { if (document.visibilityState !== 'hidden') savedShown(); }, 1000);
   for (const t of ['online', 'offline', 'focus']) window.addEventListener(t, savedShown);
-  if (typeof ResizeObserver === 'function') { const bar = savedBar(); if (bar) new ResizeObserver(savedFit).observe(bar); }
+  if (typeof ResizeObserver === 'function') { const bar = savedBar(), ro = new ResizeObserver(savedFit); if (bar) for (const n of [bar, ...bar.children]) if (!n.contains(savedLine.el) || n === bar) ro.observe(n); }
   window.addEventListener('resize', savedFit);
 }
 /* what is said now */
@@ -8381,8 +8381,12 @@ function savedShown() {
   if (menu && menu.textContent !== w.tip) menu.textContent = w.tip;
   const tip = L.app.toCloud() || (L.app.saver.state().link) ? w.tip : 'Changed since it was opened or saved as a file. ' + w.tip;
   if (dot && dot.title !== tip) dot.title = tip;
+  // (an app whose Save says in its own tip what its dot means)
+  const save = L.app.dotInTip && document.getElementById('btnSave');
+  if (save) { const base = save.dataset.needTitle || (save.dataset.needTitle = save.title), t = base + (dot && !dot.hidden ? '. The dot: ' + tip[0].toLowerCase() + tip.slice(1) : ''); if (save.title !== t) save.title = t; }
   if (L.app.title) { const t = (L.app.name() || 'Untitled') + ' | ' + L.app.title; if (document.title !== t) document.title = t; }
-  if (L.full !== L.el.parentNode) savedFit();                                    // (a designer's head, made again)
+  const name = L.app.name();
+  if (L.full !== L.el.parentNode || L.name !== name) { L.name = name; savedFit(); }                                    // (a designer's head, made again)
 }
 const savedBar = () => savedLine.el.closest('.rt-bar, .rt-lhead');
 /* the words, where they cost the bar nothing: no other row, nothing pushed out of it, the name as wide as without them */

@@ -87,6 +87,9 @@ export const SPACE_ICONS = {
   theme: 'M8 1.5A6.5 6.5 0 1 1 7.99 1.5 M8 1.5V14.5 M8 4H12.5 M8 7H14 M8 10H13.5', cloud: 'M4.5 12.5H12A2.75 2.75 0 0 0 12.2 7A4 4 0 0 0 4.4 6.6A3 3 0 0 0 4.5 12.5Z',
   menu: 'M2 4H14 M2 8H14 M2 12H14', close: 'M3.5 3.5L12.5 12.5 M12.5 3.5L3.5 12.5',
   file: 'M3.5 1.5H9.5L12.5 4.5V14.5H3.5Z M9.5 1.5V4.5H12.5', upload: 'M8 11V2.5 M4.5 6L8 2.5L11.5 6 M2.5 11V13.5H13.5V11', download: 'M8 2.5V11 M4.5 7.5L8 11L11.5 7.5 M2.5 11V13.5H13.5V11',
+  back: 'M10 3L5 8L10 13', forward: 'M6 3L11 8L6 13', up: 'M8 13.5V3 M3.5 7.5L8 3L12.5 7.5', plus: 'M8 2.5V13.5 M2.5 8H13.5',
+  cut: 'M4.2 10.2A1.9 1.9 0 1 1 4.19 10.2 M11.8 10.2A1.9 1.9 0 1 1 11.79 10.2 M5.2 10.6L11 1.8 M10.8 10.6L5 1.8', paste: 'M5.5 3H3.5V14.5H12.5V3H10.5 M5.5 1.5H10.5V4.5H5.5Z',
+  dup: 'M5.5 5.5H14.5V14.5H5.5Z M10.5 5.5V1.5H1.5V10.5H5.5', sort: 'M4 2.5V13.5 M1.5 11L4 13.5L6.5 11 M8.5 3.5H14.5 M8.5 7.5H12.5 M8.5 11.5H10.5', side: 'M1.5 2.5H14.5V13.5H1.5Z M10 2.5V13.5',
   flask: 'M6 1.5H10 M6.5 1.5V6L2.5 13.5H13.5L9.5 6V1.5 M4.3 10H11.7', lens: 'M8 1.5Q11 8 8 14.5Q5 8 8 1.5Z M1 8H15', rf: 'M3 13L8 3L13 13 M5 9H11', coat: 'M2 4H14 M2 8H14 M2 12H14', ion: 'M8 1.5A6.5 6.5 0 1 1 7.99 1.5 M5 8H11 M8 5V11',
 };
 export function iconNode(name) {
@@ -101,20 +104,50 @@ export function menuIcons(root) {
   for (const n of root.querySelectorAll('[data-icon]')) if (!n.querySelector(':scope > svg.ic')) n.prepend(iconNode(n.dataset.icon));
 }
 
-/* ---------- pop-up menus: [label, icon, fn, cls] items, 'sep', or an element ---------- */
+/* ---------- pop-up menus: [label, icon, fn, cls, more] items, 'sep', or an element ----------
+   more: { key: 'Ctrl+V', shown at its right; checked: one of a set, and which; sub: () => items, a menu beside it (opened by the
+   pointer, a press or the right arrow, closed by the left); why: greyed, and why } */
 let popMenu = null;
 export function closeMenu() {
   if (!popMenu) return;
-  const { el, btn } = popMenu; popMenu = null;
+  const { el, btn } = popMenu, had = el.contains(document.activeElement); popMenu = null;
   el.remove(); btn.setAttribute('aria-expanded', 'false');
+  // (the keyboard is where it was: on the button, or the card the menu was of)
+  if (had) { const card = btn.closest('.rt-hcard'); (card && card.querySelector('button.rt-hopen') || btn).focus({ preventScroll: true }); }
 }
 export const menuOpenFor = () => popMenu;
+function menuItem(it) {
+  if (it === 'sep') return h('div', { class: 'sep' });
+  if (it instanceof Node) return it;
+  const m = it[4] || {};
+  const x = h('button', { type: 'button', role: m.checked === undefined ? 'menuitem' : 'menuitemradio', class: it[3] || null, 'aria-checked': m.checked === undefined ? null : String(m.checked),
+    'aria-disabled': m.why ? 'true' : null, title: m.why || null, 'aria-haspopup': m.sub ? 'menu' : null, 'aria-expanded': m.sub ? 'false' : null,
+    onclick: () => { if (m.sub) { openSub(x, m.sub, true); return; } closeMenu(); if (m.why) toast(m.why); else it[2](); } }, iconNode(m.checked ? 'check' : it[1]), it[0], m.key ? h('kbd', { 'aria-hidden': 'true' }, m.key) : null, m.sub ? h('span', { class: 'arrow', 'aria-hidden': 'true' }, '▸') : null);
+  x.addEventListener('pointerenter', e => { if (e.pointerType !== 'mouse') return; if (m.sub) openSub(x, m.sub); else if (!x.closest('.rt-hsubmenu')) shutSub(); });
+  x.addEventListener('keydown', e => { if (e.key === 'ArrowRight' && m.sub) { e.preventDefault(); e.stopPropagation(); openSub(x, m.sub, true); } });
+  return x;
+}
+function shutSub() {
+  const s = popMenu && popMenu.el.querySelector('.rt-hsubmenu');
+  if (s) { s.of.setAttribute('aria-expanded', 'false'); s.remove(); }
+}
+function openSub(btn, items, go) {
+  let el = popMenu.el.querySelector('.rt-hsubmenu');
+  if (!el || el.of !== btn) {
+    shutSub();
+    el = h('div', { class: 'rt-hmenu rt-hsubmenu', role: 'menu' }, ...items().filter(Boolean).map(menuItem));
+    el.of = btn; popMenu.el.append(el); btn.setAttribute('aria-expanded', 'true');
+    const r = btn.getBoundingClientRect(), w = el.offsetWidth;
+    el.style.left = Math.max(8, r.right + 2 + w <= innerWidth - 8 ? r.right + 2 : r.left - 2 - w) + 'px';
+    el.style.top = Math.max(8, Math.min(r.top - 5, innerHeight - el.offsetHeight - 8)) + 'px';
+  }
+  if (go) { const b = el.querySelector('button'); if (b) b.focus(); }
+}
 /* (at: { x, y }, where it was asked for with the right button, rather than by its button) */
 export function openMenu(btn, items, cls, at) {
   if (popMenu && popMenu.btn === btn && !at) { closeMenu(); return; }
   closeMenu();
-  const el = h('div', { class: 'rt-hmenu' + (cls ? ' ' + cls : ''), role: 'menu' }, ...items.filter(Boolean).map(it => it === 'sep' ? h('div', { class: 'sep' }) : it instanceof Node ? it
-    : h('button', { type: 'button', role: 'menuitem', class: it[3] || null, onclick: () => { closeMenu(); it[2](); } }, iconNode(it[1]), it[0])));
+  const el = h('div', { class: 'rt-hmenu' + (cls ? ' ' + cls : ''), role: 'menu' }, ...items.filter(Boolean).map(menuItem));
   document.getElementById('home').append(el);
   const r = btn.getBoundingClientRect(), w = el.offsetWidth, hh = el.offsetHeight;
   // under its button, or above it; a card's is clear of the whole card, so its name and picture stay in sight: under it,
@@ -130,8 +163,10 @@ export function openMenu(btn, items, cls, at) {
   popMenu = { el, btn };
   // the arrows go up and down it
   el.addEventListener('keydown', e => {
+    const sub = e.target.closest('.rt-hsubmenu');
+    if (e.key === 'ArrowLeft' && sub) { e.preventDefault(); const of = sub.of; of.focus(); shutSub(); return; }
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
-    const all = [...el.querySelectorAll('button, a')], i = all.indexOf(document.activeElement);
+    const all = [...(sub || el).querySelectorAll('button, a')].filter(x => sub || !x.closest('.rt-hsubmenu')), i = all.indexOf(document.activeElement);
     if (all.length) { e.preventDefault(); all[(i + (e.key === 'ArrowDown' ? 1 : all.length - 1)) % all.length].focus(); }
   });
   const first = el.querySelector('button, select, a'); if (first) first.focus();

@@ -12,7 +12,12 @@ import { benchMark } from './cloud-save.js';
    The autosave carries, in the same write, the cloud link the bench has (io/cloud-save.js) and which page wrote it: kept
    apart, the bench of one tab and the link of another could meet in the page opened next, and one cloud bench be saved over
    another, or an old copy over a newer version without a word.
+   Beside the one autosave, a cloud bench with changes the cloud has not had is kept under its own id (UNSENT_MARK), so that
+   another tab's autosave does not take its place. The copy goes once the cloud has them; one whose page is gone is sent by
+   the next page of the app with a connection (cloudSaver's sendKept), or is what opens when that bench is opened again.
    ========================================================================== */
+/* its key: the app's autosave's, this, and the cloud bench's id (JEKsuite reads them: jeksuite/src/core/kept.js) */
+export const UNSENT_MARK = ':unsent:';
 export const EARLIER_MAX = 16;
 const EARLIER_EVERY = 5 * 60e3, EARLIER_PAUSE = 2 * 60e3, EARLIER_CHARS = 2.5e6;
 /* an autosave's own words, before the bench: { cloudOf, cloudLink, keptBy, keptAt, unsaved, swept } (an older one has cloudOf alone, or none) */
@@ -48,10 +53,23 @@ export function withEarlier(list, entry) {
    with the bench, for the page opened next to put them up again */
 export function benchKeeper(app) {
   const page = Math.random().toString(36).slice(2, 12);
-  let seen = null, kept = 0, touched = 0, wrote = false, last = '';
+  let seen = null, kept = 0, touched = 0, wrote = false, last = '', full = false, took = null;
   const get = k => { try { return localStorage.getItem(k); } catch (err) { return null; } };
   const read = () => { try { const v = JSON.parse(get(app.snaps)); return Array.isArray(v) ? v.filter(s => s && typeof s.json === 'string') : []; } catch (err) { return []; } };
   const text = () => { const link = app.link(); return JSON.stringify(Object.assign({ cloudOf: link ? link.id : null, keptBy: page, keptAt: Date.now() }, link ? { cloudLink: link } : {}, app.unsaved && app.unsaved() ? { unsaved: true } : {}, app.swept && app.swept().length ? { swept: app.swept() } : {}, app.bench())); };
+  const unsentKey = id => app.store + UNSENT_MARK + id;
+  const drop = k => { try { localStorage.removeItem(k); } catch (err) { /* no store */ } };
+  /* one this page wrote, or the very one it began from */
+  const ours = text => { const H = keptHead(text); return H.keptBy === page || !!H.keptBy && seen === H.keptBy + H.keptAt; };
+  /* the cloud bench's own copy: there while it has changes the cloud has not. (No room for it beside the autosave: the autosave
+     has them, as before there was one.) Another page's changes to the same bench, about to be replaced, are looked after */
+  function unsentKeep(link, now, m) {
+    if (!link || !link.id) return;
+    const k = unsentKey(link.id), was = get(k);
+    if (!link.dirty) { if (was && ours(was)) drop(k); return; }
+    if (was && !ours(was) && benchMark(was) !== m) add(was, 'From another tab', keptHead(was).keptAt || Date.now(), keptHead(was).keptBy);
+    try { localStorage.setItem(k, now); } catch (err) { /* no room */ }
+  }
   /* into the list; false when the browser has no room for it even alone */
   function add(json, why, t, by) {
     let data; try { data = JSON.parse(json); } catch (err) { return true; }
@@ -79,22 +97,41 @@ export function benchKeeper(app) {
   }
   return {
     read, text,
+    /* whether the browser took the last of what was written here (io/saved-line.js says when not) */
+    room: () => !full,
     /* the bench as it stands now, as the list has them (null when there is nothing on it) */
     current() { const data = JSON.parse(JSON.stringify(app.bench())), n = app.parts(data); return n ? { t: Date.now(), name: data.name, n, now: true, kept: !!app.may() } : null; },
     /* the autosave this page begins from: its own from here on */
-    begin() { const s = get(app.store), H = keptHead(s); seen = H.keptBy ? H.keptBy + H.keptAt : null; return s; },
+    begin(id) {
+      const mine = get(app.store), own = id && get(unsentKey(id));
+      // (opened for one cloud bench: that one's own copy, unless the autosave is a later one of the same)
+      let later = false;
+      if (own && mine) try { const l = JSON.parse(mine).cloudLink; later = !!l && l.id === id && !!l.dirty && keptHead(mine).keptAt >= keptHead(own).keptAt; } catch (err) { /* unreadable */ }
+      const s = own && !later ? own : mine, H = keptHead(s);
+      seen = H.keptBy ? H.keptBy + H.keptAt : null; took = own ? id : null;
+      return s;
+    },
+    /* the cloud bench whose own copy was there for begin */
+    took: () => took,
+    /* the copies of cloud benches with changes not sent: [{ id, text }]; one of them; one let go of (text: only if it is still that) */
+    unsent() { const out = [], at = app.store + UNSENT_MARK; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith(at)) out.push({ id: k.slice(at.length), text: get(k) }); } } catch (err) { /* no store */ } return out; },
+    unsentOf: id => get(unsentKey(id)),
+    unsentDrop(id, text) { const was = get(unsentKey(id)); if (was && (text === undefined ? ours(was) : was === text)) drop(unsentKey(id)); },
+    /* a bench as it left this page, its last changes on their way */
+    unsentLeft(link, content) { if (app.may()) try { unsentKeep(link, JSON.stringify(Object.assign({ cloudOf: link.id, keptBy: page, keptAt: Date.now(), cloudLink: link }, JSON.parse(content))), benchMark(content)); } catch (err) { /* in Earlier versions */ } },
     /* the bench written now. Throws when the browser will not have it. handed: to a sign-in, which leaves the page, so
        whether anything is kept here otherwise or not */
     write(handed) {
       if (handed !== true && !app.may()) return;
       const now = text(), m = benchMark(now);
+      full = true;                                                  // (until it is in)
       if (!mind(get(app.store), m)) throw new Error('no room');
       for (;;) {
-        try { localStorage.setItem(app.store, now); wrote = true; last = m; return; }
+        try { localStorage.setItem(app.store, now); wrote = true; last = m; full = false; unsentKeep(app.link(), now, m); return; }
         catch (err) {
           // no room: this tab's own older copies give way to the work itself, another tab's do not
           const list = read(), i = list.map(s => !s.by).lastIndexOf(true);
-          if (i < 0) throw err;
+          if (i < 0) { const l = app.link(), k = l && unsentKey(l.id), was = k && get(k); if (was && ours(was)) { drop(k); continue; } throw err; }
           list.splice(i, 1);
           localStorage.setItem(app.snaps, JSON.stringify(list));
         }

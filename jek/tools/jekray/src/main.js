@@ -282,6 +282,7 @@ import './../../shared/core/part-words.js';
 import './../../shared/io/merge.js';
 import './../../shared/ui/diff.js';
 import './../../shared/io/account.js';
+import './../../shared/io/saved-line.js';
 import './../../shared/io/my-files.js';
 import './io/usage-clicks.js';
 import './../../shared/io/usage.js';

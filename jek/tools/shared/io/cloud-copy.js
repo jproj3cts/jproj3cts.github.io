@@ -65,6 +65,7 @@ export function cloudCopier(app) {
       if (app.link() !== link) return false;
       app.setName(f.name);
       app.relink({ id: f.id, ws: f.workspace_id, folder: p.folder, version: f.version, safe: f.version, name: f.name, dirty: false });
+      if (app.keeper) app.keeper().unsentDrop(link.id);                    // (its changes are the copy's now)
       const now = app.link();
       if (changed) { now.base = null; now.dirty = true; await app.saver.push({ checkpoint: true, quiet: true }); }
       if (app.link() === now) app.copied(now, 'fork');
@@ -83,6 +84,7 @@ export function cloudCopier(app) {
       if (app.link() !== link) return false;
       app.setName(b.name || name);
       app.relink({ id: b.id, ws: b.workspace_id || p.w.id, folder: p.folder, version: b.version || 1, safe: b.version || 1, name: b.name || name, dirty: false });
+      if (app.keeper) app.keeper().unsentDrop(link.id);                    // (its changes are the copy's now)
       app.copied(app.link(), 'keep');
       app.toast('Kept yours as \u201c' + (b.name || name) + '\u201d, in ' + wordsOf(p));
       return true;

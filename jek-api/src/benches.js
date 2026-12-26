@@ -674,7 +674,7 @@ async function forksOf(env, user, benchId) {
 // ---------- thumbnails ----------
 //
 // A small picture of the bench, drawn by the app after a save and shown in
-// My benches. One per bench, in R2 under a fresh name each time, so its URL
+// My files. One per bench, in R2 under a fresh name each time, so its URL
 // changes when it does and the browser can keep each one for good.
 
 // ---------- editing leases ----------

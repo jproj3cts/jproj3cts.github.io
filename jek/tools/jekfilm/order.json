@@ -27,6 +27,7 @@
   "../../shared/io/earlier.js",
   "../../shared/ui/pro.js",
   "../../shared/io/account.js",
+  "../../shared/io/saved-line.js",
   "../../shared/io/share-links.js",
   "ui/bar.js",
   "ui/plot.js",

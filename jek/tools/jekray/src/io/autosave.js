@@ -1,12 +1,12 @@
 import { STORE_KEY, cloud, appStoreKey } from '../core/constants.js';
 import { project } from '../state/project.js';
 import { benchToSave, sweepsBegan } from '../ui/sweeps.js';
-import { setStatus, unsaved } from '../ui/actions.js';
-import { cloudChanged, cloudNote, cloudOn, saver } from './cloud.js';
+import { unsaved } from '../ui/actions.js';
+import { cloudChanged } from './cloud.js';
 import { keepHere, workChanged } from '../../../shared/ui/pro.js';
 import { opticChanged } from './designs.js';
 import { benchKeeper } from '../../../shared/io/earlier.js';
-import { hereSays } from '../../../shared/io/cloud-save.js';
+import { savedShown } from '../../../shared/io/saved-line.js';
 import { benchIsOpening } from '../ui/opening.js';
 import { EMBED, TEST_MODE } from '../../../shared/core/runtime.js';
 
@@ -41,13 +41,11 @@ export function scheduleSave() {
   saveTimer = setTimeout(() => {
     saveTimer = null;
     // (ui/pro.js keepHere: kept signed in or not, unless its switch says otherwise; then the sign beside Save says so)
-    if (!keepHere()) { workChanged(); setStatus('Not saved: a free account keeps your work'); return; }
+    if (!keepHere()) { workChanged(); savedShown(); return; }
     try {
       keeper.write();
-      setStatus(cloud ? (cloud.dirty && !cloud.newer && cloudOn() || saver.halted() ? saver.linkSays(cloud) : cloudNote || 'Linked to the cloud') : hereSays(project.name));
-    } catch (err) {
-      setStatus('This browser has no room to keep your work. Use File \u203a Save as .jekray to keep it as a file.');
-    }
+    } catch (err) { /* (said in the bar: io/saved-line.js) */ }
+    savedShown();
   }, 350);
 }
 /* the page's wiring for this module: done once, from boot.js. What is still waiting is written as the page is hidden, and

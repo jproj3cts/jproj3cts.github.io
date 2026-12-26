@@ -25,7 +25,7 @@ import { materialWanted, parseNK, plotSaveRow, setMaterialWanted } from './plots
 import { screenStats } from '../engines/screen-stats.js';
 import { loopClosedHere } from '../engines/loop.js';
 import { STUDIES, keepStudy, studiesNew, studiesOf } from '../engines/data-export.js';
-import { changed, fitView, suppressEls, toast } from './actions.js';
+import { changed, fitView, suppressEls, toast , markUnsaved } from './actions.js';
 import { addBench, checkpoint, redo, renderBenchTabs, undo } from './tabs.js';
 import { exportLayout } from '../io/layout.js';
 import { openJekray, opening, openProjectData } from '../io/open.js';
@@ -1005,6 +1005,7 @@ export function wireTours() {
     // (worked out again when the bar or either side of it changes: Get Pro shown, the 3D view's icons)
     const ro = new ResizeObserver(centreName);
     ro.observe(document.querySelector('.rt-bar'));
+    if (nameInput.closest('.rt-file')) ro.observe(nameInput.closest('.rt-file'));          // (and when the line beside the name becomes a mark: io/saved-line.js)
     for (const n of document.querySelectorAll('.rt-bar .rt-right, .rt-bar .rt-quick')) ro.observe(n);
     const d = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
     Object.defineProperty(nameInput, 'value', { configurable: true, get() { return d.get.call(this); }, set(v) { d.set.call(this, v); fit(); } });
@@ -1013,7 +1014,7 @@ export function wireTours() {
     fit();
   }
 
-  nameInput.addEventListener('input', () => { project.name = nameInput.value; scheduleSave(); });
+  nameInput.addEventListener('input', () => { project.name = nameInput.value; markUnsaved(true); scheduleSave(); });
 
   nameInput.addEventListener('change', () => { if (!nameInput.value.trim()) { project.name = 'Untitled bench'; nameInput.value = project.name; scheduleSave(); } });
 

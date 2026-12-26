@@ -101,7 +101,7 @@ export async function checkSaving(b, base, ok, shot) {
   {
     const P = await visit('free'), { q, J } = P;
     await P.file(block(20, 10, 5), 'plate.jekcad'); r = [await P.dot()]; await P.reload(); r.push(await P.dot(), await P.said(), await P.text('#status'));
-    ok('A file just opened has no dot, nor after a reload, which says the work is back (CB-121, CB-122)', !r[0] && !r[1] && /^Your work from today \d\d:\d\d is back$/.test(r[2]) && r[3] === 'Autosaved in this browser', JSON.stringify(r));
+    ok('A file just opened has no dot, nor after a reload, which says the work is back (CB-121, CB-122)', !r[0] && !r[1] && /^Your work from today \d\d:\d\d is back$/.test(r[2]) && r[3] === 'In this browser only, not in the cloud', JSON.stringify(r));
     const tip = () => J(() => document.getElementById('btnSave').title), tip0 = await tip();
     await q.fill('#docName', 'Plate 2'); await q.locator('#docName').blur(); await P.wait(1000); r = [await P.dot(), await tip()]; await P.reload(); r.push(await P.dot(), await tip());
     ok('Changed, the dot is there, after a reload too, and Save’s tip says what it means (CB-121)', !/dot/.test(tip0) && r[0] && r[2] && /The dot: changed since/.test(r[1]) && r[3] === r[1], JSON.stringify([tip0, r]));
@@ -125,7 +125,7 @@ export async function checkSaving(b, base, ok, shot) {
     // a picture made with the part chosen and pointed at
     await J(() => { const K = window.JEKcad, id = K.app.result.parts[0].id; K.app.sel = []; K.selectPick({ part: id, kind: 'part' }); }); await P.wait(200);
     await q.fill('#docName', 'Plate B'); await q.locator('#docName').blur(); await P.wait(100); const line = await P.text('#status');
-    ok('Changed, the cloud’s line says it is saved shortly, not that it is saved (CB-125)', line === 'Changed, saving shortly', line);
+    ok('Changed, the cloud’s line says it is saved shortly, not that it is saved (CB-125)', /^Not saved to the cloud yet: it is saved shortly/.test(line), line);
     C.pics.length = 0; await J(() => window.JEKcad.cloudPush({ checkpoint: true })); for (let i = 0; i < 40 && !C.pics.length; i++) await P.wait(100);
     const orange = s => J(async src => { const i = new Image(); i.src = src; await i.decode(); const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const x = c.getContext('2d'); x.drawImage(i, 0, 0); const d = x.getImageData(0, 0, c.width, c.height).data; let n = 0; for (let k = 0; k < d.length; k += 4) if (d[k] > d[k + 2] + 60) n++; return n; }, s);
     r = [C.pics.length, C.pics.length ? await orange('data:' + C.pics[0][0] + ';base64,' + C.pics[0][1]) : -1, await orange(await J(() => document.getElementById('view').toDataURL())), await J(() => window.JEKcad.app.sel.length), await P.text('#status')];
@@ -166,7 +166,7 @@ export async function checkSaving(b, base, ok, shot) {
     r = await J(() => ['btnImportStep', 'btnCloudList', 'btnExportStep'].map(id => document.getElementById(id).classList.contains('rt-acctneed')));
     await q.click('.cad-part .cad-more'); r.push(...await J(() => [...document.querySelectorAll('.cad-rowmenu button')].map(x => [x.textContent.slice(0, 11), x.classList.contains('rt-acctneed')].join())));
     await q.keyboard.press('Escape');
-    ok('Import, My part studios and the part menu’s exports are marked as needing an account; nothing else in it is (CB-129)', r.join('|') === 'true|true|true|Rename,false|Colour…,false|Volume and ,false|Export as S,true|Export as S,true|Delete part,false', r.join('|'));
+    ok('Import, My files and the part menu’s exports are marked as needing an account; nothing else in it is (CB-129)', r.join('|') === 'true|true|true|Rename,false|Colour…,false|Volume and ,false|Export as S,true|Export as S,true|Delete part,false', r.join('|'));
     await P.go('btnShare'); await P.wait(200); r = [await P.text('#cadSignInTitle')]; await J(() => document.getElementById('cadSignIn').close());
     await P.go('btnCloudSave'); await P.wait(200); r.push(await P.text('#cadSignIn')); await shot(q, 'saving-pro');
     await q.click('#cadSeePlans'); await P.wait(300); r.push(await J(() => [...document.querySelectorAll('dialog[open]')].map(d => d.id).join()));

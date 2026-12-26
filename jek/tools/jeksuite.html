@@ -6,7 +6,7 @@
 <!-- What this page may load and talk to: itself and the JEK API (the same accounts as the apps). Its code is inline. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://api.jeksys.net http://localhost:8787; connect-src 'self' https://api.jeksys.net http://localhost:8787; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'">
 <title>JEKsuite</title>
-<meta name="description" content="JEKsuite: the JEK apps, JEKray with its Optics and Coating designers and JEKcad (in development), and every bench you keep in the cloud, in one place, with your account, plan and teams.">
+<meta name="description" content="JEKsuite: the JEK apps, JEKray with its Optics and Coating designers and JEKcad (in development), and every file you keep in the cloud, in one place, with your account, plan and teams.">
 <script>if (location.hostname === 'www.jeksys.net') location.replace('https://jeksys.net' + location.pathname + location.search + location.hash);</script>
 <script>try { var t = localStorage.getItem('jekray-theme'); if (t === 'light' || (t === 'system' && !matchMedia('(prefers-color-scheme: dark)').matches)) document.documentElement.dataset.rtTheme = 'light'; } catch (e) {}</script>
 <link rel="icon" type="image/png" href="/jek/assets/img/favicon.png">
@@ -124,7 +124,8 @@
   .rt-btn.quiet:hover, .rt-btn.quiet[aria-expanded="true"] { background: var(--jek-well); border-color: var(--jek-line); }
   .rt-btn.quiet:disabled:hover { background: none; border-color: transparent; }
   /* Save: a cyan dot while there is something it has not saved */
-  .rt-btn .rt-savedot { display: inline-block; width: 7px; height: 7px; margin-right: 0.4rem; border-radius: 50%; background: var(--jek-cyan); vertical-align: 0.1em; }
+  .rt-btn .rt-savedot { position: absolute; top: 3px; right: 3px; width: 7px; height: 7px; border-radius: 50%; background: var(--jek-cyan); }      /* (in the button's corner: the bar does not move as it comes and goes) */
+  .rt-btn:has(> .rt-savedot) { position: relative; }
   .rt-btn .rt-savedot[hidden] { display: none; }
   .rt-btn.danger { color: var(--jek-red); }
   .rt-btn.primary.danger, .rt-btn.primary.danger:hover { color: #fff; background: var(--jek-red); border-color: var(--jek-red); }
@@ -766,6 +767,14 @@
   /* (the pointer on its way to an open submenu, over the rows between: ui/menu-aim.js) */
   .rt-aiming > .rt-sub:not(.rt-held):hover > .rt-menu { display: none; }
   .rt-sub > .rt-menu > button { color: var(--jek-ink); }
+  /* whether the work is saved (io/saved-line.js): one width whatever it says, a mark alone where there is no room */
+  .rt-saved { flex: none; display: inline-flex; align-items: center; gap: 0.3rem; width: 14.6rem; font-size: 0.78rem; line-height: 1.3; white-space: nowrap; color: var(--jek-ink-soft); cursor: default; }
+  .rt-saved svg { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
+  .rt-ophead .rt-lcrumb { flex-wrap: nowrap; }
+  .rt-saved .w { overflow: hidden; text-overflow: ellipsis; }
+  .rt-saved.short { width: 16px; }
+  .rt-saved.short .w { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
+  .rt-saved:is([data-saved="dirty"], [data-saved="offline"], [data-saved="out"], [data-saved="unkept"]) { color: var(--jek-ink); font-weight: 600; }
   /* the menu bar's own items: flat words, lit on hover, as a menu bar's */
   .rt-btn.rt-mbar { background: none; border-color: transparent; font-weight: 600; }
   .rt-btn.rt-mbar:hover, .rt-btn.rt-mbar[aria-expanded="true"] { background: var(--jek-well); border-color: var(--jek-line); }
@@ -1416,8 +1425,8 @@ html, body { margin: 0; background: var(--jek-well); }
   <!-- JEKsuite: the apps and every cloud bench, on a page of its own -->
   <section class="rt-home space-home" id="home" aria-labelledby="homeTitle">
     <header class="rt-hhead">
-      <h1 id="homeTitle"><a class="rt-hmark space-mark" href="/jek/tools/jeksuite.html" title="JEKsuite: your apps and benches">JEK<b>suite</b></a> <span id="homeWhere">Your apps and benches</span></h1>
-      <input type="search" id="homeSearch" placeholder="Search by name" aria-label="Search benches">
+      <h1 id="homeTitle"><a class="rt-hmark space-mark" href="/jek/tools/jeksuite.html" title="JEKsuite: your apps and files">JEK<b>suite</b></a> <span id="homeWhere">Your apps and files</span></h1>
+      <input type="search" id="homeSearch" placeholder="Search by name" aria-label="Search files">
       <button class="rt-btn rt-getpro" id="btnGetPro" type="button" hidden title="JEKrayPro: plans and prices">Get Pro</button>
       <button class="rt-btn quiet rt-htheme" id="homeTheme" type="button" title="Dark or light" aria-label="Dark or light"></button>
       <button class="rt-btn rt-acct quiet" id="btnAcct" type="button" aria-haspopup="menu" aria-expanded="false">Sign in</button>
@@ -1429,7 +1438,7 @@ html, body { margin: 0; background: var(--jek-well); }
           <p class="rt-hcrumbs" id="homeCrumbs"></p>
           <span class="rt-htools" id="homeTools"></span>
           <!-- New, at the end of the list's tools (home.js puts it there each time they are drawn) -->
-          <button class="rt-btn primary" id="homeNew" type="button" aria-haspopup="menu" aria-expanded="false" title="Open one of the apps, or start a new bench in one" hidden>New ▾</button>
+          <button class="rt-btn primary" id="homeNew" type="button" aria-haspopup="menu" aria-expanded="false" title="Open one of the apps, or start something new in one" hidden>New ▾</button>
         </div>
         <p class="rt-cloudnote" id="homeOff" role="status" hidden></p>
         <p class="rt-cloudnote" id="homeNote" hidden></p>
@@ -1479,7 +1488,7 @@ html, body { margin: 0; background: var(--jek-well); }
 
   <dialog class="rt-dialog rt-wide" id="subDialog" aria-labelledby="subTitle">
     <h2 id="subTitle">JEKrayPro</h2>
-    <p>Keep your benches in the cloud, from every JEK app: open them on any computer, go back to any earlier version, make a copy to try an idea without touching the original, and organise them in folders here. Keep your own parts and assemblies to use on any bench, work with a team in a shared workspace, and make any number of share links. The optimisers and tolerancing, scripts and File › Export › Data need JEKrayPro too. Saving files, the other exports and the rest of the work in the apps need only a free account.</p>
+    <p>Keep your files in the cloud, from every JEK app: open them on any computer, go back to any earlier version, make a copy to try an idea without touching the original, and organise them in folders here. Keep your own parts and assemblies to use on any bench, work with a team in a shared workspace, and make any number of share links. The optimisers and tolerancing, scripts and File › Export › Data need JEKrayPro too. Saving files, the other exports and the rest of the work in the apps need only a free account.</p>
     <p class="rt-founding"><b>Founding member price.</b> Subscribe while JEKray is in its open beta and you keep the price you start on for as long as your subscription carries on, whatever later prices are.</p>
     <div id="subPlans"></div>
     <p class="rt-subsmall">Prices include VAT where it applies. Payment is taken securely by Stripe; cancel any time from Billing in the account menu. By subscribing you agree to the <a href="/jek/terms.html" target="_blank">JEKrayPro Terms</a>.</p>
@@ -2612,9 +2621,9 @@ async function showSubscribe() {
   else licNote.append('Pay now and your account is made from the address you pay with; you are signed in when you come back. Already have an account? ',
     h('button', { type: 'button', class: 'rt-link', onclick: () => { dlg.close(); proSignIn(); } }, 'Sign in'), ' first.');
   box.replaceChildren(licNote, tabs, h('div', { class: 'rt-subcards' },
-    card('pro', 'JEKrayPro', 'For anyone: your benches in the cloud, with their history, on every device; copies, folders, your own parts and any number of share links.'),
+    card('pro', 'JEKrayPro', 'For anyone: your files in the cloud, with their history, on every device; copies, folders, your own parts and any number of share links.'),
     card('academic', 'Academic', 'The same, at half the price, for students and staff at a university.', { node: acNode, email: ac ? null : acMail, err: acErr }),
-    card('team', 'Team', 'For a lab, group or company: one workspace everyone works in, with roles, invitations by email and an activity record. A seat each for the owner, admins and editors, at least three; viewers are free. Each seat has JEKrayPro on their own benches too.', { seat: true, go: teamGo })));
+    card('team', 'Team', 'For a lab, group or company: one workspace everyone works in, with roles, invitations by email and an activity record. A seat each for the owner, admins and editors, at least three; viewers are free. Each seat has JEKrayPro on their own files too.', { seat: true, go: teamGo })));
 }
 // Continue to payment: straight to Stripe, signed in or not (POST /v1/billing/checkout); an API from before it, signed in,
 // takes the account's own checkout instead
@@ -2782,7 +2791,7 @@ function showEmailSignIn(link) {
     other.hidden = !!link; other.textContent = code ? 'I have a password' : 'New here, or forgotten your password? Email me a code instead';
     note.textContent = link ? 'The address is added to this account as a way to sign in, and becomes its verified email. We send a 6-digit code to it; type the code here.'
       : code ? 'We email you a link: click it and you are signed in (or type the 6-digit code in it here). New here? That makes your account, and you may choose a password for next time. Forgotten a password? Sign in this way and choose a new one.'
-      : 'Your JEKray account: the address and the password you chose. If you have signed in with Google or Microsoft before, use those, or link the address from the account menu so your benches stay in one account.';
+      : 'Your JEKray account: the address and the password you chose. If you have signed in with Google or Microsoft before, use those, or link the address from the account menu so your files stay in one account.';
   };
   const finish = async r => {
     dlg.close();
@@ -2889,7 +2898,7 @@ function showAccount() {
   name.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); save.click(); } });
   const ids = (account.identities || []).map(i => PROVIDER_NAMES[i.provider] + (i.provider === 'orcid' || i.provider === 'email' ? ' ' + i.subject : ''));
   body.replaceChildren(
-    h('div', { class: 'rt-acctpic' }, pic, h('div', null, h('p', null, 'Your picture is shown beside your name to the people you share a team with: on their benches, and while you are editing one.'), h('div', { class: 'rt-row' }, choose, remove, file))),
+    h('div', { class: 'rt-acctpic' }, pic, h('div', null, h('p', null, 'Your picture is shown beside your name to the people you share a team with: on their files, and while you are editing one.'), h('div', { class: 'rt-row' }, choose, remove, file))),
     h('label', { for: 'acctName' }, 'Your name, as others see it'), h('div', { class: 'rt-row' }, name, save),
     h('p', null, u.email ? 'Email: ' + u.email + ' (from your sign-in; it is where invitations and receipts go).' : 'Your sign-in gave no email address.'),
     h('p', null, 'Signed in with ' + (ids.join(' and ') || 'nothing yet') + '. Link another, or delete the account, from the account menu.'),
@@ -2903,7 +2912,7 @@ function showAccount() {
    activity record; the owner hands the team on or deletes it. The seats follow the members:
    the API brings the subscription's quantity to the paid members on every change. */
 const ROLE_NAMES = { owner: 'Owner', admin: 'Admin', editor: 'Editor', viewer: 'Viewer' };
-const ROLE_NOTES = { admin: 'invites, removes and sets roles; takes a seat', editor: 'saves benches; takes a seat', viewer: 'opens and exports benches; free' };
+const ROLE_NOTES = { admin: 'invites, removes and sets roles; takes a seat', editor: 'saves files; takes a seat', viewer: 'opens and exports files; free' };
 const jsonReq = (method, obj) => ({ method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(obj) });
 const when = t => new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 async function createTeam() {
@@ -2960,9 +2969,9 @@ async function showTeam(id) {
       plan.push(h('p', null, 'Your seat here gives you JEKrayPro, so your own subscription' + (mine.plan.period_end ? ', which renews ' + shortDate(mine.plan.period_end) + ',' : '') + ' is no longer needed. ',
         h('button', { type: 'button', class: 'rt-link', onclick: act(async () => {
           const r = await api('/v1/workspaces/' + mine.id + '/billing/cancel', jsonReq('POST', {}));
-          acctSay('Your own subscription ends ' + (r.cancel_at ? shortDate(r.cancel_at) : 'at the end of its period') + '; your personal benches stay yours and keep saving through the team’s seat.');
+          acctSay('Your own subscription ends ' + (r.cancel_at ? shortDate(r.cancel_at) : 'at the end of its period') + '; your personal files stay yours and keep saving through the team’s seat.');
         }) }, 'Stop it at the end of its period'),
-        '. Nothing is lost: your personal workspace and its benches stay, and the seat covers saving to them.'));
+        '. Nothing is lost: your personal workspace and its files stay, and the seat covers saving to them.'));
     }
     if (owner && p.billing) {
       const other = p.interval === 'month' ? 'year' : 'month';
@@ -2970,7 +2979,7 @@ async function showTeam(id) {
         !p.cancel_at && p.interval ? h('button', { type: 'button', class: 'rt-btn', onclick: () => switchInterval(id, other) }, other === 'year' ? 'Switch to yearly billing' : 'Switch to monthly billing') : null));
     }
   } else {
-    plan.push(h('p', null, h('b', null, p ? 'The team’s subscription has ' + (p.status === 'past_due' ? 'paused: a payment failed' : 'ended') : 'No subscription yet'), '. Until the team is subscribed its members can open and export its benches but not save to it. ' + seatsLine + '.'));
+    plan.push(h('p', null, h('b', null, p ? 'The team’s subscription has ' + (p.status === 'past_due' ? 'paused: a payment failed' : 'ended') : 'No subscription yet'), '. Until the team is subscribed its members can open and export its files but not save to it. ' + seatsLine + '.'));
     if (owner) {
       const tabs = h('div', { class: 'rt-subtabs', role: 'radiogroup', 'aria-label': 'Billing period' },
         ...[['month', 'Monthly'], ['year', 'Yearly']].map(([v, label]) => h('button', { type: 'button', role: 'radio', 'aria-checked': subInterval === v ? 'true' : 'false', class: 'rt-btn', onclick: () => { subInterval = v; again(); } }, label)));
@@ -2991,7 +3000,7 @@ async function showTeam(id) {
   };
   const members = h('table', null, h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Name'), manages ? h('th', { scope: 'col' }, 'Email') : null, h('th', { scope: 'col' }, 'Role'), h('th', { scope: 'col' }, 'Since'), h('th', { scope: 'col' }))),
     h('tbody', null, ...t.members.map(m => h('tr', null, h('td', null, h('span', { class: 'rt-name' }, avatarNode({ name: m.name, avatar: m.avatar }), m.name + (me && m.user_id === me.id ? ' (you)' : ''))), manages ? h('td', { class: 'team-muted' }, m.email || '') : null, roleCell(m), h('td', { class: 'team-muted' }, shortDate(m.joined_at)),
-      h('td', { class: 'team-act' }, manages && canSet(m) && !(me && m.user_id === me.id) ? h('button', { type: 'button', class: 'rt-link', onclick: act(async () => { if (!confirm('Remove ' + m.name + ' from the team? Their benches here stay with the team.')) throw Object.assign(new Error(''), { quiet: true }); await api('/v1/teams/' + id + '/members/' + m.user_id, { method: 'DELETE' }); }, 'Removed') }, 'Remove') : null)))));
+      h('td', { class: 'team-act' }, manages && canSet(m) && !(me && m.user_id === me.id) ? h('button', { type: 'button', class: 'rt-link', onclick: act(async () => { if (!confirm('Remove ' + m.name + ' from the team? Their files here stay with the team.')) throw Object.assign(new Error(''), { quiet: true }); await api('/v1/teams/' + id + '/members/' + m.user_id, { method: 'DELETE' }); }, 'Removed') }, 'Remove') : null)))));
   // invitations
   const invites = [];
   if (manages) {
@@ -3031,13 +3040,13 @@ async function showTeam(id) {
       ends.push(h('p', null, 'Hand the team on: the new owner takes over its subscription and billing, and you stay as an admin.'),
         h('div', { class: 'uni-row' }, sel, h('button', { type: 'button', class: 'rt-btn', onclick: act(async () => { const m = others.find(o => o.user_id === sel.value); if (!confirm('Make ' + m.name + ' the owner of ' + t.name + '? They take over its billing.')) throw Object.assign(new Error(''), { quiet: true }); await api('/v1/teams/' + id + '/transfer', jsonReq('POST', { user_id: sel.value })); }, 'The team has a new owner') }, 'Hand on')));
     }
-    ends.push(h('p', null, 'Deleting the team cancels its subscription now and takes every bench in it, with its history, for everyone. It cannot be undone.'),
+    ends.push(h('p', null, 'Deleting the team cancels its subscription now and takes every file in it, with its history, for everyone. It cannot be undone.'),
       h('button', { type: 'button', class: 'rt-btn danger', onclick: async () => {
-        if ((prompt('To delete the team and all its benches, type its name: ' + t.name) || '').trim() !== t.name) return;
+        if ((prompt('To delete the team and all its files, type its name: ' + t.name) || '').trim() !== t.name) return;
         try { await api('/v1/teams/' + id, { method: 'DELETE' }); dlg.close(); await loadAccount(); acctSay('Team deleted'); } catch (err) { acctSay(err.message, true); }
       } }, 'Delete the team…'));
   } else {
-    ends.push(h('p', null, 'Benches you saved here stay with the team.'), h('button', { type: 'button', class: 'rt-btn', onclick: async () => {
+    ends.push(h('p', null, 'Files you saved here stay with the team.'), h('button', { type: 'button', class: 'rt-btn', onclick: async () => {
       if (!confirm('Leave ' + t.name + '?')) return;
       try { await api('/v1/teams/' + id + '/leave', { method: 'POST' }); dlg.close(); await loadAccount(); acctSay('You have left ' + t.name); } catch (err) { acctSay(err.message, true); }
     } }, 'Leave the team'));
@@ -3158,7 +3167,7 @@ async function showUniAdmin(id) {
   catch (err) { body.replaceChildren(h('p', { class: 'rt-error' }, err.message)); return; }
   document.getElementById('uniTitle').textContent = d.name;
   const l = d.licence, post = (path, obj) => api('/v1/institutions/' + id + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(obj) });
-  const status = !l ? 'There is no licence yet.' : l.active ? 'JEKrayPro licence, active' + (l.until ? ' until ' + shortDate(l.until) : '') + (l.invoiced ? ', invoiced yearly.' : '.') : 'The licence has ended. People keep their accounts and can open and export their benches.';
+  const status = !l ? 'There is no licence yet.' : l.active ? 'JEKrayPro licence, active' + (l.until ? ' until ' + shortDate(l.until) : '') + (l.invoiced ? ', invoiced yearly.' : '.') : 'The licence has ended. People keep their accounts and can open and export their files.';
   const tier = l ? (l.max_users ? 'Tier: ' + l.max_users + ' people in any 12 months. ' : 'Tier: no limit on people. ') + d.users_12_months + (d.users_12_months === 1 ? ' person has' : ' people have') + ' used it in the last 12 months.' : '';
   const full = l && l.max_users && d.users_12_months >= l.max_users ? h('p', null, h('b', null, 'The tier is full: '), 'someone new can join once a place frees, when a person has not used it for 12 months or you take someone off below. For a larger tier, email ', h('a', { href: 'mailto:sales@jeksys.net' }, 'sales@jeksys.net'), '.') : null;
   const months = d.months.length ? h('table', null, h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Month'), h('th', { scope: 'col' }, 'People who used it'))),
@@ -3195,7 +3204,7 @@ async function showUniAdmin(id) {
     h('p', null, 'They are covered when they sign in with Google or Microsoft using this address.'),
     h('div', { class: 'uni-row' }, invEmail, invite), invites,
     h('h3', null, 'Take someone off'),
-    h('p', null, 'By their email address. Their place frees at once; their benches stay theirs.'),
+    h('p', null, 'By their email address. Their place frees at once; their files stay theirs.'),
     h('div', { class: 'uni-row' }, offEmail,
       h('button', { type: 'button', class: 'rt-btn', onclick: act('/remove', e => 'If ' + e + ' was using the licence, they no longer can, and their place is free.') }, 'Take off'),
       h('button', { type: 'button', class: 'rt-btn', onclick: act('/restore', e => 'If ' + e + ' was taken off, they can use the licence again.') }, 'Restore')),
@@ -3213,12 +3222,12 @@ function showDeleteAccount() {
   document.getElementById('deleteBody').replaceChildren(
     h('p', null, 'This deletes, at once and for good:'),
     h('ul', null,
-      h('li', null, 'every bench in your personal workspace, with its history, its folders and anything in the bin;'),
+      h('li', null, 'every file in your personal workspace, with its history, its folders and anything in the bin;'),
       h('li', null, 'your name, email address, sign-ins (' + (account.identities || []).map(i => PROVIDER_NAMES[i.provider]).join(' and ') + ') and every session, on every device.'),
       paying.length ? h('li', null, h('b', null, 'Your JEKrayPro subscription is cancelled now'), ', not at the end of the period, and the rest of the period is not refunded. If you subscribed in the last 14 days, email ', h('a', { href: 'mailto:support@jeksys.net' }, 'support@jeksys.net'), ' for your refund.') : null,
       mine && mine.plan && mine.plan.billing ? h('li', null, 'Stripe keeps your invoices for six years, as UK tax law requires.') : null),
-    ...(teams.length ? [h('p', null, 'Benches you saved in ' + teams.map(w => '\u201c' + w.name + '\u201d').join(', ') + ' stay there, marked as by a deleted user.' + (owned.length ? ' A team with other people in it needs a new owner first.' : ''))] : []),
-    h('p', null, 'This cannot be undone. Your benches in this browser are kept. ', h('a', { href: API_BASE + '/v1/me/export', class: 'rt-link' }, 'Download all your cloud benches (.zip)'), ' first if you want a copy.'));
+    ...(teams.length ? [h('p', null, 'Files you saved in ' + teams.map(w => '\u201c' + w.name + '\u201d').join(', ') + ' stay there, marked as by a deleted user.' + (owned.length ? ' A team with other people in it needs a new owner first.' : ''))] : []),
+    h('p', null, 'This cannot be undone. Your files in this browser are kept. ', h('a', { href: API_BASE + '/v1/me/export', class: 'rt-link' }, 'Download all your cloud files (.zip)'), ' first if you want a copy.'));
   input.value = ''; go.disabled = true; err.hidden = true;
   dlg.showModal(); input.focus();
 }
@@ -3269,6 +3278,8 @@ function proSignIn() { appHooks.openAccountMenu(); }
 /* how things stand for a document linked to the cloud (link): '', 'out' (signed out, for sure) or 'ended' (its place there
    has no plan now) */
 const cloudStanding = link => (!accountsOn() || !link ? '' : !account ? (accountKnown ? 'out' : '') : ((account.workspaces || []).find(w => w.id === link.ws) || { active: true }).active ? '' : 'ended');
+/* whether the person only looks at what is in that team */
+const viewsOnly = link => !!(link && account && (account.workspaces || []).some(w => w.id === link.ws && w.role === 'viewer'));
 /* the account looked at again (signed in meanwhile in another tab, perhaps): whether someone is signed in now */
 async function lookAgain() { account = undefined; accountShown(); await accountLoaded; return !!account; }
 function accountShown() {
@@ -3435,8 +3446,8 @@ function pickCloudFile(opts = {}) {
       if (at.folder && !byId.has(at.folder)) { at.folder = null; fill(); return; }
       const go = id => () => { at.folder = id; fill(); };
       const wsSel = places.length > 1 ? h('select', { 'aria-label': 'Workspace', onchange: e => { at.ws = e.target.value; at.folder = null; fill(); } },
-        ...places.map(w => { const o = h('option', { value: w.id }, w.kind === 'personal' ? 'My benches' : w.name); o.selected = w.id === at.ws; return o; })) : null;
-      const top = (places.find(w => w.id === at.ws) || {}).kind === 'personal' ? 'My benches' : (places.find(w => w.id === at.ws) || {}).name;
+        ...places.map(w => { const o = h('option', { value: w.id }, w.kind === 'personal' ? 'My files' : w.name); o.selected = w.id === at.ws; return o; })) : null;
+      const top = (places.find(w => w.id === at.ws) || {}).kind === 'personal' ? 'My files' : (places.find(w => w.id === at.ws) || {}).name;
       where.replaceChildren(...[wsSel, h('button', { type: 'button', class: 'rt-link', onclick: go(null) }, top),
         ...path.flatMap((f, i) => [' › ', i === path.length - 1 ? h('b', null, f.name) : h('button', { type: 'button', class: 'rt-link', onclick: go(f.id) }, f.name)])].filter(Boolean));
       const sub = got.folders.filter(f => (f.parent_id || null) === (at.folder || null)).sort((a, b) => a.name.localeCompare(b.name));
@@ -3586,17 +3597,23 @@ function keptOf(app, text, old) {
   if (!id && ![d, ...(Array.isArray(d.benches) ? d.benches : []), ...(Array.isArray(d.tabs) ? d.tabs : [])].some(x => x && some(x))) return null;
   return { app, name: String(d.name || '').trim() || 'Untitled', at: +d.keptAt || Date.parse(d.saved) || 0, id, waiting: !!(link && link.dirty) };
 }
-/* get(key): the browser's store. The newest first: { app, name, at, id (the cloud bench it is a copy of, or null), waiting } */
+/* a cloud bench with changes not sent has a copy of its own, under its id (shared/io/earlier.js UNSENT_MARK) */
+const UNSENT = ':unsent:';
+/* get(key): the browser's store, keys: what is in it. The newest first: { app, name, at, id (the cloud bench it is a copy of, or null), waiting } */
 const readBefore = new Map();
-function keptHere(get) {
+function keptHere(get, keys = []) {
   const out = [];
   for (const [app, [key, linkKey]] of Object.entries(KEPT_KEYS)) {
-    const text = get(key); if (!text) continue;
+    const text = get(key) || '';
     const old = get(linkKey) || '', was = readBefore.get(key);
     // (read again only when it has changed: a bench can be megabytes)
-    const k = was && was.text === text && was.old === old ? was.k : keptOf(app, text, old);
+    const k = !text ? null : was && was.text === text && was.old === old ? was.k : keptOf(app, text, old);
     readBefore.set(key, { text, old, k });
-    if (k) out.push(k);
+    if (k) out.push(Object.assign({}, k));
+    for (const own of keys.filter(x => x.startsWith(key + UNSENT))) {
+      const w = keptOf(app, get(own), ''), same = w && w.id && out.find(o => o.app === app && o.id === w.id);
+      if (same) same.waiting = same.waiting || w.waiting; else if (w && w.waiting) out.push(w);
+    }
   }
   return out.sort((a, b) => b.at - a.at);
 }
@@ -3606,7 +3623,7 @@ function keptHere(get) {
    or as rows, of every app or one. A bench opens in its own app, in that app's tab (#cloud=<id>); a card's ⋯ menu
    also gives its history, forks, renames, moves, copies to another workspace and deletes; a bench's history opens a
    copy of any version, compares two, forks from one, restores one, and merges a fork back. New starts a bench in an
-   app, in the cloud when the workspace can save there. Taken from what was JEKray's My benches page (io/cloud.js),
+   app, in the cloud when the workspace can save there. Taken from what was JEKray's My files page (io/cloud.js),
    which this page replaces.
    ========================================================================== */
 const cloudPlace = { ws: null, folder: null, q: '', view: 'folder', history: null, flash: null, cmp: null, app: null, sel: null, only: null };
@@ -3674,7 +3691,7 @@ const shortUrl = id => location.origin + '/s/' + id;
 let homeSeq = 0, homeRO = null;
 /* ---------- an app's launch page ----------
    The rail's apps open the app's page here (#app=<id>), not the app: what it does, its benches alone (the same folders,
-   search and sorting as My benches), and the one picked shown large beside them, to open in the app. Anything else in
+   search and sorting as My files), and the one picked shown large beside them, to open in the app. Anything else in
    the rail leaves it. */
 function showApp(id) {
   closeMenu();
@@ -3755,15 +3772,15 @@ const homeSay = (fn, ok, not, undo) => async () => {
   return true;
 };
 /* ---------- in this browser only ----------
-   The work each app keeps in this browser that is no cloud bench's copy: a short list, over the benches in My benches and
+   The work each app keeps in this browser that is no cloud bench's copy: a short list, over the benches in My files and
    in Recent, among what a search finds, and under the sign-in panel. Only read here (core/kept.js); Open opens the app,
    which brings it back. */
-const keptNow = () => { try { return keptHere(k => localStorage.getItem(k)); } catch (err) { return []; } };
+const keptNow = () => { try { return keptHere(k => localStorage.getItem(k), Object.keys(localStorage)); } catch (err) { return []; } };
 function keptList(list) {
   if (!list.length) return null;
   return h('section', { class: 'rt-hkept', id: 'homeKept', 'aria-labelledby': 'homeKeptTitle' },
     h('h3', { id: 'homeKeptTitle' }, 'In this browser only'),
-    h('p', { class: 'rt-subsmall' }, 'The last work of each app that is not in the cloud. ' + (!account ? 'It stays when you sign in.' : proWhy() ? 'To keep it elsewhere, open it and save it as a file from the File menu.' : 'To keep it with your benches, open it and press Save to cloud in the File menu.')),
+    h('p', { class: 'rt-subsmall' }, 'The last work of each app that is not in the cloud. ' + (!account ? 'It stays when you sign in.' : proWhy() ? 'To keep it elsewhere, open it and save it as a file from the File menu.' : 'To keep it with your files, open it and press Save to cloud in the File menu.')),
     ...list.map(k => h('div', { class: 'rt-hkeptrow', 'data-kept': k.app }, h('span', { class: 'rt-htool ' + k.app }, shortOf(k.app)), h('b', { title: k.name }, k.name),
       h('small', null, k.at ? 'Kept ' + whenAgo(k.at) : ''), h('button', { type: 'button', class: 'rt-btn', title: 'Open it in ' + inApp(k.app), onclick: () => { track('cloud', 'app.' + k.app); openApp(k.app); } }, 'Open'))));
 }
@@ -3858,7 +3875,7 @@ async function homeSaveFile(b) {
 }
 /* everything, as a zip the API makes (jek-api/src/export.js): what is in it said first */
 async function downloadAll() {
-  if (!await askYes('Download everything', 'One zip with what you and your teams keep in the cloud, in its folders: each bench and design as its app’s own file, each uploaded file as it was, the benches behind your share links, and your account’s details as text. '
+  if (!await askYes('Download everything', 'One zip with what you and your teams keep in the cloud, in its folders: each one as its app’s own file, each uploaded file as it was, the files behind your share links, and your account’s details as text. '
     + 'What is in the Bin is not in it, nor earlier versions. Unzip it first: a file from it opens with File › Open in its app.', 'Download the zip', true)) return;
   const a = h('a', { href: API_BASE + '/v1/me/export', download: '' });
   document.body.append(a); a.click(); a.remove();
@@ -3911,7 +3928,7 @@ function trueTools(list, again) {
     if (found && again) again();
   })();
 }
-const placeName = w => w.kind === 'personal' ? 'My benches' : w.name;
+const placeName = w => w.kind === 'personal' ? 'My files' : w.name;
 // a copy of a bench, as it is now, into another workspace: a fork there, so it remembers where it came from
 function homeCopy(b, btn) {
   const places = copyPlaces(b.workspace_id);
@@ -4010,7 +4027,7 @@ async function mergeDialog(o) {
       (m.conflicts.length ? 'Both changed the same thing in ' + m.conflicts.length + (m.conflicts.length === 1 ? ' place: choose which to keep.' : ' places: choose which to keep.') : 'Nothing clashes.')),
     ...(m.conflicts.length ? [h('h3', null, 'Choose'), h('ul', { class: 'rt-difflist conflicts' }, ...rows)] : []),
     h('h3', null, 'What “' + target.name + '” will gain'), ...diffNodes(brings, 'now', 'merged').slice(1),
-    h('p', { class: 'rt-subsmall' }, '“' + target.name + '” as it is now is kept as a version first (“' + o.keptLabel + '”). The merged bench is saved as a version of its own, at the head of “' + target.name + '”’s history; restore the version before to take it back.'));
+    h('p', { class: 'rt-subsmall' }, '“' + target.name + '” as it is now is kept as a version first (“' + o.keptLabel + '”). The merged file is saved as a version of its own, at the head of “' + target.name + '”’s history; restore the version before to take it back.'));
   // the gains list follows the choices
   body.addEventListener('change', () => { const d = diffProject(JSON.parse(T.content), resolve(m)); const ul = body.querySelectorAll('ul.rt-difflist:not(.conflicts)')[0]; const fresh = diffNodes(d, 'now', 'merged').slice(1)[0]; if (ul && fresh) ul.replaceWith(fresh); count.textContent = goesIn(d); });
   go.disabled = false;
@@ -4046,7 +4063,7 @@ function sayOff(err) {
   note.hidden = !err;
   if (!err) { offPlace = null; return; }
   const what = offLine(err) ? 'There is no connection' : err.status === 429 ? 'Too many requests were made just now' : 'The service did not answer';
-  note.replaceChildren(what + (drawnPlace ? ', so this is the list as it last was. ' : ', so your benches cannot be shown. '), h('button', { type: 'button', class: 'rt-link', id: 'homeAgain', onclick: homeAgain }, 'Try again'));
+  note.replaceChildren(what + (drawnPlace ? ', so this is the list as it last was. ' : ', so your files cannot be shown. '), h('button', { type: 'button', class: 'rt-link', id: 'homeAgain', onclick: homeAgain }, 'Try again'));
 }
 function homeAgain() { if (offPlace) Object.assign(cloudPlace, offPlace); fillHome(); }
 /* the list asked for again without being asked to: back in the page, or online. Not while a name is typed, a menu or a
@@ -4070,7 +4087,7 @@ async function fillHome({ quiet } = {}) {
   const places = account.workspaces.filter(w => w.kind !== 'institution');
   if (!cloudPlace.ws || !places.some(w => w.id === cloudPlace.ws)) cloudPlace.ws = (personalWs() || places[0] || {}).id;
   const ws = cloudPlace.ws, wsInfo = places.find(w => w.id === ws), P = cloudPlace;
-  const top = wsInfo && wsInfo.kind !== 'personal' ? wsInfo.name : 'My benches';
+  const top = wsInfo && wsInfo.kind !== 'personal' ? wsInfo.name : 'My files';
   const seq = ++homeSeq;
   box.setAttribute('aria-busy', 'true');
   let folders = [], data;
@@ -4082,7 +4099,7 @@ async function fillHome({ quiet } = {}) {
   } catch (err) {
     if (seq !== homeSeq) return;
     box.removeAttribute('aria-busy');
-    if (err.status === 404 && P.view === 'history') { Object.assign(P, { view: 'folder', history: null }); toast('That bench is not available to you', true); fillHome(); return; }
+    if (err.status === 404 && P.view === 'history') { Object.assign(P, { view: 'folder', history: null }); toast('That file is not available to you', true); fillHome(); return; }
     if (err.status === 401) { box.replaceChildren(h('p', { class: 'rt-hempty' }, 'You are signed out. Sign in again, top right.')); setAccount(null); fillAccount(); return; }
     // the list stays as it was, and so does the place it is of; Try again goes to the one asked for
     if (!drawnPlace) box.replaceChildren();
@@ -4358,7 +4375,7 @@ async function fillHome({ quiet } = {}) {
   if (viewing) crumbs.append(' ', h('span', { class: 'rt-hviewonly', title: VIEW_ONLY + ' Its owner or an admin can make you an editor.' }, 'View only'));
   document.getElementById('homeWhere').textContent = appPage ? appPage.name : top;
   note.hidden = active || P.view === 'history';
-  note.replaceChildren('Saving, copying and organising need JEKrayPro. Benches here can still be opened and downloaded. ', link('Subscribe', () => showSubscribe()));
+  note.replaceChildren('Saving, copying and organising need JEKrayPro. Files here can still be opened and downloaded. ', link('Subscribe', () => showSubscribe()));
   // the tools: sort, grid or rows, a new folder
   const listing = P.view !== 'history' && P.view !== 'bin', sortHere = P.view === 'links' ? ['changed', 'name', 'size'] : Object.keys(SORTS);
   // (the benches as a table: its headings sort it, so the list of orders is for the cards)
@@ -4522,7 +4539,7 @@ async function fillHome({ quiet } = {}) {
     const copyLink = (l, btn) => navigator.clipboard.writeText(shortUrl(l.id)).then(() => { toast('Copied ' + shortUrl(l.id)); if (btn) btn.textContent = 'Copied'; }, () => toast(shortUrl(l.id)));
     const open = l => openApp('jekray', 's=' + l.id);
     const del = l => () => {
-      if (!confirm('Delete the link to “' + l.name + '”? Anyone who has ' + shortUrl(l.id) + ' will no longer be able to open it. Your benches are not changed.')) return;
+      if (!confirm('Delete the link to “' + l.name + '”? Anyone who has ' + shortUrl(l.id) + ' will no longer be able to open it. Your files are not changed.')) return;
       homeSay(() => api('/v1/links/' + l.id, { method: 'DELETE' }), 'Deleted: ' + shortUrl(l.id) + ' no longer opens')();
     };
     const cards = list.map(l => {
@@ -4544,8 +4561,8 @@ async function fillHome({ quiet } = {}) {
     });
     box.replaceChildren(...(cards.length ? [h('div', { class: 'rt-hgrid' }, ...cards)]
       : [h('p', { class: 'rt-hempty' }, P.q ? 'No link matches “' + P.q + '”.'
-        : 'No share links yet. On the bench, Share link makes a short link to the bench as it is then: anyone who opens it sees that snapshot, and it is listed here.')]),
-      helpLine('Each link opens the bench as it was when the link was made.', ['A share link is a snapshot: changing the bench afterwards does not change what the link opens. Share again for a new link to the bench as it is now. Delete a link here and it stops opening at once, for everyone; the benches themselves are not touched. Anyone with a link can open it without an account.'], 'rt-subsmall'));
+        : 'No share links yet. In an app, Share makes a short link to the file as it is then: anyone who opens it sees that snapshot, and it is listed here.')]),
+      helpLine('Each link opens the file as it was when the link was made.', ['A share link is a snapshot: changing the file afterwards does not change what the link opens. Share again for a new link to the file as it is now. Delete a link here and it stops opening at once, for everyone; the files themselves are not touched. Anyone with a link can open it without an account.'], 'rt-subsmall'));
     return;
   }
   // folders, then benches: as cards, or as the rows of a table
@@ -4588,9 +4605,9 @@ async function fillHome({ quiet } = {}) {
   for (const b of benches) appsHere[b.tool || 'jekray'] = (appsHere[b.tool || 'jekray'] || 0) + 1;
   const total = benches.length;
   if (homeView.only && !APPS.some(a => a.id === homeView.only) && homeView.only !== 'file') homeView.only = null;
-  const chip = (id, label, n) => h('button', { type: 'button', class: 'rt-hchip' + (id ? ' ' + id : ''), 'aria-pressed': String((homeView.only || null) === id), title: id === 'file' ? 'Only the files here' : id ? 'Only the ' + label + ' ' + manyOf(thingOf(id)) + ' here' : 'Every app’s benches here',
+  const chip = (id, label, n) => h('button', { type: 'button', class: 'rt-hchip' + (id ? ' ' + id : ''), 'aria-pressed': String((homeView.only || null) === id), title: id === 'file' ? 'Only the files here' : id ? 'Only the ' + label + ' ' + manyOf(thingOf(id)) + ' here' : 'Every app’s files here',
     onclick: () => { homeView.only = homeView.only === id ? null : id; homeView.onlyAt = placeKey; keepView(); fillHome(); } }, id ? h('i', { class: id }) : null, label, h('small', null, String(n)));
-  const chips = !appPage && (Object.keys(appsHere).length > 1 || homeView.only) ? h('div', { class: 'rt-hchips', id: 'homeChips', role: 'group', 'aria-label': 'The benches of one app' },
+  const chips = !appPage && (Object.keys(appsHere).length > 1 || homeView.only) ? h('div', { class: 'rt-hchips', id: 'homeChips', role: 'group', 'aria-label': 'The files of one app' },
     chip(null, 'All', total), ...[...APPS, ...OTHER_KINDS].filter(a => appsHere[a.id] || homeView.only === a.id).map(a => chip(a.id, a.id === 'file' ? 'Files' : a.id === 'jekbox' ? 'Boxes' : shortOf(a.id), appsHere[a.id] || 0))) : null;
   if (!appPage && homeView.only) benches = benches.filter(b => (b.tool || 'jekray') === homeView.only);
   const menuOf = new Map();
@@ -4599,7 +4616,7 @@ async function fillHome({ quiet } = {}) {
   for (const id of [...picked]) if (!benchOf.has(id)) picked.delete(id);
   for (const id of [...pickedF]) if (!foldersHere.some(f => f.id === id)) pickedF.delete(id);
   const pickedNow = () => ({ benches: order.filter(id => picked.has(id)).map(id => benchOf.get(id)), folders: foldersHere.filter(f => pickedF.has(f.id)) });
-  const bar = h('div', { class: 'rt-hpickbar', id: 'homePicked', role: 'toolbar', 'aria-label': 'The benches picked', hidden: true });
+  const bar = h('div', { class: 'rt-hpickbar', id: 'homePicked', role: 'toolbar', 'aria-label': 'The files picked', hidden: true });
   // everything here: the benches shown, and the folders while no app's chip is pressed (it is of that app's alone)
   const foldersToo = () => can && !homeView.only, allPicked = () => picked.size + pickedF.size > 0 && order.every(id => picked.has(id)) && (!foldersToo() || foldersHere.every(f => pickedF.has(f.id)));
   const paintPicked = () => {
@@ -4690,9 +4707,9 @@ async function fillHome({ quiet } = {}) {
     const daysLeft = bin ? Math.max(0, Math.ceil(30 - (Date.now() - b.deleted_at) / 864e5)) : 0;
     const when = (bin ? (tbl ? '' : 'Deleted ') + whenAgo(b.deleted_at) + ' · ' + countOf(daysLeft, 'day') + ' left' : (tbl ? '' : 'Changed ') + whenAgo(b.updated_at)) + (team && b.updated_by ? ' by ' + b.updated_by.name : '');
     const fork = b.forked_from ? h('small', { class: 'rt-hfork', title: 'Copied from “' + b.forked_from.name + '”, version ' + b.forked_from.version }, homeIcon('fork'), 'from “' + b.forked_from.name + '”') : null;
-    const who = b.editing && account && b.editing.id !== account.user.id ? h('small', { class: 'rt-hwho', title: b.editing.name + ' has this bench open to edit' }, avatarNode(b.editing, 'small'), b.editing.name + ' is editing') : null;
+    const who = b.editing && account && b.editing.id !== account.user.id ? h('small', { class: 'rt-hwho', title: b.editing.name + ' has this file open to edit' }, avatarNode(b.editing, 'small'), b.editing.name + ' is editing') : null;
     // changes made in this browser that the cloud has not had yet: they go up when the app next has it open
-    const waits = !bin && kept.some(k => k.id === b.id && k.waiting) ? h('small', { class: 'rt-hwaits', title: 'Changes made in this browser that are not in the cloud yet. They are sent when it is open in ' + inApp(b.tool) + ' and there is a connection.' }, homeIcon('cloud'), 'Changes waiting in this browser') : null;
+    const waits = !bin && kept.some(k => k.id === b.id && k.waiting) ? h('small', { class: 'rt-hwaits', title: 'Changes made in this browser that are not in the cloud yet. They are sent when ' + inApp(b.tool) + ' is next open and there is a connection.' }, homeIcon('cloud'), 'Changes waiting in this browser') : null;
     const card = h('div', { class: 'rt-hcard' + (tbl ? ' rt-hrow' : '') + (P.flash === b.id ? ' flash' : ''), 'data-bench': b.id, draggable: drag ? 'true' : null },
       tick, open,
       ...(tbl ? [h('div', { class: 'rt-hinfo' }, name, waits, fork, who),
@@ -4730,10 +4747,10 @@ async function fillHome({ quiet } = {}) {
   }
   // (an app's page with folders but no benches here: said once the folders with none of its benches are put away)
   if (appPage && folderCards.length && !benchCards.length) out.push(h('p', { class: 'rt-hempty rt-hnone', hidden: true }, P.q ? 'Nothing matches “' + P.q + '”.' : P.folder ? 'No ' + filesOf(appPage.id) + ' in this folder.' : 'No ' + filesOf(appPage.id) + ' here yet.'));
-  if (!folderCards.length && !benchCards.length && !(local && P.q)) out.push(h('p', { class: 'rt-hempty' }, bin ? 'The bin is empty. Deleted benches stay here for 30 days.'
+  if (!folderCards.length && !benchCards.length && !(local && P.q)) out.push(h('p', { class: 'rt-hempty' }, bin ? 'The bin is empty. Deleted files stay here for 30 days.'
     : !appPage && homeView.only ? 'No ' + filesOf(homeView.only) + ' here.'
     : P.q ? 'Nothing matches “' + P.q + '”.' : P.view === 'recent' ? (proWhy() ? 'Nothing in the cloud yet. ' + NO_CLOUD : 'Nothing yet.') : P.folder ? 'This folder is empty.'
-    : appPage ? 'No ' + filesOf(appPage.id) + ' here yet.' : proWhy() ? 'No benches yet. ' + NO_CLOUD : 'No benches yet. Start one with New, top right, or use Save to cloud in an app’s File menu.'));
+    : appPage ? 'No ' + filesOf(appPage.id) + ' here yet.' : proWhy() ? 'No files yet. ' + NO_CLOUD : 'No files yet. Start one with New, top right, or use Save to cloud in an app’s File menu.'));
   homeKeys = {
     clear: () => { picked.clear(); pickedF.clear(); paintPicked(); },
     all: () => { if (!order.length && !foldersHere.length) return false; for (const id of order) picked.add(id); if (foldersToo()) for (const f of foldersHere) pickedF.add(f.id); paintPicked(); return true; },
@@ -4745,12 +4762,12 @@ async function fillHome({ quiet } = {}) {
   // the launch page: the app, then its benches beside the one shown (the last changed, until the pointer or the
   // keyboard is on another)
   if (!benches.some(b => b.id === P.sel)) P.sel = benches.length ? benches.reduce((x, y) => (y.updated_at > x.updated_at ? y : x)).id : null;
-  const prev = h('aside', { class: 'rt-hprev', id: 'appPreview', 'aria-label': 'The bench shown', 'aria-live': 'polite' });
+  const prev = h('aside', { class: 'rt-hprev', id: 'appPreview', 'aria-label': 'The file shown', 'aria-live': 'polite' });
   fillPreview = () => {
     for (const c of box.querySelectorAll('.rt-hcard[data-bench]')) c.classList.toggle('sel', c.dataset.bench === P.sel);
     const b = benches.find(x => x.id === P.sel);
     if (!b) {
-      prev.replaceChildren(h('span', { class: 'thumb rt-nopic' }, 'No bench picked'), h('h3', null, 'No ' + filesOf(appPage.id) + (P.folder || P.q ? ' here' : ' yet')),
+      prev.replaceChildren(h('span', { class: 'thumb rt-nopic' }, 'No file picked'), h('h3', null, 'No ' + filesOf(appPage.id) + (P.folder || P.q ? ' here' : ' yet')),
         h('p', null, P.folder || P.q ? 'Pick another folder, or start one.' : proWhy() ? NO_CLOUD : 'Start one, or save one from ' + inApp(appPage.id) + ' with File › Save to cloud.'));
       return;
     }
@@ -4759,7 +4776,7 @@ async function fillHome({ quiet } = {}) {
     const folderName = b.folder_id && byId.get(b.folder_id) ? pathText(b.folder_id) : null;
     const ver = b.version || b.head_version;
     prev.replaceChildren(
-      b.thumb ? h('img', { class: 'thumb', src: API_BASE + b.thumb, alt: 'The bench “' + b.name + '”' }) : h('span', { class: 'thumb rt-nopic rt-happpic ' + appPage.id }, homeIcon(appPage.icon || 'bench'), h('small', null, 'No picture yet: it is drawn the next time the ' + thingOf(appPage.id) + ' is saved in ' + appPage.name)),
+      b.thumb ? h('img', { class: 'thumb', src: API_BASE + b.thumb, alt: 'The file “' + b.name + '”' }) : h('span', { class: 'thumb rt-nopic rt-happpic ' + appPage.id }, homeIcon(appPage.icon || 'bench'), h('small', null, 'No picture yet: it is drawn the next time the ' + thingOf(appPage.id) + ' is saved in ' + appPage.name)),
       h('h3', null, h('span', { class: 'rt-htool ' + appPage.id }, shortOf(appPage.id)), b.name),
       h('dl', null,
         h('dt', null, 'In'), h('dd', null, folderName ? top + ' › ' + folderName : top),
@@ -4848,7 +4865,7 @@ function startNew(app, into) {
   const where = h('select', { id: 'spaceNewWhere' }, ...places.map(w => h('option', { value: w.id }, placeName(w))));
   where.value = places.some(w => w.id === ws) ? ws : places[0].id;
   const note = h('p', { class: 'rt-subsmall' });
-  const sayWhere = () => { const w = places.find(x => x.id === where.value); note.textContent = (w.kind === 'personal' ? 'Yours alone, in My benches' : 'Shared with everyone in ' + w.name + ', who can open and edit it as their role allows') + (where.value === ws && inFolder ? ', in the folder “' + inFolder + '”.' : '.') + ' It opens in ' + appOf(app).name + ', where it saves as you work.'; };
+  const sayWhere = () => { const w = places.find(x => x.id === where.value); note.textContent = (w.kind === 'personal' ? 'Yours alone, in My files' : 'Shared with everyone in ' + w.name + ', who can open and edit it as their role allows') + (where.value === ws && inFolder ? ', in the folder “' + inFolder + '”.' : '.') + ' It opens in ' + appOf(app).name + ', where it saves as you work.'; };
   where.addEventListener('change', sayWhere); sayWhere();
   const go = h('button', { class: 'rt-btn primary', type: 'button', id: 'spaceNewMake' }, 'Make it');
   dlg = h('dialog', { class: 'rt-dialog', id: 'spaceNewDialog', 'aria-labelledby': 'spaceNewTitle' },
@@ -4878,28 +4895,28 @@ function startNew(app, into) {
 /* Signed out: what the hub is, the ways in, and the apps (which need no account to use) */
 function signedOutView() {
   const rail = document.getElementById('homeRail'), box = document.getElementById('homeList');
-  { const s = document.getElementById('homeSearch'); s.disabled = true; s.value = ''; s.title = 'Sign in to search your benches'; }
+  { const s = document.getElementById('homeSearch'); s.disabled = true; s.value = ''; s.title = 'Sign in to search your files'; }
   if (cloudPlace.app || /^#app=/.test(location.hash)) writeAddress();
   document.getElementById('homeCrumbs').replaceChildren('JEKsuite');
   document.getElementById('homeTools').replaceChildren(newButton());
   document.getElementById('homeNote').hidden = true;
-  document.getElementById('homeWhere').textContent = 'Your apps and benches';
+  document.getElementById('homeWhere').textContent = 'Your apps and files';
   const P = cloudPlace, appPage = P.app ? appOf(P.app) : null;
-  rail.replaceChildren(h('h2', null, 'Apps'), ...appsShown(false).map(a => h('button', { type: 'button', onclick: () => showApp(a.id), title: a.name + ': what it does, and its benches', class: 'rt-happbtn ' + a.id + (a.parent ? ' rt-hsub' : ''), 'aria-current': String(P.app === a.id) }, homeIcon(a.icon), h('span', null, a.name))));
+  rail.replaceChildren(h('h2', null, 'Apps'), ...appsShown(false).map(a => h('button', { type: 'button', onclick: () => showApp(a.id), title: a.name + ': what it does, and its files', class: 'rt-happbtn ' + a.id + (a.parent ? ' rt-hsub' : ''), 'aria-current': String(P.app === a.id) }, homeIcon(a.icon), h('span', null, a.name))));
   homeKeys = null; picked.clear(); pickedF.clear(); drawnPlace = null; drawnFrom = ''; sayOff(null);
   box.classList.remove('rows', 'tbl', 'picking');
   if (appPage) {
     document.getElementById('homeCrumbs').replaceChildren(appPage.name);
     document.getElementById('homeWhere').textContent = appPage.name;
     box.replaceChildren(appHead(appPage), h('div', { class: 'rt-hsignin rt-hsigninline' },
-      h('p', null, 'Sign in to see your ' + appPage.name + ' benches here. ' + appPage.name + ' itself opens without an account.'),
+      h('p', null, 'Sign in to see your ' + filesOf(appPage.id) + ' here. ' + appPage.name + ' itself opens without an account.'),
       h('div', { class: 'rt-actions', style: 'justify-content:flex-start' }, h('button', { type: 'button', class: 'rt-btn primary', id: 'homeSignIn', onclick: openAccountMenu }, 'Sign in or create an account'))));
     return;
   }
   box.replaceChildren(
     h('div', { class: 'rt-hsignin' },
-      h('h2', null, 'Sign in to see your benches'),
-      h('p', null, 'JEKsuite holds every bench you keep in the cloud, from every JEK app, in your workspace and your teams’: open any of them in its app, see its history, make copies, compare versions and bring changes together, and manage your account, plan and teams. One account signs you in to every app.'),
+      h('h2', null, 'Sign in to see your files'),
+      h('p', null, 'JEKsuite holds every file you keep in the cloud, from every JEK app, in your workspace and your teams’: open any of them in its app, see its history, make copies, compare versions and bring changes together, and manage your account, plan and teams. One account signs you in to every app.'),
       h('div', { class: 'rt-actions', style: 'justify-content:flex-start' }, h('button', { type: 'button', class: 'rt-btn primary', id: 'homeSignIn', onclick: openAccountMenu }, 'Sign in or create an account'),
         h('button', { type: 'button', class: 'rt-btn', onclick: () => showSubscribe() }, 'JEKrayPro: plans and prices')),
       homePriceLine()),
@@ -5044,7 +5061,7 @@ function showExperimental() {
 /* ==========================================================================
    JEKsuite's start: the theme (JEKray's, so the hub and the apps look alike), the account and the home wired, the
    visit counted, and the account looked up; the benches come once it is known. This tab is the hub's: the apps'
-   My benches open here (window 'jeksuite') rather than a new tab each time.
+   My files open here (window 'jeksuite') rather than a new tab each time.
    ========================================================================== */
 themeApply();
 if (typeof matchMedia === 'function') matchMedia('(prefers-color-scheme: dark)').addEventListener('change', themeApply);

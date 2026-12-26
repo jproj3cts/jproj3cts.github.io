@@ -1,4 +1,4 @@
-import { DESIGNER, PAGE_MODE, STORE_KEY, cloud, cloudOpening, appStoreKey, setCloud, setCloudOpening } from '../core/constants.js';
+import { DESIGNER, PAGE_MODE, cloud, cloudOpening, appStoreKey, setCloud, setCloudOpening } from '../core/constants.js';
 import { modePage } from './designs.js';
 import { hooks } from '../core/hooks.js';
 import { V, extraSel, project, setFuture, setHistory } from '../state/project.js';
@@ -10,7 +10,7 @@ import { onTab } from '../state/tabs.js';
 import { setExporting } from '../engines/trace.js';
 import { H, W, canvas, halfSize, render, requestRender, resize, setSelection, setThumbing, sx, sy } from '../ui/render.js';
 import { h } from '../../../shared/ui/dom.js';
-import { markUnsaved, saveFile, setStatus, toast, updateUndoButtons } from '../ui/actions.js';
+import { markUnsaved, saveFile, toast, updateUndoButtons } from '../ui/actions.js';
 import { openProjectData } from './open.js';
 import { panelsAway, panelsPut } from '../ui/panel.js';
 import { KIND_WORD, diffProject, merge3, resolve, showValue } from '../../../shared/io/merge.js';
@@ -20,31 +20,33 @@ import { needsShown } from '../../../shared/ui/pro.js';
 import { fillRail } from '../ui/rail.js';
 import { benchIsOpening, benchOpened, benchOpening, heldLink } from '../ui/opening.js';
 import {
-  API_BASE, AUTH_OUTCOMES, account, accountKnown, accountLoaded, accountShown, accountsOn, cloudStanding, lookAgain, api, avatarNode,
+  API_BASE, AUTH_OUTCOMES, account, accountKnown, accountLoaded, accountShown, accountsOn, cloudStanding, lookAgain, viewsOnly, api, avatarNode,
   awaitPlan, fillAccount, setAccount, showSubscribe
 } from '../../../shared/io/account.js';
 import { gateSignIn } from './nudges.js';
-import { autosaveCloudOf, autosaveNow, keepSnapshot, scheduleSave } from './autosave.js';
-import { askOpen, barSave, cloudSaver, hereSays, openedOld, savePlace, saveShown, versionName } from '../../../shared/io/cloud-save.js';
+import { autosaveCloudOf, autosaveNow, keepSnapshot, keeper, scheduleSave } from './autosave.js';
+import { askOpen, barSave, cloudSaver, openedOld, savePlace, saveShown, versionName } from '../../../shared/io/cloud-save.js';
+import { savedShown, wireSavedLine } from '../../../shared/io/saved-line.js';
 import { benchDiffers } from '../ui/news.js';
 import { cloudCopier } from '../../../shared/io/cloud-copy.js';
 import { loadTasters } from './tasters.js';
 import { newProject } from '../ui/tours.js';
 import { newLensDesign } from '../ui/assembly.js';
-import { newRfDesign } from '../ui/rf-workspace.js';
+import { studyJob } from '../ui/optimise.js';
+import { lensOptState } from '../ui/lens-workspace.js';
+import { newRfDesign, rfOptimising } from '../ui/rf-workspace.js';
 import { noteRecent } from './recent.js';
 import { EMBED, TEST_MODE } from '../../../shared/core/runtime.js';
 
 /* each program's tab, by its mode (a cloud bench of another program opens there) */
 const MODE_TABS = { ray: 'jekray', optic: 'jekoptic', rf: 'jekrf', rfd: 'jekrfd' };
 /* ---------- Cloud benches ----------
-   A bench opened from, or saved to, the cloud stays linked to it (`cloud`). Edits save themselves within 30 seconds, and
+   A bench opened from, or saved to, the cloud stays linked to it (`cloud`). Edits save themselves a few seconds after the last, and
    at once when the tab is hidden; Save to cloud also keeps a version in its history. Offline, the bench stays in this
    browser's autosave, with its link, and goes up when the connection returns. When and how it is saved, what happens when
    the cloud has moved on, and the editing lease are io/cloud-save.js, the same for every app; here is JEKray's side. */
 const jsonBody = body => ({ headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 const CLOUD_KEY = appStoreKey('jek-cloud-link');
-export let cloudNote = '';
 /* the bench and its link kept together: in the autosave (io/earlier.js), and the link beside it for a page from before */
 function cloudKeep() {
   if (TEST_MODE || EMBED) return;
@@ -57,12 +59,13 @@ export const saver = cloudSaver({
   openMine: (text, name) => openProjectData(JSON.parse(text), '\u201c' + name + '\u201d as it was here'),
   based: (link, text) => baseKeep(link, text),
   standing: link => cloudStanding(link), lookAgain, signIn: () => hooks.openAccountMenu(),
+  keeper: () => keeper, shown: () => savedShown(), changing: () => !!hooks.sweepJob() || !!studyJob || !!(lensOptState() || {}).running || rfOptimising(),
   thing: 'bench', api, link: () => cloud, setLink: link => setLink(link), on: () => cloudOn(), me: () => (account && account.user ? account.user.id : null),
   content: () => JSON.stringify(benchToSave()), name: () => project.name, setName: setBenchName, keep: () => cloudKeep(),
-  say: text => cloudSay(text), toast: (text, bad, action) => toast(text, bad, action),
+  say: () => {}, toast: (text, bad, action) => toast(text, bad, action),
   open: (id, still) => cloudOpen(id, undefined, still),
   stay: () => stayAsSeen(), forget: () => undoFromHere(), atWork: () => !!hooks.sweepJob(),
-  unlink: () => { cloudSay(''); toast('That bench is no longer in the cloud (it may be in the bin). This copy is kept in this browser.', true); cloudLink(null); },
+  unlink: () => { toast('That bench is no longer in the cloud (it may be in the bin). This copy is kept in this browser.', true); cloudLink(null); },
   ask: (head, words, answers) => cloudConflict(head, words, answers),
   unask: () => document.getElementById('cloudConflict').close(),
   lease: () => lockShow(),
@@ -79,7 +82,7 @@ export const cloudChanged = () => { if (!cloudOpening) saver.edited(); };       
 /* the link set, and kept together with the bench here: a reload restores the one with the other */
 function setLink(link) {
   setCloud(link);
-  cloudKeep(); cloudSay(saver.linkSays(link));
+  cloudKeep();
   cloudGates();
   hooks.cloudLinked(link);
 }
@@ -98,10 +101,6 @@ function lockShow() {
   const e = lease.editing;
   document.getElementById('cloudLockWho').replaceChildren(avatarNode(e));
   document.getElementById('cloudLockText').textContent = e.name + ' is editing this bench. You are looking at it: changes you make here stay in this browser.';
-}
-function cloudSay(text) {
-  cloudNote = text;
-  setStatus(cloud ? text : hereSays(project.name));
 }
 export const cloudOn = () => accountsOn() && !!account;
 /* why saving to the cloud, forking and keeping parts are not possible now: not signed in, or no plan anywhere the
@@ -144,17 +143,17 @@ export const personalWs = () => account && (account.workspaces.find(w => w.kind 
 async function cloudSave() {
   if (!cloudOn()) return;
   if (cloud) { if ((await cloudPush({ checkpoint: true })) === true) toast('Saved to the cloud, and kept in its history'); return; }   // ('said': saved, and what happened already said)
-  // not in the cloud yet: asked where it goes (My benches or a team) and its name
+  // not in the cloud yet: asked where it goes (My files or a team) and its name
   newCloudBench(cloudPlace.ws || savePlace(newPlaces()), cloudPlace.folder, true);
 }
 /* the bar's Save and Ctrl+S: to the cloud with JEKrayPro, else a file (io/cloud-save.js barSave) */
 export const savesToCloud = () => cloudOn() && !proWhy();
 export const saveBench = () => barSave({ out: saver.outAtSave, settled: accountsOn() && !accountKnown ? accountLoaded : null, toCloud: savesToCloud, cloud: cloudSave, file: saveFile });
-/* A bench put in the cloud, in My benches or in a team the person can edit in (and in the folder shown,
-   when made from My benches' page there), then linked and saving there: what is on the bench (Save to
-   cloud), or a new, empty one (New bench on My benches' page; the bench being worked on is kept in
+/* A bench put in the cloud, in My files or in a team the person can edit in (and in the folder shown,
+   when made from My files' page there), then linked and saving there: what is on the bench (Save to
+   cloud), or a new, empty one (New bench on My files' page; the bench being worked on is kept in
    Earlier versions first, and nothing is cleared unless the new one is made). A new bench can open
-   straight into a workspace (then: 'lens', 'rf' or 'coat'), from My benches' Open a workspace. */
+   straight into a workspace (then: 'lens', 'rf' or 'coat'), from My files' Open a workspace. */
 export const newPlaces = () => (account ? account.workspaces : []).filter(w => w.kind === 'personal' || (w.kind !== 'institution' && w.active && ['owner', 'admin', 'editor'].includes(w.role || 'owner')));
 export function newCloudBench(ws, folder, saveThis, then) {
   if (!cloudOn()) return;
@@ -168,7 +167,7 @@ export function newCloudBench(ws, folder, saveThis, then) {
   const note = h('p', { class: 'rt-subsmall' });
   const sayWhere = () => {
     const w = places.find(x => x.id === where.value), inFolder = where.value === ws && folder;
-    note.textContent = (w.kind === 'personal' ? 'Yours alone, in My benches' : 'Shared with everyone in ' + w.name + ', who can open and edit it as their role allows') + (inFolder ? ', in the folder you are looking at.' : '.') +
+    note.textContent = (w.kind === 'personal' ? 'Yours alone, in My files' : 'Shared with everyone in ' + w.name + ', who can open and edit it as their role allows') + (inFolder ? ', in the folder you are looking at.' : '.') +
       (!saveThis && project.elements.length ? ' What is on the bench now is kept in File \u203a Versions kept in this browser.' : '');
   };
   where.addEventListener('change', sayWhere); sayWhere();
@@ -193,14 +192,14 @@ export function newCloudBench(ws, folder, saveThis, then) {
       if (saveThis) {
         cloudLink({ id: b.id, ws: b.workspace_id, version: b.version, name: b.name, dirty: false });
         cloudThumb(cloud, true);
-        toast('Saved to the cloud: “' + b.name + '” is in ' + (w.kind === 'personal' ? 'My benches' : w.name) + ', and saves there as you work');
+        toast('Saved to the cloud: “' + b.name + '” is in ' + (w.kind === 'personal' ? 'My files' : w.name) + ', and saves there as you work');
         return;
       }
       if (project.elements.length) keepSnapshot('Before a new cloud bench');
       setCloudOpening(true);
       try { newProject(); setBenchName(b.name); } finally { setCloudOpening(false); }
       cloudLink({ id: b.id, ws: b.workspace_id, version: b.version, name: b.name, dirty: false });
-      toast('“' + b.name + '” is made ' + (w.kind === 'personal' ? 'in My benches' : 'in ' + w.name) + ', and open on the bench: it saves there as you work');
+      toast('“' + b.name + '” is made ' + (w.kind === 'personal' ? 'in My files' : 'in ' + w.name) + ', and open on the bench: it saves there as you work');
       // straight into a workspace: a starting design on the new bench, or the coating workspace on its own
       if (then === 'lens') newLensDesign(); else if (then === 'rf') newRfDesign(); else if (then === 'coat') hooks.designInFilm(null);
     } catch (err) {
@@ -211,7 +210,7 @@ export function newCloudBench(ws, folder, saveThis, then) {
   dlg.showModal();
   name.select();
 }
-/* My benches' picture of a bench: the view as it was last seen, without the handles, cut to
+/* My files' picture of a bench: the view as it was last seen, without the handles, cut to
    8:5 and drawn small. Sent after a save at most every two minutes, and always after Save to
    cloud; a failure is no matter (the next save tries again) */
 const THUMB_W = 320, THUMB_H = 200, THUMB_EVERY = 2 * 60 * 1000;
@@ -312,6 +311,7 @@ export async function openCloudBench(id, version) {
   // that very bench is here, with changes not in the cloud yet: they go up (or the person is asked), and it stays
   const here = !version && heldLink(cloud);
   if (here && here.id === id && here.dirty) { benchOpened(); cloudPush({ checkpoint: true, quiet: true }); return; }
+  if (!version && await saver.openUnsent(id)) return;
   benchOpening('Opening the bench\u2026');
   try { await cloudOpen(id, version); } finally { benchOpened(); }
   if (again && cloud && cloud.id === id) undoFromHere();           // (the same bench as it is now: Undo does not go back behind it)
@@ -331,7 +331,7 @@ function baseHere(link) {
 }
 /* a copy of this bench (io/cloud-copy.js) */
 const copier = cloudCopier({
-  api, saver, link: () => cloud, relink: link => cloudLink(link), places: () => newPlaces(), placeName: w => placeName(w), toast,
+  keeper: () => keeper, api, saver, link: () => cloud, relink: link => cloudLink(link), places: () => newPlaces(), placeName: w => placeName(w), toast,
   name: () => project.name, content: () => cloudContent(),
   setName: name => { setCloudOpening(true); try { setBenchName(name); scheduleSave(); } finally { setCloudOpening(false); } },
   copied: link => cloudThumb(link, true),
@@ -382,9 +382,9 @@ function conflictMerge(link, base, who) {
     toastWord: 'Merged: look it over. It saves to the cloud as a version of its own; undo takes it back.',
   });
 }
-/* ---------- My benches: JEKsuite ----------
+/* ---------- My files: JEKsuite ----------
    Every cloud bench, of every app, is on JEKsuite (jek/tools/jeksuite.html), the JEK hub, opened in a tab of its own
-   (named, so it is the same tab each time): the bar's cloud button, File › My benches, #benches and My parts' Manage
+   (named, so it is the same tab each time): the bar's cloud button, File › My files, #benches and My parts' Manage
    link open it there. A bench opened from it comes back here as #cloud=<id>. */
 export const SPACE_URL = '/jek/tools/jeksuite.html';
 export function openSpace(hash) { const w = window.open(SPACE_URL + (hash ? '#' + hash : ''), 'jeksuite'); if (w) w.focus(); }
@@ -406,7 +406,7 @@ const JEKFILM_URL = '/jek/tools/jekfilm.html';
 const openInJekfilm = (b, version) => { const w = window.open(JEKFILM_URL + '#cloud=' + b.id + (version ? '@' + version : ''), 'jekfilm'); if (w) w.focus(); };    // the one JEKfilm tab
 // the workspaces (but one) the person can save a bench to: a copy goes to one of them
 export const copyPlaces = (notWs) => (account ? account.workspaces : []).filter(w => w.id !== notWs && w.kind !== 'institution' && w.active && ['owner', 'admin', 'editor'].includes(w.role || 'owner'));
-const placeName = w => w.kind === 'personal' ? 'My benches' : w.name;
+const placeName = w => w.kind === 'personal' ? 'My files' : w.name;
 /* ---------- merging a save conflict ----------
    This copy's changes and the cloud's newer version, item by item (shared/io/merge.js), over the version this copy
    came from. The cloud's is kept as a version first ("Before merging"), the merged bench is opened on the bench
@@ -464,7 +464,8 @@ async function mergeDialog(o) {
 /* the File menu's cloud items: there with accounts, greyed when not possible (JEKsuite's mark at the bar's left is always there) */
 function cloudGates() {
   const show = accountsOn(), why = proWhy(), it = DESIGNER ? 'design' : 'bench';
-  saveShown(savesToCloud(), { cloud: 'Save the ' + it + ' to the cloud, and a version in its history', file: 'Save the ' + it + ' as a .' + { ray: 'jekray', optic: 'optic', rf: 'jekrf', rfd: 'rfd' }[PAGE_MODE] + ' file' });
+  saveShown(savesToCloud(), { cloud: 'Save the ' + it + ' to the cloud, and a version in its history', file: 'Save the ' + it + ' as a .' + { ray: 'jekray', optic: 'optic', rf: 'jekrf', rfd: 'rfd' }[PAGE_MODE] + ' file' }, cloudStanding(cloud) === 'out');
+  savedShown();
   loadTasters(!!account && !!why);                     // signed in without a plan: this month's free uses
   // the badges (Pro, Free account) on what needs them, Share link among them, shown while it is needed
   needsShown();
@@ -476,14 +477,13 @@ function cloudGates() {
   gateItem(document.getElementById('btnCloudHist'), !account ? why : cloud ? '' : 'This bench is not in the cloud yet: Save to cloud first', account ? 'Not in the cloud' : 'account');
 }
 export function cloudMenuShown() {
-  const on = cloudOn();
   fillRail();
   cloudGates();
-  if (!TEST_MODE && !saver.stand() && !on && cloud) cloudSay('Linked to the cloud: sign in to keep saving there');
 }
 
 /* the page's wiring for this module: done once, from boot.js, after every module is loaded */
 export function wireCloud() {
+  wireSavedLine({ title: { ray: 'JEKray', rf: 'JEKrf', optic: 'Optics designer', rfd: 'RF designer' }[PAGE_MODE], saver, viewer: viewsOnly, name: () => project && project.name, room: () => keeper.room(), toCloud: savesToCloud });
   hooks.signedOutOf = () => saver.sayOut();
   hooks.proWhy = proWhy; hooks.proFix = proFix;
   setExpGate(() => (accountsOn() && !account ? 'Sign in, top right, to use experimental features: a free account is enough' : ''));    // any account: a free one or JEKrayPro
@@ -509,12 +509,12 @@ export function wireCloud() {
     // together. (An autosave from before it did: the link kept beside it, when it names the same bench; every tab wrote
     // both, so after a crash they could come from two tabs, and the bench restored would be saved over the other's.)
     try {
-      const raw = !TEST_MODE && !EMBED && localStorage.getItem(STORE_KEY), v = raw && JSON.parse(localStorage.getItem(CLOUD_KEY)), of = autosaveCloudOf(raw);
+      const raw = !TEST_MODE && !EMBED && keeper.begin((location.hash.match(/^#cloud=([A-Za-z0-9_-]+)(?::\w+)?$/) || [])[1]), v = raw && JSON.parse(localStorage.getItem(CLOUD_KEY)), of = autosaveCloudOf(raw);
       const link = raw && /^\{"cloudOf":[^{]*"keptBy"/.test(raw.slice(0, 400)) ? JSON.parse(raw).cloudLink : v && v.id && of === v.id ? v : null;
       if (link && link.id) { delete link.newer; setCloud(link); }
       else if (v && v.id) {
         localStorage.removeItem(CLOUD_KEY);
-        setTimeout(() => toast('Restored your last session in this browser. It is not linked to \u201c' + (v.name || 'your cloud bench') + '\u201d in the cloud, as it may have come from another tab: open that bench again from My benches to carry on with it.'), 2500);
+        setTimeout(() => toast('Restored your last session in this browser. It is not linked to \u201c' + (v.name || 'your cloud bench') + '\u201d in the cloud, as it may have come from another tab: open that bench again from My files to carry on with it.'), 2500);
       }
     } catch (err) { /* none */ }
     document.getElementById('btnCloudSave').addEventListener('click', e => { if (!gated(e.currentTarget)) cloudSave(); });

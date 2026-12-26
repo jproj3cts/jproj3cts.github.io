@@ -85,7 +85,7 @@ installHooks({
   ionChanged: changed, ionStatus: () => {}, ionLegend: legendShown, ionResults: () => { renderPanel(); V3D.draw(); }, ionDraw3d: () => V3D.refresh(), ionFit3d: () => { if (!V3D.active()) return false; V3D.fit(); return true; }, ionHistory: () => ({ history, future }),
   ionViewMenu: viewMenuShown, ionBounds: shapeBounds, ionBusy: () => SIM.busy, ionStop: stopFly, ionMenuIcons: menuIcons, needsShown,
 });
-// this tab is the JEKion one: JEKray's My benches opens a JEKion bench here rather than in a new tab each time
+// this tab is the JEKion one: JEKray's My files opens a JEKion bench here rather than in a new tab each time
 if (!TEST_MODE && !EMBED && !window.name) window.name = 'jekion';
 // the bench: restored from this browser, or the first one
 const saved = restoreSaved();

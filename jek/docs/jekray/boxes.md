@@ -61,7 +61,7 @@ table and no breadboard is drawn.
 ## Keep a box in your cloud folders
 
 **Save to my files** in the box's panel keeps the box as a Box in your cloud folders: beside the bench's own project if
-the bench is in the cloud, otherwise at the top of My benches. JEKsuite lists it with a **Box** tag.
+the bench is in the cloud, otherwise at the top of My files. JEKsuite lists it with a **Box** tag.
 
 To put a saved Box on a bench, right-click the bench where you want it and choose **Box from my files…**. The bench gets
 a copy of the Box's parts, and remembers which Box and version they came from.

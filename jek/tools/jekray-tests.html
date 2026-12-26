@@ -12253,7 +12253,7 @@ const TESTS = [
   },
   {
     name: 'Search commands (Ctrl+K) finds the menus’ items by their words and runs the one chosen',
-    why: 'Ctrl+K opens a box; “coating” finds Tools › Coating designer first, and Enter opens the Coating designer in its tab; “png” finds the two PNG pictures of the bench under File › Export; an item hidden in its menu (My benches, signed out) is not offered; a word in no item says nothing matches (1 when all hold)',
+    why: 'Ctrl+K opens a box; “coating” finds Tools › Coating designer first, and Enter opens the Coating designer in its tab; “png” finds the two PNG pictures of the bench under File › Export; an item hidden in its menu (My files, signed out) is not offered; a word in no item says nothing matches (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const W = rigWin(), D = rigDoc(), wait = async (f, n = 80) => { for (let k = 0; k < n && !f(); k++) await new Promise(r => setTimeout(r, 25)); return f(); };
@@ -12265,7 +12265,7 @@ const TESTS = [
       const coatFirst = coat[0] === 'Tools | Coating designer…';
       const png = find('png');
       const pngs = png.length === 2 && png.every(x => /^File › Export \| Picture of the (whole bench|current view), PNG/.test(x));
-      const noCloud = !find('my benches').length && !!dlg.querySelector('.rt-cmdnone');
+      const noCloud = !find('my files on jeksuite').length && !!dlg.querySelector('.rt-cmdnone');
       find('coating');
       const wasOpen = W.open, opens = [];
       W.open = (url, name) => { opens.push([url, name]); return { focus() {} }; };
@@ -16712,7 +16712,7 @@ const TESTS = [
           words: D.getElementById('btnNew').textContent === 'New design' && /^Open a \.optic file/.test(D.getElementById('btnOpen').textContent),
           hidden: !shown('btnExportData') && !shown('btnImportStl') && !shown('btnPacks'), file: P.format === 'jekoptic' && /^o[a-z0-9]{8,}$/.test(P.uid) && (P.assemblies || []).length === 1,
         };
-        const ok = r.title === 'Optics designer | JEKray' && r.open && r.inHead && r.leave && r.words && r.hidden && r.file;
+        const ok = r.title === 'New design | Optics designer' && r.open && r.inHead && r.leave && r.words && r.hidden && r.file;
         if (!ok) console.log('optic page', r);
         return ok ? 1 : 0;
       } finally { f.remove(); }
@@ -16739,8 +16739,8 @@ const TESTS = [
         const rf = { title: Dr.title, pals: R.JEKray.palettesOn().join(), fmt: P.format, wm: Dr.querySelector('.rt-title .jek-wm').textContent, lens: hidden('btnNewLens') && hidden('btnLensOfSel') && !hidden('btnNewRf') };
         const W = fd.contentWindow, D = W.document, Q = W.JEKray.serialize(), head = D.querySelector('#rfWs .rt-lhead');
         const rfd = { title: D.title, open: !!head && !D.getElementById('rfWs').hidden, inHead: ['btnSave', 'btnFile', 'rfUse'].every(id => head && head.contains(D.getElementById(id))), leave: !D.getElementById('rfLeave'), fmt: Q.format, uid: /^o[a-z0-9]{8,}$/.test(Q.uid || ''), asm: (Q.assemblies || []).length === 1 && Q.assemblies[0].kind === 'rf' };
-        const ok = rf.title === 'JEKrf' && rf.pals === 'rf,elec' && rf.fmt === 'jekrf' && rf.wm === 'JEKrf' && rf.lens
-          && rfd.title === 'RF designer | JEKrf' && rfd.open && rfd.inHead && rfd.leave && rfd.fmt === 'jekrfd' && rfd.uid && rfd.asm;
+        const ok = rf.title === 'Untitled bench | JEKrf' && rf.pals === 'rf,elec' && rf.fmt === 'jekrf' && rf.wm === 'JEKrf' && rf.lens
+          && /^New (RF )?design \| RF designer$/.test(rfd.title) && rfd.open && rfd.inHead && rfd.leave && rfd.fmt === 'jekrfd' && rfd.uid && rfd.asm;
         if (!ok) console.log('jekrf pages', { rf, rfd });
         return ok ? 1 : 0;
       } finally { fr.remove(); fd.remove(); }

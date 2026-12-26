@@ -42,6 +42,7 @@ import './io/unfinished.js';
 import './io/files.js';
 import './io/share.js';
 import './../../shared/io/account.js';
+import './../../shared/io/saved-line.js';
 import './../../shared/io/share-links.js';
 import './../../shared/io/my-files.js';
 import './io/cad-account.js';

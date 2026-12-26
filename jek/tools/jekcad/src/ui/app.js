@@ -212,7 +212,6 @@ export function toast(msg, bad, action) {
 export function toastOff(msg) { const t = document.getElementById('toast'); if (t && t.textContent === msg) { t.classList.remove('show', 'act'); t.textContent = ''; } }
 /* and one that stays until it is answered, when what it was said of has gone */
 export function toastOffStaying() { const t = document.getElementById('toast'); if (t && t.classList.contains('act')) toastOff(t.textContent); }
-export function setStatus(text) { const s = document.getElementById('status'); if (s) s.textContent = text || ''; }
 /* what a word means, said beside it while it is pointed at or has the keyboard (a browser's own tip never shows for the
    keyboard) */
 let tipEl = null, tipTimer = null;

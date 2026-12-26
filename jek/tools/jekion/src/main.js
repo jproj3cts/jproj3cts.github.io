@@ -51,6 +51,7 @@ import './ui/news.js';
 import './ui/scripts.js';
 import './ui/view3d.js';
 import './../../shared/io/account.js';
+import './../../shared/io/saved-line.js';
 import './../../shared/io/share-links.js';
 import './io/ion-account.js';
 import './io/data-export.js';

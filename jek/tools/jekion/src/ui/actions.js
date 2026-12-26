@@ -16,7 +16,6 @@ import { simChanged, flyNow } from './sim.js';
    What the page does: toasts and status, the changed() everything funnels through, undo and redo, adding,
    duplicating, mirroring and removing things, the right-click menu, the menus' wiring and the keyboard.
    ========================================================================== */
-export function setStatus(t) { const el = document.getElementById('status'); if (el) el.textContent = t; }
 let toastTimer = null;
 /* action: { label, fn }, a button beside the words */
 export function toast(msg, bad, action) {

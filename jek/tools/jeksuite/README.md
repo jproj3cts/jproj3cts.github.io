@@ -17,7 +17,7 @@ billing and teams. Served as `jek/tools/jeksuite.html`, built from the sources h
   The page loads `../shared/base.css` first. The project browser and app colours live in `style.css` here.
 - `src/ui/dom.js`: elements, icons, menus, the theme (JEKray's `jekray-theme`), and `APPS`, the apps it lists and
   opens, each in its own named tab (`jekray`, `jekion`).
-  `src/ui/home.js`: the benches, from what was JEKray's My benches page (folders, history, compare, merge, fork,
+  `src/ui/home.js`: the benches, from what was JEKray's My files page (folders, history, compare, merge, fork,
   copy, move, rename, bin, My links; files beside the benches: tagged by kind, downloaded, uploaded from the bar or
   dropped in, uploaded again over, through `../shared/io/my-files.js`), New (what can be started: a JEKray or JEKion bench, or one of JEKray's designers), the
   apps under the sign-in panel when signed out, and each app's launch page (`#app=<id>`, `showApp`: the app's
@@ -47,7 +47,7 @@ billing and teams. Served as `jek/tools/jeksuite.html`, built from the sources h
   `../shared/core/part-words.js`, written by JEKray's `docs.mjs`: run that after changing a part's panel or `norm`.
 - What it sends the apps: `#cloud=<id>` (and `@<version>` for a copy of one; `:lens`, `:rf`, `:coat` into one of
   JEKray's designers), `#new` (and `#new=lens|rf|coat`) when there is nowhere in the cloud to make the bench, and
-  JEKray's `#s=<id>` for a share link. The apps' My benches open this page in the tab named `jeksuite`; an older page's
+  JEKray's `#s=<id>` for a share link. The apps' My files open this page in the tab named `jeksuite`; an older page's
   Manage My parts opens it at `#parts` (now the top, where the My parts folder is).
 - Tests: `node test/run.mjs` (the build and lint, `test/node/`, then `test/browser.mjs`, and the faults of the visits in
   `test/browser-faults.mjs`, in Playwright against the

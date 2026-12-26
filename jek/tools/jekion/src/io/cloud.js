@@ -5,17 +5,18 @@ import { track } from '../../../shared/io/usage.js';
 import { cloud, cloudOpening, setCloud, setCloudOpening, V, project, selectedId, setFuture, setHistory, setSelectedId } from '../state/project.js';
 import { serialize } from '../state/elements.js';
 import { h } from '../../../shared/ui/dom.js';
-import { markUnsaved, setStatus, toast, updateUndoButtons } from '../ui/actions.js';
+import { markUnsaved, toast, updateUndoButtons } from '../ui/actions.js';
 import { canvas, requestRender } from '../ui/render.js';
 import { renderPanel } from '../ui/panel.js';
-import { keepWorkNow, openProjectData, saveFile, savedLink, scheduleSave } from './open.js';
-import { API_BASE, account, accountKnown, accountLoaded, accountsOn, cloudStanding, lookAgain, api, fillAccount, setAccount } from '../../../shared/io/account.js';
+import { keepWorkNow, openProjectData, saveFile, savedLink, scheduleSave, keeper } from './open.js';
+import { API_BASE, account, accountKnown, accountLoaded, accountsOn, cloudStanding, lookAgain, viewsOnly, api, fillAccount, setAccount } from '../../../shared/io/account.js';
 import { showSignIn } from './ion-account.js';
-import { askOpen, barSave, cloudSaver, hereSays, openedOld, savePlace, saveShown, versionName } from '../../../shared/io/cloud-save.js';
+import { askOpen, barSave, cloudSaver, openedOld, savePlace, saveShown, versionName } from '../../../shared/io/cloud-save.js';
+import { savedShown, wireSavedLine } from '../../../shared/io/saved-line.js';
 import { cloudCopier } from '../../../shared/io/cloud-copy.js';
 
 /* ==========================================================================
-   Cloud benches, as JEKray's: the same accounts, workspaces and API, so a person's My benches holds both tools'
+   Cloud benches, as JEKray's: the same accounts, workspaces and API, so a person's My files holds both tools'
    benches, each marked with its tool (the API keeps a bench's tool from its content: a .jekion is JEKion's for good).
    A bench opened from, or saved to, the cloud stays linked to it: `cloud` holds its id, workspace and the version
    this copy is based on. Edits save themselves at most every 30 seconds and when the page is hidden; Save to cloud
@@ -45,9 +46,10 @@ export const saver = cloudSaver({
   keptIn: 'File \u203a Earlier versions', historyIn: 'File \u203a History of this bench',
   openMine: (text, name) => openProjectData(JSON.parse(text), name),
   standing: link => cloudStanding(link), lookAgain, signIn: () => appHooks.openAccountMenu(),
+  keeper: () => keeper, shown: () => savedShown(),
   thing: 'bench', api, link: () => cloud, on: () => cloudOn() && !TEST_MODE, me: () => (account && account.user ? account.user.id : null),
-  setLink: link => { setCloud(link); cloudKeep(); cloudSay(saver.linkSays(link)); cloudGates(); },
-  content: cloudContent, name: () => project.name, setName, keep: cloudKeep, say: text => cloudSay(text), toast,
+  setLink: link => { setCloud(link); cloudKeep(); cloudGates(); },
+  content: cloudContent, name: () => project.name, setName, keep: cloudKeep, say: () => {}, toast,
   open: (id, still) => cloudOpen(id, undefined, still), stay: () => stayAsSeen(), forget: () => undoFromHere(),
   unlink: () => { toast('That bench is no longer in the cloud (it may be in the bin). This copy is kept in this browser.', true); cloudLink(null); },
   ask: (head, words, answers) => cloudConflict(words, answers),
@@ -68,7 +70,6 @@ export function cloudLink(link) {
   saver.relink(link ? saver.linked(link) : null);
   if (link) markSaved();                            // (as it is in the cloud: the first save, a copy, a fork)
 }
-function cloudSay(text) { setStatus(cloud ? text : hereSays(project.name)); }
 /* someone else is editing the bench just opened: look, take over, or work on a copy */
 function lockAsk() {
   const dlg = document.getElementById('cloudLockDialog'), e = lease.editing, link = cloud;
@@ -82,7 +83,7 @@ function lockAsk() {
 }
 /* ---------- saving ---------- */
 export const personalWs = () => account && (account.workspaces.find(w => w.kind === 'personal') || account.workspaces[0]);
-const placeName = w => (w.kind === 'personal' ? 'My benches' : w.name);
+const placeName = w => (w.kind === 'personal' ? 'My files' : w.name);
 /* the workspaces a bench can be saved to: the person's own, and a team they edit in with a plan */
 const newPlaces = () => (account ? account.workspaces : []).filter(w => w.kind === 'personal' || (w.kind !== 'institution' && w.active && ['owner', 'admin', 'editor'].includes(w.role || 'owner')));
 /* Save to cloud: a new cloud bench, or a kept version of the linked one */
@@ -95,7 +96,7 @@ async function cloudSave() {
 /* the bar's Save and Ctrl+S: to the cloud with JEKrayPro, else a file (io/cloud-save.js barSave) */
 export const savesToCloud = () => cloudOn() && !designWhy('save to the cloud');
 export const saveBench = () => barSave({ out: saver.outAtSave, settled: accountsOn() && !accountKnown ? accountLoaded : null, toCloud: savesToCloud, cloud: cloudSave, file: saveFile });
-/* the bench put in the cloud, in My benches or in a team: asked where it goes and its name */
+/* the bench put in the cloud, in My files or in a team: asked where it goes and its name */
 export function newCloudBench(ws) {
   if (!cloudOn()) return;
   const places = newPlaces();
@@ -106,7 +107,7 @@ export function newCloudBench(ws) {
   const where = h('select', { id: 'cloudNewWhere' }, ...places.map(w => h('option', { value: w.id }, placeName(w))));
   where.value = places.some(w => w.id === ws) ? ws : places[0].id;
   const note = h('p', { class: 'rt-subsmall' });
-  const sayWhere = () => { const w = places.find(x => x.id === where.value); note.textContent = (w.kind === 'personal' ? 'Yours alone, in My benches' : 'Shared with everyone in ' + w.name + ', who can open and edit it as their role allows') + '. It then saves there as you work, and JEKray’s My benches lists it too, marked JEKion.'; };
+  const sayWhere = () => { const w = places.find(x => x.id === where.value); note.textContent = (w.kind === 'personal' ? 'Yours alone, in My files' : 'Shared with everyone in ' + w.name + ', who can open and edit it as their role allows') + '. It then saves there as you work, and JEKsuite lists it too, marked JEKion.'; };
   where.addEventListener('change', sayWhere); sayWhere();
   const go = h('button', { class: 'rt-btn primary', type: 'button', id: 'cloudNewMake' }, 'Save');
   dlg = h('dialog', { class: 'rt-dialog', id: 'cloudNewDialog', 'aria-labelledby': 'cloudNewTitle' },
@@ -137,7 +138,7 @@ export function newCloudBench(ws) {
 }
 /* a copy of this bench (io/cloud-copy.js) */
 const copier = cloudCopier({
-  api, saver, link: () => cloud, relink: link => cloudLink(link), places: newPlaces, placeName, toast,
+  keeper: () => keeper, api, saver, link: () => cloud, relink: link => cloudLink(link), places: newPlaces, placeName, toast,
   name: () => project.name, setName: name => { setName(name); scheduleSave(); }, content: () => cloudContent(),
   copied: (link, kind) => { if (kind === 'fork') track('save', 'ion-fork'); cloudThumb(link, true); },
 });
@@ -205,6 +206,7 @@ export async function openCloudBench(id, version) {
   if (!accountsOn()) return;
   // that very one is here, with changes not in the cloud yet: they go up (or the person is asked), and it stays
   if (!version && cloud && cloud.id === id && cloud.dirty) { cloudPush({ checkpoint: true, quiet: true }); return; }
+  if (!version && await saver.openUnsent(id)) return;
   const again = !version && !!cloud && cloud.id === id;
   try { await cloudOpen(id, version); if (again) undoFromHere(); }
   catch (err) { toast(err.status === 401 ? 'Sign in, top right, to open that bench' : err.status === 404 ? 'That bench is not available to you' : err.message, true); }
@@ -222,7 +224,7 @@ function cloudConflict(words, answers) {
   document.getElementById('ccLater').onclick = () => { done(); later(); };
   askOpen(dlg);
 }
-/* ---------- My benches ----------
+/* ---------- My files ----------
    The home of every bench, JEKion's with JEKray's, is JEKsuite (jek/tools/jeksuite.html), the JEK hub: places and
    folders down the side, the benches as cards with their pictures, each one's history and forks, the bin, parts and
    links, the account and teams. It opens in its own tab (each app's and the hub's tab named, so they hand benches to
@@ -235,7 +237,8 @@ export function openCloudList() {
 }
 /* ---------- the gates and the wiring ---------- */
 export function cloudGates() {
-  saveShown(savesToCloud(), { cloud: 'Save the bench to the cloud, and a version in its history', file: 'Save the bench as a .jekion file' });
+  saveShown(savesToCloud(), { cloud: 'Save the bench to the cloud, and a version in its history', file: 'Save the bench as a .jekion file' }, cloudStanding(cloud) === 'out');
+  savedShown();
   const show = accountsOn();
   for (const id of ['btnCloudList', 'btnCloudSave', 'btnCloudFork', 'btnCloudHist']) { const el = document.getElementById(id); if (el) el.hidden = !show; }
   if (!show) return;
@@ -245,6 +248,7 @@ export function cloudGates() {
   document.getElementById('btnCloudHist').disabled = !cloud;
 }
 export function wireCloud() {
+  wireSavedLine({ title: 'JEKion', saver, viewer: viewsOnly, name: () => project && project.name, room: () => keeper.room(), toCloud: savesToCloud });
   appHooks.signedOutOf = () => saver.sayOut();
   appHooks.ionAccountChanged = () => { cloudGates(); saver.leaseStart(); if (cloud && cloud.dirty) cloudPush({ quiet: true }); };
   if (!accountsOn()) { cloudGates(); return; }
@@ -257,5 +261,4 @@ export function wireCloud() {
   document.getElementById('btnCloudHist').addEventListener('click', () => { if (!cloud) return; if (cloud.dirty) cloudPush({ quiet: true }); const w = window.open(SPACE_URL + '#history=' + cloud.id, 'jeksuite'); if (w) w.focus(); });
   saver.wire();                      // (the page hidden or closed, the browser's other tabs: io/cloud-save.js)
   window.addEventListener('online', () => { if (cloud && cloud.dirty) cloudPush({ quiet: true }); });
-  if (cloud) cloudSay(cloud.dirty ? 'Not yet saved to the cloud' : 'Saved to the cloud');
 }

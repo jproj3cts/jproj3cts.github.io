@@ -60,6 +60,13 @@ merge into it or delete it. Next: real users on the same tasks, then perhaps a s
 - A plan for the field's own readouts (US-54, overhaul 3), for the owner to agree before it is built.
 - Left as they are: US-91, 171, 172, 223, 248.
 
+### A tab for each cloud file (owner asked, 26 Dec 2026; not built)
+Done first: each cloud document's unsent changes are kept under its own id. The tabs themselves wait on two things that put work at
+risk or send people to the wrong tab. A page opened for one file starts from the browser's one autosave, which may be a file still open
+and unsaved in another tab, and sends that file's changes as it leaves it. The hand-overs (`#take`, `#place-optic`, `#place-rfd`, `#design`, and a
+coating put on a face) and JEKsuite's Open find an app by its one tab name (`jekray`, `jekfilm`…), so with a name for each file they
+would open a new tab beside the bench they are meant for.
+
 ## Later (agreed as the proper model, not scheduled)
 
 - **Coherent ray sums in Rays.** Rays carry no phase today, so in Rays a detector reached by one laser's light by two

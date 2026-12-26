@@ -102,7 +102,7 @@ export function showChange(from, to, unit) {
     return [a, b].map(s => (typeof from === 'string' ? '“' + cut(s) + '”' : cut(s)));
   }
   const say = v => showValue(v) + (unit && typeof v === 'number' ? (/^[°%×]/.test(unit) ? '' : ' ') + unit : '');
-  return [say(from), say(to)];
+  return [typeof from === 'number' && typeof to === 'number' ? showValue(from) : say(from), say(to)];      // (25.4 to 30 mm)
 }
 /* the settings of two items that differ: [{ key, from, to, label?, unit? }], label the panel's name for it where it is
    known; one holding several (a film's index and thickness) by each of them */

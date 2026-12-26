@@ -413,7 +413,7 @@ async function decided(visit) {
     const picked = await p.evaluate(() => [...document.querySelectorAll('.rt-hev.cmp')].map(x => x.querySelector('.what').textContent).join());
     ok('SU-128: the version picked to compare is marked', /^Version 7 to compare/.test(picked), picked);
     await p.click('text=Compare with v7'); await p.waitForSelector('#diffBody .rt-difflist'); const said = await p.textContent('#diffBody'), rows = await p.evaluate(() => [...document.querySelectorAll('#diffBody .fields')].map(x => x.textContent));
-    ok('SU-13: Compare lists what was changed, by the panel’s names with units, and counts what it lists', /: 2 changes\./.test(said) && rows[0] === 'Width: 25.4 mm to 30 mm' && rows.length === 2, [said, rows]);
+    ok('SU-13: Compare lists what was changed, by the panel’s names with units, and counts what it lists', /: 2 changes\./.test(said) && rows[0] === 'Width: 25.4 to 30 mm' && rows.length === 2, [said, rows]);
     ok('SU-128: a long value is shown from where it differs', /once more/.test(rows[1]) && /twice/.test(rows[1]), rows);
   });
   await visit('Copies', async (p, ok, t, calls) => {
@@ -426,7 +426,7 @@ async function decided(visit) {
     await t.rail('My benches'); await t.rail('Levisense'); const from = await p.textContent('.rt-hcard[data-bench=b3] .rt-hfork'); await t.menu('.rt-hcard[data-bench=b3]', 'Bring its changes into “Spectrophotometer”…');
     await p.waitForSelector('#mergeBody .rt-difflist'); const m = await p.textContent('#mergeBody'), title = await p.textContent('#mergeTitle'), n = await p.textContent('#mergeCount'), listed = await p.locator('#mergeBody .rt-difflist > li').count();
     ok('SU-32: a copy says where it came from, and its menu offers its changes to it', from === 'from “Spectrophotometer”' && title === 'Bring the changes of “Michelson, 1064 nm” into “Spectrophotometer”', [from, title]);
-    ok('SU-13: a merge counts what it lists', n === '2 changes go in' && listed === 2 && /Width: 25.4 mm to 30 mm/.test(m) && /Nothing clashes/.test(m), [n, listed, m]);
+    ok('SU-13: a merge counts what it lists', n === '2 changes go in' && listed === 2 && /Width: 25.4 to 30 mm/.test(m) && /Nothing clashes/.test(m), [n, listed, m]);
   });
   await visit('Downloads', async (p, ok, t) => {
     const got = async go => { const [d] = await Promise.all([p.waitForEvent('download'), go()]); return d.suggestedFilename(); };

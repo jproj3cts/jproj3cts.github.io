@@ -154,7 +154,7 @@ await scene('5 someone else saved', async ({ p, S, head, other, say, edit, save 
   const before = await gains.allTextContents();
   await p.check('#mergeBody input[value=source]');
   const after = await gains.allTextContents();
-  return [before.join() === 'y: 0 to 5' && after.join() === 'x: 120 to 70 · y: 0 to 5' && head() === 3, JSON.stringify({ before, after })];
+  return [before.join() === 'Y: 0 to 5 mm' && after.join() === 'X: 120 to 70 mm · Y: 0 to 5 mm' && head() === 3, JSON.stringify({ before, after })];
 });
 await scene('6 offline edit survives reload, reconnect and reopen', async ({ p, S, head, edit, save, reload, open }) => {
   S.offline = true;
@@ -328,7 +328,7 @@ await scene('17 closed, reloaded, and changed after a pause', async ({ p, S, rel
   await put(63); await p.waitForTimeout(600); const list = await xs();
   // the rows tell one from another: the second it was kept, and what is different in it, never where it was looked at from
   const rows = await p.evaluate(() => { document.getElementById('btnSnaps').click(); const t = [...document.getElementById('snapsList').children].map(r => r.textContent); document.getElementById('snapsDialog').close(); return t; });
-  return [shut.some(s => s.x === 62) && list.some(s => s.x === 62) && rows.length === list.length && rows.every(r => /\d\d:\d\d:\d\d/.test(r) && !/view \{/.test(r)) && rows.some(r => /x 62 \(now 63\)/.test(r)), JSON.stringify({ shut, list, rows })];
+  return [shut.some(s => s.x === 62) && list.some(s => s.x === 62) && rows.length === list.length && rows.every(r => /\d\d:\d\d:\d\d/.test(r) && !/view \{/.test(r)) && rows.some(r => /X 62 \(now 63\)/.test(r)), JSON.stringify({ shut, list, rows })];
 });
 await scene('18 someone else holds the lease', async ({ p, S, head, other, say, save }) => {
   S.lease = SAM; S.versions.push(await other(o => { o.elements[1].x = 120; })); S.by = SAM;

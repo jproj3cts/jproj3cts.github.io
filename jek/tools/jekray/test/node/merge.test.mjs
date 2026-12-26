@@ -54,7 +54,7 @@ test('two long values are shown from where they differ, and a number with its un
   const long = 'A note on the bench that runs on for a while before it says ';
   const [x, y] = showChange(long + 'one', long + 'two');
   assert.notEqual(x, y); assert.match(x, /^“….*one”$/); assert.match(y, /^“….*two”$/);
-  assert.deepEqual(showChange(25.4, 30, 'mm'), ['25.4 mm', '30 mm']); assert.deepEqual(showChange(0, 45, '°'), ['0°', '45°']); assert.deepEqual(showChange(null, true), ['none', 'on']);
+  assert.deepEqual(showChange(25.4, 30, 'mm'), ['25.4', '30 mm']); assert.deepEqual(showChange(0, 45, '°'), ['0', '45°']); assert.deepEqual(showChange(null, 45, '°'), ['none', '45°']); assert.deepEqual(showChange(null, true), ['none', 'on']);
 });
 
 test('merge: each side’s own changes go in, the same change once, and target’s order is kept', () => {

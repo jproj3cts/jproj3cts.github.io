@@ -7,8 +7,8 @@ import { METAL_NAMES, metalCovers, metalNK } from '../../../shared/core/metals.j
 import { coatNs, stackR } from '../../../shared/core/coatdesign.js';
 import { bandMean, bandOf, bandWorst, coatPoints, filmMerit, judgedWorst, reflectAt } from '../../../shared/core/film-band.js';
 import {
-  dsFix, FILM_GLASSES, FILM_PRESETS, FILM_TARGETS, filmCurves, filmPreset, filmSpec, newFilm, noFigures, normFilm, specKnown, subAbsorbed,
-  subClear, subIndex, subNoIndex, subOutOfRange, subTransRange, thickFringes
+  dsFix, FILM_GLASSES, FILM_PRESETS, FILM_TARGETS, filmCurves, filmPreset, filmSpec, newFilm, noFigures, normFilm, PRESET_TARGET, specKnown, subAbsorbed,
+  subClear, subIndex, subNoIndex, subOutOfRange, subTransRange, thickFringes, V_ZERO, vCoatFor
 } from '../../../shared/core/film.js';
 import { CATALOG } from '../../../shared/core/glass-catalog.js';
 import { catalogFind, catalogKey, catalogRange, rangeWords } from '../../../shared/core/glass-cat.js';
@@ -53,7 +53,7 @@ export function setFilm(f, fresh) {
   enterTyped();
   if (fresh) { filmPast.length = 0; filmFuture.length = 0; }
   else recordFilmStep(stepNow());
-  limitsFor = {}; picked = null; madeFor = null;
+  limitsFor = {}; picked = null; madeFor = null; presetNote = '';
   film = normFilm(f);
   workStale(true);
   render();
@@ -69,6 +69,7 @@ export function edit(fn, quiet) {
   if (film.spec.design !== at) { madeFor = film.layers.some(L => !L.metal) ? madeFor || at : null; if (madeFor === film.spec.design) madeFor = null; }
   else if (JSON.stringify(film.layers) !== stood) madeFor = null;
   if (snap() === before) { render(); return; }
+  presetNote = '';
   recordFilmStep(step);
   workStale();
   render();
@@ -80,7 +81,7 @@ function filmStep(from, onto) {
   if (!from.length) return;
   const text = snap(), name = film.name, s = placeSplit(from.pop());
   onto.push(stepNow());
-  const d = JSON.parse(s.json); limitsFor = d.limitsFor || {}; madeFor = d.madeFor || null; picked = null;
+  const d = JSON.parse(s.json); limitsFor = d.limitsFor || {}; madeFor = d.madeFor || null; picked = null; presetNote = '';
   film = normFilm(d); workStale(s.at !== placeNow()); render();
   appHooks.filmBack(s.at, text, name); appHooks.filmChanged();
 }
@@ -94,6 +95,7 @@ export const canUndo = () => filmPast.length > 0, canRedo = () => filmFuture.len
 const dsFmt = (v, p) => (isFinite(v) ? String(+(+v).toPrecision(p || 5)) : '—');
 /* an angle as it was given (56.602°, not 56.6°), so two that differ are told apart */
 const degText = v => dsFmt(v, 9) + '°';
+const POL_WORDS = { avg: 'mean of s and p', s: 's', p: 'p' };
 /* a number of the coating's: get() reads it, set(v) puts it in; o: unit, name (as it is said, the label's unless given),
    p (figures shown) or dp (decimals), also (what may move with it: ui/num-box.js) */
 function dsNum(get, set, label, o = {}) {
@@ -366,7 +368,7 @@ function plotsCard() {
   // the furthest from the target over the band and every angle judged, as Make it has it, and where
   const w = known && q === 'R' ? judgedWorst(film.layers, spec) : null, worst = w ? ' · ' + w.what + ': ' + dsLim(100 * w.v, w.op) + '%, at ' + specNum(+w.nm.toFixed(1)) + ' nm' + (spec.theta > a0 ? ' and ' + deg(w.deg) : '') : '';
   a.append(miniTable('filmFigures', Q + ' over the band', ['Angle', q + ' mean (%)', q + ' max (%)', q + ' min (%)'], bandRows,
-    'Merit ' + dsFix(known ? filmMerit(film.layers, spec) : NaN, 3) + (known ? ' (lower is better)' : '') + (q === 'R' ? worst : q === 'T' ? ' · T is through this one face, into the substrate' : '') + (q === 'A' ? '' : ' · bare substrate at λ₀, ' + ({ avg: 'mean of s and p', s: 's', p: 'p' }[spec.pol]) + ': ' + bare)));
+    'Merit ' + dsFix(known ? filmMerit(film.layers, spec) : NaN, 3) + (known ? ' (lower is better)' : '') + (q === 'R' ? worst : q === 'T' ? ' · T is through this one face, into the substrate' : '') + (q === 'A' ? '' : ' · bare substrate at λ₀, ' + POL_WORDS[spec.pol] + ': ' + bare)));
   // under the angle plot: s, p and their mean at λ₀, square on and at the angles judged
   const angs = [...new Set([0, a0, spec.theta])], ci = d => Math.cos(d * Math.PI / 180);
   const at = (d, pol) => {
@@ -453,6 +455,20 @@ function dragLayers(tb) {
   tb.addEventListener('drop', e => { if (!on || !picked) return; e.preventDefault(); e.stopPropagation(); mark(null); if (to < picked.a || to > picked.b + 1) layersMove(to); else render(); });
   tb.addEventListener('dragend', () => { mark(null); render(); });
 }
+/* a preset put in: its layers, and the target it is for. A V-coat that cannot reach nothing says so, until the next change */
+let presetNote = '';
+function putPreset(kind) {
+  edit(f => {
+    if (PRESET_TARGET[kind] !== f.spec.target) setTarget(f, PRESET_TARGET[kind]);
+    if (kind === 'bs5050') f.spec.R = 50;
+    f.layers = filmPreset(kind, f.spec.design, filmSpec(f));
+  });
+  if (kind !== 'vcoat') return;
+  const s = filmSpec(film), V = vCoatFor(s);
+  if (!(V.R > V_ZERO)) return;
+  presetNote = 'No two layers of SiO2 and Ta2O5 bring R to nothing here: at ' + specNum(s.design) + ' nm and ' + degText(V.deg) + (V.deg ? ', ' + POL_WORDS[s.pol] : '') + ', the least they reach is ' + dsFix(100 * V.R, 3) + '%.';
+  render();
+}
 function layersCard(spec) {
   const layers = film.layers, S = film.spec;
   const tbl = h('table', { class: 'film-layers', id: 'filmLayers' }), tb = h('tbody', { onkeydown: pickKeys });
@@ -492,7 +508,7 @@ function layersCard(spec) {
   tbl.append(tb, h('tfoot', null,
     h('tr', { class: 'film-medium' }, h('td', { class: 'n' }, '—'), h('td', null, 'Substrate: ' + (S.sub.glass || 'index of my own')), h('td', { class: 'n mono' }, subClear(S.sub, S.design) ? spec.ns.toFixed(3) : '—'), h('td', { class: 'n' }, '∞'), h('td'), h('td')),
     h('tr', { class: 'film-total' }, h('td'), h('th', { scope: 'row' }, layers.length + (layers.length === 1 ? ' layer' : ' layers')), h('td'), h('td', { class: 'n mono' }, total.toFixed(2)), h('td'), h('td'))));
-  const pre = dsSelect([['', 'Preset…'], ...FILM_PRESETS], '', v => { if (v) edit(f => { f.layers = filmPreset(v, f.spec.design); }); }, 'A preset stack');
+  const pre = dsSelect([['', 'Preset…'], ...FILM_PRESETS], '', v => { if (v) putPreset(v); }, 'A preset stack');
   const opt = proMark(h('button', { class: 'rt-btn primary', type: 'button', id: 'filmOptimise', title: 'Nelder–Mead on the thicknesses, from where they stand, against the target over the band and the angles' }, 'Optimise thicknesses'), 'optimise a coating');
   opt.addEventListener('click', () => pressWork(opt, 'optimise', optimiseNow));
   const needle = proMark(h('button', { class: 'rt-btn', type: 'button', id: 'filmNeedle', title: 'Needle optimisation: thin layers tried at every place in the stack, the best put in and the thicknesses settled, round by round' }, 'Add layers (needle)'), 'optimise a coating');
@@ -505,6 +521,7 @@ function layersCard(spec) {
     h('div', { class: 'film-tools' },
       h('button', { class: 'rt-btn', type: 'button', id: 'filmAddLayer', onclick: () => edit(f => { f.layers.push({ n: 1.38, d: qwot(1.38, f.spec.design) }); }) }, 'Add layer'),
       h('button', { class: 'rt-btn', type: 'button', onclick: () => edit(f => { for (const L of f.layers) if (!L.metal) L.d = quarterOf(L, f.spec.design); }) }, 'All quarter waves'), pre),
+    presetNote ? h('p', { class: 'film-warn', id: 'filmPresetNote' }, presetNote) : null,
     h('div', { class: 'film-tools' }, opt, needle, mats, workLine())));
 }
 /* ---------- the field in the stack: an optional view, shut until asked for; how it is looked at is this browser's, not

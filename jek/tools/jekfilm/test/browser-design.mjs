@@ -62,6 +62,17 @@ export async function checkDesign(pw, base, shots) {
       await load(p, { spec: { design: 550 }, layers: [{ n: 2.1, d: 65.476 }] }); await to('1064'); await shot(p, 'made-for');
       await done('λ₀ moved');
     }
+    // ---------- presets: each sets what it is for; the V-coat is nothing at λ₀ on this glass, or says that it cannot be
+    {
+      const { p, done } = await page(), got = [], pick = v => p.selectOption('select[aria-label="A preset stack"]', v), st = () => p.evaluate(() => ({ t: window.JEKfilm.film().spec.target, note: (document.getElementById('filmPresetNote') || {}).textContent, R: document.querySelector('#filmAngleFigures tbody tr:last-child td:last-child').textContent, d: window.JEKfilm.film().layers.map(L => L.metal || L.n).join() }));
+      await load(p, { spec: { target: 'ar', lo: 1000, hi: 1100, design: 1064, sub: { glass: 'Fused silica' } }, make: { limits: { max: 0.4 } }, layers: [{ n: 1.38, d: 100 }] });
+      await pick('hr'); let s = await st(); if (s.t !== 'hr') got.push(['hr', s]); await p.click('#btnUndo'); s = await st(); if (s.t !== 'ar' || s.d !== '1.38' || await p.evaluate(() => window.JEKfilm.film().make.limits.max) !== 0.4) got.push(['undone in one step, its limits back', s]);
+      await pick('agp'); s = await st(); if (s.t !== 'hr') got.push(['silver', s]);
+      await pick('vcoat'); s = await st(); if (s.t !== 'ar' || !/^0\.000$|10⁻/.test(s.R) || s.note || s.d !== '1.46,2.1') got.push(['V-coat', s]);
+      await p.evaluate(() => { const f = window.JEKfilm.film(); window.JEKfilm.load({ ...f, spec: { ...f.spec, angles: 'band', theta0: 45, theta: 45 } }); }); await pick('vcoat'); s = await st(); const least = /at 1064 nm and 45°, mean of s and p, the least they reach is ([\d.]+)%\.$/.exec(s.note || '');
+      if (!least || Math.abs(+least[1] - +s.R) > 0.0011) got.push(['cannot be', s]); await shot(p, 'vcoat-cannot'); await p.click('#filmAddLayer'); s = await st(); if (s.note) got.push(['its note stayed', s]);
+      ok('A preset sets its target, in one step of Undo; the V-coat is nothing at λ₀, or says the least that two layers reach', !got.length, got); await done('Presets');
+    }
   } catch (err) { ok('the design checks run to the end', false, err.stack); }
   await b.close();
   return out;

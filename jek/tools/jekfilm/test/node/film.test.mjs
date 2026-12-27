@@ -6,12 +6,12 @@ import assert from 'node:assert/strict';
 import * as F from '../../../shared/core/film.js';
 import * as CD from '../../../shared/core/coatdesign.js';
 import { evenMean, filmMerit } from '../../../shared/core/film-band.js';
-import { qwot, stackAmp } from '../../../shared/core/coatings.js';
+import { coatPreset, qwot, stackAmp } from '../../../shared/core/coatings.js';
 const { stackR } = CD;
 
 test('needle optimisation adds layers where they help, and material choice finds better materials', async () => {
   const O = await import('../../src/core/film-opt.js');
-  const f = F.normFilm({ spec: { target: 'ar', lo: 400, hi: 800, design: 550 }, layers: F.filmPreset('vcoat', 550) });
+  const f = F.normFilm({ spec: { target: 'ar', lo: 400, hi: 800, design: 550 }, layers: coatPreset('vcoat', 550) });
   const a = await O.filmNeedle(f.layers, F.filmSpec(f));
   assert.ok(a.after < a.before / 3 && a.layers.length > 2, 'a V-coat over 400–800 nm: ' + a.before + ' to ' + a.after + ', ' + a.layers.length + ' layers');
   assert.ok(a.layers.every(L => L.d >= 1), 'no layer thinner than 1 nm');

@@ -17,7 +17,7 @@ import {
 } from './trace.js';
 import { QPD_CH, detectorReading, notRead, qpdOut, rfCoupling, scatOnDet } from './fibre-face.js';
 import { FC_H, FC_W, fcDepth, fcFit, netPower, pkey, portName, portsOf } from './fibre.js';
-import { NET_SIZE, netFit, netPlace } from '../core/net-size.js';
+import { netFit, netPlace, netSwitched } from '../core/net-size.js';
 import { detHoused, detJacks } from '../core/det-housing.js';
 import { laserHoused, laserJacks } from '../core/laser-housing.js';
 import { modBlockH, modHAt, modNAt, modStatus } from './mods.js';
@@ -212,7 +212,8 @@ function elecNorm(e, base) {
   }
   return base;
 }
-const elecMake = (kind, x, y) => makeOptic(kind, x, y) || normElement(Object.assign({ type: 'elec', kind, name: nextName(ELEC_KINDS[kind].label), x, y, angle: 0 }, kind === 'thru' ? { pair: nextPair() } : {}));
+// (a new instrument is compact, core/net-size.js: kept only by the kinds with that size)
+const elecMake = (kind, x, y) => makeOptic(kind, x, y) || normElement(Object.assign({ type: 'elec', kind, name: nextName(ELEC_KINDS[kind].label), x, y, angle: 0, compact: true }, kind === 'thru' ? { pair: nextPair() } : {}));
 // feedthroughs pair by name, as the fibre ones and link planes do: a new one takes the first name not in use
 const thrus = () => project.elements.filter(e => e.type === 'elec' && e.kind === 'thru');
 const nextPair = () => { const used = new Set(thrus().map(e => e.pair)); let n = 1; while (used.has('Feedthrough ' + n)) n++; return 'Feedthrough ' + n; };
@@ -1070,7 +1071,7 @@ export function solve(lite) {
       optState = 2;
     }
   };
-  const isOff = el => !!(el.off && NET_SIZE.elec[el.kind] && NET_SIZE.elec[el.kind].style === 'case');
+  const isOff = el => !!(el.off && netSwitched(el));
   const visit = el => {
     const st = state.get(el.id);
     if (st === 2) return;
@@ -2519,7 +2520,7 @@ function servoRows(el) {
 
 /* what the loop's solve (engines/loop.js) works with: the blocks' own signal arithmetic, and the light's */
 export const ELEC_IN = { zero, through, mixer, sum, pole, ELEC_FILTER, addTone, tidy, sideTone, FG, NF, KT, lockin, lockinSine, biasTee, comparator,
-  customDcSignal, customDcValue, daq, applyDrive, withOptics, readDet, levelCavs, detOutput, detKey, lateIx, isOff: el => !!(el.off && NET_SIZE.elec[el.kind] && NET_SIZE.elec[el.kind].style === 'case'),
+  customDcSignal, customDcValue, daq, applyDrive, withOptics, readDet, levelCavs, detOutput, detKey, lateIx, isOff: el => !!(el.off && netSwitched(el)),
   servoH, clipSig, refusedSig, drv, restKey, exactTones, fmk, piezoK: el => num(el.piezoK, 20), modk, LOCKIN_I, LOCKIN_AC_FC, LOCKIN_OUT_FS, partner };
 export const ELEC = {
   KINDS: ELEC_KINDS,

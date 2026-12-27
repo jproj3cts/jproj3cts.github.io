@@ -91,7 +91,20 @@ A lock-in locks to its reference's fundamental, times the harmonic asked for. Ze
 - **The oscilloscope** rebuilds each channel's waveform from its tones over its time span, with a band of ±1σ for the noise up to its 100 MHz bandwidth.
 - **The spectrum analyser** shows each tone as a peak at its rms level in dBV, over the noise in its resolution bandwidth.
 
-In 3D each instrument's screen shows the same, live, while its POWER switch is on, and its keys and knobs change its settings when clicked ([sizes and fronts](/jek/docs/jekray/fibre/#components)). A generator, supply or noise source switched off puts out nothing.
+**Size.** The oscilloscope, spectrum analyser, lock-in, signal generator, DC supply, noise source, servo and DAQ are each drawn at one of two sizes, chosen under **Case** in the panel. **Compact** is a small module with its inputs on one end and its outputs on the other, for a bench that a full case would crowd; it has no front panel in 3D, so its settings are changed in its panel. **Full size** is as it stands on a real bench. A new one starts compact, and a bench or file that does not say (`"compact": true`) has it full size. The settings, readings and wires are the same in both.
+
+| Instrument | Full size (mm) | Compact (mm) |
+|---|---|---|
+| Oscilloscope | 320 × 300 × 160 | 70 × 50 × 25 |
+| Spectrum analyser | 400 × 300 × 180 | 60 × 40 × 25 |
+| Lock-in amplifier | 430 × 300 × 130 | 80 × 60 × 25 |
+| Signal generator | 260 × 300 × 105 | 60 × 40 × 20 |
+| DC supply | 210 × 300 × 100 | 50 × 30 × 20 |
+| Noise source | 210 × 300 × 90 | 50 × 30 × 20 |
+| Servo | 160 × 120 × 45 | 70 × 50 × 25 |
+| DAQ | 140 × 90 × 25 | 60 × 40 × 20 |
+
+In 3D a full-size instrument's screen shows the same, live, while its POWER switch is on, and its keys and knobs change its settings when clicked ([sizes and fronts](/jek/docs/jekray/fibre/#components)). A generator, supply or noise source switched off puts out nothing.
 
 ## Solving the network
 

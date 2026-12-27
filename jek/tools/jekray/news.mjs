@@ -7,6 +7,7 @@
 export const NEWS_RECENT = 20;
 export const NEWS_ALL = [
   ['1.1', '12 October 2026', [
+    '<b>Compact instruments</b>: the oscilloscope, spectrum analyser, lock-in, signal generator, DC supply, noise source, servo and DAQ each have a <b>Size</b> in their panel. Compact draws one as a small module, a lock-in 80 × 60 mm where its case is 430 × 300, with the same settings, readings and wires. New ones start compact; the ones on your benches stay full size until you change them.',
     '<b>Large benches</b> trace several times faster: a bench of 24 lasers, each with its modulator and photodiode, takes 0.05 s where it took 0.4 s, and what its photodiodes read with every modulator driven takes about 3 s where it took 3 minutes. No reading changes.',
     '<b>Several drives at once</b>: a photodiode now follows modulators that change each other’s light together, such as one in each arm of an interferometer. One generator on both arms moves nothing, and two generators give their sums and differences. Before, their effects were always multiplied, two lasers modulated onto one photodiode included. A drive carrying two unrelated frequencies is followed too.',
     '<b>Driven parts</b> stand on the bench where their signal puts them: lasers, AOMs, EOMs, fibre stretchers, chip phase shifters and mirrors on a piezo, as steering mirrors did. A drive of 5 Hz or slower, a chopper’s too, moves its part once you press <b>Play</b> in its panel or on the Sweeps dock, on the same clock as the sweeps. An AOM with 0 V on its RF input now sends nothing into its order.',

@@ -2281,6 +2281,11 @@
      "k": "out",
      "def": "\"on\"",
      "meaning": "Output: \"on\" (On), \"off\" (Off)"
+    },
+    {
+     "k": "compact",
+     "def": "false",
+     "meaning": "Its size on the bench: true (compact, a small module) or false (full size, which is also what leaving it out gives). An instrument added from the palette starts compact, with this true. No reading depends on it"
     }
    ]
   },
@@ -2356,6 +2361,11 @@
      "k": "outsync",
      "def": "\"on\"",
      "meaning": "Sync output: \"on\" (On), \"off\" (Off)"
+    },
+    {
+     "k": "compact",
+     "def": "false",
+     "meaning": "Its size on the bench: true (compact, a small module) or false (full size, which is also what leaving it out gives). An instrument added from the palette starts compact, with this true. No reading depends on it"
     }
    ]
   },
@@ -2380,6 +2390,11 @@
      "k": "out",
      "def": "\"on\"",
      "meaning": "Output: \"on\" (On), \"off\" (Off)"
+    },
+    {
+     "k": "compact",
+     "def": "false",
+     "meaning": "Its size on the bench: true (compact, a small module) or false (full size, which is also what leaving it out gives). An instrument added from the palette starts compact, with this true. No reading depends on it"
     }
    ]
   },
@@ -2793,6 +2808,11 @@
      "k": "math",
      "def": "\"off\"",
      "meaning": "Math trace: \"off\" (Off), \"add\" (Ch1 + Ch2), \"sub\" (Ch1 − Ch2), \"mul\" (Ch1 × Ch2), \"fft\" (FFT)"
+    },
+    {
+     "k": "compact",
+     "def": "false",
+     "meaning": "Its size on the bench: true (compact, a small module) or false (full size, which is also what leaving it out gives). An instrument added from the palette starts compact, with this true. No reading depends on it"
     }
    ]
   },
@@ -2842,6 +2862,11 @@
      "k": "atten",
      "def": "\"auto\"",
      "meaning": "Input attenuator: \"auto\" (Auto), 0 (0 dB), 10 (10 dB), 20 (20 dB), 30 (30 dB), 40 (40 dB), 50 (50 dB), 60 (60 dB), 70 (70 dB)"
+    },
+    {
+     "k": "compact",
+     "def": "false",
+     "meaning": "Its size on the bench: true (compact, a small module) or false (full size, which is also what leaving it out gives). An instrument added from the palette starts compact, with this true. No reading depends on it"
     }
    ]
   },
@@ -2905,6 +2930,11 @@
      "k": "samp",
      "def": "1",
      "meaning": "Sine out (V rms)"
+    },
+    {
+     "k": "compact",
+     "def": "false",
+     "meaning": "Its size on the bench: true (compact, a small module) or false (full size, which is also what leaving it out gives). An instrument added from the palette starts compact, with this true. No reading depends on it"
     }
    ]
   },
@@ -2941,6 +2971,11 @@
      "k": "range",
      "def": "10",
      "meaning": "Range, ± (V)"
+    },
+    {
+     "k": "compact",
+     "def": "false",
+     "meaning": "Its size on the bench: true (compact, a small module) or false (full size, which is also what leaving it out gives). An instrument added from the palette starts compact, with this true. No reading depends on it"
     }
    ]
   },
@@ -3028,6 +3063,11 @@
      "k": "dt",
      "def": "0",
      "meaning": "Time step (s; 0: auto)"
+    },
+    {
+     "k": "compact",
+     "def": "false",
+     "meaning": "Its size on the bench: true (compact, a small module) or false (full size, which is also what leaving it out gives). An instrument added from the palette starts compact, with this true. No reading depends on it"
     }
    ]
   }

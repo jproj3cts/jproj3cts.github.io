@@ -227,3 +227,20 @@ The same, its controls, saving and PDFs, checked by another agent (mouse and key
 Sixth round, merged: FB-108 420060c2 (0 unwarned misses in 8,783 limits on 3,400 fresh stacks; 17 before) · FB-109 b6faa49c.
 Seventh round, merged (2a4cff39): FB-110 to FB-121. Left: the PDF can ask for T to be measured but draws only R; a splitter's limits given in Make it get no verdict on Design; a `#cloud=` link opened while the
 service is down has to be opened again.
+
+## The ten repeat visits, 27 Dec 2026, on 89e171f2's page
+
+B9D, B11P, C2E, D1P, D4P, E3E, F6D, H1P, H3S, H4D, the same people and tasks as at first: nine did the job whole, one in part (no actions left). Nothing lost; the figures checked in six of them agree with
+`judge.py`. Marks, first visit and now: start 6.0, 6.1; find 4.6, 5.4; clear 4.1, 5.2; trust 4.4, 5.6; again 4.9, 5.9. What they still met (from the visits; not yet reproduced):
+- **FB-122** number. R mean and T mean in a limit are averaged over the angles too, unsaid: 0.109% at 0-30 degrees with an automatic limit of 0.17, where the design is 0.177 at 30: a perfect part measured at 30 degrees
+  fails. (C2E)
+- **FB-123** use. Automatic limits count in the headline yield (78.0% with them, 87.0% for the one limit given) and go into the order as conditions. (H1P, H4D, C2E)
+- **FB-124** use. The searches do not aim at the limits given (their wavelengths, T min), nor say so. (E3E)
+- **FB-125** use. T limits: no verdict on Design, no T curve in the PDF; a splitter's limits given in Make it have no verdict on Design. (E3E)
+- **FB-126** use. An impossible number is replaced by the nearest possible one, said for 5 s: -99 nm becomes 0.01 nm, R max 500 becomes 100 and goes to the maker, σ -2 becomes 0. A band can come to no width. (H3S)
+- **FB-127** use. A preset that changes the target does not say so when no limit is touched; the wording of a layer too thin to make fades in 3 s; the yield does not say when the design itself misses, and advises more
+  runs at the most there can be. (H4D, D1P)
+- **FB-128** use. No choice of one angle; "Largest R" does not say it looked at every angle; wavelengths in Make it look like plain text; Undo on another tab shows nothing; boxes move when the λ₀ line comes. (H1P, B11P,
+  E3E, H3S)
+- **FB-129** small. The field's plot: last tick 395.955 on top of 300, no materials or substrate marked; "Untitled coating coating specification.pdf"; R mean 99.820 or 99.821 for one thing; "d" for a thickness in
+  JEKsuite's Compare. (H4D, D4P, H1P, F6D)

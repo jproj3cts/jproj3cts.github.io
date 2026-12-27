@@ -77,3 +77,20 @@ test('a page that draws under 22 frames a second is asked for fewer steps, never
   assert.equal(run(0.5, 200), 24);
   assert.equal(SW.playStepsOf(bench({ envelope: true }, {})), 60, 'another bench begins afresh');
 });
+test('in Slow motion a sweep goes by the bench’s one clock, slowed as its drives are (TB-26)', () => {
+  // 0.3 Hz, a mirror's drive of 1 Hz slowed to a cycle in 4 s: "1 s = 250 ms". In 3.333 s the sweep is a quarter of its way round
+  const at = rate => {
+    loadProject({ format: 'jekray', version: 1, elements: [{ type: 'source', id: 'S', name: 'S', x: -50, y: 0 },
+      { type: 'lens', id: 'L', name: 'L', x: 0, y: 0, surfaces: [{ R: 50 }, { R: -50 }], gaps: [5], materials: [{ glass: 'N-BK7' }], sweeps: { x: { min: -10, max: 10, freq: 0.3, phase: 0, wave: 'sine', steps: 240 } } }] });
+    const el = ST.project.elements[1];
+    CK.setClockT(0); CK.CLOCK.rate = rate; SW.playing.clear(); SW.playing.set(SW.sweepKey(el, 'x'), { id: 'L', path: 'x' }); SW.setAnimLast(null);
+    try { for (let t = 1000; t <= 1000 + 1000 / 0.3; t += 1000 / 60) OP.tick(t); return [el.x, CK.driveTime('')]; } finally { CK.CLOCK.rate = 1; CK.CLOCK.live = false; SW.playing.clear(); CK.setClockT(0); }
+  };
+  CK.CLOCK.live = true;
+  const [fast, t1] = at(1); CK.CLOCK.live = true; const [slow, t2] = at(0.25);
+  // (a sweep's sine starts from its least)
+  const where = t => -10 * Math.cos(2 * Math.PI * 0.3 * t);
+  assert.ok(Math.abs(fast - where(t1)) < 0.4 && t1 > 3.2, 'Live: ' + fast + ' at ' + t1);
+  assert.ok(Math.abs(slow - where(t2)) < 0.4 && Math.abs(t2 - t1 / 4) < 0.01, 'Slow motion: ' + slow + ' at ' + t2 + ' s of the bench’s time');
+  assert.ok(Math.abs(slow) < 0.5 && fast < -9, 'a quarter of the way round, and all of it: ' + slow + ', ' + fast);
+});

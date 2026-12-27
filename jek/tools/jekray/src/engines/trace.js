@@ -1794,7 +1794,13 @@ function traceSceneAsPosed() {
   // It is a share of the light's own launch: an unpolarised source's two are half its power each, a lamp's rays share out
   // what its housing lets by (floorBy, set as each source is launched).
   let floorBy = 1;
-  const floorOf = f => (f ? minW * minW : minW) * floorBy;
+  // The sidebands a quick drive writes are one light with what they were written on: its fourth harmonic is a sideband of a
+  // ten-millionth of the power beating with all the rest. So each goes as far as that light goes (wroteAt: offset -> its share
+  // of it, the least of any written there), and one is let go as it is written only where its beat is nothing.
+  const wroteAt = new Map(), WROTE_LEAST = 1e-12;
+  const shareOf = f => (f && wroteAt.size && wroteAt.get(f)) || 1;
+  const wroteAs = (f, share) => { if (f && share >= WROTE_LEAST) wroteAt.set(f, Math.min(share, wroteAt.has(f) ? wroteAt.get(f) : 1)); };
+  const floorOf = f => (f ? Math.min(minW * minW, minW * shareOf(f)) : minW) * floorBy;
   const ghosts = project.ghosts;
   const anyZ = anyHeights();
   unsplit = 0;
@@ -1978,6 +1984,7 @@ function traceSceneAsPosed() {
     // a quick drive on the laser's power or frequency: its sidebands leave with it, each light at its own offset
     // (conjugated: the tracer's amplitudes go as e^{-i w t}, their phase growing with the way)
     const wrote = src.virtual ? null : laserComb(root);
+    if (wrote) for (const [f, c] of wrote) wroteAs(f, c[0] * c[0] + c[1] * c[1]);
     if (wrote) for (const L of stack.splice(0)) {
       if (L.probe || L.fam === 'pulse') { stack.push(L); continue; }
       wrote.forEach(([f, c], i) => stack.push(Object.assign({}, L, { sr: L.sr * c[0] + L.si * c[1], si: L.si * c[0] - L.sr * c[1], pr: L.pr * c[0] + L.pi * c[1], pi: L.pi * c[0] - L.pr * c[1], fo: f, fam: famAt(L.fam, f), path: 'm' + i + '.' })));
@@ -2526,6 +2533,7 @@ function traceSceneAsPosed() {
           for (const [i, [n, c, df]] of sb.entries()) {
             const nsr = sr * c[0] - si * c[1], nsi = sr * c[1] + si * c[0], npr = pr * c[0] - pi * c[1], npi = pr * c[1] + pi * c[0];
             const f2 = s.el._Fmod ? mHz(fo + df) : fo + df;
+            if (s.el._Fmod || shareOf(fo) < 1) wroteAs(f2, shareOf(fo) * (c[0] * c[0] + c[1] * c[1]));
             if (!probe && nsr * nsr + nsi * nsi + npr * npr + npi * npi < floorOf(f2)) { countDrop(bn, chief, pls || fan); continue; }
             push({ qShare, cutQ, shade, px, py, dx, dy, sr: nsr, si: nsi, pr: npr, pi: npi, bn, fo: f2, bounce: bounce + 1, last: s, opl, nCur, aCur, gpl, gCur, id, chief, fan, pol, par,
               qr, qi, bid, evt: isQ ? passEv() : null, fam: famAt(fam, f2), k, path: path + whole + 'e' + (s.el._Fmod ? i : n) + '.' + bounce, probe, probeH, tag, wk: 0 });
@@ -2878,7 +2886,8 @@ function traceSceneAsPosed() {
           for (const [i, o] of use.entries()) {
             // an order too weak to matter is dropped, the beam's reference ray included, as a
             // weak reflection is: orders bouncing between a grating and a mirror multiply fast
-            if (!probe && w * o.eff < floorOf(fo + (o.df || 0))) { countDrop(bn, chief, pls || fan); continue; }
+            if (o.c || shareOf(fo) < 1) wroteAs(o.c ? mHz(fo + o.df) : fo + (o.df || 0), shareOf(fo) * o.eff);
+            if (!probe && w * o.eff < floorOf(o.c ? mHz(fo + o.df) : fo + (o.df || 0))) { countDrop(bn, chief, pls || fan); continue; }
             // each order leaves along the grating equation, n sin(out) = n sin(in) + m lambda G,
             // reflected back across the normal or carried on through it
             // off the plane the light keeps its rise across the grooves (conical diffraction)

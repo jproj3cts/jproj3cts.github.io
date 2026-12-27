@@ -1276,10 +1276,10 @@ export const V3D = (() => {
     const set = i < 2 ? el['v' + (i + 1) + 'div'] : 0;
     if (set > 0) return set;
     const off = i < 2 ? el['v' + (i + 1) + 'off'] || 0 : 0; let m = 0;
-    if (T) for (const x of T.v) m = Math.max(m, Math.abs(x - off) + T.band + T.sd);
+    if (T) T.v.forEach((x, k) => { m = Math.max(m, Math.abs((T.lo ? T.lo[k] : x) - off) + T.sd, Math.abs((T.hi ? T.hi[k] : x) - off) + T.sd); });
     return ceil125(Math.max(m / 3.5, 1e-6));
   }
-  const scopeNow = (el, ch) => INST.viewOf(el.mode, ch.slice(0, 2).find(Boolean), +el.span || 0);
+  const scopeNow = (el, ch) => INST.viewOf(el.mode, ch.slice(0, 2), +el.span || 0);
   const scopeSpan = (el, ch) => el.span > 0 ? el.span : INST.autoSpan(ch.slice(0, 2).find(Boolean));
   // (what its channels show, as its front sets them: coupling, bandwidth limit, averaging; and its math trace)
   const scopeCh = el => scopeSignals(el);
@@ -1323,7 +1323,8 @@ export const V3D = (() => {
       if (!S || !shown) { traces.push(null); bands.push(0); dvs.push(0); if (i < 2 && shown) top.push(nm + ' —'); return; }
       const RC = RN && RN.ch[i], T = RC ? { v: Float64Array.from({ length: 240 }, (_, k) => RC.v[Math.round(k / 239 * (RC.v.length - 1))]), band: 0, sd: 0, unit: RC.unit } : INST.trace(S, span, 240, RN ? 0 : t0), dv = scopeScale(el, i, T), off = i < 2 ? el['v' + (i + 1) + 'off'] || 0 : 0;
       dvs.push(dv);
-      traces.push(wait ? null : Array.from(T.v, x => r3(Math.max(0, Math.min(1, 0.5 + (x - off) / (8 * dv))))));
+      // (a band is drawn either side of its middle)
+      traces.push(wait ? null : Array.from(T.lo ? T.v.map((x, k) => (T.lo[k] + T.hi[k]) / 2) : T.v, x => r3(Math.max(0, Math.min(1, 0.5 + (x - off) / (8 * dv))))));
       // (tones too fast to draw at its time span, and its noise: a band either side of the trace, as on the panel's)
       bands.push(r3((T.band + T.sd) / (8 * dv)));
       const cp = i < 2 && el['c' + (i + 1)] && el['c' + (i + 1)] !== 'dc' ? ' ' + el['c' + (i + 1)].toUpperCase() : '';

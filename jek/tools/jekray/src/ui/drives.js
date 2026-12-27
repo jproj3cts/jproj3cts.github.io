@@ -67,8 +67,14 @@ function keepAll() {
   if (!CLOCK.on || !CLOCK.on.size) return;
   const A = driveFollows(), held = [...CLOCK.on.values()][0], r = CLOCK.slow ? slowRate() : 1;
   if (A.length !== CLOCK.on.size || A.some(g => !CLOCK.on.has(g.id))) { CLOCK.on.clear(); for (const g of A) CLOCK.on.set(g.id, held); }
-  CLOCK.rate = r; CLOCK.run = runNow();
+  // (what says how the drives are seen, in the panels and over the switch, is said again: nothing else on the bench changed)
+  const now = r + '|' + A.map(g => g.id + g.f).join();
+  setRate(r); CLOCK.run = runNow();
+  if (now !== rateSaid) { rateSaid = now; syncPanel(); viewSwitchShown(); requestRender(); }
 }
+let rateSaid = '';
+/* the clock's rate, the sweeps playing left where they are in their cycles */
+function setRate(r) { if (playing.size && r !== CLOCK.rate) setClockT(clockT * CLOCK.rate / r); CLOCK.rate = r; }
 const viewDone = () => {
   if (!ELEC.drivesMoving() && !playing.size) { driving = false; CLOCK.at = driveStep = null; }
   driveDraw(); sweepBenchEdited(); syncPanel(); updateSweepButtons(); viewSwitchShown();
@@ -78,7 +84,7 @@ const viewDone = () => {
 export function setView(view, follow) {
   if (follow !== undefined) CLOCK.follow = follow;
   if (!CLOCK.on) return;
-  CLOCK.on.clear(); CLOCK.slow = view === 'slow'; CLOCK.rate = view === 'slow' ? slowRate() : 1; CLOCK.at = driveStep = null; CLOCK.run = runNow();
+  CLOCK.on.clear(); CLOCK.slow = view === 'slow'; setRate(view === 'slow' ? slowRate() : 1); CLOCK.at = driveStep = null; CLOCK.run = runNow();
   if (view !== 'steady') for (const g of driveFollows()) CLOCK.on.set(g.id, null);
   if (CLOCK.run) setClockT(0);        // (from the servo engaging)
   viewDone();
@@ -111,6 +117,10 @@ export function driveButtons(g, icon) {
     btn.title = (on ? 'Pause' : 'Play') + ' the bench’s drives';
     btn.setAttribute('aria-pressed', on ? 'true' : 'false');
     btn.setAttribute('aria-label', (on ? 'Pause ' : 'Play ') + driveFrom(g));
+  });
+  // (kept up by itself: a button is let be as the light is traced again, ui/panel.js syncTraced)
+  bindSync(say, () => {
+    const on = runs(), v = benchView();
     const seen = g.f * CLOCK.rate <= SLOW_HZ * (1 + 1e-9);
     say.textContent = v === 'steady' ? 'its average (Steady state)' : !seen ? 'its average (too quick to see' + (v === 'live' ? ': Slow motion shows it)' : ' here)') : (on ? '' : 'paused, ') + (v === 'slow' ? 'in slow motion, ' + slowSaid() : 'live');
   });

@@ -10378,6 +10378,29 @@ const TESTS = [
   },
   { group: 'The 3D view' },
   {
+    name: 'Every part of the palette has a model in 3D',
+    why: 'the Photodetector and the QPD were not there in 3D: a colour their power socket is drawn in had moved into another function, and a model that cannot be made is left out. Each part the palette adds, a photodetector wide enough to have no housing, and a wired one: the parts with no model, by what the view says and by those on the bench it does not hold',
+    want: 0, tol: 0, unit: ' parts with no model',
+    run: async J => {
+      const D = rigDoc(), kinds = [];
+      D.getElementById('btnAddPart').click();
+      for (const t of ['free', 'fibre', 'elec']) {
+        D.querySelector('.rt-ptab.' + t).click();
+        for (const b of D.querySelectorAll('#picker [data-add]')) if (!kinds.includes(b.dataset.add) && b.dataset.add !== 'elec:custom') kinds.push(b.dataset.add);
+      }
+      D.getElementById('btnAddPart').click();
+      J.load(bench('every part', [{ type: 'detector', id: 'big', name: 'Wide PD', x: 0, y: -400, angle: 0, length: 30 }]));
+      for (const k of kinds) J.add(k);
+      const B = J.serialize(); B.elements.forEach((e, i) => { e.x = 400 * (i % 10); e.y = 400 * Math.floor(i / 10); }); J.load(B);
+      try {
+        await J.view3d.set(true); await new Promise(r => setTimeout(r, 200));
+        const S = J.view3d.stats(), n = J.serialize().elements.length, seen = Object.values(S.kinds).reduce((a, b) => a + b, 0);
+        if (kinds.length < 40 || !S.kinds.detector || S.unmade.length || seen !== n) console.log('models in 3D: ' + kinds.length + ' kinds, ' + seen + ' of ' + n + ' drawn; ' + S.unmade.join('; '));
+        return kinds.length < 40 ? 99 : Math.max(S.unmade.length, n - seen);
+      } finally { await J.view3d.set(false); }
+    }
+  },
+  {
     name: 'Names in 3D: one with no room is left out, so none lie on each other or stand off their part; the chosen part\u2019s and the one pointed at always show',
     why: 'thirty parts in five rows, seen low across the bench so the rows crowd together: names were stacked up to three rows over their parts and past that lay on each other (SP-70). Shown names on another (0), shown names off their part (0), some shown and some not (1), the name of a part chosen, and of one pointed at, that was left out before (1 each), and turning costs no more to place them than half a millisecond a frame (1)',
     want: 4, tol: 0, unit: ' of 4',

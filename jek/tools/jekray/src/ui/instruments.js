@@ -1,7 +1,6 @@
 import { fmtHz, fmtMw, fmtTime } from '../core/format.js';
 import { inkA, niceStep } from './render.js';
 import { loadGen } from '../engines/trace.js';
-import { spectrum } from '../engines/pic.js';
 import { ELEC } from '../engines/elec.js';
 import { osaLines, osaPeak, osaSpan, osaTrace, pdInstSignal, pdSignalAll } from '../engines/detector.js';
 import { helpLine, bindSync, fid, panel, param, setFid, vs } from './panel.js';

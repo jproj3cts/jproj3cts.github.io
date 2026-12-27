@@ -41128,7 +41128,7 @@ const V3D = (() => {
       case 'detector': {
         // its chip: a silicon diode's blue-violet film; any other a dark polished grey
         const chip = new T.MeshStandardMaterial({ color: col(DIODE_FACE[el.material] || '#34373c'), metalness: 0.55, roughness: 0.16, side: T.DoubleSide });
-        const black = mat.anodised(), nickel = mat.metal(0xcfd3d7, 0.28), z0 = zOf(el), level = !el.tip && !el.roll;
+        const black = mat.anodised(), nickel = mat.metal(0xcfd3d7, 0.28), gold = mat.metal(0xd4af37, 0.25), z0 = zOf(el), level = !el.tip && !el.roll;
         // its hardware, when it has no stock holder of its own (one is a group of bodies beside it): the post, post holder
         // and base the stock holder gives it (core/holders.js: under a housing's middle, or a bare diode's lens mount and
         // adapter ring), and the screw that holds the base down through its slot; when it stands level
@@ -41538,7 +41538,9 @@ const V3D = (() => {
     if (c && k !== null && c.k === k) return c.obj;
     if (c) { disposeObj(c.obj); parts.delete(el.id); }
     let p = null;
-    try { p = part(el); } catch (e) { p = null; }
+    // (a model that cannot be made is left out, the rest of the bench drawn; it is said, or it only looks missing)
+    const F = R.unmade || (R.unmade = new Map());
+    try { p = part(el); F.delete(el.id); } catch (e) { p = null; if (F.get(el.id) !== e.message) { F.set(el.id, e.message); console.warn('JEKray 3D: no model for ' + el.name + ': ' + e.message); } }
     if (p) parts.set(el.id, { k, obj: p });
     return p;
   }
@@ -43469,7 +43471,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
         let meshes = 0; R.groups.parts.traverse(o => { if (o.isMesh) meshes++; });
         const b = contentBox();
         const progs = (R.gl.info && R.gl.info.programs) || [];
-        return { programs: progs.reduce((m, q) => Math.max(m, q.id || 0), 0), parts: R.groups.parts.children.length, kinds, meshes, wires: R.groups.wires.children.filter(o => o.geometry).length, wireKinds: R.groups.wires.children.filter(o => o.geometry).map(o => { const F = (project.fibres || []).find(f => f.id === o.userData.fibre); return F ? (F.wg ? 'wg' : F.wire ? 'wire' : 'fibre') : '?'; }), rays: R.nRays || 0, beams: R.nBeams || 0, names: R.groups.names.children.length, outlined: R.groups.sel.children.length,
+        return { unmade: [...(R.unmade || [])].map(([id, m]) => { const e = getEl(id); return e && e.name + ': ' + m; }).filter(Boolean), programs: progs.reduce((m, q) => Math.max(m, q.id || 0), 0), parts: R.groups.parts.children.length, kinds, meshes, wires: R.groups.wires.children.filter(o => o.geometry).length, wireKinds: R.groups.wires.children.filter(o => o.geometry).map(o => { const F = (project.fibres || []).find(f => f.id === o.userData.fibre); return F ? (F.wg ? 'wg' : F.wire ? 'wire' : 'fibre') : '?'; }), rays: R.nRays || 0, beams: R.nBeams || 0, names: R.groups.names.children.length, outlined: R.groups.sel.children.length,
           box: { min: b.min.toArray(), max: b.max.toArray() }, board: R.boardBox ? { min: R.boardBox.min.toArray(), max: R.boardBox.max.toArray() } : null };
       },
       // (tests) the names as last drawn: each one's box on the canvas, css px, how far it stands over its place, and whether it shows

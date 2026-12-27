@@ -3,11 +3,16 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as acorn from '../../../shared/vendor/acorn.mjs';
 import * as walk from '../../../shared/vendor/acorn-walk.mjs';
-import { build, lint, PAGE, order, stripModule, mainModule, workerModule, devPage, MAIN, WORKER_MAIN, DEV_PAGE, NEWS_DATA, newsModule, newsAgrees } from '../../build.mjs';
+import { build, lint, parse, moduleRefs, undefinedNames, PAGE, order, stripModule, mainModule, workerModule, devPage, MAIN, WORKER_MAIN, DEV_PAGE, NEWS_DATA, newsModule, newsAgrees } from '../../build.mjs';
 
 test('every module imports what it uses from where it is declared', () => {
   const { errors } = lint();
   assert.deepEqual(errors, []);
+});
+test('a name declared only inside another function is said, a function declared further down its own is not', () => {
+  const said = text => { const ast = parse(text); return undefinedNames(new Map([['a.js', { ast, text, decls: new Map([['f', 'function'], ['g', 'function']]), imports: new Map(), uses: new Set(moduleRefs(ast).map(n => n.name)) }]])); };
+  assert.deepEqual(said('function f() { const gold = 1; return gold; }\nfunction g() { return gold; }'), ['a.js uses gold, which nothing declares']);
+  assert.deepEqual(said('function f() { return later() + arguments.length; function later() { return 1; } }\nfunction g() { class K {} return new K(); }'), []);
 });
 test('the built page is the one committed', () => {
   assert.equal(build(), fs.readFileSync(PAGE, 'utf8'), 'jek/tools/jekray.html is out of date: run node build.mjs');

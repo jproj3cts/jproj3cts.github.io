@@ -131,6 +131,21 @@ export function showGhosts(els) { if (!els.length && !ghosts.length) return; gho
 let openFit = null;
 export function openedFit() { fitView(); openFit = document.getElementById('sweepsDock').hidden ? null : { v: V(), now: viewAt(V()) }; }
 let benchMid = 0, benchMidY = 0, benchMidView = null, benchMidOf = null;   // where the bench's middle was on the page, and the view it showed (and of which project), for resize
+/* going from one tab's view to another's: each keeps where the bench's middle was as it was left, and one come back to with
+   a panel shut or open since (its part is chosen no more) moves as it would have on the screen */
+const viewMids = new WeakMap();
+export function tabView(from, to) {
+  if (from === to) return;
+  // (one moved to show a part beside its panel: that panel goes with it)
+  if (besideView && besideView.v === from && sameView(besideView.now, from)) Object.assign(from, besideView.was);
+  besideView = null;
+  viewMids.set(from, [benchMid, benchMidY]);
+  const at = viewMids.get(to);
+  if (!at) return;
+  const dx = (benchMid - at[0]) / to.scale, dy = -(benchMidY - at[1]) / to.scale;
+  to.cx += dx; to.cy += dy; benchMidView = to;
+  if (dx || dy) V3D.slid(to, dx, dy);
+}
 export function resize() {
   const r = stage.getBoundingClientRect();
   DPR = window.devicePixelRatio || 1;
@@ -1121,6 +1136,8 @@ export function powerTop(T, tab) {
   for (const b of T.beams || []) if (b.bench === tab) ids.add(b.src);
   let top = 0;
   for (const id of ids) top = Math.max(top, T.srcMw[id] || 0);
+  // (a laser whose power is driven, seen as it goes: against the most it comes to, so that it dims and comes up again)
+  for (const [id, mw] of ELEC.lasersMost(tab)) top = Math.max(top, mw);
   m.set(tab, top);
   return top;
 }

@@ -2576,7 +2576,7 @@ dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
   .rt-dock .rt-tol-vars .rt-tolpm::placeholder { color: var(--jek-ink-soft); font-weight: 400; }
   /* the Sweeps dock's Play list and Tolerance's spreads */
   .rt-driveline { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.6rem; margin-top: 0.5rem; font-size: 0.875rem; }
-  .rt-driveline .rt-play { width: auto; flex: none; }
+  .rt-driveline .rt-play { width: auto; padding: 0.3rem 0.8rem; flex: none; }
   .rt-driveline .rt-play-icon { min-width: 2.2rem; padding: 0.25rem 0.5rem; }
   .rt-swtable { width: 100%; border-collapse: collapse; font-size: 0.875rem; font-variant-numeric: tabular-nums; }
   .rt-swtable th { white-space: nowrap; text-align: right; font-size: 0.8125rem; font-weight: 700; color: var(--jek-ink); padding: 0.1rem 0.3rem 0.25rem; border-bottom: 1px solid var(--jek-line-2); }
@@ -16724,8 +16724,9 @@ function setClockT(v) { return (clockT = v); }
    quick to see is gone through in SLOW_CYCLE seconds (ui/drives.js); follow: which drive that is, null for the quickest. The
    three ways a bench is seen: Steady state (no drive plays), Live and Slow motion. run: seconds, where what is followed is a
    servo's lock (LOCK_ID): the loop's run is played over and over, in LOCK_SHOW seconds with its end held a quarter as long,
-   and the drives' time is the run's */
-const CLOCK = { live: false, at: null, on: null, rate: 1, slow: false, follow: null, run: null };
+   and the drives' time is the run's. kept: the view a bench was seen in when its last drive went, { slow, held }, for one that
+   comes (Undo) */
+const CLOCK = { live: false, at: null, on: null, rate: 1, slow: false, follow: null, run: null, kept: null };
 const LOCK_ID = 'lock', LOCK_SHOW = 8, LOCK_ROUND = 1.25;
 const inRun = T => { if (T === null || !(CLOCK.run > 0)) return T; const P = LOCK_ROUND * CLOCK.run; return Math.min(CLOCK.run, ((T % P) + P) % P); };
 const benchView = () => (!CLOCK.on ? (CLOCK.live ? 'live' : 'steady') : !CLOCK.on.size ? 'steady' : CLOCK.slow ? 'slow' : 'live');
@@ -16743,7 +16744,7 @@ function driveTime(id) {
 }
 /* every drive that runs paused where it is; or all of them back at their means (another bench) */
 function drivesHold() { if (CLOCK.on) for (const [id, held] of CLOCK.on) if (held === null) CLOCK.on.set(id, clockShown()); }
-function drivesRest() { if (CLOCK.on) CLOCK.on.clear(); CLOCK.rate = 1; CLOCK.slow = false; CLOCK.follow = CLOCK.run = null; }
+function drivesRest() { if (CLOCK.on) CLOCK.on.clear(); CLOCK.rate = 1; CLOCK.slow = false; CLOCK.follow = CLOCK.run = CLOCK.kept = null; }
 /* the drives' own time on show, one for all of them; null in the steady state */
 function viewTime() { if (!CLOCK.on) return driveTime(''); const k = CLOCK.on.keys().next(); return k.done ? null : driveTime(k.value); }
 const driveRuns = id => (CLOCK.on ? CLOCK.on.get(id) === null : true);
@@ -25985,6 +25986,21 @@ function showGhosts(els) { if (!els.length && !ghosts.length) return; ghosts = e
 let openFit = null;
 function openedFit() { fitView(); openFit = document.getElementById('sweepsDock').hidden ? null : { v: V(), now: viewAt(V()) }; }
 let benchMid = 0, benchMidY = 0, benchMidView = null, benchMidOf = null;   // where the bench's middle was on the page, and the view it showed (and of which project), for resize
+/* going from one tab's view to another's: each keeps where the bench's middle was as it was left, and one come back to with
+   a panel shut or open since (its part is chosen no more) moves as it would have on the screen */
+const viewMids = new WeakMap();
+function tabView(from, to) {
+  if (from === to) return;
+  // (one moved to show a part beside its panel: that panel goes with it)
+  if (besideView && besideView.v === from && sameView(besideView.now, from)) Object.assign(from, besideView.was);
+  besideView = null;
+  viewMids.set(from, [benchMid, benchMidY]);
+  const at = viewMids.get(to);
+  if (!at) return;
+  const dx = (benchMid - at[0]) / to.scale, dy = -(benchMidY - at[1]) / to.scale;
+  to.cx += dx; to.cy += dy; benchMidView = to;
+  if (dx || dy) V3D.slid(to, dx, dy);
+}
 function resize() {
   const r = stage.getBoundingClientRect();
   DPR = window.devicePixelRatio || 1;
@@ -26975,6 +26991,8 @@ function powerTop(T, tab) {
   for (const b of T.beams || []) if (b.bench === tab) ids.add(b.src);
   let top = 0;
   for (const id of ids) top = Math.max(top, T.srcMw[id] || 0);
+  // (a laser whose power is driven, seen as it goes: against the most it comes to, so that it dims and comes up again)
+  for (const [id, mw] of ELEC.lasersMost(tab)) top = Math.max(top, mw);
   m.set(tab, top);
   return top;
 }
@@ -32283,7 +32301,16 @@ const slowRate = () => { const g = driveFollowed(); return !g ? 1 : g.lock ? Mat
 const runNow = () => { const g = CLOCK.slow ? driveFollowed() : null; return g && g.lock && !playing.size ? g.run : null; };
 /* (a drive wired in while the bench is seen moving moves with the rest; one whose speed is changed is followed at its new one) */
 function keepAll() {
-  if (!CLOCK.on || !CLOCK.on.size) return;
+  if (!CLOCK.on || !CLOCK.on.size && !CLOCK.kept) return;
+  if (!CLOCK.on.size) {
+    // (a drive again, on a bench that lost its last: seen as it was)
+    const A = driveFollows(), { slow, held } = CLOCK.kept;
+    if (!A.length) return;
+    CLOCK.slow = slow; CLOCK.kept = null; for (const g of A) CLOCK.on.set(g.id, held);
+  } else if (!driveFollows().length) {
+    CLOCK.kept = { slow: CLOCK.slow, held: [...CLOCK.on.values()][0] }; CLOCK.on.clear(); CLOCK.slow = false; CLOCK.run = null; setRate(1); viewDone();
+    return;
+  }
   const A = driveFollows(), held = [...CLOCK.on.values()][0], r = CLOCK.slow ? slowRate() : 1;
   if (A.length !== CLOCK.on.size || A.some(g => !CLOCK.on.has(g.id))) { CLOCK.on.clear(); for (const g of A) CLOCK.on.set(g.id, held); }
   // (what says how the drives are seen, in the panels and over the switch, is said again: nothing else on the bench changed)
@@ -32303,7 +32330,7 @@ const viewDone = () => {
 function setView(view, follow) {
   if (follow !== undefined) CLOCK.follow = follow;
   if (!CLOCK.on) return;
-  CLOCK.on.clear(); CLOCK.slow = view === 'slow'; setRate(view === 'slow' ? slowRate() : 1); CLOCK.at = driveStep = null; CLOCK.run = runNow();
+  CLOCK.on.clear(); CLOCK.kept = null; CLOCK.slow = view === 'slow'; setRate(view === 'slow' ? slowRate() : 1); CLOCK.at = driveStep = null; CLOCK.run = runNow();
   if (view !== 'steady') for (const g of driveFollows()) CLOCK.on.set(g.id, null);
   if (CLOCK.run) setClockT(0);        // (from the servo engaging)
   viewDone();
@@ -36474,6 +36501,22 @@ function driveLevel(d) {
   return Math.sqrt(v * v + d.S.tones.reduce((a, t) => a + (some && t.f <= slowHz() ? 0 : (t.re * t.re + t.im * t.im) / 2), 0));
 }
 const driveKey = () => { if (drv.hold) return ''; const D = drivesNow(); return D.length ? JSON.stringify(D.map(d => [d.el.id, d.port, d.port ? +driveLevel(d).toPrecision(9) : driveLevel(d) > 0.5, ...(quickable(d.el, d.port) ? [tonesKey(d.S)] : [])])) : ''; };
+/* the lasers of a tab whose power is driven, as the bench is seen in time: [id, the most each comes to over its drive's cycle, mW];
+   what is too quick to be seen stands at its mean. None in Steady state */
+function lasersMost(tab) {
+  const out = [];
+  if (viewTime() === null) return out;
+  for (const d of drivesNow()) {
+    if (d.el.type !== 'source' || !d.port || d.port === 'fm' || d.el.bench !== tab) continue;
+    const S = { dc: d.S.dc, tones: d.S.tones.filter(isSlow) };
+    if (!S.tones.length) continue;
+    const R = sigRange(S);
+    if (d.port === 'if') { const c = Object.assign({}, d.el); applyDrive(c, Math.max(Math.abs(R.lo), Math.abs(R.hi)), 'if'); out.push([d.el.id, lineMw(c)]); continue; }
+    const k = Math.max(0, ...[R.lo, R.hi].map(v => 1 + modk(d.el) / 100 * v));
+    for (const e of project.elements) if (e.type === 'source' && (e === d.el || splitRoot(e) === d.el)) out.push([e.id, lineMw(e) * k]);
+  }
+  return out;
+}
 /* put the driven parts (or the one given) where their drives have them; hands back what puts them back at rest */
 function driveOn(one) {
   if (drv.hold || drv.posed) return () => {};
@@ -38454,6 +38497,7 @@ const ELEC_IN = { zero, through, mixer, sum, pole, ELEC_FILTER, addTone, tidy, s
   commonF0, chopKept, noiseRms: elecNoiseRms, quickPlan: D => fastPlan(D, lightTime()),
   servoH, clipSig, refusedSig, drv, restKey, restSaid, loopKey: loopKeyNow, exactTones, fmk, piezoK: el => num(el.piezoK, 20), modk, LOCKIN_I, LOCKIN_AC_FC, LOCKIN_OUT_FS, partner };
 const ELEC = {
+  lasersMost,
   KINDS: ELEC_KINDS,
   YELLOW: ELEC_YELLOW,
   norm: elecNorm,
@@ -54068,6 +54112,8 @@ function panelsToggle() {
    bench moves under it */
 let menuHolds = false, dragHolds = false;
 function panelWaits(on) { const was = menuHolds; menuHolds = on; if (was && !on) { renderPanel(); requestRender(); } }
+/* the same, for the choosing (fn) before the menu is there: where that fails no menu comes to end the wait, so it ends now */
+function heldPicking(fn) { menuHolds = true; let done = false; try { fn(); done = true; } finally { if (!done) menuHolds = false; } }
 /* with a panel pinned, a part pressed on has its own panel come out when the button is let go: it is a second one, and a
    part being dragged would go under it. (on: the press; the click that follows opens it, as a drag's end does) */
 function panelHeld(on) { const was = dragHolds; dragHolds = on && pins.length > 0 && mainPanel.style.display === 'none'; if (was && !on) { renderPanel(); requestRender(); } }
@@ -82995,9 +83041,10 @@ function aberrationAt(el) {
 function lostAberration(el) { const a = aberrationAt(el), p = a && getEl(a.el); return p && Math.abs(a.ratio - 1) > 0.1 ? { name: p.name, ratio: a.ratio, focus: a.focus } : null; }
 /* the wavelengths whose light reaches a part (from the last trace); none reaching it, the bench's sources', and
    whether any reaches it */
+const lasersBy = el => { const all = project.elements.filter(e => e.type === 'source'), here = all.filter(e => e.bench === el.bench); return here.length ? here : all; };      // (its own tab's, where it has any)
 function partNms(el) {
   const hit = lastTrace.touched && lastTrace.touched[el.id] ? [...lastTrace.touched[el.id]].map(v => +v.toFixed(2)).sort((a, b) => a - b) : [];
-  const wls = hit.length ? [...new Set(hit)] : [...new Set(project.elements.filter(e => e.type === 'source')
+  const wls = hit.length ? [...new Set(hit)] : [...new Set(lasersBy(el)
     .flatMap(e => sourceLines(e)).map(v => +v.toFixed(2)))];
   if (!wls.length) wls.push(587.6);
   return { wls, lit: hit.length > 0 };
@@ -83005,7 +83052,7 @@ function partNms(el) {
 /* the one a figure of the part is given at (a lens's focal length): of the light that reaches it, the bench's first
    source's if its is there, or the shortest; with no light on it, the first source's */
 function partNm(el) {
-  const { wls, lit } = partNms(el), at = project.elements.filter(e => e.type === 'source').map(e => e.wavelength);
+  const { wls, lit } = partNms(el), at = lasersBy(el).map(e => e.wavelength);
   return lit ? at.find(v => wls.includes(+v.toFixed(2))) ?? wls[0] : at[0] ?? 587.6;
 }
 /* ---------- Names that state a value ----------
@@ -84384,7 +84431,7 @@ function benchMenu(X, Y, hit, at, in3d) {
         '-', { label: 'Add a note here', fn: () => noteAt(snapVal(at[0]), snapVal(at[1])) }, { label: 'Add an arrow here', fn: () => arrowAt(snapVal(at[0]), snapVal(at[1])) }])]);
     return;
   }
-  if (!(hit.id === selectedId || extraSel.has(hit.id))) { panelWaits(true); setSelection(groupOf(hit).sort((a, b) => (b === hit) - (a === hit))); }
+  if (!(hit.id === selectedId || extraSel.has(hit.id))) heldPicking(() => setSelection(groupOf(hit).sort((a, b) => (b === hit) - (a === hit))));
   const list = selection(), n = list.length, locked = list.every(x => x.locked), one = n === 1 ? list[0] : null;
   const grouped = n > 1 && list.every(x => x.group && x.group === list[0].group);
   showCtxMenu(X, Y, [
@@ -84856,10 +84903,10 @@ function wireActions() {
     // (a chosen part under the pointer is the one meant, though another lies over it, as for the left button)
     const hit = hitTest(px, py, x => x.id === selectedId || extraSel.has(x.id)) || hitTest(px, py) || (labelAt(px, py) || {}).el || null, fh = hit || partsLocked() ? null : fibreAtPx(px, py);
     if (fh) {
-      panelWaits(true); setSelFibreId(fh.id); selectOne(null); renderPanel(); requestRender();
+      heldPicking(() => { setSelFibreId(fh.id); selectOne(null); renderPanel(); requestRender(); });
       showCtxMenu(e.clientX, e.clientY, [
         { label: 'Straighten', off: !((fh.path && fh.path.length) || fh.ta != null || fh.tb != null), fn: () => { checkpoint(); fh.path = []; fh.ta = null; fh.tb = null; changed(true); } },
-        { label: 'Delete fibre', key: 'Del', fn: () => removeFibre(fh) }]);
+        { label: fh.wire ? 'Delete wire' : 'Delete fibre', key: 'Del', fn: () => removeFibre(fh) }]);
       return;
     }
     benchMenu(e.clientX, e.clientY, hit, at);
@@ -84953,8 +85000,10 @@ function wireActions() {
 
 function switchTab(id) {
   if (!project.benches.some(b => b.id === id)) return;
+  const from = project.view;
   project.tab = id;
   project.view = curBench().view;
+  tabView(from, project.view);
   const sel = selected();
   if (sel && !onTab(sel)) selectOne(null);
   renderBenchTabs(); renderPanel(); scheduleSave(); requestRender();

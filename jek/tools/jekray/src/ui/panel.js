@@ -776,6 +776,8 @@ export function panelsToggle() {
    bench moves under it */
 let menuHolds = false, dragHolds = false;
 export function panelWaits(on) { const was = menuHolds; menuHolds = on; if (was && !on) { renderPanel(); requestRender(); } }
+/* the same, for the choosing (fn) before the menu is there: where that fails no menu comes to end the wait, so it ends now */
+export function heldPicking(fn) { menuHolds = true; let done = false; try { fn(); done = true; } finally { if (!done) menuHolds = false; } }
 /* with a panel pinned, a part pressed on has its own panel come out when the button is let go: it is a second one, and a
    part being dragged would go under it. (on: the press; the click that follows opens it, as a drag's end does) */
 export function panelHeld(on) { const was = dragHolds; dragHolds = on && pins.length > 0 && mainPanel.style.display === 'none'; if (was && !on) { renderPanel(); requestRender(); } }

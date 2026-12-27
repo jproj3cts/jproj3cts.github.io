@@ -148,3 +148,18 @@ test('light through choppers and a modulator at unrelated frequencies swings fro
   // (behind 1 MHz the modulator's swing is J1's and the harmonics' after a pole: a thirtieth of it, about a mean of a half)
   s = lay([chop('A', 0, 1), chop('B', 50, 1000), M], 1e6); near(s.V[1], 0.5 + J(1, 1.08) / Math.hypot(1, 30), 2e-3, 'its volts'); near(s.mw[1], most, 2e-3, 'its light as before');
 });
+
+test('a laser whose power is driven is drawn against the most it comes to, not against itself at the moment (TB-51)', () => {
+  const { lasersMost } = ELEC, tab = () => E.ST.project.tab, load = (f, amp, offset) => { E.EL.loadProject({ format: 'jekray', version: 1, light: { rays: false, envelope: true, field: false }, elements: [{ type: 'source', id: 'S', name: 'S', x: -100, y: 0, angle: 0, gauss: true, w0: 0.3, wavelength: 1064, power: 2, modk: 20, ext: true }, { type: 'detector', id: 'P', name: 'P', x: 100, y: 0, angle: 180, length: 10 },
+    { type: 'elec', kind: 'sig', id: 'G', name: 'G', x: 0, y: 90, wave: 'sine', f, amp, offset }], fibres: [{ a: ['G', 0], b: ['S', 0], wire: true }] }); E.TRACE.setLastTraceKey(null); E.TRACE.traceScene(); };
+  load(1, 5, 0);
+  // 20% a volt, 5 V about nothing: from none to twice the 2 mW
+  assert.equal(lasersMost(tab()).length, 0, 'Steady state');
+  for (const t of [0.1, 0.25, 0.7, 0.74]) seen(t, 1, () => { const L = lasersMost(tab()); assert.equal(L.length, 1); near(L[0][1], 4, 1e-9, 'at ' + t + ' s'); near(E.TRACE.lastTrace.srcMw.S, 2 * Math.max(0, 1 + Math.sin(2 * Math.PI * t)), 1e-6, 'the laser then'); });
+  load(1e6, 5, 0); seen(0.1, 1, () => assert.equal(lasersMost(tab()).length, 0, 'too quick to be seen: at its mean'));
+});
+test('a lens no light reaches gives its focal length at its own tab’s laser (TB-54)', async () => {
+  const { partNm } = await import('../../src/engines/part-light.js');
+  E.EL.loadProject({ format: 'jekray', version: 1, fibres: [], benches: [{ id: 'b1', name: 'A', view: { cx: 0, cy: 0, scale: 4 } }, { id: 'b2', name: 'B', view: { cx: 0, cy: 0, scale: 4 } }], tab: 'b1', elements: [{ type: 'source', id: 'S', name: 'S', x: 0, y: 0, angle: 0, wavelength: 1064, bench: 'b1' }, { type: 'source', id: 'T', name: 'T', x: 0, y: 0, angle: 0, wavelength: 633, bench: 'b2' }, { type: 'lens', id: 'L', name: 'L', x: 0, y: 80, angle: 0, bench: 'b2' }, { type: 'lens', id: 'M', name: 'M', x: 0, y: 80, angle: 0, bench: 'b1' }] });
+  assert.deepEqual([partNm(by('L')), partNm(by('M'))], [633, 1064]);
+});

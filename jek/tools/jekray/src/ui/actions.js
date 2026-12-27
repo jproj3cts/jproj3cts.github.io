@@ -19,7 +19,7 @@ import { RIGHT, drag, hitTest, setDrag, snapStep, snapVal, tidyMm } from './poin
 import { portWorld, portsOf } from '../engines/fibre.js';
 import { V3D } from './view3d.js';
 import { stopSweepsFor, updateSweepButtons } from './optimise.js';
-import { panelWaits, renderPanel, showSection, syncPanel } from './panel.js';
+import { heldPicking, panelWaits, renderPanel, showSection, syncPanel } from './panel.js';
 import { h } from '../../../shared/ui/dom.js';
 import { accountGate, keepHere } from '../../../shared/ui/pro.js';
 import { benchIsOpening } from './opening.js';
@@ -430,7 +430,7 @@ export function benchMenu(X, Y, hit, at, in3d) {
         '-', { label: 'Add a note here', fn: () => noteAt(snapVal(at[0]), snapVal(at[1])) }, { label: 'Add an arrow here', fn: () => arrowAt(snapVal(at[0]), snapVal(at[1])) }])]);
     return;
   }
-  if (!(hit.id === selectedId || extraSel.has(hit.id))) { panelWaits(true); setSelection(groupOf(hit).sort((a, b) => (b === hit) - (a === hit))); }
+  if (!(hit.id === selectedId || extraSel.has(hit.id))) heldPicking(() => setSelection(groupOf(hit).sort((a, b) => (b === hit) - (a === hit))));
   const list = selection(), n = list.length, locked = list.every(x => x.locked), one = n === 1 ? list[0] : null;
   const grouped = n > 1 && list.every(x => x.group && x.group === list[0].group);
   showCtxMenu(X, Y, [
@@ -902,10 +902,10 @@ export function wireActions() {
     // (a chosen part under the pointer is the one meant, though another lies over it, as for the left button)
     const hit = hitTest(px, py, x => x.id === selectedId || extraSel.has(x.id)) || hitTest(px, py) || (labelAt(px, py) || {}).el || null, fh = hit || partsLocked() ? null : fibreAtPx(px, py);
     if (fh) {
-      panelWaits(true); setSelFibreId(fh.id); selectOne(null); renderPanel(); requestRender();
+      heldPicking(() => { setSelFibreId(fh.id); selectOne(null); renderPanel(); requestRender(); });
       showCtxMenu(e.clientX, e.clientY, [
         { label: 'Straighten', off: !((fh.path && fh.path.length) || fh.ta != null || fh.tb != null), fn: () => { checkpoint(); fh.path = []; fh.ta = null; fh.tb = null; changed(true); } },
-        { label: 'Delete fibre', key: 'Del', fn: () => removeFibre(fh) }]);
+        { label: fh.wire ? 'Delete wire' : 'Delete fibre', key: 'Del', fn: () => removeFibre(fh) }]);
       return;
     }
     benchMenu(e.clientX, e.clientY, hit, at);

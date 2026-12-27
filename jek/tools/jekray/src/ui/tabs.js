@@ -10,7 +10,7 @@ import {
 import { getEl, loadProject, selected } from '../state/elements.js';
 import { normMates } from '../core/mates.js';
 import { benchName, curBench, ensureBenches, onTab } from '../state/tabs.js';
-import { requestRender, setSelection } from './render.js';
+import { requestRender, setSelection, tabView } from './render.js';
 import { drivesRest } from '../state/clock.js';
 import { benchToSave, restParts, stopAll, sweepBenchEdited, sweepsBegan, sweepsCarry, sweepsThrough } from './sweeps.js';
 import { stopSweepsFor } from './optimise.js';
@@ -31,8 +31,10 @@ import { LOCKED } from '../../../shared/core/runtime.js';
 
 export function switchTab(id) {
   if (!project.benches.some(b => b.id === id)) return;
+  const from = project.view;
   project.tab = id;
   project.view = curBench().view;
+  tabView(from, project.view);
   const sel = selected();
   if (sel && !onTab(sel)) selectOne(null);
   renderBenchTabs(); renderPanel(); scheduleSave(); requestRender();

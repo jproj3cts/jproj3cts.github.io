@@ -9454,6 +9454,69 @@ const TESTS = [
     },
   },
   {
+    name: 'The time view outlives the last drive, another tab leaves the bench where it was, and a wire is called a wire',
+    why: 'a generator on an amplitude EOM in Slow motion, the generator deleted and brought back by Undo: Slow motion again within half a second, and Steady state after it is picked and the same is done. The scope chosen with its panel open, a new tab made and the first one shown again, its panel shut: the EOM is where it was across the page before the panel, to a pixel. A right click on the wire offers Delete wire. Play in the generator’s panel has room at either side of its word (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const doc = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), bad = [], menu = () => doc.getElementById('ctxMenu');
+      const right = (x, y) => { const c = doc.getElementById('bench'), b = c.getBoundingClientRect(); c.dispatchEvent(new W.MouseEvent('contextmenu', { clientX: b.left + x, clientY: b.top + y, button: 2, bubbles: true, cancelable: true })); };
+      try {
+        J.load({ format: 'jekray', version: 1, name: 't', view: { cx: 0, cy: 40, scale: 2 }, light: { rays: false, envelope: true, field: false, scale: 'lin' }, elements: [{ type: 'source', id: 'S', name: 'Laser', x: -100, y: 0, angle: 0, gauss: true, w0: 0.3, wavelength: 1550, pol: 's', power: 1 }, { type: 'eom', id: 'M', name: 'EOM', x: 0, y: 0, angle: 0, length: 6, emode: 'amplitude', bias: 0, beta: 0, loss: 0, vpi: 5 },
+          { type: 'detector', id: 'D', name: 'PD', x: 120, y: 0, angle: 180, length: 5 }, { type: 'elec', kind: 'sig', id: 'G', name: 'Gen', x: 0, y: 90, f: 2e6, amp: 2, offset: 0, wave: 'sine' }], fibres: [{ a: ['G', 0], b: ['M', 0], wire: true }] });
+        J.select(null); await wait(100);
+        const view = () => J.timeNow().view;
+        for (const v of ['slow', 'steady']) {
+          J.timeView(v); await wait(200); J.select('Gen'); await wait(100);
+          if (v === 'slow') { const b = doc.querySelector('#panel .rt-driveline .rt-play'); const cs = b && W.getComputedStyle(b); if (!b || parseFloat(cs.paddingLeft) < 6 || parseFloat(cs.paddingRight) < 6) bad.push('Play has no room: ' + (b && cs.padding)); }
+          doc.getElementById('stage').dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Delete', bubbles: true })); await wait(300); if (J.serialize().elements.some(e => e.id === 'G')) bad.push('not deleted'); J.undo(); await wait(500); if (view() !== v) bad.push('Undo in ' + v + ' gives ' + view());
+        }
+        J.timeView('steady'); J.select(null); await wait(200);
+        const left = () => doc.getElementById('bench').getBoundingClientRect().left + J.elScreen('EOM')[0], was = left(), tab = J.showTab('');
+        J.select('Gen'); await wait(300); J.addTab(); await wait(300); J.showTab(tab); await wait(300);
+        if (Math.abs(left() - was) > 1.5) bad.push('the bench moved by ' + (left() - was).toFixed(1) + ' px');
+        J.select(null); await wait(200);
+        const wire = J.serialize().fibres[0].id, met = []; let word = '';
+        for (let t = 0.05; t < 1 && !/Delete (wire|fibre)/.test(word); t += 0.05) { J.select(null); right(...J.fibrePoint(wire, 0, t)); word = menu().hidden ? '' : menu().textContent; met.push(t.toFixed(2) + ' ' + J.fibrePoint(wire, 0, t).map(Math.round) + ' ' + word.slice(0, 12)); doc.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); }
+        if (!/Delete wire/.test(word) || /Delete fibre/.test(word)) bad.push('the wire’s menu: ' + word.slice(0, 60) + ' at ' + met.join('; ') + ' EOM ' + J.elScreen('EOM') + ' Gen ' + J.elScreen('Gen'));
+      } finally { J.timeView('steady'); }
+      if (bad.length) console.warn('view, tabs and wires: ' + bad.join('; '));
+      return bad.length ? 0 : 1;
+    },
+  },
+  {
+    name: 'A laser whose power is driven is drawn dimmer and brighter as it goes, in Slow motion',
+    why: 'a 1 mW laser driven by a sine of 0.95 V at 100% a volt, seen in Slow motion for a cycle: how strongly its light is drawn (1 the brightest) comes under 0.75 and over 0.97; in Steady state it is 1 (1 when so)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const wait = ms => new Promise(r => setTimeout(r, ms)), at = [];
+      try {
+        J.load({ format: 'jekray', version: 1, name: 't', view: { cx: 0, cy: 40, scale: 2 }, light: { rays: false, envelope: true, field: false, scale: 'lin' }, elements: [{ type: 'source', id: 'S', name: 'Laser', x: -100, y: 0, angle: 0, gauss: true, w0: 0.3, wavelength: 1550, pol: 's', power: 1, ext: true, modk: 100 }, { type: 'detector', id: 'D', name: 'PD', x: 120, y: 0, angle: 180, length: 5 }, { type: 'elec', kind: 'sig', id: 'G', name: 'Gen', x: 0, y: 90, f: 1000, amp: 0.95, offset: 0, wave: 'sine' }], fibres: [{ a: ['G', 0], b: ['S', 0], wire: true }] });
+        await wait(100); const f = () => Object.values(J.powerShown() || {})[0], still = f();
+        J.timeView('slow'); for (let k = 0; k < 60; k++) { await wait(50); at.push(f()); }
+        const ok = Math.abs(still - 1) < 1e-6 && Math.min(...at) < 0.75 && Math.max(...at) > 0.97;
+        if (!ok) console.warn('drawn at ' + still + ', then ' + Math.min(...at) + ' to ' + Math.max(...at));
+        return ok ? 1 : 0;
+      } finally { J.timeView('steady'); }
+    },
+  },
+  {
+    name: 'A right click that fails half way leaves the panels opening as before',
+    why: 'choosing a part by a right click on it made to fail as its group is read, as an error in what the panel reads did: the parts chosen after it have their panels (1 when so)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const doc = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), hush = e => { if (/asked to fail/.test(e.message)) { e.preventDefault(); e.stopImmediatePropagation(); met++; } }; let met = 0;
+      J.load({ format: 'jekray', version: 1, name: 't', view: { cx: 0, cy: 0, scale: 3 }, elements: [{ type: 'lens', id: 'L', name: 'Lens', x: 0, y: 0, angle: 0 }, { type: 'screen', id: 'B', name: 'Screen', x: 60, y: 0, angle: 180 }] });
+      J.select(null); await wait(100);
+      const el = J.byName('Lens'), c = doc.getElementById('bench'), b = c.getBoundingClientRect(), [x, y] = J.elScreen('Lens'), shown = () => doc.getElementById('panel').textContent.length > 40 && doc.getElementById('panel').getBoundingClientRect().width > 100;
+      W.addEventListener('error', hush, true);
+      Object.defineProperty(el, 'group', { configurable: true, get() { throw new W.Error('asked to fail'); } });
+      try { c.dispatchEvent(new W.MouseEvent('contextmenu', { clientX: b.left + x, clientY: b.top + y, button: 2, bubbles: true, cancelable: true })); } finally { delete el.group; W.removeEventListener('error', hush, true); }
+      J.select('Screen'); await wait(200);
+      if (!met || !shown()) console.warn('after a right click that failed: ' + JSON.stringify([met, shown()]));
+      return met && shown() ? 1 : 0;
+    },
+  },
+  {
     name: 'A drive’s frequency changed as it plays: its panel, the switch and the light all go by the new one',
     why: 'a 2 GHz generator on an amplitude EOM in Slow motion, set to 50 MHz: within half a second its panel says 1 s = 5 ns, as the switch does, and a panel of the EOM names 50 MHz. A 0.5 Hz chopper in Live, set to 500 Hz while it is shut: the bench is drawn with it open, the light at the detector and nothing said to end at the chopper, and the detector reads its mean, half of 1 mW (1 when all hold)',
     want: 1, tol: 0, unit: '',

@@ -16,8 +16,7 @@ import { VSRC, beamOn, benchNms, detR, getEl, lightMode, normElement, setVSRC, s
 import { makeSurf } from '../core/geometry.js';
 import {
   lastTrace, lastTraceKey, lastTraceMs, loadGen, setLastTrace, setLastTraceKey, setLastTraceMs, traceAnswers, traceKeyNow, traceKeyRestNow, traceScene,
-  traceSceneRaw, sourceMw, quickHeld, inOrder
-} from './trace.js';
+  traceSceneRaw, sourceMw, quickHeld, inOrder, lineMw } from './trace.js';
 import { QPD_CH, detectorReading, notRead, qpdOut, rfCoupling, scatLight } from './fibre-face.js';
 import { FC_H, FC_W, fcDepth, fcFit, netPower, pkey, portName, portsOf } from './fibre.js';
 import { netFit, netPlace, netSwitched } from '../core/net-size.js';
@@ -930,6 +929,22 @@ function driveLevel(d) {
   return Math.sqrt(v * v + d.S.tones.reduce((a, t) => a + (some && t.f <= slowHz() ? 0 : (t.re * t.re + t.im * t.im) / 2), 0));
 }
 const driveKey = () => { if (drv.hold) return ''; const D = drivesNow(); return D.length ? JSON.stringify(D.map(d => [d.el.id, d.port, d.port ? +driveLevel(d).toPrecision(9) : driveLevel(d) > 0.5, ...(quickable(d.el, d.port) ? [tonesKey(d.S)] : [])])) : ''; };
+/* the lasers of a tab whose power is driven, as the bench is seen in time: [id, the most each comes to over its drive's cycle, mW];
+   what is too quick to be seen stands at its mean. None in Steady state */
+function lasersMost(tab) {
+  const out = [];
+  if (viewTime() === null) return out;
+  for (const d of drivesNow()) {
+    if (d.el.type !== 'source' || !d.port || d.port === 'fm' || d.el.bench !== tab) continue;
+    const S = { dc: d.S.dc, tones: d.S.tones.filter(isSlow) };
+    if (!S.tones.length) continue;
+    const R = sigRange(S);
+    if (d.port === 'if') { const c = Object.assign({}, d.el); applyDrive(c, Math.max(Math.abs(R.lo), Math.abs(R.hi)), 'if'); out.push([d.el.id, lineMw(c)]); continue; }
+    const k = Math.max(0, ...[R.lo, R.hi].map(v => 1 + modk(d.el) / 100 * v));
+    for (const e of project.elements) if (e.type === 'source' && (e === d.el || splitRoot(e) === d.el)) out.push([e.id, lineMw(e) * k]);
+  }
+  return out;
+}
 /* put the driven parts (or the one given) where their drives have them; hands back what puts them back at rest */
 function driveOn(one) {
   if (drv.hold || drv.posed) return () => {};
@@ -2910,6 +2925,7 @@ export const ELEC_IN = { zero, through, mixer, sum, pole, ELEC_FILTER, addTone, 
   commonF0, chopKept, noiseRms: elecNoiseRms, quickPlan: D => fastPlan(D, lightTime()),
   servoH, clipSig, refusedSig, drv, restKey, restSaid, loopKey: loopKeyNow, exactTones, fmk, piezoK: el => num(el.piezoK, 20), modk, LOCKIN_I, LOCKIN_AC_FC, LOCKIN_OUT_FS, partner };
 export const ELEC = {
+  lasersMost,
   KINDS: ELEC_KINDS,
   YELLOW: ELEC_YELLOW,
   norm: elecNorm,

@@ -64,7 +64,16 @@ const slowRate = () => { const g = driveFollowed(); return !g ? 1 : g.lock ? Mat
 const runNow = () => { const g = CLOCK.slow ? driveFollowed() : null; return g && g.lock && !playing.size ? g.run : null; };
 /* (a drive wired in while the bench is seen moving moves with the rest; one whose speed is changed is followed at its new one) */
 function keepAll() {
-  if (!CLOCK.on || !CLOCK.on.size) return;
+  if (!CLOCK.on || !CLOCK.on.size && !CLOCK.kept) return;
+  if (!CLOCK.on.size) {
+    // (a drive again, on a bench that lost its last: seen as it was)
+    const A = driveFollows(), { slow, held } = CLOCK.kept;
+    if (!A.length) return;
+    CLOCK.slow = slow; CLOCK.kept = null; for (const g of A) CLOCK.on.set(g.id, held);
+  } else if (!driveFollows().length) {
+    CLOCK.kept = { slow: CLOCK.slow, held: [...CLOCK.on.values()][0] }; CLOCK.on.clear(); CLOCK.slow = false; CLOCK.run = null; setRate(1); viewDone();
+    return;
+  }
   const A = driveFollows(), held = [...CLOCK.on.values()][0], r = CLOCK.slow ? slowRate() : 1;
   if (A.length !== CLOCK.on.size || A.some(g => !CLOCK.on.has(g.id))) { CLOCK.on.clear(); for (const g of A) CLOCK.on.set(g.id, held); }
   // (what says how the drives are seen, in the panels and over the switch, is said again: nothing else on the bench changed)
@@ -84,7 +93,7 @@ const viewDone = () => {
 export function setView(view, follow) {
   if (follow !== undefined) CLOCK.follow = follow;
   if (!CLOCK.on) return;
-  CLOCK.on.clear(); CLOCK.slow = view === 'slow'; setRate(view === 'slow' ? slowRate() : 1); CLOCK.at = driveStep = null; CLOCK.run = runNow();
+  CLOCK.on.clear(); CLOCK.kept = null; CLOCK.slow = view === 'slow'; setRate(view === 'slow' ? slowRate() : 1); CLOCK.at = driveStep = null; CLOCK.run = runNow();
   if (view !== 'steady') for (const g of driveFollows()) CLOCK.on.set(g.id, null);
   if (CLOCK.run) setClockT(0);        // (from the servo engaging)
   viewDone();

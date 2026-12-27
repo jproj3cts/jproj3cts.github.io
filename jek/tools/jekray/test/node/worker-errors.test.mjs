@@ -36,7 +36,7 @@ test('an answer that fails, or cannot be taken up, is not asked for again: the p
     for (const [what, reply] of [['refused', () => Promise.reject(new Error('no'))], ['not to be read', () => Promise.resolve({ get key() { throw new Error('bad answer'); } })]]) {
       let asked = 0, gone = false;
       TR.setLastTraceKey(null); TR.traceScene();
-      Object.assign(hooks, { fieldWorker: () => (gone ? null : {}), fwRequest: () => { asked++; return reply(); }, fwGiveUp: () => { gone = true; } });
+      Object.assign(hooks, { fieldWorker: () => (gone ? null : {}), fwRequest: () => (++asked > 50 ? new Promise(() => {}) : reply()), fwGiveUp: () => { gone = true; } });
       PD.setAnswersHere(false);
       const read = () => PD.detectorFieldResult(getEl('D'));
       // (a panel that reads it again as each answer lands, as the page's do)

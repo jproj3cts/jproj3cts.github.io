@@ -12,12 +12,13 @@ import { MAT_ROWS, filmMatRange, normFilmMat } from '../../../shared/core/film-i
 import { leftWords, readMatText } from '../../src/core/own-table.js';
 import { coatNs, coatFromFilm, coatToStack, stackR } from '../../../shared/core/coatdesign.js';
 import { filmMerit } from '../../../shared/core/film-band.js';
-import { allLimits, surfaceT } from '../../../shared/core/film-make.js';
+import { allLimits, makeLimits, surfaceT } from '../../../shared/core/film-make.js';
 import { filmTolerance } from '../../../shared/core/film-tol.js';
 import { seededRng } from '../../../shared/core/numeric.js';
 import { filmMaterials, filmNeedle, filmsFor, needleMaterials } from '../../src/core/film-opt.js';
 import { stackField } from '../../src/core/film-field.js';
 import { filmJob } from '../../src/core/film-jobs.js';
+import { ownR } from './fixed/own-stack.mjs';
 // (every limit there would be, given or suggested: the figures are the same)
 const limitsOf = (f, s, make, reading) => allLimits(f, s, make, reading).filter(r => r.used);
 
@@ -199,4 +200,17 @@ test('the specification and the exports say whose indices the design goes by', a
   const items = filmDataSet(f).items, X = items.find(i => i.name === 'indices'); assert.deepEqual(X.cols.map(q => q.name), ['wavelength', 'n TiO2', 'k TiO2']);
   X.cols[0].values.forEach((nm, i) => { const N = NK(f.layers[0], nm); assert.ok(Math.abs(X.cols[1].values[i] - N.re) < 1e-12 && Math.abs(X.cols[2].values[i] - N.im) < 1e-12); });
   assert.match(filmCsv(f), /Franta/); assert.match(filmCsv(f), /the same at every wavelength/); assert.deepEqual(filmDataSet(F.normFilm(OLD['vcoat-1064'])).items.map(i => i.name), ['band', 'angle', 'layers', 'figures']);
+});
+test('the worst mean over the angles is found where the mean bends between the angles read, by a calculation of the test’s own at every degree (FB-132)', () => {
+  // (thick stacks out to 75°: the curve through the angles first read had the least of the first, 3.4657% at 9.7°, at 8.2° and 0.0026% too good)
+  const m = (mat, d) => ({ mat, d, n: 2 }), all = [
+    [{ target: 'hr', lo: 957.6, hi: 1170.4, design: 1064, theta: 75, pol: 's', n0: 1.33 }, [['MgF2', 141.041], ['TiO2', 231.174], ['Ta2O5', 157.57], ['HfO2', 109.094], ['MgF2', 509], ['Al2O3', 81.123], ['HfO2', 234.946], ['Al2O3', 729.91]], 'mean', 3.46],
+  ];
+  for (const [spec, S, key, some] of all) {
+    const f = F.normFilm({ spec, layers: S.map(([a, d]) => m(a, d)), make: { limits: { mean: 50 } } }), s = F.filmSpec(f), r = makeLimits(f, s, f.make).find(q => q.key === key), way = r.op === 'le' ? 1 : -1;
+    // (Simpson's rule)
+    const at = deg => { let v = 0; for (let k = 0; k <= 300; k++) { const nm = s.lo + (s.hi - s.lo) * k / 300; v += (k % 300 ? k % 2 ? 4 : 2 : 1) / 900 * ownR(f.layers, s.n0, F.subIndex(f.spec.sub, nm), deg, nm, s.pol); } return 100 * v; };
+    let top = -Infinity; for (let d = 0; d <= 75; d += Math.abs(d - r.at.deg) < 3 ? 0.25 : 1) top = Math.max(top, way * at(d));
+    assert.ok(Math.abs(r.design - some) < 0.1, 'the case: ' + r.design); assert.ok(Math.abs(way * r.design - top) < 5e-4, r.design + ' at ' + r.at.deg + ', against ' + way * top);
+  }
 });

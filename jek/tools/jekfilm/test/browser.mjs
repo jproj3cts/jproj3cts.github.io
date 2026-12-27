@@ -354,7 +354,7 @@ export async function check(pw, base, shots) {
           J.load(was); return out;
         }, [lo, hi, design]);
         ok('Germanium, ' + lo + '–' + hi + ' nm at ' + design + ' nm: no figure, no limit met or missed, no optimiser, run or PDF, and why', /Germanium is (not )?transparent.*no figures/.test(r.warn) && r.figs.every(t => t === '—') && /^Merit —$/.test(r.foot) && !r.opt && !r.run
-          && r.met.every(t => t === '—') && /Germanium/.test(r.why || '') && !r.misses && r.toasts.every(t => /Germanium is .*: there is no/.test(t)), JSON.stringify(r));
+          && r.met.length === 3 && r.met.every(t => t === 'cannot be judged') && /Germanium/.test(r.why || '') && !r.misses && r.toasts.every(t => /Germanium is .*: there is no/.test(t)), JSON.stringify(r));
       }
       const [pdf, plain] = await p.evaluate(async () => { const J = window.JEKfilm, was = J.film(), text = async () => await (await J.specPdf({ raw: true })).text(), plain = await text(); J.load({ ...was, make: { limits: { max: 90, pass: 90, mean: 90, refl: 1, min: 1 } } }); const pdf = await text(); J.load(was); J.tab('make'); return [pdf, plain]; });
       ok('The coating specification with no limit given: the design’s figures for information, and that no limits are ordered (FB-123)', plain.includes('(What the design gives)') && !plain.includes('(Performance)') && /No limits on its performance are ordered/.test(plain), plain.slice(0, 80));

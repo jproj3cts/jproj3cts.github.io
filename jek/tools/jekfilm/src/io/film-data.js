@@ -36,7 +36,7 @@ export function filmDataSet(f) {
       col('index', '', L.map(x => (x.metal ? metalSource(x.metal) : x.mat ? filmMatSource(x.mat) : 'the same at every wavelength')), 'str')] },
     ...(of.length ? [{ kind: 'table', name: lims.length ? 'limits' : 'figures', about: (lims.length ? 'what the coating is accepted against (Make it)' : 'what the design gives; no limits are given') + ', over the angles judged, a mean at the worst of them', cols: [
       col(lims.length ? 'limit' : 'figure', '', of.map(r => r.label.replace('λ₀', 'the design wavelength')), 'str'), col('from', 'nm', of.map(r => r.on[0])), col('to', 'nm', of.map(r => r.on[1])),
-      ...(lims.length ? [col('is', '', of.map(r => (r.op === 'le' ? 'at most' : 'at least')), 'str'), col('value', '%', of.map(r => r.value))] : []), col('design gives', '%', of.map(r => r.design)), col('at angle', 'deg', of.map(r => (r.at ? r.at.deg : NaN)))] }] : []),
+      ...(lims.length ? [col('is', '', of.map(r => (r.op === 'le' ? 'at most' : 'at least')), 'str'), col('value', '%', of.map(r => r.value))] : []), col('design gives', '%', of.map(r => r.design)), col('at angle', 'deg', of.map(r => (r.at ? r.at.deg : NaN))), ...(of.some(r => r.why) ? [col('cannot be judged', '', of.map(r => r.why), 'str')] : [])] }] : []),
   ];
   // the films' own indices across the band, as the curves take them
   const mats = L.filter((x, i) => x.mat && !x.metal && L.findIndex(y => y.mat && !y.metal && sameFilm(x, y)) === i);

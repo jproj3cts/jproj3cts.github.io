@@ -1,7 +1,7 @@
 import { randn, seededRng } from '../../../shared/core/numeric.js';
-import { coatOptimising, toEnd } from '../../../shared/core/coatdesign.js';
+import { toEnd } from '../../../shared/core/coatdesign.js';
 import { FILM_SEARCH } from './film-aim.js';
-import { FILM_THIN, withoutThin, within } from './film-opt.js';
+import { aimOptimising, FILM_THIN, withoutThin, within } from './film-opt.js';
 import { quarterOf } from './layer-edit.js';
 
 /* ==========================================================================
@@ -19,7 +19,7 @@ export const filmStarts = (layers, spec, opts) => toEnd(startSteps(layers, spec,
 export function* startSteps(layers, spec, opts = {}) {
   const of = opts.starts || startsOf(layers), rnd = seededRng(opts.seed || 1), nm = spec.design, aim = opts.aim || FILM_SEARCH;
   let merit = aim.merit(layers, spec), from = 1;
-  const before = merit, go = (L, k, o) => within(coatOptimising(L, spec, { ...aim, ...o }), q => ({ start: k, of, part: (q.round - 1 + q.part) / q.of, merit }));
+  const before = merit, go = (L, k, o) => within(aimOptimising(L, spec, { ...aim, ...o }), q => ({ start: k, of, part: (q.round - 1 + q.part) / q.of, merit }));
   let best = yield* go(layers, 1);
   merit = best.after;
   const first = merit;

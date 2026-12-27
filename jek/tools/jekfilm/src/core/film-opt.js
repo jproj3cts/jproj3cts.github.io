@@ -15,6 +15,13 @@ import { FILM_SEARCH } from './film-aim.js';
 const sameLayers = L => L.map(x => layerOf(x, x.d));
 /* a search's steps gone through inside another's, each told as say(step) */
 export function* within(steps, say) { for (;;) { const s = steps.next(); if (s.done) return s.value; yield say(s.value); } }
+/* the thicknesses settled (coatOptimising) by what is aimed at: again, with what was met held, when that was broken on the way, and the better of the two */
+export function* aimOptimising(layers, spec, aim) {
+  const o = yield* coatOptimising(layers, spec, aim);
+  if (!o.again) return o;
+  const more = coatOptimising(layers, spec, aim);
+  for (;;) { const s = more.next(); if (s.done) return { ...(s.value.after < o.after ? s.value : o), evals: o.evals + s.value.evals }; yield { ...s.value, round: s.value.of + s.value.round, of: 2 * s.value.of }; }
+}
 /* A material here is what a layer is of: { n, mat }, mat a film (core/film-index.js), or an index alone. Coatings of fixed
    indices are searched among fixed indices, as they always were; one with a film in it, among the published films
    whose tables cover the band and λ₀ (a crystal's is no film's, and is left out) */
@@ -70,14 +77,20 @@ export function* needleSteps(layers, spec, opts = {}) {
       }
     }
     if (!best) break;
-    const o = yield* within(coatOptimising(best.L, spec, { ...aim, rounds: 2 }), q => say((q.round - 1 + q.part) / q.of));
+    const o = yield* within(aimOptimising(best.L, spec, { ...aim, rounds: 2 }), q => say((q.round - 1 + q.part) / q.of));
     const L = withoutThin(o.layers);
     const now = aim.merit(L, spec);
     if (!(now < said * 0.999)) break;
     added += L.length - cur.length; cur = L; fCur = merit(L); said = now;
   }
-  // (limits still missed: the thicknesses alone may come nearer)
-  if (said > 1) { const o = yield* within(coatOptimising(cur, spec, aim), q => ({ round: rounds, of: rounds, part: (q.round - 1 + q.part) / q.of, layers: cur.length, merit: said })); if (o.after < said) { cur = o.layers; said = o.after; } }
+  // (limits still missed: the thicknesses alone may come nearer.
+  // One that comes out too thin to make is taken out, and the rest settled without it; the whole is kept only when it is still the nearer)
+  if (said > 1) for (let L = cur, k = 0; k < 4; k++) {
+    const o = yield* within(aimOptimising(L, spec, aim), q => ({ round: rounds, of: rounds, part: (q.round - 1 + q.part) / q.of, layers: L.length, merit: said })), clean = withoutThin(o.layers), v = clean.length < o.layers.length ? aim.merit(clean, spec) : o.after;
+    if (v < said) { added += clean.length - cur.length; cur = clean; said = v; }
+    if (clean.length === o.layers.length || !clean.some(x => !x.metal)) break;
+    L = clean;
+  }
   return { layers: cur, before, after: said, added };
 }
 /* The materials chosen: each dielectric layer tried as each material of the list, keeping its optical thickness (so a
@@ -114,7 +127,7 @@ export function* materialSteps(layers, spec, opts = {}) {
     if (!any && by === aim) break;
   }
   if (limits) { cur = top.L; said = top.v; }
-  const o = yield* within(coatOptimising(cur, spec, aim), q => ({ settling: (q.round - 1 + q.part) / q.of, merit: said }));
+  const o = yield* within(aimOptimising(cur, spec, aim), q => ({ settling: (q.round - 1 + q.part) / q.of, merit: said }));
   if (o.after < said) { cur = o.layers; said = o.after; }
   return { layers: cur, before, after: said, changed: cur.filter((L, i) => !sameFilm(L, layers[i])).length };
 }

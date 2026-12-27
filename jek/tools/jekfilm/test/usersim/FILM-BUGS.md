@@ -251,3 +251,5 @@ Checked by another agent on 4224d418's page (974 extremes, 630 means, 10,140 fie
 - **FB-131** use. A search can break a limit that was met, to lessen a worse miss (11 of 226), and says only "0 of 2 met".
 - **FB-132** small. Add layers can leave a layer under 1 nm; a splitter's tolerance table leaves out T min; one mean of 630 read 0.0026 too good (3.4683, right 3.4657 at 9.6°); "5.00×10⁻¹" nm; "≤" alone on a line;
   the PDF explains means when none is ordered.
+
+Ninth round: FB-130 to FB-132 repaired. In 280 searches with limits none breaks one that was met (7 of them did before) and none ends further from its limits; 900 fresh means are within 0.0002 of the finder's own calculation.

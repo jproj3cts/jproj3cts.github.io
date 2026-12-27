@@ -1,9 +1,8 @@
-import { coatOptimising } from '../../../shared/core/coatdesign.js';
 import { filmTolerancing } from '../../../shared/core/film-tol.js';
 import { runValues } from '../../../shared/core/film-make.js';
 import { filmSpec } from '../../../shared/core/film.js';
 import { aimWords, filmAim } from './film-aim.js';
-import { materialSteps, needleSteps, within } from './film-opt.js';
+import { aimOptimising, materialSteps, needleSteps, within } from './film-opt.js';
 import { startSteps } from './film-starts.js';
 
 /* ==========================================================================
@@ -17,7 +16,7 @@ export function* filmJob(kind, f, opts) {
   if (kind === 'needle') return yield* needleSteps(f.layers, spec, { aim: filmAim(f, spec) });
   if (kind === 'materials') return yield* materialSteps(f.layers, spec, { ...opts, aim: filmAim(f, spec) });
   if (kind === 'starts') return yield* startSteps(f.layers, spec, { aim: filmAim(f, spec) });
-  if (kind !== 'tolerance') return yield* coatOptimising(f.layers, spec, filmAim(f, spec));
+  if (kind !== 'tolerance') return yield* aimOptimising(f.layers, spec, filmAim(f, spec));
   // each run judged, as it is made, as Make it judges the design
   const all = f.tol.runs, vals = [];
   const { stacks, ...result } = yield* within(filmTolerancing(f.layers, spec, f.tol, (L, reading) => vals.push(runValues(f, spec, L, reading, f.make))), n => ({ runs: all, part: n / all }));

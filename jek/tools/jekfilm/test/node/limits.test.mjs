@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { filmSpec, filmText, normFilm } from '../../../shared/core/film.js';
-import { allLimits, drawingNote, dropLimit, filmYield, makeLimits, normMake, setLimit, setLimitBand, suggestedLimits, takeLimits, wantSplit } from '../../../shared/core/film-make.js';
+import { allLimits, drawingNote, dropLimit, filmYield, makeLimits, normMake, setLimit, setLimitBand, suggestedLimits, takeLimits, unjudgedWords, wantSplit } from '../../../shared/core/film-make.js';
 import { filmTolerance } from '../../../shared/core/film-tol.js';
 import { filmSpecRecs } from '../../../shared/io/film-pages.js';
 
@@ -67,4 +67,28 @@ test('the note, the pages and the CSV give each limit given its own wavelengths,
   const tab = filmDataSet(f).items.find(i => i.name === 'limits').cols; assert.deepEqual(tab.map(c => c.values.length), [3, 3, 3, 3, 3, 3, 3]); assert.deepEqual(tab.find(c => c.name === 'value').values, [0.7, 0.9, 0.5]);
   // none given: what the design gives, and no limit
   const none = film({}), plain = filmCsv(none), items = filmDataSet(none).items; assert.match(plain, /no limits are given: what the design gives,wavelengths/); assert.ok(!/[≤≥]/.test(plain)); assert.ok(!items.some(i => i.name === 'limits')); assert.deepEqual(items.find(i => i.name === 'figures').cols.map(c => c.name), ['figure', 'from', 'to', 'design gives', 'at angle']);
+});
+/* ---------- a limit that cannot be judged (FB-130) ---------- */
+class Page { constructor() { this.t = []; } fillText(t) { this.t.push(t); } moveTo() {} lineTo() {} setLineDash() {} fillRect() {} beginPath() {} stroke() {} }
+const glass = (limits, bands, more) => normFilm({ name: 'X', spec: { lo: 450, hi: 650, design: 550, ...more }, layers: [{ n: 1.38, d: 90 }, { n: 2.1, d: 125 }, { n: 1.63, d: 80 }], make: { limits, bands } });
+test('a limit over wavelengths where the substrate has no index is neither met nor missed, and says why; the yield is of the rest', () => {
+  for (const [f, why] of [[glass({ max: 1, mean: 1, tmean: 95, tmin: 90 }, { max: [8500, 10000], mean: [8500, 10000], tmean: [8500, 10000], tmin: [8500, 10000] }), 'N-BK7 has no index at 8500–10000 nm'], [glass({ max: 99, tmin: 0 }, { max: [1000, 12000], tmin: [1000, 12000] }), 'N-BK7 has no index at some of 1000–12000 nm'],
+    [glass({ max: 99 }, { max: [500, 1000] }, { sub: { glass: 'Germanium' }, lo: 3000, hi: 5000, design: 4000 }), 'Germanium is not transparent at 500–1000 nm'], [glass({ max: 99 }, {}, { lo: 500, hi: 1000, sub: { glass: 'Germanium' } }), 'Germanium is not transparent at 550 nm']])
+    for (const r of given(f)) assert.deepEqual([r.ok, r.design, r.at, r.why], [false, NaN, null, why], r.label);
+  for (const r of given(glass({ max: 1, mean: 1 }, { max: [900, 1200] }))) assert.ok(r.why === '' && isFinite(r.design), r.label);
+  assert.equal(unjudgedWords(given(glass({ max: 1, mean: 1 }, { max: [8500, 10000] }))), 'R max cannot be judged: N-BK7 has no index at 8500–10000 nm'); assert.equal(unjudgedWords(given(glass({ max: 1 }, {}))), '');
+  const f = glass({ max: 1, mean: 99 }, { max: [8500, 10000] }), s = filmSpec(f), T = filmTolerance(f.layers, s, { runs: 10 }), Y = filmYield(T.stacks, f, s, f.make), one = glass({ max: 1 }, { max: [8500, 10000] });
+  assert.deepEqual([Y.pass, Y.rows.map(r => r.key + ' ' + r.pass + ' ' + !!r.why)], [10, ['mean 10 false', 'max 0 true']]); assert.equal(filmYield(T.stacks, one, s, one.make).pass, 0);
+});
+test('the specification marks such a limit, asks for no curve there, and the files say it too', async () => {
+  const { filmDataSet } = await import('../../src/io/film-data.js'), { filmCsv } = await import('../../src/io/files.js'), f = glass({ max: 1, min: 0, mean: 99 }, { max: [8500, 10000] }), s = filmSpec(f), tol = filmTolerance(f.layers, s, { runs: 10 });
+  const pages = filmSpecRecs(Page, f, { tol, yield: filmYield(tol.stacks, f, s, f.make) }), t = pages.map(p => p.t.join(' ')).join(' '), row = pages[0].t.slice(pages[0].t.indexOf('R max (%)'));
+  assert.deepEqual(row.slice(0, 4), ['R max (%)', '8500–10000 nm', '≤ 1', '']); assert.equal(row.slice(4, 6).join(' '), 'cannot be judged'); assert.match(t, /R max cannot be judged: N-BK7 has no index at 8500–10000 nm\./); assert.match(t, /8500 nm ≤ λ ≤ 10000 nm.*?\(the design cannot be judged by it\)/);
+  assert.match(t, /witness sample from the same run over 450–650 nm/); assert.match(t, /\(10 of 10\) meet every limit on page 1 that can be judged/); assert.ok(!/NaN/.test(t));
+  const csv = filmCsv(f); assert.match(csv, /R max,8500–10000 nm,≤ 1,cannot be judged: N-BK7 has no index at 8500–10000 nm/); assert.ok(!/NaN/.test(csv) && !/^(8[5-9]|9)\d+,/m.test(csv));
+  const L = filmDataSet(f).items.find(i => i.name === 'limits').cols; assert.deepEqual(L.find(c => c.name === 'cannot be judged').values, ['', 'N-BK7 has no index at 8500–10000 nm']);
+});
+test('means are explained where one is ordered, and nowhere else (FB-132)', () => {
+  const says = (limits, more) => { const f = glass(limits, {}, { theta: 30, ...more }); return filmSpecRecs(Page, f, { tol: filmTolerance(f.layers, filmSpec(f), { runs: 10 }) }).map(p => p.t.join(' ')).join(' '); };
+  assert.match(says({ max: 5, mean: 5 }), /at every angle, a mean being over the wavelengths at one angle\./); const t = says({ min: 1, max: 99 }, { target: 'split' }); assert.match(t, /over its wavelengths at every angle\./); assert.ok(!/a mean (being|at its)/.test(t));
 });

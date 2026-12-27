@@ -28,7 +28,7 @@ function mkSelect(options, value, set, label) {
 /* a limit's wavelengths, from and to: its own once either is typed over, the band's again once one is emptied; at λ₀ alone, that */
 function limitNms(r) {
   if (r.fixed) return h('span', { class: 'mono' }, r.where);
-  const box = i => numBox({ value: specNum(r.on[i]), cls: 'rt-lnum film-nm' + (r.own ? '' : ' film-dim'), label: r.label + (i ? ' to (nm)' : ' from (nm)'), name: r.label + (i ? ', to' : ', from'), unit: 'nm', within: FILM_WITHIN.nm,
+  const box = i => numBox({ value: specNum(r.on[i]), cls: 'rt-lnum film-nm', label: r.label + (i ? ' to (nm)' : ' from (nm)'), name: r.label + (i ? ', to' : ', from'), unit: 'nm', within: FILM_WITHIN.nm,
     now: () => nowOf(r.key).on[i], emptied: () => 'the band’s wavelengths again, ' + nowOf(r.key).where, refused: render, empty: () => edit(f => setLimitBand(f.make, r.key, null)),
     also: [{ name: r.label + (i ? ', from' : ', to'), now: () => nowOf(r.key).on[1 - i] }],
     take: v => edit(f => { const to = endMoved(nowOf(r.key).on, i, v, FILM_WITHIN.nm); setLimitBand(f.make, r.key, to.join() === r.base.join() ? null : to); }) });

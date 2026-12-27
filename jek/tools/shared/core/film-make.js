@@ -71,10 +71,10 @@ const pctIn = (v, dp) => +Math.min(100, Math.max(0, v)).toFixed(dp);
 const up = v => { if (Number.isNaN(v)) return NaN; if (!(v > 1e-9)) return 0.01; const e = Math.floor(Math.log10(v)) - 1; return pctIn(e < 0 ? Math.ceil(v * Math.pow(10, -e) - 1e-9) / Math.pow(10, -e) : Math.ceil(v), Math.max(0, -e)); };
 const down = v => pctIn(Math.floor(v * 10 + 1e-6) / 10, 1);
 /* whether a figure is on the right side of its limit (or on it, but for rounding) */
-const limitMet = (v, op, limit) => (op === 'le' ? v <= limit + 1e-9 : v >= limit - 1e-9);
+export const limitMet = (v, op, limit) => (op === 'le' ? v <= limit + 1e-9 : v >= limit - 1e-9);
 /* a range of wavelengths in words, or the one */
 export const rangeText = r => (r[1] > r[0] ? specNum(r[0]) + '–' + specNum(r[1]) + ' nm' : specNum(r[0]) + ' nm');
-/* The requirement rows for the coating: [{ key, q ('R' | 'T'), label, op ('le' | 'ge'), value, auto (not set by hand), design,
+/* The requirement rows for the coating: [{ key, q ('R' | 'T'), label, op ('le' | 'ge'), value, auto (not set by hand), design, at ({ nm, deg } where the design gives that; null for a mean),
    ok, where, on: [from, to] nm, base (its wavelengths when it has none of its own), own, used }]. allLimits gives every
    one that there could be, used or not; makeLimits those the coating is accepted against. reading: what has been read of it
    already (film-band.js readCoat). Where the substrate has no index somewhere in the band or at λ₀ there is nothing the
@@ -85,16 +85,17 @@ export function allLimits(f, spec, make, reading = readCoat(f.layers, spec)) {
   // a quantity over the band, a part of it (part: an edge's side), or wavelengths of a limit's own (own), wherever they are; T is what R
   // leaves where no layer absorbs over them
   const read = (q, part = 'band', own) => { const b = own ? reading.over(own) : reading.parts.find(p => p.key === part).band, as = b.as || (b.as = {}); return as[q] || (as[q] = bandAs(b, q)); };
-  const most = b => pc(bandWorst(b, 'le').v), least = b => pc(b.whole ? 1 - bandWorst(b.whole, 'le').v : bandWorst(b, 'ge').v), mean = b => pc(bandMean(b));
+  // (each gives the figure in %, and where it is: { nm, deg })
+  const most = b => { const w = bandWorst(b, 'le'); return [pc(w.v), w]; }, least = b => { const w = b.whole ? bandWorst(b.whole, 'le') : bandWorst(b, 'ge'); return [pc(b.whole ? 1 - w.v : w.v), w]; }, mean = b => [pc(bandMean(b)), null];
   const rows = [], got = key => rows.find(r => r.key === key);
   /* o.on: its wavelengths, the band's unless given (part: which side of an edge they are); more: there only when asked for; fixed: at λ₀, which it keeps */
   // (by: what an automatic one is, for autoWords: the reflectance 'wanted' of a splitter with its tolerance, what the limit on R max 'leaves', or, else, the design's)
   const row = (key, label, op, of, dflt, o = {}) => {
     const w = !o.fixed && bands[key], base = o.on || whole;
     if (!w && o.on === null) return;
-    const design = known ? of(read(label[0], o.part, w || (o.fixed ? o.on : null))) : NaN;
+    const [design, at] = known ? of(read(label[0], o.part, w || (o.fixed ? o.on : null))) : [NaN, null];
     const value = set[key] !== undefined ? set[key] : known ? dflt(design, w) : NaN;
-    rows.push({ key, q: label[0], label, op, value, auto: set[key] === undefined, design, ok: limitMet(design, op, value), where: rangeText(w || base), on: w || base, base, own: !!w, fixed: !!o.fixed, by: o.by || 'design', used: o.more ? use[key] === true : use[key] !== false });
+    rows.push({ key, q: label[0], label, op, value, auto: set[key] === undefined, design, at, ok: limitMet(design, op, value), where: rangeText(w || base), on: w || base, base, own: !!w, fixed: !!o.fixed, by: o.by || 'design', used: o.more ? use[key] === true : use[key] !== false });
   };
   const at0 = { on: [spec.design, spec.design], fixed: true, more: true }, tol = (make && make.splitTol) || 3;
   const some = v => up(v * 1.5), nearly = v => Math.min(99.9, down(v - 0.1)), tLess = v => down(v - 0.5);
@@ -111,7 +112,7 @@ export function allLimits(f, spec, make, reading = readCoat(f.layers, spec)) {
     // what is let through when as much is reflected as may be (the limit above, set or not), less the most the stack absorbs
     row('tmin', 'T min', 'ge', least, (v, w) => {
       const max = got('max'); if (!max.used) return tLess(v);
-      const T = read('T', undefined, w), lost = T.whole ? 0 : most(read('A', undefined, w)), left = 100 - max.value - lost;
+      const T = read('T', undefined, w), lost = T.whole ? 0 : most(read('A', undefined, w))[0], left = 100 - max.value - lost;
       return lost > 1e-7 ? down(left) : pctIn(100 - max.value, 6);
     }, { by: got('max').used ? 'leaves' : 'design' });
     row('lamlo', 'R at λ₀, least', 'ge', least, () => pctIn(spec.R - tol, 6), { ...at0, ...by }); row('lamhi', 'R at λ₀, most', 'le', most, () => pctIn(spec.R + tol, 6), { ...at0, ...by });
@@ -124,9 +125,11 @@ export function allLimits(f, spec, make, reading = readCoat(f.layers, spec)) {
   }
   return rows;
 }
+/* names in a row: a, b and c */
+export const andList = a => (a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a[0] || '');
 /* what the automatic ones of the limits are, in words that follow "no limit was given": '' when there is none */
 export function autoWords(rows, spec, make) {
-  const auto = by => rows.filter(r => r.auto && r.by === by).map(r => r.label), list = a => (a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a[0]), out = [];
+  const auto = by => rows.filter(r => r.auto && r.by === by).map(r => r.label), list = andList, out = [];
   const wanted = auto('wanted'), leaves = auto('leaves'), design = auto('design');
   if (!wanted.length && !leaves.length) return design.length ? 'no limit was given, so ' + (design.length > 1 ? 'they are' : 'it is') + ' what the design does, with a margin' : '';
   if (wanted.length) out.push(list(wanted) + (wanted.length > 1 ? ' are' : ' is') + ' the reflectance wanted, ' + specNum(spec.R) + '% ± ' + specNum((make && make.splitTol) || 3) + '%');

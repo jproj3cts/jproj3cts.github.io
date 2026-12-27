@@ -6,7 +6,7 @@ import { METAL_NAMES, METAL_NK, metalRange, metalSource } from './metals.js';
 import { CATALOG } from './glass-catalog.js';
 import { catalogIndex, catalogN, catalogRange, glassAlpha, rangeWords, transRange } from './glass-cat.js';
 import { normFilmTol } from './film-tol.js';
-import { makeLimits, normMake, specNum } from './film-make.js';
+import { makeLimits, normMake, specNum, surfaceT } from './film-make.js';
 
 /* ==========================================================================
    A coating, as JEKfilm keeps it: a .jekfilm file, one design to a file.
@@ -267,4 +267,16 @@ export function filmCurves(f, tops) {
     nms = [...under, ...nms, ...over];
   }
   return { spec, nms, R0, Rt, want: nms.map(nm => (nm < spec.lo || nm > spec.hi ? NaN : coatWant(spec, nm))), own: own.length ? [nms[0], nms[nms.length - 1]] : null, A };
+}
+/* the curves as the quantity shown: R as drawn, T worked out at the same points, A what is left */
+export function filmCurvesQ(f, q) {
+  const C = filmCurves(f, q || 'R'), spec = C.spec, ciOf = d => Math.cos(d * Math.PI / 180);
+  if (q === 'R' || !q) return { ...C, q: 'R' };
+  const a0 = spec.theta0 || 0, tBand = d => C.nms.map(nm => surfaceT(f.layers, spec, ciOf(d), nm));
+  const T0 = tBand(a0), Tt = C.Rt ? tBand(spec.theta) : null;
+  const Ts = C.A.degs.map(d => surfaceT(f.layers, spec, ciOf(d), spec.design, 's')), Tp = C.A.degs.map(d => surfaceT(f.layers, spec, ciOf(d), spec.design, 'p'));
+  if (q === 'T') return { ...C, q, R0: T0, Rt: Tt, want: C.want.map(v => 1 - v), A: { degs: C.A.degs, s: Ts, p: Tp } };
+  // A is what is left: rounding leaves ~1e-16 for a lossless stack, which is nothing
+  const left = (R, T) => R.map((r, i) => { const a = 1 - r - T[i]; return a < 1e-9 ? 0 : a; });
+  return { ...C, q, R0: left(C.R0, T0), Rt: Tt ? left(C.Rt, Tt) : null, want: null, A: { degs: C.A.degs, s: left(C.A.s, Ts), p: left(C.A.p, Tp) } };
 }

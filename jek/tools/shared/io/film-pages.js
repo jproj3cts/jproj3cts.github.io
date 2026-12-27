@@ -1,5 +1,5 @@
 import { layerK, layerN, qwot } from '../core/coatings.js';
-import { FILM_TARGETS, coatedAt, filmCurves, filmSpec, indexNotes, layerMaterial, noFigures, subLabelOf, subNoIndex, thickFringes } from '../core/film.js';
+import { FILM_TARGETS, coatedAt, filmCurvesQ, filmSpec, indexNotes, layerMaterial, noFigures, subLabelOf, subNoIndex, thickFringes } from '../core/film.js';
 import { MAKE_DURABILITY, autoWords, drawingNote, limText, makeLimits, mediumText, noSide, runsKnown, runsShare, specNum, splitPols } from '../core/film-make.js';
 
 /* ==========================================================================
@@ -7,7 +7,7 @@ import { MAKE_DURABILITY, autoWords, drawingNote, limText, makeLimits, mediumTex
    pages, two for a short stack and as many as its layers need for a long one. The app supplies the drawing context. Page 1 is the order: the coating and its substrate, the performance it is
    accepted against, reflectance and transmittance (with the design's own value beside each limit), durability, how it
    is checked, and the note for the part's drawing. The design behind it follows from page 2: the layers (material, index, physical and optical thickness),
-   the reflectance across the band and against the angle, and the tolerance run when there is one for this design.
+   the reflectance across the band and against the angle, the transmittance too where a limit on it is ordered, and the tolerance run when there is one for this design.
    The pages alone, from the coating and what is given with it (o: date, tol a tolerance run, yield its yield), so JEKray
    builds the same pages for a coated lens face (Make the part). Saving them is JEKfilm's io/film-spec.js.
    ========================================================================== */
@@ -164,25 +164,29 @@ function specPages(PageContext, f, o, named) {
   if (X.fixed) spara(pg, X.fixed);
   for (const t of X.beyond) spara(pg, t);
   for (const m of X.own) sownTable(pg, m);
-  const C = filmCurves(f, 'R');
+  // the curves: R, and T under it where a limit on T was given
   pg.y += 12;
   sroom(pg, 212); pg.at.curves = pg.all.length;
-  // (a band of one wavelength: its point, with a little on either side of it for the limits)
-  // (past the band as far as a limit with wavelengths of its own goes; what is judged there and over the band sets the scale)
-  const over = C.own || (s.hi > s.lo ? [s.lo, s.hi] : [s.lo * 0.995, s.lo * 1.005]), what = d => 'R' + (d > 0 && s.pol !== 'avg' ? s.pol : '') + ' at ' + N(d) + '°', ink = d => FP_POL[d > 0 ? s.pol : 'avg'];
-  const judged = C.nms.map(nm => nm >= s.lo && nm <= s.hi || rows.some(r => nm >= r.on[0] && nm <= r.on[1])), of = q => q.ys.filter((v, i) => isFinite(v) && (q.xs !== C.nms || judged[i]));
-  const series = [{ label: what(s.theta0), ink: ink(s.theta0), xs: C.nms, ys: C.R0.map(v => 100 * v) }];
-  if (C.Rt) series.push({ label: what(s.theta), ink: ink(s.theta), dash: 'long', xs: C.nms, ys: C.Rt.map(v => 100 * v) });
-  // (a limit on the largest or the least is a line that no point may cross; one on the mean is no such line, and is on page 1)
-  //  Each over its own wavelengths, as far as the plot goes; at one wavelength, a short line there
-  const near = (over[1] - over[0]) / 100, seen = r => (s.hi === s.lo && !r.own ? over : r.on[1] > r.on[0] ? r.on : [r.on[0] - near, r.on[0] + near]).map(v => Math.min(over[1], Math.max(over[0], v)));
-  const lines = rows.filter(q => q.q === 'R' && q.key !== 'mean').map(r => ({ r, xs: seen(r) })).filter(q => q.xs[1] > q.xs[0]);
-  for (const [i, { r, xs }] of lines.entries()) series.push({ label: i ? '' : lines.length > 1 ? 'limits' : r.label.replace('λ₀', N(s.design) + ' nm') + ' limit', ink: '#888', dash: true, xs, ys: [r.value, r.value] });
-  const top = Math.min(100, Math.max(0.005, 1.15 * Math.max(...series.flatMap(of))));
-  splot(pg, FP_M, 240, 190, { title: 'Reflectance against wavelength', xTitle: 'wavelength (nm)', yTitle: 'R (%)', xr: over, yr: [s.target === 'hr' ? Math.max(0, Math.floor(Math.min(100, ...series.flatMap(of)) - 1)) : 0, top], series });
-  splot(pg, FP_M + 259, 240, 190, { title: 'Reflectance against angle at ' + N(s.design) + ' nm', xTitle: 'angle of incidence (deg)', yTitle: 'R (%)', xr: [0, 89], yr: [0, 100],
-    series: [{ label: 'Rs', ink: FP_POL.s, xs: C.A.degs, ys: C.A.s.map(v => 100 * v) }, { label: 'Rp', ink: FP_POL.p, xs: C.A.degs, ys: C.A.p.map(v => 100 * v) }] });
-  pg.y += 222;
+  for (const [q, name] of rows.some(r => r.q === 'T' && !r.auto) ? [['R', 'Reflectance'], ['T', 'Transmittance']] : [['R', 'Reflectance']]) {
+    const C = filmCurvesQ(f, q);
+    if (q === 'T') { pg.y += 4; sroom(pg, 212); }
+    // (a band of one wavelength: its point, with a little on either side of it for the limits)
+    // (past the band as far as a limit with wavelengths of its own goes; what is judged there and over the band sets the scale)
+    const over = C.own || (s.hi > s.lo ? [s.lo, s.hi] : [s.lo * 0.995, s.lo * 1.005]), what = d => q + (d > 0 && s.pol !== 'avg' ? s.pol : '') + ' at ' + N(d) + '°', ink = d => FP_POL[d > 0 ? s.pol : 'avg'];
+    const judged = C.nms.map(nm => nm >= s.lo && nm <= s.hi || rows.some(r => nm >= r.on[0] && nm <= r.on[1])), of = x => x.ys.filter((v, i) => isFinite(v) && (x.xs !== C.nms || judged[i]));
+    const series = [{ label: what(s.theta0), ink: ink(s.theta0), xs: C.nms, ys: C.R0.map(v => 100 * v) }];
+    if (C.Rt) series.push({ label: what(s.theta), ink: ink(s.theta), dash: 'long', xs: C.nms, ys: C.Rt.map(v => 100 * v) });
+    // (a limit on the largest or the least is a line that no point may cross; one on the mean is no such line, and is on page 1)
+    //  Each over its own wavelengths, as far as the plot goes; at one wavelength, a short line there
+    const near = (over[1] - over[0]) / 100, seen = r => (s.hi === s.lo && !r.own ? over : r.on[1] > r.on[0] ? r.on : [r.on[0] - near, r.on[0] + near]).map(v => Math.min(over[1], Math.max(over[0], v)));
+    const lines = rows.filter(r => r.q === q && !/mean/.test(r.key)).map(r => ({ r, xs: seen(r) })).filter(x => x.xs[1] > x.xs[0]);
+    for (const [i, { r, xs }] of lines.entries()) series.push({ label: i ? '' : lines.length > 1 ? 'limits' : r.label.replace('λ₀', N(s.design) + ' nm') + ' limit', ink: '#888', dash: true, xs, ys: [r.value, r.value] });
+    const all = series.flatMap(of), top = q === 'T' && Math.max(...all) > 20 ? 100 : Math.min(100, Math.max(0.005, 1.15 * Math.max(...all)));
+    splot(pg, FP_M, 240, 190, { title: name + ' against wavelength', xTitle: 'wavelength (nm)', yTitle: q + ' (%)', xr: over, yr: [(q === 'T' ? Math.min(...all) > 80 : s.target === 'hr') ? Math.max(0, Math.floor(Math.min(100, ...all) - 1)) : 0, top], series });
+    splot(pg, FP_M + 259, 240, 190, { title: name + ' against angle at ' + N(s.design) + ' nm', xTitle: 'angle of incidence (deg)', yTitle: q + ' (%)', xr: [0, 89], yr: [0, 100],
+      series: [{ label: q + 's', ink: FP_POL.s, xs: C.A.degs, ys: C.A.s.map(v => 100 * v) }, { label: q + 'p', ink: FP_POL.p, xs: C.A.degs, ys: C.A.p.map(v => 100 * v) }] });
+    pg.y += 222;
+  }
   const run = none ? null : o.tol || null;
   if (run) {
     shead(pg, 'Tolerance', 130);

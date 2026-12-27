@@ -5,7 +5,7 @@ import { h } from '../../../shared/ui/dom.js';
    ticks, both ends of the x axis marked, the y axis run on to its next mark, the series with a key, and a readout of each
    series at its point nearest the pointer, where the cursor stands (the x read and the values are the same point's, as worked
    out: nothing between two points is guessed). o = { label, xTitle, yTitle, xr, yr, series: [{ label, cls, xs, ys, kind }], H,
-   marks: [x…], also: words for the key's end }. A series' kind: none a full line, 'long' long dashes, 'dash' and 'dot' what is
+   marks: [x…], zones: [{ on: [from, to], cls, label }] shaded behind, roundX: round ticks alone along x, also: words for the key's end }. A series' kind: none a full line, 'long' long dashes, 'dash' and 'dot' what is
    only there to compare with, and not read out. Its colour is its class (style.css), one colour one thing on every plot:
    mean the mean of s and p (or the light square on), s and p those; tgt what is wanted, bare the bare surface.
    The drawing is made for the size it has on the page and made again when that changes (its units are the page's pixels),
@@ -28,14 +28,17 @@ export function tickTexts(ts) {
   const figs = v => (isFinite(step) && v ? Math.min(12, Math.max(1, Math.floor(Math.log10(Math.abs(v)) + 1e-9) - Math.floor(Math.log10(step) + 1e-9) + 1)) : 6);
   return ts.map(v => (v !== 0 && (top >= 1e6 || Math.abs(v) < 1e-3) ? v.toExponential(Math.max(1, figs(v) - 1)) : String(+v.toPrecision(Math.max(6, figs(v))))));
 }
-/* the marks of an axis w pixels long: both its ends, and as many round ones between as have room for their writing */
-const PLOT_CH = 7.3, PLOT_R = 10;                      // (a figure's width in the plots' own letters; the room right of a plot)
-export function axisMarks(a, b, w) {
+/* the marks of an axis w pixels long: both its ends, and as many round ones between as have room for their writing; round: the round ones
+   alone, for an axis whose end is nothing in itself */
+const PLOT_CH = 7.3, PLOT_R = 10, TICK_GAP = 9;        // (a figure's width in the plots' own letters; the room right of a plot, and between two figures under it)
+export function axisMarks(a, b, w, round) {
   const marksOf = n => {
-    const ts = [...new Set([a, ...niceTicks(a, b, n), b])], all = tickTexts(ts), top = ts.length - 1;
+    const ts = round ? niceTicks(a, b, n) : [...new Set([a, ...niceTicks(a, b, n), b])], all = tickTexts(ts), top = round ? Infinity : ts.length - 1;
     const marks = ts.map((t, i) => ({ t, s: all[i], end: !i || i === top, x: w * (t - a) / ((b - a) || 1), half: PLOT_CH * all[i].length / 2 }));
-    const clear = (p, q) => p.x + p.half + 5 <= q.x - q.half, last = marks[top], from = Math.min(last.x - last.half, w + PLOT_R - 1 - 2 * last.half);
-    const kept = marks.filter(m => m.end || (clear(marks[0], m) && m.x + m.half + 5 <= from));
+    const clear = (p, q) => p.x + p.half + TICK_GAP <= q.x - q.half;
+    if (round) return { kept: marks, fits: marks.every((m, i) => !i || clear(marks[i - 1], m)), even: true };
+    const last = marks[top], from = Math.min(last.x - last.half, w + PLOT_R - 1 - 2 * last.half);
+    const kept = marks.filter(m => m.end || (clear(marks[0], m) && m.x + m.half + TICK_GAP <= from));
     return { kept, fits: kept.every((m, i) => !i || m.end || clear(kept[i - 1], m)), even: kept.length === marks.length && niceTicks(a, b, n).length === marks.length };
   };
   const ways = [7, 6, 5, 4, 3, 2].map(marksOf), good = ways.filter(q => q.fits);
@@ -59,14 +62,20 @@ export function linePlotSvg(parent, o) {
   const X = v => L + (W - L - R) * (v - xr[0]) / ((xr[1] - xr[0]) || 1), Y = v => H - B - (H - B - T) * (v - yr[0]) / ((yr[1] - yr[0]) || 1);
   function draw(w, h0) {
     W = w; H = h0;
-    const grid = sv('g', { class: 'grid' }), axes = sv('g', { class: 'axes' });
-    for (const { t, s, half } of axisMarks(xr[0], xr[1], W - L - R)) {
+    const grid = sv('g', { class: 'grid' }), back = sv('g', { class: 'zones' }), axes = sv('g', { class: 'axes' });
+    for (const { t, s, half } of axisMarks(xr[0], xr[1], W - L - R, o.roundX)) {
       grid.append(sv('line', { x1: X(t), x2: X(t), y1: T, y2: H - B })); axes.append(sv('text', { x: Math.max(1 + half, Math.min(W - 1 - half, X(t))), y: H - B + 16, 'text-anchor': 'middle' }, s));
     }
     for (const [i, t] of ty.entries()) { grid.append(sv('line', { x1: L, x2: W - R, y1: Y(t), y2: Y(t) })); axes.append(sv('text', { x: L - 6, y: Y(t) + 4, 'text-anchor': 'end' }, sy[i])); }
     axes.append(sv('rect', { x: L, y: T, width: W - L - R, height: H - B - T, class: 'frame' }),
       sv('text', { x: (L + W - R) / 2, y: H - 5, 'text-anchor': 'middle', class: 'title' }, o.xTitle || ''),
       sv('text', { x: 13, y: (T + H - B) / 2, 'text-anchor': 'middle', class: 'title', transform: `rotate(-90 13 ${(T + H - B) / 2})` }, o.yTitle || ''));
+    // zones: what the plot runs through (the layers of a stack), shaded, named where the name fits
+    for (const z of o.zones || []) {
+      const x = X(z.on[0]), w = X(z.on[1]) - x;
+      back.append(sv('rect', { x, y: T, width: Math.max(0, w), height: H - B - T, class: z.cls }));
+      if (w > 6.6 * z.label.length + 6) back.append(sv('text', { x: x + w / 2, y: T + 13, 'text-anchor': 'middle' }, z.label));
+    }
     // marks: upright lines at given x (the interfaces of a stack), drawn with the grid
     for (const m of o.marks || []) if (m >= xr[0] && m <= xr[1]) grid.append(sv('line', { x1: X(m), x2: X(m), y1: T, y2: H - B, class: 'mark' }));
     const lines = sv('g', { 'clip-path': `url(#clip${o.id})` });
@@ -80,11 +89,11 @@ export function linePlotSvg(parent, o) {
     cursor = sv('line', { class: 'cursor', y1: T, y2: H - B, visibility: 'hidden' });
     if (svg.firstChild) svg.replaceChildren();
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-    svg.append(grid, axes, sv('defs', null, sv('clipPath', { id: 'clip' + o.id }, sv('rect', { x: L, y: T - 1, width: W - L - R, height: H - B - T + 2 }))), lines, cursor);
+    svg.append(back, grid, axes, sv('defs', null, sv('clipPath', { id: 'clip' + o.id }, sv('rect', { x: L, y: T - 1, width: W - L - R, height: H - B - T + 2 }))), lines, cursor);
   }
   draw(520, H0);
   const read = h('div', { class: 'film-read mono', 'aria-live': 'off' }, ' ');
-  const key = h('div', { class: 'film-key' }, ...o.series.filter(s => s.label).map(s => h('span', { class: s.cls || '' }, h('i', { class: s.kind || null }), s.label)), o.also ? h('span', null, o.also) : null);
+  const key = h('div', { class: 'film-key' }, ...o.series.filter(s => s.label).map(s => h('span', { class: s.cls || '' }, h('i', { class: s.kind || null }), s.label)), ...[...new Map((o.zones || []).map(z => [z.label, z])).values()].map(z => h('span', { class: 'film-zone' }, h('i', { class: z.cls }), z.label)), o.also ? h('span', null, o.also) : null);
   svg.addEventListener('pointermove', e => {
     const r = svg.getBoundingClientRect(), x = xr[0] + ((e.clientX - r.left) * W / r.width - L) / (W - L - R) * (xr[1] - xr[0]);
     if (x < xr[0] || x > xr[1]) { cursor.setAttribute('visibility', 'hidden'); return; }

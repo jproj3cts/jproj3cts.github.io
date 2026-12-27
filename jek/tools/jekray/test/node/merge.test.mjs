@@ -125,7 +125,7 @@ test('a JEKfilm coating: compared setting by setting and layer by layer; merged 
   const d = diffProject(base, b);
   assert.deepEqual(d.settings.map(s => [s.key, s.from, s.to]), [['band to (nm)', 650, 700]]);
   assert.deepEqual(d.items.map(i => [i.kind, i.change, i.label]), [['layers', 'changed', '2'], ['layers', 'added', '4']]);
-  assert.deepEqual(d.items[0].fields, [{ key: 'd', from: 65.5, to: 70 }]);
+  assert.deepEqual(d.items[0].fields, [{ key: 'd', from: 65.5, to: 70, label: 'Thickness', unit: 'nm' }], 'in the designer’s words, with its unit (FB-129)');
   assert.equal(d.count, 3);
   assert.equal(diffProject(base, film({}, L)).count, 0, 'the same coating: no changes');
   // merge: one side's band, the other's layers, both kept

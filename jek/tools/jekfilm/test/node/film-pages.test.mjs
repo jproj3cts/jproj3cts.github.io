@@ -169,3 +169,11 @@ test('a metal’s index has its source, one’s own film its table, and no colou
     const [s, pp] = ink('angle'), black = '#1a1a1a'; assert.deepEqual(ink('band'), [black, { avg: black, s, p: pp }[pol]], pol); assert.equal(new Set([s, pp, black]).size, 3); assert.deepEqual(long2.filter(l => at(l) === 'band').map(l => l.dash), [false, true]);
   }
 });
+test('a limit given on T has the design’s T beside it on the pages, with the limit drawn over its own wavelengths; without one there is none (FB-125)', () => {
+  const f = load('longpass-600'), has = (g, t) => pagesOf(g, false).flatMap(p => p.text).filter(q => q.t === t).length;
+  const g = normFilm({ ...f, make: { limits: { refl: 97, tpass: 95 }, bands: { refl: [460, 570], tpass: [630, 750] }, use: { pass: false } } }), pages = pagesOf(g, false), p = pages.find(q => q.text.some(x => x.t === 'Transmittance against wavelength'));
+  assert.equal(has(f, 'Transmittance against wavelength'), 0); assert.ok(p && has(g, 'Transmittance against wavelength') === 1 && has(g, 'Reflectance against wavelength') === 1); assert.ok(p.text.some(q => q.t === 'T min, passed side limit'), 'its key');
+  const at = p.text.find(q => q.t === 'Transmittance against wavelength').y, flat = p.lines.filter(l => l.dash && l.pts.length === 2 && l.pts[0][1] === l.pts[1][1] && l.pts[0][1] > at && l.pts[1][0] - l.pts[0][0] > 30 && l.pts[1][0] < 300); assert.equal(flat.length, 1, 'its limit');
+  // (its curve is under the limit somewhere over 630–750 nm: 93.5 against 95)
+  const c = p.lines.find(l => !l.dash && l.pts.length >= 121 && l.pts[0][1] > at), [a, b] = flat[0].pts; assert.ok(c.pts.some(q => q[0] >= a[0] && q[0] <= b[0] && q[1] > a[1] + 0.5) && c.pts.some(q => q[0] >= a[0] && q[0] <= b[0] && q[1] < a[1]));
+});

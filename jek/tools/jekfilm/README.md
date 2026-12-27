@@ -23,6 +23,10 @@ benches that use it. Served as `jek/tools/jekfilm.html`, built from the sources 
   coefficients, copied; `.github/scripts/film-integration.test.mjs` checks them against JEKray), `filmSpec` (what coatdesign.js takes, with the glass's index at each wavelength as `nsAt`),
   `filmToCoat` (what a JEKray face takes: `normCoat` mode `stack`). RF matching layers are not JEKfilm's: they stay
   with the RF designer.
+- `../shared/core/film-mats.js` holds the published films' n and k by wavelength (written by `../shared/films.mjs` from the
+  refractiveindex.info database) and `film-index.js` reads them: a layer's `mat` names one, or is a table of one's own, and
+  `coatings.js` `layerN` / `layerK` give any layer's index at a wavelength. A layer without `mat` has the one index `n`, and reads
+  to the last bit as it did before films were held (`test/node/fixed/`). `src/ui/own-film.js` takes in a table.
 - `../shared/core/film-tol.js` and `film-make.js` calculate tolerances and manufacturing limits. The editor, extra optimisation tools and field plot stay in JEKfilm.
 - `../shared/io/film-pages.js` lays out the coating specification. `src/io/film-spec.js` supplies the drawing context and saves the PDF.
 - The work that takes its time (the thicknesses, the needle, the materials, the tolerance run with its yield) goes through

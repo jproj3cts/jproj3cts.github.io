@@ -2,12 +2,13 @@ import { h } from '../../../shared/ui/dom.js';
 import { appHooks } from '../../../shared/core/app-hooks.js';
 import { designPro, proMark } from '../../../shared/ui/pro.js';
 import { track } from '../../../shared/io/usage.js';
-import { COAT_MATERIALS, qwot } from '../../../shared/core/coatings.js';
-import { METAL_NAMES, metalCovers, metalNK } from '../../../shared/core/metals.js';
+import { chosenLayer, coatPreset, filmLayerOf, publishedFor, layerAbsorbs, layerChoice, layerChoices, layerK, layerN, qwot, withFilms } from '../../../shared/core/coatings.js';
+import { filmMatSource } from '../../../shared/core/film-index.js';
+import { METAL_NAMES, metalCovers } from '../../../shared/core/metals.js';
 import { coatNs, stackR } from '../../../shared/core/coatdesign.js';
 import { bandMean, bandOf, bandWorst, coatPoints, filmMerit, judgedWorst, reflectAt } from '../../../shared/core/film-band.js';
 import {
-  dsFix, FILM_GLASSES, FILM_PRESETS, FILM_TARGETS, filmCurves, filmPreset, filmSpec, newFilm, noFigures, normFilm, specKnown, subAbsorbed,
+  coatedAt, dsFix, indexNotes, layerMaterial, FILM_GLASSES, FILM_PRESETS, FILM_TARGETS, filmCurves, filmPreset, filmSpec, newFilm, noFigures, normFilm, specKnown, subAbsorbed,
   subClear, subIndex, subNoIndex, subOutOfRange, subTransRange, thickFringes
 } from '../../../shared/core/film.js';
 import { CATALOG } from '../../../shared/core/glass-catalog.js';
@@ -17,6 +18,7 @@ import { searchRun } from '../page/film-search.js';
 import { besideLimit, filmYieldOf, roundNear, roundWorse, runsKnown, runsShare, specNum, surfaceT } from '../../../shared/core/film-make.js';
 import { hushTyped, toast } from './bar.js';
 import { numBox, takeTyped } from './num-box.js';
+import { ownFilm } from './own-film.js';
 import { stackField } from '../core/film-field.js';
 import { placeNow, placeSplit, placeStep } from '../../../shared/core/bench-place.js';
 
@@ -371,8 +373,17 @@ function plotsCard() {
   const sw = h('div', { class: 'film-qsw', role: 'radiogroup', 'aria-label': 'What the plots show' },
     ...Object.entries(FILM_QS).map(([k, t]) => h('button', { type: 'button', role: 'radio', 'aria-checked': String(k === q), class: k === q ? 'on' : null, 'data-q': k, onclick: () => setFilmQ(k) }, t)));
   const out = section(Q, sw, wrap);
-  if (q === 'A' && !film.layers.some(L => L.metal)) out.insertBefore(h('p', { class: 'rt-lsub' }, 'No metal in this stack: the dielectric layers are taken as lossless, so nothing is absorbed.'), wrap);
+  if (q === 'A' && !film.layers.some(L => layerAbsorbs(L, spec.lo, spec.hi) || layerAbsorbs(L, spec.design, spec.design))) out.insertBefore(h('p', { class: 'rt-lsub' }, 'No metal in this stack, and its other layers have no absorption here, so nothing is absorbed.'), wrap);
   return out;
+}
+/* under the layers: whose indices they are, which are the same at every wavelength, and which films the band is beyond;
+   and, where a fixed index is a film's of the list, the published one offered (a coating is never changed by itself) */
+function indexLines(spec) {
+  const X = indexNotes(film.layers, coatedAt(spec)), can = film.layers.some(L => publishedFor(L, spec.design));
+  return [...X.beyond.map(t => h('p', { class: 'film-warn film-beyond' }, t)),
+    X.fixed ? h('p', { class: 'rt-lsub', id: 'filmFixed' }, X.fixed, can ? ' ' : null, can ? h('button', { class: 'film-tbtn', type: 'button', id: 'filmPublished', title: 'Each layer named after a film takes that film’s published n(λ), as thick in waves at λ₀ as it was',
+      onclick: () => { edit(f => { f.layers = withFilms(f.layers, f.spec.design); }); toast('The layers have their films’ published n(λ) now, and the figures have changed. Undo brings the fixed indices back'); } }, 'Use the published n(λ)') : null) : null,
+    X.sources.length ? dsHelp('Published n(λ) are of films as measured: your coater’s will differ.', X.sources.join(' ')) : null].filter(Boolean);
 }
 function layersCard(spec) {
   const layers = film.layers, S = film.spec;
@@ -382,34 +393,33 @@ function layersCard(spec) {
     h('tr', { class: 'film-medium' }, h('td', { class: 'n' }, '—'), h('td', null, 'Incident medium'), h('td', { class: 'n mono' }, (+S.n0).toFixed(3)), h('td', { class: 'n' }, '∞'), h('td'), h('td'))));
   let total = 0;
   layers.forEach((L, k) => {
-    const qw = qwot(L.n, spec.design); total += L.d;
-    // the material: a dielectric by its index, or a metal (absorbing, its index from its measured table)
-    const opts = COAT_MATERIALS.map(([v, t]) => [String(+v), t]);
-    if (!L.metal && !opts.some(o => Math.abs(+o[0] - L.n) < 1e-9)) opts.push([String(+L.n), 'n = ' + dsFmt(L.n, 4)]);
+    const nk = [layerN(L, spec.design), layerK(L, spec.design)], qw = qwot(nk[0], spec.design); total += L.d;
+    // the material: a published film, a table or an index of one's own, or a metal (absorbing, its index from its measured table)
+    const opts = layerChoices(L, layers, spec.design);
     for (const [m, nm] of Object.entries(METAL_NAMES)) opts.push(['metal:' + m, nm + ' (' + m + ', metal)']);
-    opts.push(['custom', 'Index of my own…']);
-    const mat = dsSelect(opts, L.metal ? 'metal:' + L.metal : String(+L.n), v => {
+    opts.push(['custom', 'Index of my own…'], ['table', 'n(λ) table of my own…']);
+    const mat = dsSelect(opts, layerChoice(L, layers), v => {
       if (v === 'custom') {
-        const t = prompt('The layer’s index', String(L.n));
+        const t = prompt('The layer’s index, the same at every wavelength', String(+layerN(L, spec.design).toFixed(4)));
         if (t === null) { render(); return; }
-        takeTyped(t, { name: 'Layer ' + (k + 1) + ' index', now: () => film.layers[k].n, refused: render, take: n => edit(f => { f.layers[k].n = n; delete f.layers[k].metal; }) });
+        takeTyped(t, { name: 'Layer ' + (k + 1) + ' index', now: () => film.layers[k].n, refused: render, take: n => edit(f => { f.layers[k].n = n; delete f.layers[k].metal; delete f.layers[k].mat; }) });
       }
-      else if (v.startsWith('metal:')) { const was = L.metal; edit(f => { f.layers[k].metal = v.slice(6); if (!was) f.layers[k].d = 100; }); if (!was) toast('Layer ' + (k + 1) + ' is 100 nm of ' + METAL_NAMES[v.slice(6)].toLowerCase() + ' now'); }
-      else edit(f => { const was = f.layers[k].metal; f.layers[k].n = +v; delete f.layers[k].metal; if (was) f.layers[k].d = qwot(+v, f.spec.design); });
+      else if (v === 'table') { render(); ownFilm(mat => edit(f => { const was = f.layers[k]; if (was) f.layers[k] = filmLayerOf(mat, f.spec.design, was.metal ? undefined : was.d); })); }
+      else if (v.startsWith('metal:')) { const was = L.metal; edit(f => { f.layers[k].metal = v.slice(6); delete f.layers[k].mat; if (!was) f.layers[k].d = 100; }); if (!was) toast('Layer ' + (k + 1) + ' is 100 nm of ' + METAL_NAMES[v.slice(6)].toLowerCase() + ' now'); }
+      else edit(f => { f.layers[k] = chosenLayer(f.layers[k], v, f.layers, f.spec.design); });
     }, 'Layer ' + (k + 1) + ' material');
-    const nk = L.metal ? metalNK(L.metal, spec.design) : null;
-    const nCell = L.metal ? h('span', { title: 'n − ik at λ₀' + (metalCovers(L.metal, spec.design) ? '' : ': beyond its table, its nearest value') }, nk[0].toFixed(3) + ' − ' + nk[1].toFixed(3) + 'i') : (+L.n).toFixed(3);
+    const nCell = L.metal ? h('span', { title: 'n − ik at λ₀' + (metalCovers(L.metal, spec.design) ? '' : ': beyond its table, its nearest value') }, nk[0].toFixed(3) + ' − ' + nk[1].toFixed(3) + 'i') : h('span', { title: L.mat ? 'n at λ₀' + (nk[1] > 0 ? ', k ' + dsFmt(nk[1], 2) : '') + '. ' + filmMatSource(L.mat) : 'The same at every wavelength' }, nk[0].toFixed(3));
     tb.append(h('tr', { class: L.metal ? 'film-metal' : null }, h('td', { class: 'n mono' }, String(k + 1)), h('td', null, mat), h('td', { class: 'n mono' }, nCell),
       h('td', { class: 'n' }, dsNum(() => film.layers[k].d, v => { film.layers[k].d = Math.max(0.01, v); }, 'Layer ' + (k + 1) + ' thickness (nm)', { unit: 'nm', dp: 2 })),
       h('td', { class: 'n mono' }, L.metal ? '—' : (L.d / qw).toFixed(3)),
-      h('td', { class: 'acts' }, L.metal ? null : h('button', { class: 'film-tbtn', type: 'button', title: 'Make this layer a quarter wave at λ₀', onclick: () => edit(f => { f.layers[k].d = qwot(f.layers[k].n, f.spec.design); }) }, 'λ/4'),
+      h('td', { class: 'acts' }, L.metal ? null : h('button', { class: 'film-tbtn', type: 'button', title: 'Make this layer a quarter wave at λ₀', onclick: () => edit(f => { f.layers[k].d = qwot(layerN(f.layers[k], f.spec.design), f.spec.design); }) }, 'λ/4'),
         h('button', { class: 'film-tbtn', type: 'button', title: 'Remove layer ' + (k + 1), 'aria-label': 'Remove layer ' + (k + 1), onclick: () => edit(f => { f.layers.splice(k, 1); }) }, '✕'))));
   });
   if (!layers.length) tb.append(h('tr', null, h('td', { colspan: '6', class: 'film-empty' }, 'No layers: the bare substrate. Add one, or start from a preset.')));
   tbl.append(tb, h('tfoot', null,
     h('tr', { class: 'film-medium' }, h('td', { class: 'n' }, '—'), h('td', null, 'Substrate: ' + (S.sub.glass || 'index of my own')), h('td', { class: 'n mono' }, subClear(S.sub, S.design) ? spec.ns.toFixed(3) : '—'), h('td', { class: 'n' }, '∞'), h('td'), h('td')),
     h('tr', { class: 'film-total' }, h('td'), h('th', { scope: 'row' }, layers.length + (layers.length === 1 ? ' layer' : ' layers')), h('td'), h('td', { class: 'n mono' }, total.toFixed(2)), h('td'), h('td'))));
-  const pre = dsSelect([['', 'Preset…'], ...FILM_PRESETS], '', v => { if (v) edit(f => { f.layers = filmPreset(v, f.spec.design); }); }, 'A preset stack');
+  const pre = dsSelect([['', 'Preset…'], ...FILM_PRESETS], '', v => { if (v) edit(f => { f.layers = withFilms(filmPreset(v, f.spec.design), f.spec.design); }); }, 'A preset stack');
   const opt = proMark(h('button', { class: 'rt-btn primary', type: 'button', id: 'filmOptimise', title: 'Nelder–Mead on the thicknesses, from where they stand, against the target over the band and the angles' }, 'Optimise thicknesses'), 'optimise a coating');
   opt.addEventListener('click', () => pressWork(opt, 'optimise', optimiseNow));
   const needle = proMark(h('button', { class: 'rt-btn', type: 'button', id: 'filmNeedle', title: 'Needle optimisation: thin layers tried at every place in the stack, the best put in and the thicknesses settled, round by round' }, 'Add layers (needle)'), 'optimise a coating');
@@ -419,10 +429,10 @@ function layersCard(spec) {
   return workShown(section('Layers',
     h('div', { class: 'film-twrap' }, tbl),
     h('div', { class: 'film-tools' }, opt,
-      h('button', { class: 'rt-btn', type: 'button', id: 'filmAddLayer', onclick: () => edit(f => { f.layers.push({ n: 1.38, d: qwot(1.38, f.spec.design) }); }) }, 'Add layer'),
+      h('button', { class: 'rt-btn', type: 'button', id: 'filmAddLayer', onclick: () => edit(f => { f.layers.push(...withFilms(coatPreset('mgf2', f.spec.design), f.spec.design)); }) }, 'Add layer'),
       needle, mats,
-      h('button', { class: 'rt-btn', type: 'button', onclick: () => edit(f => { for (const L of f.layers) if (!L.metal) L.d = qwot(L.n, f.spec.design); }) }, 'All quarter waves'),
-      pre, workLine())));
+      h('button', { class: 'rt-btn', type: 'button', onclick: () => edit(f => { for (const L of f.layers) if (!L.metal) L.d = qwot(layerN(L, f.spec.design), f.spec.design); }) }, 'All quarter waves'),
+      pre, workLine()), ...indexLines(spec)));
 }
 /* ---------- the field in the stack: an optional view, shut until asked for; how it is looked at is this browser's, not
    the coating's (nothing of it is saved in the file) ---------- */
@@ -457,7 +467,7 @@ function fieldCard(spec) {
     xTitle: 'Depth from the outer surface (nm)', yTitle: '|E|²', xName: 'nm', yUnit: '', yr: [0, Math.max(0.5, 1.1 * top)], marks: F.bounds,
     series: [{ label: '|E|²', cls: 's0', xs: F.z, ys: F.E2 }] });
   const N = film.layers.length, hi = F.peaks.reduce((a, b) => (b.E2 > a.E2 ? b : a)), onto = F.bounds.findIndex(z => Math.abs(z - hi.z) < 1e-6), edge = F.edges.slice(0, -1).reduce((a, v, k) => (v > a.v ? { v, k } : a), { v: -1, k: 0 });
-  const mat = L => (L.metal ? METAL_NAMES[L.metal] || L.metal : (COAT_MATERIALS.find(([v]) => Math.abs(+v - L.n) < 1e-9) || [0, 'n = ' + dsFmt(L.n, 4)])[1].replace(/ \([\d.]+\)$/, ''));
+  const mat = L => (L.metal ? METAL_NAMES[L.metal] || L.metal : layerMaterial(L.mat ? L : { n: +dsFmt(L.n, 4) }));
   const layer = j => j + ' (' + mat(film.layers[j - 1]) + ')', between = k => (k === N ? 'layer ' + layer(N) + ' and the substrate' : 'layers ' + layer(k) + ' and ' + layer(k + 1));
   // (a peak on a boundary is in both of the layers that meet there)
   const rows = [['Outer surface', dsFix(F.surface, 3), '0'],

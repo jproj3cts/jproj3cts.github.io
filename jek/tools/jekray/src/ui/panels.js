@@ -17,9 +17,10 @@ import { FIBRE_NG } from '../core/coherence.js';
 import { PULSE_SAMPLES, applyPulse, fibreDisp, fibreGDD, fibreGamma, pulseDnu } from '../core/pulses.js';
 import { deg } from '../core/maths.js';
 import { nextName, normCoat, project, typeLabel } from '../state/project.js';
-import { COAT_MATERIALS, MIRROR_METALS, PROTECTED, coatPreset, mirrorR, protectedCoat, qwot, stackAmp } from '../../../shared/core/coatings.js';
+import { MIRROR_METALS, PROTECTED, chosenLayer, coatPreset, layerChoice, layerChoices, layerN, mirrorR, protectedCoat, qwot, stackAmp, withFilms } from '../../../shared/core/coatings.js';
 import { MIRROR_SUB, mirrorCoatAmps } from '../core/mirror-coat.js';
 import { cabs2 } from '../../../shared/core/numeric.js';
+import { indexNotes } from '../../../shared/core/film.js';
 import { filmSubCost } from '../../../shared/core/coatdesign.js';
 import { METAL_NAMES } from '../../../shared/core/metals.js';
 import { hooks } from '../core/hooks.js';
@@ -650,14 +651,14 @@ export function setCoating(el, holder, v) {
   if (v === 'hr') { const nm = benchNms()[0]; holder.coat = normCoat({ mode: 'band', R: 99.9, lo: Math.round(nm * 0.85), hi: Math.round(nm * 1.15), label: 'Dielectric HR' }); return; }
   holder.coat = normCoat({ mode: v, R: v === 'ar' ? 0.5 : keep.R, design: keep.design, layers: keep.layers,
     lo: keep.lo, hi: keep.hi, label: keep.label });     // no src: a stack chosen plainly is this face's own, to edit
-  if (v === 'stack' && !holder.coat.layers.length) holder.coat.layers = coatPreset('mgf2', holder.coat.design);
+  if (v === 'stack' && !holder.coat.layers.length) holder.coat.layers = withFilms(coatPreset('mgf2', holder.coat.design), holder.coat.design);
 }
 /* A mirror's coating (core/mirror-coat.js), as rows of its table: the choice, then what it reflects. Set by hand (no
    coating: its reflectance and what it passes, the same at every wavelength), a protected metal, a dielectric mirror
    (over a band, or a stack of its own), or a coating from JEKfilm. What the chosen coating takes (its layers, its band)
    follows the table, as a lens face's does: mirrorCoatDetail. */
 export function mirrorCoatRows(el) {
-  const nm = benchNms()[0], hr = () => normCoat({ mode: 'stack', design: Math.round(nm), label: 'Dielectric mirror', layers: coatPreset('hr', Math.round(nm)) });
+  const nm = benchNms()[0], hr = () => normCoat({ mode: 'stack', design: Math.round(nm), label: 'Dielectric mirror', layers: withFilms(coatPreset('hr', Math.round(nm)), Math.round(nm)) });
   const prot = () => { const c = el.coat; if (!c || c.src || c.mode !== 'stack') return null; const m = Object.keys(PROTECTED).find(k => PROTECTED[k] === c.label); return m ? 'prot:' + m : null; };
   const opts = [['hand', 'Set by hand'], ...Object.entries(PROTECTED).map(([m, n]) => ['prot:' + m, n]), ['hr', 'Dielectric HR (over a band)'], ['stack', 'Thin-film stack'],
     ['design', 'Design a coating\u2026'], ...filmOptions(el.coat ? el : null), ...(hooks.filmFileOn ? [['filmfile', 'A coating from a file (.coat)\u2026']] : [])];
@@ -710,6 +711,7 @@ export function coatingRows(el, holder, label, opts = {}) {
   if (holder.coat.src) box.append(filmNote(holder));
   else if (holder.coat.mode === 'stack') box.append(stackRows(el, holder));
   const sn = holder.coat.mode === 'stack' ? filmSubNote(el, holder) : null; if (sn) box.append(sn);
+  if (holder.coat.mode === 'stack') box.append(...indexNote(holder.coat));
   return box;
 }
 
@@ -720,6 +722,12 @@ function faceGlass(el, holder) {
   if (el.type !== 'lens') return el.material || null;
   const i = el.surfaces.indexOf(holder), m = el.materials || [];
   return i === 0 ? m[0] || null : i === el.surfaces.length - 1 ? m[m.length - 1] || null : null;
+}
+/* what a stack's indices are: which layers have one at every wavelength, a film whose table the bench's light is beyond,
+   and where the films' own are from */
+function indexNote(coat) {
+  const nms = benchNms(), N = indexNotes(coat.layers, nms.length ? [{ word: 'the light on this bench', lo: Math.min(...nms), hi: Math.max(...nms) }] : []), say = (t, cls) => h('p', { class: 'note' + (cls || ''), style: 'margin-top:0.4rem' }, t);
+  return [...N.beyond.map(t => say(t, ' rt-filmbeyond')), ...(N.fixed ? [say(N.fixed, ' rt-filmfixed')] : []), ...(N.sources.length ? [say('Published films. ' + N.sources.join(' ') + ' A coater\u2019s own films will differ.', ' rt-filmsource')] : [])];
 }
 function filmSubNote(el, holder) {
   const c = holder.coat, g = faceGlass(el, holder);
@@ -754,7 +762,7 @@ function stackRows(el, holder) {
   pre.addEventListener('change', () => {
     if (!pre.value) return;
     checkpoint();
-    coat.layers = coatPreset(pre.value, coat.design);
+    coat.layers = withFilms(coatPreset(pre.value, coat.design), coat.design);
     changed(true);
   });
   box.append(h('div', { class: 'rt-rows' },
@@ -763,30 +771,27 @@ function stackRows(el, holder) {
 
   coat.layers.forEach((L, k) => {
     const sel = h('select', { id: 'rtf' + (setFid(fid + 1)) });
-    for (const [v, t] of COAT_MATERIALS) sel.append(h('option', { value: String(+v) }, t));
-    if (!L.metal && !COAT_MATERIALS.some(m => Math.abs(+m[0] - L.n) < 1e-9)) {
-      sel.append(h('option', { value: String(+L.n) }, 'n = ' + (+L.n.toPrecision(4))));
-    }
+    for (const [v, t] of layerChoices(L, coat.layers, coat.design)) sel.append(h('option', { value: v }, t));
     // a metal (core/metals.js: absorbing, its measured index at each wavelength)
     for (const [m, name] of Object.entries(METAL_NAMES)) sel.append(h('option', { value: 'metal:' + m }, name + ' (metal)'));
-    sel.value = L.metal ? 'metal:' + L.metal : String(+L.n);
+    sel.value = layerChoice(L, coat.layers);
     sel.addEventListener('change', () => {
       checkpoint();
-      if (sel.value.startsWith('metal:')) { if (!L.metal) L.d = 100; L.metal = sel.value.slice(6); }
-      else { if (L.metal) L.d = qwot(+sel.value, coat.design); L.n = +sel.value; delete L.metal; }
+      if (sel.value.startsWith('metal:')) { if (!L.metal) L.d = 100; L.metal = sel.value.slice(6); delete L.mat; }
+      else coat.layers[k] = chosenLayer(L, sel.value, coat.layers, coat.design);
       changed(true);
     });
     const row = h('div', { class: 'rt-rows rt-layer' },
       h('div', { class: 'rt-f' }, h('label', { for: sel.id }, 'Layer ' + (k + 1) + ' material'), sel),
       param('Thickness (nm)', el, base + '.layers.' + k + '.d'),
       h('div', { class: 'rt-inline wide' },
-        L.metal ? null : h('button', { class: 'rt-link', type: 'button', onclick: () => { checkpoint(); L.d = qwot(L.n, coat.design); changed(true); } }, 'Quarter wave'),
+        L.metal ? null : h('button', { class: 'rt-link', type: 'button', onclick: () => { checkpoint(); L.d = qwot(layerN(L, coat.design), coat.design); changed(true); } }, 'Quarter wave'),
         h('button', { class: 'rt-link', type: 'button', onclick: () => { checkpoint(); coat.layers.splice(k, 1); changed(true); } }, 'Remove')));
     box.append(row);
   });
   box.append(h('div', { class: 'rt-inline', style: 'margin-top:0.4rem' },
     h('button', { class: 'rt-link', type: 'button', onclick: () => {
-      checkpoint(); coat.layers.push({ n: 1.38, d: qwot(1.38, coat.design) }); changed(true);
+      checkpoint(); coat.layers.push(...withFilms(coatPreset('mgf2', coat.design), coat.design)); changed(true);
     } }, 'Add a layer')));
 
   const note = h('p', { class: 'note', style: 'margin-top:0.5rem' });

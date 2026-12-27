@@ -2,7 +2,7 @@ import { EMBED, TEST_MODE } from '../../../shared/core/runtime.js';
 import { appHooks } from '../../../shared/core/app-hooks.js';
 import { accountGate, designPro, keepHere, workChanged } from '../../../shared/ui/pro.js';
 import { goal, track } from '../../../shared/io/usage.js';
-import { dsFix, FILM_FORMAT, FILM_STORE_KEY, FILM_TARGETS, filmCurves, filmSpec, filmText, layerMaterial, newFilm, normFilm, subLabelOf } from '../../../shared/core/film.js';
+import { coatedAt, dsFix, FILM_FORMAT, FILM_STORE_KEY, FILM_TARGETS, filmCurves, filmSpec, filmText, indexNotes, layerMaterial, newFilm, normFilm, subLabelOf } from '../../../shared/core/film.js';
 import { mediumText, specNum } from '../../../shared/core/film-make.js';
 import { enterTyped, film, filmWithTyped, setFilm } from '../ui/designer.js';
 import { toast } from '../ui/bar.js';
@@ -123,6 +123,8 @@ export function filmCsv(f) {
   rows.push([], ['angle (deg)', 'R s at ' + C.spec.design + ' nm (%)', 'R p at ' + C.spec.design + ' nm (%)']);
   C.A.degs.forEach((d, i) => rows.push([+d.toFixed(3), pc(C.A.s[i]), pc(C.A.p[i])]));
   rows.push([], ['incident medium', mediumText(C.spec.n0)], ['substrate', subLabelOf(f.spec.sub)], ...f.layers.map((L, i) => ['layer ' + (i + 1), layerMaterial(L, 'index of my own, '), L.d + ' nm']));
+  const X = indexNotes(f.layers, coatedAt(C.spec));
+  rows.push(...[...X.sources, X.fixed, ...X.beyond].filter(Boolean).map(t => ['index', t]));
   return '﻿' + rows.map(r => r.map(v => (/[",\n]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : v)).join(',')).join('\r\n') + '\r\n';
 }
 export function exportCurves() {
@@ -133,9 +135,9 @@ export function exportCurves() {
 }
 /* the examples, jek/tools/demos/<slug>.jekfilm: each opened as a new coating here, linked to nothing */
 export const FILM_EXAMPLES = [
-  ['vcoat-1064', 'V-coat, 1064 nm', 'Two layers on fused silica: nothing reflected at one laser line (0.002% across 1054–1074 nm).'],
-  ['bbar-visible', 'Broadband AR, 420–680 nm', 'Five layers on N-BK7 from a needle search: mean R 0.13% at 0° and 0.20% at 30°, against 4.2% bare.'],
-  ['hr-1064', 'HR mirror, 1064 nm', 'Twenty-one quarter waves of Ta2O5 and SiO2: 99.9% reflected over 1030–1100 nm.'],
+  ['vcoat-1064', 'V-coat, 1064 nm', 'Two layers on fused silica: SiO2 over Ta2O5, for one laser line: 0.003% reflected across 1054–1074 nm.'],
+  ['bbar-visible', 'Broadband AR, 420–680 nm', 'Five layers on N-BK7 from a needle search: mean R 0.12% at 0° and 0.20% at 30°, against 4.2% bare.'],
+  ['hr-1064', 'HR mirror, 1064 nm', 'Twenty-one quarter waves of Ta2O5 and SiO2: 99.8% reflected over 1030–1100 nm.'],
   ['longpass-600', 'Long-pass edge, 600 nm', 'Seventeen layers on N-BK7: blue and green reflected, red passed.'],
   ['splitter-45', 'Plate beam splitter, 45°', 'Three layers on fused silica for s light: 45–55% reflected from 40° to 50° over 1030–1100 nm.'],
   ['protected-silver', 'Protected silver', 'Silver under a half-wave of SiO2: 98.9% mean reflected from 450 to 1100 nm, out to 45°.'],

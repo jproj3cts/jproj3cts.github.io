@@ -1,5 +1,6 @@
 import { VERSION } from '../core/constants.js';
 import { GLASS } from '../core/glass.js';
+import { FILM_MATS } from '../../../shared/core/film-mats.js';
 import { CRYSTALS, CRYSTAL_SHAPES, FILTER_TYPES } from '../core/crystals.js';
 import { DETECTOR_MATERIALS } from '../core/rf.js';
 import { PARTS, PART_ORDER, TYPE_LABEL } from '../parts/registry.js';
@@ -95,7 +96,7 @@ function aiReference() {
     '**Stop shapes**: ' + STOP_SHAPES.map(([k, v]) => '"' + k + '" (' + v + ')').join(', ') + '.', '',
     '**Filter types** ("ftype"): ' + Object.entries(FILTER_TYPES).map(([k, v]) => '"' + k + '" (' + v + ')').join(', ') + '.', '',
     '**Detector materials**: ' + Object.entries(DETECTOR_MATERIALS).map(([k, v]) => '"' + k + '" (' + v.name + ')').join(', ') + '.', '',
-    '**Coatings** ("coat", on lens surfaces, cubes and prisms): {"mode": "bare"} (Fresnel), {"mode": "ar", "R": 0.5} (% reflected), {"mode": "custom", "R": %}, {"mode": "band", "R": %, "lo": nm, "hi": nm} (coated over a band, bare outside), {"mode": "stack", "design": nm, "layers": [{"n": 1.38, "d": nm}, …]}.', '');
+    '**Coatings** ("coat", on lens surfaces, cubes and prisms): {"mode": "bare"} (Fresnel), {"mode": "ar", "R": 0.5} (% reflected), {"mode": "custom", "R": %}, {"mode": "band", "R": %, "lo": nm, "hi": nm} (coated over a band, bare outside), {"mode": "stack", "design": nm, "layers": [{"n": 1.38, "d": nm}, …]}, listed from the outside in. A layer with "n" alone has that index at every wavelength; {"mat": name, "d": nm} is a published film, its n(\u03bb) and absorption measured: ' + Object.keys(FILM_MATS).map(m => '"' + m + '"').join(', ') + ' (ZrO2\u2019s is a crystal\u2019s; "n" is then worked out, not set); {"metal": "Ag", "Al" or "Au", "d": nm} a metal.', '');
   return L.join('\n');
 }
 /* The parameter tables of the online documentation (jek/docs/jekray), as data: every element

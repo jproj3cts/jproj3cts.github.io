@@ -1,6 +1,7 @@
 import { EMBED, TEST_MODE } from '../../../shared/core/runtime.js';
 import { cloud } from '../core/constants.js';
 import { hooks } from '../core/hooks.js';
+import { coatPreset, withFilms } from '../../../shared/core/coatings.js';
 import { coatFromFilm } from '../../../shared/core/coatdesign.js';
 import { normCoat, project } from '../state/project.js';
 import { benchNms, getEl } from '../state/elements.js';
@@ -170,7 +171,7 @@ export function designInFilm(from) {
     filmFaces.set(token, { uid: project.uid, elId: el.id, i, label: from.label || el.name });
     const seed = { format: 'jekfilm', version: 1, name: (from.label || el.name) + ' coating',
       spec: { target: 'ar', sub: { glass: key || m.glass, n: +refIndex(m, design).toFixed(5) }, design, lo: Math.max(100, Math.round(design * 0.85)), hi: Math.round(design * 1.15) },
-      layers: coat && coat.mode === 'stack' ? coat.layers : [{ n: 1.38, d: design / (4 * 1.38) }] };
+      layers: coat && coat.mode === 'stack' ? coat.layers : withFilms(coatPreset('mgf2', design), design) };
     const pass = { seed, face: token, label: from.label || el.name, ws: filmFolder.ws, folder: filmFolder.folder };
     hash = 'design=' + btoa(unescape(encodeURIComponent(JSON.stringify(pass)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   }

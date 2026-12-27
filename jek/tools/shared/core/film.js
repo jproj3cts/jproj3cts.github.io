@@ -1,5 +1,6 @@
 import { COAT_MATERIALS, coatPreset, qwot } from './coatings.js';
 import { coatAngles, coatCurve, coatKnown, coatSpec, coatToStack, coatWant } from './coatdesign.js';
+import { coatPoints } from './film-band.js';
 import { METAL_NAMES, METAL_NK } from './metals.js';
 import { CATALOG } from './glass-catalog.js';
 import { catalogIndex, catalogN, catalogRange, glassAlpha, rangeWords, transRange } from './glass-cat.js';
@@ -147,6 +148,6 @@ export const dsFix = (v, dp) => (!isFinite(v) ? '—' : v === 0 || Math.abs(v) >
 export const filmText = f => JSON.stringify(normFilm(f), null, 2);
 /* the curves drawn: square on and at the largest angle against wavelength, the target; s and p against the angle */
 export function filmCurves(f) {
-  const spec = filmSpec(f), c0 = coatCurve(f.layers, spec, spec.theta0), ct = spec.theta > spec.theta0 ? coatCurve(f.layers, spec, spec.theta) : null, A = coatAngles(f.layers, spec);
+  const spec = filmSpec(f), N = coatPoints(f.layers, spec), c0 = coatCurve(f.layers, spec, spec.theta0, N), ct = spec.theta > spec.theta0 ? coatCurve(f.layers, spec, spec.theta, N) : null, A = coatAngles(f.layers, spec);
   return { spec, nms: c0.nms, R0: c0.R, Rt: ct ? ct.R : null, want: c0.nms.map(nm => coatWant(spec, nm)), A };
 }

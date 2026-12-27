@@ -392,3 +392,23 @@ test('the merit is the mean square over the band and the angles, its ends no mor
   const flat = F.normFilm({ spec: { sub: { n: 1.5 }, lo: 500, hi: 600 }, layers: [] }), s = F.filmSpec(flat), R = evenMean(CD.coatCurve([], s, 0).R); assert.ok(Math.abs(R - 0.04) < 1e-12 && Math.abs(filmMerit([], s) - 0.0016) < 1e-12);
   assert.ok(Math.abs(evenMean(Array.from({ length: 121 }, (_, i) => (i / 120) ** 3)) - 0.25) < 1e-12, 'a cubic’s mean is exact');
 });
+test('the largest and the smallest over a wide band are found between the points too, and are one figure in Make it, the yield, the tolerance table and the merit’s own readings (FB-101)', async () => {
+  const M = await import('../../../shared/core/film-make.js'), TL = await import('../../../shared/core/film-tol.js'), { bandOf, bandWorst, coatPoints, reflectAt } = await import('../../../shared/core/film-band.js');
+  const forty = Array.from({ length: 40 }, (_, i) => ({ n: i % 2 ? 1.46 : 2.1, d: (i % 2 ? 94 : 65) * (i === 0 || i === 39 ? 0.5 : 1) })), qw = (n, l) => Array.from({ length: n }, (_, i) => ({ n: i % 2 ? 1.46 : 2.1, d: l / 4 / (i % 2 ? 1.46 : 2.1) }));
+  for (const [spec, layers, N] of [[{ target: 'edge', lo: 400, hi: 1400, edge: 603.7, passBelow: false, sub: { n: 1.52 } }, forty, 481], [{ target: 'edge', lo: 400, hi: 1400, edge: 603.7, passBelow: false, theta: 45, pol: 'p', sub: { n: 1.52 } }, forty, 481],
+    [{ target: 'hr', lo: 400, hi: 1000, theta: 30 }, qw(21, 550)], [{ lo: 450, hi: 650 }, [{ n: 1.46, d: 20000 }]], [{ target: 'split', lo: 400, hi: 2000 }, qw(9, 1000)], [{ target: 'ar', lo: 450, hi: 650 }, qw(3, 550), 121]]) {
+    const f = F.normFilm({ spec, layers }), s = F.filmSpec(f), rows = M.makeLimits(f, s, f.make), T = TL.filmTolerance(f.layers, s, { sigma: 0, runs: 10 }), Y = M.filmYield(T.stacks, f, s, f.make), said = JSON.stringify(spec);
+    if (N) assert.equal(coatPoints(f.layers, s), N, said);
+    for (const r of rows.filter(q => q.q === 'R' && q.key !== 'mean')) {
+      let right = r.op === 'ge' ? 101 : -1;
+      for (const d of s.theta ? [0, 1, 2, 3, 4].map(j => s.theta * j / 4) : [0]) for (let nm = r.on[0]; nm <= r.on[1]; nm += 0.05) { const v = 100 * stackR(f.layers, s.n0, CD.coatNs(s, nm), Math.cos(d * Math.PI / 180), nm, s.pol); right = r.op === 'ge' ? Math.min(right, v) : Math.max(right, v); }
+      assert.ok(Math.abs(r.design - right) < 0.005, said + ' ' + r.label + ': ' + r.design + ', right ' + right);
+      const y = Y.rows.find(q => q.key === r.key), t = T.rows.find(q => q.key === r.key); assert.ok(y.nominal === r.design && y.p10 === r.design, said + ': the yield'); if (!s.theta) assert.equal(100 * t.nominal, r.design, said + ': the tolerance table');
+      // the plot’s own lowest or highest point is as far as can be drawn (520 across)
+      if (!s.theta) { const C = F.filmCurves(f), on = C.R0.filter((v, i) => C.nms[i] >= r.on[0] && C.nms[i] <= r.on[1]).map(v => 100 * v); assert.ok(Math.abs((r.op === 'ge' ? Math.min(...on) : Math.max(...on)) - right) < 1, said + ': the curve drawn'); }
+    }
+  }
+  // the smallest and the largest of a band are found whichever way round, at an end too, and there is none where a figure is missing
+  const s = F.filmSpec(F.newFilm()), b = bandOf(nm => nm / 1000, s, [0], 121); assert.deepEqual([bandWorst(b, 'le').nm, bandWorst(b, 'ge').nm], [650, 450]);
+  assert.ok(Number.isNaN(bandWorst(bandOf(nm => (nm > 500 ? NaN : 1), s, [0], 121), 'le').v)); assert.ok(reflectAt([], s)(550, 1) > 0.04);
+});

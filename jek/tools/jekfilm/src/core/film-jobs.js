@@ -1,6 +1,7 @@
 import { coatOptimising } from '../../../shared/core/coatdesign.js';
 import { filmTolerancing } from '../../../shared/core/film-tol.js';
-import { yieldValues } from '../../../shared/core/film-make.js';
+import { coatPoints } from '../../../shared/core/film-band.js';
+import { runValues } from '../../../shared/core/film-make.js';
 import { dsFix, filmSpec } from '../../../shared/core/film.js';
 import { FILM_SEARCH, materialSteps, needleSteps, within } from './film-opt.js';
 
@@ -15,10 +16,9 @@ export function* filmJob(kind, f) {
   if (kind === 'needle') return yield* needleSteps(f.layers, spec);
   if (kind === 'materials') return yield* materialSteps(f.layers, spec);
   if (kind !== 'tolerance') return yield* coatOptimising(f.layers, spec, FILM_SEARCH);
-  // the runs, then each judged as Make it judges the design: that takes the longer, by the points each reads
-  const nA = spec.theta > spec.theta0 ? 5 : 1, w = (1 + nA) / (1 + 3 * nA), all = f.tol.runs;
-  const { stacks, ...result } = yield* within(filmTolerancing(f.layers, spec, f.tol), n => ({ runs: all, part: w * n / all }));
-  const vals = yield* within(yieldValues(stacks, f, spec), n => ({ runs: all, part: w + (1 - w) * n / all }));
+  // each run judged, as it is made, as Make it judges the design
+  const N = coatPoints(f.layers, spec), all = f.tol.runs, vals = [];
+  const { stacks, ...result } = yield* within(filmTolerancing(f.layers, spec, f.tol, (L, parts) => vals.push(runValues(f, spec, L, N, parts))), n => ({ runs: all, part: n / all }));
   return { result, vals };
 }
 const pct = v => Math.min(99, Math.floor(100 * v)) + '%';

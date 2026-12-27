@@ -88,7 +88,7 @@ test('on a glass, the curves, the merit and the limits take its index at each wa
     near(filmMerit(f.layers, s), over(all.R.map(r => r * r)), 1e-6, 'the merit ' + said);
     near(coatMerit(f.layers, s), plain(band(f, degs, 41).R.map(r => r * r)), 1e-6, 'JEKray’s ' + said);
     const L = Object.fromEntries(makeLimits(f, s, f.make).map(r => [r.key, r.design]));
-    near(L.mean, 100 * over(all.R), 1e-4, 'Make it, R mean ' + said); near(L.max, 100 * Math.max(...all.R), 1e-4, 'Make it, R max ' + said); near(L.tmean, 100 * over(all.T), 1e-4, 'Make it, T mean ' + said);
+    near(L.mean, 100 * over(all.R), 1e-4, 'Make it, R mean ' + said); const top = 100 * Math.max(...all.R), fine = 100 * Math.max(...band(f, degs, 961).R); assert.ok(L.max >= top - 1e-6 && L.max >= fine - 1e-4 && L.max < fine + 0.01, 'Make it, R max: ' + L.max + ' against ' + fine + ' ' + said); near(L.tmean, 100 * over(all.T), 1e-4, 'Make it, T mean ' + said);
     near(filmTolerance(f.layers, s, { runs: 10 }).mean.nominal, mean(at0.R), 1e-6, 'the tolerance run, R mean ' + said);
     near(coatSummary(f.layers, s).mean, plain(at0.R), 1e-6, 'the summary ' + said);
   }

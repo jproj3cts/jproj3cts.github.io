@@ -160,3 +160,25 @@ test('a substrate from the makers’ catalogues: kept by name, its index the cat
   assert.equal(F.subOutOfRange({ glass: 'CaF2' }, 450, 3000), null, 'a crystal has none to flag');
   assert.deepEqual(F.normFilm({ spec: { sub: { glass: 'Unobtainium' } } }).spec.sub, { glass: 'N-BK7' }, 'a name not known falls back as before');
 });
+test('a default limit is written with its own decimals, between 0 and 100, and the design meets it', async () => {
+  const { makeLimits, normMake } = await import('../../../shared/core/film-make.js');
+  const check = (spec, layers, make, said) => {
+    const f = F.normFilm({ spec, layers });
+    for (const r of makeLimits(f, F.filmSpec(f), normMake(make))) {
+      assert.ok(r.value >= 0 && r.value <= 100, said + ' ' + r.label + ': ' + r.value);
+      assert.ok(String(r.value).replace(/e.*$/, '').replace(/^0?\.?0*|\./g, '').length <= 4, said + ' ' + r.label + ' is written ' + r.value);
+      if (r.key !== 'min' && r.key !== 'max' || spec.target !== 'split') assert.ok(r.ok, said + ' ' + r.label + ': ' + r.design + ' against ' + r.value);
+    }
+  };
+  for (let d = 1; d <= 400; d++) check({ target: 'ar', lo: 500, hi: 600 }, [{ n: 1.38, d }], {}, 'AR, ' + d + ' nm');
+  for (const target of ['hr', 'edge', 'split']) for (let d = 1; d <= 150; d++) check({ target, lo: 500, hi: 600, R: 33.3 }, [{ n: 2.1, d }, { n: 1.38, d: 90 }], { splitTol: 3.1 }, target + ', ' + d + ' nm');
+  // over all of it and under nothing: silver judged as an AR, a splitter of 1 and of 99 %, a mirror that reflects next to nothing
+  check({ target: 'ar' }, [{ n: 1, metal: 'Ag', d: 150 }], {}, 'silver');
+  check({ target: 'split', R: 1 }, [{ n: 1.38, d: 100 }], {}, 'R 1 %'); check({ target: 'split', R: 99 }, [{ n: 1.38, d: 100 }], {}, 'R 99 %');
+  check({ target: 'hr', sub: { n: 1.01 } }, [], {}, 'a mirror of nothing');
+  // (the V-coat example's in Node, a bare N-BK7's in Chromium)
+  const f = F.normFilm(JSON.parse((await import('node:fs')).readFileSync(new URL('../../../demos/vcoat-1064.jekfilm', import.meta.url), 'utf8')));
+  assert.equal(makeLimits(f, F.filmSpec(f), f.make)[0].value, 0.0025);
+  // a limit kept as nothing is no limit
+  assert.deepEqual(normMake({ limits: { mean: null, max: '', tmean: 0 } }).limits, { tmean: 0 });
+});

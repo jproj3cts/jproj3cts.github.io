@@ -2683,7 +2683,7 @@ const mnum = (v, lo, hi, d) => (v === null || v === undefined || v === '' || !is
 function normMake(m) {
   m = m && typeof m === 'object' ? m : {};
   const lim = m.limits && typeof m.limits === 'object' ? m.limits : {}, limits = {};
-  for (const [k, v] of Object.entries(lim)) if (/^[a-z]{2,8}$/.test(k) && isFinite(+v)) limits[k] = Math.min(100, Math.max(0, +v));
+  for (const [k, v] of Object.entries(lim)) if (/^[a-z]{2,8}$/.test(k) && v !== null && v !== '' && isFinite(+v)) limits[k] = Math.min(100, Math.max(0, +v));
   return { durability: MAKE_DURABILITY[m.durability] ? m.durability : 'mil-48497', witness: m.witness !== false, splitTol: mnum(m.splitTol, 0.1, 50, 3), limits };
 }
 /* one coated surface's transmittance into the substrate at nm and cosine ci, for the polarisation judged (or pol): the
@@ -2709,8 +2709,12 @@ function sampleR(layers, spec, keep, kind) {
   }
   return out;
 }
-const up = v => { if (!(v > 0)) return 0.01; const p = Math.pow(10, Math.floor(Math.log10(v)) - 1); return Math.ceil(v / p) * p; };
-const down = v => Math.floor(v * 10 + 1e-6) / 10;
+/* a default limit: the design's value with its margin, rounded outwards to two figures (a R at most) or down to a tenth
+   (a T or R at least), between nothing and all of it; written with its own decimals and no more (what is left of a power
+   of ten times a whole number is 0.0024999999999999996). Not a number stays so: there is no limit to give */
+const pctIn = (v, dp) => +Math.min(100, Math.max(0, v)).toFixed(dp);
+const up = v => { if (Number.isNaN(v)) return NaN; if (!(v > 1e-9)) return 0.01; const e = Math.floor(Math.log10(v)) - 1; return pctIn(e < 0 ? Math.ceil(v * Math.pow(10, -e) - 1e-9) / Math.pow(10, -e) : Math.ceil(v), Math.max(0, -e)); };
+const down = v => pctIn(Math.floor(v * 10 + 1e-6) / 10, 1);
 const mean = a => a.reduce((x, y) => x + y, 0) / (a.length || 1);
 /* the requirement rows for the coating: [{ key, q ('R' | 'T'), label, op ('le' | 'ge'), value, auto, design, ok, where }] */
 function makeLimits(f, spec, make) {
@@ -2730,8 +2734,8 @@ function makeLimits(f, spec, make) {
     else { row('min', 'R min', 'ge', mn, Math.min(99.9, down(mn - 0.2)), band); row('mean', 'R mean', 'ge', m, Math.min(99.9, down(m - 0.1)), band); }
   } else if (spec.target === 'split') {
     const R = sampleR(L, spec).map(pc), tol = (make && make.splitTol) || 3;
-    row('min', 'R min', 'ge', Math.min(...R), Math.max(0, spec.R - tol), band); row('max', 'R max', 'le', Math.max(...R), Math.min(100, spec.R + tol), band);
-    const T = sampleR(L, spec, null, 'T').map(pc); row('tmin', 'T min', 'ge', Math.min(...T), Math.max(0, down(Math.min(...T) - 1)), band);
+    row('min', 'R min', 'ge', Math.min(...R), pctIn(spec.R - tol, 6), band); row('max', 'R max', 'le', Math.max(...R), pctIn(spec.R + tol, 6), band);
+    const T = sampleR(L, spec, null, 'T').map(pc); row('tmin', 'T min', 'ge', Math.min(...T), down(Math.min(...T) - 1), band);
   } else if (spec.target === 'edge') {
     const off = 0.02 * spec.edge, reflBelow = !spec.passBelow;
     const refl = sampleR(L, spec, nm => (reflBelow ? nm < spec.edge - off : nm > spec.edge + off)).map(pc);
@@ -9339,7 +9343,8 @@ const mkPart = (title, ...kids) => h('div', { class: 'film-part', role: 'group',
 const mkRow = (label, value, unit) => h('tr', null, h('th', { scope: 'row' }, label), h('td', null, value), h('td', { class: 'unit' }, unit || ''));
 function mkText(value, set, label, o) {
   const i = h('input', { type: 'text', value: value === undefined ? '' : String(value), class: 'film-mkin' + (o && o.num ? ' num' : ''), 'aria-label': label, spellcheck: 'false', placeholder: (o && o.placeholder) || '' });
-  i.addEventListener('change', () => { const v = o && o.num ? +i.value : i.value.trim(); if (o && o.num && !isFinite(v)) { i.value = String(value); return; } edit(f => set(f.make, v)); });
+  // (a number's box emptied: set(make, undefined), back to what it is when it is not set)
+  i.addEventListener('change', () => { const t = i.value.trim(), v = !(o && o.num) ? t : t === '' ? undefined : +t; if (o && o.num && v !== undefined && !isFinite(v)) { i.value = String(value); return; } edit(f => set(f.make, v)); });
   return i;
 }
 function mkSelect(options, value, set, label) {
@@ -9357,10 +9362,10 @@ function makeCards(spec) {
   const lim = h('table', { class: 'film-results film-limits', id: 'filmLimits' },
     h('thead', null, h('tr', null, ...['Quantity', 'Band', 'Limit (%)', 'Design gives (%)', ''].map((t, k) => h('th', { scope: 'col', class: k >= 2 ? 'n' : null }, t)))),
     h('tbody', null, ...rows.map(r => h('tr', { class: r.ok ? null : 'film-miss' }, h('th', { scope: 'row', class: 'lbl' }, r.label), h('td', { class: 'film-band' }, r.where),
-      h('td', { class: 'n' }, h('span', { class: 'film-op' }, r.op === 'le' ? '≤' : '≥'), mkText(r.value, (m, v) => { m.limits[r.key] = Math.min(100, Math.max(0, v)); }, r.label + ' limit (%)', { num: true })),
+      h('td', { class: 'n' }, h('span', { class: 'film-op' }, r.op === 'le' ? '≤' : '≥'), mkText(r.value, (m, v) => { if (v === undefined) delete m.limits[r.key]; else m.limits[r.key] = Math.min(100, Math.max(0, v)); }, r.label + ' limit (%)', { num: true })),
       h('td', { class: 'n mono' }, mpct(r.design)), h('td', { class: 'film-met' }, r.ok ? 'met' : 'not met')))));
   const angles = spec.theta > spec.theta0 ? spec.theta0 + '–' + spec.theta + '°' : spec.theta0 + '°';
-  const perf = mkPart('Performance', h('p', { class: 'rt-lsub' }, 'One coated surface at ' + angles + ', ' + ({ avg: 'mean of s and p', s: 's', p: 'p' }[spec.pol]) + ': its reflectance R, and its transmittance T into the substrate. Each limit is the design’s value with a margin until you set it.'), h('div', { class: 'film-twrap' }, lim),
+  const perf = mkPart('Performance', h('p', { class: 'rt-lsub' }, 'One coated surface at ' + angles + ', ' + ({ avg: 'mean of s and p', s: 's', p: 'p' }[spec.pol]) + ': its reflectance R, and its transmittance T into the substrate. Each limit is the design’s value with a margin until you set it; empty its box to go back to that.'), h('div', { class: 'film-twrap' }, lim),
     spec.target === 'split' ? h('p', { class: 'rt-lsub' }, 'Splitter tolerance ± ', mkText(M.splitTol, (m, v) => { m.splitTol = v; delete m.limits.min; delete m.limits.max; }, 'Splitter tolerance (%)', { num: true }), ' %') : null,
     h('button', { class: 'film-tbtn', type: 'button', onclick: () => edit(f => { f.make.limits = {}; }) }, 'Limits from the design again'));
   const dur = h('table', { class: 'film-props film-mk' }, h('tbody', null,

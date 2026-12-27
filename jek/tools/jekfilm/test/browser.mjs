@@ -78,6 +78,12 @@ export async function check(pw, base, shots) {
       const mkBox = await p.evaluate(() => ({ boxes: [...document.querySelectorAll('.rt-lmain > section')].map(x => x.getAttribute('aria-label')), parts: [...document.querySelectorAll('.rt-lmain .film-part > h3')].map(x => x.textContent) }));
       ok('The Make it tab is one box, its parts under small headings', mkBox.boxes.join() === 'Make it' && mkBox.parts.join() === 'Coating and substrate,Performance,Durability and checks,Drawing note,Files for the maker', JSON.stringify(mkBox));
       ok('The Make it tab: R and T limits with what the design gives, the drawing note, and the specification button', mk.rows.length >= 2 && mk.rows.some(r => /^T /.test(r)) && mk.pdf && /ISO 9211/.test(mk.note) && /τ\(λ\)/.test(mk.note) && /Durability: /.test(mk.note), JSON.stringify(mk));
+      // a limit set, then its box emptied: back to the design's own (0 is a limit too, and stays one)
+      {
+        const box = () => p.locator('#filmLimits input').first(), put = async v => { await box().fill(v); await box().press('Tab'); await p.waitForTimeout(50); return [await box().inputValue(), await p.evaluate(() => JSON.stringify(window.JEKfilm.film().make.limits))]; };
+        const was = await box().inputValue(), set = await put('0.7'), nil = await put('0'), gone = await put('');
+        ok('A limit’s box emptied goes back to the design’s limit', set[0] === '0.7' && /:0\.7}$/.test(set[1]) && nil[0] === '0' && /:0}$/.test(nil[1]) && was !== '0.7' && gone[0] === was && gone[1] === '{}', JSON.stringify([was, set, nil, gone]));
+      }
       const pdf = await p.evaluate(async () => await (await window.JEKfilm.specPdf({ raw: true })).text());
       ok('The coating specification: a two-page PDF with the order and the design', /^%PDF-1\.4/.test(pdf) && (pdf.match(/\/Type\s*\/Page\b/g) || []).length === 2 && pdf.includes('(Coating specification)') && pdf.includes('(Performance)') && pdf.includes('(Layers, from the incident medium to the substrate)') && pdf.includes('(Coating and substrate)') && pdf.includes('(Durability)') && pdf.includes('(Drawing note)'), pdf.slice(0, 80));
       await p.click('#tabDesign'); await p.waitForTimeout(100);

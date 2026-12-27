@@ -15,6 +15,10 @@ How to keep it:
 
 ## In progress
 
+- **The web site's QA: clarity and navigation** (branch `claude/qa-website`; the owner's session, 27 Dec 2026). Reset point
+  `pre-qa-website`: never push to it, merge into it or delete it. Order of importance (owner): custom work, products, JEKray; cuts
+  before additions. The custom RF lenses are off the site for now, for lack of expertise (owner, 27 Dec 2026). First 16 visits made, plain
+  faults fixed: `.github/site-visits/LEDGER.md`. Next: the owner's yes to the proposed wording and menu, then the first impressions again.
 - **JEKsuite's QA campaign: files and saving** (branch `claude/qa-jeksuite`; the owner's session, 25 Dec 2026). Syllabus agreed
   (`jek/tools/jeksuite/test/usersim/SYLLABUS.md`), simulator built; the 62 visits come first, all fixing after them. Reset point
   `pre-qa-jeksuite`: never push to it, merge into it or delete it. All visits made (76): findings in

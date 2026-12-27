@@ -357,6 +357,9 @@ a.text-overlay:focus-visible { outline: 2px solid var(--jek-sky); outline-offset
 .calc-card label + .input-row {
   margin-top: -0.45rem;
 }
+/* but not in a group of its own inside the card, which has no gap to take back */
+.calc-card > div > label { display: block; }
+.calc-card > div > label + input, .calc-card > div > label + select, .calc-card > div > label + .input-row { margin: 0.35rem 0 0.9rem; }
 
 .calc-card input,
 .calc-card select {
@@ -771,7 +774,7 @@ a.jek-card:focus-visible { outline: none; box-shadow: var(--jek-focus); }
 .jek-catlist a::after { content: "\2192"; color: var(--jek-accent-ink); }
 .jek-catlist a:hover { background: color-mix(in srgb, var(--jek-accent) 12%, var(--jek-well)); text-decoration: none; }
 .jek-catlist a:focus-visible { outline: none; box-shadow: var(--jek-focus); }
-.cat-orange { --jek-accent: #f47742; --jek-accent-ink: #e35f27; }
+.cat-orange { --jek-accent: #f47742; --jek-accent-ink: #b34613; }
 .cat-red { --jek-accent: #db3550; --jek-accent-ink: #b8283f; }
 .cat-blue { --jek-accent: #0092b2; --jek-accent-ink: #007893; }
 .jek-eyebrow.accent { color: var(--jek-accent-ink); }
@@ -1127,6 +1130,7 @@ form#searchForm {
 }
 
 .category-orange { background: var(--jek-orange); }
+.category-orange > .subcat-toggle, .category-orange .chevron { color: var(--jek-ink); }   /* white on the orange is too faint to read */
 .category-red    { background: var(--jek-red); }
 .category-blue   { background: var(--jek-cyan); }
 
@@ -1620,8 +1624,8 @@ button.buy-button {
 /* Category accents, matching the sub-category colours on Products.html. */
 .product-actions.accent-orange {
   --jek-accent: #f47742;
-  --jek-accent-ink: #f47742;
-  --jek-accent-on: #ffffff;
+  --jek-accent-ink: #b34613;
+  --jek-accent-on: #1a1a1a;
   --jek-accent-hover: #e35f27;
 }
 

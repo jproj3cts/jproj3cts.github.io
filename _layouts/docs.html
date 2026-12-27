@@ -9,6 +9,15 @@
 {%- if page.description %}
 <meta name="description" content="{{ page.description | escape }}">
 {%- endif %}
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="JEK Systems">
+<meta property="og:title" content="{% if page.url == home %}{{ tool }} documentation{% else %}{{ page.title | escape }} | {{ tool }} documentation{% endif %}">
+{%- if page.description %}
+<meta property="og:description" content="{{ page.description | escape }}">
+{%- endif %}
+<meta property="og:url" content="https://jeksys.net{{ page.url }}">
+<meta property="og:image" content="https://jeksys.net/jek/assets/img/share-card.png">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" type="image/png" href="/jek/assets/img/favicon.png">
 <link rel="stylesheet" href="/jek/assets/css/jek.css?v={{ site.css_v }}">
 <link rel="stylesheet" href="/jek/assets/vendor/katex/katex.min.css">

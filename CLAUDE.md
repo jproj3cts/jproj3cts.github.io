@@ -328,5 +328,5 @@ new sections with `propTable`. When adding to a panel:
 - The window for saving to and opening from the cloud is one, `jek/tools/shared/ui/folder-window.js` (`folderWindow`; its arithmetic `shared/core/folders.js`): every app's first Save to cloud,
   Make a copy, `pickCloudFile` and File › Open from Files… (`openFromFiles`). Its browser checks, run by each app's suite, are `shared/test/folder-window.mjs`.
 - Site search: the box in the nav bar (`_includes/site-nav.html`, `.nav-search`) sends `?q=` to `jek/search-results.html`, which reads
-  only the pages listed in its `PAGES`: add a new page there.
+  the pages listed in its `PAGES` (add a new page there), the JEKray and JEKcad docs' own indexes (`search.json`) and the calculators' names.
 - Thorlabs/vendor files are not committed; reproduce them in tests with synthetic text.

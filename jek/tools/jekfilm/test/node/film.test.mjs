@@ -9,6 +9,9 @@ import { bandGrid, evenMean, filmMerit, readCoat, readMerit } from '../../../sha
 import { coatPreset, qwot, stackAmp } from '../../../shared/core/coatings.js';
 const { stackR } = CD;
 
+// (every limit there would be, given or suggested; and a coating with those suggested taken as its own)
+const { allLimits, suggestedLimits, takeLimits } = await import('../../../shared/core/film-make.js'), limitsOf = (...a) => allLimits(...a).filter(r => r.used), own = f => { takeLimits(f.make, suggestedLimits(f, F.filmSpec(f), f.make)); return f; };
+
 test('needle optimisation adds layers where they help, and material choice finds better materials', async () => {
   const O = await import('../../src/core/film-opt.js');
   const f = F.normFilm({ spec: { target: 'ar', lo: 400, hi: 800, design: 550 }, layers: coatPreset('vcoat', 550) });
@@ -64,7 +67,7 @@ test('what a coater is sent: the coating and its substrate only; R and T limits 
   const load = slug => F.normFilm(JSON.parse(fs.readFileSync(new URL('../../../demos/' + slug + '.jekfilm', import.meta.url), 'utf8')));
   assert.deepEqual(Object.keys(M.normMake({ part: 'x', qty: 9, size: 25, surfaces: 2, durability: 'mil-675' })).sort(), ['durability', 'limits', 'splitTol', 'witness'], 'nothing of the part beyond its substrate');
   // an AR: R mean, R max and T mean; a dielectric stack passes all it does not reflect
-  const ar = load('bbar-visible'), as = F.filmSpec(ar), rows = M.makeLimits(ar, as, ar.make);
+  const ar = load('bbar-visible'), as = F.filmSpec(ar), rows = M.suggestedLimits(ar, as, ar.make); assert.equal(M.makeLimits(ar, as, ar.make).length, 0, 'none is its own');
   assert.deepEqual(rows.map(r => r.key), ['mean', 'max', 'tmean']);
   const Rm = rows[0].design, Tm = rows[2].design;
   assert.ok(Math.abs(Rm + Tm - 100) < 1e-6, 'R + T = 100 % with no absorption: ' + Rm + ' + ' + Tm);
@@ -73,7 +76,7 @@ test('what a coater is sent: the coating and its substrate only; R and T limits 
   // one figure for one thing: the design's curve, Make it, and the tolerance run's nominal read the same wavelengths
   const CD = await import('../../../shared/core/coatdesign.js'), TL = await import('../../../shared/core/film-tol.js');
   const f0 = F.normFilm({ ...ar, spec: { ...ar.spec, theta: 0 } }), s0 = F.filmSpec(f0), c0 = F.filmCurves(f0).R0, m0 = evenMean(c0);
-  const said = { make: M.makeLimits(f0, s0, f0.make)[0].design / 100, tolerance: TL.filmTolerance(f0.layers, s0, { runs: 10 }).mean.nominal };
+  const said = { make: limitsOf(f0, s0, f0.make)[0].design / 100, tolerance: TL.filmTolerance(f0.layers, s0, { runs: 10 }).mean.nominal };
   for (const [k, v] of Object.entries(said)) assert.ok(Math.abs(v - m0) < 1e-12, 'R mean, ' + k + ': ' + v + ' against the Design tab’s ' + m0);
   // a limit set by hand is kept, and one the design misses says so
   const hand = M.makeLimits(ar, as, M.normMake({ limits: { mean: 0.01 } }));
@@ -83,9 +86,9 @@ test('what a coater is sent: the coating and its substrate only; R and T limits 
   assert.ok(M.surfaceT(ag.layers, gs, 1, gs.design) + stackR(ag.layers, gs.n0, gs.ns, 1, gs.design, gs.pol) < 0.999, 'silver absorbs');
   // an edge: R on the reflected side, R and T on the passed one
   const lp = load('longpass-600');
-  assert.deepEqual(M.makeLimits(lp, F.filmSpec(lp), lp.make).map(r => r.key), ['refl', 'pass', 'tpass']);
+  assert.deepEqual(limitsOf(lp, F.filmSpec(lp), lp.make).map(r => r.key), ['refl', 'pass', 'tpass']);
   // the drawing note: a line a requirement, ρ(λ) or τ(λ), the band, the angles and the polarisation; then the durability
-  const note = M.drawingNote(ar, as, ar.make);
+  assert.equal(M.drawingNote(ar, as, ar.make)[1], 'no limits ordered on ρ(λ) or τ(λ)'); const note = M.drawingNote(own(ar), as, ar.make);
   assert.equal(note.length, 1 + rows.length + 1);
   assert.ok(!/ISO 9211/.test(note.join()), 'the durability is MIL-C-48497A: ISO 9211 is not named beside it');
   assert.match(note[1], new RegExp('^mean ρ\\(λ\\) ≤ ' + rows[0].value + ' %, ' + as.lo + ' nm ≤ λ ≤ ' + as.hi + ' nm, AOI '));
@@ -132,7 +135,7 @@ test('p at an angle: |E|² is the whole of it, with the part across the surface,
 test('the yield: the tolerance runs counted against the Make it limits, each alone and all at once', async () => {
   const fs = await import('node:fs');
   const M = await import('../../../shared/core/film-make.js'), T = await import('../../../shared/core/film-tol.js');
-  const f = F.normFilm(JSON.parse(fs.readFileSync(new URL('../../../demos/bbar-visible.jekfilm', import.meta.url), 'utf8'))), s = F.filmSpec(f);
+  const f = own(F.normFilm(JSON.parse(fs.readFileSync(new URL('../../../demos/bbar-visible.jekfilm', import.meta.url), 'utf8')))), s = F.filmSpec(f);
   const res = T.filmTolerance(f.layers, s, { kind: 'rel', sigma: 2, runs: 60, seed: 3 });
   assert.equal(res.stacks.length, 60);
   const Y = M.filmYield(res.stacks, f, s, f.make), lims = M.makeLimits(f, s, f.make);
@@ -154,13 +157,13 @@ test('the yield: the tolerance runs counted against the Make it limits, each alo
   const tight = M.filmYield(res.stacks, f, s, M.normMake({ limits: { mean: 0.001 } }));
   assert.equal(tight.pass, 0);
 });
-test('every example meets its own Make it limits, so its coating specification sends no limit the design misses', async () => {
+test('every example meets the limits given or suggested for it, so its coating specification sends no limit the design misses', async () => {
   const fs = await import('node:fs');
   const M = await import('../../../shared/core/film-make.js');
   const { FILM_EXAMPLES } = await import('../../src/io/files.js');
   for (const [slug] of FILM_EXAMPLES) {
     const f = F.normFilm(JSON.parse(fs.readFileSync(new URL('../../../demos/' + slug + '.jekfilm', import.meta.url), 'utf8')));
-    const miss = M.makeLimits(f, F.filmSpec(f), f.make).filter(r => !r.ok);
+    const miss = limitsOf(f, F.filmSpec(f), f.make).filter(r => !r.ok);
     assert.deepEqual(miss.map(r => r.label), [], slug + ' misses ' + miss.map(r => r.label + ' ' + r.design.toFixed(2) + ' vs ' + r.value).join(', '));
   }
 });
@@ -185,14 +188,14 @@ test('a substrate from the makers’ catalogues: kept by name, its index the cat
   assert.deepEqual(F.normFilm({ spec: { sub: { glass: 'Unobtainium' } } }).spec.sub, { glass: 'N-BK7' }, 'a name not known falls back as before');
 });
 test('a default limit is written with its own decimals, between 0 and 100, and the design meets it', async () => {
-  const { makeLimits, normMake } = await import('../../../shared/core/film-make.js');
+  const { normMake } = await import('../../../shared/core/film-make.js');
   const check = (spec, layers, make, said) => {
     const f = F.normFilm({ spec, layers });
-    for (const r of makeLimits(f, F.filmSpec(f), normMake(make))) {
+    for (const r of limitsOf(f, F.filmSpec(f), normMake(make))) {
       assert.ok(r.value >= 0 && r.value <= 100, said + ' ' + r.label + ': ' + r.value);
       assert.ok(String(r.value).replace(/e.*$/, '').replace(/^0?\.?0*|\./g, '').length <= 4, said + ' ' + r.label + ' is written ' + r.value);
       // (a splitter's limits are the reflectance asked ± its tolerance, and its T min what they leave: met when they are)
-      if (spec.target !== 'split' || r.key === 'tmin' && makeLimits(f, F.filmSpec(f), normMake(make))[1].ok) assert.ok(r.ok, said + ' ' + r.label + ': ' + r.design + ' against ' + r.value);
+      if (spec.target !== 'split' || r.key === 'tmin' && limitsOf(f, F.filmSpec(f), normMake(make))[1].ok) assert.ok(r.ok, said + ' ' + r.label + ': ' + r.design + ' against ' + r.value);
     }
   };
   for (let d = 1; d <= 400; d++) check({ target: 'ar', lo: 500, hi: 600 }, [{ n: 1.38, d }], {}, 'AR, ' + d + ' nm');
@@ -203,14 +206,13 @@ test('a default limit is written with its own decimals, between 0 and 100, and t
   check({ target: 'hr', sub: { n: 1.01 } }, [], {}, 'a mirror of nothing');
   // (the V-coat example's in Node, a bare N-BK7's in Chromium)
   const f = F.normFilm(JSON.parse(readFileSync(new URL('./fixed/examples.json', import.meta.url), 'utf8'))['vcoat-1064']);
-  assert.equal(makeLimits(f, F.filmSpec(f), f.make)[0].value, 0.0025);
+  assert.equal(limitsOf(f, F.filmSpec(f), f.make)[0].value, 0.0025);
   // a limit kept as nothing is no limit
   assert.deepEqual(normMake({ limits: { mean: null, max: '', tmean: 0 } }).limits, { tmean: 0 });
 });
 test('the tolerance table: the figures the target is judged by, each with the value nine runs in ten do as well as or better than', async () => {
   const fs = await import('node:fs');
   const { filmTolerance, nineInTen } = await import('../../../shared/core/film-tol.js');
-  const { makeLimits } = await import('../../../shared/core/film-make.js');
   const load = slug => F.normFilm(JSON.parse(fs.readFileSync(new URL('../../../demos/' + slug + '.jekfilm', import.meta.url), 'utf8')));
   // the splitter's, judged from 40 to 50 degrees: the largest and the smallest of all of them, not of 40 alone (FB-119)
   { const f = load('splitter-45'), s = F.filmSpec(f), T = filmTolerance(f.layers, s, { sigma: 0, runs: 10 }), all = [], first = []; for (let d = 40; d <= 50; d++) for (let nm = s.lo; nm <= s.hi; nm++) { const R = stackR(f.layers, s.n0, s.nsAt(nm), Math.cos(d * Math.PI / 180), nm, s.pol); all.push(R); if (d === 40) first.push(R); }
@@ -222,7 +224,7 @@ test('the tolerance table: the figures the target is judged by, each with the va
     // each run's figure worked out again here from its own stack, and counted
     const fig = (L, key) => {
       // (over the angles judged, as Make it takes it: held below to R looked at over them)
-      if (s.theta > s.theta0 && key !== 'merit') return makeLimits({ ...f, layers: L }, s, {}).find(r => r.key === key).design / 100;
+      if (s.theta > s.theta0 && key !== 'merit') return limitsOf({ ...f, layers: L }, s, {}).find(r => r.key === key).design / 100;
       const c = CD.coatCurve(L, s, s.theta0), at = (keep, end) => [...c.R.filter((r, i) => keep(c.nms[i])), stackR(L, s.n0, s.nsAt(end), 1, end, s.pol)];   // (a side to its very end)
       if (key === 'merit') return readMerit(readCoat(L, s, bandGrid(f.layers, s)));                    // (read where the design is, as a run's is)
       return key === 'mean' ? evenMean(c.R) : key === 'max' ? Math.max(...c.R) : key === 'min' ? Math.min(...c.R)
@@ -242,7 +244,7 @@ test('the tolerance table: the figures the target is judged by, each with the va
   for (let n = 1; n <= 60; n++) for (const op of ['le', 'ge']) { const v = Array.from({ length: n }, (_, i) => (i * 7) % 61), x = nineInTen(v, op); assert.ok(v.filter(y => (op === 'le' ? y <= x : y >= x)).length >= 0.9 * n, n + ' ' + op); }
 });
 test('a figure beside its limit never reads better than it is', async () => {
-  const { limText, makeLimits, nearText, roundWorse } = await import('../../../shared/core/film-make.js');
+  const { limText, nearText, roundWorse } = await import('../../../shared/core/film-make.js');
   assert.equal(limText(99.9974, 'ge'), '99.997'); assert.equal(limText(99.99996, 'ge'), '99.999', 'not 100.000');
   assert.equal(limText(0.20004, 'le'), '0.201', 'over a limit of 0.2, and says so'); assert.equal(limText(0.007741, 'le'), '0.00775'); assert.equal(limText(0.0099999, 'le'), '0.010');
   assert.equal(limText(100, 'ge'), '100.000'); assert.equal(limText(100 - 1e-13, 'ge'), '100.000', 'rounding noise is nothing'); assert.equal(limText(0, 'le'), '0.000'); assert.equal(limText(NaN, 'le'), '—');
@@ -260,8 +262,10 @@ test('a figure beside its limit never reads better than it is', async () => {
   // through the pages: the 1064 nm V-coat passes 99.997% on average, and the specification does not say 100
   const { filmSpecRecs } = await import('../../../shared/io/film-pages.js');
   class Page { constructor() { this.t = []; } fillText(t) { this.t.push(t); } moveTo() {} lineTo() {} setLineDash() {} fillRect() {} beginPath() {} stroke() {} }
-  const f = F.normFilm(JSON.parse((await import('node:fs')).readFileSync(new URL('../../../demos/vcoat-1064.jekfilm', import.meta.url), 'utf8'))), t = filmSpecRecs(Page, f, {})[0].t, T = makeLimits(f, F.filmSpec(f), f.make).find(r => r.key === 'tmean').design;
-  assert.ok(T < 100 && +t[t.indexOf('T mean (%)') + 3] <= T && +t[t.indexOf('T mean (%)') + 3] > T - 0.001, T + ' is printed ' + t[t.indexOf('T mean (%)') + 3]);
+  const f = F.normFilm(JSON.parse((await import('node:fs')).readFileSync(new URL('../../../demos/vcoat-1064.jekfilm', import.meta.url), 'utf8'))), T = limitsOf(f, F.filmSpec(f), f.make).find(r => r.key === 'tmean').design;
+  // (for information, and beside a limit)
+  for (const [g, at] of [[F.normFilm(JSON.parse(F.filmText(f))), 2], [own(f), 3]]) { const t = filmSpecRecs(Page, g, {})[0].t, said = t[t.indexOf('T mean (%)') + at];
+    assert.ok(T < 100 && +said <= T && +said > T - 0.001, T + ' is printed ' + said); }
 });
 test('the three-layer broadband preset is a quarter, a half and a quarter wave: 0.094% mean and 0.270% at most on N-BK7 over 450 to 650 nm', () => {
   const f = F.normFilm({ spec: { lo: 450, hi: 650, design: 550 }, layers: F.filmPreset('bb3', 550) }), s = CD.coatSummary(f.layers, F.filmSpec(f));
@@ -289,8 +293,7 @@ test('axis marks: none written twice, and each reads as itself, in the infrared,
   }
 });
 test('a splitter’s limits agree: T min is what its limit on R max and the stack’s absorption leave', async () => {
-  const { makeLimits } = await import('../../../shared/core/film-make.js');
-  const of = (spec, layers, make) => { const f = F.normFilm({ spec: { target: 'split', sub: { glass: 'N-BK7' }, lo: 522, hi: 542, design: 532, angles: 'band', theta0: 45, theta: 45, pol: 's', ...spec }, layers, make }); return Object.fromEntries(makeLimits(f, F.filmSpec(f), f.make).map(r => [r.key, r])); };
+  const of = (spec, layers, make) => { const f = F.normFilm({ spec: { target: 'split', sub: { glass: 'N-BK7' }, lo: 522, hi: 542, design: 532, angles: 'band', theta0: 45, theta: 45, pol: 's', ...spec }, layers, make }); return Object.fromEntries(limitsOf(f, F.filmSpec(f), f.make).map(r => [r.key, r])); };
   const three = [{ n: 2.1, d: 67.26 }, { n: 1.46, d: 104.13 }, { n: 2.1, d: 21.73 }];
   let r = of({}, three, { splitTol: 5 }); assert.deepEqual([r.min.value, r.max.value, r.tmin.value], [45, 55, 45]); assert.ok(r.tmin.ok && r.max.ok);
   r = of({}, three, { splitTol: 5, limits: { max: 60 } }); assert.equal(r.tmin.value, 40, 'a limit on R set by hand is followed'); assert.ok(r.tmin.auto);
@@ -319,12 +322,12 @@ test('a limit kept in a file with rounding noise is read clean, on the page, in 
   const f = F.normFilm({ make: { limits: { mean: 5.6000000000000005 } } }); assert.match(drawingNote(f, F.filmSpec(f), f.make)[1], /≤ 5\.6 %/); assert.ok(!/00000/.test(F.filmText(f)));
 });
 test('an edge’s limits are judged to the ends of the wavelengths they name, in Make it, the yield, the tolerance table and the note', async () => {
-  const fs = await import('node:fs'), { drawingNote, filmYield, makeLimits } = await import('../../../shared/core/film-make.js'), { filmTolerance } = await import('../../../shared/core/film-tol.js');
+  const fs = await import('node:fs'), { drawingNote, filmYield } = await import('../../../shared/core/film-make.js'), { filmTolerance } = await import('../../../shared/core/film-tol.js');
   const lp = F.normFilm(JSON.parse(fs.readFileSync(new URL('./fixed/examples.json', import.meta.url), 'utf8'))['longpass-600']);
-  assert.ok(Math.abs(makeLimits(lp, F.filmSpec(lp), lp.make)[0].design - 70.70) < 0.01, 'the example’s R min over 450–588 nm');
+  assert.ok(Math.abs(limitsOf(lp, F.filmSpec(lp), lp.make)[0].design - 70.70) < 0.01, 'the example’s R min over 450–588 nm');
   // [edge, theta, band]: a side's ends on a point of the band, between two, on a part of a nanometre, and cut by the band
   for (const [edge, theta, lo, hi] of [[600, 0, 450, 750], [603, 0, 450, 750], [675, 30, 450, 750], [611.13, 0, 500, 700], [600, 0, 450, 600], [600, 0, 600, 750]]) for (const passBelow of [false, true]) {
-    const f = F.normFilm({ ...lp, spec: { ...lp.spec, edge, theta, lo, hi, passBelow } }), s = F.filmSpec(f), rows = makeLimits(f, s, f.make), said = JSON.stringify(f.spec);
+    const f = F.normFilm({ ...lp, spec: { ...lp.spec, edge, theta, lo, hi, passBelow } }), s = F.filmSpec(own(f)), rows = limitsOf(f, s, f.make), said = JSON.stringify(f.spec);
     assert.ok(rows.length > 0, said);
     for (const r of rows) {
       const [a, b] = /^([\d.]+)–([\d.]+) nm$/.exec(r.where).slice(1).map(Number); assert.deepEqual(r.on, [a, b], said);
@@ -381,19 +384,19 @@ test('a share of the runs is written plainly, to the runs it is counted from, an
   for (let k = 0; k <= 2000; k++) { const t = runsShare(k, 2000); assert.match(t, /^\d+\.\d\d?$/); assert.ok(Math.abs(+t - k / 20) <= 0.0501 && (k === 0) === (+t === 0) && (k === 2000) === (+t === 100), k + ' reads ' + t); }
 });
 test('an edge near the band’s end: a side with nothing of the band has no limit and it is said, on the page and in the file; any side listed is drawn', async () => {
-  const { makeLimits, noSide } = await import('../../../shared/core/film-make.js'), { filmSpecRecs } = await import('../../../shared/io/film-pages.js'), { filmTolerance } = await import('../../../shared/core/film-tol.js');
+  const { noSide } = await import('../../../shared/core/film-make.js'), { filmSpecRecs } = await import('../../../shared/io/film-pages.js'), { filmTolerance } = await import('../../../shared/core/film-tol.js');
   class Page { constructor() { this.t = []; } fillText(t) { this.t.push(t); } moveTo() {} lineTo() {} setLineDash() {} fillRect() {} beginPath() {} stroke() {} }
   for (const [edge, passBelow, keys, side] of [[459.2, true, 'refl', 'passed'], [459.18, true, 'refl', 'passed'], [459.4, true, 'refl,pass,tpass', ''], [637.2, false, 'refl', 'passed'], [637, true, 'refl,pass,tpass', ''], [800, true, 'pass,tpass', 'reflected'], [600, true, 'refl,pass,tpass', '']]) {
-    const f = F.normFilm({ spec: { target: 'edge', edge, passBelow, lo: 450, hi: 650, design: 550 }, layers: [{ n: 2.1, d: 65 }, { n: 1.46, d: 94 }] }), s = F.filmSpec(f), rows = makeLimits(f, s, f.make), t = filmSpecRecs(Page, f, {})[0].t.join(' ');
+    const f = F.normFilm({ spec: { target: 'edge', edge, passBelow, lo: 450, hi: 650, design: 550 }, layers: [{ n: 2.1, d: 65 }, { n: 1.46, d: 94 }] }), s = F.filmSpec(f), rows = limitsOf(f, s, f.make), t = filmSpecRecs(Page, f, {})[0].t.join(' ');
     assert.equal(rows.map(r => r.key).join(), keys, 'edge ' + edge); assert.ok(rows.every(r => r.on[1] - r.on[0] >= 0.0999 && !/^([\d.]+)–\1 /.test(r.where)), edge + ': ' + rows.map(r => r.where));
     assert.equal(noSide(s).includes('No limit on the ' + side + ' side: '), !!side, edge + ': ' + noSide(s)); assert.equal(/No limit on the/.test(t), !!side); assert.equal(filmTolerance(f.layers, s, { runs: 10 }).rows.slice(1).map(r => r.key).join(), keys.replace(',tpass', ''));
   }
-  const thin = F.normFilm({ spec: { target: 'edge', edge: 550, lo: 545, hi: 555 }, layers: [{ n: 2.1, d: 65 }] }); assert.match(noSide(F.filmSpec(thin)), /reflected or the passed side/); assert.equal(makeLimits(thin, F.filmSpec(thin), thin.make).length, 0);
+  const thin = F.normFilm({ spec: { target: 'edge', edge: 550, lo: 545, hi: 555 }, layers: [{ n: 2.1, d: 65 }] }); assert.match(noSide(F.filmSpec(thin)), /reflected or the passed side/); assert.equal(limitsOf(thin, F.filmSpec(thin), thin.make).length, 0);
 });
-test('automatic limits do not contradict each other: no looser on the mean than on the largest', async () => {
-  const { makeLimits, normMake } = await import('../../../shared/core/film-make.js');
+test('suggested limits do not contradict each other: no looser on the mean than on the largest', async () => {
+  const { normMake } = await import('../../../shared/core/film-make.js');
   for (const n0 of [1, 1.333, 1.333333]) for (let d = 0; d < 260; d += 4) for (const L of [[{ n: 2.1, d }], [{ n: 1.38, d }], [{ n: 1, metal: 'Ag', d }]]) for (const make of [{}, { limits: { max: 30 } }]) {
-    const f = F.normFilm({ spec: { n0, lo: 500, hi: 540 }, layers: L }), [mean, max] = makeLimits(f, F.filmSpec(f), normMake(make)), said = n0 + ' ' + JSON.stringify(L) + ' ' + mean.value + ' ' + max.value;
+    const f = F.normFilm({ spec: { n0, lo: 500, hi: 540 }, layers: L }), [mean, max] = limitsOf(f, F.filmSpec(f), normMake(make)), said = n0 + ' ' + JSON.stringify(L) + ' ' + mean.value + ' ' + max.value;
     if (max.ok) assert.ok(mean.value <= max.value, said); assert.ok(mean.ok, said);
   }
 });
@@ -436,7 +439,7 @@ test('the largest and the smallest over a wide band are found between the points
   const forty = Array.from({ length: 40 }, (_, i) => ({ n: i % 2 ? 1.46 : 2.1, d: (i % 2 ? 94 : 65) * (i === 0 || i === 39 ? 0.5 : 1) })), qw = (n, l) => Array.from({ length: n }, (_, i) => ({ n: i % 2 ? 1.46 : 2.1, d: l / 4 / (i % 2 ? 1.46 : 2.1) }));
   for (const [spec, layers, N] of [[{ target: 'edge', lo: 400, hi: 1400, edge: 603.7, passBelow: false, sub: { n: 1.52 } }, forty, 481], [{ target: 'edge', lo: 400, hi: 1400, edge: 603.7, passBelow: false, theta: 45, pol: 'p', sub: { n: 1.52 } }, forty, 481],
     [{ target: 'hr', lo: 400, hi: 1000, theta: 30 }, qw(21, 550)], [{ lo: 450, hi: 650 }, [{ n: 1.46, d: 20000 }]], [{ target: 'split', lo: 400, hi: 2000 }, qw(9, 1000)], [{ target: 'ar', lo: 450, hi: 650 }, qw(3, 550), 121]]) {
-    const f = F.normFilm({ spec, layers }), s = F.filmSpec(f), rows = M.makeLimits(f, s, f.make), T = TL.filmTolerance(f.layers, s, { sigma: 0, runs: 10 }), Y = M.filmYield(T.stacks, f, s, f.make), said = JSON.stringify(spec);
+    const f = own(F.normFilm({ spec, layers })), s = F.filmSpec(f), rows = limitsOf(f, s, f.make), T = TL.filmTolerance(f.layers, s, { sigma: 0, runs: 10 }), Y = M.filmYield(T.stacks, f, s, f.make), said = JSON.stringify(spec);
     if (N) assert.equal(coatPoints(f.layers, s), N, said);
     for (const r of rows.filter(q => q.q === 'R' && q.key !== 'mean')) {
       let right = r.op === 'ge' ? 101 : -1;

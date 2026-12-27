@@ -5,12 +5,14 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { filmCurves, filmSpec, normFilm, thickFringes } from '../core/film.js';
 import { coatNs, stackR } from '../core/coatdesign.js';
-import { makeLimits, surfaceT } from '../core/film-make.js';
+import { allLimits, surfaceT } from '../core/film-make.js';
 import { bandGrid, bandMean, bandWorst, filmMerit, judgedWorst, readCoat } from '../core/film-band.js';
 import { filmTolerance } from '../core/film-tol.js';
 import { sinCos, stackReader } from '../core/stack-read.js';
 import { METAL_NK } from '../core/metals.js';
 import { seededRng } from '../core/numeric.js';
+// (every limit there would be, given or suggested: the figures are the same)
+const limitsOf = (f, s, make, reading) => allLimits(f, s, make, reading).filter(r => r.used);
 
 const hr = (pairs, l, H = 2.1, L = 1.46) => Array.from({ length: 2 * pairs + 1 }, (_, i) => { const n = i % 2 ? L : H; return { n, d: +(l / 4 / n).toFixed(3) }; });
 const BK7 = [1.03961212, 0.231792344, 1.01046945, 0.00600069867, 0.0200179144, 103.560653], SIO2 = [0.6961663, 0.4079426, 0.8974794, 0.0684043 ** 2, 0.1162414 ** 2, 9.896161 ** 2];
@@ -72,7 +74,7 @@ test('24 random stacks: the means, the largest and the smallest over the band an
     const l0 = pick([550, 850]), kind = ['ar', 'hr', 'hr', 'edge', 'split', 'cavity'][k % 6], off = pick([0, 0.05, 0.4]), q = (m, i) => ({ n: i % 2 ? 1.46 : pick([2.1, 2.1, 2.35]), d: 0 }), of = m => Array.from({ length: m }, (_, i) => { const L = q(m, i); L.d = +(l0 / 4 / L.n * (1 + off * (2 * rnd() - 1))).toFixed(3); return L; });
     const layers = kind === 'cavity' ? [...of(7), { n: 1.46, d: l0 / 1.46 }, ...of(7)] : of(kind === 'split' ? 3 : 5 + Math.floor(20 * rnd())), lo = Math.round(l0 * (0.6 + 0.3 * rnd())), hi = Math.round(l0 * (1.05 + 0.5 * rnd())), [theta0, theta] = pick([[0, 0], [0, 30], [0, 45], [0, 60], [40, 50]]);
     const f = normFilm({ spec: { target: kind === 'cavity' ? 'hr' : kind, sub: pick([{ glass: 'N-BK7' }, { glass: 'Fused silica' }, { n: 1.7 }]), lo, hi, design: l0, edge: Math.round((lo + hi) / 2), passBelow: rnd() < 0.5, angles: theta0 ? 'band' : 'upto', theta0, theta, pol: pick(['avg', 's', 'p']) }, layers }), s = filmSpec(f), said = kind + ' ' + layers.length + ' ' + JSON.stringify(f.spec), seen = {};
-    for (const r of makeLimits(f, s, f.make)) {
+    for (const r of limitsOf(f, s, f.make)) {
       const w = seen[r.on] || (seen[r.on] = right(f, r.on, 1200, theta > theta0 ? 60 : 0)), v = (r.op === 'le') === (r.q === 'R') ? w.most : w.least, x = r.q === 'T' ? 100 - v : v; n++;
       if (/mean/.test(r.key)) continue;           // (the test after this one)
       assert.ok(Math.abs(x - r.design) < 0.05, said + ' ' + r.label + ': ' + r.design + ', right ' + x);
@@ -89,7 +91,7 @@ test('a limit on a mean is of the mean over its wavelengths at the worst of the 
   for (let k = 0; k < 200; k++) {
     const l0 = pick([550, 850, 1064]), tir = k % 4 === 3, H = pick([2.1, 2.35]), layers = Array.from({ length: 1 + Math.floor(14 * rnd()) }, (_, i) => { const n = i % 2 ? 1.46 : H; return { n, d: +(l0 / 4 / n * (0.6 + 0.8 * rnd())).toFixed(3) }; }), [theta0, theta] = pick(tir ? [[35, 50], [0, 60], [40, 45]] : [[0, 30], [0, 45], [0, 60], [30, 50], [45, 45]]), lo = Math.round(l0 * (0.75 + 0.15 * rnd()));
     const f = normFilm({ spec: { target: pick(['ar', 'hr']), n0: tir ? 1.52 : 1, sub: tir ? { n: 1 } : pick([{ glass: 'N-BK7' }, { n: 1.7 }]), lo, hi: Math.round(l0 * (1.05 + 0.3 * rnd())), design: l0, angles: 'band', theta0, theta, pol: pick(['avg', 's', 'p']) }, layers, make: rnd() < 0.3 ? { bands: { mean: [lo + 20, lo + 90] } } : {} }), s = filmSpec(f), tol = filmTolerance(f.layers, s, { sigma: 0, runs: 10 }).rows.find(r => r.key === 'mean');
-    for (const r of makeLimits(f, s, f.make).filter(r => /mean/.test(r.key))) {
+    for (const r of limitsOf(f, s, f.make).filter(r => /mean/.test(r.key))) {
       const w = worstMean(f, r.on, (r.op === 'le') === (r.q === 'R') ? 1 : -1, 600, 90), x = r.q === 'T' ? 100 - w.v : w.v, said = r.label + ' ' + r.design + ' at ' + r.at.deg + ', right ' + x + ' at ' + w.deg + ' ' + JSON.stringify(f);
       assert.ok(Math.abs(x - r.design) < (tir ? 0.02 : 0.002), said); if (w.deg > theta0 && w.deg < theta) inside++;
       assert.ok(Math.abs(100 * bandMean(readCoat(f.layers, { ...s, theta0: r.at.deg, theta: r.at.deg }).over(r.on)) - (r.q === 'T' ? 100 - r.design : r.design)) < (tir ? 0.01 : 1e-3), 'and it is that at the angle said: ' + said);
@@ -100,7 +102,7 @@ test('a limit on a mean is of the mean over its wavelengths at the worst of the 
   assert.ok(inside > 10 && over > 100, inside + ' between the ends, ' + over + ' away from the mean over the angles');
 });
 test('the ledger’s stacks: a dip by the band’s end, an angle between five, the critical angle, a line a hundredth of a nanometre wide (figures from a third calculation, in Python)', () => {
-  const at = (spec, layers) => { const f = normFilm({ spec: { sub: { glass: 'N-BK7' }, ...spec }, layers }), s = filmSpec(f), L = Object.fromEntries(makeLimits(f, s, f.make).map(r => [r.key, r])); return { f, s, L, merit: filmMerit(f.layers, s) }; }, near = (a, b, tol, said) => assert.ok(Math.abs(a - b) < tol, said + ': ' + a + ', right ' + b);
+  const at = (spec, layers) => { const f = normFilm({ spec: { sub: { glass: 'N-BK7' }, ...spec }, layers }), s = filmSpec(f), L = Object.fromEntries(limitsOf(f, s, f.make).map(r => [r.key, r])); return { f, s, L, merit: filmMerit(f.layers, s) }; }, near = (a, b, tol, said) => assert.ok(Math.abs(a - b) < tol, said + ': ' + a + ', right ' + b);
   const wide = at({ target: 'hr', lo: 700, hi: 1500, design: 1064, sub: { glass: 'Fused silica' } }, hr(10, 1064)); near(wide.L.min.design, 0.62743, 1e-4, 'R min'); assert.equal(wide.L.min.value, 0.4); near(wide.L.mean.design, 48.1866, 1e-3, 'its mean');
   const angles = at({ target: 'hr', lo: 560, hi: 660, design: 633, theta: 60 }, hr(12, 660)); const over = x => 100 * bandMean(readCoat(x.f.layers, x.s).parts[0].band), least = x => worstMean(x.f, [x.s.lo, x.s.hi], -1).v; near(over(angles), 92.7395, 0.02, 'a mirror’s mean to 60°, over the angles'); near(angles.L.mean.design, least(angles), 1e-3, 'and at the worst of them'); near(angles.merit, 0.03809, 2e-4, 'its merit');
   const tir = at({ target: 'hr', n0: 1.52, sub: { n: 1 }, lo: 450, hi: 650, design: 550, theta0: 35, theta: 50, angles: 'band' }, [{ n: 1.38, d: 100 }, { n: 2.1, d: 65 }]); near(over(tir), 74.6676, 1e-3, 'across the critical angle, over the angles'); near(tir.L.mean.design, least(tir), 1e-3, 'and at the worst of them'); near(tir.merit, 0.16039, 1e-5, 'its merit'); near(tir.L.min.design, 28.675, 1e-3, 'its R min');
@@ -127,7 +129,7 @@ test('the curves as they are drawn have the largest and the smallest of the tabl
 test('lines of stacks that absorb, and lines that move with the angle, one of s across one of p and one out of the band: the smallest R (FB-108; the stacks of its finding, the figures from a fourth calculation that finds each line and follows it)', () => {
   const FILMS = JSON.parse(readFileSync(new URL('./fixed/film-lines.json', import.meta.url), 'utf8'));
   for (const { said, spec, layers, right } of FILMS) {
-    const f = normFilm({ spec, make: { use: { lamlo: true } }, layers: layers.split(', ').map(t => { const [m, d] = t.split(' '); return { ...(isFinite(m) ? { n: +m } : { n: 1, mat: m }), d: +d }; }) }), rows = makeLimits(f, filmSpec(f), f.make);
+    const f = normFilm({ spec, make: { use: { lamlo: true } }, layers: layers.split(', ').map(t => { const [m, d] = t.split(' '); return { ...(isFinite(m) ? { n: +m } : { n: 1, mat: m }), d: +d }; }) }), rows = limitsOf(f, filmSpec(f), f.make);
     for (const [key, v] of Object.entries(right)) { const r = rows.find(q => q.key === key); assert.ok(Math.abs(r.design - v) < 1e-3, said + ', ' + key + ': ' + r.design + ', right ' + v); }
   }
 });

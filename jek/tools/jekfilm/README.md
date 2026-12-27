@@ -36,11 +36,12 @@ benches that use it. Served as `jek/tools/jekfilm.html`, built from the sources 
 - `../shared/core/film-tol.js` and `film-make.js` calculate tolerances and manufacturing limits. The editor, extra optimisation tools and field plot stay in JEKfilm.
 - A limit on a mean is of the mean over its wavelengths at the worst angle judged (`film-band.js` `bandMeanWorst`: the polynomial through the angles read, its top read
   itself; past a critical angle, angles of its own), so `makeLimits`, the tolerance rows, the yield and the exports have one figure. The merit's is over the angles too.
-- The limits (`film-make.js`): `allLimits` gives every one there could be, `makeLimits` those in use. In the file `make.limits` are the
-  values given, `make.bands` the wavelengths of those that have their own and `make.use` which are left out or asked for, the last
-  two only where there are any. The reflectance needed on the Design tab is one of them, by the
-  same name (`FILM_NEED`). `autoWords` says what the automatic ones are. `filmCurves` goes on past the band to a limit's own wavelengths. A tolerance run keeps what each run gives
-  for all of them, so only their wavelengths call for another.
+- The limits (`film-make.js`): those a person gave are the coating's (`makeLimits`), for the yield, the verdicts, the specification, the drawing note and the exports. The rest are
+  suggestions (`suggestedLimits`, from the design with a margin), asked of nobody until taken (`takeLimits`); `allLimits` gives both. In the file `make.limits` are the
+  values given, `make.bands` the wavelengths of those that have their own; `make.use`, from older files, says which are not suggested or are though they would not be.
+  The reflectance needed on the Design tab is one of them, by the
+  same name (`FILM_NEED`). `suggestWords` says where the suggestions come from. `filmCurves` goes on past the band to a limit's own wavelengths. A tolerance run keeps what each run gives
+  for every one there could be, so only their wavelengths call for another.
 - `../shared/io/film-pages.js` lays out the coating specification. `src/io/film-spec.js` supplies the drawing context and saves the PDF.
 - The work that takes its time (the thicknesses, the needle, the materials, the tolerance run with its yield) goes through
   a worker, one piece at a time. Each is written as steps, a generator that says how far it has come

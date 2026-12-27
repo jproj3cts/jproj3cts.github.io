@@ -230,8 +230,16 @@ html, body { margin: 0; background: var(--jek-well); }
 }
 .film-ws .film-nms input.film-nm { background: var(--rt-surface); border-color: var(--jek-line-2); }
 .film-at { display: block; font: 0.72rem var(--jek-sans); color: var(--jek-ink-soft); }
-.film-auto { margin-right: 0.5rem; font-size: 0.75rem; color: var(--jek-ink-soft); }
 .film-ws .film-limits td.acts { width: 1.6rem; padding-left: 0; }
+/* (those suggested, under those given: quieter, their boxes plain till pointed at) */
+.film-ws .film-limits .film-suggest th, .film-ws .film-limits .film-suggest td { color: var(--jek-ink-soft); font-weight: 400; }
+.film-ws .film-suggest tr:nth-child(n) > * { background: none; }
+.film-ws .film-limits .film-suggest .film-suggesthead td { padding-top: 0.7rem; text-align: left; white-space: normal; font-size: 0.8rem; }
+.film-suggesthead .rt-btn, .film-offer .rt-btn { margin-left: 0.4rem; padding: 0.2rem 0.55rem; font-size: 0.78rem; }
+.film-ws .film-suggest input.film-mkin { background: transparent; border-color: transparent; }
+.film-ws .film-suggest input.film-mkin:hover, .film-ws .film-suggest input.film-mkin:focus { border-color: var(--jek-line-2); }
+.film-ws .film-mkin::placeholder { color: var(--jek-ink-soft); opacity: 1; }
+.film-suggest .film-tbtn { color: var(--jek-ink); border-color: var(--jek-line-2); }
 .film-ws .film-limits td.film-met { white-space: normal; }
 /* the switch over the plots, and beside it how the plot over the band is drawn */
 .film-qrow { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 1.2rem; margin: 0 0 0.6rem; }

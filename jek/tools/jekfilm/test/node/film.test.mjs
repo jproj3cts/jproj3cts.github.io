@@ -283,3 +283,8 @@ test('a mirror a hair from 100% reads as meeting the limit it meets on the pages
   const all = [...b, ...filmSpecRecs(Page, f, { tol: filmTolerance(f.layers, s, { sigma: 0.1, runs: 10 }) }).slice(2).flatMap(p => p.t)], r = all.indexOf('R min (%)');
   assert.ok(all.slice(r + 1, r + 4).every(t => +t >= 99.9995), all.slice(r, r + 4).join(' | '));
 });
+test('a limit kept in a file with rounding noise is read clean, on the page, in the note and saved again', async () => {
+  const { drawingNote, normMake } = await import('../../../shared/core/film-make.js');
+  assert.deepEqual(normMake({ limits: { mean: 5.6000000000000005, max: 0.0024999999999999996, tmean: 99.4 }, splitTol: 3.1000000000000005 }), { durability: 'mil-48497', witness: true, splitTol: 3.1, limits: { mean: 5.6, max: 0.0025, tmean: 99.4 } });
+  const f = F.normFilm({ make: { limits: { mean: 5.6000000000000005 } } }); assert.match(drawingNote(f, F.filmSpec(f), f.make)[1], /≤ 5\.6 %/); assert.ok(!/00000/.test(F.filmText(f)));
+});

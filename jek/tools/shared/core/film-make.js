@@ -20,11 +20,15 @@ export const MAKE_DURABILITY = {
   maker: 'The maker’s own standard coating durability',
 };
 const mnum = (v, lo, hi, d) => (v === null || v === undefined || v === '' || !isFinite(+v) ? d : Math.min(hi, Math.max(lo, +v)));
+/* a number without what rounding left on its end (5.6000000000000005, kept so in a file) */
+const noNoise = v => +(+v).toPrecision(12);
+/* a wavelength or an angle as it is written: to ten figures */
+export const specNum = v => String(+(+v).toPrecision(10));
 export function normMake(m) {
   m = m && typeof m === 'object' ? m : {};
   const lim = m.limits && typeof m.limits === 'object' ? m.limits : {}, limits = {};
-  for (const [k, v] of Object.entries(lim)) if (/^[a-z]{2,8}$/.test(k) && v !== null && v !== '' && isFinite(+v)) limits[k] = Math.min(100, Math.max(0, +v));
-  return { durability: MAKE_DURABILITY[m.durability] ? m.durability : 'mil-48497', witness: m.witness !== false, splitTol: mnum(m.splitTol, 0.1, 50, 3), limits };
+  for (const [k, v] of Object.entries(lim)) if (/^[a-z]{2,8}$/.test(k) && v !== null && v !== '' && isFinite(+v)) limits[k] = noNoise(Math.min(100, Math.max(0, +v)));
+  return { durability: MAKE_DURABILITY[m.durability] ? m.durability : 'mil-48497', witness: m.witness !== false, splitTol: noNoise(mnum(m.splitTol, 0.1, 50, 3)), limits };
 }
 /* one coated surface's transmittance into the substrate at nm and cosine ci, for the polarisation judged (or pol): the
    layers in the order the light meets them whichever medium is the denser, as stackR takes them (a face's faceAmps turns
@@ -66,7 +70,7 @@ export function makeLimits(f, spec, make) {
     const value = set[key] !== undefined ? set[key] : dflt;
     rows.push({ key, q: label[0], label, op, value, auto: set[key] === undefined, design, ok: op === 'le' ? design <= value + 1e-9 : design >= value - 1e-9, where, on });
   };
-  const band = spec.lo + '–' + spec.hi + ' nm';
+  const band = specNum(spec.lo) + '–' + specNum(spec.hi) + ' nm';
   if (spec.target === 'ar' || spec.target === 'hr') {
     const R = sampleR(L, spec).map(pc), m = mean(R), mx = Math.max(...R), mn = Math.min(...R);
     if (spec.target === 'ar') {
@@ -85,7 +89,7 @@ export function makeLimits(f, spec, make) {
     const refl = sampleR(L, spec, side.refl).map(pc);
     const pass = sampleR(L, spec, side.pass).map(pc);
     // each side as far as the band goes
-    const under = [spec.lo, Math.min(spec.hi, spec.edge - off)], over = [Math.max(spec.lo, spec.edge + off), spec.hi], words = r => (r === under ? r[0] + '–' + (r[1] < spec.hi ? Math.round(r[1]) : r[1]) : (r[0] > spec.lo ? Math.round(r[0]) : r[0]) + '–' + r[1]) + ' nm';
+    const under = [spec.lo, Math.min(spec.hi, spec.edge - off)], over = [Math.max(spec.lo, spec.edge + off), spec.hi], words = r => (r === under ? specNum(r[0]) + '–' + (r[1] < spec.hi ? Math.round(r[1]) : specNum(r[1])) : (r[0] > spec.lo ? Math.round(r[0]) : specNum(r[0])) + '–' + specNum(r[1])) + ' nm';
     const ro = reflBelow ? under : over, po = reflBelow ? over : under, rw = words(ro), pw = words(po);
     if (refl.length) row('refl', 'R min, reflected side', 'ge', Math.min(...refl), Math.min(90, down(Math.min(...refl) - 1)), rw, ro);
     if (pass.length) {
@@ -147,10 +151,10 @@ export const mediumText = n0 => (Math.abs(n0 - 1) < 5e-4 ? 'air' : 'a medium of 
    line a requirement, then the durability. Its first line says what the light comes from, as every requirement is for that. The standard's own text was not to hand: check the layout against it. */
 export function drawingNote(f, spec, make) {
   const rows = makeLimits(f, spec, make), pol = { avg: 'mean of s and p', s: 's', p: 'p' }[spec.pol];
-  const aoi = spec.theta > spec.theta0 ? spec.theta0 + '°–' + spec.theta + '°' : spec.theta0 + '°';
+  const aoi = spec.theta > spec.theta0 ? specNum(spec.theta0) + '°–' + specNum(spec.theta) + '°' : specNum(spec.theta0) + '°';
   const lines = rows.map(r => {
     const [q, kind] = r.label.split(' '), sym = q === 'T' ? 'τ(λ)' : 'ρ(λ)', range = r.where.replace(/^(\d+)–(\d+) nm$/, '$1 nm ≤ λ ≤ $2 nm');
     return (kind === 'mean' ? 'mean ' : '') + sym + ' ' + (r.op === 'le' ? '≤' : '≥') + ' ' + (isFinite(r.value) ? r.value : '—') + ' %, ' + range + ', AOI ' + aoi + ', ' + pol;
   });
-  return ['Coating (λ in a circle on the surface), to ISO 9211, light from ' + mediumText(spec.n0) + ':', ...lines, 'Durability: ' + MAKE_DURABILITY[(make && make.durability) || 'mil-48497'].split(':')[0]];
+  return ['Coating (λ in a circle on the surface), to ISO 9211, light from ' + mediumText(spec.n0).replace('a medium of ', '') + ':', ...lines, 'Durability: ' + MAKE_DURABILITY[(make && make.durability) || 'mil-48497'].split(':')[0]];
 }

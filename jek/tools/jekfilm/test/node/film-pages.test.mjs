@@ -10,7 +10,7 @@ import { filmSpecRecs } from '../../../shared/io/film-pages.js';
 
 class Page {
   constructor(w, h) { this.w = w; this.h = h; this.text = []; this.lines = []; this.dash = []; }
-  fillText(t, x, y) { this.text.push({ t, x, y, size: +/([\d.]+)px/.exec(this.font)[1], align: this.textAlign }); }
+  fillText(t, x, y) { this.text.push({ t, x, y, size: +/([\d.]+)px/.exec(this.font)[1], mono: /Courier/.test(this.font), align: this.textAlign }); }
   beginPath() { this.path = []; } moveTo(x, y) { this.path.push([x, y]); } lineTo(x, y) { this.path.push([x, y]); }
   setLineDash(d) { this.dash = d; } stroke() { this.lines.push({ pts: this.path, dash: this.dash.length > 0, ink: this.strokeStyle }); } fillRect() {}
 }
@@ -55,7 +55,7 @@ test('the reflectance plot draws the limits on R and no other: the V-coat’s cu
   }
 });
 test('the medium the light comes from is named in the order, the drawing note and the witness’s instruction: air, or not air', () => {
-  for (const [n0, medium, note, sample] of [[1, 'Air (n = 1)', /, light from air:$/, / at 0°, in air, and send the measured curve/], [1.33, 'A medium of n = 1.33, not air', /, light from a medium of n = 1\.33, not air:$/, /in the incident medium \(n = 1\.33\), not in air, .*, for light from that medium, are on page 2/]]) {
+  for (const [n0, medium, note, sample] of [[1, 'Air (n = 1)', /, light from air:$/, / at 0°, in air, and send the measured curve/], [1.33, 'A medium of n = 1.33, not air', /, light from n = 1\.33, not air:$/, /in the incident medium \(n = 1\.33\), not in air, .*, for light from that medium, are on page 2/]]) {
     const f = normFilm({ spec: { n0 }, layers: [{ n: 1.38, d: 99 }] }), p = pagesOf(f, false)[0], t = p.text.map(q => q.t);
     assert.equal(t[t.indexOf('Incident medium') + 1], medium);
     const at = t.indexOf('Verification'), lines = t.slice(at + 1, t.indexOf('Drawing note'));
@@ -80,4 +80,26 @@ test('page 1 names the pages the layers and the curves are on, however many the 
     assert.equal(+/are on page (\d+)\./.exec(first)[1], curves, n + ' layers: the curves'); met.add(curves);
   }
   assert.ok(met.has(2) && met.has(3) && met.size >= 4, [...met].join());
+});
+// how wide a line is in the PDF: the standard fonts' own widths, a Greek letter by its name, <= for ≤
+const HELV = '278 278 355 556 556 889 667 191 333 333 389 584 278 333 278 278 556 556 556 556 556 556 556 556 556 556 278 278 584 584 584 556 1015 667 667 722 722 667 611 778 722 278 500 667 556 833 722 778 667 778 722 667 611 722 667 944 667 667 611 278 278 278 469 556 333 556 556 500 556 556 278 556 556 222 222 500 222 833 556 556 556 556 333 500 278 556 500 722 500 500 500 334 260 334 584'.split(' ').map(Number);
+const OTHER = { '–': 556, '—': 1000, '…': 1000, '°': 400, '±': 584, '’': 222, '“': 333, '”': 333, 'μ': 556, 'é': 556 };
+function wide(q) {
+  const t = q.t.replace(/≤/g, '<=').replace(/≥/g, '>=').replace(/λ/g, 'lambda').replace(/ρ/g, 'rho').replace(/τ/g, 'tau').replace(/σ/g, 'sigma');
+  return q.size * (q.mono ? 0.6 * t.length : [...t].reduce((w, c) => { const k = HELV[c.charCodeAt(0) - 32] || OTHER[c]; assert.ok(k, 'a letter with no width here: ' + c); return w + k; }, 0) / 1000);
+}
+test('a name of 119 letters, a band and an angle of six decimals and long limits stay on the paper, each in its own column', () => {
+  const words = 'Broadband anti-reflection coating for the first surface of the camera window, revision seven, as agreed with the maker'.padEnd(119, 'x'), band = { lo: 1450.123456, hi: 1650.654321, design: 1550.123456, angles: 'band', theta0: 40.123456, theta: 50.123456, n0: 1.333333 };
+  const limits = { mean: 5.6000000000000005, max: 0.123456789012345, tmean: 12.3456789012345, min: 0.00123456789012345, refl: 12.3456789012345, pass: 0.00123456789012345, tpass: 1.23456789012e-5, tmin: 0.00123456789012345 };
+  for (const name of [words, 'W'.repeat(119), 'M_'.repeat(59), 'W '.repeat(60)]) for (const target of ['ar', 'hr', 'split', 'edge']) for (const n of [3, 40]) {
+    const f = normFilm({ ...stack(n, { ...band, target, edge: 1550.123456, sub: { glass: 'Fused silica' } }), name, make: { limits } }), pages = pagesOf(f, true), said = target + ', ' + n + ' layers, ' + name.slice(0, 9);
+    for (const [k, p] of pages.entries()) {
+      const at = p.text.map(q => { const w = wide(q), x0 = q.align === 'right' ? q.x - w : q.align === 'center' ? q.x - w / 2 : q.x; return { ...q, x0, x1: x0 + w }; });
+      for (const q of at) assert.ok(q.x0 >= 40 && q.x1 <= 550, said + ', page ' + (k + 1) + ': “' + q.t + '” from ' + q.x0.toFixed(0) + ' to ' + q.x1.toFixed(0));
+      for (const a of at) for (const b of at) if (a !== b && Math.abs(a.y - b.y) < 4 && a.x0 <= b.x0) assert.ok(a.x1 <= b.x0 + 0.5, said + ', page ' + (k + 1) + ': “' + a.t + '” runs into “' + b.t + '”');
+    }
+    if (name === words) assert.ok(pages.every(p => p.text.filter(q => q.y > 60 && q.y < 84).map(q => q.t).join(' ') === name), said + ': the whole name');
+    const first = pages[0].text.map(q => q.t); assert.ok(first.some(t => /1450\.123456/.test(t)) && !first.some(t => /5\.60000|000000/.test(t)), said);
+    if (target === 'ar') assert.ok(first.includes('<= 5.6'), 'a limit kept with rounding noise prints clean');
+  }
 });

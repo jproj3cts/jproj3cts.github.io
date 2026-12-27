@@ -4,7 +4,7 @@ import { METAL_NK } from './metals.js';
 import { CATALOG } from './glass-catalog.js';
 import { catalogIndex, catalogN, catalogRange, glassAlpha, rangeWords, transRange } from './glass-cat.js';
 import { normFilmTol } from './film-tol.js';
-import { normMake } from './film-make.js';
+import { normMake, specNum } from './film-make.js';
 
 /* ==========================================================================
    A coating, as JEKfilm keeps it: a .jekfilm file, one design to a file.
@@ -108,13 +108,13 @@ export function filmSpec(f) {
    figures, no limit is met, and nothing is optimised, toleranced or sent to a maker */
 export const specKnown = spec => coatKnown(spec);
 /* why the substrate has no index to go by at nm: opaque there, or its formula gives none */
-export const subNoIndex = (sub, nm) => (sub && FILM_CLEAR[sub.glass] && !subClear(sub, nm) ? 'not transparent at ' : 'no index at ') + +(+nm).toPrecision(9) + ' nm';
+export const subNoIndex = (sub, nm) => (sub && FILM_CLEAR[sub.glass] && !subClear(sub, nm) ? 'not transparent at ' : 'no index at ') + specNum(nm) + ' nm';
 /* why a coating has no figures (specKnown), in words; nothing when it has them */
 export function noFigures(f, spec) {
-  const s = f.spec, r = FILM_CLEAR[s.sub.glass], nm = v => +(+v).toPrecision(9);
+  const s = f.spec, r = FILM_CLEAR[s.sub.glass];
   if (specKnown(spec)) return '';
-  if (r && !subClear(s.sub, s.design)) return s.sub.glass + ' is not transparent at ' + nm(s.design) + ' nm (it is over ' + rangeWords(r) + ')';
-  if (r && !(subClear(s.sub, s.lo) && subClear(s.sub, s.hi))) return s.sub.glass + ' is transparent over ' + rangeWords(r) + ' only, and the band runs ' + nm(s.lo) + '\u2013' + nm(s.hi) + ' nm';
+  if (r && !subClear(s.sub, s.design)) return s.sub.glass + ' is not transparent at ' + specNum(s.design) + ' nm (it is over ' + rangeWords(r) + ')';
+  if (r && !(subClear(s.sub, s.lo) && subClear(s.sub, s.hi))) return s.sub.glass + ' is transparent over ' + rangeWords(r) + ' only, and the band runs ' + specNum(s.lo) + '\u2013' + specNum(s.hi) + ' nm';
   return s.sub.glass + '\u2019s formula gives no index at some of these wavelengths';
 }
 /* a substrate in words: its glass, or its index */

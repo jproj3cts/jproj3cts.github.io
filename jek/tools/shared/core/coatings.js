@@ -105,8 +105,9 @@ export function filmAdmit(n, sin0, pol) {
    cos θ = √(1 − (sin0/N)²) on the branch whose wave decays into the layer, η = N cos θ (s) or N / cos θ (p), δ = 2π N d
    cos θ / λ, and the matrix [[cos δ, i sin δ / η], [i η sin δ, cos δ]], written into the eight numbers of FLM. What does
    not turn on the thickness, N cos θ and η, goes in w, kept for a film from layer to layer (R: core/film-index.js filmAt) */
-const FLM = new Float64Array(8), METAL_W = new Float64Array(4);
-function absorbTilt(w, nr, ni, sin0, pol) {
+const FLM = new Float64Array(8);
+export const METAL_W = new Float64Array(4);
+export function absorbTilt(w, nr, ni, sin0, pol) {
   const m = nr * nr + ni * ni || 1e-300, sr = sin0 * nr / m, si = -(sin0 * ni) / m;       // sin0 / N
   const qr = 1 - (sr * sr - si * si), qi = -(sr * si + si * sr), r = Math.hypot(qr, qi);
   let cr = Math.sqrt(Math.max(0, (r + qr) / 2)), ci = Math.sqrt(Math.max(0, (r - qr) / 2));

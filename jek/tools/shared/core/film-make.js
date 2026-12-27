@@ -1,6 +1,6 @@
-import { hasFilm, layerAbsorbs } from './coatings.js';
+import { hasFilm } from './coatings.js';
 import { coatKnown, coatNs, coatSides, coatWant, stackR, toEnd } from './coatdesign.js';
-import { bandAngles, bandMean, bandOf, bandWorst, coatPoints, reflectAt } from './film-band.js';
+import { bandAs, bandGrid, bandMean, bandWorst, readCoat } from './film-band.js';
 import { nineInTen } from './film-tol.js';
 import { stackT } from './face-pol.js';
 import { cabs2 } from './numeric.js';
@@ -62,7 +62,6 @@ export function surfaceT(layers, spec, ci, nm, pol = spec.pol) {
   const norm = ns * Math.sqrt(k) / (n0 * ci), T = q => cabs2(stackT(layers, n0, ns, ci, nm, q)) * norm;
   return ci === 1 && hasFilm(layers) ? T('s') : pol === 's' || pol === 'p' ? T(pol) : (T('s') + T('p')) / 2;
 }
-const restOf = b => ({ nms: b.nms, degs: b.degs, of: b, v: b.v.map(V => V.map(r => 1 - r)) });
 /* a default limit: the design's value with its margin, rounded outwards to two figures (a R at most) or down to a tenth
    (a T or R at least), between nothing and all of it; written with its own decimals and no more (what is left of a power
    of ten times a whole number is 0.0024999999999999996). Not a number stays so: there is no limit to give */
@@ -75,32 +74,22 @@ const limitMet = (v, op, limit) => (op === 'le' ? v <= limit + 1e-9 : v >= limit
 export const rangeText = r => (r[1] > r[0] ? specNum(r[0]) + '–' + specNum(r[1]) + ' nm' : specNum(r[0]) + ' nm');
 /* The requirement rows for the coating: [{ key, q ('R' | 'T'), label, op ('le' | 'ge'), value, auto (not set by hand), design,
    ok, where, on: [from, to] nm, base (its wavelengths when it has none of its own), own, used }]. allLimits gives every
-   one that there could be, used or not; makeLimits those the coating is accepted against. N, parts: what has been read of it
-   already (film-tol.js filmTolerancing). Where the substrate has no index somewhere in the band or at λ₀ there is nothing the
+   one that there could be, used or not; makeLimits those the coating is accepted against. reading: what has been read of it
+   already (film-band.js readCoat). Where the substrate has no index somewhere in the band or at λ₀ there is nothing the
    design gives, no automatic limit, and none met */
-export const makeLimits = (f, spec, make, N, parts) => allLimits(f, spec, make, N, parts).filter(r => r.used);
-export function allLimits(f, spec, make, N = coatPoints(f.layers, spec), parts = []) {
-  const pc = v => 100 * v, set = (make && make.limits) || {}, bands = (make && make.bands) || {}, use = (make && make.use) || {}, known = coatKnown(spec);
-  // (T is what R leaves where no layer absorbs)
-  const at = { R: reflectAt(f.layers, spec), T: (nm, ci) => surfaceT(f.layers, spec, ci, nm) }, degs = bandAngles(spec);
-  const whole = [spec.lo, spec.hi], readings = new Map(parts.map(p => ['R' + (p.on || ''), p.band]));
-  // a quantity over the band (no on), a part of it, or wavelengths of a limit's own (own), wherever they are; T is what R
+export const makeLimits = (f, spec, make, reading) => allLimits(f, spec, make, reading).filter(r => r.used);
+export function allLimits(f, spec, make, reading = readCoat(f.layers, spec)) {
+  const pc = v => 100 * v, set = (make && make.limits) || {}, bands = (make && make.bands) || {}, use = (make && make.use) || {}, known = coatKnown(spec), whole = [spec.lo, spec.hi];
+  // a quantity over the band, a part of it (part: an edge's side), or wavelengths of a limit's own (own), wherever they are; T is what R
   // leaves where no layer absorbs over them
-  const read = (q, on, own) => {
-    const k = q + (own ? 'own' : '') + (on || '');
-    if (!readings.has(k)) {
-      const s = own ? { ...spec, lo: on[0], hi: on[1] } : spec;
-      readings.set(k, q === 'T' && !f.layers.some(x => layerAbsorbs(x, s.lo, s.hi)) ? restOf(read('R', on, own)) : own ? bandOf(at[q], s, degs, coatPoints(f.layers, s)) : bandOf(at[q], spec, degs, N, on));
-    }
-    return readings.get(k);
-  };
-  const most = b => pc(bandWorst(b, 'le').v), least = b => pc(b.of ? 1 - bandWorst(b.of, 'le').v : bandWorst(b, 'ge').v), mean = b => pc(bandMean(b));
+  const read = (q, part = 'band', own) => { const b = own ? reading.over(own) : reading.parts.find(p => p.key === part).band, as = b.as || (b.as = {}); return as[q] || (as[q] = bandAs(b, q)); };
+  const most = b => pc(bandWorst(b, 'le').v), least = b => pc(b.whole ? 1 - bandWorst(b.whole, 'le').v : bandWorst(b, 'ge').v), mean = b => pc(bandMean(b));
   const rows = [], got = key => rows.find(r => r.key === key);
-  /* o.on: its wavelengths, the band's unless given; more: there only when asked for; fixed: at λ₀, which it keeps */
+  /* o.on: its wavelengths, the band's unless given (part: which side of an edge they are); more: there only when asked for; fixed: at λ₀, which it keeps */
   const row = (key, label, op, of, dflt, o = {}) => {
     const w = !o.fixed && bands[key], base = o.on || whole;
     if (!w && o.on === null) return;
-    const b = w ? read(label[0], w, true) : o.fixed ? read(label[0], o.on, true) : read(label[0], o.on), design = known ? of(b) : NaN;
+    const design = known ? of(read(label[0], o.part, w || (o.fixed ? o.on : null))) : NaN;
     const value = set[key] !== undefined ? set[key] : known ? dflt(design, w) : NaN;
     rows.push({ key, q: label[0], label, op, value, auto: set[key] === undefined, design, ok: limitMet(design, op, value), where: rangeText(w || base), on: w || base, base, own: !!w, fixed: !!o.fixed, used: o.more ? use[key] === true : use[key] !== false });
   };
@@ -119,15 +108,15 @@ export function allLimits(f, spec, make, N = coatPoints(f.layers, spec), parts =
     // what is let through when as much is reflected as may be (the limit above, set or not), less the most the stack absorbs
     row('tmin', 'T min', 'ge', least, (v, w) => {
       const max = got('max'); if (!max.used) return tLess(v);
-      const R = read('R', w || undefined, !!w), T = read('T', w || undefined, !!w), lost = Math.max(...T.v.flatMap((V, j) => V.map((t, i) => 100 * (1 - R.v[j][i] - t)))), left = 100 - max.value - lost;
+      const T = read('T', undefined, w), lost = T.whole ? 0 : most(read('A', undefined, w)), left = 100 - max.value - lost;
       return lost > 1e-7 ? down(left) : pctIn(100 - max.value, 6);
     });
     row('lamlo', 'R at λ₀, least', 'ge', least, () => pctIn(spec.R - tol, 6), at0); row('lamhi', 'R at λ₀, most', 'le', most, () => pctIn(spec.R + tol, 6), at0);
   } else if (spec.target === 'edge') {
     // each side as far as the band goes, judged over the wavelengths it names
     const { refl, pass } = coatSides(spec), high = v => Math.min(90, down(v - 1)), low = v => Math.max(5, up(v * 1.2)), up1 = coatWant(spec, spec.design) === 1;
-    row('refl', 'R min, reflected side', 'ge', least, high, { on: refl });
-    row('pass', 'R max, passed side', 'le', most, low, { on: pass }); row('tpass', 'T min, passed side', 'ge', least, high, { on: pass });
+    row('refl', 'R min, reflected side', 'ge', least, high, { on: refl, part: 'refl' });
+    row('pass', 'R max, passed side', 'le', most, low, { on: pass, part: 'pass' }); row('tpass', 'T min, passed side', 'ge', least, high, { on: pass, part: 'pass' });
     row('lam', 'R at λ₀', up1 ? 'ge' : 'le', up1 ? least : most, up1 ? high : low, at0);
   }
   return rows;
@@ -165,12 +154,12 @@ export const nearText = (v, op, limit) => (isFinite(v) && v < 1e-6 && v !== 0 ? 
    the coating's own (the values set, or the defaults from the nominal design), held fixed while each run is judged:
    { runs, pass (all limits), rows: [{ key, label, op, value, nominal, pass, p10 (the value nine runs in ten do as well as or better than, nineInTen) }] } */
 export const filmYield = (stacks, f, spec, make) => filmYieldOf(toEnd(yieldValues(stacks || [], f, spec, make)), f, spec, make);
-/* what one run's stack gives for each limit there could be, used or not, over the wavelengths each has (parts: what has been read of it already, film-band.js judgedBands) */
-export const runValues = (f, spec, L, N, parts, make) => allLimits({ ...f, layers: L }, spec, make && make.bands ? { bands: make.bands } : null, N, parts).map(r => r.design);
+/* what one run's stack gives for each limit there could be, used or not, over the wavelengths each has (reading: what has been read of it already, film-band.js readCoat) */
+export const runValues = (f, spec, L, reading, make) => allLimits({ ...f, layers: L }, spec, make && make.bands ? { bands: make.bands } : null, reading).map(r => r.design);
 /* what each run gives for each of the limits, whatever they are set to, in their order: [run][limit]; a step a run */
 export function* yieldValues(stacks, f, spec, make) {
-  const out = [], N = coatPoints(f.layers, spec);        // (each run read where the design is)
-  for (const L of stacks) { out.push(runValues(f, spec, L, N, undefined, make)); yield out.length; }
+  const out = [], grid = bandGrid(f.layers, spec);        // (each run read where the design is)
+  for (const L of stacks) { out.push(runValues(f, spec, L, readCoat(L, spec, grid), make)); yield out.length; }
   return out;
 }
 /* those values counted against the limits as they stand (quick, so done again whenever a limit is changed) */

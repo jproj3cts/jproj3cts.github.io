@@ -9,7 +9,7 @@ import * as C from '../../../shared/core/coatings.js';
 import * as was from './fixed/coatings.mjs';
 import { FILM_MATS } from '../../../shared/core/film-mats.js';
 import { MAT_ROWS, filmMatRange, normFilmMat, readMatText } from '../../../shared/core/film-index.js';
-import { coatFromFilm, coatToStack, stackR } from '../../../shared/core/coatdesign.js';
+import { coatNs, coatFromFilm, coatToStack, stackR } from '../../../shared/core/coatdesign.js';
 import { filmMerit } from '../../../shared/core/film-band.js';
 import { makeLimits, surfaceT } from '../../../shared/core/film-make.js';
 import { filmTolerance } from '../../../shared/core/film-tol.js';
@@ -81,6 +81,25 @@ test('R and T of forty stacks of published films, one’s own and fixed indices,
   }
   assert.ok(absorbing > 300 && most > 0.5, absorbing + ' readings with some absorbed, at most ' + most);
 });
+test('every limit of a coating of films is what the second calculation gives: over its own wavelengths, at λ₀, let through by films that absorb, and past the critical angle', () => {
+  const pair = (H, L, n, l, off = 0) => Array.from({ length: n }, (_, i) => { const mat = i % 2 ? L : H; return { mat, d: +(l / 4 / C.layerN({ mat }, l) * (1 + off * Math.sin(3 * i + 1))).toFixed(3) }; }), all = { tmin: true, lam: true, lamlo: true, lamhi: true };
+  let n = 0;
+  for (const [spec, layers, make] of [
+    [{ target: 'ar', lo: 420, hi: 680, design: 550, theta: 30 }, pair('Ta2O5', 'MgF2', 6, 550, 0.4), { bands: { max: [500, 900], tmean: [380, 450] } }],
+    [{ target: 'hr', lo: 360, hi: 600, design: 450, theta: 45, pol: 's' }, pair('TiO2', 'SiO2', 11, 450), { bands: { mean: [340, 380] } }],
+    [{ target: 'split', lo: 450, hi: 650, design: 520, theta: 50, R: 40 }, [...pair('TiO2', 'SiO2', 3, 550), { mat: OWN, d: 60 }, { mat: 'SiO2', d: 80 }], { bands: { tmin: [380, 480] } }],
+    [{ target: 'split', lo: 450, hi: 800, design: 600, n0: 1.9, sub: { n: 1.5 }, angles: 'band', theta0: 40, theta: 65, pol: 'p' }, [{ mat: OWN, d: 90 }, { mat: 'SiO2', d: 60 }, { n: 2.1, d: 50 }], {}],
+    [{ target: 'edge', lo: 380, hi: 800, design: 480, edge: 600, passBelow: false, theta: 20 }, pair('Nb2O5', 'SiO2', 13, 480, 0.1), {}]]) {
+    const f = F.normFilm({ spec, layers, make: { use: all, ...make } }), s = F.filmSpec(f), by = {};
+    for (const r of makeLimits(f, s, f.make)) {
+      const [lo, hi] = r.on, NW = hi > lo ? 400 : 0, NA = 40, v = by[r.on] || (by[r.on] = Array.from({ length: NA + 1 }, (_, j) => Array.from({ length: NW + 1 }, (_, i) => { const nm = lo + (hi - lo) * i / (NW || 1), o = (s.pol === 'avg' ? ['s', 'p'] : [s.pol]).map(p => other(s.n0, coatNs(s, nm), f.layers, nm, s.theta0 + (s.theta - s.theta0) * j / NA, p)); return { R: o.reduce((a, x) => a + x.R, 0) / o.length, T: o.reduce((a, x) => a + x.T, 0) / o.length }; })));
+      const w = (N, i) => (N ? (i === 0 || i === N ? 1 : i % 2 ? 4 : 2) / (3 * N) : 1), flat = v.flat().map(x => 100 * x[r.q]), said = spec.target + ' ' + r.label + ' ' + r.where; n++;
+      if (/mean/.test(r.key)) { const m = v.reduce((a, V, j) => a + w(NA, j) * V.reduce((b, x, i) => b + w(NW, i) * 100 * x[r.q], 0), 0); assert.ok(Math.abs(m - r.design) < 0.02, said + ': ' + r.design + ', right ' + m); }
+      else { const x = r.op === 'le' ? Math.max(...flat) : Math.min(...flat), past = r.op === 'le' ? r.design - x : x - r.design; assert.ok(past > -1e-6 && past < 0.05, said + ': ' + r.design + ', at the points of a grid ' + x); }
+    }
+  }
+  assert.ok(n >= 19, String(n));
+});
 test('the field carries what R and T say: into the substrate n |E|² is what neither is reflected nor absorbed', () => {
   const L = [C.filmLayerOf('TiO2', 350, 40), C.filmLayerOf('SiO2', 350, 60), C.filmLayerOf('HfO2', 350, 30)], E = stackField(L, 1, 1.5, 1, 330, 's').E2, o = other(1, 1.5, L, 330, 0, 's');
   assert.ok(Math.abs(1.5 * E.at(-1) - o.T) < 1e-10 && 1 - o.R - o.T > 0.05, E.at(-1) + ' ' + o.T);
@@ -96,9 +115,10 @@ test('a stack of fixed indices and metals reads as it did, to the last bit: 3000
     assert.deepEqual(f.layers, d.layers, slug + ': opened as it was saved'); assert.deepEqual(coatFromFilm(d).layers, d.layers); assert.deepEqual(coatToStack(f.layers, s).layers, d.layers);
     for (const nm of [s.lo, s.design, s.hi]) for (const deg of [0, 30, 60]) same(f.layers, 1, s.nsAt(nm), Math.cos(deg * Math.PI / 180), nm);
   }
-  // and its figures, as they were given: the merits, and the V-coat's
+  // and its figures: the merits, over every wavelength and angle of what each is judged by (at five angles and by Simpson's rule the broadband AR was 2.483e-6, the long-pass
+  // 3.964e-3 and the splitter 3.529e-4; these are a separate calculation's to these figures), and the V-coat's
   const merit = Object.fromEntries(Object.entries(OLD).map(([k, d]) => { const f = F.normFilm(d); return [k, +filmMerit(f.layers, F.filmSpec(f)).toPrecision(4)]; }));
-  assert.deepEqual(merit, { 'vcoat-1064': 4.789e-10, 'bbar-visible': 2.483e-6, 'hr-1064': 1.003e-6, 'longpass-600': 3.964e-3, 'splitter-45': 3.529e-4, 'protected-silver': 1.865e-4 });
+  assert.deepEqual(merit, { 'vcoat-1064': 4.789e-10, 'bbar-visible': 2.471e-6, 'hr-1064': 1.003e-6, 'longpass-600': 3.963e-3, 'splitter-45': 3.528e-4, 'protected-silver': 1.865e-4 });
 });
 test('an old coating’s searches stay among fixed indices, and one of films among the films whose tables cover its band', () => {
   const f = F.normFilm({ spec: { lo: 400, hi: 800, design: 550 }, layers: F.filmPreset('vcoat', 550) }), g = F.normFilm({ ...f, layers: [C.filmLayerOf('MgF2', 550), C.filmLayerOf('Al2O3', 550)] }), s = F.filmSpec(g);
@@ -136,8 +156,8 @@ test('a fixed index is made its film only when asked, as thick in waves at λ₀
 });
 test('what a film takes is counted: Make it’s T is under 1 − R, in the tolerance run’s yield too, and the job with a film of one’s own reads as asked again', () => {
   const f = F.normFilm({ spec: { lo: 350, hi: 420, design: 380 }, layers: [C.filmLayerOf('TiO2', 380, 40), C.filmLayerOf('SiO2', 380)], tol: { runs: 20 } }), s = F.filmSpec(f), rows = makeLimits(f, s, f.make), pc = k => rows.find(r => r.key === k).design;
-  const nms = Array.from({ length: 121 }, (_, i) => 350 + 70 * i / 120), T = nms.map(nm => 100 * other(1, s.nsAt(nm), f.layers, nm, 0, 's').T);
-  assert.ok(100 - pc('mean') - pc('tmean') > 0.5, 'absorbed ' + (100 - pc('mean') - pc('tmean'))); assert.ok(Math.abs(pc('tmean') - T.reduce((a, v, i) => a + v * (i === 0 || i === 120 ? 1 : i % 2 ? 4 : 2) / 360, 0)) < 1e-9);
+  const nms = Array.from({ length: 4801 }, (_, i) => 350 + 70 * i / 4800), T = nms.map(nm => 100 * other(1, s.nsAt(nm), f.layers, nm, 0, 's').T);
+  assert.ok(100 - pc('mean') - pc('tmean') > 0.5, 'absorbed ' + (100 - pc('mean') - pc('tmean'))); assert.ok(Math.abs(pc('tmean') - T.reduce((a, v, i) => a + v * (i === 0 || i === 4800 ? 1 : i % 2 ? 4 : 2) / 14400, 0)) < 2e-4, pc('tmean'));
   const mine = F.normFilm({ ...f, layers: [{ n: 1, d: 60, mat: { name: 'Mine', nm: [300, 500], n: [2.6, 2.3], k: [0.1, 0] } }] }), job = structuredClone(mine), steps = filmJob('tolerance', job); let q; while (!(q = steps.next()).done);
   assert.deepEqual(q.value.result.rows, filmTolerance(mine.layers, F.filmSpec(mine), mine.tol).rows);
 });

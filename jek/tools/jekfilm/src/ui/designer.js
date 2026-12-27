@@ -6,7 +6,7 @@ import { COAT_MATERIALS, chosenLayer, coatPreset, filmLayerOf, hasFilm, publishe
 import { filmMatSource } from '../../../shared/core/film-index.js';
 import { METAL_NAMES, metalCovers } from '../../../shared/core/metals.js';
 import { coatNs, stackR } from '../../../shared/core/coatdesign.js';
-import { bandMean, bandOf, bandWorst, coatPoints, filmMerit, judgedWorst, reflectAt } from '../../../shared/core/film-band.js';
+import { bandAs, bandMean, bandWorst, filmMerit, judgedWorst, readCoat, reflectAt } from '../../../shared/core/film-band.js';
 import {
   coatedAt, dsFix, indexNotes, layerMaterial, FILM_GLASSES, FILM_PRESETS, FILM_TARGETS, filmCurves, filmPreset, filmSpec, newFilm, noFigures, normFilm, PRESET_TARGET, specKnown, subAbsorbed,
   subClear, subIndex, subNoIndex, subOutOfRange, subTransRange, thickFringes, V_ZERO, vCoatFor
@@ -55,6 +55,7 @@ function recordFilmStep(before) {
 /* a coating put in place of the one here: opened, new, restored (fresh: its undo history starts again) */
 export function setFilm(f, fresh) {
   enterTyped();
+  offerGone();
   if (fresh) { filmPast.length = 0; filmFuture.length = 0; }
   else recordFilmStep(stepNow());
   limitsFor = {}; picked = null; madeFor = null; presetNote = '';
@@ -86,6 +87,7 @@ function filmStep(from, onto) {
   const text = snap(), name = film.name, s = placeSplit(from.pop());
   onto.push(stepNow());
   const d = JSON.parse(s.json); limitsFor = d.limitsFor || {}; madeFor = d.madeFor || null; picked = null; presetNote = '';
+  if (s.at !== placeNow()) offerGone();
   film = normFilm(d); workStale(s.at !== placeNow()); render();
   appHooks.filmBack(s.at, text, name); appHooks.filmChanged();
 }
@@ -186,7 +188,7 @@ export function wireDrawing() {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') enterTyped();
     if (pressed && (e.ctrlKey || e.metaKey || e.key === 'Escape' || e.key === 'Tab')) pressed = null;
   }, true);
-  window.addEventListener('input', e => { keyAt = Date.now(); if (settled === e.target) settled = null; if (entered && entered.t === e.target) entered = null; if (ourBox(e.target) && halfTyped(e.target)) undoBtn.disabled = false; }, true);   // (there is something to undo: what is being typed)
+  window.addEventListener('input', e => { keyAt = Date.now(); if (settled === e.target) settled = null; if (entered && entered.t === e.target) entered = null; if (ourBox(e.target)) undoBtn.disabled = !canUndo() && !halfTyped(e.target); }, true);   // (there is something to undo: what is being typed)
   window.addEventListener('change', e => {
     if (trying) return;
     if (entered && entered.t === e.target && entered.v === e.target.value) { entered = null; e.stopImmediatePropagation(); return; }
@@ -331,8 +333,12 @@ function settingsCard(spec) {
 }
 /* a reflectance as a percentage to three decimals, so a column's figures line up (very small ones as above) */
 const dsR = v => dsFix(100 * v, 3);
-/* a percentage beside its limit, never reading on the wrong side of it (film-make.js besideLimit) */
-const dsLim = (v, op, limit, round = roundWorse) => { const b = besideLimit(v, op, limit, round); return dsFix(round(b.v, op, b.dp), b.dp); };
+/* A percentage as it is written everywhere on the page: a largest rounded up and a smallest down, a mean the way its limit goes (op; none: to the
+   nearest), so that no figure reads better than it is, and one figure reads the same in Design, Tolerance, Make it and the specification;
+   beside its limit never on the wrong side of it (film-make.js besideLimit) */
+const dsLim = (v, op, limit) => { const round = op ? roundWorse : roundNear, b = besideLimit(v, op, limit, round); return dsFix(round(b.v, op, b.dp), b.dp); };
+/* the limits of Make it by name, for a figure of that name */
+const limitOf = (rows, q, key) => { rows = rows.filter(x => !x.own && !x.fixed); const r = rows.find(x => x.key === (q === 'T' ? 't' + key : key)) || (key === 'mean' ? null : rows.find(x => x.q === q && !/mean/.test(x.key) && x.op === (key === 'max' ? 'le' : 'ge'))); return r ? [r.op, r.value] : []; };
 /* a small table under a plot: a heading row, figure rows, and a line of notes under it */
 function miniTable(id, label, heads, rows, foot, lbl) {
   return h('div', { class: 'film-twrap film-perf' }, h('table', { class: 'film-results', id, 'aria-label': label },
@@ -351,7 +357,7 @@ export function setFilmQ(q) {
 }
 /* the curves as the quantity shown: R as drawn, T worked out at the same points, A what is left */
 export function filmCurvesQ(f, q) {
-  const C = filmCurves(f), spec = C.spec;
+  const C = filmCurves(f, q || 'R'), spec = C.spec;
   if (q === 'R' || !q) return { ...C, q: 'R' };
   const a0 = spec.theta0 || 0, tBand = d => C.nms.map(nm => surfaceT(f.layers, spec, cosOf(d), nm));
   const T0 = tBand(a0), Tt = C.Rt ? tBand(spec.theta) : null;
@@ -408,14 +414,14 @@ function plotsCard() {
   linePlotSvg(b, { id: 'angle', label: Q + ' against angle at ' + dsFmt(spec.design, 5) + ' nm', xTitle: 'Angle of incidence (°)', yTitle: q + ' (%)', xName: '°', yUnit: '%', xr: [0, 89], yr: q === 'A' ? roundRange(0, Math.min(100, Math.max(0.5, 1.1 * Math.max(0, ...angVals)))) : [0, 100],
     series: [{ label: q + 's', cls: 's', xs: C.A.degs, ys: pc(C.A.s) }, { label: q + 'p', cls: 'p', xs: C.A.degs, ys: pc(C.A.p) }] });
   // under the wavelength plot: the band's mean, largest and smallest at each angle drawn
-  const N = coatPoints(film.layers, spec), qAt = quantityOf(film.layers, spec, q);
-  const stat = d => { if (!known) return [NaN, NaN, NaN]; const b = bandOf(qAt, spec, [d], N); return [bandMean(b), bandWorst(b, 'le').v, bandWorst(b, 'ge').v]; };
-  const bandRows = [[deg(a0), ...stat(a0).map(dsR)], ...(C.Rt ? [[deg(spec.theta), ...stat(spec.theta).map(dsR)]] : [])];
+  const reading = known ? readCoat(film.layers, spec) : null, lims = known ? makeLimits(film, spec, film.make, reading) : [], own = spec.target === 'edge' ? [] : lims;     // (an edge's limits are each on a side, not on the band)
+  const stat = d => { if (!known) return [NaN, NaN, NaN].map(dsR); const b = bandAs(reading.at(d), q); return [[bandMean(b), ...limitOf(own, q, 'mean')], [bandWorst(b, 'le').v, 'le', limitOf(own, q, 'max')[1]], [bandWorst(b, 'ge').v, 'ge', limitOf(own, q, 'min')[1]]].map(([v, op, limit]) => dsLim(100 * v, op, limit)); };
+  const bandRows = [[deg(a0), ...stat(a0)], ...(C.Rt ? [[deg(spec.theta), ...stat(spec.theta)]] : [])];
   // the bare substrate as the coating is judged: at each of those angles, in the polarisation asked
   const bareAt = d => { const c = Math.cos(d * Math.PI / 180); return known ? q === 'T' ? surfaceT([], spec, c, spec.design) : stackR([], spec.n0, spec.ns, c, spec.design, spec.pol) : NaN; };
   const bare = [...new Set([a0, spec.theta])].map(d => dsR(bareAt(d)) + ' % at ' + deg(d)).join(', ');
   // the furthest from the target over the band and every angle judged, as Make it has it, and where
-  const w = known && q === 'R' ? judgedWorst(film.layers, spec) : null, worst = w ? ' · ' + w.what + ': ' + dsLim(100 * w.v, w.op) + '%, at ' + specNum(+w.nm.toFixed(1)) + ' nm' + (spec.theta > a0 ? ' and ' + deg(w.deg) : '') : '';
+  const w = known && q === 'R' ? judgedWorst(film.layers, spec) : null, worst = w ? ' · ' + w.what + ': ' + dsLim(100 * w.v, w.op, limitOf(lims, 'R', w.op === 'le' ? 'max' : 'min')[1]) + '%, at ' + specNum(+w.nm.toFixed(1)) + ' nm' + (spec.theta > a0 ? ' and ' + deg(w.deg) : '') : '';
   a.append(miniTable('filmFigures', Q + ' over the band', ['Angle', q + ' mean (%)', q + ' max (%)', q + ' min (%)'], bandRows,
     'Merit ' + dsFix(known ? filmMerit(film.layers, spec) : NaN, 3) + (known ? ' (lower is better)' : '') + (q === 'R' ? worst : q === 'T' ? ' · T is through this one face, into the substrate' : '') + (q === 'A' ? '' : ' · bare substrate at λ₀, ' + POL_WORDS[spec.pol] + ': ' + bare) + (known ? needsMet(spec) : '')));
   // under the angle plot: s, p and their mean at λ₀, square on and at the angles judged
@@ -662,8 +668,8 @@ function tolCard() {
   if (!res) { out.append(h('p', { class: 'rt-lsub' }, sigma + 'Run to see how the coating fares as made: the spread of its reflectance and merit over the runs, and how many runs meet the limits set in Make it.')); return out; }
   // (each beside the limit of the same name in Make it, where there is one)
   const limits = Object.fromEntries(filmYieldResult().rows.filter(r => !r.own).map(r => [r.key, r.value]));
-  const rows = res.rows.map(r => (r.key === 'merit' ? [r.label, dsFix(r.nominal, 3), dsFix(r.median, 3), dsLim(r.nine, r.op)]
-    : [r.label + ' (%)', dsLim(100 * r.nominal, r.op, limits[r.key], roundNear), dsLim(100 * r.median, r.op, limits[r.key], roundNear), dsLim(100 * r.nine, r.op, limits[r.key])]));
+  const rows = res.rows.map(r => (r.key === 'merit' ? [r.label, dsFix(r.nominal, 3), dsFix(r.median, 3), dsFix(r.nine, 3)]
+    : [r.label + ' (%)', dsLim(100 * r.nominal, r.op, limits[r.key]), dsLim(100 * r.median, r.op, limits[r.key]), dsLim(100 * r.nine, r.op, limits[r.key])]));
   const tbl = (h('div', { class: 'film-twrap film-perf' }, h('table', { class: 'film-results', id: 'filmTolTable', 'aria-label': 'Tolerance' },
     h('thead', null, h('tr', null, ...['', 'Nominal', 'Median', '9 runs in 10'].map((t, k) => h('th', { scope: 'col', class: k ? 'n' : null }, t)))),
     h('tbody', null, ...rows.map(r => h('tr', null, h('th', { scope: 'row', class: 'lbl' }, r[0]), ...r.slice(1).map(v => h('td', { class: 'n mono' }, v))))))));
@@ -671,8 +677,8 @@ function tolCard() {
   out.append(h('p', { class: 'rt-lsub' }, sigma + '9 runs in 10 do as well as the last column, or better.'), h('div', { class: 'rt-lpair' }, tbl, pl));
   const a0 = filmSpec(film).theta0 || 0;
   linePlotSvg(pl, { id: 'tol', H: 190, label: 'Reflectance at ' + degText(a0) + ' over ' + res.tol.runs + ' runs, σ ' + res.tol.sigma + (res.tol.kind === 'rel' ? ' %' : ' nm'), xTitle: 'Wavelength (nm)', yTitle: 'R (%)', xName: 'nm', yUnit: '%',
-    yr: percentScale([...res.p5, ...res.p95].map(v => 100 * v).filter(isFinite), 'R').yr,
-    series: [{ label: 'nominal', cls: 'mean', xs: res.nms, ys: res.nominal.map(v => 100 * v) }, { label: 'median', cls: 'median', xs: res.nms, ys: res.p50.map(v => 100 * v) },
+    yr: percentScale([...res.p5, ...res.p95, ...res.line.R].map(v => 100 * v).filter(isFinite), 'R').yr,
+    series: [{ label: 'nominal', cls: 'mean', xs: res.line.nms, ys: res.line.R.map(v => 100 * v) }, { label: 'median', cls: 'median', xs: res.nms, ys: res.p50.map(v => 100 * v) },
       { label: '5th and 95th percentiles: 9 runs in 10 are between them at each wavelength', cls: 'tgt', kind: 'dash', xs: res.nms, ys: res.p95.map(v => 100 * v) }, { label: '', cls: 'tgt', kind: 'dash', xs: res.nms, ys: res.p5.map(v => 100 * v) }] });
   const y = yieldPart(); if (y) out.append(y);
   return out;
@@ -706,7 +712,8 @@ function yieldPart() {
    button that started it becomes Stop once it has taken long enough to be seen (WORK_SIGN), with how far it has come
    beside it; the others wait. What it comes to is put in only on the coating it was started from: a change to the layers
    or to what they are judged by, or another coating put in its place (one the same in every layer too), ends it there and then, and the page says so (workNote, until
-   the next is started). */
+   the next is started). One that ends while a box is half typed waits for the box, and says what will come of it: put back, by Escape say, and
+   the result goes in; a change entered, and the result is offered beside it, for the coating it was found for (offerWork). */
 const WORK_SIGN = 400;
 const WORKS = {
   optimise: { id: 'filmOptimise', name: 'Optimise thicknesses', tab: 'Design' }, starts: { id: 'filmStarts', name: 'Search from several starts', tab: 'Design' }, needle: { id: 'filmNeedle', name: 'Add layers', tab: 'Design' },
@@ -731,7 +738,8 @@ function workShown(root) {
   if (!line) return root;
   const W = work && WORKS[work.kind];
   line.textContent = W ? (!work.shown ? '' : W.tab === at ? work.words || 'Working\u2026' : W.name + ', on the ' + W.tab + ' tab: ' + (work.words || 'working')) : workNote && workNote.tab === at ? workNote.text : '';
-  line.classList.toggle('film-warn', !W);
+  if (!W && line.textContent && workNote.act) line.append(' ', h('button', { type: 'button', class: 'rt-link', id: 'filmPutResult', onclick: workNote.act.fn }, workNote.act.label));
+  line.classList.toggle('film-warn', !W && !(workNote && workNote.act));
   return root;
 }
 /* its button (b): starts it, or, once it says Stop, stops it (a second press before then is one too many). One that said
@@ -745,26 +753,43 @@ export function filmStop() {
   const w = work; work = null;
   w.run.stop(); render();
 }
+/* (another coating is here: a result offered was for the one before) */
+function offerGone() { if (workNote && workNote.act) workNote = { tab: workNote.tab, text: workNote.text.replace(/\.$/, ', and was not put in before another coating took its place.') }; }
 /* (other: another coating has taken its place. What was started on the one before is not for it, the same layers or not) */
 function workStale(other) {
   if (!work || (!other && workKey(work.kind) === work.key)) return;
   const w = work, W = WORKS[w.kind]; work = null;
+  if (w.out && !other) { offerWork(w); return; }
   w.run.stop();
   workNote = { tab: W.tab, text: W.name + ' was stopped: the coating was changed while it ran, so nothing of it was put in.' };
   toast(workNote.text, true);
 }
+/* a result that waited for a box, and the box's change has come first: said, and still to be had. A search's layers go in on the settings they were
+   found for, in place of the change, as one step of Undo; a tolerance run is the coating's it was of, there again when that is */
+function offerWork(w) {
+  const W = WORKS[w.kind], was = JSON.parse(w.of), o = w.out;
+  if (w.kind === 'tolerance') { filmTol = { key: w.key, ...o }; workNote = { tab: W.tab, text: 'The tolerance run ended before your change, and is of the coating as it was: Undo brings both back, or run it again.' }; }
+  else if (!(o.after < o.before)) workNote = { tab: W.tab, text: W.name + ' ended before your change, and had found nothing better.' };
+  else {
+    const merits = 'merit ' + dsFix(o.before, 3) + ' to ' + dsFix(o.after, 3);
+    workNote = { tab: W.tab, text: W.name + ' ended before your change, for the coating as it was: ' + merits + '.', act: { label: 'Put it in instead of the change', fn: () => {
+      workNote = null; edit(f => { f.spec = was.spec; f.layers = o.layers; }); toast(W.name + ' put in: ' + merits + '. Undo brings your change back');
+    } } };
+  }
+  toast(workNote.text + (workNote.act ? ' It can still be put in, beside the buttons' : ''));
+}
 /* the work done on the coating as it is now, and what it comes to put in (land), if that is still the coating here: gives
    what it came to, or null when it was ended, or failed */
 async function workOn(kind, land, opts) {
-  const b = document.getElementById(WORKS[kind].id), w = work = { kind, key: workKey(kind), run: null, words: '', shown: false, wide: b ? b.offsetWidth : 0 };
+  const b = document.getElementById(WORKS[kind].id), w = work = { kind, key: workKey(kind), of: snap(), out: null, run: null, words: '', shown: false, wide: b ? b.offsetWidth : 0 };
   workNote = null;
   w.run = searchRun(kind, JSON.parse(snap()), words => { w.words = words; if (work === w && w.shown) workShown(document); }, opts);
   workShown(document);
   setTimeout(() => { if (work === w) { w.shown = true; workShown(document); } }, WORK_SIGN);
   let out = null, why = '';
   try { out = await w.run.result; } catch (err) { why = WORKS[kind].name + ' failed: ' + err.message; }
-  // (a box half typed in: what it came to waits until that is entered or put back, and is put in if nothing changed)
-  if (out && typingNow()) { w.words = 'Done: it goes in once what you are typing is entered'; w.shown = true; workShown(document); await boxLeft(() => work !== w); }
+  // (a box half typed in: what it came to waits until that is entered or put back, and is put in if nothing changed, else offered)
+  if (out && typingNow()) { w.out = out; w.words = 'Done: it goes in when you leave the box as it was (Escape). If you enter a change, it is offered beside it'; w.shown = true; workShown(document); await boxLeft(() => work !== w); }
   workStale();
   if (work !== w) return null;
   work = null;

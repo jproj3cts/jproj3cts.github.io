@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { filmSpec, normFilm } from '../../../shared/core/film.js';
-import { filmYield, makeLimits } from '../../../shared/core/film-make.js';
+import { filmYield, limText, makeLimits } from '../../../shared/core/film-make.js';
 import { filmTolerance } from '../../../shared/core/film-tol.js';
 import { filmSpecRecs } from '../../../shared/io/film-pages.js';
 
@@ -50,10 +50,11 @@ test('the reflectance plot draws the limits on R and no other: the V-coat’s cu
     // (the limit on the mean is no line the curve must keep to: an AR's R max alone, a mirror's R min; the curve of a design that meets them is on their right side)
     const lims = makeLimits(f, filmSpec(f), f.make).filter(r => r.q === 'R' && r.key !== 'mean'), key = f.spec.target === 'ar' ? 'R max limit' : f.spec.target === 'hr' ? 'R min limit' : 'limits';
     assert.equal(R.length, { ar: 1, hr: 1 }[f.spec.target] || 2, slug + ': its limits on R max and R min'); assert.equal(R.length, lims.length); assert.ok(p.text.some(q => q.t === key), slug + ': ' + key);
-    if (R.length === 1) for (const c of p.lines.filter(l => !l.dash && l.pts.length === 121).slice(0, f.spec.theta > 0 ? 2 : 1)) assert.ok(c.pts.every(q => (f.spec.target === 'ar' ? q[1] >= R[0].pts[0][1] - 1e-6 : q[1] <= R[0].pts[0][1] + 1e-6)), slug + ': the curve keeps to its limit');
+    // (a curve is 121 points and its largest and smallest)
+    if (R.length === 1) for (const c of p.lines.filter(l => !l.dash && l.pts.length >= 121).slice(0, f.spec.theta > 0 ? 2 : 1)) assert.ok(c.pts.every(q => (f.spec.target === 'ar' ? q[1] >= R[0].pts[0][1] - 1e-6 : q[1] <= R[0].pts[0][1] + 1e-6)), slug + ': the curve keeps to its limit');
     // an anti-reflection coating's curve fills some of the plot's height
     if (f.spec.target !== 'ar') continue;
-    const c = p.lines.find(l => !l.dash && l.pts.length === 121), ys = c.pts.map(q => q[1]);
+    const c = p.lines.find(l => !l.dash && l.pts.length >= 121), ys = c.pts.map(q => q[1]);
     assert.ok(Math.max(...ys) - Math.min(...ys) > 20, slug + ': the curve runs over ' + (Math.max(...ys) - Math.min(...ys)).toFixed(1) + ' points of the plot');
   }
 });
@@ -69,8 +70,8 @@ test('the medium the light comes from is named in the order, the drawing note an
 test('an edge’s limits are drawn on their own side of it, and named over no more than the band', () => {
   // [the band, the edge, which side passes]: the reflected side's limit and the passed side's, from and to, in nm
   for (const [spec, refl, pass] of [[{ passBelow: false }, [450, 588], [612, 750]], [{ passBelow: true }, [612, 750], [450, 588]], [{ passBelow: false, edge: 800 }, [450, 750], null], [{ passBelow: true, edge: 420 }, [450, 750], null]]) {
-    const was = load('longpass-600'), f = normFilm({ ...was, spec: { ...was.spec, ...spec } }), p = pagesOf(f, false)[1], g = p.lines.find(l => !l.dash && l.pts.length === 121).pts;
-    const nm = x => 450 + 300 * (x - g[0][0]) / (g[120][0] - g[0][0]), got = p.lines.filter(l => l.dash && l.pts.length === 2 && l.pts[1][0] - l.pts[0][0] > 40).map(l => l.pts.map(q => Math.round(nm(q[0]))));
+    const was = load('longpass-600'), f = normFilm({ ...was, spec: { ...was.spec, ...spec } }), p = pagesOf(f, false)[1], g = p.lines.find(l => !l.dash && l.pts.length >= 121).pts;
+    const nm = x => 450 + 300 * (x - g[0][0]) / (g.at(-1)[0] - g[0][0]), got = p.lines.filter(l => l.dash && l.pts.length === 2 && l.pts[1][0] - l.pts[0][0] > 40).map(l => l.pts.map(q => Math.round(nm(q[0]))));
     assert.deepEqual(got, [refl, pass].filter(Boolean), JSON.stringify(spec));
     const where = pagesOf(f, false)[0].text.map(q => q.t), at = where.findIndex(t => /reflected side/.test(t)); assert.equal(where[at + 1], refl.join('–') + ' nm');
   }
@@ -129,4 +130,20 @@ test('the drawing note names ISO 9211 only with that durability, the abrasion’
   assert.equal(note('mil-675').at(-1), 'Durability: MIL-C-675C (severe abrasion, adhesion, humidity, salt)');
   const n = note('maker'); assert.ok(n.filter(l => /τ/.test(l)).length === 1 && n.every(l => /τ/.test(l) === /, into the substrate$/.test(l)));
   assert.ok(note('maker', { target: 'split', theta: 45 }).some(l => /^Design reflects [\d.]+% of s and [\d.]+% of p at 45°, at 550 nm$/.test(l)));
+});
+
+test('a band of one wavelength is drawn: its point, and its limits across the plot (FB-107)', () => {
+  for (const [spec, n] of [[{ target: 'ar' }, 1], [{ target: 'ar', theta: 45 }, 2], [{ target: 'split', theta: 45, theta0: 45, angles: 'band' }, 1]]) {
+    const f = normFilm({ spec: { ...spec, lo: 633, hi: 633, design: 633 }, layers: [{ n: 1.38, d: 114.7 }] }), p = pagesOf(f, false).find(q => q.text.some(x => x.t === 'Reflectance against wavelength'));
+    const plot = p.lines.filter(l => l.pts.every(([x, y]) => x < 290) && l.pts.length === 2), point = plot.filter(l => !l.dash && l.pts[1][0] - l.pts[0][0] === 10), lims = plot.filter(l => l.dash && l.pts[1][0] - l.pts[0][0] > 100);
+    assert.equal(point.length, n, JSON.stringify(spec)); assert.equal(lims.length, spec.target === 'ar' ? 1 : 2); for (const l of [...point, ...lims]) assert.ok(l.pts.flat().every(Number.isFinite));
+  }
+});
+test('one figure, written the same in Design, Make it, the tolerance run, the specification and the curves (FB-107)', () => {
+  // (an AR’s R max of 1.5953… was 1.595 in one place and 1.596 in another; the page’s own words are held to these in the browser)
+  for (const f of [normFilm({ spec: { lo: 450, hi: 650, design: 550 }, layers: [{ n: 1.38, d: 99.638 }] }), load('hr-1064')]) {
+    const s = filmSpec(f), T = filmTolerance(f.layers, s, { sigma: 0, runs: 10 }), pages = pagesOf({ ...f, tol: { ...f.tol, sigma: 0 } }, true), t = pages.flatMap(p => p.text.map(q => q.t));
+    for (const r of makeLimits(f, s, f.make).filter(q => q.q === 'R')) { const said = limText(r.design, r.op, r.value), at = t.map((x, i) => (x === r.label + ' (%)' ? i : -1)).filter(i => i >= 0); assert.equal(at.length, 2); assert.equal(t[at[0] + 3], said); assert.deepEqual(t.slice(at[1] + 1, at[1] + 4), [said, said, said]); }
+    assert.equal(T.rows.length, 3);
+  }
 });

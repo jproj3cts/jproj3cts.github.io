@@ -12,7 +12,7 @@ import { dsFix, filmCurves, filmSpec, filmText, normFilm, subLabelOf } from '../
 import { film, filmWithTyped, forgetUndo, halfTyped, render } from '../ui/designer.js';
 import { toast } from '../ui/bar.js';
 import { filmAutosave, filmKeepNow, keeper, openFilmData, saveFilmFile, savedLink } from './files.js';
-import { placeNew, placeNow } from '../../../shared/core/bench-place.js';
+import { placeNow } from '../../../shared/core/bench-place.js';
 import { askOpen, barSave, benchMark, cloudSaver, openedOld, saveShown, versionFrom, versionName } from '../../../shared/io/cloud-save.js';
 import { savedShown, wireSavedLine } from '../../../shared/io/saved-line.js';
 import { cloudCopier } from '../../../shared/io/cloud-copy.js';
@@ -128,7 +128,7 @@ export function linkRestore() {
   filmLink = savedLink();
   if (filmLink) delete filmLink.newer;
 }
-let filmOpening = false, undoGone = false;
+let filmOpening = null, undoGone = false;
 /* (a newer version taken up, a Restore in Files: what comes after it says that Undo has nothing behind it now) */
 const cloudToast = (msg, bad, action) => { if (undoGone) msg = msg.replace(/\.?$/, '. Undo starts again from here'); undoGone = false; toast(msg, bad, action); };
 export const saver = cloudSaver({
@@ -303,8 +303,8 @@ async function filmCloudOpen(id, version, still) {
   let d = null;
   try { d = JSON.parse(b.content); } catch (err) { toast('That coating could not be read', true); return; }
   const left = saver.tookPlace(), face = !version && filmLink && filmLink.id === id ? filmFor() : null;       // (the same coating, a newer version of it: for the same face)
-  filmOpening = !version;
-  try { if (!openFilmData(Object.assign(d, { name: version ? versionName(meta.name, version) : meta.name }))) return; } finally { filmOpening = false; }
+  filmOpening = version ? null : meta.id;
+  try { if (!openFilmData(Object.assign(d, { name: version ? versionName(meta.name, version) : meta.name }))) return; } finally { filmOpening = null; }
   // an old version opens as a copy: Save to the cloud makes it a coating of its own
   if (version) { setFilmLink(null); toast(openedOld(meta.name, version, 'coating'), false, { label: 'Open the newest', fn: () => openCloudFilm(meta.id) }); }
   else { setFilmLink({ id: meta.id, ws: meta.workspace_id, folder: meta.folder_id || null, version: meta.version, name: meta.name, dirty: false }); }
@@ -332,7 +332,7 @@ export function wireCloud() {
   wireSavedLine({ saver, viewer: viewsOnly, name: () => film.name, room: () => keeper.room(), toCloud: savesToCloud });
   linkRestore(); faceRestore();
   window.addEventListener('pagehide', faceKeep); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') faceKeep(); });
-  Object.assign(appHooks, { signedOutOf: () => saver.sayOut(), filmLinked: () => !!filmLink, filmLink: () => filmLink, filmPlaced: (text, name) => { if (filmOpening) placeNew(filmLink); else saver.leave(text, name); forShown(); },
+  Object.assign(appHooks, { signedOutOf: () => saver.sayOut(), filmLinked: () => !!filmLink, filmLink: () => filmLink, filmPlaced: (text, name) => { saver.leave(text, name, filmOpening); forShown(); },
     filmBack: (at, text, name) => { if (at !== placeNow()) saver.sendLeft(filmLink, text, name); saver.backTo(at); stayNoteOff('cut'); forShown(); }, filmCloudShown: cloudShown });
   document.getElementById('btnCloudSave').addEventListener('click', saveToCloud);
   document.getElementById('btnOpenFiles').addEventListener('click', () => openFromFiles({ app: 'jekfilm', tools: ['jekfilm'], link: filmLink, words: 'Your coatings in the cloud, and your teams\u2019.', empty: 'No coatings in this folder.' }));

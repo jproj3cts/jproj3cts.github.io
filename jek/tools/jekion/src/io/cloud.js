@@ -168,7 +168,7 @@ async function cloudOpen(id, version, still) {
   }
   // (its name is the cloud's, whatever the content was called when it was saved: renamed or forked in JEKsuite since)
   const left = saver.tookPlace();
-  if (!version) setCloudOpening(true);
+  if (!version) setCloudOpening(meta.id);
   try { if (!openProjectData(Object.assign(JSON.parse(b.content), meta.name ? { name: version ? versionName(meta.name, version) : meta.name } : {}), '“' + (meta.name || 'bench') + '”' + (version ? ', version ' + version : '') + ' from the cloud')) return; }
   finally { setCloudOpening(false); }
   // an old version opens as a copy: Save to cloud makes it a new bench

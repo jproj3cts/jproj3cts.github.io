@@ -11,8 +11,11 @@ benches that use it. Served as `jek/tools/jekfilm.html`, built from the sources 
 - JEKfilm, JEKion and JEKray use the numerical helpers and data writers in `../shared/core/numeric.js` and `../shared/core/datafiles.js`.
 - JEKfilm and JEKray share the stack model, metal tables, polarisation and optimiser in `../shared/core/`
   (`coatings.js`, `metals.js`, `face-pol.js` and `coatdesign.js`). The merit, the means and the extremes the page gives are
-  `film-band.js`'s: Simpson's rule over evenly spaced points (`evenMean`), as many as the stack's fringes need (`coatPoints`),
-  the largest and smallest sought between them (`bandWorst`). JEKray's RF designer and lens workspace keep `coatMerit` and
+  `film-band.js`'s, over the whole band and every angle judged: read at as many wavelengths and angles as the stack needs (`readCoat`,
+  checked against twice as many; a page asks for the same reading from several places and has it once), the means by rules exact for
+  smooth curves (`evenMean` along the band, `curtisRule` over the angles, split where the substrate reflects everything), the largest and smallest
+  sought between the points on 1/T, which has no narrow line in it (`bandWorst`). `stack-read.js` is the stack model again for many
+  readings of one stack, `stackR` to twelve figures, with a sine and cosine quicker than a browser's (`sinCos`). A tolerance run is read where its design is. JEKray's RF designer and lens workspace keep `coatMerit` and
   `coatSummary`, which a shared test holds to their figures.
 - The makers’ glass catalogues in `../shared/core/glass-catalog.js`, `glass-trans.js` (their measured transmission) and `glass-cat.js` supply additional substrates. `subOutOfRange` flags wavelengths beyond the fitted range.
 - JEKfilm builds and runs its suite without any sibling source. From the site root run
@@ -43,7 +46,8 @@ benches that use it. Served as `jek/tools/jekfilm.html`, built from the sources 
   Content-Security-Policy has `worker-src 'self' blob:` for it.
 - Every box for a number is `src/ui/num-box.js`'s, which reads it by `src/core/typed.js` and says what was refused or changed.
   Words half typed are entered only by leaving the box, a button or another coating; `filmWithTyped` keeps them, on a copy,
-  while the page is hidden, and a search that has ended waits for the box (`boxLeft`).
+  while the page is hidden, and a search that has ended waits for the box (`boxLeft`): put back, by Escape say, its result goes in; a
+  change entered, and the result is offered beside it (`offerWork`). Several cells pasted into a box are refused by its name.
 - The face a coating is for (`#design=…`) goes with the design's place (`filmFor` in `io/cloud.js`), and through a reload in
   the tab's own store.
 - `src/core/layer-edit.js` changes a stack by hand (a layer put in, some moved or repeated, one made of another material), carrying

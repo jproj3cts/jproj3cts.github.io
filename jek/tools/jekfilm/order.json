@@ -13,6 +13,7 @@
   "../../shared/core/src-tag.js",
   "../../shared/core/datafiles.js",
   "../../shared/io/pdf.js",
+  "../../shared/core/stack-read.js",
   "../../shared/core/film-band.js",
   "../../shared/core/film-tol.js",
   "../../shared/core/film-make.js",

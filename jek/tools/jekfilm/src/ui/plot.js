@@ -52,7 +52,7 @@ export function roundRange(a, b, lo = 0, hi = 100) {
 export const readText = v => String(v > 90 && v < 100 ? +v.toFixed(Math.min(6, Math.max(1, 1 - Math.floor(Math.log10(100 - v))))) : +v.toPrecision(3));
 export function linePlotSvg(parent, o) {
   const xs = o.series.flatMap(s => s.xs), ys = o.series.flatMap(s => s.ys).filter(isFinite), aside = s => s.kind === 'dash' || s.kind === 'dot';
-  const xr = o.xr || [Math.min(...xs), Math.max(...xs)], yr = o.yr || [Math.min(0, ...ys), Math.max(...ys) || 1], H0 = o.H || 250;
+  const one = !o.xr && Math.min(...xs) === Math.max(...xs), xr = o.xr || (one ? [xs[0] * 0.995, xs[0] * 1.005 || 1] : [Math.min(...xs), Math.max(...xs)]), yr = o.yr || [Math.min(0, ...ys), Math.max(...ys) || 1], H0 = o.H || 250;
   const svg = sv('svg', { class: 'film-plot', role: 'img', 'aria-label': o.label, preserveAspectRatio: 'none', style: H0 !== 250 ? `aspect-ratio: 520 / ${H0}` : null });
   const ty = niceTicks(yr[0], yr[1], 4), sy = tickTexts(ty), L = 30 + PLOT_CH * Math.max(...sy.map(t => t.length)), R = PLOT_R, T = 10, B = 42;
   let W = 0, H = 0, cursor = null;
@@ -73,6 +73,8 @@ export function linePlotSvg(parent, o) {
     for (const s of o.series) {
       let d = '', on = false;   // (a value missing breaks the line)
       s.xs.forEach((x, i) => { const y = s.ys[i], was = on; on = isFinite(y); if (on) d += (was ? 'L' : 'M') + X(x).toFixed(1) + ' ' + Y(Math.min(yr[1] * 2, y)).toFixed(1); });
+      // (one point alone: a short stroke at it)
+      if (on && s.xs.every(x => x === s.xs[0])) { const y = Y(Math.min(yr[1] * 2, s.ys[0])).toFixed(1), w = s.kind ? 14 : 6; d = 'M' + (X(s.xs[0]) - w).toFixed(1) + ' ' + y + 'L' + (X(s.xs[0]) + w).toFixed(1) + ' ' + y; }
       lines.append(sv('path', { d, class: 'line ' + (s.cls || ''), 'stroke-dasharray': { dash: '5 4', long: '11 5', dot: '1.5 4' }[s.kind] }));
     }
     cursor = sv('line', { class: 'cursor', y1: T, y2: H - B, visibility: 'hidden' });

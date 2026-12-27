@@ -16,7 +16,7 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <div class="dx-release">
 <div class="dx-version"><h3 id="version-11">Version 1.1</h3><span>12 October 2026</span></div>
 <details>
-<summary>3D benches, STL models and data export <small>560 changes</small></summary>
+<summary>3D benches, STL models and data export <small>561 changes</small></summary>
 <details>
 <summary>Version highlights</summary>
 <ul>
@@ -31,6 +31,7 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 </ul>
 </details>
 <ul>
+<li><b>Three modulators or more</b> in one beam each act on it. Past the second in a row, one did nothing, and an AOM or a grating behind three kept only its strongest order.</li>
 <li><b>Two choppers and a modulator</b> in one beam are read by a photodiode, where the panel stayed on “being worked out”.</li>
 <li>The <b>Pound-Drever-Hall example in Gaussian beams or Rays</b> says that its loop is solved only in the diffracted field. The page stopped answering there and could take its tab down.</li>
 <li>A <b>servo with a high gain</b> holds its light where the loop is stable, and a slow drive beside it leaves the ripple its gain allows. Gains above about 1 a step used to end dark or off the lock, and slow ripples came out up to twice or half their size.</li>
@@ -50,11 +51,11 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <li>A <b>photodiode beside a beam’s middle</b> reads the part of the beam that lands on it. A beam of 2 mm radius centred 0.9 mm from a 1 mm diode reads 0.080 of its power, where it read 0.13, or 0.32 in the diffracted field.</li>
 <li>The lid and base of a <b>photodetector’s housing</b> stop light over the whole housing; their width and depth were swapped.</li>
 <li><b>Fast drives</b>: a modulator, laser, fibre stretcher or chip phase shifter wired to a generator now makes sidebands once its signal is quick against the light’s time across the bench, as its built-in drive does. A 20 MHz phase modulator before a path difference of 1 m reads a beat from either, where a generator gave none. Slow and fast drives work together.</li>
-<li><b>Shifted light in free space</b> (an EOM’s sidebands, an AOM’s order) now gains the phase of its own frequency over its path. A phase modulator before a Michelson with unequal arms gives the beat it should, where it gave none, and in the diffracted field weak sidebands are no longer dropped. Only benches with an EOM or AOM read differently; the PDH example’s diffracted-field signal moves by a few per cent.</li>
 </ul>
 <details>
-<summary>Earlier changes <small>540</small></summary>
+<summary>Earlier changes <small>541</small></summary>
 <ul>
+<li><b>Shifted light in free space</b> (an EOM’s sidebands, an AOM’s order) now gains the phase of its own frequency over its path. A phase modulator before a Michelson with unequal arms gives the beat it should, where it gave none, and in the diffracted field weak sidebands are no longer dropped. Only benches with an EOM or AOM read differently; the PDH example’s diffracted-field signal moves by a few per cent.</li>
 <li><b>Save to cloud</b> asks where in a window of your folders: open one, make a new one, or take a team’s. <b>Make a copy</b> asks there too, and <b>File › Open from Files…</b> opens a bench from the same folders.</li>
 <li>The <b>JEKsuite</b> mark at the left of the bar opens a menu of its home page, your files, the apps and your account. <b>Files</b> there works like the folders on your computer: click to select, double-click to open, and cut, copy and paste.</li>
 <li>Beside the bench’s name the bar says whether it is <b>saved</b>: to the cloud and when, not yet, or in this browser only. A cloud bench is saved about 5 seconds after your last change, where it took up to 30.</li>

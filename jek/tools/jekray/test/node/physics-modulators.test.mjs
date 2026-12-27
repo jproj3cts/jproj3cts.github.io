@@ -13,7 +13,7 @@ const near = (a, b, tol, what) => assert.ok(Math.abs(a - b) <= tol, what + ': ' 
 /* a 1 mW beam through these parts to a photodiode of 1 A/W and 1 V/mA (so its volts are the milliwatts on it) */
 function through(parts, extra = [], wires = []) {
   const x = i => 40 * i, line = parts.map((p, i) => ({ x: x(i), y: 0, angle: 0, length: 10, name: p.id, ...p }));
-  E.EL.loadProject({ format: 'jekray', version: 1, name: 'line', maxBounces: 40, light: { rays: false, envelope: true, field: false }, elements: [
+  E.EL.loadProject({ format: 'jekray', version: 1, name: 'line', maxBounces: 40, minPower: 1e-4, light: { rays: false, envelope: true, field: false }, elements: [
     { id: 'L', type: 'source', name: 'Laser', x: -100, y: 0, angle: 0, wavelength: 1064, width: 0.5, rays: 1, gauss: true, w0: 0.3, z0: 100, power: 1, pol: 's' }, ...line,
     { id: 'P', type: 'detector', name: 'Photodiode', x: x(parts.length) + 60, y: 0, angle: 180, length: 10, material: 'custom', resp: 1, gain: 1000, bandwidth: 1e12, vmax: 1000 }, ...extra], fibres: wires });
   E.TRACE.traceScene();
@@ -35,4 +35,33 @@ test('the greatest and least of a list longer than a call takes arguments', () =
   const L = Array.from({ length: 4e5 }, (_, i) => Math.sin(i));
   assert.throws(() => Math.max(...L), RangeError);
   near(mostIn(L, q => q), 1, 1e-6, 'most'); near(leastIn(L, q => q), -1, 1e-6, 'least'); assert.equal(mostIn([], q => q, 0), 0);
+});
+
+/* three modulators in a row are split by each: the mean an eighth, a tone of one a quarter of its J1, a tone of two (at their
+   sum and their difference) half of J1 J1 / 2, and one of all three J1 J1 J1 / 4 */
+function three(S, [a, b, c], beta) {
+  const j = J1(beta);
+  assert.ok(!S.refused && !S.pending, S.refused);
+  near(S.dc, 1 / 8, 1e-4, 'mean');
+  for (const f of [a, b, c]) near(amp(S, f), j / 4, 1e-4, 'at ' + f + ' Hz');
+  for (const [p, q] of [[a, b], [a, c], [b, c]]) for (const f of [q + p, q - p]) near(amp(S, f), j * j / 4, 1e-4, 'at ' + f + ' Hz');
+  for (const f of [c + b + a, c + b - a, c - b + a, c - b - a]) near(amp(S, f), j ** 3 / 4, 1e-4, 'at ' + f + ' Hz');
+}
+const F3 = [1, 1000, 30e6], orders = [[0, 1, 2], [2, 0, 1], [0, 2, 1], [2, 1, 0]];
+test('three modulators in one beam, each on its own drive, in any order (TB-48)', () => {
+  for (const o of orders.slice(0, 3)) three(through(o.map(i => eom('M' + i, F3[i], 0.6))), F3, 0.6);
+});
+test('three modulators in one beam, each on a generator (TB-48)', () => {
+  for (const o of orders.slice(0, 2)) {
+    const M = o.map(i => ({ ...eom('M' + i, 0, 0), fm: 0 })), G = F3.map((f, i) => ({ id: 'G' + i, type: 'elec', kind: 'sig', name: 'G' + i, x: 40 * i, y: 130, angle: 0, wave: 'sine', f, amp: 5 * 0.6 / Math.PI }));
+    three(through(M, G, F3.map((_, i) => ({ a: ['G' + i, 0], b: ['M' + i, 0], wire: true }))), F3, 0.6);
+  }
+});
+test('light caught to and fro through one modulator is split by its first two passes, not without end', () => {
+  const T0 = performance.now(), M = (id, x, refl) => ({ id, type: 'mirror', name: id, x, y: 0, angle: 0, length: 10, R: 0, reflect: refl });
+  through([{ ...eom('M', 30e6, 0.6), emode: 'phase' }], [M('A', -30, 70), M('B', 30, 70)]);
+  const B = E.TRACE.lastTrace.beams, n = {}; for (const b of B) n[Math.round((b.fo || 0) / 30e6)] = 1;
+  // (a pass makes seven orders either side at this depth, so two make no more than fourteen)
+  const top = Math.max(...Object.keys(n).map(Number));
+  assert.ok(top > 4 && top <= 14 && B.length > 200 && B.length < 5000, B.length + ' beams, to order ' + top); assert.ok(performance.now() - T0 < 20000);
 });

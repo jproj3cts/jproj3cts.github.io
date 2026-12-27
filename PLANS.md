@@ -15,6 +15,11 @@ How to keep it:
 
 ## In progress
 
+- **The Coating designer's QA campaign** (JEKfilm; branch `claude/qa-jekfilm`; the owner's session, 27 Dec 2026). Syllabus agreed
+  (`jek/tools/jekfilm/test/usersim/SYLLABUS.md`), simulator built. Reset point `pre-qa-jekfilm` (main at d7c616f5): never push to it, merge
+  into it or delete it. Parts A to E are visited first; F to H wait until `claude/qa-jeksuite` is on main. Wrong numbers are fixed as soon as
+  they are confirmed, the rest after the visits. Findings in `FILM-BUGS.md` beside the syllabus; what is JEKray's is only logged there, in
+  `FOR-JEKRAY-QA.md`, for JEKray's QA to take up.
 - **Modulation: one system for slow and fast** (owner, 24 Dec 2026). Sweeps, generators and the parts' own drives become
   one signal into a part, by one clock and one law a part; the method (the bench retraced at each moment, or sidebands)
   follows from the drive's speed against the light's; the views are Live, Slow motion and Steady state. Steps, each to main

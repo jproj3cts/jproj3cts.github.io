@@ -1,0 +1,23 @@
+{
+ "format": "jekfilm",
+ "name": "Window for the argon laser",
+ "spec": {
+  "target": "ar",
+  "sub": {
+   "glass": "Fused silica"
+  },
+  "lo": 480,
+  "hi": 520,
+  "design": 500
+ },
+ "layers": [
+  {
+   "n": 1.38,
+   "d": 87.4
+  },
+  {
+   "n": 1.7,
+   "d": 73.5
+  }
+ ]
+}

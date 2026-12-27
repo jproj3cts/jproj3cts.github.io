@@ -21,3 +21,14 @@ did not find it. JEKray's own faults are in `FOR-JEKRAY-QA.md`. Kinds: **number*
   a share link (docs: Pro; the page: a free account has three), the .coat file (README: Pro).
 - **FB-9** use. "Export data…" carries no badge in the File menu though every format in it is Pro.
 - **FB-10** use. The unit "% in 10 mm" stands on four lines in the Design table at 1366 wide.
+
+Checked by another agent, 27 Dec 2026: FB-1, 2, 3, 5, 6 and 7 **reproduced** on the page (Chromium) or through its modules. More on them:
+FB-1 makes a T limit no coating can meet and calls it met. FB-2: the footer is reached at 28 layers, 21 with a tolerance run; the paper's end at 31
+and 24. FB-5: the V-coat's figure shows in Node only; in Chromium a bare N-BK7 gives R max ≤ 5.6000000000000005, in the box, the PDF and the note.
+FB-7: `183.5 nm` and `1 000` go too; λ₀ -5 becomes 100, an angle of 95 becomes 89, σ -1 becomes 0. Met on the way, reproduced:
+
+- **FB-11** number. A default limit can be over 100%: a silver stack gets "R mean ≤ 110" (`up`).
+- **FB-12** number. The PDF's reflectance plot draws the T limits as if they were R's: the V-coat's plot runs 0 to 100% with a dashed line at 99.4 and
+  its curve flat on the axis.
+- **FB-13** number. Emptying a limit's box in Make it sets the limit to 0 rather than back to the design's.
+- **FB-14** number. The help says a coating "behaves the same on a JEKray bench": with FB-6 that is not exact, as the bench takes the glass's index at each wavelength.

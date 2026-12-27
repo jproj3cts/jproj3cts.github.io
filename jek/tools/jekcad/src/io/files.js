@@ -13,7 +13,7 @@ import { chooseFile } from '../../../shared/io/my-files.js';
 import { kernelAsk } from '../page/kernel.js';
 import { fit } from '../ui/view3d.js';
 import { benchKeeper, earlierDialog, keptHead, linkKept, wireKeeper } from '../../../shared/io/earlier.js';
-import { placeNew, placeNow } from '../../../shared/core/bench-place.js';
+import { placeNow } from '../../../shared/core/bench-place.js';
 import { copyHere, keepState, leftOf, openLeaves, openWork, reopenWork } from './unfinished.js';
 import { cloud, cloudOpening, saveBench, saver, savesToCloud } from './cloud.js';
 import { downloaded } from '../../../shared/io/cloud-save.js';
@@ -71,7 +71,7 @@ export function openDocData(d, label, opts) {
   setFile(d, opts && opts.stay); app.sel = []; app.editing = null; app.sketch = null; app.picked = null;
   emit('tab'); emit('sel'); emit('sketch'); emit('editing');
   nameShown();
-  if (cloudOpening) placeNew(cloud); else saver.leave(text, name);
+  saver.leave(text, name, cloudOpening);
   copyHere(!!(opts && opts.copy));
   changed();
   // (as it was opened, or empty: nothing in it to save yet)

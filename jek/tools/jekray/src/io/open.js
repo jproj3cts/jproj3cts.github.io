@@ -23,7 +23,6 @@ import { checkpointWith, renderBenchTabs, snapshot } from '../ui/tabs.js';
 import { forgetTabsLeft, panelsAsked } from '../ui/panel.js';
 import { applyUi } from './share.js';
 import { saver } from './cloud.js';
-import { placeNew } from '../../../shared/core/bench-place.js';
 import { keepSnapshot } from './autosave.js';
 import { opticOffers, opticShow, placeDesignFile } from './designs.js';
 import { modsOffer } from './mods.js';
@@ -227,11 +226,11 @@ export function openProjectData(data, label, step) {
   const back = step && prev && prev.elements.length ? snapshot(true) : null;
   stopAll(); drivesRest();
   // (something else on the bench: no longer the cloud's, once it has loaded)
-  const text = cloud && !cloudOpening ? JSON.stringify(benchToSave()) : '';
+  const text = cloud && cloudOpening !== true && cloudOpening !== cloud.id ? JSON.stringify(benchToSave()) : '';
   try { loadProject(data); } catch (err) { setProject(prev); throw err; }
   if (back) checkpointWith(back); else { setHistory([]); setFuture([]); }
   forgetTabsLeft(); panelsAsked();
-  if (cloudOpening) placeNew(cloud); else saver.leave(text, prev && prev.name);
+  saver.leave(text, prev && prev.name, cloudOpening);
   checkImport(raw, project, notes);
   lastImport = notes;
   playing.clear(); stepInvalidate('file'); updateSweepButtons();

@@ -50,7 +50,8 @@
     46  the clash window: the menu's own words, what differs, Decide later, no button picked out; the newer one opened: a note that stays,
         and Open mine
     47  New from JEKsuite over a bench that is not saved: said, and opened again
-    48  the version both came from is in no history (the other side's autosave): the two can still be merged, after a reload too */
+    48  the version both came from is in no history (the other side's autosave): the two can still be merged, after a reload too
+    62  another cloud bench opened within seconds of a change, New, an example, a script's load: the change goes up, to its own bench */
 import { createServer } from 'node:http'; import { readFile } from 'node:fs'; import { extname, join } from 'node:path'; import { fileURLToPath } from 'node:url';
 import { cloudApps } from './cloud-apps.mjs';
 // --new-api: the API as migration 0025 makes it, else as before; --root=<dir>: another build of the site (an old page)
@@ -860,6 +861,13 @@ await scene('61 #versions opens every app at its earlier versions', async ({ ctx
   }
   return [Object.values(st).every(Boolean), JSON.stringify(st)];
 });
+for (const [way, go] of [['by its link, as Open from Files does', () => { location.hash = '#cloud=b2'; }], ['New', () => { location.hash = '#new'; }], ['a script\u2019s load', () => { window.JEKray.load({ format: 'jekray', version: 1, name: 'Mine', elements: [] }); }]])
+  await scene('62 a change, then another bench in its place: ' + way, async ({ p, ctx, S, head }) => {
+    await ctx.route('http://localhost:8787/v1/benches/b2*', r => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': origin, 'access-control-allow-credentials': 'true' }, body: JSON.stringify({ id: 'b2', name: 'Second', tool: 'jekray', workspace_id: 'w1', version: 1, content: JSON.stringify(bench({ name: 'Second', elements: [] })), updated_at: 1, updated_by: ME }) }));
+    await nudge(p, 91); await p.waitForTimeout(300); const before = head(); await p.evaluate(go); await p.waitForTimeout(2500);
+    const st = { before, head: head(), up: at(S, head()), name: await p.inputValue('#projName'), note: await p.evaluate(() => (document.querySelector('#stay-closed p') || {}).textContent || '') };
+    return [before === 2 && st.head === 3 && st.up === 91 && st.name !== 'Bench' && (!/link/.test(way) || /\u201cBench\u201d is closed: .* It is saved in the cloud/.test(st.note)), JSON.stringify(st)];
+  });
 if (!process.argv.some(a => /^--(offline|tabs|only=)/.test(a)) && (!PART.length || PART[0] === PART[1])) failed += await cloudApps(b);
 await b.close(); srv.close();
 console.log(failed ? failed + ' failed' : 'all passed'); process.exit(failed ? 1 : 0);

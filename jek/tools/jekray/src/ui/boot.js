@@ -115,7 +115,7 @@ import { normPack, packAssess, packFromSelection, packPut, packRemove, packTrust
 import { packTrustLabel } from '../core/packsig.js';
 import { accountLoaded, accountsOn, proLink, wireAccount } from '../../../shared/io/account.js';
 import { returnNudge, wireNudges } from '../io/nudges.js';
-import { cloudLink, openCloudBench, openSpace, wireCloud } from '../io/cloud.js';
+import { openCloudBench, openSpace, saver, wireCloud } from '../io/cloud.js';
 import { benchOpened, benchOpening } from './opening.js';
 import {
   designContent, modePage, opticFollow, opticHash, opticOffers, opticPageSetup, opticShow, placeDesign,
@@ -268,7 +268,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     // one frame at a size of its own: { width, height, view: { cx, cy, scale }, labels }: a PNG data URL (a Promise)
     renderPNG(o) { return renderFrame(o); },
     // (another bench in place of a cloud bench's: no longer that bench's, as File › Open, so it is never saved over it)
-    load(data) { if (cloud && !cloudOpening) cloudLink(null); drivesRest(); loadProject(data); forgetTabsLeft(); panelsAsked(); nameInput.value = project.name; selectOne(null); setHistory([]); setFuture([]); renderBenchTabs(); renderPanel(); traceScene(); updateSweepButtons(); scheduleSave(); requestRender(); },   // (as a bench opened by hand: the Sweeps menu knows its sweeps, and it is kept for a reload)
+    load(data) { const left = cloud && !cloudOpening ? [JSON.stringify(benchToSave()), project.name] : null; drivesRest(); loadProject(data); if (left) saver.leave(...left); forgetTabsLeft(); panelsAsked(); nameInput.value = project.name; selectOne(null); setHistory([]); setFuture([]); renderBenchTabs(); renderPanel(); traceScene(); updateSweepButtons(); scheduleSave(); requestRender(); },   // (as a bench opened by hand: the Sweeps menu knows its sweeps, and it is kept for a reload)
     // sweeps: play one (resolving once any rendering of its field is done), pause them all, and
     // how many of the rendered steps, at the rates the sweeps have now, find their field ready
     sweepPlay(name, path) { play(this.byName(name), path); return new Promise(r => { const w = () => sweepJob ? setTimeout(w, 20) : r(playing.size); w(); }); },

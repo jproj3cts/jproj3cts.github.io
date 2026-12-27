@@ -5,7 +5,7 @@
 // Link to the cloud bench. Opening and saving are coordinated by io/cloud.js.
 export let cloud = null;
 export function setCloud(v) { cloud = v; }
-export let cloudOpening = false;                     // while a cloud bench is being put on the page
+export let cloudOpening = false;                     // while a cloud bench is being put on the page, its id
 export function setCloudOpening(v) { cloudOpening = v; }
 export let project = null;
 export function setProject(v) { return (project = v); }

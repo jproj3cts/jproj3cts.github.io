@@ -9,7 +9,6 @@ import { fitView } from '../ui/render.js';
 import { importCad } from './step.js';
 import { accountGate, keepHere, workChanged } from '../../../shared/ui/pro.js';
 import { benchKeeper, earlierDialog, linkKept, wireKeeper } from '../../../shared/io/earlier.js';
-import { placeNew } from '../../../shared/core/bench-place.js';
 import { saveBench, saver, savesToCloud } from './cloud.js';
 import { downloaded } from '../../../shared/io/cloud-save.js';
 import { savedShown } from '../../../shared/io/saved-line.js';
@@ -45,7 +44,7 @@ export function restoreSaved() {
 }
 /* another bench is about to come in place of this one: a copy kept, and what its cloud copy needs as it leaves */
 function leaving(why) { keeper.keep(why); return { text: JSON.stringify(serialize()), name: project.name }; }
-const left = was => { if (cloudOpening) placeNew(cloud); else saver.leave(was.text, was.name); };
+const left = was => saver.leave(was.text, was.name, cloudOpening);
 export function earlierVersions() {
   earlierDialog(keeper, { word: ['thing', 'things'], thing: 'the bench', now: () => JSON.stringify(serialize()), open: (d, when) => { if (openProjectData(d, d.name)) toast('Opened the version from ' + when + '. Undo brings the last one back.'); } });
 }

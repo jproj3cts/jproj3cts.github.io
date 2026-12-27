@@ -3,7 +3,7 @@ import { appHooks } from '../../../shared/core/app-hooks.js';
 import { accountGate, designPro, keepHere, workChanged } from '../../../shared/ui/pro.js';
 import { goal, track } from '../../../shared/io/usage.js';
 import { FILM_FORMAT, FILM_STORE_KEY, filmCurves, filmText, newFilm, normFilm } from '../../../shared/core/film.js';
-import { film, setFilm } from '../ui/designer.js';
+import { enterTyped, film, setFilm } from '../ui/designer.js';
 import { toast } from '../ui/bar.js';
 import { savedShown } from '../../../shared/io/saved-line.js';
 import { h } from '../../../shared/ui/dom.js';
@@ -43,6 +43,7 @@ export function filmRestore() {
 /* another coating put in place of this one (Undo brings it back): a copy of this one kept, and, unless it is the same
    coating come from the cloud, this one's last changes sent to its own cloud copy and the link let go */
 export function replaceFilm(d, why) {
+  enterTyped();
   const text = filmText(film), name = film.name;
   keeper.keep(why);
   setFilm(d);

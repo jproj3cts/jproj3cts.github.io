@@ -97,6 +97,51 @@ export async function check(pw, base, shots) {
       ok('The keyboard keeps its place through a change: Tab, Shift+Tab, Enter, Ctrl+Z, words half typed', JSON.stringify(got) === JSON.stringify(want) && !errs.length, JSON.stringify([got, errs]));
       await p.close();
     }
+    // what is typed and not entered yet is entered before the box comes to stand for something else, before anything is
+    // made of the coating, and as the page goes
+    {
+      const three = { format: 'jekfilm', version: 1, name: 'Three', spec: { lo: 450, hi: 650, design: 550 }, layers: [{ n: 1.38, d: 90 }, { n: 2.1, d: 60 }, { n: 1.46, d: 50 }] }, got = [], T3 = 'Layer 3 thickness (nm)';
+      const { p, errs } = await page('?test');
+      const half = async (sel, v) => { await p.locator(sel).focus(); await p.keyboard.press('Control+a'); await p.keyboard.type(v); }, box = l => '#filmBody [aria-label="' + l + '"]';
+      const st = () => p.evaluate(() => { const f = window.JEKfilm.film(), a = document.activeElement; return { name: f.name, box: document.getElementById('filmName').value, L: f.layers.map(L => L.n + ':' + L.d).join(), shown: [...document.querySelectorAll('#filmLayers tbody input')].map(i => +i.value).join(), line: document.getElementById('filmWorking').textContent, at: a.getAttribute('aria-label') + '=' + a.value }; });
+      const fresh = () => p.evaluate(c => { document.activeElement.blur(); window.JEKfilm.load(c); window.JEKfilm.tab('design'); }, three), step = async (what, good) => { await p.waitForTimeout(150); const s = await st(); if (!good(s)) got.push([what, s]); };
+      // a search that ends meanwhile: the number is entered, and what the search came to is for a coating that is no more
+      await fresh(); await p.evaluate(() => { window.__run = window.JEKfilm.search('needle').then(o => { window.__came = o; }); }); await half(box(T3), '5'); await p.evaluate(() => window.__run);
+      await step('a search lands', s => s.L === '1.38:90,2.1:60,1.46:5' && s.shown === '90,60,5' && /was stopped: the coating was changed/.test(s.line)); if (await p.evaluate(() => window.__came) !== null) got.push(['the search was put in']);
+      // the name half typed is not the coating's a search is for: both are taken up
+      await fresh(); await p.evaluate(() => { window.__run = window.JEKfilm.search('needle'); }); await half('#filmName', 'Mine'); await p.evaluate(() => window.__run); await step('a search lands, the name half typed', s => s.name === 'Mine' && s.box === 'Mine' && s.L !== '1.38:90,2.1:60,1.46:50');
+      // another coating put in its place, by the console or an example: entered on the one it was typed for (Undo brings it back so), and nothing of it on the other
+      for (const [how, sel, v] of [['load', box(T3), '5'], ['load', '#filmName', 'Mine'], ['example', box(T3), '5'], ['example', '#filmName', 'Mine']]) {
+        await fresh(); await half(sel, v);
+        await p.evaluate(how => (how === 'example' ? window.JEKfilm.example('hr-1064') : window.JEKfilm.load({ format: 'jekfilm', version: 1, name: 'Other', spec: {}, layers: [{ n: 2.3, d: 11 }, { n: 1.38, d: 12 }, { n: 1.7, d: 13 }] })), how);
+        const name = how === 'example' ? 'HR mirror, 1064 nm' : 'Other'; await step(how + ' over ' + sel, s => s.name === name && s.box === name && (how === 'example' ? s.L.split(',').length === 21 : s.L === '2.3:11,1.38:12,1.7:13' && s.shown === '11,12,13'));
+        await p.evaluate(() => document.activeElement.blur()); await step(how + ' over ' + sel + ', the box left', s => s.name === name && s.box === name && !/:5(,|$)/.test(s.L));
+        await p.evaluate(() => window.JEKfilm.undo()); await step(how + ' over ' + sel + ', undone', s => (v === '5' ? s.name === 'Three' && s.L.endsWith(',1.46:5') : s.name === 'Mine' && s.L.endsWith(',1.46:50')));
+      }
+      // Ctrl+S, and buttons pressed with the keyboard's place still in the box
+      for (const [sel, v, good] of [[box(T3), '5', f => f.layers[2].d === 5], ['#filmName', 'Mine', f => f.name === 'Mine']]) {
+        await fresh(); await half(sel, v); const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 5000 }), p.keyboard.press('Control+s')]);
+        const f = JSON.parse(await (await import('node:fs/promises')).readFile(await dl.path(), 'utf8')); if (!good(f)) got.push(['Ctrl+S ' + sel, f]);
+        await step('Ctrl+S keeps its place ' + sel, s => (v === '5' ? s.at === T3 + '=5.00' : s.box === 'Mine')); await p.keyboard.press('Control+a');
+        await p.keyboard.type(v + (v === '5' ? '1' : ' too')); await p.evaluate(() => document.getElementById('btnShareMenu').click()); await p.waitForSelector('#filmShareUrl', { timeout: 5000 });
+        const h = await p.evaluate(async () => { const u = document.getElementById('filmShareUrl').value; document.getElementById('filmShare').close(); return window.JEKfilm.readHash(u.split('#p=')[1]); }); if (!(v === '5' ? h.layers[2].d === 51 : h.name === 'Mine too')) got.push(['Share ' + sel, h]);
+      }
+      // half a glass's name in the search of the catalogues is not one: left as it is
+      await fresh(); await p.selectOption('select[aria-label="The substrate"]', 'search'); await p.waitForTimeout(30); await p.keyboard.type('S-LA'); await p.evaluate(() => { Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true }); document.dispatchEvent(new Event('visibilitychange', { bubbles: true })); delete document.visibilityState; });
+      if (await p.evaluate(() => document.activeElement.value) !== 'S-LA') got.push(['half a glass']);
+      await p.close();
+      // the page reloaded, closed, or gone from sight
+      for (const [how, sel, v] of [['reload', box(T3), '5'], ['reload', '#filmName', 'Mine'], ['close', box(T3), '5'], ['hidden', '#filmName', 'Mine']]) {
+        const c = await b.newContext(), q = await c.newPage(); await route(q, { signedIn: false }); await q.goto(base + '/jek/tools/jekfilm.html'); await q.waitForSelector('#filmLayers'); await q.evaluate(f => window.JEKfilm.load(f), three); await q.locator('#filmAddLayer').click(); await q.waitForTimeout(500);
+        await q.locator(sel).focus(); await q.keyboard.press('Control+a'); await q.keyboard.type(v); let r = q;
+        if (how === 'reload') await q.reload(); else if (how === 'close') { await q.close({ runBeforeUnload: true }); await new Promise(res => setTimeout(res, 300)); r = await c.newPage(); await route(r, { signedIn: false }); await r.goto(base + '/jek/tools/jekfilm.html'); }
+        else await q.evaluate(() => { Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true }); document.dispatchEvent(new Event('visibilitychange', { bubbles: true })); });
+        await r.waitForSelector('#filmLayers'); const kept = await r.evaluate(() => JSON.parse(localStorage.getItem('jek-film-v1'))); if (!(kept && (v === '5' ? kept.layers[2].d === 5 && kept.layers.length === 4 : kept.name === 'Mine'))) got.push([how + ' ' + sel, kept]);
+        await c.close();
+      }
+      ok('What is typed and not entered is entered before a search lands, another coating is opened, a file, a link, a reload or a close, and never on another layer or coating', !got.length, JSON.stringify(got));
+      ok('Typed and not entered: no page errors', !errs.length, errs.join(' | '));
+    }
     // the designer alone: a new coating, the optimiser and undo, a preset, the targets, the curves as CSV
     {
       const { p, errs } = await page('?test');

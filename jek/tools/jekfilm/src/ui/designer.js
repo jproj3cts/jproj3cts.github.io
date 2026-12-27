@@ -44,6 +44,7 @@ function recordFilmStep(before) {
 }
 /* a coating put in place of the one here: opened, new, restored (fresh: its undo history starts again) */
 export function setFilm(f, fresh) {
+  enterTyped();
   if (fresh) { filmPast.length = 0; filmFuture.length = 0; }
   else recordFilmStep(stepNow());
   limitsFor = {};
@@ -53,6 +54,7 @@ export function setFilm(f, fresh) {
 }
 /* a change: undoable, drawn, kept */
 export function edit(fn, quiet) {
+  enterTyped();
   const before = snap(), step = stepNow();
   fn(film);
   film = normFilm(film);
@@ -64,6 +66,7 @@ export function edit(fn, quiet) {
 }
 /* (what a step brings back may be another coating, with its own cloud link: core/bench-place.js) */
 function filmStep(from, onto) {
+  enterTyped();
   if (!from.length) return;
   const text = snap(), name = film.name, s = placeSplit(from.pop());
   onto.push(stepNow());
@@ -125,19 +128,36 @@ const drawIfDue = () => { if (drawDue) render(); };
 const textBox = t => !!t && t.tagName === 'INPUT' && !['checkbox', 'radio', 'file'].includes(t.type);
 /* words typed in a box of the page and not yet taken up (settled: the box whose words have been) */
 const halfTyped = t => textBox(t) && t !== settled && t.value !== t.defaultValue;
+/* What is typed and not entered yet is entered, as it is when the box is left, before anything is made of the coating or
+   put in its place: another coating or a change from elsewhere (a search's result, a file, an example), when the box
+   would stand for another thing; Ctrl+S and every button pressed (a file, the cloud, the PDF, a link); and the page
+   hidden, reloaded or closed. The substrate's search only when what it says is a glass */
+const ourBox = t => document.getElementById('filmBody').contains(t) || t.id === 'filmName';
+export function enterTyped() {
+  const t = document.activeElement;
+  if (drawing || !halfTyped(t) || !ourBox(t) || (t.classList.contains('film-subsearch') && !catalogKey(t.value.trim()))) return;
+  entered = null;
+  t.dispatchEvent(new Event('change', { bubbles: true }));
+  entered = { t, v: t.value };
+}
+let entered = null;                                    // the box so entered: the browser's own report of the same words, as the box goes, is one too many
 export function wireDrawing() {
+  window.addEventListener('pagehide', enterTyped, true);
+  window.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') enterTyped(); }, true);
   const body = document.getElementById('filmBody'), undoBtn = document.getElementById('btnUndo'), let1 = () => { pressed = null; drawIfDue(); };
   window.addEventListener('mousedown', e => { pressed = e.target; }, true);
   // (over: the click's own handlers draw as they like; a list of choices opened by the press stays while it is open)
-  window.addEventListener('click', () => { if (!(drawDue && pressed && pressed.closest && pressed.closest('select'))) pressed = null; }, true);
+  window.addEventListener('click', e => { if (e.target !== document.activeElement) enterTyped(); if (!(drawDue && pressed && pressed.closest && pressed.closest('select'))) pressed = null; }, true);
   window.addEventListener('mouseup', () => setTimeout(() => { if (!(drawDue && pressed && pressed.closest && pressed.closest('select'))) let1(); }, 0), true);
   for (const t of ['dragend', 'blur']) window.addEventListener(t, e => { if (e.target === window || t === 'dragend') setTimeout(let1, 0); });
   window.addEventListener('keydown', e => {
     if (e.key === 'Enter' && body.contains(e.target)) settled = e.target;
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') enterTyped();
     if (pressed && (e.ctrlKey || e.metaKey || e.key === 'Escape' || e.key === 'Tab')) pressed = null;
   }, true);
-  window.addEventListener('input', e => { if (settled === e.target) settled = null; if (body.contains(e.target) && halfTyped(e.target)) undoBtn.disabled = false; }, true);   // (there is something to undo: what is being typed)
+  window.addEventListener('input', e => { if (settled === e.target) settled = null; if (entered && entered.t === e.target) entered = null; if (ourBox(e.target) && halfTyped(e.target)) undoBtn.disabled = false; }, true);   // (there is something to undo: what is being typed)
   window.addEventListener('change', e => {
+    if (entered && entered.t === e.target && entered.v === e.target.value) { entered = null; e.stopImmediatePropagation(); return; }
     if (pressed === e.target) pressed = null;
     if (!textBox(e.target)) return;
     settled = e.target; leaving = true;
@@ -180,7 +200,7 @@ function drawPage(keys) {
   for (const b of document.querySelectorAll('.film-tabs [role=tab]')) b.setAttribute('aria-selected', String(b.dataset.tab === filmTab));
   body.scrollTop = scroll;
   const nm = document.getElementById('filmName');
-  if (nm && document.activeElement !== nm) nm.value = film.name;
+  if (nm && !(document.activeElement === nm && halfTyped(nm))) { nm.defaultValue = film.name; if (nm.value !== film.name) nm.value = film.name; }
   for (const [id, can] of [['btnUndo', canUndo()], ['btnRedo', canRedo()]]) { const b = document.getElementById(id); if (b) b.disabled = !can; }
   document.title = film.name + ' | Coating designer';
 }
@@ -540,7 +560,7 @@ async function workOn(kind, land) {
   setTimeout(() => { if (work === w) { w.shown = true; workShown(document); } }, WORK_SIGN);
   let out = null, why = '';
   try { out = await w.run.result; } catch (err) { why = WORKS[kind].name + ' failed: ' + err.message; }
-  workStale();
+  enterTyped(); workStale();
   if (work !== w) return null;
   work = null;
   if (out) land(out); else toast(why, true);

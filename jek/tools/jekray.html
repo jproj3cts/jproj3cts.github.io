@@ -95099,7 +95099,8 @@ function filmTolerance(layers, spec, tol) {
      ar      R mean ≤, R max ≤, T mean ≥            hr     R min ≥, R mean ≥
      split   R ≥ R − tol, R ≤ R + tol, T min ≥     edge   R ≥ on the reflected side; R ≤ and T ≥ on the passed side
    (the edge ± 2% left out). T is what one coated surface passes into the substrate (stackT, absorption counted).
-   A limit not set by hand takes a default from the design with a margin (makeDefaults); one set by hand is kept.
+   A limit not set by hand takes a default from the design with a margin; a splitter's T min follows its limit on R max and
+   what the stack absorbs, so that the two ask for one thing. One set by hand is kept.
    ========================================================================== */
 const MAKE_DURABILITY = {
   'mil-48497': 'MIL-C-48497A: moderate abrasion, adhesion, humidity',
@@ -95165,7 +95166,9 @@ function makeLimits(f, spec, make) {
   } else if (spec.target === 'split') {
     const R = sampleR(L, spec).map(pc), tol = (make && make.splitTol) || 3;
     row('min', 'R min', 'ge', Math.min(...R), pctIn(spec.R - tol, 6), band); row('max', 'R max', 'le', Math.max(...R), pctIn(spec.R + tol, 6), band);
-    const T = sampleR(L, spec, null, 'T').map(pc); row('tmin', 'T min', 'ge', Math.min(...T), down(Math.min(...T) - 1), band);
+    // what is let through when as much is reflected as may be (the limit above, set or not), less the most the stack absorbs
+    const T = sampleR(L, spec, null, 'T').map(pc), lost = Math.max(...T.map((t, i) => 100 - R[i] - t)), left = 100 - rows[1].value - lost;
+    row('tmin', 'T min', 'ge', Math.min(...T), lost > 1e-7 ? down(left) : pctIn(100 - rows[1].value, 6), band);
   } else if (spec.target === 'edge') {
     const off = 0.02 * spec.edge, reflBelow = !spec.passBelow, side = coatSides(spec);
     const refl = sampleR(L, spec, side.refl).map(pc);

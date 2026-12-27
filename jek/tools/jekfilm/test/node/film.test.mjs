@@ -167,7 +167,8 @@ test('a default limit is written with its own decimals, between 0 and 100, and t
     for (const r of makeLimits(f, F.filmSpec(f), normMake(make))) {
       assert.ok(r.value >= 0 && r.value <= 100, said + ' ' + r.label + ': ' + r.value);
       assert.ok(String(r.value).replace(/e.*$/, '').replace(/^0?\.?0*|\./g, '').length <= 4, said + ' ' + r.label + ' is written ' + r.value);
-      if (r.key !== 'min' && r.key !== 'max' || spec.target !== 'split') assert.ok(r.ok, said + ' ' + r.label + ': ' + r.design + ' against ' + r.value);
+      // (a splitter's limits are the reflectance asked ± its tolerance, and its T min what they leave: met when they are)
+      if (spec.target !== 'split' || r.key === 'tmin' && makeLimits(f, F.filmSpec(f), normMake(make))[1].ok) assert.ok(r.ok, said + ' ' + r.label + ': ' + r.design + ' against ' + r.value);
     }
   };
   for (let d = 1; d <= 400; d++) check({ target: 'ar', lo: 500, hi: 600 }, [{ n: 1.38, d }], {}, 'AR, ' + d + ' nm');
@@ -249,4 +250,20 @@ test('axis marks: none written twice, and each reads as itself, in the infrared,
     assert.equal(new Set(said).size, ts.length, a + ' to ' + b + ': ' + said);
     ts.forEach((t, i) => assert.ok(Math.abs(+said[i] - t) <= 1e-6 * step + 1e-9 * Math.abs(t), t + ' is written ' + said[i]));
   }
+});
+test('a splitter’s limits agree: T min is what its limit on R max and the stack’s absorption leave', async () => {
+  const { makeLimits } = await import('../../../shared/core/film-make.js');
+  const of = (spec, layers, make) => { const f = F.normFilm({ spec: { target: 'split', sub: { glass: 'N-BK7' }, lo: 522, hi: 542, design: 532, angles: 'band', theta0: 45, theta: 45, pol: 's', ...spec }, layers, make }); return Object.fromEntries(makeLimits(f, F.filmSpec(f), f.make).map(r => [r.key, r])); };
+  const three = [{ n: 2.1, d: 67.26 }, { n: 1.46, d: 104.13 }, { n: 2.1, d: 21.73 }];
+  let r = of({}, three, { splitTol: 5 }); assert.deepEqual([r.min.value, r.max.value, r.tmin.value], [45, 55, 45]); assert.ok(r.tmin.ok && r.max.ok);
+  r = of({}, three, { splitTol: 5, limits: { max: 60 } }); assert.equal(r.tmin.value, 40, 'a limit on R set by hand is followed'); assert.ok(r.tmin.auto);
+  r = of({}, three, { splitTol: 5, limits: { tmin: 30 } }); assert.equal(r.tmin.value, 30, 'and one on T set by hand kept');
+  r = of({ R: 33.3 }, three, { splitTol: 3.1 }); assert.equal(r.tmin.value, 63.6);
+  // any design: with nothing absorbed T misses exactly when R does; a metal's share is left out of it, and a design that meets R meets T
+  let met = 0, missed = 0;
+  for (let d = 1; d < 60; d++) {
+    r = of({ R: 20 }, [{ n: 2.1, d: 2 * d }], { splitTol: 5 }); assert.equal(r.tmin.ok, r.max.ok, d + ' nm'); if (r.max.ok) met++; else missed++;
+    r = of({}, [{ n: 1, metal: 'Ag', d }, { n: 1.46, d: 60 }], { splitTol: 12 }); if (r.max.ok) assert.ok(r.tmin.ok, 'silver, ' + d + ' nm'); assert.ok(r.max.value + r.tmin.value < 100);
+  }
+  assert.ok(met > 5 && missed > 5, met + ' ' + missed);
 });

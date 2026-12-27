@@ -23044,7 +23044,7 @@ const TESTS = [
   },
   {
     name: 'A part dragged while sweeps play on a bench slow to trace: the page traces none of it, both parts move, and the light let go at is a full trace’s',
-    why: 'five lines of eight parts, a lens and a mirror swept, another lens dragged for 2.5 s. The page traced every step itself, and worked out every screen’s figures, once a part was in the hand: the lens first moved after 3.9 s on a slow computer, seven times in the whole drag (SP-229). With three lines, whose light takes under 30 ms, the page went to and fro between tracing here and in the worker, at half the frames it could draw',
+    why: 'nine lines of eight parts, a lens and a mirror swept, another lens dragged for 2.5 s. The page traced every step itself, and worked out every screen’s figures, once a part was in the hand: the lens first moved after 3.9 s on a slow computer, seven times in the whole drag (SP-229). With fewer lines, whose light takes under 30 ms, the page went to and fro between tracing here and in the worker, at half the frames it could draw',
     want: 1, tol: 0, unit: ' (1 = as described)',
     run: () => asReader(async ({ W, J, D, wait, raf }) => {
       const lens = (R, x, y, name) => ({ type: 'lens', name, x, y, angle: 0, diameter: 20, surfaces: [{ R }, { R: -R }], gaps: [3], materials: [{ glass: 'N-BK7' }] });
@@ -23065,10 +23065,10 @@ const TESTS = [
       ev('pointerup', x0, y0, { buttons: 0 }); J.sweepPause(); await J.settled(60000);
       const read = () => JSON.stringify(J.dataItems(['readouts', 'screens', 'beams']), (k, v) => (ArrayBuffer.isView(v) ? Array.from(v) : v)), shown = read(); J.trace(); const same = shown === read();
       const ok = same && (!slow || (here <= 3 && sent >= 3 && swept.size >= 8 && dragged.size >= 8));
-      if (!ok) console.log('dragged as sweeps play, ' + lines + ' lines: traced on the page ' + here + ', by the worker ' + sent + ', places of the swept lens ' + swept.size + ', of the dragged one ' + dragged.size + ', readings as a full trace’s ' + same + ', a trace and its figures ' + Math.round(t0.light) + ' ms');
+      if (!ok || !slow) console.log('dragged as sweeps play, ' + (slow ? '' : 'not slow: ') + lines + ' lines: traced on the page ' + here + ', by the worker ' + sent + ', places of the swept lens ' + swept.size + ', of the dragged one ' + dragged.size + ', readings as a full trace’s ' + same + ', a trace and its figures ' + Math.round(t0.light) + ' ms');
       return ok;
       };
-      return await one(5, 30) && await one(3, 14) ? 1 : 0;
+      return await one(9, 30) && await one(7, 14) ? 1 : 0;
     }),
   },
   {

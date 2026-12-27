@@ -9483,7 +9483,7 @@ const TESTS = [
   },
   {
     name: 'A servo’s lock on the bench: the laser and its photodetector where the loop ends, one reading, and the lock played by Follow › Servo lock with the scope in step',
-    why: 'a 1 mW laser held to 0.4 mW by a servo on its power input, 20 ms of loop: the switch is there with no other drive; the readout has 0.4 mW and no “drives at rest”; Play goes to Slow motion on the lock, 1 s = 2.5 ms, from 1 mW down to 0.4; Pause holds it; the scope’s trace is the run’s; and with Loop on Open the detector reads 1 mW and there is no switch',
+    why: 'a 1 mW laser held to 0.4 mW by a servo on its power input, 20 ms of loop: the switch is there with no other drive; the readout has 0.4 mW and no “drives at rest”; Play goes to Slow motion on the lock, 1 s = 2.5 ms, from 1 mW down to 0.4, steadily once past the proportional gain’s kick (0.700 and back to 0.738 as the photodiode follows); Pause holds it; the scope’s trace is the run’s; and with Loop on Open the detector reads 1 mW and there is no switch',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const doc = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), sw = () => doc.querySelector('.rt-viewswitch'), w = (a, i, b, j) => ({ a: [a, i], b: [b, j], wire: true });
@@ -9499,7 +9499,7 @@ const TESTS = [
         sw().querySelector('.play').click(); await wait(150);
         const sel = sw().querySelector('select'), said = sw().querySelector('.said').textContent, named = J.timeNow().view === 'slow' && sel.value === 'lock' && /^Servo lock, 20 ms$/.test(sel.selectedOptions[0].textContent) && /1 s = 2\.5 ms/.test(said);
         const start = near(mw(), 1); let lo = 9, hi = 0, last = 9, down = true; const t0 = performance.now();
-        while (performance.now() - t0 < 3500) { await wait(60); const v = mw(); down = down && v <= last + 0.02; last = v; lo = Math.min(lo, v); hi = Math.max(hi, v); }
+        while (performance.now() - t0 < 3500) { await wait(60); const v = mw(); down = down && (last > 0.69 || v <= last + 1e-6); last = v; lo = Math.min(lo, v); hi = Math.max(hi, v); }
         const moved = down && hi > 0.9 && lo < 0.62 && lo > 0.4;
         sw().querySelector('.play').click(); await wait(100); const p = mw(); await wait(300); const paused = mw() === p && J.timeNow().held;
         const T = J.elec.scope('Scope'), scope = T[0] && Math.abs(T[0].v[0] - 1) < 2e-3 && Math.abs(T[0].v[T[0].v.length - 1] - 0.4) < 2e-3;

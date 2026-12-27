@@ -16,7 +16,7 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <div class="dx-release">
 <div class="dx-version"><h3 id="version-11">Version 1.1</h3><span>12 October 2026</span></div>
 <details>
-<summary>3D benches, STL models and data export <small>539 changes</small></summary>
+<summary>3D benches, STL models and data export <small>550 changes</small></summary>
 <details>
 <summary>Version highlights</summary>
 <ul>
@@ -31,15 +31,30 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 </ul>
 </details>
 <ul>
+<li><b>Steady state, Live and Slow motion</b>: a bench with something driven has a switch at its foot for how it is seen in time. Steady state shows the average over a cycle, in the light drawn and on every photodiode, screen and camera. Live is real time. Slow motion slows any drive to a cycle in 4 s, and light modulated at gigahertz is seen going along the beam. The bench, its detectors and the scope show the same moment.</li>
+<li>A photodiode behind a driven modulator reads the <b>true average</b> and what it swings between, at any speed of the drive. It read the light at the drive’s average voltage where the drive was slow.</li>
+<li>The <b>oscilloscope</b> goes with the bench’s view: the settled waveform in Steady state, rolling in Live and Slow motion. Its Mode still holds it to Normal or Roll.</li>
+<li>A mirror changed from <b>steering to a piezo</b> moves with the wire it already had.</li>
+<li>A new <b>Photodetector</b> is our own <b>PDVA-Si</b>: its housing in 3D and in the trace, its 2.4 × 2.8 mm chip, the eight gains of its knob and its 3.3 V output, mounted connectors up or knob up. Model in its panel gives the general one. The photodetectors on your benches stay as they are.</li>
+<li>A photodetector’s or photodiode’s <b>active area</b> can be a rectangle.</li>
+<li>A <b>photodiode beside a beam’s middle</b> reads the part of the beam that lands on it. A beam of 2 mm radius centred 0.9 mm from a 1 mm diode reads 0.080 of its power, where it read 0.13, or 0.32 in the diffracted field.</li>
+<li>The lid and base of a <b>photodetector’s housing</b> stop light over the whole housing; their width and depth were swapped.</li>
+<li><b>Fast drives</b>: a modulator, laser, fibre stretcher or chip phase shifter wired to a generator now makes sidebands once its signal is quick against the light’s time across the bench, as its built-in drive does. A 20 MHz phase modulator before a path difference of 1 m reads a beat from either, where a generator gave none. Slow and fast drives work together.</li>
+<li><b>Shifted light in free space</b> (an EOM’s sidebands, an AOM’s order) now gains the phase of its own frequency over its path. A phase modulator before a Michelson with unequal arms gives the beat it should, where it gave none, and in the diffracted field weak sidebands are no longer dropped. Only benches with an EOM or AOM read differently; the PDH example’s diffracted-field signal moves by a few per cent.</li>
 <li><b>Save to cloud</b> asks where in a window of your folders: open one, make a new one, or take a team’s. <b>Make a copy</b> asks there too, and <b>File › Open from Files…</b> opens a bench from the same folders.</li>
 <li>The <b>JEKsuite</b> mark at the left of the bar opens a menu of its home page, your files, the apps and your account. <b>Files</b> there works like the folders on your computer: click to select, double-click to open, and cut, copy and paste.</li>
 <li>Beside the bench’s name the bar says whether it is <b>saved</b>: to the cloud and when, not yet, or in this browser only. A cloud bench is saved about 5 seconds after your last change, where it took up to 30.</li>
 <li>Changes made <b>offline</b> to a cloud bench are kept apart from what other tabs keep, and go up when JEKray next opens with a connection. <b>My benches</b> is now called <b>Files</b>.</li>
+<li><b>Compact instruments</b>: the oscilloscope, spectrum analyser, lock-in, signal generator, DC supply, noise source, servo and DAQ each have a <b>Size</b> in their panel. Compact draws one as a small module, a lock-in 80 × 60 mm where its case is 430 × 300, with the same settings, readings and wires. New ones start compact; the ones on your benches stay full size until you change them.</li>
 <li><b>Large benches</b> trace several times faster: a bench of 24 lasers, each with its modulator and photodiode, takes 0.05 s where it took 0.4 s, and what its photodiodes read with every modulator driven takes about 3 s where it took 3 minutes. No reading changes.</li>
 <li><b>Several drives at once</b>: a photodiode now follows modulators that change each other’s light together, such as one in each arm of an interferometer. One generator on both arms moves nothing, and two generators give their sums and differences. Before, their effects were always multiplied, two lasers modulated onto one photodiode included. A drive carrying two unrelated frequencies is followed too.</li>
 <li><b>Driven parts</b> stand on the bench where their signal puts them: lasers, AOMs, EOMs, fibre stretchers, chip phase shifters and mirrors on a piezo, as steering mirrors did. A drive of 5 Hz or slower, a chopper’s too, moves its part once you press <b>Play</b> in its panel or on the Sweeps dock, on the same clock as the sweeps. An AOM with 0 V on its RF input now sends nothing into its order.</li>
 <li>A <b>photodiode</b> behind a modulator no longer loses its signal where the light is weak enough to cross the bench’s power floor. The copies split from a modulated laser are modulated with it.</li>
 <li>A <b>steering mirror</b> on a slow drive keeps time with sweeps and the scope’s Roll view, and a sweep’s diffracted field can be rendered ahead with the mirror moving. With the field shown the mirror used to stop most of its fields from ever being drawn; now each is worked out once and shown again every cycle.</li>
+</ul>
+<details>
+<summary>Earlier changes <small>530</small></summary>
+<ul>
 <li>In <b>3D</b> the view turns about its middle and goes with the hand: drag down and the bench comes down, seen from higher up (it went the other way). Going back to 2D leaves the view as it was. A mirror’s back and edge are grey, so it no longer looks like a lens.</li>
 <li><b>Copies</b> made by Duplicate and Paste go to the nearest free place, where they landed on the parts they were copied from.</li>
 <li><b>Panels</b> put away with View › Panels stay away until you press Show panels at the bench’s edge. The overview map moves out of the way of parts, and Map brings it back. Names with no room are left out in 3D and on a small 2D view.</li>
@@ -51,10 +66,6 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <li>On the <b>Scan</b> tab, ∿ picks the setting to scan, and From and To are typed there. Scan closes a servo’s loop unless you turn that off.</li>
 <li>A screen’s <b>irradiance map</b> gives each pixel’s mean where the light has finer detail, so fringes too fine for it no longer show as false, wider ones.</li>
 <li><b>Fibres and horns</b> in the diffracted field: the light coupled in is right when a little stray light is present. Some couplings read 12 to 25% more than before.</li>
-</ul>
-<details>
-<summary>Earlier changes <small>519</small></summary>
-<ul>
 <li>Beams cut by the same edge now <b>interfere</b>, and an opaque part behind a lens stops the light that passed it. In the levitated trap example the two ports read 821 mW and almost nothing, where both read 410.5 mW.</li>
 <li>A <b>laser followed for hundreds of round trips</b> no longer freezes the page for a minute or more: what its screens and photodiodes read is worked out in the background, many times faster.</li>
 <li>The <b>Cavity</b> card gives the finesse and linewidth of the mode itself, with the coatings’ own below. The Fox-Li example’s finesse is 16.65, where it read 62,830.</li>

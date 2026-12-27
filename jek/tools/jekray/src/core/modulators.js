@@ -3,6 +3,7 @@ import { deg, num } from './maths.js';
 import { jonesOf } from '../engines/polarisation.js';
 import { besselJn } from './special.js';
 import { cmul } from '../../../shared/core/numeric.js';
+import { combKept, combOf, combTimes, driveIntegral, driveMean, mHz, strongest } from './fastdrive.js';
 
 /* ---------- Modulators: light shifted in frequency ----------
    Light carries a frequency offset f (Hz) from its laser's own line. Light at different
@@ -16,33 +17,81 @@ import { cmul } from '../../../shared/core/numeric.js';
    at phi_0: E cos(phi_0 / 2 + (beta / 2) sin(Omega t)). */
 export const C_MM = 299792458e3;               // light, mm/s
 export const famAt = (fam, f) => String(fam).replace(/@[^#]*$/, '') + (f ? '@' + (+f.toPrecision(12)) : '');
-/* an EOM's sidebands: [n, complex amplitude], those with more than 1e-5 of the power */
-export function eomSidebands(el) {
-  // ELEC hook: a slow drive _v (volts, set only while the electronics trace it) adds to the bias, or in phase mode a phase pi v / V_pi
-  const dv = el._v ? el._v / Math.max(1e-6, num(el.vpi, 5)) : 0;
+/* An EOM's sidebands: [n, complex amplitude, offset Hz], n its own drive's order, those with more than 1e-5 of the power.
+   A quick drive on its input (_Fmod, core/fastdrive.js) writes its own about each. (free: for the free-space tracer, whose
+   amplitudes go as e^{-i w t}: there the same volts, slow or quick, are the same phase in its sense, so the term in
+   e^{i w t} of what the volts do is the sideband below) */
+export function eomSidebands(el, free) {
+  // ELEC hook: a drive _v (volts, set only while the electronics trace it) adds to the bias, or in phase mode a phase pi v / V_pi
+  const Vp = Math.max(1e-6, num(el.vpi, 5)), dv = el._v ? el._v / Vp : 0, F = el._Fmod;
   const out = [], b = el.beta, a = Math.pow(10, -Math.max(0, el.loss || 0) / 20), ph = (el.bias || 0) * Math.PI / 180 + dv * Math.PI;
-  // J_n(B) dies away past n = B and a few B^(1/3) (to 1e-20 in power by B + 6 B^(1/3) + 10):
-  // as far as that, at least 40, at most 400 (a deeper drive is out past what a trace can branch)
-  const B = Math.abs(el.emode === 'amplitude' ? b / 2 : b), N = Math.min(400, Math.max(40, Math.ceil(B + 6 * Math.cbrt(B) + 10)));
-  for (let n = -N; n <= N; n++) {
+  if (F) return combKept(F, ['eom', el.emode, b, el.fm, el.bias, el.loss, el.vpi, el._v, free ? 1 : 0].join(), () => {
+    const own = bessels(el), P = v => Math.PI * v / Vp, amp = el.emode === 'amplitude';
+    // (an amplitude modulator's even orders go as the cosine of half its phase, its odd ones as the sine: below)
+    const C = amp ? combOf(F, v => [Math.cos((ph + P(v)) / 2), 0]) : combOf(F, v => [Math.cos(dv * Math.PI + P(v)), Math.sin(dv * Math.PI + P(v))]);
+    const S = amp ? combOf(F, v => [0, Math.sin((ph + P(v)) / 2)]) : null;
+    const all = []; for (const [n, j] of own) for (const [f, c] of amp && n % 2 ? S : C) all.push([mHz(n * el.fm * 1e6 + (free ? -f : f)), [j * a * c[0], j * a * c[1]]]);
+    const kept = strongest(combTimes(all, [[0, [1, 0]]]));
+    return Object.assign(kept.map(([f, c]) => [el.beta > 0 && el.fm > 0 ? Math.round(f / (el.fm * 1e6)) : 0, c, f]), { lost: kept.lost });
+  });
+  for (const [n, j0] of bessels(el)) {
     let c;
-    if (el.emode === 'amplitude') { const j = besselJn(n, b / 2) / 2, sg = n % 2 ? -1 : 1; c = [j * (Math.cos(ph / 2) + sg * Math.cos(ph / 2)), j * (Math.sin(ph / 2) - sg * Math.sin(ph / 2))]; }
-    else c = [besselJn(n, b) * Math.cos(dv * Math.PI), besselJn(n, b) * Math.sin(dv * Math.PI)];
+    if (el.emode === 'amplitude') { const j = j0 / 2, sg = n % 2 ? -1 : 1; c = [j * (Math.cos(ph / 2) + sg * Math.cos(ph / 2)), j * (Math.sin(ph / 2) - sg * Math.sin(ph / 2))]; }
+    else c = [j0 * Math.cos(dv * Math.PI), j0 * Math.sin(dv * Math.PI)];
     c = [c[0] * a, c[1] * a];
-    if (c[0] * c[0] + c[1] * c[1] > 1e-20) out.push([n, c]);
+    if (c[0] * c[0] + c[1] * c[1] > 1e-20) out.push([n, c, n * el.fm * 1e6]);
   }
   return out;
 }
+/* its own drive's orders: [n, J_n], of half the depth in each arm of an amplitude modulator */
+function bessels(el) {
+  // J_n(B) dies away past n = B and a few B^(1/3) (to 1e-20 in power by B + 6 B^(1/3) + 10):
+  // as far as that, at least 40, at most 400 (a deeper drive is out past what a trace can branch)
+  const b = el.emode === 'amplitude' ? el.beta / 2 : el.beta, B = Math.abs(b), N = Math.min(400, Math.max(40, Math.ceil(B + 6 * Math.cbrt(B) + 10))), out = [];
+  for (let n = -N; n <= N; n++) { const j = besselJn(n, b); if (j * j > 1e-20) out.push([n, j]); }
+  return out;
+}
+/* what quick drives write on a laser's light as it leaves, [[offset, amplitude]], or null: its power (_Fmod, about the volts
+   _Vmod, against the mean power it is set to) and its frequency (_Ffm), whose running sum is the light's phase */
+export function laserComb(el) {
+  const P = el._Fmod, Q = el._Ffm;
+  if (!P && !Q) return null;
+  return combKept(P || Q, ['laser', el.modk, el.fmk, el._Vmod, Q ? 1 : 0].join(), () => {
+    const m = num(el.modk, 100) / 100, V = el._Vmod || 0, k = v => Math.max(0, 1 + m * (V + v));
+    const mean = P ? driveMean(P, k) : 1, A = P && mean > 0 ? combOf(P, v => [Math.sqrt(k(v) / mean), 0]) : [[0, [1, 0]]];
+    if (!Q) return strongest(A);
+    const phi = driveIntegral(Q), w = 2 * Math.PI * num(el.fmk, 1) * 1e9;
+    return strongest(combTimes(A, combOf(Q, (_, i) => [Math.cos(w * phi[i]), Math.sin(w * phi[i])])));
+  });
+}
+/* the phase a quick drive on a stretcher or a chip's phase shifter (_Fdrive) writes: e^{-i pi v / V_pi}, about the volts there */
+export const phaseComb = el => combKept(el._Fdrive, 'ps' + el.vpi, () => { const Vp = Math.max(1e-9, num(el.vpi, 5)); return strongest(combOf(el._Fdrive, v => [Math.cos(Math.PI * v / Vp), -Math.sin(Math.PI * v / Vp)])); });
+/* the amplitude an AOM's sound has against its full drive's, as its RF level moves: sin(pi v / 2 V_full) */
+export const rfComb = el => combKept(el._Frf, ['rf', el.vsat, el._v].join(), () => { const Vs = Math.max(1e-6, num(el.vsat, 1)); return strongest(combOf(el._Frf, v => [Math.sin(Math.PI / 2 * ((el._v || 0) + v) / Vs), 0])); });
 /* a grating's lines per mm; an AOM's sound makes one of period v / f */
 export const linesPerMm = el => el.type === 'aom' ? el.rf * 1e6 / (el.v * 1e3) : el.lpmm;
-/* an AOM's orders, as a grating's: order 0 and the Bragg order, each with its shift */
+/* An AOM's orders, as a grating's: order 0 and the Bragg order, each with its shift. With a quick drive on its RF level
+   (_Frf, about the volts _v, its efficiency at rest _eff0) the sound carries that drive along the cell, A(t - x / v): each
+   of its sidebands is a sound of its own frequency, so light it shifts by df it also turns by lambda df / v (sf, the sound's
+   frequency the order took, Hz) */
 export function aomOrders(el, nm, ldy, n) {
   const G = el.rf * 1e6 / (el.v * 1e3), lam = nm * 1e-6, eta = clamp(el.eff, 0, 100) / 100, m = el.order < 0 ? -1 : 1, out = [];
+  if (el._Frf) {
+    const E = clamp(el._eff0, 0, 100) / 100, Vs = Math.max(1e-6, num(el.vsat, 1)), s = v => Math.sin(Math.PI / 2 * ((el._v || 0) + v) / Vs), f0 = m * el.rf * 1e6;
+    const [C0, C1] = combKept(el._Frf, ['aom', E, Vs, el._v].join(), () => { const Z = strongest(combOf(el._Frf, v => [Math.sqrt(1 - E * s(v) ** 2), 0])), O = strongest(combOf(el._Frf, v => [Math.sqrt(E) * s(v), 0])); return Object.assign([Z, O], { lost: Math.max(Z.lost, O.lost) }); });
+    for (const [q, C, at] of [[0, C0, 0], [m, C1, f0]]) for (const [f, c] of C) {
+      const eff = c[0] * c[0] + c[1] * c[1], sf = at + f, ty = ldy + lam * sf / (el.v * 1e3) / n;
+      if (eff > 1e-12 && Math.abs(ty) < 1) out.push({ m: q, ty, eff, df: mHz(sf), sf, c: [c[0] / Math.sqrt(eff), c[1] / Math.sqrt(eff)] });
+    }
+    return out;
+  }
   if (1 - eta > 1e-4) out.push({ m: 0, ty: ldy, eff: 1 - eta, df: 0 });
   const ty = ldy + m * lam * G / n;
   if (eta > 1e-4 && Math.abs(ty) < 1) out.push({ m, ty, eff: eta, df: m * el.rf * 1e6 });
   return out;
 }
+/* the lines per mm an order's light took from a grating, or from an AOM's sound: what turns it, and its phase across the face */
+export const orderLines = (el, o) => (o.sf !== undefined ? o.sf / (el.v * 1e6) * 1e3 : (o.m || 0) * linesPerMm(el));
 
 /* Jones matrices in the tracer's (p, s) basis, [[pp, ps], [sp, ss]] with entries [re, im] */
 function jmul(A, B) {

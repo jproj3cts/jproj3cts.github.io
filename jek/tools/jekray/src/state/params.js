@@ -1,3 +1,4 @@
+import { isPdva, pdvaSettle } from '../core/pd-model.js';
 import { applyGrin } from '../core/grin.js';
 import { normMount, applyRf, normRf } from '../core/rf.js';
 import { clamp } from '../../../shared/core/limits.js';
@@ -155,7 +156,7 @@ function setOne(el, path, v) {
     case 'trapP': v = Math.max(1e-12, v); break;
     case 'trapT': v = Math.max(0.001, v); break;
     case 'll': v = Math.round(clamp(v, -10, 10)); break;
-    case 'vmax': v = Math.max(0.01, v); break;
+    case 'vmax': case 'areaH': v = Math.max(0.01, v); break;
     case 'size': case 'thickness': v = Math.max(0.1, v); break;
     case 'tau': v = Math.max(0, v); break;
     case 'rep': v = Math.max(0.001, v); break;
@@ -170,6 +171,7 @@ function setOne(el, path, v) {
   v = reachSet(el, path, v);                              // a face kept to what can be made
   if (path === 'trapD') { el.trapR = Math.max(1, v / 2); return; }
   o[last] = v;
+  if (isPdva(el)) pdvaSettle(el);                         // a PDVA-Si's gain is one of its knob's, its chip and limit its own
   if (el.type === 'ccd') ccdSettle(el);                   // its pixels kept in range, its width its pixels' own
   if (keys[0] === 'mount') { el.mount = normMount(el.mount); return; }          // a flange's sizes, kept to what can be made
   if (el.type === 'source' && last === 'wavelength' && el.colourAuto) el.colour = wavelengthColour(v);

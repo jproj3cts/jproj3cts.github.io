@@ -15,19 +15,26 @@ export function setClockT(v) { return (clockT = v); }
    them (a generator, a chopper), each to null while it runs or to the time it was paused at. A drive not in it stands at
    its mean. On the page it is always such a list, empty until Play is pressed (ui/drives.js); where there is none (null)
    every drive goes by live */
-export const CLOCK = { live: false, at: null, on: null };
+/* rate: how much of the drives' own time goes by in a second of the clock: 1, and far less in Slow motion, where a drive too
+   quick to see is gone through in SLOW_CYCLE seconds (ui/drives.js); follow: which drive that is, null for the quickest. The
+   three ways a bench is seen: Steady state (no drive plays), Live and Slow motion */
+export const CLOCK = { live: false, at: null, on: null, rate: 1, slow: false, follow: null };
+export const benchView = () => (!CLOCK.on ? (CLOCK.live ? 'live' : 'steady') : !CLOCK.on.size ? 'steady' : CLOCK.slow ? 'slow' : 'live');
+export const SLOW_CYCLE = 4;
 export const clockShown = () => (CLOCK.at === null ? clockT : CLOCK.at);
 /* the time as one of a step's values, beside the swept settings a worker is sent ([part id, path, value], sent by
    ui/sweeps.js stepSets, set by engines/sweep-store.js setStep) */
 export const CLOCK_ID = 'clock';
-/* the time a drive is shown at, null where it stands at its mean; and is it running */
+/* the time a drive is shown at, in its own seconds, null where it stands at its mean; and is it running */
 export function driveTime(id) {
-  if (!CLOCK.on) return CLOCK.live ? clockShown() : null;
+  if (!CLOCK.on) return CLOCK.live ? clockShown() * CLOCK.rate : null;
   if (!CLOCK.on.has(id)) return null;
   const held = CLOCK.on.get(id);
-  return held === null ? clockShown() : held;
+  return (held === null ? clockShown() : held) * CLOCK.rate;
 }
 /* every drive that runs paused where it is; or all of them back at their means (another bench) */
 export function drivesHold() { if (CLOCK.on) for (const [id, held] of CLOCK.on) if (held === null) CLOCK.on.set(id, clockShown()); }
-export function drivesRest() { if (CLOCK.on) CLOCK.on.clear(); }
+export function drivesRest() { if (CLOCK.on) CLOCK.on.clear(); CLOCK.rate = 1; CLOCK.slow = false; CLOCK.follow = null; }
+/* the drives' own time on show, one for all of them; null in the steady state */
+export function viewTime() { if (!CLOCK.on) return driveTime(''); const k = CLOCK.on.keys().next(); return k.done ? null : driveTime(k.value); }
 export const driveRuns = id => (CLOCK.on ? CLOCK.on.get(id) === null : true);

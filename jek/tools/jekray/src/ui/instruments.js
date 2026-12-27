@@ -1,12 +1,11 @@
 import { fmtHz, fmtMw, fmtTime } from '../core/format.js';
 import { inkA, niceStep } from './render.js';
 import { loadGen } from '../engines/trace.js';
-import { spectrum } from '../engines/pic.js';
-import { ELEC } from '../engines/elec.js';
+import { commonF0, ELEC, SLOW_HZ } from '../engines/elec.js';
 import { osaLines, osaPeak, osaSpan, osaTrace, pdInstSignal, pdSignalAll } from '../engines/detector.js';
 import { helpLine, bindSync, fid, panel, param, setFid, vs } from './panel.js';
 import { h } from '../../../shared/ui/dom.js';
-import { clockT } from '../state/clock.js';
+import { CLOCK, clockT, viewTime } from '../state/clock.js';
 import { clockIdle, playing } from './sweeps.js';
 import { LIGHT_NAMES, getEl, lightMode } from '../state/elements.js';
 import { axisFont, drawAxes, plotArea, plotCsv, plotSaveRow } from './plots.js';
@@ -18,7 +17,8 @@ import { deg } from '../core/maths.js';
    section). A signal is a DC level, tones (each a frequency and complex amplitude c, the
    signal Re(c e^{i 2 pi f t}); a tone marked incoh, two lasers beating, has no steady phase)
    and a noise density on ELEC's frequency grid, in volts or amps.
-   The scope: Normal rebuilds the steady-state waveform from the tones over the time span, a
+   The scope goes with the bench's view (viewOf): Normal in the steady state, Roll at the bench's own moment while it
+   moves; or stays on either. Normal rebuilds the steady-state waveform from the tones over the time span, a
    tone too fast for the span filling a band as on a real scope, with +-1 sigma of noise round
    it; Roll draws the level over the last span of the bench's clock, the tones at each moment, flat
    with the same bands when nothing changes; while sweeps play, the reading step by step against
@@ -37,12 +37,12 @@ export const INST = (() => {
      Roll view is showing ([seconds, dc]), the tones laid on it at the moment each sample stands
      for, so a 1 kHz wave rolls past as it would on a bench scope */
   const hist = new Map();
-  let histGen = -1;
-  function record(key, dc) {
-    if (histGen !== loadGen) { hist.clear(); histGen = loadGen; }   // a bench loaded: its scopes start afresh
+  let histGen = '';
+  function record(key, dc, t) {
+    const gen = loadGen + '|' + CLOCK.rate + '|' + (viewTime() === null);
+    if (histGen !== gen) { hist.clear(); histGen = gen; }   // a bench loaded, or its clock another: its scopes start afresh
     let H = hist.get(key);
     if (!H) hist.set(key, H = []);
-    const t = clockT;
     if (H.length && t < H[H.length - 1][2]) H.length = 0;                       // (the clock put back, a sweep having played: afresh)
     if (H.length && H[H.length - 1][1] === dc) { H[H.length - 1][2] = t; return; }       // unchanged: the last entry lasts longer
     H.push([t, dc, t]);
@@ -150,6 +150,17 @@ export const INST = (() => {
     return tr;
   }
   const autoSpan = S => { const f = S && S.tones.filter(t => !t.incoh && t.f > 0).map(t => t.f); return f && f.length ? 3 / Math.min(...f) : 1e-3; };
+  /* how a scope draws now: its mode ('normal' goes with the bench's view, 'hold' is Normal, whatever the bench does, 'roll'
+     is Roll), its first signal and the time span set. { roll, span, at: the moment on show, in the drives' own seconds, null
+     in the steady state }. With the bench: the settled waveform in the steady state, and while the bench moves the trace up
+     to the moment it shows, if there is anything slow enough in the signal to see move. The time span set is used there if
+     it can be watched, a second to a minute of ours; else a few cycles */
+  function viewOf(mode, S, span) {
+    const at = viewTime(), tones = S ? S.tones.filter(t => !t.incoh && t.f > 0) : [], seen = tones.filter(t => t.f * CLOCK.rate <= SLOW_HZ * (1 + 1e-9));
+    const roll = mode === 'roll' || mode !== 'hold' && at !== null && seen.length > 0, s = span / CLOCK.rate;
+    if (!roll || at === null) return { roll, at, span: span > 0 ? span : roll && !tones.length ? 10 : autoSpan(S) };
+    return { roll, at, span: s >= 1 && s <= 60 ? span : Math.min(60, Math.max(CLOCK.slow ? 12 : 1, seen.length && !CLOCK.slow ? 3 / (Math.min(...seen.map(t => t.f)) * CLOCK.rate) : 10)) * CLOCK.rate };
+  }
   /* one channel over a span: the trace, the band of tones too fast to draw, the noise */
   function trace(S, span, N, t0 = 0) {
     const dt = span / (N - 1), slow = [], fast = [];
@@ -235,16 +246,14 @@ export const INST = (() => {
     const dpr = window.devicePixelRatio || 1, w = cv.clientWidth || 280, hgt = 170, c = cv.getContext('2d');
     cv.width = Math.round(w * dpr); cv.height = Math.round(hgt * dpr); cv.style.height = hgt + 'px';
     c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, hgt);
-    const roll = st.mode === 'roll', N = 1200, first = chans.find(q => q.S);
-    // auto: three cycles of the slowest tone; in Roll with no tones, the last ten seconds
-    const toned = first && first.S.tones.some(t => !t.incoh && t.f > 0);
-    const span = st.span > 0 ? st.span : roll && !toned ? 10 : autoSpan(first && first.S);
+    const N = 1200, first = chans.find(q => q.S), { roll, span, at } = viewOf(st.mode, first && first.S, +st.span || 0);
+    // (auto: three cycles of the slowest tone; in Roll with no tones, the last ten seconds)
     // each channel as drawn: Normal from its tones over the span from t = 0; Roll over the last span of
     // the bench's clock, its level as recorded and its tones at each sample's own moment
     if (roll && redraw) { rolling.set(cv, redraw); if (!rollRaf) rollRaf = requestAnimationFrame(rollTick); } else rolling.delete(cv);
     // (while sweeps play: on their clock, the reading step by step)
-    if (roll && playing.size > 0) return sweepRoll(cv, c, w, hgt, chans, st, title);
-    const t1 = clockIdle();
+    if (roll && playing.size > 0 && !CLOCK.slow) return sweepRoll(cv, c, w, hgt, chans, st, title);
+    const t1 = at === null ? clockIdle() : at;
     // (Normal, triggered: every channel from the moment the first connected one crosses the level)
     // (its trigger source's channel, the other if that one is open; the trace from its delay after the trigger)
     // (or its external trigger input; and in Normal, a trigger not found draws nothing)
@@ -255,7 +264,7 @@ export const INST = (() => {
       if (!q.S) return null;
       const T = trace(q.S, span, N, t0);
       if (!roll) return T;
-      record(q.key, q.S.dc);
+      record(q.key, q.S.dc, t1);
       const H = hist.get(q.key), dt = span / (N - 1), slow = q.S.tones.filter(x => !x.incoh && x.f * dt < 0.25);
       const lz = slow.length >= 10 ? Math.min(...slow.map(x => x.f)) + Math.max(...slow.map(x => x.f)) : 0;
       const sg = slow.map(x => { const u = lz ? Math.PI * x.f / lz : 0; return u ? Math.sin(u) / u : 1; });
@@ -334,6 +343,12 @@ export const INST = (() => {
       if (pts.some(p => p[3] > 0)) fill((bd, sd) => sd, '40');            // the noise, +-1 sigma
       c.strokeStyle = col; c.lineWidth = 1.5; c.beginPath();
       pts.forEach(([x, v], k) => k ? c.lineTo(x, Y(v)) : c.moveTo(x, Y(v))); c.stroke();
+      // (Normal while the bench moves: a dot where on the waveform the bench stands)
+      const f0 = !roll && at !== null ? commonF0(chans[i].S.tones.filter(t => !t.incoh), 4000) : 0;
+      if (f0 > 0 && f0 * CLOCK.rate <= SLOW_HZ * (1 + 1e-9)) {
+        const s = (((at - t0) * f0) % 1 + 1) % 1 / f0;
+        if (s <= span) { c.fillStyle = col; c.beginPath(); c.arc(X(s), Y(T.v[Math.round(s / span * (N - 1))]), 4, 0, 2 * Math.PI); c.fill(); }
+      }
     });
     c.restore();
     drawAxes(c, A, [0, span], [lo, hi], sx, sy, { noGrid: true, titleRoom: sideTitle ? w - c.measureText(sideTitle).width - 12 : 0 });
@@ -416,8 +431,8 @@ export const INST = (() => {
   const plainNum = (id, get, set) => viewNum(id, get, set, false);
   function field(label, inp) { const id = inp.id; return h('div', { class: 'rt-f' }, h('label', { for: id }, label), inp); }
   function scopeControls(st, nCh, redraw) {
-    const sel = h('select', { id: 'rtf' + (setFid(fid + 1)) }, h('option', { value: 'normal' }, 'Normal'), h('option', { value: 'roll' }, 'Roll'));
-    sel.value = st.mode === 'roll' ? 'roll' : 'normal';
+    const sel = h('select', { id: 'rtf' + (setFid(fid + 1)) }, h('option', { value: 'normal' }, 'With the bench'), h('option', { value: 'hold' }, 'Normal'), h('option', { value: 'roll' }, 'Roll'));
+    sel.value = ['roll', 'hold'].includes(st.mode) ? st.mode : 'normal';
     sel.addEventListener('change', () => { st.mode = sel.value; redraw(true); });
     const rows = h('div', { class: 'rt-rows' }, field('Mode', sel),
       field('Time span (s)', blankNum('rtf' + (setFid(fid + 1)), () => st.span, v => { st.span = Math.max(0, v); redraw(); })));
@@ -451,7 +466,7 @@ export const INST = (() => {
       field('dB per division', blankNum('rtf' + (setFid(fid + 1)), () => st.dbdiv, v => { st.dbdiv = Math.max(0, v); redraw(); })),
       field('Top (dB)', plainNum('rtf' + (setFid(fid + 1)), () => st.ref, v => { st.ref = v; redraw(); })));
   }
-  return { CH, scope, spectrum, record, trace, trigAt, measure, measureOne, scopeControls, spectrumControls, autoSpan };
+  return { CH, scope, spectrum, record, trace, trigAt, measure, measureOne, scopeControls, spectrumControls, autoSpan, viewOf };
 })();
 
 export function osaSection(el) {

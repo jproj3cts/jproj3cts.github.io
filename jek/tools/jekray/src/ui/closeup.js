@@ -1,8 +1,8 @@
+import { shownBeams } from '../engines/travel.js';
 import { mkCanvas } from '../core/constants.js';
 import { fmtLen } from '../core/format.js';
 import { V, project } from '../state/project.js';
 import { fieldDec, lightOf } from '../state/elements.js';
-import { lastTrace } from '../engines/trace.js';
 import { H, W, ctx, getCss, glowOp, lightLayer, requestRender } from './render.js';
 import { benchFrame, benchWhole, fieldFrames, fieldHeld } from './sweeps.js';
 import { popKeyOf, popSources, popState } from '../engines/beam-tree.js';
@@ -24,7 +24,7 @@ export function drawCloseup(stale) {
   if (wmm >= CLOSEUP_MM) return false;
   const srcs = popSources();
   if (!srcs.length || fieldHeld()) return false;     // (a sweep's field still rendering: none shown)
-  const key = popKeyOf(lastTrace.beams, srcs);
+  const key = popKeyOf(shownBeams(), srcs);
   if (key !== popState.key && fieldFrames.bench.has(key)) { popState.key = key; popState.result = benchFrame(key); popState.job = null; }
   // (a part dragged: the close-up last drawn stays until the part is let go and its own is worked out)
   const held = popHeld(key) && closeState.img && closeState.view.tab === project.tab;

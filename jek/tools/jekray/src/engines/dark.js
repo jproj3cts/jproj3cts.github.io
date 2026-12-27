@@ -1,4 +1,5 @@
-import { DET_HOUSING, detHoused } from '../core/det-housing.js';
+import { pdArea } from '../core/pd-model.js';
+import { detBox, detHoused } from '../core/det-housing.js';
 import { allParts, project } from '../state/project.js';
 import { VSRC, getEl, lightMode } from '../state/elements.js';
 import { hooks } from '../core/hooks.js';
@@ -24,13 +25,13 @@ export function noSource() {
    stretch of the light within the face's half width of its centre counts, as turned round, or square on, the face would
    have met it; one that ends on the detector's own housing is taken on to the diode inside */
 export function missedSide(el) {
-  const T = lastTrace, r = el.length / 2, nx = Math.cos(el.angle * deg), ny = Math.sin(el.angle * deg), z = zOf(el), reach = detHoused(el) ? DET_HOUSING.d + 1 : 0;
+  const T = lastTrace, { a: r, b: up } = pdArea(el), nx = Math.cos(el.angle * deg), ny = Math.sin(el.angle * deg), z = zOf(el), B = detHoused(el) ? detBox(el) : null, reach = B ? B.x1 - B.x0 + 1 : 0;
   let edge = false;
   if (!T || !(r > 0)) return '';
   // (from x, y at height h, along dx, dy rising uz a mm, for len mm)
   const fromBack = (x, y, dx, dy, len, h, uz) => {
     const t = Math.max(0, Math.min(len, (el.x - x) * dx + (el.y - y) * dy)), c = dx * nx + dy * ny;
-    if (c < -0.1 || Math.hypot(x + t * dx - el.x, y + t * dy - el.y) > r || Math.abs(h + uz * t - z) > r) return false;
+    if (c < -0.1 || Math.hypot(x + t * dx - el.x, y + t * dy - el.y) > r || Math.abs(h + uz * t - z) > up) return false;
     if (c <= 0.1) { edge = true; return false; }
     return true;
   };

@@ -1,31 +1,33 @@
 import { TEST_MODE } from '../../../shared/core/runtime.js';
 import { h } from '../../../shared/ui/dom.js';
-import { ELEC } from '../engines/elec.js';
-import { fmtHz } from '../core/format.js';
+import { ELEC, SLOW_HZ } from '../engines/elec.js';
+import { fmtHz, fmtTime } from '../core/format.js';
 import { lastTraceMs, traceScene } from '../engines/trace.js';
-import { CLOCK, clockShown, clockT, driveRuns, setClockT } from '../state/clock.js';
+import { benchView, CLOCK, clockT, driveRuns, drivesHold, setClockT, SLOW_CYCLE } from '../state/clock.js';
 import { getEl } from '../state/elements.js';
 import { popState } from '../engines/beam-tree.js';
 import { requestRender } from './render.js';
+import { viewSwitchShown } from './view-switch.js';
 import { studyJob, updateSweepButtons } from './optimise.js';
 import { recHolds } from '../io/video.js';
 import { bindSync, syncPanel } from './panel.js';
 import { FIELD_FRAMES, clockIdle, commonPeriod, fieldFrames, fieldWanted, keepFrame, playing, renderedPeriod, sampleShown, sweepBenchEdited, sweepHolding, sweepJob } from './sweeps.js';
 
-/* Drives on the page: a part driven slowly enough to watch (engines/elec.js SLOW_HZ: a laser, a modulator, a stretcher, a
-   mirror, a chopper) stands at its drive's mean until Play is pressed, in its panel, its generator's or the Sweeps dock,
-   and then moves along the bench's clock (state/clock.js), the one the sweeps play on. Pause leaves it where it is.
+/* The bench seen in time. Every drive goes by the one clock (state/clock.js), and the bench is seen one of three ways:
+   Steady state, what a drive's cycle averages to, which a bench opens in; Live, in real time, a drive up to 5 Hz seen moving
+   and a quicker one at its average; and Slow motion, the clock slowed so that the drive followed (the quickest, or the one
+   chosen) goes through a cycle in SLOW_CYCLE seconds, quicker ones averaged. Play and Pause run and hold that clock.
    With rays and beams the bench is traced again as often as its trace allows (never more than a third of the time). Where
    the diffracted field is on show the drives go through their cycle in FIELD_FRAMES steps, as a sweep does: each is shown
    until its field is, the clock held for it, and the field kept, so the next time round it is there. (Moved on at every
    moment the field was let go for the next place, and never came.) While sweeps play over a field rendered ahead, their
-   steps have the drives at the step's time (ui/optimise.js tick). A quicker drive is not drawn: the part stands at its
-   mean and the photodiodes follow it. */
+   steps have the drives at the step's time (ui/optimise.js tick). */
 const DRIVE_WAIT_MS = 30000;            // the longest a step waits for its field (one that never comes does not stop the drives)
 let driving = false, driveNext = 0, driveStep = null, driveSince = 0;
 const driveDraw = () => { traceScene(); requestRender(); };
 function driveTick() {
   if (studyJob || (typeof document !== 'undefined' && document.hidden)) return;       // (a study: every step of it at the one instant)
+  keepAll();
   if (!(CLOCK.on && CLOCK.on.size) || !ELEC.drivesMoving()) {
     if (driving) { driving = false; CLOCK.at = driveStep = null; driveDraw(); }
     return;
@@ -53,48 +55,68 @@ function driveFieldStep(now, P, n) {
   driveDraw();
 }
 export const drivesPlaying = () => driving;
-/* a drive played, paused where it is, or put back to its mean */
-function driveSet(ids, how) {
-  for (const id of ids) {
-    if (how === 'play') {
-      const held = CLOCK.on.get(id);
-      // (the first to run: the clock is taken up where it was paused)
-      if (typeof held === 'number' && !playing.size && ![...CLOCK.on.values()].includes(null)) setClockT(held);
-      CLOCK.on.set(id, null);
-    } else if (how === 'pause') { if (driveRuns(id)) CLOCK.on.set(id, clockShown()); } else CLOCK.on.delete(id);
-  }
-  if (!ELEC.drivesMoving() && !playing.size) { driving = false; CLOCK.at = driveStep = null; }
-  driveDraw(); sweepBenchEdited(); syncPanel(); updateSweepButtons();
+/* the drive Slow motion follows: { id, from, to, f }, or null with none */
+export function driveFollowed() { const A = ELEC.driveAll(); return A.find(g => g.id === CLOCK.follow) || A[0] || null; }
+const slowRate = () => { const g = driveFollowed(); return g ? Math.min(1, 1 / (SLOW_CYCLE * g.f)) : 1; };
+/* (a drive wired in while the bench is seen moving moves with the rest; one whose speed is changed is followed at its new one) */
+function keepAll() {
+  if (!CLOCK.on || !CLOCK.on.size) return;
+  const A = ELEC.driveAll(), held = [...CLOCK.on.values()][0], r = CLOCK.slow ? slowRate() : 1;
+  if (A.length !== CLOCK.on.size || A.some(g => !CLOCK.on.has(g.id))) { CLOCK.on.clear(); for (const g of A) CLOCK.on.set(g.id, held); }
+  if (r !== CLOCK.rate) CLOCK.rate = r;
 }
-export const drivePlay = id => driveSet([id], 'play');
-export const drivePause = id => driveSet([id], 'pause');
-export const driveBack = id => driveSet([id], 'back');
-export const drivesPlayAll = () => { const G = ELEC.driveGroups(); if (G.length) driveSet(G.map(g => g.id), 'play'); };
+const viewDone = () => {
+  if (!ELEC.drivesMoving() && !playing.size) { driving = false; CLOCK.at = driveStep = null; }
+  driveDraw(); sweepBenchEdited(); syncPanel(); updateSweepButtons(); viewSwitchShown();
+};
+/* the bench's view: 'steady', 'live' or 'slow', and which drive Slow motion follows (left out: as it was). Live and Slow
+   motion run from the moment they are picked */
+export function setView(view, follow) {
+  if (follow !== undefined) CLOCK.follow = follow;
+  if (!CLOCK.on) return;
+  CLOCK.on.clear(); CLOCK.slow = view === 'slow'; CLOCK.rate = view === 'slow' ? slowRate() : 1; CLOCK.at = driveStep = null;
+  if (view !== 'steady') for (const g of ELEC.driveAll()) CLOCK.on.set(g.id, null);
+  viewDone();
+}
+/* the drives' clock run (from Steady state: Live), or held where it is */
+export function drivesPlayAll() {
+  if (benchView() === 'steady') { if (ELEC.driveAll().length) setView('live'); return; }
+  const held = [...CLOCK.on.values()].find(v => typeof v === 'number');
+  // (the clock is taken up where it was paused)
+  if (held !== undefined && !playing.size) setClockT(held);
+  for (const id of CLOCK.on.keys()) CLOCK.on.set(id, null);
+  viewDone();
+}
+export function drivesPause() { drivesHold(); viewDone(); }
+export const drivesHeld = () => !!CLOCK.on && CLOCK.on.size > 0 && ![...CLOCK.on.values()].includes(null);
+/* "1 s = 250 ns": how much of the bench's time goes by in a second of ours */
+export const slowSaid = () => { const r = CLOCK.rate; return '1 s = ' + (r < 0.9995e-9 ? +(r * 1e12).toPrecision(3) + ' ps' : fmtTime(r)); };
 /* what drives what, in words: "Signal generator, 1 Hz" and "EOM (mod), AOM (rf)" */
 export const driveFrom = g => g.from.map(id => (getEl(id) || {}).name || id).join(', ') + ', ' + fmtHz(g.f);
 export const driveTo = g => g.to.map(d => (d.port ? d.el.name + ' (' + d.port + ')' : d.el.name)).join(', ');
-/* a drive's Play, and the way back to its mean once it has been moved; kept up to date (icon: a list's row) */
+/* Play or Pause, and what a drive is doing, in a list's row (icon) or a part's panel; kept up to date. It is the bench's
+   own Play: every drive goes by the one clock */
 export function driveButtons(g, icon) {
-  const btn = h('button', { class: 'rt-play' + (icon ? ' rt-play-icon' : ''), type: 'button', onclick: () => (driveRuns(g.id) ? drivePause(g.id) : drivePlay(g.id)) });
-  const back = h('button', { class: 'rt-link', type: 'button', title: 'What it drives stands at the drive’s average again', onclick: () => driveBack(g.id) }, 'Back to its average');
+  const runs = () => benchView() !== 'steady' && driveRuns(g.id);
+  const btn = h('button', { class: 'rt-play' + (icon ? ' rt-play-icon' : ''), type: 'button', onclick: () => (runs() ? drivesPause() : drivesPlayAll()) });
   const say = h('span');
   bindSync(btn, () => {
-    const on = driveRuns(g.id), held = CLOCK.on.has(g.id) && !on;
+    const on = runs(), v = benchView();
     btn.textContent = icon ? (on ? '\u275a\u275a' : '\u25b6') : on ? 'Pause' : 'Play';
-    btn.title = on ? 'Pause' : 'Play';
+    btn.title = (on ? 'Pause' : 'Play') + ' the bench’s drives';
     btn.setAttribute('aria-pressed', on ? 'true' : 'false');
     btn.setAttribute('aria-label', (on ? 'Pause ' : 'Play ') + driveFrom(g));
-    say.textContent = on ? 'Playing' : held ? 'Paused' : 'At its average';
-    back.hidden = !held;
+    const seen = g.f * CLOCK.rate <= SLOW_HZ * (1 + 1e-9);
+    say.textContent = v === 'steady' ? 'its average (Steady state)' : !seen ? 'its average (too quick to see' + (v === 'live' ? ': Slow motion shows it)' : ' here)') : (on ? '' : 'paused, ') + (v === 'slow' ? 'in slow motion, ' + slowSaid() : 'live');
   });
-  return { btn, say, back };
+  return { btn, say };
 }
 /* the line in a part's panel: the drives it is moved by, or that it makes, each with its Play */
 export function driveSection(el) {
-  const G = ELEC.driveGroups().filter(g => g.from.includes(el.id) || g.to.some(d => d.el === el));
+  const G = ELEC.driveAll().filter(g => g.from.includes(el.id) || g.to.some(d => d.el === el));
   return G.map(g => {
     const B = driveButtons(g), own = g.from.includes(el.id);
-    return h('div', { class: 'rt-driveline' }, B.btn, h('span', null, own && el.type !== 'chopper' ? 'Moves ' + driveTo(g) + ': ' : own ? 'Its blade: ' : 'Driven by ' + driveFrom(g) + ': ', B.say, ' ', B.back));
+    return h('div', { class: 'rt-driveline' }, B.btn, h('span', null, own && el.type !== 'chopper' ? 'Moves ' + driveTo(g) + ': ' : own ? 'Its blade: ' : 'Driven by ' + driveFrom(g) + ': ', B.say));
   });
 }
 export function wireDrives() { CLOCK.on = new Map(); setInterval(driveTick, 40); }

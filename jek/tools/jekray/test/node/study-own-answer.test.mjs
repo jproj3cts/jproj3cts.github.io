@@ -20,7 +20,7 @@ const kinds = [];
 const work = (kind, a) => {
   const el = a && a.id && by(a.id), J = el && DF.popScreenPrep(el);
   if (kind === 'face') return PD.faceFieldJob(el);
-  if (kind === 'detector') return J ? { key: J.key + '|' + el.length + CL.cavLoadKey(), r: PD.detectorField(el, BT.popRun(TR.lastTrace.beams, J.srcs, { keep: J.keep })) } : null;
+  if (kind === 'detector') return J ? { key: PD.detFieldKey(J, el), r: PD.detectorField(el, BT.popRun(TR.lastTrace.beams, J.srcs, { keep: J.keep })) } : null;
   if (kind === 'screen') return J ? { key: J.key, D: DF.popDiffraction(el, BT.popRun(TR.lastTrace.beams, J.srcs, { keep: J.keep }), { noStrehl: !!a.noStrehl }) } : { key: null, D: null };
   if (kind === 'strehl') return J ? { key: J.key, I: DF.popStrehlIdeal(el, BT.popRun(TR.lastTrace.beams, J.srcs, { keep: J.keep })) } : { key: null, I: 0 };
   if (kind === 'detlevels') return { mw: EL.detLevels(a.states) };

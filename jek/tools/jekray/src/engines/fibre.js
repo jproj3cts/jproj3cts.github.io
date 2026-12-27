@@ -1,6 +1,7 @@
 import { clamp } from '../../../shared/core/limits.js';
 import { C_SI, HPL } from '../core/cells.js';
-import { C_MM, MODS, eomSidebands, famAt } from '../core/modulators.js';
+import { mHz } from '../core/fastdrive.js';
+import { C_MM, MODS, eomSidebands, famAt, laserComb, phaseComb, rfComb } from '../core/modulators.js';
 import { FIBRE_NG, cohGamma, splitRoot } from '../core/coherence.js';
 import { fibreGDD, fibreSPMLater } from '../core/pulses.js';
 import { fanFromGauss } from '../core/beams-hom.js';
@@ -164,7 +165,9 @@ export const FC = {
   // a piezo fibre stretcher: a phase, set and driven (pi radians for Vpi volts on its input)
   stretch: { label: 'Fibre stretcher', tag: 'PZT', ports: [[-1, 0], [1, 0]], names: ['1', '2'],
     params: [['phase', 'Phase (\u00b0)', 0], ['vpi', 'V\u03c0 (V)', 2], ['loss', 'Insertion loss (dB)', 0.1]],
-    S: el => { const ph = el.phase * deg + Math.PI * (el._v || 0) / Math.max(1e-9, el.vpi), M = J2.sc(J2.I(dBa(el.loss)), ci.e(-ph)); return [[0, 1, M], [1, 0, M]]; } },
+    S: el => { const ph = el.phase * deg + Math.PI * (el._v || 0) / Math.max(1e-9, el.vpi), M = J2.sc(J2.I(dBa(el.loss)), ci.e(-ph));
+      // (a quick drive: its sidebands, about where its level puts it)
+      return (el._Fdrive ? phaseComb(el) : [[0, [1, 0]]]).flatMap(([f, c]) => { const Mf = f || c[0] !== 1 || c[1] ? J2.sc(M, c) : M; return [[0, 1, Mf, f], [1, 0, Mf, f]]; }); } },
   // a tunable band-pass filter: a Gaussian pass band, what it does not pass lost
   tbf: { label: 'Tunable filter', tag: el => (+el.centre.toPrecision(6)) + '', ports: [[-1, 0], [1, 0]], names: ['1', '2'],
     params: [['centre', 'Centre (nm)', 1550], ['fwhm', 'Width (nm)', 1], ['loss', 'Insertion loss (dB)', 1]],
@@ -276,10 +279,12 @@ export const FC = {
     params: [['rf', 'Drive (MHz)', 80], ['order', 'Order (+1 or \u22121)', 1], ['loss', 'Insertion loss (dB)', 2.5]],
     // the shifted order is what the output fibre takes; order 0 is dumped. Back through it the
     // light is shifted the same way again (it takes up another phonon), so a double pass shifts by 2f, as in free space
-    S: el => { const t = J2.I(dBa(el.loss) * Math.sqrt(el._eta === undefined ? 1 : el._eta)), f = (el.order < 0 ? -1 : 1) * el.rf * 1e6; return [[0, 1, t, f], [1, 0, t, f]]; } },   // ELEC hook: _eta, an RF level
+    S: el => { const t = J2.I(dBa(el.loss) * Math.sqrt(el._eta === undefined ? 1 : el._eta)), f = (el.order < 0 ? -1 : 1) * el.rf * 1e6;
+      if (el._Frf) return rfComb(el).flatMap(([g, c]) => { const M = J2.sc(J2.I(dBa(el.loss)), c); return [[0, 1, M, f + g], [1, 0, M, f + g]]; });
+      return [[0, 1, t, f], [1, 0, t, f]]; } },   // ELEC hook: _eta, an RF level, and _Frf, a quick one
   eom: { label: 'Fibre EOM', tag: 'EOM', ports: [[-1, 0], [1, 0]], names: ['in', 'out'],
     params: [['fm', 'Drive (MHz)', 1000], ['beta', 'Depth \u03b2 (rad)', 1.08], ['bias', 'Bias (\u00b0, amplitude mode)', 90], ['loss', 'Insertion loss (dB)', 3]],
-    S: el => eomSidebands(el).flatMap(([n, c]) => [[0, 1, J2.sc(J2.I(1), c), n * el.fm * 1e6], [1, 0, J2.sc(J2.I(1), c), n * el.fm * 1e6]]) },
+    S: el => eomSidebands(el).flatMap(([, c, f]) => [[0, 1, J2.sc(J2.I(1), c), f], [1, 0, J2.sc(J2.I(1), c), f]]) },
   // a mod's component (see Mods): its ports, the first half down the left and the rest down the
   // right, and its matrix as the mod gives it at each wavelength
   mod: { label: 'Module component', tag: el => el.mod ? el.mod.tag || el.mod.name.slice(0, 8) : 'MODULE', ports: [[-1, 0], [1, 0]], names: ['1', '2'], params: [],
@@ -506,11 +511,14 @@ export function fibreNet() {
       // broadband light across its band, in slices (each its own launch), so what passes and reflects
       // it is worked out wavelength by wavelength
       const sl = el.cmode === 'broad' && !(el.tau > 0) ? broadSlices(el, bands) : null;
+      const first = inputs.length, comb = laserComb(el);
       for (const [E, k] of halves) {
         if (sl) sl.forEach((S, i) => inputs.push({ port: [el.id, 0], E, key: el.id + k + '~b' + i + ':0:q0', nm: S.nm, dl: 0, fo: 0,
           root: Object.assign({}, S, { id: el.id + k + '~b' + i, of: el, half: k, name: el.name, power: el.power * S.w, lineshape: 'gauss', cmode: 'broad', wavelength: S.nm }) }));
         else inputs.push({ port: [el.id, 0], E, key: el.id + k + ':0:q0', nm: el.wavelength, dl: 0, root: el, fo: 0 });
       }
+      // (a quick drive on its power or its frequency: its sidebands leave with it)
+      if (comb) for (const I of inputs.splice(first)) for (const [f, c] of comb) inputs.push(Object.assign({}, I, { fo: f, E: [I.E[0] * c[0] - I.E[1] * c[1], I.E[0] * c[1] + I.E[1] * c[0], I.E[2] * c[0] - I.E[3] * c[1], I.E[2] * c[1] + I.E[3] * c[0]] }));
     }
     if (el.type === 'fibre' && to.has(pkey(el.id, 0))) for (const I of tipInputs(el)) inputs.push(Object.assign(I, { port: [el.id, 0] }));
     // an amplifier's spontaneous emission: broadband light of its own, unpolarised (s and p
@@ -526,6 +534,7 @@ export function fibreNet() {
   }
   // one group per launch (its offset aside: light at every offset of one laser is followed
   // together, as it beats with itself)
+  const quickNet = comps.some(e => e._Fmod || e._Frf || e._Fdrive || e._Ffm);     // (a quick drive's offsets, whole millihertz, so ways round to one offset meet there)
   const groups = new Map();
   for (const I of inputs) {
     const base = famAt(I.key, 0), g = base + '|' + I.nm;
@@ -546,7 +555,7 @@ export function fibreNet() {
     const noise = G.root && G.root.ase && G.root.coh > 0 ? C_MM / G.root.coh * (G.root.wide || 1) : 0;                 // the slice's width, Hz (one cut finely over a filter's band: its neighbours' too, whose light its sidebands trade places with)
     const Smemo = new Map(), Sof = (el, fo) => {
       const K = el.type === 'fcomp' ? FC[el.kind] : null, k = K && fo && K.byFreq && K.byFreq(el) ? el.id + '@' + fo : el.id;
-      if (K && el.kind === 'eom' && noise > 20 * el.fm * 1e6 && !Smemo.has(k)) {
+      if (K && el.kind === 'eom' && !el._Fmod && noise > 20 * el.fm * 1e6 && !Smemo.has(k)) {
         const t = Math.sqrt(eomSidebands(el).reduce((a2, [, c]) => a2 + c[0] * c[0] + c[1] * c[1], 0)), M = J2.sc(J2.I(1), [t, 0]);
         Smemo.set(k, [[0, 1, M, 0], [1, 0, M, 0]]);
       }
@@ -572,12 +581,12 @@ export function fibreNet() {
       if (!el) return;
       if (el.type === 'fibre') { rec(res.tips, el.id, gk, { dl, E, fo, gdd, sp }); return; }        // out into free space
       if (el.type === 'pic') {                                     // PIC hook: through the chip, solved whole
-        for (const o of PIC.scatter(el, q[1], G.nm, fo)) { const E2 = J2.app(o.M, E), dl2 = dl + o.ddl; if (o.sink) rec(res.pd, o.to[0], gk, { dl: dl2, E: E2, fo, gdd, sp }); else emit(next, o.to, dl2, E2, fo, gdd, sp); }
+        for (const o of PIC.scatter(el, q[1], G.nm, fo)) { const E2 = J2.app(o.M, E), dl2 = dl + o.ddl, f2 = o.df ? mHz(fo + o.df) : fo; if (o.sink) rec(res.pd, o.to[0], gk, { dl: dl2, E: E2, fo: f2, gdd, sp }); else emit(next, o.to, dl2, E2, f2, gdd, sp); }
         return;
       }
       if (el.kind === 'pd' || el.kind === 'osa') { rec(res.pd, el.balanced && q[1] === 1 ? el.id + '~' : el.id, gk, { dl, E, fo, gdd, sp }); return; }
       if (el.kind === 'thru') { const P = thruPartner(el); if (P) emit(next, [P.id, 0], dl, E, fo, gdd, sp); return; }
-      for (const [a, b, M, df, ddl, dgdd] of Sof(el, fo)) if (a === q[1]) emit(next, [el.id, b], dl + (ddl || 0), J2.app(M, E), fo + (df || 0), (gdd || 0) + (dgdd || 0), sp);
+      for (const [a, b, M, df, ddl, dgdd] of Sof(el, fo)) if (a === q[1]) emit(next, [el.id, b], dl + (ddl || 0), J2.app(M, E), df ? quickNet ? mHz(fo + df) : fo + df : fo, (gdd || 0) + (dgdd || 0), sp);
     };
     while (wave.size && gen++ < 20000) {
       const next = new Map();

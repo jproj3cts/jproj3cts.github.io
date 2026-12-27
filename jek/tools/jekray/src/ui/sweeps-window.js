@@ -226,12 +226,12 @@ const PLACE = { x: ['X', 'mm'], y: ['Y', 'mm'], z: ['Z', 'mm'], angle: ['Angle',
 /* Play: every swept setting a row of its own, the whole of its sweep: play, its From and To (its spread for a
    tolerance study, ±, is on the Tolerance tab), its Steps a cycle, waveform, rate and phase, a slider through its range, a clip of it and
    Remove. A row's render of the field shows under it while it runs. */
-/* the drives slow enough to watch: a row each, with Play, what makes it and what it moves */
+/* what is driven: a row each, with Play, what makes it and what it moves */
 function fillDrives() {
   const box = document.getElementById('swDriveList');
-  box._refs = withRefs(() => box.replaceChildren(...ELEC.driveGroups().map(g => {
+  box._refs = withRefs(() => box.replaceChildren(...ELEC.driveAll().map(g => {
     const B = driveButtons(g, true);
-    return h('div', { class: 'rt-driveline', 'data-drive': g.id }, B.btn, h('b', null, driveFrom(g)), h('span', null, 'moves ' + driveTo(g)), B.say, B.back);
+    return h('div', { class: 'rt-driveline', 'data-drive': g.id }, B.btn, h('b', null, driveFrom(g)), h('span', null, 'moves ' + driveTo(g)), B.say);
   })));
 }
 function fillPlay() {

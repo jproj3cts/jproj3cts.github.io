@@ -1659,7 +1659,7 @@ const TESTS = [
       // quick: at its mean
       J.load(bench(gen(1000, 0.5))); J.select('Galvo');
       await wait(200);
-      const quick = held && back && !J.steerPlaying() && Math.abs(J.steerPose('Galvo')[0] - 1) < 1e-9 && /not drawn moving/.test(doc.getElementById('panel').textContent);
+      const quick = held && back && !J.steerPlaying() && Math.abs(J.steerPose('Galvo')[0] - 1) < 1e-9 && /its average \(Steady state\)/.test(doc.getElementById('panel').textContent);
       tick().click();
       const un = !!tick() && !tick().checked && !labels().includes('Turn (°/V)') && wires() === 0 && J.byName('Galvo').steer === undefined && J.steerPose('Galvo')[0] === 0;
       tick().click();
@@ -7253,7 +7253,7 @@ const TESTS = [
   {
     light: 'field',
     name: 'Pound\u2013Drever\u2013Hall: the error signal just above resonance is Black\u2019s',
-    why: 'the cavity as built, the laser 0.004 rad of round trip above resonance (0.38 MHz): the 20 MHz beat in reflection, in phase and quadrature, against Black\u2019s reflected power to every sideband order (0.0375 \u2212 0.7845i mW); a sideband once met the cavity as if on the other side of the laser; largest difference, mW',
+    why: 'the cavity as built, the laser 0.004 rad of round trip above resonance (0.38 MHz): the 20 MHz beat in reflection, in phase and quadrature, against Black\u2019s reflected power to every sideband order (0.0375 \u2212 0.7845i mW at the EOM), later by the light\u2019s time over the 100 mm from the EOM to the diode; a sideband once met the cavity as if on the other side of the laser; largest difference, mW',
     want: 0, tol: 0.01, unit: ' mW',
     run: J => {
       const mk = dx => bench('pdh', [src({ name: 'Laser', x: -80, wavelength: 1064, width: 0.5, rays: 1, gauss: true, w0: 0.290988, z0: 80, pol: 's', power: 1, popN: 256 }),
@@ -7266,7 +7266,9 @@ const TESTS = [
       const dx = (0.004 - psi(0)) / (4 * Math.PI / 1064e-6);
       if (Math.abs(psi(dx) - 0.004) > 1e-5) return NaN;
       const t = J.pdSignal('D').tones.find(q => Math.abs(q.f - 2e7) < 1);
-      return Math.max(Math.abs(t.amp * Math.cos(t.ph) - 0.0375), Math.abs(t.amp * Math.sin(t.ph) + 0.7845));
+      // (Black's is the beat at the EOM: it comes to the diode later by the light's time from there, 60 mm to M1 and 40 back)
+      const late = 2 * Math.PI * 2e7 * 0.1 / 299792458, c = Math.cos(late), s = Math.sin(late);
+      return Math.max(Math.abs(t.amp * Math.cos(t.ph) - (0.0375 * c - 0.7845 * s)), Math.abs(t.amp * Math.sin(t.ph) - (-0.7845 * c - 0.0375 * s)));
     },
   },
   {
@@ -9421,7 +9423,7 @@ const TESTS = [
   },
   {
     name: 'A part on a slow generator stands at its average until its drive is played, from its panel or the Sweeps dock, and moves the light with it',
-    why: 'a 1 Hz square of 2 V into an amplitude EOM (V_pi 5 V, biased half way): the bench passes half of the 2 mW until Play is pressed, then goes between 2 sin²(π/4 ± π/5) mW, 1.951 and 0.049; Pause holds it, and Back to its average passes half again. The dock lists the drive with no sweep on the bench, and the EOM as set is left alone',
+    why: 'a 1 Hz square of 2 V into an amplitude EOM (V_pi 5 V, biased half way): the bench passes half of the 2 mW until Play is pressed, then goes between 2 sin²(π/4 ± π/5) mW, 1.951 and 0.049; Pause holds it, and Steady state passes half again. The dock lists the drive with no sweep on the bench, and the EOM as set is left alone',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const doc = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms));
@@ -9442,11 +9444,41 @@ const TESTS = [
       const p = mw(); await wait(700); const held = mw() === p;
       doc.getElementById('btnSweepsWin').click(); await wait(100);
       const row = doc.querySelector('#swDriveList .rt-driveline'), listed = !!row && /Generator, 1 Hz/.test(row.textContent) && /EOM \(mod\)/.test(row.textContent) && !doc.getElementById('swDrives').hidden && doc.getElementById('swNone').hidden;
-      if (row) row.querySelector('.rt-link').click(); await wait(100);
+      J.timeView('steady'); await wait(100);
       const back = half(mw()), kept = J.byName('EOM').bias === 90 && J.byName('EOM')._v === undefined;
       const ok = rest && moved && held && listed && back && kept;
       if (!ok) console.warn('played drive', JSON.stringify({ rest, moved, held, listed, back, kept, lo, hi, p }));
       return ok ? 1 : 0;
+    },
+  },
+  {
+    name: 'Steady state, Live and Slow motion, by the switch at the bench’s foot: a quick drive’s wave seen in Slow motion, the detector at the same moment, the drive followed picked',
+    why: 'a 3 GHz sine of 2 V into an amplitude EOM (V_pi 5 V) and a 1 MHz one on the laser’s own power: no switch before anything is driven; in Steady state one beam past the EOM at its mean; in Slow motion the beam drawn in more than 16 pieces that differ by over a quarter, 1 s = 83.3 ps, following the 3 GHz drive; following the other, 1 s = 250 ns and the beam whole again; Pause holds the detector; and Steady state is as it was',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const doc = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), sw = () => doc.querySelector('.rt-viewswitch'), but = k => sw().querySelector('.three [data-view=' + k + ']');
+      const els = [{ type: 'source', id: 'S', name: 'Laser', x: -100, y: 0, angle: 0, gauss: true, w0: 0.3, z0: 0, wavelength: 1550, pol: 's', power: 1, ext: true },
+        { type: 'eom', id: 'M', name: 'EOM', x: 0, y: 0, angle: 0, length: 6, emode: 'amplitude', bias: 0, beta: 0, loss: 0, vpi: 5 },
+        { type: 'detector', id: 'D', name: 'PD', x: 200, y: 0, angle: 180, length: 5 },
+        { type: 'elec', kind: 'sig', id: 'G', name: 'Fast', x: 0, y: 90, f: 3e9, amp: 2, offset: 0, wave: 'sine' }, { type: 'elec', kind: 'sig', id: 'H', name: 'Slow', x: -100, y: 90, f: 1e6, amp: 0.05, offset: 0, wave: 'sine' }];
+      const P = fibres => ({ format: 'jekray', version: 1, name: 't', light: { rays: false, envelope: true, field: false, scale: 'lin' }, elements: structuredClone(els), fibres });
+      try {
+        J.load(P([])); await wait(150);
+        const none = !sw() || sw().hidden;
+        J.load(P([{ a: ['G', 0], b: ['M', 0], wire: true }, { a: ['H', 0], b: ['S', 0], wire: true }])); await wait(200);
+        const past = () => J.drawnBeams().filter(b => b.x0 > -1e-6 && b.len > 1), mw = () => J.detector('PD').mw, said = () => sw().querySelector('.said').textContent;
+        const m0 = mw(), steady = !sw().hidden && but('steady').getAttribute('aria-pressed') === 'true' && past().length === 1;
+        but('slow').click(); await wait(200);
+        const W = past().map(b => b.w), wave = W.length >= 16 && Math.min(...W) < 0.75 * Math.max(...W) && /1 s = 83.3 ps/.test(said()) && J.timeNow().view === 'slow';
+        const sel = sw().querySelector('select'), two = sel.options.length === 2 && sel.value === 'G';
+        sel.value = 'H'; sel.dispatchEvent(new Event('change')); await wait(200);
+        const other = /1 s = 250 ns/.test(said()) && past().length === 1;
+        sw().querySelector('.play').click(); await wait(100); const p = mw(); await wait(300); const held = mw() === p && J.timeNow().held;
+        but('steady').click(); await wait(150);
+        const back = Math.abs(mw() - m0) < 1e-9 && past().length === 1, ok = none && steady && wave && two && other && held && back;
+        if (!ok) console.warn('views in time', JSON.stringify({ none, steady, wave, two, other, held, back, W, said: said(), m0, now: mw() }));
+        return ok ? 1 : 0;
+      } finally { J.timeView('steady'); }
     },
   },
   {
@@ -10377,6 +10409,29 @@ const TESTS = [
     },
   },
   { group: 'The 3D view' },
+  {
+    name: 'Every part of the palette has a model in 3D',
+    why: 'the Photodetector and the QPD were not there in 3D: a colour their power socket is drawn in had moved into another function, and a model that cannot be made is left out. Each part the palette adds, a photodetector wide enough to have no housing, and a wired one: the parts with no model, by what the view says and by those on the bench it does not hold',
+    want: 0, tol: 0, unit: ' parts with no model',
+    run: async J => {
+      const D = rigDoc(), kinds = [];
+      D.getElementById('btnAddPart').click();
+      for (const t of ['free', 'fibre', 'elec']) {
+        D.querySelector('.rt-ptab.' + t).click();
+        for (const b of D.querySelectorAll('#picker [data-add]')) if (!kinds.includes(b.dataset.add) && b.dataset.add !== 'elec:custom') kinds.push(b.dataset.add);
+      }
+      D.getElementById('btnAddPart').click();
+      J.load(bench('every part', [{ type: 'detector', id: 'big', name: 'Wide PD', x: 0, y: -400, angle: 0, length: 30 }]));
+      for (const k of kinds) J.add(k);
+      const B = J.serialize(); B.elements.forEach((e, i) => { e.x = 400 * (i % 10); e.y = 400 * Math.floor(i / 10); }); J.load(B);
+      try {
+        await J.view3d.set(true); await new Promise(r => setTimeout(r, 200));
+        const S = J.view3d.stats(), n = J.serialize().elements.length, seen = Object.values(S.kinds).reduce((a, b) => a + b, 0);
+        if (kinds.length < 40 || !S.kinds.detector || S.unmade.length || seen !== n) console.log('models in 3D: ' + kinds.length + ' kinds, ' + seen + ' of ' + n + ' drawn; ' + S.unmade.join('; '));
+        return kinds.length < 40 ? 99 : Math.max(S.unmade.length, n - seen);
+      } finally { await J.view3d.set(false); }
+    }
+  },
   {
     name: 'Names in 3D: one with no room is left out, so none lie on each other or stand off their part; the chosen part\u2019s and the one pointed at always show',
     why: 'thirty parts in five rows, seen low across the bench so the rows crowd together: names were stacked up to three rows over their parts and past that lay on each other (SP-70). Shown names on another (0), shown names off their part (0), some shown and some not (1), the name of a part chosen, and of one pointed at, that was left out before (1 each), and turning costs no more to place them than half a millisecond a frame (1)',
@@ -11944,6 +11999,48 @@ const TESTS = [
         const O = J.byName('Scope'), N = J.byName('Noise');
         return ok && Math.abs(O.span - 0.01) < 1e-12 && O.mode === 'roll' && !N.off ? 1 : 0;
       } finally { await J.view3d.set(false); }
+    },
+  },
+  {
+    name: 'An instrument\u2019s Size: Compact draws it as a small module where it stands, and Full size brings its case back, one Undo step each',
+    why: 'a lock-in turned 30\u00b0 and wired to a generator, its Size chosen in its panel: the file says compact only when it is, its middle, its wires and its X stay, Undo and Redo go between the two, and in 3D it is a box, then a case (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), raf = () => new Promise(r => W.requestAnimationFrame(() => W.requestAnimationFrame(r)));
+      J.load({ format: 'jekray', version: 1, elements: [{ type: 'elec', kind: 'sig', id: 'G', name: 'Gen', x: -500, y: 0 }, { type: 'elec', kind: 'lockin', id: 'L', name: 'Lock', x: 0, y: 0, angle: 30 }],
+        fibres: [{ id: 'w', a: ['G', 0], b: ['L', 0], wire: true }, { id: 'r', a: ['G', 1], b: ['L', 1], wire: true }] });
+      const size = v => { J.select('Lock'); const s = [...D.querySelectorAll('#panel .rt-pt-row')].find(r => r.querySelector('.rt-pt-name').textContent === 'Size').querySelector('select'); const was = s.value; if (v) { s.value = v; s.dispatchEvent(new W.Event('change', { bubbles: true })); } return was; };
+      const saved = () => J.serialize().elements.find(e => e.id === 'L'), X = () => JSON.stringify(J.elec.signal('Lock', 0)), wires = () => J.serialize().fibres.map(f => f.a.join() + '>' + f.b.join()).join(' ');
+      const x0 = X(), w0 = wires(), first = size('compact') === 'full' && !('compact' in J.byName('Gen'));
+      const small = saved().compact === true && size() === 'compact' && saved().x === 0 && saved().y === 0 && saved().angle === 30 && X() === x0 && wires() === w0;
+      J.undo(); const undone = !('compact' in saved()) && size() === 'full'; J.redo(); const redone = saved().compact === true;
+      try {
+        await J.view3d.set(true); await raf();
+        const box = J.view3d.netShapeOf('Lock') === 'box' && J.view3d.netBody('Lock').hx === 40;
+        size('full'); await raf(); const back = !('compact' in saved()) && J.view3d.netShapeOf('Lock') === 'case' && J.view3d.netBody('Lock').hx === 215;
+        const ok = first && small && undone && redone && box && back;
+        if (!ok) console.log('instrument size', JSON.stringify({ first, small, undone, redone, box, back, saved: saved() }));
+        return ok ? 1 : 0;
+      } finally { await J.view3d.set(false); }
+    },
+  },
+  {
+    name: 'A compact lock-in\u2019s six ports are each taken by the pointer, and a compact instrument has its POWER switch in its panel',
+    why: 'at 1.5 px/mm, turned 20\u00b0: a wire dragged from a generator to its signal, b and ref, and from its x, y and sine out to a scope\u2019s three inputs, each landing on the port it was dropped on (6 wires); then its Power unticked switches it off (1 when both hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), cv = D.getElementById('bench'), c = { type: 'elec', compact: true };
+      J.load({ format: 'jekray', version: 1, view: { cx: 0, cy: 0, scale: 1.5 }, elements: [{ ...c, kind: 'sig', id: 'G', name: 'Gen', x: -170, y: 60 }, { ...c, kind: 'lockin', id: 'L', name: 'Lock', x: 0, y: 0, angle: 20 }, { ...c, kind: 'scope', id: 'O', name: 'Scope', x: 170, y: 80 }] });
+      J.select(null); await new Promise(r => W.requestAnimationFrame(r));
+      const P = (type, x, y, b) => { const r = cv.getBoundingClientRect(); cv.dispatchEvent(new W.PointerEvent(type, { clientX: r.left + x, clientY: r.top + y, pointerId: 11, button: 0, buttons: b, bubbles: true, isPrimary: true, pointerType: 'mouse' })); };
+      const pairs = [['G', 0, 'L', 0], ['G', 0, 'L', 4], ['G', 1, 'L', 1], ['L', 2, 'O', 0], ['L', 3, 'O', 1], ['L', 5, 'O', 2]];
+      for (const [a, i, b, j] of pairs) { const [ux, uy] = J.portScreen(a, i), [vx, vy] = J.portScreen(b, j); P('pointerdown', ux, uy, 1); for (let k = 1; k <= 6; k++) P('pointermove', ux + (vx - ux) * k / 6, uy + (vy - uy) * k / 6, 1); P('pointerup', vx, vy, 0); }
+      const got = J.serialize().fibres.map(f => [...f.a, ...f.b].join()).sort().join(' '), want = pairs.map(p => p.join()).sort().join(' ');
+      J.select('Lock');
+      const tick = [...D.querySelectorAll('#panel .rt-pt-row')].find(r => r.querySelector('.rt-pt-name').textContent === 'Power').querySelector('input'); tick.click();
+      const off = J.byName('Lock').off === true && J.byName('Lock').compact === true;
+      if (!(got === want && off)) console.log('compact ports', JSON.stringify({ got, want, off }));
+      return got === want && off ? 1 : 0;
     },
   },
   {
@@ -21058,25 +21155,25 @@ const TESTS = [
   },
   {
     name: 'A part added that is far bigger than the view is taken in: with room for the next if it is the first, moving no more than that among others',
-    why: 'a signal generator added to an empty bench at the opening zoom was wider and taller than the bench (1 when it is taken in, a second beside it leaves the view alone, and so does a lens)',
+    why: 'a fibre laser (250 by 300 mm) added to an empty bench at the opening zoom was wider and taller than the bench (1 when it is taken in, a fibre amplifier beside it leaves the view alone, and so do a lens and a signal generator, which starts compact)',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const D = rigDoc(), W = rigWin(), cv = D.getElementById('bench'), frames = async () => { for (let i = 0; i < 3; i++) await new Promise(r => W.requestAnimationFrame(r)); };
-      const add = async key => { D.getElementById('btnAddPart').click(); const s = D.querySelector('#picker input[type="search"]'); s.value = { 'elec:sig': 'signal generator', 'elec:scope': 'oscilloscope', lens: 'lens' }[key]; s.dispatchEvent(new W.Event('input')); const t = D.querySelector('#picker [data-add="' + key + '"]'); if (!t) throw new Error('no ' + key); t.click(); await frames(); return J.serialize().elements.slice(-1)[0]; };
+      const add = async key => { D.getElementById('btnAddPart').click(); const s = D.querySelector('#picker input[type="search"]'); s.value = { laser: 'fibre laser', amp: 'fibre amplifier', 'elec:sig': 'signal generator', lens: 'lens' }[key]; s.dispatchEvent(new W.Event('input')); const t = D.querySelector('#picker [data-add="' + key + '"]'); if (!t) throw new Error('no ' + key); t.click(); await frames(); return J.serialize().elements.slice(-1)[0]; };
       const view = () => { const S = J.serialize(), v = S.view || S.benches[0].view; return [v.cx, v.cy, v.scale]; };
       const inside = el => J.portScreen(el.id, 0).every((v, i) => v > 0 && v < (i ? cv.clientHeight : cv.clientWidth));
       const open = els => J.load({ format: 'jekray', version: 1, view: { cx: 0, cy: 0, scale: 7.4 }, elements: els });
-      open([]); await frames(); const g = await add('elec:sig'), v1 = view(), a = inside(g) && v1[2] < 2.5 && v1[2] > 0.2;
-      const o = await add('elec:scope'), v2 = view(), b = JSON.stringify(v1) === JSON.stringify(v2);
-      open([]); await frames(); await add('lens'); const c = view()[2] === 7.4;
-      open([{ type: 'lens', name: 'L', x: 20, y: 5 }]); await frames(); const h = await add('elec:sig'), v3 = view(), d = inside(h) && v3[2] < 7.4 && v3[2] > v1[2] * 1.5;
+      open([]); await frames(); const g = await add('laser'), v1 = view(), a = inside(g) && v1[2] < 2.5 && v1[2] > 0.2;
+      const o = await add('amp'), v2 = view(), b = JSON.stringify(v1) === JSON.stringify(v2);
+      open([]); await frames(); await add('lens'); const c0 = view()[2] === 7.4; open([]); await frames(); const sg = await add('elec:sig'), c = c0 && sg.compact === true && inside(sg) && view()[2] === 7.4;
+      open([{ type: 'lens', name: 'L', x: 20, y: 5 }]); await frames(); const h = await add('laser'), v3 = view(), d = inside(h) && v3[2] < 7.4 && v3[2] > v1[2] * 1.5;
       if (!(a && b && c && d)) console.warn('view taken', JSON.stringify([a, b, c, d, v1, v2, v3, !!o]));
       return a && b && c && d ? 1 : 0;
     },
   },
   {
     name: 'A part dropped that is bigger than the view stays where it was dropped, the bench no smaller than takes it in',
-    why: 'an oscilloscope dropped on an empty bench was centred in the view and the bench made ten times smaller, away from the pointer (1 when its middle is within 60 px of the pointer, it takes over half its height, and a lens dropped moves nothing)',
+    why: 'a benchtop instrument (a fibre amplifier, 300 by 300 mm) dropped on an empty bench was centred in the view and the bench made ten times smaller, away from the pointer (1 when its middle is within 60 px of the pointer, it takes over half its height, and a lens dropped moves nothing)',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const D = rigDoc(), W = rigWin(), cv = D.getElementById('bench'), frames = async () => { for (let i = 0; i < 3; i++) await new Promise(r => W.requestAnimationFrame(r)); };
@@ -21088,7 +21185,7 @@ const TESTS = [
         const el = J.serialize().elements[0], p = J.elScreen(el.name), v = view(), q = [cv.clientWidth, cv.clientHeight]; await frames();
         return { off: Math.hypot(p[0] + r.left - x, p[1] + r.top - y), v, q };
       };
-      const a = await drop('elec:scope'), b = await drop('lens');
+      const a = await drop('amp'), b = await drop('lens');
       const ok = a.off < 60 && a.v[2] < 7.4 && a.v[2] > 0.9 && b.off < 6 && b.v[2] === 7.4;
       if (!ok) console.log('dropped part', JSON.stringify([a, b]));
       return ok ? 1 : 0;

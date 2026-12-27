@@ -2,7 +2,7 @@ import { meshMark } from '../core/stl.js';
 import { accuracyKey } from '../state/accuracy.js';
 import { fanEdge } from '../core/fan-edge.js';
 import { clamp } from '../../../shared/core/limits.js';
-import { C_MM, JONES_TYPES, MODS } from '../core/modulators.js';
+import { JONES_TYPES, MODS } from '../core/modulators.js';
 import { cohGamma, cohModes, lagOf, splitRoot } from '../core/coherence.js';
 import { m2Of } from '../core/pulses.js';
 import { cavLine, isHigherMode, srcModes } from '../core/beams-hom.js';
@@ -17,7 +17,9 @@ import { cosmeticMark, lastTrace, traceCount, traceIsBench, traceStoreHits, zOf 
 import { popGaussian, popLeg, popStats, popSurface, popW } from './field.js';
 import { cavNone, cavDot, cavLS, cavLin, cavLoops, cavMiss, cavRunCache, cavSolved, cavSteady, cavWeights } from './cavity.js';
 import { FILL_FULL, cardPre, field2Fill, fillFrom, field2Vector, popGaussAxes, popGaussian2, popLeg2, popStats2, popSurface2Gen } from './field2d.js';
-import { popSliceDraw, popSlices, popSlicesAhead } from './volume.js';
+import { popSliceDraw, popSlices, popSlicesAhead, popSlicesMean } from './volume.js';
+import { turnAt, wholeBeams } from './travel.js';
+import { keptTo } from './diffraction.js';
 import { fanShape, popFan2, popFanRound } from './diffraction.js';
 
 /* ---------- The beam tree as diffracted fields ----------
@@ -89,7 +91,7 @@ const popKeyKept = new WeakMap();
 export function popKeyOf(beams, srcs, all = beams) {
   if (!beams) return 'untraced';          // (a page drawn before its first trace is back from the worker: no light yet, and no field is this key's)
   const ids = new Set(srcs.map(e => e.id));
-  const cfg = accuracyKey() + JSON.stringify(srcs.map(e => [e.id, e.popN, e.popModel, e.coh, e.lineshape, m2Of(e), splitRoot(e).id, lagOf(e), isHigherMode(e) ? [e.tem, e.hm, e.hn, e.lp, e.ll] : 0, e.gauss ? 0 : fanEdge(e)])) + JSON.stringify(project.cavityLock || {});
+  const cfg = (all.mean || '') + accuracyKey() + JSON.stringify(srcs.map(e => [e.id, e.popN, e.popModel, e.coh, e.lineshape, m2Of(e), splitRoot(e).id, lagOf(e), isHigherMode(e) ? [e.tem, e.hm, e.hn, e.lp, e.ll] : 0, e.gauss ? 0 : fanEdge(e)])) + JSON.stringify(project.cavityLock || {});
   // (the last one asked for, until another trace is taken up: this one's, come round again, is read from what was kept)
   const turn = traceCount + traceStoreHits;
   if (popKeyMemo.beams === beams && popKeyMemo.cfg === cfg && popKeyMemo.turn === turn) return popKeyMemo.key;
@@ -203,6 +205,8 @@ export function popRoundEv(ev, nm) {
   return true;
 }
 export const POP_MAX_SEGS_2D = 60;
+// ... and all its shifts in frequency together, each a field of its own to hold: about a gigabyte of them at 256 samples a side
+export const POP_MAX_LIT_2D = 480;
 let RUN_HOLD = 2 ** 30;                                      // bytes of 2D fields a run drawn for the bench holds at once (half of it on the card)
 /* (tests) the same set to n bytes; what it was */
 export function setRunHold(n) { const was = RUN_HOLD; RUN_HOLD = n; return was; }
@@ -260,7 +264,7 @@ function sliceKey(item, per) {
   let k = 'sl|' + (per || 0) + '|' + item.members.indexOf(item.lead);
   for (const m of item.members) {
     if (!m.fk) return null;
-    k += '|' + m.fk + ',' + (m.b.gpl || 0) + ',' + (m.b.ng || 0) + ',' + (m.boost || 1) + ',' + m.coh;
+    k += '|' + m.fk + ',' + (m.b.gpl || 0) + ',' + (m.b.ng || 0) + ',' + (m.boost || 1) + ',' + m.coh + (m.b.turns ? ',' + m.b.turns + ',' + m.b.J + ',' + !!m.b.endEl : '');
   }
   return k;
 }
@@ -286,6 +290,9 @@ function stepHash(str) {
   return (h2 >>> 0).toString(36) + '.' + (h1 >>> 0).toString(36) + '.' + str.length.toString(36);
 }
 /* a beam as far as its field's steps depend on it */
+/* whether the tracer's amplitudes turn a branch's phase by more than its surface's own coefficients do: light shifted in
+   frequency, by its way, and the orders a modulator writes, by theirs (popSurface2Gen, pol.turn) */
+export const turnedAt = (b, c) => { const e = c.fo || b.fo ? null : c.ev && c.ev.el && getEl(c.ev.el); return !!(c.fo || b.fo || (e && (e.type === 'eom' || e.type === 'aom'))); };
 const stepDesc = b => [b.x0, b.y0, b.dx, b.dy, b.len, b.qr, b.qi, b.n, b.nm, b.w, b.ev, evElement(b.ev), b.J, b.coh, b.par, b.fo, !!b.fan, b.len3, b.d3, b.z0, b.uz];
 const stepJSON = v => { try { return JSON.stringify(v); } catch (err) { return null; } };
 
@@ -367,14 +374,44 @@ export const runSaid = R => { const n = new Map(); for (const sg of R.segs) if (
    the tracer weighs them); null where nothing was. For a reader's run (opts.keep) the light that would have come to it,
    which goes with the reading; for the bench's, the light followed no further from where it was left */
 export const runLeftOut = R => (R.notes.cut && R.notes.cut.size ? [...R.notes.cut].map(([id, v]) => [id, Math.min(1, v)]) : null);
+/* A run of the field: of the light as it is, or, where a drive is seen at its mean, of every moment's light, a run each and
+   their segments together (beams: what their places are among). keep.of: the part the beams kept are on their way to */
 export function* popRunGen(beams, srcs, opts = {}) {
+  const L = wholeBeams(beams);
+  if (!L.parts) return yield* popRunOne(beams, srcs, opts);
+  const keep = opts.keep && opts.keep.of ? keptTo(getEl(opts.keep.of), L) : opts.keep;
+  let R = null;
+  for (const part of L.parts) {
+    const Q = yield* popRunOne(L, srcs, Object.assign({}, opts, { keep, part }));
+    if (!R) { R = Q; R.beams = L; continue; }
+    R.segs.push(...Q.segs); R.ms += Q.ms; if (Q.slim) R.slim = true;
+    for (const k of ['clipped', 'steep', 'coarse', 'full']) for (const id of Q.notes[k]) R.notes[k].add(id);
+    if (Q.notes.polErr) R.notes.polErr = Math.max(R.notes.polErr || 0, Q.notes.polErr);
+  }
+  if (opts.draw) R.segs = meanSlices(R.segs);
+  return R;
+}
+/* segments drawn in one place at several moments are drawn once, their light added as powers, column by column */
+function meanSlices(segs) {
+  const at = new Map();
+  for (const sg of segs) {
+    const D = sg.draw, b = sg.b;
+    if (!D) continue;
+    const k = [b.src, b.nm, b.bench, b.pol, ...[b.x0, b.y0, b.z0 || 0, b.dx, b.dy, b.len].map(v => +v.toFixed(5) || 0), D.ts.length, D.members].join('|');
+    if (!at.has(k)) at.set(k, []);
+    at.get(k).push(sg);
+  }
+  for (const G of at.values()) if (G.length > 1) popSlicesMean(G);
+  return segs;
+}
+function* popRunOne(beams, srcs, opts = {}) {
   let busy = 0, t0 = performance.now();
   const tRun = t0;
   const bySrc = new Map(srcs.map(e => [e.id, e]));
   const kids = new Map();
   const why = new Map();                     // source id -> elements that make its beam not round
   beams.forEach((b, i) => {
-    if (!bySrc.has(b.src) || (opts.keep && !opts.keep.has(i))) return;
+    if (!bySrc.has(b.src) || (opts.keep && !opts.keep.has(i)) || opts.part && !(i >= opts.part[0] && i < opts.part[1])) return;
     if (!kids.has(b.parent)) kids.set(b.parent, []);
     kids.get(b.parent).push(i);
     if (!popRoundEv(b.ev, b.nm)) { if (!why.has(b.src)) why.set(b.src, new Set()); why.get(b.src).add(b.ev.el); }
@@ -398,11 +435,14 @@ export function* popRunGen(beams, srcs, opts = {}) {
     ({ i, F: null, root: beams[i].w || 1, repr: 1, mode: k, mn: md })).reverse());
   const lockOf = new Map();
   // Each source has a cap of its own on its segments (each mode of its beam its own again: a beam of M^2 above 1 runs the
-  // same tree once per mode, as fieldCost counts it). cut: what a source's cap leaves out, source id -> how much of the
+  // same tree once per mode, as fieldCost counts it; and light of each shift in frequency its own, or the weak arrivals of a
+  // modulator's sidebands would be left out where their beats with the rest are what is read). cut: what a source's cap leaves out, source id -> how much of the
   // source's light those branches carry, said on the bench and beside what is read of it (runLeftOut)
   const count = {}, cut = notes.cut = new Map(), capOf = src => (engine.get(src) === '2d' ? POP_MAX_SEGS_2D : POP_MAX_SEGS);
+  const allOf = src => (engine.get(src) === '2d' ? POP_MAX_LIT_2D : Infinity), allKey = job => beams[job.i].src + '|all|m' + (job.mode || 0);
   const nBeams = new Map();
-  for (const b of beams) if (bySrc.has(b.src)) nBeams.set(b.src, (nBeams.get(b.src) || 0) + 1);
+  const litBy = b => b.src + (b.fo ? '|f' + b.fo : '');
+  for (const b of beams) if (bySrc.has(b.src)) nBeams.set(litBy(b), (nBeams.get(litBy(b)) || 0) + 1);
   // (a reader's run, opts.keep: only what comes to it counts, best the strongest arrival at the end of a branch and all of them)
   const comes = opts.keep ? new Map() : null;
   const comesTo = i => {
@@ -418,7 +458,7 @@ export function* popRunGen(beams, srcs, opts = {}) {
   for (const i of kids.get(-1) || []) rootW.set(beams[i].src, (rootW.get(beams[i].src) || 0) + (beams[i].w || 1));
   // Cavities: each loop's first pass carries its steady state; the tracer's unrolled
   // repeats of it (and all that branches from them) are already in that sum, so are skipped
-  const loops = opts.noCavity ? [] : cavLoops(beams).filter(L => bySrc.has(beams[L.path[0]].src));
+  const loops = opts.noCavity ? [] : cavLoops(beams).filter(L => bySrc.has(beams[L.path[0]].src) && (!opts.part || L.path[0] >= opts.part[0] && L.path[0] < opts.part[1]));
   const loopAt = new Map(), repeats = new Set(), entries = new Set();
   for (const L of loops) {
     loopAt.set(L.path[L.s], L);
@@ -441,24 +481,27 @@ export function* popRunGen(beams, srcs, opts = {}) {
   if (card) gpuBegin();
   // the branches of beam i that are followed (below, where they are sent on): boost what a cavity builds up on the way
   const polEl = c => { const e = beams[c].ev; return e && e.mode === 'P' && e.surf && e.surf.el && (JONES_TYPES.has(e.surf.el.type) || !!e.jm); };
-  const follows = (i, eng, root, boost) => (kids.get(i) || []).filter(c => entries.has(i) || beams[c].w * boost >= (eng === '2d' ? 1e-3 : 1e-4) * root * (beams[c].cutQ ?? 1) || (eng === '2d' && polEl(c)));
+  // (light shifted in frequency beats with the rest by its amplitude: it is judged by that, as the tracer judges it)
+  const faintOf = (eng, b) => { const k = eng === '2d' ? 1e-3 : 1e-4; return b.fo ? k * k : k; };
+  const follows = (i, eng, root, boost) => (kids.get(i) || []).filter(c => entries.has(i) || beams[c].w * boost >= faintOf(eng, beams[c]) * root * (beams[c].cutQ ?? 1) || (eng === '2d' && polEl(c)));
   // how far the run is (opts.at, runTold): its segments counted ahead by the same rule, each source's to its cap
   const at = Object.assign(opts.at || {}, { done: 0, of: 0, drawn: 0, draw: 0 });
-  { const n = new Map(), stack = todo.map(job => [job.i, beams[job.i].src + '|m' + job.mode, job.root]);
+  { const n = new Map(), stack = todo.map(job => [job.i, '|m' + job.mode, job.root]);
     while (stack.length) {
-      const [i, k, root] = stack.pop(), src = beams[i].src;
+      const [i, m, root] = stack.pop(), src = beams[i].src, k = litBy(beams[i]) + m;
       if (repeats.has(i) || (n.get(k) || 0) >= capOf(src)) continue;
       n.set(k, (n.get(k) || 0) + 1); at.of++;
-      for (const c of follows(i, engine.get(src), root, 1)) stack.push([c, k, root]);
+      for (const c of follows(i, engine.get(src), root, 1)) stack.push([c, m, root]);
     } }
-  const capKey = job => beams[job.i].src + '|m' + (job.mode || 0);
+  const capKey = job => litBy(beams[job.i]) + '|m' + (job.mode || 0);
   // One launch's or branch's segment and the surfaces after it; the branches it sends on go in sent
   const runJob = function* (job, sent) {
     if (repeats.has(job.i)) return;
     const b = beams[job.i], src = bySrc.get(b.src), eng = engine.get(b.src);
     const ck = capKey(job);
-    if ((count[ck] || 0) >= capOf(b.src)) { leaveOut(job); return; }
-    count[ck] = (count[ck] || 0) + 1;
+    const ca = allKey(job);
+    if ((count[ck] || 0) >= capOf(b.src) || (count[ca] || 0) >= allOf(b.src)) { leaveOut(job); return; }
+    count[ck] = (count[ck] || 0) + 1; count[ca] = (count[ca] || 0) + 1;
     const lam0 = b.nm * 1e-6, q = [b.qr, b.qi];
     let F0 = job.F;
     const gridN = popGridOf(src, eng);
@@ -504,14 +547,11 @@ export function* popRunGen(beams, srcs, opts = {}) {
         const mode = (project.cavityLock && project.cavityLock[L.canon]) || 'lock';
         // one laser, one frequency: the higher modes of a beam of M^2 above 1 keep its lock
         const lk = L.canon + '|' + eng + '|' + (opts.paraxial ? 'p' : '');
-        // light shifted by f from the laser (a modulator's sideband) is 2 pi f Lg / c further
-        // round in each round trip than the laser itself, locked or not (Lg the group path: the
-        // phase's own change with frequency): as the laser would be raised by f, which (the
-        // field going as e^{-ikz}) lowers delta
-        const LoptF = L.path.slice(L.s, L.s + L.p).reduce((a, i) => a + (beams[i].ng || beams[i].n) * beams[i].len, 0);
+        // (light shifted by f from the laser, a modulator's sideband, is 2 pi f Lg / c further round in each round trip than the
+        // laser itself, locked or not: its beams' amplitudes carry that along their way, so the solve has it)
         const own = lk + '|' + L.path[0], had = lockOf.has(own) ? own : lk;      // (its own launch's, where that has been solved)
         const base = mode === 'lock' && res ? ((job.mode || b.fo) && lockOf.has(had) ? lockOf.get(had) : res.dLock) : 0;
-        const delta = base - (b.fo ? 2 * Math.PI * b.fo * LoptF / C_MM : 0);
+        const delta = base;
         if (!job.mode && !b.fo) { lockOf.set(lk, delta); lockOf.set(own, delta); }
         let X = F0, Xinc = null;
         if (res) {
@@ -612,7 +652,7 @@ export function* popRunGen(beams, srcs, opts = {}) {
       const outKey = sd === null ? null : stepHash(endKey + '|surf|' + sd);
       let out = outKey ? stepGet(outKey) : undefined;
       if (!out) {
-        if (eng === '2d') out = cb.ev ? yield* popSurface2Gen(Fend, cb.ev, gain, opts.paraxial, onFrom(c), { Jin: b.J, Jout: cb.J, parIn: b.par, parOut: cb.par, compiled: true }) : { field: Fend, clipped: false };
+        if (eng === '2d') out = cb.ev ? yield* popSurface2Gen(Fend, cb.ev, gain, opts.paraxial, onFrom(c), { Jin: b.J, Jout: cb.J, parIn: b.par, parOut: cb.par, compiled: true, turn: turnedAt(b, cb) }) : { field: Fend, clipped: false };
         else out = popSurface(Fend, [Fend.z, Fend.zR], { A: ev.A, C: ev.C, D: ev.D, n2: ev.n2, a: popClear(cb.ev), gain, raw: cb.ev, paraxial: opts.paraxial, tNext: onFrom(c),
           disc: cb.ev && cb.ev.mask && cb.ev.mask.shape === 'disc' ? cb.ev.mask.a : cb.ev && cb.ev.surf && cb.ev.surf.ringIn > 0 ? cb.ev.surf.ringIn : null });
         if (eng === '2d' && cb.ev && !opts.paraxial) {
@@ -642,14 +682,21 @@ export function* popRunGen(beams, srcs, opts = {}) {
   // that comes to it (by the branches' own strength the cap could be spent before any got there). (Its loops may send light on twice:
   // a broad line's part that coheres with nothing.)
   const looped = new Set(loops.map(L => beams[L.path[0]].src));
-  const mayCut = src => (nBeams.get(src) || 0) * (looped.has(src) ? 2 : 1) > capOf(src);
+  const mayCut = src => {
+    const n = [...nBeams].filter(([k]) => k === src || k.startsWith(src + '|f')).map(([, v]) => v), twice = looped.has(src) ? 2 : 1;
+    return Math.max(0, ...n) * twice > capOf(src) || n.reduce((a, v) => a + v, 0) * twice > allOf(src);
+  };
   const byStrongest = function* (jobs) {
     const w = job => (comes ? comesTo(job.i).best : beams[job.i].w) * (job.boost || 1), first = (a, b) => w(b) - w(a) || before(a.key, b.key);
     const open = jobs.slice();
     while (open.length) {
       open.sort(first);
       // (no more are kept waiting than the cap has room for: each holds a field)
-      for (const j of open.splice(Math.max(1, capOf(beams[jobs[0].i].src) - (count[capKey(jobs[0])] || 0)))) leaveOut(j);
+      const kept = new Map(), room = Math.max(1, allOf(beams[open[0].i].src) - (count[allKey(open[0])] || 0));
+      for (let n = 0; n < open.length; n++) {
+        const k = capKey(open[n]), had = kept.get(k) || 0;
+        if (n < room && had < Math.max(1, capOf(beams[open[n].i].src) - (count[k] || 0))) kept.set(k, had + 1); else leaveOut(open.splice(n--, 1)[0]);
+      }
       const job = open.shift(), sent = [];
       yield* runJob(job, sent);
       sent.reverse().forEach((c, n) => { c.key = job.key.concat(n); if (!repeats.has(c.i)) open.push(c); });
@@ -660,7 +707,7 @@ export function* popRunGen(beams, srcs, opts = {}) {
   // Many sources' trees hold their fields at once, each as many as its cap: past RUN_HOLD they are worked out some sources at
   // a time, each lot drawn and its fields let go before the next. Only where the drawing is all that is wanted of the run
   // (opts.light, and on the card, whose buffers no one reads after)
-  const holds = src => (engine.get(src) === '2d' ? Math.min(nBeams.get(src) || 0, capOf(src)) * srcModes(bySrc.get(src)).length * 32 * popGridOf(bySrc.get(src), '2d') ** 2 : 0);
+  const holds = src => (engine.get(src) === '2d' ? [...nBeams].filter(([k]) => k === src || k.startsWith(src + '|f')).reduce((a, [, n]) => a + Math.min(n, capOf(src)), 0) * srcModes(bySrc.get(src)).length * 32 * popGridOf(bySrc.get(src), '2d') ** 2 : 0);
   const lots = [];
   { const at = new Map(); let lot = null, held = 0;
     for (const job of todo) {
@@ -673,7 +720,7 @@ export function* popRunGen(beams, srcs, opts = {}) {
     } }
   const runTrees = function* (roots) {
     const small = roots.filter(job => !mayCut(beams[job.i].src)), big = new Map();
-    for (const job of roots) if (mayCut(beams[job.i].src)) { const k = capKey(job); if (!big.has(k)) big.set(k, []); big.get(k).push(job); }
+    for (const job of roots) if (mayCut(beams[job.i].src)) { const k = beams[job.i].src + '|m' + (job.mode || 0); if (!big.has(k)) big.set(k, []); big.get(k).push(job); }
     if (card) {
       const running = [], go = job => { const sent = []; running.push({ g: runJob(job, sent), job, sent, val: undefined, wait: null }); };
       small.forEach(go);
@@ -933,6 +980,13 @@ export function popGroupCut(item, t) {
   if (all.some(m => !real.includes(m) && peak(m) > 1e-4 * P)) C.top = Math.min(C.top, max(groupCut({ lead: item.lead, members: real }, t, cuts).I) || Infinity);
   return C;
 }
+export const turnedJ = (J, a) => { const c = Math.cos(a), s = Math.sin(a); return [J[0] * c - J[1] * s, J[0] * s + J[1] * c, J[2] * c - J[3] * s, J[2] * s + J[3] * c]; };
+/* a cut whose field holds its own polarisation (segVec), turned; a round one's Jones vector is turned instead */
+function turnCut(k, a) {
+  if (!k.re2) return k;
+  const c = Math.cos(a), s = Math.sin(a), of = (re, im) => [re.map((v, i) => v * c - im[i] * s), re.map((v, i) => v * s + im[i] * c)], [re, im] = of(k.re, k.im), [re2, im2] = of(k.re2, k.im2);
+  return Object.assign({}, k, { re, im, re2, im2 });
+}
 function groupCut(item, t, cuts) {
   const L = item.lead.b, exLx = -L.dy, exLy = L.dx;
   const Px = L.x0 + L.dx * t, Py = L.y0 + L.dy * t;
@@ -944,9 +998,12 @@ function groupCut(item, t, cuts) {
     if (tm < -1e-9 || tm > b.len + 1e-9) continue;
     const c = cuts.get(m) || m.leg.cutC(clamp(tm, 0, b.len));
     cuts.set(m, c);
+    // (an offset seen at a moment, engines/travel.js: its phase is given at the beam's end, and here the light is that much
+    // earlier on its way)
+    const turns = turnAt(b, tm);
     const x0 = -b.dy * ox + b.dx * oy, cx = exLx * -b.dy + exLy * b.dx, cz = exLx * b.dx + exLy * b.dy;
     const reach = Math.abs(x0) + Math.max(2.5 * c.w, 1.3 * popCutExtent(c));
-    parts.push({ c, x0, cx, cz, reach, dz: b.dx * L.dx + b.dy * L.dy, J: popJ(b), par: b.par, wJ: popWJ(b) * (m.boost || 1), kn: c.k, L: (b.gpl || 0) + (b.ng || b.n) * tm + lagOf(m.src) });
+    parts.push({ c: turns ? turnCut(c, turns) : c, x0, cx, cz, reach, dz: b.dx * L.dx + b.dy * L.dy, J: turns ? turnedJ(popJ(b), turns) : popJ(b), par: b.par, wJ: popWJ(b) * (m.boost || 1), kn: c.k, L: (b.gpl || 0) + (b.ng || b.n) * tm + lagOf(m.src) });
     // as wide as the light really is: after a mask or an edge the pilot is an embedded
     // Gaussian, narrower than the light by its M, and drawing to its width cut the light off
     Yg = Math.max(Yg, reach); wMax = Math.max(wMax, c.w);

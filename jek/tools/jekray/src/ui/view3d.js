@@ -1,9 +1,10 @@
+import { shownBeams } from '../engines/travel.js';
 import { particleAz } from '../core/traps.js';
 import { SPEC_L, SPEC_W } from '../parts/spectrometer.js';
 import { ccdHeight, ccdWidth } from '../parts/ccd.js';
 import { ffSag } from '../core/freeform.js';
 import { grinDesign } from '../core/grin.js';
-import { BEAM_Z, Z_MAX } from '../core/constants.js';
+import { VOL_ROWS, BEAM_Z, Z_MAX } from '../core/constants.js';
 import { clamp } from '../../../shared/core/limits.js';
 import { TEST_MODE } from '../../../shared/core/runtime.js';
 import { SWEEP_STEPS_MAX } from '../state/params.js';
@@ -16,12 +17,14 @@ import { deg } from '../core/maths.js';
 import { extraSel, project, selectOne, selectedId, typeLabel } from '../state/project.js';
 import { GAIN_HOSTS } from '../parts/gain.js';
 import { MIRROR_SUB, coatOpaque, mirrorCoated } from '../core/mirror-coat.js';
-import { netAccent, netSize } from '../core/net-size.js';
+import { netAccent, netSize, netSwitched } from '../core/net-size.js';
 import { elecSymbol } from './elec.js';
 import { rotatorLength, rotatorOD } from '../core/rotator-housing.js';
 import { laserHoused, laserJacks, laserLabels, laserPieces, laserStand, laserTop, letteringInk, paintLaserWarning } from '../core/laser-housing.js';
 import { DET_HOUSING, detHoused, detJacks, detPowerJack, diodeBarrel } from '../core/det-housing.js';
 import { BASE_SLOT, holderPieces } from '../core/holders.js';
+import { PDVA_LABEL, PDVA_MESH } from './pdva-model.js';
+import { isPdva, pdvaPlace } from '../core/pd-model.js';
 import { DIODE_FACE, JACKETS, gainGlow, lookR, bodyFinish, bodyLook, coatLook, metalRgb, shgAlong, spectrumRgb } from '../core/looks.js';
 import { FREE_3D, NET_3D, applyHolders, fieldDec, getEl, heldWhole, holderOf, holderPost, lightMode, lightOf, srcBody } from '../state/elements.js';
 import { FC, fcDepth, fcH, fcLen, fcLive, fibreNetCached, netPower, pkey, portWorld, portsOf, portsOfOptic } from '../engines/fibre.js';
@@ -40,9 +43,10 @@ import { hooks } from '../core/hooks.js';
 import { BOX_FLOOR_T } from '../core/boxes.js';
 import { BOX_INK } from './boxes.js';
 import { lastTrace, setRoll, setTip, setZ, tippable, traceKeyNow, traceOther, traceStore, traceStoreOn, zOf } from '../engines/trace.js';
+import { shownLight } from '../engines/steady.js';
 import { scatDbOf, scatFieldAt, scatReach } from '../engines/scatter-field.js';
 import {
-  H, W, answering, beamPowerShare, benchBg, benchHoles, benchLight, bez, byPowerOn, draw, fibreSegs, fibreSplit, filterColour,
+  H, W, answering, beamPowerShare, benchBg, benchHoles, benchLight, bez, byPowerOn, fibreSegs, fibreSplit, filterColour,
   halfSize, hornShape, moveGrip, powerFade, powerTop, rayPowerShare, symbolCanvas, rayAlpha, rayDensity, rayLegs,
   rayTops, beamSkin, requestRender, resize, bodyAhead, segPlanes, selFibre, selection, setSelFibreId, setSelection, surfPoints,
   otherHalf, scatFadeOf, SC_FIELD_FADE, scatLevel, FSYM
@@ -585,7 +589,7 @@ export const V3D = (() => {
   // what the network's parts and their fibres look like on this tab (moving them changes no light, so not the trace)
   // (what a part's model shows of its settings: an instrument's figures on its screen, an attenuator's loss on its band, a
   // generator's waveform on its plate)
-  const netLook = e => { if (netStyle(e) !== 'case') return [e.db]; return [JSON.stringify(instrPanel(e, []))]; };
+  const netLook = e => { if (netStyle(e) !== 'case') return e.compact ? [e.wave, !!e.off] : [e.db]; return [JSON.stringify(instrPanel(e, []))]; };
   const netKey = () => JSON.stringify([project.elements.filter(e => e.bench === project.tab && NET_3D.has(e.type)).map(e => [e.id, e.x, e.y, e.angle, netLook(e)]), hooks.boxFrames().map(b => [b.id, b.covered, b.floor, b.a, b.corners, b.holes, b.ports.map(q => [q.x, q.y])]), (project.fibres || []).map(F => [F.a, F.b, F.path, F.route, F.ta, F.tb]), (selFibre() || {}).id || '']);
   function sync() {
     init();
@@ -613,7 +617,8 @@ export const V3D = (() => {
   function upToDate() {
     resize();
     const key = traceKeyNow() + '|' + netKey() + '|' + (lightOf().field3d || '') + '|' + picsKey() + '|' + project.tab + '|' + benchBg() + benchHoles() + names + '|' + R.w + 'x' + R.h + '|' + faceMapsKey() + '|' + project.elements.filter(e => e.hide3d).map(e => e.id).join() + '|L' + (lightOf().rays ? 'r' : '') + (lightOf().envelope ? 'e' : '') + (byPowerOn() ? 'p' : '') + (lightOf().field ? 'f|v' + VOL.rev + lightOf().scale + (fieldHeld() ? 'h' : '') : '') + '|' + scatVolKey();   // (a particle's Scale changes no trace)
-    if (key !== R.key || lastTrace !== R.trace) { R.key = key; R.trace = lastTrace; build(); }
+    const L = shownLight();
+    if (key !== R.key || L !== R.trace) { R.key = key; R.trace = L; build(); }
   }
   /* the camera turned to look at the target, from its angle down from straight up (th) and its
      heading round the vertical (ph): exact straight above or below too, where "up" alone cannot
@@ -807,6 +812,41 @@ export const V3D = (() => {
       g.font = '600 ' + (text.size * k).toFixed(1) + 'px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = letteringInk(el.bodyColour); g.fillText(el.bodyText, 0, 0, w * 0.98);
     }));
     return out;
+  }
+  /* a PDVA-Si photodetector, from its CAD (ui/pdva-model.js) and its photodiode's datasheet, in the housing's own frame and
+     stood as it is mounted (core/pd-model.js pdvaPlace) */
+  const pdvaKept = {};
+  const pdvaTris = k => {
+    if (pdvaKept[k]) return pdvaKept[k];
+    const bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer, M = PDVA_MESH[k], p = new Int16Array(bytes(M.p)), i = new Uint16Array(bytes(M.i)), T3 = new Float32Array(3 * i.length);
+    for (let q = 0; q < i.length; q++) for (let c = 0; c < 3; c++) T3[3 * q + c] = p[3 * i[q] + c] / 500;
+    return pdvaKept[k] = { T: T3, N: creasedNormals(T3) };
+  };
+  function pdvaModel(el) {
+    const G = new T.Group(), put = (g, m, z = 0) => { g.translate(9.7, 0, z); const o = mesh(g, m); G.add(o); return o; };
+    const paint = (c, m = 0, r = 0.6) => new T.MeshStandardMaterial({ color: col(c), metalness: m, roughness: r, side: T.DoubleSide });
+    for (const [k, m] of [['body', paint(0x5c6670)], ['lid', paint(0x7d8794)], ['knob', paint(0xffb347)], ['sma', mat.metal(0xd4af37, 0.3)]]) {
+      const { T: P, N } = pdvaTris(k), g = new T.BufferGeometry();
+      g.setAttribute('position', new T.BufferAttribute(P.slice(), 3)); g.setAttribute('normal', new T.BufferAttribute(N.slice(), 3)); G.add(mesh(g, m));
+    }
+    // its label, its picture drawn in once the browser has read it
+    const cv = document.createElement('canvas'); cv.width = 778; cv.height = 706;
+    const c = cv.getContext('2d'), tex = new T.CanvasTexture(cv), pic = new Image(); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 8;
+    c.fillStyle = '#fbf9f6'; c.fillRect(0, 0, cv.width, cv.height);
+    pic.onload = () => { c.drawImage(pic, 0, 0); tex.needsUpdate = true; need(); }; pic.src = PDVA_LABEL;
+    const lab = mesh(new T.PlaneGeometry(21.6, 19.6).translate(-15.5, 0, 1.83), new T.MeshStandardMaterial({ map: tex, roughness: 0.75 })); lab.castShadow = false; lab.userData.texs = [tex]; G.add(lab);
+    // its photodiode, an S1223: the TO-5 can (8.1 across), its top level with the front rim, the window (5.9), and the chip
+    // 1.3 behind it on its header; the bore closed behind it
+    const gold = mat.metal(0xd9b45a, 0.35), can = [[2.95, 4.05], [2.95, 4.3], [3.7, 4.3], [3.88, 4.25], [4, 4.13], [4.05, 3.95], [4.05, 0.4]];
+    put(new T.LatheGeometry(can.map(q => new T.Vector2(...q)), 64).rotateX(Math.PI / 2), mat.metal(0xc9ccd0, 0.28));
+    put(new T.CircleGeometry(6.6, 48), mat.matte(0x16181a), 0.3);
+    put(new T.CircleGeometry(3.9, 48), gold, 2.6);
+    put(new T.BoxGeometry(3.2, 2.8, 0.38), paint(0x8f959c, 0.6, 0.4), 2.79);
+    put(new T.BoxGeometry(2.8, 2.4, 0.02), new T.MeshStandardMaterial({ color: col(DIODE_FACE.si), metalness: 0.55, roughness: 0.16 }), 2.99);
+    put(new T.CircleGeometry(2.95, 48), mat.glass(0xffffff, 0.1), 4.2);
+    const o = pdvaPlace(el, 0, 0, 0), ax = (...p) => { const q = pdvaPlace(el, ...p); return new T.Vector3(q[0] - o[0], q[1] - o[1], q[2] - o[2]); };
+    G.matrixAutoUpdate = false; G.matrix.makeBasis(ax(1, 0, 0), ax(0, 1, 0), ax(0, 0, 1)).setPosition(o[0], o[1], o[2]);
+    return G;
   }
   // a picture laid on a face (a part's top plate, an instrument's front): drawn over that face at any distance, where a
   // small gap alone runs out of depth precision far off and the two fight
@@ -1093,6 +1133,11 @@ export const V3D = (() => {
       // feet
       for (const fx of [-1, 1]) for (const fy of [-1, 1]) { const f = new T.CylinderGeometry(1.8 * u, 1.8 * u, fh, 16); f.rotateX(Math.PI / 2); f.translate(fx * (hx - 3 * u), fy * (hy - 3 * u), fh / 2); piece(f, mat.matte(0x101113)); }
     }
+    // a compact instrument's light, at the back right of its lid: lit while it is on
+    if (!instr && netSwitched(el)) {
+      const on = !el.off, led = new T.SphereGeometry(1.3, 16, 8); led.translate(hx - m - 3.6, hy - m - 3.6, h + 0.1);
+      piece(led, new T.MeshStandardMaterial({ color: on ? 0x46d06a : 0x2c3a30, emissive: on ? 0x1f8f3c : 0x000000, roughness: 0.35, metalness: 0 }));
+    }
     // its connectors
     P.forEach((q, i) => {
       const a = Math.atan2(q.dy || 0, q.dx || 0), z = instr && q.dy ? h * NET_FRONT_Z : h / 2, at = (geo, len) => { geo.rotateZ(-Math.PI / 2); geo.translate(len / 2, 0, 0); geo.rotateZ(a); geo.translate(q.x, q.y, z); return geo; };
@@ -1106,7 +1151,7 @@ export const V3D = (() => {
       }
       // (a BNC on a detector, a laser, a stretcher, an instrument or the DAQ; an SMA on a modulator or a circuit module)
       const bnc = el.type === 'fcomp' && (el.kind === 'pd' || el.kind === 'laser' || el.kind === 'stretch') || el.type === 'elec' && (instr || el.kind === 'daq');
-      if (el.type === 'elec' && el.kind === 'dc') { postAt(piece, q.x, q.y, z, 0xc8242a); return; }
+      if (instr && el.type === 'elec' && el.kind === 'dc') { postAt(piece, q.x, q.y, z, 0xc8242a); return; }
       if (bnc) {
         // a BNC jack as a bulkhead one is (mm, typical): its hex nut on the panel, a collar, the hollow barrel with the two
         // bayonet studs that take a plug's quarter turn, and in its mouth the white insulator, set back, round the centre socket
@@ -1233,6 +1278,7 @@ export const V3D = (() => {
     if (T) for (const x of T.v) m = Math.max(m, Math.abs(x - off) + T.band + T.sd);
     return ceil125(Math.max(m / 3.5, 1e-6));
   }
+  const scopeNow = (el, ch) => INST.viewOf(el.mode, ch.slice(0, 2).find(Boolean), +el.span || 0);
   const scopeSpan = (el, ch) => el.span > 0 ? el.span : INST.autoSpan(ch.slice(0, 2).find(Boolean));
   // (what its channels show, as its front sets them: coupling, bandwidth limit, averaging; and its math trace)
   const scopeCh = el => scopeSignals(el);
@@ -1259,9 +1305,9 @@ export const V3D = (() => {
   function scopeShows(el) {
     // (its readouts as a bench scope's: each trace's scale across the top; its measurements over the head of the graticule;
     // its cursors' readings at its head, over the measurements (a menu covers its foot); at its foot the FFT's scale on the left, and on the right what is set that has no light of its own)
-    const ch = scopeCh(el), span = scopeSpan(el, ch), traces = [], bands = [], top = [], meas = [], right = [], roll = el.mode === 'roll';
+    const ch = scopeCh(el), { roll, span, at } = scopeNow(el, ch), traces = [], bands = [], top = [], meas = [], right = [];
     // (triggered: from where its source crosses its level, as the panel's trace does; in Normal, nothing until it does)
-    const TG = INST.trigAt(scopeTrigS(el, ch), el.trig, el.tlev || 0), t0 = roll ? 0 : TG.t0 + (+el.hpos || 0), wait = !roll && el.tmode === 'normal' && !TG.ok;
+    const TG = INST.trigAt(scopeTrigS(el, ch), el.trig, el.tlev || 0), t0 = roll ? (at === null ? 0 : at - span) : TG.t0 + (+el.hpos || 0), wait = !roll && el.tmode === 'normal' && !TG.ok;
     const dvs = []; let fftNote = '';
     ch.forEach((S, i) => {
       const shown = i < 2 ? el['s' + (i + 1)] !== 'off' : el.math && el.math !== 'off';
@@ -1376,7 +1422,7 @@ export const V3D = (() => {
   // SAVE: its traces as a CSV, its screen as a picture (an export: a free account's)
   function scopeSaveCsv(el) {
     if (!accountGate('export an oscilloscope’s traces')) return;
-    const ch = scopeCh(el), span = scopeSpan(el, ch), TG = INST.trigAt(scopeTrigS(el, ch), el.trig, el.tlev || 0), t0 = el.mode === 'roll' ? 0 : TG.t0 + (+el.hpos || 0), N = 1000;
+    const ch = scopeCh(el), { roll, span, at } = scopeNow(el, ch), TG = INST.trigAt(scopeTrigS(el, ch), el.trig, el.tlev || 0), t0 = roll ? (at === null ? 0 : at - span) : TG.t0 + (+el.hpos || 0), N = 1000;
     const cols = [['t (s)', null]].concat(ch.map((S, i) => [(i < 2 ? 'ch' + (i + 1) : 'math') + ' (' + (S ? S.unit || 'V' : 'V') + ')', S && el.math !== 'fft' || S && i < 2 ? INST.trace(S, span, N, t0).v : null]).filter(q => q[1]));
     const rows = [cols.map(q => q[0]).join(',')];
     for (let k = 0; k < N; k++) rows.push([(k * span / (N - 1)).toPrecision(6), ...cols.slice(1).map(q => (+q[1][k]).toPrecision(6))].join(','));
@@ -2168,7 +2214,7 @@ export const V3D = (() => {
     // a free-space detector's: on its housing's top (an amplified one), or on the back of its mount (a bare photodiode)
     if (F.wire && el.type === 'detector' && !el.mmw && !el.tip && !el.roll) {
       const a = el.angle * deg, c = Math.cos(a), s = Math.sin(a), at = (u, v) => [el.x + c * u - s * v, el.y + s * u + c * v];
-      if (detHoused(el)) { const J = detJacks(el), j = J[Math.max(0, J.length - (portsOf(el).length - port))] || J[0]; return j[3] ? { face: at(j[0], j[1]), d: [-c, -s], z: zOf(el) + j[2] } : { up: true, face: at(j[0], j[1]), z: zOf(el) + j[2] }; }
+      if (detHoused(el)) { const J = detJacks(el), j = J[Math.max(0, J.length - (portsOf(el).length - port))] || J[0]; const k = { face: at(j[0], j[1]), z: zOf(el) + j[2], ...(isPdva(el) ? { sma: true } : {}) }; return j[3] ? { ...k, d: j[3] === 2 ? [s, -c] : [-c, -s] } : { ...k, up: true }; }
       if (el.diode) return { face: at(diodeBarrel(el).x0, 0), d: [-c, -s], z: zOf(el) };
       return null;
     }
@@ -2195,9 +2241,12 @@ export const V3D = (() => {
   function bncPlug(j, r) {
     const g = new T.Group(), nickel = mat.metal(0xcfd3d7, 0.3);
     const piece = (x0, x1, r0, r1, m, n) => { const c = new T.CylinderGeometry(r1, r0, x1 - x0, n || 24); c.rotateZ(-Math.PI / 2); c.translate((x0 + x1) / 2, 0, 0); g.add(mesh(c, m)); };
-    piece(5, 13, 5.6, 5.6, mat.metal(0xc3c8cc, 0.45), 40);
-    for (let k = 0; k < 4; k++) piece(5.6 + k * 2, 6.4 + k * 2, 5.75, 5.75, nickel, 40);          // its knurled bands
-    piece(13, 17, 4.3, 4.3, nickel);
+    if (j.sma) { const gold = mat.metal(0xd4af37, 0.3); piece(3, 9.5, 4.4, 4.4, gold, 6); piece(9.5, 17, 3, 3, gold); }   // an SMA's: its hex nut over the jack's thread, its body
+    else {
+      piece(5, 13, 5.6, 5.6, mat.metal(0xc3c8cc, 0.45), 40);
+      for (let k = 0; k < 4; k++) piece(5.6 + k * 2, 6.4 + k * 2, 5.75, 5.75, nickel, 40);          // its knurled bands
+      piece(13, 17, 4.3, 4.3, nickel);
+    }
     piece(17, 19, 3.2, 3.2, nickel);
     piece(19, BNC_PLUG, 3, r * 1.1, mat.matte(COAX));
     if (j.up) g.rotation.y = -Math.PI / 2; else g.rotation.z = Math.atan2(j.d[1], j.d[0]);
@@ -2491,7 +2540,7 @@ export const V3D = (() => {
       case 'detector': {
         // its chip: a silicon diode's blue-violet film; any other a dark polished grey
         const chip = new T.MeshStandardMaterial({ color: col(DIODE_FACE[el.material] || '#34373c'), metalness: 0.55, roughness: 0.16, side: T.DoubleSide });
-        const black = mat.anodised(), nickel = mat.metal(0xcfd3d7, 0.28), z0 = zOf(el), level = !el.tip && !el.roll;
+        const black = mat.anodised(), nickel = mat.metal(0xcfd3d7, 0.28), gold = mat.metal(0xd4af37, 0.25), z0 = zOf(el), level = !el.tip && !el.roll;
         // its hardware, when it has no stock holder of its own (one is a group of bodies beside it): the post, post holder
         // and base the stock holder gives it (core/holders.js: under a housing's middle, or a bare diode's lens mount and
         // adapter ring), and the screw that holds the base down through its slot; when it stands level
@@ -2506,10 +2555,13 @@ export const V3D = (() => {
           }
           if (P.axis) add(baseScrew(P.axis[0], P.axis[1] + BASE_SLOT.off, BASE_SLOT.top - z0));
         };
+        if (isPdva(el)) { add(pdvaModel(el)); hardware(); return g; }
+        const rect = el.areaH > 0, Lr = rect ? Math.hypot(L, el.areaH / 2) : L;            // (a rectangular chip, and the round it fits in)
+        const chipOf = () => rect ? boxG(-0.4, 0, -L, L, -el.areaH / 2, el.areaH / 2) : disc(0.4, Math.max(L, 0.5), -0.2);
         if (detHoused(el)) {
           // an amplified photodetector (core/det-housing.js, as the trace meets it): a black anodised box with its corners
           // rounded, the diode behind an SM1-threaded bore in its front; its outputs, power, gain switch and LED on it
-          const D = DET_HOUSING, x0 = D.front - D.d, zt = D.top, zbot = D.top - D.h, rb = Math.max(D.bore, L), xb = -3.4, rc = 3;
+          const D = DET_HOUSING, x0 = D.front - D.d, zt = D.top, zbot = D.top - D.h, rb = Math.max(D.bore, Lr), xb = -3.4, rc = 3;
           // the box's outline across it (y, z), corners rounded, drawn out along its depth (x): solid behind the diode's can,
           // and in front of it a plate with the bore through it, so the diode shows down the bore
           const outline = (i = 0) => { const s = new T.Shape(), a = -D.w / 2 + i, b = D.w / 2 - i, lo = zbot + i, hi = zt - i;
@@ -2529,10 +2581,10 @@ export const V3D = (() => {
             add(mesh(disc(0.5, 1.4, D.front + 0.6).translate(0, y, z), nickel), mesh(boxG(D.front + 0.82, D.front + 0.9, -0.9, 0.9, -0.2, 0.2).translate(0, y, z), mat.matte(0x15171a)));
           }
           // the diode in its can, set back in the bore
-          add(mesh(disc(0.4, Math.max(L, 0.5), -0.2), chip));
+          add(mesh(chipOf(), chip));
           // (a QPD's gap between its quarters: a dark cross on the chip, at least a line to see)
           if (el.qpd) { const gw = Math.max(el.gap / 2, 0.08), dark = mat.matte(0x15181b); add(mesh(boxG(-0.05, 0.03, -L, L, -gw, gw), dark), mesh(boxG(-0.05, 0.03, -gw, gw, -L, L), dark)); }
-          add(mesh(lathe([[-3.2, Math.max(L + 1.6, 3)], [-3.2, 4.6], [-0.1, 4.6], [-0.1, Math.max(L + 1.6, 3)]]), nickel));
+          add(mesh(lathe([[-3.2, Math.max(Lr + 1.6, 3)], [-3.2, 4.6], [-0.1, 4.6], [-0.1, Math.max(Lr + 1.6, 3)]]), nickel));
           const bright = brightMetal();
           for (const [jx, jy, jz, back] of detJacks(el)) add(bncJackAt(jx, jy, jz, back));   // (a QPD's three on its back: X, Y and the sum)
           // its power socket: a round three-pin connector, the pins in a dark insert
@@ -2555,10 +2607,10 @@ export const V3D = (() => {
         }
         // a bare photodiode: its can in its black threaded barrel (core/det-housing.js diodeBarrel), the thread showing
         // along it, a lip round its face, a BNC out of its back for the photocurrent; its lens mount and post are its hardware
-        const B = diodeBarrel(el), rl = Math.max(L + 0.3, Math.min(B.r - 1.2, L + 1.5));
-        add(mesh(disc(0.4, Math.max(L, 0.5), -0.2), chip));
-        add(mesh(lathe([[-3.2, Math.max(L + 0.6, 2.5)], [-3.2, rl], [0.4, rl], [0.4, Math.max(L + 0.6, 2.5)]]), nickel));
-        add(mesh(lathe([[B.x0, 0], [B.x0, B.r - 0.6], [B.x0 + 0.6, B.r], [B.x1 - 0.6, B.r], [B.x1, B.r - 0.6], [B.x1, rl], [0.45, rl], [0.45, Math.max(L + 0.6, 2.5)], [-3.2, Math.max(L + 0.6, 2.5)]]), black));   // (open in front: the can and its chip show through the lip)
+        const B = diodeBarrel(el), rl = Math.max(Lr + 0.3, Math.min(B.r - 1.2, Lr + 1.5));
+        add(mesh(chipOf(), chip));
+        add(mesh(lathe([[-3.2, Math.max(Lr + 0.6, 2.5)], [-3.2, rl], [0.4, rl], [0.4, Math.max(Lr + 0.6, 2.5)]]), nickel));
+        add(mesh(lathe([[B.x0, 0], [B.x0, B.r - 0.6], [B.x0 + 0.6, B.r], [B.x1 - 0.6, B.r], [B.x1, B.r - 0.6], [B.x1, rl], [0.45, rl], [0.45, Math.max(Lr + 0.6, 2.5)], [-3.2, Math.max(Lr + 0.6, 2.5)]]), black));   // (open in front: the can and its chip show through the lip)
         for (let x = B.x0 + 1.4; x < B.x1 - 1; x += 0.8) add(mesh(lathe([[x, B.r + 0.01], [x + 0.4, B.r - 0.25], [x + 0.8, B.r + 0.01]]), black));
         const bk = (r, a, b, n, open) => { const c = new T.CylinderGeometry(r, r, b - a, n || 32, 1, !!open); c.rotateZ(Math.PI / 2); c.translate(B.x0 - (a + b) / 2, 0, 0); return c; };
         const bright = new T.MeshStandardMaterial({ color: 0xd8dcdf, metalness: 0.9, roughness: 0.22, side: T.DoubleSide });
@@ -2901,7 +2953,9 @@ export const V3D = (() => {
     if (c && k !== null && c.k === k) return c.obj;
     if (c) { disposeObj(c.obj); parts.delete(el.id); }
     let p = null;
-    try { p = part(el); } catch (e) { p = null; }
+    // (a model that cannot be made is left out, the rest of the bench drawn; it is said, or it only looks missing)
+    const F = R.unmade || (R.unmade = new Map());
+    try { p = part(el); F.delete(el.id); } catch (e) { p = null; if (F.get(el.id) !== e.message) { F.set(el.id, e.message); console.warn('JEKray 3D: no model for ' + el.name + ': ' + e.message); } }
     if (p) parts.set(el.id, { k, obj: p });
     return p;
   }
@@ -3064,7 +3118,7 @@ export const V3D = (() => {
   function light(box, bb) {
     const G = R.groups.light, add = !benchLight();
     const blend = add ? T.AdditiveBlending : T.NormalBlending;
-    const groups = new Map(), rays = lastTrace.rays || [], byPow = byPowerOn() ? powerTop(lastTrace, project.tab) : 0;
+    const groups = new Map(), rays = shownLight().rays || [], byPow = byPowerOn() ? powerTop(lastTrace, project.tab) : 0;
     let segs = 0; for (const r of rays) if (r.bench === project.tab && r.pts) segs += rayLegs(r) + 1;
     const dens = rayDensity(segs), tops = rayTops(rays, project.tab);
     // a ray that meets nothing ends a little past the parts, not at the board's far edge
@@ -3118,7 +3172,7 @@ export const V3D = (() => {
     }
     // Gaussian beams: in the bench plane as the tracer has them, out of it carried along each
     // branch by the same matrices the cavities and fibre tips use
-    const B = lastTrace.beams || [], qy = new Map(), m2 = new Map(), done = new Set();
+    const B = shownLight().beams || [], qy = new Map(), m2 = new Map(), done = new Set();
     const qyAt = i => {
       if (qy.has(i)) return qy.get(i);
       const b = B[i];
@@ -3212,12 +3266,12 @@ export const V3D = (() => {
   // all round, or one thinner than that is missed by pixel after pixel along it)
   const VOL_VS = 'uniform vec3 uCam, uPx; uniform float uR; varying vec3 vP; void main() { vP = position; vP.xy *= 1.0 + length(uPx) * distance(position, uCam) / uR; gl_Position = projectionMatrix * modelViewMatrix * vec4(vP, 1.0); }';
   const VOL_FS = `
-    uniform sampler2D uTex, uMap; uniform vec3 uCut[64]; uniform int uNc, uM, uTwo; uniform float uTa, uTb, uZa, uZb, uR, uK; uniform vec3 uCam, uPx, uCol; uniform vec4 uP0, uP1;
+    uniform sampler2D uTex, uMap; uniform vec3 uCut[${VOL_ROWS}]; uniform int uNc, uM, uTwo; uniform float uTa, uTb, uZa, uZb, uR, uK; uniform vec3 uCam, uPx, uCol; uniform vec4 uP0, uP1;
     varying vec3 vP;
     // the two cuts either side of t, how far between them, the larger reach, and their gap
     void cutAt(float t, out int lo, out int hi, out float f, out float rm, out float gap) {
       lo = 0; hi = uNc - 1;
-      for (int k = 0; k < 7; k++) { if (hi - lo <= 1) break; int m = (lo + hi) / 2; if (uCut[m].x <= t) lo = m; else hi = m; }
+      for (int k = 0; k < 8; k++) { if (hi - lo <= 1) break; int m = (lo + hi) / 2; if (uCut[m].x <= t) lo = m; else hi = m; }
       float a = uCut[lo].x, b = uCut[hi].x;
       f = b > a ? clamp((t - a) / (b - a), 0.0, 1.0) : 0.0; rm = max(uCut[lo].y, uCut[hi].y); gap = max(b - a, 1e-6);
     }
@@ -3338,15 +3392,15 @@ export const V3D = (() => {
   function volMeshes(G) {
     const V = R.vol, magmaTex = magmaMap();
     for (const s of V.segs) {
-      const nc = Math.min(64, s.ts.length), M = s.M, data = new Float32Array(s.I.length);
+      const nc = Math.min(VOL_ROWS, s.ts.length), M = s.M, data = new Float32Array(s.I.length);
       const Sh = volShared(), top = Sh ? Sh.top : volDisp(V), K = top / ((Sh ? Sh.line : volDispLine(V)) || 1);
       for (let i = 0; i < data.length; i++) data[i] = Math.min(1e4, s.I[i] / top);   // above the top colour, held at it (half floats end at 65504)
       const tex = new T.DataTexture(data, M, s.two ? M * nc : nc, T.RedFormat, T.FloatType);
       tex.internalFormat = 'R16F'; tex.magFilter = tex.minFilter = T.LinearFilter; tex.needsUpdate = true;
-      const Rm = Math.max(...s.rmax), cut = new Float32Array(3 * 64);
+      const Rm = Math.max(...s.rmax), cut = new Float32Array(3 * VOL_ROWS);
       // the surfaces its beam runs between, in the box's own frame (x across, z along), and how far past its ends to reach them
       const { pl, ext } = volPlanes(s);
-      for (let j = 0; j < 64; j++) { const c = Math.min(j, nc - 1); cut.set([s.ts[c], s.rmax[c], s.two && s.pack ? s.pack[c] : 0], 3 * j); }
+      for (let j = 0; j < VOL_ROWS; j++) { const c = Math.min(j, nc - 1); cut.set([s.ts[c], s.rmax[c], s.two && s.pack ? s.pack[c] : 0], 3 * j); }
       const za = s.ta - ext[0] * Rm, zb = s.tb + ext[1] * Rm, geo = new T.BoxGeometry(2 * Rm, 2 * Rm, zb - za); geo.translate(0, 0, (za + zb) / 2);
       // (a beam ends on the face of the part it meets, so its box's end lies in that face: seen from the other side of
       // the part the two were at one depth, and the light behind the face showed through it in patches. The box's
@@ -4832,7 +4886,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
         let meshes = 0; R.groups.parts.traverse(o => { if (o.isMesh) meshes++; });
         const b = contentBox();
         const progs = (R.gl.info && R.gl.info.programs) || [];
-        return { programs: progs.reduce((m, q) => Math.max(m, q.id || 0), 0), parts: R.groups.parts.children.length, kinds, meshes, wires: R.groups.wires.children.filter(o => o.geometry).length, wireKinds: R.groups.wires.children.filter(o => o.geometry).map(o => { const F = (project.fibres || []).find(f => f.id === o.userData.fibre); return F ? (F.wg ? 'wg' : F.wire ? 'wire' : 'fibre') : '?'; }), rays: R.nRays || 0, beams: R.nBeams || 0, names: R.groups.names.children.length, outlined: R.groups.sel.children.length,
+        return { unmade: [...(R.unmade || [])].map(([id, m]) => { const e = getEl(id); return e && e.name + ': ' + m; }).filter(Boolean), programs: progs.reduce((m, q) => Math.max(m, q.id || 0), 0), parts: R.groups.parts.children.length, kinds, meshes, wires: R.groups.wires.children.filter(o => o.geometry).length, wireKinds: R.groups.wires.children.filter(o => o.geometry).map(o => { const F = (project.fibres || []).find(f => f.id === o.userData.fibre); return F ? (F.wg ? 'wg' : F.wire ? 'wire' : 'fibre') : '?'; }), rays: R.nRays || 0, beams: R.nBeams || 0, names: R.groups.names.children.length, outlined: R.groups.sel.children.length,
           box: { min: b.min.toArray(), max: b.max.toArray() }, board: R.boardBox ? { min: R.boardBox.min.toArray(), max: R.boardBox.max.toArray() } : null };
       },
       // (tests) the names as last drawn: each one's box on the canvas, css px, how far it stands over its place, and whether it shows
@@ -4973,7 +5027,7 @@ function lightOnTab() {
 function volLater(bb) {
   const srcs = popSources();
   if (!srcs.length || !lightOnTab()) { fieldCutShown(null); return { data: null, busy: false }; }
-  const pk = popKeyOf(lastTrace.beams, srcs), key = volKey(pk, project.tab, volLightBox(bb, lastTrace.beams, srcs));
+  const pk = popKeyOf(shownBeams(), srcs), key = volKey(pk, project.tab, volLightBox(bb, lastTrace.beams, srcs));
   if (VOL.cache.has(key)) { const d = VOL.cache.get(key); fieldCutShown(pk, d.cut); return { data: d, busy: false }; }
   let cut = null, said = null;
   const keep = d => volKeep(key, d);
@@ -4986,7 +5040,7 @@ function volLater(bb) {
   if (pool && pool.length > 1 && fieldWorker()) {
     if (VOL.job !== key) {
       VOL.job = key; VOL.t0 = performance.now();
-      const proj = fwProject(), n = pool.length, tab = project.tab, beams = lastTrace.beams; 
+      const proj = fwProject(), n = pool.length, tab = project.tab, beams = shownBeams(); 
       // the bench's field run once (the page may have it already), then each worker carries on its share
       // (the render workers load the bench meanwhile)
       for (const W of pool) swAsk(W, proj, {}, 'warm').catch(() => {});
@@ -4996,7 +5050,7 @@ function volLater(bb) {
         const segs = R && R.segs; cut = R && runLeftOut(R); said = R && runSaid(R);
         // (the bench moved on while the run was awaited, another opened over it: its segments are no longer this bench's,
         // and the volume is asked for again from where the bench is now)
-        if (!segs || lastTrace.beams !== beams || segs.some(sg => !sg.src)) return [null];
+        if (!segs || shownBeams() !== beams || segs.some(sg => !sg.src)) return [null];
         const shares = volShare(segs, tab, n, bb), mates = volPartners(segs, tab);
         const pack = sg => ({ i: sg.i, eng: sg.eng, F0: sg.F0, src: sg.src.id, root: sg.root, boost: sg.boost, coh: sg.coh });
         return Promise.all(shares.map((share, part) => {
@@ -5026,7 +5080,7 @@ function volLater(bb) {
     }
     return { data: null, busy: true };
   }
-  const R = popState.key === pk && popState.result && !popState.result.slim ? popState.result : popRun(lastTrace.beams, srcs, {});
+  const R = popState.key === pk && popState.result && !popState.result.slim ? popState.result : popRun(shownBeams(), srcs, {});
   return { data: keep(Object.assign(volData(R.segs, project.tab, bb), { said: runSaid(R) })), busy: false };
 }
 

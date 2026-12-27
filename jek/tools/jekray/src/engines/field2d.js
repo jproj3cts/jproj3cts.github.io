@@ -875,7 +875,7 @@ export function* popSurface2Gen(F, ev, gain, paraxial, tNext, pol) {
   const N = F.N, lam0 = F.lam0, G = Math.sqrt(Math.PI * N);
   // a field on the card: its statistics and slopes read back once
   const wasCard = !!F.g, pre = wasCard ? yield* cardPre(F) : null;
-  let card = wasCard, kPend = 1, cardS = null, sl = pre;
+  let card = wasCard, kPend = 1, kTurn = null, cardS = null, sl = pre;
   // the incoming field's statistics, wanted several times over: it is only read here
   let statsF = pre ? pre.S : null;
   const statsIn = () => statsF || (statsF = popStats2(F));
@@ -1419,9 +1419,10 @@ export function* popSurface2Gen(F, ev, gain, paraxial, tNext, pol) {
   const out = card ? { N, ax, ay, n: n2, lam0, g: cardS[0] } : { N, re, im, ax, ay, n: n2, lam0 };
   if (vec && !card) { out.re2 = re2; out.im2 = im2; }
   // (most rows of a grid hold no light: a row of zeros times a finite number is itself, and is passed over)
-  const scaleAll = f => {
+  // (c, q: a turn as well, by cos and sin)
+  const scaleAll = (f, c = 1, q = 0) => {
     // (on the card: the factors gathered, and put on in one pass at the end)
-    if (card) { kPend *= f; return; }
+    if (card) { kPend *= f; if (c !== 1 || q) kTurn = [c, q]; return; }
     const skip = f - f === 0;
     for (const [kr, ki] of fieldComps(out)) {
       const R = out[kr], I = out[ki];
@@ -1429,7 +1430,8 @@ export function* popSurface2Gen(F, ev, gain, paraxial, tNext, pol) {
         const a = j * N, b = a + N;
         let i = a;
         if (skip) while (i < b && R[i] === 0 && I[i] === 0) i++;
-        for (; i < b; i++) { R[i] *= f; I[i] *= f; }
+        if (c === 1 && !q) for (; i < b; i++) { R[i] *= f; I[i] *= f; }
+        else for (; i < b; i++) { const r = R[i], m = I[i]; R[i] = f * (r * c - m * q); I[i] = f * (r * q + m * c); }
       }
     }
   };
@@ -1575,13 +1577,21 @@ export function* popSurface2Gen(F, ev, gain, paraxial, tNext, pol) {
     // only where the centre carries light: where both are nothing (p light at a polariser set
     // for s) their ratio is rounding, and the field's light is all off the centre anyway
     if (nP > 1e-6 * nI && nO > 1e-6 * nI) {
-      scaleAll(nO / nP);
-      polErr = Math.hypot(ps[0] / nP - Jo[0] / nO, ps[1] / nP - Jo[1] / nO, pp[0] / nP - Jo[2] / nO, pp[1] / nP - Jo[3] / nO);
+      // (and, on light a modulator has shifted, the turn it and the way since put on the branch: pol.turn, conjugated as the
+      // field is)
+      let c = 1, q = 0;
+      if (pol.turn) {
+        c = ps[0] * Jo[0] + ps[1] * Jo[1] + pp[0] * Jo[2] + pp[1] * Jo[3]; q = ps[0] * Jo[1] - ps[1] * Jo[0] + pp[0] * Jo[3] - pp[1] * Jo[2];
+        const h = Math.hypot(c, q) || 1; c /= h; q /= h;
+      }
+      scaleAll(nO / nP, c, -q);
+      const off = (a, b) => Math.hypot((a[0] * c - a[1] * q) / nP - b[0] / nO, (a[0] * q + a[1] * c) / nP - b[1] / nO);
+      polErr = Math.hypot(off(ps, [Jo[0], Jo[1]]), off(pp, [Jo[2], Jo[3]]));
     }
   }
   if (record) fixed.cache = record;
   if (!replay && pF > 0 && pFe > MASK_EDGE_SHARE * pF) coarse = 1;
-  if (card && kPend !== 1) gpuScale(out.g, N, kPend);
+  if (card && (kPend !== 1 || kTurn)) gpuScale(out.g, N, kPend, kTurn);
   if (wasCard && !card) return { field: gpuUp(out), clipped, steep, coarse, polErr, abcd, decision: null };
   return { field: out, clipped, steep, coarse, polErr, abcd, decision: { axd: ax.d, ayd: ay.d, asx: asX, asy: asY, subx: ax.sub, suby: ay.sub, clipped, refit: refitted, nx: nxD, ny: nyD, areaScale, resScale } };
 }

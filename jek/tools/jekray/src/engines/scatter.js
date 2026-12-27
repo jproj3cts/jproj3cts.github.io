@@ -84,7 +84,7 @@ function particlePrep(el) {
     + '|trap' + JSON.stringify([el.trap, el.trapMat, el.trapR, el.trapMed, ...(el.trapMed === 'air' ? [el.trapP, el.trapT] : []), el.trapShape, el.trapLen, el.scatDx || 0, el.scatDy || 0, el.scatDz || 0])
     // (not its density, nor its temperature and pressure unless it is in air, whose index they set: no light depends on them)
     + '|mw' + kept.map(b => b.lmw || 0);       // (the answer is in watts and kelvin, so the light's power is part of what it is for)
-  return { keep, srcs, key };
+  return { keep, srcs, key, beams: B };
 }
 /* a point of the trap frame with the particle's three offsets (um) added */
 const offsetBy = (el, p) => [p[0] + (el.scatDx || 0) * 1e-3, p[1] + (el.scatDy || 0) * 1e-3, p[2] + (el.scatDz || 0) * 1e-3];
@@ -99,7 +99,7 @@ export function particleDom(el, R) {
 export function scatterPrep(el) {
   if (!el || el.type !== 'particle') return null;
   const job = particlePrep(el);
-  return job ? { keep: job.keep, srcs: job.srcs, key: job.key + '|scat' + JSON.stringify(scatFields(el)) + (cavExperimental() ? '' : '|cavx0') } : null;
+  return job ? { keep: job.keep, srcs: job.srcs, beams: job.beams, key: job.key + '|scat' + JSON.stringify(scatFields(el)) + (cavExperimental() ? '' : '|cavx0') } : null;
 }
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 /* a frame with ez along a unit vector: [ex, ey, ez], ex in the bench plane where it can be */
@@ -942,7 +942,7 @@ export function particleTrapNow(el) {
   if (!job) return null;
   const tk = trapKeyOf(job.key);
   if (trapKept.has(tk)) return trapKept.get(tk);
-  const T = particleTrapRaw(el, popRun(lastTrace.beams, job.srcs, { keep: job.keep, bare: true }));
+  const T = particleTrapRaw(el, popRun(job.beams, job.srcs, { keep: job.keep, bare: true }));
   trapKeep(tk, T);
   return T;
 }
@@ -976,7 +976,7 @@ export function scatterRun(el, R, opts) {
 export function scatterNow(el, opts) {
   const job = scatterPrep(el);
   if (!job) return null;
-  const S = scatterRun(el, popRun(lastTrace.beams, job.srcs, { keep: job.keep, bare: true }), opts);
+  const S = scatterRun(el, popRun(job.beams, job.srcs, { keep: job.keep, bare: true }), opts);
   scatKeep(el.id, job.key, S);
   return S;
 }

@@ -29,7 +29,7 @@ with the waveguide's loss $$\alpha$$ (dB/cm) and its effective index to first or
 
 ### A drive
 
-Wired to the [electronics](/jek/docs/jekray/electronics/), the drive sets the phase through time, worked out quasi-statically: the chip is solved again across the drive's swing (see [Electronics: drives](/jek/docs/jekray/electronics/#drives)). A sine about quadrature on a Mach–Zehnder's heater makes its output follow the drive; with the [on-chip photodiode](/jek/docs/jekray/chips/photodiode/) wired back through a [lock-in](/jek/docs/jekray/electronics/lock-in/), it reads out a ring's or an interferometer's phase. $$V_\pi$$ is 5 V to begin with.
+Wired to the [electronics](/jek/docs/jekray/electronics/), the drive sets the phase through time: the chip is solved again across a slow drive's swing, and over all the sidebands of a fast one, light that goes round a ring being shifted again each time it passes (see [Electronics: drives](/jek/docs/jekray/electronics/#drives)). A sine about quadrature on a Mach–Zehnder's heater makes its output follow the drive; with the [on-chip photodiode](/jek/docs/jekray/chips/photodiode/) wired back through a [lock-in](/jek/docs/jekray/electronics/lock-in/), it reads out a ring's or an interferometer's phase. $$V_\pi$$ is 5 V to begin with.
 
 ## Settings
 

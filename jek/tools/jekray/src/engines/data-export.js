@@ -3,9 +3,11 @@ import { LIGHT_NAMES, benchNms, getEl, lightMode, serialize } from '../state/ele
 import { beamAt, m2Env } from '../core/beams-hom.js';
 import { mirrorFocus } from '../core/assembly.js';
 import { lastTrace, traceScene } from './trace.js';
-import { detectorReading, fibreCoupling, notRead } from './fibre-face.js';
+import { shownNet, shownReading } from './elec.js';
+import { notRead } from './fibre-face.js';
+import { tipReading } from './steady.js';
 import { studyNow } from '../core/study.js';
-import { isNetPd, netPdReading } from './detector.js';
+import { isNetPd } from './detector.js';
 import { specReading } from './spectrometer.js';
 import { ccdRead } from './ccd.js';
 import { linkBudget, rfSweep } from './rf-sweep.js';
@@ -127,7 +129,7 @@ export function readoutsData() {
         add(el, 'Scattered light not collected', R.lostShare, '', 'share of the scattered power'); add(el, 'Scattered power not collected', R.lost, 'W');
       }
     } else if (el.type === 'detector') {
-      const r = studyNow(() => detectorReading(el));      // (its light worked out here where the page still waits for it)
+      const r = studyNow(() => shownReading(el));      // (its light worked out here where the page still waits for it)
       if (el.mmw) {
         add(el, 'Power into its mode', r.mw, 'mW'); if (r.rf) add(el, 'Coupling into its mode', r.rf.eff, '');
         add(el, r.mixer ? 'IF tone, peak' : 'Video output', r.V, 'V'); if (r.mixer) add(el, 'IF power', r.ifMw, 'mW');
@@ -145,11 +147,11 @@ export function readoutsData() {
         if (r.scat) { add(el, 'Scattered light on it', r.scat.mw - r.scat.cross, 'mW', 'a particle’s'); add(el, 'Its interference with the beam', r.scat.cross, 'mW'); }
       }
     } else if (el.type === 'fibre') {
-      const r = studyNow(() => fibreCoupling(el));
+      const r = studyNow(() => tipReading(el));
       add(el, 'Arriving', r ? r.inMw : 0, 'mW');
       if (r) { add(el, 'Coupling efficiency', 100 * r.eff, '%'); add(el, 'Into the fibre', r.mw, 'mW'); }
     } else if (isNetPd(el)) {
-      const r = netPdReading(el);
+      const r = studyNow(() => shownNet(el));
       from = 'Fibre network';
       add(el, 'Power', r.mw, 'mW'); add(el, 'Photocurrent', r.mA, 'mA'); add(el, 'Output', r.V, 'V'); if (r.V !== null) add(el, 'Saturated', r.sat);
       add(el, 'Noise, rms', r.noiseV, 'V'); add(el, 'Signal to noise', r.snr, 'dB');

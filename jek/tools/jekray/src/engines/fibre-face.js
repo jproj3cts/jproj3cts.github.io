@@ -1,3 +1,6 @@
+import { viewTime } from '../state/clock.js';
+import { atMoment } from './travel.js';
+import { pdArea, pdGain, pdLimit } from '../core/pd-model.js';
 import { BEAM_Z } from '../core/constants.js';
 import { clamp } from '../../../shared/core/limits.js';
 import { C_NM_GHZ, responsivity, rfBeam } from '../core/rf.js';
@@ -92,7 +95,15 @@ function faceHit(el, b) {
    whether it must be solved again, then again to solve it, and each readout asks once more; with a spectrum in
    slices and a beam of modes that was the larger part of a trace.) */
 const FACE_ARRIVALS = new WeakMap();
+/* a face's arrivals set by hand, for what is read of it meanwhile (engines/steady.js: those of every moment of its drives'
+   cycle); hands back what lets go of them */
+let handArrivals = null;
+/* what ends the family of a beam's or a ray's light with the moment it is of, where light of several moments is read at once.
+   Moments add as powers; how deep the fringes run is of them all together: the cross terms added as they turn (MOMENT) */
+export const MOMENT = '\u0001t', ofMoment = k => { const i = k.lastIndexOf(MOMENT); return i < 0 ? null : k.slice(0, i); };
+export function arrivalsAre(el, arr) { const was = handArrivals; handArrivals = arr && { id: el.id, arr }; return () => { handArrivals = was; }; }
 export function faceArrivals(el) {
+  if (handArrivals && handArrivals.id === el.id) return handArrivals.arr;
   if (lightMode() === 'field' && readsFaceField(el)) return fieldArrivals(el) || [];
   const B = lastTrace.beams;
   if (!B) return faceArrivalsOf(el);
@@ -364,8 +375,8 @@ export function beamFieldAt(i, X, Y, Z) {
 }
 export const qW = (q, lam0) => Math.sqrt(-lam0 / (Math.PI * (-q[1] / (q[0] * q[0] + q[1] * q[1]))));
 /* Where a face's arrivals are worth sampling: four beam radii round each, across (u) and up (v),
-   cut to a disc of radius a. A beam may land above or below the centre (see faceArrivals) */
-export function arrivalWindow(arr, a) {
+   cut to a disc of radius a (or a rectangle 2a by 2b). A beam may land above or below the centre (see faceArrivals) */
+export function arrivalWindow(arr, a, b = a) {
   let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
   for (const A of arr) {
     if (A.win) { u0 = Math.min(u0, A.win[0]); u1 = Math.max(u1, A.win[1]); v0 = Math.min(v0, A.win[2]); v1 = Math.max(v1, A.win[3]); continue; }
@@ -375,7 +386,7 @@ export function arrivalWindow(arr, a) {
     u0 = Math.min(u0, W ? Math.max(W[0], A.u0 - 4 * wx) : A.u0 - 4 * wx); u1 = Math.max(u1, W ? Math.min(W[1], A.u0 + 4 * wx) : A.u0 + 4 * wx);
     v0 = Math.min(v0, W ? Math.max(W[2], c - 4 * wy) : c - 4 * wy); v1 = Math.max(v1, W ? Math.min(W[3], c + 4 * wy) : c + 4 * wy);
   }
-  return [Math.max(u0, -a), Math.min(u1, a), Math.max(v0, -a), Math.min(v1, a)];
+  return [Math.max(u0, -a), Math.min(u1, a), Math.max(v0, -b), Math.min(v1, b)];
 }
 /* Light of very different sizes on one face (a focus 2 µm across among the millimetres that went round the lens): a grid
    over all of it steps over the small, whose light is then lost from what the face adds up. So a face's grid has two parts.
@@ -415,8 +426,8 @@ export function faceCells(lo, hi, n, wins, N) {
 }
 /* The arrivals given on a face of radius a, a set at a time (faceSets), each with its cells across (U) and up (V): the grid
    over box ([u0, u1, v0, v1], nu by nv) made finer where a set's smallest needs it; and the window each lands in (W) */
-export function faceGrids(arr, a, box, nu, nv) {
-  const wins = arr.map(A => arrivalWindow([A], a)), own = n => Math.max(64, Math.min(n, 128));      // (a window's own cells, whatever a screen's bins)
+export function faceGrids(arr, a, box, nu, nv, b = a) {
+  const wins = arr.map(A => arrivalWindow([A], a, b)), own = n => Math.max(64, Math.min(n, 128));      // (a window's own cells, whatever a screen's bins)
   return faceSets(wins).map(set => ({ G: set.map(i => arr[i]), W: set.map(i => wins[i]), U: faceCells(box[0], box[1], nu, set.map(i => wins[i].slice(0, 2)), own(nu)), V: faceCells(box[2], box[3], nv, set.map(i => wins[i].slice(2)), own(nv)) }));
 }
 /* One arrival's s and p field at a point (u along the face, v out of the plane), in power
@@ -868,17 +879,18 @@ function qpdReading(el, q4, qI, P, I) {
   }
   return out;
 }
-/* Scattered light on a round face of radius a: its own power, what it adds by interfering with the Gaussian beams of
+/* Scattered light on a face (F: pdArea, a disc or a rectangle): its own power, what it adds by interfering with the Gaussian beams of
    its family that land there, and what two bundles of one family add by interfering with each other; each also in a
    quadrant photodiode's four quarters, g (mm) the gap between them (q4, as qpdAdd). In mW:
    { mw, cross (with the beams), mutual (between bundles), q4, byNm: [[nm, mW]], cones }. */
 /* a particle's scattered light on a detector (mW; a QPD's output ch, or the whole disc), as detectorReading adds it */
 export function scatOnDet(el, ch) {
   if (el.type !== 'detector' || viaCavity(el)) return 0;
-  const S = scatOnDisc(el, el.length / 2, el.qpd ? el.gap : 0);
+  const S = scatOnDisc(el, pdArea(el), el.qpd ? el.gap : 0);
   return ch && S.q4 ? qpdOut(S.q4, ch) : S.mw;
 }
-export function scatOnDisc(el, a, g = 0) {
+export function scatOnDisc(el, F, g = 0) {
+  const { a, b, rect } = F, onFace = r => rect ? Math.abs(r.u) <= a && Math.abs(r.v) <= b : r.u * r.u + r.v * r.v <= a * a, area = rect ? 4 * a * b : Math.PI * a * a;
   const cones = scatFace(el), out = { mw: 0, cross: 0, mutual: 0, q4: [0, 0, 0, 0], byNm: [], cones: cones.filter(C => !C.wave).length };
   if (!cones.length) return out;
   const arr = faceArrivals(el), fr = frame(el);
@@ -889,12 +901,12 @@ export function scatOnDisc(el, a, g = 0) {
     if (!C.wave) continue;
     byWave.add(C.part + '|' + C.launch);
     let cross = 0;
-    for (const r of C.rays) { if (r.u * r.u + r.v * r.v > a * a) continue; const t = C.p[r.k] * r.T * 1e3; cross += t; qpdAdd(out.q4, r.u, r.v, t, g); }
+    for (const r of C.rays) { if (!onFace(r)) continue; const t = C.p[r.k] * r.T * 1e3; cross += t; qpdAdd(out.q4, r.u, r.v, t, g); }
     out.mw += cross; out.cross += cross; out.byNm.push([C.nm, cross]);
   }
   const bundles = cones.filter(C => !C.wave);
   for (const C of bundles) {
-    const inD = C.inD = C.rays.filter(r => r.u * r.u + r.v * r.v <= a * a);
+    const inD = C.inD = C.rays.filter(onFace);
     let p = 0;
     const q4 = [0, 0, 0, 0];
     // (whole: every ray the cone was sent with landed on the face)
@@ -905,9 +917,9 @@ export function scatOnDisc(el, a, g = 0) {
       // power per area (the nearest ray's, p / dA) is added up over the face itself
       const nr = 20, np = 48;
       for (let i = 0; i < nr; i++) for (let j = 0; j < np; j++) {
-        const rr = a * Math.sqrt((i + 0.5) / nr), ph = 2 * Math.PI * (j + 0.5) / np, u = rr * Math.cos(ph), v = rr * Math.sin(ph), E = bundleAt(C, u, v);
+        const rr = a * Math.sqrt((i + 0.5) / nr), ph = 2 * Math.PI * (j + 0.5) / np, u = rect ? a * (2 * (i + 0.5) / nr - 1) : rr * Math.cos(ph), v = rect ? b * (2 * (j + 0.5) / np - 1) : rr * Math.sin(ph), E = bundleAt(C, u, v);
         if (!E) continue;
-        const w = (E[0] * E[0] + E[1] * E[1] + E[2] * E[2] + E[3] * E[3] + E[4] * E[4] + E[5] * E[5]) * Math.PI * a * a / (nr * np);
+        const w = (E[0] * E[0] + E[1] * E[1] + E[2] * E[2] + E[3] * E[3] + E[4] * E[4] + E[5] * E[5]) * area / (nr * np);
         p += w; qpdAdd(q4, u, v, w, g);
       }
     }
@@ -1369,7 +1381,7 @@ export function detectorReading(el) {
       return { mw: P, V: Math.min(V, el.vmax), sat: V > el.vmax, noiseV, pending: facePending(el), field: true, rf: C, mds: rf.nep * 1e-12 * Math.sqrt(Bn) * 1e3, bn: Bn,
         snr: V > 0 && V <= el.vmax ? 20 * Math.log10(V / noiseV) : null };
     }
-    const a = el.length / 2, mode = lightMode();
+    const AR = pdArea(el), { a, b, rect } = AR, mode = lightMode();
     let I = 0, P = 0, pending = false;
     // (the light model decides what it reads: in the diffracted field, the field on its disc, being worked out meanwhile;
     // in Rays, one laser's light by two paths has a fringe rays cannot give)
@@ -1388,7 +1400,7 @@ export function detectorReading(el) {
     }
     let SCA = null;
     // (each launch's arrivals that reach one another, on a grid as fine as the smallest of them needs where it lands)
-    if (mode === 'gauss') for (const { G, W, U, V } of groupsOf(faceArrivals(el)).flatMap(L => faceGrids(L, a, arrivalWindow(L, a), 128, 128))) {
+    if (mode === 'gauss') for (const { G, W, U, V } of groupsOf(faceArrivals(el)).flatMap(L => faceGrids(L, a, arrivalWindow(L, a, b), 128, 128, b))) {
       let pw = 0;
       const q4 = qpd ? [0, 0, 0, 0] : null;
       // (light cut on its way is lit by its share of each cell across a cut's edge (arrivalField): the disc's own rim then
@@ -1396,6 +1408,7 @@ export function detectorReading(el) {
       // each cell by the share of it the light reaches: inside the disc's rim and through each arrival's cuts (cellShare,
       // smooth as an edge moves). Two cuts overlap only where both let light through, so their fields interfere over that
       // share alone. A cut whose edge is the disc's rim (its housing's bore) is that rim, once
+      // (a rectangle's edges are its grid's own, so no cell of it is crossed by them)
       // So: what lights a whole cell adds up there (E), and a cell an edge crosses has besides a list of the arrivals cut
       // in it (part), each with its field
       const in2 = roundCut([{ p: [0, 1, 0], q: [0, 0, 1], r2: a * a }]), nv = V.length, E = Array.from({ length: 4 }, () => new Float64Array(U.length * nv)), part = new Map();
@@ -1410,8 +1423,8 @@ export function detectorReading(el) {
       });
       for (let i = 0, o = 0; i < U.length; i++) for (let j = 0; j < nv; j++, o++) {
         const { x: u, d: du } = U[i], { x: v, d: dv } = V[j], r = Math.sqrt(u * u + v * v), rimBand = Math.sqrt(du * du + dv * dv), L = part.get(o);
-        if (r > a + rimBand || !L && !E[0][o] && !E[1][o] && !E[2][o] && !E[3][o]) continue;
-        const nearRim = Math.abs(r - a) < rimBand, share = (f, h) => cellShare(cutBoth(nearRim && in2, f, h), u, v, du / 2, dv / 2);
+        if (!rect && r > a + rimBand || !L && !E[0][o] && !E[1][o] && !E[2][o] && !E[3][o]) continue;
+        const nearRim = !rect && Math.abs(r - a) < rimBand, share = (f, h) => cellShare(cutBoth(nearRim && in2, f, h), u, v, du / 2, dv / 2);
         const e0 = E[0][o], e1 = E[1][o], e2 = E[2][o], e3 = E[3][o], whole = e0 * e0 + e1 * e1 + e2 * e2 + e3 * e3;
         let c = whole && (nearRim ? share() : 1) * whole;
         if (L) for (let x = 0; x < L.length; x++) {
@@ -1431,7 +1444,7 @@ export function detectorReading(el) {
     }
     // a particle's scattered light: its own power, and its interference with the beams of its laser that land here
     if (!viaCavity(el)) {
-      SCA = scatOnDisc(el, a, g);
+      SCA = scatOnDisc(el, AR, g);
       P += SCA.mw;
       let Is = 0;
       for (const [nm, mw] of SCA.byNm) Is += mw * responsivity(el, nm);
@@ -1456,11 +1469,11 @@ export function detectorReading(el) {
     // bandwidth is a single pole's 3 dB corner (as elec.js filters it), so white noise through it counts (pi/2) B
     const q = 1.602176634e-19, kT = 1.380649e-23 * 295, B = Math.PI / 2 * el.bandwidth, Ia = I * 1e-3;
     const i2 = 2 * q * (Ia + el.dark * 1e-9) * B + (el.gain > 0 ? 4 * kT * B / el.gain : 0) + (el.ampNoise * 1e-12) ** 2 * B;
-    const noiseI = Math.sqrt(i2), V = Ia * el.gain;
-    return { mw: P, mA: I, V: Math.min(V, el.vmax), sat: V > el.vmax, noiseV: noiseI * el.gain, noiseI, pending, field: !!F, ...(F && F.cut ? { cut: F.cut } : {}), ...(SCA && SCA.cones ? { scat: { mw: SCA.mw, cross: SCA.cross, mutual: SCA.mutual, cones: SCA.cones } } : {}),
+    const noiseI = Math.sqrt(i2), V = Ia * pdGain(el), most = pdLimit(el);
+    return { mw: P, mA: I, V: Math.min(V, most), sat: V > most, noiseV: noiseI * pdGain(el), noiseI, pending, field: !!F, ...(F && F.cut ? { cut: F.cut } : {}), ...(SCA && SCA.cones ? { scat: { mw: SCA.mw, cross: SCA.cross, mutual: SCA.mutual, cones: SCA.cones } } : {}),
       ...(qpd ? { qpd: qpdReading(el, Q4, QI, P, I) } : {}),
       // (none at the output's limit: what comes out there is the limit, not the light. A bare photodiode has none)
-      snr: Ia > 0 && (el.diode || V <= el.vmax) ? 20 * Math.log10(Ia / noiseI) : null };
+      snr: Ia > 0 && (el.diode || V <= most) ? 20 * Math.log10(Ia / noiseI) : null };
   });
 }
 
@@ -1489,7 +1502,7 @@ export function twoPaths(el) {
    each across the whole face's height: coh, the fields added; inc, the powers added; cross, how deep the fringes between
    one launch's beams run there. The same figures a screen's rays give (screenStats, binnedField), mW. */
 export function gaussScreen(el, nb, rays, bins) {
-  const arr = faceArrivals(el), R = rays || [];
+  const arr = atMoment(faceArrivals(el), viewTime()), R = rays || [];
   if (!arr.length && !R.length) return null;
   const a = el.length / 2, G = groupsOf(arr), NV = 128, n = nb || 96;
   let lo = Infinity, hi = -Infinity, vlo = Infinity, vhi = -Infinity;
@@ -1501,8 +1514,10 @@ export function gaussScreen(el, nb, rays, bins) {
   const coh = new Float64Array(n), inc = new Float64Array(n), cross = new Float64Array(n);
   let W0 = 0, I0 = 0, m1 = 0, mv = 0, m2 = 0, S0 = 0, S1 = 0, S2 = 0, S3 = 0;       // (I0: W0 were nothing to interfere)
   const perNm = new Map(), nmAdd = (nm, w, u, c, i = w) => { const P = perNm.get(nm) || { w: 0, i: 0, m: 0, q: 0, count: 0 }; P.w += w; P.i += i; I0 += i; P.m += w * u; P.q += w * u * u; P.count += c; perNm.set(nm, P); };
+  const turns = new Map(), nth = new Map();
   if (dv > 0) for (const L of G) {
-    const nm = L[0].nm || L[0].b.nm;
+    const nm = L[0].nm || L[0].b.nm, one = ofMoment(L[0].coh), nt = nth.get(L[0].coh) || 0;
+    nth.set(L[0].coh, nt + 1); let ns = 0;
     nmAdd(nm, 0, 0, L.length);
     const N = perNm.get(nm);
     // (those of its arrivals that reach one another, on a grid as fine as the smallest of them needs where it lands)
@@ -1519,16 +1534,23 @@ export function gaussScreen(el, nb, rays, bins) {
           if (A.fieldAt || A.J[2] || A.J[3]) addField(F2, F3, c, pr, pi, xr, xi, ii, i * nv + J[0]);
         });
       });
+      let X = null;
+      if (one !== null) {
+        const key = [one, nt, ns++, U.length, nv, U[0].x, U[U.length - 1].x, V[0].x, V[nv - 1].x].join('|');
+        X = turns.get(key);
+        if (!X) turns.set(key, X = { re: new Float64Array(U.length * nv), im: new Float64Array(U.length * nv), U, nv });
+      }
       for (let i = 0, o = 0; i < U.length; i++) for (let j = 0; j < nv; j++, o++) {
         if (!ii[o]) continue;
         const { x: u, d: du, b } = U[i], { x: v, d: dw } = V[j], k = g[0].b.lmw * du * dw, r0 = sr[o], r1 = si[o], q0 = pr[o], q1 = pi[o];
         const Is = r0 * r0 + r1 * r1, Ip = q0 * q0 + q1 * q1, w = (Is + Ip) * k;
-        coh[b] += w; inc[b] += ii[o] * k; cross[b] += 2 * Math.hypot(xr[o], xi[o]) * k;
+        coh[b] += w; inc[b] += ii[o] * k; if (X) { X.re[o] += xr[o] * k; X.im[o] += xi[o] * k; } else cross[b] += 2 * Math.hypot(xr[o], xi[o]) * k;
         W0 += w; m1 += w * u; mv += w * v; m2 += w * u * u; N.w += w; N.i += ii[o] * k; I0 += ii[o] * k; N.m += w * u; N.q += w * u * u;
         S0 += w; S1 += (Ip - Is) * k; S2 += 2 * (q0 * r0 + q1 * r1) * k; S3 -= 2 * (q1 * r0 - q0 * r1) * k;   // (the field's e^{-ikz} against the rays' convention: Im(Ep conj(Es)) the other way round)
       }
     }
   }
+  for (const X of turns.values()) for (let i = 0, o = 0; i < X.U.length; i++) for (let j = 0; j < X.nv; j++, o++) cross[X.U[i].b] += 2 * Math.hypot(X.re[o], X.im[o]);
   // the rays of sources with no beam: their power where they land
   const RB = R.length && bins ? bins(lo, width, n) : null;
   if (RB) for (let b = 0; b < n; b++) { coh[b] += RB.coh[b]; inc[b] += RB.inc[b]; cross[b] += RB.cross[b]; }

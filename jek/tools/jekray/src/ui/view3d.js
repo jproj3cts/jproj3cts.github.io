@@ -684,7 +684,7 @@ export const V3D = (() => {
      part moved or turned keeps its model and is only put in its new place (a screen showing its
      pattern on its face is made again each time, its picture changing with the light) */
   const POSE = new Set(['x', 'y', 'z', 'angle', 'tip', 'roll', 'name', 'label', 'sweeps', 'hide3d', 'locked', 'group']);
-  const shapeKey = el => { if (el.type === 'screen' && el.faceMap) return null; const o = {}; for (const k in el) if (!POSE.has(k)) o[k] = el[k]; return JSON.stringify(o) + (el.mmw && el.type === 'detector' ? '|' + hornLam(el) : '') + ((el.type === 'detector' && !el.mmw) || laserHoused(el) ? '|z' + zOf(el) + (el.tip || el.roll ? 't' : '') : '') + (netStyle(el) === 'tube' ? '|' + (project.fibres || []).filter(F => F.a[0] === el.id || F.b[0] === el.id).map(F => (F.a[0] === el.id ? F.a[1] : F.b[1])).sort().join() : '') + (netStyle(el) === 'case' ? '|' + netLook(el)[0] : ''); };   // (an instrument's front as it is now: its menu, what is typed, a screen held)   // (a fused coupler caps the ports nothing is joined to)   // a receiving horn is built for the bench's frequency
+  const shapeKey = el => { if (el.type === 'screen' && el.faceMap) return null; const o = {}; for (const k in el) if (!POSE.has(k)) o[k] = el[k]; return JSON.stringify(o) + (el.type === 'elec' && el.kind === 'node' ? '|' + teeOf(el, wiresShown()).side : '') + (el.mmw && el.type === 'detector' ? '|' + hornLam(el) : '') + ((el.type === 'detector' && !el.mmw) || laserHoused(el) ? '|z' + zOf(el) + (el.tip || el.roll ? 't' : '') : '') + (netStyle(el) === 'tube' ? '|' + (project.fibres || []).filter(F => F.a[0] === el.id || F.b[0] === el.id).map(F => (F.a[0] === el.id ? F.a[1] : F.b[1])).sort().join() : '') + (netStyle(el) === 'case' ? '|' + netLook(el)[0] : ''); };   // (an instrument's front as it is now: its menu, what is typed, a screen held)   // (a fused coupler caps the ports nothing is joined to)   // a receiving horn is built for the bench's frequency
   const disposeAll = g => { for (const o of [...g.children]) { g.remove(o); o.traverse(x => { if (x.geometry) x.geometry.dispose(); if (x.userData.texs) for (const t of x.userData.texs) { phosphorForget(t); t.dispose(); } const ms = Array.isArray(x.material) ? x.material : x.material ? [x.material] : []; for (const m of ms) if (m.map) m.map.dispose(); }); } };
   const col = c => new T.Color(c);
   /* In the Light theme the parts are seen as in a bright lab: a black-anodised housing (a laser, a photodiode, a
@@ -898,13 +898,14 @@ export const V3D = (() => {
   }
   function netPart(el, g) {
     const add = (...o) => { for (const x of o) g.add(x); };
-    // a circuit's node: a BNC tee, its body across and its third arm up, nickel-plated (its wires meet at its middle)
+    // a circuit's node: a BNC tee lying on the table, its body along it and its third arm out to one side, that of the
+    // cable on it (teeOf), nickel-plated (its wires meet at its middle)
     if (el.type === 'elec' && el.kind === 'node') {
-      const nk = mat.metal(0xc8ced2, 0.28), zc = NET_H.elec / 2;
+      const nk = mat.metal(0xc8ced2, 0.28), zc = TEE_Z, side = teeOf(el, wiresShown()).side;
       add(mesh(new T.CylinderGeometry(4.2, 4.2, 22, 24).rotateZ(Math.PI / 2).translate(0, 0, zc), nk));
-      add(mesh(new T.CylinderGeometry(4.2, 4.2, 10, 24).rotateX(Math.PI / 2).translate(0, 0, zc + 5), nk));
+      add(mesh(new T.CylinderGeometry(4.2, 4.2, 11, 24).translate(0, side * 5.5, zc), nk));
       for (const sx of [-1, 1]) add(mesh(new T.CylinderGeometry(4.8, 4.8, 3, 24).rotateZ(Math.PI / 2).translate(sx * 9.5, 0, zc), nk));   // its bayonet collars
-      add(mesh(new T.CylinderGeometry(4.8, 4.8, 3, 24).rotateX(Math.PI / 2).translate(0, 0, zc + 8.5), nk));
+      add(mesh(new T.CylinderGeometry(4.8, 4.8, 3, 24).translate(0, side * 9.5, zc), nk));
       return g;
     }
     const { P, hx, hy, h } = netBox(el), nOpt = el.type === 'elec' ? 0 : portsOfOptic(el).length;
@@ -2179,37 +2180,46 @@ export const V3D = (() => {
      them: made again for each, they cost an orbit its frames), its colour and glow set afresh */
   const FIBRE_HANDLE_3D = 6;          // mm: a route's own handles at their shortest in 3D, whatever the 2D zoom
   /* A cable's BNC plug where a wire meets a BNC: an instrument's, a detector's or a laser's jack, or an arm of a circuit's
-     node, a BNC tee (three arms: a cable on each, the two along it to the cables heading most that way, the third on top).
+     node, a BNC tee flat on the table (three arms, a cable on each: along it both ways, and out to one side).
      A jack's face is where its barrel starts (its tip 12 mm out); the plug's coupling nut goes over the barrel and the
      cable leaves its boot BNC_PLUG from the face. */
-  const BNC_PLUG = 23, TEE_ARM = 11, TEE_TOP = 10, TEE_BEND = 9;
+  const BNC_PLUG = 23, TEE_ARM = 11, TEE_BEND = 9, TEE_Z = 5.8;      // (TEE_Z: its axis' height, its plugs' nuts on the table)
   const bncJack = (el, port) => el.type === 'fcomp' && (el.kind === 'pd' || el.kind === 'laser' || el.kind === 'stretch') && port >= portsOfOptic(el).length
     || el.type === 'elec' && el.kind !== 'node' && (netStyle(el) === 'case' || el.kind === 'daq');
-  function teeArms(list) {
-    const arms = new Map();
-    for (const el of project.elements) {
-      if (el.type !== 'elec' || el.kind !== 'node' || el.bench !== project.tab) continue;
-      const a = el.angle * deg, ax = [Math.cos(a), Math.sin(a)], free = new Set([1, -1, 0]), ends = [];
-      for (const F of list) for (const e of ['a', 'b']) {
-        if (!F.wire || F[e][0] !== el.id) continue;
-        let S = null; try { S = fibreSegs(F, null, FIBRE_HANDLE_3D); } catch (err) { S = null; }
-        if (!S || !S.length) continue;
-        // (the way the cable heads off the tee: its route's first handle, or its first run's far end)
-        const C = e === 'a' ? S[0] : S[S.length - 1], p = e === 'a' ? C[0] : C[3];
-        const q = [e === 'a' ? C[1] : C[2], e === 'a' ? C[3] : C[0]].find(v => Math.hypot(v[0] - p[0], v[1] - p[1]) > 1e-6);
-        const l = q ? Math.hypot(q[0] - p[0], q[1] - p[1]) : 0;
-        ends.push({ key: F.id + e, dot: l ? ((q[0] - p[0]) * ax[0] + (q[1] - p[1]) * ax[1]) / l : 0 });
-      }
-      ends.sort((u, v) => Math.abs(v.dot) - Math.abs(u.dot));
-      for (const E of ends) {
-        const want = E.dot >= 0 ? 1 : -1, s = [want, 0, -want].find(k => free.has(k));
-        if (s === undefined) continue;                       // (a fourth, from an old bench: to the tee's middle, as before)
-        free.delete(s); arms.set(E.key, s);
-      }
+  // the cables drawn: those between two parts shown
+  const wiresShown = () => {
+    const on = new Set(project.elements.filter(e => e.bench === project.tab && shown3(e) && !e.hide3d).map(e => e.id));
+    return (project.fibres || []).filter(F => on.has(F.a[0]) && on.has(F.b[0]) && !hooks.boxWireHidden(F));
+  };
+  /* A tee's arms as its cables have them: each cable on the arm that points most the way it heads, over all of them
+     together, and the third arm on the side that suits them best. side: 1 or -1, across the tee; arms: a cable's end ->
+     its arm's turn from the tee's axis */
+  function teeOf(el, list) {
+    const a = el.angle * deg, ax = [Math.cos(a), Math.sin(a)], ends = [];
+    for (const F of list) for (const e of ['a', 'b']) {
+      if (!F.wire || F[e][0] !== el.id || ends.length === 3) continue;       // (a fourth, from an old bench: to the tee's middle)
+      let S = null; try { S = fibreSegs(F, null, FIBRE_HANDLE_3D); } catch (err) { S = null; }
+      if (!S || !S.length) continue;
+      // (the way the cable heads off the tee: its route's first handle, or its first run's far end)
+      const C = e === 'a' ? S[0] : S[S.length - 1], p = e === 'a' ? C[0] : C[3];
+      const q = [e === 'a' ? C[1] : C[2], e === 'a' ? C[3] : C[0]].find(v => Math.hypot(v[0] - p[0], v[1] - p[1]) > 1e-6);
+      const l = q ? Math.hypot(q[0] - p[0], q[1] - p[1]) : 1, dx = q ? (q[0] - p[0]) / l : 0, dy = q ? (q[1] - p[1]) / l : 0;
+      ends.push({ key: F.id + e, u: dx * ax[0] + dy * ax[1], v: dy * ax[0] - dx * ax[1] });
     }
-    return arms;
+    let best = { sum: -Infinity, side: 1, on: [] };
+    for (const side of [1, -1]) {
+      const A = [[1, 0, 0], [-1, 0, Math.PI], [0, side, side * Math.PI / 2]];
+      const go = (i, free, sum, on) => {
+        // (a cable straight along the tee is on its arm there, whatever a rounding says)
+        if (i === ends.length) { if (sum > best.sum + 1e-6) best = { sum, side, on }; return; }
+        for (const k of free) go(i + 1, free.filter(m => m !== k), sum + ends[i].u * A[k][0] + ends[i].v * A[k][1], [...on, A[k][2]]);
+      };
+      go(0, [0, 1, 2], 0, []);
+    }
+    return { side: best.side, arms: ends.map((E, i) => [E.key, best.on[i]]) };
   }
-  // a wire's end at a BNC: its jack's face, the way the plug goes on (or up, a tee's top arm) and its height
+  const teeArms = list => new Map(project.elements.filter(el => el.type === 'elec' && el.kind === 'node' && el.bench === project.tab).flatMap(el => teeOf(el, list).arms));
+  // a wire's end at a BNC: its jack's face, the way the plug goes on (or up) and its height
   function jackEnd(F, el, port, arm) {
     // a free-space detector's: on its housing's top (an amplified one), or on the back of its mount (a bare photodiode)
     if (F.wire && el.type === 'detector' && !el.mmw && !el.tip && !el.roll) {
@@ -2228,9 +2238,8 @@ export const V3D = (() => {
     const z = portZ(el, port);
     if (el.type === 'elec' && el.kind === 'node') {
       if (arm === undefined) return null;
-      if (arm === 0) return { up: true, face: [el.x, el.y], z: z + TEE_TOP - 12 };
-      const a = el.angle * deg, d = [Math.cos(a) * arm, Math.sin(a) * arm];
-      return { face: [el.x + d[0] * (TEE_ARM - 12), el.y + d[1] * (TEE_ARM - 12)], d, z };
+      const a = el.angle * deg + arm, d = [Math.cos(a), Math.sin(a)];
+      return { face: [el.x + d[0] * (TEE_ARM - 12), el.y + d[1] * (TEE_ARM - 12)], d, z: netFloor(el) + TEE_Z };
     }
     if (!bncJack(el, port)) return null;
     let q; try { q = portWorld(el, port); } catch (err) { return null; }
@@ -2258,8 +2267,7 @@ export const V3D = (() => {
   function* wiresIn(G) {
     for (const o of [...G.children]) G.remove(o);
     const kept = R.wireCache || (R.wireCache = new Map()), bends = R.wireBends || (R.wireBends = new Map()), usedW = new Set();
-    const on = new Set(project.elements.filter(e => e.bench === project.tab && shown3(e) && !e.hide3d).map(e => e.id));
-    const list = (project.fibres || []).filter(F => on.has(F.a[0]) && on.has(F.b[0]) && !hooks.boxWireHidden(F));
+    const list = wiresShown();
     const arms = teeArms(list);
     // the way a cable's stiffness gives it, worked out again only when its route has changed (a few ms each, and a build makes
     // every one: a step of a sweep, a part moved)
@@ -2296,7 +2304,7 @@ export const V3D = (() => {
         }
         return pts.slice(-1);
       };
-      // (a wire at a BNC leaves its plug's boot: from there, at the jack's height, or above a tee's top arm)
+      // (a wire at a BNC leaves its plug's boot: from there, at the jack's height, or above one that points up)
       const jA = jackEnd(F, A, F.a[1], arms.get(F.id + 'a')), jB = jackEnd(F, B, F.b[1], arms.get(F.id + 'b'));
       const zA = jA ? (jA.up ? jA.z + BNC_PLUG + TEE_BEND : jA.z) : portZ(A, F.a[1]), zB = jB ? (jB.up ? jB.z + BNC_PLUG + TEE_BEND : jB.z) : portZ(B, F.b[1]);
       const plugOut = (j, d) => j.up ? (d ? [j.face[0] + d[0] * TEE_BEND, j.face[1] + d[1] * TEE_BEND] : j.face) : [j.face[0] + j.d[0] * BNC_PLUG, j.face[1] + j.d[1] * BNC_PLUG];
@@ -2343,7 +2351,7 @@ export const V3D = (() => {
       };
       // and nowhere bent tighter than a cable may be (CABLE_BEND), its straight leads kept
       const pts = F.wg ? run.map(([x, y], k) => new T.Vector3(x, y, zAt(sAt[k]))) : bent(F, run.map(([x, y], k) => [x, y, zAt(sAt[k])]), lead);
-      // (off a tee's top arm: up out of its plug first, then over)
+      // (off a jack that points up: up out of its plug first, then over)
       // (a quarter turn of TEE_BEND radius, from straight up to the way it heads)
       const overTop = (j, d) => [0.85, 0.6, 0.3, 0].map(t => { const u = t * Math.PI / 2, k = TEE_BEND * (1 - Math.cos(u)); return new T.Vector3(j.face[0] + (d ? d[0] * k : 0), j.face[1] + (d ? d[1] * k : 0), j.z + BNC_PLUG + TEE_BEND * Math.sin(u)); });
       if (jA && jA.up) pts.unshift(...overTop(jA, dA).reverse());
@@ -4935,6 +4943,9 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
       // a part's model's size along the bench's x, y and up, mm
       // the boxes as drawn: each floor slab and cover, with where it is (the Boxes checks)
       boxObjects() { if (!R) return []; sync(); return R.groups.parts.children.filter(o => o.userData.box).map(o => { const g = o.userData.dims || { width: o.geometry.parameters.width, depth: o.geometry.parameters.height, height: o.geometry.parameters.depth, holes: 0 }; return { id: o.userData.box, kind: o.userData.boxKind, z: o.position.z, ...g, angle: o.rotation.z / deg }; }); },
+      // (tests) a part's model from its lowest corner to its highest (mm), and how high each cable goes
+      partBox(name) { const el = project.elements.find(e => e.name === name); if (!el || !R) return null; sync(); const p = R.groups.parts.children.find(q => q.userData.id === el.id); if (!p) return null; const b = new T.Box3().setFromObject(p); return [b.min.toArray(), b.max.toArray()]; },
+      wireTops() { if (!R) return null; sync(); const out = {}; for (const [id, c] of R.wireCache || []) { c.obj.geometry.computeBoundingBox(); out[id] = c.obj.geometry.boundingBox.max.z; } return out; },
       partSize(name) { const el = project.elements.find(e => e.name === name); if (!el || !R) return null; sync(); const p = R.groups.parts.children.find(q => q.userData.id === el.id); if (!p) return null; const s = new T.Box3().setFromObject(p).getSize(new T.Vector3()); return s.toArray(); },
       // what a press at a canvas point would take hold of: 'lift', 'ring', a part's name, or null
       handleAt(px, py) {

@@ -138,3 +138,11 @@ test('one bench, one run: opened again, its loop ends where it did to the last d
   run(els, wires(...loop)); const first = end();
   run(els, wires(...loop)); assert.deepEqual(end(), first);
 });
+
+test('a loop solved where the bench is asked for its key leaves the light on show as it was', () => {
+  run([laser('L', 0), pd('P', 0, 1000), servo({ kp: 0.5, ki: 600, ton: 0.002 })], wires(...loop));
+  const T = TRACE.lastTrace, K = TRACE.lastTraceKey;
+  getEl('P').x += 0.5;                                  // (another bench: its loop is not solved yet)
+  assert.notEqual(TRACE.traceKeyNow(), K);
+  assert.equal(TRACE.lastTrace, T); assert.equal(TRACE.lastTraceKey, K);
+});

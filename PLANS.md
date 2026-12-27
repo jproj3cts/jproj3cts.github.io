@@ -147,6 +147,9 @@ would open a new tab beside the bench they are meant for.
 - **JEKray's reel bug ledger** is `REEL-BUGS.md` on the branch `claude/reel-bug-ledger`: left alone until the owner
   says to work on it (CLAUDE.md).
 - **Flaky browser checks** (passed on rerun, never reproduced locally):
+  - "While the optimiser, a sensitivity run or the trials work…" (GitHub, 27 Dec 2026) and "The bench’s bar counts a heavy field’s beam segments…"
+    (GitHub, the same day, twice, once on main e0e8eb77): each looks at work while it goes on, and a quick machine may be done too soon. Not proved: they
+    now log what they saw.
   - "Going to 3D and back while a sweep’s field renders keeps the steps finished for each view" (Sweep store): once in a full
     local run, 27 Dec 2026; passed alone, in its group and on GitHub.
   - On `claude/qa-jekcad`, which does not change JEKray, its CI browser suite failed on one check, a different one each time (24 Dec 2026):

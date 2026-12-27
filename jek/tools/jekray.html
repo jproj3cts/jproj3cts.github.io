@@ -38870,8 +38870,10 @@ function actUnit(el, port) {
 
 /* The whole solve: the open bench, the map, the time run, the linear analysis where it ends. Plain data back. */
 function loopRun() {
+  // (asked for by the bench's own key, with none to solve it but the page: the light on show is left as it was)
   LS.busy++;
-  try { return loopRun0(); } finally { LS.busy--; }
+  const back = holdTrace();
+  try { return loopRun0(); } finally { back(); LS.busy--; }
 }
 function loopRun0() {
   const t0 = Date.now(), Sys = loopSystem();

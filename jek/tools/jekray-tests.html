@@ -4943,7 +4943,7 @@ const TESTS = [
         $('sweepsClose').click();
       }
       $('tolN').value = '200';
-      if (bad.length) console.log('between slices', JSON.stringify(bad));
+      if (bad.length) console.warn('between slices', JSON.stringify(bad));
       return bad.length ? 0 : 1;
     },
   },
@@ -22793,7 +22793,7 @@ const TESTS = [
       J.byName('Lens 0').sweeps = { y: { min: -0.2, max: 0.2, freq: 0.5, phase: 0, wave: 'triangle', steps: 24 } }; J.sweepPlay('Lens 0', 'y');
       const many = await watch(() => /step ([2-9]|\d\d) of/.test(bar())), first = many.filter(t => /step 1 of 24/.test(t)); J.sweepPause();
       const ok = counts(one).length >= 2 && up.length >= 2 && up.every((v, i) => !i || v >= up[i - 1]) && counts(first).length >= 1 && !first.some(t => /step 1 of 24 0%/.test(t));
-      if (!ok) console.log('the bar: one field: ' + JSON.stringify(one) + '; a sweep: ' + JSON.stringify(many));
+      if (!ok) console.warn('the bar: one field: ' + JSON.stringify(one) + '; a sweep: ' + JSON.stringify(many));
       return ok ? 1 : 0;
     }),
   },

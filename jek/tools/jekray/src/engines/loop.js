@@ -6,7 +6,7 @@ import { ATOM_ISO } from '../core/cells.js';
 import { project } from '../state/project.js';
 import { CLOCK, LOCK_ID, viewTime } from '../state/clock.js';
 import { getEl, lightMode } from '../state/elements.js';
-import { traceScene } from './trace.js';
+import { holdTrace, traceScene } from './trace.js';
 import { findCavities } from './cavity.js';
 import { throughCavity, viaCavity } from './pd-cavity.js';
 import { QPD_CH, detectorReading } from './fibre-face.js';
@@ -582,8 +582,10 @@ export function actUnit(el, port) {
 
 /* The whole solve: the open bench, the map, the time run, the linear analysis where it ends. Plain data back. */
 export function loopRun() {
+  // (asked for by the bench's own key, with none to solve it but the page: the light on show is left as it was)
   LS.busy++;
-  try { return loopRun0(); } finally { LS.busy--; }
+  const back = holdTrace();
+  try { return loopRun0(); } finally { back(); LS.busy--; }
 }
 function loopRun0() {
   const t0 = Date.now(), Sys = loopSystem();

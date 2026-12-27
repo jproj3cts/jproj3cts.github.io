@@ -1,5 +1,21 @@
 # The Coating designer's QA campaign: findings, 27 Dec 2026
 
+**Finished on the branch, not on main** (the owner, 27 Dec 2026: not to main for now). 56 visits and 10 repeats; nine rounds of repairs, each but the last checked by an agent that did not write it; the owner's
+eleven decisions built. `FILM-BUGS.md` has 132 entries: what is left is under its rounds. The same ten jobs, first and repeat visit:
+
+| Average mark, of 7 | First | Repeat |
+|---|---|---|
+| Easy to start | 6.0 | 6.1 |
+| Easy to find things | 4.6 | 5.4 |
+| Clear what it is doing | 4.1 | 5.2 |
+| Trust | 4.4 | 5.6 |
+| Would use again | 4.9 | 5.9 |
+
+No deploy of the API or of the shop worker is needed. JEKray changes in this: a stack newly picked on a face has the published films, coating PDFs order only the limits given, and the shared saving and account
+code. What is JEKray's own to mend is in `FOR-JEKRAY-QA.md` (FJ-1 to FJ-18; FJ-15 and FJ-1 first).
+
+## As first found
+
 56 visits. By their own account 44 did the whole job and 12 part of it. **Every figure they ended with was right but where FB-6 (repaired) or FB-56 was the cause.** The stack model agrees with a separate calculation to
 rounding, and a coating reads the same on a JEKray bench but for the faults in `FOR-JEKRAY-QA.md`. `FILM-BUGS.md` has 95 entries. No one lost work for good; four ways to lose or misplace it were found.
 

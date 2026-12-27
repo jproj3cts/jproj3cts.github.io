@@ -15,14 +15,14 @@ How to keep it:
 
 ## In progress
 
-- **The Coating designer's QA campaign** (JEKfilm; branch `claude/qa-jekfilm`; the owner's session, 27 Dec 2026). Syllabus agreed
-  (`jek/tools/jekfilm/test/usersim/SYLLABUS.md`), simulator built. Reset point `pre-qa-jekfilm` (main at d7c616f5): never push to it, merge
-  into it or delete it. JEKsuite's campaign is on main and merged in (59ec528), so all parts can be visited. Wrong numbers are fixed as soon as
-  they are confirmed, the rest after the visits. Findings in `FILM-BUGS.md` beside the syllabus; what is JEKray's is only logged there, in
-  `FOR-JEKRAY-QA.md`, for JEKray's QA to take up.
-  All 56 visits are made and four rounds of repairs merged. The owner decided the eight open points (27 Dec 2026; `REPORT.md`), now being built: the
-  films' published n(λ) in new coatings (a layer's optional `mat`, in the shared stack model, so JEKray's faces read it too; a layer without it
-  reads as before), layer editing, limits, asking before Choose materials, a second Optimise from several starts, λ₀ rescale, presets, plots.
+- **The Coating designer's QA campaign** (JEKfilm; branch `claude/qa-jekfilm`; the owner's session, 27 Dec 2026). **Finished; waits for the owner's
+  yes for main** (owner, 27 Dec 2026: not for now). Before that: merge `origin/main` in, rebuild, run everything. No API deploy needed. Reset point
+  `pre-qa-jekfilm` (main at d7c616f5): never push to it, merge into it or delete it. The report is `jek/tools/jekfilm/test/usersim/REPORT.md`, the ledger
+  `FILM-BUGS.md`; what is JEKray's, for JEKray's QA to take up, `FOR-JEKRAY-QA.md` there (FJ-15, a coating put on the wrong face after Flip, first).
+  Decided and built: films with published n(λ) and k (a layer's optional `mat`; a layer without it reads as before), a mean limit judged at the worst
+  angle, only the limits a person gave ordered and counted, and searches that aim at them.
+  Left: links' double count (FB-83, 84) needs the API to say each link's app; a Restore empties Undo (said on the page); a `#cloud=` link opened while the
+  service is down has to be opened again; N-BK7 past 10.2 µm is judged by a formula that means nothing there (said to be extrapolated).
 - **JEKsuite's QA campaign: files and saving** (branch `claude/qa-jeksuite`; the owner's session, 25 Dec 2026). Syllabus agreed
   (`jek/tools/jeksuite/test/usersim/SYLLABUS.md`), simulator built; the 62 visits come first, all fixing after them. Reset point
   `pre-qa-jeksuite`: never push to it, merge into it or delete it. All visits made (76): findings in

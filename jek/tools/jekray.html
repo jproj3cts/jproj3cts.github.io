@@ -3494,8 +3494,9 @@ const appHooks = {
   proWhy: () => '', proFix(what, kind) {},
   // a free account's tasters of that work (io/tasters.js): how many are left, spend one, and the card once spent
   tasterLeft: () => null, tasterUse: () => false, tasterOut: () => false, tasterRefresh() {},
-  // the account as an export asks after it (ui/pro.js): accounts here, signed in, known (the API has said); and its sign-in prompt
-  account: () => ({ on: false, signedIn: false, known: false }), exportSignIn() {},
+  // the account as an export asks after it (ui/pro.js): accounts here, signed in, known (the API has said), away (it cannot be
+  // reached); and its sign-in prompt
+  account: () => ({ on: false, signedIn: false, known: false, away: false }), exportSignIn() {},
   // signed out part way with a cloud document here: said, with the way back in, in place of any other prompt (true when so)
   signedOutOf: () => false,
   // the cloud link of the document on the page (null: not in the cloud), for a window to open on its folder
@@ -88208,7 +88209,10 @@ const API_BASE = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? 'http://
 let account;                                   // undefined: not asked yet; null: signed out; else /v1/me
 function setAccount(v) { return (account = v); }
 async function api(path, opts = {}) {
-  const res = await fetch(API_BASE + path, Object.assign({ credentials: 'include', headers: { Accept: 'application/json' } }, opts));
+  let res;
+  // (no answer at all: no connection, or the service down. Such an error has no status, and the browser's own words for it say nothing)
+  try { res = await fetch(API_BASE + path, Object.assign({ credentials: 'include', headers: { Accept: 'application/json' } }, opts)); }
+  catch (err) { throw new Error('The JEK service cannot be reached just now. Check your connection, or try again in a minute'); }
   const body = res.status === 204 ? null : await res.json().catch(() => null);
   if (!res.ok) {
     const e = new Error((body && body.error && body.error.message) || 'The service is unavailable.'); e.status = res.status;
@@ -88924,14 +88928,30 @@ function showDeleteAccount() {
   input.value = ''; go.disabled = true; err.hidden = true;
   dlg.showModal(); input.focus();
 }
-async function loadAccount() {
-  try { account = await api('/v1/me'); accountKnown = true; }
+/* When the account cannot be reached (away: no connection, or the service down), nobody is signed in or out for sure: it is asked
+   for again by itself, a little later each time, and at once when the browser is online again or the page is come back to. With an
+   answer everything goes on as after a first look (accountChanged, accountLoadedHere, whenAccount): the app takes its cloud document
+   up again, and what waited here is sent by the rules of io/cloud-save.js */
+const away = { on: false, timer: null, wait: 0, looks: 0 };
+const accountAway = () => away.on;
+const askAgain = ms => { clearTimeout(away.timer); away.timer = setTimeout(() => { away.timer = null; if (away.on) loadAccount(true); }, ms); };
+const accountWaits = [];
+/* fn once the account has been looked at and the API has answered, now or after a time away */
+function whenAccount(fn) { Promise.resolve().then(() => accountLoaded).then(() => { if (away.on) accountWaits.push(fn); else fn(); }); }
+async function loadAccount(again) {
+  const look = ++away.looks;
+  try { account = await api('/v1/me'); accountKnown = true; away.on = false; }
   catch (err) {
+    if (look !== away.looks) return;                       // (asked again meanwhile: that answer is the one)
     account = null;
-    if (err.status === 401) accountKnown = true;          // signed out for sure; the API out of reach says nothing
-    // said only to someone whose bench here saves to the cloud; anyone else just sees Sign in
-    if (err.status !== 401 && appHooks.sayUnreachable()) acctSay('Could not reach your account: ' + err.message, true);
+    accountKnown = err.status === 401;                     // signed out for sure; the API out of reach says nothing
+    away.on = !accountKnown;
+    // said only to someone whose bench here saves to the cloud, and once; anyone else just sees Sign in
+    if (away.on && !again && appHooks.sayUnreachable()) acctSay('Your account cannot be reached just now. It is tried again by itself, and your work is kept in this browser meanwhile', true);
   }
+  clearTimeout(away.timer); away.timer = null;
+  if (away.on) { away.wait = Math.min(60000, away.wait ? away.wait * 2 : 4000); askAgain(away.wait); if (again) return; }
+  else away.wait = 0;
   // someone who signs in with ORCID alone is told, once a session, that it is ending
   if (account && account.orcid_ends && !(account.identities || []).some(i => i.provider !== 'orcid') && !orcidWarned) {
     orcidWarned = true;
@@ -88943,6 +88963,7 @@ async function loadAccount() {
   } catch (err) { /* not counted */ }
   fillAccount();
   appHooks.accountLoadedHere();
+  if (!away.on) for (const fn of accountWaits.splice(0)) fn();
   handleInvite();
 }
 const FREE_GIVES = 'A free account lets you save files and export images, make part packs and use the experimental features, and join a team when invited.';
@@ -88986,7 +89007,10 @@ function accountShown() {
 function wireAccount() {
   const gp = document.getElementById('btnGetPro');
   if (gp) gp.addEventListener('click', () => { track('prompt', 'getpro.plans'); showSubscribe(); });
-  appHooks.account = () => ({ on: accountsOn(), signedIn: !!account, known: accountKnown });
+  appHooks.account = () => ({ on: accountsOn(), signedIn: !!account, known: accountKnown, away: away.on });
+  // (a connection is back a moment before it carries anything)
+  window.addEventListener('online', () => { if (away.on) { away.wait = 0; askAgain(400); } });
+  for (const [on, t] of [[window, 'focus'], [document, 'visibilitychange']]) on.addEventListener(t, () => { if (away.on && document.visibilityState !== 'hidden') askAgain(100); });
   appHooks.apiBase = () => API_BASE; appHooks.usageTier = () => (!account ? 'anon' : (account.workspaces || []).some(w => w.active && w.kind !== 'institution') ? 'pro' : 'free');
   for (const [d, c] of [['uniDialog', 'uniClose'], ['teamDialog', 'teamClose'], ['acctDialog', 'acctClose'], ['subDialog', 'subClose']]) {
     const b = document.getElementById(c); if (b) b.addEventListener('click', () => document.getElementById(d).close());
@@ -89064,6 +89088,7 @@ function wireSavedLine(app) {
 /* what is said now */
 function savedNow() {
   const A = savedLine.app, s = A.saver.state();
+  if (appHooks.account().away) s.offline = true;            // (the account cannot be reached: nothing is sent until it is, io/account.js)
   return savedWords(Object.assign(s, { name: A.name(), viewer: A.viewer(s.link), unkept: !keepHere() && appHooks.account().on ? 'out' : A.room() ? '' : 'room' }));
 }
 function savedShown() {
@@ -89812,20 +89837,8 @@ function wireCloud() {
   hooks.signedOutOf = () => saver.sayOut();
   hooks.proWhy = proWhy; hooks.proFix = proFix;
   setExpGate(() => (accountsOn() && !account ? 'Sign in, top right, to use experimental features: a free account is enough' : ''));    // any account: a free one or JEKrayPro
-  window.addEventListener('online', async () => {
-    const link = cloud;
-    if (!link || !link.dirty || !accountsOn()) return;
-    if (account) { cloudPush({ quiet: true }); saver.leaseRenew(); return; }
-    // A reload while offline restored the edit but could not check the session.
-    // Retry only an unreachable account. A confirmed sign-out stays signed out.
-    // accountLoadedHere pushes the pending edit once the session is confirmed.
-    const pending = accountLoaded;
-    await pending;
-    if (pending === accountLoaded && !accountKnown && !account && cloud === link && link.dirty) {
-      setAccount(undefined);
-      accountShown();
-    }
-  });
+  // (an account that could not be reached is asked for again by io/account.js, and accountLoadedHere sends what waits)
+  window.addEventListener('online', () => { if (cloud && cloud.dirty && account) { cloudPush({ quiet: true }); saver.leaseRenew(); } });
 
   saver.wire();
 
@@ -90060,7 +90073,7 @@ function faceOf(f) {
 function wireFilmCoats() {
   Object.assign(hooks, { cloudLinked: link => { if (!link || link.id !== filmFolder.benchId) loadFilmFolder(link); }, filmFolder: () => filmFolder.list, useFilmOn, filmFileOn, filmDocOn, openFilm, updateFilms, designInFilm });
   // a cloud bench restored with the page: its folder listed once the account is known
-  Promise.resolve().then(() => { if (accountLoaded) accountLoaded.then(() => { if (cloud && filmFolder.benchId !== cloud.id) loadFilmFolder(); }); });
+  whenAccount(() => { if (cloud && filmFolder.benchId !== cloud.id) loadFilmFolder(); });
   if (EMBED || typeof BroadcastChannel !== 'function') return;
   // JEKfilm says when it saves a coating: a coating of this folder moves on, and the faces linked to it are offered it
   const ch = new BroadcastChannel('jek-film');
@@ -93926,7 +93939,7 @@ function wireChallenge() {
   Object.assign(hooks, { exerciseDraw, exerciseTick, exercisePanel, exerciseStep });
   const b = document.getElementById('btnExercises');
   if (b) b.addEventListener('click', () => showExercises('help'));
-  Promise.resolve(accountLoaded).then(exerciseSync);
+  whenAccount(exerciseSync);
 }
 /* ---------- Search commands (Ctrl+K) ----------
    Every item of the bar's menus, found by its words and run as if it were clicked there: the menus stay
@@ -96860,7 +96873,7 @@ const boxTestKit = { file: b => bxFile(clipOf(bxMembers(project, b).filter(e => 
 function wireBoxFiles() {
   installHooks({ boxSave, boxUpdate, boxNewer, boxInsert, boxOpened });
   // a bench opened with boxes from the folders: asked once the account is known, said if any has moved on
-  Promise.resolve().then(() => { if (accountLoaded) accountLoaded.then(() => { for (const b of project.boxes || []) boxNewer(b); }); });
+  whenAccount(() => { for (const b of project.boxes || []) boxNewer(b); });
 }
 /* The second click of a double click whose first shut what it was on (a menu's item, a window's Close): it would land on
    whatever is behind, which nobody clicked. A press at the same place, within a double click's time of a press inside a
@@ -96971,7 +96984,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
   else if (!restored && PAGE_MODE === 'ray' && !TEST_MODE && !EMBED && !/[#?&](demo=|tour=|examples|pro\b|ex=|place-optic)/.test(location.hash + '&' + location.search)) setTimeout(showWelcome, 400);
   // the Optics designer: its design open, the page its workspace; a bench: its designs in the cloud that moved on, offered
   if (DESIGNER) opticShow();
-  else if (restored && accountsOn()) Promise.resolve(accountLoaded).then(() => setTimeout(opticOffers, 2500));
+  else if (restored && accountsOn()) whenAccount(() => setTimeout(opticOffers, 2500));
   // restored on a later visit, signed out: what keeping it here alone means, once the account is known
   if (restored && accountsOn()) Promise.resolve(accountLoaded).then(() => setTimeout(() => returnNudge(again, arrived), 1500));
   usageStart(shared || short ? 'share' : /[#?&]demo=/.test(location.hash + '&' + location.search) ? 'example' : restored ? 'restored' : 'fresh');
@@ -96979,7 +96992,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
   requestAnimationFrame(() => requestAnimationFrame(usageDrawn));
   document.getElementById('stageLoading')?.remove();
   // the exercises solved, from the account once it is known (and this browser's, sent to it)
-  Promise.resolve(accountLoaded).then(exerciseSync);
+  whenAccount(exerciseSync);
   renderPanel();
   updateUndoButtons();
   updateSweepButtons();

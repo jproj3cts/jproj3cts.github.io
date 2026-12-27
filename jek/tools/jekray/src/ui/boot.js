@@ -113,7 +113,7 @@ import { wireSecondPress } from './second-press.js';
 import { wireRail } from './rail.js';
 import { normPack, packAssess, packFromSelection, packPut, packRemove, packTrustOf, placePackPart, wirePacks } from '../io/packs.js';
 import { packTrustLabel } from '../core/packsig.js';
-import { accountLoaded, accountsOn, proLink, wireAccount } from '../../../shared/io/account.js';
+import { accountLoaded, accountsOn, proLink, whenAccount, wireAccount } from '../../../shared/io/account.js';
 import { returnNudge, wireNudges } from '../io/nudges.js';
 import { openCloudBench, openSpace, saver, wireCloud } from '../io/cloud.js';
 import { benchOpened, benchOpening } from './opening.js';
@@ -236,7 +236,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
   else if (!restored && PAGE_MODE === 'ray' && !TEST_MODE && !EMBED && !/[#?&](demo=|tour=|examples|pro\b|ex=|place-optic)/.test(location.hash + '&' + location.search)) setTimeout(showWelcome, 400);
   // the Optics designer: its design open, the page its workspace; a bench: its designs in the cloud that moved on, offered
   if (DESIGNER) opticShow();
-  else if (restored && accountsOn()) Promise.resolve(accountLoaded).then(() => setTimeout(opticOffers, 2500));
+  else if (restored && accountsOn()) whenAccount(() => setTimeout(opticOffers, 2500));
   // restored on a later visit, signed out: what keeping it here alone means, once the account is known
   if (restored && accountsOn()) Promise.resolve(accountLoaded).then(() => setTimeout(() => returnNudge(again, arrived), 1500));
   usageStart(shared || short ? 'share' : /[#?&]demo=/.test(location.hash + '&' + location.search) ? 'example' : restored ? 'restored' : 'fresh');
@@ -244,7 +244,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
   requestAnimationFrame(() => requestAnimationFrame(usageDrawn));
   document.getElementById('stageLoading')?.remove();
   // the exercises solved, from the account once it is known (and this browser's, sent to it)
-  Promise.resolve(accountLoaded).then(exerciseSync);
+  whenAccount(exerciseSync);
   renderPanel();
   updateUndoButtons();
   updateSweepButtons();

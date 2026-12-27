@@ -10,7 +10,7 @@ import { h } from '../../../shared/ui/dom.js';
 import { changed, toast } from '../ui/actions.js';
 import { checkpoint } from '../ui/tabs.js';
 import { track } from '../../../shared/io/usage.js';
-import { account, accountLoaded, accountsOn, api } from '../../../shared/io/account.js';
+import { account, accountsOn, api, whenAccount } from '../../../shared/io/account.js';
 
 /* ==========================================================================
    JEKfilm's coatings on a bench's faces
@@ -188,7 +188,7 @@ function faceOf(f) {
 export function wireFilmCoats() {
   Object.assign(hooks, { cloudLinked: link => { if (!link || link.id !== filmFolder.benchId) loadFilmFolder(link); }, filmFolder: () => filmFolder.list, useFilmOn, filmFileOn, filmDocOn, openFilm, updateFilms, designInFilm });
   // a cloud bench restored with the page: its folder listed once the account is known
-  Promise.resolve().then(() => { if (accountLoaded) accountLoaded.then(() => { if (cloud && filmFolder.benchId !== cloud.id) loadFilmFolder(); }); });
+  whenAccount(() => { if (cloud && filmFolder.benchId !== cloud.id) loadFilmFolder(); });
   if (EMBED || typeof BroadcastChannel !== 'function') return;
   // JEKfilm says when it saves a coating: a coating of this folder moves on, and the faces linked to it are offered it
   const ch = new BroadcastChannel('jek-film');

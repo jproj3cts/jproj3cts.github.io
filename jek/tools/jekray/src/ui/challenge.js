@@ -12,7 +12,7 @@ import { EXERCISE_BENCHES } from '../core/exercise-benches.js';
 import { requestRender, sx, sy, worldBox } from './render.js';
 import { openProjectData } from '../io/open.js';
 import { checkpoint } from './tabs.js';
-import { account, accountLoaded, accountsOn, api, signInRow } from '../../../shared/io/account.js';
+import { account, accountsOn, api, signInRow, whenAccount } from '../../../shared/io/account.js';
 import { funnel, track } from '../../../shared/io/usage.js';
 
 /* ---------- Exercises and challenges ----------
@@ -295,5 +295,5 @@ export function wireChallenge() {
   Object.assign(hooks, { exerciseDraw, exerciseTick, exercisePanel, exerciseStep });
   const b = document.getElementById('btnExercises');
   if (b) b.addEventListener('click', () => showExercises('help'));
-  Promise.resolve(accountLoaded).then(exerciseSync);
+  whenAccount(exerciseSync);
 }

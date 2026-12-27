@@ -28,7 +28,7 @@ The switch above the plots shows **Reflectance** R, **Transmittance** T (what on
 
 The reflectance against wavelength (at the smallest angle judged, at the largest, and the target dashed), and against the angle of incidence at λ₀, s and p. Move the pointer over a plot to read its values: the cursor stands on the nearest point worked out (121 across the band, 91 over the angles), and the wavelength or angle and the values read are that point's.
 
-Under the plots, the figures: the mean and largest reflectance over the band at the smallest angle judged, and at the largest when they differ; the reflectance at λ₀; the bare substrate's at λ₀; and the merit, the mean square of the reflectance against its target over the band and the angles.
+Under the plots, the figures: the mean and largest reflectance over the band at the smallest angle judged, and at the largest when they differ; the reflectance at λ₀; the bare substrate's at λ₀, at the same angles and in the polarisation judged; and the merit, the mean square of the reflectance against its target over the band and the angles.
 
 ## Layers
 

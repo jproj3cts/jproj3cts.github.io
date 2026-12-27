@@ -160,6 +160,18 @@ export async function check(pw, base, shots) {
         });
         ok('Two angles a hundredth of a degree apart or less are told apart, and no axis mark in the infrared is written twice', a.band.join() === '56.602°,56.604°' && a.angle.join() === '0°,56.602°,56.604°' && /R, 56\.602°R, 56\.604°/.test(a.key) && a.marks.length > 3 && new Set(a.marks).size === a.marks.length && a.marks.includes('10500'), JSON.stringify(a));
       }
+      {
+        const foot = await p.evaluate(() => {
+          const J = window.JEKfilm, was = J.film(), out = [], sp = (o, l) => { J.load({ format: 'jekfilm', version: 1, name: 'Bare', spec: { lo: 522, hi: 542, design: 532, ...o }, layers: l || [{ n: 2.1, d: 67 }] }); out.push(document.querySelector('#filmFigures tfoot').textContent.replace(/^Merit \S+ · /, '')); };
+          sp({ angles: 'band', theta0: 45, theta: 45, pol: 's' }); sp({ angles: 'band', theta0: 40, theta: 50, pol: 'p' }); sp({}); document.querySelector('.film-qsw [data-q="T"]').click(); sp({ angles: 'band', theta0: 45, theta: 45, pol: 's' }); document.querySelector('.film-qsw [data-q="R"]').click();
+          J.load(was); return out;
+        });
+        // Fresnel's own, for N-BK7 at 532 nm (1.51947)
+        const fr = (deg, pol) => { const c = Math.cos(deg * Math.PI / 180), N = 1.51947, k = Math.sqrt(N * N - 1 + c * c); return 100 * (pol === 's' ? ((c - k) / (c + k)) ** 2 : ((N * N * c - k) / (N * N * c + k)) ** 2); }, nums = t => [...t.matchAll(/([\d.]+) % at/g)].map(m => +m[1]);
+        const near = (t, w) => nums(t).length === w.length && nums(t).every((v, i) => Math.abs(v - w[i]) < 0.002);
+        ok('The bare substrate beside a coating is at the angle, or each of the two, and in the polarisation judged, and says so', near(foot[0], [fr(45, 's')]) && /at λ₀, s: .* at 45°$/.test(foot[0]) && near(foot[1], [fr(40, 'p'), fr(50, 'p')]) && /, p: .* at 40°, .* at 50°$/.test(foot[1])
+          && near(foot[2], [fr(0, 's')]) && /mean of s and p: .* at 0°$/.test(foot[2]) && near(foot[3], [100 - fr(45, 's')]), JSON.stringify(foot));
+      }
       ok('The field in the stack is not on the Design tab', !(await p.evaluate(() => !!document.getElementById('filmField'))));
       ok('A dichroic edge asks where it turns and which side passes', edge.turns && edge.passes, JSON.stringify(edge));
       await p.selectOption('select[aria-label="How the angles are judged"]', 'band'); await p.waitForTimeout(100);

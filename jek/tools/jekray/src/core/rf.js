@@ -245,6 +245,21 @@ export function fibrePdNm(el) {
 }
 /* a fibre or on-chip photodiode's responsivity, A/W: a fibre one's from its material, as in free space */
 export const pdResp = el => el.type === 'fcomp' ? responsivity(el, fibrePdNm(el)) : el.resp;
+/* light of several colours on a photodiode whose responsivity is not the same for each: its photocurrent is then no one number
+   times the light, and is followed beside it. Told by the wavelengths there are on the bench, so it does not change as a drive
+   moves the light */
+const nmsOf = new WeakMap();
+export function manyColours(el) {
+  const M = DETECTOR_MATERIALS[el.material];
+  if (!M || !M.wl || el.mmw || el.type === 'pic') return false;
+  const from = el.type === 'fcomp' ? lastTrace.net : lastTrace;
+  if (!from) return false;
+  let N = nmsOf.get(from);
+  // (the beams' too: a crystal's doubled light is no source's of the bench)
+  if (!N) nmsOf.set(from, N = [...new Set((from === lastTrace ? lastTrace.beams || [] : from.keys).map(q => q.nm))]);
+  const R = (from === lastTrace ? benchNms().concat(N) : N).filter(nm => nm > 0).map(nm => responsivity(el, nm));
+  return R.some(r => Math.abs(r - R[0]) > 1e-6 * Math.max(r, R[0]));
+}
 export function responsivity(el, nm) {
   const M = DETECTOR_MATERIALS[el.material];
   if (!M || !M.wl) return el.resp;

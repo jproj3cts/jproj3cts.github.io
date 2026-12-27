@@ -7,7 +7,7 @@ import { fmtHz, fmtHzApart } from '../core/format.js';
 import { C_MM, MODS } from '../core/modulators.js';
 import { clockAt, clockGrid, clocksOf, commonF0, leastIn, mostIn, sigRange, spanIs, spanOf, spanOn } from '../core/waveform.js';
 import { SB_MAX, combLost, driveMean, elecFft } from '../core/fastdrive.js';
-import { hornGeom, pdResp, responsivity, rfBeam } from '../core/rf.js';
+import { hornGeom, manyColours, pdResp, responsivity, rfBeam } from '../core/rf.js';
 import { num } from '../core/maths.js';
 import { splitRoot } from '../core/coherence.js';
 import { V, nextName, project } from '../state/project.js';
@@ -18,19 +18,18 @@ import {
   lastTrace, lastTraceKey, lastTraceMs, loadGen, setLastTrace, setLastTraceKey, setLastTraceMs, traceAnswers, traceKeyNow, traceKeyRestNow, traceScene,
   traceSceneRaw, sourceMw, quickHeld, inOrder
 } from './trace.js';
-import { QPD_CH, detectorReading, notRead, qpdOut, rfCoupling, scatOnDet } from './fibre-face.js';
+import { QPD_CH, detectorReading, notRead, qpdOut, rfCoupling, scatLight } from './fibre-face.js';
 import { FC_H, FC_W, fcDepth, fcFit, netPower, pkey, portName, portsOf } from './fibre.js';
 import { netFit, netPlace, netSwitched } from '../core/net-size.js';
 import { detHoused, detJacks } from '../core/det-housing.js';
 import { laserHoused, laserJacks } from '../core/laser-housing.js';
 import { modBlockH, modHAt, modNAt, modStatus } from './mods.js';
-import { netPdReading, pdNetMw, pdSignal, qpdTones } from './detector.js';
+import { netPdReading, pdNetMa, pdNetMw, pdSignal, qpdTones, toneSum } from './detector.js';
 import { diffCache, popScreenPrep } from './diffraction.js';
 import { findCavities } from './cavity.js';
 import { chipOf } from './pic.js';
-import { cavitiesOff, detFieldGen, detectorField, statsCache } from './pd-cavity.js';
+import { cavitiesOff, detFieldGen, detFieldKey, detectorField, statsCache } from './pd-cavity.js';
 import { popRun } from './beam-tree.js';
-import { cavLoadKey } from './scatter-cavity.js';
 import { binCache } from './screen-stats.js';
 import { cdiv, cmul } from '../../../shared/core/numeric.js';
 import { besselJn } from '../core/special.js';
@@ -1377,6 +1376,7 @@ function elecDetSignalFull(el) {
   const P = zero('W'), pic = el.type === 'pic';
   if (pdSignal(el).pending) return pendingSig(el.diode ? 'A' : 'V');
   P.dc = el.type === 'fcomp' ? pdNetMw(el) : pic ? pdSignal(el).dc : detectorReading(el).mw;
+  if (manyColours(el)) { P.I = zero('W'); P.I.dc = el.type === 'fcomp' ? pdNetMa(el) : detectorReading(el).mA; }
   return detOutput(el, P, () => {});
 }
 /* a photodiode's output with the bench's drives in it, for its own signal plot: null when
@@ -1385,6 +1385,14 @@ function elecDetSignal(el) {
   if (!isDet(el)) return null;
   const R = solve();
   return R.driven ? R.out.get(pkey(el.id, portsOf(el).length - 1)) || null : null;
+}
+/* the light behind that output through time, mW, its beat notes on it; null where it is not worked out */
+function detLight(el) {
+  const P = solve().thru.get(detKey(el.qpd ? { el, ch: 'all' } : { el }));
+  if (!P || P.pending || P.refused) return null;
+  const W = scaled(P, 1);
+  for (const t of P.beat || pdSignal(el).tones) if (!t.incoh) addTone(W.tones, t.f, t.amp * Math.cos(t.ph), t.amp * Math.sin(t.ph));
+  return W;
 }
 /* What a servo's loop makes of a photodetector, as solved: its light (mW) and output (V) where the run ends. The bench is
    traced there too, so this is that reading, and stands in for it while the light is still being worked out (shownReading).
@@ -1442,12 +1450,14 @@ function lightReading(el, T) {
     const B = (P.beat || (ch && ch !== 'all' ? qpdTones(el, ch) : pdSignal(el).tones)).filter(t => !t.incoh);
     for (const t of B) addTone(W.tones, t.f, t.amp * Math.cos(t.ph), t.amp * Math.sin(t.ph));
     if (B.length && lit(ch, el)) spanIs(W, 0, Infinity, false);
-    return { P, S, W };
+    // (WI: its photocurrent, mA, where its colours have not all one responsivity)
+    const WI = P.I ? currentOf(P, 0, B, false) : null;
+    return { P, S, W, WI };
   };
   const main = part(el.qpd ? 'all' : '');
   if (!main || !main.P) return main;
   const fibre = el.type !== 'detector', rd = fibre ? null : detectorReading(el), Rw = fibre ? pdResp(el) : rd.mw > 0 ? rd.mA / rd.mw : responsivity(el, benchNms()[0]);
-  const { P, S, W } = main, at = X => (T === null ? X.dc : signalAt(X, T)), mw = at(T === null ? P : W), mA = mw * Rw, no = !S || S.refused, vm = el.diode ? Infinity : pdLimit(el), g = el.diode ? 1e-3 : 1e-3 * pdGain(el);
+  const { P, S, W } = main, at = X => (T === null ? X.dc : signalAt(X, T)), mw = at(T === null ? P : W), mA = main.WI ? 1e3 * at(T === null ? scaled(P.I, 1e-3, 'A') : main.WI) : mw * Rw, no = !S || S.refused, vm = el.diode ? Infinity : pdLimit(el), g = el.diode ? 1e-3 : 1e-3 * pdGain(el);
   // (its output clipped past what can be followed: the light is known, the volts are not)
   const Vs = no ? null : spanV(S), q = 1.602176634e-19, n0 = fibre ? null : el.qpd ? rd.qpd.noiseI : rd.noiseI;
   const Bn = Math.PI / 2 * el.bandwidth, noiseI = fibre ? null : Math.sqrt(Math.max(0, n0 ** 2 + 2 * q * (mA - rd.mA) * 1e-3 * Bn));
@@ -1848,22 +1858,31 @@ let levelSets = null;
 const FL = { tones: [], got: new Map(), cavs: new Map(), at: [], want: new Map(), asked: '', gen: 0, failed: false };
 // (what a level keeps: the whole disc's mW, and a QPD's X and Y outputs' too; a particle's scattered light on it added on
 // the page, as detectorReading adds it, from the level's own trace)
-const levelOf = (el, r) => ({ sum: r.mw, x: r.q4 ? qpdOut(r.q4, 'x') : 0, y: r.q4 ? qpdOut(r.q4, 'y') : 0, tones: { sum: r.tones || [], ...(r.qtones || {}) } });
+// (I: each output's light by its colours, [[nm, mW], …], for its photocurrent)
+const levelOf = (el, r) => ({ I: { sum: r.byNm || [], ...(r.q4Nm ? { x: qpdNm(r.q4Nm, 'x'), y: qpdNm(r.q4Nm, 'y') } : {}) }, sum: r.mw, x: r.q4 ? qpdOut(r.q4, 'x') : 0, y: r.q4 ? qpdOut(r.q4, 'y') : 0, tones: { sum: r.tones || [], ...(r.qtones || {}) } });
+const qpdNm = (Q, ch) => Q.flatMap((L, n) => { const q = [0, 0, 0, 0]; q[n] = 1; const w = qpdOut(q, ch); return L.map(([nm, mw]) => [nm, w * mw]); });
 function fieldLevelMw(el, ch) {
   const J = popScreenPrep(el);
-  FL.at = []; FL.tones = [];
+  FL.at = []; FL.tones = []; FL.mA = 0;
   if (!J) return 0;
-  const key = el.id + '|' + J.key + '|' + el.length + 'x' + (el.areaH || '') + cavLoadKey(), pick = v => { FL.tones = v.tones[ch || 'sum'] || []; return v[ch || 'sum']; };
+  const key = el.id + '|' + detFieldKey(J, el), pick = v => {
+    const S = scatLight(el, ch), k = ch || 'sum';
+    FL.tones = v.tones[k] || []; FL.mA = (v.I[k] || []).reduce((a, [nm, mw]) => a + mw * responsivity(el, nm), S[1]);
+    const all = v.sum + scatLight(el)[0], mw = bareOf(v[k] + S[0], all);
+    if (mw === 0 && k !== 'sum') FL.mA = bareOf(FL.mA, all);
+    return mw;
+  };
   FL.at = FL.cavs.get(key) || [];
-  if (FL.got.has(key)) return pick(FL.got.get(key)) + scatOnDet(el, ch);
+  if (FL.got.has(key)) return pick(FL.got.get(key));
   // (a study that can wait asks for its levels too, once: what did not come is worked out here)
   const S = STUDY.step, here = S && !(S.waits && !S.asked.has('level|' + key));
   if (here || TEST_MODE && !S || FL.failed || !hooks.fieldWorker()) {
     const v = levelOf(el, detectorField(el, popRun(J.beams, J.srcs, { keep: J.keep })));
     FL.got.set(key, v); FL.cavs.set(key, FL.at = cavitiesOff(el));
-    return pick(v) + scatOnDet(el, ch);
+    return pick(v);
   }
   FL.want.set(key, { id: el.id, sets: levelSets });
+  FL.mA = NaN;
   return NaN;
 }
 function askLevels() {
@@ -1899,15 +1918,26 @@ export const isDet = el => el.type === 'detector' || ((el.type === 'fcomp' || el
 const detKey = D => D.el.id + (D.ch ? '|' + D.ch : '');
 /* (readLate: the detectors read from a field that is not yet this bench's; their light is still being worked out too) */
 const readLate = new Set();
+// (what a quadrant photodiode's X or Y output adds and takes away can come to nothing: what is left then is the arithmetic's
+// rounding, a different figure at every level of a drive, which no table of levels follows)
+const bareOf = (v, all) => (Math.abs(v) <= 1e-12 * Math.abs(all) ? 0 : v);
 function readDet(D) {
   const el = D.el;
   // in the diffracted field, a drive's levels from the field worker, off the page (all asked for at once; see fieldLevelMw)
   if (el.type === 'detector' && levelSets && lightMode() === 'field' && !hooks.fieldHeld() && !notRead(el)) return fieldLevelMw(el, D.ch === 'all' ? undefined : D.ch);
   if (el.type === 'detector' && detectorReading(el).pending || el.type !== 'detector' && lastTrace.net && lastTrace.net.pending) readLate.add(el.id);
-  if (D.ch && D.ch !== 'all') return detectorReading(el).qpd[D.ch].mw;
+  if (D.ch && D.ch !== 'all') { const Q = detectorReading(el).qpd; return bareOf(Q[D.ch].mw, Q.sum.mw); }
   if (el.type === 'fcomp') return pdNetMw(el);
   if (el.type === 'pic') return lastTrace.net ? netPower(lastTrace.net.pd.get(el.id), lastTrace.net.keys) : 0;
   return detectorReading(el).mw;
+}
+/* the photocurrent it makes, mA, as readDet reads the light: each colour at its own responsivity */
+function readMa(D) {
+  const el = D.el, mw = readDet(D);
+  if (el.type !== 'detector') return pdNetMa(el);
+  if (levelSets && lightMode() === 'field' && !hooks.fieldHeld() && !notRead(el)) return mw === mw ? FL.mA : NaN;
+  const r = detectorReading(el);
+  return D.ch && D.ch !== 'all' ? bareOf(r.qpd[D.ch].mA, r.qpd.sum.mA) : r.mA;
 }
 const scaled = (S, k, unit) => { const o = zero(unit || S.unit); o.dc = k * S.dc; o.tones = S.tones.map(t => ({ f: t.f, re: k * t.re, im: k * t.im })); for (let i = 0; i < NF; i++) o.psd[i] = k * k * S.psd[i]; return spanOn(S, o, k); };
 /* a drive's waveform over one period of its lowest tone, when its tones are all harmonics of
@@ -2401,21 +2431,26 @@ function opticalAt(drives, dets) {
   // beat; a slow amplitude modulator, all of it): each note is read with the light at every level, as two readings more, the
   // light plus its in-phase part and plus its quadrature (cols: { j, f, im }), so it is followed as closely as the light is
   let beats = null, cols = [];
+  // (light of several colours on a photodiode: its photocurrent, mA, is read beside its light, and is followed as the light is;
+  // cur: whose, nD: the readings before the beat notes'. mA: a note's part of the photocurrent, not of the light)
+  const cur = dets.map((D, j) => j).filter(j => manyColours(dets[j].el)), nD = dets.length + cur.length;
   const field = D => D.el.type === 'detector' && lightMode() === 'field';
-  const tonesAt = D => (field(D) ? levelSets && !hooks.fieldHeld() && !notRead(D.el) ? FL.tones : D.ch && D.ch !== 'all' ? qpdTones(D.el, D.ch) : pdSignal(D.el).tones : (D.ch && D.ch !== 'all' ? qpdTones(D.el, D.ch) : pdSignal(D.el).tones));
-  const beatOf = D => tonesAt(D).map(t => ({ f: t.f, amp: t.amp, ph: t.ph, incoh: t.incoh }));
+  const tonesAt = D => (field(D) ? levelSets && !hooks.fieldHeld() && !notRead(D.el) ? toneSum(FL.tones, D.el) : D.ch && D.ch !== 'all' ? qpdTones(D.el, D.ch) : pdSignal(D.el).tones : (D.ch && D.ch !== 'all' ? qpdTones(D.el, D.ch) : pdSignal(D.el).tones));
+  const beatOf = D => tonesAt(D).map(t => ({ f: t.f, amp: t.amp, ph: t.ph, mA: t.mA, phA: t.phA, incoh: t.incoh }));
   const read = () => {
     dropped = dropped || lastTrace.dropped > 0;
     const row = [], T = [];
     dets.forEach((D, j) => { const old = reach && ref && !reach.fresh(j); row.push(old ? ref[j] : readDet(D)); if (cols.some(c => c.j === j)) T[j] = old ? null : tonesAt(D); });
+    cur.forEach((j, k) => row.push(reach && ref && !reach.fresh(j) ? ref[dets.length + k] : readMa(dets[j])));
     cols.forEach((c, k) => {
-      if (!T[c.j]) { row.push(ref[dets.length + k]); return; }
+      if (!T[c.j]) { row.push(ref[nD + k]); return; }
       const t = T[c.j].find(q => !q.incoh && Math.abs(q.f - c.f) < 0.5);
-      row.push(row[c.j] + (t ? t.amp * (c.im ? Math.sin(t.ph) : Math.cos(t.ph)) : 0));
+      const [a, ph] = !t ? [0, 0] : c.mA ? [t.mA, t.phA] : [t.amp, t.ph];
+      row.push(row[c.mA ? dets.length + cur.indexOf(c.j) : c.j] + a * (c.im ? Math.sin(ph) : Math.cos(ph)));
     });
     return row;
   };
-  const atMeans = () => level(() => { atMean(null); if (reach) reach.mean(); }, () => { const r = dets.map(readDet); beats = dets.map(D => D.el.mmw && !D.el.mmw.part ? null : beatOf(D)); quickIn.T = lightTime(); quickIn.held = quickHeld(); return r; }, reach ? reach.traceMean : undefined);
+  const atMeans = () => level(() => { atMean(null); if (reach) reach.mean(); }, () => { const r = dets.map(readDet).concat(cur.map(j => readMa(dets[j]))); beats = dets.map(D => D.el.mmw && !D.el.mmw.part ? null : beatOf(D)); quickIn.T = lightTime(); quickIn.held = quickHeld(); return r; }, reach ? reach.traceMean : undefined);
   const notes = [], quickIn = { T: 0, held: true };
   ref = drives.length ? atMeans() : read();
   // drives too quick to follow level by level, now that the light's time across the bench is known: written on the light
@@ -2450,10 +2485,10 @@ function opticalAt(drives, dets) {
     look(() => atMean(null));
     for (const d of analog) if (moves(d)) for (const x of [-0.61, 0.83]) look(() => { atMean(d); setTo(d, d.S.dc + x * swingOf(d.S)); });
     const most = dets.map((_, j) => mostIn([...seen.values()].filter(q => q.j === j), q => q.a, ref[j]));
-    cols = [...seen.values()].filter(q => q.a > 1e-6 * most[q.j]).flatMap(q => [{ j: q.j, f: q.f, im: 0 }, { j: q.j, f: q.f, im: 1 }]);
+    cols = [...seen.values()].filter(q => q.a > 1e-6 * most[q.j]).flatMap(q => (cur.includes(q.j) ? [false, true] : [false]).flatMap(mA => [{ j: q.j, f: q.f, im: 0, mA }, { j: q.j, f: q.f, im: 1, mA }]));
     if (cols.length) { ref = null; ref = level(() => { atMean(null); if (reach) reach.mean(); }, read, reach ? reach.traceMean : undefined); }
   }
-  const rows = [...dets, ...cols.map(() => ({ el: null }))];
+  const rows = [...dets, ...cur.map(j => dets[j]), ...cols.map(() => ({ el: null }))];
   for (const d of chops) {
     const shut = at(() => { atMean(null); applyDrive(d.el, 0); }), W = chopWave(d.el, 1);
     // P = P_shut + (P_open - P_shut) w(t)
@@ -2587,7 +2622,7 @@ function opticalAt(drives, dets) {
     if (least > 0 && P.tones.some(t => Math.hypot(t.re, t.im) <= least)) P = spanOn(P, Object.assign({}, P, { tones: P.tones.filter(t => Math.hypot(t.re, t.im) > least) }));
     if (lit(D.ch, D.el) && !spanOf(P)) spanIs(P, 0, Infinity, false);
     if (beats && beats[j]) {
-      const mine = cols.map((c, k) => [c, dets.length + k]).filter(([c]) => c.j === j);
+      const mine = cols.map((c, k) => [c, nD + k]).filter(([c]) => c.j === j && !c.mA);
       if (!mine.length) P.beat = beats[j];
       else {
         const Y = mine.map(([c, i]) => [c, lightOf(i)]), no = Y.find(([, y]) => y.refused);
@@ -2596,6 +2631,19 @@ function opticalAt(drives, dets) {
         if (lit(D.ch, D.el)) spanIs(P, 0, Infinity, false);         // (light, still: nothing at the least)
         P.beat = [];
       }
+    }
+    // (its photocurrent through time, where its light is of several colours)
+    if (cur.includes(j)) {
+      const i = dets.length + cur.indexOf(j), mine = cols.map((c, k) => [c, nD + k]).filter(([c]) => c.j === j && c.mA), Y = mine.map(([c, k]) => [c, lightOf(k)]);
+      let I = lightOf(i);
+      const no = [I, ...Y.map(q => q[1])].find(y => y.refused);
+      if (no) { R.set(detKey(D), no); return; }
+      I.unit = 'W';
+      const least = good(i);
+      if (least > 0) I = spanOn(I, Object.assign({}, I, { tones: I.tones.filter(t => Math.hypot(t.re, t.im) > least) }));
+      if (lit(D.ch, D.el) && !spanOf(I)) spanIs(I, 0, Infinity, false);
+      if (Y.length) { I = beatsOn(I, Y); if (lit(D.ch, D.el)) spanIs(I, 0, Infinity, false); }
+      P.I = I;
     }
     R.set(detKey(D), P);
   });
@@ -2628,17 +2676,22 @@ function beatsOn(P, Y) {
    diode, a voltage through the amplifier of a photodetector, with the beat notes the light
    carries, shot noise and the amplifier's own */
 let curDrives = [];
+/* the photocurrent (A) light P (mW, through time) makes with its beat notes B on it: the light's own (P.I, mA) where its colours
+   have not all one responsivity, R (A/W) times the light where they have. up: light, nothing at the least */
+function currentOf(P, R, B, up) {
+  const L = P.I ? scaled(P.I, 1) : scaled(P, R);
+  for (const t of B) { const a = P.I ? t.mA : R * t.amp, p = P.I ? t.phA : t.ph; addTone(L.tones, t.f, a * Math.cos(p), a * Math.sin(p)); }
+  if (B.length && up) spanIs(L, 0, Infinity, false);
+  return scaled(L, 1e-3, 'A');
+}
 function detOutput(el, P, note, ch) {
   if (el.mmw && !el.mmw.part) return el.mmw.rx === 'mixer' ? rfMixerOutput(el, P, note) : rfVideoOutput(el, P, note);
   if (ch) return qpdOutput(el, P, note, ch);
   const fibre = el.type === 'fcomp' || el.type === 'pic', diode = !!el.diode, PS = pdSignal(el);
   const rd = fibre ? null : detectorReading(el);
   const R = fibre ? pdResp(el) : rd.mw > 0 ? rd.mA / rd.mw : responsivity(el, benchNms()[0]);
-  const L = scaled(P, 1);
-  const B = (P.beat || PS.tones).filter(t => !t.incoh);
-  for (const t of B) addTone(L.tones, t.f, t.amp * Math.cos(t.ph), t.amp * Math.sin(t.ph));
-  if (B.length && lit('', el)) spanIs(L, 0, Infinity, false);
-  const I = scaled(L, 1e-3 * R, 'A'), q = 1.602176634e-19;
+  // (its light of one colour: the photocurrent is that many times it; of several: worked out beside it)
+  const B = (P.beat || PS.tones).filter(t => !t.incoh), I = currentOf(P, R, B, lit('', el)), q = 1.602176634e-19;
   let n2 = 2 * q * (Math.max(0, I.dc) + (el.dark || 0) * 1e-9);
   if (!diode) n2 += (el.gain > 0 ? 4 * KT / el.gain : 0) + ((el.ampNoise || 0) * 1e-12) ** 2;
   if (fibre && PS.noise && PS.Bn > 0) n2 += (PS.noise.parts.sigAse + PS.noise.parts.aseAse) / PS.Bn;   // the beat noise's density (pdSignal's parts are over the noise bandwidth)
@@ -2654,9 +2707,7 @@ function qpdOutput(el, P, note, ch) {
   const Q = detectorReading(el).qpd, C = Q[ch], S0 = Q.sum;
   // (amps per mW of the light this output adds: its own where it has any, else the quarters' together)
   const R = C.mw ? C.mA / C.mw : S0.mw ? S0.mA / S0.mw : responsivity(el, benchNms()[0]);
-  const L = scaled(P, 1);
-  for (const t of P.beat || qpdTones(el, ch)) if (!t.incoh) addTone(L.tones, t.f, t.amp * Math.cos(t.ph), t.amp * Math.sin(t.ph));
-  const I = scaled(L, 1e-3 * R, 'A'), n2 = Q.noiseI ** 2 / (Math.PI / 2 * el.bandwidth);
+  const I = currentOf(P, R, (P.beat || qpdTones(el, ch)).filter(t => !t.incoh), false), n2 = Q.noiseI ** 2 / (Math.PI / 2 * el.bandwidth);
   const S = clipSig(throughPole(I, el.gain, el.bandwidth, 'V', () => n2), -el.vmax, el.vmax, 'Its ' + (ch === 'sum' ? 'sum' : ch.toUpperCase()) + ' output', note, true);
   if (!Q.split && ch !== 'sum') note('Behind a cavity its light is read from the solved field, whose quarters are not taken apart: X and Y read nothing');
   return S;
@@ -2840,7 +2891,7 @@ function servoRows(el) {
 
 /* what the loop's solve (engines/loop.js) works with: the blocks' own signal arithmetic, and the light's */
 export const ELEC_IN = { zero, through, mixer, sum, pole, ELEC_FILTER, addTone, tidy, sideTone, FG, NF, KT, lockin, lockinSine, biasTee, comparator,
-  customDcSignal, customDcValue, daq, applyDrive, withOptics, readDet, levelCavs, detOutput, detKey, lateIx, isOff: el => !!(el.off && netSwitched(el)),
+  customDcSignal, customDcValue, daq, applyDrive, withOptics, readDet, readMa, levelCavs, detOutput, detKey, lateIx, isOff: el => !!(el.off && netSwitched(el)),
   commonF0, chopKept, noiseRms: elecNoiseRms, quickPlan: D => fastPlan(D, lightTime()),
   servoH, clipSig, refusedSig, drv, restKey, restSaid, loopKey: loopKeyNow, exactTones, fmk, piezoK: el => num(el.piezoK, 20), modk, LOCKIN_I, LOCKIN_AC_FC, LOCKIN_OUT_FS, partner };
 export const ELEC = {
@@ -2858,7 +2909,7 @@ export const ELEC = {
   extra: elecExtra,
   normExtra: elecNormExtra,
   normChopper: elecNormChopper,
-  detSignal: elecDetSignal,
+  detSignal: elecDetSignal, detLight,
   detSignalFull: elecDetSignalFull,
   fmtSig: elecFmtSig, fmtHz,
   noiseRms: elecNoiseRms,

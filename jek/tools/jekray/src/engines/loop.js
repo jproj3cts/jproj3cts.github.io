@@ -13,6 +13,7 @@ import { QPD_CH, detectorReading } from './fibre-face.js';
 import { pkey, portsOf } from './fibre.js';
 import { ELEC, ELEC_IN, ELEC_KINDS, actFactors, factorsH, isDet, isLaser, solve } from './elec.js';
 import { mostIn } from '../core/waveform.js';
+import { manyColours } from '../core/rf.js';
 import { num } from '../core/maths.js';
 import { clamp } from '../../../shared/core/limits.js';
 import { TEST_MODE } from '../../../shared/core/runtime.js';
@@ -295,6 +296,7 @@ function makeMap(Sys, others, quick) {
       const why = D.el.type === 'detector' ? detectorReading(D.el).refused : '';
       if (why) return { refused: D.el.name + ' reads nothing in the bench\u2019s light model (' + why + ')' };
       const P = ELEC_IN.zero('W'); P.dc = ELEC_IN.readDet(D);
+      if (manyColours(D.el)) { P.I = ELEC_IN.zero('W'); P.I.dc = ELEC_IN.readMa(D); }
       if (!Number.isFinite(P.dc)) return { refused: D.el.name + '\u2019s light is not worked out' };
       out.cavs.push(viaCavity(D.el) ? ELEC_IN.levelCavs() : []);
       const S = ELEC_IN.detOutput(D.el, P, () => {}, D.ch);

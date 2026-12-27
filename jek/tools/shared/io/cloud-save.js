@@ -626,7 +626,7 @@ export function cloudSaver(app) {
     leave(text, name, coming) {
       const was = app.link(), same = coming === true || !!was && coming === was.id;
       if (!coming) versionFrom.link = null;
-      if (!same) stayNoteOff('closed');                     // (of the one before this, and this one goes now)
+      if (!same && typeof document !== 'undefined') stayNoteOff('closed');                     // (of the one before this, and this one goes now)
       if (was && !same) { sendLeft(was, text, name); leaseStop(was); }
       placeNew(was);
       if (was && !coming) relink(null);

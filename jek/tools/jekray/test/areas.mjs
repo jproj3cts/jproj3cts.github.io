@@ -68,7 +68,7 @@ export const AREAS = {
   },
   'lens-design': {
     what: 'the Optics designer: its page and .optic files, the benches using them, assemblies, the sequential engine, analyses, optimiser, tolerancing, drawings, report',
-    src: ['src/engines/lens-', 'src/core/assembly.js', 'src/io/designs.js', 'src/ui/lens-', 'src/ui/assembly.js', '../shared/ui/pro.js', 'src/core/part-make.js', '../shared/core/film.js', '../shared/core/film-tol.js', '../shared/core/film-make.js', '../shared/io/film-pages.js', '../shared/test/film-pages.test.mjs'],
+    src: ['src/engines/lens-', 'src/core/assembly.js', 'src/io/designs.js', 'src/ui/lens-', 'src/ui/assembly.js', '../shared/ui/pro.js', 'src/core/part-make.js', '../shared/core/film.js', '../shared/core/film-band.js', '../shared/core/film-tol.js', '../shared/core/film-make.js', '../shared/io/film-pages.js', '../shared/test/film-pages.test.mjs'],
     node: ['lens-', 'face-reach.test.mjs', 'optimise-stress.test.mjs', 'assembly.test.mjs', 'cad-export.test.mjs', 'zmx-cb.test.mjs', 'zmx-nms.test.mjs', 'pro-gate.test.mjs'],
     browser: ['Surfaces: holes, stacks and mirror coatings', 'Import, files and tools', 'The Optics designer', 'The Optics designer and its files', 'The Optics designer and the workspaces'],
   },

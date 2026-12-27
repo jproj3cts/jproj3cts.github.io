@@ -1,0 +1,35 @@
+/* ==========================================================================
+   A number as people type it: with a decimal point or a decimal comma (183,5), its thousands apart (1 000, thin and
+   no-break spaces too, or 1,064.5), a minus of either kind, and its unit after it (1.064 µm in a box of nm is 1064).
+   A single comma before three digits is not guessed at: 1,064 is 1064 to one person and 1.064 to another.
+   unit: the box's own ('nm', '%', '°', 'runs', or '' for a plain number). Gives { v }, or { why } it was not taken.
+   ========================================================================== */
+const LENGTHS = { nm: 1, 'µm': 1000, um: 1000, micron: 1000, microns: 1000, mm: 1e6, 'å': 0.1 };
+const TYPED_UNITS = { nm: LENGTHS, '%': { '%': 1, percent: 1 }, '°': { '°': 1, deg: 1, degree: 1, degrees: 1 }, runs: { run: 1, runs: 1 } };
+export function typedNumber(text, unit = '') {
+  const t = String(text).normalize('NFC').replace(/[−–]/g, '-').replace(/\u03bc/g, 'µ').replace(/[\s\u2000-\u200b\u202f\u2060]+/g, ' ').trim();
+  if (t === '') return { why: 'the box was empty' };
+  const m = /^([+-]? ?[\d., ]*\d[.,]?(?:e[+-]?\d+)?) ?(.*)$/i.exec(t), said = '“' + t + '” ';
+  if (!m) return { why: said + 'is not a number' };
+  let n = m[1].replace(/^([+-]) /, '$1'), scale = 1;
+  const after = m[2].toLowerCase();
+  if (after) {
+    scale = (TYPED_UNITS[unit] || {})[after];
+    if (!scale) return { why: said + (/^[a-zµå°%]+$/.test(after) && !/^e/.test(after) ? unit ? 'is not in ' + unit : 'is not a plain number' : 'is not a number') };
+  }
+  if (/^[+-]?\d{1,3}( \d{3})+(?![\d ])/.test(n)) n = n.replace(/ /g, '');
+  if (/^[+-]?[1-9]\d{0,2},\d{3}$/.test(n)) return { why: said + 'could be ' + n.replace(',', '') + ' or ' + n.replace(',', '.') + ', so type it without the comma' };
+  if (/^[+-]?\d{1,3}(,\d{3})+\.\d*$/.test(n) || /^[+-]?\d{1,3}(,\d{3}){2,}$/.test(n)) n = n.replace(/,/g, '');
+  else if (/^[+-]?\d{1,3}(\.\d{3})+,\d*$/.test(n)) n = n.replace(/\./g, '').replace(',', '.');
+  else if (!n.includes('.')) n = n.replace(',', '.');
+  if (!/^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(n) || !isFinite(+n)) return { why: said + 'is not a number' };
+  return { v: scale === 1 ? +n : +(+n * scale).toPrecision(12) };
+}
+/* a figure with its unit: 550 nm, 45°, 5% */
+export const withUnit = (v, unit) => +(+v).toPrecision(9) + (!unit || unit === '%' || unit === '°' ? '' : ' ') + (unit || '');
+/* what was typed (v, as text) beside what the coating holds of it (got): nothing when they are one, else in words */
+export function typedAs(text, v, got, unit = '') {
+  if (!isFinite(got) || Math.abs(got - v) <= 1e-9 * Math.max(1, Math.abs(v))) return '';
+  const near = unit === 'runs' && Math.abs(got - v) < 1 && got === Math.round(v);
+  return '“' + String(text).trim() + '” ' + (near ? 'is not a whole number' : v < got ? 'is too small' : 'is too large') + ': ' + withUnit(got, unit) + (unit === 'runs' ? ' were taken' : ' was taken');
+}

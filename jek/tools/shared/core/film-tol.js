@@ -1,12 +1,13 @@
 import { randn, seededRng } from './numeric.js';
-import { COAT_POINTS, coatCurve, coatMerit, coatNs, coatSides, stackR, toEnd } from './coatdesign.js';
+import { coatSides, toEnd } from './coatdesign.js';
+import { bandAngles, bandFirst, bandMean, bandOf, bandWorst, coatPoints, judgedBands, meritOf, reflectAt } from './film-band.js';
 
 /* ==========================================================================
    Tolerancing: how a coating fares as made. Each run gives every layer a thickness error drawn from a normal
    distribution, σ as a share of the layer (kind 'rel', σ in %) or in nanometres (kind 'abs'), the same seed giving the
    same runs; the curve square on (at the smallest angle judged) and the merit of each run are kept, the
    merit judged at the same wavelengths and angles as the design's own, so at σ 0 they are one figure. Returned: the
-   nominal curve, the 5th, 50th and 95th percentiles at each wavelength, and the merit and the band's mean and largest
+   nominal curve (at the points the design is read at: film-band.js), the 5th, 50th and 95th percentiles at each wavelength, and the merit and the band's mean and largest
    reflectance as nominal, median and 90th percentile; the figures the coating is judged by (rows, by its target: an AR's
    mean and largest R, a mirror's mean and smallest, a splitter's smallest and largest, an edge's smallest on the side it
    reflects and largest on the side it passes), each with the value nine runs in ten do as well as or better than; and
@@ -25,41 +26,43 @@ export function nineInTen(vals, op) {
   return s.length ? s[Math.ceil(9 * s.length / 10) - 1] : NaN;
 }
 /* the figures of a coating's reflectance across the band at the smallest angle that it is judged by: [{ key, label, op,
-   of(R, layers) }], R the curve at nms, as Make it's limits name them; an edge's two sides each to its own ends, which
-   seldom fall on a point of the curve (coatSides), a side outside the band without a figure */
-export function tolFigures(spec, nms) {
-  const least = R => Math.min(...R), most = R => Math.max(...R), mean = { key: 'mean', label: 'R mean', of: R => R.reduce((a, r) => a + r, 0) / R.length };
-  const min = { key: 'min', label: 'R min', op: 'ge', of: least }, max = { key: 'max', label: 'R max', op: 'le', of: most };
+   on, of(band) }], band the reflectance read over on (bandOf), as Make it's limits name them; an edge's two sides each to its
+   own ends (coatSides), a side outside the band without a figure */
+export function tolFigures(spec) {
+  const worst = op => b => bandWorst(b, op).v, mean = { key: 'mean', label: 'R mean', of: bandMean };
+  const min = { key: 'min', label: 'R min', op: 'ge', of: worst('ge') }, max = { key: 'max', label: 'R max', op: 'le', of: worst('le') };
   if (spec.target === 'hr') return [{ ...mean, op: 'ge' }, min];
   if (spec.target === 'split') return [min, max];
   if (spec.target !== 'edge') return [{ ...mean, op: 'le' }, max];
-  const side = coatSides(spec), ci = Math.cos((spec.theta0 || 0) * Math.PI / 180);
-  const on = r => (R, layers) => R.filter((v, i) => nms[i] >= r[0] && nms[i] <= r[1]).concat(r.map(nm => stackR(layers, spec.n0, coatNs(spec, nm), ci, nm, spec.pol)));
-  return [{ key: 'refl', label: 'R min, reflected side', op: 'ge', has: side.refl, of: (at => (R, L) => least(at(R, L)))(on(side.refl)) },
-    { key: 'pass', label: 'R max, passed side', op: 'le', has: side.pass, of: (at => (R, L) => most(at(R, L)))(on(side.pass)) }].filter(f => f.has);
+  const side = coatSides(spec);
+  return [{ key: 'refl', label: 'R min, reflected side', op: 'ge', on: side.refl, of: worst('ge') }, { key: 'pass', label: 'R max, passed side', op: 'le', on: side.pass, of: worst('le') }].filter(f => f.on);
 }
 export const filmTolerance = (layers, spec, tol) => toEnd(filmTolerancing(layers, spec, tol));
-/* its steps, one a run: how many are made */
-export function* filmTolerancing(layers, spec, tol) {
-  const T = normFilmTol(tol), rnd = seededRng(T.seed), N = COAT_POINTS, a0 = spec.theta0 || 0;
-  const stat = R => { let m = 0, w = 0; for (const r of R) { m += r; w = Math.max(w, r); } return [m / R.length, w]; };
-  const nom = coatCurve(layers, spec, a0, N), nomMerit = coatMerit(layers, spec), [nomMean, nomWorst] = stat(nom.R);
-  const cols = nom.nms.map(() => []), merits = [], means = [], worsts = [], stacks = [];
-  const figs = tolFigures(spec, nom.nms), got = figs.map(() => []);
+/* its steps, one a run: how many are made. each(L, parts), when given, is told of each run's stack and what was read of it
+   (film-band.js judgedBands), so that the yield need not read it again */
+export function* filmTolerancing(layers, spec, tol, each) {
+  const T = normFilmTol(tol), rnd = seededRng(T.seed), N = coatPoints(layers, spec), degs = [spec.theta0 || 0], figs = tolFigures(spec);
+  const read = L => {
+    // (what the merit is taken over has the smallest angle in it)
+    const at = reflectAt(L, spec), parts = judgedBands(at, spec, bandAngles(spec), N), c = parts.length && !parts[0].on ? bandFirst(parts[0].band) : bandOf(at, spec, degs, N);
+    return { parts, R: c.v[0], nms: c.nms, mean: bandMean(c), worst: bandWorst(c, 'le').v, merit: meritOf(parts), figs: figs.map(f => f.of(f.on ? bandFirst(parts.find(p => p.key === f.key).band) : c)) };
+  };
+  const nom = read(layers), nomMerit = nom.merit, nomMean = nom.mean, nomWorst = nom.worst;
+  const cols = nom.nms.map(() => []), merits = [], means = [], worsts = [], stacks = [], got = figs.map(() => []);
   for (let r = 0; r < T.runs; r++) {
     const L = layers.map(x => ({ ...x, d: Math.max(0, T.kind === 'rel' ? x.d * (1 + T.sigma / 100 * randn(rnd)) : x.d + T.sigma * randn(rnd)) }));
     stacks.push(L);
-    const c = coatCurve(L, spec, a0, N);
+    const c = read(L);
+    if (each) each(L, c.parts);
     c.R.forEach((v, i) => cols[i].push(v));
-    const [m, w] = stat(c.R);
-    figs.forEach((f, i) => got[i].push(f.of(c.R, L)));
-    means.push(m); worsts.push(w); merits.push(coatMerit(L, spec));
+    c.figs.forEach((v, i) => got[i].push(v));
+    means.push(c.mean); worsts.push(c.worst); merits.push(c.merit);
     yield r + 1;
   }
   for (const c of cols) c.sort((a, b) => a - b);
   for (const a of [merits, means, worsts]) a.sort((x, y) => x - y);
   const rows = [{ key: 'merit', label: 'Merit', op: 'le', nominal: nomMerit, median: tolPct(merits, 0.5), nine: nineInTen(merits, 'le') },
-    ...figs.map((f, i) => ({ key: f.key, label: f.label, op: f.op, nominal: f.of(nom.R, layers), median: tolPct(got[i].slice().sort((a, b) => a - b), 0.5), nine: nineInTen(got[i], f.op) }))];
+    ...figs.map((f, i) => ({ key: f.key, label: f.label, op: f.op, nominal: nom.figs[i], median: tolPct(got[i].slice().sort((a, b) => a - b), 0.5), nine: nineInTen(got[i], f.op) }))];
   const three = (nominal, s) => ({ nominal, median: tolPct(s, 0.5), p90: tolPct(s, 0.9) });
   return { tol: T, nms: nom.nms, nominal: nom.R, p5: cols.map(c => tolPct(c, 0.05)), p50: cols.map(c => tolPct(c, 0.5)), p95: cols.map(c => tolPct(c, 0.95)),
     merit: three(nomMerit, merits), mean: three(nomMean, means), worst: three(nomWorst, worsts), rows, stacks };

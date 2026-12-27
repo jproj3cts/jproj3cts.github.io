@@ -1198,7 +1198,7 @@ export async function fillHome({ quiet } = {}) {
     strip(list.length);
     const linkNote = !!proWhy();
     note.hidden = !linkNote;
-    note.replaceChildren('Making share links needs JEKrayPro. The links you made still open for everyone, and you can delete them here. ', link('Subscribe', () => showSubscribe()));
+    note.replaceChildren('A free account keeps three share links at once: delete one here to make another. JEKrayPro keeps any number. ', link('Subscribe', () => showSubscribe()));
     const copyLink = (l, btn) => navigator.clipboard.writeText(shortUrl(l.id)).then(() => { toast('Copied ' + shortUrl(l.id)); if (btn) btn.textContent = 'Copied'; }, () => toast(shortUrl(l.id)));
     const open = l => openApp('jekray', 's=' + l.id);
     const del = l => () => {

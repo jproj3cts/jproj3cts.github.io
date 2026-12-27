@@ -4,19 +4,21 @@ import { designPro, proMark } from '../../../shared/ui/pro.js';
 import { track } from '../../../shared/io/usage.js';
 import { COAT_MATERIALS, qwot } from '../../../shared/core/coatings.js';
 import { METAL_NAMES, metalCovers, metalNK } from '../../../shared/core/metals.js';
-import { coatMerit, coatNs, stackR } from '../../../shared/core/coatdesign.js';
+import { coatNs, stackR } from '../../../shared/core/coatdesign.js';
+import { bandMean, bandOf, bandWorst, coatPoints, filmMerit, judgedWorst, reflectAt } from '../../../shared/core/film-band.js';
 import {
   dsFix, FILM_GLASSES, FILM_PRESETS, FILM_TARGETS, filmCurves, filmPreset, filmSpec, newFilm, noFigures, normFilm, specKnown, subAbsorbed,
-  subClear, subIndex, subNoIndex, subOutOfRange, subTransRange
+  subClear, subIndex, subNoIndex, subOutOfRange, subTransRange, thickFringes
 } from '../../../shared/core/film.js';
 import { CATALOG } from '../../../shared/core/glass-catalog.js';
 import { catalogFind, catalogKey, catalogRange, rangeWords } from '../../../shared/core/glass-cat.js';
 import { linePlotSvg } from './plot.js';
 import { searchRun } from '../page/film-search.js';
-import { besideLimit, filmYieldOf, roundNear, roundWorse, runsShare, surfaceT } from '../../../shared/core/film-make.js';
-import { toast } from './bar.js';
+import { besideLimit, filmYieldOf, roundNear, roundWorse, runsKnown, runsShare, specNum, surfaceT } from '../../../shared/core/film-make.js';
+import { hushTyped, toast } from './bar.js';
+import { numBox, takeTyped } from './num-box.js';
 import { stackField } from '../core/film-field.js';
-import { placeSplit, placeStep } from '../../../shared/core/bench-place.js';
+import { placeNow, placeSplit, placeStep } from '../../../shared/core/bench-place.js';
 
 /* ==========================================================================
    The designer: the coating being worked on (film), its undo history, and the page drawn from it. What the stack is
@@ -49,11 +51,12 @@ export function setFilm(f, fresh) {
   else recordFilmStep(stepNow());
   limitsFor = {};
   film = normFilm(f);
-  workStale();
+  workStale(true);
   render();
 }
 /* a change: undoable, drawn, kept */
 export function edit(fn, quiet) {
+  if (trying) { fn(film); film = normFilm(film); return; }
   enterTyped();
   const before = snap(), step = stepNow();
   fn(film);
@@ -71,25 +74,24 @@ function filmStep(from, onto) {
   const text = snap(), name = film.name, s = placeSplit(from.pop());
   onto.push(stepNow());
   const d = JSON.parse(s.json); limitsFor = d.limitsFor || {};
-  film = normFilm(d); workStale(); render();
+  film = normFilm(d); workStale(s.at !== placeNow()); render();
   appHooks.filmBack(s.at, text, name); appHooks.filmChanged();
 }
 export function undo() { filmStep(filmPast, filmFuture); }
 export function redo() { filmStep(filmFuture, filmPast); }
 /* a newer version from the cloud taken up: nothing to undo behind it */
-export function forgetUndo() { filmPast.length = 0; filmFuture.length = 0; render(); }
+export function forgetUndo() { const some = filmPast.length > 1; filmPast.length = 0; filmFuture.length = 0; render(); return some; }          // (more than the opening itself)
 export const canUndo = () => filmPast.length > 0, canRedo = () => filmFuture.length > 0;
 
 /* ---------- the controls ---------- */
 const dsFmt = (v, p) => (isFinite(v) ? String(+(+v).toPrecision(p || 5)) : '—');
 /* an angle as it was given (56.602°, not 56.6°), so two that differ are told apart */
 const degText = v => dsFmt(v, 9) + '°';
-function dsNum(value, set, label, p) {
-  const i = h('input', { type: 'text', inputmode: 'decimal', value: p && p.dp !== undefined ? (+value).toFixed(p.dp) : dsFmt(value, p || 6), class: 'rt-lnum', 'aria-label': label, spellcheck: 'false' });
-  const go = () => { const v = +i.value; if (i.value.trim() !== '' && isFinite(v)) edit(() => set(v)); else render(); };
-  i.addEventListener('change', go);
-  i.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); go(); } });
-  return i;
+/* a number of the coating's: get() reads it, set(v) puts it in; o: unit, name (as it is said, the label's unless given),
+   p (figures shown) or dp (decimals), also (what may move with it: ui/num-box.js) */
+function dsNum(get, set, label, o = {}) {
+  return numBox({ value: o.dp !== undefined ? (+get()).toFixed(o.dp) : dsFmt(get(), o.p || 6), label, name: o.name || label.replace(/ \([^()]*\)$/, ''), unit: o.unit, now: get, also: o.also,
+    take: v => edit(() => set(v)), refused: render });
 }
 function dsSelect(options, value, set, label) {
   const s = h('select', { 'aria-label': label }, ...options.map(([v, t]) => h('option', { value: v, selected: String(v) === String(value) ? '' : null }, t)));
@@ -111,6 +113,7 @@ function dsHelp(short, long) {
    edit was never kept: it was gone on a reload) */
 let drawing = false, drawAgain = false;
 export function render() {
+  if (trying) return;
   if (drawing) { drawAgain = true; return; }
   if (pressed || leaving) { drawDue = true; return; }
   // (the keyboard's place put back once it is all drawn: a box that had it, drawn away, would report again)
@@ -127,11 +130,12 @@ let pressed = null, leaving = false, drawDue = false, settled = null;
 const drawIfDue = () => { if (drawDue) render(); };
 const textBox = t => !!t && t.tagName === 'INPUT' && !['checkbox', 'radio', 'file'].includes(t.type);
 /* words typed in a box of the page and not yet taken up (settled: the box whose words have been) */
-const halfTyped = t => textBox(t) && t !== settled && t.value !== t.defaultValue;
+export const halfTyped = t => textBox(t) && t !== settled && t.value !== t.defaultValue;
 /* What is typed and not entered yet is entered, as it is when the box is left, before anything is made of the coating or
    put in its place: another coating or a change from elsewhere (a search's result, a file, an example), when the box
    would stand for another thing; Ctrl+S and every button pressed (a file, the cloud, the PDF, a link); and the page
-   hidden, reloaded or closed. The substrate's search only when what it says is a glass */
+   reloaded or closed. The substrate's search only when what it says is a glass. While someone may still be typing (the page
+   hidden, a search ending) nothing is entered and no box is written in: filmWithTyped, boxLeft */
 const ourBox = t => document.getElementById('filmBody').contains(t) || t.id === 'filmName';
 export function enterTyped() {
   const t = document.activeElement;
@@ -140,10 +144,24 @@ export function enterTyped() {
   t.dispatchEvent(new Event('change', { bubbles: true }));
   entered = { t, v: t.value };
 }
+/* the coating as it would be with what is half typed entered, for the browser to keep while the page is hidden; null when
+   there is nothing half typed that is the coating's. The box's own handler is asked, on a copy */
+let trying = false;
+export function filmWithTyped() {
+  const t = document.activeElement;
+  if (drawing || !halfTyped(t) || !ourBox(t) || t.classList.contains('film-subsearch') || t.closest('#filmField')) return null;
+  const was = film, text = t.value, sel = [t.selectionStart, t.selectionEnd];
+  trying = true; hushTyped(true);
+  try { film = JSON.parse(snap()); t.dispatchEvent(new Event('change')); return snap() === JSON.stringify(was) ? null : film; }
+  finally { film = was; trying = false; hushTyped(false); if (t.value !== text) { t.value = text; t.setSelectionRange(...sel); } }
+}
+/* once no box of the coating's is being typed in: its words entered, or put back, and a moment gone by since the last key */
+let keyAt = 0;
+const typingNow = () => { const t = document.activeElement; return textBox(t) && ourBox(t) && (halfTyped(t) || (t !== settled && Date.now() - keyAt < 800)); };
+async function boxLeft(over) { while (typingNow() && !over()) await new Promise(r => setTimeout(r, 60)); }
 let entered = null;                                    // the box so entered: the browser's own report of the same words, as the box goes, is one too many
 export function wireDrawing() {
   window.addEventListener('pagehide', enterTyped, true);
-  window.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') enterTyped(); }, true);
   const body = document.getElementById('filmBody'), undoBtn = document.getElementById('btnUndo'), let1 = () => { pressed = null; drawIfDue(); };
   window.addEventListener('mousedown', e => { pressed = e.target; }, true);
   // (over: the click's own handlers draw as they like; a list of choices opened by the press stays while it is open)
@@ -155,8 +173,9 @@ export function wireDrawing() {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') enterTyped();
     if (pressed && (e.ctrlKey || e.metaKey || e.key === 'Escape' || e.key === 'Tab')) pressed = null;
   }, true);
-  window.addEventListener('input', e => { if (settled === e.target) settled = null; if (entered && entered.t === e.target) entered = null; if (ourBox(e.target) && halfTyped(e.target)) undoBtn.disabled = false; }, true);   // (there is something to undo: what is being typed)
+  window.addEventListener('input', e => { keyAt = Date.now(); if (settled === e.target) settled = null; if (entered && entered.t === e.target) entered = null; if (ourBox(e.target) && halfTyped(e.target)) undoBtn.disabled = false; }, true);   // (there is something to undo: what is being typed)
   window.addEventListener('change', e => {
+    if (trying) return;
     if (entered && entered.t === e.target && entered.v === e.target.value) { entered = null; e.stopImmediatePropagation(); return; }
     if (pressed === e.target) pressed = null;
     if (!textBox(e.target)) return;
@@ -241,33 +260,40 @@ function settingsCard(spec) {
   const S = film.spec, tb = h('tbody');
   tb.append(
     propRow('Target', dsSelect(Object.entries(FILM_TARGETS), S.target, v => edit(f => setTarget(f, v)), 'What the coating is for')),
-    ...(S.target === 'split' ? [propRow('Reflectance wanted', dsNum(S.R, v => { film.spec.R = v; }, 'Reflectance wanted (%)'), '%')] : []),
-    ...(S.target === 'edge' ? [propRow('Edge', dsNum(S.edge, v => { film.spec.edge = v; }, 'Edge wavelength (nm)'), 'nm'),
+    ...(S.target === 'split' ? [propRow('Reflectance wanted', dsNum(() => film.spec.R, v => { film.spec.R = v; }, 'Reflectance wanted (%)', { unit: '%' }), '%')] : []),
+    ...(S.target === 'edge' ? [propRow('Edge', dsNum(() => film.spec.edge, v => { film.spec.edge = v; }, 'Edge wavelength (nm)', { unit: 'nm' }), 'nm'),
       propRow('Passes', dsSelect([['below', 'Shorter λ'], ['above', 'Longer λ']], S.passBelow ? 'below' : 'above', v => edit(f => { f.spec.passBelow = v === 'below'; }), 'Which side passes'))] : []),
-    propRow('Reference λ₀', dsNum(S.design, v => { film.spec.design = v; }, 'Design wavelength (nm)'), 'nm'),
-    propRow('Band from', dsNum(S.lo, v => { film.spec.lo = v; film.spec.hi = Math.max(v, film.spec.hi); }, 'Band from (nm)'), 'nm'),
-    propRow('Band to', dsNum(S.hi, v => { film.spec.hi = Math.max(film.spec.lo, v); }, 'Band to (nm)'), 'nm'),
+    propRow('Reference λ₀', dsNum(() => film.spec.design, v => { film.spec.design = v; }, 'Design wavelength (nm)', { unit: 'nm', name: 'Reference λ₀' }), 'nm'),
+    propRow('Band from', dsNum(() => film.spec.lo, v => { film.spec.lo = v; film.spec.hi = Math.max(v, film.spec.hi); }, 'Band from (nm)', { unit: 'nm', also: [{ name: 'Band to', now: () => film.spec.hi }] }), 'nm'),
+    propRow('Band to', dsNum(() => film.spec.hi, v => { film.spec.hi = Math.max(film.spec.lo, v); }, 'Band to (nm)', { unit: 'nm' }), 'nm'),
     propRow('Angles', dsSelect([['upto', 'Up to'], ['band', 'A band']], S.angles, v => edit(f => { f.spec.angles = v; if (v === 'band' && !(f.spec.theta > 0)) { f.spec.theta0 = 40; f.spec.theta = 50; } }), 'How the angles are judged')),
-    ...(S.angles === 'band' ? [propRow('Angles from', dsNum(S.theta0, v => { film.spec.theta0 = v; film.spec.theta = Math.max(v, film.spec.theta); }, 'Smallest angle of incidence (degrees)', 9), '°'),
-      propRow('Angles to', dsNum(S.theta, v => { film.spec.theta = v; film.spec.theta0 = Math.min(v, film.spec.theta0); }, 'Largest angle of incidence (degrees)', 9), '°')]
-      : [propRow('Angles up to', dsNum(S.theta, v => { film.spec.theta = v; }, 'Largest angle of incidence (degrees)'), '°')]),
+    ...(S.angles === 'band' ? [propRow('Angles from', dsNum(() => film.spec.theta0, v => { film.spec.theta0 = v; film.spec.theta = Math.max(v, film.spec.theta); }, 'Smallest angle of incidence (degrees)', { unit: '°', p: 9, name: 'Angles from', also: [{ name: 'Angles to', now: () => film.spec.theta }] }), '°'),
+      propRow('Angles to', dsNum(() => film.spec.theta, v => { film.spec.theta = v; film.spec.theta0 = Math.min(v, film.spec.theta0); }, 'Largest angle of incidence (degrees)', { unit: '°', p: 9, name: 'Angles to', also: [{ name: 'Angles from', now: () => film.spec.theta0 }] }), '°')]
+      : [propRow('Angles up to', dsNum(() => film.spec.theta, v => { film.spec.theta = v; }, 'Largest angle of incidence (degrees)', { unit: '°', name: 'Angles up to' }), '°')]),
     propRow('Polarisation', dsSelect([['avg', 'Mean of s and p'], ['s', 's'], ['p', 'p']], S.pol, v => edit(f => { f.spec.pol = v; }), 'Polarisation judged')),
-    propRow('Incident medium n', dsNum(S.n0, v => { film.spec.n0 = Math.max(1, v); }, 'Index of the medium the light comes from'), ''),
+    propRow('Incident medium n', dsNum(() => film.spec.n0, v => { film.spec.n0 = Math.max(1, v); }, 'Index of the medium the light comes from', { name: 'Incident medium n' }), ''),
     propRow('Substrate', substrateCell(S)),
     S.sub.glass ? propRow('Substrate n at λ₀', h('span', { class: 'mono' }, subClear(S.sub, S.design) ? dsFmt(spec.ns, 5) : '—'), '')
-      : propRow('Substrate n', dsNum(S.sub.n, v => { film.spec.sub = { n: Math.max(1, v) }; }, 'Substrate index'), ''));
+      : propRow('Substrate n', dsNum(() => film.spec.sub.n, v => { film.spec.sub = { n: Math.max(1, v) }; }, 'Substrate index', { name: 'Substrate n' }), ''));
   if (S.sub.glass) {
-    const lost = subAbsorbed(S.sub, S.design), r = subTransRange(S.sub), row = propRow('Substrate absorbs at λ₀', h('span', { class: 'mono' }, lost === null ? 'not held' : lost > 0 ? dsFmt(100 * lost, 3) : '0'), lost === null ? '' : '% in 10 mm');
-    row.title = (lost !== null ? 'From its maker\u2019s internal transmission table.' : r ? 'Its maker\u2019s transmission table runs ' + rangeWords(r) + ': none is held at λ₀.' : 'No maker\u2019s transmission table is held for it.') + ' The coating\u2019s own figures are its face\u2019s alone, into the substrate, and do not count it.';
+    const lost = subAbsorbed(S.sub, S.design), r = subTransRange(S.sub), row = propRow('Absorbed in 10 mm at λ₀', h('span', { class: 'mono' }, lost === null ? 'no data' : lost > 0 ? dsFmt(100 * lost, 3) : '0'), lost === null ? '' : '%');
+    row.title = (lost !== null ? 'From its maker\u2019s internal transmission table.' : r ? 'Its maker\u2019s transmission table runs ' + rangeWords(r) + ', and λ₀ is outside it.' : 'Its maker\u2019s transmission table is not among the ones here.') + ' The coating\u2019s own figures are its face\u2019s alone, into the substrate, and do not count it.';
     tb.append(row);
   }
   const out = section('Design', h('table', { class: 'film-props' }, tb));
   // (no index to go by somewhere in the band or at λ₀: core/film.js specKnown)
   const none = noFigures(film, spec);
   if (none) out.append(h('p', { class: 'film-warn', id: 'filmNoIndex' }, none + (!subClear(S.sub, S.design) ? ': choose a design wavelength where it is, or another substrate.' : ': choose a band it covers, or another substrate.') + ' Until then no figures are given.'));
+  if (S.design < S.lo || S.design > S.hi) out.append(h('p', { class: 'rt-lsub', id: 'filmOffBand' }, 'λ₀, ' + specNum(S.design) + ' nm, is outside the band.'));
   const oor = subOutOfRange(S.sub, Math.min(S.lo, S.design), Math.max(S.hi, S.design));
-  if (oor) out.append(h('p', { class: 'film-warn' }, S.sub.glass + '\u2019s formula is fitted over ' + rangeWords(oor) + ': the band runs ' + dsFmt(Math.min(S.lo, S.design), 5) + '\u2013' + dsFmt(Math.max(S.hi, S.design), 5) + ' nm, so its index outside the range is extrapolated.'));
-  out.append(dsHelp('Merit: mean square of R against the target over the band and angles.',
+  if (oor) {
+    const off = subOutOfRange(S.sub, S.design, S.design) ? ['λ₀, ' + specNum(S.design) + ' nm,'] : [], band = subOutOfRange(S.sub, S.lo, S.hi);
+    if (band) off.push('the band, ' + specNum(S.lo) + '\u2013' + specNum(S.hi) + ' nm,');
+    out.append(h('p', { class: 'film-warn', id: 'filmBeyond' }, S.sub.glass + '\u2019s formula is fitted over ' + rangeWords(oor) + '. ' + off.join(' and ').replace(/^the/, 'The') + (off.length > 1 ? ' run' : band ? ' runs' : ' is') + ' beyond it, where its index is extrapolated.'));
+  }
+  const thick = thickFringes(film, spec);
+  if (thick) out.append(h('p', { class: 'film-warn', id: 'filmThick' }, thick));
+  out.append(dsHelp('Merit: mean square of R against the target over the band and angles. Lower is better.',
     'An edge’s own wavelength ± 2% is left out, as no stack turns in no width. The stack is worked out with the thin-film model JEKray traces with, and the substrate’s index is taken at each wavelength, as the bench takes it: on a face of the same glass, with light from the air, a coating reflects and passes there what it does here.'));
   out.classList.add('rt-lcond');
   return out;
@@ -319,13 +345,17 @@ function plotsCard() {
   linePlotSvg(b, { id: 'angle', label: Q + ' against angle at ' + dsFmt(spec.design, 5) + ' nm', xTitle: 'Angle of incidence (°)', yTitle: q + ' (%)', xName: '°', yUnit: '%', xr: [0, 89], yr: [0, angTop],
     series: [{ label: q + 's', cls: 's0', xs: C.A.degs, ys: C.A.s.map(v => 100 * v) }, { label: q + 'p', cls: 's1', xs: C.A.degs, ys: C.A.p.map(v => 100 * v) }] });
   // under the wavelength plot: the band's mean, largest and smallest at each angle drawn
-  const known = specKnown(spec), stat = R => (known ? [R.reduce((x, y) => x + y, 0) / R.length, Math.max(...R), Math.min(...R)] : [NaN, NaN, NaN]);
-  const bandRows = [[deg(a0), ...stat(C.R0).map(dsR)], ...(C.Rt ? [[deg(spec.theta), ...stat(C.Rt).map(dsR)]] : [])];
+  const known = specKnown(spec), N = coatPoints(film.layers, spec), Rat = reflectAt(film.layers, spec), Tat = (nm, ci) => surfaceT(film.layers, spec, ci, nm);
+  const qAt = q === 'R' ? Rat : q === 'T' ? Tat : (nm, ci) => { const a = 1 - Rat(nm, ci) - Tat(nm, ci); return a < 1e-9 ? 0 : a; };
+  const stat = d => { if (!known) return [NaN, NaN, NaN]; const b = bandOf(qAt, spec, [d], N); return [bandMean(b), bandWorst(b, 'le').v, bandWorst(b, 'ge').v]; };
+  const bandRows = [[deg(a0), ...stat(a0).map(dsR)], ...(C.Rt ? [[deg(spec.theta), ...stat(spec.theta).map(dsR)]] : [])];
   // the bare substrate as the coating is judged: at each of those angles, in the polarisation asked
   const bareAt = d => { const c = Math.cos(d * Math.PI / 180); return known ? q === 'T' ? surfaceT([], spec, c, spec.design) : stackR([], spec.n0, spec.ns, c, spec.design, spec.pol) : NaN; };
   const bare = [...new Set([a0, spec.theta])].map(d => dsR(bareAt(d)) + ' % at ' + deg(d)).join(', ');
+  // the furthest from the target over the band and every angle judged, as Make it has it, and where
+  const w = known && q === 'R' ? judgedWorst(film.layers, spec) : null, worst = w ? ' · ' + w.what + ': ' + dsLim(100 * w.v, w.op) + '%, at ' + specNum(+w.nm.toFixed(1)) + ' nm' + (spec.theta > a0 ? ' and ' + deg(w.deg) : '') : '';
   a.append(miniTable('filmFigures', Q + ' over the band', ['Angle', q + ' mean (%)', q + ' max (%)', q + ' min (%)'], bandRows,
-    'Merit ' + dsFix(known ? coatMerit(film.layers, spec) : NaN, 3) + (q === 'A' ? '' : ' · bare substrate at λ₀, ' + ({ avg: 'mean of s and p', s: 's', p: 'p' }[spec.pol]) + ': ' + bare)));
+    'Merit ' + dsFix(known ? filmMerit(film.layers, spec) : NaN, 3) + (known ? ' (lower is better)' : '') + (q === 'R' ? worst : q === 'T' ? ' · T is through this one face, into the substrate' : '') + (q === 'A' ? '' : ' · bare substrate at λ₀, ' + ({ avg: 'mean of s and p', s: 's', p: 'p' }[spec.pol]) + ': ' + bare)));
   // under the angle plot: s, p and their mean at λ₀, square on and at the angles judged
   const angs = [...new Set([0, a0, spec.theta])], ci = d => Math.cos(d * Math.PI / 180);
   const at = (d, pol) => {
@@ -359,14 +389,18 @@ function layersCard(spec) {
     for (const [m, nm] of Object.entries(METAL_NAMES)) opts.push(['metal:' + m, nm + ' (' + m + ', metal)']);
     opts.push(['custom', 'Index of my own…']);
     const mat = dsSelect(opts, L.metal ? 'metal:' + L.metal : String(+L.n), v => {
-      if (v === 'custom') { const n = +prompt('The layer’s index', String(L.n)); if (isFinite(n) && n >= 1) edit(f => { f.layers[k].n = n; delete f.layers[k].metal; }); else render(); }
-      else if (v.startsWith('metal:')) edit(f => { const was = f.layers[k].metal; f.layers[k].metal = v.slice(6); if (!was) f.layers[k].d = 100; });
+      if (v === 'custom') {
+        const t = prompt('The layer’s index', String(L.n));
+        if (t === null) { render(); return; }
+        takeTyped(t, { name: 'Layer ' + (k + 1) + ' index', now: () => film.layers[k].n, refused: render, take: n => edit(f => { f.layers[k].n = n; delete f.layers[k].metal; }) });
+      }
+      else if (v.startsWith('metal:')) { const was = L.metal; edit(f => { f.layers[k].metal = v.slice(6); if (!was) f.layers[k].d = 100; }); if (!was) toast('Layer ' + (k + 1) + ' is 100 nm of ' + METAL_NAMES[v.slice(6)].toLowerCase() + ' now'); }
       else edit(f => { const was = f.layers[k].metal; f.layers[k].n = +v; delete f.layers[k].metal; if (was) f.layers[k].d = qwot(+v, f.spec.design); });
     }, 'Layer ' + (k + 1) + ' material');
     const nk = L.metal ? metalNK(L.metal, spec.design) : null;
     const nCell = L.metal ? h('span', { title: 'n − ik at λ₀' + (metalCovers(L.metal, spec.design) ? '' : ': beyond its table, its nearest value') }, nk[0].toFixed(3) + ' − ' + nk[1].toFixed(3) + 'i') : (+L.n).toFixed(3);
     tb.append(h('tr', { class: L.metal ? 'film-metal' : null }, h('td', { class: 'n mono' }, String(k + 1)), h('td', null, mat), h('td', { class: 'n mono' }, nCell),
-      h('td', { class: 'n' }, dsNum(L.d, v => { film.layers[k].d = Math.max(0.01, v); }, 'Layer ' + (k + 1) + ' thickness (nm)', { dp: 2 })),
+      h('td', { class: 'n' }, dsNum(() => film.layers[k].d, v => { film.layers[k].d = Math.max(0.01, v); }, 'Layer ' + (k + 1) + ' thickness (nm)', { unit: 'nm', dp: 2 })),
       h('td', { class: 'n mono' }, L.metal ? '—' : (L.d / qw).toFixed(3)),
       h('td', { class: 'acts' }, L.metal ? null : h('button', { class: 'film-tbtn', type: 'button', title: 'Make this layer a quarter wave at λ₀', onclick: () => edit(f => { f.layers[k].d = qwot(f.layers[k].n, f.spec.design); }) }, 'λ/4'),
         h('button', { class: 'film-tbtn', type: 'button', title: 'Remove layer ' + (k + 1), 'aria-label': 'Remove layer ' + (k + 1), onclick: () => edit(f => { f.layers.splice(k, 1); }) }, '✕'))));
@@ -377,11 +411,11 @@ function layersCard(spec) {
     h('tr', { class: 'film-total' }, h('td'), h('th', { scope: 'row' }, layers.length + (layers.length === 1 ? ' layer' : ' layers')), h('td'), h('td', { class: 'n mono' }, total.toFixed(2)), h('td'), h('td'))));
   const pre = dsSelect([['', 'Preset…'], ...FILM_PRESETS], '', v => { if (v) edit(f => { f.layers = filmPreset(v, f.spec.design); }); }, 'A preset stack');
   const opt = proMark(h('button', { class: 'rt-btn primary', type: 'button', id: 'filmOptimise', title: 'Nelder–Mead on the thicknesses, from where they stand, against the target over the band and the angles' }, 'Optimise thicknesses'), 'optimise a coating');
-  opt.addEventListener('click', () => pressWork('optimise', optimiseNow));
+  opt.addEventListener('click', () => pressWork(opt, 'optimise', optimiseNow));
   const needle = proMark(h('button', { class: 'rt-btn', type: 'button', id: 'filmNeedle', title: 'Needle optimisation: thin layers tried at every place in the stack, the best put in and the thicknesses settled, round by round' }, 'Add layers (needle)'), 'optimise a coating');
-  needle.addEventListener('click', () => pressWork('needle', () => searchNow('needle')));
+  needle.addEventListener('click', () => pressWork(needle, 'needle', () => searchNow('needle')));
   const mats = proMark(h('button', { class: 'rt-btn', type: 'button', id: 'filmMaterials', title: 'Each layer tried as each material of the list, keeping its optical thickness; the best kept, then the thicknesses settled' }, 'Choose materials'), 'optimise a coating');
-  mats.addEventListener('click', () => pressWork('materials', () => searchNow('materials')));
+  mats.addEventListener('click', () => pressWork(mats, 'materials', () => searchNow('materials')));
   return workShown(section('Layers',
     h('div', { class: 'film-twrap' }, tbl),
     h('div', { class: 'film-tools' }, opt,
@@ -412,27 +446,27 @@ function fieldCard(spec) {
   out.id = 'filmField';
   if (!fieldView.open) return out;
   if (!film.layers.length) { out.append(h('p', { class: 'rt-lsub' }, 'No layers: add one to see the field in it.')); return out; }
-  const F = filmField(film, fieldView), num = (v, set, label) => {
-    const i = h('input', { type: 'text', inputmode: 'decimal', value: dsFmt(v, 5), class: 'rt-lnum', 'aria-label': label, spellcheck: 'false' });
-    const go = () => { const x = +i.value; if (i.value.trim() !== '' && isFinite(x)) set(x); render(); };
-    i.addEventListener('change', go); i.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); go(); } });
-    return i;
-  };
-  out.querySelector('.film-tolline').replaceChildren('At', num(F.nm, v => { fieldView.nm = v > 0 ? v : null; }, 'Wavelength for the field (nm)'), 'nm,',
-    num(F.deg, v => { fieldView.deg = Math.max(0, Math.min(89, v)); }, 'Angle of incidence for the field (degrees)'), '°,',
+  const F = filmField(film, fieldView), num = (key, lo, hi, label, unit) => numBox({ value: dsFmt(F[key], 5), label, name: label.replace(/ \(.*$/, ''), unit, now: () => (fieldView[key] === null ? F[key] : fieldView[key]), refused: render,
+    take: v => { fieldView[key] = Math.min(hi, Math.max(lo, v)); render(); } });
+  out.querySelector('.film-tolline').replaceChildren('At', num('nm', 100, 20000, 'Wavelength for the field (nm)', 'nm'), 'nm,',
+    num('deg', 0, 89, 'Angle of incidence for the field (degrees)', '°'), '°,',
     dsSelect([['s', 's'], ['p', 'p']], F.pol, v => { fieldView.pol = v; keepField(); render(); }, 'Polarisation for the field'));
   if (!isFinite(F.surface)) { out.append(h('p', { class: 'rt-lsub' }, film.spec.sub.glass + ': ' + subNoIndex(film.spec.sub, F.nm) + ', so there is no field to show there.')); return out; }
   const pl = h('div'), top = Math.max(...F.E2);
   linePlotSvg(pl, { id: 'field', H: 190, label: '|E|² against depth at ' + dsFmt(F.nm, 5) + ' nm, ' + degText(F.deg) + ', ' + F.pol + ' (1 = the incident wave)',
     xTitle: 'Depth from the outer surface (nm)', yTitle: '|E|²', xName: 'nm', yUnit: '', yr: [0, Math.max(0.5, 1.1 * top)], marks: F.bounds,
     series: [{ label: '|E|²', cls: 's0', xs: F.z, ys: F.E2 }] });
-  const hi = F.peaks.reduce((a, b) => (b.E2 > a.E2 ? b : a)), edge = F.edges.slice(0, -1).reduce((a, v, k) => (v > a.v ? { v, k } : a), { v: -1, k: 0 });
+  const N = film.layers.length, hi = F.peaks.reduce((a, b) => (b.E2 > a.E2 ? b : a)), onto = F.bounds.findIndex(z => Math.abs(z - hi.z) < 1e-6), edge = F.edges.slice(0, -1).reduce((a, v, k) => (v > a.v ? { v, k } : a), { v: -1, k: 0 });
   const mat = L => (L.metal ? METAL_NAMES[L.metal] || L.metal : (COAT_MATERIALS.find(([v]) => Math.abs(+v - L.n) < 1e-9) || [0, 'n = ' + dsFmt(L.n, 4)])[1].replace(/ \([\d.]+\)$/, ''));
+  const layer = j => j + ' (' + mat(film.layers[j - 1]) + ')', between = k => (k === N ? 'layer ' + layer(N) + ' and the substrate' : 'layers ' + layer(k) + ' and ' + layer(k + 1));
+  // (a peak on a boundary is in both of the layers that meet there)
   const rows = [['Outer surface', dsFix(F.surface, 3), '0'],
-    ['Highest, layer ' + hi.layer + ' (' + mat(film.layers[hi.layer - 1]) + ')', dsFix(hi.E2, 3), dsFix(hi.z, 1)],
+    ['Highest, ' + (onto < 0 ? 'in layer ' + layer(hi.layer) : onto ? 'between ' + between(onto) : 'at the outer surface'), dsFix(hi.E2, 3), dsFix(hi.z, 1)],
     ['Highest at an interface', dsFix(edge.v, 3), dsFix(F.bounds[edge.k], 1)],
+    ...F.bounds.slice(1, -1).map((z, i) => ['Between ' + between(i + 1), dsFix(F.edges[i + 1], 3), dsFix(z, 1)]),
     ['Into the substrate', dsFix(F.E2[F.E2.length - 1], 3), dsFix(F.bounds[F.bounds.length - 1], 1)]];
   out.append(h('div', { class: 'rt-lpair' }, miniTable('filmFieldTable', 'Field in the stack', ['Where', '|E|²', 'Depth (nm)'], rows, 'Dashed lines on the plot: the interfaces.', true), pl));
+  out.querySelector('.film-twrap').classList.add('film-long');
   return out;
 }
 /* ---------- the tabs: Design, Tolerance, Make it (kept in this browser, per viewer) ---------- */
@@ -452,13 +486,14 @@ export const filmTolResult = () => (filmTol && filmTol.key === tolKey() ? filmTo
 function tolCard() {
   const T = film.tol, res = filmTol && filmTol.key === tolKey() ? filmTol.result : null;
   const run = proMark(h('button', { class: 'rt-btn primary', type: 'button', id: 'filmTolRun', title: 'Monte Carlo: every layer’s thickness off by a normal error of this σ, run after run' }, 'Run'), 'tolerance a coating');
-  run.addEventListener('click', () => pressWork('tolerance', tolNow));
+  run.addEventListener('click', () => pressWork(run, 'tolerance', tolNow));
   const out = workShown(section('Tolerance',
     h('div', { class: 'film-tools film-tolset' },
-      h('span', { class: 'film-tolline' }, 'Each layer off by σ', dsNum(T.sigma, v => { film.tol.sigma = v; }, 'Thickness error σ', 4),
+      h('span', { class: 'film-tolline' }, 'Each layer off by σ', dsNum(() => film.tol.sigma, v => { film.tol.sigma = v; }, 'Thickness error σ', { unit: T.kind === 'rel' ? '%' : 'nm', p: 4 }),
         dsSelect([['rel', '% of its thickness'], ['abs', 'nm']], T.kind, v => edit(f => { f.tol.kind = v; }), 'σ as a share or in nm'),
-        'over', dsNum(T.runs, v => { film.tol.runs = Math.round(v); }, 'Runs', 4), 'runs'), run, workLine())));
-  if (!res) { out.append(h('p', { class: 'rt-lsub' }, 'Run to see how the coating fares as made: the spread of its reflectance and merit over the runs, and how many runs meet the limits set in Make it.')); return out; }
+        'over', dsNum(() => film.tol.runs, v => { film.tol.runs = Math.round(v); }, 'Runs', { unit: 'runs', p: 4 }), 'runs'), run, workLine())));
+  const sigma = 'σ is how far a layer is typically off: about two in three are within it, and one in twenty is off by more than twice as much. ';
+  if (!res) { out.append(h('p', { class: 'rt-lsub' }, sigma + 'Run to see how the coating fares as made: the spread of its reflectance and merit over the runs, and how many runs meet the limits set in Make it.')); return out; }
   // (each beside the limit of the same name in Make it, where there is one)
   const limits = Object.fromEntries(filmYieldResult().rows.map(r => [r.key, r.value]));
   const rows = res.rows.map(r => (r.key === 'merit' ? [r.label, dsFix(r.nominal, 3), dsFix(r.median, 3), dsLim(r.nine, r.op)]
@@ -467,12 +502,12 @@ function tolCard() {
     h('thead', null, h('tr', null, ...['', 'Nominal', 'Median', '9 runs in 10'].map((t, k) => h('th', { scope: 'col', class: k ? 'n' : null }, t)))),
     h('tbody', null, ...rows.map(r => h('tr', null, h('th', { scope: 'row', class: 'lbl' }, r[0]), ...r.slice(1).map(v => h('td', { class: 'n mono' }, v))))))));
   const pl = h('div');
-  out.append(h('div', { class: 'rt-lpair' }, tbl, pl));
+  out.append(h('p', { class: 'rt-lsub' }, sigma + '9 runs in 10 do as well as the last column, or better.'), h('div', { class: 'rt-lpair' }, tbl, pl));
   const a0 = filmSpec(film).theta0 || 0;
   linePlotSvg(pl, { id: 'tol', H: 190, label: 'Reflectance at ' + degText(a0) + ' over ' + res.tol.runs + ' runs, σ ' + res.tol.sigma + (res.tol.kind === 'rel' ? ' %' : ' nm'), xTitle: 'Wavelength (nm)', yTitle: 'R (%)', xName: 'nm', yUnit: '%',
     yr: [0, Math.min(100, Math.max(0.5, 1.15 * 100 * Math.max(...res.p95)))],
     series: [{ label: 'nominal', cls: 's0', xs: res.nms, ys: res.nominal.map(v => 100 * v) }, { label: 'median', cls: 's1', xs: res.nms, ys: res.p50.map(v => 100 * v) },
-      { label: '5th and 95th percentiles', cls: 'tgt', dash: true, xs: res.nms, ys: res.p95.map(v => 100 * v) }, { label: '', cls: 'tgt', dash: true, xs: res.nms, ys: res.p5.map(v => 100 * v) }] });
+      { label: '5th and 95th percentiles: 9 runs in 10 are between them at each wavelength', cls: 'tgt', dash: true, xs: res.nms, ys: res.p95.map(v => 100 * v) }, { label: '', cls: 'tgt', dash: true, xs: res.nms, ys: res.p5.map(v => 100 * v) }] });
   const y = yieldPart(); if (y) out.append(y);
   return out;
 }
@@ -492,6 +527,7 @@ function yieldPart() {
   const out = h('div', { class: 'film-part', role: 'group', 'aria-label': 'Yield', id: 'filmYield' }, h('h3', null, 'Yield'));
   const ops = { le: '≤ ', ge: '≥ ' };
   out.append(h('p', { class: 'film-yield', id: 'filmYieldLine' }, h('strong', { class: 'mono' }, runsShare(Y.pass, Y.runs) + ' %'), ' of ' + Y.runs + ' runs meet every limit (' + Y.pass + ' of ' + Y.runs + ').'),
+    h('p', { class: 'rt-lsub', id: 'filmYieldKnown' }, runsKnown(Y.pass, Y.runs) + ' More runs narrow that.'),
     h('div', { class: 'film-twrap film-perf' }, h('table', { class: 'film-results', id: 'filmYieldTable', 'aria-label': 'Yield' },
       h('thead', null, h('tr', null, ...['Limit (%)', 'Band', 'Required', 'Nominal', '9 runs in 10', 'Runs meeting it (%)'].map((t, k) => h('th', { scope: 'col', class: k > 1 ? 'n' : null }, t)))),
       h('tbody', null, ...Y.rows.map(r => h('tr', null, h('th', { scope: 'row', class: 'lbl' }, r.label), h('td', null, r.where),
@@ -503,7 +539,7 @@ function yieldPart() {
    Each is gone through off the page's thread (page/film-search.js), one at a time whatever is drawn meanwhile (work). The
    button that started it becomes Stop once it has taken long enough to be seen (WORK_SIGN), with how far it has come
    beside it; the others wait. What it comes to is put in only on the coating it was started from: a change to the layers
-   or to what they are judged by, or another coating opened, ends it there and then, and the page says so (workNote, until
+   or to what they are judged by, or another coating put in its place (one the same in every layer too), ends it there and then, and the page says so (workNote, until
    the next is started). */
 const WORK_SIGN = 400;
 const WORKS = {
@@ -532,9 +568,10 @@ function workShown(root) {
   line.classList.toggle('film-warn', !W);
   return root;
 }
-/* its button: starts it, or, once it says Stop, stops it (a second press before then is one too many) */
-function pressWork(kind, start) {
-  if (!work) start();
+/* its button (b): starts it, or, once it says Stop, stops it (a second press before then is one too many). One that said
+   Stop as it was pressed starts nothing, though what it was to stop has ended meanwhile */
+function pressWork(b, kind, start) {
+  if (!work) { if (!b.dataset.stop) start(); }
   else if (work.kind === kind && work.shown) { filmStop(); toast(kind === 'tolerance' ? 'Stopped: nothing is kept of this run' : 'Stopped: the coating is as it was'); }
 }
 export function filmStop() {
@@ -542,8 +579,9 @@ export function filmStop() {
   const w = work; work = null;
   w.run.stop(); render();
 }
-function workStale() {
-  if (!work || workKey(work.kind) === work.key) return;
+/* (other: another coating has taken its place. What was started on the one before is not for it, the same layers or not) */
+function workStale(other) {
+  if (!work || (!other && workKey(work.kind) === work.key)) return;
   const w = work, W = WORKS[w.kind]; work = null;
   w.run.stop();
   workNote = { tab: W.tab, text: W.name + ' was stopped: the coating was changed while it ran, so nothing of it was put in.' };
@@ -559,7 +597,9 @@ async function workOn(kind, land) {
   setTimeout(() => { if (work === w) { w.shown = true; workShown(document); } }, WORK_SIGN);
   let out = null, why = '';
   try { out = await w.run.result; } catch (err) { why = WORKS[kind].name + ' failed: ' + err.message; }
-  enterTyped(); workStale();
+  // (a box half typed in: what it came to waits until that is entered or put back, and is put in if nothing changed)
+  if (out && typingNow()) { w.words = 'Done: it goes in once what you are typing is entered'; w.shown = true; workShown(document); await boxLeft(() => work !== w); }
+  workStale();
   if (work !== w) return null;
   work = null;
   if (out) land(out); else toast(why, true);
@@ -585,7 +625,7 @@ export async function searchNow(kind) {
   return workOn(kind, o => {
     if (o.after < o.before) edit(f => { f.layers = o.layers; });
     track('optimise', 'film-' + kind);
-    toast(o.after < o.before ? 'Merit ' + dsFix(o.before, 3) + ' to ' + dsFix(o.after, 3) + (kind === 'needle' ? ', ' + o.layers.length + ' layers' : ', ' + o.changed + (o.changed === 1 ? ' layer' : ' layers') + ' of another material')
+    toast(o.after < o.before ? 'Merit ' + dsFix(o.before, 3) + ' to ' + dsFix(o.after, 3) + (kind === 'needle' ? ', ' + o.layers.length + ' layers' : ', ' + (o.changed ? o.changed + (o.changed === 1 ? ' layer' : ' layers') + ' of another material' : 'the thicknesses alone'))
       : kind === 'needle' ? 'No layer added helps: this stack is as good as a needle can make it' : 'No other material helps: these are the best of the list', o.after >= o.before);
   });
 }

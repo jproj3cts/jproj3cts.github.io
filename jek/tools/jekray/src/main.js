@@ -315,6 +315,7 @@ import './../../shared/worker/shim.js';
 import './page/workers.js';
 import './page/script-worker.js';
 import './worker/main.js';
+import './../../shared/core/film-band.js';
 import './../../shared/core/film-tol.js';
 import './../../shared/core/film-make.js';
 import './../../shared/core/film.js';

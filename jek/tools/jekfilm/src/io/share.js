@@ -4,6 +4,7 @@ import { goal, track } from '../../../shared/io/usage.js';
 import { account, accountsOn, api } from '../../../shared/io/account.js';
 import { shareLinksInto, shareWords, sharesOpen } from '../../../shared/io/share-links.js';
 import { h } from '../../../shared/ui/dom.js';
+import { stayNote } from '../../../shared/ui/stay-note.js';
 import { FILM_FORMAT, filmText, normFilm } from '../../../shared/core/film.js';
 import { film } from '../ui/designer.js';
 import { toast } from '../ui/bar.js';
@@ -15,7 +16,7 @@ import { filmAutosave, openFilmData } from './files.js';
    'g' plain where the browser cannot compress), or, with an account, kept by the API as a short link, /f/ and ten
    capitals on the site (jek-api src/links.js, the same store as the other apps' links with JEKfilm's own letters; the
    site's 404 page forwards /f/<id> here as #s=<id>, and the other apps send JEKfilm's links here). Making a short link
-   is JEKrayPro's; anyone opens one, and the coating opened is a copy, linked to nothing.
+   needs an account (a free one keeps three at once, JEKrayPro any number); anyone opens one, and the coating opened is a copy, linked to nothing.
    ========================================================================== */
 const fb64u = bytes => { let t = ''; for (let i = 0; i < bytes.length; i += 0x8000) t += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(t).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
 const funb64u = t => { const s2 = atob(t.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((t.length + 3) % 4)); const u = new Uint8Array(s2.length); for (let i = 0; i < s2.length; i++) u[i] = s2.charCodeAt(i); return u; };
@@ -60,7 +61,7 @@ function filmShareWindow(made, why) {
   const act = made ? h('button', { class: 'rt-btn primary', type: 'button', id: 'filmShareCopy', onclick: () => { box.select(); navigator.clipboard.writeText(made.url).then(() => { act.textContent = 'Copied'; }, () => {}); } }, 'Copy link')
     : h('button', { class: 'rt-btn primary', type: 'button', id: 'filmShareMake', onclick: () => { act.disabled = true; shareFilm().catch(filmShareFailed).finally(() => { act.disabled = false; }); } }, 'Make a link');
   dlg.replaceChildren(h('h2', { id: 'filmShareTitle' }, 'Share this coating'), box || '',
-    h('p', { class: 'rt-subsmall' }, !made ? (why || '') + shareWords('this coating') : made.id ? 'Anyone with the link opens this coating as it is now, as a copy of their own. The link is kept with your account until you delete it below, or in JEKsuite’s My links.'
+    h('p', { class: 'rt-subsmall' }, !made ? (why || '') + shareWords('this coating') : made.id ? 'Anyone with the link opens this coating as it is now, as a copy of their own. The link is kept with your account until you delete it below, or under Shared links in JEKsuite.'
       : made.url.length.toLocaleString() + ' characters. Anyone with the link opens this coating as it is now; it travels in the link itself.'),
     links, h('div', { class: 'rt-actions' }, h('button', { class: 'rt-btn', type: 'button', onclick: () => dlg.close() }, 'Close'), act));
   if (!made || made.id) shareLinksInto(links, { url: filmShortUrl, current: made && made.id, note: 'The links from the other JEK apps are among them; each opens in its own app.',
@@ -82,6 +83,11 @@ export async function shareFilm() {
   try { await navigator.clipboard.writeText(url); copy.textContent = 'Copied'; } catch (err) { /* the button copies */ }
   return url;
 }
+/* one that does not open, said until it is put away: what is on the page is one's own last coating, not the one shared */
+function deadLink(err) {
+  stayNote('link', 'That link could not be opened: ' + String(err.message).replace(/\.$/, '') + '. What is here is yours, \u201c' + film.name + '\u201d, and not the coating that was shared.');
+  return false;
+}
 /* a link opened (#p=… or a short one): its coating here, a copy linked to nothing (Undo brings the last one back) */
 export async function openFilmHash(hash) {
   try {
@@ -91,11 +97,11 @@ export async function openFilmHash(hash) {
     if (!EMBED) toast('Opened the shared coating. Undo brings yours back.');
     track('import', 'film-link');
     return true;
-  } catch (err) { toast('Could not open that link: ' + err.message + '.', true); return false; }
+  } catch (err) { return deadLink(err); }
 }
 export async function openFilmShort(id) {
   let r;
-  try { r = await api('/v1/links/' + encodeURIComponent(id)); } catch (err) { toast('Could not open that link: ' + err.message, true); return false; }
+  try { r = await api('/v1/links/' + encodeURIComponent(id)); } catch (err) { return deadLink(err); }
   const other = OTHER_LINKS[String(r.data || '')[0]];
   if (other) { location.replace('/jek/tools/' + other + '.html#s=' + encodeURIComponent(id)); return false; }
   return openFilmHash(r.data);

@@ -84,11 +84,11 @@ test('page 1 names the pages the layers and the curves are on, however many the 
   }
   assert.ok(met.has(2) && met.has(3) && met.size >= 4, [...met].join());
 });
-// how wide a line is in the PDF: the standard fonts' own widths, a Greek letter by its name, <= for ≤
+// how wide a line is in the PDF: the standard fonts' own widths, Greek letters and ≤ from Symbol
 const HELV = '278 278 355 556 556 889 667 191 333 333 389 584 278 333 278 278 556 556 556 556 556 556 556 556 556 556 278 278 584 584 584 556 1015 667 667 722 722 667 611 778 722 278 500 667 556 833 722 778 667 778 722 667 611 722 667 944 667 667 611 278 278 278 469 556 333 556 556 500 556 556 278 556 556 222 222 500 222 833 556 556 556 556 333 500 278 556 500 722 500 500 500 334 260 334 584'.split(' ').map(Number);
-const OTHER = { '–': 556, '—': 1000, '…': 1000, '°': 400, '±': 584, '’': 222, '“': 333, '”': 333, 'μ': 556, 'é': 556 };
+const OTHER = { '–': 556, '—': 1000, '…': 1000, '°': 400, '±': 584, '’': 222, '“': 333, '”': 333, 'μ': 556, 'λ': 549, 'ρ': 549, 'τ': 439, 'σ': 603, '≤': 549, '≥': 549, 'é': 556 };
 function wide(q) {
-  const t = q.t.replace(/≤/g, '<=').replace(/≥/g, '>=').replace(/λ/g, 'lambda').replace(/ρ/g, 'rho').replace(/τ/g, 'tau').replace(/σ/g, 'sigma');
+  const t = q.t;
   return q.size * (q.mono ? 0.6 * t.length : [...t].reduce((w, c) => { const k = HELV[c.charCodeAt(0) - 32] || OTHER[c]; assert.ok(k, 'a letter with no width here: ' + c); return w + k; }, 0) / 1000);
 }
 test('a name of 119 letters, a band and an angle of six decimals and long limits stay on the paper, each in its own column', () => {
@@ -103,10 +103,30 @@ test('a name of 119 letters, a band and an angle of six decimals and long limits
     }
     if (name === words) assert.ok(pages.every(p => p.text.filter(q => q.y > 60 && q.y < 84).map(q => q.t).join(' ') === name), said + ': the whole name');
     const first = pages[0].text.map(q => q.t); assert.ok(first.some(t => /1450\.123456/.test(t)) && !first.some(t => /5\.60000|000000/.test(t)), said);
-    if (target === 'ar') assert.ok(first.includes('<= 5.6'), 'a limit kept with rounding noise prints clean');
+    if (target === 'ar') assert.ok(first.includes('≤ 5.6'), 'a limit kept with rounding noise prints clean');
   }
 });
 test('a yield under 1% is written plainly on the page and in the file', () => {
   const f = normFilm({ ...load('hr-1064'), tol: { runs: 2000 } }), T = filmTolerance(f.layers, filmSpec(f), { runs: 10 }), t = filmSpecRecs(Page, f, { tol: T, yield: { runs: 2000, pass: 7, rows: [{}] } }).flatMap(p => p.text.map(q => q.t));
   assert.ok(t.some(x => /^Yield: 0\.35% of the runs \(7 of 2000\)/.test(x)), t.filter(x => /Yield/.test(x)).join()); assert.match(readFileSync(new URL('../../src/ui/designer.js', import.meta.url), 'utf8'), /runsShare\(Y\.pass, Y\.runs\) \+ ' %'/);
+});
+test('page 1 stands alone: the materials, the polarisation to measure in, how T is checked, no witness said, and s and p of a splitter judged on their mean (FB-22, 63, 64, 88)', () => {
+  const page = (o, make = {}, layers = [{ n: 1.46, d: 90 }, { n: 2.1, d: 60 }, { n: 1.46, d: 80 }]) => pagesOf(normFilm({ name: 'X', spec: o, layers, make }), false)[0].text.map(q => q.t), all = (o, m, l) => page(o, m, l).join(' ').replace(/\s+/g, ' '), check = t => t.slice(t.indexOf('Verification'), t.indexOf('Drawing note'));
+  const t = page({}); assert.equal(t[t.indexOf('Materials') + 1], 'SiO2, Ta2O5'); assert.ok(t.some(x => /^≤ [\d.]+$/.test(x)) && t.some(x => /^≥ [\d.]+$/.test(x)) && !t.some(x => /[<>]=/.test(x)));
+  // the polarisation: s, p, both for their mean, and nothing square on, where there is one
+  for (const [o, words] of [[{ target: 'hr', theta: 45, pol: 's' }, /the reflectance of a witness .* at 0° and 45°, in s-polarised light, in air, and send the measured curve with/], [{ target: 'hr', theta: 45, pol: 'p' }, /, in p-polarised light, in air,/], [{ theta: 45 }, /the reflectance and the transmittance of a witness .*, in s and in p, their mean to be compared with the limits, in air, and send the measured curves with/],
+    [{ theta: 45, pol: 's', n0: 1.33 }, /, in s-polarised light, with its coated face in the incident medium/], [{}, / at 0°, in air, and send/]]) assert.match(check(all(o)), words, JSON.stringify(o));
+  assert.ok(!/polarised/.test(check(all({}))));
+  for (const [o, m, has] of [[{}, {}, true], [{}, { witness: false }, true], [{ target: 'hr' }, {}, false]]) assert.equal(/T is into the substrate\. .*take both out before comparing it with the limits on T\./.test(check(all(o, m))), has, JSON.stringify([o, m]));
+  assert.match(check(all({}, { witness: false })), /No witness sample is asked for\. The maker’s standard checks of the run apply\./);
+  // s and p, against Fresnel for a bare glass of 1.5 at 45°: 9.2% and 0.85%
+  const split = { target: 'split', pol: 'avg', angles: 'band', theta0: 45, theta: 45, sub: { n: 1.5 }, design: 532 }, both = /The limits are on the mean of s and p, which differ at an angle: the design reflects 9\.2% of s and 0\.8% of p at 45°, at 532 nm\./;
+  assert.match(all(split, {}, []), both); assert.ok(!both.test(all({ ...split, pol: 's' }, {}, []))); assert.ok(!/which differ/.test(all({ target: 'split' })));
+});
+test('the drawing note names ISO 9211 only with that durability, the abrasion’s class, and that T is into the substrate', async () => {
+  const { drawingNote, MAKE_DURABILITY } = await import('../../../shared/core/film-make.js'), note = (durability, spec = {}) => { const f = normFilm({ spec, layers: [{ n: 1.38, d: 99 }], make: { durability } }); return drawingNote(f, filmSpec(f), f.make); };
+  for (const k of Object.keys(MAKE_DURABILITY)) { const n = note(k); assert.equal(/ISO 9211/.test(n[0]), k === 'iso-9211', k); assert.equal(n.filter(l => /ISO 9211/.test(l)).length, k === 'iso-9211' ? 2 : 0, k); }
+  assert.equal(note('mil-675').at(-1), 'Durability: MIL-C-675C (severe abrasion, adhesion, humidity, salt)');
+  const n = note('maker'); assert.ok(n.filter(l => /τ/.test(l)).length === 1 && n.every(l => /τ/.test(l) === /, into the substrate$/.test(l)));
+  assert.ok(note('maker', { target: 'split', theta: 45 }).some(l => /^Design reflects [\d.]+% of s and [\d.]+% of p at 45°, at 550 nm$/.test(l)));
 });

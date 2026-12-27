@@ -106,10 +106,22 @@ export async function check(pw, base, shots) {
       const st = () => p.evaluate(() => { const f = window.JEKfilm.film(), a = document.activeElement; return { name: f.name, box: document.getElementById('filmName').value, L: f.layers.map(L => L.n + ':' + L.d).join(), shown: [...document.querySelectorAll('#filmLayers tbody input')].map(i => +i.value).join(), line: document.getElementById('filmWorking').textContent, at: a.getAttribute('aria-label') + '=' + a.value }; });
       const fresh = () => p.evaluate(c => { document.activeElement.blur(); window.JEKfilm.load(c); window.JEKfilm.tab('design'); }, three), step = async (what, good) => { await p.waitForTimeout(150); const s = await st(); if (!good(s)) got.push([what, s]); };
       // a search that ends meanwhile: the number is entered, and what the search came to is for a coating that is no more
-      await fresh(); await p.evaluate(() => { window.__run = window.JEKfilm.search('needle').then(o => { window.__came = o; }); }); await half(box(T3), '5'); await p.evaluate(() => window.__run);
-      await step('a search lands', s => s.L === '1.38:90,2.1:60,1.46:5' && s.shown === '90,60,5' && /was stopped: the coating was changed/.test(s.line)); if (await p.evaluate(() => window.__came) !== null) got.push(['the search was put in']);
+      // (it waits for the box, whose words and caret are left as they are, and the rest typed is the same number)
+      const waits = async sel => { await p.waitForFunction(() => /^Done: /.test(document.getElementById('filmWorking').textContent), null, { timeout: 30000 }); await p.waitForTimeout(150); return p.evaluate(s => { const a = document.activeElement; return [a === document.querySelector(s), a.value, a.selectionStart].join(); }, sel); };
+      await fresh(); await p.evaluate(() => { window.__run = window.JEKfilm.search('needle').then(o => { window.__came = o; }); }); await half(box(T3), '0.'); { const w = await waits(box(T3)); if (w !== 'true,0.,2') got.push(['the box under a search that ended', w]); }
+      await p.keyboard.type('5'); await p.keyboard.press('Enter'); await p.evaluate(() => window.__run);
+      await step('a search lands', s => s.L === '1.38:90,2.1:60,1.46:0.5' && s.shown === '90,60,0.5' && /was stopped: the coating was changed/.test(s.line)); if (await p.evaluate(() => window.__came) !== null) got.push(['the search was put in']);
       // the name half typed is not the coating's a search is for: both are taken up
-      await fresh(); await p.evaluate(() => { window.__run = window.JEKfilm.search('needle'); }); await half('#filmName', 'Mine'); await p.evaluate(() => window.__run); await step('a search lands, the name half typed', s => s.name === 'Mine' && s.box === 'Mine' && s.L !== '1.38:90,2.1:60,1.46:50');
+      await fresh(); await p.evaluate(() => { window.__run = window.JEKfilm.search('needle'); }); await half('#filmName', 'My '); { const w = await waits('#filmName'); if (w !== 'true,My ,3') got.push(['the name under a search that ended', w]); } await p.keyboard.type('own'); await p.keyboard.press('Enter'); await p.evaluate(() => window.__run); await step('a search lands, the name half typed', s => s.name === 'My own' && s.box === 'My own' && s.L !== '1.38:90,2.1:60,1.46:50');
+      // words put back as they were: nothing has changed, so what it came to goes in; and Stop still stops it
+      await fresh(); await p.evaluate(() => { window.__run = window.JEKfilm.search('needle'); }); await half(box(T3), '5'); await waits(box(T3)); await p.keyboard.press('Control+a'); await p.keyboard.type('50.00'); await p.evaluate(() => window.__run); await step('the words put back', s => s.L !== '1.38:90,2.1:60,1.46:50' && !/stopped/.test(s.line));
+      // the page hidden while something is half typed: kept with the words in it, the page's own box and coating as they were
+      for (const [tab, l, a, z, read] of [['design', 'Design wavelength (nm)', '10', '64', f => f.spec.design === 1064], ['make', 'R mean limit (%)', '1.0', '5', f => f.make.limits.mean === 1.05], ['tolerance', 'Thickness error σ', '0.', '5', f => f.tol.sigma === 0.5]]) {
+        await fresh(); await p.evaluate(t => window.JEKfilm.tab(t), tab); await half(box(l), a); const was = await p.evaluate(() => JSON.stringify(window.JEKfilm.film()));
+        await p.evaluate(() => { Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true }); document.dispatchEvent(new Event('visibilitychange', { bubbles: true })); delete document.visibilityState; document.dispatchEvent(new Event('visibilitychange', { bubbles: true })); });
+        const s = await p.evaluate(() => [JSON.stringify(window.JEKfilm.film()), document.activeElement.value, document.activeElement.selectionStart]); if (s[0] !== was || s[1] !== a || s[2] !== a.length) got.push(['hidden, ' + l, s]);
+        await p.keyboard.type(z); await p.keyboard.press('Enter'); if (!read(await p.evaluate(() => window.JEKfilm.film()))) got.push(['hidden then typed on, ' + l]);
+      }
       // another coating put in its place, by the console or an example: entered on the one it was typed for (Undo brings it back so), and nothing of it on the other
       for (const [how, sel, v] of [['load', box(T3), '5'], ['load', '#filmName', 'Mine'], ['example', box(T3), '5'], ['example', '#filmName', 'Mine']]) {
         await fresh(); await half(sel, v);
@@ -141,6 +153,42 @@ export async function check(pw, base, shots) {
       }
       ok('What is typed and not entered is entered before a search lands, another coating is opened, a file, a link, a reload or a close, and never on another layer or coating', !got.length, JSON.stringify(got));
       ok('Typed and not entered: no page errors', !errs.length, errs.join(' | '));
+    }
+    // numbers as people type them, in every box that takes one: read, or said to be refused or changed, by the box's name
+    {
+      const { p, errs } = await page('?test'), got = [], said = () => p.evaluate(() => { const t = document.getElementById('filmToast'); return t.classList.contains('show') ? t.textContent : ''; });
+      const c = { format: 'jekfilm', version: 1, name: 'T', spec: { target: 'split', angles: 'band', theta0: 10, theta: 20, sub: { n: 1.5 } }, layers: [{ n: 1.38, d: 90 }, { n: 2.1, d: 60 }] };
+      const put = async (l, v) => { await p.evaluate(() => { document.getElementById('filmToast').classList.remove('show'); }); await p.locator('#filmBody input[aria-label="' + l + '"]').first().fill(v); await p.keyboard.press('Enter'); await p.waitForTimeout(40); return said(); };
+      const fresh = tab => p.evaluate(([c, t]) => { window.JEKfilm.load(c); window.JEKfilm.tab(t); }, [c, tab]), film = () => p.evaluate(() => window.JEKfilm.film());
+      // every box there is on the three tabs says so of a word that is no number, and stays as it was
+      for (const tab of ['design', 'tolerance', 'make']) {
+        await fresh(tab); if (tab === 'tolerance' && !await p.locator('#filmField svg').count()) await p.click('#filmFieldShow');
+        const boxes = await p.$$eval('#filmBody input[type="text"]', q => q.map(i => [i.getAttribute('aria-label'), i.value])); if (boxes.length < 4) got.push([tab, boxes]);
+        for (const [l, was] of boxes) { const t = await put(l, 'abc'), now = await p.locator('#filmBody input[aria-label="' + l + '"]').first().inputValue(); if (!/: “abc” is not a number/.test(t) || now !== was) got.push([l, t, was, now]); }
+      }
+      if (await p.locator('#filmField svg').count()) await p.click('#filmFieldShow');
+      const T1 = 'Layer 1 thickness (nm)', cases = [
+        ['design', T1, '183,5', f => f.layers[0].d === 183.5, /^$/], ['design', T1, '0,1835 µm', f => f.layers[0].d === 183.5, /^$/], ['design', T1, '1\u2009183.5 nm', f => f.layers[0].d === 1183.5, /^$/],
+        ['design', T1, '-20', f => f.layers[0].d === 0.01, /^Layer 1 thickness: “-20” is too small: 0\.01 nm was taken$/], ['design', T1, '', f => f.layers[0].d === 90, /^Layer 1 thickness: the box was empty\. It is still 90 nm$/],
+        ['design', 'Design wavelength (nm)', '-5', f => f.spec.design === 100, /^Reference λ₀: “-5” is too small: 100 nm was taken$/], ['design', 'Design wavelength (nm)', '1,064', f => f.spec.design === 550, /could be 1064 or 1\.064.*still 550 nm$/],
+        ['design', 'Band from (nm)', '700', f => f.spec.lo === 700 && f.spec.hi === 700, /^Band to is now 700 nm too, to go with Band from$/], ['design', 'Band to (nm)', '400', f => f.spec.hi === 450, /^Band to: “400” is too small: 450 nm was taken$/],
+        ['design', 'Largest angle of incidence (degrees)', '95', f => f.spec.theta === 89, /^Angles to: “95” is too large: 89° was taken$/], ['design', 'Smallest angle of incidence (degrees)', '30°', f => f.spec.theta === 30, /^Angles to is now 30° too/],
+        ['design', 'Substrate index', '0.5', f => f.spec.sub.n === 1, /^Substrate n: “0\.5” is too small: 1 was taken$/], ['tolerance', 'Thickness error σ', '-1', f => f.tol.sigma === 0, /“-1” is too small: 0% was taken$/], ['tolerance', 'Runs', '5000', f => f.tol.runs === 2000, /^Runs: “5000” is too large: 2000 runs were taken$/],
+        ['make', 'R max limit (%)', '110', f => f.make.limits.max === 100, /^R max limit: “110” is too large: 100% was taken$/], ['make', 'R max limit (%)', '0,5 %', f => f.make.limits.max === 0.5, /^$/], ['make', 'Splitter tolerance (%)', '60', f => f.make.splitTol === 50, /^Splitter tolerance: “60” is too large: 50% was taken$/]];
+      for (const [tab, l, v, good, words] of cases) { await fresh(tab); const t = await put(l, v), f = await film(); if (!good(f) || !words.test(t)) got.push([l, v, t, f.spec, f.layers[0], f.tol, f.make]); }
+      // the index of one's own, asked for; and a refusal is not lost to what the button pressed next says
+      await fresh('design'); p.once('dialog', d => d.accept('1,75')); await p.locator('[aria-label="Layer 1 material"]').selectOption('custom'); await p.waitForTimeout(60); if ((await film()).layers[0].n !== 1.75) got.push(['index 1,75', (await film()).layers]);
+      p.once('dialog', d => d.accept('0.5')); await p.locator('[aria-label="Layer 1 material"]').selectOption('custom'); await p.waitForTimeout(60); if (!/^Layer 1 index: “0\.5” is too small: 1 was taken$/.test(await said())) got.push(['index 0.5', await said()]);
+      await fresh('design'); await p.locator('[aria-label="' + T1 + '"]').fill('-20'); await p.keyboard.press('Control+s'); await p.waitForTimeout(200); if (!/“-20” is too small: 0\.01 nm was taken\. Down/.test(await said())) got.push(['then Save', await said()]);
+      // a hidden page with something that is no number half typed says nothing of it
+      await fresh('design'); await p.evaluate(() => { document.getElementById('filmToast').classList.remove('show'); }); await p.locator('[aria-label="' + T1 + '"]').fill('9x'); await p.evaluate(() => { Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true }); document.dispatchEvent(new Event('visibilitychange', { bubbles: true })); delete document.visibilityState; }); if (await said()) got.push(['hidden', await said()]);
+      // λ₀ past the glass's formula is said to be λ₀, not the band; a layer whose fringes fall between the points
+      await p.keyboard.press('Enter'); await p.waitForTimeout(60);
+      const warn = async (spec, layers) => p.evaluate(([spec, layers]) => { window.JEKfilm.load({ format: 'jekfilm', version: 1, name: 'W', spec: { sub: { glass: 'S-LAH64' }, ...spec }, layers }); const w = id => (document.getElementById(id) || {}).textContent || ''; return [w('filmBeyond'), w('filmThick')]; }, [spec, layers]);
+      const L = [{ n: 1.38, d: 90 }], w = [await warn({ lo: 450, hi: 650, design: 300 }, L), await warn({ lo: 450, hi: 3000, design: 550 }, L), await warn({ lo: 200, hi: 650, design: 300 }, L), await warn({ lo: 450, hi: 650, design: 550 }, L), await warn({ lo: 450, hi: 650, design: 550 }, [L[0], { n: 1.46, d: 1e6 }])];
+      if (!(/\. λ₀, 300 nm, is beyond it/.test(w[0][0]) && !/band/.test(w[0][0]) && /\. The band, 450–3000 nm, runs beyond it/.test(w[1][0]) && !/λ₀/.test(w[1][0]) && /λ₀, 300 nm, and the band, 200–650 nm, run beyond it/.test(w[2][0]) && !w[3][0] && !w[3][1] && /^Layer 2 is 1000000 nm thick\. Its fringes are 0\.069 nm apart/.test(w[4][1]))) got.push(['warnings', w]);
+      ok('Numbers as they are typed, in every box: a decimal comma, a thin space, a unit; what is refused or changed to fit is said by name, and so are λ₀ beyond the glass’s range and fringes too close to draw', !got.length && !errs.length, JSON.stringify([got, errs]));
+      await p.close();
     }
     // the designer alone: a new coating, the optimiser and undo, a preset, the targets, the curves as CSV
     {
@@ -181,13 +229,32 @@ export async function check(pw, base, shots) {
       const fv = await p.evaluate(() => ({ plot: !!document.querySelector('svg.film-plot[aria-label^="|E|²"]'), marks: document.querySelectorAll('svg.film-plot[aria-label^="|E|²"] line.mark').length,
         rows: [...document.querySelectorAll('#filmFieldTable tbody tr th')].map(t => t.textContent), front: window.JEKfilm.field().surface }));
       await p.click('#filmFieldShow'); await p.waitForTimeout(100);
-      ok('The field in the stack, on the Tolerance tab: shut by default; shown, |E|² against depth with the interfaces marked and where it peaks', shut.card && !shut.plot && fv.plot && fv.marks >= 2 && fv.rows[0] === 'Outer surface' && fv.rows.length === 4 && fv.front > 0, JSON.stringify([shut, fv]));
+      ok('The field in the stack, on the Tolerance tab: shut by default; shown, |E|² against depth with the interfaces marked and where it peaks', shut.card && !shut.plot && fv.plot && fv.marks >= 2 && fv.rows[0] === 'Outer surface' && fv.rows.length === 4 + fv.marks - 2 && fv.front > 0, JSON.stringify([shut, fv]));
       await p.click('#tabMake'); await p.waitForTimeout(100);
       const mk = await p.evaluate(() => ({ rows: [...document.querySelectorAll('#filmLimits tbody tr')].map(r => r.querySelector('th').textContent + '|' + r.querySelector('.film-met').textContent), pdf: !!document.getElementById('filmSpecPdf'),
         note: (document.getElementById('filmDrawingNote') || {}).textContent || '' }));
+      // the words where people stop (FB-10, 23, 39, 44, 48, 67, 68)
+      {
+        const m = await p.evaluate(async () => {
+          const J = window.JEKfilm, was = J.film(), $ = s => (document.querySelector(s) || {}).textContent || '', out = {}, foot = () => $('#filmFigures tfoot'), row = l => [...document.querySelectorAll('.film-props tr')].map(r => [...r.children].map(c => c.textContent)).find(r => r[0].startsWith(l));
+          const load = (spec, layers, tab = 'design', tol = {}) => { J.load({ format: 'jekfilm', version: 1, name: 'W', spec, layers, tol }); J.tab(tab); }, three = [{ n: 1.38, d: 99 }, { n: 2.1, d: 131 }, { n: 1.63, d: 84 }];
+          load({ lo: 450, hi: 650, theta: 40, sub: { glass: 'S-LAH64' } }, three); out.ar = foot(); out.lost = row('Absorbed'); J.tab('make'); out.max = $('#filmLimits tbody tr:nth-child(2) td.mono'); J.tab('design');
+          out.sw = getComputedStyle(document.querySelector('#filmFigures tfoot td')).whiteSpace; out.wide = document.querySelector('#filmFigures').scrollWidth <= document.querySelector('#filmFigures').parentNode.clientWidth;
+          document.querySelector('.film-qsw [data-q="T"]').click(); out.T = foot(); document.querySelector('.film-qsw [data-q="R"]').click();
+          load({ target: 'hr', sub: { glass: 'N-LAK22' }, design: 2800, lo: 450, hi: 650 }, three); out.hr = foot(); out.none = row('Absorbed'); load({ target: 'split', R: 30, sub: { n: 1.5 } }, []); out.split = foot(); load({ target: 'edge', edge: 550, sub: { n: 1.5 } }, three); out.edge = foot();
+          const q = (n, i) => ({ n, d: 550 / (4 * n) }); load({ target: 'hr', sub: { n: 1.5 } }, [q(2.1), q(1.46), q(2.1), q(1.46)], 'tolerance'); if (!document.querySelector('#filmField svg')) document.getElementById('filmFieldShow').click();
+          out.field = [...document.querySelectorAll('#filmFieldTable tbody th')].map(x => x.textContent); document.getElementById('filmFieldShow').click(); out.before = $('.rt-lmain > section .rt-lsub'); await J.tolerance(); out.known = $('#filmYieldKnown'); out.after = $('.rt-lmain > section .rt-lsub'); out.key = $('.rt-lmain .film-key');
+          J.load(was); J.tab('make'); return out;
+        });
+        const good = { ar: /^Merit \S+ \(lower is better\) · largest R: ([\d.]+)%, at [\d.]+ nm and 40° · bare/, hr: / · smallest R: [\d.]+%, at [\d.]+ nm · /, split: / · R furthest from 30%: 4\.000%, at/, edge: / · R furthest from its target: [\d.]+%/, T: /T is through this one face, into the substrate/, known: /^From 200 runs the yield is known to be between [\d.]+% and [\d.]+%, 19 times in 20\. More runs narrow that\.$/, before: /^σ is how far a layer is typically off/, after: /^σ is how far a layer is typically off/, key: /5th and 95th percentiles: 9 runs in 10 are between them/ };
+        const bad = Object.entries(good).filter(([k, r]) => !r.test(m[k])).map(([k]) => k); if (good.ar.exec(m.ar) && good.ar.exec(m.ar)[1] !== m.max) bad.push('not Make it’s largest');
+        if (!(m.lost && m.lost[2] === '%' && m.none && m.none[1] === 'no data' && m.none[2] === '' && m.sw === 'normal' && m.wide)) bad.push('absorbed, or the table too wide');
+        if (m.field.join('|') !== 'Outer surface|Highest, between layers 1 (Ta2O5) and 2 (SiO2)|Highest at an interface|Between layers 1 (Ta2O5) and 2 (SiO2)|Between layers 2 (SiO2) and 3 (Ta2O5)|Between layers 3 (Ta2O5) and 4 (SiO2)|Into the substrate') bad.push('field');
+        ok('The words where people stop: the merit, the worst over the band and the angles and where, T’s one face, no data, σ, the yield’s own uncertainty, the plot’s percentiles, and a peak on a boundary in both its layers', !bad.length, JSON.stringify([bad, m]));
+      }
       const mkBox = await p.evaluate(() => ({ boxes: [...document.querySelectorAll('.rt-lmain > section')].map(x => x.getAttribute('aria-label')), parts: [...document.querySelectorAll('.rt-lmain .film-part > h3')].map(x => x.textContent) }));
       ok('The Make it tab is one box, its parts under small headings', mkBox.boxes.join() === 'Make it' && mkBox.parts.join() === 'Coating and substrate,Performance,Durability and checks,Drawing note,Files for the maker', JSON.stringify(mkBox));
-      ok('The Make it tab: R and T limits with what the design gives, the drawing note, and the specification button', mk.rows.length >= 2 && mk.rows.some(r => /^T /.test(r)) && mk.pdf && /ISO 9211/.test(mk.note) && /τ\(λ\)/.test(mk.note) && /Durability: /.test(mk.note), JSON.stringify(mk));
+      ok('The Make it tab: R and T limits with what the design gives, the drawing note, and the specification button', mk.rows.length >= 2 && mk.rows.some(r => /^T /.test(r)) && mk.pdf && /^Coating \(λ in a circle on the surface\), light from air:/.test(mk.note) && /τ\(λ\)/.test(mk.note) && /Durability: /.test(mk.note), JSON.stringify(mk));
       // a limit set, then its box emptied: back to the design's own (0 is a limit too, and stays one)
       {
         const box = () => p.locator('#filmLimits input').first(), put = async v => { await box().fill(v); await box().press('Tab'); await p.waitForTimeout(50); return [await box().inputValue(), await p.evaluate(() => JSON.stringify(window.JEKfilm.film().make.limits))]; };
@@ -247,6 +314,13 @@ export async function check(pw, base, shots) {
           && r.met.every(t => t === '—') && /Germanium/.test(r.why || '') && !r.misses && r.toasts.every(t => /Germanium is .*: there is no/.test(t)), JSON.stringify(r));
       }
       const pdf = await p.evaluate(async () => await (await window.JEKfilm.specPdf({ raw: true })).text());
+      // Greek letters and ≤ in the PDF as themselves, by the standard Symbol font; in a report's plain page by name, as before
+      ok('The PDF writes ρ(λ) ≤ as the page does', /\/BaseFont\/Symbol>>/.test(pdf) && /\/F5 8\.5 Tf \(r\) Tj \/F3 8\.5 Tf \(\\\(\) Tj \/F5 8\.5 Tf \(l\) Tj \/F3 8\.5 Tf \(\\\) \) Tj \/F5 8\.5 Tf \(\\243\) Tj/.test(pdf) && !/lambda|<=/.test(pdf), pdf.slice(-900));
+      // Make it: beside each limit met, how many of the run's stacks meet it, once there is a run
+      {
+        const m = await p.evaluate(async () => { const J = window.JEKfilm, was = J.film(), met = () => [...document.querySelectorAll('.film-met')].map(x => x.textContent); J.load({ format: 'jekfilm', version: 1, name: 'V', spec: { target: 'split', theta: 45, sub: { n: 1.5 } }, layers: [{ n: 1.38, d: 99 }, { n: 2.1, d: 60 }], make: { limits: { max: 90, min: 0 } } }); J.tab('make'); const a = met(); await J.tolerance(); const out = [a, met(), J.yield().rows.map(r => r.pass / 2), (document.getElementById('filmSplitPols') || {}).textContent]; J.load(was); J.tab('make'); return out; });
+        ok('Make it: “met” has the share of the tolerance run’s stacks that meet it beside it, once there is a run; s and p of a splitter judged on their mean', m[0].slice(0, 2).join() === 'met,met' && m[1].slice(0, 2).every((t, i) => t === 'met in ' + m[2][i].toFixed(1) + '% of runs') && /^The limits are on the mean of s and p\. The design reflects [\d.]+% of s and [\d.]+% of p at 45°, at 550 nm\.$/.test(m[3]), JSON.stringify(m));
+      }
       ok('The coating specification: a two-page PDF with the order and the design', /^%PDF-1\.4/.test(pdf) && (pdf.match(/\/Type\s*\/Page\b/g) || []).length === 2 && pdf.includes('(Coating specification)') && pdf.includes('(Performance)') && pdf.includes('(Layers, from the incident medium to the substrate)') && pdf.includes('(Coating and substrate)') && pdf.includes('(Durability)') && pdf.includes('(Drawing note)'), pdf.slice(0, 80));
       await p.click('#tabDesign'); await p.waitForTimeout(100);
       // the plots' switch: reflectance, transmittance into the substrate, or the share absorbed; R + T + A = 100 % everywhere
@@ -371,7 +445,7 @@ export async function check(pw, base, shots) {
       // to its end: the same figures as the sums done straight through, one step of Undo; the coating renamed meanwhile is the same coating
       const O = await import('../src/core/film-opt.js'), F = await import('../../shared/core/film.js'), CD = await import('../../shared/core/coatdesign.js'), TL = await import('../../shared/core/film-tol.js'), M = await import('../../shared/core/film-make.js');
       const c = F.normFilm(stack(6, { theta: 20 })), s = F.filmSpec(c), T = TL.filmTolerance(c.layers, s, c.tol), Y = M.filmYield(T.stacks, c, s, c.make);
-      const want = { optimise: CD.coatOptimise(c.layers, s).layers, needle: O.filmNeedle(c.layers, s).layers, materials: O.filmMaterials(c.layers, s).layers }, near = (x, y) => JSON.stringify(x, (k, v) => (typeof v === 'number' ? +v.toPrecision(11) : v)) === JSON.stringify(y, (k, v) => (typeof v === 'number' ? +v.toPrecision(11) : v)), ends = [];
+      const want = { optimise: CD.coatOptimise(c.layers, s, O.FILM_SEARCH).layers, needle: O.filmNeedle(c.layers, s).layers, materials: O.filmMaterials(c.layers, s).layers }, near = (x, y) => JSON.stringify(x, (k, v) => (typeof v === 'number' ? +v.toPrecision(11) : v)) === JSON.stringify(y, (k, v) => (typeof v === 'number' ? +v.toPrecision(11) : v)), ends = [];
       for (const kind of Object.keys(want)) {
         const r = await p.evaluate(async ([c, kind]) => { const J = window.JEKfilm; J.load(c); J.tab('design'); const run = kind === 'optimise' ? J.optimise() : J.search(kind), i = document.getElementById('filmName'); i.value = 'Renamed'; i.dispatchEvent(new Event('change')); await run; const f = J.film(), out = [f.layers, f.name]; J.undo(); out.push(J.film().layers, J.film().name); return out; }, [c, kind]);
         if (!(near(r[0], want[kind]) && r[1] === 'Renamed' && r[3] === 'Renamed' && JSON.stringify(r[2]) === JSON.stringify(c.layers))) ends.push([kind, r, want[kind]]);
@@ -388,6 +462,16 @@ export async function check(pw, base, shots) {
         await p.evaluate(c => { window.JEKfilm.load(c); window.JEKfilm.tab('design'); window.__run = window.JEKfilm.search('materials').then(o => { window.__came = o; }); }, stack(8)); await p.evaluate(change); await p.waitForTimeout(150);
         const now = await st(), came = await p.evaluate(async () => { await window.__run; return window.__came; }); await p.waitForTimeout(700); const z = await st();
         if (!(!now.on && came === null && z.film === now.film && /^Choose materials was stopped: the coating was changed/.test(z.line) && z.btn.materials === 'Choose materials' && !z.on)) lost.push([what, now, came, z]);
+      }
+      // another coating of the very same layers and settings: opened, opened again, an example's twin undone to; none of them is what the search was for
+      if (how === 'worker') for (const [what, start, change] of [['a twin opened', 0, c => window.JEKfilm.load({ ...c, name: 'B' })], ['the same opened again', 0, c => window.JEKfilm.load(c)], ['a twin undone to', 1, () => window.JEKfilm.undo()]]) {
+        await p.evaluate(([c, start]) => { const J = window.JEKfilm; J.load(c); if (start) J.load({ ...c, name: 'B' }); J.tab('design'); window.__run = J.optimise(); }, [stack(12), start]); await p.evaluate(change, stack(12));
+        const now = await st(), came = await p.evaluate(() => window.__run); if (!(!now.on && came === null && (await st()).film === now.film && /was stopped/.test(now.line))) lost.push([what, now, came]);
+      }
+      // Stop held down as the search ends: let go, it starts nothing
+      if (how === 'worker') {
+        await p.evaluate(c => { window.JEKfilm.load(c); window.JEKfilm.tab('design'); }, stack(16)); await p.click('#filmOptimise'); await p.waitForFunction(() => document.getElementById('filmOptimise').textContent === 'Stop', null, { timeout: 5000 });
+        await p.hover('#filmOptimise'); await p.mouse.down(); await idle(p); await p.waitForTimeout(80); await p.mouse.up(); await p.waitForTimeout(150); const z = await st(); if (z.on || z.btn.optimise !== 'Optimise thicknesses') lost.push(['Stop held', z]);
       }
       ok('A search whose coating is changed, or another opened, ends there (' + how + '): what is on the page stays, and it is said', !lost.length, JSON.stringify(lost));
       ok('The work that takes its time (' + how + '): no page errors', !errs.length, errs.join(' | '));
@@ -564,6 +648,72 @@ export async function check(pw, base, shots) {
       ok('Put it on the face, on a free account: the coating sent to its face by the pages’ channel, and the line kept to put it on again', yes.got.length === 1 && yes.got[0].face === 'fabc123' && yes.got[0].coat.format === 'jekfilm' && yes.got[0].coat.layers.length === 1 && /On Window, surface 1 in JEKray/.test(yes.toast) && yes.bar, JSON.stringify(yes));
       ok('With no bench open, or the face gone, it says so and gives the .coat file', /No bench with that face is open/.test(none.toast) && /Save as \.coat/.test(none.toast) && /no longer on the bench/.test(no.toast), JSON.stringify([none.toast, no.toast]));
       await free.p.close();
+    }
+    // the line for a face belongs to its design: through a second face, Undo, Redo, New, an example, a file and a reload; it says
+    // what is on the face, another glass with both reflectances, and why a coating could not be put on
+    {
+      const at = (face, label, glass, d) => '#design=' + Buffer.from(JSON.stringify({ seed: { format: 'jekfilm', version: 1, name: label + ' coating', spec: { target: 'ar', sub: { glass, n: 1.5 }, design: 1064, lo: 904, hi: 1224 }, layers: [{ n: 1.38, d }] }, face, label, ws: null, folder: null }), 'utf8').toString('base64url');
+      const { p, errs } = await page(at('fone', 'Lens, face 1', 'Fused silica', 150), { signedIn: true }), bad = [];
+      await p.waitForSelector('#filmFor:not([hidden])', { timeout: 8000 }); await p.waitForTimeout(400);
+      const listen = () => p.evaluate(() => { window.__got = []; window.__ans = true; const ch = window.__ch = new BroadcastChannel('jek-film'); ch.onmessage = e => { if (!e.data.coat) return; window.__got.push([e.data.face, (e.data.coat.layers[0] || {}).d]); if (window.__ans !== null) ch.postMessage({ put: e.data.put, ok: window.__ans }); }; });
+      const st = () => p.evaluate(() => { const b = document.getElementById('filmFor'); return { bar: b.hidden ? '' : b.textContent, d: (window.JEKfilm.film().layers[0] || {}).d, face: (window.JEKfilm.forFace() || {}).face || '', toast: document.getElementById('filmToast').textContent, put: (document.getElementById('filmPut') || {}).textContent }; });
+      const is = async (what, face, d) => { await p.waitForTimeout(120); const s = await st(); if (s.face !== face || (face ? !s.bar.includes(face === 'fone' ? 'Lens, face 1' : 'Prism, face 2') : s.bar) || (d && s.d !== d)) bad.push([what, s]); return s; };
+      await listen(); await p.click('#filmPut'); let s = await is('put on', 'fone', 150); if (!/On the face: this coating as it is now, put on at \d\d:\d\d\./.test(s.bar) || s.put !== 'Put it on again') bad.push(['put on said', s]);
+      // typed, and Put it on again pressed at once: the change goes too
+      await p.locator('[aria-label="Layer 1 thickness (nm)"]').fill('160'); s = await st(); { const r = await p.locator('#filmPut').boundingBox(); await p.mouse.move(r.x + 9, r.y + 9); await p.mouse.down(); await p.waitForTimeout(60); await p.mouse.up(); } await p.waitForTimeout(200);
+      if ((await p.evaluate(() => window.__got.slice(-1)[0].join())) !== 'fone,160') bad.push(['typed then put', await p.evaluate(() => window.__got)]);
+      await p.locator('[aria-label="Layer 1 thickness (nm)"]').fill('170'); await p.keyboard.press('Enter'); s = await is('changed', 'fone', 170); if (!/On the face: this coating as it was at \d\d:\d\d\. It has changed here since\./.test(s.bar)) bad.push(['changed said', s]);
+      // another face's design in its place, and the way back
+      await p.evaluate(h => { location.hash = h; }, at('ftwo', 'Prism, face 2', 'N-SF11', 200)); s = await is('a second face', 'ftwo', 200); if (!/“Lens, face 1 coating” made way for Prism, face 2\. Undo brings it back/.test(s.toast) || /On the face:/.test(s.bar)) bad.push(['made way', s]);
+      await p.click('#btnUndo'); await is('Undo', 'fone', 170); await p.click('#filmPut'); await p.waitForTimeout(150); await p.click('#btnRedo'); await is('Redo', 'ftwo', 200); await p.click('#filmPut'); await p.waitForTimeout(150);
+      const sent = await p.evaluate(() => window.__got.map(x => x.join()).join(' ')); if (sent !== 'fone,150 fone,160 fone,170 ftwo,200') bad.push(['each to its own face', sent]);
+      await p.click('#btnFile'); await p.click('#btnNew'); await is('New', ''); await p.click('#btnUndo'); await is('Undo of New', 'ftwo', 200);
+      await p.evaluate(() => window.JEKfilm.example('vcoat-1064')); await is('an example', ''); await p.click('#btnUndo'); await is('Undo of an example', 'ftwo', 200);
+      await p.setInputFiles('#fileFilm', { name: 'x.coat', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ format: 'jekfilm', version: 1, name: 'X', spec: {}, layers: [{ n: 1.38, d: 9 }] })) }); await is('a file', '', 9); await p.click('#btnUndo'); await is('Undo of a file', 'ftwo', 200);
+      await p.reload(); await p.waitForSelector('#filmLayers'); s = await is('reloaded', 'ftwo', 200); if (!/On the face: this coating as it is now/.test(s.bar)) bad.push(['reloaded said', s]);
+      await p.click('#btnFile'); await p.click('#btnNew'); await p.waitForTimeout(500); await p.reload(); await p.waitForSelector('#filmLayers'); await is('New, reloaded', '');
+      // another glass: both reflectances, Fresnel's for the bare surfaces at 1064 nm (N-SF11 7.42%, fused silica 3.37%)
+      await p.evaluate(h => { location.hash = h; }, at('ftwo', 'Prism, face 2', 'N-SF11', 200)); await is('again', 'ftwo', 200); await listen();
+      if (/That face is/.test((await st()).bar)) bad.push(['the same glass']);
+      await p.locator('[aria-label="Remove layer 1"]').click(); await p.selectOption('select[aria-label="The substrate"]', 'g:Fused silica'); await p.waitForTimeout(100); { const b = await p.evaluate(() => document.getElementById('filmOtherGlass').textContent), m = /^That face is N-SF11, where this coating reflects ([\d.]+)% at 1064 nm; on Fused silica, as designed here, ([\d.]+)%\. $/.exec(b); if (!m || Math.abs(m[1] - 7.49) > 0.1 || Math.abs(m[2] - 3.37) > 0.02) bad.push(['another glass', b]); }
+      // refused: a sign at once, and which it is: the tab closed, the bench opened again since, or not known
+      const refuse = async (opener, words) => { await p.evaluate(o => { window.__ans = null; Object.defineProperty(window, 'opener', { value: o && { closed: o.closed, location: { pathname: '/jek/tools/jekray.html' }, performance: { timeOrigin: Date.now() + o.later } }, configurable: true }); }, opener); await p.click('#filmPut'); await p.waitForTimeout(150); const a = await p.evaluate(() => [document.getElementById('filmPut').textContent, document.getElementById('filmPut').disabled]); await p.waitForTimeout(2700); const b = await st(); if (!/^Asking JEKray…/.test(a[0]) || !a[1] || !words.test(b.bar) || !words.test(b.toast) || !/choose A coating from a file/.test(b.bar)) bad.push(['refused', opener, a, b]); };
+      await refuse({ closed: true, later: 0 }, /its tab has been closed/); await refuse({ closed: false, later: 5000 }, /opened again in JEKray since, and no longer knows/); await refuse({ closed: false, later: -1e7 }, /, or it has been opened again since/); await refuse(null, /, or it has been opened again since/);
+      await p.evaluate(() => { window.__ans = true; }); await p.click('#filmPut'); await p.waitForTimeout(200); s = await st(); if (/opened again/.test(s.bar)) bad.push(['the refusal stays', s]);
+      ok('The line for a face goes with its design through another face, Undo, Redo, New, an example, a file and a reload, so no design is put on another’s face; it says what is on the face, another glass with both reflectances, and why one could not be put on', !bad.length && !errs.length, JSON.stringify([bad, errs])); await p.close();
+    }
+    // files and the cloud, in words: badges as the gates are, a file by its own name and date, one cut short, λ₀ off the band
+    {
+      const { p, errs } = await page('', { signedIn: true, pro: false }), bad = []; await p.waitForTimeout(400);
+      const said = () => p.evaluate(() => document.getElementById('filmToast').textContent), put = async (name, text) => { await p.setInputFiles('#fileFilm', { name, mimeType: 'application/json', buffer: Buffer.from(text) }); await p.waitForTimeout(120); return said(); };
+      const marks = await p.evaluate(() => Object.fromEntries(['btnExportData', 'btnExportCsv', 'btnSaveFile', 'btnCloudSave', 'btnShareMenu', 'filmOptimise'].map(id => { const c = document.getElementById(id).classList; return [id, c.contains('rt-proneed') ? 'pro' : c.contains('rt-acctneed') ? 'free' : '']; })));
+      if (JSON.stringify(marks) !== JSON.stringify({ btnExportData: 'pro', btnExportCsv: '', btnSaveFile: '', btnCloudSave: 'pro', btnShareMenu: '', filmOptimise: 'pro' })) bad.push(marks);
+      const whole = JSON.stringify(COATING, null, 2); let t = await put('X (1).coat', whole); if (!/^Opened X \(1\)\.coat, last saved today \d\d:\d\d$/.test(t)) bad.push(t);
+      t = await put('X.coat', whole.slice(0, whole.length - 40)); if (!/^X\.coat is a coating file that has been cut short or damaged/.test(t)) bad.push(t); t = await put('notes.coat', 'hello'); if (!/^Could not read notes\.coat: it is not a coating file/.test(t)) bad.push(t);
+      if (!/\.coat or \.jekfilm/.test(await p.evaluate(() => document.getElementById('btnOpen').textContent))) bad.push('Open');
+      await p.keyboard.press('Control+s'); await p.waitForTimeout(100); t = await said(); if (!/^Downloaded to this computer as “.*\.coat”\. If there is one of that name already, your browser adds a number$/.test(t)) bad.push(t);
+      const off = d => p.evaluate(d => { window.JEKfilm.load({ format: 'jekfilm', version: 1, name: 'O', spec: { lo: 450, hi: 650, design: d }, layers: [] }); return (document.getElementById('filmOffBand') || {}).textContent || ''; }, d); if (await off(1064) !== 'λ₀, 1064 nm, is outside the band.' || await off(650)) bad.push('λ₀');
+      ok('Files in words: the badges as the gates are, a file opened by its own name and time, one cut short told from another kind, a download that does not promise its name, λ₀ outside the band', !bad.length && !errs.length, JSON.stringify([bad, errs])); await p.close();
+    }
+    // a link that is dead: said until put away, over one's own last coating, named
+    {
+      const { p, errs } = await page('#s=ABCDEFGHJZ', { signedIn: false }); await p.waitForSelector('#stay-link', { timeout: 6000 }).catch(() => {}); await p.waitForTimeout(6000);
+      const t = await p.evaluate(() => (document.querySelector('#stay-link p') || {}).textContent || ''); await p.evaluate(() => { location.hash = 'p=fnonsense'; }); await p.waitForTimeout(300); const t2 = await p.evaluate(() => (document.querySelector('#stay-link p') || {}).textContent || '');
+      ok('A dead link’s message stays, and says that what is there is one’s own', /^That link could not be opened: .*\. What is here is yours, “Untitled coating”, and not the coating that was shared\.$/.test(t) && /could not be opened: the link is damaged/.test(t2) && !errs.length, JSON.stringify([t, t2, errs])); await p.close();
+    }
+    // the cloud: an earlier version opened is cut off from it, said, with the way back; a version kept is told from a save; a newer one taken up says that Undo starts again
+    {
+      const { p, errs, api } = await page('#cloud=c1', { signedIn: true, pro: true }), bad = [], said = () => p.evaluate(() => document.getElementById('filmToast').textContent); await p.waitForFunction(() => window.JEKfilm.link(), null, { timeout: 8000 });
+      await p.click('#filmAddLayer'); await p.keyboard.press('Control+s'); await p.waitForTimeout(500); if (!/^Saved to the cloud, and kept as version 4 in its history$/.test(await said())) bad.push(await said());
+      await p.click('#filmAddLayer'); await p.waitForTimeout(500); await p.click('#btnFile'); await p.click('#btnSnaps'); await p.waitForTimeout(150);
+      const rows = await p.evaluate(() => [...document.querySelectorAll('#snapsList .how')].map(x => x.textContent)); if (!rows.length || !rows.every(r => /^As it is on the screen now$|^Anti-reflection, [\d.]+–[\d.]+ nm, \d+ nm thick, merit \S+$/.test(r))) bad.push(rows);
+      await p.locator('#snapsList button').first().click(); await p.waitForTimeout(200); const cut = await p.evaluate(() => [(document.querySelector('#stay-cut p') || {}).textContent || '', window.JEKfilm.link()]);
+      if (!/^This is the version from .*, in this browser only: changes to it do not reach the cloud\. “V-coat 1064” is in the cloud as you left it\.$/.test(cut[0]) || cut[1]) bad.push(cut);
+      await p.locator('#stay-cut button', { hasText: 'Open the one in the cloud' }).click(); await p.waitForTimeout(700); if (!await p.evaluate(() => window.JEKfilm.link() && window.JEKfilm.link().id === 'c1' && !document.getElementById('stay-cut'))) bad.push('the way back');
+      // saved elsewhere, nothing changed here: taken up, its Undo said to start again
+      await p.waitForTimeout(600); await p.click('#filmAddLayer'); await p.keyboard.press('Control+s'); await p.waitForTimeout(600); const b1 = api.benches.c1; b1.version += 1; b1.content = JSON.stringify(Object.assign(JSON.parse(b1.content), { layers: [{ n: 1.38, d: 222 }] }));
+      await p.evaluate(() => { const c = new BroadcastChannel('jek-cloud'); c.postMessage({ page: 'x', id: 'c1', version: 99 }); }); await p.waitForFunction(() => window.JEKfilm.film().layers[0].d === 222, null, { timeout: 8000 }).catch(() => {}); await p.waitForTimeout(150); if (!/^Opened the newer version of .*\. Undo starts again from here$/.test(await said())) bad.push(await said());
+      ok('The cloud in words: a version kept is told from a save, earlier versions from each other, one opened says that it is cut off and has the way back, and a newer one taken up that Undo starts again', !bad.length && !errs.length, JSON.stringify([bad, errs])); await p.close();
     }
     // a short link opened signed out: the coating, a copy linked to nothing
     {

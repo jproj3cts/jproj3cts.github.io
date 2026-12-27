@@ -79,8 +79,11 @@ const filmHash = async () => {
     try { pass = JSON.parse(decodeURIComponent(escape(atob(location.hash.slice(8).replace(/-/g, '+').replace(/_/g, '/'))))); } catch (err) { /* below */ }
     window.history.replaceState(null, '', location.pathname);
     if (!pass || !pass.seed) { toast('That link to a face could not be read', true); return; }
+    // (what was here, if it was more than a new page's: said to have made way)
+    const was = benchMark(filmText(film)) !== benchMark(filmText(newFilm())) ? film.name : '', label = String(pass.label || 'a face').slice(0, 80);
     replaceFilm(pass.seed, 'Before a face\u2019s coating'); filmAutosave();
-    setFilmFor(pass.face ? { face: String(pass.face), label: String(pass.label || 'a face').slice(0, 80), ws: pass.ws || null, folder: pass.folder || null } : null);
+    setFilmFor(pass.face ? { face: String(pass.face), label, ws: pass.ws || null, folder: pass.folder || null, sub: film.spec.sub } : null);
+    if (was) toast('\u201c' + was + '\u201d made way for ' + label + '. Undo brings it back');
   }
 };
 if (!TEST_MODE && !EMBED) { filmHash(); window.addEventListener('hashchange', filmHash); }
@@ -88,5 +91,5 @@ if (!TEST_MODE && !EMBED) { filmHash(); window.addEventListener('hashchange', fi
 window.JEKfilm = {
   version: FILM_VERSION,
   film: () => film, spec: () => filmSpec(film), load(d) { openFilmData(d, d && d.name); return film; }, normFilm,
-  optimise: optimiseNow, search: searchNow, working: filmWork, stop: filmStop, undo, redo, csv: () => filmCsv(film), coat: () => filmToCoat(film), saveToCloud, link: () => filmLink, forFace: () => filmFor, share: shareFilm, example: openFilmExample, dataSet: () => filmDataSet(film), exportData: filmExportData, tab: setFilmTab, field: o => filmField(film, o), tolerance: () => tolNow(), yield: () => filmYieldResult(), specPdf: o => filmSpecPdf(film, o), shareHash: () => filmShareHash(), readHash: readFilmHash, openHash: openFilmHash,
+  optimise: optimiseNow, search: searchNow, working: filmWork, stop: filmStop, undo, redo, csv: () => filmCsv(film), coat: () => filmToCoat(film), saveToCloud, link: () => filmLink, forFace: filmFor, share: shareFilm, example: openFilmExample, dataSet: () => filmDataSet(film), exportData: filmExportData, tab: setFilmTab, field: o => filmField(film, o), tolerance: () => tolNow(), yield: () => filmYieldResult(), specPdf: o => filmSpecPdf(film, o), shareHash: () => filmShareHash(), readHash: readFilmHash, openHash: openFilmHash,
 };

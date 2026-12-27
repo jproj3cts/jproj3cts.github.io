@@ -30,9 +30,9 @@ export function typedNumber(text, unit = '') {
 }
 /* a figure with its unit: 550 nm, 45°, 5% */
 export const withUnit = (v, unit) => +(+v).toPrecision(9) + (!unit || unit === '%' || unit === '°' ? '' : ' ') + (unit || '');
-/* what was typed (v, as text) beside what the coating holds of it (got): nothing when they are one, else in words */
-export function typedAs(text, v, got, unit = '') {
+/* what was typed (v, as text) beside what the coating holds of it (got): nothing when they are one, else in words. whole: a number of things */
+export function typedAs(text, v, got, unit = '', whole = unit === 'runs') {
   if (!isFinite(got) || Math.abs(got - v) <= 1e-9 * Math.max(1, Math.abs(v))) return '';
-  const near = unit === 'runs' && Math.abs(got - v) < 1 && got === Math.round(v);
+  const near = whole && Math.abs(got - v) < 1 && got === Math.round(v);
   return '“' + String(text).trim() + '” ' + (near ? 'is not a whole number' : v < got ? 'is too small' : 'is too large') + ': ' + withUnit(got, unit) + (unit === 'runs' ? ' were taken' : ' was taken');
 }

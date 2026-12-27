@@ -8,7 +8,8 @@ import * as F from '../../../shared/core/film.js';
 import * as C from '../../../shared/core/coatings.js';
 import * as was from './fixed/coatings.mjs';
 import { FILM_MATS } from '../../../shared/core/film-mats.js';
-import { MAT_ROWS, filmMatRange, normFilmMat, readMatText } from '../../../shared/core/film-index.js';
+import { MAT_ROWS, filmMatRange, normFilmMat } from '../../../shared/core/film-index.js';
+import { leftWords, readMatText } from '../../src/core/own-table.js';
 import { coatNs, coatFromFilm, coatToStack, stackR } from '../../../shared/core/coatdesign.js';
 import { filmMerit } from '../../../shared/core/film-band.js';
 import { makeLimits, surfaceT } from '../../../shared/core/film-make.js';
@@ -165,7 +166,10 @@ test('a film beyond its table is said by name, whose figures each film’s are, 
   const f = F.normFilm({ spec: { lo: 150, hi: 300, design: 190 }, layers: [{ n: 1, d: 30, mat: 'MgF2' }, { n: 1.7, d: 30 }, { n: 1.52, d: 30 }, { n: 1, d: 9, mat: 'ZrO2' }] }), X = F.indexNotes(f.layers, F.coatedAt(F.filmSpec(f)));
   assert.deepEqual(X.beyond, ['MgF2’s index is measured over 180–19971 nm. The band, 150–300 nm, runs beyond it, where its end value is held.', 'ZrO2’s index is measured over 361–5135 nm. λ₀, 190 nm, and the band, 150–300 nm, run beyond it, where its end value is held.']);
   assert.equal(X.fixed, 'Fixed index, the same at every wavelength: Mid index (1.70), n = 1.52.'); assert.match(X.sources[0], /^MgF2: D\. Franta and others, Appl\. Surf\. Sci\. 421, 424 \(2017\)\. The film was evaporated by electron beam/); assert.match(X.sources[1], /This is a bulk crystal.*No measurement of a deposited film is held/);
-  assert.deepEqual(F.indexNotes([{ n: 1, d: 9, metal: 'Ag' }], []), { beyond: [], sources: [], fixed: '' });
+  // a metal by the same rule and in the same words (FB-111), and a limit's own wavelengths beyond the band too
+  const g = F.normFilm({ spec: { target: 'hr', lo: 1800, hi: 2000, design: 1900 }, make: { bands: { min: [2100, 2200] } }, layers: [{ n: 1, d: 90, metal: 'Ag' }, { n: 1, d: 90, metal: 'Al' }] }), s = F.filmSpec(g), Y = F.indexNotes(g.layers, F.coatedAt(s, undefined, makeLimits(g, s, g.make)));
+  assert.deepEqual(Y.beyond, ['Silver’s index is measured over 203–1937 nm. The band, 1800–2000 nm, and the limit on R min, 2100–2200 nm, run beyond it, where its end value is held.']);
+  assert.deepEqual(Y.sources, ['Silver: P. B. Johnson and R. W. Christy, Phys. Rev. B 6, 4370 (1972). 203–1937 nm.', 'Aluminium: A. D. Rakić, Appl. Opt. 34, 4755 (1995). 207–19075 nm.']); assert.equal(Y.fixed, '');
 });
 test('a table of one’s own: read from what is pasted, its faults said, kept in the file as it is', () => {
   const t = [[400, 2.4, 0.02], [500, 2.3, 0]];
@@ -174,6 +178,15 @@ test('a table of one’s own: read from what is pasted, its faults said, kept in
   const f = F.normFilm({ layers: [{ n: 1, d: 60, mat: OWN }, { n: 1.46, d: 90 }, { n: 1, d: 60, mat: OWN }] }), g = F.normFilm(JSON.parse(F.filmText(f)));
   assert.deepEqual(g, f); assert.equal(g.layers[0].mat, g.layers[2].mat); assert.ok(Math.abs(C.layerN(g.layers[0], 450) - 2.35) < 1e-12); assert.equal(F.layerMaterial(g.layers[0]), 'Mine');
   for (const bad of [{ nm: [400], n: [2] }, { nm: 'x', n: [2, 2] }, { nm: [1, 2], n: [2, 2] }, 7]) assert.equal(normFilmMat(bad), null);
+});
+test('a pasted table is read as a number box is: decimal commas where the columns are plain, refused where they are not, every line left out said (FB-110)', () => {
+  const nk = t => { const r = readMatText(t, 'Mine'); return r.mat ? [r.mat.nm, r.mat.n, r.mat.k || 0].join('|') : r.why; };
+  for (const [t, want] of [['400;2,15\n500;2,14', '400,500|2.15,2.14|0'], ['400\t2,15\t0,01\n500\t2,14\t0', '400,500|2.15,2.14|0.01,0'], ['400 2,15\n500 2,14', '400,500|2.15,2.14|0'], ['400;2,145;0,002\n500;2,120;0', '400,500|2.145,2.12|0.002,0'], ['1 064;1,45\n1 550;1,44', '1064,1550|1.45,1.44|0'],
+    ['1,064;1.45\n1,550;1.44', '1064,1550|1.45,1.44|0'], ['1,064;1,45\n1,550;1,44', '1064,1550|1.45,1.44|0'], ['0.4 µm; 2,1\n500 nm; 2', '400,500|2.1,2|0'], ['400, 2.15, 0\n500, 2, 0', '400,500|2.15,2|0'], ['400,2\n500,2', '400,500|2,2|0']]) assert.equal(nk(t), want, t);
+  for (const [t, line] of [['400,2,15\n500,2,14', 'line 1, “400,2,15”'], ['400, 2,15\n500, 2,14', 'line 1, “400, 2,15”'], ['400,2.15\n500,2,14', 'line 2, “500,2,14”'], ['0,4,2,15\n0,5,2,14', 'line 1']]) { const w = nk(t); assert.ok(w.startsWith('In ' + line) && /a comma could be between two columns or be a decimal comma\. Put a semicolon, a tab or a space between the columns$/.test(w), w); }
+  assert.match(nk('1,064;2\n1,550;2'), /“1,064” could be 1064 or 1\.064/); assert.match(nk('400,2.1,0.1,5\n500,2,0,6'), /line 1.* there are 4 numbers/); assert.match(nk('400;2,1\n500;;0,1'), /^No table there.*Line 2 \(“500;;0,1”\) was left out$/);
+  const r = readMatText('nm,n\n\n400,2.21\n450,oops\n500,2.14\n', 'Mine'); assert.deepEqual(r.mat.nm, [400, 500]); assert.equal(leftWords(r.left), 'Lines 1 (“nm,n”) and 4 (“450,oops”) were left out'); assert.equal(leftWords([]), '');
+  assert.equal(leftWords([1, 2, 3, 4, 5].map(line => ({ line, text: 'x' }))), 'Lines 1 (“x”), 2 (“x”), 3 (“x”) and 2 more were left out');
 });
 test('the specification and the exports say whose indices the design goes by', async () => {
   const { filmSpecRecs } = await import('../../../shared/io/film-pages.js'), { filmDataSet } = await import('../../src/io/film-data.js'), { filmCsv } = await import('../../src/io/files.js');

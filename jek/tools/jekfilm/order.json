@@ -28,6 +28,7 @@
   "core/film-jobs.js",
   "core/film-field.js",
   "core/typed.js",
+  "core/own-table.js",
   "../../shared/worker/shim.js",
   "worker/main.js",
   "page/film-search.js",

@@ -41,6 +41,12 @@ test('of published films it goes by their own indices: judged by the tests’ ow
   const P = S => { let t = 0; for (let i = 0; i <= 1000; i++) t += (i % 1000 ? 1 : 0.5) * ownR(S, 1, 1.52, 0, 420 + 0.26 * i, 's') ** 2; return t / 1000; };
   assert.ok(f.layers.every(L => L.mat) && P(many.layers) < P(one.layers) / 5, P(one.layers) + ' to ' + P(many.layers)); assert.ok(Math.abs(P(many.layers) - many.after) < 0.01 * many.after); assert.deepEqual(many.layers.map(L => L.mat), f.layers.map(L => L.mat));
 });
+test('no layer too thin to make is left where the rest does as well without it (FB-121)', () => {
+  for (const [spec, ns] of [[{ lo: 420, hi: 680, design: 550 }, [2.1, 1.46, 2.1, 1.46, 2.1]], [{ lo: 420, hi: 680, design: 550 }, [1.38, 2.1, 1.38, 1.63]]]) {
+    const f = normFilm({ spec, layers: quarters(ns) }), s = filmSpec(f), o = filmStarts(f.layers, s);
+    assert.ok(o.layers.every(L => L.d >= 1) && o.layers.length === ns.length - 1, o.layers.map(L => L.d).join()); assert.ok(o.after === filmMerit(o.layers, s) && o.after <= coatOptimise(f.layers, s, FILM_SEARCH).after);
+  }
+});
 test('each start is told of in turn, and the merit told of never rises', () => {
   const f = normFilm({ layers: quarters([1.38, 2.1, 1.63]) }), steps = startSteps(f.layers, filmSpec(f)), seen = []; let q, m = Infinity;
   while (!(q = steps.next()).done) { seen.push(q.value.start); assert.ok(q.value.merit <= m && q.value.part >= 0 && q.value.part <= 1); m = q.value.merit; }

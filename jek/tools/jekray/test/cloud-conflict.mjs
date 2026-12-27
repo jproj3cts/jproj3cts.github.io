@@ -5,7 +5,7 @@
      3  saved from another tab, nothing changed here: the newer one is opened, with a notice
      4  saved from another tab, changes here too: asked; saved over, the other is put in the history first, and can be opened
      5  saved by someone else: asked, as before
-     6  disconnected edits survive a reload and save on reconnection
+     6  disconnected edits survive a reload and save on reconnection; b: found out by the page itself, the browser saying nothing
      7  signed out on reconnection, the edit stays here without an upload
      8  two tabs, one on the cloud bench and one on another bench; the browser crashes: the reload never saves the other
         bench over the cloud one (the autosave and the link come from different tabs)
@@ -68,7 +68,7 @@ const ME = { id: 'u1', name: 'Jo Kelly' }, SAM = { id: 'u2', name: 'Sam' };
 const bench = (extra = {}) => ({ format: 'jekray', version: 1, name: 'Bench', elements: [{ type: 'source', id: 'S', name: 'S', x: 0, y: 0, angle: 0 }, { type: 'screen', id: 'C', name: 'C', x: 80, y: 0, angle: 180 }], ...extra });
 const b = await pw.chromium.launch(); let failed = 0;
 async function scene(name, run) {
-  if (process.argv.includes('--offline') && !/^[67] /.test(name)) return;
+  if (process.argv.includes('--offline') && !/^(6b?|7) /.test(name)) return;
   if (process.argv.includes('--tabs') && !/^(8|9|10) /.test(name)) return;
   if (PART.length && seen++ % PART[1] !== PART[0] - 1) return;
   const only = process.argv.find(a => /^--only=/.test(a));
@@ -221,6 +221,14 @@ await scene('6 offline edit survives reload, reconnect and reopen', async ({ p, 
   await open();
   return [head() === 3 && saved.elements.find(e => e.id === 'C')?.x === 97 &&
     JSON.stringify(await elements()) === JSON.stringify(saved.elements), 'saved revision ' + head()];
+});
+await scene('6b loaded with the service out of reach: found again by itself, with no word from the browser', async ({ p, S, head, edit, reload }) => {
+  S.offline = true; await edit(97); await p.fill('#projName', 'Offline bench');
+  await p.waitForFunction(() => JSON.parse(localStorage.getItem('jek-raytracer-session-v1'))?.elements.find(e => e.id === 'C')?.x === 97);
+  await reload(); const line = await p.evaluate(() => document.getElementById('savedLine').textContent), was = head();
+  S.offline = false; for (let i = 0; i < 40 && head() === was; i++) await p.waitForTimeout(300); await p.waitForTimeout(300);
+  const x = JSON.parse(S.versions[head()]).elements.find(e => e.id === 'C').x, after = await p.evaluate(() => document.getElementById('savedLine').textContent);
+  return [was === 2 && /^Offline/.test(line) && head() === 3 && x === 97 && /^Saved/.test(after), JSON.stringify([was, line, head(), x, after])];
 });
 await scene('7 signed out on reconnect keeps the local edit without saving', async ({ p, S, head, edit, reload }) => {
   S.offline = true;

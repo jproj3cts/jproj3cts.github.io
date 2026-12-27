@@ -21,7 +21,8 @@ test('the optimiser, the three searches and the tolerance run each ask before an
     assert.ok(lines[gate + 1].startsWith(starts), fn + ' starts its work next: ' + lines[gate + 1]);
   }
   // the search from several starts goes the way of the others, and is marked as they are; Choose materials asks for the plan before it asks what to use
-  assert.match(src, /const starts = proMark\(.*'optimise a coating'\);\n\s*starts\.addEventListener\('click', \(\) => pressWork\(starts, 'starts', \(\) => searchNow\('starts'\)\)\);/);
+  assert.match(src, /const more = \(id, name, does, title\) => proMark\(.*, 'optimise a coating'\);\n/);
+  assert.match(src, /const starts = more\('filmStarts',.*\);\n\s*starts\.addEventListener\('click', \(\) => pressWork\(starts, 'starts', \(\) => searchNow\('starts'\)\)\);/);
   const ask = src.slice(src.indexOf('function askMaterials() {')).split('\n').slice(1, 4).map(l => l.trim());
   assert.ok(ask[0].startsWith('//') && /^if \(.*\) \{ searchNow\('materials'\); return; \}$/.test(ask[1]) && ask[2] === "if (!designPro('optimise a coating')) return;", ask.join(' / '));
   assert.equal((src.match(/workOn\(/g) || []).length, 4, 'and nothing else starts any');

@@ -22,7 +22,10 @@ export const API_BASE = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? '
 export let account;                                   // undefined: not asked yet; null: signed out; else /v1/me
 export function setAccount(v) { return (account = v); }
 export async function api(path, opts = {}) {
-  const res = await fetch(API_BASE + path, Object.assign({ credentials: 'include', headers: { Accept: 'application/json' } }, opts));
+  let res;
+  // (no answer at all: no connection, or the service down. Such an error has no status, and the browser's own words for it say nothing)
+  try { res = await fetch(API_BASE + path, Object.assign({ credentials: 'include', headers: { Accept: 'application/json' } }, opts)); }
+  catch (err) { throw new Error('The JEK service cannot be reached just now. Check your connection, or try again in a minute'); }
   const body = res.status === 204 ? null : await res.json().catch(() => null);
   if (!res.ok) {
     const e = new Error((body && body.error && body.error.message) || 'The service is unavailable.'); e.status = res.status;
@@ -738,14 +741,30 @@ function showDeleteAccount() {
   input.value = ''; go.disabled = true; err.hidden = true;
   dlg.showModal(); input.focus();
 }
-async function loadAccount() {
-  try { account = await api('/v1/me'); accountKnown = true; }
+/* When the account cannot be reached (away: no connection, or the service down), nobody is signed in or out for sure: it is asked
+   for again by itself, a little later each time, and at once when the browser is online again or the page is come back to. With an
+   answer everything goes on as after a first look (accountChanged, accountLoadedHere, whenAccount): the app takes its cloud document
+   up again, and what waited here is sent by the rules of io/cloud-save.js */
+const away = { on: false, timer: null, wait: 0, looks: 0 };
+export const accountAway = () => away.on;
+const askAgain = ms => { clearTimeout(away.timer); away.timer = setTimeout(() => { away.timer = null; if (away.on) loadAccount(true); }, ms); };
+const accountWaits = [];
+/* fn once the account has been looked at and the API has answered, now or after a time away */
+export function whenAccount(fn) { Promise.resolve().then(() => accountLoaded).then(() => { if (away.on) accountWaits.push(fn); else fn(); }); }
+async function loadAccount(again) {
+  const look = ++away.looks;
+  try { account = await api('/v1/me'); accountKnown = true; away.on = false; }
   catch (err) {
+    if (look !== away.looks) return;                       // (asked again meanwhile: that answer is the one)
     account = null;
-    if (err.status === 401) accountKnown = true;          // signed out for sure; the API out of reach says nothing
-    // said only to someone whose bench here saves to the cloud; anyone else just sees Sign in
-    if (err.status !== 401 && appHooks.sayUnreachable()) acctSay('Could not reach your account: ' + err.message, true);
+    accountKnown = err.status === 401;                     // signed out for sure; the API out of reach says nothing
+    away.on = !accountKnown;
+    // said only to someone whose bench here saves to the cloud, and once; anyone else just sees Sign in
+    if (away.on && !again && appHooks.sayUnreachable()) acctSay('Your account cannot be reached just now. It is tried again by itself, and your work is kept in this browser meanwhile', true);
   }
+  clearTimeout(away.timer); away.timer = null;
+  if (away.on) { away.wait = Math.min(60000, away.wait ? away.wait * 2 : 4000); askAgain(away.wait); if (again) return; }
+  else away.wait = 0;
   // someone who signs in with ORCID alone is told, once a session, that it is ending
   if (account && account.orcid_ends && !(account.identities || []).some(i => i.provider !== 'orcid') && !orcidWarned) {
     orcidWarned = true;
@@ -757,6 +776,7 @@ async function loadAccount() {
   } catch (err) { /* not counted */ }
   fillAccount();
   appHooks.accountLoadedHere();
+  if (!away.on) for (const fn of accountWaits.splice(0)) fn();
   handleInvite();
 }
 export const FREE_GIVES = 'A free account lets you save files and export images, make part packs and use the experimental features, and join a team when invited.';
@@ -800,7 +820,10 @@ export function accountShown() {
 export function wireAccount() {
   const gp = document.getElementById('btnGetPro');
   if (gp) gp.addEventListener('click', () => { track('prompt', 'getpro.plans'); showSubscribe(); });
-  appHooks.account = () => ({ on: accountsOn(), signedIn: !!account, known: accountKnown });
+  appHooks.account = () => ({ on: accountsOn(), signedIn: !!account, known: accountKnown, away: away.on });
+  // (a connection is back a moment before it carries anything)
+  window.addEventListener('online', () => { if (away.on) { away.wait = 0; askAgain(400); } });
+  for (const [on, t] of [[window, 'focus'], [document, 'visibilitychange']]) on.addEventListener(t, () => { if (away.on && document.visibilityState !== 'hidden') askAgain(100); });
   appHooks.apiBase = () => API_BASE; appHooks.usageTier = () => (!account ? 'anon' : (account.workspaces || []).some(w => w.active && w.kind !== 'institution') ? 'pro' : 'free');
   for (const [d, c] of [['uniDialog', 'uniClose'], ['teamDialog', 'teamClose'], ['acctDialog', 'acctClose'], ['subDialog', 'subClose']]) {
     const b = document.getElementById(c); if (b) b.addEventListener('click', () => document.getElementById(d).close());

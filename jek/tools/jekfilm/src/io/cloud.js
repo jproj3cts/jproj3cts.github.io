@@ -342,7 +342,8 @@ export function wireCloud() {
   wireSwitcher('jekfilm', { signedIn: () => !!account });
   saver.wire();                      // (the page hidden or closed, the browser's other tabs: io/cloud-save.js)
   window.addEventListener('online', () => { if (filmLink && filmLink.dirty) filmPush({ quiet: true }); });
-  // a coating restored with the page takes its lease once the account is known
-  Promise.resolve().then(() => { if (accountLoaded) accountLoaded.then(() => { if (filmLink && !filmLease.held && !filmLease.timer) saver.leaseStart(); if (filmLink && filmLink.dirty) filmPush({ quiet: true }); }); });
+  // a coating restored with the page takes its lease, and sends what waits, once the account is known: as the page opens, or when
+  // the API can be reached again (io/account.js)
+  appHooks.accountLoadedHere = () => { if (account && filmLink && !filmLease.held && !filmLease.timer) saver.leaseStart(); if (account && filmLink && filmLink.dirty) filmPush({ quiet: true }); };
   cloudShown();
 }

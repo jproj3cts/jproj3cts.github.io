@@ -4,8 +4,9 @@ import { track } from '../../../shared/io/usage.js';
 import { h } from '../../../shared/ui/dom.js';
 import { layerK, layerN, qwot } from '../../../shared/core/coatings.js';
 import { filmMatName, filmMatSource, sameFilm } from '../../../shared/core/film-index.js';
+import { metalSource } from '../../../shared/core/metals.js';
 import { FILM_VERSION, filmCurves, layerMaterial, subLabelOf } from '../../../shared/core/film.js';
-import { makeLimits, mediumText } from '../../../shared/core/film-make.js';
+import { autoWords, makeLimits, mediumText } from '../../../shared/core/film-make.js';
 import { film } from '../ui/designer.js';
 import { toast } from '../ui/bar.js';
 import { downloadBlob, filmFileName } from './files.js';
@@ -26,14 +27,14 @@ export function filmDataSet(f) {
   band.push(col('target R', '%', C.want.map(pc)));
   const L = f.layers, lims = makeLimits(f, s, f.make);
   const items = [
-    { kind: 'table', name: 'band', about: 'the reflectance across the band, at the smallest and largest angles judged, and its target', cols: band },
+    { kind: 'table', name: 'band', about: 'the reflectance across the band' + (C.own ? ', and on to the wavelengths of a limit beyond it' : '') + ', at the smallest and largest angles judged, and its target', cols: band },
     { kind: 'table', name: 'angle', about: 'the reflectance against the angle of incidence at the design wavelength ' + s.design + ' nm', cols: [col('angle', 'deg', C.A.degs), col('Rs', '%', C.A.s.map(pc)), col('Rp', '%', C.A.p.map(pc))] },
     { kind: 'table', name: 'layers', about: 'the layers from the outside in; n and k at the design wavelength, and where they are from', cols: [
       col('layer', '', L.map((_, i) => i + 1), 'int'), col('material', '', L.map(x => layerMaterial(x, 'index of my own, ')), 'str'),
       col('n', '', L.map(x => layerN(x, s.design))), col('k', '', L.map(x => layerK(x, s.design))),
       col('thickness', 'nm', L.map(x => x.d)), col('QWOT', '', L.map(x => (x.metal ? NaN : x.d / qwot(layerN(x, s.design), s.design)))),
-      col('index', '', L.map(x => (x.metal ? 'metal, its table' : x.mat ? filmMatSource(x.mat) : 'the same at every wavelength')), 'str')] },
-    ...(lims.length ? [{ kind: 'table', name: 'limits', about: 'what the coating is accepted against (Make it), over the angles judged; automatic: 1 where no limit was given and this is what the design does, with a margin', cols: [
+      col('index', '', L.map(x => (x.metal ? metalSource(x.metal) : x.mat ? filmMatSource(x.mat) : 'the same at every wavelength')), 'str')] },
+    ...(lims.length ? [{ kind: 'table', name: 'limits', about: 'what the coating is accepted against (Make it), over the angles judged; automatic: 1 where ' + (autoWords(lims, s, f.make) || 'no limit was given'), cols: [
       col('limit', '', lims.map(r => r.label.replace('λ₀', 'the design wavelength')), 'str'), col('from', 'nm', lims.map(r => r.on[0])), col('to', 'nm', lims.map(r => r.on[1])), col('is', '', lims.map(r => (r.op === 'le' ? 'at most' : 'at least')), 'str'),
       col('value', '%', lims.map(r => r.value)), col('automatic', '', lims.map(r => (r.auto ? 1 : 0)), 'int'), col('design gives', '%', lims.map(r => r.design))] }] : []),
   ];

@@ -13,7 +13,7 @@ import { boxCan } from '../ui/boxes.js';
 import { restParts } from '../ui/sweeps.js';
 import { selection, setSelection } from '../ui/render.js';
 import { startNewBench } from '../ui/tours.js';
-import { account, accountLoaded, api } from '../../../shared/io/account.js';
+import { account, api, whenAccount } from '../../../shared/io/account.js';
 import { filmFolder } from './film-coats.js';
 import { pickCloudFile } from '../../../shared/io/my-files.js';
 
@@ -161,5 +161,5 @@ export const boxTestKit = { file: b => bxFile(clipOf(bxMembers(project, b).filte
 export function wireBoxFiles() {
   installHooks({ boxSave, boxUpdate, boxNewer, boxInsert, boxOpened });
   // a bench opened with boxes from the folders: asked once the account is known, said if any has moved on
-  Promise.resolve().then(() => { if (accountLoaded) accountLoaded.then(() => { for (const b of project.boxes || []) boxNewer(b); }); });
+  whenAccount(() => { for (const b of project.boxes || []) boxNewer(b); });
 }

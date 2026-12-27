@@ -33,6 +33,13 @@ export function needleMaterials(layers, spec) {
   const ns = [...new Set(layers.filter(L => !L.metal).map(L => +L.n))];
   return ns.length >= 2 ? ns : [...new Set(ns.concat([1.46, 2.10]))];
 }
+/* under this, in nm, a layer is too thin to be made: those a search leaves are taken out, and the same material on either side of one joined */
+export const FILM_THIN = 1;
+export function withoutThin(layers) {
+  const L = layers.filter(x => x.metal || x.d >= FILM_THIN);
+  for (let k = L.length - 1; k > 0; k--) if (!L[k].metal && sameFilm(L[k], L[k - 1])) { L[k - 1] = layerOf(L[k], L[k - 1].d + L[k].d); L.splice(k, 1); }
+  return L;
+}
 /* Needle optimisation: at each round, a thin layer (2 nm) of each material is tried at every place in the stack (at
    each layer's boundary and inside each dielectric layer, splitting it in three), the one that lowers the merit most is
    put in, the thicknesses are optimised, and layers thinner than 1 nm are taken out (their neighbours joined where they
@@ -65,10 +72,7 @@ export function* needleSteps(layers, spec, opts = {}) {
     }
     if (!best) break;
     const o = yield* within(coatOptimising(best.L, spec, { ...FILM_SEARCH, rounds: 2 }), q => say((q.round - 1 + q.part) / q.of));
-    let L = o.layers;
-    // the layers grown too thin to make are taken out, and same-material neighbours joined
-    L = L.filter(x => x.metal || x.d >= 1);
-    for (let k = L.length - 1; k > 0; k--) if (!L[k].metal && sameFilm(L[k], L[k - 1])) { L[k - 1] = layerOf(L[k], L[k - 1].d + L[k].d); L.splice(k, 1); }
+    const L = withoutThin(o.layers);
     const now = filmMerit(L, spec);
     if (!(now < said * 0.999)) break;
     added += L.length - cur.length; cur = L; fCur = merit(L); said = now;

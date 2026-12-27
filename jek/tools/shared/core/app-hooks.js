@@ -6,8 +6,9 @@ export const appHooks = {
   proWhy: () => '', proFix(what, kind) {},
   // a free account's tasters of that work (io/tasters.js): how many are left, spend one, and the card once spent
   tasterLeft: () => null, tasterUse: () => false, tasterOut: () => false, tasterRefresh() {},
-  // the account as an export asks after it (ui/pro.js): accounts here, signed in, known (the API has said); and its sign-in prompt
-  account: () => ({ on: false, signedIn: false, known: false }), exportSignIn() {},
+  // the account as an export asks after it (ui/pro.js): accounts here, signed in, known (the API has said), away (it cannot be
+  // reached); and its sign-in prompt
+  account: () => ({ on: false, signedIn: false, known: false, away: false }), exportSignIn() {},
   // signed out part way with a cloud document here: said, with the way back in, in place of any other prompt (true when so)
   signedOutOf: () => false,
   // the cloud link of the document on the page (null: not in the cloud), for a window to open on its folder

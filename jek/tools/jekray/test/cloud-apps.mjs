@@ -14,7 +14,10 @@
      j  Keep mine as a copy: nothing is shown as unsaved, and the copy has its picture
      k  Save and Ctrl+S: the cloud with JEKrayPro, a file with a free account, and the page says which
      p  another cloud document opened (File › Open from Files…, a link to it) within seconds of a change, a file, New or Undo the
-        same: the change goes up, to its own document alone; offline it is kept, the page says so, and it goes up when back */
+        same: the change goes up, to its own document alone; offline it is kept, the page says so, and it goes up when back
+     q  loaded while the service cannot be reached: the page says so, finds out by itself when it can be, and sends what waits; asked
+        first when the cloud has a newer one (FB-113)
+     r  the word that a file is closed goes once the one in its place goes too */
 import { createServer } from 'node:http'; import { readFile } from 'node:fs'; import { extname, join } from 'node:path'; import { fileURLToPath } from 'node:url';
 const ROOT = fileURLToPath(new URL('../../../../', import.meta.url)), arg = k => (process.argv.find(a => a.startsWith('--' + k + '=')) || '').split('=')[1];
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.wasm': 'application/wasm' };
@@ -207,6 +210,20 @@ export async function cloudApps(b, only) {
       const n = S.leases; p = await ctx.newPage(); await p.goto(origin + '/jek/tools/' + app + '.html#cloud=b1'); await up(p, 21); await p.waitForTimeout(1500);
       Object.assign(st, { menu: await menu(), leased: S.leases > n, cloud: inCloud() });
       return [/true/.test(st.first) && st.menu === st.first && st.leased && st.cloud === 21, JSON.stringify(st)];
+    });
+    await scene('r the word that a file is closed goes with New (FB-121)', async ({ S, tab, at }) => {
+      const p = await tab(), note = () => p.evaluate(() => (document.querySelector('#stay-closed p') || {}).textContent || ''), go = h => p.evaluate(h => { location.hash = h; }, h), st = {};
+      await go('#cloud=b2'); for (let i = 0; i < 20 && await at(p) !== 55; i++) await p.waitForTimeout(150); await p.waitForTimeout(400); st.closed = await note(); await go('#new'); await p.waitForTimeout(900); st.after = await note();
+      return [/ is closed: /.test(st.closed) && st.after === '', JSON.stringify(st)];
+    });
+    for (const newer of [false, true]) await scene('q loaded with the service out of reach' + (newer ? ', and saved elsewhere since: asked' : ': found again by itself, and sent'), async ({ S, head, tab, up, set, at, asked, inCloud }) => {
+      const p = await tab(), line = () => p.evaluate(() => document.getElementById('savedLine').textContent);
+      S.offline = true; await set(p, 21); await p.reload(); await up(p, 21); const st = { line: await line(), cloud: inCloud(), leases: S.leases };
+      if (newer) S.versions.push(JSON.stringify(A.file('Bench', 31)));
+      // (the browser says nothing of it: the service was down, not the connection)
+      S.offline = false; for (let i = 0; i < 40 && !(newer ? await asked(p) : inCloud() === 21); i++) await p.waitForTimeout(300); await p.waitForTimeout(500);
+      Object.assign(st, { x: await at(p), now: inCloud(), asked: await asked(p), after: await line(), leased: S.leases > st.leases });
+      return [/^Offline/.test(st.line) && st.cloud === 11 && st.x === 21 && st.leased && (newer ? st.asked && st.now === 31 && head() === 3 : !st.asked && st.now === 21 && /^Saved to the cloud/.test(st.after)), JSON.stringify(st)];
     });
     await scene('m signed out part way', async ({ S, tab, set, inCloud }) => {
       const p = await tab(), got = []; p.on('download', d => got.push(d.suggestedFilename()));

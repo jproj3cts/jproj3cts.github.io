@@ -16,7 +16,13 @@ export function niceTicks(a, b, n = 5) {
   for (let v = Math.ceil(a / step - 1e-9) * step; v <= b + 1e-9 * step; v += step) out.push(+v.toPrecision(12));
   return out;
 }
-const tickText = v => (Math.abs(v) >= 1e4 || (v !== 0 && Math.abs(v) < 1e-3) ? v.toExponential(1) : String(+v.toPrecision(6)));
+/* the marks as written: as many figures as tell each from the next (at least six where they are plain), as a power of ten
+   only from a million up or under a thousandth */
+export function tickTexts(ts) {
+  const step = Math.min(...ts.slice(1).map((v, i) => v - ts[i])), top = Math.max(...ts.map(Math.abs));
+  const figs = v => (isFinite(step) && v ? Math.min(12, Math.max(1, Math.floor(Math.log10(Math.abs(v)) + 1e-9) - Math.floor(Math.log10(step) + 1e-9) + 1)) : 6);
+  return ts.map(v => (v !== 0 && (top >= 1e6 || Math.abs(v) < 1e-3) ? v.toExponential(Math.max(1, figs(v) - 1)) : String(+v.toPrecision(Math.max(6, figs(v))))));
+}
 export function linePlotSvg(parent, o) {
   const W = 520, H = o.H || 250, L = 46, R = 18, T = 10, B = 34;
   const xs = o.series.flatMap(s => s.xs), ys = o.series.flatMap(s => s.ys).filter(isFinite);
@@ -24,8 +30,9 @@ export function linePlotSvg(parent, o) {
   const X = v => L + (W - L - R) * (v - xr[0]) / ((xr[1] - xr[0]) || 1), Y = v => H - B - (H - B - T) * (v - yr[0]) / ((yr[1] - yr[0]) || 1);
   const svg = sv('svg', { viewBox: `0 0 ${W} ${H}`, class: 'film-plot', role: 'img', 'aria-label': o.label, preserveAspectRatio: 'none', style: H !== 250 ? `aspect-ratio: ${W} / ${H}` : null });
   const grid = sv('g', { class: 'grid' }), axes = sv('g', { class: 'axes' });
-  for (const t of niceTicks(xr[0], xr[1], 6)) { grid.append(sv('line', { x1: X(t), x2: X(t), y1: T, y2: H - B })); axes.append(sv('text', { x: X(t), y: H - B + 14, 'text-anchor': 'middle' }, tickText(t))); }
-  for (const t of niceTicks(yr[0], yr[1], 4)) { grid.append(sv('line', { x1: L, x2: W - R, y1: Y(t), y2: Y(t) })); axes.append(sv('text', { x: L - 5, y: Y(t) + 3.5, 'text-anchor': 'end' }, tickText(t))); }
+  const tx = niceTicks(xr[0], xr[1], 6), ty = niceTicks(yr[0], yr[1], 4), sx = tickTexts(tx), sy = tickTexts(ty);
+  for (const [i, t] of tx.entries()) { grid.append(sv('line', { x1: X(t), x2: X(t), y1: T, y2: H - B })); axes.append(sv('text', { x: X(t), y: H - B + 14, 'text-anchor': 'middle' }, sx[i])); }
+  for (const [i, t] of ty.entries()) { grid.append(sv('line', { x1: L, x2: W - R, y1: Y(t), y2: Y(t) })); axes.append(sv('text', { x: L - 5, y: Y(t) + 3.5, 'text-anchor': 'end' }, sy[i])); }
   axes.append(sv('rect', { x: L, y: T, width: W - L - R, height: H - B - T, class: 'frame' }),
     sv('text', { x: (L + W - R) / 2, y: H - 4, 'text-anchor': 'middle', class: 'title' }, o.xTitle || ''),
     sv('text', { x: 11, y: (T + H - B) / 2, 'text-anchor': 'middle', class: 'title', transform: `rotate(-90 11 ${(T + H - B) / 2})` }, o.yTitle || ''));

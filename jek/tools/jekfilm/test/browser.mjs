@@ -151,6 +151,15 @@ export async function check(pw, base, shots) {
         ok('A plot’s readout gives the values at the angle or wavelength it names, where its cursor stands', got.every(g => g[2]), JSON.stringify(got));
         await p.evaluate(() => window.JEKfilm.load(window.__was));
       }
+      {
+        const a = await p.evaluate(() => {
+          const J = window.JEKfilm, was = J.film(), th = s => [...document.querySelectorAll(s + ' tbody th')].map(x => x.textContent);
+          J.load({ format: 'jekfilm', version: 1, name: 'Brewster', spec: { lo: 10000, hi: 12000, design: 10600, angles: 'band', theta0: 56.602, theta: 56.604, sub: { glass: 'ZnSe' } }, layers: [{ n: 1.38, d: 1900 }] });
+          const out = { band: th('#filmFigures'), angle: th('#filmAngleFigures'), key: [...document.querySelectorAll('.film-fig .film-key')][0].textContent, marks: [...document.querySelectorAll('svg.film-plot[aria-label$="wavelength"] .axes text')].map(t => t.textContent).filter(t => /^1/.test(t)) };
+          J.load(was); return out;
+        });
+        ok('Two angles a hundredth of a degree apart or less are told apart, and no axis mark in the infrared is written twice', a.band.join() === '56.602°,56.604°' && a.angle.join() === '0°,56.602°,56.604°' && /R, 56\.602°R, 56\.604°/.test(a.key) && a.marks.length > 3 && new Set(a.marks).size === a.marks.length && a.marks.includes('10500'), JSON.stringify(a));
+      }
       ok('The field in the stack is not on the Design tab', !(await p.evaluate(() => !!document.getElementById('filmField'))));
       ok('A dichroic edge asks where it turns and which side passes', edge.turns && edge.passes, JSON.stringify(edge));
       await p.selectOption('select[aria-label="How the angles are judged"]', 'band'); await p.waitForTimeout(100);

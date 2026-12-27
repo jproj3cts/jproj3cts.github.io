@@ -241,3 +241,12 @@ test('with no error the tolerance table’s nominal, median and nine in ten are 
     }
   }
 });
+test('axis marks: none written twice, and each reads as itself, in the infrared, on a narrow band and near nothing', async () => {
+  const { niceTicks, tickTexts } = await import('../../src/ui/plot.js');
+  assert.deepEqual(tickTexts(niceTicks(9000, 12000, 6)), ['9000', '9500', '10000', '10500', '11000', '11500', '12000']);
+  for (const [a, b] of [[9000, 12000], [10000, 10600], [10590, 10610], [19999.9, 20000], [1064, 1064.0001], [100, 20000], [0, 89], [0, 2.5e6], [1e6, 1.002e6], [0, 0.003], [0, 1e-7], [450, 650], [550, 550]]) for (const n of [4, 6]) {
+    const ts = niceTicks(a, b, n), said = tickTexts(ts), step = ts.length > 1 ? ts[1] - ts[0] : 1;
+    assert.equal(new Set(said).size, ts.length, a + ' to ' + b + ': ' + said);
+    ts.forEach((t, i) => assert.ok(Math.abs(+said[i] - t) <= 1e-6 * step + 1e-9 * Math.abs(t), t + ' is written ' + said[i]));
+  }
+});

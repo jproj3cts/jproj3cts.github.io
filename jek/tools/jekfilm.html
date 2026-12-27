@@ -6899,10 +6899,21 @@ const dsSci = v => { const [m, e] = v.toExponential(2).split('e'); return m + '�
 const dsFix = (v, dp) => (!isFinite(v) ? '—' : v === 0 || Math.abs(v) >= Math.pow(10, 1 - dp) ? v.toFixed(dp) : dsSci(v));
 /* the file's text */
 const filmText = f => JSON.stringify(normFilm(f), null, 2);
-/* the curves drawn: square on and at the largest angle against wavelength, the target; s and p against the angle */
-function filmCurves(f) {
-  const spec = filmSpec(f), N = coatPoints(f.layers, spec), c0 = coatCurve(f.layers, spec, spec.theta0, N), ct = spec.theta > spec.theta0 ? coatCurve(f.layers, spec, spec.theta, N) : null, A = coatAngles(f.layers, spec);
-  return { spec, nms: c0.nms, R0: c0.R, Rt: ct ? ct.R : null, want: c0.nms.map(nm => coatWant(spec, nm)), A };
+/* the curves drawn: square on and at the largest angle against wavelength, the target; s and p against the angle. As they are drawn, printed and
+   written to a file, tops names the quantity ('R', 'T' or 'A') whose largest and smallest over the band (film-band.js), at each of the two angles, are
+   points of them besides the evenly spaced ones: a line narrower than the points are apart is there, as far as the figures say.
+   A band of one wavelength is one point */
+function filmCurves(f, tops) {
+  const spec = filmSpec(f), c0 = coatCurve(f.layers, spec, spec.theta0, coatPoints(f.layers, spec)), ct = spec.theta > spec.theta0 ? coatCurve(f.layers, spec, spec.theta, c0.nms.length) : null, A = coatAngles(f.layers, spec);
+  let { nms, R: R0 } = c0, Rt = ct ? ct.R : null;
+  if (tops && !(spec.hi > spec.lo)) { nms = nms.slice(0, 1); R0 = R0.slice(0, 1); Rt = Rt && Rt.slice(0, 1); }
+  else if (tops && specKnown(spec)) {
+    const reading = readCoat(f.layers, spec), at = reflectAt(f.layers, spec), ci = d => Math.cos(d * Math.PI / 180), there = new Set(nms);
+    for (const d of ct ? [spec.theta0, spec.theta] : [spec.theta0]) for (const op of ['le', 'ge']) there.add(bandWorst(bandAs(reading.at(d), tops), op).nm);
+    const was = new Map(nms.map((nm, i) => [nm, i])), all = [...there].filter(isFinite).sort((a, b) => a - b), take = (R, d) => all.map(nm => (was.has(nm) ? R[was.get(nm)] : at(nm, ci(d))));
+    R0 = take(R0, spec.theta0); Rt = Rt && take(Rt, spec.theta); nms = all;
+  }
+  return { spec, nms, R0, Rt, want: nms.map(nm => coatWant(spec, nm)), A };
 }
 /* ==========================================================================
    Beyond the thicknesses: the optimiser that adds layers (needle optimisation) and the one that chooses each layer's
@@ -9995,7 +10006,7 @@ function tickTexts(ts) {
 function linePlotSvg(parent, o) {
   const W = 520, H = o.H || 250, L = 46, R = 18, T = 10, B = 34;
   const xs = o.series.flatMap(s => s.xs), ys = o.series.flatMap(s => s.ys).filter(isFinite);
-  const xr = o.xr || [Math.min(...xs), Math.max(...xs)], yr = o.yr || [Math.min(0, ...ys), Math.max(...ys) || 1];
+  const one = !o.xr && Math.min(...xs) === Math.max(...xs), xr = o.xr || (one ? [xs[0] * 0.995, xs[0] * 1.005 || 1] : [Math.min(...xs), Math.max(...xs)]), yr = o.yr || [Math.min(0, ...ys), Math.max(...ys) || 1];
   const X = v => L + (W - L - R) * (v - xr[0]) / ((xr[1] - xr[0]) || 1), Y = v => H - B - (H - B - T) * (v - yr[0]) / ((yr[1] - yr[0]) || 1);
   const svg = sv('svg', { viewBox: `0 0 ${W} ${H}`, class: 'film-plot', role: 'img', 'aria-label': o.label, preserveAspectRatio: 'none', style: H !== 250 ? `aspect-ratio: ${W} / ${H}` : null });
   const grid = sv('g', { class: 'grid' }), axes = sv('g', { class: 'axes' });
@@ -10013,6 +10024,8 @@ function linePlotSvg(parent, o) {
   for (const s of o.series) {
     let d = '', on = false;   // (a value missing breaks the line)
     s.xs.forEach((x, i) => { const y = s.ys[i], was = on; on = isFinite(y); if (on) d += (was ? 'L' : 'M') + X(x).toFixed(1) + ' ' + Y(Math.min(yr[1] * 2, y)).toFixed(1); });
+    // (one point alone: a short stroke at it)
+    if (s.xs.length === 1 && on) { const y = Y(Math.min(yr[1] * 2, s.ys[0])).toFixed(1), w = s.dash ? 14 : 6; d = 'M' + (X(s.xs[0]) - w).toFixed(1) + ' ' + y + 'L' + (X(s.xs[0]) + w).toFixed(1) + ' ' + y; }
     lines.append(sv('path', { d, class: 'line ' + (s.cls || ''), 'stroke-dasharray': s.dash ? '5 4' : null }));
   }
   const cursor = sv('line', { class: 'cursor', y1: T, y2: H - B, visibility: 'hidden' });
@@ -10761,7 +10774,7 @@ function newFilmHere() {
 /* the curves as CSV, one heading row with units: wavelength against R, and angle against R(s), R(p); then what they are of */
 function filmCsv(f) {
   // (where the substrate has no index there is no reflectance: an empty field)
-  const pc = v => (isFinite(v) ? +(100 * v).toPrecision(6) : ''), C = filmCurves(f), rows = [['wavelength (nm)', C.spec.theta0 ? 'R at ' + C.spec.theta0 + ' deg (%)' : 'R square on (%)', ...(C.Rt ? ['R at ' + C.spec.theta + ' deg (%)'] : []), 'target R (%)']];
+  const pc = v => (isFinite(v) ? +(100 * v).toPrecision(6) : ''), C = filmCurves(f, 'R'), rows = [['wavelength (nm)', C.spec.theta0 ? 'R at ' + C.spec.theta0 + ' deg (%)' : 'R square on (%)', ...(C.Rt ? ['R at ' + C.spec.theta + ' deg (%)'] : []), 'target R (%)']];
   C.nms.forEach((nm, i) => rows.push([+nm.toFixed(3), pc(C.R0[i]), ...(C.Rt ? [pc(C.Rt[i])] : []), +(100 * C.want[i]).toPrecision(6)]));
   rows.push([], ['angle (deg)', 'R s at ' + C.spec.design + ' nm (%)', 'R p at ' + C.spec.design + ' nm (%)']);
   C.A.degs.forEach((d, i) => rows.push([+d.toFixed(3), pc(C.A.s[i]), pc(C.A.p[i])]));
@@ -11308,7 +11321,7 @@ let filmDataFmt = 'csv';
 const col = (name, unit, values, type) => ({ name, unit, values, type });
 /* the coating's numbers as a set of tables, as the writers take them (format_version is the .coat file's, no app's) */
 function filmDataSet(f) {
-  const C = filmCurves(f), s = C.spec, pc = v => 100 * v;
+  const C = filmCurves(f, 'R'), s = C.spec, pc = v => 100 * v;
   const band = [col('wavelength', 'nm', C.nms), col('R at ' + s.theta0 + ' deg', '%', C.R0.map(pc))];
   if (C.Rt) band.push(col('R at ' + s.theta + ' deg', '%', C.Rt.map(pc)));
   band.push(col('target R', '%', C.want.map(pc)));
@@ -11433,7 +11446,8 @@ function splot(pg, x0, w, h, o) {
   for (const s of o.series) {
     g.strokeStyle = s.ink; g.lineWidth = s.dash ? 0.7 : 1.2; g.setLineDash(s.dash ? [3, 2] : []); g.beginPath();
     let on = false;   // (a value missing breaks the line)
-    s.xs.forEach((xv, i) => { const was = on, yv = Math.max(o.yr[0], Math.min(o.yr[1], s.ys[i])); on = isFinite(yv); if (!on) return; if (was) g.lineTo(X(xv), Y(yv)); else g.moveTo(X(xv), Y(yv)); });
+    if (s.xs.length === 1 && isFinite(s.ys[0])) { const yv = Y(Math.max(o.yr[0], Math.min(o.yr[1], s.ys[0]))); g.moveTo(X(s.xs[0]) - 5, yv); g.lineTo(X(s.xs[0]) + 5, yv); }      // (one point: a short stroke at it)
+    else s.xs.forEach((xv, i) => { const was = on, yv = Math.max(o.yr[0], Math.min(o.yr[1], s.ys[i])); on = isFinite(yv); if (!on) return; if (was) g.lineTo(X(xv), Y(yv)); else g.moveTo(X(xv), Y(yv)); });
     g.stroke(); g.setLineDash([]);
   }
   let kx = x0 + L;
@@ -11487,16 +11501,18 @@ function specPages(PageContext, f, o, named) {
   const total = f.layers.reduce((a, L) => a + L.d, 0);
   stable(pg, [{ label: 'Layer', w: 40, align: 'right' }, { label: 'Material', w: 130 }, { label: 'n at ' + N(s.design) + ' nm', w: 90, align: 'right', mono: true }, { label: 'k', w: 60, align: 'right', mono: true }, { label: 'Thickness (nm)', w: 90, align: 'right', mono: true }, { label: 'QWOT', w: 80, align: 'right', mono: true }],
     f.layers.map((L, i) => { const nk = L.metal ? metalNK(L.metal, s.design) : [L.n, 0]; return [String(i + 1), layerMaterial(L), nk[0].toFixed(3), nk[1].toFixed(3), L.d.toFixed(2), L.metal ? '-' : (L.d / qwot(L.n, s.design)).toFixed(3)]; }).concat([['', 'Total', '', '', total.toFixed(2), '']]));
-  const C = filmCurves(f);
+  const C = filmCurves(f, 'R');
   pg.y += 12;
   sroom(pg, 212); pg.at.curves = pg.all.length;
+  // (a band of one wavelength: its point, with a little on either side of it for the limits)
+  const over = s.hi > s.lo ? [s.lo, s.hi] : [s.lo * 0.995, s.lo * 1.005];
   const series = [{ label: 'R at ' + N(s.theta0) + '°', ink: '#0077a8', xs: C.nms, ys: C.R0.map(v => 100 * v) }];
   if (C.Rt) series.push({ label: 'R at ' + N(s.theta) + '°', ink: '#d9531e', xs: C.nms, ys: C.Rt.map(v => 100 * v) });
   // (a limit on the largest or the least is a line that no point may cross; one on the mean is no such line, and is on page 1)
   const lines = rows.filter(q => q.q === 'R' && q.key !== 'mean');
-  for (const [i, r] of lines.entries()) series.push({ label: i ? '' : lines.length > 1 ? 'limits' : r.label + ' limit', ink: '#888', dash: true, xs: r.on, ys: [r.value, r.value] });
+  for (const [i, r] of lines.entries()) series.push({ label: i ? '' : lines.length > 1 ? 'limits' : r.label + ' limit', ink: '#888', dash: true, xs: s.hi > s.lo ? r.on : over, ys: [r.value, r.value] });
   const top = Math.min(100, Math.max(0.005, 1.15 * Math.max(...series.flatMap(q => q.ys).filter(isFinite))));
-  splot(pg, FP_M, 240, 190, { title: 'Reflectance against wavelength', xTitle: 'wavelength (nm)', yTitle: 'R (%)', xr: [s.lo, s.hi], yr: [s.target === 'hr' ? Math.max(0, Math.floor(Math.min(100, ...series.flatMap(q => q.ys).filter(isFinite)) - 1)) : 0, top], series });
+  splot(pg, FP_M, 240, 190, { title: 'Reflectance against wavelength', xTitle: 'wavelength (nm)', yTitle: 'R (%)', xr: over, yr: [s.target === 'hr' ? Math.max(0, Math.floor(Math.min(100, ...series.flatMap(q => q.ys).filter(isFinite)) - 1)) : 0, top], series });
   splot(pg, FP_M + 259, 240, 190, { title: 'Reflectance against angle at ' + N(s.design) + ' nm', xTitle: 'angle of incidence (deg)', yTitle: 'R (%)', xr: [0, 89], yr: [0, 100],
     series: [{ label: 'Rs', ink: '#0077a8', xs: C.A.degs, ys: C.A.s.map(v => 100 * v) }, { label: 'Rp', ink: '#d9531e', xs: C.A.degs, ys: C.A.p.map(v => 100 * v) }] });
   pg.y += 222;
@@ -11506,7 +11522,7 @@ function specPages(PageContext, f, o, named) {
     spara(pg, 'Each layer’s thickness off by a normal error of σ = ' + run.tol.sigma + (run.tol.kind === 'rel' ? '% of the layer' : ' nm') + ', σ being how far a layer is typically off (two in three are within it), over ' + run.tol.runs + ' runs, at ' + N(s.theta0) + '°. 9 runs in 10: the value nine runs in ten do as well as or better than.');
     pg.y += 4;
     stable(pg, [{ label: '', w: 140 }, { label: 'Nominal', w: 110, align: 'right', mono: true }, { label: 'Median', w: 110, align: 'right', mono: true }, { label: '9 runs in 10', w: 110, align: 'right', mono: true }],
-      run.rows.filter(r => r.key !== 'merit').map(r => { const l = (rows.find(q => q.key === r.key) || {}).value; return [r.label + ' (%)', nearText(100 * r.nominal, r.op, l), nearText(100 * r.median, r.op, l), limText(100 * r.nine, r.op, l)]; }));
+      run.rows.filter(r => r.key !== 'merit').map(r => { const l = (rows.find(q => q.key === r.key) || {}).value; return [r.label + ' (%)', limText(100 * r.nominal, r.op, l), limText(100 * r.median, r.op, l), limText(100 * r.nine, r.op, l)]; }));
     // the yield against page 1's limits: of the same runs (only when the run is this coating's own, as in the page)
     const Y = o.yield || null;
     if (Y && Y.runs && Y.rows.length) { pg.y += 6; spara(pg, 'Yield: ' + runsShare(Y.pass, Y.runs) + '% of the runs (' + Y.pass + ' of ' + Y.runs + ') meet every limit on page 1. ' + runsKnown(Y.pass, Y.runs)); }

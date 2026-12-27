@@ -2,10 +2,10 @@
    written another way here (the reflectance built up from the substrate, face by face) on far finer grids. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { filmSpec, normFilm, thickFringes } from '../core/film.js';
+import { filmCurves, filmSpec, normFilm, thickFringes } from '../core/film.js';
 import { coatNs, stackR } from '../core/coatdesign.js';
 import { makeLimits, surfaceT } from '../core/film-make.js';
-import { bandGrid, bandMean, filmMerit, judgedWorst, readCoat } from '../core/film-band.js';
+import { bandGrid, bandMean, bandWorst, filmMerit, judgedWorst, readCoat } from '../core/film-band.js';
 import { filmTolerance } from '../core/film-tol.js';
 import { stackReader } from '../core/stack-read.js';
 import { METAL_NK } from '../core/metals.js';
@@ -87,4 +87,11 @@ test('a tolerance run with no error is the design in every figure, whatever the 
     assert.deepEqual([r.N, r.A], [g.N, g.A]); assert.ok(bandMean(r.parts[0].band) > 0);
     assert.ok(METAL_NK.Ag && isFinite(coatNs(s, 600)));
   }
+});
+test('the curves as they are drawn have the largest and the smallest of the table in them, however narrow; one wavelength is one point', () => {
+  const cavity = normFilm({ spec: { target: 'hr', lo: 400, hi: 1000, design: 633, theta: 20 }, layers: [...hr(8, 633), { n: 1.46, d: 216.78 }, ...hr(8, 633)] }), s = filmSpec(cavity), C = filmCurves(cavity, 'R'), r = readCoat(cavity.layers, s);
+  assert.ok(C.nms.every((nm, i) => !i || nm > C.nms[i - 1]) && C.R0.length === C.nms.length && C.want.length === C.nms.length);
+  for (const [d, V] of [[0, C.R0], [20, C.Rt]]) { const l = bandWorst(r.at(d), 'ge').v, m = bandWorst(r.at(d), 'le').v; assert.ok(V.includes(l) && V.includes(m)); assert.ok(Math.min(...V) > l - 1e-6 && Math.max(...V) < m + 1e-6); }
+  assert.ok(Math.min(...filmCurves(cavity).R0) > Math.min(...C.R0)); assert.equal(filmCurves(cavity).nms.length % 60, 1, 'and evenly spaced without');
+  const line = filmCurves(normFilm({ spec: { lo: 633, hi: 633, theta: 45 }, layers: [{ n: 1.38, d: 115 }] }), 'R'); assert.deepEqual([line.nms, line.R0.length, line.Rt.length], [[633], 1, 1]);
 });

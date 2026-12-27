@@ -26,7 +26,7 @@ export function tickTexts(ts) {
 export function linePlotSvg(parent, o) {
   const W = 520, H = o.H || 250, L = 46, R = 18, T = 10, B = 34;
   const xs = o.series.flatMap(s => s.xs), ys = o.series.flatMap(s => s.ys).filter(isFinite);
-  const xr = o.xr || [Math.min(...xs), Math.max(...xs)], yr = o.yr || [Math.min(0, ...ys), Math.max(...ys) || 1];
+  const one = !o.xr && Math.min(...xs) === Math.max(...xs), xr = o.xr || (one ? [xs[0] * 0.995, xs[0] * 1.005 || 1] : [Math.min(...xs), Math.max(...xs)]), yr = o.yr || [Math.min(0, ...ys), Math.max(...ys) || 1];
   const X = v => L + (W - L - R) * (v - xr[0]) / ((xr[1] - xr[0]) || 1), Y = v => H - B - (H - B - T) * (v - yr[0]) / ((yr[1] - yr[0]) || 1);
   const svg = sv('svg', { viewBox: `0 0 ${W} ${H}`, class: 'film-plot', role: 'img', 'aria-label': o.label, preserveAspectRatio: 'none', style: H !== 250 ? `aspect-ratio: ${W} / ${H}` : null });
   const grid = sv('g', { class: 'grid' }), axes = sv('g', { class: 'axes' });
@@ -44,6 +44,8 @@ export function linePlotSvg(parent, o) {
   for (const s of o.series) {
     let d = '', on = false;   // (a value missing breaks the line)
     s.xs.forEach((x, i) => { const y = s.ys[i], was = on; on = isFinite(y); if (on) d += (was ? 'L' : 'M') + X(x).toFixed(1) + ' ' + Y(Math.min(yr[1] * 2, y)).toFixed(1); });
+    // (one point alone: a short stroke at it)
+    if (s.xs.length === 1 && on) { const y = Y(Math.min(yr[1] * 2, s.ys[0])).toFixed(1), w = s.dash ? 14 : 6; d = 'M' + (X(s.xs[0]) - w).toFixed(1) + ' ' + y + 'L' + (X(s.xs[0]) + w).toFixed(1) + ' ' + y; }
     lines.append(sv('path', { d, class: 'line ' + (s.cls || ''), 'stroke-dasharray': s.dash ? '5 4' : null }));
   }
   const cursor = sv('line', { class: 'cursor', y1: T, y2: H - B, visibility: 'hidden' });

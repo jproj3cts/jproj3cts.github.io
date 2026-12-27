@@ -20,7 +20,7 @@ let filmDataFmt = 'csv';
 const col = (name, unit, values, type) => ({ name, unit, values, type });
 /* the coating's numbers as a set of tables, as the writers take them (format_version is the .coat file's, no app's) */
 export function filmDataSet(f) {
-  const C = filmCurves(f), s = C.spec, pc = v => 100 * v;
+  const C = filmCurves(f, 'R'), s = C.spec, pc = v => 100 * v;
   const band = [col('wavelength', 'nm', C.nms), col('R at ' + s.theta0 + ' deg', '%', C.R0.map(pc))];
   if (C.Rt) band.push(col('R at ' + s.theta + ' deg', '%', C.Rt.map(pc)));
   band.push(col('target R', '%', C.want.map(pc)));

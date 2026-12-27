@@ -190,6 +190,24 @@ export async function check(pw, base, shots) {
       ok('Numbers as they are typed, in every box: a decimal comma, a thin space, a unit; what is refused or changed to fit is said by name, and so are λ₀ beyond the glass’s range and fringes too close to draw', !got.length && !errs.length, JSON.stringify([got, errs]));
       await p.close();
     }
+    // one figure, one way of writing it: Design's table and foot, Make it, the tolerance table and the yield at no error, the curve drawn; and a plot for one wavelength (FB-107)
+    {
+      const { p, errs } = await page('?test'), got = [], q = (n, l) => ({ n, d: +(l / 4 / n).toFixed(3) }), mirror = m => Array.from({ length: 2 * m + 1 }, (_, i) => q(i % 2 ? 1.46 : 2.1, 633));
+      const cells = id => p.evaluate(id => Object.fromEntries([...document.querySelectorAll('#' + id + ' tbody tr')].map(r => [r.children[0].textContent.replace(' (%)', ''), [...r.children].slice(1).map(c => (c.querySelector('input') || { value: c.textContent }).value)])), id);
+      for (const [spec, layers, row] of [[{ target: 'ar', lo: 450, hi: 650, design: 550 }, [q(1.38, 550)], 'R max'], [{ target: 'hr', lo: 500, hi: 800, design: 633 }, [...mirror(6), { n: 1.46, d: 217 }, ...mirror(6)], 'R min'], [{ target: 'split', lo: 500, hi: 700, design: 600, R: 30, theta0: 45, theta: 45, angles: 'band' }, [q(2.1, 600)], 'R max'], [{ target: 'hr', lo: 700, hi: 1500, design: 1064 }, mirror(10), 'R min']]) {
+        await p.evaluate(f => { window.JEKfilm.load(f); window.JEKfilm.tab('design'); }, { format: 'jekfilm', version: 1, name: 'One', spec: { sub: { glass: 'N-BK7' }, ...spec }, layers, tol: { sigma: 0, runs: 10 } });
+        const design = Object.values(await cells('filmFigures'))[0][row === 'R max' ? 1 : 2], mean = Object.values(await cells('filmFigures'))[0][0], foot = await p.evaluate(() => / R: ([\d.]+)%|from 30%: ([\d.]+)%/.exec(document.querySelector('#filmFigures tfoot').textContent));
+        const csv = await p.evaluate(() => window.JEKfilm.csv().split('\r\n').slice(1).map(l => +l.split(',')[1]).slice(0, 121)), all = await p.evaluate(() => { const L = window.JEKfilm.csv().split('\r\n'), n = L.indexOf(''); return L.slice(1, n).map(l => +l.split(',')[1]); });
+        await p.evaluate(async () => { window.JEKfilm.tab('make'); }); const make = (await cells('filmLimits'))[row][2], makeMean = ((await cells('filmLimits'))['R mean'] || [])[2];
+        await p.evaluate(async () => { window.JEKfilm.tab('tolerance'); await window.JEKfilm.tolerance(); }); const tol = await cells('filmTolTable'), y = (await cells('filmYieldTable'))[row];
+        const same = [make, ...tol[row], y[2], y[3], ...(spec.target === 'split' ? [] : [foot[1]])], means = makeMean ? [makeMean, ...tol['R mean']] : [], far = row === 'R max' ? Math.max(...all) : Math.min(...all);
+        if (!same.every(t => t === design) || !means.every(t => t === mean) || new Set(tol.Merit).size !== 1 || Math.abs(far - +design) > 1.1e-3 || csv.length < 121) got.push([spec, design, same, mean, means, tol.Merit, far]);
+      }
+      await p.evaluate(() => { window.JEKfilm.load({ format: 'jekfilm', version: 1, name: 'Line', spec: { lo: 633, hi: 633, design: 633 }, layers: [{ n: 1.38, d: 114.7 }] }); window.JEKfilm.tab('design'); });
+      const line = await p.evaluate(() => [...document.querySelectorAll('svg.film-plot')][0].querySelector('path.line.s0').getAttribute('d')); if (!/^M[\d.]+ [\d.]+L[\d.]+ [\d.]+$/.test(line)) got.push(['one wavelength', line]);
+      ok('One figure is one figure: Design, its foot, Make it, the tolerance run and the yield at no error, and the curves; a band of one wavelength is drawn', !got.length && !errs.length, JSON.stringify([got, errs]));
+      await p.close();
+    }
     // the designer alone: a new coating, the optimiser and undo, a preset, the targets, the curves as CSV
     {
       const { p, errs } = await page('?test');

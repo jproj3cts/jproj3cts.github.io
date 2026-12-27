@@ -118,7 +118,7 @@ export function newFilmHere() {
 /* the curves as CSV, one heading row with units: wavelength against R, and angle against R(s), R(p); then what they are of */
 export function filmCsv(f) {
   // (where the substrate has no index there is no reflectance: an empty field)
-  const pc = v => (isFinite(v) ? +(100 * v).toPrecision(6) : ''), C = filmCurves(f), rows = [['wavelength (nm)', C.spec.theta0 ? 'R at ' + C.spec.theta0 + ' deg (%)' : 'R square on (%)', ...(C.Rt ? ['R at ' + C.spec.theta + ' deg (%)'] : []), 'target R (%)']];
+  const pc = v => (isFinite(v) ? +(100 * v).toPrecision(6) : ''), C = filmCurves(f, 'R'), rows = [['wavelength (nm)', C.spec.theta0 ? 'R at ' + C.spec.theta0 + ' deg (%)' : 'R square on (%)', ...(C.Rt ? ['R at ' + C.spec.theta + ' deg (%)'] : []), 'target R (%)']];
   C.nms.forEach((nm, i) => rows.push([+nm.toFixed(3), pc(C.R0[i]), ...(C.Rt ? [pc(C.Rt[i])] : []), +(100 * C.want[i]).toPrecision(6)]));
   rows.push([], ['angle (deg)', 'R s at ' + C.spec.design + ' nm (%)', 'R p at ' + C.spec.design + ' nm (%)']);
   C.A.degs.forEach((d, i) => rows.push([+d.toFixed(3), pc(C.A.s[i]), pc(C.A.p[i])]));

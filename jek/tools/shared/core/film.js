@@ -166,8 +166,19 @@ export const dsSci = v => { const [m, e] = v.toExponential(2).split('e'); return
 export const dsFix = (v, dp) => (!isFinite(v) ? '—' : v === 0 || Math.abs(v) >= Math.pow(10, 1 - dp) ? v.toFixed(dp) : dsSci(v));
 /* the file's text */
 export const filmText = f => JSON.stringify(normFilm(f), null, 2);
-/* the curves drawn: square on and at the largest angle against wavelength, the target; s and p against the angle */
-export function filmCurves(f) {
-  const spec = filmSpec(f), N = coatPoints(f.layers, spec), c0 = coatCurve(f.layers, spec, spec.theta0, N), ct = spec.theta > spec.theta0 ? coatCurve(f.layers, spec, spec.theta, N) : null, A = coatAngles(f.layers, spec);
-  return { spec, nms: c0.nms, R0: c0.R, Rt: ct ? ct.R : null, want: c0.nms.map(nm => coatWant(spec, nm)), A };
+/* the curves drawn: square on and at the largest angle against wavelength, the target; s and p against the angle. As they are drawn, printed and
+   written to a file, tops names the quantity ('R', 'T' or 'A') whose largest and smallest over the band (film-band.js), at each of the two angles, are
+   points of them besides the evenly spaced ones: a line narrower than the points are apart is there, as far as the figures say.
+   A band of one wavelength is one point */
+export function filmCurves(f, tops) {
+  const spec = filmSpec(f), c0 = coatCurve(f.layers, spec, spec.theta0, coatPoints(f.layers, spec)), ct = spec.theta > spec.theta0 ? coatCurve(f.layers, spec, spec.theta, c0.nms.length) : null, A = coatAngles(f.layers, spec);
+  let { nms, R: R0 } = c0, Rt = ct ? ct.R : null;
+  if (tops && !(spec.hi > spec.lo)) { nms = nms.slice(0, 1); R0 = R0.slice(0, 1); Rt = Rt && Rt.slice(0, 1); }
+  else if (tops && specKnown(spec)) {
+    const reading = readCoat(f.layers, spec), at = reflectAt(f.layers, spec), ci = d => Math.cos(d * Math.PI / 180), there = new Set(nms);
+    for (const d of ct ? [spec.theta0, spec.theta] : [spec.theta0]) for (const op of ['le', 'ge']) there.add(bandWorst(bandAs(reading.at(d), tops), op).nm);
+    const was = new Map(nms.map((nm, i) => [nm, i])), all = [...there].filter(isFinite).sort((a, b) => a - b), take = (R, d) => all.map(nm => (was.has(nm) ? R[was.get(nm)] : at(nm, ci(d))));
+    R0 = take(R0, spec.theta0); Rt = Rt && take(Rt, spec.theta); nms = all;
+  }
+  return { spec, nms, R0, Rt, want: nms.map(nm => coatWant(spec, nm)), A };
 }

@@ -9,3 +9,6 @@ shows, how to make it happen, and what is right. "Reproduced" means someone who 
   turned round, 31.08%. Reproduced through the modules, not yet on a bench.
 - **FJ-2** number. JEKray's RF and optical coat workspace has the same wrong three-layer broadband preset as the designer had (FB-29): its middle layer is `qwot / 2`, an eighth of a
   wave, where the design needs a half wave, `2 * qwot` (`jekray/src/ui/coat-workspace.js:221`). On N-BK7, 450-650 nm: R mean 1.42%, right 0.094%. Found by reading; the figures reproduced.
+- **FJ-3** number. Make the part states a yield where there is none: a face's coating on germanium, band 350-3000 nm, λ₀ 2000, one layer n 2.2 227 nm: dashes for the
+  tolerance, then "Yield: 0.0% of the runs (0 of 200) meet every limit". `partFiles` in `jekray/src/ui/lens-make.js` runs the tolerance without asking `specKnown`
+  (`shared/core/film.js`), as the designer now does. Reproduced.

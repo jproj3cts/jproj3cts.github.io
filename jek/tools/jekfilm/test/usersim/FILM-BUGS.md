@@ -80,6 +80,12 @@ on 12d283e's page, but for FB-49. Marks, of 7: start 5.9, find 5.3, clear 4.1, t
 - **FB-49** use, not reproduced: a glass suggestion clicked in the search leaves the old glass until Return. (B12S)
 - FB-18 also: SiO2 is offered at 10.6 µm, where it absorbs, with no word of it. (B6P)
 
+Met by the agent that checked the first repairs:
+- **FB-50** number. From 28 layers the PDF's page 1 sends the maker to page 2 for the curves, which are on page 3 or later.
+- **FB-51** number. Where the glass has no index Make it says that the design misses 3 limits, and the PDF is made as an order reading "<= —".
+- **FB-52** number. R min limit 99.9995, the design 99.99999996: the row reads "≥ 99.9995 | 99.999 | met". Near 100% more figures are needed.
+- **FB-53** use. The PDF: a name of 119 characters, a band with six decimals or a long limit runs off the paper's right side. A noisy limit already in a file still prints in full.
+
 Left by the first fixer, from its reading:
 - **FB-27** number. The tolerance table's merit: nominal is sampled more finely than the runs, so the two differ even at σ 0: the median is 24% above
   the nominal for the broadband and splitter examples, 48% in B11P's.
@@ -87,5 +93,6 @@ Left by the first fixer, from its reading:
 
 ## Repaired
 
-Each with a test that fails without it; waiting for a check by another agent.
+Each with a test that fails without it; checked by another agent on 12d283e's page (19 coatings against `judge.py` and its own runs; PDFs of up to 200 layers
+looked at): all hold, but for FB-50. A JEKray bench reads the same before and after (72 cases, difference 0).
 FB-1 81d5a68 · FB-2, FB-12 12d283e · FB-3 a0578a7 · FB-5, FB-11, FB-13 7f7d55c · FB-6, FB-14 4ddab3d · FB-15 ebaecb8 · FB-22 (its figures only) c4c1d10

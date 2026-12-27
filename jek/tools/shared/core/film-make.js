@@ -90,6 +90,16 @@ export function makeLimits(f, spec, make) {
   }
   return rows;
 }
+/* a figure beside its limit, rounded so that it never reads better than it is: up where it should be small (op 'le'),
+   down where it should be large, to dp decimals, or to three figures below 10^(1-dp) as core/film.js dsFix writes it */
+const limDp = (v, dp) => (v === 0 || Math.abs(v) >= Math.pow(10, 1 - dp) ? dp : 2 - Math.floor(Math.log10(Math.abs(v))));
+export function roundWorse(v, op, dp = 3) {
+  if (!isFinite(v)) return v;
+  const n = limDp(v, dp), k = Math.pow(10, n), w = v * k;
+  return n > 100 ? v : +((op === 'le' ? Math.ceil(w - 1e-6) : Math.floor(w + 1e-6)) / k).toFixed(n);
+}
+/* it in plain decimals (0.00774), as Make it and the specification print it; no number: a dash */
+export const limText = (v, op) => { const r = roundWorse(v, op); return !isFinite(r) ? '—' : r !== 0 && Math.abs(r) < 1e-6 ? r.toExponential(2) : r.toFixed(limDp(r, 3)); };
 /* the yield: how many of the tolerance runs' stacks meet every limit of Make it, and each limit alone. The limits are
    the coating's own (the values set, or the defaults from the nominal design), held fixed while each run is judged:
    { runs, pass (all limits), rows: [{ key, label, op, value, nominal, pass, p10 (the value nine runs in ten do as well as or better than, nineInTen) }] } */

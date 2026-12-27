@@ -210,3 +210,18 @@ test('the tolerance table: the figures the target is judged by, each with the va
   assert.deepEqual(filmTolerance(lp.layers, F.filmSpec(F.normFilm({ ...lp, spec: { ...lp.spec, lo: 650, hi: 750 } })), { runs: 10 }).rows.map(r => r.key), ['merit', 'pass']);
   for (let n = 1; n <= 60; n++) for (const op of ['le', 'ge']) { const v = Array.from({ length: n }, (_, i) => (i * 7) % 61), x = nineInTen(v, op); assert.ok(v.filter(y => (op === 'le' ? y <= x : y >= x)).length >= 0.9 * n, n + ' ' + op); }
 });
+test('a figure beside its limit never reads better than it is', async () => {
+  const { limText, makeLimits, roundWorse } = await import('../../../shared/core/film-make.js');
+  assert.equal(limText(99.9974, 'ge'), '99.997'); assert.equal(limText(99.99996, 'ge'), '99.999', 'not 100.000');
+  assert.equal(limText(0.20004, 'le'), '0.201', 'over a limit of 0.2, and says so'); assert.equal(limText(0.007741, 'le'), '0.00775'); assert.equal(limText(0.0099999, 'le'), '0.010');
+  assert.equal(limText(100, 'ge'), '100.000'); assert.equal(limText(100 - 1e-13, 'ge'), '100.000', 'rounding noise is nothing'); assert.equal(limText(0, 'le'), '0.000'); assert.equal(limText(NaN, 'le'), '—');
+  for (let i = 0; i < 4000; i++) {
+    const v = 100 * Math.pow((i * 0.6180339887) % 1, 6), le = roundWorse(v, 'le'), ge = roundWorse(v, 'ge');
+    assert.ok(le >= v - 1e-8 && ge <= v + 1e-8 && +limText(v, 'le') === le && +F.dsFix(le, 3).replace(/×10⁻⁶/, 'e-6').replace(/×10⁻⁵/, 'e-5').replace(/×10⁻⁴/, 'e-4').replace(/×10⁻³/, 'e-3') === le || v < 1e-6, v + ': ' + le + ' ' + ge + ' ' + F.dsFix(le, 3));
+  }
+  // through the pages: the 1064 nm V-coat passes 99.997% on average, and the specification does not say 100
+  const { filmSpecRecs } = await import('../../../shared/io/film-pages.js');
+  class Page { constructor() { this.t = []; } fillText(t) { this.t.push(t); } moveTo() {} lineTo() {} setLineDash() {} fillRect() {} beginPath() {} stroke() {} }
+  const f = F.normFilm(JSON.parse((await import('node:fs')).readFileSync(new URL('../../../demos/vcoat-1064.jekfilm', import.meta.url), 'utf8'))), t = filmSpecRecs(Page, f, {})[0].t, T = makeLimits(f, F.filmSpec(f), f.make).find(r => r.key === 'tmean').design;
+  assert.ok(T < 100 && +t[t.indexOf('T mean (%)') + 3] <= T && +t[t.indexOf('T mean (%)') + 3] > T - 0.001, T + ' is printed ' + t[t.indexOf('T mean (%)') + 3]);
+});

@@ -2926,6 +2926,16 @@ function makeLimits(f, spec, make) {
   }
   return rows;
 }
+/* a figure beside its limit, rounded so that it never reads better than it is: up where it should be small (op 'le'),
+   down where it should be large, to dp decimals, or to three figures below 10^(1-dp) as core/film.js dsFix writes it */
+const limDp = (v, dp) => (v === 0 || Math.abs(v) >= Math.pow(10, 1 - dp) ? dp : 2 - Math.floor(Math.log10(Math.abs(v))));
+function roundWorse(v, op, dp = 3) {
+  if (!isFinite(v)) return v;
+  const n = limDp(v, dp), k = Math.pow(10, n), w = v * k;
+  return n > 100 ? v : +((op === 'le' ? Math.ceil(w - 1e-6) : Math.floor(w + 1e-6)) / k).toFixed(n);
+}
+/* it in plain decimals (0.00774), as Make it and the specification print it; no number: a dash */
+const limText = (v, op) => { const r = roundWorse(v, op); return !isFinite(r) ? '—' : r !== 0 && Math.abs(r) < 1e-6 ? r.toExponential(2) : r.toFixed(limDp(r, 3)); };
 /* the yield: how many of the tolerance runs' stacks meet every limit of Make it, and each limit alone. The limits are
    the coating's own (the values set, or the defaults from the nominal design), held fixed while each run is judged:
    { runs, pass (all limits), rows: [{ key, label, op, value, nominal, pass, p10 (the value nine runs in ten do as well as or better than, nineInTen) }] } */
@@ -9606,7 +9616,7 @@ function tolCard() {
         dsSelect([['rel', '% of its thickness'], ['abs', 'nm']], T.kind, v => edit(f => { f.tol.kind = v; }), 'σ as a share or in nm'),
         'over', dsNum(T.runs, v => { film.tol.runs = Math.round(v); }, 'Runs', 4), 'runs'), run));
   if (!res) { out.append(h('p', { class: 'rt-lsub' }, 'Run to see how the coating fares as made: the spread of its reflectance and merit over the runs, and how many runs meet the limits set in Make it.')); return out; }
-  const rows = res.rows.map(r => [r.key === 'merit' ? r.label : r.label + ' (%)', ...[r.nominal, r.median, r.nine].map(r.key === 'merit' ? v => dsFix(v, 3) : dsR)]);
+  const rows = res.rows.map(r => [r.key === 'merit' ? r.label : r.label + ' (%)', ...[r.nominal, r.median, r.key === 'merit' ? roundWorse(r.nine, r.op) : roundWorse(100 * r.nine, r.op) / 100].map(r.key === 'merit' ? v => dsFix(v, 3) : dsR)]);
   const tbl = (h('div', { class: 'film-twrap film-perf' }, h('table', { class: 'film-results', id: 'filmTolTable', 'aria-label': 'Tolerance' },
     h('thead', null, h('tr', null, ...['', 'Nominal', 'Median', '9 runs in 10'].map((t, k) => h('th', { scope: 'col', class: k ? 'n' : null }, t)))),
     h('tbody', null, ...rows.map(r => h('tr', null, h('th', { scope: 'row', class: 'lbl' }, r[0]), ...r.slice(1).map(v => h('td', { class: 'n mono' }, v))))))));
@@ -9640,7 +9650,7 @@ function yieldPart() {
     h('div', { class: 'film-twrap film-perf' }, h('table', { class: 'film-results', id: 'filmYieldTable', 'aria-label': 'Yield' },
       h('thead', null, h('tr', null, ...['Limit (%)', 'Band', 'Required', 'Nominal', '9 runs in 10', 'Runs meeting it (%)'].map((t, k) => h('th', { scope: 'col', class: k > 1 ? 'n' : null }, t)))),
       h('tbody', null, ...Y.rows.map(r => h('tr', null, h('th', { scope: 'row', class: 'lbl' }, r.label), h('td', null, r.where),
-        ...[ops[r.op] + r.value, dsFix(r.nominal, 3), dsFix(r.p10, 3), share(r.pass, Y.runs)].map(v => h('td', { class: 'n mono' }, v))))),
+        ...[ops[r.op] + r.value, dsFix(roundWorse(r.nominal, r.op), 3), dsFix(roundWorse(r.p10, r.op), 3), share(r.pass, Y.runs)].map(v => h('td', { class: 'n mono' }, v))))),
       h('tfoot', null, h('tr', null, h('td', { colspan: '6' }, 'Judged over the band and all the angles, as Make it judges them (the table above is at ' + dsFmt(filmSpec(film).theta0 || 0, 3) + '° only). 9 runs in 10: the value nine runs in ten do as well as or better than.'))))));
   return out;
 }
@@ -10349,7 +10359,7 @@ function splot(pg, x0, w, h, o) {
 }
 /* a layer's material as the maker reads it: MgF2, Ta2O5…, a metal by name, or an index of one's own */
 const smat = L => (L.metal ? METAL_NAMES[L.metal] + ' (' + L.metal + ')' : ((COAT_MATERIALS.find(m => Math.abs(+m[0] - L.n) < 1e-9) || [0, 'n = ' + L.n])[1]).replace(/ \([\d.]+\)$/, ''));
-const spct = v => (!isFinite(v) ? '—' : v >= 10 ? v.toFixed(2) : v >= 0.01 ? v.toFixed(3) : v.toExponential(2));
+const spct = v => (!isFinite(v) ? '—' : v === 0 || v >= 0.01 ? v.toFixed(3) : v < 1e-6 ? v.toExponential(2) : v.toFixed(2 - Math.floor(Math.log10(v))));
 /* Return two drawing records for the app’s PDF writer. */
 function filmSpecRecs(PageContext, f, o) {
   o = o || {};
@@ -10366,7 +10376,7 @@ function filmSpecRecs(PageContext, f, o) {
   p1.y += 4;
   const rows = makeLimits(f, s, M);
   stable(p1, [{ label: 'Quantity', w: 150 }, { label: 'Band', w: 120 }, { label: 'Limit', w: 90, align: 'right', mono: true }, { label: 'Design gives', w: 90, align: 'right', mono: true }, { label: '', w: 49 }],
-    rows.map(r => [r.label + ' (%)', r.where, (r.op === 'le' ? '<= ' : '>= ') + (isFinite(r.value) ? r.value : '—'), spct(r.design), r.ok ? 'met' : isFinite(r.design) ? 'NOT MET' : '—']));
+    rows.map(r => [r.label + ' (%)', r.where, (r.op === 'le' ? '<= ' : '>= ') + (isFinite(r.value) ? r.value : '—'), limText(r.design, r.op), r.ok ? 'met' : isFinite(r.design) ? 'NOT MET' : '—']));
   shead(p1, 'Durability');
   spara(p1, MAKE_DURABILITY[M.durability] + '.');
   shead(p1, 'Verification');
@@ -10395,7 +10405,7 @@ function filmSpecRecs(PageContext, f, o) {
     spara(p2, 'Each layer’s thickness off by a normal error of σ = ' + T.tol.sigma + (T.tol.kind === 'rel' ? '% of the layer' : ' nm') + ', over ' + T.tol.runs + ' runs, at ' + s.theta0 + '°. 9 runs in 10: the value nine runs in ten do as well as or better than.');
     p2.y += 4;
     stable(p2, [{ label: '', w: 140 }, { label: 'Nominal', w: 110, align: 'right', mono: true }, { label: 'Median', w: 110, align: 'right', mono: true }, { label: '9 runs in 10', w: 110, align: 'right', mono: true }],
-      T.rows.filter(r => r.key !== 'merit').map(r => [r.label + ' (%)', spct(100 * r.nominal), spct(100 * r.median), spct(100 * r.nine)]));
+      T.rows.filter(r => r.key !== 'merit').map(r => [r.label + ' (%)', spct(100 * r.nominal), spct(100 * r.median), limText(100 * r.nine, r.op)]));
     // the yield against page 1's limits: of the same runs (only when the run is this coating's own, as in the page)
     const Y = o.yield || null;
     if (Y && Y.runs) { p2.y += 6; spara(p2, 'Yield: ' + (100 * Y.pass / Y.runs).toFixed(1) + '% of the runs (' + Y.pass + ' of ' + Y.runs + ') meet every limit on page 1.'); }
@@ -10443,7 +10453,6 @@ function mkSelect(options, value, set, label) {
   s.addEventListener('change', () => edit(f => set(f.make, s.value)));
   return s;
 }
-const mpct = v => (!isFinite(v) ? '—' : v >= 10 ? v.toFixed(2) : v >= 0.01 ? v.toFixed(3) : v.toExponential(2));
 function makeCards(spec) {
   const M = film.make;
   const sub = h('table', { class: 'film-props film-mk' }, h('tbody', null,
@@ -10454,7 +10463,7 @@ function makeCards(spec) {
     h('thead', null, h('tr', null, ...['Quantity', 'Band', 'Limit (%)', 'Design gives (%)', ''].map((t, k) => h('th', { scope: 'col', class: k >= 2 ? 'n' : null }, t)))),
     h('tbody', null, ...rows.map(r => h('tr', { class: r.ok ? null : 'film-miss' }, h('th', { scope: 'row', class: 'lbl' }, r.label), h('td', { class: 'film-band' }, r.where),
       h('td', { class: 'n' }, h('span', { class: 'film-op' }, r.op === 'le' ? '≤' : '≥'), mkText(isFinite(r.value) ? r.value : '', (m, v) => { if (v === undefined) delete m.limits[r.key]; else m.limits[r.key] = Math.min(100, Math.max(0, v)); }, r.label + ' limit (%)', { num: true })),
-      h('td', { class: 'n mono' }, mpct(r.design)), h('td', { class: 'film-met' }, r.ok ? 'met' : isFinite(r.design) ? 'not met' : '—')))));
+      h('td', { class: 'n mono' }, limText(r.design, r.op)), h('td', { class: 'film-met' }, r.ok ? 'met' : isFinite(r.design) ? 'not met' : '—')))));
   const angles = spec.theta > spec.theta0 ? spec.theta0 + '–' + spec.theta + '°' : spec.theta0 + '°';
   const perf = mkPart('Performance', h('p', { class: 'rt-lsub' }, 'One coated surface at ' + angles + ', ' + ({ avg: 'mean of s and p', s: 's', p: 'p' }[spec.pol]) + ': its reflectance R, and its transmittance T into the substrate. Each limit is the design’s value with a margin until you set it; empty its box to go back to that.'), h('div', { class: 'film-twrap' }, lim),
     spec.target === 'split' ? h('p', { class: 'rt-lsub' }, 'Splitter tolerance ± ', mkText(M.splitTol, (m, v) => { m.splitTol = v; delete m.limits.min; delete m.limits.max; }, 'Splitter tolerance (%)', { num: true }), ' %') : null,

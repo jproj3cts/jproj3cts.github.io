@@ -118,3 +118,67 @@ test('the ripple does not depend on how long the loop is solved for', () => {
   const want = ripple(0.5).amp;
   for (const tsim of [0.01, 0.025, 0.05, 0.1, 1]) { open('power-lock', { S: { tsim } }); assert.ok(Math.abs(tone(0.5) / want - 1) < 0.01, tsim + ' s: ' + tone(0.5) + ' for ' + want); }
 });
+
+test('the servo\u2019s readout says over what its error and its output are means, and how far they swing in it', () => {
+  const R = ripple(0.5), says = () => { const [rows, what] = ELEC.readout(getEl('S')); return [Object.fromEntries(rows), what]; };
+  // (with a slow drive on the bench: over its cycle, the error 0.4 mW less the light, at 1 V a mW)
+  let L = open('power-lock'), [rows, what] = says();
+  near(L.e, 0, 1e-6, 'an integrator\u2019s mean error'); near(L.cycle.e[0], 0.4 - R.max, 2e-5, 'from'); near(L.cycle.e[1], 0.4 - R.min, 2e-5, 'to');
+  assert.match(what, /means over the cycle of the bench\u2019s other drives, 2 s/);
+  assert.ok(rows['Error, its mean'] === '0 V' && /47\d\.?\d* \u00b5V$/.test(rows['Error, swings']) && !rows['Error at the end'], JSON.stringify(rows));
+  // (the servo undoes the modulator: 0.4 / T - 1, T from 0.42178 to 0.57822)
+  const T = v => (1 + Math.sin(Math.PI * v / 5)) / 2;
+  near(L.cycle.u[0], 0.4 / T(0.5) - 1, 2e-3, 'its output from'); near(L.cycle.u[1], 0.4 / T(-0.5) - 1, 2e-3, 'its output to');
+  // (over its own swing: rail to rail)
+  L = open('power-lock-ringing'); [rows, what] = says();
+  assert.match(what, /means over whole swings of the loop/);
+  near(L.cycle.u[0], -0.6, 1e-6, 'swinging from'); near(L.cycle.u[1], -0.4, 1e-6, 'swinging to'); near(L.e, 0, 1e-4, 'about its set point');
+  // (nothing going on: over the run's last tenth)
+  open('power-lock', { E: { y: 62 } }, P => { P.elements = P.elements.filter(e => e.id !== 'G'); P.fibres = P.fibres.filter(F => F.a[0] !== 'G'); }); [rows, what] = says();
+  assert.match(what, /means over the run\u2019s last tenth/); assert.ok(rows['Error at the end']);
+});
+
+test('while a loop is worked out its photodiode gives the last answer, and says so; not its light with each drive at its mean', async () => {
+  const { hooks } = await import('../../src/core/hooks.js'), { loopReading } = await import('../../src/engines/elec.js');
+  const { loopRun } = await import('../../src/engines/loop.js'), { partHeadline } = await import('../../src/ui/optimise.js');
+  const was = { fieldWorker: hooks.fieldWorker, fwRequest: hooks.fwRequest }, jobs = [];
+  const open2 = name => loadProject(JSON.parse(readFileSync(new URL('../usersim/files/' + name + '.jekray', import.meta.url))));
+  open('power-lock');
+  near(loopReading(getEl('P')).mw, 0.4, 1e-5, 'the loop\u2019s own figure for it, with the modulator going');
+  open('power-lock-ringing'); near(loopReading(getEl('P')).mw, 0.5, 1e-4, 'and swinging');
+  open2('power-lock'); getEl('P').x = 101;
+  hooks.fieldWorker = () => true;
+  hooks.fwRequest = kind => { if (kind !== 'loop') return new Promise(() => {}); hooks.fieldWorker = () => null; let R; try { R = loopRun(); } finally { hooks.fieldWorker = () => true; } return new Promise(done => jobs.push(() => done({ R }))); };
+  try {
+    TRACE.setLastTraceKey(null); TRACE.traceScene(); solve();
+    jobs.shift()(); await new Promise(r => setTimeout(r, 0)); solve();
+    assert.match(partHeadline(getEl('P')), /the servo\u2019s loop closed$/);
+    // moved along the beam: its loop is asked for again, and none has come
+    getEl('P').x = 115; TRACE.traceScene(); solve();
+    assert.equal(jobs.length, 1);
+    near(shownReading(getEl('P')).mw, 0.4, 1e-5, 'as it last was');
+    assert.match(partHeadline(getEl('P')), /^0\.4 mW on it.*being worked out$/);
+    // and in the steps of a sweep, each of another bench: never that bench's light with the servo where the last answer had it
+    jobs.shift()(); await new Promise(r => setTimeout(r, 0)); open2('mixed-drives'); TRACE.setLastTraceKey(null); TRACE.traceScene(); solve();
+    jobs.shift()(); await new Promise(r => setTimeout(r, 0)); solve();
+    const had = shownReading(getEl('P')).mw;
+    near(had, 0.1, 1e-5, 'held');
+    for (const od of [0.12, 0.28]) { getEl('N').od = od; TRACE.traceScene(); solve(); near(shownReading(getEl('P')).mw, 0.1, 1e-5, 'with the filter at ' + od); }
+  } finally { Object.assign(hooks, was); }
+});
+
+test('a servo with its loop open puts no noise on what it drives, and a loop that swings is given none', () => {
+  const rows = () => Object.fromEntries(ELEC.readout(getEl('S'))[0]);
+  // its loop on Open: a fixed level out, its margins said to be of the loop if it were closed
+  let L = open('power-lock', { S: { lock: 'off' } }), r = rows();
+  assert.ok(solve().out.get('S#2').psd.every(p => p === 0) && L.acts[0].psd.every(p => p === 0), 'nothing on its output or the laser');
+  assert.ok(!Object.keys(r).some(k => /^Noise|its power.*noise/.test(k)), JSON.stringify(Object.keys(r)));
+  assert.ok(r['Unity gain at, if closed'] && r['Phase margin, if closed'] && !r['Phase margin'] && /^Open/.test(r.Loop), JSON.stringify(r));
+  // (what is on its error then is what the photodiode has on it, and no more)
+  const P = solve().out.get('P#0').psd, k = L.f.findIndex(f => f >= 1000);
+  assert.ok(P[k] > 0 && Math.abs(L.psdE[k] / P[k] - 1) < 1e-3, L.psdE[k] + ' for ' + P[k]);
+  L = open('power-lock-ringing'); r = rows();
+  assert.ok(L.osc && !Object.keys(r).some(q => /noise/i.test(q)), JSON.stringify(Object.keys(r)));
+  // closed and holding, it has both
+  open('power-lock'); r = rows(); assert.ok(r['Error, its noise'] && r['Phase margin'] && r.Loop === 'Solved in time');
+});

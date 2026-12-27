@@ -1479,9 +1479,13 @@ function lightReading(el, T) {
    move its light. off: why they are not worked out, where they are not */
 export function shownReading(el) {
   const r = detectorReading(el), m = steadyReading(el) || momentReading(el);
+  // (while a servo's loop is worked out for the bench as it stands, its drives are where the last answer had them, and the
+  // light with them there is of neither bench: the last answer's own reading stands till the next)
+  const held = loopReading(el);
+  if (held && held.old) return Object.assign({}, r, { mw: held.mw, mA: r.mw > 0 ? r.mA * held.mw / r.mw : r.mA, V: el.diode ? r.V : held.V, pending: false });
   if (!m) return r;
   // (held by a servo's loop: where the loop ends as solved, or as the bench stands until it is, not nothing)
-  const L = m.pending ? loopReading(el) : null;
+  const L = m.pending ? held : null;
   if (L) return L.mw === undefined ? r : Object.assign({}, r, { mw: L.mw, mA: r.mw > 0 ? r.mA * L.mw / r.mw : r.mA, V: el.diode ? r.V : L.V, pending: false });
   if (m.mw === undefined) return m.pending ? Object.assign({}, r, { pending: true }) : Object.assign({}, r, { mw: NaN, mA: NaN, V: NaN, snr: null, sat: false, off: m.refused });
   const o = Object.assign({}, r, { mw: m.mw, mA: m.mA, V: m.V === null ? NaN : m.V, sat: m.sat, noiseI: m.noiseI, noiseV: m.noiseV, snr: m.snr, ...(m.now ? {} : { span: m.span, steady: true }), off: m.why || '' });
@@ -2843,7 +2847,7 @@ function elecReadout(el) {
   }
   if (el.kind === 'servo') rows.push(...servoRows(el));
   for (const w of R.warn.get(el.id) || []) rows.push(['Note', w]);
-  const what = el.kind === 'servo' ? (!loopOf(el) || loopOf(el).refused ? '' : 'The loop solved in time from its start (its offset), then about where it ends: the error and the output are their means over the run\u2019s last tenth; the margins and the noise are from the loop gain there.')
+  const what = el.kind === 'servo' ? (!loopOf(el) || loopOf(el).refused ? '' : 'The loop solved in time from its start (its offset), then about where it ends: the error and the output are their means ' + (loopOf(el).cycle ? 'over ' + (loopOf(el).cycle.own ? 'whole swings of the loop' : 'the cycle of the bench\u2019s other drives, ' + fmtSec(loopOf(el).cycle.P)) + ', and how far they swing in it' : 'over the run\u2019s last tenth') + '; the margins and the noise are from the loop gain there.')
     : el.kind === 'daq' ? 'The signal as it reads it: tones moved to their aliases below half the sample rate, the noise and quantisation folded into that band. Its output carries it on.'
     : el.kind === 'comp' ? 'Its output switches between its two levels as its input crosses the threshold.'
     : el.kind === 'custom' ? (rows.length ? 'Its function applied to the signal: DC, the tones it makes of the input’s (its harmonics too), and the noise by its slope, or averaged over the noise where the noise is large.' : '')
@@ -2863,15 +2867,19 @@ function lockRows(el, L) {
   const C = el.lock === 'off' ? [] : L.cavs || [];
   return C.map(c => ['Lock' + (C.length > 1 ? ', ' + c.name : ''), Math.abs(c.off) <= c.linewidth ? 'Locked' : 'Not locked: cavity off by ' + fmtHz(Math.abs(c.off))]);
 }
+// (a mean that is nothing beside what it swings by: 0, not the run's rounding)
+const near0 = (v, [a, b]) => (Math.abs(v) < 1e-5 * (b - a) ? 0 : v);
 function servoRows(el) {
   const L = loopOf(el);
   if (!L) return [['Loop', loopSystem() ? 'Working out the loop\u2026' : 'Not in a loop through the light: wire its output to a drive (a laser\u2019s fm or mod, a mirror\u2019s piezo or turn) and its input back from a photodiode that sees it']];
   if (L.refused) return [['Loop', 'Not solved: see the notes']];
   // (always there, so the rows below keep their place as a sweep plays)
-  const rows = [['Loop', L.old ? 'Updating: figures of a moment ago' : 'Solved in time'], ...lockRows(el, L), ['Error at the end', elecFmtSig(L.e, 'V')], ['Output at the end', elecFmtSig(L.u, 'V')]];
+  // (its margins with its Loop on Open are what it would have)
+  const shut = el.lock === 'off' ? ', if closed' : '';
+  const rows = [['Loop', L.old ? 'Updating: figures of a moment ago' : shut ? 'Open: its output stands at its offset' : 'Solved in time'], ...lockRows(el, L), ...['e', 'u'].flatMap(k => { const n = k === 'e' ? 'Error' : 'Output', c = L.cycle; return c ? [[n + ', its mean', elecFmtSig(near0(L[k], c[k]), 'V')], [n + ', swings', elecFmtSig(c[k][0], 'V') + ' to ' + elecFmtSig(c[k][1], 'V')]] : [[n + ' at the end', elecFmtSig(L[k], 'V')]]; })];
   for (const a of L.acts || []) rows.push([a.name + ', ' + a.port, fmtQty(a.xEnd * a.k, a.unit) + ' (its ' + a.what + ' from rest)']);
-  if (L.fu > 0) rows.push(['Unity gain at', fmtHz(L.fu)], ['Phase margin', L.pm === null ? '\u2013' : (+L.pm.toFixed(1)) + '\u00b0']);
-  if (L.f180 > 0) rows.push(['Phase \u2212180\u00b0 at', fmtHz(L.f180)], ['Gain margin', L.gm > 0 ? (+(20 * Math.log10(L.gm)).toFixed(1)) + ' dB' : '\u2013']);
+  if (L.fu > 0) rows.push(['Unity gain at' + shut, fmtHz(L.fu)], ['Phase margin' + shut, L.pm === null ? '\u2013' : (+L.pm.toFixed(1)) + '\u00b0']);
+  if (L.f180 > 0) rows.push(['Phase \u2212180\u00b0 at' + shut, fmtHz(L.f180)], ['Gain margin' + shut, L.gm > 0 ? (+(20 * Math.log10(L.gm)).toFixed(1)) + ' dB' : '\u2013']);
   if (L.osc) rows.push(['Oscillates', 'at ' + fmtHz(L.osc.f) + ', ' + elecFmtSig(L.osc.amp, 'V') + ' either way on its output']);
   if (L.psdE && L.psdE.some(p => p > 0)) {
     rows.push(['Error, its noise', elecFmtSig(intPsd(L.psdE), 'V') + ' rms']);

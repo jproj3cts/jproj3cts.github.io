@@ -1922,8 +1922,8 @@ function askLevels() {
     if (FL.got.size > 20000) { FL.got.clear(); FL.cavs.clear(); }
     for (const l of list) FL.got.set(l.key, o.mw[l.at[0]][l.at[1]]);
     FL.gen++;                                       // the electronics read it again
-    hooks.syncPanel(); hooks.requestRender();
-  }).catch(() => { FL.asked = ''; FL.failed = true; FL.gen++; hooks.syncPanel(); hooks.requestRender(); });
+    hooks.answered();
+  }).catch(() => { FL.asked = ''; FL.failed = true; FL.gen++; hooks.answered(); });
   if (S) { for (const l of list) S.asked.add('level|' + l.key); S.owing.set('levels', P); }
 }
 /* the field worker's side: each state's detectors read from the field, with the bench set as the page had it */
@@ -2415,8 +2415,8 @@ function opticalSignals(drives, dets, wait) {
       else { drvKeep(key, { P: o.P, notes: o.notes }); DRV.landed = { sig, P: o.P, notes: o.notes }; }
       if (o.ms < DRV.HERE / 2 && DRV.slow === sig) DRV.slow = '';
       DRV.gen++;                                      // the electronics read it again
-      hooks.syncPanel(); hooks.requestRender();
-    }).catch(() => { if (DRV.asked === key) DRV.asked = ''; DRV.failed = true; DRV.gen++; hooks.syncPanel(); hooks.requestRender(); });
+      hooks.answered();
+    }).catch(() => { if (DRV.asked === key) DRV.asked = ''; DRV.failed = true; DRV.gen++; hooks.answered(); });
   }
   if (playing && DRV.landed && DRV.landed.sig === sig) return { P: DRV.landed.P, notes: DRV.landed.notes, old: true };
   return { P: new Map(dets.map(D => [detKey(D), pendingSig('W')])), notes: [] };

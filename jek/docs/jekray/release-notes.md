@@ -16,7 +16,7 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <div class="dx-release">
 <div class="dx-version"><h3 id="version-11">Version 1.1</h3><span>12 October 2026</span></div>
 <details>
-<summary>3D benches, STL models and data export <small>558 changes</small></summary>
+<summary>3D benches, STL models and data export <small>559 changes</small></summary>
 <details>
 <summary>Version highlights</summary>
 <ul>
@@ -31,6 +31,7 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 </ul>
 </details>
 <ul>
+<li>The <b>Pound-Drever-Hall example in Gaussian beams or Rays</b> says that its loop is solved only in the diffracted field. The page stopped answering there and could take its tab down.</li>
 <li>A <b>servo with a high gain</b> holds its light where the loop is stable, and a slow drive beside it leaves the ripple its gain allows. Gains above about 1 a step used to end dark or off the lock, and slow ripples came out up to twice or half their size.</li>
 <li>A <b>Pound-Drever-Hall lock</b> on a cavity is worked out in about half the time.</li>
 <li><b>Servo locks on the bench</b>: the bench stands where a servo’s loop ends, so a locked photodetector has one reading, and the bench’s other drives keep their averages and sidebands beside it. A bench saved with its lock engaged opens locked; Loop › Open shows it unlocked.</li>
@@ -50,11 +51,11 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <li><b>Fast drives</b>: a modulator, laser, fibre stretcher or chip phase shifter wired to a generator now makes sidebands once its signal is quick against the light’s time across the bench, as its built-in drive does. A 20 MHz phase modulator before a path difference of 1 m reads a beat from either, where a generator gave none. Slow and fast drives work together.</li>
 <li><b>Shifted light in free space</b> (an EOM’s sidebands, an AOM’s order) now gains the phase of its own frequency over its path. A phase modulator before a Michelson with unequal arms gives the beat it should, where it gave none, and in the diffracted field weak sidebands are no longer dropped. Only benches with an EOM or AOM read differently; the PDH example’s diffracted-field signal moves by a few per cent.</li>
 <li><b>Save to cloud</b> asks where in a window of your folders: open one, make a new one, or take a team’s. <b>Make a copy</b> asks there too, and <b>File › Open from Files…</b> opens a bench from the same folders.</li>
-<li>The <b>JEKsuite</b> mark at the left of the bar opens a menu of its home page, your files, the apps and your account. <b>Files</b> there works like the folders on your computer: click to select, double-click to open, and cut, copy and paste.</li>
 </ul>
 <details>
-<summary>Earlier changes <small>538</small></summary>
+<summary>Earlier changes <small>539</small></summary>
 <ul>
+<li>The <b>JEKsuite</b> mark at the left of the bar opens a menu of its home page, your files, the apps and your account. <b>Files</b> there works like the folders on your computer: click to select, double-click to open, and cut, copy and paste.</li>
 <li>Beside the bench’s name the bar says whether it is <b>saved</b>: to the cloud and when, not yet, or in this browser only. A cloud bench is saved about 5 seconds after your last change, where it took up to 30.</li>
 <li>Changes made <b>offline</b> to a cloud bench are kept apart from what other tabs keep, and go up when JEKray next opens with a connection. <b>My benches</b> is now called <b>Files</b>.</li>
 <li><b>Compact instruments</b>: the oscilloscope, spectrum analyser, lock-in, signal generator, DC supply, noise source, servo and DAQ each have a <b>Size</b> in their panel. Compact draws one as a small module, a lock-in 80 × 60 mm where its case is 430 × 300, with the same settings, readings and wires. New ones start compact; the ones on your benches stay full size until you change them.</li>

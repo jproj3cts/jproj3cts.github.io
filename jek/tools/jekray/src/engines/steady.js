@@ -136,7 +136,7 @@ export function steadyNow() {
   }
   if (STEADY.asked !== key && !(STEADY.asked && (hooks.playing() || viewTime() !== null))) {
     STEADY.asked = key;
-    const over = () => { if (STEADY.asked === key) STEADY.asked = ''; hooks.syncPanel(); hooks.requestRender(); }, base = lastTrace;
+    const over = () => { if (STEADY.asked === key) STEADY.asked = ''; hooks.answered(); }, base = lastTrace;
     hooks.fwRequest('steady', 'steady', { ids }).then(o => {
       if (o) { const R = o.R; STEADY.kept.set(key, R); if (R) STEADY.share = { gen: loadGen, of: shares(R, base) }; if (o.ms < STEADY.HERE / 2) STEADY.slow = -1; }
       over();

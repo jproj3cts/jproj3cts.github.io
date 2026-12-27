@@ -574,8 +574,8 @@ function askLoop(lkey) {
     if (loopSystem() === Sys) LS.landed = { Sys, R: o.R };
     // (the drives have moved: the bench is traced with them there)
     if (!hooks.playing()) traceScene();
-    hooks.syncPanel(); hooks.requestRender();
-  }).catch(() => { if (LS.asked === lkey) LS.asked = null; });
+    hooks.answered();
+  }).catch(err => { hooks.fwGiveUp(err); if (LS.asked === lkey) LS.asked = null; });
 }
 /* the loop's answer for a servo as the bench stands, for its panel; while that is worked out, the last answer that came
    (old: true), of the bench a moment before; null before there is one */
@@ -628,12 +628,12 @@ export function loopRun() {
 }
 function loopRun0(finer) {
   const t0 = Date.now(), Sys = loopSystem();
-  if (!Sys) return { key: null, servos: {}, notes: [] };
+  if (!Sys) return { key: null, servos: {}, acts: [], notes: [] };
   const key = lpBenchKey(), notes = [], servoNotes = new Map(Sys.servos.map(S => [S.id, []]));
   const noteAll = m => { for (const S of Sys.servos) servoNotes.get(S.id).push(m); };
   // (a loop that cannot be solved is refused, as a block is: its output is not worked out, never left at its offset as
   // if that were where the loop ends)
-  const fail = (m, evals = 0) => { noteAll(m); return { key, servos: Object.fromEntries(Sys.servos.map(S => [S.id, { u: offOf(S), refused: 'its loop is not solved', notes: servoNotes.get(S.id) }])), notes, evals, ms: Date.now() - t0 }; };
+  const fail = (m, evals = 0) => { noteAll(m); return { key, servos: Object.fromEntries(Sys.servos.map(S => [S.id, { u: offOf(S), refused: 'its loop is not solved', notes: servoNotes.get(S.id) }])), acts: [], notes, evals, ms: Date.now() - t0 }; };
   traceScene();
   // a cavity's storage, its lag and its line are solved only in the diffracted field: in the other models a loop through
   // one is not closed (in Rays, too, its light reaches a photodiode by many paths, which rays do not read)

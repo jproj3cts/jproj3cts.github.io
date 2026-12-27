@@ -116,7 +116,9 @@ export function fwRequest(kind, slot, args, proj) {
     // (the worker given up on since this was decided on: done on the page instead, not left waiting for a worker that will
     // never come, the activity bar saying it is at work for ever)
     if (!laneWorker(L)) { reject(new Error('no field worker')); return; }
-    const job = { kind, slot, args: args || {}, generation: loadGen, proj: proj || fwProject(), trace: lastTrace, resolve, reject, passed: midDrag() };
+    // (nor for a bench that cannot be sent)
+    try { proj = proj || fwProject(); } catch (err) { fwGiveUp(err); reject(err); return; }
+    const job = { kind, slot, args: args || {}, generation: loadGen, proj, trace: lastTrace, resolve, reject, passed: midDrag() };
     const k = L.queue.findIndex(j => j.slot === slot);
     if (k >= 0) { L.queue[k].resolve(null); L.queue.splice(k, 1); }
     L.queue.push(job);
@@ -199,6 +201,15 @@ function fwRestart(L) {
   if (L.w) L.w.terminate();
   L.w = null; L.sent = null;
   if (job) job.resolve(null);
+}
+/* An error on the way to a worker's answer or in taking it up, whatever threw: the worker is asked for nothing more, and the
+   page does the work itself. Every request's catch calls it before what was asked for is let be asked for again: the bench
+   being as it was, it would fail as it did, and a panel that asked at each failure asked without end and killed its tab.
+   (What an answer has drawn, hooks.answered, is drawn after it: a fault in a panel is no fault of the worker's) */
+export function fwGiveUp(err) {
+  if (FW.failed) return;
+  console.warn('JEKray field worker: working on the page instead:', err);
+  fwFail(String(err && err.message || err));
 }
 /* the worker cannot be relied on: every job waiting is handed back, to be done on the page */
 function fwFail(msg) {

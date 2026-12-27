@@ -47,7 +47,9 @@ How to keep it:
      `ui/drives.js`, `state/clock.js`; the means `engines/steady.js`, a moment's light `engines/travel.js`;
      `test/node/physics-view.test.mjs`. Left: a Particle is solved with each driven part at its average setting, and
      sidebands do not beat at it (docs, Scattering).
-  6. Servo loops on the same laws and clock, their solver their own. (Sweeps and servo loops still trace the whole bench at
+  6. Servo loops on the same laws and clock, their solver their own: in progress on `claude/servo-views` (scope agreed, owner,
+     27 Dec 2026). The servo's output is an ordinary drive: where its loop ends, its swing, and its answer to the other drives
+     (`engines/loop.js` `timeRun`, `seedsOf`); Slow motion plays the run (`lockRun`, `lockNow`). (Sweeps and servo loops still trace the whole bench at
      each step: `engines/drive-reach.js` is for the drives' levels alone.)
 - **The reel bug ledger, in batches** (owner, 23 Dec 2026; paused 24 Dec for the modulation work). The first batch and RB-76
   are on main (fc13a9d3, 8eb9612e). Next the rest of the 3D drawing (RB-41/74, 73, 65, 44/60, 57, 64). After it RB-38, 40, 50

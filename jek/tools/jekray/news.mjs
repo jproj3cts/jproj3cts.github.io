@@ -7,6 +7,9 @@
 export const NEWS_RECENT = 20;
 export const NEWS_ALL = [
   ['1.1', '12 October 2026', [
+    '<b>Servo locks on the bench</b>: the bench stands where a servo’s loop ends, so a locked photodetector has one reading, and the bench’s other drives keep their averages and sidebands beside it. A bench saved with its lock engaged opens locked; Loop › Open shows it unlocked.',
+    'In Slow motion, <b>Follow › Servo lock</b> plays the loop closing in 8 s, with the scope in step.',
+    'A servo <b>levels out a modulator</b> on its beam, slow or quick, as far as its loop gain allows. The modulator was left at its mean.',
     '<b>Steady state, Live and Slow motion</b>: a bench with something driven has a switch at its foot for how it is seen in time. Steady state shows the average over a cycle, in the light drawn and on every photodiode, screen and camera. Live is real time. Slow motion slows any drive to a cycle in 4 s, and light modulated at gigahertz is seen going along the beam. The bench, its detectors and the scope show the same moment.',
     'A photodiode behind a driven modulator reads the <b>true average</b> and what it swings between, at any speed of the drive. It read the light at the drive’s average voltage where the drive was slow.',
     'The <b>oscilloscope</b> goes with the bench’s view: the settled waveform in Steady state, rolling in Live and Slow motion. Its Mode still holds it to Normal or Roll.',

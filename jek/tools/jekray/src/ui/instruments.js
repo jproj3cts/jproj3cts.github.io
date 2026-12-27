@@ -1,7 +1,7 @@
 import { fmtHz, fmtMw, fmtTime } from '../core/format.js';
 import { inkA, niceStep } from './render.js';
 import { loadGen } from '../engines/trace.js';
-import { commonF0, ELEC, SLOW_HZ } from '../engines/elec.js';
+import { commonF0, ELEC, pdRun, SLOW_HZ } from '../engines/elec.js';
 import { osaLines, osaPeak, osaSpan, osaTrace, pdInstSignal, pdSignalAll } from '../engines/detector.js';
 import { helpLine, bindSync, fid, panel, param, setFid, vs } from './panel.js';
 import { h } from '../../../shared/ui/dom.js';
@@ -246,11 +246,12 @@ export const INST = (() => {
     const dpr = window.devicePixelRatio || 1, w = cv.clientWidth || 280, hgt = 170, c = cv.getContext('2d');
     cv.width = Math.round(w * dpr); cv.height = Math.round(hgt * dpr); cv.style.height = hgt + 'px';
     c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, hgt);
-    const N = 1200, first = chans.find(q => q.S), { roll, span, at } = viewOf(st.mode, first && first.S, +st.span || 0);
+    const N = 1200, first = chans.find(q => q.S), run = st.mode !== 'hold' && st.run || null, { roll, span, at } = run ? { roll: false, span: run.t[run.t.length - 1], at: run.T } : viewOf(st.mode, first && first.S, +st.span || 0);
+    // (run: a servo's lock being played, engines/elec.js scopeRun: its own record of the wires, drawn up to the moment on show)
     // (auto: three cycles of the slowest tone; in Roll with no tones, the last ten seconds)
     // each channel as drawn: Normal from its tones over the span from t = 0; Roll over the last span of
     // the bench's clock, its level as recorded and its tones at each sample's own moment
-    if (roll && redraw) { rolling.set(cv, redraw); if (!rollRaf) rollRaf = requestAnimationFrame(rollTick); } else rolling.delete(cv);
+    if ((roll || run) && redraw) { rolling.set(cv, redraw); if (!rollRaf) rollRaf = requestAnimationFrame(rollTick); } else rolling.delete(cv);
     // (while sweeps play: on their clock, the reading step by step)
     if (roll && playing.size > 0 && !CLOCK.slow) return sweepRoll(cv, c, w, hgt, chans, st, title);
     const t1 = at === null ? clockIdle() : at;
@@ -258,9 +259,10 @@ export const INST = (() => {
     // (its trigger source's channel, the other if that one is open; the trace from its delay after the trigger)
     // (or its external trigger input; and in Normal, a trigger not found draws nothing)
     const src = st.tsrc === 'ext' ? { S: st.ext } : (st.tsrc === 'ch2' ? [chans[1], chans[0]] : [chans[0], chans[1]]).find(q => q && q.S);
-    const TG = trigAt(src && src.S, st.trig, st.tlev || 0), t0 = roll ? 0 : TG.t0 + (+st.hpos || 0);
-    if (!roll && st.tmode === 'normal' && !TG.ok) chans = chans.map(q => Object.assign({}, q, { S: null }));
-    const tr = chans.map(q => {
+    const TG = trigAt(src && src.S, st.trig, st.tlev || 0), t0 = roll || run ? 0 : TG.t0 + (+st.hpos || 0);
+    if (!roll && !run && st.tmode === 'normal' && !TG.ok) chans = chans.map(q => Object.assign({}, q, { S: null }));
+    const tr = chans.map((q, i) => {
+      if (run) { const c = run.ch[i], m = run.t.length - 1; return c ? { v: Float64Array.from({ length: N }, (_, k) => c.v[Math.round(k / (N - 1) * m)]), band: 0, sd: 0, unit: c.unit } : null; }
       if (!q.S) return null;
       const T = trace(q.S, span, N, t0);
       if (!roll) return T;
@@ -312,7 +314,7 @@ export const INST = (() => {
     const [lo, hi] = fi >= 0 ? rg[fi].map(v => v - off[fi]) : [-1, 1];
     const sy = { kind: 'plain', title: (two ? (shared ? 'ch1, ch2 ' : 'ch' + (fi + 1) + ' ') : '') + (set0 ? fmtSig(st.ch[fi].vdiv, u0) + '/div' : u0) + (off[fi] ? ', swing about the level' : ''),
       fmt: v => Math.abs(v) < 1e-9 * Math.max(1e-15, Math.abs(hi - lo)) ? fmtSig(off[fi] || 0, u0) : (off[fi] && v > 0 ? '+' : off[fi] ? '\u2212' : v < 0 ? '-' : '') + fmtSig(Math.abs(v), u0) };
-    const sx = { kind: 's', title: roll ? 'time, last ' + fmtTime(span) + ' (rolling)' : 'time' };
+    const sx = { kind: 's', title: roll ? 'time, last ' + fmtTime(span) + ' (rolling)' : run ? 'time in the servo\u2019s lock' : 'time' };
     // a second channel on a scale of its own: down the right-hand edge, outside the traces, in its colour, its ticks round numbers
     // (of its swing about the level, where that is drawn as an offset)
     const other = two && !shared ? 1 - fi : -1, side = [];
@@ -337,13 +339,14 @@ export const INST = (() => {
     tr.forEach((T, i) => {
       if (!T) return;
       const [a, b] = rg[i], Y = v => A.t + A.h - (v - a) / (b - a) * A.h, col = CH[i] || CH[0];
-      const pts = roll ? T.rows.map(r => [X(r[0]), r[1], r[2], r[3]]) : Array.from(T.v, (v, k) => [X(span * k / (N - 1)), v, T.band, T.sd]);
+      const pts = roll ? T.rows.map(r => [X(r[0]), r[1], r[2], r[3]]) : Array.from(T.v, (v, k) => [X(span * k / (N - 1)), v, T.band, T.sd]).slice(0, run ? Math.max(1, Math.ceil(at / span * (N - 1)) + 1) : N);
       const fill = (w0, alpha) => { c.fillStyle = col + alpha; c.beginPath(); pts.forEach(([x, v, bd, sd]) => c.lineTo(x, Y(v + w0(bd, sd)))); for (let k = pts.length - 1; k >= 0; k--) { const [x, v, bd, sd] = pts[k]; c.lineTo(x, Y(v - w0(bd, sd))); } c.fill(); };
       if (pts.some(p => p[2] > 0)) fill((bd, sd) => bd + sd, '26');        // tones too fast to draw, and the noise round them
       if (pts.some(p => p[3] > 0)) fill((bd, sd) => sd, '40');            // the noise, +-1 sigma
       c.strokeStyle = col; c.lineWidth = 1.5; c.beginPath();
       pts.forEach(([x, v], k) => k ? c.lineTo(x, Y(v)) : c.moveTo(x, Y(v))); c.stroke();
       // (Normal while the bench moves: a dot where on the waveform the bench stands)
+      if (run) { const q = pts[pts.length - 1]; c.fillStyle = col; c.beginPath(); c.arc(q[0], Y(q[1]), 4, 0, 2 * Math.PI); c.fill(); return; }
       const f0 = !roll && at !== null ? commonF0(chans[i].S.tones.filter(t => !t.incoh), 4000) : 0;
       if (f0 > 0 && f0 * CLOCK.rate <= SLOW_HZ * (1 + 1e-9)) {
         const s = (((at - t0) * f0) % 1 + 1) % 1 / f0;
@@ -505,7 +508,7 @@ export function signalSection(el) {
   const cv = h('canvas', { height: '170', style: 'width:100%;display:block' });
   const draw = () => {
     const S = pdInstSignal(el);
-    if (vsEl.sigView === 'time') INST.scope(cv, [{ S, key: el.id, name: 'output' }], sc, el.name, draw); else INST.spectrum(cv, S, spc, el.name);
+    if (vsEl.sigView === 'time') INST.scope(cv, [{ S, key: el.id, name: 'output' }], { ...sc, run: pdRun(el, S) }, el.name, draw); else INST.spectrum(cv, S, spc, el.name);
   };
   const showCtl = () => ctl.replaceChildren(vsEl.sigView === 'time' ? INST.scopeControls(sc, 1, draw) : INST.spectrumControls(spc, draw));
   for (const [k, label] of [['rf', 'Spectrum'], ['time', 'Oscilloscope']]) {

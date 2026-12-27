@@ -68,7 +68,7 @@ A loop is closed only on signals that are worked out. It is not solved, and the 
 - a photodiode's output, or a signal coming into the loop from outside it, is not worked out (clipped upstream with tones too far apart to follow);
 - a block in the loop clips quick tones (a PDH's 20 MHz) too far apart in frequency to follow through one period;
 - its photodiode reads the light through a cavity held on resonance (set the cavity to As built).
-- its photodiode reads light that has come through a cavity and the bench's light model is not the diffracted field. A cavity's storage, its lag and its line are solved only in the diffracted field, so with Gaussian beams or Rays the loop is not solved and the drives stay at rest: **Settings › Diffracted field** solves it.
+- its photodiode reads light that has come through a cavity and the bench's light model is not the diffracted field. A cavity's storage, its lag and its line are solved only in the diffracted field, so with Gaussian beams or Rays the loop is not solved, and what it drives stays at rest: **Settings › Diffracted field** solves it.
 
 In the run, every block's output is held to its range at each step, as the steady solve holds it: an amplifier's, a TIA's, a photodetector's amplifier, a lock-in's outputs, a DAQ's range, and the servo's own. Quick tones riding on a signal are held with it over their common period.
 
@@ -92,9 +92,17 @@ The readout says when the loop has been **solved in time**: the run is done, whe
 
 It gives the error and the output at the end (their means over the run's last tenth), where each drive stands from rest (a laser's frequency in Hz, a piezo's travel in nm), the margins, the noise left on the error and on each drive, and how long the solve took. As a sweep plays, the loop is solved for its steps one after another; until a step's answer comes the last figures stay, marked as a moment old. **Loop in time** draws the error and the output through the run; **Loop gain** draws $$|L|$$ and its phase against frequency. Both save as PNG or CSV.
 
-## Loop closed, and the drives at rest
+## On the bench
 
-The bench is traced and drawn with the servo's drives at rest. A photodetector the loop holds therefore has two readings, and its panel names them: **loop closed**, where the loop ends, and **drives at rest**. The line under its name is the first, and so is what its **Out port** carries.
+The bench stands where the loop ends: the laser at the frequency or power the servo holds it to, the mirror where its piezo is pushed. The light is drawn there, and every photodetector and screen reads it there. A loop that oscillates is shown over its swing: a photodetector gives its mean and what it swings between. To see the bench unlocked, set the servo's **Loop** to Open; the drives then stand at its **Output offset**.
+
+While the loop is being worked out the bench stands at the last answer (at the offset before there is one), and the photodetector's readout says so.
+
+**Playing the lock.** In [Slow motion](/jek/docs/jekray/electronics/#on-the-bench), **Follow › Servo lock** plays the solved run from its beginning to where it ends, in 8 s, holds the end for 2 s and starts again. The laser, the mirrors and the light move as the run has them. A scope wired into the loop draws its own record of the run up to that moment, and a line on **Loop in time** marks it. With the diffracted field shown, each of the run's 24 steps waits for its field, once.
+
+**Other drives beside a loop** keep their averages, sidebands and motion. Those slow enough for the loop's steps go through the loop: after the run it is carried on through one cycle of them, and what the servo answers them with goes on its output. So a servo levels out a modulator on its beam, by $$|1/(1+L)|$$ where the modulator is quick and wholly where it is slow. A cycle longer than eight times **Loop solved for** is taken as 32 moments, the loop settled at each. A drive quicker than the loop's steps is there as its sidebands, or at its mean, and the servo's notes say when it is at its mean.
+
+**Sweeps** show the loop closed at every step, each step's light waiting for its loop.
 
 **Scan** closes the loop at every step: it is solved there, and what is measured is read where it ends. A photodetector's output and power are then the loop's own answer; any other measure (a signal to noise, the light on a screen) is read off the bench traced with every drive where the loop leaves it. **Servo's loop** on the Scan tab, there when a loop is closed on the bench, turns that off, and the scan then reads the light with the drives at rest. Its result says which. Solving the loop takes a second or two a step on a small bench and much longer for a cavity in the diffracted field; the scan can be stopped. Scan the free mirror of a locked interferometer and the detector stays at its setpoint; the servo's output, one of its own measures, runs. At a step where the loop cannot be solved nothing is read, and the scan says so.
 
@@ -135,5 +143,7 @@ The validation page's three servo cases ([Validation](/jek/tools/jekray-validati
 - **The margins and noise spectra are linear about where the run ends.** The run in time is not linearised: capture, losing lock, rails and oscillation are in it.
 - **Standing alone, an integrator with no steady error holds a mean of none.** A real one keeps whatever it had: the smallest steady error would carry it to a rail, and the servo shows that as soon as there is one.
 - **Standing alone, the noise through its integrator** is carried for the share of each period the integrator is off its limit, not mixed with the limit's own timing. At its output's range the noise is clipped as every block's is.
+- **The noise a loop leaves on its drives** is in the light's averages, but where its rms is under 1% of the drive's narrowest feature in the light it is left out of them.
+- **Slow signals from outside that share no cycle** are taken as they stand when the run ends, and the servo's notes say so.
 - **Noise reaches the loop as signals**: from noise sources wired in, and the photodiodes' and amplifiers' own noise in the linear analysis. A laser's own frequency noise is a noise source added to its drive.
 </div>

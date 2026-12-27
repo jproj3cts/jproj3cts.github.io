@@ -210,7 +210,7 @@ function popMidDrag() {
     over();
     // (let go where the field on show already is: this one, of a place passed, is not wanted)
     if (!midDrag() && popState.key === popKeyOf(shownBeams(), popSources())) return;
-    if (o && o.R.segs.every(g => beams[g.i])) {
+    if (o && o.R.segs.every(g => g.own || beams[g.i])) {
       fieldSpeedLearn(o.took, job.raw);
       popState.result = fwUnpackRun(o.R, beams); popState.key = o.key;
       popTaken(popState.result, beams, true);

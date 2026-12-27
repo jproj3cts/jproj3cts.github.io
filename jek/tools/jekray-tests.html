@@ -9482,6 +9482,36 @@ const TESTS = [
     },
   },
   {
+    name: 'A servo’s lock on the bench: the laser and its photodetector where the loop ends, one reading, and the lock played by Follow › Servo lock with the scope in step',
+    why: 'a 1 mW laser held to 0.4 mW by a servo on its power input, 20 ms of loop: the switch is there with no other drive; the readout has 0.4 mW and no “drives at rest”; Play goes to Slow motion on the lock, 1 s = 2.5 ms, from 1 mW down to 0.4; Pause holds it; the scope’s trace is the run’s; and with Loop on Open the detector reads 1 mW and there is no switch',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const doc = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), sw = () => doc.querySelector('.rt-viewswitch'), w = (a, i, b, j) => ({ a: [a, i], b: [b, j], wire: true });
+      try {
+        J.load({ format: 'jekray', version: 1, name: 't', light: { rays: false, envelope: true, field: false, scale: 'lin' }, elements: [
+          { type: 'source', id: 'L', name: 'Laser', x: -100, y: 0, angle: 0, gauss: true, w0: 1, z0: 50, wavelength: 1064, pol: 's', power: 1, ext: true, modk: 100 },
+          { type: 'detector', id: 'P', name: 'PD', x: 100, y: 0, angle: 180, length: 10, material: 'custom', resp: 1, gain: 1000, bandwidth: 1000 },
+          { type: 'elec', kind: 'servo', id: 'S', name: 'Servo', x: 0, y: 60, angle: 0, sign: -1, sp: 0.4, ilim: 10, bw: 1e8, kp: 0.5, ki: 600, tsim: 0.02, ton: 0.002 },
+          { type: 'elec', kind: 'scope', id: 'O', name: 'Scope', x: 60, y: 120, angle: 0 }], fibres: [w('P', 0, 'S', 0), w('S', 2, 'L', 0), w('P', 0, 'O', 0), w('S', 2, 'O', 1)] });
+        J.select('PD'); await wait(200);
+        const mw = () => J.detector('PD').mw, near = (a, b) => Math.abs(a - b) < 2e-3, text = doc.getElementById('panel').textContent;
+        const held = near(mw(), 0.4) && !/drives at rest/.test(text) && /The servo’s loop is closed/.test(text) && !sw().hidden;
+        sw().querySelector('.play').click(); await wait(150);
+        const sel = sw().querySelector('select'), said = sw().querySelector('.said').textContent, named = J.timeNow().view === 'slow' && sel.value === 'lock' && /^Servo lock, 20 ms$/.test(sel.selectedOptions[0].textContent) && /1 s = 2\.5 ms/.test(said);
+        const start = near(mw(), 1); let lo = 9, hi = 0, last = 9, down = true; const t0 = performance.now();
+        while (performance.now() - t0 < 3500) { await wait(60); const v = mw(); down = down && v <= last + 0.02; last = v; lo = Math.min(lo, v); hi = Math.max(hi, v); }
+        const moved = down && hi > 0.9 && lo < 0.62 && lo > 0.4;
+        sw().querySelector('.play').click(); await wait(100); const p = mw(); await wait(300); const paused = mw() === p && J.timeNow().held;
+        const T = J.elec.scope('Scope'), scope = T[0] && Math.abs(T[0].v[0] - 1) < 2e-3 && Math.abs(T[0].v[T[0].v.length - 1] - 0.4) < 2e-3;
+        J.timeView('steady'); await wait(100); const back = near(mw(), 0.4);
+        J.set('Servo', { lock: 'off' }); await wait(300); const open = near(mw(), 1) && sw().hidden;
+        const ok = held && named && start && moved && paused && scope && back && open;
+        if (!ok) console.warn('servo lock', JSON.stringify({ held, named, start, moved, paused, scope, back, open, lo, hi, p, down, said, now: mw(), text: text.slice(0, 600) }));
+        return ok ? 1 : 0;
+      } finally { J.timeView('steady'); }
+    },
+  },
+  {
     name: 'A sweep and a steering mirror’s slow drive share one clock: the field rendered ahead holds the mirror at each step’s own time',
     why: 'a beam’s waist swept at 0.25 Hz, shown as its field, off a mirror on a 0.5 Hz sine: the share of the rendered steps found again as it plays (none, while the mirror went by a clock of its own), the mirror seen at more than four places, and each place where the sine has it at one of the steps; then with the sweep paused the mirror still moves',
     want: 1, tol: 0, unit: '',

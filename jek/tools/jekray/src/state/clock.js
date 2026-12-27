@@ -17,8 +17,12 @@ export function setClockT(v) { return (clockT = v); }
    every drive goes by live */
 /* rate: how much of the drives' own time goes by in a second of the clock: 1, and far less in Slow motion, where a drive too
    quick to see is gone through in SLOW_CYCLE seconds (ui/drives.js); follow: which drive that is, null for the quickest. The
-   three ways a bench is seen: Steady state (no drive plays), Live and Slow motion */
-export const CLOCK = { live: false, at: null, on: null, rate: 1, slow: false, follow: null };
+   three ways a bench is seen: Steady state (no drive plays), Live and Slow motion. run: seconds, where what is followed is a
+   servo's lock (LOCK_ID): the loop's run is played over and over, in LOCK_SHOW seconds with its end held a quarter as long,
+   and the drives' time is the run's */
+export const CLOCK = { live: false, at: null, on: null, rate: 1, slow: false, follow: null, run: null };
+export const LOCK_ID = 'lock', LOCK_SHOW = 8, LOCK_ROUND = 1.25;
+const inRun = T => { if (T === null || !(CLOCK.run > 0)) return T; const P = LOCK_ROUND * CLOCK.run; return Math.min(CLOCK.run, ((T % P) + P) % P); };
 export const benchView = () => (!CLOCK.on ? (CLOCK.live ? 'live' : 'steady') : !CLOCK.on.size ? 'steady' : CLOCK.slow ? 'slow' : 'live');
 export const SLOW_CYCLE = 4;
 export const clockShown = () => (CLOCK.at === null ? clockT : CLOCK.at);
@@ -27,14 +31,14 @@ export const clockShown = () => (CLOCK.at === null ? clockT : CLOCK.at);
 export const CLOCK_ID = 'clock';
 /* the time a drive is shown at, in its own seconds, null where it stands at its mean; and is it running */
 export function driveTime(id) {
-  if (!CLOCK.on) return CLOCK.live ? clockShown() * CLOCK.rate : null;
+  if (!CLOCK.on) return CLOCK.live ? inRun(clockShown() * CLOCK.rate) : null;
   if (!CLOCK.on.has(id)) return null;
   const held = CLOCK.on.get(id);
-  return (held === null ? clockShown() : held) * CLOCK.rate;
+  return inRun((held === null ? clockShown() : held) * CLOCK.rate);
 }
 /* every drive that runs paused where it is; or all of them back at their means (another bench) */
 export function drivesHold() { if (CLOCK.on) for (const [id, held] of CLOCK.on) if (held === null) CLOCK.on.set(id, clockShown()); }
-export function drivesRest() { if (CLOCK.on) CLOCK.on.clear(); CLOCK.rate = 1; CLOCK.slow = false; CLOCK.follow = null; }
+export function drivesRest() { if (CLOCK.on) CLOCK.on.clear(); CLOCK.rate = 1; CLOCK.slow = false; CLOCK.follow = CLOCK.run = null; }
 /* the drives' own time on show, one for all of them; null in the steady state */
 export function viewTime() { if (!CLOCK.on) return driveTime(''); const k = CLOCK.on.keys().next(); return k.done ? null : driveTime(k.value); }
 export const driveRuns = id => (CLOCK.on ? CLOCK.on.get(id) === null : true);

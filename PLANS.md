@@ -15,11 +15,6 @@ How to keep it:
 
 ## In progress
 
-- **The web site's QA: clarity and navigation** (branch `claude/qa-website`; the owner's session, 27 Dec 2026). Reset point
-  `pre-qa-website`: never push to it, merge into it or delete it. Order of importance (owner): custom work, products, JEKray; cuts
-  before additions. The custom RF lenses are off the site for now, for lack of expertise (owner, 27 Dec 2026). Two rounds of visits made, the
-  agreed wording, cuts and menu applied: `.github/site-visits/LEDGER.md`. RF lens quotes are off in JEKray too (`QUOTING` in `src/io/order.js`). Waits for
-  the owner's yes to go to main, and for facts only the owner has (the detector's bandwidth and noise, prices, a result for the light source; `work.html`).
 - **JEKsuite's QA campaign: files and saving** (branch `claude/qa-jeksuite`; the owner's session, 25 Dec 2026). Syllabus agreed
   (`jek/tools/jeksuite/test/usersim/SYLLABUS.md`), simulator built; the 62 visits come first, all fixing after them. Reset point
   `pre-qa-jeksuite`: never push to it, merge into it or delete it. All visits made (76): findings in
@@ -62,6 +57,11 @@ How to keep it:
 
 ## Decided, not started
 
+- **What the web site's QA left** (landed 27 Dec 2026; reset point `pre-qa-website`: never push to it, merge into it or delete it; findings in
+  `.github/site-visits/LEDGER.md`). Order of importance (owner): custom work, products, JEKray; cuts before additions. RF lenses are off the
+  site, and their quotes off in JEKray (`QUOTING` in `src/io/order.js`), until there is the expertise. Waiting for facts from the owner: the
+  photodetector's bandwidth and noise, a rough price for custom work, a "from" price for universities, more photos and
+  the story for the light source's page (`jek/projects/metasenz.html`: who it was for, a measured result), and `work.html` (unlinked, still with "To fill in").
 - **What JEKray's second QA campaign left for later** (owner, 24 and 25 Dec 2026; the numbers are the report's, the details in
   `jek/tools/jekray/test/usersim/SPEED-BUGS.md`). 35: a Scan of the field worked out several steps at once (SP-91). 37:
   degenerate cavities' old samples. 40: scan curves kept over a reload. 44: flying with the mouse. 46: the speed misses left

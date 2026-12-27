@@ -1,4 +1,5 @@
 import { COAT_POINTS, coatKnown, coatNs, coatSides, stackR, toEnd } from './coatdesign.js';
+import { evenMean } from './film-band.js';
 import { nineInTen } from './film-tol.js';
 import { stackT } from './face-pol.js';
 import { cabs2 } from './numeric.js';
@@ -59,7 +60,8 @@ function sampleR(layers, spec, on, kind) {
 const pctIn = (v, dp) => +Math.min(100, Math.max(0, v)).toFixed(dp);
 const up = v => { if (Number.isNaN(v)) return NaN; if (!(v > 1e-9)) return 0.01; const e = Math.floor(Math.log10(v)) - 1; return pctIn(e < 0 ? Math.ceil(v * Math.pow(10, -e) - 1e-9) / Math.pow(10, -e) : Math.ceil(v), Math.max(0, -e)); };
 const down = v => pctIn(Math.floor(v * 10 + 1e-6) / 10, 1);
-const mean = a => a.reduce((x, y) => x + y, 0) / (a.length || 1);
+/* the mean over the band and the angles of what sampleR gives (wavelength by wavelength, each with its angles) */
+const mean = (a, spec) => { const nA = spec.theta > spec.theta0 ? 5 : 1, by = []; for (let i = 0; i < a.length; i += nA) by.push(evenMean(a.slice(i, i + nA))); return evenMean(by); };
 /* whether a figure is on the right side of its limit (or on it, but for rounding) */
 const limitMet = (v, op, limit) => (op === 'le' ? v <= limit + 1e-9 : v >= limit - 1e-9);
 /* (no index of the substrate somewhere in the band or at λ₀: nothing the design gives, no default, and no limit met)
@@ -74,12 +76,12 @@ export function makeLimits(f, spec, make) {
   };
   const band = specNum(spec.lo) + '–' + specNum(spec.hi) + ' nm';
   if (spec.target === 'ar' || spec.target === 'hr') {
-    const R = sampleR(L, spec).map(pc), m = mean(R), mx = Math.max(...R), mn = Math.min(...R);
+    const R = sampleR(L, spec).map(pc), m = mean(R, spec), mx = Math.max(...R), mn = Math.min(...R);
     if (spec.target === 'ar') {
       // (no looser on the mean than on the largest: 22 for the one and 21 for the other says two things)
       const max = set.max !== undefined ? set.max : up(mx * 1.3);
       row('mean', 'R mean', 'le', m, Math.min(up(m * 1.5), Math.max(max, up(m))), band); row('max', 'R max', 'le', mx, up(mx * 1.3), band);
-      const T = mean(sampleR(L, spec, null, 'T').map(pc)); row('tmean', 'T mean', 'ge', T, down(T - 0.5), band);
+      const T = mean(sampleR(L, spec, null, 'T').map(pc), spec); row('tmean', 'T mean', 'ge', T, down(T - 0.5), band);
     }
     else { row('min', 'R min', 'ge', mn, Math.min(99.9, down(mn - 0.2)), band); row('mean', 'R mean', 'ge', m, Math.min(99.9, down(m - 0.1)), band); }
   } else if (spec.target === 'split') {

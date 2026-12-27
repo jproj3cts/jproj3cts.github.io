@@ -1,5 +1,6 @@
 import { randn, seededRng } from './numeric.js';
-import { COAT_POINTS, coatCurve, coatMerit, coatNs, coatSides, stackR, toEnd } from './coatdesign.js';
+import { COAT_POINTS, coatCurve, coatNs, coatSides, stackR, toEnd } from './coatdesign.js';
+import { evenMean, filmMerit } from './film-band.js';
 
 /* ==========================================================================
    Tolerancing: how a coating fares as made. Each run gives every layer a thickness error drawn from a normal
@@ -28,7 +29,7 @@ export function nineInTen(vals, op) {
    of(R, layers) }], R the curve at nms, as Make it's limits name them; an edge's two sides each to its own ends, which
    seldom fall on a point of the curve (coatSides), a side outside the band without a figure */
 export function tolFigures(spec, nms) {
-  const least = R => Math.min(...R), most = R => Math.max(...R), mean = { key: 'mean', label: 'R mean', of: R => R.reduce((a, r) => a + r, 0) / R.length };
+  const least = R => Math.min(...R), most = R => Math.max(...R), mean = { key: 'mean', label: 'R mean', of: evenMean };
   const min = { key: 'min', label: 'R min', op: 'ge', of: least }, max = { key: 'max', label: 'R max', op: 'le', of: most };
   if (spec.target === 'hr') return [{ ...mean, op: 'ge' }, min];
   if (spec.target === 'split') return [min, max];
@@ -42,8 +43,8 @@ export const filmTolerance = (layers, spec, tol) => toEnd(filmTolerancing(layers
 /* its steps, one a run: how many are made */
 export function* filmTolerancing(layers, spec, tol) {
   const T = normFilmTol(tol), rnd = seededRng(T.seed), N = COAT_POINTS, a0 = spec.theta0 || 0;
-  const stat = R => { let m = 0, w = 0; for (const r of R) { m += r; w = Math.max(w, r); } return [m / R.length, w]; };
-  const nom = coatCurve(layers, spec, a0, N), nomMerit = coatMerit(layers, spec), [nomMean, nomWorst] = stat(nom.R);
+  const stat = R => { let w = 0; for (const r of R) w = Math.max(w, r); return [evenMean(R), w]; };
+  const nom = coatCurve(layers, spec, a0, N), nomMerit = filmMerit(layers, spec), [nomMean, nomWorst] = stat(nom.R);
   const cols = nom.nms.map(() => []), merits = [], means = [], worsts = [], stacks = [];
   const figs = tolFigures(spec, nom.nms), got = figs.map(() => []);
   for (let r = 0; r < T.runs; r++) {
@@ -53,7 +54,7 @@ export function* filmTolerancing(layers, spec, tol) {
     c.R.forEach((v, i) => cols[i].push(v));
     const [m, w] = stat(c.R);
     figs.forEach((f, i) => got[i].push(f.of(c.R, L)));
-    means.push(m); worsts.push(w); merits.push(coatMerit(L, spec));
+    means.push(m); worsts.push(w); merits.push(filmMerit(L, spec));
     yield r + 1;
   }
   for (const c of cols) c.sort((a, b) => a - b);

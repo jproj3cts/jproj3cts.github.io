@@ -16523,20 +16523,21 @@ function toEnd(steps) { for (;;) { const s = steps.next(); if (s.done) return s.
 /* ---------- Optimising the thicknesses ----------
    Nelder–Mead on the layers' thicknesses (each held between a hundredth of a quarter wave and four waves of optical
    thickness at the design wavelength), from where they stand, with restarts. Returns the layers as improved, and the
-   merit before and after; the indices are left as they are (choose them, then let the thicknesses settle). Its steps
+   merit before and after; the indices are left as they are (choose them, then let the thicknesses settle). opts.merit: what
+   it is judged by, coatMerit unless given (the Coating designer's filmMerit). Its steps
    (coatOptimising) each say { round, of, part: how much of the round's tries at most are made }. */
 const coatOptimise = (layers, spec, opts) => toEnd(coatOptimising(layers, spec, opts));
 function* coatOptimising(layers, spec, opts) {
   opts = opts || {};
-  const n = layers.length;
-  if (!n) return { layers: [], before: coatMerit(layers, spec), after: coatMerit(layers, spec), evals: 0 };
+  const n = layers.length, merit = opts.merit || coatMerit;
+  if (!n) return { layers: [], before: merit(layers, spec), after: merit(layers, spec), evals: 0 };
   // each thickness's scale: a quarter wave at the design wavelength, or for a metal 20 nm (its quarter wave would be
   // microns of an opaque film): held between a hundredth and sixteen times it
   const scale = L => (L.metal ? 20 : qwot(L.n, spec.design));
   const lo = layers.map(L => 0.01 * scale(L)), hi = layers.map(L => 16 * scale(L));
   const clampD = x => x.map((v, i) => Math.min(hi[i], Math.max(lo[i], v)));
   let evals = 0;
-  const f = x => { evals++; return coatMerit(layers.map((L, i) => ({ n: L.n, d: x[i], ...(L.metal ? { metal: L.metal } : {}) })), spec, opts.nW || 25, opts.nA || 3); };
+  const f = x => { evals++; return merit(layers.map((L, i) => ({ n: L.n, d: x[i], ...(L.metal ? { metal: L.metal } : {}) })), spec, opts.nW || 25, opts.nA || 3); };
   // a thickness not given (blank, or not a number) starts at a quarter wave
   let best = clampD(layers.map(L => (isFinite(L.d) ? L.d : scale(L)))), fBest = f(best);
   const rounds = opts.rounds || 3, maxIt = opts.maxIt || 150 * n;
@@ -16567,8 +16568,8 @@ function* coatOptimising(layers, spec, opts) {
     if (F[i0] < fBest) { fBest = F[i0]; best = S[i0]; }
   }
   // before and after on the one sampling the designer reports (the search's is coarser); never a stack worse than the start
-  const start = layers.map((L, i) => ({ n: L.n, d: isFinite(L.d) ? L.d : +scale(L).toFixed(3), ...(L.metal ? { metal: L.metal } : {}) })), before = coatMerit(start, spec);
-  const out = layers.map((L, i) => ({ n: L.n, d: +best[i].toFixed(3), ...(L.metal ? { metal: L.metal } : {}) })), after = coatMerit(out, spec);
+  const start = layers.map((L, i) => ({ n: L.n, d: isFinite(L.d) ? L.d : +scale(L).toFixed(3), ...(L.metal ? { metal: L.metal } : {}) })), before = merit(start, spec);
+  const out = layers.map((L, i) => ({ n: L.n, d: +best[i].toFixed(3), ...(L.metal ? { metal: L.metal } : {}) })), after = merit(out, spec);
   return after <= before ? { layers: out, before, after, evals } : { layers: start, before, after: before, evals };
 }
 /* a JEKfilm coating (a .jekfilm's data) as a face's coating: its stack at its design wavelength, named; src, when
@@ -95047,6 +95048,41 @@ function fwPackCavities(before) {
 }
 if (IN_WORKER) { (self.JEKRAY_SCRIPT_WORKER ? scriptWorkerMain : workerMain)(); return; }
 /* ==========================================================================
+   The figures of a coating over its band and its angles, as the Coating designer gives them everywhere: its merit, its
+   means, and the points they are read at. (JEKray's RF designer and lens workspace have coatdesign.js's own, as they were.)
+   ========================================================================== */
+/* A mean over a band, or over a range of angles, from points evenly spaced from end to end: Simpson's rule, the weights of n
+   points (odd, or one), 1 4 2 4 … 4 1, coming to 1. Each end stands for the half step inside it alone, so at the weight of
+   the others (a plain average) the ends count twice, and it is at a band's ends that most coatings are worst: a mirror of ten
+   layers over 450–650 nm came to 0.115 where the integral is 0.104. Simpson's rather than the trapezoid's as the angles are
+   five, and a reflectance curves between them */
+const simpsons = new Map();
+function evenWeights(n) {
+  let w = simpsons.get(n);
+  if (!w) simpsons.set(n, w = Array.from({ length: n }, (_, i) => (n === 1 ? 1 : (i === 0 || i === n - 1 ? 1 : i % 2 ? 4 : 2) / (3 * (n - 1)))));
+  return w;
+}
+function evenMean(vals) { const w = evenWeights(vals.length); let s = 0; for (let i = 0; i < vals.length; i++) s += w[i] * vals[i]; return s; }
+/* The merit the Coating designer judges by and shows: coatMerit's mean square of R − target, taken by evenMean at the points
+   its table and its limits are read at. An edge is taken side by side, each to its own ends (coatSides) in steps no longer than
+   the band's. */
+function filmMerit(layers, spec, nW = COAT_POINTS, nA = 5) {
+  const a0 = spec.theta0 || 0, sides = [];
+  if (spec.target === 'edge') { const { refl, pass } = coatSides(spec); if (refl) sides.push([refl, 1]); if (pass) sides.push([pass, 0]); }
+  else sides.push([[spec.lo, spec.hi], coatWant(spec, spec.lo)]);
+  const step = (spec.hi - spec.lo) / (nW - 1), wA = evenWeights(spec.theta > a0 ? nA : 1), cis = wA.map((w, j) => Math.cos((a0 + (spec.theta - a0) * (wA.length > 1 ? j / (wA.length - 1) : 0)) * Math.PI / 180));
+  let sum = 0, all = 0;
+  for (const [[lo, hi], want] of sides) {
+    const width = hi - lo || 1, w = evenWeights(hi > lo ? 2 * Math.max(1, Math.ceil(width / step / 2 - 1e-6)) + 1 : 1);
+    all += width;
+    for (let i = 0; i < w.length; i++) {
+      const nm = w.length > 1 ? lo + (hi - lo) * i / (w.length - 1) : lo, ns = coatNs(spec, nm);
+      for (let j = 0; j < cis.length; j++) { const e = stackR(layers, spec.n0, ns, cis[j], nm, spec.pol) - want; sum += width * w[i] * wA[j] * e * e; }
+    }
+  }
+  return all ? sum / all : 0;
+}
+/* ==========================================================================
    Tolerancing: how a coating fares as made. Each run gives every layer a thickness error drawn from a normal
    distribution, σ as a share of the layer (kind 'rel', σ in %) or in nanometres (kind 'abs'), the same seed giving the
    same runs; the curve square on (at the smallest angle judged) and the merit of each run are kept, the
@@ -95073,7 +95109,7 @@ function nineInTen(vals, op) {
    of(R, layers) }], R the curve at nms, as Make it's limits name them; an edge's two sides each to its own ends, which
    seldom fall on a point of the curve (coatSides), a side outside the band without a figure */
 function tolFigures(spec, nms) {
-  const least = R => Math.min(...R), most = R => Math.max(...R), mean = { key: 'mean', label: 'R mean', of: R => R.reduce((a, r) => a + r, 0) / R.length };
+  const least = R => Math.min(...R), most = R => Math.max(...R), mean = { key: 'mean', label: 'R mean', of: evenMean };
   const min = { key: 'min', label: 'R min', op: 'ge', of: least }, max = { key: 'max', label: 'R max', op: 'le', of: most };
   if (spec.target === 'hr') return [{ ...mean, op: 'ge' }, min];
   if (spec.target === 'split') return [min, max];
@@ -95087,8 +95123,8 @@ const filmTolerance = (layers, spec, tol) => toEnd(filmTolerancing(layers, spec,
 /* its steps, one a run: how many are made */
 function* filmTolerancing(layers, spec, tol) {
   const T = normFilmTol(tol), rnd = seededRng(T.seed), N = COAT_POINTS, a0 = spec.theta0 || 0;
-  const stat = R => { let m = 0, w = 0; for (const r of R) { m += r; w = Math.max(w, r); } return [m / R.length, w]; };
-  const nom = coatCurve(layers, spec, a0, N), nomMerit = coatMerit(layers, spec), [nomMean, nomWorst] = stat(nom.R);
+  const stat = R => { let w = 0; for (const r of R) w = Math.max(w, r); return [evenMean(R), w]; };
+  const nom = coatCurve(layers, spec, a0, N), nomMerit = filmMerit(layers, spec), [nomMean, nomWorst] = stat(nom.R);
   const cols = nom.nms.map(() => []), merits = [], means = [], worsts = [], stacks = [];
   const figs = tolFigures(spec, nom.nms), got = figs.map(() => []);
   for (let r = 0; r < T.runs; r++) {
@@ -95098,7 +95134,7 @@ function* filmTolerancing(layers, spec, tol) {
     c.R.forEach((v, i) => cols[i].push(v));
     const [m, w] = stat(c.R);
     figs.forEach((f, i) => got[i].push(f.of(c.R, L)));
-    means.push(m); worsts.push(w); merits.push(coatMerit(L, spec));
+    means.push(m); worsts.push(w); merits.push(filmMerit(L, spec));
     yield r + 1;
   }
   for (const c of cols) c.sort((a, b) => a - b);
@@ -95165,7 +95201,8 @@ function sampleR(layers, spec, on, kind) {
 const pctIn = (v, dp) => +Math.min(100, Math.max(0, v)).toFixed(dp);
 const up = v => { if (Number.isNaN(v)) return NaN; if (!(v > 1e-9)) return 0.01; const e = Math.floor(Math.log10(v)) - 1; return pctIn(e < 0 ? Math.ceil(v * Math.pow(10, -e) - 1e-9) / Math.pow(10, -e) : Math.ceil(v), Math.max(0, -e)); };
 const down = v => pctIn(Math.floor(v * 10 + 1e-6) / 10, 1);
-const mean = a => a.reduce((x, y) => x + y, 0) / (a.length || 1);
+/* the mean over the band and the angles of what sampleR gives (wavelength by wavelength, each with its angles) */
+const mean = (a, spec) => { const nA = spec.theta > spec.theta0 ? 5 : 1, by = []; for (let i = 0; i < a.length; i += nA) by.push(evenMean(a.slice(i, i + nA))); return evenMean(by); };
 /* whether a figure is on the right side of its limit (or on it, but for rounding) */
 const limitMet = (v, op, limit) => (op === 'le' ? v <= limit + 1e-9 : v >= limit - 1e-9);
 /* (no index of the substrate somewhere in the band or at λ₀: nothing the design gives, no default, and no limit met)
@@ -95180,12 +95217,12 @@ function makeLimits(f, spec, make) {
   };
   const band = specNum(spec.lo) + '–' + specNum(spec.hi) + ' nm';
   if (spec.target === 'ar' || spec.target === 'hr') {
-    const R = sampleR(L, spec).map(pc), m = mean(R), mx = Math.max(...R), mn = Math.min(...R);
+    const R = sampleR(L, spec).map(pc), m = mean(R, spec), mx = Math.max(...R), mn = Math.min(...R);
     if (spec.target === 'ar') {
       // (no looser on the mean than on the largest: 22 for the one and 21 for the other says two things)
       const max = set.max !== undefined ? set.max : up(mx * 1.3);
       row('mean', 'R mean', 'le', m, Math.min(up(m * 1.5), Math.max(max, up(m))), band); row('max', 'R max', 'le', mx, up(mx * 1.3), band);
-      const T = mean(sampleR(L, spec, null, 'T').map(pc)); row('tmean', 'T mean', 'ge', T, down(T - 0.5), band);
+      const T = mean(sampleR(L, spec, null, 'T').map(pc), spec); row('tmean', 'T mean', 'ge', T, down(T - 0.5), band);
     }
     else { row('min', 'R min', 'ge', mn, Math.min(99.9, down(mn - 0.2)), band); row('mean', 'R mean', 'ge', m, Math.min(99.9, down(m - 0.1)), band); }
   } else if (spec.target === 'split') {

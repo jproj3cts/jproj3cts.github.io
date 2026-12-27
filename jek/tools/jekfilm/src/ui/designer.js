@@ -4,7 +4,8 @@ import { designPro, proMark } from '../../../shared/ui/pro.js';
 import { track } from '../../../shared/io/usage.js';
 import { COAT_MATERIALS, qwot } from '../../../shared/core/coatings.js';
 import { METAL_NAMES, metalCovers, metalNK } from '../../../shared/core/metals.js';
-import { coatMerit, coatNs, stackR } from '../../../shared/core/coatdesign.js';
+import { coatNs, stackR } from '../../../shared/core/coatdesign.js';
+import { evenMean, filmMerit } from '../../../shared/core/film-band.js';
 import {
   dsFix, FILM_GLASSES, FILM_PRESETS, FILM_TARGETS, filmCurves, filmPreset, filmSpec, newFilm, noFigures, normFilm, specKnown, subAbsorbed,
   subClear, subIndex, subNoIndex, subOutOfRange, subTransRange
@@ -337,13 +338,13 @@ function plotsCard() {
   linePlotSvg(b, { id: 'angle', label: Q + ' against angle at ' + dsFmt(spec.design, 5) + ' nm', xTitle: 'Angle of incidence (°)', yTitle: q + ' (%)', xName: '°', yUnit: '%', xr: [0, 89], yr: [0, angTop],
     series: [{ label: q + 's', cls: 's0', xs: C.A.degs, ys: C.A.s.map(v => 100 * v) }, { label: q + 'p', cls: 's1', xs: C.A.degs, ys: C.A.p.map(v => 100 * v) }] });
   // under the wavelength plot: the band's mean, largest and smallest at each angle drawn
-  const known = specKnown(spec), stat = R => (known ? [R.reduce((x, y) => x + y, 0) / R.length, Math.max(...R), Math.min(...R)] : [NaN, NaN, NaN]);
+  const known = specKnown(spec), stat = R => (known ? [evenMean(R), Math.max(...R), Math.min(...R)] : [NaN, NaN, NaN]);
   const bandRows = [[deg(a0), ...stat(C.R0).map(dsR)], ...(C.Rt ? [[deg(spec.theta), ...stat(C.Rt).map(dsR)]] : [])];
   // the bare substrate as the coating is judged: at each of those angles, in the polarisation asked
   const bareAt = d => { const c = Math.cos(d * Math.PI / 180); return known ? q === 'T' ? surfaceT([], spec, c, spec.design) : stackR([], spec.n0, spec.ns, c, spec.design, spec.pol) : NaN; };
   const bare = [...new Set([a0, spec.theta])].map(d => dsR(bareAt(d)) + ' % at ' + deg(d)).join(', ');
   a.append(miniTable('filmFigures', Q + ' over the band', ['Angle', q + ' mean (%)', q + ' max (%)', q + ' min (%)'], bandRows,
-    'Merit ' + dsFix(known ? coatMerit(film.layers, spec) : NaN, 3) + (q === 'A' ? '' : ' · bare substrate at λ₀, ' + ({ avg: 'mean of s and p', s: 's', p: 'p' }[spec.pol]) + ': ' + bare)));
+    'Merit ' + dsFix(known ? filmMerit(film.layers, spec) : NaN, 3) + (q === 'A' ? '' : ' · bare substrate at λ₀, ' + ({ avg: 'mean of s and p', s: 's', p: 'p' }[spec.pol]) + ': ' + bare)));
   // under the angle plot: s, p and their mean at λ₀, square on and at the angles judged
   const angs = [...new Set([0, a0, spec.theta])], ci = d => Math.cos(d * Math.PI / 180);
   const at = (d, pol) => {

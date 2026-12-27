@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as F from '../../../shared/core/film.js';
 import { coatAngles, coatCurve, coatMerit, coatOptimise, coatSpec, coatSummary, stackR } from '../../../shared/core/coatdesign.js';
+import { filmMerit } from '../../../shared/core/film-band.js';
 import { makeLimits, surfaceT } from '../../../shared/core/film-make.js';
 import { metalNK } from '../../../shared/core/metals.js';
 import { seededRng } from '../../../shared/core/numeric.js';
@@ -67,7 +68,8 @@ function band(f, degs, N = 121) {
   }
   return { R, T };
 }
-const mean = a => a.reduce((x, y) => x + y, 0) / a.length, near = (a, b, tol, said) => assert.ok(Math.abs(a - b) < tol, said + ': ' + a + ' against ' + b);
+// (over points evenly spaced: Simpson's rule, written here again)
+const mean = a => (a.length === 1 ? a[0] : a.reduce((s, y, i) => s + y * (i === 0 || i === a.length - 1 ? 1 : i % 2 ? 4 : 2), 0) / (3 * (a.length - 1))), plain = a => a.reduce((x, y) => x + y, 0) / a.length, near = (a, b, tol, said) => assert.ok(Math.abs(a - b) < tol, said + ': ' + a + ' against ' + b);
 
 test('on a glass, the curves, the merit and the limits take its index at each wavelength: 60 random stacks against the second calculation', async () => {
   const { filmTolerance } = await import('../../../shared/core/film-tol.js');
@@ -79,14 +81,16 @@ test('on a glass, the curves, the merit and the limits take its index at each wa
     C.R0.forEach((r, k) => near(r, at0.R[k], 1e-6, 'R square on at ' + C.nms[k] + ' ' + said));
     C.nms.forEach((nm, k) => near(surfaceT(f.layers, s, 1, nm), at0.T[k], 1e-6, 'T square on at ' + nm + ' ' + said));
     if (C.Rt) { const w = band(f, [f.spec.theta]).R; C.Rt.forEach((r, k) => near(r, w[k], 1e-6, 'R at the largest angle ' + said)); }
-    // the angles at λ₀, the merit (41 wavelengths, five angles) and the limits (121 wavelengths, five angles)
+    // the angles at λ₀, the merit and the limits (121 wavelengths, five angles; coatMerit, the RF designer's, 41)
     const degs = f.spec.theta ? [0, 1, 2, 3, 4].map(k => f.spec.theta * k / 4) : [0], all = band(f, degs), n = glassN(f.spec.sub.glass, s.design), A = coatAngles(f.layers, s);
     near(A.p[60], other(s.n0, n, seen(f, s.design), s.design, A.degs[60], 'p').R, 1e-6, 'R p at an angle ' + said);
-    near(coatMerit(f.layers, s), mean(band(f, degs, 41).R.map(r => r * r)), 1e-6, 'the merit ' + said);
+    const over = v => mean(Array.from({ length: 121 }, (_, i) => mean(v.slice(i * degs.length, (i + 1) * degs.length))));
+    near(filmMerit(f.layers, s), over(all.R.map(r => r * r)), 1e-6, 'the merit ' + said);
+    near(coatMerit(f.layers, s), plain(band(f, degs, 41).R.map(r => r * r)), 1e-6, 'JEKray’s ' + said);
     const L = Object.fromEntries(makeLimits(f, s, f.make).map(r => [r.key, r.design]));
-    near(L.mean, 100 * mean(all.R), 1e-4, 'Make it, R mean ' + said); near(L.max, 100 * Math.max(...all.R), 1e-4, 'Make it, R max ' + said); near(L.tmean, 100 * mean(all.T), 1e-4, 'Make it, T mean ' + said);
+    near(L.mean, 100 * over(all.R), 1e-4, 'Make it, R mean ' + said); near(L.max, 100 * Math.max(...all.R), 1e-4, 'Make it, R max ' + said); near(L.tmean, 100 * over(all.T), 1e-4, 'Make it, T mean ' + said);
     near(filmTolerance(f.layers, s, { runs: 10 }).mean.nominal, mean(at0.R), 1e-6, 'the tolerance run, R mean ' + said);
-    near(coatSummary(f.layers, s).mean, mean(at0.R), 1e-6, 'the summary ' + said);
+    near(coatSummary(f.layers, s).mean, plain(at0.R), 1e-6, 'the summary ' + said);
   }
 });
 test('bare N-SF11 reflects 8.113% over 400 to 700 nm and a quarter wave of MgF2 on N-BK7 1.357% over 450 to 650; the optimiser and the field see the same glass', async () => {
@@ -95,8 +99,8 @@ test('bare N-SF11 reflects 8.113% over 400 to 700 nm and a quarter wave of MgF2 
   near(100 * coatSummary([], F.filmSpec(bare)).mean, 8.113, 1e-3, 'bare N-SF11');
   near(100 * coatSummary(one.layers, F.filmSpec(one)).mean, 1.357, 1e-3, 'MgF2 on N-BK7');
   const f = F.normFilm({ spec: { sub: { glass: 'N-SF11' }, lo: 400, hi: 700 }, layers: F.filmPreset('vcoat', 550) }), s = F.filmSpec(f), o = coatOptimise(f.layers, s);
-  near(o.before, mean(band(f, [0], 41).R.map(r => r * r)), 1e-9, 'the optimiser’s merit before');
-  near(o.after, mean(band({ ...f, layers: o.layers }, [0], 41).R.map(r => r * r)), 1e-9, 'and after');
+  near(o.before, plain(band(f, [0], 41).R.map(r => r * r)), 1e-9, 'the optimiser’s merit before');
+  near(o.after, plain(band({ ...f, layers: o.layers }, [0], 41).R.map(r => r * r)), 1e-9, 'and after');
   // the field that reaches the substrate, n |E|², is what is not reflected, at 400 nm as at λ₀
   const E = stackField(f.layers, 1, s.nsAt(400), 1, 400, 's').E2; near(glassN('N-SF11', 400) * E[E.length - 1], 1 - band({ ...f, spec: { ...f.spec, hi: 400 } }, [0], 2).R[0], 1e-9, 'the field at 400 nm');
   const src = (await import('node:fs')).readFileSync(new URL('../../src/ui/designer.js', import.meta.url), 'utf8');

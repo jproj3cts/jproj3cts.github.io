@@ -39,3 +39,16 @@ test('the optimiser: a three-layer stack brought to a broadband AR under 0.5% me
   const A = CD.coatAngles(pairs, ed);
   assert.ok(A.degs.length === 91 && A.s[0] > 0.9 && Math.abs(A.s[0] - A.p[0]) < 1e-9, 'square on, s and p alike');
 });
+test('what JEKray’s RF designer and lens workspace judge by is as it was: coatMerit, their figures and what their optimiser comes to', () => {
+  // worked out by the module as it stood before the Coating designer had a merit of its own (fc97619)
+  const near = (a, b, what) => assert.ok(Math.abs(a - b) <= 1e-9 * Math.abs(b), what + ': ' + a + ', was ' + b);
+  for (const [o, layers, merit, mean, worstAt, after, d] of [
+    [{ target: 'rf', ns: 3.4, theta: 20 }, [{ n: 1.8, d: 3.4e6 }], 0.08514527271744707, 0.29248729289935943, 0.2975823912021929, 0.0007501199169740911, [5219664.24]],
+    [{ lo: 400, hi: 800, ns: 1.6, theta: 30 }, [{ n: 1.38, d: 90 }, { n: 2.1, d: 60 }], 0.00553701198594568, 0.06626650415240415, 0.12053875150225983, 0.00027141925836726737, [98.347, 130.431]],
+    [{ target: 'edge', edge: 600, lo: 450, hi: 750, pol: 's', theta: 45 }, [{ n: 2.1, d: 60 }, { n: 1.46, d: 90 }, { n: 2.1, d: 60 }], 0.3866108093535957, 0.4032259907390793, 0.665876382785872, 0.13267532639512397, [95.622, 124.279, 86.932]],
+  ]) {
+    const spec = CD.coatSpec(o), S = CD.coatSummary(layers, spec), r = CD.coatOptimise(layers, spec);
+    near(CD.coatMerit(layers, spec), merit, 'merit'); near(S.merit, merit, 'merit shown'); near(S.mean, mean, 'mean'); near(S.worstAt, worstAt, 'worst'); near(r.after, after, 'optimised');
+    assert.deepEqual(r.layers.map(L => L.d), d);
+  }
+});

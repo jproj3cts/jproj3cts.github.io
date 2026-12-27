@@ -1,9 +1,11 @@
 // The catalogue and face comparisons run in .github/scripts/film-integration.test.mjs.
 import '../../../shared/test/film.test.mjs';
 import { test } from 'node:test';
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import * as F from '../../../shared/core/film.js';
 import * as CD from '../../../shared/core/coatdesign.js';
+import { evenMean, filmMerit } from '../../../shared/core/film-band.js';
 import { qwot, stackAmp } from '../../../shared/core/coatings.js';
 const { stackR } = CD;
 
@@ -64,10 +66,10 @@ test('what a coater is sent: the coating and its substrate only; R and T limits 
   assert.ok(Math.abs(Rm + Tm - 100) < 1e-6, 'R + T = 100 % with no absorption: ' + Rm + ' + ' + Tm);
   assert.ok(rows.every(r => r.ok && r.auto), 'the defaults are met by the design');
   assert.equal(rows[2].op, 'ge'); assert.ok(rows[2].value <= Tm);
-  // one figure for one thing: the design's curve, Make it, the tolerance run's nominal and the summary read the same wavelengths
+  // one figure for one thing: the design's curve, Make it, and the tolerance run's nominal read the same wavelengths
   const CD = await import('../../../shared/core/coatdesign.js'), TL = await import('../../../shared/core/film-tol.js');
-  const f0 = F.normFilm({ ...ar, spec: { ...ar.spec, theta: 0 } }), s0 = F.filmSpec(f0), c0 = F.filmCurves(f0).R0, m0 = c0.reduce((a, b) => a + b, 0) / c0.length;
-  const said = { make: M.makeLimits(f0, s0, f0.make)[0].design / 100, tolerance: TL.filmTolerance(f0.layers, s0, { runs: 10 }).mean.nominal, summary: CD.coatSummary(f0.layers, s0).mean };
+  const f0 = F.normFilm({ ...ar, spec: { ...ar.spec, theta: 0 } }), s0 = F.filmSpec(f0), c0 = F.filmCurves(f0).R0, m0 = evenMean(c0);
+  const said = { make: M.makeLimits(f0, s0, f0.make)[0].design / 100, tolerance: TL.filmTolerance(f0.layers, s0, { runs: 10 }).mean.nominal };
   for (const [k, v] of Object.entries(said)) assert.ok(Math.abs(v - m0) < 1e-12, 'R mean, ' + k + ': ' + v + ' against the Design tab’s ' + m0);
   // a limit set by hand is kept, and one the design misses says so
   const hand = M.makeLimits(ar, as, M.normMake({ limits: { mean: 0.01 } }));
@@ -194,8 +196,8 @@ test('the tolerance table: the figures the target is judged by, each with the va
     // each run's figure worked out again here from its own stack, and counted
     const fig = (L, key) => {
       const c = CD.coatCurve(L, s, s.theta0), at = (keep, end) => [...c.R.filter((r, i) => keep(c.nms[i])), stackR(L, s.n0, s.nsAt(end), 1, end, s.pol)];   // (a side to its very end)
-      if (key === 'merit') return CD.coatMerit(L, s);
-      return key === 'mean' ? c.R.reduce((a, r) => a + r, 0) / c.R.length : key === 'max' ? Math.max(...c.R) : key === 'min' ? Math.min(...c.R)
+      if (key === 'merit') return filmMerit(L, s);
+      return key === 'mean' ? evenMean(c.R) : key === 'max' ? Math.max(...c.R) : key === 'min' ? Math.min(...c.R)
         : key === 'refl' ? Math.min(...at(nm => nm < 588, 588)) : Math.max(...at(nm => nm > 612, 612));
     };
     for (const r of T.rows) {
@@ -245,7 +247,7 @@ test('with no error the tolerance table’s nominal, median and nine in ten are 
     const f = F.normFilm(JSON.parse(fs.readFileSync(new URL('../../../demos/' + slug + '.jekfilm', import.meta.url), 'utf8'))), s = F.filmSpec(f);
     for (const r of filmTolerance(f.layers, s, { sigma: 0, runs: 10 }).rows) {
       assert.ok(r.median === r.nominal && r.nine === r.nominal, slug + ' ' + r.label + ': ' + [r.nominal, r.median, r.nine]);
-      if (r.key === 'merit') assert.equal(r.nominal, CD.coatMerit(f.layers, s), slug);
+      if (r.key === 'merit') assert.equal(r.nominal, filmMerit(f.layers, s), slug);
     }
   }
 });
@@ -314,8 +316,18 @@ test('the needle and the choice of materials tell the merit the page shows, befo
   for (const spec of [{ lo: 400, hi: 800, theta: 40 }, { target: 'edge', edge: 560, lo: 450, hi: 700 }, { target: 'split', lo: 500, hi: 600 }]) for (const search of [needleSteps, materialSteps]) {
     const f = F.normFilm({ spec, layers: [{ n: 1.38, d: 60 }, { n: 2.1, d: 130 }, { n: 1.46, d: 80 }] }), s = F.filmSpec(f), steps = search(f.layers, s), told = new Set();
     let q; while (!(q = steps.next()).done) told.add(q.value.merit);
-    assert.equal(q.value.before, CD.coatMerit(f.layers, s)); assert.equal(q.value.after, CD.coatMerit(q.value.layers, s)); assert.ok(told.has(q.value.before) && [...told].every(m => m > 0), 'before, on the way');
+    assert.equal(q.value.before, filmMerit(f.layers, s)); assert.equal(q.value.after, filmMerit(q.value.layers, s)); assert.ok(told.has(q.value.before) && [...told].every(m => m > 0), 'before, on the way');
+    const way = [...told, q.value.after]; assert.ok(way.every((m, i) => !i || m <= way[i - 1]), 'a step kept, or the thicknesses settled at the end, is never worse by the page’s own merit: ' + way);
     assert.ok(q.value.after < q.value.before);
+  }
+});
+test('a search never ends worse than it began, nor keeps a step that is worse, by the merit the page shows (FB-96)', async () => {
+  // bands so wide that the few points a search goes by miss what the page reads: these ended 1.6% and 1.2% over a step before
+  const { materialSteps, needleSteps } = await import('../../src/core/film-opt.js');
+  for (const [search, spec, d] of [[needleSteps, { lo: 300, hi: 2000 }, 300], [materialSteps, { target: 'hr', lo: 400, hi: 1100 }, 1500]]) {
+    const f = F.normFilm({ spec, layers: [{ n: 2.1, d }, { n: 1.46, d: d + 37 }] }), s = F.filmSpec(f), steps = search(f.layers, s), way = [filmMerit(f.layers, s)];
+    let q; while (!(q = steps.next()).done) way.push(q.value.merit); way.push(q.value.after);
+    assert.ok(way.every((m, i) => !i || m <= way[i - 1]), [...new Set(way)].join()); assert.equal(q.value.after, filmMerit(q.value.layers, s));
   }
 });
 test('Choose materials counts the layers that are of another material, not its changes on the way', async () => {
@@ -366,4 +378,17 @@ test('no axis mark runs off the plot, at a narrow band and a long wavelength', a
       assert.ok(marks.length > 2); marks.forEach(([x, t], i) => { assert.ok(x + 3 * t.length <= 520 && x - 3 * t.length >= 0, t + ' at ' + x); assert.ok(!i || x - 3 * t.length > marks[i - 1][0] + 3 * marks[i - 1][1].length, t + ' runs into the one before'); });
     }
   } finally { globalThis.document = was; }
+});
+test('the merit is the mean square over the band and the angles, its ends no more than their share', () => {
+  // against the same integral in steps of a hundredth of the band and forty of the angles (Simpson's as well)
+  const load = slug => F.normFilm(JSON.parse(readFileSync(new URL('../../../demos/' + slug + '.jekfilm', import.meta.url), 'utf8'))), q = (n, k) => Array.from({ length: k }, (_, i) => ({ n: n[i % 2], d: 550 / (4 * n[i % 2]) }));
+  const cases = [['ten-layer mirror', F.normFilm({ spec: { target: 'hr', lo: 450, hi: 650, design: 550 }, layers: q([2.1, 1.46], 10) }), 1e-4], ['V-coat', load('vcoat-1064'), 1e-3], ['broadband AR', load('bbar-visible'), 0.01], ['mirror', load('hr-1064'), 1e-3], ['splitter', load('splitter-45'), 1e-3], ['silver', load('protected-silver'), 1e-3], ['long-pass', load('longpass-600'), 0.01]];
+  for (const [name, f, tol] of cases) {
+    const s = F.filmSpec(f), m = filmMerit(f.layers, s), right = filmMerit(f.layers, s, 2401, s.theta > s.theta0 ? 41 : 1);
+    assert.ok(Math.abs(m / right - 1) < tol, name + ': ' + m + ', right ' + right);
+  }
+  assert.ok(Math.abs(filmMerit(cases[0][1].layers, F.filmSpec(cases[0][1])) - 0.1041) < 5e-5, 'FB-89: 0.115 was said of it');
+  // the merit and the mean beside it are one sum: with nothing wanted reflected and R the same everywhere, the one is the square of the other
+  const flat = F.normFilm({ spec: { sub: { n: 1.5 }, lo: 500, hi: 600 }, layers: [] }), s = F.filmSpec(flat), R = evenMean(CD.coatCurve([], s, 0).R); assert.ok(Math.abs(R - 0.04) < 1e-12 && Math.abs(filmMerit([], s) - 0.0016) < 1e-12);
+  assert.ok(Math.abs(evenMean(Array.from({ length: 121 }, (_, i) => (i / 120) ** 3)) - 0.25) < 1e-12, 'a cubic’s mean is exact');
 });

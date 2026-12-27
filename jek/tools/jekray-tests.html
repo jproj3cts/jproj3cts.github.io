@@ -7253,7 +7253,7 @@ const TESTS = [
   {
     light: 'field',
     name: 'Pound\u2013Drever\u2013Hall: the error signal just above resonance is Black\u2019s',
-    why: 'the cavity as built, the laser 0.004 rad of round trip above resonance (0.38 MHz): the 20 MHz beat in reflection, in phase and quadrature, against Black\u2019s reflected power to every sideband order (0.0375 \u2212 0.7845i mW); a sideband once met the cavity as if on the other side of the laser; largest difference, mW',
+    why: 'the cavity as built, the laser 0.004 rad of round trip above resonance (0.38 MHz): the 20 MHz beat in reflection, in phase and quadrature, against Black\u2019s reflected power to every sideband order (0.0375 \u2212 0.7845i mW at the EOM), later by the light\u2019s time over the 100 mm from the EOM to the diode; a sideband once met the cavity as if on the other side of the laser; largest difference, mW',
     want: 0, tol: 0.01, unit: ' mW',
     run: J => {
       const mk = dx => bench('pdh', [src({ name: 'Laser', x: -80, wavelength: 1064, width: 0.5, rays: 1, gauss: true, w0: 0.290988, z0: 80, pol: 's', power: 1, popN: 256 }),
@@ -7266,7 +7266,9 @@ const TESTS = [
       const dx = (0.004 - psi(0)) / (4 * Math.PI / 1064e-6);
       if (Math.abs(psi(dx) - 0.004) > 1e-5) return NaN;
       const t = J.pdSignal('D').tones.find(q => Math.abs(q.f - 2e7) < 1);
-      return Math.max(Math.abs(t.amp * Math.cos(t.ph) - 0.0375), Math.abs(t.amp * Math.sin(t.ph) + 0.7845));
+      // (Black's is the beat at the EOM: it comes to the diode later by the light's time from there, 60 mm to M1 and 40 back)
+      const late = 2 * Math.PI * 2e7 * 0.1 / 299792458, c = Math.cos(late), s = Math.sin(late);
+      return Math.max(Math.abs(t.amp * Math.cos(t.ph) - (0.0375 * c - 0.7845 * s)), Math.abs(t.amp * Math.sin(t.ph) - (-0.7845 * c - 0.0375 * s)));
     },
   },
   {

@@ -2,6 +2,7 @@
 import './../../shared/core/bench-place.js';
 import './../../shared/core/runtime.js';
 import './../../shared/core/limits.js';
+import './../../shared/core/exp-list.js';
 import './../../shared/core/app-hooks.js';
 import './../../shared/core/numeric.js';
 import './../../shared/core/datafiles.js';

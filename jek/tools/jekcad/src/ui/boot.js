@@ -1,3 +1,5 @@
+import { keptNote } from '../../../shared/ui/stay-note.js';
+import { wireVersionsLink } from '../../../shared/io/earlier.js';
 import { EMBED, TEST_MODE } from '../../../shared/core/runtime.js';
 import { appHooks, installHooks } from '../../../shared/core/app-hooks.js';
 import { acctWhy, needsShown } from '../../../shared/ui/pro.js';
@@ -16,7 +18,7 @@ import { definedEnts } from '../core/sketch.js';
 import { regionsOf } from '../core/sketch-tools.js';
 import {
   app, cadIcons, cadTheme, changed, checkpoint, closeMenus, editGate, emit, fileText, nameShown, on, redo, regenDone, regenNow,
-  regenPending, setCadTheme, setFile, setStatus, stepNow, themeNow, toast, undo, wireBusy, wireMenus
+  regenPending, setCadTheme, setFile, stepNow, themeNow, toast, undo, wireBusy, wireMenus
 } from './app.js';
 import {
   V, cubeLabels, cubePart, editedEdges, fit, flyStart, flyStop, flyTurn, turnStep, initView, pickAt, project, setMode, setSection, viewFrom,
@@ -32,12 +34,11 @@ import { deleteFeature, deletePart, moveFeature, renderPanel, setRollback, toggl
 import { deletable, normalToSel, pickHere, selectPick, wirePointer } from './pointer.js';
 import {
   begunFrom, cadParts, exportBom, exportDxf, exportParts, exportPdf, importStep, newDocument, openDocData, openFile, restoreSaved,
-  saveFile, wireFiles
-} from '../io/files.js';
+  saveFile, wireFiles, openExample } from '../io/files.js';
 import { isCopy, reopenWork, restoreState, whenKept, wireUnfinished } from '../io/unfinished.js';
 import { wireCadAccount } from '../io/cad-account.js';
 import { cadOpenShare, cadOpenShort, cadReadShare, cadShare, cadShareHash, wireShare } from '../io/share.js';
-import { hereSays } from '../../../shared/io/cloud-save.js';
+import { savedShown } from '../../../shared/io/saved-line.js';
 import { cloud, cloudPush, openCloudBench, openCloudList, saveBench, wireCloud } from '../io/cloud.js';
 import { kernelAsk } from '../page/kernel.js';
 import { wireNews } from './news.js';
@@ -114,15 +115,13 @@ for (const ev of ['history', 'sketch', 'doc', 'tab', 'editing']) on(ev, () => { 
 for (const id of ['btnUndo', 'btnRedo']) for (const ev of ['pointerenter', 'focus']) document.getElementById(id).addEventListener(ev, () => editShown(true));
 click('btnEdit', () => editShown(true));
 wireBusy();
-/* the dot at Save (what it means is in the button's own tip too), and the mark of a copy opened from a link */
-function savedShown() {
-  const b = document.getElementById('btnSave'), d = document.getElementById('saveDot'), tip = b.dataset.needTitle || b.title;
-  d.hidden = !app.unsaved; b.title = tip + (app.unsaved ? '. The dot: ' + d.title[0].toLowerCase() + d.title.slice(1) : '');
-  if (!b.dataset.needTitle) b.dataset.needTitle = tip;
+/* the dot at Save (what it means is in the button’s own tip too, and in the line beside the name: io/saved-line.js), and the mark of a copy opened from a link */
+function dotShown() {
+  document.getElementById('saveDot').hidden = !app.unsaved; savedShown();
   document.getElementById('docCopy').hidden = !isCopy();
 }
-on('saved', savedShown);
-on('doc', () => { savedShown(); nameShown(); });
+on('saved', dotShown);
+on('doc', () => { dotShown(); nameShown(); });
 /* the section view: a plane and where along it */
 function sectionToggle() {
   const ctl = document.getElementById('sectionCtl'), on2 = ctl.hidden;
@@ -190,14 +189,13 @@ emit('sketch');
 bootModes(); themeMenu();
 cadIcons(document);
 renderPanel();
-savedShown();
+dotShown();
 initView().then(async () => {
   // (a sketch or a panel that was open as the page closed is opened again, unless another document has come meanwhile)
   const back = !!left && app.file === began && await reopenWork(left);
   if (!back) await regenNow();
   if (!V.fitted && !app.sketch) fit(true);
   usageDrawn();
-  if (app.file === began && cadParts(app.file) && !cloud && !TEST_MODE && !document.getElementById('status').textContent) setStatus(hereSays(app.file.name));
   if (app.file !== began || !(back || (saved && cadParts(saved) && !document.getElementById('toast').textContent))) return;
   toast('Your work from ' + whenKept((back && left.t) || begunFrom().keptAt) + ' is back' + (back ? ', with “' + left.f.name + '” open as you left it' : ''));
 });
@@ -213,14 +211,24 @@ const cloudAt = !TEST_MODE && !EMBED && location.hash.match(/^#cloud=([A-Za-z0-9
 const cloudHash = async cl => { window.history.replaceState(null, '', location.pathname); await accountLoaded; openCloudBench(cl[1], cl[2] ? Number(cl[2]) : undefined); };
 if (cloudAt) cloudHash(cloudAt);
 if (!TEST_MODE && !EMBED && location.hash === '#benches') { window.history.replaceState(null, '', location.pathname); openCloudList(); }
-if (!TEST_MODE && !EMBED && location.hash === '#new') { window.history.replaceState(null, '', location.pathname); openDocData(normDoc({}), null, { fresh: true }); }
+// (a document that is nowhere but in this browser is said to be kept, with the way back to it)
+const hubNew = () => {
+  window.history.replaceState(null, '', location.pathname);
+  const was = !cloud && app.unsaved ? { text: fileText(), name: app.file.name } : null;
+  openDocData(normDoc({}), null, { fresh: true });
+  if (was) keptNote(was.name, 'File \u203a Earlier versions in this browser', () => openDocData(JSON.parse(was.text), null, { unsaved: true }));
+};
+if (!TEST_MODE && !EMBED && location.hash === '#new') hubNew();
+if (!TEST_MODE && !EMBED) wireVersionsLink();
+// #demo=<name>: the example (JEKsuite's home, signed out)
+if (!TEST_MODE && !EMBED && /^#demo=/.test(location.hash)) { window.history.replaceState(null, '', location.pathname); openExample(); }
 // #p=<the Part Studio itself>: a shared link
 const sharedAt = location.hash.match(/^#p=([cd][A-Za-z0-9_-]+)$/);
 if (sharedAt) { window.history.replaceState(null, '', location.pathname + location.search); cadOpenShare(sharedAt[1]); }
 // #s=<id>: a short link (/c/<id> on the site)
 const shortAt = location.hash.match(/^#s=([A-Za-z2-7]{10})$/);
 if (shortAt) { window.history.replaceState(null, '', location.pathname + location.search); cadOpenShort(shortAt[1].toUpperCase()); }
-if (!TEST_MODE && !EMBED) window.addEventListener('hashchange', () => { const sh = location.hash.match(/^#p=([cd][A-Za-z0-9_-]+)$/); if (sh) { window.history.replaceState(null, '', location.pathname); cadOpenShare(sh[1]); return; } const ss = location.hash.match(/^#s=([A-Za-z2-7]{10})$/); if (ss) { window.history.replaceState(null, '', location.pathname); cadOpenShort(ss[1].toUpperCase()); return; } const cl = location.hash.match(/^#cloud=([A-Za-z0-9_-]+)(?:@(\d+))?$/); if (cl) cloudHash(cl); else if (location.hash === '#new') { window.history.replaceState(null, '', location.pathname); openDocData(normDoc({}), null, { fresh: true }); } });
+if (!TEST_MODE && !EMBED) window.addEventListener('hashchange', () => { const sh = location.hash.match(/^#p=([cd][A-Za-z0-9_-]+)$/); if (sh) { window.history.replaceState(null, '', location.pathname); cadOpenShare(sh[1]); return; } const ss = location.hash.match(/^#s=([A-Za-z2-7]{10})$/); if (ss) { window.history.replaceState(null, '', location.pathname); cadOpenShort(ss[1].toUpperCase()); return; } const cl = location.hash.match(/^#cloud=([A-Za-z0-9_-]+)(?:@(\d+))?$/); if (cl) cloudHash(cl); else if (location.hash === '#new') hubNew(); });
 // the tests' and the console's handle on the app
 window.JEKcad = {
   version: APP_VERSION, app, sk: SK, view: V,

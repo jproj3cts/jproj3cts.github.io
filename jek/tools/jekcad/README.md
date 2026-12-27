@@ -48,7 +48,7 @@ behind `../shared/worker/shim.js` (`page/kernel.js`), or on the dev page the mod
   `modelDimEdit`; fly mode is `flyStart` in `view3d.js` (a perspective camera of its own).
 - `src/io/`: files and autosave, STEP import, exports (`files.js`); the sketch or panel left open, kept beside the
   autosave, and what the page knows of the document that is not in it: unsaved, a copy (`unfinished.js`); the account's hooks (`cad-account.js`: the
-  account itself is in `../shared/io/account.js`); cloud part studios (`cloud.js`, as JEKion's). Import STEP and a sketch's DXF and
+  account itself is in `../shared/io/account.js`); cloud part studios (`cloud.js`, as JEKion's; the first save, Make a copy and Open from Files ask in `../shared/ui/folder-window.js`). Import STEP and a sketch's DXF and
   Picture take a file through `chooseFile` in `../shared/io/my-files.js` (signed in: the cloud folders or this computer); an
   Import feature from the folders keeps `src { id, v, name }` and its dialog offers a newer upload (`fileRow` in
   `ui/dialog.js`). My parts is gone (migration 0023 made each kept part its Part Studio, a document in a My parts

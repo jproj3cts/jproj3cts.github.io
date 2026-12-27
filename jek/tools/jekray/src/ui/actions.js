@@ -781,10 +781,6 @@ export function updateUndoButtons() {
   document.getElementById('btnRedo').disabled = !future.length;
 }
 
-export function setStatus(t) {
-  const el = document.getElementById('status');
-  if (el) el.textContent = t;
-}
 let toastTimer = null;
 /* (action: { label, fn }, a button in the note, which then stays longer: an offer to take up) */
 export function toast(msg, bad, action) {
@@ -792,11 +788,12 @@ export function toast(msg, bad, action) {
   const t = document.getElementById(ws && !ws.hidden ? 'lensToast' : 'toast');
   t.textContent = msg;
   if (action) t.append(' ', h('button', { type: 'button', class: 'rt-link rt-toastact', onclick: () => { t.classList.remove('show', 'act'); action.fn(); } }, action.label));
+  if (action && action.stays) t.append(' ', h('button', { type: 'button', class: 'rt-link rt-toastact', 'aria-label': 'Put this away', title: 'Put this away', onclick: () => t.classList.remove('show', 'act') }, '\u00d7'));
   t.classList.toggle('bad', !!bad);
   t.classList.toggle('act', !!action);
   t.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.remove('show', 'act'), action ? 12000 : bad ? 5000 : 2500);
+  if (!action || !action.stays) toastTimer = setTimeout(() => t.classList.remove('show', 'act'), action ? 12000 : bad ? 5000 : 2500);
 }
 
 /* Save / open .jekray */
@@ -829,8 +826,8 @@ export function saveFile() {
   const ext = { ray: 'jekray', optic: 'optic', rf: 'jekrf', rfd: 'rfd' }[PAGE_MODE];
   const name = safeFileName(project.name) + '.' + ext;
   downloadFile(name, new Blob([JSON.stringify(benchToSave(), null, 2)], { type: 'application/x-' + PAGE_FORMAT }));
-  toast(downloaded(name));
-  if (!savesToCloud()) markUnsaved(false);             // (with JEKrayPro the dot is the cloud's)
+  toast(downloaded(name, !!cloud && cloud.dirty && !savesToCloud()));
+  if (!savesToCloud() && !(cloud && cloud.dirty)) markUnsaved(false);             // (with JEKrayPro the dot is the cloud's)
   goal('save');
   setTimeout(saveNudge, 1200);
 }

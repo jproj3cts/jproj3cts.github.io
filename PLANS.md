@@ -15,6 +15,10 @@ How to keep it:
 
 ## In progress
 
+- **JEKray's third QA campaign: modulation and time** (branch `qa-campaign-3`; the owner's session, started 27 Dec 2026). Scope and rules in
+  `jek/tools/jekray/test/usersim/SYLLABUS-3.md`: 60 simulated visits to main as of `c0ddb16b`, their findings checked and fixed on the branch,
+  physics, layout and wording for the owner to decide. Reset point `pre-qa-campaign-3`: never push to it, merge into it or delete it.
+
 - **JEKsuite's QA campaign: files and saving** (branch `claude/qa-jeksuite`; the owner's session, 25 Dec 2026). Syllabus agreed
   (`jek/tools/jeksuite/test/usersim/SYLLABUS.md`), simulator built; the 62 visits come first, all fixing after them. Reset point
   `pre-qa-jeksuite`: never push to it, merge into it or delete it. All visits made (76): findings in

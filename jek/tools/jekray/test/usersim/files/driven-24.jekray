@@ -1,0 +1,1312 @@
+{
+ "format": "jekray",
+ "version": 1,
+ "name": "driven-24",
+ "light": {
+  "rays": false,
+  "envelope": true,
+  "field": false
+ },
+ "elements": [
+  {
+   "id": "L0",
+   "type": "source",
+   "name": "Laser 1",
+   "x": -100,
+   "y": 300,
+   "angle": 0,
+   "wavelength": 1064,
+   "width": 0.5,
+   "rays": 1,
+   "gauss": true,
+   "w0": 0.3,
+   "z0": 100,
+   "power": 1,
+   "pol": "s"
+  },
+  {
+   "id": "E0",
+   "type": "eom",
+   "name": "Modulator 1",
+   "x": 0,
+   "y": 300,
+   "angle": 0,
+   "length": 10,
+   "emode": "amplitude",
+   "vpi": 5,
+   "bias": 90,
+   "beta": 0
+  },
+  {
+   "id": "P0",
+   "type": "detector",
+   "name": "Photodiode 1",
+   "x": 100,
+   "y": 300,
+   "angle": 180,
+   "length": 10,
+   "material": "custom",
+   "resp": 1,
+   "gain": 1000,
+   "bandwidth": 100000000
+  },
+  {
+   "id": "L1",
+   "type": "source",
+   "name": "Laser 2",
+   "x": -100,
+   "y": 274,
+   "angle": 0,
+   "wavelength": 1064,
+   "width": 0.5,
+   "rays": 1,
+   "gauss": true,
+   "w0": 0.3,
+   "z0": 100,
+   "power": 1,
+   "pol": "s"
+  },
+  {
+   "id": "E1",
+   "type": "eom",
+   "name": "Modulator 2",
+   "x": 0,
+   "y": 274,
+   "angle": 0,
+   "length": 10,
+   "emode": "amplitude",
+   "vpi": 5,
+   "bias": 90,
+   "beta": 0
+  },
+  {
+   "id": "P1",
+   "type": "detector",
+   "name": "Photodiode 2",
+   "x": 100,
+   "y": 274,
+   "angle": 180,
+   "length": 10,
+   "material": "custom",
+   "resp": 1,
+   "gain": 1000,
+   "bandwidth": 100000000
+  },
+  {
+   "id": "L2",
+   "type": "source",
+   "name": "Laser 3",
+   "x": -100,
+   "y": 248,
+   "angle": 0,
+   "wavelength": 1064,
+   "width": 0.5,
+   "rays": 1,
+   "gauss": true,
+   "w0": 0.3,
+   "z0": 100,
+   "power": 1,
+   "pol": "s"
+  },
+  {
+   "id": "E2",
+   "type": "eom",
+   "name": "Modulator 3",
+   "x": 0,
+   "y": 248,
+   "angle": 0,
+   "length": 10,
+   "emode": "amplitude",
+   "vpi": 5,
+   "bias": 90,
+   "beta": 0
+  },
+  {
+   "id": "P2",
+   "type": "detector",
+   "name": "Photodiode 3",
+   "x": 100,
+   "y": 248,
+   "angle": 180,
+   "length": 10,
+   "material": "custom",
+   "resp": 1,
+   "gain": 1000,
+   "bandwidth": 100000000
+  },
+  {
+   "id": "L3",
+   "type": "source",
+   "name": "Laser 4",
+   "x": -100,
+   "y": 222,
+   "angle": 0,
+   "wavelength": 1064,
+   "width": 0.5,
+   "rays": 1,
+   "gauss": true,
+   "w0": 0.3,
+   "z0": 100,
+   "power": 1,
+   "pol": "s"
+  },
+  {
+   "id": "E3",
+   "type": "eom",
+   "name": "Modulator 4",
+   "x": 0,
+   "y": 222,
+   "angle": 0,
+   "length": 10,
+   "emode": "amplitude",
+   "vpi": 5,
+   "bias": 90,
+   "beta": 0
+  },
+  {
+   "id": "P3",
+   "type": "detector",
+   "name": "Photodiode 4",
+   "x": 100,
+   "y": 222,
+   "angle": 180,
+   "length": 10,
+   "material": "custom",
+   "resp": 1,
+   "gain": 1000,
+   "bandwidth": 100000000
+  },
+  {
+   "id": "L4",
+   "type": "source",
+   "name": "Laser 5",
+   "x": -100,
+   "y": 196,
+   "angle": 0,
+   "wavelength": 1064,
+   "width": 0.5,
+   "rays": 1,
+   "gauss": true,
+   "w0": 0.3,
+   "z0": 100,
+   "power": 1,
+   "pol": "s"
+  },
+  {
+   "id": "E4",
+   "type": "eom",
+   "name": "Modulator 5",
+   "x": 0,
+   "y": 196,
+   "angle": 0,
+   "length": 10,
+   "emode": "amplitude",
+   "vpi": 5,
+   "bias": 90,
+   "beta": 0
+  },
+  {
+   "id": "P4",
+   "type": "detector",
+   "name": "Photodiode 5",
+   "x": 100,
+   "y": 196,
+   "angle": 180,
+   "length": 10,
+   "material": "custom",
+   "resp": 1,
+   "gain": 1000,
+   "bandwidth": 100000000
+  },
+  {
+   "id": "L5",
+   "type": "source",
+   "name": "Laser 6",
+   "x": -100,
+   "y": 170,
+   "angle": 0,
+   "wavelength": 1064,
+   "width": 0.5,
+   "rays": 1,
+   "gauss": true,
+   "w0": 0.3,
+   "z0": 100,
+   "power": 1,
+   "pol": "s"
+  },
+  {
+   "id": "E5",
+   "type": "eom",
+   "name": "Modulator 6",
+   "x": 0,
+   "y": 170,
+   "angle": 0,
+   "length": 10,
+   "emode": "amplitude",
+   "vpi": 5,
+   "bias": 90,
+   "beta": 0
+  },
+  {
+   "id": "P5",
+   "type": "detector",
+   "name": "Photodiode 6",
+   "x": 100,
+   "y": 170,
+   "angle": 180,
+   "length": 10,
+   "material": "custom",
+   "resp": 1,
+   "gain": 1000,
+   "bandwidth": 100000000
+  },
+  {
+   "id": "L6",
+   "type": "source",
+   "name": "Laser 7",
+   "x": -100,
+   "y": 144,
+   "angle": 0,
+   "wavelength": 1064,
+   "width": 0.5,
+   "rays": 1,
+   "gauss": true,
+   "w0": 0.3,
+   "z0": 100,
+   "power": 1,
+   "pol": "s"
+  },
+  {
+   "id": "E6",
+   "type": "eom",
+   "name": "Modulator 7",
+   "x": 0,
+   "y": 144,
+   "angle": 0,
+   "length": 10,
+   "emode": "amplitude",
+   "vpi": 5,
+   "bias": 90,
+   "beta": 0
+  },
+  {
+   "id": "P6",
+   "type": "detector",
+   "name": "Photodiode 7",
+   "x": 100,
+   "y": 144,
+   "angle": 180,
+   "length": 10,
+   "material": "custom",
+   "resp": 1,
+   "gain": 1000,
+   "bandwidth": 100000000
+  },
+  {
+   "id": "L7",
+   "type": "source",
+   "name": "Laser 8",
+   "x": -100,
+   "y": 118,
+   "angle": 0,
+   "wavelength": 1064,
+   "width": 0.5,
+   "rays": 1,
+   "gauss": true,
+   "w0": 0.3,
+   "z0": 100,
+   "power": 1,
+   "pol": "s"
+  },
+  {
+   "id": "E7",
+   "type": "eom",
+   "name": "Modulator 8",
+   "x": 0,
+   "y": 118,
+   "angle": 0,
+   "length": 10,
+   "emode": "amplitude",
+   "vpi": 5,
+   "bias": 90,
+   "beta": 0
+  },
+  {
+   "id": "P7",
+   "type": "detector",
+   "name": "Photodiode 8",
+   "x": 100,
+   "y": 118,
+   "angle": 180,
+   "length": 10,
+   "material": "custom",
+   "resp": 1,
+   "gain": 1000,
+   "bandwidth": 100000000
+  },
+  {
+   "id": "L8",
+   "type": "source",
+   "name": "Laser 9",
+   "x": -100,
+   "y": 92,
+   "angle": 0,
+   "wavelength": 1064,
+   "width": 0.5,
+   "rays": 1,
+   "gauss": true,
+   "w0": 0.3,
+   "z0": 100,
+   "power": 1,
+   "pol": "s"
+  },
+  {
+   "id": "E8",
+   "type": "eom",
+   "name": "Modulator 9",
+   "x": 0,
+   "y": 92,
+   "angle": 0,
+   "length": 10,
+   "emode": "amplitude",
+   "vpi": 5,
+   "bias": 90,
+   "beta": 0
+  },
+  {
+   "id": "P8",
+   "type": "detector",
+   "name": "Photodiode 9",
+   "x": 100,
+   "y": 92,
+   "angle": 180,
+   "length": 10,
+   "material": "custom",
+   "resp": 1,
+   "gain": 1000,
+   "bandwidth": 100000000
+  },
+  {
+   "id": "L9",
+   "type": "source",
+   "name": "Laser 10",
+   "x": -100,
+   "y": 66,
+   "angle": 0,
+   "wavelength": 1064,
+   "width": 0.5,
+   "rays": 1,
+   "gauss": true,
+   "w0": 0.3,
+   "z0": 100,
+   "power": 1,
+   "pol": "s"
+  },
+  {
+   "id": "E9",
+   "type": "eom",
+   "name": "Modulator 10",
+   "x": 0,
+   "y": 66,
+   "angle": 0,
+   "length": 10,
+   "emode": "amplitude",
+   "vpi": 5,
+   "bias": 90,
+   "beta": 0
+  },
+  {
+   "id": "P9",
+   "type": "detector",
+   "name": "Photodiode 10",
+   "x": 100,
+   "y": 66,
+   "angle": 180,
+   "length": 10,
+   "material": "custom",
+   "resp": 1,
+   "gain": 1000,
+   "bandwidth": 100000000
+  },
+  {
+   "id": "L10",
+   "type": "source",
+   "name": "Laser 11",
+   "x": -100,
+   "y": 40,
+   "angle": 0,
+   "wavelength": 1064,
+   "width": 0.5,
+   "rays": 1,
+   "gauss": true,
+   "w0": 0.3,
+   "z0": 100,
+   "power": 1,
+   "pol": "s"
+  },
+  {
+   "id": "E10",
+   "type": "eom",
+   "name": "Modulator 11",
+   "x": 0,
+   "y": 40,
+   "angle": 0,
+   "length": 10,
+   "emode": "amplitude",
+   "vpi": 5,
+   "bias": 90,
+   "beta": 0
+  },
+  {
+   "id": "P10",
+   "type": "detector",
+   "name": "Photodiode 11",
+   "x": 100,
+   "y": 40,
+   "angle": 180,
+   "length": 10,
+   "material": "custom",
+   "resp": 1,
+   "gain": 1000,
+   "bandwidth": 100000000
+  },
+  {
+   "id": "L11",
+   "type": "source",
+   "name": "Laser 12",
+   "x": -100,
+   "y": 14,
+   "angle": 0,
+   "wavelength": 1064,
+   "width": 0.5,
+   "rays": 1,
+   "gauss": true,
+   "w0": 0.3,
+   "z0": 100,
+   "power": 1,
+   "pol": "s"
+  },
+  {
+   "id": "E11",
+   "type": "eom",
+   "name": "Modulator 12",
+   "x": 0,
+   "y": 14,
+   "angle": 0,
+   "length": 10,
+   "emode": "amplitude",
+   "vpi": 5,
+   "bias": 90,
+   "beta": 0
+  },
+  {
+   "id": "P11",
+   "type": "detector",
+   "name": "Photodiode 12",
+   "x": 100,
+   "y": 14,
+   "angle": 180,
+   "length": 10,
+   "material": "custom",
+   "resp": 1,
+   "gain": 1000,
+   "bandwidth": 100000000
+  },
+  {
+   "id": "L12",
+   "type": "source",
+   "name": "Laser 13",
+   "x": -100,
+   "y": -12,
+   "angle": 0,
+   "wavelength": 1064,
+   "width": 0.5,
+   "rays": 1,
+   "gauss": true,
+   "w0": 0.3,
+   "z0": 100,
+   "power": 1,
+   "pol": "s"
+  },
+  {
+   "id": "E12",
+   "type": "eom",
+   "name": "Modulator 13",
+   "x": 0,
+   "y": -12,
+   "angle": 0,
+   "length": 10,
+   "emode": "amplitude",
+   "vpi": 5,
+   "bias": 90,
+   "beta": 0
+  },
+  {
+   "id": "P12",
+   "type": "detector",
+   "name": "Photodiode 13",
+   "x": 100,
+   "y": -12,
+   "angle": 180,
+   "length": 10,
+   "material": "custom",
+   "resp": 1,
+   "gain": 1000,
+   "bandwidth": 100000000
+  },
+  {
+   "id": "L13",
+   "type": "source",
+   "name": "Laser 14",
+   "x": -100,
+   "y": -38,
+   "angle": 0,
+   "wavelength": 1064,
+   "width": 0.5,
+   "rays": 1,
+   "gauss": true,
+   "w0": 0.3,
+   "z0": 100,
+   "power": 1,
+   "pol": "s"
+  },
+  {
+   "id": "E13",
+   "type": "eom",
+   "name": "Modulator 14",
+   "x": 0,
+   "y": -38,
+   "angle": 0,
+   "length": 10,
+   "emode": "amplitude",
+   "vpi": 5,
+   "bias": 90,
+   "beta": 0
+  },
+  {
+   "id": "P13",
+   "type": "detector",
+   "name": "Photodiode 14",
+   "x": 100,
+   "y": -38,
+   "angle": 180,
+   "length": 10,
+   "material": "custom",
+   "resp": 1,
+   "gain": 1000,
+   "bandwidth": 100000000
+  },
+  {
+   "id": "L14",
+   "type": "source",
+   "name": "Laser 15",
+   "x": -100,
+   "y": -64,
+   "angle": 0,
+   "wavelength": 1064,
+   "width": 0.5,
+   "rays": 1,
+   "gauss": true,
+   "w0": 0.3,
+   "z0": 100,
+   "power": 1,
+   "pol": "s"
+  },
+  {
+   "id": "E14",
+   "type": "eom",
+   "name": "Modulator 15",
+   "x": 0,
+   "y": -64,
+   "angle": 0,
+   "length": 10,
+   "emode": "amplitude",
+   "vpi": 5,
+   "bias": 90,
+   "beta": 0
+  },
+  {
+   "id": "P14",
+   "type": "detector",
+   "name": "Photodiode 15",
+   "x": 100,
+   "y": -64,
+   "angle": 180,
+   "length": 10,
+   "material": "custom",
+   "resp": 1,
+   "gain": 1000,
+   "bandwidth": 100000000
+  },
+  {
+   "id": "L15",
+   "type": "source",
+   "name": "Laser 16",
+   "x": -100,
+   "y": -90,
+   "angle": 0,
+   "wavelength": 1064,
+   "width": 0.5,
+   "rays": 1,
+   "gauss": true,
+   "w0": 0.3,
+   "z0": 100,
+   "power": 1,
+   "pol": "s"
+  },
+  {
+   "id": "E15",
+   "type": "eom",
+   "name": "Modulator 16",
+   "x": 0,
+   "y": -90,
+   "angle": 0,
+   "length": 10,
+   "emode": "amplitude",
+   "vpi": 5,
+   "bias": 90,
+   "beta": 0
+  },
+  {
+   "id": "P15",
+   "type": "detector",
+   "name": "Photodiode 16",
+   "x": 100,
+   "y": -90,
+   "angle": 180,
+   "length": 10,
+   "material": "custom",
+   "resp": 1,
+   "gain": 1000,
+   "bandwidth": 100000000
+  },
+  {
+   "id": "L16",
+   "type": "source",
+   "name": "Laser 17",
+   "x": -100,
+   "y": -116,
+   "angle": 0,
+   "wavelength": 1064,
+   "width": 0.5,
+   "rays": 1,
+   "gauss": true,
+   "w0": 0.3,
+   "z0": 100,
+   "power": 1,
+   "pol": "s"
+  },
+  {
+   "id": "E16",
+   "type": "eom",
+   "name": "Modulator 17",
+   "x": 0,
+   "y": -116,
+   "angle": 0,
+   "length": 10,
+   "emode": "amplitude",
+   "vpi": 5,
+   "bias": 90,
+   "beta": 0
+  },
+  {
+   "id": "P16",
+   "type": "detector",
+   "name": "Photodiode 17",
+   "x": 100,
+   "y": -116,
+   "angle": 180,
+   "length": 10,
+   "material": "custom",
+   "resp": 1,
+   "gain": 1000,
+   "bandwidth": 100000000
+  },
+  {
+   "id": "L17",
+   "type": "source",
+   "name": "Laser 18",
+   "x": -100,
+   "y": -142,
+   "angle": 0,
+   "wavelength": 1064,
+   "width": 0.5,
+   "rays": 1,
+   "gauss": true,
+   "w0": 0.3,
+   "z0": 100,
+   "power": 1,
+   "pol": "s"
+  },
+  {
+   "id": "E17",
+   "type": "eom",
+   "name": "Modulator 18",
+   "x": 0,
+   "y": -142,
+   "angle": 0,
+   "length": 10,
+   "emode": "amplitude",
+   "vpi": 5,
+   "bias": 90,
+   "beta": 0
+  },
+  {
+   "id": "P17",
+   "type": "detector",
+   "name": "Photodiode 18",
+   "x": 100,
+   "y": -142,
+   "angle": 180,
+   "length": 10,
+   "material": "custom",
+   "resp": 1,
+   "gain": 1000,
+   "bandwidth": 100000000
+  },
+  {
+   "id": "L18",
+   "type": "source",
+   "name": "Laser 19",
+   "x": -100,
+   "y": -168,
+   "angle": 0,
+   "wavelength": 1064,
+   "width": 0.5,
+   "rays": 1,
+   "gauss": true,
+   "w0": 0.3,
+   "z0": 100,
+   "power": 1,
+   "pol": "s"
+  },
+  {
+   "id": "E18",
+   "type": "eom",
+   "name": "Modulator 19",
+   "x": 0,
+   "y": -168,
+   "angle": 0,
+   "length": 10,
+   "emode": "amplitude",
+   "vpi": 5,
+   "bias": 90,
+   "beta": 0
+  },
+  {
+   "id": "P18",
+   "type": "detector",
+   "name": "Photodiode 19",
+   "x": 100,
+   "y": -168,
+   "angle": 180,
+   "length": 10,
+   "material": "custom",
+   "resp": 1,
+   "gain": 1000,
+   "bandwidth": 100000000
+  },
+  {
+   "id": "L19",
+   "type": "source",
+   "name": "Laser 20",
+   "x": -100,
+   "y": -194,
+   "angle": 0,
+   "wavelength": 1064,
+   "width": 0.5,
+   "rays": 1,
+   "gauss": true,
+   "w0": 0.3,
+   "z0": 100,
+   "power": 1,
+   "pol": "s"
+  },
+  {
+   "id": "E19",
+   "type": "eom",
+   "name": "Modulator 20",
+   "x": 0,
+   "y": -194,
+   "angle": 0,
+   "length": 10,
+   "emode": "amplitude",
+   "vpi": 5,
+   "bias": 90,
+   "beta": 0
+  },
+  {
+   "id": "P19",
+   "type": "detector",
+   "name": "Photodiode 20",
+   "x": 100,
+   "y": -194,
+   "angle": 180,
+   "length": 10,
+   "material": "custom",
+   "resp": 1,
+   "gain": 1000,
+   "bandwidth": 100000000
+  },
+  {
+   "id": "L20",
+   "type": "source",
+   "name": "Laser 21",
+   "x": -100,
+   "y": -220,
+   "angle": 0,
+   "wavelength": 1064,
+   "width": 0.5,
+   "rays": 1,
+   "gauss": true,
+   "w0": 0.3,
+   "z0": 100,
+   "power": 1,
+   "pol": "s"
+  },
+  {
+   "id": "E20",
+   "type": "eom",
+   "name": "Modulator 21",
+   "x": 0,
+   "y": -220,
+   "angle": 0,
+   "length": 10,
+   "emode": "amplitude",
+   "vpi": 5,
+   "bias": 90,
+   "beta": 0
+  },
+  {
+   "id": "P20",
+   "type": "detector",
+   "name": "Photodiode 21",
+   "x": 100,
+   "y": -220,
+   "angle": 180,
+   "length": 10,
+   "material": "custom",
+   "resp": 1,
+   "gain": 1000,
+   "bandwidth": 100000000
+  },
+  {
+   "id": "L21",
+   "type": "source",
+   "name": "Laser 22",
+   "x": -100,
+   "y": -246,
+   "angle": 0,
+   "wavelength": 1064,
+   "width": 0.5,
+   "rays": 1,
+   "gauss": true,
+   "w0": 0.3,
+   "z0": 100,
+   "power": 1,
+   "pol": "s"
+  },
+  {
+   "id": "E21",
+   "type": "eom",
+   "name": "Modulator 22",
+   "x": 0,
+   "y": -246,
+   "angle": 0,
+   "length": 10,
+   "emode": "amplitude",
+   "vpi": 5,
+   "bias": 90,
+   "beta": 0
+  },
+  {
+   "id": "P21",
+   "type": "detector",
+   "name": "Photodiode 22",
+   "x": 100,
+   "y": -246,
+   "angle": 180,
+   "length": 10,
+   "material": "custom",
+   "resp": 1,
+   "gain": 1000,
+   "bandwidth": 100000000
+  },
+  {
+   "id": "L22",
+   "type": "source",
+   "name": "Laser 23",
+   "x": -100,
+   "y": -272,
+   "angle": 0,
+   "wavelength": 1064,
+   "width": 0.5,
+   "rays": 1,
+   "gauss": true,
+   "w0": 0.3,
+   "z0": 100,
+   "power": 1,
+   "pol": "s"
+  },
+  {
+   "id": "E22",
+   "type": "eom",
+   "name": "Modulator 23",
+   "x": 0,
+   "y": -272,
+   "angle": 0,
+   "length": 10,
+   "emode": "amplitude",
+   "vpi": 5,
+   "bias": 90,
+   "beta": 0
+  },
+  {
+   "id": "P22",
+   "type": "detector",
+   "name": "Photodiode 23",
+   "x": 100,
+   "y": -272,
+   "angle": 180,
+   "length": 10,
+   "material": "custom",
+   "resp": 1,
+   "gain": 1000,
+   "bandwidth": 100000000
+  },
+  {
+   "id": "L23",
+   "type": "source",
+   "name": "Laser 24",
+   "x": -100,
+   "y": -298,
+   "angle": 0,
+   "wavelength": 1064,
+   "width": 0.5,
+   "rays": 1,
+   "gauss": true,
+   "w0": 0.3,
+   "z0": 100,
+   "power": 1,
+   "pol": "s"
+  },
+  {
+   "id": "E23",
+   "type": "eom",
+   "name": "Modulator 24",
+   "x": 0,
+   "y": -298,
+   "angle": 0,
+   "length": 10,
+   "emode": "amplitude",
+   "vpi": 5,
+   "bias": 90,
+   "beta": 0
+  },
+  {
+   "id": "P23",
+   "type": "detector",
+   "name": "Photodiode 24",
+   "x": 100,
+   "y": -298,
+   "angle": 180,
+   "length": 10,
+   "material": "custom",
+   "resp": 1,
+   "gain": 1000,
+   "bandwidth": 100000000
+  },
+  {
+   "id": "G",
+   "type": "elec",
+   "kind": "sig",
+   "name": "Slow generator",
+   "x": -220,
+   "y": 60,
+   "angle": 0,
+   "wave": "sine",
+   "f": 1,
+   "amp": 1,
+   "compact": true
+  },
+  {
+   "id": "H",
+   "type": "elec",
+   "kind": "sig",
+   "name": "Fast generator",
+   "x": -220,
+   "y": -60,
+   "angle": 0,
+   "wave": "sine",
+   "f": 1000000,
+   "amp": 1,
+   "compact": true
+  }
+ ],
+ "fibres": [
+  {
+   "a": [
+    "G",
+    0
+   ],
+   "b": [
+    "E0",
+    0
+   ],
+   "wire": true
+  },
+  {
+   "a": [
+    "H",
+    0
+   ],
+   "b": [
+    "E1",
+    0
+   ],
+   "wire": true
+  },
+  {
+   "a": [
+    "G",
+    0
+   ],
+   "b": [
+    "E2",
+    0
+   ],
+   "wire": true
+  },
+  {
+   "a": [
+    "H",
+    0
+   ],
+   "b": [
+    "E3",
+    0
+   ],
+   "wire": true
+  },
+  {
+   "a": [
+    "G",
+    0
+   ],
+   "b": [
+    "E4",
+    0
+   ],
+   "wire": true
+  },
+  {
+   "a": [
+    "H",
+    0
+   ],
+   "b": [
+    "E5",
+    0
+   ],
+   "wire": true
+  },
+  {
+   "a": [
+    "G",
+    0
+   ],
+   "b": [
+    "E6",
+    0
+   ],
+   "wire": true
+  },
+  {
+   "a": [
+    "H",
+    0
+   ],
+   "b": [
+    "E7",
+    0
+   ],
+   "wire": true
+  },
+  {
+   "a": [
+    "G",
+    0
+   ],
+   "b": [
+    "E8",
+    0
+   ],
+   "wire": true
+  },
+  {
+   "a": [
+    "H",
+    0
+   ],
+   "b": [
+    "E9",
+    0
+   ],
+   "wire": true
+  },
+  {
+   "a": [
+    "G",
+    0
+   ],
+   "b": [
+    "E10",
+    0
+   ],
+   "wire": true
+  },
+  {
+   "a": [
+    "H",
+    0
+   ],
+   "b": [
+    "E11",
+    0
+   ],
+   "wire": true
+  },
+  {
+   "a": [
+    "G",
+    0
+   ],
+   "b": [
+    "E12",
+    0
+   ],
+   "wire": true
+  },
+  {
+   "a": [
+    "H",
+    0
+   ],
+   "b": [
+    "E13",
+    0
+   ],
+   "wire": true
+  },
+  {
+   "a": [
+    "G",
+    0
+   ],
+   "b": [
+    "E14",
+    0
+   ],
+   "wire": true
+  },
+  {
+   "a": [
+    "H",
+    0
+   ],
+   "b": [
+    "E15",
+    0
+   ],
+   "wire": true
+  },
+  {
+   "a": [
+    "G",
+    0
+   ],
+   "b": [
+    "E16",
+    0
+   ],
+   "wire": true
+  },
+  {
+   "a": [
+    "H",
+    0
+   ],
+   "b": [
+    "E17",
+    0
+   ],
+   "wire": true
+  },
+  {
+   "a": [
+    "G",
+    0
+   ],
+   "b": [
+    "E18",
+    0
+   ],
+   "wire": true
+  },
+  {
+   "a": [
+    "H",
+    0
+   ],
+   "b": [
+    "E19",
+    0
+   ],
+   "wire": true
+  },
+  {
+   "a": [
+    "G",
+    0
+   ],
+   "b": [
+    "E20",
+    0
+   ],
+   "wire": true
+  },
+  {
+   "a": [
+    "H",
+    0
+   ],
+   "b": [
+    "E21",
+    0
+   ],
+   "wire": true
+  },
+  {
+   "a": [
+    "G",
+    0
+   ],
+   "b": [
+    "E22",
+    0
+   ],
+   "wire": true
+  },
+  {
+   "a": [
+    "H",
+    0
+   ],
+   "b": [
+    "E23",
+    0
+   ],
+   "wire": true
+  }
+ ]
+}

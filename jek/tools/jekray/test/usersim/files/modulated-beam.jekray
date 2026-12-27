@@ -1,0 +1,113 @@
+{
+ "format": "jekray",
+ "version": 1,
+ "name": "modulated-beam",
+ "light": {
+  "rays": false,
+  "envelope": true,
+  "field": false
+ },
+ "elements": [
+  {
+   "id": "L",
+   "type": "source",
+   "name": "Laser",
+   "x": -100,
+   "y": 0,
+   "angle": 0,
+   "wavelength": 1064,
+   "width": 0.5,
+   "rays": 1,
+   "gauss": true,
+   "w0": 0.3,
+   "z0": 100,
+   "power": 1,
+   "pol": "s"
+  },
+  {
+   "id": "E",
+   "type": "eom",
+   "name": "Modulator",
+   "x": 0,
+   "y": 0,
+   "angle": 0,
+   "length": 10,
+   "emode": "amplitude",
+   "vpi": 5,
+   "bias": 0,
+   "beta": 0
+  },
+  {
+   "id": "P",
+   "type": "detector",
+   "name": "Photodiode",
+   "x": 100,
+   "y": 0,
+   "angle": 180,
+   "length": 10,
+   "material": "custom",
+   "resp": 1,
+   "gain": 1000,
+   "bandwidth": 100000000
+  },
+  {
+   "id": "G",
+   "type": "elec",
+   "kind": "sig",
+   "name": "Generator",
+   "x": 0,
+   "y": 130,
+   "angle": 0,
+   "wave": "sine",
+   "f": 1,
+   "amp": 2,
+   "compact": true
+  },
+  {
+   "id": "O",
+   "type": "elec",
+   "kind": "scope",
+   "name": "Scope",
+   "x": 230,
+   "y": 130,
+   "angle": 0,
+   "compact": true,
+   "span": 3
+  }
+ ],
+ "fibres": [
+  {
+   "a": [
+    "G",
+    0
+   ],
+   "b": [
+    "E",
+    0
+   ],
+   "wire": true
+  },
+  {
+   "a": [
+    "P",
+    0
+   ],
+   "b": [
+    "O",
+    0
+   ],
+   "wire": true
+  },
+  {
+   "a": [
+    "G",
+    0
+   ],
+   "b": [
+    "O",
+    1
+   ],
+   "wire": true
+  }
+ ]
+}

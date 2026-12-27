@@ -9,7 +9,7 @@ import { HERE } from './screen.mjs';
 import { TASKS } from './tasks.mjs';
 const a = process.argv.slice(2), val = (n, d) => { const i = a.indexOf(n); return i < 0 ? d : a.splice(i, 2)[1]; };
 const out = val('--out'), api = val('--api'), at = +val('--at', 3), model = val('--model');
-const jobs = a.flatMap(x => { const [, id, w] = /^([A-Z]\d+)([NSED]*)/.exec(x), slow = /\/(\d+)/.exec(x), size = /@(\d+x\d+)/.exec(x); return [...(w || TASKS[id].who)].map(k => [id, k, slow ? slow[1] : '', size ? size[1] : '']); });
+const jobs = a.flatMap(x => { const [, id, w] = /^([A-Z]\d+)([NSEDPQ]*)/.exec(x), slow = /\/(\d+)/.exec(x), size = /@(\d+x\d+)/.exec(x); return [...(w || TASKS[id].who)].map(k => [id, k, slow ? slow[1] : '', size ? size[1] : '']); });
 const kids = new Set();
 let n = Math.floor(Date.now() / 6e4) % 80, low = false;
 async function worker(k) {

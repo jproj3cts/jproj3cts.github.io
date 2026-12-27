@@ -1,0 +1,301 @@
+{
+ "format": "jekray",
+ "version": 1,
+ "name": "three-tones",
+ "light": {
+  "rays": false,
+  "envelope": true,
+  "field": false
+ },
+ "elements": [
+  {
+   "id": "Laser",
+   "type": "fcomp",
+   "kind": "laser",
+   "name": "Laser",
+   "x": -300,
+   "y": 0,
+   "angle": 0,
+   "power": 1,
+   "wavelength": 1550
+  },
+  {
+   "id": "Splitter",
+   "type": "fcomp",
+   "kind": "coupler",
+   "name": "Splitter",
+   "x": -150,
+   "y": 0,
+   "angle": 0,
+   "ratio": 50,
+   "loss": 0
+  },
+  {
+   "id": "Modulator A",
+   "type": "fcomp",
+   "kind": "eom",
+   "name": "Modulator A",
+   "x": -50,
+   "y": 60,
+   "angle": 0,
+   "emode": "phase",
+   "vpi": 5,
+   "bias": 90,
+   "beta": 0,
+   "loss": 0
+  },
+  {
+   "id": "Modulator B",
+   "type": "fcomp",
+   "kind": "eom",
+   "name": "Modulator B",
+   "x": 50,
+   "y": 60,
+   "angle": 0,
+   "emode": "phase",
+   "vpi": 5,
+   "bias": 90,
+   "beta": 0,
+   "loss": 0
+  },
+  {
+   "id": "Modulator C",
+   "type": "fcomp",
+   "kind": "eom",
+   "name": "Modulator C",
+   "x": 0,
+   "y": -60,
+   "angle": 0,
+   "emode": "phase",
+   "vpi": 5,
+   "bias": 90,
+   "beta": 0,
+   "loss": 0
+  },
+  {
+   "id": "Combiner",
+   "type": "fcomp",
+   "kind": "coupler",
+   "name": "Combiner",
+   "x": 150,
+   "y": 0,
+   "angle": 0,
+   "ratio": 50,
+   "loss": 0
+  },
+  {
+   "id": "Photodiode",
+   "type": "fcomp",
+   "kind": "pd",
+   "name": "Photodiode",
+   "x": 300,
+   "y": 30,
+   "angle": 0,
+   "bandwidth": 100000000
+  },
+  {
+   "id": "Photodiode 2",
+   "type": "fcomp",
+   "kind": "pd",
+   "name": "Photodiode 2",
+   "x": 300,
+   "y": -30,
+   "angle": 0,
+   "bandwidth": 100000000
+  },
+  {
+   "id": "G",
+   "type": "elec",
+   "kind": "sig",
+   "name": "Generator A",
+   "x": -60,
+   "y": 180,
+   "angle": 0,
+   "wave": "sine",
+   "f": 1000,
+   "amp": 1,
+   "compact": true
+  },
+  {
+   "id": "H",
+   "type": "elec",
+   "kind": "sig",
+   "name": "Generator B",
+   "x": 60,
+   "y": 180,
+   "angle": 0,
+   "wave": "sine",
+   "f": 1414.2,
+   "amp": 1,
+   "compact": true
+  },
+  {
+   "id": "K",
+   "type": "elec",
+   "kind": "sig",
+   "name": "Generator C",
+   "x": 0,
+   "y": -180,
+   "angle": 0,
+   "wave": "sine",
+   "f": 1732.05,
+   "amp": 1,
+   "compact": true
+  }
+ ],
+ "fibres": [
+  {
+   "id": "fLaser0Splitter0",
+   "a": [
+    "Laser",
+    0
+   ],
+   "b": [
+    "Splitter",
+    0
+   ],
+   "len": 0.5,
+   "loss": 0,
+   "conn": "splice",
+   "ftype": "smf"
+  },
+  {
+   "id": "fSplitter2Modulator A0",
+   "a": [
+    "Splitter",
+    2
+   ],
+   "b": [
+    "Modulator A",
+    0
+   ],
+   "len": 0.5,
+   "loss": 0,
+   "conn": "splice",
+   "ftype": "smf"
+  },
+  {
+   "id": "fModulator A1Modulator B0",
+   "a": [
+    "Modulator A",
+    1
+   ],
+   "b": [
+    "Modulator B",
+    0
+   ],
+   "len": 0.5,
+   "loss": 0,
+   "conn": "splice",
+   "ftype": "smf"
+  },
+  {
+   "id": "fModulator B1Combiner0",
+   "a": [
+    "Modulator B",
+    1
+   ],
+   "b": [
+    "Combiner",
+    0
+   ],
+   "len": 0.5,
+   "loss": 0,
+   "conn": "splice",
+   "ftype": "smf"
+  },
+  {
+   "id": "fSplitter3Modulator C0",
+   "a": [
+    "Splitter",
+    3
+   ],
+   "b": [
+    "Modulator C",
+    0
+   ],
+   "len": 0.5,
+   "loss": 0,
+   "conn": "splice",
+   "ftype": "smf"
+  },
+  {
+   "id": "fModulator C1Combiner1",
+   "a": [
+    "Modulator C",
+    1
+   ],
+   "b": [
+    "Combiner",
+    1
+   ],
+   "len": 0.5,
+   "loss": 0,
+   "conn": "splice",
+   "ftype": "smf"
+  },
+  {
+   "id": "fCombiner2Photodiode0",
+   "a": [
+    "Combiner",
+    2
+   ],
+   "b": [
+    "Photodiode",
+    0
+   ],
+   "len": 0.5,
+   "loss": 0,
+   "conn": "splice",
+   "ftype": "smf"
+  },
+  {
+   "id": "fCombiner3Photodiode 20",
+   "a": [
+    "Combiner",
+    3
+   ],
+   "b": [
+    "Photodiode 2",
+    0
+   ],
+   "len": 0.5,
+   "loss": 0,
+   "conn": "splice",
+   "ftype": "smf"
+  },
+  {
+   "a": [
+    "G",
+    0
+   ],
+   "b": [
+    "Modulator A",
+    2
+   ],
+   "wire": true
+  },
+  {
+   "a": [
+    "H",
+    0
+   ],
+   "b": [
+    "Modulator B",
+    2
+   ],
+   "wire": true
+  },
+  {
+   "a": [
+    "K",
+    0
+   ],
+   "b": [
+    "Modulator C",
+    2
+   ],
+   "wire": true
+  }
+ ]
+}

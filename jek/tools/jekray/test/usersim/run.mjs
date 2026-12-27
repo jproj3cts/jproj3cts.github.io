@@ -17,6 +17,8 @@ import { execFileSync } from 'node:child_process';
 const args = process.argv.slice(2), val = (n, d) => { const i = args.indexOf(n); return i < 0 ? d : args[i + 1]; };
 const PERSONAS = {
   newcomer: 'You are a curious person who builds and fixes things. You remember a little optics from school (lenses focus, mirrors reflect) and none of the jargon. You have never used optics software.',
+  physicist: 'You are an experimental physicist who works at an optics bench every day. You know lasers, modulators, piezos, photodiodes, oscilloscopes and lock-in amplifiers by hand, and work out what a signal should be before you trust a reading. You have never used this program.',
+  labhead: 'You are a physicist who runs a laser laboratory. You have built many modulation and locking set-ups (AOMs, EOMs, PDH, servos) and are short of time. You expect a program to use the words a laboratory uses, try the obvious thing first, and distrust a number that is not explained. You have never used this program.',
   student: 'You are a physics student. You know the optics from lectures but have never opened this program, and you read what is on the screen before you click.',
   expert: 'You are an experienced optical engineer who has used other optics software. You are in a hurry, expect the usual conventions (dragging, right click, double click, typing a value and pressing Return) and rarely read instructions.',
   ditherer: 'You are a careful but indecisive experimenter. You change your mind: you put parts in and take them out, use undo and redo often, try settings to see what they do and put them back, and check that things really went back to how they were.',
@@ -24,7 +26,7 @@ const PERSONAS = {
 const SIZES = ['1400x900', '1920x1080', '1280x720'], briefs = readdirSync(join(HERE, 'briefs')).filter(f => f.endsWith('.md')).map(f => f.slice(0, -3)).sort();
 const day = Math.floor(Date.now() / 864e5), today = args.includes('--today');
 const T = TASKS[val('--task')], who = val('--who', T && T.who[0]);
-const brief = T ? val('--task') : val('--brief', today ? briefs[day % briefs.length] : null), persona = T ? { N: 'newcomer', S: 'student', E: 'expert', D: 'ditherer' }[who] : val('--persona', today ? Object.keys(PERSONAS)[Math.floor(day / briefs.length) % 3] : 'student'), size = val('--size', T && T.size ? T.size : T ? SIZES[(brief.charCodeAt(0) + +brief.slice(1) + 'NSED'.indexOf(who)) % 3] : today ? SIZES[day % 3] : SIZES[0]);
+const brief = T ? val('--task') : val('--brief', today ? briefs[day % briefs.length] : null), persona = T ? { N: 'newcomer', S: 'student', E: 'expert', D: 'ditherer', P: 'physicist', Q: 'labhead' }[who] : val('--persona', today ? Object.keys(PERSONAS)[Math.floor(day / briefs.length) % 3] : 'student'), size = val('--size', T && T.size ? T.size : T ? SIZES[(brief.charCodeAt(0) + +brief.slice(1) + 'NSEDPQ'.indexOf(who)) % 3] : today ? SIZES[day % 3] : SIZES[0]);
 if (!(T || briefs.includes(brief)) || !PERSONAS[persona]) { console.log(`--brief ${briefs.join(' | ')}\n--persona ${Object.keys(PERSONAS).join(' | ')}`); process.exit(1); }
 const missing = missingTools(); if (missing.length) { console.log('missing: ' + missing.join(', ') + '\napt-get install -y xvfb xdotool openbox ffmpeg'); process.exit(1); }
 const out = resolve(val('--out', join(tmpdir(), 'usersim', `${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}-${brief}-${persona}`)));

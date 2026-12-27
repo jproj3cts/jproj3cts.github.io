@@ -35,6 +35,7 @@ const det = o => ({ type: 'detector', id: 'P', name: 'P', x: 200, y: 0, angle: 1
 const { screenStats } = await import('../../src/engines/screen-stats.js');
 const { popRun, popGroups, popGroupCut, popSources } = await import('../../src/engines/beam-tree.js');
 const { diffraction } = await import('../../src/engines/pd-cavity.js');
+const { volData } = await import('../../src/engines/volume.js');
 const { shownBeams } = await import('../../src/engines/travel.js');
 const C = 299792458e3;
 const slowly = (f, cyc, fn) => { const was = { ...CLOCK }; try { Object.assign(CLOCK, { on: new Map([['G', null]]), slow: true, rate: 1 / (4 * f) }); for (const c of cyc) { CLOCK.at = 4 * c; traceScene(); fn(c / f, c); } } finally { Object.assign(CLOCK, was); } };
@@ -124,4 +125,28 @@ test('an interferometer in the diffracted field: a slow piezo washes its fringes
   at(0); const a = diffraction(getEl('W')); at(1); const b = diffraction(getEl('W'));
   near(b.power, a.power, 5e-3, 'light');
   assert.ok(b.peak < 0.97 * a.peak, 'washed: ' + b.peak + ' of ' + a.peak);
+});
+test('the 3D light runs the same wave, through the aperture and round it', () => {
+  const f = 3e9;
+  for (const w0 of [0.3, 3]) {
+    bench([src({ pol: 's', w0 }), eom(), wall({ x: 300 }), gen(f)], [], [['G', 'M', 'mod']], FIELD);
+    slowly(f, CYC.slice(0, 2), T => {
+      const V = volData(popRun(shownBeams(), popSources(), {}).segs, null, null).segs.filter(v => v.o[0] > -1e-6);
+      assert.equal(V.length, 1, 'one light, w0 ' + w0);
+      const v = V[0], M = v.M, ts = [...v.ts], past = ts.filter(t => t > 20).length;
+      assert.ok(past >= 40, past + ' cuts');
+      // each cut's power, of a round profile (its points at R (m / (M - 1))^2) or a map
+      const P = ts.map((t, j) => {
+        let a = 0;
+        if (!v.two) { const r = m => v.rmax[j] * (m / (M - 1)) ** 2; for (let m = 1; m < M; m++) a += Math.PI * (r(m) ** 2 - r(m - 1) ** 2) * 0.5 * (v.I[j * M + m] + v.I[j * M + m - 1]); return a; }
+        for (let q = 0; q < M * M; q++) a += v.I[j * M * M + q];
+        assert.ok(!v.pack[j], 'evenly spaced'); return a * v.rmax[j] ** 2;
+      });
+      const cut = w0 < 1 ? 1 : 1 - Math.exp(-2);          // (the share through a 3 mm radius, the rest round it unmoved)
+      const want = t => 1 - cut + cut * law(AMP * Math.sin(2 * Math.PI * f * (T - t / C))), r = ts.map((t, j) => [t, P[j] / want(t)]).filter(([t]) => t > 20), mid = r.reduce((a, [, x]) => a + x, 0) / r.length;
+      for (const [t, x] of r) near(x, mid, 0.03, 'w0 ' + w0 + ', at ' + t);
+    });
+  }
+  bench([src({ pol: 's', w0: 3 }), eom(), wall({ x: 300 }), gen(f)], [], [['G', 'M', 'mod']]);
+  slowly(f, CYC.slice(0, 3), () => { const w = shownLight().beams.filter(b => b.x0 > -1e-6).map(b => b.w); assert.ok(Math.max(...w) < 1.001, 'never more than went in: ' + Math.max(...w)); });
 });

@@ -11,7 +11,8 @@ import { lastTrace } from './trace.js';
    at a place and a moment is their sum there: along a beam the power is not one figure but a wave going down it at the
    group velocity, and each beam is handed on as pieces short against that wave, each with the power in it now. Beams of one
    laser that came the same way are added so (a cavity's round trips stay the separate envelopes they are drawn as). A beat
-   too quick to be seen (slowHz) is left at its mean, nothing.
+   too quick to be seen (slowHz) is left at its mean, nothing: with none seen, or no moment on show, the beam is one at its mean
+   power, so that what is drawn of it is its light and not whichever sideband comes first.
    ========================================================================== */
 const PER_WAVE = 16, PIECES = 64;
 const groupsKept = new WeakMap();
@@ -25,7 +26,7 @@ function groupsIn(B) {
   B.forEach((b, i) => {
     if (b.fan || !b.J) { way.set(i, id('own' + i)); return; }
     const up = b.parent >= 0 && way.has(b.parent) ? way.get(b.parent) : b.src.replace(/~.*$/, '');
-    const k = id([up, (b.coh || '').replace(/@[^#]*/, ''), b.bench, b.pol, b.par, ...[b.x0, b.y0, b.z0 || 0, b.dx, b.dy, b.uz || 0, b.len].map(v => +v.toFixed(5) || 0)].join('|'));
+    const k = id([up, (b.coh || '').replace(/@[^#]*/, ''), b.bench, b.pol, b.par, b.ev && b.ev.bypass ? 1 : 0, ...[b.x0, b.y0, b.z0 || 0, b.dx, b.dy, b.uz || 0, b.len].map(v => +v.toFixed(5) || 0)].join('|'));
     way.set(i, k);
     if (!byWay.has(k)) { byWay.set(k, G.length); G.push({ mem: [] }); }
     of[i] = byWay.get(k); G[of[i]].mem.push(i);
@@ -42,28 +43,32 @@ function groupsIn(B) {
       // (two of one offset the same way: halves of one light, as powers)
     } });
     g.tones = [...at.values()].filter(t => Math.hypot(t.re, t.im) > 1e-4 * g.dc);
+    g.many = new Set(E.map(e => e.fo)).size > 1;
     const b = B[g.mem[0]]; g.mm = (b.ng || b.n || 1) * (b.len3 || b.len); g.lead = b.endEl ? g.mm : 0;
   }
   groupsKept.set(B, K = { G, of });
   return K;
 }
-/* the power in group g, as w counts it, back mm of group path short of where its beams' phases are given, at time T */
-const powerIn = (g, seen, T, back) => Math.max(0, seen.reduce((a, t) => { const p = 2 * Math.PI * t.f * (T + back / C_MM); return a + t.re * Math.cos(p) - t.im * Math.sin(p); }, g.dc));
+/* a wave of so many turns over a length, as its mean over that length */
+export const meanTurn = n => (Math.abs(n) < 1e-6 ? 1 : Math.sin(Math.PI * n) / (Math.PI * n));
+/* the power in group g, as w counts it, over a piece mm long whose middle is back mm of group path short of where its beams'
+   phases are given, at time T */
+const powerIn = (g, seen, T, back, mm) => Math.max(0, seen.reduce((a, t) => { const p = 2 * Math.PI * t.f * (T + back / C_MM); return a + meanTurn(t.f * mm / C_MM) * (t.re * Math.cos(p) - t.im * Math.sin(p)); }, g.dc));
 /* beams B as they are at time T: B itself where nothing on them beats slowly enough to be seen */
 export function travelling(B, T) {
-  if (!B || T === null || !B.some(b => b.fo)) return B;
-  const { G, of } = groupsIn(B), lim = slowHz() * (1 + 1e-9), seen = G.map(g => g.tones.filter(t => t.f <= lim));
-  if (!seen.some(s => s.length)) return B;
+  if (!B || !B.some(b => b.fo)) return B;
+  const { G, of } = groupsIn(B), lim = slowHz() * (1 + 1e-9), seen = G.map(g => (T === null ? [] : g.tones.filter(t => t.f <= lim)));
+  if (!G.some(g => g.many)) return B;
   const out = [], last = new Array(B.length), done = new Set();
   B.forEach((b, i) => {
     const n = of[i], g = n < 0 ? null : G[n];
     if (g && done.has(n)) return;
     const S = g ? seen[n] : [], own = k => (k >= 0 && last[k] !== undefined ? last[k] : k < 0 || k === undefined ? k : -1);
-    if (!S.length) { last[i] = out.length; out.push(own(b.parent) === b.parent ? b : withEnd(Object.assign({}, b, { parent: own(b.parent) }), b)); return; }
+    if (!g || !g.many) { last[i] = out.length; out.push(own(b.parent) === b.parent ? b : withEnd(Object.assign({}, b, { parent: own(b.parent) }), b)); return; }
     done.add(n);
-    const N = Math.max(1, Math.min(PIECES, Math.ceil(PER_WAVE * g.mm * Math.max(...S.map(t => t.f)) / C_MM))), L3 = b.len3 || b.len;
+    const N = Math.max(1, Math.min(PIECES, Math.ceil(PER_WAVE * g.mm * Math.max(0, ...S.map(t => t.f)) / C_MM))), L3 = b.len3 || b.len;
     for (let j = 0; j < N; j++) {
-      const s = j / N, q = Object.assign({}, b, { w: powerIn(g, S, T, g.lead - g.mm * (j + 0.5) / N), fo: 0, parent: j ? out.length - 1 : own(b.parent) });
+      const s = j / N, q = Object.assign({}, b, { w: powerIn(g, S, T, g.lead - g.mm * (j + 0.5) / N, g.mm / N), fo: 0, parent: j ? out.length - 1 : own(b.parent) });
       if (N > 1) {
         Object.assign(q, { x0: b.x0 + b.dx * b.len * s, y0: b.y0 + b.dy * b.len * s, qr: b.qr + L3 * s, len: b.len / N, opl: (b.opl || 0) + b.n * L3 * s, gpl: (b.gpl || 0) + g.mm * s });
         if (b.len3) q.len3 = b.len3 / N;
@@ -109,6 +114,14 @@ export function atMoment(L, T) {
     return withEnd(q, b);
   });
 }
+/* How far such an offset's phase has turned t along its beam, from where it is given (its end, or its start where it meets
+   nothing); and how far apart the beats of beams running together stand along them, mm (0: none) */
+export const turnAt = (b, t) => (b.turns ? 2 * Math.PI * ((b.turns * ((b.endEl ? b.len3 || b.len : 0) - t) * (b.ng || b.n) / C_MM) % 1) : 0);
+export function beatMm(L) {
+  if (!L.some(b => b.turns)) return 0;
+  const F = L.map(b => b.turns || 0), d = Math.max(...F) - Math.min(...F);
+  return d > 0 ? C_MM / (d * (L[0].ng || L[0].n)) : 0;
+}
 /* The bench's beams for its drawn field and its screens; the trace's own but while a quick drive is seen moving. In the
    diffracted field, where a drive is gone through level by level and seen at its mean, they are marked so (mean: what
    drives them), and the engine takes every moment's instead (wholeBeams), which only it need work out: elsewhere
@@ -117,7 +130,7 @@ let shownMemo = { B: null, T: null, hz: 0, sig: '', out: null }, wholeMemo = { o
 export function shownBeams() {
   const B = lastTrace && lastTrace.beams, T = viewTime();
   if (!B || steadyBusy()) return B;
-  const sig = lightMode() === 'field' ? steadySig() : '';
+  const sig = lightMode() === 'field' ? steadySig(true) : '';
   if (T === null && !sig) return B;
   if (shownMemo.B !== B || shownMemo.T !== T || shownMemo.hz !== slowHz() || shownMemo.sig !== sig) {
     let out = atMoment(B, T);

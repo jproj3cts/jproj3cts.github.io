@@ -4,7 +4,7 @@ import { SPEC_L, SPEC_W } from '../parts/spectrometer.js';
 import { ccdHeight, ccdWidth } from '../parts/ccd.js';
 import { ffSag } from '../core/freeform.js';
 import { grinDesign } from '../core/grin.js';
-import { BEAM_Z, Z_MAX } from '../core/constants.js';
+import { VOL_ROWS, BEAM_Z, Z_MAX } from '../core/constants.js';
 import { clamp } from '../../../shared/core/limits.js';
 import { TEST_MODE } from '../../../shared/core/runtime.js';
 import { SWEEP_STEPS_MAX } from '../state/params.js';
@@ -3266,12 +3266,12 @@ export const V3D = (() => {
   // all round, or one thinner than that is missed by pixel after pixel along it)
   const VOL_VS = 'uniform vec3 uCam, uPx; uniform float uR; varying vec3 vP; void main() { vP = position; vP.xy *= 1.0 + length(uPx) * distance(position, uCam) / uR; gl_Position = projectionMatrix * modelViewMatrix * vec4(vP, 1.0); }';
   const VOL_FS = `
-    uniform sampler2D uTex, uMap; uniform vec3 uCut[64]; uniform int uNc, uM, uTwo; uniform float uTa, uTb, uZa, uZb, uR, uK; uniform vec3 uCam, uPx, uCol; uniform vec4 uP0, uP1;
+    uniform sampler2D uTex, uMap; uniform vec3 uCut[${VOL_ROWS}]; uniform int uNc, uM, uTwo; uniform float uTa, uTb, uZa, uZb, uR, uK; uniform vec3 uCam, uPx, uCol; uniform vec4 uP0, uP1;
     varying vec3 vP;
     // the two cuts either side of t, how far between them, the larger reach, and their gap
     void cutAt(float t, out int lo, out int hi, out float f, out float rm, out float gap) {
       lo = 0; hi = uNc - 1;
-      for (int k = 0; k < 7; k++) { if (hi - lo <= 1) break; int m = (lo + hi) / 2; if (uCut[m].x <= t) lo = m; else hi = m; }
+      for (int k = 0; k < 8; k++) { if (hi - lo <= 1) break; int m = (lo + hi) / 2; if (uCut[m].x <= t) lo = m; else hi = m; }
       float a = uCut[lo].x, b = uCut[hi].x;
       f = b > a ? clamp((t - a) / (b - a), 0.0, 1.0) : 0.0; rm = max(uCut[lo].y, uCut[hi].y); gap = max(b - a, 1e-6);
     }
@@ -3392,15 +3392,15 @@ export const V3D = (() => {
   function volMeshes(G) {
     const V = R.vol, magmaTex = magmaMap();
     for (const s of V.segs) {
-      const nc = Math.min(64, s.ts.length), M = s.M, data = new Float32Array(s.I.length);
+      const nc = Math.min(VOL_ROWS, s.ts.length), M = s.M, data = new Float32Array(s.I.length);
       const Sh = volShared(), top = Sh ? Sh.top : volDisp(V), K = top / ((Sh ? Sh.line : volDispLine(V)) || 1);
       for (let i = 0; i < data.length; i++) data[i] = Math.min(1e4, s.I[i] / top);   // above the top colour, held at it (half floats end at 65504)
       const tex = new T.DataTexture(data, M, s.two ? M * nc : nc, T.RedFormat, T.FloatType);
       tex.internalFormat = 'R16F'; tex.magFilter = tex.minFilter = T.LinearFilter; tex.needsUpdate = true;
-      const Rm = Math.max(...s.rmax), cut = new Float32Array(3 * 64);
+      const Rm = Math.max(...s.rmax), cut = new Float32Array(3 * VOL_ROWS);
       // the surfaces its beam runs between, in the box's own frame (x across, z along), and how far past its ends to reach them
       const { pl, ext } = volPlanes(s);
-      for (let j = 0; j < 64; j++) { const c = Math.min(j, nc - 1); cut.set([s.ts[c], s.rmax[c], s.two && s.pack ? s.pack[c] : 0], 3 * j); }
+      for (let j = 0; j < VOL_ROWS; j++) { const c = Math.min(j, nc - 1); cut.set([s.ts[c], s.rmax[c], s.two && s.pack ? s.pack[c] : 0], 3 * j); }
       const za = s.ta - ext[0] * Rm, zb = s.tb + ext[1] * Rm, geo = new T.BoxGeometry(2 * Rm, 2 * Rm, zb - za); geo.translate(0, 0, (za + zb) / 2);
       // (a beam ends on the face of the part it meets, so its box's end lies in that face: seen from the other side of
       // the part the two were at one depth, and the light behind the face showed through it in patches. The box's

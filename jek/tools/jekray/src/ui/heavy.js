@@ -1,3 +1,4 @@
+import { CLOCK, viewTime } from '../state/clock.js';
 import { shownBeams } from '../engines/travel.js';
 import { TEST_MODE } from '../../../shared/core/runtime.js';
 import { clamp } from '../../../shared/core/limits.js';
@@ -185,12 +186,12 @@ function heavyBox() {
 
 /* The field last finished, still drawn while a part is dragged and until the one where it is let go is in: the light does
    not vanish under the hand, it follows. Only on the parts it was worked out for (none put on or taken off since, no other
-   bench). popState.of: those parts, the beams its slices are along, and whether a drag has begun on it */
+   bench). The same between the steps of a drive seen moving, each of which waits for its field (ui/drives.js). popState.of: those parts, the beams its slices are along, and whether a drag has begun on it */
 export const popHeld = key => {
   const O = popState.of;
   if (!O || O.R !== popState.result || !O.R || playing.size) return false;
   if (key === popState.key) { O.held = midDrag(); return false; }
-  if (midDrag()) O.held = true;
+  if (midDrag() || CLOCK.at !== null && viewTime() !== null) O.held = true;
   return O.held && O.parts.length === project.elements.length && O.parts.every((e, i) => project.elements[i] === e);
 };
 const popTaken = (R, beams, held) => { popState.of = { R, beams, held, parts: project.elements.slice() }; };
@@ -250,6 +251,7 @@ export function schedulePop() {
         if (o.key !== key) { requestRender(); return; }
         fieldSpeedLearn(o.took, job.raw);
         popState.result = fwUnpackRun(o.R, beams); popState.key = key;
+        popTaken(popState.result, beams, midDrag());      // (the bench may have moved on to its next step before it is drawn)
         fieldCardNote(o);
         requestRender(); syncPanel();
       }).catch(() => { if (popState.job === job) popState.job = null; schedulePop(); });
@@ -281,6 +283,7 @@ export function schedulePop() {
     if (r.done) {
       fieldSpeedLearn(performance.now() - popState.job.t0, popState.job.raw);
       popState.result = r.value; popState.key = popState.job.key; popState.job = null; popState.timer = null;
+      popTaken(popState.result, shownBeams(), midDrag());
       requestRender(); syncPanel();
       return;
     }

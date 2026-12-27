@@ -162,12 +162,12 @@ function shares(R, T) {
 }
 let shareMemo = { T: null, of: null, L: null };
 /* the bench's light as it is drawn: { beams, rays } */
-/* (and while the bench is seen moving, a quick drive's sidebands summed at the moment on show: engines/travel.js) */
+/* (a quick drive's sidebands summed, at the moment on show while the bench is seen moving, else at their mean: engines/travel.js) */
 let shownAt = { L: null, T: null, out: null };
 export function shownLight() {
   const L = steadyLight(), T = viewTime();
-  if (T === null || lightMode() !== 'gauss') return L;
-  if (shownAt.L !== L || shownAt.T !== T) { const beams = travelling(L.beams, T); shownAt = { L, T, out: beams === L.beams ? L : Object.assign({}, L, { beams }) }; }
+  if (lightMode() === 'rays') return L;
+  if (shownAt.L !== L || shownAt.T !== T) { const beams = travelling(L.beams, lightMode() === 'gauss' ? T : null); shownAt = { L, T, out: beams === L.beams ? L : Object.assign({}, L, { beams }) }; }
   return shownAt.out;
 }
 function steadyLight() {

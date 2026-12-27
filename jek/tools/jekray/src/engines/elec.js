@@ -14,7 +14,7 @@ import { CLOCK, driveRuns, driveTime, viewTime } from '../state/clock.js';
 import { VSRC, beamOn, benchNms, detR, getEl, lightMode, normElement, setVSRC, srcBody } from '../state/elements.js';
 import { makeSurf } from '../core/geometry.js';
 import {
-  lastTrace, lastTraceKey, lastTraceMs, loadGen, setLastTrace, setLastTraceKey, setLastTraceMs, traceAnswers, traceKeyNow, traceScene,
+  lastTrace, lastTraceKey, lastTraceMs, loadGen, setLastTrace, setLastTraceKey, setLastTraceMs, traceAnswers, traceKeyNow, traceKeyRestNow, traceScene,
   traceSceneRaw, sourceMw, quickHeld
 } from './trace.js';
 import { QPD_CH, detectorReading, notRead, qpdOut, rfCoupling, scatOnDet } from './fibre-face.js';
@@ -880,6 +880,7 @@ let memo = { key: null, R: null }, liteMemo = { key: null, R: null };
    (driveKey), and what each laser launched is noted on the trace for whatever reads it after (srcPw). */
 export const SLOW_HZ = 5;
 const drv = { hold: 0, posed: 0, mean: 0, T: null, looped: false };
+const restSaid = () => { drv.hold++; try { return traceKeyRestNow(); } finally { drv.hold--; } };
 const restKey = () => { drv.hold++; try { return traceKeyNow(); } finally { drv.hold--; } };
 /* the quickest that is seen moving: SLOW_HZ of the clock's, so in Slow motion as many times quicker as the clock is slower */
 export const slowHz = () => SLOW_HZ / CLOCK.rate;
@@ -1034,11 +1035,12 @@ const quickHolds = () => { const P = fastPlan(drivesNow(), drv.T); return !P || 
    all, at v; wave(u): their levels at u of the way through their cycle; pts: that one signal's levels and how long it is at
    each, or null where they differ }. A quick drive's part that is on the light as sidebands stands still here (q.slow) */
 /* what the steady light depends on, as a key: the bench and what drives it, and where the drives that play have it; '' where
-   nothing is driven, nothing is left to average, or a loop holds the light */
-export function steadySig() {
+   nothing is driven, nothing is left to average, or a loop holds the light. said: without the counts the page and a worker each
+   keep of their own, for a key they share */
+export function steadySig(said) {
   if (drv.hold || drv.mean || !canDrive()) return '';
   const T = viewTime(), D = drivesNow().map(d => [d, quickRest(d.S, T), d.port ? elecNoiseRms(d.S, 0.01, 1e10) : 0]);
-  return drv.looped || !D.some(([, q, sd]) => q.length || sd > 0) ? '' : restKey() + '|' + JSON.stringify(D.map(([d, q, sd]) => [d.el.id, d.port, d.from, signalAt(d.S, T), q, sd]));
+  return drv.looped || !D.some(([, q, sd]) => q.length || sd > 0) ? '' : (said ? restSaid() : restKey()) + '|' + JSON.stringify(D.map(([d, q, sd]) => [d.el.id, d.port, d.from, signalAt(d.S, T), q, sd]));
 }
 export function steadyDrives() {
   if (!canDrive()) return null;

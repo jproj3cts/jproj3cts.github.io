@@ -1,15 +1,16 @@
-import { shownBeams } from './travel.js';
+import { beatMm, meanTurn, shownBeams, turnAt } from './travel.js';
 import { BEAM_Z, mkCanvas } from '../core/constants.js';
 import { clamp } from '../../../shared/core/limits.js';
 import { accN } from '../state/accuracy.js';
 import { splitRoot } from '../core/coherence.js';
+import { C_MM } from '../core/modulators.js';
 import { deg } from '../core/maths.js';
 import { project } from '../state/project.js';
 import { allSources, beamOn, fieldDec, lightOf } from '../state/elements.js';
 import { sourceMw } from './trace.js';
 import { interpL, popInside, popRadii, popStats, qdht } from './field.js';
 import { field2Between, field2I, field2Propagate, field2Slope, fieldComps, popStats2 } from './field2d.js';
-import { POP_ROWS, POP_SLICES, popGroupAhead, popGroupCut, popKeyOf, popRun, segW } from './beam-tree.js';
+import { POP_ROWS, POP_SLICES, popGroupAhead, popGroupCut, popJ, popKeyOf, popRun, segW } from './beam-tree.js';
 import { closeupAt, closeupImage, closeupPrep } from './closeup.js';
 import { trapLegPart } from './diffraction.js';
 
@@ -23,7 +24,7 @@ import { trapLegPart } from './diffraction.js';
    root of the radius so a focus's core keeps its detail, a map's points packed towards the
    axis as each cut asks (volFit). Beams add as intensities here; the screens and the close-up add those of one launch
    as fields. */
-const VOL_M = 96, VOL_M2 = 41, VOL_CUTS = 40, VOL_CUTS2 = 24;
+const VOL_M = 96, VOL_M2 = 41, VOL_CUTS = 40, VOL_CUTS2 = 24, VOL_BEATS = 128;
 const SLIT_MAX = 512;          // the most samples a side a cut behind a slit is put on
 /* a 2D field on a coarser grid for the 3D view's maps, which are 41 samples across (one on the axis): every k-th
    sample, k a power of two leaving at least 64, so long as the field's phase (its pilot taken off)
@@ -110,6 +111,36 @@ export function volPartners(segs, tab) {
     out.get(a).push(c);
   }
   return out;
+}
+/* How a segment is mapped with its mates (volPartners): { cohs, coh, beat: how far apart the beats along it stand, mm (0: none),
+   one: the segments whose light is one field at several offsets, a round profile whose power runs in beats; told: another
+   segment on the same line, of the same mates, has the map of them all } */
+const volOneLine = (a, c) => Math.abs(a.x0 - c.x0) + Math.abs(a.y0 - c.y0) + Math.abs(a.len - c.len) < 1e-6 && Math.abs(a.dx - c.dx) + Math.abs(a.dy - c.dy) < 1e-9;
+function volOneField(p, q) {
+  const F = p.F0, G = q.F0;
+  if (p.eng === '2d' || q.eng === '2d' || !F || !G || !F.re || !G.re || F.re.length !== G.re.length || Math.abs(F.R / G.R - 1) > 1e-6) return false;
+  let t = 0, d = 0;
+  for (let i = 0; i < F.re.length; i++) { t += F.re[i] ** 2 + F.im[i] ** 2; d += (F.re[i] - G.re[i]) ** 2 + (F.im[i] - G.im[i]) ** 2; }
+  return d < 1e-6 * t;
+}
+function volWith(sg, mates) {
+  const cohs = mates.get(sg) || [], all = [sg, ...cohs];
+  if (!cohs.length) return { cohs, coh: false, beat: 0, one: null, told: false };
+  const line = cohs.every(m => volOneLine(sg.b, m.b) && (mates.get(m) || []).length === cohs.length && mates.get(m).every(q => all.includes(q)));
+  const beat = beatMm(all.map(m => m.b)), one = line && beat && cohs.every(m => volOneField(sg, m)) ? all : null;
+  return { cohs, coh: !one, beat, one, told: line && cohs.some(m => m.i < sg.i) };
+}
+/* the power (W) of such a field at each cut, over the length it stands for */
+function beatPower(all, ts) {
+  const A = all.map(({ b }, k) => { const J = popJ(b), n = Math.hypot(...J) || 1, a = Math.sqrt(volPw(all[k])) / n; return { b, J: J.map(v => v * a) }; }), b0 = A[0].b, per = (b0.ng || b0.n) / C_MM;
+  return Float64Array.from(ts, (t, j) => {
+    const h = 0.5 * ((ts[j + 1] ?? t) - (ts[j - 1] ?? t)); let p = 0;
+    for (const x of A) for (const y of A) {
+      const a = turnAt(y.b, t) - turnAt(x.b, t), P = x.J, Q = y.J, re = P[0] * Q[0] + P[1] * Q[1] + P[2] * Q[2] + P[3] * Q[3], im = P[0] * Q[1] - P[1] * Q[0] + P[2] * Q[3] - P[3] * Q[2];
+      p += meanTurn(((y.b.turns || 0) - (x.b.turns || 0)) * h * per) * (re * Math.cos(a) - im * Math.sin(a));
+    }
+    return Math.max(0, p);
+  });
 }
 /* the board as the light meets it: the board cut to the box the beams span (each to 2 m, as volCuts cuts them). A volume
    is kept under it, so a part moved where no light goes, which only makes the board bigger, leaves every volume worked
@@ -277,7 +308,7 @@ function volPackOf(spots, M, R) {
 }
 /* where a segment's volume is cut across it: its direction, height, and the distances along it,
    or null for none (no length, or off the board) */
-function volCuts(sg, bb, two, coh) {
+function volCuts(sg, bb, two, coh, beat) {
   const b = sg.b, L3 = b.len3 || b.len;
   if (!(L3 > 0)) return null;
   const d = b.d3 || [b.dx, b.dy, b.uz || 0], dl = Math.hypot(d[0], d[1], d[2]), e = d.map(v => v / dl);
@@ -300,6 +331,9 @@ function volCuts(sg, bb, two, coh) {
   const nw = clamp(Math.ceil(3 * (ub - ua)) + 1, 2, (two ? VOL_CUTS2 : VOL_CUTS) - 12), nu = clamp(Math.ceil((tb - ta) / (coh ? 5 : two ? 20 : 10)), 1, 12);
   for (let k = 0; k < nw; k++) set.add(+(tw + zR * Math.sinh(ua + (ub - ua) * k / (nw - 1))).toFixed(6));
   for (let k = 0; k <= nu; k++) set.add(+(ta + (tb - ta) * k / nu).toFixed(6));
+  // (and eight to each beat of a quick drive's light seen running along it)
+  const nb = beat > 0 ? Math.min(VOL_BEATS, Math.ceil(8 * (tb - ta) / beat)) : 0;
+  for (let k = 0; k <= nb && nb; k++) set.add(+(ta + (tb - ta) * k / nb).toFixed(6));
   // (the cuts are rounded to a nanometre, so one placed at an end can round past it: kept, at the end)
   return { e, z0, ts: Float32Array.from([...set].filter(t => t >= ta - 1e-6 && t <= tb + 1e-6).map(t => clamp(t, ta, tb)).sort((x, y) => x - y)) };
 }
@@ -311,19 +345,21 @@ export function volData(segs, tab, bb, only) {
   for (const sg of segs) {
     const b = sg.b;
     if (!b || (tab && b.bench !== tab) || (only && !only.has(sg.i))) continue;
-    const leg = volLegBase(sg.leg), F0 = sg.F0 || leg.field || {}, cohs = mates.get(sg) || [], coh = cohs.length > 0;
+    const W = volWith(sg, mates);
+    if (W.told) continue;
+    const leg = volLegBase(sg.leg), F0 = sg.F0 || leg.field || {}, { cohs, coh, one } = W;
     // a segment whose light interferes with its mates' is a map of their fields added, whatever its engine
     const two = sg.eng === '2d' || coh, Fd = sg.eng === '2d' && !coh ? volDecimate(leg.field || F0) : null;
-    const C = volCuts(sg, bb, two, coh);
+    const C = volCuts(sg, bb, two, coh, W.beat);
     if (!C) continue;
     const { e, z0, ts } = C, ranges = only instanceof Map ? only.get(sg.i) : null;
     // the launch's share of its laser (half each for an unpolarised one's two halves)
-    const Pw = volPw(sg), M = two ? accN(VOL_M2, 11, 81, 'vol') : accN(VOL_M, 24, 192, 'vol');     // (at the bench's accuracy)
+    const Pw = volPw(sg), PwAt = one ? beatPower(one, ts) : null, M = two ? accN(VOL_M2, 11, 81, 'vol') : accN(VOL_M, 24, 192, 'vol');     // (at the bench's accuracy)
     const I = new Float32Array(ts.length * (two ? M * M : M)), rmax = new Float32Array(ts.length), pack = new Float32Array(ts.length);
     let pk = 0;
     // the fields of a segment and its mates at a point on the bench (x, y) at height z0 + v
     // (each with its launch's polarisation as a direction only: its amplitude is in the field, and its power in Pw)
-    const members = coh ? [sg, ...cohs].map(m => { const L = trapLegPart(m, [m.b.x0, m.b.y0]), Jn = Math.hypot(...L.J) || 1; return { m, L, a: Math.sqrt(volPw(m)), J: L.J.map(v => v / Jn) }; }) : null;
+    const members = coh ? [sg, ...cohs].map(m => { const L = trapLegPart(m, [m.b.x0, m.b.y0]), Jn = Math.hypot(...L.J) || 1; return { m, L, a: Math.sqrt(volPw(m)), J: L.J.map(v => v / Jn), turns: !!m.b.turns }; }) : null;
     const nX = -b.dy, nY = b.dx;
     ts.forEach((t, j) => {
       if (ranges && !ranges.some(([j0, j1]) => j >= j0 && j < j1)) return;
@@ -374,7 +410,7 @@ export function volData(segs, tab, bb, only) {
             // (whether a mate has ended or not begun is judged where this cut crosses its axis, not point by point:
             // across a cut a mate at a slight angle is a few microns further along at one side than the other)
             if (m !== sg && (pr < -1e-3 || pr > m.b.len + 1e-3 || (pr > m.b.len - 1e-3 && t < b.len - 1e-3) || (pr < 1e-3 && t > 1e-3))) continue;
-            const f = volCutAt(L, G, -rx * m.b.dy + ry * m.b.dx, v, J), ph = -L.k * (clamp(pz0, 0, m.b.len) - pzc), c = Math.cos(ph), sn = Math.sin(ph);
+            const f = volCutAt(L, G, -rx * m.b.dy + ry * m.b.dx, v, J), ph = -L.k * (clamp(pz0, 0, m.b.len) - pzc) + (here[hi].turns ? turnAt(m.b, pzc) : 0), c = Math.cos(ph), sn = Math.sin(ph);
             acc[0] += a * (f[0] * c - f[1] * sn); acc[1] += a * (f[0] * sn + f[1] * c);
             acc[2] += a * (f[2] * c - f[3] * sn); acc[3] += a * (f[2] * sn + f[3] * c);
           }
@@ -400,7 +436,7 @@ export function volData(segs, tab, bb, only) {
           if (r <= x[0]) v = c.re[0] ** 2 + c.im[0] ** 2;
           else if (r >= x[n - 1]) v = 0;
           else { const f = (r - x[i0]) / (x[i0 + 1] - x[i0]), a = c.re[i0] ** 2 + c.im[i0] ** 2, bq = c.re[i0 + 1] ** 2 + c.im[i0 + 1] ** 2; v = a + (bq - a) * f; }
-          v *= Pw; I[j * M + m] = v; if (v > pk) pk = v;
+          v *= PwAt ? PwAt[j] : Pw; I[j * M + m] = v; if (v > pk) pk = v;
         }
         return;
       }
@@ -507,7 +543,9 @@ export function volShare(segs, tab, n, bb) {
   const chunks = [];
   for (const sg of segs) {
     if (!sg.b || (tab && sg.b.bench !== tab)) continue;
-    const two = sg.eng === '2d' || mates.has(sg), C = volCuts(sg, bb, two, mates.has(sg));
+    const W = volWith(sg, mates);
+    if (W.told) continue;
+    const two = sg.eng === '2d' || W.coh, C = volCuts(sg, bb, two, W.coh, W.beat);
     if (!C) continue;
     const nc = C.ts.length, per = two ? 20 : 1, k = two ? Math.min(n, nc) : 1, step = Math.ceil(nc / k);
     for (let j0 = 0; j0 < nc; j0 += step) chunks.push({ i: sg.i, r: [j0, Math.min(nc, j0 + step)], c: per * (Math.min(nc, j0 + step) - j0) });
@@ -762,6 +800,9 @@ function popSliceTimes(item, per, per2) {
       }
       if (more.length) ts = ts.concat(more).sort((a, b) => a - b).filter((t, i, A) => i === 0 || t - A[i - 1] > 1e-9 * Math.max(1, L.len));
     }
+    // (and eight to each beat of a quick drive's light seen running along it)
+    const beat = grouped ? beatMm(item.members.map(m => m.b)) : 0;
+    if (beat) { const L = sg.b.len, n = Math.min(400, Math.ceil(8 * L / beat)); ts = [...ts, ...Array.from({ length: n - 1 }, (_, k) => L * (k + 1) / n)].sort((a, b) => a - b).filter((t, i, A) => i === 0 || t - A[i - 1] > 1e-9 * Math.max(1, L)); }
     return ts;
 }
 // (a 2D leg works out the sums behind all its cuts together: see popLeg2's cutAhead)

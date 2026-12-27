@@ -54,7 +54,7 @@ import { clamp } from '../../../shared/core/limits.js';
 
 /* a QPD's rows: each output in volts, the light it adds in mW, and X and Y as shares of the sum (the beam's place) */
 /* what a photodiode's light, or its output, swings between as the drives go through their cycle; none where it stays put */
-const swingRow = (S, f) => (S && S[1] - S[0] > 1e-6 * Math.max(Math.abs(S[0]), Math.abs(S[1])) ? [['Swings', f(S[0]) + ' to ' + f(S[1])]] : []);
+const swingRow = (S, f) => (S && S[1] - S[0] > 1e-6 * Math.max(Math.abs(S[0]), Math.abs(S[1])) ? [['Swings', f(S[0]) + ' to ' + f(S[1]) + (S.most ? ' at most' : '')]] : []);
 function qpdRows(Q, f) {
   const row = (name, C) => [name, f(C.V) + ' V' + (C.sat ? ', at its limit' : '') + ' (' + f(C.mw) + ' mW of light)'];
   const share = C => Q.sum.mA ? ', ' + f(C.mA / Q.sum.mA) + ' of the sum' : '';

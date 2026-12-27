@@ -138,3 +138,13 @@ test('light that comes to a photodiode one way in many sidebands is summed by it
     near(q.dc, dc * w, 2e-3 * dc * w, 'its mean'); assert.ok(t.amp > 1e-3 * q.dc, 'a beat: arms 60 mm apart'); near(t.amp, 2 * w * Math.hypot(re, im), 5e-3 * t.amp, 'its beat at the drive');
   }
 });
+
+test('light through choppers and a modulator at unrelated frequencies swings from nothing to all that can pass, and no further', () => {
+  const chop = (id, x, f) => ({ type: 'chopper', id, name: id, x, y: 0, angle: 0, f, duty: 50, phase: 0 }), P = bandwidth => ({ type: 'detector', id: 'P', name: 'P', x: 200, y: 0, angle: 180, length: 10, material: 'custom', resp: 1, gain: 1000, vmax: 100, bandwidth });
+  const lay = (parts, bandwidth) => { E.EL.loadProject({ format: 'jekray', version: 1, light: { rays: false, envelope: true, field: false }, fibres: [], elements: [{ type: 'source', id: 'S', name: 'S', x: -100, y: 0, angle: 0, gauss: true, w0: 0.3, wavelength: 1064, pol: 's', power: 1 }, ...parts, P(bandwidth)] }); E.TRACE.setLastTraceKey(null); E.TRACE.traceScene(); return shownReading(by('P')).span; };
+  const M = { type: 'eom', id: 'M', name: 'M', x: 100, y: 0, angle: 0, length: 10, emode: 'amplitude', vpi: 5, bias: 90, fm: 30, beta: 1.08 }, most = (1 + Math.sin(1.08)) / 2;
+  let s = lay([chop('A', 0, 1), chop('B', 50, Math.SQRT2)], 1e12); near(s.mw[0], 0, 1e-9, 'two choppers, least'); near(s.mw[1], 1, 2e-4, 'most of 1 mW'); assert.ok(!s.mw.most);
+  s = lay([chop('A', 0, 1), chop('B', 50, 1000), M], 1e12); near(s.mw[0], 0, 1e-9, 'and a modulator, least'); near(s.mw[1], most, 2e-3, 'most'); assert.ok(!s.mw.most);
+  // (behind 1 MHz the modulator's swing is J1's and the harmonics' after a pole: a thirtieth of it, about a mean of a half)
+  s = lay([chop('A', 0, 1), chop('B', 50, 1000), M], 1e6); near(s.V[1], 0.5 + J(1, 1.08) / Math.hypot(1, 30), 2e-3, 'its volts'); near(s.mw[1], most, 2e-3, 'its light as before');
+});

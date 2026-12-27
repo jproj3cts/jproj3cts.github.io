@@ -5,7 +5,7 @@ import { hooks } from '../core/hooks.js';
 import { STUDY } from '../core/study.js';
 import { fmtHz, fmtHzApart } from '../core/format.js';
 import { C_MM, MODS } from '../core/modulators.js';
-import { clockAt, clockGrid, clocksOf, commonF0, leastIn, mostIn, sigRange, spanIs, spanOf, spanOn } from '../core/waveform.js';
+import { clockAt, clockGrid, clocksOf, commonF0, leastIn, mostIn, sigRange, spanIs, spanMade, spanOf, spanOn } from '../core/waveform.js';
 import { SB_MAX, combLost, driveMean, elecFft } from '../core/fastdrive.js';
 import { hornGeom, manyColours, pdResp, responsivity, rfBeam } from '../core/rf.js';
 import { num } from '../core/maths.js';
@@ -1430,7 +1430,8 @@ function momentReading(el) {
 }
 /* either, as the page is seen: what a readout gives where drives move the light, null where the bench's own reading stands */
 export const drivenReading = el => steadyReading(el) || momentReading(el);
-const spanV = S => { const R = sigRange(S); return [R.lo, R.hi]; };
+// (most: its ends are what it cannot pass, not known to be reached)
+const spanV = S => { const R = sigRange(S); return Object.assign([R.lo, R.hi], R.sure ? {} : { most: true }); };
 function lightReading(el, T) {
   if (!isDet(el) || el.mmw || !canDrive() || el.type === 'detector' && notRead(el)) return null;
   const R = solve();
@@ -1449,7 +1450,7 @@ function lightReading(el, T) {
     const W = scaled(P, 1);
     const B = (P.beat || (ch && ch !== 'all' ? qpdTones(el, ch) : pdSignal(el).tones)).filter(t => !t.incoh);
     for (const t of B) addTone(W.tones, t.f, t.amp * Math.cos(t.ph), t.amp * Math.sin(t.ph));
-    if (B.length && lit(ch, el)) spanIs(W, 0, Infinity, false);
+    if (B.length && lit(ch, el) && !spanOf(W)) spanIs(W, 0, Infinity, false);
     // (WI: its photocurrent, mA, where its colours have not all one responsivity)
     const WI = P.I ? currentOf(P, 0, B, false) : null;
     return { P, S, W, WI };
@@ -2338,8 +2339,8 @@ function drivesTogether(V, per, dets, ref, read, late, notes) {
     if (Array.isArray(q)) { if (q.length === 1) return per[q[0]][j]; const L = J.get(q.join()); return L.why ? refusedSig('W', 'drives that change each other\u2019s light, not followed together') : L.sig(L.js.indexOf(j)); }
     const S = q.of.map(o => make(o, j)), no = S.find(s => s.refused);
     if (no || S.length === 1) return no || S[0];
-    if (q.how === 'mul') return S.reduce((P, s) => mixer(P, scaled(s, 1 / ref[j]), 1));
-    const P = S.reduce((a, s) => sum(a, s, 1, 1)); P.dc -= (S.length - 1) * ref[j]; return P;
+    if (q.how === 'mul') { const U = S.map((s, i) => (i ? scaled(s, 1 / ref[j]) : s)); return spanMade(U.reduce((P, s) => mixer(P, s, 1)), U, true); }
+    const P = S.reduce((a, s) => sum(a, s, 1, 1)); P.dc -= (S.length - 1) * ref[j]; return spanMade(P, S, false, (S.length - 1) * ref[j]);
   };
   return { at: j => make(plan[j], j), lost };
 }
@@ -2635,7 +2636,7 @@ function opticalAt(drives, dets) {
         const Y = mine.map(([c, i]) => [c, lightOf(i)]), no = Y.find(([, y]) => y.refused);
         if (no) { R.set(detKey(D), no[1]); return; }
         P = beatsOn(P, Y);
-        if (lit(D.ch, D.el)) spanIs(P, 0, Infinity, false);         // (light, still: nothing at the least)
+        if (lit(D.ch, D.el) && !spanOf(P)) spanIs(P, 0, Infinity, false);         // (light, still: nothing at the least)
         P.beat = [];
       }
     }
@@ -2649,7 +2650,7 @@ function opticalAt(drives, dets) {
       const least = good(i);
       if (least > 0) I = spanOn(I, Object.assign({}, I, { tones: I.tones.filter(t => Math.hypot(t.re, t.im) > least) }));
       if (lit(D.ch, D.el) && !spanOf(I)) spanIs(I, 0, Infinity, false);
-      if (Y.length) { I = beatsOn(I, Y); if (lit(D.ch, D.el)) spanIs(I, 0, Infinity, false); }
+      if (Y.length) { I = beatsOn(I, Y); if (lit(D.ch, D.el) && !spanOf(I)) spanIs(I, 0, Infinity, false); }
       P.I = I;
     }
     R.set(detKey(D), P);
@@ -2677,7 +2678,14 @@ function beatsOn(P, Y) {
   }
   const top = mostIn(L, q => Math.hypot(q[1], q[2]), P.dc);
   for (const [f, re, im] of L) if (Math.hypot(re, im) > 1e-8 * top) { if (f > 1e-6) addTone(out.tones, f, re, im); else out.dc += re; }
-  return tidy(out);
+  // (each note as strong as the light at every moment, as a modulator's behind choppers is: the light is the drives' part times
+  // the notes', and its ends are theirs together)
+  const M = Object.assign(zero(''), { dc: 1 }), alike = P.dc > 0 && Y.every(([c, y]) => {
+    const k = y.dc / P.dc, m = new Map(y.tones.map(t => [t.f, t]));
+    addTone(M.tones, c.f, c.im ? 0 : k - 1, c.im ? k - 1 : 0);
+    return y.tones.length === P.tones.length && P.tones.every(t => { const u = m.get(t.f); return u && Math.hypot(u.re - k * t.re, u.im - k * t.im) <= 1e-5 * P.dc; });
+  });
+  return alike && P.tones.length ? spanMade(tidy(out), [P, tidy(M)], true) : tidy(out);
 }
 /* a photodiode's output, from the light on it (mW, through time): a current for a bare
    diode, a voltage through the amplifier of a photodetector, with the beat notes the light

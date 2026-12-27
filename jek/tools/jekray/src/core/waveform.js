@@ -48,6 +48,42 @@ export function clockAt(K, f) {
   for (let k = 0; k <= JOINT_NMAX; k++) for (const m of k ? [k, -k] : [0]) { const n = (f - m * K[1]) / K[0]; if (Math.abs(n) <= JOINT_NMAX + 0.5 && Math.abs(n - Math.round(n)) * K[0] <= 1e-8 * f) return [Math.round(n), m]; }
   return null;
 }
+/* the same with any number of clocks: where f stands on them, a whole number of each (up to most), or null. left: { n }, how
+   much more looking there may be */
+function placeOn(K, f, most, left) {
+  const d = K.length, N = Array(d).fill(0), tol = 1e-9 * Math.max(f, ...K);
+  const go = (i, r) => {
+    if (left && --left.n < 0) return false;
+    if (!i) { const n = Math.round(r / K[0]); N[0] = n; return Math.abs(n) <= most && Math.abs(n * K[0] - r) <= tol; }
+    let rest = 0; for (let k = 0; k < i; k++) rest += most * K[k];
+    const lo = Math.max(-most, Math.ceil((r - rest) / K[i])), hi = Math.min(most, Math.floor((r + rest) / K[i]));
+    // (from the least of it up: the first to fit)
+    const at = Math.min(hi, Math.max(lo, 0)), far = Math.max(at - lo, hi - at);
+    for (let k = 0; k <= far; k++) for (const m of k ? [at + k, at - k] : [at]) { if (m < lo || m > hi) continue; N[i] = m; if (go(i - 1, r - m * K[i])) return true; }
+    return false;
+  };
+  return go(d - 1, f) ? N : null;
+}
+/* the fewest frequencies these are made of, taken in turn, with whole numbers up to most of each; null past max of them */
+function madeOf(fs, max, most) {
+  let K = [];
+  for (const f of fs) {
+    if (K.length && placeOn(K, f, most)) continue;
+    let g = f;
+    K = K.filter(k => { const c = commonF0([{ f: k }, { f: g }], most); if (c) g = c; return !c; });
+    K.push(g); K.sort((a, b) => a - b);
+    if (K.length > max) return null;
+  }
+  return K;
+}
+/* have these waveforms, each given by its clocks, no moment in common: every moment of one comes round with every moment of
+   the others */
+export function clocksApart(Ks) {
+  const all = Ks.flat();
+  if (Ks.some(K => !K)) return false;
+  const K = madeOf(all, all.length, all.length > 3 ? 8 : JOINT_NMAX);
+  return !!K && K.length === all.length;
+}
 const size = t => Math.hypot(t.re, t.im), sizes = T => T.reduce((a, t) => a + size(t), 0);
 /* ---------- where a waveform's ends are known ----------
    A series cut off at its 99th harmonic no longer says where a square's flat top was: it rings a tenth of its step past it.
@@ -55,9 +91,24 @@ const size = t => Math.hypot(t.re, t.im), sizes = T => T.reduce((a, t) => a + si
    waveform reaches both ends; else it goes no further than them, as behind a single pole, which lags and never overshoots.
    Kept beside the signal, not in it, with its level and number of tones, so a copy changed since has none. */
 const spans = new WeakMap();
-export function spanIs(S, lo, hi, met = true) { spans.set(S, { lo: Math.min(lo, hi), hi: Math.max(lo, hi), met, dc: S.dc, n: S.tones.length }); return S; }
+export function spanIs(S, lo, hi, met = true, K = null) { spans.set(S, { lo: Math.min(lo, hi), hi: Math.max(lo, hi), met, K, dc: S.dc, n: S.tones.length }); return S; }
 export function spanOf(S) { const q = spans.get(S); return q && q.dc === S.dc && q.n === S.tones.length ? q : null; }
-export function spanOn(from, to, k = 1, add = 0, met = true) { const q = spanOf(from); return q ? spanIs(to, k * q.lo + add, k * q.hi + add, met && q.met) : to; }
+export function spanOn(from, to, k = 1, add = 0, met = true) { const q = spanOf(from); return q ? spanIs(to, k * q.lo + add, k * q.hi + add, met && q.met, q.K) : to; }
+/* a signal's clocks, those of what made it where they are known (spanIs's K) */
+export const sigClocks = S => { const q = spanOf(S), T = S.tones.filter(t => !t.incoh && t.f > 0); return q && q.K ? q.K : !T.length ? [] : T.length < S.tones.length ? null : clocksFor(T) || clocks3(T); };
+/* S, made of parts (signals) multiplied (mul) or added, less by: where the parts have no moment in common, every corner of their
+   ranges comes, so its ends are the parts' ends together, however many there are */
+export function spanMade(S, parts, mul, less = 0) {
+  const Ks = parts.map(sigClocks);
+  if (!clocksApart(Ks)) return S;
+  let sure = true, lo = mul ? 1 : -less, hi = lo;
+  for (const p of parts) {
+    const R = sigRange(p);
+    sure = sure && R.sure;
+    if (mul) { const c = [lo * R.lo, lo * R.hi, hi * R.lo, hi * R.hi]; lo = Math.min(...c); hi = Math.max(...c); } else { lo += R.lo; hi += R.hi; }
+  }
+  return isFinite(lo) && isFinite(hi) ? spanIs(S, lo, hi, sure, Ks.flat()) : S;
+}
 /* ---------- a cut-off series ----------
    Ten harmonics or more with the last still over a thousandth of the strongest: a waveform with steps in it, whose series
    stops short. One that has died away is the waveform itself and is left as it is, however many tones it has. */
@@ -86,6 +137,23 @@ function clocksFor(T) {
   // (many tones: by the strongest, so long as the rest are made of the same two)
   const few = T.length > 60 ? T.slice().sort((a, b) => size(b) - size(a)).slice(0, 60).map(t => t.f) : null;
   return few ? clocksOf(few, T.map(t => t.f)) : clocksOf(T.map(t => t.f));
+}
+/* three clocks, where the tones are made of three: found from the strongest, and every one of them on them; places: { K, T, at }, the tones by
+   strength and where each stands */
+const LOOKS = 3e7;
+function clocks3(T, places) {
+  if (T.length > 1.5e5) return null;
+  T = T.slice().sort((a, b) => size(b) - size(a));
+  let K = madeOf(T.slice(0, 60).map(t => t.f), 3, JOINT_NMAX);
+  const left = { n: LOOKS }, at = [];
+  for (let i = 0; K && i < T.length; i++) {
+    const q = placeOn(K, T[i].f, JOINT_NMAX, left);
+    if (q) { at.push([q[0], q[1] || 0, q[2] || 0]); continue; }
+    // (one the strongest do not make, a quick drive's behind a slow photodiode: its clock is one of the three)
+    if (left.n < 0 || K.length === 3) return null;
+    K = madeOf([...K, T[i].f], 3, JOINT_NMAX); i = -1; at.length = 0;
+  }
+  return !K ? null : places ? { K, at, T } : K;
 }
 const nextPow2 = n => { let M = 1; while (M < n) M <<= 1; return M; };
 /* the waveform over the clocks' cycles, A moments of the first (running fastest) by B of the second, from [[n, m, re, im], …] */
@@ -136,8 +204,57 @@ function endOf(L, G, A, B, sg) {
   }
   return sg * most;
 }
+/* the least and most of tones on three clocks, as over two: a grid of a moment of each, its highest places followed to their tops */
+const GRID3 = 1 << 21;
+function range3(T) {
+  const q = clocks3(T, true);
+  if (!q) return null;
+  let L = q.T.map((t, i) => [...q.at[i], t.re, t.im]);
+  const top = [0, 1, 2].map(k => mostIn(L, x => Math.abs(x[k]), 0));
+  { const c = [0, 1, 2].map(k => cutOff(L.map(x => [Math.abs(x[k]), Math.hypot(x[3], x[4])]))); if (c.some(Boolean)) L = L.map(x => { let g = 1; for (let k = 0; k < 3; k++) g *= jackson(Math.abs(x[k]), c[k]); return [x[0], x[1], x[2], g * x[3], g * x[4]]; }); }
+  let D = null;
+  for (const fine of [FINE, FINE / 2, 2.02]) { const d = top.map(n => nextPow2(fine * Math.max(2, n))); if (d[0] * d[1] * d[2] <= GRID3) { D = d; break; } }
+  if (!D) return null;
+  const [A, B, C] = D, re = new Float64Array(A * B * C), im = new Float64Array(A * B * C), w = (n, N) => ((n % N) + N) % N;
+  for (const [n, m, k, x, y] of L) { const i = (w(k, C) * B + w(m, B)) * A + w(n, A); re[i] += x; im[i] -= y; }
+  for (let i = 0; i < B * C; i++) elecFft(re.subarray(i * A, (i + 1) * A), im.subarray(i * A, (i + 1) * A));
+  const along = (N, step, starts) => { const u = new Float64Array(N), v = new Float64Array(N); for (const s of starts) { for (let b = 0; b < N; b++) { u[b] = re[s + b * step]; v[b] = im[s + b * step]; } elecFft(u, v); for (let b = 0; b < N; b++) { re[s + b * step] = u[b]; im[s + b * step] = v[b]; } } };
+  along(B, A, (function* () { for (let c = 0; c < C; c++) for (let a = 0; a < A; a++) yield c * A * B + a; })());
+  along(C, A * B, (function* () { for (let i = 0; i < A * B; i++) yield i; })());
+  const end = sg => {
+    const P = [], N = [A, B, C], S = [1, A, A * B], d = N.map(n => 2 * Math.PI / n);
+    let most = -Infinity;
+    for (let i = 0; i < re.length; i++) {
+      const v = sg * re[i];
+      if (v > most) most = v;
+      if (P.length === TOPS && v <= P[TOPS - 1][0]) continue;
+      const at = [i % A, Math.floor(i / A) % B, Math.floor(i / (A * B))];
+      if (at.some((a, k) => sg * re[i + (a + 1 === N[k] ? 1 - N[k] : 1) * S[k]] > v || sg * re[i + (a ? -1 : N[k] - 1) * S[k]] > v)) continue;
+      P.push([v, at.map((a, k) => a * d[k])]); P.sort((p, q) => q[0] - p[0]); P.length = Math.min(P.length, TOPS);
+    }
+    for (let [v, x] of P) for (let k = 0; k < 12; k++) {
+      let f = 0; const g = [0, 0, 0], H = [0, 0, 0, 0, 0, 0];
+      for (const [n, m, l, a, b] of L) {
+        const p = n * x[0] + m * x[1] + l * x[2], c = Math.cos(p), s = Math.sin(p), u = sg * (a * c - b * s), z = -sg * (a * s + b * c);
+        f += u; g[0] += n * z; g[1] += m * z; g[2] += l * z; H[0] -= n * n * u; H[1] -= m * m * u; H[2] -= l * l * u; H[3] -= n * m * u; H[4] -= n * l * u; H[5] -= m * l * u;
+      }
+      if (f > most) most = f;
+      if (k && f <= v + 1e-9 * Math.abs(v)) break;
+      v = f;
+      // (Newton's step where it leads up, else each way's own, never past the next moment)
+      const [a, b, c, h, e, q] = H, D2 = a * b - h * h, D3 = a * (b * c - q * q) - h * (h * c - q * e) + e * (h * q - b * e);
+      let s;
+      if (a < 0 && D2 > 0 && D3 < 0) s = [(b * c - q * q) * g[0] + (e * q - h * c) * g[1] + (h * q - b * e) * g[2], (e * q - h * c) * g[0] + (a * c - e * e) * g[1] + (h * e - a * q) * g[2], (h * q - b * e) * g[0] + (h * e - a * q) * g[1] + D2 * g[2]].map(t => -t / D3);
+      else s = [a, b, c].map((z, i) => (z < 0 ? -g[i] / z / 3 : Math.sign(g[i]) * d[i] / 4));
+      const r = Math.max(1, ...s.map((t, i) => Math.abs(t) / d[i]));
+      x = x.map((t, i) => t + s[i] / r);
+    }
+    return sg * most;
+  };
+  return [end(-1), end(1), true];
+}
 /* the least and most of tones about nothing: [lo, hi, sure]. Over the cycle of the one frequency they are made of, or the two
-   cycles of the two (which share no period, so every pair of moments comes sooner or later). Of more, in families that share
+   cycles of the two (which share no period, so every pair of moments comes sooner or later), or the three of three. Of more, in families that share
    one: no more than the families' ends together (sure: false, unless there is nothing to line up) */
 function rangeOf(T, bound) {
   if (!T.length) return [0, 0, true];
@@ -145,10 +262,13 @@ function rangeOf(T, bound) {
   const K = clocksFor(T);
   if (K && K.length) {
     let L = onClocks(T, K);
-    if (!bound) L = smoothed(L, jackson);
+    // (several waveforms' steps together ring past what they reach, and the ends known are not always theirs)
+    if (!bound || K.length > 1) L = smoothed(L, jackson);
     const A = nextPow2(FINE * Math.max(2, topOf(L, 0))), B = K.length > 1 ? nextPow2(FINE * Math.max(2, topOf(L, 1))) : 1, G = clockGrid(L, A, B);
     return [endOf(L, G, A, B, -1), endOf(L, G, A, B, 1), true];
   }
+  const three = range3(T);
+  if (three) return three;
   const a = sizes(T);
   if (T.length > 400) return [-a, a, false];
   const sets = [];
@@ -157,7 +277,7 @@ function rangeOf(T, bound) {
   return sets.map(q => rangeOf(q, bound)).reduce((p, q) => [p[0] + q[0], p[1] + q[1], false], [0, 0, false]);
 }
 /* A signal's least, most and mean: { lo, hi, mean, sure }. sure: they are reached; false, where its tones are made of more than
-   two frequencies that share no period, and these are what it cannot pass. Kept by the signal itself, its level, its tones
+   three frequencies that share no period, and these are what it cannot pass. Kept by the signal itself, its level, its tones
    and what is known of its ends */
 const rangesKept = new Map(), KEPT = 80;
 function keyed(S, tag, make) {
@@ -176,8 +296,9 @@ function keyed(S, tag, make) {
 export function sigRange(S) {
   return keyed(S, 0, q => {
     if (q && q.met) return { lo: q.lo, hi: q.hi, mean: S.dc, sure: true };
+    // (a series cut off is drawn without its ringing, but where it is held between ends that are known)
     // (two lasers' beat has no steady phase: it lines up with everything)
-    const beat = sizes(S.tones.filter(t => t.incoh)), [a, b, sure] = rangeOf(S.tones.filter(t => !t.incoh && t.f > 0 && size(t) > 0), !!q);
+    const beat = sizes(S.tones.filter(t => t.incoh)), [a, b, sure] = rangeOf(S.tones.filter(t => !t.incoh && t.f > 0 && size(t) > 0), !!q && isFinite(q.lo) && isFinite(q.hi));
     let lo = S.dc + a - beat, hi = S.dc + b + beat;
     if (q) { lo = Math.max(lo, q.lo); hi = Math.min(hi, q.hi); }
     return { lo, hi, mean: S.dc, sure };

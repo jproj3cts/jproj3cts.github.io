@@ -29,7 +29,8 @@ test('two choppers and a modulator: tens of thousands of tones, and every one of
   near(amp(S, 30e6), j / 4, 1e-5, 'at 30 MHz');
   near(amp(S, 1), 2 * s(1) / 4, 1e-5, 'at 1 Hz'); near(amp(S, 1000), 2 * s(1) / 4, 1e-5, 'at 1 kHz');
   for (const [f, w] of [[1000, s(1) / 2], [3000, Math.abs(s(3)) / 2], [1, s(1) / 2], [1001, s(1) ** 2], [999, s(1) ** 2]]) for (const g of [30e6 + f, 30e6 - f]) near(amp(S, g), j * w, 1e-5, 'at ' + g + ' Hz');
-  assert.ok(sigRange(S).lo >= -1e-12 && !(sigRange(S).hi < 1), 'its range holds the light’s, nothing to 1 mW: ' + JSON.stringify(sigRange(S)));
+  // (the choppers open, the modulator lets (1 + sin β) / 2 through at the most)
+  const R = sigRange(S); near(R.lo, 0, 1e-12, 'its least'); near(R.hi, (1 + Math.sin(1.08)) / 2, 1e-4, 'its most'); assert.ok(R.sure);
 });
 test('the greatest and least of a list longer than a call takes arguments', () => {
   const L = Array.from({ length: 4e5 }, (_, i) => Math.sin(i));

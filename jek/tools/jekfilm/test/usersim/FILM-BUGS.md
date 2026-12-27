@@ -225,3 +225,5 @@ The same, its controls, saving and PDFs, checked by another agent (mouse and key
   seen round the layers' buttons; "X is closed" stays after New; "Failed to fetch".
 
 Sixth round, merged: FB-108 420060c2 (0 unwarned misses in 8,783 limits on 3,400 fresh stacks; 17 before) · FB-109 b6faa49c.
+Seventh round, merged (2a4cff39): FB-110 to FB-121. Left: the PDF can ask for T to be measured but draws only R; a splitter's limits given in Make it get no verdict on Design; a `#cloud=` link opened while the
+service is down has to be opened again.

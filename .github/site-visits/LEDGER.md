@@ -27,3 +27,5 @@ Each was checked on the built page. State: fixed (on `claude/qa-website`), to ag
 | W20 | Calculators | Formulas load from another company's server (cdn.jsdelivr.net); the docs have their own copy of a library for it | script | left, to mention |
 | W21 | JEKrf (app) | Still offers Quote now for RF lenses | reading | owner |
 | W22 | Site header | Off the screen once scrolled | E9 | left |
+
+`proposal-1.patch`: the wording, cuts and menu proposed to the owner on 27 Dec 2026, not yet agreed. Delete it once they are applied or turned down.

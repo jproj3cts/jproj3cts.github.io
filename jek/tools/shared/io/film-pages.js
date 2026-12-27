@@ -23,20 +23,20 @@ function stext(g, t, x, y, o) {
 }
 /* how wide a line of writing is, from the standard fonts' own widths (Helvetica's by kind of letter, a little over; every
    letter of Courier is 0.6 of its size): the pages are laid out without a canvas to measure on */
-const FP_WIDE = [[/[ .,:;'|!ijlI()[\]·/]/, 0.34], [/[frt-]/, 0.36], [/[α-ω≤≥]/, 0.61], [/[mM%]/, 0.89], [/[wW]/, 0.95], [/[ABCDEFGHKNOPQRSTUVXYZ&]/, 0.78], [/[ -?[-~–°“”‘’]/, 0.6]];
+const FP_WIDE = [[/[ \u00a0.,:;'|!ijlI()[\]·/]/, 0.34], [/[frt-]/, 0.36], [/[α-ω≤≥]/, 0.61], [/[mM%]/, 0.89], [/[wW]/, 0.95], [/[ABCDEFGHKNOPQRSTUVXYZ&]/, 0.78], [/[ -?[-~–°“”‘’]/, 0.6]];
 // (Greek letters and ≤ are the Symbol font's: io/pdf.js)
 const swide = (t, o) => { t = String(t); return (o.size || 9) * (o.bold ? 1.04 : 1) * (o.mono ? 0.6 * t.length : [...t].reduce((w, c) => w + (FP_WIDE.find(q => q[0].test(c)) || [0, 1.02])[1], 0)); };
-/* t on as many lines as it takes to keep within w, a word longer than a line broken where it must be */
+/* t on as many lines as it takes to keep within w, a word longer than a line broken where it must be, and ≤ or ≥ kept with what follows it */
 function sfit(t, w, o) {
   const out = []; let line = '';
-  for (let word of String(t).split(' ')) {
+  for (let word of String(t).replace(/([≤≥]) /g, '$1\u00a0').split(' ')) {
     if (line && swide(line + ' ' + word, o) <= w) { line += ' ' + word; continue; }
     if (line) out.push(line);
     while (swide(word, o) > w && word.length > 1) { let n = 1; while (swide(word.slice(0, n + 1), o) <= w) n++; out.push(word.slice(0, n)); word = word.slice(n); }
     line = word;
   }
   out.push(line);
-  return out;
+  return out.map(l => l.replace(/\u00a0/g, ' '));
 }
 const swrap = (t, n) => sfit(t, 0.6 * n, { size: 1, mono: true });
 /* the pages as they are laid out: g the one being drawn on, y where its next line goes; what does not fit above the
@@ -135,7 +135,7 @@ function specPages(PageContext, f, o, named) {
     ['Substrate', subLabelOf(f.spec.sub) + (isFinite(s.ns) ? ', n = ' + s.ns.toFixed(4) + ' at ' + N(s.design) + ' nm' + (s.nsAt && s.hi > s.lo && isFinite(s.nsAt(s.lo)) && isFinite(s.nsAt(s.hi)) ? ', ' + s.nsAt(s.lo).toFixed(4) + ' to ' + s.nsAt(s.hi).toFixed(4) + ' over ' + N(s.lo) + '–' + N(s.hi) + ' nm' : '') : ', ' + subNoIndex(f.spec.sub, s.design))], ['Materials', [...new Set(f.layers.map(L => layerMaterial(L)))].join(', ') || 'None: the bare substrate'], ['Incident medium', mediumText(s.n0).replace(/^a/, 'A') + (air ? ' (n = ' + N(s.n0) + ')' : '')]]);
   const rows = makeLimits(f, s, M), gives = rows.length ? rows : suggestedLimits(f, s, M), none = noFigures(f, s), judged = 'One coated surface at ' + angles + ' angle of incidence, ' + pol + ' polarisation: its reflectance R, and its transmittance T into the substrate.';
   shead(pg, rows.length ? 'Performance' : 'What the design gives');
-  spara(pg, judged + (rows.length ? ' The coating is accepted when each limit below is met over its wavelengths' + (s.theta > s.theta0 ? ' at every angle, a mean being over the wavelengths at one angle.' : '.')
+  spara(pg, judged + (rows.length ? ' The coating is accepted when each limit below is met over its wavelengths' + (s.theta > s.theta0 ? ' at every angle' + (rows.some(isMean) ? ', a mean being over the wavelengths at one angle.' : '.') : '.')
     : ' No limits on its performance are ordered. These are the design’s own figures, for information, and no conditions of acceptance.'));
   if (none) spara(pg, none + ': the design has no figures' + (rows.length ? ', and meets no limit.' : '.'));
   else if (unjudgedWords(rows)) spara(pg, 'The design cannot be judged by every limit. ' + unjudgedWords(rows) + '.');
@@ -195,7 +195,7 @@ function specPages(PageContext, f, o, named) {
   const run = none ? null : o.tol || null;
   if (run) {
     shead(pg, 'Tolerance', 130);
-    spara(pg, 'Each layer’s thickness off by a normal error of σ = ' + run.tol.sigma + (run.tol.kind === 'rel' ? '% of the layer' : ' nm') + ', σ being how far a layer is typically off (two in three are within it), over ' + run.tol.runs + ' runs, judged at ' + angles + ' as the ' + (rows.length ? 'limits' : 'figures') + ' on page 1 are' + (s.theta > s.theta0 ? ', a mean at its worst angle' : '') + '. 9 runs in 10: the value nine runs in ten do as well as or better than.');
+    spara(pg, 'Each layer’s thickness off by a normal error of σ = ' + run.tol.sigma + (run.tol.kind === 'rel' ? '% of the layer' : ' nm') + ', σ being how far a layer is typically off (two in three are within it), over ' + run.tol.runs + ' runs, judged at ' + angles + ' as the ' + (rows.length ? 'limits' : 'figures') + ' on page 1 are' + (s.theta > s.theta0 && run.rows.some(isMean) ? ', a mean at its worst angle' : '') + '. 9 runs in 10: the value nine runs in ten do as well as or better than.');
     pg.y += 4;
     stable(pg, [{ label: '', w: 140 }, { label: 'Nominal', w: 110, align: 'right', mono: true }, { label: 'Median', w: 110, align: 'right', mono: true }, { label: '9 runs in 10', w: 110, align: 'right', mono: true }],
       run.rows.filter(r => r.key !== 'merit').map(r => { const l = (rows.find(q => q.key === r.key && !q.own) || {}).value; return [r.label + ' (%)', limText(100 * r.nominal, r.op, l), limText(100 * r.median, r.op, l), limText(100 * r.nine, r.op, l)]; }));

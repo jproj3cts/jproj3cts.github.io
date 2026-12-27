@@ -88,3 +88,7 @@ test('the specification marks such a limit, asks for no curve there, and the fil
   const csv = filmCsv(f); assert.match(csv, /R max,8500–10000 nm,≤ 1,cannot be judged: N-BK7 has no index at 8500–10000 nm/); assert.ok(!/NaN/.test(csv) && !/^(8[5-9]|9)\d+,/m.test(csv));
   const L = filmDataSet(f).items.find(i => i.name === 'limits').cols; assert.deepEqual(L.find(c => c.name === 'cannot be judged').values, ['', 'N-BK7 has no index at 8500–10000 nm']);
 });
+test('means are explained where one is ordered, and nowhere else (FB-132)', () => {
+  const says = (limits, more) => { const f = glass(limits, {}, { theta: 30, ...more }); return filmSpecRecs(Page, f, { tol: filmTolerance(f.layers, filmSpec(f), { runs: 10 }) }).map(p => p.t.join(' ')).join(' '); };
+  assert.match(says({ max: 5, mean: 5 }), /at every angle, a mean being over the wavelengths at one angle\./); const t = says({ min: 1, max: 99 }, { target: 'split' }); assert.match(t, /over its wavelengths at every angle\./); assert.ok(!/a mean (being|at its)/.test(t));
+});

@@ -187,7 +187,11 @@ export async function checkDesign(pw, base, shots) {
       const R = await p.evaluate(() => { const J = window.JEKfilm, f = J.film(); J.tab('make'); const v = +document.querySelector('#filmLimits td.mono').textContent; J.tab('design'); return v; }), low = Math.floor(R * 1000 - 1) / 1000;
       await load(p, { spec: { target: 'split', lo: 550, hi: 550, design: 550 }, layers: [{ n: 2.1, d: 40 }, { n: 1.46, d: 60 }], make: { limits: { min: low, max: 5 } } }); await p.evaluate(() => window.JEKfilm.search('needle')); const rows = await p.$$eval('#filmVerdict p', q => q.map(x => x.className)); is('held', rows.sort().join(), 'miss,ok');
       ok('A search that lessens one miss keeps the limit that was met', !got.length, [got, R, low]);
-      await done('Limits not judged');
+      got.length = 0; await load(p, { spec: { target: 'edge', edge: 600, passBelow: false, lo: 450, hi: 750 }, layers: [{ n: 2.1, d: 0.5 }, { n: 1.46, d: 94 }], make: { limits: { refl: 90 } } });
+      const alone = () => p.evaluate(() => { const out = [], w = document.createTreeWalker(document.getElementById('filmBody'), NodeFilter.SHOW_TEXT); for (let n; (n = w.nextNode());) for (const m of n.data.matchAll(/\S+ [≤≥]/g)) { const r = document.createRange(); r.setStart(n, m.index); r.setEnd(n, m.index + m[0].length); if (r.getClientRects().length > 1 && n.parentElement.offsetParent) out.push(m[0]); } return out; });
+      for (const w of [1024, 1100, 1366]) { await p.setViewportSize({ width: w, height: 700 }); for (const font of [1, 1.1, 1.2, 1.35, 1.5]) { await p.evaluate(f => { document.getElementById('filmBody').style.zoom = f; }, font); got.push(...await alone()); } } await p.evaluate(() => { document.getElementById('filmBody').style.zoom = ''; });
+      await p.evaluate(() => window.JEKfilm.tab('tolerance')); if (!await p.locator('#filmField svg').count()) await p.click('#filmFieldShow'); const depths = await p.$$eval('#filmFieldTable tbody tr', t => t.map(r => r.lastElementChild.textContent)); if (!depths.includes('0.5') || depths.some(d => /×/.test(d))) got.push(depths);
+      ok('No ≤ or ≥ is parted from its name, and half a nanometre is written 0.5', !got.length, got); await done('Limits not judged');
     }
     // ---------- the plots: a mirror's on the scale its curve needs, s and p apart, one colour one thing, the bare surface, the readout, the writing's size
     {

@@ -301,8 +301,10 @@ function substrateCell(S) {
 /* the reflectance needed, given with the target: the limit of Make it that stands for it, by its name there (shared/core/film-make.js). A
    splitter's is the reflectance wanted and the tolerance on it */
 const FILM_NEED = { ar: [['max', 'R max']], hr: [['min', 'R min']], edge: [['refl', 'R min, reflected side'], ['pass', 'R max, passed side']], split: [] };
-const needRow = ([key, label]) => propRow(h('span', { title: 'The reflectance needed. It is the limit of this name in Make it, and in the specification' }, label + (/max/.test(label) ? ' \u2264' : ' \u2265')), numBox({ value: film.make.limits[key] === undefined ? '' : String(film.make.limits[key]), placeholder: 'none given', label: label + ' needed (%)', name: label, unit: '%', cls: 'rt-lnum film-need', within: FILM_WITHIN.pct, none: 'none given',
+const needRow = ([key, label]) => propRow(h('span', { title: 'The reflectance needed. It is the limit of this name in Make it, and in the specification' }, ...signsKept(label + (/max/.test(label) ? ' \u2264' : ' \u2265'))), numBox({ value: film.make.limits[key] === undefined ? '' : String(film.make.limits[key]), placeholder: 'none given', label: label + ' needed (%)', name: label, unit: '%', cls: 'rt-lnum film-need', within: FILM_WITHIN.pct, none: 'none given',
   now: () => film.make.limits[key], emptied: () => 'none given now', refused: render, take: v => edit(f => setLimit(f.make, key, v)), empty: () => edit(f => setLimit(f.make, key, undefined)) }), '%');
+/* words with each ≤ or ≥ kept on the line of the word before it and the figure after */
+const signsKept = t => t.split(/(\S+ [≤≥](?: \S+)?)/).map((x, i) => (i % 2 ? h('span', { class: 'film-nowrap' }, x) : x));
 /* an angle a figure is at: as it was given, where it is one of those, else to a hundredth of a degree */
 const placeDeg = (d, spec) => { const g = [spec.theta0 || 0, spec.theta].find(x => Math.abs(x - d) < 1e-6); return g === undefined ? specNum(+d.toFixed(2)) + '°' : degText(g); };
 /* the angles judged, in words, where there is more than one */
@@ -312,7 +314,7 @@ const angleSpan = spec => (spec.theta > (spec.theta0 || 0) ? ' and ' + specNum(s
 function verdict(spec, lims, q) {
   const at = w => specNum(+w.nm.toFixed(1)) + ' nm' + (spec.theta > (spec.theta0 || 0) ? ' and ' + placeDeg(w.deg, spec) : '');
   const rank = r => (r.ok ? 2 : r.why ? 1 : 0), one = r => ': ' + limitWords(r) + ' over ' + r.where;
-  const says = lims.slice().sort((a, b) => rank(a) - rank(b)).map(r => (r.why ? h('p', { class: 'unjudged' }, h('b', null, 'Cannot be judged'), one(r) + '. ' + r.why + '.') : h('p', { class: r.ok ? 'ok' : 'miss' }, h('b', null, r.ok ? 'Met' : 'Not met'), one(r) + angleSpan(spec) + '. The design gives ' + dsLim(r.design, r.op, r.value) + '%' + (r.at.nm === undefined ? spec.theta > (spec.theta0 || 0) ? ', at ' + placeDeg(r.at.deg, spec) + ', the worst angle' : '' : ', at ' + at(r.at)) + '.')));
+  const says = lims.slice().sort((a, b) => rank(a) - rank(b)).map(r => (r.why ? h('p', { class: 'unjudged' }, h('b', null, 'Cannot be judged'), ...signsKept(one(r) + '. ' + r.why + '.')) : h('p', { class: r.ok ? 'ok' : 'miss' }, h('b', null, r.ok ? 'Met' : 'Not met'), ...signsKept(one(r) + angleSpan(spec) + '. The design gives ' + dsLim(r.design, r.op, r.value) + '%' + (r.at.nm === undefined ? spec.theta > (spec.theta0 || 0) ? ', at ' + placeDeg(r.at.deg, spec) + ', the worst angle' : '' : ', at ' + at(r.at)) + '.'))));
   if (!says.length && q === 'R') { const w = judgedWorst(film.layers, spec); if (w) says.push(h('p', null, w.what[0].toUpperCase() + w.what.slice(1) + ' over ' + rangeText([spec.lo, spec.hi]) + angleSpan(spec) + ': ' + dsLim(100 * w.v, w.op, limitOf(lims, 'R', w.op === 'le' ? 'max' : 'min')[1]) + '%, at ' + at(w) + '.')); }
   return says.length ? h('div', { class: 'film-verdict', id: 'filmVerdict' }, ...says) : null;
 }
@@ -661,6 +663,8 @@ function aimLine() {
 const FIELD_KEY = 'jek-film-field';
 const fieldView = (() => { try { return { pol: 's', ...JSON.parse(localStorage.getItem(FIELD_KEY) || '{}'), nm: null, deg: null }; } catch (err) { return { open: false, pol: 's', nm: null, deg: null }; } })();
 const keepField = () => { try { localStorage.setItem(FIELD_KEY, JSON.stringify({ open: !!fieldView.open, pol: fieldView.pol })); } catch (err) { /* this visit only */ } };
+/* a depth in the stack, in nm: to a tenth, or, nearer the surface than one, to two figures */
+const depthText = z => (z && z < 0.1 ? specNum(+z.toPrecision(2)) : z.toFixed(1));
 /* the field for the coating here, at the wavelength and angle chosen (λ₀ and the smallest angle judged unless set) */
 export function filmField(f, o = {}) {
   const spec = filmSpec(f), nm = o.nm || spec.design, deg = o.deg !== undefined && o.deg !== null ? o.deg : spec.theta0 || 0, pol = o.pol || 's';
@@ -698,10 +702,10 @@ function fieldCard(spec) {
   // (a peak on a boundary is in both of the layers that meet there)
   const two = k => (F.jumps ? F.sides[k].map(v => dsFix(v, 3)).join(' | ') : dsFix(F.edges[k], 3));
   const rows = [['Outer surface', two(0), '0.0'],
-    ['Highest, ' + (F.jumps || onto < 0 ? 'in layer ' + layer(hi.layer) + (onto < 0 ? '' : onto === hi.layer ? ', at its inner side' : ', at its outer side') : onto ? 'between ' + between(onto) : 'at the outer surface'), dsFix(hi.E2, 3), dsFix(hi.z, 1)],
-    ['Highest at an interface', dsFix(edge.v, 3), dsFix(F.bounds[edge.k], 1)],
-    ...F.bounds.slice(1, -1).map((z, i) => ['Between ' + between(i + 1), two(i + 1), dsFix(z, 1)]),
-    ['Into the substrate', dsFix(F.E2[F.E2.length - 1], 3), dsFix(F.bounds[F.bounds.length - 1], 1)]];
+    ['Highest, ' + (F.jumps || onto < 0 ? 'in layer ' + layer(hi.layer) + (onto < 0 ? '' : onto === hi.layer ? ', at its inner side' : ', at its outer side') : onto ? 'between ' + between(onto) : 'at the outer surface'), dsFix(hi.E2, 3), depthText(hi.z)],
+    ['Highest at an interface', dsFix(edge.v, 3), depthText(F.bounds[edge.k])],
+    ...F.bounds.slice(1, -1).map((z, i) => ['Between ' + between(i + 1), two(i + 1), depthText(z)]),
+    ['Into the substrate', dsFix(F.E2[F.E2.length - 1], 3), depthText(F.bounds[F.bounds.length - 1])]];
   out.append(h('div', { class: 'rt-lpair' }, miniTable('filmFieldTable', 'Field in the stack', ['Where', '|E|²', 'Depth (nm)'], rows, 'Dashed lines on the plot: the interfaces.' + (F.jumps ? ' There |E|² jumps for p at an angle: the outer side | the inner side.' : ''), true), pl));
   out.querySelector('.film-twrap').classList.add('film-long');
   return out;
@@ -742,7 +746,7 @@ function tolCard() {
     h('thead', null, h('tr', null, ...['', 'Nominal', 'Median', '9 runs in 10'].map((t, k) => h('th', { scope: 'col', class: k ? 'n' : null }, t)))),
     h('tbody', null, ...rows.map(r => h('tr', null, h('th', { scope: 'row', class: 'lbl' }, r[0]), ...r.slice(1).map(v => h('td', { class: 'n mono' }, v))))))));
   const pl = h('div');
-  out.append(h('p', { class: 'rt-lsub' }, sigma + '9 runs in 10 do as well as the last column, or better.' + (filmSpec(film).theta > (filmSpec(film).theta0 || 0) ? ' The table is over all the angles judged, ' + 'R mean at the worst of them, as Make it is; the plot is at ' + degText(filmSpec(film).theta0 || 0) + '.' : '')), h('div', { class: 'rt-lpair' }, tbl, pl));
+  out.append(h('p', { class: 'rt-lsub' }, sigma + '9 runs in 10 do as well as the last column, or better.' + (filmSpec(film).theta > (filmSpec(film).theta0 || 0) ? ' The table is over all the angles judged, ' + (res.rows.some(r => r.key === 'mean') ? 'R mean at the worst of them, ' : '') + 'as Make it is; the plot is at ' + degText(filmSpec(film).theta0 || 0) + '.' : '')), h('div', { class: 'rt-lpair' }, tbl, pl));
   const a0 = filmSpec(film).theta0 || 0;
   linePlotSvg(pl, { id: 'tol', H: 190, label: 'Reflectance at ' + degText(a0) + ' over ' + res.tol.runs + ' runs, σ ' + res.tol.sigma + (res.tol.kind === 'rel' ? ' %' : ' nm'), xTitle: 'Wavelength (nm)', yTitle: 'R (%)', xName: 'nm', yUnit: '%',
     yr: percentScale([...res.p5, ...res.p95, ...res.line.R].map(v => 100 * v).filter(isFinite), 'R').yr,
@@ -770,7 +774,7 @@ function yieldPart() {
   const out = h('div', { class: 'film-part', role: 'group', 'aria-label': 'Yield', id: 'filmYield' }, h('h3', null, 'Yield'));
   if (!Y.rows.length) {
     const s = suggestedLimits(film, filmSpec(film), film.make);
-    out.append(h('p', { class: 'film-yield', id: 'filmYieldNone' }, 'No limits are given, so there is nothing to judge the runs by.'), ...(s.length ? [h('p', { class: 'rt-lsub film-offer' }, 'Suggested: ' + s.map(limitWords).join(', ') + '. ', useThese(s))] : []));
+    out.append(h('p', { class: 'film-yield', id: 'filmYieldNone' }, 'No limits are given, so there is nothing to judge the runs by.'), ...(s.length ? [h('p', { class: 'rt-lsub film-offer' }, ...signsKept('Suggested: ' + s.map(limitWords).join(', ') + '. '), useThese(s))] : []));
     return out;
   }
   const ops = { le: '≤ ', ge: '≥ ' }, can = Y.rows.filter(r => !r.why), missed = can.filter(r => !limitMet(r.nominal, r.op, r.value));

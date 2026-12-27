@@ -138,9 +138,11 @@ export function bandMean(b, f) {
 
 /* Its mean over the wavelengths at the worst of the angles: the largest it is at any of them (op 'le': a mean that is to be at most so much) or the
    smallest ('ge'), the angles read or not, and which: { v, deg }. That is what a limit on a mean is of, as a part is measured at one angle at a time.
-   Between the angles read the mean goes as the polynomial through all of them (they are Chebyshev's points); the top of that is then read itself.
+   Between the angles read the mean goes as the polynomial through all of them (they are Chebyshev's points); the top of that is then read itself, and where the two are not
+   the same (MEAN_NEAR, a ten-thousandth of a per cent) the mean is read at twice the angles, until they are.
    Where the critical angle is among them each wavelength has its own angles, and the mean has a corner: there it is read at angles of its own,
    crowded to either side of the corner, and the best of them closed in on. (Found once for a band.) */
+const MEAN_NEAR = 1e-6;
 export function bandMeanWorst(b, op) {
   const kept = b.meant || (b.meant = {}); if (kept[op]) return kept[op];
   const P = b.pieces[0], s = op === 'le' ? 1 : -1; let best = null;
@@ -149,9 +151,15 @@ export function bandMeanWorst(b, op) {
   // (f from lo to hi, its top inside: golden sections)
   const close = (f, lo, hi, n) => { const g = 0.6180339887498949; let c = hi - g * (hi - lo), d = lo + g * (hi - lo), fc = f(c), fd = f(d); for (let k = 0; k < n; k++) { if (fc > fd) { hi = d; d = c; fd = fc; c = hi - g * (hi - lo); fc = f(c); } else { lo = c; c = d; fc = fd; d = lo + g * (hi - lo); fd = f(d); } } return (lo + hi) / 2; };
   if (b.pieces.length === 1 && !P.part) {
-    const V = P.v.map((r, k) => take(evenMean(r), P.deg(P.t[k]))), w = new Float64Array(V.length), f = t => { angleWeights(P.t, t, w); let v = 0; for (let k = 0; k < V.length; k++) v += w[k] * V[k]; return s * v; };
-    const n = 4 * (V.length - 1), T = Array.from({ length: n + 1 }, (_, j) => (1 - Math.cos(Math.PI * j / n)) / 2), F = T.map(f); let j = 0; for (let i = 1; i <= n; i++) if (F[i] > F[j]) j = i;
-    if (j && j < n) meanAt(P.deg(close(f, T[j - 1], T[j + 1], 30)));
+    let t = P.t, V = P.v.map((r, k) => take(evenMean(r), P.deg(t[k])));
+    for (let turn = 0; ; turn++) {
+      const w = new Float64Array(V.length), f = x => { angleWeights(t, x, w); let v = 0; for (let k = 0; k < V.length; k++) v += w[k] * V[k]; return s * v; };
+      const n = 4 * (V.length - 1), T = Array.from({ length: n + 1 }, (_, j) => (1 - Math.cos(Math.PI * j / n)) / 2), F = T.map(f); let j = 0; for (let i = 1; i <= n; i++) if (F[i] > F[j]) j = i;
+      const top = close(f, T[Math.max(0, j - 1)], T[Math.min(n, j + 1)], 30), off = Math.abs(f(top) - s * meanAt(P.deg(top)));
+      if (off < MEAN_NEAR || turn === 3) break;
+      // (the curve is not the mean's there: read at twice the angles, those there are being every other one of them)
+      const all = curtisRule(2 * (t.length - 1)).t; V = all.map((x, k) => (k % 2 ? take(evenMean(b.nms.map(nm => b.at(nm, cosDeg(P.deg(x))))), P.deg(x)) : V[k / 2])); t = all;
+    }
   } else {
     // from the critical angle of the wavelengths, the least and the most (crit), outwards as a square
     const [a, z] = b.angles, c = b.crit.map(x => Math.min(z, Math.max(a, x))), ends = [...new Set([a, ...c, z])], n = Math.max(16, 2 * P.t.length), at = [];

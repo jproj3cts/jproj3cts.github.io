@@ -1,6 +1,6 @@
 import { randn, seededRng } from './numeric.js';
 import { coatSides, toEnd } from './coatdesign.js';
-import { bandGrid, bandMean, bandMeanWorst, bandRow, bandWorst, readCoat, readMerit } from './film-band.js';
+import { bandAs, bandGrid, bandMean, bandMeanWorst, bandRow, bandWorst, readCoat, readMerit } from './film-band.js';
 
 /* ==========================================================================
    Tolerancing: how a coating fares as made. Each run gives every layer a thickness error drawn from a normal
@@ -9,7 +9,7 @@ import { bandGrid, bandMean, bandMeanWorst, bandRow, bandWorst, readCoat, readMe
    merit judged at the same wavelengths and angles as the design's own, so at σ 0 they are one figure. Returned: the
    nominal curve (at the wavelengths the design is read at: film-band.js), the 5th, 50th and 95th percentiles at each wavelength, and the merit and the band's mean and largest
    reflectance as nominal, median and 90th percentile; the nominal curve as it is drawn, with its largest and smallest in it (line); the figures the coating is judged by (rows, by its target: an AR's
-   mean and largest R, a mirror's mean and smallest, a splitter's smallest and largest, an edge's smallest on the side it
+   mean and largest R, a mirror's mean and smallest, a splitter's smallest and largest and the least it lets through (T min), an edge's smallest on the side it
    reflects and largest on the side it passes), each over the angles judged as well, as Make it's limits are (a mean at the worst of them), with the value nine runs in ten do as well as or better than; and
    each run's stack (stacks), for the yield (core/film-make.js).
    ========================================================================== */
@@ -34,7 +34,8 @@ export function tolFigures(spec) {
   const worst = op => b => bandWorst(b, op).v, mean = op => ({ key: 'mean', label: 'R mean', op, of: b => bandMeanWorst(b, op).v });
   const min = { key: 'min', label: 'R min', op: 'ge', of: worst('ge') }, max = { key: 'max', label: 'R max', op: 'le', of: worst('le') };
   if (spec.target === 'hr') return [mean('ge'), min];
-  if (spec.target === 'split') return [min, max];
+  // (what is let through too, which a splitter is judged by as much: what R leaves, unless a layer absorbs)
+  if (spec.target === 'split') return [min, max, { key: 'tmin', label: 'T min', op: 'ge', of: b => { const T = bandAs(b, 'T'); return T.whole ? 1 - bandWorst(b, 'le').v : bandWorst(T, 'ge').v; } }];
   if (spec.target !== 'edge') return [mean('le'), max];
   const side = coatSides(spec);
   return [{ key: 'refl', label: 'R min, reflected side', op: 'ge', on: side.refl, of: worst('ge') }, { key: 'pass', label: 'R max, passed side', op: 'le', on: side.pass, of: worst('le') }].filter(f => f.on);

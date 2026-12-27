@@ -217,7 +217,7 @@ test('the tolerance table: the figures the target is judged by, each with the va
   // the splitter's, judged from 40 to 50 degrees: the largest and the smallest of all of them, not of 40 alone (FB-119)
   { const f = load('splitter-45'), s = F.filmSpec(f), T = filmTolerance(f.layers, s, { sigma: 0, runs: 10 }), all = [], first = []; for (let d = 40; d <= 50; d++) for (let nm = s.lo; nm <= s.hi; nm++) { const R = stackR(f.layers, s.n0, s.nsAt(nm), Math.cos(d * Math.PI / 180), nm, s.pol); all.push(R); if (d === 40) first.push(R); }
     for (const [key, best] of [['min', Math.min], ['max', Math.max]]) { const r = T.rows.find(q => q.key === key); assert.ok(Math.abs(r.nine - best(...all)) < 1e-4 && r.nine === r.nominal, key); } assert.ok(Math.max(...all) - Math.max(...first) > 0.03, 'the two differ'); }
-  const want = { 'vcoat-1064': ['merit le', 'mean le', 'max le'], 'hr-1064': ['merit le', 'mean ge', 'min ge'], 'splitter-45': ['merit le', 'min ge', 'max le'], 'longpass-600': ['merit le', 'refl ge', 'pass le'] };
+  const want = { 'vcoat-1064': ['merit le', 'mean le', 'max le'], 'hr-1064': ['merit le', 'mean ge', 'min ge'], 'splitter-45': ['merit le', 'min ge', 'max le', 'tmin ge'], 'longpass-600': ['merit le', 'refl ge', 'pass le'] };
   for (const [slug, rows] of Object.entries(want)) {
     const f = load(slug), s = F.filmSpec(f), runs = 170, T = filmTolerance(f.layers, s, { sigma: 3, runs });
     assert.deepEqual(T.rows.map(r => r.key + ' ' + r.op), rows, slug);
@@ -461,4 +461,11 @@ test('what so many runs can tell of the yield: Wilson’s interval, against the 
   const lg = [0]; for (let i = 1; i <= 200; i++) lg[i] = lg[i - 1] + Math.log(i);
   for (const p of [0.03, 0.2, 0.5, 0.845, 0.98]) { let held = 0; for (let k = 0; k <= 200; k++) { const [a, b] = runsRange(k, 200).map(Number); if (100 * p >= a - 0.05 && 100 * p <= b + 0.05) held += Math.exp(lg[200] - lg[k] - lg[200 - k] + k * Math.log(p) + (200 - k) * Math.log(1 - p)); } assert.ok(held > 0.92 && held < 0.99, p + ': ' + held); }
   assert.equal(runsKnown(169, 200), 'From 200 runs the yield is known to be between 78.8% and 88.9%, 19 times in 20.');
+});
+test('a splitter’s tolerance table has T min, the same in every run as Make it gives it, a layer that absorbs or none (FB-132)', async () => {
+  const { filmTolerance } = await import('../../../shared/core/film-tol.js');
+  for (const layers of [[{ n: 2.1, d: 65 }, { n: 1.46, d: 94 }], [{ n: 1.46, d: 94 }, { n: 1, d: 12, metal: 'Ag' }]]) {
+    const f = F.normFilm({ spec: { target: 'split', lo: 500, hi: 600, design: 550, theta: 30 }, layers, make: { limits: { tmin: 40 } } }), s = F.filmSpec(f), T = filmTolerance(f.layers, s, { sigma: 2, runs: 20 }), r = T.rows.find(q => q.key === 'tmin'), of = L => limitsOf({ ...f, layers: L }, s, f.make).find(q => q.key === 'tmin').design / 100;
+    assert.deepEqual([r.label, r.op], ['T min', 'ge']); assert.ok(Math.abs(r.nominal - of(f.layers)) < 1e-6); assert.ok(Math.abs(r.nine - T.stacks.map(of).sort((a, b) => b - a)[17]) < 1e-5);
+  }
 });

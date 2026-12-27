@@ -7,6 +7,7 @@ import { filmMerit } from '../../../shared/core/film-band.js';
 import { makeLimits } from '../../../shared/core/film-make.js';
 import { toEnd } from '../../../shared/core/coatdesign.js';
 import { aimCame, aimStays, aimWords, filmAim, FILM_SEARCH } from '../../src/core/film-aim.js';
+import { FILM_THIN } from '../../src/core/film-opt.js';
 import { filmJob } from '../../src/core/film-jobs.js';
 import { ownR } from './fixed/own-stack.mjs';
 
@@ -75,4 +76,7 @@ test('where nothing can be done without breaking one the coating stays, and it i
   const d = { spec: { target: 'split', lo: 550, hi: 550, design: 550 }, layers: [{ n: 2.1, d: 40 }, { n: 1.46, d: 60 }] }, R = rowsOf(normFilm({ ...d, make: { limits: { min: 1 } } }), d.layers)[0].design, f = normFilm({ ...d, make: { limits: { min: R, max: R / 2 } } });
   for (const kind of KINDS) { const o = toEnd(filmJob(kind, f)); assert.deepEqual(o.layers.map(L => [L.n, L.d]), f.layers.map(L => [L.n, L.d]), kind); assert.equal(aimStays(o, rowsOf(f, o.layers)), 'Nothing found comes nearer without breaking R min, which is met: the coating stays as it was'); }
   assert.equal(aimStays({ before: 3, after: 2 }, [{ ok: true, label: 'R min' }]), ''); assert.equal(aimStays({ before: 0.5, after: 0.5 }, [{ ok: true, label: 'R min' }]), ''); assert.equal(aimStays({ before: 3, after: 3 }, [{ ok: false, label: 'R min' }]), '');
+});
+test('Add layers leaves none too thin to make (FB-132)', () => {
+  const f = longpass({ limits: { refl: 95, pass: 10, tpass: 90 } }), o = toEnd(filmJob('needle', f)); assert.ok(o.layers.every(L => L.d >= FILM_THIN), o.layers.map(L => L.d).join(' ')); assert.ok(o.after < 9 && o.added === o.layers.length - f.layers.length, o.after + ' ' + o.added);
 });

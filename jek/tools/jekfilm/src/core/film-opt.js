@@ -83,8 +83,14 @@ export function* needleSteps(layers, spec, opts = {}) {
     if (!(now < said * 0.999)) break;
     added += L.length - cur.length; cur = L; fCur = merit(L); said = now;
   }
-  // (limits still missed: the thicknesses alone may come nearer)
-  if (said > 1) { const o = yield* within(aimOptimising(cur, spec, aim), q => ({ round: rounds, of: rounds, part: (q.round - 1 + q.part) / q.of, layers: cur.length, merit: said })); if (o.after < said) { cur = o.layers; said = o.after; } }
+  // (limits still missed: the thicknesses alone may come nearer.
+  // One that comes out too thin to make is taken out, and the rest settled without it; the whole is kept only when it is still the nearer)
+  if (said > 1) for (let L = cur, k = 0; k < 4; k++) {
+    const o = yield* within(aimOptimising(L, spec, aim), q => ({ round: rounds, of: rounds, part: (q.round - 1 + q.part) / q.of, layers: L.length, merit: said })), clean = withoutThin(o.layers), v = clean.length < o.layers.length ? aim.merit(clean, spec) : o.after;
+    if (v < said) { added += clean.length - cur.length; cur = clean; said = v; }
+    if (clean.length === o.layers.length || !clean.some(x => !x.metal)) break;
+    L = clean;
+  }
   return { layers: cur, before, after: said, added };
 }
 /* The materials chosen: each dielectric layer tried as each material of the list, keeping its optical thickness (so a

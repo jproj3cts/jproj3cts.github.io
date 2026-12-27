@@ -10,7 +10,7 @@ was=$(gsettings get org.gnome.mutter auto-maximize)
 trap 'gsettings set org.gnome.mutter auto-maximize "$was"; echo "ended $(date -u +%H:%M), auto-maximize back to $was"' EXIT
 trap 'exit 1' INT TERM HUP
 gsettings set org.gnome.mutter auto-maximize false
-git archive c0ddb16b | tar -x -C "$SITE"; git archive c488b3ae | tar -x -C "$OLD"
+git -C "$(git rev-parse --show-toplevel)" archive c0ddb16b | tar -x -C "$SITE"; git -C "$(git rev-parse --show-toplevel)" archive c488b3ae | tar -x -C "$OLD"
 echo "began $(date -u +%H:%M); load $(cut -d' ' -f1-3 /proc/loadavg); mains $(cat /sys/class/power_supply/AC/online)"
 export USERSIM_WINDOW=1
 go() { local site=$1 name=$2; shift 2; USERSIM_SITE=$site node speed.mjs "$@" --json "$OUT/$name.json" > "$OUT/$name.txt" 2>&1; echo "$name $(date -u +%H:%M)"; }

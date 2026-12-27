@@ -11,7 +11,7 @@ was=$(gsettings get org.gnome.mutter auto-maximize)
 trap 'gsettings set org.gnome.mutter auto-maximize "$was"; echo "ended $(date -u +%H:%M), auto-maximize back to $was"' EXIT
 trap 'exit 1' INT TERM HUP
 gsettings set org.gnome.mutter auto-maximize false
-git archive c0ddb16b | tar -x -C "$SITE"
+git -C "$(git rev-parse --show-toplevel)" archive c0ddb16b | tar -x -C "$SITE"
 echo "began $(date -u +%H:%M); load $(cut -d' ' -f1-3 /proc/loadavg); mains $(cat /sys/class/power_supply/AC/online); Firefox $(pgrep -xc firefox) processes"
 export USERSIM_WINDOW=1 USERSIM_SITE=$SITE
 node speed.mjs --scenes driven --json "$OUT/speed-driven.json" > "$OUT/speed-driven.txt" 2>&1; echo "driven benches timed $(date -u +%H:%M)"

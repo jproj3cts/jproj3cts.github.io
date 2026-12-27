@@ -142,6 +142,8 @@ would open a new tab beside the bench they are meant for.
 - **JEKray's reel bug ledger** is `REEL-BUGS.md` on the branch `claude/reel-bug-ledger`: left alone until the owner
   says to work on it (CLAUDE.md).
 - **Flaky browser checks** (passed on rerun, never reproduced locally):
+  - 'The bench’s bar counts a heavy field’s beam segments as they are done…' failed once on CI (branch run 52135792928, 27 Dec 2026); the same commit
+    passed on main's run (52135858615) and twice here. It reads the bar every 20 ms, so a slow runner may miss a count: likely, not proved.
   - On `claude/qa-jekcad`, which does not change JEKray, its CI browser suite failed on one check, a different one each time (24 Dec 2026):
     "3D turned on as the field arrives keeps the workers" (7c9d88b) and "F fits the 2D bench; …" (393058c).
   - 'A rendered sweep plays with a screen open' failed once on CI (437da450, 23 Dec 2026), passed five times here, twice on one

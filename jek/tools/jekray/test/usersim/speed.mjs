@@ -46,7 +46,7 @@ const PROBE = `(() => { if (window.__sp) return; const S = window.__sp = { lt: [
 
 export async function runScene(name, o = {}) {
   const make = SCENES[name.split('@')[0]], s = await openScreen({ out: process.env.SPEED_SHOTS || mkdtempSync(join(tmpdir(), 'jekray-speed-')), size: o.size || '1366x768', filmed: false, slow: o.slow || 1, path: PAGE }), rows = {}, errs = [];
-  const ask = async e => { const v = await s.ask(`(async()=>{${e}})()`); return typeof v === 'string' && /^[[{]/.test(v) ? JSON.parse(v) : v; };
+  const ask = async e => { let t; const v = await Promise.race([s.ask(`(async()=>{${e}})()`), new Promise((_, no) => { t = setTimeout(() => no(new Error('the page did not answer in 3 minutes')), 180000); })]).finally(() => clearTimeout(t)); return typeof v === 'string' && /^[[{]/.test(v) ? JSON.parse(v) : v; };
   try {
     for (let i = 0; i < 240 && !await s.ask('!!(window.JEKray && JEKray.serialize)').catch(() => false); i++) await sleep(250);
     await s.ask(PROBE);

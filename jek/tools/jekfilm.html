@@ -1694,7 +1694,7 @@ function layerChoices(L, layers, design) {
   const own = ownMats(layers), k = L.metal || L.mat || COAT_MATERIALS.some(m => Math.abs(+m[0] - L.n) < 1e-9);
   return [...(design > 1e5 ? [] : Object.keys(FILM_MATS)).map(m => ['mat:' + m, m + (filmMatCrystal(m) ? ', a crystal\u2019s n(\u03bb)' : ', published n(\u03bb)')]),
     ...own.map((m, i) => ['own:' + i, filmMatName(m) + ', my own n(\u03bb)']),
-    ...COAT_MATERIALS.map(([v, t]) => [String(+v), t.replace(/ \(([\d.]+)\)$/, ', fixed index $1')]), ...(k ? [] : [[String(+L.n), 'n = ' + +(+L.n).toPrecision(5) + ', fixed index']])];
+    ...COAT_MATERIALS.map(([v, t]) => [String(+v), t.replace(/ \(([\d.]+)\)$/, ', fixed index $1').replace('index, fixed index', 'index, fixed')]), ...(k ? [] : [[String(+L.n), 'n = ' + +(+L.n).toPrecision(5) + ', fixed index']])];
 }
 const ownMats = layers => layers.filter((x, i) => x.mat && !isFilmMat(x.mat) && layers.findIndex(y => y.mat && sameFilm(x, y)) === i).map(x => x.mat);
 const layerChoice = (L, layers) => (L.metal ? 'metal:' + L.metal : !L.mat ? String(+L.n) : isFilmMat(L.mat) ? 'mat:' + L.mat : 'own:' + ownMats(layers).findIndex(m => sameFilm({ mat: m }, L)));

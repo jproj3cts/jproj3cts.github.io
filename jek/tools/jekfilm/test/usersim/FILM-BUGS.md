@@ -110,6 +110,12 @@ Met by the agent that checked the first repairs:
 - **FB-52** number. R min limit 99.9995, the design 99.99999996: the row reads "≥ 99.9995 | 99.999 | met". Near 100% more figures are needed.
 - **FB-53** use. The PDF: a name of 119 characters, a band with six decimals or a long limit runs off the paper's right side. A noisy limit already in a file still prints in full.
 
+Met by the agent that checked the second repairs (all there before them too, or nearly):
+- **FB-71** lost. Text half typed in a layer's box when the layers change under it (a search ends) goes onto another layer: 5 typed for SiO2 becomes the thickness of the n 2.1 layer now third.
+- **FB-72** lost. What is typed and not yet entered is not in a file saved with Ctrl+S, nor kept over a reload or a closed tab.
+- **FB-73** number, small. The last axis mark can be cut off (10600 to 10600.5 ends "10600."); an edge 2% from the band's end has a passed side of "450–450 nm", or none, unsaid; the PDF says 1.33333
+  in its table and 1.333333 in its text; default limits can contradict (R mean ≤ 22, R max ≤ 21).
+
 Left by the first fixer, from its reading:
 - **FB-27** number. The tolerance table's merit: nominal is sampled more finely than the runs, so the two differ even at σ 0: the median is 24% above
   the nominal for the broadband and splitter examples, 48% in B11P's.
@@ -121,7 +127,7 @@ Each with a test that fails without it; checked by another agent on 12d283e's pa
 looked at): all hold, but for FB-50. A JEKray bench reads the same before and after (72 cases, difference 0).
 FB-1 81d5a68 · FB-2, FB-12 12d283e · FB-3 a0578a7 · FB-5, FB-11, FB-13 7f7d55c · FB-6, FB-14 4ddab3d · FB-15 ebaecb8 · FB-22 (its figures only) c4c1d10
 
-Second round, waiting for a check by another agent:
+Second round, checked by another agent on c30cd33's page (every kind of box and button by mouse and keyboard; 38 coatings against `judge.py`): all hold but for FB-73:
 FB-27 9f97be6 · FB-28 abbff70 · FB-29 bffe5e8 · FB-30, FB-51 e6a438d · FB-31 c55add0 · FB-32 211b113 · FB-33 8a5d2d1 · FB-34, FB-35 51e6d40 · FB-36 c30cd33 ·
 FB-38 908bbb6 · FB-50 2f051db · FB-52 d5e7186 · FB-53 0b757d1. A cost: the tolerance's merit is sampled as finely as the nominal's now, so 2000 runs of 40 layers hold the page 3.3 s (1.7 before):
 with FB-4.

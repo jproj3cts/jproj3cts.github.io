@@ -8,7 +8,8 @@ import * as F from '../../../shared/core/film.js';
 import * as C from '../../../shared/core/coatings.js';
 import * as was from './fixed/coatings.mjs';
 import { FILM_MATS } from '../../../shared/core/film-mats.js';
-import { MAT_ROWS, filmMatRange, normFilmMat, readMatText } from '../../../shared/core/film-index.js';
+import { MAT_ROWS, filmMatRange, normFilmMat } from '../../../shared/core/film-index.js';
+import { leftWords, readMatText } from '../../src/core/own-table.js';
 import { coatNs, coatFromFilm, coatToStack, stackR } from '../../../shared/core/coatdesign.js';
 import { filmMerit } from '../../../shared/core/film-band.js';
 import { makeLimits, surfaceT } from '../../../shared/core/film-make.js';
@@ -174,6 +175,15 @@ test('a table of one’s own: read from what is pasted, its faults said, kept in
   const f = F.normFilm({ layers: [{ n: 1, d: 60, mat: OWN }, { n: 1.46, d: 90 }, { n: 1, d: 60, mat: OWN }] }), g = F.normFilm(JSON.parse(F.filmText(f)));
   assert.deepEqual(g, f); assert.equal(g.layers[0].mat, g.layers[2].mat); assert.ok(Math.abs(C.layerN(g.layers[0], 450) - 2.35) < 1e-12); assert.equal(F.layerMaterial(g.layers[0]), 'Mine');
   for (const bad of [{ nm: [400], n: [2] }, { nm: 'x', n: [2, 2] }, { nm: [1, 2], n: [2, 2] }, 7]) assert.equal(normFilmMat(bad), null);
+});
+test('a pasted table is read as a number box is: decimal commas where the columns are plain, refused where they are not, every line left out said (FB-110)', () => {
+  const nk = t => { const r = readMatText(t, 'Mine'); return r.mat ? [r.mat.nm, r.mat.n, r.mat.k || 0].join('|') : r.why; };
+  for (const [t, want] of [['400;2,15\n500;2,14', '400,500|2.15,2.14|0'], ['400\t2,15\t0,01\n500\t2,14\t0', '400,500|2.15,2.14|0.01,0'], ['400 2,15\n500 2,14', '400,500|2.15,2.14|0'], ['400;2,145;0,002\n500;2,120;0', '400,500|2.145,2.12|0.002,0'], ['1 064;1,45\n1 550;1,44', '1064,1550|1.45,1.44|0'],
+    ['1,064;1.45\n1,550;1.44', '1064,1550|1.45,1.44|0'], ['1,064;1,45\n1,550;1,44', '1064,1550|1.45,1.44|0'], ['0.4 µm; 2,1\n500 nm; 2', '400,500|2.1,2|0'], ['400, 2.15, 0\n500, 2, 0', '400,500|2.15,2|0'], ['400,2\n500,2', '400,500|2,2|0']]) assert.equal(nk(t), want, t);
+  for (const [t, line] of [['400,2,15\n500,2,14', 'line 1, “400,2,15”'], ['400, 2,15\n500, 2,14', 'line 1, “400, 2,15”'], ['400,2.15\n500,2,14', 'line 2, “500,2,14”'], ['0,4,2,15\n0,5,2,14', 'line 1']]) { const w = nk(t); assert.ok(w.startsWith('In ' + line) && /a comma could be between two columns or be a decimal comma\. Put a semicolon, a tab or a space between the columns$/.test(w), w); }
+  assert.match(nk('1,064;2\n1,550;2'), /“1,064” could be 1064 or 1\.064/); assert.match(nk('400,2.1,0.1,5\n500,2,0,6'), /line 1.* there are 4 numbers/); assert.match(nk('400;2,1\n500;;0,1'), /^No table there.*Line 2 \(“500;;0,1”\) was left out$/);
+  const r = readMatText('nm,n\n\n400,2.21\n450,oops\n500,2.14\n', 'Mine'); assert.deepEqual(r.mat.nm, [400, 500]); assert.equal(leftWords(r.left), 'Lines 1 (“nm,n”) and 4 (“450,oops”) were left out'); assert.equal(leftWords([]), '');
+  assert.equal(leftWords([1, 2, 3, 4, 5].map(line => ({ line, text: 'x' }))), 'Lines 1 (“x”), 2 (“x”), 3 (“x”) and 2 more were left out');
 });
 test('the specification and the exports say whose indices the design goes by', async () => {
   const { filmSpecRecs } = await import('../../../shared/io/film-pages.js'), { filmDataSet } = await import('../../src/io/film-data.js'), { filmCsv } = await import('../../src/io/files.js');

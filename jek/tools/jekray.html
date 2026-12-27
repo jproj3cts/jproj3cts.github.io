@@ -16289,19 +16289,6 @@ function normFilmMat(m) {
   if (!ownKept.has(key)) { if (ownKept.size > 200) ownKept.clear(); ownKept.set(key, Object.freeze(out)); }
   return ownKept.get(key);
 }
-/* a table from pasted text or a CSV: a line a wavelength, its n and, if there is one, its k, between commas, semicolons,
-   tabs or spaces; lines without numbers (a heading) passed over. Wavelengths all under 30 are micrometres. { mat } or
-   { why } */
-function readMatText(text, name) {
-  const rows = String(text || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean)
-    .map(l => (/[;\t]/.test(l) ? l.split(/\s*[;\t]\s*/).map(v => v.replace(/^(-?\d+),(\d+)$/, '$1.$2')) : l.split(/[\s,]+/)).filter(v => v !== '').map(Number)).filter(r => r.length >= 2 && r.every(isFinite));
-  if (rows.length < 2) return { why: 'No table there: give a line for each wavelength (nm), its n and, if you have it, its k' };
-  if (rows.length > MAT_ROWS) return { why: 'That table has ' + rows.length + ' wavelengths; up to ' + MAT_ROWS + ' are kept. Give fewer' };
-  const um = rows.every(r => r[0] < 30) ? 1000 : 1, bad = rows.find(r => !(r[0] * um >= 10 && r[0] * um <= 1e6 && r[1] >= 0.05 && r[1] <= 10 && !(r[2] < 0) && !(r[2] > 20)));
-  if (bad) return { why: 'The line ' + bad.join(', ') + ' is not a wavelength, an index from 0.05 to 10 and a k from 0 to 20' };
-  if (new Set(rows.map(r => r[0])).size < rows.length) return { why: 'A wavelength is given twice there' };
-  return { mat: normFilmMat({ name, nm: rows.map(r => +(r[0] * um).toPrecision(9)), n: rows.map(r => r[1]), k: rows.map(r => r[2] || 0) }) };
-}
 /* whether it absorbs anywhere from lo to hi (nm) */
 function filmMatAbsorbs(m, lo, hi) {
   const t = typeof m === 'string' ? FILM_MATS[m] : m;

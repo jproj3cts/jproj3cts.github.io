@@ -27,6 +27,7 @@ import './core/film-starts.js';
 import './core/film-jobs.js';
 import './core/film-field.js';
 import './core/typed.js';
+import './core/own-table.js';
 import './../../shared/worker/shim.js';
 import './worker/main.js';
 import './page/film-search.js';

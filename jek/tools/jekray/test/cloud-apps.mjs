@@ -9,6 +9,7 @@
      f  offline: the work goes on, and goes up afterwards
      g  a newer version taken up: Undo does not go back behind it, and nothing is saved over it
      h  a newer version waits while a box is typed in
+     o  (the Coating designer) words half typed in a box hold a newer version back until they are put back or entered; a caret alone does not
      i  an old version opens as a copy whose name says which, and the page says it is not in the cloud
      j  Keep mine as a copy: nothing is shown as unsaved, and the copy has its picture
      k  Save and Ctrl+S: the cloud with JEKrayPro, a file with a free account, and the page says which */
@@ -139,6 +140,16 @@ export async function cloudApps(b, only) {
       const st = [await at(q)]; await q.waitForTimeout(1500); st.push(await at(q), await q.evaluate(n => document.activeElement === document.querySelector(n), A.name));
       await q.evaluate(() => document.activeElement.blur()); await q.waitForTimeout(2500); st.push(await at(q));
       return [(app === 'jekfilm' || st[1] === 11) && st[2] && st[3] === 21, JSON.stringify(st)];
+    });
+    // (the Coating designer's boxes keep the caret once their words are entered: a caret alone holds nothing back, words half typed do)
+    if (app === 'jekfilm') await scene('o half typed in a box, then put back or entered', async ({ tab, set, save, at, asked }) => {
+      const box = '[aria-label="Layer 1 thickness (nm)"]', st = [];
+      const p = await tab(), q = await tab(), type = async v => { await q.bringToFront(); await q.focus(box); await q.keyboard.press('Control+a'); await q.keyboard.type(v); };
+      await type('3'); await set(p, 21); await save(p); await q.bringToFront(); await q.waitForTimeout(2500); st.push(await at(q), await q.evaluate(() => document.activeElement.value));
+      await q.keyboard.press('Control+a'); await q.keyboard.type('11.00'); await q.waitForTimeout(2500); st.push(await at(q));
+      await type('33'); await set(p, 25); await save(p); await q.bringToFront(); await q.waitForTimeout(2500); st.push(await at(q), await asked(q));
+      await q.keyboard.press('Enter'); await q.waitForFunction(d => { const x = document.querySelector(d); return !!x && x.open; }, A.dlg, { timeout: 9000 }).catch(() => {}); st.push(await at(q), await asked(q));
+      return [JSON.stringify(st) === '[11,"3",21,21,false,33,true]', JSON.stringify(st)];
     });
     await scene('i an old version opened', async ({ tab, link }) => {
       const p = await tab(); await p.evaluate(() => { location.hash = '#cloud=b1@1'; }); await p.waitForTimeout(2500);

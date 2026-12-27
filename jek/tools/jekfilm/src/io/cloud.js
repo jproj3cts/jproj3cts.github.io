@@ -6,7 +6,7 @@ import { API_BASE, account, accountKnown, accountLoaded, accountsOn, cloudStandi
 import { h } from '../../../shared/ui/dom.js';
 import { wireSwitcher } from '../../../shared/ui/switcher.js';
 import { filmCurves, filmText } from '../../../shared/core/film.js';
-import { film, forgetUndo, render } from '../ui/designer.js';
+import { film, forgetUndo, halfTyped, render } from '../ui/designer.js';
 import { toast } from '../ui/bar.js';
 import { filmAutosave, filmKeepNow, keeper, openFilmData, saveFilmFile, savedLink } from './files.js';
 import { placeNew, placeNow } from '../../../shared/core/bench-place.js';
@@ -81,7 +81,7 @@ export const saver = cloudSaver({
   setLink: link => { filmLink = link; linkKeep(); cloudShown(); },
   content: () => filmText(film), name: () => film.name, setName: name => { film.name = name; render(); }, keep: linkKeep,
   say: () => {}, toast,
-  open: (id, still) => filmCloudOpen(id, undefined, still), forget: () => forgetUndo(),
+  open: (id, still) => filmCloudOpen(id, undefined, still), forget: () => forgetUndo(), typing: halfTyped,
   unlink: () => { toast('That coating is no longer in the cloud (it may be in the bin). This copy is kept in this browser.', true); setFilmLink(null); },
   ask: (head, words, answers) => filmConflict(words, answers),
   unask: () => { const d = document.getElementById('filmConflict'); if (d) d.close(); },

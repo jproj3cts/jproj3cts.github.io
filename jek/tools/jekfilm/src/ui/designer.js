@@ -127,7 +127,7 @@ let pressed = null, leaving = false, drawDue = false, settled = null;
 const drawIfDue = () => { if (drawDue) render(); };
 const textBox = t => !!t && t.tagName === 'INPUT' && !['checkbox', 'radio', 'file'].includes(t.type);
 /* words typed in a box of the page and not yet taken up (settled: the box whose words have been) */
-const halfTyped = t => textBox(t) && t !== settled && t.value !== t.defaultValue;
+export const halfTyped = t => textBox(t) && t !== settled && t.value !== t.defaultValue;
 /* What is typed and not entered yet is entered, as it is when the box is left, before anything is made of the coating or
    put in its place: another coating or a change from elsewhere (a search's result, a file, an example), when the box
    would stand for another thing; Ctrl+S and every button pressed (a file, the cloud, the PDF, a link); and the page

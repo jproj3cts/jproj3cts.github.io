@@ -49651,10 +49651,11 @@ function watchHands() {
   on('input', e => { hands.typed = typeBox(e.target); });
   on('change', () => { hands.typed = null; });
 }
-function handsFull() {
+/* typing (or none): the app's own answer to whether something is typed and not entered, in place of a caret in a box */
+function handsFull(typing) {
   if (typeof document === 'undefined' || !document.querySelector) return false;
   const box = typeBox(document.activeElement);
-  return hands.down.size > 0 || !!document.querySelector('dialog[open]') || (!!box && (document.hasFocus() || hands.typed === box));
+  return hands.down.size > 0 || !!document.querySelector('dialog[open]') || (typing ? !!box && typing(box) : !!box && (document.hasFocus() || hands.typed === box));
 }
 const stirring = () => hands.down.size > 0 || Date.now() - hands.key < 3000;
 /* the question put up with none of its answers chosen: an Enter meant for something else answers nothing */
@@ -49684,6 +49685,8 @@ const savedAgo = t => {
      forget()                    nothing before the bench that is here now is left to Undo
      picture(link)               (or none) the bench's picture sent, when the one in the cloud is behind (link.thumbOld)
      atWork()                    (or none) something of the app's own that a bench changing under it would lose
+     typing(box)                 (or none) whether something is typed in the box the caret is in and not yet entered, for an app whose
+                                 boxes keep the caret afterwards; without it any caret in a box of the page in use counts as typing
      unlink()                    no longer that bench's (it is gone from the cloud)
      ask(head, words, answers)   the one question, when both have changed: { theirs, mine } to call
      unask()                     that question taken away: another bench is here now
@@ -49973,7 +49976,7 @@ function cloudSaver(app) {
     own = false; heardTab = null;
     return true;
   }
-  const atWork = () => handsFull() || !!(app.atWork && app.atWork());
+  const atWork = () => handsFull(app.typing) || !!(app.atWork && app.atWork());
   /* the same, by itself, when nothing here would be lost by it; it waits until the person's hands are off the bench */
   async function follow(link, by) {
     try {

@@ -41,4 +41,5 @@ benches that use it. Served as `jek/tools/jekfilm.html`, built from the sources 
 - In the cloud a coating is a bench with `tool` `jekfilm` (from its content's `format`; `jek-api/src/benches.js`
   `toolOf`, `TOOLS`): it lists with the benches on JEKsuite, and no other app's file saves over it.
 - Tests: `node test/run.mjs` (the build and lint, `test/node/`, then `test/browser.mjs` in Playwright against the
-  stand-in API in `test/fake-api.mjs`); `--shots <folder>` keeps pictures.
+  stand-in API in `test/fake-api.mjs`); `--shots <folder>` keeps pictures. Saving to the cloud with two tabs, offline and
+  reloaded: `node test/cloud-apps.mjs --app=jekfilm` in `../jekray` (`--only=g,h` for some scenes, `--port=N`).

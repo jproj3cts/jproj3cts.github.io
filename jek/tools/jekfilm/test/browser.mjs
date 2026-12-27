@@ -682,6 +682,39 @@ export async function check(pw, base, shots) {
       await p.evaluate(() => { window.__ans = true; }); await p.click('#filmPut'); await p.waitForTimeout(200); s = await st(); if (/opened again/.test(s.bar)) bad.push(['the refusal stays', s]);
       ok('The line for a face goes with its design through another face, Undo, Redo, New, an example, a file and a reload, so no design is put on another’s face; it says what is on the face, another glass with both reflectances, and why one could not be put on', !bad.length && !errs.length, JSON.stringify([bad, errs])); await p.close();
     }
+    // files and the cloud, in words: badges as the gates are, a file by its own name and date, one cut short, λ₀ off the band
+    {
+      const { p, errs } = await page('', { signedIn: true, pro: false }), bad = []; await p.waitForTimeout(400);
+      const said = () => p.evaluate(() => document.getElementById('filmToast').textContent), put = async (name, text) => { await p.setInputFiles('#fileFilm', { name, mimeType: 'application/json', buffer: Buffer.from(text) }); await p.waitForTimeout(120); return said(); };
+      const marks = await p.evaluate(() => Object.fromEntries(['btnExportData', 'btnExportCsv', 'btnSaveFile', 'btnCloudSave', 'btnShareMenu', 'filmOptimise'].map(id => { const c = document.getElementById(id).classList; return [id, c.contains('rt-proneed') ? 'pro' : c.contains('rt-acctneed') ? 'free' : '']; })));
+      if (JSON.stringify(marks) !== JSON.stringify({ btnExportData: 'pro', btnExportCsv: '', btnSaveFile: '', btnCloudSave: 'pro', btnShareMenu: '', filmOptimise: 'pro' })) bad.push(marks);
+      const whole = JSON.stringify(COATING, null, 2); let t = await put('X (1).coat', whole); if (!/^Opened X \(1\)\.coat, last saved today \d\d:\d\d$/.test(t)) bad.push(t);
+      t = await put('X.coat', whole.slice(0, whole.length - 40)); if (!/^X\.coat is a coating file that has been cut short or damaged/.test(t)) bad.push(t); t = await put('notes.coat', 'hello'); if (!/^Could not read notes\.coat: it is not a coating file/.test(t)) bad.push(t);
+      if (!/\.coat or \.jekfilm/.test(await p.evaluate(() => document.getElementById('btnOpen').textContent))) bad.push('Open');
+      await p.keyboard.press('Control+s'); await p.waitForTimeout(100); t = await said(); if (!/^Downloaded to this computer as “.*\.coat”\. If there is one of that name already, your browser adds a number$/.test(t)) bad.push(t);
+      const off = d => p.evaluate(d => { window.JEKfilm.load({ format: 'jekfilm', version: 1, name: 'O', spec: { lo: 450, hi: 650, design: d }, layers: [] }); return (document.getElementById('filmOffBand') || {}).textContent || ''; }, d); if (await off(1064) !== 'λ₀, 1064 nm, is outside the band.' || await off(650)) bad.push('λ₀');
+      ok('Files in words: the badges as the gates are, a file opened by its own name and time, one cut short told from another kind, a download that does not promise its name, λ₀ outside the band', !bad.length && !errs.length, JSON.stringify([bad, errs])); await p.close();
+    }
+    // a link that is dead: said until put away, over one's own last coating, named
+    {
+      const { p, errs } = await page('#s=ABCDEFGHJZ', { signedIn: false }); await p.waitForSelector('#stay-link', { timeout: 6000 }).catch(() => {}); await p.waitForTimeout(6000);
+      const t = await p.evaluate(() => (document.querySelector('#stay-link p') || {}).textContent || ''); await p.evaluate(() => { location.hash = 'p=fnonsense'; }); await p.waitForTimeout(300); const t2 = await p.evaluate(() => (document.querySelector('#stay-link p') || {}).textContent || '');
+      ok('A dead link’s message stays, and says that what is there is one’s own', /^That link could not be opened: .*\. What is here is yours, “Untitled coating”, and not the coating that was shared\.$/.test(t) && /could not be opened: the link is damaged/.test(t2) && !errs.length, JSON.stringify([t, t2, errs])); await p.close();
+    }
+    // the cloud: an earlier version opened is cut off from it, said, with the way back; a version kept is told from a save; a newer one taken up says that Undo starts again
+    {
+      const { p, errs, api } = await page('#cloud=c1', { signedIn: true, pro: true }), bad = [], said = () => p.evaluate(() => document.getElementById('filmToast').textContent); await p.waitForFunction(() => window.JEKfilm.link(), null, { timeout: 8000 });
+      await p.click('#filmAddLayer'); await p.keyboard.press('Control+s'); await p.waitForTimeout(500); if (!/^Saved to the cloud, and kept as version 4 in its history$/.test(await said())) bad.push(await said());
+      await p.click('#filmAddLayer'); await p.waitForTimeout(500); await p.click('#btnFile'); await p.click('#btnSnaps'); await p.waitForTimeout(150);
+      const rows = await p.evaluate(() => [...document.querySelectorAll('#snapsList .how')].map(x => x.textContent)); if (!rows.length || !rows.every(r => /^As it is on the screen now$|^Anti-reflection, [\d.]+–[\d.]+ nm, \d+ nm thick, merit \S+$/.test(r))) bad.push(rows);
+      await p.locator('#snapsList button').first().click(); await p.waitForTimeout(200); const cut = await p.evaluate(() => [(document.querySelector('#stay-cut p') || {}).textContent || '', window.JEKfilm.link()]);
+      if (!/^This is the version from .*, in this browser only: changes to it do not reach the cloud\. “V-coat 1064” is in the cloud as you left it\.$/.test(cut[0]) || cut[1]) bad.push(cut);
+      await p.locator('#stay-cut button', { hasText: 'Open the one in the cloud' }).click(); await p.waitForTimeout(700); if (!await p.evaluate(() => window.JEKfilm.link() && window.JEKfilm.link().id === 'c1' && !document.getElementById('stay-cut'))) bad.push('the way back');
+      // saved elsewhere, nothing changed here: taken up, its Undo said to start again
+      await p.waitForTimeout(600); await p.click('#filmAddLayer'); await p.keyboard.press('Control+s'); await p.waitForTimeout(600); const b1 = api.benches.c1; b1.version += 1; b1.content = JSON.stringify(Object.assign(JSON.parse(b1.content), { layers: [{ n: 1.38, d: 222 }] }));
+      await p.evaluate(() => { const c = new BroadcastChannel('jek-cloud'); c.postMessage({ page: 'x', id: 'c1', version: 99 }); }); await p.waitForFunction(() => window.JEKfilm.film().layers[0].d === 222, null, { timeout: 8000 }).catch(() => {}); await p.waitForTimeout(150); if (!/^Opened the newer version of .*\. Undo starts again from here$/.test(await said())) bad.push(await said());
+      ok('The cloud in words: a version kept is told from a save, earlier versions from each other, one opened says that it is cut off and has the way back, and a newer one taken up that Undo starts again', !bad.length && !errs.length, JSON.stringify([bad, errs])); await p.close();
+    }
     // a short link opened signed out: the coating, a copy linked to nothing
     {
       const hash = await (async () => { const p0 = await b.newPage(); await p0.goto(base + '/jek/tools/jekfilm.html?test'); await p0.waitForSelector('#filmLayers'); const hh = await p0.evaluate(async c => { window.JEKfilm.load(c); return window.JEKfilm.shareHash(); }, COATING); await p0.close(); return hh; })();

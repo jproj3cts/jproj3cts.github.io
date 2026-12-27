@@ -4,6 +4,7 @@ import { designPro, designWhy, proMark } from '../../../shared/ui/pro.js';
 import { track } from '../../../shared/io/usage.js';
 import { API_BASE, account, accountKnown, accountLoaded, accountsOn, cloudStanding, lookAgain, viewsOnly, api, fillAccount, setAccount } from '../../../shared/io/account.js';
 import { h } from '../../../shared/ui/dom.js';
+import { stayNoteOff } from '../../../shared/ui/stay-note.js';
 import { wireSwitcher } from '../../../shared/ui/switcher.js';
 import { stackR } from '../../../shared/core/coatdesign.js';
 import { specNum } from '../../../shared/core/film-make.js';
@@ -127,7 +128,9 @@ export function linkRestore() {
   filmLink = savedLink();
   if (filmLink) delete filmLink.newer;
 }
-let filmOpening = false;
+let filmOpening = false, undoGone = false;
+/* (a newer version taken up, a Restore in Files: what comes after it says that Undo has nothing behind it now) */
+const cloudToast = (msg, bad, action) => { if (undoGone) msg = msg.replace(/\.?$/, '. Undo starts again from here'); undoGone = false; toast(msg, bad, action); };
 export const saver = cloudSaver({
   keptIn: 'File \u203a Earlier versions', historyIn: 'File \u203a History of this coating',
   openMine: (text, name) => openFilmData(JSON.parse(text), name),
@@ -136,8 +139,8 @@ export const saver = cloudSaver({
   thing: 'coating', api, link: () => filmLink, on: () => filmCloudOn() && !TEST_MODE, me: () => (account && account.user ? account.user.id : null),
   setLink: link => { filmLink = link; linkKeep(); cloudShown(); },
   content: () => filmText(film), name: () => film.name, setName: name => { film.name = name; render(); }, keep: linkKeep,
-  say: () => {}, toast,
-  open: (id, still) => filmCloudOpen(id, undefined, still), forget: () => forgetUndo(), typing: halfTyped,
+  say: () => {}, toast: cloudToast,
+  open: (id, still) => filmCloudOpen(id, undefined, still), forget: () => { undoGone = forgetUndo(); }, typing: halfTyped,
   unlink: () => { toast('That coating is no longer in the cloud (it may be in the bin). This copy is kept in this browser.', true); setFilmLink(null); },
   ask: (head, words, answers) => filmConflict(words, answers),
   unask: () => { const d = document.getElementById('filmConflict'); if (d) d.close(); },
@@ -146,7 +149,7 @@ export const saver = cloudSaver({
   saved: (link, opts) => {
     cloudShown();
     if (opts.same) return;
-    if (opts.checkpoint && !opts.over) toast('Saved to the cloud, as version ' + link.version);
+    if (opts.checkpoint && !opts.over) toast('Saved to the cloud, and kept as version ' + link.version + ' in its history');
     filmTell(link);
     if (opts.keepalive) link.thumbOld = true; else filmThumb(link, opts.checkpoint);
   }, picture: link => filmThumb(link, true),
@@ -221,7 +224,7 @@ export async function saveToCloud() {
   const forFace = filmFor(), at0 = placeNow();
   await folderWindow({
     title: 'Save to the cloud', app: 'jekfilm', name: film.name, at: forFace && forFace.ws ? { ws: forFace.ws, folder: forFace.folder } : folderOf(versionFrom.link),
-    words: forFace ? 'It opens on the bench’s own folder: a coating kept there is offered in its faces’ Coating lists.' : 'Kept in the folder of the benches it is for, it is offered in their faces’ Coating lists.',
+    words: forFace ? 'This is the folder of the JEKray bench it is for. Saved here, it goes onto ' + forFace.label + ' and is in the Coating list of the bench’s other faces.' : 'In the folder of a JEKray bench, it is in the Coating list of that bench’s faces: a lens, a window, a prism. You can move it there later, in JEKsuite.',
     take: async at => {
       film.name = at.name;
       const b = await api('/v1/workspaces/' + at.ws + '/benches', Object.assign({ method: 'POST' }, filmJson({ name: at.name, folder_id: at.folder, content: filmText(film) })));
@@ -230,7 +233,7 @@ export async function saveToCloud() {
       setFilmLink({ id: b.id, ws: b.workspace_id || at.ws, folder: at.folder, version: b.version || 1, name: b.name || at.name, dirty: false });
       filmThumb(filmLink, true); filmTell(filmLink);
       render(); filmAutosave();
-      toast('Saved to the cloud: “' + (b.name || at.name) + '” is in ' + at.path + ', and saves there as you work'); track('cloud', 'film-new');
+      toast('Saved to the cloud: “' + (b.name || at.name) + '” is in ' + at.path + ', and saves there as you work. Save keeps a version in its history'); track('cloud', 'film-new');
     },
   });
 }
@@ -330,7 +333,7 @@ export function wireCloud() {
   linkRestore(); faceRestore();
   window.addEventListener('pagehide', faceKeep); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') faceKeep(); });
   Object.assign(appHooks, { signedOutOf: () => saver.sayOut(), filmLinked: () => !!filmLink, filmLink: () => filmLink, filmPlaced: (text, name) => { if (filmOpening) placeNew(filmLink); else saver.leave(text, name); forShown(); },
-    filmBack: (at, text, name) => { if (at !== placeNow()) saver.sendLeft(filmLink, text, name); saver.backTo(at); forShown(); }, filmCloudShown: cloudShown });
+    filmBack: (at, text, name) => { if (at !== placeNow()) saver.sendLeft(filmLink, text, name); saver.backTo(at); stayNoteOff('cut'); forShown(); }, filmCloudShown: cloudShown });
   document.getElementById('btnCloudSave').addEventListener('click', saveToCloud);
   document.getElementById('btnOpenFiles').addEventListener('click', () => openFromFiles({ app: 'jekfilm', tools: ['jekfilm'], link: filmLink, words: 'Your coatings in the cloud, and your teams\u2019.', empty: 'No coatings in this folder.' }));
   document.getElementById('btnSave').addEventListener('click', saveCoating);

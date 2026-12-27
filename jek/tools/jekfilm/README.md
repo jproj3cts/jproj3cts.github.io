@@ -10,7 +10,10 @@ benches that use it. Served as `jek/tools/jekfilm.html`, built from the sources 
 - All five apps use `../shared/core/src-tag.js` to read the source of a visit.
 - JEKfilm, JEKion and JEKray use the numerical helpers and data writers in `../shared/core/numeric.js` and `../shared/core/datafiles.js`.
 - JEKfilm and JEKray share the stack model, metal tables, polarisation and optimiser in `../shared/core/`
-  (`coatings.js`, `metals.js`, `face-pol.js` and `coatdesign.js`).
+  (`coatings.js`, `metals.js`, `face-pol.js` and `coatdesign.js`). The merit, the means and the extremes the page gives are
+  `film-band.js`'s: Simpson's rule over evenly spaced points (`evenMean`), as many as the stack's fringes need (`coatPoints`),
+  the largest and smallest sought between them (`bandWorst`). JEKray's RF designer and lens workspace keep `coatMerit` and
+  `coatSummary`, which a shared test holds to their figures.
 - The makers’ glass catalogues in `../shared/core/glass-catalog.js`, `glass-trans.js` (their measured transmission) and `glass-cat.js` supply additional substrates. `subOutOfRange` flags wavelengths beyond the fitted range.
 - JEKfilm builds and runs its suite without any sibling source. From the site root run
   `node .github/scripts/test-isolated.mjs jekfilm`. The shared runtime, callbacks, controls,
@@ -30,13 +33,19 @@ benches that use it. Served as `jek/tools/jekfilm.html`, built from the sources 
   `src/worker/entry.js`), ended to stop it, and where none can be started the page takes the same steps a few at a time.
   `src/ui/designer.js` (`workOn`) puts the result in only on the coating it was started from. The page's
   Content-Security-Policy has `worker-src 'self' blob:` for it.
+- Every box for a number is `src/ui/num-box.js`'s, which reads it by `src/core/typed.js` and says what was refused or changed.
+  Words half typed are entered only by leaving the box, a button or another coating; `filmWithTyped` keeps them, on a copy,
+  while the page is hidden, and a search that has ended waits for the box (`boxLeft`).
+- The face a coating is for (`#design=…`) goes with the design's place (`filmFor` in `io/cloud.js`), and through a reload in
+  the tab's own store.
 - `src/ui/`: `bar.js` (toast, menus, icons, theme), `plot.js` (SVG line plots), `designer.js` (the coating, undo, the
   page; `optimiseNow`), `boot.js` (`window.JEKfilm`, `#cloud=<id>[@v]`, `#new`).
 - `src/io/`: `files.js` (the autosave, `.jekfilm` save/open, the curves as CSV), `film-account.js` (the shared
   account's hooks, `filmSignIn`), `cloud.js` (open, save, the conflict, Save to the cloud through `../shared/ui/folder-window.js` into a workspace and
   folder, the picture JEKsuite shows).
-- Gates: saving a `.jekfilm` file, saving to the cloud and optimising are JEKrayPro's (`designPro`); exporting the
-  curves needs a free account (`accountGate`); opening a file and designing need nothing. The API refuses a cloud save
+- Gates: saving to the cloud, optimising, the searches, tolerancing and Export data are JEKrayPro's (`designPro`); saving a
+  `.coat` file, the coating specification, putting a coating on its face (`freeWork` in `../shared/ui/pro.js`) and exporting
+  the curves (`accountGate`) need a free account, which has three share links at once; opening a file and designing need nothing. The API refuses a cloud save
   without a plan (402) regardless.
 - In the cloud a coating is a bench with `tool` `jekfilm` (from its content's `format`; `jek-api/src/benches.js`
   `toolOf`, `TOOLS`): it lists with the benches on JEKsuite, and no other app's file saves over it.

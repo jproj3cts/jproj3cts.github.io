@@ -2,17 +2,19 @@ import { EMBED, TEST_MODE } from '../../../shared/core/runtime.js';
 import { appHooks } from '../../../shared/core/app-hooks.js';
 import { accountGate, designPro, keepHere, workChanged } from '../../../shared/ui/pro.js';
 import { goal, track } from '../../../shared/io/usage.js';
-import { FILM_FORMAT, FILM_STORE_KEY, filmCurves, filmText, layerMaterial, newFilm, normFilm, subLabelOf } from '../../../shared/core/film.js';
-import { mediumText } from '../../../shared/core/film-make.js';
+import { dsFix, FILM_FORMAT, FILM_STORE_KEY, FILM_TARGETS, filmCurves, filmSpec, filmText, layerMaterial, newFilm, normFilm, subLabelOf } from '../../../shared/core/film.js';
+import { mediumText, specNum } from '../../../shared/core/film-make.js';
 import { enterTyped, film, filmWithTyped, setFilm } from '../ui/designer.js';
 import { toast } from '../ui/bar.js';
 import { savedShown } from '../../../shared/io/saved-line.js';
 import { h } from '../../../shared/ui/dom.js';
-import { benchKeeper, earlierDialog, linkKept, wireKeeper } from '../../../shared/io/earlier.js';
+import { stayNote, stayNoteOff } from '../../../shared/ui/stay-note.js';
+import { filmMerit } from '../../../shared/core/film-band.js';
+import { benchKeeper, earlierDialog, earlierWhen, linkKept, wireKeeper } from '../../../shared/io/earlier.js';
 
 /* ==========================================================================
    Files: the coating kept in this browser as it changes (the autosave, which needs no account), a .jekfilm file
-   saved (JEKrayPro's, as the cloud is) and opened (open to all), a new coating, a file dropped on the page, and the
+   saved (a free account's) and opened (open to all), a new coating, a file dropped on the page, and the
    curves exported as CSV (a free account's, as JEKray's exports are).
    ========================================================================== */
 /* the coating with what is half typed in it, while the page is hidden and may not come back: kept, and entered nowhere */
@@ -52,13 +54,25 @@ export function filmRestore() {
    coating come from the cloud, this one's last changes sent to its own cloud copy and the link let go */
 export function replaceFilm(d, why) {
   enterTyped();
+  for (const n of ['cut', 'link']) stayNoteOff(n);
   const text = filmText(film), name = film.name;
   keeper.keep(why);
   setFilm(d);
   appHooks.filmPlaced(text, name);
 }
+/* one of them told from the next: what it is for, its band, its thickness and its merit */
+export function filmInWords(json) {
+  const f = normFilm(JSON.parse(json)), s = filmSpec(f);
+  return FILM_TARGETS[f.spec.target] + ', ' + specNum(s.lo) + '\u2013' + specNum(s.hi) + ' nm, ' + f.layers.reduce((a, L) => a + L.d, 0).toFixed(0) + ' nm thick, merit ' + dsFix(filmMerit(f.layers, s), 3);
+}
 export function earlierVersions() {
-  earlierDialog(keeper, { word: ['layer', 'layers'], thing: 'the coating', now: () => filmText(film), open: (d, when) => { if (openFilmData(d)) { filmAutosave(); toast('Opened the version from ' + when + '. Undo brings the last one back.'); } } });
+  earlierDialog(keeper, { word: ['layer', 'layers'], thing: 'the coating', now: () => filmText(film), differs: filmInWords, open: (d, when) => {
+    const was = appHooks.filmLink ? appHooks.filmLink() : null;
+    if (!openFilmData(d)) return;
+    filmAutosave(); toast('Opened the version from ' + when + '. Undo brings the last one back.');
+    // (it is no longer the cloud's: said until it is put away, with the way back)
+    if (was) stayNote('cut', 'This is the version from ' + when + ', in this browser only: changes to it do not reach the cloud. \u201c' + was.name + '\u201d is in the cloud as you left it.', [{ label: 'Open the one in the cloud', fn: () => { location.hash = '#cloud=' + was.id; } }]);
+  } });
 }
 export const filmFileName = (name, ext) => (String(name || 'coating').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'coating') + '.' + ext;
 export function downloadBlob(name, blob) {
@@ -66,13 +80,13 @@ export function downloadBlob(name, blob) {
   a.href = url; a.download = name; document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
-/* the coating as a .jekfilm file: JEKrayPro's */
+/* the coating as a .coat file: a free account's (ui/pro.js freeWork) */
 export function saveFilmFile() {
   if (!designPro('save a coating file')) return false;
   // a .coat (one saved before the rename is a .jekfilm, and opens as one)
   const name = filmFileName(film.name, 'coat');
   downloadBlob(name, new Blob([filmText(film)], { type: 'application/json' }));
-  toast('Downloaded \u201c' + name + '\u201d to this computer'); track('save', 'film-file'); goal('save');
+  toast('Downloaded to this computer as \u201c' + name + '\u201d. If there is one of that name already, your browser adds a number'); track('save', 'film-file'); goal('save');
   return true;
 }
 /* a coating's data put here (undoable): from a file, the cloud or an example */
@@ -90,8 +104,9 @@ export function openFilmFile(file) {
   const rd = new FileReader();
   rd.onload = () => {
     let d = null;
-    try { d = JSON.parse(rd.result); } catch (err) { toast('Could not read ' + file.name + ': it is not a coating file', true); return; }
-    if (openFilmData(d, file.name)) { filmAutosave(); toast('Opened ' + file.name); track('import', 'film-file'); }
+    try { d = JSON.parse(rd.result); }
+    catch (err) { toast(/"format"\s*:\s*"jekfilm"/.test(rd.result) ? file.name + ' is a coating file that has been cut short or damaged, and cannot be read. Look for another copy of it' : 'Could not read ' + file.name + ': it is not a coating file', true); return; }
+    if (openFilmData(d, file.name)) { filmAutosave(); toast('Opened ' + file.name + (file.lastModified ? ', last saved ' + earlierWhen(file.lastModified).replace(/^T/, 't').replace(/:\d\d$/, '') : '')); track('import', 'film-file'); }
   };
   rd.readAsText(file);
 }
@@ -160,7 +175,7 @@ export function wireFiles() {
     if (!f) return;
     e.preventDefault();
     if (/\.(coat|jekfilm|json)$/i.test(f.name)) openFilmFile(f);
-    else toast(/\.jekray$/i.test(f.name) ? f.name + ' is a JEKray bench: open it in JEKray' : 'Drop a .coat file here', true);
+    else toast(/\.jekray$/i.test(f.name) ? f.name + ' is a JEKray bench: open it in JEKray' : 'Drop a .coat or .jekfilm file here', true);
   });
   document.addEventListener('visibilitychange', keepTyped);
   wireKeeper(keeper, () => { const on = !!filmSaveTimer; clearTimeout(filmSaveTimer); filmSaveTimer = null; return on; });

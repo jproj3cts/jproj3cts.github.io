@@ -20,7 +20,7 @@ import { SPEC_L, SPEC_W } from '../parts/spectrometer.js';
 import { frame, toLocal, toWorld } from '../core/mask.js';
 import { asmCheck, asmMembers, assemblies } from '../core/assembly.js';
 import { exporting, lastTrace, traceOther, zOf } from '../engines/trace.js';
-import { shownLight } from '../engines/steady.js';
+import { netOnShow, shownLight } from '../engines/steady.js';
 import { bodyTop, topView } from '../core/topview.js';
 import { mirrorSolid, partSolids } from '../core/part-solids.js';
 import { drawHalf, drawToolOverlay, labelBoxes, partsLocked, textEdit } from './drawings.js';
@@ -2276,7 +2276,7 @@ export function squareTidy(F) {
 export const bez = (C, t) => { const u = 1 - t; return [0, 1].map(k => u * u * u * C[0][k] + 3 * u * u * t * C[1][k] + 3 * u * t * t * C[2][k] + t * t * t * C[3][k]); };
 /* the light a fibre carries, both ways, in mW; and its colour */
 export function fibreLight(F) {
-  const net = lastTrace.net;
+  const net = netOnShow();
   if (!net) return { mw: 0, colour: null };
   const mw = netPower(net.out.get(pkey(...F.a)), net.keys) + netPower(net.out.get(pkey(...F.b)), net.keys);
   const K = net.keys.find(k => (net.out.get(pkey(...F.a)) || new Map()).has(k.gk) || (net.out.get(pkey(...F.b)) || new Map()).has(k.gk));

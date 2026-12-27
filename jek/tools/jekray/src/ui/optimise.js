@@ -20,7 +20,8 @@ import {
   sampleShown, setAnimFrame, setAnimLast, setPlayStep, setStepSince, stepSince, stepValue, sweepHoldTick,
   sweepJob, sweepLimit, sweepMoved, sweepRested, tracedHere, tracedStep, tracesLeft, tracesStop
 } from './sweeps.js';
-import { facePending, fibreCoupling, notRead, twoPaths } from '../engines/fibre-face.js';
+import { facePending, notRead, twoPaths } from '../engines/fibre-face.js';
+import { tipReading } from '../engines/steady.js';
 import { scatterStudied } from '../engines/scatter.js';
 import { ELEC, loopReading, shownNet, shownReading } from '../engines/elec.js';
 import { loopEnded, loopOf, loopStand } from '../engines/loop.js';
@@ -127,9 +128,9 @@ export const METRICS = [
     getEl: el => blockedPct(el) },
   { key: 'efl', fam: 'paraxial', on: 'lens', label: 'EFL', fmt: fmtLen, goals: ['match', 'min', 'max'], getEl: el => paraxial(el, partNm(el)).efl },
   { key: 'couple', fam: 'device', on: 'fibre', label: 'Coupling efficiency', fmt: pctTxt, goals: ['max', 'match', 'min'],
-    getEl: el => { const r = fibreCoupling(el); return r ? 100 * r.eff : null; } },
+    getEl: el => { const r = tipReading(el); return r ? 100 * r.eff : null; } },
   { key: 'fibremw', fam: 'device', on: 'fibre', label: 'Power into the fibre (mW)', fmt: mwTxt, per: 1, goals: ['max', 'match', 'min'],
-    getEl: el => { const r = fibreCoupling(el); return r ? r.mw : null; } },
+    getEl: el => { const r = tipReading(el); return r ? r.mw : null; } },
   { key: 'dmw', fam: 'device', on: 'detector', label: 'Optical power on the diode (mW)', fmt: mwTxt, per: 1, goals: ['max', 'match', 'min'],
     getEl: el => notRead(el) ? null : told(shownReading(el).mw) },
   { key: 'dvolt', fam: 'device', on: 'detector', label: 'Output voltage (V)', fmt: plainTxt, goals: ['max', 'match', 'min'],

@@ -29,7 +29,8 @@ import { partNms } from '../engines/part-light.js';
 import { portsInUse, rayLegs } from './render.js';
 import { playing } from './sweeps.js';
 import { lostAberration } from '../engines/aberration.js';
-import { beamWasCut, detectorReading, facePending, facesTwisted, fibreCoupling, fibreMode, notRead, rfCoupling } from '../engines/fibre-face.js';
+import { beamWasCut, detectorReading, facePending, facesTwisted, fibreMode, notRead, rfCoupling } from '../engines/fibre-face.js';
+import { netOnShow, tipReading } from '../engines/steady.js';
 import { ampASE, ampGain, netPower, pkey } from '../engines/fibre.js';
 import { fbgBand } from '../core/fbg.js';
 import { ELEC, loopReading, shownReading, steadyReading } from '../engines/elec.js';
@@ -333,7 +334,7 @@ export function updateReadoutsIn(container, el) {
     if (el.kind === 'pd') {
       const net = lastTrace.net, M = steadyReading(el), on = M && M.mw !== undefined ? M : null, mw = on ? on.mw : pdNetMw(el), R = pdResp(el), mA = mw * R, V = on ? on.V : mA * 1e-3 * el.gain, of = on ? ', mean' : '';
       const N = pdSignal(el).noise, f = v => v === 0 ? '0' : Math.abs(v) >= 0.01 ? String(+v.toPrecision(4)) : v.toExponential(3);
-      if (el.balanced && net) { const a = netPower(net.pd.get(el.id), net.keys), b = netPower(net.pd.get(el.id + '~'), net.keys); rows.unshift(['On in +, in \u2212', fmtMw(a) + ', ' + fmtMw(b)]); }
+      if (el.balanced && net) { const net = netOnShow(), a = netPower(net.pd.get(el.id), net.keys), b = netPower(net.pd.get(el.id + '~'), net.keys); rows.unshift(['On in +, in \u2212', fmtMw(a) + ', ' + fmtMw(b)]); }
       if (net && net.pending) rows.forEach(r => { r[2] = true; });
       const late = net && net.pending || !!(M && M.pending);
       if (M && M.refused) rows.unshift(['Drives', 'the light through them is not worked out: ' + M.refused]);
@@ -343,7 +344,7 @@ export function updateReadoutsIn(container, el) {
         ...(N && (N.sat || N.snr !== null) ? [['Signal to noise', snrSaid(N)]] : [])]));
     }
     if (el.kind === 'amp') {
-      const net = lastTrace.net, Pin = net ? netPower(net.inn.get(pkey(el.id, 0)), net.keys) : 0, G = ampGain(el, el.centre), A = ampASE(el);
+      const net = netOnShow(), Pin = net ? netPower(net.inn.get(pkey(el.id, 0)), net.keys) : 0, G = ampGain(el, el.centre), A = ampASE(el);
       rows.unshift(['Gain at ' + el.centre + ' nm', (10 * Math.log10(G)).toFixed(2) + ' dB' + (el.g0 - 10 * Math.log10(G) > 0.05 ? ' (saturated from ' + el.g0 + ' dB)' : '')],
         ['In, total', fmtMw(Pin) + ' (' + (Pin > 0 ? (10 * Math.log10(Pin)).toFixed(1) : '\u2212\u221e') + ' dBm)'],
         ['ASE out, each way', fmtMw(2 * A.perPol * 1e3) + ' over ' + el.bw + ' nm']);
@@ -362,7 +363,7 @@ export function updateReadoutsIn(container, el) {
     if (lastTrace.net && lastTrace.net.truncated) rows.push(['Note', 'the light was followed round a very long way: the readings leave out what was left']);
     parts = [rows, 'Powers are for the light leaving each port into its fibre and arriving from it.'];
   } else if (el.type === 'fibre') {
-    const r = fibreCoupling(el), nm = benchNms()[0], m = fibreMode(el.core, el.na, nm);
+    const r = tipReading(el), nm = benchNms()[0], m = fibreMode(el.core, el.na, nm);
     const rows = el.mm ? [['Core, NA', el.core + ' \u00b5m, ' + el.na + ': accepts ' + (+(Math.asin(Math.min(1, el.na)) / deg).toPrecision(3)) + '\u00b0 half-angle'],
       ['Beam it sends out', 'M\u00b2 ' + (+clamp(Math.PI * el.core / 2e3 * el.na / (nm * 1e-6), 1, 30).toPrecision(3)) + ' at ' + nm + ' nm (a filled core)']] : [['V number at ' + nm + ' nm', (+m.V.toPrecision(3)) + (m.V < 2.405 ? ', single mode' : ', multimode: the fundamental only is shown')]];
     const late = facePending(el);

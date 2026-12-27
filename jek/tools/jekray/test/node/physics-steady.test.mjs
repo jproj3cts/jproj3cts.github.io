@@ -76,6 +76,7 @@ const { screenStats } = await import('../../src/engines/screen-stats.js');
 const { lastTrace: _t } = await import('../../src/engines/trace.js'), TR = await import('../../src/engines/trace.js');
 const scr = o => ({ type: 'screen', id: 'S', name: 'S', x: 200, y: 0, angle: 180, length: 8, ...o });
 const stood = id => { STEADY.off = true; try { return screenStats(getEl(id)); } finally { STEADY.off = false; } };
+const figOf = R => { for (const f of (R.later || new Map()).values()) f(); return [...R.figs.values()][0]; };
 const landing = (R, id) => R.beams.filter(b => b.endEl === id).reduce((a, b) => a + b.w * b.lmw, 0);
 
 test('Gauss’s nodes for a sine give the mean of a cosine of it, J0, from eight levels', () => {
@@ -90,14 +91,14 @@ test('the beams drawn past a driven modulator carry the mean power, and a screen
     bench([src(), eom(), scr(), gen(f)], [], [['G', 'M', 'mod']]);
     const R = steadyRun(['S']), got = R ? landing(R, 'S') : TR.lastTrace.beams.filter(b => b.endEl === 'S').reduce((a, b) => a + b.w * b.lmw, 0);
     near(got, MEAN, 1e-3, f + ' Hz, beams');
-    const st = R ? [...R.figs.values()][0] : screenStats(getEl('S'));
+    const st = R ? figOf(R) : screenStats(getEl('S'));
     near(st.power, MEAN, 2e-3, f + ' Hz, screen');
     if (R) assert.equal(R.beams.length, TR.lastTrace.beams.length, 'each beam once');
   }
 });
 test('a modulator dark at its drive’s mean still lights what is behind it', () => {
   bench([src(), eom({ bias: 180 }), scr(), gen(1e3)], [], [['G', 'M', 'mod']]);
-  const R = steadyRun(['S']); near(landing(R, 'S'), 1 - MEAN, 2e-3, 'beams'); near([...R.figs.values()][0].power, 1 - MEAN, 2e-3, 'screen');
+  const R = steadyRun(['S']); near(landing(R, 'S'), 1 - MEAN, 2e-3, 'beams'); near(figOf(R).power, 1 - MEAN, 2e-3, 'screen');
 });
 test('a chopper passes its duty; a laser’s own power, driven, its mean', () => {
   bench([src(), { type: 'chopper', id: 'H', name: 'H', x: 0, y: 0, angle: 0, f: 100, duty: 30, phase: 0 }, scr()], [], []);
@@ -107,7 +108,7 @@ test('a mirror steered to and fro: its beam in each place it stands, in all the 
   bench([src({ x: -100 }), { type: 'mirror', id: 'M', name: 'M', x: 0, y: 0, angle: 135, length: 25, steer: true }, scr({ x: 0, y: 100, angle: -90, length: 60 }), gen(1e3, { amp: 1 })], [], [['G', 'M', 'turn']]);
   const R = steadyRun(['S']), at = R.beams.filter(b => b.endEl === 'S' && b.w > 0);
   assert.ok(at.length >= 6, 'places ' + at.length); near(landing(R, 'S'), landing({ beams: TR.lastTrace.beams }, 'S'), 1e-3, 'all of it');
-  assert.ok([...R.figs.values()][0].rms > stood('S').rms * 1.02, 'smeared');
+  assert.ok(figOf(R).rms > stood('S').rms * 1.02, 'smeared');
 });
 test('an interferometer’s fringes, one mirror driven on its piezo: as deep as they stand still, times J0, and the light all there', () => {
   // (one arm's mirror a hair askew, so the fringes run across the screen)
@@ -115,7 +116,7 @@ test('an interferometer’s fringes, one mirror driven on its piezo: as deep as 
     { type: 'mirror', id: 'M', name: 'M', x: 0, y: 60, angle: 270, length: 25, piezo: true, piezoK: 100 }, scr({ x: 0, y: -80, angle: 90, length: 14, absorb: true }), gen(f, { amp: 1 })], [], [['G', 'M', 'piezo']]);
   const b1 = 4 * Math.PI * 1e2 / 1550;
   M(1e3);
-  const still = stood('S'), R = steadyRun(['S']), st = [...R.figs.values()][0];
+  const still = stood('S'), R = steadyRun(['S']), st = figOf(R);
   assert.ok(still.visibility > 0.9, 'fringes ' + still.visibility);
   near(st.visibility / still.visibility, Math.abs(besselJn(0, b1)), 0.01, 'depth'); const all = q => q.profile.binI.reduce((a, b) => a + b, 0); near(all(st), all(still), 1e-3, 'light');
   const c = st.profile.binC, top = Math.max(...c); assert.ok(top < Math.max(...still.profile.binC) * 0.97, 'washed ' + top);
@@ -125,4 +126,20 @@ test('a screen reads the mean of itself, and with its drive played the moment', 
   near(screenStats(getEl('S')).power, MEAN, 2e-3, 'mean');
   CLOCK.on = new Map([['G', null]]);
   try { setLastTraceKey(null); traceScene(); assert.equal(steadyRun(['S']), null); assert.ok(screenStats(getEl('S')).power > 0.6); } finally { CLOCK.on = null; }
+});
+const { ccdRead } = await import('../../src/engines/ccd.js'), { specReading } = await import('../../src/engines/spectrometer.js');
+const { netOnShow, steadyJob, tipReading } = await import('../../src/engines/steady.js'), { netPower } = await import('../../src/engines/fibre.js');
+test('a camera, a spectrometer and a fibre tip behind a driven modulator take in the mean', () => {
+  const at = (o, read) => { bench([src(), eom(), o, gen(1e3)], [], [['G', 'M', 'mod']]); const mean = read(getEl(o.id)); getEl('G').amp = 0; setLastTraceKey(null); traceScene(); near(mean, MEAN * read(getEl(o.id)), 2e-3, o.type); };
+  at({ type: 'ccd', id: 'C', name: 'C', x: 200, y: 0, angle: 180, nx: 64, ny: 64, pitch: 40, noise: false }, el => ccdRead(el).mW);
+  at({ type: 'spectrometer', id: 'Q', name: 'Q', x: 200, y: 0, angle: 180, sensor: 'ingaas', wmin: 1500, wmax: 1600, na: 0.3, slit: 100, slitH: 1 }, el => specReading(el).mw);
+  at({ type: 'fibre', id: 'F', name: 'F', x: 200, y: 0, angle: 180, core: 8.2, na: 0.14, coll: 0.6 }, el => tipReading(el).mw);
+});
+test('light in fibre: the power at a port is its mean, and what the worker sends can be sent', () => {
+  bench([{ id: 'L', type: 'fcomp', kind: 'laser', name: 'L', x: 0, y: 0, angle: 0, wavelength: 1550, power: 1 }, { id: 'M', type: 'fcomp', kind: 'eom', name: 'M', x: 60, y: 0, angle: 0, emode: 'amplitude', fm: 1000, beta: 0, bias: 0, vpi: VPI, loss: 0 },
+    { id: 'P', type: 'fcomp', kind: 'pd', name: 'P', x: 120, y: 0, angle: 0, gain: 1000, material: 'custom', resp: 1 }, gen(1e3)], [{ id: 'f1', a: ['L', 0], b: ['M', 0], len: 1, loss: 0, conn: 'splice', ftype: 'smf' }, { id: 'f2', a: ['M', 1], b: ['P', 0], len: 1, loss: 0, conn: 'splice', ftype: 'smf' }], [['G', 'M', 'mod']]);
+  const at = () => { const net = netOnShow(); return netPower([...net.inn].find(([k]) => k.startsWith('P'))[1], net.keys); }, mean = at();
+  near(mean, shownNet(getEl('P')).mw, 1e-3, 'as the photodiode'); getEl('G').amp = 0; setLastTraceKey(null); traceScene(); near(mean, MEAN * at(), 2e-3, 'at the photodiode');
+  bench([src(), eom(), scr(), gen(1e3)], [], [['G', 'M', 'mod']]);
+  const o = structuredClone(steadyJob({ ids: ['S'] })); near([...o.R.figs.values()][0].power, MEAN, 2e-3, 'sent');
 });

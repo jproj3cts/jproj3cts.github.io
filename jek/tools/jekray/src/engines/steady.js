@@ -4,7 +4,10 @@ import { STUDY } from '../core/study.js';
 import { getEl, lightMode } from '../state/elements.js';
 import { project } from '../state/project.js';
 import { lastTrace, lastTraceKey, lastTraceMs, loadGen, setLastTrace, traceKeyNow } from './trace.js';
-import { MOMENT, arrivalsAre, faceArrivals } from './fibre-face.js';
+import { MOMENT, arrivalsAre, faceArrivals, fibreCoupling } from './fibre-face.js';
+import { netPower } from './fibre.js';
+import { ccdRead } from './ccd.js';
+import { specLines } from './spectrometer.js';
 import { steadyDrives, steadyLevels, steadySig } from './elec.js';
 import { binCache, binKey, binnedField, screenStats } from './screen-stats.js';
 import { statsCache } from './pd-cavity.js';
@@ -99,7 +102,15 @@ function gather() {
    off: a worker's side, which sends traces as they are */
 export const STEADY = { off: false, kept: new Map(), asked: '', slow: -1, busy: false, until: 0, failed: false, share: null, HERE: 30 };
 const STEADY_LATE = { late: true }, STEADY_KEEP = 24;
-const screenIds = () => project.elements.filter(e => e.type === 'screen').map(e => e.id);
+// what each part that light lands on makes of it: [[the name its figure is kept by, how it is read]] (a photodiode's: elec.js steadyReading)
+const READ = {
+  screen: el => [['S|' + binKey(el), () => screenStats(el)], ['B|' + binKey(el), () => binnedField(el)]],
+  ccd: el => (lightMode() === 'field' ? [] : [['ccd|' + el.id, () => ccdRead(el)]]),
+  spectrometer: el => [['spec|' + el.id, () => specLines(el)]],
+  fibre: () => [],
+};
+const readIds = () => project.elements.filter(e => READ[e.type]).map(e => e.id);
+const readSig = id => { const el = getEl(id); return el.type === 'screen' ? binKey(el) : JSON.stringify(el); };
 export function steadyRun(ids) {
   const was = STEADY.busy;
   STEADY.busy = true;
@@ -110,14 +121,14 @@ export function steadyNow() {
   if (STEADY.off || STEADY.busy || !lastTrace) return null;
   const sig = steadySig();
   if (!sig) return null;
-  const ids = screenIds(), key = sig + '|' + ids.map(id => binKey(getEl(id)));
+  const ids = readIds(), key = sig + '|' + ids.map(readSig);
   if (STEADY.kept.has(key)) return { R: STEADY.kept.get(key) };
   const keep = R => { STEADY.kept.set(key, R); if (STEADY.kept.size > STEADY_KEEP) STEADY.kept.delete(STEADY.kept.keys().next().value); if (R) STEADY.share = { gen: loadGen, of: shares(R, lastTrace) }; return { R }; };
   const away = !STUDY.step && !TEST_MODE && !STEADY.failed && !!hooks.fieldWorker();
   if (!away) return keep(steadyRun(ids));
   // (the light on show is of a bench since changed: its own is on the way)
   if (lastTraceKey !== traceKeyNow()) return { R: null };
-  if (STEADY.slow !== loadGen && lastTraceMs * 12 <= STEADY.HERE) {
+  if (STEADY.slow !== loadGen && !ids.some(id => getEl(id).type === 'ccd') && lastTraceMs * 12 <= STEADY.HERE) {
     STEADY.until = performance.now() + STEADY.HERE;
     try { return keep(steadyRun(ids)); } catch (err) { if (err !== STEADY_LATE) throw err; STEADY.slow = loadGen; } finally { STEADY.until = 0; }
   }
@@ -134,6 +145,8 @@ export function steadyNow() {
 /* the field worker's side: without the surfaces its beams met, which are its own bench's */
 export function steadyJob({ ids }) {
   const t0 = performance.now(), R = steadyRun(ids);
+  // (and every figure worked out now; a camera's colour picture is made of its counts on the page: engines/ccd.js)
+  if (R) { for (const f of R.later.values()) f(); delete R.later; for (const v of R.figs.values()) if (v && v.rgb) v.rgb = null; }
   if (R) R.beams = R.beams.map(b => { const { endSurf, ...o } = b; if (o.ev) { const { surf, ...ev } = o.ev; o.ev = ev; } return o; });
   return { R, ms: performance.now() - t0 };
 }
@@ -159,19 +172,27 @@ export function shownLight() {
   return shareMemo.L;
 }
 /* a screen's figure by its name, from the steady light: undefined where nothing moves it (or it is still to come: steadyWaits) */
-export function steadyFig(name) { const S = steadyNow(); return S && S.R ? S.R.figs.get(name) : undefined; }
+export function steadyFig(name) {
+  const S = steadyNow(), R = S && S.R;
+  if (!R) return undefined;
+  if (!R.figs.has(name) && R.later && R.later.has(name)) { STEADY.busy = true; try { R.later.get(name)(); } finally { STEADY.busy = false; } }
+  return R.figs.get(name);
+}
+/* what a fibre tip takes in, likewise */
+export const tipReading = el => (lightMode() === 'gauss' && steadyFig('tip|' + el.id)) || fibreCoupling(el);
+/* the light in the fibres, likewise */
+export const netOnShow = () => { const S = steadyNow(); return S && S.R && S.R.net || lastTrace.net; };
 export const steadyWaits = () => { const S = steadyNow(); return !!S && S.R === null && STEADY.asked !== ''; };
-/* The steady light: { beams, rays, figs (what each screen of ids shows, by the names engines/screen-stats.js keeps them
-   under), n (the moments), short: the share of the light its moments still moved by when they were given up at MOST };
+/* The steady light: { beams, rays, figs (what each part of ids reads, by the names of READ; later: those not worked out yet), net (the light in the fibres), n (the moments), short: the share of the light its moments still moved by when they were given up at MOST };
    null where nothing moves it. The moments are doubled until the light on every part has settled to STEADY_TOL */
 const STEADY_TOL = 5e-4;
 function steadyRun0(ids) {
   const D = steadyDrives();
   if (!D) return null;
-  const S = (ids || []).map(getEl).filter(el => el && el.type === 'screen'), base = lastTrace, rays = lightMode() === 'rays';
+  const S = (ids || []).map(getEl).filter(el => el && READ[el.type]), base = lastTrace, rays = lightMode() === 'rays';
   let had = null, off = 1, seen = 0;
   for (let n = 6; ; n *= 2) {
-    const M = steadyMoments(D.groups, n), U = gather(), on = new Map(), hits = {}, arr = new Map(S.map(el => [el.id, []]));
+    const M = steadyMoments(D.groups, n), U = gather(), net = base.net ? { ...base.net, keys: [], out: new Map(), inn: new Map(), pd: new Map() } : null, on = new Map(), tips = new Map(), hits = {}, arr = new Map(S.map(el => [el.id, []]));
     U.add(base, 0);
     M.forEach(({ wt, at }, k) => steadyLevels(D, at, () => {
       if (STEADY.until && performance.now() > STEADY.until) throw STEADY_LATE;
@@ -179,7 +200,13 @@ function steadyRun0(ids) {
       setLastTrace(base); U.add(T, wt); setLastTrace(T);
       for (const b of T.beams || []) if (b.endEl && !b.fan) on.set(b.endEl, (on.get(b.endEl) || 0) + wt * b.w * (b.lmw === undefined ? 1 : b.lmw));
       if (rays) for (const r of T.rays || []) on.set(r.src + r.ev, (on.get(r.src + r.ev) || 0) + wt * r.w);
+      if (net && T.net) {
+        // (each moment's launches on their own, at its share of their power)
+        for (const K of T.net.keys) net.keys.push(Object.assign({}, K, { gk: K.gk + tag, lp: K.lp * wt }));
+        for (const m of ['out', 'inn', 'pd']) for (const [p, g] of T.net[m]) { let G = net[m].get(p); if (!G) net[m].set(p, G = new Map()); for (const [gk, ws] of g) G.set(gk + tag, ws); on.set(m + p, (on.get(m + p) || 0) + wt * netPower(g, T.net.keys)); }
+      }
       for (const el of S) {
+        if (el.type === 'fibre') { const c = fibreCoupling(el); if (c) { const q = tips.get(el.id) || tips.set(el.id, { c, wt: 0, mw: 0, inMw: 0, share: 0, eff: 0 }).get(el.id); q.wt += wt; for (const v of ['mw', 'inMw', 'share', 'eff']) q[v] += wt * (c[v] || 0); } continue; }
         if (!rays) for (const A of faceArrivals(el)) arr.get(el.id).push(Object.assign({}, A, { J: A.J.map(v => v * a), coh: A.coh + tag }, A.fieldAt ? { fieldAt: scaledField(A.fieldAt, a) } : {}));
         for (const t of (T.screens || {})[el.id] || []) if (!t.chief) (hits[el.id] = hits[el.id] || []).push(Object.assign({}, t, { w: t.w * wt, sr: t.sr * a, si: t.si * a, pr: t.pr * a, pi: t.pi * a, fam: t.fam + tag }));
       }
@@ -189,20 +216,21 @@ function steadyRun0(ids) {
     // (a beam that moves is drawn in enough places to run into one)
     const grew = seen && U.beams.length + U.rays.length > seen && n < 24; seen = U.beams.length + U.rays.length;
     if ((off > STEADY_TOL || grew) && M.length < MOST && 2 * n <= MOST) continue;
-    const figs = new Map();
-    for (const el of S) {
-      const was = screenStats(el), T = Object.assign({}, base, { figs: null, screens: Object.assign({}, base.screens, { [el.id]: [...((base.screens || {})[el.id] || []).filter(t => t.chief), ...(hits[el.id] || [])] }) });
+    const figs = new Map(), later = new Map();
+    for (const [id, q] of tips) figs.set('tip|' + id, { ...q.c, mw: q.mw, inMw: q.inMw, share: q.share, eff: q.inMw > 0 ? q.mw / q.inMw : q.eff });
+    for (const el of S) for (const [name, what] of READ[el.type](el)) later.set(name, () => {
+      const was = el.type === 'screen' ? screenStats(el) : null, T = Object.assign({}, base, { figs: null, screens: Object.assign({}, base.screens, { [el.id]: [...((base.screens || {})[el.id] || []).filter(t => t.chief), ...(hits[el.id] || [])] }) });
       const back = arrivalsAre(el, rays ? null : arr.get(el.id));
       const kept = [statsCache, binCache].map(M => [M, [...M]]);
       statsCache.clear(); binCache.clear(); setLastTrace(T);
       try {
-        const st = screenStats(el), f = binnedField(el);
+        const st = what();
         // (how many beams or rays land, and a cavity's round trip, are of one moment)
-        if (st && was) { st.count = was.count; if ('roundTrip' in was) st.roundTrip = was.roundTrip; }
-        figs.set('S|' + binKey(el), st); figs.set('B|' + binKey(el), f);
+        if (st && name[0] === 'S') { st.count = was ? was.count : Math.ceil(st.count / M.length); if (was && 'roundTrip' in was) st.roundTrip = was.roundTrip; }
+        figs.set(name, st);
       } finally { setLastTrace(base); back(); for (const [M, L] of kept) { M.clear(); for (const [k, v] of L) M.set(k, v); } }
-    }
-    return { beams: U.beams, rays: U.rays, figs, n: M.length, short: off > STEADY_TOL ? off : 0 };
+    });
+    return { beams: U.beams, rays: U.rays, net, figs, later, n: M.length, short: off > STEADY_TOL ? off : 0 };
   }
 }
 const scaledField = (f, a) => (...x) => { const F = f(...x); return F && F.map ? F.map(v => v * a) : F; };

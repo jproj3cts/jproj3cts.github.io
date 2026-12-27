@@ -4,7 +4,8 @@ import { beamAt, m2Env } from '../core/beams-hom.js';
 import { mirrorFocus } from '../core/assembly.js';
 import { lastTrace, traceScene } from './trace.js';
 import { shownNet, shownReading } from './elec.js';
-import { fibreCoupling, notRead } from './fibre-face.js';
+import { notRead } from './fibre-face.js';
+import { tipReading } from './steady.js';
 import { studyNow } from '../core/study.js';
 import { isNetPd } from './detector.js';
 import { specReading } from './spectrometer.js';
@@ -146,7 +147,7 @@ export function readoutsData() {
         if (r.scat) { add(el, 'Scattered light on it', r.scat.mw - r.scat.cross, 'mW', 'a particle’s'); add(el, 'Its interference with the beam', r.scat.cross, 'mW'); }
       }
     } else if (el.type === 'fibre') {
-      const r = studyNow(() => fibreCoupling(el));
+      const r = studyNow(() => tipReading(el));
       add(el, 'Arriving', r ? r.inMw : 0, 'mW');
       if (r) { add(el, 'Coupling efficiency', 100 * r.eff, '%'); add(el, 'Into the fibre', r.mw, 'mW'); }
     } else if (isNetPd(el)) {

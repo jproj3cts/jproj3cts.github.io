@@ -25,6 +25,7 @@ import { METAL_NAMES } from '../../../shared/core/metals.js';
 import { hooks } from '../core/hooks.js';
 import { benchNms, getEl, lightMode, normElement } from '../state/elements.js';
 import { lastTrace } from '../engines/trace.js';
+import { netOnShow } from '../engines/steady.js';
 import { linkBudget, rfSweep } from '../engines/rf-sweep.js';
 import { getCss, inkA, removeFibre } from './render.js';
 import { getPath, setParam } from '../state/params.js';
@@ -1061,7 +1062,7 @@ export function rfHornPanel(el) {
 }
 /* power leaving and entering a port, mW */
 export function portPower(el, p) {
-  const net = lastTrace.net;
+  const net = netOnShow();
   if (!net) return { out: 0, inn: 0 };
   return { out: netPower(net.out.get(pkey(el.id, p)), net.keys), inn: netPower(net.inn.get(pkey(el.id, p)), net.keys) };
 }

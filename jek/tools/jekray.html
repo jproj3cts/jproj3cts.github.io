@@ -27623,7 +27623,7 @@ function squareTidy(F) {
 const bez = (C, t) => { const u = 1 - t; return [0, 1].map(k => u * u * u * C[0][k] + 3 * u * u * t * C[1][k] + 3 * u * t * t * C[2][k] + t * t * t * C[3][k]); };
 /* the light a fibre carries, both ways, in mW; and its colour */
 function fibreLight(F) {
-  const net = lastTrace.net;
+  const net = netOnShow();
   if (!net) return { mw: 0, colour: null };
   const mw = netPower(net.out.get(pkey(...F.a)), net.keys) + netPower(net.out.get(pkey(...F.b)), net.keys);
   const K = net.keys.find(k => (net.out.get(pkey(...F.a)) || new Map()).has(k.gk) || (net.out.get(pkey(...F.b)) || new Map()).has(k.gk));
@@ -37789,7 +37789,15 @@ function gather() {
    off: a worker's side, which sends traces as they are */
 const STEADY = { off: false, kept: new Map(), asked: '', slow: -1, busy: false, until: 0, failed: false, share: null, HERE: 30 };
 const STEADY_LATE = { late: true }, STEADY_KEEP = 24;
-const screenIds = () => project.elements.filter(e => e.type === 'screen').map(e => e.id);
+// what each part that light lands on makes of it: [[the name its figure is kept by, how it is read]] (a photodiode's: elec.js steadyReading)
+const READ = {
+  screen: el => [['S|' + binKey(el), () => screenStats(el)], ['B|' + binKey(el), () => binnedField(el)]],
+  ccd: el => (lightMode() === 'field' ? [] : [['ccd|' + el.id, () => ccdRead(el)]]),
+  spectrometer: el => [['spec|' + el.id, () => specLines(el)]],
+  fibre: () => [],
+};
+const readIds = () => project.elements.filter(e => READ[e.type]).map(e => e.id);
+const readSig = id => { const el = getEl(id); return el.type === 'screen' ? binKey(el) : JSON.stringify(el); };
 function steadyRun(ids) {
   const was = STEADY.busy;
   STEADY.busy = true;
@@ -37800,14 +37808,14 @@ function steadyNow() {
   if (STEADY.off || STEADY.busy || !lastTrace) return null;
   const sig = steadySig();
   if (!sig) return null;
-  const ids = screenIds(), key = sig + '|' + ids.map(id => binKey(getEl(id)));
+  const ids = readIds(), key = sig + '|' + ids.map(readSig);
   if (STEADY.kept.has(key)) return { R: STEADY.kept.get(key) };
   const keep = R => { STEADY.kept.set(key, R); if (STEADY.kept.size > STEADY_KEEP) STEADY.kept.delete(STEADY.kept.keys().next().value); if (R) STEADY.share = { gen: loadGen, of: shares(R, lastTrace) }; return { R }; };
   const away = !STUDY.step && !TEST_MODE && !STEADY.failed && !!hooks.fieldWorker();
   if (!away) return keep(steadyRun(ids));
   // (the light on show is of a bench since changed: its own is on the way)
   if (lastTraceKey !== traceKeyNow()) return { R: null };
-  if (STEADY.slow !== loadGen && lastTraceMs * 12 <= STEADY.HERE) {
+  if (STEADY.slow !== loadGen && !ids.some(id => getEl(id).type === 'ccd') && lastTraceMs * 12 <= STEADY.HERE) {
     STEADY.until = performance.now() + STEADY.HERE;
     try { return keep(steadyRun(ids)); } catch (err) { if (err !== STEADY_LATE) throw err; STEADY.slow = loadGen; } finally { STEADY.until = 0; }
   }
@@ -37824,6 +37832,8 @@ function steadyNow() {
 /* the field worker's side: without the surfaces its beams met, which are its own bench's */
 function steadyJob({ ids }) {
   const t0 = performance.now(), R = steadyRun(ids);
+  // (and every figure worked out now; a camera's colour picture is made of its counts on the page: engines/ccd.js)
+  if (R) { for (const f of R.later.values()) f(); delete R.later; for (const v of R.figs.values()) if (v && v.rgb) v.rgb = null; }
   if (R) R.beams = R.beams.map(b => { const { endSurf, ...o } = b; if (o.ev) { const { surf, ...ev } = o.ev; o.ev = ev; } return o; });
   return { R, ms: performance.now() - t0 };
 }
@@ -37849,19 +37859,27 @@ function shownLight() {
   return shareMemo.L;
 }
 /* a screen's figure by its name, from the steady light: undefined where nothing moves it (or it is still to come: steadyWaits) */
-function steadyFig(name) { const S = steadyNow(); return S && S.R ? S.R.figs.get(name) : undefined; }
+function steadyFig(name) {
+  const S = steadyNow(), R = S && S.R;
+  if (!R) return undefined;
+  if (!R.figs.has(name) && R.later && R.later.has(name)) { STEADY.busy = true; try { R.later.get(name)(); } finally { STEADY.busy = false; } }
+  return R.figs.get(name);
+}
+/* what a fibre tip takes in, likewise */
+const tipReading = el => (lightMode() === 'gauss' && steadyFig('tip|' + el.id)) || fibreCoupling(el);
+/* the light in the fibres, likewise */
+const netOnShow = () => { const S = steadyNow(); return S && S.R && S.R.net || lastTrace.net; };
 const steadyWaits = () => { const S = steadyNow(); return !!S && S.R === null && STEADY.asked !== ''; };
-/* The steady light: { beams, rays, figs (what each screen of ids shows, by the names engines/screen-stats.js keeps them
-   under), n (the moments), short: the share of the light its moments still moved by when they were given up at MOST };
+/* The steady light: { beams, rays, figs (what each part of ids reads, by the names of READ; later: those not worked out yet), net (the light in the fibres), n (the moments), short: the share of the light its moments still moved by when they were given up at MOST };
    null where nothing moves it. The moments are doubled until the light on every part has settled to STEADY_TOL */
 const STEADY_TOL = 5e-4;
 function steadyRun0(ids) {
   const D = steadyDrives();
   if (!D) return null;
-  const S = (ids || []).map(getEl).filter(el => el && el.type === 'screen'), base = lastTrace, rays = lightMode() === 'rays';
+  const S = (ids || []).map(getEl).filter(el => el && READ[el.type]), base = lastTrace, rays = lightMode() === 'rays';
   let had = null, off = 1, seen = 0;
   for (let n = 6; ; n *= 2) {
-    const M = steadyMoments(D.groups, n), U = gather(), on = new Map(), hits = {}, arr = new Map(S.map(el => [el.id, []]));
+    const M = steadyMoments(D.groups, n), U = gather(), net = base.net ? { ...base.net, keys: [], out: new Map(), inn: new Map(), pd: new Map() } : null, on = new Map(), tips = new Map(), hits = {}, arr = new Map(S.map(el => [el.id, []]));
     U.add(base, 0);
     M.forEach(({ wt, at }, k) => steadyLevels(D, at, () => {
       if (STEADY.until && performance.now() > STEADY.until) throw STEADY_LATE;
@@ -37869,7 +37887,13 @@ function steadyRun0(ids) {
       setLastTrace(base); U.add(T, wt); setLastTrace(T);
       for (const b of T.beams || []) if (b.endEl && !b.fan) on.set(b.endEl, (on.get(b.endEl) || 0) + wt * b.w * (b.lmw === undefined ? 1 : b.lmw));
       if (rays) for (const r of T.rays || []) on.set(r.src + r.ev, (on.get(r.src + r.ev) || 0) + wt * r.w);
+      if (net && T.net) {
+        // (each moment's launches on their own, at its share of their power)
+        for (const K of T.net.keys) net.keys.push(Object.assign({}, K, { gk: K.gk + tag, lp: K.lp * wt }));
+        for (const m of ['out', 'inn', 'pd']) for (const [p, g] of T.net[m]) { let G = net[m].get(p); if (!G) net[m].set(p, G = new Map()); for (const [gk, ws] of g) G.set(gk + tag, ws); on.set(m + p, (on.get(m + p) || 0) + wt * netPower(g, T.net.keys)); }
+      }
       for (const el of S) {
+        if (el.type === 'fibre') { const c = fibreCoupling(el); if (c) { const q = tips.get(el.id) || tips.set(el.id, { c, wt: 0, mw: 0, inMw: 0, share: 0, eff: 0 }).get(el.id); q.wt += wt; for (const v of ['mw', 'inMw', 'share', 'eff']) q[v] += wt * (c[v] || 0); } continue; }
         if (!rays) for (const A of faceArrivals(el)) arr.get(el.id).push(Object.assign({}, A, { J: A.J.map(v => v * a), coh: A.coh + tag }, A.fieldAt ? { fieldAt: scaledField(A.fieldAt, a) } : {}));
         for (const t of (T.screens || {})[el.id] || []) if (!t.chief) (hits[el.id] = hits[el.id] || []).push(Object.assign({}, t, { w: t.w * wt, sr: t.sr * a, si: t.si * a, pr: t.pr * a, pi: t.pi * a, fam: t.fam + tag }));
       }
@@ -37879,20 +37903,21 @@ function steadyRun0(ids) {
     // (a beam that moves is drawn in enough places to run into one)
     const grew = seen && U.beams.length + U.rays.length > seen && n < 24; seen = U.beams.length + U.rays.length;
     if ((off > STEADY_TOL || grew) && M.length < MOST && 2 * n <= MOST) continue;
-    const figs = new Map();
-    for (const el of S) {
-      const was = screenStats(el), T = Object.assign({}, base, { figs: null, screens: Object.assign({}, base.screens, { [el.id]: [...((base.screens || {})[el.id] || []).filter(t => t.chief), ...(hits[el.id] || [])] }) });
+    const figs = new Map(), later = new Map();
+    for (const [id, q] of tips) figs.set('tip|' + id, { ...q.c, mw: q.mw, inMw: q.inMw, share: q.share, eff: q.inMw > 0 ? q.mw / q.inMw : q.eff });
+    for (const el of S) for (const [name, what] of READ[el.type](el)) later.set(name, () => {
+      const was = el.type === 'screen' ? screenStats(el) : null, T = Object.assign({}, base, { figs: null, screens: Object.assign({}, base.screens, { [el.id]: [...((base.screens || {})[el.id] || []).filter(t => t.chief), ...(hits[el.id] || [])] }) });
       const back = arrivalsAre(el, rays ? null : arr.get(el.id));
       const kept = [statsCache, binCache].map(M => [M, [...M]]);
       statsCache.clear(); binCache.clear(); setLastTrace(T);
       try {
-        const st = screenStats(el), f = binnedField(el);
+        const st = what();
         // (how many beams or rays land, and a cavity's round trip, are of one moment)
-        if (st && was) { st.count = was.count; if ('roundTrip' in was) st.roundTrip = was.roundTrip; }
-        figs.set('S|' + binKey(el), st); figs.set('B|' + binKey(el), f);
+        if (st && name[0] === 'S') { st.count = was ? was.count : Math.ceil(st.count / M.length); if (was && 'roundTrip' in was) st.roundTrip = was.roundTrip; }
+        figs.set(name, st);
       } finally { setLastTrace(base); back(); for (const [M, L] of kept) { M.clear(); for (const [k, v] of L) M.set(k, v); } }
-    }
-    return { beams: U.beams, rays: U.rays, figs, n: M.length, short: off > STEADY_TOL ? off : 0 };
+    });
+    return { beams: U.beams, rays: U.rays, net, figs, later, n: M.length, short: off > STEADY_TOL ? off : 0 };
   }
 }
 const scaledField = (f, a) => (...x) => { const F = f(...x); return F && F.map ? F.map(v => v * a) : F; };
@@ -39384,7 +39409,7 @@ function qpdTones(el, ch) {
    holding the line's power, so a line narrower than the resolution peaks at its power and a
    broad one at its power in a resolution bandwidth. */
 function osaLines(el) {
-  const net = lastTrace.net, out = [];
+  const net = netOnShow(), out = [];
   if (!net) return out;
   const byG = net.pd.get(el.id);
   for (const K of net.keys) {
@@ -39554,6 +39579,8 @@ const inEntrance = (el, u, v) => el.entrance === 'fibre' ? Math.hypot(u, v) <= e
 
 /* the light through the entrance as lines: [{nm, mw, w, name}], with the power arriving on the face and through the entrance */
 function specLines(el) {
+  const mean = steadyFig('spec|' + el.id);       // (driven light: its mean, engines/steady.js)
+  if (mean) return mean;
   return deviceMemo(el, () => {
     const lines = [], add = (src, nm, mw) => {
       if (!(mw > 0)) return;
@@ -39601,29 +39628,35 @@ function specLines(el) {
 }
 
 /* the array's reading: each pixel's wavelength, power (mW), electrons, and its noise; with what it saturates at */
+const specTraced = new WeakMap();
 function specTrace(el, L = specLines(el)) {
-  return deviceMemo(el, () => {
-    const n = el.pixels, d = (el.wmax - el.wmin) / n, R = specResolution(el), t = el.tint * 1e-3;
-    const nm = new Float64Array(n), mw = new Float64Array(n), e = new Float64Array(n), raw = new Float64Array(n), sd = new Float64Array(n);
-    for (let i = 0; i < n; i++) nm[i] = el.wmin + (i + 0.5) * d;
-    for (const ln of L.lines) {
-      const W = Math.hypot(ln.w, R), s = W / (2 * Math.sqrt(2 * Math.LN2));
-      const i0 = Math.max(0, Math.floor((ln.nm - 6 * s - el.wmin) / d)), i1 = Math.min(n - 1, Math.ceil((ln.nm + 6 * s - el.wmin) / d));
-      for (let i = i0; i <= i1; i++) {
-        const a = (el.wmin + i * d - ln.nm) / (s * Math.SQRT2), b = (el.wmin + (i + 1) * d - ln.nm) / (s * Math.SQRT2);
-        mw[i] += ln.mw * 0.5 * (erfA(b) - erfA(a));
-      }
+  const had = specTraced.get(L), k = JSON.stringify(el);
+  if (had && had.k === k) return had.v;
+  const v = specTraceRaw(el, L);
+  specTraced.set(L, { k, v });
+  return v;
+}
+function specTraceRaw(el, L) {
+  const n = el.pixels, d = (el.wmax - el.wmin) / n, R = specResolution(el), t = el.tint * 1e-3;
+  const nm = new Float64Array(n), mw = new Float64Array(n), e = new Float64Array(n), raw = new Float64Array(n), sd = new Float64Array(n);
+  for (let i = 0; i < n; i++) nm[i] = el.wmin + (i + 0.5) * d;
+  for (const ln of L.lines) {
+    const W = Math.hypot(ln.w, R), s = W / (2 * Math.sqrt(2 * Math.LN2));
+    const i0 = Math.max(0, Math.floor((ln.nm - 6 * s - el.wmin) / d)), i1 = Math.min(n - 1, Math.ceil((ln.nm + 6 * s - el.wmin) / d));
+    for (let i = i0; i <= i1; i++) {
+      const a = (el.wmin + i * d - ln.nm) / (s * Math.SQRT2), b = (el.wmin + (i + 1) * d - ln.nm) / (s * Math.SQRT2);
+      mw[i] += ln.mw * 0.5 * (erfA(b) - erfA(a));
     }
-    let sat = false;
-    for (let i = 0; i < n; i++) {
-      const photons = mw[i] * 1e-3 * t / (H_C / (nm[i] * 1e-9));
-      const el0 = photons * specQE(el, nm[i]), dk = el.dark * t;
-      raw[i] = el0; e[i] = Math.min(el.well, el0);
-      if (el0 + dk > el.well) sat = true;
-      sd[i] = Math.sqrt(el0 + dk + el.read * el.read);
-    }
-    return { nm, mw, e, raw, sd, sat, R, d };
-  }, 'spect');
+  }
+  let sat = false;
+  for (let i = 0; i < n; i++) {
+    const photons = mw[i] * 1e-3 * t / (H_C / (nm[i] * 1e-9));
+    const el0 = photons * specQE(el, nm[i]), dk = el.dark * t;
+    raw[i] = el0; e[i] = Math.min(el.well, el0);
+    if (el0 + dk > el.well) sat = true;
+    sd[i] = Math.sqrt(el0 + dk + el.read * el.read);
+  }
+  return { nm, mw, e, raw, sd, sat, R, d };
 }
 
 /* what the panel and the scripts read: the strongest peak's wavelength and width (FWHM, from the trace), the
@@ -46303,7 +46336,7 @@ function picDrawSpectrum(cv, lams, T, marks, title) {
 function picReadout(el) {
   const rows = portRows(el), K = PIC_KINDS[el.kind];
   if (el.kind === 'pd') {
-    const net = lastTrace.net, mw = net ? netPower(net.pd.get(el.id), net.keys) : 0, mA = mw * el.resp, Vo = mA * 1e-3 * el.gain;
+    const net = netOnShow(), mw = net ? netPower(net.pd.get(el.id), net.keys) : 0, mA = mw * el.resp, Vo = mA * 1e-3 * el.gain;
     rows.unshift(['Optical power', fmtMw(mw)], ['Photocurrent', (+mA.toPrecision(4)) + ' mA'], ...(el.diode ? [] : [['Output', (+Math.min(Vo, el.vmax).toPrecision(4)) + ' V' + (Vo > el.vmax ? ', at its limit' : '')]]));
   }
   if (el.kind === 'ring' || el.kind === 'ringad') {
@@ -49040,7 +49073,7 @@ function updateReadoutsIn(container, el) {
     if (el.kind === 'pd') {
       const net = lastTrace.net, M = steadyReading(el), on = M && M.mw !== undefined ? M : null, mw = on ? on.mw : pdNetMw(el), R = pdResp(el), mA = mw * R, V = on ? on.V : mA * 1e-3 * el.gain, of = on ? ', mean' : '';
       const N = pdSignal(el).noise, f = v => v === 0 ? '0' : Math.abs(v) >= 0.01 ? String(+v.toPrecision(4)) : v.toExponential(3);
-      if (el.balanced && net) { const a = netPower(net.pd.get(el.id), net.keys), b = netPower(net.pd.get(el.id + '~'), net.keys); rows.unshift(['On in +, in \u2212', fmtMw(a) + ', ' + fmtMw(b)]); }
+      if (el.balanced && net) { const net = netOnShow(), a = netPower(net.pd.get(el.id), net.keys), b = netPower(net.pd.get(el.id + '~'), net.keys); rows.unshift(['On in +, in \u2212', fmtMw(a) + ', ' + fmtMw(b)]); }
       if (net && net.pending) rows.forEach(r => { r[2] = true; });
       const late = net && net.pending || !!(M && M.pending);
       if (M && M.refused) rows.unshift(['Drives', 'the light through them is not worked out: ' + M.refused]);
@@ -49050,7 +49083,7 @@ function updateReadoutsIn(container, el) {
         ...(N && (N.sat || N.snr !== null) ? [['Signal to noise', snrSaid(N)]] : [])]));
     }
     if (el.kind === 'amp') {
-      const net = lastTrace.net, Pin = net ? netPower(net.inn.get(pkey(el.id, 0)), net.keys) : 0, G = ampGain(el, el.centre), A = ampASE(el);
+      const net = netOnShow(), Pin = net ? netPower(net.inn.get(pkey(el.id, 0)), net.keys) : 0, G = ampGain(el, el.centre), A = ampASE(el);
       rows.unshift(['Gain at ' + el.centre + ' nm', (10 * Math.log10(G)).toFixed(2) + ' dB' + (el.g0 - 10 * Math.log10(G) > 0.05 ? ' (saturated from ' + el.g0 + ' dB)' : '')],
         ['In, total', fmtMw(Pin) + ' (' + (Pin > 0 ? (10 * Math.log10(Pin)).toFixed(1) : '\u2212\u221e') + ' dBm)'],
         ['ASE out, each way', fmtMw(2 * A.perPol * 1e3) + ' over ' + el.bw + ' nm']);
@@ -49069,7 +49102,7 @@ function updateReadoutsIn(container, el) {
     if (lastTrace.net && lastTrace.net.truncated) rows.push(['Note', 'the light was followed round a very long way: the readings leave out what was left']);
     parts = [rows, 'Powers are for the light leaving each port into its fibre and arriving from it.'];
   } else if (el.type === 'fibre') {
-    const r = fibreCoupling(el), nm = benchNms()[0], m = fibreMode(el.core, el.na, nm);
+    const r = tipReading(el), nm = benchNms()[0], m = fibreMode(el.core, el.na, nm);
     const rows = el.mm ? [['Core, NA', el.core + ' \u00b5m, ' + el.na + ': accepts ' + (+(Math.asin(Math.min(1, el.na)) / deg).toPrecision(3)) + '\u00b0 half-angle'],
       ['Beam it sends out', 'M\u00b2 ' + (+clamp(Math.PI * el.core / 2e3 * el.na / (nm * 1e-6), 1, 30).toPrecision(3)) + ' at ' + nm + ' nm (a filled core)']] : [['V number at ' + nm + ' nm', (+m.V.toPrecision(3)) + (m.V < 2.405 ? ', single mode' : ', multimode: the fundamental only is shown')]];
     const late = facePending(el);
@@ -49526,9 +49559,9 @@ const METRICS = [
     getEl: el => blockedPct(el) },
   { key: 'efl', fam: 'paraxial', on: 'lens', label: 'EFL', fmt: fmtLen, goals: ['match', 'min', 'max'], getEl: el => paraxial(el, partNm(el)).efl },
   { key: 'couple', fam: 'device', on: 'fibre', label: 'Coupling efficiency', fmt: pctTxt, goals: ['max', 'match', 'min'],
-    getEl: el => { const r = fibreCoupling(el); return r ? 100 * r.eff : null; } },
+    getEl: el => { const r = tipReading(el); return r ? 100 * r.eff : null; } },
   { key: 'fibremw', fam: 'device', on: 'fibre', label: 'Power into the fibre (mW)', fmt: mwTxt, per: 1, goals: ['max', 'match', 'min'],
-    getEl: el => { const r = fibreCoupling(el); return r ? r.mw : null; } },
+    getEl: el => { const r = tipReading(el); return r ? r.mw : null; } },
   { key: 'dmw', fam: 'device', on: 'detector', label: 'Optical power on the diode (mW)', fmt: mwTxt, per: 1, goals: ['max', 'match', 'min'],
     getEl: el => notRead(el) ? null : told(shownReading(el).mw) },
   { key: 'dvolt', fam: 'device', on: 'detector', label: 'Output voltage (V)', fmt: plainTxt, goals: ['max', 'match', 'min'],
@@ -54090,7 +54123,7 @@ function rfHornPanel(el) {
 }
 /* power leaving and entering a port, mW */
 function portPower(el, p) {
-  const net = lastTrace.net;
+  const net = netOnShow();
   if (!net) return { out: 0, inn: 0 };
   return { out: netPower(net.out.get(pkey(el.id, p)), net.keys), inn: netPower(net.inn.get(pkey(el.id, p)), net.keys) };
 }
@@ -82015,8 +82048,15 @@ function ccdOf(el, D) {
   return out;
 }
 /* now (the optimiser, scripts, the export, the tests), and for the panel (the field worked out off the page; busy while it is) */
-const ccdRead = el => ccdOf(el, diffraction(el));
+// (driven light: its mean, engines/steady.js; one from the worker comes without what makes its colour picture)
+function ccdMeanOf(el) {
+  const C = steadyFig('ccd|' + el.id);
+  if (C && !C.rgb && C.S.bayer) C.rgb = () => C.rgbKept || (C.rgbKept = ccdDemosaic(C.S, C.counts));
+  return C;
+}
+const ccdRead = el => ccdMeanOf(el) || ccdOf(el, diffraction(el));
 function ccdReadLater(el) {
+  if (lightMode() !== 'field') { const C = ccdMeanOf(el); if (C) return { C, busy: false }; if (steadyWaits()) return { C: null, busy: true }; }
   const r = diffractionLater(el);
   return { C: r.D || !r.busy ? ccdOf(el, r.D) : null, busy: r.busy };
 }
@@ -82149,7 +82189,7 @@ function readoutsData() {
         if (r.scat) { add(el, 'Scattered light on it', r.scat.mw - r.scat.cross, 'mW', 'a particle’s'); add(el, 'Its interference with the beam', r.scat.cross, 'mW'); }
       }
     } else if (el.type === 'fibre') {
-      const r = studyNow(() => fibreCoupling(el));
+      const r = studyNow(() => tipReading(el));
       add(el, 'Arriving', r ? r.inMw : 0, 'mW');
       if (r) { add(el, 'Coupling efficiency', 100 * r.eff, '%'); add(el, 'Into the fibre', r.mw, 'mW'); }
     } else if (isNetPd(el)) {

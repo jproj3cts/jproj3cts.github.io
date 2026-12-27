@@ -4,7 +4,8 @@ import { EPS0, HBAR, TRAP_ATOMS, gasDamping, particleOf, sphereMass, swingHz, wa
 import { cohGamma, lagOf, splitRoot } from '../core/coherence.js';
 import { beamAt, isHigherMode, m2Env, modeM2 } from '../core/beams-hom.js';
 import { getEl, lightMode } from '../state/elements.js';
-import { gaussScreen, readingKept } from './fibre-face.js';
+import { gaussScreen, ofMoment, readingKept } from './fibre-face.js';
+import { steadyFig } from './steady.js';
 import { cancels } from '../core/maths.js';
 import { lastTrace, lastTraceMs, loadGen, traceIsBench, traceStoreOn, sourceMw } from './trace.js';
 import { pctOfSources, statsCache } from './pd-cavity.js';
@@ -31,6 +32,8 @@ export function binnedField(el) {
    weighs with the trace's own (page/workers.js). */
 let figMsOf = { gen: -1, ms: 0 };         // (the last trace's that was read, and the bench it was of: lightMs)
 function screenFigKept(cache, name, key, work) {
+  const mean = steadyFig(name);                 // (driven light: its mean, engines/steady.js)
+  if (mean !== undefined) return mean;
   if (cache.has(key)) return cache.get(key);
   const T = lastTrace;
   if (T.figs && T.figs.has(name)) return T.figs.get(name);
@@ -168,7 +171,8 @@ export function rayBins(all, lo, width, n, interp) {
     }
     const launches = new Map();
     for (const F of own) { if (!launches.has(F.fam)) launches.set(F.fam, []); launches.get(F.fam).push(F); }
-    for (const Fs of launches.values()) for (let b = 0; b < n; b++) {
+    const turns = new Map();
+    for (const [fam, Fs] of launches) for (let b = 0; b < n; b++) {
       const on = Fs.filter(F => F.Lw[b * 2 + 1] > 0), o = b * 4;
       let xr = 0, xi = 0;
       for (let i = 0; i < on.length; i++) for (let j = i; j < on.length; j++) {
@@ -178,8 +182,12 @@ export function rayBins(all, lo, width, n, interp) {
         coh[b] += (i === j ? 1 : 2 * g) * d;
         if (i !== j) { xr += g * d; xi += g * (A.acc[o + 1] * B.acc[o] - A.acc[o] * B.acc[o + 1] + A.acc[o + 3] * B.acc[o + 2] - A.acc[o + 2] * B.acc[o + 3]); }
       }
-      cross[b] += 2 * Math.hypot(xr, xi);
+      const one = typeof fam === 'string' ? ofMoment(fam) : null;
+      if (one === null) { cross[b] += 2 * Math.hypot(xr, xi); continue; }
+      if (!turns.has(one)) turns.set(one, new Float64Array(2 * n));
+      const X = turns.get(one); X[2 * b] += xr; X[2 * b + 1] += xi;
     }
+    for (const X of turns.values()) for (let b = 0; b < n; b++) cross[b] += 2 * Math.hypot(X[2 * b], X[2 * b + 1]);
   }
 
   return { coh, inc, cross };

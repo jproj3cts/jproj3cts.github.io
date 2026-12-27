@@ -42,6 +42,7 @@ import { hooks } from '../core/hooks.js';
 import { BOX_FLOOR_T } from '../core/boxes.js';
 import { BOX_INK } from './boxes.js';
 import { lastTrace, setRoll, setTip, setZ, tippable, traceKeyNow, traceOther, traceStore, traceStoreOn, zOf } from '../engines/trace.js';
+import { shownLight } from '../engines/steady.js';
 import { scatDbOf, scatFieldAt, scatReach } from '../engines/scatter-field.js';
 import {
   H, W, answering, beamPowerShare, benchBg, benchHoles, benchLight, bez, byPowerOn, fibreSegs, fibreSplit, filterColour,
@@ -615,7 +616,8 @@ export const V3D = (() => {
   function upToDate() {
     resize();
     const key = traceKeyNow() + '|' + netKey() + '|' + (lightOf().field3d || '') + '|' + picsKey() + '|' + project.tab + '|' + benchBg() + benchHoles() + names + '|' + R.w + 'x' + R.h + '|' + faceMapsKey() + '|' + project.elements.filter(e => e.hide3d).map(e => e.id).join() + '|L' + (lightOf().rays ? 'r' : '') + (lightOf().envelope ? 'e' : '') + (byPowerOn() ? 'p' : '') + (lightOf().field ? 'f|v' + VOL.rev + lightOf().scale + (fieldHeld() ? 'h' : '') : '') + '|' + scatVolKey();   // (a particle's Scale changes no trace)
-    if (key !== R.key || lastTrace !== R.trace) { R.key = key; R.trace = lastTrace; build(); }
+    const L = shownLight();
+    if (key !== R.key || L !== R.trace) { R.key = key; R.trace = L; build(); }
   }
   /* the camera turned to look at the target, from its angle down from straight up (th) and its
      heading round the vertical (ph): exact straight above or below too, where "up" alone cannot
@@ -3114,7 +3116,7 @@ export const V3D = (() => {
   function light(box, bb) {
     const G = R.groups.light, add = !benchLight();
     const blend = add ? T.AdditiveBlending : T.NormalBlending;
-    const groups = new Map(), rays = lastTrace.rays || [], byPow = byPowerOn() ? powerTop(lastTrace, project.tab) : 0;
+    const groups = new Map(), rays = shownLight().rays || [], byPow = byPowerOn() ? powerTop(lastTrace, project.tab) : 0;
     let segs = 0; for (const r of rays) if (r.bench === project.tab && r.pts) segs += rayLegs(r) + 1;
     const dens = rayDensity(segs), tops = rayTops(rays, project.tab);
     // a ray that meets nothing ends a little past the parts, not at the board's far edge
@@ -3168,7 +3170,7 @@ export const V3D = (() => {
     }
     // Gaussian beams: in the bench plane as the tracer has them, out of it carried along each
     // branch by the same matrices the cavities and fibre tips use
-    const B = lastTrace.beams || [], qy = new Map(), m2 = new Map(), done = new Set();
+    const B = shownLight().beams || [], qy = new Map(), m2 = new Map(), done = new Set();
     const qyAt = i => {
       if (qy.has(i)) return qy.get(i);
       const b = B[i];

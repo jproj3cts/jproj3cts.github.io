@@ -71,3 +71,58 @@ test('a QPD behind a driven modulator: its sum the mean, X where the beam is', (
   const r = shownReading(getEl('P')), at = detectorReading(getEl('P'));
   near(r.qpd.sum.V / at.qpd.sum.V, MEAN, 2e-3, 'sum'); near(r.qpd.x.V / at.qpd.x.V, MEAN, 2e-3, 'X'); near(r.mw / at.mw, MEAN, 2e-3, 'power');
 });
+const { STEADY, steadyRun, gaussNodes } = await import('../../src/engines/steady.js');
+const { screenStats } = await import('../../src/engines/screen-stats.js');
+const { lastTrace: _t } = await import('../../src/engines/trace.js'), TR = await import('../../src/engines/trace.js');
+const scr = o => ({ type: 'screen', id: 'S', name: 'S', x: 200, y: 0, angle: 180, length: 8, ...o });
+const stood = id => { STEADY.off = true; try { return screenStats(getEl(id)); } finally { STEADY.off = false; } };
+const landing = (R, id) => R.beams.filter(b => b.endEl === id).reduce((a, b) => a + b.w * b.lmw, 0);
+
+test('Gauss’s nodes for a sine give the mean of a cosine of it, J0, from eight levels', () => {
+  const pts = Array.from({ length: 512 }, (_, m) => [Math.sin(2 * Math.PI * (m + 0.5) / 512), 1 / 512]);
+  const L = gaussNodes(pts, 8); assert.equal(L.length, 8);
+  near(L.reduce((a, [, w]) => a + w, 0), 1, 1e-12, 'weights');
+  near(L.reduce((a, [v, w]) => a + w * Math.cos(2 * v), 0), besselJn(0, 2), 1e-9, 'J0(2)');
+  assert.deepEqual(gaussNodes([[1, 0.3], [0, 0.7]], 6).map(q => q.map(v => +v.toFixed(12) + 0)).sort((a, b) => a[0] - b[0]), [[0, 0.7], [1, 0.3]]);
+});
+test('the beams drawn past a driven modulator carry the mean power, and a screen’s light is that', () => {
+  for (const f of [1, 1e3, 1e6, 1e9]) {
+    bench([src(), eom(), scr(), gen(f)], [], [['G', 'M', 'mod']]);
+    const R = steadyRun(['S']), got = R ? landing(R, 'S') : TR.lastTrace.beams.filter(b => b.endEl === 'S').reduce((a, b) => a + b.w * b.lmw, 0);
+    near(got, MEAN, 1e-3, f + ' Hz, beams');
+    const st = R ? [...R.figs.values()][0] : screenStats(getEl('S'));
+    near(st.power, MEAN, 2e-3, f + ' Hz, screen');
+    if (R) assert.equal(R.beams.length, TR.lastTrace.beams.length, 'each beam once');
+  }
+});
+test('a modulator dark at its drive’s mean still lights what is behind it', () => {
+  bench([src(), eom({ bias: 180 }), scr(), gen(1e3)], [], [['G', 'M', 'mod']]);
+  const R = steadyRun(['S']); near(landing(R, 'S'), 1 - MEAN, 2e-3, 'beams'); near([...R.figs.values()][0].power, 1 - MEAN, 2e-3, 'screen');
+});
+test('a chopper passes its duty; a laser’s own power, driven, its mean', () => {
+  bench([src(), { type: 'chopper', id: 'H', name: 'H', x: 0, y: 0, angle: 0, f: 100, duty: 30, phase: 0 }, scr()], [], []);
+  near(landing(steadyRun([]), 'S'), 0.3, 2e-2, 'duty');
+});
+test('a mirror steered to and fro: its beam in each place it stands, in all the light there is', () => {
+  bench([src({ x: -100 }), { type: 'mirror', id: 'M', name: 'M', x: 0, y: 0, angle: 135, length: 25, steer: true }, scr({ x: 0, y: 100, angle: -90, length: 60 }), gen(1e3, { amp: 1 })], [], [['G', 'M', 'turn']]);
+  const R = steadyRun(['S']), at = R.beams.filter(b => b.endEl === 'S' && b.w > 0);
+  assert.ok(at.length >= 6, 'places ' + at.length); near(landing(R, 'S'), landing({ beams: TR.lastTrace.beams }, 'S'), 1e-3, 'all of it');
+  assert.ok([...R.figs.values()][0].rms > stood('S').rms * 1.02, 'smeared');
+});
+test('an interferometer’s fringes, one mirror driven on its piezo: as deep as they stand still, times J0, and the light all there', () => {
+  // (one arm's mirror a hair askew, so the fringes run across the screen)
+  const M = f => bench([src({ x: -60, w0: 2 }), { type: 'cube', id: 'B', name: 'B', x: 0, y: 0, angle: 0, size: 25, mode: 'npbs', reflect: 50, material: { glass: 'N-BK7', abs: 0 }, coat: { mode: 'custom', R: 0 } }, { type: 'mirror', id: 'A', name: 'A', x: 60, y: 0, angle: 180.02, length: 25 },
+    { type: 'mirror', id: 'M', name: 'M', x: 0, y: 60, angle: 270, length: 25, piezo: true, piezoK: 100 }, scr({ x: 0, y: -80, angle: 90, length: 14, absorb: true }), gen(f, { amp: 1 })], [], [['G', 'M', 'piezo']]);
+  const b1 = 4 * Math.PI * 1e2 / 1550;
+  M(1e3);
+  const still = stood('S'), R = steadyRun(['S']), st = [...R.figs.values()][0];
+  assert.ok(still.visibility > 0.9, 'fringes ' + still.visibility);
+  near(st.visibility / still.visibility, Math.abs(besselJn(0, b1)), 0.01, 'depth'); const all = q => q.profile.binI.reduce((a, b) => a + b, 0); near(all(st), all(still), 1e-3, 'light');
+  const c = st.profile.binC, top = Math.max(...c); assert.ok(top < Math.max(...still.profile.binC) * 0.97, 'washed ' + top);
+});
+test('a screen reads the mean of itself, and with its drive played the moment', () => {
+  bench([src(), eom(), scr(), gen(1)], [], [['G', 'M', 'mod']]);
+  near(screenStats(getEl('S')).power, MEAN, 2e-3, 'mean');
+  CLOCK.on = new Map([['G', null]]);
+  try { setLastTraceKey(null); traceScene(); assert.equal(steadyRun(['S']), null); assert.ok(screenStats(getEl('S')).power > 0.6); } finally { CLOCK.on = null; }
+});

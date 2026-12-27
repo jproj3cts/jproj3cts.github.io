@@ -1019,6 +1019,67 @@ function fastPlan(D, T) {
 const quickDue = () => { if (drv.hold || drv.posed || !canDrive()) return 0; const D = drivesNow().filter(d => quickable(d.el, d.port) && d.S.tones.some(t => t.f > SLOW_HZ)), T = D.length ? lightTime() : 0; return fastPlan(D, T) ? T : 0; };
 const quickFrom = T => { if (!drv.hold) drv.T = T; };
 const quickHolds = () => { const P = fastPlan(drivesNow(), drv.T); return !P || [...P.values()].every(q => combLost(q.F) <= QUICK_LOST); };
+/* The drives as the steady light goes through them (engines/steady.js), or null where none moves: { key, still: [[drive, its
+   level]], groups }. A group is the drives that keep time with one another, { all(v): their levels where one signal sets them
+   all, at v; wave(u): their levels at u of the way through their cycle; pts: that one signal's levels and how long it is at
+   each, or null where they differ }. A quick drive's part that is on the light as sidebands stands still here (q.slow) */
+/* what the steady light depends on, as a key: the bench and what drives it; '' where nothing is driven, a drive plays, or a
+   loop holds the light */
+export function steadySig() {
+  if (drv.hold || drv.mean || !canDrive() || CLOCK.on && CLOCK.on.size) return '';
+  const D = drivesNow().filter(d => d.S.tones.length || d.port && elecNoiseRms(d.S, 0.01, 1e10) > 0);
+  return drv.looped || !D.length ? '' : restKey() + '|' + JSON.stringify(D.map(d => [d.el.id, d.port, d.from, d.S.dc, d.S.tones, d.port ? elecNoiseRms(d.S, 0.01, 1e10) : 0]));
+}
+export function steadyDrives() {
+  if (!canDrive() || CLOCK.on && CLOCK.on.size) return null;
+  const D = drivesNow();
+  if (drv.looped) return null;
+  const Q = fastPlan(D, drv.T === null ? lastTrace.quick || 0 : drv.T), still = [], vars = new Map();
+  for (const d of D) {
+    const q = Q && Q.get(d), S = q ? q.slow : d.S, F = q ? q.F : undefined, e = { d, F };
+    const sd = d.port ? elecNoiseRms(S, 0.01, 1e10) : 0;
+    if (d.port === 'if' || !S.tones.some(t => Math.hypot(t.re, t.im) > 0) && !(sd > 0)) { still.push([e, q ? driveLevel(Object.assign({}, d, { S })) : driveLevel(d)]); continue; }
+    const k = d.port ? d.from.join() + '|' + JSON.stringify([S.dc, S.tones, sd]) : d.el.id;
+    if (!vars.has(k)) vars.set(k, { S, sd, chop: d.port ? null : d.el, on: [] });
+    vars.get(k).on.push(e);
+  }
+  if (!vars.size) return null;
+  const groups = [];
+  for (const V of vars.values()) {
+    const g = V.S.tones.length && groups.find(q => q.T.length && q.T.length + V.S.tones.length <= 800 && commonF0([...q.T, ...V.S.tones], CYCLE / 4));
+    if (g) { g.V.push(V); g.T.push(...V.S.tones); } else groups.push({ V: [V], T: [...V.S.tones] });
+  }
+  return { still, groups: groups.map(({ V, T }) => {
+    const f0 = T.length ? commonF0(T, CYCLE / 4) : 0, slow = T.length ? Math.min(...T.map(t => t.f)) : 0;
+    // (tones that share no period: moments spread over a long run of them)
+    const at = V.map(v => {
+      const C = f0 ? overOne(v.S, f0) : null;
+      const s = C ? u => C[Math.floor(u * CYCLE) % CYCLE] : u => v.S.dc + v.S.tones.reduce((a, t) => { const p = 2 * Math.PI * t.f * (u * 997.13 / slow); return a + t.re * Math.cos(p) - t.im * Math.sin(p); }, 0);
+      return v.chop ? u => +(s(u) > 0.5) : s;
+    });
+    const one = V.length === 1 ? V[0] : null, sd = one ? one.sd : 0;
+    let pts = null;
+    if (one && one.chop) { const a = clamp(one.S.dc, 0, 1); pts = [[1, a], [0, 1 - a]].filter(p => p[1] > 0); } else if (one) {
+      const N = T.length ? f0 ? CYCLE : 4 * CYCLE : 1, L = Array.from({ length: N }, (_, m) => [T.length ? at[0]((m + 0.5) / N) : one.S.dc, 1 / N]);
+      pts = sd > 0 ? L.flatMap(([x, w]) => GH3.map(([z, g]) => [x + z * sd, w * g])) : L;
+    }
+    return { on: V.map(v => v.on), all: v => [v], wave: u => at.map(a => a(u)), pts };
+  }) };
+}
+/* a signal over one cycle of f0, a long series smoothed as the scope draws it */
+function overOne(S, f0) {
+  const v = new Float64Array(CYCLE).fill(S.dc), top = Math.max(...S.tones.map(t => Math.round(t.f / f0))), long = S.tones.length >= 10;
+  for (const t of S.tones) { const n = Math.round(t.f / f0), a = long ? Math.PI * n / (top + 1) : 0, g = a ? Math.sin(a) / a : 1; for (let m = 0; m < CYCLE; m++) { const p = 2 * Math.PI * n * (m + 0.5) / CYCLE; v[m] += g * (t.re * Math.cos(p) - t.im * Math.sin(p)); } }
+  return v;
+}
+/* the bench traced with its drives at one moment's levels (steadyMoments), and read */
+export function steadyLevels(D, at, read) {
+  const V = D.groups.flatMap(g => g.on);
+  return withOptics(() => {
+    for (const [{ d, F }, v] of D.still) applyDrive(d.el, v, d.port, F);
+    V.forEach((on, i) => { for (const { d, F } of on) applyDrive(d.el, at[i], d.port, F); });
+  }, read);
+}
 /* how far a steering mirror stands from rest now, degrees: [turned in the plane, tipped out of it] */
 function steerPose(el) {
   if (!el.steer || el.type !== 'mirror') return [0, 0];
@@ -1054,7 +1115,9 @@ export function solve(lite) {
   // what the network is: each block's settings and the wiring, not where a block sits on the bench
   const blocks = JSON.stringify([els.map(e => { const { x, y, angle, name, bench, sweeps, ...rest } = e; return rest; }), wires.map(F => [F.a, F.b])]);
   // (lite: only what the wires carry to the bench's own parts, which no light decides: see driven parts above)
-  if (lite && liteMemo.key === blocks) return liteMemo.R;
+  // (and which of a part's drives each wire comes to, by name: a mirror made a piezo's from a steering one has another on the same port)
+  const lkey0 = lite ? blocks + wires.map(F => [F.a, F.b].map(p => { const E = getEl(p[0]); return E && E.type !== 'elec' ? E.type + ':' + elecExtra(E).map(q => q.name) : ''; })).join('|') : '';
+  if (lite && liteMemo.key === lkey0) return liteMemo.R;
   const key0 = lite ? '' : (optical ? restKey() + '|' + detFieldGen + '.' + FL.gen + '.' + DRV.gen + (STUDY.step ? '.study' + STUDY.n : '') : '') + '|' + blocks + (els.some(e => e.mod) ? '|' + MODS.rev : '');   // a mod's block: as its results stand
   // (and where a loop's solve stands: the open bench while it is worked out, the loop's answer once it is; asked for
   // first, as a loop solved here and now changes it)
@@ -1270,7 +1333,7 @@ export function solve(lite) {
     // inputs that share a source play together, by the first of their sources
     for (let more = true; more;) { more = false; for (const p of all) for (const q of all) if (p.from.some(i => q.from.includes(i)) && q.from.some(i => !p.from.includes(i))) { p.from = [...new Set([...p.from, ...q.from])]; more = true; } }
     for (const p of all) { p.from.sort(); p.id = p.from[0]; }
-    liteMemo = { key: blocks, R: lv };
+    liteMemo = { key: lkey0, R: lv };
     return lv;
   }
   for (const el of els) visit(el);

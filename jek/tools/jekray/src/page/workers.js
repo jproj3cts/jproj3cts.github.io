@@ -8,6 +8,7 @@ import {
   setLastTraceMs, setTraceCount, setTraceTaken, traceTaken, scatPics, surfsBack, traceAdoptable, traceAtHand, traceAnswers, traceBehind, traceCount, traceHasPics,
   traceKeyNow, traceScene, loadGen, lastTraceMs, traceOther
 } from '../engines/trace.js';
+import { steadyWaits } from '../engines/steady.js';
 import { requestRender } from '../ui/render.js';
 import { drag } from '../ui/pointer.js';
 import { TRACES, playing, renderedPeriod, showActivityNow } from '../ui/sweeps.js';
@@ -321,6 +322,7 @@ const FIG_BEAMS = 60;
 const FIGS = { T: null, bad: null };
 export function figWaits(el) {
   const T = lastTrace;
+  if (el && el.type === 'screen' && steadyWaits()) return true;
   if (!el || el.type !== 'screen' && el.type !== 'detector' || STUDY.step || FIGS.bad === T || !(figWork(el) >= FIG_BEAMS)) return false;
   if (FIGS.T === T || FIGS.T && playing.size) return true;
   if (!laneWorker(fwLane('figs'))) return false;

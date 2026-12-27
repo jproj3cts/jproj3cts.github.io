@@ -26053,7 +26053,7 @@ function mixColour(all) {
    its part of it away again. Where only some of them reach, at the rim, there is their part of it alone */
 const mixAlpha = (all, q, A) => { const t = all.reduce((v, o) => v + o.share, 0); let over = 0; for (let k = all.length - 1; all[k] !== q; k--) over += all[k].share; return t > 0 ? A * q.share / t / (1 - A * over / t) : 0; };
 function drawBeams(fieldShown) {
-  const B = lastTrace.beams;
+  const B = shownLight().beams;
   // (with Gaussian beams, each beam's envelope; in the diffracted field, a beam's only until its field is drawn in its place)
   // (just put to Rays, these stay until the rays are traced)
   const mode = lightMode() === 'rays' && traceOther() ? 'gauss' : lightMode();
@@ -26174,7 +26174,7 @@ const RAY_CHUNK = 30000;              // segments drawn into the layer per frame
    rays now; moving the view starts it afresh */
 const trail = { cv: null, last: null, key: '' };
 function drawTrail() {
-  const rays = lastTrace.rays, key = [V().cx, V().cy, V().scale, W, H, DPR, project.tab, lightLayer].join('|');
+  const rays = shownLight().rays, key = [V().cx, V().cy, V().scale, W, H, DPR, project.tab, lightLayer].join('|');
   if (typeof document.createElement !== 'function') return;
   const cv = trail.cv || (trail.cv = document.createElement('canvas')), c = cv.getContext('2d');
   if (cv.width !== canvas.width || cv.height !== canvas.height || trail.key !== key) {
@@ -26194,7 +26194,7 @@ function drawTrail() {
 }
 function drawRays() {
   if (figure && figure.noLight) return;                                  // a figure with the light left out
-  const rays = lastTrace.rays;
+  const rays = shownLight().rays;
   if (rays.length < RAY_LAYER_MIN || exporting || typeof document.createElement !== 'function') { drawRaysOn(ctx, rays); return; }
   // (while sweeps play the rays change every frame: drawn at the screen's own resolution then, and finer once they stop)
   const moving = hooks.playing(), frameKey = [W, H, DPR, project.tab, lightLayer, byPowerOn(), lightOf().rayWidth || 0, !!lightOf().glow, moving].join('|'), key = [V().cx, V().cy, V().scale, frameKey].join('|');
@@ -26478,16 +26478,21 @@ const beamPowerShare = (seg, T, top) => (seg.w === undefined ? 1 : seg.w) * (seg
 /* An unpolarised source is traced as two beams, its s and p halves (pol 1 and 0), one on the other until a part treats
    them differently. One envelope stands for the pair wherever both run: the stronger, as a polariser may have stopped
    either. The other of the two is told here; a half on a path of its own (off a polarising cube) is nobody's other. */
-let halves = { beams: null, others: null };
+const halves = new WeakMap();
 function otherHalf(b) {
-  const B = lastTrace.beams;
-  if (halves.beams !== B) {
-    const at = new Map(), others = new Set(), key = s => [s.src, s.nm, s.fo || 0, s.x0, s.y0, s.z0 || 0, s.dx, s.dy, s.len].map(v => typeof v === 'number' ? v.toPrecision(8) : v).join();
+  for (const B of [shownLight().beams, lastTrace.beams]) if (B && othersOf(B).has(b)) return true;
+  return false;
+}
+function othersOf(B) {
+  let others = halves.get(B);
+  if (!others) {
+    others = new Set();
+    const at = new Map(), key = s => [s.src, s.nm, s.fo || 0, s.x0, s.y0, s.z0 || 0, s.dx, s.dy, s.len].map(v => typeof v === 'number' ? v.toPrecision(8) : v).join();
     if (B && B.some(s => s.pol)) for (const s of B) if (!s.fan) { const k = key(s), q = at.get(k) || at.set(k, [[], []]).get(k); q[s.pol ? 1 : 0].push(s); }
     for (const [p, s] of at.values()) if (p.length && s.length) for (const b2 of Math.max(...s.map(x => x.w)) > Math.max(...p.map(x => x.w)) ? p : s) others.add(b2);
-    halves = { beams: B, others };
+    halves.set(B, others);
   }
-  return halves.others.has(b);
+  return others;
 }
 /* the strongest ray of each source on a tab, by source id: a ray's brightness is against its own
    launch, so a fibre tip fed through a lossy network is as bright as a laser, and a return beam
@@ -29644,7 +29649,7 @@ function beamUnder(px, py) {
   if (lightMode() !== 'gauss') return null;
   const x = wx(px), y = wy(py), tol = 5 / V().scale;
   let best = null;
-  for (const b of lastTrace.beams || []) {
+  for (const b of shownLight().beams || []) {
     if (b.fan || b.bench !== project.tab || !(b.len > 0) || otherHalf(b)) continue;
     const t = (x - b.x0) * b.dx + (y - b.y0) * b.dy; if (t < 0 || t > b.len) continue;
     const off = Math.abs((y - b.y0) * b.dx - (x - b.x0) * b.dy), B = beamAt(b.qr + t, b.qi, b.n, b.nm, m2Env(getEl(b.src)));
@@ -31872,7 +31877,15 @@ function faceHit(el, b) {
    whether it must be solved again, then again to solve it, and each readout asks once more; with a spectrum in
    slices and a beam of modes that was the larger part of a trace.) */
 const FACE_ARRIVALS = new WeakMap();
+/* a face's arrivals set by hand, for what is read of it meanwhile (engines/steady.js: those of every moment of its drives'
+   cycle); hands back what lets go of them */
+let handArrivals = null;
+/* what ends the family of a beam's or a ray's light with the moment it is of, where light of several moments is read at once.
+   Moments add as powers; how deep the fringes run is of them all together: the cross terms added as they turn (MOMENT) */
+const MOMENT = '\u0001t', ofMoment = k => { const i = k.lastIndexOf(MOMENT); return i < 0 ? null : k.slice(0, i); };
+function arrivalsAre(el, arr) { const was = handArrivals; handArrivals = arr && { id: el.id, arr }; return () => { handArrivals = was; }; }
 function faceArrivals(el) {
+  if (handArrivals && handArrivals.id === el.id) return handArrivals.arr;
   if (lightMode() === 'field' && readsFaceField(el)) return fieldArrivals(el) || [];
   const B = lastTrace.beams;
   if (!B) return faceArrivalsOf(el);
@@ -33283,8 +33296,10 @@ function gaussScreen(el, nb, rays, bins) {
   const coh = new Float64Array(n), inc = new Float64Array(n), cross = new Float64Array(n);
   let W0 = 0, I0 = 0, m1 = 0, mv = 0, m2 = 0, S0 = 0, S1 = 0, S2 = 0, S3 = 0;       // (I0: W0 were nothing to interfere)
   const perNm = new Map(), nmAdd = (nm, w, u, c, i = w) => { const P = perNm.get(nm) || { w: 0, i: 0, m: 0, q: 0, count: 0 }; P.w += w; P.i += i; I0 += i; P.m += w * u; P.q += w * u * u; P.count += c; perNm.set(nm, P); };
+  const turns = new Map(), nth = new Map();
   if (dv > 0) for (const L of G) {
-    const nm = L[0].nm || L[0].b.nm;
+    const nm = L[0].nm || L[0].b.nm, one = ofMoment(L[0].coh), nt = nth.get(L[0].coh) || 0;
+    nth.set(L[0].coh, nt + 1); let ns = 0;
     nmAdd(nm, 0, 0, L.length);
     const N = perNm.get(nm);
     // (those of its arrivals that reach one another, on a grid as fine as the smallest of them needs where it lands)
@@ -33301,16 +33316,23 @@ function gaussScreen(el, nb, rays, bins) {
           if (A.fieldAt || A.J[2] || A.J[3]) addField(F2, F3, c, pr, pi, xr, xi, ii, i * nv + J[0]);
         });
       });
+      let X = null;
+      if (one !== null) {
+        const key = [one, nt, ns++, U.length, nv, U[0].x, U[U.length - 1].x, V[0].x, V[nv - 1].x].join('|');
+        X = turns.get(key);
+        if (!X) turns.set(key, X = { re: new Float64Array(U.length * nv), im: new Float64Array(U.length * nv), U, nv });
+      }
       for (let i = 0, o = 0; i < U.length; i++) for (let j = 0; j < nv; j++, o++) {
         if (!ii[o]) continue;
         const { x: u, d: du, b } = U[i], { x: v, d: dw } = V[j], k = g[0].b.lmw * du * dw, r0 = sr[o], r1 = si[o], q0 = pr[o], q1 = pi[o];
         const Is = r0 * r0 + r1 * r1, Ip = q0 * q0 + q1 * q1, w = (Is + Ip) * k;
-        coh[b] += w; inc[b] += ii[o] * k; cross[b] += 2 * Math.hypot(xr[o], xi[o]) * k;
+        coh[b] += w; inc[b] += ii[o] * k; if (X) { X.re[o] += xr[o] * k; X.im[o] += xi[o] * k; } else cross[b] += 2 * Math.hypot(xr[o], xi[o]) * k;
         W0 += w; m1 += w * u; mv += w * v; m2 += w * u * u; N.w += w; N.i += ii[o] * k; I0 += ii[o] * k; N.m += w * u; N.q += w * u * u;
         S0 += w; S1 += (Ip - Is) * k; S2 += 2 * (q0 * r0 + q1 * r1) * k; S3 -= 2 * (q1 * r0 - q0 * r1) * k;   // (the field's e^{-ikz} against the rays' convention: Im(Ep conj(Es)) the other way round)
       }
     }
   }
+  for (const X of turns.values()) for (let i = 0, o = 0; i < X.U.length; i++) for (let j = 0; j < X.nv; j++, o++) cross[X.U[i].b] += 2 * Math.hypot(X.re[o], X.im[o]);
   // the rays of sources with no beam: their power where they land
   const RB = R.length && bins ? bins(lo, width, n) : null;
   if (RB) for (let b = 0; b < n; b++) { coh[b] += RB.coh[b]; inc[b] += RB.inc[b]; cross[b] += RB.cross[b]; }
@@ -35864,6 +35886,67 @@ function fastPlan(D, T) {
 const quickDue = () => { if (drv.hold || drv.posed || !canDrive()) return 0; const D = drivesNow().filter(d => quickable(d.el, d.port) && d.S.tones.some(t => t.f > SLOW_HZ)), T = D.length ? lightTime() : 0; return fastPlan(D, T) ? T : 0; };
 const quickFrom = T => { if (!drv.hold) drv.T = T; };
 const quickHolds = () => { const P = fastPlan(drivesNow(), drv.T); return !P || [...P.values()].every(q => combLost(q.F) <= QUICK_LOST); };
+/* The drives as the steady light goes through them (engines/steady.js), or null where none moves: { key, still: [[drive, its
+   level]], groups }. A group is the drives that keep time with one another, { all(v): their levels where one signal sets them
+   all, at v; wave(u): their levels at u of the way through their cycle; pts: that one signal's levels and how long it is at
+   each, or null where they differ }. A quick drive's part that is on the light as sidebands stands still here (q.slow) */
+/* what the steady light depends on, as a key: the bench and what drives it; '' where nothing is driven, a drive plays, or a
+   loop holds the light */
+function steadySig() {
+  if (drv.hold || drv.mean || !canDrive() || CLOCK.on && CLOCK.on.size) return '';
+  const D = drivesNow().filter(d => d.S.tones.length || d.port && elecNoiseRms(d.S, 0.01, 1e10) > 0);
+  return drv.looped || !D.length ? '' : restKey() + '|' + JSON.stringify(D.map(d => [d.el.id, d.port, d.from, d.S.dc, d.S.tones, d.port ? elecNoiseRms(d.S, 0.01, 1e10) : 0]));
+}
+function steadyDrives() {
+  if (!canDrive() || CLOCK.on && CLOCK.on.size) return null;
+  const D = drivesNow();
+  if (drv.looped) return null;
+  const Q = fastPlan(D, drv.T === null ? lastTrace.quick || 0 : drv.T), still = [], vars = new Map();
+  for (const d of D) {
+    const q = Q && Q.get(d), S = q ? q.slow : d.S, F = q ? q.F : undefined, e = { d, F };
+    const sd = d.port ? elecNoiseRms(S, 0.01, 1e10) : 0;
+    if (d.port === 'if' || !S.tones.some(t => Math.hypot(t.re, t.im) > 0) && !(sd > 0)) { still.push([e, q ? driveLevel(Object.assign({}, d, { S })) : driveLevel(d)]); continue; }
+    const k = d.port ? d.from.join() + '|' + JSON.stringify([S.dc, S.tones, sd]) : d.el.id;
+    if (!vars.has(k)) vars.set(k, { S, sd, chop: d.port ? null : d.el, on: [] });
+    vars.get(k).on.push(e);
+  }
+  if (!vars.size) return null;
+  const groups = [];
+  for (const V of vars.values()) {
+    const g = V.S.tones.length && groups.find(q => q.T.length && q.T.length + V.S.tones.length <= 800 && commonF0([...q.T, ...V.S.tones], CYCLE / 4));
+    if (g) { g.V.push(V); g.T.push(...V.S.tones); } else groups.push({ V: [V], T: [...V.S.tones] });
+  }
+  return { still, groups: groups.map(({ V, T }) => {
+    const f0 = T.length ? commonF0(T, CYCLE / 4) : 0, slow = T.length ? Math.min(...T.map(t => t.f)) : 0;
+    // (tones that share no period: moments spread over a long run of them)
+    const at = V.map(v => {
+      const C = f0 ? overOne(v.S, f0) : null;
+      const s = C ? u => C[Math.floor(u * CYCLE) % CYCLE] : u => v.S.dc + v.S.tones.reduce((a, t) => { const p = 2 * Math.PI * t.f * (u * 997.13 / slow); return a + t.re * Math.cos(p) - t.im * Math.sin(p); }, 0);
+      return v.chop ? u => +(s(u) > 0.5) : s;
+    });
+    const one = V.length === 1 ? V[0] : null, sd = one ? one.sd : 0;
+    let pts = null;
+    if (one && one.chop) { const a = clamp(one.S.dc, 0, 1); pts = [[1, a], [0, 1 - a]].filter(p => p[1] > 0); } else if (one) {
+      const N = T.length ? f0 ? CYCLE : 4 * CYCLE : 1, L = Array.from({ length: N }, (_, m) => [T.length ? at[0]((m + 0.5) / N) : one.S.dc, 1 / N]);
+      pts = sd > 0 ? L.flatMap(([x, w]) => GH3.map(([z, g]) => [x + z * sd, w * g])) : L;
+    }
+    return { on: V.map(v => v.on), all: v => [v], wave: u => at.map(a => a(u)), pts };
+  }) };
+}
+/* a signal over one cycle of f0, a long series smoothed as the scope draws it */
+function overOne(S, f0) {
+  const v = new Float64Array(CYCLE).fill(S.dc), top = Math.max(...S.tones.map(t => Math.round(t.f / f0))), long = S.tones.length >= 10;
+  for (const t of S.tones) { const n = Math.round(t.f / f0), a = long ? Math.PI * n / (top + 1) : 0, g = a ? Math.sin(a) / a : 1; for (let m = 0; m < CYCLE; m++) { const p = 2 * Math.PI * n * (m + 0.5) / CYCLE; v[m] += g * (t.re * Math.cos(p) - t.im * Math.sin(p)); } }
+  return v;
+}
+/* the bench traced with its drives at one moment's levels (steadyMoments), and read */
+function steadyLevels(D, at, read) {
+  const V = D.groups.flatMap(g => g.on);
+  return withOptics(() => {
+    for (const [{ d, F }, v] of D.still) applyDrive(d.el, v, d.port, F);
+    V.forEach((on, i) => { for (const { d, F } of on) applyDrive(d.el, at[i], d.port, F); });
+  }, read);
+}
 /* how far a steering mirror stands from rest now, degrees: [turned in the plane, tipped out of it] */
 function steerPose(el) {
   if (!el.steer || el.type !== 'mirror') return [0, 0];
@@ -35899,7 +35982,9 @@ function solve(lite) {
   // what the network is: each block's settings and the wiring, not where a block sits on the bench
   const blocks = JSON.stringify([els.map(e => { const { x, y, angle, name, bench, sweeps, ...rest } = e; return rest; }), wires.map(F => [F.a, F.b])]);
   // (lite: only what the wires carry to the bench's own parts, which no light decides: see driven parts above)
-  if (lite && liteMemo.key === blocks) return liteMemo.R;
+  // (and which of a part's drives each wire comes to, by name: a mirror made a piezo's from a steering one has another on the same port)
+  const lkey0 = lite ? blocks + wires.map(F => [F.a, F.b].map(p => { const E = getEl(p[0]); return E && E.type !== 'elec' ? E.type + ':' + elecExtra(E).map(q => q.name) : ''; })).join('|') : '';
+  if (lite && liteMemo.key === lkey0) return liteMemo.R;
   const key0 = lite ? '' : (optical ? restKey() + '|' + detFieldGen + '.' + FL.gen + '.' + DRV.gen + (STUDY.step ? '.study' + STUDY.n : '') : '') + '|' + blocks + (els.some(e => e.mod) ? '|' + MODS.rev : '');   // a mod's block: as its results stand
   // (and where a loop's solve stands: the open bench while it is worked out, the loop's answer once it is; asked for
   // first, as a loop solved here and now changes it)
@@ -36115,7 +36200,7 @@ function solve(lite) {
     // inputs that share a source play together, by the first of their sources
     for (let more = true; more;) { more = false; for (const p of all) for (const q of all) if (p.from.some(i => q.from.includes(i)) && q.from.some(i => !p.from.includes(i))) { p.from = [...new Set([...p.from, ...q.from])]; more = true; } }
     for (const p of all) { p.from.sort(); p.id = p.from[0]; }
-    liteMemo = { key: blocks, R: lv };
+    liteMemo = { key: lkey0, R: lv };
     return lv;
   }
   for (const el of els) visit(el);
@@ -37614,6 +37699,203 @@ const ELEC = {
   names: elecNames,
   label: el => ELEC_KINDS[el.kind] ? ELEC_KINDS[el.kind].label : 'Electronics',
 };
+/* ==========================================================================
+   The bench's light in the steady state, where drives move it: its mean over their cycle.
+   The bench is traced at a set of moments, each with its share of the time (gaussNodes, steadyMoments), and what is wanted
+   is made of them all: each beam and ray by its mean power, one that stands elsewhere at another moment (a steered mirror's)
+   drawn in each place at that moment's share; and a screen's figures from every moment's light on it, which adds as power
+   from moment to moment, so a fringe that runs to and fro washes out as it does on a camera. Drives written on the light as
+   sidebands (core/fastdrive.js) are in every one of those traces already, their means with them.
+   The photodiodes' means are engines/elec.js steadyReading: the same cycle, by a finer table.
+   ========================================================================== */
+
+/* The moments of a distribution of levels: Gauss's nodes and weights for it, n of them, exact for a light that goes as a
+   polynomial of up to 2n - 1 in the level. pts: [[level, weight], …]. (Lanczos's three-term recurrence on the points
+   themselves, then the eigenvalues of its matrix by QL) */
+function gaussNodes(pts, n) {
+  const W = pts.reduce((a, p) => a + p[1], 0), mid = pts.reduce((a, p) => a + p[0] * p[1], 0) / W, sc = Math.max(...pts.map(p => Math.abs(p[0] - mid)));
+  if (!(sc > 0)) return [[mid, 1]];
+  const x = pts.map(p => (p[0] - mid) / sc), w = pts.map(p => p[1] / W), a = [], b = [];
+  let q0 = new Float64Array(x.length), q = Float64Array.from(w, Math.sqrt), be = 0;
+  const Q = [q];
+  for (let k = 0; k < n; k++) {
+    const r = Float64Array.from(q, (v, i) => x[i] * v - be * q0[i]), al = r.reduce((s, v, i) => s + v * q[i], 0);
+    a.push(al);
+    for (let i = 0; i < r.length; i++) r[i] -= al * q[i];
+    for (const p of Q) { const d = r.reduce((s, v, i) => s + v * p[i], 0); for (let i = 0; i < r.length; i++) r[i] -= d * p[i]; }
+    be = Math.sqrt(r.reduce((s, v) => s + v * v, 0));
+    if (be < 1e-9 || k === n - 1) break;
+    b.push(be); q0 = q; q = r.map(v => v / be); Q.push(q);
+  }
+  const m = a.length, d = a.slice(), e = [...b.slice(0, m - 1), 0], z = d.map((_, i) => (i ? 0 : 1));
+  for (let l = 0; l < m; l++) for (let it = 0; it < 60; it++) {
+    let j = l;
+    for (; j < m - 1; j++) if (Math.abs(e[j]) <= 1e-16 * (Math.abs(d[j]) + Math.abs(d[j + 1]) + 1e-300)) break;
+    if (j === l) break;
+    let g = (d[l + 1] - d[l]) / (2 * e[l]), r = Math.hypot(g, 1), s = 1, c = 1, p = 0;
+    g = d[j] - d[l] + e[l] / (g + (g < 0 ? -r : r));
+    for (let i = j - 1; i >= l; i--) {
+      let f = s * e[i]; const h = c * e[i];
+      r = Math.hypot(f, g); e[i + 1] = r;
+      if (r === 0) { d[i + 1] -= p; e[j] = 0; break; }
+      s = f / r; c = g / r; g = d[i + 1] - p; r = (d[i] - g) * s + 2 * c * h; p = s * r; d[i + 1] = g + p; g = c * r - h;
+      f = z[i + 1]; z[i + 1] = s * z[i] + c * f; z[i] = c * z[i] - s * f;
+    }
+    d[l] -= p; e[l] = g; e[j] = 0;
+  }
+  return d.map((v, i) => [mid + sc * v, z[i] * z[i]]).filter(q2 => q2[1] > 1e-12);
+}
+/* the bench's moments: [{ wt, at: [each drive's level] }], the weights adding to 1. G: the drives in groups that keep time
+   with one another (steadyDrives), each { n, wave(m, M): the levels at moment m of M, pts: its levels' distribution where
+   one level sets them all }. Groups that share no time go through each other's every moment; with too many of them, one
+   run of moments through them all (a lattice) */
+const MOST = 128;
+function steadyMoments(G, n) {
+  const own = G.map(g => (g.pts ? gaussNodes(g.pts, n).map(([v, wt]) => ({ wt, at: g.all(v) })) : Array.from({ length: 4 * n }, (_, m) => ({ wt: 1 / (4 * n), at: g.wave((m + 0.5) / (4 * n)) }))));
+  if (own.reduce((a, L) => a * L.length, 1) <= MOST || own.length === 1) return own.reduce((A, L) => A.flatMap(p => L.map(q => ({ wt: p.wt * q.wt, at: [...p.at, ...q.at] }))), [{ wt: 1, at: [] }]);
+  const N = MOST, step = G.map((_, k) => Math.sqrt([2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37][k % 12] + 4 * Math.floor(k / 12)) % 1);
+  return Array.from({ length: N }, (_, m) => ({ wt: 1 / N, at: G.flatMap((g, k) => g.wave((0.5 + m * step[k]) % 1)) }));
+}
+const nodeR = v => (v === undefined ? '' : Math.abs(v) < 5e-7 ? 0 : +v.toFixed(6));
+/* Every moment's beams and rays as one bench's: those that stand in one place at every moment once, at their mean power */
+function gather() {
+  const beams = [], rays = [], atB = new Map(), atR = new Map();
+  return {
+    beams, rays,
+    add(T, wt) {
+      const to = [], nth = new Map(), once = k => { const c = nth.get(k) || 0; nth.set(k, c + 1); return c ? k + '~' + c : k; };
+      for (const b of T.beams || []) {
+        const p = b.parent >= 0 ? to[b.parent] : -1;
+        const k = once([p, b.src, b.nm, b.fo, b.colour, b.pol, b.par, b.fan ? 1 : 0, b.endEl, nodeR(b.x0), nodeR(b.y0), nodeR(b.z0), nodeR(b.dx), nodeR(b.dy), nodeR(b.uz), nodeR(b.len), nodeR(b.qr), nodeR(b.qi), b.bench].join());
+        let i = atB.get(k);
+        if (i === undefined) { i = beams.length; atB.set(k, i); beams.push(Object.assign({}, b, { parent: p, w: 0 })); }
+        to.push(i);
+        const B = beams[i];
+        // (a laser whose own power moves: its beams' share of it, at the power the drawn beam is said to have)
+        if (wt) B.w += wt * (b.w === undefined ? 1 : b.w) * (B.lmw > 0 && b.lmw !== undefined ? b.lmw / B.lmw : 1);
+      }
+      for (const r of T.rays || []) {
+        const k = once([r.src, r.colour, r.bench, r.sc || 0, r.ev, r.pts.map(nodeR).join()].join('|'));
+        let R = atR.get(k);
+        if (!R) { R = Object.assign({}, r, { w: 0 }); atR.set(k, R); rays.push(R); }
+        const m0 = lastTrace.srcMw && lastTrace.srcMw[r.src], m1 = T.srcMw && T.srcMw[r.src];
+        if (wt) R.w += wt * r.w * (m0 > 0 && m1 !== undefined ? m1 / m0 : 1);
+      }
+    },
+  };
+}
+/* The steady light as the page has it, kept for the last few benches. Worked out where it is asked for if that takes no more
+   than STEADY.HERE ms, in the field worker if it takes longer, and there and then for a study, a script and the tests.
+   off: a worker's side, which sends traces as they are */
+const STEADY = { off: false, kept: new Map(), asked: '', slow: -1, busy: false, until: 0, failed: false, share: null, HERE: 30 };
+const STEADY_LATE = { late: true }, STEADY_KEEP = 24;
+const screenIds = () => project.elements.filter(e => e.type === 'screen').map(e => e.id);
+function steadyRun(ids) {
+  const was = STEADY.busy;
+  STEADY.busy = true;
+  try { return steadyRun0(ids); } finally { STEADY.busy = was; }
+}
+/* { R: the steady light of the bench as it is, or null while it is being worked out }, or null where nothing moves the light */
+function steadyNow() {
+  if (STEADY.off || STEADY.busy || !lastTrace) return null;
+  const sig = steadySig();
+  if (!sig) return null;
+  const ids = screenIds(), key = sig + '|' + ids.map(id => binKey(getEl(id)));
+  if (STEADY.kept.has(key)) return { R: STEADY.kept.get(key) };
+  const keep = R => { STEADY.kept.set(key, R); if (STEADY.kept.size > STEADY_KEEP) STEADY.kept.delete(STEADY.kept.keys().next().value); if (R) STEADY.share = { gen: loadGen, of: shares(R, lastTrace) }; return { R }; };
+  const away = !STUDY.step && !TEST_MODE && !STEADY.failed && !!hooks.fieldWorker();
+  if (!away) return keep(steadyRun(ids));
+  // (the light on show is of a bench since changed: its own is on the way)
+  if (lastTraceKey !== traceKeyNow()) return { R: null };
+  if (STEADY.slow !== loadGen && lastTraceMs * 12 <= STEADY.HERE) {
+    STEADY.until = performance.now() + STEADY.HERE;
+    try { return keep(steadyRun(ids)); } catch (err) { if (err !== STEADY_LATE) throw err; STEADY.slow = loadGen; } finally { STEADY.until = 0; }
+  }
+  if (STEADY.asked !== key && !(STEADY.asked && hooks.playing())) {
+    STEADY.asked = key;
+    const over = () => { if (STEADY.asked === key) STEADY.asked = ''; hooks.syncPanel(); hooks.requestRender(); }, base = lastTrace;
+    hooks.fwRequest('steady', 'steady', { ids }).then(o => {
+      if (o) { const R = o.R; STEADY.kept.set(key, R); if (R) STEADY.share = { gen: loadGen, of: shares(R, base) }; if (o.ms < STEADY.HERE / 2) STEADY.slow = -1; }
+      over();
+    }).catch(() => { STEADY.failed = true; over(); });
+  }
+  return { R: null };
+}
+/* the field worker's side: without the surfaces its beams met, which are its own bench's */
+function steadyJob({ ids }) {
+  const t0 = performance.now(), R = steadyRun(ids);
+  if (R) R.beams = R.beams.map(b => { const { endSurf, ...o } = b; if (o.ev) { const { surf, ...ev } = o.ev; o.ev = ev; } return o; });
+  return { R, ms: performance.now() - t0 };
+}
+/* what each run of beams (by the parts it has come by) and of rays has of the light at the drives' means, for a bench being
+   changed to be drawn by until its own is worked out */
+const runName = (B, i, m) => { if (!m.has(i)) { const b = B[i]; m.set(i, (b.parent >= 0 ? runName(B, b.parent, m) : b.src + '|' + b.nm) + '>' + (b.ev ? b.ev.el + (b.ev.mode || '') : '')); } return m.get(i); };
+function shares(R, T) {
+  const at = new Map(), add = (k, w, j) => { const q = at.get(k) || [0, 0]; q[j] += w; at.set(k, q); };
+  [[R, 0], [T, 1]].forEach(([L, j]) => { const m = new Map(); (L.beams || []).forEach((b, i) => add(runName(L.beams, i, m), b.w === undefined ? 1 : b.w, j)); for (const r of L.rays || []) add(r.src + '|' + r.ev, r.w, j); });
+  return new Map([...at].filter(([, q]) => q[1] > 0).map(([k, q]) => [k, q[0] / q[1]]));
+}
+let shareMemo = { T: null, of: null, L: null };
+/* the bench's light as it is drawn: { beams, rays } */
+function shownLight() {
+  const S = lightMode() === 'field' ? null : steadyNow();
+  if (!S || S.R === null && !(STEADY.share && STEADY.share.gen === loadGen)) return lastTrace;
+  if (S.R) return S.R;
+  const of = STEADY.share.of;
+  if (shareMemo.T !== lastTrace || shareMemo.of !== of) {
+    const m = new Map(), by = (o, k) => (of.has(k) && of.get(k) !== 1 ? Object.assign({}, o, { w: (o.w === undefined ? 1 : o.w) * of.get(k) }) : o);
+    shareMemo = { T: lastTrace, of, L: { beams: (lastTrace.beams || []).map((b, i) => by(b, runName(lastTrace.beams, i, m))), rays: (lastTrace.rays || []).map(r => by(r, r.src + '|' + r.ev)) } };
+  }
+  return shareMemo.L;
+}
+/* a screen's figure by its name, from the steady light: undefined where nothing moves it (or it is still to come: steadyWaits) */
+function steadyFig(name) { const S = steadyNow(); return S && S.R ? S.R.figs.get(name) : undefined; }
+const steadyWaits = () => { const S = steadyNow(); return !!S && S.R === null && STEADY.asked !== ''; };
+/* The steady light: { beams, rays, figs (what each screen of ids shows, by the names engines/screen-stats.js keeps them
+   under), n (the moments), short: the share of the light its moments still moved by when they were given up at MOST };
+   null where nothing moves it. The moments are doubled until the light on every part has settled to STEADY_TOL */
+const STEADY_TOL = 5e-4;
+function steadyRun0(ids) {
+  const D = steadyDrives();
+  if (!D) return null;
+  const S = (ids || []).map(getEl).filter(el => el && el.type === 'screen'), base = lastTrace, rays = lightMode() === 'rays';
+  let had = null, off = 1, seen = 0;
+  for (let n = 6; ; n *= 2) {
+    const M = steadyMoments(D.groups, n), U = gather(), on = new Map(), hits = {}, arr = new Map(S.map(el => [el.id, []]));
+    U.add(base, 0);
+    M.forEach(({ wt, at }, k) => steadyLevels(D, at, () => {
+      if (STEADY.until && performance.now() > STEADY.until) throw STEADY_LATE;
+      const T = lastTrace, tag = MOMENT + k, a = Math.sqrt(wt);
+      setLastTrace(base); U.add(T, wt); setLastTrace(T);
+      for (const b of T.beams || []) if (b.endEl && !b.fan) on.set(b.endEl, (on.get(b.endEl) || 0) + wt * b.w * (b.lmw === undefined ? 1 : b.lmw));
+      if (rays) for (const r of T.rays || []) on.set(r.src + r.ev, (on.get(r.src + r.ev) || 0) + wt * r.w);
+      for (const el of S) {
+        if (!rays) for (const A of faceArrivals(el)) arr.get(el.id).push(Object.assign({}, A, { J: A.J.map(v => v * a), coh: A.coh + tag }, A.fieldAt ? { fieldAt: scaledField(A.fieldAt, a) } : {}));
+        for (const t of (T.screens || {})[el.id] || []) if (!t.chief) (hits[el.id] = hits[el.id] || []).push(Object.assign({}, t, { w: t.w * wt, sr: t.sr * a, si: t.si * a, pr: t.pr * a, pi: t.pi * a, fam: t.fam + tag }));
+      }
+    }));
+    if (had) { const top = Math.max(1e-300, ...on.values()); off = 0; for (const k of new Set([...on.keys(), ...had.keys()])) off = Math.max(off, Math.abs((on.get(k) || 0) - (had.get(k) || 0)) / top); }
+    had = on;
+    // (a beam that moves is drawn in enough places to run into one)
+    const grew = seen && U.beams.length + U.rays.length > seen && n < 24; seen = U.beams.length + U.rays.length;
+    if ((off > STEADY_TOL || grew) && M.length < MOST && 2 * n <= MOST) continue;
+    const figs = new Map();
+    for (const el of S) {
+      const was = screenStats(el), T = Object.assign({}, base, { figs: null, screens: Object.assign({}, base.screens, { [el.id]: [...((base.screens || {})[el.id] || []).filter(t => t.chief), ...(hits[el.id] || [])] }) });
+      const back = arrivalsAre(el, rays ? null : arr.get(el.id));
+      const kept = [statsCache, binCache].map(M => [M, [...M]]);
+      statsCache.clear(); binCache.clear(); setLastTrace(T);
+      try {
+        const st = screenStats(el), f = binnedField(el);
+        // (how many beams or rays land, and a cavity's round trip, are of one moment)
+        if (st && was) { st.count = was.count; if ('roundTrip' in was) st.roundTrip = was.roundTrip; }
+        figs.set('S|' + binKey(el), st); figs.set('B|' + binKey(el), f);
+      } finally { setLastTrace(base); back(); for (const [M, L] of kept) { M.clear(); for (const [k, v] of L) M.set(k, v); } }
+    }
+    return { beams: U.beams, rays: U.rays, figs, n: M.length, short: off > STEADY_TOL ? off : 0 };
+  }
+}
+const scaledField = (f, a) => (...x) => { const F = f(...x); return F && F.map ? F.map(v => v * a) : F; };
 /* ---------- Feedback loops: a servo round the light ----------
    A servo (ELEC_KINDS.servo) whose input comes, by way of the electronics, from a photodiode and whose output, by way of
    the electronics, drives a part on the bench (a laser's frequency or power, an AOM, an EOM, a steering mirror, a mirror
@@ -39974,7 +40256,8 @@ const V3D = (() => {
   function upToDate() {
     resize();
     const key = traceKeyNow() + '|' + netKey() + '|' + (lightOf().field3d || '') + '|' + picsKey() + '|' + project.tab + '|' + benchBg() + benchHoles() + names + '|' + R.w + 'x' + R.h + '|' + faceMapsKey() + '|' + project.elements.filter(e => e.hide3d).map(e => e.id).join() + '|L' + (lightOf().rays ? 'r' : '') + (lightOf().envelope ? 'e' : '') + (byPowerOn() ? 'p' : '') + (lightOf().field ? 'f|v' + VOL.rev + lightOf().scale + (fieldHeld() ? 'h' : '') : '') + '|' + scatVolKey();   // (a particle's Scale changes no trace)
-    if (key !== R.key || lastTrace !== R.trace) { R.key = key; R.trace = lastTrace; build(); }
+    const L = shownLight();
+    if (key !== R.key || L !== R.trace) { R.key = key; R.trace = L; build(); }
   }
   /* the camera turned to look at the target, from its angle down from straight up (th) and its
      heading round the vertical (ph): exact straight above or below too, where "up" alone cannot
@@ -42473,7 +42756,7 @@ const V3D = (() => {
   function light(box, bb) {
     const G = R.groups.light, add = !benchLight();
     const blend = add ? T.AdditiveBlending : T.NormalBlending;
-    const groups = new Map(), rays = lastTrace.rays || [], byPow = byPowerOn() ? powerTop(lastTrace, project.tab) : 0;
+    const groups = new Map(), rays = shownLight().rays || [], byPow = byPowerOn() ? powerTop(lastTrace, project.tab) : 0;
     let segs = 0; for (const r of rays) if (r.bench === project.tab && r.pts) segs += rayLegs(r) + 1;
     const dens = rayDensity(segs), tops = rayTops(rays, project.tab);
     // a ray that meets nothing ends a little past the parts, not at the board's far edge
@@ -42527,7 +42810,7 @@ const V3D = (() => {
     }
     // Gaussian beams: in the bench plane as the tracer has them, out of it carried along each
     // branch by the same matrices the cavities and fibre tips use
-    const B = lastTrace.beams || [], qy = new Map(), m2 = new Map(), done = new Set();
+    const B = shownLight().beams || [], qy = new Map(), m2 = new Map(), done = new Set();
     const qyAt = i => {
       if (qy.has(i)) return qy.get(i);
       const b = B[i];
@@ -81186,6 +81469,8 @@ function binnedField(el) {
    weighs with the trace's own (page/workers.js). */
 let figMsOf = { gen: -1, ms: 0 };         // (the last trace's that was read, and the bench it was of: lightMs)
 function screenFigKept(cache, name, key, work) {
+  const mean = steadyFig(name);                 // (driven light: its mean, engines/steady.js)
+  if (mean !== undefined) return mean;
   if (cache.has(key)) return cache.get(key);
   const T = lastTrace;
   if (T.figs && T.figs.has(name)) return T.figs.get(name);
@@ -81323,7 +81608,8 @@ function rayBins(all, lo, width, n, interp) {
     }
     const launches = new Map();
     for (const F of own) { if (!launches.has(F.fam)) launches.set(F.fam, []); launches.get(F.fam).push(F); }
-    for (const Fs of launches.values()) for (let b = 0; b < n; b++) {
+    const turns = new Map();
+    for (const [fam, Fs] of launches) for (let b = 0; b < n; b++) {
       const on = Fs.filter(F => F.Lw[b * 2 + 1] > 0), o = b * 4;
       let xr = 0, xi = 0;
       for (let i = 0; i < on.length; i++) for (let j = i; j < on.length; j++) {
@@ -81333,8 +81619,12 @@ function rayBins(all, lo, width, n, interp) {
         coh[b] += (i === j ? 1 : 2 * g) * d;
         if (i !== j) { xr += g * d; xi += g * (A.acc[o + 1] * B.acc[o] - A.acc[o] * B.acc[o + 1] + A.acc[o + 3] * B.acc[o + 2] - A.acc[o + 2] * B.acc[o + 3]); }
       }
-      cross[b] += 2 * Math.hypot(xr, xi);
+      const one = typeof fam === 'string' ? ofMoment(fam) : null;
+      if (one === null) { cross[b] += 2 * Math.hypot(xr, xi); continue; }
+      if (!turns.has(one)) turns.set(one, new Float64Array(2 * n));
+      const X = turns.get(one); X[2 * b] += xr; X[2 * b + 1] += xi;
     }
+    for (const X of turns.values()) for (let b = 0; b < n; b++) cross[b] += 2 * Math.hypot(X[2 * b], X[2 * b + 1]);
   }
 
   return { coh, inc, cross };
@@ -82561,7 +82851,7 @@ function drawMinimap() {
   const dark = themeDark();               // drawn in the theme: light strokes over the dark, dark over paper
   g.lineWidth = 1; g.globalAlpha = dark ? 0.45 : 0.55;
   const byColour = new Map();              // each colour's beams, stroked at once in it, as on the bench
-  for (const b of lastTrace.beams || []) {
+  for (const b of shownLight().beams || []) {
     if (b.bench !== project.tab || b.fan || otherHalf(b)) continue;
     if (!byColour.has(b.colour)) byColour.set(b.colour, []);
     byColour.get(b.colour).push(b);
@@ -95229,6 +95519,7 @@ const FIG_BEAMS = 60;
 const FIGS = { T: null, bad: null };
 function figWaits(el) {
   const T = lastTrace;
+  if (el && el.type === 'screen' && steadyWaits()) return true;
   if (!el || el.type !== 'screen' && el.type !== 'detector' || STUDY.step || FIGS.bad === T || !(figWork(el) >= FIG_BEAMS)) return false;
   if (FIGS.T === T || FIGS.T && playing.size) return true;
   if (!laneWorker(fwLane('figs'))) return false;
@@ -95445,6 +95736,7 @@ function scriptWorkerMain() {
 }
 /* the bench the page sent, its slow drives at the page's time (page/workers.js fwProject), or at their mean where it sent none */
 function loadBench(proj) {
+  STEADY.off = true;
   const d = JSON.parse(proj);
   loadProject(d);
   CLOCK.live = isFinite(d.clock); CLOCK.at = CLOCK.live ? d.clock : null; CLOCK.on = d.drives ? new Map(d.drives) : null;
@@ -95563,6 +95855,9 @@ function workerMain() {
       } else if (kind === 'optical') {
         // what the photodiodes read with the drives on, the bench traced at every level of each (engines/elec.js)
         out = opticalJob(args);
+      } else if (kind === 'steady') {
+        // the bench's light in the steady state, its drives gone through (engines/steady.js)
+        out = steadyJob(args);
       } else if (kind === 'cavity') {
         popRun(lastTrace.beams, allSources(), {});
         // (done: the cavities it solved come with it, as cav; none may be, and why not for those)

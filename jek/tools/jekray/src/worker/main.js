@@ -18,6 +18,7 @@ import { litFaces, popDiffraction, popScreenPrep, popStrehlIdeal, popStrehlLone,
 import { particleTrapRaw, scatFind, scatKeep, scatterGen, scatterPrep, trapKeep, trapKept, trapKeyOf } from '../engines/scatter.js';
 import { detFieldKey, detectorField, faceFieldJob } from '../engines/pd-cavity.js';
 import { detLevels, opticalJob } from '../engines/elec.js';
+import { STEADY, steadyJob } from '../engines/steady.js';
 import { setCavExperimental } from '../engines/scatter-cavity.js';
 import { antennaJob } from '../engines/antenna-field.js';
 import { optRun } from '../engines/lens-opt.js';
@@ -26,6 +27,7 @@ import { loopRun } from '../engines/loop.js';
 
 /* the bench the page sent, its slow drives at the page's time (page/workers.js fwProject), or at their mean where it sent none */
 function loadBench(proj) {
+  STEADY.off = true;
   const d = JSON.parse(proj);
   loadProject(d);
   CLOCK.live = isFinite(d.clock); CLOCK.at = CLOCK.live ? d.clock : null; CLOCK.on = d.drives ? new Map(d.drives) : null;
@@ -144,6 +146,9 @@ export function workerMain() {
       } else if (kind === 'optical') {
         // what the photodiodes read with the drives on, the bench traced at every level of each (engines/elec.js)
         out = opticalJob(args);
+      } else if (kind === 'steady') {
+        // the bench's light in the steady state, its drives gone through (engines/steady.js)
+        out = steadyJob(args);
       } else if (kind === 'cavity') {
         popRun(lastTrace.beams, allSources(), {});
         // (done: the cavities it solved come with it, as cav; none may be, and why not for those)

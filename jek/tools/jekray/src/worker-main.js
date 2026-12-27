@@ -141,6 +141,7 @@ import './engines/gauss-cavity.js';
 import './engines/fibre.js';
 import './engines/pic.js';
 import './engines/elec.js';
+import './engines/steady.js';
 import './engines/loop.js';
 import './engines/mods.js';
 import './engines/detector.js';

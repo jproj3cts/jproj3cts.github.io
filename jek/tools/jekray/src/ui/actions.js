@@ -962,7 +962,11 @@ export function wireActions() {
     // the wheel over it zooms the bench, about the middle of the view: it comes up under the pointer as the bench is zoomed
     mc.addEventListener('wheel', e => { e.preventDefault(); wheelZoom(e.deltaY, W / 2, H / 2); }, { passive: false });
     // the pointer resting on it, and a drag on the bench come under it (a part off the palette is the browser's own drag)
-    mc.addEventListener('pointerenter', e => { mapWay.over = !e.buttons; mapGivesWay(); });
+    // (the pointer brought to it, that is: where the map came up under one that has not moved, as a panel opened and the bench
+    // narrowed, nobody is at the map, and it gives way to a part beneath it)
+    let seen = null;
+    for (const t of ['pointermove', 'pointerdown', 'pointerup']) window.addEventListener(t, e => { seen = [e.clientX, e.clientY]; }, true);
+    mc.addEventListener('pointerenter', e => { mapWay.over = !e.buttons && !(seen && seen[0] === e.clientX && seen[1] === e.clientY); mapGivesWay(); });
     mc.addEventListener('pointerleave', () => { mapWay.over = false; mapGivesWay(); });
     const at = e => { const r = stage.getBoundingClientRect(); mapWay.pt = [e.clientX - r.left, e.clientY - r.top]; mapGivesWay(); };
     const off = () => { if (mapWay.pt) { mapWay.pt = null; mapGivesWay(); } };

@@ -1,0 +1,105 @@
+/* What a photodiode reads where drives move its light, and what is said of it: the ends of its light and output, the tones its
+   light has, however quick the drive, a mean called a mean, and nothing read of what is not worked out. Against closed forms:
+   an amplitude modulator's light through a cycle is (1 + cos(π V/Vπ))/2, whose harmonics are Bessel functions; an
+   interferometer's with a phase in each arm, (1 + cos δ)/2. */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { engine } from '../../headless.mjs';
+
+const E = await engine(), { ELEC, shownNet, shownReading } = await import('../../src/engines/elec.js'), RO = await import('../../src/ui/readouts.js');
+const { partHeadline } = await import('../../src/ui/optimise.js');
+const { pdSignalAll } = await import('../../src/engines/detector.js'), { fmtHzApart } = await import('../../src/core/format.js');
+const { CLOCK, setClockT } = await import('../../src/state/clock.js');
+const near = (a, b, tol, what) => assert.ok(Math.abs(a - b) <= tol, (what || '') + ': ' + a + ', not ' + b);
+const by = id => E.ST.project.elements.find(e => e.id === id);
+const file = (path, change = () => {}) => { const p = JSON.parse(readFileSync(new URL(path, import.meta.url))); change(id => p.elements.find(e => e.id === id)); E.EL.loadProject(p); E.TRACE.traceScene(); };
+const bench = (name, change) => file('../usersim/files/' + name + '.jekray', change);
+/* seen in Live (rate 1) or Slow motion at time t */
+const seen = (t, rate, f) => { CLOCK.on = new Map(ELEC.driveAll().map(g => [g.id, null])); CLOCK.rate = rate; CLOCK.slow = rate !== 1; setClockT(t / rate); try { E.TRACE.traceScene(); return f(); } finally { CLOCK.on = null; CLOCK.rate = 1; CLOCK.slow = false; setClockT(0); } };
+/* a part's Readout as its panel has it: [rows, the words under them] */
+function readout(id) {
+  const box = { childNodes: [], style: {}, replaceChildren() {} };
+  try { RO.updateReadoutsIn({ querySelector: () => box }, by(id)); } catch (err) { if (!box._sig) throw err; }
+  const [rows, note] = JSON.parse(box._sig);
+  return { rows, note, get: n => (rows.find(r => r[0] === n) || [])[1] };
+}
+const J = (n, x) => { let s = 0; for (let i = 0; i < 2000; i++) { const a = Math.PI * (i + 0.5) / 2000; s += Math.cos(n * a - x * Math.sin(a)) / 2000; } return s; };
+const TURN = 2 * Math.PI / 5;                 // 2 V on a Vπ of 5 V
+
+test('the light’s tones are the modulator’s own and no others, at any speed of its drive (TB-11, TB-12)', () => {
+  for (const f of [1, 1e5, 1e6, 5e7]) {
+    bench('modulated-beam', el => { el('G').f = f; el('P').bandwidth = 1e12; });
+    const S = pdSignalAll(by('P')), amp = n => { const t = S.tones.find(q => Math.abs(q.f / f - n) < 1e-6); return t ? t.amp !== undefined ? t.amp : Math.hypot(t.re, t.im) : 0; }, one = 1e6;        // (nW)
+    near(S.dc * one, (1 + J(0, TURN)) / 2 * 1e6, 5, f + ' Hz, mean');
+    for (const n of [2, 4, 6]) near(amp(n) * one / (J(n, TURN) * 1e6), 1, 2e-3, f + ' Hz, harmonic ' + n);
+    for (const t of S.tones) { const n = Math.round(t.f / f); near(amp(n) * one, n % 2 ? 0 : J(n, TURN) * 1e6, 0.05 + (n % 2 ? 0 : 1e2 * J(n, TURN)), f + ' Hz, harmonic ' + n + ', in nW'); }
+  }
+});
+
+test('a mean in Live and Slow motion is called one (TB-9)', () => {
+  const mean = (1 + J(0, TURN)) / 2;
+  bench('modulated-beam', el => { el('G').f = 1000; });
+  near(shownReading(by('P')).mw, mean, 1e-4); assert.ok(readout('P').get('Optical power, mean'));
+  seen(0.3, 1, () => { near(shownReading(by('P')).mw, mean, 1e-4); assert.ok(readout('P').get('Optical power, mean'), 'Live'); assert.match(partHeadline(by('P')), /on it, mean/); });
+  // one that is seen: the moment's own, and not called a mean
+  bench('modulated-beam');
+  seen(0.1, 1, () => { const v = 2 * Math.sin(2 * Math.PI * 0.1); near(shownReading(by('P')).mw, (1 + Math.cos(Math.PI * v / 5)) / 2, 1e-4); assert.ok(readout('P').get('Optical power')); assert.doesNotMatch(partHeadline(by('P')), /mean/); });
+});
+
+/* three-tones: a phase of each generator's sine, π/5 at its peak; two in one arm, the third in the other */
+const ends = (p, q) => {                       // the most of sin a + sin b − sin c, a, b, c at p·x, their own time, q·x (null: at theirs)
+  let m = 0; for (let i = 0; i < 1e5; i++) { const x = 2 * Math.PI * i / 1e5; m = Math.max(m, Math.sin(p * x) - Math.sin(q * x) + 1); } return m * Math.PI / 5;
+};
+test('drives of two clocks: the ends of the light and output, clipped only where they are, and kept (TB-24, TB-35)', () => {
+  bench('three-tones', el => { for (const g of ['G', 'H', 'K']) el(g).amp = 0; });
+  const rest = shownNet(by('Photodiode')).mw, phi = Math.acos(2 * rest - 1);
+  bench('three-tones', el => { el('K').f = 2000; });
+  const d = ends(1, 2), lo = (1 + Math.cos(Math.min(Math.PI, phi + d))) / 2, hi = phi - d <= 0 ? 1 : (1 + Math.cos(phi - d)) / 2;
+  const one = shownNet(by('Photodiode')), two = shownNet(by('Photodiode 2'));
+  near(one.span.mw[0], lo, 2e-4, 'its light, least'); near(one.span.mw[1], hi, 2e-4, 'most');
+  near(two.span.mw[0], 0, 1e-4, 'the other port, least'); near(two.span.mw[1], 1 - lo, 2e-4, 'most'); assert.ok(two.span.mw[0] >= 0);
+  // the second goes to 8.8 V of 10: nothing is clipped. The first touches 10 V by its dark current alone, and is worked out all the same
+  near(two.V, two.mw * 10, 1e-3); near(one.V, one.mw * 10, 1e-3); assert.ok(!one.off && !two.off);
+  assert.ok(!readout('Photodiode 2').note || !/clips|not worked out/.test(readout('Photodiode 2').note));
+  const t0 = performance.now(); for (let i = 0; i < 20; i++) shownNet(by('Photodiode'));
+  assert.ok((performance.now() - t0) / 20 < 60, 'asked again: ' + ((performance.now() - t0) / 20).toFixed(1) + ' ms');
+});
+
+test('an output held at its limit swings to it and no further (TB-36)', () => {
+  bench('three-tones', el => { el('H').f = 1400; el('K').f = 1700; });
+  const s = shownNet(by('Photodiode')).span.V;
+  assert.ok(s[1] <= 10 && s[1] > 9.99 && s[0] >= 0.99 && s[0] < 1.05, JSON.stringify(s));
+  // well past it: 2 mW on 10 V/mW, held at 10 V
+  bench('three-tones', el => { el('Laser').power = 2; el('K').f = 2000; });
+  const v = shownNet(by('Photodiode'));
+  near(v.span.V[1], 10, 2e-3, 'held'); assert.ok(v.V < v.mw * 10 - 0.5 && v.V < 10, 'its mean is of the held wave: ' + v.V);
+});
+
+test('light that is not worked out is not read in any view (TB-37)', () => {
+  bench('three-tones');
+  const none = () => { const R = shownNet(by('Photodiode')); assert.ok(Number.isNaN(R.mw) && Number.isNaN(R.V) && /drives/.test(R.off), JSON.stringify(R)); assert.ok(!JSON.stringify(readout('Photodiode').rows).match(/\d+(\.\d+)? (mW|V)"/), JSON.stringify(readout('Photodiode').rows)); };
+  none(); seen(0.1, 1, none); seen(1e-4, 1e-4, none);
+});
+
+test('tones close together are told apart (TB-15)', () => {
+  const L = [1, 19999999, 2e7, 20000001];
+  assert.equal(new Set(L.map(f => fmtHzApart(f, L))).size, 4); assert.equal(fmtHzApart(1000, [1000, 2000]), '1 kHz');
+});
+
+test('an upconverting horn gives the power its drive makes (TB-14)', () => {
+  file('../../../demos/mm-wave-heterodyne.jekray');
+  const horn = E.ST.project.elements.find(e => e.mmw && e.mmw.tx === 'up');
+  assert.ok(horn, 'the feed horn');
+  // 1 V of amplitude into 50 Ω is 10 mW, 2.512 mW after its 6 dB
+  const said = readout(horn.id).get('Power in the beam');
+  near(parseFloat(said), 10 * Math.log10(10) - horn.mmw.cl, 0.02, said); assert.match(said, /from its IF drive/);
+});
+
+test('a chopper too quick to be seen stands open in Live, as in Steady state, also where it was last seen shut (TB-39)', () => {
+  const at = f => E.EL.loadProject({ format: 'jekray', version: 1, light: { rays: false, envelope: true, field: false }, elements: [{ type: 'source', id: 'S', name: 'S', x: -100, y: 0, angle: 0, gauss: true, w0: 0.3, wavelength: 633, power: 1 },
+    { type: 'chopper', id: 'C', name: 'C', x: 0, y: 0, angle: 0, f, duty: 50, phase: 0 }, { type: 'detector', id: 'P', name: 'P', x: 100, y: 0, angle: 180, length: 10 }], fibres: [] });
+  const lit = () => E.TRACE.lastTrace.beams.filter(b => b.endEl === 'P').length;
+  at(0.5); E.TRACE.traceScene(); const open = lit(); assert.ok(open > 0);
+  seen(1.5, 1, () => { assert.equal(lit(), 0, 'shut in the second half of its 2 s'); by('C').f = 500; E.TRACE.traceScene(); assert.equal(lit(), open, 'quick: open'); near(shownReading(by('P')).mw, 0.5, 2e-3, 'its mean read'); });
+});

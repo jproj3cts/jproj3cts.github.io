@@ -67,8 +67,14 @@ function keepAll() {
   if (!CLOCK.on || !CLOCK.on.size) return;
   const A = driveFollows(), held = [...CLOCK.on.values()][0], r = CLOCK.slow ? slowRate() : 1;
   if (A.length !== CLOCK.on.size || A.some(g => !CLOCK.on.has(g.id))) { CLOCK.on.clear(); for (const g of A) CLOCK.on.set(g.id, held); }
-  CLOCK.rate = r; CLOCK.run = runNow();
+  // (what says how the drives are seen, in the panels and over the switch, is said again: nothing else on the bench changed)
+  const now = r + '|' + A.map(g => g.id + g.f).join();
+  setRate(r); CLOCK.run = runNow();
+  if (now !== rateSaid) { rateSaid = now; syncPanel(); viewSwitchShown(); requestRender(); }
 }
+let rateSaid = '';
+/* the clock's rate, the sweeps playing left where they are in their cycles */
+function setRate(r) { if (playing.size && r !== CLOCK.rate) setClockT(clockT * CLOCK.rate / r); CLOCK.rate = r; }
 const viewDone = () => {
   if (!ELEC.drivesMoving() && !playing.size) { driving = false; CLOCK.at = driveStep = null; }
   driveDraw(); sweepBenchEdited(); syncPanel(); updateSweepButtons(); viewSwitchShown();
@@ -78,7 +84,7 @@ const viewDone = () => {
 export function setView(view, follow) {
   if (follow !== undefined) CLOCK.follow = follow;
   if (!CLOCK.on) return;
-  CLOCK.on.clear(); CLOCK.slow = view === 'slow'; CLOCK.rate = view === 'slow' ? slowRate() : 1; CLOCK.at = driveStep = null; CLOCK.run = runNow();
+  CLOCK.on.clear(); CLOCK.slow = view === 'slow'; setRate(view === 'slow' ? slowRate() : 1); CLOCK.at = driveStep = null; CLOCK.run = runNow();
   if (view !== 'steady') for (const g of driveFollows()) CLOCK.on.set(g.id, null);
   if (CLOCK.run) setClockT(0);        // (from the servo engaging)
   viewDone();
@@ -99,9 +105,12 @@ export const slowSaid = () => { const r = CLOCK.rate; return '1 s = ' + (r < 0.9
 /* what drives what, in words: "Signal generator, 1 Hz" and "EOM (mod), AOM (rf)" */
 export const driveFrom = g => g.lock ? 'Servo lock, ' + fmtTime(g.run) : g.from.map(id => (getEl(id) || {}).name || id).join(', ') + ', ' + fmtHz(g.f);
 export const driveTo = g => g.to.map(d => (d.port ? d.el.name + ' (' + d.port + ')' : d.el.name)).join(', ');
+/* a drive as it is now: its frequency may have been changed since its row was made */
+const driveNow = g => ELEC.driveAll().find(q => q.id === g.id) || g;
 /* Play or Pause, and what a drive is doing, in a list's row (icon) or a part's panel; kept up to date. It is the bench's
    own Play: every drive goes by the one clock */
 export function driveButtons(g, icon) {
+  const now = () => driveNow(g);
   const runs = () => benchView() !== 'steady' && driveRuns(g.id);
   const btn = h('button', { class: 'rt-play' + (icon ? ' rt-play-icon' : ''), type: 'button', onclick: () => (runs() ? drivesPause() : drivesPlayAll()) });
   const say = h('span');
@@ -110,8 +119,12 @@ export function driveButtons(g, icon) {
     btn.textContent = icon ? (on ? '\u275a\u275a' : '\u25b6') : on ? 'Pause' : 'Play';
     btn.title = (on ? 'Pause' : 'Play') + ' the bench’s drives';
     btn.setAttribute('aria-pressed', on ? 'true' : 'false');
-    btn.setAttribute('aria-label', (on ? 'Pause ' : 'Play ') + driveFrom(g));
-    const seen = g.f * CLOCK.rate <= SLOW_HZ * (1 + 1e-9);
+    btn.setAttribute('aria-label', (on ? 'Pause ' : 'Play ') + driveFrom(now()));
+  });
+  // (kept up by itself: a button is let be as the light is traced again, ui/panel.js syncTraced)
+  bindSync(say, () => {
+    const on = runs(), v = benchView();
+    const seen = now().f * CLOCK.rate <= SLOW_HZ * (1 + 1e-9);
     say.textContent = v === 'steady' ? 'its average (Steady state)' : !seen ? 'its average (too quick to see' + (v === 'live' ? ': Slow motion shows it)' : ' here)') : (on ? '' : 'paused, ') + (v === 'slow' ? 'in slow motion, ' + slowSaid() : 'live');
   });
   return { btn, say };
@@ -121,7 +134,9 @@ export function driveSection(el) {
   const G = ELEC.driveAll().filter(g => g.from.includes(el.id) || g.to.some(d => d.el === el));
   return G.map(g => {
     const B = driveButtons(g), own = g.from.includes(el.id);
-    return h('div', { class: 'rt-driveline' }, B.btn, h('span', null, own && el.type !== 'chopper' ? 'Moves ' + driveTo(g) + ': ' : own ? 'Its blade: ' : 'Driven by ' + driveFrom(g) + ': ', B.say));
+    const what = h('span');
+    bindSync(what, () => { const q = driveNow(g); what.textContent = own && el.type !== 'chopper' ? 'Moves ' + driveTo(q) + ': ' : own ? 'Its blade: ' : 'Driven by ' + driveFrom(q) + ': '; });
+    return h('div', { class: 'rt-driveline' }, B.btn, h('span', null, what, B.say));
   });
 }
 export function wireDrives() { CLOCK.on = new Map(); setInterval(driveTick, 40); }

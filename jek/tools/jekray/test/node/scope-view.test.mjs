@@ -1,0 +1,107 @@
+/* What the oscilloscope draws and measures (ui/instruments.js): never past where the signal goes, whatever is too quick to draw;
+   on any span; its frequency the wave's; which way it is seen by all its channels; one moment at one place on its axis. */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { engine } from '../../headless.mjs';
+
+const E = await engine(), ELEC = await import('../../src/engines/elec.js'), { INST } = await import('../../src/ui/instruments.js');
+const { CLOCK, setClockT } = await import('../../src/state/clock.js'), { playing } = await import('../../src/ui/sweeps.js');
+const near = (a, b, tol, what) => assert.ok(Math.abs(a - b) <= tol, (what || '') + ': ' + a + ', not ' + b);
+const gen = (id, o) => ({ type: 'elec', kind: 'sig', id, name: id, x: -400, y: 0, angle: 0, wave: 'sine', f: 1000, amp: 1, ...o });
+const wire = (a, b, i = 0, j = 0) => ({ id: a + i + b + j, a: [a, i], b: [b, j], wire: true, path: [] });
+const SC = { type: 'elec', kind: 'scope', id: 'O', name: 'O', x: 0, y: 0, angle: 0 };
+const load = (elements, fibres) => { E.EL.loadProject({ format: 'jekray', version: 1, elements, fibres }); E.TRACE.traceScene(); return E.ST.project.elements; };
+const on = (o, more) => { load([gen('G', o), SC, ...(more || [])], [wire('G', 'O')]); return ELEC.inputOf(E.ST.project.elements.find(e => e.id === 'O'), 0); };
+const c = (f, a, p = 0) => ({ f, re: a * Math.cos(p), im: a * Math.sin(p) }), sig = (dc, ...tones) => ({ dc, tones, unit: 'V', psd: null });
+const all = T => [Math.min(...(T.lo || T.v)), Math.max(...(T.hi || T.v))];
+/* seen in Live (rate 1) or Slow motion at time t */
+const seen = (t, rate, f) => { CLOCK.on = new Map(ELEC.ELEC.driveAll().map(g => [g.id, null])); if (!CLOCK.on.size) CLOCK.on.set('G', null); CLOCK.rate = rate; CLOCK.slow = rate !== 1; setClockT(t / rate); try { return f(); } finally { CLOCK.on = null; CLOCK.rate = 1; CLOCK.slow = false; setClockT(0); } };
+on({});
+/* a canvas that keeps the words and the round dots drawn on it */
+function board() {
+  const said = [], dots = [], c = new Proxy({}, { get: (o, k) => (k in o ? o[k] : k === 'measureText' ? t => ({ width: 6 * String(t).length }) : k === 'fillText' ? (t, x, y) => said.push([String(t), x, y]) : k === 'arc' ? (x, y, r) => dots.push([x, y, r]) : () => ({ addColorStop() {} })), set: (o, k, v) => { o[k] = v; return true; } });
+  return { said, dots, cv: { clientWidth: 420, style: {}, isConnected: true, getContext: () => c, dataset: {}, parentNode: null } };
+}
+globalThis.window = globalThis.window || { devicePixelRatio: 1 };
+const drawn = (chans, st) => { const b = board(); b.tr = INST.scope(b.cv, chans.map((S, i) => ({ S, key: 'k' + i + Math.random(), name: 'ch' + (i + 1) })), st, 't', null); return b; };
+
+test('a square wave is drawn, and measured, between its two levels at any span (TB-31, TB-32)', () => {
+  const S = on({ wave: 'square', f: 500, amp: 1.0155, offset: 1.0155 });
+  for (const span of [4e-3, 0.02, 0.5, 10]) { const [lo, hi] = all(INST.trace(S, span, 1200)); assert.ok(lo >= -1e-9 && hi <= 2.031 + 1e-9, span + ' s: ' + lo + ' to ' + hi); near(lo, 0, 0.02, span + ' s'); near(hi, 2.031, 0.02, span + ' s'); }
+  const M = INST.measure(S); near(M.vpp, 2.031, 1e-3, 'Peak to peak'); near(M.min, 0, 1e-3); near(M.max, 2.031, 1e-3); near(M.f, 500, 1e-6);
+  near(INST.measureOne('duty', S).v, 50, 0.1, 'duty');
+});
+
+test('a fast sine keeps its size, however many tones are beside it (TB-33)', () => {
+  // 20 MHz and its harmonics to the fourth, and four slow tones about each: drawn over a few cycles, the sum of them all
+  const T = []; for (let n = 1; n <= 4; n++) for (const d of [-1, 0, 1]) T.push(c(n * 2e7 + d, [0.02, 0.006, 0.002, 0.001][n - 1] * (d ? 0.2 : 1), n));
+  const S = sig(0.1, ...T), want = Array.from({ length: 4001 }, (_, k) => { const t = k / 4000 * 1.5e-7; return 0.1 + T.reduce((a, q) => a + q.re * Math.cos(2 * Math.PI * q.f * t) - q.im * Math.sin(2 * Math.PI * q.f * t), 0); });
+  const tr = INST.trace(S, 1.5e-7, 4001); let most = 0;
+  tr.v.forEach((v, k) => { most = Math.max(most, Math.abs(v - want[k])); });
+  assert.ok(most < 1e-9, 'off by ' + most);
+});
+
+test('a 2 GHz sine and a photodiode’s light at it are drawn, with a noise that is a number (TB-29)', () => {
+  const S = on({ f: 2e9, amp: 2 }), N = { ...S, psd: new Float64Array(S.psd.length).fill(1e-16) };
+  for (const span of [1.5e-9, 1e-8, 2e-8]) { const T = INST.trace(N, span, 1200); assert.ok(isFinite(T.sd), span + ' s: ' + T.sd); near(all(T)[1], 2, 0.01); }
+  // on a span the scope can follow its noise over, from 1/span to its 100 MHz: √(1e-16 × 50 MHz)
+  near(INST.trace(N, 2e-8, 1200).sd, Math.sqrt(1e-16 * 5e7), 0.05 * Math.sqrt(1e-16 * 5e7), 'over 20 ns');
+  assert.ok(drawn([N, S], { mode: 'normal', span: 0 }).tr.every(T => T.range.every(isFinite)));
+});
+
+test('Frequency is the wave’s, and the period and duty go by it (TB-34)', () => {
+  // a fringe at its top moved by 1 Hz, a hair off it: 2 Hz, with a weak 1 Hz
+  const S = sig(0.5, c(1, 0.004), c(2, 0.3), c(4, 0.03));
+  near(INST.measure(S).f, 2, 1e-9); near(INST.measureOne('freq', S).v, 2, 1e-9); near(INST.measureOne('per', S).v, 0.5, 1e-9);
+});
+
+test('it rolls if anything on either channel is seen to move, and a channel of noise alone says so (TB-28)', () => {
+  const dark = sig(0), slow = sig(0, c(1, 1)), six = sig(0.5, c(6, 0.2)), three = sig(0, c(3, 1));
+  dark.psd = new Float64Array(on({}).psd.length).fill(1e-14);
+  seen(0.4, 1, () => {
+    assert.ok(INST.viewOf('normal', [dark, slow], 3).roll, 'a dark photodiode beside a 1 Hz generator');
+    assert.ok(INST.viewOf('normal', [six, three], 3).roll, 'light at 6 Hz beside a 3 Hz generator');
+    assert.ok(!INST.viewOf('normal', [six, null], 3).roll);
+    const b = drawn([dark, slow], { mode: 'normal', span: 3 });
+    assert.ok(b.tr.every(T => T.rows)); near(Math.max(...b.tr[1].rows.map(r => r[1])), 1, 1e-3);
+    assert.ok(b.said.some(q => /noise alone/.test(q[0])), JSON.stringify(b.said.map(q => q[0])));
+  });
+  // auto's span goes by a channel that has something on it
+  near(INST.viewOf('normal', [dark, sig(0, c(1000, 1))], 0).span, 3e-3, 2.1e-3);
+});
+
+test('the dots of one moment stand at one time on the axis (TB-7)', () => {
+  const light = sig(0.8, c(2, 0.17)), volts = sig(0, c(1, 2));
+  for (const t of [0.1, 0.6, 1.3, 1.9]) seen(t, 0.25, () => {
+    const b = drawn([light, volts], { mode: 'hold', span: 3 }), D = b.dots.filter(q => q[2] === 4);
+    assert.equal(D.length, 2, 'a dot a channel'); near(D[0][0], D[1][0], 1e-9, 'at ' + t); near(b.tr[0].dot, t % 1, 1e-9);
+  });
+});
+
+test('with a sweep and a slow drive both playing the drive’s wave is drawn, as large as each step made it (TB-27)', () => {
+  const chans = k => [{ S: sig(0, c(1, 1 + k)), key: 'both', name: 'ch1' }], st = { mode: 'normal', span: 0 };
+  playing.set('X|x', { id: 'X', path: 'x' });
+  try {
+    let T; for (let i = 0; i <= 60; i++) seen(i / 20, 1, () => { T = INST.scope(board().cv, chans(i / 60), st, 't', null)[0]; });
+    assert.ok(T.rows[0].length === 5 && T.rows.length === 1200, 'the wave, not a dot a step');
+    // over the last three seconds each crest is as high as the sweep had it then
+    const span = T.rows[T.rows.length - 1][0], at = t => T.rows.reduce((a, r) => (Math.abs(3 - span + r[0] - t) < Math.abs(3 - span + a[0] - t) ? r : a))[1];
+    for (const t of [1, 2, 3]) if (t >= 3 - span) near(at(t), 1 + t / 3, 0.03, 'the crest at ' + t + ' s');
+    near(at(2.5), -(1 + 2.5 / 3), 0.03, 'the trough at 2.5 s');
+  } finally { playing.clear(); }
+});
+
+test('what is said beside the scope is true in every view (TB-8)', () => {
+  on({ f: 1 });
+  const el = E.ST.project.elements.find(e => e.id === 'O'), words = () => { const R = ELEC.ELEC.readout(el); return JSON.stringify(R); };
+  const said = words(); assert.doesNotMatch(said, /in steady state/); assert.match(said, /settled waveform/);
+});
+
+test('a sweep’s record names every line it draws, however many there are (TB-27)', () => {
+  const T = m => [1, 2, 3, 4].map(n => c(m * n * 1e6, 1 / n));
+  playing.set('X|x', { id: 'X', path: 'x' });
+  try {
+    const b = seen(1, 1, () => drawn([sig(0.5, ...T(1)), sig(0.2, ...T(1.1))], { mode: 'roll', span: 4 })), names = b.said.filter(q => /swing$|level$/.test(q[0]));
+    assert.equal(names.length, 10, JSON.stringify(names.map(q => q[0]))); assert.ok(names.every(q => q[1] + 6 * q[0].length <= 420), 'all on the plot');
+  } finally { playing.clear(); }
+});

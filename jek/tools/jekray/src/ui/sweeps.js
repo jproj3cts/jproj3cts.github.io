@@ -58,14 +58,18 @@ export function clockIdle() {
   idleLast = now;
   return dt < 5 ? setClockT(clockT + dt) : clockT;
 }
+/* The time the sweeps are at, in the bench's own seconds: the drives', slowed with them in Slow motion (state/clock.js
+   CLOCK.rate). A sweep's rate, its cycle and the cycle it shares with the drives are all in those seconds */
+export const sweepT = () => clockT * CLOCK.rate;
+export const setSweepT = t => setClockT(t / CLOCK.rate);
 /* A cycle's step i of n over P seconds, with the drives that play (ui/drives.js: those up to 5 Hz) at the step's
    own time: they are swept by the clock as a setting is by its sweep. Where none does, the settings are the whole of it.
    driveSweeps: their tones as sweeps' rates, for the cycle that brings everything back (commonPeriod) */
 const drivesMove = () => ELEC.drivesMoving();
-const driveSweeps = () => drivesMove() ? ELEC.driveRates().map(freq => ({ freq })) : [];
-const clockStep = (i, n, P) => { CLOCK.at = drivesMove() ? (((i % n) + n) % n) * P / n : null; };
+const driveSweeps = () => drivesMove() ? ELEC.driveRates().map(f => ({ freq: f / CLOCK.rate })) : [];
+const clockStep = (i, n, P) => { CLOCK.at = drivesMove() ? (((i % n) + n) % n) * P / n / CLOCK.rate : null; };
 export const putStep = (list, i, n, P) => { list.forEach(([el, path]) => setParam(el, path, stepValue(el.sweeps[path], i, n, P))); clockStep(i, n, P); };
-const stepSets = (list, i, n, P) => [...list.map(([el, path]) => [el.id, path, stepValue(el.sweeps[path], i, n, P)]), ...(drivesMove() ? [[CLOCK_ID, '', i * P / n]] : [])];
+const stepSets = (list, i, n, P) => [...list.map(([el, path]) => [el.id, path, stepValue(el.sweeps[path], i, n, P)]), ...(drivesMove() ? [[CLOCK_ID, '', i * P / n / CLOCK.rate]] : [])];
 export let animFrame = null, animLast = null;
 export function setAnimLast(v) { return (animLast = v); }
 export function setAnimFrame(v) { return (animFrame = v); }
@@ -146,7 +150,7 @@ export function sweepValue(sw, frac) {
   return span > 0 ? +v.toFixed(clamp(12 - Math.floor(Math.log10(span)), 0, 100)) + 0 : v;
 }
 export const clockValueAt = (sw, t) => sweepValue(sw, waveShape(sw.wave, sw.freq * t + sw.phase / 360));
-const clockValue = sw => clockValueAt(sw, clockT);
+const clockValue = sw => clockValueAt(sw, sweepT());
 /* step i of n over a cycle P of the clock: the sweep at that point of its own cycles (P holds a
    whole number of them), from the fraction alone, so the same step comes out the same to the
    last digit at any rate, and finds the field rendered for it */
@@ -515,7 +519,7 @@ function playNow(el, path) {
   if (!playing.size) {
     // first one to start: move the shared clock so this value carries on from where it is
     const u = waveInverse(sw.wave, sweepFrac(el, path));
-    setClockT((u - sw.phase / 360) / sw.freq);
+    setSweepT((u - sw.phase / 360) / sw.freq);
   }
   playing.set(sweepKey(el, path), { id: el.id, path });
   startLoop();

@@ -16,7 +16,7 @@ import { isNetPd } from '../engines/detector.js';
 import { answerFirst, getCss, inkA, renderNow } from './render.js';
 import { getPath, holdSettings, setParam } from '../state/params.js';
 import {
-  allSweeps, animLast, fieldFramesOf, fieldRendered, pauseAll, plainPace, playStep, playStepsOf, playing, renderedPeriod,
+  allSweeps, animLast, fieldFramesOf, fieldRendered, pauseAll, plainPace, playStep, playStepsOf, playing, renderedPeriod, setSweepT, sweepT,
   sampleShown, setAnimFrame, setAnimLast, setPlayStep, setStepSince, stepSince, stepValue, sweepHoldTick,
   sweepJob, sweepLimit, sweepMoved, sweepRested, tracedHere, tracedStep, tracesLeft, tracesStop
 } from './sweeps.js';
@@ -233,11 +233,11 @@ export function partHeadline(el) {
   if (no) return 'Not read in Rays: ' + no[0].toLowerCase() + no.slice(1).replace(/: (rays carry no phase|read it with).*$/, (m, a) => a[0] === 'r' && a[1] === 'a' ? ', and rays carry no phase' : '');
   const sr = el.type === 'detector' ? shownReading(el) : null;
   if (sr && sr.pending) return 'Its light is being worked out\u2026';
-  if (sr && sr.off && !sr.steady) return 'Its light through the drives is not worked out: ' + sr.off;
+  if (sr && sr.off && !isFinite(sr.mw)) return 'Its light through the drives is not worked out: ' + sr.off;
   if (el.type === 'fibre' && facePending(el)) return 'Its light is being worked out\u2026';
   // (held by a servo's loop: read where that leaves the bench)
   const loop = el.type === 'detector' ? loopReading(el) : null;
-  if (el.type === 'detector') { const mw = v('dmw'), V = v('dvolt'); return mw === null ? 'No light on it' : t('dmw', mw) + ' on it' + (sr.steady ? ', mean' : '') + countedFrom(countedRays(el)) + (V !== null ? ' \u00b7 ' + t('dvolt', V) + ' V out' : '') + (!loop ? '' : loop.pending ? (loop.old ? ', as the servo\u2019s loop last had it: it is being worked out' : ', the servo\u2019s loop being worked out') : ', the servo\u2019s loop closed'); }
+  if (el.type === 'detector') { const mw = v('dmw'), V = v('dvolt'); return mw === null ? 'No light on it' : t('dmw', mw) + ' on it' + (sr.steady || sr.avg ? ', mean' : '') + countedFrom(countedRays(el)) + (V !== null ? ' \u00b7 ' + t('dvolt', V) + ' V out' : '') + (!loop ? '' : loop.pending ? (loop.old ? ', as the servo\u2019s loop last had it: it is being worked out' : ', the servo\u2019s loop being worked out') : ', the servo\u2019s loop closed'); }
   if (el.type === 'ccd') { const m = v('cmax'), w = v('cmw'); return !(w > 0) ? 'No light on its pixels' : 'Highest count ' + t('cmax', m) + ' \u00b7 ' + t('cmw', w) + ' on its pixels'; }
   if (el.type === 'screen') { const r = v('rms'), p = v('power'); if (r === null) return lightMode() === 'field' ? 'No Gaussian beam reaches it \u00b7 its Diffraction tab reads the field' : 'No light reaches it';
     // (a beam's spot is the ideal lens's: with a lens's aberration it can be many times that)
@@ -878,28 +878,28 @@ export function tick(t) {
   // the time since the last frame, up to a step of the fastest sweep playing (with no Steps set a 24th of its cycle; or a
   // tenth of a second, where that is shorter): a slow sweep keeps its time however few frames there are, and one whose steps take longer than they last slows
   const step = Math.min(...[...playing.values()].map(p => { const e = getEl(p.id), s = e && e.sweeps && e.sweeps[p.path]; return s && s.freq > 0 ? 1 / (fieldFramesOf(s) * s.freq) : Infinity; }));
-  const dt = animLast === null ? 0 : Math.min(Math.max(0.1, isFinite(step) ? step : 0), (t - animLast) / 1000), last = animLast, from = clockT;
+  const dt = animLast === null ? 0 : Math.min(Math.max(0.1, isFinite(step) ? step / CLOCK.rate : 0), (t - animLast) / 1000), last = animLast, from = clockT;
   setAnimLast(t);
   setClockT(clockT + (dt));
   // with the field rendered ahead for exactly what is playing, step between its samples
-  let tq = clockT;
+  let tq = sweepT();
   const P = renderedPeriod();
   if (P) {
     // one step at a time, and the next only once this one shows in full: a sweep played faster
     // than its steps can be drawn slows to what can be shown, rather than skipping steps or
     // showing them half worked out (a step the renderer missed is worked out live, waited for)
-    const n = fieldRendered.n, want = Math.round(clockT * n / P);
+    const n = fieldRendered.n, want = Math.round(sweepT() * n / P);
     if (playStep === null) { setPlayStep(want); setStepSince(t); }
     // the step the clock is at, once the one on show is drawn in full: steps the screen cannot keep up with are skipped, so
     // the cycle keeps its time (a step still being worked out holds the clock, up to 4 s, as before). The rate it manages
     // is kept on fieldRendered.rate, for the sweep's panel to say so.
     if (want !== playStep && (sampleShown() || t - stepSince > 4000)) {
-      const R = fieldRendered.rate || (fieldRendered.rate = { t0: t, shown: 0, asked: n / P, achieved: null });
-      R.shown++; R.asked = n / P;
+      const R = fieldRendered.rate || (fieldRendered.rate = { t0: t, shown: 0, asked: n / P * CLOCK.rate, achieved: null });
+      R.shown++; R.asked = n / P * CLOCK.rate;
       if (t - R.t0 > 1000) { R.achieved = R.shown * 1000 / (t - R.t0); R.t0 = t; R.shown = 0; }
       setPlayStep(want); setStepSince(t);
     }
-    if (want !== playStep) setClockT((playStep + 0.49 * Math.sign(want - playStep)) * P / n);
+    if (want !== playStep) setSweepT((playStep + 0.49 * Math.sign(want - playStep)) * P / n);
     // the very sample the renderer took (same arithmetic, same cycle), so the keys match exactly;
     // while the render is still filling in, the nearest step before it that is there
     tq = (((playStep % n) + n) % n);
@@ -908,7 +908,7 @@ export function tick(t) {
     // (its steps still being traced ahead: the nearest that is, or none moves yet)
     tq = tracedStep(tq, n);
     // (a slow drive's mirror at the step's time, as it was rendered)
-    if (tq !== null) CLOCK.at = tq * P / n;
+    if (tq !== null) CLOCK.at = tq * P / n / CLOCK.rate;
   } else { setPlayStep(null); CLOCK.at = null; }
   paceStep(t, last, clockT - from);
   let moved = !!P;
@@ -920,7 +920,7 @@ export function tick(t) {
     // (playStepsOf). The step by its
     // number in the cycle, as stepValue has it, so each cycle comes back to the very same values: each step's trace, 3D
     // light and particle's answer are kept and found again
-    const n = playStepsOf(sw), own = P ? 0 : tracedStep(((Math.round(clockT * n * sw.freq) % n) + n) % n, n);
+    const n = playStepsOf(sw), own = P ? 0 : tracedStep(((Math.round(sweepT() * n * sw.freq) % n) + n) % n, n);
     if (own === null || tq === null) { moved = false; continue; }
     const was = getPath(el, p.path);
     setParam(el, p.path, P ? stepValue(sw, tq, fieldRendered.n, P) : stepValue(sw, own, n, 1 / sw.freq));

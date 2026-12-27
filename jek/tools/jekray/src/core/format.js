@@ -71,7 +71,9 @@ export const fmtMw = v => {
 /* ---------- Cavities in the panels ----------
    Every cavity found shows as a card: in the bench overview, and in the panel of each
    element on its loop (so it pins like any panel) */
-export const fmtHz = v => { const a = Math.abs(v); return a >= 1e9 ? +(v / 1e9).toPrecision(4) + ' GHz' : a >= 1e6 ? +(v / 1e6).toPrecision(4) + ' MHz' : a >= 1e3 ? +(v / 1e3).toPrecision(4) + ' kHz' : +v.toPrecision(3) + ' Hz'; };
+export const fmtHz = (v, more = 0) => { const a = Math.abs(v); return a >= 1e9 ? +(v / 1e9).toPrecision(4 + more) + ' GHz' : a >= 1e6 ? +(v / 1e6).toPrecision(4 + more) + ' MHz' : a >= 1e3 ? +(v / 1e3).toPrecision(4 + more) + ' kHz' : +v.toPrecision(3 + more) + ' Hz'; };
+/* one of a list of frequencies, to as many figures as tell it from the rest: a 20 MHz tone and its neighbours a hertz away */
+export const fmtHzApart = (f, all) => { let k = 0; while (k < 12 && all.some(g => g !== f && fmtHz(g, k) === fmtHz(f, k))) k++; return fmtHz(f, k); };
 
 /* an irradiance in W/mm², as W/cm² with a prefix */
 export function fmtIrr(v) {

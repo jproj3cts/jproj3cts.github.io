@@ -193,7 +193,7 @@ test('the tolerance table: the figures the target is judged by, each with the va
     // each run's figure worked out again here from its own stack, and counted
     const fig = (L, key) => {
       const c = CD.coatCurve(L, s, s.theta0), at = keep => c.R.filter((r, i) => keep(c.nms[i]));
-      if (key === 'merit') return CD.coatMerit(L, s, 21, s.theta > s.theta0 ? 3 : 1);
+      if (key === 'merit') return CD.coatMerit(L, s);
       return key === 'mean' ? c.R.reduce((a, r) => a + r, 0) / c.R.length : key === 'max' ? Math.max(...c.R) : key === 'min' ? Math.min(...c.R)
         : key === 'refl' ? Math.min(...at(nm => nm < 588)) : Math.max(...at(nm => nm > 612));
     };
@@ -230,4 +230,14 @@ test('the three-layer broadband preset is a quarter, a half and a quarter wave: 
   assert.deepEqual(f.layers.map(L => +(L.d / qwot(L.n, 550)).toFixed(6)), [1, 2, 1]);
   assert.ok(Math.abs(100 * s.mean - 0.094) < 0.001 && Math.abs(100 * s.worst - 0.270) < 0.001, 'R mean ' + 100 * s.mean + ', max ' + 100 * s.worst);
   const one = CD.coatSummary(F.newFilm().layers, F.filmSpec(F.newFilm())); assert.ok(s.mean < one.mean / 10 && s.worst < one.worst / 5, 'and does better than one layer of MgF2');
+});
+test('with no error the tolerance table’s nominal, median and nine in ten are one figure in every row, the merit the Design tab’s', async () => {
+  const fs = await import('node:fs'), { filmTolerance } = await import('../../../shared/core/film-tol.js');
+  for (const slug of ['vcoat-1064', 'bbar-visible', 'hr-1064', 'longpass-600', 'splitter-45', 'protected-silver']) {
+    const f = F.normFilm(JSON.parse(fs.readFileSync(new URL('../../../demos/' + slug + '.jekfilm', import.meta.url), 'utf8'))), s = F.filmSpec(f);
+    for (const r of filmTolerance(f.layers, s, { sigma: 0, runs: 10 }).rows) {
+      assert.ok(r.median === r.nominal && r.nine === r.nominal, slug + ' ' + r.label + ': ' + [r.nominal, r.median, r.nine]);
+      if (r.key === 'merit') assert.equal(r.nominal, CD.coatMerit(f.layers, s), slug);
+    }
+  }
 });

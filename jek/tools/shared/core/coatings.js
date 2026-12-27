@@ -31,7 +31,7 @@ export function hasFilm(layers) { for (let i = 0; i < layers.length; i++) if (la
 export const layerOf = (L, d) => ({ n: L.n, d, ...(L.metal ? { metal: L.metal } : {}), ...(L.mat ? { mat: L.mat } : {}) });
 /* d nm of a film (its name, or a table of one's own) in a coating designed at design; no d: a quarter wave there */
 export function filmLayerOf(mat, design, d) {
-  const n = +layerN({ n: 1, mat }, design).toFixed(6);
+  const n = +layerN({ n: 1, mat }, design).toPrecision(10);
   return { n, d: d === undefined ? qwot(n, design) : d, mat };
 }
 /* a layer read from a file: its film kept if there is one of that name (or it is a table), with its index at the design

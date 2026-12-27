@@ -83,6 +83,8 @@ Where the run ends, the loop is linearised: the slope of each photodiode's readi
 - the frequency where the phase reaches −180° and the **gain margin**;
 - the noise each source leaves on the error and on the drives, closed loop, $$S_e = |1/(1+L)|^2 S$$ for a source on the error's path.
 
+With **Loop** on Open the gain and the margins are those the loop would have closed, and are labelled so; its error has the bench's own noise and its output none. A loop that oscillates gives no noise figures, which are for one that stands where it ends.
+
 A block held at the end of its range where the run ends passes no small change on (its slope there is none): a servo whose output ends at a rail has its loop open there, and gives no margins. Whether its sign is the wrong one is then read where the run started.
 
 ### Oscillation
@@ -99,7 +101,7 @@ It gives the error and the output at the end, their means over the run's last te
 
 The bench stands where the loop ends: the laser at the frequency or power the servo holds it to, the mirror where its piezo is pushed. The light is drawn there, and every photodetector and screen reads it there. A loop that oscillates is shown over its swing: a photodetector gives its mean and what it swings between. To see the bench unlocked, set the servo's **Loop** to Open; the drives then stand at its **Output offset**.
 
-While the loop is being worked out the bench stands at the last answer (at the offset before there is one). The photodetector gives its last reading with that loop, and says that the loop is being worked out.
+While the loop is being worked out the bench stands at the last answer (at the offset before there is one). The photodetector gives its last reading with that loop, and says that the loop is being worked out. It does so at each step of a sweep too, until that step's loop is solved.
 
 **Playing the lock.** In [Slow motion](/jek/docs/jekray/electronics/#on-the-bench), **Follow › Servo lock** plays the solved run from its beginning to where it ends, in 8 s, holds the end for 2 s and starts again. The laser, the mirrors and the light move as the run has them. A scope wired into the loop draws its own record of the run up to that moment, and a line on **Loop in time** marks it. With the diffracted field shown, each of the run's 24 steps waits for its field, once.
 

@@ -15,6 +15,18 @@ How to keep it:
 
 ## In progress
 
+- **JEKsuite's QA campaign: files and saving** (branch `claude/qa-jeksuite`; the owner's session, 25 Dec 2026). Syllabus agreed
+  (`jek/tools/jeksuite/test/usersim/SYLLABUS.md`), simulator built; the 62 visits come first, all fixing after them. Reset point
+  `pre-qa-jeksuite`: never push to it, merge into it or delete it. All visits made (76): findings in
+  `SUITE-BUGS.md`, summary and the owner's twelve decisions in `REPORT.md`, beside it. The owner said yes to all twelve
+  (26 Dec 2026; phones: pictures first). Built and on the branch: the faults confirmed, and decisions 1 to 6 and 8 to 11 (what is
+  repaired: the end of `SUITE-BUGS.md`). 12, phones: the owner said yes to the pictures. 7, a tab for each file: after all the rest (below). The owner also asked (26 Dec 2026) for JEKsuite's files to feel more like a
+  folder system: a design with pictures to agree first, before the repeat visits. Settled so far (owner, 26 Dec 2026): like Windows Explorer;
+  on a computer a click selects and a double-click opens (one tap on a phone). Built and on the branch: Files as folders, JEKsuite's home page and the switcher on its mark in every app. One
+  folder window for Save, Make a copy, files read in and Open from Files in every app; a note, with the way back, when a file takes another's place in an app's one tab. Share
+  from Files is not possible yet (JEKsuite has no way to make a link). The twelve repeat visits are made (every mark up) and what they still met is repaired (SU-130 to 137), but that the Bin forgets the folder of a file deleted with it, which needs the API. Main is merged in. The owner cannot deploy the API until about 3 Jan 2027, so the pages can go to main first, with the owner's yes: they work with the API as it is. What waits for the deploy (`npm run deploy` in `jek-api`, no migration of this branch's own): Delete for good and Empty the Bin (the page offers them once the API says it can), names in a team's activity, the export zip's name. Then put back in `jek/docs/jekray/jeksuite.md`, after "for its 30 days.": To make room sooner, **Delete for good** in its **⋯** menu, or in the details for several selected, or **Empty the Bin** at the top. Each asks first, naming what goes: its history goes too, and nothing brings it back. In a team, only its owner and admins can. Whether migration 0025 is live is not known, and
+  the owner is away from the computer they deploy from: every fix must work with the API before and after it (part F is visited on
+  both), and the owner deploys the API just before the push to main (owner, 26 Dec 2026).
 - **Modulation: one system for slow and fast** (owner, 24 Dec 2026). Sweeps, generators and the parts' own drives become
   one signal into a part, by one clock and one law a part; the method (the bench retraced at each moment, or sidebands)
   follows from the drive's speed against the light's; the views are Live, Slow motion and Steady state. Steps, each to main
@@ -72,6 +84,15 @@ merge into it or delete it. Next: real users on the same tasks, then perhaps a s
 - A plan for the field's own readouts (US-54, overhaul 3), for the owner to agree before it is built.
 - Left as they are: US-91, 171, 172, 223, 248.
 
+### A tab for each cloud file (owner asked, 26 Dec 2026; not built)
+The owner's decision, 26 Dec 2026: to be built after the rest of JEKsuite's campaign, as a piece of its own with its own testing. Until then a file that takes another's place in the
+one tab says so, with the way back.
+Done first: each cloud document's unsent changes are kept under its own id. The tabs themselves wait on two things that put work at
+risk or send people to the wrong tab. A page opened for one file starts from the browser's one autosave, which may be a file still open
+and unsaved in another tab, and sends that file's changes as it leaves it. The hand-overs (`#take`, `#place-optic`, `#place-rfd`, `#design`, and a
+coating put on a face) and JEKsuite's Open find an app by its one tab name (`jekray`, `jekfilm`…), so with a name for each file they
+would open a new tab beside the bench they are meant for.
+
 ## Later (agreed as the proper model, not scheduled)
 
 - **Coherent ray sums in Rays.** Rays carry no phase today, so in Rays a detector reached by one laser's light by two
@@ -84,7 +105,9 @@ merge into it or delete it. Next: real users on the same tasks, then perhaps a s
 
 ## Known problems
 
+  changed nothing of JEKray's own. Why was not seen: the log cuts the reason off.
 - JEKray's browser check 'A photodiode’s Roll view while a sweep plays…' failed once on main (25 Dec 2026, run 51820420615, first try) and passed on the re-run. It may read the plot after only four of the sweep's eight steps on a slow machine: not proved.
+- JEKray's own merge dialog (`io/cloud.js`) still counts by `m.taken`, and says Fork; JEKsuite counts what it lists (`mergeCount`) and says Make a copy.
 - JEKsuite's Upload (`ui/home.js`) makes its file input held by nothing, as JEKcad's was (CB-246): now and then its window may not open.
 - A script that puts another bench in place of the one on the page leaves the old bench's name in the box at the top (`adoptBench`, `ui/tabs.js`), until an Undo and Redo.
 - A bench with cubes traces more slowly in Gaussian beams since the light is shared between faces (US-305): split-laser about 14 to 46 ms a trace, whole-experiment 14 to 56 ms. A mask behind another cut takes 25 to 40 ms (`litShare`'s lattice, `engines/beam-cut.js`).

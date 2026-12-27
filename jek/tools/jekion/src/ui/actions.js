@@ -9,6 +9,8 @@ import { makeElectrode } from '../parts/electrodes.js';
 import { normDetector, normIon } from '../parts/ions.js';
 import { renderPanel, setPanelClosed, syncPanel } from './panel.js';
 import { h } from '../../../shared/ui/dom.js';
+import { account } from '../../../shared/io/account.js';
+import { wireSwitcher } from '../../../shared/ui/switcher.js';
 import { fitView, requestRender, pointOf } from './render.js';
 import { simChanged, flyNow } from './sim.js';
 
@@ -16,16 +18,16 @@ import { simChanged, flyNow } from './sim.js';
    What the page does: toasts and status, the changed() everything funnels through, undo and redo, adding,
    duplicating, mirroring and removing things, the right-click menu, the menus' wiring and the keyboard.
    ========================================================================== */
-export function setStatus(t) { const el = document.getElementById('status'); if (el) el.textContent = t; }
 let toastTimer = null;
 /* action: { label, fn }, a button beside the words */
 export function toast(msg, bad, action) {
   const t = document.getElementById('toast'); if (!t) return;
   t.textContent = msg;
   if (action) t.append(' ', h('button', { type: 'button', class: 'rt-link rt-toastact', onclick: () => { t.classList.remove('show', 'act'); action.fn(); } }, action.label));
+  if (action && action.stays) t.append(' ', h('button', { type: 'button', class: 'rt-link rt-toastact', 'aria-label': 'Put this away', title: 'Put this away', onclick: () => t.classList.remove('show', 'act') }, '\u00d7'));
   t.classList.toggle('act', !!action); t.classList.toggle('bad', !!bad); t.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.remove('show', 'act'), action ? 12000 : bad ? 5000 : 2500);
+  if (!action || !action.stays) toastTimer = setTimeout(() => t.classList.remove('show', 'act'), action ? 12000 : bad ? 5000 : 2500);
 }
 export function downloadFile(filename, blob) {
   const a = document.createElement('a');
@@ -162,9 +164,8 @@ export function wireActions({ scheduleSave, cloudChanged, saver }) {
   scheduleLocalSave = scheduleSave;
   notifyCloudChange = cloudChanged;
   cloudKeeper = saver;
-  // the arrow at the bar's left: JEKsuite, in its own tab (named, so the same one each time), brought to the front
-  const space = document.getElementById('btnSpace');
-  if (space) space.addEventListener('click', e => { e.preventDefault(); const w = window.open(space.href, 'jeksuite'); if (w) w.focus(); });
+  // JEKsuite's mark at the bar's left: the files, the apps and the account
+  wireSwitcher('jekion', { signedIn: () => !!account });
   document.getElementById('cutRange').addEventListener('input', e => cutTo(+e.target.value));
   document.getElementById('cutAt').addEventListener('change', e => { cutTo(Number(e.target.value)); e.target.blur(); });
   document.getElementById('cutDown').addEventListener('click', () => cutTo(V().slice - project.grid.h));

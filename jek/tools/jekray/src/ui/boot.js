@@ -1,3 +1,5 @@
+import { keptNote } from '../../../shared/ui/stay-note.js';
+import { wireVersionsLink } from '../../../shared/io/earlier.js';
 import { drivesRest } from '../state/clock.js';
 import { labelBoxes } from './drawings.js';
 import { wireBoxes } from './boxes.js';
@@ -81,8 +83,8 @@ import { aberCache, aberrations, liveScreens, popScreenCache, trapOf } from '../
 import { pulseReport } from '../engines/pulse.js';
 import { lightMs, trapReport } from '../engines/screen-stats.js';
 import {
-  addElement, alignEls, changed, clipOf, fitView, markUnsaved, measureLabels, measureOpl, measureSnap, pasteClip, rotateEls,
-  setStatus, toast, updateUndoButtons, wireActions
+  addElement, alignEls, changed, clipOf, fitView, markUnsaved, unsaved, measureLabels, measureOpl, measureSnap, pasteClip, rotateEls,
+  toast, updateUndoButtons, wireActions
 } from './actions.js';
 import { addBench, adoptBench, renderBenchTabs, switchTab, undo, redo, checkpoint } from './tabs.js';
 import { layoutSvg, recordLayout } from '../io/layout.js';
@@ -201,7 +203,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
   // ?ex=<id>: the visit starts in that exercise (ui/challenge.js)
   const exArr = TEST_MODE || EMBED ? null : exerciseArrival(location.search);
   try {
-    const raw = TEST_MODE || EMBED ? null : keeper.begin();
+    const raw = TEST_MODE || EMBED ? null : keeper.begin((location.hash.match(/^#cloud=([A-Za-z0-9_-]+)(?::\w+)?$/) || [])[1]);
     if (raw) { const kept = JSON.parse(raw); loadProject(kept); restored = true; sweepsCarry([], kept.swept); if (kept.unsaved && !(cloud && !cloud.dirty)) markUnsaved(true); }
   } catch (err) { setProject(null); }
   const shared = !TEST_MODE && location.hash.match(/^#p=([zjq][A-Za-z0-9_-]+)/), short = !TEST_MODE && location.hash.match(/^#s=([A-Za-z2-7]{10})$/);
@@ -215,7 +217,6 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
   nameInput.value = project.name;
   if (blankFirst) benchOpening(shared || short ? 'Opening the shared bench\u2026' : 'Opening the bench\u2026', true);
   renderBenchTabs();
-  setStatus(restored && !blankFirst ? 'Restored your last session' : '');
   if (EMBED) embedMode();
   if (shared || short) {
     if (!EMBED) window.history.replaceState(null, '', location.pathname + PAGE_QUERY);
@@ -893,13 +894,18 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
         catch (err) { toast(err.status === 401 ? 'Sign in, top right, to open that bench' : err.status === 404 ? 'That bench is not available to you' : err.message, true); }
         finally { benchOpened(); }
       }
-      else if (nw) { startNewBench(); into(nw[1]); }
+      else if (nw) {
+        const was = unsaved && !cloud && project.elements.length ? { text: JSON.stringify(benchToSave()), name: project.name } : null;
+        startNewBench(); into(nw[1]);
+        if (was) keptNote(was.name, 'File \u203a Versions kept in this browser', () => { openProjectData(JSON.parse(was.text), '\u201c' + was.name + '\u201d'); markUnsaved(true); });
+      }
       else if (benches) openSpace();
       else openGallery();
     }, 0);
     return true;
   };
-  // this tab is the JEKray one: JEKion's My benches opens here rather than in a new tab each time (the Optics
+  if (!TEST_MODE && !EMBED) wireVersionsLink();
+  // this tab is the JEKray one: JEKion's My files opens here rather than in a new tab each time (the Optics
   // designer's is its own, where a bench's Edit in the Optics designer opens)
   if (!TEST_MODE && !EMBED && (!window.name || PAGE_MODE !== 'ray')) window.name = { ray: 'jekray', optic: 'jekoptic', rf: 'jekrf', rfd: 'jekrfd' }[PAGE_MODE];
   if (!TEST_MODE && !EMBED) helpLink();

@@ -32,6 +32,7 @@ export function designPro(what) {
   if (freeWork(what) || (shareWork(what) && !appHooks.account().signedIn)) return accountGate(what);
   const why = designWhy(what);
   if (!why) return true;
+  if (/^Sign in/.test(why) && appHooks.signedOutOf()) return false;
   // a free account's share links, while it has any left (io/tasters.js)
   if (!/^Sign in/.test(why) && appHooks.tasterUse(what)) return true;
   // signed out, the sign-in card says what is needed (cloud.js proFix); signed in, why, and the plans (or the card for share links all in use)
@@ -56,6 +57,7 @@ export const acctWhy = what => { const a = appHooks.account(); return acctWhyOf(
 /* before the export is done: true when it may be; otherwise the sign-in prompt, saying why */
 export function accountGate(what) {
   if (!acctWhy(what)) return true;
+  if (appHooks.signedOutOf()) return false;
   appHooks.exportSignIn(what);
   return false;
 }
@@ -64,7 +66,7 @@ export function accountGate(what) {
    el.dataset.need is 'pro' or 'account', el.dataset.what the work; needsShown() redoes them all as the account changes */
 function needShow(el) {
   // (work marked Pro that a free account does, and a share link asked for signed out, carry the Free account badge)
-  const what = el.dataset.what, pro = el.dataset.need === 'pro' && !freeWork(what) && !(shareWork(what) && !appHooks.account().signedIn), why = el.dataset.need === 'pro' ? designWhy(what) : acctWhy(what);
+  const what = el.dataset.what, pro = el.dataset.need === 'pro' && !freeWork(what) && !(shareWork(what) && !appHooks.account().signedIn), why = el.dataset.out ? '' : el.dataset.need === 'pro' ? designWhy(what) : acctWhy(what);        // (out: Save, signed out with a cloud document here: io/cloud-save.js saveShown)
   el.classList.toggle('rt-proneed', pro && !!why); el.classList.toggle('rt-acctneed', !pro && !!why);
   // a free account's share links left, on the badge ("3 free"; none left: Pro again)
   const left = pro && why && !/^Sign in/.test(why) ? appHooks.tasterLeft(el.dataset.what) : null;

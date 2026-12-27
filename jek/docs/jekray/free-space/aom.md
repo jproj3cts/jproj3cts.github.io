@@ -47,6 +47,7 @@ The AOM's RF level is also an electrical input. Wired to a signal from the [elec
 - Only one diffracted order: a Bragg cell, not a Raman–Nath one, so there are no higher orders.
 - The efficiency is set, not worked out from the RF power and the Bragg angle. The cell diffracts its share whatever the angle the light meets it at.
 - The diffracted beam keeps the incident beam's shape.
+- Light that goes through the same AOM more than three times goes on in its strongest order alone.
 </div>
 
 ## Related

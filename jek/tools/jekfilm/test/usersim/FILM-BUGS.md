@@ -53,3 +53,12 @@ FB-12 and FB-13 by E1E, all unprompted. Every R read agrees with `judge.py`.
 - **FB-24** use. "In this browser" does not say that the work is kept, and has no tip. (A2P; JEKsuite's branch changes this line)
 - **FB-25** use. No air in the substrate list, and no way to turn the stack round. (B10E)
 - **FB-26** use. Total internal reflection is not said where it happens. (B10E)
+
+Left by the first fixer, from its reading:
+- **FB-27** number. The tolerance table's merit: nominal is sampled more finely than the runs, so the two differ a little even at σ 0.
+- **FB-28** use. The PDF's reflectance plot draws an edge's limits across the whole band, not on their own side of the edge.
+
+## Repaired
+
+Each with a test that fails without it; waiting for a check by another agent.
+FB-1 81d5a68 · FB-2, FB-12 12d283e · FB-3 a0578a7 · FB-5, FB-11, FB-13 7f7d55c · FB-6, FB-14 4ddab3d · FB-15 ebaecb8 · FB-22 (its figures only) c4c1d10

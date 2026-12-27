@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* How JEKray answers a hand: the same everyday actions, by a real mouse on a real screen (screen.mjs), timed by the page.
-     node speed.mjs [--scenes opening,forty] [--slow 4] [--size 1366x768] [--json out.json] [--quick]
+     node speed.mjs [--scenes opening,forty | driven | all] [--slow 4] [--size 1366x768] [--json out.json] [--quick]
    USERSIM_WINDOW=1 on a laptop: in a window, drawn by its own graphics chip. Run it with nothing else at work.
    For each action: fps, frames a second while it lasts; gap, the longest time (ms) without a frame; task, the longest one thing
    the page did; answer, how long a click or a key waited for the next picture; done, ms after the hand let go until the page
@@ -28,6 +28,10 @@ const demo = n => () => JSON.parse(readFileSync(join(DEMOS, n + '.jekray'), 'utf
 /* --scenes all: every example as well */
 export const SCENES = { ...Object.fromEntries(readdirSync(DEMOS).filter(f => /\.jekray$/.test(f)).map(f => [f.slice(0, -7), demo(f.slice(0, -7))])), opening: null, michelson: demo('michelson'), forty, field, 'whole-experiment': demo('whole-experiment'), 'levitated-trap': demo('levitated-trap'), 'polarisation-spectroscopy': demo('polarisation-spectroscopy') };
 
+/* the third campaign's benches of driven parts (files/make3.mjs): as they open, and seen moving, in Live and in Slow motion
+   (--scenes driven): the bench is then never at rest, so done is not told */
+for (const n of ['modulated-beam', 'mixed-drives', 'driven-24']) { const get = () => JSON.parse(readFileSync(join(HERE, 'files', n + '.jekray'), 'utf8')); SCENES[n] = get; for (const v of ['live', 'slow']) SCENES[n + '@' + v] = get; }
+
 const PROBE = `(() => { if (window.__sp) return; const S = window.__sp = { lt: [], fr: [], ev: [] };
   new PerformanceObserver(l => { for (const e of l.getEntries()) S.lt.push([e.startTime, e.duration]); }).observe({ type: 'longtask', buffered: true });
   new PerformanceObserver(l => { for (const e of l.getEntries()) if (/^(pointerdown|click|keydown|wheel|pointerup)$/.test(e.name)) S.ev.push([e.startTime, e.duration]); }).observe({ type: 'event', durationThreshold: 16, buffered: true });
@@ -45,12 +49,13 @@ export async function runScene(name, o = {}) {
     for (let i = 0; i < 240 && !await s.ask('!!(window.JEKray && JEKray.serialize)').catch(() => false); i++) await sleep(250);
     await s.ask(PROBE);
     // (settled() waits a third of a second of calm: when that began is when the page was at rest)
-    let still = 0; const rest = async () => { const [ok, t] = await ask(`const ok=await JEKray.settled(25000);return JSON.stringify([ok,performance.now()-(ok?320:0)])`); if (!ok) errs.push('not at rest in 25 s'); still = t; };
+    let still = 0, moving = false; const rest = async () => { if (moving) { await sleep(1000); still = 0; return; } const [ok, t] = await ask(`const ok=await JEKray.settled(25000);return JSON.stringify([ok,performance.now()-(ok?320:0)])`); if (!ok) errs.push('not at rest in 25 s'); still = t; };
     if (name === 'opening') {
       await rest(); rows.open = await ask(`const S=__sp,p=performance.getEntriesByType('paint').at(-1);return JSON.stringify({done:Math.round(S.lt.length?S.lt.at(-1)[0]+S.lt.at(-1)[1]:0),task:Math.round(Math.max(0,...S.lt.map(e=>e[1]))),paint:p?Math.round(p.startTime):null})`);
     }
     await s.xdo('key', 'Escape'); await sleep(300); await ask(`[...document.querySelectorAll('button')].find(b=>b.textContent==='Got it')?.click()`); await sleep(300);
     if (SCENES[name]) { const w = await ask(`const t=performance.now();JEKray.load(${JSON.stringify(SCENES[name]())});return performance.now()-t`); await rest(); await ask(`document.getElementById('btnFit')?.click()`); await rest(); rows.load = { task: Math.round(w) }; }
+    const view = name.split('@')[1]; if (view) { moving = true; if (!await ask(`const b=document.querySelector('.rt-viewswitch [data-view="${view}"]');b?.click();return b?1:0`)) errs.push('no time switch'); await sleep(1500); }
     const top = await ask('return outerHeight-innerHeight');
     const box = id => ask(`const r=document.getElementById('${id}').getBoundingClientRect();return JSON.stringify(r.width?[r.x+r.width/2,r.y+r.height/2+${top}]:[])`);
     const click = async p => { if (!p.length) throw new Error('not on the screen'); await s.xdo('mousemove', ...p.map(Math.round), 'sleep', 0.1, 'click', 1); };
@@ -64,10 +69,10 @@ export async function runScene(name, o = {}) {
       if (was && (await state())[MOVES[what]] === was[MOVES[what]]) errs.push(what + ': changed nothing');
       if (process.env.SPEED_SHOTS) await s.act('look');
       rows[what] = await ask(`const S=__sp,a=${a},z=${z},f=S.fr.filter(t=>t>=a&&t<=z+200),g=[a,...f].map((t,i,q)=>(q[i+1]??Math.max(t,z+200))-t),l=S.lt.filter(e=>e[0]>=a),v=S.ev.filter(e=>e[0]>=a).map(e=>e[1]),e=l.at(-1),st=${still};
-        return JSON.stringify({fps:Math.round(f.length/((z+200-a)/1000)),gap:Math.round(Math.max(0,...g)),task:Math.round(Math.max(0,...l.map(e=>e[1]))),answer:Math.round(Math.max(0,...v)),done:Math.round(Math.max(0,st-z,e&&e[0]<st+50?e[0]+e[1]-z:0))})`);
+        return JSON.stringify({fps:Math.round(f.length/((z+200-a)/1000)),gap:Math.round(Math.max(0,...g)),task:Math.round(Math.max(0,...l.map(e=>e[1]))),answer:Math.round(Math.max(0,...v)),done:${moving ? 'null' : 'Math.round(Math.max(0,st-z,e&&e[0]<st+50?e[0]+e[1]-z:0))'}})`);
       if (lit !== null) rows[what] = Object.fromEntries(Object.entries(rows[what]).flatMap(([k, v]) => (k === 'fps' ? [[k, v], ['lit', lit]] : [[k, v]])));
     };
-    const grab = await ask(`const J=JEKray,r=document.getElementById('bench').getBoundingClientRect();const q=J.serialize().elements.filter(e=>e.name&&!e.lock&&['lens','mirror','screen','splitter'].includes(e.type)).map(e=>{const p=J.elScreen(e.name);return{n:e.name,t:e.type,x:p[0]+r.x,y:p[1]+r.y}}).filter(e=>e.x>400&&e.x<innerWidth-90&&e.y>r.y+70&&e.y<r.bottom-60&&document.elementFromPoint(e.x,e.y)?.id==='bench');q.sort((a,b)=>(b.t==='lens')-(a.t==='lens'));return JSON.stringify(q[0]||{})`);
+    const grab = await ask(`const J=JEKray,r=document.getElementById('bench').getBoundingClientRect();const q=J.serialize().elements.filter(e=>e.name&&!e.lock&&['lens','mirror','screen','splitter','detector'].includes(e.type)).map(e=>{const p=J.elScreen(e.name);return{n:e.name,t:e.type,x:p[0]+r.x,y:p[1]+r.y}}).filter(e=>e.x>400&&e.x<innerWidth-90&&e.y>r.y+70&&e.y<r.bottom-60&&document.elementFromPoint(e.x,e.y)?.id==='bench');q.sort((a,b)=>(b.t==='lens')-(a.t==='lens'));return JSON.stringify(q[0]||{})`);
     let drag = null;
     if (grab.n) {
       const x = grab.x, y = grab.y + top;
@@ -109,7 +114,7 @@ export const yardstick = `(()=>{const run=()=>{const t=performance.now();let x=1
 if (process.argv[1] && import.meta.url.endsWith('speed.mjs') && process.argv[1].endsWith('speed.mjs')) {
   const all = []; let y = null;
   { const s = await openScreen({ out: mkdtempSync(join(tmpdir(), 'jekray-speed-')), size: '1366x768', filmed: false, slow }); await sleep(3000); y = await s.ask(yardstick); console.log(`arithmetic ${y} ms, slowed ${slow}×, ` + await s.ask(`(()=>{const g=document.createElement('canvas').getContext('webgl2'),x=g&&g.getExtension('WEBGL_debug_renderer_info');return innerWidth+' × '+innerHeight+' page, '+(x?g.getParameter(x.UNMASKED_RENDERER_WEBGL):'no 3D')})()`)); await s.close(); }
-  for (const n of (val('--scenes') === 'all' ? Object.keys(SCENES) : val('--scenes', 'opening,michelson,forty,field,whole-experiment,levitated-trap,polarisation-spectroscopy').split(','))) {
+  for (const n of (val('--scenes') === 'driven' ? ['modulated-beam', 'modulated-beam@live', 'mixed-drives', 'mixed-drives@live', 'driven-24', 'driven-24@live', 'driven-24@slow'] : val('--scenes') === 'all' ? Object.keys(SCENES).filter(n => !n.includes('@')) : val('--scenes', 'opening,michelson,forty,field,whole-experiment,levitated-trap,polarisation-spectroscopy').split(','))) {
     const r = await runScene(n, { slow, size: val('--size') }); all.push(r);
     console.log(`\n${n}${r.errs.length ? '   (' + r.errs.join('; ') + ')' : ''}`);
     for (const [k, v] of Object.entries(r.rows)) console.log('  ' + k.padEnd(14) + Object.entries(v).map(([m, x]) => `${m} ${x}${m === 'fps' || m === 'lit' ? (x < TARGET[m] ? '!' : '') : m === 'done' && k === 'open' ? (x > 5000 ? '!' : '') : TARGET[m] && x > TARGET[m] ? '!' : ''}`.padEnd(14)).join(''));

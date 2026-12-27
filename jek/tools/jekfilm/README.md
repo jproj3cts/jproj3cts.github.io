@@ -14,7 +14,8 @@ benches that use it. Served as `jek/tools/jekfilm.html`, built from the sources 
   `film-band.js`'s, over the whole band and every angle judged: read at as many wavelengths and angles as the stack needs (`readCoat`,
   checked against twice as many; a page asks for the same reading from several places and has it once), the means by rules exact for
   smooth curves (`evenMean` along the band, `curtisRule` over the angles, split where the substrate reflects everything), the largest and smallest
-  sought between the points on 1/T, which has no narrow line in it (`bandWorst`). `stack-read.js` is the stack model again for many
+  (`bandWorst`) sought between the points by `film-worst.js`: from the two sums of waves whose ratio R is, which have no narrow line in them
+  whether the stack absorbs or not, each line found as a root of the lower one, followed from angle to angle and then read. `stack-read.js` is the stack model again for many
   readings of one stack, `stackR` to twelve figures, with a sine and cosine quicker than a browser's (`sinCos`). A tolerance run is read where its design is. JEKray's RF designer and lens workspace keep `coatMerit` and
   `coatSummary`, which a shared test holds to their figures.
 - The makers’ glass catalogues in `../shared/core/glass-catalog.js`, `glass-trans.js` (their measured transmission) and `glass-cat.js` supply additional substrates. `subOutOfRange` flags wavelengths beyond the fitted range.

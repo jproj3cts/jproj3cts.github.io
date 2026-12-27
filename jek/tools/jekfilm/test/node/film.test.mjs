@@ -88,12 +88,13 @@ test('what a coater is sent: the coating and its substrate only; R and T limits 
   assert.match(note[3], /^mean τ\(λ\) ≥ /);
   assert.match(note[note.length - 1], /^Durability: MIL-C-48497A \(moderate abrasion, adhesion, humidity\)$/);
 });
-test('the field in the stack: |E|² at the outer surface is |1 + r|², in the substrate |t|² times its admittance ratio, the interfaces where the layers meet', async () => {
+test('the field in the stack: |E|² at the outer surface is that of the wave in and the wave back, in the substrate |t|² times its admittance ratio, the interfaces where the layers meet', async () => {
   const { stackField } = await import('../../src/core/film-field.js');
   const L = [{ n: 2.1, d: 120 }, { n: 1.46, d: 180 }, { n: 2.1, d: 60 }], ns = 1.52;
   for (const [ci, pol] of [[1, 's'], [Math.cos(0.6), 's'], [Math.cos(0.6), 'p']]) {
     const F = stackField(L, 1, ns, ci, 633, pol), r = stackAmp(L, 1, ns, ci, 633, pol);
-    const front = (1 + r[0]) ** 2 + r[1] ** 2;
+    // (r is of the field along the surface: for p the part across it, just outside, goes as 1 − r)
+    const along = (1 + r[0]) ** 2 + r[1] ** 2, front = pol === 's' ? along : ci * ci * along + (1 - ci * ci) * ((1 - r[0]) ** 2 + r[1] ** 2);
     assert.ok(Math.abs(F.E2[0] - front) < 1e-9, pol + ' front ' + F.E2[0] + ' vs ' + front);
     assert.deepEqual(F.bounds, [0, 120, 300, 360]);
     assert.ok(F.z.every((z, i) => !i || z >= F.z[i - 1]), 'depth runs inwards');
@@ -106,6 +107,23 @@ test('the field in the stack: |E|² at the outer surface is |1 + r|², in the su
   for (let k = 0; k < 8; k++) hr.push({ n: 2.1, d: qwot(2.1, 1064) }, { n: 1.46, d: qwot(1.46, 1064) });
   const H = stackField(hr, 1, 1.45, 1, 1064, 's');
   assert.ok(H.E2[H.E2.length - 1] < 0.01, 'next to nothing reaches the substrate');
+});
+test('p at an angle: |E|² is the whole of it, with the part across the surface, so that what a layer takes in is the sum of n k |E|² 4π/λ over it; it jumps at a boundary as the index squared (FB-109)', async () => {
+  const { stackField } = await import('../../src/core/film-field.js'), { layerK, layerN } = await import('../../../shared/core/coatings.js'), { surfaceT } = await import('../../../shared/core/film-make.js');
+  const stacks = [[{ n: 1.46, d: 188 }, { n: 1, d: 60, metal: 'Ag' }], [{ n: 1, d: 25, metal: 'Ag' }], [{ n: 2.1, d: 80 }, { n: 1, d: 12, metal: 'Al' }, { n: 1.38, d: 150 }], [{ n: 2.9, d: 50, mat: 'TiO2' }, { n: 1.5, d: 90, mat: 'SiO2' }]];
+  for (const L of stacks) for (const deg of [30, 60]) for (const pol of ['s', 'p']) {
+    const nm = L[0].mat ? 330 : 633, ci = Math.cos(deg * Math.PI / 180), F = stackField(L, 1, 1.52, ci, nm, pol, 400), r = stackAmp(L, 1, 1.52, ci, nm, pol); let took = 0;
+    L.forEach((x, j) => { let s = 0; for (let i = 0; i <= 400; i++) s += (i === 0 || i === 400 ? 1 : i % 2 ? 4 : 2) * F.E2[F.at[j] + i]; took += s * x.d / 1200 * layerN(x, nm) * layerK(x, nm) * 4 * Math.PI / nm / ci; });
+    const lost = 1 - r[0] ** 2 - r[1] ** 2 - surfaceT(L, { n0: 1, ns: 1.52 }, ci, nm, pol);
+    assert.ok(lost > 0.005 && Math.abs(took - lost) < 1e-6, pol + ' ' + deg + ': ' + took + ', lost ' + lost);
+    if (pol === 's') assert.ok(F.sides.every(([a, b]) => Math.abs(a - b) < 1e-12), 's has one value at a boundary');
+  }
+  // on glass alone, at Brewster's angle nothing is sent back: the whole of the wave, 1, on the outside; inside its own strength
+  const nb = 1.5, B = Math.atan(nb), G = stackField([{ n: nb, d: 100 }], 1, nb, Math.cos(B), 500, 'p');
+  assert.ok(Math.abs(G.sides[0][0] - 1) < 1e-12 && Math.abs(G.sides[0][1] - 1 / nb ** 2) < 1e-12 && Math.abs(G.sides[1][0] - G.sides[1][1]) < 1e-12, JSON.stringify(G.sides));
+  // the 1064 nm mirror at 45 degrees: 1.06 at the most in its layers (2.11 was the part along the surface, over that of the wave in)
+  const fs = await import('node:fs'), hr = F.normFilm(JSON.parse(fs.readFileSync(new URL('../../../demos/hr-1064.jekfilm', import.meta.url), 'utf8'))), s = F.filmSpec(hr), H = stackField(hr.layers, 1, s.ns, Math.cos(Math.PI / 4), 1064, 'p');
+  assert.ok(Math.abs(Math.max(...H.E2.slice(H.at[0])) - 1.056) < 1e-3 && Math.abs(H.sides[0][0] - 1.858) < 1e-3);
 });
 test('the yield: the tolerance runs counted against the Make it limits, each alone and all at once', async () => {
   const fs = await import('node:fs');

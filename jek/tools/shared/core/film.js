@@ -125,12 +125,13 @@ export function noFigures(f, spec) {
   return s.sub.glass + '\u2019s formula gives no index at some of these wavelengths';
 }
 /* a mirror so strong that light gets through it in lines far narrower than the points of its band are apart (a hundredth, a cavity of
-   a hundred layers): the deepest that was found, and that there can be others; nothing when its lines are wider */
+   a hundred layers), or in one that was lost on its way from angle to angle (film-worst.js): the deepest that was found, and that there can be others; nothing when its lines are wider */
 function narrowLine(f, spec) {
   if (spec.target === 'ar' || !(spec.hi > spec.lo) || !specKnown(spec)) return '';
   for (const { want, band } of readCoat(f.layers, spec).parts) {
     const w = want ? bandWorst(band, 'ge') : null, step = band.nms[1] - band.nms[0], wide = w ? dipWidth(band) : Infinity;
     if (wide < step / 100) return 'R falls to ' + (100 * w.v).toFixed(2) + '% at ' + specNum(+w.nm.toFixed(4)) + ' nm in a line ' + +wide.toPrecision(2) + ' nm wide, and the band is read every ' + +step.toPrecision(2) + ' nm. Lines as narrow as that can be missed, and there can be a deeper one.';
+    if (w && band.lost && w.v > 1e-4) return 'R falls to ' + (100 * w.v).toFixed(2) + '% at ' + specNum(+w.nm.toFixed(4)) + ' nm. The band is read every ' + +step.toPrecision(2) + ' nm, light gets through this coating in lines narrower than that, and there can be a deeper one.';
   }
   return '';
 }

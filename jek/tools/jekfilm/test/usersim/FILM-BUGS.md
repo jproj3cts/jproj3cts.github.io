@@ -223,3 +223,5 @@ The same, its controls, saving and PDFs, checked by another agent (mouse and key
   five things at once.
 - **FB-121** small. Add layer at 200 does nothing, unsaid; "2.6 is too small: 3 was taken"; a layer of 0.65 nm left by the search from several starts; a mirror's T flat at zero; at 1024 the Durability choice cut, rows
   seen round the layers' buttons; "X is closed" stays after New; "Failed to fetch".
+
+Sixth round, merged: FB-108 420060c2 (0 unwarned misses in 8,783 limits on 3,400 fresh stacks; 17 before) · FB-109 b6faa49c.

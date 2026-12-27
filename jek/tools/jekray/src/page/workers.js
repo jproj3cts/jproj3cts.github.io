@@ -283,6 +283,7 @@ function traceWorker() {
 export function traceReply(d) {
   const job = TW.busy;
   if (!job || job.id !== d.id) return;
+  if (d.prog) return;                            // (how far a servo's loop in it is: the answer is still to come)
   TW.busy = false;
   syncTraceProject();
   if (job.generation !== loadGen) { twPump(); return; }

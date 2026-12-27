@@ -20,7 +20,7 @@ const shown = T => JSON.stringify({ rays: T.rays, beams: T.beams, screens: T.scr
 const fresh = () => { TR.dropTraceStore(); TR.setLastTraceKey(null); TR.traceScene(); return shown(TR.lastTrace); };
 /* the worker, here: a message in, its answer as postMessage would copy it */
 let got = null;
-self.postMessage = m => { got(structuredClone(m)); };
+self.postMessage = m => { if (!m.prog) got(structuredClone(m)); };      // (how far it is: not the answer)
 workerMain();
 const ask = data => new Promise(r => { got = r; self.onmessage({ data }); });
 /* a part whose place is the light's (not a fibre network's, whose place on the bench is none of it, nor one its holder keeps) */

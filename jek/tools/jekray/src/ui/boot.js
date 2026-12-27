@@ -2,7 +2,7 @@ import { shownLight } from '../engines/steady.js';
 import { shownBeams } from '../engines/travel.js';
 import { keptNote } from '../../../shared/ui/stay-note.js';
 import { wireVersionsLink } from '../../../shared/io/earlier.js';
-import { benchView, CLOCK, drivesRest } from '../state/clock.js';
+import { benchView, CLOCK, drivesRest, viewTime } from '../state/clock.js';
 import { labelBoxes } from './drawings.js';
 import { wireBoxes } from './boxes.js';
 import { boxTestKit, wireBoxFiles } from '../io/box-files.js';
@@ -469,7 +469,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     version: () => APP_VERSION,
     // experimental features: switch them on or off, and whether one is on
     palettesOn: () => palettesOn(),
-    steerPlaying: () => drivesPlaying(), drives: () => ELEC.driveGroups().map(g => ({ id: g.id, f: g.f, to: g.to.map(d => [d.el.name, d.port, ELEC.driveLevel(d)]) })), drivePlay: () => drivesPlayAll(), drivePause: () => drivesPause(), driveBack: () => setView('steady'), timeView: (v, id) => setView(v, id), drawnBeams: () => shownLight().beams.map(b => ({ x0: b.x0, len: b.len, w: b.w })), timeNow: () => ({ view: benchView(), rate: CLOCK.rate, held: drivesHeld(), all: ELEC.driveAll().map(g => [g.id, g.f]) }), tracedMw: name => sourceMw(project.elements.find(q => q.name === name)), steerPose: name => { const e = project.elements.find(q => q.name === name); return e ? ELEC.steerPose(e) : null; },
+    steerPlaying: () => drivesPlaying(), drives: () => ELEC.driveGroups().map(g => ({ id: g.id, f: g.f, to: g.to.map(d => [d.el.name, d.port, ELEC.driveLevel(d)]) })), drivePlay: () => drivesPlayAll(), drivePause: () => drivesPause(), driveBack: () => setView('steady'), timeView: (v, id) => setView(v, id), drawnBeams: () => shownLight().beams.map(b => ({ x0: b.x0, len: b.len, w: b.w })), timeNow: () => ({ view: benchView(), rate: CLOCK.rate, held: drivesHeld(), at: viewTime(), all: ELEC.driveAll().map(g => [g.id, g.f]) }), tracedMw: name => sourceMw(project.elements.find(q => q.name === name)), steerPose: name => { const e = project.elements.find(q => q.name === name); return e ? ELEC.steerPose(e) : null; },
     // mods: wait until every result asked for has come (traced again after each), and how they stand
     async modsSettle() { for (let i = 0; i < 30; i++) { setLastTraceKey(null); traceScene(); if (!MODS.waiting.size) break; await Promise.allSettled([...MODS.waiting.values()]); } setLastTraceKey(null); traceScene(); },
     modsInfo: () => ({ packs: [...MODS.packs.keys()], failed: Object.fromEntries(MODS.failed), waiting: MODS.waiting.size, rev: MODS.rev, frame: !!MODS.frame, loaded: [...MODS.loaded.keys()] }),

@@ -473,6 +473,8 @@ export async function check(pw, base, shots) {
     }
     // the work that takes its time: off the page's thread, told of, stopped, put in only on the coating it was started from
     const stack = (n, spec) => ({ format: 'jekfilm', version: 1, name: 'Mirror of ' + n, spec: { target: 'hr', sub: { glass: 'Fused silica' }, lo: 1000, hi: 1130, design: 1064, theta: 45, ...spec }, tol: { runs: 2000, sigma: 1 }, layers: Array.from({ length: n }, (_, i) => ({ n: i % 2 ? 1.46 : 2.1, d: 266 / (i % 2 ? 1.46 : 2.1) })) });
+    // (a job sure to be still running however quick the machine: a long stack far from any best, on which a new layer always helps, so that there are rounds upon rounds of it)
+    const long = () => { const c = stack(60); c.layers.forEach((L, i) => { L.d *= 0.6 + 0.8 * (i * 0.618 % 1); }); return c; };
     const watch = p => p.evaluate(() => { window.__held = 0; let l = performance.now(); const ch = new MessageChannel(); ch.port1.onmessage = () => { const n = performance.now(); window.__held = Math.max(window.__held, n - l); l = n; setTimeout(() => ch.port2.postMessage(0), 4); }; ch.port2.postMessage(0); });
     const IDS = { optimise: 'filmOptimise', starts: 'filmStarts', needle: 'filmNeedle', materials: 'filmMaterials', tolerance: 'filmTolRun' };
     // (as the page is; and where no worker can be made, by the browser or by the page's policy)
@@ -484,16 +486,16 @@ export async function check(pw, base, shots) {
       await p.goto(base + '/jek/tools/jekfilm.html?test'); await p.waitForSelector('#filmLayers'); await watch(p);
       const st = () => p.evaluate(ids => { const g = id => document.getElementById(id); return { on: window.JEKfilm.working(), btn: Object.fromEntries(Object.entries(ids).filter(([, id]) => g(id)).map(([k, id]) => [k, (g(id).querySelector('b') || g(id)).textContent + (g(id).disabled ? ' off' : '')])), line: g('filmWorking') ? g('filmWorking').textContent : '', film: JSON.stringify(window.JEKfilm.film().layers), undo: !g('btnUndo').disabled, toast: g('filmToast').textContent, held: Math.round(window.__held) }; }, IDS);
       for (const kind of Object.keys(IDS)) {
-        await p.evaluate(([c, t]) => { window.JEKfilm.load(c); window.JEKfilm.tab(t); }, [stack(40), kind === 'tolerance' ? 'tolerance' : 'design']); await p.waitForTimeout(200);
-        const was = await st(); await p.evaluate(() => { window.__held = 0; }); await p.click('#' + IDS[kind]); if (kind === 'materials') await p.click('#filmMatsGo'); await p.waitForTimeout(1100);
+        await p.evaluate(([c, t]) => { window.JEKfilm.load(c); window.JEKfilm.tab(t); }, [long(), kind === 'tolerance' ? 'tolerance' : 'design']); await p.waitForTimeout(200);
+        const was = await st(); await p.evaluate(() => { window.__held = 0; }); await p.click('#' + IDS[kind]); if (kind === 'materials') await p.click('#filmMatsGo'); await p.waitForFunction(id => document.getElementById(id).textContent === 'Stop' && /\d+%|merit/.test(document.getElementById('filmWorking').textContent), IDS[kind], { timeout: 30000 }).catch(() => {});
         // (drawn again meanwhile, by the theme and by going to another tab and back: still Stop, and nothing else to start)
         await p.evaluate(() => document.dispatchEvent(new CustomEvent('rt-theme'))); const a = await st();
         await p.click(kind === 'tolerance' ? '#tabDesign' : '#tabTolerance'); const other = await st(), second = await p.evaluate(k => Promise.all([window.JEKfilm.optimise(), window.JEKfilm.search('needle'), window.JEKfilm.tolerance()]).then(r => r.every(x => x === null) && window.JEKfilm.working().kind === k), kind);
-        await p.click(kind === 'tolerance' ? '#tabTolerance' : '#tabDesign'); await p.click('#' + IDS[kind]); await p.waitForTimeout(300); const z = await st();
+        await p.click(kind === 'tolerance' ? '#tabTolerance' : '#tabDesign'); await p.click('#' + IDS[kind]); await idle(p); const z = await st();
         const rest = o => Object.entries(o.btn).filter(([k]) => k !== kind).every(([, t]) => / off$/.test(t));
         if (!(a.on && a.on.kind === kind && a.btn[kind] === 'Stop' && /\d+%|merit/.test(a.line) && rest(a) && /, on the (Design|Tolerance) tab: /.test(other.line) && rest(other) && second && !z.on && z.film === was.film && z.btn[kind] !== 'Stop' && Object.values(z.btn).every(t => !/ off$/.test(t)) && /^Stopped: /.test(z.toast) && z.line === '' && z.held < 500)) got.push([kind, a, other, second, z]);
       }
-      ok('Optimise, several starts, needle, materials and the tolerance run at 40 layers to 45° (' + how + '): the page never held half a second, how far each has come, one at a time, and Stop leaves the coating as it was', !got.length, JSON.stringify(got));
+      ok('Optimise, several starts, needle, materials and the tolerance run at 60 layers to 45° (' + how + '): the page never held half a second, how far each has come, one at a time, and Stop leaves the coating as it was', !got.length, JSON.stringify(got));
       if (how !== 'no Worker') { const n = await p.evaluate(() => window.__workers); ok('(' + how + ') a worker is started afresh only after a Stop, or tried once where it is refused', how === 'worker' ? n === 5 : n === 1, n + ' started'); }
       // to its end: the same figures as the sums done straight through, one step of Undo; the coating renamed meanwhile is the same coating
       const O = await import('../src/core/film-opt.js'), ST = await import('../src/core/film-starts.js'), F = await import('../../shared/core/film.js'), CD = await import('../../shared/core/coatdesign.js'), TL = await import('../../shared/core/film-tol.js'), M = await import('../../shared/core/film-make.js');
@@ -512,19 +514,19 @@ export async function check(pw, base, shots) {
       // another coating opened, or the coating changed, while it runs: nothing is put in, and it is said
       const lost = [];
       for (const [what, change] of [['opened', () => window.JEKfilm.example('vcoat-1064')], ['λ₀', () => { const i = document.querySelector('[aria-label="Design wavelength (nm)"]'); i.value = '1000'; i.dispatchEvent(new Event('change')); }], ['a layer', () => document.querySelector('[aria-label="Remove layer 2"]').click()]]) {
-        await p.evaluate(c => { window.JEKfilm.load(c); window.JEKfilm.tab('design'); window.__run = window.JEKfilm.search('materials').then(o => { window.__came = o; }); }, stack(8)); await p.evaluate(change); await p.waitForTimeout(150);
+        await p.evaluate(c => { window.JEKfilm.load(c); window.JEKfilm.tab('design'); window.__run = window.JEKfilm.search('materials').then(o => { window.__came = o; }); }, long()); await p.evaluate(change); await p.waitForTimeout(150);
         const now = await st(), came = await p.evaluate(async () => { await window.__run; return window.__came; }); await p.waitForTimeout(700); const z = await st();
         if (!(!now.on && came === null && z.film === now.film && /^Choose materials was stopped: the coating was changed/.test(z.line) && z.btn.materials === 'Choose materials…' && !z.on)) lost.push([what, now, came, z]);
       }
       // another coating of the very same layers and settings: opened, opened again, an example's twin undone to; none of them is what the search was for
       if (how === 'worker') for (const [what, start, change] of [['a twin opened', 0, c => window.JEKfilm.load({ ...c, name: 'B' })], ['the same opened again', 0, c => window.JEKfilm.load(c)], ['a twin undone to', 1, () => window.JEKfilm.undo()]]) {
-        await p.evaluate(([c, start]) => { const J = window.JEKfilm; J.load(c); if (start) J.load({ ...c, name: 'B' }); J.tab('design'); window.__run = J.optimise(); }, [stack(12), start]); await p.evaluate(change, stack(12));
+        await p.evaluate(([c, start]) => { const J = window.JEKfilm; J.load(c); if (start) J.load({ ...c, name: 'B' }); J.tab('design'); window.__run = J.optimise(); }, [long(), start]); await p.evaluate(change, long());
         const now = await st(), came = await p.evaluate(() => window.__run); if (!(!now.on && came === null && (await st()).film === now.film && /was stopped/.test(now.line))) lost.push([what, now, came]);
       }
       // Stop held down as the search ends: let go, it starts nothing
       if (how === 'worker') {
         await p.evaluate(c => { window.JEKfilm.load(c); window.JEKfilm.tab('design'); }, stack(40)); await p.click('#filmOptimise'); await p.waitForFunction(() => document.getElementById('filmOptimise').textContent === 'Stop', null, { timeout: 5000 });
-        await p.hover('#filmOptimise'); await p.mouse.down(); await idle(p); await p.waitForTimeout(80); await p.mouse.up(); await p.waitForTimeout(150); const z = await st(); if (z.on || z.btn.optimise !== 'Optimise thicknesses') lost.push(['Stop held', z]);
+        await p.hover('#filmOptimise'); await p.mouse.down(); if (!(await st()).on) lost.push('it had ended before Stop was held'); await idle(p); await p.waitForTimeout(80); await p.mouse.up(); await p.waitForTimeout(150); const z = await st(); if (z.on || z.btn.optimise !== 'Optimise thicknesses') lost.push(['Stop held', z]);
       }
       ok('A search whose coating is changed, or another opened, ends there (' + how + '): what is on the page stays, and it is said', !lost.length, JSON.stringify(lost));
       ok('The work that takes its time (' + how + '): no page errors', !errs.length, errs.join(' | '));
@@ -532,8 +534,8 @@ export async function check(pw, base, shots) {
     }
     // the page reloaded in the middle of a search: the coating as it was
     {
-      const { p, errs } = await page('', { signedIn: true, pro: true }); await p.waitForSelector('#btnAcct.in', { timeout: 5000 }).catch(() => {}); await p.evaluate(c => window.JEKfilm.load(c), stack(30)); await p.click('#filmAddLayer'); await p.waitForTimeout(900);
-      const was = await p.evaluate(() => JSON.stringify(window.JEKfilm.film().layers)); await p.click('#filmMaterials'); await p.click('#filmMatsGo'); await p.waitForTimeout(700); const on = await p.evaluate(() => (window.JEKfilm.working() || {}).kind);
+      const { p, errs } = await page('', { signedIn: true, pro: true }); await p.waitForSelector('#btnAcct.in', { timeout: 5000 }).catch(() => {}); await p.evaluate(c => window.JEKfilm.load(c), long()); await p.click('#filmAddLayer'); await p.waitForTimeout(900);
+      const was = await p.evaluate(() => JSON.stringify(window.JEKfilm.film().layers)); await p.click('#filmMaterials'); await p.click('#filmMatsGo'); await p.waitForFunction(() => (window.JEKfilm.working() || {}).kind === 'materials' && document.getElementById('filmMaterials').textContent === 'Stop', null, { timeout: 30000 }).catch(() => {}); const on = await p.evaluate(() => (window.JEKfilm.working() || {}).kind);
       await p.reload(); await p.waitForSelector('#filmLayers'); const z = await p.evaluate(() => [JSON.stringify(window.JEKfilm.film().layers), window.JEKfilm.working()]);
       ok('Reloaded in the middle of a search: the coating is as it was, and nothing runs', on === 'materials' && z[0] === was && z[1] === null && !errs.length, JSON.stringify([on, z, errs]));
       await p.close();

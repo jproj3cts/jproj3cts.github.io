@@ -23,6 +23,10 @@ test('needle optimisation adds layers where they help, and material choice finds
   const m = await O.filmNeedle([{ n: 1.46, d: 200 }, { n: 1, d: 150, metal: 'Ag' }], F.filmSpec(F.normFilm({ spec: { target: 'hr', lo: 600, hi: 700, design: 650 } })));
   assert.ok(m.layers.some(L => L.metal === 'Ag'), 'a metal layer stays');
 });
+test('the words for fringes and lines too narrow come up for none of the examples', async () => {
+  const { FILM_EXAMPLES } = await import('../../src/io/files.js'); assert.ok(FILM_EXAMPLES.length > 5);
+  for (const [slug] of FILM_EXAMPLES) { const f = F.normFilm(JSON.parse(readFileSync(new URL('../../../demos/' + slug + '.jekfilm', import.meta.url), 'utf8'))); assert.equal(F.thickFringes(f, F.filmSpec(f)), '', slug); }
+});
 test('the examples are what their descriptions say', async () => {
   const fs = await import('node:fs');
   const { FILM_EXAMPLES } = await import('../../src/io/files.js');

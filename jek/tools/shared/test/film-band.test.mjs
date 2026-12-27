@@ -108,11 +108,11 @@ test('lines of stacks that absorb, and lines that move with the angle, one of s 
     for (const [key, v] of Object.entries(right)) { const r = rows.find(q => q.key === key); assert.ok(Math.abs(r.design - v) < 1e-3, said + ', ' + key + ': ' + r.design + ', right ' + v); }
   }
 });
-test('the words for lines too narrow come up for no ordinary mirror, with a cavity in it or without, nor for the examples; and they do where a line was lost', () => {
-  const rnd = seededRng(41), pick = a => a[Math.floor(a.length * rnd())], examples = ['bbar-visible', 'hr-1064', 'longpass-600', 'protected-silver', 'splitter-45', 'vcoat-1064'].map(n => normFilm(JSON.parse(readFileSync(new URL('../../demos/' + n + '.jekfilm', import.meta.url), 'utf8'))));
+test('the words for lines too narrow come up for no ordinary mirror, with a cavity in it or without (nor for the examples: jekfilm’s own tests); and they do where a line was lost', () => {
+  const rnd = seededRng(41), pick = a => a[Math.floor(a.length * rnd())];
   const mirrors = Array.from({ length: 40 }, (_, k) => { const p = pick([6, 8, 10, 12]), n = k % 2 ? 2 * p + 1 : 4 * Math.ceil(p / 2) + 3, l = pick([532, 1064]), w = pick([0.05, 0.1, 0.2]);
     return normFilm({ spec: { target: 'hr', lo: l * (1 - w / 2), hi: l * (1 + w / 2), design: l, theta: pick([0, 20, 45]) }, layers: Array.from({ length: n }, (_, i) => ({ n: 1, mat: i % 2 ? 'SiO2' : 'Ta2O5', d: (1 + 0.02 * (rnd() - 0.5)) * (k % 2 === 0 && i === (n - 1) / 2 ? 2 : 1) * l / 4 / (i % 2 ? 1.46 : 2.1) })) }); });
-  for (const f of [...examples, ...mirrors]) assert.equal(thickFringes(f, filmSpec(f)), '', f.name + ' ' + JSON.stringify(f.spec));
+  for (const f of mirrors) assert.equal(thickFringes(f, filmSpec(f)), '', f.name + ' ' + JSON.stringify(f.spec));
   const f = mirrors[0], s = filmSpec(f); readCoat(f.layers, s).parts[0].band.lost = true; assert.match(thickFringes(f, s), /^R falls to [\d.]+% at [\d.]+ nm\. .* lines narrower than that, and there can be a deeper one\.$/);
 });
 test('what R and T are made of (at.a): r = n / d and T = τ / |d|² for s and p, in plain stacks, films, metals and past the critical angle, square on too', () => {

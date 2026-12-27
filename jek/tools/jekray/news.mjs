@@ -7,6 +7,13 @@
 export const NEWS_RECENT = 20;
 export const NEWS_ALL = [
   ['1.1', '12 October 2026', [
+    '<b>Two colours on one photodiode</b> each give their signal at their own responsivity. The total photocurrent over the total light was used for both, so a 633 nm signal of 897 mV read 794 mV once 532 nm light fell beside it. A fibre photodetector’s photocurrent is worked out colour by colour too.',
+    'A <b>quadrant photodiode</b> with light centred on it is read while something drives the light. Its panel said the light was not followed through its drive.',
+    '<b>Three modulators or more</b> in one beam each act on it. Past the second in a row, one did nothing, and an AOM or a grating behind three kept only its strongest order.',
+    '<b>Two choppers and a modulator</b> in one beam are read by a photodiode, where the panel stayed on “being worked out”.',
+    'The <b>Pound-Drever-Hall example in Gaussian beams or Rays</b> says that its loop is solved only in the diffracted field. The page stopped answering there and could take its tab down.',
+    'A <b>servo with a high gain</b> holds its light where the loop is stable, and a slow drive beside it leaves the ripple its gain allows. Gains above about 1 a step used to end dark or off the lock, and slow ripples came out up to twice or half their size.',
+    'A <b>Pound-Drever-Hall lock</b> on a cavity is worked out in about half the time.',
     '<b>Servo locks on the bench</b>: the bench stands where a servo’s loop ends, so a locked photodetector has one reading, and the bench’s other drives keep their averages and sidebands beside it. A bench saved with its lock engaged opens locked; Loop › Open shows it unlocked.',
     'In Slow motion, <b>Follow › Servo lock</b> plays the loop closing in 8 s, with the scope in step.',
     'A servo <b>levels out a modulator</b> on its beam, slow or quick, as far as its loop gain allows. The modulator was left at its mean.',

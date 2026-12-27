@@ -33,7 +33,7 @@ import { changed, toast } from './actions.js';
 import { checkpoint, checkpointWith, snapshot } from './tabs.js';
 import { scheduleSave } from '../io/autosave.js';
 import { ELEC } from '../engines/elec.js';
-import { TW, WORKERS_OK, fieldWorker, figIds, fwBusy, fwJobSaid, fwProg, fwProject, fwRequest, fwUnpackRun, midDrag, newAppWorker } from '../page/workers.js';
+import { TW, WORKERS_OK, fieldWorker, figIds, fwBusy, fwGiveUp, fwJobSaid, fwProg, fwProject, fwRequest, fwUnpackRun, midDrag, newAppWorker } from '../page/workers.js';
 import { track } from '../../../shared/io/usage.js';
 import { clamp } from '../../../shared/core/limits.js';
 import {
@@ -1184,8 +1184,9 @@ function renderSweepFrames(list, onDone) {
         job.part = 1; stepDone(job, i); holdCheck(job);        // (the step done: the whole predicted again)
       }
       finish(true);
-    })().catch(() => {
+    })().catch(err => {
       // the worker failed: start the rendering again on the page
+      fwGiveUp(err);
       if (!live()) return;
       sweepJob = null;
       list.forEach(([el, path], k) => setParam(el, path, saved[k]));

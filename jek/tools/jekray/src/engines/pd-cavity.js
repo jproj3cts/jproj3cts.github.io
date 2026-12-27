@@ -170,31 +170,34 @@ export function detectorField(el, R) {
     const g = ov(i, i)[0], P = g > 0 ? fieldOnDisc(h2, AR, sYx * h2.sg.b.dx + sYy * h2.sg.b.dy) * segW(h2.sg) / h2.sg.repr : 0;
     if (P > 0) own[i] = Math.sqrt(P / g);
   });
+  // (each colour's light and beat notes apart, byNm and the tones' nm: a photodiode's responsivity is not the same for each)
   const read = wt => {
     let mw = 0;
-    const tones = new Map(), add = (fq, re, im, incoh) => { const k = (incoh ? 'x' : '') + Math.round(fq), t = tones.get(k) || { f: fq, re: 0, im: 0, incoh }; t.re += re; t.im += im; tones.set(k, t); };
+    const by = new Map(), tones = new Map(), add = (fq, re, im, incoh, nm) => { const k = (incoh ? 'x' : '') + Math.round(fq) + '|' + nm, t = tones.get(k) || { f: fq, re: 0, im: 0, incoh, nm }; t.re += re; t.im += im; tones.set(k, t); };
     for (let i = 0; i < hits.length; i++) for (let j = i; j < hits.length; j++) {
       const A = hits[i], B = hits[j], rA = root(A), rB = root(B);
       if (A.sg.coh === B.sg.coh) {                      // one launch at one frequency: its DC
         const c = ov(i, j, wt), g = cohGamma(rA), gam = i === j || !g ? 1 : g(L(A) - L(B));
-        mw += (i === j ? 1 : 2) * gam * c[0] * (A.sg.b.lmw || 0);
+        const p = (i === j ? 1 : 2) * gam * c[0] * (A.sg.b.lmw || 0);
+        mw += p; by.set(A.sg.b.nm, (by.get(A.sg.b.nm) || 0) + p);
       } else if (base(A) === base(B) && fo(A) !== fo(B)) {
         // ov(i, j) is <E_i conj(E_j)>; the beat's phase is that of conj(E_X) E_Y, X the lower
         let c = ov(i, j, wt), X = A, Y = B;
         if (fo(A) > fo(B)) { X = B; Y = A; } else c = [c[0], -c[1]];
         const g = cohGamma(rA), w = 2 * (g ? g(L(X) - L(Y)) : 1) * (A.sg.b.lmw || 0);
-        add(fo(Y) - fo(X), w * c[0], w * c[1], false);
+        add(fo(Y) - fo(X), w * c[0], w * c[1], false, A.sg.b.nm);
       } else if (rA !== rB) {
         const df = Math.abs(C_MM / (B.sg.b.nm * 1e-6) + fo(B) - C_MM / (A.sg.b.nm * 1e-6) - fo(A));
-        if (df < 1e12) { const c = ov(i, j, wt); add(df, 2 * Math.sqrt((A.sg.b.lmw || 0) * (B.sg.b.lmw || 0)) * Math.hypot(c[0], c[1]), 0, true); }
+        if (df < 1e12) { const c = ov(i, j, wt); add(df, 2 * Math.sqrt((A.sg.b.lmw || 0) * (B.sg.b.lmw || 0)) * Math.hypot(c[0], c[1]), 0, true, A.sg.b.nm); }
       }
     }
-    return { mw, tones: [...tones.values()].map(t => ({ f: t.f, amp: Math.hypot(t.re, t.im), ph: Math.atan2(t.im, t.re), incoh: t.incoh })).filter(t => t.amp > 1e-12).sort((x, y) => x.f - y.f) };
+    return { mw, byNm: [...by], tones: [...tones.values()].map(t => ({ f: t.f, amp: Math.hypot(t.re, t.im), ph: Math.atan2(t.im, t.re), incoh: t.incoh, nm: t.nm })).filter(t => t.amp > 1e-12).sort((x, y) => x.f - y.f) };
   };
   Object.assign(out, read(null));
   // a QPD: its quarters' light, and the beat notes on its X and Y outputs, each output's own weights
   if (el.qpd) {
-    out.q4 = [0, 1, 2, 3].map(n => read(q => q[n]).mw);
+    const Q = [0, 1, 2, 3].map(n => read(q => q[n]));
+    out.q4 = Q.map(r => r.mw); out.q4Nm = Q.map(r => r.byNm);
     out.qtones = { x: read(q => qpdOut(q, 'x')).tones, y: read(q => qpdOut(q, 'y')).tones };
   }
   out.nm = hits[0].sg.b.nm;
@@ -234,8 +237,8 @@ function workerAnswer(cache, el, key, kind, now, took) {
       if (cache.get(el.id) !== c) return;
       c.asked = null; answersGen++;
       if (o && o.key === key) { keepAnswer(cache, el.id, key, o.r); took(); }
-      deviceCache.delete(lastTrace); hooks.syncPanel(); hooks.requestRender();
-    }).catch(() => { cache.delete(el.id); answersGen++; hooks.syncPanel(); });
+      deviceCache.delete(lastTrace); hooks.answered();
+    }).catch(err => { hooks.fwGiveUp(err); cache.delete(el.id); answersGen++; hooks.answered(); });
   }
   answersLate++;
   if (c.last && !c.old) c.old = Object.assign(Array.isArray(c.last) ? c.last.slice() : Object.assign({}, c.last), { old: true });
@@ -252,7 +255,8 @@ function keepAnswer(cache, id, key, r) {
   while (c.got.size > Math.max(ANSWERS_KEPT, steps) && (bytes > ANSWERS_BYTES || c.got.size > 4096 || !steps)) { const [k, v] = c.got.entries().next().value; bytes -= answerBytes(v); c.got.delete(k); }
 }
 /* what a detector's field answer is kept under, here and in the worker that makes it */
-export const detFieldKey = (J, el) => J.key + '|' + el.length + 'x' + (el.areaH || '') + cavLoadKey();
+// (its face, and a quadrant photodiode's gap)
+export const detFieldKey = (J, el) => J.key + '|' + el.length + 'x' + (el.areaH || '') + (el.qpd ? 'q' + el.gap : '') + cavLoadKey();
 /* its reading: at once in the tests and the worker, from the worker on the page (the tracer's
    meanwhile) */
 const detFieldCache = new Map();
@@ -362,8 +366,8 @@ function screenTrapLater(el, key, D) {
   Object.defineProperty(D, 'trapAsked', { value: true, configurable: true });
   hooks.fwRequest('screentrap', 'screentrap:' + el.id, { id: el.id }).then(o => {
     if (o && o.key === key) popTrapSet(D, o.T); else delete D.trapAsked;
-    hooks.syncPanel();
-  }).catch(() => { delete D.trapAsked; });
+    hooks.answered();
+  }).catch(err => { hooks.fwGiveUp(err); delete D.trapAsked; hooks.answered(); });
 }
 /* The same for a panel on show, once nothing is playing: asked of the field worker, the figures filled in when it
    answers (the panel says so meanwhile). Asked once for each set of figures. */
@@ -376,8 +380,8 @@ function strehlLater(el, key, D) {
   ask.then(o => {
     if (strehlAsk.get(el.id) === A) strehlAsk.delete(el.id);
     if (o && o.key === key) popStrehlSet(D, o.I); else delete D.strehlAsked;
-    hooks.syncPanel();
-  }).catch(() => { if (strehlAsk.get(el.id) === A) strehlAsk.delete(el.id); delete D.strehlAsked; });
+    hooks.answered();
+  }).catch(err => { hooks.fwGiveUp(err); if (strehlAsk.get(el.id) === A) strehlAsk.delete(el.id); delete D.strehlAsked; });
 }
 /* A still bench's screen: its figures are asked of the field worker without the Strehl ratio, and the ratio's ideal
    (a field run of its own, as long as the real one) of the second field worker at the same moment, so the two go on
@@ -418,8 +422,8 @@ export function diffractionLater(el) {
         S.jobs.delete(el.id);
         if (o) hooks.fwMismatch(o.key === J.key || J.face0 !== faceFieldGen);
         if (o && o.key === J.key) popScreenCache.set(el.id, { key: J.key, D: diffFns(o.D) });
-        hooks.syncPanel(); hooks.requestRender();
-      }).catch(() => { if (S.jobs.get(el.id) === J) S.jobs.delete(el.id); hooks.syncPanel(); });
+        hooks.answered();
+      }).catch(err => { hooks.fwGiveUp(err); if (S.jobs.get(el.id) === J) S.jobs.delete(el.id); hooks.answered(); });
     }
     return { D: c ? c.D : null, busy: true };
   }

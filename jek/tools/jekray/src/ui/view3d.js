@@ -78,7 +78,7 @@ import { checkpoint, undo } from './tabs.js';
 import { qrLink } from '../io/share.js';
 import { exp, palette } from './experimental.js';
 import { fillRail, setPalette } from './rail.js';
-import { fieldWorker, fwProject, fwRequest, fwUnpackRun } from '../page/workers.js';
+import { fieldWorker, fwGiveUp, fwProject, fwRequest, fwUnpackRun } from '../page/workers.js';
 
 /* ==========================================================================
    3D view: a tab of free-space parts seen in three dimensions, turned and zoomed as in a CAD
@@ -5089,8 +5089,8 @@ function volLater(bb) {
       fwRequest('vol3d', 'vol3d', { key: pk, tab: project.tab, bb }).then(o => {
         if (VOL.job === key) VOL.job = null;
         if (o && !o.mismatch) keep(o); else VOL.rev++;
-        requestRender(); syncPanel();
-      }).catch(() => { if (VOL.job === key) VOL.job = null; VOL.rev++; requestRender(); });
+        hooks.answered();
+      }).catch(err => { fwGiveUp(err); if (VOL.job === key) VOL.job = null; VOL.rev++; requestRender(); });
     }
     return { data: null, busy: true };
   }

@@ -52,7 +52,7 @@ $$
 I = \mathcal R(\lambda)\, P,
 $$
 
-with the responsivity $$\mathcal R$$ (A/W) taken from a typical curve for the diode's material, silicon, InGaAs or germanium, or from Hamamatsu's curve for the S1223, at the light's wavelength, or set to a fixed value.
+with the responsivity $$\mathcal R$$ (A/W) taken from a typical curve for the diode's material, silicon, InGaAs or germanium, or from Hamamatsu's curve for the S1223, at the light's wavelength, or set to a fixed value. Where light of several colours lands on it, each colour's mean, modulation and beat notes come out at that colour's responsivity.
 
 ### The amplifier
 

@@ -23,7 +23,7 @@ $$
 I = \mathcal R\,P,
 $$
 
-with the responsivity $$\mathcal R$$ (A/W) from a typical curve for its material (silicon, InGaAs or germanium) at the wavelength of the strongest light reaching it, or set to a fixed value.
+with the responsivity $$\mathcal R$$ (A/W) from a typical curve for its material (silicon, InGaAs or germanium) at the wavelength of the light, or set to a fixed value. Light of several wavelengths makes its photocurrent, its signals and its noise each at its own.
 
 ### The amplifier
 
@@ -83,7 +83,7 @@ The optical power, the photocurrent, the output (held at its limit, and flagged,
 ## Assumptions
 
 <div class="dx-warn" markdown="1">
-- The responsivity curves are typical ones for each material, not a particular part's, read at one wavelength: the strongest light's.
+- The responsivity curves are typical ones for each material, not a particular part's.
 - The amplifier is a single pole and linear up to its output limit, and clipped there ([Limits and clipping](/jek/docs/jekray/electronics/#limits-and-clipping)).
 - Noise from two broadband sources reaching one detector is taken as uncorrelated.
 - The light is classical. Shot noise is the classical limit of the photocurrent; there is no photon counting, no single-photon detection and no squeezed light below it.

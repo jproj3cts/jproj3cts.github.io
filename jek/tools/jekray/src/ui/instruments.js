@@ -10,7 +10,7 @@ import { clockIdle, playing, renderedPeriod } from './sweeps.js';
 import { LIGHT_NAMES, getEl, lightMode } from '../state/elements.js';
 import { axisFont, drawAxes, plotArea, plotCsv, plotSaveRow } from './plots.js';
 import { deg } from '../core/maths.js';
-import { commonF0, drawFactors, sigEnvelope, sigFreq, sigRange, spanIs, spanOf } from '../core/waveform.js';
+import { commonF0, drawFactors, leastIn, mostIn, sigEnvelope, sigFreq, sigRange, spanIs, spanOf } from '../core/waveform.js';
 
 /* ==========================================================================
    Instruments: one oscilloscope and one spectrum analyser view, drawn the same wherever a
@@ -157,7 +157,7 @@ export const INST = (() => {
     for (const T of tr) if (T) T.sweep = true;
     return tr;
   }
-  const autoSpan = S => { const f = S && S.tones.filter(t => !t.incoh && t.f > 0).map(t => t.f); return f && f.length ? 3 / Math.min(...f) : 1e-3; };
+  const autoSpan = S => { const f = S && S.tones.filter(t => !t.incoh && t.f > 0).map(t => t.f); return f && f.length ? 3 / leastIn(f, q => q) : 1e-3; };
   /* how a scope draws now: its mode ('normal' goes with the bench's view, 'hold' is Normal, whatever the bench does, 'roll'
      is Roll), its signals and the time span set. { roll, span, at: the moment on show, in the drives' own seconds, null
      in the steady state, seen: is there anything slow enough in them to see move }. With the bench: the settled waveform in
@@ -168,7 +168,7 @@ export const INST = (() => {
     const L = allOf(S), at = viewTime(), tones = L.flatMap(q => q.tones.filter(t => !t.incoh && t.f > 0)), seen = tones.filter(t => t.f * CLOCK.rate <= SLOW_HZ * (1 + 1e-9));
     const roll = mode === 'roll' || mode !== 'hold' && at !== null && seen.length > 0, s = span / CLOCK.rate, see = at !== null && seen.length > 0;
     if (!roll || at === null) return { roll, at, seen: see, span: span > 0 ? span : roll && !tones.length ? 10 : autoSpan(L.find(q => q.tones.some(t => !t.incoh && t.f > 0)) || L[0]) };
-    return { roll, at, seen: see, span: s >= 1 && s <= 60 ? span : Math.min(60, Math.max(CLOCK.slow ? 12 : 1, seen.length && !CLOCK.slow ? 3 / (Math.min(...seen.map(t => t.f)) * CLOCK.rate) : 10)) * CLOCK.rate };
+    return { roll, at, seen: see, span: s >= 1 && s <= 60 ? span : Math.min(60, Math.max(CLOCK.slow ? 12 : 1, seen.length && !CLOCK.slow ? 3 / (leastIn(seen, t => t.f) * CLOCK.rate) : 10)) * CLOCK.rate };
   }
   /* a signal as a scope with samples dt apart draws it: at(t) → its level at t, and what the tones too fast to draw take it
      between there (null with none). Kept by the signal, for the views that ask at every frame */
@@ -182,7 +182,7 @@ export const INST = (() => {
     const w = slow.map(q => 2 * Math.PI * q.f);
     // a fast tone that is a low harmonic of one drawn (a square's or a comparator's edges) is the sharpness of an edge the trace
     // already draws as steep as a pixel allows, not a band: only the rest (a fast carrier, light beating) is drawn as one
-    const f1 = slow.length ? Math.min(...slow.map(q => q.f)) : 0;
+    const f1 = slow.length ? leastIn(slow, q => q.f) : 0;
     const edge = q => !q.incoh && f1 > 0 && q.f / f1 <= 200 && Math.abs(q.f / f1 - Math.round(q.f / f1)) < 1e-6;
     const env = sigEnvelope(S, q => quick(q) && !edge(q));
     const at = t => {
@@ -211,7 +211,7 @@ export const INST = (() => {
   }
   /* where a triggered sweep starts: the first moment, in one period of the slowest tone, at which the signal crosses the
      level the way asked ('rise' or 'fall'); none (a level it never reaches, or no tone at all) and it runs free, from 0 */
-  const slowest = S => { const f = S ? S.tones.filter(t => !t.incoh && t.f > 0).map(t => t.f) : []; return f.length ? Math.min(...f) : 0; };
+  const slowest = S => { const f = S ? S.tones.filter(t => !t.incoh && t.f > 0).map(t => t.f) : []; return f.length ? leastIn(f, q => q) : 0; };
   function trigAt(S, how, lev) {
     const f1 = slowest(S);
     if (!(how === 'rise' || how === 'fall') || !f1) return { t0: 0, ok: false };
@@ -307,7 +307,7 @@ export const INST = (() => {
     const range = (T, set) => {
       if (set && set.vdiv > 0) return [set.off - DIV_Y / 2 * set.vdiv, set.off + DIV_Y / 2 * set.vdiv];
       const vals = roll ? T.rows.flatMap(r => [r[2] - r[4], r[3] + r[4]]) : [Math.min(...(T.lo || T.v)) - T.sd, Math.max(...(T.hi || T.v)) + T.sd];
-      let lo = Math.min(...vals), hi = Math.max(...vals);
+      let lo = leastIn(vals, q => q), hi = mostIn(vals, q => q);
       // a trace with no swing at all (a steady level, no noise) sits mid-screen with a tenth of its level either side
       const flat = !(hi - lo > 1e-12 * Math.max(1e-12, Math.abs(lo), Math.abs(hi)));
       // and a ripple under a percent of the level is not blown up to fill the screen: drawn flat at the level, as a bench scope's
@@ -417,8 +417,8 @@ export const INST = (() => {
     const log = st.scale !== 'linear', rbw = Math.max(1e-3, st.rbw || 1000), dB = v => 10 * Math.log10(Math.max(v, 1e-30)), u = S && S.unit === 'A' ? 'A' : 'V';
     const fs = S ? S.tones.filter(t => t.f > 0).map(t => t.f) : [];
     // the frequency span: set, or round the tones (a decade either side on log, from 0 on linear)
-    let f1 = st.fmin > 0 ? st.fmin : log ? (fs.length ? Math.min(...fs) / 10 : 10) : 0;
-    let f2 = st.fmax > 0 ? st.fmax : fs.length ? Math.max(...fs) * (log ? 10 : 1.15) : 1e6;
+    let f1 = st.fmin > 0 ? st.fmin : log ? (fs.length ? leastIn(fs, q => q) / 10 : 10) : 0;
+    let f2 = st.fmax > 0 ? st.fmax : fs.length ? mostIn(fs, q => q) * (log ? 10 : 1.15) : 1e6;
     if (log) { f1 = Math.max(1e-2, Math.min(f1, f2 / 10)); f2 = Math.min(1e10, Math.max(f2, f1 * 10)); } else if (!(f2 > f1)) f2 = f1 + 1;
     const xOf = f => log ? Math.log10(f) : f, x1 = xOf(Math.max(f1, log ? 1e-2 : 0)), x2 = xOf(f2), N = 400;
     const fAt = k => log ? Math.pow(10, x1 + (x2 - x1) * k / (N - 1)) : f1 + (f2 - f1) * k / (N - 1);
@@ -428,8 +428,8 @@ export const INST = (() => {
     let lo, hi;
     if (st.dbdiv > 0) { hi = st.ref; lo = st.ref - 10 * st.dbdiv; }
     else {
-      hi = Math.ceil((Math.max(-200, ...floor, ...tones.map(t => t.db)) + 6) / 10) * 10;
-      lo = Math.max(hi - 140, Math.floor((Math.min(...floor, ...tones.map(t => t.db), hi - 20) - 6) / 10) * 10);
+      hi = Math.ceil((mostIn(tones, t => t.db, mostIn(floor, q => q, -200)) + 6) / 10) * 10;
+      lo = Math.max(hi - 140, Math.floor((leastIn(tones, t => t.db, leastIn(floor, q => q, hi - 20)) - 6) / 10) * 10);
       if (!isFinite(hi)) { hi = 0; lo = -140; }
     }
     const sy = { kind: 'plain', title: 'dB' + u + (st.dbdiv > 0 ? ', ' + st.dbdiv + ' dB/div' : '') };

@@ -884,10 +884,12 @@ function qpdReading(el, q4, qI, P, I) {
    quadrant photodiode's four quarters, g (mm) the gap between them (q4, as qpdAdd). In mW:
    { mw, cross (with the beams), mutual (between bundles), q4, byNm: [[nm, mW]], cones }. */
 /* a particle's scattered light on a detector (mW; a QPD's output ch, or the whole disc), as detectorReading adds it */
-export function scatOnDet(el, ch) {
-  if (el.type !== 'detector' || viaCavity(el)) return 0;
-  const S = scatOnDisc(el, pdArea(el), el.qpd ? el.gap : 0);
-  return ch && S.q4 ? qpdOut(S.q4, ch) : S.mw;
+export function scatOnDet(el, ch) { return scatLight(el, ch)[0]; }
+// and with its photocurrent: [mW, mA], each colour at its own responsivity (a QPD's quarters at their colours' together)
+export function scatLight(el, ch) {
+  if (el.type !== 'detector' || viaCavity(el)) return [0, 0];
+  const S = scatOnDisc(el, pdArea(el), el.qpd ? el.gap : 0), mA = S.byNm.reduce((s, [nm, mw]) => s + mw * responsivity(el, nm), 0), mw = ch && S.q4 ? qpdOut(S.q4, ch) : S.mw;
+  return [mw, S.mw ? mA * mw / S.mw : 0];
 }
 export function scatOnDisc(el, F, g = 0) {
   const { a, b, rect } = F, onFace = r => rect ? Math.abs(r.u) <= a && Math.abs(r.v) <= b : r.u * r.u + r.v * r.v <= a * a, area = rect ? 4 * a * b : Math.PI * a * a;
@@ -1394,9 +1396,9 @@ export function detectorReading(el) {
     // it lies there, the rest to the gap)
     const qpd = !!el.qpd, g = qpd ? el.gap : 0, Q4 = qpd ? [0, 0, 0, 0] : null, QI = qpd ? [0, 0, 0, 0] : null;
     if (F) {
-      const R = responsivity(el, F.nm || benchNms()[0]);
-      P = F.mw; I = F.mw * R;
-      if (qpd) for (let n = 0; n < 4; n++) { Q4[n] = (F.q4 ? F.q4[n] : 0); QI[n] = Q4[n] * R; }
+      const mA = L => (L || []).reduce((s, [nm, mw]) => s + mw * responsivity(el, nm), 0);
+      P = F.mw; I = mA(F.byNm);
+      if (qpd) for (let n = 0; n < 4; n++) { Q4[n] = (F.q4 ? F.q4[n] : 0); QI[n] = F.q4Nm ? mA(F.q4Nm[n]) : 0; }
     }
     let SCA = null;
     // (each launch's arrivals that reach one another, on a grid as fine as the smallest of them needs where it lands)

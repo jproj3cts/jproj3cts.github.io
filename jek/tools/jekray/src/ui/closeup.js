@@ -8,7 +8,7 @@ import { benchFrame, benchWhole, fieldFrames, fieldHeld } from './sweeps.js';
 import { popKeyOf, popSources, popState } from '../engines/beam-tree.js';
 import { CLOSEUP_MM, CLOSEUP_STEP, closeupImage } from '../engines/closeup.js';
 import { popHeld, schedulePop } from './heavy.js';
-import { fieldWorker, fwMismatch, fwRequest, midDrag } from '../page/workers.js';
+import { fieldWorker, fwGiveUp, fwMismatch, fwRequest, midDrag } from '../page/workers.js';
 
 /* ==========================================================================
    The close-up on the page: drawn over the bench when the view is close enough, worked out in
@@ -93,7 +93,7 @@ function closeupCompute(vkey, srcs, step) {
       fwMismatch(true);
       if (closeState.asked !== vkey || (closeState.key === vkey && closeState.step <= step)) return;
       done(r); requestRender();
-    }).catch(() => { closeState.asked = null; requestRender(); });
+    }).catch(err => { fwGiveUp(err); closeState.asked = null; requestRender(); });
     return;
   }
   done(closeupImage(benchWhole(popState.key).segs, view, step, log));

@@ -52,6 +52,7 @@ The EOM's modulation is also an electrical input. Wired to the [electronics](/je
 <div class="dx-warn" markdown="1">
 - The modulation is pure: no residual amplitude modulation from a phase modulator, and no chirp from an amplitude modulator.
 - The modulator is thin and does not deflect the light. Its loss is the insertion loss set.
+- Light that goes through the same modulator more than twice, as inside a cavity, gets no new sidebands after its second pass. Any number of modulators one after another each act in full.
 </div>
 
 ## Related

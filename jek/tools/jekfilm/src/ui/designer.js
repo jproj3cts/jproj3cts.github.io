@@ -14,7 +14,7 @@ import { catalogFind, catalogKey, catalogRange, rangeWords } from '../../../shar
 import { linePlotSvg } from './plot.js';
 import { filmMaterials, filmNeedle } from '../core/film-opt.js';
 import { filmTolerance } from '../../../shared/core/film-tol.js';
-import { filmYield, roundWorse, surfaceT } from '../../../shared/core/film-make.js';
+import { besideLimit, filmYield, roundNear, roundWorse, surfaceT } from '../../../shared/core/film-make.js';
 import { toast } from './bar.js';
 import { stackField } from '../core/film-field.js';
 import { placeSplit, placeStep } from '../../../shared/core/bench-place.js';
@@ -183,6 +183,8 @@ function settingsCard(spec) {
 }
 /* a reflectance as a percentage to three decimals, so a column's figures line up (very small ones as above) */
 const dsR = v => dsFix(100 * v, 3);
+/* a percentage beside its limit, never reading on the wrong side of it (film-make.js besideLimit) */
+const dsLim = (v, op, limit, round = roundWorse) => { const b = besideLimit(v, op, limit, round); return dsFix(round(b.v, op, b.dp), b.dp); };
 /* a small table under a plot: a heading row, figure rows, and a line of notes under it */
 function miniTable(id, label, heads, rows, foot, lbl) {
   return h('div', { class: 'film-twrap film-perf' }, h('table', { class: 'film-results', id, 'aria-label': label },
@@ -366,7 +368,10 @@ function tolCard() {
         dsSelect([['rel', '% of its thickness'], ['abs', 'nm']], T.kind, v => edit(f => { f.tol.kind = v; }), 'σ as a share or in nm'),
         'over', dsNum(T.runs, v => { film.tol.runs = Math.round(v); }, 'Runs', 4), 'runs'), run));
   if (!res) { out.append(h('p', { class: 'rt-lsub' }, 'Run to see how the coating fares as made: the spread of its reflectance and merit over the runs, and how many runs meet the limits set in Make it.')); return out; }
-  const rows = res.rows.map(r => [r.key === 'merit' ? r.label : r.label + ' (%)', ...[r.nominal, r.median, r.key === 'merit' ? roundWorse(r.nine, r.op) : roundWorse(100 * r.nine, r.op) / 100].map(r.key === 'merit' ? v => dsFix(v, 3) : dsR)]);
+  // (each beside the limit of the same name in Make it, where there is one)
+  const limits = Object.fromEntries(filmYieldResult().rows.map(r => [r.key, r.value]));
+  const rows = res.rows.map(r => (r.key === 'merit' ? [r.label, dsFix(r.nominal, 3), dsFix(r.median, 3), dsLim(r.nine, r.op)]
+    : [r.label + ' (%)', dsLim(100 * r.nominal, r.op, limits[r.key], roundNear), dsLim(100 * r.median, r.op, limits[r.key], roundNear), dsLim(100 * r.nine, r.op, limits[r.key])]));
   const tbl = (h('div', { class: 'film-twrap film-perf' }, h('table', { class: 'film-results', id: 'filmTolTable', 'aria-label': 'Tolerance' },
     h('thead', null, h('tr', null, ...['', 'Nominal', 'Median', '9 runs in 10'].map((t, k) => h('th', { scope: 'col', class: k ? 'n' : null }, t)))),
     h('tbody', null, ...rows.map(r => h('tr', null, h('th', { scope: 'row', class: 'lbl' }, r[0]), ...r.slice(1).map(v => h('td', { class: 'n mono' }, v))))))));
@@ -400,7 +405,7 @@ function yieldPart() {
     h('div', { class: 'film-twrap film-perf' }, h('table', { class: 'film-results', id: 'filmYieldTable', 'aria-label': 'Yield' },
       h('thead', null, h('tr', null, ...['Limit (%)', 'Band', 'Required', 'Nominal', '9 runs in 10', 'Runs meeting it (%)'].map((t, k) => h('th', { scope: 'col', class: k > 1 ? 'n' : null }, t)))),
       h('tbody', null, ...Y.rows.map(r => h('tr', null, h('th', { scope: 'row', class: 'lbl' }, r.label), h('td', null, r.where),
-        ...[ops[r.op] + r.value, dsFix(roundWorse(r.nominal, r.op), 3), dsFix(roundWorse(r.p10, r.op), 3), share(r.pass, Y.runs)].map(v => h('td', { class: 'n mono' }, v))))),
+        ...[ops[r.op] + r.value, dsLim(r.nominal, r.op, r.value), dsLim(r.p10, r.op, r.value), share(r.pass, Y.runs)].map(v => h('td', { class: 'n mono' }, v))))),
       h('tfoot', null, h('tr', null, h('td', { colspan: '6' }, 'Judged over the band and all the angles, as Make it judges them (the table above is at ' + degText(filmSpec(film).theta0 || 0) + ' only). 9 runs in 10: the value nine runs in ten do as well as or better than.'))))));
   return out;
 }

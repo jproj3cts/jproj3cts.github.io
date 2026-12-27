@@ -104,8 +104,22 @@ export function roundWorse(v, op, dp = 3) {
   const n = limDp(v, dp), k = Math.pow(10, n), w = v * k;
   return n > 100 ? v : +((op === 'le' ? Math.ceil(w - 1e-6) : Math.floor(w + 1e-6)) / k).toFixed(n);
 }
-/* it in plain decimals (0.00774), as Make it and the specification print it; no number: a dash */
-export const limText = (v, op) => { const r = roundWorse(v, op); return !isFinite(r) ? '—' : r !== 0 && Math.abs(r) < 1e-6 ? r.toExponential(2) : r.toFixed(limDp(r, 3)); };
+/* v beside its limit: v (the limit itself where they differ by rounding noise alone) and the decimals, dp or more, at
+   which it reads on the side of the limit that it is on: 99.99999996 beside a least of 99.9995 is not 99.999, nor is
+   5.6004 beside a most of 5.6 written 5.600. round: how it is to be rounded (for the worse unless said) */
+export function besideLimit(v, op, limit, round = roundWorse, dp = 3) {
+  if (!isFinite(v) || !Number.isFinite(limit)) return { v, dp };
+  const in1 = x => (op === 'le' ? x <= limit : x >= limit), met = op === 'le' ? v <= limit + 1e-9 : v >= limit - 1e-9;
+  if (met && !in1(v)) v = limit;
+  for (let n = dp; n <= 12; n++) if (in1(round(v, op, n)) === met) return { v, dp: n };
+  return { v, dp: 12 };
+}
+export const roundNear = (v, op, dp = 3) => +(+v).toFixed(limDp(v, dp));
+/* it in plain decimals (0.00774), as Make it and the specification print it, rounded for the worse and never reading on
+   the wrong side of its limit, when given; no number: a dash. nearText: rounded to the nearest */
+const plainText = (v, op, limit, round) => { const b = besideLimit(v, op, limit, round), r = round(b.v, op, b.dp); return !isFinite(r) ? '—' : r !== 0 && Math.abs(r) < 1e-6 ? r.toExponential(2) : r.toFixed(limDp(r, b.dp)); };
+export const limText = (v, op, limit) => plainText(v, op, limit, roundWorse);
+export const nearText = (v, op, limit) => (isFinite(v) && v < 1e-6 && v !== 0 ? (+v).toExponential(2) : plainText(v, op, limit, roundNear));
 /* the yield: how many of the tolerance runs' stacks meet every limit of Make it, and each limit alone. The limits are
    the coating's own (the values set, or the defaults from the nominal design), held fixed while each run is judged:
    { runs, pass (all limits), rows: [{ key, label, op, value, nominal, pass, p10 (the value nine runs in ten do as well as or better than, nineInTen) }] } */

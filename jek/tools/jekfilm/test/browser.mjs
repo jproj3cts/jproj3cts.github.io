@@ -99,6 +99,14 @@ export async function check(pw, base, shots) {
         const m = await p.evaluate(() => { const J = window.JEKfilm, was = J.film(), out = []; for (const n0 of [1, 1.33]) { J.load({ ...was, spec: { ...was.spec, n0 } }); out.push(document.getElementById('filmMedium').textContent, document.getElementById('filmDrawingNote').textContent.split('\n')[0]); } J.load(was); return out; });
         ok('Make it and its drawing note name the medium the light comes from: air, or its index and not air', m[0] === 'Air' && /, light from air:$/.test(m[1]) && m[2] === 'A medium of n = 1.33, not air' && /n = 1\.33, not air:$/.test(m[3]), JSON.stringify(m));
       }
+      {
+        const m = await p.evaluate(() => {
+          const J = window.JEKfilm, was = J.film(), row = (id, n) => [...[...document.querySelectorAll(id + ' tbody tr')].find(r => r.firstChild.textContent.startsWith('R min')).children].slice(n).map(x => x.textContent);
+          J.load({ format: 'jekfilm', version: 1, name: 'Mirror', spec: { target: 'hr', lo: 1060, hi: 1068, design: 1064 }, layers: Array.from({ length: 61 }, (_, i) => ({ n: i % 2 ? 1.46 : 2.1, d: 266 / (i % 2 ? 1.46 : 2.1) })), make: { limits: { min: 99.9995 } }, tol: { sigma: 0.1, runs: 10 } });
+          const make = row('#filmLimits', 3); J.tab('tolerance'); J.tolerance(); const out = { make, yld: row('#filmYieldTable', 2), tol: row('#filmTolTable', 1) }; J.load(was); J.tab('make'); return out;
+        });
+        ok('A mirror a hair from 100% reads as meeting its limit of 99.9995 in Make it, the yield and the tolerance table', +m.make[0] >= 99.9995 && m.make[1] === 'met' && m.yld[0] === '≥ 99.9995' && +m.yld[1] >= 99.9995 && +m.yld[2] >= 99.9995 && m.yld[3] === '100.0' && m.tol.every(t => +t >= 99.9995), JSON.stringify(m));
+      }
       // a glass with no index in the band: its warning, and no number in any figure of the band, on the page, the note or the file
       {
         const none = await p.evaluate(async () => {

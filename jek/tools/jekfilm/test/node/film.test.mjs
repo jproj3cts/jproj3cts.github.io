@@ -212,13 +212,20 @@ test('the tolerance table: the figures the target is judged by, each with the va
   for (let n = 1; n <= 60; n++) for (const op of ['le', 'ge']) { const v = Array.from({ length: n }, (_, i) => (i * 7) % 61), x = nineInTen(v, op); assert.ok(v.filter(y => (op === 'le' ? y <= x : y >= x)).length >= 0.9 * n, n + ' ' + op); }
 });
 test('a figure beside its limit never reads better than it is', async () => {
-  const { limText, makeLimits, roundWorse } = await import('../../../shared/core/film-make.js');
+  const { limText, makeLimits, nearText, roundWorse } = await import('../../../shared/core/film-make.js');
   assert.equal(limText(99.9974, 'ge'), '99.997'); assert.equal(limText(99.99996, 'ge'), '99.999', 'not 100.000');
   assert.equal(limText(0.20004, 'le'), '0.201', 'over a limit of 0.2, and says so'); assert.equal(limText(0.007741, 'le'), '0.00775'); assert.equal(limText(0.0099999, 'le'), '0.010');
   assert.equal(limText(100, 'ge'), '100.000'); assert.equal(limText(100 - 1e-13, 'ge'), '100.000', 'rounding noise is nothing'); assert.equal(limText(0, 'le'), '0.000'); assert.equal(limText(NaN, 'le'), '—');
   for (let i = 0; i < 4000; i++) {
     const v = 100 * Math.pow((i * 0.6180339887) % 1, 6), le = roundWorse(v, 'le'), ge = roundWorse(v, 'ge');
     assert.ok(le >= v - 1e-8 && ge <= v + 1e-8 && +limText(v, 'le') === le && +F.dsFix(le, 3).replace(/×10⁻⁶/, 'e-6').replace(/×10⁻⁵/, 'e-5').replace(/×10⁻⁴/, 'e-4').replace(/×10⁻³/, 'e-3') === le || v < 1e-6, v + ': ' + le + ' ' + ge + ' ' + F.dsFix(le, 3));
+  }
+  // beside its limit: never on the wrong side of it, met or missed, however near
+  assert.equal(limText(99.99999996, 'ge', 99.9995), '99.9999'); assert.equal(limText(99.99949, 'ge', 99.9995), '99.999'); assert.equal(limText(100 - 1e-10, 'ge', 100), '100.000'); assert.equal(limText(0.0024961, 'le', 0.0024963), '0.0024961');
+  assert.equal(nearText(5.6004, 'le', 5.6), '5.6004', 'a miss does not read 5.600'); assert.equal(nearText(5.5996, 'le', 5.6), '5.600'); assert.equal(nearText(99.99996, 'ge', 99.99997), '99.99996');
+  for (let i = 0; i < 6000; i++) {
+    const u = (i * 0.6180339887) % 1, limit = i % 3 ? +(100 - Math.pow(u, 5)).toPrecision(12) : +(0.001 + Math.pow(u, 5)).toPrecision(8), v = Math.min(100, Math.max(0, limit + (i % 2 ? 1 : -1) * Math.pow(10, -1 - 8 * ((i * 0.7548776662) % 1))));
+    for (const op of ['le', 'ge']) for (const f of [limText, nearText]) { const t = +f(v, op, limit), met = op === 'le' ? v <= limit + 1e-9 : v >= limit - 1e-9; assert.equal(op === 'le' ? t <= limit : t >= limit, met, v + ' ' + op + ' ' + limit + ' reads ' + t); assert.ok(Math.abs(t - v) <= Math.max(1.1e-3, 1e-2 * v)); }
   }
   // through the pages: the 1064 nm V-coat passes 99.997% on average, and the specification does not say 100
   const { filmSpecRecs } = await import('../../../shared/io/film-pages.js');
@@ -266,4 +273,13 @@ test('a splitter’s limits agree: T min is what its limit on R max and the stac
     r = of({}, [{ n: 1, metal: 'Ag', d }, { n: 1.46, d: 60 }], { splitTol: 12 }); if (r.max.ok) assert.ok(r.tmin.ok, 'silver, ' + d + ' nm'); assert.ok(r.max.value + r.tmin.value < 100);
   }
   assert.ok(met > 5 && missed > 5, met + ' ' + missed);
+});
+test('a mirror a hair from 100% reads as meeting the limit it meets on the pages: its limits, its run', async () => {
+  const { filmSpecRecs } = await import('../../../shared/io/film-pages.js'), { filmTolerance } = await import('../../../shared/core/film-tol.js');
+  class Page { constructor() { this.t = []; } fillText(t) { this.t.push(t); } moveTo() {} lineTo() {} setLineDash() {} fillRect() {} beginPath() {} stroke() {} }
+  const f = F.normFilm({ spec: { target: 'hr', lo: 1060, hi: 1068, design: 1064 }, layers: Array.from({ length: 61 }, (_, i) => ({ n: i % 2 ? 1.46 : 2.1, d: qwot(i % 2 ? 1.46 : 2.1, 1064) })), make: { limits: { min: 99.9995 } } }), s = F.filmSpec(f);
+  const [a, b] = filmSpecRecs(Page, f, { tol: filmTolerance(f.layers, s, { sigma: 0.1, runs: 10 }) }).map(p => p.t), at = a.indexOf('R min (%)');
+  assert.ok(a[at + 2] === '>= 99.9995' && +a[at + 3] >= 99.9995 && a[at + 4] === 'met', a.slice(at, at + 5).join(' | '));
+  const all = [...b, ...filmSpecRecs(Page, f, { tol: filmTolerance(f.layers, s, { sigma: 0.1, runs: 10 }) }).slice(2).flatMap(p => p.t)], r = all.indexOf('R min (%)');
+  assert.ok(all.slice(r + 1, r + 4).every(t => +t >= 99.9995), all.slice(r, r + 4).join(' | '));
 });

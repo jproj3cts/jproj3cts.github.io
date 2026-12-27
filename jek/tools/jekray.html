@@ -95193,8 +95193,22 @@ function roundWorse(v, op, dp = 3) {
   const n = limDp(v, dp), k = Math.pow(10, n), w = v * k;
   return n > 100 ? v : +((op === 'le' ? Math.ceil(w - 1e-6) : Math.floor(w + 1e-6)) / k).toFixed(n);
 }
-/* it in plain decimals (0.00774), as Make it and the specification print it; no number: a dash */
-const limText = (v, op) => { const r = roundWorse(v, op); return !isFinite(r) ? '—' : r !== 0 && Math.abs(r) < 1e-6 ? r.toExponential(2) : r.toFixed(limDp(r, 3)); };
+/* v beside its limit: v (the limit itself where they differ by rounding noise alone) and the decimals, dp or more, at
+   which it reads on the side of the limit that it is on: 99.99999996 beside a least of 99.9995 is not 99.999, nor is
+   5.6004 beside a most of 5.6 written 5.600. round: how it is to be rounded (for the worse unless said) */
+function besideLimit(v, op, limit, round = roundWorse, dp = 3) {
+  if (!isFinite(v) || !Number.isFinite(limit)) return { v, dp };
+  const in1 = x => (op === 'le' ? x <= limit : x >= limit), met = op === 'le' ? v <= limit + 1e-9 : v >= limit - 1e-9;
+  if (met && !in1(v)) v = limit;
+  for (let n = dp; n <= 12; n++) if (in1(round(v, op, n)) === met) return { v, dp: n };
+  return { v, dp: 12 };
+}
+const roundNear = (v, op, dp = 3) => +(+v).toFixed(limDp(v, dp));
+/* it in plain decimals (0.00774), as Make it and the specification print it, rounded for the worse and never reading on
+   the wrong side of its limit, when given; no number: a dash. nearText: rounded to the nearest */
+const plainText = (v, op, limit, round) => { const b = besideLimit(v, op, limit, round), r = round(b.v, op, b.dp); return !isFinite(r) ? '—' : r !== 0 && Math.abs(r) < 1e-6 ? r.toExponential(2) : r.toFixed(limDp(r, b.dp)); };
+const limText = (v, op, limit) => plainText(v, op, limit, roundWorse);
+const nearText = (v, op, limit) => (isFinite(v) && v < 1e-6 && v !== 0 ? (+v).toExponential(2) : plainText(v, op, limit, roundNear));
 /* the yield: how many of the tolerance runs' stacks meet every limit of Make it, and each limit alone. The limits are
    the coating's own (the values set, or the defaults from the nominal design), held fixed while each run is judged:
    { runs, pass (all limits), rows: [{ key, label, op, value, nominal, pass, p10 (the value nine runs in ten do as well as or better than, nineInTen) }] } */
@@ -95444,7 +95458,6 @@ function splot(pg, x0, w, h, o) {
 }
 /* a layer's material as the maker reads it: MgF2, Ta2O5…, a metal by name, or an index of one's own */
 const smat = L => (L.metal ? METAL_NAMES[L.metal] + ' (' + L.metal + ')' : ((COAT_MATERIALS.find(m => Math.abs(+m[0] - L.n) < 1e-9) || [0, 'n = ' + L.n])[1]).replace(/ \([\d.]+\)$/, ''));
-const spct = v => (!isFinite(v) ? '—' : v === 0 || v >= 0.01 ? v.toFixed(3) : v < 1e-6 ? v.toExponential(2) : v.toFixed(2 - Math.floor(Math.log10(v))));
 /* the pages, as drawing records for the app’s PDF writer */
 function filmSpecRecs(PageContext, f, o) {
   o = o || {};
@@ -95464,7 +95477,7 @@ function filmSpecRecs(PageContext, f, o) {
   pg.y += 4;
   const rows = makeLimits(f, s, M);
   stable(pg, [{ label: 'Quantity', w: 150 }, { label: 'Band', w: 120 }, { label: 'Limit', w: 90, align: 'right', mono: true }, { label: 'Design gives', w: 90, align: 'right', mono: true }, { label: '', w: 49 }],
-    rows.map(r => [r.label + ' (%)', r.where, (r.op === 'le' ? '<= ' : '>= ') + (isFinite(r.value) ? r.value : '—'), limText(r.design, r.op), r.ok ? 'met' : isFinite(r.design) ? 'NOT MET' : '—']));
+    rows.map(r => [r.label + ' (%)', r.where, (r.op === 'le' ? '<= ' : '>= ') + (isFinite(r.value) ? r.value : '—'), limText(r.design, r.op, r.value), r.ok ? 'met' : isFinite(r.design) ? 'NOT MET' : '—']));
   shead(pg, 'Durability');
   spara(pg, MAKE_DURABILITY[M.durability] + '.');
   shead(pg, 'Verification');
@@ -95494,7 +95507,7 @@ function filmSpecRecs(PageContext, f, o) {
     spara(pg, 'Each layer’s thickness off by a normal error of σ = ' + T.tol.sigma + (T.tol.kind === 'rel' ? '% of the layer' : ' nm') + ', over ' + T.tol.runs + ' runs, at ' + s.theta0 + '°. 9 runs in 10: the value nine runs in ten do as well as or better than.');
     pg.y += 4;
     stable(pg, [{ label: '', w: 140 }, { label: 'Nominal', w: 110, align: 'right', mono: true }, { label: 'Median', w: 110, align: 'right', mono: true }, { label: '9 runs in 10', w: 110, align: 'right', mono: true }],
-      T.rows.filter(r => r.key !== 'merit').map(r => [r.label + ' (%)', spct(100 * r.nominal), spct(100 * r.median), limText(100 * r.nine, r.op)]));
+      T.rows.filter(r => r.key !== 'merit').map(r => { const l = (rows.find(q => q.key === r.key) || {}).value; return [r.label + ' (%)', nearText(100 * r.nominal, r.op, l), nearText(100 * r.median, r.op, l), limText(100 * r.nine, r.op, l)]; }));
     // the yield against page 1's limits: of the same runs (only when the run is this coating's own, as in the page)
     const Y = o.yield || null;
     if (Y && Y.runs) { pg.y += 6; spara(pg, 'Yield: ' + (100 * Y.pass / Y.runs).toFixed(1) + '% of the runs (' + Y.pass + ' of ' + Y.runs + ') meet every limit on page 1.'); }

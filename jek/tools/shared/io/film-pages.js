@@ -1,7 +1,7 @@
 import { COAT_MATERIALS, qwot } from '../core/coatings.js';
 import { METAL_NAMES, metalNK } from '../core/metals.js';
 import { FILM_TARGETS, filmCurves, filmSpec, noFigures, subLabelOf, subNoIndex } from '../core/film.js';
-import { MAKE_DURABILITY, drawingNote, limText, makeLimits, mediumText } from '../core/film-make.js';
+import { MAKE_DURABILITY, drawingNote, limText, makeLimits, mediumText, nearText } from '../core/film-make.js';
 
 /* ==========================================================================
    The coating specification: what a coater needs, the coating and the substrate it is on and no more, as a PDF of A4
@@ -76,7 +76,6 @@ function splot(pg, x0, w, h, o) {
 }
 /* a layer's material as the maker reads it: MgF2, Ta2O5…, a metal by name, or an index of one's own */
 const smat = L => (L.metal ? METAL_NAMES[L.metal] + ' (' + L.metal + ')' : ((COAT_MATERIALS.find(m => Math.abs(+m[0] - L.n) < 1e-9) || [0, 'n = ' + L.n])[1]).replace(/ \([\d.]+\)$/, ''));
-const spct = v => (!isFinite(v) ? '—' : v === 0 || v >= 0.01 ? v.toFixed(3) : v < 1e-6 ? v.toExponential(2) : v.toFixed(2 - Math.floor(Math.log10(v))));
 /* the pages, as drawing records for the app’s PDF writer */
 export function filmSpecRecs(PageContext, f, o) {
   o = o || {};
@@ -96,7 +95,7 @@ export function filmSpecRecs(PageContext, f, o) {
   pg.y += 4;
   const rows = makeLimits(f, s, M);
   stable(pg, [{ label: 'Quantity', w: 150 }, { label: 'Band', w: 120 }, { label: 'Limit', w: 90, align: 'right', mono: true }, { label: 'Design gives', w: 90, align: 'right', mono: true }, { label: '', w: 49 }],
-    rows.map(r => [r.label + ' (%)', r.where, (r.op === 'le' ? '<= ' : '>= ') + (isFinite(r.value) ? r.value : '—'), limText(r.design, r.op), r.ok ? 'met' : isFinite(r.design) ? 'NOT MET' : '—']));
+    rows.map(r => [r.label + ' (%)', r.where, (r.op === 'le' ? '<= ' : '>= ') + (isFinite(r.value) ? r.value : '—'), limText(r.design, r.op, r.value), r.ok ? 'met' : isFinite(r.design) ? 'NOT MET' : '—']));
   shead(pg, 'Durability');
   spara(pg, MAKE_DURABILITY[M.durability] + '.');
   shead(pg, 'Verification');
@@ -126,7 +125,7 @@ export function filmSpecRecs(PageContext, f, o) {
     spara(pg, 'Each layer’s thickness off by a normal error of σ = ' + T.tol.sigma + (T.tol.kind === 'rel' ? '% of the layer' : ' nm') + ', over ' + T.tol.runs + ' runs, at ' + s.theta0 + '°. 9 runs in 10: the value nine runs in ten do as well as or better than.');
     pg.y += 4;
     stable(pg, [{ label: '', w: 140 }, { label: 'Nominal', w: 110, align: 'right', mono: true }, { label: 'Median', w: 110, align: 'right', mono: true }, { label: '9 runs in 10', w: 110, align: 'right', mono: true }],
-      T.rows.filter(r => r.key !== 'merit').map(r => [r.label + ' (%)', spct(100 * r.nominal), spct(100 * r.median), limText(100 * r.nine, r.op)]));
+      T.rows.filter(r => r.key !== 'merit').map(r => { const l = (rows.find(q => q.key === r.key) || {}).value; return [r.label + ' (%)', nearText(100 * r.nominal, r.op, l), nearText(100 * r.median, r.op, l), limText(100 * r.nine, r.op, l)]; }));
     // the yield against page 1's limits: of the same runs (only when the run is this coating's own, as in the page)
     const Y = o.yield || null;
     if (Y && Y.runs) { pg.y += 6; spara(pg, 'Yield: ' + (100 * Y.pass / Y.runs).toFixed(1) + '% of the runs (' + Y.pass + ' of ' + Y.runs + ') meet every limit on page 1.'); }

@@ -1,5 +1,6 @@
 import { keptNote } from '../../../shared/ui/stay-note.js';
 import { wireVersionsLink } from '../../../shared/io/earlier.js';
+import { drivesRest } from '../state/clock.js';
 import { labelBoxes } from './drawings.js';
 import { wireBoxes } from './boxes.js';
 import { boxTestKit, wireBoxFiles } from '../io/box-files.js';
@@ -28,7 +29,7 @@ import { meshTopView } from '../core/topview.js';
 import { compileMaskExpr, maskFns } from '../core/mask.js';
 import {
   lastTrace, lastTraceKey, lastTraceMs, setLastTraceKey, traceCount, traceTaken, traceKeyNow, traceScene, setTraceStoreTest,
-  traceStore, traceStoreHits
+  traceStore, traceStoreHits, sourceMw
 } from '../engines/trace.js';
 import { worldBox,
   beamPowerShare, benchStyleShown, bez, byPowerOn, fibreSegs, powerFade, powerTop, rayDensity, rayLegs,
@@ -55,7 +56,7 @@ import { V3D, wireView3d } from './view3d.js';
 import { MATE3D_API, wireMate3d } from './mate3d.js';
 import { INST } from './instruments.js';
 import { ELEC_UI } from './elec.js';
-import { steerIsPlaying, wireSteer } from './steer.js';
+import { drivePause, drivePlay, driveBack, drivesPlaying, wireDrives } from './drives.js';
 import { ELEC } from '../engines/elec.js';
 import { METRICS, metricRaw, optimise, optimiseMany, scanGen, scanSweep, sensitivity, updateSweepButtons, partHeadline } from './optimise.js';
 import { forgetTabsLeft, panelsAsked, pinBoxes, pins, renderPanel, renderPanelsRound, setPins, syncPanel, togglePin, wireNumbers, viewState, vs, wirePanelSweeps } from './panel.js';
@@ -182,7 +183,7 @@ installHooks({
   cavExperimental: () => TEST_MODE || exp('cavx'),
 });
 wirePanelSweeps(sweepPressed);
-wireSecondPress(); wireBoxes(); wireBoxFiles(); wireRender(); wireSteer(); wireScatter(); wirePointer(); wireActions(); wireShare(); wireOpen(); wirePicker(); wireRail(); wirePacks(); wireNudges(); wireAccount(); wireCloud(); wireNews(); wireScripts(); wireDataExport(); wireFigure(); wireVideo(); wireTasters(); wireTours(); wireMenus(); wireNumbers(); wireSweepsWindow(); wireCoatDesign(); wireFilmCoats(); wireOptic(); wireMods(); wireView3d(); wireMate3d(); wireCart(); wireUsage(USAGE_CLICKS, 'jekray'); wireChallenge(); wireStep(); installHooks({ partHeadline, vecLightLayer: () => lightLayer }); wireCommands(); wireRecent(); wireAutosave(); wireFieldCard(); fieldWasmStart();
+wireSecondPress(); wireBoxes(); wireBoxFiles(); wireRender(); wireDrives(); wireScatter(); wirePointer(); wireActions(); wireShare(); wireOpen(); wirePicker(); wireRail(); wirePacks(); wireNudges(); wireAccount(); wireCloud(); wireNews(); wireScripts(); wireDataExport(); wireFigure(); wireVideo(); wireTasters(); wireTours(); wireMenus(); wireNumbers(); wireSweepsWindow(); wireCoatDesign(); wireFilmCoats(); wireOptic(); wireMods(); wireView3d(); wireMate3d(); wireCart(); wireUsage(USAGE_CLICKS, 'jekray'); wireChallenge(); wireStep(); installHooks({ partHeadline, vecLightLayer: () => lightLayer }); wireCommands(); wireRecent(); wireAutosave(); wireFieldCard(); fieldWasmStart();
 
 if (!TEST_MODE) setInterval(updateActivity, 150);
 
@@ -267,7 +268,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     // one frame at a size of its own: { width, height, view: { cx, cy, scale }, labels }: a PNG data URL (a Promise)
     renderPNG(o) { return renderFrame(o); },
     // (another bench in place of a cloud bench's: no longer that bench's, as File › Open, so it is never saved over it)
-    load(data) { if (cloud && !cloudOpening) cloudLink(null); loadProject(data); forgetTabsLeft(); panelsAsked(); nameInput.value = project.name; selectOne(null); setHistory([]); setFuture([]); renderBenchTabs(); renderPanel(); traceScene(); updateSweepButtons(); scheduleSave(); requestRender(); },   // (as a bench opened by hand: the Sweeps menu knows its sweeps, and it is kept for a reload)
+    load(data) { if (cloud && !cloudOpening) cloudLink(null); drivesRest(); loadProject(data); forgetTabsLeft(); panelsAsked(); nameInput.value = project.name; selectOne(null); setHistory([]); setFuture([]); renderBenchTabs(); renderPanel(); traceScene(); updateSweepButtons(); scheduleSave(); requestRender(); },   // (as a bench opened by hand: the Sweeps menu knows its sweeps, and it is kept for a reload)
     // sweeps: play one (resolving once any rendering of its field is done), pause them all, and
     // how many of the rendered steps, at the rates the sweeps have now, find their field ready
     sweepPlay(name, path) { play(this.byName(name), path); return new Promise(r => { const w = () => sweepJob ? setTimeout(w, 20) : r(playing.size); w(); }); },
@@ -464,7 +465,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     version: () => APP_VERSION,
     // experimental features: switch them on or off, and whether one is on
     palettesOn: () => palettesOn(),
-    steerPlaying: () => steerIsPlaying(), steerPose: name => { const e = project.elements.find(q => q.name === name); return e ? ELEC.steerPose(e) : null; },
+    steerPlaying: () => drivesPlaying(), drives: () => ELEC.driveGroups().map(g => ({ id: g.id, f: g.f, to: g.to.map(d => [d.el.name, d.port, ELEC.driveLevel(d)]) })), drivePlay: id => drivePlay(id), drivePause: id => drivePause(id), driveBack: id => driveBack(id), tracedMw: name => sourceMw(project.elements.find(q => q.name === name)), steerPose: name => { const e = project.elements.find(q => q.name === name); return e ? ELEC.steerPose(e) : null; },
     // mods: wait until every result asked for has come (traced again after each), and how they stand
     async modsSettle() { for (let i = 0; i < 30; i++) { setLastTraceKey(null); traceScene(); if (!MODS.waiting.size) break; await Promise.allSettled([...MODS.waiting.values()]); } setLastTraceKey(null); traceScene(); },
     modsInfo: () => ({ packs: [...MODS.packs.keys()], failed: Object.fromEntries(MODS.failed), waiting: MODS.waiting.size, rev: MODS.rev, frame: !!MODS.frame, loaded: [...MODS.loaded.keys()] }),

@@ -620,7 +620,7 @@ export function routeField(F) {
 export function syncPanel() {
   // skip the input the person is typing in or dragging; buttons always refresh
   // (the Bench panel too: its list of sweeps has their play buttons)
-  for (const box of new Set([mainPanel, benchBox, ...pinBoxes.values(), document.getElementById('swPlayList')])) if (box)
+  for (const box of new Set([mainPanel, benchBox, ...pinBoxes.values(), document.getElementById('swPlayList'), document.getElementById('swDriveList')])) if (box)
     for (const r of box._refs || []) if (document.activeElement !== r.node || r.node.tagName === 'BUTTON') r.sync();
   syncedTrace = lastTrace;
   readoutsTraced();                      // (a sweep's step is traced before its panels are synced: the Readout with them, not a frame later)

@@ -5,7 +5,7 @@ import { facesCross } from '../core/mask.js';
 import { elementSurfaces } from '../core/stl.js';
 import { studyNow, studyStep } from '../core/study.js';
 import { project } from '../state/project.js';
-import { CLOCK, clockT, setClockT } from '../state/clock.js';
+import { CLOCK, clockT, driveRuns, setClockT } from '../state/clock.js';
 import { LIGHT_NAMES, getEl, lightMode } from '../state/elements.js';
 import { traceWaits } from '../page/workers.js';
 import { holdTrace, paraxial, setLastTraceKey, traceCount, traceKeyRestNow, traceScene, waitsLight } from '../engines/trace.js';
@@ -22,7 +22,7 @@ import {
 } from './sweeps.js';
 import { detectorReading, facePending, fibreCoupling, notRead, twoPaths } from '../engines/fibre-face.js';
 import { scatterStudied } from '../engines/scatter.js';
-import { loopReading } from '../engines/elec.js';
+import { ELEC, loopReading } from '../engines/elec.js';
 import { loopEnded, loopOf, loopStand } from '../engines/loop.js';
 import { ccdRead } from '../engines/ccd.js';
 import { findCavities, laserAt } from '../engines/cavity.js';
@@ -942,19 +942,19 @@ export function tick(t) {
   sweepsSync();
 }
 export function updateSweepButtons() {
-  const total = allSweeps().length;
+  const drives = ELEC.driveGroups(), total = allSweeps().length + drives.length, on = playing.size + drives.filter(g => driveRuns(g.id)).length;
   const pa = document.getElementById('btnPauseAll');
-  document.getElementById('btnPlayAll').disabled = !total || playing.size >= total;
-  document.getElementById('btnSync').disabled = !total;
-  pa.disabled = !playing.size;
+  document.getElementById('btnPlayAll').disabled = !total || on >= total;
+  document.getElementById('btnSync').disabled = !allSweeps().length;
+  pa.disabled = !on;
   // one item in the menu: Play all, or Pause all while any plays
-  document.getElementById('btnPlayAll').hidden = playing.size > 0; pa.hidden = !playing.size;
-  (pa.querySelector('.lbl') || pa).textContent = playing.size ? 'Pause all (' + playing.size + ')' : 'Pause all';
+  document.getElementById('btnPlayAll').hidden = on > 0; pa.hidden = !on;
+  (pa.querySelector('.lbl') || pa).textContent = on ? 'Pause all (' + on + ')' : 'Pause all';
   // the menu's button shows when sweeps are playing
   const sb = document.getElementById('btnSweeps');
-  sb.classList.toggle('playing', playing.size > 0);
+  sb.classList.toggle('playing', on > 0);
   // (how many beside its name, in room the bar keeps for it, so nothing after it moves as a sweep starts)
-  sb.querySelector('.rt-swcount').textContent = playing.size ? '\u25b6 ' + (playing.size > 9 ? '9+' : playing.size) : '';
+  sb.querySelector('.rt-swcount').textContent = on ? '\u25b6 ' + (on > 9 ? '9+' : on) : '';
   sweepsListChanged();
 }
 

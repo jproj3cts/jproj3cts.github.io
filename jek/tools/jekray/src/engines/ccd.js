@@ -5,7 +5,7 @@ import { arrivalField, arrivalWindow, faceArrivals, groupsOf, notRead } from './
 import { popScreenPrep } from './diffraction.js';
 import { CCD_BAYER, ccdRows } from '../parts/ccd.js';
 import { SPEC_SENSORS } from '../parts/spectrometer.js';
-import { lastTrace, raysLaunched, sourceLines } from './trace.js';
+import { lastTrace, raysLaunched, sourceLines, sourceMw } from './trace.js';
 import { diffraction, diffractionLater } from './pd-cavity.js';
 
 /* A CCD sensor on the bench: the light the bench puts on each pixel, handed to the sensor's chain (core/ccd.js).
@@ -84,7 +84,7 @@ export function ccdBands(el, D) {
     if (i < 0 || j < 0 || i >= G.nx || j >= G.ny) continue;
     // (a ray is a point: it lands on the sensitive part of its pixel or beside it)
     if (Math.abs(t.y - G.u(i)) > G.ax / 2 || Math.abs((t.z || 0) - G.v(j)) > G.ay / 2) continue;
-    band(t.nm)[j * G.nx + i] += t.w * (splitRoot(src).power || 0) / (raysLaunched(src) * sourceLines(src).length) * 1e-3;
+    band(t.nm)[j * G.nx + i] += t.w * (sourceMw(splitRoot(src)) || 0) / (raysLaunched(src) * sourceLines(src).length) * 1e-3;
   }
   return [...by].map(([nm, W]) => ({ nm, W }));
 }

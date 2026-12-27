@@ -24,7 +24,7 @@ import { project } from '../state/project.js';
 import { benchNms, getEl, lightMode, selected } from '../state/elements.js';
 import { onTab } from '../state/tabs.js';
 import { meshSize } from '../core/stl.js';
-import { lastTrace, lastTraceKey, paraxial, traceKeyNow, waitsLight, zOf } from '../engines/trace.js';
+import { lastTrace, lastTraceKey, paraxial, traceKeyNow, waitsLight, zOf, sourceMw } from '../engines/trace.js';
 import { partNms } from '../engines/part-light.js';
 import { portsInUse, rayLegs } from './render.js';
 import { playing } from './sweeps.js';
@@ -189,7 +189,7 @@ export function benchReadout() {
   // (a screen or detector that no light reaches: where it stops on the way)
   const ends = project.elements.some(e => onTab(e) && (e.type === 'screen' || e.type === 'detector' || e.type === 'ccd' || e.type === 'fibre') && unlit(e)) && lightEnds(tab);
   if (ends) rows.push(['The light ends at', ends.replace(/^The light ends at /, '')]);
-  const sent = project.elements.reduce((a, e) => a + (e.type === 'source' && onTab(e) ? Math.max(0, e.power || 0) : 0), 0);
+  const sent = project.elements.reduce((a, e) => a + (e.type === 'source' && onTab(e) ? Math.max(0, sourceMw(e) || 0) : 0), 0);
   if (sent > 0 && C.absorbedMw > 1e-6 * sent) rows.push(['Absorbed in glass', (+(100 * C.absorbedMw / sent).toPrecision(3)) + '% of emitted']);
   rows.push(...benchRangeRows());
   return [rows, T.truncated ? 'The scene needs more work than one redraw allows, so some rays were cut short. Choose Settings \u203a Draft accuracy, or lower the ray count or the interaction limit.'
@@ -410,16 +410,18 @@ export function updateReadoutsIn(container, el) {
       r.mw > 0 ? ['Responsivity', (+(r.mA / r.mw).toPrecision(3)) + ' A/W, for the light arriving'] : ['Responsivity at ' + nm + ' nm', (+responsivity(el, nm).toPrecision(3)) + ' A/W'],
       ...lateRows(r.pending, r.qpd ? [['Noise', f(r.qpd.noiseV * 1e3) + ' mV rms on each output']] : [['Photocurrent' + at, f(r.mA) + ' mA'], ...(el.diode ? [['Noise' + at, f(r.noiseI * 1e9) + ' nA rms']] : [['Output' + at, f(r.V) + ' V' + (r.sat ? ', at its limit' : '')],
       ['Noise' + at, f(r.noiseV * 1e3) + ' mV rms']]), ['Signal to noise' + at, snrSaid(r)]])],
-      (r.mw > 0 || r.pending ? '' : floorNote(el)) + 'Sources count at the power set on each. Noise is over the noise bandwidth, \u03c0/2 times the bandwidth given (its single pole\u2019s 3 dB corner).' + (L ? ' \u201cLoop closed\u201d is where the servo\u2019s loop ends, as solved; \u201cdrives at rest\u201d is the bench as it is traced and drawn.' : '')];
+      (r.mw > 0 || r.pending ? '' : floorNote(el)) + 'Sources count at the power set on each, as their drives have it. Noise is over the noise bandwidth, \u03c0/2 times the bandwidth given (its single pole\u2019s 3 dB corner).' + (L ? ' \u201cLoop closed\u201d is where the servo\u2019s loop ends, as solved; \u201cdrives at rest\u201d is the bench as it is traced and drawn.' : '')];
   } else if (el.type === 'aom') {
     const nm = benchNms()[0], lam = nm * 1e-6, Lam = el.v * 1e3 / (el.rf * 1e6);
     parts = [[['Deflection at ' + nm + ' nm', (Math.asin(clamp(lam / Lam, -1, 1)) / deg * 1000).toPrecision(4) + ' mdeg (' + (lam / Lam * 1000).toPrecision(4) + ' mrad)'],
       ['Bragg angle', (Math.asin(clamp(lam / (2 * Lam), -1, 1)) / deg).toPrecision(4) + '\u00b0'], ['Shift of the diffracted order', (el.order < 0 ? '\u2212' : '+') + fmtHz(el.rf * 1e6)]], 'Angles are in air, from the element\u2019s normal.'];
   } else if (el.type === 'eom') {
-    const sb = eomSidebands(el), tot = sb.reduce((a, [, c]) => a + c[0] * c[0] + c[1] * c[1], 0);
+    // (as its drive has it now, as the light on the bench is)
+    const rest = ELEC.driveOn(el), sb = eomSidebands(el); rest();
+    const tot = sb.reduce((a, [, c]) => a + c[0] * c[0] + c[1] * c[1], 0);
     const rows = sb.filter(([n]) => Math.abs(n) <= 4).map(([n, c]) => [n === 0 ? 'Carrier' : 'Sideband ' + (n > 0 ? '+' : '\u2212') + Math.abs(n) + ' (' + (n > 0 ? '+' : '\u2212') + fmtHz(Math.abs(n) * el.fm * 1e6) + ')', (100 * (c[0] * c[0] + c[1] * c[1])).toPrecision(4) + '% of the power']);
     if (tot < 0.999) rows.push(['Lost', (100 * (1 - tot)).toPrecision(3) + '%']);
-    parts = [rows, el.emode === 'amplitude' ? 'Shares of the power that goes in, at the bias set.' : 'Shares of the power that goes in: J\u2099(\u03b2)\u00b2.'];
+    parts = [rows, el.emode === 'amplitude' ? 'Shares of the power that goes in, at the bias set' + (ELEC.drivesOf(el).length ? ' and where its drive has it.' : '.') : 'Shares of the power that goes in: J\u2099(\u03b2)\u00b2.'];
   } else if (el.type === 'grating') {
     // at each wavelength landing on it (none does: each on the bench, met square on), the first eight
     const came = new Map(), f = frame(el);

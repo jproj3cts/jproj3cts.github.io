@@ -6,13 +6,14 @@ import { fmtHz } from '../core/format.js';
 import { MODS } from '../core/modulators.js';
 import { hornGeom, pdResp, responsivity, rfBeam } from '../core/rf.js';
 import { num } from '../core/maths.js';
+import { splitRoot } from '../core/coherence.js';
 import { V, nextName, project } from '../state/project.js';
-import { CLOCK, clockShown } from '../state/clock.js';
+import { driveRuns, driveTime } from '../state/clock.js';
 import { VSRC, benchNms, detR, getEl, lightMode, normElement, setVSRC, srcBody } from '../state/elements.js';
 import { makeSurf } from '../core/geometry.js';
 import {
   lastTrace, lastTraceKey, lastTraceMs, loadGen, setLastTrace, setLastTraceKey, setLastTraceMs, traceAnswers, traceKeyNow, traceScene,
-  traceSceneRaw
+  traceSceneRaw, sourceMw
 } from './trace.js';
 import { QPD_CH, detectorReading, notRead, qpdOut, rfCoupling, scatOnDet } from './fibre-face.js';
 import { FC_H, FC_W, fcDepth, fcFit, netPower, pkey, portName, portsOf } from './fibre.js';
@@ -29,6 +30,7 @@ import { binCache } from './screen-stats.js';
 import { cdiv, cmul } from '../../../shared/core/numeric.js';
 import { besselJn } from '../core/special.js';
 import { compileSignalFunction } from '../core/mask.js';
+import { driveReachOf } from './drive-reach.js';
 import { loopOf, loopSeeds, loopStand, loopState, loopSystem } from './loop.js';
 
 export const ELEC_YELLOW = '#f2c14e';
@@ -873,56 +875,118 @@ function daq(el, S, note) {
    feeds it is. An input left open reads nothing; a loop is reported and its blocks read
    nothing. Returns { out: Map(pkey -> signal), warn: Map(element id -> [notes]) }. */
 let memo = { key: null, R: null }, liteMemo = { key: null, R: null };
-/* ---------- steering mirrors ----------
-   A mirror steered by a signal stands, on the bench, where its drive puts it: its angle and tip as set (at rest, which
-   is what the file keeps and the panel shows) plus its Turn (degrees a volt) times the volts on its turn and tip
-   inputs. What the wires carry to it is the network's alone (a photodiode's output into a drive is a loop through the
-   light, which reads nothing), so it is worked out without the light (solve(true)), and is the same on the page and in
-   every worker. The level shown is the drive's DC, and with the bench's clock live (state/clock.js, while a slow drive
-   plays: ui/steer.js) its tones up to STEER_SLOW_HZ as they stand at its time; quicker tones are left to the photodiodes, which follow
-   every drive quasi-statically (opticalSignals), from the mirrors at rest (steer.hold). The tracer poses the mirrors
-   for the length of a trace (steerOn, in traceSceneOnce) and its key carries their poses (steerKey). */
-export const STEER_SLOW_HZ = 5;
-const steer = { hold: 0 };
-const steerMirrors = () => project.elements.filter(e => e.type === 'mirror' && e.steer && !e.retro);
-const restKey = () => { steer.hold++; try { return traceKeyNow(); } finally { steer.hold--; } };
-const steerVolts = S => {
-  if (!S) return 0;
-  const T = clockShown();
-  return S.dc + (CLOCK.live ? S.tones.reduce((a, t) => a + (t.f <= STEER_SLOW_HZ ? t.re * Math.cos(2 * Math.PI * t.f * T) - t.im * Math.sin(2 * Math.PI * t.f * T) : 0), 0) : 0);
-};
-/* how far a mirror stands from rest now, degrees: [turned in the plane, tipped out of it] */
-function steerPose(el) {
-  if (steer.hold || !el.steer || el.type !== 'mirror') return [0, 0];
-  const L = solve(true).get(el.id), K = num(el.steerK, 1);
-  return L ? [K * steerVolts(L.turn), K * steerVolts(L.tip)] : [0, 0];
+/* ---------- driven parts on the bench ----------
+   A part with a signal on a drive input (a laser's power or frequency, a modulator, a fibre stretcher, a chip's phase
+   shifter, a steering mirror, a mirror on a piezo) stands, on the bench, where that signal puts it, by the one law of the
+   input (applyDrive), which the photodiodes' levels and a servo's loop go by too. Its settings are where it rests: the file
+   keeps them and the panel shows them. What the wires carry is the network's alone, so it is worked out without the light
+   (solve(true)) and is the same on the page and in every worker; an input that hangs on a photodiode, a loop through the
+   light, is left at rest here.
+   The level shown is the signal's mean (an upconverter's IF, whose power goes as the volts squared: its rms), and while
+   its drive plays (state/clock.js driveTime) the signal as it stands at the clock's time. A drive with nothing up to
+   SLOW_HZ is not shown moving: the part stands at its mean and the photodiodes follow it (opticalSignals), from the
+   parts at rest (drv.hold). A chopper is its own drive: open where it rests, and as its blade stands while it plays.
+   The tracer sets the parts for the length of a trace (driveOn, in traceSceneOnce), its key carries their levels
+   (driveKey), and what each laser launched is noted on the trace for whatever reads it after (srcPw). */
+export const SLOW_HZ = 5;
+const drv = { hold: 0, posed: 0, mean: 0 };
+const restKey = () => { drv.hold++; try { return traceKeyNow(); } finally { drv.hold--; } };
+const isSlow = t => t.f > 0 && t.f <= SLOW_HZ && Math.hypot(t.re, t.im) > 0;
+/* a signal at time T: its whole waveform where it repeats slowly and can be followed (a slow square's edges with it), else
+   its slow tones alone */
+const waveKept = new WeakMap();
+function signalAt(S, T) {
+  if (T === null || !S.tones.some(isSlow)) return S.dc;
+  if (!waveKept.has(S)) waveKept.set(S, S.tones.length >= 10 ? oneCycle(S, CYCLE) : null);
+  const W = waveKept.get(S);
+  if (W) return W.v[((Math.round(T * W.f0 * CYCLE) % CYCLE) + CYCLE) % CYCLE];
+  const f0 = S.tones.length < 10 ? commonF0(S.tones, CYCLE / 4) : 0, all = f0 > 0 && f0 <= SLOW_HZ;
+  return S.dc + S.tones.reduce((a, t) => a + (all || t.f <= SLOW_HZ ? t.re * Math.cos(2 * Math.PI * t.f * T) - t.im * Math.sin(2 * Math.PI * t.f * T) : 0), 0);
 }
-const steerKey = () => { if (steer.hold) return ''; const M = steerMirrors(); return M.length ? JSON.stringify(M.map(e => steerPose(e).map(v => +v.toFixed(7)))) : ''; };
-/* pose the mirrors (or the one given), and hand back what puts them back at rest */
-function steerOn(one) {
-  const back = [];
-  if (!steer.hold) for (const e of one ? [one] : steerMirrors()) {
-    const [a, t] = steerPose(e);
-    if (!a && !t) continue;
-    back.push([e, e.angle, 'tip' in e, e.tip]);
-    e.angle += a; if (t) e.tip = (e.tip || 0) + t;
+/* every drive on the bench: [{ el, port, S, id, from }], id the drive it plays with (what makes it), from their names */
+const canDrive = () => project.elements.some(e => e.type === 'chopper') || (project.fibres || []).some(F => F.wire);
+function drivesNow() {
+  if (!canDrive()) return [];
+  const L = solve(true), out = [];
+  for (const el of project.elements) {
+    if (el.type === 'chopper') { out.push({ el, port: null, S: chopKept(el), id: el.id, from: [el.id] }); continue; }
+    const D = L.get(el.id);
+    if (!D || el.retro) continue;
+    for (const port of Object.keys(D)) {
+      const d = D[port];
+      if (d.S.refused || d.loop) continue;
+      const Fa = actFactors(el, port), k = JSON.stringify(Fa);
+      if (!d.by.has(k)) d.by.set(k, Fa.length ? through(d.S, f => factorsH(Fa, f), d.S.unit) : d.S);
+      out.push({ el, port, S: d.by.get(k), id: d.id, from: d.from });
+    }
   }
-  return () => { for (const [e, a, had, t] of back) { e.angle = a; if (had) e.tip = t; else delete e.tip; } };
+  return out;
 }
-/* a mirror's drives as the page shows them: is any slow enough to play, and which are too quick to */
-const steerTones = (el, slow) => { const L = el.steer ? solve(true).get(el.id) : null; return L ? [L.turn, L.tip].some(S => S && S.tones.some(t => (t.f <= STEER_SLOW_HZ) === slow && Math.hypot(t.re, t.im) > 0)) : false; };
-const steerMoving = () => steerMirrors().some(e => steerTones(e, true));
-/* the slow tones that move the mirrors: [Hz, …], each once, slowest first; and what of them a cycle's steps depend on */
-const steerSlow = () => steerMirrors().flatMap(e => { const L = solve(true).get(e.id); return L ? [L.turn, L.tip].flatMap(S => S ? S.tones.filter(t => t.f <= STEER_SLOW_HZ && Math.hypot(t.re, t.im) > 0) : []) : []; });
-const steerRates = () => [...new Set(steerSlow().map(t => t.f))].sort((a, b) => a - b);
-const steerShape = () => steerSlow().map(t => [t.f, t.re, t.im]);
+let chopMemo = new Map();
+function chopKept(el) {
+  const k = el.f + '|' + el.duty + '|' + el.phase;
+  if (!chopMemo.has(k)) { if (chopMemo.size > 50) chopMemo = new Map(); chopMemo.set(k, chopWave(el, 1)); }
+  return chopMemo.get(k);
+}
+/* the level a drive puts its part at now */
+function driveLevel(d) {
+  const T = drv.mean ? null : driveTime(d.id);
+  if (!d.port) return T === null ? 1 : signalAt(d.S, T);
+  const v = signalAt(d.S, T);
+  if (d.port !== 'if') return v;
+  const some = d.S.tones.some(isSlow) && T !== null;
+  return Math.sqrt(v * v + d.S.tones.reduce((a, t) => a + (some && t.f <= SLOW_HZ ? 0 : (t.re * t.re + t.im * t.im) / 2), 0));
+}
+const driveKey = () => { if (drv.hold) return ''; const D = drivesNow(); return D.length ? JSON.stringify(D.map(d => [d.el.id, d.port, d.port ? +driveLevel(d).toPrecision(9) : driveLevel(d) > 0.5])) : ''; };
+/* put the driven parts (or the one given) where their drives have them; hands back what puts them back at rest */
+function driveOn(one) {
+  if (drv.hold || drv.posed) return () => {};
+  const D = drivesNow().filter(d => !one || d.el === one);
+  if (!D.length) return () => {};
+  // (a laser's split copies go with it, and are brought in step with it by the trace)
+  const els = new Set(D.map(d => d.el));
+  if (D.some(d => d.el.type === 'source')) for (const e of project.elements) if (e.type === 'source') els.add(e);
+  const snap = [...els].map(e => [e, Object.assign({}, e)]);
+  drv.posed++;
+  const back = () => { drv.posed--; for (const [e, s] of snap) { for (const k of Object.keys(e)) if (!(k in s)) delete e[k]; Object.assign(e, s); } };
+  try { for (const d of D) applyDrive(d.el, driveLevel(d), d.port); } catch (err) { back(); throw err; }
+  return back;
+}
+/* how far a steering mirror stands from rest now, degrees: [turned in the plane, tipped out of it] */
+function steerPose(el) {
+  if (!el.steer || el.type !== 'mirror') return [0, 0];
+  const a = el.angle, t = el.tip || 0, back = driveOn(el);
+  try { return [el.angle - a, (el.tip || 0) - t]; } finally { back(); }
+}
+/* the drives as the page plays them, one a source: { id, from, to: [the drives], f: its slowest Hz, held }; only those
+   slow enough to watch */
+function driveGroups() {
+  const by = new Map();
+  for (const d of drivesNow()) {
+    const T = d.S.tones.filter(isSlow);
+    if (!T.length) continue;
+    const g = by.get(d.id) || { id: d.id, from: d.from, to: [], f: Infinity };
+    g.to.push(d); g.f = Math.min(g.f, ...T.map(t => t.f)); by.set(d.id, g);
+  }
+  return [...by.values()];
+}
+const drivesOf = el => drivesNow().filter(d => d.el === el);
+/* the slow tones of the drives that run: do any, their Hz ([…], each once, slowest first: a waveform that repeats by its
+   lowest), and what of them a cycle's steps depend on */
+const slowRun = () => drivesNow().filter(d => driveRuns(d.id) && d.S.tones.some(isSlow));
+const drivesMoving = () => slowRun().length > 0;
+const driveRates = () => [...new Set(slowRun().flatMap(d => {
+  const f0 = commonF0(d.S.tones, CYCLE / 4);
+  return f0 > 0 && d.S.tones.some(t => Math.abs(t.f - f0) < 1e-9 * f0) ? [f0] : d.S.tones.filter(isSlow).map(t => t.f);
+}))].sort((a, b) => a - b);
+const driveShape = () => slowRun().map(d => [d.el.id, d.port, d.S.dc, d.S.tones.map(t => [t.f, t.re, t.im])]);
 export function solve(lite) {
   const els = project.elements.filter(e => e.type === 'elec' && ELEC_KINDS[e.kind]), wires = (project.fibres || []).filter(F => F.wire);
   // with light in it, the bench as a whole (the trace's key) decides it
   const optical = wires.some(F => [F.a, F.b].some(p => { const E = getEl(p[0]); return E && E.type !== 'elec'; })) || project.elements.some(e => e.type === 'chopper');
   // what the network is: each block's settings and the wiring, not where a block sits on the bench
   const blocks = JSON.stringify([els.map(e => { const { x, y, angle, name, bench, sweeps, ...rest } = e; return rest; }), wires.map(F => [F.a, F.b])]);
-  // (lite: only what the wires carry to the steering mirrors, which no light decides: see steerLevels)
+  // (lite: only what the wires carry to the bench's own parts, which no light decides: see driven parts above)
   if (lite && liteMemo.key === blocks) return liteMemo.R;
   const key0 = lite ? '' : (optical ? restKey() + '|' + detFieldGen + '.' + FL.gen + '.' + DRV.gen + (STUDY.step ? '.study' + STUDY.n : '') : '') + '|' + blocks + (els.some(e => e.mod) ? '|' + MODS.rev : '');   // a mod's block: as its results stand
   // (and where a loop's solve stands: the open bench while it is worked out, the loop's answer once it is; asked for
@@ -971,7 +1035,7 @@ export function solve(lite) {
         const base = portsOf(E).length - elecExtra(E).length;
         elecExtra(E).forEach((P, k) => {
           // (through the actuator's own response, where it has one)
-          if (P.elec === 'in' && feed.has(pkey(E.id, base + k))) { const Fa = actFactors(E, P.name), S0 = input(E, base + k); drives.push({ el: E, port: P.name, S: Fa.length && !S0.refused ? through(S0, f => factorsH(Fa, f), S0.unit) : S0 }); }
+          if (P.elec === 'in' && feed.has(pkey(E.id, base + k))) { const Fa = actFactors(E, P.name), S0 = input(E, base + k); drives.push({ el: E, port: P.name, from: pkey(...feed.get(pkey(E.id, base + k))), S: Fa.length && !S0.refused ? through(S0, f => factorsH(Fa, f), S0.unit) : S0 }); }
         });
         // (a QPD read as its three outputs, each through time on its own)
         if (isDet(E) && elecExtra(E).length) { if (E.qpd) for (const ch of QPD_CH) dets.push({ el: E, ch }); else dets.push({ el: E }); }
@@ -992,7 +1056,7 @@ export function solve(lite) {
       }
       curDrives = drives;
       const OS = opticalSignals(drives, dets, stand.startsWith('|loopwait'));
-      for (const D of dets) {
+      meanBench(() => { for (const D of dets) {
         const E = D.el, n = portsOf(E).length, k = D.ch ? n - QPD_CH.length + QPD_CH.indexOf(D.ch) : n - 1;
         const P = OS.P.get(detKey(D)), why = E.type === 'detector' ? detectorReading(E).refused : '';
         if (why) { if (D.ch !== 'y' && D.ch !== 'sum') note(E, why); out.set(pkey(E.id, k), refusedSig('V', 'not read in this light model', 'its light is not read in this light model')); continue; }
@@ -1001,7 +1065,7 @@ export function solve(lite) {
         if (P.refused && D.ch !== 'y' && D.ch !== 'sum') note(E, 'Its light is not worked out (' + P.refused + '): neither is its output');
         if (!P.refused && !D.ch) light.set(E.id, P.dc);
         out.set(pkey(E.id, k), P.refused ? refusedSig('V', P.refused) : detOutput(E, P, m => note(E, m), D.ch));
-      }
+      } });
       for (const m of OS.notes) for (const { el: E, ch } of dets) if (ch !== 'y' && ch !== 'sum' && wires.some(F => F.a[0] === E.id)) note(E, m);
       optState = 2;
     }
@@ -1108,12 +1172,35 @@ export function solve(lite) {
     for (const m of L.notes) note(el, m);
   }
   if (lite) {
-    const lv = new Map();
-    for (const E of steerMirrors()) {
+    // what a wire's signal comes from: the blocks upstream of an output that make one, and is a photodiode among them
+    const roots = (src, seen, R) => {
+      const k = pkey(...src), E = getEl(src[0]);
+      if (seen.has(k) || !E) return R;
+      seen.add(k);
+      if (isDet(E)) { R.loop = true; return R; }
+      if (E.type === 'chopper') { R.els.push(E); return R; }
+      if (!ELEC_KINDS[E.kind]) return R;
+      const P = E.kind === 'thru' ? partner(E) : null, ins = [E, P].filter(Boolean).flatMap(B => wires.filter(F => F.b[0] === B.id).map(F => F.a));
+      if (!ins.length || (E.kind === 'lockin' && E.refsrc === 'int')) R.els.push(E);
+      for (const a of ins) roots(a, seen, R);
+      return R;
+    };
+    const lv = new Map(), all = [];
+    for (const E of project.elements) {
+      if (E.type === 'elec' || E.type === 'chopper') continue;
       const X = elecExtra(E), base = portsOf(E).length - X.length, o = {};
-      X.forEach((P, k) => { if (feed.has(pkey(E.id, base + k))) o[P.name] = input(E, base + k); });
-      lv.set(E.id, o);
+      X.forEach((P, k) => {
+        if (P.elec !== 'in' || !feed.has(pkey(E.id, base + k))) return;
+        const S = input(E, base + k), R = roots(feed.get(pkey(E.id, base + k)), new Set(), { els: [], loop: false });
+        const hz = e => (e.kind === 'lockin' ? e.fint : e.f), slow = R.els.filter(e => hz(e) > 0 && hz(e) <= SLOW_HZ);
+        const from = (slow.length ? slow : R.els).map(e => e.id);
+        all.push(o[P.name] = { S, loop: R.loop, from: from.length ? from : [feed.get(pkey(E.id, base + k))[0]], by: new Map() });
+      });
+      if (Object.keys(o).length) lv.set(E.id, o);
     }
+    // inputs that share a source play together, by the first of their sources
+    for (let more = true; more;) { more = false; for (const p of all) for (const q of all) if (p.from.some(i => q.from.includes(i)) && q.from.some(i => !p.from.includes(i))) { p.from = [...new Set([...p.from, ...q.from])]; more = true; } }
+    for (const p of all) { p.from.sort(); p.id = p.from[0]; }
     liteMemo = { key: blocks, R: lv };
     return lv;
   }
@@ -1450,7 +1537,12 @@ function applyDrive(el, v, port) {
   // loss, times the share its modes carry (as applyRf sets a horn's power)
   if (isLaser(el) && port === 'if') el.power = el.mmw ? 1000 * v * v / 50 * Math.pow(10, -(el.mmw.cl || 0) / 10) * rfBeam(el.mmw, el.mmw.ghz).g : 0;
   else if (isLaser(el) && port === 'fm') { const df = fmk(el) * 1e9 * v; el.wavelength = el.wavelength / (1 + el.wavelength * 1e-9 * df / 299792458); }
-  else if (isLaser(el)) el.power = el.power * Math.max(0, 1 + modk(el) / 100 * v);
+  else if (isLaser(el)) {
+    // (and the copies split from it, each its own share of it)
+    const k = Math.max(0, 1 + modk(el) / 100 * v);
+    if (el.type === 'source') for (const e of project.elements) if (e.type === 'source' && e !== el && splitRoot(e) === el) e.power *= k;
+    el.power *= k;
+  }
   else if (el.type === 'aom') el.eff = el.eff * Math.sin(Math.PI / 2 * v / vsat(el)) ** 2;
   else if (el.type === 'fcomp' && el.kind === 'aom') el._eta = Math.sin(Math.PI / 2 * v / vsat(el)) ** 2;
   else if (el.type === 'eom' || (el.type === 'fcomp' && (el.kind === 'eom' || el.kind === 'stretch')) || (el.type === 'pic' && el.kind === 'ps')) el._v = v;
@@ -1462,14 +1554,29 @@ function applyDrive(el, v, port) {
   else if (el.type === 'chopper') el._closed = !(v > 0.5);
 }
 /* trace the bench with something changed, read it, and put everything back as it was */
-function withOptics(apply, read) {
+function withOptics(apply, read, trace = traceSceneRaw) {
   traceScene();
   const keep = { T: lastTrace, K: lastTraceKey, ms: lastTraceMs, V: VSRC };
   const snap = project.elements.map(e => [e, Object.assign({}, e)]);
-  steer.hold++;                                     // from the mirrors at rest: each drive is set by hand here
-  try { apply(); levelSets = setsOf(snap); traceSceneRaw(); return read(); } finally {
-    steer.hold--; levelSets = null;
+  drv.hold++;                                       // from the parts at rest: each drive is set by hand here
+  try { apply(); levelSets = setsOf(snap); trace(); return read(); } finally {
+    drv.hold--; levelSets = null;
     for (const [e, s] of snap) { for (const k of Object.keys(e)) if (!(k in s)) delete e[k]; Object.assign(e, s); }
+    setLastTrace(keep.T); setLastTraceKey(keep.K); setLastTraceMs(keep.ms); setVSRC(keep.V);
+    statsCache.clear(); diffCache.clear(); binCache.clear();
+  }
+}
+/* the bench read with its drives at their means, where one is shown at a moment of its own: what a photodetector's output
+   takes from the bench beside its light through time (its responsivity to the light there, the amplifiers' noise, a
+   horn's link) is the drive's, not the moment's the solve happened on. (In the diffracted field it is read as it stands:
+   that bench's field is not the page's to ask for) */
+function meanBench(read) {
+  if (lightMode() === 'field' || !drivesNow().some(d => driveTime(d.id) !== null)) return read();
+  traceScene();
+  const keep = { T: lastTrace, K: lastTraceKey, ms: lastTraceMs, V: VSRC };
+  drv.mean++;
+  try { traceSceneRaw(); return read(); } finally {
+    drv.mean--;
     setLastTrace(keep.T); setLastTraceKey(keep.K); setLastTraceMs(keep.ms); setVSRC(keep.V);
     statsCache.clear(); diffCache.clear(); binCache.clear();
   }
@@ -1673,6 +1780,315 @@ function driveTable(lo, hi, trace) {
     xs = all.map(q => q[0]); ys = all.map(q => q[1]);
   }
 }
+/* ---------- several drives at once ----------
+   Drives wired to one output move as one, and are one variable. Each variable's own table is traced with the others at
+   their means; then the bench is traced with all of them moved at once, at a few places. Where that is the product of
+   what each does alone (one modulator after another), or their changes added (two lasers on one photodiode), each is
+   worked out through time by itself and they are put together so. Where it is neither (both arms of an interferometer)
+   the ones that change each other's light are found in pairs and traced together, over every combination of their levels,
+   or, where several share one smooth cycle, along that cycle. The light is then read through time over one cycle, or over
+   the two cycles of two frequencies that share none, every pair of moments once: its tones are at n f1 + m f2. */
+const DRIVE_JOINT = 2048, JOINT_NMAX = 128;
+/* the one or two frequencies that every one of fs is made of, n f1 + m f2 with whole numbers up to JOINT_NMAX; null when
+   there are more */
+function clocksOf(fs) {
+  fs = [...new Set(fs)].sort((a, b) => a - b);
+  if (!fs.length) return [];
+  const T = L => L.map(f => ({ f })), one = commonF0(T(fs), JOINT_NMAX);
+  if (one) return [one];
+  const sets = [];
+  for (const f of fs) { const s = sets.find(q => commonF0(T([...q, f]), JOINT_NMAX)); if (s) s.push(f); else sets.push([f]); }
+  if (sets.length === 2) return sets.map(q => commonF0(T(q), JOINT_NMAX)).sort((a, b) => a - b);
+  // (a carrier and its sidebands: the spacing, and the carrier)
+  const c = [...new Set([...fs.slice(0, 6), ...fs.slice(1, 12).map((f, i) => +(f - fs[i]).toPrecision(9))])].filter(f => f > 0).sort((a, b) => a - b);
+  for (const a of c) for (const b of c) if (b > a && fs.every(f => clockAt([a, b], f))) return [a, b];
+  return null;
+}
+/* where f stands on the clocks, [n, m], or null */
+function clockAt(K, f) {
+  const whole = x => Math.abs(x - Math.round(x)) <= 1e-7 * Math.max(1, Math.abs(x)) && Math.abs(x) <= JOINT_NMAX + 0.5;
+  if (whole(f / K[0]) && Math.round(f / K[0])) return [Math.round(f / K[0]), 0];
+  if (K.length < 2) return null;
+  for (let k = 0; k <= JOINT_NMAX; k++) for (const m of k ? [k, -k] : [0]) { const n = (f - m * K[1]) / K[0]; if (Math.abs(n) <= JOINT_NMAX + 0.5 && Math.abs(n - Math.round(n)) * K[0] <= 1e-8 * f) return [Math.round(n), m]; }
+  return null;
+}
+/* a signal over the clocks' cycles, M moments of each: dep 0 a level, 1 or 2 one clock's (M values), 3 both (M x M, the
+   first clock's moment running fastest). A long series is smoothed by Lanczos's factors, as oneCycle's is (raw: not) */
+function overClocks(S, K, M, raw) {
+  const at = S.tones.map(t => clockAt(K, t.f)), dep = at.reduce((d, q) => d | (q[0] ? 1 : 0) | (q[1] ? 2 : 0), 0);
+  const top = i => Math.max(0, ...at.map(q => Math.abs(q[i]))), nm = [top(0) + 1, top(1) + 1], long = !raw && S.tones.length >= 10;
+  const lz = (n, i) => { const u = long ? Math.PI * n / nm[i] : 0; return u ? Math.sin(u) / u : 1; };
+  const v = new Float64Array(dep === 0 ? 1 : dep === 3 ? M * M : M).fill(S.dc);
+  const cs = Float64Array.from({ length: M }, (_, m) => Math.cos(2 * Math.PI * m / M)), sn = Float64Array.from({ length: M }, (_, m) => Math.sin(2 * Math.PI * m / M));
+  S.tones.forEach((t, i) => {
+    const [n, m] = at[i], g = lz(n, 0) * lz(m, 1), re = g * t.re, im = g * t.im;
+    if (dep === 3) for (let b = 0; b < M; b++) for (let a = 0; a < M; a++) { const p = (((n * a + m * b) % M) + M) % M; v[b * M + a] += re * cs[p] - im * sn[p]; }
+    else { const h = dep === 1 ? n : m; for (let a = 0; a < M; a++) { const p = (((h * a) % M) + M) % M; v[a] += re * cs[p] - im * sn[p]; } }
+  });
+  return { dep, v };
+}
+/* the signal whose waveform over the clocks is w (dep as overClocks) */
+function fromClocks(w, dep, K, M, unit) {
+  const out = zero(unit);
+  if (!dep) { out.dc = w[0]; return out; }
+  const put = (f, re, im) => { if (Math.abs(f) <= 1e-9 * K[0]) out.dc += re; else if (Math.abs(f) <= 1e10) addTone(out.tones, Math.abs(f), re, f > 0 ? im : -im); };
+  if (dep !== 3) {
+    const re = Float64Array.from(w), im = new Float64Array(M), f0 = K[dep - 1];
+    elecFft(re, im);
+    out.dc = re[0] / M;
+    for (let n = 1; n <= Math.min(NH, M / 2 - 1); n++) put(n * f0, 2 * re[n] / M, 2 * im[n] / M);
+    return tidy(out);
+  }
+  const R = [], I = [], H = Math.min(NH, M / 2 - 1);
+  for (let b = 0; b < M; b++) { const re = w.slice(b * M, (b + 1) * M), im = new Float64Array(M); elecFft(re, im); R.push(re); I.push(im); }
+  const list = [];
+  for (let n = 0; n <= H; n++) {
+    const re = Float64Array.from(R, r => r[n]), im = Float64Array.from(I, r => r[n]);
+    elecFft(re, im);
+    for (let m = n ? -H : 0; m <= H; m++) { const q = (m + M) % M, s = n || m ? 2 / (M * M) : 1 / (M * M); list.push([n * K[0] + m * K[1], s * re[q], s * im[q]]); }
+  }
+  // (of thousands of products, those that count)
+  const mag = q => Math.hypot(q[1], q[2]), top = Math.max(...list.map(mag));
+  for (const q of list.filter(l => mag(l) > 1e-8 * top).sort((a, b) => mag(b) - mag(a)).slice(0, 4000)) put(...q);
+  return tidy(out);
+}
+/* The light through time from its readings Y at every combination of the axes' nodes (the first axis fastest). An axis:
+   { n, at: { dep, w } } with w its nodes' weights at each moment, moment by moment; the light is the sum over the nodes
+   of the product of the axes' weights. */
+function overNodes(Y, axes, M) {
+  const part = d => {                                        // the axes of one clock (or none), their weights multiplied out
+    let n = 1, w = new Float64Array(d ? M : 1).fill(1);
+    const rows = w.length;
+    for (const A of axes) if (d ? A.at.dep === d : !A.at.dep) {
+      const q = new Float64Array(rows * n * A.n);
+      for (let r = 0; r < rows; r++) for (let j = 0; j < A.n; j++) for (let i = 0; i < n; i++) q[(r * A.n + j) * n + i] = w[r * n + i] * A.at.w[r * A.n + j];
+      w = q; n *= A.n;
+    }
+    return { n, w, rows };
+  };
+  // the nodes put in the parts' order: still, first clock, second, both
+  const order = [0, 1, 2, 3].map(d => axes.map((A, i) => i).filter(i => axes[i].at.dep === d)), stride = [];
+  axes.reduce((s, A, i) => (stride[i] = s, s * A.n), 1);
+  const offs = ids => ids.reduce((L, i) => { const o = []; for (let j = 0; j < axes[i].n; j++) for (const l of L) o.push(l + j * stride[i]); return o; }, [0]);
+  const O = order.map(offs), P0 = part(0), P1 = part(1), P2 = part(2), X = order[3], nx = O[3].length, dep = axes.reduce((d, A) => d | A.at.dep, 0);
+  const wx = (r, k) => { let g = 1; for (const i of X) { const A = axes[i]; g *= A.at.w[r * A.n + k % A.n]; k = Math.floor(k / A.n); } return g; };
+  const Ra = dep & 1 ? M : 1, Rb = dep & 2 ? M : 1, out = new Float64Array(Ra * Rb), row = new Float64Array(Ra);
+  for (let x = 0; x < nx; x++) {
+    // T[b node][a moment]
+    const T = O[2].map(ob => {
+      const t = new Float64Array(Ra);
+      O[1].forEach((oa, a) => {
+        let y = 0; for (let s = 0; s < P0.n; s++) y += P0.w[s] * Y[O[0][s] + oa + ob + O[3][x]];
+        if (y) for (let r = 0; r < Ra; r++) t[r] += y * P1.w[(P1.rows > 1 ? r : 0) * P1.n + a];
+      });
+      return t;
+    });
+    for (let b = 0; b < Rb; b++) {
+      row.fill(0);
+      for (let k = 0; k < P2.n; k++) { const g = P2.w[(P2.rows > 1 ? b : 0) * P2.n + k]; if (g) for (let r = 0; r < Ra; r++) row[r] += g * T[k][r]; }
+      for (let r = 0; r < Ra; r++) out[b * Ra + r] += row[r] * (nx > 1 || X.length ? wx(b * Ra + r, x) : 1);
+    }
+  }
+  return { dep, w: out };
+}
+/* the nodes' weights of a table's spline at v (one a moment), averaged over Gaussian noise of rms sd on it (three points,
+   right to the noise's fourth power): the light, or its slope */
+const GH3 = [[0, 2 / 3], [Math.sqrt(3), 1 / 6], [-Math.sqrt(3), 1 / 6]];
+function splineWeights(xs, v, sd, slope) {
+  const n = xs.length, w = new Float64Array(v.length * n);
+  for (let j = 0; j < n; j++) {
+    const s = driveSpline(xs, xs.map((_, i) => (i === j ? 1 : 0))), f = slope ? s.P1 : s.P;
+    for (let r = 0; r < v.length; r++) { let y = 0; if (sd > 0) for (const [z, g] of GH3) y += g * f(v[r] + z * sd); else y = f(v[r]); w[r * n + j] = y; }
+  }
+  return w;
+}
+/* the weights of N even moments of a cycle at M (trigonometric interpolation) */
+function cycleWeights(N, M) {
+  const k = M / N, d = new Float64Array(M), w = new Float64Array(M * N);
+  for (let r = 0; r < M; r++) { if (N === M) { d[r] = r ? 0 : 1; continue; } let s = 1; for (let h = 1; h < N / 2; h++) s += 2 * Math.cos(2 * Math.PI * h * r / M); d[r] = (s + Math.cos(Math.PI * N * r / M)) / N; }
+  for (let r = 0; r < M; r++) for (let j = 0; j < N; j++) w[r * N + j] = d[(r - j * k + M) % M];
+  return w;
+}
+/* Variables V (one table each) traced together. read(L) reads the bench with variables set, L a list of [variable, level],
+   the rest at their means; late() says a reading is still to come. Gives sig(j), the light on photodiode j, or why not */
+function jointLight(V, dets, read, late) {
+  const K = clocksOf(V.flatMap(q => q.S.tones.map(t => t.f)));
+  if (!K) return { why: 'more than two frequencies that share no period' };
+  if (V.some(q => q.S.tones.length > 400)) return { why: 'too many tones' };
+  let M = CYCLE;
+  const wave = () => V.map(q => overClocks(q.S, K, M, q.kind === 'chop'));
+  let W = wave();
+  if (W.some(q => q.dep === 3)) { M = CYCLE / 2; W = wave(); }
+  // the axes: a chopper open and shut, a laser's power at its ends, a table's levels, or several along their one smooth cycle
+  const thin = q => {                                        // (as few of its levels as give the rest)
+    let xs = q.xs, ys = q.ys;
+    while (xs.length >= 17 && xs.length % 2) {
+      const X = xs.filter((_, i) => i % 2 === 0), Y = ys.filter((_, i) => i % 2 === 0);
+      if (!dets.every((_, j) => { const y = ys.map(r => r[j]), sc = Math.max(...y.map(Math.abs)), P = driveSpline(X, Y.map(r => r[j])).P; return xs.every((x, i) => Math.abs(P(x) - y[i]) <= 8 * DRIVE_TOL * sc); })) break;
+      xs = X; ys = Y;
+    }
+    return xs.slice();
+  };
+  const hOf = q => Math.max(Math.sqrt(3) * q.sd, 1e-3 * (q.hi - q.lo));
+  const curveOf = (ids, N) => {
+    const noisy = ids.filter(i => V[i].sd > 0), nodes = [], k = M / N;
+    for (const [i, s] of [[-1, 0], ...noisy.flatMap(i => [[i, 1], [i, -1]])]) for (let t = 0; t < N; t++) nodes.push(ids.map(q => [q, W[q].v[W[q].dep ? t * k : 0] + (q === i ? s * hOf(V[q]) : 0)]));
+    return { kind: 'curve', ids, N, noisy, nodes, n: nodes.length };
+  };
+  const table = i => { const xs = thin(V[i]); return { kind: 'table', ids: [i], xs, nodes: xs.map(x => [[i, x]]), n: xs.length }; };
+  const still = i => { const h = hOf(V[i]); return { kind: 'still', ids: [i], h, nodes: [0, h, -h].map(d => [[i, V[i].S.dc + d]]), n: 3 }; };
+  let axes = [];
+  const tabs = [new Set(), new Set(), new Set(), new Set()];
+  V.forEach((q, i) => {
+    if (q.kind === 'chop') axes.push({ kind: 'line', ids: [i], xs: [0, 1], nodes: [[[i, 0]], [[i, 1]]], n: 2 });
+    else if (q.kind === 'line') axes.push({ kind: 'line', ids: [i], xs: [q.lo, q.hi], nodes: [[[i, q.lo]], [[i, q.hi]]], n: 2 });
+    else if (!W[i].dep) axes.push(still(i));
+    else tabs[W[i].dep].add(i);
+  });
+  // (a waveform followed by N moments of its cycle, to a thousandth of its swing)
+  const smooth = (v, N) => { const c = cycleWeights(N, M), y = Float64Array.from({ length: N }, (_, t) => v[t * M / N]); let lo = Infinity, hi = -Infinity, e = 0; for (const x of v) { lo = Math.min(lo, x); hi = Math.max(hi, x); } for (let r = 0; r < M; r++) { let s = 0; for (let t = 0; t < N; t++) s += c[r * N + t] * y[t]; e = Math.max(e, Math.abs(s - v[r])); } return e <= 1e-3 * (hi - lo); };
+  for (const d of [1, 2, 3]) {
+    const ids = [...tabs[d]], T = ids.map(table);
+    if (d < 3 && ids.length > 1) {
+      let N = 32; while (N < M && !ids.every(i => smooth(W[i].v, N))) N *= 2;
+      const C = curveOf(ids, N);
+      if (C.n < T.reduce((p, A) => p * A.n, 1)) { axes.push(C); continue; }
+    }
+    axes.push(...T);
+  }
+  // the readings, refined along each axis until each follows the light with the others anywhere
+  const kept = new Map(), hist = new Map();
+  let Y;
+  for (;;) {
+    const total = axes.reduce((p, A) => p * A.n, 1);
+    if (total > DRIVE_JOINT) return { why: 'more than ' + DRIVE_JOINT + ' settings of the drives together to trace', lost: true };
+    Y = dets.map(() => new Float64Array(total));
+    for (let q = 0; q < total; q++) {
+      const L = []; let k = q; for (const A of axes) { L.push(...A.nodes[k % A.n]); k = Math.floor(k / A.n); }
+      L.sort((a, b) => a[0] - b[0]);
+      const key = L.join(';'), r = kept.get(key) || read(L); kept.set(key, r);
+      r.forEach((y, j) => { Y[j][q] = y; });
+    }
+    if (late()) return { late: true };
+    let more = false, stride = 1;
+    axes = axes.map((A, a) => {
+      const st = stride; stride *= A.n;
+      if (A.kind !== 'table' && A.kind !== 'curve' || A.kind === 'curve' && A.N >= M) return A;
+      const bad = new Set(); let worst = 0;
+      const c = A.kind === 'curve' ? cycleWeights(A.N / 2, A.N) : null;
+      const drop = A.kind === 'table' ? A.xs.map((_, m) => (m && m < A.n - 1 ? splineWeights(A.xs.filter((_, i) => i !== m), [A.xs[m]], 0, false) : null)) : null;
+      dets.forEach((_, j) => {
+        let sc = 0; for (const y of Y[j]) sc = Math.max(sc, Math.abs(y));
+        const lim = Math.max(16 * DRIVE_TOL, ...A.ids.map(i => 2 * Math.max(V[i].grain[j], V[i].floors[j]))) * sc;
+        for (let q = 0; q < total; q++) {
+          if (Math.floor(q / st) % A.n) continue;           // (each line along this axis, from its first node)
+          const y = i => Y[j][q + i * st];
+          if (drop) for (let m = 1; m < A.n - 1; m++) { let s = 0; for (let i = 0; i < A.n - 1; i++) s += drop[m][i] * y(i < m ? i : i + 1); const e = Math.abs(s - y(m)); if (sc) worst = Math.max(worst, e / sc); if (e > lim) { bad.add(m - 1); bad.add(m); } }
+          else for (let u = 0; u < A.n; u += A.N) for (let r = 1; r < A.N; r += 2) { let s = 0; for (let t = 0; t < A.N / 2; t++) s += c[r * A.N / 2 + t] * y(u + 2 * t); const e = Math.abs(s - y(u + r)); if (sc) worst = Math.max(worst, e / sc); if (e > lim) bad.add(r); }
+        }
+      });
+      if (!bad.size) return A;
+      // (a floor, as driveTable's: two refinements in a row that do not halve a small miss)
+      const H = hist.get(a) || []; hist.set(a, H); H.push(worst);
+      const n = H.length;
+      if (n >= 3 && worst <= DRIVE_FLOOR && H[n - 1] > H[n - 2] / 2 && H[n - 2] > H[n - 3] / 2) return A;
+      more = true;
+      if (A.kind === 'curve') return curveOf(A.ids, A.N * 2);
+      const xs = [...A.xs, ...[...bad].map(m => (A.xs[m] + A.xs[m + 1]) / 2)].sort((p, q) => p - q);
+      return { ...A, xs, nodes: xs.map(x => [[A.ids[0], x]]), n: xs.length };
+    });
+    if (!more) break;
+  }
+  // the weights of each axis: for the light, and for its slope with the drive whose noise it is (i)
+  const weights = (A, i) => {
+    const k = A.ids[0], q = V[k], D = W[k];
+    if (A.kind === 'line') { const [a, b] = A.xs, w = new Float64Array(D.v.length * 2); D.v.forEach((v, r) => { const t = (v - a) / (b - a); w[2 * r] = i === k ? -1 / (b - a) : 1 - t; w[2 * r + 1] = i === k ? 1 / (b - a) : t; }); return { dep: D.dep, w }; }
+    if (A.kind === 'still') { const c = q.sd * q.sd / (2 * A.h * A.h); return { dep: 0, w: i === k ? [0, 1 / (2 * A.h), -1 / (2 * A.h)] : [1 - 2 * c, c, c] }; }
+    if (A.kind === 'table') return { dep: D.dep, w: splineWeights(A.xs, D.v, q.sd, i === k) };
+    const dep = A.ids.reduce((d, p) => d | W[p].dep, 0), c = cycleWeights(A.N, M), w = new Float64Array(M * A.n);
+    for (let r = 0; r < M; r++) for (let t = 0; t < A.N; t++) {
+      const g = c[r * A.N + t], o = r * A.n;
+      if (!A.ids.includes(i)) w[o + t] = g;
+      A.noisy.forEach((p, z) => {
+        const h = hOf(V[p]), u = o + (1 + 2 * z) * A.N + t;
+        if (i === p) { w[u] = g / (2 * h); w[u + A.N] = -g / (2 * h); }
+        else if (!A.ids.includes(i)) { const e = V[p].sd * V[p].sd / (2 * h * h); w[u] += e * g; w[u + A.N] += e * g; w[o + t] -= 2 * e * g; }
+      });
+    }
+    return { dep, w };
+  };
+  const base = axes.map(A => ({ n: A.n, at: weights(A, -1) })), noisy = V.map((q, i) => i).filter(i => V[i].sd > 0);
+  const slopes = noisy.map(i => axes.map((A, a) => (A.ids.includes(i) ? { n: A.n, at: weights(A, i) } : base[a])));
+  return { traced: kept.size, sig: j => {
+    const L = overNodes(Y[j], base, M), out = fromClocks(L.w, L.dep, K, M, 'W');
+    noisy.forEach((i, z) => {
+      const g = overNodes(Y[j], slopes[z], M), n = mixer(fromClocks(g.w, g.dep, K, M, 'W'), Object.assign(zero(V[i].S.unit), { psd: V[i].S.psd }), 1).psd;
+      for (let k = 0; k < NF; k++) out.psd[k] += n[k];
+    });
+    return out;
+  } };
+}
+/* The light on each photodiode with several variables moving it (V, each with its table and per, what it does alone), put
+   together from what they do alone or worked out together. read and late as jointLight's. */
+function drivesTogether(V, per, dets, ref, read, late, notes) {
+  for (const q of V) { q.grain = q.grain || dets.map(() => 0); q.floors = q.floors || dets.map(() => 0); }
+  const n = V.length, all = V.map((_, i) => i), nJ = 6;
+  const lim = dets.map((_, j) => { const sc = Math.max(...V.flatMap(q => q.ys.map(r => Math.abs(r[j])))); return sc * Math.max(2 * 16 * DRIVE_TOL, ...V.map(q => 4 * Math.max(q.grain[j], q.floors[j]))); });
+  // a few places to try, each variable at a level of its table (a chopper shut in half of them)
+  const node = (i, t) => { const q = V[i], x = (0.137 + 0.6180339887 * (t + 1) * (2 * i + 1) + 0.31 * i) % 1; return q.kind === 'table' ? Math.floor(x * q.xs.length) : (t + i) % 3 === 0 ? 1 : 0; };
+  const list = (ids, t) => ids.map(i => [i, V[i].xs[node(i, t)]]), alone = (i, t, j) => V[i].ys[node(i, t)][j];
+  const mulOf = (y, j) => (ref[j] > 0 ? y.reduce((p, v) => p * v / ref[j], ref[j]) : NaN), addOf = (y, j) => y.reduce((p, v) => p + v - ref[j], ref[j]);
+  const near = (a, b, j) => Math.abs(a - b) <= Math.max(lim[j], 2 * 16 * DRIVE_TOL * Math.abs(b));
+  const probes = Array.from({ length: nJ }, (_, t) => read(list(all, t)));
+  if (late()) return { late: true };
+  // how each photodiode's light goes together: { how: 'mul' | 'add', of: the parts, each a variable's index, a set of
+  // them traced together, or another such }
+  const goes = (how, of, j) => probes.every((p, t) => near((how === 'mul' ? mulOf : addOf)(of.map(i => alone(i, t, j)), j), p[j], j));
+  const plan = dets.map((_, j) => (goes('mul', all, j) ? { how: 'mul', of: all } : goes('add', all, j) ? { how: 'add', of: all } : null));
+  if (plan.includes(null)) {
+    const pair = new Map();
+    if (n === 2) plan.forEach((p, j) => { if (!p) plan[j] = { how: 'mul', of: [all] }; });
+    else {
+      for (const i of all) for (const k of all) if (k > i) pair.set(i + ',' + k, [0, 1, 2, 3].map(t => read(list([i, k], t))));
+      if (late()) return { late: true };
+      const rel = (i, k, j) => { const P = pair.get(Math.min(i, k) + ',' + Math.max(i, k)), ok = f => P.every((p, t) => near(f([alone(i, t, j), alone(k, t, j)], j), p[j], j)); return ok(mulOf) ? 'mul' : ok(addOf) ? 'add' : 'x'; };
+      const sets = (items, joined) => { const out = []; for (const i of items) { const hit = out.filter(s => s.some(k => joined(i, k))); const s = [i, ...hit.flat()]; for (const h of hit) out.splice(out.indexOf(h), 1); out.push(s); } return out; };
+      const tried = new Map(), at = (ids, t) => { const k = ids.join() + '|' + t; if (!tried.has(k)) tried.set(k, read(list(ids, t))); return tried.get(k); };
+      dets.forEach((_, j) => {
+        if (plan[j]) return;
+        const groups = sets(all, (i, k) => rel(i, k, j) === 'x').map(s => s.sort((a, b) => a - b));
+        // (those whose changes add are put together first, then multiplied by the rest)
+        const adds = sets(groups, (a, b) => a.some(i => b.some(k => rel(i, k, j) === 'add'))), P = { how: 'mul', of: adds.map(s => (s.length === 1 ? s[0] : { how: 'add', of: s })) };
+        const val = (q, t) => (Array.isArray(q) ? (q.length === 1 ? alone(q[0], t, j) : at(q, t)[j]) : (q.how === 'mul' ? mulOf : addOf)(q.of.map(o => val(o, t)), j));
+        // (and tried against them all moved at once: if that is not it, they are all worked out together)
+        plan[j] = groups.length > 1 && probes.every((p, t) => near(val(P, t), p[j], j)) ? P : { how: 'mul', of: [all] };
+      });
+      if (late()) return { late: true };
+    }
+  }
+  // each set of them that has to be, traced together once for every photodiode that needs it
+  const need = new Map(), J = new Map();
+  const walk = (q, j) => { if (Array.isArray(q)) { if (q.length > 1) { const k = q.join(); if (!need.has(k)) need.set(k, []); need.get(k).push(j); } } else if (typeof q === 'object') q.of.forEach(o => walk(o, j)); };
+  plan.forEach(walk);
+  let lost = false;
+  for (const [k, js] of need) {
+    const ids = k.split(',').map(Number), own = ids.map(i => ({ ...V[i], ys: V[i].ys.map(r => js.map(j => r[j])), grain: js.map(j => V[i].grain[j]), floors: js.map(j => V[i].floors[j]) }));
+    const L = jointLight(own, js, l => { const r = read(l.map(([i, v]) => [ids[i], v])); return js.map(j => r[j]); }, late);
+    if (L.late) return { late: true };
+    if (L.lost) lost = true;
+    if (L.why) notes.push('The light depends on ' + ids.map(i => V[i].d.el.name).join(' and ') + ' together, with ' + L.why + ': not worked out');
+    J.set(k, { ...L, js });
+  }
+  const make = (q, j) => {
+    if (typeof q === 'number') return per[q][j];
+    if (Array.isArray(q)) { if (q.length === 1) return per[q[0]][j]; const L = J.get(q.join()); return L.why ? refusedSig('W', 'drives that change each other\u2019s light, not followed together') : L.sig(L.js.indexOf(j)); }
+    const S = q.of.map(o => make(o, j)), no = S.find(s => s.refused);
+    if (no || S.length === 1) return no || S[0];
+    if (q.how === 'mul') return S.reduce((P, s) => mixer(P, scaled(s, 1 / ref[j]), 1));
+    const P = S.reduce((a, s) => sum(a, s, 1, 1)); P.dc -= (S.length - 1) * ref[j]; return P;
+  };
+  return { at: j => make(plan[j], j), lost };
+}
 /* What the photodiodes read with the drives on, as opticalRun works it out: the last few answers kept, so a bench come
    back to (an Undo) has its own at once. It traces the bench at every level of every drive, up to hundreds of times: on
    the page for at most DRV.HERE ms, and where that is not enough all of it in the field worker (DRV.slow: the bench whose
@@ -1684,7 +2100,7 @@ export const DRV = { kept: new Map(), landed: null, asked: '', slow: '', here: '
 const DRV_KEEP = 16, DRV_LATE = { late: true };
 function drvKeep(key, R) { DRV.kept.delete(key); DRV.kept.set(key, R); if (DRV.kept.size > DRV_KEEP) DRV.kept.delete(DRV.kept.keys().next().value); }
 function opticalSignals(drives, dets, wait) {
-  const key = restKey() + '|' + JSON.stringify(drives.map(d => [d.el.id, d.port, d.S ? [d.S.dc, d.S.tones, Array.from(d.S.psd)] : 0])) + '|' + dets.map(detKey);
+  const key = restKey() + '|' + JSON.stringify(drives.map(d => [d.el.id, d.port, d.from, d.S ? [d.S.dc, d.S.tones, Array.from(d.S.psd)] : 0])) + '|' + dets.map(detKey);
   const had = DRV.kept.get(key), away = !STUDY.step && !TEST_MODE && !DRV.failed && !!hooks.fieldWorker();
   if (had) {
     drvKeep(key, had);
@@ -1704,7 +2120,7 @@ function opticalSignals(drives, dets, wait) {
   const playing = hooks.playing();
   if (DRV.asked !== key && !(DRV.asked && playing) && !(wait && !playing)) {
     DRV.asked = key;
-    hooks.fwRequest('optical', 'optical', { drives: drives.map(d => ({ id: d.el.id, port: d.port, S: d.S })), dets: dets.map(D => ({ id: D.el.id, ch: D.ch })) }).then(o => {
+    hooks.fwRequest('optical', 'optical', { drives: drives.map(d => ({ id: d.el.id, port: d.port, from: d.from, S: d.S })), dets: dets.map(D => ({ id: D.el.id, ch: D.ch })) }).then(o => {
       if (DRV.asked === key) DRV.asked = '';
       if (!o) return;
       // (one the worker could not finish, a reading there still to come: worked out here after all)
@@ -1720,30 +2136,59 @@ function opticalSignals(drives, dets, wait) {
 }
 /* the field worker's side */
 export function opticalJob({ drives, dets }) {
-  const t0 = performance.now(), R = opticalRun(drives.map(d => ({ el: getEl(d.id), port: d.port, S: d.S })), dets.map(D => (D.ch ? { el: getEl(D.id), ch: D.ch } : { el: getEl(D.id) })));
+  const t0 = performance.now(), R = opticalRun(drives.map(d => ({ el: getEl(d.id), port: d.port, from: d.from, S: d.S })), dets.map(D => (D.ch ? { el: getEl(D.id), ch: D.ch } : { el: getEl(D.id) })));
   return { P: R.P, notes: R.notes, ms: performance.now() - t0 };
 }
 /* each photodiode's light through time, mW, given the drives: Map(id -> signal), and notes */
+/* Weak light that crosses the power floor as a drive moves is there at one level and gone at the next, a step no table of
+   levels follows: the bench is then traced with a lower floor, a hundredth each time, until the light is followed. */
+const FLOOR_DOWN = [1, 1e-2, 1e-4, 1e-6];
 function opticalRun(drives, dets) {
+  const floor = project.minPower;
+  let R = null;
+  try {
+    for (const k of FLOOR_DOWN) {
+      if (R && (!R.dropped || floor * k < 1e-9)) break;
+      project.minPower = floor * k;
+      R = opticalAt(drives, dets);
+      if (!R.lost) break;
+    }
+  } finally { project.minPower = floor; }
+  return { P: R.P, notes: R.notes };
+}
+function opticalAt(drives, dets) {
   // (the bench traced at a level and read; given up, on the page, once it has had its time)
-  let levels = 0;
-  const level = (apply, read) => { hooks.jobSaid({ level: ++levels }); if (DRV.until && performance.now() > DRV.until) throw DRV_LATE; return withOptics(apply, read); };
+  let levels = 0, lost = false, dropped = false;
+  const level = (apply, read, way) => { hooks.jobSaid({ level: ++levels }); if (DRV.until && performance.now() > DRV.until) throw DRV_LATE; return withOptics(apply, read, way); };
+  // (each level after the first with the light alone that its drives can change, where that can be told: engines/drive-reach.js)
+  const reach = driveReachOf(drives.map(d => d.el), dets.map(D => D.el));
+  const at = apply => (reach ? level(() => { apply(); reach.level(); }, read, reach.trace) : level(apply, read));
   FL.want.clear(); readLate.clear();
-  const analog = drives.filter(d => d.S), chops = drives.filter(d => !d.S);
-  const atMean = skip => { for (const d of analog) if (d !== skip) applyDrive(d.el, d.S.dc, d.port); };
-  const read = () => dets.map(readDet);
+  // (drives on one output, their signals the same: one variable, that sets them all)
+  const chops = drives.filter(d => !d.S), analog = [], same = new Map();
+  for (const d of drives) if (d.S) {
+    const k = d.from ? d.from + '|' + JSON.stringify([d.S.dc, d.S.tones, Array.from(d.S.psd)]) : '', q = k && same.get(k);
+    if (q) q.all.push(d); else { const v = { all: [d], S: d.S, el: d.el, port: d.port }; analog.push(v); if (k) same.set(k, v); }
+  }
+  const setTo = (d, v) => { for (const q of d.all) applyDrive(q.el, v, q.port); };
+  const atMean = skip => { for (const d of analog) if (d !== skip) setTo(d, d.S.dc); };
+  let ref = null;
+  const read = () => { dropped = dropped || lastTrace.dropped > 0; return reach && ref ? reach.read(j => readDet(dets[j]), ref) : dets.map(readDet); };
   // the beat notes on each photodiode as the drives stand at their means (the light's own tones move with a drive too: a
   // laser's frequency on a cavity's line moves its sidebands' beat)
   let beats = null;
   const beatOf = D => (D.ch ? qpdTones(D.el, D.ch) : pdSignal(D.el).tones).map(t => ({ f: t.f, amp: t.amp, ph: t.ph, incoh: t.incoh }));
-  const ref = drives.length ? level(() => atMean(null), () => { beats = dets.map(D => D.el.mmw && !D.el.mmw.part ? null : beatOf(D)); return read(); }) : read();
-  const per = [], notes = [];
+  ref = drives.length ? level(() => { atMean(null); if (reach) reach.mean(); }, () => { beats = dets.map(D => D.el.mmw && !D.el.mmw.part ? null : beatOf(D)); return read(); }, reach ? reach.traceMean : undefined) : read();
+  const per = [], vars = [], notes = [];       // (vars: what moves the light, with its table, for the ones that do so together)
   for (const d of chops) {
-    const shut = level(() => { atMean(null); applyDrive(d.el, 0); }, read), W = chopWave(d.el, 1);
+    const shut = at(() => { atMean(null); applyDrive(d.el, 0); }), W = chopWave(d.el, 1);
     // P = P_shut + (P_open - P_shut) w(t)
+    vars.push({ d, kind: 'chop', S: W, sd: 0, lo: 0, hi: 1, xs: [0, 1], ys: [shut, ref] });
     per.push(dets.map((_, j) => { const S = scaled(W, ref[j] - shut[j], 'W'); S.dc += shut[j]; return S; }));
   }
   for (const d of analog) {
+    // (a steady level and no noise: it stands there, as in every other trace)
+    if (!d.S.tones.length && !(elecNoiseRms(d.S, 0.01, 1e10) > 0)) continue;
     const S = d.S, C = oneCycle(S, CYCLE), Cf = oneCycle(S, CYCLE, true);
     // the drive's swing: from its waveform without the overshoot a cut-off series has (a square's
     // Gibbs ears are not in the square), so the bench is traced only where the drive really goes
@@ -1755,8 +2200,9 @@ function opticalRun(drives, dets) {
     if (!(hi - lo > 1e-12)) { lo -= 1e-3; hi += 1e-3; }
     // a laser's power, driven where it stays above zero, on a bench where nothing saturates: the
     // light everywhere is exactly in proportion to it, so its two ends give the whole straight line
-    if (linearDrive(d, lo, hi)) {
-      const [y0, y1] = [lo, hi].map(v => level(() => { atMean(d); applyDrive(d.el, v, d.port); }, read));
+    if (d.all.length === 1 && linearDrive(d, lo, hi)) {
+      const [y0, y1] = [lo, hi].map(v => at(() => { atMean(d); setTo(d, v); }));
+      vars.push({ d, kind: 'line', S, sd, lo, hi, xs: [lo, hi], ys: [y0, y1] });
       per.push(dets.map((_, j) => {
         const k = (y1[j] - y0[j]) / (hi - lo), out = zero('W');
         out.dc = y0[j] + k * (S.dc - lo);
@@ -1766,18 +2212,15 @@ function opticalRun(drives, dets) {
       }));
       continue;
     }
-    if (!S.tones.length && !(sd > 0)) {
-      // a steady level and no noise: the bench traced there is all of it
-      const y = level(() => { atMean(d); applyDrive(d.el, S.dc, d.port); }, read);
-      per.push(dets.map((_, j) => Object.assign(zero('W'), { dc: y[j] })));
-      continue;
-    }
-    const tb = driveTable(lo, hi, v => level(() => { atMean(d); applyDrive(d.el, v, d.port); }, read));
+    const tb = driveTable(lo, hi, v => at(() => { atMean(d); setTo(d, v); }));
     if (!tb) {
+      lost = true;
       notes.push('The light changes with ' + d.el.name + '\u2019s drive faster than ' + DRIVE_LVMAX + ' levels across its swing can follow: not worked out');
+      vars.push(null);
       per.push(dets.map(() => refusedSig('W', 'the light not followed through its drive')));
       continue;
     }
+    vars.push({ d, kind: 'table', S, sd, lo, hi, xs: tb.xs, ys: tb.ys, grain: tb.steps, floors: dets.map((_, j) => tb.floors[j] || 0) });
     // the drive's noise alone (no tones), and its noise with the tones taken out (for the time-varying slope)
     const noiseOnly = Object.assign(zero(S.unit), { psd: S.psd });
     per.push(dets.map((_, j) => {
@@ -1800,7 +2243,14 @@ function opticalRun(drives, dets) {
         return tidy(o);
       }
       if (!C) {
-        // tones that share no period: right only where the light is straight across the swing
+        // tones that share no period: over the cycles of the two frequencies they are made of, or, with more of them,
+        // right only where the light is straight across the swing
+        const K = S.tones.length <= 400 ? clocksOf(S.tones.map(t => t.f)) : null;
+        if (K) {
+          const L = overClocks(S, K, CYCLE), smooth = f => (sd > 0 ? v => GH3.reduce((a, [z, g]) => a + g * f(v + z * sd), 0) : f), o = fromClocks(Float64Array.from(L.v, smooth(P)), L.dep, K, CYCLE, 'W');
+          if (sd > 0) o.psd = mixer(fromClocks(Float64Array.from(L.v, smooth(sp.P1)), L.dep, K, CYCLE, 'W'), noiseOnly, 1).psd;
+          return o;
+        }
         const ls = sp.P1(S.dc), dev = Math.max(...tb.xs.map((v, m) => Math.abs(y[m] - (P(S.dc) + ls * (v - S.dc)))));
         if (dev > DRIVE_TOL * sc) {
           notes.push(d.el.name + '\u2019s drive has tones too far apart in frequency to follow the light through one period: not worked out');
@@ -1830,6 +2280,14 @@ function opticalRun(drives, dets) {
       return tidy(out);
     }));
   }
+  // several at once: together where they change each other's light
+  const pend = () => FL.want.size > 0 || readLate.size > 0;
+  const puts = vars.length > 1 && !vars.includes(null) && !pend() ? drivesTogether(vars, per, dets, ref, L => at(() => {
+    const set = new Map(L.map(([i, v]) => [vars[i].d, v]));
+    for (const d of analog) setTo(d, set.has(d) ? set.get(d) : d.S.dc);
+    for (const d of chops) if (set.has(d) && !set.get(d)) applyDrive(d.el, 0);
+  }), pend, notes) : null;
+  if (puts && puts.lost) lost = true;
   const R = new Map();
   // (readings of the field still being worked out: those detectors' light is too, and is asked for)
   if (FL.want.size || readLate.size) {
@@ -1843,14 +2301,13 @@ function opticalRun(drives, dets) {
     const no = per.find(q => q[j].refused);
     if (no) { R.set(detKey(D), no[j]); return; }
     if (!per.length) { P = zero('W'); P.dc = ref[j]; }
-    else if (per.length === 1) P = per[0][j];
-    else if (ref[j] > 0) { P = per[0][j]; for (let i = 1; i < per.length; i++) P = mixer(P, scaled(per[i][j], 1 / ref[j]), 1); }
-    else { P = zero('W'); for (const q of per) P = sum(P, q[j], 1, 1); P.dc -= (per.length - 1) * ref[j]; }   // none of it through: their changes add
+    else P = per.length === 1 ? per[0][j] : puts ? puts.late ? pendingSig('W') : puts.at(j) : pendingSig('W');
+    if (P.refused) { R.set(detKey(D), P); return; }
     P.unit = 'W';
     if (beats && beats[j]) P.beat = beats[j];
     R.set(detKey(D), P);
   });
-  return { P: R, notes: [...new Set(notes)] };
+  return { P: R, notes: [...new Set(notes)], lost, dropped };
 }
 /* a photodiode's output, from the light on it (mW, through time): a current for a bare
    diode, a voltage through the amplifier of a photodetector, with the beat notes the light
@@ -1918,8 +2375,9 @@ function rfMixerOutput(el, P, note) {
     if (src && src.mmw && src.mmw.tx === 'up') {
       const d = curDrives.find(q => q.el.id === ln.id && q.port === 'if');
       if (!d || !d.S) { note((src.name) + ' is an upconverter with nothing on its IF input: no carrier'); continue; }
-      // from the IF in to the IF out: the bench, traced at the horn's nominal power, gives the link's power gain
-      const G = ln.mw / Math.pow(10, src.mmw.dbm / 10) * Math.pow(10, -src.mmw.cl / 10) * gcl;
+      // from the IF in to the IF out: what arrives against what the horn sends as the bench is traced (its nominal power
+      // times what its drive makes of it) gives the link's power gain
+      const G = ln.mw / Math.pow(10, src.mmw.dbm / 10) * src.power / sourceMw(src) * Math.pow(10, -src.mmw.cl / 10) * gcl;
       out = sum(out, mixer(scaled(d.S, Math.sqrt(G), 'V'), tone(fif, ph), 1), 1, 1);
       continue;
     }
@@ -2062,7 +2520,7 @@ function servoRows(el) {
 /* what the loop's solve (engines/loop.js) works with: the blocks' own signal arithmetic, and the light's */
 export const ELEC_IN = { zero, through, mixer, sum, pole, ELEC_FILTER, addTone, tidy, sideTone, FG, NF, KT, lockin, lockinSine, biasTee, comparator,
   customDcSignal, customDcValue, daq, applyDrive, withOptics, readDet, levelCavs, detOutput, detKey, lateIx, isOff: el => !!(el.off && NET_SIZE.elec[el.kind] && NET_SIZE.elec[el.kind].style === 'case'),
-  servoH, clipSig, refusedSig, steer, restKey, exactTones, fmk, piezoK: el => num(el.piezoK, 20), modk, LOCKIN_I, LOCKIN_AC_FC, LOCKIN_OUT_FS, partner };
+  servoH, clipSig, refusedSig, drv, restKey, exactTones, fmk, piezoK: el => num(el.piezoK, 20), modk, LOCKIN_I, LOCKIN_AC_FC, LOCKIN_OUT_FS, partner };
 export const ELEC = {
   KINDS: ELEC_KINDS,
   YELLOW: ELEC_YELLOW,
@@ -2088,7 +2546,7 @@ export const ELEC = {
   chopperReadout: elecChopperReadout,
   moreReadout: elecMoreReadout,
   ports: portList,
-  steerOn, steerKey, steerPose, steerMoving, steerTones, steerRates, steerShape,
+  driveOn, driveKey, steerPose, drivesMoving, driveGroups, drivesOf, driveLevel, driveRates, driveShape,
   names: elecNames,
   label: el => ELEC_KINDS[el.kind] ? ELEC_KINDS[el.kind].label : 'Electronics',
 };

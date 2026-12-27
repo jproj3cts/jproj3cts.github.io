@@ -2,8 +2,7 @@
    input, and the modulator's own built-in drive. They are one physical thing, so a photodiode must read the same DC and
    harmonics from each, at any speed. Where they agree is held here. Where they do not yet is written down as `todo`, with
    the true answer: a phase modulator driven fast by a wire makes no sidebands, so a delay after it turns none of its phase
-   into power; and two parts driven together are worked out one at a time and multiplied, which is wrong where their
-   light interferes, at any speed. (PLANS.md, "Modulation: one system"; each becomes a plain test as it is put right.) */
+   into power. (PLANS.md, "Modulation: one system"; it becomes a plain test when it is put right.) */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { workerShim } from '../../../shared/worker/shim.js';
@@ -72,7 +71,7 @@ test('two amplitude modulators in a row on one generator read as the two stepped
   const F = [fib('L', 0, 'M', 0), fib('M', 1, 'N', 0), fib('N', 1, 'P', 0)], E = v => [las(), eom('M', { bias: 90 + 180 * v / VPI }), eom('N', { bias: 90 + 180 * v / VPI }), pd('P')];
   same(read([...E(0), gen(1e3)], F, [['M', 'mod'], ['N', 'mod']], 1e3), stepped(E, F), 'at 1 kHz');
 });
-test('one generator on both arms of an interferometer moves nothing: the arms keep step', { todo: 'drives are worked out one at a time and multiplied (step 4)' }, () => {
+test('one generator on both arms of an interferometer moves nothing: the arms keep step', () => {
   for (const id of ['P', 'Q']) {
     const still = read(both(), BOTH, [], 0, id)[0], S = read([...both(), gen(1e3)], BOTH, [['M', 'mod'], ['N', 'mod']], 1e3, id);
     S.forEach((v, i) => assert.ok(Math.abs(v - (i ? 0 : still)) < 0.02, id + ', harmonic ' + i + ': ' + S.map(x => x.toPrecision(4)) + ' V, standing ' + still.toPrecision(4) + ' V'));

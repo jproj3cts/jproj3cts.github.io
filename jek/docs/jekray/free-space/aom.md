@@ -33,7 +33,7 @@ Light at a different frequency offset from its laser makes no steady fringes wit
 
 ### A drive
 
-The AOM's RF level is also an electrical input. Wired to a signal from the [electronics](/jek/docs/jekray/electronics/), it sets the efficiency, and so the power in the order, through time, as an amplitude modulator.
+The AOM's RF level is also an electrical input. Wired to a signal from the [electronics](/jek/docs/jekray/electronics/), it sets the efficiency, and so the power in the order, through time, as an amplitude modulator. With a wire on it the efficiency set is reached at the full RF voltage, so 0 V sends nothing into the order, [on the bench](/jek/docs/jekray/electronics/#on-the-bench) as in what a photodiode reads.
 
 ## Settings
 

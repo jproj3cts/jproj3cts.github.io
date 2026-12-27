@@ -1442,6 +1442,9 @@
   .rt-dock .rt-tol-vars .rt-tolpm:focus { background: var(--jek-well); border-color: var(--jek-line-2); outline: none; text-align: left; }
   .rt-dock .rt-tol-vars .rt-tolpm::placeholder { color: var(--jek-ink-soft); font-weight: 400; }
   /* the Sweeps dock's Play list and Tolerance's spreads */
+  .rt-driveline { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.6rem; margin-top: 0.5rem; font-size: 0.875rem; }
+  .rt-driveline .rt-play { width: auto; flex: none; }
+  .rt-driveline .rt-play-icon { min-width: 2.2rem; padding: 0.25rem 0.5rem; }
   .rt-swtable { width: 100%; border-collapse: collapse; font-size: 0.875rem; font-variant-numeric: tabular-nums; }
   .rt-swtable th { white-space: nowrap; text-align: right; font-size: 0.8125rem; font-weight: 700; color: var(--jek-ink); padding: 0.1rem 0.3rem 0.25rem; border-bottom: 1px solid var(--jek-line-2); }
   .rt-swtable th:nth-child(2), .rt-swtable th:nth-child(6), .rt-swtable th:nth-child(9) { text-align: left; }

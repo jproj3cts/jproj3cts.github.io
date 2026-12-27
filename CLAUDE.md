@@ -83,8 +83,8 @@ through `core/hooks.js`.
   (`draw`, `hit`, `panel`). Registries: `parts/registry.js` (`PARTS`; every palette's rows and groups are its parts' own
   `picker` and `groups`, `PALETTE_PARTS` / `PALETTE_GROUPS`: free space many parts, fibre `fcomp`, circuits `elec`, RF `rf`,
   photonic `pic`), `ui/parts/registry.js` (`PART_UI`).
-- **Physics**: ray/beam tracing `engines/trace.js` (by part type); diffracted field `field.js`, `field2d.js`,
-  `diffraction.js`; cavities `cavity.js`; fibre networks `fibre.js`, `fibre-face.js` (the Bragg grating's coupled-mode model in `core/fbg.js`); electronics `elec.js` (a steering mirror, `steer: true`, stands where its turn and tip inputs put it: posed for a trace by `steerOn`, its pose in the trace's key `steerKey`, rest in the file; slow drives played by `ui/steer.js`);
+- **Physics**: ray/beam tracing `engines/trace.js` (by part type; which surfaces a ray can meet at all `engines/reach.js`, by `surfCircle`: a new kind of surface must lie inside its circle; which light a driven part can change `engines/drive-reach.js`); diffracted field `field.js`, `field2d.js`,
+  `diffraction.js`; cavities `cavity.js`; fibre networks `fibre.js`, `fibre-face.js` (the Bragg grating's coupled-mode model in `core/fbg.js`); electronics `elec.js` (a part on a wire stands where its signal puts it: `applyDrive`, the one law an input, set for the length of a trace by `driveOn`, in the trace's key `driveKey`, rest in the file; drives of 5 Hz or slower move on Play, `ui/drives.js`, on the clock in `state/clock.js`);
   photonic chips `pic.js`; RF `rf-design.js`, `rf-sweep.js`; lens design `lens-*.js`; one particle's scattering `scatter.js`
   (Mie `core/mie.js`, dipole array `core/dda.js`) and, for a Particle part (`parts/particle.js`), its scattered light on the bench
   `scatter-light.js` (a probe one step out, then a cone of rays to each part that sees it, launched at the end of `traceSceneOnce`

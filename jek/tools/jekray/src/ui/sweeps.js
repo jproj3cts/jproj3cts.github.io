@@ -1,7 +1,7 @@
 import { reachHeld } from '../core/geometry.js';
 import { spmAsked } from '../core/pulses.js';
 import { V, future, project, selectedId } from '../state/project.js';
-import { CLOCK, CLOCK_ID, clockT, setClockT } from '../state/clock.js';
+import { CLOCK, CLOCK_ID, clockT, setClockT, drivesHold } from '../state/clock.js';
 import { fieldDec, getEl, lightOf, serialize } from '../state/elements.js';
 import { holdTrace, keepTraceFrom, lastTrace, lastTraceKey, lastTraceMs, loadGen, setLastTraceKey, traceAdoptable, traceAtHand, traceKeyNow, traceReadAtHand, traceScene, traceStoreCan } from '../engines/trace.js';
 import { lightMs } from '../engines/screen-stats.js';
@@ -47,7 +47,7 @@ import { fieldCardArg } from './field-card.js';
 
 export const playing = new Map();          // "id|path" → { id, path }
 /* The clock with no sweep playing: it runs in real time while something on the page goes by it (a steering mirror's slow
-   drive, ui/steer.js; a scope's Roll view, ui/instruments.js), and is the sweeps' own to run while any plays, or its
+   drive, ui/drives.js; a scope's Roll view, ui/instruments.js), and is the sweeps' own to run while any plays, or its
    steps are rendered (ui/optimise.js tick). Nobody asking for a while, the tab hidden, and it has stood still. */
 let idleLast = null;
 export function clockIdle() {
@@ -56,12 +56,11 @@ export function clockIdle() {
   idleLast = now;
   return dt < 5 ? setClockT(clockT + dt) : clockT;
 }
-/* A cycle's step i of n over P seconds, with the drives that move a part (a steering mirror's, up to 5 Hz) at the step's
+/* A cycle's step i of n over P seconds, with the drives that play (ui/drives.js: those up to 5 Hz) at the step's
    own time: they are swept by the clock as a setting is by its sweep. Where none does, the settings are the whole of it.
    driveSweeps: their tones as sweeps' rates, for the cycle that brings everything back (commonPeriod) */
-// (live from the first that asks: a sweep played as its bench opens is rendered with them moving, not at their mean)
-const drivesMove = () => ELEC.steerMoving() && (CLOCK.live = true);
-const driveSweeps = () => drivesMove() ? ELEC.steerRates().map(freq => ({ freq })) : [];
+const drivesMove = () => ELEC.drivesMoving();
+const driveSweeps = () => drivesMove() ? ELEC.driveRates().map(freq => ({ freq })) : [];
 const clockStep = (i, n, P) => { CLOCK.at = drivesMove() ? (((i % n) + n) % n) * P / n : null; };
 export const putStep = (list, i, n, P) => { list.forEach(([el, path]) => setParam(el, path, stepValue(el.sweeps[path], i, n, P))); clockStep(i, n, P); };
 const stepSets = (list, i, n, P) => [...list.map(([el, path]) => [el.id, path, stepValue(el.sweeps[path], i, n, P)]), ...(drivesMove() ? [[CLOCK_ID, '', i * P / n]] : [])];
@@ -672,7 +671,7 @@ function withRef(list, n, period, wanted, go) {
 }
 /* what a sweep's steps are, other than its rate (which the steps hold at): From, To, its phase and shape; the frames
    are for these, so a change to any of them while its field is rendered renders it again (as Steps does) */
-const sweepShapes = list => JSON.stringify(list.map(([el, path]) => { const sw = el.sweeps && el.sweeps[path]; return sw ? [el.id, path, sw.min, sw.max, sw.phase, sw.wave, sw.steps] : null; }).concat(drivesMove() ? [ELEC.steerShape()] : []));
+const sweepShapes = list => JSON.stringify(list.map(([el, path]) => { const sw = el.sweeps && el.sweeps[path]; return sw ? [el.id, path, sw.min, sw.max, sw.phase, sw.wave, sw.steps] : null; }).concat(drivesMove() ? [ELEC.driveShape()] : []));
 /* whether a render is for this sweep (or, without a path, any of this part's) */
 export const jobHas = (job, el, path) => !!job && job.list.some(([e, p]) => e.id === el.id && (path === undefined || p === path || (path.endsWith('.') && p.startsWith(path))));
 /* a sweep paused, removed, typed over or its part deleted: the render for it is stopped too (else it renders on, and
@@ -734,7 +733,7 @@ export function sweepTypedOver(el, path) {
 }
 /* what a move changes of a part, by kind */
 export const MOVES = { slide: ['x', 'y'], turn: ['angle', 'held.post', 'held.base'], any: ['x', 'y', 'z', 'angle', 'tip', 'roll', 'held.post', 'held.base'] };
-export function pauseAll() { stopStep(stopAll); }
+export function pauseAll() { drivesHold(); stopStep(stopAll); updateSweepButtons(); }
 /* (another bench takes this one's place, its own step kept: they stop with no step of theirs) */
 export function stopAll() {
   if (sweepJob) sweepJob.cancel();

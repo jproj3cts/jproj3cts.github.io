@@ -1646,13 +1646,20 @@ const TESTS = [
       const dc = !!tick() && tick().checked && labels().includes('Turn (°/V)') && !!unit && unit.textContent === '°/V' && wires() === 1 && Math.abs(J.steerPose('Galvo')[0] - 2) < 1e-9 && Math.abs(Math.abs(off) - 4) < 1e-6 && J.byName('Galvo').angle === 135 && /Now \+2° turned/.test(note());
       // slow: played
       J.load(bench(gen(0.5, 0))); J.select('Galvo');
+      // (at its mean until its drive is played; paused, it stays where it was)
+      await wait(200);
+      const still = !J.steerPlaying() && J.steerPose('Galvo')[0] === 0;
+      [...doc.querySelectorAll('#panel .rt-driveline .rt-play')][0].click();
       const seen = [];
       for (let i = 0; i < 8; i++) { await wait(120); seen.push(J.steerPose('Galvo')[0]); }
-      const slow = J.steerPlaying() && Math.max(...seen) - Math.min(...seen) > 0.3 && seen.every(v => Math.abs(v) <= 2 + 1e-9) && J.byName('Galvo').angle === 135 && /shows it moving/.test(note());
+      const slow = still && J.steerPlaying() && Math.max(...seen) - Math.min(...seen) > 0.3 && seen.every(v => Math.abs(v) <= 2 + 1e-9) && J.byName('Galvo').angle === 135;
+      J.drivePause('G'); const p0 = J.steerPose('Galvo')[0]; await wait(200);
+      const held = J.steerPose('Galvo')[0] === p0 && !J.steerPlaying(); J.driveBack('G');
+      const back = J.steerPose('Galvo')[0] === 0;
       // quick: at its mean
       J.load(bench(gen(1000, 0.5))); J.select('Galvo');
       await wait(200);
-      const quick = !J.steerPlaying() && Math.abs(J.steerPose('Galvo')[0] - 1) < 1e-9 && /not drawn/.test(note());
+      const quick = held && back && !J.steerPlaying() && Math.abs(J.steerPose('Galvo')[0] - 1) < 1e-9 && /not drawn moving/.test(doc.getElementById('panel').textContent);
       tick().click();
       const un = !!tick() && !tick().checked && !labels().includes('Turn (°/V)') && wires() === 0 && J.byName('Galvo').steer === undefined && J.steerPose('Galvo')[0] === 0;
       tick().click();
@@ -1663,7 +1670,7 @@ const TESTS = [
       J.load({ format: 'jekray', version: 1, elements: [parts[0], { type: 'mirror', id: 'M', name: 'Cube', x: 100, y: 0, angle: 180, retro: true }, { type: 'elec', kind: 'dc', id: 'G', name: 'V', x: 40, y: 60, v: 1 }] });
       J.select('Cube');
       none = none && !tick() && labels().includes('Opening (mm)') && !labels().includes('Radius (mm)');
-      if (!(dc && slow && quick && un && again && none)) console.log('steering mirror', JSON.stringify({ dc, slow, quick, un, again, none, off, seen, note: note(), pose: J.steerPose('Galvo') }));
+      if (!(dc && slow && quick && un && again && none)) console.log('steering mirror', JSON.stringify({ held, back, dc, slow, quick, un, again, none, off, seen, note: note(), pose: J.steerPose('Galvo') }));
       return dc && slow && quick && un && again && none ? 1 : 0;
     },
   },
@@ -9413,6 +9420,36 @@ const TESTS = [
     },
   },
   {
+    name: 'A part on a slow generator stands at its average until its drive is played, from its panel or the Sweeps dock, and moves the light with it',
+    why: 'a 1 Hz square of 2 V into an amplitude EOM (V_pi 5 V, biased half way): the bench passes half of the 2 mW until Play is pressed, then goes between 2 sin²(π/4 ± π/5) mW, 1.951 and 0.049; Pause holds it, and Back to its average passes half again. The dock lists the drive with no sweep on the bench, and the EOM as set is left alone',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const doc = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms));
+      J.load({ format: 'jekray', version: 1, name: 't', light: { rays: true, envelope: false, field: false, scale: 'lin' }, elements: [
+        { type: 'source', id: 'S', name: 'Laser', x: 0, y: 0, angle: 0, wavelength: 633, rays: 5, width: 1, power: 2 },
+        { type: 'eom', id: 'M', name: 'EOM', x: 80, y: 0, angle: 0, length: 20, emode: 'amplitude', bias: 90, beta: 0, loss: 0, vpi: 5 },
+        { type: 'detector', id: 'D', name: 'PD', x: 200, y: 0, angle: 180, length: 12 },
+        { type: 'elec', kind: 'sig', id: 'G', name: 'Generator', x: 0, y: 60, f: 1, amp: 2, offset: 0, wave: 'square' }], fibres: [{ a: ['G', 0], b: ['M', 0], wire: true }] });
+      J.select('EOM');
+      const mw = () => J.detector('PD').mw, play = () => doc.querySelector('#panel .rt-driveline .rt-play'), half = v => Math.abs(v - 1) < 1e-6;
+      await wait(150);
+      const rest = half(mw()) && play().textContent === 'Play' && !J.steerPlaying();
+      play().click();
+      let lo = 9, hi = 0; const t0 = performance.now();
+      while (performance.now() - t0 < 1500) { await wait(20); lo = Math.min(lo, mw()); hi = Math.max(hi, mw()); }
+      const moved = Math.abs(hi - 1.951) < 0.02 && Math.abs(lo - 0.049) < 0.02;
+      play().click(); await wait(100);
+      const p = mw(); await wait(700); const held = mw() === p;
+      doc.getElementById('btnSweepsWin').click(); await wait(100);
+      const row = doc.querySelector('#swDriveList .rt-driveline'), listed = !!row && /Generator, 1 Hz/.test(row.textContent) && /EOM \(mod\)/.test(row.textContent) && !doc.getElementById('swDrives').hidden && doc.getElementById('swNone').hidden;
+      if (row) row.querySelector('.rt-link').click(); await wait(100);
+      const back = half(mw()), kept = J.byName('EOM').bias === 90 && J.byName('EOM')._v === undefined;
+      const ok = rest && moved && held && listed && back && kept;
+      if (!ok) console.warn('played drive', JSON.stringify({ rest, moved, held, listed, back, kept, lo, hi, p }));
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'A sweep and a steering mirror’s slow drive share one clock: the field rendered ahead holds the mirror at each step’s own time',
     why: 'a beam’s waist swept at 0.25 Hz, shown as its field, off a mirror on a 0.5 Hz sine: the share of the rendered steps found again as it plays (none, while the mirror went by a clock of its own), the mirror seen at more than four places, and each place where the sine has it at one of the steps; then with the sweep paused the mirror still moves',
     want: 1, tol: 0, unit: '',
@@ -9425,12 +9462,14 @@ const TESTS = [
         { type: 'elec', kind: 'sig', id: 'G', name: 'G', x: 0, y: 60, f: 0.5, amp: 0.5, offset: 0, wave: 'sine' }], fibres: [{ a: ['G', 0], b: ['M', 0], wire: true }] });
       const seen = async ms => { const S = new Set(), t0 = performance.now(); while (performance.now() - t0 < ms) { S.add(J.steerPose('Galvo')[0].toFixed(6)); await wait(20); } return [...S].map(Number); };
       try {
+        J.drivePlay('G');
         for (let i = 0; i < 50 && !J.steerPlaying(); i++) await wait(20);
         await J.sweepPlay('Laser', 'w0');
         const ready = J.renderedSteps(), on = await seen(2500), n = 24, at = Array.from({ length: n }, (_, i) => 0.5 * Math.sin(2 * Math.PI * 2 * i / n));
         const placed = on.every(v => at.some(a => Math.abs(a - v) < 2e-6));
-        J.sweepPause();
-        const off = await seen(1200), ok = ready === 1 && on.length > 4 && placed && off.length > 4;
+        // (Pause all holds the mirror with the sweep; played by itself again, it moves by itself)
+        J.sweepPause(); const held = (await seen(400)).length === 1; J.drivePlay('G');
+        const off = await seen(1200), ok = held && ready === 1 && on.length > 4 && placed && off.length > 4;
         if (!ok) console.warn('one clock', JSON.stringify({ ready, on, placed, off }));
         return ok ? 1 : 0;
       } finally { J.sweepPause(); }
@@ -10390,22 +10429,28 @@ const TESTS = [
   },
   {
     name: 'View › Zoom to selection in 3D moves the 3D camera, not the 2D view behind it',
-    why: 'a mirror selected and the menu item clicked in 3D: the camera is nearer the mirror (1), the 2D view where it was (1)',
+    why: 'a mirror selected and the menu item clicked in 3D: once the camera has come to rest it is nearer the mirror (1), and back in 2D the view is where it was before 3D (1)',
     want: 2, tol: 0, unit: ' of 2',
     run: async J => {
       const V = J.view3d, W = ms => new Promise(r => setTimeout(r, ms));
       try {
-        J.load(bench('zoom', [src({}), { type: 'mirror', name: 'M', x: 80, y: 0, angle: 135, length: 12 }]));
-        await V.set(true); J.select('M'); await W(500);
-        // (from the view of the whole bench, the camera and the 2D view both at rest: slow on a busy machine)
+        // (the mirror chosen before 3D and in sight in 2D with its panel open: one out of sight would rightly be brought into it on the way back)
+        const B = bench('zoom', [src({}), { type: 'mirror', name: 'M', x: 80, y: 0, angle: 135, length: 12 }]); B.view = { cx: 60, cy: 0, scale: 2 };
+        J.load(B); J.select('M'); await W(500);
+        const v0 = JSON.stringify(J.serialize().view);
+        await V.set(true); await W(500);
+        // (each move of the camera is a glide drawn frame by frame, so its end is waited for in frames drawn, not in time: a
+        // busy machine draws them seconds apart. While 3D is on the 2D view follows the camera, once a glide is over)
+        const frame = () => new Promise(r => rigDoc().defaultView.requestAnimationFrame(r)), far = c => Math.hypot(c.p[0] - c.t[0], c.p[1] - c.t[1], c.p[2] - c.t[2]);
+        const rest = async () => { const t0 = performance.now(); for (let was = '', still = 0; still < 4 && performance.now() - t0 < 60000;) { await frame(); await W(100); const now = JSON.stringify(V.camera()); still = now === was ? still + 1 : 0; was = now; } return V.camera(); };
         rigDoc().getElementById('btnFit').click();
-        for (let i = 0, was = '', still = 0; i < 60 && still < 3; i++) { await W(150); const now = JSON.stringify([V.camera(), J.serialize().view]); still = now === was ? still + 1 : 0; was = now; }
-        const v0 = JSON.stringify(J.serialize().view), c0 = V.camera(), far = c => Math.hypot(c.p[0] - c.t[0], c.p[1] - c.t[1], c.p[2] - c.t[2]);
+        const c0 = await rest();
         rigDoc().getElementById('btnZoomSel').click();
-        for (let i = 0; i < 20 && far(V.camera()) >= 0.9 * far(c0); i++) await W(200);
-        const c1 = V.camera();
-        if (far(c1) >= 0.9 * far(c0) || JSON.stringify(J.serialize().view) !== v0) console.log('zoomed', far(c0), far(c1), v0, JSON.stringify(J.serialize().view));
-        return (far(c1) < 0.9 * far(c0) ? 1 : 0) + (JSON.stringify(J.serialize().view) === v0 ? 1 : 0);
+        const c1 = await rest();
+        await V.set(false);
+        const v1 = JSON.stringify(J.serialize().view);
+        if (far(c1) >= 0.9 * far(c0) || v1 !== v0) console.warn('zoomed', far(c0), far(c1), v0, v1);
+        return (far(c1) < 0.9 * far(c0) ? 1 : 0) + (v1 === v0 ? 1 : 0);
       } finally { await V.set(false); }
     },
   },
@@ -11614,15 +11659,17 @@ const TESTS = [
         { type: 'screen', id: 'C', name: 'Scr', x: -100, y: -120, angle: 90 }] });
       const row = re => [...D.querySelectorAll('#panel .rt-pt-row')].find(x => re.test(x.textContent)), stock = () => J.project().elements.filter(e => e.type === 'stl' && e.stock).length;
       const lit = () => { J.retrace && J.retrace(); return (J.lastTrace().screens[J.byName('Scr').id] || []).length; };
+      // (the light once the bench is drawn again after a change, frames on a busy machine being seconds apart: what it comes to, or stays at)
+      const litTo = async ok => { const t0 = performance.now(); let n = lit(); while (!ok(n) && performance.now() - t0 < 30000) { await tick(); n = lit(); } return n; };
       const choose = async (re, v) => { const s = row(re).querySelector('select'); s.value = v; s.dispatchEvent(new Event('change', { bubbles: true })); await tick(); await tick(); };
       J.select('Laser'); await tick(); const h = row(/^Stock holder/).querySelector('select'); await choose(/^Stock holder/, h.options[1].value);
-      const clamp = stock(), before = lit();
+      const clamp = stock(), before = await litTo(n => n > 0);
       J.select('Laser'); await tick(); await choose(/^Body/, 'hene');
-      const on = J.byName('Laser').body === 'hene' && !stock() && !!row(/^Diameter/) && !row(/^Height/), after = lit();
+      const on = J.byName('Laser').body === 'hene' && !stock() && !!row(/^Diameter/) && !row(/^Height/), after = await litTo(n => n === 0);
       J.undo(); await tick();
-      const back = J.byName('Laser').body !== 'hene' && stock() === clamp && lit() === before;
+      const back = J.byName('Laser').body !== 'hene' && stock() === clamp && await litTo(n => n === before) === before;
       const ok = clamp > 0 && before > 0 && on && after === 0 && back;
-      if (!ok) console.log('laser housing', JSON.stringify({ clamp, before, on, after, back, stock: stock() }));
+      if (!ok) console.warn('laser housing', JSON.stringify({ clamp, before, on, after, back, stock: stock() }));
       return ok ? 1 : 0;
     },
   },
@@ -13724,13 +13771,16 @@ const TESTS = [
       J.experimental(true);
       try {
         const mk = rxo => { const B = rfBench(120, [elecPart('sig', 'G', { f: 1e9, amp: 1, x: -60, y: 40 })], { ghz: 150 }); B.elements[0].id = 'H'; B.elements[0].mmw.kind = 'smooth'; B.elements[0].mmw.tx = 'up'; B.elements[0].mmw.cl = 6; Object.assign(B.elements[2].mmw, rxo); B.elements[2].id = 'R'; B.fibres = [{ a: ['G', 0], b: ['H', 0], wire: true }]; return B; };
+        // (the link from the horn at its nominal 0 dBm, g in it: with no wire on its IF; driven, the bench shows what it sends)
+        const B0 = mk({ rx: 'mixer', lo: 149, cl: 6, ifbw: 5000 }); B0.fibres = []; J.load(B0);
+        const G = J.detector('Rx').mw / 1;
         J.load(mk({ rx: 'mixer', lo: 149, cl: 6, ifbw: 5000 }));
-        const G = J.detector('Rx').mw / 1;                                    // from the nominal 0 dBm (g in it)
+        const ok0 = Math.abs(J.detector('Rx').mw / (1000 * 0.5 / 50 * Math.pow(10, -0.6) * G) - 1) < 1e-3;
         const S = J.elec.signal('Rx', 0), t = S.tones.find(q => Math.abs(q.f - 2e9) < 1);
         const ok1 = t && Math.abs(t.amp / (0.5 * Math.sqrt(G * Math.pow(10, -1.2)) / Math.sqrt(1 + (2e9 / 5e9) ** 2)) - 1) < 1e-6;
         J.load(mk({ rx: 'video', rv: 1000, nep: 5, vbw: 5000 }));
         const V = J.elec.signal('Rx', 0).dc, want = 1000 * G * 0.5 / 50 * Math.pow(10, -0.6);
-        return ok1 && Math.abs(V / want - 1) < 0.01 ? 1 : 0;
+        return ok0 && ok1 && Math.abs(V / want - 1) < 0.01 ? 1 : 0;
       } finally { J.experimental(false); }
     },
   },
@@ -22994,7 +23044,7 @@ const TESTS = [
   },
   {
     name: 'A part dragged while sweeps play on a bench slow to trace: the page traces none of it, both parts move, and the light let go at is a full trace’s',
-    why: 'five lines of eight parts, a lens and a mirror swept, another lens dragged for 2.5 s. The page traced every step itself, and worked out every screen’s figures, once a part was in the hand: the lens first moved after 3.9 s on a slow computer, seven times in the whole drag (SP-229). With three lines, whose light takes under 30 ms, the page went to and fro between tracing here and in the worker, at half the frames it could draw',
+    why: 'nine lines of eight parts, a lens and a mirror swept, another lens dragged for 2.5 s. The page traced every step itself, and worked out every screen’s figures, once a part was in the hand: the lens first moved after 3.9 s on a slow computer, seven times in the whole drag (SP-229). With fewer lines, whose light takes under 30 ms, the page went to and fro between tracing here and in the worker, at half the frames it could draw',
     want: 1, tol: 0, unit: ' (1 = as described)',
     run: () => asReader(async ({ W, J, D, wait, raf }) => {
       const lens = (R, x, y, name) => ({ type: 'lens', name, x, y, angle: 0, diameter: 20, surfaces: [{ R }, { R: -R }], gaps: [3], materials: [{ glass: 'N-BK7' }] });
@@ -23015,10 +23065,10 @@ const TESTS = [
       ev('pointerup', x0, y0, { buttons: 0 }); J.sweepPause(); await J.settled(60000);
       const read = () => JSON.stringify(J.dataItems(['readouts', 'screens', 'beams']), (k, v) => (ArrayBuffer.isView(v) ? Array.from(v) : v)), shown = read(); J.trace(); const same = shown === read();
       const ok = same && (!slow || (here <= 3 && sent >= 3 && swept.size >= 8 && dragged.size >= 8));
-      if (!ok) console.log('dragged as sweeps play, ' + lines + ' lines: traced on the page ' + here + ', by the worker ' + sent + ', places of the swept lens ' + swept.size + ', of the dragged one ' + dragged.size + ', readings as a full trace’s ' + same + ', a trace and its figures ' + Math.round(t0.light) + ' ms');
+      if (!ok || !slow) console.log('dragged as sweeps play, ' + (slow ? '' : 'not slow: ') + lines + ' lines: traced on the page ' + here + ', by the worker ' + sent + ', places of the swept lens ' + swept.size + ', of the dragged one ' + dragged.size + ', readings as a full trace’s ' + same + ', a trace and its figures ' + Math.round(t0.light) + ' ms');
       return ok;
       };
-      return await one(5, 30) && await one(3, 14) ? 1 : 0;
+      return await one(9, 30) && await one(7, 14) ? 1 : 0;
     }),
   },
   {

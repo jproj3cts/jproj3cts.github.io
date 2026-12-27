@@ -182,3 +182,31 @@ test('a default limit is written with its own decimals, between 0 and 100, and t
   // a limit kept as nothing is no limit
   assert.deepEqual(normMake({ limits: { mean: null, max: '', tmean: 0 } }).limits, { tmean: 0 });
 });
+test('the tolerance table: the figures the target is judged by, each with the value nine runs in ten do as well as or better than', async () => {
+  const fs = await import('node:fs');
+  const { filmTolerance, nineInTen } = await import('../../../shared/core/film-tol.js');
+  const load = slug => F.normFilm(JSON.parse(fs.readFileSync(new URL('../../../demos/' + slug + '.jekfilm', import.meta.url), 'utf8')));
+  const want = { 'vcoat-1064': ['merit le', 'mean le', 'max le'], 'hr-1064': ['merit le', 'mean ge', 'min ge'], 'splitter-45': ['merit le', 'min ge', 'max le'], 'longpass-600': ['merit le', 'refl ge', 'pass le'] };
+  for (const [slug, rows] of Object.entries(want)) {
+    const f = load(slug), s = F.filmSpec(f), runs = 170, T = filmTolerance(f.layers, s, { sigma: 3, runs });
+    assert.deepEqual(T.rows.map(r => r.key + ' ' + r.op), rows, slug);
+    // each run's figure worked out again here from its own stack, and counted
+    const fig = (L, key) => {
+      const c = CD.coatCurve(L, s, s.theta0), at = keep => c.R.filter((r, i) => keep(c.nms[i]));
+      if (key === 'merit') return CD.coatMerit(L, s, 21, s.theta > s.theta0 ? 3 : 1);
+      return key === 'mean' ? c.R.reduce((a, r) => a + r, 0) / c.R.length : key === 'max' ? Math.max(...c.R) : key === 'min' ? Math.min(...c.R)
+        : key === 'refl' ? Math.min(...at(nm => nm < 588)) : Math.max(...at(nm => nm > 612));
+    };
+    for (const r of T.rows) {
+      const v = T.stacks.map(L => fig(L, r.key)), good = x => v.filter(y => (r.op === 'le' ? y <= x : y >= x)).length;
+      const better = v.filter(y => (r.op === 'le' ? y < r.nine : y > r.nine)).length;
+      assert.ok(good(r.nine) >= 0.9 * runs && better < 0.9 * runs, slug + ' ' + r.label + ': ' + good(r.nine) + ' of ' + runs + ' do as well as ' + r.nine);
+      assert.ok(r.op === 'le' ? r.nine >= r.median : r.nine <= r.median, slug + ' ' + r.label + ': the middle run is on the better side of it');
+      if (r.key !== 'merit') assert.ok(Math.abs(r.nominal - fig(f.layers, r.key)) < 1e-15, slug + ' ' + r.label);
+    }
+  }
+  // an edge outside the band has the one side it has; nine in ten counted whole at any number of runs
+  const lp = load('longpass-600');
+  assert.deepEqual(filmTolerance(lp.layers, F.filmSpec(F.normFilm({ ...lp, spec: { ...lp.spec, lo: 650, hi: 750 } })), { runs: 10 }).rows.map(r => r.key), ['merit', 'pass']);
+  for (let n = 1; n <= 60; n++) for (const op of ['le', 'ge']) { const v = Array.from({ length: n }, (_, i) => (i * 7) % 61), x = nineInTen(v, op); assert.ok(v.filter(y => (op === 'le' ? y <= x : y >= x)).length >= 0.9 * n, n + ' ' + op); }
+});

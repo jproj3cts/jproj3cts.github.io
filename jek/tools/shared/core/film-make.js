@@ -1,4 +1,5 @@
-import { COAT_POINTS, coatNs, stackR } from './coatdesign.js';
+import { COAT_POINTS, coatNs, coatSides, stackR } from './coatdesign.js';
+import { nineInTen } from './film-tol.js';
 import { stackT } from './face-pol.js';
 import { cabs2 } from './numeric.js';
 
@@ -75,15 +76,15 @@ export function makeLimits(f, spec, make) {
     row('min', 'R min', 'ge', Math.min(...R), pctIn(spec.R - tol, 6), band); row('max', 'R max', 'le', Math.max(...R), pctIn(spec.R + tol, 6), band);
     const T = sampleR(L, spec, null, 'T').map(pc); row('tmin', 'T min', 'ge', Math.min(...T), down(Math.min(...T) - 1), band);
   } else if (spec.target === 'edge') {
-    const off = 0.02 * spec.edge, reflBelow = !spec.passBelow;
-    const refl = sampleR(L, spec, nm => (reflBelow ? nm < spec.edge - off : nm > spec.edge + off)).map(pc);
-    const pass = sampleR(L, spec, nm => (reflBelow ? nm > spec.edge + off : nm < spec.edge - off)).map(pc);
+    const off = 0.02 * spec.edge, reflBelow = !spec.passBelow, side = coatSides(spec);
+    const refl = sampleR(L, spec, side.refl).map(pc);
+    const pass = sampleR(L, spec, side.pass).map(pc);
     const rw = reflBelow ? spec.lo + '–' + Math.round(spec.edge - off) + ' nm' : Math.round(spec.edge + off) + '–' + spec.hi + ' nm';
     const pw = reflBelow ? Math.round(spec.edge + off) + '–' + spec.hi + ' nm' : spec.lo + '–' + Math.round(spec.edge - off) + ' nm';
     if (refl.length) row('refl', 'R min, reflected side', 'ge', Math.min(...refl), Math.min(90, down(Math.min(...refl) - 1)), rw);
     if (pass.length) {
       row('pass', 'R max, passed side', 'le', Math.max(...pass), Math.max(5, up(Math.max(...pass) * 1.2)), pw);
-      const T = sampleR(L, spec, nm => (reflBelow ? nm > spec.edge + off : nm < spec.edge - off), 'T').map(pc);
+      const T = sampleR(L, spec, side.pass, 'T').map(pc);
       row('tpass', 'T min, passed side', 'ge', Math.min(...T), Math.min(90, down(Math.min(...T) - 1)), pw);
     }
   }
@@ -91,7 +92,7 @@ export function makeLimits(f, spec, make) {
 }
 /* the yield: how many of the tolerance runs' stacks meet every limit of Make it, and each limit alone. The limits are
    the coating's own (the values set, or the defaults from the nominal design), held fixed while each run is judged:
-   { runs, pass (all limits), rows: [{ key, label, op, value, nominal, pass, p10 (the value nine runs in ten do better than) }] } */
+   { runs, pass (all limits), rows: [{ key, label, op, value, nominal, pass, p10 (the value nine runs in ten do as well as or better than, nineInTen) }] } */
 export function filmYield(stacks, f, spec, make) {
   const lims = makeLimits(f, spec, make), fixed = { ...(make || {}), limits: Object.fromEntries(lims.map(r => [r.key, r.value])) };
   const rows = lims.map(r => ({ key: r.key, label: r.label, op: r.op, value: r.value, where: r.where, nominal: r.design, pass: 0, vals: [] }));
@@ -104,8 +105,7 @@ export function filmYield(stacks, f, spec, make) {
   }
   const n = (stacks || []).length;
   for (const r of rows) {
-    r.vals.sort((a, b) => (r.op === 'le' ? a - b : b - a));
-    r.p10 = r.vals.length ? r.vals[Math.min(r.vals.length - 1, Math.floor(0.9 * (r.vals.length - 1) + 0.5))] : NaN;
+    r.p10 = nineInTen(r.vals, r.op);
     delete r.vals;
   }
   return { runs: n, pass, rows };

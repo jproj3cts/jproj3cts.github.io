@@ -1,6 +1,6 @@
 # The Coating designer's QA campaign: findings, 27 Dec 2026
 
-56 visits. 47 people did the whole job, 9 part of it. **Every figure they ended with was right but where FB-6 (repaired) or FB-56 was the cause.** The stack model agrees with a separate calculation to
+56 visits. By their own account 44 did the whole job and 12 part of it. **Every figure they ended with was right but where FB-6 (repaired) or FB-56 was the cause.** The stack model agrees with a separate calculation to
 rounding, and a coating reads the same on a JEKray bench but for the faults in `FOR-JEKRAY-QA.md`. `FILM-BUGS.md` has 95 entries. No one lost work for good; four ways to lose or misplace it were found.
 
 | Average mark, of 7 | All 56 |

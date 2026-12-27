@@ -1659,7 +1659,7 @@ const TESTS = [
       // quick: at its mean
       J.load(bench(gen(1000, 0.5))); J.select('Galvo');
       await wait(200);
-      const quick = held && back && !J.steerPlaying() && Math.abs(J.steerPose('Galvo')[0] - 1) < 1e-9 && /not drawn moving/.test(doc.getElementById('panel').textContent);
+      const quick = held && back && !J.steerPlaying() && Math.abs(J.steerPose('Galvo')[0] - 1) < 1e-9 && /its average \(Steady state\)/.test(doc.getElementById('panel').textContent);
       tick().click();
       const un = !!tick() && !tick().checked && !labels().includes('Turn (°/V)') && wires() === 0 && J.byName('Galvo').steer === undefined && J.steerPose('Galvo')[0] === 0;
       tick().click();
@@ -9423,7 +9423,7 @@ const TESTS = [
   },
   {
     name: 'A part on a slow generator stands at its average until its drive is played, from its panel or the Sweeps dock, and moves the light with it',
-    why: 'a 1 Hz square of 2 V into an amplitude EOM (V_pi 5 V, biased half way): the bench passes half of the 2 mW until Play is pressed, then goes between 2 sin²(π/4 ± π/5) mW, 1.951 and 0.049; Pause holds it, and Back to its average passes half again. The dock lists the drive with no sweep on the bench, and the EOM as set is left alone',
+    why: 'a 1 Hz square of 2 V into an amplitude EOM (V_pi 5 V, biased half way): the bench passes half of the 2 mW until Play is pressed, then goes between 2 sin²(π/4 ± π/5) mW, 1.951 and 0.049; Pause holds it, and Steady state passes half again. The dock lists the drive with no sweep on the bench, and the EOM as set is left alone',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const doc = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms));
@@ -9444,11 +9444,41 @@ const TESTS = [
       const p = mw(); await wait(700); const held = mw() === p;
       doc.getElementById('btnSweepsWin').click(); await wait(100);
       const row = doc.querySelector('#swDriveList .rt-driveline'), listed = !!row && /Generator, 1 Hz/.test(row.textContent) && /EOM \(mod\)/.test(row.textContent) && !doc.getElementById('swDrives').hidden && doc.getElementById('swNone').hidden;
-      if (row) row.querySelector('.rt-link').click(); await wait(100);
+      J.timeView('steady'); await wait(100);
       const back = half(mw()), kept = J.byName('EOM').bias === 90 && J.byName('EOM')._v === undefined;
       const ok = rest && moved && held && listed && back && kept;
       if (!ok) console.warn('played drive', JSON.stringify({ rest, moved, held, listed, back, kept, lo, hi, p }));
       return ok ? 1 : 0;
+    },
+  },
+  {
+    name: 'Steady state, Live and Slow motion, by the switch at the bench’s foot: a quick drive’s wave seen in Slow motion, the detector at the same moment, the drive followed picked',
+    why: 'a 3 GHz sine of 2 V into an amplitude EOM (V_pi 5 V) and a 1 MHz one on the laser’s own power: no switch before anything is driven; in Steady state one beam past the EOM at its mean; in Slow motion the beam drawn in more than 16 pieces that differ by over a quarter, 1 s = 83.3 ps, following the 3 GHz drive; following the other, 1 s = 250 ns and the beam whole again; Pause holds the detector; and Steady state is as it was',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const doc = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), sw = () => doc.querySelector('.rt-viewswitch'), but = k => sw().querySelector('.three [data-view=' + k + ']');
+      const els = [{ type: 'source', id: 'S', name: 'Laser', x: -100, y: 0, angle: 0, gauss: true, w0: 0.3, z0: 0, wavelength: 1550, pol: 's', power: 1, ext: true },
+        { type: 'eom', id: 'M', name: 'EOM', x: 0, y: 0, angle: 0, length: 6, emode: 'amplitude', bias: 0, beta: 0, loss: 0, vpi: 5 },
+        { type: 'detector', id: 'D', name: 'PD', x: 200, y: 0, angle: 180, length: 5 },
+        { type: 'elec', kind: 'sig', id: 'G', name: 'Fast', x: 0, y: 90, f: 3e9, amp: 2, offset: 0, wave: 'sine' }, { type: 'elec', kind: 'sig', id: 'H', name: 'Slow', x: -100, y: 90, f: 1e6, amp: 0.05, offset: 0, wave: 'sine' }];
+      const P = fibres => ({ format: 'jekray', version: 1, name: 't', light: { rays: false, envelope: true, field: false, scale: 'lin' }, elements: structuredClone(els), fibres });
+      try {
+        J.load(P([])); await wait(150);
+        const none = !sw() || sw().hidden;
+        J.load(P([{ a: ['G', 0], b: ['M', 0], wire: true }, { a: ['H', 0], b: ['S', 0], wire: true }])); await wait(200);
+        const past = () => J.drawnBeams().filter(b => b.x0 > -1e-6 && b.len > 1), mw = () => J.detector('PD').mw, said = () => sw().querySelector('.said').textContent;
+        const m0 = mw(), steady = !sw().hidden && but('steady').getAttribute('aria-pressed') === 'true' && past().length === 1;
+        but('slow').click(); await wait(200);
+        const W = past().map(b => b.w), wave = W.length >= 16 && Math.min(...W) < 0.75 * Math.max(...W) && /1 s = 83.3 ps/.test(said()) && J.timeNow().view === 'slow';
+        const sel = sw().querySelector('select'), two = sel.options.length === 2 && sel.value === 'G';
+        sel.value = 'H'; sel.dispatchEvent(new Event('change')); await wait(200);
+        const other = /1 s = 250 ns/.test(said()) && past().length === 1;
+        sw().querySelector('.play').click(); await wait(100); const p = mw(); await wait(300); const held = mw() === p && J.timeNow().held;
+        but('steady').click(); await wait(150);
+        const back = Math.abs(mw() - m0) < 1e-9 && past().length === 1, ok = none && steady && wave && two && other && held && back;
+        if (!ok) console.warn('views in time', JSON.stringify({ none, steady, wave, two, other, held, back, W, said: said(), m0, now: mw() }));
+        return ok ? 1 : 0;
+      } finally { J.timeView('steady'); }
     },
   },
   {

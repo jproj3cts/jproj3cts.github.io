@@ -1118,7 +1118,7 @@ Custom component is experimental. To add or edit one, enable it under Settings â
 
 | field | default | meaning |
 |---|---|---|
-| mode | `"normal"` | Mode: "normal" (Normal), "roll" (Roll) |
+| mode | `"normal"` | Mode: "normal" (With the bench), "hold" (Normal), "roll" (Roll) |
 | span | `0.005` | Time span (s; 0: auto) |
 | v1div | `0` | Ch1 per division (0: auto) |
 | v1off | `0` | Ch1 offset |

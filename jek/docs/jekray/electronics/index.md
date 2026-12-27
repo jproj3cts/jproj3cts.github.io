@@ -172,9 +172,19 @@ A [servo](/jek/docs/jekray/electronics/servo/) wired from a photodiode round to 
 
 A part wired to a signal stands on the bench where that signal puts it: a laser's power or frequency, an AOM, an EOM, a fibre stretcher, a chip's phase shifter, a steering mirror's turn and tip, a mirror's piezo. Its settings are where it rests, which is what the panel shows and the file keeps. A steady voltage sets it.
 
-A drive of 5 Hz or slower can be watched. The part stands at the signal's average until you press **Play**, in the part's panel, in its generator's, or on the Play tab of the Sweeps dock. It then moves on the bench's clock, with whatever sweeps are playing. **Pause** leaves it where it is, and **Back to its average** puts it back. Play all and Pause all work the drives with the sweeps. Where the diffracted field is shown, the drive goes through its cycle in 24 steps, each held until its field is worked out, and the fields are kept for the next time round. A sweep's field is rendered ahead with the drives at each step's own time, if their rates share a cycle (0.25 Hz and 1 Hz do).
+A bench with something driven has a switch at its foot, beside the light's, for how it is seen in time. The bench, its photodiodes and screens, and the scope all show the same moment.
 
-A quicker drive is not drawn moving. The part stands at the signal's average, and the photodiodes follow the drive as above. A drive written as [sidebands](#fast-drives) stands on the bench as those: the light drawn is its true average. For the rest, the average of the voltage is not always the average of the light: an EOM driven evenly either side of its darkest point is drawn dark. An upconverting horn, whose power goes as the square of its IF voltage, stands at the signal's rms instead.
+- **Steady state**, which a bench opens in: the average over the drives' cycle. The light drawn is the light's own average, not the light at the average voltage, so an EOM driven evenly either side of its darkest point is not dark. A photodiode reads its mean and what it swings between.
+- **Live**: real time. A drive of 5 Hz or slower moves; a quicker one is shown at its average.
+- **Slow motion**: slowed until one drive goes through its cycle in 4 s. Over the switch it says by how much (1 s = 12.5 ns for 20 MHz). It follows the fastest drive to begin with; with several, **Follow** picks another. Drives more than twenty times quicker than the one followed are shown at their average.
+
+**Play** beside the switch starts and holds the drives, going to Live from Steady state. The Play in a driven part's panel, in its generator's and on the Play tab of the Sweeps dock is the same one.
+
+In Slow motion a drive quick enough to be written as [sidebands](#fast-drives) is seen going along the beam. The sidebands are summed as fields at that moment and place, so at 3 GHz the light is brighter and dimmer every 10 cm, and the pattern moves at the light's group velocity. A beat faster than can be seen is left at its average.
+
+Where the diffracted field is shown, a drive goes through its cycle in 24 steps. Each waits for its field, with the last one still on show, and the fields are kept for the next time round. In Steady state the field is worked out for each level the drives go through and the light added up, so it takes that many times longer. A sweep's field is rendered ahead with the drives at each step's own time, if their rates share a cycle (0.25 Hz and 1 Hz do).
+
+An upconverting horn, whose power goes as the square of its IF voltage, stands in Steady state at the signal's rms. How a drive starts up or settles is not shown: each view is of the drives already running.
 
 A part whose drive comes from a photodiode, through a servo or not, is drawn at rest.
 

@@ -11,7 +11,7 @@ element: { palette: Free space, type: chopper }
 
 ## The model
 
-The chopper is a stop across the beam that is either fully open or fully shut, with sharp edges. It opens for a share $$D$$ of each cycle (the duty) at frequency $$f$$, starting at a phase $$\phi$$ into the cycle. The bench draws it open, and traces it open, until a chopper of 5 Hz or slower is played: press **Play** in its panel and it opens and shuts the beam on the bench's clock.
+The chopper is a stop across the beam that is either fully open or fully shut, with sharp edges. It opens for a share $$D$$ of each cycle (the duty) at frequency $$f$$, starting at a phase $$\phi$$ into the cycle. In Steady state the light behind it is its average, $$D$$ of what arrives. In **Live** (5 Hz or slower) and **Slow motion** it opens and shuts the beam on [the bench's clock](/jek/docs/jekray/electronics/#on-the-bench).
 
 The light through it is a square wave. A photodiode behind it reads its light when open and nothing from it when shut. In the electronics, its power is the Fourier series of that square wave, a DC level $$D\,P$$ and harmonics:
 

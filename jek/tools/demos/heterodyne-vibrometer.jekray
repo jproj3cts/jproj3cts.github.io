@@ -22,7 +22,7 @@
     {
       "id": "bs1",
       "type": "cube",
-      "name": "50:50 cube",
+      "name": "Splitting cube, 50:50",
       "x": 40,
       "y": 0,
       "angle": 0,
@@ -70,7 +70,7 @@
     {
       "id": "bs2",
       "type": "cube",
-      "name": "50:50 cube",
+      "name": "Combining cube, 50:50",
       "x": 130,
       "y": 40,
       "angle": 0,

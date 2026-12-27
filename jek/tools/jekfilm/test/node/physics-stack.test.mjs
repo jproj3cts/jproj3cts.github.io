@@ -118,8 +118,13 @@ test('on a glass, the curves, the merit and the limits take its index at each wa
     near(A.p[60], other(s.n0, n, seen(f, s.design), s.design, A.degs[60], 'p').R, 1e-6, 'R p at an angle ' + said);
     near(filmMerit(f.layers, s), whole((R, T) => R * R), close, 'the merit ' + said);
     near(coatMerit(f.layers, s), plain(band(f, degs, 41).R.map(r => r * r)), 1e-6, 'JEKray’s ' + said);
-    const L = Object.fromEntries(makeLimits(f, s, f.make).map(r => [r.key, r.design]));
-    near(L.mean, 100 * whole(R => R), 100 * close, 'Make it, R mean ' + said); const top = 100 * Math.max(...all.R), fine = 100 * highest(f); assert.ok(L.max >= top - 1e-6 && L.max >= fine - 1e-4 && L.max < fine + 0.01, 'Make it, R max: ' + L.max + ' against ' + fine + ' ' + said); near(L.tmean, 100 * whole((R, T) => T), 100 * close, 'Make it, T mean ' + said);
+    const rows = Object.fromEntries(makeLimits(f, s, f.make).map(r => [r.key, r])), L = { max: rows.max.design };
+    // (a mean is at the worst of the angles, FB-122: what it is there, and no worse at any of 16)
+    for (const [r, of] of [[rows.mean, R => R], [rows.tmean, (R, T) => T]]) {
+      const at = deg => 100 * overAll({ ...f, spec: { ...f.spec, theta0: deg, theta: deg } }, true)(of), way = r.op === 'le' ? 1 : -1; near(r.design, at(r.at.deg), 100 * close, 'Make it, ' + r.label + ' ' + said);
+      if (f.spec.theta) for (let k = 0; k <= 15; k++) assert.ok(way * at(f.spec.theta * k / 15) < way * r.design + 100 * close, 'no worse at ' + f.spec.theta * k / 15 + '°: ' + r.label + ' ' + said);
+    }
+     const top = 100 * Math.max(...all.R), fine = 100 * highest(f); assert.ok(L.max >= top - 1e-6 && L.max >= fine - 1e-4 && L.max < fine + 0.01, 'Make it, R max: ' + L.max + ' against ' + fine + ' ' + said);
     near(filmTolerance(f.layers, s, { runs: 10 }).mean.nominal, overAll(f, true)(R => R), 1.5e-5, 'the tolerance run, R mean ' + said);
     near(coatSummary(f.layers, s).mean, plain(at0.R), 1e-6, 'the summary ' + said);
   }

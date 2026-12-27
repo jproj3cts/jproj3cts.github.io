@@ -125,7 +125,7 @@ export function filmCsv(f) {
   rows.push([], ['incident medium', mediumText(C.spec.n0)], ['substrate', subLabelOf(f.spec.sub)], ...f.layers.map((L, i) => ['layer ' + (i + 1), layerMaterial(L, 'index of my own, '), L.d + ' nm']));
   const lims = makeLimits(f, C.spec, f.make), X = indexNotes(f.layers, coatedAt(C.spec, undefined, lims));
   rows.push(...[...X.sources, X.fixed, ...X.beyond].filter(Boolean).map(t => ['index', t]));
-  if (lims.length) rows.push([], ['limit', 'wavelengths', 'at least or at most (%)', 'whose', 'the design gives (%)'], ...lims.map(r => [r.label, r.where, (r.op === 'le' ? '≤ ' : '≥ ') + (isFinite(r.value) ? r.value : ''), r.auto ? 'automatic' : 'given', isFinite(r.design) ? +r.design.toPrecision(6) : '']));
+  if (lims.length) rows.push([], ['limit', 'wavelengths', 'at least or at most (%)', 'whose', 'the design gives (%)', 'at the angle (deg)'], ...lims.map(r => [r.label, r.where, (r.op === 'le' ? '≤ ' : '≥ ') + (isFinite(r.value) ? r.value : ''), r.auto ? 'automatic' : 'given', isFinite(r.design) ? +r.design.toPrecision(6) : '', r.at ? +r.at.deg.toFixed(3) : '']));
   return '﻿' + rows.map(r => r.map(v => (/[",\n]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : v)).join(',')).join('\r\n') + '\r\n';
 }
 export function exportCurves() {

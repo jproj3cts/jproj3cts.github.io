@@ -44,7 +44,7 @@ function fitRows(M, rows, w, n, x, chans) {
   return M;
 }
 /* the weights of all the angles' readings at t (barycentric, at Chebyshev's points) */
-function angleWeights(T, t, w) {
+export function angleWeights(T, t, w) {
   let sum = 0; const last = T.length - 1;
   for (let k = 0; k <= last; k++) { const d = t - T[k]; if (Math.abs(d) < 1e-14) { w.fill(0); w[k] = 1; return w; } sum += w[k] = (k % 2 ? -1 : 1) * (k && k < last ? 1 : 0.5) / d; }
   for (let k = 0; k <= last; k++) w[k] /= sum;

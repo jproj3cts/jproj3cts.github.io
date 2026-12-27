@@ -32,6 +32,13 @@ function R(f, nm, deg) {
   return pol === 'avg' ? sum / 2 : sum;
 }
 const simpson = (n, i) => (n ? (i === 0 || i === n ? 1 : i % 2 ? 4 : 2) / (3 * n) : 1);
+/* its mean over [lo, hi] at the angle where that is largest (s 1) or smallest (−1): a fine row of angles, the best closed in on. In %, with the angle */
+function worstMean(f, [lo, hi], s, NW = 1200, NA = 180) {
+  const { theta0: a, theta: b } = f.spec, m = d => { let t = 0; for (let i = 0; i <= NW; i++) t += simpson(NW, i) * R(f, lo + (hi - lo) * i / NW, d); return t; }; if (!(b > a)) return { v: 100 * m(a), deg: a };
+  let deg = a, v = -Infinity; const go = d => { const x = s * m(d); if (x > v) { v = x; deg = d; } }; for (let j = 0; j <= NA; j++) go(a + (b - a) * j / NA);
+  for (let h = (b - a) / NA / 2; h > 1e-4; h /= 2) { const d = deg; go(Math.max(a, d - h)); go(Math.min(b, d + h)); }
+  return { v: 100 * s * v, deg };
+}
 /* the mean, the largest and the smallest of it over [lo, hi] nm and every angle: a fine grid, and the best tops of it walked up to their own */
 function right(f, [lo, hi], NW, NA) {
   const { theta0: a, theta: b } = f.spec, nm = i => lo + (hi - lo) * i / NW, deg = j => a + (b - a) * (NA ? j / NA : 0), v = []; let mean = 0;
@@ -66,8 +73,9 @@ test('24 random stacks: the means, the largest and the smallest over the band an
     const layers = kind === 'cavity' ? [...of(7), { n: 1.46, d: l0 / 1.46 }, ...of(7)] : of(kind === 'split' ? 3 : 5 + Math.floor(20 * rnd())), lo = Math.round(l0 * (0.6 + 0.3 * rnd())), hi = Math.round(l0 * (1.05 + 0.5 * rnd())), [theta0, theta] = pick([[0, 0], [0, 30], [0, 45], [0, 60], [40, 50]]);
     const f = normFilm({ spec: { target: kind === 'cavity' ? 'hr' : kind, sub: pick([{ glass: 'N-BK7' }, { glass: 'Fused silica' }, { n: 1.7 }]), lo, hi, design: l0, edge: Math.round((lo + hi) / 2), passBelow: rnd() < 0.5, angles: theta0 ? 'band' : 'upto', theta0, theta, pol: pick(['avg', 's', 'p']) }, layers }), s = filmSpec(f), said = kind + ' ' + layers.length + ' ' + JSON.stringify(f.spec), seen = {};
     for (const r of makeLimits(f, s, f.make)) {
-      const w = seen[r.on] || (seen[r.on] = right(f, r.on, 1200, theta > theta0 ? 60 : 0)), v = /mean/.test(r.key) ? w.mean : (r.op === 'le') === (r.q === 'R') ? w.most : w.least, x = r.q === 'T' ? 100 - v : v; n++;
-      assert.ok(Math.abs(x - r.design) < (/mean/.test(r.key) ? 0.02 : 0.05), said + ' ' + r.label + ': ' + r.design + ', right ' + x);
+      const w = seen[r.on] || (seen[r.on] = right(f, r.on, 1200, theta > theta0 ? 60 : 0)), v = (r.op === 'le') === (r.q === 'R') ? w.most : w.least, x = r.q === 'T' ? 100 - v : v; n++;
+      if (/mean/.test(r.key)) continue;           // (the test after this one)
+      assert.ok(Math.abs(x - r.design) < 0.05, said + ' ' + r.label + ': ' + r.design + ', right ' + x);
       assert.equal(r.ok, r.op === 'le' ? x <= r.value + 1e-9 : x >= r.value - 1e-9, said + ' ' + r.label + ' ' + r.value);
     }
     const w = judgedWorst(f.layers, s); if (theta > theta0 && w.deg > theta0 && w.deg < theta) inside++;
@@ -76,11 +84,26 @@ test('24 random stacks: the means, the largest and the smallest over the band an
   }
   assert.ok(n > 50 && inside > 2, n + ' ' + inside);
 });
+test('a limit on a mean is of the mean over its wavelengths at the worst of the angles, found between them too: 200 random stacks, a quarter of them across a critical angle (FB-122)', () => {
+  const rnd = seededRng(122), pick = a => a[Math.floor(a.length * rnd())]; let inside = 0, over = 0;
+  for (let k = 0; k < 200; k++) {
+    const l0 = pick([550, 850, 1064]), tir = k % 4 === 3, H = pick([2.1, 2.35]), layers = Array.from({ length: 1 + Math.floor(14 * rnd()) }, (_, i) => { const n = i % 2 ? 1.46 : H; return { n, d: +(l0 / 4 / n * (0.6 + 0.8 * rnd())).toFixed(3) }; }), [theta0, theta] = pick(tir ? [[35, 50], [0, 60], [40, 45]] : [[0, 30], [0, 45], [0, 60], [30, 50], [45, 45]]), lo = Math.round(l0 * (0.75 + 0.15 * rnd()));
+    const f = normFilm({ spec: { target: pick(['ar', 'hr']), n0: tir ? 1.52 : 1, sub: tir ? { n: 1 } : pick([{ glass: 'N-BK7' }, { n: 1.7 }]), lo, hi: Math.round(l0 * (1.05 + 0.3 * rnd())), design: l0, angles: 'band', theta0, theta, pol: pick(['avg', 's', 'p']) }, layers, make: rnd() < 0.3 ? { bands: { mean: [lo + 20, lo + 90] } } : {} }), s = filmSpec(f), tol = filmTolerance(f.layers, s, { sigma: 0, runs: 10 }).rows.find(r => r.key === 'mean');
+    for (const r of makeLimits(f, s, f.make).filter(r => /mean/.test(r.key))) {
+      const w = worstMean(f, r.on, (r.op === 'le') === (r.q === 'R') ? 1 : -1, 600, 90), x = r.q === 'T' ? 100 - w.v : w.v, said = r.label + ' ' + r.design + ' at ' + r.at.deg + ', right ' + x + ' at ' + w.deg + ' ' + JSON.stringify(f);
+      assert.ok(Math.abs(x - r.design) < (tir ? 0.02 : 0.002), said); if (w.deg > theta0 && w.deg < theta) inside++;
+      assert.ok(Math.abs(100 * bandMean(readCoat(f.layers, { ...s, theta0: r.at.deg, theta: r.at.deg }).over(r.on)) - (r.q === 'T' ? 100 - r.design : r.design)) < (tir ? 0.01 : 1e-3), 'and it is that at the angle said: ' + said);
+      if (!r.own && r.q === 'R') assert.ok(Math.abs(100 * tol.nominal - r.design) < 1e-9, 'the tolerance run’s: ' + said);
+      if (theta > theta0 && Math.abs(100 * bandMean(readCoat(f.layers, s).over(r.on)) - (r.q === 'T' ? 100 - r.design : r.design)) > 0.05) over++;
+    }
+  }
+  assert.ok(inside > 10 && over > 100, inside + ' between the ends, ' + over + ' away from the mean over the angles');
+});
 test('the ledger’s stacks: a dip by the band’s end, an angle between five, the critical angle, a line a hundredth of a nanometre wide (figures from a third calculation, in Python)', () => {
   const at = (spec, layers) => { const f = normFilm({ spec: { sub: { glass: 'N-BK7' }, ...spec }, layers }), s = filmSpec(f), L = Object.fromEntries(makeLimits(f, s, f.make).map(r => [r.key, r])); return { f, s, L, merit: filmMerit(f.layers, s) }; }, near = (a, b, tol, said) => assert.ok(Math.abs(a - b) < tol, said + ': ' + a + ', right ' + b);
   const wide = at({ target: 'hr', lo: 700, hi: 1500, design: 1064, sub: { glass: 'Fused silica' } }, hr(10, 1064)); near(wide.L.min.design, 0.62743, 1e-4, 'R min'); assert.equal(wide.L.min.value, 0.4); near(wide.L.mean.design, 48.1866, 1e-3, 'its mean');
-  const angles = at({ target: 'hr', lo: 560, hi: 660, design: 633, theta: 60 }, hr(12, 660)); near(angles.L.mean.design, 92.7395, 0.02, 'a mirror’s mean to 60°'); near(angles.merit, 0.03809, 2e-4, 'its merit');
-  const tir = at({ target: 'hr', n0: 1.52, sub: { n: 1 }, lo: 450, hi: 650, design: 550, theta0: 35, theta: 50, angles: 'band' }, [{ n: 1.38, d: 100 }, { n: 2.1, d: 65 }]); near(tir.L.mean.design, 74.6676, 1e-3, 'across the critical angle'); near(tir.merit, 0.16039, 1e-5, 'its merit'); near(tir.L.min.design, 28.675, 1e-3, 'its R min');
+  const angles = at({ target: 'hr', lo: 560, hi: 660, design: 633, theta: 60 }, hr(12, 660)); const over = x => 100 * bandMean(readCoat(x.f.layers, x.s).parts[0].band), least = x => worstMean(x.f, [x.s.lo, x.s.hi], -1).v; near(over(angles), 92.7395, 0.02, 'a mirror’s mean to 60°, over the angles'); near(angles.L.mean.design, least(angles), 1e-3, 'and at the worst of them'); near(angles.merit, 0.03809, 2e-4, 'its merit');
+  const tir = at({ target: 'hr', n0: 1.52, sub: { n: 1 }, lo: 450, hi: 650, design: 550, theta0: 35, theta: 50, angles: 'band' }, [{ n: 1.38, d: 100 }, { n: 2.1, d: 65 }]); near(over(tir), 74.6676, 1e-3, 'across the critical angle, over the angles'); near(tir.L.mean.design, least(tir), 1e-3, 'and at the worst of them'); near(tir.merit, 0.16039, 1e-5, 'its merit'); near(tir.L.min.design, 28.675, 1e-3, 'its R min');
   // a hundred layers, light through in lines: found, and said to be narrower than the band is read
   const deep = at({ target: 'hr', lo: 450, hi: 1000, design: 633, angles: 'band', theta0: 40, theta: 50, pol: 's' }, Array.from({ length: 100 }, (_, i) => ({ n: i % 2 ? 1.46 : 2.35, d: 60 + 0.9 * i })));
   assert.ok(deep.L.min.design < 0.7, 'R min ' + deep.L.min.design); near(R(deep.f, judgedWorst(deep.f.layers, deep.s).nm, judgedWorst(deep.f.layers, deep.s).deg), deep.L.min.design / 100, 1e-3, 'and is there'); assert.match(thickFringes(deep.f, deep.s), /in a line 0\.0\d+ nm wide, .*can be missed/);

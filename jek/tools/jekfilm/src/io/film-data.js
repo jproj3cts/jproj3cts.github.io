@@ -34,9 +34,9 @@ export function filmDataSet(f) {
       col('n', '', L.map(x => layerN(x, s.design))), col('k', '', L.map(x => layerK(x, s.design))),
       col('thickness', 'nm', L.map(x => x.d)), col('QWOT', '', L.map(x => (x.metal ? NaN : x.d / qwot(layerN(x, s.design), s.design)))),
       col('index', '', L.map(x => (x.metal ? metalSource(x.metal) : x.mat ? filmMatSource(x.mat) : 'the same at every wavelength')), 'str')] },
-    ...(lims.length ? [{ kind: 'table', name: 'limits', about: 'what the coating is accepted against (Make it), over the angles judged; automatic: 1 where ' + (autoWords(lims, s, f.make) || 'no limit was given'), cols: [
+    ...(lims.length ? [{ kind: 'table', name: 'limits', about: 'what the coating is accepted against (Make it), over the angles judged, a mean at the worst of them; automatic: 1 where ' + (autoWords(lims, s, f.make) || 'no limit was given'), cols: [
       col('limit', '', lims.map(r => r.label.replace('λ₀', 'the design wavelength')), 'str'), col('from', 'nm', lims.map(r => r.on[0])), col('to', 'nm', lims.map(r => r.on[1])), col('is', '', lims.map(r => (r.op === 'le' ? 'at most' : 'at least')), 'str'),
-      col('value', '%', lims.map(r => r.value)), col('automatic', '', lims.map(r => (r.auto ? 1 : 0)), 'int'), col('design gives', '%', lims.map(r => r.design))] }] : []),
+      col('value', '%', lims.map(r => r.value)), col('automatic', '', lims.map(r => (r.auto ? 1 : 0)), 'int'), col('design gives', '%', lims.map(r => r.design)), col('at angle', 'deg', lims.map(r => (r.at ? r.at.deg : NaN)))] }] : []),
   ];
   // the films' own indices across the band, as the curves take them
   const mats = L.filter((x, i) => x.mat && !x.metal && L.findIndex(y => y.mat && !y.metal && sameFilm(x, y)) === i);

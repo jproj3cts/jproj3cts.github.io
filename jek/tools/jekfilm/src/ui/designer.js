@@ -310,7 +310,7 @@ const angleSpan = spec => (spec.theta > (spec.theta0 || 0) ? ' and ' + specNum(s
    where, those it misses first; where none is given, the reflectance furthest from the target. Rounded as Make it has them */
 function verdict(spec, lims, q) {
   const at = w => specNum(+w.nm.toFixed(1)) + ' nm' + (spec.theta > (spec.theta0 || 0) ? ' and ' + placeDeg(w.deg, spec) : '');
-  const says = lims.filter(r => !r.auto).sort((a, b) => a.ok - b.ok).map(r => h('p', { class: r.ok ? 'ok' : 'miss' }, h('b', null, r.ok ? 'Met' : 'Not met'), ': ' + r.label + (r.op === 'le' ? ' ≤ ' : ' ≥ ') + r.value + '% over ' + r.where + angleSpan(spec) + '. The design gives ' + dsLim(r.design, r.op, r.value) + '%' + (r.at ? ', at ' + at(r.at) : '') + '.'));
+  const says = lims.filter(r => !r.auto).sort((a, b) => a.ok - b.ok).map(r => h('p', { class: r.ok ? 'ok' : 'miss' }, h('b', null, r.ok ? 'Met' : 'Not met'), ': ' + r.label + (r.op === 'le' ? ' ≤ ' : ' ≥ ') + r.value + '% over ' + r.where + angleSpan(spec) + '. The design gives ' + dsLim(r.design, r.op, r.value) + '%' + (r.at.nm === undefined ? spec.theta > (spec.theta0 || 0) ? ', at ' + placeDeg(r.at.deg, spec) + ', the worst angle' : '' : ', at ' + at(r.at)) + '.'));
   if (!says.length && q === 'R') { const w = judgedWorst(film.layers, spec); if (w) says.push(h('p', null, w.what[0].toUpperCase() + w.what.slice(1) + ' over ' + rangeText([spec.lo, spec.hi]) + angleSpan(spec) + ': ' + dsLim(100 * w.v, w.op, limitOf(lims, 'R', w.op === 'le' ? 'max' : 'min')[1]) + '%, at ' + at(w) + '.')); }
   return says.length ? h('div', { class: 'film-verdict', id: 'filmVerdict' }, ...says) : null;
 }
@@ -735,7 +735,7 @@ function tolCard() {
     h('thead', null, h('tr', null, ...['', 'Nominal', 'Median', '9 runs in 10'].map((t, k) => h('th', { scope: 'col', class: k ? 'n' : null }, t)))),
     h('tbody', null, ...rows.map(r => h('tr', null, h('th', { scope: 'row', class: 'lbl' }, r[0]), ...r.slice(1).map(v => h('td', { class: 'n mono' }, v))))))));
   const pl = h('div');
-  out.append(h('p', { class: 'rt-lsub' }, sigma + '9 runs in 10 do as well as the last column, or better.' + (filmSpec(film).theta > (filmSpec(film).theta0 || 0) ? ' The table is over all the angles judged, as Make it is; the plot is at ' + degText(filmSpec(film).theta0 || 0) + '.' : '')), h('div', { class: 'rt-lpair' }, tbl, pl));
+  out.append(h('p', { class: 'rt-lsub' }, sigma + '9 runs in 10 do as well as the last column, or better.' + (filmSpec(film).theta > (filmSpec(film).theta0 || 0) ? ' The table is over all the angles judged, R mean at the worst of them, as Make it is; the plot is at ' + degText(filmSpec(film).theta0 || 0) + '.' : '')), h('div', { class: 'rt-lpair' }, tbl, pl));
   const a0 = filmSpec(film).theta0 || 0;
   linePlotSvg(pl, { id: 'tol', H: 190, label: 'Reflectance at ' + degText(a0) + ' over ' + res.tol.runs + ' runs, σ ' + res.tol.sigma + (res.tol.kind === 'rel' ? ' %' : ' nm'), xTitle: 'Wavelength (nm)', yTitle: 'R (%)', xName: 'nm', yUnit: '%',
     yr: percentScale([...res.p5, ...res.p95, ...res.line.R].map(v => 100 * v).filter(isFinite), 'R').yr,

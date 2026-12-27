@@ -34,6 +34,8 @@ benches that use it. Served as `jek/tools/jekfilm.html`, built from the sources 
   (its numbers as `typed.js` reads a box's, an unclear one refused, the lines left out named) and `src/ui/own-film.js` asks for it. Where
   each index is from, a metal's too, and which material the light is beyond, is `film.js` `indexNotes`' to say.
 - `../shared/core/film-tol.js` and `film-make.js` calculate tolerances and manufacturing limits. The editor, extra optimisation tools and field plot stay in JEKfilm.
+- A limit on a mean is of the mean over its wavelengths at the worst angle judged (`film-band.js` `bandMeanWorst`: the polynomial through the angles read, its top read
+  itself; past a critical angle, angles of its own), so `makeLimits`, the tolerance rows, the yield and the exports have one figure. The merit's is over the angles too.
 - The limits (`film-make.js`): `allLimits` gives every one there could be, `makeLimits` those in use. In the file `make.limits` are the
   values given, `make.bands` the wavelengths of those that have their own and `make.use` which are left out or asked for, the last
   two only where there are any. The reflectance needed on the Design tab is one of them, by the

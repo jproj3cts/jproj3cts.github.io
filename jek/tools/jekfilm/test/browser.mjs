@@ -437,7 +437,7 @@ export async function check(pw, base, shots) {
       for (const fm of ['csv', 'xlsx', 'npz', 'mat']) await p.evaluate(x => window.JEKfilm.exportData(x), fm);
       await p.waitForTimeout(300);
       const ds = await p.evaluate(() => window.JEKfilm.dataSet().items.map(i => i.name + ':' + i.cols.length));
-      ok('Export data: the band, angle, layer, limit and index tables, as CSV (zip), Excel, NumPy and MATLAB files', dl.join('|') === 'HR mirror, 1064 nm data.zip|HR mirror, 1064 nm data.xlsx|HR mirror, 1064 nm data.npz|HR mirror, 1064 nm data.mat' && ds.join() === 'band:3,angle:3,layers:7,limits:7,indices:5', JSON.stringify([dl, ds]));
+      ok('Export data: the band, angle, layer, limit and index tables, as CSV (zip), Excel, NumPy and MATLAB files', dl.join('|') === 'HR mirror, 1064 nm data.zip|HR mirror, 1064 nm data.xlsx|HR mirror, 1064 nm data.npz|HR mirror, 1064 nm data.mat' && ds.join() === 'band:3,angle:3,layers:7,limits:8,indices:5', JSON.stringify([dl, ds]));
       // the films: an old coating's fixed indices said, and made films only when asked; a film from the list, whose figures are said, beyond its table too; a table of one's own
       const old = { format: 'jekfilm', version: 1, name: 'Old', spec: { lo: 450, hi: 650, design: 550 }, layers: [{ n: 1.46, d: 94 }, { n: 1.7, d: 60 }, { n: 2.1, d: 65 }] };
       await p.evaluate(c => window.JEKfilm.load(c), old);

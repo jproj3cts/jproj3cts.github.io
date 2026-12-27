@@ -1,6 +1,6 @@
 import { hasFilm } from './coatings.js';
 import { coatKnown, coatNs, coatSides, coatWant, stackR, toEnd } from './coatdesign.js';
-import { bandAs, bandGrid, bandMean, bandWorst, readCoat } from './film-band.js';
+import { bandAs, bandGrid, bandMeanWorst, bandWorst, readCoat } from './film-band.js';
 import { nineInTen } from './film-tol.js';
 import { stackT } from './face-pol.js';
 import { cabs2 } from './numeric.js';
@@ -12,6 +12,7 @@ import { cabs2 } from './numeric.js';
      ar      R mean ≤, R max ≤, T mean ≥            hr     R min ≥, R mean ≥
      split   R ≥ R − tol, R ≤ R + tol, T min ≥     edge   R ≥ on the reflected side; R ≤ and T ≥ on the passed side
    (the edge ± 2% left out). T is what one coated surface passes into the substrate (stackT, absorption counted).
+   A mean is over its wavelengths at the worst of the angles judged (film-band.js bandMeanWorst), never over the angles as well.
    A limit not set by hand takes a default from the design with a margin; a splitter's T min follows its limit on R max and
    what the stack absorbs, so that the two ask for one thing. One set by hand is kept.
    Each may be left out, or be for wavelengths of its own, and some are there only when asked for: T min of an
@@ -74,7 +75,7 @@ const down = v => pctIn(Math.floor(v * 10 + 1e-6) / 10, 1);
 export const limitMet = (v, op, limit) => (op === 'le' ? v <= limit + 1e-9 : v >= limit - 1e-9);
 /* a range of wavelengths in words, or the one */
 export const rangeText = r => (r[1] > r[0] ? specNum(r[0]) + '–' + specNum(r[1]) + ' nm' : specNum(r[0]) + ' nm');
-/* The requirement rows for the coating: [{ key, q ('R' | 'T'), label, op ('le' | 'ge'), value, auto (not set by hand), design, at ({ nm, deg } where the design gives that; null for a mean),
+/* The requirement rows for the coating: [{ key, q ('R' | 'T'), label, op ('le' | 'ge'), value, auto (not set by hand), design, at ({ nm, deg } where the design gives that; a mean's { deg } alone),
    ok, where, on: [from, to] nm, base (its wavelengths when it has none of its own), own, used }]. allLimits gives every
    one that there could be, used or not; makeLimits those the coating is accepted against. reading: what has been read of it
    already (film-band.js readCoat). Where the substrate has no index somewhere in the band or at λ₀ there is nothing the
@@ -86,7 +87,7 @@ export function allLimits(f, spec, make, reading = readCoat(f.layers, spec)) {
   // leaves where no layer absorbs over them
   const read = (q, part = 'band', own) => { const b = own ? reading.over(own) : reading.parts.find(p => p.key === part).band, as = b.as || (b.as = {}); return as[q] || (as[q] = bandAs(b, q)); };
   // (each gives the figure in %, and where it is: { nm, deg })
-  const most = b => { const w = bandWorst(b, 'le'); return [pc(w.v), w]; }, least = b => { const w = b.whole ? bandWorst(b.whole, 'le') : bandWorst(b, 'ge'); return [pc(b.whole ? 1 - w.v : w.v), w]; }, mean = b => [pc(bandMean(b)), null];
+  const most = b => { const w = bandWorst(b, 'le'); return [pc(w.v), w]; }, least = b => { const w = b.whole ? bandWorst(b.whole, 'le') : bandWorst(b, 'ge'); return [pc(b.whole ? 1 - w.v : w.v), w]; }, mean = op => b => { const w = b.whole ? bandMeanWorst(b.whole, op === 'le' ? 'ge' : 'le') : bandMeanWorst(b, op); return [pc(b.whole ? 1 - w.v : w.v), { deg: w.deg }]; };
   const rows = [], got = key => rows.find(r => r.key === key);
   /* o.on: its wavelengths, the band's unless given (part: which side of an edge they are); more: there only when asked for; fixed: at λ₀, which it keeps */
   // (by: what an automatic one is, for autoWords: the reflectance 'wanted' of a splitter with its tolerance, what the limit on R max 'leaves', or, else, the design's)
@@ -102,11 +103,11 @@ export function allLimits(f, spec, make, reading = readCoat(f.layers, spec)) {
   if (spec.target === 'ar') {
     row('max', 'R max', 'le', most, v => up(v * 1.3));
     // (no looser on the mean than on the largest, over the same wavelengths: 22 for the one and 21 for the other says two things)
-    const max = got('max'); row('mean', 'R mean', 'le', mean, (v, w) => (max.used && !max.own && !w ? Math.min(some(v), Math.max(max.value, up(v))) : some(v)));
+    const max = got('max'); row('mean', 'R mean', 'le', mean('le'), (v, w) => (max.used && !max.own && !w ? Math.min(some(v), Math.max(max.value, up(v))) : some(v)));
     rows.reverse();
-    row('tmean', 'T mean', 'ge', mean, tLess); row('tmin', 'T min', 'ge', least, tLess, { more: true }); row('lam', 'R at λ₀', 'le', most, some, at0);
+    row('tmean', 'T mean', 'ge', mean('ge'), tLess); row('tmin', 'T min', 'ge', least, tLess, { more: true }); row('lam', 'R at λ₀', 'le', most, some, at0);
   } else if (spec.target === 'hr') {
-    row('min', 'R min', 'ge', least, v => Math.min(99.9, down(v - 0.2))); row('mean', 'R mean', 'ge', mean, nearly); row('lam', 'R at λ₀', 'ge', least, nearly, at0);
+    row('min', 'R min', 'ge', least, v => Math.min(99.9, down(v - 0.2))); row('mean', 'R mean', 'ge', mean('ge'), nearly); row('lam', 'R at λ₀', 'ge', least, nearly, at0);
   } else if (spec.target === 'split') {
     const by = { by: 'wanted' }; row('min', 'R min', 'ge', least, () => pctIn(spec.R - tol, 6), by); row('max', 'R max', 'le', most, () => pctIn(spec.R + tol, 6), by);
     // what is let through when as much is reflected as may be (the limit above, set or not), less the most the stack absorbs
@@ -124,6 +125,11 @@ export function allLimits(f, spec, make, reading = readCoat(f.layers, spec)) {
     row('lam', 'R at λ₀', up1 ? 'ge' : 'le', up1 ? least : most, up1 ? high : low, at0);
   }
   return rows;
+}
+/* which angle each mean among the limits is at, where there is more than one: 'R mean is at 30° and T mean at 0°, the worst angle for each'; '' when there is none */
+export function meanAngles(rows, spec) {
+  const means = spec.theta > spec.theta0 ? rows.filter(r => r.at && r.at.nm === undefined) : [];
+  return means.length ? andList(means.map((r, i) => r.label + (i ? ' at ' : ' is at ') + specNum(+r.at.deg.toFixed(2)) + '°')) + ', the worst angle' + (means.length > 1 ? ' for each' : '') : '';
 }
 /* names in a row: a, b and c */
 export const andList = a => (a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a[0] || '');
@@ -211,7 +217,7 @@ export function drawingNote(f, spec, make) {
   const aoi = spec.theta > spec.theta0 ? specNum(spec.theta0) + '°–' + specNum(spec.theta) + '°' : specNum(spec.theta0) + '°';
   const lines = rows.map(r => {
     const [q, kind] = r.label.split(' '), sym = q === 'T' ? 'τ(λ)' : 'ρ(λ)', range = r.where.includes('–') ? r.where.replace(/^([\d.]+)–([\d.]+) nm$/, '$1 nm ≤ λ ≤ $2 nm') : 'λ = ' + r.where;
-    return (kind === 'mean' ? 'mean ' : '') + sym + ' ' + (r.op === 'le' ? '≤' : '≥') + ' ' + (isFinite(r.value) ? r.value : '—') + ' %, ' + range + ', AOI ' + aoi + ', ' + pol + (r.auto && isFinite(r.value) ? ' (automatic limit)' : '') + (q === 'T' ? ', into the substrate' : '');
+    return (kind === 'mean' ? 'mean ' : '') + sym + ' ' + (r.op === 'le' ? '≤' : '≥') + ' ' + (isFinite(r.value) ? r.value : '—') + ' %, ' + range + ', AOI ' + aoi + (kind === 'mean' && spec.theta > spec.theta0 ? ', at each angle' : '') + ', ' + pol + (r.auto && isFinite(r.value) ? ' (automatic limit)' : '') + (q === 'T' ? ', into the substrate' : '');
   });
   const dur = (make && make.durability) || 'mil-48497', both = splitPols(f, spec);
   return ['Coating (λ in a circle on the surface)' + (dur === 'iso-9211' ? ', to ISO 9211' : '') + ', light from ' + mediumText(spec.n0).replace('a medium of ', '') + ':', ...lines, ...(both ? ['Design reflects ' + both] : []), 'Durability: ' + MAKE_DURABILITY[dur].replace(/: (.*)$/, ' ($1)')];

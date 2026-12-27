@@ -95,7 +95,7 @@ test('every limit of a coating of films is what the second calculation gives: ov
     for (const r of makeLimits(f, s, f.make)) {
       const [lo, hi] = r.on, NW = hi > lo ? 400 : 0, NA = 40, v = by[r.on] || (by[r.on] = Array.from({ length: NA + 1 }, (_, j) => Array.from({ length: NW + 1 }, (_, i) => { const nm = lo + (hi - lo) * i / (NW || 1), o = (s.pol === 'avg' ? ['s', 'p'] : [s.pol]).map(p => other(s.n0, coatNs(s, nm), f.layers, nm, s.theta0 + (s.theta - s.theta0) * j / NA, p)); return { R: o.reduce((a, x) => a + x.R, 0) / o.length, T: o.reduce((a, x) => a + x.T, 0) / o.length }; })));
       const w = (N, i) => (N ? (i === 0 || i === N ? 1 : i % 2 ? 4 : 2) / (3 * N) : 1), flat = v.flat().map(x => 100 * x[r.q]), said = spec.target + ' ' + r.label + ' ' + r.where; n++;
-      if (/mean/.test(r.key)) { const m = v.reduce((a, V, j) => a + w(NA, j) * V.reduce((b, x, i) => b + w(NW, i) * 100 * x[r.q], 0), 0); assert.ok(Math.abs(m - r.design) < 0.02, said + ': ' + r.design + ', right ' + m); }
+      if (/mean/.test(r.key)) { const m = v.map(V => V.reduce((b, x, i) => b + w(NW, i) * 100 * x[r.q], 0)), x = r.op === 'le' ? Math.max(...m) : Math.min(...m), past = r.op === 'le' ? r.design - x : x - r.design; assert.ok(past > -2e-3 && past < 0.02, said + ': ' + r.design + ', right at the worst angle ' + x); }
       else { const x = r.op === 'le' ? Math.max(...flat) : Math.min(...flat), past = r.op === 'le' ? r.design - x : x - r.design; assert.ok(past > -1e-6 && past < 0.05, said + ': ' + r.design + ', at the points of a grid ' + x); }
     }
   }

@@ -54,6 +54,6 @@ test('the note, the pages and the CSV give each limit its own wavelengths and sa
   const pages = filmSpecRecs(Page, f, {}), t = pages[0].t; for (const w of ['500–800 nm', '532 nm', 'automatic']) assert.ok(t.includes(w), w); assert.equal(t.filter(w => w === 'automatic').length, 2); assert.ok(t.join(' ').includes('Automatic: no limit was given') && t.join(' ').includes('over 450–800 nm at 0°'));
   assert.ok(pages[1].l.flat().every(x => x > 40 && x < 300), 'the limit’s line stays inside its plot'); assert.ok(!filmSpecRecs(Page, film({ limits: { mean: 1, max: 2, tmean: 9 } }), {})[0].t.includes('automatic'));
   const csv = filmCsv(f).split('\r\n'); assert.ok(csv.some(l => /^R max,500–800 nm,≤ 0\.9,given,/.test(l)) && csv.some(l => /^R at λ₀,532 nm,≤ [\d.]+,automatic,/.test(l)), csv.slice(-5).join('|'));
-  const tab = filmDataSet(f).items.find(i => i.name === 'limits').cols; assert.deepEqual(tab.map(c => c.values.length), [3, 3, 3, 3, 3, 3, 3]); assert.deepEqual(tab.find(c => c.name === 'automatic').values, [1, 0, 1]);
+  const tab = filmDataSet(f).items.find(i => i.name === 'limits').cols; assert.deepEqual(tab.map(c => c.values.length), [3, 3, 3, 3, 3, 3, 3, 3]); assert.deepEqual(tab.find(c => c.name === 'automatic').values, [1, 0, 1]);
   assert.ok(filmSpecRecs(Page, film({ use: { mean: false, max: false, tmean: false } }), {})[0].t.includes('No limits are given.'));
 });

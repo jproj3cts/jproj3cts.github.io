@@ -10,7 +10,7 @@ import { FILM_MATS } from './film-mats.js';
    ========================================================================== */
 const published = {}, ownRead = new WeakMap(), ownKept = new Map();
 export const isFilmMat = m => typeof m === 'string' && Object.hasOwn(FILM_MATS, m);
-const reads = t => ({ t, at: NaN, N: 1, K: 0, sin0: NaN, pol: '', runs: false, w: new Float64Array(4) });
+const reads = t => ({ t, at: NaN, N: 1, K: 0, sin0: NaN, runs: false, ns: 0, np: 0, w: new Float64Array(4), wp: new Float64Array(4) });
 /* what a material was last read at: { at (nm), N, K }, and what the stack works out from it once for all its layers
    (coatings.js). Read again only at another wavelength: a stack asks for the same few layer after layer */
 export function filmAt(mat, nm) {

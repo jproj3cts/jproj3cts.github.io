@@ -117,12 +117,13 @@ function absorbTilt(w, nr, ni, sin0, pol) {
   if (pol === 's') { w[2] = w[0]; w[3] = w[1]; }
   else { const q = cr * cr + ci * ci || 1e-300; w[2] = (nr * cr + ni * ci) / q; w[3] = (ni * cr - nr * ci) / q; }
 }
-/* the same for a film at the wavelength it was last read at: with no k, and the wave running in it, real (R.runs) */
-function filmTilt(R, sin0, pol) {
-  if (R.K > 0) { R.runs = false; absorbTilt(R.w, R.N, -R.K, sin0, pol); return; }
+/* the same for a film at the wavelength it was last read at, s and p together (a stack is asked for one after the other):
+   with no k, and the wave running in it, real (R.runs), N cos θ and p's η */
+function filmTilt(R, sin0) {
   const n = R.N, q = 1 - (sin0 / n) * (sin0 / n);
-  R.runs = q >= 0;
-  if (R.runs) { const ct = Math.sqrt(Math.max(1e-12, q)); R.w[0] = n * ct; R.w[2] = pol === 's' ? n * ct : n / ct; }
+  R.sin0 = sin0; R.runs = !(R.K > 0) && q >= 0;
+  if (R.runs) { const ct = Math.sqrt(Math.max(1e-12, q)); R.ns = n * ct; R.np = n / ct; }
+  else if (R.K > 0) { absorbTilt(R.w, n, -R.K, sin0, 's'); absorbTilt(R.wp, n, -R.K, sin0, 'p'); }
 }
 function absorbLayer(w, d, nm) {
   const k2 = 2 * Math.PI * d / nm, dr = w[0] * k2, di = w[1] * k2, er = w[2], ei = w[3];
@@ -179,9 +180,9 @@ function filmBCof(layers, n0, ns, sin0, nm, pol) {
   let Br = 1, Bi = 0, Cr = es[0], Ci = es[1];
   for (let i = layers.length - 1; i >= 0; i--) {
     const L = layers[i], R = L.mat && !L.metal ? filmAt(L.mat, nm) : null;
-    if (R && (R.sin0 !== sin0 || R.pol !== pol)) { filmTilt(R, sin0, pol); R.sin0 = sin0; R.pol = pol; }
+    if (R && R.sin0 !== sin0) filmTilt(R, sin0);
     if (L.metal || (R && R.K > 0)) {
-      if (R) absorbLayer(R.w, L.d, nm);
+      if (R) absorbLayer(pol === 's' ? R.w : R.wp, L.d, nm);
       else { const nk = metalNK(L.metal, nm); absorbTilt(METAL_W, nk[0], -nk[1], sin0, pol); absorbLayer(METAL_W, L.d, nm); }
       const a = FLM[0], b = FLM[1], xr = FLM[2], xi = FLM[3], yr = FLM[4], yi = FLM[5];
       const br = a * Br - b * Bi + xr * Cr - xi * Ci, bi = a * Bi + b * Br + xr * Ci + xi * Cr;
@@ -190,7 +191,7 @@ function filmBCof(layers, n0, ns, sin0, nm, pol) {
       continue;
     }
     let c, x, y;
-    if (R && R.runs) { const ph = 2 * Math.PI * R.w[0] * L.d / nm, sn = Math.sin(ph); c = Math.cos(ph); x = sn / R.w[2]; y = R.w[2] * sn; }
+    if (R && R.runs) { const ph = 2 * Math.PI * R.ns * L.d / nm, sn = Math.sin(ph), e = pol === 's' ? R.ns : R.np; c = Math.cos(ph); x = sn / e; y = e * sn; }
     else [c, x, y] = filmLayer(R ? R.N : L.n, L.d, sin0, nm, pol);
     const br = c * Br - x * Ci, bi = c * Bi + x * Cr, cr = c * Cr - y * Bi;
     Ci = c * Ci + y * Br; Cr = cr; Br = br; Bi = bi;

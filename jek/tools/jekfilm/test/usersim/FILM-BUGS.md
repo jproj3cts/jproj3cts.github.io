@@ -244,3 +244,5 @@ B9D, B11P, C2E, D1P, D4P, E3E, F6D, H1P, H3S, H4D, the same people and tasks as 
   E3E, H3S)
 - **FB-129** small. The field's plot: last tick 395.955 on top of 300, no materials or substrate marked; "Untitled coating coating specification.pdf"; R mean 99.820 or 99.821 for one thing; "d" for a thickness in
   JEKsuite's Compare. (H4D, D4P, H1P, F6D)
+
+Eighth round, merged: FB-122 to FB-129, the first three as the owner decided. Add layers goes on longer than before while a limit is missed (the long-pass 2.4 s, 0.3 before).

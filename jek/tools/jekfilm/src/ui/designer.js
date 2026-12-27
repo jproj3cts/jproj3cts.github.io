@@ -511,6 +511,8 @@ function layersCard(spec) {
   const pre = dsSelect([['', 'Preset…'], ...FILM_PRESETS], '', v => { if (v) putPreset(v); }, 'A preset stack');
   const opt = proMark(h('button', { class: 'rt-btn primary', type: 'button', id: 'filmOptimise', title: 'Nelder–Mead on the thicknesses, from where they stand, against the target over the band and the angles' }, 'Optimise thicknesses'), 'optimise a coating');
   opt.addEventListener('click', () => pressWork(opt, 'optimise', optimiseNow));
+  const starts = proMark(h('button', { class: 'rt-btn', type: 'button', id: 'filmStarts', title: 'Optimise thicknesses goes to the nearest best. This does the same and then tries again from other thicknesses, and keeps the best of them all. It takes ten times as long, or more' }, 'Search from several starts'), 'optimise a coating');
+  starts.addEventListener('click', () => pressWork(starts, 'starts', () => searchNow('starts')));
   const needle = proMark(h('button', { class: 'rt-btn', type: 'button', id: 'filmNeedle', title: 'Needle optimisation: thin layers tried at every place in the stack, the best put in and the thicknesses settled, round by round' }, 'Add layers (needle)'), 'optimise a coating');
   needle.addEventListener('click', () => pressWork(needle, 'needle', () => searchNow('needle')));
   const mats = proMark(h('button', { class: 'rt-btn', type: 'button', id: 'filmMaterials', title: 'Asks which materials it may use; then each layer is tried as each of them, keeping its optical thickness, the best kept and the thicknesses settled' }, 'Choose materials\u2026'), 'optimise a coating');
@@ -522,7 +524,7 @@ function layersCard(spec) {
       h('button', { class: 'rt-btn', type: 'button', id: 'filmAddLayer', onclick: () => edit(f => { f.layers.push({ n: 1.38, d: qwot(1.38, f.spec.design) }); }) }, 'Add layer'),
       h('button', { class: 'rt-btn', type: 'button', onclick: () => edit(f => { for (const L of f.layers) if (!L.metal) L.d = quarterOf(L, f.spec.design); }) }, 'All quarter waves'), pre),
     presetNote ? h('p', { class: 'film-warn', id: 'filmPresetNote' }, presetNote) : null,
-    h('div', { class: 'film-tools' }, opt, needle, mats, workLine())));
+    h('div', { class: 'film-tools' }, opt, starts, needle, mats, workLine())));
 }
 /* ---------- the field in the stack: an optional view, shut until asked for; how it is looked at is this browser's, not
    the coating's (nothing of it is saved in the file) ---------- */
@@ -643,7 +645,7 @@ function yieldPart() {
    the next is started). */
 const WORK_SIGN = 400;
 const WORKS = {
-  optimise: { id: 'filmOptimise', name: 'Optimise thicknesses', tab: 'Design' }, needle: { id: 'filmNeedle', name: 'Add layers', tab: 'Design' },
+  optimise: { id: 'filmOptimise', name: 'Optimise thicknesses', tab: 'Design' }, starts: { id: 'filmStarts', name: 'Search from several starts', tab: 'Design' }, needle: { id: 'filmNeedle', name: 'Add layers', tab: 'Design' },
   materials: { id: 'filmMaterials', name: 'Choose materials', tab: 'Design' }, tolerance: { id: 'filmTolRun', name: 'The tolerance run', tab: 'Tolerance' },
 };
 let work = null, workNote = null;                      // work: { kind, key, run, words, shown, wide }
@@ -715,7 +717,7 @@ export async function tolNow() {
   const o = await workOn('tolerance', r => { filmTol = { key: tolKey(), ...r }; track('tolerance', 'film-run'); });
   return o && o.result;
 }
-/* the searches beyond the thicknesses, JEKrayPro's as the optimiser is: adding layers (needle) or choosing materials;
+/* the searches beyond Optimise, JEKrayPro's as it is: the thicknesses from several starts, adding layers (needle) or choosing materials;
    what one comes to is one step of Undo */
 export async function searchNow(kind, opts) {
   if (work) return null;
@@ -727,7 +729,8 @@ export async function searchNow(kind, opts) {
     track('optimise', 'film-' + kind);
     const better = o.after < o.before, came = 'Merit ' + dsFix(o.before, 3) + ' to ' + dsFix(o.after, 3);
     toast(kind === 'needle' ? (better ? came + ', ' + o.layers.length + ' layers' : 'No layer added helps: this stack is as good as a needle can make it')
-      : better ? came + ', ' + (o.changed ? o.changed + (o.changed === 1 ? ' layer' : ' layers') + ' of another material' : 'the thicknesses alone') : 'No other material helps: these are the best of those ticked', !better);
+      : kind === 'starts' ? (!better ? 'Nothing better from ' + o.starts + ' starts: the coating stays as it was' : came + (o.from > 1 ? ', the best of ' + o.starts + ' starts' : ': of ' + o.starts + ' starts, the best was from where the thicknesses stood'))
+        : better ? came + ', ' + (o.changed ? o.changed + (o.changed === 1 ? ' layer' : ' layers') + ' of another material' : 'the thicknesses alone') : 'No other material helps: these are the best of those ticked', !better);
   }, opts);
 }
 /* Choose materials asks first which it may use: the list with ticks, kept in this browser by what is not ticked (so one new

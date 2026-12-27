@@ -20,6 +20,7 @@
   "../../shared/core/film.js",
   "core/layer-edit.js",
   "core/film-opt.js",
+  "core/film-starts.js",
   "core/film-jobs.js",
   "core/film-field.js",
   "core/typed.js",

@@ -84,11 +84,11 @@ export async function checkDesign(pw, base, shots) {
       await p.reload(); await p.waitForSelector('#filmLayers'); await p.click('#filmMaterials'); if (await ticks() !== '1.46') got.push(['remembered', await ticks()]);
       ok('Choose materials asks which it may use, uses those alone and remembers them in this browser', !got.length, got); await done('Choose materials');
     }
-    // ---------- Choose materials: a plan's, before anything is asked or done
+    // ---------- the search from several starts, and Choose materials: a plan's, before anything is asked or done
     {
       const { p, done } = await page(undefined, { signedIn: true, pro: false }); await p.waitForSelector('#btnAcct.in', { timeout: 5000 }).catch(() => {}); const got = [], was = await stack(p);
-      for (const id of ['filmMaterials']) { await p.click('#' + id); await p.waitForTimeout(150); const r = await p.evaluate(id => ({ asked: !!document.querySelector('#filmMats[open]'), prompt: !!document.querySelector('dialog[open]'), pro: document.getElementById(id).classList.contains('rt-proneed'), on: window.JEKfilm.working() }), id); if (r.asked || !r.prompt || !r.pro || r.on || await stack(p) !== was) got.push([id, r]); await p.evaluate(() => document.querySelectorAll('dialog[open]').forEach(d => d.close())); }
-      ok('A free account: Choose materials, marked Pro, offers the plans and does nothing', !got.length, got); await done('Gates');
+      for (const id of ['filmStarts', 'filmMaterials']) { await p.click('#' + id); await p.waitForTimeout(150); const r = await p.evaluate(id => ({ asked: !!document.querySelector('#filmMats[open]'), prompt: !!document.querySelector('dialog[open]'), pro: document.getElementById(id).classList.contains('rt-proneed'), on: window.JEKfilm.working() }), id); if (r.asked || !r.prompt || !r.pro || r.on || await stack(p) !== was) got.push([id, r]); await p.evaluate(() => document.querySelectorAll('dialog[open]').forEach(d => d.close())); }
+      ok('A free account: Search from several starts and Choose materials, marked Pro, offer the plans and do nothing', !got.length, got); await done('Gates');
     }
   } catch (err) { ok('the design checks run to the end', false, err.stack); }
   await b.close();

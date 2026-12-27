@@ -6743,7 +6743,33 @@ function* materialSteps(layers, spec, opts = {}) {
   return { layers: cur, before, after: said, changed: cur.filter((L, i) => L.n !== layers[i].n).length };
 }
 /* ==========================================================================
-   The work that takes its time, as steps: the thicknesses optimised, layers added, materials chosen, and the tolerance run
+   The thicknesses sought from several starts. Optimise thicknesses goes downhill from where they stand and stops at the first
+   bottom it finds; here that is done first, exactly as it does it, and then again from other starts, by turns thicknesses
+   drawn afresh (each dielectric layer up to two quarter waves and a bit) and the best so far shaken (each layer by about a
+   third), the best of them kept and settled once more. Judged by the merit the page shows, so the end is never worse than
+   what Optimise comes to, nor than the start. The draws are seeded: the same coating comes to the same answer. A step:
+   { start, of, part (of that start), merit (the best so far) }. from: the start that did best (1: where they stood).
+   ========================================================================== */
+/* (a long stack takes its time over each) */
+const startsOf = layers => (layers.length > 12 ? 12 : 24);
+const filmStarts = (layers, spec, opts) => toEnd(startSteps(layers, spec, opts));
+function* startSteps(layers, spec, opts = {}) {
+  const of = opts.starts || startsOf(layers), rnd = seededRng(opts.seed || 1), nm = spec.design;
+  let merit = FILM_SEARCH.merit(layers, spec), from = 1;
+  const before = merit, go = (L, k, o) => within(coatOptimising(L, spec, { ...FILM_SEARCH, ...o }), q => ({ start: k, of, part: (q.round - 1 + q.part) / q.of, merit }));
+  let best = yield* go(layers, 1);
+  merit = best.after;
+  for (let k = 2; k <= of; k++) {
+    // (a metal's thickness is left to the settling)
+    const L = (k % 2 ? best.layers : layers).map(x => (x.metal ? { ...x } : { ...x, d: k % 2 ? x.d * Math.max(0.1, 1 + 0.35 * randn(rnd)) : quarterOf(x, nm) * (0.1 + 2.1 * rnd()) }));
+    const o = yield* go(L, k, { rounds: 2 });
+    if (o.after < merit) { best = o; merit = o.after; from = k; }
+  }
+  if (from > 1) { const o = yield* go(best.layers, of); if (o.after < merit) { best = o; merit = o.after; } }
+  return merit < before ? { layers: best.layers, before, after: merit, starts: of, from } : { layers, before, after: before, starts: of, from: 1 };
+}
+/* ==========================================================================
+   The work that takes its time, as steps: the thicknesses optimised, from where they stand or from several starts, layers added, materials chosen, and the tolerance run
    with what its yield is counted from. The worker (worker/main.js) goes through them, or, where none can be started, the
    page a few at a time (page/film-search.js): the same steps, so the same figures. It is asked for with the coating as
    plain data, and what the work is to go by (opts: the materials it may use); each step is how far it has come, which jobWords puts in words.
@@ -6752,6 +6778,7 @@ function* filmJob(kind, f, opts) {
   const spec = filmSpec(f);
   if (kind === 'needle') return yield* needleSteps(f.layers, spec);
   if (kind === 'materials') return yield* materialSteps(f.layers, spec, opts || {});
+  if (kind === 'starts') return yield* startSteps(f.layers, spec);
   if (kind !== 'tolerance') return yield* coatOptimising(f.layers, spec, FILM_SEARCH);
   // each run judged, as it is made, as Make it judges the design
   const N = coatPoints(f.layers, spec), all = f.tol.runs, vals = [];
@@ -6763,6 +6790,7 @@ function jobWords(kind, s) {
   if (kind === 'tolerance') return pct(s.part) + ' of ' + s.runs + ' runs';
   if (kind === 'needle') return 'Round ' + s.round + ' of at most ' + s.of + ', ' + pct(s.part) + ' of it: ' + s.layers + ' layers, merit ' + dsFix(s.merit, 3);
   if (kind === 'materials') return (s.settling === undefined ? 'Pass ' + s.pass + ' of at most ' + s.of + ', layer ' + s.layer + ' of ' + s.layers : 'Settling the thicknesses, ' + pct(s.settling)) + ': merit ' + dsFix(s.merit, 3);
+  if (kind === 'starts') return 'Start ' + s.start + ' of ' + s.of + ', ' + pct(s.part) + ' of it: merit ' + dsFix(s.merit, 3);
   return 'Round ' + s.round + ' of ' + s.of + ', ' + pct(s.part) + ' of it';
 }
 /* ==========================================================================
@@ -10261,6 +10289,8 @@ function layersCard(spec) {
   const pre = dsSelect([['', 'Preset…'], ...FILM_PRESETS], '', v => { if (v) putPreset(v); }, 'A preset stack');
   const opt = proMark(h('button', { class: 'rt-btn primary', type: 'button', id: 'filmOptimise', title: 'Nelder–Mead on the thicknesses, from where they stand, against the target over the band and the angles' }, 'Optimise thicknesses'), 'optimise a coating');
   opt.addEventListener('click', () => pressWork(opt, 'optimise', optimiseNow));
+  const starts = proMark(h('button', { class: 'rt-btn', type: 'button', id: 'filmStarts', title: 'Optimise thicknesses goes to the nearest best. This does the same and then tries again from other thicknesses, and keeps the best of them all. It takes ten times as long, or more' }, 'Search from several starts'), 'optimise a coating');
+  starts.addEventListener('click', () => pressWork(starts, 'starts', () => searchNow('starts')));
   const needle = proMark(h('button', { class: 'rt-btn', type: 'button', id: 'filmNeedle', title: 'Needle optimisation: thin layers tried at every place in the stack, the best put in and the thicknesses settled, round by round' }, 'Add layers (needle)'), 'optimise a coating');
   needle.addEventListener('click', () => pressWork(needle, 'needle', () => searchNow('needle')));
   const mats = proMark(h('button', { class: 'rt-btn', type: 'button', id: 'filmMaterials', title: 'Asks which materials it may use; then each layer is tried as each of them, keeping its optical thickness, the best kept and the thicknesses settled' }, 'Choose materials\u2026'), 'optimise a coating');
@@ -10272,7 +10302,7 @@ function layersCard(spec) {
       h('button', { class: 'rt-btn', type: 'button', id: 'filmAddLayer', onclick: () => edit(f => { f.layers.push({ n: 1.38, d: qwot(1.38, f.spec.design) }); }) }, 'Add layer'),
       h('button', { class: 'rt-btn', type: 'button', onclick: () => edit(f => { for (const L of f.layers) if (!L.metal) L.d = quarterOf(L, f.spec.design); }) }, 'All quarter waves'), pre),
     presetNote ? h('p', { class: 'film-warn', id: 'filmPresetNote' }, presetNote) : null,
-    h('div', { class: 'film-tools' }, opt, needle, mats, workLine())));
+    h('div', { class: 'film-tools' }, opt, starts, needle, mats, workLine())));
 }
 /* ---------- the field in the stack: an optional view, shut until asked for; how it is looked at is this browser's, not
    the coating's (nothing of it is saved in the file) ---------- */
@@ -10393,7 +10423,7 @@ function yieldPart() {
    the next is started). */
 const WORK_SIGN = 400;
 const WORKS = {
-  optimise: { id: 'filmOptimise', name: 'Optimise thicknesses', tab: 'Design' }, needle: { id: 'filmNeedle', name: 'Add layers', tab: 'Design' },
+  optimise: { id: 'filmOptimise', name: 'Optimise thicknesses', tab: 'Design' }, starts: { id: 'filmStarts', name: 'Search from several starts', tab: 'Design' }, needle: { id: 'filmNeedle', name: 'Add layers', tab: 'Design' },
   materials: { id: 'filmMaterials', name: 'Choose materials', tab: 'Design' }, tolerance: { id: 'filmTolRun', name: 'The tolerance run', tab: 'Tolerance' },
 };
 let work = null, workNote = null;                      // work: { kind, key, run, words, shown, wide }
@@ -10465,7 +10495,7 @@ async function tolNow() {
   const o = await workOn('tolerance', r => { filmTol = { key: tolKey(), ...r }; track('tolerance', 'film-run'); });
   return o && o.result;
 }
-/* the searches beyond the thicknesses, JEKrayPro's as the optimiser is: adding layers (needle) or choosing materials;
+/* the searches beyond Optimise, JEKrayPro's as it is: the thicknesses from several starts, adding layers (needle) or choosing materials;
    what one comes to is one step of Undo */
 async function searchNow(kind, opts) {
   if (work) return null;
@@ -10477,7 +10507,8 @@ async function searchNow(kind, opts) {
     track('optimise', 'film-' + kind);
     const better = o.after < o.before, came = 'Merit ' + dsFix(o.before, 3) + ' to ' + dsFix(o.after, 3);
     toast(kind === 'needle' ? (better ? came + ', ' + o.layers.length + ' layers' : 'No layer added helps: this stack is as good as a needle can make it')
-      : better ? came + ', ' + (o.changed ? o.changed + (o.changed === 1 ? ' layer' : ' layers') + ' of another material' : 'the thicknesses alone') : 'No other material helps: these are the best of those ticked', !better);
+      : kind === 'starts' ? (!better ? 'Nothing better from ' + o.starts + ' starts: the coating stays as it was' : came + (o.from > 1 ? ', the best of ' + o.starts + ' starts' : ': of ' + o.starts + ' starts, the best was from where the thicknesses stood'))
+        : better ? came + ', ' + (o.changed ? o.changed + (o.changed === 1 ? ' layer' : ' layers') + ' of another material' : 'the thicknesses alone') : 'No other material helps: these are the best of those ticked', !better);
   }, opts);
 }
 /* Choose materials asks first which it may use: the list with ticks, kept in this browser by what is not ticked (so one new

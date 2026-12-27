@@ -20,6 +20,7 @@ import './../../shared/core/glass-cat.js';
 import './../../shared/core/film.js';
 import './core/layer-edit.js';
 import './core/film-opt.js';
+import './core/film-starts.js';
 import './core/film-jobs.js';
 import './core/film-field.js';
 import './core/typed.js';

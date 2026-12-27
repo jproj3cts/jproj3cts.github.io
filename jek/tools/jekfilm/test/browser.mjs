@@ -170,7 +170,7 @@ export async function check(pw, base, shots) {
       const T1 = 'Layer 1 thickness (nm)', cases = [
         ['design', T1, '183,5', f => f.layers[0].d === 183.5, /^$/], ['design', T1, '0,1835 µm', f => f.layers[0].d === 183.5, /^$/], ['design', T1, '1\u2009183.5 nm', f => f.layers[0].d === 1183.5, /^$/],
         ['design', T1, '-20', f => f.layers[0].d === 0.01, /^Layer 1 thickness: “-20” is too small: 0\.01 nm was taken$/], ['design', T1, '', f => f.layers[0].d === 90, /^Layer 1 thickness: the box was empty\. It is still 90 nm$/],
-        ['design', 'Design wavelength (nm)', '-5', f => f.spec.design === 100, /^Reference λ₀: “-5” is too small: 100 nm was taken$/], ['design', 'Design wavelength (nm)', '1,064', f => f.spec.design === 450, /could be 1064 or 1\.064.*still 550 nm$/],
+        ['design', 'Design wavelength (nm)', '-5', f => f.spec.design === 100, /^Reference λ₀: “-5” is too small: 100 nm was taken$/], ['design', 'Design wavelength (nm)', '1,064', f => f.spec.design === 550, /could be 1064 or 1\.064.*still 550 nm$/],
         ['design', 'Band from (nm)', '700', f => f.spec.lo === 700 && f.spec.hi === 700, /^Band to is now 700 nm too, to go with Band from$/], ['design', 'Band to (nm)', '400', f => f.spec.hi === 450, /^Band to: “400” is too small: 450 nm was taken$/],
         ['design', 'Largest angle of incidence (degrees)', '95', f => f.spec.theta === 89, /^Angles to: “95” is too large: 89° was taken$/], ['design', 'Smallest angle of incidence (degrees)', '30°', f => f.spec.theta === 30, /^Angles to is now 30° too/],
         ['design', 'Substrate index', '0.5', f => f.spec.sub.n === 1, /^Substrate n: “0\.5” is too small: 1 was taken$/], ['tolerance', 'Thickness error σ', '-1', f => f.tol.sigma === 0, /“-1” is too small: 0% was taken$/], ['tolerance', 'Runs', '5000', f => f.tol.runs === 2000, /^Runs: “5000” is too large: 2000 runs were taken$/],
@@ -421,7 +421,7 @@ export async function check(pw, base, shots) {
     // the work that takes its time: off the page's thread, told of, stopped, put in only on the coating it was started from
     const stack = (n, spec) => ({ format: 'jekfilm', version: 1, name: 'Mirror of ' + n, spec: { target: 'hr', sub: { glass: 'Fused silica' }, lo: 1000, hi: 1130, design: 1064, theta: 45, ...spec }, tol: { runs: 2000, sigma: 1 }, layers: Array.from({ length: n }, (_, i) => ({ n: i % 2 ? 1.46 : 2.1, d: 266 / (i % 2 ? 1.46 : 2.1) })) });
     const watch = p => p.evaluate(() => { window.__held = 0; let l = performance.now(); const ch = new MessageChannel(); ch.port1.onmessage = () => { const n = performance.now(); window.__held = Math.max(window.__held, n - l); l = n; setTimeout(() => ch.port2.postMessage(0), 4); }; ch.port2.postMessage(0); });
-    const IDS = { optimise: 'filmOptimise', needle: 'filmNeedle', materials: 'filmMaterials', tolerance: 'filmTolRun' };
+    const IDS = { optimise: 'filmOptimise', starts: 'filmStarts', needle: 'filmNeedle', materials: 'filmMaterials', tolerance: 'filmTolRun' };
     // (as the page is; and where no worker can be made, by the browser or by the page's policy)
     for (const how of ['worker', 'no Worker', 'refused']) {
       const p = await b.newPage({ viewport: { width: 1300, height: 900 } }), errs = [], got = []; p.on('pageerror', e => errs.push(e.message));
@@ -440,17 +440,17 @@ export async function check(pw, base, shots) {
         const rest = o => Object.entries(o.btn).filter(([k]) => k !== kind).every(([, t]) => / off$/.test(t));
         if (!(a.on && a.on.kind === kind && a.btn[kind] === 'Stop' && /\d+%|merit/.test(a.line) && rest(a) && /, on the (Design|Tolerance) tab: /.test(other.line) && rest(other) && second && !z.on && z.film === was.film && z.btn[kind] !== 'Stop' && Object.values(z.btn).every(t => !/ off$/.test(t)) && /^Stopped: /.test(z.toast) && z.line === '' && z.held < 500)) got.push([kind, a, other, second, z]);
       }
-      ok('Optimise, needle, materials and the tolerance run at 40 layers to 45° (' + how + '): the page never held half a second, how far each has come, one at a time, and Stop leaves the coating as it was', !got.length, JSON.stringify(got));
-      if (how !== 'no Worker') { const n = await p.evaluate(() => window.__workers); ok('(' + how + ') a worker is started afresh only after a Stop, or tried once where it is refused', how === 'worker' ? n === 4 : n === 1, n + ' started'); }
+      ok('Optimise, several starts, needle, materials and the tolerance run at 40 layers to 45° (' + how + '): the page never held half a second, how far each has come, one at a time, and Stop leaves the coating as it was', !got.length, JSON.stringify(got));
+      if (how !== 'no Worker') { const n = await p.evaluate(() => window.__workers); ok('(' + how + ') a worker is started afresh only after a Stop, or tried once where it is refused', how === 'worker' ? n === 5 : n === 1, n + ' started'); }
       // to its end: the same figures as the sums done straight through, one step of Undo; the coating renamed meanwhile is the same coating
-      const O = await import('../src/core/film-opt.js'), F = await import('../../shared/core/film.js'), CD = await import('../../shared/core/coatdesign.js'), TL = await import('../../shared/core/film-tol.js'), M = await import('../../shared/core/film-make.js');
+      const O = await import('../src/core/film-opt.js'), ST = await import('../src/core/film-starts.js'), F = await import('../../shared/core/film.js'), CD = await import('../../shared/core/coatdesign.js'), TL = await import('../../shared/core/film-tol.js'), M = await import('../../shared/core/film-make.js');
       const c = F.normFilm(stack(6, { theta: 20 })), s = F.filmSpec(c), T = TL.filmTolerance(c.layers, s, c.tol), Y = M.filmYield(T.stacks, c, s, c.make);
-      const want = { optimise: CD.coatOptimise(c.layers, s, O.FILM_SEARCH).layers, needle: O.filmNeedle(c.layers, s).layers, materials: O.filmMaterials(c.layers, s).layers }, near = (x, y) => JSON.stringify(x, (k, v) => (typeof v === 'number' ? +v.toPrecision(11) : v)) === JSON.stringify(y, (k, v) => (typeof v === 'number' ? +v.toPrecision(11) : v)), ends = [];
+      const want = { optimise: CD.coatOptimise(c.layers, s, O.FILM_SEARCH).layers, starts: ST.filmStarts(c.layers, s).layers, needle: O.filmNeedle(c.layers, s).layers, materials: O.filmMaterials(c.layers, s).layers }, near = (x, y) => JSON.stringify(x, (k, v) => (typeof v === 'number' ? +v.toPrecision(11) : v)) === JSON.stringify(y, (k, v) => (typeof v === 'number' ? +v.toPrecision(11) : v)), ends = [];
       for (const kind of Object.keys(want)) {
         const r = await p.evaluate(async ([c, kind]) => { const J = window.JEKfilm; J.load(c); J.tab('design'); const run = kind === 'optimise' ? J.optimise() : J.search(kind), i = document.getElementById('filmName'); i.value = 'Renamed'; i.dispatchEvent(new Event('change')); await run; const f = J.film(), out = [f.layers, f.name]; J.undo(); out.push(J.film().layers, J.film().name); return out; }, [c, kind]);
         if (!(near(r[0], want[kind]) && r[1] === 'Renamed' && r[3] === 'Renamed' && JSON.stringify(r[2]) === JSON.stringify(c.layers))) ends.push([kind, r, want[kind]]);
       }
-      for (const kind of ['optimise', 'needle', 'materials']) {
+      for (const kind of ['optimise', 'starts', 'needle', 'materials']) {
         const m = await p.evaluate(async ([c, kind]) => { const J = window.JEKfilm, foot = () => /^Merit (\S+)/.exec(document.querySelector('#filmFigures tfoot').textContent)[1]; J.load(c); J.tab('design'); const was = foot(); await (kind === 'optimise' ? J.optimise() : J.search(kind)); return [document.getElementById('filmToast').textContent, was, foot()]; }, [stack(6, { theta: 20 }), kind]);
         if (!m[0].startsWith('Merit ' + m[1] + ' to ' + m[2])) ends.push(m);
       }

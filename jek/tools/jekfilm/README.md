@@ -28,7 +28,7 @@ benches that use it. Served as `jek/tools/jekfilm.html`, built from the sources 
 - The work that takes its time (the thicknesses, the needle, the materials, the tolerance run with its yield) goes through
   a worker, one piece at a time. Each is written as steps, a generator that says how far it has come
   (`../shared/core/coatdesign.js` `coatOptimising`, `film-tol.js` `filmTolerancing`, `film-make.js` `yieldValues`,
-  `src/core/film-opt.js`); `src/core/film-jobs.js` names them, `src/worker/main.js` goes through them, and
+  `src/core/film-opt.js`, and `src/core/film-starts.js` for the thicknesses from several starts, seeded); `src/core/film-jobs.js` names them, `src/worker/main.js` goes through them, and
   `src/page/film-search.js` asks: the worker is the page's own script behind `../shared/worker/shim.js` (on the dev page
   `src/worker/entry.js`), ended to stop it, and where none can be started the page takes the same steps a few at a time.
   `src/ui/designer.js` (`workOn`) puts the result in only on the coating it was started from. The page's

@@ -16,8 +16,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # JEKray's checks in two jobs side by side (the builds and the Node tests; the browser suite), and the check main's
-  # ruleset requires, "jekray", passed only when both have
+  # JEKray's checks in three jobs side by side (the builds and the Node tests; the browser suite; saving to the cloud), and the check main's
+  # ruleset requires, "jekray", passed only when all have
   jekray-node:
     runs-on: ubuntu-24.04   # Playwright 1.56.1 has no Chromium for ubuntu-latest (26.04) yet
     timeout-minutes: 30
@@ -81,19 +81,36 @@ jobs:
       - name: The browser suite
         working-directory: .
         run: node .github/scripts/test-isolated.mjs jekray --no-node
+
+  # (its own job: after the suite above, the two came to within a minute of the time allowed, then past it)
+  jekray-cloud:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: jek/tools/jekray
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Playwright for the cloud scenes
+        run: |
+          npm i --no-save --no-package-lock playwright@1.56.1
+          npx playwright install --with-deps chromium
       - name: Cloud conflicts and offline recovery against the test API
         run: node test/cloud-conflict.mjs
 
   jekray:
-    needs: [jekray-node, jekray-browser]
+    needs: [jekray-node, jekray-browser, jekray-cloud]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Both JEKray jobs passed
+      - name: All of JEKray's jobs passed
         run: |
-          echo "Node: ${{ needs.jekray-node.result }}, browser: ${{ needs.jekray-browser.result }}"
-          test "${{ needs.jekray-node.result }}" = success && test "${{ needs.jekray-browser.result }}" = success
+          echo "Node: ${{ needs.jekray-node.result }}, browser: ${{ needs.jekray-browser.result }}, cloud: ${{ needs.jekray-cloud.result }}"
+          test "${{ needs.jekray-node.result }}" = success && test "${{ needs.jekray-browser.result }}" = success && test "${{ needs.jekray-cloud.result }}" = success
 
   jekion:
     runs-on: ubuntu-24.04   # Playwright 1.56.1 has no Chromium for ubuntu-latest (26.04) yet

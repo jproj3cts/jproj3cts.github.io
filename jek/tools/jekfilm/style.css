@@ -210,6 +210,10 @@ html, body { margin: 0; background: var(--jek-well); }
   .film-ws .film-props:not(.film-mk) select { max-width: 8.2rem; }
   .film-ws .film-results th, .film-ws .film-results td { padding-left: 0.4rem; padding-right: 0.4rem; }
   .film-ws .film-props input.rt-lnum { width: 5rem; }
+  /* (a metal's n - ik on one line, and the layers' buttons in sight beside it) */
+  .film-ws .film-layers th.n, .film-ws .film-layers td.n { padding-left: 0.5rem; padding-right: 0.4rem; }
+  .film-ws .film-layers th.n:nth-child(5) { white-space: normal; }
+  .film-ws .film-layers input.rt-lnum { width: 5.4rem; }
   .film-ws .film-results tbody th.lbl { white-space: normal; }
 }
 .film-ws input.film-dim { color: var(--jek-ink-soft); }

@@ -20,7 +20,8 @@ How to keep it:
   against a stand-in for Stripe; off until `PARTNERS_ON` is "1". Settled: the owner approves each partner; no cookie, so credit is
   for the visit or an account made in it; partners see totals only; 30% of each
   subscriber's first 12 months; payouts by the owner's own bank transfer, since Stripe Connect charges for each partner each
-  month (it is built, as a setting, for when there are many). Still the owner's: the followers' discount, a run in Stripe's test
+  month (it is built, as a setting, for when there are many). No discount for followers; the link opens the plans (owner, 27 Dec 2026).
+  Still the owner's: a run in Stripe's test
   mode and the deploy (`jek-api/README.md`, Turning on the partner programme).
 - **JEKsuite's QA campaign: files and saving** (branch `claude/qa-jeksuite`; the owner's session, 25 Dec 2026). Syllabus agreed
   (`jek/tools/jeksuite/test/usersim/SYLLABUS.md`), simulator built; the 62 visits come first, all fixing after them. Reset point

@@ -160,11 +160,11 @@ describe('joining', () => {
 });
 
 describe('the link', () => {
-  it('counts a visitor once a day, by post, and opens JEKray with the partner’s name', async () => {
+  it('counts a visitor once a day, by post, and opens JEKray’s plans with the partner’s name', async () => {
     const p = await partner('clicky');
     const r = await click('/r/Clicky/Laser-Reel');
     expect(r.status).toBe(302);
-    expect(r.headers.get('Location')).toBe('https://jeksys.net/jek/tools/jekray.html?ref=clicky&refpost=laser-reel&src=p-clicky');
+    expect(r.headers.get('Location')).toBe('https://jeksys.net/jek/tools/jekray.html?ref=clicky&refpost=laser-reel&src=p-clicky#pro');
     await click('/r/clicky/laser-reel');
     await click('/r/clicky', '5.6.7.8');
     await click('/r/clicky', '9.9.9.9', { 'User-Agent': 'facebookexternalhit/1.1' });

@@ -232,7 +232,7 @@ once it has been paid from the bank; the partner is emailed to ask for their ban
 
 1. Give the restricted key (`STRIPE_SECRET_KEY`) read on Charges, PaymentIntents, Balance transactions, Disputes, Invoices and Coupons.
 2. Add these to the webhook's events: `invoice.paid`, `charge.refunded`, `charge.dispute.created`, `charge.dispute.closed`.
-3. For a followers' discount, make a coupon (a percentage, duration once) and put its id in `PARTNER_COUPON`. It is taken off monthly
+3. Optional: for a followers' discount (none for now), make a coupon (a percentage, duration once) and put its id in `PARTNER_COUPON`. It is taken off monthly
    plans only, in place of the box for a promotion code.
 4. The 30 days' wait and the £20 are also in `jek/partner-terms.html`: change both together. The rate is `PARTNER_RATE`, `PARTNER_MONTHS`.
 5. `npm run migrate:remote`, then `npm run deploy`, then publish the site (`_redirects` sends `jeksys.net/r/…` to the API).

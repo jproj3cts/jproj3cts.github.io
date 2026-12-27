@@ -118,7 +118,8 @@ async function firstToday(env, req, partnerId, t = now()) {
   return !!(await env.DB.prepare('INSERT OR IGNORE INTO partner_seen (hash, day) VALUES (?, ?)').bind(hash, day).run()).meta.changes;
 }
 
-// GET /r/:handle[/:tag] — a partner's link (jeksys.net/r/… is sent here): counted, and on to JEKray. A link that is
+// GET /r/:handle[/:tag] — a partner's link (jeksys.net/r/… is sent here): counted, and on to
+// JEKray with its plans open (#pro). A link that is
 // no one's still opens JEKray, and nothing that goes wrong here keeps a visitor from it.
 export async function follow(req, env, handle, tag) {
   const to = new URL(env.APP_URL);
@@ -126,6 +127,7 @@ export async function follow(req, env, handle, tag) {
     const p = partnersOn(env) && await byHandle(env, handle);
     if (p) {
       const t = cleanTag(tag);
+      to.hash = 'pro';
       to.searchParams.set('ref', p.handle);
       if (t) to.searchParams.set('refpost', t);
       to.searchParams.set('src', 'p-' + p.handle.replace(/\./g, '-'));

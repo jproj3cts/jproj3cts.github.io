@@ -2377,6 +2377,7 @@ function opticalSignals(drives, dets, wait) {
     hooks.fwRequest('optical', 'optical', { drives: drives.map(d => ({ id: d.el.id, port: d.port, from: d.from, S: d.S })), dets: dets.map(D => ({ id: D.el.id, ch: D.ch })) }).then(o => {
       if (DRV.asked === key) DRV.asked = '';
       if (!o) return;
+      opticalLanded(o);
       // (one the worker could not finish, a reading there still to come: worked out here after all)
       if ([...o.P.values()].some(S => S.pending)) DRV.here = key;
       else { drvKeep(key, { P: o.P, notes: o.notes }); DRV.landed = { sig, P: o.P, notes: o.notes }; }
@@ -2391,7 +2392,13 @@ function opticalSignals(drives, dets, wait) {
 /* the field worker's side */
 export function opticalJob({ drives, dets }) {
   const t0 = performance.now(), R = opticalRun(drives.map(d => ({ el: getEl(d.id), port: d.port, from: d.from, S: d.S })), dets.map(D => (D.ch ? { el: getEl(D.id), ch: D.ch } : { el: getEl(D.id) })));
-  return { P: R.P, notes: R.notes, ms: performance.now() - t0 };
+  return { P: R.P, ends: [...R.P].map(([k, S]) => [k, spanOf(S), S.I && spanOf(S.I)]), notes: R.notes, ms: performance.now() - t0 };
+}
+/* What is known of a waveform's ends is kept beside the signal (spanIs), not in it, so it does not come across from the
+   worker with it: it is sent as well and put back here. Without it light could go below nothing in a readout's Swings */
+export function opticalLanded(o) {
+  for (const [k, q, qI] of o.ends || []) { const S = o.P.get(k); if (q) spanIs(S, q.lo, q.hi, q.met); if (qI) spanIs(S.I, qI.lo, qI.hi, qI.met); }
+  return o;
 }
 /* each photodiode's light through time, mW, given the drives: Map(id -> signal), and notes */
 /* Weak light that crosses the power floor as a drive moves is there at one level and gone at the next, a step no table of

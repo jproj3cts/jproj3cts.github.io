@@ -65,3 +65,9 @@ test('light caught to and fro through one modulator is split by its first two pa
   const top = Math.max(...Object.keys(n).map(Number));
   assert.ok(top > 4 && top <= 14 && B.length > 200 && B.length < 5000, B.length + ' beams, to order ' + top); assert.ok(performance.now() - T0 < 20000);
 });
+test('light worked out in the worker goes no lower than nothing, as on the page', async () => {
+  const { opticalJob, opticalLanded } = await import('../../src/engines/elec.js');
+  through([chop('A', 1), chop('B', 1000), eom('M', 30e6, 1.08)]);
+  const ask = { drives: [{ id: 'A', port: 'chop' }, { id: 'B', port: 'chop' }], dets: [{ id: 'P' }] }, o = structuredClone(opticalJob(ask)), P = [...opticalLanded(o).P.values()][0];
+  near(P.dc, 1 / 8, 1e-5, 'mean'); assert.ok(sigRange(P).lo >= -1e-12, 'least ' + sigRange(P).lo);
+});

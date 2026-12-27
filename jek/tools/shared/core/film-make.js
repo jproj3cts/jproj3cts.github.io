@@ -1,5 +1,5 @@
 import { COAT_POINTS, stackR } from './coatdesign.js';
-import { faceAmps } from './face-pol.js';
+import { stackT } from './face-pol.js';
 import { cabs2 } from './numeric.js';
 
 /* ==========================================================================
@@ -8,7 +8,7 @@ import { cabs2 } from './numeric.js';
    the angles judged, for the polarisation chosen, so a requirement the design itself misses shows before it is sent:
      ar      R mean ≤, R max ≤, T mean ≥            hr     R min ≥, R mean ≥
      split   R ≥ R − tol, R ≤ R + tol, T min ≥     edge   R ≥ on the reflected side; R ≤ and T ≥ on the passed side
-   (the edge ± 2% left out). T is what one coated surface passes into the substrate (faceAmps, absorption counted).
+   (the edge ± 2% left out). T is what one coated surface passes into the substrate (stackT, absorption counted).
    A limit not set by hand takes a default from the design with a margin (makeDefaults); one set by hand is kept.
    ========================================================================== */
 export const MAKE_DURABILITY = {
@@ -24,11 +24,15 @@ export function normMake(m) {
   for (const [k, v] of Object.entries(lim)) if (/^[a-z]{2,8}$/.test(k) && isFinite(+v)) limits[k] = Math.min(100, Math.max(0, +v));
   return { durability: MAKE_DURABILITY[m.durability] ? m.durability : 'mil-48497', witness: m.witness !== false, splitTol: mnum(m.splitTol, 0.1, 50, 3), limits };
 }
-/* one coated surface's transmittance into the substrate at nm and cosine ci, for the polarisation judged (or pol) */
+/* one coated surface's transmittance into the substrate at nm and cosine ci, for the polarisation judged (or pol): the
+   layers in the order the light meets them whichever medium is the denser, as stackR takes them (a face's faceAmps turns
+   them round for light from the glass, its layers being listed from the air). The field's |t|² times n cos θ beyond over
+   n cos θ before; past the critical angle nothing */
 export function surfaceT(layers, spec, ci, nm, pol = spec.pol) {
-  const F = faceAmps({ coat: { mode: 'stack', layers } }, spec.n0, spec.ns, ci, nm);
-  const ts = cabs2(F.ts), tp = cabs2(F.tp);
-  return pol === 's' ? ts : pol === 'p' ? tp : (ts + tp) / 2;
+  const n0 = spec.n0, ns = spec.ns, k = 1 - (n0 / ns) * (n0 / ns) * (1 - ci * ci);
+  if (k <= 0) return 0;
+  const norm = ns * Math.sqrt(k) / (n0 * ci), T = q => cabs2(stackT(layers, n0, ns, ci, nm, q)) * norm;
+  return pol === 's' || pol === 'p' ? T(pol) : (T('s') + T('p')) / 2;
 }
 /* the reflectance (or, kind 'T', the transmittance) over the band and the angles judged, five angles across them */
 function sampleR(layers, spec, keep, kind) {

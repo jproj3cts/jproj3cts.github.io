@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { filmSpec, normFilm } from '../../../shared/core/film.js';
-import { filmYield } from '../../../shared/core/film-make.js';
+import { filmYield, makeLimits } from '../../../shared/core/film-make.js';
 import { filmTolerance } from '../../../shared/core/film-tol.js';
 import { filmSpecRecs } from '../../../shared/io/film-pages.js';
 
@@ -47,7 +47,10 @@ test('the reflectance plot draws the limits on R and no other: the V-coat’s cu
   for (const slug of ['vcoat-1064', 'bbar-visible', 'hr-1064', 'splitter-45', 'longpass-600']) {
     const f = load(slug), pages = pagesOf(f, false), p = pages.find(q => q.text.some(x => x.t === 'Reflectance against wavelength'));
     const R = p.lines.filter(l => l.dash && l.pts.length === 2 && l.pts[0][1] === l.pts[1][1] && l.pts[1][0] - l.pts[0][0] > 40);
-    assert.equal(R.length, 2, slug + ': its two limits on R');
+    // (the limit on the mean is no line the curve must keep to: an AR's R max alone, a mirror's R min; the curve of a design that meets them is on their right side)
+    const lims = makeLimits(f, filmSpec(f), f.make).filter(r => r.q === 'R' && r.key !== 'mean'), key = f.spec.target === 'ar' ? 'R max limit' : f.spec.target === 'hr' ? 'R min limit' : 'limits';
+    assert.equal(R.length, { ar: 1, hr: 1 }[f.spec.target] || 2, slug + ': its limits on R max and R min'); assert.equal(R.length, lims.length); assert.ok(p.text.some(q => q.t === key), slug + ': ' + key);
+    if (R.length === 1) for (const c of p.lines.filter(l => !l.dash && l.pts.length === 121).slice(0, f.spec.theta > 0 ? 2 : 1)) assert.ok(c.pts.every(q => (f.spec.target === 'ar' ? q[1] >= R[0].pts[0][1] - 1e-6 : q[1] <= R[0].pts[0][1] + 1e-6)), slug + ': the curve keeps to its limit');
     // an anti-reflection coating's curve fills some of the plot's height
     if (f.spec.target !== 'ar') continue;
     const c = p.lines.find(l => !l.dash && l.pts.length === 121), ys = c.pts.map(q => q[1]);

@@ -246,3 +246,8 @@ B9D, B11P, C2E, D1P, D4P, E3E, F6D, H1P, H3S, H4D, the same people and tasks as 
   JEKsuite's Compare. (H4D, D4P, H1P, F6D)
 
 Eighth round, merged: FB-122 to FB-129, the first three as the owner decided. Add layers goes on longer than before while a limit is missed (the long-pass 2.4 s, 0.3 before).
+Checked by another agent on 4224d418's page (974 extremes, 630 means, 10,140 field points, 306 searches, 276 bad entries, saving with the API down and back): all hold but:
+- **FB-130** number. A search says "with the limit met" of a limit where the glass has no index (R max over 9000-12000 nm on N-BK7); Design says "at NaN nm and NaN°", and the PDF orders it.
+- **FB-131** use. A search can break a limit that was met, to lessen a worse miss (11 of 226), and says only "0 of 2 met".
+- **FB-132** small. Add layers can leave a layer under 1 nm; a splitter's tolerance table leaves out T min; one mean of 630 read 0.0026 too good (3.4683, right 3.4657 at 9.6°); "5.00×10⁻¹" nm; "≤" alone on a line;
+  the PDF explains means when none is ordered.

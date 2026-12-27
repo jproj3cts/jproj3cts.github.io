@@ -177,3 +177,10 @@ Met by that agent:
 - **FB-100** use. Stop held down as the search ends: letting go starts another.
 - **FB-101** number. Limits over a wide band miss narrow dips between the 121 points: 40 layers over 400-1400 nm, edge 603.7: R min reads 14.40, right 11.30, and "met" at 13.3. At most 0.06 over 450-750 nm.
 - **FB-102** use. Choose materials counts its changes, not the layers changed: "5 layers of another material" of 3.
+
+Fourth round, merged and to be checked by another agent:
+FB-97 b611423 · FB-98 f7f0328 · FB-102 2e9bc53 · FB-99, FB-100 997d5fe · FB-89, FB-96 92bd616 · FB-101 9ead0f3 · FB-7, FB-70 (typed values), FB-91, FB-92 92eeb87 · FB-22 (the rest), FB-41, FB-63, FB-64,
+FB-80, FB-88 ede8939 · FB-10, FB-23, FB-39, FB-44, FB-48, FB-67, FB-68 f387dde · FB-74, FB-75, FB-76, FB-78 0f1b774 · FB-84 (its words) f8c9983 · FB-8, FB-9, FB-43, FB-77, FB-79, FB-81, FB-82, FB-85,
+FB-86 (said, not cured), FB-87 7c19dfe.
+The merit is now a mean by Simpson's rule at the table's points, so every merit shown changes a little (long-pass 4.73e-3 to 3.96e-3, broadband 3.12e-6 to 2.48e-6).
+Left: FB-83 and FB-84's two addresses, which need the API's list of links to say each link's app.

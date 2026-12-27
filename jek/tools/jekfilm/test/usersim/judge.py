@@ -20,7 +20,7 @@ def glass(sub, nm):
     if 'n' in sub: return sub['n']
     g = sub['glass']
     if g in G: c, l2 = G[g], (nm / 1000) ** 2; return float(np.sqrt(1 + sum(c[i] * l2 / (l2 - c[i + 3]) for i in range(3))))
-    return NODE("import {subIndex as f} from '../../../shared/core/film.js'; console.log(f({glass:%s},%r))" % (json.dumps(g), nm))   # (not typed in here: the app's own)
+    return NODE("import {subIndex as f} from '../../../shared/core/film.js'; console.log(f({glass:%s},%r))" % (json.dumps(g), float(nm)))   # (not typed in here: the app's own)
 def rt(n0, ns, layers, nm, deg, pol):
     n = np.array([n0] + [metal(L['metal'], nm) if L.get('metal') else L['n'] for L in layers] + [ns], complex)
     kx = n0 * np.sin(np.radians(deg)); kz = np.sqrt(n * n - kx * kx + 0j); kz = np.where(kz.imag < -1e-14, -kz, kz)

@@ -7,3 +7,5 @@ shows, how to make it happen, and what is right. "Reproduced" means someone who 
   `coatFromFilm` (`shared/core/coatdesign.js`) drops n₀ and keeps the layers' order, while a face lists its layers from the air side. Make it happen: in the
   Coating designer n₀ 1.52, substrate index 1, layers 1.38 100 nm then 2.10 65 nm: R 31.08% at 550 nm; put it on a lens's second face: 4.30%. Right: the layers
   turned round, 31.08%. Reproduced through the modules, not yet on a bench.
+- **FJ-2** number. JEKray's RF and optical coat workspace has the same wrong three-layer broadband preset as the designer had (FB-29): its middle layer is `qwot / 2`, an eighth of a
+  wave, where the design needs a half wave, `2 * qwot` (`jekray/src/ui/coat-workspace.js:221`). On N-BK7, 450-650 nm: R mean 1.42%, right 0.094%. Found by reading; the figures reproduced.

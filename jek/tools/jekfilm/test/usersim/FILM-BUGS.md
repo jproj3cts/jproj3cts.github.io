@@ -54,8 +54,35 @@ FB-12 and FB-13 by E1E, all unprompted. Every R read agrees with `judge.py`.
 - **FB-25** use. No air in the substrate list, and no way to turn the stack round. (B10E)
 - **FB-26** use. Total internal reflection is not said where it happens. (B10E)
 
+Parts A and B, 27 Dec 2026, at d7c616f5 (15 visits, all did the job; every figure they ended with is right). The notes below were **reproduced** by another agent
+on 12d283e's page, but for FB-49. Marks, of 7: start 5.9, find 5.3, clear 4.1, trust 4.3, again 5.3. Met again: FB-6 eight times, FB-18 nine.
+- **FB-29** number. The "Three-layer broadband AR" preset's middle layer is an eighth of a wave (32.74 nm), not a half wave (130.95): `qwot / 2` in `filmPreset`. On N-BK7, 450-650 nm:
+  R mean 1.42%, max 3.26%, worse than one layer of MgF2. Right: 0.094% and 0.270%. (A3S)
+- **FB-30** number. A substrate that is opaque there still gets figures, limits "met" and a PDF: germanium at 550 nm. (B6P, B5S) Right: none, as where a glass has no index.
+- **FB-31** number. The plot's readout puts the pointer's x beside the nearest sample's values: at 60.045° Rs 18.5, right 18.27. (A4D, B5S)
+- **FB-32** number. A splitter's default limits disagree: 50 ± 5% gives R ≤ 55 with T ≥ 47.9. (B3E)
+- **FB-33** number. The drawing note and Make it do not name the incident medium, nor the PDF's witness that the curves are in it: a good part for water, measured in air, fails. (B7E)
+- **FB-34** number. Axis marks repeat above 10 000 nm: 1.1e+4 twice. (B6P)  **FB-35** number. Angles are shown to three figures: 56.602° and 56.604° both 56.6°. (B5S)
+- **FB-36** lost. A button clicked straight after typing in a box does nothing: the box's change draws the page again under the click (σ then Run; a thickness then Add layer). (A5E)
+- **FB-37** use. No insert, move or repeat of layers; Add layer always puts MgF2 against the glass; the HR preset is six pairs, fixed; Undo does not name its step. (B2P, B4P, B9D: 13 edits)
+- **FB-38** number. "Bare substrate" is always square on: at 45° s 4.25% beside a coating judged at 45°, where it is 9.66%. (B3E, B4P, B11P)
+- **FB-39** use. Design does not say that T is through one face into the glass. (six visits)
+- **FB-40** use. A high reflector cannot be read from the plot: the axis is 0-100%, the readout "99.9%". (A1S, A1E, B2P)
+- **FB-41** use. Make it's green "met" says nothing of the yield: the V-coat example yields 12.5% at 1%. (A5E)
+- **FB-42** use. The HR and metal presets leave the target at anti-reflection, with limits such as R ≤ 98% "met". (A3S, B8S)
+- **FB-43** use. λ₀ outside the band is not mentioned. (B6P, B7E)
+- **FB-44** use. The worst R over the band and the angles is only in Make it. (B11P, A5E)
+- **FB-45** use. No list of wavelengths to read or aim at; λ₀ is moved to read a second line. (B4P; with FB-21)
+- **FB-46** use. Optimise does not say that it may be a local best: R max 0.65% from one start, 0.215% from another. (B11P)
+- **FB-47** use. Choose materials rebuilds the whole stack without a word before. (B2P)
+- **FB-48** use. Words: "0.13% mean square on"; the merit's help does not say that lower is better; one angle needs a band of 45 to 45; QWOT looks editable; a metal chosen sets 100 nm
+  unsaid. (A1, A3S, B4P, B8S)
+- **FB-49** use, not reproduced: a glass suggestion clicked in the search leaves the old glass until Return. (B12S)
+- FB-18 also: SiO2 is offered at 10.6 µm, where it absorbs, with no word of it. (B6P)
+
 Left by the first fixer, from its reading:
-- **FB-27** number. The tolerance table's merit: nominal is sampled more finely than the runs, so the two differ a little even at σ 0.
+- **FB-27** number. The tolerance table's merit: nominal is sampled more finely than the runs, so the two differ even at σ 0: the median is 24% above
+  the nominal for the broadband and splitter examples, 48% in B11P's.
 - **FB-28** use. The PDF's reflectance plot draws an edge's limits across the whole band, not on their own side of the edge.
 
 ## Repaired

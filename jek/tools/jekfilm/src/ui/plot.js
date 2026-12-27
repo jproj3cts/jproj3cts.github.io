@@ -2,7 +2,8 @@ import { h } from '../../../shared/ui/dom.js';
 
 /* ==========================================================================
    A line plot, drawn as SVG in the page's own colours (so it follows the theme with no redraw): axes with round
-   ticks, the series with a key, and a readout of each series at the pointer. o = { label, xTitle, yTitle, xr, yr,
+   ticks, the series with a key, and a readout of each series at its point nearest the pointer, where the cursor stands
+   (the x read and the values are the same point's, as worked out: nothing between two points is guessed). o = { label, xTitle, yTitle, xr, yr,
    series: [{ label, cls, xs, ys, dash }], H, marks: [x…] }. The series' colours are classes (.s0…, .tgt) in style.css.
    ========================================================================== */
 const SVGNS = 'http://www.w3.org/2000/svg';
@@ -44,9 +45,10 @@ export function linePlotSvg(parent, o) {
   svg.addEventListener('pointermove', e => {
     const r = svg.getBoundingClientRect(), x = xr[0] + ((e.clientX - r.left) * W / r.width - L) / (W - L - R) * (xr[1] - xr[0]);
     if (x < xr[0] || x > xr[1]) { cursor.setAttribute('visibility', 'hidden'); return; }
-    cursor.setAttribute('x1', X(x)); cursor.setAttribute('x2', X(x)); cursor.setAttribute('visibility', 'visible');
-    const at = s => { let best = 0; s.xs.forEach((v, i) => { if (Math.abs(v - x) < Math.abs(s.xs[best] - x)) best = i; }); return s.ys[best]; };
-    read.textContent = (o.xName || 'x') + ' ' + (+x.toPrecision(5)) + ': ' + o.series.filter(s => !s.dash).map(s => s.label + ' ' + (isFinite(at(s)) ? +at(s).toPrecision(3) + (o.yUnit || '') : '—')).join(', ');
+    const near = (s, to) => { let best = 0; s.xs.forEach((v, i) => { if (Math.abs(v - to) < Math.abs(s.xs[best] - to)) best = i; }); return best; };
+    const lead = o.series.find(s => !s.dash) || o.series[0], xp = lead.xs[near(lead, x)], at = s => s.ys[near(s, xp)];
+    cursor.setAttribute('x1', X(xp)); cursor.setAttribute('x2', X(xp)); cursor.setAttribute('visibility', 'visible');
+    read.textContent = (o.xName || 'x') + ' ' + (+xp.toPrecision(6)) + ': ' + o.series.filter(s => !s.dash).map(s => s.label + ' ' + (isFinite(at(s)) ? +at(s).toPrecision(3) + (o.yUnit || '') : '—')).join(', ');
   });
   svg.addEventListener('pointerleave', () => { cursor.setAttribute('visibility', 'hidden'); read.textContent = ' '; });
   parent.append(h('figure', { class: 'film-fig' }, h('figcaption', null, o.label), svg, key, read));

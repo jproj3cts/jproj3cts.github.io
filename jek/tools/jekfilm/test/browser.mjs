@@ -136,6 +136,21 @@ export async function check(pw, base, shots) {
       // Share at the top right, as the other apps have it, and in File; on a narrow screen only File's (as JEKray), and File keeps its examples
       const shareSeen = await p.evaluate(() => ({ bar: getComputedStyle(document.getElementById('btnShare')).display, menu: !!document.getElementById('btnShareMenu'), right: document.getElementById('btnShare').getBoundingClientRect().left > innerWidth / 2 }));
       ok('Share: a button at the top right and File › Share a link…', shareSeen.bar !== 'none' && shareSeen.menu && shareSeen.right, JSON.stringify(shareSeen));
+      // the readout: the angle and the wavelength it gives are those its values are for, and the cursor stands there
+      {
+        await p.evaluate(() => { window.__was = window.JEKfilm.film(); window.JEKfilm.load({ format: 'jekfilm', version: 1, name: 'Bare', spec: { lo: 450, hi: 650, design: 587.6, theta: 60 }, layers: [] }); });
+        const n = nm => { const x = (nm / 1000) ** 2; return Math.sqrt(1 + 1.03961212 * x / (x - 0.00600069867) + 0.231792344 * x / (x - 0.0200179144) + 1.01046945 * x / (x - 103.560653)); };
+        const rs = (deg, N) => { const c = Math.cos(deg * Math.PI / 180), k = Math.sqrt(N * N - 1 + c * c); return 100 * ((c - k) / (c + k)) ** 2; }, got = [];
+        for (const [label, frac, want] of [['Reflectance against angle', 60.045 / 89, x => rs(x, n(587.6))], ['Reflectance against angle', 70.7 / 89, x => rs(x, n(587.6))], ['Reflectance against wavelength', 0.4333, x => rs(0, n(x))], ['Reflectance against wavelength', 0.0037, x => rs(0, n(x))]]) {
+          const svg = p.locator('svg.film-plot[aria-label^="' + label + '"]'); await svg.scrollIntoViewIfNeeded(); const r = await svg.boundingBox();
+          await p.mouse.move(r.x + r.width * (46 + 456 * frac) / 520, r.y + r.height / 2);
+          const g = await svg.evaluate(s => ({ t: s.parentNode.querySelector('.film-read').textContent, at: +s.querySelector('.cursor').getAttribute('x1') })), m = /^\S+ ([\d.]+): \S+(?: \S+°)? ([\d.]+)%/.exec(g.t) || [], x = +m[1], v = +m[2];
+          const drawn = label.endsWith('angle') ? 46 + 456 * x / 89 : 46 + 456 * (x - 450) / 200;
+          got.push([g.t, want(x), Math.abs(v - want(x)) <= 0.5 * Math.pow(10, Math.floor(Math.log10(v)) - 2) * 1.02 && Math.abs(g.at - drawn) < 0.01]);
+        }
+        ok('A plot’s readout gives the values at the angle or wavelength it names, where its cursor stands', got.every(g => g[2]), JSON.stringify(got));
+        await p.evaluate(() => window.JEKfilm.load(window.__was));
+      }
       ok('The field in the stack is not on the Design tab', !(await p.evaluate(() => !!document.getElementById('filmField'))));
       ok('A dichroic edge asks where it turns and which side passes', edge.turns && edge.passes, JSON.stringify(edge));
       await p.selectOption('select[aria-label="How the angles are judged"]', 'band'); await p.waitForTimeout(100);

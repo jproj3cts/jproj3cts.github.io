@@ -26,7 +26,7 @@ The **Design** table on the left says what the stack is for and the light it is 
 
 The switch above the plots shows **Reflectance** R, **Transmittance** T (what one coated surface passes into the substrate) or **Absorbed** A, what is left, 1 − R − T. The choice is kept in this browser. The dielectric layers are taken as lossless, so only a metal layer absorbs. In each view the plots and the tables under them show that quantity; the target is drawn for R, and for T as what it leaves.
 
-The reflectance against wavelength (at the smallest angle judged, at the largest, and the target dashed), and against the angle of incidence at λ₀, s and p. Move the pointer over a plot to read its values.
+The reflectance against wavelength (at the smallest angle judged, at the largest, and the target dashed), and against the angle of incidence at λ₀, s and p. Move the pointer over a plot to read its values: the cursor stands on the nearest point worked out (121 across the band, 91 over the angles), and the wavelength or angle and the values read are that point's.
 
 Under the plots, the figures: the mean and largest reflectance over the band at the smallest angle judged, and at the largest when they differ; the reflectance at λ₀; the bare substrate's at λ₀; and the merit, the mean square of the reflectance against its target over the band and the angles.
 

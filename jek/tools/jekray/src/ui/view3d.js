@@ -1277,6 +1277,7 @@ export const V3D = (() => {
     if (T) for (const x of T.v) m = Math.max(m, Math.abs(x - off) + T.band + T.sd);
     return ceil125(Math.max(m / 3.5, 1e-6));
   }
+  const scopeNow = (el, ch) => INST.viewOf(el.mode, ch.slice(0, 2).find(Boolean), +el.span || 0);
   const scopeSpan = (el, ch) => el.span > 0 ? el.span : INST.autoSpan(ch.slice(0, 2).find(Boolean));
   // (what its channels show, as its front sets them: coupling, bandwidth limit, averaging; and its math trace)
   const scopeCh = el => scopeSignals(el);
@@ -1303,9 +1304,9 @@ export const V3D = (() => {
   function scopeShows(el) {
     // (its readouts as a bench scope's: each trace's scale across the top; its measurements over the head of the graticule;
     // its cursors' readings at its head, over the measurements (a menu covers its foot); at its foot the FFT's scale on the left, and on the right what is set that has no light of its own)
-    const ch = scopeCh(el), span = scopeSpan(el, ch), traces = [], bands = [], top = [], meas = [], right = [], roll = el.mode === 'roll';
+    const ch = scopeCh(el), { roll, span, at } = scopeNow(el, ch), traces = [], bands = [], top = [], meas = [], right = [];
     // (triggered: from where its source crosses its level, as the panel's trace does; in Normal, nothing until it does)
-    const TG = INST.trigAt(scopeTrigS(el, ch), el.trig, el.tlev || 0), t0 = roll ? 0 : TG.t0 + (+el.hpos || 0), wait = !roll && el.tmode === 'normal' && !TG.ok;
+    const TG = INST.trigAt(scopeTrigS(el, ch), el.trig, el.tlev || 0), t0 = roll ? (at === null ? 0 : at - span) : TG.t0 + (+el.hpos || 0), wait = !roll && el.tmode === 'normal' && !TG.ok;
     const dvs = []; let fftNote = '';
     ch.forEach((S, i) => {
       const shown = i < 2 ? el['s' + (i + 1)] !== 'off' : el.math && el.math !== 'off';
@@ -1420,7 +1421,7 @@ export const V3D = (() => {
   // SAVE: its traces as a CSV, its screen as a picture (an export: a free account's)
   function scopeSaveCsv(el) {
     if (!accountGate('export an oscilloscope’s traces')) return;
-    const ch = scopeCh(el), span = scopeSpan(el, ch), TG = INST.trigAt(scopeTrigS(el, ch), el.trig, el.tlev || 0), t0 = el.mode === 'roll' ? 0 : TG.t0 + (+el.hpos || 0), N = 1000;
+    const ch = scopeCh(el), { roll, span, at } = scopeNow(el, ch), TG = INST.trigAt(scopeTrigS(el, ch), el.trig, el.tlev || 0), t0 = roll ? (at === null ? 0 : at - span) : TG.t0 + (+el.hpos || 0), N = 1000;
     const cols = [['t (s)', null]].concat(ch.map((S, i) => [(i < 2 ? 'ch' + (i + 1) : 'math') + ' (' + (S ? S.unit || 'V' : 'V') + ')', S && el.math !== 'fft' || S && i < 2 ? INST.trace(S, span, N, t0).v : null]).filter(q => q[1]));
     const rows = [cols.map(q => q[0]).join(',')];
     for (let k = 0; k < N; k++) rows.push([(k * span / (N - 1)).toPrecision(6), ...cols.slice(1).map(q => (+q[1][k]).toPrecision(6))].join(','));

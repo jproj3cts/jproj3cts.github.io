@@ -946,7 +946,7 @@ export function tick(t) {
   sweepsSync();
 }
 export function updateSweepButtons() {
-  const drives = ELEC.driveGroups(), total = allSweeps().length + drives.length, on = playing.size + drives.filter(g => driveRuns(g.id)).length;
+  const drives = ELEC.driveAll(), total = allSweeps().length + drives.length, on = playing.size + drives.filter(g => driveRuns(g.id)).length;
   const pa = document.getElementById('btnPauseAll');
   document.getElementById('btnPlayAll').disabled = !total || on >= total;
   document.getElementById('btnSync').disabled = !allSweeps().length;

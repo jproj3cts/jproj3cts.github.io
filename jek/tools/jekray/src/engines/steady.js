@@ -2,10 +2,12 @@ import { TEST_MODE } from '../../../shared/core/runtime.js';
 import { hooks } from '../core/hooks.js';
 import { STUDY } from '../core/study.js';
 import { getEl, lightMode } from '../state/elements.js';
+import { viewTime } from '../state/clock.js';
 import { project } from '../state/project.js';
 import { lastTrace, lastTraceKey, lastTraceMs, loadGen, setLastTrace, traceKeyNow } from './trace.js';
 import { MOMENT, arrivalsAre, faceArrivals, fibreCoupling } from './fibre-face.js';
 import { netPower } from './fibre.js';
+import { travelling } from './travel.js';
 import { ccdRead } from './ccd.js';
 import { specLines } from './spectrometer.js';
 import { steadyDrives, steadyLevels, steadySig } from './elec.js';
@@ -132,7 +134,7 @@ export function steadyNow() {
     STEADY.until = performance.now() + STEADY.HERE;
     try { return keep(steadyRun(ids)); } catch (err) { if (err !== STEADY_LATE) throw err; STEADY.slow = loadGen; } finally { STEADY.until = 0; }
   }
-  if (STEADY.asked !== key && !(STEADY.asked && hooks.playing())) {
+  if (STEADY.asked !== key && !(STEADY.asked && (hooks.playing() || viewTime() !== null))) {
     STEADY.asked = key;
     const over = () => { if (STEADY.asked === key) STEADY.asked = ''; hooks.syncPanel(); hooks.requestRender(); }, base = lastTrace;
     hooks.fwRequest('steady', 'steady', { ids }).then(o => {
@@ -160,7 +162,15 @@ function shares(R, T) {
 }
 let shareMemo = { T: null, of: null, L: null };
 /* the bench's light as it is drawn: { beams, rays } */
+/* (and while the bench is seen moving, a quick drive's sidebands summed at the moment on show: engines/travel.js) */
+let shownAt = { L: null, T: null, out: null };
 export function shownLight() {
+  const L = steadyLight(), T = viewTime();
+  if (T === null || lightMode() !== 'gauss') return L;
+  if (shownAt.L !== L || shownAt.T !== T) { const beams = travelling(L.beams, T); shownAt = { L, T, out: beams === L.beams ? L : Object.assign({}, L, { beams }) }; }
+  return shownAt.out;
+}
+function steadyLight() {
   const S = lightMode() === 'field' ? null : steadyNow();
   if (!S || S.R === null && !(STEADY.share && STEADY.share.gen === loadGen)) return lastTrace;
   if (S.R) return S.R;

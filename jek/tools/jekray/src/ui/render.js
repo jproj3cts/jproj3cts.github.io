@@ -1153,7 +1153,7 @@ function othersOf(B) {
    no brightness at all: the faintest level is one step) */
 export function rayTops(rays, tab) {
   const tops = new Map();
-  for (const r of rays) if (r.bench === tab && r.w > (tops.get(r.src) || 0)) tops.set(r.src, r.w);
+  for (const r of rays.base || rays) if (r.bench === tab && r.w > (tops.get(r.src) || 0)) tops.set(r.src, r.w);
   return tops;
 }
 /* and all of them thinned where there are many (a dense fan, a cavity's hundreds of passes),

@@ -11,7 +11,7 @@ import { pkey, portName, portWorld, portsOf, portsOfOptic } from '../engines/fib
 import {
   CHOP_HUB, CUSTOM_DC_MAX, CUSTOM_DC_TYPES, DARK, ELEC_KINDS, elecFit, ELEC_YELLOW, INK, NODE_PORT, NODE_R, PITCH,
   boxH, circ, customDcFunction, customDcValue, elecExtra, elecNoiseRms, elecPsdAt, isDet, isLaser, SCOPE_MEAS, line,
-  partner, portList, scopeExt, scopeSignals, signalOf, solve, specSignal, elecPortNames, ELEC, SLOW_HZ
+  partner, portList, scopeExt, scopeSignals, signalOf, solve, specSignal, elecPortNames, ELEC
 } from '../engines/elec.js';
 import { loopOf, loopSystem } from '../engines/loop.js';
 import { INST } from './instruments.js';
@@ -579,11 +579,9 @@ function elecOpticPanel(el) {
       vpi: el.emode === 'amplitude' ? 'Its mod input adds to the bias: v = Vπ moves it 180°.' : 'Its ' + ((X.find(P => P.elec === 'in') || {}).name || 'mod') + ' input adds a phase of π v / Vπ to the light through it (seen where it interferes).' }[key];
   }
   panel.append(rows);
-  const D = ELEC.drivesOf(el), quick = D.some(d => d.S.tones.some(q => q.f > SLOW_HZ)) && !D.some(d => d.S.tones.some(q => q.f <= SLOW_HZ));
   panel.append(...driveSection(el));
-  if (quick) panel.append(h('div', { class: 'rt-driveline' }, 'A drive quicker than ' + SLOW_HZ + ' Hz is not drawn moving: the bench shows its average, and photodetectors follow it.'));
   panel.append(h('p', { class: 'note', style: 'margin-top:0.4rem' }, what + (isDet(el) ? '' : ' The settings here are where it rests; the bench shows it where its drive puts it.')
-    + ' A slow drive is followed by tracing the bench again across its swing; one quick against the light’s time across the bench is written on the light as sidebands.'));
+    + ' Steady state shows what its cycle averages to; Live and Slow motion, at the bench’s foot, show it moving.'));
 }
 
 export const ELEC_UI = {

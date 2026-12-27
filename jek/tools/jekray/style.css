@@ -17,6 +17,15 @@
   .rt-lightswitch.small .three { position: absolute; right: 0; bottom: 0; visibility: hidden; }
   .rt-lightswitch.small .one { display: block; }
   .rt-lightswitch.up { bottom: 2rem; }
+  /* how the bench is seen in time, beside the light (ui/view-switch.js): Play, the three, and over them what Slow motion says */
+  .rt-viewswitch { display: flex; }
+  .rt-viewswitch[hidden] { display: none; }
+  .rt-viewswitch .play { width: 1.9rem; padding: 0; font-size: 0.6rem; border-right: 1px solid rgba(0,0,0,0.12); }
+  .rt-viewswitch.high { bottom: 2rem; }
+  .rt-viewswitch.up2 { bottom: 4rem; }
+  .rt-viewswitch .said { position: absolute; right: 0; bottom: 100%; display: flex; gap: 0.8rem; align-items: center; padding: 0.2rem 0.6rem; white-space: nowrap; font-size: 0.72rem; background: inherit; }
+  .rt-viewswitch .said[hidden], .rt-viewswitch .said label[hidden] { display: none; }
+  .rt-viewswitch .said select { font: inherit; padding: 0.05rem 0.2rem; max-width: 14rem; }
   .rt-lightswitch .list { position: absolute; right: 0; bottom: 100%; display: flex; flex-direction: column; min-width: 100%; box-shadow: 0 2px 10px rgba(0,0,0,0.3); }
   .rt-lightswitch .list[hidden] { display: none; }
   .rt-lightswitch .list button { height: 2.1rem; text-align: left; white-space: nowrap; }

@@ -10,7 +10,7 @@ import { hornGeom, pdResp, responsivity, rfBeam } from '../core/rf.js';
 import { num } from '../core/maths.js';
 import { splitRoot } from '../core/coherence.js';
 import { V, nextName, project } from '../state/project.js';
-import { CLOCK, driveRuns, driveTime } from '../state/clock.js';
+import { CLOCK, driveRuns, driveTime, viewTime } from '../state/clock.js';
 import { VSRC, beamOn, benchNms, detR, getEl, lightMode, normElement, setVSRC, srcBody } from '../state/elements.js';
 import { makeSurf } from '../core/geometry.js';
 import {
@@ -85,7 +85,7 @@ export const ELEC_KINDS = {
   scope: { label: 'Oscilloscope', tag: 'SCOPE', ins: ['ch1', 'ch2'], outs: [], front: [0.57, 0.725, 0.9, 0.38],
     // (its external trigger input, and its probe compensation output: a 1 kHz square, 0 to 3 V)
     late: [['ext trig', 'in'], ['probe comp', 'out']],
-    params: [['mode', 'Mode', 'normal', choice(['normal', 'Normal'], ['roll', 'Roll'])], ['span', 'Time span (s; 0: auto)', 0.005],
+    params: [['mode', 'Mode', 'normal', choice(['normal', 'With the bench'], ['hold', 'Normal'], ['roll', 'Roll'])], ['span', 'Time span (s; 0: auto)', 0.005],
       ['v1div', 'Ch1 per division (0: auto)', 0], ['v1off', 'Ch1 offset', 0], ['v2div', 'Ch2 per division (0: auto)', 0], ['v2off', 'Ch2 offset', 0],
       // (its trigger: free running, the trace from t = 0 as before; or from where its source channel (the other if that one is
       // open) crosses the level; and the trace's start that far after the trigger, its horizontal position)
@@ -613,7 +613,7 @@ function sum(A, B, ga, gb) {
 /* the tones' common period: the largest f0 every tone is a whole multiple of (to a part in a million), with no more than
    hmax of its harmonics up to the highest tone; 0 when they share none so short. f0 divides the lowest tone and every
    spacing between tones, so it is the smallest of those over a whole number (2 kHz and 3 kHz: 1 kHz) */
-function commonF0(T, hmax) {
+export function commonF0(T, hmax) {
   const fs = [...new Set(T.filter(t => t.f > 0).map(t => t.f))].sort((a, b) => a - b);
   if (!fs.length) return 0;
   const top = fs[fs.length - 1];
@@ -881,7 +881,9 @@ let memo = { key: null, R: null }, liteMemo = { key: null, R: null };
 export const SLOW_HZ = 5;
 const drv = { hold: 0, posed: 0, mean: 0, T: null, looped: false };
 const restKey = () => { drv.hold++; try { return traceKeyNow(); } finally { drv.hold--; } };
-const isSlow = t => t.f > 0 && t.f <= SLOW_HZ && Math.hypot(t.re, t.im) > 0;
+/* the quickest that is seen moving: SLOW_HZ of the clock's, so in Slow motion as many times quicker as the clock is slower */
+export const slowHz = () => SLOW_HZ / CLOCK.rate;
+const isSlow = t => t.f > 0 && t.f <= slowHz() && Math.hypot(t.re, t.im) > 0;
 /* a signal at time T: its whole waveform where it repeats slowly and can be followed (a slow square's edges with it), else
    its slow tones alone */
 const waveKept = new WeakMap();
@@ -890,8 +892,16 @@ function signalAt(S, T) {
   if (!waveKept.has(S)) waveKept.set(S, S.tones.length >= 10 ? oneCycle(S, CYCLE) : null);
   const W = waveKept.get(S);
   if (W) return W.v[((Math.round(T * W.f0 * CYCLE) % CYCLE) + CYCLE) % CYCLE];
-  const f0 = S.tones.length < 10 ? commonF0(S.tones, CYCLE / 4) : 0, all = f0 > 0 && f0 <= SLOW_HZ;
-  return S.dc + S.tones.reduce((a, t) => a + (all || t.f <= SLOW_HZ ? t.re * Math.cos(2 * Math.PI * t.f * T) - t.im * Math.sin(2 * Math.PI * t.f * T) : 0), 0);
+  const f0 = S.tones.length < 10 ? commonF0(S.tones, CYCLE / 4) : 0, all = f0 > 0 && f0 <= slowHz();
+  return S.dc + S.tones.reduce((a, t) => a + (all || t.f <= slowHz() ? t.re * Math.cos(2 * Math.PI * t.f * T) - t.im * Math.sin(2 * Math.PI * t.f * T) : 0), 0);
+}
+/* what of it is too quick to be seen at time T, about nothing: those tones (all of them in the steady state, T null) */
+function quickRest(S, T) {
+  if (T === null || !S.tones.some(isSlow)) return S.tones;
+  signalAt(S, T);
+  if (waveKept.get(S)) return [];
+  const f0 = commonF0(S.tones, CYCLE / 4);
+  return f0 > 0 && f0 <= slowHz() && S.tones.length < 10 ? [] : S.tones.filter(t => t.f > slowHz());
 }
 /* every drive on the bench: [{ el, port, S, id, from }], id the drive it plays with (what makes it), from their names */
 const canDrive = () => project.elements.some(e => e.type === 'chopper') || (project.fibres || []).some(F => F.wire);
@@ -927,7 +937,7 @@ function driveLevel(d) {
   const v = signalAt(d.S, T);
   if (d.port !== 'if') return v;
   const some = d.S.tones.some(isSlow) && T !== null;
-  return Math.sqrt(v * v + d.S.tones.reduce((a, t) => a + (some && t.f <= SLOW_HZ ? 0 : (t.re * t.re + t.im * t.im) / 2), 0));
+  return Math.sqrt(v * v + d.S.tones.reduce((a, t) => a + (some && t.f <= slowHz() ? 0 : (t.re * t.re + t.im * t.im) / 2), 0));
 }
 const driveKey = () => { if (drv.hold) return ''; const D = drivesNow(); return D.length ? JSON.stringify(D.map(d => [d.el.id, d.port, d.port ? +driveLevel(d).toPrecision(9) : driveLevel(d) > 0.5, ...(quickable(d.el, d.port) ? [tonesKey(d.S)] : [])])) : ''; };
 /* put the driven parts (or the one given) where their drives have them; hands back what puts them back at rest */
@@ -1023,22 +1033,22 @@ const quickHolds = () => { const P = fastPlan(drivesNow(), drv.T); return !P || 
    level]], groups }. A group is the drives that keep time with one another, { all(v): their levels where one signal sets them
    all, at v; wave(u): their levels at u of the way through their cycle; pts: that one signal's levels and how long it is at
    each, or null where they differ }. A quick drive's part that is on the light as sidebands stands still here (q.slow) */
-/* what the steady light depends on, as a key: the bench and what drives it; '' where nothing is driven, a drive plays, or a
-   loop holds the light */
+/* what the steady light depends on, as a key: the bench and what drives it, and where the drives that play have it; '' where
+   nothing is driven, nothing is left to average, or a loop holds the light */
 export function steadySig() {
-  if (drv.hold || drv.mean || !canDrive() || CLOCK.on && CLOCK.on.size) return '';
-  const D = drivesNow().filter(d => d.S.tones.length || d.port && elecNoiseRms(d.S, 0.01, 1e10) > 0);
-  return drv.looped || !D.length ? '' : restKey() + '|' + JSON.stringify(D.map(d => [d.el.id, d.port, d.from, d.S.dc, d.S.tones, d.port ? elecNoiseRms(d.S, 0.01, 1e10) : 0]));
+  if (drv.hold || drv.mean || !canDrive()) return '';
+  const T = viewTime(), D = drivesNow().map(d => [d, quickRest(d.S, T), d.port ? elecNoiseRms(d.S, 0.01, 1e10) : 0]);
+  return drv.looped || !D.some(([, q, sd]) => q.length || sd > 0) ? '' : restKey() + '|' + JSON.stringify(D.map(([d, q, sd]) => [d.el.id, d.port, d.from, signalAt(d.S, T), q, sd]));
 }
 export function steadyDrives() {
-  if (!canDrive() || CLOCK.on && CLOCK.on.size) return null;
-  const D = drivesNow();
+  if (!canDrive()) return null;
+  const T0 = viewTime(), D = drivesNow();
   if (drv.looped) return null;
   const Q = fastPlan(D, drv.T === null ? lastTrace.quick || 0 : drv.T), still = [], vars = new Map();
   for (const d of D) {
-    const q = Q && Q.get(d), S = q ? q.slow : d.S, F = q ? q.F : undefined, e = { d, F };
+    const q = Q && Q.get(d), S0 = q ? q.slow : d.S, S = T0 === null ? S0 : Object.assign({}, S0, { dc: signalAt(S0, T0), tones: quickRest(S0, T0) }), F = q ? q.F : undefined, e = { d, F };
     const sd = d.port ? elecNoiseRms(S, 0.01, 1e10) : 0;
-    if (d.port === 'if' || !S.tones.some(t => Math.hypot(t.re, t.im) > 0) && !(sd > 0)) { still.push([e, q ? driveLevel(Object.assign({}, d, { S })) : driveLevel(d)]); continue; }
+    if (d.port === 'if' || !S.tones.some(t => Math.hypot(t.re, t.im) > 0) && !(sd > 0)) { still.push([e, driveLevel(q ? Object.assign({}, d, { S: S0 }) : d)]); continue; }
     const k = d.port ? d.from.join() + '|' + JSON.stringify([S.dc, S.tones, sd]) : d.el.id;
     if (!vars.has(k)) vars.set(k, { S, sd, chop: d.port ? null : d.el, on: [] });
     vars.get(k).on.push(e);
@@ -1088,6 +1098,17 @@ function steerPose(el) {
 }
 /* the drives as the page plays them, one a source: { id, from, to: [the drives], f: its slowest Hz, held }; only those
    slow enough to watch */
+/* and every drive on the bench, quick ones too: { id, from, to, f: the Hz of its strongest tone }, the quickest first */
+function driveAll() {
+  const by = new Map();
+  for (const d of drivesNow()) {
+    const t = d.S.tones.reduce((a, q) => (q.f > 0 && (!a || Math.hypot(q.re, q.im) > Math.hypot(a.re, a.im) * (1 + 1e-9)) ? q : a), null);
+    if (!t) continue;
+    const g = by.get(d.id) || { id: d.id, from: d.from, to: [], f: 0 };
+    g.to.push(d); g.f = Math.max(g.f, t.f); by.set(d.id, g);
+  }
+  return [...by.values()].sort((a, b) => b.f - a.f);
+}
 function driveGroups() {
   const by = new Map();
   for (const d of drivesNow()) {
@@ -1099,13 +1120,13 @@ function driveGroups() {
   return [...by.values()];
 }
 const drivesOf = el => drivesNow().filter(d => d.el === el);
-/* the slow tones of the drives that run: do any, their Hz ([…], each once, slowest first: a waveform that repeats by its
+/* the slow tones of the drives that run: do any, their Hz on the bench's clock ([…], each once, slowest first: a waveform that repeats by its
    lowest), and what of them a cycle's steps depend on */
 const slowRun = () => drivesNow().filter(d => driveRuns(d.id) && d.S.tones.some(isSlow));
 const drivesMoving = () => slowRun().length > 0;
 const driveRates = () => [...new Set(slowRun().flatMap(d => {
   const f0 = commonF0(d.S.tones, CYCLE / 4);
-  return f0 > 0 && d.S.tones.some(t => Math.abs(t.f - f0) < 1e-9 * f0) ? [f0] : d.S.tones.filter(isSlow).map(t => t.f);
+  return f0 > 0 && d.S.tones.some(t => Math.abs(t.f - f0) < 1e-9 * f0) ? [f0 * CLOCK.rate] : d.S.tones.filter(isSlow).map(t => t.f * CLOCK.rate);
 }))].sort((a, b) => a - b);
 const driveShape = () => slowRun().map(d => [d.el.id, d.port, d.S.dc, d.S.tones.map(t => [t.f, t.re, t.im])]);
 export function solve(lite) {
@@ -1394,8 +1415,18 @@ function sigSpan(S) {
    { mw, mA, V, sat, noiseV, noiseI, snr, span: { mw, V } }, ch: a QPD's out by output; { pending } or { refused } where the light
    is still, or cannot be, worked out. null where nothing moves it, where a servo's loop holds it (loopReading), or
    while the drives play: the reading is then the moment's */
-export function steadyReading(el) {
-  if (!isDet(el) || el.mmw || !canDrive() || CLOCK.on && CLOCK.on.size || el.type === 'detector' && notRead(el)) return null;
+export const steadyReading = el => (viewTime() === null ? lightReading(el, null) : null);
+/* and while the drives play: the same signals at the moment on show, what is too quick to be seen in them left at its mean
+   (now: true). null as above, or where it cannot be had yet: the bench's own reading then stands */
+function momentReading(el) {
+  const T = viewTime();
+  // (Live with nothing quick: the bench as it is traced now is the moment exactly)
+  if (T === null || CLOCK.rate === 1 && drivesNow().every(d => !quickRest(d.S, T).length)) return null;
+  const m = lightReading(el, T);
+  return m && m.mw !== undefined ? m : null;
+}
+function lightReading(el, T) {
+  if (!isDet(el) || el.mmw || !canDrive() || el.type === 'detector' && notRead(el)) return null;
   const R = solve();
   if (!R.driven || !curDrives.some(d => !d.S || !d.S.refused && moves(d))) return null;
   const L = loopStand();
@@ -1413,30 +1444,30 @@ export function steadyReading(el) {
   const main = part(el.qpd ? 'all' : '');
   if (!main || !main.P) return main;
   const fibre = el.type !== 'detector', rd = fibre ? null : detectorReading(el), Rw = fibre ? pdResp(el) : rd.mw > 0 ? rd.mA / rd.mw : responsivity(el, benchNms()[0]);
-  const { P, S, W } = main, mA = P.dc * Rw, no = !S || S.refused, vm = el.diode ? Infinity : pdLimit(el), g = el.diode ? 1e-3 : 1e-3 * pdGain(el);
+  const { P, S, W } = main, at = X => (T === null ? X.dc : signalAt(X, T)), mw = at(T === null ? P : W), mA = mw * Rw, no = !S || S.refused, vm = el.diode ? Infinity : pdLimit(el), g = el.diode ? 1e-3 : 1e-3 * pdGain(el);
   // (its output clipped past what can be followed: the light is known, the volts are not)
   const Vs = no ? null : sigSpan(S), q = 1.602176634e-19, n0 = fibre ? null : el.qpd ? rd.qpd.noiseI : rd.noiseI;
   const Bn = Math.PI / 2 * el.bandwidth, noiseI = fibre ? null : Math.sqrt(Math.max(0, n0 ** 2 + 2 * q * (mA - rd.mA) * 1e-3 * Bn));
-  const sat = !el.diode && Math.abs(mA * g) > vm, out = { mw: P.dc, mA, V: no ? null : S.dc, why: no && S ? S.cause || S.refused : '', sat, noiseI, noiseV: noiseI === null ? null : noiseI * pdGain(el), snr: noiseI && mA > 0 && !sat ? 20 * Math.log10(mA * 1e-3 / noiseI) : null, span: { mw: sigSpan(W), V: Vs } };
-  if (el.qpd) out.ch = Object.fromEntries(QPD_CH.map(ch => { const p = part(ch); return [ch, p && p.P ? { mw: p.P.dc, V: p.S && !p.S.refused ? p.S.dc : null, span: p.S && !p.S.refused ? sigSpan(p.S) : null } : p]; }));
+  const sat = !el.diode && Math.abs(mA * g) > vm, out = { ...(T === null ? {} : { now: true }), mw, mA, V: no ? null : at(S), why: no && S ? S.cause || S.refused : '', sat, noiseI, noiseV: noiseI === null ? null : noiseI * pdGain(el), snr: noiseI && mA > 0 && !sat ? 20 * Math.log10(mA * 1e-3 / noiseI) : null, span: { mw: sigSpan(W), V: Vs } };
+  if (el.qpd) out.ch = Object.fromEntries(QPD_CH.map(ch => { const p = part(ch); return [ch, p && p.P ? { mw: at(T === null ? p.P : p.W), V: p.S && !p.S.refused ? at(p.S) : null, span: p.S && !p.S.refused ? sigSpan(p.S) : null } : p]; }));
   return out;
 }
 /* a free-space detector's reading as every readout gives it: detectorReading, with the steady state's figures where drives
    move its light. off: why they are not worked out, where they are not */
 export function shownReading(el) {
-  const r = detectorReading(el), m = steadyReading(el);
+  const r = detectorReading(el), m = steadyReading(el) || momentReading(el);
   if (!m) return r;
   if (m.mw === undefined) return m.pending ? Object.assign({}, r, { pending: true }) : Object.assign({}, r, { mw: NaN, mA: NaN, V: NaN, snr: null, sat: false, off: m.refused });
-  const o = Object.assign({}, r, { mw: m.mw, mA: m.mA, V: m.V === null ? NaN : m.V, sat: m.sat, noiseI: m.noiseI, noiseV: m.noiseV, snr: m.snr, span: m.span, steady: true, off: m.why || '' });
-  if (r.qpd) o.qpd = Object.assign({}, r.qpd, ...QPD_CH.map(ch => { const c = m.ch[ch]; return c && c.mw !== undefined ? { [ch]: Object.assign({}, r.qpd[ch], { mw: c.mw, V: c.V === null ? NaN : c.V, span: c.span }) } : {}; }), { noiseI: m.noiseI, noiseV: m.noiseI * el.gain });
+  const o = Object.assign({}, r, { mw: m.mw, mA: m.mA, V: m.V === null ? NaN : m.V, sat: m.sat, noiseI: m.noiseI, noiseV: m.noiseV, snr: m.snr, ...(m.now ? {} : { span: m.span, steady: true }), off: m.why || '' });
+  if (r.qpd) o.qpd = Object.assign({}, r.qpd, ...QPD_CH.map(ch => { const c = m.ch[ch]; return c && c.mw !== undefined ? { [ch]: Object.assign({}, r.qpd[ch], { mw: c.mw, V: c.V === null ? NaN : c.V, ...(m.now ? {} : { span: c.span }) }) } : {}; }), { noiseI: m.noiseI, noiseV: m.noiseI * el.gain });
   return o;
 }
 /* the same for a fibre or a chip's photodiode (netPdReading) */
 export function shownNet(el) {
-  const r = netPdReading(el), m = steadyReading(el);
+  const r = netPdReading(el), m = steadyReading(el) || momentReading(el);
   if (!m) return r;
   if (m.mw === undefined) return m.pending ? Object.assign({}, r, { pending: true }) : Object.assign({}, r, { mw: NaN, mA: NaN, V: NaN, snr: null, sat: false, off: m.refused });
-  return Object.assign({}, r, { mw: m.mw, mA: m.mA, V: el.diode ? null : m.V === null ? NaN : m.V, sat: m.sat, span: m.span, steady: true, off: m.why || '' });
+  return Object.assign({}, r, { mw: m.mw, mA: m.mA, V: el.diode ? null : m.V === null ? NaN : m.V, sat: m.sat, ...(m.now ? {} : { span: m.span, steady: true }), off: m.why || '' });
 }
 /* what a part's input receives */
 export function inputOf(el, i) {
@@ -2828,7 +2859,7 @@ export const ELEC = {
   chopperReadout: elecChopperReadout,
   moreReadout: elecMoreReadout,
   ports: portList,
-  driveOn, driveKey, quickDue, quickFrom, quickHolds, steerPose, drivesMoving, driveGroups, drivesOf, driveLevel, driveRates, driveShape,
+  driveOn, driveKey, quickDue, quickFrom, quickHolds, steerPose, drivesMoving, driveGroups, driveAll, drivesOf, driveLevel, driveRates, driveShape,
   names: elecNames,
   label: el => ELEC_KINDS[el.kind] ? ELEC_KINDS[el.kind].label : 'Electronics',
 };

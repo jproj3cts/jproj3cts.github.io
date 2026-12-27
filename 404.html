@@ -6,19 +6,21 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Page not found &mdash; JEK Systems</title>
+<title>Page not found | JEK Systems</title>
 <link rel="icon" type="image/png" href="/jek/assets/img/favicon.png">
 <link rel="stylesheet" href="/jek/assets/css/jek.css?v={{ site.css_v }}">
 <style>
-  /* This page is served for misses on both sides of the site, so it stays
-     neutral: no masthead, no nav, nothing that implies you are in one half
-     or the other. */
+  /* Served for misses on both sides of the site: the JEK menu shows except
+     under /urpg/, which has a menu of its own. */
   .notfound { max-width: var(--jek-measure); }
   .notfound ul { list-style: none; padding: 0; }
   .notfound li { margin: 0.35rem 0; }
 </style>
 </head>
 <body>
+
+  <div id="jekNav">{% include site-nav.html %}</div>
+  <script>if (/^\/urpg(\/|$)/i.test(location.pathname)) document.getElementById("jekNav").remove();</script>
 
   <main class="main-content notfound">
     <h1 class="page-title">Page not found</h1>
@@ -58,6 +60,11 @@
     "/jek/products/lab-accessories/index.html": "/jek/products.html",
     "/jek/products/lab-accessories/cf40-sample-transport-rack/": "/jek/products.html",
     "/jek/products/lab-accessories/cf40-sample-transport-rack/index.html": "/jek/products.html",
+    /* the custom RF lenses were shelved in Dec 2026 */
+    "/jek/products/signal-processing/custom-rf-lenses/": "/jek/products.html",
+    "/jek/products/signal-processing/custom-rf-lenses/index.html": "/jek/products.html",
+    "/jek/projects/light-source.html":        "/jek/projects/metasenz.html",
+    "/jek/projects/light-source":             "/jek/projects/metasenz.html",
     "/uttrpg.html":                           "/urpg/",
     "/ucatalogue.html":                       "/urpg/core.html",
     "/urpg/catalogue.html":                   "/urpg/core.html",
@@ -131,6 +138,9 @@
   }
 })();
 </script>
+
+<script src="/jek/assets/js/cart.js?v=20261015b"></script>
+<script src="/jek/assets/js/account.js?v=20261017"></script>
 
 </body>
 </html>

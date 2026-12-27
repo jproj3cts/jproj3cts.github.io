@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex" />
 <title>JEKray regression tests</title>
 <link rel="icon" type="image/png" href="/jek/assets/img/favicon.png">
-<link rel="stylesheet" href="/jek/assets/css/jek.css?v=20261206d">
+<link rel="stylesheet" href="/jek/assets/css/jek.css?v=20261227a">
 <style>
   .tt-wrap { width: 100%; max-width: 1100px; text-align: left; }
   .tt-bar {
@@ -78,20 +78,22 @@
     <div class="bar bar4"></div>
     <div class="bar bar5"></div>
     <div class="bar6">
+      <a href="/jek/custom-solutions.html">Custom work</a> |
       <a href="/jek/products.html">Products</a> |
-      <a href="/jek/custom-solutions.html">Custom Solutions</a> |
       <span class="nav-drop" data-nav-drop>
-        <button type="button" class="nav-drop-btn" aria-expanded="false">Tools</button>
+        <button type="button" class="nav-drop-btn" aria-expanded="false">Software</button>
         <span class="nav-drop-menu">
-          <a href="/jek/tools/jeksuite.html">JEKsuite</a>
-          <a href="/jek/tools/jekray.html">JEKray</a>
+          <a href="/jek/products/design-software/jekray/">JEKray</a>
           <a class="nav-sub" href="/jek/tools/jekray.html?optic">Optics designer</a>
           <a class="nav-sub" href="/jek/tools/jekfilm.html">Coating designer</a>
+          <a class="nav-sub" href="/jek/products/design-software/jekray/#pricing">Prices</a>
+          <a class="nav-sub" href="/jek/docs/jekray/">Documentation</a>
           <a href="/jek/tools/jekcad.html">JEKcad</a>
+          <a href="/jek/tools/jeksuite.html">JEKsuite</a>
           <a href="/jek/calculators/">Calculators</a>
         </span>
       </span> |
-      <a href="/jek/bio.html">Bio</a> |
+      <a href="/jek/bio.html">Team</a> |
       <a href="/jek/contact.html">Contact</a>
       <form class="nav-search" action="/jek/search-results.html" method="get" role="search">
         <input type="search" name="q" placeholder="Search" aria-label="Search the site" autocomplete="off">
@@ -15563,12 +15565,31 @@ const TESTS = [
     },
   },
   {
-    name: 'A manufacturable RF lens can be put in the quote cart',
+    name: 'No RF lens offers a quote while they are not made, and the cart shows only with something in it',
+    why: 'the graded-index and ABS examples are manufacturable and show no quote buttons; the top bar\u2019s Cart is hidden when empty, and counts what an earlier visit left in it (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const doc = document.getElementById('rig').contentDocument, win = document.getElementById('rig').contentWindow;
+      const saved = win.localStorage.getItem('JEK_QUOTE_CART'), cart = doc.getElementById('btnCart'), count = doc.getElementById('cartCount');
+      try {
+        const none = (demo, name) => { J.load(JSON.parse(getDemo(demo))); J.select(name); const t = doc.getElementById('panel').textContent.replace(/\s+/g, ''); return /Manufacturableyes/.test(t) && !doc.querySelector('#panel .rt-order, #panel .rt-orderadd'); };
+        const grin = none('rf-24ghz-grin-lens', 'GRIN lens'), abs = none('rf-24ghz-abs-lens', 'ABS lens');
+        win.localStorage.removeItem('JEK_QUOTE_CART'); win.dispatchEvent(new win.Event('focus'));
+        const empty = cart.hidden;
+        win.localStorage.setItem('JEK_QUOTE_CART', JSON.stringify([{ part: 'RFL-TEST', name: 'x', qty: 2 }])); win.dispatchEvent(new win.Event('focus'));
+        const counted = !cart.hidden && !count.hidden && count.textContent === '2' && /cart\.html$/.test(cart.getAttribute('href'));
+        return grin && abs && empty && counted ? 1 : 0;
+      } finally { if (saved === null) win.localStorage.removeItem('JEK_QUOTE_CART'); else win.localStorage.setItem('JEK_QUOTE_CART', saved); win.dispatchEvent(new win.Event('focus')); }
+    },
+  },
+  {
+    name: 'With quotes on, a manufacturable RF lens can be put in the quote cart',
     why: 'the graded-index example and the ABS lens example each show the orange quote button; pressed with 2, the cart holds a custom line for the lens with its figures and a link that reopens its design; the 150 GHz HDPE lens, not a made-to-order plastic, has no button (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const doc = document.getElementById('rig').contentDocument, win = document.getElementById('rig').contentWindow;
       const saved = win.localStorage.getItem('JEK_QUOTE_CART');
+      J.quoting(true);
       try {
         win.localStorage.removeItem('JEK_QUOTE_CART');
         J.load(JSON.parse(getDemo('rf-24ghz-grin-lens'))); J.select('GRIN lens');
@@ -15586,7 +15607,7 @@ const TESTS = [
         // the top bar's Cart counts it
         const counted = doc.getElementById('cartCount').textContent === '2' && !doc.getElementById('cartCount').hidden && /cart\.html$/.test(doc.getElementById('btnCart').getAttribute('href'));
         return okItem && abs && hdpe && counted ? 1 : 0;
-      } finally { if (saved === null) win.localStorage.removeItem('JEK_QUOTE_CART'); else win.localStorage.setItem('JEK_QUOTE_CART', saved); }
+      } finally { J.quoting(false); if (saved === null) win.localStorage.removeItem('JEK_QUOTE_CART'); else win.localStorage.setItem('JEK_QUOTE_CART', saved); }
     },
   },
   {
@@ -15606,7 +15627,7 @@ const TESTS = [
   },
   {
     name: 'Matching layers on a graded-index lens cut its reflection and raise its gain; a matched solid lens can be made',
-    why: 'the graded-index example with matching layers: no reflection at the centre, more gain than bare, the quote names the layers; the ABS example with both faces matched at 24 GHz: still manufacturable, and its quote says so (1 when all hold)',
+    why: 'the graded-index example with matching layers: no reflection at the centre, more gain than bare; the ABS example with both faces matched at 24 GHz: still manufacturable (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: J => {
       const doc = document.getElementById('rig').contentDocument;
@@ -15618,7 +15639,7 @@ const TESTS = [
       for (const s of L.surfaces) s.coat = { mode: 'stack', design: nm, layers: [{ n: n1, d: nm / (4 * n1) }], label: 'Matching layer' };
       J.load(a); J.select('ABS lens');
       const ro = doc.querySelector('#panel [data-readout]').textContent;
-      return grinOk && /Matched faces/.test(ro) && /Manufacturableyes/.test(ro.replace(/\s+/g, '')) && !!doc.querySelector('#panel .rt-order') ? 1 : 0;
+      return grinOk && /Matched faces/.test(ro) && /Manufacturableyes/.test(ro.replace(/\s+/g, '')) ? 1 : 0;
     },
   },
   {
@@ -16436,7 +16457,7 @@ const TESTS = [
     why: 'the new design’s lens is manufacturable and its quote goes into the cart named for 24 GHz with its gain; its drawing gives its permittivity, profile tolerance and matching layers,, and no STL is offered; widened to 230 mm it fails Fits across and the quote button goes; Sensitivity lists its errors, permittivity worst; Monte Carlo makes the builds asked for and gives a yield against a specification (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async J => {
-      const W = rigWin(), CART = 'JEK_QUOTE_CART';
+      const W = rigWin(), CART = 'JEK_QUOTE_CART'; J.quoting(true);
       let saved = null; try { saved = W.localStorage.getItem(CART); W.localStorage.removeItem(CART); } catch (e) { /* none */ }
       J.load({ format: 'jekray', version: 1, elements: [] });
       J.newRfDesign();
@@ -16479,7 +16500,7 @@ const TESTS = [
         const ok = ok1 && quoted && faces && has3d && sys && drawn && files && bad && sens && mcDone && yieldOk;
         if (!ok) console.log('RF make/tol', { ok1, quoted, faces, has3d, sys, drawn, btns, files, line, bad, rows, mcDone, yieldOk });
         return ok ? 1 : 0;
-      } finally { J.closeLensDesign(); try { if (saved === null) W.localStorage.removeItem(CART); else W.localStorage.setItem(CART, saved); } catch (e) { /* none */ } }
+      } finally { J.quoting(false); J.closeLensDesign(); try { if (saved === null) W.localStorage.removeItem(CART); else W.localStorage.setItem(CART, saved); } catch (e) { /* none */ } }
     },
   },
   {
@@ -16487,7 +16508,7 @@ const TESTS = [
     why: 'Design a lens \u203a Graded-index disc on the new design\u2019s lens makes the part a disc in its place, its focal length solved through its thickness so the beam leaves flat (its waist at the disc) with over 78% aperture efficiency, its least density raised to hold to the top of the band; the Lenses tab edits its focal length; Optimise offers its focal length; Tolerance lists its permittivity; Make it passes it with its 3D view, its drawing gives its permittivity across it, its quote names it graded with the system\u2019s line; designed as a hyperbolic lens again it is a lens, and Undo brings the disc back (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async J => {
-      const W = rigWin(), CART = 'JEK_QUOTE_CART';
+      const W = rigWin(), CART = 'JEK_QUOTE_CART'; J.quoting(true);
       let saved = null; try { saved = W.localStorage.getItem(CART); W.localStorage.removeItem(CART); } catch (e) { /* none */ }
       J.load({ format: 'jekray', version: 1, elements: [] });
       J.newRfDesign();
@@ -16537,7 +16558,7 @@ const TESTS = [
         const all = raised && disc && flat && apOk && fEdit && fUndo && optF && tolEps && ok && has3d && drawn && quoted && back && undone;
         if (!all) console.log('RF grin', { raised, disc, flat, fig, apOk, fEdit, fUndo, optF, tolEps, ok, has3d, drawn, quoted, line, back, undone });
         return all ? 1 : 0;
-      } finally { J.closeLensDesign(); try { if (saved === null) W.localStorage.removeItem(CART); else W.localStorage.setItem(CART, saved); } catch (e) { /* none */ } }
+      } finally { J.quoting(false); J.closeLensDesign(); try { if (saved === null) W.localStorage.removeItem(CART); else W.localStorage.setItem(CART, saved); } catch (e) { /* none */ } }
     },
   },
   {
@@ -17029,7 +17050,7 @@ const TESTS = [
     why: 'the new design\u2019s lens designed 200 mm across for an 11 dB edge and cut in zones: at 24 GHz its steps are 19.4 mm deep (a wave in PLA), it is under 25 mm at its thickest (40 smooth), its phase error at 24 GHz small (the zones\u2019 own defocus, traced as cut) but more at the band\u2019s edges, and its steps\u2019 shadow counted; Make it lists its zones, its drawing says where it is cut, its quote says it is zoned; unticked it is whole again (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async J => {
-      const W = rigWin(), CART = 'JEK_QUOTE_CART';
+      const W = rigWin(), CART = 'JEK_QUOTE_CART'; J.quoting(true);
       let saved = null; try { saved = W.localStorage.getItem(CART); W.localStorage.removeItem(CART); } catch (e) { /* none */ }
       J.load({ format: 'jekray', version: 1, elements: [] });
       J.newRfDesign();
@@ -17066,7 +17087,7 @@ const TESTS = [
         const all = said && zoned && steps && flatAt && edgeSlip && made && drawn && quoted && whole;
         if (!all) console.log('RF zones', { said, zoned, zt, steps, fig, flatAt, made, drawn, quoted, cart, whole });
         return all ? 1 : 0;
-      } finally { J.closeLensDesign(); try { if (saved === null) W.localStorage.removeItem(CART); else W.localStorage.setItem(CART, saved); } catch (e) { /* none */ } }
+      } finally { J.quoting(false); J.closeLensDesign(); try { if (saved === null) W.localStorage.removeItem(CART); else W.localStorage.setItem(CART, saved); } catch (e) { /* none */ } }
     },
   },
   {

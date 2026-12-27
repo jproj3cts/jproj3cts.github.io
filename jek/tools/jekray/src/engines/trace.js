@@ -769,7 +769,19 @@ function keyCut(k, v) {
   if (k === 'mesh' && v && typeof v.data === 'string') return meshMark(v);      // (an imported body: its triangles by their mark, not their megabyte of text)
   if (PLACED.has(k) && this && (this.type === 'fcomp' || this.type === 'pic')) return undefined;
   if (DRAWN.has(k) && this && Array.isArray(this.a) && Array.isArray(this.b)) return undefined;
-  return v;
+  return v && typeof v === 'object' && !Array.isArray(v) && !ArrayBuffer.isView(v) ? inOrder(v) : v;
+}
+/* A part's settings in one order, by name, however they came by them: one filled in as a panel opens (a laser's Frequency
+   tuning) comes last on the page and in its place on a bench loaded with it, a worker's, and the two wrote the same bench as
+   two keys: each of the worker's answers was thrown away, and after five the worker given up on */
+const KEY_ORDER = new WeakMap();
+export function inOrder(v) {
+  const K = Object.keys(v); let O = KEY_ORDER.get(v), same = !!O && O.K.length === K.length;
+  for (let i = 0; same && i < K.length; i++) same = O.K[i] === K[i];
+  if (!same) { const S = K.slice().sort(); KEY_ORDER.set(v, O = { K, S: S.every((k, i) => k === K[i]) ? null : S }); }
+  if (!O.S) return v;
+  const o = {}; for (const k of O.S) { const q = v[k]; if (q !== undefined) o[k] = q; }
+  return o;
 }
 /* A particle's pictures (its scattered field's estimate, scatField; its radiation pattern for the 3D view, scatShape3d)
    are made with the trace but are no part of the light, so they are no part of its key: unticking one while a sweep

@@ -6,7 +6,7 @@ import { ATOM_ISO } from '../core/cells.js';
 import { project } from '../state/project.js';
 import { CLOCK, LOCK_ID, viewTime } from '../state/clock.js';
 import { getEl, lightMode } from '../state/elements.js';
-import { holdTrace, traceScene } from './trace.js';
+import { holdTrace, inOrder, traceScene } from './trace.js';
 import { findCavities } from './cavity.js';
 import { throughCavity, viaCavity } from './pd-cavity.js';
 import { QPD_CH, detectorReading } from './fibre-face.js';
@@ -607,7 +607,7 @@ export function loopEnded(read) {
 }
 function lpBenchKey() {
   const els = project.elements.filter(e => e.type === 'elec' && ELEC_KINDS[e.kind]);
-  return ELEC_IN.restKey() + '|' + JSON.stringify([els.map(e => { const { x, y, angle, name, bench, sweeps, ...rest } = e; return rest; }), (project.fibres || []).filter(F => F.wire).map(F => [F.a, F.b])]);
+  return ELEC_IN.restKey() + '|' + JSON.stringify([els.map(e => { const { x, y, angle, name, bench, sweeps, ...rest } = inOrder(e); return rest; }), (project.fibres || []).filter(F => F.wire).map(F => [F.a, F.b])]);
 }
 
 /* the actuator's drive in the units it moves: a laser's frequency, a piezo's travel, a mirror's turn */

@@ -133,3 +133,22 @@ test('a cavity held on resonance or left as built keeps its field by which', asy
   assert.ok(!same(now.bench, was.bench), 'the light held in it changes');
   assert.notEqual(now.benchKey, was.benchKey); assert.notEqual(now.screenKey, was.screenKey);
 });
+
+/* TB-6: a panel fills in a setting as it opens (a laser's Frequency tuning, ui/elec.js), and it comes last on the page and
+   in its place on the worker's bench. The bench the page sends, loaded as the worker loads it, has the page's own keys
+   whatever order its settings came in: its field's, with a drive on it seen at its mean, its trace's, its servo's loop's */
+test('a bench sent to a worker has the page\u2019s keys there, whatever order its parts\u2019 settings were given in', async () => {
+  const { readFileSync } = await import('node:fs'), { loadProject, serialize, setLightMode } = await import('../../src/state/elements.js');
+  const { ELEC_IN, solve } = await import('../../src/engines/elec.js'), { shownBeams } = await import('../../src/engines/travel.js'), { loopGive, loopSent, loopTold } = await import('../../src/engines/loop.js');
+  loadProject(JSON.parse(readFileSync(new URL('../usersim/files/power-lock.jekray', import.meta.url)))); setLightMode('field');
+  for (const id of ['L', 'S', 'E', 'G']) { const e = getEl(id), k = Object.keys(e).filter(q => !/^(id|type|kind)$/.test(q)); for (const q of k.slice(0, k.length >> 1)) { const v = e[q]; delete e[q]; e[q] = v; } }
+  getEl('L').fmk = 1;
+  const keys = () => { trace(); solve(); return { rest: TR.traceKeyRestNow(), field: popKeyOf(shownBeams(), popSources()), loop: ELEC_IN.loopKey().slice(ELEC_IN.restKey().length) }; };
+  const page = keys(), said = loopGive().said, order = Object.keys(getEl('L')).join(), sent = JSON.parse(JSON.stringify({ d: serialize(), loops: loopSent() }));
+  assert.ok(page.field.includes('modBw') || page.field.includes('fmk'), 'the bench in its field\u2019s key');
+  loadProject(sent.d);
+  assert.notEqual(Object.keys(getEl('L')).join(), order, 'the settings in another order there');
+  assert.deepEqual(keys(), page);
+  assert.equal(loopGive().said, said, 'a sweep\u2019s step\u2019s loop');
+  loopTold(null);
+});

@@ -55,11 +55,14 @@ How to keep it:
 
 ## Decided, not started
 
-- **JEKray's third QA campaign: modulation and time** (owner, 27 Dec 2026). Starts once the servo work (`claude/servo-views`) is on
-  main: it changes how locked benches read, and visits made before it would be made twice. Proposed, not yet agreed: about 60
-  visits (finding the time switch, whether detector, scope and light agree in each view, mixed benches, changes while playing,
-  servo locks, old benches and refusals, a slow machine), and scripts for every example's readings before and after and for speed.
-  Found while scoping: of the 53 examples only lockin-absorption, mm-wave-heterodyne and whole-experiment show the switch on opening.
+- **JEKray's third QA campaign: modulation and time** (scope agreed with the owner, 27 Dec 2026). Starts once the servo work
+  (`claude/servo-views`) is on main: it changes how locked benches read, and visits made before it would be made twice.
+  About 60 visits, two thirds of them lab physicists and the rest students: A finding the time switch 10; B whether detector,
+  scope and light agree in each view and light model 14; C mixed benches 8; D changes while playing 8; E servo locks 8; F old
+  benches and refusals 6; G a slow machine 6, on the owner's laptop (it needs connecting again). By script: every example's
+  readings before and after, and `speed.mjs` with driven benches added. Plain faults are fixed on a test branch; physics,
+  layout and wording choices go to the owner. One or two driven examples may be added, shown to the owner first: of the 53 only
+  lockin-absorption, mm-wave-heterodyne and whole-experiment show the switch on opening. Saving and folders are out.
 
 - **What the web site's QA left** (landed 27 Dec 2026; reset point `pre-qa-website`: never push to it, merge into it or delete it; findings in
   `.github/site-visits/LEDGER.md`). Order of importance (owner): custom work, products, JEKray; cuts before additions. RF lenses are off the
@@ -119,14 +122,10 @@ would open a new tab beside the bench they are meant for.
 
 ## Known problems
 
-<<<<<<< HEAD
-||||||| 6004b1e8
-=======
   changed nothing of JEKray's own. Why was not seen: the log cuts the reason off.
 - JEKray's browser check 'A photodiode’s Roll view while a sweep plays…' failed once on main (25 Dec 2026, run 51820420615, first try) and passed on the re-run. It may read the plot after only four of the sweep's eight steps on a slow machine: not proved.
 - JEKray's own merge dialog (`io/cloud.js`) still counts by `m.taken`, and says Fork; JEKsuite counts what it lists (`mergeCount`) and says Make a copy.
 - JEKsuite's Upload (`ui/home.js`) makes its file input held by nothing, as JEKcad's was (CB-246): now and then its window may not open.
->>>>>>> origin/main
 - A script that puts another bench in place of the one on the page leaves the old bench's name in the box at the top (`adoptBench`, `ui/tabs.js`), until an Undo and Redo.
 - A bench with cubes traces more slowly in Gaussian beams since the light is shared between faces (US-305): split-laser about 14 to 46 ms a trace, whole-experiment 14 to 56 ms. A mask behind another cut takes 25 to 40 ms (`litShare`'s lattice, `engines/beam-cut.js`).
 - An unpolarised pulse's s and p halves are added as fields (`engines/pulse.js`, from reading, not tested): a crystal and then a polariser may show interference that is not there.

@@ -40,8 +40,8 @@ test('saving a file, saving to the cloud and optimising are JEKrayPro’s, each 
   // the optimisers and the tolerance run are started from the page in three places, each behind its gate, and nowhere else (gates.test.mjs)
   assert.equal((src('ui/designer.js').match(/return workOn\(|await workOn\(/g) || []).length, 3);
   assert.equal((src('ui/designer.js').match(/searchRun\(/g) || []).length, 1);
-  const work = /filmNeedle\(|filmMaterials\(|needleSteps\(|materialSteps\(|coatOptimis(e|ing)\(|filmToleranc(e|ing)\(|filmJob\(|searchRun\(/;
-  for (const f of order().filter(f => !f.startsWith('../') && !['core/film-opt.js', 'core/film-jobs.js', 'worker/main.js', 'page/film-search.js', 'ui/designer.js'].includes(f))) assert.doesNotMatch(src(f), work, f);
+  const work = /filmNeedle\(|filmStarts\(|startSteps\(|filmMaterials\(|needleSteps\(|materialSteps\(|coatOptimis(e|ing)\(|filmToleranc(e|ing)\(|filmJob\(|searchRun\(/;
+  for (const f of order().filter(f => !f.startsWith('../') && !['core/film-opt.js', 'core/film-starts.js', 'core/film-jobs.js', 'worker/main.js', 'page/film-search.js', 'ui/designer.js'].includes(f))) assert.doesNotMatch(src(f), work, f);
   assert.doesNotMatch(src('ui/designer.js').replace('searchRun(kind,', ''), work);
 });
 test('a coating from the cloud that is another app’s opens in that app, in its named tab', () => {

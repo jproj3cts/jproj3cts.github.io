@@ -6,6 +6,7 @@ import { linePlot } from './lens-analyses.js';
 import { wsRetheme } from './lens-workspace.js';
 import { rwRender } from './rf-workspace.js';
 import { COAT_MATERIALS, coatPreset, qwot } from '../../../shared/core/coatings.js';
+import { filmMatName } from '../../../shared/core/film-index.js';
 import { COAT_TARGETS, coatAngles, coatCurve, coatOptimise, coatSpec, coatSummary, coatToStack } from '../../../shared/core/coatdesign.js';
 import { normCoat } from '../state/project.js';
 import { GLASS, glassKey, refIndex } from '../core/glass.js';
@@ -67,7 +68,7 @@ export function openCoatDesign(from) {
     ghz, bandPct: from && from.bandPct > 0 ? +from.bandPct : 10, fill: 50 };
   if (!rf && !(coat && coat.mode === 'stack' && coat.design)) { S.lo = 450; S.hi = 650; S.design = 550; S.edge = 550; }
   const spec = cwSpec(S);
-  let layers = coat && coat.mode === 'stack' && coat.layers && coat.layers.length ? coat.layers.map(L => ({ n: +L.n, d: +L.d })) : null;
+  let layers = coat && coat.mode === 'stack' && coat.layers && coat.layers.length ? coat.layers.map(L => ({ n: +L.n, d: +L.d, ...(L.mat ? { mat: L.mat } : {}) })) : null;
   if (!layers) layers = rf ? [{ n: Math.sqrt(spec.ns), d: qwot(Math.sqrt(spec.ns), spec.design) }] : coatPreset('mgf2', spec.design);
   CW = { S, layers, from, sel: -1 };
   const sec = cwShell();
@@ -202,9 +203,10 @@ function cwLayers(layers, spec) {
       matCell = cwNum(fill, v => cwEdit(() => { L.n = M ? cwPrintedN(M, Math.min(100, Math.max(5, v))) : L.n; }), 'Layer ' + (k + 1) + ' density (%)', 4);
     } else {
       const opts = COAT_MATERIALS.map(([v, t]) => [String(+v), t]);
-      if (!opts.some(o => Math.abs(+o[0] - L.n) < 1e-9)) opts.push([String(+L.n), 'n = ' + cwFmt(L.n, 4)]);
+      if (L.mat) opts.push(['mat', filmMatName(L.mat) + ', its own n(λ)']);
+      else if (!opts.some(o => Math.abs(+o[0] - L.n) < 1e-9)) opts.push([String(+L.n), 'n = ' + cwFmt(L.n, 4)]);
       opts.push(['custom', 'An index of my own…']);
-      matCell = cwSelect(opts, String(+L.n), v => cwEdit(() => { if (v === 'custom') { const n = +prompt('The layer’s index', String(L.n)); if (isFinite(n) && n >= 1) L.n = n; } else L.n = +v; }), 'Layer ' + (k + 1) + ' material');
+      matCell = cwSelect(opts, L.mat ? 'mat' : String(+L.n), v => cwEdit(() => { delete L.mat; if (v === 'custom') { const n = +prompt('The layer’s index', String(L.n)); if (isFinite(n) && n >= 1) L.n = n; } else L.n = +v; }), 'Layer ' + (k + 1) + ' material');
     }
     tb.append(h('tr', null, h('td', { class: 'mono' }, String(k + 1)), h('td', null, matCell), h('td', { class: 'mono' }, cwFmt(L.n, 4)),
       h('td', null, cwNum(rf ? L.d * 1e-6 : L.d, v => cwEdit(() => { L.d = Math.max(0.01, rf ? v * 1e6 : v); }), 'Layer ' + (k + 1) + ' thickness', 5)),

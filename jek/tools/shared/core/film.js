@@ -1,6 +1,7 @@
-import { COAT_MATERIALS, coatPreset, qwot } from './coatings.js';
-import { coatAngles, coatCurve, coatKnown, coatSpec, coatToStack, coatWant } from './coatdesign.js';
-import { BAND_MOST, bandAs, bandWorst, coatPoints, FRINGE_STEPS, fringesAcross, dipWidth, READ_MOST, readCoat, reflectAt } from './film-band.js';
+import { COAT_MATERIALS, coatPreset, layerN, normLayerMat, qwot, withFilms } from './coatings.js';
+import { filmMatCrystal, filmMatName, filmMatRange, filmMatSource } from './film-index.js';
+import { coatAngles, coatCurve, coatKnown, coatSpec, coatToStack, coatWant, stackR } from './coatdesign.js';
+import { BAND_MOST, bandAs, bandWorst, coatPoints, dipWidth, FRINGE_STEPS, fringesAcross, READ_MOST, readCoat, reflectAt } from './film-band.js';
 import { METAL_NAMES, METAL_NK } from './metals.js';
 import { CATALOG } from './glass-catalog.js';
 import { catalogIndex, catalogN, catalogRange, glassAlpha, rangeWords, transRange } from './glass-cat.js';
@@ -11,7 +12,9 @@ import { normMake, specNum } from './film-make.js';
    A coating, as JEKfilm keeps it: a .jekfilm file, one design to a file.
      { format: 'jekfilm', version: 1, name,
        spec: { target, sub: { glass } | { n }, n0, lo, hi, design, angles: 'upto' | 'band', theta0, theta, pol, R, edge, passBelow },
-       layers: [{ n, d }] }        // from the outside in; d in nm
+       layers: [{ n, d, mat }] }   // from the outside in; d in nm; mat, if any, the film it is of: a published one by its
+                                   // name, or a table { name, nm, n, k }, and then n is its index at the design wavelength
+                                   // (core/film-index.js). Without it the layer's index is n at every wavelength
    What the stack is for and what it is judged in (the spec) travels with the layers, so a coating opened again is
    judged as it was designed. The physics is JEKray's, shared as it is (core/coatings.js for the stack,
    core/coatdesign.js for the targets, the merit and the optimiser), so what is designed here is what JEKray traces.
@@ -80,12 +83,12 @@ export function normFilm(d) {
   const spec = { target, sub, n0: fnum(s.n0, 1, 10, 1), lo, hi, design, angles, theta0: angles === 'band' ? Math.min(theta, fnum(s.theta0, 0, 89, 0)) : 0, theta, pol: ['s', 'p'].includes(s.pol) ? s.pol : 'avg',
     R: fnum(s.R, 0, 100, 50), edge: fnum(s.edge, 100, 20000, design), passBelow: s.passBelow !== false };
   const layers = (Array.isArray(d.layers) ? d.layers : []).slice(0, 200).filter(L => L && typeof L === 'object')
-    .map(L => ({ n: fnum(L.n, 1, 10, 1.38), d: fnum(L.d, 0, 1e6, 100), ...(METAL_NK[L.metal] ? { metal: L.metal } : {}) }));
+    .map(L => normLayerMat({ n: fnum(L.n, 1, 10, 1.38), d: fnum(L.d, 0, 1e6, 100), ...(METAL_NK[L.metal] ? { metal: L.metal } : {}) }, L, design));
   return { format: FILM_FORMAT, version: FILM_VERSION, name: String(d.name || 'Untitled coating').slice(0, 120), spec, layers, tol: normFilmTol(d.tol), make: normMake(d.make) };
 }
 /* a new coating: a single MgF2 layer on N-BK7, anti-reflection over the visible */
 export function newFilm(name) {
-  return normFilm({ name: name || 'Untitled coating', spec: { target: 'ar', lo: 450, hi: 650, design: 550 }, layers: coatPreset('mgf2', 550) });
+  return normFilm({ name: name || 'Untitled coating', spec: { target: 'ar', lo: 450, hi: 650, design: 550 }, layers: withFilms(coatPreset('mgf2', 550), 550) });
 }
 /* the substrate's index at nm where it has one, else not a number: past a glass's own resonances its formula gives none
    (n squared under 0), or one no material has (over 20, beside a resonance); and where an infrared material is opaque
@@ -141,11 +144,69 @@ export function thickFringes(f, spec) {
 /* a substrate in words: its glass, or its index */
 export const subLabelOf = sub => (sub && sub.glass ? sub.glass : 'n ' + (+(sub && sub.n) || 1.5));
 /* a layer's material as a maker reads it: MgF2, Ta2O5…, a metal by name, or an index of one's own (own: what goes before it) */
-export const layerMaterial = (L, own = '') => (L.metal ? METAL_NAMES[L.metal] + ' (' + L.metal + ')' : ((COAT_MATERIALS.find(m => Math.abs(+m[0] - L.n) < 1e-9) || [0, own + 'n = ' + L.n])[1]).replace(/ \([\d.]+\)$/, ''));
+export const layerMaterial = (L, own = '') => (L.metal ? METAL_NAMES[L.metal] + ' (' + L.metal + ')' : L.mat ? filmMatName(L.mat) : ((COAT_MATERIALS.find(m => Math.abs(+m[0] - L.n) < 1e-9) || [0, own + 'n = ' + L.n])[1]).replace(/ \([\d.]+\)$/, ''));
+/* what is to be said of the layers' indices, over the light they are read at (at: [{ word, lo, hi }], nm; coatedAt, a design's own):
+   { beyond: a line for each film whose table does not reach, sources: a line for each film, where its figures are from,
+   fixed: which layers have one index at every wavelength ('' when none has) } */
+export const coatedAt = (spec, word = 'λ₀') => [{ word, lo: spec.design, hi: spec.design }, { word: 'the band', lo: spec.lo, hi: spec.hi }];
+export function indexNotes(layers, at) {
+  const mats = [...new Map(layers.filter(L => L.mat && !L.metal).map(L => [JSON.stringify(L.mat), L.mat])).values()];
+  const beyond = mats.map(m => {
+    const r = filmMatRange(m), out = at.filter(a => a.lo < r[0] || a.hi > r[1]), one = out.length === 1 && out[0].lo === out[0].hi;
+    return !out.length ? '' : filmMatName(m) + '\u2019s index is measured over ' + rangeWords(r) + '. ' + out.map(a => a.word + ', ' + (a.lo === a.hi ? '' : specNum(a.lo) + '\u2013') + specNum(a.hi) + ' nm,').join(' and ').replace(/^[a-z]/, c => c.toUpperCase()) + (one ? ' is' : out.length > 1 ? ' run' : ' runs') + ' beyond it, where its end value is held.';
+  }).filter(Boolean);
+  const sources = mats.map(m => filmMatName(m) + ': ' + filmMatSource(m) + (filmMatCrystal(m) ? ' No measurement of a deposited film is held, and a film\u2019s index can be some way from a crystal\u2019s.' : ''));
+  const names = [...new Set(layers.filter(L => !L.mat && !L.metal).map(fixedName))];
+  return { beyond, sources, fixed: names.length ? 'Fixed index, the same at every wavelength: ' + names.join(', ') + '.' : '' };
+}
+/* a layer of one index, with it: SiO2 (1.46), n = 1.52 */
+export const fixedName = L => (COAT_MATERIALS.find(m => Math.abs(+m[0] - L.n) < 1e-9) || [0, 'n = ' + +(+L.n).toPrecision(5)])[1];
 /* the presets: a starting stack for the design wavelength */
 export const FILM_PRESETS = [['mgf2', 'MgF2 single layer'], ['vcoat', 'Two-layer V-coat'], ['bb3', 'Three-layer broadband AR'], ['bs5050', 'Three-layer 50:50 splitter'], ['hr', 'HR stack, 6 pairs'],
   ['agp', 'Protected silver'], ['alp', 'Protected aluminium'], ['ale', 'Enhanced aluminium'], ['au', 'Gold']];
-export function filmPreset(kind, design) {
+/* what each is for: the target it sets */
+export const PRESET_TARGET = { mgf2: 'ar', vcoat: 'ar', bb3: 'ar', bs5050: 'split', hr: 'hr', agp: 'hr', alp: 'hr', ale: 'hr', au: 'hr' };
+/* A V-coat: a layer of each of two films, in the order and the thicknesses that bring R at the design wavelength to nothing,
+   at the angle and in the polarisation judged (square on, or the middle of a band of angles), found in the stack model: R
+   over every pair of thicknesses up to a half wave each (after which it repeats), then down to the bottom of each dip.
+   Of the pairs that reach nothing the thinner, which keeps low over more of the band; where none does, the one that
+   reflects least. films: two layers, of any thickness, as they are to be kept. Gives { layers, R, deg } */
+export const V_ZERO = 1e-9;
+export function vCoat(spec, films) {
+  const nm = spec.design, deg = spec.theta0 > 0 ? (spec.theta0 + spec.theta) / 2 : 0, ci = Math.cos(deg * Math.PI / 180), M = 48;
+  const quarter = L => ({ ...L, d: qwot(layerN(L, nm), nm) });
+  if (!isFinite(spec.ns)) return { layers: films.map(quarter), R: NaN, deg };
+  const got = [];
+  for (const pair of [films, [films[1], films[0]]]) {
+    const half = pair.map(L => { const n = layerN(L, nm), s = spec.n0 / n * Math.sqrt(1 - ci * ci); return nm / (2 * n * Math.sqrt(Math.max(0.05, 1 - s * s))); });
+    const stack = x => pair.map((L, i) => ({ ...L, d: half[i] * x[i] })), R = x => stackR(stack(x), spec.n0, spec.ns, ci, nm, spec.pol);
+    const G = Array.from({ length: M * M }, (_, k) => R([(1 + Math.floor(k / M)) / M, (1 + k % M) / M])), at = (i, j) => G[((i + M) % M) * M + (j + M) % M];
+    const round = [-1, 0, 1].flatMap(a => [-1, 0, 1].map(b => [a, b])).filter(([a, b]) => a || b);
+    for (let i = 0; i < M; i++) for (let j = 0; j < M; j++) {
+      if (round.some(([a, b]) => at(i + a, j + b) < at(i, j))) continue;
+      // (Newton's way down, its slopes from R a little to each side; a step that does not go down is halved)
+      let x = [(1 + i) / M, (1 + j) / M], f = at(i, j);
+      for (let k = 0, e = 1e-4; k < 30 && f > 1e-15; k++) {
+        const r = (a, b) => R([x[0] + a * e, x[1] + b * e]), [u, d, w, v] = [r(1, 0), r(-1, 0), r(0, 1), r(0, -1)];
+        const g = [(u - d) / 2, (w - v) / 2], A = u + d - 2 * f, B = w + v - 2 * f, C = (r(1, 1) + r(-1, -1) - r(1, -1) - r(-1, 1)) / 4, D = A * B - C * C;
+        const go = D > 0 && A > 0 ? [-(B * g[0] - C * g[1]) / D * e, -(A * g[1] - C * g[0]) / D * e] : [-g[0] / (Math.hypot(...g) || 1) / M, -g[1] / (Math.hypot(...g) || 1) / M];
+        let t = 1, y = x, fy = Infinity;
+        for (; t > 1e-6 && fy >= f; t /= 2) { y = x.map((q, n) => Math.min(1, Math.max(0.01, q + t * go[n]))); fy = R(y); }
+        if (!(fy < f)) break;
+        x = y; f = fy;
+      }
+      const layers = stack(x);
+      got.push({ layers, R: f, deg, nm: layers[0].d + layers[1].d });
+    }
+  }
+  const none = got.filter(g => g.R < V_ZERO).sort((a, b) => a.nm - b.nm)[0] || got.reduce((a, b) => (b.R < a.R ? b : a));
+  return { layers: none.layers, R: none.R, deg };
+}
+/* the two films a V-coat is made of, SiO2 and Ta2O5, as published (their fixed indices where no table reaches λ₀) */
+export const vCoatFor = spec => vCoat(spec, withFilms([{ n: 1.46, d: 1 }, { n: 2.10, d: 1 }], spec.design));
+/* the indices are the list's fixed ones, for withFilms to make films of; but with spec, what the coating is judged in
+   (filmSpec), the V-coat is worked out for that, of the films themselves */
+export function filmPreset(kind, design, spec) {
   const q = n => ({ n, d: qwot(n, design) });
   // metal mirrors, outside in: a half-wave overcoat (absent at the design wavelength) on 150 nm of silver or 100 nm of
   // aluminium; an aluminium mirror enhanced by a quarter-wave pair of high index on low; bare gold
@@ -154,6 +215,7 @@ export function filmPreset(kind, design) {
   if (kind === 'ale') return [q(2.10), q(1.46), { n: 1, d: 100, metal: 'Al' }];
   if (kind === 'au') return [{ n: 1, d: 150, metal: 'Au' }];
   // a quarter, a half and a quarter wave: the half wave, absent at the design wavelength, is what widens the band
+  if (kind === 'vcoat') return (spec ? vCoatFor(spec) : vCoat(coatSpec({ lo: design, hi: design, design }), [{ n: 1.46 }, { n: 2.10 }])).layers;
   if (kind === 'bb3') return [{ n: 1.38, d: qwot(1.38, design) }, { n: 2.10, d: 2 * qwot(2.10, design) }, { n: 1.63, d: qwot(1.63, design) }];
   return coatPreset(kind, design);
 }

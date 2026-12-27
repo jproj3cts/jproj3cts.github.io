@@ -98,6 +98,8 @@
   "state/accuracy.js",
   "state/packs.js",
   "../../shared/core/metals.js",
+  "../../shared/core/film-mats.js",
+  "../../shared/core/film-index.js",
   "../../shared/core/coatings.js",
   "core/looks.js",
   "../../shared/core/coatdesign.js",

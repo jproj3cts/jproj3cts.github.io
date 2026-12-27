@@ -126,9 +126,10 @@ test('on a glass, the curves, the merit and the limits take its index at each wa
 });
 test('bare N-SF11 reflects 8.113% over 400 to 700 nm and a quarter wave of MgF2 on N-BK7 1.357% over 450 to 650; the optimiser and the field see the same glass', async () => {
   const { stackField } = await import('../../src/core/film-field.js');
-  const bare = F.normFilm({ spec: { sub: { glass: 'N-SF11' }, lo: 400, hi: 700, design: 550 } }), one = F.newFilm();
+  const bare = F.normFilm({ spec: { sub: { glass: 'N-SF11' }, lo: 400, hi: 700, design: 550 } }), one = F.normFilm({ ...F.newFilm(), layers: F.filmPreset('mgf2', 550) }), film = F.newFilm();
   near(100 * coatSummary([], F.filmSpec(bare)).mean, 8.113, 1e-3, 'bare N-SF11');
   near(100 * coatSummary(one.layers, F.filmSpec(one)).mean, 1.357, 1e-3, 'MgF2 on N-BK7');
+  near(100 * coatSummary(film.layers, F.filmSpec(film)).mean, 1.422, 1e-3, 'the published film, its n from 1.3871 at 450 nm to 1.3816 at 650');
   const f = F.normFilm({ spec: { sub: { glass: 'N-SF11' }, lo: 400, hi: 700 }, layers: F.filmPreset('vcoat', 550) }), s = F.filmSpec(f), o = coatOptimise(f.layers, s);
   near(o.before, plain(band(f, [0], 41).R.map(r => r * r)), 1e-9, 'the optimiser’s merit before');
   near(o.after, plain(band({ ...f, layers: o.layers }, [0], 41).R.map(r => r * r)), 1e-9, 'and after');

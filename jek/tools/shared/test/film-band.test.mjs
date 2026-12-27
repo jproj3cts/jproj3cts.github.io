@@ -7,7 +7,7 @@ import { coatNs, stackR } from '../core/coatdesign.js';
 import { makeLimits, surfaceT } from '../core/film-make.js';
 import { bandGrid, bandMean, bandWorst, filmMerit, judgedWorst, readCoat } from '../core/film-band.js';
 import { filmTolerance } from '../core/film-tol.js';
-import { stackReader } from '../core/stack-read.js';
+import { sinCos, stackReader } from '../core/stack-read.js';
 import { METAL_NK } from '../core/metals.js';
 import { seededRng } from '../core/numeric.js';
 
@@ -44,14 +44,19 @@ function right(f, [lo, hi], NW, NA) {
   return { mean: 100 * mean, most: 100 * top(1), least: 100 * top(-1) };
 }
 
-test('a stack read many times over is the bench’s own model to the last bit: s, p and their mean, metals, and past the critical angle', () => {
+test('a stack read many times over is the bench’s own model to twelve figures: s, p and their mean, metals, films, and past the critical angle', () => {
   const rnd = seededRng(3); let tir = 0;
   for (let k = 0; k < 1500; k++) {
-    const metal = k % 5 === 0, layers = Array.from({ length: Math.floor(25 * rnd()) }, () => (metal && rnd() < 0.2 ? { n: 1, metal: ['Ag', 'Al', 'Au'][Math.floor(3 * rnd())], d: 30 * rnd() } : { n: [1.38, 1.46, 2.1, 1 + 2 * rnd()][Math.floor(4 * rnd())], d: 300 * rnd() }));
+    const metal = k % 5 === 0, layers = Array.from({ length: Math.floor(25 * rnd()) }, () => (metal && rnd() < 0.2 ? { n: 1, metal: ['Ag', 'Al', 'Au'][Math.floor(3 * rnd())], d: 30 * rnd() } : { n: [1.38, 1.46, 2.1, 1 + 2 * rnd()][Math.floor(4 * rnd())], d: 300 * rnd(), ...(k % 7 === 0 && rnd() < 0.6 ? { mat: ['TiO2', 'SiO2', 'MgF2', 'Ta2O5'][Math.floor(4 * rnd())] } : {}) }));
     const spec = { n0: [1, 1, 1.52, 2.4][k % 4], ns: 1 + 2.5 * rnd(), pol: ['s', 'p', 'avg'][k % 3] }, at = stackReader(layers, spec, () => spec.ns);
-    for (let q = 0; q < 4; q++) { const nm = 400 + 800 * rnd(), ci = Math.cos(1.55 * rnd()), r = at(nm, ci); assert.equal(r, stackR(layers, spec.n0, spec.ns, ci, nm, spec.pol)); assert.ok(Math.abs(at.T - surfaceT(layers, spec, ci, nm)) < 1e-9, at.T + ' ' + surfaceT(layers, spec, ci, nm)); if (at.T < 1e-12) tir++; }
+    for (let q = 0; q < 4; q++) { const nm = 300 + 900 * rnd(), ci = Math.cos(1.55 * rnd()), r = at(nm, ci); assert.ok(Math.abs(r - stackR(layers, spec.n0, spec.ns, ci, nm, spec.pol)) < 1e-12); assert.ok(Math.abs(at.T - surfaceT(layers, spec, ci, nm)) < 1e-9, at.T + ' ' + surfaceT(layers, spec, ci, nm)); if (at.T < 1e-12) tir++; }
   }
   assert.ok(tir > 100); assert.ok(Number.isNaN(stackReader([], { n0: 1, pol: 's' }, () => NaN)(500, 1)));
+});
+test('the sine and the cosine worked out together are the built-in ones', () => {
+  const rnd = seededRng(5), o = [0, 0];
+  for (let k = 0; k < 20000; k++) { const x = (rnd() - 0.3) * [3, 100, 9e4, 1e7][k % 4]; sinCos(x, o); assert.ok(Math.abs(o[0] - Math.sin(x)) < 3e-16 && Math.abs(o[1] - Math.cos(x)) < 3e-16, String(x)); }
+  sinCos(0, o); assert.deepEqual(o, [0, 1]);
 });
 test('24 random stacks: the means, the largest and the smallest over the band and the angles, and no limit met that is not (FB-101, FB-104)', () => {
   const rnd = seededRng(29), pick = a => a[Math.floor(a.length * rnd())]; let n = 0, inside = 0;
@@ -91,7 +96,7 @@ test('a tolerance run with no error is the design in every figure, whatever the 
 test('the curves as they are drawn have the largest and the smallest of the table in them, however narrow; one wavelength is one point', () => {
   const cavity = normFilm({ spec: { target: 'hr', lo: 400, hi: 1000, design: 633, theta: 20 }, layers: [...hr(8, 633), { n: 1.46, d: 216.78 }, ...hr(8, 633)] }), s = filmSpec(cavity), C = filmCurves(cavity, 'R'), r = readCoat(cavity.layers, s);
   assert.ok(C.nms.every((nm, i) => !i || nm > C.nms[i - 1]) && C.R0.length === C.nms.length && C.want.length === C.nms.length);
-  for (const [d, V] of [[0, C.R0], [20, C.Rt]]) { const l = bandWorst(r.at(d), 'ge').v, m = bandWorst(r.at(d), 'le').v; assert.ok(V.includes(l) && V.includes(m)); assert.ok(Math.min(...V) > l - 1e-6 && Math.max(...V) < m + 1e-6); }
+  for (const [d, V] of [[0, C.R0], [20, C.Rt]]) { const l = bandWorst(r.at(d), 'ge').v, m = bandWorst(r.at(d), 'le').v; assert.ok([l, m].every(x => V.some(v => Math.abs(v - x) < 1e-12))); assert.ok(Math.min(...V) > l - 1e-6 && Math.max(...V) < m + 1e-6); }
   assert.ok(Math.min(...filmCurves(cavity).R0) > Math.min(...C.R0)); assert.equal(filmCurves(cavity).nms.length % 60, 1, 'and evenly spaced without');
   const line = filmCurves(normFilm({ spec: { lo: 633, hi: 633, theta: 45 }, layers: [{ n: 1.38, d: 115 }] }), 'R'); assert.deepEqual([line.nms, line.R0.length, line.Rt.length], [[633], 1, 1]);
 });

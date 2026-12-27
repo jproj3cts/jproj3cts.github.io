@@ -1,4 +1,5 @@
-import { coatKnown, coatNs, coatSides, stackR, toEnd } from './coatdesign.js';
+import { hasFilm } from './coatings.js';
+import { coatKnown, coatNs, coatSides, coatWant, stackR, toEnd } from './coatdesign.js';
 import { bandAs, bandGrid, bandMean, bandWorst, readCoat } from './film-band.js';
 import { nineInTen } from './film-tol.js';
 import { stackT } from './face-pol.js';
@@ -13,6 +14,10 @@ import { cabs2 } from './numeric.js';
    (the edge ± 2% left out). T is what one coated surface passes into the substrate (stackT, absorption counted).
    A limit not set by hand takes a default from the design with a margin; a splitter's T min follows its limit on R max and
    what the stack absorbs, so that the two ask for one thing. One set by hand is kept.
+   Each may be left out, or be for wavelengths of its own, and some are there only when asked for: T min of an
+   anti-reflection coating, and R at λ₀ (over the angles judged). In the file (make), all optional: limits { key: % } those set
+   by hand; bands { key: [from, to] nm } the wavelengths of those that have their own; use { key: false } one left out, { key:
+   true } one asked for.
    ========================================================================== */
 export const MAKE_DURABILITY = {
   'mil-48497': 'MIL-C-48497A: moderate abrasion, adhesion, humidity',
@@ -27,9 +32,25 @@ const noNoise = v => +(+v).toPrecision(12);
 export const specNum = v => String(+(+v).toPrecision(10));
 export function normMake(m) {
   m = m && typeof m === 'object' ? m : {};
-  const lim = m.limits && typeof m.limits === 'object' ? m.limits : {}, limits = {};
-  for (const [k, v] of Object.entries(lim)) if (/^[a-z]{2,8}$/.test(k) && v !== null && v !== '' && isFinite(+v)) limits[k] = noNoise(Math.min(100, Math.max(0, +v)));
-  return { durability: MAKE_DURABILITY[m.durability] ? m.durability : 'mil-48497', witness: m.witness !== false, splitTol: noNoise(mnum(m.splitTol, 0.1, 50, 3)), limits };
+  const all = (o, take) => { const out = {}; for (const [k, v] of Object.entries(o && typeof o === 'object' ? o : {})) if (/^[a-z]{2,8}$/.test(k)) { const t = take(v); if (t !== undefined) out[k] = t; } return out; };
+  const limits = all(m.limits, v => (v !== null && v !== '' && isFinite(+v) ? noNoise(Math.min(100, Math.max(0, +v))) : undefined));
+  const nm = v => noNoise(Math.min(20000, Math.max(100, +v)));
+  const bands = all(m.bands, v => (Array.isArray(v) && v.length === 2 && v.every(x => x !== null && x !== '' && isFinite(+x)) ? [nm(Math.min(v[0], v[1])), nm(Math.max(v[0], v[1]))] : undefined));
+  const use = all(m.use, v => (typeof v === 'boolean' ? v : undefined));
+  return { durability: MAKE_DURABILITY[m.durability] ? m.durability : 'mil-48497', witness: m.witness !== false, splitTol: noNoise(mnum(m.splitTol, 0.1, 50, 3)), limits,
+    ...(Object.keys(bands).length ? { bands } : {}), ...(Object.keys(use).length ? { use } : {}) };
+}
+/* a limit given (v in %, or undefined: back to the automatic one), its wavelengths ([from, to], or null: the band's again),
+   and one put in or left out, in a coating's make */
+export function setLimit(m, key, v) {
+  if (v === undefined) { delete m.limits[key]; return; }
+  m.limits[key] = Math.min(100, Math.max(0, v));
+  if (m.use && m.use[key] === false) delete m.use[key];
+}
+export function setLimitBand(m, key, on) { m.bands = { ...m.bands }; if (on) m.bands[key] = on; else delete m.bands[key]; }
+export function useLimit(m, key, on) {
+  m.use = { ...m.use, [key]: on };
+  if (!on) { delete m.limits[key]; setLimitBand(m, key, null); }
 }
 /* one coated surface's transmittance into the substrate at nm and cosine ci, for the polarisation judged (or pol): the
    layers in the order the light meets them whichever medium is the denser, as stackR takes them (a face's faceAmps turns
@@ -39,7 +60,7 @@ export function surfaceT(layers, spec, ci, nm, pol = spec.pol) {
   const n0 = spec.n0, ns = coatNs(spec, nm), k = 1 - (n0 / ns) * (n0 / ns) * (1 - ci * ci);
   if (k <= 0) return 0;
   const norm = ns * Math.sqrt(k) / (n0 * ci), T = q => cabs2(stackT(layers, n0, ns, ci, nm, q)) * norm;
-  return pol === 's' || pol === 'p' ? T(pol) : (T('s') + T('p')) / 2;
+  return ci === 1 && hasFilm(layers) ? T('s') : pol === 's' || pol === 'p' ? T(pol) : (T('s') + T('p')) / 2;
 }
 /* a default limit: the design's value with its margin, rounded outwards to two figures (a R at most) or down to a tenth
    (a T or R at least), between nothing and all of it; written with its own decimals and no more (what is left of a power
@@ -49,44 +70,54 @@ const up = v => { if (Number.isNaN(v)) return NaN; if (!(v > 1e-9)) return 0.01;
 const down = v => pctIn(Math.floor(v * 10 + 1e-6) / 10, 1);
 /* whether a figure is on the right side of its limit (or on it, but for rounding) */
 const limitMet = (v, op, limit) => (op === 'le' ? v <= limit + 1e-9 : v >= limit - 1e-9);
-/* (no index of the substrate somewhere in the band or at λ₀: nothing the design gives, no default, and no limit met)
-   the requirement rows for the coating (reading: what has been read of it already, film-band.js readCoat): [{ key, q ('R' | 'T'), label, op ('le' | 'ge'), value, auto, design, ok, where, on: [from, to] nm }] */
-export function makeLimits(f, spec, make, reading = readCoat(f.layers, spec)) {
-  const pc = v => 100 * v, set = (make && make.limits) || {};
-  const rows = [], known = coatKnown(spec);
-  const row = (key, label, op, design, dflt, where, on = [spec.lo, spec.hi]) => {
-    if (!known) design = dflt = NaN;
-    const value = set[key] !== undefined ? set[key] : dflt;
-    rows.push({ key, q: label[0], label, op, value, auto: set[key] === undefined, design, ok: limitMet(design, op, value), where, on });
+/* a range of wavelengths in words, or the one */
+export const rangeText = r => (r[1] > r[0] ? specNum(r[0]) + '–' + specNum(r[1]) + ' nm' : specNum(r[0]) + ' nm');
+/* The requirement rows for the coating: [{ key, q ('R' | 'T'), label, op ('le' | 'ge'), value, auto (not set by hand), design,
+   ok, where, on: [from, to] nm, base (its wavelengths when it has none of its own), own, used }]. allLimits gives every
+   one that there could be, used or not; makeLimits those the coating is accepted against. reading: what has been read of it
+   already (film-band.js readCoat). Where the substrate has no index somewhere in the band or at λ₀ there is nothing the
+   design gives, no automatic limit, and none met */
+export const makeLimits = (f, spec, make, reading) => allLimits(f, spec, make, reading).filter(r => r.used);
+export function allLimits(f, spec, make, reading = readCoat(f.layers, spec)) {
+  const pc = v => 100 * v, set = (make && make.limits) || {}, bands = (make && make.bands) || {}, use = (make && make.use) || {}, known = coatKnown(spec), whole = [spec.lo, spec.hi];
+  // a quantity over the band, a part of it (part: an edge's side), or wavelengths of a limit's own (own), wherever they are; T is what R
+  // leaves where no layer absorbs over them
+  const read = (q, part = 'band', own) => { const b = own ? reading.over(own) : reading.parts.find(p => p.key === part).band, as = b.as || (b.as = {}); return as[q] || (as[q] = bandAs(b, q)); };
+  const most = b => pc(bandWorst(b, 'le').v), least = b => pc(b.whole ? 1 - bandWorst(b.whole, 'le').v : bandWorst(b, 'ge').v), mean = b => pc(bandMean(b));
+  const rows = [], got = key => rows.find(r => r.key === key);
+  /* o.on: its wavelengths, the band's unless given (part: which side of an edge they are); more: there only when asked for; fixed: at λ₀, which it keeps */
+  const row = (key, label, op, of, dflt, o = {}) => {
+    const w = !o.fixed && bands[key], base = o.on || whole;
+    if (!w && o.on === null) return;
+    const design = known ? of(read(label[0], o.part, w || (o.fixed ? o.on : null))) : NaN;
+    const value = set[key] !== undefined ? set[key] : known ? dflt(design, w) : NaN;
+    rows.push({ key, q: label[0], label, op, value, auto: set[key] === undefined, design, ok: limitMet(design, op, value), where: rangeText(w || base), on: w || base, base, own: !!w, fixed: !!o.fixed, used: o.more ? use[key] === true : use[key] !== false });
   };
-  // (T is what R leaves where no layer absorbs)
-  const lossless = !f.layers.some(x => x.metal), read = (q, key = 'band') => { const p = reading.parts.find(o => o.key === key); p.as = p.as || {}; return p.as[q] || (p.as[q] = bandAs(p.band, q)); };
-  const most = b => pc(bandWorst(b, 'le').v), least = b => pc(bandWorst(b, 'ge').v), leastT = key => (lossless ? pc(1 - bandWorst(read('R', key), 'le').v) : least(read('T', key)));
-  const band = specNum(spec.lo) + '–' + specNum(spec.hi) + ' nm';
-  if (spec.target === 'ar' || spec.target === 'hr') {
-    const R = read('R'), m = pc(bandMean(R));
-    if (spec.target === 'ar') {
-      // (no looser on the mean than on the largest: 22 for the one and 21 for the other says two things)
-      const mx = most(R), max = set.max !== undefined ? set.max : up(mx * 1.3);
-      row('mean', 'R mean', 'le', m, Math.min(up(m * 1.5), Math.max(max, up(m))), band); row('max', 'R max', 'le', mx, up(mx * 1.3), band);
-      const T = pc(bandMean(read('T'))); row('tmean', 'T mean', 'ge', T, down(T - 0.5), band);
-    }
-    else { const mn = least(R); row('min', 'R min', 'ge', mn, Math.min(99.9, down(mn - 0.2)), band); row('mean', 'R mean', 'ge', m, Math.min(99.9, down(m - 0.1)), band); }
+  const at0 = { on: [spec.design, spec.design], fixed: true, more: true }, tol = (make && make.splitTol) || 3;
+  const some = v => up(v * 1.5), nearly = v => Math.min(99.9, down(v - 0.1)), tLess = v => down(v - 0.5);
+  if (spec.target === 'ar') {
+    row('max', 'R max', 'le', most, v => up(v * 1.3));
+    // (no looser on the mean than on the largest, over the same wavelengths: 22 for the one and 21 for the other says two things)
+    const max = got('max'); row('mean', 'R mean', 'le', mean, (v, w) => (max.used && !max.own && !w ? Math.min(some(v), Math.max(max.value, up(v))) : some(v)));
+    rows.reverse();
+    row('tmean', 'T mean', 'ge', mean, tLess); row('tmin', 'T min', 'ge', least, tLess, { more: true }); row('lam', 'R at λ₀', 'le', most, some, at0);
+  } else if (spec.target === 'hr') {
+    row('min', 'R min', 'ge', least, v => Math.min(99.9, down(v - 0.2))); row('mean', 'R mean', 'ge', mean, nearly); row('lam', 'R at λ₀', 'ge', least, nearly, at0);
   } else if (spec.target === 'split') {
-    const R = read('R'), tol = (make && make.splitTol) || 3;
-    row('min', 'R min', 'ge', least(R), pctIn(spec.R - tol, 6), band); row('max', 'R max', 'le', most(R), pctIn(spec.R + tol, 6), band);
+    row('min', 'R min', 'ge', least, () => pctIn(spec.R - tol, 6)); row('max', 'R max', 'le', most, () => pctIn(spec.R + tol, 6));
     // what is let through when as much is reflected as may be (the limit above, set or not), less the most the stack absorbs
-    const lost = lossless ? 0 : most(read('A')), left = 100 - rows[1].value - lost;
-    row('tmin', 'T min', 'ge', leastT(), lost > 1e-7 ? down(left) : pctIn(100 - rows[1].value, 6), band);
+    row('tmin', 'T min', 'ge', least, (v, w) => {
+      const max = got('max'); if (!max.used) return tLess(v);
+      const T = read('T', undefined, w), lost = T.whole ? 0 : most(read('A', undefined, w)), left = 100 - max.value - lost;
+      return lost > 1e-7 ? down(left) : pctIn(100 - max.value, 6);
+    });
+    row('lamlo', 'R at λ₀, least', 'ge', least, () => pctIn(spec.R - tol, 6), at0); row('lamhi', 'R at λ₀, most', 'le', most, () => pctIn(spec.R + tol, 6), at0);
   } else if (spec.target === 'edge') {
     // each side as far as the band goes, judged over the wavelengths it names
-    const { refl, pass } = coatSides(spec), words = r => specNum(r[0]) + '–' + specNum(r[1]) + ' nm';
-    if (refl) { const R = least(read('R', 'refl')); row('refl', 'R min, reflected side', 'ge', R, Math.min(90, down(R - 1)), words(refl), refl); }
-    if (pass) {
-      const R = most(read('R', 'pass')), T = leastT('pass');
-      row('pass', 'R max, passed side', 'le', R, Math.max(5, up(R * 1.2)), words(pass), pass);
-      row('tpass', 'T min, passed side', 'ge', T, Math.min(90, down(T - 1)), words(pass), pass);
-    }
+    const { refl, pass } = coatSides(spec), high = v => Math.min(90, down(v - 1)), low = v => Math.max(5, up(v * 1.2)), up1 = coatWant(spec, spec.design) === 1;
+    row('refl', 'R min, reflected side', 'ge', least, high, { on: refl, part: 'refl' });
+    row('pass', 'R max, passed side', 'le', most, low, { on: pass, part: 'pass' }); row('tpass', 'T min, passed side', 'ge', least, high, { on: pass, part: 'pass' });
+    row('lam', 'R at λ₀', up1 ? 'ge' : 'le', up1 ? least : most, up1 ? high : low, at0);
   }
   return rows;
 }
@@ -122,20 +153,21 @@ export const nearText = (v, op, limit) => (isFinite(v) && v < 1e-6 && v !== 0 ? 
 /* the yield: how many of the tolerance runs' stacks meet every limit of Make it, and each limit alone. The limits are
    the coating's own (the values set, or the defaults from the nominal design), held fixed while each run is judged:
    { runs, pass (all limits), rows: [{ key, label, op, value, nominal, pass, p10 (the value nine runs in ten do as well as or better than, nineInTen) }] } */
-export const filmYield = (stacks, f, spec, make) => filmYieldOf(toEnd(yieldValues(stacks || [], f, spec)), f, spec, make);
-/* what one run's stack gives for each of the limits (reading: what has been read of it already, film-band.js readCoat) */
-export const runValues = (f, spec, L, reading) => makeLimits({ ...f, layers: L }, spec, null, reading).map(r => r.design);
+export const filmYield = (stacks, f, spec, make) => filmYieldOf(toEnd(yieldValues(stacks || [], f, spec, make)), f, spec, make);
+/* what one run's stack gives for each limit there could be, used or not, over the wavelengths each has (reading: what has been read of it already, film-band.js readCoat) */
+export const runValues = (f, spec, L, reading, make) => allLimits({ ...f, layers: L }, spec, make && make.bands ? { bands: make.bands } : null, reading).map(r => r.design);
 /* what each run gives for each of the limits, whatever they are set to, in their order: [run][limit]; a step a run */
-export function* yieldValues(stacks, f, spec) {
+export function* yieldValues(stacks, f, spec, make) {
   const out = [], grid = bandGrid(f.layers, spec);        // (each run read where the design is)
-  for (const L of stacks) { out.push(runValues(f, spec, L, readCoat(L, spec, grid))); yield out.length; }
+  for (const L of stacks) { out.push(runValues(f, spec, L, readCoat(L, spec, grid), make)); yield out.length; }
   return out;
 }
 /* those values counted against the limits as they stand (quick, so done again whenever a limit is changed) */
 export function filmYieldOf(vals, f, spec, make) {
-  const lims = makeLimits(f, spec, make);
-  return { runs: vals.length, pass: vals.filter(v => lims.every((r, i) => limitMet(v[i], r.op, r.value))).length,
-    rows: lims.map((r, i) => ({ key: r.key, label: r.label, op: r.op, value: r.value, where: r.where, nominal: r.design, pass: vals.filter(v => limitMet(v[i], r.op, r.value)).length, p10: nineInTen(vals.map(v => v[i]), r.op) })) };
+  // (i: where its values are among a run's)
+  const lims = allLimits(f, spec, make).map((r, i) => ({ r, i })).filter(q => q.r.used);
+  return { runs: vals.length, pass: vals.filter(v => lims.every(({ r, i }) => limitMet(v[i], r.op, r.value))).length,
+    rows: lims.map(({ r, i }) => ({ key: r.key, label: r.label, op: r.op, value: r.value, auto: r.auto, own: r.own, where: r.where, nominal: r.design, pass: vals.filter(v => limitMet(v[i], r.op, r.value)).length, p10: nineInTen(vals.map(v => v[i]), r.op) })) };
 }
 /* k of n runs in per cent, in plain decimals: to a tenth, and to a hundredth under 1% or where a tenth would say all */
 export const runsShare = (k, n) => (n ? (100 * k / n).toFixed(k && k < n && (k < 0.01 * n || k >= 0.9995 * n) ? 2 : 1) : '—');
@@ -157,13 +189,13 @@ export const runsKnown = (k, n) => { const [a, b] = runsRange(k, n); return 'Fro
 export const mediumText = n0 => (Math.abs(n0 - 1) < 5e-4 ? 'air' : 'a medium of n = ' + specNum(n0) + ', not air');
 /* the coating as a note for the part's optical drawing, in the manner of ISO 10110-9 (the coating marked on its
    surface by λ in a circle, its requirements by ρ(λ) for reflectance and τ(λ) for transmittance): one
-   line a requirement, then the durability with its class of abrasion, ISO 9211 named only where the durability is to it. Its first line says what the light comes from, as every requirement is for that. The standard's own text was not to hand: check the layout against it. */
+   line a requirement (a limit nobody gave said to be automatic), then the durability with its class of abrasion, ISO 9211 named only where the durability is to it. Its first line says what the light comes from, as every requirement is for that. The standard's own text was not to hand: check the layout against it. */
 export function drawingNote(f, spec, make) {
   const rows = makeLimits(f, spec, make), pol = { avg: 'mean of s and p', s: 's', p: 'p' }[spec.pol];
   const aoi = spec.theta > spec.theta0 ? specNum(spec.theta0) + '°–' + specNum(spec.theta) + '°' : specNum(spec.theta0) + '°';
   const lines = rows.map(r => {
-    const [q, kind] = r.label.split(' '), sym = q === 'T' ? 'τ(λ)' : 'ρ(λ)', range = r.where.replace(/^([\d.]+)–([\d.]+) nm$/, '$1 nm ≤ λ ≤ $2 nm');
-    return (kind === 'mean' ? 'mean ' : '') + sym + ' ' + (r.op === 'le' ? '≤' : '≥') + ' ' + (isFinite(r.value) ? r.value : '—') + ' %, ' + range + ', AOI ' + aoi + ', ' + pol + (q === 'T' ? ', into the substrate' : '');
+    const [q, kind] = r.label.split(' '), sym = q === 'T' ? 'τ(λ)' : 'ρ(λ)', range = r.where.includes('–') ? r.where.replace(/^([\d.]+)–([\d.]+) nm$/, '$1 nm ≤ λ ≤ $2 nm') : 'λ = ' + r.where;
+    return (kind === 'mean' ? 'mean ' : '') + sym + ' ' + (r.op === 'le' ? '≤' : '≥') + ' ' + (isFinite(r.value) ? r.value : '—') + ' %, ' + range + ', AOI ' + aoi + ', ' + pol + (r.auto && isFinite(r.value) ? ' (automatic limit)' : '') + (q === 'T' ? ', into the substrate' : '');
   });
   const dur = (make && make.durability) || 'mil-48497', both = splitPols(f, spec);
   return ['Coating (λ in a circle on the surface)' + (dur === 'iso-9211' ? ', to ISO 9211' : '') + ', light from ' + mediumText(spec.n0).replace('a medium of ', '') + ':', ...lines, ...(both ? ['Design reflects ' + both] : []), 'Durability: ' + MAKE_DURABILITY[dur].replace(/: (.*)$/, ' ($1)')];

@@ -2,7 +2,7 @@
    An area names source files by prefix or exact path, the Node test files that exercise them, and the groups of
    the browser suite (jekray-tests.html) that do. A source file may be in several areas; one in none, or in
    "shared", means everything is run. The browser groups are named exactly as the suite's `{ group }` rows. */
-const coatingModel = ['../shared/core/coatings.js', '../shared/core/metals.js', '../shared/core/coatdesign.js', '../shared/core/face-pol.js'];
+const coatingModel = ['../shared/core/coatings.js', '../shared/core/film-mats.js', '../shared/core/film-index.js', '../shared/core/metals.js', '../shared/core/coatdesign.js', '../shared/core/face-pol.js'];
 export const AREAS = {
   boxes: {
     what: 'boxes: a group under a cover, its ports, its floor',
@@ -18,7 +18,7 @@ export const AREAS = {
   bench: {
     what: 'the bench tracer and what every part does to a ray: geometry, coatings, glasses, parts and their panels',
     src: ['src/state/accuracy.js', 'src/ui/accuracy.js', 'src/core/ccd.js', 'src/engines/ccd.js', 'src/parts/ccd.js', 'src/ui/parts/ccd.js', 'src/engines/trace.js', 'src/engines/reach.js', 'src/engines/beam-cut.js', 'src/engines/face-sum.js', 'src/engines/beam-tree.js', 'src/engines/aberration.js', 'src/engines/screen-stats.js', 'src/engines/dark.js', 'src/engines/part-light.js', 'src/engines/part-names.js', 'src/engines/detector.js', 'src/engines/polarisation.js', 'src/engines/phase-screen.js', 'src/engines/phosphor.js', 'src/ui/phosphor.js',
-      'src/core/geometry.js', 'src/core/sag.js', '../shared/core/coatings.js', '../shared/core/metals.js', '../shared/core/coatdesign.js', '../shared/core/face-pol.js', 'src/core/glass.js', '../shared/core/glass-catalog.js', '../shared/core/glass-trans.js', '../shared/core/glass-cat.js', 'glasses.mjs', 'src/core/glass-thermal.js', 'src/core/laser-housing.js',
+      'src/core/geometry.js', 'src/core/sag.js', '../shared/core/coatings.js', '../shared/core/film-mats.js', '../shared/core/film-index.js', '../shared/core/metals.js', '../shared/core/coatdesign.js', '../shared/core/face-pol.js', 'src/core/glass.js', '../shared/core/glass-catalog.js', '../shared/core/glass-trans.js', '../shared/core/glass-cat.js', 'glasses.mjs', 'src/core/glass-thermal.js', 'src/core/laser-housing.js',
       'src/core/maths.js', '../shared/core/numeric.js', 'src/core/special.js', 'src/core/format.js', 'src/core/colour.js', 'src/core/part-colours.js', 'src/core/freeform.js', 'src/core/diffractive.js', 'src/core/gradient.js', 'src/core/mask.js', 'src/core/traps.js',
       'src/ui/beam-hover.js', 'src/ui/overlaps.js', 'src/parts/', 'src/ui/parts/', 'src/ui/render.js', 'src/ui/panel.js', 'src/ui/panels.js', 'src/ui/pointer.js', 'src/ui/picker.js', 'src/ui/rail.js', 'src/ui/actions.js', 'src/ui/readouts.js',
       'src/ui/light-switch.js', 'src/ui/plots.js', 'src/ui/sweeps.js', 'src/ui/sweep-audit.js', 'src/ui/drives.js', 'src/state/clock.js', 'src/engines/sweep-store.js', 'src/ui/instruments.js', 'src/ui/optimise.js', 'src/ui/heavy.js', 'src/ui/tours.js', 'src/ui/opening.js', 'src/ui/menus.js', 'src/ui/second-press.js', 'src/ui/sweeps-window.js', 'src/ui/commands.js', 'src/ui/part-uses.js', 'src/io/figure.js', '../shared/io/pdf.js', 'src/io/recent.js', 'src/ui/news.js', 'src/ui/experimental.js', '../shared/ui/exp-window.js', 'src/ui/coat-workspace.js', 'src/io/film-coats.js', 'src/ui/menu-aim.js', 'src/core/study.js'],
@@ -63,7 +63,7 @@ export const AREAS = {
     what: 'the 3D view, STL objects, mates and the field drawn in 3D',
     src: ['src/ui/view3d.js', 'src/core/looks.js', 'src/core/mirror-coat.js', 'src/core/net-size.js', 'src/ui/rf-lens3d.js', 'src/core/stl.js', 'src/core/topview.js', 'src/core/part-solids.js', 'src/core/part-docs.js', 'src/core/holders.js', '../shared/core/step.js', '../shared/io/step-reader.js', 'src/io/step.js', 'src/parts/stl.js', 'src/ui/parts/stl.js', '../../assets/vendor/occt-import-js/',
       'src/core/mates.js', 'src/ui/mate3d.js'],
-    node: ['volume-focus.test.mjs', 'net-size.test.mjs', 'instrument-power.test.mjs', 'instrument-front.test.mjs', 'instrument-more.test.mjs', 'physics-mirror-coat.test.mjs', 'physics-looks.test.mjs', 'zoned.test.mjs', 'step-import.test.mjs', 'cloud-files.test.mjs', 'pro-gate.test.mjs', 'keep.test.mjs', 'mates.test.mjs', 'model-convert.test.mjs', 'holder.test.mjs'],
+    node: ['volume-focus.test.mjs', 'net-size.test.mjs', 'instrument-power.test.mjs', 'instrument-front.test.mjs', 'instrument-more.test.mjs', 'physics-mirror-coat.test.mjs', 'physics-film-index.test.mjs', 'physics-looks.test.mjs', 'zoned.test.mjs', 'step-import.test.mjs', 'cloud-files.test.mjs', 'pro-gate.test.mjs', 'keep.test.mjs', 'mates.test.mjs', 'model-convert.test.mjs', 'holder.test.mjs'],
     browser: ['The 3D view', 'STL objects', 'The field in 3D', 'Mates and groups in 3D'],   // The 3D view is two groups of that name
   },
   'lens-design': {

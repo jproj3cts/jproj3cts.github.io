@@ -10,6 +10,7 @@ import { PIC } from '../engines/pic.js';
 import { ELEC } from '../engines/elec.js';
 import { modName } from '../engines/mods.js';
 import { METAL_NK } from '../../../shared/core/metals.js';
+import { normLayerMat } from '../../../shared/core/coatings.js';
 
 /* ==========================================================================
    Project state
@@ -163,12 +164,13 @@ export function normCoat(c) {
       if (txt.length > 2 && txt.length < 20000) out.film = JSON.parse(txt);
     }
     // up to 200 layers, as JEKfilm allows (an edge filter or a broadband HR can need over a hundred)
-    out.layers = (Array.isArray(c.layers) ? c.layers : []).slice(0, FACE_LAYERS_MAX).map(L => ({
+    out.layers = (Array.isArray(c.layers) ? c.layers : []).slice(0, FACE_LAYERS_MAX).map(L => normLayerMat({
       n: Math.max(1, num(L && L.n, 1.38)),
       d: Math.max(0, num(L && L.d, 100)),
       // a metal layer (core/metals.js): absorbing, its index from the metal's table at each wavelength
       ...(L && METAL_NK[L.metal] ? { metal: L.metal } : {}),
-    }));
+      // and the film it is of, if it says (core/film-index.js): its index then from that film's table at each wavelength
+    }, L, out.design));
   }
   return out;
 }

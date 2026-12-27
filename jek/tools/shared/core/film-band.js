@@ -1,4 +1,4 @@
-import { layerN } from './coatings.js';
+import { layerAbsorbs, layerN } from './coatings.js';
 import { COAT_POINTS, coatNs, coatSides, coatWant, stackR } from './coatdesign.js';
 import { stackReader } from './stack-read.js';
 
@@ -53,13 +53,18 @@ function curtisRule(n) {
    optical thickness; six steps to one of them. The figures are read at the same, or, past 481, at as many as they need up to
    sixteen times 120: a stack too thick for either is said to be (film.js thickFringes) */
 export const FRINGE_STEPS = 6, BAND_MOST = 4, READ_MOST = 16;
-export const fringesAcross = (layers, spec) => (spec.hi - spec.lo) * 2 * layers.reduce((a, L) => a + (L.metal ? 0 : layerN(L, spec.lo) * L.d), 0) / (spec.lo * spec.lo);
+/* (a film's index falls as the wavelength grows, which brings its fringes closer: they go by n − λ dn/dλ, taken from two readings 1% apart) */
+const fringeN = (L, nm) => (L.metal ? 0 : L.mat ? Math.max(1, layerN(L, nm) - 100 * (layerN(L, 1.005 * nm) - layerN(L, 0.995 * nm))) : L.n);
+export function fringesAcross(layers, spec) {
+  const at = nm => layers.reduce((a, L) => a + fringeN(L, nm) * L.d, 0) / (nm * nm), width = 2 * (spec.hi - spec.lo);
+  return width * (layers.some(L => L.mat) ? Math.max(...[0, 0.1, 0.3, 0.6, 1].map(k => at(spec.lo + (spec.hi - spec.lo) * k))) : at(spec.lo));
+}
 const STEPS = [1, 1.5, 2, 3, 4, 6, 8, 12, READ_MOST].map(k => k * (COAT_POINTS - 1) + 1);
 const stepsAcross = (layers, spec, most) => { const need = 1 + fringesAcross(layers, spec) * FRINGE_STEPS, end = 1 + most * (COAT_POINTS - 1); return STEPS.find(n => need <= n && n < end) || end; };
 export const coatPoints = (layers, spec) => stepsAcross(layers, spec, BAND_MOST);
 const cosDeg = d => Math.cos(d * Math.PI / 180);
 /* the optical thickness of a stack along the light in it, for light at an angle: what its fringes follow */
-const alongIt = (layers, spec, deg) => layers.reduce((a, L) => { if (L.metal) return a; const n = layerN(L, spec.lo), s = spec.n0 * Math.sin(deg * Math.PI / 180) / n; return a + n * L.d * Math.sqrt(Math.max(0, 1 - s * s)); }, 0);
+const alongIt = (layers, spec, deg, nm = spec.lo) => layers.reduce((a, L) => { if (L.metal) return a; const n = layerN(L, nm), s = spec.n0 * Math.sin(deg * Math.PI / 180) / n; return a + n * L.d * Math.sqrt(Math.max(0, 1 - s * s)); }, 0);
 
 /* ---------- reading ----------
    A band: { nms, pieces, at(nm, ci), q }, the quantity q ('R', 'T' or 'A') at every point of its pieces. A piece is a range of angles:
@@ -78,7 +83,7 @@ function anglesOf(layers, spec, A, nms) {
   const to = nm => { if (nm === last) return; last = nm; c = Math.asin(Math.min(1, coatNs(spec, nm) / spec.n0)) * 180 / Math.PI; e = Math.max(a, Math.min(b, c)); u = c > a ? 1 - Math.sqrt((c - e) / (c - a)) : 0; };
   const under = { t, w: W, deg: (x, nm) => { to(nm); return x === 0 || !u ? a : x === 1 ? e : c - (c - a) * (1 - u * x) ** 2; }, part: (nm, x) => { to(nm); return u ? 2 * (c - a) * (1 - u * x) * u / w : 0; } };
   if (!nms.some(nm => coatNs(spec, nm) < spec.n0 * Math.sin(b * Math.PI / 180))) return [under];
-  const over = layers.some(L => L.metal) ? { t, w: W, deg: (x, nm) => { to(nm); return x === 1 ? b : e + (b - e) * x * x; }, part: (nm, x) => { to(nm); return 2 * x * (b - e) / w; } }
+  const over = layers.some(L => layerAbsorbs(L, nms[0], nms[nms.length - 1])) ? { t, w: W, deg: (x, nm) => { to(nm); return x === 1 ? b : e + (b - e) * x * x; }, part: (nm, x) => { to(nm); return 2 * x * (b - e) / w; } }
     : { ...oneAngle(b), part: nm => { to(nm); return (b - e) / w; } };
   return [under, over];
 }
@@ -109,15 +114,15 @@ export function bandOf(at, spec, degs, N, on) { const nms = acrossBand(spec, N, 
 /* it at its smallest angle alone */
 export function bandFirst(b) {
   const P = b.pieces[0], one = v => v && v.slice(0, 1), two = v => v && v.map(one);
-  return { ...b, most: null, least: null, pieces: [{ ...oneAngle(P.deg(0, b.nms[0])), v: one(P.v), T: one(P.T), two: two(P.two), twoT: two(P.twoT) }] };
+  return { ...b, most: null, least: null, as: null, pieces: [{ ...oneAngle(P.deg(0, b.nms[0])), v: one(P.v), T: one(P.T), two: two(P.two), twoT: two(P.twoT) }] };
 }
 /* its reading at that angle, a value a wavelength */
 export const bandRow = b => Array.from(b.pieces[0].v[0]);
-/* what is let through, and what is absorbed, in place of what is reflected; one minus R where no layer absorbs */
+/* what is let through, and what is absorbed, in place of what is reflected; one minus R where no layer absorbs (whole: the R it is what is left of) */
 export function bandAs(b, q) {
   if (q === 'R') return b;
   const f = q === 'T' ? (R, T) => T : (R, T) => { const a = 1 - R - T; return a < 1e-9 ? 0 : a; }, was = b.at;
-  return { ...b, q, most: null, least: null, at: (nm, ci) => { const R = was(nm, ci); return f(R, was.T); }, pieces: b.pieces.map(P => ({ ...P, v: P.v.map((V, k) => V.map((r, i) => f(r, P.T ? P.T[k][i] : 1 - r))),
+  return { ...b, q, most: null, least: null, as: null, whole: q === 'T' && !b.pieces[0].T ? b : null, at: (nm, ci) => { const R = was(nm, ci); return f(R, was.T); }, pieces: b.pieces.map(P => ({ ...P, v: P.v.map((V, k) => V.map((r, i) => f(r, P.T ? P.T[k][i] : 1 - r))),
     two: q !== 'T' || !P.two ? null : P.twoT || P.two.map(rows => rows.map(V => V.map(r => 1 - r))) })) };
 }
 /* its mean over the wavelengths and the angles (f: of what is made of each reading) */
@@ -159,7 +164,7 @@ function worstOf(b, op) {
       const curve = V => { const U = new Float64Array(V.length); for (let i = 0; i < V.length; i++) U[i] = s * up(V[i]); return U; }, V = P.v[k], U = curve(V);
       for (let i = 0; i < V.length; i++) { if (Number.isNaN(V[i])) return { v: NaN, nm: NaN, deg: NaN }; if (U[i] > high) take(V[i], U[i], b.nms[i], P.deg(P.t[k], b.nms[i])); }
       deep[k] = b.along && step ? b.along(P.deg(P.t[k], nmAt(last / 2))) : 0;
-      const beat = 2 * deep[k] * step, turn = i => Math.min(1.2, 2 * Math.PI * beat / (nmAt(i) * nmAt(i)));      // (how far the fringes turn in a step)
+      const beat = 2 * deep[k] * step * (b.closer || 1), turn = i => Math.min(1.2, 2 * Math.PI * beat / (nmAt(i) * nmAt(i)));      // (how far the fringes turn in a step)
       let row = [null, null, rowTops(U, turn)];
       // The mean of s and p is on such a curve only for each of the two: a narrow line of the one, where the other passes nothing, is found
       // on its own curve, and what the mean is there is told from both
@@ -304,16 +309,20 @@ export function dipWidth(b) {
 }
 /* ---------- a coating's reading ----------
    What is judged of a stack: { parts: [{ key, on, want, band }], N, A, at(deg) }: the band, or an edge's two sides each to its own ends
-   (coatSides), over the angles judged; at(deg), the whole band at one angle. grid: { N, A }, how many wavelengths across the
+   (coatSides), over the angles judged; at(deg), the whole band at one angle; over([from, to]), other wavelengths over the angles judged. grid: { N, A }, how many wavelengths across the
    band and steps of angle; without it the design's own, bandGrid, and the reading is kept, as the page asks for it from several places */
 export const reflectAt = (layers, spec) => (nm, ci) => stackR(layers, spec.n0, coatNs(spec, nm), ci, nm, spec.pol);
-function readAt(layers, spec, { N, A }, was) {
-  const read = stackReader(layers, spec, nm => coatNs(spec, nm)), metal = layers.some(L => L.metal), two = spec.pol === 'avg' && layers.length > 0, along = deg => alongIt(layers, spec, deg);
-  const band = (on, one, old) => { const nms = acrossBand(spec, N, on); return { nms, at: read, q: 'R', along, pieces: readAll(read, nms, one === undefined ? anglesOf(layers, spec, A, nms) : [oneAngle(one)], metal, two, old) }; };
+function readAt(layers, spec, grid, was) {
+  const { N, A } = grid;
+  const read = stackReader(layers, spec, nm => coatNs(spec, nm)), mid = (spec.lo + spec.hi) / 2, metal = layers.some(L => layerAbsorbs(L, spec.lo, spec.hi)), two = spec.pol === 'avg' && layers.length > 0, along = deg => alongIt(layers, spec, deg, mid);
+  // (closer: by how much a film's dispersion brings its fringes closer than its index alone)
+  const deep = layers.some(L => L.mat) ? alongIt(layers, spec, 0, mid) : 0, closer = deep ? Math.max(1, layers.reduce((a, L) => a + fringeN(L, mid) * L.d, 0) / deep) : 1;
+  const band = (on, one, old) => { const nms = acrossBand(spec, N, on); return { nms, at: read, q: 'R', along, closer, pieces: readAll(read, nms, one === undefined ? anglesOf(layers, spec, A, nms) : [oneAngle(one)], metal, two, old) }; };
   const sides = spec.target === 'edge' ? coatSides(spec) : null, ones = new Map();
   const parts = !sides ? [{ key: 'band', on: null, want: coatWant(spec, spec.lo), band: band(null, undefined, was && was.parts[0].band) }]
     : [['refl', 1], ['pass', 0]].filter(([k]) => sides[k]).map(([key, want], i) => ({ key, on: sides[key], want, band: band(sides[key], undefined, was && was.parts[i].band) }));
-  return { parts, N, A, at(deg) { let b = ones.get(deg); if (!b) ones.set(deg, b = !sides && deg === (spec.theta0 || 0) ? bandFirst(parts[0].band) : band(null, deg)); return b; } };
+  const over = ([lo, hi]) => { const k = lo + ' ' + hi, own = { ...spec, target: 'split', lo, hi }; let b = ones.get(k); if (!b) ones.set(k, b = (grid.over ? readAt(layers, own, grid.over(own)) : readCoat(layers, own)).parts[0].band); return b; };
+  return { parts, N, A, over, at(deg) { let b = ones.get(deg); if (!b) ones.set(deg, b = !sides && deg === (spec.theta0 || 0) ? bandFirst(parts[0].band) : band(null, deg)); return b; } };
 }
 const readKept = new Map();
 export function readCoat(layers, spec, grid) {
@@ -322,7 +331,7 @@ export function readCoat(layers, spec, grid) {
   let r = readKept.get(key);
   if (r) readKept.delete(key); else r = readChecked(layers, spec);
   readKept.set(key, r);
-  if (readKept.size > 6) readKept.delete(readKept.keys().next().value);
+  if (readKept.size > 12) readKept.delete(readKept.keys().next().value);
   return r;
 }
 /* how many points the design is read at, to begin with: along the wavelengths by its fringes, and as many steps of angle as
@@ -338,7 +347,11 @@ function firstGrid(layers, spec) {
 const LARGE = 4e4, READINGS_MOST = 1e6;
 const opsOf = want => (want === 0 ? ['le'] : want === 1 ? ['ge'] : ['le', 'ge']);
 /* each figure, and by how much it may be off in a stack that takes long */
-const figuresOf = r => { const m = readMerit(r); return [[m, Math.abs(m) / 300], ...r.parts.flatMap(p => [[bandMean(p.band), 1e-4], [bandMean(bandFirst(p.band)), 2e-4], ...opsOf(p.want).map(op => [bandWorst(p.band, op).v, 2e-5])])]; };
+const figuresOf = r => {
+  const m = readMerit(r), of = (b, ops) => [[bandMean(b), 1e-4], [bandMean(bandFirst(b)), 2e-4], ...ops.map(op => [bandWorst(b, op).v, 2e-5])];
+  // (what is let through too, where that is not what is left)
+  return [[m, Math.abs(m) / 300], ...r.parts.flatMap(({ band, want }) => [...of(band, opsOf(want)), ...(band.pieces[0].T ? of(bandAs(band, 'T'), want === 1 ? [] : ['ge']) : [])])];
+};
 const figuresOff = (a, b, large) => Math.max(...a.map(([v, far], i) => Math.abs(v - b[i][0]) / Math.max(1e-10, large ? far : i ? Math.min(5e-7, Math.abs(v) / 1000) : Math.abs(v) / 1000)));
 function readChecked(layers, spec) {
   const size = (N, A) => N * (A + 1) * (layers.length + 4), read = new Map(); let spent = 0;
@@ -354,7 +367,11 @@ function readChecked(layers, spec) {
     if (byA <= byN) N = byN < 3 && spent + size(1.5 * N, A) < READINGS_MOST ? 1 + 2 * Math.ceil(0.75 * (N - 1)) : 2 * N - 1; else A = byA < 3 && spent + size(N, 1.5 * A) < READINGS_MOST ? 2 * Math.ceil(0.75 * A) : 2 * A;
   }
 }
-export const bandGrid = (layers, spec) => { const { N, A } = readCoat(layers, spec); return { N, A }; };
+export function bandGrid(layers, spec) {
+  const { N, A } = readCoat(layers, spec), kept = new Map();
+  // (over: the same for other wavelengths, which a limit can have)
+  return { N, A, over(own) { const k = own.lo + ' ' + own.hi; let g = kept.get(k); if (!g) kept.set(k, g = bandGrid(layers, own)); return g; } };
+}
 /* the reflectance furthest from what is wanted, over the band and the angles judged, and where: { v, nm, deg, op, what }. op:
    which side of the target it is on ('le': too much) */
 export function judgedWorst(layers, spec) {

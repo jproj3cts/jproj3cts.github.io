@@ -38214,7 +38214,11 @@ function opticalAt(drives, dets) {
     if (P.refused) { R.set(detKey(D), P); return; }
     P.unit = 'W';
     const least = good(j);
-    if (least > 0 && P.tones.some(t => Math.hypot(t.re, t.im) <= least)) P = spanOn(P, Object.assign({}, P, { tones: P.tones.filter(t => Math.hypot(t.re, t.im) > least) }));
+    if (least > 0 && P.tones.some(t => Math.hypot(t.re, t.im) <= least)) {
+      // (what it goes between is of the light before they are left out, which reaches the levels' own ends)
+      if (per.length === 1 && !spanOf(P)) { const R1 = sigRange(P); if (R1.sure) spanIs(P, lit(D.ch, D.el) ? Math.max(0, R1.lo) : R1.lo, R1.hi); }
+      P = spanOn(P, Object.assign({}, P, { tones: P.tones.filter(t => Math.hypot(t.re, t.im) > least) }));
+    }
     if (lit(D.ch, D.el) && !spanOf(P)) spanIs(P, 0, Infinity, false);
     if (beats && beats[j]) {
       const mine = cols.map((c, k) => [c, nD + k]).filter(([c]) => c.j === j && !c.mA);

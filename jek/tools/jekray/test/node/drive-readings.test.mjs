@@ -163,3 +163,8 @@ test('a lens no light reaches gives its focal length at its own tab’s laser (T
   E.EL.loadProject({ format: 'jekray', version: 1, fibres: [], benches: [{ id: 'b1', name: 'A', view: { cx: 0, cy: 0, scale: 4 } }, { id: 'b2', name: 'B', view: { cx: 0, cy: 0, scale: 4 } }], tab: 'b1', elements: [{ type: 'source', id: 'S', name: 'S', x: 0, y: 0, angle: 0, wavelength: 1064, bench: 'b1' }, { type: 'source', id: 'T', name: 'T', x: 0, y: 0, angle: 0, wavelength: 633, bench: 'b2' }, { type: 'lens', id: 'L', name: 'L', x: 0, y: 80, angle: 0, bench: 'b2' }, { type: 'lens', id: 'M', name: 'M', x: 0, y: 80, angle: 0, bench: 'b1' }] });
   assert.deepEqual([partNm(by('L')), partNm(by('M'))], [633, 1064]);
 });
+test('a modulator’s light swings between the ends its law gives, to nine digits, with nothing else on the bench', async () => {
+  E.EL.loadProject({ format: 'jekray', version: 1, light: { rays: false, envelope: true, field: false }, elements: [{ type: 'source', id: 'L', name: 'L', x: -50, y: 0, angle: 0, wavelength: 1064, gauss: true, w0: 0.3, z0: 50, power: 1, pol: 's' }, { type: 'eom', id: 'M', name: 'M', x: 0, y: 0, angle: 0, length: 10, emode: 'amplitude', vpi: 5, bias: 90, beta: 0, ext: true }, { type: 'detector', id: 'P', name: 'P', x: 50, y: 0, angle: 180, length: 10, bandwidth: 1e6 }, { type: 'elec', kind: 'sig', id: 'G', name: 'G', x: 0, y: 100, wave: 'sine', f: 5000, amp: 2 }], fibres: [{ a: ['G', 0], b: ['M', 0], wire: true }] });
+  E.TRACE.setLastTraceKey(null); E.TRACE.traceScene(); const R = (await import('../../src/engines/elec.js')).shownReading(by('P')).span.mw, s = Math.sin(0.4 * Math.PI);
+  near(R[0], (1 - s) / 2, 1e-9, 'least'); near(R[1], (1 + s) / 2, 1e-9, 'most');
+});

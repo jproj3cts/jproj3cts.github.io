@@ -33,7 +33,9 @@ Light at a different frequency offset from its laser makes no steady fringes wit
 
 ### A drive
 
-The AOM's RF level is also an electrical input. Wired to a signal from the [electronics](/jek/docs/jekray/electronics/), it sets the efficiency, and so the power in the order, through time, as an amplitude modulator.
+A [fast signal](/jek/docs/jekray/electronics/#fast-drives) on the RF puts sidebands on the sound, each a grating of its own period, so the order fans slightly. A beam of radius $$w$$ at the cell has its modulation reduced by $$e^{-(2\pi f w/v)^2/8}$$, as sound takes time to cross it.
+
+The AOM's RF level is also an electrical input. Wired to a signal from the [electronics](/jek/docs/jekray/electronics/), it sets the efficiency, and so the power in the order, through time, as an amplitude modulator. With a wire on it the efficiency set is reached at the full RF voltage, so 0 V sends nothing into the order, [on the bench](/jek/docs/jekray/electronics/#on-the-bench) as in what a photodiode reads.
 
 ## Settings
 

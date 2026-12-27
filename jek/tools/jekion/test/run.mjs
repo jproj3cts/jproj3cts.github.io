@@ -2,6 +2,7 @@
 /* Run JEKion's tests: the build (and its lint), the Node tests, then the browser suite (jek/tools/jekion-tests.html)
    on the repository served locally, in Playwright. --no-browser runs the Node tests only; --port N serves on that port. */
 import { checkDirect } from './direct.mjs';
+import { FW_APPS, checkFolderWindow } from '../../shared/test/folder-window.mjs';
 import { execFileSync, spawn } from 'node:child_process';
 import { createServer } from 'node:http';
 import { createReadStream, existsSync, readdirSync, statSync } from 'node:fs';
@@ -37,6 +38,8 @@ if (!failed && !flag('--no-browser')) {
     const bad = await p.$$eval('tbody#rows tr.failed', rs => rs.map(r => r.innerText.replace(/\s+/g, ' ').slice(0, 260)));
     bad.slice(0, 30).forEach(x => console.log('  FAIL ' + x));
     errs.slice(0, 10).forEach(e => console.log('  page error: ' + e.slice(0, 200)));
+    let held = 0;
+    await checkFolderWindow(b, new URL(url).origin, { ...FW_APPS.jekion, ok: (what, is, why) => { if (is) held++; else { failed = true; console.log('  FAIL ' + what + ' [' + why + ']'); } } }); console.log('the folder window: ' + held + ' checks held');
     try { await checkDirect(b, new URL(url).origin); }
     finally { await b.close(); server.close(); }
   }

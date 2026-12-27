@@ -1,9 +1,11 @@
+import { pdArea, pdGain, pdLimit } from '../core/pd-model.js';
 import { cdotc, deg } from '../core/maths.js';
 import { C_MM } from '../core/modulators.js';
 import { pdResp, responsivity } from '../core/rf.js';
 import { cohGamma, splitRoot } from '../core/coherence.js';
 import { benchNms, lightMode } from '../state/elements.js';
 import { lastTrace } from './trace.js';
+import { netOnShow } from './steady.js';
 import { arrivalField, arrivalWindow, detectorReading, deviceMemo, faceArrivals, faceGrids, qpdAdd, qpdOut } from './fibre-face.js';
 import { netPower } from './fibre.js';
 import { ELEC } from './elec.js';
@@ -15,7 +17,17 @@ import { detectorFieldResult, viaCavity } from './pd-cavity.js';
    ========================================================================== */
 
 /* tones from pairs [{fo, dl, E, root, lp (its line's mW), key, nm}]: same launch pairs at different offsets, and different lasers */
+/* broadband light, an amplifier's ASE or a slice of an LED's: it beats with none but its own sidebands (its noise is counted apart) */
+const wide = r => !!(r.ase || r.slice);
 function beatTones(parts) {
+  // (a fully coherent laser's waves at one offset are one field: a comb's many arrive as one each)
+  const sums = new Map(), own = [];
+  for (const p of parts) {
+    if (cohGamma(p.root)) { own.push(p); continue; }
+    const k = p.key + '|' + p.fo, q = sums.get(k);
+    if (q) p.E.forEach((v, i) => { q.E[i] += v; }); else sums.set(k, Object.assign({}, p, { E: p.E.slice() }));
+  }
+  parts = [...sums.values(), ...own];
   const tones = new Map(), add = (f, re, im, incoh) => {
     const k = (incoh ? 'x' : '') + Math.round(f);
     const t = tones.get(k) || { f, re: 0, im: 0, incoh }; t.re += re; t.im += im; tones.set(k, t);
@@ -29,7 +41,7 @@ function beatTones(parts) {
       // the beat's phase is that of conj(E_a) E_b (cdotc gives E_a conj(E_b))
       const g = cohGamma(a.root), c = cdotc(a.E, b.E), w = 2 * (g ? g(a.dl - b.dl) : 1) * (a.lp || 0);
       add(b.fo - a.fo, w * c[0], -w * c[1], false);
-    } else if (a.root !== b.root) {
+    } else if (a.root !== b.root && !wide(a.root) && !wide(b.root)) {
       // two lasers: their difference in frequency, with the offsets
       let df = C_MM / (b.nm * 1e-6) + b.fo - (C_MM / (a.nm * 1e-6) + a.fo);
       if (df < 0) { [a, b] = [b, a]; df = -df; }
@@ -65,8 +77,7 @@ function fibrePdParts(el, minus) {
   if (!net) return out;
   const byG = net.pd.get(el.id + (minus ? '~' : ''));
   if (!byG) return out;
-  // broadband light (an amplifier's ASE, an LED's slices) makes no beat notes: its noise is counted apart
-  for (const K of net.keys) if (!K.root.ase && !K.root.slice) for (const w of byG.get(K.gk) || []) out.push({ fo: w.fo || 0, dl: w.dl, E: w.E, root: K.root, lp: K.lp, key: K.gk, nm: K.nm });
+  for (const K of net.keys) for (const w of byG.get(K.gk) || []) out.push({ fo: w.fo || 0, dl: w.dl, E: w.E, root: K.root, lp: K.lp, key: K.gk, nm: K.nm });
   return out;
 }
 
@@ -76,7 +87,7 @@ function fibrePdParts(el, minus) {
 function freePdTones(el, coarse, ch) {
   const all = faceArrivals(el);
   if (all.length < 2) return [];
-  const a = el.length / 2, [u0, u1, v0, v1] = arrivalWindow(all, a);
+  const { a, b, rect } = pdArea(el), [u0, u1, v0, v1] = arrivalWindow(all, a, b);
   if (!(u1 > u0) || !(v1 > v0)) return [];
   const N = coarse ? 32 : 64;   // (coarse: meanwhile, the cavity's field on its way)
   const key = A => A.coh.replace(/@[^#]*/, ''), root = A => splitRoot(A.src);
@@ -84,13 +95,13 @@ function freePdTones(el, coarse, ch) {
     const k = (incoh ? 'x' : '') + Math.round(f), t = tones.get(k) || { f, re: 0, im: 0, incoh }; t.re += re; t.im += im; tones.set(k, t);
   };
   // beams that land apart make no beat: those that reach one another are taken together, on a grid as fine as the smallest needs
-  for (const { G: arr, U, V } of faceGrids(all, a, [u0, u1, v0, v1], N, N)) {
+  for (const { G: arr, U, V } of faceGrids(all, a, [u0, u1, v0, v1], N, N, b)) {
     if (arr.length < 2) continue;
     const pts = [];
     // (each point weighed by its cell; for a QPD's output ch by its share of the quarters that output adds too, + or -, its gap none)
     const wts = [];
     for (const { x: u, d: du } of U) for (const { x: v, d: dv } of V) {
-      if (u * u + v * v > a * a) continue;
+      if (!rect && u * u + v * v > a * a) continue;
       let w = du * dv;
       if (ch) { const q4 = [0, 0, 0, 0]; qpdAdd(q4, u, v, 1, el.gap, du, dv); w *= qpdOut(q4, ch); if (!w) continue; }
       wts.push(w); pts.push([u, v]);
@@ -149,7 +160,7 @@ export function qpdTones(el, ch) {
    holding the line's power, so a line narrower than the resolution peaks at its power and a
    broad one at its power in a resolution bandwidth. */
 export function osaLines(el) {
-  const net = lastTrace.net, out = [];
+  const net = netOnShow(), out = [];
   if (!net) return out;
   const byG = net.pd.get(el.id);
   for (const K of net.keys) {
@@ -217,10 +228,10 @@ export function pdSignal(el) {
   const rd = fibre ? null : detectorReading(el);
   // B, the amplifier's 3 dB corner, a single pole (as elec.js filters it): tones roll off by it; white
   // noise through it integrates to its equivalent noise bandwidth, Bn = (pi/2) B
-  const R = fibre ? pdResp(el) : rd.mw > 0 ? rd.mA / rd.mw : responsivity(el, benchNms()[0]), G = el.diode ? 1 : el.gain, B = el.bandwidth, Bn = Math.PI / 2 * B;
+  const R = fibre ? pdResp(el) : rd.mw > 0 ? rd.mA / rd.mw : responsivity(el, benchNms()[0]), G = el.diode ? 1 : pdGain(el), B = el.bandwidth, Bn = Math.PI / 2 * B;
   const V = mw => mw * 1e-3 * R * G;
   for (const t of tones) { const Hm = 1 / Math.sqrt(1 + (t.f / B) ** 2); t.V = V(t.amp) * Hm; t.phV = t.ph - Math.atan(t.f / B); }
-  const out = { dc, Vdc: V(dc), tones, vmax: el.vmax, B, Bn, ...(rd && rd.refused ? { refused: rd.refused } : {}), ...((rd ? rd.pending : fibre && lastTrace.net && lastTrace.net.pending) ? { pending: true } : {}) };
+  const out = { dc, Vdc: V(dc), tones, vmax: pdLimit(el), B, Bn, ...(rd && rd.refused ? { refused: rd.refused } : {}), ...((rd ? rd.pending : fibre && lastTrace.net && lastTrace.net.pending) ? { pending: true } : {}) };
   if (fibre && lastTrace.net) {
     // noise: shot noise on all the light, the gain resistor's Johnson noise, and where an
     // amplifier's ASE arrives, the signal beating with the ASE of its own polarisation and
@@ -273,7 +284,7 @@ export function pdSignalAll(el) {
   if (!E) return S;
   if (E.refused && !E.pending) return Object.assign({}, S, { notDone: E.cause || E.refused });      // (a drive on the bench not worked out: nor is the light)
   const fibre = el.type === 'fcomp' || el.type === 'pic', rd = fibre ? null : detectorReading(el);           // PIC hook: an on-chip photodiode reads as a fibre one
-  const R = fibre ? pdResp(el) : rd.mw > 0 ? rd.mA / rd.mw : responsivity(el, benchNms()[0]), k = R * 1e-3 * (el.diode ? 1 : el.gain);   // output per mW
+  const R = fibre ? pdResp(el) : rd.mw > 0 ? rd.mA / rd.mw : responsivity(el, benchNms()[0]), k = R * 1e-3 * (el.diode ? 1 : pdGain(el));   // output per mW
   const tones = E.tones.map(t => { const V = Math.hypot(t.re, t.im); return { f: t.f, V, phV: Math.atan2(t.im, t.re), amp: k > 0 ? V / k : 0, incoh: false }; })
     .concat(S.tones.filter(t => t.incoh)).sort((a, b) => a.f - b.f);
   return Object.assign({}, S, { Vdc: E.dc, dc: k > 0 ? E.dc / k : S.dc, tones, unit: E.unit, driven: true, vmax: el.diode ? Infinity : S.vmax });

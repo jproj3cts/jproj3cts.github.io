@@ -8,9 +8,16 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://api.jeksys.net http://localhost:8787; connect-src 'self' https://api.jeksys.net http://localhost:8787; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'">
 <title>Dev: JEKcad</title>
 <meta name="description" content="JEKcad: a parametric CAD Part Studio in the browser. Sketches with constraints and dimensions, a feature list you can roll back, and solids on OpenCascade.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="JEK Systems">
+<meta property="og:title" content="JEKcad">
+<meta property="og:description" content="JEKcad: a parametric CAD Part Studio in the browser. Sketches with constraints and dimensions, a feature list you can roll back, and solids on OpenCascade.">
+<meta property="og:url" content="https://jeksys.net/jek/tools/jekcad.html">
+<meta property="og:image" content="https://jeksys.net/jek/assets/img/share-card.png">
+<meta name="twitter:card" content="summary_large_image">
 <script>if (location.hostname === 'www.jeksys.net') location.replace('https://jeksys.net' + location.pathname + location.search + location.hash);</script>
 <link rel="icon" type="image/png" href="/jek/assets/img/favicon.png">
-<link rel="stylesheet" href="/jek/assets/css/jek.css?v=20261206d">
+<link rel="stylesheet" href="/jek/assets/css/jek.css?v=20261227a">
 <link rel="stylesheet" href="shared/base.css">
 <link rel="stylesheet" href="jekcad/style.css">
 </head>
@@ -21,7 +28,7 @@
   <div class="rt-wrap">
     <div class="rt-toolbar" role="toolbar" aria-label="JEKcad controls">
       <div class="rt-row rt-bar">
-        <a class="cad-space" id="btnSpace" href="/jek/tools/jeksuite.html#app=jekcad" target="jeksuite" title="JEKsuite: every part studio and bench you keep in the cloud (in its own tab)"><span class="cad-spacemark" aria-hidden="true"></span>JEKsuite</a>
+        <a class="rt-switch" id="btnSpace" href="/jek/tools/jeksuite.html" target="jeksuite" title="JEKsuite: your files, the apps and your account"><span class="rt-switchmark" aria-hidden="true"></span><span class="rt-switchword">JEKsuite</span></a>
         <h1 class="rt-title"><a href="/jek/products/design-software/jekcad/" target="_blank" rel="noopener" title="About JEKcad: its product page"><span class="jek-wm">JEK<b>cad</b></span></a></h1>
         <div class="rt-menubar" role="group" aria-label="Menus">
         <div class="rt-more">
@@ -29,14 +36,15 @@
           <div class="rt-menu rt-imenu" id="fileMenu" role="menu" hidden>
             <button type="button" role="menuitem" id="btnNew" data-icon="new" title="Another document in place of this one. A Part Studio in this document: the + beside the tabs">New document</button>
             <button type="button" role="menuitem" id="btnOpen" data-icon="open">Open a .jekcad file…</button>
+            <button type="button" role="menuitem" id="btnOpenFiles" class="rt-cloud" data-icon="folder" data-need="account" data-what="open your files in the cloud" hidden title="A document of yours or your team’s in the cloud, chosen from its folders">Open from Files…</button>
             <button type="button" role="menuitem" id="btnExample" data-icon="cube" title="A part made already, to look at, turn, measure and section. No account is needed">Open an example</button>
             <button type="button" role="menuitem" id="btnSnaps" data-icon="history" title="Copies this browser kept as you worked, in the cloud or not: open one to go back to it">Earlier versions in this browser…</button>
             <div class="sep"></div>
             <button type="button" role="menuitem" id="btnSaveFile" data-icon="save">Save as .jekcad<span class="k">Ctrl+S</span></button>
             <div class="sep"></div>
-            <button type="button" role="menuitem" id="btnCloudList" class="rt-cloud" data-icon="cloud" data-need="account" data-what="see your part studios in the cloud" hidden title="Your part studios in the cloud, on JEKsuite (it opens in its own tab)">My part studios on JEKsuite…</button>
+            <button type="button" role="menuitem" id="btnCloudList" class="rt-cloud" data-icon="cloud" data-need="account" data-what="see your part studios in the cloud" hidden title="Your part studios in the cloud, on JEKsuite, with your other files (it opens in its own tab)">Files…</button>
             <button type="button" role="menuitem" id="btnCloudSave" class="rt-cloud" data-icon="upload" data-need="pro" data-what="save to the cloud" hidden title="Put this Part Studio in the cloud, where it saves as you work and keeps its history">Save to cloud</button>
-            <button type="button" role="menuitem" id="btnCloudFork" class="rt-cloud" data-icon="fork" hidden>Fork this Part Studio…</button>
+            <button type="button" role="menuitem" id="btnCloudFork" class="rt-cloud" data-icon="fork" hidden>Make a copy…</button>
             <button type="button" role="menuitem" id="btnCloudHist" class="rt-cloud" data-icon="cloudhist" hidden title="The versions the cloud keeps, on JEKsuite: open or restore one, on any computer (it opens in its own tab)">History in the cloud…</button>
             <div class="sep"></div>
             <button type="button" role="menuitem" id="btnShare" data-icon="link" data-need="account" data-what="share a link" title="Your share links, and a new one that opens this Part Studio as it is now">Share a link…</button>
@@ -111,6 +119,7 @@
         <div class="rt-more rt-file">
           <input class="rt-name" id="docName" type="text" aria-label="The document’s name" title="The document’s name: click to change it" maxlength="120" spellcheck="false">
           <span class="cad-copy" id="docCopy" title="Opened from a link: this is a copy of your own. What you change here does not reach whoever made the link, and what they change later does not show here" hidden>copy</span>
+          <span class="rt-saved short" id="savedLine"></span>
         </div>
         <div class="rt-group rt-right">
           <button class="rt-btn rt-tbl" id="btnSave" data-icon="save" title="Save the Part Studio as a .jekcad file (Ctrl+S)"><span class="rt-savedot" id="saveDot" title="Changed since it was opened or saved" hidden></span>Save</button>
@@ -272,7 +281,7 @@
   </dialog>
   <dialog class="rt-dialog rt-wide" id="subDialog" aria-labelledby="subTitle">
     <h2 id="subTitle">JEKrayPro</h2>
-    <p>Keep your benches in the cloud, from every JEK app: open them on any computer, go back to any earlier version, fork one to try an idea without touching the original, and organise them in folders in JEKsuite. Keep your own parts and assemblies to use on any bench, work with a team in a shared workspace, and make any number of share links. The optimisers and tolerancing, scripts and File › Export › Data need JEKrayPro too. Saving files, the other exports and the rest of the work in the apps need only a free account.</p>
+    <p>Keep your benches in the cloud, from every JEK app: open them on any computer, go back to any earlier version, copy one to try an idea without touching the original, and organise them in folders in JEKsuite. Keep your own parts and assemblies to use on any bench, work with a team in a shared workspace, and make any number of share links. The optimisers and tolerancing, scripts and File › Export › Data need JEKrayPro too. Saving files, the other exports and the rest of the work in the apps need only a free account.</p>
     <p class="rt-founding"><b>Founding member price.</b> Subscribe while JEKray is in its open beta and you keep the price you start on for as long as your subscription carries on, whatever later prices are.</p>
     <div id="subPlans"></div>
     <p class="rt-subsmall">Prices include VAT where it applies. Payment is taken securely by Stripe; cancel any time from Billing in the account menu. By subscribing you agree to the <a href="/jek/terms.html" target="_blank">JEKrayPro Terms</a>.</p>
@@ -285,7 +294,8 @@
     <div class="rt-actions">
       <button class="rt-btn" id="ccTheirs" type="button">Open the newer one</button>
       <button class="rt-btn" id="ccCopy" type="button">Keep mine as a copy</button>
-      <button class="rt-btn primary" id="ccMine" type="button">Save mine over it</button>
+      <button class="rt-btn" id="ccMine" type="button">Save mine over it</button>
+      <button class="rt-btn" id="ccLater" type="button">Decide later</button>
     </div>
   </dialog>
 

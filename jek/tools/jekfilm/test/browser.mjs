@@ -1,6 +1,7 @@
 /* JEKfilm in a browser (Playwright): the designer on its own (?test, no accounts), then against the stand-in API
    (fake-api.mjs) signed out, with a free account, and with JEKrayPro: what is gated, and the cloud. check(pw, base,
    shots) returns [{ name, ok, why }]; shots, when given a folder, keeps pictures of the page. */
+import { FW_APPS, checkFolderWindow } from '../../shared/test/folder-window.mjs';
 import { COATING, route } from './fake-api.mjs';
 
 export async function check(pw, base, shots) {
@@ -179,11 +180,11 @@ export async function check(pw, base, shots) {
       await p.waitForFunction(() => window.JEKfilm.link()?.version === 3);
       await p.click('#filmAddLayer');
       await p.keyboard.press('Control+s');
-      await p.waitForFunction(() => document.getElementById('filmStatus').textContent.includes('not saved'));
+      await p.waitForFunction(t => document.getElementById('status').textContent.includes(t), status === 401 ? 'have been signed out. Sign in to go on saving' : 'Not saved');
       await p.waitForFunction(() => JSON.parse(localStorage.getItem('jek-film-v1'))?.layers.length === 3);
       const state = await p.evaluate(() => ({
         link: window.JEKfilm.link(), layers: window.JEKfilm.film().layers,
-        kept: JSON.parse(localStorage.getItem('jek-film-v1')).layers, status: document.getElementById('filmStatus').textContent,
+        kept: JSON.parse(localStorage.getItem('jek-film-v1')).layers, status: document.getElementById('status').textContent,
       }));
       ok('Save refused (' + status + '): visible failure, edits and local copy kept, cloud version unchanged',
         state.link?.dirty && state.link.version === 3 && api.benches.c1.version === 3 && state.layers.length === 3
@@ -202,13 +203,13 @@ export async function check(pw, base, shots) {
     {
       const { p, errs, api } = await page('#cloud=c1', { signedIn: true, pro: true });
       await p.waitForFunction(() => window.JEKfilm.link(), null, { timeout: 8000 }).catch(() => {});
-      const o = await p.evaluate(() => ({ name: window.JEKfilm.film().name, link: window.JEKfilm.link(), where: document.getElementById('filmWhere').textContent, hash: location.hash }));
-      ok('#cloud=<id>: the coating opened from the cloud and linked to it', o.name === 'V-coat 1064' && o.link && o.link.id === 'c1' && o.link.version === 3 && o.where === 'In the cloud' && !o.hash, JSON.stringify(o));
+      const o = await p.evaluate(() => ({ name: window.JEKfilm.film().name, link: window.JEKfilm.link(), where: document.getElementById('savedLine').textContent, hash: location.hash }));
+      ok('#cloud=<id>: the coating opened from the cloud and linked to it', o.name === 'V-coat 1064' && o.link && o.link.id === 'c1' && o.link.version === 3 && /^Saved to the cloud/.test(o.where) && !o.hash, JSON.stringify(o));
       await p.click('#filmAddLayer'); await p.waitForTimeout(100);
-      const dirty = await p.evaluate(() => document.getElementById('filmWhere').textContent);
+      const dirty = await p.evaluate(() => document.getElementById('savedLine').textContent);
       await p.keyboard.press('Control+s'); await p.waitForTimeout(400);
       const put = api.bodies.slice(-1)[0], saved = await p.evaluate(() => window.JEKfilm.link());
-      ok('Edited, then Ctrl+S: saved to the cloud as a version, with three layers', dirty === 'In the cloud, not saved yet' && put && put.checkpoint && JSON.parse(put.content).layers.length === 3 && saved.version === 4 && !saved.dirty, JSON.stringify([dirty, put && put.checkpoint, saved]));
+      ok('Edited, then Ctrl+S: saved to the cloud as a version, with three layers', dirty === 'Not saved yet' && put && put.checkpoint && JSON.parse(put.content).layers.length === 3 && saved.version === 4 && !saved.dirty, JSON.stringify([dirty, put && put.checkpoint, saved]));
       ok('Its picture sent for JEKsuite', api.calls.includes('PUT /v1/benches/c1/thumb'), api.calls.join(' '));
       // a newer version saved elsewhere: the person chooses
       api.benches.c1.version = 9; api.benches.c1.content = JSON.stringify(Object.assign(JSON.parse(api.benches.c1.content), { layers: [{ n: 1.38, d: 111 }] }));
@@ -220,11 +221,12 @@ export async function check(pw, base, shots) {
       // a new coating, saved into a folder
       await p.click('#btnFile'); await p.click('#btnNew'); await p.waitForTimeout(100);
       await p.click('#btnFile'); await p.click('#btnCloudSave');
-      await p.waitForSelector('#filmCloudNew[open]', { timeout: 3000 }).catch(() => {}); await p.waitForTimeout(300);
-      const folders = await p.evaluate(() => [...document.querySelectorAll('#filmCloudFolder option')].map(o => o.textContent));
-      await p.selectOption('#filmCloudFolder', 'f2'); await p.fill('#filmCloudName', 'AR 1064'); await p.click('#filmCloudMake'); await p.waitForTimeout(400);
+      await p.waitForSelector('#folderWindow[open]', { timeout: 3000 }).catch(() => {}); await p.waitForTimeout(300);
+      const go = n => p.locator('#fwList [role="option"]', { hasText: n }).dblclick(), way = () => p.evaluate(() => [...document.querySelectorAll('#fwPath button')].map(x => x.textContent).join(' › ')), folders = [await way()];
+      await go('Nd:YAG laser'); folders.push(await way()); await go('Cavity'); folders.push(await way());
+      await p.fill('#fwName', 'AR 1064'); await p.click('#fwGo'); await p.waitForTimeout(400);
       const post = api.bodies.slice(-1)[0], nl = await p.evaluate(() => window.JEKfilm.link());
-      ok('Save to cloud…: a new coating named and put in a folder (its path shown), then linked', folders.join('|') === 'The top folder|Nd:YAG laser|Nd:YAG laser › Cavity' && post.folder_id === 'f2' && post.name === 'AR 1064'
+      ok('Save to cloud…: a new coating named and put in a folder (its path shown), then linked', folders.join('|') === 'My files|My files › Nd:YAG laser|My files › Nd:YAG laser › Cavity' && post.folder_id === 'f2' && post.name === 'AR 1064'
         && JSON.parse(post.content).format === 'jekfilm' && nl && nl.id === 'cnew', JSON.stringify([folders, post && post.folder_id, nl]));
       if (shots) await p.screenshot({ path: shots + '/jekfilm-cloud.png' });
       // a JEKray bench sent here goes to JEKray
@@ -255,13 +257,13 @@ export async function check(pw, base, shots) {
     {
       const { p, errs, api } = await page('#cloud=c2', { signedIn: true, pro: true, othersEditing: true });
       await p.waitForSelector('#filmLock[open]', { timeout: 8000 }).catch(() => {});
-      const asked = await p.evaluate(() => ({ open: !!document.querySelector('#filmLock[open]'), h: (document.querySelector('#filmLock h2') || {}).textContent, where: document.getElementById('filmWhere').textContent }));
+      const asked = await p.evaluate(() => ({ open: !!document.querySelector('#filmLock[open]'), h: (document.querySelector('#filmLock h2') || {}).textContent, where: document.getElementById('savedLine').textContent }));
       ok('A coating someone else is editing: who, and look, take over or copy', asked.open && asked.h === 'Sam Reid is editing this coating' && /Sam Reid is editing/.test(asked.where), JSON.stringify(asked));
       await p.click('#flLook');
       await p.click('#filmAddLayer'); await p.keyboard.press('Control+s'); await p.waitForTimeout(300);
       const refused = !api.calls.some(c => c === 'PUT /v1/benches/c2') && await p.evaluate(() => !!document.querySelector('#filmLock[open]'));
       await p.click('#flTake'); await p.waitForTimeout(500);
-      const took = api.calls.filter(c => c === 'POST /v1/benches/c2/lease').length >= 2 && api.calls.includes('PUT /v1/benches/c2') && api.benches.c2.version === 3;
+      const took = api.calls.filter(c => c === 'POST /v1/benches/c2/lease').length >= 2 && api.calls.filter(c => c === 'PUT /v1/benches/c2').length === 2 && api.benches.c2.version === 4 && !!api.benches.c2.kept?.[3];     // (theirs, in no history, is kept there first)
       ok('Looking, Ctrl+S saves nothing and asks again; Take over takes the lease and saves', refused && took, JSON.stringify([refused, api.calls.filter(c => /c2/.test(c))]));
       await p.evaluate(() => window.dispatchEvent(new Event('pagehide'))); await p.waitForTimeout(200);
       ok('Leaving the page lets the lease go', api.calls.includes('DELETE /v1/benches/c2/lease'), api.calls.filter(c => /lease/.test(c)).join(' '));
@@ -279,9 +281,9 @@ export async function check(pw, base, shots) {
       const s = await p.evaluate(() => ({ f: window.JEKfilm.film(), bar: document.getElementById('filmFor').textContent, hash: location.hash }));
       ok('#design=… from a JEKray face: the face’s glass, wavelength and stack, and a line saying which face it is for', s.f.spec.sub.glass === 'Fused silica' && s.f.spec.design === 1064 && s.f.layers.length === 1 && /For JEKray: Window, surface 1/.test(s.bar) && /save it to the cloud/.test(s.bar) && /Put it on the face/.test(s.bar) && !s.hash, JSON.stringify(s));
       await p.click('#btnFile'); await p.click('#btnCloudSave');
-      await p.waitForSelector('#filmCloudNew[open]', { timeout: 3000 }).catch(() => {}); await p.waitForTimeout(400);
-      const place = await p.evaluate(() => [document.getElementById('filmCloudWhere').value, document.getElementById('filmCloudFolder').value]);
-      await p.click('#filmCloudMake'); await p.waitForTimeout(500);
+      await p.waitForSelector('#folderWindow[open]', { timeout: 3000 }).catch(() => {}); await p.waitForTimeout(400);
+      const place = await p.evaluate(() => document.querySelector('#fwTree [aria-selected="true"]').dataset.key.split('/'));
+      await p.click('#fwGo'); await p.waitForTimeout(500);
       const said = await p.evaluate(() => window.__said), post = api.bodies.slice(-1)[0];
       const gone = await p.evaluate(() => document.getElementById('filmFor').hidden);
       ok('Saved to the cloud: the bench’s own folder chosen, and the coating sent back to that face (its token on jek-film); the line goes', place.join() === 'w_me,f2' && post.folder_id === 'f2'
@@ -313,6 +315,7 @@ export async function check(pw, base, shots) {
       ok('A shared link: no page errors', !errs.length, errs.join(' | '));
       await p.close();
     }
+    await checkFolderWindow(b, base, { ...FW_APPS.jekfilm, ok });
   } finally { await b.close(); }
   return out;
 }

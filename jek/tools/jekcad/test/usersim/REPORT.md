@@ -1,8 +1,10 @@
 # JEKcad QA campaign: report, 25 Dec 2026
 
-108 visits, 244 faults and requests logged. 164 were fixed in the first round. The owner then answered 19 decisions, and the 18 approved are built (0.13.0). 16 repeat visits logged 41 more (CB-204 to 244): 38 fixed, 2 wait for the owner, 1 was not a bug. Each fix has a test. The full JEKcad suite passes on the final code with main merged in: 178 Node tests and 512 browser checks, none failing.
+108 visits, 244 faults and requests logged. 164 were fixed in the first round. The owner then answered 19 decisions, and the 18 approved are built (0.13.0). 16 repeat visits logged 41 more (CB-204 to 244): all 40 real ones fixed, 1 was not a bug. Each fix has a test. The full JEKcad suite passes on the final code with main merged in: 178 Node tests and 512 browser checks, none failing.
 
-## Decisions still open
+## The last decisions
+
+1 and 2: the owner said yes, 25 Dec 2026, and both are built (0.13.1). 3 and 4 are left as they are, as recommended, unless the owner says otherwise.
 
 1. **Straighten an outline that closes almost straight** (CB-228). Close an outline a hair off straight and the last edge gets no upright tie, although it looks upright. In one test it was 0.01 mm off. Setting another size then made that edge lean 2°, and the sketch still said “Fully defined”.
    *Recommended:* Yes. If the closing edge is within about 2 pixels of upright or level, tie it and show the mark. Holding Shift still turns this off.

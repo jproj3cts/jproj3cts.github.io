@@ -13,14 +13,26 @@ element: { palette: Free space, type: detector }
 
 Each is the one or the other, as it was put on the bench; the panel names which.
 
-- The **Photodetector** stands in its housing, at a typical amplified detector's size: 50 mm across, 70 mm tall and 22 mm deep behind the diode's face, the diode's centre 20 mm below its top, with the threaded ring of its mount on the front round a bore 25.4 mm across (an SM1 lens tube's thread). The trace meets the housing as a closed box, the front open only over the bore, so light that misses the bore stops on the housing rather than passing through it, and what comes down the bore meets the diode as it would a bare one (the same plates as a covered [box](/jek/docs/jekray/boxes/)'s walls). Its BNC output and power socket are on its top, its gain switch and power light on its side; its post is screwed into the middle of its base.
+- A new **Photodetector** is our own [PDVA-Si](/jek/products/photodetectors/), below. **Model** in its panel changes it to a general one, whose diode, gain and limit are yours to set. A photodetector on a bench made before the PDVA-Si was here stays general.
+- A **general** photodetector stands in its housing, at a typical amplified detector's size: 50 mm across, 70 mm tall and 22 mm deep behind the diode's face, the diode's centre 20 mm below its top, with the threaded ring of its mount on the front round a bore 25.4 mm across (an SM1 lens tube's thread). The trace meets the housing as a closed box, the front open only over the bore, so light that misses the bore stops on the housing rather than passing through it, and what comes down the bore meets the diode as it would a bare one (the same plates as a covered [box](/jek/docs/jekray/boxes/)'s walls). Its BNC output and power socket are on its top, its gain switch and power light on its side; its post is screwed into the middle of its base.
 - The **Photodiode** is the diode in a threaded black housing, with a BNC on its back, screwed into a fixed Ø1" lens mount on a post. A small diode's housing has the SM05 thread and goes into the mount through an SM05-to-SM1 adapter ring; a larger one's has the SM1 thread and goes straight into the mount. Its output is the photocurrent, in amps, for a [transimpedance amplifier](/jek/docs/jekray/electronics/tia/) or a scope. It has no housing in the trace: light beside it goes on.
+
+## The PDVA-Si
+
+A Hamamatsu S1223 photodiode in its can and an amplifier with a gain knob, in the PDVA-Si's own housing. The can's window is flush with the front ring, and the chip, 2.4 mm across the bench by 2.8 mm up from it, stands 1.3 mm behind it (**Mounted** turns the two about). The part's position is the chip's centre.
+
+- **Mounted**: *Connectors up*, as a new one is, has the USB-C and SMA sockets on top and the knob at the side. *Knob up* has the knob on top and the sockets at the side.
+- **Gain knob**: its eight positions, 0 to 70 dB in steps of 10 dB, are 1.5, 4.75, 15, 47.5, 150 and 475 kV/A, then 1.5 and 4.75 MV/A.
+- **Output into**: the output is 0 to 3.3 V into a high impedance. Into 50 Ω it is half of that, limit and all.
+- **Bandwidth, dark current and noise** are ordinary settings, not the PDVA-Si's figures.
+
+The trace meets the housing as its front ring, its body and the can's rim, each a plate that stops light. Light reaches the chip only through the can's window.
 
 ## The model
 
 ### The light it takes in
 
-A photodiode takes in $$\lvert E\rvert^2$$ over its active area, a disc of the diameter set. The Gaussian beams that reach it are rebuilt on its face as fields: each beam's $$q$$ in and out of the plane, where it lands, its tilt and its optical path. Beams of one launch add as fields, so a Michelson's output diode sees its fringe, and a beam larger than the diode is clipped. A beam cut on its way (by an iris, the housing's bore, a part's rim, or the edge of a part it went past) arrives with the cut's shadow on it: the cut's shape carried along the beam to the face, scaled by the beam's width there against its width at the cut, turned and mirrored by the mirrors, lenses and prisms on the way and turned over past each focus, and its power restored to the light inside the shadow, so the light that lands is cut once, to its shape. Where a cut's edge or the diode's rim crosses a cell of the grid the light is read on, the cell counts by the share of it inside, so the reading moves smoothly as the beam or the edge moves: a knife edge stepped across a beam reads the erf it should, to a part in 10⁴. A detector behind an iris of its own size reads what it reads without the iris. The shadow is followed back only while the beam goes straight on; past a mirror or a part that turns it, a cut is the beam's power alone, spread over its whole Gaussian. A beam landing above or below the centre, sloped, or on a diode tipped out of the plane is rebuilt where and as it lands (see [heights](/jek/docs/jekray/free-space/#heights)). Separate launches add as powers. Ray fans count ray by ray.
+A photodiode takes in $$\lvert E\rvert^2$$ over its active area, a disc of the diameter set or a rectangle of the width and height set (**Active area**). The Gaussian beams that reach it are rebuilt on its face as fields: each beam's $$q$$ in and out of the plane, where it lands, its tilt and its optical path. Beams of one launch add as fields, so a Michelson's output diode sees its fringe, and a beam larger than the diode is clipped. A beam cut on its way (by an iris, the housing's bore, a part's rim, or the edge of a part it went past) arrives with the cut's shadow on it: the cut's shape carried along the beam to the face, scaled by the beam's width there against its width at the cut, turned and mirrored by the mirrors, lenses and prisms on the way and turned over past each focus, and its power restored to the light inside the shadow, so the light that lands is cut once, to its shape. Where a cut's edge or the diode's rim crosses a cell of the grid the light is read on, the cell counts by the share of it inside, so the reading moves smoothly as the beam or the edge moves: a knife edge stepped across a beam reads the erf it should, to a part in 10⁴. A detector behind an iris of its own size reads what it reads without the iris. The shadow is followed back only while the beam goes straight on; past a mirror or a part that turns it, a cut is the beam's power alone, spread over its whole Gaussian. A beam landing above or below the centre, sloped, or on a diode tipped out of the plane is rebuilt where and as it lands (see [heights](/jek/docs/jekray/free-space/#heights)). A beam whose middle passes beside the diode is read for the part of it that lands. Separate launches add as powers. Ray fans count ray by ray.
 
 What it reads follows the bench's [light model](/jek/docs/jekray/free-space/#the-light-model). The above is the Gaussian beams'. With the diffracted field, the diode takes $$\lvert E\rvert^2$$ of the field propagated to its face, which is slower but right where a beam's own Gaussian is not: a focus smaller than the diode's edges, or light diffracted past an edge. Driven by a circuit, its field is then worked out at each level of the drive in the background, and its output says it is being worked out until it is. While a sweep plays, a step whose field is not ready yet says so too, with the last figure shown faint. With rays, each ray's share of its source's power counts where it lands, and a laser's light arriving by two paths is not read (its fringe needs the phases rays do not carry).
 
@@ -40,7 +52,7 @@ $$
 I = \mathcal R(\lambda)\, P,
 $$
 
-with the responsivity $$\mathcal R$$ (A/W) taken from a typical curve for the diode's material, silicon, InGaAs or germanium, at the light's wavelength, or set to a fixed value.
+with the responsivity $$\mathcal R$$ (A/W) taken from a typical curve for the diode's material, silicon, InGaAs or germanium, or from Hamamatsu's curve for the S1223, at the light's wavelength, or set to a fixed value.
 
 ### The amplifier
 
@@ -87,7 +99,9 @@ The diode's output is also an electrical port, which can be wired to the [electr
 ## Assumptions
 
 <div class="dx-warn" markdown="1">
-- The responsivity curves are typical ones for each material, not a particular part's.
+- The responsivity curves are typical ones for each material, not a particular part's. The S1223's is read off its datasheet's chart.
+- A PDVA-Si's window is not traced as glass. What it reflects is already in the measured response; the small shift it gives a slanted beam is left out. Its knob, sockets and screws are drawn, not traced.
+- An output of a PDVA-Si into 50 Ω is halved by the 50 Ω in series with it. What you set in **Output into** is what counts, not what its output is wired to.
 - The amplifier is linear up to its output limit, a single pole in frequency.
 - The diode absorbs everything on its area; it does not reflect.
 - A Photodetector's housing is a box of typical size, absorbing everything that lands on it. It stands upright: tipping or rolling the detector turns the diode but not its housing. A diode set wider than the bore (25.4 mm) is a bare large-area one, with no housing. Its BNC, power jack and gain knob are drawn, not traced.

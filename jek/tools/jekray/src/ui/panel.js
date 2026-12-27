@@ -16,7 +16,7 @@ import { partDocs } from '../core/part-docs.js';
 import { mateFollow, mateHold, matesOf } from '../core/mates.js';
 import { matesPanel } from './mate3d.js';
 import { lastTrace, tippable, zOf } from '../engines/trace.js';
-import { NET_SIZE } from '../core/net-size.js';
+import { netFull, netSwitched } from '../core/net-size.js';
 import { H, requestRender, selFibre, selFibreId, selection, setSelFibreId, setSelection, showBesidePanel, sy } from './render.js';
 import { drawBarShown, ungroupEls } from './drawings.js';
 import { reachRefused } from '../core/geometry.js';
@@ -620,7 +620,7 @@ export function routeField(F) {
 export function syncPanel() {
   // skip the input the person is typing in or dragging; buttons always refresh
   // (the Bench panel too: its list of sweeps has their play buttons)
-  for (const box of new Set([mainPanel, benchBox, ...pinBoxes.values(), document.getElementById('swPlayList')])) if (box)
+  for (const box of new Set([mainPanel, benchBox, ...pinBoxes.values(), document.getElementById('swPlayList'), document.getElementById('swDriveList')])) if (box)
     for (const r of box._refs || []) if (document.activeElement !== r.node || r.node.tagName === 'BUTTON') r.sync();
   syncedTrace = lastTrace;
   readoutsTraced();                      // (a sweep's step is traced before its panels are synced: the Readout with them, not a frame later)
@@ -1157,11 +1157,14 @@ function renderPanelBody(el) {
       tips ? { name: 'Tip', path: 'tip', unit: '\u00b0', opts: o, dflt: 0, title: el.type === 'mirror' ? 'Tips the mirror up (positive) or down out of the bench plane, as the vertical knob of a kinematic mount does. The reflected light rises or falls by twice the tip.' : 'Tips the part up (positive) or down out of the bench plane, about its own across axis.' } : null,
       tips ? { name: 'Roll', path: 'roll', unit: '\u00b0', opts: o, dflt: 0, title: 'Turns the part about its own axis (the way it faces), right-handed.' } : null]));
     // a benchtop instrument's switches, as on its front in 3D: its POWER, and a laser's or amplifier's KEY and ENABLE
-    const cs = (NET_SIZE[el.type] || {})[el.kind];
-    if (cs && cs.style === 'case') {
+    // (and, for a kind with one, its Size: its case or a small module)
+    const sized = !!(netFull(el) || {}).compact, sw = netSwitched(el);
+    if (sized || sw) {
       const flag = (k, on) => { if (on) delete el[k]; else el[k] = true; }, lz = el.type === 'fcomp' && (el.kind === 'laser' || el.kind === 'amp');
-      panel.append(h('h3', null, 'Front panel'), propTable(el, [
-        { name: 'Power', tick: () => !el.off, set: on => flag('off', on), title: 'Its POWER switch. Off, its screen is dark and it puts out nothing.' },
+      panel.append(h('h3', null, sized ? 'Case' : 'Front panel'), propTable(el, [
+        sized ? { name: 'Size', choose: [['full', 'Full size'], ['compact', 'Compact']], get: () => (el.compact ? 'compact' : 'full'), set: v => { if (v === 'compact') el.compact = true; else delete el.compact; },
+          title: 'Full size: as it is on a real bench' + (sw ? ', with its front panel in 3D' : '') + '. Compact: a small module with its inputs on one end and its outputs on the other. Its settings, readings and wires are the same in both.' } : null,
+        sw ? { name: 'Power', tick: () => !el.off, set: on => flag('off', on), title: 'Its POWER switch. Off, its screen is dark and it puts out nothing.' } : null,
         lz ? { name: 'Key', tick: () => !el.keyOff, set: on => flag('keyOff', on), title: 'Its key switch, turned on. Turned off, it does not ' + (el.kind === 'amp' ? 'pump' : 'emit') + ' whatever else is set.' } : null,
         lz ? { name: el.kind === 'amp' ? 'Pump enabled' : 'Emission enabled', tick: () => !el.disabled, set: on => flag('disabled', on), title: 'Its ENABLE button: with the power on and the key turned on, it ' + (el.kind === 'amp' ? 'pumps' : 'emits') + ' only once enabled.' } : null,
         el.type === 'fcomp' && el.kind === 'amp' ? { name: 'Control', choose: [['acc', 'ACC (pump)'], ['apc', 'APC (output)'], ['agc', 'AGC (gain)']], get: () => el.mode || 'acc', set: v => { el.mode = v; },

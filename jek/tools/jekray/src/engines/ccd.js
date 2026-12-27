@@ -5,7 +5,8 @@ import { arrivalField, arrivalWindow, faceArrivals, groupsOf, notRead } from './
 import { popScreenPrep } from './diffraction.js';
 import { CCD_BAYER, ccdRows } from '../parts/ccd.js';
 import { SPEC_SENSORS } from '../parts/spectrometer.js';
-import { lastTrace, raysLaunched, sourceLines } from './trace.js';
+import { steadyFig, steadyWaits } from './steady.js';
+import { lastTrace, raysLaunched, sourceLines, sourceMw } from './trace.js';
 import { diffraction, diffractionLater } from './pd-cavity.js';
 
 /* A CCD sensor on the bench: the light the bench puts on each pixel, handed to the sensor's chain (core/ccd.js).
@@ -84,7 +85,7 @@ export function ccdBands(el, D) {
     if (i < 0 || j < 0 || i >= G.nx || j >= G.ny) continue;
     // (a ray is a point: it lands on the sensitive part of its pixel or beside it)
     if (Math.abs(t.y - G.u(i)) > G.ax / 2 || Math.abs((t.z || 0) - G.v(j)) > G.ay / 2) continue;
-    band(t.nm)[j * G.nx + i] += t.w * (splitRoot(src).power || 0) / (raysLaunched(src) * sourceLines(src).length) * 1e-3;
+    band(t.nm)[j * G.nx + i] += t.w * (sourceMw(splitRoot(src)) || 0) / (raysLaunched(src) * sourceLines(src).length) * 1e-3;
   }
   return [...by].map(([nm, W]) => ({ nm, W }));
 }
@@ -143,8 +144,15 @@ function ccdOf(el, D) {
   return out;
 }
 /* now (the optimiser, scripts, the export, the tests), and for the panel (the field worked out off the page; busy while it is) */
-export const ccdRead = el => ccdOf(el, diffraction(el));
+// (driven light: its mean, engines/steady.js; one from the worker comes without what makes its colour picture)
+function ccdMeanOf(el) {
+  const C = steadyFig('ccd|' + el.id);
+  if (C && !C.rgb && C.S.bayer) C.rgb = () => C.rgbKept || (C.rgbKept = ccdDemosaic(C.S, C.counts));
+  return C;
+}
+export const ccdRead = el => ccdMeanOf(el) || ccdOf(el, diffraction(el));
 export function ccdReadLater(el) {
+  if (lightMode() !== 'field') { const C = ccdMeanOf(el); if (C) return { C, busy: false }; if (steadyWaits()) return { C: null, busy: true }; }
   const r = diffractionLater(el);
   return { C: r.D || !r.busy ? ccdOf(el, r.D) : null, busy: r.busy };
 }

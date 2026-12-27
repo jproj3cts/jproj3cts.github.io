@@ -44,3 +44,5 @@ export function mkCanvas(w, h) {
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   return c;
 }
+/* the most cuts a volume of light has along it: what the 3D view's shader holds (engines/volume.js volCuts stays under it) */
+export const VOL_ROWS = 176;

@@ -52,7 +52,7 @@ Each opens from a part on the bench, works on the same data, and writes its resu
 2. **The field engine** propagates each source's diffracted field along that tree, adds the branches of one source as fields, and solves cavities in their steady state. A horn's aperture field is propagated the same way.
 3. **The fibre network** takes in the light reaching fibre tips by mode overlap, follows every path through couplers, circulators and amplifiers, and sends light back out of tips into free space.
 4. **The chip solver** treats each photonic chip as one part of the fibre network, with a scattering matrix found by solving its circuit at each wavelength.
-5. **The electronics** read photodiodes and the IF and video outputs of receiving horns, and drive lasers, modulators and upconverting horns. Light and beams are worked out quasi-statically against the slow electrical signals.
+5. **The electronics** read photodiodes and the IF and video outputs of receiving horns, and drive lasers, modulators and upconverting horns. Slow signals move the light as if it crossed the bench at once; fast ones put sidebands on it.
 
 ## What it leaves out
 

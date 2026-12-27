@@ -126,7 +126,7 @@ function coneJoin(a, b) {
    by the probe's fan and stops light, but is not sent a cone). */
 function partCone(P, el, ss) {
   let cone = null;
-  const sq = PARTS[el.type] && PARTS[el.type].zSquare, zh = PARTS[el.type] && PARTS[el.type].zHalf;
+  const q = PARTS[el.type] && PARTS[el.type].zSquare, sq = typeof q === 'function' ? q(el) : q, zh = sq && PARTS[el.type].zHalf;
   for (const s of ss) {
     if (s.kind === 'iris' || s.mesh || !(s.semi > 0)) continue;
     // (a curved face's disc is its rim's, where its sag has taken it: the cone to the rim is the face as the particle sees it)

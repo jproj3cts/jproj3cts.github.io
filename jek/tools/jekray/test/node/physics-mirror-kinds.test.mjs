@@ -12,6 +12,7 @@ workerShim();
 const { loadProject, makeElement } = await import('../../src/state/elements.js');
 const ST = await import('../../src/state/project.js');
 const TRACE = await import('../../src/engines/trace.js');
+const { CLOCK, setClockT } = await import('../../src/state/clock.js');
 const E = await import('../../src/engines/elec.js');
 const { portsOf } = await import('../../src/engines/fibre.js');
 const { detectorReading } = await import('../../src/engines/fibre-face.js');
@@ -150,22 +151,22 @@ test('a steering mirror turns and tips by its volts: the bench shows it where a 
   assert.deepEqual(t1.rest, [135, undefined]);
 });
 
-test('a slow drive moves the mirror on the bench at the page’s clock; a quick one leaves it at its mean for the photodiodes to follow', () => {
+test('a slow drive moves the mirror on the bench at the bench’s clock; a quick one leaves it at its mean for the photodiodes to follow', () => {
   const els = f => [src({ width: 1, rays: 11, power: 1 }), kind('steering', { steerK: 1 }),
     { type: 'detector', id: 'D', name: 'D', x: 100, y: 200, angle: 270, length: 2 }, { type: 'elec', kind: 'sig', id: 'G', name: 'G', x: -60, y: 40, f, amp: 0.3, offset: 0.1, wave: 'sine' }];
   load(els(1));
   const k = portsOf(byId('M')).length - E.elecExtra(byId('M')).length, wire = [{ a: ['G', 0], b: ['M', k], wire: true }];
-  const at = (f, t) => { E.ELEC.setSteerTime(t); load(els(f), wire); const p = E.ELEC.steerPose(byId('M'))[0]; E.ELEC.setSteerTime(null); return p; };
+  const at = (f, t) => { CLOCK.live = t !== null; setClockT(t || 0); load(els(f), wire); const p = E.ELEC.steerPose(byId('M'))[0]; CLOCK.live = false; setClockT(0); return p; };
   // no clock (a worker, a script): the mean
   assert.ok(Math.abs(at(1, null) - 0.1) < 1e-9);
   // 1 Hz, on the clock: over a cycle it swings 0.3° either side of 0.1°
   const P = [0, 0.125, 0.25, 0.5, 0.75].map(t => at(1, t));
   assert.ok(Math.max(...P) - Math.min(...P) > 0.55 && Math.max(...P) <= 0.4 + 1e-9 && Math.min(...P) >= -0.2 - 1e-9, 'it follows the sine: ' + P);
   assert.ok(Math.abs(at(1, 0.3) - at(1, 1.3)) < 1e-9, 'a second on, the same');
-  load(els(1), wire); assert.equal(E.ELEC.steerMoving(), true); assert.equal(E.ELEC.steerTones(byId('M'), false), false);
+  load(els(1), wire); assert.equal(E.ELEC.drivesMoving(), true);
   // 1 kHz: too quick to draw, so the bench keeps the mean whatever the clock, and says the drive is quick
   for (const t of [0, 0.0003, 0.7]) assert.ok(Math.abs(at(1000, t) - 0.1) < 1e-9);
-  load(els(1000), wire); assert.equal(E.ELEC.steerMoving(), false); assert.equal(E.ELEC.steerTones(byId('M'), true), false); assert.equal(E.ELEC.steerTones(byId('M'), false), true);
+  load(els(1000), wire); assert.equal(E.ELEC.drivesMoving(), false); assert.equal(E.ELEC.driveGroups().length, 0);
   // and the photodiode's signal carries the scan: a tone at the drive, the beam swept on and off the diode
   const S = E.ELEC.detSignalFull(byId('D'));
   assert.ok(S.tones.some(t => Math.abs(t.f - 1000) < 1e-6 && Math.hypot(t.re, t.im) > 0.01 * S.dc), 'a 1 kHz tone on the diode');

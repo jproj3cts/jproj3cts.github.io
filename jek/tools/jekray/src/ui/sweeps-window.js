@@ -1,3 +1,5 @@
+import { ELEC } from '../engines/elec.js';
+import { driveButtons, driveFrom, driveTo } from './drives.js';
 import { h } from '../../../shared/ui/dom.js';
 import { selected } from '../state/elements.js';
 import { showAboveDock } from './render.js';
@@ -96,7 +98,8 @@ function swShow(tab) {
   const dock = swDock();
   for (const b of dock.querySelectorAll('[data-swtab]')) { const on = b.dataset.swtab === tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); }
   for (const s of dock.querySelectorAll('[data-swpane]')) s.hidden = s.dataset.swpane !== tab;
-  document.getElementById('swNone').hidden = allSweeps().length > 0;
+  document.getElementById('swNone').hidden = allSweeps().length > 0 || (tab === 'play' && ELEC.driveGroups().length > 0);
+  document.getElementById('swDrives').hidden = !ELEC.driveGroups().length;
   if (!swFilled.has(tab)) {
     swFilled.add(tab);
     if (tab === 'play') fillPlay(); else if (SW_FILL[tab]) SW_FILL[tab](!swStale.has(tab));
@@ -179,7 +182,7 @@ export const sweepsOpen = () => !swDock().hidden;
    filled again for the new list, the one in view now and the others when next shown */
 /* (the parts themselves compared, not their ids: another bench opened can have parts of the same ids) */
 let swSig = [], swSame = '';
-const swSigNow = () => [...allSweeps().flat(), ...project.benches.map(b => b.name)];     // (the tabs' names: a row says which its part is on)
+const swSigNow = () => [...allSweeps().flat(), ...ELEC.driveGroups().map(g => driveFrom(g) + '|' + driveTo(g)), ...project.benches.map(b => b.name)];     // (the tabs' names: a row says which its part is on)
 /* true if the list has changed since it was last looked at: every tab filled again; and, with another list of settings
    or another bench (Undo puts back the same settings on new parts), its last result dropped */
 function swSigCheck() {
@@ -223,9 +226,18 @@ const PLACE = { x: ['X', 'mm'], y: ['Y', 'mm'], z: ['Z', 'mm'], angle: ['Angle',
 /* Play: every swept setting a row of its own, the whole of its sweep: play, its From and To (its spread for a
    tolerance study, ±, is on the Tolerance tab), its Steps a cycle, waveform, rate and phase, a slider through its range, a clip of it and
    Remove. A row's render of the field shows under it while it runs. */
+/* what is driven: a row each, with Play, what makes it and what it moves */
+function fillDrives() {
+  const box = document.getElementById('swDriveList');
+  box._refs = withRefs(() => box.replaceChildren(...ELEC.driveAll().map(g => {
+    const B = driveButtons(g, true);
+    return h('div', { class: 'rt-driveline', 'data-drive': g.id }, B.btn, h('b', null, driveFrom(g)), h('span', null, 'moves ' + driveTo(g)), B.say);
+  })));
+}
 function fillPlay() {
   const box = document.getElementById('swPlayList'), note = document.getElementById('swPlayNote');
   const list = allSweeps();
+  fillDrives();
   if (!list.length) { box.replaceChildren(); box._refs = []; note.hidden = true; return; }
   for (const [el, path] of list) swLabel(el, path);          // (first: a panel made for its names keeps what it refreshes apart)
   box._refs = withRefs(() => {

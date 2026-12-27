@@ -371,10 +371,10 @@ A free-space photodiode with an amplifier: DC, beat notes, RF spectrum, oscillos
 
 | field | default | meaning |
 |---|---|---|
-| length | `3.6` | mm: the active areaâ€™s diameter. |
+| length | `3.6` | mm: the active areaâ€™s diameter, or a rectangular oneâ€™s width. |
 | material | `"si"` | one of the detector materials below. |
 | resp | `0.5` | A/W, used when material is "custom". |
-| gain | `10000` | V/A transimpedance. |
+| gain | `10000` | V/A transimpedance; a PDVA-Siâ€™s is one of 1500, 4750, 15000, 47500, 150000, 475000, 1.5e6 and 4.75e6. |
 | bandwidth | `1000000` | Hz: the amplifierâ€™s 3 dB bandwidth, a single pole; its noise counts over Ï€/2 times it. |
 | dark | `1` | nA dark current. |
 | ampNoise | `2` | pA/âˆšHz input noise. |
@@ -975,6 +975,7 @@ Optical parts have electrical ports after their fibre ports: a "detector" (free 
 |---|---|---|
 | v | `1` | Voltage (V) |
 | out | `"on"` | Output: "on" (On), "off" (Off) |
+| compact | `false` | Its size on the bench: true (compact, a small module) or false (full size, which is also what leaving it out gives). An instrument added from the palette starts compact, with this true. No reading depends on it |
 
 ### kind "sig": Signal generator
 
@@ -995,6 +996,7 @@ Optical parts have electrical ports after their fibre ports: a "detector" (free 
 | mdev | `100` | FM deviation (Hz) |
 | out | `"on"` | Output: "on" (On), "off" (Off) |
 | outsync | `"on"` | Sync output: "on" (On), "off" (Off) |
+| compact | `false` | Its size on the bench: true (compact, a small module) or false (full size, which is also what leaving it out gives). An instrument added from the palette starts compact, with this true. No reading depends on it |
 
 ### kind "noise": Noise source
 
@@ -1005,6 +1007,7 @@ Optical parts have electrical ports after their fibre ports: a "detector" (free 
 | psd | `100` | Density (nV/âˆšHz) |
 | bw | `1000000` | Bandwidth (Hz) |
 | out | `"on"` | Output: "on" (On), "off" (Off) |
+| compact | `false` | Its size on the bench: true (compact, a small module) or false (full size, which is also what leaving it out gives). An instrument added from the palette starts compact, with this true. No reading depends on it |
 
 ### kind "amp": Amplifier
 
@@ -1115,7 +1118,7 @@ Custom component is experimental. To add or edit one, enable it under Settings â
 
 | field | default | meaning |
 |---|---|---|
-| mode | `"normal"` | Mode: "normal" (Normal), "roll" (Roll) |
+| mode | `"normal"` | Mode: "normal" (With the bench), "hold" (Normal), "roll" (Roll) |
 | span | `0.005` | Time span (s; 0: auto) |
 | v1div | `0` | Ch1 per division (0: auto) |
 | v1off | `0` | Ch1 offset |
@@ -1146,6 +1149,7 @@ Custom component is experimental. To add or edit one, enable it under Settings â
 | bwl | `"off"` | Bandwidth limit: "off" (Off (100 MHz)), "on" (20 MHz) |
 | avg | `1` | Averages: 1 (1 (none)), 4 (4), 16 (16), 64 (64), 256 (256) |
 | math | `"off"` | Math trace: "off" (Off), "add" (Ch1 + Ch2), "sub" (Ch1 âˆ’ Ch2), "mul" (Ch1 Ã— Ch2), "fft" (FFT) |
+| compact | `false` | Its size on the bench: true (compact, a small module) or false (full size, which is also what leaving it out gives). An instrument added from the palette starts compact, with this true. No reading depends on it |
 
 ### kind "spec": Spectrum analyser
 
@@ -1161,6 +1165,7 @@ Custom component is experimental. To add or edit one, enable it under Settings â
 | ref | `0` | Top (dB) |
 | mkr | `"off"` | Marker: "off" (Off), "peak" (On the highest peak) |
 | atten | `"auto"` | Input attenuator: "auto" (Auto), 0 (0 dB), 10 (10 dB), 20 (20 dB), 30 (30 dB), 40 (40 dB), 50 (50 dB), 60 (60 dB), 70 (70 dB) |
+| compact | `false` | Its size on the bench: true (compact, a small module) or false (full size, which is also what leaving it out gives). An instrument added from the palette starts compact, with this true. No reading depends on it |
 
 ### kind "lockin": Lock-in amplifier
 
@@ -1178,6 +1183,7 @@ Custom component is experimental. To add or edit one, enable it under Settings â
 | refsrc | `"ext"` | Reference: "ext" (External (ref input)), "int" (Internal oscillator) |
 | fint | `1000` | Internal frequency (Hz) |
 | samp | `1` | Sine out (V rms) |
+| compact | `false` | Its size on the bench: true (compact, a small module) or false (full size, which is also what leaving it out gives). An instrument added from the palette starts compact, with this true. No reading depends on it |
 
 ### kind "thru": Electrical feedthrough
 
@@ -1192,6 +1198,7 @@ Custom component is experimental. To add or edit one, enable it under Settings â
 | rate | `10000` | Sample rate (S/s) |
 | bits | `16` | Bits |
 | range | `10` | Range, Â± (V) |
+| compact | `false` | Its size on the bench: true (compact, a small module) or false (full size, which is also what leaving it out gives). An instrument added from the palette starts compact, with this true. No reading depends on it |
 
 ### kind "servo": Servo (PID)
 
@@ -1214,6 +1221,7 @@ Custom component is experimental. To add or edit one, enable it under Settings â
 | ton | `0` | Engages at (s) |
 | tsim | `0.01` | Loop solved for (s) |
 | dt | `0` | Time step (s; 0: auto) |
+| compact | `false` | Its size on the bench: true (compact, a small module) or false (full size, which is also what leaving it out gives). An instrument added from the palette starts compact, with this true. No reading depends on it |
 
 ## Catalogues
 
@@ -1229,7 +1237,7 @@ Custom component is experimental. To add or edit one, enable it under Settings â
 
 **Filter types** ("ftype"): "longpass" (Long-pass), "shortpass" (Short-pass), "bandpass" (Band-pass), "nd" (Neutral density).
 
-**Detector materials**: "si" (Silicon), "ingaas" (InGaAs), "ge" (Germanium), "custom" (Fixed responsivity).
+**Detector materials**: "si" (Silicon), "ingaas" (InGaAs), "ge" (Germanium), "s1223" (Silicon (S1223)), "custom" (Fixed responsivity).
 
 **Coatings** ("coat", on lens surfaces, cubes and prisms): {"mode": "bare"} (Fresnel), {"mode": "ar", "R": 0.5} (% reflected), {"mode": "custom", "R": %}, {"mode": "band", "R": %, "lo": nm, "hi": nm} (coated over a band, bare outside), {"mode": "stack", "design": nm, "layers": [{"n": 1.38, "d": nm}, â€¦]}.
 

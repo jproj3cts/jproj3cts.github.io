@@ -18,7 +18,7 @@ export async function checkFields(b, base, ok, shot) {
   const settle = async () => { await wait(300); await q.waitForFunction(() => window.JEKcad.regenIdle() && !window.JEKcad.app.busy, null, { timeout: 60000 }).catch(() => {}); await wait(150); };
   const load = async d => { await J(t => { const K = window.JEKcad; if (K.app.editing) K.closeDialog(); if (K.app.sketch) K.cancelSketch(); K.load(JSON.parse(t)); }, JSON.stringify(d)); await settle(); };
   const over = async p => { const o = await q.locator('#over').boundingBox(); return [o.x + p[0], o.y + p[1]]; };
-  const at = async w => over(await J(w2 => window.JEKcad.project(w2), w));
+  const at = async w => over(await J(async w2 => { for (let i = 0; i < 200 && window.JEKcad.view.anim; i++) await new Promise(r => setTimeout(r, 10)); return window.JEKcad.project(w2); }, w));
   const click = async (w, dx = 0, dy = 0) => { const c = await at(w); await q.mouse.move(c[0] + dx, c[1] + dy); await wait(60); await q.mouse.click(c[0] + dx, c[1] + dy); await wait(120); };
   const view = async v => { await J(k => window.JEKcad.viewFrom(k), v); await wait(600); };
   const leave = async () => { await J(() => { if (window.JEKcad.app.sketch) window.JEKcad.cancelSketch(); }); await settle(); };
@@ -153,6 +153,16 @@ export async function checkFields(b, base, ok, shot) {
   }
   await shot(q, 'fields-picture');
   ok('The Picture panel closes with its sketch, finished or cancelled (CB-115)', r.every(x => x[1] && !x[2] && !x[3]), JSON.stringify(r));
+  /* ---------- the window to choose a file opens though the browser clears its memory first (CB-246) ---------- */
+  { const cdp = await q.context().newCDPSession(q), opened = [];
+    for (const [what, go] of [['a picture', () => window.JEKcad.setTool('image')], ['Open', () => document.getElementById('btnOpen').click()]]) {
+      if (what === 'a picture') { await J(() => window.JEKcad.editFeature(0)); await settle(); }
+      // (the clearing asked for in the same breath as the click, before the browser opens the window)
+      const w = q.waitForEvent('filechooser', { timeout: 5000 }).then(() => true, () => false);
+      await Promise.all([J(go), cdp.send('HeapProfiler.collectGarbage'), cdp.send('HeapProfiler.collectGarbage')]);
+      opened.push([what, await w]); await leave();
+    }
+    ok('The window to choose a file opens though the browser clears its memory first (CB-246)', opened.every(x => x[1]), JSON.stringify(opened)); }
   ok('and no errors in any of it', !qe.length, qe.join(' | '));
   await q.close();
 }

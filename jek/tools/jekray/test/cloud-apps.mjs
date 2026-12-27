@@ -21,7 +21,7 @@ const APPS = {
   jekion: { file: (name, x) => ({ format: 'jekion', version: 1, name, electrodes: [{ name: 'Tube', shape: 'tube', axis: 'x', x, rIn: 5, rOut: 7, L: 14, V: 0 }], ions: [], detectors: [] }), store: 'jek-ion-session-v1', snaps: 'jek-ion-snapshots', input: '#fileJekion',
     x: d => d.electrodes[0] && d.electrodes[0].x, set: x => { const J = window.JEKion; J.checkpoint(); J.project().electrodes[0].x = x; J.changed(true); }, now: () => window.JEKion.serialize(), name: '#projName', dlg: '#cloudConflict', mine: '#ccMine', theirs: '#ccTheirs', undo: '#btnUndo' },
   jekfilm: { file: (name, x) => ({ format: 'jekfilm', version: 1, name, spec: { target: 'ar', sub: { glass: 'Fused silica' }, lo: 1000, hi: 1120, design: 1064 }, layers: [{ n: 1.38, d: x }] }), store: 'jek-film-v1', snaps: 'jek-film-snapshots', input: '#fileFilm',
-    x: d => d.layers[0] && d.layers[0].d, set: null, now: () => window.JEKfilm.film(), name: '#filmName', dlg: '#filmConflict', mine: '#filmConflict .rt-btn.primary', theirs: '#filmConflict .rt-btn', undo: '#btnUndo' },
+    x: d => d.layers[0] && d.layers[0].d, set: null, now: () => window.JEKfilm.film(), name: '#filmName', dlg: '#filmConflict', mine: '#fcMine', theirs: '#filmConflict .rt-btn', undo: '#btnUndo' },
   jekcad: { file: (name, x) => ({ format: 'jekcad', version: 1, name, features: [{ id: 'f1', type: 'plane', name: 'Plane #x' + x, offset: '5 mm' }] }), store: 'jek-cad-session-v1', snaps: 'jek-cad-snapshots', input: null,
     x: d => { const m = /#x(\d+)/.exec(JSON.stringify(d)); return m ? +m[1] : null; }, set: x => { const J = window.JEKcad; J.checkpoint(); J.app.doc.features[0].name = 'Plane #x' + x; J.changed(); }, now: () => JSON.parse(window.JEKcad.text()), name: '#docName', dlg: '#cloudConflict', mine: '#ccMine', theirs: '#ccTheirs', undo: '#btnUndo' },
 };
@@ -44,10 +44,12 @@ export async function cloudApps(b, only) {
         const cors = { 'access-control-allow-origin': origin, 'access-control-allow-credentials': 'true', 'access-control-allow-headers': 'content-type,if-match,accept', 'access-control-allow-methods': 'GET,PUT,POST,DELETE' };
         const j = (o, status = 200) => r.fulfill({ status, contentType: 'application/json', headers: cors, body: JSON.stringify(o) });
         if (m === 'OPTIONS') return r.fulfill({ status: 204, headers: cors });
+        if (S.out) return j({ error: { code: 'unauthorized', message: 'Signed out' } }, 401);
         if (path === '/v1/me') return j({ user: { ...ME, email: 'jo@example.ac.uk', created_at: 1 }, identities: [], workspaces: [{ id: 'w1', kind: 'personal', name: 'Jo', role: 'owner', active: !S.free, plan: S.free ? null : { plan: 'individual', billing: true, status: 'active' } }] });
         const v = path.match(/^\/v1\/benches\/b1\/versions\/(\d+)$/);
         if (v) return S.kept.has(+v[1]) ? j({ version: +v[1], content: S.versions[+v[1]] }) : j({ error: { code: 'not_found', message: 'That version is not kept' } }, 404);
         if (path === '/v1/benches/b1/versions') return j({ versions: [...S.kept].map(version => ({ version, label: S.labels[version] || null })) });
+        if (path === '/v1/benches/b1/lease' && m === 'POST') S.leases = (S.leases || 0) + 1;
         if (path === '/v1/benches/b1/lease') return j({ held: true, editing: ME, version: head(), updated_by: ME, updated_at: Date.now(), ...(NEW_API ? { name: S.name, keeps: true } : {}) });
         if (path === '/v1/benches/b1' && m === 'GET') return j({ id: 'b1', name: S.name, tool: app, workspace_id: 'w1', version: head(), content: S.versions[head()], updated_at: Date.now(), updated_by: ME });
         if (path === '/v1/benches/b1' && m === 'PUT') {
@@ -160,6 +162,31 @@ export async function cloudApps(b, only) {
       S.free = true; await p.reload(); await up(p, 22); st.freeTitle = await title();
       await p.click('#btnSave'); await p.waitForTimeout(600); st.free = got.length; st.toast = await toast();
       return [st.cloud === 21 && st.kept && /to the cloud/.test(st.title) && !st.files && st.key === 22 && !st.files2 && st.file === 1 && /file/.test(st.freeTitle) && st.free === 2 && /Downloaded/.test(st.toast), JSON.stringify(st)];
+    });
+    await scene('l worked on offline, closed and opened again: in the cloud, and leased', async ({ S, tab, set, up, inCloud, ctx }) => {
+      let p = await tab();
+      const menu = () => p.evaluate(() => ['btnCloudFork', 'btnCloudHist'].map(id => document.getElementById(id)).filter(Boolean).map(e => !e.hidden && e.getAttribute('aria-disabled') !== 'true' && !e.disabled && !e.classList.contains('rt-off')).join());
+      const st = { first: await menu() };
+      S.offline = true; await set(p, 21); await p.close(); await new Promise(r => setTimeout(r, 400)); S.offline = false;
+      const n = S.leases; p = await ctx.newPage(); await p.goto(origin + '/jek/tools/' + app + '.html#cloud=b1'); await up(p, 21); await p.waitForTimeout(1500);
+      Object.assign(st, { menu: await menu(), leased: S.leases > n, cloud: inCloud() });
+      return [/true/.test(st.first) && st.menu === st.first && st.leased && st.cloud === 21, JSON.stringify(st)];
+    });
+    await scene('m signed out part way', async ({ S, tab, set, inCloud }) => {
+      const p = await tab(), got = []; p.on('download', d => got.push(d.suggestedFilename()));
+      const says = () => p.evaluate(() => ({ line: (document.getElementById('status') || document.getElementById('filmStatus')).textContent, toast: (document.getElementById('toast') || document.getElementById('filmToast')).textContent, dot: document.getElementById('saveDot') ? !document.getElementById('saveDot').hidden : null, ask: [...document.querySelectorAll('dialog[open]')].map(d => d.id).join() }));
+      await set(p, 21); S.out = true; await p.click('#btnSave'); await p.waitForTimeout(1500); const one = await says();
+      await p.click('#btnSave'); await p.waitForTimeout(1500); const two = await says();
+      S.out = false; await p.click('#btnSave'); await p.waitForTimeout(2500);
+      return [[one, two].every(x => /you have been signed out/i.test(x.line) && /You have been signed out/.test(x.toast) && x.dot !== false && !x.ask) && !got.length && inCloud() === 21, JSON.stringify({ one, two, got, at: inCloud() })];
+    });
+    await scene('n New from JEKsuite over one that is not saved', async ({ ctx, open, set, at }) => {
+      let p = await ctx.newPage(); const go = async hash => { await p.goto(origin + '/jek/tools/' + app + '.html' + hash); await p.waitForTimeout(2500); };
+      await go(''); await open(p, A.file('Mine', 11)); await p.waitForTimeout(800); await set(p, 21); await p.close({ runBeforeUnload: true }); await new Promise(r => setTimeout(r, 400));
+      p = await ctx.newPage(); await go('#new');
+      const st = { fresh: await at(p).catch(() => null), note: await p.evaluate(() => document.getElementById('stay-kept')?.textContent || '') };
+      await p.click('#stay-kept button'); await p.waitForTimeout(1000); st.back = await at(p);
+      return [st.fresh !== 21 && /was not saved/.test(st.note) && st.back === 21, JSON.stringify(st)];
     });
   }
   srv.close();

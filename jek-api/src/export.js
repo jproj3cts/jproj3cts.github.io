@@ -34,7 +34,7 @@ export async function exportAll(env, user) {
   const account = await me(env, user);
   const files = [];
   for (const w of account.workspaces) {
-    const top = w.kind === 'personal' ? 'My benches' : safe(w.name);
+    const top = w.kind === 'personal' ? 'My files' : safe(w.name);
     const { results: folders } = await env.DB.prepare('SELECT id, parent_id, name FROM folders WHERE workspace_id = ?')
       .bind(w.id)
       .all();

@@ -33,6 +33,6 @@ test('my files, asked for signed out, opens the sign-in window; while the accoun
       hooks.account = () => a;
       assert.equal(await pickCloudFile({ kinds: ['stl'] }), null);
     }
-    assert.deepEqual(said, ['window: use the files in your cloud folders', 'line: Sign in to use the files in your cloud folders']);
+    assert.deepEqual(said, ['window: use your files in the cloud', 'line: Sign in to use your files in the cloud']);
   } finally { Object.assign(hooks, was); if (!had) delete globalThis.location; }
 });

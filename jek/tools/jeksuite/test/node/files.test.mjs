@@ -1,7 +1,8 @@
 // The file system's arithmetic (src/core/files.js): the tree, what a folder holds, where a folder may go, orders, runs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { countOf, folderCounts, folderFits, folderKids, folderPath, notCompared, runOf, sortBenches } from '../../src/core/files.js';
+import { countOf, folderCounts, folderFits, notCompared, runOf, sortBenches } from '../../src/core/files.js';
+import { docKind, folderKids, folderPath, folderStats, nameOrder } from '../../../shared/core/folders.js';
 
 import { diffProject, merge3 } from '../../../shared/io/merge.js';
 
@@ -115,4 +116,26 @@ test('the kinds of file the comparison does not know are named, those it knows a
     assert.ok(notCompared(format), format);
   }
   for (const known of ['jekray', 'jekfilm', 'jekoptic', 'jekrf', 'jekrfd', undefined, null, 'toString']) assert.equal(notCompared(known), '', String(known));
+});
+
+test('names: the numbers in them are in order as numbers (SU-78)', async () => {
+  assert.deepEqual(['Trap 10', 'Trap 2', 'trap 1', 'Trap 20'].sort(nameOrder), ['trap 1', 'Trap 2', 'Trap 10', 'Trap 20']);
+});
+test('a folder with all the folders inside it, each after the one it is in; words for many of a thing', async () => {
+  const { folderTree, manyOf } = await import('../../src/core/files.js');
+  const F = [{ id: 'c', parent_id: 'b' }, { id: 'a', parent_id: null }, { id: 'b', parent_id: 'a' }, { id: 'z', parent_id: null }].map(f => ({ name: f.id, ...f }));
+  assert.deepEqual(folderTree(F, 'a').map(f => f.id), ['a', 'b', 'c']);
+  assert.deepEqual(['bench', 'box', 'coating', 'part studio'].map(manyOf), ['benches', 'boxes', 'coatings', 'part studios']);
+});
+
+test('what a file is, for the list’s Kind column and its order, and a kind in the plural', async () => {
+  const { kindMany, sortBenches } = await import('../../src/core/files.js');
+  assert.deepEqual([{ tool: 'jekray' }, {}, { tool: 'jekoptic' }, { tool: 'file', name: 'Cage plate.stl' }, { tool: 'file', name: 'plain' }].map(docKind), ['JEKray bench', 'JEKray bench', 'Optical design', 'STL file', 'File']);
+  assert.deepEqual(['JEKray bench', 'Coating', 'Box', 'STL file', 'Folder'].map(kindMany), ['JEKray benches', 'coatings', 'boxes', 'STL files', 'folders']);
+  assert.equal(sortBenches([{ id: 1, name: 'b', tool: 'jekray' }, { id: 2, name: 'c', tool: 'jekfilm' }, { id: 3, name: 'a', tool: 'jekray' }], 'kind').map(b => b.id).join(), '2,3,1');
+});
+test('a folder’s row: what is in it, when anything inside was last changed, and how much it all is', async () => {
+  const s = folderStats([{ id: 'a', parent_id: null, created_at: 5 }, { id: 'b', parent_id: 'a', created_at: 90 }, { id: 'c', parent_id: null, created_at: 7 }], [{ folder_id: 'b', updated_at: 40, size_bytes: 3 }, { folder_id: 'a', updated_at: 20, size_bytes: 4 }, { folder_id: null, updated_at: 99, size_bytes: 9 }]);
+  assert.deepEqual([s.get('a').items, s.get('a').changed, s.get('a').size], [2, 40, 7]);
+  assert.deepEqual([s.get('b').items, s.get('b').changed, s.get('c').items, s.get('c').changed], [1, 40, 0, 7]);
 });

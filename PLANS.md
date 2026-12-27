@@ -15,22 +15,65 @@ How to keep it:
 
 ## In progress
 
-- **The reel bug ledger, in batches** (owner, 23 Dec 2026). The first batch is on main (fc13a9d3). Second, branch
-  `claude/reel-bugs-2`: RB-76 done; then the rest of the 3D drawing (RB-41/74, 73, 65, 44/60, 57, 64). After it RB-38, 40, 50
+- **JEKsuite's QA campaign: files and saving** (branch `claude/qa-jeksuite`; the owner's session, 25 Dec 2026). Syllabus agreed
+  (`jek/tools/jeksuite/test/usersim/SYLLABUS.md`), simulator built; the 62 visits come first, all fixing after them. Reset point
+  `pre-qa-jeksuite`: never push to it, merge into it or delete it. All visits made (76): findings in
+  `SUITE-BUGS.md`, summary and the owner's twelve decisions in `REPORT.md`, beside it. The owner said yes to all twelve
+  (26 Dec 2026; phones: pictures first). Built and on the branch: the faults confirmed, and decisions 1 to 6 and 8 to 11 (what is
+  repaired: the end of `SUITE-BUGS.md`). 12, phones: the owner said yes to the pictures. 7, a tab for each file: after all the rest (below). The owner also asked (26 Dec 2026) for JEKsuite's files to feel more like a
+  folder system: a design with pictures to agree first, before the repeat visits. Settled so far (owner, 26 Dec 2026): like Windows Explorer;
+  on a computer a click selects and a double-click opens (one tap on a phone). Built and on the branch: Files as folders, JEKsuite's home page and the switcher on its mark in every app. One
+  folder window for Save, Make a copy, files read in and Open from Files in every app; a note, with the way back, when a file takes another's place in an app's one tab. Share
+  from Files is not possible yet (JEKsuite has no way to make a link). The twelve repeat visits are made (every mark up) and what they still met is repaired (SU-130 to 137), but that the Bin forgets the folder of a file deleted with it, which needs the API. Main is merged in. The owner cannot deploy the API until about 3 Jan 2027, so the pages can go to main first, with the owner's yes: they work with the API as it is. What waits for the deploy (`npm run deploy` in `jek-api`, no migration of this branch's own): Delete for good and Empty the Bin (the page offers them once the API says it can), names in a team's activity, the export zip's name. Then put back in `jek/docs/jekray/jeksuite.md`, after "for its 30 days.": To make room sooner, **Delete for good** in its **⋯** menu, or in the details for several selected, or **Empty the Bin** at the top. Each asks first, naming what goes: its history goes too, and nothing brings it back. In a team, only its owner and admins can. Whether migration 0025 is live is not known, and
+  the owner is away from the computer they deploy from: every fix must work with the API before and after it (part F is visited on
+  both), and the owner deploys the API just before the push to main (owner, 26 Dec 2026).
+- **Modulation: one system for slow and fast** (owner, 24 Dec 2026). Sweeps, generators and the parts' own drives become
+  one signal into a part, by one clock and one law a part; the method (the bench retraced at each moment, or sidebands)
+  follows from the drive's speed against the light's; the views are Live, Slow motion and Steady state. Steps, each to main
+  by itself:
+  1. Parity tests and one clock: on main (08849561). `test/node/physics-drive-parity.test.mjs` holds where the three agree
+     (any one drive on one modulator, 1 Hz to 1 GHz) and, as `todo`, where they do not.
+  2. One drive input a part: on main (26c9596d). `applyDrive` is the one law, and the bench is set by it
+     (`driveOn`, `engines/elec.js`); slow drives move on Play (owner, 26 Dec 2026), `ui/drives.js`.
+     `test/node/physics-drives-bench.test.mjs` holds the bench's light against the electronics'.
+  3. A fast drive on a wire makes sidebands: on main (5a0d8850). `core/fastdrive.js` (a part's law over a drive's
+     cycle, taken apart), `fastPlan` in `engines/elec.js` (which drives go on the light, by the light's time across the bench);
+     mirrors, choppers, horns, noise and servo loops stay with levels. In free space an EOM's own drive runs half a cycle
+     from a generator's (a sign, kept: turning it would turn the lock signals of saved benches).
+  4. Several drives at once, and one drive with two unrelated frequencies: on main (500f4ad0; done before 3, owner
+     26 Dec 2026). `drivesTogether`, `jointLight` in `engines/elec.js`;
+     `test/node/physics-drives-together.test.mjs`. Three unrelated frequencies that all interact are refused.
+  5. The three views, one switch beside Play for the whole bench (Steady state, Live, Slow motion): on main. `ui/view-switch.js`,
+     `ui/drives.js`, `state/clock.js`; the means `engines/steady.js`, a moment's light `engines/travel.js`;
+     `test/node/physics-view.test.mjs`. Left: a Particle is solved with each driven part at its average setting, and
+     sidebands do not beat at it (docs, Scattering).
+  6. Servo loops on the same laws and clock, their solver their own. (Sweeps and servo loops still trace the whole bench at
+     each step: `engines/drive-reach.js` is for the drives' levels alone.)
+- **The reel bug ledger, in batches** (owner, 23 Dec 2026; paused 24 Dec for the modulation work). The first batch and RB-76
+  are on main (fc13a9d3, 8eb9612e). Next the rest of the 3D drawing (RB-41/74, 73, 65, 44/60, 57, 64). After it RB-38, 40, 50
   and 70, each with a plan agreed first. The statuses are on `claude/reel-bug-ledger`.
 
 ## Decided, not started
 
+- **JEKray's third QA campaign: modulation and time** (owner, 27 Dec 2026). Starts once the servo work (`claude/servo-views`) is on
+  main: it changes how locked benches read, and visits made before it would be made twice. Proposed, not yet agreed: about 60
+  visits (finding the time switch, whether detector, scope and light agree in each view, mixed benches, changes while playing,
+  servo locks, old benches and refusals, a slow machine), and scripts for every example's readings before and after and for speed.
+  Found while scoping: of the 53 examples only lockin-absorption, mm-wave-heterodyne and whole-experiment show the switch on opening.
+
+- **What the web site's QA left** (landed 27 Dec 2026; reset point `pre-qa-website`: never push to it, merge into it or delete it; findings in
+  `.github/site-visits/LEDGER.md`). Order of importance (owner): custom work, products, JEKray; cuts before additions. RF lenses are off the
+  site, and their quotes off in JEKray (`QUOTING` in `src/io/order.js`), until there is the expertise. Waiting for facts from the owner: the
+  photodetector's bandwidth and noise, a rough price for custom work, a "from" price for universities, more photos and
+  the story for the light source's page (`jek/projects/metasenz.html`: who it was for, a measured result), and `work.html` (unlinked, still with "To fill in").
 - **What JEKray's second QA campaign left for later** (owner, 24 and 25 Dec 2026; the numbers are the report's, the details in
   `jek/tools/jekray/test/usersim/SPEED-BUGS.md`). 35: a Scan of the field worked out several steps at once (SP-91). 37:
   degenerate cavities' old samples. 40: scan curves kept over a reload. 44: flying with the mouse. 46: the speed misses left
   on a slow laptop, and a laser of hundreds of passes, whose trace still holds the page 3 to 8 s. Full detail always: no
   fix may thin rays, coarsen the field or simplify 3D to gain speed. Settled as no: 17 (the 2D/3D buttons keep moving with
   the panel) and 45 (no line from a part down to the table). Never push to, merge into or delete `pre-qa-campaign-2`.
-
-- **JEKcad, left from its QA campaign** (landed 25 Dec 2026 as 0.13.0; reset point `pre-qa-jekcad`, never push to it). Waiting for the
-  owner's answer: tie an outline's closing edge that is almost upright or level (CB-228), and keep the level tie when a slot's length is
-  typed (CB-227); both recommended. The faults left in shared code and the known gaps are in `jek/tools/jekcad/test/usersim/REPORT.md`.
+- **JEKcad, left from its QA campaign** (landed 25 Dec 2026 as 0.13.0; reset point `pre-qa-jekcad`, never push to it): the faults in
+  shared code and the known gaps, in `jek/tools/jekcad/test/usersim/REPORT.md`.
 - **Vapour cell: rate equations over every Zeeman sublevel** (owner, 22 Dec 2026; pinned, not needed now). Replaces each
   hyperfine line saturating on its own (`cellPlan` / `evalPlan` in `core/nlc.js`) for a cell with no field: populations
   of every m sublevel of the ground and excited levels, Clebsch-Gordan strengths, decay by the branching ratios, and
@@ -55,6 +98,15 @@ merge into it or delete it. Next: real users on the same tasks, then perhaps a s
 - A plan for the field's own readouts (US-54, overhaul 3), for the owner to agree before it is built.
 - Left as they are: US-91, 171, 172, 223, 248.
 
+### A tab for each cloud file (owner asked, 26 Dec 2026; not built)
+The owner's decision, 26 Dec 2026: to be built after the rest of JEKsuite's campaign, as a piece of its own with its own testing. Until then a file that takes another's place in the
+one tab says so, with the way back.
+Done first: each cloud document's unsent changes are kept under its own id. The tabs themselves wait on two things that put work at
+risk or send people to the wrong tab. A page opened for one file starts from the browser's one autosave, which may be a file still open
+and unsaved in another tab, and sends that file's changes as it leaves it. The hand-overs (`#take`, `#place-optic`, `#place-rfd`, `#design`, and a
+coating put on a face) and JEKsuite's Open find an app by its one tab name (`jekray`, `jekfilm`…), so with a name for each file they
+would open a new tab beside the bench they are meant for.
+
 ## Later (agreed as the proper model, not scheduled)
 
 - **Coherent ray sums in Rays.** Rays carry no phase today, so in Rays a detector reached by one laser's light by two
@@ -67,17 +119,20 @@ merge into it or delete it. Next: real users on the same tasks, then perhaps a s
 
 ## Known problems
 
-- The browser check "View › Zoom to selection in 3D moves the 3D camera, not the 2D view behind it" failed once on GitHub
-  (25 Dec 2026, `6004b1e8`, 1 of 2), having passed on the same commit half an hour before. Not reproduced in 12 repeats on a
-  loaded machine, nor with drawing held back 250 ms; the log does not say which half failed. The 2D view moves in the same
-  steps with and without that commit's change to `resize`, so it is not that.
+<<<<<<< HEAD
+||||||| 6004b1e8
+=======
+  changed nothing of JEKray's own. Why was not seen: the log cuts the reason off.
+- JEKray's browser check 'A photodiode’s Roll view while a sweep plays…' failed once on main (25 Dec 2026, run 51820420615, first try) and passed on the re-run. It may read the plot after only four of the sweep's eight steps on a slow machine: not proved.
+- JEKray's own merge dialog (`io/cloud.js`) still counts by `m.taken`, and says Fork; JEKsuite counts what it lists (`mergeCount`) and says Make a copy.
+- JEKsuite's Upload (`ui/home.js`) makes its file input held by nothing, as JEKcad's was (CB-246): now and then its window may not open.
+>>>>>>> origin/main
 - A script that puts another bench in place of the one on the page leaves the old bench's name in the box at the top (`adoptBench`, `ui/tabs.js`), until an Undo and Redo.
 - A bench with cubes traces more slowly in Gaussian beams since the light is shared between faces (US-305): split-laser about 14 to 46 ms a trace, whole-experiment 14 to 56 ms. A mask behind another cut takes 25 to 40 ms (`litShare`'s lattice, `engines/beam-cut.js`).
 - An unpolarised pulse's s and p halves are added as fields (`engines/pulse.js`, from reading, not tested): a crystal and then a polariser may show interference that is not there.
 - Hikari J-LASF09's published table has 0.43 and 0.39 in 10 mm at 900 and 1000 nm between neighbours of 0.983 and 0.996, probably a misprint; kept as published.
 - N-SF11's extrapolated index at 100 nm is not a number.
 - Rays that leave a lens whose faces cross still count as in its glass, and so absorb along the air.
-- A detector gives no signal ("the light not followed through its drive") where a drive moves weak light across the bench's power floor: an EOM with sidebands of its own, driven slowly, at a 2% floor. The reading jumps as they drop out, and the drive's table (`driveTable`, `engines/elec.js`) cannot be fitted. At 0.2% it works. The table should be traced at a finer floor than the bench's, or say that the floor is why.
 - Where a Gaussian beam crosses a part's edge it is judged round, by its width across it in the bench plane, though past a slanted face its width up it is another.
 - The browser check “What a sweep keeps for its steps…” failed twice on GitHub (run 51302212392, and at fc13a9d3) and passed when run again. The second time its log showed no kept step wrong, only not every step kept yet; it now waits for them. If it fails again a step is never kept.
 - The diffracted field is wrong for a beam sent in off a curved cavity's axis (0.807 in one case where the exact answer, and Gaussian beams, give 0.386).

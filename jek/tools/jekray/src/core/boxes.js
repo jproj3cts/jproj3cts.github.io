@@ -159,9 +159,14 @@ export function bxWallParts(doc) {
   return out;
 }
 /* is a wall open at (u along it, v up it)? Through one of its holes, or past its edge */
-export const bxWallOpen = (el, u, v) => Math.abs(u) > el.wall.len / 2 || Math.abs(v) > el.outer / 2 || el.wall.holes.some(([hu, hv, r]) => (u - hu) * (u - hu) + (v - hv) * (v - hv) < r * r);
+export const bxWallOpen = (el, u, v) => Math.abs(u) > el.wall.len / 2 || Math.abs(v) > el.outer / 2 || !!el.wall.round && u * u + v * v > el.wall.round * el.wall.round || el.wall.holes.some(([hu, hv, r]) => (u - hu) * (u - hu) + (v - hv) * (v - hv) < r * r);
 /* and how far inside an opening (positive) or onto the plate (negative) that point is: the field's mask */
-export const bxWallMargin = el => (u, v) => Math.max(Math.abs(u) - el.wall.len / 2, Math.abs(v) - el.outer / 2, ...el.wall.holes.map(([hu, hv, r]) => r - Math.hypot(u - hu, v - hv)));
+export const bxWallMargin = el => (u, v) => {
+  let m = Math.max(Math.abs(u) - el.wall.len / 2, Math.abs(v) - el.outer / 2);
+  if (el.wall.round) m = Math.max(m, Math.hypot(u, v) - el.wall.round);            // (a round plate: a photodetector's front ring)
+  for (const q of el.wall.holes) { const d = q[2] - Math.hypot(u - q[0], v - q[1]); if (d > m) m = d; }      // (asked thousands of times a trace: no list made)
+  return m;
+};
 /* what of the boxes the light depends on: the covered ones' walls and holes */
 export const bxLightKey = doc => JSON.stringify((doc.boxes || []).filter(b => b.collapsed && b.wall).map(b => [b.id, b.wall, b.angle, b.floor, b.holes || null]));
 /* the holes are placed again after a change made by hand (the page says so: setBxDue), and for a covered box that has none yet */

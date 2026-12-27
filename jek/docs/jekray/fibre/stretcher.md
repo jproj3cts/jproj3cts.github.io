@@ -25,7 +25,7 @@ with $$a = 10^{-\ell/20}$$ for an insertion loss $$\ell$$ (dB). The phase shows 
 
 ### A drive
 
-Wired to the [electronics](/jek/docs/jekray/electronics/), the drive sets the phase through time, worked out quasi-statically (see [Electronics: drives](/jek/docs/jekray/electronics/#drives)). A sine on the drive of an interferometer's arm makes its output swing between the fringes.
+Wired to the [electronics](/jek/docs/jekray/electronics/), the drive sets the phase through time (see [Electronics: drives](/jek/docs/jekray/electronics/#drives)). A sine on the drive of an interferometer's arm makes its output swing between the fringes.
 
 ## Settings
 

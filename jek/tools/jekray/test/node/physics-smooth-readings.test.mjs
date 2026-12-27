@@ -87,8 +87,8 @@ test('the field worker\u2019s levels: the bench set as the page had it at each, 
   const want = [-1, 0.4].map(v => { steerBench(135 + 0.05 * v, false); return fieldMw(); });
   steerBench(135, false);
   const got = E.detLevels([{ sets: [['M', { angle: 135 - 0.05 }, []]], ids: ['D'] }, { sets: [['M', { angle: 135 + 0.02 }, []]], ids: ['D', 'D'] }]);
-  assert.equal(got[0][0], want[0]);
-  assert.deepEqual(got[1], [want[1], want[1]]);
+  assert.equal(got[0][0].sum, want[0]);   // (each a detector: its power, its position outputs, its beats)
+  assert.deepEqual(got[1].map(q => q.sum), [want[1], want[1]]);
   assert.equal(getEl('M').angle, 135, 'the bench put back');
 });
 

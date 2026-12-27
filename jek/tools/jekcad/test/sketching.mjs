@@ -14,7 +14,7 @@ export async function checkSketching(b, base, ok, settled, shot) {
   const inSketch = async () => { await p.waitForFunction(() => window.JEKcad.app.sketch && window.JEKcad.app.sketch.F && !window.JEKcad.view.anim && !window.JEKcad.view.dirty, null, { timeout: 15000 }).catch(() => {}); await p.waitForTimeout(150); };
   const load = async d => { await p.evaluate(t => window.JEKcad.load(JSON.parse(t)), JSON.stringify(d || newDoc())); await settled(p); };
   const fresh = async () => { await load(); await p.click('[data-feature="sketch"]'); await p.click('.cad-frow-p[data-plane="top"]'); await inSketch(); };
-  const at = async uv => { const r = await p.evaluate(u => window.JEKcad.toScreen(u), uv), o = await p.locator('#over').boundingBox(); return [o.x + r[0], o.y + r[1]]; };
+  const at = async uv => { const r = await p.evaluate(async u => { for (let i = 0; i < 200 && window.JEKcad.view.anim; i++) await new Promise(r => setTimeout(r, 10)); return window.JEKcad.toScreen(u); }, uv), o = await p.locator('#over').boundingBox(); return [o.x + r[0], o.y + r[1]]; };
   const move = async uv => { const q = await at(uv); await p.mouse.move(q[0], q[1], { steps: 3 }); };
   const click = async (uv, o) => { const q = await at(uv); await p.mouse.move(q[0], q[1], { steps: 3 }); await p.mouse.click(q[0], q[1], o); };
   const pick = async (group, id) => { await p.click('[data-skgroup="' + group + '"]'); await p.click('[data-skpick="' + id + '"]'); };

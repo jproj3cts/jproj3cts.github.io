@@ -1,5 +1,6 @@
 import { getEl } from '../state/elements.js';
-import { getPath } from '../state/params.js';
+import { getPath, setParam } from '../state/params.js';
+import { CLOCK, CLOCK_ID } from '../state/clock.js';
 import { clamp } from '../../../shared/core/limits.js';
 
 /* ==========================================================================
@@ -40,8 +41,17 @@ export function stepOnDrop(name, fn) { stepDrops[name] = fn; }
    cavities with it), read by ui/panel-cavity.js */
 export const stepCav = new WeakMap();
 
-/* a step's key: the swept values, [[part id, path, value], …] in the run's order */
-export const stepKeyOf = sets => JSON.stringify(sets);
+/* a step's key: the swept values, [[part id, path, value], …] in the run's order (its time, sent with them where a drive
+   moves a part, goes with the step and is no value of its own) */
+export const stepKeyOf = sets => JSON.stringify(sets.filter(q => q[0] !== CLOCK_ID));
+/* the bench put at a step: each swept value set as the page sets it, and the drives at the step's time */
+export function setStep(sets) {
+  for (const [id, path, v] of sets) {
+    if (id === CLOCK_ID) { CLOCK.live = true; CLOCK.at = v; continue; }
+    const el = getEl(id);
+    if (el) setParam(el, path, v);
+  }
+}
 /* the step the bench is at now, if it is one of the run's; null otherwise */
 export function stepNow() {
   const R = stepStore.run;

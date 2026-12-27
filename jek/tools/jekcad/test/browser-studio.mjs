@@ -14,7 +14,7 @@ export async function checkStudio(b, base, ok, shot) {
   const J = (f, a) => q.evaluate(f, a), wait = ms => q.waitForTimeout(ms);
   const settle = async () => { await wait(300); await q.waitForFunction(() => window.JEKcad.regenIdle() && !window.JEKcad.app.busy, null, { timeout: 30000 }).catch(() => {}); await wait(150); };
   const load = async d => { await J(t => { const K = window.JEKcad; if (K.app.editing) K.closeDialog(); if (K.app.sketch) K.cancelSketch(); K.load(JSON.parse(t)); }, JSON.stringify(d)); await settle(); };
-  const at = async w => { const r = await J(w2 => window.JEKcad.project(w2), w), o = await q.locator('#over').boundingBox(); return [o.x + r[0], o.y + r[1]]; };
+  const at = async w => { const r = await J(async w2 => { for (let i = 0; i < 200 && window.JEKcad.view.anim; i++) await new Promise(r => setTimeout(r, 10)); return window.JEKcad.project(w2); }, w), o = await q.locator('#over').boundingBox(); return [o.x + r[0], o.y + r[1]]; };
   const click = async (w, o) => { const c = await at(w); await q.mouse.move(c[0], c[1]); await q.mouse.click(c[0], c[1], o); };
   const view = async v => { await J(k => window.JEKcad.viewFrom(k), v); await wait(600); };
   const text = s => J(k => { const e = document.querySelector(k); return e ? e.textContent : null; }, s);
@@ -241,7 +241,7 @@ export async function checkAsmRows(b, base, ok, shot) {
   await q.goto(base + '/jek/tools/jekcad.html?test');
   await q.waitForFunction(() => window.JEKcad && window.JEKcad.view.ready && window.JEKcad.app.regenCount > 0, null, { timeout: 60000 }).catch(() => {});
   const settle = async () => { await q.waitForTimeout(300); await q.waitForFunction(() => window.JEKcad.regenIdle() && !window.JEKcad.app.busy, null, { timeout: 30000 }).catch(() => {}); await q.waitForTimeout(200); };
-  const at = async w => { const r = await q.evaluate(w2 => window.JEKcad.project(w2), w), o = await q.locator('#over').boundingBox(); return [o.x + r[0], o.y + r[1]]; };
+  const at = async w => { const r = await q.evaluate(async w2 => { for (let i = 0; i < 200 && window.JEKcad.view.anim; i++) await new Promise(r => setTimeout(r, 10)); return window.JEKcad.project(w2); }, w), o = await q.locator('#over').boundingBox(); return [o.x + r[0], o.y + r[1]]; };
   await q.evaluate(t => window.JEKcad.load(JSON.parse(t)), JSON.stringify(block(40, 40, 10))); await settle();
   const s1 = await q.evaluate(() => window.JEKcad.file().tabs[0].id), s2 = await q.evaluate(() => window.JEKcad.addTab('studio')); await settle();
   await q.evaluate(t => { const K = window.JEKcad, d = JSON.parse(t); K.checkpoint(); K.app.doc.features.push(...d.features); K.changed(); }, JSON.stringify(block(10, 10, 15))); await settle();

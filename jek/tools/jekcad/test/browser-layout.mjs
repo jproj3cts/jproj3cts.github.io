@@ -18,7 +18,7 @@ export async function checkLayout(b, base, ok, shot) {
     const J = (f, a) => p.evaluate(f, a), wait = ms => p.waitForTimeout(ms);
     const settle = async () => { await wait(250); await p.waitForFunction(() => window.JEKcad.regenIdle() && !window.JEKcad.app.busy && !window.JEKcad.view.anim, null, { timeout: 30000 }).catch(() => {}); await wait(100); };
     const rect = s => J(k => { const e = document.querySelector(k); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height, r: r.right, b: r.bottom }; }, s);
-    const at = async w => { const r = await J(q2 => window.JEKcad.project(q2), w), o = await p.locator('#over').boundingBox(); return [o.x + r[0], o.y + r[1]]; };
+    const at = async w => { const r = await J(async q2 => { for (let i = 0; i < 200 && window.JEKcad.view.anim; i++) await new Promise(r => setTimeout(r, 10)); return window.JEKcad.project(q2); }, w), o = await p.locator('#over').boundingBox(); return [o.x + r[0], o.y + r[1]]; };
     const load = async d => { await J(t => window.JEKcad.load(JSON.parse(t)), JSON.stringify(d)); await settle(); };
     const dragTo = async (sel, x, y) => { const r = await rect(sel); await p.mouse.move(r.x + 14, r.y + 14); await p.mouse.down(); await p.mouse.move((r.x + x) / 2 + 14, (r.y + y) / 2 + 14, { steps: 3 }); await p.mouse.move(x + 14, y + 14, { steps: 4 }); await p.mouse.up(); await wait(80); };
     return { p, J, wait, settle, rect, at, load, dragTo, errs, close: () => ctx.close() };

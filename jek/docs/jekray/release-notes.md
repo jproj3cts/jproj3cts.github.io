@@ -9,14 +9,14 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 {% raw %}
 <div class="dx-releases">
 <p class="dx-lead">Choose an app to see its release history, newest first.</p>
-<nav aria-label="Release notes by app"><a href="#jekray">JEKray<span>v1.1</span></a> <a href="#jekion">JEKion<span>v1.0</span></a> <a href="#jekcad">JEKcad<span>v0.13.0</span></a> <a href="#jekfilm">JEKfilm<span>Milestones</span></a> <a href="#jeksuite">JEKsuite<span>Milestones</span></a></nav>
+<nav aria-label="Release notes by app"><a href="#jekray">JEKray<span>v1.1</span></a> <a href="#jekion">JEKion<span>v1.0</span></a> <a href="#jekcad">JEKcad<span>v0.13.1</span></a> <a href="#jekfilm">JEKfilm<span>Milestones</span></a> <a href="#jeksuite">JEKsuite<span>Milestones</span></a></nav>
 
 <section aria-labelledby="jekray">
 <h2 id="jekray">JEKray</h2>
 <div class="dx-release">
 <div class="dx-version"><h3 id="version-11">Version 1.1</h3><span>12 October 2026</span></div>
 <details>
-<summary>3D benches, STL models and data export <small>530 changes</small></summary>
+<summary>3D benches, STL models and data export <small>551 changes</small></summary>
 <details>
 <summary>Version highlights</summary>
 <ul>
@@ -31,6 +31,31 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 </ul>
 </details>
 <ul>
+<li>RF lenses are <b>no longer made to order</b> for now, so their panels no longer offer a quote. Designing them, and checking whether they can be made, work as before.</li>
+<li><b>Steady state, Live and Slow motion</b>: a bench with something driven has a switch at its foot for how it is seen in time. Steady state shows the average over a cycle, in the light drawn and on every photodiode, screen and camera. Live is real time. Slow motion slows any drive to a cycle in 4 s, and light modulated at gigahertz is seen going along the beam. The bench, its detectors and the scope show the same moment.</li>
+<li>A photodiode behind a driven modulator reads the <b>true average</b> and what it swings between, at any speed of the drive. It read the light at the drive’s average voltage where the drive was slow.</li>
+<li>The <b>oscilloscope</b> goes with the bench’s view: the settled waveform in Steady state, rolling in Live and Slow motion. Its Mode still holds it to Normal or Roll.</li>
+<li>A mirror changed from <b>steering to a piezo</b> moves with the wire it already had.</li>
+<li>A new <b>Photodetector</b> is our own <b>PDVA-Si</b>: its housing in 3D and in the trace, its 2.4 × 2.8 mm chip, the eight gains of its knob and its 3.3 V output, mounted connectors up or knob up. Model in its panel gives the general one. The photodetectors on your benches stay as they are.</li>
+<li>A photodetector’s or photodiode’s <b>active area</b> can be a rectangle.</li>
+<li>A <b>photodiode beside a beam’s middle</b> reads the part of the beam that lands on it. A beam of 2 mm radius centred 0.9 mm from a 1 mm diode reads 0.080 of its power, where it read 0.13, or 0.32 in the diffracted field.</li>
+<li>The lid and base of a <b>photodetector’s housing</b> stop light over the whole housing; their width and depth were swapped.</li>
+<li><b>Fast drives</b>: a modulator, laser, fibre stretcher or chip phase shifter wired to a generator now makes sidebands once its signal is quick against the light’s time across the bench, as its built-in drive does. A 20 MHz phase modulator before a path difference of 1 m reads a beat from either, where a generator gave none. Slow and fast drives work together.</li>
+<li><b>Shifted light in free space</b> (an EOM’s sidebands, an AOM’s order) now gains the phase of its own frequency over its path. A phase modulator before a Michelson with unequal arms gives the beat it should, where it gave none, and in the diffracted field weak sidebands are no longer dropped. Only benches with an EOM or AOM read differently; the PDH example’s diffracted-field signal moves by a few per cent.</li>
+<li><b>Save to cloud</b> asks where in a window of your folders: open one, make a new one, or take a team’s. <b>Make a copy</b> asks there too, and <b>File › Open from Files…</b> opens a bench from the same folders.</li>
+<li>The <b>JEKsuite</b> mark at the left of the bar opens a menu of its home page, your files, the apps and your account. <b>Files</b> there works like the folders on your computer: click to select, double-click to open, and cut, copy and paste.</li>
+<li>Beside the bench’s name the bar says whether it is <b>saved</b>: to the cloud and when, not yet, or in this browser only. A cloud bench is saved about 5 seconds after your last change, where it took up to 30.</li>
+<li>Changes made <b>offline</b> to a cloud bench are kept apart from what other tabs keep, and go up when JEKray next opens with a connection. <b>My benches</b> is now called <b>Files</b>.</li>
+<li><b>Compact instruments</b>: the oscilloscope, spectrum analyser, lock-in, signal generator, DC supply, noise source, servo and DAQ each have a <b>Size</b> in their panel. Compact draws one as a small module, a lock-in 80 × 60 mm where its case is 430 × 300, with the same settings, readings and wires. New ones start compact; the ones on your benches stay full size until you change them.</li>
+<li><b>Large benches</b> trace several times faster: a bench of 24 lasers, each with its modulator and photodiode, takes 0.05 s where it took 0.4 s, and what its photodiodes read with every modulator driven takes about 3 s where it took 3 minutes. No reading changes.</li>
+<li><b>Several drives at once</b>: a photodiode now follows modulators that change each other’s light together, such as one in each arm of an interferometer. One generator on both arms moves nothing, and two generators give their sums and differences. Before, their effects were always multiplied, two lasers modulated onto one photodiode included. A drive carrying two unrelated frequencies is followed too.</li>
+<li><b>Driven parts</b> stand on the bench where their signal puts them: lasers, AOMs, EOMs, fibre stretchers, chip phase shifters and mirrors on a piezo, as steering mirrors did. A drive of 5 Hz or slower, a chopper’s too, moves its part once you press <b>Play</b> in its panel or on the Sweeps dock, on the same clock as the sweeps. An AOM with 0 V on its RF input now sends nothing into its order.</li>
+<li>A <b>photodiode</b> behind a modulator no longer loses its signal where the light is weak enough to cross the bench’s power floor. The copies split from a modulated laser are modulated with it.</li>
+</ul>
+<details>
+<summary>Earlier changes <small>531</small></summary>
+<ul>
+<li>A <b>steering mirror</b> on a slow drive keeps time with sweeps and the scope’s Roll view, and a sweep’s diffracted field can be rendered ahead with the mirror moving. With the field shown the mirror used to stop most of its fields from ever being drawn; now each is worked out once and shown again every cycle.</li>
 <li>In <b>3D</b> the view turns about its middle and goes with the hand: drag down and the bench comes down, seen from higher up (it went the other way). Going back to 2D leaves the view as it was. A mirror’s back and edge are grey, so it no longer looks like a lens.</li>
 <li><b>Copies</b> made by Duplicate and Paste go to the nearest free place, where they landed on the parts they were copied from.</li>
 <li><b>Panels</b> put away with View › Panels stay away until you press Show panels at the bench’s edge. The overview map moves out of the way of parts, and Map brings it back. Names with no room are left out in 3D and on a small 2D view.</li>
@@ -51,10 +76,6 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <li><b>Opening, adding and copying</b>: the page opens in your theme with the bench drawn first, a part added is there at once, copying many parts no longer freezes the page, and Undo on a large bench is much quicker.</li>
 <li>The first <b>3D view</b> is got ready while the 2D bench goes on working. Turning from straight above no longer swings the view half round, a ring’s dot stays where you let go of it, the pointer over the empty table shows what a drag will do, and View › In 3D › Fly through the bench is new.</li>
 <li>In 3D the <b>diffracted field’s brightness</b> is right in a cavity and for unpolarised light. In the Fabry-Perot example it read about 30,000 times too high. The field of a thin beam shows as an unbroken line, bright against the dark table.</li>
-</ul>
-<details>
-<summary>Earlier changes <small>510</small></summary>
-<ul>
 <li>Behind <b>slits</b>, fringes far from the middle are as bright as they should be at Normal accuracy, the seventh of Young’s double slit reading 0.047 of the middle one where it read 0.202. Profiles and maps are read between the samples, and the light goes on through a lens with its power and fringes closer to the exact integral.</li>
 <li>Light on a <b>particle</b> away from a tight focus, or wider than about 10 µm, is right; it could be thousands of times too bright. A trapped sphere’s scattered power and radiation pressure come from Mie theory.</li>
 <li>The <b>diffracted field of many lasers</b> on one bench is drawn for every one of them. Twenty-four lasers of 1 mW read 9.2 mW on a detector and now read 22.0 mW.</li>
@@ -651,6 +672,18 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <section aria-labelledby="jekcad">
 <h2 id="jekcad">JEKcad</h2>
 <div class="dx-release">
+<div class="dx-version"><h3 id="jekcad-0-13-1">Version 0.13.1</h3><span>25 December 2026</span></div>
+<details>
+<summary>Release notes <small>3 changes</small></summary>
+<ul>
+<li>A line that ends on a point already there, upright or level but for a pixel or two, is made exactly so. An outline closed a hair off straight no longer leans when a size is changed.</li>
+<li>A slot drawn level or upright is held so, whether its length is clicked or typed.</li>
+<li>Now and then nothing happened when a file or a picture was to be chosen: its window opens every time.</li>
+</ul>
+</details>
+</div>
+
+<div class="dx-release">
 <div class="dx-version"><h3 id="jekcad-0-13-0">Version 0.13.0</h3><span>25 December 2026</span></div>
 <details>
 <summary>Release notes <small>17 changes</small></summary>
@@ -720,6 +753,8 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 </details>
 </div>
 
+<details class="dx-history">
+<summary><span>See more…</span><span>See less</span></summary>
 <div class="dx-release">
 <div class="dx-version"><h3 id="jekcad-0-9-0">Version 0.9.0</h3><span>12 November 2026</span></div>
 <details>
@@ -732,8 +767,6 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 </details>
 </div>
 
-<details class="dx-history">
-<summary><span>See more…</span><span>See less</span></summary>
 <div class="dx-release">
 <div class="dx-version"><h3 id="jekcad-0-8-0">Version 0.8.0</h3><span>11 November 2026</span></div>
 <details>

@@ -10,7 +10,7 @@
 <meta name="description" content="JEKion: a charged-particle optics simulator in the browser. Electrodes, ion traps, lenses and time-of-flight, solved and flown live.">
 <script>if (location.hostname === 'www.jeksys.net') location.replace('https://jeksys.net' + location.pathname + location.search + location.hash);</script>
 <link rel="icon" type="image/png" href="/jek/assets/img/favicon.png">
-<link rel="stylesheet" href="/jek/assets/css/jek.css?v=20261206d">
+<link rel="stylesheet" href="/jek/assets/css/jek.css?v=20261227a">
 <link rel="stylesheet" href="shared/base.css">
 <link rel="stylesheet" href="jekion/style.css">
 </head>
@@ -21,7 +21,7 @@
   <div class="rt-wrap">
     <div class="rt-toolbar" role="toolbar" aria-label="JEKion controls">
       <div class="rt-row rt-bar">
-        <a class="ion-space" id="btnSpace" href="/jek/tools/jeksuite.html" target="jeksuite" title="JEKsuite: every bench of every app, in the cloud (in its own tab)"><span class="ion-spacemark" aria-hidden="true"></span>JEKsuite</a>
+        <a class="rt-switch" id="btnSpace" href="/jek/tools/jeksuite.html" target="jeksuite" title="JEKsuite: your files, the apps and your account"><span class="rt-switchmark" aria-hidden="true"></span><span class="rt-switchword">JEKsuite</span></a>
         <h1 class="rt-title"><a href="/jek/products/design-software/jekion/" title="About JEKion: its product page"><span class="jek-wm">JEK<b>ion</b></span></a></h1>
         <div class="rt-menubar" role="group" aria-label="Menus">
         <div class="rt-more rt-phonegone">
@@ -29,15 +29,16 @@
           <div class="rt-menu rt-imenu" id="fileMenu" role="menu" hidden>
             <button type="button" role="menuitem" id="btnNew" data-icon="new">New bench</button>
             <button type="button" role="menuitem" id="btnOpen" data-icon="open">Open a .jekion file…</button>
+            <button type="button" role="menuitem" id="btnOpenFiles" class="rt-cloud" data-icon="folder" data-need="account" data-what="open your files in the cloud" hidden title="A bench of yours or your team’s in the cloud, chosen from its folders">Open from Files…</button>
             <button type="button" role="menuitem" data-icon="gallery" data-click="btnExamples">Open an example…</button>
             <button type="button" role="menuitem" id="btnSnaps" data-icon="history" title="Copies this browser kept as you worked: open one to go back to it">Earlier versions…</button>
             <div class="sep"></div>
             <button type="button" role="menuitem" id="btnSaveFile" data-icon="save" data-need="account" data-what="save the bench as a file">Save as .jekion<span class="k">Ctrl+S</span></button>
             <button type="button" role="menuitem" data-icon="link" data-click="btnShare" data-need="pro" data-what="share a link">Share a link…</button>
             <div class="sep"></div>
-            <button type="button" role="menuitem" id="btnCloudList" class="rt-cloud" data-icon="cloud" hidden title="Every bench in the cloud, JEKion’s and JEKray’s, on JEKsuite (it opens in its own tab)">My benches on JEKsuite…</button>
+            <button type="button" role="menuitem" id="btnCloudList" class="rt-cloud" data-icon="cloud" hidden title="Every file in the cloud, of every app, on JEKsuite (it opens in its own tab)">Files…</button>
             <button type="button" role="menuitem" id="btnCloudSave" class="rt-cloud" data-icon="upload" data-need="pro" data-what="save to the cloud" hidden title="Put this bench in the cloud, where it saves as you work and keeps its history">Save to cloud</button>
-            <button type="button" role="menuitem" id="btnCloudFork" class="rt-cloud" data-icon="fork" hidden title="Carry on in a new cloud bench, leaving this one as it is">Fork this bench…</button>
+            <button type="button" role="menuitem" id="btnCloudFork" class="rt-cloud" data-icon="fork" hidden title="Carry on in a new cloud bench, leaving this one as it is">Make a copy…</button>
             <button type="button" role="menuitem" id="btnCloudHist" class="rt-cloud" data-icon="history" hidden title="Its versions in the cloud, on JEKsuite: open, compare or restore one (it opens in its own tab)">History of this bench…</button>
             <div class="sep"></div>
             <button type="button" role="menuitem" id="btnImportCad" data-icon="cube" title="Each body of a STEP file becomes an electrode of its own; an STL file one electrode">Import electrodes (.step, .stl)…</button>
@@ -143,6 +144,7 @@
         </div>
         <div class="rt-more rt-file">
           <input class="rt-name" id="projName" type="text" aria-label="Bench name" spellcheck="false">
+          <span class="rt-saved short" id="savedLine"></span>
         </div>
         <div class="rt-group rt-right">
           <button class="rt-btn rt-tbl" id="btnShare" data-icon="share" data-need="pro" data-what="share a link" title="Your share links, and a new one that opens this bench as it is now (a free account keeps three at once; JEKrayPro any number)">Share</button>
@@ -216,7 +218,7 @@
   </dialog>
   <dialog class="rt-dialog rt-wide" id="subDialog" aria-labelledby="subTitle">
     <h2 id="subTitle">JEKrayPro</h2>
-    <p>Keep your benches in the cloud, from every JEK app: open them on any computer, go back to any earlier version, fork one to try an idea without touching the original, and organise them in folders in JEKsuite. Keep your own parts and assemblies to use on any bench, work with a team in a shared workspace, and make any number of share links. The optimisers and tolerancing, scripts and File › Export › Data need JEKrayPro too. Saving files, the other exports and the rest of the work in the apps need only a free account.</p>
+    <p>Keep your benches in the cloud, from every JEK app: open them on any computer, go back to any earlier version, copy one to try an idea without touching the original, and organise them in folders in JEKsuite. Keep your own parts and assemblies to use on any bench, work with a team in a shared workspace, and make any number of share links. The optimisers and tolerancing, scripts and File › Export › Data need JEKrayPro too. Saving files, the other exports and the rest of the work in the apps need only a free account.</p>
     <p class="rt-founding"><b>Founding member price.</b> Subscribe while JEKray is in its open beta and you keep the price you start on for as long as your subscription carries on, whatever later prices are.</p>
     <div id="subPlans"></div>
     <p class="rt-subsmall">Prices include VAT where it applies. Payment is taken securely by Stripe; cancel any time from Billing in the account menu. By subscribing you agree to the <a href="/jek/terms.html" target="_blank">JEKrayPro Terms</a>.</p>
@@ -321,7 +323,8 @@
     <div class="rt-actions">
       <button class="rt-btn" id="ccTheirs" type="button">Open the newer one</button>
       <button class="rt-btn" id="ccCopy" type="button">Keep mine as a copy</button>
-      <button class="rt-btn primary" id="ccMine" type="button">Save mine over it</button>
+      <button class="rt-btn" id="ccMine" type="button">Save mine over it</button>
+      <button class="rt-btn" id="ccLater" type="button">Decide later</button>
     </div>
   </dialog>
 

@@ -4,7 +4,7 @@ import { deg } from '../core/maths.js';
 import { V } from '../state/project.js';
 import { FIBRE_COLOUR, getEl } from '../state/elements.js';
 import { frame, toWorld } from '../core/mask.js';
-import { lastTrace } from '../engines/trace.js';
+import { netOnShow } from '../engines/steady.js';
 import { bodyFill, ctx, getCss, portFill, portR, portsInUse, removeFibre, selInk, sx, sy, untinted } from './render.js';
 import { netPower, pkey, portWorld } from '../engines/fibre.js';
 import {
@@ -185,7 +185,7 @@ function picDrawSpectrum(cv, lams, T, marks, title) {
 function picReadout(el) {
   const rows = portRows(el), K = PIC_KINDS[el.kind];
   if (el.kind === 'pd') {
-    const net = lastTrace.net, mw = net ? netPower(net.pd.get(el.id), net.keys) : 0, mA = mw * el.resp, Vo = mA * 1e-3 * el.gain;
+    const net = netOnShow(), mw = net ? netPower(net.pd.get(el.id), net.keys) : 0, mA = mw * el.resp, Vo = mA * 1e-3 * el.gain;
     rows.unshift(['Optical power', fmtMw(mw)], ['Photocurrent', (+mA.toPrecision(4)) + ' mA'], ...(el.diode ? [] : [['Output', (+Math.min(Vo, el.vmax).toPrecision(4)) + ' V' + (Vo > el.vmax ? ', at its limit' : '')]]));
   }
   if (el.kind === 'ring' || el.kind === 'ringad') {

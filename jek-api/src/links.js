@@ -47,7 +47,7 @@ export const linkCount = async (env, user) => (await env.DB.prepare('SELECT COUN
 export async function create(req, env, user) {
   const plan = await hasPlan(env, user);
   if (!plan && (await linkCount(env, user)) >= FREE_LINKS) {
-    throw new ApiError(402, 'free_links_used', `A free account keeps ${FREE_LINKS} share links at once: delete an old one (My benches, My links), or JEKrayPro has them without a limit.`);
+    throw new ApiError(402, 'free_links_used', `A free account keeps ${FREE_LINKS} share links at once: delete an old one (My files, My links), or JEKrayPro has them without a limit.`);
   }
   const body = await readJson(req);
   const data = body.data;

@@ -17,7 +17,7 @@ export async function checkPanels(b, base, ok, shot) {
   const settle = async () => { await wait(300); await q.waitForFunction(() => window.JEKcad.regenIdle() && !window.JEKcad.app.busy, null, { timeout: 60000 }).catch(() => {}); await wait(150); };
   const load = async d => { await J(t => { const K = window.JEKcad; if (K.app.editing) K.closeDialog(); if (K.app.sketch) K.cancelSketch(); K.load(JSON.parse(t)); }, JSON.stringify(d)); await settle(); };
   const over = async p => { const o = await q.locator('#over').boundingBox(); return [o.x + p[0], o.y + p[1]]; };
-  const at = async w => over(await J(w2 => window.JEKcad.project(w2), w));
+  const at = async w => over(await J(async w2 => { for (let i = 0; i < 200 && window.JEKcad.view.anim; i++) await new Promise(r => setTimeout(r, 10)); return window.JEKcad.project(w2); }, w));
   const click = async w => { const c = await at(w); await q.mouse.move(c[0], c[1]); await wait(60); await q.mouse.click(c[0], c[1]); await settle(); };
   const view = async v => { await J(k => window.JEKcad.viewFrom(k), v); await wait(600); };
   const start = async t => { await q.click('[data-feature="' + t + '"]'); await settle(); };
@@ -48,7 +48,7 @@ export async function checkPanels(b, base, ok, shot) {
   await load(topped(60, 40, 10).d); await view('top'); await start('hole'); await click([30, 20, 10]);
   { const o = await q.locator('#holeSizes').boundingBox(); await q.mouse.dblclick(o.x + o.width / 2, o.y + o.height / 2, { delay: 40 }); }
   await settle(); await q.waitForFunction(() => window.JEKcad.app.sketch && window.JEKcad.app.sketch.F, null, { timeout: 10000 }).catch(() => {}); await wait(600);
-  const pts = () => J(() => window.JEKcad.app.sketch.f.ents.filter(e => e.t === 'point').length), sketchXY = async uv => over(await J(u => window.JEKcad.toScreen(u), uv));
+  const pts = () => J(() => window.JEKcad.app.sketch.f.ents.filter(e => e.t === 'point').length), sketchXY = async uv => over(await J(async u => { for (let i = 0; i < 200 && window.JEKcad.view.anim; i++) await new Promise(r => setTimeout(r, 10)); return window.JEKcad.toScreen(u); }, uv));
   r = [await pts()]; p = await sketchXY([50, 5]); await q.keyboard.press('p');
   await q.mouse.move(p[0], p[1]); await wait(60); await q.mouse.dblclick(p[0], p[1], { delay: 40 }); await wait(200); r.push(await pts());
   await wait(600); await q.mouse.click(p[0], p[1]); await wait(200); r.push(await pts(), await said(), await J(() => window.JEKcad.sk.undo.length));

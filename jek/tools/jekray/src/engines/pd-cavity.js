@@ -1,3 +1,4 @@
+import { pdArea } from '../core/pd-model.js';
 import { TEST_MODE } from '../../../shared/core/runtime.js';
 import { hooks } from '../core/hooks.js';
 import { STUDY, studyAnswer } from '../core/study.js';
@@ -7,7 +8,7 @@ import { cohGamma, lagOf, splitRoot } from '../core/coherence.js';
 import { project } from '../state/project.js';
 import { beamOn, getEl, lightMode } from '../state/elements.js';
 import { frame, toLocal } from '../core/mask.js';
-import { lastTrace, sourceLines, traceScene } from './trace.js';
+import { lastTrace, sourceLines, traceScene, sourceMw } from './trace.js';
 import { arrival3, cellShare, deviceCache, faceCells, faceSets, qpdAdd, qpdOut } from './fibre-face.js';
 import { popStats, qdht } from './field.js';
 import { cavLoops, cavSolved, findCavities } from './cavity.js';
@@ -67,21 +68,22 @@ function fieldCores(G, st, two) {
   for (let s = 4 * k; s < 3; s *= 4) out.push([x, y, s * wx, s * wy]);
   return out;
 }
-/* An arrival's power on the disc of radius a, of its own field of unit Jones vector, from the field's own samples: a clipped
+/* An arrival's power on the active area (F: pdArea, a disc or a rectangle), of its own field of unit Jones vector, from the field's own samples: a clipped
    beam's rings can be as fine as the samples, and a grid that reads the field between them loses part of the light. A round
    field: how much of it lies within each radius (each sample its own ring's), taken along each direction from where the
    beam lands as far as the disc reaches. A field on a square grid: its cells, those the rim crosses by their share */
-function fieldOnDisc(h2, a, cz) {
+function fieldOnDisc(h2, F, cz) {
+  const { a, b: hb, rect } = F;
   const vs = h2.vs || 0, hx = 1 / Math.sqrt(1 + vs * vs), ez = vs * hx, p = h2.p || 1, L = h2.ldy3 || cz;
   // (behind a slit, on samples between the field's own as far as the disc reaches)
-  const s = a + Math.abs(h2.ly), G = h2.sg.eng === '2d' ? field2Between(h2.G, s * Math.abs(p), a + Math.abs(h2.lz || 0) + Math.abs(vs) * s, 1024) : h2.G;
+  const s = a + Math.abs(h2.ly), G = h2.sg.eng === '2d' ? field2Between(h2.G, s * Math.abs(p), hb + Math.abs(h2.lz || 0) + Math.abs(vs) * s, 1024) : h2.G;
   // a step (x across, y up) of the beam's cross-section on the face (segFieldAt's, the other way round)
   const du = (x, y) => x / p, dv = (x, y) => (y + ez * L * x / p) / hx, u0 = h2.ly, v0 = h2.lz || 0;
   if (h2.sg.eng === '2d') {
-    const N = G.N, dx = G.ax.d, dy = G.ay.d, hu = Math.abs(dx / p) / 2, hv = dy / hx / 2, rim = Math.hypot(hu, hv), in2 = (u, v) => u * u + v * v <= a * a;
+    const N = G.N, dx = G.ax.d, dy = G.ay.d, hu = Math.abs(dx / p) / 2, hv = dy / hx / 2, rim = Math.hypot(hu, hv), in2 = (u, v) => rect ? Math.abs(u) <= a && Math.abs(v) <= hb : u * u + v * v <= a * a;
     let P = 0;
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-      const x = (i - N / 2) * dx, y = (j - N / 2) * dy, u = u0 + du(x, y), v = v0 + dv(x, y), r = Math.hypot(u, v);
+      const x = (i - N / 2) * dx, y = (j - N / 2) * dy, u = u0 + du(x, y), v = v0 + dv(x, y), r = rect ? Math.max(Math.abs(u) - a, Math.abs(v) - hb) + a : Math.hypot(u, v);
       if (r < a + rim) P += field2I(G, j * N + i) * (r < a - rim ? 1 : cellShare(in2, u, v, hu, hv));
     }
     return P * dx * dy;
@@ -101,6 +103,17 @@ function fieldOnDisc(h2, a, cz) {
   let P = 0;
   for (let m = 0; m < M; m++) {
     const th = 2 * Math.PI * (m + 0.5) / M, x = Math.cos(th), y = Math.sin(th), e = du(x, y), f = dv(x, y);
+    if (rect) {
+      // (between where this direction goes in through the rectangle's sides and where it comes out)
+      let r0 = 0, r1 = Infinity;
+      for (const [o, d, h] of [[u0, e, a], [v0, f, hb]]) {
+        if (Math.abs(d) < 1e-12) { if (Math.abs(o) > h) r1 = -1; continue; }
+        const s = (-h - o) / d, t = (h - o) / d;
+        r0 = Math.max(r0, Math.min(s, t)); r1 = Math.min(r1, Math.max(s, t));
+      }
+      if (r1 > r0) P += within(r1) - within(r0);
+      continue;
+    }
     const k = e * e + f * f, b = u0 * e + v0 * f, D = b * b - k * (u0 * u0 + v0 * v0 - a * a);
     if (!(D > 0)) continue;
     const s = Math.sqrt(D), r1 = (-b + s) / k;
@@ -119,14 +132,14 @@ export function detectorField(el, R) {
     return Object.assign({ sg, G, st, ly, p: sYx * -sg.b.dy + sYy * sg.b.dx }, arrival3(el, sg.b));
   });
   // a grid over the light, on the diode (round where each lands, above or below its centre too)
-  const a = el.length / 2;
+  const AR = pdArea(el), { a, b: hb, rect } = AR;
   let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
   const wins = hits.map(h2 => {
     const wx = (h2.st.wx || h2.st.w) / (Math.abs(h2.p) || 1), wy = h2.st.wy || h2.st.w, c = h2.lz || 0;
     u0 = Math.min(u0, h2.ly - 3 * wx); u1 = Math.max(u1, h2.ly + 3 * wx); v0 = Math.min(v0, c - 3 * wy); v1 = Math.max(v1, c + 3 * wy);
-    return [Math.max(h2.ly - 3 * wx, -a), Math.min(h2.ly + 3 * wx, a), Math.max(c - 3 * wy, -a), Math.min(c + 3 * wy, a)];
+    return [Math.max(h2.ly - 3 * wx, -a), Math.min(h2.ly + 3 * wx, a), Math.max(c - 3 * wy, -hb), Math.min(c + 3 * wy, hb)];
   });
-  u0 = Math.max(u0, -a); u1 = Math.min(u1, a); v0 = Math.max(v0, -a); v1 = Math.min(v1, a);
+  u0 = Math.max(u0, -a); u1 = Math.min(u1, a); v0 = Math.max(v0, -hb); v1 = Math.min(v1, hb);
   if (!(u1 > u0) || !(v1 > v0)) return out;
   // (arrivals that reach one another together, their grid as fine as the smallest of them needs where it lands)
   const N = 96, inSet = hits.map(() => null), E = hits.map(() => null);
@@ -134,7 +147,7 @@ export function detectorField(el, R) {
     const cores = set.flatMap(i => { const h2 = hits[i], p = h2.p || 1; return fieldCores(h2.G, h2.st, h2.sg.eng === '2d').map(([x, y, a1, b1]) => [h2.ly + x / p - a1 / Math.abs(p), h2.ly + x / p + a1 / Math.abs(p), (h2.lz || 0) + y - b1, (h2.lz || 0) + y + b1]); });
     const W = set.map(i => wins[i]).concat(cores), pts = [];
     const U = faceCells(u0, u1, N, W.map(w => w.slice(0, 2)), N), V = faceCells(v0, v1, N, W.map(w => w.slice(2)), N);
-    for (const { x: u, d: du } of U) for (const { x: v, d: dv } of V) if (u * u + v * v <= a * a) pts.push([u, v, du, dv]);
+    for (const { x: u, d: du } of U) for (const { x: v, d: dv } of V) if (rect || u * u + v * v <= a * a) pts.push([u, v, du, dv]);
     const S = { dA: pts.map(p => p[2] * p[3]), q: el.qpd ? pts.map(([u, v, du, dv]) => { const q = [0, 0, 0, 0]; qpdAdd(q, u, v, 1, el.gap, du, dv); return q; }) : null };
     for (const i of set) { const fn = segFieldAt(hits[i], sYx, sYy); inSet[i] = S; E[i] = pts.map(([u, v]) => fn(u, v) || [0, 0, 0, 0]); }
   }
@@ -154,7 +167,7 @@ export function detectorField(el, R) {
     return [re * w, im * w];
   };
   hits.forEach((h2, i) => {
-    const g = ov(i, i)[0], P = g > 0 ? fieldOnDisc(h2, a, sYx * h2.sg.b.dx + sYy * h2.sg.b.dy) * segW(h2.sg) / h2.sg.repr : 0;
+    const g = ov(i, i)[0], P = g > 0 ? fieldOnDisc(h2, AR, sYx * h2.sg.b.dx + sYy * h2.sg.b.dy) * segW(h2.sg) / h2.sg.repr : 0;
     if (P > 0) own[i] = Math.sqrt(P / g);
   });
   const read = wt => {
@@ -238,6 +251,8 @@ function keepAnswer(cache, id, key, r) {
   let bytes = 0; for (const v of c.got.values()) bytes += answerBytes(v);
   while (c.got.size > Math.max(ANSWERS_KEPT, steps) && (bytes > ANSWERS_BYTES || c.got.size > 4096 || !steps)) { const [k, v] = c.got.entries().next().value; bytes -= answerBytes(v); c.got.delete(k); }
 }
+/* what a detector's field answer is kept under, here and in the worker that makes it */
+export const detFieldKey = (J, el) => J.key + '|' + el.length + 'x' + (el.areaH || '') + cavLoadKey();
 /* its reading: at once in the tests and the worker, from the worker on the page (the tracer's
    meanwhile) */
 const detFieldCache = new Map();
@@ -245,8 +260,8 @@ export let detFieldGen = 0;                   // readings come in from the worke
 export function detectorFieldResult(el) {
   const J = popScreenPrep(el);
   if (!J) return { mw: 0, tones: [] };
-  const key = J.key + '|' + el.length + cavLoadKey();
-  return workerAnswer(detFieldCache, el, key, 'detector', () => detectorField(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep })), () => { detFieldGen++; });   // (the electronics read it again)
+  const key = detFieldKey(J, el);
+  return workerAnswer(detFieldCache, el, key, 'detector', () => detectorField(el, popRun(J.beams, J.srcs, { keep: J.keep })), () => { detFieldGen++; });   // (the electronics read it again)
 }
 
 /* ---------- The diffracted field on a fibre tip, a receiving horn or a spectrometer's entrance ----------
@@ -274,7 +289,7 @@ export let faceFieldGen = 0;
 export function faceFieldResult(el) {
   const J = popScreenPrep(el);
   if (!J) return [];
-  return workerAnswer(faceFieldCache, el, faceKey(el, J), 'face', () => faceFieldLegs(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep })), () => { faceFieldGen++; });
+  return workerAnswer(faceFieldCache, el, faceKey(el, J), 'face', () => faceFieldLegs(el, popRun(J.beams, J.srcs, { keep: J.keep })), () => { faceFieldGen++; });
 }
 /* the light at a fibre tip, a horn or a slit asked of the worker and not yet back: the page's trace has the light out of
    the fibre network as it was without it, while the worker traces with it worked out on the spot (the light a bench
@@ -292,7 +307,7 @@ export function fieldLeftOut(el) {
 /* the worker's answer for a face, its key with it */
 export function faceFieldJob(el) {
   const J = popScreenPrep(el);
-  return J ? { key: faceKey(el, J), r: faceFieldLegs(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep })) } : null;
+  return J ? { key: faceKey(el, J), r: faceFieldLegs(el, popRun(J.beams, J.srcs, { keep: J.keep })) } : null;
 }
 
 /* The screen's answer, now: for the optimiser, the tests and the export */
@@ -308,12 +323,12 @@ export function diffraction(el) {
   // (a study's step: asked of the field worker where the study can wait, and without the Strehl ratio, whose ideal is a
   // field run as long as the real one: strehlOf asks for that where it is what is measured)
   if (STUDY.step) {
-    const D = studyAnswer('screen|' + el.id + '|' + job.key, () => { liveScreens++; return popDiffraction(el, popRun(lastTrace.beams, job.srcs, { keep: job.keep }), { noStrehl: true }); },
+    const D = studyAnswer('screen|' + el.id + '|' + job.key, () => { liveScreens++; return popDiffraction(el, popRun(job.beams, job.srcs, { keep: job.keep }), { noStrehl: true }); },
       () => hooks.fwRequest('screen', 'screen:' + el.id, { id: el.id, noStrehl: true }).then(o => (o && o.key === job.key && o.D ? diffFns(o.D) : undefined)));
     return D || null;
   }
   liveScreens++;
-  const D = popDiffraction(el, popRun(lastTrace.beams, job.srcs, { keep: job.keep }));
+  const D = popDiffraction(el, popRun(job.beams, job.srcs, { keep: job.keep }));
   popScreenCache.set(el.id, { key: job.key, D });
   return D;
 }
@@ -325,20 +340,20 @@ export function strehlOf(el) {
   if (STUDY.step) {
     // (the ideal asked for beside the figures: the second field worker's)
     const job = (!D || D.strehlLeft) && popScreenPrep(el);
-    const I = job && studyAnswer('strehl|' + el.id + '|' + job.key, () => popStrehlIdeal(el, popRun(lastTrace.beams, job.srcs, { keep: job.keep })),
+    const I = job && studyAnswer('strehl|' + el.id + '|' + job.key, () => popStrehlIdeal(el, popRun(job.beams, job.srcs, { keep: job.keep })),
       () => hooks.fwRequest('strehl', 'strehl:' + el.id, { id: el.id }).then(o => (o && o.key === job.key ? o.I : undefined)));
     if (D && D.strehlLeft && I !== undefined) popStrehlSet(D, I);
     return D && !D.strehlLeft ? D.strehl : null;
   }
   if (!D) return null;
-  if (D.strehlLeft) { const job = popScreenPrep(el); popStrehlFill(el, popRun(lastTrace.beams, job.srcs, { keep: job.keep }), D); }
+  if (D.strehlLeft) { const job = popScreenPrep(el); popStrehlFill(el, popRun(job.beams, job.srcs, { keep: job.keep }), D); }
   return D.strehl;
 }
 /* A screen's trap, the same way: a sweep's steps leave it out unless the screen's Trap tab is open (trapLeft). */
 export function trapOf(el) {
   const D = diffraction(el);
   if (!D) return null;
-  if (D.trapLeft) { const job = popScreenPrep(el); popTrapSet(D, popTrapOf(el, popRun(lastTrace.beams, job.srcs, { keep: job.keep }))); }
+  if (D.trapLeft) { const job = popScreenPrep(el); popTrapSet(D, popTrapOf(el, popRun(job.beams, job.srcs, { keep: job.keep }))); }
   return D.trap || null;
 }
 function screenTrapLater(el, key, D) {
@@ -409,7 +424,7 @@ export function diffractionLater(el) {
     return { D: c ? c.D : null, busy: true };
   }
   if (!J0 || J0.key !== job.key) {
-    S.jobs.set(el.id, { key: job.key, el, gen: popRunGen(lastTrace.beams, job.srcs, { keep: job.keep }) });
+    S.jobs.set(el.id, { key: job.key, el, gen: popRunGen(job.beams, job.srcs, { keep: job.keep }) });
     hooks.showActivityNow();                 // a slice can run long: up before the first one
   }
   if (!S.timer) S.timer = setTimeout(function step() {
@@ -680,7 +695,7 @@ export function blockedPct(el) {
   let sent = 0;
   for (const id of ids) {
     const rays = ((lastTrace.emittedBy || {})[id] || 0) * ((lastTrace.raySc || {})[id] || 0), src = getEl(id);
-    sent += rays || (src ? Math.max(0, src.power || 0) : (lastTrace.srcMw || {})[id] || 0);
+    sent += rays || (src ? Math.max(0, sourceMw(src) || 0) : (lastTrace.srcMw || {})[id] || 0);
   }
   return sent > 0 ? 100 * ((lastTrace.blockedMw || {})[el.id] || 0) / sent : null;
 }

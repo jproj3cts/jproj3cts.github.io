@@ -45,8 +45,8 @@ The site should read as written by the people who build the things on it. Before
   general truth ("Not every measurement…"); a colon before a reveal; a triple of negatives ("no seats, no software,
   nothing to run"); taglines in pairs ("Designed together, built in-house").
 - **Headings name the page** ("Contact", "The team"), sentence case. One heading and one short line under it, not a
-  heading, tagline and lede stack. No small uppercase eyebrow above a heading unless it carries information (a
-  breadcrumb such as "Products · Photonics", a plan's name).
+  heading, tagline and lede stack. No eyebrows (small labels above a
+  heading) anywhere (owner, 27 Dec 2026).
 - **Buttons say what happens** ("Email us about a project", not "Start a conversation").
 - Keep the sand, orange and five-colour stripe: they are the JEK identity. Vary layouts by content (tables for specs and
   prices, a photo beside text for projects) rather than a grid of identical cards everywhere.
@@ -83,8 +83,8 @@ through `core/hooks.js`.
   (`draw`, `hit`, `panel`). Registries: `parts/registry.js` (`PARTS`; every palette's rows and groups are its parts' own
   `picker` and `groups`, `PALETTE_PARTS` / `PALETTE_GROUPS`: free space many parts, fibre `fcomp`, circuits `elec`, RF `rf`,
   photonic `pic`), `ui/parts/registry.js` (`PART_UI`).
-- **Physics**: ray/beam tracing `engines/trace.js` (by part type); diffracted field `field.js`, `field2d.js`,
-  `diffraction.js`; cavities `cavity.js`; fibre networks `fibre.js`, `fibre-face.js` (the Bragg grating's coupled-mode model in `core/fbg.js`); electronics `elec.js` (a steering mirror, `steer: true`, stands where its turn and tip inputs put it: posed for a trace by `steerOn`, its pose in the trace's key `steerKey`, rest in the file; slow drives played by `ui/steer.js`);
+- **Physics**: ray/beam tracing `engines/trace.js` (by part type; which surfaces a ray can meet at all `engines/reach.js`, by `surfCircle`: a new kind of surface must lie inside its circle; which light a driven part can change `engines/drive-reach.js`); diffracted field `field.js`, `field2d.js`,
+  `diffraction.js`; cavities `cavity.js`; fibre networks `fibre.js`, `fibre-face.js` (the Bragg grating's coupled-mode model in `core/fbg.js`); electronics `elec.js` (a part on a wire stands where its signal puts it: `applyDrive`, the one law an input, set for the length of a trace by `driveOn`, in the trace's key `driveKey`, rest in the file; a drive quick against the light's time across the bench is written on the light as sidebands, `core/fastdrive.js`, `fastPlan`; drives of 5 Hz or slower move on Play, `ui/drives.js`, on the clock in `state/clock.js`);
   photonic chips `pic.js`; RF `rf-design.js`, `rf-sweep.js`; lens design `lens-*.js`; one particle's scattering `scatter.js`
   (Mie `core/mie.js`, dipole array `core/dda.js`) and, for a Particle part (`parts/particle.js`), its scattered light on the bench
   `scatter-light.js` (a probe one step out, then a cone of rays to each part that sees it, launched at the end of `traceSceneOnce`
@@ -116,7 +116,7 @@ through `core/hooks.js`.
 - **Files in the cloud folders** (an .stl, .step, .zmx/.zar, .dxf or picture an app reads in, kept beside the projects: a
   `benches` row with tool `file`, bytes in R2, the latest upload only; API `jek-api/src/files.js`, migration 0023, which
   also made each old My parts row a project in a "My parts" folder — My parts itself is gone): used by JEKray, JEKcad and JEKsuite,
-  `../../shared/io/my-files.js` (`pickCloudFile`, the one dialog, opening on the project's folder, with From this computer and Keep it
+  `../../shared/io/my-files.js` (`pickCloudFile`, in the folder window, opening on the project's folder, with From this computer and Keep it
   in this folder too; `chooseFile` for apps that offer one button; `readCloudFile`, `newerCloudFile`). What took a file
   in keeps its own copy and `src { id, v, name }`, and offers a newer upload, never forced: JEKray's STL/STEP objects
   (`io/cloud-files.js`, `parts/stl.js` `src`), the .zmx dialog and stock lenses; JEKcad's Import feature, DXF and
@@ -303,11 +303,12 @@ new sections with `propTable`. When adding to a panel:
   Add automatic button counts only to the relevant editor's `src/io/usage-clicks.js`.
   JEKion's usage tokens are prefixed `ion-`, JEKfilm's (and JEKray's about JEKfilm) `film-`: the usage
   report's "Visits by app" (`byApp` in `jek-api/scripts/usage.mjs`) tells the apps apart by that prefix.
-- My benches is JEKsuite (`jek/tools/jeksuite.html`): every app's My benches opens it in the tab named `jeksuite`
+- Files is JEKsuite's file page (`jek/tools/jeksuite.html#files`): every app's Files… opens it in the tab named `jeksuite`
   (JEKray `openSpace` in `io/cloud.js`, JEKion `openCloudList`), and it opens a bench in its app's named tab at
   `#cloud=<id>[@v][:lens|rf|coat]`, or `#new[=lens|rf|coat]` (JEKray `startNewBench` in `ui/tours.js`, JEKion
-  `newProject`). The rail's apps open each app's launch page in JEKsuite (`#app=jekray|jekion`, `showApp` in
-  `jeksuite/src/ui/home.js`): its benches alone, the one picked beside them; New › Open opens the apps. The project browser’s
+  `newProject`). JEKsuite with nothing in its address is its home page (a tile for Files and each app, the last files); the files are at `#files`,
+  a folder at `#folder=<id>`; an old `#app=<id>` opens Files with that app's kind alone. Its mark in every app's bar opens the switcher
+  (`shared/ui/switcher.js`: home, Files, the apps, the account). On a computer a click selects a file and a double-click opens it; on a phone a tap opens. The project browser’s
   CSS lives in `jeksuite/style.css`. All five apps load `shared/base.css` before their own styles. JEKray keeps the
   merge dialog for a save conflict. JEKsuite compares versions and merges forks.
 - One account for every app: `jek/tools/shared/io/account.js` (sign-in incl. the email dialog, the account menu's
@@ -323,7 +324,9 @@ new sections with `propTable`. When adding to a panel:
 - `jek/tools/shared/base.css` is built into all five apps' pages, before each app's own `style.css`. After changing it, run
   `node build.mjs` in all five folders and commit the five built pages; CI's `build.mjs --check` fails for each app left out.
 - Saving to the cloud is one module, `jek/tools/shared/io/cloud-save.js` (`cloudSaver`), with `shared/core/bench-place.js` (which
-  bench is on the page), `shared/io/earlier.js` (Earlier versions) and `shared/io/share-links.js` (the Share window's links).
+  bench is on the page), `shared/io/earlier.js` (the autosave, a copy of its own for each cloud bench with changes not sent, `<store>:unsent:<id>`, and Earlier versions), `shared/io/saved-line.js` (the bar's line beside the name; its words, and the File menu's and the dot's, are `savedWords` in `cloud-save.js`) and `shared/io/share-links.js` (the Share window's links).
+- The window for saving to and opening from the cloud is one, `jek/tools/shared/ui/folder-window.js` (`folderWindow`; its arithmetic `shared/core/folders.js`): every app's first Save to cloud,
+  Make a copy, `pickCloudFile` and File › Open from Files… (`openFromFiles`). Its browser checks, run by each app's suite, are `shared/test/folder-window.mjs`.
 - Site search: the box in the nav bar (`_includes/site-nav.html`, `.nav-search`) sends `?q=` to `jek/search-results.html`, which reads
-  only the pages listed in its `PAGES`: add a new page there.
+  the pages listed in its `PAGES` (add a new page there), the JEKray and JEKcad docs' own indexes (`search.json`) and the calculators' names.
 - Thorlabs/vendor files are not committed; reproduce them in tests with synthetic text.

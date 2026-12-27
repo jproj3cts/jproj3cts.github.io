@@ -10,7 +10,7 @@ import { partTint } from '../core/part-colours.js';
 import { deg } from '../core/maths.js';
 import { DOVE_RATIO, V, extraSel, project, selectedId, setExtraSel, setSelectedId } from '../state/project.js';
 import { JACKETS } from '../core/looks.js';
-import { DET_HOUSING, detHoused } from '../core/det-housing.js';
+import { detBox, detHoused } from '../core/det-housing.js';
 import { isHoused, rotatorOD } from '../core/rotator-housing.js';
 import { FIBRE_COLOUR, NET_3D, getEl, heldWhole, holderPost, lightMode, lightOf, selected, srcBody, holderOf } from '../state/elements.js';
 import { benchName, linkPartner, onTab } from '../state/tabs.js';
@@ -20,6 +20,7 @@ import { SPEC_L, SPEC_W } from '../parts/spectrometer.js';
 import { frame, toLocal, toWorld } from '../core/mask.js';
 import { asmCheck, asmMembers, assemblies } from '../core/assembly.js';
 import { exporting, lastTrace, traceOther, zOf } from '../engines/trace.js';
+import { netOnShow, shownLight } from '../engines/steady.js';
 import { bodyTop, topView } from '../core/topview.js';
 import { mirrorSolid, partSolids } from '../core/part-solids.js';
 import { drawHalf, drawToolOverlay, labelBoxes, partsLocked, textEdit } from './drawings.js';
@@ -705,7 +706,7 @@ export function mixColour(all) {
    its part of it away again. Where only some of them reach, at the rim, there is their part of it alone */
 export const mixAlpha = (all, q, A) => { const t = all.reduce((v, o) => v + o.share, 0); let over = 0; for (let k = all.length - 1; all[k] !== q; k--) over += all[k].share; return t > 0 ? A * q.share / t / (1 - A * over / t) : 0; };
 function drawBeams(fieldShown) {
-  const B = lastTrace.beams;
+  const B = shownLight().beams;
   // (with Gaussian beams, each beam's envelope; in the diffracted field, a beam's only until its field is drawn in its place)
   // (just put to Rays, these stay until the rays are traced)
   const mode = lightMode() === 'rays' && traceOther() ? 'gauss' : lightMode();
@@ -826,7 +827,7 @@ const RAY_CHUNK = 30000;              // segments drawn into the layer per frame
    rays now; moving the view starts it afresh */
 const trail = { cv: null, last: null, key: '' };
 function drawTrail() {
-  const rays = lastTrace.rays, key = [V().cx, V().cy, V().scale, W, H, DPR, project.tab, lightLayer].join('|');
+  const rays = shownLight().rays, key = [V().cx, V().cy, V().scale, W, H, DPR, project.tab, lightLayer].join('|');
   if (typeof document.createElement !== 'function') return;
   const cv = trail.cv || (trail.cv = document.createElement('canvas')), c = cv.getContext('2d');
   if (cv.width !== canvas.width || cv.height !== canvas.height || trail.key !== key) {
@@ -846,7 +847,7 @@ function drawTrail() {
 }
 function drawRays() {
   if (figure && figure.noLight) return;                                  // a figure with the light left out
-  const rays = lastTrace.rays;
+  const rays = shownLight().rays;
   if (rays.length < RAY_LAYER_MIN || exporting || typeof document.createElement !== 'function') { drawRaysOn(ctx, rays); return; }
   // (while sweeps play the rays change every frame: drawn at the screen's own resolution then, and finer once they stop)
   const moving = hooks.playing(), frameKey = [W, H, DPR, project.tab, lightLayer, byPowerOn(), lightOf().rayWidth || 0, !!lightOf().glow, moving].join('|'), key = [V().cx, V().cy, V().scale, frameKey].join('|');
@@ -1130,16 +1131,21 @@ export const beamPowerShare = (seg, T, top) => (seg.w === undefined ? 1 : seg.w)
 /* An unpolarised source is traced as two beams, its s and p halves (pol 1 and 0), one on the other until a part treats
    them differently. One envelope stands for the pair wherever both run: the stronger, as a polariser may have stopped
    either. The other of the two is told here; a half on a path of its own (off a polarising cube) is nobody's other. */
-let halves = { beams: null, others: null };
+const halves = new WeakMap();
 export function otherHalf(b) {
-  const B = lastTrace.beams;
-  if (halves.beams !== B) {
-    const at = new Map(), others = new Set(), key = s => [s.src, s.nm, s.fo || 0, s.x0, s.y0, s.z0 || 0, s.dx, s.dy, s.len].map(v => typeof v === 'number' ? v.toPrecision(8) : v).join();
+  for (const B of [shownLight().beams, lastTrace.beams]) if (B && othersOf(B).has(b)) return true;
+  return false;
+}
+function othersOf(B) {
+  let others = halves.get(B);
+  if (!others) {
+    others = new Set();
+    const at = new Map(), key = s => [s.src, s.nm, s.fo || 0, s.x0, s.y0, s.z0 || 0, s.dx, s.dy, s.len].map(v => typeof v === 'number' ? v.toPrecision(8) : v).join();
     if (B && B.some(s => s.pol)) for (const s of B) if (!s.fan) { const k = key(s), q = at.get(k) || at.set(k, [[], []]).get(k); q[s.pol ? 1 : 0].push(s); }
     for (const [p, s] of at.values()) if (p.length && s.length) for (const b2 of Math.max(...s.map(x => x.w)) > Math.max(...p.map(x => x.w)) ? p : s) others.add(b2);
-    halves = { beams: B, others };
+    halves.set(B, others);
   }
-  return halves.others.has(b);
+  return others;
 }
 /* the strongest ray of each source on a tab, by source id: a ray's brightness is against its own
    launch, so a fibre tip fed through a lossy network is as bright as a laser, and a return beam
@@ -1147,7 +1153,7 @@ export function otherHalf(b) {
    no brightness at all: the faintest level is one step) */
 export function rayTops(rays, tab) {
   const tops = new Map();
-  for (const r of rays) if (r.bench === tab && r.w > (tops.get(r.src) || 0)) tops.set(r.src, r.w);
+  for (const r of rays.base || rays) if (r.bench === tab && r.w > (tops.get(r.src) || 0)) tops.set(r.src, r.w);
   return tops;
 }
 /* and all of them thinned where there are many (a dense fan, a cavity's hundreds of passes),
@@ -1237,7 +1243,7 @@ export function halfSize(el) {
   if (el.type === 'cube') return el.size / Math.SQRT2;
   if (el.type === 'prism') return el.shape === 'window' ? Math.hypot(el.size, el.thickness) / 2 : el.shape === 'dove' ? el.size * DOVE_RATIO / 2 : el.size * 0.72;
   if (el.type === 'crystal') { const o = crystalGeom(el).outline; return Math.max(...o.map(v => Math.hypot(v[0], v[1]))); }
-  if (detHoused(el)) return DET_HOUSING.w / 2;
+  if (detHoused(el)) { const B = detBox(el); return Math.max(-B.y0, B.y1); }
   if (isHoused(el)) return rotatorOD(el) / 2;
   if (el.type === 'detector') return Math.max(el.length / 2 + 1.5, 4);
   if (el.type === 'spectrometer') return SPEC_L;
@@ -1722,7 +1728,7 @@ function renderAll(stale) {
   if (exporting && !thumbing && !figure) drawCredit();
 }
 /* on an exported picture: where it was made */
-export let thumbing = false;                 // drawing My benches' picture of the bench: no credit line
+export let thumbing = false;                 // drawing My files' picture of the bench: no credit line
 export function setThumbing(v) { return (thumbing = v); }
 function drawCredit() {
   ctx.save();
@@ -2270,7 +2276,7 @@ export function squareTidy(F) {
 export const bez = (C, t) => { const u = 1 - t; return [0, 1].map(k => u * u * u * C[0][k] + 3 * u * u * t * C[1][k] + 3 * u * t * t * C[2][k] + t * t * t * C[3][k]); };
 /* the light a fibre carries, both ways, in mW; and its colour */
 export function fibreLight(F) {
-  const net = lastTrace.net;
+  const net = netOnShow();
   if (!net) return { mw: 0, colour: null };
   const mw = netPower(net.out.get(pkey(...F.a)), net.keys) + netPower(net.out.get(pkey(...F.b)), net.keys);
   const K = net.keys.find(k => (net.out.get(pkey(...F.a)) || new Map()).has(k.gk) || (net.out.get(pkey(...F.b)) || new Map()).has(k.gk));

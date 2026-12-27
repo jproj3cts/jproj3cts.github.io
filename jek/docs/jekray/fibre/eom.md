@@ -46,7 +46,7 @@ The sidebands are the same going backwards through it.
 
 ### A drive
 
-Wired to the [electronics](/jek/docs/jekray/electronics/), the mod input is a slow drive $$v$$ on top of the RF. In phase mode it adds a phase $$\pi v/V_\pi$$; in amplitude mode it adds to the bias, $$V_\pi$$ moving it 180°. $$V_\pi$$ is 5 V to begin with.
+Wired to the [electronics](/jek/docs/jekray/electronics/), the mod input is a drive $$v$$ on top of the RF, at any speed: a [fast one](/jek/docs/jekray/electronics/#fast-drives) makes sidebands as the RF does. In phase mode it adds a phase $$\pi v/V_\pi$$; in amplitude mode it adds to the bias, $$V_\pi$$ moving it 180°. $$V_\pi$$ is 5 V to begin with.
 
 ## Settings
 

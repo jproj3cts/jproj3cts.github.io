@@ -1,8 +1,9 @@
 import { splitRoot } from '../core/coherence.js';
 import { beamOn, getEl } from '../state/elements.js';
-import { lastTrace, raysLaunched, sourceLines } from './trace.js';
+import { lastTrace, raysLaunched, sourceLines, sourceMw } from './trace.js';
 import { arrivalField, arrivalWindow, deviceMemo, erfA, faceArrivals, groupsOf, notRead } from './fibre-face.js';
 import { SPEC_SENSORS } from '../parts/spectrometer.js';
+import { steadyFig } from './steady.js';
 
 /* ==========================================================================
    A spectrometer's reading. The light through its entrance (the part of each beam or ray on the slit, or a fibre entrance's core,
@@ -38,6 +39,8 @@ const inEntrance = (el, u, v) => el.entrance === 'fibre' ? Math.hypot(u, v) <= e
 
 /* the light through the entrance as lines: [{nm, mw, w, name}], with the power arriving on the face and through the entrance */
 export function specLines(el) {
+  const mean = steadyFig('spec|' + el.id);       // (driven light: its mean, engines/steady.js)
+  if (mean) return mean;
   return deviceMemo(el, () => {
     const lines = [], add = (src, nm, mw) => {
       if (!(mw > 0)) return;
@@ -74,7 +77,7 @@ export function specLines(el) {
       if (t.chief) continue;
       const src = getEl(t.id.split(':')[0]);
       if (!src || beamOn(src)) continue;
-      const root = splitRoot(src), mw = t.w * (root.power || 0) / (raysLaunched(src) * sourceLines(src).length);
+      const root = splitRoot(src), mw = t.w * (sourceMw(root) || 0) / (raysLaunched(src) * sourceLines(src).length);
       face += mw;
       const sz = t.dz ? t.dz / Math.hypot(1, t.dz) : 0, sinA = Math.hypot(t.dly || 0, sz);
       if (!inEntrance(el, t.y, t.z || 0) || sinA > sinNA + 1e-9) continue;
@@ -85,29 +88,35 @@ export function specLines(el) {
 }
 
 /* the array's reading: each pixel's wavelength, power (mW), electrons, and its noise; with what it saturates at */
+const specTraced = new WeakMap();
 export function specTrace(el, L = specLines(el)) {
-  return deviceMemo(el, () => {
-    const n = el.pixels, d = (el.wmax - el.wmin) / n, R = specResolution(el), t = el.tint * 1e-3;
-    const nm = new Float64Array(n), mw = new Float64Array(n), e = new Float64Array(n), raw = new Float64Array(n), sd = new Float64Array(n);
-    for (let i = 0; i < n; i++) nm[i] = el.wmin + (i + 0.5) * d;
-    for (const ln of L.lines) {
-      const W = Math.hypot(ln.w, R), s = W / (2 * Math.sqrt(2 * Math.LN2));
-      const i0 = Math.max(0, Math.floor((ln.nm - 6 * s - el.wmin) / d)), i1 = Math.min(n - 1, Math.ceil((ln.nm + 6 * s - el.wmin) / d));
-      for (let i = i0; i <= i1; i++) {
-        const a = (el.wmin + i * d - ln.nm) / (s * Math.SQRT2), b = (el.wmin + (i + 1) * d - ln.nm) / (s * Math.SQRT2);
-        mw[i] += ln.mw * 0.5 * (erfA(b) - erfA(a));
-      }
+  const had = specTraced.get(L), k = JSON.stringify(el);
+  if (had && had.k === k) return had.v;
+  const v = specTraceRaw(el, L);
+  specTraced.set(L, { k, v });
+  return v;
+}
+function specTraceRaw(el, L) {
+  const n = el.pixels, d = (el.wmax - el.wmin) / n, R = specResolution(el), t = el.tint * 1e-3;
+  const nm = new Float64Array(n), mw = new Float64Array(n), e = new Float64Array(n), raw = new Float64Array(n), sd = new Float64Array(n);
+  for (let i = 0; i < n; i++) nm[i] = el.wmin + (i + 0.5) * d;
+  for (const ln of L.lines) {
+    const W = Math.hypot(ln.w, R), s = W / (2 * Math.sqrt(2 * Math.LN2));
+    const i0 = Math.max(0, Math.floor((ln.nm - 6 * s - el.wmin) / d)), i1 = Math.min(n - 1, Math.ceil((ln.nm + 6 * s - el.wmin) / d));
+    for (let i = i0; i <= i1; i++) {
+      const a = (el.wmin + i * d - ln.nm) / (s * Math.SQRT2), b = (el.wmin + (i + 1) * d - ln.nm) / (s * Math.SQRT2);
+      mw[i] += ln.mw * 0.5 * (erfA(b) - erfA(a));
     }
-    let sat = false;
-    for (let i = 0; i < n; i++) {
-      const photons = mw[i] * 1e-3 * t / (H_C / (nm[i] * 1e-9));
-      const el0 = photons * specQE(el, nm[i]), dk = el.dark * t;
-      raw[i] = el0; e[i] = Math.min(el.well, el0);
-      if (el0 + dk > el.well) sat = true;
-      sd[i] = Math.sqrt(el0 + dk + el.read * el.read);
-    }
-    return { nm, mw, e, raw, sd, sat, R, d };
-  }, 'spect');
+  }
+  let sat = false;
+  for (let i = 0; i < n; i++) {
+    const photons = mw[i] * 1e-3 * t / (H_C / (nm[i] * 1e-9));
+    const el0 = photons * specQE(el, nm[i]), dk = el.dark * t;
+    raw[i] = el0; e[i] = Math.min(el.well, el0);
+    if (el0 + dk > el.well) sat = true;
+    sd[i] = Math.sqrt(el0 + dk + el.read * el.read);
+  }
+  return { nm, mw, e, raw, sd, sat, R, d };
 }
 
 /* what the panel and the scripts read: the strongest peak's wavelength and width (FWHM, from the trace), the

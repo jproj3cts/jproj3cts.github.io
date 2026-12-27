@@ -1,3 +1,5 @@
+import { CLOCK, viewTime } from '../state/clock.js';
+import { shownBeams } from '../engines/travel.js';
 import { TEST_MODE } from '../../../shared/core/runtime.js';
 import { clamp } from '../../../shared/core/limits.js';
 import { accuracy, floorFollows, popFollows } from '../state/accuracy.js';
@@ -102,7 +104,7 @@ export function heavyLook() {
   fieldLeft();
   if (heavy.key && !heavy.cut && popState.key === heavy.key && !popState.job && !popScreenState.jobs.size) heavyHide();
   const J = popState.job;
-  if (J && J.key && heavy.ofKey === J.key && [...popScreenState.jobs.keys(), ...fieldAsked()].some(id => !heavy.of.has(id)) && popKeyOf(lastTrace.beams, popSources()) === J.key) heavySay(J.key, lastTrace.beams, popSources());
+  if (J && J.key && heavy.ofKey === J.key && [...popScreenState.jobs.keys(), ...fieldAsked()].some(id => !heavy.of.has(id)) && popKeyOf(shownBeams(), popSources()) === J.key) heavySay(J.key, shownBeams(), popSources());
 }
 /* A field under way that the bench no longer asks for is let go, with what was said of it: another light chosen, its
    sources gone, or the bench put back to where the field on show is (it was said over the rays until the worker was done,
@@ -112,7 +114,7 @@ function fieldLeft() {
   if (!(J || said || off && popScreenState.jobs.size) || sweepJob || !lastTrace || !lastTrace.beams) return;
   if (off) fwFieldsDrop();
   else {
-    const srcs = popSources(), key = srcs.length ? popKeyOf(lastTrace.beams, srcs) : null;
+    const srcs = popSources(), key = srcs.length ? popKeyOf(shownBeams(), srcs) : null;
     if (key && (key !== popState.key || !(J && J.key && J.key !== key || said && heavy.key !== key))) return;
     if (J) fwDrop('bench');
   }
@@ -184,12 +186,12 @@ function heavyBox() {
 
 /* The field last finished, still drawn while a part is dragged and until the one where it is let go is in: the light does
    not vanish under the hand, it follows. Only on the parts it was worked out for (none put on or taken off since, no other
-   bench). popState.of: those parts, the beams its slices are along, and whether a drag has begun on it */
+   bench). The same between the steps of a drive seen moving, each of which waits for its field (ui/drives.js). popState.of: those parts, the beams its slices are along, and whether a drag has begun on it */
 export const popHeld = key => {
   const O = popState.of;
   if (!O || O.R !== popState.result || !O.R || playing.size) return false;
   if (key === popState.key) { O.held = midDrag(); return false; }
-  if (midDrag()) O.held = true;
+  if (midDrag() || CLOCK.at !== null && viewTime() !== null) O.held = true;
   return O.held && O.parts.length === project.elements.length && O.parts.every((e, i) => project.elements[i] === e);
 };
 const popTaken = (R, beams, held) => { popState.of = { R, beams, held, parts: project.elements.slice() }; };
@@ -198,7 +200,7 @@ const popTaken = (R, beams, held) => { popState.of = { R, beams, held, parts: pr
    as it is, or, where the trace is behind (a bench slow to trace), as it was sent to be traced */
 function popMidDrag() {
   if (popState.job || !popState.result) return;
-  const behind = TW.proj, srcs = popSources(), beams = lastTrace.beams;
+  const behind = TW.proj, srcs = popSources(), beams = shownBeams();
   if (!behind && lastTraceKey !== traceKeyNow() || !srcs.length) return;
   const proj = behind || fwProject(), est = fieldCost(beams, srcs), job = { key: null, proj, t0: performance.now(), raw: est.raw };
   popState.job = job;
@@ -207,7 +209,7 @@ function popMidDrag() {
     if (popState.job !== job) return;
     over();
     // (let go where the field on show already is: this one, of a place passed, is not wanted)
-    if (!midDrag() && popState.key === popKeyOf(lastTrace.beams, popSources())) return;
+    if (!midDrag() && popState.key === popKeyOf(shownBeams(), popSources())) return;
     if (o && o.R.segs.every(g => beams[g.i])) {
       fieldSpeedLearn(o.took, job.raw);
       popState.result = fwUnpackRun(o.R, beams); popState.key = o.key;
@@ -233,11 +235,11 @@ export function schedulePop() {
       if (midDrag() && !playing.size || !lastTrace.beams) { requestRender(); return; }
       // (let go where the field under way is being worked out: that one is waited for)
       if (popState.job && popState.job.proj && popState.job.proj === fwProject()) return;
-      const srcs = popSources(), key = popKeyOf(lastTrace.beams, srcs);
+      const srcs = popSources(), key = popKeyOf(shownBeams(), srcs);
       if (key === popState.key || (popState.job && popState.job.key === key)) return;
       if (!srcs.length) { popState.result = null; popState.key = key; popState.job = null; heavyHide(); requestRender(); return; }
-      const est = heavySay(key, lastTrace.beams, srcs);
-      const job = { key, t0: performance.now(), raw: est.raw }, beams = lastTrace.beams, rev0 = MODS.rev, face0 = faceAsked() ? -1 : faceFieldGen;
+      const est = heavySay(key, shownBeams(), srcs);
+      const job = { key, t0: performance.now(), raw: est.raw }, beams = shownBeams(), rev0 = MODS.rev, face0 = faceAsked() ? -1 : faceFieldGen;
       popState.job = job;
       fwRequest('bench', 'bench', { card: fieldCardArg() }).then(o => {
         if (popState.job !== job) return;
@@ -249,6 +251,7 @@ export function schedulePop() {
         if (o.key !== key) { requestRender(); return; }
         fieldSpeedLearn(o.took, job.raw);
         popState.result = fwUnpackRun(o.R, beams); popState.key = key;
+        popTaken(popState.result, beams, midDrag());      // (the bench may have moved on to its next step before it is drawn)
         fieldCardNote(o);
         requestRender(); syncPanel();
       }).catch(() => { if (popState.job === job) popState.job = null; schedulePop(); });
@@ -258,18 +261,18 @@ export function schedulePop() {
   popState.timer = setTimeout(function step() {
     if (!lastTrace.beams) { popState.timer = null; popState.job = null; requestRender(); return; }
     const srcs = popSources();
-    const key = popKeyOf(lastTrace.beams, srcs);
+    const key = popKeyOf(shownBeams(), srcs);
     // (a job the worker was asked for and gave up on has nothing to run here: started afresh on the page)
     if (!popState.job || !popState.job.gen || popState.job.key !== key) {
       if (key === popState.key) { popState.timer = null; popState.job = null; return; }
       if (!srcs.length) { popState.result = null; popState.key = key; popState.timer = popState.job = null; heavyHide(); requestRender(); return; }
       // on the page a heavy field would hold everything up: it waits to be asked for
-      const est = fieldWork(lastTrace.beams, srcs);
+      const est = fieldWork(shownBeams(), srcs);
       if (est.ms > HEAVY_MS && !heavy.go.has(key)) { heavyShow(key, est, true); popState.timer = null; return; }
-      heavySay(key, lastTrace.beams, srcs);
+      heavySay(key, shownBeams(), srcs);
       // slices per segment from a rough count of the segments to come
       const at = {};
-      popState.job = { key, t0: performance.now(), raw: est.raw, at, gen: popRunGen(lastTrace.beams, srcs, { draw: true, light: true, per: popPerFor(lastTrace.beams, srcs), at }) };
+      popState.job = { key, t0: performance.now(), raw: est.raw, at, gen: popRunGen(shownBeams(), srcs, { draw: true, light: true, per: popPerFor(shownBeams(), srcs), at }) };
       showActivityNow();
       popState.timer = setTimeout(step, 30);    // a frame for the bar to show before the first slice
       return;
@@ -280,6 +283,7 @@ export function schedulePop() {
     if (r.done) {
       fieldSpeedLearn(performance.now() - popState.job.t0, popState.job.raw);
       popState.result = r.value; popState.key = popState.job.key; popState.job = null; popState.timer = null;
+      popTaken(popState.result, shownBeams(), midDrag());
       requestRender(); syncPanel();
       return;
     }
@@ -296,7 +300,7 @@ export function drawPop(stale) {
   if (!srcs.length || !lastTrace.beams) return new Set();
   // a sweep playing while its field renders: the outlines show, and the field comes for every step at once
   if (fieldHeld()) return new Set();
-  const key = popKeyOf(lastTrace.beams, srcs);
+  const key = popKeyOf(shownBeams(), srcs);
   if (key !== popState.key && fieldFrames.bench.has(key)) {
     popState.key = key; popState.result = benchFrame(key); popState.job = null;
   }
@@ -304,7 +308,7 @@ export function drawPop(stale) {
   if (key !== popState.key) { if (!stale || midDrag()) schedulePop(); if (!held) return new Set(); }
   const R = popState.result;
   if (!R) return new Set();
-  const beams = held ? popState.of.beams : lastTrace.beams;
+  const beams = held ? popState.of.beams : shownBeams();
   if (!held && (!popState.of || popState.of.R !== R || popState.of.beams !== beams)) popTaken(R, beams, midDrag());
   const shown = new Set(srcs.map(e => e.id));
   // The field is drawn once for a view, on a layer of its own (thousands of slices). While the
@@ -450,7 +454,7 @@ function drawPopOn(c, R, beams) {
 /* A line for the source panel on what the field run found */
 /* a lens (or window) whose rim clips the Gaussian beam: a note for its panel, with the share of the
    light the tracer carries round it ({ small, text }: small when that is next to none), or null when nothing is clipped there */
-export function clipNote(el, R = popState.key && popState.key === popKeyOf(lastTrace.beams, popSources()) ? popState.result : null) {
+export function clipNote(el, R = popState.key && popState.key === popKeyOf(shownBeams(), popSources()) ? popState.result : null) {
   if (!R || !R.notes.clipped.has(el.id)) return null;
   // the light round the rim, as the tracer splits it off: against its siblings through the glass
   // (a rim beam of a rim beam, the light passing the part again on its way back, has no sibling
@@ -472,7 +476,7 @@ export function clipNote(el, R = popState.key && popState.key === popKeyOf(lastT
 }
 export function popNote(el, run) {
   // (in 3D the bench's own field is not worked out: the volume's run says it)
-  const key = run ? null : popKeyOf(lastTrace.beams, popSources()), R = run || (popState.key === key && popState.result ? runSaid(popState.result) : sweepVol.said(key));
+  const key = run ? null : popKeyOf(shownBeams(), popSources()), R = run || (popState.key === key && popState.result ? runSaid(popState.result) : sweepVol.said(key));
   if (!R) return 'Computing the field\u2026';
   const mine = R.segsOf.get(el.id) || 0;
   if (!mine) return 'No beam to propagate.';

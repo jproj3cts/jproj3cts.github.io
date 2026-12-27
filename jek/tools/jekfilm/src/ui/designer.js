@@ -82,10 +82,11 @@ function dsSelect(options, value, set, label) {
   return s;
 }
 /* a short line of help, its fuller explanation folded behind an ⓘ */
+let helpOpen = false;
 function dsHelp(short, long) {
-  const more = h('span', { class: 'rt-helpmore', hidden: '' }, ' ', long);
-  const btn = h('button', { type: 'button', class: 'rt-helpbtn', 'aria-expanded': 'false', 'aria-label': 'More about this', title: 'More about this',
-    onclick: () => { const open = more.hidden; more.hidden = !open; btn.setAttribute('aria-expanded', String(open)); } }, 'ⓘ');
+  const more = h('span', { class: 'rt-helpmore', hidden: helpOpen ? null : '' }, ' ', long);
+  const btn = h('button', { type: 'button', class: 'rt-helpbtn', 'aria-expanded': String(helpOpen), 'aria-label': 'More about this', title: 'More about this',
+    onclick: () => { helpOpen = more.hidden; more.hidden = !helpOpen; btn.setAttribute('aria-expanded', String(helpOpen)); } }, 'ⓘ');
   return h('p', { class: 'rt-lsub' }, short, ' ', btn, more);
 }
 
@@ -96,12 +97,70 @@ function dsHelp(short, long) {
 let drawing = false, drawAgain = false;
 export function render() {
   if (drawing) { drawAgain = true; return; }
-  drawing = true;
-  try { do { drawAgain = false; drawPage(); } while (drawAgain); } finally { drawing = false; }
+  if (pressed || leaving) { drawDue = true; return; }
+  // (the keyboard's place put back once it is all drawn: a box that had it, drawn away, would report again)
+  const keys = {};
+  drawing = true; drawDue = false;
+  try { do { drawAgain = false; drawPage(keys); } while (drawAgain); if (keys.spot) backTo(keys.body, keys.spot); } finally { drawing = false; }
 }
-function drawPage() {
+/* When a drawing waits. A box typed in reports its change as it is left: by a press on a button, in the middle of the
+   button's click, or by Tab, before the next box has the keyboard. Drawn there and then, the button would be gone before
+   the click was made (it did nothing) and the keyboard's place lost. The change itself is made at once; the page is drawn
+   when the press is over and its click delivered (pressed: what the mouse is down on), or once the keyboard has moved
+   (leaving). A click's handler reads the coating as it is then (film), never what was so when its button was drawn. */
+let pressed = null, leaving = false, drawDue = false, settled = null;
+const drawIfDue = () => { if (drawDue) render(); };
+const textBox = t => !!t && t.tagName === 'INPUT' && !['checkbox', 'radio', 'file'].includes(t.type);
+/* words typed in a box of the page and not yet taken up (settled: the box whose words have been) */
+const halfTyped = t => textBox(t) && t !== settled && t.value !== t.defaultValue;
+export function wireDrawing() {
+  const body = document.getElementById('filmBody'), undoBtn = document.getElementById('btnUndo'), let1 = () => { pressed = null; drawIfDue(); };
+  window.addEventListener('mousedown', e => { pressed = e.target; }, true);
+  // (over: the click's own handlers draw as they like; a list of choices opened by the press stays while it is open)
+  window.addEventListener('click', () => { if (!(drawDue && pressed && pressed.closest && pressed.closest('select'))) pressed = null; }, true);
+  window.addEventListener('mouseup', () => setTimeout(() => { if (!(drawDue && pressed && pressed.closest && pressed.closest('select'))) let1(); }, 0), true);
+  for (const t of ['dragend', 'blur']) window.addEventListener(t, e => { if (e.target === window || t === 'dragend') setTimeout(let1, 0); });
+  window.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && body.contains(e.target)) settled = e.target;
+    if (pressed && (e.ctrlKey || e.metaKey || e.key === 'Escape' || e.key === 'Tab')) pressed = null;
+  }, true);
+  window.addEventListener('input', e => { if (settled === e.target) settled = null; if (body.contains(e.target) && halfTyped(e.target)) undoBtn.disabled = false; }, true);   // (there is something to undo: what is being typed)
+  window.addEventListener('change', e => {
+    if (pressed === e.target) pressed = null;
+    if (!textBox(e.target)) return;
+    settled = e.target; leaving = true;
+    setTimeout(() => { leaving = false; if (!pressed) drawIfDue(); }, 0);
+  }, true);
+  window.addEventListener('focusout', e => { undoBtn.disabled = !canUndo(); if (pressed === e.target && pressed.tagName === 'SELECT') setTimeout(let1, 0); }, true);
+}
+/* whether Ctrl+Z belongs to what is being typed there, and not to the coating */
+export const typingIn = t => /^(INPUT|TEXTAREA|SELECT)$/.test((t || {}).tagName || '') && (!document.getElementById('filmBody').contains(t) || halfTyped(t));
+/* the keyboard's place on the page: what has it, by its name and its turn among those of the same name, with the words
+   half typed in it; and the same place found again once the page is drawn */
+const spotName = n => n.tagName + '|' + (n.id || n.getAttribute('aria-label') || n.title || n.textContent);
+const PLACES = 'button, input, select, a[href]';
+function spotOf(body) {
+  const at = document.activeElement;
+  if (!at || at === body || !body.contains(at)) return null;
+  const name = spotName(at), i = [...body.querySelectorAll(PLACES)].filter(n => spotName(n) === name).indexOf(at);
+  return { name, i, half: halfTyped(at) ? at.value : null, sel: textBox(at) ? [at.selectionStart, at.selectionEnd, at.selectionEnd - at.selectionStart >= at.value.length] : null };
+}
+function backTo(body, place) {
+  const n = place && [...body.querySelectorAll(PLACES)].filter(x => spotName(x) === place.name)[place.i];
+  if (!n || n.disabled) return;
+  n.focus({ preventScroll: true });
+  if (!place.sel) return;
+  if (place.half !== null) {
+    n.value = place.half;
+    // (the browser reports no change for words put there by a script: left as they are, they are reported here)
+    n.addEventListener('blur', () => { if (!drawing && halfTyped(n)) n.dispatchEvent(new Event('change', { bubbles: true })); }, { once: true });
+  }
+  if (place.sel[2]) n.select(); else n.setSelectionRange(place.sel[0], place.sel[1]);
+}
+function drawPage(keys) {
   const body = document.getElementById('filmBody');
   if (!body) return;
+  if (!keys.body) { keys.body = body; keys.spot = spotOf(body); }
   const scroll = body.scrollTop, spec = filmSpec(film);
   // the tab shown: the design itself, its tolerancing, or what a maker needs (ui/make.js, through appHooks.filmMakeCards)
   const main = filmTab === 'tolerance' ? [tolCard(), fieldCard(spec)] : filmTab === 'make' ? appHooks.filmMakeCards(spec) : [plotsCard(), layersCard(spec)];
@@ -277,7 +336,7 @@ function layersCard(spec) {
     tb.append(h('tr', { class: L.metal ? 'film-metal' : null }, h('td', { class: 'n mono' }, String(k + 1)), h('td', null, mat), h('td', { class: 'n mono' }, nCell),
       h('td', { class: 'n' }, dsNum(L.d, v => { film.layers[k].d = Math.max(0.01, v); }, 'Layer ' + (k + 1) + ' thickness (nm)', { dp: 2 })),
       h('td', { class: 'n mono' }, L.metal ? '—' : (L.d / qw).toFixed(3)),
-      h('td', { class: 'acts' }, L.metal ? null : h('button', { class: 'film-tbtn', type: 'button', title: 'Make this layer a quarter wave at λ₀', onclick: () => edit(f => { f.layers[k].d = qw; }) }, 'λ/4'),
+      h('td', { class: 'acts' }, L.metal ? null : h('button', { class: 'film-tbtn', type: 'button', title: 'Make this layer a quarter wave at λ₀', onclick: () => edit(f => { f.layers[k].d = qwot(f.layers[k].n, f.spec.design); }) }, 'λ/4'),
         h('button', { class: 'film-tbtn', type: 'button', title: 'Remove layer ' + (k + 1), 'aria-label': 'Remove layer ' + (k + 1), onclick: () => edit(f => { f.layers.splice(k, 1); }) }, '✕'))));
   });
   if (!layers.length) tb.append(h('tr', null, h('td', { colspan: '6', class: 'film-empty' }, 'No layers: the bare substrate. Add one, or start from a preset.')));
@@ -291,6 +350,7 @@ function layersCard(spec) {
   needle.addEventListener('click', () => { searchNow('needle'); });
   const mats = proMark(h('button', { class: 'rt-btn', type: 'button', id: 'filmMaterials', title: 'Each layer tried as each material of the list, keeping its optical thickness; the best kept, then the thicknesses settled' }, 'Choose materials'), 'optimise a coating');
   mats.addEventListener('click', () => { searchNow('materials'); });
+  for (const b of [opt, needle, mats]) b.disabled = filmSearching;
   return section('Layers',
     h('div', { class: 'film-twrap' }, tbl),
     h('div', { class: 'film-tools' }, opt,

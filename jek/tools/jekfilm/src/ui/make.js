@@ -1,7 +1,7 @@
 import { h } from '../../../shared/ui/dom.js';
 import { appHooks } from '../../../shared/core/app-hooks.js';
 import { proMark } from '../../../shared/ui/pro.js';
-import { FILM_TARGETS, noFigures, subLabelOf, subNoIndex } from '../../../shared/core/film.js';
+import { FILM_TARGETS, filmSpec, noFigures, subLabelOf, subNoIndex } from '../../../shared/core/film.js';
 import { MAKE_DURABILITY, drawingNote, limText, makeLimits, mediumText } from '../../../shared/core/film-make.js';
 import { edit, film } from './designer.js';
 import { saveFilmSpec } from '../io/film-spec.js';
@@ -56,7 +56,7 @@ export function makeCards(spec) {
     h('div', { class: 'film-tools' }, pdf, h('button', { class: 'rt-btn', type: 'button', onclick: () => document.getElementById('btnExportData').click() }, 'Design data…')));
   // the note for the part's optical drawing (ISO 10110-9's way of marking a coating), to copy
   const note = drawingNote(film, spec, M), pre = h('pre', { class: 'film-note', id: 'filmDrawingNote' }, note.join('\n'));
-  const copy = h('button', { class: 'film-tbtn', type: 'button', onclick: () => { navigator.clipboard.writeText(note.join('\n')).then(() => { copy.textContent = 'Copied'; }, () => {}); } }, 'Copy');
+  const copy = h('button', { class: 'film-tbtn', type: 'button', id: 'filmNoteCopy', onclick: () => { navigator.clipboard.writeText(drawingNote(film, filmSpec(film), film.make).join('\n')).then(() => { document.getElementById('filmNoteCopy').textContent = 'Copied'; }, () => {}); } }, 'Copy');
   const draw = mkPart('Drawing note', h('p', { class: 'rt-lsub' }, 'The coating as the part’s optical drawing carries it, in the manner of ISO 10110-9: marked on its surface by λ in a circle, its requirements as ρ(λ) for reflectance and τ(λ) for transmittance. Check the layout against the standard itself before relying on it.'), pre, copy);
   return [mkSec('Make it', mkPart('Coating and substrate', sub), perf, mkPart('Durability and checks', dur), draw, out)];
 }

@@ -43,6 +43,59 @@ export async function check(pw, base, shots) {
       ok('A number typed and entered is kept, whenever the browser reports its change', st.d === 51 && st.kept === 51 && !errs.length, JSON.stringify({ st, errs }));
       await p.close();
     }
+    // a button pressed straight after typing in a box: the box's change and the button's click both count (real presses,
+    // quick and slow, as the change is reported at the press and the click comes at the release)
+    for (const held of [0, 120]) {
+      const { p, errs } = await page('?test'), ran = [];
+      const three = { format: 'jekfilm', version: 1, name: 'Three', spec: { lo: 450, hi: 650, design: 550 }, layers: [{ n: 1.38, d: 90 }, { n: 2.1, d: 60 }, { n: 1.63, d: 70 }] };
+      const press = async loc => { await loc.scrollIntoViewIfNeeded(); const r = await loc.boundingBox(); await p.mouse.move(r.x + r.width / 2, r.y + r.height / 2); await p.mouse.down(); await p.waitForTimeout(held); await p.mouse.up(); await p.waitForTimeout(80); };
+      const type = async (label, v) => { const i = p.locator('#filmBody input[aria-label="' + label + '"]'); await i.scrollIntoViewIfNeeded(); const r = await i.boundingBox(); await p.mouse.click(r.x + r.width / 2, r.y + r.height / 2, { clickCount: 3 }); await p.keyboard.type(v); };
+      const st = () => p.evaluate(() => { const J = window.JEKfilm, f = J.film(); return { d: f.layers.map(L => +L.d.toFixed(2)), sigma: f.tol.sigma, limits: f.make.limits, tab: document.querySelector('.film-tabs [aria-selected="true"]').dataset.tab, boxes: [...document.querySelectorAll('#filmLayers input')].map(i => +i.value), ran: !!document.getElementById('filmTolTable'), title: (document.querySelector('svg.film-plot[aria-label*="runs"]') || { getAttribute() {} }).getAttribute('aria-label'), focus: (document.activeElement.getAttribute('aria-label') || document.activeElement.id) }; });
+      const fresh = tab => p.evaluate(([c, t]) => { window.JEKfilm.load(c); window.JEKfilm.tab(t); }, [three, tab]);
+      const step = async (what, tab, label, v, target, good) => { await fresh(tab); await type(label, v); await press(target()); const s = await st(); ran.push([what, good(s), JSON.stringify(s)]); };
+      const T1 = 'Layer 1 thickness (nm)', $ = s => p.locator(s);
+      await step('σ then Run', 'tolerance', 'Thickness error σ', '3', () => $('#filmTolRun'), s => s.sigma === 3 && s.ran && /σ 3 %/.test(s.title));
+      await step('thickness then Add layer', 'design', T1, '51', () => $('#filmAddLayer'), s => s.d.length === 4 && s.d[0] === 51 && s.boxes.length === 4 && s.boxes[0] === 51);
+      await step('thickness then ✕ of another layer', 'design', T1, '51', () => $('[aria-label="Remove layer 2"]'), s => s.d.join() === '51,70' && s.boxes.join() === '51,70');
+      await step('λ₀ then λ/4 of a layer', 'design', 'Design wavelength (nm)', '600', () => $('#filmLayers button[title^="Make this layer"]').nth(1), s => s.d[1] === 71.43 && s.boxes[1] === 71.43);
+      await step('thickness then a tab', 'design', T1, '51', () => $('#tabMake'), s => s.tab === 'make' && s.d[0] === 51);
+      await step('thickness then the T of the plots', 'design', T1, '51', () => $('.film-qsw [data-q="T"]'), s => s.d[0] === 51 && s.boxes[0] === 51);
+      const q = await p.evaluate(() => document.querySelector('.film-qsw .on').dataset.q); ran.push(['and T is shown', q === 'T', q]); await press($('.film-qsw [data-q="R"]'));
+      await step('thickness then another box', 'design', T1, '51', () => $('[aria-label="Layer 3 thickness (nm)"]'), s => s.d[0] === 51 && s.focus === 'Layer 3 thickness (nm)');
+      await p.keyboard.press('Control+a'); await p.keyboard.type('33'); await press($('#filmAddLayer')); { const s = await st(); ran.push(['which can be typed in', s.d.slice(0, 3).join() === '51,60,33' && s.d.length === 4, JSON.stringify(s)]); }
+      await step('thickness then ⓘ', 'design', T1, '51', () => $('.rt-helpbtn'), s => s.d[0] === 51); ran.push(['its words stay open', await p.evaluate(() => !document.querySelector('.rt-helpmore').hidden), 'shut']); await press($('.rt-helpbtn'));
+      // Undo: what was typed is taken up and taken back, on a coating never changed too (its Undo was off until then)
+      await step('thickness then Undo', 'design', T1, '51', () => $('#btnUndo'), s => s.d[0] === 90 && s.boxes[0] === 90);
+      await p.reload(); await p.waitForSelector('#filmLayers'); const d0 = (await st()).d[0]; await type(T1, '51'); await press($('#btnUndo'));
+      { const s = await st(), u = await p.evaluate(() => [document.getElementById('btnUndo').disabled, document.getElementById('btnRedo').disabled]); ran.push(['the first change then Undo', s.d[0] === d0 && s.boxes[0] === d0 && u[0] && !u[1], JSON.stringify([s, u])]); }
+      // a limit then the PDF: made with the limit typed
+      await fresh('make'); await type('R mean limit (%)', '7.77');
+      const pdf = p.waitForEvent('download', { timeout: 5000 }).catch(() => null); await press($('#filmSpecPdf')); const dl = await pdf, s = await st();
+      ran.push(['a limit then the PDF', !!dl && /specification\.pdf$/.test(dl.suggestedFilename()) && s.limits.mean === 7.77, JSON.stringify([!!dl, s])]);
+      // a list of choices opened by the press stays open, and its choice counts
+      await fresh('design'); await type(T1, '51'); const sel = $('[aria-label="Layer 2 material"]'); await press(sel); await sel.evaluate(n => { window.__sel = n; }); ran.push(['a list pressed after typing is still there', await p.evaluate(() => window.__sel.isConnected), 'replaced']);
+      await p.keyboard.press('Escape'); await sel.selectOption('1.46'); await p.waitForTimeout(80); { const f = await p.evaluate(() => window.JEKfilm.film().layers.slice(0, 2)); ran.push(['and its choice counts', f[0].d === 51 && f[1].n === 1.46, JSON.stringify(f)]); }
+      ok('Buttons pressed straight after typing in a box' + (held ? ', the press held' : '') + ': the typing and the click both count', ran.every(r => r[1]), ran.filter(r => !r[1]).map(r => r[0] + ': ' + r[2]).join(' | '));
+      ok('Buttons after typing: no page errors', !errs.length, errs.join(' | '));
+      await p.close();
+    }
+    // the keyboard: Tab goes on to what is next, Enter keeps the box, words half typed outlast a redrawing, Ctrl+Z
+    {
+      const { p, errs } = await page('?test');
+      await p.evaluate(() => window.JEKfilm.load({ format: 'jekfilm', version: 1, name: 'Two', spec: {}, layers: [{ n: 1.38, d: 90 }, { n: 2.1, d: 60 }] }));
+      const at = () => p.evaluate(() => { const a = document.activeElement; return (a.getAttribute('aria-label') || a.title || a.id || a.tagName) + '=' + a.value + (a.selectionEnd > a.selectionStart ? ' all' : ''); }), d = () => p.evaluate(() => window.JEKfilm.film().layers.map(L => L.d).join()), got = [];
+      const box = p.locator('[aria-label="Design wavelength (nm)"]'); await box.focus(); await p.keyboard.press('Control+a'); await p.keyboard.type('600'); await p.keyboard.press('Tab'); await p.waitForTimeout(50); got.push(await at());
+      await p.keyboard.type('460'); await p.keyboard.press('Tab'); await p.waitForTimeout(50); got.push(await at()); await p.keyboard.press('Shift+Tab'); await p.waitForTimeout(50); got.push(await at());
+      const t1 = p.locator('[aria-label="Layer 1 thickness (nm)"]'); await t1.focus(); await p.keyboard.press('Control+a'); await p.keyboard.type('77'); await p.keyboard.press('Enter'); await p.waitForTimeout(50); got.push(await at(), await d());
+      await p.keyboard.press('Control+z'); await p.waitForTimeout(50); got.push(await d(), await at());
+      // (drawn again for another reason, the theme's change, while a box is half typed)
+      await t1.focus(); await p.keyboard.press('Control+a'); await p.keyboard.type('12'); await p.evaluate(() => document.dispatchEvent(new CustomEvent('rt-theme'))); got.push(await at()); await p.keyboard.press('Tab'); await p.waitForTimeout(50); got.push(await d(), await at());
+      // ✕ by the keyboard: the place goes to the layer that took its row
+      await p.locator('[aria-label="Remove layer 1"]').focus(); await p.keyboard.press('Enter'); await p.waitForTimeout(50); got.push(await at(), await d());
+      const want = ['Band from (nm)=450 all', 'Band to (nm)=650 all', 'Band from (nm)=460 all', 'Layer 1 thickness (nm)=77.00', '77,60', '90,60', 'Layer 1 thickness (nm)=90.00', 'Layer 1 thickness (nm)=12', '12,60', 'Make this layer a quarter wave at λ₀=', 'Remove layer 1=', '60'];
+      ok('The keyboard keeps its place through a change: Tab, Shift+Tab, Enter, Ctrl+Z, words half typed', JSON.stringify(got) === JSON.stringify(want) && !errs.length, JSON.stringify([got, errs]));
+      await p.close();
+    }
     // the designer alone: a new coating, the optimiser and undo, a preset, the targets, the curves as CSV
     {
       const { p, errs } = await page('?test');

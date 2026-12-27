@@ -16,7 +16,7 @@ import { searchRun } from '../page/film-search.js';
 import { besideLimit, filmYieldOf, roundNear, roundWorse, runsShare, surfaceT } from '../../../shared/core/film-make.js';
 import { toast } from './bar.js';
 import { stackField } from '../core/film-field.js';
-import { placeSplit, placeStep } from '../../../shared/core/bench-place.js';
+import { placeNow, placeSplit, placeStep } from '../../../shared/core/bench-place.js';
 
 /* ==========================================================================
    The designer: the coating being worked on (film), its undo history, and the page drawn from it. What the stack is
@@ -49,7 +49,7 @@ export function setFilm(f, fresh) {
   else recordFilmStep(stepNow());
   limitsFor = {};
   film = normFilm(f);
-  workStale();
+  workStale(true);
   render();
 }
 /* a change: undoable, drawn, kept */
@@ -72,7 +72,7 @@ function filmStep(from, onto) {
   const text = snap(), name = film.name, s = placeSplit(from.pop());
   onto.push(stepNow());
   const d = JSON.parse(s.json); limitsFor = d.limitsFor || {};
-  film = normFilm(d); workStale(); render();
+  film = normFilm(d); workStale(s.at !== placeNow()); render();
   appHooks.filmBack(s.at, text, name); appHooks.filmChanged();
 }
 export function undo() { filmStep(filmPast, filmFuture); }
@@ -395,11 +395,11 @@ function layersCard(spec) {
     h('tr', { class: 'film-total' }, h('td'), h('th', { scope: 'row' }, layers.length + (layers.length === 1 ? ' layer' : ' layers')), h('td'), h('td', { class: 'n mono' }, total.toFixed(2)), h('td'), h('td'))));
   const pre = dsSelect([['', 'Preset…'], ...FILM_PRESETS], '', v => { if (v) edit(f => { f.layers = filmPreset(v, f.spec.design); }); }, 'A preset stack');
   const opt = proMark(h('button', { class: 'rt-btn primary', type: 'button', id: 'filmOptimise', title: 'Nelder–Mead on the thicknesses, from where they stand, against the target over the band and the angles' }, 'Optimise thicknesses'), 'optimise a coating');
-  opt.addEventListener('click', () => pressWork('optimise', optimiseNow));
+  opt.addEventListener('click', () => pressWork(opt, 'optimise', optimiseNow));
   const needle = proMark(h('button', { class: 'rt-btn', type: 'button', id: 'filmNeedle', title: 'Needle optimisation: thin layers tried at every place in the stack, the best put in and the thicknesses settled, round by round' }, 'Add layers (needle)'), 'optimise a coating');
-  needle.addEventListener('click', () => pressWork('needle', () => searchNow('needle')));
+  needle.addEventListener('click', () => pressWork(needle, 'needle', () => searchNow('needle')));
   const mats = proMark(h('button', { class: 'rt-btn', type: 'button', id: 'filmMaterials', title: 'Each layer tried as each material of the list, keeping its optical thickness; the best kept, then the thicknesses settled' }, 'Choose materials'), 'optimise a coating');
-  mats.addEventListener('click', () => pressWork('materials', () => searchNow('materials')));
+  mats.addEventListener('click', () => pressWork(mats, 'materials', () => searchNow('materials')));
   return workShown(section('Layers',
     h('div', { class: 'film-twrap' }, tbl),
     h('div', { class: 'film-tools' }, opt,
@@ -470,7 +470,7 @@ export const filmTolResult = () => (filmTol && filmTol.key === tolKey() ? filmTo
 function tolCard() {
   const T = film.tol, res = filmTol && filmTol.key === tolKey() ? filmTol.result : null;
   const run = proMark(h('button', { class: 'rt-btn primary', type: 'button', id: 'filmTolRun', title: 'Monte Carlo: every layer’s thickness off by a normal error of this σ, run after run' }, 'Run'), 'tolerance a coating');
-  run.addEventListener('click', () => pressWork('tolerance', tolNow));
+  run.addEventListener('click', () => pressWork(run, 'tolerance', tolNow));
   const out = workShown(section('Tolerance',
     h('div', { class: 'film-tools film-tolset' },
       h('span', { class: 'film-tolline' }, 'Each layer off by σ', dsNum(T.sigma, v => { film.tol.sigma = v; }, 'Thickness error σ', 4),
@@ -521,7 +521,7 @@ function yieldPart() {
    Each is gone through off the page's thread (page/film-search.js), one at a time whatever is drawn meanwhile (work). The
    button that started it becomes Stop once it has taken long enough to be seen (WORK_SIGN), with how far it has come
    beside it; the others wait. What it comes to is put in only on the coating it was started from: a change to the layers
-   or to what they are judged by, or another coating opened, ends it there and then, and the page says so (workNote, until
+   or to what they are judged by, or another coating put in its place (one the same in every layer too), ends it there and then, and the page says so (workNote, until
    the next is started). */
 const WORK_SIGN = 400;
 const WORKS = {
@@ -550,9 +550,10 @@ function workShown(root) {
   line.classList.toggle('film-warn', !W);
   return root;
 }
-/* its button: starts it, or, once it says Stop, stops it (a second press before then is one too many) */
-function pressWork(kind, start) {
-  if (!work) start();
+/* its button (b): starts it, or, once it says Stop, stops it (a second press before then is one too many). One that said
+   Stop as it was pressed starts nothing, though what it was to stop has ended meanwhile */
+function pressWork(b, kind, start) {
+  if (!work) { if (!b.dataset.stop) start(); }
   else if (work.kind === kind && work.shown) { filmStop(); toast(kind === 'tolerance' ? 'Stopped: nothing is kept of this run' : 'Stopped: the coating is as it was'); }
 }
 export function filmStop() {
@@ -560,8 +561,9 @@ export function filmStop() {
   const w = work; work = null;
   w.run.stop(); render();
 }
-function workStale() {
-  if (!work || workKey(work.kind) === work.key) return;
+/* (other: another coating has taken its place. What was started on the one before is not for it, the same layers or not) */
+function workStale(other) {
+  if (!work || (!other && workKey(work.kind) === work.key)) return;
   const w = work, W = WORKS[w.kind]; work = null;
   w.run.stop();
   workNote = { tab: W.tab, text: W.name + ' was stopped: the coating was changed while it ran, so nothing of it was put in.' };
@@ -605,7 +607,7 @@ export async function searchNow(kind) {
   return workOn(kind, o => {
     if (o.after < o.before) edit(f => { f.layers = o.layers; });
     track('optimise', 'film-' + kind);
-    toast(o.after < o.before ? 'Merit ' + dsFix(o.before, 3) + ' to ' + dsFix(o.after, 3) + (kind === 'needle' ? ', ' + o.layers.length + ' layers' : ', ' + o.changed + (o.changed === 1 ? ' layer' : ' layers') + ' of another material')
+    toast(o.after < o.before ? 'Merit ' + dsFix(o.before, 3) + ' to ' + dsFix(o.after, 3) + (kind === 'needle' ? ', ' + o.layers.length + ' layers' : ', ' + (o.changed ? o.changed + (o.changed === 1 ? ' layer' : ' layers') + ' of another material' : 'the thicknesses alone'))
       : kind === 'needle' ? 'No layer added helps: this stack is as good as a needle can make it' : 'No other material helps: these are the best of the list', o.after >= o.before);
   });
 }

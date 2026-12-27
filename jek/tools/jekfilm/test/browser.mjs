@@ -401,6 +401,16 @@ export async function check(pw, base, shots) {
         const now = await st(), came = await p.evaluate(async () => { await window.__run; return window.__came; }); await p.waitForTimeout(700); const z = await st();
         if (!(!now.on && came === null && z.film === now.film && /^Choose materials was stopped: the coating was changed/.test(z.line) && z.btn.materials === 'Choose materials' && !z.on)) lost.push([what, now, came, z]);
       }
+      // another coating of the very same layers and settings: opened, opened again, an example's twin undone to; none of them is what the search was for
+      if (how === 'worker') for (const [what, start, change] of [['a twin opened', 0, c => window.JEKfilm.load({ ...c, name: 'B' })], ['the same opened again', 0, c => window.JEKfilm.load(c)], ['a twin undone to', 1, () => window.JEKfilm.undo()]]) {
+        await p.evaluate(([c, start]) => { const J = window.JEKfilm; J.load(c); if (start) J.load({ ...c, name: 'B' }); J.tab('design'); window.__run = J.optimise(); }, [stack(12), start]); await p.evaluate(change, stack(12));
+        const now = await st(), came = await p.evaluate(() => window.__run); if (!(!now.on && came === null && (await st()).film === now.film && /was stopped/.test(now.line))) lost.push([what, now, came]);
+      }
+      // Stop held down as the search ends: let go, it starts nothing
+      if (how === 'worker') {
+        await p.evaluate(c => { window.JEKfilm.load(c); window.JEKfilm.tab('design'); }, stack(16)); await p.click('#filmOptimise'); await p.waitForFunction(() => document.getElementById('filmOptimise').textContent === 'Stop', null, { timeout: 5000 });
+        await p.hover('#filmOptimise'); await p.mouse.down(); await idle(p); await p.waitForTimeout(80); await p.mouse.up(); await p.waitForTimeout(150); const z = await st(); if (z.on || z.btn.optimise !== 'Optimise thicknesses') lost.push(['Stop held', z]);
+      }
       ok('A search whose coating is changed, or another opened, ends there (' + how + '): what is on the page stays, and it is said', !lost.length, JSON.stringify(lost));
       ok('The work that takes its time (' + how + '): no page errors', !errs.length, errs.join(' | '));
       await p.close();

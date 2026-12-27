@@ -276,10 +276,11 @@ describe('earning', () => {
     const c = chargeOf(await pay(sub, { total: 1000, tax: 0, fee: 0 }));   // 100p
     c.amount_refunded = 250;
     await deliver('charge.refunded', c);
-    expect((await stats(p)).totals.earned).toBe(75);
+    expect((await stats(p)).totals).toMatchObject({ earned: 75, taken_back: 25, refunds: 1 });
     const d = (S.disputes.dp_1 = { id: 'dp_1', object: 'dispute', charge: c.id, payment_intent: c.payment_intent, status: 'needs_response' });
     await deliver('charge.dispute.created', d);
-    expect((await stats(p)).totals.earned).toBe(0);
+    expect((await stats(p)).totals).toMatchObject({ earned: 0, taken_back: 100, refunds: 1 });
+    expect((await stats(p)).posts.reduce((n, r) => n + r.taken_back, 0)).toBe(100);
     d.status = 'won';
     await deliver('charge.dispute.closed', d);
     expect((await stats(p)).totals.earned).toBe(75);

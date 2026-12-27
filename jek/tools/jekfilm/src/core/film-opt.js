@@ -61,14 +61,14 @@ export function* needleSteps(layers, spec, opts = {}) {
 }
 /* The materials chosen: each dielectric layer tried as each material of the list, keeping its optical thickness (so a
    quarter wave stays a quarter wave), the change that lowers the merit most kept, layer by layer, for a few passes;
-   then the thicknesses optimised. A step: { pass, of, layer, layers, merit }, then { settling: how much } of the last. */
+   then the thicknesses optimised. A step: { pass, of, layer, layers, merit }, then { settling: how much } of the last.
+   changed: how many layers are of another material than they were. */
 export const filmMaterials = (layers, spec, opts) => toEnd(materialSteps(layers, spec, opts));
 export function* materialSteps(layers, spec, opts = {}) {
   const mats = opts.materials || COAT_MATERIALS.map(m => +m[0]), passes = opts.passes || 3;
   const merit = L => coatMerit(L, spec, 25, spec.theta > (spec.theta0 || 0) ? 3 : 1);
   let cur = sameLayers(layers), fCur = merit(cur), said = coatMerit(cur, spec);
   const before = said;
-  let changed = 0;
   for (let pass = 0; pass < passes; pass++) {
     let any = false;
     for (let i = 0; i < cur.length; i++) {
@@ -81,11 +81,11 @@ export function* materialSteps(layers, spec, opts = {}) {
         const f = merit(o.layers);
         if (f < fCur * 0.995 && (!best || f < best.f)) best = { f, L: o.layers };
       }
-      if (best) { cur = best.L; fCur = best.f; said = coatMerit(cur, spec); changed++; any = true; }
+      if (best) { cur = best.L; fCur = best.f; said = coatMerit(cur, spec); any = true; }
     }
     if (!any) break;
   }
   const o = yield* within(coatOptimising(cur, spec), q => ({ settling: (q.round - 1 + q.part) / q.of, merit: said }));
   if (o.after < fCur) { cur = o.layers; said = o.after; }
-  return { layers: cur, before, after: said, changed };
+  return { layers: cur, before, after: said, changed: cur.filter((L, i) => L.n !== layers[i].n).length };
 }

@@ -318,6 +318,13 @@ test('the needle and the choice of materials tell the merit the page shows, befo
     assert.ok(q.value.after < q.value.before);
   }
 });
+test('Choose materials counts the layers that are of another material, not its changes on the way', async () => {
+  const { filmMaterials } = await import('../../src/core/film-opt.js');
+  for (const ns of [[1.38, 2.1], [2.1, 1.38, 2.1]]) {
+    const f = F.normFilm({ layers: ns.map((n, i) => ({ n, d: 80 + 13 * i })) }), o = filmMaterials(f.layers, F.filmSpec(f)), other = o.layers.filter((L, i) => L.n !== ns[i]).length;
+    assert.ok(other > 0 && o.changed === other, o.changed + ' said, ' + other + ' of ' + ns.length);
+  }
+});
 test('the exports name each layer’s material and the medium the light comes from, and give the file format’s version as the format’s', async () => {
   const { filmDataSet } = await import('../../src/io/film-data.js'), { filmCsv } = await import('../../src/io/files.js'), { dfWrite } = await import('../../../shared/core/datafiles.js');
   const f = F.normFilm({ name: 'Mixed', spec: { n0: 1.333333, sub: { glass: 'Fused silica' } }, layers: [{ n: 1.46, d: 90 }, { n: 2.1, d: 60 }, { n: 1.52, d: 70 }, { n: 1, d: 100, metal: 'Al' }] }), names = ['SiO2', 'Ta2O5', 'index of my own, n = 1.52', 'Aluminium (Al)'];

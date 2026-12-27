@@ -2904,7 +2904,7 @@ export const ELEC = {
   normChopper: elecNormChopper,
   detSignal: elecDetSignal,
   detSignalFull: elecDetSignalFull,
-  fmtSig: elecFmtSig,
+  fmtSig: elecFmtSig, fmtHz,
   noiseRms: elecNoiseRms,
   psdAt: elecPsdAt,
   hitChopper: elecHitChopper,

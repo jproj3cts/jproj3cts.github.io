@@ -43,7 +43,7 @@ DOH_URL = "https://cloudflare-dns.com/dns-query"
 
 # The partner programme (src/partners.js; README, Turning on the partner programme).
 # "1" opens it; "" closes it to new people, clicks and credit (what is earned is still paid).
-PARTNERS_ON = ""
+PARTNERS_ON = "1"
 # Per cent of what is received from a partner's subscribers, less tax and card
 # fees, and for how many months of each subscription (0: as long as it is paid).
 # Fixed for each partner when they are approved.

@@ -41,11 +41,12 @@ export function normLayerMat(L, src, design) {
   return mat ? filmLayerOf(mat, design, L.d) : L;
 }
 /* What a dielectric layer can be chosen to be, for a list: [value, words]. The published films first (not at radio
-   wavelengths, past every table), then the tables of one's own in the stack, then the fixed indices; and what it is now
+   wavelengths, past every table; nor a crystal's, which no deposited film is, unless the layer is of it already, in a file
+   that names it), then the tables of one's own in the stack, then the fixed indices; and what it is now
    (layerChoice). chosenLayer: the layer once a value is chosen, as thick as it was (from a metal, a quarter wave) */
 export function layerChoices(L, layers, design) {
   const own = ownMats(layers), k = L.metal || L.mat || COAT_MATERIALS.some(m => Math.abs(+m[0] - L.n) < 1e-9);
-  return [...(design > 1e5 ? [] : Object.keys(FILM_MATS)).map(m => ['mat:' + m, m + (filmMatCrystal(m) ? ', a crystal\u2019s n(\u03bb)' : ', published n(\u03bb)')]),
+  return [...(design > 1e5 ? [] : Object.keys(FILM_MATS)).filter(m => !filmMatCrystal(m) || L.mat === m).map(m => ['mat:' + m, m + (filmMatCrystal(m) ? ', a crystal\u2019s n(\u03bb)' : ', published n(\u03bb)')]),
     ...own.map((m, i) => ['own:' + i, filmMatName(m) + ', my own n(\u03bb)']),
     ...COAT_MATERIALS.map(([v, t]) => [String(+v), t.replace(/ \(([\d.]+)\)$/, ', fixed index $1').replace('index, fixed index', 'index, fixed')]), ...(k ? [] : [[String(+L.n), 'n = ' + +(+L.n).toPrecision(5) + ', fixed index']])];
 }

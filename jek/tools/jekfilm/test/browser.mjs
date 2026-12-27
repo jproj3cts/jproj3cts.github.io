@@ -51,7 +51,7 @@ export async function check(pw, base, shots) {
       const three = { format: 'jekfilm', version: 1, name: 'Three', spec: { lo: 450, hi: 650, design: 550 }, layers: [{ n: 1.38, d: 90 }, { n: 2.1, d: 60 }, { n: 1.63, d: 70 }] };
       const press = async loc => { await loc.scrollIntoViewIfNeeded(); const r = await loc.boundingBox(); await p.mouse.move(r.x + r.width / 2, r.y + r.height / 2); await p.mouse.down(); await p.waitForTimeout(held); await p.mouse.up(); await p.waitForTimeout(80); };
       const type = async (label, v) => { const i = p.locator('#filmBody input[aria-label="' + label + '"]'); await i.scrollIntoViewIfNeeded(); const r = await i.boundingBox(); await p.mouse.click(r.x + r.width / 2, r.y + r.height / 2, { clickCount: 3 }); await p.keyboard.type(v); };
-      const st = () => p.evaluate(() => { const J = window.JEKfilm, f = J.film(); return { d: f.layers.map(L => +L.d.toFixed(2)), sigma: f.tol.sigma, limits: f.make.limits, tab: document.querySelector('.film-tabs [aria-selected="true"]').dataset.tab, boxes: [...document.querySelectorAll('#filmLayers input')].map(i => +i.value), ran: !!document.getElementById('filmTolTable'), title: (document.querySelector('svg.film-plot[aria-label*="runs"]') || { getAttribute() {} }).getAttribute('aria-label'), focus: (document.activeElement.getAttribute('aria-label') || document.activeElement.id) }; });
+      const st = () => p.evaluate(() => { const J = window.JEKfilm, f = J.film(); return { d: f.layers.map(L => +L.d.toFixed(2)), sigma: f.tol.sigma, limits: f.make.limits, tab: document.querySelector('.film-tabs [aria-selected="true"]').dataset.tab, boxes: [...document.querySelectorAll('#filmLayers input[aria-label$="(nm)"]')].map(i => +i.value), ran: !!document.getElementById('filmTolTable'), title: (document.querySelector('svg.film-plot[aria-label*="runs"]') || { getAttribute() {} }).getAttribute('aria-label'), focus: (document.activeElement.getAttribute('aria-label') || document.activeElement.id) }; });
       const fresh = tab => p.evaluate(([c, t]) => { window.JEKfilm.load(c); window.JEKfilm.tab(t); }, [three, tab]);
       const step = async (what, tab, label, v, target, good) => { await fresh(tab); await type(label, v); await press(target()); await idle(p); const s = await st(); ran.push([what, good(s), JSON.stringify(s)]); };
       const T1 = 'Layer 1 thickness (nm)', $ = s => p.locator(s);
@@ -93,7 +93,7 @@ export async function check(pw, base, shots) {
       await t1.focus(); await p.keyboard.press('Control+a'); await p.keyboard.type('12'); await p.evaluate(() => document.dispatchEvent(new CustomEvent('rt-theme'))); got.push(await at()); await p.keyboard.press('Tab'); await p.waitForTimeout(50); got.push(await d(), await at());
       // ✕ by the keyboard: the place goes to the layer that took its row
       await p.locator('[aria-label="Remove layer 1"]').focus(); await p.keyboard.press('Enter'); await p.waitForTimeout(50); got.push(await at(), await d());
-      const want = ['Band from (nm)=450 all', 'Band to (nm)=650 all', 'Band from (nm)=460 all', 'Layer 1 thickness (nm)=77.00', '77,60', '90,60', 'Layer 1 thickness (nm)=90.00', 'Layer 1 thickness (nm)=12', '12,60', 'Make this layer a quarter wave at λ₀=', 'Remove layer 1=', '60'];
+      const want = ['Band from (nm)=450 all', 'Band to (nm)=650 all', 'Band from (nm)=460 all', 'Layer 1 thickness (nm)=77.00', '77,60', '90,60', 'Layer 1 thickness (nm)=90.00', 'Layer 1 thickness (nm)=12', '12,60', 'Layer 1 quarter waves=0.110 all', 'Remove layer 1=', '60'];
       ok('The keyboard keeps its place through a change: Tab, Shift+Tab, Enter, Ctrl+Z, words half typed', JSON.stringify(got) === JSON.stringify(want) && !errs.length, JSON.stringify([got, errs]));
       await p.close();
     }
@@ -103,7 +103,7 @@ export async function check(pw, base, shots) {
       const three = { format: 'jekfilm', version: 1, name: 'Three', spec: { lo: 450, hi: 650, design: 550 }, layers: [{ n: 1.38, d: 90 }, { n: 2.1, d: 60 }, { n: 1.46, d: 50 }] }, got = [], T3 = 'Layer 3 thickness (nm)';
       const { p, errs } = await page('?test');
       const half = async (sel, v) => { await p.locator(sel).focus(); await p.keyboard.press('Control+a'); await p.keyboard.type(v); }, box = l => '#filmBody [aria-label="' + l + '"]';
-      const st = () => p.evaluate(() => { const f = window.JEKfilm.film(), a = document.activeElement; return { name: f.name, box: document.getElementById('filmName').value, L: f.layers.map(L => L.n + ':' + L.d).join(), shown: [...document.querySelectorAll('#filmLayers tbody input')].map(i => +i.value).join(), line: document.getElementById('filmWorking').textContent, at: a.getAttribute('aria-label') + '=' + a.value }; });
+      const st = () => p.evaluate(() => { const f = window.JEKfilm.film(), a = document.activeElement; return { name: f.name, box: document.getElementById('filmName').value, L: f.layers.map(L => L.n + ':' + L.d).join(), shown: [...document.querySelectorAll('#filmLayers tbody input[aria-label$="(nm)"]')].map(i => +i.value).join(), line: document.getElementById('filmWorking').textContent, at: a.getAttribute('aria-label') + '=' + a.value }; });
       const fresh = () => p.evaluate(c => { document.activeElement.blur(); window.JEKfilm.load(c); window.JEKfilm.tab('design'); }, three), step = async (what, good) => { await p.waitForTimeout(150); const s = await st(); if (!good(s)) got.push([what, s]); };
       // a search that ends meanwhile: the number is entered, and what the search came to is for a coating that is no more
       // (it waits for the box, whose words and caret are left as they are, and the rest typed is the same number)
@@ -194,7 +194,7 @@ export async function check(pw, base, shots) {
     {
       const { p, errs } = await page('?test');
       const s = await p.evaluate(() => ({ title: document.title, name: document.getElementById('filmName').value, rows: document.querySelectorAll('#filmLayers tbody tr').length, plots: document.querySelectorAll('svg.film-plot path.line').length, f: window.JEKfilm.film() }));
-      ok('A new coating: one MgF2 layer on N-BK7, its two plots drawn', s.title === 'Untitled coating | Coating designer' && s.name === 'Untitled coating' && s.rows === 1 && s.plots === 4 && s.f.layers[0].mat === 'MgF2' && Math.abs(s.f.layers[0].n - 1.3838) < 1e-4, JSON.stringify(s));
+      ok('A new coating: one MgF2 layer on N-BK7, its two plots drawn', s.title === 'Untitled coating | Coating designer' && s.name === 'Untitled coating' && s.rows === 1 && s.plots === 5 && s.f.layers[0].mat === 'MgF2' && Math.abs(s.f.layers[0].n - 1.3838) < 1e-4, JSON.stringify(s));
       await p.selectOption('select[aria-label="A preset stack"]', 'bb3');
       const before = await p.evaluate(() => window.JEKfilm.film().layers.length);
       await p.click('#filmOptimise'); await idle(p);
@@ -257,7 +257,7 @@ export async function check(pw, base, shots) {
       ok('The Make it tab: R and T limits with what the design gives, the drawing note, and the specification button', mk.rows.length >= 2 && mk.rows.some(r => /^T /.test(r)) && mk.pdf && /^Coating \(λ in a circle on the surface\), light from air:/.test(mk.note) && /τ\(λ\)/.test(mk.note) && /Durability: /.test(mk.note), JSON.stringify(mk));
       // a limit set, then its box emptied: back to the design's own (0 is a limit too, and stays one)
       {
-        const box = () => p.locator('#filmLimits input').first(), put = async v => { await box().fill(v); await box().press('Tab'); await p.waitForTimeout(50); return [await box().inputValue(), await p.evaluate(() => JSON.stringify(window.JEKfilm.film().make.limits))]; };
+        const box = () => p.locator('#filmLimits input[aria-label$="limit (%)"]').first(), put = async v => { await box().fill(v); await box().press('Tab'); await p.waitForTimeout(50); return [await box().inputValue(), await p.evaluate(() => JSON.stringify(window.JEKfilm.film().make.limits))]; };
         const was = await box().inputValue(), set = await put('0.7'), nil = await put('0'), gone = await put('');
         ok('A limit’s box emptied goes back to the design’s limit', set[0] === '0.7' && /:0\.7}$/.test(set[1]) && nil[0] === '0' && /:0}$/.test(nil[1]) && was !== '0.7' && gone[0] === was && gone[1] === '{}', JSON.stringify([was, set, nil, gone]));
       }
@@ -293,7 +293,7 @@ export async function check(pw, base, shots) {
           const J = window.JEKfilm, was = J.film(), out = {}, cells = s => [...document.querySelectorAll(s)].map(x => x.textContent);
           J.load({ format: 'jekfilm', version: 1, name: 'Ge', spec: { target: 'ar', sub: { glass: 'Germanium' }, lo: 380, hi: 390, design: 385 }, layers: [{ n: 1.38, d: 100 }] });
           J.tab('design'); out.warn = !!document.getElementById('filmNoIndex'); out.figs = cells('#filmFigures td.mono, #filmAngleFigures td.mono'); out.foot = document.querySelector('#filmFigures tfoot').textContent;
-          J.tab('tolerance'); out.run = await J.tolerance(); J.tab('make'); out.design = cells('#filmLimits td.mono'); out.limits = [...document.querySelectorAll('#filmLimits input')].map(i => i.value); out.note = document.getElementById('filmDrawingNote').textContent;
+          J.tab('tolerance'); out.run = await J.tolerance(); J.tab('make'); out.design = cells('#filmLimits td.mono'); out.limits = [...document.querySelectorAll('#filmLimits input[aria-label$="limit (%)"]')].map(i => i.value); out.note = document.getElementById('filmDrawingNote').textContent;
           out.csv = J.csv().split('\r\n')[1]; out.pdf = await (await J.specPdf({ raw: true })).text(); out.nan = /NaN|Infinity/.test(document.body.innerText + out.note + J.csv() + out.pdf); delete out.pdf;
           J.load(was); return out;
         });
@@ -341,10 +341,10 @@ export async function check(pw, base, shots) {
         const n = nm => { const x = (nm / 1000) ** 2; return Math.sqrt(1 + 1.03961212 * x / (x - 0.00600069867) + 0.231792344 * x / (x - 0.0200179144) + 1.01046945 * x / (x - 103.560653)); };
         const rs = (deg, N) => { const c = Math.cos(deg * Math.PI / 180), k = Math.sqrt(N * N - 1 + c * c); return 100 * ((c - k) / (c + k)) ** 2; }, got = [];
         for (const [label, frac, want] of [['Reflectance against angle', 60.045 / 89, x => rs(x, n(587.6))], ['Reflectance against angle', 70.7 / 89, x => rs(x, n(587.6))], ['Reflectance against wavelength', 0.4333, x => rs(0, n(x))], ['Reflectance against wavelength', 0.0037, x => rs(0, n(x))]]) {
-          const svg = p.locator('svg.film-plot[aria-label^="' + label + '"]'); await svg.scrollIntoViewIfNeeded(); const r = await svg.boundingBox();
-          await p.mouse.move(r.x + r.width * (46 + 456 * frac) / 520, r.y + r.height / 2);
-          const g = await svg.evaluate(s => ({ t: s.parentNode.querySelector('.film-read').textContent, at: +s.querySelector('.cursor').getAttribute('x1') })), m = /^\S+ ([\d.]+): \S+(?: \S+°)? ([\d.]+)%/.exec(g.t) || [], x = +m[1], v = +m[2];
-          const drawn = label.endsWith('angle') ? 46 + 456 * x / 89 : 46 + 456 * (x - 450) / 200;
+          const svg = p.locator('svg.film-plot[aria-label^="' + label + '"]'); await svg.scrollIntoViewIfNeeded(); const r = await svg.boundingBox(), [x0, w, all] = await svg.evaluate(s => { const f = s.querySelector('.frame'); return [+f.getAttribute('x'), +f.getAttribute('width'), s.viewBox.baseVal.width]; });
+          await p.mouse.move(r.x + r.width * (x0 + w * frac) / all, r.y + r.height / 2);
+          const g = await svg.evaluate(s => ({ t: s.parentNode.querySelector('.film-read').textContent, at: +s.querySelector('.cursor').getAttribute('x1') })), m = /^([\d.]+)(?:°| nm): \S+(?: \S+°)? ([\d.]+)%/.exec(g.t) || [], x = +m[1], v = +m[2];
+          const drawn = x0 + w * (label.endsWith('angle') ? x / 89 : (x - 450) / 200);
           got.push([g.t, want(x), Math.abs(v - want(x)) <= 0.5 * Math.pow(10, Math.floor(Math.log10(v)) - 2) * 1.02 && Math.abs(g.at - drawn) < 0.01]);
         }
         ok('A plot’s readout gives the values at the angle or wavelength it names, where its cursor stands', got.every(g => g[2]), JSON.stringify(got));
@@ -357,7 +357,7 @@ export async function check(pw, base, shots) {
           const out = { band: th('#filmFigures'), angle: th('#filmAngleFigures'), key: [...document.querySelectorAll('.film-fig .film-key')][0].textContent, marks: [...document.querySelectorAll('svg.film-plot[aria-label$="wavelength"] .axes text')].map(t => t.textContent).filter(t => /^1/.test(t)) };
           J.load(was); return out;
         });
-        ok('Two angles a hundredth of a degree apart or less are told apart, and no axis mark in the infrared is written twice', a.band.join() === '56.602°,56.604°' && a.angle.join() === '0°,56.602°,56.604°' && /R, 56\.602°R, 56\.604°/.test(a.key) && a.marks.length > 3 && new Set(a.marks).size === a.marks.length && a.marks.includes('10500'), JSON.stringify(a));
+        ok('Two angles a hundredth of a degree apart or less are told apart, and no axis mark in the infrared is written twice', a.band.join() === '56.602°,56.604°' && a.angle.join() === '0°,56.602°,56.604°' && /R, 56\.602° \(mean of s and p\)R, 56\.604° \(mean of s and p\)/.test(a.key) && a.marks.length > 3 && new Set(a.marks).size === a.marks.length && a.marks.includes('10500'), JSON.stringify(a));
       }
       {
         const foot = await p.evaluate(() => {
@@ -397,7 +397,7 @@ export async function check(pw, base, shots) {
       for (const fm of ['csv', 'xlsx', 'npz', 'mat']) await p.evaluate(x => window.JEKfilm.exportData(x), fm);
       await p.waitForTimeout(300);
       const ds = await p.evaluate(() => window.JEKfilm.dataSet().items.map(i => i.name + ':' + i.cols.length));
-      ok('Export data: the band, angle and layer tables, as CSV (zip), Excel, NumPy and MATLAB files', dl.join('|') === 'HR mirror, 1064 nm data.zip|HR mirror, 1064 nm data.xlsx|HR mirror, 1064 nm data.npz|HR mirror, 1064 nm data.mat' && ds.join() === 'band:3,angle:3,layers:7,indices:5', JSON.stringify([dl, ds]));
+      ok('Export data: the band, angle, layer, limit and index tables, as CSV (zip), Excel, NumPy and MATLAB files', dl.join('|') === 'HR mirror, 1064 nm data.zip|HR mirror, 1064 nm data.xlsx|HR mirror, 1064 nm data.npz|HR mirror, 1064 nm data.mat' && ds.join() === 'band:3,angle:3,layers:7,limits:7,indices:5', JSON.stringify([dl, ds]));
       // the films: an old coating's fixed indices said, and made films only when asked; a film from the list, whose figures are said, beyond its table too; a table of one's own
       const old = { format: 'jekfilm', version: 1, name: 'Old', spec: { lo: 450, hi: 650, design: 550 }, layers: [{ n: 1.46, d: 94 }, { n: 1.7, d: 60 }, { n: 2.1, d: 65 }] };
       await p.evaluate(c => window.JEKfilm.load(c), old);
@@ -405,9 +405,9 @@ export async function check(pw, base, shots) {
       const f0 = await say(); await p.click('#filmPublished'); const f1 = await say();
       ok('An old coating opens with its fixed indices, says so, and takes the published films only by its button', JSON.stringify(f0.L) === JSON.stringify(old.layers) && f0.on === 'SiO2, fixed index 1.46' && /^Fixed index, the same at every wavelength: SiO2 \(1\.46\), Mid index \(1\.70\), Ta2O5 \(2\.10\)\./.test(f0.fixed)
         && f1.L.map(x => x.mat || x.n).join() === 'SiO2,1.7,Ta2O5' && f1.on === 'SiO2, published n(λ)' && Math.abs(f1.L[0].d * f1.L[0].n - 94 * 1.46) < 1e-6 && /^Fixed index[^:]*: Mid index \(1\.70\)\.$/.test(f1.fixed.trim()) && /SiO2: D\. Franta/.test(f1.body), JSON.stringify([f0.L, f0.on, f0.fixed, f1.L, f1.on, f1.fixed]));
-      await p.evaluate(() => window.JEKfilm.undo()); const f2 = await say(); await p.selectOption('[aria-label="Layer 1 material"]', 'mat:ZrO2'); const f3 = await say();
+      await p.evaluate(() => window.JEKfilm.undo()); const f2 = await say(); await p.selectOption('[aria-label="Layer 1 material"]', 'mat:HfO2'); const f3 = await say(); await p.evaluate(c => window.JEKfilm.load({ ...c, layers: [{ n: 2, d: 94, mat: 'ZrO2' }, ...c.layers.slice(1)] }), old); const z = await say(), offered = await p.evaluate(() => [1, 2].map(k => !!document.querySelector('[aria-label="Layer ' + k + ' material"] option[value="mat:ZrO2"]')));
       await p.fill('[aria-label="Band from (nm)"]', '300'); await p.press('[aria-label="Band from (nm)"]', 'Tab'); await p.waitForTimeout(60); const f4 = await say();
-      ok('A film chosen from the list keeps its thickness; Undo; a crystal’s table and a band beyond it are said by name', JSON.stringify(f2.L) === JSON.stringify(old.layers) && f3.L[0].mat === 'ZrO2' && f3.L[0].d === 94 && /ZrO2: .*bulk crystal/.test(f3.body) && !f3.beyond.length && f4.beyond.length === 1 && /^ZrO2’s index is measured over 361–5135 nm\. The band, 300–650 nm, runs beyond it/.test(f4.beyond[0]), JSON.stringify([f3.L, f4.beyond]));
+      ok('A film chosen from the list keeps its thickness; Undo; a crystal’s table is offered to no layer but one of a file that names it, and said, as is a band beyond it', JSON.stringify(f2.L) === JSON.stringify(old.layers) && f3.L[0].mat === 'HfO2' && f3.L[0].d === 94 && z.L[0].mat === 'ZrO2' && offered.join() === 'true,false' && /ZrO2: .*bulk crystal/.test(z.body) && !z.beyond.length && f4.beyond.length === 1 && /^ZrO2’s index is measured over 361–5135 nm\. The band, 300–650 nm, runs beyond it/.test(f4.beyond[0]), JSON.stringify([f3.L, f4.beyond]));
       await p.selectOption('[aria-label="Layer 2 material"]', 'table'); await p.fill('#filmOwnName', 'Run 7'); await p.fill('#filmOwnText', '400, 2.2'); await p.click('#filmOwnUse'); const why = await p.textContent('#filmOwnWhy');
       await p.fill('#filmOwnText', 'nm,n,k\n400,2.2,0.02\n700,2.0,0'); await p.click('#filmOwnUse'); await p.waitForTimeout(60); const f5 = await say(), kept = await p.evaluate(() => document.querySelector('[aria-label="Layer 3 material"]').textContent);
       ok('A table of one’s own: a bad one refused in words, a good one put on its layer and offered to the others', /^No table there/.test(why) && f5.L[1].mat.name === 'Run 7' && f5.L[1].d === 60 && Math.abs(f5.L[1].n - 2.1) < 1e-9 && /Run 7, my own n\(λ\)/.test(kept) && /Run 7: a table of your own, 400–700 nm/.test(f5.body), JSON.stringify([why, f5.L[1]]));
@@ -434,7 +434,7 @@ export async function check(pw, base, shots) {
     // the work that takes its time: off the page's thread, told of, stopped, put in only on the coating it was started from
     const stack = (n, spec) => ({ format: 'jekfilm', version: 1, name: 'Mirror of ' + n, spec: { target: 'hr', sub: { glass: 'Fused silica' }, lo: 1000, hi: 1130, design: 1064, theta: 45, ...spec }, tol: { runs: 2000, sigma: 1 }, layers: Array.from({ length: n }, (_, i) => ({ n: i % 2 ? 1.46 : 2.1, d: 266 / (i % 2 ? 1.46 : 2.1) })) });
     const watch = p => p.evaluate(() => { window.__held = 0; let l = performance.now(); const ch = new MessageChannel(); ch.port1.onmessage = () => { const n = performance.now(); window.__held = Math.max(window.__held, n - l); l = n; setTimeout(() => ch.port2.postMessage(0), 4); }; ch.port2.postMessage(0); });
-    const IDS = { optimise: 'filmOptimise', needle: 'filmNeedle', materials: 'filmMaterials', tolerance: 'filmTolRun' };
+    const IDS = { optimise: 'filmOptimise', starts: 'filmStarts', needle: 'filmNeedle', materials: 'filmMaterials', tolerance: 'filmTolRun' };
     // (as the page is; and where no worker can be made, by the browser or by the page's policy)
     for (const how of ['worker', 'no Worker', 'refused']) {
       const p = await b.newPage({ viewport: { width: 1300, height: 900 } }), errs = [], got = []; p.on('pageerror', e => errs.push(e.message));
@@ -445,7 +445,7 @@ export async function check(pw, base, shots) {
       const st = () => p.evaluate(ids => { const g = id => document.getElementById(id); return { on: window.JEKfilm.working(), btn: Object.fromEntries(Object.entries(ids).filter(([, id]) => g(id)).map(([k, id]) => [k, g(id).textContent + (g(id).disabled ? ' off' : '')])), line: g('filmWorking') ? g('filmWorking').textContent : '', film: JSON.stringify(window.JEKfilm.film().layers), undo: !g('btnUndo').disabled, toast: g('filmToast').textContent, held: Math.round(window.__held) }; }, IDS);
       for (const kind of Object.keys(IDS)) {
         await p.evaluate(([c, t]) => { window.JEKfilm.load(c); window.JEKfilm.tab(t); }, [stack(40), kind === 'tolerance' ? 'tolerance' : 'design']); await p.waitForTimeout(200);
-        const was = await st(); await p.evaluate(() => { window.__held = 0; }); await p.click('#' + IDS[kind]); await p.waitForTimeout(1100);
+        const was = await st(); await p.evaluate(() => { window.__held = 0; }); await p.click('#' + IDS[kind]); if (kind === 'materials') await p.click('#filmMatsGo'); await p.waitForTimeout(1100);
         // (drawn again meanwhile, by the theme and by going to another tab and back: still Stop, and nothing else to start)
         await p.evaluate(() => document.dispatchEvent(new CustomEvent('rt-theme'))); const a = await st();
         await p.click(kind === 'tolerance' ? '#tabDesign' : '#tabTolerance'); const other = await st(), second = await p.evaluate(k => Promise.all([window.JEKfilm.optimise(), window.JEKfilm.search('needle'), window.JEKfilm.tolerance()]).then(r => r.every(x => x === null) && window.JEKfilm.working().kind === k), kind);
@@ -453,17 +453,17 @@ export async function check(pw, base, shots) {
         const rest = o => Object.entries(o.btn).filter(([k]) => k !== kind).every(([, t]) => / off$/.test(t));
         if (!(a.on && a.on.kind === kind && a.btn[kind] === 'Stop' && /\d+%|merit/.test(a.line) && rest(a) && /, on the (Design|Tolerance) tab: /.test(other.line) && rest(other) && second && !z.on && z.film === was.film && z.btn[kind] !== 'Stop' && Object.values(z.btn).every(t => !/ off$/.test(t)) && /^Stopped: /.test(z.toast) && z.line === '' && z.held < 500)) got.push([kind, a, other, second, z]);
       }
-      ok('Optimise, needle, materials and the tolerance run at 40 layers to 45° (' + how + '): the page never held half a second, how far each has come, one at a time, and Stop leaves the coating as it was', !got.length, JSON.stringify(got));
-      if (how !== 'no Worker') { const n = await p.evaluate(() => window.__workers); ok('(' + how + ') a worker is started afresh only after a Stop, or tried once where it is refused', how === 'worker' ? n === 4 : n === 1, n + ' started'); }
+      ok('Optimise, several starts, needle, materials and the tolerance run at 40 layers to 45° (' + how + '): the page never held half a second, how far each has come, one at a time, and Stop leaves the coating as it was', !got.length, JSON.stringify(got));
+      if (how !== 'no Worker') { const n = await p.evaluate(() => window.__workers); ok('(' + how + ') a worker is started afresh only after a Stop, or tried once where it is refused', how === 'worker' ? n === 5 : n === 1, n + ' started'); }
       // to its end: the same figures as the sums done straight through, one step of Undo; the coating renamed meanwhile is the same coating
-      const O = await import('../src/core/film-opt.js'), F = await import('../../shared/core/film.js'), CD = await import('../../shared/core/coatdesign.js'), TL = await import('../../shared/core/film-tol.js'), M = await import('../../shared/core/film-make.js');
+      const O = await import('../src/core/film-opt.js'), ST = await import('../src/core/film-starts.js'), F = await import('../../shared/core/film.js'), CD = await import('../../shared/core/coatdesign.js'), TL = await import('../../shared/core/film-tol.js'), M = await import('../../shared/core/film-make.js');
       const c = F.normFilm(stack(6, { theta: 20 })), s = F.filmSpec(c), T = TL.filmTolerance(c.layers, s, c.tol), Y = M.filmYield(T.stacks, c, s, c.make);
-      const want = { optimise: CD.coatOptimise(c.layers, s, O.FILM_SEARCH).layers, needle: O.filmNeedle(c.layers, s).layers, materials: O.filmMaterials(c.layers, s).layers }, near = (x, y) => JSON.stringify(x, (k, v) => (typeof v === 'number' ? +v.toPrecision(11) : v)) === JSON.stringify(y, (k, v) => (typeof v === 'number' ? +v.toPrecision(11) : v)), ends = [];
+      const want = { optimise: CD.coatOptimise(c.layers, s, O.FILM_SEARCH).layers, starts: ST.filmStarts(c.layers, s).layers, needle: O.filmNeedle(c.layers, s).layers, materials: O.filmMaterials(c.layers, s).layers }, near = (x, y) => JSON.stringify(x, (k, v) => (typeof v === 'number' ? +v.toPrecision(11) : v)) === JSON.stringify(y, (k, v) => (typeof v === 'number' ? +v.toPrecision(11) : v)), ends = [];
       for (const kind of Object.keys(want)) {
         const r = await p.evaluate(async ([c, kind]) => { const J = window.JEKfilm; J.load(c); J.tab('design'); const run = kind === 'optimise' ? J.optimise() : J.search(kind), i = document.getElementById('filmName'); i.value = 'Renamed'; i.dispatchEvent(new Event('change')); await run; const f = J.film(), out = [f.layers, f.name]; J.undo(); out.push(J.film().layers, J.film().name); return out; }, [c, kind]);
         if (!(near(r[0], want[kind]) && r[1] === 'Renamed' && r[3] === 'Renamed' && JSON.stringify(r[2]) === JSON.stringify(c.layers))) ends.push([kind, r, want[kind]]);
       }
-      for (const kind of ['optimise', 'needle', 'materials']) {
+      for (const kind of ['optimise', 'starts', 'needle', 'materials']) {
         const m = await p.evaluate(async ([c, kind]) => { const J = window.JEKfilm, foot = () => /^Merit (\S+)/.exec(document.querySelector('#filmFigures tfoot').textContent)[1]; J.load(c); J.tab('design'); const was = foot(); await (kind === 'optimise' ? J.optimise() : J.search(kind)); return [document.getElementById('filmToast').textContent, was, foot()]; }, [stack(6, { theta: 20 }), kind]);
         if (!m[0].startsWith('Merit ' + m[1] + ' to ' + m[2])) ends.push(m);
       }
@@ -474,7 +474,7 @@ export async function check(pw, base, shots) {
       for (const [what, change] of [['opened', () => window.JEKfilm.example('vcoat-1064')], ['λ₀', () => { const i = document.querySelector('[aria-label="Design wavelength (nm)"]'); i.value = '1000'; i.dispatchEvent(new Event('change')); }], ['a layer', () => document.querySelector('[aria-label="Remove layer 2"]').click()]]) {
         await p.evaluate(c => { window.JEKfilm.load(c); window.JEKfilm.tab('design'); window.__run = window.JEKfilm.search('materials').then(o => { window.__came = o; }); }, stack(8)); await p.evaluate(change); await p.waitForTimeout(150);
         const now = await st(), came = await p.evaluate(async () => { await window.__run; return window.__came; }); await p.waitForTimeout(700); const z = await st();
-        if (!(!now.on && came === null && z.film === now.film && /^Choose materials was stopped: the coating was changed/.test(z.line) && z.btn.materials === 'Choose materials' && !z.on)) lost.push([what, now, came, z]);
+        if (!(!now.on && came === null && z.film === now.film && /^Choose materials was stopped: the coating was changed/.test(z.line) && z.btn.materials === 'Choose materials…' && !z.on)) lost.push([what, now, came, z]);
       }
       // another coating of the very same layers and settings: opened, opened again, an example's twin undone to; none of them is what the search was for
       if (how === 'worker') for (const [what, start, change] of [['a twin opened', 0, c => window.JEKfilm.load({ ...c, name: 'B' })], ['the same opened again', 0, c => window.JEKfilm.load(c)], ['a twin undone to', 1, () => window.JEKfilm.undo()]]) {
@@ -493,7 +493,7 @@ export async function check(pw, base, shots) {
     // the page reloaded in the middle of a search: the coating as it was
     {
       const { p, errs } = await page('', { signedIn: true, pro: true }); await p.waitForSelector('#btnAcct.in', { timeout: 5000 }).catch(() => {}); await p.evaluate(c => window.JEKfilm.load(c), stack(30)); await p.click('#filmAddLayer'); await p.waitForTimeout(900);
-      const was = await p.evaluate(() => JSON.stringify(window.JEKfilm.film().layers)); await p.click('#filmMaterials'); await p.waitForTimeout(700); const on = await p.evaluate(() => (window.JEKfilm.working() || {}).kind);
+      const was = await p.evaluate(() => JSON.stringify(window.JEKfilm.film().layers)); await p.click('#filmMaterials'); await p.click('#filmMatsGo'); await p.waitForTimeout(700); const on = await p.evaluate(() => (window.JEKfilm.working() || {}).kind);
       await p.reload(); await p.waitForSelector('#filmLayers'); const z = await p.evaluate(() => [JSON.stringify(window.JEKfilm.film().layers), window.JEKfilm.working()]);
       ok('Reloaded in the middle of a search: the coating is as it was, and nothing runs', on === 'materials' && z[0] === was && z[1] === null && !errs.length, JSON.stringify([on, z, errs]));
       await p.close();

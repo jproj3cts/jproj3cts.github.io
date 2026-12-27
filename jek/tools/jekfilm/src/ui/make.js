@@ -2,7 +2,7 @@ import { h } from '../../../shared/ui/dom.js';
 import { appHooks } from '../../../shared/core/app-hooks.js';
 import { proMark } from '../../../shared/ui/pro.js';
 import { FILM_TARGETS, filmSpec, noFigures, subLabelOf, subNoIndex } from '../../../shared/core/film.js';
-import { MAKE_DURABILITY, drawingNote, limText, makeLimits, mediumText, noSide, runsShare, splitPols } from '../../../shared/core/film-make.js';
+import { allLimits, MAKE_DURABILITY, drawingNote, limText, mediumText, noSide, runsShare, setLimit, setLimitBand, specNum, splitPols, useLimit } from '../../../shared/core/film-make.js';
 import { edit, film, filmYieldResult, render } from './designer.js';
 import { numBox } from './num-box.js';
 import { saveFilmSpec } from '../io/film-spec.js';
@@ -25,24 +25,37 @@ function mkSelect(options, value, set, label) {
   s.addEventListener('change', () => edit(f => set(f.make, s.value)));
   return s;
 }
+/* a limit's wavelengths, from and to: its own once either is typed over, the band's again once one is emptied; at λ₀ alone, that */
+function limitNms(r) {
+  if (r.fixed) return h('span', { class: 'mono' }, r.where);
+  const box = i => numBox({ value: specNum(r.on[i]), cls: 'rt-lnum film-nm' + (r.own ? '' : ' film-dim'), label: r.label + (i ? ' to (nm)' : ' from (nm)'), name: r.label + (i ? ', to' : ', from'), unit: 'nm',
+    now: () => nowOf(r.key).on[i], refused: render, empty: () => edit(f => setLimitBand(f.make, r.key, null)),
+    also: [{ name: r.label + (i ? ', from' : ', to'), now: () => nowOf(r.key).on[1 - i] }],
+    take: v => edit(f => { const on = nowOf(r.key).on, to = i ? [Math.min(v, on[0]), v] : [v, Math.max(v, on[1])]; setLimitBand(f.make, r.key, to.join() === r.base.join() ? null : to); }) });
+  return h('span', { class: 'film-nms' }, box(0), '\u2013', box(1), ' nm');
+}
+const nowOf = key => allLimits(film, filmSpec(film), film.make).find(r => r.key === key);
 export function makeCards(spec) {
   const M = film.make;
   const sub = h('table', { class: 'film-props film-mk' }, h('tbody', null,
     mkRow('Coating', h('span', null, FILM_TARGETS[spec.target] + ', ' + film.layers.length + (film.layers.length === 1 ? ' layer' : ' layers'))),
     mkRow('Substrate', h('span', null, subLabelOf(film.spec.sub) + (isFinite(spec.ns) ? ', n = ' + spec.ns.toFixed(4) + ' at ' + spec.design + ' nm' : ', ' + subNoIndex(film.spec.sub, spec.design)))),
     mkRow('Incident medium', h('span', { id: 'filmMedium' }, mediumText(spec.n0).replace(/^a/, 'A')))));
-  const rows = makeLimits(film, spec, M);
+  const all = allLimits(film, spec, M), rows = all.filter(r => r.used), left = all.filter(r => !r.used);
   // (as made, by the tolerance run there is for it: beside what the design does)
   const Y = filmYieldResult(), asMade = r => { const y = Y && Y.rows.find(q => q.key === r.key); return y ? (r.ok ? ' in ' : ', met in ') + runsShare(y.pass, Y.runs) + '% of runs' : ''; };
   const lim = h('table', { class: 'film-results film-limits', id: 'filmLimits' },
-    h('thead', null, h('tr', null, ...['Quantity', 'Band', 'Limit (%)', 'Design gives (%)', ''].map((t, k) => h('th', { scope: 'col', class: k >= 2 ? 'n' : null }, t)))),
-    h('tbody', null, ...rows.map(r => h('tr', { class: r.ok ? null : 'film-miss' }, h('th', { scope: 'row', class: 'lbl' }, r.label), h('td', { class: 'film-band' }, r.where),
-      h('td', { class: 'n' }, h('span', { class: 'film-op' }, r.op === 'le' ? '≤' : '≥'), mkNum(isFinite(r.value) ? r.value : '', m => m.limits[r.key], (m, v) => { if (v === undefined) delete m.limits[r.key]; else m.limits[r.key] = Math.min(100, Math.max(0, v)); }, r.label + ' limit (%)')),
-      h('td', { class: 'n mono' }, limText(r.design, r.op, r.value)), h('td', { class: 'film-met' }, r.ok ? 'met' : isFinite(r.design) ? 'not met' : '—', r.ok || isFinite(r.design) ? h('span', { class: 'film-asmade' }, asMade(r)) : null)))));
+    h('thead', null, h('tr', null, ...['Quantity', 'Wavelengths', 'Limit (%)', 'Design gives (%)', '', ''].map((t, k) => h('th', { scope: 'col', class: k >= 2 ? 'n' : k ? 'film-band' : null }, t)))),
+    h('tbody', null, ...rows.map(r => h('tr', { class: r.ok ? null : 'film-miss' }, h('th', { scope: 'row', class: 'lbl' }, r.label), h('td', { class: 'film-band' }, limitNms(r)),
+      h('td', { class: 'n film-lim' }, h('span', { class: 'film-auto' }, r.auto ? 'automatic' : ''), h('span', { class: 'film-op' }, r.op === 'le' ? '≤' : '≥'), mkNum(isFinite(r.value) ? r.value : '', m => m.limits[r.key], (m, v) => setLimit(m, r.key, v), r.label + ' limit (%)')),
+      h('td', { class: 'n mono' }, limText(r.design, r.op, r.value)), h('td', { class: 'film-met' }, r.ok ? 'met' : isFinite(r.design) ? 'not met' : '—', r.ok || isFinite(r.design) ? h('span', { class: 'film-asmade' }, asMade(r)) : null),
+      h('td', { class: 'acts' }, h('button', { class: 'film-tbtn', type: 'button', title: 'Leave out this limit', 'aria-label': 'Leave out ' + r.label, onclick: () => edit(f => useLimit(f.make, r.key, false)) }, '✕'))))));
+  const add = h('select', { 'aria-label': 'Add a limit' }, h('option', { value: '' }, 'Add a limit…'), ...left.map(r => h('option', { value: r.key }, r.label)));
+  add.addEventListener('change', () => { if (add.value) edit(f => useLimit(f.make, add.value, true)); });
   const angles = spec.theta > spec.theta0 ? spec.theta0 + '–' + spec.theta + '°' : spec.theta0 + '°';
-  const perf = mkPart('Performance', h('p', { class: 'rt-lsub' }, 'One coated surface at ' + angles + ', ' + ({ avg: 'mean of s and p', s: 's', p: 'p' }[spec.pol]) + ': its reflectance R, and its transmittance T into the substrate. Each limit is the design’s value with a margin until you set it; empty its box to go back to that. What the design gives is over all the angles judged, rounded to the worse side.'), h('div', { class: 'film-twrap' }, lim), splitPols(film, spec) ? h('p', { class: 'rt-lsub', id: 'filmSplitPols' }, 'The limits are on the mean of s and p. The design reflects ' + splitPols(film, spec) + '.') : null, noSide(spec) ? h('p', { class: 'rt-lsub', id: 'filmNoSide' }, noSide(spec)) : null,
+  const perf = mkPart('Performance', h('p', { class: 'rt-lsub' }, 'One coated surface at ' + angles + ', ' + ({ avg: 'mean of s and p', s: 's', p: 'p' }[spec.pol]) + ': its reflectance R, and its transmittance T into the substrate. A limit marked automatic is not one you gave: it is what the design does, with a margin. Type over it to give yours, or its wavelengths; empty the box to go back. What the design gives is over all the angles judged, rounded to the worse side.'), h('div', { class: 'film-twrap' }, lim), splitPols(film, spec) ? h('p', { class: 'rt-lsub', id: 'filmSplitPols' }, 'The limits are on the mean of s and p. The design reflects ' + splitPols(film, spec) + '.') : null, noSide(spec) ? h('p', { class: 'rt-lsub', id: 'filmNoSide' }, noSide(spec)) : null,
     spec.target === 'split' ? h('p', { class: 'rt-lsub' }, 'Splitter tolerance ± ', mkNum(M.splitTol, m => m.splitTol, (m, v) => { m.splitTol = v; delete m.limits.min; delete m.limits.max; }, 'Splitter tolerance (%)'), ' %') : null,
-    h('button', { class: 'film-tbtn', type: 'button', onclick: () => edit(f => { f.make.limits = {}; }) }, 'Limits from the design again'));
+    h('div', { class: 'film-tools' }, left.length ? add : null, h('button', { class: 'rt-btn', type: 'button', title: 'Every limit automatic, over its usual wavelengths, and none left out', onclick: () => edit(f => { f.make.limits = {}; delete f.make.bands; delete f.make.use; }) }, 'Limits from the design again')));
   const dur = h('table', { class: 'film-props film-mk' }, h('tbody', null,
     mkRow('Durability', mkSelect(MAKE_DURABILITY, M.durability, (m, v) => { m.durability = v; }, 'Durability')),
     mkRow('Witness sample', h('label', { class: 'film-chk' }, h('input', { type: 'checkbox', checked: M.witness ? '' : null, onchange: e => edit(f => { f.make.witness = e.target.checked; }) }), ' measure it and send the curve'))));

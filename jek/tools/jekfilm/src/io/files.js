@@ -3,7 +3,7 @@ import { appHooks } from '../../../shared/core/app-hooks.js';
 import { accountGate, designPro, keepHere, workChanged } from '../../../shared/ui/pro.js';
 import { goal, track } from '../../../shared/io/usage.js';
 import { coatedAt, dsFix, FILM_FORMAT, FILM_STORE_KEY, FILM_TARGETS, filmCurves, filmSpec, filmText, indexNotes, layerMaterial, newFilm, normFilm, subLabelOf } from '../../../shared/core/film.js';
-import { mediumText, specNum } from '../../../shared/core/film-make.js';
+import { makeLimits, mediumText, specNum } from '../../../shared/core/film-make.js';
 import { enterTyped, film, filmWithTyped, setFilm } from '../ui/designer.js';
 import { toast } from '../ui/bar.js';
 import { savedShown } from '../../../shared/io/saved-line.js';
@@ -115,7 +115,7 @@ export function newFilmHere() {
   filmAutosave();
   toast('A new coating. Undo brings the last one back.');
 }
-/* the curves as CSV, one heading row with units: wavelength against R, and angle against R(s), R(p); then what they are of */
+/* the curves as CSV, one heading row with units: wavelength against R, and angle against R(s), R(p); then what they are of, and the limits of Make it */
 export function filmCsv(f) {
   // (where the substrate has no index there is no reflectance: an empty field)
   const pc = v => (isFinite(v) ? +(100 * v).toPrecision(6) : ''), C = filmCurves(f), rows = [['wavelength (nm)', C.spec.theta0 ? 'R at ' + C.spec.theta0 + ' deg (%)' : 'R square on (%)', ...(C.Rt ? ['R at ' + C.spec.theta + ' deg (%)'] : []), 'target R (%)']];
@@ -125,6 +125,8 @@ export function filmCsv(f) {
   rows.push([], ['incident medium', mediumText(C.spec.n0)], ['substrate', subLabelOf(f.spec.sub)], ...f.layers.map((L, i) => ['layer ' + (i + 1), layerMaterial(L, 'index of my own, '), L.d + ' nm']));
   const X = indexNotes(f.layers, coatedAt(C.spec));
   rows.push(...[...X.sources, X.fixed, ...X.beyond].filter(Boolean).map(t => ['index', t]));
+  const lims = makeLimits(f, C.spec, f.make);
+  if (lims.length) rows.push([], ['limit', 'wavelengths', 'at least or at most (%)', 'whose', 'the design gives (%)'], ...lims.map(r => [r.label, r.where, (r.op === 'le' ? '≤ ' : '≥ ') + (isFinite(r.value) ? r.value : ''), r.auto ? 'automatic' : 'given', isFinite(r.design) ? +r.design.toPrecision(6) : '']));
   return '﻿' + rows.map(r => r.map(v => (/[",\n]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : v)).join(',')).join('\r\n') + '\r\n';
 }
 export function exportCurves() {

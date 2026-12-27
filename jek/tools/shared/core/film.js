@@ -1,6 +1,6 @@
 import { COAT_MATERIALS, coatPreset, layerN, normLayerMat, qwot, withFilms } from './coatings.js';
 import { filmMatCrystal, filmMatName, filmMatRange, filmMatSource } from './film-index.js';
-import { coatAngles, coatCurve, coatKnown, coatSpec, coatToStack, coatWant } from './coatdesign.js';
+import { coatAngles, coatCurve, coatKnown, coatSpec, coatToStack, coatWant, stackR } from './coatdesign.js';
 import { BAND_MOST, coatPoints, fringesAcross } from './film-band.js';
 import { METAL_NAMES, METAL_NK } from './metals.js';
 import { CATALOG } from './glass-catalog.js';
@@ -152,7 +152,49 @@ export const fixedName = L => (COAT_MATERIALS.find(m => Math.abs(+m[0] - L.n) < 
 /* the presets: a starting stack for the design wavelength */
 export const FILM_PRESETS = [['mgf2', 'MgF2 single layer'], ['vcoat', 'Two-layer V-coat'], ['bb3', 'Three-layer broadband AR'], ['bs5050', 'Three-layer 50:50 splitter'], ['hr', 'HR stack, 6 pairs'],
   ['agp', 'Protected silver'], ['alp', 'Protected aluminium'], ['ale', 'Enhanced aluminium'], ['au', 'Gold']];
-export function filmPreset(kind, design) {
+/* what each is for: the target it sets */
+export const PRESET_TARGET = { mgf2: 'ar', vcoat: 'ar', bb3: 'ar', bs5050: 'split', hr: 'hr', agp: 'hr', alp: 'hr', ale: 'hr', au: 'hr' };
+/* A V-coat: a layer of each of two films, in the order and the thicknesses that bring R at the design wavelength to nothing,
+   at the angle and in the polarisation judged (square on, or the middle of a band of angles), found in the stack model: R
+   over every pair of thicknesses up to a half wave each (after which it repeats), then down to the bottom of each dip.
+   Of the pairs that reach nothing the thinner, which keeps low over more of the band; where none does, the one that
+   reflects least. films: two layers, of any thickness, as they are to be kept. Gives { layers, R, deg } */
+export const V_ZERO = 1e-9;
+export function vCoat(spec, films) {
+  const nm = spec.design, deg = spec.theta0 > 0 ? (spec.theta0 + spec.theta) / 2 : 0, ci = Math.cos(deg * Math.PI / 180), M = 48;
+  const quarter = L => ({ ...L, d: qwot(layerN(L, nm), nm) });
+  if (!isFinite(spec.ns)) return { layers: films.map(quarter), R: NaN, deg };
+  const got = [];
+  for (const pair of [films, [films[1], films[0]]]) {
+    const half = pair.map(L => { const n = layerN(L, nm), s = spec.n0 / n * Math.sqrt(1 - ci * ci); return nm / (2 * n * Math.sqrt(Math.max(0.05, 1 - s * s))); });
+    const stack = x => pair.map((L, i) => ({ ...L, d: half[i] * x[i] })), R = x => stackR(stack(x), spec.n0, spec.ns, ci, nm, spec.pol);
+    const G = Array.from({ length: M * M }, (_, k) => R([(1 + Math.floor(k / M)) / M, (1 + k % M) / M])), at = (i, j) => G[((i + M) % M) * M + (j + M) % M];
+    const round = [-1, 0, 1].flatMap(a => [-1, 0, 1].map(b => [a, b])).filter(([a, b]) => a || b);
+    for (let i = 0; i < M; i++) for (let j = 0; j < M; j++) {
+      if (round.some(([a, b]) => at(i + a, j + b) < at(i, j))) continue;
+      // (Newton's way down, its slopes from R a little to each side; a step that does not go down is halved)
+      let x = [(1 + i) / M, (1 + j) / M], f = at(i, j);
+      for (let k = 0, e = 1e-4; k < 30 && f > 1e-15; k++) {
+        const r = (a, b) => R([x[0] + a * e, x[1] + b * e]), [u, d, w, v] = [r(1, 0), r(-1, 0), r(0, 1), r(0, -1)];
+        const g = [(u - d) / 2, (w - v) / 2], A = u + d - 2 * f, B = w + v - 2 * f, C = (r(1, 1) + r(-1, -1) - r(1, -1) - r(-1, 1)) / 4, D = A * B - C * C;
+        const go = D > 0 && A > 0 ? [-(B * g[0] - C * g[1]) / D * e, -(A * g[1] - C * g[0]) / D * e] : [-g[0] / (Math.hypot(...g) || 1) / M, -g[1] / (Math.hypot(...g) || 1) / M];
+        let t = 1, y = x, fy = Infinity;
+        for (; t > 1e-6 && fy >= f; t /= 2) { y = x.map((q, n) => Math.min(1, Math.max(0.01, q + t * go[n]))); fy = R(y); }
+        if (!(fy < f)) break;
+        x = y; f = fy;
+      }
+      const layers = stack(x);
+      got.push({ layers, R: f, deg, nm: layers[0].d + layers[1].d });
+    }
+  }
+  const none = got.filter(g => g.R < V_ZERO).sort((a, b) => a.nm - b.nm)[0] || got.reduce((a, b) => (b.R < a.R ? b : a));
+  return { layers: none.layers, R: none.R, deg };
+}
+/* the two films a V-coat is made of, SiO2 and Ta2O5, as published (their fixed indices where no table reaches λ₀) */
+export const vCoatFor = spec => vCoat(spec, withFilms([{ n: 1.46, d: 1 }, { n: 2.10, d: 1 }], spec.design));
+/* the indices are the list's fixed ones, for withFilms to make films of; but with spec, what the coating is judged in
+   (filmSpec), the V-coat is worked out for that, of the films themselves */
+export function filmPreset(kind, design, spec) {
   const q = n => ({ n, d: qwot(n, design) });
   // metal mirrors, outside in: a half-wave overcoat (absent at the design wavelength) on 150 nm of silver or 100 nm of
   // aluminium; an aluminium mirror enhanced by a quarter-wave pair of high index on low; bare gold
@@ -161,6 +203,7 @@ export function filmPreset(kind, design) {
   if (kind === 'ale') return [q(2.10), q(1.46), { n: 1, d: 100, metal: 'Al' }];
   if (kind === 'au') return [{ n: 1, d: 150, metal: 'Au' }];
   // a quarter, a half and a quarter wave: the half wave, absent at the design wavelength, is what widens the band
+  if (kind === 'vcoat') return (spec ? vCoatFor(spec) : vCoat(coatSpec({ lo: design, hi: design, design }), [{ n: 1.46 }, { n: 2.10 }])).layers;
   if (kind === 'bb3') return [{ n: 1.38, d: qwot(1.38, design) }, { n: 2.10, d: 2 * qwot(2.10, design) }, { n: 1.63, d: qwot(1.63, design) }];
   return coatPreset(kind, design);
 }

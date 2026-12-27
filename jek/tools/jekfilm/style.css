@@ -15,22 +15,24 @@ html, body { margin: 0; background: var(--jek-well); }
 /* the plots: SVG in the page's colours */
 .film-fig { margin: 0; }
 .film-fig figcaption { font-size: 0.82rem; font-weight: 600; margin-bottom: 0.3rem; }
-.film-plot { display: block; width: 100%; height: auto; aspect-ratio: 520 / 250; background: var(--rt-surface); border: 1px solid var(--jek-line); border-radius: 2px; touch-action: none; }
+.film-plot { display: block; width: 100%; height: auto; aspect-ratio: 520 / 250; min-height: 190px; background: var(--rt-surface); border: 1px solid var(--jek-line); border-radius: 2px; touch-action: none; }
 .film-plot .grid line { stroke: var(--jek-line); stroke-width: 1; vector-effect: non-scaling-stroke; }
-.film-plot .axes text { font: 10px var(--jek-mono); fill: var(--jek-ink-soft); }
-.film-plot .axes text.title { font-family: var(--jek-sans); font-size: 11px; }
+.film-plot .axes text { font: 12px var(--jek-mono); fill: var(--jek-ink-soft); }
+.film-plot .axes text.title { font-family: var(--jek-sans); font-size: 12px; }
 .film-plot .grid line.mark { stroke: var(--jek-line-2); stroke-dasharray: 3 3; }
 .film-plot .frame { fill: none; stroke: var(--jek-line-2); vector-effect: non-scaling-stroke; }
 .film-plot .line { fill: none; stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
-.film-plot .line.s0, .film-key .s0 i { stroke: var(--jek-cyan); background: var(--jek-cyan); }
-.film-plot .line.s1, .film-key .s1 i { stroke: var(--jek-orange); background: var(--jek-orange); }
+.film-plot .line.mean { stroke: var(--jek-ink); } .film-plot .line.s { stroke: var(--jek-cyan); } .film-plot .line.p { stroke: var(--jek-orange); } .film-plot .line.median { stroke: var(--rt-good-ink); }
+.film-plot .line.bare { stroke: var(--jek-ink-soft); stroke-width: 1.6; stroke-linecap: round; }
 .film-plot .line.tgt { stroke: var(--jek-ink-soft); stroke-width: 1.4; }
-.film-key .tgt i { background: var(--jek-ink-soft); }
 .film-plot .cursor { stroke: var(--jek-ink-soft); stroke-dasharray: 2 3; vector-effect: non-scaling-stroke; }
-.film-key { display: flex; flex-wrap: wrap; gap: 0.2rem 0.9rem; margin-top: 0.35rem; font-size: 0.75rem; color: var(--jek-ink-soft); }
-.film-key i { display: inline-block; width: 14px; height: 2px; margin-right: 0.35rem; vertical-align: 3px; }
-.film-key i.dash { background: repeating-linear-gradient(90deg, var(--jek-ink-soft) 0 4px, transparent 4px 7px) !important; }
-.film-read { min-height: 1.1rem; margin-top: 0.15rem; font-size: 0.72rem; color: var(--jek-ink-soft); }
+.film-key { display: flex; flex-wrap: wrap; gap: 0.2rem 0.9rem; margin-top: 0.35rem; font-size: 0.78rem; color: var(--jek-ink-soft); }
+.film-key i { display: inline-block; width: 22px; height: 0; margin-right: 0.35rem; vertical-align: 3px; border-top: 2px solid var(--jek-ink); }
+.film-key .s i { border-color: var(--jek-cyan); } .film-key .p i { border-color: var(--jek-orange); } .film-key .median i { border-color: var(--rt-good-ink); } .film-key .tgt i, .film-key .bare i { border-color: var(--jek-ink-soft); }
+.film-key i.long, .film-key i.dash, .film-key i.dot { border-top-style: dashed; } .film-key i.dash { border-top-width: 1.5px; } .film-key i.dot { border-top-style: dotted; }
+.film-key i.long { border: 0; height: 2px; background: repeating-linear-gradient(90deg, var(--jek-ink) 0 9px, transparent 9px 13px); }
+.film-key .s i.long { background: repeating-linear-gradient(90deg, var(--jek-cyan) 0 9px, transparent 9px 13px); } .film-key .p i.long { background: repeating-linear-gradient(90deg, var(--jek-orange) 0 9px, transparent 9px 13px); }
+.film-read { min-height: 1.1rem; margin-top: 0.15rem; font-size: 0.78rem; color: var(--jek-ink-soft); }
 @media (max-width: 640px) {
   .film-name { width: calc(100% - 2rem); max-width: none; order: 10; }
   .film-head .rt-saved { order: 10; }
@@ -172,3 +174,50 @@ html, body { margin: 0; background: var(--jek-well); }
 .film-head .film-save, .film-head .film-share { display: inline-flex; align-items: center; gap: 0.35rem; }
 .film-long { max-height: 24rem; overflow: auto; }
 .film-ws .film-long tbody th.lbl { white-space: normal; }
+
+/* the layers chosen in the table by their numbers, and the line above it that acts on them */
+.film-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; min-height: 2rem; margin-bottom: 0.3rem; padding: 0.2rem 0; font-size: 0.82rem; position: sticky; top: 0; z-index: 2; background: var(--jek-panel); }
+.film-pick b { min-width: 5.5rem; }
+.film-pick .rt-btn { padding: 0.2rem 0.55rem; font-size: 0.8rem; }
+.film-pick .rt-btn:disabled { opacity: 0.4; cursor: default; }
+.film-pickhow { color: var(--jek-ink-soft); }
+.film-pickrep { display: inline-flex; align-items: center; gap: 0.3rem; margin-left: 0.5rem; }
+.film-ws .film-pickrep input.rt-lnum { width: 2.8rem; border-color: var(--jek-line-2); }
+.film-num { display: inline-block; min-width: 1.6rem; padding: 0.15rem 0.35rem; box-sizing: border-box; text-align: center; border: 1px solid transparent; border-radius: 2px; cursor: grab; user-select: none; }
+.film-num:hover, .film-num:focus-visible { border-color: var(--jek-line-2); outline: none; }
+.film-num:focus-visible { border-color: var(--jek-cyan); }
+.film-num[aria-pressed="true"] { color: var(--rt-on-strong); background: var(--rt-strong); }
+.film-ws .film-layers tbody tr.on td { background: color-mix(in srgb, var(--jek-cyan) 14%, transparent); }
+.film-ws .film-layers tbody tr.drop-above td { box-shadow: inset 0 2px 0 var(--jek-orange); }
+.film-ws .film-layers tbody tr.drop-below td { box-shadow: inset 0 -2px 0 var(--jek-orange); }
+.film-ws .film-made { margin: 0.7rem 0 0; font-size: 0.82rem; }
+.film-made .rt-btn { margin-top: 0.35rem; padding: 0.25rem 0.6rem; font-size: 0.8rem; }
+.film-matlist { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.1rem 1rem; margin: 0.8rem 0; }
+.film-matlist label { display: flex; align-items: center; gap: 0.5rem; min-height: 2rem; font-size: 0.9rem; cursor: pointer; }
+.film-matlist input { width: 1.1rem; height: 1.1rem; margin: 0; }
+/* the limits: their wavelengths typed in place, an automatic one marked and dimmed, ✕ to leave one out */
+.film-nms { display: inline-flex; align-items: center; white-space: nowrap; }
+.film-ws .film-nms input.film-nm { width: 3.6rem; field-sizing: content; padding-left: 0.15rem; padding-right: 0.15rem; font-size: 0.82rem; }
+@supports (field-sizing: content) { .film-ws .film-nms input.film-nm { width: auto; min-width: 1.6rem; max-width: 6rem; } }
+.film-ws input.film-need::placeholder { font-family: var(--jek-sans); color: var(--jek-ink-soft); opacity: 0.8; }
+.film-asmade { white-space: nowrap; }
+.film-ws .film-limits thead th { white-space: normal; vertical-align: bottom; }
+.film-ws .film-mk select { max-width: 100%; }
+@media (max-width: 1180px) and (min-width: 861px) {
+  .film-ws .rt-lbody { grid-template-columns: 19rem minmax(0, 1fr); }
+  .film-ws .film-props select { max-width: 8.2rem; }
+  .film-ws .film-results th, .film-ws .film-results td { padding-left: 0.4rem; padding-right: 0.4rem; }
+  .film-ws .film-props input.rt-lnum { width: 5rem; }
+  .film-ws .film-results tbody th.lbl { white-space: normal; }
+}
+.film-ws input.film-dim { color: var(--jek-ink-soft); }
+.film-auto { margin-right: 0.5rem; font-size: 0.75rem; color: var(--jek-ink-soft); }
+.film-ws .film-limits td.acts { width: 1.6rem; padding-left: 0; }
+.film-ws .film-limits td.film-met { white-space: normal; }
+/* the switch over the plots, and beside it how the plot over the band is drawn */
+.film-qrow { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 1.2rem; margin: 0 0 0.6rem; }
+.film-qrow .film-qsw { margin: 0; }
+.film-chk { min-height: 1.9rem; cursor: pointer; }
+.film-chk input { width: 1.05rem; height: 1.05rem; margin: 0; }
+.film-ws .rt-helpbtn { min-width: 1.6rem; min-height: 1.6rem; font-size: 1rem; color: var(--jek-ink-soft); }
+.film-ws .rt-helpbtn:hover, .film-ws .rt-helpbtn[aria-expanded="true"] { color: var(--jek-ink); }

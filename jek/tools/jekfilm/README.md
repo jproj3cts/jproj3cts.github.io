@@ -28,11 +28,15 @@ benches that use it. Served as `jek/tools/jekfilm.html`, built from the sources 
   `coatings.js` `layerN` / `layerK` give any layer's index at a wavelength. A layer without `mat` has the one index `n`, and reads
   to the last bit as it did before films were held (`test/node/fixed/`). `src/ui/own-film.js` takes in a table.
 - `../shared/core/film-tol.js` and `film-make.js` calculate tolerances and manufacturing limits. The editor, extra optimisation tools and field plot stay in JEKfilm.
+- The limits (`film-make.js`): `allLimits` gives every one there could be, `makeLimits` those in use. In the file `make.limits` are the
+  values given, `make.bands` the wavelengths of those that have their own and `make.use` which are left out or asked for, the last
+  two only where there are any. `R needed` on the Design tab is one of them (`FILM_NEED`). A tolerance run keeps what each run gives
+  for all of them, so only their wavelengths call for another.
 - `../shared/io/film-pages.js` lays out the coating specification. `src/io/film-spec.js` supplies the drawing context and saves the PDF.
 - The work that takes its time (the thicknesses, the needle, the materials, the tolerance run with its yield) goes through
   a worker, one piece at a time. Each is written as steps, a generator that says how far it has come
   (`../shared/core/coatdesign.js` `coatOptimising`, `film-tol.js` `filmTolerancing`, `film-make.js` `yieldValues`,
-  `src/core/film-opt.js`); `src/core/film-jobs.js` names them, `src/worker/main.js` goes through them, and
+  `src/core/film-opt.js`, and `src/core/film-starts.js` for the thicknesses from several starts, seeded); `src/core/film-jobs.js` names them, `src/worker/main.js` goes through them, and
   `src/page/film-search.js` asks: the worker is the page's own script behind `../shared/worker/shim.js` (on the dev page
   `src/worker/entry.js`), ended to stop it, and where none can be started the page takes the same steps a few at a time.
   `src/ui/designer.js` (`workOn`) puts the result in only on the coating it was started from. The page's
@@ -42,7 +46,11 @@ benches that use it. Served as `jek/tools/jekfilm.html`, built from the sources 
   while the page is hidden, and a search that has ended waits for the box (`boxLeft`).
 - The face a coating is for (`#design=…`) goes with the design's place (`filmFor` in `io/cloud.js`), and through a reload in
   the tab's own store.
-- `src/ui/`: `bar.js` (toast, menus, icons, theme), `plot.js` (SVG line plots), `designer.js` (the coating, undo, the
+- `src/core/layer-edit.js` changes a stack by hand (a layer put in, some moved or repeated, one made of another material), carrying
+  each layer whole: a layer's index is asked for through `layerN(L, nm)` (`../shared/core/coatings.js`), and two layers are one
+  material only when index, name and metal are all the same (`sameMaterial`).
+- `src/ui/`: `bar.js` (toast, menus, icons, theme), `plot.js` (SVG line plots, drawn in the page's own pixels and again
+  when their size changes; a colour is one thing on every plot, by class: `mean`, `s`, `p`, `median`, `tgt`, `bare`), `designer.js` (the coating, undo, the
   page; `optimiseNow`), `boot.js` (`window.JEKfilm`, `#cloud=<id>[@v]`, `#new`).
 - `src/io/`: `files.js` (the autosave, `.jekfilm` save/open, the curves as CSV), `film-account.js` (the shared
   account's hooks, `filmSignIn`), `cloud.js` (open, save, the conflict, Save to the cloud through `../shared/ui/folder-window.js` into a workspace and
@@ -53,6 +61,6 @@ benches that use it. Served as `jek/tools/jekfilm.html`, built from the sources 
   without a plan (402) regardless.
 - In the cloud a coating is a bench with `tool` `jekfilm` (from its content's `format`; `jek-api/src/benches.js`
   `toolOf`, `TOOLS`): it lists with the benches on JEKsuite, and no other app's file saves over it.
-- Tests: `node test/run.mjs` (the build and lint, `test/node/`, then `test/browser.mjs` in Playwright against the
-  stand-in API in `test/fake-api.mjs`); `--shots <folder>` keeps pictures. Saving to the cloud with two tabs, offline and
+- Tests: `node test/run.mjs` (the build and lint, `test/node/`, then `test/browser.mjs` and `test/browser-design.mjs`
+  (the second alone with `--design`) in Playwright against the stand-in API in `test/fake-api.mjs`); `--shots <folder>` keeps pictures. Saving to the cloud with two tabs, offline and
   reloaded: `node test/cloud-apps.mjs --app=jekfilm` in `../jekray` (`--only=g,h` for some scenes, `--port=N`).

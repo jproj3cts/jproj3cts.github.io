@@ -127,7 +127,9 @@ test('a fixed index is made its film only when asked, as thick in waves at λ₀
   // neither an index that is no film's, nor zirconia (no film measured), nor any at radio wavelengths
   for (const n of [1.7, 1.52, 2.05]) assert.deepEqual(C.withFilms([{ n, d: 9 }], 550), [{ n, d: 9 }]);
   assert.deepEqual(C.withFilms([{ n: 1.46, d: 2e6 }], 1.2e7), [{ n: 1.46, d: 2e6 }]);
-  const words = Object.fromEntries(C.layerChoices({ n: 1.46, d: 9 }, [], 550)); assert.equal(words['mat:SiO2'], 'SiO2, published n(λ)'); assert.equal(words['1.46'], 'SiO2, fixed index 1.46'); assert.match(words['mat:ZrO2'], /crystal/);
+  const words = Object.fromEntries(C.layerChoices({ n: 1.46, d: 9 }, [], 550)); assert.equal(words['mat:SiO2'], 'SiO2, published n(λ)'); assert.equal(words['1.46'], 'SiO2, fixed index 1.46'); 
+  // a crystal's table is no film's: not offered, but to a layer of a file that is already of it, which reads as it did
+  assert.ok(!('mat:ZrO2' in words) && words['2.05'] === 'ZrO2, fixed index 2.05'); const zr = F.normFilm({ layers: [{ n: 2, d: 70, mat: 'ZrO2' }] }).layers[0]; assert.ok(zr.mat === 'ZrO2' && Math.abs(zr.n - 2.166) < 1e-3); assert.ok(C.layerChoices(zr, [zr], 550).some(o => o[0] === C.layerChoice(zr, [zr])));
   assert.ok(!C.layerChoices({ n: 1.46, d: 9 }, [], 1.2e7).some(o => o[0].startsWith('mat:')));
   const L = [{ n: 1.46, d: 90 }, { n: 2, d: 40, mat: OWN }]; assert.equal(C.layerChoice(L[0], L), '1.46'); assert.equal(C.layerChoice(L[1], L), 'own:0');
   assert.deepEqual(C.chosenLayer(L[0], 'own:0', L, 700), { n: 2.2, d: 90, mat: OWN }); assert.deepEqual(C.chosenLayer(L[1], '1.38', L, 700), { n: 1.38, d: 40 }); assert.ok(Math.abs(C.chosenLayer({ n: 1, d: 100, metal: 'Ag' }, 'mat:MgF2', L, 550).d - 550 / (4 * 1.3837)) < 0.01, 'from a metal, a quarter wave');
@@ -161,5 +163,5 @@ test('the specification and the exports say whose indices the design goes by', a
   assert.ok(!/as published/.test(filmSpecRecs(Page, F.normFilm(OLD['vcoat-1064']), {})[1].t.join(' ')));
   const items = filmDataSet(f).items, X = items.find(i => i.name === 'indices'); assert.deepEqual(X.cols.map(q => q.name), ['wavelength', 'n TiO2', 'k TiO2']);
   X.cols[0].values.forEach((nm, i) => { const N = NK(f.layers[0], nm); assert.ok(Math.abs(X.cols[1].values[i] - N.re) < 1e-12 && Math.abs(X.cols[2].values[i] - N.im) < 1e-12); });
-  assert.match(filmCsv(f), /Franta/); assert.match(filmCsv(f), /the same at every wavelength/); assert.equal(filmDataSet(F.normFilm(OLD['vcoat-1064'])).items.length, 3);
+  assert.match(filmCsv(f), /Franta/); assert.match(filmCsv(f), /the same at every wavelength/); assert.deepEqual(filmDataSet(F.normFilm(OLD['vcoat-1064'])).items.map(i => i.name), ['band', 'angle', 'layers', 'limits']);
 });

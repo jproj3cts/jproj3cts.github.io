@@ -9454,6 +9454,30 @@ const TESTS = [
     },
   },
   {
+    name: 'A drive’s frequency changed as it plays: its panel, the switch and the light all go by the new one',
+    why: 'a 2 GHz generator on an amplitude EOM in Slow motion, set to 50 MHz: within half a second its panel says 1 s = 5 ns, as the switch does, and a panel of the EOM names 50 MHz. A 0.5 Hz chopper in Live, set to 500 Hz while it is shut: the bench is drawn with it open, the light at the detector and nothing said to end at the chopper, and the detector reads its mean, half of 1 mW (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const doc = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), said = () => doc.querySelector('.rt-viewswitch .said').textContent, line = () => [...doc.querySelectorAll('#panel .rt-driveline')].map(e => e.textContent).join('|'), bad = [];
+      const src = { type: 'source', id: 'S', name: 'Laser', x: -100, y: 0, angle: 0, gauss: true, w0: 0.3, z0: 0, wavelength: 1550, pol: 's', power: 1 }, pd = { type: 'detector', id: 'D', name: 'PD', x: 200, y: 0, angle: 180, length: 5 }, light = { rays: false, envelope: true, field: false, scale: 'lin' };
+      try {
+        J.load({ format: 'jekray', version: 1, name: 't', light, elements: [src, { type: 'eom', id: 'M', name: 'EOM', x: 0, y: 0, angle: 0, length: 6, emode: 'amplitude', bias: 0, beta: 0, loss: 0, vpi: 5 }, pd, { type: 'elec', kind: 'sig', id: 'G', name: 'Gen', x: 0, y: 90, f: 2e9, amp: 2, offset: 0, wave: 'sine' }], fibres: [{ a: ['G', 0], b: ['M', 0], wire: true }] });
+        J.timeView('slow'); J.select('Gen'); await wait(200); if (!/1 s = 125 ps/.test(line())) bad.push('at 2 GHz: ' + line());
+        J.setParam('Gen', 'f', 5e7); await wait(500); if (!/1 s = 5 ns/.test(line()) || !/1 s = 5 ns/.test(said())) bad.push('at 50 MHz: ' + line() + ' / ' + said());
+        J.select('EOM'); await wait(100); J.setParam('Gen', 'f', 1e8); await wait(500); if (!/Gen, 100 MHz/.test(line())) bad.push('the EOM: ' + line());
+        J.load({ format: 'jekray', version: 1, name: 't', light, elements: [src, { type: 'chopper', id: 'C', name: 'Chop', x: 0, y: 0, angle: 0, f: 0.5, duty: 50 }, pd], fibres: [] });
+        J.timeView('live'); J.select(null); const t0 = performance.now(); while (J.detector('PD').mw > 1e-6 && performance.now() - t0 < 3000) await wait(30);
+        const words = () => [...doc.querySelectorAll('[data-readout]')].map(e => e.textContent).join(' '), shut = J.detector('PD').mw < 1e-6 && /ends at/.test(words());
+        J.setParam('Chop', 'f', 500); await wait(500); J.select('PD'); await wait(300);
+        const read = parseFloat((doc.querySelector('#panel').textContent.match(/([\d.]+) mW on it, mean/) || [])[1]);
+        J.select(null); await wait(200);
+        if (!shut || Math.abs(J.detector('PD').mw - 0.5) > 0.005 || /ends at/.test(words()) || Math.abs(read - 0.5) > 0.005) bad.push('the chopper: ' + JSON.stringify([shut, J.detector('PD').mw, read, /ends at/.test(words())]));
+      } finally { J.timeView('steady'); }
+      if (bad.length) console.warn('a frequency changed: ' + bad.join('; '));
+      return bad.length ? 0 : 1;
+    },
+  },
+  {
     name: 'Steady state, Live and Slow motion, by the switch at the bench’s foot: a quick drive’s wave seen in Slow motion, the detector at the same moment, the drive followed picked',
     why: 'a 3 GHz sine of 2 V into an amplitude EOM (V_pi 5 V) and a 1 MHz one on the laser’s own power: no switch before anything is driven; in Steady state one beam past the EOM at its mean; in Slow motion the beam drawn in more than 16 pieces that differ by over a quarter, 1 s = 83.3 ps, following the 3 GHz drive; following the other, 1 s = 250 ns and the beam whole again; Pause holds the detector; and Steady state is as it was',
     want: 1, tol: 0, unit: '',
@@ -21278,6 +21302,28 @@ const TESTS = [
       if (b) { if (b.tagName !== 'BUTTON' || b.textContent.trim() !== 'Map') bad.push('the button'); b.click(); is('asked for', true, false); await wait(1000); is('and stays', true, false); }
       const far = { clientX: s.left + s.width / 2, clientY: s.top + s.height / 2, pointerId: 11, button: 0, bubbles: true, isPrimary: true, pointerType: 'mouse' }; cv.dispatchEvent(new W.PointerEvent('pointerdown', { ...far, buttons: 1 })); cv.dispatchEvent(new W.PointerEvent('pointerup', { ...far, buttons: 0 })); await wait(700); is('the bench pressed on', false, true);
       see.disconnect(); if (bad.length) console.warn('the map: ' + bad.join('; '));
+      return bad.length ? 0 : 1;
+    },
+  },
+  {
+    name: 'The overview map that comes up under a pointer at rest gives way to the part there',
+    why: 'a lens by the corner the map comes up in, the pointer at rest on it, and the map brought up there by a part put far off, the browser saying the pointer is now on the map: it goes within half a second. The pointer brought to the map from elsewhere: it stays under the hand (1 when both hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), $ = id => D.getElementById(id), mc = $('minimap'), cv = $('bench'), wait = ms => new Promise(r => setTimeout(r, ms)), bad = [];
+      const two = [{ type: 'lens', id: 'L', name: 'L', x: 0, y: 0, angle: 0, diameter: 10 }, { type: 'screen', id: 'B', name: 'B', x: 900, y: 0, angle: 180 }], load = more => J.load({ format: 'jekray', version: 1, view: { cx: 0, cy: 0, scale: 5 }, elements: more ? two : two.slice(0, 1) });
+      const ev = (to, t, x, y) => to.dispatchEvent(new W.PointerEvent(t, { clientX: x, clientY: y, pointerId: 1, buttons: 0, bubbles: t !== 'pointerenter' && t !== 'pointerleave', isPrimary: true, pointerType: 'mouse' }));
+      load(true); J.select(null); await wait(700);
+      const v = J.serialize().view, s = cv.getBoundingClientRect(), n = mc.getBoundingClientRect(), x = n.left + 60, y = n.top + 60;
+      const put = () => { J.setParam('L', 'x', v.cx + (x - s.left - s.width / 2) / v.scale); J.setParam('L', 'y', v.cy - (y - s.top - s.height / 2) / v.scale); J.redraw(); };
+      for (const [what, from, away] of [['at rest', 0, true], ['brought to it', -90, false]]) {
+        load(false); J.select(null); put(); await wait(700); if (!mc.hidden) bad.push(what + ': the map was there before');
+        ev(cv, 'pointermove', x + from, y); load(true); J.select(null); put(); await wait(30); if (mc.hidden) bad.push(what + ': no map');
+        ev(mc, 'pointerenter', x, y); await wait(700);
+        if (mc.classList.contains('rt-away') !== away) bad.push(what + ': ' + (away ? 'it stayed' : 'it went'));
+        ev(mc, 'pointerleave', x, y); await wait(100);
+      }
+      if (bad.length) console.warn('the map under a pointer at rest: ' + bad.join('; '));
       return bad.length ? 0 : 1;
     },
   },

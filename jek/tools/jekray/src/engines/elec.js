@@ -923,7 +923,8 @@ function chopKept(el) {
 /* the level a drive puts its part at now */
 function driveLevel(d) {
   const T = drv.mean ? null : driveTime(d.id);
-  if (!d.port) return T === null ? 1 : signalAt(d.S, T);
+  // (a chopper: its blade as it stands; open, too quick to be seen, as in the steady state)
+  if (!d.port) return T === null || !d.S.tones.some(isSlow) ? 1 : signalAt(d.S, T);
   const v = signalAt(d.S, T);
   if (d.port !== 'if') return v;
   const some = d.S.tones.some(isSlow) && T !== null;

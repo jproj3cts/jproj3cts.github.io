@@ -95,3 +95,11 @@ test('an upconverting horn gives the power its drive makes (TB-14)', () => {
   const said = readout(horn.id).get('Power in the beam');
   near(parseFloat(said), 10 * Math.log10(10) - horn.mmw.cl, 0.02, said); assert.match(said, /from its IF drive/);
 });
+
+test('a chopper too quick to be seen stands open in Live, as in Steady state, also where it was last seen shut (TB-39)', () => {
+  const at = f => E.EL.loadProject({ format: 'jekray', version: 1, light: { rays: false, envelope: true, field: false }, elements: [{ type: 'source', id: 'S', name: 'S', x: -100, y: 0, angle: 0, gauss: true, w0: 0.3, wavelength: 633, power: 1 },
+    { type: 'chopper', id: 'C', name: 'C', x: 0, y: 0, angle: 0, f, duty: 50, phase: 0 }, { type: 'detector', id: 'P', name: 'P', x: 100, y: 0, angle: 180, length: 10 }], fibres: [] });
+  const lit = () => E.TRACE.lastTrace.beams.filter(b => b.endEl === 'P').length;
+  at(0.5); E.TRACE.traceScene(); const open = lit(); assert.ok(open > 0);
+  seen(1.5, 1, () => { assert.equal(lit(), 0, 'shut in the second half of its 2 s'); by('C').f = 500; E.TRACE.traceScene(); assert.equal(lit(), open, 'quick: open'); near(shownReading(by('P')).mw, 0.5, 2e-3, 'its mean read'); });
+});

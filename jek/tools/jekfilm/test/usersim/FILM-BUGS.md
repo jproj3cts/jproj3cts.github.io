@@ -104,6 +104,26 @@ FB-4 timed, longest hold of the page: Optimise at 40 layers to 45° 10.0 s, need
 - **FB-70** use. Small: Band from above Band to moves it unsaid; R mean in Make it is over the angles too, unsaid; automatic limits loosen as the design worsens; the Durability box is cut off;
   exports leave out the medium, and CSV comes as a zip; no picture of a plot. (C2E, C4D, E4S, E5P, E6D, E7E)
 
+Parts F and G, 27 Dec 2026, at 69086c89 with JEKsuite's campaign merged in, against the API without its changes (12 visits, all did the job). Every "saved", "kept" and "shared" was true but for FB-77, 83 and
+84. The designer, the bench and separate figures agree on a plate, a mirror from the front and behind, silver, s and p; not where FOR-JEKRAY-QA.md says. **Reproduced** by another agent on
+c30cd33's page. Marks: start 5.9, find 4.9, clear 4.4, trust 5.0, again 5.4.
+- **FB-74** lost. Design… for a second face replaces the open design unsaid; Undo brings the first back, but the banner still names the second face, and Put it on the face puts the first's
+  coating there. (G4D, G6E)
+- **FB-75** use. After Put it on the face the banner reads as before; the one sign fades in 3 s. (G1P, G2E)
+- **FB-76** use. "No bench with that face is open" of a bench that is open but was loaded again (FJ-8), after 2.5 s of nothing. (G4D)
+- **FB-77** use. A second save says "X.coat" when the browser wrote "X (1).coat"; both open under one name, with no time saved. (F1S)
+- **FB-78** use. Put it on the face says nothing of another glass: 2.3×10⁻⁷% on silica is 0.902% on N-SF11. (G6E)
+- **FB-79** use. A .coat cut short is "not a coating file"; the menu says .coat only, though .jekfilm opens. (F3E)
+- **FB-80** use. R mean reads 0.100 in Make it beside Design's 0.099 (rounded the worse way), unexplained. (F3E)
+- **FB-81** use. A dead link's message fades, leaving one's own last coating as if it were the shared one. (F4P)
+- **FB-82** use. The save window speaks of "benches" and "faces"; nothing else says how a coating reaches a bench. (F2D, F6D, G5P)
+In code shared with JEKsuite:
+- **FB-83** number. Shared links counts an opening twice when the link is followed through JEKray (`/s/…`). (F4P)
+- **FB-84** number. That page says links need JEKrayPro to a free account that has just made one; "My links" and `/f/…` in one place, "Shared links" and `/s/…` in the other. (F4P)
+- **FB-85** use. Opening an earlier version cuts the coating off from the cloud; only the header changes. (F2D)
+- **FB-86** use. A Restore in Files empties the open tab's Undo, unsaid. (F2D)
+- **FB-87** use. "Saved to the cloud" does not say that no version is kept; Earlier versions cannot be told apart. (F2D, F4P, F5S)
+
 Met by the agent that checked the first repairs:
 - **FB-50** number. From 28 layers the PDF's page 1 sends the maker to page 2 for the curves, which are on page 3 or later.
 - **FB-51** number. Where the glass has no index Make it says that the design misses 3 limits, and the PDF is made as an order reading "<= —".

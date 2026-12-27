@@ -371,10 +371,10 @@ A free-space photodiode with an amplifier: DC, beat notes, RF spectrum, oscillos
 
 | field | default | meaning |
 |---|---|---|
-| length | `3.6` | mm: the active area’s diameter. |
+| length | `3.6` | mm: the active area’s diameter, or a rectangular one’s width. |
 | material | `"si"` | one of the detector materials below. |
 | resp | `0.5` | A/W, used when material is "custom". |
-| gain | `10000` | V/A transimpedance. |
+| gain | `10000` | V/A transimpedance; a PDVA-Si’s is one of 1500, 4750, 15000, 47500, 150000, 475000, 1.5e6 and 4.75e6. |
 | bandwidth | `1000000` | Hz: the amplifier’s 3 dB bandwidth, a single pole; its noise counts over π/2 times it. |
 | dark | `1` | nA dark current. |
 | ampNoise | `2` | pA/√Hz input noise. |
@@ -1237,7 +1237,7 @@ Custom component is experimental. To add or edit one, enable it under Settings �
 
 **Filter types** ("ftype"): "longpass" (Long-pass), "shortpass" (Short-pass), "bandpass" (Band-pass), "nd" (Neutral density).
 
-**Detector materials**: "si" (Silicon), "ingaas" (InGaAs), "ge" (Germanium), "custom" (Fixed responsivity).
+**Detector materials**: "si" (Silicon), "ingaas" (InGaAs), "ge" (Germanium), "s1223" (Silicon (S1223)), "custom" (Fixed responsivity).
 
 **Coatings** ("coat", on lens surfaces, cubes and prisms): {"mode": "bare"} (Fresnel), {"mode": "ar", "R": 0.5} (% reflected), {"mode": "custom", "R": %}, {"mode": "band", "R": %, "lo": nm, "hi": nm} (coated over a band, bare outside), {"mode": "stack", "design": nm, "layers": [{"n": 1.38, "d": nm}, …]}.
 

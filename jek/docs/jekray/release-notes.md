@@ -16,7 +16,7 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <div class="dx-release">
 <div class="dx-version"><h3 id="version-11">Version 1.1</h3><span>12 October 2026</span></div>
 <details>
-<summary>3D benches, STL models and data export <small>542 changes</small></summary>
+<summary>3D benches, STL models and data export <small>546 changes</small></summary>
 <details>
 <summary>Version highlights</summary>
 <ul>
@@ -31,6 +31,10 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 </ul>
 </details>
 <ul>
+<li>A new <b>Photodetector</b> is our own <b>PDVA-Si</b>: its housing in 3D and in the trace, its 2.4 × 2.8 mm chip, the eight gains of its knob and its 3.3 V output, mounted connectors up or knob up. Model in its panel gives the general one. The photodetectors on your benches stay as they are.</li>
+<li>A photodetector’s or photodiode’s <b>active area</b> can be a rectangle.</li>
+<li>A <b>photodiode beside a beam’s middle</b> reads the part of the beam that lands on it. A beam of 2 mm radius centred 0.9 mm from a 1 mm diode reads 0.080 of its power, where it read 0.13, or 0.32 in the diffracted field.</li>
+<li>The lid and base of a <b>photodetector’s housing</b> stop light over the whole housing; their width and depth were swapped.</li>
 <li><b>Fast drives</b>: a modulator, laser, fibre stretcher or chip phase shifter wired to a generator now makes sidebands once its signal is quick against the light’s time across the bench, as its built-in drive does. A 20 MHz phase modulator before a path difference of 1 m reads a beat from either, where a generator gave none. Slow and fast drives work together.</li>
 <li><b>Shifted light in free space</b> (an EOM’s sidebands, an AOM’s order) now gains the phase of its own frequency over its path. A phase modulator before a Michelson with unequal arms gives the beat it should, where it gave none, and in the diffracted field weak sidebands are no longer dropped. Only benches with an EOM or AOM read differently; the PDH example’s diffracted-field signal moves by a few per cent.</li>
 <li><b>Save to cloud</b> asks where in a window of your folders: open one, make a new one, or take a team’s. <b>Make a copy</b> asks there too, and <b>File › Open from Files…</b> opens a bench from the same folders.</li>
@@ -47,14 +51,14 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <li><b>Copies</b> made by Duplicate and Paste go to the nearest free place, where they landed on the parts they were copied from.</li>
 <li><b>Panels</b> put away with View › Panels stay away until you press Show panels at the bench’s edge. The overview map moves out of the way of parts, and Map brings it back. Names with no room are left out in 3D and on a small 2D view.</li>
 <li>The note about <b>saving your bench</b> no longer opens while you build. <b>Undo</b> stops at the file or example you opened; the bench before it is in File › Versions kept in this browser.</li>
+</ul>
+<details>
+<summary>Earlier changes <small>526</small></summary>
+<ul>
 <li>A part picked <b>as soon as a file opens</b> no longer leaves the bench half a panel to one side at the next visit.</li>
 <li>The <b>wheel over a plot</b> in a panel scrolls the panel. Ctrl and the wheel, or a pinch, zoom the plot.</li>
 <li><b>Sweeps</b> in rays and Gaussian beams move in about 30 steps a second, where they moved in 24 places a cycle. A map in a sweep can be drawn against each step’s own brightest point.</li>
 <li>On a bench slow to trace, a <b>playing sweep</b> shows each step with that step’s own light scattered by its particles, where it could show another step’s.</li>
-</ul>
-<details>
-<summary>Earlier changes <small>522</small></summary>
-<ul>
 <li>On the <b>Scan</b> tab, ∿ picks the setting to scan, and From and To are typed there. Scan closes a servo’s loop unless you turn that off.</li>
 <li>A screen’s <b>irradiance map</b> gives each pixel’s mean where the light has finer detail, so fringes too fine for it no longer show as false, wider ones.</li>
 <li><b>Fibres and horns</b> in the diffracted field: the light coupled in is right when a little stray light is present. Some couplings read 12 to 25% more than before.</li>

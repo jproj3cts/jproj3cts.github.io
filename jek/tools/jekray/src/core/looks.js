@@ -54,7 +54,7 @@ export const BODY_LOOKS = {
 };
 export const bodyLook = mat => (mat && BODY_LOOKS[mat.glass]) || null;
 /* a silicon photodiode's face: its nitride anti-reflection film leaves the blue-violet it reflects most */
-export const DIODE_FACE = { si: '#3a3f9e' };
+export const DIODE_FACE = { si: '#3a3f9e', s1223: '#3a3f9e' };
 /* the visible part of a Lorentzian line (centre and full width, nm) as a colour: its red, green and blue scaled so the
    brightest is 1, and how much of it the eye sees (the brightest band's share, three times over, up to 1); null when
    none of it is visible */

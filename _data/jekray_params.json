@@ -673,7 +673,7 @@
     {
      "k": "length",
      "def": "3.6",
-     "meaning": "mm: the active area’s diameter."
+     "meaning": "mm: the active area’s diameter, or a rectangular one’s width."
     },
     {
      "k": "material",
@@ -688,7 +688,7 @@
     {
      "k": "gain",
      "def": "10000",
-     "meaning": "V/A transimpedance."
+     "meaning": "V/A transimpedance; a PDVA-Si’s is one of 1500, 4750, 15000, 47500, 150000, 475000, 1.5e6 and 4.75e6."
     },
     {
      "k": "bandwidth",

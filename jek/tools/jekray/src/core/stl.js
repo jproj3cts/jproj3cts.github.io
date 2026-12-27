@@ -474,6 +474,8 @@ export function elementSurfaces(el) {
   if (el.type === 'crystal') return crystalSurfaces(el);
   if (el.type === 'grating' || el.type === 'aom') return [makeSurf(el, 0, 0, 0, 0, [], el.length / 2, { kind: 'grating' })];
   if (el.type === 'eom') return [makeSurf(el, 0, 0, 0, 0, [], el.length / 2, { kind: 'eom' })];
+  // (a rectangular active area: how far inside its edge a point is, for a beam it takes part of)
+  if (el.type === 'detector' && el.areaH > 0) { const A = el.length / 2, B = el.areaH / 2; return [makeSurf(el, 0, 0, 0, 0, [], A, { kind: 'screen', maskMargin: (u, v) => Math.min(A - Math.abs(u), B - Math.abs(v)) })]; }
   if (el.type === 'fibre' || el.type === 'detector' || el.type === 'spectrometer' || el.type === 'ccd') return [makeSurf(el, 0, 0, 0, 0, [], el.length / 2, { kind: 'screen' })];
   // (a rotator's crystal fills its housing's bore: the housing, a solid of its own in the trace, is what stops the light outside it)
   if (isHoused(el)) return [makeSurf(el, 0, 0, 0, 0, [], rotatorOD(el) / 2, { kind: 'jones' })];

@@ -1,3 +1,4 @@
+import { pdLimit } from '../core/pd-model.js';
 import { hooks } from '../core/hooks.js';
 import { STUDY, studyAnswer } from '../core/study.js';
 import { cdiv, cmul } from '../../../shared/core/numeric.js';
@@ -863,7 +864,7 @@ function timeRun(Sys, R0, M, o) {
   // the photodiodes: a cavity's storage on each drive, their amplifier's own bandwidth, their own noise
   const dets = Sys.dets.map(D => {
     const fcs = cavPole(D), lag = A.map(() => chain(fcs.map(fc => poleFac(1, fc)), dt)), amp = chain(D.el.bandwidth > 0 ? [poleFac(1, D.el.bandwidth)] : [], dt);
-    return { D, key: pkey(D.el.id, D.idx), lag, amp, nz: null, lim: !D.ch && D.el.diode ? 0 : num(D.el.vmax, 0) };
+    return { D, key: pkey(D.el.id, D.idx), lag, amp, nz: null, lim: !D.ch && D.el.diode ? 0 : num(pdLimit(D.el), 0) };
   });
   const E0 = M.read(o.x0);
   if (!E0) return { t: [0], n: 0, tEnd: 0, xEnd: o.x0, uEnd: Sv.map(offOf), eEnd: Sv.map(() => 0), eRmsEnd: Sv.map(() => 0), e: Sv.map(() => []), u: Sv.map(() => []), x: A.map(() => []), osc: Sv.map(() => null), moving: Sv.map(() => null), limits: Sv.map(() => false) };

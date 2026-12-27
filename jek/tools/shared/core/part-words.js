@@ -9,7 +9,7 @@ export const PART_WORDS = {
   "cell": {"temp":"Temperature|°C","bField":"Field|G","cellLen":"Length|mm","length":"Diameter|mm"},
   "crystal": {"length":"Length|mm","axisAngle":"Optic axis from the normal|°","wedge":"Wedge angle|°","size":"Diameter|mm"},
   "cube": {"reflectS":"s reflected|%","reflectP":"p reflected|%","reflect":"Reflected|%","size":"Size|mm"},
-  "detector": {"resp":"Responsivity|A/W","length":"Diameter|mm","gap":"Gap|mm","bandwidth":"Bandwidth|Hz","dark":"Dark|nA","gain":"Gain|V/A","ampNoise":"Noise|pA/√Hz","vmax":"Output limit|V"},
+  "detector": {"bandwidth":"Bandwidth|Hz","dark":"Dark|nA","ampNoise":"Noise|pA/√Hz","resp":"Responsivity|A/W","length":"Diameter|mm","areaH":"Height|mm","gap":"Gap|mm","gain":"Gain|V/A","vmax":"Output limit|V"},
   "faraday": {"axis":"Input polariser from p|°","extinction":"Extinction|dB","rotation":"Rotation|°","length":"Aperture|mm","outer":"Outer diameter|mm"},
   "fcomp": {"resp":"Responsivity|A/W","cmrr":"Common-mode rejection|dB","bandwidth":"Bandwidth|Hz","dark":"Dark|nA","gain":"Gain|V/A","ampNoise":"Noise|pA/√Hz","vmax":"Output limit|V","pdg":"Polarisation-dependent gain|dB","polAngle":"Angle from s|°","tau":"Duration|fs","rep":"Repetition rate|MHz","gdd0":"Chirp at the laser, GDD|fs²"},
   "fibre": {"core":"Core|µm","na":"NA","coll":"Collimating lens f|mm","length":"Diameter|mm"},

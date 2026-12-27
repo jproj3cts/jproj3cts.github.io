@@ -43,13 +43,19 @@ How to keep it:
   4. Several drives at once, and one drive with two unrelated frequencies: on main (500f4ad0; done before 3, owner
      26 Dec 2026). `drivesTogether`, `jointLight` in `engines/elec.js`;
      `test/node/physics-drives-together.test.mjs`. Three unrelated frequencies that all interact are refused.
-  5. The three views, on the bench, the scope, the analyser and the detectors.
+  5. The three views, one switch beside Play for the whole bench. Scope agreed (owner, 27 Dec 2026):
+     - Steady state (what a bench opens in; Play goes to Live): beams and detectors show the mean over a cycle and the swing. Today
+       a drive too slow for sidebands shows the light with its part at its mean instead: an amplitude modulator at 1 kHz reads
+       1.000 mW where its signal averages 0.821, and at 1 MHz 0.821.
+     - Live: real time, drives up to 5 Hz moving, quicker ones their mean.
+     - Slow motion: the drive followed takes about 4 s a cycle, the slowdown shown. It follows the fastest drive, a menu to pick
+       another (none with one drive). A very fast drive's modulation is seen travelling along the beam, from its sidebands.
+     - Bench, detectors and scope show the one moment; the scope follows the view, its Normal and Roll overriding it; the analyser
+       shows the settled spectrum in all three. In the diffracted field Slow motion waits for each frame, as sweeps do.
+     - Order: the means, then the switch and Slow motion, then the travelling light. Tests hold the moving views' mean to
+       Steady state's. No start-up or settling.
   6. Servo loops on the same laws and clock, their solver their own. (Sweeps and servo loops still trace the whole bench at
      each step: `engines/drive-reach.js` is for the drives' levels alone.)
-- **The PDVA-Si as JEKray's default Photodetector** (owner, 27 Dec 2026; scope to agree before building). Its page is on the
-  site, coming soon; the part links to it. Its housing and label in 3D and for stray light, both mounting orientations (knob
-  up first), a Hamamatsu S1223 (2.4 x 2.8 mm, the chip 1.3 mm behind the top of its can), eight gains 1.5 kV/A to
-  4.75 MV/A, 3.3 V at most, half into 50 ohm. Bandwidth and noise not known yet: ordinary settings. Saved benches keep theirs.
 - **The reel bug ledger, in batches** (owner, 23 Dec 2026; paused 24 Dec for the modulation work). The first batch and RB-76
   are on main (fc13a9d3, 8eb9612e). Next the rest of the 3D drawing (RB-41/74, 73, 65, 44/60, 57, 64). After it RB-38, 40, 50
   and 70, each with a plan agreed first. The statuses are on `claude/reel-bug-ledger`.

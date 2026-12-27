@@ -36,7 +36,11 @@ The **merit** is the mean square of the reflectance against its target over the 
 
 ## Layers
 
-The table lists the stack from the incident medium down to the substrate: each layer's material (MgF2, SiO2, Al2O3, a mid index, ZrO2, Ta2O5, TiO2, an index of your own, or a metal: silver, aluminium or gold), its index, its physical thickness in nanometres and its optical thickness in quarter waves at λ₀, with the total thickness underneath. **λ/4** makes a layer a quarter wave and **✕** removes it; **All quarter waves** does every layer; **Add layer** adds one; **Preset…** puts in a single MgF2 layer, a two-layer V-coat, a three-layer broadband AR, a three-layer 50:50 splitter or a six-pair high reflector, each for λ₀, or a metal mirror: protected silver or aluminium (a half-wave SiO2 overcoat), enhanced aluminium (a quarter-wave pair on it) or bare gold.
+The table lists the stack from the incident medium down to the substrate: each layer's material (MgF2, SiO2, Al2O3, a mid index, ZrO2, Ta2O5, TiO2, an index of your own, or a metal: silver, aluminium or gold), its index, its thickness in nanometres and in quarter waves at λ₀ (type either), with the total thickness underneath. **λ/4** makes a layer a quarter wave and **✕** removes it. When a layer that is a quarter wave is given another material it stays a quarter wave; any other thickness keeps its nanometres.
+
+Click a layer's number to choose it, and Shift-click another to take all the layers between. The line above the table then moves them up or down, puts a layer above or below them (a quarter wave of a material that its neighbours are not) or repeats them: **Repeat** × 6 leaves the chosen layers standing six times in all. A number can also be dragged to its place. On the keyboard the arrows go from number to number, Shift and an arrow takes in the next layer, Alt and an arrow moves the chosen layers, Delete removes them and Escape lets them go. Each of these is one step of Undo. A coating holds up to 200 layers.
+
+Under the table, **All quarter waves** makes every layer one; **Add layer** adds one next to the substrate; **Preset…** puts in a single MgF2 layer, a two-layer V-coat, a three-layer broadband AR, a three-layer 50:50 splitter or a six-pair high reflector, each for λ₀, or a metal mirror: protected silver or aluminium (a half-wave SiO2 overcoat), enhanced aluminium (a quarter-wave pair on it) or bare gold.
 
 A dielectric layer's index is one number, the same at every wavelength.
 

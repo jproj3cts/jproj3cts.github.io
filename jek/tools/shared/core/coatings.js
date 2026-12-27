@@ -8,6 +8,8 @@ export const COAT_MATERIALS = [
   ['1.70', 'Mid index (1.70)'], ['2.05', 'ZrO2 (2.05)'], ['2.10', 'Ta2O5 (2.10)'], ['2.30', 'TiO2 (2.30)'],
 ];
 export function qwot(n, design) { return design / (4 * n); }
+/* a layer's index at nm (not a metal's: core/metals.js) */
+export const layerN = (L, nm) => L.n;
 export function coatPreset(kind, design) {
   const q = n => ({ n, d: qwot(n, design) });
   if (kind === 'mgf2') return [q(1.38)];

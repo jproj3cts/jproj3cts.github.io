@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-/* Run JEKfilm's tests: the build (and its lint), the Node tests, then the browser check (test/browser.mjs) on the
+/* Run JEKfilm's tests: the build (and its lint), the Node tests, then the browser checks (test/browser.mjs and
+   test/browser-design.mjs, the second alone with --design) on the
    repository served locally, in Playwright, against the stand-in API. --no-browser runs the Node tests only;
    --port N serves on that port; --shots <folder> keeps pictures of the page. */
 import { execFileSync, spawn } from 'node:child_process';
@@ -8,6 +9,7 @@ import { createReadStream, existsSync, readdirSync, statSync } from 'node:fs';
 import { dirname, extname, join, normalize, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { check } from './browser.mjs';
+import { checkDesign } from './browser-design.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url)), root = resolve(here, '..'), repo = resolve(root, '../../..');
 const args = process.argv.slice(2), flag = n => args.includes(n), val = n => { const i = args.indexOf(n); return i >= 0 && !args[i + 1]?.startsWith('--') ? args[i + 1] : null; };
@@ -28,7 +30,7 @@ if (!failed && !flag('--no-browser')) {
   else {
     const { server, port } = await serve(+val('--port') || 8771);
     console.log(`\n== browser: http://localhost:${port}/jek/tools/jekfilm.html`);
-    const res = await check(pw, `http://localhost:${port}`, val('--shots'));
+    const at = `http://localhost:${port}`, res = [...(flag('--design') ? [] : await check(pw, at, val('--shots'))), ...await checkDesign(pw, at, val('--shots'))];
     const bad = res.filter(r => !r.ok);
     console.log(`browser: ${bad.length ? bad.length + ' failed, ' + (res.length - bad.length) + ' passed' : 'all ' + res.length + ' checks passed'}`);
     for (const r of bad) console.log('  FAIL ' + r.name + ': ' + r.why);

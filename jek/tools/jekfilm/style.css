@@ -172,3 +172,19 @@ html, body { margin: 0; background: var(--jek-well); }
 .film-head .film-save, .film-head .film-share { display: inline-flex; align-items: center; gap: 0.35rem; }
 .film-long { max-height: 24rem; overflow: auto; }
 .film-ws .film-long tbody th.lbl { white-space: normal; }
+
+/* the layers chosen in the table by their numbers, and the line above it that acts on them */
+.film-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; min-height: 2rem; margin-bottom: 0.3rem; padding: 0.2rem 0; font-size: 0.82rem; position: sticky; top: 0; z-index: 2; background: var(--jek-panel); }
+.film-pick b { min-width: 5.5rem; }
+.film-pick .rt-btn { padding: 0.2rem 0.55rem; font-size: 0.8rem; }
+.film-pick .rt-btn:disabled { opacity: 0.4; cursor: default; }
+.film-pickhow { color: var(--jek-ink-soft); }
+.film-pickrep { display: inline-flex; align-items: center; gap: 0.3rem; margin-left: 0.5rem; }
+.film-ws .film-pickrep input.rt-lnum { width: 2.8rem; border-color: var(--jek-line-2); }
+.film-num { display: inline-block; min-width: 1.6rem; padding: 0.15rem 0.35rem; box-sizing: border-box; text-align: center; border: 1px solid transparent; border-radius: 2px; cursor: grab; user-select: none; }
+.film-num:hover, .film-num:focus-visible { border-color: var(--jek-line-2); outline: none; }
+.film-num:focus-visible { border-color: var(--jek-cyan); }
+.film-num[aria-pressed="true"] { color: var(--rt-on-strong); background: var(--rt-strong); }
+.film-ws .film-layers tbody tr.on td { background: color-mix(in srgb, var(--jek-cyan) 14%, transparent); }
+.film-ws .film-layers tbody tr.drop-above td { box-shadow: inset 0 2px 0 var(--jek-orange); }
+.film-ws .film-layers tbody tr.drop-below td { box-shadow: inset 0 -2px 0 var(--jek-orange); }

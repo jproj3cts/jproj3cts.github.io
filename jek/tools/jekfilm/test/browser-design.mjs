@@ -1,0 +1,53 @@
+/* The Design tab worked by hand in a browser (Playwright): the stack edited as a stack, λ₀ moved, presets, materials
+   chosen, the search from several starts, limits, and the plots, in windows down to 1024 × 700. As test/browser.mjs:
+   checkDesign(pw, base, shots) returns [{ name, ok, why }]. */
+import { route } from './fake-api.mjs';
+
+export async function checkDesign(pw, base, shots) {
+  const out = [], ok = (name, pass, why) => out.push({ name, ok: !!pass, why: pass ? '' : JSON.stringify(why) });
+  const b = await pw.chromium.launch();
+  const page = async (size = [1366, 768], opts, url = opts ? '' : '?test') => {
+    const c = await b.newContext({ viewport: { width: size[0], height: size[1] } }), p = await c.newPage(), errs = [];
+    p.on('pageerror', e => errs.push(e.message));
+    if (opts) await route(p, opts);
+    await p.goto(base + '/jek/tools/jekfilm.html' + url); await p.waitForSelector('#filmLayers');
+    return { p, errs, done: async name => { ok(name + ': no page errors', !errs.length, errs); await c.close(); } };
+  };
+  const load = (p, d) => p.evaluate(d => { window.JEKfilm.load({ format: 'jekfilm', version: 1, name: 'T', ...d }); window.JEKfilm.tab('design'); }, d);
+  const stack = p => p.evaluate(() => window.JEKfilm.film().layers.map(L => (L.metal || L.n) + ':' + +L.d.toFixed(2)).join());
+  const shot = async (p, name) => { if (shots) await p.screenshot({ path: shots + '/' + name + '.png' }); };
+  try {
+    // ---------- layers: chosen by their numbers, moved, repeated, others put beside them, each one step of Undo
+    {
+      const { p, done } = await page([1366, 1100]), was = '2.1:65,1.46:94,1.38:50', num = k => p.locator('#filmLayers [data-row="' + k + '"]'), btn = t => p.locator('#filmPick button', { hasText: t });
+      await load(p, { spec: { target: 'hr' }, layers: [{ n: 2.1, d: 65 }, { n: 1.46, d: 94 }, { n: 1.38, d: 50 }] });
+      const got = [], step = async (what, want, act) => { await act(); await p.waitForTimeout(40); const now = await stack(p); await p.evaluate(() => window.JEKfilm.undo()); const back = await stack(p); if (now !== want || back !== was) got.push([what, now, back]); };
+      await step('move down', '1.46:94,2.1:65,1.38:50', async () => { await num(0).click(); await btn('Move down').click(); });
+      await step('a pair moved down', '1.38:50,2.1:65,1.46:94', async () => { await num(0).click(); await num(1).click({ modifiers: ['Shift'] }); await btn('Move down').click(); });
+      await step('a pair six times', '2.1:65,1.46:94,'.repeat(6) + '1.38:50', async () => { await num(0).click(); await num(1).click({ modifiers: ['Shift'] }); await p.getByLabel('Times in all').fill('6'); await btn('Repeat').click(); });
+      await step('insert below 1', '2.1:65,1.38:99.64,1.46:94,1.38:50', async () => { await num(0).click(); await btn('Insert below').click(); });
+      await step('insert above 1', '1.46:94.18,' + was, async () => { await num(0).click(); await btn('Insert above').click(); });
+      await step('insert below the last', was + ',2.1:65.48', async () => { await num(2).click(); await btn('Insert below').click(); });
+      await step('Alt+↓', '1.46:94,2.1:65,1.38:50', async () => { await num(0).focus(); await p.keyboard.press('Alt+ArrowDown'); });
+      await num(0).focus(); await p.keyboard.press('Alt+ArrowDown'); await p.keyboard.press('Alt+ArrowDown'); const twice = await stack(p); await p.keyboard.press('Control+z'); await p.keyboard.press('Control+z');
+      ok('Layers moved, repeated and put in by the line above the table and by Alt+arrows (the keyboard going with them), each one step of Undo', !got.length && twice === '1.46:94,1.38:50,2.1:65' && await stack(p) === was, [got, twice]);
+      await load(p, { layers: [{ n: 2.1, d: 65 }, { n: 1.46, d: 94 }, { n: 1.38, d: 50 }] });
+      await num(0).scrollIntoViewIfNeeded(); { const a = await num(0).boundingBox(), z = await num(2).boundingBox(); await p.mouse.move(a.x + 9, a.y + 9); await p.mouse.down(); await p.mouse.move(a.x + 12, a.y + 25, { steps: 4 }); await p.mouse.move(z.x + 60, z.y + z.height - 2, { steps: 5 }); await p.mouse.up(); await p.waitForTimeout(80); }
+      const dragged = await stack(p); await p.click('#btnUndo'); ok('A layer dragged by its number to the end, one step of Undo', dragged === '1.46:94,1.38:50,2.1:65' && await stack(p) === was, [dragged, await stack(p)]);
+      // the keyboard alone: down the numbers, two taken with Shift, Delete; Escape lets go
+      await num(0).focus(); await p.keyboard.press('Shift+ArrowDown'); const two = await p.textContent('#filmPick b'); await p.keyboard.press('Escape'); const none = await p.locator('#filmPick b').count(); await num(0).focus(); await p.keyboard.press('Shift+ArrowDown'); await p.keyboard.press('Delete'); await p.waitForTimeout(40);
+      ok('Shift+arrows take layers in, Escape lets them go, Delete takes them out', two === 'Layers 1–2' && none === 0 && await stack(p) === '1.38:50', [two, none, await stack(p)]);
+      // quarter waves typed; a quarter wave of another material still one, and one that is not keeps its nm
+      await load(p, { spec: { design: 1064 }, layers: [{ n: 2.1, d: 126.667 }, { n: 1.46, d: 94 }] });
+      await p.getByLabel('Layer 2 quarter waves').fill('0.5'); await p.keyboard.press('Enter'); const half = await stack(p);
+      await p.getByLabel('Layer 1 material').selectOption('1.38'); await p.getByLabel('Layer 2 material').selectOption('2.3');
+      ok('A thickness typed in quarter waves at λ₀; a quarter wave stays one in another material, any other keeps its nm', half === '2.1:126.67,1.46:91.1' && await stack(p) === '1.38:192.75,2.3:91.1', [half, await stack(p)]);
+      // more than a file keeps is refused, not cut short
+      await load(p, { layers: Array.from({ length: 150 }, (_, i) => ({ n: i % 2 ? 1.46 : 2.1, d: 50 })) }); await num(0).click(); await num(99).click({ modifiers: ['Shift'] }); await btn('Repeat').click();
+      ok('A repeat past 200 layers is refused and said', await p.evaluate(() => window.JEKfilm.film().layers.length === 150 && /1\d\d layers, and|a coating holds 200/.test(document.getElementById('filmToast').textContent)));
+      await done('Layers by hand');
+    }
+  } catch (err) { ok('the design checks run to the end', false, err.stack); }
+  await b.close();
+  return out;
+}

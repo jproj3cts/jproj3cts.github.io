@@ -2,7 +2,7 @@ import { h } from '../../../shared/ui/dom.js';
 import { appHooks } from '../../../shared/core/app-hooks.js';
 import { designPro, proMark } from '../../../shared/ui/pro.js';
 import { track } from '../../../shared/io/usage.js';
-import { COAT_MATERIALS, qwot } from '../../../shared/core/coatings.js';
+import { COAT_MATERIALS, layerN, qwot } from '../../../shared/core/coatings.js';
 import { METAL_NAMES, metalCovers, metalNK } from '../../../shared/core/metals.js';
 import { coatNs, stackR } from '../../../shared/core/coatdesign.js';
 import { bandMean, bandOf, bandWorst, coatPoints, filmMerit, judgedWorst, reflectAt } from '../../../shared/core/film-band.js';
@@ -18,6 +18,7 @@ import { besideLimit, filmYieldOf, roundNear, roundWorse, runsKnown, runsShare, 
 import { hushTyped, toast } from './bar.js';
 import { numBox, takeTyped } from './num-box.js';
 import { stackField } from '../core/film-field.js';
+import { FILM_LAYERS_MAX, insertLayer, moveLayers, ofMaterial, quarterOf, repeatLayers } from '../core/layer-edit.js';
 import { placeNow, placeSplit, placeStep } from '../../../shared/core/bench-place.js';
 
 /* ==========================================================================
@@ -49,7 +50,7 @@ export function setFilm(f, fresh) {
   enterTyped();
   if (fresh) { filmPast.length = 0; filmFuture.length = 0; }
   else recordFilmStep(stepNow());
-  limitsFor = {};
+  limitsFor = {}; picked = null;
   film = normFilm(f);
   workStale(true);
   render();
@@ -58,9 +59,10 @@ export function setFilm(f, fresh) {
 export function edit(fn, quiet) {
   if (trying) { fn(film); film = normFilm(film); return; }
   enterTyped();
-  const before = snap(), step = stepNow();
+  const before = snap(), step = stepNow(), n = film.layers.length, was = picked;
   fn(film);
   film = normFilm(film);
+  if (film.layers.length !== n && picked === was) picked = null;
   if (snap() === before) { render(); return; }
   recordFilmStep(step);
   workStale();
@@ -73,7 +75,7 @@ function filmStep(from, onto) {
   if (!from.length) return;
   const text = snap(), name = film.name, s = placeSplit(from.pop());
   onto.push(stepNow());
-  const d = JSON.parse(s.json); limitsFor = d.limitsFor || {};
+  const d = JSON.parse(s.json); limitsFor = d.limitsFor || {}; picked = null;
   film = normFilm(d); workStale(s.at !== placeNow()); render();
   appHooks.filmBack(s.at, text, name); appHooks.filmChanged();
 }
@@ -189,7 +191,7 @@ export const typingIn = t => /^(INPUT|TEXTAREA|SELECT)$/.test((t || {}).tagName 
 /* the keyboard's place on the page: what has it, by its name and its turn among those of the same name, with the words
    half typed in it; and the same place found again once the page is drawn */
 const spotName = n => n.tagName + '|' + (n.id || n.getAttribute('aria-label') || n.title || n.textContent);
-const PLACES = 'button, input, select, a[href]';
+const PLACES = 'button, input, select, a[href], [role=button]';
 function spotOf(body) {
   const at = document.activeElement;
   if (!at || at === body || !body.contains(at)) return null;
@@ -374,35 +376,107 @@ function plotsCard() {
   if (q === 'A' && !film.layers.some(L => L.metal)) out.insertBefore(h('p', { class: 'rt-lsub' }, 'No metal in this stack: the dielectric layers are taken as lossless, so nothing is absorbed.'), wrap);
   return out;
 }
+/* ---------- the layers, and the ones chosen in the table by their numbers (picked: { a, b }, the first and the last), which
+   the line above it moves, repeats and puts others beside; each of those is one step of Undo ---------- */
+let picked = null, repeatTimes = 2;
+const pickedWords = p => (p.a === p.b ? 'Layer ' + (p.a + 1) : 'Layers ' + (p.a + 1) + '\u2013' + (p.b + 1));
+function pickLayers(i, more) {
+  const p = picked;
+  picked = more && p ? { from: p.from, a: Math.min(p.from, i), b: Math.max(p.from, i) } : p && p.a === i && p.b === i ? null : { from: i, a: i, b: i };
+  render();
+}
+const rowAt = i => { const n = document.querySelector('#filmLayers [data-row="' + i + '"]'); if (n) n.focus({ preventScroll: true }); };
+/* the layers put as made (what a change of core/layer-edit.js gives: { layers, a, b }), those chosen going with them */
+function layersPut(made) {
+  if (made.layers.length > FILM_LAYERS_MAX) { toast('That would be ' + made.layers.length + ' layers, and a coating holds ' + FILM_LAYERS_MAX, true); return; }
+  edit(f => { f.layers = made.layers; picked = { from: made.a, a: made.a, b: made.b }; });
+}
+const layersMove = to => layersPut(moveLayers(film.layers, picked.a, picked.b, to));
+const layersInsert = at => layersPut(insertLayer(film.layers, at, film.spec.design));
+const canUp = () => picked && picked.a > 0, canDown = () => picked && picked.b < film.layers.length - 1;
+/* the line above the table: what may be done with the layers chosen, or how to choose them */
+function pickLine() {
+  const line = h('div', { class: 'film-pick', id: 'filmPick', role: 'group', 'aria-label': 'The layers chosen' });
+  if (!film.layers.length) return line;
+  if (!picked) { line.append(h('span', { class: 'film-pickhow' }, 'Click a layer\u2019s number to move it, repeat it or put another beside it. Shift-click takes several.')); return line; }
+  const btn = (label, title, fn, off) => h('button', { type: 'button', class: 'rt-btn', title, disabled: off ? '' : null, onclick: fn }, label);
+  const times = numBox({ value: String(repeatTimes), label: 'Times in all', name: 'Times', now: () => repeatTimes, refused: render, take: v => { repeatTimes = Math.min(FILM_LAYERS_MAX, Math.max(2, Math.round(v))); render(); } });
+  line.append(h('b', null, pickedWords(picked)),
+    btn('Move up', 'Towards the light (Alt+\u2191)', () => layersMove(picked.a - 1), !canUp()), btn('Move down', 'Towards the substrate (Alt+\u2193)', () => layersMove(picked.b + 2), !canDown()),
+    btn('Insert above', 'A quarter wave of a material that its neighbours are not', () => layersInsert(picked.a)), btn('Insert below', 'A quarter wave of a material that its neighbours are not', () => layersInsert(picked.b + 1)),
+    h('span', { class: 'film-pickrep' }, btn('Repeat', 'These layers, so many times in all, one after another', () => { const p = picked, n = repeatTimes; layersPut(repeatLayers(film.layers, p.a, p.b, n)); }), '\u00d7', times));
+  return line;
+}
+/* the keyboard, on a layer's number: the arrows go from one to the next (with Shift, taking them in; with Alt, moving the
+   layers chosen), Delete takes the chosen ones out, Escape lets them go */
+function pickKeys(e) {
+  const at = e.target.dataset && e.target.dataset.row;
+  if (at === undefined) return;
+  const i = +at, way = { ArrowUp: -1, ArrowDown: 1 }[e.key];
+  if (e.key === 'Enter' || e.key === ' ') pickLayers(i, e.shiftKey);
+  else if (way && e.altKey) {
+    if (!picked || i < picked.a || i > picked.b) picked = { from: i, a: i, b: i };
+    if (way < 0 ? canUp() : canDown()) { layersMove(way < 0 ? picked.a - 1 : picked.b + 2); rowAt(i + way); } else { render(); rowAt(i); }
+  } else if (way) {
+    const j = Math.min(film.layers.length - 1, Math.max(0, i + way));
+    if (e.shiftKey) { if (!picked) picked = { from: i, a: i, b: i }; pickLayers(j, true); }
+    rowAt(j);
+  } else if (e.key === 'Delete' && picked) { const { a, b } = picked; edit(f => { f.layers.splice(a, b - a + 1); }); rowAt(Math.min(a, film.layers.length - 1)); }
+  else if (e.key === 'Escape' && picked) { picked = null; render(); }
+  else return;
+  e.preventDefault(); e.stopPropagation();
+}
+/* a layer's number dragged to another place: a line shows where it will go */
+function dragLayers(tb) {
+  let on = null, to = -1;
+  const mark = (row, cls) => { if (on) on.classList.remove('drop-above', 'drop-below'); on = row; if (row) row.classList.add(cls); };
+  tb.addEventListener('dragstart', e => {
+    const i = +e.target.dataset.row; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/x-layer', String(i));
+    if (!picked || i < picked.a || i > picked.b) picked = { from: i, a: i, b: i };
+  });
+  tb.addEventListener('dragover', e => {
+    const row = e.target.closest('tr[data-k]');
+    if (!row || ![...e.dataTransfer.types].includes('text/x-layer')) return;
+    e.preventDefault();
+    const r = row.getBoundingClientRect(), below = e.clientY > r.top + r.height / 2;
+    to = +row.dataset.k + (below ? 1 : 0); mark(row, below ? 'drop-below' : 'drop-above');
+  });
+  tb.addEventListener('drop', e => { if (!on || !picked) return; e.preventDefault(); e.stopPropagation(); mark(null); if (to < picked.a || to > picked.b + 1) layersMove(to); else render(); });
+  tb.addEventListener('dragend', () => { mark(null); render(); });
+}
 function layersCard(spec) {
   const layers = film.layers, S = film.spec;
-  const tbl = h('table', { class: 'film-layers', id: 'filmLayers' }), tb = h('tbody');
+  const tbl = h('table', { class: 'film-layers', id: 'filmLayers' }), tb = h('tbody', { onkeydown: pickKeys });
+  dragLayers(tb);
   tbl.append(h('thead', null,
-    h('tr', null, h('th', { class: 'n' }, 'Layer'), h('th', null, 'Material'), h('th', { class: 'n' }, 'n'), h('th', { class: 'n' }, 'Physical thickness (nm)'), h('th', { class: 'n' }, 'Optical thickness (QWOT)'), h('th', { class: 'acts' }, h('span', { class: 'film-sr' }, 'Actions'))),
+    h('tr', null, h('th', { class: 'n' }, 'Layer'), h('th', null, 'Material'), h('th', { class: 'n' }, 'n'), h('th', { class: 'n' }, 'Thickness (nm)'), h('th', { class: 'n' }, 'Quarter waves at λ₀'), h('th', { class: 'acts' }, h('span', { class: 'film-sr' }, 'Actions'))),
     h('tr', { class: 'film-medium' }, h('td', { class: 'n' }, '—'), h('td', null, 'Incident medium'), h('td', { class: 'n mono' }, (+S.n0).toFixed(3)), h('td', { class: 'n' }, '∞'), h('td'), h('td'))));
   let total = 0;
   layers.forEach((L, k) => {
-    const qw = qwot(L.n, spec.design); total += L.d;
+    total += L.d;
     // the material: a dielectric by its index, or a metal (absorbing, its index from its measured table)
     const opts = COAT_MATERIALS.map(([v, t]) => [String(+v), t]);
     if (!L.metal && !opts.some(o => Math.abs(+o[0] - L.n) < 1e-9)) opts.push([String(+L.n), 'n = ' + dsFmt(L.n, 4)]);
     for (const [m, nm] of Object.entries(METAL_NAMES)) opts.push(['metal:' + m, nm + ' (' + m + ', metal)']);
     opts.push(['custom', 'Index of my own…']);
+    // (a quarter wave stays one, of whatever it is made; any other thickness stays as it is)
+    const made = m => edit(f => { f.layers[k] = ofMaterial(f.layers[k], m, f.spec.design); });
     const mat = dsSelect(opts, L.metal ? 'metal:' + L.metal : String(+L.n), v => {
       if (v === 'custom') {
         const t = prompt('The layer’s index', String(L.n));
         if (t === null) { render(); return; }
-        takeTyped(t, { name: 'Layer ' + (k + 1) + ' index', now: () => film.layers[k].n, refused: render, take: n => edit(f => { f.layers[k].n = n; delete f.layers[k].metal; }) });
+        takeTyped(t, { name: 'Layer ' + (k + 1) + ' index', now: () => film.layers[k].n, refused: render, take: n => made({ n }) });
       }
-      else if (v.startsWith('metal:')) { const was = L.metal; edit(f => { f.layers[k].metal = v.slice(6); if (!was) f.layers[k].d = 100; }); if (!was) toast('Layer ' + (k + 1) + ' is 100 nm of ' + METAL_NAMES[v.slice(6)].toLowerCase() + ' now'); }
-      else edit(f => { const was = f.layers[k].metal; f.layers[k].n = +v; delete f.layers[k].metal; if (was) f.layers[k].d = qwot(+v, f.spec.design); });
+      else if (v.startsWith('metal:')) { const was = L.metal; made({ metal: v.slice(6) }); if (!was) toast('Layer ' + (k + 1) + ' is 100 nm of ' + METAL_NAMES[v.slice(6)].toLowerCase() + ' now'); }
+      else made({ n: +v });
     }, 'Layer ' + (k + 1) + ' material');
-    const nk = L.metal ? metalNK(L.metal, spec.design) : null;
-    const nCell = L.metal ? h('span', { title: 'n − ik at λ₀' + (metalCovers(L.metal, spec.design) ? '' : ': beyond its table, its nearest value') }, nk[0].toFixed(3) + ' − ' + nk[1].toFixed(3) + 'i') : (+L.n).toFixed(3);
-    tb.append(h('tr', { class: L.metal ? 'film-metal' : null }, h('td', { class: 'n mono' }, String(k + 1)), h('td', null, mat), h('td', { class: 'n mono' }, nCell),
+    const nk = L.metal ? metalNK(L.metal, spec.design) : null, on = !!picked && k >= picked.a && k <= picked.b;
+    const nCell = L.metal ? h('span', { title: 'n − ik at λ₀' + (metalCovers(L.metal, spec.design) ? '' : ': beyond its table, its nearest value') }, nk[0].toFixed(3) + ' − ' + nk[1].toFixed(3) + 'i') : layerN(L, spec.design).toFixed(3);
+    const num = h('span', { role: 'button', tabindex: '0', class: 'film-num', draggable: 'true', 'data-row': String(k), 'aria-pressed': String(on), 'aria-label': 'Layer ' + (k + 1), title: 'Choose this layer (Shift: up to this one), or drag it to its place', onclick: e => pickLayers(k, e.shiftKey) }, String(k + 1));
+    tb.append(h('tr', { class: [L.metal ? 'film-metal' : '', on ? 'on' : ''].join(' ').trim() || null, 'data-k': String(k) }, h('td', { class: 'n mono' }, num), h('td', null, mat), h('td', { class: 'n mono' }, nCell),
       h('td', { class: 'n' }, dsNum(() => film.layers[k].d, v => { film.layers[k].d = Math.max(0.01, v); }, 'Layer ' + (k + 1) + ' thickness (nm)', { unit: 'nm', dp: 2 })),
-      h('td', { class: 'n mono' }, L.metal ? '—' : (L.d / qw).toFixed(3)),
-      h('td', { class: 'acts' }, L.metal ? null : h('button', { class: 'film-tbtn', type: 'button', title: 'Make this layer a quarter wave at λ₀', onclick: () => edit(f => { f.layers[k].d = qwot(f.layers[k].n, f.spec.design); }) }, 'λ/4'),
+      h('td', { class: 'n mono' }, L.metal ? '—' : dsNum(() => film.layers[k].d / quarterOf(film.layers[k], film.spec.design), v => { film.layers[k].d = Math.max(0.01, v * quarterOf(film.layers[k], film.spec.design)); }, 'Layer ' + (k + 1) + ' quarter waves', { dp: 3 })),
+      h('td', { class: 'acts' }, L.metal ? null : h('button', { class: 'film-tbtn', type: 'button', title: 'Make this layer a quarter wave at λ₀', onclick: () => edit(f => { f.layers[k].d = quarterOf(f.layers[k], f.spec.design); }) }, 'λ/4'),
         h('button', { class: 'film-tbtn', type: 'button', title: 'Remove layer ' + (k + 1), 'aria-label': 'Remove layer ' + (k + 1), onclick: () => edit(f => { f.layers.splice(k, 1); }) }, '✕'))));
   });
   if (!layers.length) tb.append(h('tr', null, h('td', { colspan: '6', class: 'film-empty' }, 'No layers: the bare substrate. Add one, or start from a preset.')));
@@ -416,13 +490,13 @@ function layersCard(spec) {
   needle.addEventListener('click', () => pressWork(needle, 'needle', () => searchNow('needle')));
   const mats = proMark(h('button', { class: 'rt-btn', type: 'button', id: 'filmMaterials', title: 'Each layer tried as each material of the list, keeping its optical thickness; the best kept, then the thicknesses settled' }, 'Choose materials'), 'optimise a coating');
   mats.addEventListener('click', () => pressWork(mats, 'materials', () => searchNow('materials')));
-  return workShown(section('Layers',
+  return workShown(section('Layers', pickLine(),
     h('div', { class: 'film-twrap' }, tbl),
-    h('div', { class: 'film-tools' }, opt,
+    // what is done by hand, then the searches
+    h('div', { class: 'film-tools' },
       h('button', { class: 'rt-btn', type: 'button', id: 'filmAddLayer', onclick: () => edit(f => { f.layers.push({ n: 1.38, d: qwot(1.38, f.spec.design) }); }) }, 'Add layer'),
-      needle, mats,
-      h('button', { class: 'rt-btn', type: 'button', onclick: () => edit(f => { for (const L of f.layers) if (!L.metal) L.d = qwot(L.n, f.spec.design); }) }, 'All quarter waves'),
-      pre, workLine())));
+      h('button', { class: 'rt-btn', type: 'button', onclick: () => edit(f => { for (const L of f.layers) if (!L.metal) L.d = quarterOf(L, f.spec.design); }) }, 'All quarter waves'), pre),
+    h('div', { class: 'film-tools' }, opt, needle, mats, workLine())));
 }
 /* ---------- the field in the stack: an optional view, shut until asked for; how it is looked at is this browser's, not
    the coating's (nothing of it is saved in the file) ---------- */

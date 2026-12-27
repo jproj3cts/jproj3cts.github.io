@@ -234,8 +234,8 @@ function workerAnswer(cache, el, key, kind, now, took) {
       if (cache.get(el.id) !== c) return;
       c.asked = null; answersGen++;
       if (o && o.key === key) { keepAnswer(cache, el.id, key, o.r); took(); }
-      deviceCache.delete(lastTrace); hooks.syncPanel(); hooks.requestRender();
-    }).catch(() => { cache.delete(el.id); answersGen++; hooks.syncPanel(); });
+      deviceCache.delete(lastTrace); hooks.answered();
+    }).catch(err => { hooks.fwGiveUp(err); cache.delete(el.id); answersGen++; hooks.answered(); });
   }
   answersLate++;
   if (c.last && !c.old) c.old = Object.assign(Array.isArray(c.last) ? c.last.slice() : Object.assign({}, c.last), { old: true });
@@ -362,8 +362,8 @@ function screenTrapLater(el, key, D) {
   Object.defineProperty(D, 'trapAsked', { value: true, configurable: true });
   hooks.fwRequest('screentrap', 'screentrap:' + el.id, { id: el.id }).then(o => {
     if (o && o.key === key) popTrapSet(D, o.T); else delete D.trapAsked;
-    hooks.syncPanel();
-  }).catch(() => { delete D.trapAsked; });
+    hooks.answered();
+  }).catch(err => { hooks.fwGiveUp(err); delete D.trapAsked; hooks.answered(); });
 }
 /* The same for a panel on show, once nothing is playing: asked of the field worker, the figures filled in when it
    answers (the panel says so meanwhile). Asked once for each set of figures. */
@@ -376,8 +376,8 @@ function strehlLater(el, key, D) {
   ask.then(o => {
     if (strehlAsk.get(el.id) === A) strehlAsk.delete(el.id);
     if (o && o.key === key) popStrehlSet(D, o.I); else delete D.strehlAsked;
-    hooks.syncPanel();
-  }).catch(() => { if (strehlAsk.get(el.id) === A) strehlAsk.delete(el.id); delete D.strehlAsked; });
+    hooks.answered();
+  }).catch(err => { hooks.fwGiveUp(err); if (strehlAsk.get(el.id) === A) strehlAsk.delete(el.id); delete D.strehlAsked; });
 }
 /* A still bench's screen: its figures are asked of the field worker without the Strehl ratio, and the ratio's ideal
    (a field run of its own, as long as the real one) of the second field worker at the same moment, so the two go on
@@ -418,8 +418,8 @@ export function diffractionLater(el) {
         S.jobs.delete(el.id);
         if (o) hooks.fwMismatch(o.key === J.key || J.face0 !== faceFieldGen);
         if (o && o.key === J.key) popScreenCache.set(el.id, { key: J.key, D: diffFns(o.D) });
-        hooks.syncPanel(); hooks.requestRender();
-      }).catch(() => { if (S.jobs.get(el.id) === J) S.jobs.delete(el.id); hooks.syncPanel(); });
+        hooks.answered();
+      }).catch(err => { hooks.fwGiveUp(err); if (S.jobs.get(el.id) === J) S.jobs.delete(el.id); hooks.answered(); });
     }
     return { D: c ? c.D : null, busy: true };
   }

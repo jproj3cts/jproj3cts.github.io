@@ -351,8 +351,8 @@ export function antennaLater(el, what) {
     hooks.fwRequest('antenna', 'antenna:' + id, { id: el.id, what }).then(o => {
       if (antAsked.get(id) === key) antAsked.delete(id);
       if (o) antCache.set(id, { key, out: o.out });
-      hooks.syncPanel(); hooks.requestRender();
-    }).catch(() => { antAsked.delete(id); });
+      hooks.answered();
+    }).catch(err => { hooks.fwGiveUp(err); antAsked.delete(id); hooks.answered(); });
   }
   return { A: c ? c.out : null, busy: true };
 }

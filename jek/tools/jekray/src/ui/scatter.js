@@ -202,7 +202,7 @@ function scatPump() {
     // (one asked for live: still wanted only if the bench still asks for it)
     if (!w || (!q.proj && (!scatterPrep(el) || scatterPrep(el).key !== q.key))) { if (q.resolve) q.resolve(null); syncPanel(); scatPump(); return; }
     SCW.job = Object.assign(q, { id: ++SCW.seq, t0: performance.now(), prog: null });
-    w.postMessage({ id: SCW.job.id, kind: q.kind, args: { id: q.elId, sets: q.sets || null, trap: false, trace: !!q.trace, figs: figIds(), cavx: cavExperimental() }, proj: q.proj || fwProject(), mods: modDelta(w) });
+    try { w.postMessage({ id: SCW.job.id, kind: q.kind, args: { id: q.elId, sets: q.sets || null, trap: false, trace: !!q.trace, figs: figIds(), cavx: cavExperimental() }, proj: q.proj || fwProject(), mods: modDelta(w) }); } catch (err) { console.warn('JEKray scattering worker:', err); scatFail(); return; }
     syncPanel();
   }, SCW.queue[0].proj ? 0 : 120);
 }

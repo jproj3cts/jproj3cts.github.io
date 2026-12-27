@@ -90,6 +90,65 @@
     });
   }
 
+  /* ------------------------------------------------ signing in by email */
+
+  /** Fills a page's <form data-email-signin>: an address, then the code or link the API emails to it, or a password.
+      The session is the cookie on the API's reply, so the page only loads again (or goes to the form's data-back). */
+  function emailForm(form) {
+    var mode = "code", sent = false;
+    function el(tag, attrs, text) { var n = document.createElement(tag); for (var k in attrs || {}) n.setAttribute(k, attrs[k]); if (text) n.textContent = text; return n; }
+    function field(id, label, attrs) { attrs.id = id; var d = el("div"), i = el("input", attrs); d.appendChild(el("label", { for: id }, label)); d.appendChild(i); d.input = i; return d; }
+    var email = field("siEmail", "Email address", { type: "email", autocomplete: "username", spellcheck: "false", required: "" });
+    var code = field("siCode", "The 6-digit code from the email", { type: "text", inputmode: "numeric", autocomplete: "one-time-code", maxlength: "9" });
+    var pw = field("siPw", "Password", { type: "password", autocomplete: "current-password" });
+    var go = el("button", { type: "submit", class: "acct-btn" }), again = el("button", { type: "button", class: "acct-link" }, "Send another code");
+    var other = el("button", { type: "button", class: "acct-link" }), msg = el("p", { class: "acct-msg", role: "status" });
+    var row = el("div", { class: "acct-row" });
+    [go, again, other].forEach(function (n) { row.appendChild(n); });
+    [email, code, pw, row, msg].forEach(function (n) { form.appendChild(n); });
+    form.classList.add("acct-email-form"); form.noValidate = true;
+    if (!document.getElementById("siStyle")) document.head.appendChild(el("style", { id: "siStyle" },
+      ".acct-or{font-size:.95rem;margin:1.1rem 0 .2rem}.acct-email-form label{display:block;font-weight:600;font-size:.9rem;margin:.6rem 0 .25rem}" +
+      ".acct-email-form input{width:100%;max-width:24rem;box-sizing:border-box;padding:.5rem .6rem;border:1px solid var(--jek-line-2);font:inherit;background:#fff}" +
+      ".acct-email-form [hidden]{display:none}.acct-link{background:none;border:0;padding:.4rem .3rem;font:inherit;font-size:.9rem;color:var(--jek-ink);text-decoration:underline;cursor:pointer}"));
+    function say(text, bad) { msg.textContent = text || ""; msg.classList.toggle("err", !!bad); }
+    function show() {
+      code.hidden = mode !== "code" || !sent; pw.hidden = mode !== "password"; again.hidden = code.hidden;
+      go.textContent = mode === "code" && !sent ? "Email me a code" : "Sign in";
+      other.textContent = mode === "code" ? "Use a password" : "Email me a code instead";
+    }
+    function back() { var u = new URL(form.getAttribute("data-back") || window.location.href, window.location.href); u.hash = ""; u.searchParams.delete("jekauth"); return u.toString(); }
+    function address() {
+      var v = email.input.value.trim();
+      if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return v;
+      say("That does not look like an email address.", true); email.input.focus(); return null;
+    }
+    function run(path, body, done) {
+      go.disabled = again.disabled = true; say("");
+      return api(path, { method: "POST", body: body }).then(done, function (e) { say(e.message, true); }).then(function () { go.disabled = again.disabled = false; });
+    }
+    function send() {
+      var v = address();
+      if (v) run("/auth/email/start", { email: v, return: back() }, function () {
+        sent = true; show(); code.input.focus();
+        say("Sent to " + v + ". Type the code here, or open the link in the email. It lasts 15 minutes; look in your spam folder if it is slow.");
+      });
+    }
+    function done() { var to = back(); if (to === window.location.href) window.location.reload(); else window.location.assign(to); }
+    form.addEventListener("submit", function (e) {
+      e.preventDefault();
+      if (mode === "code" && !sent) { send(); return; }
+      var v = address(), f = mode === "code" ? code.input : pw.input;
+      if (!v) return;
+      if (!f.value.trim()) { say(mode === "code" ? "Type the code from the email." : "Type your password.", true); f.focus(); return; }
+      if (mode === "code") run("/auth/email/code", { email: v, code: f.value }, done);
+      else run("/auth/password", { email: v, password: f.value }, done);
+    });
+    again.addEventListener("click", send);
+    other.addEventListener("click", function () { mode = mode === "code" ? "password" : "code"; say(""); show(); (mode === "password" ? pw : email).input.focus(); });
+    show();
+  }
+
   /* ------------------------------------------------------------ the masthead */
 
   function initials(name) {
@@ -168,6 +227,7 @@
   }
 
   function start() {
+    Array.prototype.forEach.call(document.querySelectorAll("form[data-email-signin]"), emailForm);
     var known = remembered();
     var fresh = new URL(window.location.href).searchParams.has("jekauth");
     outcome();

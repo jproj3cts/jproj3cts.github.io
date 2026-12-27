@@ -23,11 +23,13 @@
     <!-- signed out -->
     <section id="acctOut" class="acct-card" hidden>
       <h2>Sign in</h2>
-      <p>One account for the JEK Systems site and JEKray: your benches and parts in JEKrayPro, your team, and more to come. Sign in with the account you already use; we never see its password.</p>
+      <p>One account for the JEK Systems site and JEKray: your benches and parts in JEKrayPro, your team, and more to come. If you sign in with Google or Microsoft, we never see that password.</p>
       <div class="acct-providers">
         <button type="button" data-signin="google">Sign in with Google</button>
         <button type="button" data-signin="microsoft">Sign in with Microsoft</button>
       </div>
+      <h3 class="acct-or">Or with your email address</h3>
+      <form data-email-signin></form>
       <p class="acct-sub">Signing in for the first time makes your account. See our <a href="/jek/privacy.html">Privacy Policy</a> for what we keep and why.</p>
       <p id="acctDown" class="acct-msg err" hidden>The account service could not be reached just now. Please try again in a moment.</p>
     </section>
@@ -117,7 +119,7 @@
 </footer>
 
 <script src="/jek/assets/js/cart.js?v=20261015b"></script>
-<script src="/jek/assets/js/account.js?v=20261017"></script>
+<script src="/jek/assets/js/account.js?v=20261227"></script>
 <script>
 (function () {
   // usage counts: the switch JEKray reads ("jek-usage-off" in this browser); the browser's own Do Not Track or Global Privacy Control turns them off as well
@@ -142,6 +144,7 @@
   function el(tag, attrs, text) { var n = document.createElement(tag); for (var k in attrs || {}) n.setAttribute(k, attrs[k]); if (text) n.textContent = text; return n; }
   function date(t) { return new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }); }
 
+  document.querySelector("[data-email-signin]").setAttribute("data-back", ret);
   Array.prototype.forEach.call(document.querySelectorAll("[data-signin]"), function (b) {
     b.addEventListener("click", function () { A.signIn(b.getAttribute("data-signin"), ret); });
   });

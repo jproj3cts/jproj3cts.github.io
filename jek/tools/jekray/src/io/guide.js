@@ -9,7 +9,11 @@ import { STOP_SHAPES } from '../core/mask.js';
 import { FC, FC_ORDER } from '../engines/fibre.js';
 import { PIC } from '../engines/pic.js';
 import { ELEC } from '../engines/elec.js';
+import { netFull } from '../core/net-size.js';
 
+/* an electronic instrument's size (core/net-size.js), for the kinds with a compact one */
+const COMPACT_SAYS = 'Its size on the bench: true (compact, a small module) or false (full size, which is also what leaving it out gives). An instrument added from the palette starts compact, with this true. No reading depends on it';
+const compactField = kind => !!(netFull({ type: 'elec', kind }) || {}).compact;
 /* ==========================================================================
    The guide for AI assistants
    A Markdown file that teaches an assistant the .jekray format well enough to write one.
@@ -84,6 +88,7 @@ function aiReference() {
     if (K.params.length) {
       L.push('| field | default | meaning |', '|---|---|---|');
       for (const [f, label, def, opts] of K.params) L.push('| ' + f + ' | `' + JSON.stringify(def) + '` | ' + mdCell(label) + (opts ? ': ' + opts.map(([v, t]) => JSON.stringify(v) + ' (' + t + ')').join(', ') : '') + ' |');
+      if (compactField(k)) L.push('| compact | `false` | ' + COMPACT_SAYS + ' |');
       L.push('');
     }
   }
@@ -117,7 +122,7 @@ export function docsParams() {
   }
   const elec = {};
   for (const [k, K] of Object.entries(ELEC.KINDS)) elec[k] = { label: K.label, ins: K.ins.slice(), outs: K.outs.slice(),
-    fields: K.params.map(([p, label, def, opts]) => ({ k: p, def: JSON.stringify(def), meaning: label + (opts ? ': ' + opts.map(([v, t]) => JSON.stringify(v) + ' (' + t + ')').join(', ') : '') })) };
+    fields: K.params.map(([p, label, def, opts]) => ({ k: p, def: JSON.stringify(def), meaning: label + (opts ? ': ' + opts.map(([v, t]) => JSON.stringify(v) + ' (' + t + ')').join(', ') : '') })).concat(compactField(k) ? [{ k: 'compact', def: 'false', meaning: COMPACT_SAYS }] : []) };
   const pic = {};
   for (const [k, K] of Object.entries(PIC.KINDS)) pic[k] = { label: K.label, ports: K.names.slice(), fields: K.params.map(([p, label, def]) => ({ k: p, def: JSON.stringify(def), meaning: label })) };
   return { version: VERSION, free, fibre, elec, pic };

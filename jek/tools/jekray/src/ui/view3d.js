@@ -16,7 +16,7 @@ import { deg } from '../core/maths.js';
 import { extraSel, project, selectOne, selectedId, typeLabel } from '../state/project.js';
 import { GAIN_HOSTS } from '../parts/gain.js';
 import { MIRROR_SUB, coatOpaque, mirrorCoated } from '../core/mirror-coat.js';
-import { netAccent, netSize } from '../core/net-size.js';
+import { netAccent, netSize, netSwitched } from '../core/net-size.js';
 import { elecSymbol } from './elec.js';
 import { rotatorLength, rotatorOD } from '../core/rotator-housing.js';
 import { laserHoused, laserJacks, laserLabels, laserPieces, laserStand, laserTop, letteringInk, paintLaserWarning } from '../core/laser-housing.js';
@@ -585,7 +585,7 @@ export const V3D = (() => {
   // what the network's parts and their fibres look like on this tab (moving them changes no light, so not the trace)
   // (what a part's model shows of its settings: an instrument's figures on its screen, an attenuator's loss on its band, a
   // generator's waveform on its plate)
-  const netLook = e => { if (netStyle(e) !== 'case') return [e.db]; return [JSON.stringify(instrPanel(e, []))]; };
+  const netLook = e => { if (netStyle(e) !== 'case') return e.compact ? [e.wave, !!e.off] : [e.db]; return [JSON.stringify(instrPanel(e, []))]; };
   const netKey = () => JSON.stringify([project.elements.filter(e => e.bench === project.tab && NET_3D.has(e.type)).map(e => [e.id, e.x, e.y, e.angle, netLook(e)]), hooks.boxFrames().map(b => [b.id, b.covered, b.floor, b.a, b.corners, b.holes, b.ports.map(q => [q.x, q.y])]), (project.fibres || []).map(F => [F.a, F.b, F.path, F.route, F.ta, F.tb]), (selFibre() || {}).id || '']);
   function sync() {
     init();
@@ -1093,6 +1093,11 @@ export const V3D = (() => {
       // feet
       for (const fx of [-1, 1]) for (const fy of [-1, 1]) { const f = new T.CylinderGeometry(1.8 * u, 1.8 * u, fh, 16); f.rotateX(Math.PI / 2); f.translate(fx * (hx - 3 * u), fy * (hy - 3 * u), fh / 2); piece(f, mat.matte(0x101113)); }
     }
+    // a compact instrument's light, at the back right of its lid: lit while it is on
+    if (!instr && netSwitched(el)) {
+      const on = !el.off, led = new T.SphereGeometry(1.3, 16, 8); led.translate(hx - m - 3.6, hy - m - 3.6, h + 0.1);
+      piece(led, new T.MeshStandardMaterial({ color: on ? 0x46d06a : 0x2c3a30, emissive: on ? 0x1f8f3c : 0x000000, roughness: 0.35, metalness: 0 }));
+    }
     // its connectors
     P.forEach((q, i) => {
       const a = Math.atan2(q.dy || 0, q.dx || 0), z = instr && q.dy ? h * NET_FRONT_Z : h / 2, at = (geo, len) => { geo.rotateZ(-Math.PI / 2); geo.translate(len / 2, 0, 0); geo.rotateZ(a); geo.translate(q.x, q.y, z); return geo; };
@@ -1106,7 +1111,7 @@ export const V3D = (() => {
       }
       // (a BNC on a detector, a laser, a stretcher, an instrument or the DAQ; an SMA on a modulator or a circuit module)
       const bnc = el.type === 'fcomp' && (el.kind === 'pd' || el.kind === 'laser' || el.kind === 'stretch') || el.type === 'elec' && (instr || el.kind === 'daq');
-      if (el.type === 'elec' && el.kind === 'dc') { postAt(piece, q.x, q.y, z, 0xc8242a); return; }
+      if (instr && el.type === 'elec' && el.kind === 'dc') { postAt(piece, q.x, q.y, z, 0xc8242a); return; }
       if (bnc) {
         // a BNC jack as a bulkhead one is (mm, typical): its hex nut on the panel, a collar, the hollow barrel with the two
         // bayonet studs that take a plug's quarter turn, and in its mouth the white insulator, set back, round the centre socket

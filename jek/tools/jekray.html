@@ -3370,6 +3370,9 @@ const ZOOM_MAX = 1e5;          // px per mm: 10 nm a pixel, enough to see a stan
    [x, y] of a 14 by 9 box). These are typical figures for each kind, not any one product's (the docs say so). A kind not listed
    keeps the schematic symbol's size (core blocks of the electronics, a mod's component). Every benchtop instrument ('case')
    is 300 deep, so a row of them stands flush front and back.
+   compact: the same instrument as a small module, for a bench its case would crowd (el.compact, its Size in its panel):
+   only its body and where its ports stand differ, its inputs on one end and its outputs on the other as a block's are.
+   A new one from the palette is compact; a file that does not say is full size.
    ========================================================================== */
 const NET_SIZE = {
   fcomp: {
@@ -3402,14 +3405,14 @@ const NET_SIZE = {
     eom: { L: 85, D: 15, H: 10, style: 'box' },            // a fibre-coupled electro-optic modulator
   },
   elec: {
-    scope: { L: 320, D: 300, H: 160, style: 'case' },      // a bench oscilloscope
-    spec: { L: 400, D: 300, H: 180, style: 'case' },       // an RF spectrum analyser
-    lockin: { L: 430, D: 300, H: 130, style: 'case' },     // a lock-in amplifier (19-inch)
-    sig: { L: 260, D: 300, H: 105, style: 'case' },        // a function generator
-    dc: { L: 210, D: 300, H: 100, style: 'case' },         // a bench DC supply
-    noise: { L: 210, D: 300, H: 90, style: 'case' },       // a noise source
-    daq: { L: 140, D: 90, H: 25, style: 'box' },           // a USB DAQ
-    servo: { L: 160, D: 120, H: 45, style: 'box' },        // a servo controller (a PID box)
+    scope: { L: 320, D: 300, H: 160, style: 'case', compact: { L: 70, D: 50, H: 25, style: 'box' } },      // a bench oscilloscope
+    spec: { L: 400, D: 300, H: 180, style: 'case', compact: { L: 60, D: 40, H: 25, style: 'box' } },       // an RF spectrum analyser
+    lockin: { L: 430, D: 300, H: 130, style: 'case', compact: { L: 80, D: 60, H: 25, style: 'box' } },     // a lock-in amplifier (19-inch)
+    sig: { L: 260, D: 300, H: 105, style: 'case', compact: { L: 60, D: 40, H: 20, style: 'box' } },        // a function generator
+    dc: { L: 210, D: 300, H: 100, style: 'case', compact: { L: 50, D: 30, H: 20, style: 'box' } },         // a bench DC supply
+    noise: { L: 210, D: 300, H: 90, style: 'case', compact: { L: 50, D: 30, H: 20, style: 'box' } },       // a noise source
+    daq: { L: 140, D: 90, H: 25, style: 'box', compact: { L: 60, D: 40, H: 20, style: 'box' } },           // a USB DAQ
+    servo: { L: 160, D: 120, H: 45, style: 'box', compact: { L: 70, D: 50, H: 25, style: 'box' } },        // a servo controller (a PID box)
     amp: { L: 50, D: 25, H: 18, style: 'box' },            // a connectorised amplifier
     tia: { L: 60, D: 40, H: 25, style: 'box' },            // a transimpedance amplifier module
     comp: { L: 50, D: 30, H: 18, style: 'box' },           // a comparator board in its box
@@ -3426,7 +3429,11 @@ const NET_SIZE = {
 };
 /* a tube's fibres leave its ends as pigtails this long before their ports */
 const PIGTAIL = 6;
-const netSize = el => (el && NET_SIZE[el.type] && NET_SIZE[el.type][el.type === 'fcomp' && el.kind === 'pd' && el.diode && !el.balanced ? 'pdiode' : el.kind]) || null;
+/* a kind's own body, full size, whatever size this one is drawn */
+const netFull = el => (el && NET_SIZE[el.type] && NET_SIZE[el.type][el.type === 'fcomp' && el.kind === 'pd' && el.diode && !el.balanced ? 'pdiode' : el.kind]) || null;
+const netSize = el => { const T = netFull(el); return T && el.compact && T.compact || T; };
+/* a benchtop instrument, by its kind (a compact one too): it has a POWER switch */
+const netSwitched = el => { const T = netFull(el); return !!T && T.style === 'case'; };
 /* each family's line across a boxed part's plate and an instrument's front: red for the fibre parts and instruments, amber
    for the electronics (the bench's own colours for them: a fibre's ports rose, a wire's gold) */
 const NET_ACCENT = { fcomp: '#c8282c', elec: '#d0861e' };
@@ -16950,9 +16957,11 @@ function normElementBase(e) {
   // (a free-space part's z is its optical centre; a network part stands on its base)
   if ((e.type === 'fcomp' || e.type === 'elec' || e.type === 'pic') && isFinite(e.lift) && e.lift !== null && +e.lift > 0) base.lift = Math.min(+e.lift, 2000);
   // a benchtop instrument switched off at its POWER switch (kept only when off: every one made is on)
-  if (e.off === true && (e.type === 'fcomp' || e.type === 'elec') && NET_SIZE[e.type] && NET_SIZE[e.type][e.kind] && NET_SIZE[e.type][e.kind].style === 'case') base.off = true;
+  if (e.off === true && netSwitched(e)) base.off = true;
+  // an instrument drawn as a small module (core/net-size.js compact); full size is not written, so a file that does not say is that
+  if (e.compact === true && (netFull(e) || {}).compact) base.compact = true;
   // a benchtop laser's or amplifier's interlock: its key turned off, its emission not enabled (engines/fibre.js fcLive)
-  if (e.type === 'fcomp' && (e.kind === 'laser' || e.kind === 'amp') && NET_SIZE.fcomp[e.kind] && NET_SIZE.fcomp[e.kind].style === 'case') for (const k of ['keyOff', 'disabled']) if (e[k] === true) base[k] = true;
+  if (e.type === 'fcomp' && (e.kind === 'laser' || e.kind === 'amp') && netSwitched(e)) for (const k of ['keyOff', 'disabled']) if (e[k] === true) base[k] = true;
   // a free-space part tipped up (+) or down out of the bench plane, degrees (see setTip)
   if (isFinite(e.tip) && e.tip !== null && +e.tip !== 0 && tippable(base)) base.tip = clamp(+(+e.tip).toFixed(6), -90, 90);
   // and rolled about its own axis (the way it faces, or its optical axis), degrees (see setRoll)
@@ -34958,7 +34967,8 @@ function elecNorm(e, base) {
   }
   return base;
 }
-const elecMake = (kind, x, y) => makeOptic(kind, x, y) || normElement(Object.assign({ type: 'elec', kind, name: nextName(ELEC_KINDS[kind].label), x, y, angle: 0 }, kind === 'thru' ? { pair: nextPair() } : {}));
+// (a new instrument is compact, core/net-size.js: kept only by the kinds with that size)
+const elecMake = (kind, x, y) => makeOptic(kind, x, y) || normElement(Object.assign({ type: 'elec', kind, name: nextName(ELEC_KINDS[kind].label), x, y, angle: 0, compact: true }, kind === 'thru' ? { pair: nextPair() } : {}));
 // feedthroughs pair by name, as the fibre ones and link planes do: a new one takes the first name not in use
 const thrus = () => project.elements.filter(e => e.type === 'elec' && e.kind === 'thru');
 const nextPair = () => { const used = new Set(thrus().map(e => e.pair)); let n = 1; while (used.has('Feedthrough ' + n)) n++; return 'Feedthrough ' + n; };
@@ -35878,7 +35888,7 @@ function solve(lite) {
       optState = 2;
     }
   };
-  const isOff = el => !!(el.off && NET_SIZE.elec[el.kind] && NET_SIZE.elec[el.kind].style === 'case');
+  const isOff = el => !!(el.off && netSwitched(el));
   const visit = el => {
     const st = state.get(el.id);
     if (st === 2) return;
@@ -37414,7 +37424,7 @@ function servoRows(el) {
 
 /* what the loop's solve (engines/loop.js) works with: the blocks' own signal arithmetic, and the light's */
 const ELEC_IN = { zero, through, mixer, sum, pole, ELEC_FILTER, addTone, tidy, sideTone, FG, NF, KT, lockin, lockinSine, biasTee, comparator,
-  customDcSignal, customDcValue, daq, applyDrive, withOptics, readDet, levelCavs, detOutput, detKey, lateIx, isOff: el => !!(el.off && NET_SIZE.elec[el.kind] && NET_SIZE.elec[el.kind].style === 'case'),
+  customDcSignal, customDcValue, daq, applyDrive, withOptics, readDet, levelCavs, detOutput, detKey, lateIx, isOff: el => !!(el.off && netSwitched(el)),
   servoH, clipSig, refusedSig, drv, restKey, exactTones, fmk, piezoK: el => num(el.piezoK, 20), modk, LOCKIN_I, LOCKIN_AC_FC, LOCKIN_OUT_FS, partner };
 const ELEC = {
   KINDS: ELEC_KINDS,
@@ -39767,7 +39777,7 @@ const V3D = (() => {
   // what the network's parts and their fibres look like on this tab (moving them changes no light, so not the trace)
   // (what a part's model shows of its settings: an instrument's figures on its screen, an attenuator's loss on its band, a
   // generator's waveform on its plate)
-  const netLook = e => { if (netStyle(e) !== 'case') return [e.db]; return [JSON.stringify(instrPanel(e, []))]; };
+  const netLook = e => { if (netStyle(e) !== 'case') return e.compact ? [e.wave, !!e.off] : [e.db]; return [JSON.stringify(instrPanel(e, []))]; };
   const netKey = () => JSON.stringify([project.elements.filter(e => e.bench === project.tab && NET_3D.has(e.type)).map(e => [e.id, e.x, e.y, e.angle, netLook(e)]), hooks.boxFrames().map(b => [b.id, b.covered, b.floor, b.a, b.corners, b.holes, b.ports.map(q => [q.x, q.y])]), (project.fibres || []).map(F => [F.a, F.b, F.path, F.route, F.ta, F.tb]), (selFibre() || {}).id || '']);
   function sync() {
     init();
@@ -40275,6 +40285,11 @@ const V3D = (() => {
       // feet
       for (const fx of [-1, 1]) for (const fy of [-1, 1]) { const f = new T.CylinderGeometry(1.8 * u, 1.8 * u, fh, 16); f.rotateX(Math.PI / 2); f.translate(fx * (hx - 3 * u), fy * (hy - 3 * u), fh / 2); piece(f, mat.matte(0x101113)); }
     }
+    // a compact instrument's light, at the back right of its lid: lit while it is on
+    if (!instr && netSwitched(el)) {
+      const on = !el.off, led = new T.SphereGeometry(1.3, 16, 8); led.translate(hx - m - 3.6, hy - m - 3.6, h + 0.1);
+      piece(led, new T.MeshStandardMaterial({ color: on ? 0x46d06a : 0x2c3a30, emissive: on ? 0x1f8f3c : 0x000000, roughness: 0.35, metalness: 0 }));
+    }
     // its connectors
     P.forEach((q, i) => {
       const a = Math.atan2(q.dy || 0, q.dx || 0), z = instr && q.dy ? h * NET_FRONT_Z : h / 2, at = (geo, len) => { geo.rotateZ(-Math.PI / 2); geo.translate(len / 2, 0, 0); geo.rotateZ(a); geo.translate(q.x, q.y, z); return geo; };
@@ -40288,7 +40303,7 @@ const V3D = (() => {
       }
       // (a BNC on a detector, a laser, a stretcher, an instrument or the DAQ; an SMA on a modulator or a circuit module)
       const bnc = el.type === 'fcomp' && (el.kind === 'pd' || el.kind === 'laser' || el.kind === 'stretch') || el.type === 'elec' && (instr || el.kind === 'daq');
-      if (el.type === 'elec' && el.kind === 'dc') { postAt(piece, q.x, q.y, z, 0xc8242a); return; }
+      if (instr && el.type === 'elec' && el.kind === 'dc') { postAt(piece, q.x, q.y, z, 0xc8242a); return; }
       if (bnc) {
         // a BNC jack as a bulkhead one is (mm, typical): its hex nut on the panel, a collar, the hollow barrel with the two
         // bayonet studs that take a plug's quarter turn, and in its mouth the white insulator, set back, round the centre socket
@@ -45168,6 +45183,8 @@ function elecDraw(el, sel) {
   // which ports are named on the bench: any on a side with more than one, and any not plainly "in" or "out"
   const named = (P, i) => ports.filter(Q => Q.elec === P.elec).length > 1 || !['in', 'out'].includes(names[i]);
   const fs = clamp(1.7 * s, 8, 11);
+  // (a compact instrument's names clear of its connectors, which drawNetBody draws this far out, px: over one a short name is lost)
+  const conn = el.compact && F.T ? (1.25 + Math.min(3, F.T.D * 0.08)) * s : 0;
   // the ports and their names, in the tool's own colours whatever the part's (render.js untinted)
   untinted(() => ports.forEach((P, i) => {
     const Q = portWorld(el, i), X = sx(Q.x), Y = sy(Q.y), on = used.has(pkey(el.id, i));
@@ -45176,7 +45193,7 @@ function elecDraw(el, sel) {
     if (named(P, i) && (s > 2.2 || (figure && figure.ports === true)) && !(figure && figure.ports === false)) {   // (a figure that asks for them names them at any scale)
       // the name just outside the port, away from the part, upright whatever the part's angle
       c.save(); c.font = fs + 'px ' + getCss('--jek-mono'); c.fillStyle = INK;
-      const ox = Q.dx, oy = -Q.dy, out = r + 3;
+      const ox = Q.dx, oy = -Q.dy, out = Math.max(r, conn) + 3;
       c.textAlign = Math.abs(ox) < 0.3 ? 'center' : ox > 0 ? 'left' : 'right'; c.textBaseline = 'bottom';
       c.fillText(names[i], X + ox * out, Y + oy * out - 3); c.restore();
     }
@@ -52431,11 +52448,14 @@ function renderPanelBody(el) {
       tips ? { name: 'Tip', path: 'tip', unit: '\u00b0', opts: o, dflt: 0, title: el.type === 'mirror' ? 'Tips the mirror up (positive) or down out of the bench plane, as the vertical knob of a kinematic mount does. The reflected light rises or falls by twice the tip.' : 'Tips the part up (positive) or down out of the bench plane, about its own across axis.' } : null,
       tips ? { name: 'Roll', path: 'roll', unit: '\u00b0', opts: o, dflt: 0, title: 'Turns the part about its own axis (the way it faces), right-handed.' } : null]));
     // a benchtop instrument's switches, as on its front in 3D: its POWER, and a laser's or amplifier's KEY and ENABLE
-    const cs = (NET_SIZE[el.type] || {})[el.kind];
-    if (cs && cs.style === 'case') {
+    // (and, for a kind with one, its Size: its case or a small module)
+    const sized = !!(netFull(el) || {}).compact, sw = netSwitched(el);
+    if (sized || sw) {
       const flag = (k, on) => { if (on) delete el[k]; else el[k] = true; }, lz = el.type === 'fcomp' && (el.kind === 'laser' || el.kind === 'amp');
-      panel.append(h('h3', null, 'Front panel'), propTable(el, [
-        { name: 'Power', tick: () => !el.off, set: on => flag('off', on), title: 'Its POWER switch. Off, its screen is dark and it puts out nothing.' },
+      panel.append(h('h3', null, sized ? 'Case' : 'Front panel'), propTable(el, [
+        sized ? { name: 'Size', choose: [['full', 'Full size'], ['compact', 'Compact']], get: () => (el.compact ? 'compact' : 'full'), set: v => { if (v === 'compact') el.compact = true; else delete el.compact; },
+          title: 'Full size: as it is on a real bench' + (sw ? ', with its front panel in 3D' : '') + '. Compact: a small module with its inputs on one end and its outputs on the other. Its settings, readings and wires are the same in both.' } : null,
+        sw ? { name: 'Power', tick: () => !el.off, set: on => flag('off', on), title: 'Its POWER switch. Off, its screen is dark and it puts out nothing.' } : null,
         lz ? { name: 'Key', tick: () => !el.keyOff, set: on => flag('keyOff', on), title: 'Its key switch, turned on. Turned off, it does not ' + (el.kind === 'amp' ? 'pump' : 'emit') + ' whatever else is set.' } : null,
         lz ? { name: el.kind === 'amp' ? 'Pump enabled' : 'Emission enabled', tick: () => !el.disabled, set: on => flag('disabled', on), title: 'Its ENABLE button: with the power on and the key turned on, it ' + (el.kind === 'amp' ? 'pumps' : 'emits') + ' only once enabled.' } : null,
         el.type === 'fcomp' && el.kind === 'amp' ? { name: 'Control', choose: [['acc', 'ACC (pump)'], ['apc', 'APC (output)'], ['agc', 'AGC (gain)']], get: () => el.mode || 'acc', set: v => { el.mode = v; },
@@ -84485,6 +84505,9 @@ async function tasterRefresh() {
 function wireTasters() {
   Object.assign(hooks, { tasterLeft, tasterUse, tasterOut, tasterRefresh });
 }
+/* an electronic instrument's size (core/net-size.js), for the kinds with a compact one */
+const COMPACT_SAYS = 'Its size on the bench: true (compact, a small module) or false (full size, which is also what leaving it out gives). An instrument added from the palette starts compact, with this true. No reading depends on it';
+const compactField = kind => !!(netFull({ type: 'elec', kind }) || {}).compact;
 /* ==========================================================================
    The guide for AI assistants
    A Markdown file that teaches an assistant the .jekray format well enough to write one.
@@ -84559,6 +84582,7 @@ function aiReference() {
     if (K.params.length) {
       L.push('| field | default | meaning |', '|---|---|---|');
       for (const [f, label, def, opts] of K.params) L.push('| ' + f + ' | `' + JSON.stringify(def) + '` | ' + mdCell(label) + (opts ? ': ' + opts.map(([v, t]) => JSON.stringify(v) + ' (' + t + ')').join(', ') : '') + ' |');
+      if (compactField(k)) L.push('| compact | `false` | ' + COMPACT_SAYS + ' |');
       L.push('');
     }
   }
@@ -84592,7 +84616,7 @@ function docsParams() {
   }
   const elec = {};
   for (const [k, K] of Object.entries(ELEC.KINDS)) elec[k] = { label: K.label, ins: K.ins.slice(), outs: K.outs.slice(),
-    fields: K.params.map(([p, label, def, opts]) => ({ k: p, def: JSON.stringify(def), meaning: label + (opts ? ': ' + opts.map(([v, t]) => JSON.stringify(v) + ' (' + t + ')').join(', ') : '') })) };
+    fields: K.params.map(([p, label, def, opts]) => ({ k: p, def: JSON.stringify(def), meaning: label + (opts ? ': ' + opts.map(([v, t]) => JSON.stringify(v) + ' (' + t + ')').join(', ') : '') })).concat(compactField(k) ? [{ k: 'compact', def: 'false', meaning: COMPACT_SAYS }] : []) };
   const pic = {};
   for (const [k, K] of Object.entries(PIC.KINDS)) pic[k] = { label: K.label, ports: K.names.slice(), fields: K.params.map(([p, label, def]) => ({ k: p, def: JSON.stringify(def), meaning: label })) };
   return { version: VERSION, free, fibre, elec, pic };
@@ -91038,7 +91062,7 @@ function wireAutosave() {
 }
 // Generated by build.mjs from news.mjs: what the page shows under Help › What’s new. Do not edit: add an entry in news.mjs.
 const NEWS = [
-  ["1.1","12 October 2026",["<b>Fast drives</b>: a modulator, laser, fibre stretcher or chip phase shifter wired to a generator now makes sidebands once its signal is quick against the light’s time across the bench, as its built-in drive does. A 20 MHz phase modulator before a path difference of 1 m reads a beat from either, where a generator gave none. Slow and fast drives work together.","<b>Shifted light in free space</b> (an EOM’s sidebands, an AOM’s order) now gains the phase of its own frequency over its path. A phase modulator before a Michelson with unequal arms gives the beat it should, where it gave none, and in the diffracted field weak sidebands are no longer dropped. Only benches with an EOM or AOM read differently; the PDH example’s diffracted-field signal moves by a few per cent.","<b>Save to cloud</b> asks where in a window of your folders: open one, make a new one, or take a team’s. <b>Make a copy</b> asks there too, and <b>File › Open from Files…</b> opens a bench from the same folders.","The <b>JEKsuite</b> mark at the left of the bar opens a menu of its home page, your files, the apps and your account. <b>Files</b> there works like the folders on your computer: click to select, double-click to open, and cut, copy and paste.","Beside the bench’s name the bar says whether it is <b>saved</b>: to the cloud and when, not yet, or in this browser only. A cloud bench is saved about 5 seconds after your last change, where it took up to 30.","Changes made <b>offline</b> to a cloud bench are kept apart from what other tabs keep, and go up when JEKray next opens with a connection. <b>My benches</b> is now called <b>Files</b>.","<b>Large benches</b> trace several times faster: a bench of 24 lasers, each with its modulator and photodiode, takes 0.05 s where it took 0.4 s, and what its photodiodes read with every modulator driven takes about 3 s where it took 3 minutes. No reading changes.","<b>Several drives at once</b>: a photodiode now follows modulators that change each other’s light together, such as one in each arm of an interferometer. One generator on both arms moves nothing, and two generators give their sums and differences. Before, their effects were always multiplied, two lasers modulated onto one photodiode included. A drive carrying two unrelated frequencies is followed too.","<b>Driven parts</b> stand on the bench where their signal puts them: lasers, AOMs, EOMs, fibre stretchers, chip phase shifters and mirrors on a piezo, as steering mirrors did. A drive of 5 Hz or slower, a chopper’s too, moves its part once you press <b>Play</b> in its panel or on the Sweeps dock, on the same clock as the sweeps. An AOM with 0 V on its RF input now sends nothing into its order.","A <b>photodiode</b> behind a modulator no longer loses its signal where the light is weak enough to cross the bench’s power floor. The copies split from a modulated laser are modulated with it.","A <b>steering mirror</b> on a slow drive keeps time with sweeps and the scope’s Roll view, and a sweep’s diffracted field can be rendered ahead with the mirror moving. With the field shown the mirror used to stop most of its fields from ever being drawn; now each is worked out once and shown again every cycle.","In <b>3D</b> the view turns about its middle and goes with the hand: drag down and the bench comes down, seen from higher up (it went the other way). Going back to 2D leaves the view as it was. A mirror’s back and edge are grey, so it no longer looks like a lens.","<b>Copies</b> made by Duplicate and Paste go to the nearest free place, where they landed on the parts they were copied from.","<b>Panels</b> put away with View › Panels stay away until you press Show panels at the bench’s edge. The overview map moves out of the way of parts, and Map brings it back. Names with no room are left out in 3D and on a small 2D view.","The note about <b>saving your bench</b> no longer opens while you build. <b>Undo</b> stops at the file or example you opened; the bench before it is in File › Versions kept in this browser.","A part picked <b>as soon as a file opens</b> no longer leaves the bench half a panel to one side at the next visit.","The <b>wheel over a plot</b> in a panel scrolls the panel. Ctrl and the wheel, or a pinch, zoom the plot.","<b>Sweeps</b> in rays and Gaussian beams move in about 30 steps a second, where they moved in 24 places a cycle. A map in a sweep can be drawn against each step’s own brightest point.","On a bench slow to trace, a <b>playing sweep</b> shows each step with that step’s own light scattered by its particles, where it could show another step’s.","On the <b>Scan</b> tab, ∿ picks the setting to scan, and From and To are typed there. Scan closes a servo’s loop unless you turn that off."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],541],
+  ["1.1","12 October 2026",["<b>Fast drives</b>: a modulator, laser, fibre stretcher or chip phase shifter wired to a generator now makes sidebands once its signal is quick against the light’s time across the bench, as its built-in drive does. A 20 MHz phase modulator before a path difference of 1 m reads a beat from either, where a generator gave none. Slow and fast drives work together.","<b>Shifted light in free space</b> (an EOM’s sidebands, an AOM’s order) now gains the phase of its own frequency over its path. A phase modulator before a Michelson with unequal arms gives the beat it should, where it gave none, and in the diffracted field weak sidebands are no longer dropped. Only benches with an EOM or AOM read differently; the PDH example’s diffracted-field signal moves by a few per cent.","<b>Save to cloud</b> asks where in a window of your folders: open one, make a new one, or take a team’s. <b>Make a copy</b> asks there too, and <b>File › Open from Files…</b> opens a bench from the same folders.","The <b>JEKsuite</b> mark at the left of the bar opens a menu of its home page, your files, the apps and your account. <b>Files</b> there works like the folders on your computer: click to select, double-click to open, and cut, copy and paste.","Beside the bench’s name the bar says whether it is <b>saved</b>: to the cloud and when, not yet, or in this browser only. A cloud bench is saved about 5 seconds after your last change, where it took up to 30.","Changes made <b>offline</b> to a cloud bench are kept apart from what other tabs keep, and go up when JEKray next opens with a connection. <b>My benches</b> is now called <b>Files</b>.","<b>Compact instruments</b>: the oscilloscope, spectrum analyser, lock-in, signal generator, DC supply, noise source, servo and DAQ each have a <b>Size</b> in their panel. Compact draws one as a small module, a lock-in 80 × 60 mm where its case is 430 × 300, with the same settings, readings and wires. New ones start compact; the ones on your benches stay full size until you change them.","<b>Large benches</b> trace several times faster: a bench of 24 lasers, each with its modulator and photodiode, takes 0.05 s where it took 0.4 s, and what its photodiodes read with every modulator driven takes about 3 s where it took 3 minutes. No reading changes.","<b>Several drives at once</b>: a photodiode now follows modulators that change each other’s light together, such as one in each arm of an interferometer. One generator on both arms moves nothing, and two generators give their sums and differences. Before, their effects were always multiplied, two lasers modulated onto one photodiode included. A drive carrying two unrelated frequencies is followed too.","<b>Driven parts</b> stand on the bench where their signal puts them: lasers, AOMs, EOMs, fibre stretchers, chip phase shifters and mirrors on a piezo, as steering mirrors did. A drive of 5 Hz or slower, a chopper’s too, moves its part once you press <b>Play</b> in its panel or on the Sweeps dock, on the same clock as the sweeps. An AOM with 0 V on its RF input now sends nothing into its order.","A <b>photodiode</b> behind a modulator no longer loses its signal where the light is weak enough to cross the bench’s power floor. The copies split from a modulated laser are modulated with it.","A <b>steering mirror</b> on a slow drive keeps time with sweeps and the scope’s Roll view, and a sweep’s diffracted field can be rendered ahead with the mirror moving. With the field shown the mirror used to stop most of its fields from ever being drawn; now each is worked out once and shown again every cycle.","In <b>3D</b> the view turns about its middle and goes with the hand: drag down and the bench comes down, seen from higher up (it went the other way). Going back to 2D leaves the view as it was. A mirror’s back and edge are grey, so it no longer looks like a lens.","<b>Copies</b> made by Duplicate and Paste go to the nearest free place, where they landed on the parts they were copied from.","<b>Panels</b> put away with View › Panels stay away until you press Show panels at the bench’s edge. The overview map moves out of the way of parts, and Map brings it back. Names with no room are left out in 3D and on a small 2D view.","The note about <b>saving your bench</b> no longer opens while you build. <b>Undo</b> stops at the file or example you opened; the bench before it is in File › Versions kept in this browser.","A part picked <b>as soon as a file opens</b> no longer leaves the bench half a panel to one side at the next visit.","The <b>wheel over a plot</b> in a panel scrolls the panel. Ctrl and the wheel, or a pinch, zoom the plot.","<b>Sweeps</b> in rays and Gaussian beams move in about 30 steps a second, where they moved in 24 places a cycle. A map in a sweep can be drawn against each step’s own brightest point.","On a bench slow to trace, a <b>playing sweep</b> shows each step with that step’s own light scattered by its particles, where it could show another step’s."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],542],
   ["1.0","28 September 2026",["The free edition. An <b>examples gallery</b> with a picture of each bench, and a search.","<b>Guided tours</b>: focus a laser beam, and build a Michelson interferometer, step by step on a tab of their own.","<b>Earlier versions</b> (Open ▾): this browser keeps copies of your project as you work, and before you open something else.","<b>Embed</b> a live bench in a web page or course notes, from the Share link dialog.","A shared link opens with a bar to keep the bench, or go straight back to your own work.","A <b>Cite</b> button, and a licence page.","Short pulses, nonlinear optics, vapour cells and optical traps are no longer beta: each is now checked on the validation page. Polarisation spectroscopy, optical lattices and the gas damping of levitated particles stay in beta until they are checked too.","An <b>Experimental features</b> switch (under the toolbar): new features arrive there, off until you turn them on, before they reach beta.","<b>Photonic circuits</b> (experimental): grating couplers, directional couplers, MMIs, rings, phase shifters and on-chip photodiodes, joined by waveguides on a green palette, with a spectrum view; TE near 1550 nm, checked on the validation page against closed forms and SAX.","A <b>validation page</b> that runs JEKray against published results and independent codes in your browser. Vapour cells now use Alcock et al.’s vapour pressures, which put about 2.5% fewer atoms in a rubidium cell at 50 °C than before."],null,10],
   ["Before 1.0","23–27 September 2026",["Beams split where they cross an element’s edge: the part that misses carries on.","Aberration analysis across the field: Seidel and Zernike terms, spot diagrams, field curvature and distortion, with the chief ray aimed through the stop.","Nonlinear optics (beta): frequency doubling in PPLN and PPKTP, self-phase modulation and solitons in fibre.","Atoms and traps (beta): rubidium, caesium and potassium vapour cells, saturated absorption, Zeeman shifts (DAVLL, Faraday filters, polarisation spectroscopy), dipole traps, lattices, tweezers and levitated particles.","Short pulses (beta): spectral phase through glass, prisms, gratings, chirped mirrors and fibre; compressors and stretchers.","Lasers that settle at their output power; fibre subsystems with PM and multimode fibre and amplifiers.","Higher-order modes (Hermite–Gauss, Laguerre–Gauss, vortices) and SLM masks.","An optimiser over several parameters and goals, and tolerancing.","Tabs of benches joined by link planes; share links; an AI assistant guide; background tracing for big benches."],null,9]
 ];

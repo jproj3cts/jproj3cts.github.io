@@ -26,7 +26,7 @@ import { ELEC } from '../engines/elec.js';
 import { modsCarried, normCarried } from '../engines/mods.js';
 import { normF } from '../core/freeform.js';
 import { normPh } from '../core/diffractive.js';
-import { NET_SIZE } from '../core/net-size.js';
+import { netFull, netSwitched } from '../core/net-size.js';
 
 /* (Before the surface model had holes and stacks, a face carried a "mirror" zone; parts/lens.js converts one on load.)
    A lens face's centre and its mirroring. The face is split at radius r into its centre and its rim. Mirrored:
@@ -107,9 +107,11 @@ export function normElementBase(e) {
   // (a free-space part's z is its optical centre; a network part stands on its base)
   if ((e.type === 'fcomp' || e.type === 'elec' || e.type === 'pic') && isFinite(e.lift) && e.lift !== null && +e.lift > 0) base.lift = Math.min(+e.lift, 2000);
   // a benchtop instrument switched off at its POWER switch (kept only when off: every one made is on)
-  if (e.off === true && (e.type === 'fcomp' || e.type === 'elec') && NET_SIZE[e.type] && NET_SIZE[e.type][e.kind] && NET_SIZE[e.type][e.kind].style === 'case') base.off = true;
+  if (e.off === true && netSwitched(e)) base.off = true;
+  // an instrument drawn as a small module (core/net-size.js compact); full size is not written, so a file that does not say is that
+  if (e.compact === true && (netFull(e) || {}).compact) base.compact = true;
   // a benchtop laser's or amplifier's interlock: its key turned off, its emission not enabled (engines/fibre.js fcLive)
-  if (e.type === 'fcomp' && (e.kind === 'laser' || e.kind === 'amp') && NET_SIZE.fcomp[e.kind] && NET_SIZE.fcomp[e.kind].style === 'case') for (const k of ['keyOff', 'disabled']) if (e[k] === true) base[k] = true;
+  if (e.type === 'fcomp' && (e.kind === 'laser' || e.kind === 'amp') && netSwitched(e)) for (const k of ['keyOff', 'disabled']) if (e[k] === true) base[k] = true;
   // a free-space part tipped up (+) or down out of the bench plane, degrees (see setTip)
   if (isFinite(e.tip) && e.tip !== null && +e.tip !== 0 && tippable(base)) base.tip = clamp(+(+e.tip).toFixed(6), -90, 90);
   // and rolled about its own axis (the way it faces, or its optical axis), degrees (see setRoll)

@@ -98,6 +98,9 @@ function qUpEnd(B, b) {
   const q = Q_UP.get(b);
   return q && [q[0] * b.n, q[1] * b.n];
 }
+// the footprints met in this trace, by the face (emptied as each trace begins)
+let footsMet = new WeakMap();
+const NO_FIGS = Object.freeze([]);
 function beamFootprintT(s, F, n1, n2, nm, ly, lz, d, tn, qr, qi, n, bire, sLoc, up) {
   if (s.coatAt || s.cyl || s.zone || s.ph || s.tilt || bire || s.kind !== 'refract') return F;
   const bw = beamAt(qr, qi, n, nm, 1), w = bw ? bw.w : 0, q2 = qr * qr + qi * qi, invR = q2 > 0 ? qr / q2 : 0;
@@ -109,27 +112,37 @@ function beamFootprintT(s, F, n1, n2, nm, ly, lz, d, tn, qr, qi, n, bire, sLoc, 
   // the s the amplitudes are given in: the face's own where the trace has turned them into its plane of incidence (off the
   // plane: sLoc), else the beam's own (polFrame, as near up as it can be; an untipped face's frame shares the world's up)
   const Sc = sLoc || polFrame(d, 1)[0];
-  let W = 0, Ts = 0, Tp = 0;
-  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
-    const u = (i - (N - 1) / 2) * h, v = (j - (N - 1) / 2) * hU, wt = Math.exp(-2 * (u * u / (w * w) + v * v / (wU * wU)));
-    if (wt < 1e-6) continue;
-    const yy = ly + y0 + u, zz = lz + v, rho = Math.hypot(yy, zz);
-    if (rho > semi) continue;
-    const Sp = s.flat ? 0 : rawDsag(s, rho), Sy = rho > 0 ? Sp * yy / rho : 0, Sz = rho > 0 ? Sp * zz / rho : 0;
-    const nl = Math.hypot(1, Sy, Sz), nv = [sg / nl, -sg * Sy / nl, -sg * Sz / nl];
-    const dv = un([d[0], d[1] + u * invR, d[2] + v * invRU]);
-    const ci = Math.min(1, Math.abs(dv[0] * nv[0] + dv[1] * nv[1] + dv[2] * nv[2]));
-    const Fi = faceAmps(s, n1, n2, ci, nm);
-    if (Fi.tir) { W += wt; continue; }
-    const ts2 = Fi.ts[0] * Fi.ts[0] + Fi.ts[1] * Fi.ts[1], tp2 = Fi.tp[0] * Fi.tp[0] + Fi.tp[1] * Fi.tp[1];
-    const Si = un(cr(nv, dv)), c = Sc && Si ? Sc[0] * Si[0] + Sc[1] * Si[1] + Sc[2] * Si[2] : 1, c2 = c * c;
-    W += wt; Ts += wt * (ts2 * c2 + tp2 * (1 - c2)); Tp += wt * (ts2 * (1 - c2) + tp2 * c2);
-  }
+  // (a modulator's sidebands meet the face alike, their carrier's way being theirs: its answer for the very same beam)
+  const is = [qi, n1, n2, nm, ly, lz, n, qU ? qU[0] : 0, qU ? qU[1] : 0, d[0], d[1], d[2] || 0, tn[0], ...(Sc || NO_FIGS)];
+  let at = footsMet.get(s); if (!at) footsMet.set(s, at = new Map());
+  let had = at.get(qr); if (!had) at.set(qr, had = []);
+  let G = had.find(q => q.is.length === is.length && q.is.every((v, i) => v === is[i]));
+  if (!G) had.push(G = Object.assign({ is }, meanOver()));
+  const { W, Ts, Tp } = G;
   if (!(W > 0)) return F;
   const s0 = F.ts[0] * F.ts[0] + F.ts[1] * F.ts[1], p0 = F.tp[0] * F.tp[0] + F.tp[1] * F.tp[1];
   const fs = s0 > 0 ? Math.sqrt(Ts / W / s0) : 1, fp = p0 > 0 ? Math.sqrt(Tp / W / p0) : 1;
   if (Math.abs(fs - 1) < 1e-12 && Math.abs(fp - 1) < 1e-12) return F;
   return Object.assign({}, F, { ts: [F.ts[0] * fs, F.ts[1] * fs], tp: [F.tp[0] * fp, F.tp[1] * fp] });
+  function meanOver() {
+    let W = 0, Ts = 0, Tp = 0;
+    for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+      const u = (i - (N - 1) / 2) * h, v = (j - (N - 1) / 2) * hU, wt = Math.exp(-2 * (u * u / (w * w) + v * v / (wU * wU)));
+      if (wt < 1e-6) continue;
+      const yy = ly + y0 + u, zz = lz + v, rho = Math.hypot(yy, zz);
+      if (rho > semi) continue;
+      const Sp = s.flat ? 0 : rawDsag(s, rho), Sy = rho > 0 ? Sp * yy / rho : 0, Sz = rho > 0 ? Sp * zz / rho : 0;
+      const nl = Math.hypot(1, Sy, Sz), nv = [sg / nl, -sg * Sy / nl, -sg * Sz / nl];
+      const dv = un([d[0], d[1] + u * invR, d[2] + v * invRU]);
+      const ci = Math.min(1, Math.abs(dv[0] * nv[0] + dv[1] * nv[1] + dv[2] * nv[2]));
+      const Fi = faceAmps(s, n1, n2, ci, nm);
+      if (Fi.tir) { W += wt; continue; }
+      const ts2 = Fi.ts[0] * Fi.ts[0] + Fi.ts[1] * Fi.ts[1], tp2 = Fi.tp[0] * Fi.tp[0] + Fi.tp[1] * Fi.tp[1];
+      const Si = un(cr(nv, dv)), c = Sc && Si ? Sc[0] * Si[0] + Sc[1] * Si[1] + Sc[2] * Si[2] : 1, c2 = c * c;
+      W += wt; Ts += wt * (ts2 * c2 + tp2 * (1 - c2)); Tp += wt * (ts2 * (1 - c2) + tp2 * c2);
+    }
+    return { W, Ts, Tp };
+  }
 }
 function layerNext(s, px, py, zh, dx, dy, anyZ) {
   if (!s || !s.layers || s.tilt) return null;
@@ -1811,6 +1824,7 @@ function traceSceneAsPosed() {
   // ten-millionth of the power beating with all the rest. So each goes as far as that light goes (wroteAt: offset -> its share
   // of it, the least of any written there), and one is let go as it is written only where its beat is nothing.
   const wroteAt = new Map(), WROTE_LEAST = 1e-12;
+  footsMet = new WeakMap();
   const shareOf = f => (f && wroteAt.size && wroteAt.get(f)) || 1;
   const wroteAs = (f, share) => { if (f && share >= WROTE_LEAST) wroteAt.set(f, Math.min(share, wroteAt.has(f) ? wroteAt.get(f) : 1)); };
   const floorOf = f => (f ? Math.min(minW * minW, minW * shareOf(f)) : minW) * floorBy;

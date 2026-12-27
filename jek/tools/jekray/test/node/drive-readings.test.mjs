@@ -115,3 +115,26 @@ test('a phase modulator’s own drive makes no beats on a photodiode, straight o
     assert.ok(most < 5e-6, what + ', depth ' + beta + ': ' + 1e6 * most + ' nW of 1 mW');
   }
 });
+
+test('light that comes to a photodiode one way in many sidebands is summed by its shape: as every arrival’s field added point by point', async () => {
+  const { arrivalField, faceArrivals } = await import('../../src/engines/fibre-face.js'), { feetOf } = await import('../../src/engines/face-sum.js');
+  // two arms, one tilted for fringes, past a modulator; the detector small enough to cut the light, off its centre
+  for (const qpd of [false, true]) {
+    E.EL.loadProject({ format: 'jekray', version: 1, light: { rays: false, envelope: true, field: false }, fibres: [], elements: [{ type: 'source', id: 'S', name: 'S', x: -100, y: 0, angle: 0, gauss: true, w0: 0.5, wavelength: 1064, pol: 's', power: 1 },
+      { type: 'eom', id: 'M', name: 'M', x: -50, y: 0, angle: 0, length: 10, emode: 'phase', fm: 700, beta: 1, bias: 0, loss: 0 }, { type: 'cube', id: 'B', name: 'B', x: 0, y: 0, angle: 0, size: 25, mode: 'npbs', reflect: 50 },
+      { type: 'mirror', id: 'A', name: 'A', x: 130, y: 0, angle: 180.01, length: 25 }, { type: 'mirror', id: 'C', name: 'C', x: 0, y: 100, angle: 270, length: 25 }, { type: 'detector', id: 'P', name: 'P', x: 0.2, y: -60, angle: 90, length: 1.2, bandwidth: 1e12, qpd, gap: 0 }] });
+    E.TRACE.setLastTraceKey(null); E.TRACE.traceScene();
+    const all = faceArrivals(by('P')), F = feetOf(all), n = 600, a = 0.6, h = 2 * a / n, fos = [...new Set(all.map(A => A.fo))];
+    assert.ok(F.feet.length < all.length / 3, F.feet.length + ' shapes of ' + all.length + ' arrivals');
+    all.forEach((A, i) => { for (const [u, v] of [[0.1, 0.2], [-0.3, 0.05]]) { const f = arrivalField(A, u, v), s = arrivalField(F.feet[F.at[i]], u, v), c = F.co[i], w = [c[0] * s[0] - c[1] * s[1], c[0] * s[1] + c[1] * s[0], c[2] * s[0] - c[3] * s[1], c[2] * s[1] + c[3] * s[0]]; f.forEach((x, q) => near(w[q], x, 1e-9 * (1 + Math.hypot(...f)), 'the field')); } });
+    const q = pdSignalAll(by('P'));
+    let dc = 0, re = 0, im = 0;
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+      const u = -a + (i + 0.5) * h, v = -a + (j + 0.5) * h; if (u * u + v * v > a * a) continue;
+      const at = new Map(fos.map(f => [f, [0, 0, 0, 0]])); for (const A of all) { const f = arrivalField(A, u, v), t = at.get(A.fo); for (let k = 0; k < 4; k++) t[k] += f[k]; }
+      for (const [f, e] of at) { dc += e[0] * e[0] + e[1] * e[1] + e[2] * e[2] + e[3] * e[3]; const g = at.get(f + 7e8); if (g) for (const k of [0, 2]) { re += e[k] * g[k] + e[k + 1] * g[k + 1]; im += e[k + 1] * g[k] - e[k] * g[k + 1]; } }
+    }
+    const w = all[0].b.lmw * h * h, t = q.tones.find(x => Math.abs(x.f - 7e8) < 1);
+    near(q.dc, dc * w, 2e-3 * dc * w, 'its mean'); assert.ok(t.amp > 1e-3 * q.dc, 'a beat: arms 60 mm apart'); near(t.amp, 2 * w * Math.hypot(re, im), 5e-3 * t.amp, 'its beat at the drive');
+  }
+});

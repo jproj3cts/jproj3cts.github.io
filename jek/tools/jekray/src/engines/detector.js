@@ -6,6 +6,7 @@ import { cohGamma, splitRoot } from '../core/coherence.js';
 import { benchNms, lightMode } from '../state/elements.js';
 import { lastTrace } from './trace.js';
 import { netOnShow } from './steady.js';
+import { feetOf, footAdd, footKept } from './face-sum.js';
 import { arrivalField, arrivalWindow, detectorReading, deviceMemo, faceArrivals, faceGrids, qpdAdd, qpdOut } from './fibre-face.js';
 import { netPower } from './fibre.js';
 import { ELEC } from './elec.js';
@@ -113,18 +114,28 @@ function freePdTones(el, coarse, ch) {
   const tones = new Map(), add = (f, re, im, incoh, nm) => {
     const k = (incoh ? 'x' : '') + Math.round(f) + '|' + nm, t = tones.get(k) || { f, re: 0, im: 0, incoh, nm }; t.re += re; t.im += im; tones.set(k, t);
   };
+  // (the shapes the light comes in, face-sum.js feetOf, and each arrival's four numbers on its own: a beat is those numbers
+  // times what the two shapes make on the diode together)
+  const F = feetOf(all), feet = F ? F.feet : all, keyOf = q => ['T', a, b, !!rect, ch ? ch + el.gap : '', N, u0, u1, v0, v1, ...q].join('|');
   // beams that land apart make no beat: those that reach one another are taken together, on a grid as fine as the smallest needs
-  for (const { G: arr, U, V } of faceGrids(all, a, [u0, u1, v0, v1], N, N, b)) {
+  for (const { G: set, U, V } of faceGrids(feet, a, [u0, u1, v0, v1], N, N, b)) {
+    const here = new Map(set.map(A => [feet.indexOf(A), 0])), nos = [], arr = [];
+    all.forEach((A, i) => { if (here.has(F ? F.at[i] : i)) { nos.push(i); arr.push(A); } });
     if (arr.length < 2) continue;
-    const pts = [];
+    let pts = null;
     // (each point weighed by its cell; for a QPD's output ch by its share of the quarters that output adds too, + or -, its gap none)
     const wts = [];
-    for (const { x: u, d: du } of U) for (const { x: v, d: dv } of V) {
-      if (!rect && u * u + v * v > a * a) continue;
-      let w = du * dv;
-      if (ch) { const q4 = [0, 0, 0, 0]; qpdAdd(q4, u, v, 1, el.gap, du, dv); w *= qpdOut(q4, ch); if (!w) continue; }
-      wts.push(w); pts.push([u, v]);
-    }
+    const points = () => {
+      if (pts) return pts;
+      pts = [];
+      for (const { x: u, d: du } of U) for (const { x: v, d: dv } of V) {
+        if (!rect && u * u + v * v > a * a) continue;
+        let w = du * dv;
+        if (ch) { const q4 = [0, 0, 0, 0]; qpdAdd(q4, u, v, 1, el.gap, du, dv); w *= qpdOut(q4, ch); if (!w) continue; }
+        wts.push(w); pts.push([u, v]);
+      }
+      return pts;
+    };
     // beams of one fully coherent laser at one offset do not beat with each other, and every pair
     // of them across two offsets is weighted alike: their fields are summed first and the sums
     // paired (a cavity's dozens of round trips become one beam a sideband). A laser of finite
@@ -137,10 +148,54 @@ function freePdTones(el, coarse, ch) {
       if (g) { g.mem.push(i); return; }
       groups.set(k, { A, mem: [i] });
     });
-    const Fi = arr.map(A => pts.map(([u, v]) => arrivalField(A, u, v)));
     const G = [...groups.values()];
-    const F = G.map(g => g.mem.length === 1 ? Fi[g.mem[0]] : Fi[g.mem[0]].map((_, k) => { const t = [0, 0, 0, 0]; for (const m of g.mem) for (let c = 0; c < 4; c++) t[c] += Fi[m][k][c]; return t; }));
-    const pairInt = (FA, FB) => { let re = 0, im = 0; for (let k = 0; k < pts.length; k++) { const c = cdotc(FA[k], FB[k]), w = wts[k]; re += w * c[0]; im += w * c[1]; } return [re, im]; };
+    // what two lots of arrivals (their places in arr) make together, sum over the diode of E_A conj(E_B)
+    let pairInt;
+    if (F) {
+      const kept = footKept(keyOf([...here.keys()].map(i => F.keys[i])), () => new Map()), fields = new Map(), sums = new Map();
+      const place = new Map([...here.keys()].map((i, q) => [i, q])), few = here.size <= Math.max(8, 4 * G.length);
+      const field = i => {
+        let S = fields.get(i);
+        if (!S) { const P = points(); S = { re: new Float64Array(P.length), im: new Float64Array(P.length) }; for (let k = 0; k < P.length; k++) { const E = arrivalField(feet[i], P[k][0], P[k][1]); S.re[k] = E[0]; S.im[k] = E[1]; } fields.set(i, S); }
+        return S;
+      };
+      const both = (i, j) => {
+        const swap = place.get(i) > place.get(j), k0 = swap ? place.get(j) * here.size + place.get(i) : place.get(i) * here.size + place.get(j);
+        let m = kept.get(k0);
+        if (!m) { const A = field(swap ? j : i), B = field(swap ? i : j); let re = 0, im = 0; for (let k = 0; k < wts.length; k++) { re += wts[k] * (A.re[k] * B.re[k] + A.im[k] * B.im[k]); im += wts[k] * (A.im[k] * B.re[k] - A.re[k] * B.im[k]); } kept.set(k0, m = [re, im]); }
+        return swap ? [m[0], -m[1]] : m;
+      };
+      const added = new Map(), sumOf = mem => { let m = added.get(mem); if (!m) added.set(mem, m = footAdd(F, mem.map(i => nos[i]))); return m; };
+      const whole = mem => {
+        let S = sums.get(mem);
+        if (!S) {
+          const n = points().length; S = [0, 1, 2, 3].map(() => new Float64Array(n));
+          for (const [i, c] of sumOf(mem)) { const E = field(i); for (let k = 0; k < n; k++) for (const q of [0, 2]) { S[q][k] += c[q] * E.re[k] - c[q + 1] * E.im[k]; S[q + 1][k] += c[q] * E.im[k] + c[q + 1] * E.re[k]; } }
+          sums.set(mem, S);
+        }
+        return S;
+      };
+      pairInt = (ma, mb) => {
+        let re = 0, im = 0;
+        if (few || ma.length === 1 && mb.length === 1) {
+          for (const [i, C] of sumOf(ma)) for (const [j, D] of sumOf(mb)) { const c = cdotc(C, D), m = both(i, j); re += c[0] * m[0] - c[1] * m[1]; im += c[0] * m[1] + c[1] * m[0]; }
+          return [re, im];
+        }
+        const A = whole(ma), B = whole(mb);
+        for (let k = 0; k < wts.length; k++) for (const q of [0, 2]) { re += wts[k] * (A[q][k] * B[q][k] + A[q + 1][k] * B[q + 1][k]); im += wts[k] * (A[q + 1][k] * B[q][k] - A[q][k] * B[q + 1][k]); }
+        return [re, im];
+      };
+    } else {
+      const P = points(), Fi = arr.map(A => P.map(([u, v]) => arrivalField(A, u, v))), sums = new Map();
+      const whole = mem => {
+        if (mem.length === 1) return Fi[mem[0]];
+        let S = sums.get(mem);
+        if (!S) sums.set(mem, S = P.map((_, k) => { const t = [0, 0, 0, 0]; for (const m of mem) for (let c = 0; c < 4; c++) t[c] += Fi[m][k][c]; return t; }));
+        return S;
+      };
+      pairInt = (ma, mb) => { const FA = whole(ma), FB = whole(mb); let re = 0, im = 0; for (let k = 0; k < P.length; k++) { const c = cdotc(FA[k], FB[k]), w = wts[k]; re += w * c[0]; im += w * c[1]; } return [re, im]; };
+    }
+    const one = arr.map((_, i) => [i]);
     for (let i = 0; i < G.length; i++) for (let j = i + 1; j < G.length; j++) {
       let A = G[i].A, B = G[j].A;
       const same = key(A) === key(B);
@@ -148,7 +203,7 @@ function freePdTones(el, coarse, ch) {
       if (!same && root(A) === root(B)) continue;
       let re, im;
       if (same) {
-        [re, im] = pairInt(F[i], F[j]);
+        [re, im] = pairInt(G[i].mem, G[j].mem);
         if (A.fo > B.fo) { [A, B] = [B, A]; im = -im; }
         // re + i im is now <E_A conj(E_B)>, A the lower: the beat's phase is its conjugate's
         const g = cohGamma(root(A)), w = 2 * (g ? g(A.gpl + A.lag - B.gpl - B.lag) : 1) * (A.b.lmw || 0);
@@ -158,7 +213,7 @@ function freePdTones(el, coarse, ch) {
         if (Math.abs(df) > 1e12) continue;
         // two lasers: each pair of their beams on its own, as before
         let m = 0;
-        for (const p of G[i].mem) for (const q of G[j].mem) { const [r2, i2] = pairInt(Fi[p], Fi[q]); m += Math.hypot(r2, i2); }
+        for (const p of G[i].mem) for (const q of G[j].mem) { const [r2, i2] = pairInt(one[p], one[q]); m += Math.hypot(r2, i2); }
         add(Math.abs(df), 2 * Math.sqrt((A.b.lmw || 0) * (B.b.lmw || 0)) * m, 0, true, A.nm);
       }
     }

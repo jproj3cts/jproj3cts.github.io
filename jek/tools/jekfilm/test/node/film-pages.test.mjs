@@ -1,0 +1,56 @@
+/* The coating specification's pages (shared/io/film-pages.js), recorded with what is written and drawn where: any number
+   of layers on as many pages as they need, nothing over the footer, and the reflectance plot with the limits on R alone. */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { filmSpec, normFilm } from '../../../shared/core/film.js';
+import { filmYield } from '../../../shared/core/film-make.js';
+import { filmTolerance } from '../../../shared/core/film-tol.js';
+import { filmSpecRecs } from '../../../shared/io/film-pages.js';
+
+class Page {
+  constructor(w, h) { this.w = w; this.h = h; this.text = []; this.lines = []; this.dash = []; }
+  fillText(t, x, y) { this.text.push({ t, x, y, size: +/([\d.]+)px/.exec(this.font)[1], align: this.textAlign }); }
+  beginPath() { this.path = []; } moveTo(x, y) { this.path.push([x, y]); } lineTo(x, y) { this.path.push([x, y]); }
+  setLineDash(d) { this.dash = d; } stroke() { this.lines.push({ pts: this.path, dash: this.dash.length > 0, ink: this.strokeStyle }); } fillRect() {}
+}
+const load = slug => normFilm(JSON.parse(readFileSync(new URL('../../../demos/' + slug + '.jekfilm', import.meta.url), 'utf8')));
+const stack = (n, spec) => normFilm({ name: 'Mirror of ' + n, spec: { target: 'hr', sub: { glass: 'N-BK7' }, lo: 500, hi: 600, design: 550, theta: 30, ...spec }, tol: { runs: 10 }, layers: Array.from({ length: n }, (_, i) => ({ n: i % 2 ? 1.46 : 2.1, d: 50 + i / 10 })) });
+function pagesOf(f, tol) {
+  const s = filmSpec(f), T = tol ? filmTolerance(f.layers, s, f.tol) : null;
+  return filmSpecRecs(Page, f, { date: '2026-12-27', tol: T, yield: T ? filmYield(T.stacks, f, s, f.make) : null });
+}
+test('any number of layers, with and without a tolerance run: every layer once and in order, nothing over the footer or off the paper', () => {
+  for (const n of [0, 1, 2, 12, 15, 16, 17, 18, 19, 20, 21, 24, 28, 31, 40, 41, 42, 43, 44, 45, 46, 85, 86, 87, 88, 128, 200]) for (const tol of n ? [false, true] : [false]) {
+    const pages = pagesOf(stack(n), tol), said = n + ' layers' + (tol ? ' and a run' : '');
+    const foot = p => p.text.filter(q => /^Page \d+ of \d+$/.test(q.t));
+    pages.forEach((p, i) => {
+      assert.deepEqual(foot(p).map(q => q.t), ['Page ' + (i + 1) + ' of ' + pages.length], said);
+      assert.ok(p.text.some(q => q.t === 'Mirror of ' + n) && p.text.some(q => q.t === '2026-12-27'), said + ': its name and date');
+      const top = foot(p)[0].y - 7, body = p.text.filter(q => q.y < 840 && !/^Page \d|^Designed in/.test(q.t));
+      for (const q of body) assert.ok(q.y + 0.25 * q.size < top && q.x >= 40 && q.x <= 560, said + ', page ' + (i + 1) + ': “' + q.t + '” at ' + q.x + ', ' + q.y);
+      for (const l of p.lines) for (const [x, y] of l.pts) assert.ok(y < top && y > 0 && x > 40 && x < 560, said + ', page ' + (i + 1) + ': a line to ' + x + ', ' + y);
+      // no line of writing on another (the two plots stand side by side)
+      const at = body.filter(q => q.align === 'left' && q.x < 60).map(q => q.y).sort((a, b) => a - b);
+      at.forEach((y, k) => assert.ok(!k || y - at[k - 1] < 0.01 || y - at[k - 1] >= 7, said + ', page ' + (i + 1) + ': lines ' + at[k - 1] + ' and ' + y));
+      assert.ok(body.length > 4, said + ': no empty page');
+    });
+    const design = pages.slice(1).flatMap((p, i) => p.text.map(q => ({ ...q, page: i }))), nums = design.filter(q => q.align === 'right' && Math.abs(q.x - 84) < 0.01 && /^\d+$/.test(q.t)).map(q => +q.t);
+    assert.deepEqual(nums, Array.from({ length: n }, (_, i) => i + 1), said + ': every layer');
+    const total = design.find(q => q.t === 'Total'); if (n) assert.ok(design.some(q => q.page === total.page && q.t === String(n)), said + ': the total with the last layer');
+    for (const t of ['Reflectance against wavelength', ...(tol ? ['Tolerance', '9 runs in 10'] : [])]) assert.equal(design.filter(q => q.t === t).length, 1, said + ': ' + t);
+    if (tol) assert.ok(design.some(q => /^Yield: /.test(q.t)), said + ': its yield');
+  }
+  assert.equal(pagesOf(stack(6), true).length, 2, 'a short stack is two pages, as it was');
+});
+test('the reflectance plot draws the limits on R and no other: the V-coat’s curve is not flat under its limit on T', () => {
+  for (const slug of ['vcoat-1064', 'bbar-visible', 'hr-1064', 'splitter-45', 'longpass-600']) {
+    const f = load(slug), pages = pagesOf(f, false), p = pages.find(q => q.text.some(x => x.t === 'Reflectance against wavelength'));
+    const R = p.lines.filter(l => l.dash && l.pts.length === 2 && l.pts[0][1] === l.pts[1][1] && l.pts[1][0] - l.pts[0][0] > 100);
+    assert.equal(R.length, 2, slug + ': its two limits on R');
+    // an anti-reflection coating's curve fills some of the plot's height
+    if (f.spec.target !== 'ar') continue;
+    const c = p.lines.find(l => !l.dash && l.pts.length === 121), ys = c.pts.map(q => q[1]);
+    assert.ok(Math.max(...ys) - Math.min(...ys) > 20, slug + ': the curve runs over ' + (Math.max(...ys) - Math.min(...ys)).toFixed(1) + ' points of the plot');
+  }
+});

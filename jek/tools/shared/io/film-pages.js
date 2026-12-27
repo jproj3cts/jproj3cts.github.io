@@ -4,10 +4,10 @@ import { FILM_TARGETS, filmCurves, filmSpec, subLabelOf } from '../core/film.js'
 import { MAKE_DURABILITY, drawingNote, limText, makeLimits } from '../core/film-make.js';
 
 /* ==========================================================================
-   The coating specification: what a coater needs, the coating and the substrate it is on and no more, as a PDF of two
-   A4 pages. The app supplies the drawing context. Page 1 is the order: the coating and its substrate, the performance it is
+   The coating specification: what a coater needs, the coating and the substrate it is on and no more, as a PDF of A4
+   pages, two for a short stack and as many as its layers need for a long one. The app supplies the drawing context. Page 1 is the order: the coating and its substrate, the performance it is
    accepted against, reflectance and transmittance (with the design's own value beside each limit), durability, how it
-   is checked, and the note for the part's drawing. Page 2 is the design behind it: the layers (material, index, physical and optical thickness),
+   is checked, and the note for the part's drawing. The design behind it follows from page 2: the layers (material, index, physical and optical thickness),
    the reflectance across the band and against the angle, and the tolerance run when there is one for this design.
    The pages alone, from the coating and what is given with it (o: date, tol a tolerance run, yield its yield), so JEKray
    builds the same pages for a coated lens face (Make the part). Saving them is JEKfilm's io/film-spec.js.
@@ -20,26 +20,39 @@ function stext(g, t, x, y, o) {
   g.fillText(String(t), x, y);
 }
 const swrap = (t, n) => { const out = []; let line = ''; for (const w of String(t).split(' ')) { if ((line + ' ' + w).trim().length > n) { out.push(line); line = w; } else line = (line + ' ' + w).trim(); } if (line) out.push(line); return out; };
-function spage(PageContext, meta, title, n) {
-  const g = new PageContext(FP_W, FP_H, { plain: true });
+/* the pages as they are laid out: g the one being drawn on, y where its next line goes; what does not fit above the
+   footer goes on a page more, under the same title (sroom). The footers are written last, when the count is known */
+const FP_FOOT = 796;
+function spage(pg, title, more) {
+  const g = pg.g = new pg.Context(FP_W, FP_H, { plain: true });
+  pg.all.push(g); pg.y = 108; pg.title = title;
   g.fillStyle = '#fff'; g.fillRect(0, 0, FP_W, FP_H);
-  stext(g, title, FP_M, 56, { size: 16, bold: true });
-  stext(g, meta.name, FP_M, 74, { size: 10, ink: FP_SOFT });
-  stext(g, meta.date, FP_W - FP_M, 56, { size: 8.5, ink: FP_SOFT, align: 'right' });
+  stext(g, title + (more ? ', continued' : ''), FP_M, 56, { size: 16, bold: true });
+  stext(g, pg.name, FP_M, 74, { size: 10, ink: FP_SOFT });
+  stext(g, pg.date, FP_W - FP_M, 56, { size: 8.5, ink: FP_SOFT, align: 'right' });
   g.strokeStyle = FP_INK; g.lineWidth = 0.8; g.beginPath(); g.moveTo(FP_M, 84); g.lineTo(FP_W - FP_M, 84); g.stroke();
-  stext(g, 'Designed in the JEKray Coating designer (jeksys.net). Theoretical performance from the thin-film model and the indices listed.', FP_M, FP_H - 30, { size: 7, ink: FP_SOFT });
-  stext(g, 'Page ' + n + ' of 2', FP_W - FP_M, FP_H - 30, { size: 7, ink: FP_SOFT, align: 'right' });
-  return { g, y: 108 };
 }
-const shead = (pg, t) => { pg.y += 8; stext(pg.g, t, FP_M, pg.y, { size: 11, bold: true }); pg.y += 16; };
-const spara = (pg, t) => { for (const ln of swrap(t, 104)) { stext(pg.g, ln, FP_M, pg.y, { size: 8.5 }); pg.y += 12; } };
+function sfeet(pg) {
+  pg.all.forEach((g, i) => {
+    stext(g, 'Designed in the JEKray Coating designer (jeksys.net). Theoretical performance from the thin-film model and the indices listed.', FP_M, FP_H - 30, { size: 7, ink: FP_SOFT });
+    stext(g, 'Page ' + (i + 1) + ' of ' + pg.all.length, FP_W - FP_M, FP_H - 30, { size: 7, ink: FP_SOFT, align: 'right' });
+  });
+  return pg.all;
+}
+/* room for h more below y, on this page or a new one; whether it is a new one */
+function sroom(pg, h) { if (pg.y + h <= FP_FOOT) return false; spage(pg, pg.title, true); return true; }
+/* a heading, kept with the first of what is under it (keep) */
+const shead = (pg, t, keep = 40) => { sroom(pg, 24 + keep); pg.y += 8; stext(pg.g, t, FP_M, pg.y, { size: 11, bold: true }); pg.y += 16; };
+const spara = (pg, t) => { for (const ln of swrap(t, 104)) { sroom(pg, 0); stext(pg.g, ln, FP_M, pg.y, { size: 8.5 }); pg.y += 12; } };
 /* a table: cols [{ label, w, align, mono }], rows of strings */
 function stable(pg, cols, rows) {
-  const g = pg.g; let x = FP_M; const xs = cols.map(c => { const a = x; x += c.w; return a; });
-  const cell = (c, i, t, head) => stext(g, t, c.align === 'right' ? xs[i] + c.w - 4 : xs[i], pg.y, { size: head ? 7.5 : 8.5, ink: head ? FP_SOFT : FP_INK, bold: head, mono: !head && c.mono, align: c.align === 'right' ? 'right' : 'left' });
-  cols.forEach((c, i) => cell(c, i, c.label, true));
-  pg.y += 4; g.strokeStyle = FP_INK; g.lineWidth = 0.6; g.beginPath(); g.moveTo(FP_M, pg.y); g.lineTo(x, pg.y); g.stroke(); pg.y += 11;
-  for (const r of rows) { r.forEach((t, i) => cell(cols[i], i, t, false)); pg.y += 4; g.strokeStyle = FP_RULE; g.lineWidth = 0.35; g.beginPath(); g.moveTo(FP_M, pg.y); g.lineTo(x, pg.y); g.stroke(); pg.y += 11; }
+  let x = FP_M; const xs = cols.map(c => { const a = x; x += c.w; return a; });
+  const cell = (c, i, t, head) => stext(pg.g, t, c.align === 'right' ? xs[i] + c.w - 4 : xs[i], pg.y, { size: head ? 7.5 : 8.5, ink: head ? FP_SOFT : FP_INK, bold: head, mono: !head && c.mono, align: c.align === 'right' ? 'right' : 'left' });
+  const rule = (ink, w) => { const g = pg.g; pg.y += 4; g.strokeStyle = ink; g.lineWidth = w; g.beginPath(); g.moveTo(FP_M, pg.y); g.lineTo(x, pg.y); g.stroke(); pg.y += 11; };
+  const head = () => { cols.forEach((c, i) => cell(c, i, c.label, true)); rule(FP_INK, 0.6); };
+  // (its headings again on a new page, and its last two rows together: a total is not left alone)
+  sroom(pg, 34); head();
+  rows.forEach((r, k) => { if (sroom(pg, k === rows.length - 2 ? 19 : 4)) head(); r.forEach((t, i) => cell(cols[i], i, t, false)); rule(FP_RULE, 0.35); });
   pg.y += 4;
 }
 /* a plot: series [{ xs, ys, ink, dash }], axes ranges, titles */
@@ -64,55 +77,56 @@ function splot(pg, x0, w, h, o) {
 /* a layer's material as the maker reads it: MgF2, Ta2O5…, a metal by name, or an index of one's own */
 const smat = L => (L.metal ? METAL_NAMES[L.metal] + ' (' + L.metal + ')' : ((COAT_MATERIALS.find(m => Math.abs(+m[0] - L.n) < 1e-9) || [0, 'n = ' + L.n])[1]).replace(/ \([\d.]+\)$/, ''));
 const spct = v => (!isFinite(v) ? '—' : v === 0 || v >= 0.01 ? v.toFixed(3) : v < 1e-6 ? v.toExponential(2) : v.toFixed(2 - Math.floor(Math.log10(v))));
-/* Return two drawing records for the app’s PDF writer. */
+/* the pages, as drawing records for the app’s PDF writer */
 export function filmSpecRecs(PageContext, f, o) {
   o = o || {};
-  const s = filmSpec(f), M = f.make, date = o.date || new Date().toISOString().slice(0, 10), meta = { name: f.name, date };
+  const s = filmSpec(f), M = f.make, pg = { Context: PageContext, name: f.name, date: o.date || new Date().toISOString().slice(0, 10), all: [], g: null, y: 0, title: '' };
   const angles = s.theta > s.theta0 ? s.theta0 + '–' + s.theta + '°' : s.theta0 + '°', pol = { avg: 'mean of s and p', s: 's', p: 'p' }[s.pol];
   // page 1: the order
-  const p1 = spage(PageContext, meta, 'Coating specification', 1);
-  shead(p1, 'Coating and substrate');
-  stable(p1, [{ label: 'Item', w: 170 }, { label: 'Requirement', w: 329 }], [
+  spage(pg, 'Coating specification');
+  shead(pg, 'Coating and substrate');
+  stable(pg, [{ label: 'Item', w: 170 }, { label: 'Requirement', w: 329 }], [
     ['Coating', FILM_TARGETS[s.target] + ', ' + f.layers.length + (f.layers.length === 1 ? ' layer' : ' layers') + ' (design on page 2)'],
     ['Substrate', subLabelOf(f.spec.sub) + (isFinite(s.ns) ? ', n = ' + s.ns.toFixed(4) + ' at ' + s.design + ' nm' + (s.nsAt && s.hi > s.lo && isFinite(s.nsAt(s.lo)) && isFinite(s.nsAt(s.hi)) ? ', ' + s.nsAt(s.lo).toFixed(4) + ' to ' + s.nsAt(s.hi).toFixed(4) + ' over ' + s.lo + '–' + s.hi + ' nm' : '') : ', no index at ' + s.design + ' nm')], ['Incident medium', 'n = ' + s.n0]]);
-  shead(p1, 'Performance');
-  spara(p1, 'One coated surface at ' + angles + ' angle of incidence, ' + pol + ' polarisation: its reflectance R, and its transmittance T into the substrate. The coating is accepted when each limit below is met over its band.');
-  p1.y += 4;
+  shead(pg, 'Performance');
+  spara(pg, 'One coated surface at ' + angles + ' angle of incidence, ' + pol + ' polarisation: its reflectance R, and its transmittance T into the substrate. The coating is accepted when each limit below is met over its band.');
+  pg.y += 4;
   const rows = makeLimits(f, s, M);
-  stable(p1, [{ label: 'Quantity', w: 150 }, { label: 'Band', w: 120 }, { label: 'Limit', w: 90, align: 'right', mono: true }, { label: 'Design gives', w: 90, align: 'right', mono: true }, { label: '', w: 49 }],
+  stable(pg, [{ label: 'Quantity', w: 150 }, { label: 'Band', w: 120 }, { label: 'Limit', w: 90, align: 'right', mono: true }, { label: 'Design gives', w: 90, align: 'right', mono: true }, { label: '', w: 49 }],
     rows.map(r => [r.label + ' (%)', r.where, (r.op === 'le' ? '<= ' : '>= ') + (isFinite(r.value) ? r.value : '—'), limText(r.design, r.op), r.ok ? 'met' : isFinite(r.design) ? 'NOT MET' : '—']));
-  shead(p1, 'Durability');
-  spara(p1, MAKE_DURABILITY[M.durability] + '.');
-  shead(p1, 'Verification');
-  spara(p1, M.witness ? 'Measure the reflectance of a witness sample from the same run over ' + s.lo + '–' + s.hi + ' nm at ' + (s.theta > s.theta0 ? s.theta0 + '° and ' + s.theta + '°' : s.theta0 + '°') + ', and send the measured curve with the parts. The design curves to compare it with are on page 2.' : 'The maker’s standard checks of the run.');
-  shead(p1, 'Drawing note');
-  for (const ln of drawingNote(f, s, M)) { stext(p1.g, ln, FP_M, p1.y, { size: 8.5, mono: true }); p1.y += 12; }
-  // page 2: the design
-  const p2 = spage(PageContext, meta, 'Coating design', 2);
-  shead(p2, 'Layers, from the incident medium to the substrate');
+  shead(pg, 'Durability');
+  spara(pg, MAKE_DURABILITY[M.durability] + '.');
+  shead(pg, 'Verification');
+  spara(pg, M.witness ? 'Measure the reflectance of a witness sample from the same run over ' + s.lo + '–' + s.hi + ' nm at ' + (s.theta > s.theta0 ? s.theta0 + '° and ' + s.theta + '°' : s.theta0 + '°') + ', and send the measured curve with the parts. The design curves to compare it with are on page 2.' : 'The maker’s standard checks of the run.');
+  shead(pg, 'Drawing note');
+  for (const ln of drawingNote(f, s, M)) { sroom(pg, 0); stext(pg.g, ln, FP_M, pg.y, { size: 8.5, mono: true }); pg.y += 12; }
+  // from page 2: the design
+  spage(pg, 'Coating design');
+  shead(pg, 'Layers, from the incident medium to the substrate');
   const total = f.layers.reduce((a, L) => a + L.d, 0);
-  stable(p2, [{ label: 'Layer', w: 40, align: 'right' }, { label: 'Material', w: 130 }, { label: 'n at ' + s.design + ' nm', w: 90, align: 'right', mono: true }, { label: 'k', w: 60, align: 'right', mono: true }, { label: 'Thickness (nm)', w: 90, align: 'right', mono: true }, { label: 'QWOT', w: 80, align: 'right', mono: true }],
+  stable(pg, [{ label: 'Layer', w: 40, align: 'right' }, { label: 'Material', w: 130 }, { label: 'n at ' + s.design + ' nm', w: 90, align: 'right', mono: true }, { label: 'k', w: 60, align: 'right', mono: true }, { label: 'Thickness (nm)', w: 90, align: 'right', mono: true }, { label: 'QWOT', w: 80, align: 'right', mono: true }],
     f.layers.map((L, i) => { const nk = L.metal ? metalNK(L.metal, s.design) : [L.n, 0]; return [String(i + 1), smat(L), nk[0].toFixed(3), nk[1].toFixed(3), L.d.toFixed(2), L.metal ? '-' : (L.d / qwot(L.n, s.design)).toFixed(3)]; }).concat([['', 'Total', '', '', total.toFixed(2), '']]));
   const C = filmCurves(f);
-  p2.y += 12;
+  pg.y += 12;
+  sroom(pg, 212);
   const series = [{ label: 'R at ' + s.theta0 + '°', ink: '#0077a8', xs: C.nms, ys: C.R0.map(v => 100 * v) }];
   if (C.Rt) series.push({ label: 'R at ' + s.theta + '°', ink: '#d9531e', xs: C.nms, ys: C.Rt.map(v => 100 * v) });
-  for (const r of rows) series.push({ label: r === rows[0] ? 'limits' : '', ink: '#888', dash: true, xs: [s.lo, s.hi], ys: [r.value, r.value] });
-  const top = Math.min(100, Math.max(0.5, 1.15 * Math.max(...series.flatMap(q => q.ys).filter(isFinite))));
-  splot(p2, FP_M, 240, 190, { title: 'Reflectance against wavelength', xTitle: 'wavelength (nm)', yTitle: 'R (%)', xr: [s.lo, s.hi], yr: [s.target === 'hr' ? Math.max(0, Math.floor(Math.min(1, ...C.R0.filter(isFinite)) * 100 - 1)) : 0, top], series });
-  splot(p2, FP_M + 259, 240, 190, { title: 'Reflectance against angle at ' + s.design + ' nm', xTitle: 'angle of incidence (deg)', yTitle: 'R (%)', xr: [0, 89], yr: [0, 100],
+  for (const [i, r] of rows.filter(q => q.q === 'R').entries()) series.push({ label: i ? '' : 'limits', ink: '#888', dash: true, xs: [s.lo, s.hi], ys: [r.value, r.value] });
+  const top = Math.min(100, Math.max(0.005, 1.15 * Math.max(...series.flatMap(q => q.ys).filter(isFinite))));
+  splot(pg, FP_M, 240, 190, { title: 'Reflectance against wavelength', xTitle: 'wavelength (nm)', yTitle: 'R (%)', xr: [s.lo, s.hi], yr: [s.target === 'hr' ? Math.max(0, Math.floor(Math.min(100, ...series.flatMap(q => q.ys).filter(isFinite)) - 1)) : 0, top], series });
+  splot(pg, FP_M + 259, 240, 190, { title: 'Reflectance against angle at ' + s.design + ' nm', xTitle: 'angle of incidence (deg)', yTitle: 'R (%)', xr: [0, 89], yr: [0, 100],
     series: [{ label: 'Rs', ink: '#0077a8', xs: C.A.degs, ys: C.A.s.map(v => 100 * v) }, { label: 'Rp', ink: '#d9531e', xs: C.A.degs, ys: C.A.p.map(v => 100 * v) }] });
-  p2.y += 222;
+  pg.y += 222;
   const T = o.tol || null;
   if (T) {
-    shead(p2, 'Tolerance');
-    spara(p2, 'Each layer’s thickness off by a normal error of σ = ' + T.tol.sigma + (T.tol.kind === 'rel' ? '% of the layer' : ' nm') + ', over ' + T.tol.runs + ' runs, at ' + s.theta0 + '°. 9 runs in 10: the value nine runs in ten do as well as or better than.');
-    p2.y += 4;
-    stable(p2, [{ label: '', w: 140 }, { label: 'Nominal', w: 110, align: 'right', mono: true }, { label: 'Median', w: 110, align: 'right', mono: true }, { label: '9 runs in 10', w: 110, align: 'right', mono: true }],
+    shead(pg, 'Tolerance', 130);
+    spara(pg, 'Each layer’s thickness off by a normal error of σ = ' + T.tol.sigma + (T.tol.kind === 'rel' ? '% of the layer' : ' nm') + ', over ' + T.tol.runs + ' runs, at ' + s.theta0 + '°. 9 runs in 10: the value nine runs in ten do as well as or better than.');
+    pg.y += 4;
+    stable(pg, [{ label: '', w: 140 }, { label: 'Nominal', w: 110, align: 'right', mono: true }, { label: 'Median', w: 110, align: 'right', mono: true }, { label: '9 runs in 10', w: 110, align: 'right', mono: true }],
       T.rows.filter(r => r.key !== 'merit').map(r => [r.label + ' (%)', spct(100 * r.nominal), spct(100 * r.median), limText(100 * r.nine, r.op)]));
     // the yield against page 1's limits: of the same runs (only when the run is this coating's own, as in the page)
     const Y = o.yield || null;
-    if (Y && Y.runs) { p2.y += 6; spara(p2, 'Yield: ' + (100 * Y.pass / Y.runs).toFixed(1) + '% of the runs (' + Y.pass + ' of ' + Y.runs + ') meet every limit on page 1.'); }
+    if (Y && Y.runs) { pg.y += 6; spara(pg, 'Yield: ' + (100 * Y.pass / Y.runs).toFixed(1) + '% of the runs (' + Y.pass + ' of ' + Y.runs + ') meet every limit on page 1.'); }
   }
-  return [p1.g, p2.g];
+  return sfeet(pg);
 }

@@ -31,7 +31,8 @@ export function linePlotSvg(parent, o) {
   const svg = sv('svg', { viewBox: `0 0 ${W} ${H}`, class: 'film-plot', role: 'img', 'aria-label': o.label, preserveAspectRatio: 'none', style: H !== 250 ? `aspect-ratio: ${W} / ${H}` : null });
   const grid = sv('g', { class: 'grid' }), axes = sv('g', { class: 'axes' });
   const tx = niceTicks(xr[0], xr[1], 6), ty = niceTicks(yr[0], yr[1], 4), sx = tickTexts(tx), sy = tickTexts(ty);
-  for (const [i, t] of tx.entries()) { grid.append(sv('line', { x1: X(t), x2: X(t), y1: T, y2: H - B })); axes.append(sv('text', { x: X(t), y: H - B + 14, 'text-anchor': 'middle' }, sx[i])); }
+  // (a mark at the plot's end stands in from it by as much as its writing would run off: 6.2 a letter)
+  for (const [i, t] of tx.entries()) { grid.append(sv('line', { x1: X(t), x2: X(t), y1: T, y2: H - B })); axes.append(sv('text', { x: Math.max(1 + 3.1 * sx[i].length, Math.min(W - 1 - 3.1 * sx[i].length, X(t))), y: H - B + 14, 'text-anchor': 'middle' }, sx[i])); }
   for (const [i, t] of ty.entries()) { grid.append(sv('line', { x1: L, x2: W - R, y1: Y(t), y2: Y(t) })); axes.append(sv('text', { x: L - 5, y: Y(t) + 3.5, 'text-anchor': 'end' }, sy[i])); }
   axes.append(sv('rect', { x: L, y: T, width: W - L - R, height: H - B - T, class: 'frame' }),
     sv('text', { x: (L + W - R) / 2, y: H - 4, 'text-anchor': 'middle', class: 'title' }, o.xTitle || ''),

@@ -45,10 +45,13 @@ export function coatWant(spec, nm) {
     default: return 0;
   }
 }
-/* an edge's two sides, its own wavelength ± 2% left out: whether nm is on the reflected one, and on the passed one */
+/* an edge's two sides within the band, its own wavelength ± 2% left out: from where to where the reflected one runs, and
+   the passed one ([from, to] nm, to a tenth of one at the edge), null for a side of which the band has nothing, or not a tenth */
 export function coatSides(spec) {
-  const off = 0.02 * spec.edge, lo = spec.edge - off, hi = spec.edge + off, below = nm => nm < lo, above = nm => nm > hi;
-  return spec.passBelow ? { refl: above, pass: below } : { refl: below, pass: above };
+  const lo = 0.98 * spec.edge, hi = 1.02 * spec.edge, { min, max, floor, ceil } = Math;
+  const lo1 = floor(lo * 10 + 1e-6) / 10, hi1 = ceil(hi * 10 - 1e-6) / 10;
+  const under = spec.lo < lo1 ? [spec.lo, min(spec.hi, lo1)] : null, over = spec.hi > hi1 ? [max(spec.lo, hi1), spec.hi] : null;
+  return spec.passBelow ? { refl: over, pass: under } : { refl: under, pass: over };
 }
 /* the sample points the stack is judged at: wavelengths across the band and angles from theta0 to theta */
 function samples(spec, nW, nA) {
@@ -94,11 +97,16 @@ export function coatSummary(layers, spec) {
   const a0 = spec.theta0 || 0, c0 = at(a0), ct = spec.theta > a0 ? at(spec.theta) : c0;
   return { mean: c0.mean, worst: c0.worst, meanAt: ct.mean, worstAt: ct.worst, design: stackR(layers, spec.n0, spec.ns, Math.cos(a0 * Math.PI / 180), spec.design, spec.pol), merit: coatMerit(layers, spec), bare: ((spec.n0 - spec.ns) / (spec.n0 + spec.ns)) ** 2 };
 }
+/* Work that takes its time is written as steps (a generator, saying how far it has come at each): run a few at a time
+   it leaves the page free, or can be told of and stopped; toEnd runs it through at once */
+export function toEnd(steps) { for (;;) { const s = steps.next(); if (s.done) return s.value; } }
 /* ---------- Optimising the thicknesses ----------
    Nelder–Mead on the layers' thicknesses (each held between a hundredth of a quarter wave and four waves of optical
    thickness at the design wavelength), from where they stand, with restarts. Returns the layers as improved, and the
-   merit before and after; the indices are left as they are (choose them, then let the thicknesses settle). */
-export function coatOptimise(layers, spec, opts) {
+   merit before and after; the indices are left as they are (choose them, then let the thicknesses settle). Its steps
+   (coatOptimising) each say { round, of, part: how much of the round's tries at most are made }. */
+export const coatOptimise = (layers, spec, opts) => toEnd(coatOptimising(layers, spec, opts));
+export function* coatOptimising(layers, spec, opts) {
   opts = opts || {};
   const n = layers.length;
   if (!n) return { layers: [], before: coatMerit(layers, spec), after: coatMerit(layers, spec), evals: 0 };
@@ -118,6 +126,7 @@ export function coatOptimise(layers, spec, opts) {
     let S = [best].concat(best.map((_, i) => { const x = best.slice(); x[i] = Math.min(hi[i], x[i] + step * scale(layers[i])); return clampD(x); }));
     let F = S.map(f);
     for (let it = 0; it < maxIt; it++) {
+      yield { round: round + 1, of: rounds, part: it / maxIt };
       const ord = F.map((v, i) => i).sort((a, b) => F[a] - F[b]);
       S = ord.map(i => S[i]); F = ord.map(i => F[i]);
       if (F[n] - F[0] < 1e-12 * (1 + F[0])) break;

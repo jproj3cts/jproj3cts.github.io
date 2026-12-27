@@ -1,5 +1,5 @@
 import { randn, seededRng } from './numeric.js';
-import { COAT_POINTS, coatCurve, coatMerit, coatSides } from './coatdesign.js';
+import { COAT_POINTS, coatCurve, coatMerit, coatNs, coatSides, stackR, toEnd } from './coatdesign.js';
 
 /* ==========================================================================
    Tolerancing: how a coating fares as made. Each run gives every layer a thickness error drawn from a normal
@@ -24,19 +24,23 @@ export function nineInTen(vals, op) {
   const s = vals.slice().sort((a, b) => (op === 'le' ? a - b : b - a));
   return s.length ? s[Math.ceil(9 * s.length / 10) - 1] : NaN;
 }
-/* the figures of a reflectance curve a coating is judged by: [{ key, label, op, of(nms, R) }], as Make it's limits name
-   them; an edge with a side outside the band has no figure for it */
+/* the figures of a coating's reflectance across the band at the smallest angle that it is judged by: [{ key, label, op,
+   of(R, layers) }], R the curve at nms, as Make it's limits name them; an edge's two sides each to its own ends, which
+   seldom fall on a point of the curve (coatSides), a side outside the band without a figure */
 export function tolFigures(spec, nms) {
   const least = R => Math.min(...R), most = R => Math.max(...R), mean = { key: 'mean', label: 'R mean', of: R => R.reduce((a, r) => a + r, 0) / R.length };
   const min = { key: 'min', label: 'R min', op: 'ge', of: least }, max = { key: 'max', label: 'R max', op: 'le', of: most };
   if (spec.target === 'hr') return [{ ...mean, op: 'ge' }, min];
   if (spec.target === 'split') return [min, max];
   if (spec.target !== 'edge') return [{ ...mean, op: 'le' }, max];
-  const side = coatSides(spec), on = f => R => R.filter((r, i) => f(nms[i]));
-  return [{ key: 'refl', label: 'R min, reflected side', op: 'ge', has: nms.some(side.refl), of: R => least(on(side.refl)(R)) },
-    { key: 'pass', label: 'R max, passed side', op: 'le', has: nms.some(side.pass), of: R => most(on(side.pass)(R)) }].filter(f => f.has);
+  const side = coatSides(spec), ci = Math.cos((spec.theta0 || 0) * Math.PI / 180);
+  const on = r => (R, layers) => R.filter((v, i) => nms[i] >= r[0] && nms[i] <= r[1]).concat(r.map(nm => stackR(layers, spec.n0, coatNs(spec, nm), ci, nm, spec.pol)));
+  return [{ key: 'refl', label: 'R min, reflected side', op: 'ge', has: side.refl, of: (at => (R, L) => least(at(R, L)))(on(side.refl)) },
+    { key: 'pass', label: 'R max, passed side', op: 'le', has: side.pass, of: (at => (R, L) => most(at(R, L)))(on(side.pass)) }].filter(f => f.has);
 }
-export function filmTolerance(layers, spec, tol) {
+export const filmTolerance = (layers, spec, tol) => toEnd(filmTolerancing(layers, spec, tol));
+/* its steps, one a run: how many are made */
+export function* filmTolerancing(layers, spec, tol) {
   const T = normFilmTol(tol), rnd = seededRng(T.seed), N = COAT_POINTS, a0 = spec.theta0 || 0;
   const stat = R => { let m = 0, w = 0; for (const r of R) { m += r; w = Math.max(w, r); } return [m / R.length, w]; };
   const nom = coatCurve(layers, spec, a0, N), nomMerit = coatMerit(layers, spec), [nomMean, nomWorst] = stat(nom.R);
@@ -48,13 +52,14 @@ export function filmTolerance(layers, spec, tol) {
     const c = coatCurve(L, spec, a0, N);
     c.R.forEach((v, i) => cols[i].push(v));
     const [m, w] = stat(c.R);
-    figs.forEach((f, i) => got[i].push(f.of(c.R)));
+    figs.forEach((f, i) => got[i].push(f.of(c.R, L)));
     means.push(m); worsts.push(w); merits.push(coatMerit(L, spec));
+    yield r + 1;
   }
   for (const c of cols) c.sort((a, b) => a - b);
   for (const a of [merits, means, worsts]) a.sort((x, y) => x - y);
   const rows = [{ key: 'merit', label: 'Merit', op: 'le', nominal: nomMerit, median: tolPct(merits, 0.5), nine: nineInTen(merits, 'le') },
-    ...figs.map((f, i) => ({ key: f.key, label: f.label, op: f.op, nominal: f.of(nom.R), median: tolPct(got[i].slice().sort((a, b) => a - b), 0.5), nine: nineInTen(got[i], f.op) }))];
+    ...figs.map((f, i) => ({ key: f.key, label: f.label, op: f.op, nominal: f.of(nom.R, layers), median: tolPct(got[i].slice().sort((a, b) => a - b), 0.5), nine: nineInTen(got[i], f.op) }))];
   const three = (nominal, s) => ({ nominal, median: tolPct(s, 0.5), p90: tolPct(s, 0.9) });
   return { tol: T, nms: nom.nms, nominal: nom.R, p5: cols.map(c => tolPct(c, 0.05)), p50: cols.map(c => tolPct(c, 0.5)), p95: cols.map(c => tolPct(c, 0.95)),
     merit: three(nomMerit, merits), mean: three(nomMean, means), worst: three(nomWorst, worsts), rows, stacks };

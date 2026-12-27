@@ -12,3 +12,13 @@ test('putting a coating on its face and saving it to the cloud ask first', () =>
     assert.ok(gate >= 0 && lines.slice(0, gate).every(l => /^if \(!\w+\) return/.test(l)), fn + ' opens with its gate');
   }
 });
+test('the optimiser, the two searches and the tolerance run each ask before any work is started', () => {
+  const src = fs.readFileSync(new URL('../../src/ui/designer.js', import.meta.url), 'utf8');
+  for (const [fn, why, starts] of [['optimiseNow()', 'optimise a coating', "return workOn('optimise',"], ['searchNow(kind)', 'optimise a coating', 'return workOn(kind,'], ['tolNow()', 'tolerance a coating', "const o = await workOn('tolerance',"]]) {
+    const at = src.indexOf('export async function ' + fn + ' {'); assert.ok(at >= 0, fn);
+    const lines = src.slice(at).split('\n').slice(1).map(l => l.trim()), gate = lines.indexOf("if (!designPro('" + why + "')) return null;");
+    assert.ok(gate >= 0 && lines.slice(0, gate).every(l => /^if \(.*return null;( })?$/.test(l)), fn + ' opens with its gate');
+    assert.ok(lines[gate + 1].startsWith(starts), fn + ' starts its work next: ' + lines[gate + 1]);
+  }
+  assert.equal((src.match(/workOn\(/g) || []).length, 4, 'and nothing else starts any');
+});

@@ -193,10 +193,10 @@ test('the tolerance table: the figures the target is judged by, each with the va
     assert.deepEqual(T.rows.map(r => r.key + ' ' + r.op), rows, slug);
     // each run's figure worked out again here from its own stack, and counted
     const fig = (L, key) => {
-      const c = CD.coatCurve(L, s, s.theta0), at = keep => c.R.filter((r, i) => keep(c.nms[i]));
+      const c = CD.coatCurve(L, s, s.theta0), at = (keep, end) => [...c.R.filter((r, i) => keep(c.nms[i])), stackR(L, s.n0, s.nsAt(end), 1, end, s.pol)];   // (a side to its very end)
       if (key === 'merit') return CD.coatMerit(L, s);
       return key === 'mean' ? c.R.reduce((a, r) => a + r, 0) / c.R.length : key === 'max' ? Math.max(...c.R) : key === 'min' ? Math.min(...c.R)
-        : key === 'refl' ? Math.min(...at(nm => nm < 588)) : Math.max(...at(nm => nm > 612));
+        : key === 'refl' ? Math.min(...at(nm => nm < 588, 588)) : Math.max(...at(nm => nm > 612, 612));
     };
     for (const r of T.rows) {
       const v = T.stacks.map(L => fig(L, r.key)), good = x => v.filter(y => (r.op === 'le' ? y <= x : y >= x)).length;
@@ -287,4 +287,76 @@ test('a limit kept in a file with rounding noise is read clean, on the page, in 
   const { drawingNote, normMake } = await import('../../../shared/core/film-make.js');
   assert.deepEqual(normMake({ limits: { mean: 5.6000000000000005, max: 0.0024999999999999996, tmean: 99.4 }, splitTol: 3.1000000000000005 }), { durability: 'mil-48497', witness: true, splitTol: 3.1, limits: { mean: 5.6, max: 0.0025, tmean: 99.4 } });
   const f = F.normFilm({ make: { limits: { mean: 5.6000000000000005 } } }); assert.match(drawingNote(f, F.filmSpec(f), f.make)[1], /≤ 5\.6 %/); assert.ok(!/00000/.test(F.filmText(f)));
+});
+test('an edge’s limits are judged to the ends of the wavelengths they name, in Make it, the yield, the tolerance table and the note', async () => {
+  const fs = await import('node:fs'), { drawingNote, filmYield, makeLimits } = await import('../../../shared/core/film-make.js'), { filmTolerance } = await import('../../../shared/core/film-tol.js');
+  const lp = F.normFilm(JSON.parse(fs.readFileSync(new URL('../../../demos/longpass-600.jekfilm', import.meta.url), 'utf8')));
+  assert.ok(Math.abs(makeLimits(lp, F.filmSpec(lp), lp.make)[0].design - 70.70) < 0.01, 'the example’s R min over 450–588 nm');
+  // [edge, theta, band]: a side's ends on a point of the band, between two, on a part of a nanometre, and cut by the band
+  for (const [edge, theta, lo, hi] of [[600, 0, 450, 750], [603, 0, 450, 750], [675, 30, 450, 750], [611.13, 0, 500, 700], [600, 0, 450, 600], [600, 0, 600, 750]]) for (const passBelow of [false, true]) {
+    const f = F.normFilm({ ...lp, spec: { ...lp.spec, edge, theta, lo, hi, passBelow } }), s = F.filmSpec(f), rows = makeLimits(f, s, f.make), said = JSON.stringify(f.spec);
+    assert.ok(rows.length > 0, said);
+    for (const r of rows) {
+      const [a, b] = /^([\d.]+)–([\d.]+) nm$/.exec(r.where).slice(1).map(Number); assert.deepEqual(r.on, [a, b], said);
+      assert.ok(b <= 0.98 * edge + 1e-9 && b > 0.98 * edge - 0.11 || b === hi, said + ' ' + r.where); assert.ok(a >= 1.02 * edge - 1e-9 && a < 1.02 * edge + 0.11 || a === lo, said + ' ' + r.where);
+      if (r.q !== 'R') continue;
+      const at = nm => { let w = r.op === 'ge' ? 101 : -1; for (const d of theta ? [0, 7.5, 15, 22.5, 30] : [0]) { const R = 100 * stackR(f.layers, s.n0, s.nsAt(nm), Math.cos(d * Math.PI / 180), nm, s.pol); w = r.op === 'ge' ? Math.min(w, R) : Math.max(w, R); } return w; };
+      for (const nm of [a, b]) assert.ok(r.op === 'ge' ? r.design <= at(nm) + 1e-12 : r.design >= at(nm) - 1e-12, said + ' ' + r.label + ' ' + r.design + ' leaves out ' + at(nm) + ' at ' + nm + ' nm');
+    }
+    const T = filmTolerance(f.layers, s, { sigma: 0, runs: 10 }), Y = filmYield(T.stacks, f, s, f.make), same = (a, b) => Math.abs(a - b) < 1e-9;
+    assert.ok(Y.rows.every((r, i) => same(r.p10, rows[i].design)), said + ': the yield');
+    if (!theta) for (const r of T.rows.slice(1)) assert.ok(same(100 * r.nine, rows.find(q => q.key === r.key).design), said + ': the tolerance table, ' + r.label);
+    assert.ok(rows.every((r, i) => drawingNote(f, s, f.make)[i + 1].includes(r.on[0] + ' nm ≤ λ ≤ ' + r.on[1] + ' nm')), said);
+  }
+});
+test('the needle and the choice of materials tell the merit the page shows, before, after and on the way', async () => {
+  const { materialSteps, needleSteps } = await import('../../src/core/film-opt.js');
+  for (const spec of [{ lo: 400, hi: 800, theta: 40 }, { target: 'edge', edge: 560, lo: 450, hi: 700 }, { target: 'split', lo: 500, hi: 600 }]) for (const search of [needleSteps, materialSteps]) {
+    const f = F.normFilm({ spec, layers: [{ n: 1.38, d: 60 }, { n: 2.1, d: 130 }, { n: 1.46, d: 80 }] }), s = F.filmSpec(f), steps = search(f.layers, s), told = new Set();
+    let q; while (!(q = steps.next()).done) told.add(q.value.merit);
+    assert.equal(q.value.before, CD.coatMerit(f.layers, s)); assert.equal(q.value.after, CD.coatMerit(q.value.layers, s)); assert.ok(told.has(q.value.before) && [...told].every(m => m > 0), 'before, on the way');
+    assert.ok(q.value.after < q.value.before);
+  }
+});
+test('the exports name each layer’s material and the medium the light comes from, and give the file format’s version as the format’s', async () => {
+  const { filmDataSet } = await import('../../src/io/film-data.js'), { filmCsv } = await import('../../src/io/files.js'), { dfWrite } = await import('../../../shared/core/datafiles.js');
+  const f = F.normFilm({ name: 'Mixed', spec: { n0: 1.333333, sub: { glass: 'Fused silica' } }, layers: [{ n: 1.46, d: 90 }, { n: 2.1, d: 60 }, { n: 1.52, d: 70 }, { n: 1, d: 100, metal: 'Al' }] }), names = ['SiO2', 'Ta2O5', 'index of my own, n = 1.52', 'Aluminium (Al)'];
+  const set = filmDataSet(f), col = set.items.find(i => i.name === 'layers').cols.find(c => c.name === 'material'); assert.deepEqual(col.values, names);
+  assert.equal(set.meta.incident_medium, 'a medium of n = 1.333333, not air'); assert.equal(set.meta.incident_n, 1.333333); assert.equal(filmDataSet(F.newFilm()).meta.incident_medium, 'air');
+  assert.ok(!('version' in set.meta) && set.meta.format_version === 1);
+  for (const fmt of ['csv', 'json', 'xlsx', 'npz', 'mat']) assert.ok((await dfWrite(set, fmt)).bytes.length > 100, fmt);
+  const js = new TextDecoder().decode((await dfWrite(set, 'json')).bytes); for (const n of names) assert.ok(js.includes(n), n); assert.ok(js.includes('not air') && !/"version"/.test(js));
+  const csv = filmCsv(f).split('\r\n'); assert.ok(csv.includes('incident medium,"a medium of n = 1.333333, not air"') && csv.includes('substrate,Fused silica') && csv.includes('layer 2,Ta2O5,60 nm') && csv.includes('layer 4,Aluminium (Al),100 nm'), csv.slice(-8).join('|'));
+});
+test('a share of the runs is written plainly, to the runs it is counted from, and never as all or none of them when it is not', async () => {
+  const { runsShare } = await import('../../../shared/core/film-make.js');
+  assert.deepEqual([[7, 2000], [1, 2000], [0, 200], [2000, 2000], [1999, 2000], [1000, 2000], [1, 3], [1, 200], [0, 0]].map(a => runsShare(...a)), ['0.35', '0.05', '0.0', '100.0', '99.95', '50.0', '33.3', '0.50', '—']);
+  for (let k = 0; k <= 2000; k++) { const t = runsShare(k, 2000); assert.match(t, /^\d+\.\d\d?$/); assert.ok(Math.abs(+t - k / 20) <= 0.0501 && (k === 0) === (+t === 0) && (k === 2000) === (+t === 100), k + ' reads ' + t); }
+});
+test('an edge near the band’s end: a side with nothing of the band has no limit and it is said, on the page and in the file; any side listed is drawn', async () => {
+  const { makeLimits, noSide } = await import('../../../shared/core/film-make.js'), { filmSpecRecs } = await import('../../../shared/io/film-pages.js'), { filmTolerance } = await import('../../../shared/core/film-tol.js');
+  class Page { constructor() { this.t = []; } fillText(t) { this.t.push(t); } moveTo() {} lineTo() {} setLineDash() {} fillRect() {} beginPath() {} stroke() {} }
+  for (const [edge, passBelow, keys, side] of [[459.2, true, 'refl', 'passed'], [459.18, true, 'refl', 'passed'], [459.4, true, 'refl,pass,tpass', ''], [637.2, false, 'refl', 'passed'], [637, true, 'refl,pass,tpass', ''], [800, true, 'pass,tpass', 'reflected'], [600, true, 'refl,pass,tpass', '']]) {
+    const f = F.normFilm({ spec: { target: 'edge', edge, passBelow, lo: 450, hi: 650, design: 550 }, layers: [{ n: 2.1, d: 65 }, { n: 1.46, d: 94 }] }), s = F.filmSpec(f), rows = makeLimits(f, s, f.make), t = filmSpecRecs(Page, f, {})[0].t.join(' ');
+    assert.equal(rows.map(r => r.key).join(), keys, 'edge ' + edge); assert.ok(rows.every(r => r.on[1] - r.on[0] >= 0.0999 && !/^([\d.]+)–\1 /.test(r.where)), edge + ': ' + rows.map(r => r.where));
+    assert.equal(noSide(s).includes('No limit on the ' + side + ' side: '), !!side, edge + ': ' + noSide(s)); assert.equal(/No limit on the/.test(t), !!side); assert.equal(filmTolerance(f.layers, s, { runs: 10 }).rows.slice(1).map(r => r.key).join(), keys.replace(',tpass', ''));
+  }
+  const thin = F.normFilm({ spec: { target: 'edge', edge: 550, lo: 545, hi: 555 }, layers: [{ n: 2.1, d: 65 }] }); assert.match(noSide(F.filmSpec(thin)), /reflected or the passed side/); assert.equal(makeLimits(thin, F.filmSpec(thin), thin.make).length, 0);
+});
+test('automatic limits do not contradict each other: no looser on the mean than on the largest', async () => {
+  const { makeLimits, normMake } = await import('../../../shared/core/film-make.js');
+  for (const n0 of [1, 1.333, 1.333333]) for (let d = 0; d < 260; d += 4) for (const L of [[{ n: 2.1, d }], [{ n: 1.38, d }], [{ n: 1, metal: 'Ag', d }]]) for (const make of [{}, { limits: { max: 30 } }]) {
+    const f = F.normFilm({ spec: { n0, lo: 500, hi: 540 }, layers: L }), [mean, max] = makeLimits(f, F.filmSpec(f), normMake(make)), said = n0 + ' ' + JSON.stringify(L) + ' ' + mean.value + ' ' + max.value;
+    if (max.ok) assert.ok(mean.value <= max.value, said); assert.ok(mean.ok, said);
+  }
+});
+test('no axis mark runs off the plot, at a narrow band and a long wavelength', async () => {
+  const { linePlotSvg } = await import('../../src/ui/plot.js'), was = globalThis.document, node = tag => ({ tag, at: {}, kids: [], setAttribute(k, v) { this.at[k] = v; }, append(...k) { this.kids.push(...k); }, addEventListener() {}, set className(v) { this.at.class = v; } });
+  globalThis.document = { createElementNS: (ns, tag) => node(tag), createElement: node, createTextNode: t => t };
+  try {
+    for (const [a, b] of [[10600, 10600.5], [15000, 15000.02], [450, 650], [100, 20000], [1064, 1064.01]]) {
+      const svg = linePlotSvg(node('div'), { id: 'x', label: '', series: [{ label: 'R', xs: [a, b], ys: [0, 1] }] }), marks = [], walk = n => { if (!n || !n.kids) return; if (n.tag === 'text' && n.at['text-anchor'] === 'middle' && n.at.class !== 'title') marks.push([+n.at.x, String(n.kids[0])]); n.kids.forEach(walk); }; walk(svg);
+      assert.ok(marks.length > 2); marks.forEach(([x, t], i) => { assert.ok(x + 3 * t.length <= 520 && x - 3 * t.length >= 0, t + ' at ' + x); assert.ok(!i || x - 3 * t.length > marks[i - 1][0] + 3 * marks[i - 1][1].length, t + ' runs into the one before'); });
+    }
+  } finally { globalThis.document = was; }
 });

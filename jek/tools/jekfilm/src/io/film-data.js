@@ -4,7 +4,8 @@ import { track } from '../../../shared/io/usage.js';
 import { h } from '../../../shared/ui/dom.js';
 import { qwot } from '../../../shared/core/coatings.js';
 import { metalNK } from '../../../shared/core/metals.js';
-import { FILM_VERSION, filmCurves, subLabelOf } from '../../../shared/core/film.js';
+import { FILM_VERSION, filmCurves, layerMaterial, subLabelOf } from '../../../shared/core/film.js';
+import { mediumText } from '../../../shared/core/film-make.js';
 import { film } from '../ui/designer.js';
 import { toast } from '../ui/bar.js';
 import { downloadBlob, filmFileName } from './files.js';
@@ -17,7 +18,7 @@ import { downloadBlob, filmFileName } from './files.js';
 export const FILM_DATA_PRO = new Set(['xlsx', 'npz', 'mat']);
 let filmDataFmt = 'csv';
 const col = (name, unit, values, type) => ({ name, unit, values, type });
-/* the coating's numbers as a set of tables, as the writers take them */
+/* the coating's numbers as a set of tables, as the writers take them (format_version is the .coat file's, no app's) */
 export function filmDataSet(f) {
   const C = filmCurves(f), s = C.spec, pc = v => 100 * v;
   const band = [col('wavelength', 'nm', C.nms), col('R at ' + s.theta0 + ' deg', '%', C.R0.map(pc))];
@@ -28,11 +29,11 @@ export function filmDataSet(f) {
     { kind: 'table', name: 'band', about: 'the reflectance across the band, at the smallest and largest angles judged, and its target', cols: band },
     { kind: 'table', name: 'angle', about: 'the reflectance against the angle of incidence at the design wavelength ' + s.design + ' nm', cols: [col('angle', 'deg', C.A.degs), col('Rs', '%', C.A.s.map(pc)), col('Rp', '%', C.A.p.map(pc))] },
     { kind: 'table', name: 'layers', about: 'the layers from the outside in; n and k at the design wavelength (k for a metal)', cols: [
-      col('layer', '', L.map((_, i) => i + 1), 'int'), col('material', '', L.map(x => (x.metal ? x.metal : 'n ' + x.n)), 'str'),
+      col('layer', '', L.map((_, i) => i + 1), 'int'), col('material', '', L.map(x => layerMaterial(x, 'index of my own, ')), 'str'),
       col('n', '', L.map(x => (x.metal ? metalNK(x.metal, s.design)[0] : x.n))), col('k', '', L.map(x => (x.metal ? metalNK(x.metal, s.design)[1] : 0))),
       col('thickness', 'nm', L.map(x => x.d)), col('QWOT', '', L.map(x => (x.metal ? NaN : x.d / qwot(x.n, s.design))))] },
   ];
-  return { meta: { title: f.name, tool: 'JEKray Coating designer', version: FILM_VERSION, created: new Date().toISOString(), format: 'jekfilm', target: s.target, substrate: subLabelOf(f.spec.sub), substrate_n: s.ns, design_nm: s.design, band_nm: [s.lo, s.hi], angles_deg: [s.theta0, s.theta], polarisation: s.pol }, items };
+  return { meta: { title: f.name, tool: 'JEKray’s Coating designer', created: new Date().toISOString(), format: 'jekfilm', format_version: FILM_VERSION, target: s.target, incident_medium: mediumText(s.n0), incident_n: s.n0, substrate: subLabelOf(f.spec.sub), substrate_n: s.ns, design_nm: s.design, band_nm: [s.lo, s.hi], angles_deg: [s.theta0, s.theta], polarisation: s.pol }, items };
 }
 export async function filmExportData(fmt) {
   if (!designPro(FILM_DATA_PRO.has(fmt) ? 'export data as ' + DATA_FORMATS[fmt].label : 'export data')) return false;

@@ -9,7 +9,7 @@ import { needsShown } from '../../../shared/ui/pro.js';
 import { usageStart, wireUsage } from '../../../shared/io/usage.js';
 import { accountLoaded } from '../../../shared/io/account.js';
 import { FILM_VERSION, filmSpec, filmToCoat, newFilm, normFilm } from '../../../shared/core/film.js';
-import { film, filmField, filmYieldResult, optimiseNow, tolNow, redo, render, setFilm, setFilmTab, typingIn, undo, wireDrawing } from './designer.js';
+import { edit, film, filmField, filmStop, filmWork, filmYieldResult, optimiseNow, searchNow, tolNow, redo, render, setFilm, setFilmTab, typingIn, undo, wireDrawing } from './designer.js';
 import { filmThemeApply, toast, wireBar } from './bar.js';
 import { filmAutosave, filmCsv, filmRestore, newFilmHere, openFilmData, openFilmExample, replaceFilm, wireFiles } from '../io/files.js';
 import { wireFilmAccount } from '../io/film-account.js';
@@ -45,7 +45,7 @@ document.getElementById('btnUndo').addEventListener('click', undo);
 document.getElementById('btnRedo').addEventListener('click', redo);
 {
   const nm = document.getElementById('filmName');
-  nm.addEventListener('change', () => { const v = nm.value.trim(); if (v && v !== film.name) { setFilm(Object.assign({}, film, { name: v })); filmAutosave(); filmCloudChanged(); } else nm.value = film.name; });
+  nm.addEventListener('change', () => { const v = nm.value.trim(); if (v && v !== film.name) edit(f => { f.name = v; }); else nm.value = film.name; });
   nm.addEventListener('keydown', e => { if (e.key === 'Enter') nm.blur(); });
 }
 document.addEventListener('keydown', e => {
@@ -88,5 +88,5 @@ if (!TEST_MODE && !EMBED) { filmHash(); window.addEventListener('hashchange', fi
 window.JEKfilm = {
   version: FILM_VERSION,
   film: () => film, spec: () => filmSpec(film), load(d) { openFilmData(d, d && d.name); return film; }, normFilm,
-  optimise: optimiseNow, undo, redo, csv: () => filmCsv(film), coat: () => filmToCoat(film), saveToCloud, link: () => filmLink, forFace: () => filmFor, share: shareFilm, example: openFilmExample, dataSet: () => filmDataSet(film), exportData: filmExportData, tab: setFilmTab, field: o => filmField(film, o), tolerance: () => tolNow(), yield: () => filmYieldResult(), specPdf: o => filmSpecPdf(film, o), shareHash: () => filmShareHash(), readHash: readFilmHash, openHash: openFilmHash,
+  optimise: optimiseNow, search: searchNow, working: filmWork, stop: filmStop, undo, redo, csv: () => filmCsv(film), coat: () => filmToCoat(film), saveToCloud, link: () => filmLink, forFace: () => filmFor, share: shareFilm, example: openFilmExample, dataSet: () => filmDataSet(film), exportData: filmExportData, tab: setFilmTab, field: o => filmField(film, o), tolerance: () => tolNow(), yield: () => filmYieldResult(), specPdf: o => filmSpecPdf(film, o), shareHash: () => filmShareHash(), readHash: readFilmHash, openHash: openFilmHash,
 };

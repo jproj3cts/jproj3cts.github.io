@@ -30,6 +30,7 @@ import { binCache } from './screen-stats.js';
 import { cdiv, cmul } from '../../../shared/core/numeric.js';
 import { besselJn } from '../core/special.js';
 import { compileSignalFunction } from '../core/mask.js';
+import { driveReachOf } from './drive-reach.js';
 import { loopOf, loopSeeds, loopStand, loopState, loopSystem } from './loop.js';
 
 export const ELEC_YELLOW = '#f2c14e';
@@ -1553,12 +1554,12 @@ function applyDrive(el, v, port) {
   else if (el.type === 'chopper') el._closed = !(v > 0.5);
 }
 /* trace the bench with something changed, read it, and put everything back as it was */
-function withOptics(apply, read) {
+function withOptics(apply, read, trace = traceSceneRaw) {
   traceScene();
   const keep = { T: lastTrace, K: lastTraceKey, ms: lastTraceMs, V: VSRC };
   const snap = project.elements.map(e => [e, Object.assign({}, e)]);
   drv.hold++;                                       // from the parts at rest: each drive is set by hand here
-  try { apply(); levelSets = setsOf(snap); traceSceneRaw(); return read(); } finally {
+  try { apply(); levelSets = setsOf(snap); trace(); return read(); } finally {
     drv.hold--; levelSets = null;
     for (const [e, s] of snap) { for (const k of Object.keys(e)) if (!(k in s)) delete e[k]; Object.assign(e, s); }
     setLastTrace(keep.T); setLastTraceKey(keep.K); setLastTraceMs(keep.ms); setVSRC(keep.V);
@@ -2158,7 +2159,10 @@ function opticalRun(drives, dets) {
 function opticalAt(drives, dets) {
   // (the bench traced at a level and read; given up, on the page, once it has had its time)
   let levels = 0, lost = false, dropped = false;
-  const level = (apply, read) => { hooks.jobSaid({ level: ++levels }); if (DRV.until && performance.now() > DRV.until) throw DRV_LATE; return withOptics(apply, read); };
+  const level = (apply, read, way) => { hooks.jobSaid({ level: ++levels }); if (DRV.until && performance.now() > DRV.until) throw DRV_LATE; return withOptics(apply, read, way); };
+  // (each level after the first with the light alone that its drives can change, where that can be told: engines/drive-reach.js)
+  const reach = driveReachOf(drives.map(d => d.el), dets.map(D => D.el));
+  const at = apply => (reach ? level(() => { apply(); reach.level(); }, read, reach.trace) : level(apply, read));
   FL.want.clear(); readLate.clear();
   // (drives on one output, their signals the same: one variable, that sets them all)
   const chops = drives.filter(d => !d.S), analog = [], same = new Map();
@@ -2168,15 +2172,16 @@ function opticalAt(drives, dets) {
   }
   const setTo = (d, v) => { for (const q of d.all) applyDrive(q.el, v, q.port); };
   const atMean = skip => { for (const d of analog) if (d !== skip) setTo(d, d.S.dc); };
-  const read = () => { dropped = dropped || lastTrace.dropped > 0; return dets.map(readDet); };
+  let ref = null;
+  const read = () => { dropped = dropped || lastTrace.dropped > 0; return reach && ref ? reach.read(j => readDet(dets[j]), ref) : dets.map(readDet); };
   // the beat notes on each photodiode as the drives stand at their means (the light's own tones move with a drive too: a
   // laser's frequency on a cavity's line moves its sidebands' beat)
   let beats = null;
   const beatOf = D => (D.ch ? qpdTones(D.el, D.ch) : pdSignal(D.el).tones).map(t => ({ f: t.f, amp: t.amp, ph: t.ph, incoh: t.incoh }));
-  const ref = drives.length ? level(() => atMean(null), () => { beats = dets.map(D => D.el.mmw && !D.el.mmw.part ? null : beatOf(D)); return read(); }) : read();
+  ref = drives.length ? level(() => { atMean(null); if (reach) reach.mean(); }, () => { beats = dets.map(D => D.el.mmw && !D.el.mmw.part ? null : beatOf(D)); return read(); }, reach ? reach.traceMean : undefined) : read();
   const per = [], vars = [], notes = [];       // (vars: what moves the light, with its table, for the ones that do so together)
   for (const d of chops) {
-    const shut = level(() => { atMean(null); applyDrive(d.el, 0); }, read), W = chopWave(d.el, 1);
+    const shut = at(() => { atMean(null); applyDrive(d.el, 0); }), W = chopWave(d.el, 1);
     // P = P_shut + (P_open - P_shut) w(t)
     vars.push({ d, kind: 'chop', S: W, sd: 0, lo: 0, hi: 1, xs: [0, 1], ys: [shut, ref] });
     per.push(dets.map((_, j) => { const S = scaled(W, ref[j] - shut[j], 'W'); S.dc += shut[j]; return S; }));
@@ -2196,7 +2201,7 @@ function opticalAt(drives, dets) {
     // a laser's power, driven where it stays above zero, on a bench where nothing saturates: the
     // light everywhere is exactly in proportion to it, so its two ends give the whole straight line
     if (d.all.length === 1 && linearDrive(d, lo, hi)) {
-      const [y0, y1] = [lo, hi].map(v => level(() => { atMean(d); setTo(d, v); }, read));
+      const [y0, y1] = [lo, hi].map(v => at(() => { atMean(d); setTo(d, v); }));
       vars.push({ d, kind: 'line', S, sd, lo, hi, xs: [lo, hi], ys: [y0, y1] });
       per.push(dets.map((_, j) => {
         const k = (y1[j] - y0[j]) / (hi - lo), out = zero('W');
@@ -2207,7 +2212,7 @@ function opticalAt(drives, dets) {
       }));
       continue;
     }
-    const tb = driveTable(lo, hi, v => level(() => { atMean(d); setTo(d, v); }, read));
+    const tb = driveTable(lo, hi, v => at(() => { atMean(d); setTo(d, v); }));
     if (!tb) {
       lost = true;
       notes.push('The light changes with ' + d.el.name + '\u2019s drive faster than ' + DRIVE_LVMAX + ' levels across its swing can follow: not worked out');
@@ -2277,11 +2282,11 @@ function opticalAt(drives, dets) {
   }
   // several at once: together where they change each other's light
   const pend = () => FL.want.size > 0 || readLate.size > 0;
-  const puts = vars.length > 1 && !vars.includes(null) && !pend() ? drivesTogether(vars, per, dets, ref, L => level(() => {
-    const at = new Map(L.map(([i, v]) => [vars[i].d, v]));
-    for (const d of analog) setTo(d, at.has(d) ? at.get(d) : d.S.dc);
-    for (const d of chops) if (at.has(d) && !at.get(d)) applyDrive(d.el, 0);
-  }, read), pend, notes) : null;
+  const puts = vars.length > 1 && !vars.includes(null) && !pend() ? drivesTogether(vars, per, dets, ref, L => at(() => {
+    const set = new Map(L.map(([i, v]) => [vars[i].d, v]));
+    for (const d of analog) setTo(d, set.has(d) ? set.get(d) : d.S.dc);
+    for (const d of chops) if (set.has(d) && !set.get(d)) applyDrive(d.el, 0);
+  }), pend, notes) : null;
   if (puts && puts.lost) lost = true;
   const R = new Map();
   // (readings of the field still being worked out: those detectors' light is too, and is asked for)

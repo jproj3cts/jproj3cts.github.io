@@ -3686,7 +3686,11 @@ function bxWallParts(doc) {
 /* is a wall open at (u along it, v up it)? Through one of its holes, or past its edge */
 const bxWallOpen = (el, u, v) => Math.abs(u) > el.wall.len / 2 || Math.abs(v) > el.outer / 2 || el.wall.holes.some(([hu, hv, r]) => (u - hu) * (u - hu) + (v - hv) * (v - hv) < r * r);
 /* and how far inside an opening (positive) or onto the plate (negative) that point is: the field's mask */
-const bxWallMargin = el => (u, v) => Math.max(Math.abs(u) - el.wall.len / 2, Math.abs(v) - el.outer / 2, ...el.wall.holes.map(([hu, hv, r]) => r - Math.hypot(u - hu, v - hv)));
+const bxWallMargin = el => (u, v) => {
+  let m = Math.max(Math.abs(u) - el.wall.len / 2, Math.abs(v) - el.outer / 2);
+  for (const q of el.wall.holes) { const d = q[2] - Math.hypot(u - q[0], v - q[1]); if (d > m) m = d; }      // (asked thousands of times a trace: no list made)
+  return m;
+};
 /* what of the boxes the light depends on: the covered ones' walls and holes */
 const bxLightKey = doc => JSON.stringify((doc.boxes || []).filter(b => b.collapsed && b.wall).map(b => [b.id, b.wall, b.angle, b.floor, b.holes || null]));
 /* the holes are placed again after a change made by hand (the page says so: setBxDue), and for a covered box that has none yet */
@@ -21015,6 +21019,82 @@ function addField(F0, F1, share, S0, S1, xr, xi, ii, o) {
 function addWhole(F0, F1, lit, n0, n, S0, S1, o) {
   for (let q = 0; q < n; q++) if (lit[n0 + q] === 1) { S0[o + q] += F0[q]; S1[o + q] += F1[q]; }
 }
+/* ==========================================================================
+   Which of many things a ray can meet at all: each held as a circle on the bench that everything of it lies inside,
+   whatever its height, and a ray as its line seen from above. What a query leaves out the ray cannot meet; what it gives
+   (in the order the things were listed, so that ties fall as they would) is then met exactly by whoever asked.
+   Up to a few dozen circles are gone through one by one; more are sorted by where they stand, halves of halves, and only
+   the halves the line crosses are opened.
+   ========================================================================== */
+const REACH_LEAF = 8, REACH_FEW = 48;
+
+/* circles: [x, y, radius] each (a radius may be Infinity: always given) */
+function reachIndex(circles) {
+  const n = circles.length, cx = new Float64Array(n), cy = new Float64Array(n), cr = new Float64Array(n), always = [], some = [];
+  circles.forEach(([x, y, r], i) => {
+    // (a hair over, so that rounding never leaves out what is met at the very edge)
+    cx[i] = x; cy[i] = y; cr[i] = r * (1 + 1e-9) + 1e-3;
+    (Number.isFinite(x + y + r) ? some : always).push(i);
+  });
+  const G = { n, cx, cy, cr, out: new Int32Array(n), count: 0, tree: null, always, order: null };
+  if (some.length > REACH_FEW) {
+    // the tree, flat: a node's box, then where its two halves are, or the run of circles it holds
+    const order = Int32Array.from(some), tree = [];
+    const build = (a, b) => {
+      const at = tree.length;
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for (let k = a; k < b; k++) { const i = order[k]; x0 = Math.min(x0, cx[i] - cr[i]); x1 = Math.max(x1, cx[i] + cr[i]); y0 = Math.min(y0, cy[i] - cr[i]); y1 = Math.max(y1, cy[i] + cr[i]); }
+      tree.push(x0, y0, x1, y1, a, b, -1);
+      if (b - a > REACH_LEAF) {
+        const by = x1 - x0 > y1 - y0 ? cx : cy;
+        order.subarray(a, b).sort((i, j) => by[i] - by[j] || i - j);
+        const m = (a + b) >> 1;
+        build(a, m);                                    // (its first half stands right after it)
+        tree[at + 6] = build(m, b);
+      }
+      return at;
+    };
+    build(0, order.length);
+    G.tree = Float64Array.from(tree); G.order = order;
+  }
+  return G;
+}
+const reachStack = new Int32Array(256);
+/* Those a ray from (px, py) along (dx, dy) can meet, ahead of it: their numbers in G.out, G.count of them, in order.
+   (dx, dy) is the ray's direction as seen from above, of any length: a ray straight up has none, and meets what it
+   stands in. */
+function reachAlong(G, px, py, dx, dy) {
+  const { cx, cy, cr, out } = G, h2 = dx * dx + dy * dy, h = Math.sqrt(h2);
+  let n = 0;
+  const take = i => {
+    const ex = cx[i] - px, ey = cy[i] - py, r = cr[i];
+    if (h2 < 1e-24) { if (ex * ex + ey * ey <= r * r || h2 > 0) out[n++] = i; return; }
+    const q = ex * dy - ey * dx;
+    if (q * q > r * r * h2 || ex * dx + ey * dy < -r * h) return;
+    out[n++] = i;
+  };
+  if (!G.tree) { for (let i = 0; i < G.n; i++) if (Number.isFinite(cr[i])) take(i); else out[n++] = i; G.count = n; return G; }
+  const T = G.tree, order = G.order, S = reachStack, flat = h2 < 1e-24;
+  let top = 0;
+  S[top++] = 0;
+  while (top) {
+    const k = S[--top];
+    if (!flat) {
+      // the line against the node's box: the box's own circle is no closer than its middle's distance off the line
+      const mx = (T[k] + T[k + 2]) / 2 - px, my = (T[k + 1] + T[k + 3]) / 2 - py, wx = (T[k + 2] - T[k]) / 2, wy = (T[k + 3] - T[k + 1]) / 2;
+      const reach = wx * Math.abs(dy) + wy * Math.abs(dx), q = mx * dy - my * dx;
+      if (Math.abs(q) > reach * (1 + 1e-12) + 1e-12) continue;
+      if (mx * dx + my * dy < -(wx * Math.abs(dx) + wy * Math.abs(dy)) * (1 + 1e-12) - 1e-12) continue;
+    }
+    if (T[k + 6] < 0) { for (let j = T[k + 4]; j < T[k + 5]; j++) take(order[j]); continue; }
+    S[top++] = k + 7; S[top++] = T[k + 6];
+  }
+  for (const i of G.always) out[n++] = i;
+  // (back in the order they were listed)
+  for (let a = 1; a < n; a++) { const v = out[a]; let b = a - 1; while (b >= 0 && out[b] > v) { out[b + 1] = out[b]; b--; } out[b + 1] = v; }
+  G.count = n;
+  return G;
+}
 /* a hole through a face (s.hole): inside it there is no surface, so the light goes on to the next. Nor is a stacked
    surface there where another of its stack is the surface met (stackOrder: a spot set into a face, a primary round a window).
    Layers over the same ring are all there (stackMet): which of them a ray meets first is the way it comes (layerIn) */
@@ -22057,6 +22137,15 @@ function cylOut(s) {
   if (!s._co) { const S = s.cylS; Object.defineProperty(s, '_co', { value: { c: S.c || 0, k: S.k || 0, a2: S.a2 || 0, A: S.A || [], odd: S.odd }, enumerable: false }); }
   return s._co;
 }
+/* how far a cylinder curved up and down reaches along its axis, either way from its vertex */
+function cylSpan(s) {
+  if (!Object.prototype.hasOwnProperty.call(s, '_cx')) {               // (its own: a surface carried on past its rim reaches further)
+    let lo = 0, hi = 0;
+    for (let i = 0; i <= 64; i++) { const v = rawSag(cylOut(s), s.semi * (i / 32 - 1)); if (v < lo) lo = v; if (v > hi) hi = v; }
+    Object.defineProperty(s, '_cx', { value: [lo - 1e-9, hi + 1e-9], enumerable: false });
+  }
+  return s._cx;
+}
 // the sag of a surface at y across and h up from its centre: a surface of revolution about its
 // axis (an off-axis segment's parent's axis), or a cylinder's profile up and down
 function sag3(s, y, h) {
@@ -22109,12 +22198,7 @@ function intersect3(s, px, py, h0, dx, dy, u, tmin) {
   px -= s.z;
   let xmin = s.xmin - s.z, xmax = s.xmax - s.z;
   if (s.cylS) {
-    if (!Object.prototype.hasOwnProperty.call(s, '_cx')) {               // (its own: a surface carried on past its rim reaches further)
-      let lo = 0, hi = 0;
-      for (let i = 0; i <= 64; i++) { const v = rawSag(cylOut(s), s.semi * (i / 32 - 1)); if (v < lo) lo = v; if (v > hi) hi = v; }
-      Object.defineProperty(s, '_cx', { value: [lo - 1e-9, hi + 1e-9], enumerable: false });
-    }
-    [xmin, xmax] = s._cx;
+    [xmin, xmax] = cylSpan(s);
   }
   let t0 = tmin, t1 = Infinity;
   const slab = (p, d, lo, hi) => {
@@ -22187,12 +22271,13 @@ function tipFace(s, px, py, h0, dx, dy, u, tmin) {
   if (t === null) return null;
   return { t, y: fy + gy * t, z: qz + ez * t, gx };
 }
-function intersectTip(s, px, py, h0, dx, dy, u, tmin) {
+// (shut: a plate with openings met as if it had none)
+function intersectTip(s, px, py, h0, dx, dy, u, tmin, shut) {
   const H = tipFace(s, px, py, h0, dx, dy, u, tmin);
   if (!H) return null;
   const { t, y, z } = H;
   if (inHole(s, y, z)) return null;
-  if (s.open && s.open(y, z)) return null;                 // a plate with openings (a box's lid): through one, or past its edge
+  if (!shut && s.open && s.open(y, z)) return null;                 // a plate with openings (a box's lid): through one, or past its edge
   // a face with an outline of its own (a corner cube's). Where its faces meet, a ray meets two or three of them at one
   // point: each is met in turn from the last with no way between them (see tMin), and a face the ray is already
   // leaving is not met again there
@@ -22622,6 +22707,34 @@ function plateSurf(s, side, nm, z, Dz, aC) {
   return surfMade(Object.assign(Object.create(s), { kind: 'mask', z, flat: true, c: 0, ph: null, coatAt: null,
     maskFn: (u, v, lam) => [aR2 ? Math.exp(-0.5 * Dz * (aR2(u * u + v * v) - aC)) : 1, Dz * grDelta(G, u * u + v * v) / (lam || nm * 1e-6)] }), s, 'plate', side, nm, z, Dz, aC);
 }
+/* A trace of some of the light only, or one that notes the way of all of it (engines/drive-reach.js). only: the sources
+   traced, by id, '' standing for the light out of the fibre tips. log: each source's legs, by the same names (a beam's
+   with its radius at each end). What is not light, a probe, has none */
+const traceWay = { only: null, log: null };
+/* the circles a part's surfaces lie inside as it stands now, with the bench it is on */
+const partCircles = el => surfsPlaced(el, frame(el)).map(s => { const [x, y, r] = surfCircle(s, false); return { bn: el.bench, x, y, r }; });
+/* The circle on the bench a surface lies inside, however it is tipped and whatever its height (engines/reach.js): [x, y,
+   radius]. For a beam's reference ray (beam) the face carried on past its rim, as such a ray meets it (extendedSurf). An
+   opaque body is met by a beam by the beam's whole width (solidAhead), not by its ray: anywhere. */
+function surfCircle(s, beam) {
+  if (s.mesh) return beam && s.kind === 'absorb' ? [0, 0, Infinity] : [s.el.x, s.el.y, Math.hypot(...meshSize(s.el)) / 2];
+  const e = beam && !s.facet && splittable(s) ? extendedSurf(s) : s;
+  let x = Math.max(Math.abs(e.xmin), Math.abs(e.xmax));
+  if (e.cylS) { const [lo, hi] = cylSpan(e); x = Math.max(x, Math.abs(s.z + lo), Math.abs(s.z + hi)); }
+  if (!s.tilt) return [s.f.ox, s.f.oy, Math.hypot(x, e.semi)];
+  // tipped: its height comes into the plane with it (a corner cube's face reaches back to the cube's corner)
+  if (s.clip && !(s.retro > 0)) return [0, 0, Infinity];
+  const up = Math.max(e.semi, zHalf(s.el, e.semi), s.zr || 0, s.retro || 0);
+  return [s.f.ox, s.f.oy, Math.hypot(x, e.semi, up) + Math.hypot(s.f.ox - s.ef.ox, s.f.oy - s.ef.oy)];
+}
+const segCircle = ({ f, sg }) => { const [x, y] = toWorld(f, (sg[0] + sg[2]) / 2, (sg[1] + sg[3]) / 2); return [x, y, Math.hypot(sg[2] - sg[0], sg[3] - sg[1]) / 2]; };
+/* a part's surfaces where it stands (f its frame). Tipped out of the plane, each is met in its tipped frame (see
+   intersectTip); a face with a tilt of its own, a corner cube's, has the part's tip and roll in it already (core/stl.js) */
+function surfsPlaced(el, f) {
+  const ss = elementSurfaces(el);
+  for (const s of ss) { s.f = s.lf ? subFrame(f, s.lf) : f; if (s.ownTip !== undefined) { s.tilt = true; s.tip = s.ownTip; s.roll = 0; s.ef = f; } else if ((el.tip || el.roll) && !s.mesh) { s.tilt = true; s.tip = (el.tip || 0) * deg; s.roll = (el.roll || 0) * deg; s.ef = f; } }
+  return ss;
+}
 /* every surface light can meet on each bench as its parts now stand, their rims and housings, and where each link plane leads */
 function benchSurfs() {
   // each bench's surfaces on their own: a ray meets only those of the bench it is on
@@ -22635,10 +22748,8 @@ function benchSurfs() {
     const surfs = surfsBy.get(el.bench), segs = segsBy.get(el.bench);
     if (!surfs) continue;
     const f = frame(el);
-    const ss = elementSurfaces(el);
-    // a part tipped out of the plane: each surface met in its tipped frame (see intersectTip)
-    // (a face with a tilt of its own, a corner cube's: the part's tip and roll are in it already, core/stl.js)
-    for (const s of ss) { s.f = s.lf ? subFrame(f, s.lf) : f; if (s.ownTip !== undefined) { s.tilt = true; s.tip = s.ownTip; s.roll = 0; s.ef = f; } else if ((el.tip || el.roll) && !s.mesh) { s.tilt = true; s.tip = (el.tip || 0) * deg; s.roll = (el.roll || 0) * deg; s.ef = f; } surfs.push(s); }
+    const ss = surfsPlaced(el, f);
+    surfs.push(...ss);
     if (el.type === 'link') linkSurf.set(el.id, ss[0]);
     if (el.type === 'lens' && !el.tip && !el.roll) for (const sg of lensEdges(el, ss)) segs.push({ f, sg, el: el.id });
     // a Lamp with a size: its body takes the light that comes back to it (a reflector's, another lamp's)
@@ -22660,14 +22771,22 @@ function benchSurfs() {
     linkTo.set(L[0].id, { el: L[1], s: linkSurf.get(L[1].id) });
     linkTo.set(L[1].id, { el: L[0], s: linkSurf.get(L[0].id) });
   }
-  return { surfsBy, segsBy, bodiesBy, facetsBy, linkTo };
+  // what of a bench a ray can meet: its surfaces' circles, those as a beam meets them, and the rims' (each made when first asked for)
+  const near = new Map(), nearOf = (bn, k) => {
+    const id = k + bn;
+    if (!near.has(id)) near.set(id, reachIndex(k === 'e' ? (segsBy.get(bn) || []).map(segCircle) : (surfsBy.get(bn) || []).map(s => surfCircle(s, k === 'b'))));
+    return near.get(id);
+  };
+  return { surfsBy, segsBy, bodiesBy, facetsBy, linkTo, nearOf };
 }
 /* (the driven parts stand where their drives put them for the length of the trace, and at rest again after) */
 function traceSceneOnce() { const rest = ELEC.driveOn(); try { return traceSceneAsPosed(); } finally { rest(); } }
 function traceSceneAsPosed() {
   ensureBenches(project);
   rfNotes.clear(); outlines.clear();
-  const NONE = [], { surfsBy, segsBy, bodiesBy, facetsBy, linkTo } = benchSurfs();
+  const way = traceWay.log, some = traceWay.only;
+  if (way) way.clear();
+  const NONE = [], { surfsBy, segsBy, bodiesBy, facetsBy, linkTo, nearOf } = benchSurfs();
 
   statsCache.clear();
   diffCache.clear();
@@ -22723,7 +22842,7 @@ function traceSceneAsPosed() {
   for (const src of project.elements) if (src.type === 'source') { syncSplit(src); srcPw[src.id] = src.power; }
   const runSources = list => {
   for (const src of list) {
-    if (src.type !== 'source') continue;
+    if (src.type !== 'source' || some && !src.virtual && !some.has(src.id)) continue;
     // a copy split from a laser launches as part of the laser's launch, with its own share
     // of power and its phase against it
     const root = splitRoot(src), launch = root.id;
@@ -22999,7 +23118,10 @@ function traceSceneAsPosed() {
         }
         if (facet) { best = (facet.s.facet.O[0] - px) * facet.s.facet.n[0] + (facet.s.facet.O[1] - py) * facet.s.facet.n[1] + (facet.s.facet.O[2] - zh) * facet.s.facet.n[2]; best /= dx * facet.s.facet.n[0] + dy * facet.s.facet.n[1] + (uz || 0) * facet.s.facet.n[2]; hit = facet.s; }
         else if (atLayer) { best = 0; hit = atLayer; }
-        else for (const s of surfs) {
+        // (only the surfaces its line comes near: the rest it cannot meet. All of them to a branch that meets one part's face as
+        // if it had no rim)
+        else for (let R = forceEl || zoneS ? null : reachAlong(nearOf(bn, isQ ? 'b' : 'r'), px, py, dx, dy), iR = 0, nR = R ? R.count : surfs.length; iR < nR; iR++) {
+          const s = surfs[R ? R.out[iR] : iR];
           if (atLayer === false && s.el === last.el && s.stack === last.stack) continue;
           // in a graded glass the ray can meet nothing but its own lens's faces (and steps there many times)
           if (gr && s.el !== gr.s.el) continue;
@@ -23056,7 +23178,7 @@ function traceSceneAsPosed() {
             tt = null;
           }
           else if (s.tilt && s.open && (!chief || probe) && tt === null && s.el.type === 'stop') {       // (a stop tipped or rolled the same: its plate met, had it no opening)
-            const to = intersectTip(Object.create(s, { open: { value: null } }), ...toLocal(s.ef, px, py), zh - zOf(s.el), ...toLocalDir(s.ef, dx, dy), uz, tMin(s));
+            const to = intersectTip(s, ...toLocal(s.ef, px, py), zh - zOf(s.el), ...toLocalDir(s.ef, dx, dy), uz, tMin(s), true);
             if (to !== null && probe) (opened || (opened = [])).push([to, s]);
             else if (to !== null) (thru || (thru = [])).push(s.el.id, to);
           }
@@ -23080,7 +23202,8 @@ function traceSceneAsPosed() {
             if (te !== null && te < nearT) { nearT = te; near = s; }
           }
         }
-        if (!atLayer && !facet) for (const g of segs) {
+        if (!atLayer && !facet && segs.length) for (let R = reachAlong(nearOf(bn, 'e'), px, py, dx, dy), iR = 0; iR < R.count; iR++) {
+          const g = segs[R.out[iR]];
           if (g.el && (g.el === skipEl || g.el === forceEl)) continue;       // its rim is no rim to these
           if (g.lamp && bounce === 0 && g.el === src.id) continue;            // a lamp's light leaving it (from all its heights) is not taken back by its own outline
           if (gr && g.el !== gr.s.el.id) continue;
@@ -23156,6 +23279,11 @@ function traceSceneAsPosed() {
           if (isQ && gr.at && gr.at !== true && gr.len - gr.done >= gr.slab / 2) grPlate(gr.slab);
           bounce--;
           continue;
+        }
+        if (way && !probe) {
+          const id = src.virtual ? '' : src.id, L = Math.min(best, 1e6), wAt = z => { const b = isQ && beamAt(z, qi, nCur, nm, m2Env(src)); return b ? b.w : isQ ? Infinity : 0; };
+          if (!way.has(id)) way.set(id, []);
+          way.get(id).push({ bn, x: px, y: py, dx, dy, L, w0: wAt(qr), w1: wAt(qr + L) });
         }
         // a particle's probe ray: what it meets first, and how far off; it goes no further
         if (src.vProbe) { src.vProbe[vK] = hit ? { el: hitSeg ? hit.el : hit.el.id, t: best, rim: hitSeg } : null; break; }
@@ -24103,7 +24231,7 @@ function traceSceneAsPosed() {
   let net = fibreNetCached();
   // on a second pass, what the tips sent out last pass, which already includes the light
   // that came back into them
-  const vs = tipCarry || tipSources(net);
+  const vs = some && !some.has('') ? [] : tipCarry || tipSources(net);
   setVSRC(new Map(vs.map(v => [v.id, v])));
   if (vs.length) runSources(vs);
   // Behind a screen that ends the light there is none to measure, only what stands there: a probe stopped after one (by a
@@ -24204,6 +24332,7 @@ function traceSceneAsPosed() {
   afterTrace();
 }
 function afterTrace() {
+  if (traceWay.only) return;                   // (some of the light only, for a reading: not the bench as anyone sees it)
   // when the set of cavities changes, the panels that show them are rebuilt
   if (!TEST_MODE && !IN_WORKER && typeof findCavities === 'function') {
     const sig = findCavities().map(c => c.id).join('/');
@@ -24334,6 +24463,100 @@ function paraxial(el, nm) {
    from trace to trace on this page (fibre networks, lasers, vapour cells, crystals) */
 const TW_FREE = new Set(['source', 'lens', 'mirror', 'screen', 'stop', 'mask', 'prism', 'cube', 'crystal', 'waveplate', 'polariser', 'grating',
   'filter', 'faraday', 'isolator', 'detector', 'ccd', 'aom', 'eom', 'link', 'draw']);
+/* ==========================================================================
+   What light a moving part can change, so that a drive's levels are traced with that light alone (engines/elec.js
+   opticalAt: a bench is traced at every level of every drive).
+   Light from different sources does not act on light in the parts traced here, so a source whose light comes nowhere near
+   what moved goes the same way with the same power as before. A bench is traced once whole with its drives at their means,
+   each source's way noted leg by leg (traceWay, engines/trace.js). Then for a level: the parts that stand or work
+   otherwise than they did; the sources whose light comes near one of them, as it was or as it is now; the photodiodes that
+   light falls on; and every other source that falls on those too. Those sources are traced, exactly as in the whole
+   bench, those photodiodes read, and the rest read what they did. Light found somewhere else than expected (a mirror
+   turned it onto another photodiode) has the level traced whole. The light a fibre network sends out of its tips is one
+   source here, with whatever feeds it.
+   Not where one light does act on another, or a reading asks for more than the light that lands: a gain medium, a vapour
+   cell, a doubling crystal, a particle, a mod's part, a horn, the diffracted field.
+   ========================================================================== */
+const ACTS = new Set(['gain', 'cell', 'nlc', 'particle']);
+const NET = '';                             // the light out of the fibre tips, as traceWay names it
+const inNet = el => el.type === 'fcomp' || el.type === 'pic' || el.type === 'fibre';
+const LEG_WIDE = 5;                             // a beam's light, counted out to this many of its radii (e^-50 of it lies beyond)
+const driveReach = { off: false, part: 0, whole: 0, none: 0 };      // (off and the counts: for the tests)
+
+/* Does a leg of light come within a circle? leg: { bn, x, y, dx, dy (as seen from above), L, w0, w1 (a beam's radius at its two ends) } */
+function legMeets(l, x, y, R) {
+  const h = Math.hypot(l.dx, l.dy), ex = x - l.x, ey = y - l.y, W = LEG_WIDE * Math.max(l.w0, l.w1);
+  if (!(W < Infinity)) return true;
+  if (h < 1e-12) return Math.hypot(ex, ey) <= R + W;
+  const ux = l.dx / h, uy = l.dy / h, len = l.L * h, s = ex * ux + ey * uy, q = Math.abs(ex * uy - ey * ux);
+  const at = Math.max(0, Math.min(len, s));
+  if (Math.hypot(q, s - at) > R + W) return false;
+  if (!W || !(len > 0)) return true;
+  // (a beam is no wider anywhere than the straight sides from its one end to its other: the circle against those)
+  const k = LEG_WIDE * (l.w1 - l.w0) / len;
+  return Math.abs(k) >= 1 || q * Math.sqrt(1 - k * k) <= R + Math.max(0, LEG_WIDE * l.w0 + k * s);
+}
+const meets = (legs, circles) => circles.some(c => legs.some(l => l.bn === c.bn && legMeets(l, c.x, c.y, c.r)));
+
+/* The bench's driven parts and photodiodes, or null where it is always traced whole. mean() once the drives are at their
+   means, then traceMean(); level() once they are at a level, then trace(), and read(one, ref): each photodiode by one(j),
+   or as it was at the means */
+function driveReachOf(movers, dets) {
+  if (driveReach.off || lightMode() === 'field' || MODS.packs.size) return null;
+  const E = project.elements, sources = E.filter(e => e.type === 'source');
+  if (sources.length < 2 || E.some(e => ACTS.has(e.type) || e.mmw || e.mod)) return null;
+  const known = E.slice(), detIds = [...new Set(dets.map(d => d.id))].map(id => E.find(e => e.id === id));
+  const turns = movers.some(m => m.type === 'mirror');
+  let was = null, rest = null, falls = null, plan = null, ways = null;
+  const fallsOn = W => {                     // each source's photodiodes, and whether it feeds the fibres
+    const F = new Map(), tips = E.filter(e => e.type === 'fibre').flatMap(partCircles), spots = detIds.filter(d => !inNet(d)).map(d => [d.id, partCircles(d)]);
+    for (const [id, legs] of W) F.set(id, { dets: new Set(spots.filter(([, C]) => meets(legs, C)).map(([d]) => d)), net: id !== NET && meets(legs, tips) });
+    return F;
+  };
+  const noted = fn => { traceWay.log = new Map(); try { fn(); return traceWay.log; } finally { traceWay.log = null; } };
+  const kin = new Map(sources.map(e => [e.id, splitRoot(e).id]));
+  return {
+    mean() { was = new Map(E.map(e => [e, Object.assign({}, e)])); rest = new Map((turns ? known : [...new Set(movers)]).map(e => [e, partCircles(e)])); },
+    traceMean() { ways = noted(traceSceneRaw); falls = lastTrace.truncated ? null : fallsOn(ways); },
+    level() {
+      plan = null;
+      if (!falls) return;
+      const same = (e, s) => { const k = Object.keys(e); return k.length === Object.keys(s).length && k.every(q => e[q] === s[q]); };
+      const moved = new Set(E.filter(e => !same(e, was.get(e)))), light = new Set(), circles = [];
+      let net = false;
+      for (const e of [...moved]) {
+        if (inNet(e)) { net = true; continue; }
+        const now = partCircles(e), then = rest.get(e);
+        if (!then) return;                                   // (moved by no drive known here)
+        // (a part that itself stands elsewhere may touch another, whose face there is then another face)
+        const s = was.get(e), stands = ['x', 'y', 'z', 'angle', 'tip', 'roll'].some(k => e[k] !== s[k]);
+        circles.push(...now, ...then);
+        if (stands) for (const [o, C] of rest) if (o !== e && C.some(c => [...now, ...then].some(m => m.bn === c.bn && Math.hypot(m.x - c.x, m.y - c.y) <= m.r + c.r))) circles.push(...C);
+        if (e.type === 'source') for (const q of sources) if (kin.get(q.id) === kin.get(e.id)) light.add(q.id);
+      }
+      for (const [id, legs] of ways) if (!light.has(id) && meets(legs, circles)) light.add(id);
+      const hit = new Set();
+      // (the light that changes, into the fibres and out of them again)
+      if (net || light.has(NET) || [...light].some(id => falls.get(id)?.net)) { light.add(NET); detIds.forEach(d => inNet(d) && hit.add(d.id)); }
+      for (const id of light) for (const d of falls.get(id)?.dets || []) hit.add(d);
+      const need = new Set(light);
+      for (const [id, f] of falls) if ([...f.dets].some(d => hit.has(d))) need.add(id);
+      if (need.has(NET) || detIds.some(d => inNet(d) && hit.has(d.id))) { need.add(NET); for (const [id, f] of falls) if (f.net) need.add(id); }
+      plan = { need, hit, net: light.has(NET), none: !light.size, all: sources.every(e => need.has(e.id)) };
+    },
+    trace() {
+      if (!plan || plan.all) { plan = null; driveReach.whole++; traceSceneRaw(); return; }
+      if (plan.none) { driveReach.none++; return; }          // (no light comes near what moved)
+      let W;
+      traceWay.only = plan.need;
+      try { W = noted(traceSceneRaw); } finally { traceWay.only = null; }
+      // (light gone where it did not go before, among light not traced here: the whole bench)
+      const F = fallsOn(W), stray = [...F.values()].some(f => (f.net && !plan.net) || [...f.dets].some(d => !plan.hit.has(d)));
+      if (stray || lastTrace.truncated) { plan = null; driveReach.whole++; traceSceneRaw(); } else driveReach.part++;
+    },
+    read: (one, ref) => dets.map((d, j) => (!plan || plan.hit.has(d.id) ? one(j) : ref[j]))
+  };
+}
 /* ==========================================================================
    A phosphor screen's glow: where the light lands now (the excitation), and what the face shows,
    which follows the light up at once and fades exponentially, with the decay time, once it moves
@@ -35690,12 +35913,12 @@ function applyDrive(el, v, port) {
   else if (el.type === 'chopper') el._closed = !(v > 0.5);
 }
 /* trace the bench with something changed, read it, and put everything back as it was */
-function withOptics(apply, read) {
+function withOptics(apply, read, trace = traceSceneRaw) {
   traceScene();
   const keep = { T: lastTrace, K: lastTraceKey, ms: lastTraceMs, V: VSRC };
   const snap = project.elements.map(e => [e, Object.assign({}, e)]);
   drv.hold++;                                       // from the parts at rest: each drive is set by hand here
-  try { apply(); levelSets = setsOf(snap); traceSceneRaw(); return read(); } finally {
+  try { apply(); levelSets = setsOf(snap); trace(); return read(); } finally {
     drv.hold--; levelSets = null;
     for (const [e, s] of snap) { for (const k of Object.keys(e)) if (!(k in s)) delete e[k]; Object.assign(e, s); }
     setLastTrace(keep.T); setLastTraceKey(keep.K); setLastTraceMs(keep.ms); setVSRC(keep.V);
@@ -36295,7 +36518,10 @@ function opticalRun(drives, dets) {
 function opticalAt(drives, dets) {
   // (the bench traced at a level and read; given up, on the page, once it has had its time)
   let levels = 0, lost = false, dropped = false;
-  const level = (apply, read) => { hooks.jobSaid({ level: ++levels }); if (DRV.until && performance.now() > DRV.until) throw DRV_LATE; return withOptics(apply, read); };
+  const level = (apply, read, way) => { hooks.jobSaid({ level: ++levels }); if (DRV.until && performance.now() > DRV.until) throw DRV_LATE; return withOptics(apply, read, way); };
+  // (each level after the first with the light alone that its drives can change, where that can be told: engines/drive-reach.js)
+  const reach = driveReachOf(drives.map(d => d.el), dets.map(D => D.el));
+  const at = apply => (reach ? level(() => { apply(); reach.level(); }, read, reach.trace) : level(apply, read));
   FL.want.clear(); readLate.clear();
   // (drives on one output, their signals the same: one variable, that sets them all)
   const chops = drives.filter(d => !d.S), analog = [], same = new Map();
@@ -36305,15 +36531,16 @@ function opticalAt(drives, dets) {
   }
   const setTo = (d, v) => { for (const q of d.all) applyDrive(q.el, v, q.port); };
   const atMean = skip => { for (const d of analog) if (d !== skip) setTo(d, d.S.dc); };
-  const read = () => { dropped = dropped || lastTrace.dropped > 0; return dets.map(readDet); };
+  let ref = null;
+  const read = () => { dropped = dropped || lastTrace.dropped > 0; return reach && ref ? reach.read(j => readDet(dets[j]), ref) : dets.map(readDet); };
   // the beat notes on each photodiode as the drives stand at their means (the light's own tones move with a drive too: a
   // laser's frequency on a cavity's line moves its sidebands' beat)
   let beats = null;
   const beatOf = D => (D.ch ? qpdTones(D.el, D.ch) : pdSignal(D.el).tones).map(t => ({ f: t.f, amp: t.amp, ph: t.ph, incoh: t.incoh }));
-  const ref = drives.length ? level(() => atMean(null), () => { beats = dets.map(D => D.el.mmw && !D.el.mmw.part ? null : beatOf(D)); return read(); }) : read();
+  ref = drives.length ? level(() => { atMean(null); if (reach) reach.mean(); }, () => { beats = dets.map(D => D.el.mmw && !D.el.mmw.part ? null : beatOf(D)); return read(); }, reach ? reach.traceMean : undefined) : read();
   const per = [], vars = [], notes = [];       // (vars: what moves the light, with its table, for the ones that do so together)
   for (const d of chops) {
-    const shut = level(() => { atMean(null); applyDrive(d.el, 0); }, read), W = chopWave(d.el, 1);
+    const shut = at(() => { atMean(null); applyDrive(d.el, 0); }), W = chopWave(d.el, 1);
     // P = P_shut + (P_open - P_shut) w(t)
     vars.push({ d, kind: 'chop', S: W, sd: 0, lo: 0, hi: 1, xs: [0, 1], ys: [shut, ref] });
     per.push(dets.map((_, j) => { const S = scaled(W, ref[j] - shut[j], 'W'); S.dc += shut[j]; return S; }));
@@ -36333,7 +36560,7 @@ function opticalAt(drives, dets) {
     // a laser's power, driven where it stays above zero, on a bench where nothing saturates: the
     // light everywhere is exactly in proportion to it, so its two ends give the whole straight line
     if (d.all.length === 1 && linearDrive(d, lo, hi)) {
-      const [y0, y1] = [lo, hi].map(v => level(() => { atMean(d); setTo(d, v); }, read));
+      const [y0, y1] = [lo, hi].map(v => at(() => { atMean(d); setTo(d, v); }));
       vars.push({ d, kind: 'line', S, sd, lo, hi, xs: [lo, hi], ys: [y0, y1] });
       per.push(dets.map((_, j) => {
         const k = (y1[j] - y0[j]) / (hi - lo), out = zero('W');
@@ -36344,7 +36571,7 @@ function opticalAt(drives, dets) {
       }));
       continue;
     }
-    const tb = driveTable(lo, hi, v => level(() => { atMean(d); setTo(d, v); }, read));
+    const tb = driveTable(lo, hi, v => at(() => { atMean(d); setTo(d, v); }));
     if (!tb) {
       lost = true;
       notes.push('The light changes with ' + d.el.name + '\u2019s drive faster than ' + DRIVE_LVMAX + ' levels across its swing can follow: not worked out');
@@ -36414,11 +36641,11 @@ function opticalAt(drives, dets) {
   }
   // several at once: together where they change each other's light
   const pend = () => FL.want.size > 0 || readLate.size > 0;
-  const puts = vars.length > 1 && !vars.includes(null) && !pend() ? drivesTogether(vars, per, dets, ref, L => level(() => {
-    const at = new Map(L.map(([i, v]) => [vars[i].d, v]));
-    for (const d of analog) setTo(d, at.has(d) ? at.get(d) : d.S.dc);
-    for (const d of chops) if (at.has(d) && !at.get(d)) applyDrive(d.el, 0);
-  }, read), pend, notes) : null;
+  const puts = vars.length > 1 && !vars.includes(null) && !pend() ? drivesTogether(vars, per, dets, ref, L => at(() => {
+    const set = new Map(L.map(([i, v]) => [vars[i].d, v]));
+    for (const d of analog) setTo(d, set.has(d) ? set.get(d) : d.S.dc);
+    for (const d of chops) if (set.has(d) && !set.get(d)) applyDrive(d.el, 0);
+  }), pend, notes) : null;
   if (puts && puts.lost) lost = true;
   const R = new Map();
   // (readings of the field still being worked out: those detectors' light is too, and is asked for)
@@ -89136,7 +89363,7 @@ function wireAutosave() {
 }
 // Generated by build.mjs from news.mjs: what the page shows under Help › What’s new. Do not edit: add an entry in news.mjs.
 const NEWS = [
-  ["1.1","12 October 2026",["<b>Several drives at once</b>: a photodiode now follows modulators that change each other’s light together, such as one in each arm of an interferometer. One generator on both arms moves nothing, and two generators give their sums and differences. Before, their effects were always multiplied, two lasers modulated onto one photodiode included. A drive carrying two unrelated frequencies is followed too.","<b>Driven parts</b> stand on the bench where their signal puts them: lasers, AOMs, EOMs, fibre stretchers, chip phase shifters and mirrors on a piezo, as steering mirrors did. A drive of 5 Hz or slower, a chopper’s too, moves its part once you press <b>Play</b> in its panel or on the Sweeps dock, on the same clock as the sweeps. An AOM with 0 V on its RF input now sends nothing into its order.","A <b>photodiode</b> behind a modulator no longer loses its signal where the light is weak enough to cross the bench’s power floor. The copies split from a modulated laser are modulated with it.","A <b>steering mirror</b> on a slow drive keeps time with sweeps and the scope’s Roll view, and a sweep’s diffracted field can be rendered ahead with the mirror moving. With the field shown the mirror used to stop most of its fields from ever being drawn; now each is worked out once and shown again every cycle.","In <b>3D</b> the view turns about its middle and goes with the hand: drag down and the bench comes down, seen from higher up (it went the other way). Going back to 2D leaves the view as it was. A mirror’s back and edge are grey, so it no longer looks like a lens.","<b>Copies</b> made by Duplicate and Paste go to the nearest free place, where they landed on the parts they were copied from.","<b>Panels</b> put away with View › Panels stay away until you press Show panels at the bench’s edge. The overview map moves out of the way of parts, and Map brings it back. Names with no room are left out in 3D and on a small 2D view.","The note about <b>saving your bench</b> no longer opens while you build. <b>Undo</b> stops at the file or example you opened; the bench before it is in File › Versions kept in this browser.","A part picked <b>as soon as a file opens</b> no longer leaves the bench half a panel to one side at the next visit.","The <b>wheel over a plot</b> in a panel scrolls the panel. Ctrl and the wheel, or a pinch, zoom the plot.","<b>Sweeps</b> in rays and Gaussian beams move in about 30 steps a second, where they moved in 24 places a cycle. A map in a sweep can be drawn against each step’s own brightest point.","On a bench slow to trace, a <b>playing sweep</b> shows each step with that step’s own light scattered by its particles, where it could show another step’s.","On the <b>Scan</b> tab, ∿ picks the setting to scan, and From and To are typed there. Scan closes a servo’s loop unless you turn that off.","A screen’s <b>irradiance map</b> gives each pixel’s mean where the light has finer detail, so fringes too fine for it no longer show as false, wider ones.","<b>Fibres and horns</b> in the diffracted field: the light coupled in is right when a little stray light is present. Some couplings read 12 to 25% more than before.","Beams cut by the same edge now <b>interfere</b>, and an opaque part behind a lens stops the light that passed it. In the levitated trap example the two ports read 821 mW and almost nothing, where both read 410.5 mW.","A <b>laser followed for hundreds of round trips</b> no longer freezes the page for a minute or more: what its screens and photodiodes read is worked out in the background, many times faster.","The <b>Cavity</b> card gives the finesse and linewidth of the mode itself, with the coatings’ own below. The Fox-Li example’s finesse is 16.65, where it read 62,830.","The <b>spectroscopy</b> and DAVLL examples show their dispersive signal on a scope, and the lock-in example no longer opens overloaded. A source says when its rays and its waist are not of one beam, and the Trap tab when a sphere is too large for its pull to be exact.","<b>Dragging on a large bench</b> is smoother: the part stays under the pointer, its light stays drawn in full and catches up, and this holds while sweeps play. The diffracted field stays drawn too, its figures dimmed until they are current. Letting go of a part on a large bench no longer holds the page."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],534],
+  ["1.1","12 October 2026",["<b>Large benches</b> trace several times faster: a bench of 24 lasers, each with its modulator and photodiode, takes 0.05 s where it took 0.4 s, and what its photodiodes read with every modulator driven takes about 3 s where it took 3 minutes. No reading changes.","<b>Several drives at once</b>: a photodiode now follows modulators that change each other’s light together, such as one in each arm of an interferometer. One generator on both arms moves nothing, and two generators give their sums and differences. Before, their effects were always multiplied, two lasers modulated onto one photodiode included. A drive carrying two unrelated frequencies is followed too.","<b>Driven parts</b> stand on the bench where their signal puts them: lasers, AOMs, EOMs, fibre stretchers, chip phase shifters and mirrors on a piezo, as steering mirrors did. A drive of 5 Hz or slower, a chopper’s too, moves its part once you press <b>Play</b> in its panel or on the Sweeps dock, on the same clock as the sweeps. An AOM with 0 V on its RF input now sends nothing into its order.","A <b>photodiode</b> behind a modulator no longer loses its signal where the light is weak enough to cross the bench’s power floor. The copies split from a modulated laser are modulated with it.","A <b>steering mirror</b> on a slow drive keeps time with sweeps and the scope’s Roll view, and a sweep’s diffracted field can be rendered ahead with the mirror moving. With the field shown the mirror used to stop most of its fields from ever being drawn; now each is worked out once and shown again every cycle.","In <b>3D</b> the view turns about its middle and goes with the hand: drag down and the bench comes down, seen from higher up (it went the other way). Going back to 2D leaves the view as it was. A mirror’s back and edge are grey, so it no longer looks like a lens.","<b>Copies</b> made by Duplicate and Paste go to the nearest free place, where they landed on the parts they were copied from.","<b>Panels</b> put away with View › Panels stay away until you press Show panels at the bench’s edge. The overview map moves out of the way of parts, and Map brings it back. Names with no room are left out in 3D and on a small 2D view.","The note about <b>saving your bench</b> no longer opens while you build. <b>Undo</b> stops at the file or example you opened; the bench before it is in File › Versions kept in this browser.","A part picked <b>as soon as a file opens</b> no longer leaves the bench half a panel to one side at the next visit.","The <b>wheel over a plot</b> in a panel scrolls the panel. Ctrl and the wheel, or a pinch, zoom the plot.","<b>Sweeps</b> in rays and Gaussian beams move in about 30 steps a second, where they moved in 24 places a cycle. A map in a sweep can be drawn against each step’s own brightest point.","On a bench slow to trace, a <b>playing sweep</b> shows each step with that step’s own light scattered by its particles, where it could show another step’s.","On the <b>Scan</b> tab, ∿ picks the setting to scan, and From and To are typed there. Scan closes a servo’s loop unless you turn that off.","A screen’s <b>irradiance map</b> gives each pixel’s mean where the light has finer detail, so fringes too fine for it no longer show as false, wider ones.","<b>Fibres and horns</b> in the diffracted field: the light coupled in is right when a little stray light is present. Some couplings read 12 to 25% more than before.","Beams cut by the same edge now <b>interfere</b>, and an opaque part behind a lens stops the light that passed it. In the levitated trap example the two ports read 821 mW and almost nothing, where both read 410.5 mW.","A <b>laser followed for hundreds of round trips</b> no longer freezes the page for a minute or more: what its screens and photodiodes read is worked out in the background, many times faster.","The <b>Cavity</b> card gives the finesse and linewidth of the mode itself, with the coatings’ own below. The Fox-Li example’s finesse is 16.65, where it read 62,830.","The <b>spectroscopy</b> and DAVLL examples show their dispersive signal on a scope, and the lock-in example no longer opens overloaded. A source says when its rays and its waist are not of one beam, and the Trap tab when a sphere is too large for its pull to be exact."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],535],
   ["1.0","28 September 2026",["The free edition. An <b>examples gallery</b> with a picture of each bench, and a search.","<b>Guided tours</b>: focus a laser beam, and build a Michelson interferometer, step by step on a tab of their own.","<b>Earlier versions</b> (Open ▾): this browser keeps copies of your project as you work, and before you open something else.","<b>Embed</b> a live bench in a web page or course notes, from the Share link dialog.","A shared link opens with a bar to keep the bench, or go straight back to your own work.","A <b>Cite</b> button, and a licence page.","Short pulses, nonlinear optics, vapour cells and optical traps are no longer beta: each is now checked on the validation page. Polarisation spectroscopy, optical lattices and the gas damping of levitated particles stay in beta until they are checked too.","An <b>Experimental features</b> switch (under the toolbar): new features arrive there, off until you turn them on, before they reach beta.","<b>Photonic circuits</b> (experimental): grating couplers, directional couplers, MMIs, rings, phase shifters and on-chip photodiodes, joined by waveguides on a green palette, with a spectrum view; TE near 1550 nm, checked on the validation page against closed forms and SAX.","A <b>validation page</b> that runs JEKray against published results and independent codes in your browser. Vapour cells now use Alcock et al.’s vapour pressures, which put about 2.5% fewer atoms in a rubidium cell at 50 °C than before."],null,10],
   ["Before 1.0","23–27 September 2026",["Beams split where they cross an element’s edge: the part that misses carries on.","Aberration analysis across the field: Seidel and Zernike terms, spot diagrams, field curvature and distortion, with the chief ray aimed through the stop.","Nonlinear optics (beta): frequency doubling in PPLN and PPKTP, self-phase modulation and solitons in fibre.","Atoms and traps (beta): rubidium, caesium and potassium vapour cells, saturated absorption, Zeeman shifts (DAVLL, Faraday filters, polarisation spectroscopy), dipole traps, lattices, tweezers and levitated particles.","Short pulses (beta): spectral phase through glass, prisms, gratings, chirped mirrors and fibre; compressors and stretchers.","Lasers that settle at their output power; fibre subsystems with PM and multimode fibre and amplifiers.","Higher-order modes (Hermite–Gauss, Laguerre–Gauss, vortices) and SLM masks.","An optimiser over several parameters and goals, and tolerancing.","Tabs of benches joined by link planes; share links; an AI assistant guide; background tracing for big benches."],null,9]
 ];

@@ -124,6 +124,17 @@ In code shared with JEKsuite:
 - **FB-86** use. A Restore in Files empties the open tab's Undo, unsaid. (F2D)
 - **FB-87** use. "Saved to the cloud" does not say that no version is kept; Earlier versions cannot be told apart. (F2D, F4P, F5S)
 
+Part H, 27 Dec 2026, on c30cd33's page (6 visits: 3 done, 3 partly). **Reproduced** by another agent. Marks: start 5.8, find 5.2, clear 3.7, trust 4.5, again 5.2. Met again: FB-7 nine times (every odd
+input is changed or refused unsaid but an unknown glass), FB-47 five, FB-70 five.
+- **FB-88** number. The PDF's witness instruction leaves out the polarisation: a mirror ordered at s ≥ 99.5% is 96.1% for p, so a good part measured unpolarised fails. (H1P, H5E)
+- **FB-89** number. The merit is taken at 41 wavelengths, the table beside it at 121, both with the band's ends at full weight: a ten-layer mirror's merit 0.115, right 0.104. (H5E)
+- **FB-90** number. Default limits can have the mean looser than the largest: R mean ≤ 6.4 with R max ≤ 5.7 (as in FB-73). (H3S)
+- **FB-91** number. λ₀ outside the glass's range is told as "the band runs 100–650 nm" when the band is 450-650. (H3S)
+- **FB-92** number. A layer 1 mm thick gets three decimals though its fringes fall between the points. (H3S)
+- **FB-93** use. At 1024 × 700 the layers' λ/4 and ✕, the last columns of three tables; at 1366 the ⓘ (17 × 12 px, contrast 3.6), plot numbers of 9.3 px, the witness tick 13 px. (H4D)
+- **FB-94** use. The plots: "nm 550:"; blue and orange are angles on the left, s and p on the right; the key leaves out the polarisation; the bare surface is not drawn. (H5E, H6S)
+- **FB-95** use. The reflectance needed cannot be given with the target; Make it filled in 99.4 where 99.5 was wanted. (H1P)
+
 Met by the agent that checked the first repairs:
 - **FB-50** number. From 28 layers the PDF's page 1 sends the maker to page 2 for the curves, which are on page 3 or later.
 - **FB-51** number. Where the glass has no index Make it says that the design misses 3 limits, and the PDF is made as an order reading "<= —".

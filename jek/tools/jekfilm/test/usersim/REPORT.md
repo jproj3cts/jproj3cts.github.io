@@ -1,0 +1,33 @@
+# The Coating designer's QA campaign: findings, 27 Dec 2026
+
+56 visits. 47 people did the whole job, 9 part of it. **Every figure they ended with was right but where FB-6 (repaired) or FB-56 was the cause.** The stack model agrees with a separate calculation to
+rounding, and a coating reads the same on a JEKray bench but for the faults in `FOR-JEKRAY-QA.md`. `FILM-BUGS.md` has 95 entries. No one lost work for good; four ways to lose or misplace it were found.
+
+| Average mark, of 7 | All 56 |
+|---|---|
+| Easy to start | 5.9 |
+| Would use again | 5.2 |
+| Easy to find things | 5.1 |
+| Trust | 4.4 |
+| Clear what it is doing | 4.1 |
+
+What costs trust is what the page leaves unsaid.
+
+## What would help most, in order (about how many visits met it)
+1. Say what the figures assume; films with real dispersion (19). 2. Limits that belong to the person (18). 3. Edit the stack as a stack (19). 4. Searches that can be trusted (13).
+5. An order sheet that stands alone (10). 6. One design, tied to its face (6). 7. Plots that can be read (12). 8. Plain words (18). 9. Say when what was typed is changed (3).
+10. Versions and files that can be told apart (9).
+
+## Decisions for the owner
+Everything else is repaired without asking. None of these changes what a saved coating is or reads.
+
+1. **The films' indices.** Each film has one index at every wavelength. *Recommended:* say so now, on the page and in the PDF; then, as a piece of its own agreed with JEKray's side, published n(λ) for the
+   named films, in new coatings only, and a table of one's coater's own.
+2. **Editing layers.** *Recommended:* insert, move, repeat a pair a number of times, type in quarter waves; a quarter wave stays one when its material changes.
+3. **Limits.** *Recommended:* the reflectance needed given on the Design tab; each limit may have its own wavelengths or be left out; T min and a limit at λ₀ offered; automatic ones marked. New optional
+   fields in the file, which older pages pass over.
+4. **Choose materials** changes the stack at once. *Recommended:* it asks first which materials it may use.
+5. **Optimise thicknesses** can stop at a poor answer. *Recommended:* it tries several starts, with Stop. Slower.
+6. **λ₀ changed** leaves the layers as they were. *Recommended:* leave them, say so, and offer to rescale them.
+7. **Presets.** *Recommended:* a mirror's preset sets the target to High reflector; the V-coat is of SiO2 and Ta2O5 and reaches zero at λ₀, in place of "Mid index".
+8. **Plots and small windows.** *Recommended:* a mirror's plot opens on the scale its curve needs, s and p can be drawn over the band, larger numbers, and the layers' buttons always in sight.

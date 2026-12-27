@@ -1,6 +1,6 @@
 import { layerK, layerN, qwot } from '../core/coatings.js';
 import { FILM_TARGETS, coatedAt, filmCurvesQ, filmSpec, indexNotes, layerMaterial, noFigures, subLabelOf, subNoIndex, thickFringes } from '../core/film.js';
-import { MAKE_DURABILITY, drawingNote, limText, makeLimits, meanAngles, mediumText, noSide, runsKnown, runsShare, specNum, splitPols, suggestedLimits } from '../core/film-make.js';
+import { MAKE_DURABILITY, drawingNote, limText, makeLimits, meanAngles, mediumText, noSide, runsKnown, runsShare, specNum, splitPols, suggestedLimits, unjudgedWords } from '../core/film-make.js';
 
 /* ==========================================================================
    The coating specification: what a coater needs, the coating and the substrate it is on and no more, as a PDF of A4
@@ -12,6 +12,8 @@ import { MAKE_DURABILITY, drawingNote, limText, makeLimits, meanAngles, mediumTe
    The pages alone, from the coating and what is given with it (o: date, tol a tolerance run, yield its yield), so JEKray
    builds the same pages for a coated lens face (Make the part). Saving them is JEKfilm's io/film-spec.js.
    ========================================================================== */
+/* whether a limit, or a figure, is on a mean */
+const isMean = r => /mean/.test(r.key);
 const FP_W = 595, FP_H = 842, FP_M = 48, FP_INK = '#1a1a1a', FP_SOFT = '#666', FP_RULE = '#cfcfcf';
 function stext(g, t, x, y, o) {
   o = o || {};
@@ -136,10 +138,11 @@ function specPages(PageContext, f, o, named) {
   spara(pg, judged + (rows.length ? ' The coating is accepted when each limit below is met over its wavelengths' + (s.theta > s.theta0 ? ' at every angle, a mean being over the wavelengths at one angle.' : '.')
     : ' No limits on its performance are ordered. These are the design’s own figures, for information, and no conditions of acceptance.'));
   if (none) spara(pg, none + ': the design has no figures' + (rows.length ? ', and meets no limit.' : '.'));
+  else if (unjudgedWords(rows)) spara(pg, 'The design cannot be judged by every limit. ' + unjudgedWords(rows) + '.');
   pg.y += 4;
-  const said = r => r.label.replace(' at λ₀', '') + ' (%)';
+  const isJudged = r => !r.why, said = r => r.label.replace(' at λ₀', '') + ' (%)';
   if (rows.length) stable(pg, [{ label: 'Quantity', w: 134 }, { label: 'Wavelengths', w: 120 }, { label: 'Limit', w: 90, align: 'right', mono: true }, { label: 'Design gives', w: 90, align: 'right', mono: true }, { label: '', w: 65 }],
-    rows.map(r => [said(r), r.where, (r.op === 'le' ? '≤ ' : '≥ ') + (isFinite(r.value) ? r.value : '—'), limText(r.design, r.op, r.value), r.ok ? 'met' : isFinite(r.design) ? 'NOT MET' : '—']));
+    rows.map(r => [said(r), r.where, (r.op === 'le' ? '≤ ' : '≥ ') + (isFinite(r.value) ? r.value : '—'), r.why ? '' : limText(r.design, r.op, r.value), r.why ? 'cannot be judged' : r.ok ? 'met' : 'NOT MET']));
   else if (gives.length) stable(pg, [{ label: 'Quantity', w: 134 }, { label: 'Wavelengths', w: 120 }, { label: 'Design gives', w: 90, align: 'right', mono: true }], gives.map(r => [said(r), r.where, limText(r.design, r.op)]));
   if (meanAngles(gives, s)) spara(pg, 'The design’s ' + meanAngles(gives, s) + '.');
   if (splitPols(f, s)) spara(pg, (rows.length ? 'The limits are' : 'These are') + ' on the mean of s and p, which differ at an angle: the design reflects ' + splitPols(f, s) + '.');
@@ -148,7 +151,7 @@ function specPages(PageContext, f, o, named) {
   shead(pg, 'Durability');
   spara(pg, MAKE_DURABILITY[M.durability] + '.');
   shead(pg, 'Verification');
-  const from = Math.min(s.lo, ...rows.map(r => r.on[0])), to = Math.max(s.hi, ...rows.map(r => r.on[1]));      // (a limit's own wavelengths too)
+  const from = Math.min(s.lo, ...rows.filter(isJudged).map(r => r.on[0])), to = Math.max(s.hi, ...rows.filter(isJudged).map(r => r.on[1]));      // (a limit's own wavelengths too, where there is a curve to compare with)
   const T = rows.some(r => r.q === 'T'), light = !(s.theta > 0) ? '' : s.pol === 'avg' ? ', in s and in p, their mean to be compared with the ' + (rows.length ? 'limits' : 'design') + ',' : ', in ' + s.pol + '-polarised light';
   spara(pg, M.witness ? 'Measure the reflectance' + (T ? ' and the transmittance' : '') + ' of a witness sample from the same run over ' + N(from) + '–' + N(to) + ' nm at ' + (s.theta > s.theta0 ? N(s.theta0) + '° and ' + N(s.theta) + '°' : N(s.theta0) + '°') + light + (air ? (light.endsWith(',') ? ' in air,' : ', in air,') : (light.endsWith(',') ? '' : ',') + ' with its coated face in the incident medium (n = ' + N(s.n0) + '), not in air, where the same coating reflects differently,') + ' and send the measured curve' + (T ? 's' : '') + ' with the parts. The design curves to compare it with' + (air ? '' : ', for light from that medium,') + ' are on page ' + named.curves + (T && named.T !== named.curves ? ', those of T on page ' + named.T : '') + '.' : 'No witness sample is asked for. The maker’s standard checks of the run apply.');
   if (T) spara(pg, 'T is into the substrate. A reading taken through a whole sample also has in it the reflection at the back face and what the glass absorbs: take both out before comparing it with the limits on T.');
@@ -175,13 +178,13 @@ function specPages(PageContext, f, o, named) {
     // (a band of one wavelength: its point, with a little on either side of it for the limits)
     // (past the band as far as a limit with wavelengths of its own goes; what is judged there and over the band sets the scale)
     const over = C.own || (s.hi > s.lo ? [s.lo, s.hi] : [s.lo * 0.995, s.lo * 1.005]), what = d => q + (d > 0 && s.pol !== 'avg' ? s.pol : '') + ' at ' + N(d) + '°', ink = d => FP_POL[d > 0 ? s.pol : 'avg'];
-    const judged = C.nms.map(nm => nm >= s.lo && nm <= s.hi || rows.some(r => nm >= r.on[0] && nm <= r.on[1])), of = x => x.ys.filter((v, i) => isFinite(v) && (x.xs !== C.nms || judged[i]));
+    const judged = C.nms.map(nm => nm >= s.lo && nm <= s.hi || rows.some(r => !r.why && nm >= r.on[0] && nm <= r.on[1])), of = x => x.ys.filter((v, i) => isFinite(v) && (x.xs !== C.nms || judged[i]));
     const series = [{ label: what(s.theta0), ink: ink(s.theta0), xs: C.nms, ys: C.R0.map(v => 100 * v) }];
     if (C.Rt) series.push({ label: what(s.theta), ink: ink(s.theta), dash: 'long', xs: C.nms, ys: C.Rt.map(v => 100 * v) });
     // (a limit on the largest or the least is a line that no point may cross; one on the mean is no such line, and is on page 1)
     //  Each over its own wavelengths, as far as the plot goes; at one wavelength, a short line there
     const near = (over[1] - over[0]) / 100, seen = r => (s.hi === s.lo && !r.own ? over : r.on[1] > r.on[0] ? r.on : [r.on[0] - near, r.on[0] + near]).map(v => Math.min(over[1], Math.max(over[0], v)));
-    const lines = rows.filter(r => r.q === q && !/mean/.test(r.key)).map(r => ({ r, xs: seen(r) })).filter(x => x.xs[1] > x.xs[0]);
+    const lines = rows.filter(r => r.q === q && !r.why && !isMean(r)).map(r => ({ r, xs: seen(r) })).filter(x => x.xs[1] > x.xs[0]);
     for (const [i, { r, xs }] of lines.entries()) series.push({ label: i ? '' : lines.length > 1 ? 'limits' : r.label.replace('λ₀', N(s.design) + ' nm') + ' limit', ink: '#888', dash: true, xs, ys: [r.value, r.value] });
     const all = series.flatMap(of), top = q === 'T' && Math.max(...all) > 20 ? 100 : Math.min(100, Math.max(0.005, 1.15 * Math.max(...all)));
     splot(pg, FP_M, 240, 190, { title: name + ' against wavelength', xTitle: 'wavelength (nm)', yTitle: q + ' (%)', xr: over, yr: [(q === 'T' ? Math.min(...all) > 80 : s.target === 'hr') ? Math.max(0, Math.floor(Math.min(100, ...all) - 1)) : 0, top], series });
@@ -198,7 +201,7 @@ function specPages(PageContext, f, o, named) {
       run.rows.filter(r => r.key !== 'merit').map(r => { const l = (rows.find(q => q.key === r.key && !q.own) || {}).value; return [r.label + ' (%)', limText(100 * r.nominal, r.op, l), limText(100 * r.median, r.op, l), limText(100 * r.nine, r.op, l)]; }));
     // the yield against page 1's limits: of the same runs (only when the run is this coating's own, as in the page)
     const Y = o.yield || null;
-    if (Y && Y.runs && Y.rows.length) { pg.y += 6; spara(pg, 'Yield: ' + runsShare(Y.pass, Y.runs) + '% of the runs (' + Y.pass + ' of ' + Y.runs + ') meet every limit on page 1. ' + runsKnown(Y.pass, Y.runs)); }
+    if (Y && Y.runs && Y.rows.some(isJudged)) { pg.y += 6; spara(pg, 'Yield: ' + runsShare(Y.pass, Y.runs) + '% of the runs (' + Y.pass + ' of ' + Y.runs + ') meet every limit on page 1' + (Y.rows.every(isJudged) ? '' : ' that can be judged') + '. ' + runsKnown(Y.pass, Y.runs)); }
   }
   return pg;
 }

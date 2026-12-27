@@ -49,3 +49,11 @@ test('in words', () => {
   assert.equal(aimCame({ before: 0.02, after: 0.01 }, []), 'Merit 0.020 to 0.010'); assert.equal(aimCame({ before: 0.02, after: 0.01 }, r(3)), 'Merit 0.020 to 0.010, with all 3 limits met');
   assert.equal(aimCame({ before: 3.5, after: 1.25 }, r(1)), 'Largest miss of a limit 2.500% to 0.250%, with 1 of 3 met'); assert.equal(aimCame({ before: 3.5, after: 0.01 }, r(3)), 'Largest miss of a limit 2.500% to none, with all 3 limits met: merit 0.010');
 });
+test('a limit that cannot be judged is left out of a search and never said to be met; with none that can be, it goes by the merit (FB-130)', () => {
+  const at = (limits, bands) => normFilm({ spec: { lo: 450, hi: 650 }, layers: [{ n: 1.38, d: 90 }, { n: 2.1, d: 125 }, { n: 1.63, d: 80 }], make: { limits, bands } }), IR = [8500, 10000], none = at({ max: 1, tmean: 99 }, { max: IR, tmean: IR }), one = at({ max: 1, mean: 0.3 }, { max: IR }), bare = at({}, {}), only = at({ mean: 0.3 }, {});
+  assert.equal(filmAim(none, filmSpec(none)), FILM_SEARCH);
+  for (const kind of KINDS) {
+    const o = toEnd(filmJob(kind, none)); assert.deepEqual(o, toEnd(filmJob(kind, bare)), kind); assert.match(aimCame(o, rowsOf(none, o.layers)), /^Merit \S+ to \S+$/);
+    const p = toEnd(filmJob(kind, one)); assert.deepEqual(p, toEnd(filmJob(kind, only)), kind); assert.match(aimCame(p, rowsOf(one, p.layers)), /with (the limit met|0 of 1 met)/);
+  }
+});

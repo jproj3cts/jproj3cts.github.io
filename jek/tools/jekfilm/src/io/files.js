@@ -126,7 +126,7 @@ export function filmCsv(f) {
   const lims = makeLimits(f, C.spec, f.make), X = indexNotes(f.layers, coatedAt(C.spec, undefined, lims));
   rows.push(...[...X.sources, X.fixed, ...X.beyond].filter(Boolean).map(t => ['index', t]));
   const gives = r => [isFinite(r.design) ? +r.design.toPrecision(6) : '', r.at ? +r.at.deg.toFixed(3) : ''], info = lims.length ? [] : suggestedLimits(f, C.spec, f.make);
-  if (lims.length) rows.push([], ['limit', 'wavelengths', 'at least or at most (%)', 'the design gives (%)', 'at the angle (deg)'], ...lims.map(r => [r.label, r.where, (r.op === 'le' ? '≤ ' : '≥ ') + (isFinite(r.value) ? r.value : ''), ...gives(r)]));
+  if (lims.length) rows.push([], ['limit', 'wavelengths', 'at least or at most (%)', 'the design gives (%)', 'at the angle (deg)'], ...lims.map(r => [r.label, r.where, (r.op === 'le' ? '≤ ' : '≥ ') + (isFinite(r.value) ? r.value : ''), ...(r.why ? ['cannot be judged: ' + r.why, ''] : gives(r))]));
   else if (info.length) rows.push([], ['no limits are given: what the design gives', 'wavelengths', 'the design gives (%)', 'at the angle (deg)'], ...info.map(r => [r.label, r.where, ...gives(r)]));
   return '﻿' + rows.map(r => r.map(v => (/[",\n]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : v)).join(',')).join('\r\n') + '\r\n';
 }

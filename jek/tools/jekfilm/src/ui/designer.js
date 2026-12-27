@@ -15,7 +15,7 @@ import { CATALOG } from '../../../shared/core/glass-catalog.js';
 import { catalogFind, catalogKey, catalogRange, rangeWords } from '../../../shared/core/glass-cat.js';
 import { linePlotSvg, roundRange } from './plot.js';
 import { searchRun } from '../page/film-search.js';
-import { allLimits, andList, besideLimit, filmYieldOf, limitMet, makeLimits, rangeText, roundNear, roundWorse, runsKnown, runsShare, setLimit, specNum, suggestedLimits, surfaceT, takeLimits, wantSplit } from '../../../shared/core/film-make.js';
+import { allLimits, andList, besideLimit, filmYieldOf, limitMet, makeLimits, rangeText, roundNear, roundWorse, runsKnown, runsShare, setLimit, specNum, suggestedLimits, surfaceT, takeLimits, unjudgedWords, wantSplit } from '../../../shared/core/film-make.js';
 import { TOL_WITHIN } from '../../../shared/core/film-tol.js';
 import { hushTyped, toast } from './bar.js';
 import { endMoved, numBox, refusalsGone, takeTyped } from './num-box.js';
@@ -308,10 +308,11 @@ const placeDeg = (d, spec) => { const g = [spec.theta0 || 0, spec.theta].find(x 
 /* the angles judged, in words, where there is more than one */
 const angleSpan = spec => (spec.theta > (spec.theta0 || 0) ? ' and ' + specNum(spec.theta0 || 0) + '–' + degText(spec.theta) : '');
 /* What the design comes to, plainly, under its plot: whether it meets each limit given, of R and of T, over which wavelengths and angles, and what it gives and
-   where, those it misses first; where none is given, the reflectance furthest from the target. Rounded as Make it has them */
+   where, those it misses first, then those it cannot be judged by, with why; where none is given, the reflectance furthest from the target. Rounded as Make it has them */
 function verdict(spec, lims, q) {
   const at = w => specNum(+w.nm.toFixed(1)) + ' nm' + (spec.theta > (spec.theta0 || 0) ? ' and ' + placeDeg(w.deg, spec) : '');
-  const says = lims.slice().sort((a, b) => a.ok - b.ok).map(r => h('p', { class: r.ok ? 'ok' : 'miss' }, h('b', null, r.ok ? 'Met' : 'Not met'), ': ' + r.label + (r.op === 'le' ? ' ≤ ' : ' ≥ ') + r.value + '% over ' + r.where + angleSpan(spec) + '. The design gives ' + dsLim(r.design, r.op, r.value) + '%' + (r.at.nm === undefined ? spec.theta > (spec.theta0 || 0) ? ', at ' + placeDeg(r.at.deg, spec) + ', the worst angle' : '' : ', at ' + at(r.at)) + '.'));
+  const rank = r => (r.ok ? 2 : r.why ? 1 : 0), one = r => ': ' + limitWords(r) + ' over ' + r.where;
+  const says = lims.slice().sort((a, b) => rank(a) - rank(b)).map(r => (r.why ? h('p', { class: 'unjudged' }, h('b', null, 'Cannot be judged'), one(r) + '. ' + r.why + '.') : h('p', { class: r.ok ? 'ok' : 'miss' }, h('b', null, r.ok ? 'Met' : 'Not met'), one(r) + angleSpan(spec) + '. The design gives ' + dsLim(r.design, r.op, r.value) + '%' + (r.at.nm === undefined ? spec.theta > (spec.theta0 || 0) ? ', at ' + placeDeg(r.at.deg, spec) + ', the worst angle' : '' : ', at ' + at(r.at)) + '.')));
   if (!says.length && q === 'R') { const w = judgedWorst(film.layers, spec); if (w) says.push(h('p', null, w.what[0].toUpperCase() + w.what.slice(1) + ' over ' + rangeText([spec.lo, spec.hi]) + angleSpan(spec) + ': ' + dsLim(100 * w.v, w.op, limitOf(lims, 'R', w.op === 'le' ? 'max' : 'min')[1]) + '%, at ' + at(w) + '.')); }
   return says.length ? h('div', { class: 'film-verdict', id: 'filmVerdict' }, ...says) : null;
 }
@@ -427,10 +428,10 @@ function plotsCard() {
     else series.push({ label: spec.pol === 'avg' ? q + ', ' + deg(d) + ' (mean of s and p)' : q + spec.pol + ', ' + deg(d), cls: spec.pol === 'avg' ? 'mean' : spec.pol, kind, xs: C.nms, ys: pc(ys) });
   }
   // (past the band, on the way to the wavelengths of a limit of its own, nothing is judged, and nothing there sets the scale)
-  const reading = known ? readCoat(film.layers, spec) : null, lims = known ? makeLimits(film, spec, film.make, reading) : [], judged = C.nms.map(nm => nm >= spec.lo && nm <= spec.hi || lims.some(r => nm >= r.on[0] && nm <= r.on[1]));
+  const reading = known ? readCoat(film.layers, spec) : null, lims = known ? makeLimits(film, spec, film.make, reading) : [], judged = C.nms.map(nm => nm >= spec.lo && nm <= spec.hi || lims.some(r => !r.why && nm >= r.on[0] && nm <= r.on[1]));
   const curves = series.flatMap(s => s.ys.filter((y, i) => isFinite(y) && judged[i])), top = Math.max(0, ...curves);
   // the limits given on what is shown; the target where none is given
-  const lines = lims.filter(r => r.q === q);
+  const lines = lims.filter(r => r.q === q && !r.why);
   for (const r of lines) series.push({ label: r.label + (r.op === 'le' ? ' ≤ ' : ' ≥ ') + r.value + '%' + (r.own ? ', ' + r.where : ''), cls: 'tgt', kind: 'dash', xs: r.on, ys: [r.value, r.value] });
   if (C.want && !lines.length) series.push({ label: 'target', cls: 'tgt', kind: 'dash', xs: C.nms, ys: pc(C.want) });
   const S = percentScale([...curves, ...lines.map(r => r.value).filter(v => v >= 80 || v <= 5 * top)], q, bandWhole);
@@ -650,8 +651,10 @@ function layersCard(spec) {
 }
 /* what the searches aim at, in a few words */
 function aimLine() {
-  const n = Object.keys(film.make.limits).length ? makeLimits(film, filmSpec(film), film.make).length : 0;
-  return h('p', { class: 'rt-lsub film-aim', id: 'filmAim' }, n ? 'They aim to meet ' + (n === 1 ? 'the limit' : 'the ' + n + ' limits') + ' you gave, then for the lowest merit.' : 'They aim for the lowest merit, as no limits are given.');
+  // (with no figures at all none of them runs, and the page says why)
+  const spec = filmSpec(film), rows = Object.keys(film.make.limits).length ? makeLimits(film, spec, film.make) : [], can = specKnown(spec) ? rows.filter(r => !r.why) : rows, n = can.length, not = n < rows.length ? unjudgedWords(rows) : '';
+  return h('p', { class: 'rt-lsub film-aim', id: 'filmAim' }, (n ? 'They aim to meet ' + (n === 1 ? 'the limit' : 'the ' + n + ' limits') + ' you gave' + (not ? ' that can be judged' : '') + ', then for the lowest merit.'
+    : 'They aim for the lowest merit, as ' + (not ? rows.length > 1 ? 'none of the limits you gave can be judged.' : 'the limit you gave cannot be judged.' : 'no limits are given.')) + (not ? ' ' + not + '.' : ''));
 }
 /* ---------- the field in the stack: an optional view, shut until asked for; how it is looked at is this browser's, not
    the coating's (nothing of it is saved in the file) ---------- */
@@ -739,7 +742,7 @@ function tolCard() {
     h('thead', null, h('tr', null, ...['', 'Nominal', 'Median', '9 runs in 10'].map((t, k) => h('th', { scope: 'col', class: k ? 'n' : null }, t)))),
     h('tbody', null, ...rows.map(r => h('tr', null, h('th', { scope: 'row', class: 'lbl' }, r[0]), ...r.slice(1).map(v => h('td', { class: 'n mono' }, v))))))));
   const pl = h('div');
-  out.append(h('p', { class: 'rt-lsub' }, sigma + '9 runs in 10 do as well as the last column, or better.' + (filmSpec(film).theta > (filmSpec(film).theta0 || 0) ? ' The table is over all the angles judged, R mean at the worst of them, as Make it is; the plot is at ' + degText(filmSpec(film).theta0 || 0) + '.' : '')), h('div', { class: 'rt-lpair' }, tbl, pl));
+  out.append(h('p', { class: 'rt-lsub' }, sigma + '9 runs in 10 do as well as the last column, or better.' + (filmSpec(film).theta > (filmSpec(film).theta0 || 0) ? ' The table is over all the angles judged, ' + 'R mean at the worst of them, as Make it is; the plot is at ' + degText(filmSpec(film).theta0 || 0) + '.' : '')), h('div', { class: 'rt-lpair' }, tbl, pl));
   const a0 = filmSpec(film).theta0 || 0;
   linePlotSvg(pl, { id: 'tol', H: 190, label: 'Reflectance at ' + degText(a0) + ' over ' + res.tol.runs + ' runs, σ ' + res.tol.sigma + (res.tol.kind === 'rel' ? ' %' : ' nm'), xTitle: 'Wavelength (nm)', yTitle: 'R (%)', xName: 'nm', yUnit: '%',
     yr: percentScale([...res.p5, ...res.p95, ...res.line.R].map(v => 100 * v).filter(isFinite), 'R').yr,
@@ -770,14 +773,16 @@ function yieldPart() {
     out.append(h('p', { class: 'film-yield', id: 'filmYieldNone' }, 'No limits are given, so there is nothing to judge the runs by.'), ...(s.length ? [h('p', { class: 'rt-lsub film-offer' }, 'Suggested: ' + s.map(limitWords).join(', ') + '. ', useThese(s))] : []));
     return out;
   }
-  const ops = { le: '≤ ', ge: '≥ ' }, missed = Y.rows.filter(r => !limitMet(r.nominal, r.op, r.value));
-  out.append(...[h('p', { class: 'film-yield', id: 'filmYieldLine' }, h('strong', { class: 'mono' }, runsShare(Y.pass, Y.runs) + ' %'), ' of ' + Y.runs + ' runs meet every limit (' + Y.pass + ' of ' + Y.runs + ').'),
+  const ops = { le: '≤ ', ge: '≥ ' }, can = Y.rows.filter(r => !r.why), missed = can.filter(r => !limitMet(r.nominal, r.op, r.value));
+  const not = unjudgedWords(Y.rows), left = not ? h('p', { class: 'film-warn', id: 'filmYieldUnjudged' }, not + '.') : null;
+  if (!can.length) { out.append(h('p', { class: 'film-yield', id: 'filmYieldNone' }, 'There is no yield to give: ' + (Y.rows.length > 1 ? 'none of the limits given can be judged.' : 'the limit given cannot be judged.')), left); return out; }
+  out.append(...[h('p', { class: 'film-yield', id: 'filmYieldLine' }, h('strong', { class: 'mono' }, runsShare(Y.pass, Y.runs) + ' %'), ' of ' + Y.runs + ' runs meet every limit' + (not ? ' that can be judged' : '') + ' (' + Y.pass + ' of ' + Y.runs + ').'),
     h('p', { class: 'rt-lsub', id: 'filmYieldKnown' }, runsKnown(Y.pass, Y.runs) + (Y.runs < TOL_WITHIN.runs[1] ? ' More runs narrow that.' : '')),
-    missed.length ? h('p', { class: 'film-warn', id: 'filmYieldDesign' }, 'The design itself, with no error in it, misses ' + andList(missed.map(r => r.label)) + '.') : null,
+    missed.length ? h('p', { class: 'film-warn', id: 'filmYieldDesign' }, 'The design itself, with no error in it, misses ' + andList(missed.map(r => r.label)) + '.') : null, left,
     h('div', { class: 'film-twrap film-perf' }, h('table', { class: 'film-results', id: 'filmYieldTable', 'aria-label': 'Yield' },
       h('thead', null, h('tr', null, ...['Limit (%)', 'Wavelengths', 'Required', 'Nominal', '9 runs in 10', 'Runs meeting it (%)'].map((t, k) => h('th', { scope: 'col', class: k > 1 ? 'n' : null }, t)))),
       h('tbody', null, ...Y.rows.map(r => h('tr', null, h('th', { scope: 'row', class: 'lbl' }, r.label), h('td', null, r.where),
-        ...[ops[r.op] + r.value, dsLim(r.nominal, r.op, r.value), dsLim(r.p10, r.op, r.value), runsShare(r.pass, Y.runs)].map(v => h('td', { class: 'n mono' }, v))))),
+        ...(r.why ? [ops[r.op] + r.value, '', '', 'cannot be judged'] : [ops[r.op] + r.value, dsLim(r.nominal, r.op, r.value), dsLim(r.p10, r.op, r.value), runsShare(r.pass, Y.runs)]).map(v => h('td', { class: 'n mono' }, v))))),
       h('tfoot', null, h('tr', null, h('td', { colspan: '6' }, 'The limits are those given in Make it.')))))].filter(Boolean));
   return out;
 }
@@ -845,7 +850,7 @@ function offerWork(w) {
   if (w.kind === 'tolerance') { filmTol = { key: w.key, ...o }; workNote = { tab: W.tab, text: 'The tolerance run ended before your change, and is of the coating as it was: Undo brings both back, or run it again.' }; }
   else if (!(o.after < o.before)) workNote = { tab: W.tab, text: W.name + ' ended before your change, and had found nothing better.' };
   else {
-    const merits = cameTo(o, was).replace(/^[ML]/, c => c.toLowerCase());
+    const merits = cameTo(o, was).replace(/^[ML]/, c => c.toLowerCase()) + leftOut(o, was);
     workNote = { tab: W.tab, text: W.name + ' ended before your change, for the coating as it was: ' + merits + '.', act: { label: 'Put it in instead of the change', fn: () => {
       workNote = null; edit(f => { f.spec = was.spec; f.layers = o.layers; f.make = { ...f.make, limits: was.make.limits, bands: was.make.bands }; }); toast(W.name + ' put in: ' + merits + '. Undo brings your change back');
     } } };
@@ -872,7 +877,9 @@ async function workOn(kind, land, opts) {
   return out;
 }
 /* what a search came to on a coating (f), in words, with how many of its limits are met */
-const cameTo = (o, f) => aimCame(o, makeLimits({ ...f, layers: o.layers }, filmSpec(f), f.make));
+const foundRows = (o, f) => makeLimits({ ...f, layers: o.layers }, filmSpec(f), f.make), cameTo = (o, f) => aimCame(o, foundRows(o, f));
+/* which limits it could not go by, for the end of those words */
+const leftOut = (o, f) => { const not = unjudgedWords(foundRows(o, f)); return not ? '. ' + not : ''; };
 /* a layer too thin to make, marked in its row; those a search has left are said with what it came to */
 const tooThin = L => !L.metal && L.d < FILM_THIN;
 const thinWords = layers => { const k = layers.flatMap((L, i) => (tooThin(L) ? [i + 1] : [])); return k.length ? '. Layer' + (k.length > 1 ? 's ' : ' ') + k.join(', ') + (k.length > 1 ? ' are' : ' is') + ' under ' + FILM_THIN + ' nm, too thin to make' : ''; };
@@ -898,7 +905,7 @@ export async function searchNow(kind, opts) {
     const better = o.after < o.before, came = cameTo(o, film);
     toast((kind === 'needle' ? (better ? came + ', ' + o.layers.length + ' layers' : 'No layer added helps: this stack is as good as a needle can make it')
       : kind === 'starts' ? (!better ? 'Nothing better from ' + o.starts + ' starts: the coating stays as it was' : came + (o.from > 1 ? ', the best of ' + o.starts + ' starts' : ': of ' + o.starts + ' starts, the best was from where the thicknesses stood'))
-        : better ? came + ', ' + (o.changed ? o.changed + (o.changed === 1 ? ' layer' : ' layers') + ' of another material' : 'the thicknesses alone') : 'No other material helps: these are the best of those ticked') + (better ? thinWords(o.layers) : ''), !better);
+        : better ? came + ', ' + (o.changed ? o.changed + (o.changed === 1 ? ' layer' : ' layers') + ' of another material' : 'the thicknesses alone') : 'No other material helps: these are the best of those ticked') + (better ? thinWords(o.layers) : '') + leftOut(o, film), !better);
   }, opts);
 }
 /* Choose materials asks first which it may use: the list with ticks, kept in this browser by what is not ticked (so one new
@@ -945,6 +952,6 @@ export async function optimiseNow() {
   return workOn('optimise', o => {
     edit(f => { f.layers = o.layers; });
     track('optimise', 'film-thicknesses');
-    toast(cameTo(o, film) + (Object.keys(film.make.limits).length ? ', in ' : ' in ') + o.evals + ' tries' + thinWords(o.layers));
+    toast(cameTo(o, film) + (Object.keys(film.make.limits).length ? ', in ' : ' in ') + o.evals + ' tries' + thinWords(o.layers) + leftOut(o, film));
   });
 }

@@ -7,7 +7,7 @@ import { limitMet, makeLimits } from '../../../shared/core/film-make.js';
    them all, each over its own wavelengths and the angles judged, R and T; then a lower merit without missing one.
    One number says how far a stack has come (aim.merit with no points given), and it is what every step is kept by and what the page tells before and
    after: the merit (at most 1) of a stack that meets them all, else 1 and its largest miss in per cent of the light, by the figures
-   Make it judges by. On the way, over a thickness at a time, the search needs a slope to follow and no step: it goes by the merit plus
+   Make it judges by. A limit the design cannot be judged by is left out. On the way, over a thickness at a time, the search needs a slope to follow and no step: it goes by the merit plus
    AIM_PULL times the misses at the points it reads (a norm that is nearly the largest of them, but bends smoothly from one to another), each limit held in by AIM_IN of
    the room it leaves, as the points miss a little between them. Where the settled stack still misses one, the place it does is read from then on (learn).
    ========================================================================== */
@@ -19,12 +19,13 @@ const missOf = r => (limitMet(r.design, r.op, r.value) ? 0 : Math.abs(r.design -
 export const aimWords = v => (v > 1 ? 'largest miss of a limit ' + largest(v) : 'merit ' + dsFix(v, 3));
 /* what a search came to, by the number it went by, before and after, and how many of the limits given are met now (rows: Make it's, of the layers it found) */
 export function aimCame({ before, after }, rows) {
+  rows = rows.filter(r => !r.why);
   const met = rows.filter(r => r.ok).length, of = rows.length, merits = 'Merit ' + dsFix(before, 3) + ' to ' + dsFix(after, 3), all = (of === 1 ? 'the limit' : 'all ' + of + ' limits') + ' met';
   if (!of) return merits;
   return before <= 1 ? merits + ', with ' + all : 'Largest miss of a limit ' + largest(before) + ' to ' + (after > 1 ? largest(after) + ', with ' + met + ' of ' + of + ' met' : 'none, with ' + all + ': merit ' + dsFix(after, 3));
 }
 export function filmAim(f, spec) {
-  const limits = makeLimits(f, spec, f.make).filter(r => isFinite(r.design)).map(r => {
+  const limits = makeLimits(f, spec, f.make).filter(r => !r.why).map(r => {
     const room = r.op === 'le' ? r.value : 100 - r.value, s = r.op === 'le' ? 1 : -1;
     // (as R, or T, a share of the light: s v is to be at most `most`)
     return { key: r.key, q: r.q, s, most: s * r.value / 100 - AIM_IN * room / 100, mean: /mean/.test(r.key), on: r.on, part: r.own || r.fixed ? null : r.key === 'refl' ? 'refl' : /pass$/.test(r.key) ? 'pass' : 'band' };
@@ -70,7 +71,7 @@ export function filmAim(f, spec) {
     const out = sum ** (1 / AIM_NORM);
     return readMerit(r) + AIM_PULL * (out && out * out / (out + AIM_SOFT));
   }
-  const rowsOf = layers => makeLimits({ ...f, layers }, spec, f.make).filter(r => isFinite(r.design));
+  const rowsOf = layers => makeLimits({ ...f, layers }, spec, f.make).filter(r => !r.why);
   const whole = layers => { const most = Math.max(...rowsOf(layers).map(missOf)); return most > 0 ? 1 + most : filmMerit(layers, spec); };
   return {
     close: AIM_CLOSE,

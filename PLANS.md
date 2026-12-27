@@ -36,17 +36,20 @@ How to keep it:
   2. One drive input a part: on main (26c9596d). `applyDrive` is the one law, and the bench is set by it
      (`driveOn`, `engines/elec.js`); slow drives move on Play (owner, 26 Dec 2026), `ui/drives.js`.
      `test/node/physics-drives-bench.test.mjs` holds the bench's light against the electronics'.
-  3. A fast drive on a wire makes sidebands. Today it makes none: a 20 MHz phase modulator before a 1 m delay reads 0 V
-     from a generator and 3.5 V from its own drive.
+  3. A fast drive on a wire makes sidebands: on main (5a0d8850). `core/fastdrive.js` (a part's law over a drive's
+     cycle, taken apart), `fastPlan` in `engines/elec.js` (which drives go on the light, by the light's time across the bench);
+     mirrors, choppers, horns, noise and servo loops stay with levels. In free space an EOM's own drive runs half a cycle
+     from a generator's (a sign, kept: turning it would turn the lock signals of saved benches).
   4. Several drives at once, and one drive with two unrelated frequencies: on main (500f4ad0; done before 3, owner
      26 Dec 2026). `drivesTogether`, `jointLight` in `engines/elec.js`;
      `test/node/physics-drives-together.test.mjs`. Three unrelated frequencies that all interact are refused.
   5. The three views, on the bench, the scope, the analyser and the detectors.
-  6. Servo loops on the same laws and clock, their solver their own.
-- **Faster tracing** (owner, 27 Dec 2026): branch `claude/faster-tracing`, built. A ray meets only the surfaces its line
-  comes near (`engines/reach.js`), and a drive's level is traced with the light alone it can change
-  (`engines/drive-reach.js`); every trace and reading the same to the last bit. Sweeps and servo loops still trace the
-  whole bench at each step.
+  6. Servo loops on the same laws and clock, their solver their own. (Sweeps and servo loops still trace the whole bench at
+     each step: `engines/drive-reach.js` is for the drives' levels alone.)
+- **The PDVA-Si as JEKray's default Photodetector** (owner, 27 Dec 2026; scope to agree before building). Its page is on the
+  site, coming soon; the part links to it. Its housing and label in 3D and for stray light, both mounting orientations (knob
+  up first), a Hamamatsu S1223 (2.4 x 2.8 mm, the chip 1.3 mm behind the top of its can), eight gains 1.5 kV/A to
+  4.75 MV/A, 3.3 V at most, half into 50 ohm. Bandwidth and noise not known yet: ordinary settings. Saved benches keep theirs.
 - **The reel bug ledger, in batches** (owner, 23 Dec 2026; paused 24 Dec for the modulation work). The first batch and RB-76
   are on main (fc13a9d3, 8eb9612e). Next the rest of the 3D drawing (RB-41/74, 73, 65, 44/60, 57, 64). After it RB-38, 40, 50
   and 70, each with a plan agreed first. The statuses are on `claude/reel-bug-ledger`.

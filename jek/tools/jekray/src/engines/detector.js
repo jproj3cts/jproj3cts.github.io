@@ -15,7 +15,17 @@ import { detectorFieldResult, viaCavity } from './pd-cavity.js';
    ========================================================================== */
 
 /* tones from pairs [{fo, dl, E, root, lp (its line's mW), key, nm}]: same launch pairs at different offsets, and different lasers */
+/* broadband light, an amplifier's ASE or a slice of an LED's: it beats with none but its own sidebands (its noise is counted apart) */
+const wide = r => !!(r.ase || r.slice);
 function beatTones(parts) {
+  // (a fully coherent laser's waves at one offset are one field: a comb's many arrive as one each)
+  const sums = new Map(), own = [];
+  for (const p of parts) {
+    if (cohGamma(p.root)) { own.push(p); continue; }
+    const k = p.key + '|' + p.fo, q = sums.get(k);
+    if (q) p.E.forEach((v, i) => { q.E[i] += v; }); else sums.set(k, Object.assign({}, p, { E: p.E.slice() }));
+  }
+  parts = [...sums.values(), ...own];
   const tones = new Map(), add = (f, re, im, incoh) => {
     const k = (incoh ? 'x' : '') + Math.round(f);
     const t = tones.get(k) || { f, re: 0, im: 0, incoh }; t.re += re; t.im += im; tones.set(k, t);
@@ -29,7 +39,7 @@ function beatTones(parts) {
       // the beat's phase is that of conj(E_a) E_b (cdotc gives E_a conj(E_b))
       const g = cohGamma(a.root), c = cdotc(a.E, b.E), w = 2 * (g ? g(a.dl - b.dl) : 1) * (a.lp || 0);
       add(b.fo - a.fo, w * c[0], -w * c[1], false);
-    } else if (a.root !== b.root) {
+    } else if (a.root !== b.root && !wide(a.root) && !wide(b.root)) {
       // two lasers: their difference in frequency, with the offsets
       let df = C_MM / (b.nm * 1e-6) + b.fo - (C_MM / (a.nm * 1e-6) + a.fo);
       if (df < 0) { [a, b] = [b, a]; df = -df; }
@@ -65,8 +75,7 @@ function fibrePdParts(el, minus) {
   if (!net) return out;
   const byG = net.pd.get(el.id + (minus ? '~' : ''));
   if (!byG) return out;
-  // broadband light (an amplifier's ASE, an LED's slices) makes no beat notes: its noise is counted apart
-  for (const K of net.keys) if (!K.root.ase && !K.root.slice) for (const w of byG.get(K.gk) || []) out.push({ fo: w.fo || 0, dl: w.dl, E: w.E, root: K.root, lp: K.lp, key: K.gk, nm: K.nm });
+  for (const K of net.keys) for (const w of byG.get(K.gk) || []) out.push({ fo: w.fo || 0, dl: w.dl, E: w.E, root: K.root, lp: K.lp, key: K.gk, nm: K.nm });
   return out;
 }
 

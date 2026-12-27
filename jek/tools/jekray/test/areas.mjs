@@ -45,11 +45,11 @@ export const AREAS = {
   },
   fibre: {
     what: 'fibre networks and their parts, electronics, modulators, pulses, vapour cells and nonlinear crystals',
-    src: ['src/engines/fibre.js', 'src/core/bend.js', 'src/core/fbg.js', 'src/engines/fibre-face.js', 'src/engines/elec.js', 'src/engines/drive-reach.js', 'src/engines/loop.js', 'src/engines/pulse.js', 'src/engines/pic.js', 'src/core/cells.js', 'src/core/crystals.js', 'src/core/nlc.js',
+    src: ['src/engines/fibre.js', 'src/core/bend.js', 'src/core/fbg.js', 'src/engines/fibre-face.js', 'src/engines/elec.js', 'src/engines/drive-reach.js', 'src/core/fastdrive.js', 'src/engines/loop.js', 'src/engines/pulse.js', 'src/engines/pic.js', 'src/core/cells.js', 'src/core/crystals.js', 'src/core/nlc.js',
       'src/core/zeeman.js', 'src/core/modulators.js', 'src/core/pulses.js', 'src/ui/elec.js', 'src/ui/pic.js',
       'src/parts/fibre.js', 'src/parts/fcomp.js', 'src/parts/link.js', 'src/parts/elec.js', 'src/parts/aom.js', 'src/parts/eom.js', 'src/parts/cell.js', 'src/parts/crystal.js', 'src/parts/nlc.js', 'src/parts/pic.js', 'src/parts/detector.js', 'src/parts/gain.js',
       'src/ui/parts/fibre.js', 'src/ui/parts/fcomp.js', 'src/ui/parts/link.js', 'src/ui/parts/elec.js', 'src/ui/parts/aom.js', 'src/ui/parts/eom.js', 'src/ui/parts/cell.js', 'src/ui/parts/crystal.js', 'src/ui/parts/nlc.js', 'src/ui/parts/pic.js', 'src/ui/parts/detector.js'],
-    node: ['clipped-loop.test.mjs', 'drive-reach.test.mjs', 'face-sum.test.mjs', 'demos.test.mjs', 'cell-plan.test.mjs', 'physics-gain-aperture.test.mjs', 'physics-fbg.test.mjs', 'suppress.test.mjs', 'arrival-field.test.mjs', 'physics-field-readers.test.mjs', 'physics-elec-regimes.test.mjs', 'physics-drive-parity.test.mjs', 'physics-smooth-readings.test.mjs', 'physics-servo.test.mjs', 'servo-says.test.mjs', 'net-readings.test.mjs'],
+    node: ['clipped-loop.test.mjs', 'compact-instruments.test.mjs', 'drive-reach.test.mjs', 'face-sum.test.mjs', 'demos.test.mjs', 'cell-plan.test.mjs', 'physics-gain-aperture.test.mjs', 'physics-fbg.test.mjs', 'suppress.test.mjs', 'arrival-field.test.mjs', 'physics-field-readers.test.mjs', 'physics-elec-regimes.test.mjs', 'physics-drive-parity.test.mjs', 'physics-smooth-readings.test.mjs', 'physics-servo.test.mjs', 'servo-says.test.mjs', 'net-readings.test.mjs'],
     browser: ['Gratings, fibres, detectors, crystals, filters and gain', 'Fibre networks', 'Fibre extras', 'Modulators and beat notes', 'Sources split from one laser', 'Short pulses',
       'Atomic vapour cells', 'Nonlinear crystals', 'Lasers that settle', 'Custom components', 'Feedback loops'],
   },
@@ -63,7 +63,7 @@ export const AREAS = {
     what: 'the 3D view, STL objects, mates and the field drawn in 3D',
     src: ['src/ui/view3d.js', 'src/core/looks.js', 'src/core/mirror-coat.js', 'src/core/net-size.js', 'src/ui/rf-lens3d.js', 'src/core/stl.js', 'src/core/topview.js', 'src/core/part-solids.js', 'src/core/part-docs.js', 'src/core/holders.js', '../shared/core/step.js', '../shared/io/step-reader.js', 'src/io/step.js', 'src/parts/stl.js', 'src/ui/parts/stl.js', '../../assets/vendor/occt-import-js/',
       'src/core/mates.js', 'src/ui/mate3d.js'],
-    node: ['volume-focus.test.mjs', 'net-size.test.mjs', 'instrument-power.test.mjs', 'instrument-front.test.mjs', 'instrument-more.test.mjs', 'physics-mirror-coat.test.mjs', 'physics-looks.test.mjs', 'zoned.test.mjs', 'step-import.test.mjs', 'cloud-files.test.mjs', 'pro-gate.test.mjs', 'keep.test.mjs', 'mates.test.mjs', 'model-convert.test.mjs', 'holder.test.mjs'],
+    node: ['volume-focus.test.mjs', 'net-size.test.mjs', 'compact-instruments.test.mjs', 'instrument-power.test.mjs', 'instrument-front.test.mjs', 'instrument-more.test.mjs', 'physics-mirror-coat.test.mjs', 'physics-looks.test.mjs', 'zoned.test.mjs', 'step-import.test.mjs', 'cloud-files.test.mjs', 'pro-gate.test.mjs', 'keep.test.mjs', 'mates.test.mjs', 'model-convert.test.mjs', 'holder.test.mjs'],
     browser: ['The 3D view', 'STL objects', 'The field in 3D', 'Mates and groups in 3D'],   // The 3D view is two groups of that name
   },
   'lens-design': {

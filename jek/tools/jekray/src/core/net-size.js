@@ -8,6 +8,9 @@
    [x, y] of a 14 by 9 box). These are typical figures for each kind, not any one product's (the docs say so). A kind not listed
    keeps the schematic symbol's size (core blocks of the electronics, a mod's component). Every benchtop instrument ('case')
    is 300 deep, so a row of them stands flush front and back.
+   compact: the same instrument as a small module, for a bench its case would crowd (el.compact, its Size in its panel):
+   only its body and where its ports stand differ, its inputs on one end and its outputs on the other as a block's are.
+   A new one from the palette is compact; a file that does not say is full size.
    ========================================================================== */
 export const NET_SIZE = {
   fcomp: {
@@ -40,14 +43,14 @@ export const NET_SIZE = {
     eom: { L: 85, D: 15, H: 10, style: 'box' },            // a fibre-coupled electro-optic modulator
   },
   elec: {
-    scope: { L: 320, D: 300, H: 160, style: 'case' },      // a bench oscilloscope
-    spec: { L: 400, D: 300, H: 180, style: 'case' },       // an RF spectrum analyser
-    lockin: { L: 430, D: 300, H: 130, style: 'case' },     // a lock-in amplifier (19-inch)
-    sig: { L: 260, D: 300, H: 105, style: 'case' },        // a function generator
-    dc: { L: 210, D: 300, H: 100, style: 'case' },         // a bench DC supply
-    noise: { L: 210, D: 300, H: 90, style: 'case' },       // a noise source
-    daq: { L: 140, D: 90, H: 25, style: 'box' },           // a USB DAQ
-    servo: { L: 160, D: 120, H: 45, style: 'box' },        // a servo controller (a PID box)
+    scope: { L: 320, D: 300, H: 160, style: 'case', compact: { L: 70, D: 50, H: 25, style: 'box' } },      // a bench oscilloscope
+    spec: { L: 400, D: 300, H: 180, style: 'case', compact: { L: 60, D: 40, H: 25, style: 'box' } },       // an RF spectrum analyser
+    lockin: { L: 430, D: 300, H: 130, style: 'case', compact: { L: 80, D: 60, H: 25, style: 'box' } },     // a lock-in amplifier (19-inch)
+    sig: { L: 260, D: 300, H: 105, style: 'case', compact: { L: 60, D: 40, H: 20, style: 'box' } },        // a function generator
+    dc: { L: 210, D: 300, H: 100, style: 'case', compact: { L: 50, D: 30, H: 20, style: 'box' } },         // a bench DC supply
+    noise: { L: 210, D: 300, H: 90, style: 'case', compact: { L: 50, D: 30, H: 20, style: 'box' } },       // a noise source
+    daq: { L: 140, D: 90, H: 25, style: 'box', compact: { L: 60, D: 40, H: 20, style: 'box' } },           // a USB DAQ
+    servo: { L: 160, D: 120, H: 45, style: 'box', compact: { L: 70, D: 50, H: 25, style: 'box' } },        // a servo controller (a PID box)
     amp: { L: 50, D: 25, H: 18, style: 'box' },            // a connectorised amplifier
     tia: { L: 60, D: 40, H: 25, style: 'box' },            // a transimpedance amplifier module
     comp: { L: 50, D: 30, H: 18, style: 'box' },           // a comparator board in its box
@@ -64,7 +67,11 @@ export const NET_SIZE = {
 };
 /* a tube's fibres leave its ends as pigtails this long before their ports */
 export const PIGTAIL = 6;
-export const netSize = el => (el && NET_SIZE[el.type] && NET_SIZE[el.type][el.type === 'fcomp' && el.kind === 'pd' && el.diode && !el.balanced ? 'pdiode' : el.kind]) || null;
+/* a kind's own body, full size, whatever size this one is drawn */
+export const netFull = el => (el && NET_SIZE[el.type] && NET_SIZE[el.type][el.type === 'fcomp' && el.kind === 'pd' && el.diode && !el.balanced ? 'pdiode' : el.kind]) || null;
+export const netSize = el => { const T = netFull(el); return T && el.compact && T.compact || T; };
+/* a benchtop instrument, by its kind (a compact one too): it has a POWER switch */
+export const netSwitched = el => { const T = netFull(el); return !!T && T.style === 'case'; };
 /* each family's line across a boxed part's plate and an instrument's front: red for the fibre parts and instruments, amber
    for the electronics (the bench's own colours for them: a fibre's ports rose, a wire's gold) */
 export const NET_ACCENT = { fcomp: '#c8282c', elec: '#d0861e' };

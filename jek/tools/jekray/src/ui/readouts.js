@@ -419,7 +419,11 @@ export function updateReadoutsIn(container, el) {
     // (as its drive has it now, as the light on the bench is)
     const rest = ELEC.driveOn(el), sb = eomSidebands(el); rest();
     const tot = sb.reduce((a, [, c]) => a + c[0] * c[0] + c[1] * c[1], 0);
-    const rows = sb.filter(([n]) => Math.abs(n) <= 4).map(([n, c]) => [n === 0 ? 'Carrier' : 'Sideband ' + (n > 0 ? '+' : '\u2212') + Math.abs(n) + ' (' + (n > 0 ? '+' : '\u2212') + fmtHz(Math.abs(n) * el.fm * 1e6) + ')', (100 * (c[0] * c[0] + c[1] * c[1])).toPrecision(4) + '% of the power']);
+    const share = c => (100 * (c[0] * c[0] + c[1] * c[1])).toPrecision(4) + '% of the power', pw = q => q[1][0] ** 2 + q[1][1] ** 2;
+    // (a quick drive on its input writes sidebands of its own: the nine strongest of all, by their offsets)
+    const rows = new Set(sb.map(q => q[0])).size < sb.length
+      ? sb.slice().sort((p, q) => pw(q) - pw(p)).slice(0, 9).sort((p, q) => p[2] - q[2]).map(([, c, f]) => [f ? 'Sideband ' + (f > 0 ? '+' : '\u2212') + fmtHz(Math.abs(f)) : 'Carrier', share(c)])
+      : sb.filter(([n]) => Math.abs(n) <= 4).map(([n, c]) => [n === 0 ? 'Carrier' : 'Sideband ' + (n > 0 ? '+' : '\u2212') + Math.abs(n) + ' (' + (n > 0 ? '+' : '\u2212') + fmtHz(Math.abs(n) * el.fm * 1e6) + ')', share(c)]);
     if (tot < 0.999) rows.push(['Lost', (100 * (1 - tot)).toPrecision(3) + '%']);
     parts = [rows, el.emode === 'amplitude' ? 'Shares of the power that goes in, at the bias set' + (ELEC.drivesOf(el).length ? ' and where its drive has it.' : '.') : 'Shares of the power that goes in: J\u2099(\u03b2)\u00b2.'];
   } else if (el.type === 'grating') {

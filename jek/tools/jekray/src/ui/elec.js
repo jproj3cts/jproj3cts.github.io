@@ -163,6 +163,8 @@ function elecDraw(el, sel) {
   // which ports are named on the bench: any on a side with more than one, and any not plainly "in" or "out"
   const named = (P, i) => ports.filter(Q => Q.elec === P.elec).length > 1 || !['in', 'out'].includes(names[i]);
   const fs = clamp(1.7 * s, 8, 11);
+  // (a compact instrument's names clear of its connectors, which drawNetBody draws this far out, px: over one a short name is lost)
+  const conn = el.compact && F.T ? (1.25 + Math.min(3, F.T.D * 0.08)) * s : 0;
   // the ports and their names, in the tool's own colours whatever the part's (render.js untinted)
   untinted(() => ports.forEach((P, i) => {
     const Q = portWorld(el, i), X = sx(Q.x), Y = sy(Q.y), on = used.has(pkey(el.id, i));
@@ -171,7 +173,7 @@ function elecDraw(el, sel) {
     if (named(P, i) && (s > 2.2 || (figure && figure.ports === true)) && !(figure && figure.ports === false)) {   // (a figure that asks for them names them at any scale)
       // the name just outside the port, away from the part, upright whatever the part's angle
       c.save(); c.font = fs + 'px ' + getCss('--jek-mono'); c.fillStyle = INK;
-      const ox = Q.dx, oy = -Q.dy, out = r + 3;
+      const ox = Q.dx, oy = -Q.dy, out = Math.max(r, conn) + 3;
       c.textAlign = Math.abs(ox) < 0.3 ? 'center' : ox > 0 ? 'left' : 'right'; c.textBaseline = 'bottom';
       c.fillText(names[i], X + ox * out, Y + oy * out - 3); c.restore();
     }
@@ -581,7 +583,7 @@ function elecOpticPanel(el) {
   panel.append(...driveSection(el));
   if (quick) panel.append(h('div', { class: 'rt-driveline' }, 'A drive quicker than ' + SLOW_HZ + ' Hz is not drawn moving: the bench shows its average, and photodetectors follow it.'));
   panel.append(h('p', { class: 'note', style: 'margin-top:0.4rem' }, what + (isDet(el) ? '' : ' The settings here are where it rests; the bench shows it where its drive puts it.')
-    + ' Drives are worked out quasi-statically: the bench is traced again across the drive’s swing.'));
+    + ' A slow drive is followed by tracing the bench again across its swing; one quick against the light’s time across the bench is written on the light as sidebands.'));
 }
 
 export const ELEC_UI = {

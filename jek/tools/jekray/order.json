@@ -35,6 +35,7 @@
   "core/traps.js",
   "core/zeeman.js",
   "core/nlc.js",
+  "core/fastdrive.js",
   "core/modulators.js",
   "core/packsig.js",
   "core/bend.js",

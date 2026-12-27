@@ -91,7 +91,20 @@ A lock-in locks to its reference's fundamental, times the harmonic asked for. Ze
 - **The oscilloscope** rebuilds each channel's waveform from its tones over its time span, with a band of ±1σ for the noise up to its 100 MHz bandwidth.
 - **The spectrum analyser** shows each tone as a peak at its rms level in dBV, over the noise in its resolution bandwidth.
 
-In 3D each instrument's screen shows the same, live, while its POWER switch is on, and its keys and knobs change its settings when clicked ([sizes and fronts](/jek/docs/jekray/fibre/#components)). A generator, supply or noise source switched off puts out nothing.
+**Size.** The oscilloscope, spectrum analyser, lock-in, signal generator, DC supply, noise source, servo and DAQ are each drawn at one of two sizes, chosen under **Case** in the panel. **Compact** is a small module with its inputs on one end and its outputs on the other, for a bench that a full case would crowd; it has no front panel in 3D, so its settings are changed in its panel. **Full size** is as it stands on a real bench. A new one starts compact, and a bench or file that does not say (`"compact": true`) has it full size. The settings, readings and wires are the same in both.
+
+| Instrument | Full size (mm) | Compact (mm) |
+|---|---|---|
+| Oscilloscope | 320 × 300 × 160 | 70 × 50 × 25 |
+| Spectrum analyser | 400 × 300 × 180 | 60 × 40 × 25 |
+| Lock-in amplifier | 430 × 300 × 130 | 80 × 60 × 25 |
+| Signal generator | 260 × 300 × 105 | 60 × 40 × 20 |
+| DC supply | 210 × 300 × 100 | 50 × 30 × 20 |
+| Noise source | 210 × 300 × 90 | 50 × 30 × 20 |
+| Servo | 160 × 120 × 45 | 70 × 50 × 25 |
+| DAQ | 140 × 90 × 25 | 60 × 40 × 20 |
+
+In 3D a full-size instrument's screen shows the same, live, while its POWER switch is on, and its keys and knobs change its settings when clicked ([sizes and fronts](/jek/docs/jekray/fibre/#components)). A generator, supply or noise source switched off puts out nothing.
 
 ## Solving the network
 
@@ -124,12 +137,31 @@ $$
 
 ### Drives
 
-The light is worked out *quasi-statically*: the electronics are far slower than light crossing the bench. Each drive is set at levels across its swing, the bench traced again at each, and each photodiode's power read. The power then follows the drive through time by that table: a cubic spline through the levels, seventeen to start, with a level put between two wherever the spline through the others misses one by more than a part in 1.6×10⁻⁴ of what the photodiode reads, up to 257 levels. If the light is still not followed, and some of it fell below the bench's power floor on the way, the bench is traced again with the floor a hundred times lower, up to three times over. Past that the light is said to change too fast with the drive, and is not worked out. A trace's reading can itself move in steps as the drive moves (a ray stepping on or off a diode, or the grid a beam is read on): where the levels show it, the light is followed to that step, and the photodiode says how big it is. A reading taken from the diffracted field can instead wander a little from one level to the next, the field's own numerical grain, with no steps: where two halvings of the levels in a row do not even halve the spline's largest miss, and that miss is at most 1% of the reading, the light is followed to that, and the photodiode says how much. On the page, a photodiode read from the diffracted field has each level's field worked out in the background, all the levels at once; until they are, its output and everything it feeds say they are being worked out, and show no number. A steady drive with no noise is traced at its level alone. The drive's noise moves the light by the table's slope as it is at each moment of the drive's period. Where the noise is large enough for the table to bend under it, the light is averaged over the noise as clipping is, above. On a bench slow to trace this is done in the background: the photodiodes say **Being worked out** until it is, and a bench come back to with Undo has its figures at once.
+How a drive is followed depends on its speed against the light's time across the bench (see [Fast drives](#fast-drives) below). A drive slow against it is worked out *quasi-statically*. It is set at levels across its swing, the bench traced again at each, and each photodiode's power read. The power then follows the drive through time by that table: a cubic spline through the levels, seventeen to start, with a level put between two wherever the spline through the others misses one by more than a part in 1.6×10⁻⁴ of what the photodiode reads, up to 257 levels. If the light is still not followed, and some of it fell below the bench's power floor on the way, the bench is traced again with the floor a hundred times lower, up to three times over. Past that the light is said to change too fast with the drive, and is not worked out. A trace's reading can itself move in steps as the drive moves (a ray stepping on or off a diode, or the grid a beam is read on): where the levels show it, the light is followed to that step, and the photodiode says how big it is. A reading taken from the diffracted field can instead wander a little from one level to the next, the field's own numerical grain, with no steps: where two halvings of the levels in a row do not even halve the spline's largest miss, and that miss is at most 1% of the reading, the light is followed to that, and the photodiode says how much. On the page, a photodiode read from the diffracted field has each level's field worked out in the background, all the levels at once; until they are, its output and everything it feeds say they are being worked out, and show no number. A steady drive with no noise is traced at its level alone. The drive's noise moves the light by the table's slope as it is at each moment of the drive's period. Where the noise is large enough for the table to bend under it, the light is averaged over the noise as clipping is, above. On a bench slow to trace this is done in the background: the photodiodes say **Being worked out** until it is, and a bench come back to with Undo has its figures at once.
 
-**Several drives.** Parts wired to one output move together, as one drive. Each drive is first followed alone, with the others at their averages. The bench is then traced with all of them moved at once, at six places. If the light there is the product of what each does alone (modulators one after another on a beam), or their changes added (two lasers on one photodiode), the drives are put together that way. If it is neither, as with a modulator in each arm of an interferometer, the drives that change each other's light are found and traced together:
+#### Fast drives
+
+Light takes 3.3 ns to cross a metre of air and 4.9 ns a metre of fibre. A drive that moves within that time meets light that left it at another moment, so a phase modulator before two paths of different lengths puts a signal on a photodiode, a cavity stops following, and every signal arrives late. JEKray takes $$T$$, the longest time the bench's light has been on its way, weighted by its amplitude, and in the diffracted field a cavity's storage time where that is longer. Where $$2\pi f T$$ passes 0.001 (about 30 kHz for a metre and a half of path), the drive is written on the light instead of being followed by levels. The part's own law, its transmission $$t(v)$$ at each moment of the drive's cycle, is taken apart into its harmonics,
+
+$$
+t\big(v(t)\big) = \sum_n c_n\, e^{i 2\pi n f t},
+$$
+
+and each $$c_n$$ leaves the part as light shifted by $$n f$$, as a modulator's own drive makes its sidebands. They go through the bench as the rest of the light does, each with its own phase over every path and its own detuning at every cavity, and beat on the photodiode. So a scanned cavity shows them, and a screen shows the true average. A modulator driven by a generator reads the same as one on its own drive.
+
+- **Which parts:** EOMs, AOMs, a laser's power and frequency, fibre stretchers and a chip's phase shifters. In a free-space AOM each sideband of the RF is a sound wave of its own wavelength, so each leaves at a slightly different angle. That is what limits the modulation of a wide beam. Mirrors, choppers and horns are always followed by levels.
+- **Slow and fast together:** a slow drive on one part and a fast one on another are worked out together, and the beat notes follow the slow one. So are two fast drives.
+- **How many:** each part keeps its 64 strongest sidebands (a chip, up to 64 either side). If more than 0.1% of the power is in the rest, the photodiode's notes say how much; if more than 1% is, the drive is not written this way.
+- **Where it cannot be written** (too many sidebands, or a drive made of too many unrelated frequencies), it is followed by levels if that leaves out at most about 3%, and the notes say how much. Past that the photodiode is not worked out, and says why. A laser's frequency swung over gigahertz at a slow rate needs thousands of sidebands, and is one of these on a long path.
+- **Rays** carry no phase between paths, and every drive there is followed by levels.
+- **Noise** on a drive is followed as on a slow one, by the slope of the light. So is every drive in a loop closed by a [servo](/jek/docs/jekray/electronics/servo/).
+
+#### Several drives
+
+Parts wired to one output move together, as one drive. Each drive is first followed alone, with the others at their averages. The bench is then traced with all of them moved at once, at six places. If the light there is the product of what each does alone (modulators one after another on a beam), or their changes added (two lasers on one photodiode), the drives are put together that way. If it is neither, as with a modulator in each arm of an interferometer, the drives that change each other's light are found and traced together:
 
 - Drives that share a period are followed through it.
-- Drives at two frequencies that share no period (1 kHz and 1.37 MHz) are followed through every combination of a moment of one and a moment of the other. The light then has tones at every $$n f_1 + m f_2$$, up to the 99th of each.
+- Drives at two frequencies that share no period (1 kHz and 13.71 kHz) are followed through every combination of a moment of one and a moment of the other. The light then has tones at every $$n f_1 + m f_2$$, up to the 99th of each.
 - Drives at three or more such frequencies that all change each other's light are not worked out, and the photodiode's notes say so. Nor are drives that need more than 2048 settings of the bench together.
 
 One drive that carries two such frequencies itself, a carrier with its modulation or two generators through a summing junction, is followed the same way from its own table. Noise on drives worked out together moves the light by its slope with each, averaged over the noise at three points; noise multiplied by noise is left out, and the noises of two different outputs are taken as independent.
@@ -142,7 +174,7 @@ A part wired to a signal stands on the bench where that signal puts it: a laser'
 
 A drive of 5 Hz or slower can be watched. The part stands at the signal's average until you press **Play**, in the part's panel, in its generator's, or on the Play tab of the Sweeps dock. It then moves on the bench's clock, with whatever sweeps are playing. **Pause** leaves it where it is, and **Back to its average** puts it back. Play all and Pause all work the drives with the sweeps. Where the diffracted field is shown, the drive goes through its cycle in 24 steps, each held until its field is worked out, and the fields are kept for the next time round. A sweep's field is rendered ahead with the drives at each step's own time, if their rates share a cycle (0.25 Hz and 1 Hz do).
 
-A quicker drive is not drawn moving. The part stands at the signal's average, and the photodiodes follow the drive as above. The average of the voltage is not always the average of the light: an EOM driven evenly either side of its darkest point is drawn dark. An upconverting horn, whose power goes as the square of its IF voltage, stands at the signal's rms instead.
+A quicker drive is not drawn moving. The part stands at the signal's average, and the photodiodes follow the drive as above. A drive written as [sidebands](#fast-drives) stands on the bench as those: the light drawn is its true average. For the rest, the average of the voltage is not always the average of the light: an EOM driven evenly either side of its darkest point is drawn dark. An upconverting horn, whose power goes as the square of its IF voltage, stands at the signal's rms instead.
 
 A part whose drive comes from a photodiode, through a servo or not, is drawn at rest.
 

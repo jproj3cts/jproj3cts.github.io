@@ -1,3 +1,4 @@
+import { layerN } from './coatings.js';
 import { COAT_POINTS, coatNs, coatSides, coatWant, stackR } from './coatdesign.js';
 
 /* ==========================================================================
@@ -20,7 +21,7 @@ export function evenMean(vals) { const w = evenWeights(vals.length); let s = 0; 
    closest fringes a stack can have, at the band's short end, are lo² / 2nd apart, nd its whole optical thickness; six
    steps to one of them, and bandWorst looks between. A stack too thick for 481 is said to be (film.js thickFringes) */
 export const FRINGE_STEPS = 6, BAND_MOST = 4;
-export const fringesAcross = (layers, spec) => (spec.hi - spec.lo) * 2 * layers.reduce((a, L) => a + (L.metal ? 0 : L.n * L.d), 0) / (spec.lo * spec.lo);
+export const fringesAcross = (layers, spec) => (spec.hi - spec.lo) * 2 * layers.reduce((a, L) => a + (L.metal ? 0 : layerN(L, spec.lo) * L.d), 0) / (spec.lo * spec.lo);
 export function coatPoints(layers, spec) {
   const need = fringesAcross(layers, spec) * FRINGE_STEPS / (COAT_POINTS - 1);
   return 1 + (COAT_POINTS - 1) * ([1, 1.5, 2, 3].find(k => need <= k) || BAND_MOST);

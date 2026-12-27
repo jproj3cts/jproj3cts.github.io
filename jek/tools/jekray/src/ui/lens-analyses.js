@@ -5,7 +5,7 @@ import { ghostAnalysis, ghostsTraceable } from '../engines/lens-ghost.js';
 import { imsimPlan, imsimTraceable } from '../engines/lens-imsim.js';
 import { polAnalysis } from '../engines/lens-pol.js';
 import { HOUSINGS, T_NOMINAL, thermalAnalysis } from '../engines/lens-thermal.js';
-import { coatPreset } from '../../../shared/core/coatings.js';
+import { coatPreset, withFilms } from '../../../shared/core/coatings.js';
 import { hooks } from '../core/hooks.js';
 import { normCoat } from '../state/project.js';
 import { changed } from './actions.js';
@@ -459,11 +459,12 @@ function thermView(body, A, asm, P, key, st, redraw) {
 const POL_CHOICES = [['none', 'Unpolarised'], ['x', 'x'], ['y', 'y'], ['d45', '45°'], ['rcp', 'Circular']];
 // the coatings that can be chosen here for a lens face; any other the face has is kept as it is
 const COAT_CHOICES = [['bare', 'Bare (Fresnel)'], ['ar', 'AR, 0.5%'], ['mgf2', 'MgF₂, λ/4'], ['vcoat', 'V-coat (MgF₂ on 1.70)'], ['design', 'Design a coating…']];
+const ofMgF2 = L => (L.mat ? L.mat === 'MgF2' : Math.abs(L.n - 1.38) < 1e-9);
 const coatChoice = c => {
   if (!c || c.mode === 'bare') return 'bare';
   if (c.mode === 'ar' && Math.abs((c.R || 0) - 0.5) < 1e-9) return 'ar';
-  if (c.mode === 'stack' && c.layers && c.layers.length === 1 && Math.abs(c.layers[0].n - 1.38) < 1e-9) return 'mgf2';
-  if (c.mode === 'stack' && c.layers && c.layers.length === 2 && Math.abs(c.layers[0].n - 1.38) < 1e-9 && Math.abs(c.layers[1].n - 1.70) < 1e-9) return 'vcoat';
+  if (c.mode === 'stack' && c.layers && c.layers.length === 1 && ofMgF2(c.layers[0])) return 'mgf2';
+  if (c.mode === 'stack' && c.layers && c.layers.length === 2 && ofMgF2(c.layers[0]) && Math.abs(c.layers[1].n - 1.70) < 1e-9) return 'vcoat';
   return 'other';
 };
 const coatName = c => !c || c.mode === 'bare' ? 'Bare' : c.mode === 'mirror' ? (c.metal === 'ideal' || !c.metal ? 'Mirror' : 'Mirror, ' + ({ Al: 'aluminium', Ag: 'silver', Au: 'gold' }[c.metal] || c.metal)) : c.mode === 'stack' ? 'Thin-film stack, ' + (c.layers || []).length + ' layer' + ((c.layers || []).length === 1 ? '' : 's') : c.mode === 'band' ? 'Coated ' + c.lo + '–' + c.hi + ' nm, ' + c.R + '%' : 'Reflects ' + (c.R || 0) + '%';
@@ -474,7 +475,7 @@ function setCoat(P, i, kind, nm, redraw) {
   if (kind === 'design') { const from = { el: e, holder: e.surfaces[s.from.i], label: e.name + ', surface ' + (s.from.i + 1), onUse: c => { e.surfaces[s.from.i].coat = c; changed(false); redraw(); } }; if (e.mmw) { if (hooks.openCoatDesign) hooks.openCoatDesign(from); } else if (hooks.designInFilm) hooks.designInFilm(from); return; }
   checkpoint();
   const design = Math.round(nm);
-  e.surfaces[s.from.i].coat = kind === 'bare' ? normCoat({ mode: 'bare' }) : kind === 'ar' ? normCoat({ mode: 'ar', R: 0.5 }) : normCoat({ mode: 'stack', design, layers: coatPreset(kind, design) });
+  e.surfaces[s.from.i].coat = kind === 'bare' ? normCoat({ mode: 'bare' }) : kind === 'ar' ? normCoat({ mode: 'ar', R: 0.5 }) : normCoat({ mode: 'stack', design, layers: withFilms(coatPreset(kind, design), design) });
   changed(false);
   redraw();
 }

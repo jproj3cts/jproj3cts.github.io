@@ -1,6 +1,5 @@
-import { qwot } from '../core/coatings.js';
-import { metalNK } from '../core/metals.js';
-import { FILM_TARGETS, filmCurves, filmSpec, layerMaterial, noFigures, subLabelOf, subNoIndex, thickFringes } from '../core/film.js';
+import { layerK, layerN, qwot } from '../core/coatings.js';
+import { FILM_TARGETS, coatedAt, filmCurves, filmSpec, indexNotes, layerMaterial, noFigures, subLabelOf, subNoIndex, thickFringes } from '../core/film.js';
 import { MAKE_DURABILITY, drawingNote, limText, makeLimits, mediumText, nearText, noSide, runsKnown, runsShare, specNum, splitPols } from '../core/film-make.js';
 
 /* ==========================================================================
@@ -143,7 +142,12 @@ function specPages(PageContext, f, o, named) {
   shead(pg, 'Layers, from the incident medium to the substrate');
   const total = f.layers.reduce((a, L) => a + L.d, 0);
   stable(pg, [{ label: 'Layer', w: 40, align: 'right' }, { label: 'Material', w: 130 }, { label: 'n at ' + N(s.design) + ' nm', w: 90, align: 'right', mono: true }, { label: 'k', w: 60, align: 'right', mono: true }, { label: 'Thickness (nm)', w: 90, align: 'right', mono: true }, { label: 'QWOT', w: 80, align: 'right', mono: true }],
-    f.layers.map((L, i) => { const nk = L.metal ? metalNK(L.metal, s.design) : [L.n, 0]; return [String(i + 1), layerMaterial(L), nk[0].toFixed(3), nk[1].toFixed(3), L.d.toFixed(2), L.metal ? '-' : (L.d / qwot(L.n, s.design)).toFixed(3)]; }).concat([['', 'Total', '', '', total.toFixed(2), '']]));
+    f.layers.map((L, i) => { const nk = [layerN(L, s.design), layerK(L, s.design)]; return [String(i + 1), layerMaterial(L), nk[0].toFixed(3), nk[1] > 0 && nk[1] < 0.0005 ? nk[1].toExponential(0) : nk[1].toFixed(3), L.d.toFixed(2), L.metal ? '-' : (L.d / qwot(nk[0], s.design)).toFixed(3)]; }).concat([['', 'Total', '', '', total.toFixed(2), '']]));
+  // the indices: whose figures, which are the same at every wavelength, and which films' tables the band is beyond
+  const X = indexNotes(f.layers, coatedAt(s, 'the design wavelength'));
+  if (X.sources.length) spara(pg, 'Index and absorption by wavelength, as published. ' + X.sources.join(' ') + ' Your own films will differ: work to yours.');
+  if (X.fixed) spara(pg, X.fixed);
+  for (const t of X.beyond) spara(pg, t);
   const C = filmCurves(f);
   pg.y += 12;
   sroom(pg, 212); pg.at.curves = pg.all.length;

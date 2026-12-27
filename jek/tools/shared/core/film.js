@@ -1,4 +1,5 @@
-import { COAT_MATERIALS, coatPreset, qwot } from './coatings.js';
+import { COAT_MATERIALS, coatPreset, layerN, normLayerMat, qwot, withFilms } from './coatings.js';
+import { filmMatCrystal, filmMatName, filmMatRange, filmMatSource } from './film-index.js';
 import { coatAngles, coatCurve, coatKnown, coatSpec, coatToStack, coatWant } from './coatdesign.js';
 import { BAND_MOST, coatPoints, fringesAcross } from './film-band.js';
 import { METAL_NAMES, METAL_NK } from './metals.js';
@@ -11,7 +12,9 @@ import { normMake, specNum } from './film-make.js';
    A coating, as JEKfilm keeps it: a .jekfilm file, one design to a file.
      { format: 'jekfilm', version: 1, name,
        spec: { target, sub: { glass } | { n }, n0, lo, hi, design, angles: 'upto' | 'band', theta0, theta, pol, R, edge, passBelow },
-       layers: [{ n, d }] }        // from the outside in; d in nm
+       layers: [{ n, d, mat }] }   // from the outside in; d in nm; mat, if any, the film it is of: a published one by its
+                                   // name, or a table { name, nm, n, k }, and then n is its index at the design wavelength
+                                   // (core/film-index.js). Without it the layer's index is n at every wavelength
    What the stack is for and what it is judged in (the spec) travels with the layers, so a coating opened again is
    judged as it was designed. The physics is JEKray's, shared as it is (core/coatings.js for the stack,
    core/coatdesign.js for the targets, the merit and the optimiser), so what is designed here is what JEKray traces.
@@ -80,12 +83,12 @@ export function normFilm(d) {
   const spec = { target, sub, n0: fnum(s.n0, 1, 10, 1), lo, hi, design, angles, theta0: angles === 'band' ? Math.min(theta, fnum(s.theta0, 0, 89, 0)) : 0, theta, pol: ['s', 'p'].includes(s.pol) ? s.pol : 'avg',
     R: fnum(s.R, 0, 100, 50), edge: fnum(s.edge, 100, 20000, design), passBelow: s.passBelow !== false };
   const layers = (Array.isArray(d.layers) ? d.layers : []).slice(0, 200).filter(L => L && typeof L === 'object')
-    .map(L => ({ n: fnum(L.n, 1, 10, 1.38), d: fnum(L.d, 0, 1e6, 100), ...(METAL_NK[L.metal] ? { metal: L.metal } : {}) }));
+    .map(L => normLayerMat({ n: fnum(L.n, 1, 10, 1.38), d: fnum(L.d, 0, 1e6, 100), ...(METAL_NK[L.metal] ? { metal: L.metal } : {}) }, L, design));
   return { format: FILM_FORMAT, version: FILM_VERSION, name: String(d.name || 'Untitled coating').slice(0, 120), spec, layers, tol: normFilmTol(d.tol), make: normMake(d.make) };
 }
 /* a new coating: a single MgF2 layer on N-BK7, anti-reflection over the visible */
 export function newFilm(name) {
-  return normFilm({ name: name || 'Untitled coating', spec: { target: 'ar', lo: 450, hi: 650, design: 550 }, layers: coatPreset('mgf2', 550) });
+  return normFilm({ name: name || 'Untitled coating', spec: { target: 'ar', lo: 450, hi: 650, design: 550 }, layers: withFilms(coatPreset('mgf2', 550), 550) });
 }
 /* the substrate's index at nm where it has one, else not a number: past a glass's own resonances its formula gives none
    (n squared under 0), or one no material has (over 20, beside a resonance); and where an infrared material is opaque
@@ -124,12 +127,28 @@ export function thickFringes(f, spec) {
   const steps = 120 * BAND_MOST, k = f.layers.findIndex(L => fringesAcross([L], spec) * 3 > steps);
   if (k < 0) return '';
   const L = f.layers[k], nm = v => +v.toPrecision(2) + ' nm';
-  return 'Layer ' + (k + 1) + ' is ' + specNum(L.d) + ' nm thick. Its fringes are ' + nm(spec.lo * spec.lo / (2 * L.n * L.d)) + ' apart and the band is read every ' + nm((spec.hi - spec.lo) / steps) + ', so the curve and the figures can miss them.';
+  return 'Layer ' + (k + 1) + ' is ' + specNum(L.d) + ' nm thick. Its fringes are ' + nm(spec.lo * spec.lo / (2 * layerN(L, spec.lo) * L.d)) + ' apart and the band is read every ' + nm((spec.hi - spec.lo) / steps) + ', so the curve and the figures can miss them.';
 }
 /* a substrate in words: its glass, or its index */
 export const subLabelOf = sub => (sub && sub.glass ? sub.glass : 'n ' + (+(sub && sub.n) || 1.5));
 /* a layer's material as a maker reads it: MgF2, Ta2O5…, a metal by name, or an index of one's own (own: what goes before it) */
-export const layerMaterial = (L, own = '') => (L.metal ? METAL_NAMES[L.metal] + ' (' + L.metal + ')' : ((COAT_MATERIALS.find(m => Math.abs(+m[0] - L.n) < 1e-9) || [0, own + 'n = ' + L.n])[1]).replace(/ \([\d.]+\)$/, ''));
+export const layerMaterial = (L, own = '') => (L.metal ? METAL_NAMES[L.metal] + ' (' + L.metal + ')' : L.mat ? filmMatName(L.mat) : ((COAT_MATERIALS.find(m => Math.abs(+m[0] - L.n) < 1e-9) || [0, own + 'n = ' + L.n])[1]).replace(/ \([\d.]+\)$/, ''));
+/* what is to be said of the layers' indices, over the light they are read at (at: [{ word, lo, hi }], nm; coatedAt, a design's own):
+   { beyond: a line for each film whose table does not reach, sources: a line for each film, where its figures are from,
+   fixed: which layers have one index at every wavelength ('' when none has) } */
+export const coatedAt = (spec, word = 'λ₀') => [{ word, lo: spec.design, hi: spec.design }, { word: 'the band', lo: spec.lo, hi: spec.hi }];
+export function indexNotes(layers, at) {
+  const mats = [...new Map(layers.filter(L => L.mat && !L.metal).map(L => [JSON.stringify(L.mat), L.mat])).values()];
+  const beyond = mats.map(m => {
+    const r = filmMatRange(m), out = at.filter(a => a.lo < r[0] || a.hi > r[1]), one = out.length === 1 && out[0].lo === out[0].hi;
+    return !out.length ? '' : filmMatName(m) + '\u2019s index is measured over ' + rangeWords(r) + '. ' + out.map(a => a.word + ', ' + (a.lo === a.hi ? '' : specNum(a.lo) + '\u2013') + specNum(a.hi) + ' nm,').join(' and ').replace(/^[a-z]/, c => c.toUpperCase()) + (one ? ' is' : out.length > 1 ? ' run' : ' runs') + ' beyond it, where its end value is held.';
+  }).filter(Boolean);
+  const sources = mats.map(m => filmMatName(m) + ': ' + filmMatSource(m) + (filmMatCrystal(m) ? ' No measurement of a deposited film is held, and a film\u2019s index can be some way from a crystal\u2019s.' : ''));
+  const names = [...new Set(layers.filter(L => !L.mat && !L.metal).map(fixedName))];
+  return { beyond, sources, fixed: names.length ? 'Fixed index, the same at every wavelength: ' + names.join(', ') + '.' : '' };
+}
+/* a layer of one index, with it: SiO2 (1.46), n = 1.52 */
+export const fixedName = L => (COAT_MATERIALS.find(m => Math.abs(+m[0] - L.n) < 1e-9) || [0, 'n = ' + +(+L.n).toPrecision(5)])[1];
 /* the presets: a starting stack for the design wavelength */
 export const FILM_PRESETS = [['mgf2', 'MgF2 single layer'], ['vcoat', 'Two-layer V-coat'], ['bb3', 'Three-layer broadband AR'], ['bs5050', 'Three-layer 50:50 splitter'], ['hr', 'HR stack, 6 pairs'],
   ['agp', 'Protected silver'], ['alp', 'Protected aluminium'], ['ale', 'Enhanced aluminium'], ['au', 'Gold']];

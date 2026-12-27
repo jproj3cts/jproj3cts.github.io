@@ -1,3 +1,4 @@
+import { hasFilm, layerAbsorbs } from './coatings.js';
 import { coatKnown, coatNs, coatSides, stackR, toEnd } from './coatdesign.js';
 import { bandAngles, bandMean, bandOf, bandWorst, coatPoints, reflectAt } from './film-band.js';
 import { nineInTen } from './film-tol.js';
@@ -39,7 +40,7 @@ export function surfaceT(layers, spec, ci, nm, pol = spec.pol) {
   const n0 = spec.n0, ns = coatNs(spec, nm), k = 1 - (n0 / ns) * (n0 / ns) * (1 - ci * ci);
   if (k <= 0) return 0;
   const norm = ns * Math.sqrt(k) / (n0 * ci), T = q => cabs2(stackT(layers, n0, ns, ci, nm, q)) * norm;
-  return pol === 's' || pol === 'p' ? T(pol) : (T('s') + T('p')) / 2;
+  return ci === 1 && hasFilm(layers) ? T('s') : pol === 's' || pol === 'p' ? T(pol) : (T('s') + T('p')) / 2;
 }
 const restOf = b => ({ nms: b.nms, degs: b.degs, of: b, v: b.v.map(V => V.map(r => 1 - r)) });
 /* a default limit: the design's value with its margin, rounded outwards to two figures (a R at most) or down to a tenth
@@ -61,7 +62,7 @@ export function makeLimits(f, spec, make, N = coatPoints(f.layers, spec), parts 
     rows.push({ key, q: label[0], label, op, value, auto: set[key] === undefined, design, ok: limitMet(design, op, value), where, on });
   };
   // (T is what R leaves where no layer absorbs)
-  const lossless = !f.layers.some(x => x.metal), at = { R: reflectAt(f.layers, spec), T: lossless ? null : (nm, ci) => surfaceT(f.layers, spec, ci, nm) }, degs = bandAngles(spec);
+  const lossless = !f.layers.some(x => layerAbsorbs(x, spec.lo, spec.hi)), at = { R: reflectAt(f.layers, spec), T: lossless ? null : (nm, ci) => surfaceT(f.layers, spec, ci, nm) }, degs = bandAngles(spec);
   const readings = new Map(parts.map(p => ['R' + (p.on || ''), p.band])), read = (q, on) => { const k = q + (on || ''); if (!readings.has(k)) readings.set(k, q === 'T' && lossless ? restOf(read('R', on)) : bandOf(at[q], spec, degs, N, on)); return readings.get(k); }, most = b => pc(bandWorst(b, 'le').v), least = b => pc(b.of ? 1 - bandWorst(b.of, 'le').v : bandWorst(b, 'ge').v);
   const band = specNum(spec.lo) + '–' + specNum(spec.hi) + ' nm';
   if (spec.target === 'ar' || spec.target === 'hr') {

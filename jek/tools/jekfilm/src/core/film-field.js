@@ -1,5 +1,4 @@
-import { filmAdmit, filmLayer, filmLayerC } from '../../../shared/core/coatings.js';
-import { metalNK } from '../../../shared/core/metals.js';
+import { filmAdmit, filmLayer, filmLayerC, layerK, layerN } from '../../../shared/core/coatings.js';
 
 /* ==========================================================================
    The field inside the stack: |E|² against depth, from the outer surface through each layer to the substrate,
@@ -10,10 +9,11 @@ import { metalNK } from '../../../shared/core/metals.js';
    ========================================================================== */
 const cm = (a, b) => [a[0] * b[0] - a[1] * b[1], a[0] * b[1] + a[1] * b[0]];
 const ca = (a, b) => [a[0] + b[0], a[1] + b[1]];
-/* a layer's matrix over thickness d, as four complex numbers, at nm: a dielectric's real form, or a metal's */
+/* a layer's matrix over thickness d, as four complex numbers, at nm: real where it does not absorb */
 function layerM(L, d, sin0, nm, pol) {
-  if (L.metal) { const nk = metalNK(L.metal, nm); return filmLayerC([nk[0], -nk[1]], d, sin0, nm, pol); }
-  const [c, x, y] = filmLayer(L.n, d, sin0, nm, pol);
+  const n = layerN(L, nm), k = layerK(L, nm);
+  if (L.metal || k > 0) return filmLayerC([n, -k], d, sin0, nm, pol);
+  const [c, x, y] = filmLayer(n, d, sin0, nm, pol);
   return [[c, 0], [0, x], [0, y], [c, 0]];
 }
 const apply = (M, v) => [ca(cm(M[0], v[0]), cm(M[1], v[1])), ca(cm(M[2], v[0]), cm(M[3], v[1]))];

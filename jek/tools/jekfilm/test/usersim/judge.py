@@ -16,13 +16,19 @@ MET = {}
 def metal(m, nm):
     if not MET: MET.update(NODE("import {METAL_NK as m} from '../../../shared/core/metals.js'; console.log(JSON.stringify(m))"))
     t = MET[m]; return complex(np.interp(nm, t['nm'], t['n']), np.interp(nm, t['nm'], t['k']))
+FILM = {}
+def film(L, nm):   # a published film (layer mat: a name) or a table of the file's own, both n and k; else its one index
+    m = L.get('mat')
+    if not m: return L['n']
+    if isinstance(m, str) and not FILM: FILM.update(NODE("import {FILM_MATS as m} from '../../../shared/core/film-mats.js'; console.log(JSON.stringify(m))"))
+    t = FILM[m] if isinstance(m, str) else m; return complex(np.interp(nm, t['nm'], t['n']), np.interp(nm, t['nm'], t['k']) if t.get('k') else 0)
 def glass(sub, nm):
     if 'n' in sub: return sub['n']
     g = sub['glass']
     if g in G: c, l2 = G[g], (nm / 1000) ** 2; return float(np.sqrt(1 + sum(c[i] * l2 / (l2 - c[i + 3]) for i in range(3))))
     return NODE("import {subIndex as f} from '../../../shared/core/film.js'; console.log(f({glass:%s},%r))" % (json.dumps(g), float(nm)))   # (not typed in here: the app's own)
 def rt(n0, ns, layers, nm, deg, pol):
-    n = np.array([n0] + [metal(L['metal'], nm) if L.get('metal') else L['n'] for L in layers] + [ns], complex)
+    n = np.array([n0] + [metal(L['metal'], nm) if L.get('metal') else film(L, nm) for L in layers] + [ns], complex)
     kx = n0 * np.sin(np.radians(deg)); kz = np.sqrt(n * n - kx * kx + 0j); kz = np.where(kz.imag < -1e-14, -kz, kz)
     q = kz if pol == 's' else kz / n ** 2; M = np.eye(2, dtype=complex)
     for j in range(len(n) - 1):

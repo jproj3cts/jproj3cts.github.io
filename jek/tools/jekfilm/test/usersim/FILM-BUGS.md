@@ -96,3 +96,8 @@ Left by the first fixer, from its reading:
 Each with a test that fails without it; checked by another agent on 12d283e's page (19 coatings against `judge.py` and its own runs; PDFs of up to 200 layers
 looked at): all hold, but for FB-50. A JEKray bench reads the same before and after (72 cases, difference 0).
 FB-1 81d5a68 · FB-2, FB-12 12d283e · FB-3 a0578a7 · FB-5, FB-11, FB-13 7f7d55c · FB-6, FB-14 4ddab3d · FB-15 ebaecb8 · FB-22 (its figures only) c4c1d10
+
+Second round, waiting for a check by another agent:
+FB-27 9f97be6 · FB-28 abbff70 · FB-29 bffe5e8 · FB-30, FB-51 e6a438d · FB-31 c55add0 · FB-32 211b113 · FB-33 8a5d2d1 · FB-34, FB-35 51e6d40 · FB-36 c30cd33 ·
+FB-38 908bbb6 · FB-50 2f051db · FB-52 d5e7186 · FB-53 0b757d1. A cost: the tolerance's merit is sampled as finely as the nominal's now, so 2000 runs of 40 layers hold the page 3.3 s (1.7 before):
+with FB-4.

@@ -12,3 +12,5 @@ shows, how to make it happen, and what is right. "Reproduced" means someone who 
 - **FJ-3** number. Make the part states a yield where there is none: a face's coating on germanium, band 350-3000 nm, λ₀ 2000, one layer n 2.2 227 nm: dashes for the
   tolerance, then "Yield: 0.0% of the runs (0 of 200) meet every limit". `partFiles` in `jekray/src/ui/lens-make.js` runs the tolerance without asking `specKnown`
   (`shared/core/film.js`), as the designer now does. Reproduced.
+- **FJ-4** number. A lens drawing's coating note leaves out the note's first line, which now names the incident medium (FB-33), so a face in water or cement does not say so on the
+  drawing (`jekray/src/ui/lens-drawing.js`, from `drawingNote` in `shared/core/film-make.js`). From reading; not reproduced.

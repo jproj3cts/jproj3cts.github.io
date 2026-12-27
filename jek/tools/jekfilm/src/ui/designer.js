@@ -5,7 +5,7 @@ import { track } from '../../../shared/io/usage.js';
 import { COAT_MATERIALS, qwot } from '../../../shared/core/coatings.js';
 import { METAL_NAMES, metalCovers, metalNK } from '../../../shared/core/metals.js';
 import { coatNs, stackR } from '../../../shared/core/coatdesign.js';
-import { bandMean, bandOf, bandWorst, coatPoints, filmMerit, judgedWorst, reflectAt } from '../../../shared/core/film-band.js';
+import { bandAs, bandMean, bandWorst, filmMerit, judgedWorst, readCoat } from '../../../shared/core/film-band.js';
 import {
   dsFix, FILM_GLASSES, FILM_PRESETS, FILM_TARGETS, filmCurves, filmPreset, filmSpec, newFilm, noFigures, normFilm, specKnown, subAbsorbed,
   subClear, subIndex, subNoIndex, subOutOfRange, subTransRange, thickFringes
@@ -14,7 +14,7 @@ import { CATALOG } from '../../../shared/core/glass-catalog.js';
 import { catalogFind, catalogKey, catalogRange, rangeWords } from '../../../shared/core/glass-cat.js';
 import { linePlotSvg } from './plot.js';
 import { searchRun } from '../page/film-search.js';
-import { besideLimit, filmYieldOf, roundNear, roundWorse, runsKnown, runsShare, specNum, surfaceT } from '../../../shared/core/film-make.js';
+import { besideLimit, filmYieldOf, makeLimits, roundNear, roundWorse, runsKnown, runsShare, specNum, surfaceT } from '../../../shared/core/film-make.js';
 import { hushTyped, toast } from './bar.js';
 import { numBox, takeTyped } from './num-box.js';
 import { stackField } from '../core/film-field.js';
@@ -300,8 +300,12 @@ function settingsCard(spec) {
 }
 /* a reflectance as a percentage to three decimals, so a column's figures line up (very small ones as above) */
 const dsR = v => dsFix(100 * v, 3);
-/* a percentage beside its limit, never reading on the wrong side of it (film-make.js besideLimit) */
-const dsLim = (v, op, limit, round = roundWorse) => { const b = besideLimit(v, op, limit, round); return dsFix(round(b.v, op, b.dp), b.dp); };
+/* A percentage as it is written everywhere on the page: a largest rounded up and a smallest down, a mean the way its limit goes (op; none: to the
+   nearest), so that no figure reads better than it is, and one figure reads the same in Design, Tolerance, Make it and the specification;
+   beside its limit never on the wrong side of it (film-make.js besideLimit) */
+const dsLim = (v, op, limit) => { const round = op ? roundWorse : roundNear, b = besideLimit(v, op, limit, round); return dsFix(round(b.v, op, b.dp), b.dp); };
+/* the limits of Make it by name, for a figure of that name */
+const limitOf = (rows, q, key) => { const r = rows.find(x => x.key === (q === 'T' ? 't' + key : key)) || (key === 'mean' ? null : rows.find(x => x.q === q && !/mean/.test(x.key) && x.op === (key === 'max' ? 'le' : 'ge'))); return r ? [r.op, r.value] : []; };
 /* a small table under a plot: a heading row, figure rows, and a line of notes under it */
 function miniTable(id, label, heads, rows, foot, lbl) {
   return h('div', { class: 'film-twrap film-perf' }, h('table', { class: 'film-results', id, 'aria-label': label },
@@ -320,7 +324,7 @@ export function setFilmQ(q) {
 }
 /* the curves as the quantity shown: R as drawn, T worked out at the same points, A what is left */
 export function filmCurvesQ(f, q) {
-  const C = filmCurves(f), spec = C.spec;
+  const C = filmCurves(f, q || 'R'), spec = C.spec;
   if (q === 'R' || !q) return { ...C, q: 'R' };
   const deg = d => Math.cos(d * Math.PI / 180), a0 = spec.theta0 || 0;
   const tBand = d => C.nms.map(nm => surfaceT(f.layers, spec, deg(d), nm));
@@ -345,15 +349,14 @@ function plotsCard() {
   linePlotSvg(b, { id: 'angle', label: Q + ' against angle at ' + dsFmt(spec.design, 5) + ' nm', xTitle: 'Angle of incidence (°)', yTitle: q + ' (%)', xName: '°', yUnit: '%', xr: [0, 89], yr: [0, angTop],
     series: [{ label: q + 's', cls: 's0', xs: C.A.degs, ys: C.A.s.map(v => 100 * v) }, { label: q + 'p', cls: 's1', xs: C.A.degs, ys: C.A.p.map(v => 100 * v) }] });
   // under the wavelength plot: the band's mean, largest and smallest at each angle drawn
-  const known = specKnown(spec), N = coatPoints(film.layers, spec), Rat = reflectAt(film.layers, spec), Tat = (nm, ci) => surfaceT(film.layers, spec, ci, nm);
-  const qAt = q === 'R' ? Rat : q === 'T' ? Tat : (nm, ci) => { const a = 1 - Rat(nm, ci) - Tat(nm, ci); return a < 1e-9 ? 0 : a; };
-  const stat = d => { if (!known) return [NaN, NaN, NaN]; const b = bandOf(qAt, spec, [d], N); return [bandMean(b), bandWorst(b, 'le').v, bandWorst(b, 'ge').v]; };
-  const bandRows = [[deg(a0), ...stat(a0).map(dsR)], ...(C.Rt ? [[deg(spec.theta), ...stat(spec.theta).map(dsR)]] : [])];
+  const known = specKnown(spec), reading = known ? readCoat(film.layers, spec) : null, lims = known ? makeLimits(film, spec, film.make, reading) : [], own = spec.target === 'edge' ? [] : lims;     // (an edge's limits are each on a side, not on the band)
+  const stat = d => { if (!known) return [NaN, NaN, NaN].map(dsR); const b = bandAs(reading.at(d), q); return [[bandMean(b), ...limitOf(own, q, 'mean')], [bandWorst(b, 'le').v, 'le', limitOf(own, q, 'max')[1]], [bandWorst(b, 'ge').v, 'ge', limitOf(own, q, 'min')[1]]].map(([v, op, limit]) => dsLim(100 * v, op, limit)); };
+  const bandRows = [[deg(a0), ...stat(a0)], ...(C.Rt ? [[deg(spec.theta), ...stat(spec.theta)]] : [])];
   // the bare substrate as the coating is judged: at each of those angles, in the polarisation asked
   const bareAt = d => { const c = Math.cos(d * Math.PI / 180); return known ? q === 'T' ? surfaceT([], spec, c, spec.design) : stackR([], spec.n0, spec.ns, c, spec.design, spec.pol) : NaN; };
   const bare = [...new Set([a0, spec.theta])].map(d => dsR(bareAt(d)) + ' % at ' + deg(d)).join(', ');
   // the furthest from the target over the band and every angle judged, as Make it has it, and where
-  const w = known && q === 'R' ? judgedWorst(film.layers, spec) : null, worst = w ? ' · ' + w.what + ': ' + dsLim(100 * w.v, w.op) + '%, at ' + specNum(+w.nm.toFixed(1)) + ' nm' + (spec.theta > a0 ? ' and ' + deg(w.deg) : '') : '';
+  const w = known && q === 'R' ? judgedWorst(film.layers, spec) : null, worst = w ? ' · ' + w.what + ': ' + dsLim(100 * w.v, w.op, limitOf(lims, 'R', w.op === 'le' ? 'max' : 'min')[1]) + '%, at ' + specNum(+w.nm.toFixed(1)) + ' nm' + (spec.theta > a0 ? ' and ' + deg(w.deg) : '') : '';
   a.append(miniTable('filmFigures', Q + ' over the band', ['Angle', q + ' mean (%)', q + ' max (%)', q + ' min (%)'], bandRows,
     'Merit ' + dsFix(known ? filmMerit(film.layers, spec) : NaN, 3) + (known ? ' (lower is better)' : '') + (q === 'R' ? worst : q === 'T' ? ' · T is through this one face, into the substrate' : '') + (q === 'A' ? '' : ' · bare substrate at λ₀, ' + ({ avg: 'mean of s and p', s: 's', p: 'p' }[spec.pol]) + ': ' + bare)));
   // under the angle plot: s, p and their mean at λ₀, square on and at the angles judged
@@ -496,8 +499,8 @@ function tolCard() {
   if (!res) { out.append(h('p', { class: 'rt-lsub' }, sigma + 'Run to see how the coating fares as made: the spread of its reflectance and merit over the runs, and how many runs meet the limits set in Make it.')); return out; }
   // (each beside the limit of the same name in Make it, where there is one)
   const limits = Object.fromEntries(filmYieldResult().rows.map(r => [r.key, r.value]));
-  const rows = res.rows.map(r => (r.key === 'merit' ? [r.label, dsFix(r.nominal, 3), dsFix(r.median, 3), dsLim(r.nine, r.op)]
-    : [r.label + ' (%)', dsLim(100 * r.nominal, r.op, limits[r.key], roundNear), dsLim(100 * r.median, r.op, limits[r.key], roundNear), dsLim(100 * r.nine, r.op, limits[r.key])]));
+  const rows = res.rows.map(r => (r.key === 'merit' ? [r.label, dsFix(r.nominal, 3), dsFix(r.median, 3), dsFix(r.nine, 3)]
+    : [r.label + ' (%)', dsLim(100 * r.nominal, r.op, limits[r.key]), dsLim(100 * r.median, r.op, limits[r.key]), dsLim(100 * r.nine, r.op, limits[r.key])]));
   const tbl = (h('div', { class: 'film-twrap film-perf' }, h('table', { class: 'film-results', id: 'filmTolTable', 'aria-label': 'Tolerance' },
     h('thead', null, h('tr', null, ...['', 'Nominal', 'Median', '9 runs in 10'].map((t, k) => h('th', { scope: 'col', class: k ? 'n' : null }, t)))),
     h('tbody', null, ...rows.map(r => h('tr', null, h('th', { scope: 'row', class: 'lbl' }, r[0]), ...r.slice(1).map(v => h('td', { class: 'n mono' }, v))))))));
@@ -505,8 +508,8 @@ function tolCard() {
   out.append(h('p', { class: 'rt-lsub' }, sigma + '9 runs in 10 do as well as the last column, or better.'), h('div', { class: 'rt-lpair' }, tbl, pl));
   const a0 = filmSpec(film).theta0 || 0;
   linePlotSvg(pl, { id: 'tol', H: 190, label: 'Reflectance at ' + degText(a0) + ' over ' + res.tol.runs + ' runs, σ ' + res.tol.sigma + (res.tol.kind === 'rel' ? ' %' : ' nm'), xTitle: 'Wavelength (nm)', yTitle: 'R (%)', xName: 'nm', yUnit: '%',
-    yr: [0, Math.min(100, Math.max(0.5, 1.15 * 100 * Math.max(...res.p95)))],
-    series: [{ label: 'nominal', cls: 's0', xs: res.nms, ys: res.nominal.map(v => 100 * v) }, { label: 'median', cls: 's1', xs: res.nms, ys: res.p50.map(v => 100 * v) },
+    yr: [0, Math.min(100, Math.max(0.5, 1.15 * 100 * Math.max(...res.p95, ...res.line.R)))],
+    series: [{ label: 'nominal', cls: 's0', xs: res.line.nms, ys: res.line.R.map(v => 100 * v) }, { label: 'median', cls: 's1', xs: res.nms, ys: res.p50.map(v => 100 * v) },
       { label: '5th and 95th percentiles: 9 runs in 10 are between them at each wavelength', cls: 'tgt', dash: true, xs: res.nms, ys: res.p95.map(v => 100 * v) }, { label: '', cls: 'tgt', dash: true, xs: res.nms, ys: res.p5.map(v => 100 * v) }] });
   const y = yieldPart(); if (y) out.append(y);
   return out;

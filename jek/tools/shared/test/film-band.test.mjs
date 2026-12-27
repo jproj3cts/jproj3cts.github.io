@@ -1,0 +1,90 @@
+/* The figures of a coating (core/film-band.js, core/stack-read.js): over every wavelength of the band and every angle, against a calculation
+   written another way here (the reflectance built up from the substrate, face by face) on far finer grids. */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { filmSpec, normFilm, thickFringes } from '../core/film.js';
+import { coatNs, stackR } from '../core/coatdesign.js';
+import { makeLimits, surfaceT } from '../core/film-make.js';
+import { bandGrid, bandMean, filmMerit, judgedWorst, readCoat } from '../core/film-band.js';
+import { filmTolerance } from '../core/film-tol.js';
+import { stackReader } from '../core/stack-read.js';
+import { METAL_NK } from '../core/metals.js';
+import { seededRng } from '../core/numeric.js';
+
+const hr = (pairs, l, H = 2.1, L = 1.46) => Array.from({ length: 2 * pairs + 1 }, (_, i) => { const n = i % 2 ? L : H; return { n, d: +(l / 4 / n).toFixed(3) }; });
+const BK7 = [1.03961212, 0.231792344, 1.01046945, 0.00600069867, 0.0200179144, 103.560653], SIO2 = [0.6961663, 0.4079426, 0.8974794, 0.0684043 ** 2, 0.1162414 ** 2, 9.896161 ** 2];
+const glass = (sub, nm) => { if (sub.n) return sub.n; const c = sub.glass === 'N-BK7' ? BK7 : SIO2, x = (nm / 1000) ** 2; return Math.sqrt(1 + [0, 1, 2].reduce((a, i) => a + c[i] * x / (x - c[i + 3]), 0)); };
+/* R (0 to 1) of layers that absorb nothing, by r = (a + b e^{2iδ}) / (1 + a b e^{2iδ}) from the last face to the first; one past a critical angle in any layer
+   or in the substrate has an imaginary cosine, +i|c| */
+function R(f, nm, deg) {
+  const { n0, sub, pol } = f.spec, N = [n0, ...f.layers.map(L => L.n), glass(sub, nm)], k = n0 * Math.sin(deg * Math.PI / 180); let sum = 0;
+  const cs = N.map(n => { const q = 1 - (k / n) ** 2; return q >= 0 ? [Math.sqrt(q), 0] : [0, Math.sqrt(-q)]; });
+  for (const p of pol === 'avg' ? 'sp' : pol) {
+    const y = cs.map(([a, b], j) => { if (p === 's') return [N[j] * a, N[j] * b]; const d = a * a + b * b || 1e-30; return [N[j] * a / d, -N[j] * b / d]; }); let r = 0, i = 0;
+    for (let j = N.length - 2; j >= 0; j--) {
+      const [a, b] = y[j], [c, d] = y[j + 1], sr = a + c, si = b + d, m = sr * sr + si * si, fr = ((a - c) * sr + (b - d) * si) / m, fi = ((b - d) * sr - (a - c) * si) / m;
+      if (j + 1 < N.length - 1) { const ph = 4 * Math.PI * N[j + 1] * f.layers[j].d / nm, e = Math.exp(-ph * cs[j + 1][1]), t = ph * cs[j + 1][0], x = e * Math.cos(t), z = e * Math.sin(t); [r, i] = [r * x - i * z, r * z + i * x]; }
+      const u = fr + r, v = fi + i, w = 1 + fr * r - fi * i, q = fr * i + fi * r, g = w * w + q * q; r = (u * w + v * q) / g; i = (v * w - u * q) / g;
+    }
+    sum += r * r + i * i;
+  }
+  return pol === 'avg' ? sum / 2 : sum;
+}
+const simpson = (n, i) => (n ? (i === 0 || i === n ? 1 : i % 2 ? 4 : 2) / (3 * n) : 1);
+/* the mean, the largest and the smallest of it over [lo, hi] nm and every angle: a fine grid, and the best tops of it walked up to their own */
+function right(f, [lo, hi], NW, NA) {
+  const { theta0: a, theta: b } = f.spec, nm = i => lo + (hi - lo) * i / NW, deg = j => a + (b - a) * (NA ? j / NA : 0), v = []; let mean = 0;
+  for (let j = 0; j <= NA; j++) { const V = new Float64Array(NW + 1); for (let i = 0; i <= NW; i++) { V[i] = R(f, nm(i), deg(j)); mean += simpson(NW, i) * simpson(NA, j) * V[i]; } v.push(V); }
+  const top = s => {
+    let best = -Infinity; const tops = []; for (const V of v) for (const x of V) best = Math.max(best, s * x);
+    v.forEach((V, j) => V.forEach((x, i) => { if (s * x < best - 0.03) return; for (let q = -1; q <= 1; q++) for (let p = -1; p <= 1; p++) { const y = v[j + q] && v[j + q][i + p]; if (y !== undefined && s * y > s * x) return; } tops.push([s * x, i, j]); }));
+    for (const [x0, i0, j0] of tops.sort((p, q) => q[0] - p[0]).slice(0, 30)) { let x = x0, i = i0, j = j0; for (let h = 0.5; h > 1e-3;) { let on = false; for (const [p, q] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) { const k = Math.max(0, Math.min(NW, i + p * h)), l = Math.max(0, Math.min(NA, j + q * h)), y = s * R(f, nm(k), deg(l)); if (y > x) { x = y; i = k; j = l; on = true; } } if (!on) h /= 2; } best = Math.max(best, x); }
+    return s * best;
+  };
+  return { mean: 100 * mean, most: 100 * top(1), least: 100 * top(-1) };
+}
+
+test('a stack read many times over is the bench’s own model to the last bit: s, p and their mean, metals, and past the critical angle', () => {
+  const rnd = seededRng(3); let tir = 0;
+  for (let k = 0; k < 1500; k++) {
+    const metal = k % 5 === 0, layers = Array.from({ length: Math.floor(25 * rnd()) }, () => (metal && rnd() < 0.2 ? { n: 1, metal: ['Ag', 'Al', 'Au'][Math.floor(3 * rnd())], d: 30 * rnd() } : { n: [1.38, 1.46, 2.1, 1 + 2 * rnd()][Math.floor(4 * rnd())], d: 300 * rnd() }));
+    const spec = { n0: [1, 1, 1.52, 2.4][k % 4], ns: 1 + 2.5 * rnd(), pol: ['s', 'p', 'avg'][k % 3] }, at = stackReader(layers, spec, () => spec.ns);
+    for (let q = 0; q < 4; q++) { const nm = 400 + 800 * rnd(), ci = Math.cos(1.55 * rnd()), r = at(nm, ci); assert.equal(r, stackR(layers, spec.n0, spec.ns, ci, nm, spec.pol)); assert.ok(Math.abs(at.T - surfaceT(layers, spec, ci, nm)) < 1e-9, at.T + ' ' + surfaceT(layers, spec, ci, nm)); if (at.T < 1e-12) tir++; }
+  }
+  assert.ok(tir > 100); assert.ok(Number.isNaN(stackReader([], { n0: 1, pol: 's' }, () => NaN)(500, 1)));
+});
+test('24 random stacks: the means, the largest and the smallest over the band and the angles, and no limit met that is not (FB-101, FB-104)', () => {
+  const rnd = seededRng(29), pick = a => a[Math.floor(a.length * rnd())]; let n = 0, inside = 0;
+  for (let k = 0; k < 24; k++) {
+    const l0 = pick([550, 850]), kind = ['ar', 'hr', 'hr', 'edge', 'split', 'cavity'][k % 6], off = pick([0, 0.05, 0.4]), q = (m, i) => ({ n: i % 2 ? 1.46 : pick([2.1, 2.1, 2.35]), d: 0 }), of = m => Array.from({ length: m }, (_, i) => { const L = q(m, i); L.d = +(l0 / 4 / L.n * (1 + off * (2 * rnd() - 1))).toFixed(3); return L; });
+    const layers = kind === 'cavity' ? [...of(7), { n: 1.46, d: l0 / 1.46 }, ...of(7)] : of(kind === 'split' ? 3 : 5 + Math.floor(20 * rnd())), lo = Math.round(l0 * (0.6 + 0.3 * rnd())), hi = Math.round(l0 * (1.05 + 0.5 * rnd())), [theta0, theta] = pick([[0, 0], [0, 30], [0, 45], [0, 60], [40, 50]]);
+    const f = normFilm({ spec: { target: kind === 'cavity' ? 'hr' : kind, sub: pick([{ glass: 'N-BK7' }, { glass: 'Fused silica' }, { n: 1.7 }]), lo, hi, design: l0, edge: Math.round((lo + hi) / 2), passBelow: rnd() < 0.5, angles: theta0 ? 'band' : 'upto', theta0, theta, pol: pick(['avg', 's', 'p']) }, layers }), s = filmSpec(f), said = kind + ' ' + layers.length + ' ' + JSON.stringify(f.spec), seen = {};
+    for (const r of makeLimits(f, s, f.make)) {
+      const w = seen[r.on] || (seen[r.on] = right(f, r.on, 1200, theta > theta0 ? 60 : 0)), v = /mean/.test(r.key) ? w.mean : (r.op === 'le') === (r.q === 'R') ? w.most : w.least, x = r.q === 'T' ? 100 - v : v; n++;
+      assert.ok(Math.abs(x - r.design) < (/mean/.test(r.key) ? 0.02 : 0.05), said + ' ' + r.label + ': ' + r.design + ', right ' + x);
+      assert.equal(r.ok, r.op === 'le' ? x <= r.value + 1e-9 : x >= r.value - 1e-9, said + ' ' + r.label + ' ' + r.value);
+    }
+    const w = judgedWorst(f.layers, s); if (theta > theta0 && w.deg > theta0 && w.deg < theta) inside++;
+    // (where it is said to be, it is)
+    assert.ok(Math.abs(R(f, w.nm, w.deg) - w.v) < 1e-9, said);
+  }
+  assert.ok(n > 50 && inside > 2, n + ' ' + inside);
+});
+test('the ledger’s stacks: a dip by the band’s end, an angle between five, the critical angle, a line a hundredth of a nanometre wide (figures from a third calculation, in Python)', () => {
+  const at = (spec, layers) => { const f = normFilm({ spec: { sub: { glass: 'N-BK7' }, ...spec }, layers }), s = filmSpec(f), L = Object.fromEntries(makeLimits(f, s, f.make).map(r => [r.key, r])); return { f, s, L, merit: filmMerit(f.layers, s) }; }, near = (a, b, tol, said) => assert.ok(Math.abs(a - b) < tol, said + ': ' + a + ', right ' + b);
+  const wide = at({ target: 'hr', lo: 700, hi: 1500, design: 1064, sub: { glass: 'Fused silica' } }, hr(10, 1064)); near(wide.L.min.design, 0.62743, 1e-4, 'R min'); assert.equal(wide.L.min.value, 0.4); near(wide.L.mean.design, 48.1866, 1e-3, 'its mean');
+  const angles = at({ target: 'hr', lo: 560, hi: 660, design: 633, theta: 60 }, hr(12, 660)); near(angles.L.mean.design, 92.7395, 0.02, 'a mirror’s mean to 60°'); near(angles.merit, 0.03809, 2e-4, 'its merit');
+  const tir = at({ target: 'hr', n0: 1.52, sub: { n: 1 }, lo: 450, hi: 650, design: 550, theta0: 35, theta: 50, angles: 'band' }, [{ n: 1.38, d: 100 }, { n: 2.1, d: 65 }]); near(tir.L.mean.design, 74.6676, 1e-3, 'across the critical angle'); near(tir.merit, 0.16039, 1e-5, 'its merit'); near(tir.L.min.design, 28.675, 1e-3, 'its R min');
+  // a hundred layers, light through in lines: found, and said to be narrower than the band is read
+  const deep = at({ target: 'hr', lo: 450, hi: 1000, design: 633, angles: 'band', theta0: 40, theta: 50, pol: 's' }, Array.from({ length: 100 }, (_, i) => ({ n: i % 2 ? 1.46 : 2.35, d: 60 + 0.9 * i })));
+  assert.ok(deep.L.min.design < 0.7, 'R min ' + deep.L.min.design); near(R(deep.f, judgedWorst(deep.f.layers, deep.s).nm, judgedWorst(deep.f.layers, deep.s).deg), deep.L.min.design / 100, 1e-3, 'and is there'); assert.match(thickFringes(deep.f, deep.s), /in a line 0\.0\d+ nm wide, .*can be missed/);
+  assert.equal(thickFringes(wide.f, wide.s), '');
+});
+test('a tolerance run with no error is the design in every figure, whatever the angles; and the runs are read where it is', () => {
+  for (const [spec, layers] of [[{ target: 'hr', lo: 560, hi: 660, theta: 60 }, hr(12, 660)], [{ target: 'edge', lo: 450, hi: 750, edge: 600, passBelow: false, theta: 30 }, hr(8, 520)], [{ target: 'hr', lo: 450, hi: 900, theta: 45 }, [{ n: 1.46, d: 200 }, { n: 1, d: 150, metal: 'Ag' }]]]) {
+    const f = normFilm({ spec: { design: 600, ...spec }, layers }), s = filmSpec(f), T = filmTolerance(f.layers, s, { sigma: 0, runs: 10 }), g = bandGrid(f.layers, s), r = readCoat(f.layers, s);
+    for (const x of T.rows) assert.ok(x.nominal === x.median && x.nominal === x.nine, JSON.stringify(x)); assert.equal(T.rows[0].nominal, filmMerit(f.layers, s));
+    assert.deepEqual([r.N, r.A], [g.N, g.A]); assert.ok(bandMean(r.parts[0].band) > 0);
+    assert.ok(METAL_NK.Ag && isFinite(coatNs(s, 600)));
+  }
+});

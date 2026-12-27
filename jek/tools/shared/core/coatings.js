@@ -21,6 +21,8 @@ export function coatPreset(kind, design) {
   }
   return [];
 }
+/* a layer's index at a wavelength (a metal's own is core/metals.js's) */
+export const layerN = L => L.n;
 /* A layer's characteristic matrix, [[C, i X], [i Y, C]] with C, X and Y real, for index n and thickness d (nm) at
    nm, n0 sin(theta0) = sin0 given: [cos d, sin d / eta, eta sin d] where the wave runs through it; beyond its critical
    angle its cosine is imaginary (the wave evanescent), d = i b and eta imaginary, and the matrix [cosh b, ±sinh b / |eta|,

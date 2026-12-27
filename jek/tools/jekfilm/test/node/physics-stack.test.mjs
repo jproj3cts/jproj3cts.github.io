@@ -6,7 +6,7 @@ import * as F from '../../../shared/core/film.js';
 import { coatAngles, coatCurve, coatMerit, coatOptimise, coatSpec, coatSummary, stackR } from '../../../shared/core/coatdesign.js';
 import { filmMerit } from '../../../shared/core/film-band.js';
 import { makeLimits, surfaceT } from '../../../shared/core/film-make.js';
-import { metalNK } from '../../../shared/core/metals.js';
+import { METAL_NK, metalNK } from '../../../shared/core/metals.js';
 import { seededRng } from '../../../shared/core/numeric.js';
 
 const C = (re, im = 0) => ({ re, im }), add = (a, b) => C(a.re + b.re, a.im + b.im), sub = (a, b) => C(a.re - b.re, a.im - b.im),
@@ -68,8 +68,40 @@ function band(f, degs, N = 121) {
   }
   return { R, T };
 }
-// (over points evenly spaced: Simpson's rule, written here again)
-const mean = a => (a.length === 1 ? a[0] : a.reduce((s, y, i) => s + y * (i === 0 || i === a.length - 1 ? 1 : i % 2 ? 4 : 2), 0) / (3 * (a.length - 1))), plain = a => a.reduce((x, y) => x + y, 0) / a.length, near = (a, b, tol, said) => assert.ok(Math.abs(a - b) < tol, said + ': ' + a + ' against ' + b);
+// Gauss's rule of n points on 0 to 1, by Newton's method on Legendre's polynomial: [x, weight]
+const gauss = n => Array.from({ length: n }, (_, i) => {
+  let x = Math.cos(Math.PI * (i + 0.75) / (n + 0.5)), dp = 0;
+  for (let k = 0; k < 60; k++) { let a = 1, b = x; for (let j = 2; j <= n; j++) [a, b] = [b, ((2 * j - 1) * x * b - (j - 1) * a) / j]; dp = n * (x * b - a) / (x * x - 1); x -= b / dp; }
+  return [(1 + x) / 2, 1 / ((1 - x * x) * dp * dp)];
+});
+/* the mean over the band and every angle judged (first: at the smallest alone) of what is made of the second calculation's R and T. Where
+   the substrate's critical angle is among the angles the two sides of it are taken apart, the angles going to it as a square, since R goes up to it as a root;
+   and a metal's index is a table joined by straight lines, so the band is taken in pieces from one of its wavelengths to the next */
+const NM = gauss(80), BIT = gauss(5), ANG = gauss(80);
+function overAll(f, first) {
+  const { lo, hi, n0, pol, sub, theta0: a = 0, theta: b } = f.spec, got = [];
+  const ends = [lo, ...new Set(f.layers.flatMap(L => (L.metal ? METAL_NK[L.metal].nm : [])).filter(x => x > lo && x < hi)), hi].sort((x, y) => x - y);
+  const nms = ends.length === 2 ? NM.map(([x, w]) => [lo + (hi - lo) * x, w]) : ends.slice(1).flatMap((z, i) => BIT.map(([x, w]) => [ends[i] + (z - ends[i]) * x, w * (z - ends[i]) / (hi - lo)]));
+  for (const [nm, w] of nms) {
+    const ns = glassN(sub.glass, nm), R = deg => (pol === 'avg' ? ['s', 'p'] : [pol]).map(p => other(n0, ns, seen(f, nm), nm, deg, p)), add2 = (deg, w) => { const r = R(deg); got.push([w, r.reduce((s, q) => s + q.R, 0) / r.length, r.reduce((s, q) => s + q.T, 0) / r.length]); };
+    if (first || !(b > a)) { add2(a, w); continue; }
+    const c = ns < n0 ? Math.asin(ns / n0) * 180 / Math.PI : 90, e = Math.min(b, c);
+    if (ns >= n0 || c > b + 25) for (const [t, v] of ANG) add2(a + (b - a) * t, w * v);
+    else { const u = Math.sqrt(c - a), z = Math.sqrt(c - e); for (const [t, v] of ANG) { const q = z + (u - z) * t; add2(c - q * q, w * v * 2 * q * (u - z) / (b - a)); if (b > c) add2(c + (b - c) * t * t, w * v * 2 * t * (b - c) / (b - a)); } }
+  }
+  return of => got.reduce((s, [w, R, T]) => s + w * of(R, T), 0);
+}
+/* the largest of the second calculation's R over the band and every angle judged: a grid, then finer ones about its highest */
+function highest(f) {
+  const { lo, hi, n0, pol, sub, theta0: a = 0, theta: b } = f.spec, R = (nm, deg) => { const w = (pol === 'avg' ? ['s', 'p'] : [pol]).map(p => other(n0, glassN(sub.glass, nm), seen(f, nm), nm, deg, p).R); return w.reduce((x, y) => x + y, 0) / w.length; };
+  let best = [-1, 0, 0], from = [lo, hi, a, b], n = 160, m = b > a ? 30 : 0;
+  for (let k = 0; k < 4; k++) {
+    for (let i = 0; i <= n; i++) for (let j = 0; j <= m; j++) { const nm = from[0] + (from[1] - from[0]) * i / n, deg = from[2] + (from[3] - from[2]) * (m ? j / m : 0), v = R(nm, deg); if (v > best[0]) best = [v, nm, deg]; }
+    const dx = (from[1] - from[0]) / n, dy = (from[3] - from[2]) / (m || 1); from = [Math.max(lo, best[1] - dx), Math.min(hi, best[1] + dx), Math.max(a, best[2] - dy), Math.min(b, best[2] + dy)]; n = 12; m = m && 6;
+  }
+  return best[0];
+}
+const plain = a => a.reduce((x, y) => x + y, 0) / a.length, near = (a, b, tol, said) => assert.ok(Math.abs(a - b) < tol, said + ': ' + a + ' against ' + b);
 
 test('on a glass, the curves, the merit and the limits take its index at each wavelength: 60 random stacks against the second calculation', async () => {
   const { filmTolerance } = await import('../../../shared/core/film-tol.js');
@@ -81,15 +113,14 @@ test('on a glass, the curves, the merit and the limits take its index at each wa
     C.R0.forEach((r, k) => near(r, at0.R[k], 1e-6, 'R square on at ' + C.nms[k] + ' ' + said));
     C.nms.forEach((nm, k) => near(surfaceT(f.layers, s, 1, nm), at0.T[k], 1e-6, 'T square on at ' + nm + ' ' + said));
     if (C.Rt) { const w = band(f, [f.spec.theta]).R; C.Rt.forEach((r, k) => near(r, w[k], 1e-6, 'R at the largest angle ' + said)); }
-    // the angles at λ₀, the merit and the limits (121 wavelengths, five angles; coatMerit, the RF designer's, 41)
-    const degs = f.spec.theta ? [0, 1, 2, 3, 4].map(k => f.spec.theta * k / 4) : [0], all = band(f, degs), n = glassN(f.spec.sub.glass, s.design), A = coatAngles(f.layers, s);
+    // the angles at λ₀, the merit and the limits (over the whole band and every angle; coatMerit, the RF designer's, at 41 and five)
+    const degs = f.spec.theta ? [0, 1, 2, 3, 4].map(k => f.spec.theta * k / 4) : [0], all = band(f, degs), whole = overAll(f), close = f.layers.some(L => L.metal) ? 1.5e-5 : 1e-6, n = glassN(f.spec.sub.glass, s.design), A = coatAngles(f.layers, s);
     near(A.p[60], other(s.n0, n, seen(f, s.design), s.design, A.degs[60], 'p').R, 1e-6, 'R p at an angle ' + said);
-    const over = v => mean(Array.from({ length: 121 }, (_, i) => mean(v.slice(i * degs.length, (i + 1) * degs.length))));
-    near(filmMerit(f.layers, s), over(all.R.map(r => r * r)), 1e-6, 'the merit ' + said);
+    near(filmMerit(f.layers, s), whole((R, T) => R * R), close, 'the merit ' + said);
     near(coatMerit(f.layers, s), plain(band(f, degs, 41).R.map(r => r * r)), 1e-6, 'JEKray’s ' + said);
     const L = Object.fromEntries(makeLimits(f, s, f.make).map(r => [r.key, r.design]));
-    near(L.mean, 100 * over(all.R), 1e-4, 'Make it, R mean ' + said); const top = 100 * Math.max(...all.R), fine = 100 * Math.max(...band(f, degs, 961).R); assert.ok(L.max >= top - 1e-6 && L.max >= fine - 1e-4 && L.max < fine + 0.01, 'Make it, R max: ' + L.max + ' against ' + fine + ' ' + said); near(L.tmean, 100 * over(all.T), 1e-4, 'Make it, T mean ' + said);
-    near(filmTolerance(f.layers, s, { runs: 10 }).mean.nominal, mean(at0.R), 1e-6, 'the tolerance run, R mean ' + said);
+    near(L.mean, 100 * whole(R => R), 100 * close, 'Make it, R mean ' + said); const top = 100 * Math.max(...all.R), fine = 100 * highest(f); assert.ok(L.max >= top - 1e-6 && L.max >= fine - 1e-4 && L.max < fine + 0.01, 'Make it, R max: ' + L.max + ' against ' + fine + ' ' + said); near(L.tmean, 100 * whole((R, T) => T), 100 * close, 'Make it, T mean ' + said);
+    near(filmTolerance(f.layers, s, { runs: 10 }).mean.nominal, overAll(f, true)(R => R), 1.5e-5, 'the tolerance run, R mean ' + said);
     near(coatSummary(f.layers, s).mean, plain(at0.R), 1e-6, 'the summary ' + said);
   }
 });

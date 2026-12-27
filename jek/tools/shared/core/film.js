@@ -1,6 +1,6 @@
 import { COAT_MATERIALS, coatPreset, qwot } from './coatings.js';
 import { coatAngles, coatCurve, coatKnown, coatSpec, coatToStack, coatWant } from './coatdesign.js';
-import { BAND_MOST, coatPoints, fringesAcross } from './film-band.js';
+import { BAND_MOST, bandAs, bandWorst, coatPoints, FRINGE_STEPS, fringesAcross, dipWidth, READ_MOST, readCoat, reflectAt } from './film-band.js';
 import { METAL_NAMES, METAL_NK } from './metals.js';
 import { CATALOG } from './glass-catalog.js';
 import { catalogIndex, catalogN, catalogRange, glassAlpha, rangeWords, transRange } from './glass-cat.js';
@@ -118,13 +118,25 @@ export function noFigures(f, spec) {
   if (r && !(subClear(s.sub, s.lo) && subClear(s.sub, s.hi))) return s.sub.glass + ' is transparent over ' + rangeWords(r) + ' only, and the band runs ' + specNum(s.lo) + '\u2013' + specNum(s.hi) + ' nm';
   return s.sub.glass + '\u2019s formula gives no index at some of these wavelengths';
 }
-/* a layer so thick that its fringes fall between the most points the band is read at (film-band.js), three to a fringe: in
-   words; nothing when there is none */
+/* a mirror so strong that light gets through it in lines far narrower than the points of its band are apart (a hundredth, a cavity of
+   a hundred layers): the deepest that was found, and that there can be others; nothing when its lines are wider */
+function narrowLine(f, spec) {
+  if (spec.target === 'ar' || !(spec.hi > spec.lo) || !specKnown(spec)) return '';
+  for (const { want, band } of readCoat(f.layers, spec).parts) {
+    const w = want ? bandWorst(band, 'ge') : null, step = band.nms[1] - band.nms[0], wide = w ? dipWidth(band) : Infinity;
+    if (wide < step / 100) return 'R falls to ' + (100 * w.v).toFixed(2) + '% at ' + specNum(+w.nm.toFixed(4)) + ' nm in a line ' + +wide.toPrecision(2) + ' nm wide, and the band is read every ' + +step.toPrecision(2) + ' nm. Lines as narrow as that can be missed, and there can be a deeper one.';
+  }
+  return '';
+}
+/* a layer, or a whole stack, so thick that its fringes are too close for the points: for the curve's, three to a fringe (the most it is
+   drawn at), or for the figures' too, which are read closer (film-band.js). In words; nothing when there is none */
 export function thickFringes(f, spec) {
-  const steps = 120 * BAND_MOST, k = f.layers.findIndex(L => fringesAcross([L], spec) * 3 > steps);
-  if (k < 0) return '';
-  const L = f.layers[k], nm = v => +v.toPrecision(2) + ' nm';
-  return 'Layer ' + (k + 1) + ' is ' + specNum(L.d) + ' nm thick. Its fringes are ' + nm(spec.lo * spec.lo / (2 * L.n * L.d)) + ' apart and the band is read every ' + nm((spec.hi - spec.lo) / steps) + ', so the curve and the figures can miss them.';
+  const least = FRINGE_STEPS - 1, curve = 120 * BAND_MOST, read = 120 * READ_MOST, k = f.layers.findIndex(L => fringesAcross([L], spec) * 3 > curve), missed = fringesAcross(f.layers, spec) * least > read;
+  if (k < 0 && !missed) return narrowLine(f, spec);
+  const nm = v => +v.toPrecision(2) + ' nm', every = steps => nm((spec.hi - spec.lo) / steps), L = f.layers[k];
+  const apart = nm((spec.hi - spec.lo) / fringesAcross(k < 0 ? f.layers : [L], spec));
+  return (k < 0 ? 'The layers are ' + specNum(+f.layers.reduce((a, x) => a + x.d, 0).toFixed(0)) + ' nm thick in all. Their fringes are ' : 'Layer ' + (k + 1) + ' is ' + specNum(L.d) + ' nm thick. Its fringes are ') + apart + ' apart and '
+    + (missed ? 'the band is read every ' + every(read) + ', so the curve and the figures can miss them.' : 'the curve is drawn every ' + every(curve) + ', so it can miss them. The figures are read closer, and do not.');
 }
 /* a substrate in words: its glass, or its index */
 export const subLabelOf = sub => (sub && sub.glass ? sub.glass : 'n ' + (+(sub && sub.n) || 1.5));

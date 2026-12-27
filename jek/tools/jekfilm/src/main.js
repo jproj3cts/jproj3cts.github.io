@@ -11,6 +11,7 @@ import './../../shared/core/face-pol.js';
 import './../../shared/core/src-tag.js';
 import './../../shared/core/datafiles.js';
 import './../../shared/io/pdf.js';
+import './../../shared/core/stack-read.js';
 import './../../shared/core/film-band.js';
 import './../../shared/core/film-tol.js';
 import './../../shared/core/film-make.js';

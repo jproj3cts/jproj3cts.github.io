@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import * as F from '../../../shared/core/film.js';
 import * as CD from '../../../shared/core/coatdesign.js';
-import { evenMean, filmMerit } from '../../../shared/core/film-band.js';
+import { bandGrid, evenMean, filmMerit, readCoat, readMerit } from '../../../shared/core/film-band.js';
 import { qwot, stackAmp } from '../../../shared/core/coatings.js';
 const { stackR } = CD;
 
@@ -196,7 +196,7 @@ test('the tolerance table: the figures the target is judged by, each with the va
     // each run's figure worked out again here from its own stack, and counted
     const fig = (L, key) => {
       const c = CD.coatCurve(L, s, s.theta0), at = (keep, end) => [...c.R.filter((r, i) => keep(c.nms[i])), stackR(L, s.n0, s.nsAt(end), 1, end, s.pol)];   // (a side to its very end)
-      if (key === 'merit') return filmMerit(L, s);
+      if (key === 'merit') return readMerit(readCoat(L, s, bandGrid(f.layers, s)));                    // (read where the design is, as a run's is)
       return key === 'mean' ? evenMean(c.R) : key === 'max' ? Math.max(...c.R) : key === 'min' ? Math.min(...c.R)
         : key === 'refl' ? Math.min(...at(nm => nm < 588, 588)) : Math.max(...at(nm => nm > 612, 612));
     };

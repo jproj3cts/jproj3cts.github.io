@@ -4,7 +4,7 @@ import { accountGate, designPro, keepHere, workChanged } from '../../../shared/u
 import { goal, track } from '../../../shared/io/usage.js';
 import { FILM_FORMAT, FILM_STORE_KEY, filmCurves, filmText, layerMaterial, newFilm, normFilm, subLabelOf } from '../../../shared/core/film.js';
 import { mediumText } from '../../../shared/core/film-make.js';
-import { enterTyped, film, setFilm } from '../ui/designer.js';
+import { enterTyped, film, filmWithTyped, setFilm } from '../ui/designer.js';
 import { toast } from '../ui/bar.js';
 import { savedShown } from '../../../shared/io/saved-line.js';
 import { h } from '../../../shared/ui/dom.js';
@@ -15,9 +15,16 @@ import { benchKeeper, earlierDialog, linkKept, wireKeeper } from '../../../share
    saved (JEKrayPro's, as the cloud is) and opened (open to all), a new coating, a file dropped on the page, and the
    curves exported as CSV (a free account's, as JEKray's exports are).
    ========================================================================== */
-let filmSaveTimer = null;
+/* the coating with what is half typed in it, while the page is hidden and may not come back: kept, and entered nowhere */
+const typedToo = () => (document.visibilityState === 'hidden' ? filmWithTyped() : null);
+let typedKept = false, filmSaveTimer = null;
+function keepTyped() {
+  if (document.visibilityState !== 'hidden') { if (typedKept) { typedKept = false; filmKeepNow(); } return; }
+  if (typedToo()) { typedKept = true; filmKeepNow(); }
+}
 export const keeper = benchKeeper({
-  store: FILM_STORE_KEY, snaps: 'jek-film-snapshots', bench: () => JSON.parse(filmText(film)), link: () => (appHooks.filmLink ? appHooks.filmLink() : null),
+  store: FILM_STORE_KEY, snaps: 'jek-film-snapshots', bench: () => JSON.parse(filmText(typedToo() || film)),
+  link: () => { const l = appHooks.filmLink ? appHooks.filmLink() : null; return l && typedToo() ? { ...l, dirty: true } : l; },
   may: () => !TEST_MODE && !EMBED && keepHere(), parts: d => (d.layers || []).length,
 });
 export function filmAutosave() {
@@ -155,6 +162,7 @@ export function wireFiles() {
     if (/\.(coat|jekfilm|json)$/i.test(f.name)) openFilmFile(f);
     else toast(/\.jekray$/i.test(f.name) ? f.name + ' is a JEKray bench: open it in JEKray' : 'Drop a .coat file here', true);
   });
+  document.addEventListener('visibilitychange', keepTyped);
   wireKeeper(keeper, () => { const on = !!filmSaveTimer; clearTimeout(filmSaveTimer); filmSaveTimer = null; return on; });
   document.getElementById('btnSnaps').addEventListener('click', earlierVersions);
 }

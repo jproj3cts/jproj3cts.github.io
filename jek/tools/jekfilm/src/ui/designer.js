@@ -54,6 +54,7 @@ export function setFilm(f, fresh) {
 }
 /* a change: undoable, drawn, kept */
 export function edit(fn, quiet) {
+  if (trying) { fn(film); film = normFilm(film); return; }
   enterTyped();
   const before = snap(), step = stepNow();
   fn(film);
@@ -111,6 +112,7 @@ function dsHelp(short, long) {
    edit was never kept: it was gone on a reload) */
 let drawing = false, drawAgain = false;
 export function render() {
+  if (trying) return;
   if (drawing) { drawAgain = true; return; }
   if (pressed || leaving) { drawDue = true; return; }
   // (the keyboard's place put back once it is all drawn: a box that had it, drawn away, would report again)
@@ -131,7 +133,8 @@ export const halfTyped = t => textBox(t) && t !== settled && t.value !== t.defau
 /* What is typed and not entered yet is entered, as it is when the box is left, before anything is made of the coating or
    put in its place: another coating or a change from elsewhere (a search's result, a file, an example), when the box
    would stand for another thing; Ctrl+S and every button pressed (a file, the cloud, the PDF, a link); and the page
-   hidden, reloaded or closed. The substrate's search only when what it says is a glass */
+   reloaded or closed. The substrate's search only when what it says is a glass. While someone may still be typing (the page
+   hidden, a search ending) nothing is entered and no box is written in: filmWithTyped, boxLeft */
 const ourBox = t => document.getElementById('filmBody').contains(t) || t.id === 'filmName';
 export function enterTyped() {
   const t = document.activeElement;
@@ -140,10 +143,24 @@ export function enterTyped() {
   t.dispatchEvent(new Event('change', { bubbles: true }));
   entered = { t, v: t.value };
 }
+/* the coating as it would be with what is half typed entered, for the browser to keep while the page is hidden; null when
+   there is nothing half typed that is the coating's. The box's own handler is asked, on a copy */
+let trying = false;
+export function filmWithTyped() {
+  const t = document.activeElement;
+  if (drawing || !halfTyped(t) || !ourBox(t) || t.classList.contains('film-subsearch') || t.closest('#filmField')) return null;
+  const was = film, text = t.value, sel = [t.selectionStart, t.selectionEnd];
+  trying = true;
+  try { film = JSON.parse(snap()); t.dispatchEvent(new Event('change')); return snap() === JSON.stringify(was) ? null : film; }
+  finally { film = was; trying = false; if (t.value !== text) { t.value = text; t.setSelectionRange(...sel); } }
+}
+/* once no box of the coating's is being typed in: its words entered, or put back, and a moment gone by since the last key */
+let keyAt = 0;
+const typingNow = () => { const t = document.activeElement; return textBox(t) && ourBox(t) && (halfTyped(t) || (t !== settled && Date.now() - keyAt < 800)); };
+async function boxLeft(over) { while (typingNow() && !over()) await new Promise(r => setTimeout(r, 60)); }
 let entered = null;                                    // the box so entered: the browser's own report of the same words, as the box goes, is one too many
 export function wireDrawing() {
   window.addEventListener('pagehide', enterTyped, true);
-  window.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') enterTyped(); }, true);
   const body = document.getElementById('filmBody'), undoBtn = document.getElementById('btnUndo'), let1 = () => { pressed = null; drawIfDue(); };
   window.addEventListener('mousedown', e => { pressed = e.target; }, true);
   // (over: the click's own handlers draw as they like; a list of choices opened by the press stays while it is open)
@@ -155,8 +172,9 @@ export function wireDrawing() {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') enterTyped();
     if (pressed && (e.ctrlKey || e.metaKey || e.key === 'Escape' || e.key === 'Tab')) pressed = null;
   }, true);
-  window.addEventListener('input', e => { if (settled === e.target) settled = null; if (entered && entered.t === e.target) entered = null; if (ourBox(e.target) && halfTyped(e.target)) undoBtn.disabled = false; }, true);   // (there is something to undo: what is being typed)
+  window.addEventListener('input', e => { keyAt = Date.now(); if (settled === e.target) settled = null; if (entered && entered.t === e.target) entered = null; if (ourBox(e.target) && halfTyped(e.target)) undoBtn.disabled = false; }, true);   // (there is something to undo: what is being typed)
   window.addEventListener('change', e => {
+    if (trying) return;
     if (entered && entered.t === e.target && entered.v === e.target.value) { entered = null; e.stopImmediatePropagation(); return; }
     if (pressed === e.target) pressed = null;
     if (!textBox(e.target)) return;
@@ -559,7 +577,9 @@ async function workOn(kind, land) {
   setTimeout(() => { if (work === w) { w.shown = true; workShown(document); } }, WORK_SIGN);
   let out = null, why = '';
   try { out = await w.run.result; } catch (err) { why = WORKS[kind].name + ' failed: ' + err.message; }
-  enterTyped(); workStale();
+  // (a box half typed in: what it came to waits until that is entered or put back, and is put in if nothing changed)
+  if (out && typingNow()) { w.words = 'Done: it goes in once what you are typing is entered'; w.shown = true; workShown(document); await boxLeft(() => work !== w); }
+  workStale();
   if (work !== w) return null;
   work = null;
   if (out) land(out); else toast(why, true);

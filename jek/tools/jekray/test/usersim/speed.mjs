@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* How JEKray answers a hand: the same everyday actions, by a real mouse on a real screen (screen.mjs), timed by the page.
-     node speed.mjs [--scenes opening,forty | driven | all] [--slow 4] [--size 1366x768] [--json out.json] [--quick]
+     node speed.mjs [--scenes opening,forty | driven | all] [--slow 4] [--size 1366x768] [--json out.json] [--quick] [--soak 10]
    USERSIM_WINDOW=1 on a laptop: in a window, drawn by its own graphics chip. Run it with nothing else at work.
    For each action: fps, frames a second while it lasts; gap, the longest time (ms) without a frame; task, the longest one thing
    the page did; answer, how long a click or a key waited for the next picture; done, ms after the hand let go until the page
@@ -29,8 +29,10 @@ const demo = n => () => JSON.parse(readFileSync(join(DEMOS, n + '.jekray'), 'utf
 export const SCENES = { ...Object.fromEntries(readdirSync(DEMOS).filter(f => /\.jekray$/.test(f)).map(f => [f.slice(0, -7), demo(f.slice(0, -7))])), opening: null, michelson: demo('michelson'), forty, field, 'whole-experiment': demo('whole-experiment'), 'levitated-trap': demo('levitated-trap'), 'polarisation-spectroscopy': demo('polarisation-spectroscopy') };
 
 /* the third campaign's benches of driven parts (files/make3.mjs): as they open, and seen moving, in Live and in Slow motion
-   (--scenes driven): the bench is then never at rest, so done is not told */
-for (const n of ['modulated-beam', 'mixed-drives', 'driven-24']) { const get = () => JSON.parse(readFileSync(join(HERE, 'files', n + '.jekray'), 'utf8')); SCENES[n] = get; for (const v of ['live', 'slow']) SCENES[n + '@' + v] = get; }
+   (--scenes driven, driven2; any scene as name@live or name@slow): the bench is then never at rest, so done is not told */
+for (const n of ['modulated-beam', 'mixed-drives', 'driven-24']) { const get = () => JSON.parse(readFileSync(join(HERE, 'files', n + '.jekray'), 'utf8')); SCENES[n] = get; }
+for (const n of ['power-lock', 'power-lock-ringing', 'three-tones']) SCENES[n] = () => JSON.parse(readFileSync(join(HERE, 'files', n + '.jekray'), 'utf8'));
+const DRIVEN = ['modulated-beam', 'modulated-beam@live', 'mixed-drives', 'mixed-drives@live', 'driven-24', 'driven-24@live', 'driven-24@slow'], DRIVEN2 = ['power-lock', 'power-lock@slow', 'mixed-drives@slow', 'lockin-absorption@slow', 'mm-wave-heterodyne@live', 'whole-experiment@live', 'whole-experiment@slow', 'pdh-lock'];
 
 const PROBE = `(() => { if (window.__sp) return; const S = window.__sp = { lt: [], fr: [], ev: [] };
   new PerformanceObserver(l => { for (const e of l.getEntries()) S.lt.push([e.startTime, e.duration]); }).observe({ type: 'longtask', buffered: true });
@@ -43,19 +45,25 @@ const PROBE = `(() => { if (window.__sp) return; const S = window.__sp = { lt: [
   const f = () => { S.fr.push(performance.now()); requestAnimationFrame(f); }; requestAnimationFrame(f); })()`;
 
 export async function runScene(name, o = {}) {
-  const s = await openScreen({ out: process.env.SPEED_SHOTS || mkdtempSync(join(tmpdir(), 'jekray-speed-')), size: o.size || '1366x768', filmed: false, slow: o.slow || 1, path: PAGE }), rows = {}, errs = [];
+  const make = SCENES[name.split('@')[0]], s = await openScreen({ out: process.env.SPEED_SHOTS || mkdtempSync(join(tmpdir(), 'jekray-speed-')), size: o.size || '1366x768', filmed: false, slow: o.slow || 1, path: PAGE }), rows = {}, errs = [];
   const ask = async e => { const v = await s.ask(`(async()=>{${e}})()`); return typeof v === 'string' && /^[[{]/.test(v) ? JSON.parse(v) : v; };
   try {
     for (let i = 0; i < 240 && !await s.ask('!!(window.JEKray && JEKray.serialize)').catch(() => false); i++) await sleep(250);
     await s.ask(PROBE);
     // (settled() waits a third of a second of calm: when that began is when the page was at rest)
-    let still = 0, moving = false; const rest = async () => { if (moving) { await sleep(1000); still = 0; return; } const [ok, t] = await ask(`const ok=await JEKray.settled(25000);return JSON.stringify([ok,performance.now()-(ok?320:0)])`); if (!ok) errs.push('not at rest in 25 s'); still = t; };
+    let still = 0, moving = false; const rest = async (ms = 25000) => { if (moving) { await sleep(1000); still = 0; return; } const [ok, t] = await ask(`const ok=await JEKray.settled(${ms});return JSON.stringify([ok,performance.now()-(ok?320:0)])`); if (!ok) errs.push('not at rest in ' + ms / 1000 + ' s'); still = t; };
     if (name === 'opening') {
       await rest(); rows.open = await ask(`const S=__sp,p=performance.getEntriesByType('paint').at(-1);return JSON.stringify({done:Math.round(S.lt.length?S.lt.at(-1)[0]+S.lt.at(-1)[1]:0),task:Math.round(Math.max(0,...S.lt.map(e=>e[1]))),paint:p?Math.round(p.startTime):null})`);
     }
     await s.xdo('key', 'Escape'); await sleep(300); await ask(`[...document.querySelectorAll('button')].find(b=>b.textContent==='Got it')?.click()`); await sleep(300);
-    if (SCENES[name]) { const w = await ask(`const t=performance.now();JEKray.load(${JSON.stringify(SCENES[name]())});return performance.now()-t`); await rest(); await ask(`document.getElementById('btnFit')?.click()`); await rest(); rows.load = { task: Math.round(w) }; }
-    const view = name.split('@')[1]; if (view) { moving = true; if (!await ask(`const b=document.querySelector('.rt-viewswitch [data-view="${view}"]');b?.click();return b?1:0`)) errs.push('no time switch'); await sleep(1500); }
+    if (make) { const t0 = await ask('return performance.now()'), w = await ask(`const t=performance.now();JEKray.load(${JSON.stringify(make())});return performance.now()-t`); await rest(120000); const solved = Math.round(still - t0); await ask(`document.getElementById('btnFit')?.click()`); await rest(); rows.load = { task: Math.round(w), done: solved }; }
+    const view = name.split('@')[1], see = v => ask(`const b=document.querySelector('.rt-viewswitch [data-view="${v}"]');b?.click();return b?1:0`);
+    if (view) { moving = true; if (!await see(view)) errs.push('no time switch'); await sleep(1500); }
+    /* a bench left moving: frames a second, the longest freeze and the memory in each minute */
+    if (o.soak) {
+      for (let m = 1; m <= o.soak; m++) { const a = await ask('return performance.now()'); await sleep(60000); rows['minute ' + m] = await ask(`const S=__sp,a=${a},f=S.fr.filter(t=>t>=a),l=S.lt.filter(e=>e[0]>=a);return JSON.stringify({fps:Math.round(f.length/((performance.now()-a)/1000)),gap:Math.round(Math.max(0,...f.map((t,i)=>i?t-f[i-1]:0))),task:Math.round(Math.max(0,...l.map(e=>e[1]))),held:Math.round(l.reduce((q,e)=>q+e[1],0)/600)/100,MB:Math.round((performance.memory||{}).usedJSHeapSize/1e6)})`); }
+      await s.close(); return { scene: name, rows, errs };
+    }
     const top = await ask('return outerHeight-innerHeight');
     const box = id => ask(`const r=document.getElementById('${id}').getBoundingClientRect();return JSON.stringify(r.width?[r.x+r.width/2,r.y+r.height/2+${top}]:[])`);
     const click = async p => { if (!p.length) throw new Error('not on the screen'); await s.xdo('mousemove', ...p.map(Math.round), 'sleep', 0.1, 'click', 1); };
@@ -97,6 +105,7 @@ export async function runScene(name, o = {}) {
     if (grab.n) await time('drag in field', () => drag());
     await ask(`document.getElementById('btnLightEnv').click()`); await rest();
     await ask(`const J=JEKray,s=J.serialize();if(!s.elements.some(e=>e.sweeps&&Object.keys(e.sweeps).length)){const e=s.elements.find(e=>['lens','mirror'].includes(e.type));if(e){e.sweeps={x:{min:e.x-2,max:e.x+2,freq:0.5,phase:0,wave:'sine'}};J.load(s)}}`);
+    if (view) for (const v of ['steady', 'live', 'slow']) await time('to ' + v, async () => { if (!await see(v)) throw new Error('no time switch'); await sleep(1500); });
     await time('play sweeps', async () => { await ask(`document.getElementById('btnPlayAll').click()`); await sleep(5000); await ask('JEKray.sweepPause()'); });
     // (the view is got ready while the 2D bench works, for as long as the shaders take: the orbit begun before it is up timed the
     // end of that, not the orbit, so the opening has a row of its own)
@@ -112,10 +121,10 @@ export async function runScene(name, o = {}) {
 export const yardstick = `(()=>{const run=()=>{const t=performance.now();let x=1,s=0;const a=new Float64Array(4096);for(let k=0;k<4000;k++)for(let i=0;i<4096;i++){x=(x*16807)%2147483647;a[i]=a[i]*0.5+Math.sin(x*1e-9);s+=a[i]}return performance.now()-t+s*0};return Math.round(Math.min(run(),run(),run()))})()`;
 
 if (process.argv[1] && import.meta.url.endsWith('speed.mjs') && process.argv[1].endsWith('speed.mjs')) {
-  const all = []; let y = null;
+  const all = [], soak = +val('--soak', 0); let y = null;
   { const s = await openScreen({ out: mkdtempSync(join(tmpdir(), 'jekray-speed-')), size: '1366x768', filmed: false, slow }); await sleep(3000); y = await s.ask(yardstick); console.log(`arithmetic ${y} ms, slowed ${slow}×, ` + await s.ask(`(()=>{const g=document.createElement('canvas').getContext('webgl2'),x=g&&g.getExtension('WEBGL_debug_renderer_info');return innerWidth+' × '+innerHeight+' page, '+(x?g.getParameter(x.UNMASKED_RENDERER_WEBGL):'no 3D')})()`)); await s.close(); }
-  for (const n of (val('--scenes') === 'driven' ? ['modulated-beam', 'modulated-beam@live', 'mixed-drives', 'mixed-drives@live', 'driven-24', 'driven-24@live', 'driven-24@slow'] : val('--scenes') === 'all' ? Object.keys(SCENES).filter(n => !n.includes('@')) : val('--scenes', 'opening,michelson,forty,field,whole-experiment,levitated-trap,polarisation-spectroscopy').split(','))) {
-    const r = await runScene(n, { slow, size: val('--size') }); all.push(r);
+  for (const n of (val('--scenes') === 'driven' ? DRIVEN : val('--scenes') === 'driven2' ? DRIVEN2 : val('--scenes') === 'all' ? Object.keys(SCENES) : val('--scenes', 'opening,michelson,forty,field,whole-experiment,levitated-trap,polarisation-spectroscopy').split(','))) {
+    const r = await runScene(n, { slow, soak, size: val('--size') }); all.push(r);
     console.log(`\n${n}${r.errs.length ? '   (' + r.errs.join('; ') + ')' : ''}`);
     for (const [k, v] of Object.entries(r.rows)) console.log('  ' + k.padEnd(14) + Object.entries(v).map(([m, x]) => `${m} ${x}${m === 'fps' || m === 'lit' ? (x < TARGET[m] ? '!' : '') : m === 'done' && k === 'open' ? (x > 5000 ? '!' : '') : TARGET[m] && x > TARGET[m] ? '!' : ''}`.padEnd(14)).join(''));
   }

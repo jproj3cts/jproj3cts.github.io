@@ -1,6 +1,6 @@
 import { elementSurfaces, meshEncode } from './stl.js';
 import { boxTris, discTris, mirrorSolid, partSolids } from './part-solids.js';
-import { DET_HOUSING, detHoused, diodeBarrel } from './det-housing.js';
+import { detBox, detHoused, diodeBarrel } from './det-housing.js';
 import { laserHoused } from './laser-housing.js';
 
 /* A stock holder: the hardware that stands an optic at its height, made to the optic's own size instead of read from
@@ -391,8 +391,9 @@ export function holderPieces(el, zc, style, opts) {
     out.push({ piece: 'mount', name: 'bracket', colour: BLACK, T: hJoin([hStandTris(xm, 0, mr, z0 - ml, z0, 32), hBox(xm - mr - 4, xm + mr + 4, -mr - 4, mr + 4, z0 - ml, z0 - 0.4 * ml)]) });
     px = xm; under = z0 - ml;
   } else if (el.type === 'detector' && detHoused(el)) {
-    // an amplified detector: the post into the tapped hole under the middle of its housing's base
-    px = DET_HOUSING.front - DET_HOUSING.d / 2; under = DET_HOUSING.top - DET_HOUSING.h;
+    // an amplified detector: the post into the tapped hole under its housing (under its middle; a PDVA-Si's own place for it)
+    const B = detBox(el);
+    px = B.post; under = B.z0;
   } else if (el.type === 'detector') {
     // a bare photodiode in its threaded housing (drawn with the part, core/det-housing.js diodeBarrel) screwed into a
     // fixed Ø1" lens mount (an LMR1's plate, round above and flat to its foot), by an SM05-to-SM1 adapter ring (an

@@ -1,3 +1,4 @@
+import { pdGain, pdLimit } from '../core/pd-model.js';
 import { TEST_MODE } from '../../../shared/core/runtime.js';
 import { clamp } from '../../../shared/core/limits.js';
 import { hooks } from '../core/hooks.js';
@@ -1507,7 +1508,7 @@ export function elecExtra(el) {
     case 'detector':                                         // at the back of its semicircle; a receiving horn's at its connector
       if (el.mmw && !el.mmw.part) return [{ x: hornGeom(el).back, y: 0, dx: -1, dy: 0, elec: 'out', name: el.mmw.rx === 'mixer' ? 'IF' : 'out' }];
       // (an amplified one's BNC is on its housing's top, toward the back; a bare photodiode's on the back of its mount)
-      if (detHoused(el)) { const J = detJacks(el); return J.map(([x, y], k) => ({ x, y, dx: -1, dy: 0, elec: 'out', name: el.qpd ? QPD_CH[k] : 'out' })); }
+      if (detHoused(el)) { const J = detJacks(el); return J.map(([x, y, , way], k) => ({ x, y, dx: way === 2 ? 0 : -1, dy: way === 2 ? -1 : 0, elec: 'out', name: el.qpd ? QPD_CH[k] : 'out' })); }
       if (el.diode) return [{ x: -30, y: 0, dx: -1, dy: 0, elec: 'out', name: 'out' }];
       return [{ x: -detR(el), y: 0, dx: -1, dy: 0, elec: 'out', name: 'out' }];
     case 'source': {                                         // power and frequency modulation, on its back, when under external control
@@ -1678,7 +1679,7 @@ function fieldLevelMw(el, ch) {
   const J = popScreenPrep(el);
   FL.at = []; FL.tones = [];
   if (!J) return 0;
-  const key = el.id + '|' + J.key + '|' + el.length + cavLoadKey(), pick = v => { FL.tones = v.tones[ch || 'sum'] || []; return v[ch || 'sum']; };
+  const key = el.id + '|' + J.key + '|' + el.length + 'x' + (el.areaH || '') + cavLoadKey(), pick = v => { FL.tones = v.tones[ch || 'sum'] || []; return v[ch || 'sum']; };
   FL.at = FL.cavs.get(key) || [];
   if (FL.got.has(key)) return pick(FL.got.get(key)) + scatOnDet(el, ch);
   // (a study that can wait asks for its levels too, once: what did not come is worked out here)
@@ -2478,8 +2479,8 @@ function detOutput(el, P, note, ch) {
   let n2 = 2 * q * (Math.max(0, I.dc) + (el.dark || 0) * 1e-9);
   if (!diode) n2 += (el.gain > 0 ? 4 * KT / el.gain : 0) + ((el.ampNoise || 0) * 1e-12) ** 2;
   if (fibre && PS.noise && PS.Bn > 0) n2 += (PS.noise.parts.sigAse + PS.noise.parts.aseAse) / PS.Bn;   // the beat noise's density (pdSignal's parts are over the noise bandwidth)
-  let S = through(I, pole(diode ? 1 : el.gain, el.bandwidth), diode ? 'A' : 'V', () => n2);
-  if (!diode) S = clipSig(S, -el.vmax, el.vmax, 'Its output', note);
+  let S = through(I, pole(diode ? 1 : pdGain(el), el.bandwidth), diode ? 'A' : 'V', () => n2);
+  if (!diode) S = clipSig(S, -pdLimit(el), pdLimit(el), 'Its output', note);
   if (PS.tones.some(t => t.incoh)) note('Beat notes between different lasers are left out: their phase wanders');
   return S;
 }

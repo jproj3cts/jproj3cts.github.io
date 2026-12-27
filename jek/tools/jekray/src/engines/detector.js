@@ -1,3 +1,4 @@
+import { pdArea, pdGain, pdLimit } from '../core/pd-model.js';
 import { cdotc, deg } from '../core/maths.js';
 import { C_MM } from '../core/modulators.js';
 import { pdResp, responsivity } from '../core/rf.js';
@@ -85,7 +86,7 @@ function fibrePdParts(el, minus) {
 function freePdTones(el, coarse, ch) {
   const all = faceArrivals(el);
   if (all.length < 2) return [];
-  const a = el.length / 2, [u0, u1, v0, v1] = arrivalWindow(all, a);
+  const { a, b, rect } = pdArea(el), [u0, u1, v0, v1] = arrivalWindow(all, a, b);
   if (!(u1 > u0) || !(v1 > v0)) return [];
   const N = coarse ? 32 : 64;   // (coarse: meanwhile, the cavity's field on its way)
   const key = A => A.coh.replace(/@[^#]*/, ''), root = A => splitRoot(A.src);
@@ -93,13 +94,13 @@ function freePdTones(el, coarse, ch) {
     const k = (incoh ? 'x' : '') + Math.round(f), t = tones.get(k) || { f, re: 0, im: 0, incoh }; t.re += re; t.im += im; tones.set(k, t);
   };
   // beams that land apart make no beat: those that reach one another are taken together, on a grid as fine as the smallest needs
-  for (const { G: arr, U, V } of faceGrids(all, a, [u0, u1, v0, v1], N, N)) {
+  for (const { G: arr, U, V } of faceGrids(all, a, [u0, u1, v0, v1], N, N, b)) {
     if (arr.length < 2) continue;
     const pts = [];
     // (each point weighed by its cell; for a QPD's output ch by its share of the quarters that output adds too, + or -, its gap none)
     const wts = [];
     for (const { x: u, d: du } of U) for (const { x: v, d: dv } of V) {
-      if (u * u + v * v > a * a) continue;
+      if (!rect && u * u + v * v > a * a) continue;
       let w = du * dv;
       if (ch) { const q4 = [0, 0, 0, 0]; qpdAdd(q4, u, v, 1, el.gap, du, dv); w *= qpdOut(q4, ch); if (!w) continue; }
       wts.push(w); pts.push([u, v]);
@@ -226,10 +227,10 @@ export function pdSignal(el) {
   const rd = fibre ? null : detectorReading(el);
   // B, the amplifier's 3 dB corner, a single pole (as elec.js filters it): tones roll off by it; white
   // noise through it integrates to its equivalent noise bandwidth, Bn = (pi/2) B
-  const R = fibre ? pdResp(el) : rd.mw > 0 ? rd.mA / rd.mw : responsivity(el, benchNms()[0]), G = el.diode ? 1 : el.gain, B = el.bandwidth, Bn = Math.PI / 2 * B;
+  const R = fibre ? pdResp(el) : rd.mw > 0 ? rd.mA / rd.mw : responsivity(el, benchNms()[0]), G = el.diode ? 1 : pdGain(el), B = el.bandwidth, Bn = Math.PI / 2 * B;
   const V = mw => mw * 1e-3 * R * G;
   for (const t of tones) { const Hm = 1 / Math.sqrt(1 + (t.f / B) ** 2); t.V = V(t.amp) * Hm; t.phV = t.ph - Math.atan(t.f / B); }
-  const out = { dc, Vdc: V(dc), tones, vmax: el.vmax, B, Bn, ...(rd && rd.refused ? { refused: rd.refused } : {}), ...((rd ? rd.pending : fibre && lastTrace.net && lastTrace.net.pending) ? { pending: true } : {}) };
+  const out = { dc, Vdc: V(dc), tones, vmax: pdLimit(el), B, Bn, ...(rd && rd.refused ? { refused: rd.refused } : {}), ...((rd ? rd.pending : fibre && lastTrace.net && lastTrace.net.pending) ? { pending: true } : {}) };
   if (fibre && lastTrace.net) {
     // noise: shot noise on all the light, the gain resistor's Johnson noise, and where an
     // amplifier's ASE arrives, the signal beating with the ASE of its own polarisation and
@@ -282,7 +283,7 @@ export function pdSignalAll(el) {
   if (!E) return S;
   if (E.refused && !E.pending) return Object.assign({}, S, { notDone: E.cause || E.refused });      // (a drive on the bench not worked out: nor is the light)
   const fibre = el.type === 'fcomp' || el.type === 'pic', rd = fibre ? null : detectorReading(el);           // PIC hook: an on-chip photodiode reads as a fibre one
-  const R = fibre ? pdResp(el) : rd.mw > 0 ? rd.mA / rd.mw : responsivity(el, benchNms()[0]), k = R * 1e-3 * (el.diode ? 1 : el.gain);   // output per mW
+  const R = fibre ? pdResp(el) : rd.mw > 0 ? rd.mA / rd.mw : responsivity(el, benchNms()[0]), k = R * 1e-3 * (el.diode ? 1 : pdGain(el));   // output per mW
   const tones = E.tones.map(t => { const V = Math.hypot(t.re, t.im); return { f: t.f, V, phV: Math.atan2(t.im, t.re), amp: k > 0 ? V / k : 0, incoh: false }; })
     .concat(S.tones.filter(t => t.incoh)).sort((a, b) => a.f - b.f);
   return Object.assign({}, S, { Vdc: E.dc, dc: k > 0 ? E.dc / k : S.dc, tones, unit: E.unit, driven: true, vmax: el.diode ? Infinity : S.vmax });

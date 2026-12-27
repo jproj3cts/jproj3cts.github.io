@@ -1101,7 +1101,7 @@ export function setRoll(el, v) { if (!isFinite(v)) return; v = ((+v + 180) % 360
 export function setTip(el, v) { if (!isFinite(v)) return; v = clamp(+v, -90, 90); if (Math.abs(v) < 1e-9) delete el.tip; else el.tip = +v.toFixed(6); holdOptic(el); }
 // a part's aperture out of the plane: round about its centre (a lens, a mirror, a plate), or a
 // square band as tall as it is wide (a screen, a cube, a block): the part says (zSquare, zHalf)
-const zSquare = el => !!(PARTS[el.type] && PARTS[el.type].zSquare);
+const zSquare = el => { const P = PARTS[el.type], q = P && P.zSquare; return typeof q === 'function' ? q(el) : !!q; };
 const zHalf = (el, semi) => { const P = PARTS[el.type]; return P && P.zHalf ? P.zHalf(el) : semi; };
 function zInside(s, yy, h) {
   const el = s.el;
@@ -2304,12 +2304,14 @@ function traceSceneAsPosed() {
         // at most, carrying what is left of the way, so the slab's whole grading is counted whatever its thickness
         if (isQ && gr && gr.at && gr.at !== true && hit.el === gr.s.el) grPlate(gr.len + best - gr.done);
         if (isQ) {
+          // (a face that reads its light, met beside the beam's middle: the whole beam's leg to it is what it reads, over its own
+          // area, so the branch made of the share that lands there is not a second arrival)
           // through a graded glass, one segment from where the beam came into it: the chord of its curve
           const G0 = gr && gr.at, ex = px + dx * best, ey = py + dy * best;
           const sd = G0 ? (() => { const cx = ex - G0.x, cy = ey - G0.y, cz = anyZ ? zh + (uz || 0) * best - G0.z : 0, l2 = Math.hypot(cx, cy), l3 = Math.hypot(cx, cy, cz) || 1e-12;
             return cz ? { dx: cx / (l2 || 1), dy: cy / (l2 || 1), len: l2, uz: cz / (l2 || 1), len3: l3, d3: [cx, cy, cz] } : { dx: cx / l3, dy: cy / l3, len: l3, uz: 0 }; })() : segDir(facet ? Math.max(best, EPS) : best);      // (a face its axis crosses behind it: no way back, its path and beam told there)
           beams.push(Object.defineProperty(Object.assign({ x0: G0 ? G0.x : px, y0: G0 ? G0.y : py, qr: G0 ? G0.qr : qr, qi: G0 ? G0.qi : qi, n: G0 ? gr.nb : nCur, nm, colour, src: src.id, lmw, parent: bid, ev: evt, w: w * qShare,
-            fan: !!fan, endEl: hitSeg ? null : hit.el.id, J: [sr, si, pr, pi], coh: fam, pol: pol || 0, par, opl: G0 ? G0.opl : opl, gpl, ng: gCur, bench: bn, fo, z0: G0 ? G0.z : zh, ...(hole > 0 ? { hole } : {}), ...(cutQ !== 1 ? { cutQ } : {}) }, sd),
+            fan: !!fan, endEl: hitSeg ? null : forceEl === hit.el.id && hit.kind === 'screen' ? forceEl + ':edge' : hit.el.id, J: [sr, si, pr, pi], coh: fam, pol: pol || 0, par, opl: G0 ? G0.opl : opl, gpl, ng: gCur, bench: bn, fo, z0: G0 ? G0.z : zh, ...(hole > 0 ? { hole } : {}), ...(cutQ !== 1 ? { cutQ } : {}) }, sd),
             'endSurf', { value: hitSeg ? null : hit, enumerable: false }));
           if (G0) gr.at = null;
           if (cutNow !== 1 && beams[beams.length - 1].ev) beams[beams.length - 1].ev.cut = cutNow;

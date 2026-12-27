@@ -1,13 +1,14 @@
 import { DETECTOR_MATERIALS } from '../../core/rf.js';
+import { PDVA, isPdva, pdvaSettle } from '../../core/pd-model.js';
 import { detR } from '../../state/elements.js';
-import { DET_HOUSING, detHoused } from '../../core/det-housing.js';
+import { detBox, detHoused } from '../../core/det-housing.js';
 import { V } from '../../state/project.js';
 import { frame, toWorld } from '../../core/mask.js';
 import { lastTrace } from '../../engines/trace.js';
 import { ctx, drawHorn, pathLocal, sx, sy } from '../render.js';
 import { modReadouts } from '../../engines/mods.js';
 import { signalSection } from '../instruments.js';
-import { panel, param, renderPanel, selectField, vs } from '../panel.js';
+import { panel, param, readRow, renderPanel, selectField, vs } from '../panel.js';
 import { h } from '../../../../shared/ui/dom.js';
 import { anyPulse, pulseSection, readoutBox } from '../panels.js';
 import { modReadoutSection } from '../../io/mods.js';
@@ -27,6 +28,8 @@ function drawDetector(el, sel) {
   for (const t of hits) { if (t.chief) continue; const [x1, y1] = toWorld(f, 0, t.y); ctx.fillRect(sx(x1) - 1.5, sy(y1) - 1.5, 3, 3); }
 }
 
+const howRead = () => h('p', { style: 'margin-top:0.6rem' }, 'Integrates the light over the active area: Gaussian beams as fields, so beams of one launch interfere on it and a beam larger than the diode is clipped; ray fans ray by ray. Set each source’s power in its own panel. Noise is shot noise on the photocurrent and dark current, the gain resistor’s Johnson noise and the amplifier’s input current noise, over the noise bandwidth: the bandwidth is a single pole, so white noise counts over π/2 times it.');
+
 function detectorPanel(el) {
   // in tabs, as a mirror's or a screen's: the detector and its amplifier; what its signal does (demodulation, a spectrum
   // and a scope); and a pulse, when one reaches the bench
@@ -38,10 +41,34 @@ function detectorPanel(el) {
   if (vs(el).detTab === 'signal') { signalSection(el); return; }
   if (vs(el).detTab === 'pulse') { pulseSection(el); return; }
   panel.append(h('h3', null, el.qpd ? 'Quadrant photodiode' : what));
+  const pdva = isPdva(el), sig = v => String(+v.toPrecision(3));
+  if (pdva || !el.qpd && !el.diode) panel.append(h('div', { class: 'rt-rows' }, selectField('Model', [['pdva-si', 'PDVA-Si'], ['', 'General']], () => el.model || '', v => {
+    // (a general one starts from the PDVA-Si's figures, each then its own setting)
+    if (v) { el.model = v; pdvaSettle(el); } else { delete el.model; delete el.up; delete el.load; }
+  })));
+  if (pdva) {
+    panel.append(h('div', { class: 'rt-rows' },
+      selectField('Mounted', [['', 'Connectors up'], ['knob', 'Knob up']], () => el.up || '', v => { if (v) el.up = v; else delete el.up; pdvaSettle(el); }),
+      readRow({ name: 'Active area', read: () => el.length + ' × ' + el.areaH, unit: 'mm', title: 'Across the bench × up from it: a Hamamatsu S1223’s chip' }),
+      h('div', { class: 'rt-pt-row rt-pt-cell' }, h('span', { class: 'rt-pt-name' }, 'Product page'), h('a', { href: PDVA.page, target: '_blank', rel: 'noopener' }, 'JEK PDVA-Si'))),
+      h('h3', null, 'Amplifier'),
+      h('div', { class: 'rt-rows' },
+        selectField('Gain knob', PDVA.gains.map(({ db, g }, k) => [String(g), k + ': ' + db + ' dB']), () => String(el.gain), v => { el.gain = +v; }),
+        readRow({ name: 'Gain', read: () => el.gain >= 1e6 ? sig(el.gain / 1e6) + ' MV/A' : sig(el.gain / 1e3) + ' kV/A' }),
+        selectField('Output into', [['', 'High impedance'], ['50', '50 Ω']], () => el.load ? '50' : '', v => { if (v) el.load = 50; else delete el.load; }),
+        readRow({ name: 'Output limit', read: () => el.load ? '1.65' : '3.3', unit: 'V', title: 'Into 50 Ω the output, and its limit, are half' }),
+        ...[param('Bandwidth (Hz)', el, 'bandwidth'), param('Dark (nA)', el, 'dark'), param('Noise (pA/√Hz)', el, 'ampNoise')].map(f => { f.title = 'Yours to set: not a figure of the PDVA-Si’s'; return f; })),
+      h('p', { style: 'margin-top:0.6rem' }, 'A JEK Systems PDVA-Si: its chip, gains, output limit and housing are its own. Bandwidth, dark current and noise are yours to set, not its figures.'));
+    panel.append(readoutBox('detector'));
+    if (modReadouts('detector').length) modReadoutSection(el);
+    panel.append(howRead());
+    return;
+  }
   const rows = h('div', { class: 'rt-rows' },
     selectField('Material', Object.entries(DETECTOR_MATERIALS).map(([k, v]) => [k, v.name]), () => el.material, v => { el.material = v; }));
   if (el.material === 'custom') rows.append(param('Responsivity (A/W)', el, 'resp', { wide: true }));
-  rows.append(param('Diameter (mm)', el, 'length'));
+  if (!el.qpd) rows.append(selectField('Active area', [['', 'Round'], ['rect', 'Rectangle']], () => el.areaH > 0 ? 'rect' : '', v => { if (v) el.areaH = el.length; else delete el.areaH; }));
+  if (el.areaH > 0) rows.append(param('Width (mm)', el, 'length'), param('Height (mm)', el, 'areaH')); else rows.append(param('Diameter (mm)', el, 'length'));
   if (el.qpd) rows.append(param('Gap (mm)', el, 'gap'));                            // between its quarters
   panel.append(rows);
   if (el.diode) panel.append(h('div', { class: 'rt-rows' }, param('Bandwidth (Hz)', el, 'bandwidth'), param('Dark (nA)', el, 'dark')));   // a bare diode: no amplifier
@@ -55,12 +82,14 @@ function detectorPanel(el) {
   panel.append(readoutBox('detector'));
   if (modReadouts('detector').length) modReadoutSection(el);                     // the mods' readouts
   if (el.qpd) panel.append(h('p', { style: 'margin-top:0.6rem' }, 'Four photodiodes, the quarters of the disc, the gap between them insensitive. Each quarter has its own amplifier; their outputs are added and taken from each other into its three outputs: X, the right half less the left (as you look at its face from the light), Y, the top less the bottom, and the sum. A cell of a beam’s field across the gap counts for each side by how much of it lies there. Each output’s noise is all four quarters’.'));
-  panel.append(h('p', { style: 'margin-top:0.6rem' }, 'Integrates the light over the active area: Gaussian beams as fields, so beams of one launch interfere on it and a beam larger than the diode is clipped; ray fans ray by ray. Set each source’s power in its own panel. Noise is shot noise on the photocurrent and dark current, the gain resistor’s Johnson noise and the amplifier’s input current noise, over the noise bandwidth: the bandwidth is a single pole, so white noise counts over π/2 times it.'));
+  panel.append(howRead());
 }
 
 // its semicircle; an amplified one's housing
-const hitDetector = (el, lx, ly, tol) => detHoused(el) ? lx <= DET_HOUSING.front + tol && lx >= DET_HOUSING.front - DET_HOUSING.d - tol && Math.abs(ly) <= DET_HOUSING.w / 2 + tol
-  : lx <= tol && Math.hypot(lx, ly) <= detR(el) + tol;
+const hitDetector = (el, lx, ly, tol) => {
+  if (detHoused(el)) { const B = detBox(el); return lx <= B.x1 + tol && lx >= B.x0 - tol && ly >= B.y0 - tol && ly <= B.y1 + tol; }
+  return lx <= tol && Math.hypot(lx, ly) <= detR(el) + tol;
+};
 
 export const DETECTOR_UI = {
   draw: drawDetector, hit: hitDetector, panel: detectorPanel, rank: 1,

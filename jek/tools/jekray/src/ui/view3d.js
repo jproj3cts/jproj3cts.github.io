@@ -22,6 +22,8 @@ import { rotatorLength, rotatorOD } from '../core/rotator-housing.js';
 import { laserHoused, laserJacks, laserLabels, laserPieces, laserStand, laserTop, letteringInk, paintLaserWarning } from '../core/laser-housing.js';
 import { DET_HOUSING, detHoused, detJacks, detPowerJack, diodeBarrel } from '../core/det-housing.js';
 import { BASE_SLOT, holderPieces } from '../core/holders.js';
+import { PDVA_LABEL, PDVA_MESH } from './pdva-model.js';
+import { isPdva, pdvaPlace } from '../core/pd-model.js';
 import { DIODE_FACE, JACKETS, gainGlow, lookR, bodyFinish, bodyLook, coatLook, metalRgb, shgAlong, spectrumRgb } from '../core/looks.js';
 import { FREE_3D, NET_3D, applyHolders, fieldDec, getEl, heldWhole, holderOf, holderPost, lightMode, lightOf, srcBody } from '../state/elements.js';
 import { FC, fcDepth, fcH, fcLen, fcLive, fibreNetCached, netPower, pkey, portWorld, portsOf, portsOfOptic } from '../engines/fibre.js';
@@ -807,6 +809,41 @@ export const V3D = (() => {
       g.font = '600 ' + (text.size * k).toFixed(1) + 'px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = letteringInk(el.bodyColour); g.fillText(el.bodyText, 0, 0, w * 0.98);
     }));
     return out;
+  }
+  /* a PDVA-Si photodetector, from its CAD (ui/pdva-model.js) and its photodiode's datasheet, in the housing's own frame and
+     stood as it is mounted (core/pd-model.js pdvaPlace) */
+  const pdvaKept = {};
+  const pdvaTris = k => {
+    if (pdvaKept[k]) return pdvaKept[k];
+    const bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer, M = PDVA_MESH[k], p = new Int16Array(bytes(M.p)), i = new Uint16Array(bytes(M.i)), T3 = new Float32Array(3 * i.length);
+    for (let q = 0; q < i.length; q++) for (let c = 0; c < 3; c++) T3[3 * q + c] = p[3 * i[q] + c] / 500;
+    return pdvaKept[k] = { T: T3, N: creasedNormals(T3) };
+  };
+  function pdvaModel(el) {
+    const G = new T.Group(), put = (g, m, z = 0) => { g.translate(9.7, 0, z); const o = mesh(g, m); G.add(o); return o; };
+    const paint = (c, m = 0, r = 0.6) => new T.MeshStandardMaterial({ color: col(c), metalness: m, roughness: r, side: T.DoubleSide });
+    for (const [k, m] of [['body', paint(0x5c6670)], ['lid', paint(0x7d8794)], ['knob', paint(0xffb347)], ['sma', mat.metal(0xd4af37, 0.3)]]) {
+      const { T: P, N } = pdvaTris(k), g = new T.BufferGeometry();
+      g.setAttribute('position', new T.BufferAttribute(P.slice(), 3)); g.setAttribute('normal', new T.BufferAttribute(N.slice(), 3)); G.add(mesh(g, m));
+    }
+    // its label, its picture drawn in once the browser has read it
+    const cv = document.createElement('canvas'); cv.width = 778; cv.height = 706;
+    const c = cv.getContext('2d'), tex = new T.CanvasTexture(cv), pic = new Image(); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 8;
+    c.fillStyle = '#fbf9f6'; c.fillRect(0, 0, cv.width, cv.height);
+    pic.onload = () => { c.drawImage(pic, 0, 0); tex.needsUpdate = true; need(); }; pic.src = PDVA_LABEL;
+    const lab = mesh(new T.PlaneGeometry(21.6, 19.6).translate(-15.5, 0, 1.83), new T.MeshStandardMaterial({ map: tex, roughness: 0.75 })); lab.castShadow = false; lab.userData.texs = [tex]; G.add(lab);
+    // its photodiode, an S1223: the TO-5 can (8.1 across), its top level with the front rim, the window (5.9), and the chip
+    // 1.3 behind it on its header; the bore closed behind it
+    const gold = mat.metal(0xd9b45a, 0.35), can = [[2.95, 4.05], [2.95, 4.3], [3.7, 4.3], [3.88, 4.25], [4, 4.13], [4.05, 3.95], [4.05, 0.4]];
+    put(new T.LatheGeometry(can.map(q => new T.Vector2(...q)), 64).rotateX(Math.PI / 2), mat.metal(0xc9ccd0, 0.28));
+    put(new T.CircleGeometry(6.6, 48), mat.matte(0x16181a), 0.3);
+    put(new T.CircleGeometry(3.9, 48), gold, 2.6);
+    put(new T.BoxGeometry(3.2, 2.8, 0.38), paint(0x8f959c, 0.6, 0.4), 2.79);
+    put(new T.BoxGeometry(2.8, 2.4, 0.02), new T.MeshStandardMaterial({ color: col(DIODE_FACE.si), metalness: 0.55, roughness: 0.16 }), 2.99);
+    put(new T.CircleGeometry(2.95, 48), mat.glass(0xffffff, 0.1), 4.2);
+    const o = pdvaPlace(el, 0, 0, 0), ax = (...p) => { const q = pdvaPlace(el, ...p); return new T.Vector3(q[0] - o[0], q[1] - o[1], q[2] - o[2]); };
+    G.matrixAutoUpdate = false; G.matrix.makeBasis(ax(1, 0, 0), ax(0, 1, 0), ax(0, 0, 1)).setPosition(o[0], o[1], o[2]);
+    return G;
   }
   // a picture laid on a face (a part's top plate, an instrument's front): drawn over that face at any distance, where a
   // small gap alone runs out of depth precision far off and the two fight
@@ -2173,7 +2210,7 @@ export const V3D = (() => {
     // a free-space detector's: on its housing's top (an amplified one), or on the back of its mount (a bare photodiode)
     if (F.wire && el.type === 'detector' && !el.mmw && !el.tip && !el.roll) {
       const a = el.angle * deg, c = Math.cos(a), s = Math.sin(a), at = (u, v) => [el.x + c * u - s * v, el.y + s * u + c * v];
-      if (detHoused(el)) { const J = detJacks(el), j = J[Math.max(0, J.length - (portsOf(el).length - port))] || J[0]; return j[3] ? { face: at(j[0], j[1]), d: [-c, -s], z: zOf(el) + j[2] } : { up: true, face: at(j[0], j[1]), z: zOf(el) + j[2] }; }
+      if (detHoused(el)) { const J = detJacks(el), j = J[Math.max(0, J.length - (portsOf(el).length - port))] || J[0]; const k = { face: at(j[0], j[1]), z: zOf(el) + j[2], ...(isPdva(el) ? { sma: true } : {}) }; return j[3] ? { ...k, d: j[3] === 2 ? [s, -c] : [-c, -s] } : { ...k, up: true }; }
       if (el.diode) return { face: at(diodeBarrel(el).x0, 0), d: [-c, -s], z: zOf(el) };
       return null;
     }
@@ -2200,9 +2237,12 @@ export const V3D = (() => {
   function bncPlug(j, r) {
     const g = new T.Group(), nickel = mat.metal(0xcfd3d7, 0.3);
     const piece = (x0, x1, r0, r1, m, n) => { const c = new T.CylinderGeometry(r1, r0, x1 - x0, n || 24); c.rotateZ(-Math.PI / 2); c.translate((x0 + x1) / 2, 0, 0); g.add(mesh(c, m)); };
-    piece(5, 13, 5.6, 5.6, mat.metal(0xc3c8cc, 0.45), 40);
-    for (let k = 0; k < 4; k++) piece(5.6 + k * 2, 6.4 + k * 2, 5.75, 5.75, nickel, 40);          // its knurled bands
-    piece(13, 17, 4.3, 4.3, nickel);
+    if (j.sma) { const gold = mat.metal(0xd4af37, 0.3); piece(3, 9.5, 4.4, 4.4, gold, 6); piece(9.5, 17, 3, 3, gold); }   // an SMA's: its hex nut over the jack's thread, its body
+    else {
+      piece(5, 13, 5.6, 5.6, mat.metal(0xc3c8cc, 0.45), 40);
+      for (let k = 0; k < 4; k++) piece(5.6 + k * 2, 6.4 + k * 2, 5.75, 5.75, nickel, 40);          // its knurled bands
+      piece(13, 17, 4.3, 4.3, nickel);
+    }
     piece(17, 19, 3.2, 3.2, nickel);
     piece(19, BNC_PLUG, 3, r * 1.1, mat.matte(COAX));
     if (j.up) g.rotation.y = -Math.PI / 2; else g.rotation.z = Math.atan2(j.d[1], j.d[0]);
@@ -2511,10 +2551,13 @@ export const V3D = (() => {
           }
           if (P.axis) add(baseScrew(P.axis[0], P.axis[1] + BASE_SLOT.off, BASE_SLOT.top - z0));
         };
+        if (isPdva(el)) { add(pdvaModel(el)); hardware(); return g; }
+        const rect = el.areaH > 0, Lr = rect ? Math.hypot(L, el.areaH / 2) : L;            // (a rectangular chip, and the round it fits in)
+        const chipOf = () => rect ? boxG(-0.4, 0, -L, L, -el.areaH / 2, el.areaH / 2) : disc(0.4, Math.max(L, 0.5), -0.2);
         if (detHoused(el)) {
           // an amplified photodetector (core/det-housing.js, as the trace meets it): a black anodised box with its corners
           // rounded, the diode behind an SM1-threaded bore in its front; its outputs, power, gain switch and LED on it
-          const D = DET_HOUSING, x0 = D.front - D.d, zt = D.top, zbot = D.top - D.h, rb = Math.max(D.bore, L), xb = -3.4, rc = 3;
+          const D = DET_HOUSING, x0 = D.front - D.d, zt = D.top, zbot = D.top - D.h, rb = Math.max(D.bore, Lr), xb = -3.4, rc = 3;
           // the box's outline across it (y, z), corners rounded, drawn out along its depth (x): solid behind the diode's can,
           // and in front of it a plate with the bore through it, so the diode shows down the bore
           const outline = (i = 0) => { const s = new T.Shape(), a = -D.w / 2 + i, b = D.w / 2 - i, lo = zbot + i, hi = zt - i;
@@ -2534,10 +2577,10 @@ export const V3D = (() => {
             add(mesh(disc(0.5, 1.4, D.front + 0.6).translate(0, y, z), nickel), mesh(boxG(D.front + 0.82, D.front + 0.9, -0.9, 0.9, -0.2, 0.2).translate(0, y, z), mat.matte(0x15171a)));
           }
           // the diode in its can, set back in the bore
-          add(mesh(disc(0.4, Math.max(L, 0.5), -0.2), chip));
+          add(mesh(chipOf(), chip));
           // (a QPD's gap between its quarters: a dark cross on the chip, at least a line to see)
           if (el.qpd) { const gw = Math.max(el.gap / 2, 0.08), dark = mat.matte(0x15181b); add(mesh(boxG(-0.05, 0.03, -L, L, -gw, gw), dark), mesh(boxG(-0.05, 0.03, -gw, gw, -L, L), dark)); }
-          add(mesh(lathe([[-3.2, Math.max(L + 1.6, 3)], [-3.2, 4.6], [-0.1, 4.6], [-0.1, Math.max(L + 1.6, 3)]]), nickel));
+          add(mesh(lathe([[-3.2, Math.max(Lr + 1.6, 3)], [-3.2, 4.6], [-0.1, 4.6], [-0.1, Math.max(Lr + 1.6, 3)]]), nickel));
           const bright = brightMetal();
           for (const [jx, jy, jz, back] of detJacks(el)) add(bncJackAt(jx, jy, jz, back));   // (a QPD's three on its back: X, Y and the sum)
           // its power socket: a round three-pin connector, the pins in a dark insert
@@ -2560,10 +2603,10 @@ export const V3D = (() => {
         }
         // a bare photodiode: its can in its black threaded barrel (core/det-housing.js diodeBarrel), the thread showing
         // along it, a lip round its face, a BNC out of its back for the photocurrent; its lens mount and post are its hardware
-        const B = diodeBarrel(el), rl = Math.max(L + 0.3, Math.min(B.r - 1.2, L + 1.5));
-        add(mesh(disc(0.4, Math.max(L, 0.5), -0.2), chip));
-        add(mesh(lathe([[-3.2, Math.max(L + 0.6, 2.5)], [-3.2, rl], [0.4, rl], [0.4, Math.max(L + 0.6, 2.5)]]), nickel));
-        add(mesh(lathe([[B.x0, 0], [B.x0, B.r - 0.6], [B.x0 + 0.6, B.r], [B.x1 - 0.6, B.r], [B.x1, B.r - 0.6], [B.x1, rl], [0.45, rl], [0.45, Math.max(L + 0.6, 2.5)], [-3.2, Math.max(L + 0.6, 2.5)]]), black));   // (open in front: the can and its chip show through the lip)
+        const B = diodeBarrel(el), rl = Math.max(Lr + 0.3, Math.min(B.r - 1.2, Lr + 1.5));
+        add(mesh(chipOf(), chip));
+        add(mesh(lathe([[-3.2, Math.max(Lr + 0.6, 2.5)], [-3.2, rl], [0.4, rl], [0.4, Math.max(Lr + 0.6, 2.5)]]), nickel));
+        add(mesh(lathe([[B.x0, 0], [B.x0, B.r - 0.6], [B.x0 + 0.6, B.r], [B.x1 - 0.6, B.r], [B.x1, B.r - 0.6], [B.x1, rl], [0.45, rl], [0.45, Math.max(Lr + 0.6, 2.5)], [-3.2, Math.max(Lr + 0.6, 2.5)]]), black));   // (open in front: the can and its chip show through the lip)
         for (let x = B.x0 + 1.4; x < B.x1 - 1; x += 0.8) add(mesh(lathe([[x, B.r + 0.01], [x + 0.4, B.r - 0.25], [x + 0.8, B.r + 0.01]]), black));
         const bk = (r, a, b, n, open) => { const c = new T.CylinderGeometry(r, r, b - a, n || 32, 1, !!open); c.rotateZ(Math.PI / 2); c.translate(B.x0 - (a + b) / 2, 0, 0); return c; };
         const bright = new T.MeshStandardMaterial({ color: 0xd8dcdf, metalness: 0.9, roughness: 0.22, side: T.DoubleSide });

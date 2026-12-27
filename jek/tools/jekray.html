@@ -16466,10 +16466,11 @@ function coatWant(spec, nm) {
   }
 }
 /* an edge's two sides within the band, its own wavelength ± 2% left out: from where to where the reflected one runs, and
-   the passed one ([from, to] nm, to a tenth of one at the edge), null for a side the band does not reach */
+   the passed one ([from, to] nm, to a tenth of one at the edge), null for a side of which the band has nothing, or not a tenth */
 function coatSides(spec) {
-  const off = 0.02 * spec.edge, lo = spec.edge - off, hi = spec.edge + off, { min, max, floor, ceil } = Math;
-  const under = spec.lo < lo ? [spec.lo, min(spec.hi, max(spec.lo, floor(lo * 10 + 1e-6) / 10))] : null, over = spec.hi > hi ? [max(spec.lo, min(spec.hi, ceil(hi * 10 - 1e-6) / 10)), spec.hi] : null;
+  const lo = 0.98 * spec.edge, hi = 1.02 * spec.edge, { min, max, floor, ceil } = Math;
+  const lo1 = floor(lo * 10 + 1e-6) / 10, hi1 = ceil(hi * 10 - 1e-6) / 10;
+  const under = spec.lo < lo1 ? [spec.lo, min(spec.hi, lo1)] : null, over = spec.hi > hi1 ? [max(spec.lo, hi1), spec.hi] : null;
   return spec.passBelow ? { refl: over, pass: under } : { refl: under, pass: over };
 }
 /* the sample points the stack is judged at: wavelengths across the band and angles from theta0 to theta */
@@ -95178,7 +95179,9 @@ function makeLimits(f, spec, make) {
   if (spec.target === 'ar' || spec.target === 'hr') {
     const R = sampleR(L, spec).map(pc), m = mean(R), mx = Math.max(...R), mn = Math.min(...R);
     if (spec.target === 'ar') {
-      row('mean', 'R mean', 'le', m, up(m * 1.5), band); row('max', 'R max', 'le', mx, up(mx * 1.3), band);
+      // (no looser on the mean than on the largest: 22 for the one and 21 for the other says two things)
+      const max = set.max !== undefined ? set.max : up(mx * 1.3);
+      row('mean', 'R mean', 'le', m, Math.min(up(m * 1.5), Math.max(max, up(m))), band); row('max', 'R max', 'le', mx, up(mx * 1.3), band);
       const T = mean(sampleR(L, spec, null, 'T').map(pc)); row('tmean', 'T mean', 'ge', T, down(T - 0.5), band);
     }
     else { row('min', 'R min', 'ge', mn, Math.min(99.9, down(mn - 0.2)), band); row('mean', 'R mean', 'ge', m, Math.min(99.9, down(m - 0.1)), band); }
@@ -95199,6 +95202,11 @@ function makeLimits(f, spec, make) {
     }
   }
   return rows;
+}
+/* an edge's side that the band has nothing of beyond the ± 2% left out, so that there is no limit on it: said in words */
+function noSide(spec) {
+  const s = spec.target === 'edge' ? coatSides(spec) : null, none = s ? ['reflected', 'passed'].filter((w, i) => !(i ? s.pass : s.refl)) : [];
+  return none.length ? 'No limit on the ' + none.join(' or the ') + ' side: the band, ' + specNum(spec.lo) + '–' + specNum(spec.hi) + ' nm, has nothing of it beyond the edge’s own ± 2% (' + specNum(0.98 * spec.edge) + '–' + specNum(1.02 * spec.edge) + ' nm), which is left out.' : '';
 }
 /* a figure beside its limit, rounded so that it never reads better than it is: up where it should be small (op 'le'),
    down where it should be large, to dp decimals, or to three figures below 10^(1-dp) as core/film.js dsFix writes it */
@@ -95524,6 +95532,7 @@ function specPages(PageContext, f, o, named) {
   const rows = makeLimits(f, s, M);
   stable(pg, [{ label: 'Quantity', w: 130 }, { label: 'Band', w: 120 }, { label: 'Limit', w: 110, align: 'right', mono: true }, { label: 'Design gives', w: 90, align: 'right', mono: true }, { label: '', w: 49 }],
     rows.map(r => [r.label + ' (%)', r.where, (r.op === 'le' ? '<= ' : '>= ') + (isFinite(r.value) ? r.value : '—'), limText(r.design, r.op, r.value), r.ok ? 'met' : isFinite(r.design) ? 'NOT MET' : '—']));
+  if (noSide(s)) spara(pg, noSide(s));
   shead(pg, 'Durability');
   spara(pg, MAKE_DURABILITY[M.durability] + '.');
   shead(pg, 'Verification');
@@ -95558,7 +95567,7 @@ function specPages(PageContext, f, o, named) {
       T.rows.filter(r => r.key !== 'merit').map(r => { const l = (rows.find(q => q.key === r.key) || {}).value; return [r.label + ' (%)', nearText(100 * r.nominal, r.op, l), nearText(100 * r.median, r.op, l), limText(100 * r.nine, r.op, l)]; }));
     // the yield against page 1's limits: of the same runs (only when the run is this coating's own, as in the page)
     const Y = o.yield || null;
-    if (Y && Y.runs) { pg.y += 6; spara(pg, 'Yield: ' + runsShare(Y.pass, Y.runs) + '% of the runs (' + Y.pass + ' of ' + Y.runs + ') meet every limit on page 1.'); }
+    if (Y && Y.runs && Y.rows.length) { pg.y += 6; spara(pg, 'Yield: ' + runsShare(Y.pass, Y.runs) + '% of the runs (' + Y.pass + ' of ' + Y.runs + ') meet every limit on page 1.'); }
   }
   return pg;
 }

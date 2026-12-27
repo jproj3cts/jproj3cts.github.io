@@ -333,3 +333,30 @@ test('a share of the runs is written plainly, to the runs it is counted from, an
   assert.deepEqual([[7, 2000], [1, 2000], [0, 200], [2000, 2000], [1999, 2000], [1000, 2000], [1, 3], [1, 200], [0, 0]].map(a => runsShare(...a)), ['0.35', '0.05', '0.0', '100.0', '99.95', '50.0', '33.3', '0.50', '—']);
   for (let k = 0; k <= 2000; k++) { const t = runsShare(k, 2000); assert.match(t, /^\d+\.\d\d?$/); assert.ok(Math.abs(+t - k / 20) <= 0.0501 && (k === 0) === (+t === 0) && (k === 2000) === (+t === 100), k + ' reads ' + t); }
 });
+test('an edge near the band’s end: a side with nothing of the band has no limit and it is said, on the page and in the file; any side listed is drawn', async () => {
+  const { makeLimits, noSide } = await import('../../../shared/core/film-make.js'), { filmSpecRecs } = await import('../../../shared/io/film-pages.js'), { filmTolerance } = await import('../../../shared/core/film-tol.js');
+  class Page { constructor() { this.t = []; } fillText(t) { this.t.push(t); } moveTo() {} lineTo() {} setLineDash() {} fillRect() {} beginPath() {} stroke() {} }
+  for (const [edge, passBelow, keys, side] of [[459.2, true, 'refl', 'passed'], [459.18, true, 'refl', 'passed'], [459.4, true, 'refl,pass,tpass', ''], [637.2, false, 'refl', 'passed'], [637, true, 'refl,pass,tpass', ''], [800, true, 'pass,tpass', 'reflected'], [600, true, 'refl,pass,tpass', '']]) {
+    const f = F.normFilm({ spec: { target: 'edge', edge, passBelow, lo: 450, hi: 650, design: 550 }, layers: [{ n: 2.1, d: 65 }, { n: 1.46, d: 94 }] }), s = F.filmSpec(f), rows = makeLimits(f, s, f.make), t = filmSpecRecs(Page, f, {})[0].t.join(' ');
+    assert.equal(rows.map(r => r.key).join(), keys, 'edge ' + edge); assert.ok(rows.every(r => r.on[1] - r.on[0] >= 0.0999 && !/^([\d.]+)–\1 /.test(r.where)), edge + ': ' + rows.map(r => r.where));
+    assert.equal(noSide(s).includes('No limit on the ' + side + ' side: '), !!side, edge + ': ' + noSide(s)); assert.equal(/No limit on the/.test(t), !!side); assert.equal(filmTolerance(f.layers, s, { runs: 10 }).rows.slice(1).map(r => r.key).join(), keys.replace(',tpass', ''));
+  }
+  const thin = F.normFilm({ spec: { target: 'edge', edge: 550, lo: 545, hi: 555 }, layers: [{ n: 2.1, d: 65 }] }); assert.match(noSide(F.filmSpec(thin)), /reflected or the passed side/); assert.equal(makeLimits(thin, F.filmSpec(thin), thin.make).length, 0);
+});
+test('automatic limits do not contradict each other: no looser on the mean than on the largest', async () => {
+  const { makeLimits, normMake } = await import('../../../shared/core/film-make.js');
+  for (const n0 of [1, 1.333, 1.333333]) for (let d = 0; d < 260; d += 4) for (const L of [[{ n: 2.1, d }], [{ n: 1.38, d }], [{ n: 1, metal: 'Ag', d }]]) for (const make of [{}, { limits: { max: 30 } }]) {
+    const f = F.normFilm({ spec: { n0, lo: 500, hi: 540 }, layers: L }), [mean, max] = makeLimits(f, F.filmSpec(f), normMake(make)), said = n0 + ' ' + JSON.stringify(L) + ' ' + mean.value + ' ' + max.value;
+    if (max.ok) assert.ok(mean.value <= max.value, said); assert.ok(mean.ok, said);
+  }
+});
+test('no axis mark runs off the plot, at a narrow band and a long wavelength', async () => {
+  const { linePlotSvg } = await import('../../src/ui/plot.js'), was = globalThis.document, node = tag => ({ tag, at: {}, kids: [], setAttribute(k, v) { this.at[k] = v; }, append(...k) { this.kids.push(...k); }, addEventListener() {}, set className(v) { this.at.class = v; } });
+  globalThis.document = { createElementNS: (ns, tag) => node(tag), createElement: node, createTextNode: t => t };
+  try {
+    for (const [a, b] of [[10600, 10600.5], [15000, 15000.02], [450, 650], [100, 20000], [1064, 1064.01]]) {
+      const svg = linePlotSvg(node('div'), { id: 'x', label: '', series: [{ label: 'R', xs: [a, b], ys: [0, 1] }] }), marks = [], walk = n => { if (!n || !n.kids) return; if (n.tag === 'text' && n.at['text-anchor'] === 'middle' && n.at.class !== 'title') marks.push([+n.at.x, String(n.kids[0])]); n.kids.forEach(walk); }; walk(svg);
+      assert.ok(marks.length > 2); marks.forEach(([x, t], i) => { assert.ok(x + 3 * t.length <= 520 && x - 3 * t.length >= 0, t + ' at ' + x); assert.ok(!i || x - 3 * t.length > marks[i - 1][0] + 3 * marks[i - 1][1].length, t + ' runs into the one before'); });
+    }
+  } finally { globalThis.document = was; }
+});

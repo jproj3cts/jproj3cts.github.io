@@ -76,7 +76,9 @@ export function makeLimits(f, spec, make) {
   if (spec.target === 'ar' || spec.target === 'hr') {
     const R = sampleR(L, spec).map(pc), m = mean(R), mx = Math.max(...R), mn = Math.min(...R);
     if (spec.target === 'ar') {
-      row('mean', 'R mean', 'le', m, up(m * 1.5), band); row('max', 'R max', 'le', mx, up(mx * 1.3), band);
+      // (no looser on the mean than on the largest: 22 for the one and 21 for the other says two things)
+      const max = set.max !== undefined ? set.max : up(mx * 1.3);
+      row('mean', 'R mean', 'le', m, Math.min(up(m * 1.5), Math.max(max, up(m))), band); row('max', 'R max', 'le', mx, up(mx * 1.3), band);
       const T = mean(sampleR(L, spec, null, 'T').map(pc)); row('tmean', 'T mean', 'ge', T, down(T - 0.5), band);
     }
     else { row('min', 'R min', 'ge', mn, Math.min(99.9, down(mn - 0.2)), band); row('mean', 'R mean', 'ge', m, Math.min(99.9, down(m - 0.1)), band); }
@@ -97,6 +99,11 @@ export function makeLimits(f, spec, make) {
     }
   }
   return rows;
+}
+/* an edge's side that the band has nothing of beyond the ± 2% left out, so that there is no limit on it: said in words */
+export function noSide(spec) {
+  const s = spec.target === 'edge' ? coatSides(spec) : null, none = s ? ['reflected', 'passed'].filter((w, i) => !(i ? s.pass : s.refl)) : [];
+  return none.length ? 'No limit on the ' + none.join(' or the ') + ' side: the band, ' + specNum(spec.lo) + '–' + specNum(spec.hi) + ' nm, has nothing of it beyond the edge’s own ± 2% (' + specNum(0.98 * spec.edge) + '–' + specNum(1.02 * spec.edge) + ' nm), which is left out.' : '';
 }
 /* a figure beside its limit, rounded so that it never reads better than it is: up where it should be small (op 'le'),
    down where it should be large, to dp decimals, or to three figures below 10^(1-dp) as core/film.js dsFix writes it */

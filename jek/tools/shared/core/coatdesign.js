@@ -46,10 +46,11 @@ export function coatWant(spec, nm) {
   }
 }
 /* an edge's two sides within the band, its own wavelength ± 2% left out: from where to where the reflected one runs, and
-   the passed one ([from, to] nm, to a tenth of one at the edge), null for a side the band does not reach */
+   the passed one ([from, to] nm, to a tenth of one at the edge), null for a side of which the band has nothing, or not a tenth */
 export function coatSides(spec) {
-  const off = 0.02 * spec.edge, lo = spec.edge - off, hi = spec.edge + off, { min, max, floor, ceil } = Math;
-  const under = spec.lo < lo ? [spec.lo, min(spec.hi, max(spec.lo, floor(lo * 10 + 1e-6) / 10))] : null, over = spec.hi > hi ? [max(spec.lo, min(spec.hi, ceil(hi * 10 - 1e-6) / 10)), spec.hi] : null;
+  const lo = 0.98 * spec.edge, hi = 1.02 * spec.edge, { min, max, floor, ceil } = Math;
+  const lo1 = floor(lo * 10 + 1e-6) / 10, hi1 = ceil(hi * 10 - 1e-6) / 10;
+  const under = spec.lo < lo1 ? [spec.lo, min(spec.hi, lo1)] : null, over = spec.hi > hi1 ? [max(spec.lo, hi1), spec.hi] : null;
   return spec.passBelow ? { refl: over, pass: under } : { refl: under, pass: over };
 }
 /* the sample points the stack is judged at: wavelengths across the band and angles from theta0 to theta */

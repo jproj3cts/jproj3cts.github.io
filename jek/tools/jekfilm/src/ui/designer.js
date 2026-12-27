@@ -488,7 +488,7 @@ export function filmYieldResult() {
 /* the yield, the lower part of the Tolerance box (shown once there is a run) */
 function yieldPart() {
   const Y = filmYieldResult();
-  if (!Y) return null;
+  if (!Y || !Y.rows.length) return null;
   const out = h('div', { class: 'film-part', role: 'group', 'aria-label': 'Yield', id: 'filmYield' }, h('h3', null, 'Yield'));
   const ops = { le: '≤ ', ge: '≥ ' };
   out.append(h('p', { class: 'film-yield', id: 'filmYieldLine' }, h('strong', { class: 'mono' }, runsShare(Y.pass, Y.runs) + ' %'), ' of ' + Y.runs + ' runs meet every limit (' + Y.pass + ' of ' + Y.runs + ').'),

@@ -4,7 +4,8 @@
 //   apply -> the owner approves (a link in an email, or scripts/partners.mjs) -> jeksys.net/r/<handle>[/<post>]
 //   a click is counted and sent on to JEKray with ?ref=<handle>; the page hands that back when an account is made
 //   (POST /v1/me/referral) and at checkout, where it goes into the Stripe subscription's metadata
-//   each paid invoice of that subscription earns; refunds and disputes take it back; payouts go monthly by Stripe Connect
+//   each paid invoice of that subscription earns; refunds and disputes take it back; payouts are drawn up monthly and
+//   paid by the owner's own bank transfer, or sent by Stripe Connect, which costs a fee a partner a month (PARTNER_PAYOUTS)
 //
 // A partner sees totals only, never who. No cookie: a click is counted once a visitor a day with a hash whose salt
 // is thrown away the next day. The programme is off until PARTNERS_ON is "1"; money already earned is still
@@ -29,11 +30,13 @@ export const partnersOn = (env) => env.PARTNERS_ON === '1';
 const num = (v, d) => (v !== undefined && v !== '' && Number.isFinite(Number(v)) ? Number(v) : d);
 // the programme's numbers (wrangler.toml)
 export const programme = (env) => ({
-  rate: Math.min(100, Math.max(0, num(env.PARTNER_RATE, 10))),
-  months: Math.max(0, Math.round(num(env.PARTNER_MONTHS, 0))),
+  rate: Math.min(100, Math.max(0, num(env.PARTNER_RATE, 30))),
+  months: Math.max(0, Math.round(num(env.PARTNER_MONTHS, 12))),
   hold_days: Math.max(0, Math.round(num(env.PARTNER_HOLD_DAYS, 30))),
   min_payout: Math.max(1, Math.round(num(env.PARTNER_MIN_PAYOUT, 2000))),
 });
+// 'stripe', or by hand: the owner pays from their own bank
+const byStripe = (env) => env.PARTNER_PAYOUTS === 'stripe';
 const maxPayout = (env) => Math.max(1, Math.round(num(env.PARTNER_MAX_PAYOUT, 50000)));
 const dayOf = (t) => new Date(t).toISOString().slice(0, 10);
 const monthOf = (t) => new Date(t).toISOString().slice(0, 7);
@@ -304,6 +307,35 @@ async function balance(env, partnerId, t = now()) {
   return { ...r, ready: r.payable - r.sent };
 }
 
+// The link in the owner's email that says a payout has been paid. Good for that payout alone.
+const paidToken = (env, id) => sha256(`${env.OPS_TOKEN}|partner payout|${id}`);
+async function askOwner(env, po) {
+  const p = await env.DB.prepare('SELECT p.handle, u.name, u.email FROM partners p JOIN users u ON u.id = p.user_id WHERE p.id = ?').bind(po.partner_id).first();
+  await tell(env, env.SUPPORT_EMAIL, `Pay @${p.handle} ${pounds(po.amount)}`, [
+    `@${p.handle} (${p.name}, ${p.email || 'account deleted'}) is owed ${pounds(po.amount)} for ${po.period}. Pay it from your bank with the reference JEKray ${po.period}.`,
+    'If you do not have their bank details, they have been asked to reply to an email with them. Once you have paid, press the button: it tells them, and takes it off what they are owed.',
+  ], env.OPS_TOKEN ? ['I have paid it', `${env.API_URL}/partners/paid/${po.id}/${await paidToken(env, po.id)}`] : null);
+}
+async function paidByHand(env, po) {
+  const r = await env.DB.prepare("UPDATE partner_payouts SET status = 'paid', transfer = 'by hand', paid_at = ?, error = NULL WHERE id = ? AND status IN ('due', 'held')").bind(now(), po.id).run();
+  if (!r.meta.changes) return false;
+  const p = await env.DB.prepare('SELECT user_id FROM partners WHERE id = ?').bind(po.partner_id).first();
+  await tell(env, await emailOf(env, p.user_id), `Your JEKray commission: ${pounds(po.amount)}`, [`We have sent ${pounds(po.amount)} to your bank account.`], ['See your partner page', pageOf(env)]);
+  return true;
+}
+
+// GET, POST /partners/paid/:id/:token — from that email. As with an application, a button does it, not the opening.
+export async function paid(req, env, id, token) {
+  const po = env.OPS_TOKEN && hexEq(await paidToken(env, id), token) && await env.DB.prepare('SELECT o.*, p.handle FROM partner_payouts o JOIN partners p ON p.id = o.partner_id WHERE o.id = ?').bind(id).first();
+  if (!po) return page('No such payout', '<p>Check the link in the email.</p>', 404);
+  const what = `${pounds(po.amount)} to @${esc(po.handle)} for ${po.period}`;
+  if (po.status === 'returned') return page('No longer owed', `<p>${what} was taken off the list.</p>`, 410);
+  if (po.status === 'paid') return page('Marked as paid', `<p>${what}.</p>`);
+  if (req.method === 'GET') return page('Have you paid it?', `<p>${what}.</p><form method="post"><button class="go">I have paid it</button></form>`);
+  await paidByHand(env, po);
+  return page('Marked as paid', `<p>${what}. We have told them.</p>`);
+}
+
 // Whether Stripe can pay them now, asked of Stripe and remembered.
 async function stripeReady(env, p) {
   if (!p.stripe_account) return false;
@@ -356,24 +388,35 @@ export async function partnersDaily(env, t = now()) {
     catch (err) { await env.DB.prepare('UPDATE partner_todo SET error = ? WHERE kind = ? AND ref = ?').bind(String(err.message).slice(0, 300), j.kind, j.ref).run(); }
   }
   await keepPro(env, t);
-  const period = monthOf(t), said = [];
+  const period = monthOf(t), said = [], stripeToo = byStripe(env);
   if (new Date(t).getUTCDate() <= 5) {
     const { results } = await env.DB.prepare("SELECT * FROM partners WHERE status IN ('active', 'closed')").all();
     for (const p of results) {
       const { ready } = await balance(env, p.id, t);
       if (ready < programme(env).min_payout) continue;
-      if (!p.stripe_ready && !(await stripeReady(env, p).catch(() => false))) {
+      if (stripeToo && !p.stripe_ready && !(await stripeReady(env, p).catch(() => false))) {
         if (p.reminded === period) continue;
         await env.DB.prepare('UPDATE partners SET reminded = ? WHERE id = ?').bind(period, p.id).run();
         await tell(env, await emailOf(env, p.user_id), `You have ${pounds(ready)} of commission waiting`, [`You have earned ${pounds(ready)} from your JEKray link. Add your bank details on your partner page and it is paid at the start of next month.`], ['Add your bank details', pageOf(env)]);
         continue;
       }
-      const held = ready > maxPayout(env);
-      const r = await env.DB.prepare('INSERT OR IGNORE INTO partner_payouts (id, partner_id, period, amount, status, created_at) VALUES (?, ?, ?, ?, ?, ?)').bind(newId(), p.id, period, ready, held ? 'held' : 'due', t).run();
+      const held = stripeToo && ready > maxPayout(env), id = newId();
+      const r = await env.DB.prepare('INSERT OR IGNORE INTO partner_payouts (id, partner_id, period, amount, status, created_at) VALUES (?, ?, ?, ?, ?, ?)').bind(id, p.id, period, ready, held ? 'held' : 'due', t).run();
+      if (r.meta.changes && !stripeToo) {
+        await askOwner(env, { id, partner_id: p.id, period, amount: ready });
+        const first = !(await env.DB.prepare("SELECT 1 FROM partner_payouts WHERE partner_id = ? AND status = 'paid'").bind(p.id).first());
+        await tell(env, await emailOf(env, p.user_id), `${pounds(ready)} of commission is on its way`, first
+          ? [`You have earned ${pounds(ready)} from your JEKray link. Reply to this email with the bank account to pay it to: the name on it, and its sort code and account number (or IBAN, outside the UK).`]
+          : [`You have earned ${pounds(ready)} from your JEKray link. We are paying it to the same bank account as before; reply to this email if that has changed.`]);
+      }
       if (r.meta.changes && held) said.push(`@${p.handle}: ${pounds(ready)} is over the limit and waits for you (scripts/partners.mjs release).`);
     }
   }
-  const { results: due } = await env.DB.prepare("SELECT o.*, p.handle FROM partner_payouts o JOIN partners p ON p.id = o.partner_id WHERE o.status = 'due' ORDER BY o.created_at LIMIT 200").all();
+  // by hand, one still not marked as paid is asked about again each week
+  if (!stripeToo && [8, 15, 22].includes(new Date(t).getUTCDate())) {
+    for (const po of (await env.DB.prepare("SELECT * FROM partner_payouts WHERE status IN ('due', 'held') ORDER BY created_at LIMIT 100").all()).results) await askOwner(env, po);
+  }
+  const { results: due } = !stripeToo ? { results: [] } : await env.DB.prepare("SELECT o.*, p.handle FROM partner_payouts o JOIN partners p ON p.id = o.partner_id WHERE o.status = 'due' ORDER BY o.created_at LIMIT 200").all();
   for (const po of due) {
     let how;
     try { how = await send(env, po, t); } catch (err) { console.error('partner payout', po.id, err.message); how = 'failed'; }
@@ -505,6 +548,7 @@ async function payable(env, user) {
 // POST /v1/partner/bank  {country?} — to Stripe's own pages, which take the bank details; we never see them
 export async function bank(req, env, user) {
   const p = await payable(env, user);
+  if (!byStripe(env)) throw new ApiError(409, 'by_hand', 'We pay by bank transfer, and ask for your bank details by email.');
   const body = await req.json().catch(() => ({}));
   let account = p.stripe_account;
   if (!account) {
@@ -557,7 +601,7 @@ export async function stats(req, env, user) {
   const min = programme(env).min_payout, nextAmount = Math.max(0, then[0].n - b.sent);
   return {
     totals: { clicks: all[0].clicks, signups: all[0].signups, subscribers: subs[0].total, active: subs[0].active, earned: b.earned, paid: b.paid, waiting: Math.max(0, b.earned - b.sent) },
-    next: { on: next.getTime(), amount: nextAmount, min, enough: nextAmount >= min, bank: !!p.stripe_ready },
+    next: { on: next.getTime(), amount: nextAmount, min, enough: nextAmount >= min, bank: !!p.stripe_ready, by: byStripe(env) ? 'stripe' : 'hand' },
     days: Array.from({ length: days }, (_, i) => { const day = dayOf(from + i * DAY), r = D.get(day) || {}; return { day, clicks: r.clicks || 0, signups: r.signups || 0, subs: r.subs || 0, earned: M.get(day) || 0 }; }),
     posts: posts.map((r) => ({ ...r, earned: PM.get(r.post) || 0 })),
     payouts: payouts.map((r) => ({ ...r, status: r.status === 'paid' ? 'paid' : 'on its way' })),
@@ -614,7 +658,7 @@ export async function opsDo(req, env) {
       if (tr) throw new ApiError(409, 'sent', `Stripe has sent it already (${tr.id}).`);
     }
     if (body.do === 'release') await env.DB.prepare("UPDATE partner_payouts SET status = 'due' WHERE id = ?").bind(po.id).run();
-    else if (body.do === 'by-hand') await env.DB.prepare("UPDATE partner_payouts SET status = 'paid', transfer = 'by hand', paid_at = ?, error = NULL WHERE id = ?").bind(now(), po.id).run();
+    else if (body.do === 'by-hand') await paidByHand(env, po);
     else await env.DB.prepare("UPDATE partner_payouts SET status = 'returned' WHERE id = ?").bind(po.id).run();
     return { ok: true };
   }
@@ -625,7 +669,11 @@ export async function opsDo(req, env) {
   if (results.filter((x) => x.status === 'applied').length > 1 && body.handle !== p.id && ['approve', 'decline'].includes(body.do)) throw new ApiError(409, 'several', 'Several people have applied for that name: give the id shown by list.');
   if (body.do === 'approve') await approve(env, p);
   else if (body.do === 'decline') await decline(env, p);
-  else if (body.do === 'remove') { await env.DB.prepare("UPDATE partners SET status = 'removed' WHERE id = ?").bind(p.id).run(); await endPro(env, p); }
+  else if (body.do === 'remove') {
+    await env.DB.prepare("UPDATE partners SET status = 'removed' WHERE id = ?").bind(p.id).run();
+    await env.DB.prepare("UPDATE partner_payouts SET status = 'returned', error = 'removed from the programme' WHERE partner_id = ? AND status IN ('due', 'held') AND tried = 0").bind(p.id).run();
+    await endPro(env, p);
+  }
   else if (body.do === 'restore') { await env.DB.prepare("UPDATE partners SET status = 'active' WHERE id = ?").bind(p.id).run(); await givePro(env, p); }
   else if (body.do === 'rate') {
     const rate = Number(body.rate), months = body.months === undefined ? p.months : Number(body.months);

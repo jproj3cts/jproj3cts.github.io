@@ -47,12 +47,15 @@ PARTNERS_ON = ""
 # Per cent of what is received from a partner's subscribers, less tax and card
 # fees, and for how many months of each subscription (0: as long as it is paid).
 # Fixed for each partner when they are approved.
-PARTNER_RATE = "10"
-PARTNER_MONTHS = "0"
+PARTNER_RATE = "30"
+PARTNER_MONTHS = "12"
+# "hand": the owner is emailed each payout to make from their own bank, with a
+# button to say it is done. "stripe": Stripe Connect sends them, for a fee.
+PARTNER_PAYOUTS = "hand"
 # Days a payment waits, in case it is refunded, before its commission can be paid.
 PARTNER_HOLD_DAYS = "30"
-# In pence: the least that is paid out, and the most sent in a month to one
-# partner without the owner releasing it.
+# In pence: the least that is paid out, and the most Stripe sends in a month to
+# one partner without the owner releasing it.
 PARTNER_MIN_PAYOUT = "2000"
 PARTNER_MAX_PAYOUT = "50000"
 # The id of a Stripe coupon (a percentage) followers get on a monthly plan; "" for none.

@@ -18,9 +18,10 @@ How to keep it:
 - **Partner programme** (owner, 27 Dec 2026; branch `claude/partners`). People with an audience link to JEKray and are paid a share of
   the subscriptions through their link: `jek-api/src/partners.js`, `jek/partners.html`, `jek/partner-terms.html`. Built and tested
   against a stand-in for Stripe; off until `PARTNERS_ON` is "1". Settled: the owner approves each partner; no cookie, so credit is
-  for the visit or an account made in it; partners see totals only; payouts by Stripe Connect. Still the owner's: the rate (10% for
-  as long as they pay is set; 30% of the first 12 months was suggested), the followers' discount, and a run in Stripe's test mode
-  (`jek-api/README.md`, Turning on the partner programme).
+  for the visit or an account made in it; partners see totals only; 30% of each
+  subscriber's first 12 months; payouts by the owner's own bank transfer, since Stripe Connect charges for each partner each
+  month (it is built, as a setting, for when there are many). Still the owner's: the followers' discount, a run in Stripe's test
+  mode and the deploy (`jek-api/README.md`, Turning on the partner programme).
 - **JEKsuite's QA campaign: files and saving** (branch `claude/qa-jeksuite`; the owner's session, 25 Dec 2026). Syllabus agreed
   (`jek/tools/jeksuite/test/usersim/SYLLABUS.md`), simulator built; the 62 visits come first, all fixing after them. Reset point
   `pre-qa-jeksuite`: never push to it, merge into it or delete it. All visits made (76): findings in

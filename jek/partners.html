@@ -209,15 +209,16 @@
   function pay() {
     var n = S.next, on = date(n.on), t = S.totals;
     var line = n.enough
-      ? (n.bank ? pounds(n.amount) + " on " + on + "." : pounds(n.amount) + " is ready to be paid on " + on + ". Add your bank details to receive it.")
+      ? (n.by === "hand" ? pounds(n.amount) + " is due from " + on + ". We email you then, to ask for or confirm the bank account to pay." : n.bank ? pounds(n.amount) + " on " + on + "." : pounds(n.amount) + " is ready to be paid on " + on + ". Add your bank details to receive it.")
       : t.waiting ? "You have " + pounds(t.waiting) + " waiting, of which " + pounds(n.amount) + " can be paid by " + on + ". Payouts start at " + whole(n.min) + "."
         : "Nothing to be paid yet. Payouts start at " + whole(n.min) + ".";
     $("ptNext").textContent = line;
-    $("ptBank").hidden = !!n.bank;
+    var hand = n.by === "hand";
+    $("ptBank").hidden = hand || !!n.bank;
     var begun = mine.bank === "unfinished";
     $("ptCountry").hidden = $("ptCountryLabel").hidden = begun;
     $("ptBankGo").textContent = begun ? "Finish your bank details" : "Add bank details";
-    $("ptStripe").hidden = !n.bank;
+    $("ptStripe").hidden = hand || !n.bank;
     var tb = $("ptPayouts"); tb.hidden = !S.payouts.length;
     tb.tBodies[0].replaceChildren.apply(tb.tBodies[0], S.payouts.map(function (p) { return row([date(p.period + "-01", { month: "long", year: "numeric" }), pounds(p.amount), p.status === "paid" ? "Paid " + date(p.paid_at, { day: "numeric", month: "short" }) : "On its way"]); }));
   }

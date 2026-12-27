@@ -44,8 +44,8 @@ function fake() {
 }
 const was = {};
 beforeEach(async () => {
-  for (const k of ['PARTNERS_ON', 'PARTNER_COUPON', 'PARTNER_RATE', 'PARTNER_MONTHS', 'PARTNER_MAX_PAYOUT']) was[k] = env[k];
-  env.PARTNERS_ON = '1';
+  for (const k of ['PARTNERS_ON', 'PARTNER_COUPON', 'PARTNER_RATE', 'PARTNER_MONTHS', 'PARTNER_MAX_PAYOUT', 'PARTNER_PAYOUTS']) was[k] = env[k];
+  Object.assign(env, { PARTNERS_ON: '1', PARTNER_RATE: '10', PARTNER_MONTHS: '0', PARTNER_PAYOUTS: 'stripe' });
   await env.AUTH.delete('partner:coupon'); await env.AUTH.delete('stripe:prices');
   // each test's partners are its own: the daily run looks at them all
   await env.DB.batch(['partner_payouts', 'partner_earnings', 'partner_subs', 'partner_referrals', 'partner_days', 'partner_todo', 'partners'].map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
@@ -441,6 +441,32 @@ describe('payouts', () => {
     expect(S.transfers.map((t) => t.amount)).toEqual([3000, 2000]);
   });
 
+  it('by hand: the owner is emailed what to pay, with a button that marks it paid; Stripe sends nothing', async () => {
+    env.PARTNER_PAYOUTS = 'hand';
+    const p = await owed('byhand'), small = await owed('small2', 10000);
+    expect((await send('/v1/partner/bank', 'POST', p.token, { country: 'GB' })).status).toBe(409);
+    expect((await stats(p)).next.by).toBe('hand');
+    mails.length = 0;
+    await partnersDaily(env, FIRST); await partnersDaily(env, FIRST + DAY);
+    expect(mails.map((m) => m.to[0]).sort()).toEqual([p.user.email, 'support@jeksys.net'].sort());
+    const ask = mails.find((m) => m.to[0] === 'support@jeksys.net');
+    expect(ask.subject).toBe('Pay @byhand £30.00');
+    expect(mails.find((m) => m.to[0] === p.user.email).text).toContain('sort code');
+    // not marked: asked again the next week
+    await partnersDaily(env, FIRST + 7 * DAY);
+    expect(mails).toHaveLength(3);
+    const path = ask.text.match(/https:\/\/api\.jeksys\.net(\/partners\/paid\/\S+)/)[1];
+    expect((await call(path.slice(0, -4) + '0000', { method: 'POST', origin: 'null' })).status).toBe(404);
+    expect((await call(path, { origin: null })).status).toBe(200);
+    expect((await stats(p)).totals.paid).toBe(0);                  // opening it marks nothing
+    expect((await call(path, { method: 'POST', origin: 'null' })).status).toBe(200);
+    await call(path, { method: 'POST', origin: 'null' });
+    expect((await stats(p)).totals).toMatchObject({ paid: 3000, waiting: 0 });
+    expect(mails).toHaveLength(4);
+    expect((await stats(small)).totals.waiting).toBe(1000);
+    expect(calls.some((c) => /^\/(accounts|transfers)/.test(c.path))).toBe(false);
+  });
+
   it('someone who leaves is still paid what they earned; someone removed is not', async () => {
     const p = await owed('leaver'), q = await owed('cheat');
     await banked(p); await banked(q);
@@ -479,6 +505,6 @@ describe('privacy', () => {
   });
 
   it('the numbers in wrangler.toml', () => {
-    expect(programme({})).toEqual({ rate: 10, months: 0, hold_days: 30, min_payout: 2000 });
+    expect(programme({})).toEqual({ rate: 30, months: 12, hold_days: 30, min_payout: 2000 });
   });
 });

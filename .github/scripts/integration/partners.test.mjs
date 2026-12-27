@@ -22,6 +22,11 @@ test('the terms match the settings', () => {
   assert.equal(terms.match(/Version ([\d.]+),/)[1], api.match(/TERMS_VERSION = '([\d.]+)'/)[1]);
 });
 
+test('the page takes who pays from the API', () => {
+  assert.match(setting('PARTNER_PAYOUTS'), /^(hand|stripe)$/);
+  assert.ok(read('jek/partners.html').includes('n.by === "hand"'));
+});
+
 test('every app that sells a plan carries the partner to the checkout', () => {
   for (const app of ['jekray', 'jekion', 'jeksuite', 'jekfilm', 'jekcad']) assert.ok(read(`jek/tools/${app}.html`).includes('/v1/me/referral'), app);
 });

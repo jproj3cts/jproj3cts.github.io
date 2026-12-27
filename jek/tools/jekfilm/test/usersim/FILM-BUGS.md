@@ -207,3 +207,19 @@ old files the same; 480 cases on JEKray's faces; 113 old JEKray benches the same
   (94.195, right 93.975). The worst: 61 layers square on, 9.178, right 0.006, "met". Two causes: a film's absorption (1/(1 - R) is taken to have no narrow lines, false once there is a k) and dips that move with
   the angle.
 - **FB-109** number, old. The field in the stack for p at an angle is the part along the surface only, called |E|²: hr-1064 at 45 degrees p peaks at 2.11 where the whole is 1.06; silver's surface 0, right 1.98.
+
+The same, its controls, saving and PDFs, checked by another agent (mouse and keyboard; five PDFs looked at; every way of leaving a document within 5 s in four apps): the rest holds but:
+- **FB-110** number. A pasted film table with decimal commas (`400,2,15`) is taken as n 2, k 15; a line that cannot be read (`450,oops`) is dropped unsaid.
+- **FB-111** number. Silver beyond its data (1940 nm) has no warning, as a film's has.
+- **FB-112** lost. A preset replaces a splitter's R and drops the limits, unsaid; after a reload they are gone.
+- **FB-113** lost, old, in shared code. Loaded while the API cannot be reached, the page stays signed out once it can: a further edit does not go up until the app is opened again.
+- **FB-114** number. A splitter's automatic limits are said to be what the design does with a margin; they are the R wanted ± the tolerance (page, yield, PDF).
+- **FB-115** number. A limit over its own wavelengths outside the band: Design says "not met" without naming them, the widened plot has no curve there, and the PDF asks to measure where it gives no curve.
+- **FB-116** number. The worst angle is written 0.0610485053°.
+- **FB-117** use. After "Leave them" or a reload the next move of λ₀ says that the layers were made for a λ₀ they never were.
+- **FB-118** use. Delete takes the layer clicked, not the one the arrow keys went to; after a drag, and after a move to the top, the focus is not on the layer moved.
+- **FB-119** use. The PDF: no source of a metal's index, no values of one's own film; "9 runs in 10" is at 0° and the yield over every angle, unsaid. Blue is both 0° and s.
+- **FB-120** use. The line under the plot puts "not met" last and smallest; four search buttons with no hint which comes first; each film twice in a list of 20; "R needed" is "R max" elsewhere; Make it's paragraph explains
+  five things at once.
+- **FB-121** small. Add layer at 200 does nothing, unsaid; "2.6 is too small: 3 was taken"; a layer of 0.65 nm left by the search from several starts; a mirror's T flat at zero; at 1024 the Durability choice cut, rows
+  seen round the layers' buttons; "X is closed" stays after New; "Failed to fetch".

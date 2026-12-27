@@ -1,6 +1,6 @@
 /* The stack model as it was while every film had one index at every wavelength (core/coatings.js at 254e5921), kept to hold
-   what is made of fixed indices and metals to its old figures, to the last bit (../node/physics-films.test.mjs). Not to be edited. */
-import { metalNK } from '../../../shared/core/metals.js';
+   what is made of fixed indices and metals to its old figures, to the last bit (../physics-films.test.mjs). Not to be edited. */
+import { metalNK } from '../../../../shared/core/metals.js';
 
 /* A layer's characteristic matrix, [[C, i X], [i Y, C]] with C, X and Y real, for index n and thickness d (nm) at
    nm, n0 sin(theta0) = sin0 given: [cos d, sin d / eta, eta sin d] where the wave runs through it; beyond its critical

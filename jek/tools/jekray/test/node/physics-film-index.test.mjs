@@ -18,6 +18,7 @@ const { coatR, filmLayerOf } = await import('../../../shared/core/coatings.js');
 const { faceAmps } = await import('../../../shared/core/face-pol.js');
 const { mirrorCoatAmps } = await import('../../src/core/mirror-coat.js');
 const { lookR } = await import('../../src/core/looks.js');
+const { diffProject } = await import('../../../shared/io/merge.js');
 const { cabs2 } = await import('../../../shared/core/numeric.js');
 const { coatFilmDoc } = await import('../../src/ui/lens-drawing.js');
 
@@ -63,4 +64,6 @@ test('the films stay on the face through the file and back into a design; an old
   assert.deepEqual(coatFilmDoc(ST.normCoat(c)).layers, DESIGNS[3].layers);
   assert.ok(Math.abs(ST.normCoat({ mode: 'stack', design: 550, layers: [{ mat: 'Ta2O5', d: 60 }] }).layers[0].n - 2.1221) < 2e-4, 'its index worked out');
   const old = [{ n: 1.46, d: 94 }, { n: 1, d: 150, metal: 'Ag' }]; assert.deepEqual(ST.normCoat({ mode: 'stack', design: 550, layers: old }).layers, old);
+  // two versions compared: the film is named so
+  assert.equal(diffProject(F.normFilm({ layers: [{ n: 1.46, d: 90 }] }), F.normFilm({ layers: [{ n: 1.46, d: 90, mat: 'SiO2' }] })).items[0].fields.find(x => x.key === 'mat').label, 'film');
 });

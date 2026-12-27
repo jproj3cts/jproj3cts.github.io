@@ -180,7 +180,7 @@ test('a default limit is written with its own decimals, between 0 and 100, and t
   check({ target: 'split', R: 1 }, [{ n: 1.38, d: 100 }], {}, 'R 1 %'); check({ target: 'split', R: 99 }, [{ n: 1.38, d: 100 }], {}, 'R 99 %');
   check({ target: 'hr', sub: { n: 1.01 } }, [], {}, 'a mirror of nothing');
   // (the V-coat example's in Node, a bare N-BK7's in Chromium)
-  const f = F.normFilm(JSON.parse(readFileSync(new URL('../fixed/examples.json', import.meta.url), 'utf8'))['vcoat-1064']);
+  const f = F.normFilm(JSON.parse(readFileSync(new URL('./fixed/examples.json', import.meta.url), 'utf8'))['vcoat-1064']);
   assert.equal(makeLimits(f, F.filmSpec(f), f.make)[0].value, 0.0025);
   // a limit kept as nothing is no limit
   assert.deepEqual(normMake({ limits: { mean: null, max: '', tmean: 0 } }).limits, { tmean: 0 });
@@ -292,7 +292,7 @@ test('a limit kept in a file with rounding noise is read clean, on the page, in 
 });
 test('an edge’s limits are judged to the ends of the wavelengths they name, in Make it, the yield, the tolerance table and the note', async () => {
   const fs = await import('node:fs'), { drawingNote, filmYield, makeLimits } = await import('../../../shared/core/film-make.js'), { filmTolerance } = await import('../../../shared/core/film-tol.js');
-  const lp = F.normFilm(JSON.parse(fs.readFileSync(new URL('../fixed/examples.json', import.meta.url), 'utf8'))['longpass-600']);
+  const lp = F.normFilm(JSON.parse(fs.readFileSync(new URL('./fixed/examples.json', import.meta.url), 'utf8'))['longpass-600']);
   assert.ok(Math.abs(makeLimits(lp, F.filmSpec(lp), lp.make)[0].design - 70.70) < 0.01, 'the example’s R min over 450–588 nm');
   // [edge, theta, band]: a side's ends on a point of the band, between two, on a part of a nanometre, and cut by the band
   for (const [edge, theta, lo, hi] of [[600, 0, 450, 750], [603, 0, 450, 750], [675, 30, 450, 750], [611.13, 0, 500, 700], [600, 0, 450, 600], [600, 0, 600, 750]]) for (const passBelow of [false, true]) {

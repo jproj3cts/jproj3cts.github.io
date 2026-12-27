@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as F from '../../../shared/core/film.js';
 import * as C from '../../../shared/core/coatings.js';
-import * as was from '../fixed/coatings.mjs';
+import * as was from './fixed/coatings.mjs';
 import { FILM_MATS } from '../../../shared/core/film-mats.js';
 import { MAT_ROWS, filmMatRange, normFilmMat, readMatText } from '../../../shared/core/film-index.js';
 import { coatFromFilm, coatToStack, stackR } from '../../../shared/core/coatdesign.js';
@@ -17,7 +17,6 @@ import { seededRng } from '../../../shared/core/numeric.js';
 import { filmMaterials, filmNeedle, filmsFor, needleMaterials } from '../../src/core/film-opt.js';
 import { stackField } from '../../src/core/film-field.js';
 import { filmJob } from '../../src/core/film-jobs.js';
-import { diffProject } from '../../../shared/io/merge.js';
 
 // rows as the files of refractiveindex.info-database have them: wavelength (µm), n, k
 const ROWS = {
@@ -88,7 +87,7 @@ test('the field carries what R and T say: into the substrate n |E|² is what nei
 });
 
 /* ---------- what is of fixed indices ---------- */
-const OLD = JSON.parse(readFileSync(new URL('../fixed/examples.json', import.meta.url), 'utf8'));
+const OLD = JSON.parse(readFileSync(new URL('./fixed/examples.json', import.meta.url), 'utf8'));
 test('a stack of fixed indices and metals reads as it did, to the last bit: 3000 of them and the six old examples', () => {
   const rnd = seededRng(5), pick = a => a[Math.floor(rnd() * a.length)], same = (L, n0, ns, ci, nm) => { for (const p of ['s', 'p']) { assert.deepEqual(C.filmBC(L, n0, ns, ci, nm, p), was.filmBC(L, n0, ns, ci, nm, p)); assert.deepEqual(C.stackAmp(L, n0, ns, ci, nm, p), was.stackAmp(L, n0, ns, ci, nm, p)); } };
   for (let i = 0; i < 3000; i++) same(Array.from({ length: 1 + Math.floor(rnd() * 8) }, () => (rnd() < 0.25 ? { n: 1, d: 200 * rnd(), metal: pick(['Ag', 'Al', 'Au']) } : { n: pick([1.38, 1.46, 1.7, 2.1, 2.3, 1.52]), d: 400 * rnd() })), pick([1, 1.33, 1.8]), pick([1, 1.52, 3.4]), rnd() < 0.1 ? 1 : rnd(), 200 + 5000 * rnd());
@@ -121,7 +120,6 @@ test('a layer’s film stays what it is when λ₀ changes, and n in the file is
   for (const nm of [450, 550, 1064]) assert.equal(stackR(f.layers, 1, 1.5, 0.8, nm, 'p'), stackR(g.layers, 1, 1.5, 0.8, nm, 'p'));
   assert.deepEqual(F.normFilm(JSON.parse(F.filmText(f))), f);
   assert.deepEqual(coatFromFilm(f).layers, f.layers); assert.deepEqual(F.filmToCoat(f).layers, f.layers);
-  assert.equal(diffProject(F.normFilm({ layers: [{ n: 1.46, d: 90 }] }), F.normFilm({ layers: [{ n: 1.46, d: 90, mat: 'SiO2' }] })).items[0].fields.find(x => x.key === 'mat').label, 'film');
 });
 test('a fixed index is made its film only when asked, as thick in waves at λ₀; the list tells the two apart', () => {
   const old = F.filmPreset('bb3', 550), films = C.withFilms(old, 550);

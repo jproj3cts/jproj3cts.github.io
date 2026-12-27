@@ -15,6 +15,7 @@ import { filmAutosave, filmCsv, filmRestore, newFilmHere, openFilmData, openFilm
 import { wireFilmAccount } from '../io/film-account.js';
 import { filmDataSet, filmExportData, wireFilmData } from '../io/film-data.js';
 import { filmSpecPdf } from '../io/film-spec.js';
+import { boxBack } from './num-box.js';
 import { wireMake } from './make.js';
 import { openFilmHash, openFilmShort, shareFilm, wireShare, filmShareHash, readFilmHash } from '../io/share.js';
 import { filmCloudChanged, filmFor, filmLink, openCloudFilm, saveCoating, saveToCloud, setFilmFor, wireCloud } from '../io/cloud.js';
@@ -46,7 +47,7 @@ document.getElementById('btnRedo').addEventListener('click', redo);
 {
   const nm = document.getElementById('filmName');
   nm.addEventListener('change', () => { const v = nm.value.trim(); if (v && v !== film.name) edit(f => { f.name = v; }); else nm.value = film.name; });
-  nm.addEventListener('keydown', e => { if (e.key === 'Enter') nm.blur(); });
+  nm.addEventListener('keydown', e => { if (e.key === 'Enter') nm.blur(); else if (e.key === 'Escape' && nm.value !== nm.defaultValue) { e.preventDefault(); boxBack(nm); } });
 }
 document.addEventListener('keydown', e => {
   const mod = e.ctrlKey || e.metaKey, typing = typingIn(e.target);

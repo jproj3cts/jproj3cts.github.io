@@ -38,7 +38,8 @@ benches that use it. Served as `jek/tools/jekfilm.html`, built from the sources 
   Content-Security-Policy has `worker-src 'self' blob:` for it.
 - Every box for a number is `src/ui/num-box.js`'s, which reads it by `src/core/typed.js` and says what was refused or changed.
   Words half typed are entered only by leaving the box, a button or another coating; `filmWithTyped` keeps them, on a copy,
-  while the page is hidden, and a search that has ended waits for the box (`boxLeft`).
+  while the page is hidden, and a search that has ended waits for the box (`boxLeft`): put back, by Escape say, its result goes in; a
+  change entered, and the result is offered beside it (`offerWork`). Several cells pasted into a box are refused by its name.
 - The face a coating is for (`#design=…`) goes with the design's place (`filmFor` in `io/cloud.js`), and through a reload in
   the tab's own store.
 - `src/ui/`: `bar.js` (toast, menus, icons, theme), `plot.js` (SVG line plots), `designer.js` (the coating, undo, the

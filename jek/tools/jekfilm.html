@@ -10079,6 +10079,7 @@ function recordFilmStep(before) {
 /* a coating put in place of the one here: opened, new, restored (fresh: its undo history starts again) */
 function setFilm(f, fresh) {
   enterTyped();
+  offerGone();
   if (fresh) { filmPast.length = 0; filmFuture.length = 0; }
   else recordFilmStep(stepNow());
   limitsFor = {};
@@ -10106,6 +10107,7 @@ function filmStep(from, onto) {
   const text = snap(), name = film.name, s = placeSplit(from.pop());
   onto.push(stepNow());
   const d = JSON.parse(s.json); limitsFor = d.limitsFor || {};
+  if (s.at !== placeNow()) offerGone();
   film = normFilm(d); workStale(s.at !== placeNow()); render();
   appHooks.filmBack(s.at, text, name); appHooks.filmChanged();
 }
@@ -10205,7 +10207,7 @@ function wireDrawing() {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') enterTyped();
     if (pressed && (e.ctrlKey || e.metaKey || e.key === 'Escape' || e.key === 'Tab')) pressed = null;
   }, true);
-  window.addEventListener('input', e => { keyAt = Date.now(); if (settled === e.target) settled = null; if (entered && entered.t === e.target) entered = null; if (ourBox(e.target) && halfTyped(e.target)) undoBtn.disabled = false; }, true);   // (there is something to undo: what is being typed)
+  window.addEventListener('input', e => { keyAt = Date.now(); if (settled === e.target) settled = null; if (entered && entered.t === e.target) entered = null; if (ourBox(e.target)) undoBtn.disabled = !canUndo() && !halfTyped(e.target); }, true);   // (there is something to undo: what is being typed)
   window.addEventListener('change', e => {
     if (trying) return;
     if (entered && entered.t === e.target && entered.v === e.target.value) { entered = null; e.stopImmediatePropagation(); return; }
@@ -10575,7 +10577,8 @@ function yieldPart() {
    button that started it becomes Stop once it has taken long enough to be seen (WORK_SIGN), with how far it has come
    beside it; the others wait. What it comes to is put in only on the coating it was started from: a change to the layers
    or to what they are judged by, or another coating put in its place (one the same in every layer too), ends it there and then, and the page says so (workNote, until
-   the next is started). */
+   the next is started). One that ends while a box is half typed waits for the box, and says what will come of it: put back, by Escape say, and
+   the result goes in; a change entered, and the result is offered beside it, for the coating it was found for (offerWork). */
 const WORK_SIGN = 400;
 const WORKS = {
   optimise: { id: 'filmOptimise', name: 'Optimise thicknesses', tab: 'Design' }, needle: { id: 'filmNeedle', name: 'Add layers', tab: 'Design' },
@@ -10600,7 +10603,8 @@ function workShown(root) {
   if (!line) return root;
   const W = work && WORKS[work.kind];
   line.textContent = W ? (!work.shown ? '' : W.tab === at ? work.words || 'Working\u2026' : W.name + ', on the ' + W.tab + ' tab: ' + (work.words || 'working')) : workNote && workNote.tab === at ? workNote.text : '';
-  line.classList.toggle('film-warn', !W);
+  if (!W && line.textContent && workNote.act) line.append(' ', h('button', { type: 'button', class: 'rt-link', id: 'filmPutResult', onclick: workNote.act.fn }, workNote.act.label));
+  line.classList.toggle('film-warn', !W && !(workNote && workNote.act));
   return root;
 }
 /* its button (b): starts it, or, once it says Stop, stops it (a second press before then is one too many). One that said
@@ -10614,26 +10618,43 @@ function filmStop() {
   const w = work; work = null;
   w.run.stop(); render();
 }
+/* (another coating is here: a result offered was for the one before) */
+function offerGone() { if (workNote && workNote.act) workNote = { tab: workNote.tab, text: workNote.text.replace(/\.$/, ', and was not put in before another coating took its place.') }; }
 /* (other: another coating has taken its place. What was started on the one before is not for it, the same layers or not) */
 function workStale(other) {
   if (!work || (!other && workKey(work.kind) === work.key)) return;
   const w = work, W = WORKS[w.kind]; work = null;
+  if (w.out && !other) { offerWork(w); return; }
   w.run.stop();
   workNote = { tab: W.tab, text: W.name + ' was stopped: the coating was changed while it ran, so nothing of it was put in.' };
   toast(workNote.text, true);
 }
+/* a result that waited for a box, and the box's change has come first: said, and still to be had. A search's layers go in on the settings they were
+   found for, in place of the change, as one step of Undo; a tolerance run is the coating's it was of, there again when that is */
+function offerWork(w) {
+  const W = WORKS[w.kind], was = JSON.parse(w.of), o = w.out;
+  if (w.kind === 'tolerance') { filmTol = { key: w.key, ...o }; workNote = { tab: W.tab, text: 'The tolerance run ended before your change, and is of the coating as it was: Undo brings both back, or run it again.' }; }
+  else if (!(o.after < o.before)) workNote = { tab: W.tab, text: W.name + ' ended before your change, and had found nothing better.' };
+  else {
+    const merits = 'merit ' + dsFix(o.before, 3) + ' to ' + dsFix(o.after, 3);
+    workNote = { tab: W.tab, text: W.name + ' ended before your change, for the coating as it was: ' + merits + '.', act: { label: 'Put it in instead of the change', fn: () => {
+      workNote = null; edit(f => { f.spec = was.spec; f.layers = o.layers; }); toast(W.name + ' put in: ' + merits + '. Undo brings your change back');
+    } } };
+  }
+  toast(workNote.text + (workNote.act ? ' It can still be put in, beside the buttons' : ''));
+}
 /* the work done on the coating as it is now, and what it comes to put in (land), if that is still the coating here: gives
    what it came to, or null when it was ended, or failed */
 async function workOn(kind, land) {
-  const b = document.getElementById(WORKS[kind].id), w = work = { kind, key: workKey(kind), run: null, words: '', shown: false, wide: b ? b.offsetWidth : 0 };
+  const b = document.getElementById(WORKS[kind].id), w = work = { kind, key: workKey(kind), of: snap(), out: null, run: null, words: '', shown: false, wide: b ? b.offsetWidth : 0 };
   workNote = null;
   w.run = searchRun(kind, JSON.parse(snap()), words => { w.words = words; if (work === w && w.shown) workShown(document); });
   workShown(document);
   setTimeout(() => { if (work === w) { w.shown = true; workShown(document); } }, WORK_SIGN);
   let out = null, why = '';
   try { out = await w.run.result; } catch (err) { why = WORKS[kind].name + ' failed: ' + err.message; }
-  // (a box half typed in: what it came to waits until that is entered or put back, and is put in if nothing changed)
-  if (out && typingNow()) { w.words = 'Done: it goes in once what you are typing is entered'; w.shown = true; workShown(document); await boxLeft(() => work !== w); }
+  // (a box half typed in: what it came to waits until that is entered or put back, and is put in if nothing changed, else offered)
+  if (out && typingNow()) { w.out = out; w.words = 'Done: it goes in when you leave the box as it was (Escape). If you enter a change, it is offered beside it'; w.shown = true; workShown(document); await boxLeft(() => work !== w); }
   workStale();
   if (work !== w) return null;
   work = null;
@@ -11639,7 +11660,7 @@ document.getElementById('btnRedo').addEventListener('click', redo);
 {
   const nm = document.getElementById('filmName');
   nm.addEventListener('change', () => { const v = nm.value.trim(); if (v && v !== film.name) edit(f => { f.name = v; }); else nm.value = film.name; });
-  nm.addEventListener('keydown', e => { if (e.key === 'Enter') nm.blur(); });
+  nm.addEventListener('keydown', e => { if (e.key === 'Enter') nm.blur(); else if (e.key === 'Escape' && nm.value !== nm.defaultValue) { e.preventDefault(); boxBack(nm); } });
 }
 document.addEventListener('keydown', e => {
   const mod = e.ctrlKey || e.metaKey, typing = typingIn(e.target);

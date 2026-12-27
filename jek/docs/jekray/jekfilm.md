@@ -15,7 +15,7 @@ The Coating designer has three tabs: **Design** (the coating, its curves and its
 
 ## The design
 
-A number can be typed with a decimal point or a decimal comma (183,5), with a space between thousands, and with its unit after it (1.064 µm in a box of nm is taken as 1064). 1,064 could be either of two numbers, so it is not guessed at. When a number is not taken, or is changed to fit, the page says so by the name of its box.
+A number can be typed with a decimal point or a decimal comma (183,5), with a space between thousands, and with its unit after it (1.064 µm in a box of nm is taken as 1064). 1,064 could be either of two numbers, so it is not guessed at, and two cells pasted from a spreadsheet are not made into one number. **Escape** puts a box back as it was. When a number is not taken, or is changed to fit, the page says so by the name of its box.
 
 The **Design** table on the left says what the stack is for and the light it is judged in:
 
@@ -48,7 +48,7 @@ A dielectric layer's index is one number, the same at every wavelength.
 
 **Choose materials** tries each layer as each material of the list, keeping its optical thickness so a quarter wave stays one, and keeps the change that helps most, layer by layer, for up to three passes; then the thicknesses are settled. Both leave a metal layer as it is, and both are one step of Undo.
 
-A search runs while the page stays yours. Its button turns into **Stop**, with how far it has come beside it, and the other searches and the tolerance run wait for it. **Stop** leaves the coating as it was. If you change the layers or what they are judged by, or open another coating (even the same one again), before it ends, the search stops and nothing of it is put in; the line beside the buttons says so. Renaming the coating does not disturb it. A number you are halfway through typing as it ends is left alone, and the result goes in once the box is entered or put back. A long stack over a range of angles can take minutes for **Choose materials**.
+A search runs while the page stays yours. Its button turns into **Stop**, with how far it has come beside it, and the other searches and the tolerance run wait for it. **Stop** leaves the coating as it was. If you change the layers or what they are judged by, or open another coating (even the same one again), before it ends, the search stops and nothing of it is put in; the line beside the buttons says so. Renaming the coating does not disturb it. If it ends while you are halfway through typing a number, it waits: put the box back as it was (Escape does) and the result goes in; enter a change, and the result is offered beside the buttons, for the coating as it was before the change. A long stack over a range of angles can take minutes for **Choose materials**.
 
 ## Tolerance
 

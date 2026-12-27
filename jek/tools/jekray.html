@@ -89490,8 +89490,8 @@ const SETTINGS = ['snap', 'maxBounces', 'minPower', 'ghosts', 'light', 'cavityLo
 const FILM_SETTINGS = ['target', 'sub', 'n0', 'lo', 'hi', 'design', 'angles', 'theta0', 'theta', 'pol', 'R', 'edge', 'passBelow'];
 const FILM_SETTING_NAMES = { target: 'target', sub: 'substrate', n0: 'incident medium n', lo: 'band from (nm)', hi: 'band to (nm)', design: 'reference λ₀ (nm)',
   angles: 'angles', theta0: 'angles from (°)', theta: 'angles to (°)', pol: 'polarisation', R: 'reflectance wanted (%)', edge: 'edge (nm)', passBelow: 'passes below the edge', layers: 'the layers' };
-/* a layer's, as the designer's table heads them, and their units */
-const FILM_LAYER_WORDS = { d: ['Thickness', 'nm'], n: ['Index n', ''], mat: ['Film', ''], metal: ['Metal', ''] };
+/* a layer's, in the words of the designer's table, and their units */
+const FILM_LAYER_WORDS = { d: ['thickness', 'nm'], n: ['index n', ''], mat: ['film', ''], metal: ['metal', ''] };
 const isFilm = p => !!p && p.format === 'jekfilm';
 /* a coating's settings as top-level keys, and its layers keyed by place, for comparing */
 function filmFlat(p, keyedLayers) {
@@ -98207,10 +98207,10 @@ function sownTable(pg, m) {
 /* the pages, as drawing records for the app’s PDF writer. Page 1 names the pages the design and its curves are on, which
    is known once they are laid out: laid out again until what it names is where they are */
 function filmSpecRecs(PageContext, f, o) {
-  let at = { design: 2, curves: 2 }, pg = null;
+  let at = { design: 2, curves: 2, T: 2 }, pg = null;
   for (let k = 0; k < 4; k++) {
     pg = specPages(PageContext, f, o, at);
-    if (pg.at.design === at.design && pg.at.curves === at.curves) break;
+    if (pg.at.design === at.design && pg.at.curves === at.curves && pg.at.T === at.T) break;
     at = pg.at;
   }
   return sfeet(pg);
@@ -98246,7 +98246,7 @@ function specPages(PageContext, f, o, named) {
   shead(pg, 'Verification');
   const from = Math.min(s.lo, ...rows.map(r => r.on[0])), to = Math.max(s.hi, ...rows.map(r => r.on[1]));      // (a limit's own wavelengths too)
   const T = rows.some(r => r.q === 'T'), light = !(s.theta > 0) ? '' : s.pol === 'avg' ? ', in s and in p, their mean to be compared with the ' + (rows.length ? 'limits' : 'design') + ',' : ', in ' + s.pol + '-polarised light';
-  spara(pg, M.witness ? 'Measure the reflectance' + (T ? ' and the transmittance' : '') + ' of a witness sample from the same run over ' + N(from) + '–' + N(to) + ' nm at ' + (s.theta > s.theta0 ? N(s.theta0) + '° and ' + N(s.theta) + '°' : N(s.theta0) + '°') + light + (air ? (light.endsWith(',') ? ' in air,' : ', in air,') : (light.endsWith(',') ? '' : ',') + ' with its coated face in the incident medium (n = ' + N(s.n0) + '), not in air, where the same coating reflects differently,') + ' and send the measured curve' + (T ? 's' : '') + ' with the parts. The design curves to compare it with' + (air ? '' : ', for light from that medium,') + ' are on page ' + named.curves + '.' : 'No witness sample is asked for. The maker’s standard checks of the run apply.');
+  spara(pg, M.witness ? 'Measure the reflectance' + (T ? ' and the transmittance' : '') + ' of a witness sample from the same run over ' + N(from) + '–' + N(to) + ' nm at ' + (s.theta > s.theta0 ? N(s.theta0) + '° and ' + N(s.theta) + '°' : N(s.theta0) + '°') + light + (air ? (light.endsWith(',') ? ' in air,' : ', in air,') : (light.endsWith(',') ? '' : ',') + ' with its coated face in the incident medium (n = ' + N(s.n0) + '), not in air, where the same coating reflects differently,') + ' and send the measured curve' + (T ? 's' : '') + ' with the parts. The design curves to compare it with' + (air ? '' : ', for light from that medium,') + ' are on page ' + named.curves + (T && named.T !== named.curves ? ', those of T on page ' + named.T : '') + '.' : 'No witness sample is asked for. The maker’s standard checks of the run apply.');
   if (T) spara(pg, 'T is into the substrate. A reading taken through a whole sample also has in it the reflection at the back face and what the glass absorbs: take both out before comparing it with the limits on T.');
   shead(pg, 'Drawing note');
   for (const line of drawingNote(f, s, M)) sfit(line, FP_W - 2 * FP_M - 10, { size: 8.5, mono: true }).forEach((ln, k) => { sroom(pg, 0); stext(pg.g, ln, FP_M + (k ? 10 : 0), pg.y, { size: 8.5, mono: true }); pg.y += 12; });
@@ -98264,10 +98264,10 @@ function specPages(PageContext, f, o, named) {
   for (const m of X.own) sownTable(pg, m);
   // the curves: R, and T under it where a limit on T was given
   pg.y += 12;
-  sroom(pg, 212); pg.at.curves = pg.all.length;
+  sroom(pg, 212); pg.at.curves = pg.at.T = pg.all.length;
   for (const [q, name] of T ? [['R', 'Reflectance'], ['T', 'Transmittance']] : [['R', 'Reflectance']]) {
     const C = filmCurvesQ(f, q);
-    if (q === 'T') { pg.y += 4; sroom(pg, 212); }
+    if (q === 'T') { pg.y += 4; sroom(pg, 212); pg.at.T = pg.all.length; }
     // (a band of one wavelength: its point, with a little on either side of it for the limits)
     // (past the band as far as a limit with wavelengths of its own goes; what is judged there and over the band sets the scale)
     const over = C.own || (s.hi > s.lo ? [s.lo, s.hi] : [s.lo * 0.995, s.lo * 1.005]), what = d => q + (d > 0 && s.pol !== 'avg' ? s.pol : '') + ' at ' + N(d) + '°', ink = d => FP_POL[d > 0 ? s.pol : 'avg'];

@@ -52,7 +52,7 @@ function boxTell() {
   if (stale.length) toast('“' + stale[0].name + '”' + (stale.length > 1 ? ' and ' + (stale.length - 1) + ' more' : '') + ' has a newer version in your folders: the box’s panel offers it');
 }
 /* a box saved to the folders: again over the Box it came from, or (anew, or its first time) as a new Box beside the
-   bench's own project, at the top of My benches for a bench not in the cloud */
+   bench's own project, at the top of My files for a bench not in the cloud */
 export async function boxSave(b, anew) {
   if (!boxCan()) return;
   if (!account) { toast('Sign in to keep a Box in your cloud folders', true); return; }

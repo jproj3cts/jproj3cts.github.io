@@ -1,7 +1,10 @@
+import { docKind, folderIndex, folderPath, folderPathFrom, nameOrder } from '../../../shared/core/folders.js';
+
 /* ==========================================================================
    The file system's arithmetic, with no page in it: the folders as a tree, what each holds (its folders inside it
    counted too), whether a folder may go into another, the benches in the order asked for, and the run of benches a
-   Shift-click picks. home.js draws from these; test/node/files.test.mjs checks them.
+   Shift-click picks (what the apps' folder window needs of it too is shared/core/folders.js). home.js
+   draws from these; test/node/files.test.mjs checks them.
    ========================================================================== */
 
 /* The kinds of file the shared comparison (shared/io/merge.js) knows too little of to be believed, by format or by tool,
@@ -10,25 +13,6 @@
    is, and a merge by it leaves work out. Compare says so, and Merge is not offered, until it has a branch for each. */
 const NOT_COMPARED = { jekcad: 'JEKcad documents', jekion: 'JEKion benches', jekbox: 'Boxes' };
 export const notCompared = kind => (Object.hasOwn(NOT_COMPARED, String(kind)) ? NOT_COMPARED[kind] : '');
-/* each folder's own folders, by name: Map(parent id or null -> [folder]) */
-export function folderKids(folders) {
-  const ids = new Set(folders.map(f => f.id)), kids = new Map();
-  for (const f of folders) { const p = f.parent_id && ids.has(f.parent_id) ? f.parent_id : null; if (!kids.has(p)) kids.set(p, []); kids.get(p).push(f); }
-  for (const list of kids.values()) list.sort((a, b) => a.name.localeCompare(b.name));
-  return kids;
-}
-function folderIndex(folders) {
-  return new Map(folders.map(f => [f.id, f]));
-}
-/* a folder's path from the top, itself last (a loop in the data ends the walk) */
-function folderPathFrom(byId, id) {
-  const out = [], seen = new Set();
-  for (let f = byId.get(id); f && !seen.has(f.id); f = byId.get(f.parent_id)) { seen.add(f.id); out.unshift(f); }
-  return out;
-}
-export function folderPath(folders, id) {
-  return folderPathFrom(folderIndex(folders), id);
-}
 /* what each folder holds, the folders inside it counted too: Map(id -> { n, apps: { app: n } }); only one app's
    benches when app is given */
 export function folderCounts(folders, benches, app) {
@@ -53,19 +37,20 @@ export function folderFits(folders, id, into) {
 /* the apps in the order the hub lists them (each with its designers under it): 'app' sorts by it */
 export const APP_ORDER = ['jekray', 'jekoptic', 'jekfilm', 'jekbox', 'jekrf', 'jekrfd', 'jekion', 'jekcad'];
 const appRank = b => { const i = APP_ORDER.indexOf(b.tool || 'jekray'); return i < 0 ? APP_ORDER.length : i; };
-/* the benches in an order: 'changed' and 'size' largest first, 'name' and 'folder' by the alphabet, 'app' as the hub
+/* the benches in an order: 'changed' and 'size' largest first, 'name', 'kind' and 'folder' by the alphabet, 'app' as the hub
    lists the apps; flip
-   turns it round. where(b) is the bench's folder as text */
+   turns it round. where(b) is the bench's folder as text; when, the date 'changed' goes by (deleted_at in the bin) */
 export const SORTS = { name: 'Name', app: 'App', folder: 'Folder', changed: 'Last changed', size: 'Size' };
-export function sortBenches(benches, key, flip, where) {
-  const name = (a, b) => a.name.localeCompare(b.name);
+export function sortBenches(benches, key, flip, where, when = 'updated_at') {
+  const name = (a, b) => nameOrder(a.name, b.name);
   const by = {
     name,
     app: (a, b) => appRank(a) - appRank(b) || name(a, b),
-    folder: (a, b) => (where ? where(a).localeCompare(where(b)) : 0) || name(a, b),
-    changed: (a, b) => b.updated_at - a.updated_at,
+    kind: (a, b) => nameOrder(docKind(a), docKind(b)) || name(a, b),
+    folder: (a, b) => (where ? nameOrder(where(a), where(b)) : 0) || name(a, b),
+    changed: (a, b) => b[when] - a[when],
     size: (a, b) => b.size_bytes - a.size_bytes,
-  }[key] || ((a, b) => b.updated_at - a.updated_at);
+  }[key] || ((a, b) => b[when] - a[when]);
   const out = benches.slice().sort(by);
   return flip ? out.reverse() : out;
 }
@@ -77,4 +62,14 @@ export function runOf(ids, from, to) {
   return ids.slice(Math.min(a, b), Math.max(a, b) + 1);
 }
 /* '1 bench', '3 benches', '2 coatings' */
-export const countOf = (n, thing) => n + ' ' + thing + (n === 1 ? '' : /(ch|s|x)$/.test(thing) ? 'es' : 's');
+export const manyOf = thing => thing + (/(ch|s|x)$/.test(thing) ? 'es' : 's');
+/* a kind in the plural, in a sentence: 'coatings', 'STL files' */
+export const kindMany = kind => manyOf(/^[A-Z][a-z]/.test(kind) ? kind[0].toLowerCase() + kind.slice(1) : kind);
+export const countOf = (n, thing) => n + ' ' + (n === 1 ? thing : manyOf(thing));
+/* a folder and every folder inside it, itself first: a folder always comes before those in it */
+export function folderTree(folders, id) {
+  return folders.filter(f => f.id === id).concat(folders.filter(f => f.id !== id && folderPath(folders, f.id).some(x => x.id === id))
+    .map(f => ({ f, d: folderPath(folders, f.id).length })).sort((a, b) => a.d - b.d).map(x => x.f));
+}
+/* what the numbers in a run of changes come to: 'Moved 3 benches to “A”', or how far it got when it stopped */
+export const doneSay = (done, n, did) => done + ' of ' + n + ' ' + did;

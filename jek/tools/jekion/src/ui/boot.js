@@ -1,3 +1,7 @@
+import { markUnsaved, unsaved } from './actions.js';
+import { savedHere } from '../io/open.js';
+import { keptNote } from '../../../shared/ui/stay-note.js';
+import { wireVersionsLink } from '../../../shared/io/earlier.js';
 import { EMBED, TEST_MODE } from '../../../shared/core/runtime.js';
 import { installHooks } from '../../../shared/core/app-hooks.js';
 import { needsShown } from '../../../shared/ui/pro.js';
@@ -82,7 +86,7 @@ installHooks({
   ionChanged: changed, ionStatus: () => {}, ionLegend: legendShown, ionResults: () => { renderPanel(); V3D.draw(); }, ionDraw3d: () => V3D.refresh(), ionFit3d: () => { if (!V3D.active()) return false; V3D.fit(); return true; }, ionHistory: () => ({ history, future }),
   ionViewMenu: viewMenuShown, ionBounds: shapeBounds, ionBusy: () => SIM.busy, ionStop: stopFly, ionMenuIcons: menuIcons, needsShown,
 });
-// this tab is the JEKion one: JEKray's My benches opens a JEKion bench here rather than in a new tab each time
+// this tab is the JEKion one: JEKray's My files opens a JEKion bench here rather than in a new tab each time
 if (!TEST_MODE && !EMBED && !window.name) window.name = 'jekion';
 // the bench: restored from this browser, or the first one
 const saved = restoreSaved();
@@ -110,8 +114,16 @@ if (!TEST_MODE && location.hash === '#examples') { window.history.replaceState(n
 const cloudAt = !TEST_MODE && !EMBED && location.hash.match(/^#cloud=([A-Za-z0-9_-]+)(?:@(\d+))?$/), benchesAt = !TEST_MODE && !EMBED && location.hash === '#benches';
 const cloudHash = async (cl, benches) => { window.history.replaceState(null, '', location.pathname); await accountLoaded; if (cl) openCloudBench(cl[1], cl[2] ? Number(cl[2]) : undefined); else if (benches) openCloudList(); };
 if (cloudAt || benchesAt) cloudHash(cloudAt, benchesAt);
-if (!TEST_MODE && !EMBED && location.hash === '#new') { window.history.replaceState(null, '', location.pathname); newProject(); }
-if (!TEST_MODE && !EMBED) window.addEventListener('hashchange', () => { const cl = location.hash.match(/^#cloud=([A-Za-z0-9_-]+)(?:@(\d+))?$/); if (cl || location.hash === '#benches') cloudHash(cl, location.hash === '#benches'); else if (location.hash === '#new') { window.history.replaceState(null, '', location.pathname); newProject(); } });
+// (a bench that is nowhere but in this browser is said to be kept, with the way back to it)
+const hubNew = () => {
+  window.history.replaceState(null, '', location.pathname);
+  const was = !cloud && (unsaved || savedHere()) && project.electrodes.length + project.ions.length + project.detectors.length ? { text: JSON.stringify(serialize()), name: project.name } : null;
+  newProject();
+  if (was) keptNote(was.name, 'File \u203a Earlier versions', () => { openProjectData(JSON.parse(was.text), was.name); markUnsaved(true); });
+};
+if (!TEST_MODE && !EMBED && location.hash === '#new') hubNew();
+if (!TEST_MODE && !EMBED) window.addEventListener('hashchange', () => { const cl = location.hash.match(/^#cloud=([A-Za-z0-9_-]+)(?:@(\d+))?$/); if (cl || location.hash === '#benches') cloudHash(cl, location.hash === '#benches'); else if (location.hash === '#new') hubNew(); });
+if (!TEST_MODE && !EMBED) wireVersionsLink();
 // the tests' and the console's handle on the tool
 window.JEKion = {
   version: APP_VERSION,

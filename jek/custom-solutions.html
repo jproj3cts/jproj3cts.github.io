@@ -6,19 +6,19 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Custom solutions | JEK Systems</title>
-<meta name="description" content="Optical, electronic and mechanical design work: design reviews, subsystems and complete instruments, designed and built in-house.">
+<title>Custom work | JEK Systems</title>
+<meta name="description" content="Optical, electronic and mechanical design work: design reviews, subsystems and complete instruments.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="JEK Systems">
-<meta property="og:title" content="Custom solutions">
-<meta property="og:description" content="Optical, electronic and mechanical design work: design reviews, subsystems and complete instruments, designed and built in-house.">
+<meta property="og:title" content="Custom work">
+<meta property="og:description" content="Optical, electronic and mechanical design work: design reviews, subsystems and complete instruments.">
 <meta property="og:url" content="https://jeksys.net/jek/custom-solutions.html">
-<meta property="og:image" content="https://jeksys.net/jek/assets/img/qpd.jpg">
+<meta property="og:image" content="https://jeksys.net/jek/assets/img/light-source.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" type="image/png" href="/jek/assets/img/favicon.png">
 <link rel="stylesheet" href="/jek/assets/css/jek.css?v={{ site.css_v }}">
 
-<!-- Custom Solutions overrides. Kept here so this page can be updated on its
+<!-- Custom work overrides. Kept here so this page can be updated on its
      own; move into assets/jek.css whenever convenient. -->
 <style>
   /* the hero as on the JEKray page: the words at the top, the picture cut to their height */
@@ -32,7 +32,7 @@
   /* what we have made: picture above the words, three to a row */
   .cs-made { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.6rem 1.8rem; align-items: start; margin-top: 1rem; }
   .cs-made figure { margin: 0; }
-  .cs-made img { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; border: 1px solid var(--jek-line); border-radius: var(--jek-radius); background: #1f2529; }
+  .cs-made img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; object-fit: cover; border: 1px solid var(--jek-line); border-radius: var(--jek-radius); background: #1f2529; }
   .cs-made h3 { margin: 0.8rem 0 0; font-size: 1.08rem; }
   .cs-made p { margin: 0.4rem 0 0; font-size: 0.95rem; line-height: 1.5; }
   .cs-made a { color: var(--jek-ink); text-decoration: underline; text-decoration-color: var(--jek-orange); text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
@@ -54,20 +54,15 @@
   <!-- Scrollable Content Area -->
   <main class="main-content jek-flush">
 
-    <section class="jek-hero">
-      <div class="jek-wrap">
+    <section class="jek-hero" style="padding-bottom: 1.5rem">
+      <div class="jek-wrap" style="grid-template-columns: 1fr">
         <div>
-          <h1>Custom solutions</h1>
-          <p class="jek-lede">We design and build instruments where no catalogue part does the job, with the optics, electronics and mechanics designed together, and we review designs you already have. A first conversation about scope and feasibility is free.</p>
+          <h1>Custom work</h1>
+          <p class="jek-lede">We design and build instruments where no catalogue part does the job, and we review designs you already have. A first conversation is free.</p>
           <div class="jek-acts">
             <a class="jek-btn primary" href="mailto:sales@jeksys.net">Email us about a project</a>
-            <a class="jek-btn quiet" href="/jek/products.html">Browse the products</a>
           </div>
         </div>
-        <figure class="jek-shot cover">
-          <img src="/jek/assets/img/qpd.jpg" alt="A JEK Systems detector board on the bench" width="1280" height="800">
-          <figcaption>A quadrant photodiode front end: optics, low-noise electronics and the mount, designed as one.</figcaption>
-        </figure>
       </div>
     </section>
 
@@ -76,17 +71,33 @@
         <h2>What we have made</h2>
         <div class="cs-made">
           <div>
-            <figure><img src="/jek/products/signal-processing/custom-rf-lenses/img/grin-lens-3d.jpg" alt="A graded-index RF lens in front of a feed horn, in JEKray's 3D view" loading="lazy"></figure>
-            <h3>RF lenses to your design</h3>
-            <p>Solid and graded-index lenses from 10 to 100&nbsp;GHz, designed in JEKray and printed in PLA, ABS, PETG, ASA or polypropylene. <a href="/jek/products/signal-processing/custom-rf-lenses/">Custom RF lenses</a></p>
+            <figure><img src="/jek/assets/img/light-source.jpg" alt="The light source, a grey case with two optical fibres on its front panel, on an optical table" width="1280" height="800"></figure>
+            <h3>Modulated light source</h3>
+            <p>Driven at 1&nbsp;kHz, so its light can be measured with a lock-in amplifier.</p>
           </div>
           <div>
-            <figure><img src="/jek/products/design-software/jekray/img/whole-bench.png" alt="A JEKray bench in 3D: a modulated fibre laser, free-space optics and photodiodes wired to an oscilloscope" loading="lazy"></figure>
-            <h3>Simulation software</h3>
-            <p>JEKray, our optics, fibre and electronics simulator, is what we design with, and it is free in your browser. <a href="/jek/products/design-software/jekray/">JEKray</a></p>
+            <figure><img src="/jek/assets/img/qpd.jpg" alt="The detector board on a bench" width="1280" height="800" loading="lazy"></figure>
+            <h3>Quadrant photodiode front end</h3>
+            <p>The optics, low-noise electronics and mount, designed as one.</p>
           </div>
         </div>
-        <p class="cs-note">Our trap for levitated nanoparticles is UK patent application GB2500417.7.</p>
+      </div>
+    </section>
+
+    <section class="jek-section">
+      <div class="jek-wrap">
+        <h2>Ways to work together</h2>
+        <table class="cs-ways">
+          <thead><tr><th>Engagement</th><th>You send</th><th>You get back</th></tr></thead>
+          <tbody>
+            <tr><th>Design review</th><td>Schematics, an optical layout or a noise budget</td><td>A written assessment of what will limit performance, what will cause trouble in build or test, and what to change first</td></tr>
+            <tr><th>Subsystem design</th><td>The requirements for one block, such as a detector front end, a control loop or a mount</td><td>Tested hardware, with the design files and test data so you can build more yourself</td></tr>
+            <tr><th>Complete instrument</th><td>A specification</td><td>Working hardware with its documentation and a characterisation report against the agreed requirements</td></tr>
+            <tr><th>A product modified</th><td>Which product on the <a href="/jek/products.html">Products</a> page is close, and what needs to change</td><td>That product made to your change</td></tr>
+          </tbody>
+        </table>
+        <p class="cs-note">Tell us what you need to measure or control and the constraints you know about: space, budget, timescale, environment. The lead time for custom work is around three months.</p>
+        <p><a class="jek-btn primary" href="mailto:sales@jeksys.net">Email us about a project</a></p>
       </div>
     </section>
 
@@ -116,30 +127,13 @@
       </div>
     </section>
 
-    <section class="jek-section">
-      <div class="jek-wrap">
-        <h2>Ways to work together</h2>
-        <table class="cs-ways">
-          <thead><tr><th>Engagement</th><th>You send</th><th>You get back</th></tr></thead>
-          <tbody>
-            <tr><th>Design review</th><td>Schematics, an optical layout or a noise budget</td><td>A written assessment of what will limit performance, what will cause trouble in build or test, and what to change first</td></tr>
-            <tr><th>Subsystem design</th><td>The requirements for one block, such as a detector front end, a control loop or a mount</td><td>Tested hardware, with the design files and test data so you can build more yourself</td></tr>
-            <tr><th>Complete instrument</th><td>A specification</td><td>Working hardware with its documentation and a characterisation report against the agreed requirements</td></tr>
-            <tr><th>A product modified</th><td>Which product on the <a href="/jek/products.html">Products</a> page is close, and what needs to change</td><td>That product made to your change</td></tr>
-          </tbody>
-        </table>
-        <p class="cs-note">Tell us what you need to measure or control and the constraints you know about: space, budget, timescale, environment.</p>
-        <p><a class="jek-btn primary" href="mailto:sales@jeksys.net">Email us about a project</a></p>
-      </div>
-    </section>
-
   </main>
 
 <footer>
   <a href="/jek/">
     <img src="/jek/assets/img/jek-logo.png" class="bottom-image" alt="JEK Systems">
   </a>
-  <span class="copyright">&copy; 2025&ndash;2026 JEK Systems</span>
+  <span class="copyright">&copy; 2025&ndash;2026 JEK Systems Ltd, company number 16890025</span>
   <div class="bar6">
     <a href="mailto:sales@jeksys.net">sales@jeksys.net</a> |
     <a href="mailto:support@jeksys.net">support@jeksys.net</a> |

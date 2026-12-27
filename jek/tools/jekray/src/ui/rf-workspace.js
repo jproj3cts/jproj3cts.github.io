@@ -485,7 +485,7 @@ function rwTabs() {
 
 /* ---------- A part of the system: its material, size and faces, and the air after it ---------- */
 const RW_GRIN_MATS = () => Object.fromEntries(Object.entries(RF_MAT).filter(([, M]) => M.print).map(([k, M]) => [k, M.name]));
-const RW_MATS = () => Object.fromEntries(Object.entries(RF_MAT).sort((a, b) => (b[1].print ? 1 : 0) - (a[1].print ? 1 : 0)).map(([k, M]) => [k, M.name + (M.print ? ' (made to order)' : '')]));
+const RW_MATS = () => Object.fromEntries(Object.entries(RF_MAT).sort((a, b) => (b[1].print ? 1 : 0) - (a[1].print ? 1 : 0)).map(([k, M]) => [k, M.name + (M.print ? ' (printable)' : '')]));
 function rwPartCard(asm, P, x) {
   if (!x || !x.el) return rwCard('Nothing chosen', rwSub('Choose a part of the system on the left.'));
   const el = x.el, p = x.p, idx = x.i0, last = x.i0 + p.n - 1, after = last < P.surfaces.length - 1 ? P.gaps[last] : null;
@@ -1139,10 +1139,10 @@ function rwOptApply(R) {
 }
 
 
-/* ---------- Make it: each lens checked against what can be made, and its quote ---------- */
+/* ---------- Make it: each lens checked against what can be made ---------- */
 function rwMakeCard(asm, P, T) {
   const R = asm.rf, card = h('section', { class: 'rt-lcard rt-rfmake', role: 'tabpanel', 'aria-label': 'Make it' }, h('h3', null, 'Make it'));
-  card.append(helpLine('Each lens checked against what can be made, then quoted.', ['Each lens checked against what can be made to order: its plastic, its size and thinnest point, and its matching layers across the band. A lens that passes can be quoted for: the request goes into your quote cart with its figures and a link to the design.'], 'rt-lsub'));
+  card.append(helpLine('Each lens checked against what can be made.', ['Each lens checked against what can be printed: its plastic, its size and thinnest point, and its matching layers across the band.'], 'rt-lsub'));
   const coll = R.goal.kind === 'collimate', perf = coll ? 'gain ' + rwFmt(T.mid.gain, 4) + ' dBi' : 'coupling ' + rwPct(T.mid.coupling);
   P.parts.forEach((p, pi) => {
     if (p.kind !== 'lens' && p.kind !== 'grin') return;
@@ -1176,7 +1176,7 @@ function rwMakeCard(asm, P, T) {
     if (ok) {
       const row = orderRow(el, { ghz: R.ghz, extra: ['Designed in the RF designer for ' + rwFmt(R.lo, 4) + ' to ' + rwFmt(R.hi, 4) + ' GHz: ' + perf + ' at ' + rwFmt(R.ghz, 4) + ' GHz, the feed ' + rwFmt(R.feed.d, 4) + ' mm before it'] });
       if (row) box.append(row);
-    } else box.append(h('p', { class: 'rt-lnote' }, 'Put right what is marked and the quote button appears here.'));
+    }
     card.append(box);
   });
   if (!P.parts.some(p => p.kind === 'lens' || p.kind === 'grin')) card.append(h('p', { class: 'rt-lsub' }, 'This system has no lenses to make.'));

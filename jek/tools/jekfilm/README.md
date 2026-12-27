@@ -48,7 +48,9 @@ benches that use it. Served as `jek/tools/jekfilm.html`, built from the sources 
   `src/worker/entry.js`), ended to stop it, and where none can be started the page takes the same steps a few at a time.
   `src/ui/designer.js` (`workOn`) puts the result in only on the coating it was started from. The page's
   Content-Security-Policy has `worker-src 'self' blob:` for it.
-- Every box for a number is `src/ui/num-box.js`'s, which reads it by `src/core/typed.js` and says what was refused or changed.
+- Every box for a number is `src/ui/num-box.js`'s, which reads it by `src/core/typed.js`. A number outside what the box can hold (`within`: `film.js` `FILM_WITHIN`,
+  `film-tol.js` `TOL_WITHIN`, the ranges a file is put right to as well) is refused, never the nearest one taken, and the box stays marked (`refusals`) till something good
+  or Escape. `endMoved` keeps a range's width when one end is typed past the other.
   Words half typed are entered only by leaving the box, a button or another coating; `filmWithTyped` keeps them, on a copy,
   while the page is hidden, and a search that has ended waits for the box (`boxLeft`): put back, by Escape say, its result goes in; a
   change entered, and the result is offered beside it (`offerWork`). Several cells pasted into a box are refused by its name.

@@ -26,6 +26,8 @@ export const MAKE_DURABILITY = {
   maker: 'The maker’s own standard coating durability',
 };
 const mnum = (v, lo, hi, d) => (v === null || v === undefined || v === '' || !isFinite(+v) ? d : Math.min(hi, Math.max(lo, +v)));
+/* the least and the most a splitter's tolerance can be, in % */
+export const SPLIT_WITHIN = [0.1, 50];
 /* a number without what rounding left on its end (5.6000000000000005, kept so in a file) */
 const noNoise = v => +(+v).toPrecision(12);
 /* a wavelength or an angle as it is written: to ten figures */
@@ -37,7 +39,7 @@ export function normMake(m) {
   const nm = v => noNoise(Math.min(20000, Math.max(100, +v)));
   const bands = all(m.bands, v => (Array.isArray(v) && v.length === 2 && v.every(x => x !== null && x !== '' && isFinite(+x)) ? [nm(Math.min(v[0], v[1])), nm(Math.max(v[0], v[1]))] : undefined));
   const use = all(m.use, v => (typeof v === 'boolean' ? v : undefined));
-  return { durability: MAKE_DURABILITY[m.durability] ? m.durability : 'mil-48497', witness: m.witness !== false, splitTol: noNoise(mnum(m.splitTol, 0.1, 50, 3)), limits,
+  return { durability: MAKE_DURABILITY[m.durability] ? m.durability : 'mil-48497', witness: m.witness !== false, splitTol: noNoise(mnum(m.splitTol, ...SPLIT_WITHIN, 3)), limits,
     ...(Object.keys(bands).length ? { bands } : {}), ...(Object.keys(use).length ? { use } : {}) };
 }
 /* a limit given (v in %, or undefined: back to the automatic one), its wavelengths ([from, to], or null: the band's again),

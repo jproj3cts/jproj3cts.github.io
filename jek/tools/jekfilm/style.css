@@ -55,6 +55,8 @@ html, body { margin: 0; background: var(--jek-well); }
 .film-ws input.rt-lnum:hover, .film-ws select:hover { border-color: var(--jek-line-2); }
 .film-ws input.rt-lnum:focus, .film-ws select:focus { border-color: var(--jek-cyan); background: var(--rt-surface); outline: none; }
 .film-ws select { cursor: pointer; }
+/* (what was typed in it last was refused, and it has what it had) */
+.film-ws input[aria-invalid="true"] { border-color: var(--jek-red); box-shadow: inset 0 0 0 1px var(--jek-red); }
 
 /* properties: name | value | unit */
 .film-props { width: 100%; }

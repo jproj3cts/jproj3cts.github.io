@@ -14,10 +14,12 @@ import { bandGrid, bandMean, bandRow, bandWorst, readCoat, readMerit } from './f
    each run's stack (stacks), for the yield (core/film-make.js).
    ========================================================================== */
 export const TOL_DEFAULT = { kind: 'rel', sigma: 1, runs: 200, seed: 1 };
+/* the least and the most σ and the runs can be */
+export const TOL_WITHIN = { sigma: [0, 50], runs: [10, 2000] };
 export function normFilmTol(t) {
   t = t && typeof t === 'object' ? t : {};
   const num = (v, lo, hi, d) => (isFinite(+v) && v !== null && v !== '' ? Math.min(hi, Math.max(lo, +v)) : d);
-  return { kind: t.kind === 'abs' ? 'abs' : 'rel', sigma: num(t.sigma, 0, 50, 1), runs: Math.round(num(t.runs, 10, 2000, 200)), seed: Math.round(num(t.seed, 1, 1e9, 1)) };
+  return { kind: t.kind === 'abs' ? 'abs' : 'rel', sigma: num(t.sigma, ...TOL_WITHIN.sigma, 1), runs: Math.round(num(t.runs, ...TOL_WITHIN.runs, 200)), seed: Math.round(num(t.seed, 1, 1e9, 1)) };
 }
 const tolPct = (sorted, p) => { if (!sorted.length) return NaN; const x = (sorted.length - 1) * p, i = Math.floor(x), f = x - i; return sorted[i] + (sorted[Math.min(sorted.length - 1, i + 1)] - sorted[i]) * f; };
 /* the value nine runs in ten do as well as or better than: better is less for op 'le', more for 'ge' */

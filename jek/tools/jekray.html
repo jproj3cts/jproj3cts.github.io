@@ -97515,10 +97515,12 @@ function readMerit(r) {
    each run's stack (stacks), for the yield (core/film-make.js).
    ========================================================================== */
 const TOL_DEFAULT = { kind: 'rel', sigma: 1, runs: 200, seed: 1 };
+/* the least and the most σ and the runs can be */
+const TOL_WITHIN = { sigma: [0, 50], runs: [10, 2000] };
 function normFilmTol(t) {
   t = t && typeof t === 'object' ? t : {};
   const num = (v, lo, hi, d) => (isFinite(+v) && v !== null && v !== '' ? Math.min(hi, Math.max(lo, +v)) : d);
-  return { kind: t.kind === 'abs' ? 'abs' : 'rel', sigma: num(t.sigma, 0, 50, 1), runs: Math.round(num(t.runs, 10, 2000, 200)), seed: Math.round(num(t.seed, 1, 1e9, 1)) };
+  return { kind: t.kind === 'abs' ? 'abs' : 'rel', sigma: num(t.sigma, ...TOL_WITHIN.sigma, 1), runs: Math.round(num(t.runs, ...TOL_WITHIN.runs, 200)), seed: Math.round(num(t.seed, 1, 1e9, 1)) };
 }
 const tolPct = (sorted, p) => { if (!sorted.length) return NaN; const x = (sorted.length - 1) * p, i = Math.floor(x), f = x - i; return sorted[i] + (sorted[Math.min(sorted.length - 1, i + 1)] - sorted[i]) * f; };
 /* the value nine runs in ten do as well as or better than: better is less for op 'le', more for 'ge' */
@@ -97592,6 +97594,8 @@ const MAKE_DURABILITY = {
   maker: 'The maker’s own standard coating durability',
 };
 const mnum = (v, lo, hi, d) => (v === null || v === undefined || v === '' || !isFinite(+v) ? d : Math.min(hi, Math.max(lo, +v)));
+/* the least and the most a splitter's tolerance can be, in % */
+const SPLIT_WITHIN = [0.1, 50];
 /* a number without what rounding left on its end (5.6000000000000005, kept so in a file) */
 const noNoise = v => +(+v).toPrecision(12);
 /* a wavelength or an angle as it is written: to ten figures */
@@ -97603,7 +97607,7 @@ function normMake(m) {
   const nm = v => noNoise(Math.min(20000, Math.max(100, +v)));
   const bands = all(m.bands, v => (Array.isArray(v) && v.length === 2 && v.every(x => x !== null && x !== '' && isFinite(+x)) ? [nm(Math.min(v[0], v[1])), nm(Math.max(v[0], v[1]))] : undefined));
   const use = all(m.use, v => (typeof v === 'boolean' ? v : undefined));
-  return { durability: MAKE_DURABILITY[m.durability] ? m.durability : 'mil-48497', witness: m.witness !== false, splitTol: noNoise(mnum(m.splitTol, 0.1, 50, 3)), limits,
+  return { durability: MAKE_DURABILITY[m.durability] ? m.durability : 'mil-48497', witness: m.witness !== false, splitTol: noNoise(mnum(m.splitTol, ...SPLIT_WITHIN, 3)), limits,
     ...(Object.keys(bands).length ? { bands } : {}), ...(Object.keys(use).length ? { use } : {}) };
 }
 /* a limit given (v in %, or undefined: back to the automatic one), its wavelengths ([from, to], or null: the band's again),
@@ -97839,23 +97843,26 @@ const subTransRange = sub => (sub && sub.glass ? transRange(sub.glass) : null);
 const subClear = (sub, nm) => { const r = sub && sub.glass && FILM_CLEAR[sub.glass]; return isFinite(subIndex(sub, nm)) && (!r || (nm >= r[0] && nm <= r[1])); };
 
 const fnum = (v, lo, hi, d) => (v === null || v === undefined || v === '' || !isFinite(+v) ? d : Math.min(hi, Math.max(lo, +v)));
+/* the least and the most each number of a coating can be: what a box of the page takes, and what is put right in a file */
+const FILM_WITHIN = { nm: [100, 20000], n: [1, 10], deg: [0, 89], pct: [0, 100], d: [0.01, 1e6] };
+const filmIn = (v, k, d) => fnum(v, ...FILM_WITHIN[k], d);
 /* a coating that opens, from whatever was given */
 function normFilm(d) {
   d = d && typeof d === 'object' ? d : {};
   const s = d.spec && typeof d.spec === 'object' ? d.spec : {};
   const target = FILM_TARGETS[s.target] ? s.target : 'ar';
-  const lo = fnum(s.lo, 100, 20000, 450), hi = Math.max(lo, fnum(s.hi, 100, 20000, 650));
+  const lo = filmIn(s.lo, 'nm', 450), hi = Math.max(lo, filmIn(s.hi, 'nm', 650));
   const sub = s.sub && typeof s.sub === 'object' && (FILM_GLASSES[s.sub.glass] || CATALOG[s.sub.glass]) ? { glass: s.sub.glass }
-    : s.sub && typeof s.sub === 'object' && isFinite(+s.sub.n) ? { n: fnum(s.sub.n, 1, 10, 1.5) } : { glass: 'N-BK7' };
-  const design = fnum(s.design, 100, 20000, Math.round((lo + hi) / 2));
+    : s.sub && typeof s.sub === 'object' && isFinite(+s.sub.n) ? { n: filmIn(s.sub.n, 'n', 1.5) } : { glass: 'N-BK7' };
+  const design = filmIn(s.design, 'nm', Math.round((lo + hi) / 2));
   // the angles judged: from square on up to theta, or a band of them, theta0 to theta
-  const theta = fnum(s.theta, 0, 89, 0), angles = s.angles === 'band' ? 'band' : 'upto';
-  const spec = { target, sub, n0: fnum(s.n0, 1, 10, 1), lo, hi, design, angles, theta0: angles === 'band' ? Math.min(theta, fnum(s.theta0, 0, 89, 0)) : 0, theta, pol: ['s', 'p'].includes(s.pol) ? s.pol : 'avg',
-    R: fnum(s.R, 0, 100, 50), edge: fnum(s.edge, 100, 20000, design), passBelow: s.passBelow !== false };
+  const theta = filmIn(s.theta, 'deg', 0), angles = s.angles === 'band' ? 'band' : 'upto';
+  const spec = { target, sub, n0: filmIn(s.n0, 'n', 1), lo, hi, design, angles, theta0: angles === 'band' ? Math.min(theta, filmIn(s.theta0, 'deg', 0)) : 0, theta, pol: ['s', 'p'].includes(s.pol) ? s.pol : 'avg',
+    R: filmIn(s.R, 'pct', 50), edge: filmIn(s.edge, 'nm', design), passBelow: s.passBelow !== false };
   const layers = (Array.isArray(d.layers) ? d.layers : []).slice(0, 200).filter(L => L && typeof L === 'object')
-    .map(L => normLayerMat({ n: fnum(L.n, 1, 10, 1.38), d: fnum(L.d, 0, 1e6, 100), ...(METAL_NK[L.metal] ? { metal: L.metal } : {}) }, L, design));
+    .map(L => normLayerMat({ n: filmIn(L.n, 'n', 1.38), d: fnum(L.d, 0, 1e6, 100), ...(METAL_NK[L.metal] ? { metal: L.metal } : {}) }, L, design));
   // (kept while λ₀ is not the one the layers were made for, a metal's thickness being for none)
-  const madeFor = fnum(d.madeFor, 100, 20000, 0);
+  const madeFor = filmIn(d.madeFor, 'nm', 0);
   return { format: FILM_FORMAT, version: FILM_VERSION, name: String(d.name || 'Untitled coating').slice(0, 120), spec, layers, tol: normFilmTol(d.tol), make: normMake(d.make), ...(madeFor && madeFor !== design && layers.some(L => !L.metal) ? { madeFor } : {}) };
 }
 /* a new coating: a single MgF2 layer on N-BK7, anti-reflection over the visible */

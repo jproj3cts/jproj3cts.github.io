@@ -52,6 +52,20 @@ for (const [kind, extra] of [['full', []], ['fullany', [{ type: 'particle', id: 
   assert.equal(activityNow(), null, 'and no bar');
 });
 
+test('word of how far a trace’s servo loop is leaves the trace at work: its answer is still taken', async () => {
+  await openBench(bench([]));
+  sent.length = 0; TW.busy = false; TW.want = null;
+  TR.setLastTraceKey(null); TR.traceScene(); TR.setLastTraceMs(400);
+  const L = ST.project.elements.find(e => e.id === 'L');
+  L.x = 62; assert.equal(traceLater(), true);
+  const job = TW.busy, was = TR.lastTrace;
+  traceReply({ id: job.id, prog: { job: { t: 0.3 } } });
+  assert.equal(TW.busy, job, 'still at work'); assert.equal(TR.lastTrace, was);
+  await answer(400);
+  assert.notEqual(TR.lastTrace, was, 'the answer taken');
+  assert.equal(TR.lastTraceKey, TR.traceKeyNow());
+});
+
 test('an answer for a place passed leaves the ask for the next as it is: traced once, not twice', async () => {
   await openBench(bench([{ type: 'particle', id: 'P', name: 'P', x: 0, y: 80 }]));
   sent.length = 0; TW.busy = false; TW.want = null;

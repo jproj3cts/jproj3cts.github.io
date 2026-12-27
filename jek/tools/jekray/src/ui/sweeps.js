@@ -4,6 +4,7 @@ import { spmAsked } from '../core/pulses.js';
 import { V, future, project, selectedId } from '../state/project.js';
 import { CLOCK, CLOCK_ID, clockT, setClockT, drivesHold } from '../state/clock.js';
 import { fieldDec, getEl, lightOf, serialize } from '../state/elements.js';
+import { loopClosedHere, loopTake } from '../engines/loop.js';
 import { holdTrace, keepTraceFrom, lastTrace, lastTraceKey, lastTraceMs, loadGen, setLastTraceKey, traceAdoptable, traceAtHand, traceKeyNow, traceReadAtHand, traceScene, traceStoreCan } from '../engines/trace.js';
 import { lightMs } from '../engines/screen-stats.js';
 import {
@@ -197,6 +198,7 @@ export function allSweeps() {
    step. */
 export const TRACE_SHARE_MS = 30;
 export function traceAhead(t, step) {
+  if (t) loopTake(t.loop);
   return !!t && keepTraceFrom(t.rest, t.T, t.ms, t.V, step, t.held);
 }
 /* A sweep's steps traced ahead of its first cycle, on a bench slow to trace: by the render workers, the traces alone and
@@ -216,10 +218,11 @@ function tracesAhead(list, n, valueAt, live, behind) {
   tracesStop(); TRACES.edited = false;
   // (none where a slow drive moves a part beside them: with no field to render the sweeps step on their own and the drives
   // go by the clock, so no two times round are the same light)
-  const pool = !drivesMove() && lightMs() > TRACES.min && traceStoreCan() && !closeupOnShow() && swPool();
+  // (a servo's loop is solved anew at each step, and the step's light waits for it)
+  const shut = loopClosedHere(), pool = !drivesMove() && (lightMs() > TRACES.min || shut) && traceStoreCan() && !closeupOnShow() && swPool();
   TRACES.here = 0;
   if (!pool) return Promise.resolve(false);
-  const run = TRACES.run = { in: new Set(), n, held: scatLayerHeld(), behind: !!behind, cold: !behind && !pool.some(W => W.up) && lightMs() <= 4 * TRACES.max, at: null }, proj = fwProject(), order = sweepCoarseToFine(n), on = () => TRACES.run === run && run.held === scatLayerHeld() && live();
+  const run = TRACES.run = { in: new Set(), n, held: scatLayerHeld(), behind: !!behind, cold: !behind && !shut && !pool.some(W => W.up) && lightMs() <= 4 * TRACES.max, at: null }, proj = fwProject(), order = sweepCoarseToFine(n), on = () => TRACES.run === run && run.held === scatLayerHeld() && live();
   // (those kept from an earlier play, read at the screens, are in already)
   const saved = list.map(([el, path]) => getPath(el, path)), figs = figIds();
   for (let i = 0; i < n; i++) { list.forEach(([el, path]) => setParam(el, path, valueAt(el, path, i))); if (figs.length ? traceReadAtHand() : traceAtHand()) run.in.add(i); }

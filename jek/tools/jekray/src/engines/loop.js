@@ -4,8 +4,9 @@ import { STUDY, studyAnswer } from '../core/study.js';
 import { cdiv, cmul } from '../../../shared/core/numeric.js';
 import { ATOM_ISO } from '../core/cells.js';
 import { project } from '../state/project.js';
+import { CLOCK, LOCK_ID, viewTime } from '../state/clock.js';
 import { getEl, lightMode } from '../state/elements.js';
-import { traceScene } from './trace.js';
+import { holdTrace, traceScene } from './trace.js';
 import { findCavities } from './cavity.js';
 import { throughCavity, viaCavity } from './pd-cavity.js';
 import { QPD_CH, detectorReading } from './fibre-face.js';
@@ -29,7 +30,12 @@ import { TEST_MODE } from '../../../shared/core/runtime.js';
      mixer brings them down as it does on the bench; slower tones and the noise are signals in time.
    - Where the loop ends, it is linearised: its loop gain, margins, and the noise each source leaves on the error and on
      the drives, closed loop, from 0.01 Hz to 10 GHz. Several servos on one bench are one system, solved together.
-   What it returns is what the steady solve then gives the servo's output (solve, loopSeeds). */
+   - The bench's other drives move the light the loop reads: those slow enough for the loop's steps are followed (a
+     modulator the loop levels out), one too quick for them is written on the light as sidebands where it can be, and
+     stands at its mean where it cannot.
+   What it returns is the servo's output, a signal as any other: where it ends, its swing where the loop oscillates, what
+   it does as the other drives go through their cycle, and its noise. The network carries it to what it drives (solve,
+   loopSeeds), and the bench stands, is averaged and is seen moving by it as by any other drive. */
 
 /* ---------- the loops: the wiring from a servo to the light and back ---------- */
 const nInOf = el => ELEC_KINDS[el.kind].ins.length;
@@ -235,14 +241,16 @@ function featureWidth(a) {
   if (port === 'mod' && (el.type === 'eom' || el.kind === 'eom') || el.kind === 'ps') W0.push(Math.max(1e-6, num(el.vpi, 5)) / 2);
   return W0.length ? Math.min(...W0) : Infinity;
 }
-function makeMap(Sys, others) {
-  const A = Sys.acts, cache = new Map();
+/* others: the bench's other drives, [{ el, port, v (its level), F (its quick part, as sidebands) }]; move(L): those the loop
+   follows, each a coordinate more after the loop's own drives (x given without them: each at its v) */
+function makeMap(Sys, others, quick) {
+  const A = Sys.acts.map((a, k) => ({ ...a, F: quick[k] })), cache = new Map(), moved = [], whole = x => (x.length < A.length ? [...x, ...moved.slice(x.length - Sys.acts.length).map(o => o.v)] : x);
   let evals = 0, over = false, cell = null, settled = null;
   // (a photodiode the bench's light model does not read, or whose output is not worked out, refuses the loop: it is
   // never closed on a reading of nothing)
   const exact = xv => ELEC_IN.withOptics(() => {
-    for (const o of others) ELEC_IN.applyDrive(o.el, o.v, o.port);
-    A.forEach((a, k) => ELEC_IN.applyDrive(a.el, xv[k], a.port));
+    for (const o of others) if (!moved.includes(o)) for (const b of o.all) ELEC_IN.applyDrive(b.el, o.v, b.port, o.F);
+    A.forEach((a, k) => { for (const b of a.all || [a]) ELEC_IN.applyDrive(b.el, xv[k], b.port, a.F); });
   }, () => {
     const out = [];
     out.cavs = [];
@@ -290,16 +298,20 @@ function makeMap(Sys, others) {
   };
   const M = {
     x0: null, h: null, refused: '', get evals() { return evals; }, get over() { return over; },
-    exact(xv) { evals++; return refuse(exact(xv)); }, at0: 0, of: 0, say() { hooks.jobSaid({ traces: evals, t: M.at0, of: M.of }); },
+    move(L) { for (const o of L) { moved.push(o); A.push(o); M.x0.push(o.v); M.h.push(o.h); } cell = null; split.clear(); },
+    exact(xv) { evals++; return refuse(exact(whole(xv))); }, at0: 0, of: 0, say() { hooks.jobSaid({ traces: evals, t: M.at0, of: M.of }); },
     at(idx, l = 0) {
-      const k = idx.map(i => i * 2 ** (DEEP - l)).join(',');
+      if (idx.length < A.length) idx = A.map((_, a) => idx[a] || 0);
+      const k = idx.map(i => i * 2 ** (DEEP - l)).join(',').replace(/(,0)+$/, '');
       let v = cache.get(k);
-      if (!v) { if (evals >= LOOP_EVALS) { over = true; return null; } evals++; v = exact(idx.map((i, a) => M.x0[a] + i * M.h[a] / 2 ** l)); cache.set(k, v); M.say(); }
+      if (!v) { if (evals >= LOOP_EVALS * (1 + moved.length)) { over = true; return null; } evals++; v = exact(idx.map((i, a) => M.x0[a] + i * M.h[a] / 2 ** l)); cache.set(k, v); M.say(); }
       return refuse(v);
     },
     // is a cell's middle off the mean of its corners?
     bent(l, i0, C) {
-      const mid = M.at(i0.map(i => 2 * i + 1), l + 1);
+      const mid = M.at(i0.map((i, a) => 2 * i + (A[a].two ? 0 : 1)), l + 1);
+      // (a chopper is open or shut, with nothing between)
+      if (A.some(a => a.two)) C = C.filter((_, c) => A.every((a, k) => !a.two || !((c >> k) & 1)));
       if (!mid) return false;
       let dev = 0, scale = 0;
       mid.forEach((d, j) => {
@@ -314,6 +326,7 @@ function makeMap(Sys, others) {
     },
     // the photodiodes at volts x, between the grid's points (the cell last read in is kept: a settling drive stays in it)
     read(xv) {
+      xv = whole(xv);
       const n = A.length, fr = new Array(n);
       let C = cell;
       for (let a = 0; C && a < n; a++) { fr[a] = (xv[a] - M.x0[a]) / C.h[a] - C.i0[a]; if (!(fr[a] >= 0 && fr[a] < 1)) C = null; }
@@ -342,7 +355,7 @@ function makeMap(Sys, others) {
         far = far || Math.max(Math.abs(q.dc), ...T.map(t => Math.hypot(t.re, t.im))) > LOOP_NEAR * scale;
         return q;
       });
-      if (far) settled = { x: x.slice(), h: cell.h.map(h => h / 2), off };
+      if (far) settled = { x: whole(x).slice(), h: cell.h.map(h => h / 2), off };
       return far;
     },
   };
@@ -402,7 +415,7 @@ function extIn(S, fFast) {
 /* ---------- the solve ---------- */
 // (landed: the last answer that came, { Sys, R }: what a servo's loop is shown as while the bench has moved on from it, as a
 // sweep plays, and the next is worked out)
-const LS = { busy: 0, cache: new Map(), asked: null, gen: 0, last: null, landed: null, ms: Infinity }, LOOP_KEEP = 64;
+const LS = { busy: 0, cache: new Map(), asked: null, gen: 0, last: null, landed: null, told: null, ms: Infinity }, LOOP_KEEP = 256;
 const landed = Sys => LS.landed && LS.landed.Sys === Sys ? LS.landed.R : null;
 const canHere = () => TEST_MODE || !hooks.fieldWorker();
 /* where the loop's solve stands, for the steady solve's key */
@@ -417,6 +430,7 @@ const offOf = el => clamp(el.voff, el.vmin, el.vmax);
 export function loopSeeds(lkey) {
   const M = new Map(), Sys = lkey ? loopSystem() : null;
   if (!Sys) { if (!LS.busy) LS.last = null; return M; }
+  if (LS.told && !LS.busy && LS.told.key === lkey) return seedsOf(Sys, LS.told.R);
   if (!LS.busy) LS.last = lkey;
   if (LS.busy) { for (const S of Sys.servos) M.set(S.id, { S: flat(offOf(S)), notes: [] }); return M; }
   let R = LS.cache.get(lkey);
@@ -426,18 +440,83 @@ export function loopSeeds(lkey) {
   if (R && !STUDY.step) LS.landed = { Sys, R };
   // (one still at work for a bench since moved on from, its answer here already: dropped)
   if (R && !STUDY.step && LS.asked && LS.asked !== lkey && !hooks.playing()) { LS.asked = null; hooks.fwDrop('loop'); }
-  const old = R || STUDY.step ? null : landed(Sys);
+  return seedsOf(Sys, R, R || STUDY.step ? null : landed(Sys));
+}
+/* the servos' outputs from an answer (or the last one that came, old); acts: the noise each of the loop's drives has with
+   the loop closed, by part and input */
+function seedsOf(Sys, R, old) {
+  const M = new Map(), use = R || old;
+  M.acts = new Map((use && use.acts || []).filter(a => a.psd && !(use.servos && Object.values(use.servos).some(q => q.osc))).map(a => [pkey(a.id, a.port), a]));
   for (const S of Sys.servos) {
     const Q = R && R.servos[S.id], was = old && old.servos[S.id];
-    const held = q => { const o = flat(q.u); if (q.psdU) o.psd = Float64Array.from(q.psdU); return o; };
+    // (an oscillating loop's noise is of the unstable place it swings about: left out)
+    const held = q => { const o = flat(q.u); if (q.tones) o.tones = q.tones.map(t => ({ ...t })); if (q.psdU && !q.osc) o.psd = Float64Array.from(q.psdU); return o; };
     // (a loop that could not be solved: its output is not worked out, and nor is anything it drives)
     if (Q && Q.refused) M.set(S.id, { S: ELEC_IN.refusedSig('V', Q.refused, 'the servo\u2019s loop is not solved'), notes: Q.notes || [] });
-    else if (Q) M.set(S.id, { S: held(Q), notes: Q.notes || [] });
+    else if (Q) M.set(S.id, { S: held(Q), notes: Q.notes || [], osc: !!Q.osc });
     // (still being worked out: where the last answer left it, else at its offset)
-    else M.set(S.id, { S: was && !was.refused ? held(was) : flat(offOf(S)), notes: [R ? 'Not in a loop through the light' : 'Working out the loop\u2026'] });
+    else M.set(S.id, { S: was && !was.refused ? held(was) : flat(offOf(S)), notes: [R ? 'Not in a loop through the light' : 'Working out the loop\u2026'], osc: !!(was && was.osc) });
   }
   return M;
 }
+/* Where a servo's drives stand on the bench: where its loop leaves them, on the page and in every worker; at rest while a
+   study reads the bench (a scan, the optimiser: it reads the loop closed only where that is asked for, loopEnded) */
+export const loopAtRest = () => !LS.busy && !!(STUDY.step || LS.told && LS.told.rest);
+/* The lock as it can be played in Slow motion (ui/drives.js): the run the loop was solved over, from its beginning to where it
+   ends; null with none solved. And the run at the moment on show while it is: { R, T }, a worker's { now } the levels it was
+   told; null while sweeps play, each step of which is shown where its own loop ends */
+export function lockRun() {
+  const Sys = loopSystem();
+  if (!Sys || loopAtRest() || Sys.servos.every(S => S.lock === 'off')) return null;
+  const R = LS.last && LS.cache.get(LS.last) || landed(Sys);
+  return R && R.t && R.t.length > 1 && R.acts.length ? { id: LOCK_ID, lock: true, run: R.t[R.t.length - 1], f: 1 / R.t[R.t.length - 1], from: Sys.servos.map(S => S.id), to: [] } : null;
+}
+export function lockNow() {
+  if (LS.busy) return null;
+  if (LS.told) return LS.told.now ? LS.told : null;
+  const T = viewTime();
+  if (!(CLOCK.run > 0) || T === null || loopAtRest() || hooks.playing()) return null;
+  const R = LS.last && LS.cache.get(LS.last);
+  return R && R.t && R.t.length > 1 && R.acts.length ? { R, T } : null;
+}
+/* a series of the run at time T */
+function runAt(t, v, T) {
+  const n = t.length - 1, x = clamp((T - t[0]) / ((t[n] - t[0]) || 1), 0, 1) * n, i = Math.min(n - 1, Math.floor(x));
+  return v[i] + (v[i + 1] - v[i]) * (x - i);
+}
+/* where one of the loop's drives stands at that moment, null for a drive that is not the loop's */
+export function lockLevel(L, id, port) {
+  if (L.now) { const q = L.now.find(a => a[0] === id && a[1] === port); return q ? q[2] : null; }
+  const a = L.R.acts.find(q => q.id === id && q.port === port);
+  return a ? runAt(L.R.t, a.x, L.T) : null;
+}
+/* a port's own voltage through the run, for a scope wired to it: { t, v }, null where the run did not go through it */
+export function lockPort(L, k) { const v = L.R && L.R.ports && L.R.ports.get(k); return v && v.length === L.R.t.length ? { t: L.R.t, v } : null; }
+export const lockSample = runAt;
+
+/* what the page's bench stands by, sent with it to a worker (page/workers.js fwProject); and a worker's side of it, once the
+   bench is loaded: the answer is that bench's (key), and any other bench's, a sweep's step, is worked out there */
+export function loopSent() {
+  const Sys = loopSystem();
+  if (!Sys) return null;
+  if (loopAtRest()) return { rest: true };
+  const R = LS.cache.get(ELEC_IN.loopKey()) || landed(Sys);
+  if (!R) return { R: null, old: true };
+  const L = lockNow(), now = L && L.R.acts.map(a => [a.id, a.port, lockLevel(L, a.id, a.port)]);
+  return { ...(now ? { now } : {}), old: R !== LS.cache.get(ELEC_IN.loopKey()), R: { servos: Object.fromEntries(Object.entries(R.servos).map(([id, q]) => [id, q.refused ? { refused: q.refused } : { u: q.u, tones: q.tones, osc: q.osc ? 1 : 0, psdU: Array.from(q.psdU || []) }])), acts: R.acts.map(a => ({ id: a.id, port: a.port, still: a.still, psd: a.psd ? Array.from(a.psd) : null })) } };
+}
+/* The answer a worker had for the bench it traced (a sweep's step), for the page to keep as its own: by the bench without the
+   counts the page and a worker each keep of their own (elec.js restSaid) */
+const ownCounts = () => ELEC_IN.restKey().slice(0, -ELEC_IN.restSaid().length || undefined);
+export function loopGive() {
+  if (LS.busy || loopAtRest() || !loopSystem()) return null;
+  const k = ELEC_IN.loopKey(), R = LS.cache.get(k);
+  return R ? { said: k.slice(ownCounts().length), R: Object.assign({}, R, { ports: null }) } : null;
+}
+export function loopTake(o) { if (o) keepLoop(ownCounts() + o.said, o.R); }
+/* (a step is not shown by an answer of another bench, as the page shows its own bench meanwhile: worked out there) */
+export function loopStep() { if (LS.told && LS.told.old) LS.told = null; }
+export function loopTold(q) { LS.told = q ? Object.assign({ key: q.rest ? '' : ELEC_IN.loopKey() }, q) : null; }
 function keepLoop(lkey, R) { LS.cache.set(lkey, R); if (LS.cache.size > LOOP_KEEP) LS.cache.delete(LS.cache.keys().next().value); }
 /* A new request for the loop drops the one being solved for the bench as it was: right for an edit, but a sweep playing
    changes the bench quicker than a loop is solved, and none would ever be finished. So while one plays, or where the last
@@ -454,6 +533,8 @@ function askLoop(lkey) {
     keepLoop(lkey, o.R); LS.gen++; LS.ms = o.R.ms;
     // (the answer the readouts show meanwhile, though the bench may be past it: a sweep's playing leaves each behind)
     if (loopSystem() === Sys) LS.landed = { Sys, R: o.R };
+    // (the drives have moved: the bench is traced with them there)
+    if (!hooks.playing()) traceScene();
     hooks.syncPanel(); hooks.requestRender();
   }).catch(() => { if (LS.asked === lkey) LS.asked = null; });
 }
@@ -483,7 +564,7 @@ export function loopEnded(read) {
   const L = loopStand(), S = STUDY.step, waits = S && S.waits;
   if (!L || L.refused || !L.R) return { v: null, refused: !!L && L.refused };
   if (S) S.waits = false;
-  try { return { v: ELEC_IN.withOptics(() => { for (const d of L.R.drives) { const el = getEl(d.id); if (el) ELEC_IN.applyDrive(el, d.v, d.port); } }, read) }; } finally { if (S) S.waits = waits; }
+  try { return { v: ELEC_IN.withOptics(() => { for (const d of L.R.drives) { const el = getEl(d.id); if (el) ELEC_IN.applyDrive(el, d.v, d.port, d.F); } }, read) }; } finally { if (S) S.waits = waits; }
 }
 function lpBenchKey() {
   const els = project.elements.filter(e => e.type === 'elec' && ELEC_KINDS[e.kind]);
@@ -501,8 +582,10 @@ export function actUnit(el, port) {
 
 /* The whole solve: the open bench, the map, the time run, the linear analysis where it ends. Plain data back. */
 export function loopRun() {
+  // (asked for by the bench's own key, with none to solve it but the page: the light on show is left as it was)
   LS.busy++;
-  try { return loopRun0(); } finally { LS.busy--; }
+  const back = holdTrace();
+  try { return loopRun0(); } finally { back(); LS.busy--; }
 }
 function loopRun0() {
   const t0 = Date.now(), Sys = loopSystem();
@@ -539,16 +622,29 @@ function loopRun0() {
     const S = R0.out.get(pkey(...s));
     if (S && S.refused) return fail('The signal into ' + E.name + ' from ' + (F ? F.name : 'outside the loop') + ' is not worked out (' + S.refused + '): the loop is not solved');
   }
-  // the other drives on the bench, at their mean
-  const others = [];
+  // every drive on the bench, through its part's own response; what of each is too quick for the light's way across the
+  // bench is written on the light as sidebands, as in every other trace (engines/elec.js fastPlan)
+  const all = [], through = (S, el, port) => { const Fa = actFactors(el, port); return Fa.length ? ELEC_IN.through(S, f => factorsH(Fa, f), S.unit) : S; };
   for (const E of project.elements) {
     if (E.type === 'elec') continue;
+    if (E.type === 'chopper') { all.push({ el: E, port: null, S: ELEC_IN.chopKept(E), src: E.id }); continue; }
     const X = ELEC.extra(E), base = portsOf(E).length - X.length;
-    X.forEach((P, k) => { if (P.elec !== 'in' || Sys.acts.some(a => a.el === E && a.port === P.name)) return; const S = sigAt(Sys.feed.get(pkey(E.id, base + k))); if (S) others.push({ el: E, port: P.name, v: S.dc }); });
+    X.forEach((P, k) => {
+      if (P.elec !== 'in') return;
+      const src = Sys.feed.get(pkey(E.id, base + k)), S = sigAt(src);
+      if (S && !S.refused) all.push({ el: E, port: P.name, S: through(S, E, P.name), src: pkey(...src), act: Sys.acts.findIndex(a => a.el === E && a.port === P.name) });
+    });
+  }
+  const quick = ELEC_IN.quickPlan(all.filter(d => d.port)), of = d => (quick && quick.get(d)) || null;
+  // the ones that are not the loop's: each at its mean, those on one output together
+  const others = [];
+  for (const d of all) if (!(d.act >= 0)) {
+    const q = of(d), S = q ? q.slow : d.S, was = !q && others.find(o => o.src === d.src && !o.F && !o.two && d.port && JSON.stringify([o.S.dc, o.S.tones]) === JSON.stringify([S.dc, S.tones]));
+    if (was) was.all.push(d); else others.push({ el: d.el, port: d.port, src: d.src, all: [d], S, v: d.port ? S.dc : 1, F: q ? q.F : undefined, two: !d.port });
   }
   // where the drives start: as the open bench has them
   const A = Sys.acts, x0 = A.map(a => { const S = sigAt(Sys.feed.get(pkey(a.el.id, a.idx))); return S ? S.dc : 0; });
-  const Map0 = makeMap(Sys, others);
+  const Map0 = makeMap(Sys, others, Sys.acts.map((_, k) => { const q = of(all.find(d => d.act === k)); return q ? q.F : undefined; }));
   // the drives' range: each servo's output from its lowest to its highest, through the blocks between
   const range = A.map(() => [Infinity, -Infinity]);
   for (const ends of [Sys.servos.map(S => S.vmin), Sys.servos.map(S => S.vmax)]) {
@@ -582,8 +678,14 @@ function loopRun0() {
   const dtSet = Math.min(...Sv.map(S => S.dt > 0 ? S.dt : Infinity));
   const dt = isFinite(dtSet) ? Math.max(dtMin, dtSet) : Math.max(dtMin, Math.min(dtMax, ...fine));
   const N = Math.max(10, Math.ceil(tsim / dt)), fFast = 1 / (10 * dt);
+  // the other drives slow enough for the steps: followed (each seen on its own scale), the rest where they stand
+  const follow = others.filter(o => o.S.tones.some(q => q.f > 0 && q.f <= fFast && Math.hypot(q.re, q.im) > 0));
+  for (const o of follow) { const w = 2 * o.S.tones.reduce((a, q) => a + Math.hypot(q.re, q.im), 0); o.h = o.two ? 1 : Math.max(w * 1e-9, Math.min(featureWidth(o) / 8, w / 16)); }
+  Map0.move(follow);
+  for (const o of others) if (!follow.includes(o) && o.S.tones.length) notes.push(o.el.name + '\u2019s drive is quicker than the loop\u2019s steps (' + fmtT(dt) + ') can follow: the loop has it at its mean');
   // the run
-  const how = { x0, dt, N, fFast, tOn, cavPole, seed: seedOf(key), noise: new Map() };
+  // (the noise's seed is the bench's alone, not the counts the page and each worker keep of their own: one bench, one run)
+  const how = { x0, dt, N, fFast, tOn, cavPole, follow, seed: seedOf(key.slice(ownCounts().length)), noise: new Map() };
   let run = timeRun(Sys, R0, Map0, how), end = null;
   const ran = () => !Map0.refused && !run.refused;
   if (ran()) end = Map0.exact(run.xEnd);
@@ -595,12 +697,13 @@ function loopRun0() {
   }
   if (Map0.refused || run.refused) return fail((Map0.refused || run.refused) + ': the loop is not solved', Map0.evals);
   if (Map0.over) notes.push('The drive went further than ' + LOOP_EVALS + ' traces of the bench reach: the loop is solved to ' + fmtT(run.tEnd) + ', where the traces ran out');
+  if (run.apart) notes.push('The bench\u2019s other slow signals share no cycle: the loop has them as they stand as its run ends');
   // where it ends: the drives' and the outputs' mean over its last tenth
   const xEnd = run.xEnd, uEnd = run.uEnd;
   const lin = linear(Sys, R0, Map0, xEnd, uEnd, cavPole, false, run.limits, end);
-  const out = { key, t: run.t, f: Array.from(ELEC_IN.FG), dt, N: run.n, evals: Map0.evals, ms: 0, servos: {}, acts: [], notes,
+  const out = { key, t: run.t, ports: new Map([...run.ports].map(([k, v]) => [k, Float32Array.from(v)])), f: Array.from(ELEC_IN.FG), dt, N: run.n, evals: Map0.evals, ms: 0, servos: {}, acts: [], notes,
     // (every drive as the loop leaves it: loopEnded)
-    drives: [...others.map(o => ({ id: o.el.id, port: o.port, v: o.v })), ...A.map((a, k) => ({ id: a.el.id, port: a.port, v: xEnd[k] }))],
+    drives: [...others.flatMap(o => o.all.map(d => ({ id: d.el.id, port: d.port, v: o.v, F: o.F }))), ...A.map((a, k) => ({ id: a.el.id, port: a.port, v: xEnd[k] }))],
     // (what each photodiode in the loop reads there, for the readouts: engines/elec.js loopReading)
     dets: Object.fromEntries(Sys.dets.map((D, j) => [D.el.id, end && !D.ch ? { V: end[j].dc, mw: end[j].mw } : null]).filter(q => q[1])) };
   Sv.forEach((S, i) => {
@@ -610,16 +713,19 @@ function loopRun0() {
     if (atRail) nts.push('Its output ends at the end of its range');
     // (held at its rail, its loop passes nothing on where it ends: whether its sign is wrong is read where it started)
     if ((q && q.wrongSign) || (atRail && lin0 && lin0.servos[i].wrongSign)) nts.push('Round the loop its gain is negative at low frequencies: it pushes the drive away from where its error is zero (change its Sign)');
-    else if (run.moving[i]) nts.push('Not settled: its output is still moving at the end of the run (by ' + fmtV(run.moving[i].by) + ' over its last tenth), so its figures are of that moment and not of where it settles. Raise \u201cLoop solved for\u201d');
+    else if (run.moving[i]) nts.push('Not settled: its output is still moving at the end of the run (by ' + fmtV(run.moving[i].by) + ' over ' + (run.tones[i].length ? 'the cycle of the bench\u2019s other signals' : 'its last tenth') + '), so its figures are of that moment and not of where it settles. Raise \u201cLoop solved for\u201d');
     // (how far off the cavities its own photodiodes see the laser ends, for its panel)
     const cavs = new Map(); if (end) for (const L of Sys.loops) if (L.servo === S) for (const d of L.dets) for (const c of end.cavs[Sys.dets.findIndex(q => q.el === d.el && q.ch === d.ch)]) cavs.set(c.id, c);
-    out.servos[S.id] = Object.assign({ cavs: [...cavs.values()], u: uEnd[i], e: run.eEnd[i], eRms: run.eRmsEnd[i], series: { e: run.e[i], u: run.u[i] }, osc: run.osc[i], notes: nts.concat(notes) },
+    out.servos[S.id] = Object.assign({ cavs: [...cavs.values()], u: uEnd[i], e: run.eEnd[i], eRms: run.eRmsEnd[i], series: { e: run.e[i], u: run.u[i] }, osc: run.osc[i], tones: run.tones[i], notes: nts.concat(notes) },
       q ? { Lre: q.Lre, Lim: q.Lim, fu: q.fu, pm: q.pm, f180: q.f180, gm: q.gm, psdE: q.psdE, psdU: q.psdU } : {});
   });
-  A.forEach((a, k) => { const U = actUnit(a.el, a.port); out.acts.push({ id: a.el.id, name: a.el.name, port: a.port, x: run.x[k], xEnd: xEnd[k], unit: U.unit, k: U.k, what: U.what, psd: lin ? lin.psdX[k] : null }); });
+  A.forEach((a, k) => { const U = actUnit(a.el, a.port); out.acts.push({ id: a.el.id, name: a.el.name, port: a.port, x: run.x[k], xEnd: xEnd[k], unit: U.unit, k: U.k, what: U.what, psd: lin ? lin.psdX[k] : null,
+    // (noise far finer than anything the light has to show along the drive moves no mean: the bench is not averaged over it)
+    still: !lin || rmsOf(lin.psdX[k]) < LOOP_STILL * Math.min(featureWidth(a), 32 * Map0.h[k]) }); });
   out.ms = Date.now() - t0;
   return out;
 }
+const LOOP_STILL = 0.01, rmsOf = p => ELEC_IN.noiseRms({ psd: p, tones: [] }, 0.01, 1e10);
 const fmtT = t => (+t.toPrecision(3)) + ' s';
 const fmtV = v => ELEC.fmtSig(v, 'V');
 const srcKey = (Sys, el, i) => { const s = lpSrc(Sys, el, i); return s ? pkey(...s) : null; };
@@ -853,7 +959,7 @@ function linBlock(E, In, d) {
 
 /* ---------- the time run ---------- */
 function timeRun(Sys, R0, M, o) {
-  const { dt, fFast, tOn, cavPole } = o, A = Sys.acts, I = ELEC_IN, nA = A.length, Sv = Sys.servos;
+  const { dt, fFast, tOn, cavPole } = o, A = Sys.acts, I = ELEC_IN, nA = A.length, Sv = Sys.servos, O = o.follow, axes = [...A, ...O];
   let N = o.N;
   const val = new Map();                          // port -> { s, T } this step
   let refused = '';                               // (why the run stopped: a block's output that could not be followed)
@@ -863,13 +969,13 @@ function timeRun(Sys, R0, M, o) {
   const series = psd => { const k = seedN++; if (!o.noise.has(k)) o.noise.set(k, noiseSeries(psdFn(psd), N, dt, k)); return o.noise.get(k); };
   // the photodiodes: a cavity's storage on each drive, their amplifier's own bandwidth, their own noise
   const dets = Sys.dets.map(D => {
-    const fcs = cavPole(D), lag = A.map(() => chain(fcs.map(fc => poleFac(1, fc)), dt)), amp = chain(D.el.bandwidth > 0 ? [poleFac(1, D.el.bandwidth)] : [], dt);
+    const fcs = cavPole(D), lag = axes.map(() => chain(fcs.map(fc => poleFac(1, fc)), dt)), amp = chain(D.el.bandwidth > 0 ? [poleFac(1, D.el.bandwidth)] : [], dt);
     return { D, key: pkey(D.el.id, D.idx), lag, amp, nz: null, lim: !D.ch && D.el.diode ? 0 : num(pdLimit(D.el), 0) };
   });
   const E0 = M.read(o.x0);
-  if (!E0) return { t: [0], n: 0, tEnd: 0, xEnd: o.x0, uEnd: Sv.map(offOf), eEnd: Sv.map(() => 0), eRmsEnd: Sv.map(() => 0), e: Sv.map(() => []), u: Sv.map(() => []), x: A.map(() => []), osc: Sv.map(() => null), moving: Sv.map(() => null), limits: Sv.map(() => false) };
+  if (!E0) return { t: [0], n: 0, tEnd: 0, xEnd: o.x0, uEnd: Sv.map(offOf), eEnd: Sv.map(() => 0), eRmsEnd: Sv.map(() => 0), e: Sv.map(() => []), u: Sv.map(() => []), x: A.map(() => []), osc: Sv.map(() => null), tones: Sv.map(() => []), moving: Sv.map(() => null), limits: Sv.map(() => false) };
   const X0 = M.at(A.map(() => 0)) || E0;         // (the light traced at the start itself, with its noise)
-  dets.forEach((d, j) => { const ex = X0[j]; d.nz = ex.psd ? series(ex.psd) : null; d.lag.forEach((c, k) => c.hold(o.x0[k])); d.amp.hold(E0[j].dc); });
+  dets.forEach((d, j) => { const ex = X0[j]; d.nz = ex.psd ? series(ex.psd) : null; d.lag.forEach((c, k) => c.hold(k < nA ? o.x0[k] : O[k - nA].v)); d.amp.hold(E0[j].dc); });
   // the drives' own response
   const act = A.map((a, k) => { const c = chain(actFactors(a.el, a.port), dt); c.hold(o.x0[k]); return c; });
   // the blocks
@@ -886,11 +992,14 @@ function timeRun(Sys, R0, M, o) {
     });
     run.push({ E, ins, st: makeRun(E, dt, fFast, series, refuse) });
   }
+  // the light's and the electronics' own slow signals at a moment of their own (td: what goes by for them, apart from the
+  // loop's steps where the loop is only held at one moment after another of a slow cycle), and the other drives at it
+  const slowAt = (dc, T, t) => { let s = dc; for (const q of T) { const w = lpW(q.f) * t; s += q.re * Math.cos(w) - q.im * Math.sin(w); } return s; };
+  const seen = O.map(q => q.S.tones.filter(t => t.f <= fFast)), others = t => O.map((q, k) => { const v = slowAt(q.S.dc, seen[k], t); return q.two ? +(v > 0.5) : v; });
   const read = (q, n, t) => {
     if (q.k) return val.get(q.k) || { s: 0, T: [] };
-    const X = q.ext; let s = X.dc;
-    for (const tn of X.slow) { const w = lpW(tn.f) * t; s += tn.re * Math.cos(w) - tn.im * Math.sin(w); }
-    if (X.nz) s += X.nz[n];
+    const X = q.ext; let s = slowAt(X.dc, X.slow, t);
+    if (X.nz) s += X.nz[n] || 0;
     return { s, T: X.fast };
   };
   // the servos: their states
@@ -902,29 +1011,31 @@ function timeRun(Sys, R0, M, o) {
   const thirds = Sv.map(() => [0, 0, 0]);          // (each output summed over the run's last three tenths: is it still on its way?)
   const half = Math.floor(N / 2), uHalf = Sv.map(() => []);
   let x = o.x0.slice(), n = 0, tEnd = 0;
+  const uNow = Sv.map(offOf), eNow = Sv.map(() => 0), ports = new Map();     // (ports: every port's own series, for a scope on it)
   const xd = A.map(() => 0), xKey = A.map(a => srcKey(Sys, a.el, a.idx));
   M.of = N * dt;
-  for (n = 0; n < N; n++) {
-    const t = n * dt;
+  // one step, t the loop's time and td the other signals'; false where the light could not be had
+  const step = (n, t, td, kept) => {
     M.at0 = t; if (n % 1024 === 0) M.say();           // (for the bar: how many traces, and how far through its time)
+    const xo = others(td);
     // the light, from where the drives stand (each photodiode seeing them through its cavity's storage)
     let bad = false;
     for (let j = 0; j < dets.length; j++) {
-      const d = dets[j], xs = d.lag.map((c, k) => c.F.length ? c.step(x[k]) : x[k]);
+      const d = dets[j], xs = d.lag.map((c, k) => { const v = k < nA ? x[k] : xo[k - nA]; return c.F.length ? c.step(v) : v; });
       const R = M.read(xs);
       if (!R) { bad = true; break; }
       const r = R[j];
       let s = d.amp.F.length ? d.amp.step(r.dc) : r.dc;
       const T = [];
       for (const q of r.T) { if (q.f <= fFast) { const w = lpW(q.f) * t; s += q.re * Math.cos(w) - q.im * Math.sin(w); } else T.push(q); }
-      if (d.nz) s += d.nz[n];
+      if (d.nz) s += d.nz[n] || 0;
       // (its amplifier's output held to its range, as the steady solve holds it; a bare diode's current is not)
       val.set(d.key, d.lim > 0 ? clipT(s, T, d.lim, fFast, t, d.D.el.name + '\u2019s output', refuse) : { s, T });
     }
-    if (bad || refused) break;
+    if (bad || refused) return false;
     // the electronics, in order
     for (const B of run) {
-      const ins = B.ins.map(q => read(q, n, t));
+      const ins = B.ins.map(q => read(q, n, td));
       if (B.E.kind === 'servo') {
         const i = Sv.indexOf(B.E), S = B.E, q = sv[i], on = S.lock !== 'off' && t >= tOn[i];
         const e = S.sign * (ins[0].s - S.sp - (ins[1] ? ins[1].s : 0));
@@ -935,6 +1046,8 @@ function timeRun(Sys, R0, M, o) {
         }
         const u = q.out.step(clamp(raw, S.vmin, S.vmax));
         val.set(pkey(S.id, nInOf(S)), { s: u, T: [] });
+        uNow[i] = u; eNow[i] = e;
+        if (!kept) continue;
         if (n % every === 0) { keepE[i].push(e); keepU[i].push(u); }
         if (n >= N - tail) { sumU[i] += u; sumE[i] += e; sumE2[i] += e * e; }
         if (n >= N - 3 * tail) thirds[i][2 - Math.floor((N - 1 - n) / tail)] += u;
@@ -949,13 +1062,15 @@ function timeRun(Sys, R0, M, o) {
       const s = xKey[k], d = s && val.has(s) ? val.get(s).s : (s ? (R0.out.get(s) || { dc: 0 }).dc : 0);
       xd[k] = d;
       x[k] = act[k].F.length ? act[k].step(d) : d;
-      if (n % every === 0) keepX[k].push(x[k]);
-      if (n >= N - tail) sumX[k] += x[k];
+      if (kept && n % every === 0) keepX[k].push(x[k]);
+      if (kept && n >= N - tail) sumX[k] += x[k];
     }
-    if (n % every === 0) keepT.push(t);
+    if (!kept) return !refused;
+    if (n % every === 0) { keepT.push(t); for (const [k, v] of val) { let q = ports.get(k); if (!q) ports.set(k, q = []); q.push(v.s); } }
     tEnd = t;
-    if (refused) break;
-  }
+    return !refused;
+  };
+  for (n = 0; n < N; n++) if (!step(n, n * dt, n * dt, true)) break;
   const done = Math.max(1, n), ntail = Math.max(1, Math.min(tail, done));
   const got = n >= N;
   const xEnd = got ? Array.from(sumX, v => v / ntail) : x.slice();
@@ -963,6 +1078,8 @@ function timeRun(Sys, R0, M, o) {
   const eEnd = got ? Array.from(sumE, v => v / ntail) : Sv.map((S, i) => keepE[i].length ? keepE[i][keepE[i].length - 1] : 0);
   const eRmsEnd = got ? Array.from(sumE2, (v, i) => Math.sqrt(Math.max(0, v / ntail - eEnd[i] ** 2))) : Sv.map(() => 0);
   // a swing that keeps going: over the second half, the output crossing its mean, and how far it goes
+  // (at the frequency of another signal that moves the light or comes into the electronics it is no swing of the loop's own)
+  const slow = [...seen.flat(), ...run.flatMap(B => B.ins.flatMap(q => (q.ext ? q.ext.slow : [])))].filter(q => q.f > 0), forced = f => slow.some(q => [1, 2, 3].some(k => Math.abs(f / (k * q.f) - 1) < 0.01));
   const osc = uHalf.map((U, i) => {
     if (U.length < 20) return null;
     const m = U.reduce((a, b) => a + b, 0) / U.length;
@@ -973,7 +1090,8 @@ function timeRun(Sys, R0, M, o) {
     // a swing, not noise: its crossings evenly spaced
     const gaps = cross.slice(1).map((c, k) => c - cross[k]), gm = gaps.reduce((a, b) => a + b, 0) / gaps.length;
     if (Math.sqrt(gaps.reduce((a, g) => a + (g - gm) ** 2, 0) / gaps.length) > 0.1 * gm) return null;
-    return { f: (cross.length - 1) / ((cross[cross.length - 1] - cross[0]) * dt), amp };
+    const f = (cross.length - 1) / ((cross[cross.length - 1] - cross[0]) * dt);
+    return forced(f) ? null : { f, amp };
   });
   // still on its way at the end: its mean over the last tenth on past the one before as that was past its own, by more
   // than it strays within a tenth (noise), and what is left, at the rate the steps shrink, over a 500th of the way it came
@@ -986,7 +1104,59 @@ function timeRun(Sys, R0, M, o) {
     return Math.abs(d2) > sd && left > way / 500 ? { by: d2 } : null;
   });
   const limits = sv.map((q, i) => Sv[i].ki !== 0 && Math.abs(q.I) >= 0.999 * Math.max(0, Sv[i].ilim));
-  return { t: keepT, n, tEnd, xEnd, uEnd, eEnd, eRmsEnd, e: keepE, u: keepU, x: keepX, osc, moving, limits, refused };
+  // what each output does over and over once the lock is made: its swing where the loop oscillates
+  let tones = Sv.map(() => []), apart = false;
+  const O1 = osc.find(Boolean);
+  if (got && O1) uHalf.forEach((U, i) => {
+    const M = Math.min(U.length, Math.round(Math.floor(U.length * dt * O1.f) / (dt * O1.f))), top = Math.min(15, Math.floor(1 / (4 * dt * O1.f)));
+    const W = harmonics(Array.from({ length: M }, (_, k) => [(half + U.length - M + k) * dt, U[U.length - M + k]]), O1.f, top);
+    uEnd[i] = W.dc; tones[i] = W.tones;
+  });
+  // or how it goes with the other drives' cycle: the run carried on through one, without the noise. A cycle far longer
+  // than the loop takes to settle is gone through in LOCK_HOLDS moments, the loop let settle at each
+  else if (got && !refused && slow.length && Sv.some(S => S.lock !== 'off')) {
+    const f0 = ELEC_IN.commonF0(slow, 1024), P = 1 / f0, T0 = N * dt, S = [];
+    const u0 = uNow.slice();
+    apart = !(f0 > 0);
+    if (f0 > 0 && P <= 8 * T0) {
+      const m = Math.max(1, Math.ceil(T0 / 10 / P)), Np = Math.round(m * P / dt), at = Math.max(1, Math.ceil(Np / 8192));
+      for (let k = 0; k < Np; k++) { if (!step(N + k, (N + k) * dt, (N + k) * dt, false)) break; if (k % at === 0) S.push([(N + k) * dt, uNow.slice(), x.slice(), eNow.slice()]); }
+      S.done = S.length === Math.ceil(Np / at); S.top = Math.min(1024, Math.max(64, 4 * Math.round(Math.max(...slow.map(q => q.f)) / f0)), Math.floor(S.length / (2 * m)) - 1);
+    } else if (f0 > 0) {
+      const Nh = Math.max(10, Math.ceil(N / 4)), last = Math.max(1, Math.floor(Nh / 5));
+      let n1 = N, ok = true;
+      for (let h = 1; h <= LOCK_HOLDS && ok; h++) {
+        const q = [T0 + h * P / LOCK_HOLDS, uNow.map(() => 0), x.map(() => 0), eNow.map(() => 0)];
+        for (let k = 0; k < Nh && ok; k++, n1++) {
+          ok = step(n1, n1 * dt, T0 + (h - 1 + Math.min(1, 2 * k / Nh)) * P / LOCK_HOLDS, false);
+          if (k >= Nh - last) [uNow, x, eNow].forEach((v, j) => v.forEach((c, i) => { q[j + 1][i] += c / last; }));
+        }
+        if (ok) S.push(q);
+      }
+      S.done = ok; S.top = LOCK_HOLDS / 2 - 1;
+    }
+    if (S.done && S.length > 2) {
+      const of = (j, i) => harmonics(S.map(q => [q[0], q[j][i]]), f0, S.top);
+      Sv.forEach((_, i) => { const W = of(1, i); uEnd[i] = W.dc; tones[i] = W.tones; eEnd[i] = S.reduce((a, q) => a + q[3][i], 0) / S.length; });
+      A.forEach((_, k) => { xEnd[k] = S.reduce((a, q) => a + q[2][k], 0) / S.length; });
+      // (settled: at the end of the cycle where it was at its beginning, not still where it stood in the run's last tenth)
+      Sv.forEach((_, i) => { const U = S.map(q => q[1][i]), way = Math.max(...keepU[i], ...U) - Math.min(...keepU[i], ...U), by = uNow[i] - u0[i]; moving[i] = Math.abs(by) > way / 500 ? { by } : null; });
+    }
+  }
+  return { t: keepT, n, tEnd, xEnd, uEnd, eEnd, eRmsEnd, e: keepE, u: keepU, x: keepX, osc, tones, apart, ports, moving, limits, refused };
+}
+const LOCK_HOLDS = 32;
+/* evenly spaced samples [[t, v], …] over whole periods of f: their mean, and the harmonics of f in them up to top (those
+   over a 10,000th of the strongest, 64 at most) */
+function harmonics(L, f, top) {
+  const n = L.length, dc = L.reduce((a, q) => a + q[1], 0) / n, all = [];
+  for (let h = 1; h <= top; h++) {
+    let re = 0, im = 0;
+    for (const [t, v] of L) { const w = lpW(h * f) * t; re += (v - dc) * Math.cos(w); im -= (v - dc) * Math.sin(w); }
+    all.push({ f: h * f, re: 2 * re / n, im: 2 * im / n });
+  }
+  const size = q => Math.hypot(q.re, q.im), most = Math.max(0, ...all.map(size));
+  return { dc, tones: most > 1e-12 * Math.max(1, Math.abs(dc)) ? all.filter(q => size(q) > 1e-4 * most).sort((a, b) => size(b) - size(a)).slice(0, 64).sort((a, b) => a.f - b.f) : [] };
 }
 /* a block's step in time: (inputs, t, n) -> its outputs, each { s, T } */
 function makeRun(E, dt, fFast, series, why) {

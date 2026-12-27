@@ -17,7 +17,7 @@ One point, both its input and its output: wire an output into it, then drag wire
 
 It hands on what reaches it, unchanged: the same DC, tones and noise on every wire out of it. Any output can already feed several inputs, so a node changes nothing in the solution; it only tidies the drawing.
 
-On the bench it is a small dot, with its name shown only when it is selected. Drag its ring to move it. In 3D it is a BNC tee, and each cable ends in a BNC plug on an arm: the two cables heading most along the tee take its side arms, the third its top arm, rising from it before it turns over. A cable on an instrument's or a detector's BNC jack ends in the same plug.
+On the bench it is a small dot, with its name shown only when it is selected. Drag its ring to move it. In 3D it is a BNC tee lying on the table, and each cable ends in a BNC plug on the arm that points most the way it heads. The third arm is on the side its cable leaves by. A cable on an instrument's or a detector's BNC jack ends in the same plug.
 
 ## Settings
 

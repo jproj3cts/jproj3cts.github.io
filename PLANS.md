@@ -178,6 +178,8 @@ would open a new tab beside the bench they are meant for.
   - "3D turned on as the field arrives keeps the workers; a screen's face pattern…" (Sweep store) failed once on CI (branch run
     51678351941, 24 Dec 2026: `built:2`, 7 scene updates in 49 frames); the same commit passed on main's run. Likely, not proved: a
     slow runner has not drawn every step's light when the count starts, as `quiet()` waits for traces to stop, not for the light.
+  - JEKsuite's "Reading and pressing, dark: ran to its end" (`getComputedStyle` of nothing) and "Emptying the bin: ran to its end"
+    (5 s wait) failed together on main's run 52178062385 (27 Dec 2026). The same tree passed on both runs before the merge, and twice here.
   - JEKcad's "A dimension typed on the model that grows the part past the view's edge" failed once in the same run, its double-click
     letting go of the feature. Four runs here passed. Likely the view fitted again just after the label was found; the check now
     waits for the labels to stand still.

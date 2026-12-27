@@ -112,7 +112,7 @@ would open a new tab beside the bench they are meant for.
 ## Known problems
 
   changed nothing of JEKray's own. Why was not seen: the log cuts the reason off.
-- JEKray's browser check 'A photodiode’s Roll view while a sweep plays…' failed once on main (25 Dec 2026, run 51820420615, first try) and passed on the re-run. It may read the plot after only four of the sweep's eight steps on a slow machine: not proved.
+- JEKray's browser check 'A photodiode’s Roll view while a sweep plays…' failed once on main (25 Dec 2026, run 51820420615, first try) and passed on the re-run. It may read the plot after only four of the sweep's eight steps on a slow machine: not proved. Again on `claude/qa-jeksuite` at 59ec5285 (27 Dec 2026), where main's own run of the same commit passed.
 - JEKray's own merge dialog (`io/cloud.js`) still counts by `m.taken`, and says Fork; JEKsuite counts what it lists (`mergeCount`) and says Make a copy.
 - JEKsuite's Upload (`ui/home.js`) makes its file input held by nothing, as JEKcad's was (CB-246): now and then its window may not open.
 - A script that puts another bench in place of the one on the page leaves the old bench's name in the box at the top (`adoptBench`, `ui/tabs.js`), until an Undo and Redo.

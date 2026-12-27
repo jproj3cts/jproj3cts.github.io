@@ -16465,10 +16465,12 @@ function coatWant(spec, nm) {
     default: return 0;
   }
 }
-/* an edge's two sides, its own wavelength ± 2% left out: whether nm is on the reflected one, and on the passed one */
+/* an edge's two sides within the band, its own wavelength ± 2% left out: from where to where the reflected one runs, and
+   the passed one ([from, to] nm, to a tenth of one at the edge), null for a side the band does not reach */
 function coatSides(spec) {
-  const off = 0.02 * spec.edge, lo = spec.edge - off, hi = spec.edge + off, below = nm => nm < lo, above = nm => nm > hi;
-  return spec.passBelow ? { refl: above, pass: below } : { refl: below, pass: above };
+  const off = 0.02 * spec.edge, lo = spec.edge - off, hi = spec.edge + off, { min, max, floor, ceil } = Math;
+  const under = spec.lo < lo ? [spec.lo, min(spec.hi, max(spec.lo, floor(lo * 10 + 1e-6) / 10))] : null, over = spec.hi > hi ? [max(spec.lo, min(spec.hi, ceil(hi * 10 - 1e-6) / 10)), spec.hi] : null;
+  return spec.passBelow ? { refl: over, pass: under } : { refl: under, pass: over };
 }
 /* the sample points the stack is judged at: wavelengths across the band and angles from theta0 to theta */
 function samples(spec, nW, nA) {
@@ -95057,17 +95059,19 @@ function nineInTen(vals, op) {
   const s = vals.slice().sort((a, b) => (op === 'le' ? a - b : b - a));
   return s.length ? s[Math.ceil(9 * s.length / 10) - 1] : NaN;
 }
-/* the figures of a reflectance curve a coating is judged by: [{ key, label, op, of(nms, R) }], as Make it's limits name
-   them; an edge with a side outside the band has no figure for it */
+/* the figures of a coating's reflectance across the band at the smallest angle that it is judged by: [{ key, label, op,
+   of(R, layers) }], R the curve at nms, as Make it's limits name them; an edge's two sides each to its own ends, which
+   seldom fall on a point of the curve (coatSides), a side outside the band without a figure */
 function tolFigures(spec, nms) {
   const least = R => Math.min(...R), most = R => Math.max(...R), mean = { key: 'mean', label: 'R mean', of: R => R.reduce((a, r) => a + r, 0) / R.length };
   const min = { key: 'min', label: 'R min', op: 'ge', of: least }, max = { key: 'max', label: 'R max', op: 'le', of: most };
   if (spec.target === 'hr') return [{ ...mean, op: 'ge' }, min];
   if (spec.target === 'split') return [min, max];
   if (spec.target !== 'edge') return [{ ...mean, op: 'le' }, max];
-  const side = coatSides(spec), on = f => R => R.filter((r, i) => f(nms[i]));
-  return [{ key: 'refl', label: 'R min, reflected side', op: 'ge', has: nms.some(side.refl), of: R => least(on(side.refl)(R)) },
-    { key: 'pass', label: 'R max, passed side', op: 'le', has: nms.some(side.pass), of: R => most(on(side.pass)(R)) }].filter(f => f.has);
+  const side = coatSides(spec), ci = Math.cos((spec.theta0 || 0) * Math.PI / 180);
+  const on = r => (R, layers) => R.filter((v, i) => nms[i] >= r[0] && nms[i] <= r[1]).concat(r.map(nm => stackR(layers, spec.n0, coatNs(spec, nm), ci, nm, spec.pol)));
+  return [{ key: 'refl', label: 'R min, reflected side', op: 'ge', has: side.refl, of: (at => (R, L) => least(at(R, L)))(on(side.refl)) },
+    { key: 'pass', label: 'R max, passed side', op: 'le', has: side.pass, of: (at => (R, L) => most(at(R, L)))(on(side.pass)) }].filter(f => f.has);
 }
 function filmTolerance(layers, spec, tol) {
   const T = normFilmTol(tol), rnd = seededRng(T.seed), N = COAT_POINTS, a0 = spec.theta0 || 0;
@@ -95081,13 +95085,13 @@ function filmTolerance(layers, spec, tol) {
     const c = coatCurve(L, spec, a0, N);
     c.R.forEach((v, i) => cols[i].push(v));
     const [m, w] = stat(c.R);
-    figs.forEach((f, i) => got[i].push(f.of(c.R)));
+    figs.forEach((f, i) => got[i].push(f.of(c.R, L)));
     means.push(m); worsts.push(w); merits.push(coatMerit(L, spec));
   }
   for (const c of cols) c.sort((a, b) => a - b);
   for (const a of [merits, means, worsts]) a.sort((x, y) => x - y);
   const rows = [{ key: 'merit', label: 'Merit', op: 'le', nominal: nomMerit, median: tolPct(merits, 0.5), nine: nineInTen(merits, 'le') },
-    ...figs.map((f, i) => ({ key: f.key, label: f.label, op: f.op, nominal: f.of(nom.R), median: tolPct(got[i].slice().sort((a, b) => a - b), 0.5), nine: nineInTen(got[i], f.op) }))];
+    ...figs.map((f, i) => ({ key: f.key, label: f.label, op: f.op, nominal: f.of(nom.R, layers), median: tolPct(got[i].slice().sort((a, b) => a - b), 0.5), nine: nineInTen(got[i], f.op) }))];
   const three = (nominal, s) => ({ nominal, median: tolPct(s, 0.5), p90: tolPct(s, 0.9) });
   return { tol: T, nms: nom.nms, nominal: nom.R, p5: cols.map(c => tolPct(c, 0.05)), p50: cols.map(c => tolPct(c, 0.5)), p95: cols.map(c => tolPct(c, 0.95)),
     merit: three(nomMerit, merits), mean: three(nomMean, means), worst: three(nomWorst, worsts), rows, stacks };
@@ -95129,12 +95133,12 @@ function surfaceT(layers, spec, ci, nm, pol = spec.pol) {
   const norm = ns * Math.sqrt(k) / (n0 * ci), T = q => cabs2(stackT(layers, n0, ns, ci, nm, q)) * norm;
   return pol === 's' || pol === 'p' ? T(pol) : (T('s') + T('p')) / 2;
 }
-/* the reflectance (or, kind 'T', the transmittance) over the band and the angles judged, five angles across them */
-function sampleR(layers, spec, keep, kind) {
-  const out = [], nA = spec.theta > spec.theta0 ? 5 : 1;
-  for (let i = 0; i < COAT_POINTS; i++) {
-    const nm = spec.lo + (spec.hi - spec.lo) * i / (COAT_POINTS - 1);
-    if (keep && !keep(nm)) continue;
+/* the reflectance (or, kind 'T', the transmittance) over the band and the angles judged, five angles across them; over
+   the part of the band named (on, [from, to] nm) to its very ends, which seldom fall on one of the band's points */
+function sampleR(layers, spec, on, kind) {
+  const out = [], nA = spec.theta > spec.theta0 ? 5 : 1, nms = on ? on.slice() : [];
+  for (let i = 0; i < COAT_POINTS; i++) { const nm = spec.lo + (spec.hi - spec.lo) * i / (COAT_POINTS - 1); if (!on || (nm > on[0] && nm < on[1])) nms.push(nm); }
+  for (const nm of nms) {
     for (let j = 0; j < nA; j++) {
       const a = spec.theta0 + (spec.theta - spec.theta0) * (nA > 1 ? j / (nA - 1) : 0), ci = Math.cos(a * Math.PI / 180);
       out.push(kind === 'T' ? surfaceT(layers, spec, ci, nm) : stackR(layers, spec.n0, coatNs(spec, nm), ci, nm, spec.pol));
@@ -95174,17 +95178,13 @@ function makeLimits(f, spec, make) {
     const T = sampleR(L, spec, null, 'T').map(pc), lost = Math.max(...T.map((t, i) => 100 - R[i] - t)), left = 100 - rows[1].value - lost;
     row('tmin', 'T min', 'ge', Math.min(...T), lost > 1e-7 ? down(left) : pctIn(100 - rows[1].value, 6), band);
   } else if (spec.target === 'edge') {
-    const off = 0.02 * spec.edge, reflBelow = !spec.passBelow, side = coatSides(spec);
-    const refl = sampleR(L, spec, side.refl).map(pc);
-    const pass = sampleR(L, spec, side.pass).map(pc);
-    // each side as far as the band goes
-    const under = [spec.lo, Math.min(spec.hi, spec.edge - off)], over = [Math.max(spec.lo, spec.edge + off), spec.hi], words = r => (r === under ? specNum(r[0]) + '–' + (r[1] < spec.hi ? Math.round(r[1]) : specNum(r[1])) : (r[0] > spec.lo ? Math.round(r[0]) : specNum(r[0])) + '–' + specNum(r[1])) + ' nm';
-    const ro = reflBelow ? under : over, po = reflBelow ? over : under, rw = words(ro), pw = words(po);
-    if (refl.length) row('refl', 'R min, reflected side', 'ge', Math.min(...refl), Math.min(90, down(Math.min(...refl) - 1)), rw, ro);
-    if (pass.length) {
-      row('pass', 'R max, passed side', 'le', Math.max(...pass), Math.max(5, up(Math.max(...pass) * 1.2)), pw, po);
-      const T = sampleR(L, spec, side.pass, 'T').map(pc);
-      row('tpass', 'T min, passed side', 'ge', Math.min(...T), Math.min(90, down(Math.min(...T) - 1)), pw, po);
+    // each side as far as the band goes, judged over the wavelengths it names
+    const { refl, pass } = coatSides(spec), words = r => specNum(r[0]) + '–' + specNum(r[1]) + ' nm';
+    if (refl) { const R = Math.min(...sampleR(L, spec, refl).map(pc)); row('refl', 'R min, reflected side', 'ge', R, Math.min(90, down(R - 1)), words(refl), refl); }
+    if (pass) {
+      const R = Math.max(...sampleR(L, spec, pass).map(pc)), T = Math.min(...sampleR(L, spec, pass, 'T').map(pc));
+      row('pass', 'R max, passed side', 'le', R, Math.max(5, up(R * 1.2)), words(pass), pass);
+      row('tpass', 'T min, passed side', 'ge', T, Math.min(90, down(T - 1)), words(pass), pass);
     }
   }
   return rows;
@@ -95242,7 +95242,7 @@ function drawingNote(f, spec, make) {
   const rows = makeLimits(f, spec, make), pol = { avg: 'mean of s and p', s: 's', p: 'p' }[spec.pol];
   const aoi = spec.theta > spec.theta0 ? specNum(spec.theta0) + '°–' + specNum(spec.theta) + '°' : specNum(spec.theta0) + '°';
   const lines = rows.map(r => {
-    const [q, kind] = r.label.split(' '), sym = q === 'T' ? 'τ(λ)' : 'ρ(λ)', range = r.where.replace(/^(\d+)–(\d+) nm$/, '$1 nm ≤ λ ≤ $2 nm');
+    const [q, kind] = r.label.split(' '), sym = q === 'T' ? 'τ(λ)' : 'ρ(λ)', range = r.where.replace(/^([\d.]+)–([\d.]+) nm$/, '$1 nm ≤ λ ≤ $2 nm');
     return (kind === 'mean' ? 'mean ' : '') + sym + ' ' + (r.op === 'le' ? '≤' : '≥') + ' ' + (isFinite(r.value) ? r.value : '—') + ' %, ' + range + ', AOI ' + aoi + ', ' + pol;
   });
   return ['Coating (λ in a circle on the surface), to ISO 9211, light from ' + mediumText(spec.n0).replace('a medium of ', '') + ':', ...lines, 'Durability: ' + MAKE_DURABILITY[(make && make.durability) || 'mil-48497'].split(':')[0]];

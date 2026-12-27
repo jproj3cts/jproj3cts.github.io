@@ -193,10 +193,10 @@ test('the tolerance table: the figures the target is judged by, each with the va
     assert.deepEqual(T.rows.map(r => r.key + ' ' + r.op), rows, slug);
     // each run's figure worked out again here from its own stack, and counted
     const fig = (L, key) => {
-      const c = CD.coatCurve(L, s, s.theta0), at = keep => c.R.filter((r, i) => keep(c.nms[i]));
+      const c = CD.coatCurve(L, s, s.theta0), at = (keep, end) => [...c.R.filter((r, i) => keep(c.nms[i])), stackR(L, s.n0, s.nsAt(end), 1, end, s.pol)];   // (a side to its very end)
       if (key === 'merit') return CD.coatMerit(L, s);
       return key === 'mean' ? c.R.reduce((a, r) => a + r, 0) / c.R.length : key === 'max' ? Math.max(...c.R) : key === 'min' ? Math.min(...c.R)
-        : key === 'refl' ? Math.min(...at(nm => nm < 588)) : Math.max(...at(nm => nm > 612));
+        : key === 'refl' ? Math.min(...at(nm => nm < 588, 588)) : Math.max(...at(nm => nm > 612, 612));
     };
     for (const r of T.rows) {
       const v = T.stacks.map(L => fig(L, r.key)), good = x => v.filter(y => (r.op === 'le' ? y <= x : y >= x)).length;
@@ -287,4 +287,25 @@ test('a limit kept in a file with rounding noise is read clean, on the page, in 
   const { drawingNote, normMake } = await import('../../../shared/core/film-make.js');
   assert.deepEqual(normMake({ limits: { mean: 5.6000000000000005, max: 0.0024999999999999996, tmean: 99.4 }, splitTol: 3.1000000000000005 }), { durability: 'mil-48497', witness: true, splitTol: 3.1, limits: { mean: 5.6, max: 0.0025, tmean: 99.4 } });
   const f = F.normFilm({ make: { limits: { mean: 5.6000000000000005 } } }); assert.match(drawingNote(f, F.filmSpec(f), f.make)[1], /≤ 5\.6 %/); assert.ok(!/00000/.test(F.filmText(f)));
+});
+test('an edge’s limits are judged to the ends of the wavelengths they name, in Make it, the yield, the tolerance table and the note', async () => {
+  const fs = await import('node:fs'), { drawingNote, filmYield, makeLimits } = await import('../../../shared/core/film-make.js'), { filmTolerance } = await import('../../../shared/core/film-tol.js');
+  const lp = F.normFilm(JSON.parse(fs.readFileSync(new URL('../../../demos/longpass-600.jekfilm', import.meta.url), 'utf8')));
+  assert.ok(Math.abs(makeLimits(lp, F.filmSpec(lp), lp.make)[0].design - 70.70) < 0.01, 'the example’s R min over 450–588 nm');
+  // [edge, theta, band]: a side's ends on a point of the band, between two, on a part of a nanometre, and cut by the band
+  for (const [edge, theta, lo, hi] of [[600, 0, 450, 750], [603, 0, 450, 750], [675, 30, 450, 750], [611.13, 0, 500, 700], [600, 0, 450, 600], [600, 0, 600, 750]]) for (const passBelow of [false, true]) {
+    const f = F.normFilm({ ...lp, spec: { ...lp.spec, edge, theta, lo, hi, passBelow } }), s = F.filmSpec(f), rows = makeLimits(f, s, f.make), said = JSON.stringify(f.spec);
+    assert.ok(rows.length > 0, said);
+    for (const r of rows) {
+      const [a, b] = /^([\d.]+)–([\d.]+) nm$/.exec(r.where).slice(1).map(Number); assert.deepEqual(r.on, [a, b], said);
+      assert.ok(b <= 0.98 * edge + 1e-9 && b > 0.98 * edge - 0.11 || b === hi, said + ' ' + r.where); assert.ok(a >= 1.02 * edge - 1e-9 && a < 1.02 * edge + 0.11 || a === lo, said + ' ' + r.where);
+      if (r.q !== 'R') continue;
+      const at = nm => { let w = r.op === 'ge' ? 101 : -1; for (const d of theta ? [0, 7.5, 15, 22.5, 30] : [0]) { const R = 100 * stackR(f.layers, s.n0, s.nsAt(nm), Math.cos(d * Math.PI / 180), nm, s.pol); w = r.op === 'ge' ? Math.min(w, R) : Math.max(w, R); } return w; };
+      for (const nm of [a, b]) assert.ok(r.op === 'ge' ? r.design <= at(nm) + 1e-12 : r.design >= at(nm) - 1e-12, said + ' ' + r.label + ' ' + r.design + ' leaves out ' + at(nm) + ' at ' + nm + ' nm');
+    }
+    const T = filmTolerance(f.layers, s, { sigma: 0, runs: 10 }), Y = filmYield(T.stacks, f, s, f.make), same = (a, b) => Math.abs(a - b) < 1e-9;
+    assert.ok(Y.rows.every((r, i) => same(r.p10, rows[i].design)), said + ': the yield');
+    if (!theta) for (const r of T.rows.slice(1)) assert.ok(same(100 * r.nine, rows.find(q => q.key === r.key).design), said + ': the tolerance table, ' + r.label);
+    assert.ok(rows.every((r, i) => drawingNote(f, s, f.make)[i + 1].includes(r.on[0] + ' nm ≤ λ ≤ ' + r.on[1] + ' nm')), said);
+  }
 });

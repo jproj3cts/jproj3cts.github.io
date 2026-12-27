@@ -11813,6 +11813,11 @@ function combKept(F, key, make) {
 /* a part that writes more than its comb (a chip light goes round in) says itself what is left out */
 const combLose = (F, share) => { const K = combs.get(F); if (K) K.lost = Math.max(K.lost, share); };
 const combLost = F => (combs.get(F) ? combs.get(F).lost : 0);
+/* the greatest and the least that of(x) comes to over a list, from m on. A signal can have tens of thousands of tones, more
+   than a call takes arguments: Math.max(...tones) over them is an error, not a number */
+const mostIn = (L, of, m = -Infinity) => { for (const x of L) m = Math.max(m, of(x)); return m; };
+const leastIn = (L, of, m = Infinity) => { for (const x of L) m = Math.min(m, of(x)); return m; };
+
 /* ==========================================================================
    What a signal's waveform comes to
    A signal is a DC level and tones ({ dc, tones: [{ f, re, im }] }, each Re((re + i im) e^{i 2 pi f t})). Everything that says
@@ -11826,7 +11831,7 @@ function commonF0(T, hmax) {
   const fs = [...new Set(T.filter(t => t.f > 0).map(t => t.f))].sort((a, b) => a - b);
   if (!fs.length) return 0;
   const top = fs[fs.length - 1];
-  const b = Math.min(fs[0], ...fs.slice(1).map((f, i) => f - fs[i]).filter(d => d > 1e-9 * top));
+  const b = leastIn(fs.slice(1).map((f, i) => f - fs[i]).filter(d => d > 1e-9 * top), d => d, fs[0]);
   const ok = g => fs.every(f => { const n = f / g; return Math.abs(n - Math.round(n)) <= 1e-9 * Math.max(1, n); });
   for (let k = 1; b / k >= top / hmax * (1 - 1e-9); k++) if (ok(b / k)) return b / k;
   return 0;
@@ -11871,7 +11876,7 @@ function spanOn(from, to, k = 1, add = 0, met = true) { const q = spanOf(from); 
    stops short. One that has died away is the waveform itself and is left as it is, however many tones it has. */
 const CUT_N = 10, CUT_SIZE = 1e-3;
 const cutOff = q => {                       // (q: [[harmonic, size], …])
-  const top = Math.max(0, ...q.map(x => x[0]));
+  const top = mostIn(q, x => x[0], 0);
   if (new Set(q.map(x => x[0]).filter(Boolean)).size < CUT_N) return 0;
   let most = 0, last = 0;
   for (const [n, a] of q) { most = Math.max(most, a); if (n === top) last = Math.max(last, a); }
@@ -11882,7 +11887,7 @@ const lanczos = (n, top) => { const u = top ? Math.PI * n / (top + 1) : 0; retur
 const jackson = (n, top) => { if (!top || !n) return 1; const N = top + 1, a = Math.PI / N; return ((N - n) * Math.cos(a * n) + Math.sin(a * n) / Math.tan(a)) / N; };
 /* each tone's factor to draw a waveform by: Lanczos's sigma factors on a cut-off series (it does not ring), 1 on any other */
 function drawFactors(T) {
-  const L = T.filter(t => !t.incoh && t.f > 0), f1 = L.length >= CUT_N ? commonF0(L, 4096) || Math.min(...L.map(t => t.f)) : 0;
+  const L = T.filter(t => !t.incoh && t.f > 0), f1 = L.length >= CUT_N ? commonF0(L, 4096) || leastIn(L, t => t.f) : 0;
   const top = f1 ? cutOff(L.map(t => [Math.round(t.f / f1), size(t)])) : 0;
   return T.map(t => (top && !t.incoh ? lanczos(t.f / f1, top) : 1));
 }
@@ -12037,7 +12042,7 @@ function sigFreq(S) {
   if (!T.length) return 0;
   if (T.length === 1) return T[0].f;
   return keyed(S, 0.5, () => {
-    const R = sigRange(S), mid = (R.lo + R.hi) / 2 - S.dc, gap = 0.1 * (R.hi - R.lo), f0 = commonF0(T, HMAX), most = Math.max(...T.map(size));
+    const R = sigRange(S), mid = (R.lo + R.hi) / 2 - S.dc, gap = 0.1 * (R.hi - R.lo), f0 = commonF0(T, HMAX), most = mostIn(T, size);
     const count = (v, wrap) => {              // the rises, as places along v
       const N = v.length, at = [];
       let armed = false;
@@ -12060,7 +12065,7 @@ function sigFreq(S) {
       return n ? n * f0 : T.reduce((a, t) => (size(t) > size(a) ? t : a)).f;
     }
     // (no period: over a hundred cycles of the slowest tone that counts)
-    const big = T.filter(t => size(t) > 0.02 * most), lo = Math.min(...big.map(t => t.f)), hi = Math.max(...big.map(t => t.f)), dt = 1 / (FINE * hi), N = Math.ceil(100 / lo / dt), strong = T.reduce((a, t) => (size(t) > size(a) ? t : a)).f;
+    const big = T.filter(t => size(t) > 0.02 * most), lo = leastIn(big, t => t.f), hi = mostIn(big, t => t.f), dt = 1 / (FINE * hi), N = Math.ceil(100 / lo / dt), strong = T.reduce((a, t) => (size(t) > size(a) ? t : a)).f;
     if (N * big.length > 2e7) return strong;
     const v = new Float64Array(N);
     for (const t of big) { const c = Math.cos(2 * Math.PI * t.f * dt), s = Math.sin(2 * Math.PI * t.f * dt); let x = t.re, y = t.im; for (let i = 0; i < N; i++) { v[i] += x; const z = x * c - y * s; y = x * s + y * c; x = z; } }
@@ -35579,7 +35584,7 @@ function customDcSignal(d, S, wired, note) {
   try {
     const f = x => customDcValue(d, x);
     // the function's slope at x, for the noise: a central difference a millionth of the signal's size wide
-    const size = Math.max(Math.abs(S.dc), ...S.tones.map(t => Math.hypot(t.re, t.im)), 1e-12), hstep = 1e-6 * size;
+    const size = mostIn(S.tones, t => Math.hypot(t.re, t.im), Math.max(Math.abs(S.dc), 1e-12)), hstep = 1e-6 * size;
     const slope = x => (f(x + hstep) - f(x - hstep)) / (2 * hstep);
     let T = S.tones, gain2;
     const sdIn = elecNoiseRms(S, 0.01, 1e10);
@@ -35650,7 +35655,7 @@ function addTone(list, f, re, im) {
   const q = list._ix.get(fkey(f));
   if (q) { q.re += re; q.im += im; } else { const t = { f, re, im }; list.push(t); list._ix.set(fkey(f), t); list._n = list.length; }
 }
-const tidy = S => { const pk = Math.max(Math.abs(S.dc), ...S.tones.map(t => Math.hypot(t.re, t.im)), 0); S.tones = S.tones.filter(t => Math.hypot(t.re, t.im) > 1e-12 * pk).sort((a, b) => a.f - b.f); return S; };
+const tidy = S => { const pk = mostIn(S.tones, t => Math.hypot(t.re, t.im), Math.abs(S.dc)); S.tones = S.tones.filter(t => Math.hypot(t.re, t.im) > 1e-12 * pk).sort((a, b) => a.f - b.f); return S; };
 /* A mod's block: each output the sum of its inputs through the mod's responses, H(f) sampled
    on its grid and read between in log f, plus the noise it adds at its output */
 function modBlock(el, K, In, set, note) {
@@ -35742,7 +35747,7 @@ function servoWave(el, eDC, eT, o) {
   if (!eT.length) return null;
   const f0 = commonF0(eT, CLIP_HMAX);
   if (!f0) return null;
-  const fmax = Math.max(...eT.map(t => t.f));
+  const fmax = mostIn(eT, t => t.f);
   let M = 256; while (M < 32 * fmax / f0) M <<= 1;
   const T = 1 / f0, dt = T / M, lim = o.lim, kd = el.kd || 0;
   // the error, its derivative part and its integral over each step, sampled once a period
@@ -35881,7 +35886,7 @@ function mixer(A, B, k) {
   }
   // the noise on each input, moved by the other's DC and tones (noise times noise left out); a
   // tone a million times weaker in power than the strongest moves too little to count
-  const strong = X => { const m = X.tones.map(t => (t.re * t.re + t.im * t.im) / 4), top = Math.max(0, ...m); return X.tones.map((t, j) => [t.f, m[j]]).filter(q => q[1] > 1e-6 * top); };
+  const strong = X => { const m = X.tones.map(t => (t.re * t.re + t.im * t.im) / 4), top = mostIn(m, q => q, 0); return X.tones.map((t, j) => [t.f, m[j]]).filter(q => q[1] > 1e-6 * top); };
   const sides = [[strong(A), B], [strong(B), A]].filter(([T, Y]) => T.length && Y.psd.some(p => p > 0));
   for (let i = 0; i < NF; i++) {
     const f = FG[i];
@@ -36002,7 +36007,7 @@ function clipSig(S, lo, hi, what, note, two = false) {
     for (let m = 0; m < v.length; m++) { v[m] += S.dc; if (v[m] < lo || v[m] > hi) held++; }
     out = noisyClocks(v, K, M, S, sd, hold, S.unit);
   } else {
-    const nmax = Math.round(Math.max(...S.tones.map(t => t.f)) / f0);
+    const nmax = Math.round(mostIn(S.tones, t => t.f) / f0);
     let M = 1024; while (M < 16 * nmax) M <<= 1;
     v = clockGrid(S.tones.map(t => [Math.round(t.f / f0), 0, t.re, t.im]), M, 1);
     for (let m = 0; m < M; m++) { v[m] += S.dc; if (v[m] < lo || v[m] > hi) held++; }
@@ -36020,7 +36025,7 @@ function noisyClocks(v, K, M, S, sd, mom, unit) {
   for (let m = 0; m < N; m++) { const r = mom(v[m]); y[m] = r.mean; g[m] = r.gain; vc += r.varc / N; free += r.gain / N; }
   const out = fromClocks(y, 3, K, M, unit);
   // (tones a millionth of the strongest say nothing, and every block after this would carry them)
-  const top = Math.max(...out.tones.map(t => Math.hypot(t.re, t.im)));
+  const top = mostIn(out.tones, t => Math.hypot(t.re, t.im));
   out.tones = out.tones.filter(t => Math.hypot(t.re, t.im) > 1e-6 * top);
   if (sd > 0) {
     const G = fromClocks(g, 3, K, M, unit), kept = G.tones.filter(t => Math.hypot(t.re, t.im) > 1e-3 * free);
@@ -36266,9 +36271,9 @@ function lightTime() {
    it by levels would leave out }, or null where levels do for all of it; F null where it is made of too many frequencies */
 const QF = new Map();
 function quickPart(S, T) {
-  const top = Math.max(0, ...S.tones.map(t => Math.hypot(t.re, t.im)));
+  const top = mostIn(S.tones, t => Math.hypot(t.re, t.im), 0);
   if (!(top > 0)) return null;
-  const at = t => 2 * Math.PI * t.f * T, q = Math.max(...S.tones.map(t => at(t) * Math.hypot(t.re, t.im) / top));
+  const at = t => 2 * Math.PI * t.f * T, q = mostIn(S.tones, t => at(t) * Math.hypot(t.re, t.im) / top);
   if (!(q > QUICK)) return null;
   // (a waveform that repeats goes whole, all its harmonics together; else each tone by its own speed)
   const f0 = S.tones.length <= 400 ? commonF0(S.tones, CYCLE / 4) : 0, whole = f0 > SLOW_HZ, on = t => whole || f0 <= SLOW_HZ && t.f > SLOW_HZ && at(t) > QUICK;
@@ -36333,10 +36338,10 @@ function steadyDrives() {
   const groups = [];
   for (const V of vars.values()) {
     const g = V.S.tones.length && groups.find(q => q.T.length && q.T.length + V.S.tones.length <= 800 && commonF0([...q.T, ...V.S.tones], CYCLE / 4));
-    if (g) { g.V.push(V); g.T.push(...V.S.tones); } else groups.push({ V: [V], T: [...V.S.tones] });
+    if (g) { g.V.push(V); g.T = g.T.concat(V.S.tones); } else groups.push({ V: [V], T: [...V.S.tones] });
   }
   return { still, groups: groups.map(({ V, T }) => {
-    const f0 = T.length ? commonF0(T, CYCLE / 4) : 0, slow = T.length ? Math.min(...T.map(t => t.f)) : 0;
+    const f0 = T.length ? commonF0(T, CYCLE / 4) : 0, slow = T.length ? leastIn(T, t => t.f) : 0;
     // (tones that share no period: moments spread over a long run of them)
     const at = V.map(v => {
       const C = f0 ? overOne(v.S, f0) : null;
@@ -36354,7 +36359,7 @@ function steadyDrives() {
 }
 /* a signal over one cycle of f0, a long series smoothed as the scope draws it */
 function overOne(S, f0) {
-  const v = new Float64Array(CYCLE).fill(S.dc), top = Math.max(...S.tones.map(t => Math.round(t.f / f0))), long = S.tones.length >= 10;
+  const v = new Float64Array(CYCLE).fill(S.dc), top = mostIn(S.tones, t => Math.round(t.f / f0)), long = S.tones.length >= 10;
   for (const t of S.tones) { const n = Math.round(t.f / f0), a = long ? Math.PI * n / (top + 1) : 0, g = a ? Math.sin(a) / a : 1; for (let m = 0; m < CYCLE; m++) { const p = 2 * Math.PI * n * (m + 0.5) / CYCLE; v[m] += g * (t.re * Math.cos(p) - t.im * Math.sin(p)); } }
   return v;
 }
@@ -36391,7 +36396,7 @@ function driveGroups() {
     const T = d.S.tones.filter(isSlow);
     if (!T.length) continue;
     const g = by.get(d.id) || { id: d.id, from: d.from, to: [], f: Infinity };
-    g.to.push(d); g.f = Math.min(g.f, ...T.map(t => t.f)); by.set(d.id, g);
+    g.to.push(d); g.f = leastIn(T, t => t.f, g.f); by.set(d.id, g);
   }
   return [...by.values()];
 }
@@ -36825,7 +36830,7 @@ function lockin(el, SigA, Ref, SigB) {
   res.inOver = res.over = res.peak * gain > LOCKIN_IN_MAX;
   // its reference: the internal oscillator, or what reaches its ref input
   if (!Ref) Ref = lockinSine(el);
-  const pk = Math.max(0, ...Ref.tones.map(t => Math.hypot(t.re, t.im)));
+  const pk = mostIn(Ref.tones, t => Math.hypot(t.re, t.im), 0);
   const fund = Ref.tones.filter(t => Math.hypot(t.re, t.im) >= 0.1 * pk).sort((a, b) => a.f - b.f)[0];
   if (!fund) { res.note = 'Its reference input carries no tone to lock to'; return res; }
   const h = Math.max(1, Math.round(el.harm)), fd = h * fund.f, th = h * (Math.atan2(fund.im, fund.re) + Math.PI / 2) - Math.PI / 2 + el.phase * Math.PI / 180;
@@ -36838,7 +36843,7 @@ function lockin(el, SigA, Ref, SigB) {
   // the noise on X (and Y): the density the mixer leaves at DC, over the equivalent bandwidth
   const sigma = Math.sqrt(mX.psd[0] * enbw);
   // what the filter lets through of everything else: the largest ripple left on X
-  const ripple = Math.max(0, ...res.outX.tones.map(t => Math.hypot(t.re, t.im)));
+  const ripple = mostIn(res.outX.tones, t => Math.hypot(t.re, t.im), 0);
   // a signal cos(wt + phi) against the reference sqrt2 cos(wt + th) gives X = cos(phi - th)/sqrt2 and, against the
   // reference turned 90 degrees, Y = sin(phi - th)/sqrt2: theta = atan2(Y, X) is how far the signal leads the reference
   const X = res.outX.dc, Y = res.outY.dc;
@@ -37200,7 +37205,7 @@ function oneCycle(S, M, fejer, raw) {
   if (!S.tones.length || S.tones.length > 400) return null;
   const f0 = commonF0(S.tones, M / 4);
   if (!f0) return null;
-  const nmax = Math.max(...S.tones.map(t => Math.round(t.f / f0))), lz = !raw && S.tones.length >= 10 ? nmax + 1 : 0;
+  const nmax = mostIn(S.tones, t => Math.round(t.f / f0)), lz = !raw && S.tones.length >= 10 ? nmax + 1 : 0;
   const v = new Float64Array(M);
   for (const t of S.tones) {
     // Fejer's factors never overshoot (for the drive's true swing); Lanczos's follow it closer (for the waveform)
@@ -37324,7 +37329,7 @@ const DRIVE_JOINT = 2048;
    first clock's moment running fastest). A long series is smoothed by Lanczos's factors, as oneCycle's is (raw: not) */
 function overClocks(S, K, M, raw) {
   const at = S.tones.map(t => clockAt(K, t.f)), dep = at.reduce((d, q) => d | (q[0] ? 1 : 0) | (q[1] ? 2 : 0), 0);
-  const top = i => Math.max(0, ...at.map(q => Math.abs(q[i]))), nm = [top(0) + 1, top(1) + 1], long = !raw && S.tones.length >= 10;
+  const top = i => mostIn(at, q => Math.abs(q[i]), 0), nm = [top(0) + 1, top(1) + 1], long = !raw && S.tones.length >= 10;
   const lz = (n, i) => { const u = long ? Math.PI * n / nm[i] : 0; return u ? Math.sin(u) / u : 1; };
   const v = new Float64Array(dep === 0 ? 1 : dep === 3 ? M * M : M).fill(S.dc);
   const cs = Float64Array.from({ length: M }, (_, m) => Math.cos(2 * Math.PI * m / M)), sn = Float64Array.from({ length: M }, (_, m) => Math.sin(2 * Math.PI * m / M));
@@ -37356,7 +37361,7 @@ function fromClocks(w, dep, K, M, unit) {
     for (let m = n ? -H : 0; m <= H; m++) { const q = (m + M) % M, s = n || m ? 2 / (M * M) : 1 / (M * M); list.push([n * K[0] + m * K[1], s * re[q], s * im[q]]); }
   }
   // (of thousands of products, those that count)
-  const mag = q => Math.hypot(q[1], q[2]), top = Math.max(...list.map(mag));
+  const mag = q => Math.hypot(q[1], q[2]), top = mostIn(list, mag);
   for (const q of list.filter(l => mag(l) > 1e-8 * top).sort((a, b) => mag(b) - mag(a)).slice(0, 4000)) put(...q);
   return tidy(out);
 }
@@ -37733,7 +37738,7 @@ function opticalAt(drives, dets) {
     const look = fn => level(fn, () => { dets.forEach((D, j) => { if (field(D)) readDet(D); }); add(); });
     look(() => atMean(null));
     for (const d of analog) if (moves(d)) for (const x of [-0.61, 0.83]) look(() => { atMean(d); setTo(d, d.S.dc + x * swingOf(d.S)); });
-    const most = dets.map((_, j) => Math.max(ref[j], ...[...seen.values()].filter(q => q.j === j).map(q => q.a)));
+    const most = dets.map((_, j) => mostIn([...seen.values()].filter(q => q.j === j), q => q.a, ref[j]));
     cols = [...seen.values()].filter(q => q.a > 1e-6 * most[q.j]).flatMap(q => [{ j: q.j, f: q.f, im: 0 }, { j: q.j, f: q.f, im: 1 }]);
     if (cols.length) { ref = null; ref = level(() => { atMean(null); if (reach) reach.mean(); }, read, reach ? reach.traceMean : undefined); }
   }
@@ -37877,6 +37882,7 @@ function opticalAt(drives, dets) {
         const Y = mine.map(([c, i]) => [c, lightOf(i)]), no = Y.find(([, y]) => y.refused);
         if (no) { R.set(detKey(D), no[1]); return; }
         P = beatsOn(P, Y);
+        if (lit(D.ch, D.el)) spanIs(P, 0, Infinity, false);         // (light, still: nothing at the least)
         P.beat = [];
       }
     }
@@ -37903,7 +37909,7 @@ function beatsOn(P, Y) {
     for (const t of y.tones) { const p = base.get(t.f); seen.add(t.f); tone(t.f, t.re - (p ? p.re : 0), t.im - (p ? p.im : 0)); }
     for (const t of P.tones) if (!seen.has(t.f)) tone(t.f, -t.re, -t.im);
   }
-  const top = Math.max(P.dc, ...L.map(q => Math.hypot(q[1], q[2])));
+  const top = mostIn(L, q => Math.hypot(q[1], q[2]), P.dc);
   for (const [f, re, im] of L) if (Math.hypot(re, im) > 1e-8 * top) { if (f > 1e-6) addTone(out.tones, f, re, im); else out.dc += re; }
   return tidy(out);
 }
@@ -38929,8 +38935,8 @@ function makeMap(Sys, others, quick) {
       const off = R.map((d, j) => {
         const T = d.T.map(t => ({ f: t.f, re: -t.re, im: -t.im }));
         for (const t of ex[j].T) addT(T, t.f, t.re, t.im);
-        const q = { dc: ex[j].dc - d.dc, mw: ex[j].mw - d.mw, T }, scale = Math.max(Math.abs(ex[j].dc), ...ex[j].T.map(t => Math.hypot(t.re, t.im)));
-        far = far || Math.max(Math.abs(q.dc), ...T.map(t => Math.hypot(t.re, t.im))) > LOOP_NEAR * scale;
+        const q = { dc: ex[j].dc - d.dc, mw: ex[j].mw - d.mw, T }, scale = mostIn(ex[j].T, t => Math.hypot(t.re, t.im), Math.abs(ex[j].dc));
+        far = far || mostIn(T, t => Math.hypot(t.re, t.im), Math.abs(q.dc)) > LOOP_NEAR * scale;
         return q;
       });
       if (far) settled = { x: whole(x).slice(), h: cell.h.map(h => h / 2), off };
@@ -38945,7 +38951,7 @@ const addT = (T, f, re, im) => { for (const t of T) if (Math.abs(t.f - f) <= 1e-
    A signal is a slow value s and the tones too quick for the step, T ([{ f, re, im }]); a block hands on both */
 function lockinRef(el, Ref) {
   // its reference as lockin() takes it: the lowest tone within a tenth of the strongest, at the harmonic asked for
-  const pk = Math.max(0, ...Ref.tones.map(t => Math.hypot(t.re, t.im)));
+  const pk = mostIn(Ref.tones, t => Math.hypot(t.re, t.im), 0);
   const fund = Ref.tones.filter(t => Math.hypot(t.re, t.im) >= 0.1 * pk).sort((a, b) => a.f - b.f)[0];
   if (!fund) return null;
   const h = Math.max(1, Math.round(el.harm)), fd = h * fund.f, th = h * (Math.atan2(fund.im, fund.re) + Math.PI / 2) - Math.PI / 2 + el.phase * Math.PI / 180;
@@ -39858,7 +39864,7 @@ function harmonics(L, f, top, least) {
     for (const [t, v] of L) { const w = lpW(h * f) * t; re += (v - dc) * Math.cos(w); im -= (v - dc) * Math.sin(w); }
     all.push({ f: h * f, re: 2 * re / n, im: 2 * im / n });
   }
-  const size = q => Math.hypot(q.re, q.im), most = Math.max(0, ...all.map(size));
+  const size = q => Math.hypot(q.re, q.im), most = mostIn(all, size, 0);
   return { dc, tones: most > least ? all.filter(q => size(q) > 1e-6 * most).sort((a, b) => size(b) - size(a)).slice(0, 64).sort((a, b) => a.f - b.f) : [] };
 }
 /* a block in time: at(inputs, t, n) its outputs at the end of a step, each { s, T }, with nothing moved; keep() takes the
@@ -46191,7 +46197,7 @@ const INST = (() => {
     for (const T of tr) if (T) T.sweep = true;
     return tr;
   }
-  const autoSpan = S => { const f = S && S.tones.filter(t => !t.incoh && t.f > 0).map(t => t.f); return f && f.length ? 3 / Math.min(...f) : 1e-3; };
+  const autoSpan = S => { const f = S && S.tones.filter(t => !t.incoh && t.f > 0).map(t => t.f); return f && f.length ? 3 / leastIn(f, q => q) : 1e-3; };
   /* how a scope draws now: its mode ('normal' goes with the bench's view, 'hold' is Normal, whatever the bench does, 'roll'
      is Roll), its signals and the time span set. { roll, span, at: the moment on show, in the drives' own seconds, null
      in the steady state, seen: is there anything slow enough in them to see move }. With the bench: the settled waveform in
@@ -46202,7 +46208,7 @@ const INST = (() => {
     const L = allOf(S), at = viewTime(), tones = L.flatMap(q => q.tones.filter(t => !t.incoh && t.f > 0)), seen = tones.filter(t => t.f * CLOCK.rate <= SLOW_HZ * (1 + 1e-9));
     const roll = mode === 'roll' || mode !== 'hold' && at !== null && seen.length > 0, s = span / CLOCK.rate, see = at !== null && seen.length > 0;
     if (!roll || at === null) return { roll, at, seen: see, span: span > 0 ? span : roll && !tones.length ? 10 : autoSpan(L.find(q => q.tones.some(t => !t.incoh && t.f > 0)) || L[0]) };
-    return { roll, at, seen: see, span: s >= 1 && s <= 60 ? span : Math.min(60, Math.max(CLOCK.slow ? 12 : 1, seen.length && !CLOCK.slow ? 3 / (Math.min(...seen.map(t => t.f)) * CLOCK.rate) : 10)) * CLOCK.rate };
+    return { roll, at, seen: see, span: s >= 1 && s <= 60 ? span : Math.min(60, Math.max(CLOCK.slow ? 12 : 1, seen.length && !CLOCK.slow ? 3 / (leastIn(seen, t => t.f) * CLOCK.rate) : 10)) * CLOCK.rate };
   }
   /* a signal as a scope with samples dt apart draws it: at(t) → its level at t, and what the tones too fast to draw take it
      between there (null with none). Kept by the signal, for the views that ask at every frame */
@@ -46216,7 +46222,7 @@ const INST = (() => {
     const w = slow.map(q => 2 * Math.PI * q.f);
     // a fast tone that is a low harmonic of one drawn (a square's or a comparator's edges) is the sharpness of an edge the trace
     // already draws as steep as a pixel allows, not a band: only the rest (a fast carrier, light beating) is drawn as one
-    const f1 = slow.length ? Math.min(...slow.map(q => q.f)) : 0;
+    const f1 = slow.length ? leastIn(slow, q => q.f) : 0;
     const edge = q => !q.incoh && f1 > 0 && q.f / f1 <= 200 && Math.abs(q.f / f1 - Math.round(q.f / f1)) < 1e-6;
     const env = sigEnvelope(S, q => quick(q) && !edge(q));
     const at = t => {
@@ -46245,7 +46251,7 @@ const INST = (() => {
   }
   /* where a triggered sweep starts: the first moment, in one period of the slowest tone, at which the signal crosses the
      level the way asked ('rise' or 'fall'); none (a level it never reaches, or no tone at all) and it runs free, from 0 */
-  const slowest = S => { const f = S ? S.tones.filter(t => !t.incoh && t.f > 0).map(t => t.f) : []; return f.length ? Math.min(...f) : 0; };
+  const slowest = S => { const f = S ? S.tones.filter(t => !t.incoh && t.f > 0).map(t => t.f) : []; return f.length ? leastIn(f, q => q) : 0; };
   function trigAt(S, how, lev) {
     const f1 = slowest(S);
     if (!(how === 'rise' || how === 'fall') || !f1) return { t0: 0, ok: false };
@@ -46341,7 +46347,7 @@ const INST = (() => {
     const range = (T, set) => {
       if (set && set.vdiv > 0) return [set.off - DIV_Y / 2 * set.vdiv, set.off + DIV_Y / 2 * set.vdiv];
       const vals = roll ? T.rows.flatMap(r => [r[2] - r[4], r[3] + r[4]]) : [Math.min(...(T.lo || T.v)) - T.sd, Math.max(...(T.hi || T.v)) + T.sd];
-      let lo = Math.min(...vals), hi = Math.max(...vals);
+      let lo = leastIn(vals, q => q), hi = mostIn(vals, q => q);
       // a trace with no swing at all (a steady level, no noise) sits mid-screen with a tenth of its level either side
       const flat = !(hi - lo > 1e-12 * Math.max(1e-12, Math.abs(lo), Math.abs(hi)));
       // and a ripple under a percent of the level is not blown up to fill the screen: drawn flat at the level, as a bench scope's
@@ -46451,8 +46457,8 @@ const INST = (() => {
     const log = st.scale !== 'linear', rbw = Math.max(1e-3, st.rbw || 1000), dB = v => 10 * Math.log10(Math.max(v, 1e-30)), u = S && S.unit === 'A' ? 'A' : 'V';
     const fs = S ? S.tones.filter(t => t.f > 0).map(t => t.f) : [];
     // the frequency span: set, or round the tones (a decade either side on log, from 0 on linear)
-    let f1 = st.fmin > 0 ? st.fmin : log ? (fs.length ? Math.min(...fs) / 10 : 10) : 0;
-    let f2 = st.fmax > 0 ? st.fmax : fs.length ? Math.max(...fs) * (log ? 10 : 1.15) : 1e6;
+    let f1 = st.fmin > 0 ? st.fmin : log ? (fs.length ? leastIn(fs, q => q) / 10 : 10) : 0;
+    let f2 = st.fmax > 0 ? st.fmax : fs.length ? mostIn(fs, q => q) * (log ? 10 : 1.15) : 1e6;
     if (log) { f1 = Math.max(1e-2, Math.min(f1, f2 / 10)); f2 = Math.min(1e10, Math.max(f2, f1 * 10)); } else if (!(f2 > f1)) f2 = f1 + 1;
     const xOf = f => log ? Math.log10(f) : f, x1 = xOf(Math.max(f1, log ? 1e-2 : 0)), x2 = xOf(f2), N = 400;
     const fAt = k => log ? Math.pow(10, x1 + (x2 - x1) * k / (N - 1)) : f1 + (f2 - f1) * k / (N - 1);
@@ -46462,8 +46468,8 @@ const INST = (() => {
     let lo, hi;
     if (st.dbdiv > 0) { hi = st.ref; lo = st.ref - 10 * st.dbdiv; }
     else {
-      hi = Math.ceil((Math.max(-200, ...floor, ...tones.map(t => t.db)) + 6) / 10) * 10;
-      lo = Math.max(hi - 140, Math.floor((Math.min(...floor, ...tones.map(t => t.db), hi - 20) - 6) / 10) * 10);
+      hi = Math.ceil((mostIn(tones, t => t.db, mostIn(floor, q => q, -200)) + 6) / 10) * 10;
+      lo = Math.max(hi - 140, Math.floor((leastIn(tones, t => t.db, leastIn(floor, q => q, hi - 20)) - 6) / 10) * 10);
       if (!isFinite(hi)) { hi = 0; lo = -140; }
     }
     const sy = { kind: 'plain', title: 'dB' + u + (st.dbdiv > 0 ? ', ' + st.dbdiv + ' dB/div' : '') };
@@ -92862,7 +92868,7 @@ function wireAutosave() {
 }
 // Generated by build.mjs from news.mjs: what the page shows under Help › What’s new. Do not edit: add an entry in news.mjs.
 const NEWS = [
-  ["1.1","12 October 2026",["The <b>Pound-Drever-Hall example in Gaussian beams or Rays</b> says that its loop is solved only in the diffracted field. The page stopped answering there and could take its tab down.","A <b>servo with a high gain</b> holds its light where the loop is stable, and a slow drive beside it leaves the ripple its gain allows. Gains above about 1 a step used to end dark or off the lock, and slow ripples came out up to twice or half their size.","A <b>Pound-Drever-Hall lock</b> on a cavity is worked out in about half the time.","<b>Servo locks on the bench</b>: the bench stands where a servo’s loop ends, so a locked photodetector has one reading, and the bench’s other drives keep their averages and sidebands beside it. A bench saved with its lock engaged opens locked; Loop › Open shows it unlocked.","In Slow motion, <b>Follow › Servo lock</b> plays the loop closing in 8 s, with the scope in step.","A servo <b>levels out a modulator</b> on its beam, slow or quick, as far as its loop gain allows. The modulator was left at its mean.","A driven <b>steering mirror</b> or <b>frequency-modulated laser</b> draws its light in the diffracted field in Steady state. The bench stopped drawing there.","RF lenses are <b>no longer made to order</b> for now, so their panels no longer offer a quote. Designing them, and checking whether they can be made, work as before.","<b>Steady state, Live and Slow motion</b>: a bench with something driven has a switch at its foot for how it is seen in time. Steady state shows the average over a cycle, in the light drawn and on every photodiode, screen and camera. Live is real time. Slow motion slows any drive to a cycle in 4 s, and light modulated at gigahertz is seen going along the beam. The bench, its detectors and the scope show the same moment.","A photodiode behind a driven modulator reads the <b>true average</b> and what it swings between, at any speed of the drive. It read the light at the drive’s average voltage where the drive was slow.","The <b>oscilloscope</b> goes with the bench’s view: the settled waveform in Steady state, rolling in Live and Slow motion. Its Mode still holds it to Normal or Roll.","In 3D a circuit node’s <b>BNC tee lies flat on the table</b>, its third arm out to the side its cable leaves by. That arm stood up, with its cable looping over.","A mirror changed from <b>steering to a piezo</b> moves with the wire it already had.","A new <b>Photodetector</b> is our own <b>PDVA-Si</b>: its housing in 3D and in the trace, its 2.4 × 2.8 mm chip, the eight gains of its knob and its 3.3 V output, mounted connectors up or knob up. Model in its panel gives the general one. The photodetectors on your benches stay as they are.","A photodetector’s or photodiode’s <b>active area</b> can be a rectangle.","A <b>photodiode beside a beam’s middle</b> reads the part of the beam that lands on it. A beam of 2 mm radius centred 0.9 mm from a 1 mm diode reads 0.080 of its power, where it read 0.13, or 0.32 in the diffracted field.","The lid and base of a <b>photodetector’s housing</b> stop light over the whole housing; their width and depth were swapped.","<b>Fast drives</b>: a modulator, laser, fibre stretcher or chip phase shifter wired to a generator now makes sidebands once its signal is quick against the light’s time across the bench, as its built-in drive does. A 20 MHz phase modulator before a path difference of 1 m reads a beat from either, where a generator gave none. Slow and fast drives work together.","<b>Shifted light in free space</b> (an EOM’s sidebands, an AOM’s order) now gains the phase of its own frequency over its path. A phase modulator before a Michelson with unequal arms gives the beat it should, where it gave none, and in the diffracted field weak sidebands are no longer dropped. Only benches with an EOM or AOM read differently; the PDH example’s diffracted-field signal moves by a few per cent.","<b>Save to cloud</b> asks where in a window of your folders: open one, make a new one, or take a team’s. <b>Make a copy</b> asks there too, and <b>File › Open from Files…</b> opens a bench from the same folders."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],559],
+  ["1.1","12 October 2026",["<b>Two choppers and a modulator</b> in one beam are read by a photodiode, where the panel stayed on “being worked out”.","The <b>Pound-Drever-Hall example in Gaussian beams or Rays</b> says that its loop is solved only in the diffracted field. The page stopped answering there and could take its tab down.","A <b>servo with a high gain</b> holds its light where the loop is stable, and a slow drive beside it leaves the ripple its gain allows. Gains above about 1 a step used to end dark or off the lock, and slow ripples came out up to twice or half their size.","A <b>Pound-Drever-Hall lock</b> on a cavity is worked out in about half the time.","<b>Servo locks on the bench</b>: the bench stands where a servo’s loop ends, so a locked photodetector has one reading, and the bench’s other drives keep their averages and sidebands beside it. A bench saved with its lock engaged opens locked; Loop › Open shows it unlocked.","In Slow motion, <b>Follow › Servo lock</b> plays the loop closing in 8 s, with the scope in step.","A servo <b>levels out a modulator</b> on its beam, slow or quick, as far as its loop gain allows. The modulator was left at its mean.","A driven <b>steering mirror</b> or <b>frequency-modulated laser</b> draws its light in the diffracted field in Steady state. The bench stopped drawing there.","RF lenses are <b>no longer made to order</b> for now, so their panels no longer offer a quote. Designing them, and checking whether they can be made, work as before.","<b>Steady state, Live and Slow motion</b>: a bench with something driven has a switch at its foot for how it is seen in time. Steady state shows the average over a cycle, in the light drawn and on every photodiode, screen and camera. Live is real time. Slow motion slows any drive to a cycle in 4 s, and light modulated at gigahertz is seen going along the beam. The bench, its detectors and the scope show the same moment.","A photodiode behind a driven modulator reads the <b>true average</b> and what it swings between, at any speed of the drive. It read the light at the drive’s average voltage where the drive was slow.","The <b>oscilloscope</b> goes with the bench’s view: the settled waveform in Steady state, rolling in Live and Slow motion. Its Mode still holds it to Normal or Roll.","In 3D a circuit node’s <b>BNC tee lies flat on the table</b>, its third arm out to the side its cable leaves by. That arm stood up, with its cable looping over.","A mirror changed from <b>steering to a piezo</b> moves with the wire it already had.","A new <b>Photodetector</b> is our own <b>PDVA-Si</b>: its housing in 3D and in the trace, its 2.4 × 2.8 mm chip, the eight gains of its knob and its 3.3 V output, mounted connectors up or knob up. Model in its panel gives the general one. The photodetectors on your benches stay as they are.","A photodetector’s or photodiode’s <b>active area</b> can be a rectangle.","A <b>photodiode beside a beam’s middle</b> reads the part of the beam that lands on it. A beam of 2 mm radius centred 0.9 mm from a 1 mm diode reads 0.080 of its power, where it read 0.13, or 0.32 in the diffracted field.","The lid and base of a <b>photodetector’s housing</b> stop light over the whole housing; their width and depth were swapped.","<b>Fast drives</b>: a modulator, laser, fibre stretcher or chip phase shifter wired to a generator now makes sidebands once its signal is quick against the light’s time across the bench, as its built-in drive does. A 20 MHz phase modulator before a path difference of 1 m reads a beat from either, where a generator gave none. Slow and fast drives work together.","<b>Shifted light in free space</b> (an EOM’s sidebands, an AOM’s order) now gains the phase of its own frequency over its path. A phase modulator before a Michelson with unequal arms gives the beat it should, where it gave none, and in the diffracted field weak sidebands are no longer dropped. Only benches with an EOM or AOM read differently; the PDH example’s diffracted-field signal moves by a few per cent."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],560],
   ["1.0","28 September 2026",["The free edition. An <b>examples gallery</b> with a picture of each bench, and a search.","<b>Guided tours</b>: focus a laser beam, and build a Michelson interferometer, step by step on a tab of their own.","<b>Earlier versions</b> (Open ▾): this browser keeps copies of your project as you work, and before you open something else.","<b>Embed</b> a live bench in a web page or course notes, from the Share link dialog.","A shared link opens with a bar to keep the bench, or go straight back to your own work.","A <b>Cite</b> button, and a licence page.","Short pulses, nonlinear optics, vapour cells and optical traps are no longer beta: each is now checked on the validation page. Polarisation spectroscopy, optical lattices and the gas damping of levitated particles stay in beta until they are checked too.","An <b>Experimental features</b> switch (under the toolbar): new features arrive there, off until you turn them on, before they reach beta.","<b>Photonic circuits</b> (experimental): grating couplers, directional couplers, MMIs, rings, phase shifters and on-chip photodiodes, joined by waveguides on a green palette, with a spectrum view; TE near 1550 nm, checked on the validation page against closed forms and SAX.","A <b>validation page</b> that runs JEKray against published results and independent codes in your browser. Vapour cells now use Alcock et al.’s vapour pressures, which put about 2.5% fewer atoms in a rubidium cell at 50 °C than before."],null,10],
   ["Before 1.0","23–27 September 2026",["Beams split where they cross an element’s edge: the part that misses carries on.","Aberration analysis across the field: Seidel and Zernike terms, spot diagrams, field curvature and distortion, with the chief ray aimed through the stop.","Nonlinear optics (beta): frequency doubling in PPLN and PPKTP, self-phase modulation and solitons in fibre.","Atoms and traps (beta): rubidium, caesium and potassium vapour cells, saturated absorption, Zeeman shifts (DAVLL, Faraday filters, polarisation spectroscopy), dipole traps, lattices, tweezers and levitated particles.","Short pulses (beta): spectral phase through glass, prisms, gratings, chirped mirrors and fibre; compressors and stretchers.","Lasers that settle at their output power; fibre subsystems with PM and multimode fibre and amplifiers.","Higher-order modes (Hermite–Gauss, Laguerre–Gauss, vortices) and SLM masks.","An optimiser over several parameters and goals, and tolerancing.","Tabs of benches joined by link planes; share links; an AI assistant guide; background tracing for big benches."],null,9]
 ];

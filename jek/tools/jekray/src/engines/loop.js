@@ -12,6 +12,7 @@ import { throughCavity, viaCavity } from './pd-cavity.js';
 import { QPD_CH, detectorReading } from './fibre-face.js';
 import { pkey, portsOf } from './fibre.js';
 import { ELEC, ELEC_IN, ELEC_KINDS, actFactors, factorsH, isDet, isLaser, solve } from './elec.js';
+import { mostIn } from '../core/waveform.js';
 import { num } from '../core/maths.js';
 import { clamp } from '../../../shared/core/limits.js';
 import { TEST_MODE } from '../../../shared/core/runtime.js';
@@ -387,8 +388,8 @@ function makeMap(Sys, others, quick) {
       const off = R.map((d, j) => {
         const T = d.T.map(t => ({ f: t.f, re: -t.re, im: -t.im }));
         for (const t of ex[j].T) addT(T, t.f, t.re, t.im);
-        const q = { dc: ex[j].dc - d.dc, mw: ex[j].mw - d.mw, T }, scale = Math.max(Math.abs(ex[j].dc), ...ex[j].T.map(t => Math.hypot(t.re, t.im)));
-        far = far || Math.max(Math.abs(q.dc), ...T.map(t => Math.hypot(t.re, t.im))) > LOOP_NEAR * scale;
+        const q = { dc: ex[j].dc - d.dc, mw: ex[j].mw - d.mw, T }, scale = mostIn(ex[j].T, t => Math.hypot(t.re, t.im), Math.abs(ex[j].dc));
+        far = far || mostIn(T, t => Math.hypot(t.re, t.im), Math.abs(q.dc)) > LOOP_NEAR * scale;
         return q;
       });
       if (far) settled = { x: whole(x).slice(), h: cell.h.map(h => h / 2), off };
@@ -403,7 +404,7 @@ const addT = (T, f, re, im) => { for (const t of T) if (Math.abs(t.f - f) <= 1e-
    A signal is a slow value s and the tones too quick for the step, T ([{ f, re, im }]); a block hands on both */
 function lockinRef(el, Ref) {
   // its reference as lockin() takes it: the lowest tone within a tenth of the strongest, at the harmonic asked for
-  const pk = Math.max(0, ...Ref.tones.map(t => Math.hypot(t.re, t.im)));
+  const pk = mostIn(Ref.tones, t => Math.hypot(t.re, t.im), 0);
   const fund = Ref.tones.filter(t => Math.hypot(t.re, t.im) >= 0.1 * pk).sort((a, b) => a.f - b.f)[0];
   if (!fund) return null;
   const h = Math.max(1, Math.round(el.harm)), fd = h * fund.f, th = h * (Math.atan2(fund.im, fund.re) + Math.PI / 2) - Math.PI / 2 + el.phase * Math.PI / 180;
@@ -1316,7 +1317,7 @@ function harmonics(L, f, top, least) {
     for (const [t, v] of L) { const w = lpW(h * f) * t; re += (v - dc) * Math.cos(w); im -= (v - dc) * Math.sin(w); }
     all.push({ f: h * f, re: 2 * re / n, im: 2 * im / n });
   }
-  const size = q => Math.hypot(q.re, q.im), most = Math.max(0, ...all.map(size));
+  const size = q => Math.hypot(q.re, q.im), most = mostIn(all, size, 0);
   return { dc, tones: most > least ? all.filter(q => size(q) > 1e-6 * most).sort((a, b) => size(b) - size(a)).slice(0, 64).sort((a, b) => a.f - b.f) : [] };
 }
 /* a block in time: at(inputs, t, n) its outputs at the end of a step, each { s, T }, with nothing moved; keep() takes the

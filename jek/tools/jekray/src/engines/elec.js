@@ -5,7 +5,7 @@ import { hooks } from '../core/hooks.js';
 import { STUDY } from '../core/study.js';
 import { fmtHz, fmtHzApart } from '../core/format.js';
 import { C_MM, MODS } from '../core/modulators.js';
-import { clockAt, clockGrid, clocksOf, commonF0, sigRange, spanIs, spanOf, spanOn } from '../core/waveform.js';
+import { clockAt, clockGrid, clocksOf, commonF0, leastIn, mostIn, sigRange, spanIs, spanOf, spanOn } from '../core/waveform.js';
 import { SB_MAX, combLost, driveMean, elecFft } from '../core/fastdrive.js';
 import { hornGeom, pdResp, responsivity, rfBeam } from '../core/rf.js';
 import { num } from '../core/maths.js';
@@ -295,7 +295,7 @@ function customDcSignal(d, S, wired, note) {
   try {
     const f = x => customDcValue(d, x);
     // the function's slope at x, for the noise: a central difference a millionth of the signal's size wide
-    const size = Math.max(Math.abs(S.dc), ...S.tones.map(t => Math.hypot(t.re, t.im)), 1e-12), hstep = 1e-6 * size;
+    const size = mostIn(S.tones, t => Math.hypot(t.re, t.im), Math.max(Math.abs(S.dc), 1e-12)), hstep = 1e-6 * size;
     const slope = x => (f(x + hstep) - f(x - hstep)) / (2 * hstep);
     let T = S.tones, gain2;
     const sdIn = elecNoiseRms(S, 0.01, 1e10);
@@ -366,7 +366,7 @@ function addTone(list, f, re, im) {
   const q = list._ix.get(fkey(f));
   if (q) { q.re += re; q.im += im; } else { const t = { f, re, im }; list.push(t); list._ix.set(fkey(f), t); list._n = list.length; }
 }
-const tidy = S => { const pk = Math.max(Math.abs(S.dc), ...S.tones.map(t => Math.hypot(t.re, t.im)), 0); S.tones = S.tones.filter(t => Math.hypot(t.re, t.im) > 1e-12 * pk).sort((a, b) => a.f - b.f); return S; };
+const tidy = S => { const pk = mostIn(S.tones, t => Math.hypot(t.re, t.im), Math.abs(S.dc)); S.tones = S.tones.filter(t => Math.hypot(t.re, t.im) > 1e-12 * pk).sort((a, b) => a.f - b.f); return S; };
 /* A mod's block: each output the sum of its inputs through the mod's responses, H(f) sampled
    on its grid and read between in log f, plus the noise it adds at its output */
 function modBlock(el, K, In, set, note) {
@@ -458,7 +458,7 @@ export function servoWave(el, eDC, eT, o) {
   if (!eT.length) return null;
   const f0 = commonF0(eT, CLIP_HMAX);
   if (!f0) return null;
-  const fmax = Math.max(...eT.map(t => t.f));
+  const fmax = mostIn(eT, t => t.f);
   let M = 256; while (M < 32 * fmax / f0) M <<= 1;
   const T = 1 / f0, dt = T / M, lim = o.lim, kd = el.kd || 0;
   // the error, its derivative part and its integral over each step, sampled once a period
@@ -597,7 +597,7 @@ function mixer(A, B, k) {
   }
   // the noise on each input, moved by the other's DC and tones (noise times noise left out); a
   // tone a million times weaker in power than the strongest moves too little to count
-  const strong = X => { const m = X.tones.map(t => (t.re * t.re + t.im * t.im) / 4), top = Math.max(0, ...m); return X.tones.map((t, j) => [t.f, m[j]]).filter(q => q[1] > 1e-6 * top); };
+  const strong = X => { const m = X.tones.map(t => (t.re * t.re + t.im * t.im) / 4), top = mostIn(m, q => q, 0); return X.tones.map((t, j) => [t.f, m[j]]).filter(q => q[1] > 1e-6 * top); };
   const sides = [[strong(A), B], [strong(B), A]].filter(([T, Y]) => T.length && Y.psd.some(p => p > 0));
   for (let i = 0; i < NF; i++) {
     const f = FG[i];
@@ -718,7 +718,7 @@ function clipSig(S, lo, hi, what, note, two = false) {
     for (let m = 0; m < v.length; m++) { v[m] += S.dc; if (v[m] < lo || v[m] > hi) held++; }
     out = noisyClocks(v, K, M, S, sd, hold, S.unit);
   } else {
-    const nmax = Math.round(Math.max(...S.tones.map(t => t.f)) / f0);
+    const nmax = Math.round(mostIn(S.tones, t => t.f) / f0);
     let M = 1024; while (M < 16 * nmax) M <<= 1;
     v = clockGrid(S.tones.map(t => [Math.round(t.f / f0), 0, t.re, t.im]), M, 1);
     for (let m = 0; m < M; m++) { v[m] += S.dc; if (v[m] < lo || v[m] > hi) held++; }
@@ -736,7 +736,7 @@ function noisyClocks(v, K, M, S, sd, mom, unit) {
   for (let m = 0; m < N; m++) { const r = mom(v[m]); y[m] = r.mean; g[m] = r.gain; vc += r.varc / N; free += r.gain / N; }
   const out = fromClocks(y, 3, K, M, unit);
   // (tones a millionth of the strongest say nothing, and every block after this would carry them)
-  const top = Math.max(...out.tones.map(t => Math.hypot(t.re, t.im)));
+  const top = mostIn(out.tones, t => Math.hypot(t.re, t.im));
   out.tones = out.tones.filter(t => Math.hypot(t.re, t.im) > 1e-6 * top);
   if (sd > 0) {
     const G = fromClocks(g, 3, K, M, unit), kept = G.tones.filter(t => Math.hypot(t.re, t.im) > 1e-3 * free);
@@ -982,9 +982,9 @@ function lightTime() {
    it by levels would leave out }, or null where levels do for all of it; F null where it is made of too many frequencies */
 const QF = new Map();
 function quickPart(S, T) {
-  const top = Math.max(0, ...S.tones.map(t => Math.hypot(t.re, t.im)));
+  const top = mostIn(S.tones, t => Math.hypot(t.re, t.im), 0);
   if (!(top > 0)) return null;
-  const at = t => 2 * Math.PI * t.f * T, q = Math.max(...S.tones.map(t => at(t) * Math.hypot(t.re, t.im) / top));
+  const at = t => 2 * Math.PI * t.f * T, q = mostIn(S.tones, t => at(t) * Math.hypot(t.re, t.im) / top);
   if (!(q > QUICK)) return null;
   // (a waveform that repeats goes whole, all its harmonics together; else each tone by its own speed)
   const f0 = S.tones.length <= 400 ? commonF0(S.tones, CYCLE / 4) : 0, whole = f0 > SLOW_HZ, on = t => whole || f0 <= SLOW_HZ && t.f > SLOW_HZ && at(t) > QUICK;
@@ -1049,10 +1049,10 @@ export function steadyDrives() {
   const groups = [];
   for (const V of vars.values()) {
     const g = V.S.tones.length && groups.find(q => q.T.length && q.T.length + V.S.tones.length <= 800 && commonF0([...q.T, ...V.S.tones], CYCLE / 4));
-    if (g) { g.V.push(V); g.T.push(...V.S.tones); } else groups.push({ V: [V], T: [...V.S.tones] });
+    if (g) { g.V.push(V); g.T = g.T.concat(V.S.tones); } else groups.push({ V: [V], T: [...V.S.tones] });
   }
   return { still, groups: groups.map(({ V, T }) => {
-    const f0 = T.length ? commonF0(T, CYCLE / 4) : 0, slow = T.length ? Math.min(...T.map(t => t.f)) : 0;
+    const f0 = T.length ? commonF0(T, CYCLE / 4) : 0, slow = T.length ? leastIn(T, t => t.f) : 0;
     // (tones that share no period: moments spread over a long run of them)
     const at = V.map(v => {
       const C = f0 ? overOne(v.S, f0) : null;
@@ -1070,7 +1070,7 @@ export function steadyDrives() {
 }
 /* a signal over one cycle of f0, a long series smoothed as the scope draws it */
 function overOne(S, f0) {
-  const v = new Float64Array(CYCLE).fill(S.dc), top = Math.max(...S.tones.map(t => Math.round(t.f / f0))), long = S.tones.length >= 10;
+  const v = new Float64Array(CYCLE).fill(S.dc), top = mostIn(S.tones, t => Math.round(t.f / f0)), long = S.tones.length >= 10;
   for (const t of S.tones) { const n = Math.round(t.f / f0), a = long ? Math.PI * n / (top + 1) : 0, g = a ? Math.sin(a) / a : 1; for (let m = 0; m < CYCLE; m++) { const p = 2 * Math.PI * n * (m + 0.5) / CYCLE; v[m] += g * (t.re * Math.cos(p) - t.im * Math.sin(p)); } }
   return v;
 }
@@ -1107,7 +1107,7 @@ function driveGroups() {
     const T = d.S.tones.filter(isSlow);
     if (!T.length) continue;
     const g = by.get(d.id) || { id: d.id, from: d.from, to: [], f: Infinity };
-    g.to.push(d); g.f = Math.min(g.f, ...T.map(t => t.f)); by.set(d.id, g);
+    g.to.push(d); g.f = leastIn(T, t => t.f, g.f); by.set(d.id, g);
   }
   return [...by.values()];
 }
@@ -1541,7 +1541,7 @@ function lockin(el, SigA, Ref, SigB) {
   res.inOver = res.over = res.peak * gain > LOCKIN_IN_MAX;
   // its reference: the internal oscillator, or what reaches its ref input
   if (!Ref) Ref = lockinSine(el);
-  const pk = Math.max(0, ...Ref.tones.map(t => Math.hypot(t.re, t.im)));
+  const pk = mostIn(Ref.tones, t => Math.hypot(t.re, t.im), 0);
   const fund = Ref.tones.filter(t => Math.hypot(t.re, t.im) >= 0.1 * pk).sort((a, b) => a.f - b.f)[0];
   if (!fund) { res.note = 'Its reference input carries no tone to lock to'; return res; }
   const h = Math.max(1, Math.round(el.harm)), fd = h * fund.f, th = h * (Math.atan2(fund.im, fund.re) + Math.PI / 2) - Math.PI / 2 + el.phase * Math.PI / 180;
@@ -1554,7 +1554,7 @@ function lockin(el, SigA, Ref, SigB) {
   // the noise on X (and Y): the density the mixer leaves at DC, over the equivalent bandwidth
   const sigma = Math.sqrt(mX.psd[0] * enbw);
   // what the filter lets through of everything else: the largest ripple left on X
-  const ripple = Math.max(0, ...res.outX.tones.map(t => Math.hypot(t.re, t.im)));
+  const ripple = mostIn(res.outX.tones, t => Math.hypot(t.re, t.im), 0);
   // a signal cos(wt + phi) against the reference sqrt2 cos(wt + th) gives X = cos(phi - th)/sqrt2 and, against the
   // reference turned 90 degrees, Y = sin(phi - th)/sqrt2: theta = atan2(Y, X) is how far the signal leads the reference
   const X = res.outX.dc, Y = res.outY.dc;
@@ -1916,7 +1916,7 @@ function oneCycle(S, M, fejer, raw) {
   if (!S.tones.length || S.tones.length > 400) return null;
   const f0 = commonF0(S.tones, M / 4);
   if (!f0) return null;
-  const nmax = Math.max(...S.tones.map(t => Math.round(t.f / f0))), lz = !raw && S.tones.length >= 10 ? nmax + 1 : 0;
+  const nmax = mostIn(S.tones, t => Math.round(t.f / f0)), lz = !raw && S.tones.length >= 10 ? nmax + 1 : 0;
   const v = new Float64Array(M);
   for (const t of S.tones) {
     // Fejer's factors never overshoot (for the drive's true swing); Lanczos's follow it closer (for the waveform)
@@ -2040,7 +2040,7 @@ const DRIVE_JOINT = 2048;
    first clock's moment running fastest). A long series is smoothed by Lanczos's factors, as oneCycle's is (raw: not) */
 function overClocks(S, K, M, raw) {
   const at = S.tones.map(t => clockAt(K, t.f)), dep = at.reduce((d, q) => d | (q[0] ? 1 : 0) | (q[1] ? 2 : 0), 0);
-  const top = i => Math.max(0, ...at.map(q => Math.abs(q[i]))), nm = [top(0) + 1, top(1) + 1], long = !raw && S.tones.length >= 10;
+  const top = i => mostIn(at, q => Math.abs(q[i]), 0), nm = [top(0) + 1, top(1) + 1], long = !raw && S.tones.length >= 10;
   const lz = (n, i) => { const u = long ? Math.PI * n / nm[i] : 0; return u ? Math.sin(u) / u : 1; };
   const v = new Float64Array(dep === 0 ? 1 : dep === 3 ? M * M : M).fill(S.dc);
   const cs = Float64Array.from({ length: M }, (_, m) => Math.cos(2 * Math.PI * m / M)), sn = Float64Array.from({ length: M }, (_, m) => Math.sin(2 * Math.PI * m / M));
@@ -2072,7 +2072,7 @@ function fromClocks(w, dep, K, M, unit) {
     for (let m = n ? -H : 0; m <= H; m++) { const q = (m + M) % M, s = n || m ? 2 / (M * M) : 1 / (M * M); list.push([n * K[0] + m * K[1], s * re[q], s * im[q]]); }
   }
   // (of thousands of products, those that count)
-  const mag = q => Math.hypot(q[1], q[2]), top = Math.max(...list.map(mag));
+  const mag = q => Math.hypot(q[1], q[2]), top = mostIn(list, mag);
   for (const q of list.filter(l => mag(l) > 1e-8 * top).sort((a, b) => mag(b) - mag(a)).slice(0, 4000)) put(...q);
   return tidy(out);
 }
@@ -2449,7 +2449,7 @@ function opticalAt(drives, dets) {
     const look = fn => level(fn, () => { dets.forEach((D, j) => { if (field(D)) readDet(D); }); add(); });
     look(() => atMean(null));
     for (const d of analog) if (moves(d)) for (const x of [-0.61, 0.83]) look(() => { atMean(d); setTo(d, d.S.dc + x * swingOf(d.S)); });
-    const most = dets.map((_, j) => Math.max(ref[j], ...[...seen.values()].filter(q => q.j === j).map(q => q.a)));
+    const most = dets.map((_, j) => mostIn([...seen.values()].filter(q => q.j === j), q => q.a, ref[j]));
     cols = [...seen.values()].filter(q => q.a > 1e-6 * most[q.j]).flatMap(q => [{ j: q.j, f: q.f, im: 0 }, { j: q.j, f: q.f, im: 1 }]);
     if (cols.length) { ref = null; ref = level(() => { atMean(null); if (reach) reach.mean(); }, read, reach ? reach.traceMean : undefined); }
   }
@@ -2593,6 +2593,7 @@ function opticalAt(drives, dets) {
         const Y = mine.map(([c, i]) => [c, lightOf(i)]), no = Y.find(([, y]) => y.refused);
         if (no) { R.set(detKey(D), no[1]); return; }
         P = beatsOn(P, Y);
+        if (lit(D.ch, D.el)) spanIs(P, 0, Infinity, false);         // (light, still: nothing at the least)
         P.beat = [];
       }
     }
@@ -2619,7 +2620,7 @@ function beatsOn(P, Y) {
     for (const t of y.tones) { const p = base.get(t.f); seen.add(t.f); tone(t.f, t.re - (p ? p.re : 0), t.im - (p ? p.im : 0)); }
     for (const t of P.tones) if (!seen.has(t.f)) tone(t.f, -t.re, -t.im);
   }
-  const top = Math.max(P.dc, ...L.map(q => Math.hypot(q[1], q[2])));
+  const top = mostIn(L, q => Math.hypot(q[1], q[2]), P.dc);
   for (const [f, re, im] of L) if (Math.hypot(re, im) > 1e-8 * top) { if (f > 1e-6) addTone(out.tones, f, re, im); else out.dc += re; }
   return tidy(out);
 }

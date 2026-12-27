@@ -1,5 +1,10 @@
 import { elecFft } from './fastdrive.js';
 
+/* the greatest and the least that of(x) comes to over a list, from m on. A signal can have tens of thousands of tones, more
+   than a call takes arguments: Math.max(...tones) over them is an error, not a number */
+export const mostIn = (L, of, m = -Infinity) => { for (const x of L) m = Math.max(m, of(x)); return m; };
+export const leastIn = (L, of, m = Infinity) => { for (const x of L) m = Math.min(m, of(x)); return m; };
+
 /* ==========================================================================
    What a signal's waveform comes to
    A signal is a DC level and tones ({ dc, tones: [{ f, re, im }] }, each Re((re + i im) e^{i 2 pi f t})). Everything that says
@@ -13,7 +18,7 @@ export function commonF0(T, hmax) {
   const fs = [...new Set(T.filter(t => t.f > 0).map(t => t.f))].sort((a, b) => a - b);
   if (!fs.length) return 0;
   const top = fs[fs.length - 1];
-  const b = Math.min(fs[0], ...fs.slice(1).map((f, i) => f - fs[i]).filter(d => d > 1e-9 * top));
+  const b = leastIn(fs.slice(1).map((f, i) => f - fs[i]).filter(d => d > 1e-9 * top), d => d, fs[0]);
   const ok = g => fs.every(f => { const n = f / g; return Math.abs(n - Math.round(n)) <= 1e-9 * Math.max(1, n); });
   for (let k = 1; b / k >= top / hmax * (1 - 1e-9); k++) if (ok(b / k)) return b / k;
   return 0;
@@ -58,7 +63,7 @@ export function spanOn(from, to, k = 1, add = 0, met = true) { const q = spanOf(
    stops short. One that has died away is the waveform itself and is left as it is, however many tones it has. */
 const CUT_N = 10, CUT_SIZE = 1e-3;
 const cutOff = q => {                       // (q: [[harmonic, size], …])
-  const top = Math.max(0, ...q.map(x => x[0]));
+  const top = mostIn(q, x => x[0], 0);
   if (new Set(q.map(x => x[0]).filter(Boolean)).size < CUT_N) return 0;
   let most = 0, last = 0;
   for (const [n, a] of q) { most = Math.max(most, a); if (n === top) last = Math.max(last, a); }
@@ -69,7 +74,7 @@ const lanczos = (n, top) => { const u = top ? Math.PI * n / (top + 1) : 0; retur
 const jackson = (n, top) => { if (!top || !n) return 1; const N = top + 1, a = Math.PI / N; return ((N - n) * Math.cos(a * n) + Math.sin(a * n) / Math.tan(a)) / N; };
 /* each tone's factor to draw a waveform by: Lanczos's sigma factors on a cut-off series (it does not ring), 1 on any other */
 export function drawFactors(T) {
-  const L = T.filter(t => !t.incoh && t.f > 0), f1 = L.length >= CUT_N ? commonF0(L, 4096) || Math.min(...L.map(t => t.f)) : 0;
+  const L = T.filter(t => !t.incoh && t.f > 0), f1 = L.length >= CUT_N ? commonF0(L, 4096) || leastIn(L, t => t.f) : 0;
   const top = f1 ? cutOff(L.map(t => [Math.round(t.f / f1), size(t)])) : 0;
   return T.map(t => (top && !t.incoh ? lanczos(t.f / f1, top) : 1));
 }
@@ -224,7 +229,7 @@ export function sigFreq(S) {
   if (!T.length) return 0;
   if (T.length === 1) return T[0].f;
   return keyed(S, 0.5, () => {
-    const R = sigRange(S), mid = (R.lo + R.hi) / 2 - S.dc, gap = 0.1 * (R.hi - R.lo), f0 = commonF0(T, HMAX), most = Math.max(...T.map(size));
+    const R = sigRange(S), mid = (R.lo + R.hi) / 2 - S.dc, gap = 0.1 * (R.hi - R.lo), f0 = commonF0(T, HMAX), most = mostIn(T, size);
     const count = (v, wrap) => {              // the rises, as places along v
       const N = v.length, at = [];
       let armed = false;
@@ -247,7 +252,7 @@ export function sigFreq(S) {
       return n ? n * f0 : T.reduce((a, t) => (size(t) > size(a) ? t : a)).f;
     }
     // (no period: over a hundred cycles of the slowest tone that counts)
-    const big = T.filter(t => size(t) > 0.02 * most), lo = Math.min(...big.map(t => t.f)), hi = Math.max(...big.map(t => t.f)), dt = 1 / (FINE * hi), N = Math.ceil(100 / lo / dt), strong = T.reduce((a, t) => (size(t) > size(a) ? t : a)).f;
+    const big = T.filter(t => size(t) > 0.02 * most), lo = leastIn(big, t => t.f), hi = mostIn(big, t => t.f), dt = 1 / (FINE * hi), N = Math.ceil(100 / lo / dt), strong = T.reduce((a, t) => (size(t) > size(a) ? t : a)).f;
     if (N * big.length > 2e7) return strong;
     const v = new Float64Array(N);
     for (const t of big) { const c = Math.cos(2 * Math.PI * t.f * dt), s = Math.sin(2 * Math.PI * t.f * dt); let x = t.re, y = t.im; for (let i = 0; i < N; i++) { v[i] += x; const z = x * c - y * s; y = x * s + y * c; x = z; } }

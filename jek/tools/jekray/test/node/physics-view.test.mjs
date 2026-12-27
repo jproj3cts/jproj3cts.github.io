@@ -32,6 +32,10 @@ const src = o => ({ type: 'source', id: 'L', name: 'L', x: -100, y: 0, angle: 0,
 const eom = o => ({ type: 'eom', id: 'M', name: 'M', x: 0, y: 0, angle: 0, emode: 'amplitude', bias: 0, vpi: VPI, fm: 1000, beta: 0, length: 6, ...o });
 const det = o => ({ type: 'detector', id: 'P', name: 'P', x: 200, y: 0, angle: 180, length: 5, gain: 1000, bandwidth: 1e12, material: 'custom', resp: 1, vmax: 100, dark: 0, ...o });
 
+const { screenStats } = await import('../../src/engines/screen-stats.js');
+const { popRun, popGroups, popGroupCut, popSources } = await import('../../src/engines/beam-tree.js');
+const { diffraction } = await import('../../src/engines/pd-cavity.js');
+const { shownBeams } = await import('../../src/engines/travel.js');
 const C = 299792458e3;
 const slowly = (f, cyc, fn) => { const was = { ...CLOCK }; try { Object.assign(CLOCK, { on: new Map([['G', null]]), slow: true, rate: 1 / (4 * f) }); for (const c of cyc) { CLOCK.at = 4 * c; traceScene(); fn(c / f, c); } } finally { Object.assign(CLOCK, was); } };
 const law = v => (1 + Math.cos(Math.PI * v / VPI)) / 2;
@@ -78,5 +82,23 @@ test('two drives: slow motion follows one, the quicker other at its mean', () =>
   bench([src(), eom(), eom({ id: 'M2', name: 'M2', x: 50 }), det(), gen(1e6), gen(1e9, { id: 'H', name: 'H' })], [], [['G', 'M', 'mod'], ['H', 'M2', 'mod']]);
   slowly(1e6, CYC, T => {
     near(shownReading(getEl('P')).mw, MEAN * law(AMP * Math.sin(2 * Math.PI * 1e6 * (T - 200 / C))), 0.01, 'the detector');
+  });
+});
+const wall = o => ({ type: 'screen', id: 'W', name: 'W', x: 200, y: 0, angle: 180, length: 10, absorb: true, ...o });
+const FIELD = { rays: false, envelope: false, field: true };
+for (const [name, light, read] of [['Gaussian beams', undefined, () => screenStats(getEl('W')).power], ['the diffracted field', FIELD, () => diffraction(getEl('W')).power]]) test('a screen shows the same moment: ' + name, () => {
+  const f = 1e9;
+  bench([src({ pol: 's' }), eom(), wall(), gen(f)], [], [['G', 'M', 'mod']], light);
+  let k0 = 0;
+  slowly(f, [0], () => { k0 = read() / law(AMP * Math.sin(2 * Math.PI * f * (0 - 200 / C))); });
+  slowly(f, CYC, T => { const p = read(), want = k0 * law(AMP * Math.sin(2 * Math.PI * f * (T - 200 / C))); assert.ok(Math.abs(p - want) < 0.01 * k0, name + ', ' + p + ' against ' + want); });
+});
+test('the diffracted field is the same wave down the beam', () => {
+  const f = 3e9;
+  bench([src({ pol: 's' }), eom(), wall(), gen(f)], [], [['G', 'M', 'mod']], FIELD);
+  slowly(f, CYC.slice(0, 3), T => {
+    const G = popGroups(popRun(shownBeams(), popSources(), {}).segs).filter(g => g.lead.b.x0 > -1e-6);
+    assert.equal(G.length, 1, 'its sidebands drawn as one light');
+    for (const x of [10, 60, 110, 190]) near(popGroupCut(G[0], x).gain, law(AMP * Math.sin(2 * Math.PI * f * (T - x / C))), 0.02, 'at ' + x + ' mm');
   });
 });

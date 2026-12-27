@@ -1,3 +1,4 @@
+import { C_MM } from '../core/modulators.js';
 import { meshMark } from '../core/stl.js';
 import { accuracyKey } from '../state/accuracy.js';
 import { fanEdge } from '../core/fan-edge.js';
@@ -262,7 +263,7 @@ function sliceKey(item, per) {
   let k = 'sl|' + (per || 0) + '|' + item.members.indexOf(item.lead);
   for (const m of item.members) {
     if (!m.fk) return null;
-    k += '|' + m.fk + ',' + (m.b.gpl || 0) + ',' + (m.b.ng || 0) + ',' + (m.boost || 1) + ',' + m.coh;
+    k += '|' + m.fk + ',' + (m.b.gpl || 0) + ',' + (m.b.ng || 0) + ',' + (m.boost || 1) + ',' + m.coh + (m.b.turns ? ',' + m.b.turns + ',' + m.b.J + ',' + !!m.b.endEl : '');
   }
   return k;
 }
@@ -948,6 +949,13 @@ export function popGroupCut(item, t) {
   if (all.some(m => !real.includes(m) && peak(m) > 1e-4 * P)) C.top = Math.min(C.top, max(groupCut({ lead: item.lead, members: real }, t, cuts).I) || Infinity);
   return C;
 }
+const turnedJ = (J, a) => { const c = Math.cos(a), s = Math.sin(a); return [J[0] * c - J[1] * s, J[0] * s + J[1] * c, J[2] * c - J[3] * s, J[2] * s + J[3] * c]; };
+/* a cut whose field holds its own polarisation (segVec), turned; a round one's Jones vector is turned instead */
+function turnCut(k, a) {
+  if (!k.re2) return k;
+  const c = Math.cos(a), s = Math.sin(a), of = (re, im) => [re.map((v, i) => v * c - im[i] * s), re.map((v, i) => v * s + im[i] * c)], [re, im] = of(k.re, k.im), [re2, im2] = of(k.re2, k.im2);
+  return Object.assign({}, k, { re, im, re2, im2 });
+}
 function groupCut(item, t, cuts) {
   const L = item.lead.b, exLx = -L.dy, exLy = L.dx;
   const Px = L.x0 + L.dx * t, Py = L.y0 + L.dy * t;
@@ -959,9 +967,12 @@ function groupCut(item, t, cuts) {
     if (tm < -1e-9 || tm > b.len + 1e-9) continue;
     const c = cuts.get(m) || m.leg.cutC(clamp(tm, 0, b.len));
     cuts.set(m, c);
+    // (an offset seen at a moment, engines/travel.js: its phase is given at the beam's end, and here the light is that much
+    // earlier on its way)
+    const turns = b.turns ? 2 * Math.PI * ((b.turns * ((b.endEl ? b.len3 || b.len : 0) - tm) * (b.ng || b.n) / C_MM) % 1) : 0;
     const x0 = -b.dy * ox + b.dx * oy, cx = exLx * -b.dy + exLy * b.dx, cz = exLx * b.dx + exLy * b.dy;
     const reach = Math.abs(x0) + Math.max(2.5 * c.w, 1.3 * popCutExtent(c));
-    parts.push({ c, x0, cx, cz, reach, dz: b.dx * L.dx + b.dy * L.dy, J: popJ(b), par: b.par, wJ: popWJ(b) * (m.boost || 1), kn: c.k, L: (b.gpl || 0) + (b.ng || b.n) * tm + lagOf(m.src) });
+    parts.push({ c: turns ? turnCut(c, turns) : c, x0, cx, cz, reach, dz: b.dx * L.dx + b.dy * L.dy, J: turns ? turnedJ(popJ(b), turns) : popJ(b), par: b.par, wJ: popWJ(b) * (m.boost || 1), kn: c.k, L: (b.gpl || 0) + (b.ng || b.n) * tm + lagOf(m.src) });
     // as wide as the light really is: after a mask or an edge the pilot is an embedded
     // Gaussian, narrower than the light by its M, and drawing to its width cut the light off
     Yg = Math.max(Yg, reach); wMax = Math.max(wMax, c.w);

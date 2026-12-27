@@ -1,3 +1,4 @@
+import { momentTag } from './travel.js';
 import { refIndex } from '../core/glass.js';
 import { C_SI, HPL, KB } from '../core/cells.js';
 import { EPS0, HBAR, TRAP_ATOMS, gasDamping, particleOf, sphereMass, swingHz, waterDamping } from '../core/traps.js';
@@ -20,7 +21,7 @@ import { pctOfSources, statsCache } from './pd-cavity.js';
 export const binCache = new Map();
 
 /* the key carries the binning settings, so a change shows up at once */
-export const binKey = el => el.id + '|' + el.binWidth + '|' + (el.binInterp !== false);
+export const binKey = el => el.id + '|' + el.binWidth + '|' + (el.binInterp !== false) + momentTag();
 
 export function binnedField(el) {
   return screenFigKept(binCache, 'B|' + binKey(el), binKey(el), () => binnedFieldRaw(el));

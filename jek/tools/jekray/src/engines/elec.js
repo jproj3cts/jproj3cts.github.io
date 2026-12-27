@@ -1844,7 +1844,7 @@ function fieldLevelMw(el, ch) {
   // (a study that can wait asks for its levels too, once: what did not come is worked out here)
   const S = STUDY.step, here = S && !(S.waits && !S.asked.has('level|' + key));
   if (here || TEST_MODE && !S || FL.failed || !hooks.fieldWorker()) {
-    const v = levelOf(el, detectorField(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep })));
+    const v = levelOf(el, detectorField(el, popRun(J.beams, J.srcs, { keep: J.keep })));
     FL.got.set(key, v); FL.cavs.set(key, FL.at = cavitiesOff(el));
     return pick(v) + scatOnDet(el, ch);
   }
@@ -1874,7 +1874,7 @@ function askLevels() {
 export function detLevels(states) {
   return states.map(({ sets, ids }, i) => (hooks.jobSaid({ level: i + 1, of: states.length }), withOptics(() => {
     for (const [id, ch, del] of sets) { const e = getEl(id); if (!e) continue; Object.assign(e, ch); for (const k of del) delete e[k]; }
-  }, () => ids.map(id => { const el = getEl(id), J = el && popScreenPrep(el); return J ? levelOf(el, detectorField(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep }))) : levelOf(el, { mw: 0 }); }))));
+  }, () => ids.map(id => { const el = getEl(id), J = el && popScreenPrep(el); return J ? levelOf(el, detectorField(el, popRun(J.beams, J.srcs, { keep: J.keep }))) : levelOf(el, { mw: 0 }); }))));
 }
 /* how far off its cavities the light last read at a level was (cavitiesOff), kept with the level */
 const levelCavs = () => FL.at;

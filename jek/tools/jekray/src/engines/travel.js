@@ -1,5 +1,7 @@
 import { C_MM } from '../core/modulators.js';
+import { viewTime } from '../state/clock.js';
 import { slowHz } from './elec.js';
+import { lastTrace } from './trace.js';
 
 /* ==========================================================================
    A quick drive's light at one moment. A drive that turns while light crosses the bench is written on it as sidebands
@@ -76,3 +78,42 @@ export function travelling(B, T) {
   return Object.defineProperty(out, 'base', { value: B });
 }
 const withEnd = (q, b) => (b.endSurf ? Object.defineProperty(q, 'endSurf', { value: b.endSurf, enumerable: false }) : q);
+
+/* ---------- the same for a field ----------
+   A field is not told by its power: where two ways meet, their sidebands add into fringes that run. So the light is handed
+   to the field engine, and to a screen's figures, with each offset turned to the moment on show, and offsets whose beats
+   can be seen as one light: what adds light of one laser then adds the sidebands too, at that moment, whatever ways they
+   came. Offsets too far apart to be seen beating stay lights of their own, which add as powers */
+/* which offsets go together at slowHz: offset -> its light's name, '' for the laser's own */
+function lightsOf(L) {
+  const F = [...new Set(L.map(b => b.fo || 0))].sort((a, b) => a - b);
+  if (F.length < 2) return null;
+  const lim = slowHz() * (1 + 1e-9), sets = [[F[0]]];
+  for (let i = 1; i < F.length; i++) if (F[i] - F[i - 1] <= lim) sets.at(-1).push(F[i]); else sets.push([F[i]]);
+  if (sets.length === F.length) return null;
+  return new Map(sets.flatMap(S => S.map(f => [f, S.includes(0) ? '' : '@' + S[0]])));
+}
+/* beams, or arrivals at a face, L as they are at time T, one for one: L itself where no beat is seen. A field's phase goes on
+   as e^(i 2 pi fo T), and J is its conjugate. at: how the offset's phase still turns along a drawn beam (groupCut) */
+export function atMoment(L, T) {
+  const K = L && T !== null && lightsOf(L);
+  if (!K) return L;
+  return L.map(b => {
+    const fo = b.fo || 0;
+    if (!fo) return b;
+    const a = -2 * Math.PI * ((fo * T) % 1), c = Math.cos(a), s = Math.sin(a), J = b.J;
+    const q = Object.assign({}, b, { coh: (b.coh || '').replace(/@[^#]*/, K.get(fo)), turns: fo });
+    if (J) q.J = [J[0] * c - J[1] * s, J[0] * s + J[1] * c, J[2] * c - J[3] * s, J[2] * s + J[3] * c];
+    return withEnd(q, b);
+  });
+}
+/* the bench's beams for its drawn field and its screens; the trace's own but while a quick drive is seen moving */
+let shownMemo = { B: null, T: null, hz: 0, out: null };
+export function shownBeams() {
+  const B = lastTrace && lastTrace.beams, T = viewTime();
+  if (!B || T === null) return B;
+  if (shownMemo.B !== B || shownMemo.T !== T || shownMemo.hz !== slowHz()) shownMemo = { B, T, hz: slowHz(), out: atMoment(B, T) };
+  return shownMemo.out;
+}
+/* what tells the light of one moment from another's in a key, where the trace alone does not: '' where it does */
+export const momentTag = () => { const B = lastTrace && lastTrace.beams; return shownBeams() === B ? '' : '|T' + viewTime(); };

@@ -1,3 +1,4 @@
+import { shownBeams } from '../engines/travel.js';
 import { particleAz } from '../core/traps.js';
 import { SPEC_L, SPEC_W } from '../parts/spectrometer.js';
 import { ccdHeight, ccdWidth } from '../parts/ccd.js';
@@ -5026,7 +5027,7 @@ function lightOnTab() {
 function volLater(bb) {
   const srcs = popSources();
   if (!srcs.length || !lightOnTab()) { fieldCutShown(null); return { data: null, busy: false }; }
-  const pk = popKeyOf(lastTrace.beams, srcs), key = volKey(pk, project.tab, volLightBox(bb, lastTrace.beams, srcs));
+  const pk = popKeyOf(shownBeams(), srcs), key = volKey(pk, project.tab, volLightBox(bb, lastTrace.beams, srcs));
   if (VOL.cache.has(key)) { const d = VOL.cache.get(key); fieldCutShown(pk, d.cut); return { data: d, busy: false }; }
   let cut = null, said = null;
   const keep = d => volKeep(key, d);
@@ -5039,7 +5040,7 @@ function volLater(bb) {
   if (pool && pool.length > 1 && fieldWorker()) {
     if (VOL.job !== key) {
       VOL.job = key; VOL.t0 = performance.now();
-      const proj = fwProject(), n = pool.length, tab = project.tab, beams = lastTrace.beams; 
+      const proj = fwProject(), n = pool.length, tab = project.tab, beams = shownBeams(); 
       // the bench's field run once (the page may have it already), then each worker carries on its share
       // (the render workers load the bench meanwhile)
       for (const W of pool) swAsk(W, proj, {}, 'warm').catch(() => {});
@@ -5049,7 +5050,7 @@ function volLater(bb) {
         const segs = R && R.segs; cut = R && runLeftOut(R); said = R && runSaid(R);
         // (the bench moved on while the run was awaited, another opened over it: its segments are no longer this bench's,
         // and the volume is asked for again from where the bench is now)
-        if (!segs || lastTrace.beams !== beams || segs.some(sg => !sg.src)) return [null];
+        if (!segs || shownBeams() !== beams || segs.some(sg => !sg.src)) return [null];
         const shares = volShare(segs, tab, n, bb), mates = volPartners(segs, tab);
         const pack = sg => ({ i: sg.i, eng: sg.eng, F0: sg.F0, src: sg.src.id, root: sg.root, boost: sg.boost, coh: sg.coh });
         return Promise.all(shares.map((share, part) => {
@@ -5079,7 +5080,7 @@ function volLater(bb) {
     }
     return { data: null, busy: true };
   }
-  const R = popState.key === pk && popState.result && !popState.result.slim ? popState.result : popRun(lastTrace.beams, srcs, {});
+  const R = popState.key === pk && popState.result && !popState.result.slim ? popState.result : popRun(shownBeams(), srcs, {});
   return { data: keep(Object.assign(volData(R.segs, project.tab, bb), { said: runSaid(R) })), busy: false };
 }
 

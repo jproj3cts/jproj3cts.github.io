@@ -1,3 +1,4 @@
+import { shownBeams } from './travel.js';
 import { fanEdge, fanEdgeIsAuto } from '../core/fan-edge.js';
 import { accN } from '../state/accuracy.js';
 import { refIndex } from '../core/glass.js';
@@ -128,7 +129,8 @@ export const litFaces = ids => Object.fromEntries(ids.map(getEl).filter(el => el
 export function popScreenPrep(el) {
   // (the diffracted field is the Field model's: in the others nothing is read from it)
   if (lightMode() !== 'field') return null;
-  const B = lastTrace.beams || [];
+  // (a screen shows the moment on show; what reads beats, or gathers light over them, takes each offset's light apart)
+  const B = (el.type === 'screen' ? shownBeams() : lastTrace.beams) || [];
   const a = el.angle * deg, nX = Math.cos(a), nY = Math.sin(a);
   const arrive = [];
   B.forEach((b, i) => { if (b.endEl === el.id && b.dx * nX + b.dy * nY < 0) arrive.push(i); });
@@ -151,7 +153,7 @@ export function popScreenPrep(el) {
   // where the light lands, reads the same beams elsewhere on it; and each laser's power, which the figures and a sensor's
   // watts are in)
   const key = el.id + '|' + readFaceAt(el) + '|' + popKeyOf(kept, srcs, B) + JSON.stringify(srcs.map(e => { const r = splitRoot(e); return [beamOn(e), r.name, sourceMw(r)]; })) + '|mw' + kept.map(b => b.lmw || 0) + (el.trap && el.trap !== 'none' ? '|trap' + JSON.stringify([el.trap, el.trapF, el.trapMat, el.trapR, el.trapRho, el.trapMed, el.trapP, el.trapT, el.trapShape, el.trapLen]) : '');
-  return { keep, srcs, key };
+  return { keep, srcs, key, beams: B };
 }
 
 /* A trap's shape from the field itself: along the beam, where the light is brightest (a

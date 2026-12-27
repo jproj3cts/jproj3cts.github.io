@@ -1,3 +1,4 @@
+import { shownBeams } from '../engines/travel.js';
 import { reachHeld } from '../core/geometry.js';
 import { spmAsked } from '../core/pulses.js';
 import { V, future, project, selectedId } from '../state/project.js';
@@ -648,7 +649,7 @@ function sweepRef(list, n, period) {
   putStep(list, 0, n, period);
   traceScene();
   // (every source whose light could reach this tab at one of the steps, not only those that do at the first)
-  const light = popKeyOf(lastTrace.beams, popSourcesJoined()), key = light + '|' + sweepVol.boxKey(), faces = litFaces(fieldReadouts().map(e => e.id));
+  const light = popKeyOf(shownBeams(), popSourcesJoined()), key = light + '|' + sweepVol.boxKey(), faces = litFaces(fieldReadouts().map(e => e.id));
   list.forEach(([el, path], k) => setParam(el, path, saved[k])); CLOCK.at = at;
   traceBack(back);
   return { key, light, n, period, shape: sweepShapes(list), tab: project.tab, faces };
@@ -885,7 +886,7 @@ export function sampleShown() {
   // would wait out its 4 s)
   const in3d = srcs.length ? sweepVol.shown() : null;
   if (in3d === false) return false;
-  if (in3d === null && srcs.length && lastTrace && (popKeyOf(lastTrace.beams, srcs) !== popState.key || !popState.result)) return false;
+  if (in3d === null && srcs.length && lastTrace && (popKeyOf(shownBeams(), srcs) !== popState.key || !popState.result)) return false;
   return !popScreenState.jobs.size;
 }
 /* how long a render has left: the time its steps have taken so far, on average, for each left */
@@ -1067,7 +1068,7 @@ function renderSweepFrames(list, onDone) {
       const srcs = popSources();
       // (the bench's field, and in 3D its volume: a step with only one of them would be worked out live as it played)
       // (what is there already is this step's from here on)
-      if (srcs.length) { const pk = popKeyOf(lastTrace.beams, srcs); if (!fieldFrames.bench.has(pk) || !sweepVol.has(pk)) all = false; else { sweepVol.mark(pk); stepClaim('bench', pk); } }
+      if (srcs.length) { const pk = popKeyOf(shownBeams(), srcs); if (!fieldFrames.bench.has(pk) || !sweepVol.has(pk)) all = false; else { sweepVol.mark(pk); stepClaim('bench', pk); } }
       // (a step kept without its trap is not this step's whole once the screen's Trap tab is open)
       const traps = trapScreens();
       for (const scr of fieldReadouts()) { const J = all && popScreenPrep(scr); if (J && (!fieldFrames.screens.has(J.key) || (traps.includes(scr.id) && fieldFrames.screens.get(J.key).trapLeft))) all = false; else if (J) stepClaim('screens', J.key); }
@@ -1140,7 +1141,7 @@ function renderSweepFrames(list, onDone) {
         if (srcs.length) {
           traceScene();
           if (MODS.packs.size) { await modsReady(); if (!live()) return; }
-          const key = popKeyOf(lastTrace.beams, srcs), beams = lastTrace.beams;
+          const key = popKeyOf(shownBeams(), srcs), beams = shownBeams();
           if (sweepVol.has(key)) sweepVol.mark(key);
           // (one kept already is this step's, counted with what the step keeps if an earlier run left it)
           if (fieldFrames.bench.has(key)) stepClaim('bench', key, undefined, true);
@@ -1204,11 +1205,11 @@ function renderSweepFrames(list, onDone) {
       const srcs = popSources();
       if (srcs.length) {
         traceScene();
-        const key = popKeyOf(lastTrace.beams, srcs);
+        const key = popKeyOf(shownBeams(), srcs);
         if (fieldFrames.bench.has(key)) stepClaim('bench', key, undefined, true);
         if (!fieldFrames.bench.has(key)) {
           timing(i); job.stage = 'the bench';
-          const R = yield* run(popRunGen(lastTrace.beams, srcs, { draw: true, light: true, per: popPerFor(lastTrace.beams, srcs) }));
+          const R = yield* run(popRunGen(shownBeams(), srcs, { draw: true, light: true, per: popPerFor(shownBeams(), srcs) }));
           keepFrame(fieldFrames.bench, key, runSlim(R));
           requestRender();
         }
@@ -1227,7 +1228,7 @@ function renderSweepFrames(list, onDone) {
         if (J && fieldFrames.screens.has(J.key)) stepClaim('screens', J.key, undefined, true);
         if (!J || fieldFrames.screens.has(J.key)) continue;
         timing(i); job.stage = scr.name;
-        const R = yield* run(popRunGen(lastTrace.beams, J.srcs, { keep: J.keep }));
+        const R = yield* run(popRunGen(J.beams, J.srcs, { keep: J.keep }));
         traceScene();
         keepFrame(fieldFrames.screens, J.key, popDiffraction(scr, R));
       }
@@ -1513,7 +1514,7 @@ function renderOnPool(pool, list, n, cyc, job, onDone) {
 /* a rendered bench field, put back together against the trace the page has for it, the first time it is drawn */
 export function benchFrame(key) {
   const f = fieldFrames.bench.get(key);
-  if (f && f.packed) { const u = fwUnpackRun(f.packed, lastTrace.beams); if (f.preview) u.preview = true; return stepSwap('bench', key, u); }
+  if (f && f.packed) { const u = fwUnpackRun(f.packed, shownBeams()); if (f.preview) u.preview = true; return stepSwap('bench', key, u); }
   return f;
 }
 
@@ -1523,7 +1524,7 @@ let wholeKept = { key: null, beams: null, R: null };
 export function benchWhole(key) {
   const f = popState.key === key && popState.result ? popState.result : benchFrame(key);
   if (f && !f.slim) return f;
-  if (wholeKept.key !== key || wholeKept.beams !== lastTrace.beams) wholeKept = { key, beams: lastTrace.beams, R: popRun(lastTrace.beams, popSources(), {}) };
+  if (wholeKept.key !== key || wholeKept.beams !== shownBeams()) wholeKept = { key, beams: shownBeams(), R: popRun(shownBeams(), popSources(), {}) };
   return wholeKept.R;
 }
 

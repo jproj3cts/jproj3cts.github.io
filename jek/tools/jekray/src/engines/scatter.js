@@ -84,7 +84,7 @@ function particlePrep(el) {
     + '|trap' + JSON.stringify([el.trap, el.trapMat, el.trapR, el.trapMed, ...(el.trapMed === 'air' ? [el.trapP, el.trapT] : []), el.trapShape, el.trapLen, el.scatDx || 0, el.scatDy || 0, el.scatDz || 0])
     // (not its density, nor its temperature and pressure unless it is in air, whose index they set: no light depends on them)
     + '|mw' + kept.map(b => b.lmw || 0);       // (the answer is in watts and kelvin, so the light's power is part of what it is for)
-  return { keep, srcs, key };
+  return { keep, srcs, key, beams: B };
 }
 /* a point of the trap frame with the particle's three offsets (um) added */
 const offsetBy = (el, p) => [p[0] + (el.scatDx || 0) * 1e-3, p[1] + (el.scatDy || 0) * 1e-3, p[2] + (el.scatDz || 0) * 1e-3];

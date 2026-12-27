@@ -1,3 +1,4 @@
+import { shownBeams } from './travel.js';
 import { BEAM_Z, mkCanvas } from '../core/constants.js';
 import { clamp } from '../../../shared/core/limits.js';
 import { accN } from '../state/accuracy.js';
@@ -5,7 +6,7 @@ import { splitRoot } from '../core/coherence.js';
 import { deg } from '../core/maths.js';
 import { project } from '../state/project.js';
 import { allSources, beamOn, fieldDec, lightOf } from '../state/elements.js';
-import { lastTrace, sourceMw } from './trace.js';
+import { sourceMw } from './trace.js';
 import { interpL, popInside, popRadii, popStats, qdht } from './field.js';
 import { field2Between, field2I, field2Propagate, field2Slope, fieldComps, popStats2 } from './field2d.js';
 import { POP_ROWS, POP_SLICES, popGroupAhead, popGroupCut, popKeyOf, popRun, segW } from './beam-tree.js';
@@ -616,23 +617,23 @@ export function volDispLine(V) {
 const fieldPointCache = { key: '', R: null };
 export function fieldAtPoint(X, Y) {
   const srcs = allSources().filter(beamOn);
-  const key = popKeyOf(lastTrace.beams, srcs);
-  if (fieldPointCache.key !== key) { fieldPointCache.key = key; fieldPointCache.R = popRun(lastTrace.beams, srcs); }
+  const key = popKeyOf(shownBeams(), srcs);
+  if (fieldPointCache.key !== key) { fieldPointCache.key = key; fieldPointCache.R = popRun(shownBeams(), srcs); }
   const parts = closeupPrep(fieldPointCache.R.segs, X, Y, 1e-3);
   return closeupAt(parts, X, Y);
 }
 /* The close-up's caption numbers for a square view span mm across, centred on (X, Y) */
 export function closeupInfoAt(X, Y, span) {
   const srcs = allSources().filter(beamOn);
-  const key = popKeyOf(lastTrace.beams, srcs);
-  if (fieldPointCache.key !== key) { fieldPointCache.key = key; fieldPointCache.R = popRun(lastTrace.beams, srcs); }
+  const key = popKeyOf(shownBeams(), srcs);
+  if (fieldPointCache.key !== key) { fieldPointCache.key = key; fieldPointCache.R = popRun(shownBeams(), srcs); }
   return closeupImage(fieldPointCache.R.segs, { cx: X, cy: Y, s: 240 / span, W: 240, H: 240, tab: project.tab }, 2, false).info;
 }
 /* Intensities along a line, prepared once for the whole of it */
 export function fieldAlongLine(x0, y0, x1, y1, n) {
   const srcs = allSources().filter(beamOn);
-  const key = popKeyOf(lastTrace.beams, srcs);
-  if (fieldPointCache.key !== key) { fieldPointCache.key = key; fieldPointCache.R = popRun(lastTrace.beams, srcs); }
+  const key = popKeyOf(shownBeams(), srcs);
+  if (fieldPointCache.key !== key) { fieldPointCache.key = key; fieldPointCache.R = popRun(shownBeams(), srcs); }
   const parts = closeupPrep(fieldPointCache.R.segs, 0.5 * (x0 + x1), 0.5 * (y0 + y1), 0.5 * Math.hypot(x1 - x0, y1 - y0) + 1e-4);
   const out = [];
   for (let i = 0; i <= n; i++) out.push(closeupAt(parts, x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n).I);

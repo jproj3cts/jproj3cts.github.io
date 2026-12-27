@@ -1,3 +1,5 @@
+import { viewTime } from '../state/clock.js';
+import { atMoment } from './travel.js';
 import { pdArea, pdGain, pdLimit } from '../core/pd-model.js';
 import { BEAM_Z } from '../core/constants.js';
 import { clamp } from '../../../shared/core/limits.js';
@@ -1500,7 +1502,7 @@ export function twoPaths(el) {
    each across the whole face's height: coh, the fields added; inc, the powers added; cross, how deep the fringes between
    one launch's beams run there. The same figures a screen's rays give (screenStats, binnedField), mW. */
 export function gaussScreen(el, nb, rays, bins) {
-  const arr = faceArrivals(el), R = rays || [];
+  const arr = atMoment(faceArrivals(el), viewTime()), R = rays || [];
   if (!arr.length && !R.length) return null;
   const a = el.length / 2, G = groupsOf(arr), NV = 128, n = nb || 96;
   let lo = Infinity, hi = -Infinity, vlo = Infinity, vhi = -Infinity;

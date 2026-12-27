@@ -195,3 +195,8 @@ Met by that agent:
 - **FB-106** number, small. Two cells pasted into a thickness (100 and 131) are 100131 nm.
 - **FB-107** small. A band of one wavelength has an empty plot in the PDF; a 100-layer mirror's curve is flat at 100% where its table says 37.454% (right 5.4); "9 runs in 10" and Design's table and foot round the
   last digit differently (1.355, 1.356).
+
+Fifth round, merged: FB-103 b4b45023 (JEKion and JEKcad had it too) · FB-101, FB-104 7c0cc0be · FB-105 536aa74f · FB-106 9b872cca · FB-107 58485ffb.
+The owner's eight decisions, merged: the films' published n and k (3a8c7f43 to b7ce0aba); FB-37, FB-69 2235c900 · FB-16 9150463e · FB-17, FB-42 bbe7f884 · FB-47 a43c5f7d · FB-46 a9d6a3f3 ·
+FB-19, FB-20, FB-21, FB-61, FB-66, FB-95 1b5eb7ed · FB-40, FB-49, FB-93, FB-94 208842fd. Both to be checked by agents who built none of it.
+Known and said on the page: a 100-layer mirror can have lines too narrow to find, so its R min can be wrong.

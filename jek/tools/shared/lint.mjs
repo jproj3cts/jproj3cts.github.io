@@ -26,10 +26,10 @@ export function scopesOf(ast) {
   const S = new Map(), add = (node, n) => { if (!S.has(node)) S.set(node, new Set()); S.get(node).add(n); };
   const names = (p, out) => { if (!p) return out; switch (p.type) { case 'Identifier': out.push(p.name); break; case 'ObjectPattern': for (const q of p.properties) names(q.type === 'RestElement' ? q.argument : q.value, out); break; case 'ArrayPattern': for (const q of p.elements) names(q, out); break; case 'RestElement': names(p.argument, out); break; case 'AssignmentPattern': names(p.left, out); break; } return out; };
   walk.fullAncestor(ast, (node, st, anc) => {
-    const up = re => { for (let i = anc.length - 1; i >= 0; i--) if (re.test(anc[i].type)) return anc[i]; };
+    const up = (re, i = anc.length - 1) => { for (; i >= 0; i--) if (re.test(anc[i].type)) return anc[i]; };
     if (node.type === 'VariableDeclaration') { const sc = node.kind === 'var' ? up(/Function|Program/) : up(/BlockStatement|Program|For(In|Of)?Statement|SwitchStatement|CatchClause|Function/); for (const d of node.declarations) for (const n of names(d.id, [])) add(sc, n); }
-    else if (/Function/.test(node.type)) { for (const p of node.params) for (const n of names(p, [])) add(node, n); if (node.type === 'FunctionDeclaration' && node.id) add(up(/BlockStatement|Program|For(In|Of)?Statement|SwitchStatement|CatchClause|Function/), node.id.name); if (node.type === 'FunctionExpression' && node.id) add(node, node.id.name); }
-    else if (node.type === 'ClassDeclaration' && node.id) add(up(/BlockStatement|Program|Function/), node.id.name);
+    else if (/Function/.test(node.type)) { for (const p of node.params) for (const n of names(p, [])) add(node, n); if (node.type === 'FunctionDeclaration' && node.id) add(up(/BlockStatement|Program|For(In|Of)?Statement|SwitchStatement|CatchClause|Function/, anc.length - 2), node.id.name); if (node.type === 'FunctionExpression' && node.id) add(node, node.id.name); }
+    else if (node.type === 'ClassDeclaration' && node.id) add(up(/BlockStatement|Program|Function/, anc.length - 2), node.id.name);
     else if (node.type === 'ClassExpression' && node.id) add(node, node.id.name);
     else if (node.type === 'CatchClause' && node.param) for (const n of names(node.param, [])) add(node, n);
   });
@@ -124,7 +124,7 @@ const PAGE_NAMES = new Set(`self window document location screen innerWidth inne
   WorkerGlobalScope Worker OffscreenCanvas ImageData ImageBitmap Image FileReader MediaRecorder VideoEncoder VideoFrame ResizeObserver MutationObserver
   Node HTMLCanvasElement HTMLInputElement PointerEvent WheelEvent KeyboardEvent GPUBufferUsage GPUMapMode qrcode`.split(/\s+/));
 /* a name a module uses that nothing declares: it would only fail once that line runs. (Node's own globals pass; so does a
-   name set on window by a module, and any name declared at some depth in the same module.) Every tool's lint asks this. */
+   name set on window by a module. One declared inside another function of the module is not in reach, and is said.) Every tool's lint asks this. */
 export function undefinedNames(mods) {
   const known = new Set(PAGE_NAMES), errors = [];
   for (const [, m] of mods) {
@@ -132,8 +132,7 @@ export function undefinedNames(mods) {
     for (const s of m.text.matchAll(/\bwindow\.([\w$]+)\s*=(?!=)/g)) known.add(s[1]);
   }
   for (const [f, m] of mods) {
-    const local = new Set(); for (const names of scopesOf(m.ast).values()) for (const n of names) local.add(n);
-    for (const n of m.uses) if (!known.has(n) && !local.has(n) && !m.imports.has(n) && !(n in globalThis)) errors.push(f + ' uses ' + n + ', which nothing declares');
+    for (const n of m.uses) if (!known.has(n) && n !== 'arguments' && !m.imports.has(n) && !(n in globalThis)) errors.push(f + ' uses ' + n + ', which nothing declares');
   }
   return errors;
 }

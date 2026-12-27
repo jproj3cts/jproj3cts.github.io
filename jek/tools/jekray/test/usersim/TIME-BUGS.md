@@ -24,6 +24,7 @@ three visits running (load 6 to 11 on 4 cores), so they are upper figures.
 - The oscillation is the solver's: it is at 1/(2 x step) whatever the step (steps of 2.5 µs, 333 ns, 250 ns and 25 ns: 200 kHz, 1.5, 2 and 20 MHz), and the light goes with it: 0.0228, 0.409 and 0.607 mW for "Loop solved for" 50, 5 and 0.5 ms. Gain 1.2: 0.319 mW; gain 2: 0.
 - Before: the same false oscillation, but the photodiode read 0.39987 mW. So the wrong light is new.
 - Cause: `engines/loop.js` `timeRun` (`step`): the light is read where the drives stood a step ago, a delay of one step round the loop, which is unstable at gain 1 where the poles are far quicker than the step. `loopRun0` leaves out of the choice of step the corners over 30 times the loop's own frequency (`fine`), and near gain 1 the unity-gain frequency is no guide. The run also stops at 400 traces, and what it had by then is given as the end.
+- Again: D34S 2 and 3, E33P 3.
 
 ## TB-3: the ripple a slow disturbance leaves on a locked light is wrong
 - Status: confirmed, plain fault. Severity: high. E31P 2 and 5, C31Q 9 and 11.
@@ -33,12 +34,14 @@ three visits running (load 6 to 11 on 4 cores), so they are upper figures.
 - It follows a solver setting and not the loop: "Loop solved for" 25, 50 and 100 ms gives 1539, 197 and 14 µV, where the lag does not depend on it. It jumps with the generator: 2.4 Hz, 197 µV (2017 expected); 2.6 Hz, 2170 µV (2185 expected).
 - `mixed-drives` the same: 0.7734 µW at 0.5 Hz where 211.6 mV of output wants 0.332 µW; Follow on the servo lock shows the right lag, 0.34 µW.
 - Cause: `engines/loop.js` `timeRun`, the branch for a cycle over 8 times the run (`LOCK_HOLDS`): the loop is held at 32 moments, the drive hurried to each in half a hold, and the last fifth averaged. The true lag is lost, and what is left is the hurry's own transient. New.
+- Again: C31P 4 and 11.
 
 ## TB-4: the servo's "Error at the end" is not what its caption and the docs say
 - Status: confirmed, plain fault (a label that is untrue). Severity: medium. E31P 7.
 - Bench: `power-lock`; any view. Steps: the servo's Readout.
 - What happens: 2.951 µV, under "means over the run's last tenth". The mean over that tenth is 427 µV. The output, -158.5 mV, is not of the last tenth either.
 - Cause: with another slow drive on the bench, `timeRun` replaces both by their means over that drive's cycle; the caption (`engines/elec.js` `elecReadout`) and `docs/jekray/electronics/servo.md` do not say so. The error's mean over a cycle is nothing for any integrator, so it tells the reader little: give its swing as well. New.
+- Again: E31S 2 and 4.
 
 ## TB-5: while a loop is worked out, the photodiode gives a wrong power as "the servo's loop closed"
 - Status: confirmed, plain fault. Severity: high. D34P 1, C31Q 5 and 6.
@@ -46,6 +49,7 @@ three visits running (load 6 to 11 on 4 cores), so they are upper figures.
 - 2: `mixed-drives`, Steady state: play the sweep of the filter (0.1 Hz). The photodiode runs through 0.0787 to 0.101 mW for as long as it was watched (16 s), each as "the servo's loop closed". The lock holds 0.1 mW: a 50 Hz loop against a 0.1 Hz sweep.
 - Expected: the last answer kept, or "being worked out"; never the new bench with the old servo.
 - Cause: with no answer yet for the bench as it stands, the servo's drives are left where the last answer had them (`engines/loop.js` `seedsOf`, `old`) and the light is read with them; the heading (`ui/optimise.js:240`) says "being worked out" only where there is no earlier answer (`loop.pending && !loop.old`).
+- Again: C31P 6, D34S 1 and 2.
 
 ## TB-6: opening the laser's panel can cost the page its worker, and everything after is worked out on the page
 - Status: confirmed, plain fault. Severity: high (speed). D34P 4, B32P 5, and the page's own log in both. New.
@@ -55,6 +59,7 @@ three visits running (load 6 to 11 on 4 cores), so they are upper figures.
 - Cause: the laser's panel fills in a default (`ui/elec.js:526`, `el.fmk = 1`), so the page's laser has `sweeps` before `fmk` and the worker's copy the other way round. The key of light seen at its mean begins with the bench written out (`steadySig`, `all.mean` in `popKeyOf`, `engines/beam-tree.js:94`), which, unlike the rest of the key, is not put in one order (`keySorted`). The two keys, printed side by side, differ in that alone.
 - Then `fwMismatch` (`page/workers.js`) gives up for good after five, and `canHere()` in `engines/loop.js` solves each step's loop on the page.
 - B32P's bench has no servo; its keys were not printed, so the same cause there is likely, not shown.
+- Again: D34S 4, 6 and 7, F33P and B32Q (the page's log in all three; D34S was then held up 16.7 and 5.0 s). B32Q has no servo either: its steady diffracted field took over a minute, the progress falling back each time.
 
 ## TB-7: the scope's "now" dots stand at different times for one instant
 - Status: confirmed, plain fault. Severity: medium. A33P 5.
@@ -62,29 +67,34 @@ three visits running (load 6 to 11 on 4 cores), so they are upper figures.
 - What happens: the dot on Ch1 (2 Hz) and on Ch2 (1 Hz) are 0.5 s apart half the time, which reads as a delay between drive and light.
 - Expected: both at one time on the axis.
 - Cause: `ui/instruments.js` `scope`: each channel's dot is put at the moment modulo that channel's own period (`f0` from `chans[i]`). It wants one period for all the channels. New.
+- Again: B31P 7.
 
 ## TB-8: the scope says "in steady state" in every view
 - Status: confirmed, plain fault (a label that is untrue). Severity: low. A33P 4, B31Q 5, E31P 4, B33S 3, A35Q 4, B34P 2, C31Q 7.
 - Bench: any with a scope; Live, Slow motion, and the lock followed.
 - What happens: under a trace marked "last 3 s (rolling)" or "time in the servo's lock": "What reaches its inputs, in steady state."
 - Cause: `engines/elec.js:2851`, one fixed sentence (the spectrum analyser's too), from before there were views. The figures are the settled waveform's: say that.
+- Again: C33P, C34S 4, B31P 4, A34Q 3, B33Q 2, A35P 7, C32S 2.
 
 ## TB-9: in Live an average is given as if it were the moment's reading
 - Status: confirmed, plain fault. Severity: medium. A33P 9, B33S 7 (a chopper at 500 Hz, whose panel also says "Its blade: live").
 - Bench: `modulated-beam`, the generator at 1000 Hz; Live.
 - What happens: "0.8213 mW on it" standing still. Steady state says "0.8213 mW on it, mean" for the same figure. Slow motion does it for any drive too quick for it.
 - Cause: `engines/elec.js` `momentReading`/`shownReading`: what is too quick is left at its mean and the reading marked only `now`; the heading and Readout write "mean" from `steady` alone.
+- Again: A33S 8, A34Q 3, B33Q 5, A35P 4.
 
 ## TB-10: which kind of reading it is, is said in few places
 - Status: for the owner. Severity: medium. A31S 3, A32Q 5, A33P (account).
 - A screen in Steady state gives RMS spot 3.1348 mm and "48 beams arriving" for a beam steered by 3°, with no word that it is over a cycle. A photodiode paused gives "0.6293 mW on it", as if settled.
 - Proposed: one word in every heading: "mean", "now", or "now, paused"; on screens too.
+- Again: A31P 4, A32S 2 and 4, C31P 10.
 
 ## TB-11: the photodiode lists tones that are not there
 - Status: confirmed, plain fault. Severity: low. A33P 7, B31Q 2, A32Q 3, C32P 1.
 - Bench: `modulated-beam`; any view. Steps: the photodiode, Signal, Readout.
 - What happens: 10 Hz 0.9141 nW, 12 Hz 0.671 nW and "41 more"; 8 Hz is not listed. By Bessel functions 8 Hz is 0.577 nW, 10 Hz 0.003 nW, the rest nothing. 2, 4 and 6 Hz are right.
 - Cause: the light against the drive is a spline good to about 1e-5 (`engines/elec.js` `DRIVE_TOL`, `driveTable`); its error is a millionth of the light and is listed to four figures. Leave out tones under what the table is good to. The same before.
+- Again: A33S 2 and 7, A32S 5, B31P 1.
 
 ## TB-12: a fast drive loses its weaker harmonics
 - Status: confirmed, plain fault. Severity: medium. Found while checking TB-11; then A34P 2 (50 MHz, 2.039 mV for 2.68).
@@ -92,6 +102,7 @@ three visits running (load 6 to 11 on 4 cores), so they are upper figures.
 - What happens: the tone at four times the drive is 5998 nW up to 200 kHz and 4559 nW from 1 MHz; the one at six times (80.8 nW) is gone.
 - Expected: 5998 and 80.8 nW at any speed on a bench 200 mm long. Before: so, at 50 MHz too.
 - Cause: from about 240 kHz the drive is written as sidebands, and `engines/trace.js:2529` drops one weaker in amplitude than the power floor (0.1%). The fourth-order sideband has 0.0004 of the amplitude but beats with the whole carrier. With the floor at 0.01%: 5997.5 and 76.0 nW.
+- Again: B35S 2, B36Q 4 and 5, A34Q 4 (50 MHz: least 0.6535 mW for 0.6545). It also makes tones that are not there: in B36Q's interferometer with equal arms the photodiode gives 1.205 µW at 80 MHz, 27 dB over the analyser's floor, where there should be nothing; with the power floor a hundredth of its value, 0.0002 µW. Before: no such tone. That makes this one weightier than "medium".
 
 ## TB-13: behind an upconverter, the receiver's panel and the analyser differ by 3 dB
 - Status: for the owner (which convention). Severity: medium.
@@ -111,45 +122,53 @@ three visits running (load 6 to 11 on 4 cores), so they are upper figures.
 - Status: confirmed, plain fault. Severity: low. D34P 3, A32Q 1, C31Q 3 and 10, E33Q 1.
 - `power-lock` with the modulator at Y = 62 mm: the servo's Readout gives "The drive went further than 400 traces" twice: `servoRows` adds the loop's notes and `elecReadout` adds the same from its warnings.
 - A modulator with its own 20 MHz drive and a 1 Hz signal: three rows "At 20 MHz", the tone and its two neighbours 1 Hz away: `fmtHz` keeps four figures.
+- Again: C31P 1 and 2, E33P 1.
 
 ## TB-16: a modulator's own 20 MHz drive goes on beside the signal wired to it
 - Status: for the owner. Severity: medium. A32Q 1.
 - Bench: laser, a new electro-optic modulator set to Amplitude, a photodiode, a generator of 1 V at 1 Hz on mod; Steady state.
 - What happens: 0.2179 mW at 1 Hz, where the generator alone gives 0.2989: the modulator's default depth of 1.08 rad at 20 MHz takes 27% (J0(1.08) = 0.73). The arithmetic is right; nothing says that both act. The same before.
 - Proposed: wiring mod sets an untouched depth to 0, or the panel says "Its own drive, 20 MHz, acts too".
+- Again: A32S 1, B36Q 3, E34P 3 (56.01 mV for 37.5).
 
 ## TB-17: the beam hardly changes in Live
 - Status: for the owner. Severity: medium. A33P 2, E31P 3, A32Q 4, D31S 1, A34P 3.
 - Bench: `modulated-beam` and `power-lock` unlocked; Live.
 - What happens: the light changes by 1.5 to 4 times and the beam's shade so little that five visitors saw nothing move. It is drawn by power on a scale of four decades (`ui/render.js` `powerFade`, `beamFill`): 0.65 of the light keeps 0.78 of an already faint fill, and more of its edges.
 - Proposed: while a drive plays, draw a beam it changes on a linear scale against its own most.
+- Again: A33S 4, D32Q 1, D33P 1, E31S 3, A32S 3, C34S, A34Q 1, D31P 1, C32S. See also TB-51.
 
 ## TB-18: how slow Slow motion is, and which moment is on show
 - Status: for the owner. Severity: low. A33P 3, A31S 4, A32Q 6, B31Q 6.
 - "1 s = 250 ms" was read as a false equation by three visitors. Paused, no time is given. In the diffracted field the light goes in 24 steps a cycle (in the docs, not on the page).
 - Proposed: "4 x slower: 1 s here is 250 ms on the bench"; paused, "at 0.62 s"; in the field, "24 steps a cycle" in the tip.
+- Again: A33S 5, B31P 3 and 5.
 
 ## TB-19: "swing" means an amplitude in one place and least to most in another
 - Status: for the owner. Severity: low. B31Q 1, A32Q 2, A33P 7, A35Q 8.
 - The photodiode's tones give "0.1727 mW swing" for the amplitude (0.345 mW peak to peak); its other tab says "Swings 0.6545 mW to 1 mW". The generator's Amplitude does not say peak.
 - Proposed: "amplitude" for the tones; "Amplitude (peak)" on the generator.
+- Again: A33S 6, B35S 3, A32S 2, F31Q 5, B31P 1.
 
 ## TB-20: a power lock never says that it is locked
 - Status: for the owner. Severity: medium. E31P 1, E32Q 3, E33Q 1, F33S 1, 3 and 4, A35Q 6.
 - Bench: `power-lock`. The servo's panel has "Loop: Solved in time", far down; the Lock row is only for a loop through a cavity (`lockRows`). Watching the lock is behind Slow motion, then Follow.
 - A loop oscillating 100 mV either way (`power-lock-ringing`) reads "0.5 mW on it, mean, the servo's loop closed". With Loop on Open the cavity's Lock row goes away and "Loop: Solved in time" stays.
 - Proposed: a line at the top of the panel for any loop: "Holding: error 0.4 mV", "Not holding: at the end of its range", "Oscillating"; and "Watch it lock" beside it. TB-2 first.
+- Again: E31S 1, E32P 1, E33P 2 and 4 (the output at 1000 mV of a 1 V limit, unsaid), F33P 5.
 
 ## TB-21: the scope's XY and Roll
 - Status: for the owner. Severity: low. A33P 6 and 10.
 - `modulated-beam`: Display on XY leaves the panel's graph against time; only the full-size instrument's own screen in 3D shows it (`ui/view3d.js`). Mode on Roll scrolls on in Steady state, beside a photodiode's mean.
 - Proposed: draw XY in the panel; let Roll stand still in Steady state.
+- Again: A33S 10.
 
 ## TB-22: things drawn over one another
 - Status: for the owner. Severity: low. A31S 1 and 2, A35Q 7.
 - A steering mirror's "tip" and "turn" overlap at any zoom: `engines/elec.js` `elecExtra` puts the two terminals 18 px apart at most along the mirror, 13 px in height at 45°. A 60 mm generator lands on a small bench's parts.
 - At 1366 x 768 "1 s = 500 ms, Follow" is drawn over the scale bar (`power-lock`, Slow motion).
 - Proposed: the names on opposite sides; the scale bar kept clear of the switch; a new instrument put where there is room.
+- Again: A31P 3, C31P 9, B31P 5, A35P 6.
 
 ## TB-23: small and faint things (`clarity.mjs`, its pictures looked at)
 - Status: for the owner. Severity: low. `modulated-beam`, `power-lock` and `three-tones`, both looks.
@@ -171,6 +190,7 @@ three visits running (load 6 to 11 on 4 cores), so they are upper figures.
 - Times: settled 70 s after opening; the servo gives 65.2 and 67.9 s for its 22 traces. Before: 37.1 s for 21 traces, on a busier machine. The page can be used meanwhile: no task over 0.41 s.
 - Where it goes (a profile in Node, 88 s in all, against 44 before): 54 s in the field's runs, of which 46 s settling the cavity (`cavity.js` `cavSteady`; `cavLS` alone 24 s); 7 s collecting garbage.
 - What it says meanwhile: "the bench traced 2 times", "11.95 µs of 20 ms", with a bar near nothing, read as hours. There are no play controls until it is done, so A35Q took the example to have nothing to play. For the owner: show the switch from the start, greyed, and count the traces against a likely total.
+- Again: F33P 1, 2, 3 and 6, A35P 10. With the loop opened it takes as long: 76 s, for an output that is its fixed offset.
 
 ## TB-26: a sweep does not slow down in Slow motion
 - Status: confirmed, plain fault. Severity: medium. C32P 6.
@@ -178,24 +198,28 @@ three visits running (load 6 to 11 on 4 cores), so they are upper figures.
 - What happens: over the switch "1 s = 250 ms", yet the sweep goes round in 3.3 s in Live and in Slow motion alike. The 1 Hz drive then looks slower than the 0.3 Hz sweep.
 - Expected: one clock, as the Sweeps panel says ("on the same clock").
 - Cause: `CLOCK.rate` slows the drives' time; the sweeps' steps go by real time (`ui/sweeps.js`).
+- Again: C32S 6.
 
 ## TB-27: with a sweep and a drive both playing in Live, the scope shows averages as flat lines
-- Status: confirmed, plain fault. Severity: medium. C32P 3.
+- Status: confirmed by hand on the page, plain fault. Severity: medium. C32P 3, C32S 2.
 - Bench: `modulated-beam`, a sweep and the 1 Hz generator; Live.
 - What happens: ch1 0.75 V and ch2 0 V, both flat, while the photodiode beside it runs from 0.60 to 0.92 mW.
 - Cause: `ui/instruments.js` `scope` goes over to `sweepRoll` whenever a sweep plays outside Slow motion; that records each signal's DC and its tones' sizes, for drives too quick to see. A drive slow enough to be seen wants its waveform. The lines for the tones' sizes also lose their names when the legend is full.
+- By hand (a 0.3 Hz sweep of the photodiode, Play all, Live): ch1 a flat line at about 0.82 V and ch2 at 0 V, with unnamed dashed lines, while the photodiode's heading runs from 0.655 to 0.9995 mW.
 
 ## TB-28: the scope stops rolling when its first channel has nothing slow in it
-- Status: confirmed in the source, plain fault. Severity: medium. D31S 3 and 4.
+- Status: confirmed by hand on the page, plain fault. Severity: medium. D31S 3 and 4, D31P 4 and 5.
 - Bench: `modulated-beam`; Live. Steps: move the photodiode off the beam; or set the generator to 3 Hz.
 - What happens: the trace stands still with a dot moving on it, though ch2 is a 1 or 3 Hz sine. The band of noise that then fills ch1 has no name.
 - Cause: `viewOf` is given the first connected channel alone (`first.S`). A dark photodiode has no tones; at 3 Hz the light is at 6 Hz, over the 5 Hz that is rolled. Look at both channels.
+- By hand, dots of the graph changed each 0.33 s: about 7500 at 1 Hz (it rolls); 34 to 70 at 3 Hz and about 100 with the photodiode off the beam (the moving dot alone).
 
 ## TB-29: the photodiode's trace is missing from the scope for drives over about 300 MHz
 - Status: confirmed, plain fault. Severity: medium. A34P 7.
 - Bench: `modulated-beam`, the generator at 2 GHz; Slow motion.
 - What happens: ch1 has no trace and no scale; ch2 is drawn. Nothing says why.
 - Cause: `ui/instruments.js` `trace` takes the noise from 1/span to the scope's 100 MHz. For a span under 10 ns the first is above the second, `elecNoiseRms` takes the root of a negative number, and the scale is not a number. At 200 MHz the noise is 75 µV, at 330 MHz NaN.
+- Again: A34Q 7.
 
 ## TB-30: the scope's bandwidth is on its label and in its noise, and not on its signals
 - Status: for the owner. Severity: medium. A34P 4.
@@ -212,6 +236,7 @@ three visits running (load 6 to 11 on 4 cores), so they are upper figures.
 - Status: confirmed, plain fault. Severity: low. B33S 6, E32Q 2, A35Q 3, F31P 8.
 - A chopped light of 0 to 2.031 V reads 2.079 V peak to peak on the scope (-0.024 to 2.055 V; the same before). A photodiode in the dark half of a 1 kHz cycle gives "-0.01165 µW"; `three-tones` gives "Swings -2.638 nW to 0.8831 mW".
 - Cause: series cut off at the 99th harmonic (`trace` smooths them in part; `signalAt` in the moment's reading not at all). At the least, light is never shown below nothing.
+- Again: C34S 6, F32Q 2, B33Q 3, E32P 2 (a clipped lock, 0.3966 to 0.6034 V for 0.4 to 0.6), A35P 5 (-0.2318 nW). In Node, down to -0.9 µW.
 
 ## TB-33: a fast drive is drawn smaller on the scope when the signal has many tones
 - Status: confirmed, plain fault. Severity: medium. C31Q 12.
@@ -220,39 +245,45 @@ three visits running (load 6 to 11 on 4 cores), so they are upper figures.
 - Cause: `trace` and the Roll in `ui/instruments.js` smooth any signal of 10 tones or more as if it were a square wave's cut-off series (Lanczos), which takes 10% off 20 MHz where the highest tone is 80 MHz. `sigSpan` first looks whether the series has died away; the scope does not.
 
 ## TB-34: the scope's Frequency is not that of the wave
-- Status: confirmed in the source, plain fault. Severity: medium. B32P 4.
+- Status: confirmed by hand on the page, plain fault. Severity: medium. B32P 4, B32Q 4, B35S 6.
 - Bench: an interferometer on a bright fringe, one mirror moved by 1 Hz; the light goes at 2 Hz.
 - What happens: "Frequency, Ch1: 1 Hz" beside a trace of 2 Hz; the photodiode lists no 1 Hz tone among its strongest.
 - Cause: `measure` takes the slowest tone however weak. The period, rise time, duty and phase go by it too. A bench scope counts crossings of the middle.
+- By hand, B32P's interferometer: "Frequency, Ch1 1 Hz" where the 2 Hz tone is 0.4843 V and the 1 Hz one 7e-11 V. With tones of 1 and 1.7 kHz the peak to peak is taken over two periods of the slower: 2.869 V where the trace goes 3.04 V (B35S).
 
 ## TB-35: "clips" said of an output that does not reach its limit
 - Status: confirmed, plain fault. Severity: medium. F31P 5 and 7.
 - Bench: `three-tones` with Generator C at 2000 Hz; Steady state.
 - What happens: Photodiode 2's light goes no higher than 0.8831 mW, so 8.83 V of 10 V; its output is "not worked out: Its output clips". Photodiode (1 mW, 10.00001 V with its dark current) loses its whole reading for 10 µV.
 - Cause: `sigPeakRange` (`engines/elec.js`), with no common period to follow, adds up all the tones' sizes; `sigSpan` knows the true range by the two clocks. Use the same for both.
+- Again: F31Q 4, C33P 9 and 10: choppers of 1 Hz (or 20 Hz) and 1 kHz in one beam, "Its output clips" for at most 2 V of 3.3 V. The same before.
 
 ## TB-36: an output's "Swings" goes beyond the output's own limits
 - Status: confirmed, plain fault. Severity: medium. F31P 10.
 - Bench: `three-tones` with B and C at 1400 and 1700 Hz.
 - What happens: Photodiode, "Swings -3.276 V to 18.88 V", under a note that it is held to -10 to 10 V. Expected 1 to 10 V.
 - Cause: clipped, the signal has too many tones for `sigSpan`, which falls back on the sum of their sizes. `clipSig` had the waveform: keep its least and most.
+- Again: F31Q 4. The light's Swings too, not only the output's: a chopper at 1 kHz and a modulator, -1.85 to 2.35 mW; two choppers, -5.1 to 5.6 mW, from a 1 mW laser (Node).
 
 ## TB-37: a reading the bench has refused is given all the same in Live
 - Status: confirmed, plain fault. Severity: medium. F31P 2, 3 and 6.
 - Bench: `three-tones` as opened; Live.
 - What happens: Photodiode, "Optical power 0.8794 mW, Output 8.794 V", and in the same list "DC not worked out" and "Port in 0.7769 mW". In Steady state the Port in stays too, beside "neither is its output"; with C at 2000 Hz it is 0.7774 against a mean of 0.78 mW.
 - Expected: refused in every view, or the figures named for what they are (the drives at their means; the moment).
+- Again: F31Q 2 and 3.
 
 ## TB-38: the refusal does not say which drives, nor what to do
 - Status: for the owner. Severity: medium. F31P 1.
 - "Drives that change each other's light, not followed together", three times in different words, at the foot of the panel.
 - Proposed, once, in the heading: "Not worked out: Generators A, B and C (1000, 1414.2 and 1732.05 Hz) share no period. Give two of them a common one (1400 and 1700 Hz), or turn one off."
+- Again: F31Q 1.
 
 ## TB-39: figures left over after a change of frequency
 - Status: confirmed, plain fault. Severity: medium. B33S 4, A34P 8.
 - A chopper at 0.5 Hz in Live, changed to 500 Hz while it is shut: the Bench panel says "Beam segments 2, The light ends at Chopper" for as long as nothing else is changed (5 s here), with the beam drawn to the detector.
 - A generator changed from 2 GHz to 50 MHz in Slow motion: its panel still says "1 s = 125 ps" 6 s on, and the switch "1 s = 5 ns".
 - Cause: neither is written again when the clock's rate, or what is quick, changes: `driveButtons` in `ui/drives.js` and the Bench panel's rows wait for the next sync of the panel.
+- B33Q 4. The cause given is wrong for the first part (the chopper): it is not a row left over but TB-50. The second part stands.
 
 ## TB-40: a servo's noise where it has none, or none that means anything
 - Status: confirmed, plain fault. Severity: medium. F33S 5, E32Q 6.
@@ -265,6 +296,7 @@ three visits running (load 6 to 11 on 4 cores), so they are upper figures.
 - Pausing one generator's row pauses every generator, by design (`ui/drives.js`: one clock); the button says "Pause" on one row. "Play every sweep" leaves the generators still. A driven bench plays by the switch, a swept one by the Sweeps menu. On a 1 kHz bench Play goes to Live, where nothing can move, and says so only in a tip.
 - "Generators and choppers of 5 Hz or slower" (`page.html:381`) stands over a 20 MHz row, which is untrue: plain fault. "paused, live" reads as a contradiction.
 - Proposed: one Play for all that moves; each row pauses its own; Play goes to Slow motion where nothing is slow enough for Live; "paused" alone.
+- Again: A33S 9, C34S 3 and 7, C31P 3, 5 and 8, C32S 4, 5 and 6 (choosing Slow motion sets a paused generator going), A35P 3.
 
 ## TB-42: a fast drive never reaches the servo
 - Status: for the owner. Severity: medium. C31Q 10.
@@ -285,6 +317,7 @@ three visits running (load 6 to 11 on 4 cores), so they are upper figures.
 - Light at gigahertz is seen going along the beam in the diffracted field alone; in Gaussian beams nothing says so. A34P 5 and 6.
 - The modulated cavity's beam is thick and white unlocked, thin and pink locked, though 8.7% goes through locked and 6.6% unlocked (right: 297 kHz off a line of 1.055 MHz). On the visit's screens; cause not looked for. F33S 6.
 - No piezo in the parts or the search: it is a setting of the mirror's kind. B32P 3. A lens is put at the middle of the view, not where the next click is. C32P 2. The integral gain's form (P + I/s) is not on the page. E32Q 4.
+- Again, two channels over one another: C34S 4. Bare hertz: A34Q 2, B35S 1. Beam overfilling the detector: B32Q 1, B33Q 1. Piezo: B32Q 2 and 3. Time span set aside: A34Q 5, B33Q 2. Light at gigahertz: A34Q 6. Progress running backwards ("19.97 ms of 20 ms", then 11.32): F33P 4. "-500 mV" at both ticks: E32P 3.
 
 ## TB-44: noted, and not faults
 - Status: not a fault.
@@ -296,3 +329,85 @@ three visits running (load 6 to 11 on 4 cores), so they are upper figures.
 - Every typed value in the visits' timings "changing" for 4.9 s: that is the box's caret blinking.
 - Not timed fairly: 3D opening for the first time (8 s in two visits, 2 s after). It is drawn without a graphics chip here, so it wants a real computer.
 - Other waits of D34P, by script: opening 1.7 s, the modulator off the beam 3.0 s (TB-2's 803 traces), back on 0.9 s, to the field 2.7 to 4.1 s; no task over 0.1 s, so the page could be used throughout.
+- Again: 3D's first opening (D34S 5, D31P 3), the resolution bandwidth (A33S 7, B35S 5), the scope counting noise (B31P 4), the setpoint in volts (E31S 6).
+
+## TB-45: the Pound-Drever-Hall example in Gaussian beams kills the browser's tab
+- Status: confirmed by hand (7 times of 7 on changing to Gaussian beams, and once opened in them), plain fault. Severity: highest. A35P 11 and 12. New.
+- Bench: `pdh-lock` (Examples). Steps: change from Diffracted field to Gaussian beams.
+- What happens: "Computing the cavity's steady state", the page answers nothing, and its memory grows from 0.6 GB past 3 GB in 13 to 31 s; opened in Gaussian beams, 4.5 GB in 14 s. In the visit it reached 9.6 GB and the tab was killed. Reloading goes straight back into it, so the bench cannot be got out of that way.
+- Expected: "the loop is not solved in Gaussian beams", as the servo's notes have it. Before: 0.43 GB, and no such stop.
+- Cause: a loop that is refused has no `acts` (`engines/loop.js:597`, `fail`), and `loopSent` (`:506`) does `R.acts.map`, which throws; in Node it throws in Gaussian beams and in Rays alike (Rays not tried on the page). `fwProject` (`page/workers.js:107`) calls it for every job sent to a worker, so `fwRequest` is refused at once, and `cavityLater` (`ui/panel-cavity.js:53`) answers a refusal by asking again, for ever, without letting the page breathe.
+- Two mends: `acts: []` for a refused loop; and `cavityLater` must not ask again at once after a failure.
+- While that tab grew, the machine ran short of memory. F33P's crash (its tab, 1.5 GB, was killed in the same moment as A35P's second) and the 141 s stop in B33Q are put down to it, not to their benches. With its loop open, F33P's bench settled in 76 s under 1.1 GB when done again.
+
+## TB-46: two choppers and a modulator before a photodiode stop the page's working out
+- Status: confirmed, plain fault. Severity: high. C33P 1 to 8 (134 page errors). New.
+- Bench: laser, choppers at 1 Hz and 1 kHz, an amplitude modulator with its own 30 MHz drive (depth 1.08 rad), photodiode; Steady state.
+- What happens: "Maximum call stack size exceeded". The panel stays on "being worked out", and selecting another part leaves the photodiode's panel up.
+- Expected: before gives 0.2314 V from 5106 tones, with no error. With one chopper, with the depth at 0, or with choppers at 20 and 1000 Hz, there is no error now.
+- Cause: `engines/elec.js:2673` (`beatsOn`), `Math.max(P.dc, ...L.map(...))` over a list too long to be passed as arguments. Take the greatest in a loop.
+
+## TB-47: an error during a right click leaves every part without a panel until the page is reloaded
+- Status: confirmed by replaying the visit, plain fault. Severity: medium. C33P 7 and 8.
+- Steps: TB-46's bench, right click on a part. Then select any part, or delete the modulator, which ends the errors: no panel opens.
+- Cause: `ui/actions.js:433` sets `panelWaits(true)`, and `setSelection` throws before the menu is shown; the wait ends only when a menu is closed (`ui/panel.js:777`). It wants a `finally`.
+
+## TB-48: the third modulator in a beam does nothing, or stops the reading
+- Status: confirmed in Node, plain fault. Severity: high. Found while checking C33P; it is what task C33 asks for.
+- Bench: laser, three amplitude modulators, photodiode; Gaussian beams.
+- 1, each on its own drive (1 Hz, 1 kHz, 30 MHz, 0.6 rad): the photodiode has no 30 MHz tone, and nothing says so. With the 30 MHz one first, its tone is there and the third's is missing. The same before.
+- 2, each on a generator: "Its light is not worked out (a drive too quick for the light's way across the bench)". Before: 0.4628 V with the right tones. It works with the fast one first, or with two modulators. New.
+- Cause: `engines/trace.js:1236`, `EOM_PASSES = 2` (used at 2523), meant for light that comes back through one modulator, counts every modulator the light has passed. Count by modulator.
+
+## TB-49: with two colours on one photodiode, each colour's signal is wrong
+- Status: confirmed in Node on the visit's bench, plain fault. Severity: high. B35S 9. The same before.
+- Bench: 633 nm modulated at 1 kHz and 532 nm at 1.7 kHz, on one photodiode; Steady state.
+- What happens: the 1 kHz tone is 897.0 mV with the red alone and 794.3 mV once the green is on; the green's is 836.1 mV.
+- Expected: 897 and about 733 mV: each by its own wavelength's responsivity. The mean, 1.753 V, is right.
+- Cause: `engines/elec.js:2686` (`detOutput`): one responsivity, the total current over the total power, for every tone.
+
+## TB-50: a chopper too quick to be seen is taken as shut
+- Status: confirmed by hand, plain fault. Severity: medium. C33P 11, B33Q 4, and TB-39's first part.
+- Bench: laser, chopper at 1 kHz, 50% open, photodiode; Live, or Slow motion following something slower.
+- What happens: "The light ends at" the chopper and 2 beam segments, beside a beam drawn through to the detector and 0.5 mW read on it.
+- Expected: at its average, as the docs say, so the light goes on.
+- Cause: the trace takes a blade as open where `driveLevel(d) > 0.5` (`engines/elec.js`); for a quick one the level is its mean, exactly 0.5 at 50%.
+
+## TB-51: a laser whose own power is driven is drawn as bright at any power
+- Status: confirmed by hand, plain fault. Severity: medium. C34S 5. It is part of what TB-17's visitors saw on driven lasers.
+- Bench: `lockin-absorption`; Slow motion.
+- What happens: the beam at the detector is the same 53 bright dots at 0.1447 mW and at 0.57 nW, then gone when the reading is just under zero, so that it flickers.
+- Cause: a beam's brightness is its share of its laser's power at that moment (`T.srcMw`, `engines/trace.js:1810`; `powerTop` in `ui/render.js:1115`), which falls with it. Take the laser's most over its cycle.
+
+## TB-52: Undo brings back the last generator but not the time view
+- Status: confirmed by hand, plain fault. Severity: low. D32Q 2 and 4.
+- Steps: `modulated-beam` in Slow motion, delete the generator, Undo. The view is Steady state, unsaid.
+- Cause: with no drives `keepAll` (`ui/drives.js`) empties the list of what plays, and `benchView` (`state/clock.js:26`) reads an empty list as Steady state. Keep the view by itself.
+
+## TB-53: going to another bench tab and back moves the bench sideways
+- Status: confirmed by hand, plain fault. Severity: low. D33P 4.
+- Steps: `modulated-beam`, select the scope so that its panel is open, open a new bench tab, come back. The bench stands 167 px further right (165 in the visit).
+- Cause: not traced. The shift is half the panel's width, so the view's middle is likely kept for the narrow bench and used on the wide one.
+
+## TB-54: smaller things, second list
+- Status: plain faults, severity low:
+- An electrical wire's menu says "Delete fibre" (`ui/actions.js:908`; its panel says "Delete wire"). D32Q 3.
+- A lens no light reaches gives its focal length "at 1064 nm" on a tab whose only laser is 633 nm: `partNm` (`engines/part-light.js:15`) takes the first source of any tab. D33P 2, on its screen.
+- Play in a part's panel is squeezed to its word: `style.css:1455` sets its width free and `.rt-play` has no side padding. A31P 6, on its screen.
+- Status: for the owner, severity low, with a proposal each:
+- Modulator in Steady state: "Carrier 100.0% of the power" where the light's mean is 82%, as it is for the drive's mean voltage. Say "at its drive's mean". A33S 1.
+- A modulator's own drive is not in Follow, and a laser driven by a servo is said to be driven by the generator alone. Name them. C33P 6, C31P 3.
+- Examples: nothing marks those that play, and "oscilloscope" finds none. A mark on the card and wider search words. A bench with nothing driven has no Play and does not say why. A35P 1, 8 and 9, C34S 1 and 2.
+- A scope's or analyser's trace is at the foot of some thirty rows, small, without values under the pointer. Put it first. A33S 3, E31S 5, B33Q 2, D31P 2, A35P 7, B35S 4, 7 and 8, B36Q 2.
+- Opening a panel moves Play and folds the time views; a message coming and going moves the rows and buttons beneath it. Keep a line's room for it. A35P 2, A31P 2, C32S 1.
+- With a sweep running slow, only the sweep says so, not the generator on the same clock. C32S 3.
+- A new photodiode's 1 MHz bandwidth is in bare hertz beside a modulator's 20 MHz drive, which it cannot see. Warn. B36Q 1.
+- A laser's power input is behind "External control" at the foot, its sockets "mod" and "fm"; the servo's Sign has its explanation far below. E34P 1 and 4.
+- A reload keeps the bench and drops the motion and Undo, unsaid. D33P 3. A video of a driven bench can take no scope trace, and gave 50 of 120 frames announced. D33P 5. (Not done again.)
+- What's new does not say that a photodiode behind a power-driven laser used to read full power. F32Q 1.
+
+## TB-55: not reproduced, or not faults
+- Not reproduced: "Its light is being traced..." staying up for 10 s when the light model is changed while paused (B31P 6, three times in the visit). Two routes by script gave the reading within 1.5 s; replaying the visit was stopped for want of memory.
+- Not tried: a sweep's Play doing nothing for 12 s, once (C31P 12); 10 s for each edit (E34P 2); the servo's "Laser, fm" row, -1.635 kHz for an output of -16.34 mV at 1 MHz/V (F33P 10; TB-4 may be why).
+- Not a fault: an integral gain of 1000 shown dim (E32P 4): it is a new servo's value, and those are dimmed by design.
+- Not a fault: every reading in B37P, checked by hand.

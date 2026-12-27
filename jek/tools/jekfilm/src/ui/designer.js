@@ -28,6 +28,15 @@ export let film = newFilm();
 const filmPast = [], filmFuture = [];
 const FILM_UNDO_MAX = 100;
 const snap = () => JSON.stringify(film);
+/* The limits set by hand in Make it are for the target they were set for: another target starts from its own automatic
+   ones, and coming back to the first brings its own back. The file keeps those of the target it has; the others are kept
+   here while the coating is on the page (limitsFor, by target), and go with the steps of Undo */
+let limitsFor = {};
+const stepNow = () => placeStep(JSON.stringify({ ...film, limitsFor }));
+function setTarget(f, target) {
+  limitsFor = { ...limitsFor, [f.spec.target]: f.make.limits };
+  f.make.limits = limitsFor[target] || {}; f.spec.target = target;
+}
 function recordFilmStep(before) {
   filmPast.push(before);
   if (filmPast.length > FILM_UNDO_MAX) filmPast.shift();
@@ -36,18 +45,19 @@ function recordFilmStep(before) {
 /* a coating put in place of the one here: opened, new, restored (fresh: its undo history starts again) */
 export function setFilm(f, fresh) {
   if (fresh) { filmPast.length = 0; filmFuture.length = 0; }
-  else recordFilmStep(placeStep(snap()));
+  else recordFilmStep(stepNow());
+  limitsFor = {};
   film = normFilm(f);
   workStale();
   render();
 }
 /* a change: undoable, drawn, kept */
 export function edit(fn, quiet) {
-  const before = snap();
+  const before = snap(), step = stepNow();
   fn(film);
   film = normFilm(film);
   if (snap() === before) { render(); return; }
-  recordFilmStep(placeStep(before));
+  recordFilmStep(step);
   workStale();
   render();
   if (!quiet) appHooks.filmChanged();
@@ -56,8 +66,9 @@ export function edit(fn, quiet) {
 function filmStep(from, onto) {
   if (!from.length) return;
   const text = snap(), name = film.name, s = placeSplit(from.pop());
-  onto.push(placeStep(text));
-  film = normFilm(JSON.parse(s.json)); workStale(); render();
+  onto.push(stepNow());
+  const d = JSON.parse(s.json); limitsFor = d.limitsFor || {};
+  film = normFilm(d); workStale(); render();
   appHooks.filmBack(s.at, text, name); appHooks.filmChanged();
 }
 export function undo() { filmStep(filmPast, filmFuture); }
@@ -209,7 +220,7 @@ function substrateCell(S) {
 function settingsCard(spec) {
   const S = film.spec, tb = h('tbody');
   tb.append(
-    propRow('Target', dsSelect(Object.entries(FILM_TARGETS), S.target, v => edit(f => { f.spec.target = v; }), 'What the coating is for')),
+    propRow('Target', dsSelect(Object.entries(FILM_TARGETS), S.target, v => edit(f => setTarget(f, v)), 'What the coating is for')),
     ...(S.target === 'split' ? [propRow('Reflectance wanted', dsNum(S.R, v => { film.spec.R = v; }, 'Reflectance wanted (%)'), '%')] : []),
     ...(S.target === 'edge' ? [propRow('Edge', dsNum(S.edge, v => { film.spec.edge = v; }, 'Edge wavelength (nm)'), 'nm'),
       propRow('Passes', dsSelect([['below', 'Shorter λ'], ['above', 'Longer λ']], S.passBelow ? 'below' : 'above', v => edit(f => { f.spec.passBelow = v === 'below'; }), 'Which side passes'))] : []),

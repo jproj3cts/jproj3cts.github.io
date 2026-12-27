@@ -149,6 +149,20 @@ export async function check(pw, base, shots) {
         const was = await box().inputValue(), set = await put('0.7'), nil = await put('0'), gone = await put('');
         ok('A limit’s box emptied goes back to the design’s limit', set[0] === '0.7' && /:0\.7}$/.test(set[1]) && nil[0] === '0' && /:0}$/.test(nil[1]) && was !== '0.7' && gone[0] === was && gone[1] === '{}', JSON.stringify([was, set, nil, gone]));
       }
+      // limits set by hand are the target's they were set for: another starts from its own, the first gets its own back, Undo too
+      {
+        const m = await p.evaluate(() => {
+          const J = window.JEKfilm, was = J.film(), out = [], $ = s => document.querySelector(s), put = (n, v) => { n.value = v; n.dispatchEvent(new Event('change', { bubbles: true })); return new Promise(r => setTimeout(r, 5)); };
+          const to = t => put($('select[aria-label="What the coating is for"]'), t), set = (l, v) => put($('#filmLimits input[aria-label="' + l + ' limit (%)"]'), v), lim = () => { const f = J.film(); out.push(f.spec.target + JSON.stringify(f.make.limits)); };
+          return (async () => {
+            J.load({ format: 'jekfilm', version: 1, name: 'T', spec: { lo: 450, hi: 650 }, layers: [{ n: 1.38, d: 99 }] }); J.tab('make'); await new Promise(r => setTimeout(r, 5));
+            await set('R mean', '0.3'); await set('R max', '0.6'); lim(); await to('hr'); lim(); out.push(/0\.3 %|0\.6 %/.test($('#filmDrawingNote').textContent)); await set('R min', '90');
+            const nm = $('#filmName'); await put(nm, 'Named'); await to('split'); lim(); await to('ar'); lim(); await to('hr'); lim(); J.undo(); J.undo(); lim(); J.undo(); lim(); J.undo(); J.undo(); lim(); J.undo(); lim(); await to('hr'); lim(); await to('ar'); lim();
+            J.load({ ...J.film(), name: 'Another', spec: { target: 'split' }, make: {} }); await to('ar'); lim(); J.undo(); J.undo(); await to('hr'); await to('ar'); lim(); J.load(was); return out;
+          })();
+        });
+        const ar = 'ar{"mean":0.3,"max":0.6}'; ok('Limits set by hand stay with the target they were set for, through other targets, Undo and another coating', JSON.stringify(m) === JSON.stringify([ar, 'hr{}', false, 'split{}', ar, 'hr{"min":90}', 'split{}', 'hr{"min":90}', 'hr{}', ar, 'hr{}', ar, 'ar{}', ar]), JSON.stringify(m));
+      }
       {
         const m = await p.evaluate(() => { const J = window.JEKfilm, was = J.film(), out = []; for (const n0 of [1, 1.33]) { J.load({ ...was, spec: { ...was.spec, n0 } }); out.push(document.getElementById('filmMedium').textContent, document.getElementById('filmDrawingNote').textContent.split('\n')[0]); } J.load(was); return out; });
         ok('Make it and its drawing note name the medium the light comes from: air, or its index and not air', m[0] === 'Air' && /, light from air:$/.test(m[1]) && m[2] === 'A medium of n = 1.33, not air' && /n = 1\.33, not air:$/.test(m[3]), JSON.stringify(m));

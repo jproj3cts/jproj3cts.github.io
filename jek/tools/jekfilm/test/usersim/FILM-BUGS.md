@@ -162,3 +162,8 @@ Second round, checked by another agent on c30cd33's page (every kind of box and 
 FB-27 9f97be6 · FB-28 abbff70 · FB-29 bffe5e8 · FB-30, FB-51 e6a438d · FB-31 c55add0 · FB-32 211b113 · FB-33 8a5d2d1 · FB-34, FB-35 51e6d40 · FB-36 c30cd33 ·
 FB-38 908bbb6 · FB-50 2f051db · FB-52 d5e7186 · FB-53 0b757d1. A cost: the tolerance's merit is sampled as finely as the nominal's now, so 2000 runs of 40 layers hold the page 3.3 s (1.7 before):
 with FB-4.
+
+Third round, waiting for a check by another agent:
+FB-4, FB-54, FB-55 c549585 · FB-56 05f97a7 · FB-57 f116fcd · FB-58 559c66d · FB-59 83aa163 · FB-60 0e3ddab · FB-62 9767b2d · FB-71, FB-72 1dc1190 · FB-73, FB-90 52a545d.
+FB-4 now: the page is never held over 0.1 s (40 layers to 45°: Optimise 11.6 s in all, tolerance of 2000 runs 11.1 s, Choose materials over 400 s, each with Stop).
+- **FB-96** number. Choose materials' last step compares a merit of few points with one of many when it decides whether to keep the settled thicknesses. (the third fixer, from reading)

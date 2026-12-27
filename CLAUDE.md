@@ -296,7 +296,7 @@ new sections with `propTable`. When adding to a panel:
 - All five apps use `jek/tools/shared/core/src-tag.js`. Keep shared modules independent of apps. Check every
   `order.json` for consumers, rebuild and test each one. See CONTRIBUTING.md for the shared tests and dependency check.
 - JEKray, JEKfilm and JEKion use `jek/tools/shared/core/numeric.js` and `datafiles.js`, including the JEKray and JEKion workers.
-- JEKray, JEKion and JEKcad start their workers with `jek/tools/shared/worker/shim.js`. Keep the function self-contained.
+- JEKray, JEKion, JEKcad and JEKfilm (its searches and tolerance run) start their workers with `jek/tools/shared/worker/shim.js`. Keep the function self-contained.
   Built pages turn it into source text. Development workers import it before loading their app.
 - JEKion and JEKray use `shared/core/limits.js`, `shared/core/step.js` and `shared/io/step-reader.js`. Each owns its cloud state.
   All apps use `shared/core/app-hooks.js` for account callbacks and `shared/io/usage.js` for reporting.

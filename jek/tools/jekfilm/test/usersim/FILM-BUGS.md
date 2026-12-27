@@ -167,3 +167,6 @@ Third round, waiting for a check by another agent:
 FB-4, FB-54, FB-55 c549585 · FB-56 05f97a7 · FB-57 f116fcd · FB-58 559c66d · FB-59 83aa163 · FB-60 0e3ddab · FB-62 9767b2d · FB-71, FB-72 1dc1190 · FB-73, FB-90 52a545d.
 FB-4 now: the page is never held over 0.1 s (40 layers to 45°: Optimise 11.6 s in all, tolerance of 2000 runs 11.1 s, Choose materials over 400 s, each with Stop).
 - **FB-96** number. Choose materials' last step compares a merit of few points with one of many when it decides whether to keep the settled thicknesses. (the third fixer, from reading)
+- **FB-97** lost, made by c30cd33 (FB-36), caught by GitHub's run (`jekray/test/cloud-apps.mjs`, scene g; reproduced here). A box keeps the caret after Enter, and `handsFull` (`shared/io/cloud-save.js`) takes a
+  caret in a box as someone typing: a newer version from another tab waits until the box is left, and Undo then goes back behind it. Run `node test/cloud-apps.mjs --app=jekfilm` in `jekray/` after any change
+  to the designer's drawing or saving.

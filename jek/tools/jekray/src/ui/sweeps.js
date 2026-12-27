@@ -2,7 +2,7 @@ import { shownBeams } from '../engines/travel.js';
 import { reachHeld } from '../core/geometry.js';
 import { spmAsked } from '../core/pulses.js';
 import { V, future, project, selectedId } from '../state/project.js';
-import { CLOCK, CLOCK_ID, clockT, setClockT, drivesHold } from '../state/clock.js';
+import { CLOCK, CLOCK_ID, clockT, setClockT, drivesHold, viewTime } from '../state/clock.js';
 import { fieldDec, getEl, lightOf, serialize } from '../state/elements.js';
 import { loopClosedHere, loopTake } from '../engines/loop.js';
 import { holdTrace, keepTraceFrom, lastTrace, lastTraceKey, lastTraceMs, loadGen, setLastTraceKey, traceAdoptable, traceAtHand, traceKeyNow, traceReadAtHand, traceScene, traceStoreCan } from '../engines/trace.js';
@@ -1554,9 +1554,12 @@ export function activityNow() {
   if (cavJob && !cavJob.done) jobs.push('the cavity’s steady state');
   if (spmAsked.size) jobs.push('the pulse through the fibre');
   if (TW.full) jobs.push('the rays');
-  if (!jobs.length && fwBusy().length) jobs.push({ strehl: 'the Strehl ratio', figs: 'the light on the screens', loop: 'the servo’s loop', optical: 'the light at each level of its drives', detlevels: 'the light at each level of its drives', detector: 'the light at the photodiodes', closeup: 'the close-up', cavity: 'the cavity’s steady state', screen: 'the field at the screens', bench: 'the diffracted field on the bench' }[fwBusy()[0]] || 'the field');
+  // (the steady light of what is too quick to see is asked for afresh at each moment while the drives or a sweep play: it is
+  // the playing, not something to wait for, and the bar was up nearly all the time)
+  const seen = viewTime() !== null || playing.size > 0, busy = fwBusy().filter(k => !(k === 'steady' && seen));
+  if (!jobs.length && busy.length) jobs.push({ steady: 'the light averaged over its drives', strehl: 'the Strehl ratio', figs: 'the light on the screens', loop: 'the servo’s loop', optical: 'the light at each level of its drives', detlevels: 'the light at each level of its drives', detector: 'the light at the photodiodes', closeup: 'the close-up', cavity: 'the cavity’s steady state', screen: 'the field at the screens', bench: 'the diffracted field on the bench' }[busy[0]] || 'the field');
   if (!jobs.length) return null;
-  const J = jobs.length === 1 && loopSaid(fwJobSaid(), fwBusy()[0]);
+  const J = jobs.length === 1 && loopSaid(fwJobSaid(), busy[0]);
   if (J) return { text: 'Computing ' + jobs[0] + ': ' + J.text, frac: J.frac };
   const text = jobs.join(', ');
   // (how far the field at work is, its own beam segments counted: the bench's, or the first screen's)
@@ -1569,7 +1572,7 @@ export function activityNow() {
 export function loopSaid(at, kind) {
   if (!at) return null;
   if (at.traces !== undefined) return { text: 'the bench traced ' + at.traces + ' time' + (at.traces === 1 ? '' : 's') + (at.of > 0 ? ', ' + ELEC.fmtSig(at.t, 's') + ' of ' + ELEC.fmtSig(at.of, 's') : ''), frac: null };
-  return { text: 'level ' + at.level + (at.of ? ' of ' + at.of : kind === 'loop' ? ' of its drives' : ''), frac: at.of ? (at.level - 1) / at.of : null };
+  return { text: 'level ' + at.level + (at.of ? ' of ' + at.of : at.about ? ' of about ' + at.about : kind === 'loop' ? ' of its drives' : ''), frac: at.of || at.about ? (at.level - 1) / (at.of || at.about) : null };
 }
 /* a field run's count, in words */
 const segsSaid = at => (at.draw ? 'drawing beam segment ' + Math.min(at.draw, at.drawn + 1) + ' of ' + at.draw : 'beam segment ' + at.done + ' of ' + at.of);

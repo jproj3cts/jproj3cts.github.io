@@ -16604,7 +16604,9 @@ function setClockT(v) { return (clockT = v); }
    three ways a bench is seen: Steady state (no drive plays), Live and Slow motion. run: seconds, where what is followed is a
    servo's lock (LOCK_ID): the loop's run is played over and over, in LOCK_SHOW seconds with its end held a quarter as long,
    and the drives' time is the run's */
-const CLOCK = { live: false, at: null, on: null, rate: 1, slow: false, follow: null, run: null };
+const CLOCK = { live: false, at: null, on: null, rate: 1, slow: false, follow: null, run: null, view: null };
+/* (view: while nothing on the bench is driven any more, that it was seen in time and where the clock was held: its drives play
+   again as one is back) */
 const LOCK_ID = 'lock', LOCK_SHOW = 8, LOCK_ROUND = 1.25;
 const inRun = T => { if (T === null || !(CLOCK.run > 0)) return T; const P = LOCK_ROUND * CLOCK.run; return Math.min(CLOCK.run, ((T % P) + P) % P); };
 const benchView = () => (!CLOCK.on ? (CLOCK.live ? 'live' : 'steady') : !CLOCK.on.size ? 'steady' : CLOCK.slow ? 'slow' : 'live');
@@ -16622,7 +16624,7 @@ function driveTime(id) {
 }
 /* every drive that runs paused where it is; or all of them back at their means (another bench) */
 function drivesHold() { if (CLOCK.on) for (const [id, held] of CLOCK.on) if (held === null) CLOCK.on.set(id, clockShown()); }
-function drivesRest() { if (CLOCK.on) CLOCK.on.clear(); CLOCK.rate = 1; CLOCK.slow = false; CLOCK.follow = CLOCK.run = null; }
+function drivesRest() { if (CLOCK.on) CLOCK.on.clear(); CLOCK.view = null; CLOCK.rate = 1; CLOCK.slow = false; CLOCK.follow = CLOCK.run = null; }
 /* the drives' own time on show, one for all of them; null in the steady state */
 function viewTime() { if (!CLOCK.on) return driveTime(''); const k = CLOCK.on.keys().next(); return k.done ? null : driveTime(k.value); }
 const driveRuns = id => (CLOCK.on ? CLOCK.on.get(id) === null : true);
@@ -31831,9 +31833,12 @@ function activityNow() {
   if (cavJob && !cavJob.done) jobs.push('the cavity’s steady state');
   if (spmAsked.size) jobs.push('the pulse through the fibre');
   if (TW.full) jobs.push('the rays');
-  if (!jobs.length && fwBusy().length) jobs.push({ strehl: 'the Strehl ratio', figs: 'the light on the screens', loop: 'the servo’s loop', optical: 'the light at each level of its drives', detlevels: 'the light at each level of its drives', detector: 'the light at the photodiodes', closeup: 'the close-up', cavity: 'the cavity’s steady state', screen: 'the field at the screens', bench: 'the diffracted field on the bench' }[fwBusy()[0]] || 'the field');
+  // (the steady light of what is too quick to see is asked for afresh at each moment while the drives or a sweep play: it is
+  // the playing, not something to wait for, and the bar was up nearly all the time)
+  const seen = viewTime() !== null || playing.size > 0, busy = fwBusy().filter(k => !(k === 'steady' && seen));
+  if (!jobs.length && busy.length) jobs.push({ steady: 'the light averaged over its drives', strehl: 'the Strehl ratio', figs: 'the light on the screens', loop: 'the servo’s loop', optical: 'the light at each level of its drives', detlevels: 'the light at each level of its drives', detector: 'the light at the photodiodes', closeup: 'the close-up', cavity: 'the cavity’s steady state', screen: 'the field at the screens', bench: 'the diffracted field on the bench' }[busy[0]] || 'the field');
   if (!jobs.length) return null;
-  const J = jobs.length === 1 && loopSaid(fwJobSaid(), fwBusy()[0]);
+  const J = jobs.length === 1 && loopSaid(fwJobSaid(), busy[0]);
   if (J) return { text: 'Computing ' + jobs[0] + ': ' + J.text, frac: J.frac };
   const text = jobs.join(', ');
   // (how far the field at work is, its own beam segments counted: the bench's, or the first screen's)
@@ -31846,7 +31851,7 @@ function activityNow() {
 function loopSaid(at, kind) {
   if (!at) return null;
   if (at.traces !== undefined) return { text: 'the bench traced ' + at.traces + ' time' + (at.traces === 1 ? '' : 's') + (at.of > 0 ? ', ' + ELEC.fmtSig(at.t, 's') + ' of ' + ELEC.fmtSig(at.of, 's') : ''), frac: null };
-  return { text: 'level ' + at.level + (at.of ? ' of ' + at.of : kind === 'loop' ? ' of its drives' : ''), frac: at.of ? (at.level - 1) / at.of : null };
+  return { text: 'level ' + at.level + (at.of ? ' of ' + at.of : at.about ? ' of about ' + at.about : kind === 'loop' ? ' of its drives' : ''), frac: at.of || at.about ? (at.level - 1) / (at.of || at.about) : null };
 }
 /* a field run's count, in words */
 const segsSaid = at => (at.draw ? 'drawing beam segment ' + Math.min(at.draw, at.drawn + 1) + ' of ' + at.draw : 'beam segment ' + at.done + ' of ' + at.of);
@@ -32104,7 +32109,7 @@ let driving = false, driveNext = 0, driveStep = null, driveSince = 0;
 const driveDraw = () => { traceScene(); requestRender(); };
 function driveTick() {
   if (studyJob || (typeof document !== 'undefined' && document.hidden)) return;       // (a study: every step of it at the one instant)
-  keepAll();
+  keepAll(); elecLeft();
   if (!(CLOCK.on && CLOCK.on.size) || !ELEC.drivesMoving()) {
     if (driving) { driving = false; CLOCK.at = driveStep = null; driveDraw(); }
     return;
@@ -32139,9 +32144,13 @@ function driveFollowed() { const A = driveFollows(); return A.find(g => g.id ===
 const slowRate = () => { const g = driveFollowed(); return !g ? 1 : g.lock ? Math.min(1, g.run / LOCK_SHOW) : Math.min(1, 1 / (SLOW_CYCLE * g.f)); };
 const runNow = () => { const g = CLOCK.slow ? driveFollowed() : null; return g && g.lock && !playing.size ? g.run : null; };
 /* (a drive wired in while the bench is seen moving moves with the rest; one whose speed is changed is followed at its new one) */
+/* The view is the one picked until another is, whatever becomes of the drives: a generator's frequency typed as 0.5 is 0 on
+   the way there, which moves nothing, and the bench is in Live again as the 5 comes */
 function keepAll() {
-  if (!CLOCK.on || !CLOCK.on.size) return;
-  const A = driveFollows(), held = [...CLOCK.on.values()][0], r = CLOCK.slow ? slowRate() : 1;
+  if (!CLOCK.on || !CLOCK.on.size && !CLOCK.view) return;
+  const A = driveFollows(), held = CLOCK.on.size ? [...CLOCK.on.values()][0] : CLOCK.view.held, r = CLOCK.slow ? slowRate() : 1;
+  if (!CLOCK.on.size && !A.length) return;
+  CLOCK.view = A.length ? null : { held };
   if (A.length !== CLOCK.on.size || A.some(g => !CLOCK.on.has(g.id))) { CLOCK.on.clear(); for (const g of A) CLOCK.on.set(g.id, held); }
   // (what says how the drives are seen, in the panels and over the switch, is said again: nothing else on the bench changed)
   const now = r + '|' + A.map(g => g.id + g.f).join();
@@ -32160,6 +32169,7 @@ const viewDone = () => {
 function setView(view, follow) {
   if (follow !== undefined) CLOCK.follow = follow;
   if (!CLOCK.on) return;
+  CLOCK.view = null;
   CLOCK.on.clear(); CLOCK.slow = view === 'slow'; setRate(view === 'slow' ? slowRate() : 1); CLOCK.at = driveStep = null; CLOCK.run = runNow();
   if (view !== 'steady') for (const g of driveFollows()) CLOCK.on.set(g.id, null);
   if (CLOCK.run) setClockT(0);        // (from the servo engaging)
@@ -36817,9 +36827,8 @@ function momentReading(el) {
   // (Live with nothing quick: the bench as it is traced now is the moment exactly)
   if (T === null || CLOCK.rate === 1 && drivesNow().every(d => !quickRest(d.S, T).length)) return null;
   // (what is not worked out is not worked out at a moment either: with the quick drives at their means the bench has a light,
-  // and it is no reading of this one)
-  const m = lightReading(el, T);
-  return m && (m.mw !== undefined || m.refused) ? m : null;
+  // and it is no reading of this one. Nor while it still is being worked out: said so, as in the steady state)
+  return lightReading(el, T);
 }
 /* either, as the page is seen: what a readout gives where drives move the light, null where the bench's own reading stands */
 const drivenReading = el => steadyReading(el) || momentReading(el);
@@ -37797,6 +37806,12 @@ function opticalJob({ drives, dets }) {
 }
 /* What is known of a waveform's ends is kept beside the signal (spanIs), not in it, so it does not come across from the
    worker with it: it is sent as well and put back here. Without it light could go below nothing in a readout's Swings */
+/* what a worker still works out for a bench that is gone, dropped: a servo's loop, and the levels of drives where nothing is
+   driven any more */
+function elecLeft() {
+  loopLeft();
+  if (DRV.asked && !STUDY.step && !canDrive()) { DRV.asked = ''; hooks.fwDrop('optical'); }
+}
 function opticalLanded(o) {
   for (const [k, q, qI] of o.ends || []) { const S = o.P.get(k); if (q) spanIs(S, q.lo, q.hi, q.met); if (qI) spanIs(S.I, qI.lo, qI.hi, qI.met); }
   return o;
@@ -37821,7 +37836,10 @@ function opticalRun(drives, dets) {
 function opticalAt(drives, dets) {
   // (the bench traced at a level and read; given up, on the page, once it has had its time)
   let levels = 0, lost = false, dropped = false;
-  const level = (apply, read, way) => { hooks.jobSaid({ level: ++levels }); if (DRV.until && performance.now() > DRV.until) throw DRV_LATE; return withOptics(apply, read, way); };
+  // (about: how many there will be, once that can be told: what this drive and those after it start with. A light that bends
+  // takes more, levels put between levels until it is followed)
+  let thisTo = 0, after = 0;
+  const level = (apply, read, way) => { levels++; const about = Math.max(thisTo, levels) + after; hooks.jobSaid(thisTo ? { level: levels, about } : { level: levels }); if (DRV.until && performance.now() > DRV.until) throw DRV_LATE; return withOptics(apply, read, way); };
   // (each level after the first with the light alone that its drives can change, where that can be told: engines/drive-reach.js)
   const reach = driveReachOf(drives.map(d => d.el), dets.map(D => D.el));
   const at = apply => (reach ? level(() => { apply(); reach.level(); }, read, reach.trace) : level(apply, read));
@@ -37897,7 +37915,11 @@ function opticalAt(drives, dets) {
     if (cols.length) { ref = null; ref = level(() => { atMean(null); if (reach) reach.mean(); }, read, reach ? reach.traceMean : undefined); }
   }
   const rows = [...dets, ...cur.map(j => dets[j]), ...cols.map(() => ({ el: null }))];
+  const starts = d => (!d.S ? 1 : !moves(d) ? 0 : d.all.length === 1 && !d.F && linearDrive(d, d.S.dc, d.S.dc) ? 2 : DRIVE_LV0);
+  after = [...chops, ...analog].reduce((n, d) => n + starts(d), 0);
+  const begun = d => { after -= starts(d); thisTo = levels + starts(d); };
   for (const d of chops) {
+    begun(d);
     const shut = at(() => { atMean(null); applyDrive(d.el, 0); }), W = chopWave(d.el, 1);
     // P = P_shut + (P_open - P_shut) w(t)
     vars.push({ d, kind: 'chop', S: W, sd: 0, lo: 0, hi: 1, xs: [0, 1], ys: [shut, ref] });
@@ -37906,6 +37928,7 @@ function opticalAt(drives, dets) {
   for (const d of analog) {
     // (a steady level and no noise: it stands there, as in every other trace)
     if (!moves(d)) continue;
+    begun(d);
     const S = d.S, C = oneCycle(S, CYCLE), Cf = oneCycle(S, CYCLE, true);
     // the drive's swing: from its waveform without the overshoot a cut-off series has (a square's
     // Gibbs ears are not in the square), so the bench is traced only where the drive really goes
@@ -38452,7 +38475,7 @@ function beatMm(L) {
    diffracted field, where a drive is gone through level by level and seen at its mean, they are marked so (mean: what
    drives them), and the engine takes every moment's instead (wholeBeams), which only it need work out: elsewhere
    the mark tells the light's key */
-let shownMemo = { B: null, T: null, hz: 0, sig: '', out: null }, wholeMemo = { of: null, out: null };
+let shownMemo = { B: null, T: null, hz: 0, sig: '', out: null, turned: false }, wholeMemo = { of: null, out: null };
 function shownBeams() {
   const B = lastTrace && lastTrace.beams, T = viewTime();
   if (!B || steadyBusy()) return B;
@@ -38460,8 +38483,9 @@ function shownBeams() {
   if (T === null && !sig) return B;
   if (shownMemo.B !== B || shownMemo.T !== T || shownMemo.hz !== slowHz() || shownMemo.sig !== sig) {
     let out = atMoment(B, T);
+    const turned = out !== B;
     if (sig) out = Object.assign(out.slice(), { mean: sig });
-    shownMemo = { B, T, hz: slowHz(), sig, out };
+    shownMemo = { B, T, hz: slowHz(), sig, out, turned };
   }
   return shownMemo.out;
 }
@@ -38470,8 +38494,10 @@ function wholeBeams(L) {
   if (wholeMemo.of !== L) wholeMemo = { of: L, out: meanBeams(L, L.mean, b => atMoment(b, viewTime())) || L.slice() };
   return wholeMemo.out;
 }
-/* what tells the light of one moment from another's in a key, where the trace alone does not: '' where it does */
-const momentTag = () => { const B = lastTrace && lastTrace.beams, S = shownBeams(); return S === B || viewTime() === null ? '' : '|T' + viewTime(); };
+/* what tells the light of one moment from another's in a key, where the trace alone does not: '' where it does. (Beams only
+   marked as a mean are at every moment the same: with the moment in their name, a screen's figure of the steady light was
+   looked for by another name than it was kept by, and the light at the drives' means read for it) */
+const momentTag = () => { const B = lastTrace && lastTrace.beams, S = shownBeams(); return S === B || viewTime() === null || !shownMemo.turned ? '' : '|T' + viewTime(); };
 /* ==========================================================================
    The bench's light in the steady state, where drives move it: its mean over their cycle.
    The bench is traced at a set of moments, each with its share of the time (gaussNodes, steadyMoments), and what is wanted
@@ -38650,8 +38676,10 @@ function steadyFig(name) {
 const tipReading = el => (lightMode() === 'gauss' && steadyFig('tip|' + el.id)) || fibreCoupling(el);
 /* the light in the fibres, likewise */
 const netOnShow = () => { const S = steadyNow(); return S && S.R && S.R.net || lastTrace.net; };
+/* what the glass on a tab takes in, mW, likewise: undefined where nothing moves the light, null while it is being worked out */
+const glassTakes = tab => { const S = steadyNow(); return !S ? undefined : S.R ? S.R.glass && S.R.glass[tab] || 0 : null; };
 const steadyWaits = () => { const S = steadyNow(); return !!S && S.R === null && STEADY.asked !== ''; };
-/* The steady light: { beams, rays, figs (what each part of ids reads, by the names of READ; later: those not worked out yet), net (the light in the fibres), n (the moments), short: the share of the light its moments still moved by when they were given up at MOST };
+/* The steady light: { beams, rays, glass (what each tab's glass takes in, mW), figs (what each part of ids reads, by the names of READ; later: those not worked out yet), net (the light in the fibres), n (the moments), short: the share of the light its moments still moved by when they were given up at MOST };
    null where nothing moves it. The moments are doubled until the light on every part has settled to STEADY_TOL */
 const STEADY_TOL = 5e-4;
 function steadyRun0(ids) {
@@ -38660,11 +38688,12 @@ function steadyRun0(ids) {
   const S = (ids || []).map(getEl).filter(el => el && READ[el.type]), base = lastTrace, rays = lightMode() === 'rays';
   let had = null, off = 1, seen = 0, field = null;
   for (let n = 6; ; n *= 2) {
-    const M = steadyMoments(D.groups, n), U = gather(), net = base.net ? { ...base.net, keys: [], out: new Map(), inn: new Map(), pd: new Map() } : null, on = new Map(), tips = new Map(), hits = {}, arr = new Map(S.map(el => [el.id, []]));
+    const M = steadyMoments(D.groups, n), U = gather(), net = base.net ? { ...base.net, keys: [], out: new Map(), inn: new Map(), pd: new Map() } : null, on = new Map(), tips = new Map(), hits = {}, arr = new Map(S.map(el => [el.id, []])), glass = {};
     U.add(base, 0); if (lightMode() === 'field') field = [];
     M.forEach(({ wt, at }, k) => steadyLevels(D, at, () => {
       if (STEADY.until && performance.now() > STEADY.until) throw STEADY_LATE;
       const T = lastTrace, tag = MOMENT + k, a = Math.sqrt(wt);
+      for (const [b, t] of Object.entries(T.tally || {})) glass[b] = (glass[b] || 0) + wt * (t.absorbedMw || 0);
       setLastTrace(base); U.add(T, wt); setLastTrace(T); if (field) field.push({ wt, beams: T.beams || [] });
       for (const b of T.beams || []) if (b.endEl && !b.fan) on.set(b.endEl, (on.get(b.endEl) || 0) + wt * b.w * (b.lmw === undefined ? 1 : b.lmw));
       if (rays) for (const r of T.rays || []) on.set(r.src + r.ev, (on.get(r.src + r.ev) || 0) + wt * r.w);
@@ -38698,7 +38727,7 @@ function steadyRun0(ids) {
         figs.set(name, st);
       } finally { setLastTrace(base); back(); for (const [M, L] of kept) { M.clear(); for (const [k, v] of L) M.set(k, v); } }
     });
-    return { beams: U.beams, rays: U.rays, net, figs, later, n: M.length, short: off > STEADY_TOL ? off : 0, field };
+    return { beams: U.beams, rays: U.rays, net, glass, figs, later, n: M.length, short: off > STEADY_TOL ? off : 0, field };
   }
 }
 /* ---------- the field's mean ----------
@@ -39188,9 +39217,11 @@ function loopState(lkey) {
 const flat = (v, unit) => { const S = ELEC_IN.zero(unit || 'V'); S.dc = v; return S; };
 const offOf = el => clamp(el.voff, el.vmin, el.vmax);
 /* each servo's output, for the steady solve: at its offset in the open bench, else where its loop left it */
+/* a loop still at work for a bench that has none (another was opened, or its servo unwired) is dropped: no one waits for it */
+function loopLeft() { if (LS.asked && !LS.busy && !STUDY.step && !loopSystem()) { LS.asked = null; hooks.fwDrop('loop'); } }
 function loopSeeds(lkey) {
   const M = new Map(), Sys = lkey ? loopSystem() : null;
-  if (!Sys) { if (!LS.busy) LS.last = null; return M; }
+  if (!Sys) { if (!LS.busy) LS.last = null; loopLeft(); return M; }
   if (LS.told && !LS.busy && LS.told.key === lkey) return seedsOf(Sys, LS.told.R);
   if (!LS.busy) LS.last = lkey;
   if (LS.busy) { for (const S of Sys.servos) M.set(S.id, { S: flat(offOf(S)), notes: [] }); return M; }
@@ -46682,6 +46713,7 @@ const INST = (() => {
     c.lineWidth = 1.8;
     for (const t of tones) {
       const x = X(t.f), base = S.psd ? dB(ELEC.psdAt(S, t.f) * rbw) : lo;
+      if (t.db <= base) continue;             // (under the noise, where no analyser shows it; it is in the numbers behind the plot)
       c.strokeStyle = t.incoh ? CH[1] + '80' : CH[1];
       c.beginPath(); c.moveTo(x, Y(Math.max(base, lo))); c.lineTo(x, Y(t.db)); c.stroke();
     }
@@ -47957,7 +47989,8 @@ function sourcePanel(el) {
     panel.append(helpLine('Rays, beams or field: one model for the whole bench.', ['Whether the light is rays, Gaussian beams or their diffracted field, drawn and read, is set for the whole bench: View, or the Bench panel\u2019s Light (click empty bench).'], 'note', 'margin-top:0.4rem'));
     if (lightOf().field) {
       const pn = h('p', { class: 'note', style: 'margin-top:0.5rem' });
-      bindSync(pn, () => { sayText(pn, popNote(el)); });
+      const line = popLine();
+      bindSync(pn, () => sayText(pn, line(popNote(el), playing.size > 0 || ELEC.drivesMoving())));
       panel.append(pn);
       panel.append(h('p', { style: 'margin-top:0.5rem' }, 'The field is propagated by diffraction, physical optics propagation with a pilot Gaussian choosing between near- and far-field steps. Each surface is a phase screen found by tracing rays through the real surface, so aberrations and clear apertures are included. While the beam stays round it is a radial profile moved with Hankel transforms; a tilted curved face, a tilted refracting face, an off-axis segment or an off-centre hit makes it a 2D field with separate pilots in and out of the bench plane, and what you see is the cut through the plane. Each slice is scaled to its own peak; the dashed lines are the 1/e\u00b2 radius of the Gaussian envelope for comparison.'));
     }
@@ -50182,7 +50215,9 @@ function benchReadout() {
   const ends = project.elements.some(e => onTab(e) && (e.type === 'screen' || e.type === 'detector' || e.type === 'ccd' || e.type === 'fibre') && unlit(e)) && lightEnds(tab);
   if (ends) rows.push(['The light ends at', ends.replace(/^The light ends at /, '')]);
   const sent = project.elements.reduce((a, e) => a + (e.type === 'source' && onTab(e) ? Math.max(0, sourceMw(e) || 0) : 0), 0);
-  if (sent > 0 && C.absorbedMw > 1e-6 * sent) rows.push(['Absorbed in glass', (+(100 * C.absorbedMw / sent).toPrecision(3)) + '% of emitted']);
+  // (where drives move the light, their mean, as the screens read it)
+  const mean = C.absorbedMw > 0 ? glassTakes(tab) : undefined, took = mean === undefined || mean === null ? C.absorbedMw : mean;
+  if (sent > 0 && took > 1e-6 * sent) rows.push(['Absorbed in glass', (+(100 * took / sent).toPrecision(3)) + '% of emitted', mean === null]);
   rows.push(...benchRangeRows());
   return [rows, T.truncated ? 'The scene needs more work than one redraw allows, so some rays were cut short. Choose Settings \u203a Draft accuracy, or lower the ray count or the interaction limit.'
     : 'First-order figures come from three thin rays sent in parallel to this tab\u2019s first source, so they describe the system that source sees. ' +
@@ -50420,7 +50455,9 @@ function updateReadoutsIn(container, el) {
     const rows = new Set(sb.map(q => q[0])).size < sb.length
       ? sb.slice().sort((p, q) => pw(q) - pw(p)).slice(0, 9).sort((p, q) => p[2] - q[2]).map(([, c, f]) => [f ? 'Sideband ' + (f > 0 ? '+' : '\u2212') + fmtHz(Math.abs(f)) : 'Carrier', share(c)])
       : sb.filter(([n]) => Math.abs(n) <= 4).map(([n, c]) => [n === 0 ? 'Carrier' : 'Sideband ' + (n > 0 ? '+' : '\u2212') + Math.abs(n) + ' (' + (n > 0 ? '+' : '\u2212') + fmtHz(Math.abs(n) * el.fm * 1e6) + ')', share(c)]);
-    if (tot < 0.999) rows.push(['Lost', (100 * (1 - tot)).toPrecision(3) + '%']);
+    // (an amplitude modulator's always, as its drive has it now 0% and now most of it: a row that came and went moved all
+    // that is under it)
+    if (tot < 0.999 || el.emode === 'amplitude') rows.push(['Lost', tot > 1 - 1e-6 ? '0%' : (100 * (1 - tot)).toPrecision(3) + '%']);
     parts = [rows, el.emode === 'amplitude' ? 'Shares of the power that goes in, at the bias set' + (ELEC.drivesOf(el).length ? ' and where its drive has it.' : '.') : 'Shares of the power that goes in: J\u2099(\u03b2)\u00b2.'];
   } else if (el.type === 'grating') {
     // at each wavelength landing on it (none does: each on the bench, met square on), the first eight
@@ -61289,7 +61326,10 @@ function diffractionSection(el, more) {
     scaleRow.style.display = vs(el).diffView === 'map' ? '' : 'none';
     const says = D ? curveWords(D, vs(el).diffView) : '';
     curveKey.textContent = says; curveKey.hidden = !says;
-    cv.style.opacity = box.style.opacity = busy && !playing.size ? '0.5' : '';      // while sweeps play, each field shows as it arrives
+    // (while a sweep or a drive plays, each field shows as it arrives: every step is a new bench, and dimmed at each the map
+    // seemed to go dark and bright by itself)
+    const late = busy && !playing.size && !ELEC.drivesMoving();
+    cv.style.opacity = box.style.opacity = late ? '0.5' : '';
     // (nothing to draw: why, where the plot would be, and no plot or buttons for it. Its field on the way: the plot keeps its place)
     const none = !D && !busy;
     why.hidden = !none; frame.hidden = zoom.hidden = none;
@@ -61343,7 +61383,8 @@ function diffractionSection(el, more) {
     if (D.fan) notes.push('The source is a ray fan, taken as a uniform pupil.');
     if (D.lasers > 1 && D.laser) notes.push('Light from ' + D.lasers + ' lasers arrives here, each weighed by its power: the map and figures are per unit power of ' + D.laser.name + ' (' + (+D.laser.mW.toPrecision(4)) + ' mW), the strongest here, the others in proportion to theirs.');
     if (D.unpol) notes.push(D.unpol + ' is unpolarised: its light arrives as two halves, s and p, of half its power each, which do not interfere. The map, the peak irradiance and the power arriving count both; the profiles, widths, Strehl ratio and MTF are read from one of them.');
-    else if (D.arrivals > 1) notes.push(D.arrivals + ' beams arrive here. ' + (D.coherent
+    if (D.moments > 1) notes.push('Drives move the light here: it is followed at ' + D.moments + ' moments through their cycle, and the map, the peak irradiance and the power arriving are their mean, added as powers. The profiles, widths, Strehl ratio and MTF are for the strongest.');
+    if (!D.unpol && D.arrivals > 1) notes.push(D.arrivals + ' beams arrive here. ' + (D.coherent
       ? 'Those from the same launch add as fields, with their phases, so the map shows their interference' + (D.launches > 1 ? '; separate launches (another source, wavelength or an unpolarised beam\u2019s other half) add as intensities' : '') + '. The peak irradiance counts them all; the profiles, Strehl ratio and MTF are for the strongest beam alone.'
       : 'They come from separate launches, so the map adds their intensities. The peak irradiance and the power arriving count them all; the profiles, widths, Strehl ratio and MTF are for the strongest.'));
     if (D.fine) notes.push('Some fringes here are finer than three map pixels. Each pixel is the mean over its own area, so they fade to an even brightness on the map; the fringe visibility and the peak irradiance are still the fringes\u2019 own.');
@@ -61359,7 +61400,7 @@ function diffractionSection(el, more) {
       + steepHint(D.engine === 'round', gaussSrcs(), 'Raise the source\u2019s grid points') + '.' : '';
     if (vs(el).diffView === 'phase') notes.unshift('The phase of the field across the screen, \u2212\u03c0 to \u03c0 as hue, brightness by its amplitude: taken along the polarisation of its brightest point, whose phase is zero. A beam meeting the screen at an angle shows tilt fringes; a diverging or converging one, rings of its curvature; a vortex, its turns of phase round a dark core.' + (D.launches > 1 ? ' Only the strongest laser\u2019s light has a phase here; the others add to the irradiance alone.' : ''));
     if (vs(el).diffView === 'pol') notes.unshift('The polarisation at each point: the colour is how circular it is (S3/S0: red right-handed, blue left-handed, white linear), its brightness the irradiance, and each ellipse the shape the field traces there, its long axis the direction of the polarisation (across the map is in the bench plane, p; up it, out of the plane, s). Separate lasers add as Stokes parameters, so where they overlap the light is partly polarised and the ellipses shrink by its degree of polarisation.');
-    if (busy) notes.push('Updating\u2026');
+    if (late) notes.push('Updating\u2026');
     box.replaceChildren(...(steep ? [h('p', { class: 'note' }, steep)] : []), h('dl', null, ...rows2.flatMap(([a, b2]) => [h('dt', null, a), h('dd', null, b2)])),
       ...notes.map(t => h('p', { class: 'note' }, t)));
   };
@@ -61377,7 +61418,7 @@ function curveWords(D, view) {
   if (['map', 'phase', 'pol'].includes(view)) return '';
   const out = [], bands = (D.map.bands || []).length;
   if (!D.symmetric && view !== 'ee') out.push('Solid: in the bench plane. Dashed: out of it.');
-  if (D.laser && (D.lasers > 1 || bands > 1 || D.arrivals > 1 && !D.unpol)) {
+  if (D.laser && (D.lasers > 1 || bands > 1 || D.moments > 1 || D.arrivals > 1 && !D.unpol)) {
     out.push('The strongest spot here alone: ' + D.laser.name + (D.nm > 0 ? ', ' + fmtWl(+D.nm.toFixed(2)) : '') + (view === 'mtf' ? '.' : '; 0 is ' + (D.symmetric || view === 'ee' ? 'its middle.' : 'its brightest point.')));
   }
   return out.join(' ');
@@ -72632,10 +72673,17 @@ function clipNote(el, R = popState.key && popState.key === popKeyOf(shownBeams()
   return { small: false, text: 'The beam is wider than this part: ' + (share > 0 ? 'about ' + share + ' % of its light' : 'some of its light') +
     ' goes round the rim, traced on its own, and the field through it is clipped (its pilot beam refitted after). A larger aperture, or a smaller beam, keeps it whole.' };
 }
+const FIELD_COMES = 'Computing the field\u2026';
+/* that note as a panel shows it: while the drives or a sweep play each step's field is worked out anew, and the last one's
+   line stands meanwhile, as with the short one in its place all that is under it moved up and down */
+function popLine() {
+  let last = '';
+  return (t, plays) => { if (t !== FIELD_COMES) last = t; return plays && last ? last : t; };
+}
 function popNote(el, run) {
   // (in 3D the bench's own field is not worked out: the volume's run says it)
   const key = run ? null : popKeyOf(shownBeams(), popSources()), R = run || (popState.key === key && popState.result ? runSaid(popState.result) : sweepVol.said(key));
-  if (!R) return 'Computing the field\u2026';
+  if (!R) return FIELD_COMES;
   const mine = R.segsOf.get(el.id) || 0;
   if (!mine) return 'No beam to propagate.';
   const name = id => { const e = getEl(id); return e ? e.name : '?'; };
@@ -73698,6 +73746,11 @@ function popDiffraction(el, R, opts) {
   const launches = new Map();
   for (const h2 of hits) { if (!launches.has(h2.sg.coh)) launches.set(h2.sg.coh, []); launches.get(h2.sg.coh).push(h2); }
   const coherent = [...launches.values()].some(L2 => L2.length > 1);
+  // (light a drive moves is here at every moment of its cycle that is followed, each a launch of its own (MOMENT): how many
+  // moments, and what arrives at one of them, is what is said of it)
+  const at1 = new Map(), told = new Set();
+  for (const [key, L2] of launches) { const i = String(key).lastIndexOf(MOMENT), m = i < 0 ? '' : String(key).slice(i); at1.set(m, (at1.get(m) || 0) + L2.length); told.add(i < 0 ? key : String(key).slice(0, i)); }
+  const still = at1.get('') || 0, moved = [...at1].filter(([m]) => m), moments = moved.length, once = still + Math.max(0, ...moved.map(([, n]) => n));
   // a laser with a line of its own: each launch split into its incoherent parts, each a
   // weighted coherent sum of the launch's arrivals (the weights ride on the array as cs)
   const vLaunches = new Map();
@@ -73871,7 +73924,7 @@ function popDiffraction(el, R, opts) {
   }
   if (dark) peakAll = 0;
   // one source's light arriving as its two polarisations, each a launch of its own and nothing else with it: its name
-  const halves = new Set(hits.map(h2 => String(h2.sg.coh).replace(/:q\d+/, ':q'))), unpol = launches.size === 2 && halves.size === 1 && dom.sg.src ? dom.sg.src.name : null;
+  const halves = new Set([...told].map(k => String(k).replace(/:q\d+/, ':q'))), unpol = told.size === 2 && halves.size === 1 && dom.sg.src ? dom.sg.src.name : null;
   // power arriving: each arrival's field power times its Jones power; where they
   // interfere, scaled by what the fields added up to on the map
   const powerInc = hits.reduce((s, h2) => s + h2.st.power * segW(h2.sg) * h2.lw * h2.lw / h2.sg.repr, 0);
@@ -73879,7 +73932,7 @@ function popDiffraction(el, R, opts) {
   const Dout = {
     symmetric: sg.eng !== '2d', engine: sg.eng, NA, nm: sg.b.nm, airy, cutoff: shown[0], cutoffY: shown[1], mtfOpen, wEdge: edged,
     strehl: sibs.length ? null : strehlRatio(peak * calib, Iideal), ...(noStrehl ? { strehlLeft: true, strehlK: sibs.length ? null : peak * calib } : {}), peak: peakAll, ...(unpol ? { unpol } : {}), power, powerInc, interference, visibility, ...(dark ? { dark } : {}), fine,
-    coherent, wx, wy, arrivals: hits.length, launches: launches.size, tilt,
+    coherent, wx, wy, arrivals: once, launches: told.size, moments, tilt,
     laser: dom.sg.src ? { name: splitRoot(dom.sg.src).name, mW: PL } : null, lasers: new Set(hits.map(h2 => splitRoot(h2.sg.src).id)).size,
     stokes: stokes[0] > 0 ? stokes.map(v => v / stokes[0]) : null,
     dop: stokes[0] > 0 ? Math.hypot(stokes[1], stokes[2], stokes[3]) / stokes[0] : null,
@@ -84777,7 +84830,7 @@ function switchTab(id) {
 /* select an element, going to its tab first */
 function selectEl(el) {
   if (!el) return;
-  extraSel.clear();
+  extraSel.clear(); setSelFibreId(null);            // (a fibre or wire picked before is not any more)
   if (!onTab(el)) switchTab(el.bench);
   selectOne(el.id); renderPanel(); requestRender();
 }
@@ -88448,7 +88501,7 @@ const PART_USES = {
   ccd: 'camera image sensor pixels picture frame counts noise exposure cmos array detector photograph colour bayer',
   ccdline: 'linear line array sensor pixels row scan camera counts noise exposure profile',
   spectrometer: 'spectrum measure wavelength colour spectral analyse analyze',
-  chopper: 'chop modulate on off pulse lock in reference wheel',
+  chopper: 'chop modulate modulator on off pulse lock in reference wheel',
   aom: 'modulate shift frequency deflect switch acousto optic diffract pulse',
   eom: 'modulate phase sidebands electro optic pockels pdh',
   link: USE_LINK + ' plane',
@@ -98733,6 +98786,8 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     // a photodiode's oscilloscope trace at a time span (0: by itself), as its CSV's columns
     scope(name, span, mode) { const el = this.byName(name), cv = document.createElement('canvas'); INST.scope(cv, [{ S: pdInstSignal(el), key: el.id, name: 'output' }], { mode: mode || 'normal', span, ch: [{ vdiv: 0, off: 0 }] }, el.name); const D = cv._csv; return { cols: D.cols, rows: typeof D.rows === 'function' ? D.rows() : D.rows }; },
     beamAt,
+    // (tests) a part picked as in the Bench panel's list
+    pickEl(name) { selectEl(this.byName(name)); },
     // a photodiode's own Spectrum view: its tones as drawn (f, dB at their rms level)
     pdSpectrum(name) { const el = this.byName(name), cv = document.createElement('canvas'); return INST.spectrum(cv, pdInstSignal(el), vs(el).spec || { scale: 'linear', rbw: 1000 }, el.name).tones; },
     // a swept setting stepped through its range: [{ v, raw }] (Sweeps › Scan)

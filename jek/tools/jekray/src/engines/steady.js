@@ -192,8 +192,10 @@ export function steadyFig(name) {
 export const tipReading = el => (lightMode() === 'gauss' && steadyFig('tip|' + el.id)) || fibreCoupling(el);
 /* the light in the fibres, likewise */
 export const netOnShow = () => { const S = steadyNow(); return S && S.R && S.R.net || lastTrace.net; };
+/* what the glass on a tab takes in, mW, likewise: undefined where nothing moves the light, null while it is being worked out */
+export const glassTakes = tab => { const S = steadyNow(); return !S ? undefined : S.R ? S.R.glass && S.R.glass[tab] || 0 : null; };
 export const steadyWaits = () => { const S = steadyNow(); return !!S && S.R === null && STEADY.asked !== ''; };
-/* The steady light: { beams, rays, figs (what each part of ids reads, by the names of READ; later: those not worked out yet), net (the light in the fibres), n (the moments), short: the share of the light its moments still moved by when they were given up at MOST };
+/* The steady light: { beams, rays, glass (what each tab's glass takes in, mW), figs (what each part of ids reads, by the names of READ; later: those not worked out yet), net (the light in the fibres), n (the moments), short: the share of the light its moments still moved by when they were given up at MOST };
    null where nothing moves it. The moments are doubled until the light on every part has settled to STEADY_TOL */
 const STEADY_TOL = 5e-4;
 function steadyRun0(ids) {
@@ -202,11 +204,12 @@ function steadyRun0(ids) {
   const S = (ids || []).map(getEl).filter(el => el && READ[el.type]), base = lastTrace, rays = lightMode() === 'rays';
   let had = null, off = 1, seen = 0, field = null;
   for (let n = 6; ; n *= 2) {
-    const M = steadyMoments(D.groups, n), U = gather(), net = base.net ? { ...base.net, keys: [], out: new Map(), inn: new Map(), pd: new Map() } : null, on = new Map(), tips = new Map(), hits = {}, arr = new Map(S.map(el => [el.id, []]));
+    const M = steadyMoments(D.groups, n), U = gather(), net = base.net ? { ...base.net, keys: [], out: new Map(), inn: new Map(), pd: new Map() } : null, on = new Map(), tips = new Map(), hits = {}, arr = new Map(S.map(el => [el.id, []])), glass = {};
     U.add(base, 0); if (lightMode() === 'field') field = [];
     M.forEach(({ wt, at }, k) => steadyLevels(D, at, () => {
       if (STEADY.until && performance.now() > STEADY.until) throw STEADY_LATE;
       const T = lastTrace, tag = MOMENT + k, a = Math.sqrt(wt);
+      for (const [b, t] of Object.entries(T.tally || {})) glass[b] = (glass[b] || 0) + wt * (t.absorbedMw || 0);
       setLastTrace(base); U.add(T, wt); setLastTrace(T); if (field) field.push({ wt, beams: T.beams || [] });
       for (const b of T.beams || []) if (b.endEl && !b.fan) on.set(b.endEl, (on.get(b.endEl) || 0) + wt * b.w * (b.lmw === undefined ? 1 : b.lmw));
       if (rays) for (const r of T.rays || []) on.set(r.src + r.ev, (on.get(r.src + r.ev) || 0) + wt * r.w);
@@ -240,7 +243,7 @@ function steadyRun0(ids) {
         figs.set(name, st);
       } finally { setLastTrace(base); back(); for (const [M, L] of kept) { M.clear(); for (const [k, v] of L) M.set(k, v); } }
     });
-    return { beams: U.beams, rays: U.rays, net, figs, later, n: M.length, short: off > STEADY_TOL ? off : 0, field };
+    return { beams: U.beams, rays: U.rays, net, glass, figs, later, n: M.length, short: off > STEADY_TOL ? off : 0, field };
   }
 }
 /* ---------- the field's mean ----------

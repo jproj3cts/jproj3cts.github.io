@@ -476,10 +476,17 @@ export function clipNote(el, R = popState.key && popState.key === popKeyOf(shown
   return { small: false, text: 'The beam is wider than this part: ' + (share > 0 ? 'about ' + share + ' % of its light' : 'some of its light') +
     ' goes round the rim, traced on its own, and the field through it is clipped (its pilot beam refitted after). A larger aperture, or a smaller beam, keeps it whole.' };
 }
+const FIELD_COMES = 'Computing the field\u2026';
+/* that note as a panel shows it: while the drives or a sweep play each step's field is worked out anew, and the last one's
+   line stands meanwhile, as with the short one in its place all that is under it moved up and down */
+export function popLine() {
+  let last = '';
+  return (t, plays) => { if (t !== FIELD_COMES) last = t; return plays && last ? last : t; };
+}
 export function popNote(el, run) {
   // (in 3D the bench's own field is not worked out: the volume's run says it)
   const key = run ? null : popKeyOf(shownBeams(), popSources()), R = run || (popState.key === key && popState.result ? runSaid(popState.result) : sweepVol.said(key));
-  if (!R) return 'Computing the field\u2026';
+  if (!R) return FIELD_COMES;
   const mine = R.segsOf.get(el.id) || 0;
   if (!mine) return 'No beam to propagate.';
   const name = id => { const e = getEl(id); return e ? e.name : '?'; };

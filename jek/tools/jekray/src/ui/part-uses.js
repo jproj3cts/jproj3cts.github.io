@@ -52,7 +52,7 @@ export const PART_USES = {
   ccd: 'camera image sensor pixels picture frame counts noise exposure cmos array detector photograph colour bayer',
   ccdline: 'linear line array sensor pixels row scan camera counts noise exposure profile',
   spectrometer: 'spectrum measure wavelength colour spectral analyse analyze',
-  chopper: 'chop modulate on off pulse lock in reference wheel',
+  chopper: 'chop modulate modulator on off pulse lock in reference wheel',
   aom: 'modulate shift frequency deflect switch acousto optic diffract pulse',
   eom: 'modulate phase sidebands electro optic pockels pdh',
   link: USE_LINK + ' plane',

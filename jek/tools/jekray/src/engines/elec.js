@@ -36,7 +36,7 @@ import { besselJn } from '../core/special.js';
 import { compileSignalFunction } from '../core/mask.js';
 import { driveReachOf } from './drive-reach.js';
 import { inLook } from './one-look.js';
-import { lockLevel, lockNow, lockPort, loopAtRest, loopGen, loopLast, loopOf, loopSeeds, loopStand, loopState, loopSystem } from './loop.js';
+import { lockLevel, lockNow, lockPort, loopAtRest, loopGen, loopLast, loopLeft, loopOf, loopSeeds, loopStand, loopState, loopSystem } from './loop.js';
 
 export const ELEC_YELLOW = '#f2c14e';
 export const DARK = '#2b2617';
@@ -2422,6 +2422,12 @@ export function opticalJob({ drives, dets }) {
 }
 /* What is known of a waveform's ends is kept beside the signal (spanIs), not in it, so it does not come across from the
    worker with it: it is sent as well and put back here. Without it light could go below nothing in a readout's Swings */
+/* what a worker still works out for a bench that is gone, dropped: a servo's loop, and the levels of drives where nothing is
+   driven any more */
+export function elecLeft() {
+  loopLeft();
+  if (DRV.asked && !STUDY.step && !canDrive()) { DRV.asked = ''; hooks.fwDrop('optical'); }
+}
 export function opticalLanded(o) {
   for (const [k, q, qI] of o.ends || []) { const S = o.P.get(k); if (q) spanIs(S, q.lo, q.hi, q.met); if (qI) spanIs(S.I, qI.lo, qI.hi, qI.met); }
   return o;
@@ -2446,7 +2452,10 @@ function opticalRun(drives, dets) {
 function opticalAt(drives, dets) {
   // (the bench traced at a level and read; given up, on the page, once it has had its time)
   let levels = 0, lost = false, dropped = false;
-  const level = (apply, read, way) => { hooks.jobSaid({ level: ++levels }); if (DRV.until && performance.now() > DRV.until) throw DRV_LATE; return withOptics(apply, read, way); };
+  // (about: how many there will be, once that can be told: what this drive and those after it start with. A light that bends
+  // takes more, levels put between levels until it is followed)
+  let thisTo = 0, after = 0;
+  const level = (apply, read, way) => { levels++; const about = Math.max(thisTo, levels) + after; hooks.jobSaid(thisTo ? { level: levels, about } : { level: levels }); if (DRV.until && performance.now() > DRV.until) throw DRV_LATE; return withOptics(apply, read, way); };
   // (each level after the first with the light alone that its drives can change, where that can be told: engines/drive-reach.js)
   const reach = driveReachOf(drives.map(d => d.el), dets.map(D => D.el));
   const at = apply => (reach ? level(() => { apply(); reach.level(); }, read, reach.trace) : level(apply, read));
@@ -2522,7 +2531,11 @@ function opticalAt(drives, dets) {
     if (cols.length) { ref = null; ref = level(() => { atMean(null); if (reach) reach.mean(); }, read, reach ? reach.traceMean : undefined); }
   }
   const rows = [...dets, ...cur.map(j => dets[j]), ...cols.map(() => ({ el: null }))];
+  const starts = d => (!d.S ? 1 : !moves(d) ? 0 : d.all.length === 1 && !d.F && linearDrive(d, d.S.dc, d.S.dc) ? 2 : DRIVE_LV0);
+  after = [...chops, ...analog].reduce((n, d) => n + starts(d), 0);
+  const begun = d => { after -= starts(d); thisTo = levels + starts(d); };
   for (const d of chops) {
+    begun(d);
     const shut = at(() => { atMean(null); applyDrive(d.el, 0); }), W = chopWave(d.el, 1);
     // P = P_shut + (P_open - P_shut) w(t)
     vars.push({ d, kind: 'chop', S: W, sd: 0, lo: 0, hi: 1, xs: [0, 1], ys: [shut, ref] });
@@ -2531,6 +2544,7 @@ function opticalAt(drives, dets) {
   for (const d of analog) {
     // (a steady level and no noise: it stands there, as in every other trace)
     if (!moves(d)) continue;
+    begun(d);
     const S = d.S, C = oneCycle(S, CYCLE), Cf = oneCycle(S, CYCLE, true);
     // the drive's swing: from its waveform without the overshoot a cut-off series has (a square's
     // Gibbs ears are not in the square), so the bench is traced only where the drive really goes

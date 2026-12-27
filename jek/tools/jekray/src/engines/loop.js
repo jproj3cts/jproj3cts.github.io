@@ -472,9 +472,11 @@ export function loopState(lkey) {
 const flat = (v, unit) => { const S = ELEC_IN.zero(unit || 'V'); S.dc = v; return S; };
 const offOf = el => clamp(el.voff, el.vmin, el.vmax);
 /* each servo's output, for the steady solve: at its offset in the open bench, else where its loop left it */
+/* a loop still at work for a bench that has none (another was opened, or its servo unwired) is dropped: no one waits for it */
+export function loopLeft() { if (LS.asked && !LS.busy && !STUDY.step && !loopSystem()) { LS.asked = null; hooks.fwDrop('loop'); } }
 export function loopSeeds(lkey) {
   const M = new Map(), Sys = lkey ? loopSystem() : null;
-  if (!Sys) { if (!LS.busy) LS.last = null; return M; }
+  if (!Sys) { if (!LS.busy) LS.last = null; loopLeft(); return M; }
   if (LS.told && !LS.busy && LS.told.key === lkey) return seedsOf(Sys, LS.told.R);
   if (!LS.busy) LS.last = lkey;
   if (LS.busy) { for (const S of Sys.servos) M.set(S.id, { S: flat(offOf(S)), notes: [] }); return M; }

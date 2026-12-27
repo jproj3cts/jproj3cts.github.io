@@ -22812,6 +22812,73 @@ const TESTS = [
     }),
   },
   {
+    name: 'While a drive plays in the diffracted field, a screen’s map and figures are not dimmed at each step (TB-60)',
+    why: 'a modulator driven at 1 Hz, a lens and a screen, the diffracted field, Live, the screen’s Diffraction tab open: every step is a new bench whose field is on its way, and the map was dimmed at each, 35 times in 6 s, which was taken for the modulation. 1 when all hold.',
+    want: 1, tol: 0, unit: '',
+    run: () => asReader(async ({ J, W, D, wait, raf }) => {
+      const p = await (await fetch('jekray/test/usersim/files/modulated-beam.jekray')).json();
+      p.elements.push({ id: 'N', type: 'lens', name: 'Lens', x: 40, y: 0, angle: 0, diameter: 25.4, surfaces: [{ R: 60 }, { R: -60 }], gaps: [4], materials: [{ glass: 'N-BK7' }] }, { id: 'S', type: 'screen', name: 'Screen', x: 80, y: 0, angle: 180, length: 25, absorb: false });
+      p.light = { rays: false, envelope: false, field: true };
+      J.load(p); await J.settled(40000); J.select('Screen'); await J.settled(40000);
+      const tab = [...D.querySelectorAll('#panel button')].find(b => b.textContent === 'Diffraction'); if (tab) tab.click();
+      await J.settled(40000);
+      // (as it is seen: the map's own opacity, picture by picture)
+      const shown = () => { const c = D.querySelector('.rt-diffcv'); return c ? +W.getComputedStyle(c).opacity : -1; };
+      const before = shown(); let dims = 0;
+      D.querySelector('.rt-viewswitch [data-view="live"]').click();
+      const a = J.work().pictures;
+      for (let i = 0; i < 200; i++) { await raf(); if (shown() !== 1) dims++; }
+      const drawn = J.work().pictures - a, inPlay = dims;
+      D.querySelector('.rt-viewswitch [data-view="steady"]').click(); await J.settled(40000);
+      const ok = before === 1 && drawn > 5 && inPlay === 0;
+      if (!ok) console.log('dimmed: ' + JSON.stringify({ before, drawn, inPlay }));
+      return ok ? 1 : 0;
+    }),
+  },
+  {
+    name: 'A fibre or wire picked is let go as a part is picked in the Bench list, and opens again at a click (TB-64)',
+    why: 'a wire clicked on the bench, then a part chosen by its name in the list (selectEl): the wire kept its highlight, and a click on it left the part’s panel up. 1 when the wire is let go and the next click on it opens it.',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), fit = D.getElementById('btnFit');
+      J.load({ format: 'jekray', version: 1, elements: [{ type: 'elec', kind: 'sig', id: 'G', name: 'Generator', x: 0, y: 0, angle: 0, f: 100 }, { type: 'elec', kind: 'scope', id: 'O', name: 'Scope', x: 400, y: 60, angle: 0 }], fibres: [{ id: 'w', a: ['G', 0], b: ['O', 0], wire: true }] });
+      fit.click(); J.setView({ cx: 200, cy: 60, scale: 0.4 }); await J.settled(); await wait(300);
+      const cv = D.getElementById('bench'), title = () => (D.querySelector('#panel h2') || {}).textContent || '';
+      const click = async (x, y) => { const b = cv.getBoundingClientRect(); for (const [t, n] of [['pointerdown', 1], ['pointerup', 0]]) cv.dispatchEvent(new W.PointerEvent(t, { pointerId: 9, pointerType: 'mouse', button: 0, buttons: n, bubbles: true, cancelable: true, clientX: b.left + x, clientY: b.top + y })); await wait(60); };
+      const g = J.elScreen('Generator'), o = J.elScreen('Scope'), mx = (g[0] + o[0]) / 2; let at = null;
+      for (let y = Math.max(g[1], o[1]); y < cv.clientHeight - 60 && !at; y += 3) { await click(mx, y); if (/wire|cable/i.test(title())) at = [mx, y]; }
+      if (!at) { console.log('no wire found to click on'); return 0; }
+      const wire = title();
+      await click(4, cv.clientHeight - 4);
+      const btn = [...D.querySelectorAll('.rt-plname')].find(b => b.textContent.includes('Scope') && b.getClientRects().length);
+      await click(...at); const first = title();
+      if (btn && btn.isConnected) btn.click(); else J.pickEl('Scope');
+      await wait(60); const part = title();
+      await click(...at); const again = title();
+      const ok = first === wire && /Scope/.test(part) && again === wire;
+      if (!ok) console.log('a wire picked: ' + JSON.stringify({ wire, first, part, again, list: !!btn }));
+      return ok ? 1 : 0;
+    },
+  },
+  {
+    name: 'A spectrum analyser draws no tone that is under its noise (TB-65)',
+    why: 'a square wave of 0.1 V at 1 kHz with noise added, its high harmonics under the noise in the resolution bandwidth: each was drawn as a line hanging down from the floor. The tones’ lines drawn (1.8 wide) all go up from the floor, there are some, and those under it are left to the numbers behind the plot. 1 when all hold.',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const el = (kind, id, y, o) => ({ type: 'elec', kind, id, name: id, x: 0, y, angle: 0, ...o }), w = (a, i, b, j) => ({ a: [a, i], b: [b, j], wire: true });
+      J.load({ format: 'jekray', version: 1, elements: [el('sig', 'G', 0, { f: 1000, wave: 'square', amp: 0.1 }), el('noise', 'Z', 300, { psd: 1e5 }), el('sum', 'A', 600, {}), el('spec', 'SA', 900, { rbw: 1000, fmin: 100, fmax: 1e5 })],
+        fibres: [w('G', 0, 'A', 0), w('Z', 0, 'A', 1), w('A', 2, 'SA', 0)] });
+      await J.settled();
+      const C = rigWin().CanvasRenderingContext2D.prototype, was = { moveTo: C.moveTo, lineTo: C.lineTo }, L = []; let at = null, got;
+      C.moveTo = function (x, y) { at = [x, y]; return was.moveTo.call(this, x, y); };
+      C.lineTo = function (x, y) { if (at && Math.abs(this.lineWidth - 1.8) < 1e-3 && at[0] === x) L.push(at[1] - y); at = [x, y]; return was.lineTo.call(this, x, y); };
+      try { got = J.elec.spectrum('SA'); } finally { Object.assign(C, was); }
+      const down = L.filter(v => v < 0).length, up = L.filter(v => v > 0).length, under = got.length - up, ok = under > 0 && down === 0 && up > 0;
+      if (!ok) console.log('spectrum: ' + JSON.stringify({ under, down, up }));
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'A bench slow to trace, a part dragged: the page traces nothing itself from the first move to after the hand lets go',
     why: 'the page as a reader has it (its workers on), with ten lines of a laser, two lenses and a mirror, and its clock run so that a trace takes about 90 ms, as on a slow laptop: a lens dragged over 40 moves and let go. Its light comes from the trace worker throughout, the last of it taken as the bench’s own: 0 traces made on the page, where letting go held it for a whole one (0.7 s on the whole-experiment example). Its panel’s drawing of the lens, the same lens all the way, is not drawn again, nor a palette’s symbol made in the drag',
     want: 1, tol: 0, unit: ' (1 = as described)',

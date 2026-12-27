@@ -1,6 +1,6 @@
 import { TEST_MODE } from '../../../shared/core/runtime.js';
 import { h } from '../../../shared/ui/dom.js';
-import { ELEC, SLOW_HZ } from '../engines/elec.js';
+import { ELEC, SLOW_HZ, elecLeft } from '../engines/elec.js';
 import { fmtHz, fmtTime } from '../core/format.js';
 import { lastTraceMs, traceScene } from '../engines/trace.js';
 import { lockRun } from '../engines/loop.js';
@@ -29,7 +29,7 @@ let driving = false, driveNext = 0, driveStep = null, driveSince = 0;
 const driveDraw = () => { traceScene(); requestRender(); };
 function driveTick() {
   if (studyJob || (typeof document !== 'undefined' && document.hidden)) return;       // (a study: every step of it at the one instant)
-  keepAll();
+  keepAll(); elecLeft();
   if (!(CLOCK.on && CLOCK.on.size) || !ELEC.drivesMoving()) {
     if (driving) { driving = false; CLOCK.at = driveStep = null; driveDraw(); }
     return;
@@ -64,9 +64,13 @@ export function driveFollowed() { const A = driveFollows(); return A.find(g => g
 const slowRate = () => { const g = driveFollowed(); return !g ? 1 : g.lock ? Math.min(1, g.run / LOCK_SHOW) : Math.min(1, 1 / (SLOW_CYCLE * g.f)); };
 const runNow = () => { const g = CLOCK.slow ? driveFollowed() : null; return g && g.lock && !playing.size ? g.run : null; };
 /* (a drive wired in while the bench is seen moving moves with the rest; one whose speed is changed is followed at its new one) */
-function keepAll() {
-  if (!CLOCK.on || !CLOCK.on.size) return;
-  const A = driveFollows(), held = [...CLOCK.on.values()][0], r = CLOCK.slow ? slowRate() : 1;
+/* The view is the one picked until another is, whatever becomes of the drives: a generator's frequency typed as 0.5 is 0 on
+   the way there, which moves nothing, and the bench is in Live again as the 5 comes */
+export function keepAll() {
+  if (!CLOCK.on || !CLOCK.on.size && !CLOCK.view) return;
+  const A = driveFollows(), held = CLOCK.on.size ? [...CLOCK.on.values()][0] : CLOCK.view.held, r = CLOCK.slow ? slowRate() : 1;
+  if (!CLOCK.on.size && !A.length) return;
+  CLOCK.view = A.length ? null : { held };
   if (A.length !== CLOCK.on.size || A.some(g => !CLOCK.on.has(g.id))) { CLOCK.on.clear(); for (const g of A) CLOCK.on.set(g.id, held); }
   // (what says how the drives are seen, in the panels and over the switch, is said again: nothing else on the bench changed)
   const now = r + '|' + A.map(g => g.id + g.f).join();
@@ -85,6 +89,7 @@ const viewDone = () => {
 export function setView(view, follow) {
   if (follow !== undefined) CLOCK.follow = follow;
   if (!CLOCK.on) return;
+  CLOCK.view = null;
   CLOCK.on.clear(); CLOCK.slow = view === 'slow'; setRate(view === 'slow' ? slowRate() : 1); CLOCK.at = driveStep = null; CLOCK.run = runNow();
   if (view !== 'steady') for (const g of driveFollows()) CLOCK.on.set(g.id, null);
   if (CLOCK.run) setClockT(0);        // (from the servo engaging)

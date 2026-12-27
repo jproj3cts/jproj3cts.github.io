@@ -19,7 +19,9 @@ import { fanEdgeAuto } from '../../core/fan-edge.js';
 import { beginEdit, bindSync, coherenceNote, coherenceRows, endEdit, panel, propTable, renderPanel, helpLine, setStockHolder } from '../panel.js';
 import { h } from '../../../../shared/ui/dom.js';
 import { pulseLine, pulseToggle } from '../panels.js';
-import { popNote } from '../heavy.js';
+import { popLine, popNote } from '../heavy.js';
+import { playing } from '../sweeps.js';
+import { ELEC } from '../../engines/elec.js';
 import { changed } from '../actions.js';
 import { gridRow, raysRow } from '../accuracy.js';
 import { sayText, setProp } from '../say.js';
@@ -339,7 +341,8 @@ function sourcePanel(el) {
     panel.append(helpLine('Rays, beams or field: one model for the whole bench.', ['Whether the light is rays, Gaussian beams or their diffracted field, drawn and read, is set for the whole bench: View, or the Bench panel\u2019s Light (click empty bench).'], 'note', 'margin-top:0.4rem'));
     if (lightOf().field) {
       const pn = h('p', { class: 'note', style: 'margin-top:0.5rem' });
-      bindSync(pn, () => { sayText(pn, popNote(el)); });
+      const line = popLine();
+      bindSync(pn, () => sayText(pn, line(popNote(el), playing.size > 0 || ELEC.drivesMoving())));
       panel.append(pn);
       panel.append(h('p', { style: 'margin-top:0.5rem' }, 'The field is propagated by diffraction, physical optics propagation with a pilot Gaussian choosing between near- and far-field steps. Each surface is a phase screen found by tracing rays through the real surface, so aberrations and clear apertures are included. While the beam stays round it is a radial profile moved with Hankel transforms; a tilted curved face, a tilted refracting face, an off-axis segment or an off-centre hit makes it a 2D field with separate pilots in and out of the bench plane, and what you see is the cut through the plane. Each slice is scaled to its own peak; the dashed lines are the 1/e\u00b2 radius of the Gaussian envelope for comparison.'));
     }

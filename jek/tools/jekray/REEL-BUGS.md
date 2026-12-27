@@ -1113,3 +1113,15 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
 - Reproduce: Coating designer, λ₀ 550, band 420–680, substrate N-BK7, Preset… › Three-layer broadband AR; then type 130.95
   for layer 2.
 - Reel's handling: the preset is not used; the reel adds its own layers.
+
+## RB-78: Past a thin wire (a hair), the diffracted field stops before the first dark gap
+- Status: reported (27 Dec 2026).
+- Area: `engines/field2d.js`, the sampling chosen after a mask (`dHold`, `fine`); a slit gets its own finer sampling, a wire does not.
+- Found: 27 Dec 2026, probing the reel "How thick is your hair?" (origin/main 60f39885).
+- What happens: a 0.07 mm wire in a 0.5 mm waist beam, screen 2 m away. The computed window is about ±8 to ±11 mm wide,
+  so the screen shows a streak with no gaps, and nothing says that the pattern was cut short. With a 0.1 or 0.2 mm waist
+  the window is about ±20 mm and the light fades out before the gap.
+- Expected: dark gaps every λL/d = 18.6 mm either side, as the bench shows for a slit of the same width.
+- Reproduce: laser 650 nm, w0 0.5 mm, field on, 1024 points; mask amp `1-rect(x/0.07)`; screen at 2000 mm, 120 mm long;
+  Diffraction tab › Whole face. Then a slit stop of 0.07 mm instead.
+- Reel's handling: to be decided by the user (a slit of the hair's width, labelled as one, or wait).

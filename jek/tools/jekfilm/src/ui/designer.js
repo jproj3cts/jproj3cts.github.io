@@ -602,10 +602,11 @@ const keepField = () => { try { localStorage.setItem(FIELD_KEY, JSON.stringify({
 export function filmField(f, o = {}) {
   const spec = filmSpec(f), nm = o.nm || spec.design, deg = o.deg !== undefined && o.deg !== null ? o.deg : spec.theta0 || 0, pol = o.pol || 's';
   const F = stackField(f.layers, spec.n0, coatNs(spec, nm), Math.cos(deg * Math.PI / 180), nm, pol);
-  // each layer's peak, and where it sits; the field at the outer surface and at each interface
-  const peaks = f.layers.map((L, j) => { let best = -1, at = 0; F.z.forEach((z, i) => { if (z >= F.bounds[j] - 1e-9 && z <= F.bounds[j + 1] + 1e-9 && F.E2[i] > best) { best = F.E2[i]; at = z; } }); return { layer: j + 1, E2: best, z: at }; });
-  const edgeAt = z => { let best = 0; F.z.forEach((v, i) => { if (Math.abs(v - z) < Math.abs(F.z[best] - z)) best = i; }); return F.E2[best]; };
-  return { ...F, nm, deg, pol, peaks, surface: F.E2[0], edges: F.bounds.map(edgeAt) };
+  // each layer's peak, by its own points, and where it sits; the field at each interface, whose two sides (sides: [outer, inner]) differ for p at an
+  // angle alone (jumps): the larger, but at the outer surface the layer's own. surface: just outside it
+  const jumps = pol === 'p' && deg > 0, n = f.layers.length ? (F.z.length - 2 - F.at[0]) / f.layers.length : 0;
+  const peaks = f.layers.map((L, j) => { let best = F.at[j]; for (let i = best; i < F.at[j] + n; i++) if (F.E2[i] > F.E2[best]) best = i; return { layer: j + 1, E2: F.E2[best], z: F.z[best] }; });
+  return { ...F, nm, deg, pol, peaks, surface: F.sides[0][0], edges: F.sides.map((s, k) => (!jumps ? s[0] : k ? Math.max(...s) : s[1])), jumps };
 }
 function fieldCard(spec) {
   const toggle = h('button', { class: 'rt-btn', type: 'button', id: 'filmFieldShow', 'aria-expanded': String(!!fieldView.open),
@@ -625,16 +626,17 @@ function fieldCard(spec) {
   linePlotSvg(pl, { id: 'field', H: 190, label: '|E|² against depth at ' + dsFmt(F.nm, 5) + ' nm, ' + degText(F.deg) + ', ' + F.pol + ' (1 = the incident wave)',
     xTitle: 'Depth from the outer surface (nm)', yTitle: '|E|²', xName: 'nm', yUnit: '', yr: roundRange(0, Math.max(0.5, 1.05 * top), 0, Infinity), marks: F.bounds,
     series: [{ label: '|E|², ' + F.pol, cls: F.pol, xs: F.z, ys: F.E2 }] });
-  const N = film.layers.length, hi = F.peaks.reduce((a, b) => (b.E2 > a.E2 ? b : a)), onto = F.bounds.findIndex(z => Math.abs(z - hi.z) < 1e-6), edge = F.edges.slice(0, -1).reduce((a, v, k) => (v > a.v ? { v, k } : a), { v: -1, k: 0 });
+  const N = film.layers.length, hi = F.peaks.reduce((a, b) => (b.E2 > a.E2 ? b : a)), onto = F.bounds.findIndex(z => Math.abs(z - hi.z) < 1e-6), edge = F.edges.slice(0, F.jumps ? undefined : -1).reduce((a, v, k) => (v > a.v ? { v, k } : a), { v: -1, k: 0 });
   const mat = L => (L.metal ? METAL_NAMES[L.metal] || L.metal : layerMaterial(L.mat ? L : { n: +dsFmt(L.n, 4) }));
   const layer = j => j + ' (' + mat(film.layers[j - 1]) + ')', between = k => (k === N ? 'layer ' + layer(N) + ' and the substrate' : 'layers ' + layer(k) + ' and ' + layer(k + 1));
   // (a peak on a boundary is in both of the layers that meet there)
-  const rows = [['Outer surface', dsFix(F.surface, 3), '0'],
-    ['Highest, ' + (onto < 0 ? 'in layer ' + layer(hi.layer) : onto ? 'between ' + between(onto) : 'at the outer surface'), dsFix(hi.E2, 3), dsFix(hi.z, 1)],
+  const two = k => (F.jumps ? F.sides[k].map(v => dsFix(v, 3)).join(' | ') : dsFix(F.edges[k], 3));
+  const rows = [['Outer surface', two(0), '0'],
+    ['Highest, ' + (F.jumps || onto < 0 ? 'in layer ' + layer(hi.layer) + (onto < 0 ? '' : onto === hi.layer ? ', at its inner side' : ', at its outer side') : onto ? 'between ' + between(onto) : 'at the outer surface'), dsFix(hi.E2, 3), dsFix(hi.z, 1)],
     ['Highest at an interface', dsFix(edge.v, 3), dsFix(F.bounds[edge.k], 1)],
-    ...F.bounds.slice(1, -1).map((z, i) => ['Between ' + between(i + 1), dsFix(F.edges[i + 1], 3), dsFix(z, 1)]),
+    ...F.bounds.slice(1, -1).map((z, i) => ['Between ' + between(i + 1), two(i + 1), dsFix(z, 1)]),
     ['Into the substrate', dsFix(F.E2[F.E2.length - 1], 3), dsFix(F.bounds[F.bounds.length - 1], 1)]];
-  out.append(h('div', { class: 'rt-lpair' }, miniTable('filmFieldTable', 'Field in the stack', ['Where', '|E|²', 'Depth (nm)'], rows, 'Dashed lines on the plot: the interfaces.', true), pl));
+  out.append(h('div', { class: 'rt-lpair' }, miniTable('filmFieldTable', 'Field in the stack', ['Where', '|E|²', 'Depth (nm)'], rows, 'Dashed lines on the plot: the interfaces.' + (F.jumps ? ' There |E|² jumps for p at an angle: the outer side | the inner side.' : ''), true), pl));
   out.querySelector('.film-twrap').classList.add('film-long');
   return out;
 }

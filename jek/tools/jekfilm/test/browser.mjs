@@ -154,6 +154,42 @@ export async function check(pw, base, shots) {
       ok('What is typed and not entered is entered before a search lands, another coating is opened, a file, a link, a reload or a close, and never on another layer or coating', !got.length, JSON.stringify(got));
       ok('Typed and not entered: no page errors', !errs.length, errs.join(' | '));
     }
+    // numbers as people type them, in every box that takes one: read, or said to be refused or changed, by the box's name
+    {
+      const { p, errs } = await page('?test'), got = [], said = () => p.evaluate(() => { const t = document.getElementById('filmToast'); return t.classList.contains('show') ? t.textContent : ''; });
+      const c = { format: 'jekfilm', version: 1, name: 'T', spec: { target: 'split', angles: 'band', theta0: 10, theta: 20, sub: { n: 1.5 } }, layers: [{ n: 1.38, d: 90 }, { n: 2.1, d: 60 }] };
+      const put = async (l, v) => { await p.evaluate(() => { document.getElementById('filmToast').classList.remove('show'); }); await p.locator('#filmBody input[aria-label="' + l + '"]').first().fill(v); await p.keyboard.press('Enter'); await p.waitForTimeout(40); return said(); };
+      const fresh = tab => p.evaluate(([c, t]) => { window.JEKfilm.load(c); window.JEKfilm.tab(t); }, [c, tab]), film = () => p.evaluate(() => window.JEKfilm.film());
+      // every box there is on the three tabs says so of a word that is no number, and stays as it was
+      for (const tab of ['design', 'tolerance', 'make']) {
+        await fresh(tab); if (tab === 'tolerance' && !await p.locator('#filmField svg').count()) await p.click('#filmFieldShow');
+        const boxes = await p.$$eval('#filmBody input[type="text"]', q => q.map(i => [i.getAttribute('aria-label'), i.value])); if (boxes.length < 4) got.push([tab, boxes]);
+        for (const [l, was] of boxes) { const t = await put(l, 'abc'), now = await p.locator('#filmBody input[aria-label="' + l + '"]').first().inputValue(); if (!/: “abc” is not a number/.test(t) || now !== was) got.push([l, t, was, now]); }
+      }
+      if (await p.locator('#filmField svg').count()) await p.click('#filmFieldShow');
+      const T1 = 'Layer 1 thickness (nm)', cases = [
+        ['design', T1, '183,5', f => f.layers[0].d === 183.5, /^$/], ['design', T1, '0,1835 µm', f => f.layers[0].d === 183.5, /^$/], ['design', T1, '1\u2009183.5 nm', f => f.layers[0].d === 1183.5, /^$/],
+        ['design', T1, '-20', f => f.layers[0].d === 0.01, /^Layer 1 thickness: “-20” is too small: 0\.01 nm was taken$/], ['design', T1, '', f => f.layers[0].d === 90, /^Layer 1 thickness: the box was empty\. It is still 90 nm$/],
+        ['design', 'Design wavelength (nm)', '-5', f => f.spec.design === 100, /^Reference λ₀: “-5” is too small: 100 nm was taken$/], ['design', 'Design wavelength (nm)', '1,064', f => f.spec.design === 550, /could be 1064 or 1\.064.*still 550 nm$/],
+        ['design', 'Band from (nm)', '700', f => f.spec.lo === 700 && f.spec.hi === 700, /^Band to is now 700 nm too, to go with Band from$/], ['design', 'Band to (nm)', '400', f => f.spec.hi === 450, /^Band to: “400” is too small: 450 nm was taken$/],
+        ['design', 'Largest angle of incidence (degrees)', '95', f => f.spec.theta === 89, /^Angles to: “95” is too large: 89° was taken$/], ['design', 'Smallest angle of incidence (degrees)', '30°', f => f.spec.theta === 30, /^Angles to is now 30° too/],
+        ['design', 'Substrate index', '0.5', f => f.spec.sub.n === 1, /^Substrate n: “0\.5” is too small: 1 was taken$/], ['tolerance', 'Thickness error σ', '-1', f => f.tol.sigma === 0, /“-1” is too small: 0% was taken$/], ['tolerance', 'Runs', '5000', f => f.tol.runs === 2000, /^Runs: “5000” is too large: 2000 runs were taken$/],
+        ['make', 'R max limit (%)', '110', f => f.make.limits.max === 100, /^R max limit: “110” is too large: 100% was taken$/], ['make', 'R max limit (%)', '0,5 %', f => f.make.limits.max === 0.5, /^$/], ['make', 'Splitter tolerance (%)', '60', f => f.make.splitTol === 50, /^Splitter tolerance: “60” is too large: 50% was taken$/]];
+      for (const [tab, l, v, good, words] of cases) { await fresh(tab); const t = await put(l, v), f = await film(); if (!good(f) || !words.test(t)) got.push([l, v, t, f.spec, f.layers[0], f.tol, f.make]); }
+      // the index of one's own, asked for; and a refusal is not lost to what the button pressed next says
+      await fresh('design'); p.once('dialog', d => d.accept('1,75')); await p.locator('[aria-label="Layer 1 material"]').selectOption('custom'); await p.waitForTimeout(60); if ((await film()).layers[0].n !== 1.75) got.push(['index 1,75', (await film()).layers]);
+      p.once('dialog', d => d.accept('0.5')); await p.locator('[aria-label="Layer 1 material"]').selectOption('custom'); await p.waitForTimeout(60); if (!/^Layer 1 index: “0\.5” is too small: 1 was taken$/.test(await said())) got.push(['index 0.5', await said()]);
+      await fresh('design'); await p.locator('[aria-label="' + T1 + '"]').fill('-20'); await p.keyboard.press('Control+s'); await p.waitForTimeout(200); if (!/“-20” is too small: 0\.01 nm was taken\. Down/.test(await said())) got.push(['then Save', await said()]);
+      // a hidden page with something that is no number half typed says nothing of it
+      await fresh('design'); await p.evaluate(() => { document.getElementById('filmToast').classList.remove('show'); }); await p.locator('[aria-label="' + T1 + '"]').fill('9x'); await p.evaluate(() => { Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true }); document.dispatchEvent(new Event('visibilitychange', { bubbles: true })); delete document.visibilityState; }); if (await said()) got.push(['hidden', await said()]);
+      // λ₀ past the glass's formula is said to be λ₀, not the band; a layer whose fringes fall between the points
+      await p.keyboard.press('Enter'); await p.waitForTimeout(60);
+      const warn = async (spec, layers) => p.evaluate(([spec, layers]) => { window.JEKfilm.load({ format: 'jekfilm', version: 1, name: 'W', spec: { sub: { glass: 'S-LAH64' }, ...spec }, layers }); const w = id => (document.getElementById(id) || {}).textContent || ''; return [w('filmBeyond'), w('filmThick')]; }, [spec, layers]);
+      const L = [{ n: 1.38, d: 90 }], w = [await warn({ lo: 450, hi: 650, design: 300 }, L), await warn({ lo: 450, hi: 3000, design: 550 }, L), await warn({ lo: 200, hi: 650, design: 300 }, L), await warn({ lo: 450, hi: 650, design: 550 }, L), await warn({ lo: 450, hi: 650, design: 550 }, [L[0], { n: 1.46, d: 1e6 }])];
+      if (!(/\. λ₀, 300 nm, is beyond it/.test(w[0][0]) && !/band/.test(w[0][0]) && /\. The band, 450–3000 nm, runs beyond it/.test(w[1][0]) && !/λ₀/.test(w[1][0]) && /λ₀, 300 nm, and the band, 200–650 nm, run beyond it/.test(w[2][0]) && !w[3][0] && !w[3][1] && /^Layer 2 is 1000000 nm thick\. Its fringes are 0\.069 nm apart/.test(w[4][1]))) got.push(['warnings', w]);
+      ok('Numbers as they are typed, in every box: a decimal comma, a thin space, a unit; what is refused or changed to fit is said by name, and so are λ₀ beyond the glass’s range and fringes too close to draw', !got.length && !errs.length, JSON.stringify([got, errs]));
+      await p.close();
+    }
     // the designer alone: a new coating, the optimiser and undo, a preset, the targets, the curves as CSV
     {
       const { p, errs } = await page('?test');

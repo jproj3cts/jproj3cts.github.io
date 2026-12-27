@@ -3,7 +3,8 @@ import { appHooks } from '../../../shared/core/app-hooks.js';
 import { proMark } from '../../../shared/ui/pro.js';
 import { FILM_TARGETS, filmSpec, noFigures, subLabelOf, subNoIndex } from '../../../shared/core/film.js';
 import { MAKE_DURABILITY, drawingNote, limText, makeLimits, mediumText, noSide } from '../../../shared/core/film-make.js';
-import { edit, film } from './designer.js';
+import { edit, film, render } from './designer.js';
+import { numBox } from './num-box.js';
 import { saveFilmSpec } from '../io/film-spec.js';
 
 /* ==========================================================================
@@ -16,12 +17,9 @@ const mkSec = (title, ...kids) => h('section', { class: 'film-sec rt-lcard', 'ar
 /* a part of the one Make it box, under its own small heading */
 const mkPart = (title, ...kids) => h('div', { class: 'film-part', role: 'group', 'aria-label': title }, h('h3', null, title), ...kids);
 const mkRow = (label, value, unit) => h('tr', null, h('th', { scope: 'row' }, label), h('td', null, value), h('td', { class: 'unit' }, unit || ''));
-function mkText(value, set, label, o) {
-  const i = h('input', { type: 'text', value: value === undefined ? '' : String(value), class: 'film-mkin' + (o && o.num ? ' num' : ''), 'aria-label': label, spellcheck: 'false', placeholder: (o && o.placeholder) || '' });
-  // (a number's box emptied: set(make, undefined), back to what it is when it is not set)
-  i.addEventListener('change', () => { const t = i.value.trim(), v = !(o && o.num) ? t : t === '' ? undefined : +t; if (o && o.num && v !== undefined && !isFinite(v)) { i.value = String(value); return; } edit(f => set(f.make, v)); });
-  return i;
-}
+/* a percentage kept with the coating (get(make), set(make, v)); its box emptied: set(make, undefined), back to what it is when it is not set */
+const mkNum = (value, get, set, label) => numBox({ value, cls: 'film-mkin num', label, name: label.replace(/ \(%\)$/, ''), unit: '%', now: () => get(film.make), refused: render,
+  take: v => edit(f => set(f.make, v)), empty: () => edit(f => set(f.make, undefined)) });
 function mkSelect(options, value, set, label) {
   const s = h('select', { 'aria-label': label }, ...Object.entries(options).map(([v, t]) => h('option', { value: v, selected: v === value ? '' : null }, t)));
   s.addEventListener('change', () => edit(f => set(f.make, s.value)));
@@ -37,11 +35,11 @@ export function makeCards(spec) {
   const lim = h('table', { class: 'film-results film-limits', id: 'filmLimits' },
     h('thead', null, h('tr', null, ...['Quantity', 'Band', 'Limit (%)', 'Design gives (%)', ''].map((t, k) => h('th', { scope: 'col', class: k >= 2 ? 'n' : null }, t)))),
     h('tbody', null, ...rows.map(r => h('tr', { class: r.ok ? null : 'film-miss' }, h('th', { scope: 'row', class: 'lbl' }, r.label), h('td', { class: 'film-band' }, r.where),
-      h('td', { class: 'n' }, h('span', { class: 'film-op' }, r.op === 'le' ? '≤' : '≥'), mkText(isFinite(r.value) ? r.value : '', (m, v) => { if (v === undefined) delete m.limits[r.key]; else m.limits[r.key] = Math.min(100, Math.max(0, v)); }, r.label + ' limit (%)', { num: true })),
+      h('td', { class: 'n' }, h('span', { class: 'film-op' }, r.op === 'le' ? '≤' : '≥'), mkNum(isFinite(r.value) ? r.value : '', m => m.limits[r.key], (m, v) => { if (v === undefined) delete m.limits[r.key]; else m.limits[r.key] = Math.min(100, Math.max(0, v)); }, r.label + ' limit (%)')),
       h('td', { class: 'n mono' }, limText(r.design, r.op, r.value)), h('td', { class: 'film-met' }, r.ok ? 'met' : isFinite(r.design) ? 'not met' : '—')))));
   const angles = spec.theta > spec.theta0 ? spec.theta0 + '–' + spec.theta + '°' : spec.theta0 + '°';
   const perf = mkPart('Performance', h('p', { class: 'rt-lsub' }, 'One coated surface at ' + angles + ', ' + ({ avg: 'mean of s and p', s: 's', p: 'p' }[spec.pol]) + ': its reflectance R, and its transmittance T into the substrate. Each limit is the design’s value with a margin until you set it; empty its box to go back to that.'), h('div', { class: 'film-twrap' }, lim), noSide(spec) ? h('p', { class: 'rt-lsub', id: 'filmNoSide' }, noSide(spec)) : null,
-    spec.target === 'split' ? h('p', { class: 'rt-lsub' }, 'Splitter tolerance ± ', mkText(M.splitTol, (m, v) => { m.splitTol = v; delete m.limits.min; delete m.limits.max; }, 'Splitter tolerance (%)', { num: true }), ' %') : null,
+    spec.target === 'split' ? h('p', { class: 'rt-lsub' }, 'Splitter tolerance ± ', mkNum(M.splitTol, m => m.splitTol, (m, v) => { m.splitTol = v; delete m.limits.min; delete m.limits.max; }, 'Splitter tolerance (%)'), ' %') : null,
     h('button', { class: 'film-tbtn', type: 'button', onclick: () => edit(f => { f.make.limits = {}; }) }, 'Limits from the design again'));
   const dur = h('table', { class: 'film-props film-mk' }, h('tbody', null,
     mkRow('Durability', mkSelect(MAKE_DURABILITY, M.durability, (m, v) => { m.durability = v; }, 'Durability')),

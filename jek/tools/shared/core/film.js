@@ -1,6 +1,6 @@
 import { COAT_MATERIALS, coatPreset, qwot } from './coatings.js';
 import { coatAngles, coatCurve, coatKnown, coatSpec, coatToStack, coatWant } from './coatdesign.js';
-import { coatPoints } from './film-band.js';
+import { BAND_MOST, coatPoints, fringesAcross } from './film-band.js';
 import { METAL_NAMES, METAL_NK } from './metals.js';
 import { CATALOG } from './glass-catalog.js';
 import { catalogIndex, catalogN, catalogRange, glassAlpha, rangeWords, transRange } from './glass-cat.js';
@@ -117,6 +117,14 @@ export function noFigures(f, spec) {
   if (r && !subClear(s.sub, s.design)) return s.sub.glass + ' is not transparent at ' + specNum(s.design) + ' nm (it is over ' + rangeWords(r) + ')';
   if (r && !(subClear(s.sub, s.lo) && subClear(s.sub, s.hi))) return s.sub.glass + ' is transparent over ' + rangeWords(r) + ' only, and the band runs ' + specNum(s.lo) + '\u2013' + specNum(s.hi) + ' nm';
   return s.sub.glass + '\u2019s formula gives no index at some of these wavelengths';
+}
+/* a layer so thick that its fringes fall between the most points the band is read at (film-band.js), three to a fringe: in
+   words; nothing when there is none */
+export function thickFringes(f, spec) {
+  const steps = 120 * BAND_MOST, k = f.layers.findIndex(L => fringesAcross([L], spec) * 3 > steps);
+  if (k < 0) return '';
+  const L = f.layers[k], nm = v => +v.toPrecision(2) + ' nm';
+  return 'Layer ' + (k + 1) + ' is ' + specNum(L.d) + ' nm thick. Its fringes are ' + nm(spec.lo * spec.lo / (2 * L.n * L.d)) + ' apart and the band is read every ' + nm((spec.hi - spec.lo) / steps) + ', so the curve and the figures can miss them.';
 }
 /* a substrate in words: its glass, or its index */
 export const subLabelOf = sub => (sub && sub.glass ? sub.glass : 'n ' + (+(sub && sub.n) || 1.5));

@@ -1,6 +1,6 @@
 import { qwot } from '../core/coatings.js';
 import { metalNK } from '../core/metals.js';
-import { FILM_TARGETS, filmCurves, filmSpec, layerMaterial, noFigures, subLabelOf, subNoIndex } from '../core/film.js';
+import { FILM_TARGETS, filmCurves, filmSpec, layerMaterial, noFigures, subLabelOf, subNoIndex, thickFringes } from '../core/film.js';
 import { MAKE_DURABILITY, drawingNote, limText, makeLimits, mediumText, nearText, noSide, runsShare, specNum } from '../core/film-make.js';
 
 /* ==========================================================================
@@ -128,6 +128,7 @@ function specPages(PageContext, f, o, named) {
   stable(pg, [{ label: 'Quantity', w: 130 }, { label: 'Band', w: 120 }, { label: 'Limit', w: 110, align: 'right', mono: true }, { label: 'Design gives', w: 90, align: 'right', mono: true }, { label: '', w: 49 }],
     rows.map(r => [r.label + ' (%)', r.where, (r.op === 'le' ? '<= ' : '>= ') + (isFinite(r.value) ? r.value : '—'), limText(r.design, r.op, r.value), r.ok ? 'met' : isFinite(r.design) ? 'NOT MET' : '—']));
   if (noSide(s)) spara(pg, noSide(s));
+  if (thickFringes(f, s)) spara(pg, thickFringes(f, s));
   shead(pg, 'Durability');
   spara(pg, MAKE_DURABILITY[M.durability] + '.');
   shead(pg, 'Verification');

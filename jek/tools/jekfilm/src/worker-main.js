@@ -21,6 +21,7 @@ import './../../shared/core/film.js';
 import './core/film-opt.js';
 import './core/film-jobs.js';
 import './core/film-field.js';
+import './core/typed.js';
 import './../../shared/worker/shim.js';
 import './worker/main.js';
 export { workerMain } from './worker/main.js';

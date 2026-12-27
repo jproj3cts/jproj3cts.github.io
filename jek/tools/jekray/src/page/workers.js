@@ -213,7 +213,9 @@ function fwFail(msg) {
 
 export function fwUnpackRun(R, beams) {
   for (const sg of R.segs) {
-    sg.b = beams[sg.i]; sg.src = getEl(sg.src);
+    // (of a mean over several moments: that moment's beam, meeting what the page's own in its place does)
+    const b0 = beams[sg.own ? sg.own.at : sg.i];
+    sg.b = sg.own ? Object.assign({}, b0 && b0.src === sg.own.b.src && b0.endEl === sg.own.b.endEl ? b0 : null, sg.own.b) : b0; sg.src = getEl(sg.src);
     // (a sweep's kept step: a 2D leg without its samples has no light to ask for, see fieldSlim)
     if (sg.F0.slim) { sg.leg = null; R.slim = true; continue; }
     sg.leg = sg.eng === '2d' ? popLeg2(sg.F0) : popLeg(sg.F0);

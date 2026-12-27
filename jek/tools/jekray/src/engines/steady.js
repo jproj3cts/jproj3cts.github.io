@@ -259,7 +259,7 @@ export function meanBeams(B, sig, turned) {
   const by = L => { const m = new Map(), at = new Map(); L.forEach((b, i) => { const Q = m.get(b.src) || m.set(b.src, []).get(b.src); at.set(i, Q.length); Q.push(told(Object.assign({}, b, { parent: b.parent >= 0 ? at.get(b.parent) : -1 }))); }); return m; };
   const L0 = R.field.map(f => by(f.beams));
   for (const src of same.keys()) same.set(src, L0.every(m => (m.get(src) || []).join() === (L0[0].get(src) || []).join()));
-  const out = [], parts = [];
+  const out = [], parts = [], at = [];      // (at: each beam's place in its own moment's list)
   R.field.forEach(({ wt, beams }, k) => {
     const from = out.length, to = new Array(beams.length).fill(-1);
     turned(beams).forEach((b, i) => {
@@ -268,11 +268,11 @@ export function meanBeams(B, sig, turned) {
       to[i] = out.length;
       const q = Object.assign({}, b, { parent: b.parent >= 0 ? to[b.parent] : -1, w: b.w * a, coh: b.coh + (a === 1 ? '' : MOMENT + k) }, b.J ? { J: b.J.map(v => v * r) } : {});
       if (b.endSurf) Object.defineProperty(q, 'endSurf', { value: b.endSurf, enumerable: false });
-      out.push(q);
+      out.push(q); at.push(i);
     });
     parts.push([from, out.length]);
   });
-  return Object.assign(out, { mean: sig, parts: parts.filter(([a, b]) => b > a) });
+  return Object.assign(out, { mean: sig, at, parts: parts.filter(([a, b]) => b > a) });
 }
 export const steadyBusy = () => STEADY.busy;
 const scaledField = (f, a) => (...x) => { const F = f(...x); return F && F.map ? F.map(v => v * a) : F; };

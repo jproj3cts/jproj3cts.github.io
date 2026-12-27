@@ -11017,6 +11017,24 @@ const TESTS = [
     },
   },
   {
+    name: 'A circuit node in 3D is a BNC tee flat on the table, its third arm on the side its cable leaves by',
+    why: 'three cables on a node, from one side, to the other, and across to another node: the tee is under 11 mm high and stands on the table, its third arm to the left, then to the right when that node is moved across, and no cable between nodes goes over 10 mm high (the third arm stood up, its cable looping 45 mm over the table) (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const V = J.view3d, nd = (id, x, y) => ({ type: 'elec', kind: 'node', id, name: id, x, y, angle: 0 }), w = (a, b) => ({ id: a + b, a: [a, 0], b: [b, 0], wire: true });
+      try {
+        const at = async y => {
+          J.load({ format: 'jekray', version: 1, name: 't', elements: [nd('W', -200, 0), nd('Tee', 0, 0), nd('E', 200, 0), nd('N', 0, y)], fibres: [w('W', 'Tee'), w('Tee', 'E'), w('Tee', 'N')] });
+          await V.set(true); return { box: V.partBox('Tee'), tops: Object.values(V.wireTops()) };
+        };
+        const flat = q => q.box[0][2] >= -1e-6 && q.box[1][2] < 11 && q.tops.length === 3 && q.tops.every(z => z < 10), mid = q => (q.box[0][1] + q.box[1][1]) / 2;
+        const L = await at(150), R = await at(-150), ok = flat(L) && flat(R) && mid(L) > 2 && mid(R) < -2;
+        if (!ok) console.log('tee in 3D', JSON.stringify({ L, R }));
+        return ok ? 1 : 0;
+      } finally { await V.set(false); }
+    },
+  },
+  {
     name: 'A part hidden in 3D by its eye still acts on the light',
     why: 'the Michelson in 3D: the eye beside Fixed mirror in the bench list closes and fades, the 3D view draws one part fewer, the bench is not traced again, the light drawn in 3D is the same, and the choice is saved and undone (1 when all hold)',
     want: 1, tol: 0, unit: '',

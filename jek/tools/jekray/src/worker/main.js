@@ -331,6 +331,8 @@ export function workerMain() {
   }
 }
 
+/* a beam as it can be sent: its numbers, names and lists of them, not the surfaces it runs between */
+const plainBeam = b => Object.fromEntries(Object.entries(b).filter(([, v]) => v === null || typeof v !== 'function' && typeof v !== 'object' || Array.isArray(v) && v.every(x => typeof x === 'number')));
 /* A field run as plain data: each segment by its beam's index and its source's id, with its
    starting field; the drawn slices as images. The page puts the rest back (fwUnpackRun). */
 export function fwPackRun(R, transfer, bare, slim) {
@@ -342,7 +344,9 @@ export function fwPackRun(R, transfer, bare, slim) {
       draw = Object.assign({}, sg.draw, { cv: bm });
       if (sg.draw.lin) transfer.push(sg.draw.lin.buffer, sg.draw.gs.buffer);
     }
-    return { i: sg.i, src: sg.src.id, eng: sg.eng, F0: slim && sg.eng === '2d' ? fieldSlim(sg.F0) : sg.F0, root: sg.root, clipped: sg.clipped, repr: sg.repr, boost: sg.boost, mode: sg.mode, coh: sg.coh, draw };
+    // (of a mean over several moments: its own beam with it, which the page's trace, of one of them, has not)
+    const own = R.beams && R.beams.parts ? { at: R.beams.at[sg.i], b: plainBeam(sg.b) } : undefined;
+    return { i: sg.i, own, src: sg.src.id, eng: sg.eng, F0: slim && sg.eng === '2d' ? fieldSlim(sg.F0) : sg.F0, root: sg.root, clipped: sg.clipped, repr: sg.repr, boost: sg.boost, mode: sg.mode, coh: sg.coh, draw };
   });
   return { segs, notes: R.notes, ms: R.ms };
 }

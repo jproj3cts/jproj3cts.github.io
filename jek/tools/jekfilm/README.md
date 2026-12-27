@@ -24,6 +24,10 @@ benches that use it. Served as `jek/tools/jekfilm.html`, built from the sources 
   `filmToCoat` (what a JEKray face takes: `normCoat` mode `stack`). RF matching layers are not JEKfilm's: they stay
   with the RF designer.
 - `../shared/core/film-tol.js` and `film-make.js` calculate tolerances and manufacturing limits. The editor, extra optimisation tools and field plot stay in JEKfilm.
+- The limits (`film-make.js`): `allLimits` gives every one there could be, `makeLimits` those in use. In the file `make.limits` are the
+  values given, `make.bands` the wavelengths of those that have their own and `make.use` which are left out or asked for, the last
+  two only where there are any. `R needed` on the Design tab is one of them (`FILM_NEED`). A tolerance run keeps what each run gives
+  for all of them, so only their wavelengths call for another.
 - `../shared/io/film-pages.js` lays out the coating specification. `src/io/film-spec.js` supplies the drawing context and saves the PDF.
 - The work that takes its time (the thicknesses, the needle, the materials, the tolerance run with its yield) goes through
   a worker, one piece at a time. Each is written as steps, a generator that says how far it has come

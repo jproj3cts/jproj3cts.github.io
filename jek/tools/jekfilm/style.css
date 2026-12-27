@@ -193,3 +193,20 @@ html, body { margin: 0; background: var(--jek-well); }
 .film-matlist { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.1rem 1rem; margin: 0.8rem 0; }
 .film-matlist label { display: flex; align-items: center; gap: 0.5rem; min-height: 2rem; font-size: 0.9rem; cursor: pointer; }
 .film-matlist input { width: 1.1rem; height: 1.1rem; margin: 0; }
+/* the limits: their wavelengths typed in place, an automatic one marked and dimmed, ✕ to leave one out */
+.film-nms { display: inline-flex; align-items: center; white-space: nowrap; }
+.film-ws .film-nms input.film-nm { width: 3.6rem; field-sizing: content; padding-left: 0.15rem; padding-right: 0.15rem; font-size: 0.82rem; }
+@supports (field-sizing: content) { .film-ws .film-nms input.film-nm { width: auto; min-width: 1.6rem; max-width: 6rem; } }
+.film-ws input.film-need::placeholder { font-family: var(--jek-sans); color: var(--jek-ink-soft); opacity: 0.8; }
+.film-asmade { white-space: nowrap; }
+.film-ws .film-limits thead th { white-space: normal; vertical-align: bottom; }
+.film-ws .film-mk select { max-width: 100%; }
+@media (max-width: 1180px) and (min-width: 861px) {
+  .film-ws .rt-lbody { grid-template-columns: 17.5rem minmax(0, 1fr); }
+  .film-ws .film-results th, .film-ws .film-results td { padding-left: 0.4rem; padding-right: 0.4rem; }
+  .film-ws .film-props input.rt-lnum { width: 5rem; }
+}
+.film-ws input.film-dim { color: var(--jek-ink-soft); }
+.film-auto { margin-right: 0.5rem; font-size: 0.75rem; color: var(--jek-ink-soft); }
+.film-ws .film-limits td.acts { width: 1.6rem; padding-left: 0; }
+.film-ws .film-limits td.film-met { white-space: normal; }

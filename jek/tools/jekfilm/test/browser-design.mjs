@@ -90,6 +90,23 @@ export async function checkDesign(pw, base, shots) {
       for (const id of ['filmStarts', 'filmMaterials']) { await p.click('#' + id); await p.waitForTimeout(150); const r = await p.evaluate(id => ({ asked: !!document.querySelector('#filmMats[open]'), prompt: !!document.querySelector('dialog[open]'), pro: document.getElementById(id).classList.contains('rt-proneed'), on: window.JEKfilm.working() }), id); if (r.asked || !r.prompt || !r.pro || r.on || await stack(p) !== was) got.push([id, r]); await p.evaluate(() => document.querySelectorAll('dialog[open]').forEach(d => d.close())); }
       ok('A free account: Search from several starts and Choose materials, marked Pro, offer the plans and do nothing', !got.length, got); await done('Gates');
     }
+    // ---------- limits: the reflectance needed given on the Design tab is Make it's limit; each may have its own wavelengths, be left out or asked for
+    {
+      const { p, done } = await page(), got = [], put = async (label, v) => { await p.getByLabel(label, { exact: true }).fill(v); await p.keyboard.press('Enter'); await p.waitForTimeout(40); }, make = () => p.evaluate(() => { const { limits, bands, use } = window.JEKfilm.film().make; return JSON.stringify([limits, bands, use]); });
+      const rows = () => p.$$eval('#filmLimits tbody tr', r => r.map(x => x.children[0].textContent + '|' + [...x.children[1].querySelectorAll('input')].map(i => i.value).join('-') + '|' + (x.querySelector('.film-auto').textContent || 'given') + '|' + x.children[4].textContent)), is = (what, a, b) => { if (JSON.stringify(a) !== JSON.stringify(b)) got.push([what, a, b]); };
+      await load(p, { spec: { target: 'hr', lo: 1040, hi: 1090, design: 1064 }, layers: Array.from({ length: 13 }, (_, i) => ({ n: i % 2 ? 1.46 : 2.1, d: 266 / (i % 2 ? 1.46 : 2.1) })) });
+      await put('R needed, at least (%)', '99.5'); is('given', await make(), '[{"min":99.5},null,null]'); const foot = await p.textContent('#filmFigures tfoot'); if (!/ · R min ≥ 99\.5%: not met$/.test(foot)) got.push(foot); await shot(p, 'design-need');
+      await p.click('#tabMake'); is('in Make it', await rows(), ['R min|1040-1090|given|not met', 'R mean|1040-1090|automatic|met']);
+      await put('R min from (nm)', '1060'); await put('R min to (nm)', '1068'); is('its own wavelengths', await make(), '[{"min":99.5},{"min":[1060,1068]},null]'); await put('R min from (nm)', '1070'); is('from past to', (await rows())[0].split('|')[1], '1070-1070'); if (!/R min, to is now 1070 nm too/.test(await p.textContent('#filmToast'))) got.push(await p.textContent('#filmToast')); await p.click('#btnUndo');
+      await p.getByLabel('Leave out R mean').click(); is('left out', (await rows()).length, 1); await p.selectOption('select[aria-label="Add a limit"]', 'lam'); is('asked for', (await rows())[1].split('|').filter((x, i) => i !== 3), ['R at λ₀', '', 'automatic']);
+      // the tolerance run follows: a limit's value counted again at once, its wavelengths only by another run, which is said
+      const pass = await p.evaluate(async () => { await window.JEKfilm.tolerance(); return window.JEKfilm.yield().rows.map(r => r.key).join(); }); is('the yield’s', pass, 'min,lam'); await put('R min limit (%)', '90'); is('counted again', await p.evaluate(() => window.JEKfilm.yield().rows[0].pass), 200);
+      await put('R min to (nm)', '1080'); await p.click('#tabTolerance'); if (!(await p.evaluate(() => window.JEKfilm.yield() === null && /Run again for the yield/.test(document.getElementById('filmTolBands').textContent)))) got.push('stale run'); await p.click('#tabMake');
+      // another target has its own; the first gets all of its own back; the button puts everything back
+      const mine = await make(); await p.getByLabel('What the coating is for').selectOption('ar'); is('another target', await make(), '[{},null,null]'); await p.getByLabel('What the coating is for').selectOption('hr'); is('back', await make(), mine);
+      await put('R min to (nm)', ''); is('emptied: the band’s', (await rows())[0].split('|')[1], '1040-1090'); await p.getByRole('button', { name: 'Limits from the design again' }).click(); is('all automatic', [await make(), (await rows()).length], ['[{},null,null]', 2]);
+      ok('Limits: the R needed on the Design tab, their own wavelengths, left out, asked for, by target, in the yield', !got.length, got); await done('Limits');
+    }
   } catch (err) { ok('the design checks run to the end', false, err.stack); }
   await b.close();
   return out;

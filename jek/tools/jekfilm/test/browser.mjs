@@ -257,7 +257,7 @@ export async function check(pw, base, shots) {
       ok('The Make it tab: R and T limits with what the design gives, the drawing note, and the specification button', mk.rows.length >= 2 && mk.rows.some(r => /^T /.test(r)) && mk.pdf && /^Coating \(λ in a circle on the surface\), light from air:/.test(mk.note) && /τ\(λ\)/.test(mk.note) && /Durability: /.test(mk.note), JSON.stringify(mk));
       // a limit set, then its box emptied: back to the design's own (0 is a limit too, and stays one)
       {
-        const box = () => p.locator('#filmLimits input').first(), put = async v => { await box().fill(v); await box().press('Tab'); await p.waitForTimeout(50); return [await box().inputValue(), await p.evaluate(() => JSON.stringify(window.JEKfilm.film().make.limits))]; };
+        const box = () => p.locator('#filmLimits input[aria-label$="limit (%)"]').first(), put = async v => { await box().fill(v); await box().press('Tab'); await p.waitForTimeout(50); return [await box().inputValue(), await p.evaluate(() => JSON.stringify(window.JEKfilm.film().make.limits))]; };
         const was = await box().inputValue(), set = await put('0.7'), nil = await put('0'), gone = await put('');
         ok('A limit’s box emptied goes back to the design’s limit', set[0] === '0.7' && /:0\.7}$/.test(set[1]) && nil[0] === '0' && /:0}$/.test(nil[1]) && was !== '0.7' && gone[0] === was && gone[1] === '{}', JSON.stringify([was, set, nil, gone]));
       }
@@ -293,7 +293,7 @@ export async function check(pw, base, shots) {
           const J = window.JEKfilm, was = J.film(), out = {}, cells = s => [...document.querySelectorAll(s)].map(x => x.textContent);
           J.load({ format: 'jekfilm', version: 1, name: 'Ge', spec: { target: 'ar', sub: { glass: 'Germanium' }, lo: 380, hi: 390, design: 385 }, layers: [{ n: 1.38, d: 100 }] });
           J.tab('design'); out.warn = !!document.getElementById('filmNoIndex'); out.figs = cells('#filmFigures td.mono, #filmAngleFigures td.mono'); out.foot = document.querySelector('#filmFigures tfoot').textContent;
-          J.tab('tolerance'); out.run = await J.tolerance(); J.tab('make'); out.design = cells('#filmLimits td.mono'); out.limits = [...document.querySelectorAll('#filmLimits input')].map(i => i.value); out.note = document.getElementById('filmDrawingNote').textContent;
+          J.tab('tolerance'); out.run = await J.tolerance(); J.tab('make'); out.design = cells('#filmLimits td.mono'); out.limits = [...document.querySelectorAll('#filmLimits input[aria-label$="limit (%)"]')].map(i => i.value); out.note = document.getElementById('filmDrawingNote').textContent;
           out.csv = J.csv().split('\r\n')[1]; out.pdf = await (await J.specPdf({ raw: true })).text(); out.nan = /NaN|Infinity/.test(document.body.innerText + out.note + J.csv() + out.pdf); delete out.pdf;
           J.load(was); return out;
         });
@@ -397,7 +397,7 @@ export async function check(pw, base, shots) {
       for (const fm of ['csv', 'xlsx', 'npz', 'mat']) await p.evaluate(x => window.JEKfilm.exportData(x), fm);
       await p.waitForTimeout(300);
       const ds = await p.evaluate(() => window.JEKfilm.dataSet().items.map(i => i.name + ':' + i.cols.length));
-      ok('Export data: the band, angle and layer tables, as CSV (zip), Excel, NumPy and MATLAB files', dl.join('|') === 'HR mirror, 1064 nm data.zip|HR mirror, 1064 nm data.xlsx|HR mirror, 1064 nm data.npz|HR mirror, 1064 nm data.mat' && ds.join() === 'band:3,angle:3,layers:6', JSON.stringify([dl, ds]));
+      ok('Export data: the band, angle, layer and limit tables, as CSV (zip), Excel, NumPy and MATLAB files', dl.join('|') === 'HR mirror, 1064 nm data.zip|HR mirror, 1064 nm data.xlsx|HR mirror, 1064 nm data.npz|HR mirror, 1064 nm data.mat' && ds.join() === 'band:3,angle:3,layers:6,limits:7', JSON.stringify([dl, ds]));
       // renamed in the bar
       await p.fill('#filmName', 'V-coat, fused silica'); await p.press('#filmName', 'Enter'); await p.waitForTimeout(100);
       ok('Renamed in the bar: the coating and the tab', await p.evaluate(() => window.JEKfilm.film().name === 'V-coat, fused silica' && document.title === 'V-coat, fused silica | Coating designer'), 'not renamed');

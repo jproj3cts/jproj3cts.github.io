@@ -20,7 +20,7 @@ export function* filmJob(kind, f, opts) {
   if (kind !== 'tolerance') return yield* coatOptimising(f.layers, spec, FILM_SEARCH);
   // each run judged, as it is made, as Make it judges the design
   const N = coatPoints(f.layers, spec), all = f.tol.runs, vals = [];
-  const { stacks, ...result } = yield* within(filmTolerancing(f.layers, spec, f.tol, (L, parts) => vals.push(runValues(f, spec, L, N, parts))), n => ({ runs: all, part: n / all }));
+  const { stacks, ...result } = yield* within(filmTolerancing(f.layers, spec, f.tol, (L, parts) => vals.push(runValues(f, spec, L, N, parts, f.make))), n => ({ runs: all, part: n / all }));
   return { result, vals };
 }
 const pct = v => Math.min(99, Math.floor(100 * v)) + '%';

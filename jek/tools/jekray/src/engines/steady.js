@@ -149,7 +149,7 @@ export function steadyJob({ ids }) {
   const t0 = performance.now(), R = steadyRun(ids);
   // (and every figure worked out now; a camera's colour picture is made of its counts on the page: engines/ccd.js)
   if (R) { for (const f of R.later.values()) f(); delete R.later; for (const v of R.figs.values()) if (v && v.rgb) v.rgb = null; }
-  if (R) R.beams = R.beams.map(b => { const { endSurf, ...o } = b; if (o.ev) { const { surf, ...ev } = o.ev; o.ev = ev; } return o; });
+  if (R) { delete R.field; R.beams = R.beams.map(b => { const { endSurf, ...o } = b; if (o.ev) { const { surf, ...ev } = o.ev; o.ev = ev; } return o; }); }
   return { R, ms: performance.now() - t0 };
 }
 /* what each run of beams (by the parts it has come by) and of rays has of the light at the drives' means, for a bench being
@@ -200,14 +200,14 @@ function steadyRun0(ids) {
   const D = steadyDrives();
   if (!D) return null;
   const S = (ids || []).map(getEl).filter(el => el && READ[el.type]), base = lastTrace, rays = lightMode() === 'rays';
-  let had = null, off = 1, seen = 0;
+  let had = null, off = 1, seen = 0, field = null;
   for (let n = 6; ; n *= 2) {
     const M = steadyMoments(D.groups, n), U = gather(), net = base.net ? { ...base.net, keys: [], out: new Map(), inn: new Map(), pd: new Map() } : null, on = new Map(), tips = new Map(), hits = {}, arr = new Map(S.map(el => [el.id, []]));
-    U.add(base, 0);
+    U.add(base, 0); if (lightMode() === 'field') field = [];
     M.forEach(({ wt, at }, k) => steadyLevels(D, at, () => {
       if (STEADY.until && performance.now() > STEADY.until) throw STEADY_LATE;
       const T = lastTrace, tag = MOMENT + k, a = Math.sqrt(wt);
-      setLastTrace(base); U.add(T, wt); setLastTrace(T);
+      setLastTrace(base); U.add(T, wt); setLastTrace(T); if (field) field.push({ wt, beams: T.beams || [] });
       for (const b of T.beams || []) if (b.endEl && !b.fan) on.set(b.endEl, (on.get(b.endEl) || 0) + wt * b.w * (b.lmw === undefined ? 1 : b.lmw));
       if (rays) for (const r of T.rays || []) on.set(r.src + r.ev, (on.get(r.src + r.ev) || 0) + wt * r.w);
       if (net && T.net) {
@@ -240,7 +240,39 @@ function steadyRun0(ids) {
         figs.set(name, st);
       } finally { setLastTrace(base); back(); for (const [M, L] of kept) { M.clear(); for (const [k, v] of L) M.set(k, v); } }
     });
-    return { beams: U.beams, rays: U.rays, net, figs, later, n: M.length, short: off > STEADY_TOL ? off : 0 };
+    return { beams: U.beams, rays: U.rays, net, figs, later, n: M.length, short: off > STEADY_TOL ? off : 0, field };
   }
 }
+/* ---------- the field's mean ----------
+   Every moment's light together, for the field engine: each its own launches (MOMENT), at its share of the time, so they add as
+   powers on a screen and along the bench, and what each moment's ways do to one another stays within it. A source nothing
+   moves is there once. B: what the trace alone has at the moment on show (engines/travel.js shownBeams), sig: what drives it.
+   parts: each moment's place in the list, a run of the field engine each */
+export function meanBeams(B, sig, turned) {
+  const was = STEADY.busy;
+  STEADY.busy = true;
+  let R; try { R = steadyRun0([]); } finally { STEADY.busy = was; }
+  if (!R || !R.field) return null;
+  const same = new Map(), told = b => JSON.stringify([b.parent, b.x0, b.y0, b.z0, b.dx, b.dy, b.uz, b.len, b.qr, b.qi, b.J, b.w, b.lmw, b.coh, b.endEl]);
+  for (const b of B) if (!same.has(b.src)) same.set(b.src, null);
+  // (a source whose light is the same at every moment)
+  const by = L => { const m = new Map(), at = new Map(); L.forEach((b, i) => { const Q = m.get(b.src) || m.set(b.src, []).get(b.src); at.set(i, Q.length); Q.push(told(Object.assign({}, b, { parent: b.parent >= 0 ? at.get(b.parent) : -1 }))); }); return m; };
+  const L0 = R.field.map(f => by(f.beams));
+  for (const src of same.keys()) same.set(src, L0.every(m => (m.get(src) || []).join() === (L0[0].get(src) || []).join()));
+  const out = [], parts = [];
+  R.field.forEach(({ wt, beams }, k) => {
+    const from = out.length, to = new Array(beams.length).fill(-1);
+    turned(beams).forEach((b, i) => {
+      if (same.get(b.src) && k) return;
+      const a = same.get(b.src) ? 1 : wt, r = Math.sqrt(a);
+      to[i] = out.length;
+      const q = Object.assign({}, b, { parent: b.parent >= 0 ? to[b.parent] : -1, w: b.w * a, coh: b.coh + (a === 1 ? '' : MOMENT + k) }, b.J ? { J: b.J.map(v => v * r) } : {});
+      if (b.endSurf) Object.defineProperty(q, 'endSurf', { value: b.endSurf, enumerable: false });
+      out.push(q);
+    });
+    parts.push([from, out.length]);
+  });
+  return Object.assign(out, { mean: sig, parts: parts.filter(([a, b]) => b > a) });
+}
+export const steadyBusy = () => STEADY.busy;
 const scaledField = (f, a) => (...x) => { const F = f(...x); return F && F.map ? F.map(v => v * a) : F; };

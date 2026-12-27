@@ -102,3 +102,26 @@ test('the diffracted field is the same wave down the beam', () => {
     for (const x of [10, 60, 110, 190]) near(popGroupCut(G[0], x).gain, law(AMP * Math.sin(2 * Math.PI * f * (T - x / C))), 0.02, 'at ' + x + ' mm');
   });
 });
+test('the diffracted field in Steady state is the mean over the drive, slow or quick, and a source left alone is there once', () => {
+  const MEAN = (1 + besselJn(0, Math.PI * AMP / VPI)) / 2, still = { type: 'source', id: 'L2', name: 'L2', x: -100, y: 40, angle: 0, wavelength: 1064, pol: 's', power: 1, gauss: true, w0: 0.3, z0: 0 };
+  const read = () => diffraction(getEl('W')).power;
+  bench([src({ pol: 's' }), eom(), wall(), gen(1e3, { amp: 0 })], [], [['G', 'M', 'mod']], FIELD);
+  const full = read();
+  for (const f of [1, 1e3, 1e9]) {
+    bench([src({ pol: 's' }), eom(), wall(), gen(f)], [], [['G', 'M', 'mod']], FIELD);
+    near(read() / full, MEAN, 3e-3, f + ' Hz');
+  }
+  bench([src({ pol: 's' }), eom(), wall(), gen(1e3), still, wall({ id: 'W2', name: 'W2', y: 40 })], [], [['G', 'M', 'mod']], FIELD);
+  const R = popRun(shownBeams(), popSources(), {});
+  assert.equal(R.segs.filter(g => g.src.id === 'L2').length, 1);
+  const after = R.segs.filter(g => g.src.id === 'L' && g.b.x0 > -1e-6);
+  assert.ok(after.length > 5, 'a segment for each moment: ' + after.length);
+  near(after.reduce((a, g) => a + g.b.w, 0), MEAN, 3e-3, 'their light');
+});
+test('an interferometer in the diffracted field: a slow piezo washes its fringes by J0, none of its moments beating with another', () => {
+  const at = f => bench([src({ x: -60, w0: 2, pol: 's' }), { type: 'cube', id: 'B', name: 'B', x: 0, y: 0, angle: 0, size: 25, mode: 'npbs', reflect: 50, material: { glass: 'N-BK7', abs: 0 }, coat: { mode: 'custom', R: 0 } }, { type: 'mirror', id: 'M1', name: 'M1', x: 80, y: 0, angle: 180.02, length: 25 },
+    { type: 'mirror', id: 'M', name: 'M', x: 0, y: 60, angle: 270, length: 25, piezo: true, piezoK: 100 }, wall({ x: 0, y: -80, angle: 90, length: 14 }), gen(1e3, { amp: f })], [], [['G', 'M', 'piezo']], FIELD);
+  at(0); const a = diffraction(getEl('W')); at(1); const b = diffraction(getEl('W'));
+  near(b.power, a.power, 5e-3, 'light');
+  assert.ok(b.peak < 0.97 * a.peak, 'washed: ' + b.peak + ' of ' + a.peak);
+});

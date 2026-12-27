@@ -719,6 +719,33 @@ export function popSliceDraw(item, ts, Ys, lin, gs, Yi) {
   sg.draw = { ts, Ys, Yi: Yi || Ys.map(Y => 0.5 * Y), cv, lin, gs, rgb, dec: log, alpha: grouped ? 1 : clamp((sg.b.w || 1) * (sg.boost || 1), 0.04, 1), members: item.members.length };
 }
 /* where a group (or a lone segment) is sliced along its lead */
+/* One segment's drawing from several moments': each column the sum of theirs, each with its own strength, over the widest of
+   them; the rest are drawn no more */
+export function popSlicesMean(G) {
+  const D0 = G[0].draw, n = D0.ts.length, R = POP_ROWS, bright = G.map(sg => (sg.draw.members > 1 ? 1 : (sg.b.w || 1) * (sg.boost || 1)));
+  // (row r of a column and where it is across it, both ways: the middle half of the rows over -Yi to Yi)
+  const yOf = (u, Y, Yi) => { const v = Math.abs(u); return Math.sign(u) * (v <= 0.5 ? 2 * v * Yi : Yi + (2 * v - 1) * (Y - Yi)); };
+  const uOf = (y, Y, Yi) => { const v = Math.abs(y); return Math.sign(y) * (v <= Yi ? 0.5 * v / Yi : 0.5 + 0.5 * (v - Yi) / Math.max(1e-300, Y - Yi)); };
+  const lin = new Float32Array(D0.lin.length), gs = new Float32Array(n), Ys = [], Yis = [];
+  for (let c = 0; c < n; c++) {
+    let q = 0; G.forEach((sg, k) => { if (sg.draw.Ys[c] > G[q].draw.Ys[c]) q = k; });
+    const Y = G[q].draw.Ys[c], Yi = Math.min(...G.map(sg => sg.draw.Yi[c]), 0.5 * Y); Ys.push(Y); Yis.push(Yi);
+    let top = 0;
+    for (let r = 0; r < R; r++) {
+      const y = yOf((r + 0.5) / R * 2 - 1, Y, Yi); let v = 0;
+      G.forEach((sg, k) => {
+        const D = sg.draw, Yk = D.Ys[c]; if (Math.abs(y) > Yk) return;
+        const p = clamp((uOf(y, Yk, D.Yi[c]) + 1) / 2 * R - 0.5, 0, R - 1), a = Math.floor(p), b = Math.min(R - 1, a + 1);
+        v += bright[k] * D.gs[c] * (D.lin[c * R + a] + (D.lin[c * R + b] - D.lin[c * R + a]) * (p - a));
+      });
+      lin[c * R + r] = v; if (v > top) top = v;
+    }
+    gs[c] = clamp(top, 0.04, 1);
+    if (top > 0) for (let r = 0; r < R; r++) lin[c * R + r] /= top;
+  }
+  G[0].draw = Object.assign({}, D0, { Ys, Yi: Yis, lin, gs, cv: popSliceImage(lin, gs, D0.rgb, D0.dec), alpha: 1 });
+  for (const sg of G.slice(1)) sg.draw = null;
+}
 function popSliceTimes(item, per, per2) {
     const sg = item.lead, grouped = item.members.length > 1;
     const Fp = sg.eng === '2d' ? { z: sg.F0.ax.z, zR: sg.F0.ax.zR } : sg.F0;

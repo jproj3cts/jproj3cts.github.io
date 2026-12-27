@@ -1,6 +1,8 @@
 import { C_MM } from '../core/modulators.js';
 import { viewTime } from '../state/clock.js';
-import { slowHz } from './elec.js';
+import { lightMode } from '../state/elements.js';
+import { slowHz, steadySig } from './elec.js';
+import { meanBeams, steadyBusy } from './steady.js';
 import { lastTrace } from './trace.js';
 
 /* ==========================================================================
@@ -107,13 +109,27 @@ export function atMoment(L, T) {
     return withEnd(q, b);
   });
 }
-/* the bench's beams for its drawn field and its screens; the trace's own but while a quick drive is seen moving */
-let shownMemo = { B: null, T: null, hz: 0, out: null };
+/* The bench's beams for its drawn field and its screens; the trace's own but while a quick drive is seen moving. In the
+   diffracted field, where a drive is gone through level by level and seen at its mean, they are marked so (mean: what
+   drives them), and the engine takes every moment's instead (wholeBeams), which only it need work out: elsewhere
+   the mark tells the light's key */
+let shownMemo = { B: null, T: null, hz: 0, sig: '', out: null }, wholeMemo = { of: null, out: null };
 export function shownBeams() {
   const B = lastTrace && lastTrace.beams, T = viewTime();
-  if (!B || T === null) return B;
-  if (shownMemo.B !== B || shownMemo.T !== T || shownMemo.hz !== slowHz()) shownMemo = { B, T, hz: slowHz(), out: atMoment(B, T) };
+  if (!B || steadyBusy()) return B;
+  const sig = lightMode() === 'field' ? steadySig() : '';
+  if (T === null && !sig) return B;
+  if (shownMemo.B !== B || shownMemo.T !== T || shownMemo.hz !== slowHz() || shownMemo.sig !== sig) {
+    let out = atMoment(B, T);
+    if (sig) out = Object.assign(out.slice(), { mean: sig });
+    shownMemo = { B, T, hz: slowHz(), sig, out };
+  }
   return shownMemo.out;
 }
+export function wholeBeams(L) {
+  if (!L.mean || L.parts) return L;
+  if (wholeMemo.of !== L) wholeMemo = { of: L, out: meanBeams(L, L.mean, b => atMoment(b, viewTime())) || L.slice() };
+  return wholeMemo.out;
+}
 /* what tells the light of one moment from another's in a key, where the trace alone does not: '' where it does */
-export const momentTag = () => { const B = lastTrace && lastTrace.beams; return shownBeams() === B ? '' : '|T' + viewTime(); };
+export const momentTag = () => { const B = lastTrace && lastTrace.beams, S = shownBeams(); return S === B || viewTime() === null ? '' : '|T' + viewTime(); };

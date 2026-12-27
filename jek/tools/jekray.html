@@ -37932,16 +37932,30 @@ function atMoment(L, T) {
     return withEnd(q, b);
   });
 }
-/* the bench's beams for its drawn field and its screens; the trace's own but while a quick drive is seen moving */
-let shownMemo = { B: null, T: null, hz: 0, out: null };
+/* The bench's beams for its drawn field and its screens; the trace's own but while a quick drive is seen moving. In the
+   diffracted field, where a drive is gone through level by level and seen at its mean, they are marked so (mean: what
+   drives them), and the engine takes every moment's instead (wholeBeams), which only it need work out: elsewhere
+   the mark tells the light's key */
+let shownMemo = { B: null, T: null, hz: 0, sig: '', out: null }, wholeMemo = { of: null, out: null };
 function shownBeams() {
   const B = lastTrace && lastTrace.beams, T = viewTime();
-  if (!B || T === null) return B;
-  if (shownMemo.B !== B || shownMemo.T !== T || shownMemo.hz !== slowHz()) shownMemo = { B, T, hz: slowHz(), out: atMoment(B, T) };
+  if (!B || steadyBusy()) return B;
+  const sig = lightMode() === 'field' ? steadySig() : '';
+  if (T === null && !sig) return B;
+  if (shownMemo.B !== B || shownMemo.T !== T || shownMemo.hz !== slowHz() || shownMemo.sig !== sig) {
+    let out = atMoment(B, T);
+    if (sig) out = Object.assign(out.slice(), { mean: sig });
+    shownMemo = { B, T, hz: slowHz(), sig, out };
+  }
   return shownMemo.out;
 }
+function wholeBeams(L) {
+  if (!L.mean || L.parts) return L;
+  if (wholeMemo.of !== L) wholeMemo = { of: L, out: meanBeams(L, L.mean, b => atMoment(b, viewTime())) || L.slice() };
+  return wholeMemo.out;
+}
 /* what tells the light of one moment from another's in a key, where the trace alone does not: '' where it does */
-const momentTag = () => { const B = lastTrace && lastTrace.beams; return shownBeams() === B ? '' : '|T' + viewTime(); };
+const momentTag = () => { const B = lastTrace && lastTrace.beams, S = shownBeams(); return S === B || viewTime() === null ? '' : '|T' + viewTime(); };
 /* ==========================================================================
    The bench's light in the steady state, where drives move it: its mean over their cycle.
    The bench is traced at a set of moments, each with its share of the time (gaussNodes, steadyMoments), and what is wanted
@@ -38077,7 +38091,7 @@ function steadyJob({ ids }) {
   const t0 = performance.now(), R = steadyRun(ids);
   // (and every figure worked out now; a camera's colour picture is made of its counts on the page: engines/ccd.js)
   if (R) { for (const f of R.later.values()) f(); delete R.later; for (const v of R.figs.values()) if (v && v.rgb) v.rgb = null; }
-  if (R) R.beams = R.beams.map(b => { const { endSurf, ...o } = b; if (o.ev) { const { surf, ...ev } = o.ev; o.ev = ev; } return o; });
+  if (R) { delete R.field; R.beams = R.beams.map(b => { const { endSurf, ...o } = b; if (o.ev) { const { surf, ...ev } = o.ev; o.ev = ev; } return o; }); }
   return { R, ms: performance.now() - t0 };
 }
 /* what each run of beams (by the parts it has come by) and of rays has of the light at the drives' means, for a bench being
@@ -38128,14 +38142,14 @@ function steadyRun0(ids) {
   const D = steadyDrives();
   if (!D) return null;
   const S = (ids || []).map(getEl).filter(el => el && READ[el.type]), base = lastTrace, rays = lightMode() === 'rays';
-  let had = null, off = 1, seen = 0;
+  let had = null, off = 1, seen = 0, field = null;
   for (let n = 6; ; n *= 2) {
     const M = steadyMoments(D.groups, n), U = gather(), net = base.net ? { ...base.net, keys: [], out: new Map(), inn: new Map(), pd: new Map() } : null, on = new Map(), tips = new Map(), hits = {}, arr = new Map(S.map(el => [el.id, []]));
-    U.add(base, 0);
+    U.add(base, 0); if (lightMode() === 'field') field = [];
     M.forEach(({ wt, at }, k) => steadyLevels(D, at, () => {
       if (STEADY.until && performance.now() > STEADY.until) throw STEADY_LATE;
       const T = lastTrace, tag = MOMENT + k, a = Math.sqrt(wt);
-      setLastTrace(base); U.add(T, wt); setLastTrace(T);
+      setLastTrace(base); U.add(T, wt); setLastTrace(T); if (field) field.push({ wt, beams: T.beams || [] });
       for (const b of T.beams || []) if (b.endEl && !b.fan) on.set(b.endEl, (on.get(b.endEl) || 0) + wt * b.w * (b.lmw === undefined ? 1 : b.lmw));
       if (rays) for (const r of T.rays || []) on.set(r.src + r.ev, (on.get(r.src + r.ev) || 0) + wt * r.w);
       if (net && T.net) {
@@ -38168,9 +38182,41 @@ function steadyRun0(ids) {
         figs.set(name, st);
       } finally { setLastTrace(base); back(); for (const [M, L] of kept) { M.clear(); for (const [k, v] of L) M.set(k, v); } }
     });
-    return { beams: U.beams, rays: U.rays, net, figs, later, n: M.length, short: off > STEADY_TOL ? off : 0 };
+    return { beams: U.beams, rays: U.rays, net, figs, later, n: M.length, short: off > STEADY_TOL ? off : 0, field };
   }
 }
+/* ---------- the field's mean ----------
+   Every moment's light together, for the field engine: each its own launches (MOMENT), at its share of the time, so they add as
+   powers on a screen and along the bench, and what each moment's ways do to one another stays within it. A source nothing
+   moves is there once. B: what the trace alone has at the moment on show (engines/travel.js shownBeams), sig: what drives it.
+   parts: each moment's place in the list, a run of the field engine each */
+function meanBeams(B, sig, turned) {
+  const was = STEADY.busy;
+  STEADY.busy = true;
+  let R; try { R = steadyRun0([]); } finally { STEADY.busy = was; }
+  if (!R || !R.field) return null;
+  const same = new Map(), told = b => JSON.stringify([b.parent, b.x0, b.y0, b.z0, b.dx, b.dy, b.uz, b.len, b.qr, b.qi, b.J, b.w, b.lmw, b.coh, b.endEl]);
+  for (const b of B) if (!same.has(b.src)) same.set(b.src, null);
+  // (a source whose light is the same at every moment)
+  const by = L => { const m = new Map(), at = new Map(); L.forEach((b, i) => { const Q = m.get(b.src) || m.set(b.src, []).get(b.src); at.set(i, Q.length); Q.push(told(Object.assign({}, b, { parent: b.parent >= 0 ? at.get(b.parent) : -1 }))); }); return m; };
+  const L0 = R.field.map(f => by(f.beams));
+  for (const src of same.keys()) same.set(src, L0.every(m => (m.get(src) || []).join() === (L0[0].get(src) || []).join()));
+  const out = [], parts = [];
+  R.field.forEach(({ wt, beams }, k) => {
+    const from = out.length, to = new Array(beams.length).fill(-1);
+    turned(beams).forEach((b, i) => {
+      if (same.get(b.src) && k) return;
+      const a = same.get(b.src) ? 1 : wt, r = Math.sqrt(a);
+      to[i] = out.length;
+      const q = Object.assign({}, b, { parent: b.parent >= 0 ? to[b.parent] : -1, w: b.w * a, coh: b.coh + (a === 1 ? '' : MOMENT + k) }, b.J ? { J: b.J.map(v => v * r) } : {});
+      if (b.endSurf) Object.defineProperty(q, 'endSurf', { value: b.endSurf, enumerable: false });
+      out.push(q);
+    });
+    parts.push([from, out.length]);
+  });
+  return Object.assign(out, { mean: sig, parts: parts.filter(([a, b]) => b > a) });
+}
+const steadyBusy = () => STEADY.busy;
 const scaledField = (f, a) => (...x) => { const F = f(...x); return F && F.map ? F.map(v => v * a) : F; };
 /* ---------- Feedback loops: a servo round the light ----------
    A servo (ELEC_KINDS.servo) whose input comes, by way of the electronics, from a photodiode and whose output, by way of
@@ -69018,7 +69064,7 @@ const popKeyKept = new WeakMap();
 function popKeyOf(beams, srcs, all = beams) {
   if (!beams) return 'untraced';          // (a page drawn before its first trace is back from the worker: no light yet, and no field is this key's)
   const ids = new Set(srcs.map(e => e.id));
-  const cfg = accuracyKey() + JSON.stringify(srcs.map(e => [e.id, e.popN, e.popModel, e.coh, e.lineshape, m2Of(e), splitRoot(e).id, lagOf(e), isHigherMode(e) ? [e.tem, e.hm, e.hn, e.lp, e.ll] : 0, e.gauss ? 0 : fanEdge(e)])) + JSON.stringify(project.cavityLock || {});
+  const cfg = (all.mean || '') + accuracyKey() + JSON.stringify(srcs.map(e => [e.id, e.popN, e.popModel, e.coh, e.lineshape, m2Of(e), splitRoot(e).id, lagOf(e), isHigherMode(e) ? [e.tem, e.hm, e.hn, e.lp, e.ll] : 0, e.gauss ? 0 : fanEdge(e)])) + JSON.stringify(project.cavityLock || {});
   // (the last one asked for, until another trace is taken up: this one's, come round again, is read from what was kept)
   const turn = traceCount + traceStoreHits;
   if (popKeyMemo.beams === beams && popKeyMemo.cfg === cfg && popKeyMemo.turn === turn) return popKeyMemo.key;
@@ -69301,14 +69347,44 @@ const runSaid = R => { const n = new Map(); for (const sg of R.segs) if (sg.src)
    the tracer weighs them); null where nothing was. For a reader's run (opts.keep) the light that would have come to it,
    which goes with the reading; for the bench's, the light followed no further from where it was left */
 const runLeftOut = R => (R.notes.cut && R.notes.cut.size ? [...R.notes.cut].map(([id, v]) => [id, Math.min(1, v)]) : null);
+/* A run of the field: of the light as it is, or, where a drive is seen at its mean, of every moment's light, a run each and
+   their segments together (beams: what their places are among). keep.of: the part the beams kept are on their way to */
 function* popRunGen(beams, srcs, opts = {}) {
+  const L = wholeBeams(beams);
+  if (!L.parts) return yield* popRunOne(beams, srcs, opts);
+  const keep = opts.keep && opts.keep.of ? keptTo(getEl(opts.keep.of), L) : opts.keep;
+  let R = null;
+  for (const part of L.parts) {
+    const Q = yield* popRunOne(L, srcs, Object.assign({}, opts, { keep, part }));
+    if (!R) { R = Q; R.beams = L; continue; }
+    R.segs.push(...Q.segs); R.ms += Q.ms; if (Q.slim) R.slim = true;
+    for (const k of ['clipped', 'steep', 'coarse', 'full']) for (const id of Q.notes[k]) R.notes[k].add(id);
+    if (Q.notes.polErr) R.notes.polErr = Math.max(R.notes.polErr || 0, Q.notes.polErr);
+  }
+  if (opts.draw) R.segs = meanSlices(R.segs);
+  return R;
+}
+/* segments drawn in one place at several moments are drawn once, their light added as powers, column by column */
+function meanSlices(segs) {
+  const at = new Map();
+  for (const sg of segs) {
+    const D = sg.draw, b = sg.b;
+    if (!D) continue;
+    const k = [b.src, b.nm, b.bench, b.pol, ...[b.x0, b.y0, b.z0 || 0, b.dx, b.dy, b.len].map(v => +v.toFixed(5) || 0), D.ts.length, D.members].join('|');
+    if (!at.has(k)) at.set(k, []);
+    at.get(k).push(sg);
+  }
+  for (const G of at.values()) if (G.length > 1) popSlicesMean(G);
+  return segs;
+}
+function* popRunOne(beams, srcs, opts = {}) {
   let busy = 0, t0 = performance.now();
   const tRun = t0;
   const bySrc = new Map(srcs.map(e => [e.id, e]));
   const kids = new Map();
   const why = new Map();                     // source id -> elements that make its beam not round
   beams.forEach((b, i) => {
-    if (!bySrc.has(b.src) || (opts.keep && !opts.keep.has(i))) return;
+    if (!bySrc.has(b.src) || (opts.keep && !opts.keep.has(i)) || opts.part && !(i >= opts.part[0] && i < opts.part[1])) return;
     if (!kids.has(b.parent)) kids.set(b.parent, []);
     kids.get(b.parent).push(i);
     if (!popRoundEv(b.ev, b.nm)) { if (!why.has(b.src)) why.set(b.src, new Set()); why.get(b.src).add(b.ev.el); }
@@ -69355,7 +69431,7 @@ function* popRunGen(beams, srcs, opts = {}) {
   for (const i of kids.get(-1) || []) rootW.set(beams[i].src, (rootW.get(beams[i].src) || 0) + (beams[i].w || 1));
   // Cavities: each loop's first pass carries its steady state; the tracer's unrolled
   // repeats of it (and all that branches from them) are already in that sum, so are skipped
-  const loops = opts.noCavity ? [] : cavLoops(beams).filter(L => bySrc.has(beams[L.path[0]].src));
+  const loops = opts.noCavity ? [] : cavLoops(beams).filter(L => bySrc.has(beams[L.path[0]].src) && (!opts.part || L.path[0] >= opts.part[0] && L.path[0] < opts.part[1]));
   const loopAt = new Map(), repeats = new Set(), entries = new Set();
   for (const L of loops) {
     loopAt.set(L.path[L.s], L);
@@ -70916,6 +70992,33 @@ function popSliceDraw(item, ts, Ys, lin, gs, Yi) {
   sg.draw = { ts, Ys, Yi: Yi || Ys.map(Y => 0.5 * Y), cv, lin, gs, rgb, dec: log, alpha: grouped ? 1 : clamp((sg.b.w || 1) * (sg.boost || 1), 0.04, 1), members: item.members.length };
 }
 /* where a group (or a lone segment) is sliced along its lead */
+/* One segment's drawing from several moments': each column the sum of theirs, each with its own strength, over the widest of
+   them; the rest are drawn no more */
+function popSlicesMean(G) {
+  const D0 = G[0].draw, n = D0.ts.length, R = POP_ROWS, bright = G.map(sg => (sg.draw.members > 1 ? 1 : (sg.b.w || 1) * (sg.boost || 1)));
+  // (row r of a column and where it is across it, both ways: the middle half of the rows over -Yi to Yi)
+  const yOf = (u, Y, Yi) => { const v = Math.abs(u); return Math.sign(u) * (v <= 0.5 ? 2 * v * Yi : Yi + (2 * v - 1) * (Y - Yi)); };
+  const uOf = (y, Y, Yi) => { const v = Math.abs(y); return Math.sign(y) * (v <= Yi ? 0.5 * v / Yi : 0.5 + 0.5 * (v - Yi) / Math.max(1e-300, Y - Yi)); };
+  const lin = new Float32Array(D0.lin.length), gs = new Float32Array(n), Ys = [], Yis = [];
+  for (let c = 0; c < n; c++) {
+    let q = 0; G.forEach((sg, k) => { if (sg.draw.Ys[c] > G[q].draw.Ys[c]) q = k; });
+    const Y = G[q].draw.Ys[c], Yi = Math.min(...G.map(sg => sg.draw.Yi[c]), 0.5 * Y); Ys.push(Y); Yis.push(Yi);
+    let top = 0;
+    for (let r = 0; r < R; r++) {
+      const y = yOf((r + 0.5) / R * 2 - 1, Y, Yi); let v = 0;
+      G.forEach((sg, k) => {
+        const D = sg.draw, Yk = D.Ys[c]; if (Math.abs(y) > Yk) return;
+        const p = clamp((uOf(y, Yk, D.Yi[c]) + 1) / 2 * R - 0.5, 0, R - 1), a = Math.floor(p), b = Math.min(R - 1, a + 1);
+        v += bright[k] * D.gs[c] * (D.lin[c * R + a] + (D.lin[c * R + b] - D.lin[c * R + a]) * (p - a));
+      });
+      lin[c * R + r] = v; if (v > top) top = v;
+    }
+    gs[c] = clamp(top, 0.04, 1);
+    if (top > 0) for (let r = 0; r < R; r++) lin[c * R + r] /= top;
+  }
+  G[0].draw = Object.assign({}, D0, { Ys, Yi: Yis, lin, gs, cv: popSliceImage(lin, gs, D0.rgb, D0.dec), alpha: 1 });
+  for (const sg of G.slice(1)) sg.draw = null;
+}
 function popSliceTimes(item, per, per2) {
     const sg = item.lead, grouped = item.members.length > 1;
     const Fp = sg.eng === '2d' ? { z: sg.F0.ax.z, zR: sg.F0.ax.zR } : sg.F0;
@@ -71723,11 +71826,8 @@ const MAP_N = 128;
 const readFaceAt = el => [el.x, el.y, el.z, el.angle, el.tip, el.roll, el.R, el.vectorFocus];
 /* where the faces of these parts that the light ends on stand, by id: what their pictures depend on beside the light (popScreenPrep's key) */
 const litFaces = ids => Object.fromEntries(ids.map(getEl).filter(el => el && (lastTrace.beams || []).some(b => b.endEl === el.id)).map(el => [el.id, readFaceAt(el).join()]));
-function popScreenPrep(el) {
-  // (the diffracted field is the Field model's: in the others nothing is read from it)
-  if (lightMode() !== 'field') return null;
-  // (a screen shows the moment on show; what reads beats, or gathers light over them, takes each offset's light apart)
-  const B = (el.type === 'screen' ? shownBeams() : lastTrace.beams) || [];
+/* the beams of B on their way to a part, by their places; null where none arrives */
+function keptTo(el, B) {
   const a = el.angle * deg, nX = Math.cos(a), nY = Math.sin(a);
   const arrive = [];
   B.forEach((b, i) => { if (b.endEl === el.id && b.dx * nX + b.dy * nY < 0) arrive.push(i); });
@@ -71743,13 +71843,23 @@ function popScreenPrep(el) {
     });
   }
   for (let i of arrive) while (i >= 0 && !keep.has(i)) { keep.add(i); i = B[i].parent; }
+  return keep;
+}
+function popScreenPrep(el) {
+  // (the diffracted field is the Field model's: in the others nothing is read from it)
+  if (lightMode() !== 'field') return null;
+  // (a screen shows the moment on show; what reads beats, or gathers light over them, takes each offset's light apart)
+  const B = (el.type === 'screen' ? shownBeams() : lastTrace.beams) || [];
+  const keep = keptTo(el, B);
+  if (!keep) return null;
+  if (B.mean) keep.of = el.id;
   const ids = new Set([...keep].map(i => B[i].src));
   const srcs = allSources().filter(e => ids.has(e.id));
   const kept = [...keep].sort((x, y) => x - y).map(i => B[i]);
   // (where its face is and how it is turned, not only where the light ends: a screen slid along its own face, or turned about
   // where the light lands, reads the same beams elsewhere on it; and each laser's power, which the figures and a sensor's
   // watts are in)
-  const key = el.id + '|' + readFaceAt(el) + '|' + popKeyOf(kept, srcs, B) + JSON.stringify(srcs.map(e => { const r = splitRoot(e); return [beamOn(e), r.name, sourceMw(r)]; })) + '|mw' + kept.map(b => b.lmw || 0) + (el.trap && el.trap !== 'none' ? '|trap' + JSON.stringify([el.trap, el.trapF, el.trapMat, el.trapR, el.trapRho, el.trapMed, el.trapP, el.trapT, el.trapShape, el.trapLen]) : '');
+  const key = el.id + '|' + readFaceAt(el) + '|' + popKeyOf(kept, srcs, B) + (B.mean ? popKeyOf(B, srcs) : '') + JSON.stringify(srcs.map(e => { const r = splitRoot(e); return [beamOn(e), r.name, sourceMw(r)]; })) + '|mw' + kept.map(b => b.lmw || 0) + (el.trap && el.trap !== 'none' ? '|trap' + JSON.stringify([el.trap, el.trapF, el.trapMat, el.trapR, el.trapRho, el.trapMed, el.trapP, el.trapT, el.trapShape, el.trapLen]) : '');
   return { keep, srcs, key, beams: B };
 }
 
@@ -71869,7 +71979,7 @@ function trapBeams(el, R, dom, len, pup) {
   }
   const inSet = new Set(near.map(sg => sg.i));
   const beams = near.filter(sg => {
-    const par = lastTrace.beams[sg.b.parent];
+    const par = (R.beams || lastTrace.beams)[sg.b.parent];
     const thru = par && inSet.has(sg.b.parent) && par.endEl && (() => { const e = getEl(par.endEl); return e && e.type === 'screen' && !e.absorb; })();
     if (thru) passed.add(sg.b.parent);
     return !thru;
@@ -72088,13 +72198,13 @@ function bestCurve(lines, u, b0) {
   for (let d = h / 2; d > h * 1e-4; d /= 2) for (const c of [b - d, b + d]) { const v = at(c); if (v > S) { S = v; b = c; break; } }
   return [b, S];
 }
-function strehlIdeal(sg, len) {
+function strehlIdeal(sg, len, B = lastTrace.beams) {
   // the same path with every surface's aberration taken out, leaving the last surface and brought to its best
   // focus on the screen, so no lens of any power would make the light brighter there. Its on-axis sum is coherent, so the ripples of a band-limited edge cancel as they should
   // rather than adding up.
   const chain = new Set();
-  for (let i = sg.i; i >= 0; i = lastTrace.beams[i].parent) chain.add(i);
-  const twin = popRun(lastTrace.beams, [sg.src], { keep: chain, paraxial: true }).segs.find(s2 => s2.i === sg.i) || sg;
+  for (let i = sg.i; i >= 0; i = B[i].parent) chain.add(i);
+  const twin = popRun(B, [sg.src], { keep: chain, paraxial: true }).segs.find(s2 => s2.i === sg.i) || sg;
   const P0 = twin.F0;
   const kk = 2 * Math.PI * P0.n / P0.lam0, toScreen = -kk / (2 * len);
   // The references are put back and the curvature that brings the light best together on the screen put on, each way
@@ -72222,7 +72332,7 @@ function popDiffraction(el, R, opts) {
 
   // (the ideal behind the Strehl ratio: strehlIdeal, left out where opts.noStrehl says the ratio is not wanted yet)
   const noStrehl = !!(opts && opts.noStrehl);
-  const Iideal = noStrehl ? 0 : strehlIdeal(sg, len);
+  const Iideal = noStrehl ? 0 : strehlIdeal(sg, len, R.beams);
   const kk = 2 * Math.PI * sg.F0.n / sg.F0.lam0, lamT = sg.F0.lam0 / sg.F0.n;
   // The actual field's on-axis value by the same direct sum, against what the transforms
   // gave: the ratio calibrates the propagated peak, so both sides share one numerics. Away from a focus the sum's terms
@@ -72769,12 +72879,13 @@ function trapTry(el, R, dom, len) { try { return trapSolve(el, R, dom, len); } c
 /* A screen's trap put into figures made without it (opts.noTrap), from the same run or one like it */
 function popTrapOf(el, R) { const S = screenDom(el, R); return S ? trapTry(el, R, S.dom, S.len) : null; }
 function popTrapSet(D, T) { if (D && D.trapLeft) { if (T) D.trap = T; delete D.trapLeft; } return D; }
-function popStrehlIdeal(el, R) { const S = screenDom(el, R); return S ? strehlIdeal(S.dom.sg, S.len) : 0; }
+function popStrehlIdeal(el, R) { const S = screenDom(el, R); return S ? strehlIdeal(S.dom.sg, S.len, R.beams) : 0; }
 /* The same from the trace alone, where one beam only arrives at the screen: that beam is the strongest arrival whatever
    its field, so the ideal (a run of its own, the twin) needs no run of the real field first, and a second worker can be
    on it while the first carries the real one. null where several arrive (the real fields say which is strongest), or
    the twin's run does not hold the beam: then popStrehlIdeal, after a run. J: popScreenPrep's. */
 function popStrehlLone(el, J) {
+  if (J.beams && J.beams.mean) return null;      // (light seen at its mean: a beam for every moment)
   const B = lastTrace.beams || [], a = el.angle * deg, nX = Math.cos(a), nY = Math.sin(a);
   let lone = -1, n = 0;
   B.forEach((b, i) => { if (b.endEl === el.id && b.dx * nX + b.dy * nY < 0 && J.keep.has(i)) { lone = i; n++; } });

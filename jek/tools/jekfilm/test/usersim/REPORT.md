@@ -20,7 +20,9 @@ What costs trust is what the page leaves unsaid.
 
 ## Decisions for the owner
 **Answered by the owner, 27 Dec 2026:** 1 the real indices now, in this campaign, with JEKray tested too (not later, as recommended); 5 offered separately: Optimise stays as quick as it is, and a second
-button searches from several starts. 2, 3, 4, 6, 7 and 8 as recommended, all of each. They are being built.
+button searches from several starts. 2, 3, 4, 6, 7 and 8 as recommended, all of each. Built.
+After the repeat visits (27 Dec 2026, all three as recommended): 9, a limit on a mean is judged at the worst angle, not averaged over the angles; 10, only limits the person gave count in the yield and go in the
+order, automatic ones are offered as suggestions, and with none given the page says so before the PDF; 11, the searches aim at the limits given, when there are any.
 
 Everything else is repaired without asking. None of these changes what a saved coating is or reads.
 

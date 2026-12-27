@@ -126,6 +126,7 @@
         <section class="acct-card" aria-labelledby="hNumbers">
           <h2 id="hNumbers">So far</h2>
           <dl class="pt-tiles" id="ptTiles"></dl>
+          <p id="ptBack" hidden></p>
         </section>
 
         <section class="acct-card" aria-labelledby="hPay">
@@ -157,7 +158,8 @@
           <div class="pt-scroll"><table class="pt-table" id="ptPosts"><thead></thead><tbody></tbody></table></div>
         </section>
 
-        <p class="acct-sub">These are totals: we never show who clicked, signed up or subscribed. A visitor counts once a day. <button type="button" class="acct-btn" id="ptLeave">Leave the programme</button></p>
+        <p class="acct-sub">These are totals: we never show who clicked, signed up or subscribed. A visitor counts once a day. Subscribers are everyone who has subscribed, those who have since cancelled too.</p>
+        <p><button type="button" class="acct-btn" id="ptLeave">Leave the programme</button></p>
       </div>
     </div>
   </main>
@@ -203,9 +205,11 @@
 
   function tiles() {
     var t = S.totals, box = $("ptTiles"); box.replaceChildren();
-    [["Clicks", t.clicks], ["Sign-ups", t.signups], ["Subscribers", t.subscribers], ["Paying now", t.active], ["Earned", pounds(t.earned)], ["Paid to you", pounds(t.paid)]].forEach(function (x) {
+    [["Clicks", t.clicks], ["Sign-ups", t.signups], ["Subscribers", t.subscribers], ["Paying now", t.active], ["Earned", pounds(t.earned)]].concat(t.taken_back ? [["Taken back", pounds(t.taken_back)]] : [], [["Paid to you", pounds(t.paid)]]).forEach(function (x) {
       var d = el("div"); d.appendChild(el("dt", null, x[0])); d.appendChild(el("dd", null, String(x[1]))); box.appendChild(d);
     });
+    $("ptBack").hidden = !t.taken_back;
+    $("ptBack").textContent = t.taken_back ? pounds(t.taken_back) + " of commission was taken back because " + (t.refunds === 1 ? "a payment was" : t.refunds + " payments were") + " refunded or disputed. Earned is what is left." : "";
   }
 
   function pay() {
@@ -261,8 +265,9 @@
 
   function posts() {
     var t = $("ptPosts");
-    t.tHead.replaceChildren(heads(["Post"].concat(WHAT.map(function (x) { return x[1]; }))));
-    t.tBodies[0].replaceChildren.apply(t.tBodies[0], (S.posts.length ? S.posts : [{ post: "", clicks: 0, signups: 0, subs: 0, earned: 0 }]).map(function (p) { return row([p.post || "Your main link"].concat(WHAT.map(function (x) { return show(x[0], p[x[0]]); }))); }));
+    var back = S.totals.taken_back ? [["taken_back", "Taken back"]] : [], cols = WHAT.concat(back);
+    t.tHead.replaceChildren(heads(["Post"].concat(cols.map(function (x) { return x[1]; }))));
+    t.tBodies[0].replaceChildren.apply(t.tBodies[0], (S.posts.length ? S.posts : [{ post: "", clicks: 0, signups: 0, subs: 0, earned: 0 }]).map(function (p) { return row([p.post || "Your main link"].concat(cols.map(function (x) { return x[0] === "taken_back" ? pounds(p.taken_back || 0) : show(x[0], p[x[0]]); }))); }));
   }
 
   function seg(id, list, now, pick) {

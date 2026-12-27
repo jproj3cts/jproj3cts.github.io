@@ -592,20 +592,22 @@ export async function stats(req, env, user) {
     q('SELECT day, SUM(clicks) AS clicks, SUM(signups) AS signups, SUM(subs) AS subs FROM partner_days WHERE partner_id = ? AND day >= ? GROUP BY day', p.id, dayOf(from)),
     q('SELECT tag AS post, SUM(clicks) AS clicks, SUM(signups) AS signups, SUM(subs) AS subs FROM partner_days WHERE partner_id = ? GROUP BY tag ORDER BY clicks DESC LIMIT 50', p.id),
     q("SELECT strftime('%Y-%m-%d', paid_at / 1000, 'unixepoch') AS day, SUM(kept) AS earned FROM partner_earnings WHERE partner_id = ? AND paid_at >= ? GROUP BY day", p.id, from),
-    q('SELECT s.tag AS post, SUM(e.kept) AS earned FROM partner_earnings e JOIN partner_subs s ON s.subscription = e.subscription WHERE e.partner_id = ? GROUP BY s.tag', p.id),
+    q(`SELECT s.tag AS post, SUM(e.kept) AS earned, SUM(CASE WHEN s.void IS NULL THEN e.amount - e.kept ELSE 0 END) AS back, SUM(s.void IS NULL AND e.kept < e.amount) AS n
+         FROM partner_earnings e JOIN partner_subs s ON s.subscription = e.subscription WHERE e.partner_id = ? GROUP BY s.tag`, p.id),
     q(`SELECT COUNT(*) AS total, COALESCE(SUM(b.status IN ('active', 'trialing', 'past_due')), 0) AS active
          FROM partner_subs s LEFT JOIN subscriptions b ON b.stripe_subscription = s.subscription WHERE s.partner_id = ? AND s.void IS NULL`, p.id),
     q("SELECT period, amount, status, paid_at FROM partner_payouts WHERE partner_id = ? AND status != 'returned' ORDER BY period DESC LIMIT 36", p.id),
     q('SELECT COALESCE(SUM(kept), 0) AS n FROM partner_earnings WHERE partner_id = ? AND payable_at <= ?', p.id, next.getTime()),
   ])).map((r) => r.results);
   const b = await balance(env, p.id, t);
-  const D = new Map(byDay.map((r) => [r.day, r])), M = new Map(money.map((r) => [r.day, r.earned])), PM = new Map(postMoney.map((r) => [r.post, r.earned]));
+  const D = new Map(byDay.map((r) => [r.day, r])), M = new Map(money.map((r) => [r.day, r.earned])), PM = new Map(postMoney.map((r) => [r.post, r]));
+  const sum = (k) => postMoney.reduce((n, r) => n + r[k], 0);
   const min = programme(env).min_payout, nextAmount = Math.max(0, then[0].n - b.sent);
   return {
-    totals: { clicks: all[0].clicks, signups: all[0].signups, subscribers: subs[0].total, active: subs[0].active, earned: b.earned, paid: b.paid, waiting: Math.max(0, b.earned - b.sent) },
+    totals: { clicks: all[0].clicks, signups: all[0].signups, subscribers: subs[0].total, active: subs[0].active, earned: b.earned, taken_back: sum('back'), refunds: sum('n'), paid: b.paid, waiting: Math.max(0, b.earned - b.sent) },
     next: { on: next.getTime(), amount: nextAmount, min, enough: nextAmount >= min, bank: !!p.stripe_ready, by: byStripe(env) ? 'stripe' : 'hand' },
     days: Array.from({ length: days }, (_, i) => { const day = dayOf(from + i * DAY), r = D.get(day) || {}; return { day, clicks: r.clicks || 0, signups: r.signups || 0, subs: r.subs || 0, earned: M.get(day) || 0 }; }),
-    posts: posts.map((r) => ({ ...r, earned: PM.get(r.post) || 0 })),
+    posts: posts.map((r) => ({ ...r, earned: (PM.get(r.post) || {}).earned || 0, taken_back: (PM.get(r.post) || {}).back || 0 })),
     payouts: payouts.map((r) => ({ ...r, status: r.status === 'paid' ? 'paid' : 'on its way' })),
   };
 }

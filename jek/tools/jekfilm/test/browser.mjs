@@ -649,6 +649,39 @@ export async function check(pw, base, shots) {
       ok('With no bench open, or the face gone, it says so and gives the .coat file', /No bench with that face is open/.test(none.toast) && /Save as \.coat/.test(none.toast) && /no longer on the bench/.test(no.toast), JSON.stringify([none.toast, no.toast]));
       await free.p.close();
     }
+    // the line for a face belongs to its design: through a second face, Undo, Redo, New, an example, a file and a reload; it says
+    // what is on the face, another glass with both reflectances, and why a coating could not be put on
+    {
+      const at = (face, label, glass, d) => '#design=' + Buffer.from(JSON.stringify({ seed: { format: 'jekfilm', version: 1, name: label + ' coating', spec: { target: 'ar', sub: { glass, n: 1.5 }, design: 1064, lo: 904, hi: 1224 }, layers: [{ n: 1.38, d }] }, face, label, ws: null, folder: null }), 'utf8').toString('base64url');
+      const { p, errs } = await page(at('fone', 'Lens, face 1', 'Fused silica', 150), { signedIn: true }), bad = [];
+      await p.waitForSelector('#filmFor:not([hidden])', { timeout: 8000 }); await p.waitForTimeout(400);
+      const listen = () => p.evaluate(() => { window.__got = []; window.__ans = true; const ch = window.__ch = new BroadcastChannel('jek-film'); ch.onmessage = e => { if (!e.data.coat) return; window.__got.push([e.data.face, (e.data.coat.layers[0] || {}).d]); if (window.__ans !== null) ch.postMessage({ put: e.data.put, ok: window.__ans }); }; });
+      const st = () => p.evaluate(() => { const b = document.getElementById('filmFor'); return { bar: b.hidden ? '' : b.textContent, d: (window.JEKfilm.film().layers[0] || {}).d, face: (window.JEKfilm.forFace() || {}).face || '', toast: document.getElementById('filmToast').textContent, put: (document.getElementById('filmPut') || {}).textContent }; });
+      const is = async (what, face, d) => { await p.waitForTimeout(120); const s = await st(); if (s.face !== face || (face ? !s.bar.includes(face === 'fone' ? 'Lens, face 1' : 'Prism, face 2') : s.bar) || (d && s.d !== d)) bad.push([what, s]); return s; };
+      await listen(); await p.click('#filmPut'); let s = await is('put on', 'fone', 150); if (!/On the face: this coating as it is now, put on at \d\d:\d\d\./.test(s.bar) || s.put !== 'Put it on again') bad.push(['put on said', s]);
+      // typed, and Put it on again pressed at once: the change goes too
+      await p.locator('[aria-label="Layer 1 thickness (nm)"]').fill('160'); s = await st(); { const r = await p.locator('#filmPut').boundingBox(); await p.mouse.move(r.x + 9, r.y + 9); await p.mouse.down(); await p.waitForTimeout(60); await p.mouse.up(); } await p.waitForTimeout(200);
+      if ((await p.evaluate(() => window.__got.slice(-1)[0].join())) !== 'fone,160') bad.push(['typed then put', await p.evaluate(() => window.__got)]);
+      await p.locator('[aria-label="Layer 1 thickness (nm)"]').fill('170'); await p.keyboard.press('Enter'); s = await is('changed', 'fone', 170); if (!/On the face: this coating as it was at \d\d:\d\d\. It has changed here since\./.test(s.bar)) bad.push(['changed said', s]);
+      // another face's design in its place, and the way back
+      await p.evaluate(h => { location.hash = h; }, at('ftwo', 'Prism, face 2', 'N-SF11', 200)); s = await is('a second face', 'ftwo', 200); if (!/“Lens, face 1 coating” made way for Prism, face 2\. Undo brings it back/.test(s.toast) || /On the face:/.test(s.bar)) bad.push(['made way', s]);
+      await p.click('#btnUndo'); await is('Undo', 'fone', 170); await p.click('#filmPut'); await p.waitForTimeout(150); await p.click('#btnRedo'); await is('Redo', 'ftwo', 200); await p.click('#filmPut'); await p.waitForTimeout(150);
+      const sent = await p.evaluate(() => window.__got.map(x => x.join()).join(' ')); if (sent !== 'fone,150 fone,160 fone,170 ftwo,200') bad.push(['each to its own face', sent]);
+      await p.click('#btnFile'); await p.click('#btnNew'); await is('New', ''); await p.click('#btnUndo'); await is('Undo of New', 'ftwo', 200);
+      await p.evaluate(() => window.JEKfilm.example('vcoat-1064')); await is('an example', ''); await p.click('#btnUndo'); await is('Undo of an example', 'ftwo', 200);
+      await p.setInputFiles('#fileFilm', { name: 'x.coat', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ format: 'jekfilm', version: 1, name: 'X', spec: {}, layers: [{ n: 1.38, d: 9 }] })) }); await is('a file', '', 9); await p.click('#btnUndo'); await is('Undo of a file', 'ftwo', 200);
+      await p.reload(); await p.waitForSelector('#filmLayers'); s = await is('reloaded', 'ftwo', 200); if (!/On the face: this coating as it is now/.test(s.bar)) bad.push(['reloaded said', s]);
+      await p.click('#btnFile'); await p.click('#btnNew'); await p.waitForTimeout(500); await p.reload(); await p.waitForSelector('#filmLayers'); await is('New, reloaded', '');
+      // another glass: both reflectances, Fresnel's for the bare surfaces at 1064 nm (N-SF11 7.42%, fused silica 3.37%)
+      await p.evaluate(h => { location.hash = h; }, at('ftwo', 'Prism, face 2', 'N-SF11', 200)); await is('again', 'ftwo', 200); await listen();
+      if (/That face is/.test((await st()).bar)) bad.push(['the same glass']);
+      await p.locator('[aria-label="Remove layer 1"]').click(); await p.selectOption('select[aria-label="The substrate"]', 'g:Fused silica'); await p.waitForTimeout(100); { const b = await p.evaluate(() => document.getElementById('filmOtherGlass').textContent), m = /^That face is N-SF11, where this coating reflects ([\d.]+)% at 1064 nm; on Fused silica, as designed here, ([\d.]+)%\. $/.exec(b); if (!m || Math.abs(m[1] - 7.49) > 0.1 || Math.abs(m[2] - 3.37) > 0.02) bad.push(['another glass', b]); }
+      // refused: a sign at once, and which it is: the tab closed, the bench opened again since, or not known
+      const refuse = async (opener, words) => { await p.evaluate(o => { window.__ans = null; Object.defineProperty(window, 'opener', { value: o && { closed: o.closed, location: { pathname: '/jek/tools/jekray.html' }, performance: { timeOrigin: Date.now() + o.later } }, configurable: true }); }, opener); await p.click('#filmPut'); await p.waitForTimeout(150); const a = await p.evaluate(() => [document.getElementById('filmPut').textContent, document.getElementById('filmPut').disabled]); await p.waitForTimeout(2700); const b = await st(); if (!/^Asking JEKray…/.test(a[0]) || !a[1] || !words.test(b.bar) || !words.test(b.toast) || !/choose A coating from a file/.test(b.bar)) bad.push(['refused', opener, a, b]); };
+      await refuse({ closed: true, later: 0 }, /its tab has been closed/); await refuse({ closed: false, later: 5000 }, /opened again in JEKray since, and no longer knows/); await refuse({ closed: false, later: -1e7 }, /, or it has been opened again since/); await refuse(null, /, or it has been opened again since/);
+      await p.evaluate(() => { window.__ans = true; }); await p.click('#filmPut'); await p.waitForTimeout(200); s = await st(); if (/opened again/.test(s.bar)) bad.push(['the refusal stays', s]);
+      ok('The line for a face goes with its design through another face, Undo, Redo, New, an example, a file and a reload, so no design is put on another’s face; it says what is on the face, another glass with both reflectances, and why one could not be put on', !bad.length && !errs.length, JSON.stringify([bad, errs])); await p.close();
+    }
     // a short link opened signed out: the coating, a copy linked to nothing
     {
       const hash = await (async () => { const p0 = await b.newPage(); await p0.goto(base + '/jek/tools/jekfilm.html?test'); await p0.waitForSelector('#filmLayers'); const hh = await p0.evaluate(async c => { window.JEKfilm.load(c); return window.JEKfilm.shareHash(); }, COATING); await p0.close(); return hh; })();

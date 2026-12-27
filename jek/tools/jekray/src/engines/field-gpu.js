@@ -389,9 +389,9 @@ export function gpuSurface(g0, N, P, tab, coef, edge, crit) {
   return { g: out, sums };
 }
 /* a field on the card by one number, where it is */
-export function gpuScale(g, N, f) {
+export function gpuScale(g, N, f, turn) {
   const G = GPU, Z = gpuSizeOf(N), d = new ArrayBuffer(16);
-  new Uint32Array(d).set([N, 0]); new Float32Array(d).set([f, 0], 2);
+  new Uint32Array(d).set([N, 0]); new Float32Array(d).set(turn ? [f * turn[0], f * turn[1]] : [f, 0], 2);
   pass(G.pipes.scale, bind(G.pipes.scale, [uniform(new Uint8Array(d)), g.s, g.p]), Z.wg, Z.wg);
 }
 

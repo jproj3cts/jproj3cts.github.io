@@ -10,7 +10,7 @@ import { cosmeticMark, lastTrace, traceIsBench, traceStoreOn, traceBeingMade, vd
 import { popInside, popLeg, popRadii, popSurface, qdht } from './field.js';
 import { beamAxes, popScreen } from './phase-screen.js';
 import { fft, fieldComps, popLeg2, popSurface2 } from './field2d.js';
-import { popClear } from './beam-tree.js';
+import { popClear, turnedAt } from './beam-tree.js';
 import { solveLinear } from '../../../shared/core/numeric.js';
 import { mirrorRT } from '../core/mirror-coat.js';
 
@@ -780,7 +780,7 @@ export function* cavSteady(inst, beams, b, decision0, eng) {
   const steps = [];
   for (let j = 0; j < p; j++) {
     const Bj = beams[path[s + j]], nx = beams[path[s + j + 1]];
-    steps.push({ len: Bj.len, ev: nx.ev, tNext: nx.len, pol: { Jin: Bj.J, Jout: nx.J, parIn: Bj.par, parOut: nx.par }, decision: j === p - 1 ? decision0 : null });
+    steps.push({ len: Bj.len, ev: nx.ev, tNext: nx.len, pol: { Jin: Bj.J, Jout: nx.J, parIn: Bj.par, parOut: nx.par, turn: turnedAt(Bj, nx) }, decision: j === p - 1 ? decision0 : null });
   }
   // the round engine's profile has unit power; the tracer's Jones vector carries the round
   // trip's complex factor, which the field convention takes conjugated

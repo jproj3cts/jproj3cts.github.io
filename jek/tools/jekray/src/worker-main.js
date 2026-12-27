@@ -35,6 +35,7 @@ import './core/scatter.js';
 import './core/traps.js';
 import './core/zeeman.js';
 import './core/nlc.js';
+import './core/fastdrive.js';
 import './core/modulators.js';
 import './core/packsig.js';
 import './core/bend.js';

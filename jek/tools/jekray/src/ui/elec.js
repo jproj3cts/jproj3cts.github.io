@@ -581,7 +581,7 @@ function elecOpticPanel(el) {
   panel.append(...driveSection(el));
   if (quick) panel.append(h('div', { class: 'rt-driveline' }, 'A drive quicker than ' + SLOW_HZ + ' Hz is not drawn moving: the bench shows its average, and photodetectors follow it.'));
   panel.append(h('p', { class: 'note', style: 'margin-top:0.4rem' }, what + (isDet(el) ? '' : ' The settings here are where it rests; the bench shows it where its drive puts it.')
-    + ' Drives are worked out quasi-statically: the bench is traced again across the drive’s swing.'));
+    + ' A slow drive is followed by tracing the bench again across its swing; one quick against the light’s time across the bench is written on the light as sidebands.'));
 }
 
 export const ELEC_UI = {

@@ -1,5 +1,6 @@
 /* Several drives on one bench. The light on a photodiode is a function of all of them at once, so what it should read is
-   written down here from the interferometer's own closed form, or stepped: the bench traced standing at each moment. */
+   written down here from the interferometer's own closed form, or stepped: the bench traced standing at each moment. (The fibres are short and the drives slow against the light's time in them:
+   what a drive quicker than that does is in physics-drive-parity.test.mjs) */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { workerShim } from '../../../shared/worker/shim.js';
@@ -19,7 +20,7 @@ const eom = (id, o) => ({ id, type: 'fcomp', kind: 'eom', name: id, x: 30, y: 0,
 const split = (id, x) => ({ id, type: 'fcomp', kind: 'coupler', name: id, x, y: 0, angle: 0, ratio: 50, loss: 0 });
 const gen = (id, f, o) => ({ id, type: 'elec', kind: 'sig', name: id, x: 0, y: 90, angle: 0, wave: 'sine', f, amp: 2, offset: 0, ...o });
 const dc = (id, v) => ({ id, type: 'elec', kind: 'dc', name: id, x: 0, y: 90, angle: 0, v });
-const fib = (a, pa, b, pb, len = 1) => ({ id: 'f' + a + pa + b + pb, a: [a, pa], b: [b, pb], len, loss: 0, conn: 'splice', ftype: 'smf' });
+const fib = (a, pa, b, pb, len = 0.01) => ({ id: 'f' + a + pa + b + pb, a: [a, pa], b: [b, pb], len, loss: 0, conn: 'splice', ftype: 'smf' });
 const port = (id, name) => { const E = getEl(id), X = elecExtra(E); return X.length ? portsOf(E).length - X.length + X.findIndex(p => p.name === name) : name; };
 let k = 0, traces = 0;
 hooks.jobSaid = () => { traces++; };
@@ -65,13 +66,13 @@ test('harmonics of one cycle, 2 kHz and 3 kHz', () => {
   against(read([...mz(), gen('G', 2e3), gen('H', 3e3)], MZ, [['G', 0, 'M', 'mod'], ['H', 0, 'N', 'mod']]), a => mzAt(2 * Math.sin(2 * T * a), 2 * Math.sin(3 * T * a)), 1e3);
 });
 test('two frequencies that share no period, one on each arm: their sums and differences are there', () => {
-  const S = read([...mz(), gen('G', 1e3, { offset: 1 }), gen('H', 1.37e6)], MZ, [['G', 0, 'M', 'mod'], ['H', 0, 'N', 'mod']]);
-  against(S, (a, b) => mzAt(1 + 2 * Math.sin(T * a), 2 * Math.sin(T * b)), 1e3, 1.37e6);
-  assert.ok(Math.hypot(...at(S, 1.371e6)) > 0.05 * mid, 'a sum tone'); assert.ok(traces < 1100, traces + ' traces');
+  const S = read([...mz(), gen('G', 1e3, { offset: 1 }), gen('H', 13711)], MZ, [['G', 0, 'M', 'mod'], ['H', 0, 'N', 'mod']]);
+  against(S, (a, b) => mzAt(1 + 2 * Math.sin(T * a), 2 * Math.sin(T * b)), 1e3, 13711);
+  assert.ok(Math.hypot(...at(S, 14711)) > 0.05 * mid, 'a sum tone'); assert.ok(traces < 1100, traces + ' traces');
 });
 test('one drive carrying two frequencies that share no period', () => {
   const adder = { id: 'A', type: 'elec', kind: 'sum', name: 'A', x: 0, y: 60, angle: 0, ga: 1, gb: 1 };
-  against(read([...mz(), gen('G', 1e3), gen('H', 1.37e6, { amp: 1 }), adder], MZ, [['G', 0, 'A', 0], ['H', 0, 'A', 1], ['A', 2, 'M', 'mod']]), (a, b) => mzAt(2 * Math.sin(T * a) + Math.sin(T * b), 0), 1e3, 1.37e6);
+  against(read([...mz(), gen('G', 1e3), gen('H', 13711, { amp: 1 }), adder], MZ, [['G', 0, 'A', 0], ['H', 0, 'A', 1], ['A', 2, 'M', 'mod']]), (a, b) => mzAt(2 * Math.sin(T * a) + Math.sin(T * b), 0), 1e3, 13711);
 });
 test('an amplitude-modulated carrier on one arm, its modulation on the other', () => {
   const am = gen('G', 1e6, { modn: 'am', mfreq: 1e3, mdepth: 50 });
@@ -94,21 +95,21 @@ test('two lasers modulated apart on one photodiode add; modulators in a row mult
   const els = [las('L'), las('K', { wavelength: 1540 }), eom('M', amp), eom('N', amp), split('D', 60), pd('P')];
   const a0 = stand([...els.map(e => (e.id === 'K' ? { ...e, power: 1e-9 } : e))], F, []), b0 = stand([...els.map(e => (e.id === 'L' ? { ...e, power: 1e-9 } : e))], F, []), s0 = stand(els, F, [[1, 'M', 'mod']]);
   const sg = Math.sign(s0 - a0 - b0), y = v => 1 + sg * Math.sin(Math.PI * v / VPI), s = a => 2 * Math.sin(T * a);
-  against(read([...els, gen('G', 1e3), gen('H', 1.37e6)], F, [['G', 0, 'M', 'mod'], ['H', 0, 'N', 'mod']]), (a, b) => a0 * y(s(a)) + b0 * y(s(b)), 1e3, 1.37e6);
+  against(read([...els, gen('G', 1e3), gen('H', 13711)], F, [['G', 0, 'M', 'mod'], ['H', 0, 'N', 'mod']]), (a, b) => a0 * y(s(a)) + b0 * y(s(b)), 1e3, 13711);
   const R = [fib('L', 0, 'M', 0), fib('M', 1, 'N', 0), fib('N', 1, 'O', 0), fib('O', 1, 'P', 0)], row = [las('L'), eom('M', amp), eom('N', amp), eom('O', amp), pd('P')];
-  const r0 = stand(row, R, []), S = read([...row, gen('G', 1e3), gen('H', 1.37e6), gen('I', 2.11e8)], R, [['G', 0, 'M', 'mod'], ['H', 0, 'N', 'mod'], ['I', 0, 'O', 'mod']]);
-  assert.ok(!S.refused, S.refused); against(S, (a, b) => r0 * y(s(a)) * y(s(b)), 1e3, 1.37e6); assert.ok(traces < 70, traces + ' traces');
+  const r0 = stand(row, R, []), S = read([...row, gen('G', 1e3), gen('H', 13711), gen('I', 21139)], R, [['G', 0, 'M', 'mod'], ['H', 0, 'N', 'mod'], ['I', 0, 'O', 'mod']]);
+  assert.ok(!S.refused, S.refused); against(S, (a, b) => r0 * y(s(a)) * y(s(b)), 1e3, 13711); assert.ok(traces < 70, traces + ' traces');
 });
 test('three unrelated frequencies that all change each other are refused, and it says why', () => {
   const F = [fib('L', 0, 'C', 0), fib('C', 2, 'M', 0), fib('M', 1, 'D', 0), fib('C', 3, 'N', 0), fib('N', 1, 'O', 0), fib('O', 1, 'D', 1), fib('D', 2, 'P', 0)];
-  const S = read([...mz().filter(e => e.id !== 'Q'), eom('O', { y: 60 }), gen('G', 1e3), gen('H', 1.37e6), gen('I', 2.11e8), { id: 'X', type: 'elec', kind: 'scope', name: 'X', x: 0, y: 0, angle: 0 }], F, [['G', 0, 'M', 'mod'], ['H', 0, 'N', 'mod'], ['I', 0, 'O', 'mod'], ['P', port('P', 'out'), 'X', 0]]);
+  const S = read([...mz().filter(e => e.id !== 'Q'), eom('O', { y: 60 }), gen('G', 1e3), gen('H', 13711), gen('I', 211390.7), { id: 'X', type: 'elec', kind: 'scope', name: 'X', x: 0, y: 0, angle: 0 }], F, [['G', 0, 'M', 'mod'], ['H', 0, 'N', 'mod'], ['I', 0, 'O', 'mod'], ['P', port('P', 'out'), 'X', 0]]);
   assert.ok(S.refused); assert.match(JSON.stringify(ELEC.moreReadout(getEl('P'), null)), /more than two frequencies/);
 });
 test('an interferometer driven, then a modulator after it: worked out together and multiplied', () => {
   const F = [...MZ.filter(f => f.b[0] !== 'P'), fib('D', 2, 'O', 0), fib('O', 1, 'P', 0)], els = [...mz(), eom('O', { emode: 'amplitude' })];
   const g = stand(els, F, [[1.7, 'M', 'mod']]) / mzAt(1.7, 0), sg = Math.sign(stand(els, F, [[1.7, 'M', 'mod'], [1, 'O', 'mod']]) / mzAt(1.7, 0) / g - 1);
-  against(read([...els, gen('G', 1e3), gen('H', 1e3, { phase: 90 }), gen('I', 1.37e6)], F, [['G', 0, 'M', 'mod'], ['H', 0, 'N', 'mod'], ['I', 0, 'O', 'mod']]),
-    (a, b) => mzAt(2 * Math.sin(T * a), 2 * Math.cos(T * a)) * g * (1 + sg * Math.sin(Math.PI * 2 * Math.sin(T * b) / VPI)), 1e3, 1.37e6);
+  against(read([...els, gen('G', 1e3), gen('H', 1e3, { phase: 90 }), gen('I', 13711)], F, [['G', 0, 'M', 'mod'], ['H', 0, 'N', 'mod'], ['I', 0, 'O', 'mod']]),
+    (a, b) => mzAt(2 * Math.sin(T * a), 2 * Math.cos(T * a)) * g * (1 + sg * Math.sin(Math.PI * 2 * Math.sin(T * b) / VPI)), 1e3, 13711);
 });
 test('noise on one arm with the other driven: its density goes by the slope of the light, through the cycle', () => {
   const nz = { id: 'Z', type: 'elec', kind: 'noise', name: 'Z', x: 0, y: 90, angle: 0, psd: 1000, bw: 1e5 }, W = [['G', 0, 'M', 'mod'], ['Z', 0, 'N', 'mod']];
@@ -118,8 +119,8 @@ test('noise on one arm with the other driven: its density goes by the slope of t
   assert.ok(Math.abs(got / want - 1) < 0.02, got + ' against ' + want);
 });
 test('the drives of one bench read the same whichever is written first', () => {
-  const go = L => read([...mz(), ...L], MZ, [['G', 0, 'M', 'mod'], ['H', 0, 'N', 'mod']]), g = gen('G', 1e3), h = gen('H', 1.37e6, { amp: 1 }), A = go([g, h]), B = go([h, g]);
-  for (const f of [0, 1e3, 1.37e6, 1.371e6, 1.369e6]) assert.ok(Math.hypot(at(A, f)[0] - at(B, f)[0], at(A, f)[1] - at(B, f)[1]) < 1e-9 * mid);
+  const go = L => read([...mz(), ...L], MZ, [['G', 0, 'M', 'mod'], ['H', 0, 'N', 'mod']]), g = gen('G', 1e3), h = gen('H', 13711, { amp: 1 }), A = go([g, h]), B = go([h, g]);
+  for (const f of [0, 1e3, 13711, 14711, 12711]) assert.ok(Math.hypot(at(A, f)[0] - at(B, f)[0], at(A, f)[1] - at(B, f)[1]) < 1e-9 * mid);
 });
 /* the same in free space, in Gaussian beams: a Michelson with a mirror on a piezo in each arm, against the bench standing */
 const FS = [{ id: 'L', type: 'source', name: 'L', x: -80, y: 0, angle: 0, wavelength: 633, width: 4, rays: 11, gauss: true, w0: 2, pol: 'unpolarised', power: 1 }, { id: 'B', type: 'cube', name: 'B', x: -40, y: 0, angle: 0 },

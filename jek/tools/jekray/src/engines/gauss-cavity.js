@@ -1,5 +1,4 @@
 import { cohGamma } from '../core/coherence.js';
-import { C_MM } from '../core/modulators.js';
 import { cavLine, srcModes } from '../core/beams-hom.js';
 import { project } from '../state/project.js';
 import { getEl, lightMode } from '../state/elements.js';
@@ -106,10 +105,10 @@ function solveLoop(beams, L, mode, locked, base, src) {
   // (none where the light is cut by a rim or a stop: it is no longer the Gaussian it was, and its passes do not add as fields)
   if (!F) return null;
   const b0 = beams[L.path[L.s]], Lg = L.path.slice(L.s, L.s + L.p).reduce((a, i) => a + (beams[i].ng || beams[i].n) * (beams[i].len3 || beams[i].len), 0);
-  const shift = b0.fo ? 2 * Math.PI * b0.fo * Lg / C_MM : 0, G = F.fields.slice(0, wholePasses(beams, L) + 1), N = G.length - 1;
+  const G = F.fields.slice(0, wholePasses(beams, L) + 1), N = G.length - 1;
   // the passes added up as they are, for a loop that leaves next to nothing after the last of them, or that cannot be solved
   const asTraced = delta => ({ y: null, z: [Math.cos(delta), Math.sin(delta)], delta, dLock: delta, Lg, short: F.tail });
-  if (!locked && F.tail < 1e-4 || N < 1) return asTraced(base - shift);
+  if (!locked && F.tail < 1e-4 || N < 1) return asTraced(base);
   const norm = g => Math.sqrt(cavDot(g, g)[0]), top = norm(G[0]), left = G.map(g => cavLin(g, [[[1, 0], g]])), Q = [];
   while (Q.length < Math.min(N, MAX_RANK)) {
     let big = 0, n = -1;
@@ -127,7 +126,7 @@ function solveLoop(beams, L, mode, locked, base, src) {
   const gram = () => sq((i, j) => sum(N, k => cavC.mul(B[i][k], conj(B[j][k]))));
   // (T B0B0* = B1B0*, solved on its transpose)
   const Tt = linSolve((g => sq((i, j) => g[j][i]))(gram()), sq((i, j) => sum(N, k => cavC.mul(B[j][k + 1], conj(B[i][k])))));
-  if (!Tt) return asTraced(base - shift);
+  if (!Tt) return asTraced(base);
   const solve = z => linSolve(sq((i, j) => { const t = cavC.mul(z, Tt[j][i]); return [(i === j ? 1 : 0) - t[0], -t[1]]; }), B.map(row => [row[0]]));
   const size = x => x.reduce((a, c) => a + cavC.abs2(c[0]), 0), at = d => ({ P: size(solve([Math.cos(d), Math.sin(d)]) || [[[Infinity, 0]]]) });
   const res = { at, scan: null };
@@ -140,7 +139,7 @@ function solveLoop(beams, L, mode, locked, base, src) {
     for (let it = 0; it < 60; it++) { const a = lo + (hi - lo) * 0.382, c = lo + (hi - lo) * 0.618; if (at(a).P > at(c).P) hi = c; else lo = a; }
     dLock = 0.5 * (lo + hi);
   }
-  const delta = (locked === true ? dLock : base) - shift, z = [Math.cos(delta), Math.sin(delta)], full = solve(z);
+  const delta = locked === true ? dLock : base, z = [Math.cos(delta), Math.sin(delta)], full = solve(z);
   if (!full || !isFinite(size(full))) return asTraced(delta);
   const spread = x => { const w = linSolve(gram(), x.map(c => c.slice())); return w && Array.from({ length: N }, (_, k) => sum(r, i => cavC.mul(conj(B[i][k]), w[i][0]))); };
   const line = cavLine(res, Lg, src), g1 = line ? cohGamma(src)(Lg) : 1;

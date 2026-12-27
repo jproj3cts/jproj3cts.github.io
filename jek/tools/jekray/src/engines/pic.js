@@ -1,5 +1,7 @@
 import { clamp } from '../../../shared/core/limits.js';
 import { num } from '../core/maths.js';
+import { SB_MAX, combLose, mHz } from '../core/fastdrive.js';
+import { phaseComb } from '../core/modulators.js';
 import { nextName, project } from '../state/project.js';
 import { FIBRE_COLOUR, getEl, normElement } from '../state/elements.js';
 import { lastTrace } from './trace.js';
@@ -348,8 +350,7 @@ function picScatter(el, port, nm, fo) {
   if (!c) return [];
   const g = c.off.get(el.id) + port, j = c.ext.indexOf(g);
   if (j < 0) return [];
-  const lam = C_NM / (C_NM / nm + (fo || 0)), d = 1e-5;
-  const r = solveChip(c, lam, j), rp = solveChip(c, lam + d, j), rm = solveChip(c, lam - d, j);
+  const d = 1e-5, lamAt = f => C_NM / (C_NM / nm + f), lam = lamAt(fo || 0);
   const th = e => (e.polAngle || 0) * Math.PI / 180;
   const ti = th(el), ci = Math.cos(ti), si = Math.sin(ti);
   // the delay as a path, mm: dphi/dlambda lambda^2 / 2 pi, a from lam - d and b from lam + d.
@@ -357,20 +358,121 @@ function picScatter(el, port, nm, fo) {
   // 2 pi n_g L / lambda^2, so the path comes out +n_g L, as a fibre adds FIBRE_NG L
   const path = (a, b) => { const dph = Math.atan2(b[1], b[0]) - Math.atan2(a[1], a[0]), w = dph - 2 * Math.PI * Math.round(dph / (2 * Math.PI)); return w / (2 * d) * lam * lam / (2 * Math.PI) * 1e-6; };
   const out = [];
-  c.ext.forEach((e, i) => {
-    const P = c.ports.find(q => q.g === e);
-    if (P.el.kind !== 'gc' || P.i !== 1) return;          // only a fibre side leads anywhere
-    const s = cget(r.S, r.ne, i, j);
-    if (cabs2(s) < 1e-30) return;
-    const to = th(P.el), co = Math.cos(to), so = Math.sin(to);
-    out.push({ to: [P.el.id, 1], M: [[csc(s, co * ci), csc(s, co * si)], [csc(s, so * ci), csc(s, so * si)]], ddl: path(cget(rm.S, r.ne, i, j), cget(rp.S, r.ne, i, j)) });
-  });
-  c.obs.forEach((o, i) => {
-    const P = c.ports.find(q => q.g === o), s = cget(r.into, r.ne, i, j);
-    if (cabs2(s) < 1e-30) return;
-    out.push({ to: [P.el.id, 0], sink: true, M: [[csc(s, ci), csc(s, si)], [Z, Z]], ddl: path(cget(rm.into, r.ne, i, j), cget(rp.into, r.ne, i, j)) });
-  });
+  // the chip at the light's own offset and, with a quick drive on it, at each sideband it makes: [offset it moves to, what
+  // light in at port j becomes at every ext port and photodiode there]
+  const three = c.els.some(e => e._Fdrive) ? [lam, lam + d, lam - d].map(l => chipSidebands(c, l, j)) : null;
+  const waves = three ? three[0].map((w, h) => [w.df, w.r, three[1][h].r, three[2][h].r, w.at]) : [[0, solveChip(c, lam, j), solveChip(c, lam + d, j), solveChip(c, lam - d, j), j]];
+  for (const [df, r, rp, rm, jj] of waves) {
+    c.ext.forEach((e, i) => {
+      const P = c.ports.find(q => q.g === e);
+      if (P.el.kind !== 'gc' || P.i !== 1) return;          // only a fibre side leads anywhere
+      const s = cget(r.S, r.ne, i, jj);
+      if (cabs2(s) < 1e-30) return;
+      const to = th(P.el), co = Math.cos(to), so = Math.sin(to);
+      out.push({ to: [P.el.id, 1], df, M: [[csc(s, co * ci), csc(s, co * si)], [csc(s, so * ci), csc(s, so * si)]], ddl: path(cget(rm.S, r.ne, i, jj), cget(rp.S, r.ne, i, jj)) });
+    });
+    c.obs.forEach((o, i) => {
+      const P = c.ports.find(q => q.g === o), s = cget(r.into, r.ne, i, jj);
+      if (cabs2(s) < 1e-30) return;
+      out.push({ to: [P.el.id, 0], sink: true, df, M: [[csc(s, ci), csc(s, si)], [Z, Z]], ddl: path(cget(rm.into, r.ne, i, jj), cget(rp.into, r.ne, i, jj)) });
+    });
+  }
   return out;
+}
+/* A chip whose phase shifters move while the light is in it. Light at each sideband goes through the rest of the chip as light
+   of its own frequency, and the driven phase shifters alone move light from one to another. So the chip is solved without
+   them, a sideband at a time, with a port left open where each of their ends joins (cutChip), and the waves that go into
+   them are found from all the sidebands at once: b = S_pp T b + S_pj, T what the phase shifters write. That holds for light
+   that goes round a ring many times past one, shifted again each time. As many sidebands (K either side) as leave next to
+   nothing at the outermost, SB_MAX at most (what is there still: combLose). The chip's drives share one frequency
+   (engines/elec.js fastPlan). */
+const CHIP_EDGE = 1e-9;
+function chipSidebands(c, lam, j) {
+  const key = 'q' + lam.toFixed(9) + '|' + j, got = c.memo.get(key);
+  if (got) return got;
+  const ps = c.els.filter(e => e._Fdrive), f0 = ps[0]._Fdrive.K[0], comb = ps.map(e => new Map(phaseComb(e).map(([f, a]) => [Math.round(f / f0), a])));
+  const X = cutChip(c, ps), ne = c.ext.length, m = 2 * ps.length, at = h => C_NM / (C_NM / lam + h * f0);
+  // (each sideband's chip and phase shifters: worked out once, however many are taken in the end)
+  const one = new Map(), chipAt = h => { if (!one.has(h)) { const l = at(h); one.set(h, { R: X.solve(l, h ? X.open : [j, ...X.open]), P: ps.map(e => PIC_KINDS.ps.S(e, l)) }); } return one.get(h); };
+  let K = 8, out = null;
+  for (;; K *= 2) {
+    const H = 2 * K + 1, n = m * H, A = new Float64Array(2 * n * n), b = new Float64Array(2 * n), T = new Float64Array(2 * n * n);
+    // T: into end r of phase shifter p at sideband q, from what comes to its other end at sideband h
+    for (let p = 0; p < ps.length; p++) for (let h = 0; h < H; h++) for (const r of [0, 1]) {
+      const t = cget(chipAt(h - K).P[p], 2, r, 1 - r);
+      for (const [d, a] of comb[p]) { const q = h + d; if (q < 0 || q >= H) continue; const v = cm(t, a), o = 2 * ((q * m + 2 * p + r) * n + h * m + 2 * p + 1 - r); T[o] = v[0]; T[o + 1] = v[1]; }
+    }
+    for (let q = 0; q < H; q++) {
+      const R = chipAt(q - K).R;
+      for (let r = 0; r < m; r++) {
+        const row = q * m + r;
+        for (let s = 0; s < m; s++) {
+          const S = cget(R.S, R.ne, ne + r, ne + s), from = 2 * (q * m + s) * n;
+          if (S[0] || S[1]) for (let k = 0; k < n; k++) { const x = T[from + 2 * k], y = T[from + 2 * k + 1]; if (x || y) { A[2 * (row * n + k)] -= S[0] * x - S[1] * y; A[2 * (row * n + k) + 1] -= S[0] * y + S[1] * x; } }
+        }
+        A[2 * (row * n + row)] += 1;
+        if (q === K) { const v = cget(R.S, R.ne, ne + r, j); b[2 * row] = v[0]; b[2 * row + 1] = v[1]; }
+      }
+    }
+    chipLU(A, b, n);
+    let all = 0, edge = 0;
+    for (let i = 0; i < n; i++) { const w = b[2 * i] ** 2 + b[2 * i + 1] ** 2; all += w; if (Math.abs(Math.floor(i / m) - K) > 0.85 * K) edge += w; }
+    const lost = all > 0 ? edge / all : 0;
+    if (lost > CHIP_EDGE && K < SB_MAX) continue;
+    if (lost > CHIP_EDGE) for (const e of ps) combLose(e._Fdrive, lost);
+    // (as the one chip's answer reads, a sideband at a time)
+    out = Array.from({ length: H }, (_, q) => {
+      const R = chipAt(q - K).R, a = Array.from({ length: m }, (_, s) => { let x = 0, y = 0; const o = 2 * (q * m + s) * n; for (let k = 0; k < n; k++) { const u = T[o + 2 * k], v = T[o + 2 * k + 1]; if (u || v) { x += u * b[2 * k] - v * b[2 * k + 1]; y += u * b[2 * k + 1] + v * b[2 * k]; } } return [x, y]; });
+      const row = (M, count) => { const o = new Float64Array(2 * count); for (let i = 0; i < count; i++) { let [x, y] = q === K ? cget(M, R.ne, i, j) : Z; a.forEach((w, s) => { const v = cm(cget(M, R.ne, i, ne + s), w); x += v[0]; y += v[1]; }); o[2 * i] = x; o[2 * i + 1] = y; } return o; };
+      return { df: mHz((q - K) * f0), at: 0, r: { ne: 1, S: row(R.S, ne), into: row(R.into, c.obs.length) } };
+    });
+    break;
+  }
+  c.memo.set(key, out);
+  return out;
+}
+/* a chip with these phase shifters taken out: each one's two ends come to two ports more of the chip's own, after its others */
+const THROUGH = () => { const S = cmat(4); for (const [a, b] of [[0, 2], [2, 0], [1, 3], [3, 1]]) cput(S, 4, a, b, 1, 0); return S; };
+function cutChip(c, ps) {
+  const key = 'cut' + ps.map(e => e.id).join('|');
+  if (c.memo.has(key)) return c.memo.get(key);
+  const sizes = c.els.map(e => (ps.includes(e) ? 4 : picPortList(e).length)), at = new Map(), open = []; let g = 0;
+  c.els.forEach((e, i) => { const own = picPortList(e).length; for (let p = 0; p < own; p++) at.set(c.off.get(e.id) + p, g + p); g += sizes[i]; });
+  for (const e of ps) for (const p of [0, 1]) open.push(at.get(c.off.get(e.id) + p) + 2);
+  const plan = compileNet(sizes, c.links.map(l => [at.get(l.p), at.get(l.q)]), [...c.ext.map(q => at.get(q)), ...open], c.obs.map(q => at.get(q))), stub = THROUGH();
+  const solve = (lam, cols) => {
+    const ts = new Float64Array(2 * c.wgs.length);
+    c.wgs.forEach((w, i) => { const t = wgT(w, w.len, lam); ts[2 * i] = t[0]; ts[2 * i + 1] = t[1]; });
+    return solvePlan(plan, c.els.map((e, i) => (ps.includes(e) ? stub : c.models[i](e, lam))), ts, cols);
+  };
+  const X = { solve, open: open.map((_, i) => c.ext.length + i) };
+  c.memo.set(key, X);
+  return X;
+}
+/* A x = b, complex (re, im pairs, A by rows), by elimination with the largest pivot; x left in b */
+function chipLU(A, b, n) {
+  for (let k = 0; k < n; k++) {
+    let p = k, big = -1;
+    for (let i = k; i < n; i++) { const o = 2 * (i * n + k), v = A[o] * A[o] + A[o + 1] * A[o + 1]; if (v > big) { big = v; p = i; } }
+    if (p !== k) {
+      for (let q = 2 * k; q < 2 * n; q++) { const u = A[2 * k * n + q]; A[2 * k * n + q] = A[2 * p * n + q]; A[2 * p * n + q] = u; }
+      for (const q of [0, 1]) { const u = b[2 * k + q]; b[2 * k + q] = b[2 * p + q]; b[2 * p + q] = u; }
+    }
+    const kr = 2 * k * n, pr = A[kr + 2 * k], pi = A[kr + 2 * k + 1], d = pr * pr + pi * pi || 1e-300;
+    for (let i = k + 1; i < n; i++) {
+      const ir = 2 * i * n, x = A[ir + 2 * k], y = A[ir + 2 * k + 1];
+      if (!x && !y) continue;
+      const u = (x * pr + y * pi) / d, v = (y * pr - x * pi) / d;
+      for (let q = 2 * k; q < 2 * n; q += 2) { const s = A[kr + q], t = A[kr + q + 1]; if (s || t) { A[ir + q] -= u * s - v * t; A[ir + q + 1] -= u * t + v * s; } }
+      b[2 * i] -= u * b[2 * k] - v * b[2 * k + 1]; b[2 * i + 1] -= u * b[2 * k + 1] + v * b[2 * k];
+    }
+  }
+  for (let k = n - 1; k >= 0; k--) {
+    const kr = 2 * k * n; let x = b[2 * k], y = b[2 * k + 1];
+    for (let q = k + 1; q < n; q++) { const s = A[kr + 2 * q], t = A[kr + 2 * q + 1]; x -= s * b[2 * q] - t * b[2 * q + 1]; y -= s * b[2 * q + 1] + t * b[2 * q]; }
+    const pr = A[kr + 2 * k], pi = A[kr + 2 * k + 1], d = pr * pr + pi * pi || 1e-300;
+    b[2 * k] = (x * pr + y * pi) / d; b[2 * k + 1] = (y * pr - x * pi) / d;
+  }
 }
 /* ---------- the spectrum between two ports, and its lines ---------- */
 export function spectrum(c, from, to, lams) {

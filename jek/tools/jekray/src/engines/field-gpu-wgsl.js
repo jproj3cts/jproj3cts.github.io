@@ -372,13 +372,14 @@ struct U { n: u32, slot: u32, p0: u32, p1: u32 }
 
 // ---- a whole field by one number
 export const WGSL_SCALE = `
-struct U { n: u32, p0: u32, f: f32, p1: f32 }
+struct U { n: u32, p0: u32, f: f32, q: f32 }
 @group(0) @binding(0) var<uniform> u: U;
 @group(0) @binding(1) var<storage, read_write> fs: array<vec2f>;
 @group(0) @binding(2) var<storage, read_write> fp: array<vec2f>;
 @compute @workgroup_size(16, 16) fn main(@builtin(global_invocation_id) g: vec3u) {
   if (g.x >= u.n || g.y >= u.n) { return; }
-  let o = g.y * u.n + g.x; fs[o] = fs[o] * u.f; fp[o] = fp[o] * u.f;
+  let o = g.y * u.n + g.x; let a = fs[o]; let b = fp[o];
+  fs[o] = vec2f(a.x * u.f - a.y * u.q, a.x * u.q + a.y * u.f); fp[o] = vec2f(b.x * u.f - b.y * u.q, b.x * u.q + b.y * u.f);
 }`;
 
 // ---- a slit's pattern on samples set elsewhere along an axis (field2At): each of them twelve of the line's, by weights

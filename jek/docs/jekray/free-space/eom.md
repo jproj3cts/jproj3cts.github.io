@@ -41,7 +41,7 @@ Sidebands at different offsets make no steady fringes with each other, but they 
 
 ### A drive
 
-The EOM's modulation is also an electrical input. Wired to the [electronics](/jek/docs/jekray/electronics/), its drive sets the modulation through time.
+The EOM's modulation is also an electrical input. Wired to the [electronics](/jek/docs/jekray/electronics/), its drive sets the modulation through time, and a [fast one](/jek/docs/jekray/electronics/#fast-drives) makes sidebands as the RF does. In free space the modulator's own drive runs half a cycle from a generator's: the same modulation, its sign the other way.
 
 ## Settings
 

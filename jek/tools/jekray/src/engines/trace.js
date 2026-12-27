@@ -14,7 +14,8 @@ import {
   beamReach, beamShape, cellPlanFor, cellPlanMemo, evalPlan, gratingOrders, nlcConv, nlcConvert, nlcSources,
   setCellPlanMemo, setNlcConv
 } from '../core/nlc.js';
-import { MODS, aomOrders, eomSidebands, famAt, jonesAt, linesPerMm } from '../core/modulators.js';
+import { mHz } from '../core/fastdrive.js';
+import { C_MM, MODS, aomOrders, eomSidebands, famAt, jonesAt, laserComb, linesPerMm, orderLines } from '../core/modulators.js';
 import { splitOffset, splitRoot } from '../core/coherence.js';
 import { gddPath, isLaserLike, m2Of, pulseGrid, pulseOf, syncLine, syncSplit } from '../core/pulses.js';
 import { beamAt, isHigherMode, m2Env, srcModes } from '../core/beams-hom.js';
@@ -1021,10 +1022,27 @@ export const traceIsBench = () => lastTraceKey !== null && lastTraceKey === trac
 let tipCarry = null, tipPass = 0, traceDepth = 0;
 const TIP_PASSES = 8;
 export function traceSceneRaw() {
-  if (traceDepth === 0) { tipCarry = null; tipPass = 0; }
+  const whole = traceDepth === 0;
+  if (whole) { tipCarry = null; tipPass = 0; ELEC.quickFrom(0); }
   traceDepth++;
-  try { traceSceneOnce(); } finally { traceDepth--; }
+  try {
+    traceSceneOnce();
+    if (!whole) return;
+    // a drive too quick for the light's way across the bench: traced again with the drive written on the light as sidebands
+    // (engines/elec.js, fastPlan), and as before where they cannot be held
+    const T = ELEC.quickDue();
+    if (!T) return;
+    tipCarry = null; tipPass = 0; ELEC.quickFrom(T);
+    traceSceneOnce();
+    if (!quickHeld() || !ELEC.quickHolds()) { tipCarry = null; tipPass = 0; ELEC.quickFrom(0); traceSceneOnce(); return; }
+    lastTrace.quick = T;
+  } finally { traceDepth--; if (whole) ELEC.quickFrom(null); }
 }
+/* did the last trace hold every sideband of the bench's quick drives: none given up for their number, and no light
+   that met one of those parts more often than it can split (its path marked u) come to where it is read */
+let unsplit = 0;
+const READS = new Set(['detector', 'screen', 'fibre', 'spectrometer', 'horn']);
+export const quickHeld = () => !lastTrace.truncated && !(lastTrace.net && lastTrace.net.truncated) && !unsplit;
 /* ---------- Heights: each part's optical centre above the breadboard ----------
    A part may sit higher or lower than the beam height (75 mm, the default). Each ray carries
    its height z and its slope u (dz/ds), and is traced exactly in 3D (see intersect3): a part
@@ -1779,6 +1797,7 @@ function traceSceneAsPosed() {
   const floorOf = f => (f ? minW * minW : minW) * floorBy;
   const ghosts = project.ghosts;
   const anyZ = anyHeights();
+  unsplit = 0;
   let limited = 0, dropped = 0, emitted = 0, absorbed = 0, budget = TRACE_BUDGET, truncated = false;
   // What happened to the light on each tab, for the Bench panel, by where it happened: rays sent out, light stopped at the
   // limit of its interactions, fallen below the power floor, or reflected too weakly to be followed while weak reflections
@@ -1955,6 +1974,13 @@ function traceSceneAsPosed() {
         id: src.id + ':' + wi + ':q' + si0, fam, k: 0, path: '', chief: true, aCur: 0, qr: q0[0], qi: q0[1],
         bid: -1, evt: null, fan: !gB, pol: si0, bn: src.bench, fo: src.vFo || 0, ...tipped });
     });
+    }
+    // a quick drive on the laser's power or frequency: its sidebands leave with it, each light at its own offset
+    // (conjugated: the tracer's amplitudes go as e^{-i w t}, their phase growing with the way)
+    const wrote = src.virtual ? null : laserComb(root);
+    if (wrote) for (const L of stack.splice(0)) {
+      if (L.probe || L.fam === 'pulse') { stack.push(L); continue; }
+      wrote.forEach(([f, c], i) => stack.push(Object.assign({}, L, { sr: L.sr * c[0] + L.si * c[1], si: L.si * c[0] - L.sr * c[1], pr: L.pr * c[0] + L.pi * c[1], pi: L.pi * c[0] - L.pr * c[1], fo: f, fam: famAt(L.fam, f), path: 'm' + i + '.' })));
     }
     while (stack.length) {
       if (budget <= 0) { truncated = true; break; }
@@ -2233,6 +2259,7 @@ function traceSceneAsPosed() {
           const aH = gr.aAt ? gr.aAt(X) : aCur;
           if (aH > 0) { const a = Math.exp(-0.5 * aH * gr.h); sr *= a; si *= a; pr *= a; pi *= a; ws = sr * sr + si * si; wp = pr * pr + pi * pi; w = ws + wp; }
           gpl += gCur * gr.h;
+          if (fo && !probe) { const a = 2 * Math.PI * fo / C_MM * gCur * gr.h, c = Math.cos(a), q = Math.sin(a); [sr, si, pr, pi] = [sr * c - si * q, sr * q + si * c, pr * c - pi * q, pr * q + pi * c]; }
           [px, py] = X; if (anyZ) zh = X[2];
           const pl = anyZ ? Math.hypot(P[0], P[1], P[2]) : Math.hypot(P[0], P[1]);
           dx = P[0] / pl; dy = P[1] / pl; if (anyZ) uz = P[2] / pl;
@@ -2266,6 +2293,12 @@ function traceSceneAsPosed() {
           if (anyZ) pts.zNext = zh + uz * FAR;
           pts.push(px + dx * FAR, py + dy * FAR);
           break;
+        }
+        // light shifted by fo from its laser gains 2 pi fo / c more phase along its group path than the laser's own, which opl
+        // alone gives: put on its amplitudes, which every reader of a beam takes (a segment's then hold it to the segment's end)
+        if (fo && !probe) {
+          const a = 2 * Math.PI * fo / C_MM * gCur * best, c = Math.cos(a), q = Math.sin(a);
+          [sr, si, pr, pi] = [sr * c - si * q, sr * q + si * c, pr * c - pi * q, pr * q + pi * c];
         }
         // the last stretch of a graded glass, to the face the ray leaves by: its plate here, a step short of the face
         // at most, carrying what is left of the way, so the slab's whole grading is counted whatever its thickness
@@ -2303,6 +2336,8 @@ function traceSceneAsPosed() {
         if (chief) qr += best;         // free space just adds the distance to q
         if (shade) shade = shadeLeg(shade, qr - best, qr, qi);
         pts.push(px, py);
+        // (light a quick drive ought to have split and did not, come to where it is read: quickHeld)
+        if (hit.el && READS.has(hit.el.type) && path.includes('u')) unsplit++;
         if (hit.el) (touched[hit.el.id] || (touched[hit.el.id] = new Set())).add(nm);
         const wAt = w;                 // (what of it arrives, for what a sheet takes)
         if (hitSeg) { ended({ id: hit.el }, w); break; }           // absorbed by a lens rim
@@ -2484,13 +2519,14 @@ function traceSceneAsPosed() {
           // A ray caught bouncing through modulators would branch again on every pass, its sidebands'
           // sidebands growing past counting: past EOM_PASSES passes along one line, it goes on unsplit
           const passes = (path.match(EOM_PASS) || []).length;
-          const secE = 1 / Math.max(0.05, Math.abs(cosd)), sb = probe || pls || passes >= EOM_PASSES ? [[0, [1, 0]]] : eomSidebands(secE > 1 + 1e-12 ? Object.assign(Object.create(s.el), { beta: s.el.beta * secE }) : s.el);
-          for (const [n, c] of sb) {
+          const secE = 1 / Math.max(0.05, Math.abs(cosd)), sb = probe || pls || passes >= EOM_PASSES ? [[0, [1, 0], 0]] : eomSidebands(secE > 1 + 1e-12 ? Object.assign(Object.create(s.el), { beta: s.el.beta * secE }) : s.el, true);
+          const whole = s.el._Fmod && !probe && !pls && passes >= EOM_PASSES ? 'u' : '';
+          for (const [i, [n, c, df]] of sb.entries()) {
             const nsr = sr * c[0] - si * c[1], nsi = sr * c[1] + si * c[0], npr = pr * c[0] - pi * c[1], npi = pr * c[1] + pi * c[0];
-            const f2 = fo + n * s.el.fm * 1e6;
+            const f2 = s.el._Fmod ? mHz(fo + df) : fo + df;
             if (!probe && nsr * nsr + nsi * nsi + npr * npr + npi * npi < floorOf(f2)) { countDrop(bn, chief, pls || fan); continue; }
             push({ qShare, cutQ, shade, px, py, dx, dy, sr: nsr, si: nsi, pr: npr, pi: npi, bn, fo: f2, bounce: bounce + 1, last: s, opl, nCur, aCur, gpl, gCur, id, chief, fan, pol, par,
-              qr, qi, bid, evt: isQ ? passEv() : null, fam: famAt(fam, f2), k, path: path + 'e' + n + '.' + bounce, probe, probeH, tag, wk: 0 });
+              qr, qi, bid, evt: isQ ? passEv() : null, fam: famAt(fam, f2), k, path: path + whole + 'e' + (s.el._Fmod ? i : n) + '.' + bounce, probe, probeH, tag, wk: 0 });
           }
           break;                                                     // this ray ends here; its sidebands carry on
         }
@@ -2836,7 +2872,8 @@ function traceSceneAsPosed() {
           const passes = (path.match(SPLIT_PASS) || []).length;
           const use = probe || passes >= GRATING_PASSES ? ords.slice().sort((a, b) => b.eff - a.eff).slice(0, 1) : ords;
           const sx0 = ldx < 0 ? -1 : 1, cIn = T3 ? Math.abs(T3.dn) : Math.abs(ldx);
-          for (const o of use) {
+          const whole = el._Frf && !probe && !pls && passes >= GRATING_PASSES ? 'u' : '';
+          for (const [i, o] of use.entries()) {
             // an order too weak to matter is dropped, the beam's reference ray included, as a
             // weak reflection is: orders bouncing between a grating and a mirror multiply fast
             if (!probe && w * o.eff < floorOf(fo + (o.df || 0))) { countDrop(bn, chief, pls || fan); continue; }
@@ -2856,14 +2893,14 @@ function traceSceneAsPosed() {
             // the beam is stretched across by cos(out)/cos(in) in the bench plane
             const A = Math.abs(tx) / (cIn || 1);
             const ev = isQ ? withSurf({ el: el.id, kind: 'grating', semi: s.semi, ly, cth: cIn || 1, A, C: 0, D: 1 / A,
-              n1: nCur, n2: nCur, mode: refl ? 'R' : 'T', order: o.m, hx: px, hy: py, dIn: [dx, dy], dOut: [odx, ody], sn: [...toWorldDir(s.f, nx, ny), nz], ...cutTold }) : null;
+              n1: nCur, n2: nCur, mode: refl ? 'R' : 'T', order: o.c ? orderLines(el, o) / linesPerMm(el) : o.m, hx: px, hy: py, dIn: [dx, dy], dOut: [odx, ody], sn: [...toWorldDir(s.f, nx, ny), nz], ...cutTold }) : null;
             g3(ev, [odx, ody, oz / lo]);
-            const f2 = fo + (o.df || 0);
+            const f2 = o.c ? mHz(fo + o.df) : fo + (o.df || 0), c = o.c ? [o.c[0], -o.c[1]] : [1, 0];
             // the phase across the grooves that makes the order: m waves a line, as a path
-            const gph = (o.m || 0) * nm * 1e-6 * linesPerMm(el) * (T3 ? T3.at : ly);
-            push({ qShare, cutQ, shade, px, py, dx: odx, dy: ody, sr: sr * a, si: si * a, pr: pr * a, pi: pi * a, bn, fo: f2,
+            const gph = nm * 1e-6 * orderLines(el, o) * (T3 ? T3.at : ly);
+            push({ qShare, cutQ, shade, px, py, dx: odx, dy: ody, sr: (sr * c[0] - si * c[1]) * a, si: (sr * c[1] + si * c[0]) * a, pr: (pr * c[0] - pi * c[1]) * a, pi: (pr * c[1] + pi * c[0]) * a, bn, fo: f2,
               bounce: bounce + 1, last: s, opl: opl + gph, nCur, aCur, gpl, gCur, id, chief, fan, pol, par: refl ? par ^ 1 : par,
-              qr: chief ? qr * A * A : qr, qi: chief ? qi * A * A : qi, bid, evt: ev, fam: famAt(fam, f2), k, path: path + 'g' + o.m + '.' + bounce,
+              qr: chief ? qr * A * A : qr, qi: chief ? qi * A * A : qi, bid, evt: ev, fam: famAt(fam, f2), k, path: path + whole + 'g' + (o.c ? i : o.m) + '.' + bounce,
               probe, probeH, tag, wk: 0, ...(anyZ ? { zh, uz: oz / lo } : {}) });
           }
           if (probe) probeLast = { arms: probeLast.arms, way: probeLast.way, px, py, dx, dy, el: el.id, bent: true };

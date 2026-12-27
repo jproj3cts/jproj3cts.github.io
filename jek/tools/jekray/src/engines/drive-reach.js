@@ -95,6 +95,7 @@ export function driveReachOf(movers, dets) {
       const F = fallsOn(W), stray = [...F.values()].some(f => (f.net && !plan.net) || [...f.dets].some(d => !plan.hit.has(d)));
       if (stray || lastTrace.truncated) { plan = null; driveReach.whole++; traceSceneRaw(); } else driveReach.part++;
     },
+    fresh: j => !plan || plan.hit.has(dets[j].id),
     read: (one, ref) => dets.map((d, j) => (!plan || plan.hit.has(d.id) ? one(j) : ref[j]))
   };
 }

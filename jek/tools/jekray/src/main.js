@@ -318,6 +318,7 @@ import './page/workers.js';
 import './page/script-worker.js';
 import './worker/main.js';
 import './../../shared/core/stack-read.js';
+import './../../shared/core/film-worst.js';
 import './../../shared/core/film-band.js';
 import './../../shared/core/film-tol.js';
 import './../../shared/core/film-make.js';

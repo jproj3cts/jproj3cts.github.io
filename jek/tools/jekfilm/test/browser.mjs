@@ -260,6 +260,10 @@ export async function check(pw, base, shots) {
       await p.click('#filmFieldShow'); await p.waitForTimeout(100);
       const fv = await p.evaluate(() => ({ plot: !!document.querySelector('svg.film-plot[aria-label^="|E|²"]'), marks: document.querySelectorAll('svg.film-plot[aria-label^="|E|²"] line.mark').length,
         rows: [...document.querySelectorAll('#filmFieldTable tbody tr th')].map(t => t.textContent), front: window.JEKfilm.field().surface }));
+      await p.selectOption('[aria-label="Polarisation for the field"]', 'p'); await p.fill('[aria-label="Angle of incidence for the field (degrees)"]', '60'); await p.keyboard.press('Enter'); await p.waitForTimeout(150);
+      const fp = await p.evaluate(() => { const F = window.JEKfilm.field({ pol: 'p', deg: 60 }); return { sides: F.sides[1].map(v => v.toFixed(3)).join(' | '), jump: Math.abs(F.sides[1][0] - F.sides[1][1]), rows: [...document.querySelectorAll('#filmFieldTable tbody tr')].map(t => t.textContent), words: document.getElementById('filmField').textContent }; });
+      ok('For p at an angle the table gives both sides of each boundary, and says which is which', fp.jump > 0.01 && fp.rows[3].includes(fp.sides) && fp.rows[0].includes(' | ') && /, at its (outer|inner) side|in layer/.test(fp.rows[1]) && fp.words.includes('the outer side | the inner side'), JSON.stringify(fp));
+      await p.selectOption('[aria-label="Polarisation for the field"]', 's'); await p.fill('[aria-label="Angle of incidence for the field (degrees)"]', '0'); await p.keyboard.press('Enter'); await p.waitForTimeout(150);
       await p.click('#filmFieldShow'); await p.waitForTimeout(100);
       ok('The field in the stack, on the Tolerance tab: shut by default; shown, |E|² against depth with the interfaces marked and where it peaks', shut.card && !shut.plot && fv.plot && fv.marks >= 2 && fv.rows[0] === 'Outer surface' && fv.rows.length === 4 + fv.marks - 2 && fv.front > 0, JSON.stringify([shut, fv]));
       await p.click('#tabMake'); await p.waitForTimeout(100);

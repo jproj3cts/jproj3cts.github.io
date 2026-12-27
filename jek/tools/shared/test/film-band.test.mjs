@@ -2,6 +2,7 @@
    written another way here (the reflectance built up from the substrate, face by face) on far finer grids. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { filmCurves, filmSpec, normFilm, thickFringes } from '../core/film.js';
 import { coatNs, stackR } from '../core/coatdesign.js';
 import { makeLimits, surfaceT } from '../core/film-make.js';
@@ -99,4 +100,27 @@ test('the curves as they are drawn have the largest and the smallest of the tabl
   for (const [d, V] of [[0, C.R0], [20, C.Rt]]) { const l = bandWorst(r.at(d), 'ge').v, m = bandWorst(r.at(d), 'le').v; assert.ok([l, m].every(x => V.some(v => Math.abs(v - x) < 1e-12))); assert.ok(Math.min(...V) > l - 1e-6 && Math.max(...V) < m + 1e-6); }
   assert.ok(Math.min(...filmCurves(cavity).R0) > Math.min(...C.R0)); assert.equal(filmCurves(cavity).nms.length % 60, 1, 'and evenly spaced without');
   const line = filmCurves(normFilm({ spec: { lo: 633, hi: 633, theta: 45 }, layers: [{ n: 1.38, d: 115 }] }), 'R'); assert.deepEqual([line.nms, line.R0.length, line.Rt.length], [[633], 1, 1]);
+});
+test('lines of stacks that absorb, and lines that move with the angle, one of s across one of p and one out of the band: the smallest R (FB-108; the stacks of its finding, the figures from a fourth calculation that finds each line and follows it)', () => {
+  const FILMS = JSON.parse(readFileSync(new URL('./fixed/film-lines.json', import.meta.url), 'utf8'));
+  for (const { said, spec, layers, right } of FILMS) {
+    const f = normFilm({ spec, make: { use: { lamlo: true } }, layers: layers.split(', ').map(t => { const [m, d] = t.split(' '); return { ...(isFinite(m) ? { n: +m } : { n: 1, mat: m }), d: +d }; }) }), rows = makeLimits(f, filmSpec(f), f.make);
+    for (const [key, v] of Object.entries(right)) { const r = rows.find(q => q.key === key); assert.ok(Math.abs(r.design - v) < 1e-3, said + ', ' + key + ': ' + r.design + ', right ' + v); }
+  }
+});
+test('the words for lines too narrow come up for no ordinary mirror, with a cavity in it or without, nor for the examples; and they do where a line was lost', () => {
+  const rnd = seededRng(41), pick = a => a[Math.floor(a.length * rnd())], examples = ['bbar-visible', 'hr-1064', 'longpass-600', 'protected-silver', 'splitter-45', 'vcoat-1064'].map(n => normFilm(JSON.parse(readFileSync(new URL('../../demos/' + n + '.jekfilm', import.meta.url), 'utf8'))));
+  const mirrors = Array.from({ length: 40 }, (_, k) => { const p = pick([6, 8, 10, 12]), n = k % 2 ? 2 * p + 1 : 4 * Math.ceil(p / 2) + 3, l = pick([532, 1064]), w = pick([0.05, 0.1, 0.2]);
+    return normFilm({ spec: { target: 'hr', lo: l * (1 - w / 2), hi: l * (1 + w / 2), design: l, theta: pick([0, 20, 45]) }, layers: Array.from({ length: n }, (_, i) => ({ n: 1, mat: i % 2 ? 'SiO2' : 'Ta2O5', d: (1 + 0.02 * (rnd() - 0.5)) * (k % 2 === 0 && i === (n - 1) / 2 ? 2 : 1) * l / 4 / (i % 2 ? 1.46 : 2.1) })) }); });
+  for (const f of [...examples, ...mirrors]) assert.equal(thickFringes(f, filmSpec(f)), '', f.name + ' ' + JSON.stringify(f.spec));
+  const f = mirrors[0], s = filmSpec(f); readCoat(f.layers, s).parts[0].band.lost = true; assert.match(thickFringes(f, s), /^R falls to [\d.]+% at [\d.]+ nm\. .* lines narrower than that, and there can be a deeper one\.$/);
+});
+test('what R and T are made of (at.a): r = n / d and T = τ / |d|² for s and p, in plain stacks, films, metals and past the critical angle, square on too', () => {
+  const rnd = seededRng(8);
+  for (let k = 0; k < 600; k++) {
+    const layers = Array.from({ length: Math.floor(8 * rnd()) }, () => ({ n: 1.3 + rnd(), d: 200 * rnd(), ...(k % 3 === 0 && rnd() < 0.3 ? { n: 1, metal: 'Ag', d: 30 } : k % 3 === 1 ? { mat: ['TiO2', 'SiO2', 'HfO2'][Math.floor(3 * rnd())] } : {}) }));
+    const spec = { n0: [1, 1.7][k % 2], ns: 1.2 + rnd(), pol: 'avg' }, at = stackReader(layers, spec, () => spec.ns); at(300 + 500 * rnd(), k % 5 ? Math.cos(1.5 * rnd()) : 1);
+    let T = 0; for (const [o, R] of [[0, at.s], [4, at.p]]) { const [a, b, c, d] = at.a.slice(o), D = c * c + d * d; T += at.a[8] / D / 2; assert.ok(Math.abs((a * a + b * b) / D - R) < 1e-12); }
+    assert.ok(Math.abs(T - at.T) < 1e-9, T + ' ' + at.T);
+  }
 });

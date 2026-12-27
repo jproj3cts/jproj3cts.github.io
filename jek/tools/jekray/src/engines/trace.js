@@ -2533,7 +2533,7 @@ function traceSceneAsPosed() {
           for (const [i, [n, c, df]] of sb.entries()) {
             const nsr = sr * c[0] - si * c[1], nsi = sr * c[1] + si * c[0], npr = pr * c[0] - pi * c[1], npi = pr * c[1] + pi * c[0];
             const f2 = s.el._Fmod ? mHz(fo + df) : fo + df;
-            if (s.el._Fmod || shareOf(fo) < 1) wroteAs(f2, shareOf(fo) * (c[0] * c[0] + c[1] * c[1]));
+            if (sb.length > 1) wroteAs(f2, shareOf(fo) * (c[0] * c[0] + c[1] * c[1]));
             if (!probe && nsr * nsr + nsi * nsi + npr * npr + npi * npi < floorOf(f2)) { countDrop(bn, chief, pls || fan); continue; }
             push({ qShare, cutQ, shade, px, py, dx, dy, sr: nsr, si: nsi, pr: npr, pi: npi, bn, fo: f2, bounce: bounce + 1, last: s, opl, nCur, aCur, gpl, gCur, id, chief, fan, pol, par,
               qr, qi, bid, evt: isQ ? passEv() : null, fam: famAt(fam, f2), k, path: path + whole + 'e' + (s.el._Fmod ? i : n) + '.' + bounce, probe, probeH, tag, wk: 0 });

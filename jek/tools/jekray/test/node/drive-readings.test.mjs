@@ -103,3 +103,15 @@ test('a chopper too quick to be seen stands open in Live, as in Steady state, al
   at(0.5); E.TRACE.traceScene(); const open = lit(); assert.ok(open > 0);
   seen(1.5, 1, () => { assert.equal(lit(), 0, 'shut in the second half of its 2 s'); by('C').f = 500; E.TRACE.traceScene(); assert.equal(lit(), open, 'quick: open'); near(shownReading(by('P')).mw, 0.5, 2e-3, 'its mean read'); });
 });
+
+test('a phase modulator’s own drive makes no beats on a photodiode, straight on or past an interferometer of equal arms (TB-12)', () => {
+  const S = { type: 'source', id: 'S', name: 'S', x: -100, y: 0, angle: 0, gauss: true, w0: 0.5, wavelength: 1064, pol: 's', power: 1 }, P = o => ({ type: 'detector', id: 'P', name: 'P', length: 20, bandwidth: 1e12, ...o });
+  const arms = [{ type: 'cube', id: 'B', name: 'B', x: 0, y: 0, angle: 0, size: 25, mode: 'npbs', reflect: 50 }, { type: 'mirror', id: 'A', name: 'A', x: 100, y: 0, angle: 180, length: 25 }, { type: 'mirror', id: 'C', name: 'C', x: 0, y: 100, angle: 270, length: 25 }];
+  for (const beta of [0.5, 1.08, 2]) for (const [what, more] of [['straight', [P({ x: 100, y: 0, angle: 180 })]], ['arms', [...arms, P({ x: 0, y: -60, angle: 90 })]]]) {
+    E.EL.loadProject({ format: 'jekray', version: 1, light: { rays: false, envelope: true, field: false }, fibres: [], elements: [S, { type: 'eom', id: 'M', name: 'M', x: -50, y: 0, angle: 0, length: 10, emode: 'phase', fm: 20, beta, bias: 0, loss: 0 }, ...more] });
+    E.TRACE.setLastTraceKey(null); E.TRACE.traceScene();
+    const q = pdSignalAll(by('P')), most = Math.max(0, ...q.tones.map(t => t.amp ?? Math.hypot(t.re, t.im)));
+    assert.ok(E.TRACE.lastTrace.beams.filter(b => b.endEl === 'P').length > 3 && q.dc > 1e-4, what + ': light on it, ' + q.dc);
+    assert.ok(most < 5e-6, what + ', depth ' + beta + ': ' + 1e6 * most + ' nW of 1 mW');
+  }
+});

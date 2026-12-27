@@ -24192,7 +24192,7 @@ function traceSceneAsPosed() {
           for (const [i, [n, c, df]] of sb.entries()) {
             const nsr = sr * c[0] - si * c[1], nsi = sr * c[1] + si * c[0], npr = pr * c[0] - pi * c[1], npi = pr * c[1] + pi * c[0];
             const f2 = s.el._Fmod ? mHz(fo + df) : fo + df;
-            if (s.el._Fmod || shareOf(fo) < 1) wroteAs(f2, shareOf(fo) * (c[0] * c[0] + c[1] * c[1]));
+            if (sb.length > 1) wroteAs(f2, shareOf(fo) * (c[0] * c[0] + c[1] * c[1]));
             if (!probe && nsr * nsr + nsi * nsi + npr * npr + npi * npi < floorOf(f2)) { countDrop(bn, chief, pls || fan); continue; }
             push({ qShare, cutQ, shade, px, py, dx, dy, sr: nsr, si: nsi, pr: npr, pi: npi, bn, fo: f2, bounce: bounce + 1, last: s, opl, nCur, aCur, gpl, gCur, id, chief, fan, pol, par,
               qr, qi, bid, evt: isQ ? passEv() : null, fam: famAt(fam, f2), k, path: path + whole + 'e' + (s.el._Fmod ? i : n) + '.' + bounce, probe, probeH, tag, wk: 0 });
@@ -70908,7 +70908,8 @@ function volPartners(segs, tab) {
     // a ghost of a ten-thousandth the power makes fringes of 2% at most: not worth a map, whose
     // coarse grid (as wide as the wider beam) would blur a tight focus of the stronger one
     const wa = volSegPower(a), wc = volSegPower(c);
-    if (Math.min(wa, wc) < 1e-4 * Math.max(wa, wc)) continue;
+    // (the sidebands of one light on one line are that light, however weak: they beat with the rest by their amplitude)
+    if (Math.min(wa, wc) < 1e-4 * Math.max(wa, wc) && !((A.fo || C.fo) && (A.fo || 0) !== (C.fo || 0) && volOneLine(A, C))) continue;
     // where c runs alongside a: its ends on a's axis
     const t0 = (C.x0 - A.x0) * A.dx + (C.y0 - A.y0) * A.dy, t1 = t0 + C.len * (C.dx * A.dx + C.dy * A.dy), lo = Math.max(0, Math.min(t0, t1)), hi = Math.min(A.len, Math.max(t0, t1));
     if (!(hi > lo)) continue;

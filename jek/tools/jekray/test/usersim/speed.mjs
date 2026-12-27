@@ -10,7 +10,7 @@
 import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { HERE, PAGE, openScreen } from './screen.mjs';
+import { HERE, PAGE, openScreen, watchLock, whenUnlocked } from './screen.mjs';
 const args = process.argv.slice(2), val = (n, d) => { const i = args.indexOf(n); return i < 0 ? d : args[i + 1]; }, sleep = ms => new Promise(r => setTimeout(r, ms));
 const slow = +val('--slow', 1), quick = args.includes('--quick'), DEMOS = join(HERE, '../../../demos');
 export const TARGET = { fps: 30, gap: 500, task: 500, answer: 200, done: 500, lit: 60 };
@@ -122,9 +122,10 @@ export const yardstick = `(()=>{const run=()=>{const t=performance.now();let x=1
 
 if (process.argv[1] && import.meta.url.endsWith('speed.mjs') && process.argv[1].endsWith('speed.mjs')) {
   const all = [], soak = +val('--soak', 0); let y = null;
+  await whenUnlocked();
   { const s = await openScreen({ out: mkdtempSync(join(tmpdir(), 'jekray-speed-')), size: '1366x768', filmed: false, slow }); await sleep(3000); y = await s.ask(yardstick); console.log(`arithmetic ${y} ms, slowed ${slow}×, ` + await s.ask(`(()=>{const g=document.createElement('canvas').getContext('webgl2'),x=g&&g.getExtension('WEBGL_debug_renderer_info');return innerWidth+' × '+innerHeight+' page, '+(x?g.getParameter(x.UNMASKED_RENDERER_WEBGL):'no 3D')})()`)); await s.close(); }
   for (const n of (val('--scenes') === 'driven' ? DRIVEN : val('--scenes') === 'driven2' ? DRIVEN2 : val('--scenes') === 'all' ? Object.keys(SCENES) : val('--scenes', 'opening,michelson,forty,field,whole-experiment,levitated-trap,polarisation-spectroscopy').split(','))) {
-    const r = await runScene(n, { slow, soak, size: val('--size') }); all.push(r);
+    let r, spoiled; do { await whenUnlocked(); const locked = watchLock(); r = await runScene(n, { slow, soak, size: val('--size') }); spoiled = locked(); if (spoiled) console.log(`\n${n}: the screen was locked meanwhile, so again`); } while (spoiled); all.push(r);
     console.log(`\n${n}${r.errs.length ? '   (' + r.errs.join('; ') + ')' : ''}`);
     for (const [k, v] of Object.entries(r.rows)) console.log('  ' + k.padEnd(14) + Object.entries(v).map(([m, x]) => `${m} ${x}${m === 'fps' || m === 'lit' ? (x < TARGET[m] ? '!' : '') : m === 'done' && k === 'open' ? (x > 5000 ? '!' : '') : TARGET[m] && x > TARGET[m] ? '!' : ''}`.padEnd(14)).join(''));
   }

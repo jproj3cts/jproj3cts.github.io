@@ -10,7 +10,7 @@ import { spawn } from 'node:child_process';
 import { createWriteStream, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { HERE, PAGE, REPO, missingTools } from './screen.mjs';
+import { HERE, PAGE, REPO, missingTools, watchLock, whenUnlocked } from './screen.mjs';
 import { TASKS } from './tasks.mjs';
 import { execFileSync } from 'node:child_process';
 
@@ -57,6 +57,7 @@ const conf = JSON.stringify({ mcpServers: { screen: { command: process.execPath,
 const cl = ['-p', task, '--system-prompt', system, '--tools', '', '--strict-mcp-config', '--mcp-config', conf, '--allowedTools', 'mcp__screen', '--setting-sources', '', '--disable-slash-commands', '--no-session-persistence', '--output-format', 'stream-json', '--verbose', '--max-turns', String(2 * (T && T.actions || 150))];
 if (val('--model')) cl.push('--model', val('--model'));
 console.log(`${brief}, ${persona}, ${size}: ${out}`);
+await whenUnlocked(); const locked = watchLock();
 const p = spawn('claude', cl, { cwd: mkdtempSync(join(tmpdir(), 'usersim-empty-')), stdio: ['ignore', 'pipe', 'inherit'], env: { ...process.env, MCP_TIMEOUT: '60000' } });
 const log = createWriteStream(join(out, 'sealed', 'transcript.jsonl')); let buf = '', end = null;
 p.stdout.on('data', d => {
@@ -68,7 +69,7 @@ p.stdout.on('data', d => {
     if (m.type === 'result') end = m;
   }
 });
-await new Promise(r => p.on('close', r)); log.end();
+await new Promise(r => p.on('close', r)); log.end(); if (locked()) console.log(`${brief} ${persona}: the screen was locked meanwhile: this visit is worth nothing`);
 const lines = f => { const g = join(out, 'sealed', f); return existsSync(g) ? readFileSync(g, 'utf8').trim().split('\n').filter(Boolean).map(l => JSON.parse(l)) : []; };
 const all = lines('notes.jsonl'), ticks = all.filter(n => n.tick), notes = all.filter(n => !n.tick), page = lines('page.jsonl').filter(x => !/^(film starts|end|refused)$/.test(x.kind) && !/:8787\//.test(x.url || '')), acts = lines('actions.jsonl'), acct = existsSync(join(out, 'account.json')) ? JSON.parse(readFileSync(join(out, 'account.json'), 'utf8')) : null;
 const dl = join(out, 'sealed', 'home', 'Downloads'), down = existsSync(dl) ? readdirSync(dl) : [];

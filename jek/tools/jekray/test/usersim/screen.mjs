@@ -148,6 +148,12 @@ async function listenIn(profile, note, slow = 1) {
 const KEYS_NO = /(^|\+)(f12)$|ctrl\+shift\+[ijc]$|ctrl\+u$/i;      // the developer tools: not part of using the app
 const BUTTON = { left: 1, middle: 2, right: 3 };
 
+/* On a desktop of its own (USERSIM_WINDOW) nothing is drawn while the screen is locked and no click arrives, so what is measured then is
+   worth nothing: wait for it to be unlocked, and know if it was locked meanwhile. (GNOME's; where it cannot be asked: not locked.) */
+export const screenLocked = () => { if (!process.env.USERSIM_WINDOW) return false; try { return /true/.test(execFileSync('gdbus', ['call', '--session', '--dest', 'org.gnome.ScreenSaver', '--object-path', '/org/gnome/ScreenSaver', '--method', 'org.gnome.ScreenSaver.GetActive'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 5000 })); } catch { return false; } };
+export async function whenUnlocked() { let said = false; while (screenLocked()) { if (!said) console.log('the screen is locked: waiting (' + new Date().toISOString().slice(11, 16) + ')'); said = true; await new Promise(r => setTimeout(r, 5000)); } }
+export const watchLock = () => { let was = false; const t = setInterval(() => { was ||= screenLocked(); }, 5000); t.unref(); return () => { clearInterval(t); return was || screenLocked(); }; };
+
 export async function openScreen({ out, size = '1400x900', path = PAGE, token = null, files = [], filmed = true, slow = SLOW }) {
   const missing = missingTools(); if (missing.length) throw new Error('missing: ' + missing.join(', ') + ' (apt-get install -y xvfb xdotool openbox ffmpeg)');
   const [W, H] = size.split('x').map(Number), sealed = join(out, 'sealed'), screens = join(out, 'screens'), home = join(sealed, 'home');

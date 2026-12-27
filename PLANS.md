@@ -56,8 +56,6 @@ How to keep it:
        Steady state's. No start-up or settling.
   6. Servo loops on the same laws and clock, their solver their own. (Sweeps and servo loops still trace the whole bench at
      each step: `engines/drive-reach.js` is for the drives' levels alone.)
-- **The PDVA-Si as JEKray's default Photodetector** (owner, 27 Dec 2026; branch `claude/pdva-part`, built, being tested). Connectors
-  up first. Its bandwidth and noise are not known yet: ordinary settings until the owner has figures.
 - **The reel bug ledger, in batches** (owner, 23 Dec 2026; paused 24 Dec for the modulation work). The first batch and RB-76
   are on main (fc13a9d3, 8eb9612e). Next the rest of the 3D drawing (RB-41/74, 73, 65, 44/60, 57, 64). After it RB-38, 40, 50
   and 70, each with a plan agreed first. The statuses are on `claude/reel-bug-ledger`.

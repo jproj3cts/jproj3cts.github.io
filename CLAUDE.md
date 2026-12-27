@@ -45,8 +45,8 @@ The site should read as written by the people who build the things on it. Before
   general truth ("Not every measurement…"); a colon before a reveal; a triple of negatives ("no seats, no software,
   nothing to run"); taglines in pairs ("Designed together, built in-house").
 - **Headings name the page** ("Contact", "The team"), sentence case. One heading and one short line under it, not a
-  heading, tagline and lede stack. No small uppercase eyebrow above a heading unless it carries information (a
-  breadcrumb such as "Products · Photonics", a plan's name).
+  heading, tagline and lede stack. No eyebrows (small labels above a
+  heading) anywhere (owner, 27 Dec 2026).
 - **Buttons say what happens** ("Email us about a project", not "Start a conversation").
 - Keep the sand, orange and five-colour stripe: they are the JEK identity. Vary layouts by content (tables for specs and
   prices, a photo beside text for projects) rather than a grid of identical cards everywhere.

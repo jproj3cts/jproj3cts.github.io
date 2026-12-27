@@ -59,7 +59,7 @@ How to keep it:
   `.github/site-visits/LEDGER.md`). Order of importance (owner): custom work, products, JEKray; cuts before additions. RF lenses are off the
   site, and their quotes off in JEKray (`QUOTING` in `src/io/order.js`), until there is the expertise. Waiting for facts from the owner: the
   photodetector's bandwidth and noise, a rough price for custom work, a "from" price for universities, more photos and
-  the story for the light source's page (`jek/projects/light-source.html`: who it was for, a measured result), and `work.html` (unlinked, still with "To fill in").
+  the story for the light source's page (`jek/projects/metasenz.html`: who it was for, a measured result), and `work.html` (unlinked, still with "To fill in").
 - **What JEKray's second QA campaign left for later** (owner, 24 and 25 Dec 2026; the numbers are the report's, the details in
   `jek/tools/jekray/test/usersim/SPEED-BUGS.md`). 35: a Scan of the field worked out several steps at once (SP-91). 37:
   degenerate cavities' old samples. 40: scan curves kept over a reload. 44: flying with the mouse. 46: the speed misses left

@@ -95130,6 +95130,15 @@ function worstOf(b, op) {
 }
 /* the reflectance of a stack, as bandOf reads it */
 const reflectAt = (layers, spec) => (nm, ci) => stackR(layers, spec.n0, coatNs(spec, nm), ci, nm, spec.pol);
+/* the reflectance furthest from what is wanted, over the band and the angles judged, and where: { v, nm, deg, op, what }. op:
+   which side of the target it is on ('le': too much) */
+function judgedWorst(layers, spec) {
+  let worst = null;
+  for (const { want, band } of judgedBands(reflectAt(layers, spec), spec, bandAngles(spec), coatPoints(layers, spec)))
+    for (const op of want === 0 ? ['le'] : want === 1 ? ['ge'] : ['le', 'ge']) { const w = bandWorst(band, op), off = Math.abs(w.v - want); if (!worst || off > worst.off) worst = { ...w, op, off }; }
+  const what = { ar: 'largest R', hr: 'smallest R', split: 'R furthest from ' + spec.R + '%' }[spec.target] || 'R furthest from its target';
+  return worst && { ...worst, what };
+}
 /* The merit the Coating designer judges by and shows: coatMerit's mean square of R − target, taken by evenMean at the points
    its table and its limits are read at. An edge is taken side by side, each to its own ends (coatSides) */
 function filmMerit(layers, spec, nW, nA = 5) {
@@ -95358,6 +95367,13 @@ function splitPols(f, spec) {
   const at = d => { const c = Math.cos(d * Math.PI / 180), R = p => (100 * stackR(f.layers, spec.n0, spec.ns, c, spec.design, p)).toFixed(1); return R('s') + '% of s and ' + R('p') + '% of p at ' + specNum(d) + '°'; };
   return [...new Set([spec.theta0, spec.theta])].filter(d => d > 0).map(at).join(', ') + ', at ' + specNum(spec.design) + ' nm';
 }
+/* what so many runs can tell of the yield: from where to where, in per cent, it is to be expected 19 times in 20 when k of n
+   passed (Wilson's interval, good for few runs and near none or all) */
+function runsRange(k, n) {
+  const z = 1.96, p = k / n, m = 1 + z * z / n, c = (p + z * z / (2 * n)) / m, w = z / m * Math.sqrt(p * (1 - p) / n + z * z / (4 * n * n));
+  return [Math.max(0, k ? c - w : 0), Math.min(1, k < n ? c + w : 1)].map(v => (100 * v).toFixed(1));
+}
+const runsKnown = (k, n) => { const [a, b] = runsRange(k, n); return 'From ' + n + ' runs the yield is known to be between ' + a + '% and ' + b + '%, 19 times in 20.'; };
 /* the medium the light comes from, in words: air, or its index and that it is not air */
 const mediumText = n0 => (Math.abs(n0 - 1) < 5e-4 ? 'air' : 'a medium of n = ' + specNum(n0) + ', not air');
 /* the coating as a note for the part's optical drawing, in the manner of ISO 10110-9 (the coating marked on its
@@ -95682,13 +95698,13 @@ function specPages(PageContext, f, o, named) {
   const run = none ? null : o.tol || null;
   if (run) {
     shead(pg, 'Tolerance', 130);
-    spara(pg, 'Each layer’s thickness off by a normal error of σ = ' + run.tol.sigma + (run.tol.kind === 'rel' ? '% of the layer' : ' nm') + ', over ' + run.tol.runs + ' runs, at ' + N(s.theta0) + '°. 9 runs in 10: the value nine runs in ten do as well as or better than.');
+    spara(pg, 'Each layer’s thickness off by a normal error of σ = ' + run.tol.sigma + (run.tol.kind === 'rel' ? '% of the layer' : ' nm') + ', σ being how far a layer is typically off (two in three are within it), over ' + run.tol.runs + ' runs, at ' + N(s.theta0) + '°. 9 runs in 10: the value nine runs in ten do as well as or better than.');
     pg.y += 4;
     stable(pg, [{ label: '', w: 140 }, { label: 'Nominal', w: 110, align: 'right', mono: true }, { label: 'Median', w: 110, align: 'right', mono: true }, { label: '9 runs in 10', w: 110, align: 'right', mono: true }],
       run.rows.filter(r => r.key !== 'merit').map(r => { const l = (rows.find(q => q.key === r.key) || {}).value; return [r.label + ' (%)', nearText(100 * r.nominal, r.op, l), nearText(100 * r.median, r.op, l), limText(100 * r.nine, r.op, l)]; }));
     // the yield against page 1's limits: of the same runs (only when the run is this coating's own, as in the page)
     const Y = o.yield || null;
-    if (Y && Y.runs && Y.rows.length) { pg.y += 6; spara(pg, 'Yield: ' + runsShare(Y.pass, Y.runs) + '% of the runs (' + Y.pass + ' of ' + Y.runs + ') meet every limit on page 1.'); }
+    if (Y && Y.runs && Y.rows.length) { pg.y += 6; spara(pg, 'Yield: ' + runsShare(Y.pass, Y.runs) + '% of the runs (' + Y.pass + ' of ' + Y.runs + ') meet every limit on page 1. ' + runsKnown(Y.pass, Y.runs)); }
   }
   return pg;
 }

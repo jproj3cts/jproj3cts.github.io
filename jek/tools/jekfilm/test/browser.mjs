@@ -229,10 +229,29 @@ export async function check(pw, base, shots) {
       const fv = await p.evaluate(() => ({ plot: !!document.querySelector('svg.film-plot[aria-label^="|E|²"]'), marks: document.querySelectorAll('svg.film-plot[aria-label^="|E|²"] line.mark').length,
         rows: [...document.querySelectorAll('#filmFieldTable tbody tr th')].map(t => t.textContent), front: window.JEKfilm.field().surface }));
       await p.click('#filmFieldShow'); await p.waitForTimeout(100);
-      ok('The field in the stack, on the Tolerance tab: shut by default; shown, |E|² against depth with the interfaces marked and where it peaks', shut.card && !shut.plot && fv.plot && fv.marks >= 2 && fv.rows[0] === 'Outer surface' && fv.rows.length === 4 && fv.front > 0, JSON.stringify([shut, fv]));
+      ok('The field in the stack, on the Tolerance tab: shut by default; shown, |E|² against depth with the interfaces marked and where it peaks', shut.card && !shut.plot && fv.plot && fv.marks >= 2 && fv.rows[0] === 'Outer surface' && fv.rows.length === 4 + fv.marks - 2 && fv.front > 0, JSON.stringify([shut, fv]));
       await p.click('#tabMake'); await p.waitForTimeout(100);
       const mk = await p.evaluate(() => ({ rows: [...document.querySelectorAll('#filmLimits tbody tr')].map(r => r.querySelector('th').textContent + '|' + r.querySelector('.film-met').textContent), pdf: !!document.getElementById('filmSpecPdf'),
         note: (document.getElementById('filmDrawingNote') || {}).textContent || '' }));
+      // the words where people stop (FB-10, 23, 39, 44, 48, 67, 68)
+      {
+        const m = await p.evaluate(async () => {
+          const J = window.JEKfilm, was = J.film(), $ = s => (document.querySelector(s) || {}).textContent || '', out = {}, foot = () => $('#filmFigures tfoot'), row = l => [...document.querySelectorAll('.film-props tr')].map(r => [...r.children].map(c => c.textContent)).find(r => r[0].startsWith(l));
+          const load = (spec, layers, tab = 'design', tol = {}) => { J.load({ format: 'jekfilm', version: 1, name: 'W', spec, layers, tol }); J.tab(tab); }, three = [{ n: 1.38, d: 99 }, { n: 2.1, d: 131 }, { n: 1.63, d: 84 }];
+          load({ lo: 450, hi: 650, theta: 40, sub: { glass: 'S-LAH64' } }, three); out.ar = foot(); out.lost = row('Absorbed'); J.tab('make'); out.max = $('#filmLimits tbody tr:nth-child(2) td.mono'); J.tab('design');
+          out.sw = getComputedStyle(document.querySelector('#filmFigures tfoot td')).whiteSpace; out.wide = document.querySelector('#filmFigures').scrollWidth <= document.querySelector('#filmFigures').parentNode.clientWidth;
+          document.querySelector('.film-qsw [data-q="T"]').click(); out.T = foot(); document.querySelector('.film-qsw [data-q="R"]').click();
+          load({ target: 'hr', sub: { glass: 'N-LAK22' }, design: 2800, lo: 450, hi: 650 }, three); out.hr = foot(); out.none = row('Absorbed'); load({ target: 'split', R: 30, sub: { n: 1.5 } }, []); out.split = foot(); load({ target: 'edge', edge: 550, sub: { n: 1.5 } }, three); out.edge = foot();
+          const q = (n, i) => ({ n, d: 550 / (4 * n) }); load({ target: 'hr', sub: { n: 1.5 } }, [q(2.1), q(1.46), q(2.1), q(1.46)], 'tolerance'); if (!document.querySelector('#filmField svg')) document.getElementById('filmFieldShow').click();
+          out.field = [...document.querySelectorAll('#filmFieldTable tbody th')].map(x => x.textContent); document.getElementById('filmFieldShow').click(); out.before = $('.rt-lmain > section .rt-lsub'); await J.tolerance(); out.known = $('#filmYieldKnown'); out.after = $('.rt-lmain > section .rt-lsub'); out.key = $('.rt-lmain .film-key');
+          J.load(was); J.tab('make'); return out;
+        });
+        const good = { ar: /^Merit \S+ \(lower is better\) · largest R: ([\d.]+)%, at [\d.]+ nm and 40° · bare/, hr: / · smallest R: [\d.]+%, at [\d.]+ nm · /, split: / · R furthest from 30%: 4\.000%, at/, edge: / · R furthest from its target: [\d.]+%/, T: /T is through this one face, into the substrate/, known: /^From 200 runs the yield is known to be between [\d.]+% and [\d.]+%, 19 times in 20\. More runs narrow that\.$/, before: /^σ is how far a layer is typically off/, after: /^σ is how far a layer is typically off/, key: /5th and 95th percentiles: 9 runs in 10 are between them/ };
+        const bad = Object.entries(good).filter(([k, r]) => !r.test(m[k])).map(([k]) => k); if (good.ar.exec(m.ar) && good.ar.exec(m.ar)[1] !== m.max) bad.push('not Make it’s largest');
+        if (!(m.lost && m.lost[2] === '%' && m.none && m.none[1] === 'no data' && m.none[2] === '' && m.sw === 'normal' && m.wide)) bad.push('absorbed, or the table too wide');
+        if (m.field.join('|') !== 'Outer surface|Highest, between layers 1 (Ta2O5) and 2 (SiO2)|Highest at an interface|Between layers 1 (Ta2O5) and 2 (SiO2)|Between layers 2 (SiO2) and 3 (Ta2O5)|Between layers 3 (Ta2O5) and 4 (SiO2)|Into the substrate') bad.push('field');
+        ok('The words where people stop: the merit, the worst over the band and the angles and where, T’s one face, no data, σ, the yield’s own uncertainty, the plot’s percentiles, and a peak on a boundary in both its layers', !bad.length, JSON.stringify([bad, m]));
+      }
       const mkBox = await p.evaluate(() => ({ boxes: [...document.querySelectorAll('.rt-lmain > section')].map(x => x.getAttribute('aria-label')), parts: [...document.querySelectorAll('.rt-lmain .film-part > h3')].map(x => x.textContent) }));
       ok('The Make it tab is one box, its parts under small headings', mkBox.boxes.join() === 'Make it' && mkBox.parts.join() === 'Coating and substrate,Performance,Durability and checks,Drawing note,Files for the maker', JSON.stringify(mkBox));
       ok('The Make it tab: R and T limits with what the design gives, the drawing note, and the specification button', mk.rows.length >= 2 && mk.rows.some(r => /^T /.test(r)) && mk.pdf && /^Coating \(λ in a circle on the surface\), light from air:/.test(mk.note) && /τ\(λ\)/.test(mk.note) && /Durability: /.test(mk.note), JSON.stringify(mk));

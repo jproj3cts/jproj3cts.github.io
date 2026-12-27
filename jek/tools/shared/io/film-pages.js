@@ -1,7 +1,7 @@
 import { qwot } from '../core/coatings.js';
 import { metalNK } from '../core/metals.js';
 import { FILM_TARGETS, filmCurves, filmSpec, layerMaterial, noFigures, subLabelOf, subNoIndex, thickFringes } from '../core/film.js';
-import { MAKE_DURABILITY, drawingNote, limText, makeLimits, mediumText, nearText, noSide, runsShare, specNum, splitPols } from '../core/film-make.js';
+import { MAKE_DURABILITY, drawingNote, limText, makeLimits, mediumText, nearText, noSide, runsKnown, runsShare, specNum, splitPols } from '../core/film-make.js';
 
 /* ==========================================================================
    The coating specification: what a coater needs, the coating and the substrate it is on and no more, as a PDF of A4
@@ -160,13 +160,13 @@ function specPages(PageContext, f, o, named) {
   const run = none ? null : o.tol || null;
   if (run) {
     shead(pg, 'Tolerance', 130);
-    spara(pg, 'Each layer’s thickness off by a normal error of σ = ' + run.tol.sigma + (run.tol.kind === 'rel' ? '% of the layer' : ' nm') + ', over ' + run.tol.runs + ' runs, at ' + N(s.theta0) + '°. 9 runs in 10: the value nine runs in ten do as well as or better than.');
+    spara(pg, 'Each layer’s thickness off by a normal error of σ = ' + run.tol.sigma + (run.tol.kind === 'rel' ? '% of the layer' : ' nm') + ', σ being how far a layer is typically off (two in three are within it), over ' + run.tol.runs + ' runs, at ' + N(s.theta0) + '°. 9 runs in 10: the value nine runs in ten do as well as or better than.');
     pg.y += 4;
     stable(pg, [{ label: '', w: 140 }, { label: 'Nominal', w: 110, align: 'right', mono: true }, { label: 'Median', w: 110, align: 'right', mono: true }, { label: '9 runs in 10', w: 110, align: 'right', mono: true }],
       run.rows.filter(r => r.key !== 'merit').map(r => { const l = (rows.find(q => q.key === r.key) || {}).value; return [r.label + ' (%)', nearText(100 * r.nominal, r.op, l), nearText(100 * r.median, r.op, l), limText(100 * r.nine, r.op, l)]; }));
     // the yield against page 1's limits: of the same runs (only when the run is this coating's own, as in the page)
     const Y = o.yield || null;
-    if (Y && Y.runs && Y.rows.length) { pg.y += 6; spara(pg, 'Yield: ' + runsShare(Y.pass, Y.runs) + '% of the runs (' + Y.pass + ' of ' + Y.runs + ') meet every limit on page 1.'); }
+    if (Y && Y.runs && Y.rows.length) { pg.y += 6; spara(pg, 'Yield: ' + runsShare(Y.pass, Y.runs) + '% of the runs (' + Y.pass + ' of ' + Y.runs + ') meet every limit on page 1. ' + runsKnown(Y.pass, Y.runs)); }
   }
   return pg;
 }

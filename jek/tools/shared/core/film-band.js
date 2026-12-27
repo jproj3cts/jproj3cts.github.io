@@ -74,6 +74,15 @@ function worstOf(b, op) {
 }
 /* the reflectance of a stack, as bandOf reads it */
 export const reflectAt = (layers, spec) => (nm, ci) => stackR(layers, spec.n0, coatNs(spec, nm), ci, nm, spec.pol);
+/* the reflectance furthest from what is wanted, over the band and the angles judged, and where: { v, nm, deg, op, what }. op:
+   which side of the target it is on ('le': too much) */
+export function judgedWorst(layers, spec) {
+  let worst = null;
+  for (const { want, band } of judgedBands(reflectAt(layers, spec), spec, bandAngles(spec), coatPoints(layers, spec)))
+    for (const op of want === 0 ? ['le'] : want === 1 ? ['ge'] : ['le', 'ge']) { const w = bandWorst(band, op), off = Math.abs(w.v - want); if (!worst || off > worst.off) worst = { ...w, op, off }; }
+  const what = { ar: 'largest R', hr: 'smallest R', split: 'R furthest from ' + spec.R + '%' }[spec.target] || 'R furthest from its target';
+  return worst && { ...worst, what };
+}
 /* The merit the Coating designer judges by and shows: coatMerit's mean square of R − target, taken by evenMean at the points
    its table and its limits are read at. An edge is taken side by side, each to its own ends (coatSides) */
 export function filmMerit(layers, spec, nW, nA = 5) {

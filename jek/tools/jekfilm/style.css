@@ -115,7 +115,7 @@ html, body { margin: 0; background: var(--jek-well); }
 .film-ws .film-results thead th { font-size: 0.7rem; font-weight: 600; color: var(--jek-ink-soft); border-bottom: 1.5px solid var(--jek-line-2); }
 .film-ws .film-results tbody th { font-weight: 600; font-family: var(--jek-mono); color: var(--jek-ink); }
 .film-ws .film-results tbody td { border-bottom: 1px solid var(--jek-line); font-size: 0.85rem; }
-.film-ws .film-results tfoot td { text-align: left; font-size: 0.75rem; color: var(--jek-ink-soft); padding: 0.35rem 0.45rem 0; border: 0; }
+.film-ws .film-results tfoot td { text-align: left; white-space: normal; font-size: 0.75rem; color: var(--jek-ink-soft); padding: 0.35rem 0.45rem 0; border: 0; }
 .film-ws .film-perf { margin-top: 0.4rem; }
 .film-ws .film-layers tbody tr:nth-child(even) td, .film-ws .film-results tbody tr:nth-child(even) > * { background: color-mix(in srgb, var(--jek-well) 55%, transparent); }
 .film-ws .film-layers tbody tr:hover td, .film-ws .film-results tbody tr:hover > * { background: color-mix(in srgb, var(--jek-cyan) 9%, transparent); }
@@ -170,3 +170,5 @@ html, body { margin: 0; background: var(--jek-well); }
 .film-qsw button + button { border-left: 1px solid var(--jek-line-2); }
 .film-qsw button.on { background: var(--jek-line); color: var(--jek-ink); font-weight: 600; }
 .film-head .film-save, .film-head .film-share { display: inline-flex; align-items: center; gap: 0.35rem; }
+.film-long { max-height: 24rem; overflow: auto; }
+.film-ws .film-long tbody th.lbl { white-space: normal; }

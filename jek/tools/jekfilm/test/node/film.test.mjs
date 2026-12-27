@@ -412,3 +412,11 @@ test('the largest and the smallest over a wide band are found between the points
   const s = F.filmSpec(F.newFilm()), b = bandOf(nm => nm / 1000, s, [0], 121); assert.deepEqual([bandWorst(b, 'le').nm, bandWorst(b, 'ge').nm], [650, 450]);
   assert.ok(Number.isNaN(bandWorst(bandOf(nm => (nm > 500 ? NaN : 1), s, [0], 121), 'le').v)); assert.ok(reflectAt([], s)(550, 1) > 0.04);
 });
+test('what so many runs can tell of the yield: Wilson’s interval, against the binomial counted out', async () => {
+  const { runsKnown, runsRange } = await import('../../../shared/core/film-make.js');
+  assert.deepEqual([runsRange(169, 200), runsRange(0, 200), runsRange(200, 200), runsRange(1782, 2000)], [['78.8', '88.9'], ['0.0', '1.9'], ['98.1', '100.0'], ['87.7', '90.4']]);
+  // of all the yields there could be, the interval holds the true one about 19 times in 20
+  const lg = [0]; for (let i = 1; i <= 200; i++) lg[i] = lg[i - 1] + Math.log(i);
+  for (const p of [0.03, 0.2, 0.5, 0.845, 0.98]) { let held = 0; for (let k = 0; k <= 200; k++) { const [a, b] = runsRange(k, 200).map(Number); if (100 * p >= a - 0.05 && 100 * p <= b + 0.05) held += Math.exp(lg[200] - lg[k] - lg[200 - k] + k * Math.log(p) + (200 - k) * Math.log(1 - p)); } assert.ok(held > 0.92 && held < 0.99, p + ': ' + held); }
+  assert.equal(runsKnown(169, 200), 'From 200 runs the yield is known to be between 78.8% and 88.9%, 19 times in 20.');
+});

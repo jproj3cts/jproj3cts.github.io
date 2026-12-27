@@ -139,8 +139,10 @@ test('the 3D light runs the same wave, through the aperture and round it', () =>
       const P = ts.map((t, j) => {
         let a = 0;
         if (!v.two) { const r = m => v.rmax[j] * (m / (M - 1)) ** 2; for (let m = 1; m < M; m++) a += Math.PI * (r(m) ** 2 - r(m - 1) ** 2) * 0.5 * (v.I[j * M + m] + v.I[j * M + m - 1]); return a; }
-        for (let q = 0; q < M * M; q++) a += v.I[j * M * M + q];
-        assert.ok(!v.pack[j], 'evenly spaced'); return a * v.rmax[j] ** 2;
+        // (a map's points stand at sinh(k s) / sinh(k) of its reach, evenly for k = 0)
+        const k = v.pack[j], cell = q => { const s = 2 * q / (M - 1) - 1; return v.rmax[j] * 2 / (M - 1) * (k > 0 ? k * Math.cosh(k * s) / Math.sinh(k) : 1); };
+        for (let q = 0; q < M; q++) for (let p = 0; p < M; p++) a += v.I[(j * M + q) * M + p] * cell(q) * cell(p);
+        return a;
       });
       const cut = w0 < 1 ? 1 : 1 - Math.exp(-2);          // (the share through a 3 mm radius, the rest round it unmoved)
       const want = t => 1 - cut + cut * law(AMP * Math.sin(2 * Math.PI * f * (T - t / C))), r = ts.map((t, j) => [t, P[j] / want(t)]).filter(([t]) => t > 20), mid = r.reduce((a, [, x]) => a + x, 0) / r.length;

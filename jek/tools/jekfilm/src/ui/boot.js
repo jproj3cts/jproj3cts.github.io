@@ -36,8 +36,9 @@ installHooks({
   filmLinked: () => false, filmPlaced() {}, filmBack() {}, filmCloudShown() {}, filmMakeCards: () => [],
 });
 const kept = filmRestore();
+wireMake();   // (before the first drawing: the page may open on Make it)
 setFilm(kept || newFilm(), true);
-wireBar(); wireFiles(); wireCloud(); wireFilmAccount(); wireShare(); wireFilmData(); wireMake();
+wireBar(); wireFiles(); wireCloud(); wireFilmAccount(); wireShare(); wireFilmData();
 for (const b of document.querySelectorAll('.film-tabs [role=tab]')) b.addEventListener('click', () => setFilmTab(b.dataset.tab)); wireUsage(USAGE_CLICKS);
 document.getElementById('btnUndo').addEventListener('click', undo);
 document.getElementById('btnRedo').addEventListener('click', redo);

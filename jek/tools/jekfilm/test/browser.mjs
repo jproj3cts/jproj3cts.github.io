@@ -17,6 +17,16 @@ export async function check(pw, base, shots) {
   };
   const figures = p => p.evaluate(() => document.getElementById('filmFigures').innerText);
   try {
+    // opened again on each tab: the page as it was left, its right side drawn
+    {
+      const { p, errs } = await page(''), got = {}, want = { Design: 'Reflectance,Layers', Tolerance: 'Tolerance,Field in the stack', Make: 'Make it' };
+      for (const t of Object.keys(want)) {
+        await p.click('#tab' + t); await p.waitForTimeout(500); await p.reload(); await p.waitForSelector('#filmBody section', { timeout: 10000 }); await p.waitForTimeout(200);
+        got[t] = await p.evaluate(() => [...document.querySelectorAll('.rt-lmain > section')].map(x => x.getAttribute('aria-label')).join());
+      }
+      ok('Reloaded on each of the three tabs, the tab is there with all of its page', JSON.stringify(got) === JSON.stringify(want), JSON.stringify(got));
+      ok('Reloaded: no page errors', !errs.length, errs.join(' | ')); await p.close();
+    }
     // a number typed and entered, in a browser that reports a box's change as the box is taken off the page (Chrome 141 does)
     {
       const { p, errs } = await page('');

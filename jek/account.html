@@ -70,6 +70,12 @@
         <p class="acct-sub">Signed in, the quote form fills in your name and email for you.</p>
       </section>
 
+      <section class="acct-card" aria-labelledby="hPartner" id="partnerCard" hidden>
+        <h2 id="hPartner">Partner programme</h2>
+        <p id="partnerLine"></p>
+        <div class="acct-row"><a class="acct-btn" href="/jek/partners.html">Open the partner page</a></div>
+      </section>
+
       <section class="acct-card" aria-labelledby="hData">
         <h2 id="hData">Your data</h2>
         <div class="acct-row">
@@ -193,6 +199,12 @@
     var n = window.JEKCart ? window.JEKCart.count() : 0;
     $("cartLine").replaceChildren(document.createTextNode(n ? "Your quote cart has " + n + (n === 1 ? " item" : " items") + ": " : "Your quote cart is empty. "), el("a", { href: "/jek/cart.html" }, "Open the cart"));
     $("exportLink").href = A.API_BASE + "/v1/me/export";
+    // the partner programme, once it is open (or they are in it)
+    Promise.all([A.api("/v1/partners/programme"), A.api("/v1/partner")]).then(function (r) {
+      var p = r[1].partner, on = p && p.status !== "declined" && p.status !== "removed";
+      $("partnerCard").hidden = !(r[0].open || on);
+      $("partnerLine").textContent = on ? (p.status === "applied" ? "Your application is with us." : "Your link, clicks, subscribers and earnings.") : "Link to JEKray from your Instagram account and earn a share of the subscriptions that follow.";
+    }).catch(function () { /* an API from before it: nothing to show */ });
   }
 
   $("nameForm").addEventListener("submit", function (e) {

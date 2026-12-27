@@ -1,0 +1,350 @@
+---
+# processed by Jekyll for the shared nav (_includes/site-nav.html) and the jek.css stamp (css_v in _config.yml)
+---
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Partners | JEK Systems</title>
+<meta name="description" content="Link to JEKray from your Instagram account and earn a share of the subscriptions that come through your link.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="JEK Systems">
+<meta property="og:title" content="Partners">
+<meta property="og:description" content="Link to JEKray from your Instagram account and earn a share of the subscriptions that come through your link.">
+<meta property="og:url" content="https://jeksys.net/jek/partners.html">
+<meta property="og:image" content="https://jeksys.net/jek/assets/img/share-card.png">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+.pt-panel [hidden] { display: none !important; }
+.pt-panel ul.pt-how { padding-left: 1.3rem; margin: 0.4rem 0; }
+.pt-panel ul.pt-how li { margin-bottom: 0.35rem; }
+.pt-form label { display: block; margin: 0.8rem 0 0.25rem; font-weight: 600; }
+.pt-form input[type=text], .pt-form textarea, .pt-form select { width: 100%; box-sizing: border-box; padding: 0.5rem 0.6rem; border: 1px solid var(--jek-line-2); font: inherit; background: #fff; }
+.pt-form label.pt-check { display: flex; gap: 0.5rem; align-items: flex-start; font-weight: 400; margin: 1rem 0; }
+.pt-code { font-family: var(--jek-mono); font-size: 1.4rem; font-weight: 700; letter-spacing: 0.12em; }
+.pt-link { font-family: var(--jek-mono); font-size: 1.05rem; overflow-wrap: anywhere; }
+.pt-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr)); gap: 0.6rem; margin: 0; }
+.pt-tiles > div { border: 1px solid var(--jek-line); background: #fff; padding: 0.7rem 0.85rem; }
+.pt-tiles dt { color: var(--jek-ink-soft); font-size: 0.85rem; }
+.pt-tiles dd { margin: 0.1rem 0 0; font-size: 1.5rem; font-weight: 700; }
+.pt-bar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.6rem; }
+.pt-seg { display: inline-flex; }
+.pt-seg button { font: inherit; font-size: 0.88rem; padding: 0.35rem 0.7rem; border: 1px solid var(--jek-line-2); background: #fff; color: var(--jek-ink); cursor: pointer; margin-left: -1px; }
+.pt-seg button[aria-pressed=true] { background: var(--jek-ink); color: #fff; }
+.pt-chart { position: relative; }
+.pt-chart svg { display: block; width: 100%; height: auto; }
+.pt-tip { position: absolute; top: 0; transform: translateX(-50%); background: var(--jek-ink); color: #fff; font-size: 0.82rem; padding: 0.25rem 0.5rem; pointer-events: none; white-space: nowrap; }
+.pt-scroll { overflow-x: auto; }
+.pt-table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+.pt-table th, .pt-table td { text-align: right; padding: 0.4rem 0.5rem; border-top: 1px solid var(--jek-line); font-variant-numeric: tabular-nums; }
+.pt-table th:first-child, .pt-table td:first-child { text-align: left; }
+.pt-table thead th { border-top: 0; color: var(--jek-ink-soft); font-weight: 600; }
+</style>
+<link rel="icon" type="image/png" href="/jek/assets/img/favicon.png">
+<link rel="stylesheet" href="/jek/assets/css/jek.css?v={{ site.css_v }}">
+</head>
+<body>
+
+  {% include site-nav.html %}
+
+  <main class="main-content">
+    <h1 class="page-title">Partners</h1>
+
+    <div class="acct-panel pt-panel">
+      <p id="ptLoading" class="acct-sub">Loading…</p>
+
+      <section id="ptAbout" class="acct-card" aria-labelledby="hAbout" hidden>
+        <h2 id="hAbout">Earn from your JEKray link</h2>
+        <p id="ptPitch"></p>
+        <ul class="pt-how">
+          <li>You get a link for your bio, and can add a name to it for each post.</li>
+          <li id="ptFollowers" hidden></li>
+          <li>JEKrayPro is free on your account while you are a partner.</li>
+          <li>This page then shows your clicks, sign-ups, subscribers and earnings, by day and by post.</li>
+          <li id="ptPaid"></li>
+        </ul>
+        <p class="acct-sub">We look at each application ourselves. The full rules are in the <a href="/jek/partner-terms.html">Partner Terms</a>.</p>
+      </section>
+
+      <section id="ptClosed" class="acct-card" hidden>
+        <h2>Not open yet</h2>
+        <p>The partner programme has not opened. If you would like to hear when it does, email <a href="mailto:support@jeksys.net">support@jeksys.net</a>.</p>
+      </section>
+
+      <section id="ptDown" class="acct-card" hidden>
+        <h2>Out of reach</h2>
+        <p>The account service could not be reached just now. Please try again in a moment.</p>
+      </section>
+
+      <section id="ptOut" class="acct-card" aria-labelledby="hOut" hidden>
+        <h2 id="hOut">Sign in to apply</h2>
+        <p>Partners use the same account as JEKray. Signing in for the first time makes one.</p>
+        <div class="acct-providers">
+          <button type="button" data-signin="google">Sign in with Google</button>
+          <button type="button" data-signin="microsoft">Sign in with Microsoft</button>
+        </div>
+        <p class="acct-sub">To use an email address, sign in from <a href="/jek/tools/jekray.html">JEKray</a> first, then come back here. See our <a href="/jek/privacy.html">Privacy Policy</a>.</p>
+      </section>
+
+      <section id="ptApply" class="acct-card" aria-labelledby="hApply" hidden>
+        <h2 id="hApply">Apply</h2>
+        <p id="ptBefore" hidden></p>
+        <form class="pt-form" id="ptForm">
+          <label for="ptHandle">Your Instagram name</label>
+          <input type="text" id="ptHandle" maxlength="100" placeholder="@yourname" autocapitalize="none" autocomplete="off" spellcheck="false" required>
+          <label for="ptAudience">What you post about</label>
+          <textarea id="ptAudience" rows="3" maxlength="500"></textarea>
+          <label class="pt-check"><input type="checkbox" id="ptTerms" required> <span>I am 18 or over and accept the <a href="/jek/partner-terms.html" target="_blank" rel="noopener">Partner Terms</a>, including saying in my posts that they are ads.</span></label>
+          <button type="submit" class="acct-btn primary">Send application</button>
+          <p id="ptFormMsg" class="acct-msg err" role="alert"></p>
+        </form>
+      </section>
+
+      <section id="ptWait" class="acct-card" aria-labelledby="hWait" hidden>
+        <h2 id="hWait">One more step</h2>
+        <p>Send this code as a message to <a href="https://www.instagram.com/jeksystems/" target="_blank" rel="noopener">@jeksystems</a> from <b id="ptWaitHandle"></b>, so we know the account is yours:</p>
+        <p class="pt-code" id="ptCode"></p>
+        <p class="acct-sub">We then look at your application and email you.</p>
+      </section>
+
+      <div id="ptIn" hidden>
+        <section class="acct-card" aria-labelledby="hLink">
+          <h2 id="hLink">Your link</h2>
+          <p class="pt-link" id="ptLink"></p>
+          <div class="acct-row"><button type="button" class="acct-btn primary" id="ptCopy">Copy link</button> <span id="ptCopied" class="acct-sub" role="status"></span></div>
+          <form class="acct-row" id="ptPostForm">
+            <label class="acct-sub" for="ptPost">For one post, give it a short name and it is counted apart</label>
+            <input type="text" id="ptPost" maxlength="40" placeholder="laser-reel" autocapitalize="none" autocomplete="off" spellcheck="false">
+            <button type="submit" class="acct-btn">Copy link for this post</button>
+          </form>
+          <p class="acct-sub" id="ptRate"></p>
+        </section>
+
+        <section class="acct-card" aria-labelledby="hNumbers">
+          <h2 id="hNumbers">So far</h2>
+          <dl class="pt-tiles" id="ptTiles"></dl>
+        </section>
+
+        <section class="acct-card" aria-labelledby="hPay">
+          <h2 id="hPay">Your next payout</h2>
+          <p id="ptNext"></p>
+          <form class="pt-form" id="ptBank" hidden>
+            <label for="ptCountry" id="ptCountryLabel">The country your bank account is in</label>
+            <select id="ptCountry"></select>
+            <div class="acct-row"><button type="submit" class="acct-btn primary" id="ptBankGo">Add bank details</button></div>
+            <p class="acct-sub">Stripe, which sends the money, asks for your bank details and proof of who you are on its own pages. We never see them.</p>
+          </form>
+          <button type="button" class="acct-btn" id="ptStripe" hidden>Open my Stripe page</button>
+          <p id="ptPayMsg" class="acct-msg err" role="alert"></p>
+          <div class="pt-scroll"><table class="pt-table" id="ptPayouts" hidden><thead><tr><th scope="col">Month</th><th scope="col">Amount</th><th scope="col">State</th></tr></thead><tbody></tbody></table></div>
+        </section>
+
+        <section class="acct-card" aria-labelledby="hDays">
+          <h2 id="hDays">By day</h2>
+          <div class="pt-bar">
+            <span class="pt-seg" role="group" aria-label="What to show" id="ptWhat"></span>
+            <span class="pt-seg" role="group" aria-label="How far back" id="ptDays"></span>
+          </div>
+          <div class="pt-chart" id="ptChart"></div>
+          <details><summary class="acct-sub">Show as a table</summary><div class="pt-scroll"><table class="pt-table" id="ptDayTable"><thead></thead><tbody></tbody></table></div></details>
+        </section>
+
+        <section class="acct-card" aria-labelledby="hPosts">
+          <h2 id="hPosts">By post</h2>
+          <div class="pt-scroll"><table class="pt-table" id="ptPosts"><thead></thead><tbody></tbody></table></div>
+        </section>
+
+        <p class="acct-sub">These are totals: we never show who clicked, signed up or subscribed. A visitor counts once a day. <button type="button" class="acct-btn" id="ptLeave">Leave the programme</button></p>
+      </div>
+    </div>
+  </main>
+
+<footer>
+  <a href="/jek/">
+    <img src="/jek/assets/img/jek-logo.png" class="bottom-image" alt="JEK Systems">
+  </a>
+  <span class="copyright">&copy; 2025&ndash;2026 JEK Systems Ltd, company number 16890025</span>
+  <div class="bar6">
+    <a href="mailto:sales@jeksys.net">sales@jeksys.net</a> |
+    <a href="mailto:support@jeksys.net">support@jeksys.net</a> |
+    <a href="mailto:vendors@jeksys.net">vendors@jeksys.net</a>
+  </div>
+</footer>
+
+<script src="/jek/assets/js/cart.js?v=20261015b"></script>
+<script src="/jek/assets/js/account.js?v=20261017"></script>
+
+<script>
+(function () {
+  var A = window.JEKAccount, $ = function (id) { return document.getElementById(id); };
+  if (!A) return;                                        // www: being sent to jeksys.net
+  var P = null, me = null, mine = null, S = null, what = "clicks", days = 30;
+  var WHAT = [["clicks", "Clicks"], ["signups", "Sign-ups"], ["subs", "Subscribers"], ["earned", "Earned"]];
+  function el(tag, attrs, text) { var n = document.createElement(tag); for (var k in attrs || {}) n.setAttribute(k, attrs[k]); if (text !== undefined) n.textContent = text; return n; }
+  function pounds(p) { return "\u00a3" + (p / 100).toFixed(2); }
+  function whole(p) { return "\u00a3" + (p % 100 ? (p / 100).toFixed(2) : p / 100); }
+  function date(t, o) { return new Date(t).toLocaleDateString("en-GB", Object.assign({ timeZone: "UTC" }, o || { day: "numeric", month: "long", year: "numeric" })); }
+  function show(k, v) { return k === "earned" ? pounds(v) : String(v); }
+  function only(ids) { ["ptLoading", "ptAbout", "ptClosed", "ptDown", "ptOut", "ptApply", "ptWait", "ptIn"].forEach(function (id) { $(id).hidden = ids.indexOf(id) < 0; }); }
+  function share(x) { return x.rate + "% of what we receive from everyone who subscribes through your link, " + (x.months ? "for each one\u2019s first " + x.months + " months" : "for as long as they pay"); }
+  function row(cells) { var tr = el("tr"); cells.forEach(function (c, i) { tr.appendChild(i ? el("td", null, c) : el("th", { scope: "row" }, c)); }); return tr; }
+  function heads(cells) { var tr = el("tr"); cells.forEach(function (c) { tr.appendChild(el("th", { scope: "col" }, c)); }); return tr; }
+
+  function about() {
+    $("ptPitch").textContent = "If you post about optics, physics or engineering, link to JEKray and earn " + share(P) + ".";
+    var d = P.discount, f = $("ptFollowers");
+    f.hidden = !d;
+    if (d) f.textContent = "Your followers get " + d.percent + "% off " + (d.months === 1 ? "their first month" : d.months ? "their first " + d.months + " months" : "every month") + " on a monthly plan.";
+    $("ptPaid").textContent = "We pay your bank account at the start of each month once you have " + whole(P.min_payout) + " or more to be paid. Each payment waits " + P.hold_days + " days first, in case it is refunded.";
+  }
+
+  function tiles() {
+    var t = S.totals, box = $("ptTiles"); box.replaceChildren();
+    [["Clicks", t.clicks], ["Sign-ups", t.signups], ["Subscribers", t.subscribers], ["Paying now", t.active], ["Earned", pounds(t.earned)], ["Paid to you", pounds(t.paid)]].forEach(function (x) {
+      var d = el("div"); d.appendChild(el("dt", null, x[0])); d.appendChild(el("dd", null, String(x[1]))); box.appendChild(d);
+    });
+  }
+
+  function pay() {
+    var n = S.next, on = date(n.on), t = S.totals;
+    var line = n.enough
+      ? (n.bank ? pounds(n.amount) + " on " + on + "." : pounds(n.amount) + " is ready to be paid on " + on + ". Add your bank details to receive it.")
+      : t.waiting ? "You have " + pounds(t.waiting) + " waiting, of which " + pounds(n.amount) + " can be paid by " + on + ". Payouts start at " + whole(n.min) + "."
+        : "Nothing to be paid yet. Payouts start at " + whole(n.min) + ".";
+    $("ptNext").textContent = line;
+    $("ptBank").hidden = !!n.bank;
+    var begun = mine.bank === "unfinished";
+    $("ptCountry").hidden = $("ptCountryLabel").hidden = begun;
+    $("ptBankGo").textContent = begun ? "Finish your bank details" : "Add bank details";
+    $("ptStripe").hidden = !n.bank;
+    var tb = $("ptPayouts"); tb.hidden = !S.payouts.length;
+    tb.tBodies[0].replaceChildren.apply(tb.tBodies[0], S.payouts.map(function (p) { return row([date(p.period + "-01", { month: "long", year: "numeric" }), pounds(p.amount), p.status === "paid" ? "Paid " + date(p.paid_at, { day: "numeric", month: "short" }) : "On its way"]); }));
+  }
+
+  // one row of bars, a day each: one measure at a time, so one scale
+  function chart() {
+    var D = S.days.slice(-days), W = 640, H = 190, L = 44, R = 4, T = 26, B = 22, box = $("ptChart");
+    var top = Math.max.apply(null, D.map(function (d) { return d[what]; }));
+    var unit = what === "earned" ? 100 : 1, step = 1, k = 0, m = [1, 2, 5];
+    while (step * unit * 4 < top) { k++; step = m[k % 3] * Math.pow(10, Math.floor(k / 3)); }
+    var ticks = Math.max(1, Math.ceil(top / (step * unit))), max = ticks * step * unit;
+    var y = function (v) { return T + (H - T - B) * (1 - v / max); }, w = (W - L - R) / D.length;
+    var NS = "http://www.w3.org/2000/svg", s = function (tag, a, text) { var n = document.createElementNS(NS, tag); for (var q in a) n.setAttribute(q, a[q]); if (text) n.textContent = text; return n; };
+    var name = WHAT.filter(function (x) { return x[0] === what; })[0][1], sum = D.reduce(function (a, d) { return a + d[what]; }, 0);
+    var svg = s("svg", { viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": name + " in the last " + days + " days: " + show(what, sum) + " in all" });
+    for (var i = 0; i <= ticks; i++) {
+      var v = i * step * unit;
+      svg.appendChild(s("line", { x1: L, x2: W - R, y1: y(v), y2: y(v), stroke: i ? "rgba(0,0,0,0.1)" : "rgba(0,0,0,0.35)" }));
+      svg.appendChild(s("text", { x: L - 6, y: y(v) + 4, "text-anchor": "end", "font-size": 12, fill: "#5b5651" }, what === "earned" ? "\u00a3" + v / 100 : String(v)));
+    }
+    var gap = Math.min(2, w * 0.25), every = Math.ceil(D.length / 6);
+    var tip = el("div", { class: "pt-tip", hidden: "" });
+    D.forEach(function (d, i) {
+      var x = L + i * w, bw = Math.min(24, w - gap), bx = x + (w - bw) / 2, h = y(0) - y(d[what]), r = Math.min(4, bw / 2, h);
+      if (d[what]) svg.appendChild(s("path", { d: "M" + bx + " " + y(0) + "v" + -(h - r) + "q0 " + -r + " " + r + " " + -r + "h" + (bw - 2 * r) + "q" + r + " 0 " + r + " " + r + "v" + (h - r) + "z", fill: "#0092b2" }));
+      if ((D.length - 1 - i) % every === 0 && x > L + 10) svg.appendChild(s("text", { x: Math.min(x + w / 2, W - 18), y: H - 5, "text-anchor": "middle", "font-size": 12, fill: "#5b5651" }, date(d.day, { day: "numeric", month: "short" })));
+      var hit = s("rect", { x: x, y: 0, width: w, height: H - B, fill: "transparent" });
+      var on = function () { tip.hidden = false; tip.textContent = date(d.day, { day: "numeric", month: "short" }) + ": " + show(what, d[what]); tip.style.left = Math.min(88, Math.max(12, (100 * (x + w / 2)) / W)) + "%"; };
+      hit.addEventListener("pointerenter", on); hit.addEventListener("pointerdown", on);
+      hit.addEventListener("pointerleave", function () { tip.hidden = true; });
+      svg.appendChild(hit);
+    });
+    box.replaceChildren(svg, tip);
+    var t = $("ptDayTable");
+    t.tHead.replaceChildren(heads(["Day"].concat(WHAT.map(function (x) { return x[1]; }))));
+    t.tBodies[0].replaceChildren.apply(t.tBodies[0], D.slice().reverse().map(function (d) { return row([date(d.day, { day: "numeric", month: "short" })].concat(WHAT.map(function (x) { return show(x[0], d[x[0]]); }))); }));
+  }
+
+  function posts() {
+    var t = $("ptPosts");
+    t.tHead.replaceChildren(heads(["Post"].concat(WHAT.map(function (x) { return x[1]; }))));
+    t.tBodies[0].replaceChildren.apply(t.tBodies[0], (S.posts.length ? S.posts : [{ post: "", clicks: 0, signups: 0, subs: 0, earned: 0 }]).map(function (p) { return row([p.post || "Your main link"].concat(WHAT.map(function (x) { return show(x[0], p[x[0]]); }))); }));
+  }
+
+  function seg(id, list, now, pick) {
+    $(id).replaceChildren.apply($(id), list.map(function (x) {
+      var b = el("button", { type: "button", "aria-pressed": x[0] === now() ? "true" : "false" }, x[1]);
+      b.addEventListener("click", function () { pick(x[0]); seg(id, list, now, pick); chart(); });
+      return b;
+    }));
+  }
+
+  function dash() {
+    var on = mine.status === "active";
+    only(["ptIn"]);
+    $("ptLink").textContent = on ? mine.link.replace("https://", "") : "You have left the programme, so your link earns nothing new. What you earned is still paid.";
+    $("ptCopy").parentNode.hidden = $("ptPostForm").hidden = $("ptLeave").hidden = !on;
+    $("ptRate").textContent = "You earn " + share(mine) + ", less discounts, refunds, tax and card fees." + (on && P.discount ? " Your followers get " + P.discount.percent + "% off as they pay." : "");
+    var c = $("ptCountry");
+    if (!c.options.length) {
+      var names = window.Intl && Intl.DisplayNames ? new Intl.DisplayNames(["en-GB"], { type: "region" }) : null;
+      (P.countries || ["GB"]).map(function (k) { return [k, names ? names.of(k) : k]; }).sort(function (a, b) { return a[0] === "GB" ? -1 : b[0] === "GB" ? 1 : a[1] < b[1] ? -1 : 1; }).forEach(function (x) { c.appendChild(el("option", { value: x[0] }, x[1])); });
+    }
+    A.api("/v1/partner/stats?days=90").then(function (s) {
+      S = s; tiles(); pay(); posts();
+      seg("ptWhat", WHAT, function () { return what; }, function (v) { what = v; });
+      seg("ptDays", [[7, "7 days"], [30, "30 days"], [90, "90 days"]], function () { return days; }, function (v) { days = v; });
+      chart();
+    }).catch(function () { $("ptNext").textContent = "Your numbers could not be loaded just now. Please try again in a moment."; });
+  }
+
+  function start() {
+    A.api("/v1/partners/programme").catch(function (e) { return e.status === 404 ? { open: false } : null; }).then(function (p) {
+      if (!p) return only(["ptDown"]);
+      P = p;
+      return A.me().then(function (m) {
+        me = m;
+        if (!m) { if (!P.open) return only(["ptClosed"]); about(); return only(A.status() === "unknown" ? ["ptAbout", "ptDown"] : ["ptAbout", "ptOut"]); }
+        return A.api("/v1/partner").catch(function () { return { partner: null }; }).then(function (r) {
+          mine = r.partner;
+          if (mine && (mine.status === "active" || mine.status === "closed")) return dash();
+          if (!P.open) return only(["ptClosed"]);
+          about();
+          if (mine && mine.status === "applied") { $("ptWaitHandle").textContent = "@" + mine.handle; $("ptCode").textContent = mine.check_code; return only(["ptWait", "ptAbout"]); }
+          if (mine && mine.status === "removed") return only(["ptAbout"]);
+          $("ptBefore").hidden = !(mine && mine.status === "declined");
+          $("ptBefore").textContent = "Your last application was not taken up. You can apply again.";
+          only(["ptAbout", "ptApply"]);
+        });
+      });
+    });
+  }
+
+  Array.prototype.forEach.call(document.querySelectorAll("[data-signin]"), function (b) { b.addEventListener("click", function () { A.signIn(b.getAttribute("data-signin"), location.origin + location.pathname); }); });
+  $("ptForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var b = e.target.querySelector("button"), msg = $("ptFormMsg");
+    b.disabled = true; msg.textContent = "";
+    A.api("/v1/partner", { method: "POST", body: { handle: $("ptHandle").value, audience: $("ptAudience").value, terms: $("ptTerms").checked } })
+      .then(start).catch(function (err) { msg.textContent = err.message; }).then(function () { b.disabled = false; });
+  });
+  function copy(text) {
+    (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(function () { $("ptCopied").textContent = "Copied: " + text.replace("https://", ""); }, function () { $("ptCopied").textContent = text; });
+  }
+  $("ptCopy").addEventListener("click", function () { copy(mine.link); });
+  $("ptPostForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var t = $("ptPost").value.trim().toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^[-_]+|-+$/g, "").slice(0, 40);
+    if (t) copy(mine.link + "/" + t); else $("ptPost").focus();
+  });
+  $("ptBank").addEventListener("submit", function (e) {
+    e.preventDefault();
+    $("ptBankGo").disabled = true; $("ptPayMsg").textContent = "";
+    A.api("/v1/partner/bank", { method: "POST", body: { country: $("ptCountry").value } }).then(function (r) { location.href = r.url; })
+      .catch(function (err) { $("ptPayMsg").textContent = err.message; $("ptBankGo").disabled = false; });
+  });
+  $("ptStripe").addEventListener("click", function () {
+    $("ptPayMsg").textContent = "";
+    A.api("/v1/partner/stripe", { method: "POST" }).then(function (r) { location.href = r.url; }).catch(function (err) { $("ptPayMsg").textContent = err.message; });
+  });
+  $("ptLeave").addEventListener("click", function () {
+    if (!confirm("Leave the programme? Your link stops earning from new people and your free JEKrayPro ends. What you have earned is still paid.")) return;
+    A.api("/v1/partner", { method: "DELETE" }).then(start).catch(function (err) { $("ptPayMsg").textContent = err.message; });
+  });
+  start();
+})();
+</script>
+
+</body>
+</html>

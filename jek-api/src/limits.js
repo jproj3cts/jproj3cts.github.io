@@ -17,7 +17,7 @@ import { cookie, sha256 } from './util.js';
 
 const WRITES = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
-// The actions that call ORCID or Stripe, build a zip, send email, sign a pack, look up a team's domain, empty a bin, or delete an account.
+// The actions that call ORCID or Stripe (a partner's too), build a zip, send email, sign a pack, look up a team's domain, empty a bin, or delete an account.
 const SLOW = [
   ['POST', /^\/v1\/me\/(academic|institution)(\/(email|code))?$/],
   ['PUT', /^\/v1\/me\/password$/],
@@ -33,6 +33,7 @@ const SLOW = [
   ['POST', /^\/v1\/remind$/],
   ['POST', /^\/v1\/links$/],
   ['POST', /^\/v1\/packs\/sign$/],
+  ['POST', /^\/v1\/partner(\/(bank|stripe))?$/],
   ['POST', /^\/v1\/teams\/[^/]+\/domain(\/verify)?$/],
 ];
 
@@ -40,6 +41,8 @@ const SLOW = [
 async function bucket(req, env, path) {
   const ip = req.headers.get('CF-Connecting-IP') || 'unknown';
   if (path.startsWith('/auth/')) return [env.RL_AUTH, `ip:${ip}`];
+  if (path.startsWith('/partners/')) return [env.RL_OPS, `pd:${ip}`];
+  if (req.method === 'GET' && path.startsWith('/v1/referral/')) return [env.RL_WRITE, `rf:${ip}`];
   if (path.startsWith('/ops/')) return [env.RL_OPS, `ip:${ip}`];
   if (path.startsWith('/stripe/')) return null; // Stripe's own retries; the signature is the guard
   // a share link opened by anyone, signed in or not: held back per address, so its ids cannot be run through

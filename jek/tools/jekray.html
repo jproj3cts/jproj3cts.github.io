@@ -38970,7 +38970,8 @@ function loopRun0() {
   Map0.move(follow);
   for (const o of others) if (!follow.includes(o) && o.S.tones.length) notes.push(o.el.name + '\u2019s drive is quicker than the loop\u2019s steps (' + fmtT(dt) + ') can follow: the loop has it at its mean');
   // the run
-  const how = { x0, dt, N, fFast, tOn, cavPole, follow, seed: seedOf(key), noise: new Map() };
+  // (the noise's seed is the bench's alone, not the counts the page and each worker keep of their own: one bench, one run)
+  const how = { x0, dt, N, fFast, tOn, cavPole, follow, seed: seedOf(key.slice(ownCounts().length)), noise: new Map() };
   let run = timeRun(Sys, R0, Map0, how), end = null;
   const ran = () => !Map0.refused && !run.refused;
   if (ran()) end = Map0.exact(run.xEnd);

@@ -132,3 +132,9 @@ test('the lock played: the bench goes through the run the loop was solved over, 
     assert.equal(lockNow(), null); near(detectorReading(getEl('P')).mw, 0.4, 1e-3, 'let go');
   } finally { CLOCK.on = null; CLOCK.run = null; CLOCK.slow = false; CLOCK.follow = null; CLOCK.rate = 1; setClockT(0); loopTold(null); }
 });
+
+test('one bench, one run: opened again, its loop ends where it did to the last digit, its noise the same', () => {
+  const els = [laser('L', 0), pd('P', 0, 1000), servo({ kp: 0.5, ki: 600, ton: 0.002 })], end = () => { const Q = loopOf(getEl('S')); return [Q.u, ...Q.acts[0].x]; };
+  run(els, wires(...loop)); const first = end();
+  run(els, wires(...loop)); assert.deepEqual(end(), first);
+});

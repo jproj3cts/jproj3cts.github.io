@@ -420,3 +420,8 @@ test('what so many runs can tell of the yield: Wilson’s interval, against the 
   for (const p of [0.03, 0.2, 0.5, 0.845, 0.98]) { let held = 0; for (let k = 0; k <= 200; k++) { const [a, b] = runsRange(k, 200).map(Number); if (100 * p >= a - 0.05 && 100 * p <= b + 0.05) held += Math.exp(lg[200] - lg[k] - lg[200 - k] + k * Math.log(p) + (200 - k) * Math.log(1 - p)); } assert.ok(held > 0.92 && held < 0.99, p + ': ' + held); }
   assert.equal(runsKnown(169, 200), 'From 200 runs the yield is known to be between 78.8% and 88.9%, 19 times in 20.');
 });
+test('Choose materials uses what it is given and nothing else, but for a layer it leaves as it was', async () => {
+  const { filmMaterials } = await import('../../src/core/film-opt.js');
+  const f = F.normFilm({ spec: { lo: 450, hi: 650 }, layers: [{ n: 1.52, d: 94 }, { n: 1.52, d: 65 }, { n: 1.52, d: 84 }] }), s = F.filmSpec(f);
+  for (const only of [[1.46, 2.1], [1.38], [2.3, 1.63]]) { const o = filmMaterials(f.layers, s, { materials: only }); assert.ok(o.layers.every(L => [...only, 1.52].includes(L.n)) && o.layers.some(L => only.includes(L.n)), JSON.stringify(o.layers)); }
+});

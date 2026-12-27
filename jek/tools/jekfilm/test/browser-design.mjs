@@ -73,6 +73,23 @@ export async function checkDesign(pw, base, shots) {
       if (!least || Math.abs(+least[1] - +s.R) > 0.0011) got.push(['cannot be', s]); await shot(p, 'vcoat-cannot'); await p.click('#filmAddLayer'); s = await st(); if (s.note) got.push(['its note stayed', s]);
       ok('A preset sets its target, in one step of Undo; the V-coat is nothing at λ₀, or says the least that two layers reach', !got.length, got); await done('Presets');
     }
+    // ---------- Choose materials asks first; what is ticked is remembered; nothing ticked, nothing to choose from
+    {
+      const { p, done } = await page(), got = [], ticks = () => p.$$eval('#filmMats input', b => b.filter(x => x.checked).map(x => x.value).join()), idle = () => p.waitForFunction(() => !window.JEKfilm.working(), null, { timeout: 30000 });
+      await load(p, { spec: { lo: 450, hi: 650 }, layers: [{ n: 1.52, d: 94 }, { n: 1.52, d: 65 }] }); const was = await stack(p);
+      await p.click('#filmMaterials'); const first = await ticks(); if (first !== '1.38,1.46,1.63,2.05,2.10,2.30') got.push(['ticked at first', first]); await shot(p, 'materials');
+      if (await stack(p) !== was || await p.evaluate(() => window.JEKfilm.working())) got.push('it did not wait'); await p.getByRole('button', { name: 'Cancel' }).click(); if (await stack(p) !== was) got.push('cancelled, and changed');
+      await p.click('#filmMaterials'); for (const v of ['1.38', '1.63', '2.05', '2.10', '2.30']) await p.click('#filmMats input[value="' + v + '"]'); await p.click('#filmMats input[value="1.46"]'); const off = await p.isDisabled('#filmMatsGo');
+      await p.click('#filmMats input[value="1.46"]'); await p.click('#filmMatsGo'); await idle(); const ns = await p.evaluate(() => window.JEKfilm.film().layers.map(L => L.n)); if (!off || !ns.includes(1.46) || ns.some(n => ![1.46, 1.52].includes(n))) got.push(['only SiO2', off, ns]);
+      await p.reload(); await p.waitForSelector('#filmLayers'); await p.click('#filmMaterials'); if (await ticks() !== '1.46') got.push(['remembered', await ticks()]);
+      ok('Choose materials asks which it may use, uses those alone and remembers them in this browser', !got.length, got); await done('Choose materials');
+    }
+    // ---------- Choose materials: a plan's, before anything is asked or done
+    {
+      const { p, done } = await page(undefined, { signedIn: true, pro: false }); await p.waitForSelector('#btnAcct.in', { timeout: 5000 }).catch(() => {}); const got = [], was = await stack(p);
+      for (const id of ['filmMaterials']) { await p.click('#' + id); await p.waitForTimeout(150); const r = await p.evaluate(id => ({ asked: !!document.querySelector('#filmMats[open]'), prompt: !!document.querySelector('dialog[open]'), pro: document.getElementById(id).classList.contains('rt-proneed'), on: window.JEKfilm.working() }), id); if (r.asked || !r.prompt || !r.pro || r.on || await stack(p) !== was) got.push([id, r]); await p.evaluate(() => document.querySelectorAll('dialog[open]').forEach(d => d.close())); }
+      ok('A free account: Choose materials, marked Pro, offers the plans and does nothing', !got.length, got); await done('Gates');
+    }
   } catch (err) { ok('the design checks run to the end', false, err.stack); }
   await b.close();
   return out;

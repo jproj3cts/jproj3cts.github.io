@@ -513,8 +513,8 @@ function layersCard(spec) {
   opt.addEventListener('click', () => pressWork(opt, 'optimise', optimiseNow));
   const needle = proMark(h('button', { class: 'rt-btn', type: 'button', id: 'filmNeedle', title: 'Needle optimisation: thin layers tried at every place in the stack, the best put in and the thicknesses settled, round by round' }, 'Add layers (needle)'), 'optimise a coating');
   needle.addEventListener('click', () => pressWork(needle, 'needle', () => searchNow('needle')));
-  const mats = proMark(h('button', { class: 'rt-btn', type: 'button', id: 'filmMaterials', title: 'Each layer tried as each material of the list, keeping its optical thickness; the best kept, then the thicknesses settled' }, 'Choose materials'), 'optimise a coating');
-  mats.addEventListener('click', () => pressWork(mats, 'materials', () => searchNow('materials')));
+  const mats = proMark(h('button', { class: 'rt-btn', type: 'button', id: 'filmMaterials', title: 'Asks which materials it may use; then each layer is tried as each of them, keeping its optical thickness, the best kept and the thicknesses settled' }, 'Choose materials\u2026'), 'optimise a coating');
+  mats.addEventListener('click', () => pressWork(mats, 'materials', askMaterials));
   return workShown(section('Layers', pickLine(),
     h('div', { class: 'film-twrap' }, tbl),
     // what is done by hand, then the searches
@@ -689,10 +689,10 @@ function workStale(other) {
 }
 /* the work done on the coating as it is now, and what it comes to put in (land), if that is still the coating here: gives
    what it came to, or null when it was ended, or failed */
-async function workOn(kind, land) {
+async function workOn(kind, land, opts) {
   const b = document.getElementById(WORKS[kind].id), w = work = { kind, key: workKey(kind), run: null, words: '', shown: false, wide: b ? b.offsetWidth : 0 };
   workNote = null;
-  w.run = searchRun(kind, JSON.parse(snap()), words => { w.words = words; if (work === w && w.shown) workShown(document); });
+  w.run = searchRun(kind, JSON.parse(snap()), words => { w.words = words; if (work === w && w.shown) workShown(document); }, opts);
   workShown(document);
   setTimeout(() => { if (work === w) { w.shown = true; workShown(document); } }, WORK_SIGN);
   let out = null, why = '';
@@ -717,7 +717,7 @@ export async function tolNow() {
 }
 /* the searches beyond the thicknesses, JEKrayPro's as the optimiser is: adding layers (needle) or choosing materials;
    what one comes to is one step of Undo */
-export async function searchNow(kind) {
+export async function searchNow(kind, opts) {
   if (work) return null;
   if (!film.layers.some(L => !L.metal)) { toast('Add a dielectric layer first: there is nothing to search', true); return null; }
   if (!specKnown(filmSpec(film))) { toast(noFigures(film, filmSpec(film)) + ': there is nothing to search on', true); return null; }
@@ -725,9 +725,36 @@ export async function searchNow(kind) {
   return workOn(kind, o => {
     if (o.after < o.before) edit(f => { f.layers = o.layers; });
     track('optimise', 'film-' + kind);
-    toast(o.after < o.before ? 'Merit ' + dsFix(o.before, 3) + ' to ' + dsFix(o.after, 3) + (kind === 'needle' ? ', ' + o.layers.length + ' layers' : ', ' + (o.changed ? o.changed + (o.changed === 1 ? ' layer' : ' layers') + ' of another material' : 'the thicknesses alone'))
-      : kind === 'needle' ? 'No layer added helps: this stack is as good as a needle can make it' : 'No other material helps: these are the best of the list', o.after >= o.before);
+    const better = o.after < o.before, came = 'Merit ' + dsFix(o.before, 3) + ' to ' + dsFix(o.after, 3);
+    toast(kind === 'needle' ? (better ? came + ', ' + o.layers.length + ' layers' : 'No layer added helps: this stack is as good as a needle can make it')
+      : better ? came + ', ' + (o.changed ? o.changed + (o.changed === 1 ? ' layer' : ' layers') + ' of another material' : 'the thicknesses alone') : 'No other material helps: these are the best of those ticked', !better);
+  }, opts);
+}
+/* Choose materials asks first which it may use: the list with ticks, kept in this browser by what is not ticked (so one new
+   to the list starts ticked). "Mid index" is no material a coater has, and starts without */
+const MATS_KEY = 'jek-film-mats';
+const matsOff = () => { try { const v = JSON.parse(localStorage.getItem(MATS_KEY)); return new Set(Array.isArray(v) ? v : ['1.70']); } catch (err) { return new Set(['1.70']); } };
+const searchMats = () => COAT_MATERIALS.map(([v, t]) => ({ key: v, text: t, m: +v }));
+function askMaterials() {
+  // (nothing to search, or no plan for it: said before anything is asked)
+  if (!film.layers.some(L => !L.metal) || !specKnown(filmSpec(film))) { searchNow('materials'); return; }
+  if (!designPro('optimise a coating')) return;
+  let dlg = document.getElementById('filmMats');
+  if (!dlg) { dlg = h('dialog', { class: 'rt-dialog', id: 'filmMats', 'aria-labelledby': 'filmMatsTitle' }); document.body.append(dlg); }
+  const off = matsOff(), all = searchMats(), go = h('button', { class: 'rt-btn primary', type: 'button', id: 'filmMatsGo' }, 'Choose from these');
+  const boxes = all.map(q => h('input', { type: 'checkbox', value: q.key, checked: off.has(q.key) ? null : '' })), any = () => { go.disabled = !boxes.some(b => b.checked); };
+  for (const b of boxes) b.addEventListener('change', any);
+  any();
+  go.addEventListener('click', () => {
+    const not = boxes.filter(b => !b.checked).map(b => b.value);
+    try { localStorage.setItem(MATS_KEY, JSON.stringify(not)); } catch (err) { /* this visit only */ }
+    dlg.close(); searchNow('materials', { materials: all.filter(q => !not.includes(q.key)).map(q => q.m) });
   });
+  dlg.replaceChildren(h('h2', { id: 'filmMatsTitle' }, 'Which materials may it use?'),
+    h('p', null, 'Each layer is tried as each of those ticked, and any layer may change. One stays as it is where none of them does better.'),
+    h('div', { class: 'film-matlist' }, ...all.map((q, i) => h('label', null, boxes[i], ' ' + q.text))),
+    h('div', { class: 'rt-actions' }, h('button', { class: 'rt-btn', type: 'button', onclick: () => dlg.close() }, 'Cancel'), go));
+  dlg.showModal();
 }
 /* the optimiser, JEKrayPro's: the thicknesses searched from where they stand */
 export async function optimiseNow() {

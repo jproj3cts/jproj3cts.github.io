@@ -9,12 +9,12 @@ import { FILM_SEARCH, materialSteps, needleSteps, within } from './film-opt.js';
    The work that takes its time, as steps: the thicknesses optimised, layers added, materials chosen, and the tolerance run
    with what its yield is counted from. The worker (worker/main.js) goes through them, or, where none can be started, the
    page a few at a time (page/film-search.js): the same steps, so the same figures. It is asked for with the coating as
-   plain data; each step is how far it has come, which jobWords puts in words.
+   plain data, and what the work is to go by (opts: the materials it may use); each step is how far it has come, which jobWords puts in words.
    ========================================================================== */
-export function* filmJob(kind, f) {
+export function* filmJob(kind, f, opts) {
   const spec = filmSpec(f);
   if (kind === 'needle') return yield* needleSteps(f.layers, spec);
-  if (kind === 'materials') return yield* materialSteps(f.layers, spec);
+  if (kind === 'materials') return yield* materialSteps(f.layers, spec, opts || {});
   if (kind !== 'tolerance') return yield* coatOptimising(f.layers, spec, FILM_SEARCH);
   // each run judged, as it is made, as Make it judges the design
   const N = coatPoints(f.layers, spec), all = f.tol.runs, vals = [];

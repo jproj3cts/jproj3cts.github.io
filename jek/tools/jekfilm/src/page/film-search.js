@@ -18,8 +18,8 @@ function searchWorker() {
   return SW.w;
 }
 const endWorker = () => { if (SW.w) SW.w.terminate(); SW.w = null; };
-async function onPage(kind, film, tell, over) {
-  const steps = filmJob(kind, film);
+async function onPage(kind, film, opts, tell, over) {
+  const steps = filmJob(kind, film, opts);
   for (;;) {
     await new Promise(r => setTimeout(r, 0));
     if (over()) return null;
@@ -29,18 +29,18 @@ async function onPage(kind, film, tell, over) {
     tell(jobWords(kind, s.value));
   }
 }
-/* one piece of work: kind (core/film-jobs.js) on a copy of the coating as plain data; tell(words) now and then. Gives
+/* one piece of work: kind (core/film-jobs.js) on a copy of the coating as plain data, opts what it is to go by; tell(words) now and then. Gives
    { result: a promise of what it came to, null once stopped, stop() } */
-export function searchRun(kind, film, tell) {
+export function searchRun(kind, film, tell, opts) {
   let over = false, done, failed;
   const result = new Promise((res, rej) => { done = v => { over = true; res(v); }; failed = err => { over = true; rej(err); }; });
-  const here = () => { onPage(kind, film, tell, () => over).then(done, failed); }, w = searchWorker();
+  const here = () => { onPage(kind, film, opts, tell, () => over).then(done, failed); }, w = searchWorker();
   if (!w) here();
   else {
     w.onmessage = e => { const m = e.data; if (m.words) tell(m.words); else if (m.err) failed(new Error(m.err)); else done(m.out); };
     // (it could not be started: the page does it, now and from now on)
     w.onerror = e => { e.preventDefault(); endWorker(); SW.failed = true; if (!over) here(); };
-    w.postMessage({ kind, film });
+    w.postMessage({ kind, film, opts });
   }
   return { result, stop() { if (over) return; endWorker(); done(null); } };
 }

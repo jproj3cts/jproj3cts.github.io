@@ -34,8 +34,8 @@ behind it 5 (5) in 19 screens (27).
 
 | No | Where | What | Seen by | State |
 |---|---|---|---|---|
-| W23 | Contact, terms, footer | JEK Systems Ltd and its number are on the Contact page alone; the University Order Form leaves the supplier's legal name blank | E6 | to agree (legal page) |
-| W24 | JEKray prices | "Free" holds no account and free account in one paragraph | E2 | to agree |
+| W23 | Contact, terms, footer | JEK Systems Ltd and its number are on the Contact page alone; the University Order Form leaves the supplier's legal name blank | E6 | fixed (owner, 27 Dec 2026) |
+| W24 | JEKray prices | "Free" holds no account and free account in one paragraph | E2 | fixed (owner, 27 Dec 2026) |
 | W25 | Prices, terms | Pro and University in the prices are Individual and Institutional in the terms | E6 | to agree (legal page) |
-| W26 | Photodetector | The picture passes for a finished product until its page is read | F1, E9 | to agree |
+| W26 | Photodetector | The picture passes for a finished product until its page is read | F1, E9 | fixed (owner, 27 Dec 2026) |
 | W27 | "Check I qualify" (Academic) | Opens JEKray's plans, which say nothing of students in the copy (prices do not load there) | E2 | to check on the live site |

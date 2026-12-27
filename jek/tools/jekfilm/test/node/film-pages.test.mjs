@@ -46,7 +46,7 @@ test('any number of layers, with and without a tolerance run: every layer once a
 test('the reflectance plot draws the limits on R and no other: the V-coat’s curve is not flat under its limit on T', () => {
   for (const slug of ['vcoat-1064', 'bbar-visible', 'hr-1064', 'splitter-45', 'longpass-600']) {
     const f = load(slug), pages = pagesOf(f, false), p = pages.find(q => q.text.some(x => x.t === 'Reflectance against wavelength'));
-    const R = p.lines.filter(l => l.dash && l.pts.length === 2 && l.pts[0][1] === l.pts[1][1] && l.pts[1][0] - l.pts[0][0] > 100);
+    const R = p.lines.filter(l => l.dash && l.pts.length === 2 && l.pts[0][1] === l.pts[1][1] && l.pts[1][0] - l.pts[0][0] > 40);
     assert.equal(R.length, 2, slug + ': its two limits on R');
     // an anti-reflection coating's curve fills some of the plot's height
     if (f.spec.target !== 'ar') continue;
@@ -61,5 +61,14 @@ test('the medium the light comes from is named in the order, the drawing note an
     const at = t.indexOf('Verification'), lines = t.slice(at + 1, t.indexOf('Drawing note'));
     assert.match(lines.join(' '), sample); assert.match(t[t.indexOf('Drawing note') + 1], note);
     for (const q of p.text.filter(x => /^Coating \(λ/.test(x.t))) assert.ok(48 + q.t.length * 0.6 * q.size < 547, 'the note’s first line fits');
+  }
+});
+test('an edge’s limits are drawn on their own side of it, and named over no more than the band', () => {
+  // [the band, the edge, which side passes]: the reflected side's limit and the passed side's, from and to, in nm
+  for (const [spec, refl, pass] of [[{ passBelow: false }, [450, 588], [612, 750]], [{ passBelow: true }, [612, 750], [450, 588]], [{ passBelow: false, edge: 800 }, [450, 750], null], [{ passBelow: true, edge: 420 }, [450, 750], null]]) {
+    const was = load('longpass-600'), f = normFilm({ ...was, spec: { ...was.spec, ...spec } }), p = pagesOf(f, false)[1], g = p.lines.find(l => !l.dash && l.pts.length === 121).pts;
+    const nm = x => 450 + 300 * (x - g[0][0]) / (g[120][0] - g[0][0]), got = p.lines.filter(l => l.dash && l.pts.length === 2 && l.pts[1][0] - l.pts[0][0] > 40).map(l => l.pts.map(q => Math.round(nm(q[0]))));
+    assert.deepEqual(got, [refl, pass].filter(Boolean), JSON.stringify(spec));
+    const where = pagesOf(f, false)[0].text.map(q => q.t), at = where.findIndex(t => /reflected side/.test(t)); assert.equal(where[at + 1], refl.join('–') + ' nm');
   }
 });

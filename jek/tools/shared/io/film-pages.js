@@ -114,7 +114,7 @@ export function filmSpecRecs(PageContext, f, o) {
   sroom(pg, 212);
   const series = [{ label: 'R at ' + s.theta0 + '°', ink: '#0077a8', xs: C.nms, ys: C.R0.map(v => 100 * v) }];
   if (C.Rt) series.push({ label: 'R at ' + s.theta + '°', ink: '#d9531e', xs: C.nms, ys: C.Rt.map(v => 100 * v) });
-  for (const [i, r] of rows.filter(q => q.q === 'R').entries()) series.push({ label: i ? '' : 'limits', ink: '#888', dash: true, xs: [s.lo, s.hi], ys: [r.value, r.value] });
+  for (const [i, r] of rows.filter(q => q.q === 'R').entries()) series.push({ label: i ? '' : 'limits', ink: '#888', dash: true, xs: r.on, ys: [r.value, r.value] });
   const top = Math.min(100, Math.max(0.005, 1.15 * Math.max(...series.flatMap(q => q.ys).filter(isFinite))));
   splot(pg, FP_M, 240, 190, { title: 'Reflectance against wavelength', xTitle: 'wavelength (nm)', yTitle: 'R (%)', xr: [s.lo, s.hi], yr: [s.target === 'hr' ? Math.max(0, Math.floor(Math.min(100, ...series.flatMap(q => q.ys).filter(isFinite)) - 1)) : 0, top], series });
   splot(pg, FP_M + 259, 240, 190, { title: 'Reflectance against angle at ' + s.design + ' nm', xTitle: 'angle of incidence (deg)', yTitle: 'R (%)', xr: [0, 89], yr: [0, 100],

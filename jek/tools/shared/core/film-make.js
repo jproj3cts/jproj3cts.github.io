@@ -57,14 +57,14 @@ const up = v => { if (Number.isNaN(v)) return NaN; if (!(v > 1e-9)) return 0.01;
 const down = v => pctIn(Math.floor(v * 10 + 1e-6) / 10, 1);
 const mean = a => a.reduce((x, y) => x + y, 0) / (a.length || 1);
 /* (no index of the substrate somewhere in the band or at λ₀: nothing the design gives, no default, and no limit met)
-   the requirement rows for the coating: [{ key, q ('R' | 'T'), label, op ('le' | 'ge'), value, auto, design, ok, where }] */
+   the requirement rows for the coating: [{ key, q ('R' | 'T'), label, op ('le' | 'ge'), value, auto, design, ok, where, on: [from, to] nm }] */
 export function makeLimits(f, spec, make) {
   const L = f.layers, pc = v => 100 * v, set = (make && make.limits) || {};
   const rows = [], known = coatKnown(spec);
-  const row = (key, label, op, design, dflt, where) => {
+  const row = (key, label, op, design, dflt, where, on = [spec.lo, spec.hi]) => {
     if (!known) design = dflt = NaN;
     const value = set[key] !== undefined ? set[key] : dflt;
-    rows.push({ key, q: label[0], label, op, value, auto: set[key] === undefined, design, ok: op === 'le' ? design <= value + 1e-9 : design >= value - 1e-9, where });
+    rows.push({ key, q: label[0], label, op, value, auto: set[key] === undefined, design, ok: op === 'le' ? design <= value + 1e-9 : design >= value - 1e-9, where, on });
   };
   const band = spec.lo + '–' + spec.hi + ' nm';
   if (spec.target === 'ar' || spec.target === 'hr') {
@@ -84,13 +84,14 @@ export function makeLimits(f, spec, make) {
     const off = 0.02 * spec.edge, reflBelow = !spec.passBelow, side = coatSides(spec);
     const refl = sampleR(L, spec, side.refl).map(pc);
     const pass = sampleR(L, spec, side.pass).map(pc);
-    const rw = reflBelow ? spec.lo + '–' + Math.round(spec.edge - off) + ' nm' : Math.round(spec.edge + off) + '–' + spec.hi + ' nm';
-    const pw = reflBelow ? Math.round(spec.edge + off) + '–' + spec.hi + ' nm' : spec.lo + '–' + Math.round(spec.edge - off) + ' nm';
-    if (refl.length) row('refl', 'R min, reflected side', 'ge', Math.min(...refl), Math.min(90, down(Math.min(...refl) - 1)), rw);
+    // each side as far as the band goes
+    const under = [spec.lo, Math.min(spec.hi, spec.edge - off)], over = [Math.max(spec.lo, spec.edge + off), spec.hi], words = r => (r === under ? r[0] + '–' + (r[1] < spec.hi ? Math.round(r[1]) : r[1]) : (r[0] > spec.lo ? Math.round(r[0]) : r[0]) + '–' + r[1]) + ' nm';
+    const ro = reflBelow ? under : over, po = reflBelow ? over : under, rw = words(ro), pw = words(po);
+    if (refl.length) row('refl', 'R min, reflected side', 'ge', Math.min(...refl), Math.min(90, down(Math.min(...refl) - 1)), rw, ro);
     if (pass.length) {
-      row('pass', 'R max, passed side', 'le', Math.max(...pass), Math.max(5, up(Math.max(...pass) * 1.2)), pw);
+      row('pass', 'R max, passed side', 'le', Math.max(...pass), Math.max(5, up(Math.max(...pass) * 1.2)), pw, po);
       const T = sampleR(L, spec, side.pass, 'T').map(pc);
-      row('tpass', 'T min, passed side', 'ge', Math.min(...T), Math.min(90, down(Math.min(...T) - 1)), pw);
+      row('tpass', 'T min, passed side', 'ge', Math.min(...T), Math.min(90, down(Math.min(...T) - 1)), pw, po);
     }
   }
   return rows;

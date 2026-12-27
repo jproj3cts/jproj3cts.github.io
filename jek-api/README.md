@@ -226,7 +226,8 @@ Turning these on: `npm run deploy`. No migration and no new secret. The pages ca
 
 ## Turning on the partner programme
 
-`src/partners.js`, migration 0026, `jek/partners.html`. Off until `PARTNERS_ON` is `"1"`; everything below can be done with it off.
+`src/partners.js`, migration 0026, `jek/partners.html`. Off until `PARTNERS_ON` is `"1"`; all but the last step is done with it off, and the
+site may be published before the API: the page then says the programme has not opened.
 Payouts are by hand: at the start of a month `SUPPORT_EMAIL` gets an email for each partner owed £20 or more, with a button to press
 once it has been paid from the bank; the partner is emailed to ask for their bank details, and again when it is marked as paid.
 
@@ -236,7 +237,10 @@ once it has been paid from the bank; the partner is emailed to ask for their ban
    plans only, in place of the box for a promotion code.
 4. The 30 days' wait and the £20 are also in `jek/partner-terms.html`: change both together. The rate is `PARTNER_RATE`, `PARTNER_MONTHS`.
 5. `npm run migrate:remote`, then `npm run deploy`, then publish the site (`_redirects` sends `jeksys.net/r/…` to the API).
-6. Buy a plan through a partner's link in Stripe's test mode, and refund it, before opening: this was tested against a stand-in only.
+6. Try it against Stripe's test mode before opening: it was tested against a stand-in only. On your own computer, put in `.dev.vars`
+   `PARTNERS_ON="1"`, the test mode's `STRIPE_SECRET_KEY`, and the `STRIPE_WEBHOOK_SECRET` that `stripe listen --forward-to
+   localhost:8787/stripe/webhook` prints; the test mode needs prices with the same lookup keys. Approve a partner, buy a plan as someone else
+   through `localhost:8787/r/<name>`, see it on the partner's page, then refund it and see it taken back.
 7. Set `PARTNERS_ON = "1"` and deploy again.
 
 **Payouts by Stripe instead** (`PARTNER_PAYOUTS = "stripe"`), when there are too many to do by hand. Mark every payout already paid

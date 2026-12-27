@@ -259,4 +259,5 @@ html, body { margin: 0; background: var(--jek-well); }
 .film-tools .film-more { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 0.05rem; padding: 0.25rem 0.6rem; text-align: left; line-height: 1.25; font-weight: 400; }
 .film-more b { font-size: 0.82rem; font-weight: 600; }
 .film-more small { font-size: 0.74rem; color: var(--jek-ink-soft); }
+.film-ws .film-aim { margin: 0.45rem 0 0; }
 .film-twrap + .rt-lsub { margin-top: 0.45rem; }

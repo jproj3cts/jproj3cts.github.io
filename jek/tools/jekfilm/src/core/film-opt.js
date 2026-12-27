@@ -2,18 +2,16 @@ import { COAT_MATERIALS, filmLayerOf, hasFilm, layerOf } from '../../../shared/c
 import { filmMatCrystal, filmMatRange, sameFilm } from '../../../shared/core/film-index.js';
 import { FILM_MATS } from '../../../shared/core/film-mats.js';
 import { coatOptimising, toEnd } from '../../../shared/core/coatdesign.js';
-import { filmMerit } from '../../../shared/core/film-band.js';
+import { FILM_SEARCH } from './film-aim.js';
 
 /* ==========================================================================
    Beyond the thicknesses: the optimiser that adds layers (needle optimisation) and the one that chooses each layer's
-   material. Both work on the dielectric layers only (a metal stays as it is), on the merit core/coatdesign.js judges
-   by (filmMerit), and end with the thicknesses settled by its Nelder–Mead. Each is written as steps (coatdesign.js toEnd) that say how
+   material. Both work on the dielectric layers only (a metal stays as it is), on what the search aims at
+   (opts.aim, core/film-aim.js: the merit, unless there are limits given), and end with the thicknesses settled by its Nelder–Mead. Each is written as steps (coatdesign.js toEnd) that say how
    far it has come; what runs them, off the page's thread, is core/film-jobs.js. They go by a merit read at fewer points,
    for speed; the merit each tells of (before, after, and as it goes) is the page's own, at all of them, and it is by that
    that a step is kept, and a search has helped or not. The two are never compared with each other.
    ========================================================================== */
-/* how the thicknesses are settled here: by the page's merit, read at 25 wavelengths and three angles on the way */
-export const FILM_SEARCH = { merit: filmMerit };
 const sameLayers = L => L.map(x => layerOf(x, x.d));
 /* a search's steps gone through inside another's, each told as say(step) */
 export function* within(steps, say) { for (;;) { const s = steps.next(); if (s.done) return s.value; yield say(s.value); } }
@@ -48,8 +46,8 @@ export function withoutThin(layers) {
 export const filmNeedle = (layers, spec, opts) => toEnd(needleSteps(layers, spec, opts));
 export function* needleSteps(layers, spec, opts = {}) {
   const mats = (opts.materials || needleMaterials(layers, spec)).map(ofMat), maxLayers = opts.maxLayers || Math.max(layers.length + 10, 12), rounds = opts.rounds || 8;
-  const merit = L => filmMerit(L, spec, 25, spec.theta > (spec.theta0 || 0) ? 3 : 1);
-  let cur = sameLayers(layers), fCur = merit(cur), said = filmMerit(cur, spec);
+  const aim = opts.aim || FILM_SEARCH, merit = L => aim.merit(L, spec, 25, spec.theta > (spec.theta0 || 0) ? 3 : 1);
+  let cur = sameLayers(layers), fCur = merit(cur), said = aim.merit(cur, spec);
   const before = said;
   let added = 0;
   for (let r = 0; r < rounds && cur.length + 1 <= maxLayers; r++) {
@@ -67,16 +65,19 @@ export function* needleSteps(layers, spec, opts = {}) {
         if (pl.split) { const h = cur[pl.at]; L.splice(pl.at, 1, layerOf(h, h.d / 2), needle, layerOf(h, h.d / 2)); }
         else L.splice(pl.at, 0, needle);
         const f = merit(L);
-        if (f < fCur && (!best || f < best.f)) best = { f, L };
+        // (at a stack held between limits no thin layer helps before the rest have moved: the best is tried whether it does or not)
+        if ((f < fCur || said > 1) && (!best || f < best.f)) best = { f, L };
       }
     }
     if (!best) break;
-    const o = yield* within(coatOptimising(best.L, spec, { ...FILM_SEARCH, rounds: 2 }), q => say((q.round - 1 + q.part) / q.of));
+    const o = yield* within(coatOptimising(best.L, spec, { ...aim, rounds: 2 }), q => say((q.round - 1 + q.part) / q.of));
     const L = withoutThin(o.layers);
-    const now = filmMerit(L, spec);
+    const now = aim.merit(L, spec);
     if (!(now < said * 0.999)) break;
     added += L.length - cur.length; cur = L; fCur = merit(L); said = now;
   }
+  // (limits still missed: the thicknesses alone may come nearer)
+  if (said > 1) { const o = yield* within(coatOptimising(cur, spec, aim), q => ({ round: rounds, of: rounds, part: (q.round - 1 + q.part) / q.of, layers: cur.length, merit: said })); if (o.after < said) { cur = o.layers; said = o.after; } }
   return { layers: cur, before, after: said, added };
 }
 /* The materials chosen: each dielectric layer tried as each material of the list, keeping its optical thickness (so a
@@ -86,10 +87,15 @@ export function* needleSteps(layers, spec, opts = {}) {
 export const filmMaterials = (layers, spec, opts) => toEnd(materialSteps(layers, spec, opts));
 export function* materialSteps(layers, spec, opts = {}) {
   const mats = (opts.materials || (hasFilm(layers) ? filmsFor(spec) : COAT_MATERIALS.map(m => +m[0]))).map(ofMat), passes = opts.passes || 3;
-  const merit = L => filmMerit(L, spec, 25, spec.theta > (spec.theta0 || 0) ? 3 : 1);
-  let cur = sameLayers(layers), fCur = merit(cur), said = filmMerit(cur, spec);
-  const before = said;
+  // With limits given and one missed, the first pass goes by the merit alone, which is a smoother way to the materials that do well, and the rest by the
+  // limits; the best on the way by what is aimed at is what counts. (quick: each try told by the points of the search alone, as reading a limit's own
+  // wavelengths out takes longer than the try)
+  const aim = opts.aim || FILM_SEARCH, limits = aim !== FILM_SEARCH, quick = limits ? { ...aim, merit: (L, s, nW = 25, nA = 3) => aim.merit(L, s, nW, nA) } : aim, nA = spec.theta > (spec.theta0 || 0) ? 3 : 1;
+  const before = aim.merit(sameLayers(layers), spec), first = limits && before > 1;
+  let cur = sameLayers(layers), top = { L: cur, v: before }, said = before, fCur = 0;
   for (let pass = 0; pass < passes; pass++) {
+    const by = first && !pass ? FILM_SEARCH : aim, near = first && !pass ? FILM_SEARCH : quick, merit = L => by.merit(L, spec, 25, nA);
+    if (!pass || first && pass === 1) { fCur = merit(cur); said = by.merit(cur, spec); }
     let any = false;
     for (let i = 0; i < cur.length; i++) {
       if (cur[i].metal) continue;
@@ -97,16 +103,18 @@ export function* materialSteps(layers, spec, opts = {}) {
       for (const m of mats) {
         if (sameFilm(m, cur[i])) continue;
         const L = cur.slice(); L[i] = layerOf(m, cur[i].d * cur[i].n / m.n);
-        const o = yield* within(coatOptimising(L, spec, { merit: filmMerit, rounds: 1, maxIt: 40 * L.length, nW: 15 }), () => ({ pass: pass + 1, of: passes, layer: i + 1, layers: cur.length, merit: said }));
+        const o = yield* within(coatOptimising(L, spec, { ...near, rounds: 1, maxIt: 40 * L.length, nW: 15 }), () => ({ pass: pass + 1, of: passes, layer: i + 1, layers: cur.length, merit: said }));
         const f = merit(o.layers);
         if (f < fCur * 0.995 && (!best || f < best.f)) best = { f, L: o.layers };
       }
-      const now = best ? filmMerit(best.L, spec) : said;
+      const now = best ? by.merit(best.L, spec) : said;
       if (now < said) { cur = best.L; fCur = best.f; said = now; any = true; }
     }
-    if (!any) break;
+    if (limits) { const v = by === aim ? said : aim.merit(cur, spec); if (v < top.v) top = { L: cur, v }; }
+    if (!any && by === aim) break;
   }
-  const o = yield* within(coatOptimising(cur, spec, FILM_SEARCH), q => ({ settling: (q.round - 1 + q.part) / q.of, merit: said }));
+  if (limits) { cur = top.L; said = top.v; }
+  const o = yield* within(coatOptimising(cur, spec, aim), q => ({ settling: (q.round - 1 + q.part) / q.of, merit: said }));
   if (o.after < said) { cur = o.layers; said = o.after; }
   return { layers: cur, before, after: said, changed: cur.filter((L, i) => !sameFilm(L, layers[i])).length };
 }

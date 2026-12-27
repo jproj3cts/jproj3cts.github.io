@@ -6,7 +6,8 @@ import { filmMerit } from '../../../shared/core/film-band.js';
 import { coatOptimise } from '../../../shared/core/coatdesign.js';
 import { withFilms } from '../../../shared/core/coatings.js';
 import { ownR } from './fixed/own-stack.mjs';
-import { FILM_SEARCH, filmMaterials } from '../../src/core/film-opt.js';
+import { FILM_SEARCH } from '../../src/core/film-aim.js';
+import { filmMaterials } from '../../src/core/film-opt.js';
 import { filmStarts, startSteps, startsOf } from '../../src/core/film-starts.js';
 
 /* the mean square of R − want square on over the band, by the admittance carried from the substrate and the trapezoid's rule at 2001 points */

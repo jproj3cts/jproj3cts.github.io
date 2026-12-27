@@ -23,6 +23,7 @@
   "../../shared/core/glass-cat.js",
   "../../shared/core/film.js",
   "core/layer-edit.js",
+  "core/film-aim.js",
   "core/film-opt.js",
   "core/film-starts.js",
   "core/film-jobs.js",

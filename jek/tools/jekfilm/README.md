@@ -51,6 +51,9 @@ benches that use it. Served as `jek/tools/jekfilm.html`, built from the sources 
   `src/worker/entry.js`), ended to stop it, and where none can be started the page takes the same steps a few at a time.
   `src/ui/designer.js` (`workOn`) puts the result in only on the coating it was started from. The page's
   Content-Security-Policy has `worker-src 'self' blob:` for it.
+- What a search aims at is `src/core/film-aim.js`'s: `FILM_SEARCH`, the merit alone, with no limit given (to the last bit what it was: `test/node/fixed/searches.json`), else
+  `filmAim`: 1 and the largest miss in per cent while a limit is missed, by `makeLimits`, and the merit once none is. On the way it is the merit plus a smooth
+  norm of the misses at the points read, so that the simplex has a slope to follow; `learn` adds the places the settled stack still misses at.
 - Every box for a number is `src/ui/num-box.js`'s, which reads it by `src/core/typed.js`. A number outside what the box can hold (`within`: `film.js` `FILM_WITHIN`,
   `film-tol.js` `TOL_WITHIN`, the ranges a file is put right to as well) is refused, never the nearest one taken, and the box stays marked (`refusals`) till something good
   or Escape. `endMoved` keeps a range's width when one end is typed past the other.

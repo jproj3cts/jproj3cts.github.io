@@ -21,6 +21,7 @@ import { hushTyped, toast } from './bar.js';
 import { endMoved, numBox, refusalsGone, takeTyped } from './num-box.js';
 import { ownFilm } from './own-film.js';
 import { stackField } from '../core/film-field.js';
+import { aimCame } from '../core/film-aim.js';
 import { FILM_THIN, filmsFor } from '../core/film-opt.js';
 import { FILM_LAYERS_MAX, insertLayer, moveLayers, ofMaterial, quarterOf, repeatLayers, rescaled } from '../core/layer-edit.js';
 import { placeNow, placeSplit, placeStep } from '../../../shared/core/bench-place.js';
@@ -645,7 +646,12 @@ function layersCard(spec) {
       h('button', { class: 'rt-btn', type: 'button', id: 'filmAddLayer', onclick: () => { if (film.layers.length < FILM_LAYERS_MAX) edit(f => { f.layers.push(...withFilms(coatPreset('mgf2', f.spec.design), f.spec.design)); }); else toast('A coating holds ' + FILM_LAYERS_MAX + ' layers, and this one has them all', true); } }, 'Add layer'),
       h('button', { class: 'rt-btn', type: 'button', onclick: () => edit(f => { for (const L of f.layers) if (!L.metal) L.d = quarterOf(L, f.spec.design); }) }, 'All quarter waves'), pre),
     presetNote.length ? h('p', { class: 'film-warn', id: 'filmPresetNote', role: 'status' }, presetNote.join(' ')) : null,
-    h('div', { class: 'film-tools film-searches' }, opt, h('div', { class: 'film-mores', role: 'group', 'aria-label': 'Other searches' }, starts, needle, mats), workLine()), ...indexLines(spec)));
+    h('div', { class: 'film-tools film-searches' }, opt, h('div', { class: 'film-mores', role: 'group', 'aria-label': 'Other searches' }, starts, needle, mats), workLine()), aimLine(), ...indexLines(spec)));
+}
+/* what the searches aim at, in a few words */
+function aimLine() {
+  const n = Object.keys(film.make.limits).length ? makeLimits(film, filmSpec(film), film.make).length : 0;
+  return h('p', { class: 'rt-lsub film-aim', id: 'filmAim' }, n ? 'They aim to meet ' + (n === 1 ? 'the limit' : 'the ' + n + ' limits') + ' you gave, then for the lowest merit.' : 'They aim for the lowest merit, as no limits are given.');
 }
 /* ---------- the field in the stack: an optional view, shut until asked for; how it is looked at is this browser's, not
    the coating's (nothing of it is saved in the file) ---------- */
@@ -788,7 +794,7 @@ const WORKS = {
   materials: { id: 'filmMaterials', name: 'Choose materials', tab: 'Design' }, tolerance: { id: 'filmTolRun', name: 'The tolerance run', tab: 'Tolerance' },
 };
 let work = null, workNote = null;                      // work: { kind, key, run, words, shown, wide }
-const workKey = kind => (kind === 'tolerance' ? tolKey() : JSON.stringify([film.spec, film.layers]));
+const workKey = kind => (kind === 'tolerance' ? tolKey() : JSON.stringify([film.spec, film.layers, film.make.limits, film.make.bands || null]));      // (a search aims at the limits given)
 export const filmWork = () => (work ? { kind: work.kind, words: work.words, shown: work.shown } : null);
 const workLine = () => h('span', { class: 'film-working', id: 'filmWorking' });
 /* the buttons and the line beside them, in a card or on the page, as the work stands (drawn over, never the page again: a
@@ -839,9 +845,9 @@ function offerWork(w) {
   if (w.kind === 'tolerance') { filmTol = { key: w.key, ...o }; workNote = { tab: W.tab, text: 'The tolerance run ended before your change, and is of the coating as it was: Undo brings both back, or run it again.' }; }
   else if (!(o.after < o.before)) workNote = { tab: W.tab, text: W.name + ' ended before your change, and had found nothing better.' };
   else {
-    const merits = 'merit ' + dsFix(o.before, 3) + ' to ' + dsFix(o.after, 3);
+    const merits = cameTo(o, was).replace(/^[ML]/, c => c.toLowerCase());
     workNote = { tab: W.tab, text: W.name + ' ended before your change, for the coating as it was: ' + merits + '.', act: { label: 'Put it in instead of the change', fn: () => {
-      workNote = null; edit(f => { f.spec = was.spec; f.layers = o.layers; }); toast(W.name + ' put in: ' + merits + '. Undo brings your change back');
+      workNote = null; edit(f => { f.spec = was.spec; f.layers = o.layers; f.make = { ...f.make, limits: was.make.limits, bands: was.make.bands }; }); toast(W.name + ' put in: ' + merits + '. Undo brings your change back');
     } } };
   }
   toast(workNote.text + (workNote.act ? ' It can still be put in, beside the buttons' : ''));
@@ -865,6 +871,8 @@ async function workOn(kind, land, opts) {
   render();
   return out;
 }
+/* what a search came to on a coating (f), in words, with how many of its limits are met */
+const cameTo = (o, f) => aimCame(o, makeLimits({ ...f, layers: o.layers }, filmSpec(f), f.make));
 /* a layer too thin to make, marked in its row; those a search has left are said with what it came to */
 const tooThin = L => !L.metal && L.d < FILM_THIN;
 const thinWords = layers => { const k = layers.flatMap((L, i) => (tooThin(L) ? [i + 1] : [])); return k.length ? '. Layer' + (k.length > 1 ? 's ' : ' ') + k.join(', ') + (k.length > 1 ? ' are' : ' is') + ' under ' + FILM_THIN + ' nm, too thin to make' : ''; };
@@ -887,7 +895,7 @@ export async function searchNow(kind, opts) {
   return workOn(kind, o => {
     if (o.after < o.before) edit(f => { f.layers = o.layers; });
     track('optimise', 'film-' + kind);
-    const better = o.after < o.before, came = 'Merit ' + dsFix(o.before, 3) + ' to ' + dsFix(o.after, 3);
+    const better = o.after < o.before, came = cameTo(o, film);
     toast((kind === 'needle' ? (better ? came + ', ' + o.layers.length + ' layers' : 'No layer added helps: this stack is as good as a needle can make it')
       : kind === 'starts' ? (!better ? 'Nothing better from ' + o.starts + ' starts: the coating stays as it was' : came + (o.from > 1 ? ', the best of ' + o.starts + ' starts' : ': of ' + o.starts + ' starts, the best was from where the thicknesses stood'))
         : better ? came + ', ' + (o.changed ? o.changed + (o.changed === 1 ? ' layer' : ' layers') + ' of another material' : 'the thicknesses alone') : 'No other material helps: these are the best of those ticked') + (better ? thinWords(o.layers) : ''), !better);
@@ -937,6 +945,6 @@ export async function optimiseNow() {
   return workOn('optimise', o => {
     edit(f => { f.layers = o.layers; });
     track('optimise', 'film-thicknesses');
-    toast('Merit ' + dsFix(o.before, 3) + ' to ' + dsFix(o.after, 3) + ' in ' + o.evals + ' tries' + thinWords(o.layers));
+    toast(cameTo(o, film) + (Object.keys(film.make.limits).length ? ', in ' : ' in ') + o.evals + ' tries' + thinWords(o.layers));
   });
 }

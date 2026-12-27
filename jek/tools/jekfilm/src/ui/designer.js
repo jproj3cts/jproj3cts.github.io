@@ -21,7 +21,7 @@ import { hushTyped, toast } from './bar.js';
 import { endMoved, numBox, refusalsGone, takeTyped } from './num-box.js';
 import { ownFilm } from './own-film.js';
 import { stackField } from '../core/film-field.js';
-import { aimCame } from '../core/film-aim.js';
+import { aimCame, aimStays } from '../core/film-aim.js';
 import { FILM_THIN, filmsFor } from '../core/film-opt.js';
 import { FILM_LAYERS_MAX, insertLayer, moveLayers, ofMaterial, quarterOf, repeatLayers, rescaled } from '../core/layer-edit.js';
 import { placeNow, placeSplit, placeStep } from '../../../shared/core/bench-place.js';
@@ -878,8 +878,8 @@ async function workOn(kind, land, opts) {
 }
 /* what a search came to on a coating (f), in words, with how many of its limits are met */
 const foundRows = (o, f) => makeLimits({ ...f, layers: o.layers }, filmSpec(f), f.make), cameTo = (o, f) => aimCame(o, foundRows(o, f));
-/* which limits it could not go by, for the end of those words */
-const leftOut = (o, f) => { const not = unjudgedWords(foundRows(o, f)); return not ? '. ' + not : ''; };
+/* which limits it could not go by, for the end of those words; and that it found nothing it could do ('' when it did) */
+const leftOut = (o, f) => { const not = unjudgedWords(foundRows(o, f)); return not ? '. ' + not : ''; }, staysAs = (o, f) => aimStays(o, foundRows(o, f));
 /* a layer too thin to make, marked in its row; those a search has left are said with what it came to */
 const tooThin = L => !L.metal && L.d < FILM_THIN;
 const thinWords = layers => { const k = layers.flatMap((L, i) => (tooThin(L) ? [i + 1] : [])); return k.length ? '. Layer' + (k.length > 1 ? 's ' : ' ') + k.join(', ') + (k.length > 1 ? ' are' : ' is') + ' under ' + FILM_THIN + ' nm, too thin to make' : ''; };
@@ -902,10 +902,10 @@ export async function searchNow(kind, opts) {
   return workOn(kind, o => {
     if (o.after < o.before) edit(f => { f.layers = o.layers; });
     track('optimise', 'film-' + kind);
-    const better = o.after < o.before, came = cameTo(o, film);
-    toast((kind === 'needle' ? (better ? came + ', ' + o.layers.length + ' layers' : 'No layer added helps: this stack is as good as a needle can make it')
+    const better = o.after < o.before, came = cameTo(o, film), stays = staysAs(o, film);
+    toast((stays || (kind === 'needle' ? (better ? came + ', ' + o.layers.length + ' layers' : 'No layer added helps: this stack is as good as a needle can make it')
       : kind === 'starts' ? (!better ? 'Nothing better from ' + o.starts + ' starts: the coating stays as it was' : came + (o.from > 1 ? ', the best of ' + o.starts + ' starts' : ': of ' + o.starts + ' starts, the best was from where the thicknesses stood'))
-        : better ? came + ', ' + (o.changed ? o.changed + (o.changed === 1 ? ' layer' : ' layers') + ' of another material' : 'the thicknesses alone') : 'No other material helps: these are the best of those ticked') + (better ? thinWords(o.layers) : '') + leftOut(o, film), !better);
+        : better ? came + ', ' + (o.changed ? o.changed + (o.changed === 1 ? ' layer' : ' layers') + ' of another material' : 'the thicknesses alone') : 'No other material helps: these are the best of those ticked')) + (better ? thinWords(o.layers) : '') + leftOut(o, film), !better);
   }, opts);
 }
 /* Choose materials asks first which it may use: the list with ticks, kept in this browser by what is not ticked (so one new
@@ -952,6 +952,6 @@ export async function optimiseNow() {
   return workOn('optimise', o => {
     edit(f => { f.layers = o.layers; });
     track('optimise', 'film-thicknesses');
-    toast(cameTo(o, film) + (Object.keys(film.make.limits).length ? ', in ' : ' in ') + o.evals + ' tries' + thinWords(o.layers) + leftOut(o, film));
+    toast((staysAs(o, film) || cameTo(o, film)) + (Object.keys(film.make.limits).length ? ', in ' : ' in ') + o.evals + ' tries' + thinWords(o.layers) + leftOut(o, film));
   });
 }

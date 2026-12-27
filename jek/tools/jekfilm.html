@@ -2082,7 +2082,7 @@ function toEnd(steps) { for (;;) { const s = steps.next(); if (s.done) return s.
    thickness at the design wavelength), from where they stand, with restarts. Returns the layers as improved, and the
    merit before and after; the indices are left as they are (choose them, then let the thicknesses settle). opts.merit: what
    it is judged by, coatMerit unless given (the Coating designer's filmMerit); opts.learn(layers), told of the best at the end of a round, says whether the
-   merit has changed for it; opts.close, the share of the merit within which a simplex is done (else as near as numbers go). Its steps
+   merit has changed for it; opts.mend(start, out, before, after), { layers, value, again }, a stack to have in place of the one come to (again: said of the result); opts.close, the share of the merit within which a simplex is done (else as near as numbers go). Its steps
    (coatOptimising) each say { round, of, part: how much of the round's tries at most are made }. */
 const coatOptimise = (layers, spec, opts) => toEnd(coatOptimising(layers, spec, opts));
 function* coatOptimising(layers, spec, opts) {
@@ -2129,8 +2129,9 @@ function* coatOptimising(layers, spec, opts) {
   }
   // before and after on the one sampling the designer reports (the search's is coarser); never a stack worse than the start
   const start = layers.map(L => layerOf(L, isFinite(L.d) ? L.d : +scale(L).toFixed(3))), before = merit(start, spec);
-  const out = layers.map((L, i) => layerOf(L, +best[i].toFixed(3))), after = merit(out, spec);
-  return after <= before ? { layers: out, before, after, evals } : { layers: start, before, after: before, evals };
+  let again = false, out = layers.map((L, i) => layerOf(L, +best[i].toFixed(3))), after = merit(out, spec);
+  if (opts.mend) { const m = opts.mend(start, out, before, after); if (m) { out = m.layers; after = m.value; again = m.again; } }
+  return after <= before ? { layers: out, before, after, evals, ...(again ? { again } : {}) } : { layers: start, before, after: before, evals, ...(again ? { again } : {}) };
 }
 /* a JEKfilm coating (a .jekfilm's data) as a face's coating: its stack at its design wavelength, named; src, when
    given ({ id, v }: the cloud coating and its version), links the face to it. The substrate and the angles judged are
@@ -7686,13 +7687,16 @@ const rescaled = (layers, from, to) => layers.map(L => (L.metal ? { ...L } : { .
    them all, each over its own wavelengths and the angles judged, R and T; then a lower merit without missing one.
    One number says how far a stack has come (aim.merit with no points given), and it is what every step is kept by and what the page tells before and
    after: the merit (at most 1) of a stack that meets them all, else 1 and its largest miss in per cent of the light, by the figures
-   Make it judges by. A limit the design cannot be judged by is left out. On the way, over a thickness at a time, the search needs a slope to follow and no step: it goes by the merit plus
+   Make it judges by; and AIM_BROKE more when it breaks a limit that the coating it started from meets, so that no such stack is ever kept in place of one that does not.
+   A limit the design cannot be judged by is left out. On the way, over a thickness at a time, the search needs a slope to follow and no step: it goes by the merit plus
    AIM_PULL times the misses at the points it reads (a norm that is nearly the largest of them, but bends smoothly from one to another), each limit held in by AIM_IN of
    the room it leaves, as the points miss a little between them. Where the settled stack still misses one, the place it does is read from then on (learn).
+   Most searches break nothing on that way. One that does is gone through again (film-opt.js aimOptimising) with the limits met at the start held: these have a pull of their own then, AIM_KEEP times that of the rest,
+   and are held in by twice what they are still broken by besides. What breaks one all the same is taken back towards where it came from, as far as it has to be (mend).
    ========================================================================== */
 const FILM_SEARCH = { merit: filmMerit };
-const AIM_PULL = 10, AIM_NORM = 8, AIM_IN = 0.01, AIM_SOFT = 0.003, AIM_LEARN = 12, AIM_CLOSE = 1e-5;
-const largest = v => Math.max(0.001, Math.ceil((v - 1) * 1000 - 1e-6) / 1000).toFixed(3) + '%';
+const AIM_PULL = 10, AIM_NORM = 8, AIM_IN = 0.01, AIM_SOFT = 0.003, AIM_LEARN = 12, AIM_CLOSE = 1e-5, AIM_BROKE = 1000, AIM_KEEP = 20;
+const largest = v => Math.max(0.001, Math.ceil((v > AIM_BROKE ? v - AIM_BROKE - 1 : v - 1) * 1000 - 1e-6) / 1000).toFixed(3) + '%';
 const missOf = r => (limitMet(r.design, r.op, r.value) ? 0 : Math.abs(r.design - r.value));
 /* the number in words: a miss as it is, to three decimals and never less than it is, or the merit */
 const aimWords = v => (v > 1 ? 'largest miss of a limit ' + largest(v) : 'merit ' + dsFix(v, 3));
@@ -7703,11 +7707,16 @@ function aimCame({ before, after }, rows) {
   if (!of) return merits;
   return before <= 1 ? merits + ', with ' + all : 'Largest miss of a limit ' + largest(before) + ' to ' + (after > 1 ? largest(after) + ', with ' + met + ' of ' + of + ' met' : 'none, with ' + all + ': merit ' + dsFix(after, 3));
 }
+/* that it did nothing, as whatever comes nearer to a limit missed breaks one that is met (rows: of the coating as it stands); '' when that is not how it ended */
+function aimStays({ before, after }, rows) {
+  const met = rows.filter(r => r.ok).map(r => r.label);
+  return before > 1 && !(after < before) && met.length ? 'Nothing found comes nearer without breaking ' + andList(met) + ', which ' + (met.length > 1 ? 'are' : 'is') + ' met: the coating stays as it was' : '';
+}
 function filmAim(f, spec) {
   const limits = makeLimits(f, spec, f.make).filter(r => !r.why).map(r => {
     const room = r.op === 'le' ? r.value : 100 - r.value, s = r.op === 'le' ? 1 : -1;
     // (as R, or T, a share of the light: s v is to be at most `most`)
-    return { key: r.key, q: r.q, s, most: s * r.value / 100 - AIM_IN * room / 100, mean: /mean/.test(r.key), on: r.on, part: r.own || r.fixed ? null : r.key === 'refl' ? 'refl' : /pass$/.test(r.key) ? 'pass' : 'band' };
+    return { key: r.key, q: r.q, s, most: s * r.value / 100 - AIM_IN * room / 100, mean: /mean/.test(r.key), on: r.on, kept: r.ok, more: 0, part: r.own || r.fixed ? null : r.key === 'refl' ? 'refl' : /pass$/.test(r.key) ? 'pass' : 'band' };
   });
   if (!limits.length) return FILM_SEARCH;
   const own = limits.filter(L => !L.part), grids = new Map(), seen = [];
@@ -7726,8 +7735,9 @@ function filmAim(f, spec) {
     const T = !!P0.T, val = (q, R, t) => (q === 'R' ? R : T ? t : 1 - R);
     // [angle][wavelength] of what is read besides
     const at = more.length ? P0.t.map(t => more.map(nm => { const R = read(nm, Math.cos(P0.deg(t, nm) * Math.PI / 180)); return [R, read.T]; })) : null, single = seen.map(p => { const R = read(p.nm, Math.cos(p.deg * Math.PI / 180)); return [R, read.T]; });
-    let sum = 0; const miss = v => { if (v > 0) sum += v ** AIM_NORM; };
+    let sum = 0, kept = 0;
     for (const L of limits) {
+      const miss = v => { v += L.more; if (v > 0) { if (holding && L.kept) kept += v ** AIM_NORM; else sum += v ** AIM_NORM; } };
       const parts = L.part ? r.parts.filter(p => p.key === L.part) : r.parts;
       if (L.mean) {
         // the mean at each angle read
@@ -7747,18 +7757,32 @@ function filmAim(f, spec) {
       if (!L.part) more.forEach((nm, i) => { if (nm >= L.on[0] && nm <= L.on[1]) for (let k = 0; k < N; k++) miss(L.s * val(L.q, ...at[k][i]) - L.most); });
       seen.forEach((p, i) => { if (p.key === L.key) miss(L.s * val(L.q, ...single[i]) - L.most); });
     }
-    const out = sum ** (1 / AIM_NORM);
-    return readMerit(r) + AIM_PULL * (out && out * out / (out + AIM_SOFT));
+    const pull = s => { const out = s ** (1 / AIM_NORM); return out && out * out / (out + AIM_SOFT); };
+    return readMerit(r) + AIM_PULL * (pull(sum) + AIM_KEEP * pull(kept));
   }
   const rowsOf = layers => makeLimits({ ...f, layers }, spec, f.make).filter(r => !r.why);
-  const whole = layers => { const most = Math.max(...rowsOf(layers).map(missOf)); return most > 0 ? 1 + most : filmMerit(layers, spec); };
+  let holding = false;
+  const held = new Map(limits.filter(L => L.kept).map(L => [L.key, L]));
+  const whole = layers => { const rows = rowsOf(layers), most = Math.max(...rows.map(missOf)); return most > 0 ? 1 + most + (rows.some(r => !r.ok && held.has(r.key)) ? AIM_BROKE : 0) : filmMerit(layers, spec); };
   return {
     close: AIM_CLOSE,
     merit: (layers, s, nW, nA) => (nW ? near(layers, nW, nA) : whole(layers)),
+    // from start, which breaks nothing that was met, towards out, which does: the best of the way between them by the exact figures, tried closer about it, or start itself
+    mend(start, out, before, after) {
+      if (after <= AIM_BROKE || before > AIM_BROKE) return null;
+      const first = !holding; holding = true;
+      const at = t => { const L = start.map((x, i) => layerOf(x, +(x.d + t * (out[i].d - x.d)).toFixed(3))); return { layers: L, value: whole(L), t }; };
+      let best = { layers: start, value: before, t: 0 }; const take = t => { const m = at(t); if (m.value < best.value) best = m; };
+      for (let k = 1; k < 8; k++) take(k / 8);
+      for (let step = 1 / 16; step > 1e-3; step /= 2) { const t = best.t; take(t + step); if (best.t === t && t > 0) take(t - step); }
+      return { ...best, again: first };
+    },
     learn(layers) {
       const more = rowsOf(layers).filter(r => missOf(r) > 0 && r.at && r.at.nm !== undefined && !seen.some(p => p.key === r.key && Math.abs(p.nm - r.at.nm) < 1e-3 && Math.abs(p.deg - r.at.deg) < 1e-3));
+      let tighter = false;
+      if (holding) for (const r of rowsOf(layers)) { const L = held.get(r.key), by = missOf(r); if (L && by > 0) { L.more += 2 * by / 100; tighter = true; } }
       for (const r of more) { seen.push({ key: r.key, nm: r.at.nm, deg: r.at.deg }); if (seen.length > AIM_LEARN) seen.shift(); }
-      return more.length > 0;
+      return tighter || more.length > 0;
     },
   };
 }
@@ -7773,6 +7797,13 @@ function filmAim(f, spec) {
 const sameLayers = L => L.map(x => layerOf(x, x.d));
 /* a search's steps gone through inside another's, each told as say(step) */
 function* within(steps, say) { for (;;) { const s = steps.next(); if (s.done) return s.value; yield say(s.value); } }
+/* the thicknesses settled (coatOptimising) by what is aimed at: again, with what was met held, when that was broken on the way, and the better of the two */
+function* aimOptimising(layers, spec, aim) {
+  const o = yield* coatOptimising(layers, spec, aim);
+  if (!o.again) return o;
+  const more = coatOptimising(layers, spec, aim);
+  for (;;) { const s = more.next(); if (s.done) return { ...(s.value.after < o.after ? s.value : o), evals: o.evals + s.value.evals }; yield { ...s.value, round: s.value.of + s.value.round, of: 2 * s.value.of }; }
+}
 /* A material here is what a layer is of: { n, mat }, mat a film (core/film-index.js), or an index alone. Coatings of fixed
    indices are searched among fixed indices, as they always were; one with a film in it, among the published films
    whose tables cover the band and λ₀ (a crystal's is no film's, and is left out) */
@@ -7828,14 +7859,14 @@ function* needleSteps(layers, spec, opts = {}) {
       }
     }
     if (!best) break;
-    const o = yield* within(coatOptimising(best.L, spec, { ...aim, rounds: 2 }), q => say((q.round - 1 + q.part) / q.of));
+    const o = yield* within(aimOptimising(best.L, spec, { ...aim, rounds: 2 }), q => say((q.round - 1 + q.part) / q.of));
     const L = withoutThin(o.layers);
     const now = aim.merit(L, spec);
     if (!(now < said * 0.999)) break;
     added += L.length - cur.length; cur = L; fCur = merit(L); said = now;
   }
   // (limits still missed: the thicknesses alone may come nearer)
-  if (said > 1) { const o = yield* within(coatOptimising(cur, spec, aim), q => ({ round: rounds, of: rounds, part: (q.round - 1 + q.part) / q.of, layers: cur.length, merit: said })); if (o.after < said) { cur = o.layers; said = o.after; } }
+  if (said > 1) { const o = yield* within(aimOptimising(cur, spec, aim), q => ({ round: rounds, of: rounds, part: (q.round - 1 + q.part) / q.of, layers: cur.length, merit: said })); if (o.after < said) { cur = o.layers; said = o.after; } }
   return { layers: cur, before, after: said, added };
 }
 /* The materials chosen: each dielectric layer tried as each material of the list, keeping its optical thickness (so a
@@ -7872,7 +7903,7 @@ function* materialSteps(layers, spec, opts = {}) {
     if (!any && by === aim) break;
   }
   if (limits) { cur = top.L; said = top.v; }
-  const o = yield* within(coatOptimising(cur, spec, aim), q => ({ settling: (q.round - 1 + q.part) / q.of, merit: said }));
+  const o = yield* within(aimOptimising(cur, spec, aim), q => ({ settling: (q.round - 1 + q.part) / q.of, merit: said }));
   if (o.after < said) { cur = o.layers; said = o.after; }
   return { layers: cur, before, after: said, changed: cur.filter((L, i) => !sameFilm(L, layers[i])).length };
 }
@@ -7891,7 +7922,7 @@ const filmStarts = (layers, spec, opts) => toEnd(startSteps(layers, spec, opts))
 function* startSteps(layers, spec, opts = {}) {
   const of = opts.starts || startsOf(layers), rnd = seededRng(opts.seed || 1), nm = spec.design, aim = opts.aim || FILM_SEARCH;
   let merit = aim.merit(layers, spec), from = 1;
-  const before = merit, go = (L, k, o) => within(coatOptimising(L, spec, { ...aim, ...o }), q => ({ start: k, of, part: (q.round - 1 + q.part) / q.of, merit }));
+  const before = merit, go = (L, k, o) => within(aimOptimising(L, spec, { ...aim, ...o }), q => ({ start: k, of, part: (q.round - 1 + q.part) / q.of, merit }));
   let best = yield* go(layers, 1);
   merit = best.after;
   const first = merit;
@@ -7919,7 +7950,7 @@ function* filmJob(kind, f, opts) {
   if (kind === 'needle') return yield* needleSteps(f.layers, spec, { aim: filmAim(f, spec) });
   if (kind === 'materials') return yield* materialSteps(f.layers, spec, { ...opts, aim: filmAim(f, spec) });
   if (kind === 'starts') return yield* startSteps(f.layers, spec, { aim: filmAim(f, spec) });
-  if (kind !== 'tolerance') return yield* coatOptimising(f.layers, spec, filmAim(f, spec));
+  if (kind !== 'tolerance') return yield* aimOptimising(f.layers, spec, filmAim(f, spec));
   // each run judged, as it is made, as Make it judges the design
   const all = f.tol.runs, vals = [];
   const { stacks, ...result } = yield* within(filmTolerancing(f.layers, spec, f.tol, (L, reading) => vals.push(runValues(f, spec, L, reading, f.make))), n => ({ runs: all, part: n / all }));
@@ -11970,8 +12001,8 @@ async function workOn(kind, land, opts) {
 }
 /* what a search came to on a coating (f), in words, with how many of its limits are met */
 const foundRows = (o, f) => makeLimits({ ...f, layers: o.layers }, filmSpec(f), f.make), cameTo = (o, f) => aimCame(o, foundRows(o, f));
-/* which limits it could not go by, for the end of those words */
-const leftOut = (o, f) => { const not = unjudgedWords(foundRows(o, f)); return not ? '. ' + not : ''; };
+/* which limits it could not go by, for the end of those words; and that it found nothing it could do ('' when it did) */
+const leftOut = (o, f) => { const not = unjudgedWords(foundRows(o, f)); return not ? '. ' + not : ''; }, staysAs = (o, f) => aimStays(o, foundRows(o, f));
 /* a layer too thin to make, marked in its row; those a search has left are said with what it came to */
 const tooThin = L => !L.metal && L.d < FILM_THIN;
 const thinWords = layers => { const k = layers.flatMap((L, i) => (tooThin(L) ? [i + 1] : [])); return k.length ? '. Layer' + (k.length > 1 ? 's ' : ' ') + k.join(', ') + (k.length > 1 ? ' are' : ' is') + ' under ' + FILM_THIN + ' nm, too thin to make' : ''; };
@@ -11994,10 +12025,10 @@ async function searchNow(kind, opts) {
   return workOn(kind, o => {
     if (o.after < o.before) edit(f => { f.layers = o.layers; });
     track('optimise', 'film-' + kind);
-    const better = o.after < o.before, came = cameTo(o, film);
-    toast((kind === 'needle' ? (better ? came + ', ' + o.layers.length + ' layers' : 'No layer added helps: this stack is as good as a needle can make it')
+    const better = o.after < o.before, came = cameTo(o, film), stays = staysAs(o, film);
+    toast((stays || (kind === 'needle' ? (better ? came + ', ' + o.layers.length + ' layers' : 'No layer added helps: this stack is as good as a needle can make it')
       : kind === 'starts' ? (!better ? 'Nothing better from ' + o.starts + ' starts: the coating stays as it was' : came + (o.from > 1 ? ', the best of ' + o.starts + ' starts' : ': of ' + o.starts + ' starts, the best was from where the thicknesses stood'))
-        : better ? came + ', ' + (o.changed ? o.changed + (o.changed === 1 ? ' layer' : ' layers') + ' of another material' : 'the thicknesses alone') : 'No other material helps: these are the best of those ticked') + (better ? thinWords(o.layers) : '') + leftOut(o, film), !better);
+        : better ? came + ', ' + (o.changed ? o.changed + (o.changed === 1 ? ' layer' : ' layers') + ' of another material' : 'the thicknesses alone') : 'No other material helps: these are the best of those ticked')) + (better ? thinWords(o.layers) : '') + leftOut(o, film), !better);
   }, opts);
 }
 /* Choose materials asks first which it may use: the list with ticks, kept in this browser by what is not ticked (so one new
@@ -12044,7 +12075,7 @@ async function optimiseNow() {
   return workOn('optimise', o => {
     edit(f => { f.layers = o.layers; });
     track('optimise', 'film-thicknesses');
-    toast(cameTo(o, film) + (Object.keys(film.make.limits).length ? ', in ' : ' in ') + o.evals + ' tries' + thinWords(o.layers) + leftOut(o, film));
+    toast((staysAs(o, film) || cameTo(o, film)) + (Object.keys(film.make.limits).length ? ', in ' : ' in ') + o.evals + ' tries' + thinWords(o.layers) + leftOut(o, film));
   });
 }
 /* ==========================================================================

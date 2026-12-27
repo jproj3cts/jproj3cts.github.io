@@ -6,7 +6,7 @@ import { filmSpec, normFilm } from '../../../shared/core/film.js';
 import { filmMerit } from '../../../shared/core/film-band.js';
 import { makeLimits } from '../../../shared/core/film-make.js';
 import { toEnd } from '../../../shared/core/coatdesign.js';
-import { aimCame, aimWords, filmAim, FILM_SEARCH } from '../../src/core/film-aim.js';
+import { aimCame, aimStays, aimWords, filmAim, FILM_SEARCH } from '../../src/core/film-aim.js';
 import { filmJob } from '../../src/core/film-jobs.js';
 import { ownR } from './fixed/own-stack.mjs';
 
@@ -56,4 +56,23 @@ test('a limit that cannot be judged is left out of a search and never said to be
     const o = toEnd(filmJob(kind, none)); assert.deepEqual(o, toEnd(filmJob(kind, bare)), kind); assert.match(aimCame(o, rowsOf(none, o.layers)), /^Merit \S+ to \S+$/);
     const p = toEnd(filmJob(kind, one)); assert.deepEqual(p, toEnd(filmJob(kind, only)), kind); assert.match(aimCame(p, rowsOf(one, p.layers)), /with (the limit met|0 of 1 met)/);
   }
+});
+/* ---------- a limit met at the start is met at the end (FB-131) ---------- */
+const nir = o => ({ spec: { lo: 957.6, hi: 1170.4, design: 1064, edge: 1064, passBelow: false, pol: 'p', R: 40, ...o.spec }, layers: o.d.map((d, i) => ({ mat: i % 2 ? 'SiO2' : 'Ta2O5', n: i % 2 ? 1.4626 : 2.0598, d })), make: { limits: o.limits, bands: o.bands } });
+test('no search breaks a limit that was met, nor ends further from those that were not', () => {
+  // (each broke one when it went by the largest miss alone: R max on the passed side, T min, R max on the passed side over its own wavelengths)
+  const all = [nir({ spec: { target: 'edge' }, d: [148.87, 69.35, 86.2], limits: { refl: 29.19, pass: 18.72 } }), nir({ spec: { target: 'split', theta: 30 }, d: [78.75, 100.52, 120.86, 123.75, 167.87, 62.15, 46.15], limits: { min: 1.38, max: 37.08, tmin: 70.37, lamlo: 10.59, lamhi: 0 } }),
+    longpass({ limits: { refl: 90, pass: 8 }, bands: { pass: [620, 680] } })];
+  let nearer = 0;
+  for (const d of all) for (const kind of KINDS) {
+    const f = normFilm(d), was = rowsOf(f, f.layers), o = toEnd(filmJob(kind, f)), now = rowsOf(f, o.layers), said = kind + ' ' + JSON.stringify(d.make.limits) + ': ' + now.map(r => r.key + ' ' + r.design);
+    assert.ok(was.some(r => r.ok) && was.some(r => !r.ok)); was.forEach((r, i) => assert.ok(!r.ok || now[i].ok, said + ', broken: ' + r.key)); assert.ok(miss(now) <= miss(was) && Math.abs(o.after - 1 - miss(now)) < 1e-9 || !miss(now), said); if (miss(now) < miss(was) - 0.5) nearer++;
+  }
+  assert.ok(nearer >= 11, 'and most come nearer: ' + nearer);
+});
+test('where nothing can be done without breaking one the coating stays, and it is said', () => {
+  // (one wavelength, R as it is asked to be at least and half that at most)
+  const d = { spec: { target: 'split', lo: 550, hi: 550, design: 550 }, layers: [{ n: 2.1, d: 40 }, { n: 1.46, d: 60 }] }, R = rowsOf(normFilm({ ...d, make: { limits: { min: 1 } } }), d.layers)[0].design, f = normFilm({ ...d, make: { limits: { min: R, max: R / 2 } } });
+  for (const kind of KINDS) { const o = toEnd(filmJob(kind, f)); assert.deepEqual(o.layers.map(L => [L.n, L.d]), f.layers.map(L => [L.n, L.d]), kind); assert.equal(aimStays(o, rowsOf(f, o.layers)), 'Nothing found comes nearer without breaking R min, which is met: the coating stays as it was'); }
+  assert.equal(aimStays({ before: 3, after: 2 }, [{ ok: true, label: 'R min' }]), ''); assert.equal(aimStays({ before: 0.5, after: 0.5 }, [{ ok: true, label: 'R min' }]), ''); assert.equal(aimStays({ before: 3, after: 3 }, [{ ok: false, label: 'R min' }]), '');
 });

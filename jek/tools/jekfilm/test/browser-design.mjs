@@ -171,7 +171,7 @@ export async function checkDesign(pw, base, shots) {
       await p.evaluate(() => { window.__run = window.JEKfilm.search('materials'); const i = document.querySelector('[aria-label="R max needed (%)"]'); i.value = '3'; i.dispatchEvent(new Event('change', { bubbles: true })); }); if (await p.evaluate(() => window.__run) !== null || !/was stopped: the coating was changed/.test(await text('#filmWorking'))) got.push(['changed', await text('#filmWorking')]);
       ok('The searches aim at the limits given, else at the merit, and say so, with how many are met at the end', !got.length, got); await done('Aim');
     }
-    // ---------- a limit that cannot be judged is said to be so on every tab (FB-130); the small things of FB-132
+    // ---------- a limit that cannot be judged is said to be so on every tab (FB-130); one that is met is not broken (FB-131); the small things of FB-132
     {
       const { p, done } = await page([1024, 700]), got = [], text = s => p.textContent(s), three = { layers: [{ n: 1.38, d: 90 }, { n: 2.1, d: 125 }, { n: 1.63, d: 80 }] }, IR = [8500, 10000], why = 'R max cannot be judged: N-BK7 has no index at 8500–10000 nm', is = (what, a, b) => { if (b instanceof RegExp ? !b.test(a) : a !== b) got.push([what, a]); };
       await load(p, { spec: { lo: 450, hi: 650 }, ...three, make: { limits: { max: 1 }, bands: { max: IR } } });
@@ -183,6 +183,10 @@ export async function checkDesign(pw, base, shots) {
       await p.evaluate(() => window.JEKfilm.search('starts')); is('closing words, of two', await text('#filmToast'), /, with the limit met.*cannot be judged: N-BK7 has no index at 8500–10000 nm$/);
       await p.evaluate(() => window.JEKfilm.tab('tolerance')); await p.evaluate(() => window.JEKfilm.tolerance()); is('yield, of two', await text('#filmYieldLine'), /of 200 runs meet every limit that can be judged \(\d+ of 200\)\.$/); is('its row', await p.$eval('#filmYieldTable tbody tr:last-child td:last-child', t => t.textContent), 'cannot be judged');
       ok('A limit where the glass has no index is said to be one that cannot be judged, and why, on every tab and at the end of a search, and is never met', !got.length, got); await shot(p, 'unjudged');
+      got.length = 0; await load(p, { spec: { target: 'split', lo: 550, hi: 550, design: 550 }, layers: [{ n: 2.1, d: 40 }, { n: 1.46, d: 60 }], make: { limits: { max: 5 } } });
+      const R = await p.evaluate(() => { const J = window.JEKfilm, f = J.film(); J.tab('make'); const v = +document.querySelector('#filmLimits td.mono').textContent; J.tab('design'); return v; }), low = Math.floor(R * 1000 - 1) / 1000;
+      await load(p, { spec: { target: 'split', lo: 550, hi: 550, design: 550 }, layers: [{ n: 2.1, d: 40 }, { n: 1.46, d: 60 }], make: { limits: { min: low, max: 5 } } }); await p.evaluate(() => window.JEKfilm.search('needle')); const rows = await p.$$eval('#filmVerdict p', q => q.map(x => x.className)); is('held', rows.sort().join(), 'miss,ok');
+      ok('A search that lessens one miss keeps the limit that was met', !got.length, [got, R, low]);
       await done('Limits not judged');
     }
     // ---------- the plots: a mirror's on the scale its curve needs, s and p apart, one colour one thing, the bare surface, the readout, the writing's size

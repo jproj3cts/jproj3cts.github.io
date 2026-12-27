@@ -16987,7 +16987,7 @@ function toEnd(steps) { for (;;) { const s = steps.next(); if (s.done) return s.
    thickness at the design wavelength), from where they stand, with restarts. Returns the layers as improved, and the
    merit before and after; the indices are left as they are (choose them, then let the thicknesses settle). opts.merit: what
    it is judged by, coatMerit unless given (the Coating designer's filmMerit); opts.learn(layers), told of the best at the end of a round, says whether the
-   merit has changed for it; opts.close, the share of the merit within which a simplex is done (else as near as numbers go). Its steps
+   merit has changed for it; opts.mend(start, out, before, after), { layers, value, again }, a stack to have in place of the one come to (again: said of the result); opts.close, the share of the merit within which a simplex is done (else as near as numbers go). Its steps
    (coatOptimising) each say { round, of, part: how much of the round's tries at most are made }. */
 const coatOptimise = (layers, spec, opts) => toEnd(coatOptimising(layers, spec, opts));
 function* coatOptimising(layers, spec, opts) {
@@ -17034,8 +17034,9 @@ function* coatOptimising(layers, spec, opts) {
   }
   // before and after on the one sampling the designer reports (the search's is coarser); never a stack worse than the start
   const start = layers.map(L => layerOf(L, isFinite(L.d) ? L.d : +scale(L).toFixed(3))), before = merit(start, spec);
-  const out = layers.map((L, i) => layerOf(L, +best[i].toFixed(3))), after = merit(out, spec);
-  return after <= before ? { layers: out, before, after, evals } : { layers: start, before, after: before, evals };
+  let again = false, out = layers.map((L, i) => layerOf(L, +best[i].toFixed(3))), after = merit(out, spec);
+  if (opts.mend) { const m = opts.mend(start, out, before, after); if (m) { out = m.layers; after = m.value; again = m.again; } }
+  return after <= before ? { layers: out, before, after, evals, ...(again ? { again } : {}) } : { layers: start, before, after: before, evals, ...(again ? { again } : {}) };
 }
 /* a JEKfilm coating (a .jekfilm's data) as a face's coating: its stack at its design wavelength, named; src, when
    given ({ id, v }: the cloud coating and its version), links the face to it. The substrate and the angles judged are

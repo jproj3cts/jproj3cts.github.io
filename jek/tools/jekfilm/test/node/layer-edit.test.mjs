@@ -1,7 +1,7 @@
 /* The stack changed by hand (src/core/layer-edit.js), on layers that carry a material's name as well as an index. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { insertLayer, isQuarter, moveLayers, ofMaterial, quarterOf, repeatLayers, sameMaterial } from '../../src/core/layer-edit.js';
+import { insertLayer, isQuarter, moveLayers, ofMaterial, quarterOf, repeatLayers, rescaled, sameMaterial } from '../../src/core/layer-edit.js';
 
 const H = d => ({ n: 2.1, d, mat: 'Ta2O5' }), Lo = d => ({ n: 1.46, d, mat: 'SiO2' }), Ag = { n: 1, d: 150, metal: 'Ag' };
 const ds = r => r.layers.map(L => L.d).join();
@@ -36,4 +36,15 @@ test('a quarter wave stays one when its material is changed; any other thickness
   assert.ok(isQuarter(H(65.48), 550) && !isQuarter(H(65.6), 550) && !isQuarter(Ag, 550));
   assert.deepEqual(ofMaterial(H(70), { n: 1.38 }, 550), { n: 1.38, d: 70 }); assert.deepEqual(ofMaterial(H(2 * 550 / 8.4), { n: 1.38 }, 550).d, 2 * 550 / 8.4, 'a half wave is not a quarter wave');
   assert.equal(ofMaterial(H(70), { metal: 'Al' }, 550).d, 100); assert.equal(ofMaterial(Ag, { metal: 'Al' }, 550).d, 150); assert.equal(ofMaterial(Ag, { n: 1.46 }, 550).d, quarterOf({ n: 1.46 }, 550));
+});
+test('rescaled to another λ₀ a stack reflects there what it did at the old one; its metals and its materials’ names stay', async () => {
+  // its own calculation (the characteristic matrix square on), not the app's
+  const R = (S, ns, nm) => {
+    let a = [1, 0], c = [ns, 0];
+    for (const L of S.slice().reverse()) { const p = 2 * Math.PI * L.n * L.d / nm, C = Math.cos(p), s = Math.sin(p); [a, c] = [[a[0] * C - c[1] * s / L.n, a[1] * C + c[0] * s / L.n], [c[0] * C - a[1] * s * L.n, c[1] * C + a[0] * s * L.n]]; }
+    const m = (x, y) => (x * x + y * y); return m(a[0] - c[0], a[1] - c[1]) / m(a[0] + c[0], a[1] + c[1]);
+  };
+  const S = [H(37), Lo(121), H(88)], T = rescaled(S, 550, 1064);
+  assert.ok(Math.abs(R(S, 1.45, 550) - R(T, 1.45, 1064)) < 1e-12 && Math.abs(R(S, 1.45, 1064) - R(T, 1.45, 1064)) > 1e-3);
+  assert.deepEqual(T.map(L => L.mat), ['Ta2O5', 'SiO2', 'Ta2O5']); assert.deepEqual(rescaled([Ag], 550, 1064), [Ag]);
 });

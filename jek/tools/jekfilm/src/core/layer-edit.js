@@ -37,3 +37,6 @@ export function repeatLayers(layers, a, b, times) {
   const more = Array.from({ length: times }, () => layers.slice(a, b + 1).map(L => ({ ...L }))).flat();
   return { layers: [...layers.slice(0, a), ...more, ...layers.slice(b + 1)], a, b };
 }
+/* the layers of a stack made for λ₀ from (nm), as many waves thick at to as they were there: each thickness times to/from,
+   and by its index there over its index here. A metal, which is not counted in waves, stays as it is */
+export const rescaled = (layers, from, to) => layers.map(L => (L.metal ? { ...L } : { ...L, d: L.d * (to / from) * (layerN(L, from) / layerN(L, to)) }));

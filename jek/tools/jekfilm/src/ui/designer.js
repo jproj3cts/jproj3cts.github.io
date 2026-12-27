@@ -18,7 +18,7 @@ import { besideLimit, filmYieldOf, roundNear, roundWorse, runsKnown, runsShare, 
 import { hushTyped, toast } from './bar.js';
 import { numBox, takeTyped } from './num-box.js';
 import { stackField } from '../core/film-field.js';
-import { FILM_LAYERS_MAX, insertLayer, moveLayers, ofMaterial, quarterOf, repeatLayers } from '../core/layer-edit.js';
+import { FILM_LAYERS_MAX, insertLayer, moveLayers, ofMaterial, quarterOf, repeatLayers, rescaled } from '../core/layer-edit.js';
 import { placeNow, placeSplit, placeStep } from '../../../shared/core/bench-place.js';
 
 /* ==========================================================================
@@ -35,7 +35,10 @@ const snap = () => JSON.stringify(film);
    ones, and coming back to the first brings its own back. The file keeps those of the target it has; the others are kept
    here while the coating is on the page (limitsFor, by target), and go with the steps of Undo */
 let limitsFor = {};
-const stepNow = () => placeStep(JSON.stringify({ ...film, limitsFor }));
+/* λ₀ moved under the layers: the λ₀ they were made for (madeFor, nm), told of under the settings with a button to rescale
+   them, until that is pressed or put away, the layers change, or λ₀ is back. It goes with the steps of Undo */
+let madeFor = null;
+const stepNow = () => placeStep(JSON.stringify({ ...film, limitsFor, madeFor }));
 function setTarget(f, target) {
   limitsFor = { ...limitsFor, [f.spec.target]: f.make.limits };
   f.make.limits = limitsFor[target] || {}; f.spec.target = target;
@@ -50,7 +53,7 @@ export function setFilm(f, fresh) {
   enterTyped();
   if (fresh) { filmPast.length = 0; filmFuture.length = 0; }
   else recordFilmStep(stepNow());
-  limitsFor = {}; picked = null;
+  limitsFor = {}; picked = null; madeFor = null;
   film = normFilm(f);
   workStale(true);
   render();
@@ -59,10 +62,12 @@ export function setFilm(f, fresh) {
 export function edit(fn, quiet) {
   if (trying) { fn(film); film = normFilm(film); return; }
   enterTyped();
-  const before = snap(), step = stepNow(), n = film.layers.length, was = picked;
+  const before = snap(), step = stepNow(), n = film.layers.length, was = picked, at = film.spec.design, stood = JSON.stringify(film.layers);
   fn(film);
   film = normFilm(film);
   if (film.layers.length !== n && picked === was) picked = null;
+  if (film.spec.design !== at) { madeFor = film.layers.some(L => !L.metal) ? madeFor || at : null; if (madeFor === film.spec.design) madeFor = null; }
+  else if (JSON.stringify(film.layers) !== stood) madeFor = null;
   if (snap() === before) { render(); return; }
   recordFilmStep(step);
   workStale();
@@ -75,7 +80,7 @@ function filmStep(from, onto) {
   if (!from.length) return;
   const text = snap(), name = film.name, s = placeSplit(from.pop());
   onto.push(stepNow());
-  const d = JSON.parse(s.json); limitsFor = d.limitsFor || {}; picked = null;
+  const d = JSON.parse(s.json); limitsFor = d.limitsFor || {}; madeFor = d.madeFor || null; picked = null;
   film = normFilm(d); workStale(s.at !== placeNow()); render();
   appHooks.filmBack(s.at, text, name); appHooks.filmChanged();
 }
@@ -283,6 +288,10 @@ function settingsCard(spec) {
     tb.append(row);
   }
   const out = section('Design', h('table', { class: 'film-props' }, tb));
+  if (madeFor) out.append(h('p', { class: 'film-made', id: 'filmMadeFor' }, 'The layers were made for λ₀ = ' + specNum(madeFor) + ' nm. ',
+    h('button', { type: 'button', class: 'rt-btn', title: 'Each thickness times ' + specNum(S.design) + '/' + specNum(madeFor) + ', and by how the layer\u2019s index differs between the two, so that it is as many waves thick as it was. Metals stay as they are',
+      onclick: () => { const from = madeFor, to = film.spec.design; edit(f => { f.layers = rescaled(f.layers, from, to); }); toast('Each layer is as many waves thick at ' + specNum(to) + ' nm as it was at ' + specNum(from) + ' nm'); } }, 'Rescale them to ' + specNum(S.design) + ' nm'), ' ',
+    h('button', { type: 'button', class: 'rt-btn quiet', onclick: () => { madeFor = null; render(); } }, 'Leave them')));
   // (no index to go by somewhere in the band or at λ₀: core/film.js specKnown)
   const none = noFigures(film, spec);
   if (none) out.append(h('p', { class: 'film-warn', id: 'filmNoIndex' }, none + (!subClear(S.sub, S.design) ? ': choose a design wavelength where it is, or another substrate.' : ': choose a band it covers, or another substrate.') + ' Until then no figures are given.'));

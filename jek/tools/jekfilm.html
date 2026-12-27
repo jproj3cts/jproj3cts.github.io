@@ -1271,6 +1271,8 @@ html, body { margin: 0; background: var(--jek-well); }
 .film-ws .film-layers tbody tr.on td { background: color-mix(in srgb, var(--jek-cyan) 14%, transparent); }
 .film-ws .film-layers tbody tr.drop-above td { box-shadow: inset 0 2px 0 var(--jek-orange); }
 .film-ws .film-layers tbody tr.drop-below td { box-shadow: inset 0 -2px 0 var(--jek-orange); }
+.film-ws .film-made { margin: 0.7rem 0 0; font-size: 0.82rem; }
+.film-made .rt-btn { margin-top: 0.35rem; padding: 0.25rem 0.6rem; font-size: 0.8rem; }
 </style>
 </head>
 <body class="film-app">
@@ -6601,6 +6603,9 @@ function repeatLayers(layers, a, b, times) {
   const more = Array.from({ length: times }, () => layers.slice(a, b + 1).map(L => ({ ...L }))).flat();
   return { layers: [...layers.slice(0, a), ...more, ...layers.slice(b + 1)], a, b };
 }
+/* the layers of a stack made for λ₀ from (nm), as many waves thick at to as they were there: each thickness times to/from,
+   and by its index there over its index here. A metal, which is not counted in waves, stays as it is */
+const rescaled = (layers, from, to) => layers.map(L => (L.metal ? { ...L } : { ...L, d: L.d * (to / from) * (layerN(L, from) / layerN(L, to)) }));
 /* ==========================================================================
    Beyond the thicknesses: the optimiser that adds layers (needle optimisation) and the one that chooses each layer's
    material. Both work on the dielectric layers only (a metal stays as it is), on the merit core/coatdesign.js judges
@@ -9735,7 +9740,10 @@ const snap = () => JSON.stringify(film);
    ones, and coming back to the first brings its own back. The file keeps those of the target it has; the others are kept
    here while the coating is on the page (limitsFor, by target), and go with the steps of Undo */
 let limitsFor = {};
-const stepNow = () => placeStep(JSON.stringify({ ...film, limitsFor }));
+/* λ₀ moved under the layers: the λ₀ they were made for (madeFor, nm), told of under the settings with a button to rescale
+   them, until that is pressed or put away, the layers change, or λ₀ is back. It goes with the steps of Undo */
+let madeFor = null;
+const stepNow = () => placeStep(JSON.stringify({ ...film, limitsFor, madeFor }));
 function setTarget(f, target) {
   limitsFor = { ...limitsFor, [f.spec.target]: f.make.limits };
   f.make.limits = limitsFor[target] || {}; f.spec.target = target;
@@ -9750,7 +9758,7 @@ function setFilm(f, fresh) {
   enterTyped();
   if (fresh) { filmPast.length = 0; filmFuture.length = 0; }
   else recordFilmStep(stepNow());
-  limitsFor = {}; picked = null;
+  limitsFor = {}; picked = null; madeFor = null;
   film = normFilm(f);
   workStale(true);
   render();
@@ -9759,10 +9767,12 @@ function setFilm(f, fresh) {
 function edit(fn, quiet) {
   if (trying) { fn(film); film = normFilm(film); return; }
   enterTyped();
-  const before = snap(), step = stepNow(), n = film.layers.length, was = picked;
+  const before = snap(), step = stepNow(), n = film.layers.length, was = picked, at = film.spec.design, stood = JSON.stringify(film.layers);
   fn(film);
   film = normFilm(film);
   if (film.layers.length !== n && picked === was) picked = null;
+  if (film.spec.design !== at) { madeFor = film.layers.some(L => !L.metal) ? madeFor || at : null; if (madeFor === film.spec.design) madeFor = null; }
+  else if (JSON.stringify(film.layers) !== stood) madeFor = null;
   if (snap() === before) { render(); return; }
   recordFilmStep(step);
   workStale();
@@ -9775,7 +9785,7 @@ function filmStep(from, onto) {
   if (!from.length) return;
   const text = snap(), name = film.name, s = placeSplit(from.pop());
   onto.push(stepNow());
-  const d = JSON.parse(s.json); limitsFor = d.limitsFor || {}; picked = null;
+  const d = JSON.parse(s.json); limitsFor = d.limitsFor || {}; madeFor = d.madeFor || null; picked = null;
   film = normFilm(d); workStale(s.at !== placeNow()); render();
   appHooks.filmBack(s.at, text, name); appHooks.filmChanged();
 }
@@ -9983,6 +9993,10 @@ function settingsCard(spec) {
     tb.append(row);
   }
   const out = section('Design', h('table', { class: 'film-props' }, tb));
+  if (madeFor) out.append(h('p', { class: 'film-made', id: 'filmMadeFor' }, 'The layers were made for λ₀ = ' + specNum(madeFor) + ' nm. ',
+    h('button', { type: 'button', class: 'rt-btn', title: 'Each thickness times ' + specNum(S.design) + '/' + specNum(madeFor) + ', and by how the layer\u2019s index differs between the two, so that it is as many waves thick as it was. Metals stay as they are',
+      onclick: () => { const from = madeFor, to = film.spec.design; edit(f => { f.layers = rescaled(f.layers, from, to); }); toast('Each layer is as many waves thick at ' + specNum(to) + ' nm as it was at ' + specNum(from) + ' nm'); } }, 'Rescale them to ' + specNum(S.design) + ' nm'), ' ',
+    h('button', { type: 'button', class: 'rt-btn quiet', onclick: () => { madeFor = null; render(); } }, 'Leave them')));
   // (no index to go by somewhere in the band or at λ₀: core/film.js specKnown)
   const none = noFigures(film, spec);
   if (none) out.append(h('p', { class: 'film-warn', id: 'filmNoIndex' }, none + (!subClear(S.sub, S.design) ? ': choose a design wavelength where it is, or another substrate.' : ': choose a band it covers, or another substrate.') + ' Until then no figures are given.'));

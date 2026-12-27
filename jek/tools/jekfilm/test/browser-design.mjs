@@ -47,6 +47,21 @@ export async function checkDesign(pw, base, shots) {
       ok('A repeat past 200 layers is refused and said', await p.evaluate(() => window.JEKfilm.film().layers.length === 150 && /1\d\d layers, and|a coating holds 200/.test(document.getElementById('filmToast').textContent)));
       await done('Layers by hand');
     }
+    // ---------- λ₀ moved: said once, with the way to rescale; gone when used, undone, put away or no longer so
+    {
+      const { p, done } = await page(), box = p.getByLabel('Design wavelength (nm)'), note = () => p.evaluate(() => (document.getElementById('filmMadeFor') || { textContent: '' }).textContent), to = async v => { await box.fill(v); await p.keyboard.press('Enter'); await p.waitForTimeout(40); }, got = [];
+      const is = async (what, want) => { const n = await note(); if (want === null ? n !== '' : !n.startsWith('The layers were made for λ₀ = ' + want + ' nm.')) got.push([what, n]); };
+      await load(p, { spec: { design: 550 }, layers: [{ n: 2.1, d: 65.476 }, { n: 1, d: 100, metal: 'Al' }] });
+      await is('opened', null); await to('1064'); await is('moved', '550'); await to('1000'); await is('moved again', '550'); await to('550'); await is('moved back', null);
+      await to('1064'); await p.click('#btnUndo'); await is('undone', null); await p.click('#btnRedo'); await is('done again', '550');
+      await p.locator('#filmMadeFor button').first().click(); await is('used', null); const scaled = await stack(p); await p.click('#btnUndo'); await is('its use undone', '550'); if (await stack(p) !== '2.1:65.48,Al:100') got.push(await stack(p));
+      await p.getByRole('button', { name: 'Leave them' }).click(); await is('put away', null); await p.click('.film-qsw [data-q="T"]'); await p.click('.film-qsw [data-q="R"]'); await is('put away, drawn again', null);
+      await to('800'); await is('moved from 1064', '1064'); await p.getByLabel('Layer 1 thickness (nm)').fill('70'); await p.keyboard.press('Enter'); await is('a layer changed', null);
+      await load(p, { layers: [] }); await to('900'); await is('no layers', null); await load(p, { layers: [{ n: 1, d: 100, metal: 'Al' }] }); await to('900'); await is('a metal alone', null);
+      ok('λ₀ moved: what the layers were made for is said with the way to rescale them, and goes when used, undone, put away or no longer so', !got.length && scaled === '2.1:126.67,Al:100', [got, scaled]);
+      await load(p, { spec: { design: 550 }, layers: [{ n: 2.1, d: 65.476 }] }); await to('1064'); await shot(p, 'made-for');
+      await done('λ₀ moved');
+    }
   } catch (err) { ok('the design checks run to the end', false, err.stack); }
   await b.close();
   return out;

@@ -318,6 +318,7 @@
   "page/script-worker.js",
   "worker/main.js",
   "../../shared/core/stack-read.js",
+  "../../shared/core/film-worst.js",
   "../../shared/core/film-band.js",
   "../../shared/core/film-tol.js",
   "../../shared/core/film-make.js",

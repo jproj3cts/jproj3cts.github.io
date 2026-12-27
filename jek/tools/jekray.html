@@ -31851,7 +31851,7 @@ function wireDrives() { CLOCK.on = new Map(); setInterval(driveTick, 40); }
 const TIME_VIEWS = [['steady', 'Steady state', 'What the drives’ cycle averages to'], ['live', 'Live', 'In real time: a drive up to 5 Hz is seen moving, a quicker one at its average'],
   ['slow', 'Slow motion', 'Slowed until the drive followed goes through a cycle in 4 s; quicker ones at their average']];
 let VS = null;
-const timeListOpen = on => { VS.list.hidden = !on; VS.one.setAttribute('aria-expanded', String(on)); };
+const timeListOpen = on => { VS.list.hidden = !on; VS.said.style.visibility = on ? 'hidden' : ''; VS.one.setAttribute('aria-expanded', String(on)); };
 function pickView(v) { const back = VS.small && VS.wrap.contains(document.activeElement); timeListOpen(false); setView(v); if (back) VS.one.focus(); }
 function makeTimeSwitch() {
   const stage = document.getElementById('stage');

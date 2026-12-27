@@ -19,6 +19,9 @@ What costs trust is what the page leaves unsaid.
 10. Versions and files that can be told apart (9).
 
 ## Decisions for the owner
+**Answered by the owner, 27 Dec 2026:** 1 the real indices now, in this campaign, with JEKray tested too (not later, as recommended); 5 offered separately: Optimise stays as quick as it is, and a second
+button searches from several starts. 2, 3, 4, 6, 7 and 8 as recommended, all of each. They are being built.
+
 Everything else is repaired without asking. None of these changes what a saved coating is or reads.
 
 1. **The films' indices.** Each film has one index at every wavelength. *Recommended:* say so now, on the page and in the PDF; then, as a piece of its own agreed with JEKray's side, published n(λ) for the

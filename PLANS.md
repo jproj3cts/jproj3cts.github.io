@@ -20,6 +20,9 @@ How to keep it:
   into it or delete it. JEKsuite's campaign is on main and merged in (59ec528), so all parts can be visited. Wrong numbers are fixed as soon as
   they are confirmed, the rest after the visits. Findings in `FILM-BUGS.md` beside the syllabus; what is JEKray's is only logged there, in
   `FOR-JEKRAY-QA.md`, for JEKray's QA to take up.
+  All 56 visits are made and four rounds of repairs merged. The owner decided the eight open points (27 Dec 2026; `REPORT.md`), now being built: the
+  films' published n(λ) in new coatings (a layer's optional `mat`, in the shared stack model, so JEKray's faces read it too; a layer without it
+  reads as before), layer editing, limits, asking before Choose materials, a second Optimise from several starts, λ₀ rescale, presets, plots.
 - **JEKsuite's QA campaign: files and saving** (branch `claude/qa-jeksuite`; the owner's session, 25 Dec 2026). Syllabus agreed
   (`jek/tools/jeksuite/test/usersim/SYLLABUS.md`), simulator built; the 62 visits come first, all fixing after them. Reset point
   `pre-qa-jeksuite`: never push to it, merge into it or delete it. All visits made (76): findings in

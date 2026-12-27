@@ -47,8 +47,6 @@
   .rt-hcard .rt-hinfo small.rt-hfork { display: flex; align-items: center; gap: 0.25rem; }
   /* the other tool's bench: a chip before its name (both tools' benches share the workspaces) */
   .rt-hcard .rt-hinfo .rt-htool { display: inline-block; margin-right: 0.4rem; padding: 0.05rem 0.4rem; border-radius: 2px; background: var(--jek-cyan); color: #fff; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; vertical-align: 0.1em; }
-  .rt-hcard .rt-hinfo .rt-htool.ion, .rt-hcard .rt-hinfo .rt-htool.jekion { background: var(--jek-orange); }
-  .rt-hcard .rt-hinfo .rt-htool.jekfilm { background: var(--jek-amber); color: #1a1a1a; }
   .rt-hcard .rt-hinfo small.rt-hfork .ic { width: 12px; height: 12px; }
   .rt-hcard .rt-hmore { position: absolute; right: 0.35rem; bottom: 0.45rem; width: 1.9rem; height: 1.9rem; padding: 0; border: 1px solid transparent; border-radius: 2px; background: none; color: var(--jek-ink-soft); font-size: 1.1rem; line-height: 1; cursor: pointer; }
   .rt-hcard .rt-hmore:hover, .rt-hcard .rt-hmore[aria-expanded="true"] { background: var(--jek-well); border-color: var(--jek-line); color: var(--jek-ink); }
@@ -73,7 +71,7 @@
   .rt-hmenu { position: fixed; z-index: 75; min-width: 12rem; padding: 4px; display: flex; flex-direction: column; background: var(--jek-panel); border: 1px solid var(--jek-line-2, var(--jek-line)); border-radius: 2px; box-shadow: 0 10px 30px rgba(0,0,0,0.22); }
   .rt-hmenu button { display: flex; align-items: center; gap: 0.5rem; padding: 0.42rem 0.65rem; font: inherit; font-size: 0.875rem; text-align: left; color: inherit; background: none; border: 0; border-radius: 2px; cursor: pointer; }
   .rt-hmenu button:hover, .rt-hmenu button:focus-visible { background: var(--jek-well); outline: none; }
-  .rt-hmenu button.danger { color: var(--jek-red); }
+  .rt-hmenu button.danger { color: var(--rt-danger-ink); }
   .rt-hmenu .sep { height: 1px; margin: 4px 2px; background: var(--jek-line); }
   .rt-hmenu select { margin: 0.2rem 0.4rem 0.4rem; padding: 0.3rem; font: inherit; font-size: 0.85rem; }
   /* a bench's history */
@@ -198,13 +196,14 @@ html, body { margin: 0; background: var(--jek-well); }
 .rt-hprev .rt-actions .rt-btn { display: inline-flex; align-items: center; gap: 0.3rem; }
 .rt-hprev .rt-hprevmore { margin-left: auto; }
 /* each app's colour, here in the suite only: JEKray yellow, JEKrf orange, JEKion light blue, JEKcad red; each one's
-   designers (listed under it) shades of its colour. --app is the colour itself (a tag's fill, an
+   designers (listed under it) shades of its colour, but for the Coating designer's violet: beside JEKray's yellow in a
+   folder's dots a shade of it could not be told apart. --app is the colour itself (a tag's fill, an
    edge), --app-on what is written on it, --app-ink the colour as a line on the page (an icon, a pressed chip's edge),
    darker where amber or blue on white would be faint. */
 .space-home .jekray { --app: var(--jek-amber); --app-on: #1a1a1a; --app-ink: #c27a12; }
 .space-home .jekoptic { --app: #f6cf6e; --app-on: #1a1a1a; --app-ink: #a8740f; }
 .space-home .jekrfd { --app: #e3a33a; --app-on: #1a1a1a; --app-ink: #9a5f0a; }
-.space-home .jekfilm { --app: #c98a1c; --app-on: #fff; --app-ink: #7d5208; }
+.space-home .jekfilm { --app: #7a5cc4; --app-on: #fff; --app-ink: #6a4cb4; }
 .space-home .jekbox { --app: #8c5f10; --app-on: #fff; --app-ink: #6b470a; }
 .space-home .jekrf { --app: var(--jek-orange); --app-on: #1a1a1a; --app-ink: #c4541f; }
 .space-home .jekrfd { --app: #f7a37a; --app-on: #1a1a1a; --app-ink: #b04a18; }
@@ -215,7 +214,7 @@ html, body { margin: 0; background: var(--jek-well); }
 :root[data-rt-theme="dark"] .space-home .jekray { --app-ink: var(--jek-amber); }
 :root[data-rt-theme="dark"] .space-home .jekoptic { --app-ink: #f6cf6e; }
 :root[data-rt-theme="dark"] .space-home .jekrfd { --app-ink: #e8ad4c; }
-:root[data-rt-theme="dark"] .space-home .jekfilm { --app-ink: #d99a2b; }
+:root[data-rt-theme="dark"] .space-home .jekfilm { --app: #a78bea; --app-on: #1a1a1a; --app-ink: #a78bea; }
 :root[data-rt-theme="dark"] .space-home .jekbox { --app-ink: #c9963a; }
 :root[data-rt-theme="dark"] .space-home .jekrf { --app-ink: var(--jek-orange); }
 :root[data-rt-theme="dark"] .space-home .jekrfd { --app-ink: #f7a37a; }
@@ -224,9 +223,8 @@ html, body { margin: 0; background: var(--jek-well); }
 /* JEKray's designers under it, in the rail and New's menu; on a designer's page, JEKray above its name */
 .rt-hrail .rt-happbtn.rt-hsub { padding-left: 1.55rem; font-size: 0.92em; }
 .rt-hmenu button.rt-hsub { padding-left: 1.9rem; }
-.space-home .rt-htool, .space-home .rt-hcard .rt-hinfo .rt-htool { display: inline-block; margin-right: 0.4rem; padding: 0.05rem 0.4rem; border-radius: 2px; background: var(--app, var(--jek-cyan)); color: var(--app-on, #fff); font-size: 0.68rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; vertical-align: 0.1em; white-space: nowrap; }
+.space-home .rt-htool, .space-home .rt-hcard .rt-hinfo .rt-htool { display: inline-block; margin-right: 0.4rem; padding: 0.05rem 0.4rem; border-radius: 2px; background: var(--app, var(--jek-cyan)); color: var(--app-on, #fff); font-size: 0.72rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; vertical-align: 0.1em; white-space: nowrap; }
 .rt-hprev .rt-htool { margin-right: 0; }
-:root[data-rt-theme="dark"] .rt-htool.jekfilm { box-shadow: 0 0 0 1px var(--jek-line-2); }
 .rt-hlaunch .rt-hgrid.folders { grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); }
 .rt-hcard.sel { box-shadow: 0 0 0 2px var(--jek-cyan); }
 .rt-hcount { margin-left: auto; padding-left: 0.6rem; font-size: 0.75rem; font-weight: 400; color: var(--jek-ink-soft); white-space: nowrap; }
@@ -245,7 +243,7 @@ html, body { margin: 0; background: var(--jek-well); }
 /* the rail: each app's own mark in its colour; the workspace's folders as a tree under it */
 .rt-hrail .rt-happbtn .ic { color: var(--app-ink); }
 .rt-hrail .rt-htnode { display: flex; align-items: center; min-width: 0; }
-.rt-hrail .rt-htnode .rt-htwist { flex: none; width: 1.15rem; height: 1.6rem; padding: 0; display: grid; place-items: center; justify-content: center; font-size: 0.7rem; color: var(--jek-ink-soft); }
+.rt-hrail .rt-htnode .rt-htwist { flex: none; width: 1.5rem; height: 1.6rem; padding: 0; display: grid; place-items: center; justify-content: center; font-size: 0.7rem; color: var(--jek-ink-soft); }
 .rt-hrail .rt-htnode span.rt-htwist { visibility: hidden; }
 .rt-hrail .rt-htnode .rt-htgo { flex: 1; width: auto; min-width: 0; padding-left: 0.3rem; }
 .rt-hrail .rt-htgo span { overflow: hidden; text-overflow: ellipsis; }
@@ -262,9 +260,8 @@ html, body { margin: 0; background: var(--jek-well); }
 .rt-hchip { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.22rem 0.6rem; font: inherit; font-size: 0.8rem; color: inherit; background: var(--jek-panel); border: 1px solid var(--jek-line); border-radius: 999px; cursor: pointer; }
 .rt-hchip:hover { border-color: var(--jek-line-2); }
 .rt-hchip[aria-pressed=true] { border-color: var(--app-ink, var(--jek-ink)); box-shadow: inset 0 0 0 1px var(--app-ink, var(--jek-ink)); font-weight: 600; }
-.rt-hchip small { color: var(--jek-ink-soft); font-weight: 400; }
+.rt-hchip small { color: var(--jek-ink-soft); font-size: 0.72rem; font-weight: 400; }
 .rt-hchip i, .rt-hdots i { display: inline-block; width: 0.55rem; height: 0.55rem; border-radius: 50%; background: var(--app); }
-:root[data-rt-theme="dark"] .rt-hchip i.jekfilm, :root[data-rt-theme="dark"] .rt-hdots i.jekfilm { box-shadow: 0 0 0 1px var(--jek-ink-soft); }
 
 /* a folder's card: what it holds */
 .rt-hcard.folder > .rt-hopen .rt-hdots { display: inline-flex; gap: 0.2rem; margin-left: auto; padding-left: 0.5rem; }
@@ -286,19 +283,21 @@ html, body { margin: 0; background: var(--jek-well); }
 .rt-hprev span.thumb.rt-happpic { display: flex; flex-direction: column; justify-content: center; gap: 0.6rem; }
 .rt-hprev span.thumb.rt-happpic small { color: var(--jek-ink-soft); font-size: 0.78rem; line-height: 1.4; }
 /* where a found bench is: its folder, which goes there */
-.rt-hcard .rt-hinfo small.rt-hwhere { white-space: normal; overflow-wrap: anywhere; }
+.rt-hcard .rt-hinfo small.rt-hwhere { display: flex; gap: 0.3em; white-space: normal; overflow-wrap: anywhere; }
+.rt-hcard .rt-hinfo small.rt-hwhere > :last-child { flex: 0 1 auto; min-width: 0; }
 .rt-hcard .rt-hinfo small.rt-hwhere .rt-link, .rt-hc.where .rt-link { font-size: inherit; }
 
 /* picking: a tick on each bench (shown under the pointer, and on all once one is picked), and what to do with them */
-.rt-hcard .rt-hpick { position: absolute; z-index: 1; top: 0.45rem; left: 0.45rem; width: 1.05rem; height: 1.05rem; margin: 0; opacity: 0; cursor: pointer; accent-color: var(--jek-cyan); }
+.rt-hcard .rt-hpick { position: absolute; z-index: 1; top: 0.3rem; left: 0.3rem; opacity: 0; }
 .rt-hcard:hover .rt-hpick, .rt-hcard .rt-hpick:focus-visible, .rt-hlist.picking .rt-hpick, .rt-hcard.picked .rt-hpick { opacity: 1; }
 .rt-hcard.picked, .rt-hlist.tbl .rt-hcard.picked { border-color: var(--jek-cyan); box-shadow: 0 0 0 1px var(--jek-cyan); background: color-mix(in srgb, var(--jek-cyan) 9%, var(--jek-panel)); }
-.rt-hpickbar { position: sticky; top: -0.9rem; z-index: 3; display: flex; align-items: center; flex-wrap: wrap; gap: 0.45rem; margin: 0 0 0.9rem; padding: 0.45rem 0.7rem; background: var(--jek-panel); border: 1px solid var(--jek-cyan); border-radius: 3px; font-size: 0.875rem; }
+.rt-hpickbar { position: fixed; bottom: 1rem; left: calc(15rem + 1.2rem); right: 1.2rem; z-index: 3; width: fit-content; margin-inline: auto; box-shadow: 0 6px 20px rgba(0,0,0,0.3); display: flex; align-items: center; flex-wrap: wrap; gap: 0.45rem; margin-bottom: 0; padding: 0.45rem 0.7rem; background: var(--jek-panel); border: 1px solid var(--jek-cyan); border-radius: 3px; font-size: 0.875rem; }
 .rt-hpickbar[hidden] { display: none; }
 .rt-hpickbar b { margin-right: 0.4rem; }
 .rt-hpickbar .rt-btn { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.25rem 0.6rem; }
-.rt-hpickbar .rt-btn.danger { color: var(--jek-red); }
-.rt-hpickbar .rt-link { margin-left: auto; }
+.rt-hpickbar .rt-btn.danger { color: var(--rt-danger-ink); }
+.rt-hpickbar .rt-link { margin-left: 0.4rem; }
+.rt-hmain { padding-bottom: 4.5rem; }
 
 /* the list: a table, a column each for the name, the app, the folder (where benches of several folders are shown),
    when it changed and its size; a heading sorts by its column */
@@ -311,7 +310,7 @@ html, body { margin: 0; background: var(--jek-well); }
 .rt-htable .rt-hcard { flex-direction: unset; border: 0; border-radius: 0; background: none; overflow: visible; }
 .rt-htable .rt-hcard + .rt-hcard, .rt-htable .rt-hth + .rt-hcard { border-top: 1px solid var(--jek-line); }
 .rt-htable .rt-hcard:hover, .rt-htable .rt-hcard:focus-within { box-shadow: none; background: var(--jek-well); }
-.rt-htable .rt-hcard .rt-hpick, .rt-htable .rt-hpickall { position: static; opacity: 1; width: 1rem; height: 1rem; margin: 0; accent-color: var(--jek-cyan); cursor: pointer; }
+.rt-htable .rt-hcard .rt-hpick, .rt-htable .rt-hpickall { position: static; opacity: 1; }
 .rt-htable .rt-hcard .thumb { width: 3.3rem; margin: 0.3rem 0; border-radius: 2px; }
 .rt-htable .rt-happpic .ic { width: 1.25rem; height: 1.25rem; stroke-width: 1.2; }
 .rt-htable .rt-hcard .rt-hinfo { padding: 0; }
@@ -324,6 +323,7 @@ html, body { margin: 0; background: var(--jek-well); }
 .rt-htable .rt-hcard.folder > .rt-hopen.editing { display: flex; align-items: center; }
 @media (max-width: 62rem) {
   .rt-htable .rt-hrow, .rt-htable.where .rt-hrow { grid-template-columns: 1.7rem 3.3rem minmax(7rem, 1fr) 5.4rem 2.3rem; }
+  .rt-htable.bin.where .rt-hrow { grid-template-columns: 1.7rem 3.3rem minmax(7rem, 1fr) 5.4rem 6rem 2.3rem; }
   .rt-htable .rt-hc.where, .rt-htable .rt-hc.when, .rt-htable .rt-hc.size, .rt-htable .rt-hth > :nth-child(n+5):not(:last-child) { display: none; }
 }
 .rt-hlaunch .rt-htable .rt-hrow, .rt-hlaunch .rt-htable.where .rt-hrow { grid-template-columns: 1.7rem 3.3rem minmax(7rem, 1fr) 8.5rem 5rem 2.3rem; }
@@ -331,7 +331,31 @@ html, body { margin: 0; background: var(--jek-well); }
 
 /* a folder picked with the rest: its tick before its mark */
 .rt-hgrid.folders .rt-hcard.folder > .rt-hopen { padding-left: 2.1rem; }
-.rt-hgrid.folders .rt-hcard.folder .rt-hpick { top: 50%; left: 0.6rem; transform: translateY(-50%); }
+.rt-hgrid.folders .rt-hcard.folder .rt-hpick { top: 50%; left: 0.4rem; transform: translateY(-50%); }
+/* the bin: its Restore on each card and row */
+.rt-hlist p.rt-hbinnote { margin: 0 0 0.9rem; }
+.rt-hbinnote .rt-btn { display: inline-flex; align-items: center; gap: 0.3rem; margin-left: 0.8rem; padding: 0.2rem 0.6rem; color: var(--rt-danger-ink); }
+.rt-hcard > .rt-hrestore { align-self: flex-start; display: inline-flex; align-items: center; gap: 0.3rem; margin: 0 0 0.6rem 0.7rem; padding: 0.25rem 0.6rem; font-size: 0.8rem; }
+.rt-htable .rt-hcard > .rt-hrestore { align-self: auto; justify-self: end; margin: 0; }
+.rt-htable.bin.where .rt-hrow { grid-template-columns: 1.7rem 3.3rem minmax(9rem, 1fr) 5.4rem minmax(5rem, 10rem) 13rem 5rem 6rem 2.3rem; }
+/* the version picked to be compared */
+.rt-hev.cmp { outline: 2px solid var(--jek-cyan); outline-offset: -2px; border-radius: 3px; }
+/* the work kept in this browser alone, and a cloud bench with changes waiting here */
+.rt-hkept { margin: 0 0 1.4rem; max-width: 46rem; }
+.rt-hkept > p { margin: 0 0 0.4rem; }
+.rt-hkeptrow { display: flex; align-items: center; gap: 0.7rem; padding: 0.4rem 0; border-top: 1px solid var(--jek-line); font-size: 0.9rem; }
+.rt-hkeptrow b { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.rt-hkept .rt-hbefore { margin: 0.5rem 0 0; font-size: 0.85rem; color: var(--jek-ink-soft); }
+.rt-hkeptrow small { flex: none; color: var(--jek-ink-soft); }
+.rt-hcard .rt-hwaits { display: flex; align-items: center; gap: 0.3rem; color: var(--jek-ink); font-weight: 600; }
+.rt-hcard .rt-hwaits .ic { width: 14px; height: 14px; flex: none; }
+/* a team: what its viewers cannot do said in place of it, and its members by role */
+.rt-hviewonly { display: inline-block; margin-left: 0.4rem; padding: 0.1rem 0.45rem; border: 1px solid var(--jek-ink-soft); border-radius: 3px; font-size: 0.75rem; font-weight: 600; color: var(--jek-ink-soft); }
+.rt-hmenu .rt-hfootnote { max-width: 17rem; white-space: normal; }
+.rt-hrole h3 { margin: 0.9rem 0 0.1rem; font-size: 0.95rem; }
+.rt-hrole p { margin: 0; }
+.rt-hrole ul { margin: 0.35rem 0 0; padding: 0; list-style: none; }
+.rt-hrole li { display: flex; align-items: center; gap: 0.4rem; padding: 0.15rem 0; }
 /* a note with something to press in it (Undo) */
 .rt-home .rt-toast.act { pointer-events: auto; }
 .rt-home .rt-toast .rt-link { margin-left: 0.5rem; font-weight: 700; }
@@ -349,7 +373,8 @@ html, body { margin: 0; background: var(--jek-well); }
   display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem; padding-left: 0.8rem; padding-right: 0.8rem; font-size: 0.875rem; }
 .space-home #homeTools select { padding: 0 0.6rem; font-size: 0.875rem; width: 9.5rem; }
 .space-home #homeTheme, .space-home #homeTools .rt-btn.rt-icon, .space-home #homeTools .rt-btn:not([id]), .space-home .rt-hprevmore { width: var(--ctl); padding: 0; }
-.space-home .rt-hhead #btnAcct { width: var(--ctl); height: var(--ctl); padding: 0; overflow: hidden; }
+.space-home .rt-hhead #btnAcct { height: var(--ctl); white-space: nowrap; }
+.space-home .rt-hhead #btnAcct.in { width: var(--ctl); padding: 0; overflow: hidden; }
 .space-home .rt-hhead #btnAcct .rt-avatar { width: 100%; height: 100%; }
 .space-home .rt-hhead #btnAcct img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
 .space-home .rt-hhead, .space-home #homeTools { align-items: center; }
@@ -367,3 +392,328 @@ html, body { margin: 0; background: var(--jek-well); }
 .space-home .rt-hgrid.folders .rt-hcard.folder > .rt-hopen > span { grid-row: 1; grid-column: 2; }
 .space-home .rt-hgrid.folders .rt-hcard.folder > .rt-hopen > .rt-hcount { grid-row: 2; grid-column: 2; justify-self: start; margin: 0; padding: 0; font-weight: 400; }
 .space-home .rt-hgrid.folders .rt-hcard.folder > .rt-hopen > .rt-hdots { grid-row: 1 / 3; grid-column: 3; margin: 0; padding: 0; }
+/* a folder's path as a link: what is above the last folder gives way, the last one stays in sight */
+.rt-hpath { display: inline-flex; max-width: 100%; min-width: 0; white-space: pre; vertical-align: bottom; }
+.rt-hpath .up { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.rt-hpath .last { flex: 0 0 auto; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.rt-hcard .rt-hinfo .rt-hname { cursor: pointer; }
+.space-home #homeSearch:disabled { opacity: 0.6; cursor: not-allowed; }
+.rt-hrail .rt-hrename { flex: 1; width: auto; font-size: inherit; }
+/* the ticks: 24 px to press, the box itself smaller */
+.space-home .rt-hpick, .space-home .rt-hpickall { appearance: none; -webkit-appearance: none; flex: none; display: grid; place-content: center; width: 24px; height: 24px; margin: 0; padding: 0; border: 0; background: none; cursor: pointer; }
+.space-home .rt-hpick::before, .space-home .rt-hpickall::before { content: ''; box-sizing: border-box; width: 16px; height: 16px; border: 1.5px solid var(--jek-ink-soft); border-radius: 2px; background: var(--jek-panel) center / 12px no-repeat; }
+.space-home .rt-hpick:checked::before, .space-home .rt-hpickall:checked::before { border-color: #007d99; background-color: #007d99; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2 6.5L5 9.5L10 3' fill='none' stroke='%23fff' stroke-width='2'/%3E%3C/svg%3E"); }
+.space-home .rt-hpickall:indeterminate::before { border-color: #007d99; background-color: #007d99; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6H9.5' stroke='%23fff' stroke-width='2'/%3E%3C/svg%3E"); }
+.space-home .rt-helpbtn { min-width: 24px; min-height: 24px; color: var(--rt-help-ink); }
+.space-home .rt-helpbtn:hover, .space-home .rt-helpbtn[aria-expanded="true"] { color: var(--jek-ink); }
+/* reds, blues and the orange's words, dark or light enough to read (4.5 to 1) */
+:root { --rt-danger-ink: #b8243d; --rt-help-ink: #006075; }
+:root[data-rt-theme="dark"] { --rt-danger-ink: #f27a8d; --rt-help-ink: var(--jek-sky); }
+.space-home .rt-btn.rt-getpro { color: #1a1a1a; }
+.space-home .rt-toast.bad { color: var(--rt-danger-ink); }
+/* the account menu's circle: the initials in its middle, in the ink that goes on it */
+.rt-hmenu.rt-acctmenu .rt-accthead .rt-avatar { display: inline-grid; place-items: center; color: var(--rt-on-strong); }
+.rt-hrail > * { flex: none; }
+/* a list of places to choose from */
+.rt-hmenu.rt-hchoose { max-width: min(26rem, calc(100vw - 16px)); max-height: 50vh; overflow-y: auto; }
+.rt-hchoose button { flex: none; }
+.rt-hchoose button span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* what goes with the pointer in a drag: clear of the place under it */
+.rt-hdrag { position: fixed; left: -100vw; top: 0; padding: 14px 0 0 16px; }
+.rt-hdrag span { display: block; max-width: 14rem; padding: 0.25rem 0.6rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.8rem; font-weight: 600; color: #fff; background: #006075; border-radius: 2px; }
+@media (max-width: 760px) { .rt-hpickbar { left: 16px; right: 16px; } }
+
+/* ---------- on a phone: 700 px across or less (home.js has the same width, onPhone) ----------
+   One row for the bar and one for the search; the rail a drawer over the page; the place's name, then the list's tools in one
+   row; cards two across and rows of two lines, their names on two lines; everything to press 40px high. */
+#homeMenu { display: none; }
+@media (max-width: 700px) {
+  .space-home { --ctl: 40px; }
+  .rt-hhead { padding: 0.4rem 16px 0.5rem; gap: 0.4rem; }
+  .space-home .rt-hhead #homeMenu { display: inline-flex; width: var(--ctl); padding: 0; margin-left: -10px; }
+  #homeMenu .ic { width: 20px; height: 20px; }
+  .rt-hhead h1 { order: 0; flex: 1 1 0; font-size: 1.05rem; }
+  .rt-hhead .space-mark { display: inline-block; line-height: 40px; border: 0; }
+  .rt-hhead #homeWhere { display: none; }
+  .rt-hhead .rt-getpro { order: 0; }
+  .space-home input[type=search], .space-home .rt-hrename { font-size: 16px; }   /* (smaller, iOS zooms the page in on it) */
+  .rt-hrename { min-height: 40px; }
+
+  /* the drawer */
+  .rt-hshade { position: fixed; inset: 0; z-index: 73; background: rgba(0, 0, 0, 0.5); }
+  .rt-hrail { position: fixed; inset: 0 auto 0 0; z-index: 74; width: min(19rem, 86vw); box-sizing: border-box; flex-direction: column; overflow: hidden auto; overscroll-behavior: contain; padding: 0.4rem 0.5rem 1rem; border: 0; border-right: 1px solid var(--jek-line); font-size: 0.95rem;
+    visibility: hidden; transform: translateX(-100%); transition: transform 0.18s ease-out, visibility 0.18s; }
+  .rt-hrail.open { visibility: visible; transform: none; transition: transform 0.18s ease-out; box-shadow: 0 0 30px rgba(0, 0, 0, 0.4); }
+  .rt-hrail h2 { display: block; }
+  .rt-hrail .rt-hfoot { display: flex; }
+  .rt-hrail button { width: 100%; min-height: 42px; white-space: normal; overflow-wrap: anywhere; }
+  .rt-hrail button[aria-current="true"] { box-shadow: inset 3px 0 0 var(--jek-cyan); }
+  .rt-hrail .rt-htnode .rt-htwist { width: 40px; height: 42px; font-size: 0.95rem; }
+  .rt-hrail .rt-htnode .rt-htgo { width: auto; }
+  .rt-hrail .rt-htnode .rt-htwist { margin-left: -14px; }
+  .rt-hrail .rt-hfoot .rt-link { padding-left: 0; }
+
+  /* the place and the list's tools */
+  .rt-hmain { padding: 0.5rem 16px 5rem; }
+  .rt-hmain:has(.rt-hlist.picking) { padding-bottom: 10rem; }   /* (the last row clear of the bar of what is picked) */
+  .rt-hbar { gap: 0.3rem; margin-bottom: 0.7rem; }
+  .rt-hcrumbs { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; column-gap: 0.4rem; min-height: 40px; font-size: 1.1rem; overflow-wrap: anywhere; }
+  .rt-hcrumbs .rt-link { min-height: 40px; text-align: left; overflow-wrap: anywhere; }
+  .space-home #homeTools { flex: 1 1 100%; min-width: 0; flex-wrap: nowrap; gap: 0.4rem; }
+  .space-home #homeTools > * { flex: none; }
+  .space-home #homeTools select { flex: 0 1 11rem; width: auto; min-width: 0; padding: 0 0.4rem; }
+  .space-home #homeTools :is(#homeNewFolder, #homeUpload, #homeMembers) { width: var(--ctl); padding: 0; gap: 0 !important; font-size: 0; }
+  .space-home #homeTools .ic { width: 17px; height: 17px; }
+  .space-home #homeTools #homeNew { margin-left: auto; }
+  .rt-hchip { min-height: 40px; }
+
+  /* cards: the whole of one opens it; the app's tag beside ⋯, then the name. Ticks over the picture, once picking */
+  .rt-hgrid { grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 0.6rem; }
+  .rt-hgrid.folders { grid-template-columns: minmax(0, 1fr); }
+  .rt-hcard > .rt-hopen::after { content: ''; position: absolute; inset: 0; }
+  .rt-hcard :is(.rt-hmore, .rt-hrestore, .rt-hpick, .rt-hrename, .rt-link) { z-index: 1; }
+  .rt-hcard :is(.rt-hrestore, .rt-hrename, .rt-link) { position: relative; }
+  .rt-hcard .rt-hmore { width: 40px; height: 40px; right: 0; }
+  .rt-hcard .rt-hinfo b.rt-hname, .rt-hcard.rt-hlink .rt-hinfo b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; line-height: 1.3; }
+  .rt-hcard .rt-hinfo small, .rt-hcard .rt-hinfo small.rt-hfork { white-space: normal; overflow-wrap: anywhere; line-height: 1.4; }
+  .rt-hcard.folder > .rt-hopen > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; line-height: 1.3; }
+  .rt-hgrid.folders .rt-hcard.folder > .rt-hopen { padding-left: 0.9rem; }
+  .rt-hgrid.folders .rt-hcard.folder .rt-hpick { left: 0.2rem; }
+  .rt-hlist.picking .rt-hcard.folder > .rt-hopen > .ic, .rt-hlist.picking .rt-htable .rt-hopen > .thumb { visibility: hidden; }   /* (its tick is in its place, and nothing moves) */
+  .rt-hcard.folder > .rt-hopen { min-height: 48px; }
+  .space-home .rt-hcard .rt-hpick { visibility: hidden; width: 40px; height: 40px; top: 0; left: 0; }
+  .space-home .rt-hlist.picking .rt-hcard .rt-hpick { visibility: visible; }
+  .space-home .rt-hcard .rt-hpick::before { width: 22px; height: 22px; background-size: 16px; }
+  .rt-hcard.sel:not(.picked) { box-shadow: none; }
+  .rt-hlist:not(.rows, .tbl) .rt-hcard:not(.folder) .rt-hinfo { position: relative; padding: 0 0.7rem 0.6rem; }
+  .rt-hlist:not(.rows, .tbl) .rt-hcard:not(.folder) { display: grid; grid-template-columns: minmax(0, 1fr) 40px; grid-template-rows: auto auto 1fr; }
+  .rt-hlist:not(.rows, .tbl) .rt-hcard:not(.folder) > * { grid-column: 1 / 3; }
+  .rt-hlist:not(.rows, .tbl) .rt-hcard:not(.folder) > .rt-hinfo { grid-row: 2; }
+  .rt-hlist:not(.rows, .tbl) .rt-hcard:not(.folder) > .rt-hmore { grid-area: 2 / 2; position: static; align-self: start; }
+  .rt-hlist:not(.rows, .tbl) .rt-hinfo b.rt-hname { -webkit-line-clamp: 3; }   /* (the tag's line, and two of the name) */
+  .space-home .rt-hlist:not(.rows, .tbl) .rt-hinfo b .rt-htool { display: block; width: max-content; max-width: calc(100% - 40px); box-sizing: border-box; margin: 10px 0 9px; }
+  .rt-hlist:not(.rows, .tbl) .rt-hlink .rt-hinfo { padding-top: 0.55rem; }
+  .rt-hlist:not(.rows, .tbl) .rt-hlink .rt-hinfo b { padding-right: 32px; }
+  .rt-hcard .rt-hinfo .rt-link { min-height: 40px; }
+
+  /* the list: a row is the name over its app, folder, date and size */
+  .rt-htable .rt-hrow, .rt-htable.where .rt-hrow, .rt-htable.bin.where .rt-hrow, .rt-hlaunch .rt-htable .rt-hrow, .rt-hlaunch .rt-htable.where .rt-hrow { grid-template-columns: 3.3rem minmax(0, 1fr) auto auto; column-gap: 0.6rem; padding: 0 0 0 0.5rem; min-height: 3.6rem; }
+  .rt-htable .rt-hcard .rt-hinfo { padding: 0.45rem 0; }
+  .rt-htable .rt-hcard > .rt-hopen { min-height: 44px; }
+  .rt-htable .rt-hcard .rt-hmore { grid-column: 4; }
+  .rt-htable .rt-hcard .rt-hpick { position: absolute; top: 50%; left: 0.7rem; transform: translateY(-50%); }
+  .rt-htable .rt-hcard > .rt-hrestore { width: 40px; height: 40px; padding: 0; justify-content: center; gap: 0; font-size: 0; margin-right: -0.6rem; }
+  .space-home .rt-htable .rt-hinfo .rt-htool { font-size: 0.66rem; }
+  .space-home .rt-htable .rt-hcard.folder > .rt-hopen { grid-column: 1 / 4; display: grid; grid-template-columns: 3.3rem minmax(0, 1fr) auto; align-items: center; gap: 0 0.6rem; padding: 0.35rem 0; }
+  .rt-htable .rt-hcard.folder > .rt-hopen .ic { grid-row: 1 / 3; margin: 0; justify-self: center; }
+  .rt-htable .rt-hcard.folder > .rt-hopen .rt-hdots { grid-area: 1 / 3 / 3 / 4; margin: 0; }
+  .rt-htable .rt-hcard.folder > .rt-hopen .rt-hcount { grid-area: 2 / 2; justify-self: start; }
+
+  /* the rest that is pressed */
+  .space-app .rt-btn { min-height: 40px; }
+  .space-home .rt-hmenu :is(button, a) { min-height: 40px; }
+  .rt-hmenu { box-sizing: border-box; max-width: calc(100vw - 16px); max-height: calc(100dvh - 16px); overflow-y: auto; }
+  .rt-hmenu > * { flex: none; }
+  .space-home .rt-helpbtn { min-width: 40px; min-height: 40px; }
+  .rt-cloudnote .rt-link, .rt-home .rt-toast .rt-link, .rt-hside .rt-link, .rt-hevs .rt-link, .rt-hpickbar .rt-link, .rt-happlinks .rt-link { min-height: 40px; }
+  .rt-happlinks a.rt-link { display: inline-flex; align-items: center; }
+  .rt-hevs .acts { gap: 0 1rem; }
+  .rt-hlist p.rt-hbinnote .rt-btn { display: flex; margin: 0.5rem 0 0; }
+  .rt-hlaunch { display: block; }
+  .rt-happhead { gap: 0.6rem; }
+  .rt-happhead .rt-happtext, .rt-happhead .rt-actions { flex: 1 1 100%; justify-content: flex-start; }
+  .rt-hkeptrow { flex-wrap: wrap; gap: 0.2rem 0.6rem; }
+  .rt-hkeptrow b { flex: 1 1 60%; white-space: normal; overflow-wrap: anywhere; }
+  .rt-hkeptrow small { flex: 1; }
+}
+
+/* ---------- the frame, in a window wider than a phone's ----------
+   The bar (Back, Forward, Up, the path, the search), the row of commands, the places at the left, the list, the details of what
+   is selected at the right, and a strip at the foot. */
+.rt-hhead .rt-hnav { display: flex; gap: 0.15rem; flex: none; }
+.space-home .rt-hhead .rt-hnav .rt-btn { width: var(--ctl); padding: 0; }
+.rt-hhead .rt-hnav .ic { width: 17px; height: 17px; }
+.space-home .rt-btn[aria-disabled=true] { opacity: 0.45; cursor: default; }
+.rt-haddr { flex: 1 1 20rem; min-width: 0; display: flex; align-items: center; box-sizing: border-box; height: var(--ctl); padding: 0 0.3rem 0 0.6rem; background: var(--jek-well); border: 1px solid var(--jek-line); border-radius: 2px; }
+.rt-haddr .rt-hcrumbs { flex: 1; display: flex; align-items: center; overflow: hidden; white-space: pre; font-size: 0.9rem; font-weight: 400; }
+.rt-haddr .rt-hcrumbs .ic { margin-right: 0.3rem; width: 16px; height: 16px; }
+.rt-haddr .rt-hcrumbs .rt-link { flex: 0 1 auto; min-width: 1.5rem; height: 26px; padding: 0 0.3rem; overflow: hidden; text-overflow: ellipsis; font-weight: 400; color: var(--jek-ink); text-decoration: none; border-radius: 2px; }
+.rt-haddr .rt-hcrumbs .rt-link:hover { background: var(--jek-panel); }
+.rt-haddr .rt-hcrumbs .rt-link[aria-current=page] { flex-shrink: 0.3; }
+.space-home .rt-hhead #homeSearch { flex: 0 1 17rem; margin-left: 0; }
+.rt-hcmd { flex: none; display: flex; align-items: center; gap: 0.2rem; padding: 0.4rem 1rem; background: var(--jek-panel); border-bottom: 1px solid var(--jek-line); }
+.space-home .rt-hcmd .rt-btn { flex: none; display: inline-flex; align-items: center; gap: 0.45rem; box-sizing: border-box; height: 32px; padding: 0 0.7rem; font-size: 0.875rem; white-space: nowrap; }
+.space-home .rt-hcmd #homeNew { margin-right: 0.3rem; font-weight: 600; }
+.rt-hcmd .ic { width: 16px; height: 16px; }
+.rt-hcmd .sep { width: 1px; height: 20px; margin: 0 0.5rem; background: var(--jek-line); }
+.rt-hcmd .gap, .rt-hstrip .gap { flex: 1; }
+.space-home .rt-hcmd .rt-btn[aria-pressed=true] { background: var(--jek-well); border-color: var(--jek-line-2, var(--jek-line)); }
+.rt-hstrip { flex: none; display: flex; align-items: center; gap: 1rem; min-height: 1.9rem; padding: 0 1rem; font-size: 0.8rem; color: var(--jek-ink-soft); background: var(--jek-panel); border-top: 1px solid var(--jek-line); }
+.rt-hstrip #stripStore { display: flex; align-items: center; gap: 0.5rem; }
+.rt-hstrip .rt-hmeter { width: 5rem; }
+.rt-hstrip #stripState { color: var(--rt-help-ink); }
+.rt-hstrip #stripState.bad { color: var(--jek-ink); font-weight: 600; }
+.rt-hrail hr { width: calc(100% - 1.2rem); margin: 0.6rem; border: 0; border-top: 1px solid var(--jek-line); }
+.rt-hmenu button kbd { margin-left: auto; padding-left: 1.4rem; font: inherit; font-size: 0.78rem; color: var(--jek-ink-soft); }
+.rt-hmenu button .arrow { margin-left: auto; padding-left: 1.4rem; font-size: 0.7rem; }
+.rt-hmenu button[aria-disabled=true] { color: var(--jek-ink-soft); opacity: 0.6; }
+@media (min-width: 701px) {
+  .rt-hhead #homeWhere, .rt-hbar { display: none; }
+  .rt-hhead { flex-wrap: nowrap; padding: 0.5rem 1rem; gap: 0.6rem; }
+  .rt-hhead h1 { order: 0; flex: none; }
+  .space-home .rt-hhead #homeSearch { order: 0; }
+  .rt-hbody { flex-direction: row; }
+  .rt-hrail { width: 15rem; box-sizing: border-box; flex-direction: column; overflow: hidden auto; padding: 0.6rem 0.5rem; border-bottom: 0; border-right: 1px solid var(--jek-line); }
+  .rt-hrail h2 { display: block; }
+  .rt-hrail .rt-hfoot { display: flex; }
+  .rt-hrail button { width: 100%; }
+  .rt-hrail button[aria-current="true"] { background: var(--rt-pick); box-shadow: inset 3px 0 0 var(--rt-pick-line); }
+  .rt-hrail .rt-htnode.root { padding-left: 0; }
+  .rt-hrail .rt-htnode.root > button:last-child { flex: 1; width: auto; min-width: 0; padding-left: 0.3rem; }
+  .rt-hrail > button { padding-left: 1.8rem; }
+  .rt-hrail > button.rt-happbtn.rt-hsub { padding-left: 2.6rem; }
+}
+@media (min-width: 701px) and (max-width: 1099px) {
+  .rt-hcmd .rt-btn .w { display: none; }
+  .space-home .rt-hcmd .rt-btn:not(#homeNew) { width: 32px; padding: 0; justify-content: center; }
+  .rt-hrail { width: 12.5rem; }
+}
+@media (max-width: 700px) { .rt-hnav, .rt-haddr, .rt-hcmd, .rt-hstrip, .rt-hdetails { display: none !important; } }
+/* the list: a row for each, and the pictures. What is selected is marked by its colour and its edge */
+@media (min-width: 701px) {
+  .rt-hmain { padding: 0; display: flex; flex-direction: column; user-select: none; -webkit-user-select: none; }
+  .rt-hmain :is(input, .rt-hhist, .rt-hsignin) { user-select: text; -webkit-user-select: text; }
+  .rt-hmain > .rt-cloudnote { margin: 0.7rem 1rem 0 !important; }
+  .rt-hlist { padding: 0 0 4rem; }
+  .rt-hlist:not(.desk), .rt-hlist:has(> :is(.rt-hhist, .rt-hgrid, .rt-hsignin)) { padding: 1rem 1.2rem 3rem; }
+  .rt-hlist > :is(.rt-hempty, .rt-subsmall, .rt-hkept, .rt-hbinnote), .rt-hexplore > :is(.rt-hempty, .rt-hkept) { margin: 0.9rem 1.2rem; }
+  .rt-hlist p.rt-hempty { margin: 1.4rem 1.2rem; }
+  .rt-hnewfolder { margin: 0.7rem 1rem; }
+  .rt-hlaunch { display: block; }
+  .rt-hlaunch > .rt-happhead { margin: 0.8rem 1rem; }
+  .desk .rt-htable { border: 0; border-radius: 0; background: none; }
+  .desk .rt-htable .rt-hrow, .rt-hlaunch .rt-htable .rt-hrow { grid-template-columns: 1.9rem minmax(8rem, 1fr) 8.5rem 8.5rem 5rem 1.8rem; column-gap: 0.6rem; min-height: 2.25rem; padding: 0 0.6rem 0 0.8rem; border: 1px solid transparent; }
+  .desk .rt-htable.where .rt-hrow, .rt-hlaunch .rt-htable.where .rt-hrow { grid-template-columns: 1.9rem minmax(8rem, 2.3fr) 7.5rem minmax(5rem, 1.2fr) 7.5rem 4.4rem 1.8rem; }
+  .desk .rt-htable.bin.where .rt-hrow { grid-template-columns: 1.9rem minmax(8rem, 1fr) 8rem minmax(5rem, 9rem) 14rem 5rem 6rem 1.8rem; }
+  .desk .rt-htable .rt-hrow.rt-hth { position: sticky; top: 0; z-index: 2; min-height: 2rem; font-size: 0.8rem; text-transform: none; letter-spacing: normal; background: var(--jek-well); border-bottom-color: var(--jek-line); }
+  .desk .rt-htable .rt-hth > * { display: flex; }
+  .desk .rt-hsort { min-width: 26px; min-height: 26px; font-weight: 600; }
+  .desk .rt-hth .rt-hsort:nth-last-child(2) { justify-self: end; }
+  .desk .bin .rt-hth .rt-hsort:nth-last-child(3) { justify-self: end; }
+  .rt-hkindhead { align-items: center; gap: 0.1rem; }
+  .rt-hfilter { width: 26px; height: 26px; padding: 0; color: inherit; background: none; border: 1px solid transparent; border-radius: 2px; cursor: pointer; }
+  .rt-hfilter:hover, .rt-hfilter[aria-expanded=true] { background: var(--jek-panel); border-color: var(--jek-line); }
+  .rt-hfilter.on { color: var(--jek-ink); background: var(--rt-pick); border-color: var(--rt-pick-line); }
+  .rt-hsort[aria-pressed=false] + .rt-hfilter { opacity: 1; }
+  .rt-hcard.desk, .rt-hcard.desk[draggable=true] { cursor: default; }
+  .rt-hcard.desk > .rt-hopen { cursor: default; }
+  .desk .rt-htable .rt-hcard + .rt-hcard, .desk .rt-htable .rt-hth + .rt-hcard { border-top-color: transparent; }
+  .desk .rt-htable .rt-hcard.desk { border-bottom-color: var(--jek-line); }
+  .desk .rt-htable .rt-hcard.desk:hover, .desk .rt-htable .rt-hcard.desk:focus-within { background: var(--jek-panel); }
+  .desk .rt-htable .rt-hcard.desk.picked { background: var(--rt-pick); border-color: var(--rt-pick-line); box-shadow: none; }
+  .desk .rt-htable .rt-hcard.desk > .rt-hopen { grid-column: auto; display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border-radius: 2px; }
+  .rt-hkindic { display: grid; color: var(--app-ink, var(--jek-ink-soft)); }
+  .rt-hkindic .ic, .rt-hcard.desk.folder .rt-hkindic .ic { width: 17px; height: 17px; margin: 0; }
+  .desk .rt-htable .rt-hc { font-size: 0.84rem; }
+  .desk .rt-hcard.picked :is(.rt-hc, small) { color: var(--jek-ink); }
+  .desk .rt-htable .rt-hc.size { margin: 0; padding: 0; text-align: right; }
+  .desk .rt-hcard .rt-hmore { opacity: 0; width: 26px; height: 26px; }
+  .desk .rt-hcard:is(:hover, .picked) .rt-hmore, .desk .rt-hcard .rt-hmore:is(:focus-visible, [aria-expanded=true]) { opacity: 1; }
+  .rt-hsaid { margin: 0 !important; padding: 0.45rem 1.2rem; font-size: 0.85rem; background: var(--rt-pick); border-bottom: 1px solid var(--jek-line); }
+  .rt-hsaid .rt-link { font-weight: 600; color: var(--jek-ink); text-decoration: underline; min-height: 24px; }
+  .rt-hcard.cut { opacity: 0.45; }
+  /* pictures */
+  .rt-hpics { display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: 0.6rem; padding: 0.9rem 1rem; align-items: start; }
+  .rt-hpics .rt-hcard, .rt-hpics .rt-hcard.folder { flex-direction: column; align-items: stretch; padding: 0.5rem; background: none; border-color: transparent; }
+  .rt-hpics .rt-hcard:hover, .rt-hpics .rt-hcard:focus-within { background: var(--jek-panel); border-color: transparent; box-shadow: none; }
+  .rt-hpics .rt-hcard.picked { background: var(--rt-pick); border-color: var(--rt-pick-line); box-shadow: none; }
+  .rt-hpics .rt-hcard.folder > .rt-hopen { display: block; padding: 0; flex: none; }
+  .rt-hpics .rt-hcard .thumb { aspect-ratio: 2 / 1; border-radius: 2px; }
+  .rt-hpics .rt-hcard .rt-happpic .ic { width: 3rem; height: 3rem; }
+  .rt-hpics .rt-hcard .rt-hinfo { align-items: center; text-align: center; padding: 0.45rem 0 0.1rem; }
+  .rt-hpics .rt-hcard .rt-hinfo b { max-width: 100%; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; }
+  .rt-hpics .rt-hcard .rt-hinfo small { max-width: 100%; }
+  .rt-hpics .rt-hcard .rt-hmore, .rt-hpics .rt-hcard.folder .rt-hmore { top: 0.7rem; right: 0.7rem; bottom: auto; transform: none; background: var(--jek-panel); }
+  .rt-hpics .rt-hcard > .rt-hrestore { align-self: center; margin: 0.3rem 0 0; }
+  .rt-hband { position: fixed; z-index: 4; pointer-events: none; background: color-mix(in srgb, var(--rt-pick-line) 18%, transparent); border: 1px solid var(--rt-pick-line); }
+}
+@media (hover: none) and (min-width: 701px) { .desk .rt-hcard .rt-hmore { opacity: 1; } }
+@media (min-width: 701px) and (max-width: 62rem) {
+  .desk .rt-htable .rt-hrow, .desk .rt-htable.where .rt-hrow, .rt-hlaunch .rt-htable .rt-hrow, .rt-hlaunch .rt-htable.where .rt-hrow { grid-template-columns: 1.9rem minmax(7rem, 1fr) 8rem 8rem 1.8rem; }
+  .desk .rt-htable.bin.where .rt-hrow { grid-template-columns: 1.9rem minmax(7rem, 1fr) 13rem 6rem 1.8rem; }
+  .desk .rt-htable .rt-hc.when { display: block; }
+  .desk .rt-htable .rt-hc.size, .desk .rt-htable .rt-hc.where, .desk .rt-htable.bin .rt-hc.app { display: none; }
+}
+.rt-hcard.desk > .rt-hopen, .rt-hcard.desk > .rt-hopen:focus { outline: none; box-shadow: none; }
+.rt-hcard.desk:has(> .rt-hopen:focus-visible) { outline: 2px solid var(--rt-pick-line); outline-offset: -2px; }
+.desk .rt-hsort { gap: 0.25rem; }
+/* the details of what is selected */
+.rt-hdetails { flex: none; box-sizing: border-box; width: 18rem; overflow-y: auto; display: flex; flex-direction: column; gap: 0.7rem; padding: 0.9rem 1rem; background: var(--jek-panel); border-left: 1px solid var(--jek-line); font-size: 0.875rem; }
+.rt-hdetails > * { flex: none; margin: 0; }
+.rt-hdetails .thumb { display: grid; place-items: center; box-sizing: border-box; width: 100%; aspect-ratio: 7 / 4; object-fit: cover; border-radius: 2px; background: var(--rt-bench); }
+.rt-hdetails span.thumb { background: color-mix(in srgb, var(--app-ink) 13%, var(--jek-panel)); color: var(--app-ink); }
+.rt-hdetails span.thumb small { font-size: 0.75rem; }
+.rt-hdetails h2 { font-size: 1.05rem; line-height: 1.3; overflow-wrap: anywhere; }
+.rt-hdetails .rt-hsidekind { margin-top: -0.5rem; color: var(--jek-ink-soft); }
+.rt-hdetails dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.4rem 1rem; }
+.rt-hdetails dt { color: var(--jek-ink-soft); }
+.rt-hdetails dd { margin: 0; overflow-wrap: anywhere; }
+.rt-hdetails dd.ok { color: var(--rt-help-ink); }
+.rt-hdetails .rt-btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; min-height: 32px; padding: 0 0.75rem; }
+.rt-hdetails .rt-btn.danger { color: var(--rt-danger-ink); }
+.rt-hsideacts { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.rt-hsideacts:empty { display: none; }
+@media (max-width: 1099px) { .rt-hdetails { display: none; } }
+.rt-hmenu button kbd { padding: 0 0 0 1.4rem; border: 0; background: none; box-shadow: none; }
+@media (min-width: 701px) { .rt-home .rt-toast { top: auto; bottom: 3rem; } }
+.space-home .rt-hcmd .rt-btn[aria-pressed=true] { color: var(--jek-ink); }
+#homeNew .ic { width: 15px; height: 15px; }
+@media (max-width: 700px) { #homeNew .ic { display: none; } }
+@media (min-width: 701px) {
+  .rt-hlist > p.rt-hbinnote { margin: 0.7rem 1.2rem; }
+  .rt-hbinnote .rt-btn { min-height: 28px; }
+}
+@media (min-width: 62.01rem) { .desk .rt-htable.bin.where .rt-hrow { grid-template-columns: 1.9rem minmax(7rem, 1fr) 7rem minmax(4.5rem, 6rem) 10.5rem 3.6rem 5.8rem 1.6rem; column-gap: 0.5rem; } }
+
+/* ---------- JEKsuite's home, and the mark in every bar's corner ---------- */
+.rt-hhead #homeTitle { flex: none; margin: 0; padding-left: 0.8rem; border-left: 1px solid var(--jek-line); font-size: 1.1rem; }
+.space-home .rt-hhead #homePlans { display: none; margin-left: auto; }
+.at-home :is(#homeTitle, .rt-hnav, .rt-haddr, #homeSearch, .rt-hcmd, .rt-hbody, .rt-hstrip, #homeMenu, #btnGetPro) { display: none !important; }
+.at-home .rt-hhead #homePlans { display: inline-flex; }
+.rt-hstart { display: none; }
+.at-home .rt-hstart { display: block; flex: 1; overflow-y: auto; padding: 2rem max(1.2rem, calc((100% - 74rem) / 2)) 3rem; }
+.rt-hstart h1 { margin: 0; font-size: 1.75rem; line-height: 1.2; }
+.rt-hstart .rt-hstartline { margin: 0.4rem 0 1.4rem; font-size: 1.05rem; color: var(--jek-ink-soft); }
+.rt-htiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(19rem, 100%), 1fr)); gap: 0.9rem; }
+.rt-htile { display: flex; flex-direction: column; gap: 0.5rem; padding: 1rem 1.1rem 1.1rem; background: var(--jek-panel); border: 1px solid var(--jek-line); border-top: 3px solid var(--app-ink, var(--rt-pick-line)); border-radius: 3px; }
+.rt-htile.files { --app-ink: var(--rt-pick-line); }
+.rt-htile h2 { display: flex; align-items: center; gap: 0.6rem; margin: 0; font-size: 1.2rem; }
+.rt-htile h2 .ic { width: 22px; height: 22px; color: var(--app-ink); }
+.rt-htile p { margin: 0; font-size: 0.92rem; line-height: 1.45; color: var(--jek-ink-soft); }
+.rt-htile .rt-actions { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 0.4rem; margin: auto 0 0; padding-top: 0.3rem; }
+.rt-htilesubs { display: flex; flex-wrap: wrap; gap: 0.2rem 1rem; margin-left: -0.3rem; }
+.rt-htilesub { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 28px; padding: 0 0.3rem; font: inherit; font-size: 0.9rem; color: var(--jek-ink); background: none; border: 0; border-radius: 2px; cursor: pointer; }
+.rt-htilesub:hover { background: var(--jek-well); }
+.rt-htilesub .ic { color: var(--app-ink); }
+.rt-hcarryhead { display: flex; align-items: baseline; justify-content: space-between; margin: 1.8rem 0 0.7rem; }
+.rt-hcarryhead h2 { margin: 0; font-size: 1.15rem; }
+.rt-hcarryhead .rt-link { min-height: 24px; }
+.rt-hcarry { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr)); gap: 0.9rem; }
+.rt-hcarrycard { display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; padding: 0 0 0.7rem; font: inherit; text-align: left; color: var(--jek-ink); background: var(--jek-panel); border: 1px solid var(--jek-line); border-radius: 3px; overflow: hidden; cursor: pointer; }
+.rt-hcarrycard:hover { border-color: var(--jek-line-2, var(--jek-ink-soft)); }
+.rt-hcarrycard .thumb { display: grid; place-items: center; width: 100%; aspect-ratio: 5 / 2; object-fit: cover; margin-bottom: 0.45rem; background: var(--rt-bench); }
+.rt-hcarrycard span.thumb { background: color-mix(in srgb, var(--app-ink) 13%, var(--jek-panel)); color: var(--app-ink); }
+.rt-hcarrycard :is(b, small) { padding: 0 0.8rem; overflow: hidden; text-overflow: ellipsis; }
+.rt-hcarrycard small { font-size: 0.82rem; color: var(--jek-ink-soft); }
+.rt-hstart .rt-hkept { margin-top: 1.8rem; }
+@media (max-width: 700px) {
+  .at-home .rt-hstart { padding: 1.2rem 16px 3rem; }
+  .rt-hstart h1 { font-size: 1.45rem; }
+  .rt-hhead #homeTitle { flex: 1; padding-left: 0.6rem; }
+  .rt-htilesub { min-height: 40px; }
+  .rt-hcarryhead .rt-link { min-height: 40px; }
+  .rt-hcarrycard { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); padding: 0; column-gap: 0; min-height: 4.6rem; align-content: center; }
+  .rt-hcarrycard .thumb { grid-row: 1 / 4; height: 100%; aspect-ratio: auto; margin: 0; }
+}
+@media (max-width: 700px) { .rt-hsaid { margin: 0 0 0.6rem !important; padding: 0 0.6rem; font-size: 0.85rem; background: var(--jek-panel); border-left: 3px solid var(--jek-cyan); } .rt-hsaid .rt-link { min-height: 40px; } }
+@media (max-width: 700px) { .space-home .rt-hhead #homeSearch { flex: 1 1 100%; } }

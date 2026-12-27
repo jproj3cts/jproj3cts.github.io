@@ -265,8 +265,7 @@ function saveSharedCopy() {
   if (!accountsOn()) { saveFile(); return; }
   track('prompt', 'shared.copy');
   if (cloudOn() && !proWhy()) {
-    const places = copyPlaces(''), ws = places.find(w => w.kind === 'personal') || places[0];
-    if (ws) { track('prompt', 'shared.cloud'); newCloudBench(ws.id, null, true); return; }
+    if (copyPlaces('').length) { track('prompt', 'shared.cloud'); newCloudBench(); return; }
   }
   sharedCopyPrompt();
 }

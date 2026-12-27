@@ -4,14 +4,15 @@ import { goal, track } from '../../../shared/io/usage.js';
 import { ION_FORMAT, ION_STORE_KEY } from '../core/units.js';
 import { cloud, cloudOpening, project, setFuture, setHistory, setSelectedId } from '../state/project.js';
 import { checkpoint, demoProject, loadProject, serialize } from '../state/elements.js';
-import { changed, downloadFile, markUnsaved, safeFileName, setStatus, toast, updateUndoButtons } from '../ui/actions.js';
+import { changed, downloadFile, markUnsaved, safeFileName, toast, updateUndoButtons } from '../ui/actions.js';
 import { fitView } from '../ui/render.js';
 import { importCad } from './step.js';
 import { accountGate, keepHere, workChanged } from '../../../shared/ui/pro.js';
 import { benchKeeper, earlierDialog, linkKept, wireKeeper } from '../../../shared/io/earlier.js';
 import { placeNew } from '../../../shared/core/bench-place.js';
 import { saveBench, saver, savesToCloud } from './cloud.js';
-import { downloaded, hereSays } from '../../../shared/io/cloud-save.js';
+import { downloaded } from '../../../shared/io/cloud-save.js';
+import { savedShown } from '../../../shared/io/saved-line.js';
 
 /* ==========================================================================
    Files: saving and opening .jekion files, the autosave in this browser, a new bench, the examples, and what to
@@ -23,22 +24,23 @@ export const keeper = benchKeeper({
   may: () => !TEST_MODE && !EMBED && !!project && keepHere(), parts: d => ['electrodes', 'ions', 'detectors'].reduce((n, k) => n + (d[k] || []).length, 0),
 });
 /* the bench and its cloud link, kept now */
-export function keepWorkNow(handed) { clearTimeout(saveTimer); saveTimer = null; try { keeper.write(handed); } catch (err) { setStatus('This browser has no room to keep your work. Use File \u203a Save as .jekion to keep it as a file.'); } }
+export function keepWorkNow(handed) { clearTimeout(saveTimer); saveTimer = null; try { keeper.write(handed); } catch (err) { /* said in the bar */ } savedShown(); }
 export function scheduleSave() {
   if (TEST_MODE || EMBED || !project) return;
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
     saveTimer = null;
-    if (!keepHere()) { workChanged(); setStatus('Not saved: a free account keeps your work'); return; }
-    if (!cloud) setStatus(hereSays(project.name));                       // a cloud bench's status is the cloud's
+    if (!keepHere()) { workChanged(); savedShown(); return; }
     keepWorkNow();
   }, 350);
 }
-let restoredLink = null;
+let restoredLink = null, here = false;
+/* whether the page began from a bench kept in this browser */
+export const savedHere = () => here;
 export const savedLink = () => restoredLink;
 export function restoreSaved() {
   if (TEST_MODE || EMBED) return null;
-  try { const d = JSON.parse(keeper.begin() || 'null'); if (d && d.format === ION_FORMAT) { restoredLink = linkKept(d, JSON.parse(localStorage.getItem('jek-ion-cloud-link') || 'null')); return d; } } catch (err) { /* nothing kept */ }
+  try { const d = JSON.parse(keeper.begin((location.hash.match(/^#cloud=([A-Za-z0-9_-]+)(?::\w+)?$/) || [])[1]) || 'null'); if (d && d.format === ION_FORMAT) { here = true; restoredLink = linkKept(d, JSON.parse(localStorage.getItem('jek-ion-cloud-link') || 'null')); return d; } } catch (err) { /* nothing kept */ }
   return null;
 }
 /* another bench is about to come in place of this one: a copy kept, and what its cloud copy needs as it leaves */
@@ -51,7 +53,7 @@ export function saveFile() {
   if (!accountGate('save the bench as a file')) return;
   const name = safeFileName(project.name) + '.jekion';
   downloadFile(name, new Blob([JSON.stringify(serialize(), null, 2)], { type: 'application/json' }));
-  toast(downloaded(name)); if (!savesToCloud()) markUnsaved(false); goal('save');
+  toast(downloaded(name, !!cloud && cloud.dirty && !savesToCloud())); if (!savesToCloud() && !(cloud && cloud.dirty)) markUnsaved(false); goal('save');
 }
 /* a project's data opened onto the bench (undoable), with a note of what was changed on the way */
 export function openProjectData(d, name, opts = {}) {

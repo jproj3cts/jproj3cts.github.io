@@ -17,13 +17,14 @@ import { cookie, sha256 } from './util.js';
 
 const WRITES = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
-// The actions that call ORCID or Stripe, build a zip, send email, sign a pack, look up a team's domain, or delete an account.
+// The actions that call ORCID or Stripe, build a zip, send email, sign a pack, look up a team's domain, empty a bin, or delete an account.
 const SLOW = [
   ['POST', /^\/v1\/me\/(academic|institution)(\/(email|code))?$/],
   ['PUT', /^\/v1\/me\/password$/],
   ['GET', /^\/v1\/me\/export$/],
   ['POST', /^\/v1\/workspaces\/[^/]+\/billing\//],
   ['DELETE', /^\/v1\/me$/],
+  ['DELETE', /^\/v1\/workspaces\/[^/]+\/bin$/],
   ['POST', /^\/v1\/institutions\/[^/]+\/(invites|remove|restore)$/],
   ['POST', /^\/v1\/teams(\/[^/]+\/(invites|transfer|leave))?$/],
   ['DELETE', /^\/v1\/teams\/[^/]+$/],

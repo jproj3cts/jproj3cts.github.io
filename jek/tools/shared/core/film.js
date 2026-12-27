@@ -1,20 +1,21 @@
 import { COAT_MATERIALS, coatPreset, layerN, normLayerMat, qwot, withFilms } from './coatings.js';
-import { filmMatCrystal, filmMatName, filmMatRange, filmMatSource } from './film-index.js';
+import { filmMatCrystal, filmMatName, filmMatRange, filmMatSource, isFilmMat } from './film-index.js';
 import { coatAngles, coatCurve, coatKnown, coatSpec, coatToStack, coatWant, stackR } from './coatdesign.js';
 import { BAND_MOST, bandAs, bandWorst, coatPoints, dipWidth, FRINGE_STEPS, fringesAcross, READ_MOST, readCoat, reflectAt } from './film-band.js';
-import { METAL_NAMES, METAL_NK } from './metals.js';
+import { METAL_NAMES, METAL_NK, metalRange, metalSource } from './metals.js';
 import { CATALOG } from './glass-catalog.js';
 import { catalogIndex, catalogN, catalogRange, glassAlpha, rangeWords, transRange } from './glass-cat.js';
 import { normFilmTol } from './film-tol.js';
-import { normMake, specNum } from './film-make.js';
+import { makeLimits, normMake, specNum } from './film-make.js';
 
 /* ==========================================================================
    A coating, as JEKfilm keeps it: a .jekfilm file, one design to a file.
      { format: 'jekfilm', version: 1, name,
        spec: { target, sub: { glass } | { n }, n0, lo, hi, design, angles: 'upto' | 'band', theta0, theta, pol, R, edge, passBelow },
-       layers: [{ n, d, mat }] }   // from the outside in; d in nm; mat, if any, the film it is of: a published one by its
+       layers: [{ n, d, mat }],    // from the outside in; d in nm; mat, if any, the film it is of: a published one by its
                                    // name, or a table { name, nm, n, k }, and then n is its index at the design wavelength
                                    // (core/film-index.js). Without it the layer's index is n at every wavelength
+       madeFor }                   // the λ₀ the layers were made for, nm, when spec.design is no longer that
    What the stack is for and what it is judged in (the spec) travels with the layers, so a coating opened again is
    judged as it was designed. The physics is JEKray's, shared as it is (core/coatings.js for the stack,
    core/coatdesign.js for the targets, the merit and the optimiser), so what is designed here is what JEKray traces.
@@ -84,7 +85,9 @@ export function normFilm(d) {
     R: fnum(s.R, 0, 100, 50), edge: fnum(s.edge, 100, 20000, design), passBelow: s.passBelow !== false };
   const layers = (Array.isArray(d.layers) ? d.layers : []).slice(0, 200).filter(L => L && typeof L === 'object')
     .map(L => normLayerMat({ n: fnum(L.n, 1, 10, 1.38), d: fnum(L.d, 0, 1e6, 100), ...(METAL_NK[L.metal] ? { metal: L.metal } : {}) }, L, design));
-  return { format: FILM_FORMAT, version: FILM_VERSION, name: String(d.name || 'Untitled coating').slice(0, 120), spec, layers, tol: normFilmTol(d.tol), make: normMake(d.make) };
+  // (kept while λ₀ is not the one the layers were made for, a metal's thickness being for none)
+  const madeFor = fnum(d.madeFor, 100, 20000, 0);
+  return { format: FILM_FORMAT, version: FILM_VERSION, name: String(d.name || 'Untitled coating').slice(0, 120), spec, layers, tol: normFilmTol(d.tol), make: normMake(d.make), ...(madeFor && madeFor !== design && layers.some(L => !L.metal) ? { madeFor } : {}) };
 }
 /* a new coating: a single MgF2 layer on N-BK7, anti-reflection over the visible */
 export function newFilm(name) {
@@ -146,18 +149,21 @@ export const subLabelOf = sub => (sub && sub.glass ? sub.glass : 'n ' + (+(sub &
 /* a layer's material as a maker reads it: MgF2, Ta2O5…, a metal by name, or an index of one's own (own: what goes before it) */
 export const layerMaterial = (L, own = '') => (L.metal ? METAL_NAMES[L.metal] + ' (' + L.metal + ')' : L.mat ? filmMatName(L.mat) : ((COAT_MATERIALS.find(m => Math.abs(+m[0] - L.n) < 1e-9) || [0, own + 'n = ' + L.n])[1]).replace(/ \([\d.]+\)$/, ''));
 /* what is to be said of the layers' indices, over the light they are read at (at: [{ word, lo, hi }], nm; coatedAt, a design's own):
-   { beyond: a line for each film whose table does not reach, sources: a line for each film, where its figures are from,
-   fixed: which layers have one index at every wavelength ('' when none has) } */
-export const coatedAt = (spec, word = 'λ₀') => [{ word, lo: spec.design, hi: spec.design }, { word: 'the band', lo: spec.lo, hi: spec.hi }];
+   { beyond: a line for each film or metal whose table does not reach, sources: a line for each, where its figures are from (own: those of
+   the films whose table is one's own, apart), fixed: which layers have one index at every wavelength ('' when none has) }. limits: Make it's
+   rows, those with wavelengths of their own beyond the band looked at too */
+export const coatedAt = (spec, word = 'λ₀', limits = []) => [{ word, lo: spec.design, hi: spec.design }, { word: 'the band', lo: spec.lo, hi: spec.hi },
+  ...limits.filter(r => r.own && (r.on[0] < spec.lo || r.on[1] > spec.hi)).map(r => ({ word: 'the limit on ' + r.label, lo: r.on[0], hi: r.on[1] }))];
 export function indexNotes(layers, at) {
-  const mats = [...new Map(layers.filter(L => L.mat && !L.metal).map(L => [JSON.stringify(L.mat), L.mat])).values()];
+  const mats = [...new Map(layers.filter(L => L.mat || L.metal).map(L => { const m = L.metal ? { metal: L.metal } : L.mat; return [JSON.stringify(m), m]; })).values()], nameOf = m => (m.metal ? METAL_NAMES[m.metal] : filmMatName(m));
   const beyond = mats.map(m => {
-    const r = filmMatRange(m), out = at.filter(a => a.lo < r[0] || a.hi > r[1]), one = out.length === 1 && out[0].lo === out[0].hi;
-    return !out.length ? '' : filmMatName(m) + '\u2019s index is measured over ' + rangeWords(r) + '. ' + out.map(a => a.word + ', ' + (a.lo === a.hi ? '' : specNum(a.lo) + '\u2013') + specNum(a.hi) + ' nm,').join(' and ').replace(/^[a-z]/, c => c.toUpperCase()) + (one ? ' is' : out.length > 1 ? ' run' : ' runs') + ' beyond it, where its end value is held.';
+    const r = m.metal ? metalRange(m.metal) : filmMatRange(m), out = at.filter(a => a.lo < r[0] || a.hi > r[1]), one = out.length === 1 && out[0].lo === out[0].hi;
+    return !out.length ? '' : nameOf(m) + '\u2019s index is measured over ' + rangeWords(r) + '. ' + out.map(a => a.word + ', ' + (a.lo === a.hi ? '' : specNum(a.lo) + '\u2013') + specNum(a.hi) + ' nm,').join(' and ').replace(/^[a-z]/, c => c.toUpperCase()) + (one ? ' is' : out.length > 1 ? ' run' : ' runs') + ' beyond it, where its end value is held.';
   }).filter(Boolean);
-  const sources = mats.map(m => filmMatName(m) + ': ' + filmMatSource(m) + (filmMatCrystal(m) ? ' No measurement of a deposited film is held, and a film\u2019s index can be some way from a crystal\u2019s.' : ''));
+  const says = m => nameOf(m) + ': ' + (m.metal ? metalSource(m.metal) : filmMatSource(m) + (filmMatCrystal(m) ? ' No measurement of a deposited film is held, and a film\u2019s index can be some way from a crystal\u2019s.' : ''));
+  const isOwn = m => !m.metal && !isFilmMat(m), sources = mats.map(says);
   const names = [...new Set(layers.filter(L => !L.mat && !L.metal).map(fixedName))];
-  return { beyond, sources, fixed: names.length ? 'Fixed index, the same at every wavelength: ' + names.join(', ') + '.' : '' };
+  return { beyond, sources, own: mats.filter(isOwn), published: mats.filter(m => !isOwn(m)).map(says), fixed: names.length ? 'Fixed index, the same at every wavelength: ' + names.join(', ') + '.' : '' };
 }
 /* a layer of one index, with it: SiO2 (1.46), n = 1.52 */
 export const fixedName = L => (COAT_MATERIALS.find(m => Math.abs(+m[0] - L.n) < 1e-9) || [0, 'n = ' + +(+L.n).toPrecision(5)])[1];
@@ -231,7 +237,8 @@ export const filmText = f => JSON.stringify(normFilm(f), null, 2);
 /* the curves drawn: square on and at the largest angle against wavelength, the target; s and p against the angle. As they are drawn, printed and
    written to a file, tops names the quantity ('R', 'T' or 'A') whose largest and smallest over the band (film-band.js), at each of the two angles, are
    points of them besides the evenly spaced ones: a line narrower than the points are apart is there, as far as the figures say.
-   A band of one wavelength is one point */
+   A band of one wavelength is one point. Drawn, they go on past the band to the wavelengths of a limit that has its own beyond it (own: from and
+   to, nm, else null), with that limit's own worst among the points; there is no target there */
 export function filmCurves(f, tops) {
   const spec = filmSpec(f), c0 = coatCurve(f.layers, spec, spec.theta0, coatPoints(f.layers, spec)), ct = spec.theta > spec.theta0 ? coatCurve(f.layers, spec, spec.theta, c0.nms.length) : null, A = coatAngles(f.layers, spec);
   let { nms, R: R0 } = c0, Rt = ct ? ct.R : null;
@@ -242,5 +249,18 @@ export function filmCurves(f, tops) {
     const was = new Map(nms.map((nm, i) => [nm, i])), all = [...there].filter(isFinite).sort((a, b) => a - b), take = (R, d) => all.map(nm => (was.has(nm) ? R[was.get(nm)] : at(nm, ci(d))));
     R0 = take(R0, spec.theta0); Rt = Rt && take(Rt, spec.theta); nms = all;
   }
-  return { spec, nms, R0, Rt, want: nms.map(nm => coatWant(spec, nm)), A };
+  const own = tops && f.make && f.make.bands && specKnown(spec) ? makeLimits(f, spec, f.make).filter(r => r.own && (r.on[0] < spec.lo || r.on[1] > spec.hi)) : [];
+  if (own.length) {
+    const reading = readCoat(f.layers, spec), at = reflectAt(f.layers, spec), curve = (list, d) => list.map(nm => at(nm, Math.cos(d * Math.PI / 180)));
+    const past = (lo, hi) => {
+      if (!(hi > lo)) return [];
+      const n = coatPoints(f.layers, { ...spec, lo, hi }), all = new Set(Array.from({ length: n }, (_, i) => (i === n - 1 ? hi : lo + (hi - lo) * i / (n - 1))));
+      for (const r of own) { all.add(r.on[0]); all.add(r.on[1]); for (const op of ['le', 'ge']) all.add(bandWorst(bandAs(reading.over(r.on), tops), op).nm); }
+      return [...all].filter(nm => nm >= lo && nm <= hi && (nm < spec.lo || nm > spec.hi)).sort((a, b) => a - b);
+    };
+    const under = past(Math.min(...own.map(r => r.on[0])), spec.lo), over = past(spec.hi, Math.max(...own.map(r => r.on[1])));
+    R0 = [...curve(under, spec.theta0), ...R0, ...curve(over, spec.theta0)]; Rt = Rt && [...curve(under, spec.theta), ...Rt, ...curve(over, spec.theta)];
+    nms = [...under, ...nms, ...over];
+  }
+  return { spec, nms, R0, Rt, want: nms.map(nm => (nm < spec.lo || nm > spec.hi ? NaN : coatWant(spec, nm))), own: own.length ? [nms[0], nms[nms.length - 1]] : null, A };
 }

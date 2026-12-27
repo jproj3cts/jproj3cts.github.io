@@ -188,13 +188,19 @@ test('a default limit is written with its own decimals, between 0 and 100, and t
 test('the tolerance table: the figures the target is judged by, each with the value nine runs in ten do as well as or better than', async () => {
   const fs = await import('node:fs');
   const { filmTolerance, nineInTen } = await import('../../../shared/core/film-tol.js');
+  const { makeLimits } = await import('../../../shared/core/film-make.js');
   const load = slug => F.normFilm(JSON.parse(fs.readFileSync(new URL('../../../demos/' + slug + '.jekfilm', import.meta.url), 'utf8')));
+  // the splitter's, judged from 40 to 50 degrees: the largest and the smallest of all of them, not of 40 alone (FB-119)
+  { const f = load('splitter-45'), s = F.filmSpec(f), T = filmTolerance(f.layers, s, { sigma: 0, runs: 10 }), all = [], first = []; for (let d = 40; d <= 50; d++) for (let nm = s.lo; nm <= s.hi; nm++) { const R = stackR(f.layers, s.n0, s.nsAt(nm), Math.cos(d * Math.PI / 180), nm, s.pol); all.push(R); if (d === 40) first.push(R); }
+    for (const [key, best] of [['min', Math.min], ['max', Math.max]]) { const r = T.rows.find(q => q.key === key); assert.ok(Math.abs(r.nine - best(...all)) < 1e-4 && r.nine === r.nominal, key); } assert.ok(Math.max(...all) - Math.max(...first) > 0.03, 'the two differ'); }
   const want = { 'vcoat-1064': ['merit le', 'mean le', 'max le'], 'hr-1064': ['merit le', 'mean ge', 'min ge'], 'splitter-45': ['merit le', 'min ge', 'max le'], 'longpass-600': ['merit le', 'refl ge', 'pass le'] };
   for (const [slug, rows] of Object.entries(want)) {
     const f = load(slug), s = F.filmSpec(f), runs = 170, T = filmTolerance(f.layers, s, { sigma: 3, runs });
     assert.deepEqual(T.rows.map(r => r.key + ' ' + r.op), rows, slug);
     // each run's figure worked out again here from its own stack, and counted
     const fig = (L, key) => {
+      // (over the angles judged, as Make it takes it: held below to R looked at over them)
+      if (s.theta > s.theta0 && key !== 'merit') return makeLimits({ ...f, layers: L }, s, {}).find(r => r.key === key).design / 100;
       const c = CD.coatCurve(L, s, s.theta0), at = (keep, end) => [...c.R.filter((r, i) => keep(c.nms[i])), stackR(L, s.n0, s.nsAt(end), 1, end, s.pol)];   // (a side to its very end)
       if (key === 'merit') return readMerit(readCoat(L, s, bandGrid(f.layers, s)));                    // (read where the design is, as a run's is)
       return key === 'mean' ? evenMean(c.R) : key === 'max' ? Math.max(...c.R) : key === 'min' ? Math.min(...c.R)

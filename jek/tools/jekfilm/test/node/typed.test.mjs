@@ -21,5 +21,6 @@ test('cells pasted from a column or a row are more than one number, and are not 
 test('what was typed beside what was taken: said when they differ', () => {
   assert.equal(typedAs('-5', -5, 100, 'nm'), '“-5” is too small: 100 nm was taken'); assert.equal(typedAs('95', 95, 89, '°'), '“95” is too large: 89° was taken');
   assert.equal(typedAs('5000', 5000, 2000, 'runs'), '“5000” is too large: 2000 runs were taken'); assert.equal(typedAs('12.5', 12.5, 13, 'runs'), '“12.5” is not a whole number: 13 runs were taken');
+  assert.equal(typedAs('2.6', 2.6, 3, '', true), '“2.6” is not a whole number: 3 was taken'); assert.equal(typedAs('1.4', 1.4, 2, '', true), '“1.4” is too small: 2 was taken');
   assert.equal(typedAs('183,5', 183.5, 183.5, 'nm'), ''); assert.equal(typedAs('5.6', 5.6, 5.6000000000000005, '%'), '');
 });

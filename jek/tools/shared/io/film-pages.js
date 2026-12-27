@@ -1,6 +1,6 @@
 import { layerK, layerN, qwot } from '../core/coatings.js';
 import { FILM_TARGETS, coatedAt, filmCurves, filmSpec, indexNotes, layerMaterial, noFigures, subLabelOf, subNoIndex, thickFringes } from '../core/film.js';
-import { MAKE_DURABILITY, drawingNote, limText, makeLimits, mediumText, noSide, runsKnown, runsShare, specNum, splitPols } from '../core/film-make.js';
+import { MAKE_DURABILITY, autoWords, drawingNote, limText, makeLimits, mediumText, noSide, runsKnown, runsShare, specNum, splitPols } from '../core/film-make.js';
 
 /* ==========================================================================
    The coating specification: what a coater needs, the coating and the substrate it is on and no more, as a PDF of A4
@@ -76,7 +76,9 @@ function stable(pg, cols, rows) {
   rows.forEach((r, k) => { const L = cells(r, false), tall = 10 * (Math.max(...L.map(l => l.length)) - 1); if (sroom(pg, tall + (k === rows.length - 2 ? 19 : 4))) head(); put(L, false); rule(FP_RULE, 0.35); });
   pg.y += 4;
 }
-/* a plot: series [{ xs, ys, ink, dash }], axes ranges, titles */
+/* a plot: series [{ xs, ys, ink, dash (true: what is only there to compare with; 'long': the larger angle) }], axes ranges, titles. One colour is one
+   thing on every plot, as on the page: black the light square on or the mean of s and p, blue s, orange p, grey the limits */
+const FP_POL = { avg: FP_INK, s: '#0077a8', p: '#d9531e' }, sdash = s => (s.dash === 'long' ? [6, 2.5] : s.dash ? [3, 2] : []);
 function splot(pg, x0, w, h, o) {
   const g = pg.g, y0 = pg.y + 8, L = 34, B = 26, X = v => x0 + L + (w - L - 8) * (v - o.xr[0]) / ((o.xr[1] - o.xr[0]) || 1), Y = v => y0 + h - B - (h - B - 6) * (v - o.yr[0]) / ((o.yr[1] - o.yr[0]) || 1);
   stext(g, o.title, x0, y0 - 14, { size: 8.5, bold: true });
@@ -87,14 +89,23 @@ function splot(pg, x0, w, h, o) {
   stext(g, o.xTitle, x0 + L + (w - L - 8) / 2, y0 + h - 4, { size: 7.5, ink: FP_SOFT, align: 'center' });
   stext(g, o.yTitle, x0, y0 - 1, { size: 7.5, ink: FP_SOFT });
   for (const s of o.series) {
-    g.strokeStyle = s.ink; g.lineWidth = s.dash ? 0.7 : 1.2; g.setLineDash(s.dash ? [3, 2] : []); g.beginPath();
+    g.strokeStyle = s.ink; g.lineWidth = s.dash === true ? 0.7 : 1.2; g.setLineDash(sdash(s)); g.beginPath();
     let on = false;   // (a value missing breaks the line)
     if (s.xs.length === 1 && isFinite(s.ys[0])) { const yv = Y(Math.max(o.yr[0], Math.min(o.yr[1], s.ys[0]))); g.moveTo(X(s.xs[0]) - 5, yv); g.lineTo(X(s.xs[0]) + 5, yv); }      // (one point: a short stroke at it)
     else s.xs.forEach((xv, i) => { const was = on, yv = Math.max(o.yr[0], Math.min(o.yr[1], s.ys[i])); on = isFinite(yv); if (!on) return; if (was) g.lineTo(X(xv), Y(yv)); else g.moveTo(X(xv), Y(yv)); });
     g.stroke(); g.setLineDash([]);
   }
   let kx = x0 + L;
-  for (const s of o.series.filter(q => q.label)) { g.strokeStyle = s.ink; g.lineWidth = 1.2; g.setLineDash(s.dash ? [3, 2] : []); g.beginPath(); g.moveTo(kx, y0 + h + 8); g.lineTo(kx + 12, y0 + h + 8); g.stroke(); g.setLineDash([]); stext(g, s.label, kx + 16, y0 + h + 10.5, { size: 7.5, ink: FP_SOFT }); kx += 22 + s.label.length * 4.2; }
+  for (const s of o.series.filter(q => q.label)) { g.strokeStyle = s.ink; g.lineWidth = 1.2; g.setLineDash(sdash(s)); g.beginPath(); g.moveTo(kx, y0 + h + 8); g.lineTo(kx + 12, y0 + h + 8); g.stroke(); g.setLineDash([]); stext(g, s.label, kx + 16, y0 + h + 10.5, { size: 7.5, ink: FP_SOFT }); kx += 22 + s.label.length * 4.2; }
+}
+/* a film's index as whoever designed the coating gave it, its table printed, three lines abreast; a long one is said to be in the coating's file */
+const FP_TABLE = 90;
+function sownTable(pg, m) {
+  const n = m.nm.length, says = m.name + ': its index is the designer’s own, given at ' + n + ' wavelengths, ' + specNum(m.nm[0]) + '–' + specNum(m.nm[n - 1]) + ' nm. Between them it runs straight.';
+  if (n > FP_TABLE) { spara(pg, says + ' The table is too long for this page: it is in the coating’s own file (.coat), which goes with this specification.'); return; }
+  spara(pg, says); sroom(pg, 50); pg.y += 4;
+  const deep = Math.ceil(n / 3), cell = i => (i < n ? [specNum(m.nm[i]), String(+m.n[i].toPrecision(6)), m.k ? String(+m.k[i].toPrecision(4)) : '0'] : ['', '', '']), num = { align: 'right', mono: true };
+  stable(pg, [0, 1, 2].flatMap(() => [{ label: 'nm', w: 55, ...num }, { label: 'n', w: 55, ...num }, { label: 'k', w: 56, ...num }]).slice(0, 3 * Math.min(3, n)), Array.from({ length: deep }, (_, i) => [0, 1, 2].flatMap(c => cell(i + c * deep)).slice(0, 3 * Math.min(3, n))));
 }
 /* the pages, as drawing records for the app’s PDF writer. Page 1 names the pages the design and its curves are on, which
    is known once they are laid out: laid out again until what it names is where they are */
@@ -128,7 +139,7 @@ function specPages(PageContext, f, o, named) {
   stable(pg, [{ label: 'Quantity', w: 124 }, { label: 'Wavelengths', w: 100 }, { label: 'Limit', w: 90, align: 'right', mono: true }, { label: 'Design gives', w: 80, align: 'right', mono: true }, { label: '', w: 49 }, { label: '', w: 56 }],
     rows.map(r => [r.label.replace(' at λ₀', '') + ' (%)', r.where, (r.op === 'le' ? '≤ ' : '≥ ') + (isFinite(r.value) ? r.value : '—'), limText(r.design, r.op, r.value), r.ok ? 'met' : isFinite(r.design) ? 'NOT MET' : '—', r.auto && isFinite(r.value) ? 'automatic' : '']));
   if (!rows.length) spara(pg, 'No limits are given.');
-  if (rows.some(r => r.auto && isFinite(r.value))) spara(pg, 'Automatic: no limit was given, so it is what the design does, with a margin.');
+  if (rows.some(r => r.auto && isFinite(r.value))) spara(pg, 'Automatic: ' + autoWords(rows, s, M) + '.');
   if (splitPols(f, s)) spara(pg, 'The limits are on the mean of s and p, which differ at an angle: the design reflects ' + splitPols(f, s) + '.');
   if (noSide(s)) spara(pg, noSide(s));
   if (thickFringes(f, s)) spara(pg, thickFringes(f, s));
@@ -148,31 +159,34 @@ function specPages(PageContext, f, o, named) {
   stable(pg, [{ label: 'Layer', w: 40, align: 'right' }, { label: 'Material', w: 130 }, { label: 'n at ' + N(s.design) + ' nm', w: 90, align: 'right', mono: true }, { label: 'k', w: 60, align: 'right', mono: true }, { label: 'Thickness (nm)', w: 90, align: 'right', mono: true }, { label: 'QWOT', w: 80, align: 'right', mono: true }],
     f.layers.map((L, i) => { const nk = [layerN(L, s.design), layerK(L, s.design)]; return [String(i + 1), layerMaterial(L), nk[0].toFixed(3), nk[1] > 0 && nk[1] < 0.0005 ? nk[1].toExponential(0) : nk[1].toFixed(3), L.d.toFixed(2), L.metal ? '-' : (L.d / qwot(nk[0], s.design)).toFixed(3)]; }).concat([['', 'Total', '', '', total.toFixed(2), '']]));
   // the indices: whose figures, which are the same at every wavelength, and which films' tables the band is beyond
-  const X = indexNotes(f.layers, coatedAt(s, 'the design wavelength'));
-  if (X.sources.length) spara(pg, 'Index and absorption by wavelength, as published. ' + X.sources.join(' ') + ' Your own films will differ: work to yours.');
+  const X = indexNotes(f.layers, coatedAt(s, 'the design wavelength', rows));
+  if (X.published.length) spara(pg, 'Index and absorption by wavelength, as published. ' + X.published.join(' ') + ' Your own films will differ: work to yours.');
   if (X.fixed) spara(pg, X.fixed);
   for (const t of X.beyond) spara(pg, t);
+  for (const m of X.own) sownTable(pg, m);
   const C = filmCurves(f, 'R');
   pg.y += 12;
   sroom(pg, 212); pg.at.curves = pg.all.length;
   // (a band of one wavelength: its point, with a little on either side of it for the limits)
-  const over = s.hi > s.lo ? [s.lo, s.hi] : [s.lo * 0.995, s.lo * 1.005];
-  const series = [{ label: 'R at ' + N(s.theta0) + '°', ink: '#0077a8', xs: C.nms, ys: C.R0.map(v => 100 * v) }];
-  if (C.Rt) series.push({ label: 'R at ' + N(s.theta) + '°', ink: '#d9531e', xs: C.nms, ys: C.Rt.map(v => 100 * v) });
+  // (past the band as far as a limit with wavelengths of its own goes; what is judged there and over the band sets the scale)
+  const over = C.own || (s.hi > s.lo ? [s.lo, s.hi] : [s.lo * 0.995, s.lo * 1.005]), what = d => 'R' + (d > 0 && s.pol !== 'avg' ? s.pol : '') + ' at ' + N(d) + '°', ink = d => FP_POL[d > 0 ? s.pol : 'avg'];
+  const judged = C.nms.map(nm => nm >= s.lo && nm <= s.hi || rows.some(r => nm >= r.on[0] && nm <= r.on[1])), of = q => q.ys.filter((v, i) => isFinite(v) && (q.xs !== C.nms || judged[i]));
+  const series = [{ label: what(s.theta0), ink: ink(s.theta0), xs: C.nms, ys: C.R0.map(v => 100 * v) }];
+  if (C.Rt) series.push({ label: what(s.theta), ink: ink(s.theta), dash: 'long', xs: C.nms, ys: C.Rt.map(v => 100 * v) });
   // (a limit on the largest or the least is a line that no point may cross; one on the mean is no such line, and is on page 1)
   //  Each over its own wavelengths, as far as the plot goes; at one wavelength, a short line there
   const near = (over[1] - over[0]) / 100, seen = r => (s.hi === s.lo && !r.own ? over : r.on[1] > r.on[0] ? r.on : [r.on[0] - near, r.on[0] + near]).map(v => Math.min(over[1], Math.max(over[0], v)));
   const lines = rows.filter(q => q.q === 'R' && q.key !== 'mean').map(r => ({ r, xs: seen(r) })).filter(q => q.xs[1] > q.xs[0]);
   for (const [i, { r, xs }] of lines.entries()) series.push({ label: i ? '' : lines.length > 1 ? 'limits' : r.label.replace('λ₀', N(s.design) + ' nm') + ' limit', ink: '#888', dash: true, xs, ys: [r.value, r.value] });
-  const top = Math.min(100, Math.max(0.005, 1.15 * Math.max(...series.flatMap(q => q.ys).filter(isFinite))));
-  splot(pg, FP_M, 240, 190, { title: 'Reflectance against wavelength', xTitle: 'wavelength (nm)', yTitle: 'R (%)', xr: over, yr: [s.target === 'hr' ? Math.max(0, Math.floor(Math.min(100, ...series.flatMap(q => q.ys).filter(isFinite)) - 1)) : 0, top], series });
+  const top = Math.min(100, Math.max(0.005, 1.15 * Math.max(...series.flatMap(of))));
+  splot(pg, FP_M, 240, 190, { title: 'Reflectance against wavelength', xTitle: 'wavelength (nm)', yTitle: 'R (%)', xr: over, yr: [s.target === 'hr' ? Math.max(0, Math.floor(Math.min(100, ...series.flatMap(of)) - 1)) : 0, top], series });
   splot(pg, FP_M + 259, 240, 190, { title: 'Reflectance against angle at ' + N(s.design) + ' nm', xTitle: 'angle of incidence (deg)', yTitle: 'R (%)', xr: [0, 89], yr: [0, 100],
-    series: [{ label: 'Rs', ink: '#0077a8', xs: C.A.degs, ys: C.A.s.map(v => 100 * v) }, { label: 'Rp', ink: '#d9531e', xs: C.A.degs, ys: C.A.p.map(v => 100 * v) }] });
+    series: [{ label: 'Rs', ink: FP_POL.s, xs: C.A.degs, ys: C.A.s.map(v => 100 * v) }, { label: 'Rp', ink: FP_POL.p, xs: C.A.degs, ys: C.A.p.map(v => 100 * v) }] });
   pg.y += 222;
   const run = none ? null : o.tol || null;
   if (run) {
     shead(pg, 'Tolerance', 130);
-    spara(pg, 'Each layer’s thickness off by a normal error of σ = ' + run.tol.sigma + (run.tol.kind === 'rel' ? '% of the layer' : ' nm') + ', σ being how far a layer is typically off (two in three are within it), over ' + run.tol.runs + ' runs, at ' + N(s.theta0) + '°. 9 runs in 10: the value nine runs in ten do as well as or better than.');
+    spara(pg, 'Each layer’s thickness off by a normal error of σ = ' + run.tol.sigma + (run.tol.kind === 'rel' ? '% of the layer' : ' nm') + ', σ being how far a layer is typically off (two in three are within it), over ' + run.tol.runs + ' runs, judged at ' + angles + ' as the limits on page 1 are. 9 runs in 10: the value nine runs in ten do as well as or better than.');
     pg.y += 4;
     stable(pg, [{ label: '', w: 140 }, { label: 'Nominal', w: 110, align: 'right', mono: true }, { label: 'Median', w: 110, align: 'right', mono: true }, { label: '9 runs in 10', w: 110, align: 'right', mono: true }],
       run.rows.filter(r => r.key !== 'merit').map(r => { const l = (rows.find(q => q.key === r.key && !q.own) || {}).value; return [r.label + ' (%)', limText(100 * r.nominal, r.op, l), limText(100 * r.median, r.op, l), limText(100 * r.nine, r.op, l)]; }));

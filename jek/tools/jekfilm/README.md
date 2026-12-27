@@ -29,11 +29,14 @@ benches that use it. Served as `jek/tools/jekfilm.html`, built from the sources 
 - `../shared/core/film-mats.js` holds the published films' n and k by wavelength (written by `../shared/films.mjs` from the
   refractiveindex.info database) and `film-index.js` reads them: a layer's `mat` names one, or is a table of one's own, and
   `coatings.js` `layerN` / `layerK` give any layer's index at a wavelength. A layer without `mat` has the one index `n`, and reads
-  to the last bit as it did before films were held (`test/node/fixed/`). `src/ui/own-film.js` takes in a table.
+  to the last bit as it did before films were held (`test/node/fixed/`). `src/core/own-table.js` reads a pasted table
+  (its numbers as `typed.js` reads a box's, an unclear one refused, the lines left out named) and `src/ui/own-film.js` asks for it. Where
+  each index is from, a metal's too, and which material the light is beyond, is `film.js` `indexNotes`' to say.
 - `../shared/core/film-tol.js` and `film-make.js` calculate tolerances and manufacturing limits. The editor, extra optimisation tools and field plot stay in JEKfilm.
 - The limits (`film-make.js`): `allLimits` gives every one there could be, `makeLimits` those in use. In the file `make.limits` are the
   values given, `make.bands` the wavelengths of those that have their own and `make.use` which are left out or asked for, the last
-  two only where there are any. `R needed` on the Design tab is one of them (`FILM_NEED`). A tolerance run keeps what each run gives
+  two only where there are any. The reflectance needed on the Design tab is one of them, by the
+  same name (`FILM_NEED`). `autoWords` says what the automatic ones are. `filmCurves` goes on past the band to a limit's own wavelengths. A tolerance run keeps what each run gives
   for all of them, so only their wavelengths call for another.
 - `../shared/io/film-pages.js` lays out the coating specification. `src/io/film-spec.js` supplies the drawing context and saves the PDF.
 - The work that takes its time (the thicknesses, the needle, the materials, the tolerance run with its yield) goes through
@@ -51,7 +54,7 @@ benches that use it. Served as `jek/tools/jekfilm.html`, built from the sources 
 - The face a coating is for (`#design=…`) goes with the design's place (`filmFor` in `io/cloud.js`), and through a reload in
   the tab's own store.
 - `src/core/layer-edit.js` changes a stack by hand (a layer put in, some moved or repeated, one made of another material), carrying
-  each layer whole: a layer's index is asked for through `layerN(L, nm)` (`../shared/core/coatings.js`), and two layers are one
+  each layer whole; `madeFor` in the file is the λ₀ the layers were made for while the coating's is another (`changeFilm`, `designer.js`): a layer's index is asked for through `layerN(L, nm)` (`../shared/core/coatings.js`), and two layers are one
   material only when index, name and metal are all the same (`sameMaterial`).
 - `src/ui/`: `bar.js` (toast, menus, icons, theme), `plot.js` (SVG line plots, drawn in the page's own pixels and again
   when their size changes; a colour is one thing on every plot, by class: `mean`, `s`, `p`, `median`, `tgt`, `bare`), `designer.js` (the coating, undo, the

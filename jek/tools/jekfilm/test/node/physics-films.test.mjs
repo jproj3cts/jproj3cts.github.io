@@ -166,7 +166,10 @@ test('a film beyond its table is said by name, whose figures each film’s are, 
   const f = F.normFilm({ spec: { lo: 150, hi: 300, design: 190 }, layers: [{ n: 1, d: 30, mat: 'MgF2' }, { n: 1.7, d: 30 }, { n: 1.52, d: 30 }, { n: 1, d: 9, mat: 'ZrO2' }] }), X = F.indexNotes(f.layers, F.coatedAt(F.filmSpec(f)));
   assert.deepEqual(X.beyond, ['MgF2’s index is measured over 180–19971 nm. The band, 150–300 nm, runs beyond it, where its end value is held.', 'ZrO2’s index is measured over 361–5135 nm. λ₀, 190 nm, and the band, 150–300 nm, run beyond it, where its end value is held.']);
   assert.equal(X.fixed, 'Fixed index, the same at every wavelength: Mid index (1.70), n = 1.52.'); assert.match(X.sources[0], /^MgF2: D\. Franta and others, Appl\. Surf\. Sci\. 421, 424 \(2017\)\. The film was evaporated by electron beam/); assert.match(X.sources[1], /This is a bulk crystal.*No measurement of a deposited film is held/);
-  assert.deepEqual(F.indexNotes([{ n: 1, d: 9, metal: 'Ag' }], []), { beyond: [], sources: [], fixed: '' });
+  // a metal by the same rule and in the same words (FB-111), and a limit's own wavelengths beyond the band too
+  const g = F.normFilm({ spec: { target: 'hr', lo: 1800, hi: 2000, design: 1900 }, make: { bands: { min: [2100, 2200] } }, layers: [{ n: 1, d: 90, metal: 'Ag' }, { n: 1, d: 90, metal: 'Al' }] }), s = F.filmSpec(g), Y = F.indexNotes(g.layers, F.coatedAt(s, undefined, makeLimits(g, s, g.make)));
+  assert.deepEqual(Y.beyond, ['Silver’s index is measured over 203–1937 nm. The band, 1800–2000 nm, and the limit on R min, 2100–2200 nm, run beyond it, where its end value is held.']);
+  assert.deepEqual(Y.sources, ['Silver: P. B. Johnson and R. W. Christy, Phys. Rev. B 6, 4370 (1972). 203–1937 nm.', 'Aluminium: A. D. Rakić, Appl. Opt. 34, 4755 (1995). 207–19075 nm.']); assert.equal(Y.fixed, '');
 });
 test('a table of one’s own: read from what is pasted, its faults said, kept in the file as it is', () => {
   const t = [[400, 2.4, 0.02], [500, 2.3, 0]];

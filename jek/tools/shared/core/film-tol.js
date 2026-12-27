@@ -1,6 +1,6 @@
 import { randn, seededRng } from './numeric.js';
 import { coatSides, toEnd } from './coatdesign.js';
-import { bandFirst, bandGrid, bandMean, bandRow, bandWorst, readCoat, readMerit } from './film-band.js';
+import { bandGrid, bandMean, bandRow, bandWorst, readCoat, readMerit } from './film-band.js';
 
 /* ==========================================================================
    Tolerancing: how a coating fares as made. Each run gives every layer a thickness error drawn from a normal
@@ -10,7 +10,7 @@ import { bandFirst, bandGrid, bandMean, bandRow, bandWorst, readCoat, readMerit 
    nominal curve (at the wavelengths the design is read at: film-band.js), the 5th, 50th and 95th percentiles at each wavelength, and the merit and the band's mean and largest
    reflectance as nominal, median and 90th percentile; the nominal curve as it is drawn, with its largest and smallest in it (line); the figures the coating is judged by (rows, by its target: an AR's
    mean and largest R, a mirror's mean and smallest, a splitter's smallest and largest, an edge's smallest on the side it
-   reflects and largest on the side it passes), each with the value nine runs in ten do as well as or better than; and
+   reflects and largest on the side it passes), each over the angles judged as well, as the merit and Make it's limits are, with the value nine runs in ten do as well as or better than; and
    each run's stack (stacks), for the yield (core/film-make.js).
    ========================================================================== */
 export const TOL_DEFAULT = { kind: 'rel', sigma: 1, runs: 200, seed: 1 };
@@ -25,8 +25,8 @@ export function nineInTen(vals, op) {
   const s = vals.slice().sort((a, b) => (op === 'le' ? a - b : b - a));
   return s.length ? s[Math.ceil(9 * s.length / 10) - 1] : NaN;
 }
-/* the figures of a coating's reflectance across the band at the smallest angle that it is judged by: [{ key, label, op,
-   on, of(band) }], band the reflectance read over on (bandOf), as Make it's limits name them; an edge's two sides each to its
+/* the figures of a coating's reflectance across the band and the angles judged that it is judged by: [{ key, label, op,
+   on, of(band) }], band the reflectance read over on, as Make it's limits name them and take them; an edge's two sides each to its
    own ends (coatSides), a side outside the band without a figure */
 export function tolFigures(spec) {
   const worst = op => b => bandWorst(b, op).v, mean = { key: 'mean', label: 'R mean', of: bandMean };
@@ -45,7 +45,7 @@ export function* filmTolerancing(layers, spec, tol, each) {
   const read = L => {
     // (what the merit is taken over has the smallest angle in it)
     const all = readCoat(L, spec, grid), c = all.at(a0);
-    return { all, R: bandRow(c), nms: c.nms, mean: bandMean(c), worst: bandWorst(c, 'le').v, merit: readMerit(all), figs: figs.map(f => f.of(f.on ? bandFirst(all.parts.find(p => p.key === f.key).band) : c)) };
+    return { all, R: bandRow(c), nms: c.nms, mean: bandMean(c), worst: bandWorst(c, 'le').v, merit: readMerit(all), figs: figs.map(f => f.of((all.parts.find(p => p.key === f.key) || all.parts[0]).band)) };
   };
   const nom = read(layers), nomMerit = nom.merit, nomMean = nom.mean, nomWorst = nom.worst;
   // (the nominal curve as it is drawn: its largest and smallest in it, whichever wavelength they are at)

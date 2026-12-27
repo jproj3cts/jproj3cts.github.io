@@ -83,7 +83,8 @@ html, body { margin: 0; background: var(--jek-well); }
 .film-layers td.acts, .film-layers th.acts { width: 4.5rem; text-align: right; white-space: nowrap; padding-right: 0; }
 .film-layers tr.film-medium td { color: var(--jek-ink-soft); background: var(--jek-well); font-size: 0.8rem; }
 .film-layers tr.film-total th, .film-layers tr.film-total td { border-bottom: 0; font-size: 0.8rem; color: var(--jek-ink-soft); text-transform: none; letter-spacing: 0; font-weight: 600; padding-top: 0.35rem; }
-.film-layers select { max-width: 11rem; }
+.film-layers select { max-width: 9.5rem; }
+.film-layers .n.mono { white-space: nowrap; }
 .film-empty { color: var(--jek-ink-soft); font-size: 0.8rem; }
 .film-tbtn { font: inherit; font-size: 0.78rem; padding: 0.1rem 0.35rem; margin-left: 0.15rem; color: var(--jek-ink-soft); background: none; border: 1px solid transparent; border-radius: 2px; cursor: pointer; }
 .film-tbtn:hover { color: var(--jek-ink); border-color: var(--jek-line-2); }
@@ -176,7 +177,8 @@ html, body { margin: 0; background: var(--jek-well); }
 .film-ws .film-long tbody th.lbl { white-space: normal; }
 
 /* the layers chosen in the table by their numbers, and the line above it that acts on them */
-.film-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; min-height: 2rem; margin-bottom: 0.3rem; padding: 0.2rem 0; font-size: 0.82rem; position: sticky; top: 0; z-index: 2; background: var(--jek-panel); }
+/* (kept in sight as the table is scrolled: from edge to edge of its card, and over the gap above it, so that no row is seen round it) */
+.film-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; min-height: 2rem; margin: 0 -1rem 0.3rem; padding: 0.2rem 1rem; font-size: 0.82rem; position: sticky; top: -0.5rem; z-index: 2; background: var(--jek-panel); }
 .film-pick b { min-width: 5.5rem; }
 .film-pick .rt-btn { padding: 0.2rem 0.55rem; font-size: 0.8rem; }
 .film-pick .rt-btn:disabled { opacity: 0.4; cursor: default; }
@@ -205,7 +207,7 @@ html, body { margin: 0; background: var(--jek-well); }
 .film-ws .film-mk select { max-width: 100%; }
 @media (max-width: 1180px) and (min-width: 861px) {
   .film-ws .rt-lbody { grid-template-columns: 19rem minmax(0, 1fr); }
-  .film-ws .film-props select { max-width: 8.2rem; }
+  .film-ws .film-props:not(.film-mk) select { max-width: 8.2rem; }
   .film-ws .film-results th, .film-ws .film-results td { padding-left: 0.4rem; padding-right: 0.4rem; }
   .film-ws .film-props input.rt-lnum { width: 5rem; }
   .film-ws .film-results tbody th.lbl { white-space: normal; }
@@ -221,3 +223,15 @@ html, body { margin: 0; background: var(--jek-well); }
 .film-chk input { width: 1.05rem; height: 1.05rem; margin: 0; }
 .film-ws .rt-helpbtn { min-width: 1.6rem; min-height: 1.6rem; font-size: 1rem; color: var(--jek-ink-soft); }
 .film-ws .rt-helpbtn:hover, .film-ws .rt-helpbtn[aria-expanded="true"] { color: var(--jek-ink); }
+
+/* what the design comes to, under its plot; its merit after it, under the figures */
+.film-verdict { margin: 0.1rem 0 0.7rem; font-size: 0.92rem; }
+.film-verdict p { margin: 0.15rem 0 0; }
+.film-verdict .ok b { color: var(--rt-good-ink); }
+.film-verdict .miss b { color: var(--jek-red); }
+/* the searches: the first to press, then the others, each with what it does under its name */
+.film-mores { display: flex; flex-wrap: wrap; gap: 0.2rem; margin-left: 0.4rem; }
+.film-tools .film-more { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 0.05rem; padding: 0.25rem 0.6rem; text-align: left; line-height: 1.25; font-weight: 400; }
+.film-more b { font-size: 0.82rem; font-weight: 600; }
+.film-more small { font-size: 0.74rem; color: var(--jek-ink-soft); }
+.film-twrap + .rt-lsub { margin-top: 0.45rem; }

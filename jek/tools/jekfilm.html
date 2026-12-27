@@ -1098,22 +1098,24 @@ html, body { margin: 0; background: var(--jek-well); }
 /* the plots: SVG in the page's colours */
 .film-fig { margin: 0; }
 .film-fig figcaption { font-size: 0.82rem; font-weight: 600; margin-bottom: 0.3rem; }
-.film-plot { display: block; width: 100%; height: auto; aspect-ratio: 520 / 250; background: var(--rt-surface); border: 1px solid var(--jek-line); border-radius: 2px; touch-action: none; }
+.film-plot { display: block; width: 100%; height: auto; aspect-ratio: 520 / 250; min-height: 190px; background: var(--rt-surface); border: 1px solid var(--jek-line); border-radius: 2px; touch-action: none; }
 .film-plot .grid line { stroke: var(--jek-line); stroke-width: 1; vector-effect: non-scaling-stroke; }
-.film-plot .axes text { font: 10px var(--jek-mono); fill: var(--jek-ink-soft); }
-.film-plot .axes text.title { font-family: var(--jek-sans); font-size: 11px; }
+.film-plot .axes text { font: 12px var(--jek-mono); fill: var(--jek-ink-soft); }
+.film-plot .axes text.title { font-family: var(--jek-sans); font-size: 12px; }
 .film-plot .grid line.mark { stroke: var(--jek-line-2); stroke-dasharray: 3 3; }
 .film-plot .frame { fill: none; stroke: var(--jek-line-2); vector-effect: non-scaling-stroke; }
 .film-plot .line { fill: none; stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
-.film-plot .line.s0, .film-key .s0 i { stroke: var(--jek-cyan); background: var(--jek-cyan); }
-.film-plot .line.s1, .film-key .s1 i { stroke: var(--jek-orange); background: var(--jek-orange); }
+.film-plot .line.mean { stroke: var(--jek-ink); } .film-plot .line.s { stroke: var(--jek-cyan); } .film-plot .line.p { stroke: var(--jek-orange); } .film-plot .line.median { stroke: var(--rt-good-ink); }
+.film-plot .line.bare { stroke: var(--jek-ink-soft); stroke-width: 1.6; stroke-linecap: round; }
 .film-plot .line.tgt { stroke: var(--jek-ink-soft); stroke-width: 1.4; }
-.film-key .tgt i { background: var(--jek-ink-soft); }
 .film-plot .cursor { stroke: var(--jek-ink-soft); stroke-dasharray: 2 3; vector-effect: non-scaling-stroke; }
-.film-key { display: flex; flex-wrap: wrap; gap: 0.2rem 0.9rem; margin-top: 0.35rem; font-size: 0.75rem; color: var(--jek-ink-soft); }
-.film-key i { display: inline-block; width: 14px; height: 2px; margin-right: 0.35rem; vertical-align: 3px; }
-.film-key i.dash { background: repeating-linear-gradient(90deg, var(--jek-ink-soft) 0 4px, transparent 4px 7px) !important; }
-.film-read { min-height: 1.1rem; margin-top: 0.15rem; font-size: 0.72rem; color: var(--jek-ink-soft); }
+.film-key { display: flex; flex-wrap: wrap; gap: 0.2rem 0.9rem; margin-top: 0.35rem; font-size: 0.78rem; color: var(--jek-ink-soft); }
+.film-key i { display: inline-block; width: 22px; height: 0; margin-right: 0.35rem; vertical-align: 3px; border-top: 2px solid var(--jek-ink); }
+.film-key .s i { border-color: var(--jek-cyan); } .film-key .p i { border-color: var(--jek-orange); } .film-key .median i { border-color: var(--rt-good-ink); } .film-key .tgt i, .film-key .bare i { border-color: var(--jek-ink-soft); }
+.film-key i.long, .film-key i.dash, .film-key i.dot { border-top-style: dashed; } .film-key i.dash { border-top-width: 1.5px; } .film-key i.dot { border-top-style: dotted; }
+.film-key i.long { border: 0; height: 2px; background: repeating-linear-gradient(90deg, var(--jek-ink) 0 9px, transparent 9px 13px); }
+.film-key .s i.long { background: repeating-linear-gradient(90deg, var(--jek-cyan) 0 9px, transparent 9px 13px); } .film-key .p i.long { background: repeating-linear-gradient(90deg, var(--jek-orange) 0 9px, transparent 9px 13px); }
+.film-read { min-height: 1.1rem; margin-top: 0.15rem; font-size: 0.78rem; color: var(--jek-ink-soft); }
 @media (max-width: 640px) {
   .film-name { width: calc(100% - 2rem); max-width: none; order: 10; }
   .film-head .rt-saved { order: 10; }
@@ -1285,14 +1287,23 @@ html, body { margin: 0; background: var(--jek-well); }
 .film-ws .film-limits thead th { white-space: normal; vertical-align: bottom; }
 .film-ws .film-mk select { max-width: 100%; }
 @media (max-width: 1180px) and (min-width: 861px) {
-  .film-ws .rt-lbody { grid-template-columns: 17.5rem minmax(0, 1fr); }
+  .film-ws .rt-lbody { grid-template-columns: 19rem minmax(0, 1fr); }
+  .film-ws .film-props select { max-width: 8.2rem; }
   .film-ws .film-results th, .film-ws .film-results td { padding-left: 0.4rem; padding-right: 0.4rem; }
   .film-ws .film-props input.rt-lnum { width: 5rem; }
+  .film-ws .film-results tbody th.lbl { white-space: normal; }
 }
 .film-ws input.film-dim { color: var(--jek-ink-soft); }
 .film-auto { margin-right: 0.5rem; font-size: 0.75rem; color: var(--jek-ink-soft); }
 .film-ws .film-limits td.acts { width: 1.6rem; padding-left: 0; }
 .film-ws .film-limits td.film-met { white-space: normal; }
+/* the switch over the plots, and beside it how the plot over the band is drawn */
+.film-qrow { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 1.2rem; margin: 0 0 0.6rem; }
+.film-qrow .film-qsw { margin: 0; }
+.film-chk { min-height: 1.9rem; cursor: pointer; }
+.film-chk input { width: 1.05rem; height: 1.05rem; margin: 0; }
+.film-ws .rt-helpbtn { min-width: 1.6rem; min-height: 1.6rem; font-size: 1rem; color: var(--jek-ink-soft); }
+.film-ws .rt-helpbtn:hover, .film-ws .rt-helpbtn[aria-expanded="true"] { color: var(--jek-ink); }
 </style>
 </head>
 <body class="film-app">
@@ -9796,9 +9807,14 @@ function numBox(o) {
 }
 /* ==========================================================================
    A line plot, drawn as SVG in the page's own colours (so it follows the theme with no redraw): axes with round
-   ticks, the series with a key, and a readout of each series at its point nearest the pointer, where the cursor stands
-   (the x read and the values are the same point's, as worked out: nothing between two points is guessed). o = { label, xTitle, yTitle, xr, yr,
-   series: [{ label, cls, xs, ys, dash }], H, marks: [x…] }. The series' colours are classes (.s0…, .tgt) in style.css.
+   ticks, both ends of the x axis marked, the y axis run on to its next mark, the series with a key, and a readout of each
+   series at its point nearest the pointer, where the cursor stands (the x read and the values are the same point's, as worked
+   out: nothing between two points is guessed). o = { label, xTitle, yTitle, xr, yr, series: [{ label, cls, xs, ys, kind }], H,
+   marks: [x…], also: words for the key's end }. A series' kind: none a full line, 'long' long dashes, 'dash' and 'dot' what is
+   only there to compare with, and not read out. Its colour is its class (style.css), one colour one thing on every plot:
+   mean the mean of s and p (or the light square on), s and p those; tgt what is wanted, bare the bare surface.
+   The drawing is made for the size it has on the page and made again when that changes (its units are the page's pixels),
+   so its writing is of one size whatever the window.
    ========================================================================== */
 const SVGNS = 'http://www.w3.org/2000/svg';
 const sv = (tag, attrs, ...kids) => { const n = document.createElementNS(SVGNS, tag); for (const [k, v] of Object.entries(attrs || {})) if (v !== null && v !== undefined) n.setAttribute(k, v); for (const k of kids) n.append(k); return n; };
@@ -9817,43 +9833,75 @@ function tickTexts(ts) {
   const figs = v => (isFinite(step) && v ? Math.min(12, Math.max(1, Math.floor(Math.log10(Math.abs(v)) + 1e-9) - Math.floor(Math.log10(step) + 1e-9) + 1)) : 6);
   return ts.map(v => (v !== 0 && (top >= 1e6 || Math.abs(v) < 1e-3) ? v.toExponential(Math.max(1, figs(v) - 1)) : String(+v.toPrecision(Math.max(6, figs(v))))));
 }
+/* the marks of an axis w pixels long: both its ends, and as many round ones between as have room for their writing */
+const PLOT_CH = 7.3, PLOT_R = 10;                      // (a figure's width in the plots' own letters; the room right of a plot)
+function axisMarks(a, b, w) {
+  const marksOf = n => {
+    const ts = [...new Set([a, ...niceTicks(a, b, n), b])], all = tickTexts(ts), top = ts.length - 1;
+    const marks = ts.map((t, i) => ({ t, s: all[i], end: !i || i === top, x: w * (t - a) / ((b - a) || 1), half: PLOT_CH * all[i].length / 2 }));
+    const clear = (p, q) => p.x + p.half + 5 <= q.x - q.half, last = marks[top], from = Math.min(last.x - last.half, w + PLOT_R - 1 - 2 * last.half);
+    const kept = marks.filter(m => m.end || (clear(marks[0], m) && m.x + m.half + 5 <= from));
+    return { kept, fits: kept.every((m, i) => !i || m.end || clear(kept[i - 1], m)), even: kept.length === marks.length && niceTicks(a, b, n).length === marks.length };
+  };
+  const ways = [7, 6, 5, 4, 3, 2].map(marksOf), good = ways.filter(q => q.fits);
+  // (one whose round marks take in both ends before one with a gap beside them)
+  return (good.find(q => q.even && q.kept.length > 4) || good[0] || ways[5]).kept;
+}
+/* a range run out to round marks: down to one under a, up to one over b, and no further than lo and hi */
+function roundRange(a, b, lo = 0, hi = 100) {
+  const ts = niceTicks(a, b, 4), step = ts.length > 1 ? ts[1] - ts[0] : 0;
+  if (!step) return [a, b];
+  return [Math.max(lo, +(Math.floor(a / step + 1e-9) * step).toPrecision(12)), Math.min(hi, +(Math.ceil(b / step - 1e-9) * step).toPrecision(12))];
+}
+/* a value as read: to three figures, or, near 100, to as many as tell what is left of it (99.982) */
+const readText = v => String(v > 90 && v < 100 ? +v.toFixed(Math.min(6, Math.max(1, 1 - Math.floor(Math.log10(100 - v))))) : +v.toPrecision(3));
 function linePlotSvg(parent, o) {
-  const W = 520, H = o.H || 250, L = 46, R = 18, T = 10, B = 34;
-  const xs = o.series.flatMap(s => s.xs), ys = o.series.flatMap(s => s.ys).filter(isFinite);
-  const xr = o.xr || [Math.min(...xs), Math.max(...xs)], yr = o.yr || [Math.min(0, ...ys), Math.max(...ys) || 1];
+  const xs = o.series.flatMap(s => s.xs), ys = o.series.flatMap(s => s.ys).filter(isFinite), aside = s => s.kind === 'dash' || s.kind === 'dot';
+  const xr = o.xr || [Math.min(...xs), Math.max(...xs)], yr = o.yr || [Math.min(0, ...ys), Math.max(...ys) || 1], H0 = o.H || 250;
+  const svg = sv('svg', { class: 'film-plot', role: 'img', 'aria-label': o.label, preserveAspectRatio: 'none', style: H0 !== 250 ? `aspect-ratio: 520 / ${H0}` : null });
+  const ty = niceTicks(yr[0], yr[1], 4), sy = tickTexts(ty), L = 30 + PLOT_CH * Math.max(...sy.map(t => t.length)), R = PLOT_R, T = 10, B = 42;
+  let W = 0, H = 0, cursor = null;
   const X = v => L + (W - L - R) * (v - xr[0]) / ((xr[1] - xr[0]) || 1), Y = v => H - B - (H - B - T) * (v - yr[0]) / ((yr[1] - yr[0]) || 1);
-  const svg = sv('svg', { viewBox: `0 0 ${W} ${H}`, class: 'film-plot', role: 'img', 'aria-label': o.label, preserveAspectRatio: 'none', style: H !== 250 ? `aspect-ratio: ${W} / ${H}` : null });
-  const grid = sv('g', { class: 'grid' }), axes = sv('g', { class: 'axes' });
-  const tx = niceTicks(xr[0], xr[1], 6), ty = niceTicks(yr[0], yr[1], 4), sx = tickTexts(tx), sy = tickTexts(ty);
-  // (a mark at the plot's end stands in from it by as much as its writing would run off: 6.2 a letter)
-  for (const [i, t] of tx.entries()) { grid.append(sv('line', { x1: X(t), x2: X(t), y1: T, y2: H - B })); axes.append(sv('text', { x: Math.max(1 + 3.1 * sx[i].length, Math.min(W - 1 - 3.1 * sx[i].length, X(t))), y: H - B + 14, 'text-anchor': 'middle' }, sx[i])); }
-  for (const [i, t] of ty.entries()) { grid.append(sv('line', { x1: L, x2: W - R, y1: Y(t), y2: Y(t) })); axes.append(sv('text', { x: L - 5, y: Y(t) + 3.5, 'text-anchor': 'end' }, sy[i])); }
-  axes.append(sv('rect', { x: L, y: T, width: W - L - R, height: H - B - T, class: 'frame' }),
-    sv('text', { x: (L + W - R) / 2, y: H - 4, 'text-anchor': 'middle', class: 'title' }, o.xTitle || ''),
-    sv('text', { x: 11, y: (T + H - B) / 2, 'text-anchor': 'middle', class: 'title', transform: `rotate(-90 11 ${(T + H - B) / 2})` }, o.yTitle || ''));
-  // marks: upright lines at given x (the interfaces of a stack), drawn with the grid
-  for (const m of o.marks || []) if (m >= xr[0] && m <= xr[1]) grid.append(sv('line', { x1: X(m), x2: X(m), y1: T, y2: H - B, class: 'mark' }));
-  svg.append(grid, axes, sv('defs', null, sv('clipPath', { id: 'clip' + o.id }, sv('rect', { x: L, y: T, width: W - L - R, height: H - B - T }))));
-  const lines = sv('g', { 'clip-path': `url(#clip${o.id})` });
-  for (const s of o.series) {
-    let d = '', on = false;   // (a value missing breaks the line)
-    s.xs.forEach((x, i) => { const y = s.ys[i], was = on; on = isFinite(y); if (on) d += (was ? 'L' : 'M') + X(x).toFixed(1) + ' ' + Y(Math.min(yr[1] * 2, y)).toFixed(1); });
-    lines.append(sv('path', { d, class: 'line ' + (s.cls || ''), 'stroke-dasharray': s.dash ? '5 4' : null }));
+  function draw(w, h0) {
+    W = w; H = h0;
+    const grid = sv('g', { class: 'grid' }), axes = sv('g', { class: 'axes' });
+    for (const { t, s, half } of axisMarks(xr[0], xr[1], W - L - R)) {
+      grid.append(sv('line', { x1: X(t), x2: X(t), y1: T, y2: H - B })); axes.append(sv('text', { x: Math.max(1 + half, Math.min(W - 1 - half, X(t))), y: H - B + 16, 'text-anchor': 'middle' }, s));
+    }
+    for (const [i, t] of ty.entries()) { grid.append(sv('line', { x1: L, x2: W - R, y1: Y(t), y2: Y(t) })); axes.append(sv('text', { x: L - 6, y: Y(t) + 4, 'text-anchor': 'end' }, sy[i])); }
+    axes.append(sv('rect', { x: L, y: T, width: W - L - R, height: H - B - T, class: 'frame' }),
+      sv('text', { x: (L + W - R) / 2, y: H - 5, 'text-anchor': 'middle', class: 'title' }, o.xTitle || ''),
+      sv('text', { x: 13, y: (T + H - B) / 2, 'text-anchor': 'middle', class: 'title', transform: `rotate(-90 13 ${(T + H - B) / 2})` }, o.yTitle || ''));
+    // marks: upright lines at given x (the interfaces of a stack), drawn with the grid
+    for (const m of o.marks || []) if (m >= xr[0] && m <= xr[1]) grid.append(sv('line', { x1: X(m), x2: X(m), y1: T, y2: H - B, class: 'mark' }));
+    const lines = sv('g', { 'clip-path': `url(#clip${o.id})` });
+    for (const s of o.series) {
+      let d = '', on = false;   // (a value missing breaks the line)
+      s.xs.forEach((x, i) => { const y = s.ys[i], was = on; on = isFinite(y); if (on) d += (was ? 'L' : 'M') + X(x).toFixed(1) + ' ' + Y(Math.min(yr[1] * 2, y)).toFixed(1); });
+      lines.append(sv('path', { d, class: 'line ' + (s.cls || ''), 'stroke-dasharray': { dash: '5 4', long: '11 5', dot: '1.5 4' }[s.kind] }));
+    }
+    cursor = sv('line', { class: 'cursor', y1: T, y2: H - B, visibility: 'hidden' });
+    if (svg.firstChild) svg.replaceChildren();
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    svg.append(grid, axes, sv('defs', null, sv('clipPath', { id: 'clip' + o.id }, sv('rect', { x: L, y: T - 1, width: W - L - R, height: H - B - T + 2 }))), lines, cursor);
   }
-  const cursor = sv('line', { class: 'cursor', y1: T, y2: H - B, visibility: 'hidden' });
-  svg.append(lines, cursor);
-  const read = h('div', { class: 'film-read mono', 'aria-live': 'off' }, ' ');
-  const key = h('div', { class: 'film-key' }, ...o.series.filter(s => s.label).map(s => h('span', { class: s.cls || '' }, h('i', { class: s.dash ? 'dash' : null }), s.label)));
+  draw(520, H0);
+  const read = h('div', { class: 'film-read mono', 'aria-live': 'off' }, ' ');
+  const key = h('div', { class: 'film-key' }, ...o.series.filter(s => s.label).map(s => h('span', { class: s.cls || '' }, h('i', { class: s.kind || null }), s.label)), o.also ? h('span', null, o.also) : null);
   svg.addEventListener('pointermove', e => {
     const r = svg.getBoundingClientRect(), x = xr[0] + ((e.clientX - r.left) * W / r.width - L) / (W - L - R) * (xr[1] - xr[0]);
     if (x < xr[0] || x > xr[1]) { cursor.setAttribute('visibility', 'hidden'); return; }
     const near = (s, to) => { let best = 0; s.xs.forEach((v, i) => { if (Math.abs(v - to) < Math.abs(s.xs[best] - to)) best = i; }); return best; };
-    const lead = o.series.find(s => !s.dash) || o.series[0], xp = lead.xs[near(lead, x)], at = s => s.ys[near(s, xp)];
+    const lead = o.series.find(s => !aside(s)) || o.series[0], xp = lead.xs[near(lead, x)], at = s => s.ys[near(s, xp)];
     cursor.setAttribute('x1', X(xp)); cursor.setAttribute('x2', X(xp)); cursor.setAttribute('visibility', 'visible');
-    read.textContent = (o.xName || 'x') + ' ' + (+xp.toPrecision(6)) + ': ' + o.series.filter(s => !s.dash).map(s => s.label + ' ' + (isFinite(at(s)) ? +at(s).toPrecision(3) + (o.yUnit || '') : '—')).join(', ');
+    read.textContent = (+xp.toPrecision(6)) + (o.xName === '°' ? '' : ' ') + (o.xName || '') + ': ' + o.series.filter(s => !aside(s)).map(s => s.label + ' ' + (isFinite(at(s)) ? readText(at(s)) + (o.yUnit || '') : '—')).join(', ');
   });
-  svg.addEventListener('pointerleave', () => { cursor.setAttribute('visibility', 'hidden'); read.textContent = ' '; });
+  svg.addEventListener('pointerleave', () => { cursor.setAttribute('visibility', 'hidden'); read.textContent = ' '; });
   parent.append(h('figure', { class: 'film-fig' }, h('figcaption', null, o.label), svg, key, read));
+  if (typeof ResizeObserver === 'function') {
+    const seen = new ResizeObserver(() => { const r = svg.getBoundingClientRect(); if (!svg.isConnected) seen.disconnect(); else if (r.width > 60 && r.height > 60 && (Math.abs(r.width - W) > 0.5 || Math.abs(r.height - H) > 0.5)) draw(r.width, r.height); });
+    seen.observe(svg);
+  }
   return svg;
 }
 /* ==========================================================================
@@ -10083,13 +10131,18 @@ function substrateCell(S) {
       document.body.append(dl);
     }
     const i = h('input', { type: 'text', list: 'filmGlasses', class: 'film-subsearch', 'aria-label': 'Search the glass catalogues', placeholder: 'A glass, e.g. S-LAH64', spellcheck: 'false', autocomplete: 'off' });
+    let gone = false;
     const go = () => {
+      if (gone) return;
+      gone = true;
       const t = i.value.trim(), k = catalogKey(t);
       subSearching = false;
       if (k) edit(f => { f.spec.sub = { glass: k }; });
       else { if (t) toast('No glass called ' + t + ' in the makers\u2019 catalogues', true); render(); }
     };
     i.addEventListener('change', go);
+    // (one of the glasses offered, clicked: the browser puts its whole name in at once, and reports no change until the box is left)
+    i.addEventListener('input', e => { if ((!e.inputType || e.inputType === 'insertReplacementText') && catalogKey(i.value.trim())) go(); });
     i.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); subSearching = false; render(); } });
     setTimeout(() => i.focus(), 0);
     return i;
@@ -10103,7 +10156,7 @@ function substrateCell(S) {
 }
 /* the reflectance needed, given with the target: the limit of Make it that stands for it (shared/core/film-make.js). A
    splitter's is the reflectance wanted and the tolerance on it */
-const FILM_NEED = { ar: [['max', 'R needed, at most']], hr: [['min', 'R needed, at least']], edge: [['refl', 'Reflected R, at least'], ['pass', 'Passed R, at most']], split: [] };
+const FILM_NEED = { ar: [['max', 'R needed, at most']], hr: [['min', 'R needed, at least']], edge: [['refl', 'Reflects at least'], ['pass', 'Passed R, at most']], split: [] };
 const needRow = ([key, label]) => propRow(label, numBox({ value: film.make.limits[key] === undefined ? '' : String(film.make.limits[key]), placeholder: 'not given', label: label + ' (%)', name: label, unit: '%', cls: 'rt-lnum film-need',
   now: () => film.make.limits[key], refused: render, take: v => edit(f => setLimit(f.make, key, v)), empty: () => edit(f => setLimit(f.make, key, undefined)) }), '%');
 /* those given, as Make it has them; and in words, whether the design meets each */
@@ -10180,31 +10233,62 @@ function setFilmQ(q) {
 function filmCurvesQ(f, q) {
   const C = filmCurves(f), spec = C.spec;
   if (q === 'R' || !q) return { ...C, q: 'R' };
-  const deg = d => Math.cos(d * Math.PI / 180), a0 = spec.theta0 || 0;
-  const tBand = d => C.nms.map(nm => surfaceT(f.layers, spec, deg(d), nm));
+  const a0 = spec.theta0 || 0, tBand = d => C.nms.map(nm => surfaceT(f.layers, spec, cosOf(d), nm));
   const T0 = tBand(a0), Tt = C.Rt ? tBand(spec.theta) : null;
-  const Ts = C.A.degs.map(d => surfaceT(f.layers, spec, deg(d), spec.design, 's')), Tp = C.A.degs.map(d => surfaceT(f.layers, spec, deg(d), spec.design, 'p'));
+  const Ts = C.A.degs.map(d => surfaceT(f.layers, spec, cosOf(d), spec.design, 's')), Tp = C.A.degs.map(d => surfaceT(f.layers, spec, cosOf(d), spec.design, 'p'));
   if (q === 'T') return { ...C, q, R0: T0, Rt: Tt, want: C.want.map(v => 1 - v), A: { degs: C.A.degs, s: Ts, p: Tp } };
   // A is what is left: rounding leaves ~1e-16 for a lossless stack, which is nothing
   const left = (R, T) => R.map((r, i) => { const a = 1 - r - T[i]; return a < 1e-9 ? 0 : a; });
   return { ...C, q, R0: left(C.R0, T0), Rt: Tt ? left(C.Rt, Tt) : null, want: null, A: { degs: C.A.degs, s: left(C.A.s, Ts), p: left(C.A.p, Tp) } };
 }
+const cosOf = d => Math.cos(d * Math.PI / 180);
+/* a quantity of a stack at nm and a cosine, for the polarisation judged */
+function quantityOf(layers, spec, q) {
+  const R = reflectAt(layers, spec), T = (nm, ci) => surfaceT(layers, spec, ci, nm);
+  return q === 'R' ? R : q === 'T' ? T : (nm, ci) => { const a = 1 - R(nm, ci) - T(nm, ci); return a < 1e-9 ? 0 : a; };
+}
+/* how the plot over the band is looked at: s and p apart (kept in this browser), and a mirror's from nothing to 100% (until
+   the page is left: it opens on the part its curve is in) */
+const FILM_SP_KEY = 'jek-film-sp';
+let bandSP = (() => { try { return localStorage.getItem(FILM_SP_KEY) === '1'; } catch (err) { return false; } })(), bandWhole = false;
+/* the scale of a plot of percentages for the values in it: a curve all of it over 80% on its own part, up to 100 (cut); any
+   other from nothing, or for T down from 100 */
+function percentScale(vals, q, whole) {
+  const lo = Math.min(100, ...vals), hi = Math.max(0, ...vals), cut = vals.length > 0 && lo >= 80;
+  if (cut && whole) return { yr: [0, 100], cut };
+  if (cut) return { yr: roundRange(100 - 1.25 * Math.max(0.004, 100 - lo), 100), cut };
+  return { yr: q === 'T' ? roundRange(Math.max(0, lo - 0.15 * (100 - lo)), 100) : roundRange(0, Math.min(100, Math.max(1e-3, 1.1 * hi))), cut };
+}
 function plotsCard() {
-  const q = filmQ, C = filmCurvesQ(film, q), spec = C.spec, a0 = spec.theta0 || 0, deg = degText, Q = FILM_QS[q];
-  const series = [{ label: q + ', ' + deg(a0), cls: 's0', xs: C.nms, ys: C.R0.map(v => 100 * v) }];
-  if (C.Rt) series.push({ label: q + ', ' + deg(spec.theta), cls: 's1', xs: C.nms, ys: C.Rt.map(v => 100 * v) });
-  if (C.want) series.push({ label: 'target', cls: 'tgt', dash: true, xs: C.nms, ys: C.want.map(v => 100 * v) });
-  const all = series.flatMap(s => s.ys).filter(isFinite), lo = Math.min(100, ...all);
-  // R and A from nothing up; T down from 100 %, to a little below its lowest
-  const yr = q === 'T' ? [Math.max(0, Math.floor(lo - Math.max(0.5, 0.15 * (100 - lo)))), 100] : [0, Math.min(100, Math.max(0.5, 1.15 * Math.max(0, ...all)))];
+  const q = filmQ, C = filmCurvesQ(film, q), spec = C.spec, a0 = spec.theta0 || 0, deg = degText, Q = FILM_QS[q], known = specKnown(spec), pc = ys => ys.map(v => 100 * v);
+  // over the band: at the smallest angle judged and at the largest, a colour for what it is of (s, p, or their mean), dashes for the larger angle
+  const apart = bandSP && spec.theta > 0, series = [];
+  for (const [d, ys, kind] of [[a0, C.R0], ...(C.Rt ? [[spec.theta, C.Rt, 'long']] : [])]) {
+    if (!(d > 0)) series.push({ label: q + ', ' + deg(d), cls: 'mean', kind, xs: C.nms, ys: pc(ys) });
+    else if (apart) for (const pol of ['s', 'p']) { const at = quantityOf(film.layers, { ...spec, pol }, q); series.push({ label: q + pol + ', ' + deg(d), cls: pol, kind, xs: C.nms, ys: C.nms.map(nm => 100 * at(nm, cosOf(d))) }); }
+    else series.push({ label: spec.pol === 'avg' ? q + ', ' + deg(d) + ' (mean of s and p)' : q + spec.pol + ', ' + deg(d), cls: spec.pol === 'avg' ? 'mean' : spec.pol, kind, xs: C.nms, ys: pc(ys) });
+  }
+  const curves = series.flatMap(s => s.ys).filter(isFinite), top = Math.max(0, ...curves);
+  // what is needed, where it is given; else the target
+  const needs = q === 'R' ? needsGiven(spec) : [];
+  for (const r of needs) series.push({ label: 'needed: ' + (r.op === 'le' ? 'at most ' : 'at least ') + r.value + '%', cls: 'tgt', kind: 'dash', xs: r.on, ys: [r.value, r.value] });
+  if (C.want && !needs.length) series.push({ label: 'target', cls: 'tgt', kind: 'dash', xs: C.nms, ys: pc(C.want) });
+  const S = percentScale([...curves, ...needs.map(r => r.value).filter(v => v >= 80 || v <= 5 * top)], q, bandWhole);
+  // the bare surface at the smallest angle, where it is within reach of the curves; else said to be off the plot
+  let also = null;
+  if (q !== 'A' && known && film.layers.length) {
+    const at = quantityOf([], spec, q), xs = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(i => spec.lo + (spec.hi - spec.lo) * i / 10), ys = xs.map(nm => 100 * at(nm, cosOf(a0))), lo = Math.min(...ys), hi = Math.max(...ys), name = 'bare surface' + (spec.theta > a0 ? ', ' + deg(a0) : '');
+    if (!S.cut && q === 'R' && hi <= 4 * top) S.yr = roundRange(0, Math.min(100, Math.max(S.yr[1], 1.05 * hi)));
+    if (lo >= S.yr[0] && hi <= S.yr[1]) series.push({ label: name, cls: 'bare', kind: 'dot', xs, ys });
+    else also = name + ': ' + +((lo + hi) / 2).toPrecision(2) + '%, off the plot';
+  }
   const wrap = h('div', { class: 'rt-lpair' }), a = h('div'), b = h('div'); wrap.append(a, b);
-  linePlotSvg(a, { id: 'band', label: Q + ' against wavelength', xTitle: 'Wavelength (nm)', yTitle: q + ' (%)', xName: 'nm', yUnit: '%', yr, series });
-  const angTop = q === 'A' ? Math.min(100, Math.max(0.5, 1.15 * 100 * Math.max(...[...C.A.s, ...C.A.p].filter(isFinite)))) : 100;
-  linePlotSvg(b, { id: 'angle', label: Q + ' against angle at ' + dsFmt(spec.design, 5) + ' nm', xTitle: 'Angle of incidence (°)', yTitle: q + ' (%)', xName: '°', yUnit: '%', xr: [0, 89], yr: [0, angTop],
-    series: [{ label: q + 's', cls: 's0', xs: C.A.degs, ys: C.A.s.map(v => 100 * v) }, { label: q + 'p', cls: 's1', xs: C.A.degs, ys: C.A.p.map(v => 100 * v) }] });
+  linePlotSvg(a, { id: 'band', label: Q + ' against wavelength', xTitle: 'Wavelength (nm)', yTitle: q + ' (%)', xName: 'nm', yUnit: '%', yr: S.yr, series, also });
+  const angVals = pc([...C.A.s, ...C.A.p]).filter(isFinite);
+  linePlotSvg(b, { id: 'angle', label: Q + ' against angle at ' + dsFmt(spec.design, 5) + ' nm', xTitle: 'Angle of incidence (°)', yTitle: q + ' (%)', xName: '°', yUnit: '%', xr: [0, 89], yr: q === 'A' ? roundRange(0, Math.min(100, Math.max(0.5, 1.1 * Math.max(0, ...angVals)))) : [0, 100],
+    series: [{ label: q + 's', cls: 's', xs: C.A.degs, ys: pc(C.A.s) }, { label: q + 'p', cls: 'p', xs: C.A.degs, ys: pc(C.A.p) }] });
   // under the wavelength plot: the band's mean, largest and smallest at each angle drawn
-  const known = specKnown(spec), N = coatPoints(film.layers, spec), Rat = reflectAt(film.layers, spec), Tat = (nm, ci) => surfaceT(film.layers, spec, ci, nm);
-  const qAt = q === 'R' ? Rat : q === 'T' ? Tat : (nm, ci) => { const a = 1 - Rat(nm, ci) - Tat(nm, ci); return a < 1e-9 ? 0 : a; };
+  const N = coatPoints(film.layers, spec), qAt = quantityOf(film.layers, spec, q);
   const stat = d => { if (!known) return [NaN, NaN, NaN]; const b = bandOf(qAt, spec, [d], N); return [bandMean(b), bandWorst(b, 'le').v, bandWorst(b, 'ge').v]; };
   const bandRows = [[deg(a0), ...stat(a0).map(dsR)], ...(C.Rt ? [[deg(spec.theta), ...stat(spec.theta).map(dsR)]] : [])];
   // the bare substrate as the coating is judged: at each of those angles, in the polarisation asked
@@ -10215,7 +10299,7 @@ function plotsCard() {
   a.append(miniTable('filmFigures', Q + ' over the band', ['Angle', q + ' mean (%)', q + ' max (%)', q + ' min (%)'], bandRows,
     'Merit ' + dsFix(known ? filmMerit(film.layers, spec) : NaN, 3) + (known ? ' (lower is better)' : '') + (q === 'R' ? worst : q === 'T' ? ' · T is through this one face, into the substrate' : '') + (q === 'A' ? '' : ' · bare substrate at λ₀, ' + POL_WORDS[spec.pol] + ': ' + bare) + (known ? needsMet(spec) : '')));
   // under the angle plot: s, p and their mean at λ₀, square on and at the angles judged
-  const angs = [...new Set([0, a0, spec.theta])], ci = d => Math.cos(d * Math.PI / 180);
+  const angs = [...new Set([0, a0, spec.theta])], ci = cosOf;
   const at = (d, pol) => {
     if (!known) return NaN;
     const R = stackR(film.layers, spec.n0, spec.ns, ci(d), spec.design, pol);
@@ -10228,7 +10312,11 @@ function plotsCard() {
   // the switch: which quantity both plots and their tables show
   const sw = h('div', { class: 'film-qsw', role: 'radiogroup', 'aria-label': 'What the plots show' },
     ...Object.entries(FILM_QS).map(([k, t]) => h('button', { type: 'button', role: 'radio', 'aria-checked': String(k === q), class: k === q ? 'on' : null, 'data-q': k, onclick: () => setFilmQ(k) }, t)));
-  const out = section(Q, sw, wrap);
+  // beside it, how the plot over the band is drawn: only where there is a choice
+  const view = (label, title, on, set) => h('label', { class: 'film-chk', title }, h('input', { type: 'checkbox', checked: on ? '' : null, onchange: e => { set(e.target.checked); render(); } }), label);
+  const out = section(Q, h('div', { class: 'film-qrow' }, sw,
+    spec.theta > 0 ? view('s and p apart', 'Over the band, s and p each at its angle, in place of what is judged', bandSP, on => { bandSP = on; try { localStorage.setItem(FILM_SP_KEY, on ? '1' : '0'); } catch (err) { /* this visit only */ } }) : null,
+    S.cut ? view('Whole scale, 0 to 100%', 'The plot over the band from nothing to 100%, not the part its curve is in', bandWhole, on => { bandWhole = on; }) : null), wrap);
   if (q === 'A' && !film.layers.some(L => L.metal)) out.insertBefore(h('p', { class: 'rt-lsub' }, 'No metal in this stack: the dielectric layers are taken as lossless, so nothing is absorbed.'), wrap);
   return out;
 }
@@ -10401,8 +10489,8 @@ function fieldCard(spec) {
   if (!isFinite(F.surface)) { out.append(h('p', { class: 'rt-lsub' }, film.spec.sub.glass + ': ' + subNoIndex(film.spec.sub, F.nm) + ', so there is no field to show there.')); return out; }
   const pl = h('div'), top = Math.max(...F.E2);
   linePlotSvg(pl, { id: 'field', H: 190, label: '|E|² against depth at ' + dsFmt(F.nm, 5) + ' nm, ' + degText(F.deg) + ', ' + F.pol + ' (1 = the incident wave)',
-    xTitle: 'Depth from the outer surface (nm)', yTitle: '|E|²', xName: 'nm', yUnit: '', yr: [0, Math.max(0.5, 1.1 * top)], marks: F.bounds,
-    series: [{ label: '|E|²', cls: 's0', xs: F.z, ys: F.E2 }] });
+    xTitle: 'Depth from the outer surface (nm)', yTitle: '|E|²', xName: 'nm', yUnit: '', yr: roundRange(0, Math.max(0.5, 1.05 * top), 0, Infinity), marks: F.bounds,
+    series: [{ label: '|E|², ' + F.pol, cls: F.pol, xs: F.z, ys: F.E2 }] });
   const N = film.layers.length, hi = F.peaks.reduce((a, b) => (b.E2 > a.E2 ? b : a)), onto = F.bounds.findIndex(z => Math.abs(z - hi.z) < 1e-6), edge = F.edges.slice(0, -1).reduce((a, v, k) => (v > a.v ? { v, k } : a), { v: -1, k: 0 });
   const mat = L => (L.metal ? METAL_NAMES[L.metal] || L.metal : (COAT_MATERIALS.find(([v]) => Math.abs(+v - L.n) < 1e-9) || [0, 'n = ' + dsFmt(L.n, 4)])[1].replace(/ \([\d.]+\)$/, ''));
   const layer = j => j + ' (' + mat(film.layers[j - 1]) + ')', between = k => (k === N ? 'layer ' + layer(N) + ' and the substrate' : 'layers ' + layer(k) + ' and ' + layer(k + 1));
@@ -10455,9 +10543,9 @@ function tolCard() {
   out.append(h('p', { class: 'rt-lsub' }, sigma + '9 runs in 10 do as well as the last column, or better.'), h('div', { class: 'rt-lpair' }, tbl, pl));
   const a0 = filmSpec(film).theta0 || 0;
   linePlotSvg(pl, { id: 'tol', H: 190, label: 'Reflectance at ' + degText(a0) + ' over ' + res.tol.runs + ' runs, σ ' + res.tol.sigma + (res.tol.kind === 'rel' ? ' %' : ' nm'), xTitle: 'Wavelength (nm)', yTitle: 'R (%)', xName: 'nm', yUnit: '%',
-    yr: [0, Math.min(100, Math.max(0.5, 1.15 * 100 * Math.max(...res.p95)))],
-    series: [{ label: 'nominal', cls: 's0', xs: res.nms, ys: res.nominal.map(v => 100 * v) }, { label: 'median', cls: 's1', xs: res.nms, ys: res.p50.map(v => 100 * v) },
-      { label: '5th and 95th percentiles: 9 runs in 10 are between them at each wavelength', cls: 'tgt', dash: true, xs: res.nms, ys: res.p95.map(v => 100 * v) }, { label: '', cls: 'tgt', dash: true, xs: res.nms, ys: res.p5.map(v => 100 * v) }] });
+    yr: percentScale([...res.p5, ...res.p95].map(v => 100 * v).filter(isFinite), 'R').yr,
+    series: [{ label: 'nominal', cls: 'mean', xs: res.nms, ys: res.nominal.map(v => 100 * v) }, { label: 'median', cls: 'median', xs: res.nms, ys: res.p50.map(v => 100 * v) },
+      { label: '5th and 95th percentiles: 9 runs in 10 are between them at each wavelength', cls: 'tgt', kind: 'dash', xs: res.nms, ys: res.p95.map(v => 100 * v) }, { label: '', cls: 'tgt', kind: 'dash', xs: res.nms, ys: res.p5.map(v => 100 * v) }] });
   const y = yieldPart(); if (y) out.append(y);
   return out;
 }

@@ -29,7 +29,11 @@ The **Design** table on the left says what the stack is for and the light it is 
 
 The switch above the plots shows **Reflectance** R, **Transmittance** T (what one coated surface passes into the substrate) or **Absorbed** A, what is left, 1 − R − T. The choice is kept in this browser. The dielectric layers are taken as lossless, so only a metal layer absorbs. In each view the plots and the tables under them show that quantity; the target is drawn for R, and for T as what it leaves.
 
-The reflectance against wavelength (at the smallest angle judged, at the largest, and the target dashed), and against the angle of incidence at λ₀, s and p. Move the pointer over a plot to read its values: the cursor stands on the nearest point worked out (121 across the band, or up to 481 for a thick stack over a wide band, and 91 over the angles), and the wavelength or angle and the values read are that point's.
+On the left is the reflectance against wavelength, at the smallest angle judged and, in long dashes, at the largest; on the right against the angle of incidence at λ₀, for s and for p. One colour is one thing on both: s, p, or their mean, which is also what light square on has. The target is dashed, or, where you have given the **R needed**, that is, over its wavelengths. The bare surface is dotted; where it is far above or below the curves the key gives its figure instead.
+
+The plot against wavelength is drawn to the scale its curve needs. A curve that is all over 80%, as a mirror's is, opens on its own part of the scale, so that 99.5% and 99.9% are well apart; **Whole scale, 0 to 100%** shows it from nothing. Where an angle is judged, **s and p apart** draws the two in place of what is judged, and this browser remembers it.
+
+Move the pointer over a plot to read its values: the cursor stands on the nearest point worked out (121 across the band, or up to 481 for a thick stack over a wide band, and 91 over the angles), and the wavelength or angle and the values read are that point's.
 
 Under the plots, the figures: the mean, largest and smallest reflectance over the band at the smallest angle judged, and at the largest when they differ; the reflectance at λ₀; the bare substrate's at λ₀, at the same angles and in the polarisation judged; the reflectance furthest from the target over the band and all the angles, with the wavelength and the angle it is at; and the merit.
 

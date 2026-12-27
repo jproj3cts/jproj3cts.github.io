@@ -45,7 +45,8 @@ benches that use it. Served as `jek/tools/jekfilm.html`, built from the sources 
 - `src/core/layer-edit.js` changes a stack by hand (a layer put in, some moved or repeated, one made of another material), carrying
   each layer whole: a layer's index is asked for through `layerN(L, nm)` (`../shared/core/coatings.js`), and two layers are one
   material only when index, name and metal are all the same (`sameMaterial`).
-- `src/ui/`: `bar.js` (toast, menus, icons, theme), `plot.js` (SVG line plots), `designer.js` (the coating, undo, the
+- `src/ui/`: `bar.js` (toast, menus, icons, theme), `plot.js` (SVG line plots, drawn in the page's own pixels and again
+  when their size changes; a colour is one thing on every plot, by class: `mean`, `s`, `p`, `median`, `tgt`, `bare`), `designer.js` (the coating, undo, the
   page; `optimiseNow`), `boot.js` (`window.JEKfilm`, `#cloud=<id>[@v]`, `#new`).
 - `src/io/`: `files.js` (the autosave, `.jekfilm` save/open, the curves as CSV), `film-account.js` (the shared
   account's hooks, `filmSignIn`), `cloud.js` (open, save, the conflict, Save to the cloud through `../shared/ui/folder-window.js` into a workspace and

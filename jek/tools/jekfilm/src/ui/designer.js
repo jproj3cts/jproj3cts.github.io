@@ -12,7 +12,7 @@ import {
 } from '../../../shared/core/film.js';
 import { CATALOG } from '../../../shared/core/glass-catalog.js';
 import { catalogFind, catalogKey, catalogRange, rangeWords } from '../../../shared/core/glass-cat.js';
-import { linePlotSvg } from './plot.js';
+import { linePlotSvg, roundRange } from './plot.js';
 import { searchRun } from '../page/film-search.js';
 import { besideLimit, filmYieldOf, makeLimits, roundNear, roundWorse, runsKnown, runsShare, setLimit, specNum, surfaceT } from '../../../shared/core/film-make.js';
 import { hushTyped, toast } from './bar.js';
@@ -248,13 +248,18 @@ function substrateCell(S) {
       document.body.append(dl);
     }
     const i = h('input', { type: 'text', list: 'filmGlasses', class: 'film-subsearch', 'aria-label': 'Search the glass catalogues', placeholder: 'A glass, e.g. S-LAH64', spellcheck: 'false', autocomplete: 'off' });
+    let gone = false;
     const go = () => {
+      if (gone) return;
+      gone = true;
       const t = i.value.trim(), k = catalogKey(t);
       subSearching = false;
       if (k) edit(f => { f.spec.sub = { glass: k }; });
       else { if (t) toast('No glass called ' + t + ' in the makers\u2019 catalogues', true); render(); }
     };
     i.addEventListener('change', go);
+    // (one of the glasses offered, clicked: the browser puts its whole name in at once, and reports no change until the box is left)
+    i.addEventListener('input', e => { if ((!e.inputType || e.inputType === 'insertReplacementText') && catalogKey(i.value.trim())) go(); });
     i.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); subSearching = false; render(); } });
     setTimeout(() => i.focus(), 0);
     return i;
@@ -268,7 +273,7 @@ function substrateCell(S) {
 }
 /* the reflectance needed, given with the target: the limit of Make it that stands for it (shared/core/film-make.js). A
    splitter's is the reflectance wanted and the tolerance on it */
-const FILM_NEED = { ar: [['max', 'R needed, at most']], hr: [['min', 'R needed, at least']], edge: [['refl', 'Reflected R, at least'], ['pass', 'Passed R, at most']], split: [] };
+const FILM_NEED = { ar: [['max', 'R needed, at most']], hr: [['min', 'R needed, at least']], edge: [['refl', 'Reflects at least'], ['pass', 'Passed R, at most']], split: [] };
 const needRow = ([key, label]) => propRow(label, numBox({ value: film.make.limits[key] === undefined ? '' : String(film.make.limits[key]), placeholder: 'not given', label: label + ' (%)', name: label, unit: '%', cls: 'rt-lnum film-need',
   now: () => film.make.limits[key], refused: render, take: v => edit(f => setLimit(f.make, key, v)), empty: () => edit(f => setLimit(f.make, key, undefined)) }), '%');
 /* those given, as Make it has them; and in words, whether the design meets each */
@@ -345,31 +350,62 @@ export function setFilmQ(q) {
 export function filmCurvesQ(f, q) {
   const C = filmCurves(f), spec = C.spec;
   if (q === 'R' || !q) return { ...C, q: 'R' };
-  const deg = d => Math.cos(d * Math.PI / 180), a0 = spec.theta0 || 0;
-  const tBand = d => C.nms.map(nm => surfaceT(f.layers, spec, deg(d), nm));
+  const a0 = spec.theta0 || 0, tBand = d => C.nms.map(nm => surfaceT(f.layers, spec, cosOf(d), nm));
   const T0 = tBand(a0), Tt = C.Rt ? tBand(spec.theta) : null;
-  const Ts = C.A.degs.map(d => surfaceT(f.layers, spec, deg(d), spec.design, 's')), Tp = C.A.degs.map(d => surfaceT(f.layers, spec, deg(d), spec.design, 'p'));
+  const Ts = C.A.degs.map(d => surfaceT(f.layers, spec, cosOf(d), spec.design, 's')), Tp = C.A.degs.map(d => surfaceT(f.layers, spec, cosOf(d), spec.design, 'p'));
   if (q === 'T') return { ...C, q, R0: T0, Rt: Tt, want: C.want.map(v => 1 - v), A: { degs: C.A.degs, s: Ts, p: Tp } };
   // A is what is left: rounding leaves ~1e-16 for a lossless stack, which is nothing
   const left = (R, T) => R.map((r, i) => { const a = 1 - r - T[i]; return a < 1e-9 ? 0 : a; });
   return { ...C, q, R0: left(C.R0, T0), Rt: Tt ? left(C.Rt, Tt) : null, want: null, A: { degs: C.A.degs, s: left(C.A.s, Ts), p: left(C.A.p, Tp) } };
 }
+const cosOf = d => Math.cos(d * Math.PI / 180);
+/* a quantity of a stack at nm and a cosine, for the polarisation judged */
+function quantityOf(layers, spec, q) {
+  const R = reflectAt(layers, spec), T = (nm, ci) => surfaceT(layers, spec, ci, nm);
+  return q === 'R' ? R : q === 'T' ? T : (nm, ci) => { const a = 1 - R(nm, ci) - T(nm, ci); return a < 1e-9 ? 0 : a; };
+}
+/* how the plot over the band is looked at: s and p apart (kept in this browser), and a mirror's from nothing to 100% (until
+   the page is left: it opens on the part its curve is in) */
+const FILM_SP_KEY = 'jek-film-sp';
+let bandSP = (() => { try { return localStorage.getItem(FILM_SP_KEY) === '1'; } catch (err) { return false; } })(), bandWhole = false;
+/* the scale of a plot of percentages for the values in it: a curve all of it over 80% on its own part, up to 100 (cut); any
+   other from nothing, or for T down from 100 */
+function percentScale(vals, q, whole) {
+  const lo = Math.min(100, ...vals), hi = Math.max(0, ...vals), cut = vals.length > 0 && lo >= 80;
+  if (cut && whole) return { yr: [0, 100], cut };
+  if (cut) return { yr: roundRange(100 - 1.25 * Math.max(0.004, 100 - lo), 100), cut };
+  return { yr: q === 'T' ? roundRange(Math.max(0, lo - 0.15 * (100 - lo)), 100) : roundRange(0, Math.min(100, Math.max(1e-3, 1.1 * hi))), cut };
+}
 function plotsCard() {
-  const q = filmQ, C = filmCurvesQ(film, q), spec = C.spec, a0 = spec.theta0 || 0, deg = degText, Q = FILM_QS[q];
-  const series = [{ label: q + ', ' + deg(a0), cls: 's0', xs: C.nms, ys: C.R0.map(v => 100 * v) }];
-  if (C.Rt) series.push({ label: q + ', ' + deg(spec.theta), cls: 's1', xs: C.nms, ys: C.Rt.map(v => 100 * v) });
-  if (C.want) series.push({ label: 'target', cls: 'tgt', dash: true, xs: C.nms, ys: C.want.map(v => 100 * v) });
-  const all = series.flatMap(s => s.ys).filter(isFinite), lo = Math.min(100, ...all);
-  // R and A from nothing up; T down from 100 %, to a little below its lowest
-  const yr = q === 'T' ? [Math.max(0, Math.floor(lo - Math.max(0.5, 0.15 * (100 - lo)))), 100] : [0, Math.min(100, Math.max(0.5, 1.15 * Math.max(0, ...all)))];
+  const q = filmQ, C = filmCurvesQ(film, q), spec = C.spec, a0 = spec.theta0 || 0, deg = degText, Q = FILM_QS[q], known = specKnown(spec), pc = ys => ys.map(v => 100 * v);
+  // over the band: at the smallest angle judged and at the largest, a colour for what it is of (s, p, or their mean), dashes for the larger angle
+  const apart = bandSP && spec.theta > 0, series = [];
+  for (const [d, ys, kind] of [[a0, C.R0], ...(C.Rt ? [[spec.theta, C.Rt, 'long']] : [])]) {
+    if (!(d > 0)) series.push({ label: q + ', ' + deg(d), cls: 'mean', kind, xs: C.nms, ys: pc(ys) });
+    else if (apart) for (const pol of ['s', 'p']) { const at = quantityOf(film.layers, { ...spec, pol }, q); series.push({ label: q + pol + ', ' + deg(d), cls: pol, kind, xs: C.nms, ys: C.nms.map(nm => 100 * at(nm, cosOf(d))) }); }
+    else series.push({ label: spec.pol === 'avg' ? q + ', ' + deg(d) + ' (mean of s and p)' : q + spec.pol + ', ' + deg(d), cls: spec.pol === 'avg' ? 'mean' : spec.pol, kind, xs: C.nms, ys: pc(ys) });
+  }
+  const curves = series.flatMap(s => s.ys).filter(isFinite), top = Math.max(0, ...curves);
+  // what is needed, where it is given; else the target
+  const needs = q === 'R' ? needsGiven(spec) : [];
+  for (const r of needs) series.push({ label: 'needed: ' + (r.op === 'le' ? 'at most ' : 'at least ') + r.value + '%', cls: 'tgt', kind: 'dash', xs: r.on, ys: [r.value, r.value] });
+  if (C.want && !needs.length) series.push({ label: 'target', cls: 'tgt', kind: 'dash', xs: C.nms, ys: pc(C.want) });
+  const S = percentScale([...curves, ...needs.map(r => r.value).filter(v => v >= 80 || v <= 5 * top)], q, bandWhole);
+  // the bare surface at the smallest angle, where it is within reach of the curves; else said to be off the plot
+  let also = null;
+  if (q !== 'A' && known && film.layers.length) {
+    const at = quantityOf([], spec, q), xs = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(i => spec.lo + (spec.hi - spec.lo) * i / 10), ys = xs.map(nm => 100 * at(nm, cosOf(a0))), lo = Math.min(...ys), hi = Math.max(...ys), name = 'bare surface' + (spec.theta > a0 ? ', ' + deg(a0) : '');
+    if (!S.cut && q === 'R' && hi <= 4 * top) S.yr = roundRange(0, Math.min(100, Math.max(S.yr[1], 1.05 * hi)));
+    if (lo >= S.yr[0] && hi <= S.yr[1]) series.push({ label: name, cls: 'bare', kind: 'dot', xs, ys });
+    else also = name + ': ' + +((lo + hi) / 2).toPrecision(2) + '%, off the plot';
+  }
   const wrap = h('div', { class: 'rt-lpair' }), a = h('div'), b = h('div'); wrap.append(a, b);
-  linePlotSvg(a, { id: 'band', label: Q + ' against wavelength', xTitle: 'Wavelength (nm)', yTitle: q + ' (%)', xName: 'nm', yUnit: '%', yr, series });
-  const angTop = q === 'A' ? Math.min(100, Math.max(0.5, 1.15 * 100 * Math.max(...[...C.A.s, ...C.A.p].filter(isFinite)))) : 100;
-  linePlotSvg(b, { id: 'angle', label: Q + ' against angle at ' + dsFmt(spec.design, 5) + ' nm', xTitle: 'Angle of incidence (°)', yTitle: q + ' (%)', xName: '°', yUnit: '%', xr: [0, 89], yr: [0, angTop],
-    series: [{ label: q + 's', cls: 's0', xs: C.A.degs, ys: C.A.s.map(v => 100 * v) }, { label: q + 'p', cls: 's1', xs: C.A.degs, ys: C.A.p.map(v => 100 * v) }] });
+  linePlotSvg(a, { id: 'band', label: Q + ' against wavelength', xTitle: 'Wavelength (nm)', yTitle: q + ' (%)', xName: 'nm', yUnit: '%', yr: S.yr, series, also });
+  const angVals = pc([...C.A.s, ...C.A.p]).filter(isFinite);
+  linePlotSvg(b, { id: 'angle', label: Q + ' against angle at ' + dsFmt(spec.design, 5) + ' nm', xTitle: 'Angle of incidence (°)', yTitle: q + ' (%)', xName: '°', yUnit: '%', xr: [0, 89], yr: q === 'A' ? roundRange(0, Math.min(100, Math.max(0.5, 1.1 * Math.max(0, ...angVals)))) : [0, 100],
+    series: [{ label: q + 's', cls: 's', xs: C.A.degs, ys: pc(C.A.s) }, { label: q + 'p', cls: 'p', xs: C.A.degs, ys: pc(C.A.p) }] });
   // under the wavelength plot: the band's mean, largest and smallest at each angle drawn
-  const known = specKnown(spec), N = coatPoints(film.layers, spec), Rat = reflectAt(film.layers, spec), Tat = (nm, ci) => surfaceT(film.layers, spec, ci, nm);
-  const qAt = q === 'R' ? Rat : q === 'T' ? Tat : (nm, ci) => { const a = 1 - Rat(nm, ci) - Tat(nm, ci); return a < 1e-9 ? 0 : a; };
+  const N = coatPoints(film.layers, spec), qAt = quantityOf(film.layers, spec, q);
   const stat = d => { if (!known) return [NaN, NaN, NaN]; const b = bandOf(qAt, spec, [d], N); return [bandMean(b), bandWorst(b, 'le').v, bandWorst(b, 'ge').v]; };
   const bandRows = [[deg(a0), ...stat(a0).map(dsR)], ...(C.Rt ? [[deg(spec.theta), ...stat(spec.theta).map(dsR)]] : [])];
   // the bare substrate as the coating is judged: at each of those angles, in the polarisation asked
@@ -380,7 +416,7 @@ function plotsCard() {
   a.append(miniTable('filmFigures', Q + ' over the band', ['Angle', q + ' mean (%)', q + ' max (%)', q + ' min (%)'], bandRows,
     'Merit ' + dsFix(known ? filmMerit(film.layers, spec) : NaN, 3) + (known ? ' (lower is better)' : '') + (q === 'R' ? worst : q === 'T' ? ' · T is through this one face, into the substrate' : '') + (q === 'A' ? '' : ' · bare substrate at λ₀, ' + POL_WORDS[spec.pol] + ': ' + bare) + (known ? needsMet(spec) : '')));
   // under the angle plot: s, p and their mean at λ₀, square on and at the angles judged
-  const angs = [...new Set([0, a0, spec.theta])], ci = d => Math.cos(d * Math.PI / 180);
+  const angs = [...new Set([0, a0, spec.theta])], ci = cosOf;
   const at = (d, pol) => {
     if (!known) return NaN;
     const R = stackR(film.layers, spec.n0, spec.ns, ci(d), spec.design, pol);
@@ -393,7 +429,11 @@ function plotsCard() {
   // the switch: which quantity both plots and their tables show
   const sw = h('div', { class: 'film-qsw', role: 'radiogroup', 'aria-label': 'What the plots show' },
     ...Object.entries(FILM_QS).map(([k, t]) => h('button', { type: 'button', role: 'radio', 'aria-checked': String(k === q), class: k === q ? 'on' : null, 'data-q': k, onclick: () => setFilmQ(k) }, t)));
-  const out = section(Q, sw, wrap);
+  // beside it, how the plot over the band is drawn: only where there is a choice
+  const view = (label, title, on, set) => h('label', { class: 'film-chk', title }, h('input', { type: 'checkbox', checked: on ? '' : null, onchange: e => { set(e.target.checked); render(); } }), label);
+  const out = section(Q, h('div', { class: 'film-qrow' }, sw,
+    spec.theta > 0 ? view('s and p apart', 'Over the band, s and p each at its angle, in place of what is judged', bandSP, on => { bandSP = on; try { localStorage.setItem(FILM_SP_KEY, on ? '1' : '0'); } catch (err) { /* this visit only */ } }) : null,
+    S.cut ? view('Whole scale, 0 to 100%', 'The plot over the band from nothing to 100%, not the part its curve is in', bandWhole, on => { bandWhole = on; }) : null), wrap);
   if (q === 'A' && !film.layers.some(L => L.metal)) out.insertBefore(h('p', { class: 'rt-lsub' }, 'No metal in this stack: the dielectric layers are taken as lossless, so nothing is absorbed.'), wrap);
   return out;
 }
@@ -566,8 +606,8 @@ function fieldCard(spec) {
   if (!isFinite(F.surface)) { out.append(h('p', { class: 'rt-lsub' }, film.spec.sub.glass + ': ' + subNoIndex(film.spec.sub, F.nm) + ', so there is no field to show there.')); return out; }
   const pl = h('div'), top = Math.max(...F.E2);
   linePlotSvg(pl, { id: 'field', H: 190, label: '|E|² against depth at ' + dsFmt(F.nm, 5) + ' nm, ' + degText(F.deg) + ', ' + F.pol + ' (1 = the incident wave)',
-    xTitle: 'Depth from the outer surface (nm)', yTitle: '|E|²', xName: 'nm', yUnit: '', yr: [0, Math.max(0.5, 1.1 * top)], marks: F.bounds,
-    series: [{ label: '|E|²', cls: 's0', xs: F.z, ys: F.E2 }] });
+    xTitle: 'Depth from the outer surface (nm)', yTitle: '|E|²', xName: 'nm', yUnit: '', yr: roundRange(0, Math.max(0.5, 1.05 * top), 0, Infinity), marks: F.bounds,
+    series: [{ label: '|E|², ' + F.pol, cls: F.pol, xs: F.z, ys: F.E2 }] });
   const N = film.layers.length, hi = F.peaks.reduce((a, b) => (b.E2 > a.E2 ? b : a)), onto = F.bounds.findIndex(z => Math.abs(z - hi.z) < 1e-6), edge = F.edges.slice(0, -1).reduce((a, v, k) => (v > a.v ? { v, k } : a), { v: -1, k: 0 });
   const mat = L => (L.metal ? METAL_NAMES[L.metal] || L.metal : (COAT_MATERIALS.find(([v]) => Math.abs(+v - L.n) < 1e-9) || [0, 'n = ' + dsFmt(L.n, 4)])[1].replace(/ \([\d.]+\)$/, ''));
   const layer = j => j + ' (' + mat(film.layers[j - 1]) + ')', between = k => (k === N ? 'layer ' + layer(N) + ' and the substrate' : 'layers ' + layer(k) + ' and ' + layer(k + 1));
@@ -620,9 +660,9 @@ function tolCard() {
   out.append(h('p', { class: 'rt-lsub' }, sigma + '9 runs in 10 do as well as the last column, or better.'), h('div', { class: 'rt-lpair' }, tbl, pl));
   const a0 = filmSpec(film).theta0 || 0;
   linePlotSvg(pl, { id: 'tol', H: 190, label: 'Reflectance at ' + degText(a0) + ' over ' + res.tol.runs + ' runs, σ ' + res.tol.sigma + (res.tol.kind === 'rel' ? ' %' : ' nm'), xTitle: 'Wavelength (nm)', yTitle: 'R (%)', xName: 'nm', yUnit: '%',
-    yr: [0, Math.min(100, Math.max(0.5, 1.15 * 100 * Math.max(...res.p95)))],
-    series: [{ label: 'nominal', cls: 's0', xs: res.nms, ys: res.nominal.map(v => 100 * v) }, { label: 'median', cls: 's1', xs: res.nms, ys: res.p50.map(v => 100 * v) },
-      { label: '5th and 95th percentiles: 9 runs in 10 are between them at each wavelength', cls: 'tgt', dash: true, xs: res.nms, ys: res.p95.map(v => 100 * v) }, { label: '', cls: 'tgt', dash: true, xs: res.nms, ys: res.p5.map(v => 100 * v) }] });
+    yr: percentScale([...res.p5, ...res.p95].map(v => 100 * v).filter(isFinite), 'R').yr,
+    series: [{ label: 'nominal', cls: 'mean', xs: res.nms, ys: res.nominal.map(v => 100 * v) }, { label: 'median', cls: 'median', xs: res.nms, ys: res.p50.map(v => 100 * v) },
+      { label: '5th and 95th percentiles: 9 runs in 10 are between them at each wavelength', cls: 'tgt', kind: 'dash', xs: res.nms, ys: res.p95.map(v => 100 * v) }, { label: '', cls: 'tgt', kind: 'dash', xs: res.nms, ys: res.p5.map(v => 100 * v) }] });
   const y = yieldPart(); if (y) out.append(y);
   return out;
 }

@@ -107,6 +107,46 @@ export async function checkDesign(pw, base, shots) {
       await put('R min to (nm)', ''); is('emptied: the band’s', (await rows())[0].split('|')[1], '1040-1090'); await p.getByRole('button', { name: 'Limits from the design again' }).click(); is('all automatic', [await make(), (await rows()).length], ['[{},null,null]', 2]);
       ok('Limits: the R needed on the Design tab, their own wavelengths, left out, asked for, by target, in the yield', !got.length, got); await done('Limits');
     }
+    // ---------- the plots: a mirror's on the scale its curve needs, s and p apart, one colour one thing, the bare surface, the readout, the writing's size
+    {
+      const { p, done } = await page(), got = [], band = () => p.evaluate(() => { const s = document.querySelector('svg.film-plot[aria-label$="against wavelength"]'), n = s.viewBox.baseVal, r = s.getBoundingClientRect(); return { y: [...s.querySelectorAll('.axes text[text-anchor=end]')].map(t => +t.textContent), x: [...s.querySelectorAll('.axes text:not([text-anchor=end]):not(.title)')].map(t => +t.textContent), px: parseFloat(getComputedStyle(s.querySelector('.axes text')).fontSize) * r.width / n.width, lines: [...s.querySelectorAll('.line')].map(l => l.getAttribute('class').slice(5) + (l.getAttribute('stroke-dasharray') === '11 5' ? '-long' : '')).join(), key: s.parentNode.querySelector('.film-key').textContent, d: s.querySelector('.line').getAttribute('d') }; });
+      const height = d => { const y = [...d.matchAll(/ ([\d.]+)/g)].map(m => +m[1]); return y.reduce((a, b) => a + b, 0) / y.length; }, mirror = n => ({ spec: { target: 'hr', lo: 1050, hi: 1078, design: 1064, sub: { glass: 'Fused silica' } }, layers: Array.from({ length: n }, (_, i) => ({ n: i % 2 ? 1.46 : 2.1, d: 266 / (i % 2 ? 1.46 : 2.1) })) });
+      await load(p, mirror(17)); const a = await band(); await load(p, mirror(21)); const c = await band();
+      if (!(a.y[0] >= 99 && a.y[a.y.length - 1] === 100 && c.y[0] >= 99.8)) got.push(['a mirror’s scale', a.y, c.y]); if (!/bare surface: 3\.4%, off the plot/.test(c.key)) got.push(c.key);
+      if (!(height(a.d) - 10 > 40)) got.push(['99.6% is well clear of 100', height(a.d)]);
+      if (c.x[0] !== 1050 || c.x[c.x.length - 1] !== 1078) got.push(['the axis’s ends', c.x]); if (c.px < 11.9) got.push(['its writing', c.px]);
+      const box = await p.locator('svg.film-plot').first().boundingBox(); await p.mouse.move(box.x + box.width / 2, box.y + 60); const said = await p.textContent('.film-read'); if (!/^10\d\d(\.\d+)? nm: R, 0° 99\.9\d\d?%$/.test(said)) got.push(said);
+      await shot(p, 'mirror'); await p.getByLabel('Whole scale, 0 to 100%').click(); const w = await band(); if (w.y[0] !== 0 || w.y[w.y.length - 1] !== 100 || !w.lines.includes('bare')) got.push(['the whole scale', w]); await p.getByLabel('Whole scale, 0 to 100%').click(); if ((await band()).y[0] < 99.8) got.push('not back');
+      await p.locator('[data-q="T"]').click(); await p.locator('[data-q="R"]').click();
+      await load(p, { spec: { lo: 450, hi: 650, theta: 45 }, layers: [{ n: 1.38, d: 100 }] }); const m = await band(); if (m.lines !== 'mean,mean-long,tgt,bare' || !/R, 45° \(mean of s and p\)/.test(m.key)) got.push(['mean', m.lines, m.key]);
+      await p.getByLabel('s and p apart').click(); const sp = await band(); if (sp.lines !== 'mean,s-long,p-long,tgt,bare' || !/Rs, 45°Rp, 45°/.test(sp.key)) got.push(['s and p', sp.lines, sp.key]); await shot(p, 'sp-apart');
+      // Rs and Rp over the band are the angle table's, at λ₀: read where the pointer is put on 550 nm
+      { const s = p.locator('svg.film-plot').first(), r = await s.boundingBox(), x = await s.evaluate(n => { const f = n.querySelector('.frame'); return (+f.getAttribute('x') + +f.getAttribute('width') / 2) / n.viewBox.baseVal.width; }); await p.mouse.move(r.x + r.width * x, r.y + 80); const t = await p.textContent('.film-read'), v = /^550 nm: R, 0° \S+, Rs, 45° ([\d.]+)%, Rp, 45° ([\d.]+)%$/.exec(t), tab = await p.$$eval('#filmAngleFigures tbody tr:last-child td', c => c.map(x => +x.textContent)); if (!v || Math.abs(v[1] - tab[0]) > 0.006 || Math.abs(v[2] - tab[1]) > 0.006) got.push([t, tab]); }
+      await p.evaluate(() => { const f = window.JEKfilm.film(); window.JEKfilm.load({ ...f, spec: { ...f.spec, pol: 's' } }); }); await p.getByLabel('s and p apart').click(); const only = await band(); if (only.lines !== 'mean,s-long,tgt,bare' || !/Rs, 45°/.test(only.key)) got.push(['s alone', only.lines]);
+      const ang = await p.evaluate(() => [...document.querySelectorAll('svg.film-plot[aria-label*="against angle"] .line')].map(l => l.getAttribute('class')).join()); if (ang !== 'line s,line p') got.push(ang);
+      await load(p, { spec: { lo: 450, hi: 650, target: 'hr' }, make: { limits: { min: 99.5 } }, layers: mirror(21).layers.map(L => ({ ...L, d: L.d * 550 / 1064 })) }); const n = await band(); if (!/needed: at least 99\.5%/.test(n.key) || /target/.test(n.key)) got.push(n.key);
+      ok('The plots: a mirror on its own scale and the whole one, s and p apart, a colour for each, the bare surface, what is needed, both ends of the axis marked, its writing 12 px', !got.length, got); await done('Plots');
+    }
+    // ---------- windows from 1024 × 700: every table's last column and the layers' buttons in sight, the plots' writing its size
+    for (const size of [[1024, 700], [1366, 768], [1920, 1080]]) {
+      const { p, done } = await page(size), got = [];
+      await p.evaluate(async () => { const J = window.JEKfilm; J.load({ format: 'jekfilm', version: 1, name: 'Edge', spec: { target: 'edge', edge: 1060.5, design: 1010.25, lo: 1000.25, hi: 1100.75, theta: 30 }, layers: Array.from({ length: 13 }, (_, i) => ({ n: i % 2 ? 1.46 : 2.1, d: 1234.56 })), make: { use: { lam: true } } }); await J.tolerance(); });
+      for (const tab of ['Design', 'Tolerance', 'Make']) {
+        await p.click('#tab' + tab); await p.waitForTimeout(80);
+        got.push(...await p.evaluate(() => { const bad = []; for (const t of document.querySelectorAll('#filmBody table')) { const w = t.closest('.film-twrap') || t.parentElement, r = t.getBoundingClientRect(), q = w.getBoundingClientRect(); if (r.right > q.right + 1 || q.right > innerWidth) bad.push((t.id || t.className) + ' ' + Math.round(r.right - q.right) + ' px out'); }
+          for (const x of document.querySelectorAll('.film-plot .axes text')) { const s = x.ownerSVGElement, r = x.getBoundingClientRect(), b = s.getBoundingClientRect(), px = parseFloat(getComputedStyle(x).fontSize) * b.width / s.viewBox.baseVal.width; if (px < 11.5 || px > 13 || r.left < b.left - 1 || r.right > b.right + 1) bad.push(x.textContent + ' ' + px.toFixed(1)); }
+          for (const x of document.querySelectorAll('#filmLayers .film-tbtn')) if (x.getBoundingClientRect().right > innerWidth - 8) { bad.push('a layer’s button'); break; } return bad; }));
+        await shot(p, 'at-' + size[0] + '-' + tab.toLowerCase());
+      }
+      ok('At ' + size.join(' × ') + ': the last column of every table and the layers’ buttons in sight, the plots’ writing 12 px and inside them', !got.length, got); await done('At ' + size[0]);
+    }
+    // ---------- a glass offered in the search, clicked: taken at once (FB-49)
+    {
+      const { p, done } = await page(); await p.selectOption('select[aria-label="The substrate"]', 'search'); await p.waitForSelector('.film-subsearch:focus');
+      await p.evaluate(() => { const i = document.querySelector('.film-subsearch'); i.value = 'S-LAH64'; i.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertReplacementText' })); }); await p.waitForTimeout(60);
+      const g = await p.evaluate(() => [window.JEKfilm.film().spec.sub.glass, !!document.querySelector('.film-subsearch')]); await p.click('#btnUndo'); const back = await p.evaluate(() => window.JEKfilm.film().spec.sub.glass);
+      ok('A glass offered by the search and clicked is taken there and then, as one step', g[0] === 'S-LAH64' && !g[1] && back === 'N-BK7', [g, back]); await done('Glass search');
+    }
   } catch (err) { ok('the design checks run to the end', false, err.stack); }
   await b.close();
   return out;

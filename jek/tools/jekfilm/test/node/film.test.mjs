@@ -369,6 +369,17 @@ test('automatic limits do not contradict each other: no looser on the mean than 
     if (max.ok) assert.ok(mean.value <= max.value, said); assert.ok(mean.ok, said);
   }
 });
+test('an axis marks both its ends and round values between, evenly where the ends are round, none on another, at any width', async () => {
+  const { axisMarks, readText, roundRange } = await import('../../src/ui/plot.js');
+  assert.deepEqual(axisMarks(450, 650, 440).map(m => m.t), [450, 500, 550, 600, 650]); assert.deepEqual(axisMarks(0, 89, 420).map(m => m.t), [0, 10, 20, 30, 40, 50, 60, 70, 80, 89]);
+  for (const [a, b] of [[450, 650], [1000.25, 1100.75], [10600, 10600.5], [0, 89], [100, 20000], [1064, 1064.01], [633, 633]]) for (const w of [200, 270, 440, 800]) {
+    const ms = axisMarks(a, b, w); assert.equal(ms[0].t, a); assert.equal(ms[ms.length - 1].t, b);
+    ms.forEach((m, i) => assert.ok(!i || Math.min(m.x, w + 9 - m.half) - m.half > ms[i - 1].x + ms[i - 1].half, [a, b, w, m.s].join()));
+  }
+  assert.deepEqual(roundRange(99.852, 100), [99.85, 100]); assert.deepEqual(roundRange(0, 1.02), [0, 1.2]); assert.deepEqual(roundRange(0, 97), [0, 100]);
+  // read near 100% to what is left of it, elsewhere to three figures
+  assert.deepEqual([99.4321, 99.9132, 99.99823, 100, 42.1234, 0.012345].map(readText), ['99.43', '99.913', '99.9982', '100', '42.1', '0.0123']);
+});
 test('no axis mark runs off the plot, at a narrow band and a long wavelength', async () => {
   const { linePlotSvg } = await import('../../src/ui/plot.js'), was = globalThis.document, node = tag => ({ tag, at: {}, kids: [], setAttribute(k, v) { this.at[k] = v; }, append(...k) { this.kids.push(...k); }, addEventListener() {}, set className(v) { this.at.class = v; } });
   globalThis.document = { createElementNS: (ns, tag) => node(tag), createElement: node, createTextNode: t => t };

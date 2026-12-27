@@ -194,7 +194,7 @@ export async function check(pw, base, shots) {
     {
       const { p, errs } = await page('?test');
       const s = await p.evaluate(() => ({ title: document.title, name: document.getElementById('filmName').value, rows: document.querySelectorAll('#filmLayers tbody tr').length, plots: document.querySelectorAll('svg.film-plot path.line').length, f: window.JEKfilm.film() }));
-      ok('A new coating: one MgF2 layer on N-BK7, its two plots drawn', s.title === 'Untitled coating | Coating designer' && s.name === 'Untitled coating' && s.rows === 1 && s.plots === 4 && s.f.layers[0].n === 1.38, JSON.stringify(s));
+      ok('A new coating: one MgF2 layer on N-BK7, its two plots drawn', s.title === 'Untitled coating | Coating designer' && s.name === 'Untitled coating' && s.rows === 1 && s.plots === 5 && s.f.layers[0].n === 1.38, JSON.stringify(s));
       await p.selectOption('select[aria-label="A preset stack"]', 'bb3');
       const before = await p.evaluate(() => window.JEKfilm.film().layers.length);
       await p.click('#filmOptimise'); await idle(p);
@@ -341,10 +341,10 @@ export async function check(pw, base, shots) {
         const n = nm => { const x = (nm / 1000) ** 2; return Math.sqrt(1 + 1.03961212 * x / (x - 0.00600069867) + 0.231792344 * x / (x - 0.0200179144) + 1.01046945 * x / (x - 103.560653)); };
         const rs = (deg, N) => { const c = Math.cos(deg * Math.PI / 180), k = Math.sqrt(N * N - 1 + c * c); return 100 * ((c - k) / (c + k)) ** 2; }, got = [];
         for (const [label, frac, want] of [['Reflectance against angle', 60.045 / 89, x => rs(x, n(587.6))], ['Reflectance against angle', 70.7 / 89, x => rs(x, n(587.6))], ['Reflectance against wavelength', 0.4333, x => rs(0, n(x))], ['Reflectance against wavelength', 0.0037, x => rs(0, n(x))]]) {
-          const svg = p.locator('svg.film-plot[aria-label^="' + label + '"]'); await svg.scrollIntoViewIfNeeded(); const r = await svg.boundingBox();
-          await p.mouse.move(r.x + r.width * (46 + 456 * frac) / 520, r.y + r.height / 2);
-          const g = await svg.evaluate(s => ({ t: s.parentNode.querySelector('.film-read').textContent, at: +s.querySelector('.cursor').getAttribute('x1') })), m = /^\S+ ([\d.]+): \S+(?: \S+°)? ([\d.]+)%/.exec(g.t) || [], x = +m[1], v = +m[2];
-          const drawn = label.endsWith('angle') ? 46 + 456 * x / 89 : 46 + 456 * (x - 450) / 200;
+          const svg = p.locator('svg.film-plot[aria-label^="' + label + '"]'); await svg.scrollIntoViewIfNeeded(); const r = await svg.boundingBox(), [x0, w, all] = await svg.evaluate(s => { const f = s.querySelector('.frame'); return [+f.getAttribute('x'), +f.getAttribute('width'), s.viewBox.baseVal.width]; });
+          await p.mouse.move(r.x + r.width * (x0 + w * frac) / all, r.y + r.height / 2);
+          const g = await svg.evaluate(s => ({ t: s.parentNode.querySelector('.film-read').textContent, at: +s.querySelector('.cursor').getAttribute('x1') })), m = /^([\d.]+)(?:°| nm): \S+(?: \S+°)? ([\d.]+)%/.exec(g.t) || [], x = +m[1], v = +m[2];
+          const drawn = x0 + w * (label.endsWith('angle') ? x / 89 : (x - 450) / 200);
           got.push([g.t, want(x), Math.abs(v - want(x)) <= 0.5 * Math.pow(10, Math.floor(Math.log10(v)) - 2) * 1.02 && Math.abs(g.at - drawn) < 0.01]);
         }
         ok('A plot’s readout gives the values at the angle or wavelength it names, where its cursor stands', got.every(g => g[2]), JSON.stringify(got));
@@ -357,7 +357,7 @@ export async function check(pw, base, shots) {
           const out = { band: th('#filmFigures'), angle: th('#filmAngleFigures'), key: [...document.querySelectorAll('.film-fig .film-key')][0].textContent, marks: [...document.querySelectorAll('svg.film-plot[aria-label$="wavelength"] .axes text')].map(t => t.textContent).filter(t => /^1/.test(t)) };
           J.load(was); return out;
         });
-        ok('Two angles a hundredth of a degree apart or less are told apart, and no axis mark in the infrared is written twice', a.band.join() === '56.602°,56.604°' && a.angle.join() === '0°,56.602°,56.604°' && /R, 56\.602°R, 56\.604°/.test(a.key) && a.marks.length > 3 && new Set(a.marks).size === a.marks.length && a.marks.includes('10500'), JSON.stringify(a));
+        ok('Two angles a hundredth of a degree apart or less are told apart, and no axis mark in the infrared is written twice', a.band.join() === '56.602°,56.604°' && a.angle.join() === '0°,56.602°,56.604°' && /R, 56\.602° \(mean of s and p\)R, 56\.604° \(mean of s and p\)/.test(a.key) && a.marks.length > 3 && new Set(a.marks).size === a.marks.length && a.marks.includes('10500'), JSON.stringify(a));
       }
       {
         const foot = await p.evaluate(() => {

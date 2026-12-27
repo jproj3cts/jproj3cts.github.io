@@ -111,7 +111,7 @@ export function closeLensDesign() {
    until put back in it */
 export function barPiece(id) {
   const el = barKept.get(id) || document.getElementById(id);
-  const it = el ? (el.classList.contains('rt-more') || id === 'btnSpace' || id === 'btnSave' ? el : el.closest('.rt-more')) : null;
+  const it = el ? (el.classList.contains('rt-more') || id === 'btnSpace' || id === 'btnSave' || id === 'savedLine' ? el : el.closest('.rt-more')) : null;
   if (it) barKept.set(id, it);
   return it;
 }
@@ -219,7 +219,7 @@ function drawWs() {
   const moved = barPiece;
   sec.append(h('header', { class: 'rt-lhead' + (OPTIC ? ' rt-ophead' : '') },
     ...(OPTIC ? [moved('btnSpace'), h('a', { class: 'rt-hmark rt-opmark', href: '/jek/products/design-software/jekray/#optics-designer', target: '_blank', rel: 'noopener', title: 'About the Optics designer, on JEKray\u2019s page' }, 'Optics designer'), moved('btnFile'),
-      h('nav', { class: 'rt-lcrumb', 'aria-label': 'The design' }, name)]
+      h('nav', { class: 'rt-lcrumb', 'aria-label': 'The design' }, name, moved('savedLine'))]
       : [h('span', { class: 'rt-hmark' }, 'JEKray'),
         h('nav', { class: 'rt-lcrumb', 'aria-label': 'Where you are' }, h('span', { class: 'from' }, benchName(asm.bench)), h('span', { 'aria-hidden': 'true' }, '›'), name, h('span', { class: 'rt-lpill' }, 'Optics designer'))]),
     h('span', { class: 'rt-lgap' }),

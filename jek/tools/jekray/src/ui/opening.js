@@ -1,8 +1,9 @@
-import { PAGE_FORMAT, cloud, setCloud } from '../core/constants.js';
+import { DESIGNER, PAGE_FORMAT, cloud, setCloud, setCloudOpening } from '../core/constants.js';
 import { future, history, project, selectOne, setFuture, setHistory, setProject } from '../state/project.js';
 import { loadProject } from '../state/elements.js';
 import { traceScene } from '../engines/trace.js';
 import { cloudLink, saver } from '../io/cloud.js';
+import { opticShow } from '../io/designs.js';
 import { benchToSave } from './sweeps.js';
 import { autosaveNow, keepSnapshot, saveTimer } from '../io/autosave.js';
 import { placeBack, placeNew, placeNow } from '../../../shared/core/bench-place.js';
@@ -26,7 +27,7 @@ export const heldLink = link => (held ? held.cloud : link);
 export function benchOpening(label) {
   if (held || !project) return;
   if (saveTimer) autosaveNow();
-  if (project.elements.length) keepSnapshot('Before opening ' + (label || 'a bench'));
+  if (project.elements.length) keepSnapshot('Before opening another bench');
   held = { project, cloud, name: nameInput.value, place: placeNow(), history, future, text: cloud && cloud.dirty ? JSON.stringify(benchToSave()) : null };
   // (Undo has nothing to go back to meanwhile, nor past the bench that comes)
   setHistory([]); setFuture([]); updateUndoButtons();
@@ -49,6 +50,10 @@ export function benchOpened() {
     setHistory(was.history); setFuture(was.future); updateUndoButtons();
     nameInput.value = was.name;
     renderBenchTabs(); renderPanel(); traceScene(); requestRender();
+    // (a designer is open on the empty bench's design: on this one's again, which is no edit of it)
+    if (DESIGNER) { setCloudOpening(true); try { opticShow(); } finally { setCloudOpening(false); } }
+    // linked again as any bench is: what the page says of its link and who may edit it were worked out without one
+    if (was.cloud) saver.relink(was.cloud);
   }
   // another bench came: the last changes to the one that was here go up to its own cloud copy. Not linked itself (a share
   // link), the old link is let go of properly now (its lease, and the link kept for a reload), as opening a file does

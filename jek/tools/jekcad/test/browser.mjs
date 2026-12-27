@@ -13,6 +13,7 @@ import { checkSketch2 } from './browser-sketch2.mjs';
 import { checkTidy } from './browser-tidy.mjs';
 import { checkSteps } from './browser-steps.mjs';
 import { checkSaving } from './browser-saving.mjs';
+import { FW_APPS, checkFolderWindow } from '../../shared/test/folder-window.mjs';
 import { checkSheet, checkViews } from './browser-views.mjs';
 /* JEKcad in a browser (Playwright): the Part Studio driven as a person would, with the mouse and the keys. A sketch
    drawn on the Top plane, constrained and dimensioned until it is fully defined; extruded; an edge filleted; the
@@ -1185,6 +1186,7 @@ export async function check(pw, base, shots) {
     // what is said of a step and of work not kept, a double-click's second press, a mate that runs into the other part
     await checkSteps(b, base, ok, shot);
     await checkSaving(b, base, ok, shot);
+    await checkFolderWindow(b, base, { ...FW_APPS.jekcad, ok });
     await checkViews(b, base, ok, shot);
     await checkSheet(b, base, ok, shot);
   } catch (err) { ok('The suite ran to its end', false, err.message.split('\n').slice(0, 3).join(' ')); } finally { await b.close(); }

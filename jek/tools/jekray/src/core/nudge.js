@@ -4,7 +4,7 @@
 export const NUDGE_DAYS = 7;
 export const nudgeCapOk = (last, now) => !(now - (Number(last) || 0) < NUDGE_DAYS * 864e5);
 // a link that opens something of its own: a shared bench, an example, a tour, the gallery, the JEKrayPro box,
-// My benches, a pack, an invitation, or a sign-in or payment coming back
+// My files, a pack, an invitation, or a sign-in or payment coming back
 const OWN_LINK = /[#?&](p=|s=|demo=|tour=|examples|pro\b|benches|pack=|jekinvite=|jekauth=|jekbilling=)/;
 /* The return-visit card: the bench was restored from this browser on a later visit (not a reload in the same
    session), the person is known to be signed out, the bench has parts, nothing else is up (the welcome note, a

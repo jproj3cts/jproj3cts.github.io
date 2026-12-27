@@ -1722,7 +1722,7 @@ function renderAll(stale) {
   if (exporting && !thumbing && !figure) drawCredit();
 }
 /* on an exported picture: where it was made */
-export let thumbing = false;                 // drawing My benches' picture of the bench: no credit line
+export let thumbing = false;                 // drawing My files' picture of the bench: no credit line
 export function setThumbing(v) { return (thumbing = v); }
 function drawCredit() {
   ctx.save();

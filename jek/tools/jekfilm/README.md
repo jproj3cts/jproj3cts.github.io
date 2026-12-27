@@ -25,7 +25,7 @@ benches that use it. Served as `jek/tools/jekfilm.html`, built from the sources 
 - `src/ui/`: `bar.js` (toast, menus, icons, theme), `plot.js` (SVG line plots), `designer.js` (the coating, undo, the
   page; `optimiseNow`), `boot.js` (`window.JEKfilm`, `#cloud=<id>[@v]`, `#new`).
 - `src/io/`: `files.js` (the autosave, `.jekfilm` save/open, the curves as CSV), `film-account.js` (the shared
-  account's hooks, `filmSignIn`), `cloud.js` (open, save, the conflict, Save to the cloud into a workspace and
+  account's hooks, `filmSignIn`), `cloud.js` (open, save, the conflict, Save to the cloud through `../shared/ui/folder-window.js` into a workspace and
   folder, the picture JEKsuite shows).
 - Gates: saving a `.jekfilm` file, saving to the cloud and optimising are JEKrayPro's (`designPro`); exporting the
   curves needs a free account (`accountGate`); opening a file and designing need nothing. The API refuses a cloud save

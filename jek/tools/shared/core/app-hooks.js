@@ -8,6 +8,10 @@ export const appHooks = {
   tasterLeft: () => null, tasterUse: () => false, tasterOut: () => false, tasterRefresh() {},
   // the account as an export asks after it (ui/pro.js): accounts here, signed in, known (the API has said); and its sign-in prompt
   account: () => ({ on: false, signedIn: false, known: false }), exportSignIn() {},
+  // signed out part way with a cloud document here: said, with the way back in, in place of any other prompt (true when so)
+  signedOutOf: () => false,
+  // the cloud link of the document on the page (null: not in the cloud), for a window to open on its folder
+  docLink: () => null,
   // the usage counts (io/usage.js, all apps): the API's address, and the plan tier the counts are filed under
   apiBase: () => '', usageTier: () => 'anon',
   // the account (io/account.js, all apps): what each app adds to it or does around it

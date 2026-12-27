@@ -463,6 +463,15 @@ export async function check(pw, base, shots) {
       ok('The light theme', await p.evaluate(() => document.documentElement.dataset.rtTheme === 'light'), 'still dark');
       if (shots) await p.screenshot({ path: shots + '/jekfilm-light.png' });
       await p.evaluate(() => { try { localStorage.removeItem('jekray-theme'); } catch (e) { /* fine */ } });
+      // a layer's material read whole in its list, where the table has the room and in a small window
+      {
+        const cut = [], was = await p.evaluate(() => window.JEKfilm.film()); await p.evaluate(() => { window.JEKfilm.load({ format: 'jekfilm', version: 1, name: 'M', spec: {}, layers: [{ n: 1.38, d: 100 }, { n: 1.7, d: 100 }, { n: 2.1, d: 1000.25 }, { n: 1.61803, d: 90 }] }); window.JEKfilm.tab('design'); });
+        for (const width of [1024, 1366]) {
+          await p.setViewportSize({ width, height: 768 }); await p.waitForTimeout(150);
+          cut.push(...await p.evaluate(w => { const t = document.getElementById('filmLayers'), out = t.offsetWidth > t.parentNode.clientWidth ? [[w, 'the table is too wide']] : []; for (const s of [...t.querySelectorAll('select')]) { const words = s.selectedOptions[0].text, e = document.createElement('select'); e.className = s.className; e.append(new Option(words)); e.style.cssText = 'max-width:none;width:max-content;min-width:0'; s.parentNode.append(e); const need = e.offsetWidth; e.remove(); if (need > s.offsetWidth) out.push([w, words, need, s.offsetWidth]); } return out; }, width));
+        }
+        ok('A layer’s material is read whole in its list', !cut.length, JSON.stringify(cut)); await p.evaluate(c => window.JEKfilm.load(c), was);
+      }
       await p.setViewportSize({ width: 390, height: 800 }); await p.waitForTimeout(200);
       const wide = await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1 && document.getElementById('filmBody').scrollWidth <= document.getElementById('filmBody').clientWidth + 1);
       ok('At phone width: nothing wider than the screen', wide, 'scrolls sideways');

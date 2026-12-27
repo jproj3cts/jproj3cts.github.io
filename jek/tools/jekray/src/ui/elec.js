@@ -11,9 +11,9 @@ import { pkey, portName, portWorld, portsOf, portsOfOptic } from '../engines/fib
 import {
   CHOP_HUB, CUSTOM_DC_MAX, CUSTOM_DC_TYPES, DARK, ELEC_KINDS, elecFit, ELEC_YELLOW, INK, NODE_PORT, NODE_R, PITCH,
   boxH, circ, customDcFunction, customDcValue, elecExtra, elecNoiseRms, elecPsdAt, isDet, isLaser, SCOPE_MEAS, line,
-  partner, portList, scopeExt, scopeSignals, signalOf, solve, specSignal, elecPortNames, ELEC
+  partner, portList, scopeExt, scopeRun, scopeSignals, signalOf, solve, specSignal, elecPortNames, ELEC
 } from '../engines/elec.js';
-import { loopOf, loopSystem } from '../engines/loop.js';
+import { lockNow, loopOf, loopSystem } from '../engines/loop.js';
 import { INST } from './instruments.js';
 import { playing } from './sweeps.js';
 import { driveSection } from './drives.js';
@@ -241,6 +241,8 @@ function servoLine(cv, xs, ys, sx, sy, opt = {}) {
   c.save(); c.beginPath(); c.rect(A.l, A.t, A.w, A.h); c.clip();
   if (opt.mark !== undefined) { c.strokeStyle = getCss('--jek-ink-soft'); c.globalAlpha = 0.35; c.setLineDash([3, 3]); c.beginPath(); c.moveTo(A.l, Y(opt.mark)); c.lineTo(A.l + A.w, Y(opt.mark)); c.stroke(); c.setLineDash([]); c.globalAlpha = 1; }
   ys.forEach((V, k) => { c.strokeStyle = SERVO_CH[k % 2]; c.lineWidth = 1.5; c.beginPath(); let on = false; V.forEach((v, i) => { if (!fin(v)) { on = false; return; } if (on) c.lineTo(X(xs[i]), Y(v)); else { c.moveTo(X(xs[i]), Y(v)); on = true; } }); c.stroke(); });
+  // (where the bench stands in the run, while the lock is played)
+  if (opt.at != null) { c.strokeStyle = getCss('--jek-ink-soft'); c.lineWidth = 1; c.beginPath(); c.moveTo(X(opt.at), A.t); c.lineTo(X(opt.at), A.t + A.h); c.stroke(); }
   c.restore();
   drawAxes(c, A, xr, [lo, hi], sx, sy, { noGrid: false });
 }
@@ -268,8 +270,9 @@ function servoPlots(el) {
   };
   bindSync(time, () => {
     const L = inTime(); time.hidden = !L; if (!L) return;
-    servoLine(eT, L.t, [L.series.e], sxT, { kind: 'plain', title: 'error', fmt: fV }, { mark: 0 });
-    servoLine(uT, L.t, [L.series.u], sxT, { kind: 'plain', title: 'output', fmt: fV });
+    const K = lockNow(), at = K && K.R ? K.T : null;
+    servoLine(eT, L.t, [L.series.e], sxT, { kind: 'plain', title: 'error', fmt: fV }, { mark: 0, at });
+    servoLine(uT, L.t, [L.series.u], sxT, { kind: 'plain', title: 'output', fmt: fV }, { at });
   });
   bindSync(gain, () => {
     const G = inFreq(); gain.hidden = !G; if (!G) return;
@@ -415,7 +418,7 @@ function scopeMeasRows(el, ch) {
 }
 function drawScope(cv, el) {
   const chans = scopeInputs(cv, el);
-  return INST.scope(cv, chans, { mode: el.mode, span: el.span, trig: el.trig, tlev: el.tlev, tsrc: el.tsrc, ext: el.tsrc === 'ext' ? scopeExt(el) : null, tmode: el.tmode, hpos: el.hpos, ch: [{ vdiv: el.v1div, off: el.v1off }, { vdiv: el.v2div, off: el.v2off }],
+  return INST.scope(cv, chans, { mode: el.mode, span: el.span, trig: el.trig, tlev: el.tlev, tsrc: el.tsrc, ext: el.tsrc === 'ext' ? scopeExt(el) : null, run: scopeRun(el), tmode: el.tmode, hpos: el.hpos, ch: [{ vdiv: el.v1div, off: el.v1off }, { vdiv: el.v2div, off: el.v2off }],
     share: playing.size && cv._share !== undefined ? cv._share : null }, el.name, () => drawScope(cv, el));
 }
 export function drawSpectrum(cv, el) {

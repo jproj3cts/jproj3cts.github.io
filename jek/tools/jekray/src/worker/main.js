@@ -24,7 +24,7 @@ import { setCavExperimental } from '../engines/scatter-cavity.js';
 import { antennaJob } from '../engines/antenna-field.js';
 import { optRun } from '../engines/lens-opt.js';
 import { tolRun } from '../engines/lens-tol.js';
-import { loopRun } from '../engines/loop.js';
+import { loopGive, loopRun, loopStep, loopTold } from '../engines/loop.js';
 
 /* the bench the page sent, its slow drives at the page's time (page/workers.js fwProject), or at their mean where it sent none */
 function loadBench(proj) {
@@ -32,6 +32,7 @@ function loadBench(proj) {
   const d = JSON.parse(proj);
   loadProject(d);
   CLOCK.live = isFinite(d.clock); CLOCK.at = CLOCK.live ? d.clock : null; CLOCK.on = d.drives ? new Map(d.drives) : null; CLOCK.rate = d.rate || 1;
+  loopTold(d.loops);
 }
 /* the 3D view's field volume for a step, cut to its board, keyed as the view asks for it (by the board as the light
    meets it: volLightBox) */
@@ -48,7 +49,7 @@ function stepTrace(ids) {
   const keep = traceKeepable(lastTrace);
   if (keep) figsFor(ids);
   const T = keep ? surfsNoted(lastTrace) : null;
-  return T ? structuredClone({ rest: traceKeyRestNow(), T, ms: lastTraceMs, V: [...VSRC.values()] }) : null;
+  return T ? structuredClone({ rest: traceKeyRestNow(), T, ms: lastTraceMs, V: [...VSRC.values()], loop: loopGive() }) : null;
 }
 /* Whether this job's fields go to the graphics card (args.card, the page's choice: 'card', or 'auto', whichever is
    likely quicker): a promise. Never for a job that wants the fields themselves (the 3D view's volume). On 'auto' a
@@ -156,7 +157,7 @@ export function workerMain() {
         out = { none: [...cavNone].filter(([, v]) => v.trace === lastTrace).map(([k, v]) => [k, v.why]) };
       } else if (kind === 'step') {
         // a sweep's step for the render pool: the swept values set as the page sets them, then its fields
-        setStep(args.sets);
+        loopStep(); setStep(args.sets);
         traceScene();
         // (asked for on a bench slow to trace: the step's trace too, as it stands before the fields are run on it)
         const tr = args.trace ? stepTrace(args.figs) : null;
@@ -207,7 +208,7 @@ export function workerMain() {
       } else if (kind === 'steptrace') {
         // a sweep's step traced, and nothing else (ui/sweeps.js tracesAhead); held: its particles' light held, as the
         // page has it while their scattering is still being solved
-        setStep(args.sets);
+        loopStep(); setStep(args.sets);
         const was = hooks.scatHeld;
         hooks.scatHeld = () => !!args.held;
         try { traceScene(); out = stepTrace(args.figs); } finally { hooks.scatHeld = was; }
@@ -215,7 +216,7 @@ export function workerMain() {
       } else if (kind === 'stepref') {
         // what a sweep's frames are kept for: its field's key at its first step, of every source whose light could reach
         // the tab, and the 3D view's board as the light meets it (ui/sweeps.js sweepRef)
-        setStep(args.sets);
+        loopStep(); setStep(args.sets);
         traceScene();
         out = { light: popKeyOf(shownBeams(), popSourcesJoined()), box: args.box ? args.box.tab + '|' + volLightBox(args.box.bb, lastTrace.beams, popSources()).map(Math.round).join() : '', faces: litFaces(args.ids || []) };
       } else if (kind === 'antenna') {
@@ -296,7 +297,7 @@ export function workerMain() {
       if (m.mods) modAbsorb(m.mods);
       if (args && 'cavx' in args) setCavExperimental(args.cavx);
       if (proj && (proj !== lastProj || dirty || m.mods)) { wLoad = JSON.parse(proj).cavLoad || null; loadBench(proj); traceScene(); bench = { key: null, R: null }; lastProj = proj; dirty = false; if (wLoad) lastTrace.cavLoad = wLoad; }
-      if (args.sets && args.sets.length) { setStep(args.sets); traceScene(); dirty = true; }
+      if (args.sets && args.sets.length) { loopStep(); setStep(args.sets); traceScene(); dirty = true; }
       const el = getEl(args.id), J = el && scatterPrep(el);
       if (!J) { self.postMessage({ id, ok: true, out: { key: null, S: null } }); return; }
       // (a trap this worker has solved before, a step come back to: sent again as it is)

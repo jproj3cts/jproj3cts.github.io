@@ -2,6 +2,7 @@ import { APP_SRC, DEV_WORKER, TEST_MODE } from '../../../shared/core/runtime.js'
 import { project } from '../state/project.js';
 import { CLOCK, clockShown } from '../state/clock.js';
 import { ELEC } from '../engines/elec.js';
+import { loopSent } from '../engines/loop.js';
 import { VSRC, applyHolders, getEl, serialize } from '../state/elements.js';
 import {
   TW_FREE, adoptTraceFrom, afterTrace, benchPose, lastTrace, lastTraceKey, setLastTrace, setLastTraceKey,
@@ -74,17 +75,18 @@ export function newAppWorker(script) {
 export const FW = { w: null, failed: false, seq: 0, queue: [], busy: null, sent: null };
 /* A second field worker beside the first, for work that shares nothing with what the first is on and so can go on
    at the same time: the ideal behind a screen's Strehl ratio, a field run of its own as long as the real one (slots
-   'strehl:…', a study's 'study|strehl:…'). Started when first asked for, where the computer has cores for it, and let go a minute after its
+   'strehl:…', a study's 'study|strehl:…'), and a servo's loop, up to a minute where a cavity's field is in it, which the bench's
+   own field and its photodiodes' would otherwise wait behind. Started when first asked for, where the computer has cores for it, and let go a minute after its
    last job (it holds a copy of the tool and its own kept steps). FW.failed speaks for both. */
 export const FW2 = { w: null, seq: 0, queue: [], busy: null, sent: null, idle: 0 };
 export const fw2Ok = () => ((typeof navigator !== 'undefined' && navigator.hardwareConcurrency) || 4) >= 4;
-const fwLane = slot => (/^((study\|)?strehl:|figs$)/.test(slot) && fw2Ok() ? FW2 : FW);
+const fwLane = slot => (/^((study\|)?strehl:|figs$|loop$)/.test(slot) && fw2Ok() ? FW2 : FW);
 /* what the field workers are on and have waiting, by kind (the activity bar, the tests' calm) */
 export const fwBusy = () => [FW, FW2].filter(L => L.busy).map(L => L.busy.kind);
 /* how far the job running for a slot is (its prog, worker/main.js), null where it has said nothing yet */
 export const fwProg = slot => { const L = [FW, FW2].find(q => q.busy && q.busy.slot === slot); return (L && L.busy.prog) || null; };
-/* the same for the job on the first field worker, whatever it is (a servo's loop, its drives' levels: hooks.jobSaid) */
-export const fwJobSaid = () => (FW.busy && FW.busy.prog && FW.busy.prog.job) || null;
+/* the same for the job on the field workers, whatever it is (a servo's loop, its drives' levels: hooks.jobSaid) */
+export const fwJobSaid = () => [FW, FW2].map(L => L.busy && L.busy.prog && L.busy.prog.job).find(Boolean) || null;
 export const fwWaiting = () => [...FW.queue, ...FW2.queue].map(j => j.kind);
 /* the field workers' jobs, running then waiting: [slot, the accuracy its bench was sent with] (the tests) */
 export const fwJobs = () => [FW, FW2].flatMap(L => [L.busy, ...L.queue]).filter(Boolean).map(j => [j.slot, JSON.parse(j.proj).accuracy || 'normal']);
@@ -102,7 +104,7 @@ function laneWorker(L) {
 export function fieldWorker() { return laneWorker(FW); }
 /* the bench as the worker needs it: what is saved, less the view and when it was saved (the tab on show with it: the field
    is that tab's, popSources), and the clock's time where a slow drive moves a part, which stands where the page has it */
-export function fwProject() { const d = serialize(); delete d.mods; d.saved = ''; d.view = null; d.benches = d.benches.map(b => ({ id: b.id, name: b.name })); if (lastTrace && lastTrace.cavLoad) d.cavLoad = lastTrace.cavLoad; if (CLOCK.on ? CLOCK.on.size : CLOCK.live && ELEC.drivesMoving()) { d.clock = clockShown(); if (CLOCK.on) d.drives = [...CLOCK.on]; d.rate = CLOCK.rate; } return JSON.stringify(d); }
+export function fwProject() { const d = serialize(); delete d.mods; d.saved = ''; d.view = null; d.benches = d.benches.map(b => ({ id: b.id, name: b.name })); if (lastTrace && lastTrace.cavLoad) d.cavLoad = lastTrace.cavLoad; const loops = loopSent(); if (loops) d.loops = loops; if (CLOCK.on ? CLOCK.on.size : CLOCK.live && ELEC.drivesMoving()) { d.clock = clockShown(); if (CLOCK.on) d.drives = [...CLOCK.on]; d.rate = CLOCK.rate; } return JSON.stringify(d); }
 /* Asks the worker for a job; resolves with its answer, or null if it was replaced or
    abandoned, and rejects if the worker failed (the caller then does it on the page). proj: the bench as it stood for the
    trace on show, where that is behind the bench (TW.proj) */
@@ -281,6 +283,7 @@ function traceWorker() {
 export function traceReply(d) {
   const job = TW.busy;
   if (!job || job.id !== d.id) return;
+  if (d.prog) return;                            // (how far a servo's loop in it is: the answer is still to come)
   TW.busy = false;
   syncTraceProject();
   if (job.generation !== loadGen) { twPump(); return; }

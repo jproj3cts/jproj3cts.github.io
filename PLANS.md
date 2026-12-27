@@ -47,7 +47,9 @@ How to keep it:
      `ui/drives.js`, `state/clock.js`; the means `engines/steady.js`, a moment's light `engines/travel.js`;
      `test/node/physics-view.test.mjs`. Left: a Particle is solved with each driven part at its average setting, and
      sidebands do not beat at it (docs, Scattering).
-  6. Servo loops on the same laws and clock, their solver their own. (Sweeps and servo loops still trace the whole bench at
+  6. Servo loops on the same laws and clock, their solver their own: in progress on `claude/servo-views` (scope agreed, owner,
+     27 Dec 2026). The servo's output is an ordinary drive: where its loop ends, its swing, and its answer to the other drives
+     (`engines/loop.js` `timeRun`, `seedsOf`); Slow motion plays the run (`lockRun`, `lockNow`). (Sweeps and servo loops still trace the whole bench at
      each step: `engines/drive-reach.js` is for the drives' levels alone.)
 - **The reel bug ledger, in batches** (owner, 23 Dec 2026; paused 24 Dec for the modulation work). The first batch and RB-76
   are on main (fc13a9d3, 8eb9612e). Next the rest of the 3D drawing (RB-41/74, 73, 65, 44/60, 57, 64). After it RB-38, 40, 50
@@ -145,6 +147,9 @@ would open a new tab beside the bench they are meant for.
 - **JEKray's reel bug ledger** is `REEL-BUGS.md` on the branch `claude/reel-bug-ledger`: left alone until the owner
   says to work on it (CLAUDE.md).
 - **Flaky browser checks** (passed on rerun, never reproduced locally):
+  - "While the optimiser, a sensitivity run or the trials work…" (GitHub, 27 Dec 2026) and "The bench’s bar counts a heavy field’s beam segments…"
+    (GitHub, the same day, twice, once on main e0e8eb77): each looks at work while it goes on, and a quick machine may be done too soon. Not proved: they
+    now log what they saw.
   - "Going to 3D and back while a sweep’s field renders keeps the steps finished for each view" (Sweep store): once in a full
     local run, 27 Dec 2026; passed alone, in its group and on GitHub.
   - On `claude/qa-jekcad`, which does not change JEKray, its CI browser suite failed on one check, a different one each time (24 Dec 2026):

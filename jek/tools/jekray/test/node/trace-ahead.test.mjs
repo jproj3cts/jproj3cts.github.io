@@ -18,7 +18,7 @@ const demos = fs.readdirSync(DIR).filter(f => f.endsWith('.jekray')).sort();
 // (probed: how many probes a trace sent, none of them again where their answer is kept: work done, not light)
 const shown = T => JSON.stringify({ rays: T.rays, beams: T.beams, screens: T.screens, blocked: T.blocked, absorbed: T.absorbed, emitted: T.emitted, scat: T.scat && T.scat.parts }, (k, v) => (typeof v === 'function' || k === 'probed' ? undefined : ArrayBuffer.isView(v) ? Array.from(v) : v));
 let got = null;
-self.postMessage = m => { got(structuredClone(m)); };
+self.postMessage = m => { if (!m.prog) got(structuredClone(m)); };      // (how far it is: not the answer)
 workerMain();
 const ask = data => new Promise(r => { got = r; self.onmessage({ data }); });
 function pick() {

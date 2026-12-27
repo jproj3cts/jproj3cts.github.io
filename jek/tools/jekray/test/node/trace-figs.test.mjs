@@ -21,7 +21,7 @@ const { workerMain } = await import('../../src/worker/main.js');
 const DIR = new URL('../../../demos/', import.meta.url);
 const demos = fs.readdirSync(DIR).filter(f => f.endsWith('.jekray')).sort();
 let got = null;
-self.postMessage = m => { got(structuredClone(m)); };
+self.postMessage = m => { if (!m.prog) got(structuredClone(m)); };      // (how far it is: not the answer)
 workerMain();
 const ask = data => new Promise(r => { got = r; self.onmessage({ data }); });
 const flat = v => JSON.stringify(v, (k, x) => (typeof x === 'function' || k === 'b' ? undefined : ArrayBuffer.isView(x) ? Array.from(x, String) : typeof x === 'number' && !isFinite(x) ? String(x) : x));

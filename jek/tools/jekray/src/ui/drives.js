@@ -3,7 +3,8 @@ import { h } from '../../../shared/ui/dom.js';
 import { ELEC, SLOW_HZ } from '../engines/elec.js';
 import { fmtHz, fmtTime } from '../core/format.js';
 import { lastTraceMs, traceScene } from '../engines/trace.js';
-import { benchView, CLOCK, clockT, driveRuns, drivesHold, setClockT, SLOW_CYCLE } from '../state/clock.js';
+import { lockRun } from '../engines/loop.js';
+import { benchView, CLOCK, clockT, driveRuns, drivesHold, LOCK_SHOW, setClockT, SLOW_CYCLE } from '../state/clock.js';
 import { getEl } from '../state/elements.js';
 import { popState } from '../engines/beam-tree.js';
 import { requestRender } from './render.js';
@@ -55,15 +56,18 @@ function driveFieldStep(now, P, n) {
   driveDraw();
 }
 export const drivesPlaying = () => driving;
-/* the drive Slow motion follows: { id, from, to, f }, or null with none */
-export function driveFollowed() { const A = ELEC.driveAll(); return A.find(g => g.id === CLOCK.follow) || A[0] || null; }
-const slowRate = () => { const g = driveFollowed(); return g ? Math.min(1, 1 / (SLOW_CYCLE * g.f)) : 1; };
+/* what Slow motion can follow: the drives, and a servo's lock, its run played from the servo engaging to where the loop ends */
+export function driveFollows() { const A = ELEC.driveAll(), L = lockRun(); return L ? [...A, L] : A; }
+/* the one it does: { id, from, to, f }, or null with none */
+export function driveFollowed() { const A = driveFollows(); return A.find(g => g.id === CLOCK.follow) || A[0] || null; }
+const slowRate = () => { const g = driveFollowed(); return !g ? 1 : g.lock ? Math.min(1, g.run / LOCK_SHOW) : Math.min(1, 1 / (SLOW_CYCLE * g.f)); };
+const runNow = () => { const g = CLOCK.slow ? driveFollowed() : null; return g && g.lock && !playing.size ? g.run : null; };
 /* (a drive wired in while the bench is seen moving moves with the rest; one whose speed is changed is followed at its new one) */
 function keepAll() {
   if (!CLOCK.on || !CLOCK.on.size) return;
-  const A = ELEC.driveAll(), held = [...CLOCK.on.values()][0], r = CLOCK.slow ? slowRate() : 1;
+  const A = driveFollows(), held = [...CLOCK.on.values()][0], r = CLOCK.slow ? slowRate() : 1;
   if (A.length !== CLOCK.on.size || A.some(g => !CLOCK.on.has(g.id))) { CLOCK.on.clear(); for (const g of A) CLOCK.on.set(g.id, held); }
-  if (r !== CLOCK.rate) CLOCK.rate = r;
+  CLOCK.rate = r; CLOCK.run = runNow();
 }
 const viewDone = () => {
   if (!ELEC.drivesMoving() && !playing.size) { driving = false; CLOCK.at = driveStep = null; }
@@ -74,13 +78,14 @@ const viewDone = () => {
 export function setView(view, follow) {
   if (follow !== undefined) CLOCK.follow = follow;
   if (!CLOCK.on) return;
-  CLOCK.on.clear(); CLOCK.slow = view === 'slow'; CLOCK.rate = view === 'slow' ? slowRate() : 1; CLOCK.at = driveStep = null;
-  if (view !== 'steady') for (const g of ELEC.driveAll()) CLOCK.on.set(g.id, null);
+  CLOCK.on.clear(); CLOCK.slow = view === 'slow'; CLOCK.rate = view === 'slow' ? slowRate() : 1; CLOCK.at = driveStep = null; CLOCK.run = runNow();
+  if (view !== 'steady') for (const g of driveFollows()) CLOCK.on.set(g.id, null);
+  if (CLOCK.run) setClockT(0);        // (from the servo engaging)
   viewDone();
 }
 /* the drives' clock run (from Steady state: Live), or held where it is */
 export function drivesPlayAll() {
-  if (benchView() === 'steady') { if (ELEC.driveAll().length) setView('live'); return; }
+  if (benchView() === 'steady') { if (driveFollows().length) setView(ELEC.driveAll().length ? 'live' : 'slow'); return; }
   const held = [...CLOCK.on.values()].find(v => typeof v === 'number');
   // (the clock is taken up where it was paused)
   if (held !== undefined && !playing.size) setClockT(held);
@@ -92,7 +97,7 @@ export const drivesHeld = () => !!CLOCK.on && CLOCK.on.size > 0 && ![...CLOCK.on
 /* "1 s = 250 ns": how much of the bench's time goes by in a second of ours */
 export const slowSaid = () => { const r = CLOCK.rate; return '1 s = ' + (r < 0.9995e-9 ? +(r * 1e12).toPrecision(3) + ' ps' : fmtTime(r)); };
 /* what drives what, in words: "Signal generator, 1 Hz" and "EOM (mod), AOM (rf)" */
-export const driveFrom = g => g.from.map(id => (getEl(id) || {}).name || id).join(', ') + ', ' + fmtHz(g.f);
+export const driveFrom = g => g.lock ? 'Servo lock, ' + fmtTime(g.run) : g.from.map(id => (getEl(id) || {}).name || id).join(', ') + ', ' + fmtHz(g.f);
 export const driveTo = g => g.to.map(d => (d.port ? d.el.name + ' (' + d.port + ')' : d.el.name)).join(', ');
 /* Play or Pause, and what a drive is doing, in a list's row (icon) or a part's panel; kept up to date. It is the bench's
    own Play: every drive goes by the one clock */

@@ -103,3 +103,7 @@ test('a name of 119 letters, a band and an angle of six decimals and long limits
     if (target === 'ar') assert.ok(first.includes('<= 5.6'), 'a limit kept with rounding noise prints clean');
   }
 });
+test('a yield under 1% is written plainly on the page and in the file', () => {
+  const f = normFilm({ ...load('hr-1064'), tol: { runs: 2000 } }), T = filmTolerance(f.layers, filmSpec(f), { runs: 10 }), t = filmSpecRecs(Page, f, { tol: T, yield: { runs: 2000, pass: 7, rows: [{}] } }).flatMap(p => p.text.map(q => q.t));
+  assert.ok(t.some(x => /^Yield: 0\.35% of the runs \(7 of 2000\)/.test(x)), t.filter(x => /Yield/.test(x)).join()); assert.match(readFileSync(new URL('../../src/ui/designer.js', import.meta.url), 'utf8'), /runsShare\(Y\.pass, Y\.runs\) \+ ' %'/);
+});

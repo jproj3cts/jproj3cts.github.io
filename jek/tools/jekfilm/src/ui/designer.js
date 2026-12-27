@@ -13,7 +13,7 @@ import { CATALOG } from '../../../shared/core/glass-catalog.js';
 import { catalogFind, catalogKey, catalogRange, rangeWords } from '../../../shared/core/glass-cat.js';
 import { linePlotSvg } from './plot.js';
 import { searchRun } from '../page/film-search.js';
-import { besideLimit, filmYieldOf, roundNear, roundWorse, surfaceT } from '../../../shared/core/film-make.js';
+import { besideLimit, filmYieldOf, roundNear, roundWorse, runsShare, surfaceT } from '../../../shared/core/film-make.js';
 import { toast } from './bar.js';
 import { stackField } from '../core/film-field.js';
 import { placeSplit, placeStep } from '../../../shared/core/bench-place.js';
@@ -490,13 +490,12 @@ function yieldPart() {
   const Y = filmYieldResult();
   if (!Y) return null;
   const out = h('div', { class: 'film-part', role: 'group', 'aria-label': 'Yield', id: 'filmYield' }, h('h3', null, 'Yield'));
-  const share = (k, n) => (n ? dsFix(100 * k / n, 1) : '—');
   const ops = { le: '≤ ', ge: '≥ ' };
-  out.append(h('p', { class: 'film-yield', id: 'filmYieldLine' }, h('strong', { class: 'mono' }, share(Y.pass, Y.runs) + ' %'), ' of ' + Y.runs + ' runs meet every limit (' + Y.pass + ' of ' + Y.runs + ').'),
+  out.append(h('p', { class: 'film-yield', id: 'filmYieldLine' }, h('strong', { class: 'mono' }, runsShare(Y.pass, Y.runs) + ' %'), ' of ' + Y.runs + ' runs meet every limit (' + Y.pass + ' of ' + Y.runs + ').'),
     h('div', { class: 'film-twrap film-perf' }, h('table', { class: 'film-results', id: 'filmYieldTable', 'aria-label': 'Yield' },
       h('thead', null, h('tr', null, ...['Limit (%)', 'Band', 'Required', 'Nominal', '9 runs in 10', 'Runs meeting it (%)'].map((t, k) => h('th', { scope: 'col', class: k > 1 ? 'n' : null }, t)))),
       h('tbody', null, ...Y.rows.map(r => h('tr', null, h('th', { scope: 'row', class: 'lbl' }, r.label), h('td', null, r.where),
-        ...[ops[r.op] + r.value, dsLim(r.nominal, r.op, r.value), dsLim(r.p10, r.op, r.value), share(r.pass, Y.runs)].map(v => h('td', { class: 'n mono' }, v))))),
+        ...[ops[r.op] + r.value, dsLim(r.nominal, r.op, r.value), dsLim(r.p10, r.op, r.value), runsShare(r.pass, Y.runs)].map(v => h('td', { class: 'n mono' }, v))))),
       h('tfoot', null, h('tr', null, h('td', { colspan: '6' }, 'Judged over the band and all the angles, as Make it judges them (the table above is at ' + degText(filmSpec(film).theta0 || 0) + ' only). 9 runs in 10: the value nine runs in ten do as well as or better than.'))))));
   return out;
 }

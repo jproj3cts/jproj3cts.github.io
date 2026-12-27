@@ -328,3 +328,8 @@ test('the exports name each layer’s material and the medium the light comes fr
   const js = new TextDecoder().decode((await dfWrite(set, 'json')).bytes); for (const n of names) assert.ok(js.includes(n), n); assert.ok(js.includes('not air') && !/"version"/.test(js));
   const csv = filmCsv(f).split('\r\n'); assert.ok(csv.includes('incident medium,"a medium of n = 1.333333, not air"') && csv.includes('substrate,Fused silica') && csv.includes('layer 2,Ta2O5,60 nm') && csv.includes('layer 4,Aluminium (Al),100 nm'), csv.slice(-8).join('|'));
 });
+test('a share of the runs is written plainly, to the runs it is counted from, and never as all or none of them when it is not', async () => {
+  const { runsShare } = await import('../../../shared/core/film-make.js');
+  assert.deepEqual([[7, 2000], [1, 2000], [0, 200], [2000, 2000], [1999, 2000], [1000, 2000], [1, 3], [1, 200], [0, 0]].map(a => runsShare(...a)), ['0.35', '0.05', '0.0', '100.0', '99.95', '50.0', '33.3', '0.50', '—']);
+  for (let k = 0; k <= 2000; k++) { const t = runsShare(k, 2000); assert.match(t, /^\d+\.\d\d?$/); assert.ok(Math.abs(+t - k / 20) <= 0.0501 && (k === 0) === (+t === 0) && (k === 2000) === (+t === 100), k + ' reads ' + t); }
+});

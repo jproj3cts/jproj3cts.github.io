@@ -7,6 +7,10 @@
 export const NEWS_RECENT = 20;
 export const NEWS_ALL = [
   ['1.1', '12 October 2026', [
+    '<b>Coatings</b>: MgF2, SiO2, Al2O3, Ta2O5, TiO2, HfO2 and Nb2O5 have their published index and absorption at every wavelength, on JEKray’s faces and in the Coating designer, where a table of your own film can be pasted too. A stack newly picked on a face uses them; coatings you have keep their fixed indices and their figures.',
+    'The <b>Coating designer</b> has layers you can insert, move, repeat and type in quarter waves; limits of your own, each over its own wavelengths, which the searches aim at and which alone go into the order; a search from several starts; and a V-coat worked out for your glass. Its long searches can be stopped, and the page stays usable meanwhile.',
+    'The Coating designer’s <b>figures</b> are right in cases where they were not: the light let through when it leaves glass for air, the largest and smallest reflectance between the angles and in narrow dips, and the field in the stack for p light at an angle.',
+    'An account that could not be reached when a page opened is <b>looked for again by itself</b>, and changes that waited are sent, in every app. A change made in the last seconds before another file is opened is no longer left behind in the Coating designer, JEKion and JEKcad.',
     'A driven <b>steering mirror</b> or <b>frequency-modulated laser</b> draws its light in the diffracted field in Steady state. The bench stopped drawing there.',
     'RF lenses are <b>no longer made to order</b> for now, so their panels no longer offer a quote. Designing them, and checking whether they can be made, work as before.',
     '<b>Steady state, Live and Slow motion</b>: a bench with something driven has a switch at its foot for how it is seen in time. Steady state shows the average over a cycle, in the light drawn and on every photodiode, screen and camera. Live is real time. Slow motion slows any drive to a cycle in 4 s, and light modulated at gigahertz is seen going along the beam. The bench, its detectors and the scope show the same moment.',

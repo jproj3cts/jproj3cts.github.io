@@ -253,3 +253,5 @@ Checked by another agent on 4224d418's page (974 extremes, 630 means, 10,140 fie
   the PDF explains means when none is ordered.
 
 Ninth round: FB-130 to FB-132 repaired. In 280 searches with limits none breaks one that was met (7 of them did before) and none ends further from its limits; 900 fresh means are within 0.0002 of the finder's own calculation.
+Ninth round, merged: FB-130 d3a2e504 · FB-131 0ecfe666 (280 searches, none breaks a met limit) · FB-132 766a6207. Left: past 10.2 µm N-BK7's formula gives an index again, a meaningless one, and limits are
+judged by it (the page says that it is extrapolated).

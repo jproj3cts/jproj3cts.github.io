@@ -6,7 +6,10 @@
    ========================================================================== */
 const LENGTHS = { nm: 1, 'µm': 1000, um: 1000, micron: 1000, microns: 1000, mm: 1e6, 'å': 0.1 };
 const TYPED_UNITS = { nm: LENGTHS, '%': { '%': 1, percent: 1 }, '°': { '°': 1, deg: 1, degree: 1, degrees: 1 }, runs: { run: 1, runs: 1 } };
+/* whether a text, pasted from a column or a row of cells, holds more than one of them: a tab or a new line with something on either side */
+export const severalNumbers = text => /\S[^\S\t\r\n]*[\t\r\n\v\f\u2028\u2029]\s*\S/.test(String(text));
 export function typedNumber(text, unit = '') {
+  if (severalNumbers(text)) return { why: '“' + String(text).trim().split(/\s*[\t\r\n\v\f\u2028\u2029]\s*/).slice(0, 3).join(' | ') + '” is more than one number: put in one at a time' };
   const t = String(text).normalize('NFC').replace(/[−–]/g, '-').replace(/\u03bc/g, 'µ').replace(/[\s\u2000-\u200b\u202f\u2060]+/g, ' ').trim();
   if (t === '') return { why: 'the box was empty' };
   const m = /^([+-]? ?[\d., ]*\d[.,]?(?:e[+-]?\d+)?) ?(.*)$/i.exec(t), said = '“' + t + '” ';

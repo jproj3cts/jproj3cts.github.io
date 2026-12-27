@@ -1,5 +1,5 @@
 import { h } from '../../../shared/ui/dom.js';
-import { typedAs, typedNumber, withUnit } from '../core/typed.js';
+import { severalNumbers, typedAs, typedNumber, withUnit } from '../core/typed.js';
 import { toastTyped } from './bar.js';
 
 /* ==========================================================================
@@ -26,10 +26,15 @@ export function takeTyped(text, o) {
   if (said.some(Boolean)) toastTyped(said.filter(Boolean).join('. '));
   return true;
 }
+/* a box put back as it was */
+export function boxBack(i) { i.value = i.defaultValue; i.select(); i.dispatchEvent(new Event('input', { bubbles: true })); }
 export function numBox(o) {
   const i = h('input', { type: 'text', inputmode: 'decimal', value: o.value, class: o.cls || 'rt-lnum', 'aria-label': o.label, spellcheck: 'false', placeholder: o.placeholder || null });
   const go = () => takeTyped(i.value, o);
   i.addEventListener('change', go);
-  i.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); go(); } });
+  // (Escape: what is typed and not entered goes, and the box says again what the coating holds)
+  i.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); go(); } else if (e.key === 'Escape' && i.value !== i.defaultValue) { e.preventDefault(); boxBack(i); } });
+  // (a box drops the line breaks of what is pasted into it, so that two cells of a column would be one number: looked at before it does)
+  i.addEventListener('paste', e => { const t = e.clipboardData ? e.clipboardData.getData('text') : ''; if (severalNumbers(t)) { e.preventDefault(); takeTyped(t, { ...o, empty: null, refused() {} }); } });
   return i;
 }

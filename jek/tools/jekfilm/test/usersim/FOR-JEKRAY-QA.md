@@ -32,3 +32,6 @@ From parts F and G (27 Dec 2026), reproduced on c30cd33's pages but where said:
 - **FJ-15** lost, **do this one first**. Design… for surface 1 of a lens, put it on, press Flip on the lens in JEKray, then put it on again from the designer: it takes the place of the other surface's coating and
   reports success. The face is found by its place in the list (`filmFaces`, `io/film-coats.js`). Right: it follows the face it was opened for. Made to happen on 89389c3's page by the checker of the fourth repairs.
 - **FJ-16** use. After Undo in JEKray takes a coating off a face, the designer still says it is on the face: JEKray would have to tell it.
+- **FJ-17** number, old, read in the code and worked out. A mirror part under 40 nm of metal or more passes nothing: 45 nm of gold at 488 nm, 60 degrees, s: 18.4% should pass; from behind all the light is lost,
+  with the 31% that should reflect at 420 nm square on. A lens's faces are right.
+- **FJ-18** small. A coating's λ₀ is rounded to a whole nm on a face: 632.8 becomes 633 (its layers are not changed).

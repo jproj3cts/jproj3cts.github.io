@@ -200,3 +200,10 @@ Fifth round, merged: FB-103 b4b45023 (JEKion and JEKcad had it too) · FB-101, F
 The owner's eight decisions, merged: the films' published n and k (3a8c7f43 to b7ce0aba); FB-37, FB-69 2235c900 · FB-16 9150463e · FB-17, FB-42 bbe7f884 · FB-47 a43c5f7d · FB-46 a9d6a3f3 ·
 FB-19, FB-20, FB-21, FB-61, FB-66, FB-95 1b5eb7ed · FB-40, FB-49, FB-93, FB-94 208842fd. Both to be checked by agents who built none of it.
 Known and said on the page: a 100-layer mirror can have lines too narrow to find, so its R min can be wrong.
+
+Fifth round and the decisions, checked for their numbers by an agent that built none of it, on 531c7474's page (film tables against their files; 60 stacks, R, T, field and phase to 5e-9; 600 random coatings; 246
+old files the same; 480 cases on JEKray's faces; 113 old JEKray benches the same to the last bit; 750 V-coats): all hold but:
+- **FB-108** number. In strong stacks with half-wave cavities the smallest R can still be too high, unwarned: 12 of 4,497 limits over 1,400 stacks made to be hard; 1 of 620 ordinary mirrors by more than 0.02
+  (94.195, right 93.975). The worst: 61 layers square on, 9.178, right 0.006, "met". Two causes: a film's absorption (1/(1 - R) is taken to have no narrow lines, false once there is a k) and dips that move with
+  the angle.
+- **FB-109** number, old. The field in the stack for p at an angle is the part along the surface only, called |E|²: hr-1064 at 45 degrees p peaks at 2.11 where the whole is 1.06; silver's surface 0, right 1.98.

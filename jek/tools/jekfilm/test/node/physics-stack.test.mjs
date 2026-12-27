@@ -5,9 +5,11 @@ import assert from 'node:assert/strict';
 import * as F from '../../../shared/core/film.js';
 import { coatAngles, coatCurve, coatMerit, coatOptimise, coatSpec, coatSummary, stackR } from '../../../shared/core/coatdesign.js';
 import { filmMerit } from '../../../shared/core/film-band.js';
-import { makeLimits, surfaceT } from '../../../shared/core/film-make.js';
+import { allLimits, suggestedLimits, surfaceT, takeLimits } from '../../../shared/core/film-make.js';
 import { METAL_NK, metalNK } from '../../../shared/core/metals.js';
 import { seededRng } from '../../../shared/core/numeric.js';
+// (every limit there would be, given or suggested: the figures are the same)
+const limitsOf = (f, s, make, reading) => allLimits(f, s, make, reading).filter(r => r.used);
 
 const C = (re, im = 0) => ({ re, im }), add = (a, b) => C(a.re + b.re, a.im + b.im), sub = (a, b) => C(a.re - b.re, a.im - b.im),
   mul = (a, b) => C(a.re * b.re - a.im * b.im, a.re * b.im + a.im * b.re), abs2 = a => a.re * a.re + a.im * a.im,
@@ -118,8 +120,13 @@ test('on a glass, the curves, the merit and the limits take its index at each wa
     near(A.p[60], other(s.n0, n, seen(f, s.design), s.design, A.degs[60], 'p').R, 1e-6, 'R p at an angle ' + said);
     near(filmMerit(f.layers, s), whole((R, T) => R * R), close, 'the merit ' + said);
     near(coatMerit(f.layers, s), plain(band(f, degs, 41).R.map(r => r * r)), 1e-6, 'JEKray’s ' + said);
-    const L = Object.fromEntries(makeLimits(f, s, f.make).map(r => [r.key, r.design]));
-    near(L.mean, 100 * whole(R => R), 100 * close, 'Make it, R mean ' + said); const top = 100 * Math.max(...all.R), fine = 100 * highest(f); assert.ok(L.max >= top - 1e-6 && L.max >= fine - 1e-4 && L.max < fine + 0.01, 'Make it, R max: ' + L.max + ' against ' + fine + ' ' + said); near(L.tmean, 100 * whole((R, T) => T), 100 * close, 'Make it, T mean ' + said);
+    const rows = Object.fromEntries(limitsOf(f, s, f.make).map(r => [r.key, r])), L = { max: rows.max.design };
+    // (a mean is at the worst of the angles, FB-122: what it is there, and no worse at any of 16)
+    for (const [r, of] of [[rows.mean, R => R], [rows.tmean, (R, T) => T]]) {
+      const at = deg => 100 * overAll({ ...f, spec: { ...f.spec, theta0: deg, theta: deg } }, true)(of), way = r.op === 'le' ? 1 : -1; near(r.design, at(r.at.deg), 100 * close, 'Make it, ' + r.label + ' ' + said);
+      if (f.spec.theta) for (let k = 0; k <= 15; k++) assert.ok(way * at(f.spec.theta * k / 15) < way * r.design + 100 * close, 'no worse at ' + f.spec.theta * k / 15 + '°: ' + r.label + ' ' + said);
+    }
+     const top = 100 * Math.max(...all.R), fine = 100 * highest(f); assert.ok(L.max >= top - 1e-6 && L.max >= fine - 1e-4 && L.max < fine + 0.01, 'Make it, R max: ' + L.max + ' against ' + fine + ' ' + said);
     near(filmTolerance(f.layers, s, { runs: 10 }).mean.nominal, overAll(f, true)(R => R), 1.5e-5, 'the tolerance run, R mean ' + said);
     near(coatSummary(f.layers, s).mean, plain(at0.R), 1e-6, 'the summary ' + said);
   }
@@ -151,8 +158,8 @@ test('where a glass has no index, no figure: germanium below 0.4 µm and by its 
   const ge = F.normFilm({ spec: { sub: { glass: 'Germanium' }, lo: 380, hi: 2500, design: 390 }, layers: [{ n: 1.38, d: 100 }] }), s = F.filmSpec(ge);
   assert.ok(Number.isNaN(s.ns) && !F.specKnown(s) && Number.isNaN(coatMerit(ge.layers, s)));
   const C = F.filmCurves(ge); assert.ok(Number.isNaN(C.R0[0]) && isFinite(C.R0[120]), 'the curve is there where the glass has an index');
-  for (const r of makeLimits(ge, s, ge.make)) assert.ok(Number.isNaN(r.value) && Number.isNaN(r.design) && !r.ok, r.label + ' ' + r.value);
-  assert.ok(drawingNote(ge, s, ge.make).slice(1, 4).every(l => /[≤≥] — %/.test(l)));
+  for (const r of limitsOf(ge, s, ge.make)) assert.ok(Number.isNaN(r.value) && Number.isNaN(r.design) && !r.ok, r.label + ' ' + r.value);
+  assert.equal(drawingNote(ge, s, ge.make)[1], 'no limits ordered on ρ(λ) or τ(λ)'); const Ge = F.normFilm(JSON.parse(F.filmText(ge))); takeLimits(Ge.make, suggestedLimits(Ge, s, Ge.make)); assert.deepEqual(Ge.make.limits, {}, 'and there is nothing to take');
   assert.ok(!F.specKnown(F.filmSpec(F.normFilm({ spec: { sub: { glass: 'Germanium' }, lo: 1100, hi: 1300 } }))));
   assert.ok(F.specKnown(F.filmSpec(F.normFilm({ spec: { sub: { glass: 'Germanium' }, lo: 8000, hi: 12000 } }))));
   assert.ok(F.specKnown(F.filmSpec(F.normFilm({ spec: { sub: { glass: 'S-LAH64' }, lo: 400, hi: 700 } }))));
@@ -163,11 +170,11 @@ test('an opaque substrate has no figures either, at λ₀ or anywhere in the ban
   const at = (glass, lo, hi, design, target = 'ar', limits = {}) => F.normFilm({ spec: { target, sub: { glass }, lo, hi, design, edge: 1500 }, layers: [{ n: 2.2, d: 62.5 }], make: { limits } });
   for (const [f, why] of [[at('Germanium', 450, 650, 550), /^Germanium is not transparent at 550 nm \(it is over 1800–23000 nm\)$/], [at('Germanium', 8000, 12000, 550), /not transparent at 550 nm/], [at('Germanium', 1500, 3000, 2500), /^Germanium is transparent over 1800–23000 nm only, and the band runs 1500–3000 nm$/],
     [at('ZnSe', 500, 700, 600), /^ZnSe is transparent/], [at('Silicon', 1000, 2000, 1600, 'edge', { pass: 100, refl: 0, tpass: 0 }), /^Silicon is transparent/], [at('Germanium', 450, 650, 550, 'ar', { mean: 100, max: 100, tmean: 0 }), /not transparent/]]) {
-    const s = F.filmSpec(f), said = JSON.stringify(f.spec), rows = makeLimits(f, s, f.make);
+    const s = F.filmSpec(f), said = JSON.stringify(f.spec), rows = limitsOf(f, s, f.make);
     assert.ok(!F.specKnown(s), said); assert.match(F.noFigures(f, s), why);
     assert.ok(rows.length && rows.every(r => !r.ok && Number.isNaN(r.design)), said + JSON.stringify(rows));
     const t = filmSpecRecs(Page, f, { tol: filmTolerance(f.layers, s, { runs: 10 }) }).flatMap(p => p.t);
     assert.ok(t.some(x => x.startsWith(F.noFigures(f, s).slice(0, 40))) && !t.includes('met') && !t.includes('Tolerance') && !t.some(x => /NaN/.test(x)), said);
   }
-  for (const f of [at('Germanium', 1800, 23000, 10600), at('N-BK7', 400, 3000, 550), at('S-LAH64', 250, 700, 550)]) { const s = F.filmSpec(f); assert.ok(F.specKnown(s) && F.noFigures(f, s) === '' && makeLimits(f, s, f.make).every(r => r.ok && isFinite(r.design)), JSON.stringify(f.spec)); }
+  for (const f of [at('Germanium', 1800, 23000, 10600), at('N-BK7', 400, 3000, 550), at('S-LAH64', 250, 700, 550)]) { const s = F.filmSpec(f); assert.ok(F.specKnown(s) && F.noFigures(f, s) === '' && limitsOf(f, s, f.make).every(r => r.ok && isFinite(r.design)), JSON.stringify(f.spec)); }
 });

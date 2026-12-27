@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { filmCurves, filmSpec, normFilm } from '../../../shared/core/film.js';
-import { filmYield, limText, makeLimits } from '../../../shared/core/film-make.js';
+import { filmYield, limText, makeLimits, suggestedLimits, suggestWords, takeLimits } from '../../../shared/core/film-make.js';
 import { filmTolerance } from '../../../shared/core/film-tol.js';
 import { filmSpecRecs } from '../../../shared/io/film-pages.js';
 
@@ -14,8 +14,9 @@ class Page {
   beginPath() { this.path = []; } moveTo(x, y) { this.path.push([x, y]); } lineTo(x, y) { this.path.push([x, y]); }
   setLineDash(d) { this.dash = d; } stroke() { this.lines.push({ pts: this.path, dash: this.dash.length > 0, ink: this.strokeStyle }); } fillRect() {}
 }
-const load = slug => normFilm(JSON.parse(readFileSync(new URL('../../../demos/' + slug + '.jekfilm', import.meta.url), 'utf8')));
-const stack = (n, spec) => normFilm({ name: 'Mirror of ' + n, spec: { target: 'hr', sub: { glass: 'N-BK7' }, lo: 500, hi: 600, design: 550, theta: 30, ...spec }, tol: { runs: 10 }, layers: Array.from({ length: n }, (_, i) => ({ n: i % 2 ? 1.46 : 2.1, d: 50 + i / 10 })) });
+// (own: with every limit suggested for it taken as its own, so that they are ordered)
+const own = f => { takeLimits(f.make, suggestedLimits(f, filmSpec(f), f.make)); return f; }, asKept = slug => normFilm(JSON.parse(readFileSync(new URL('../../../demos/' + slug + '.jekfilm', import.meta.url), 'utf8'))), ordered = own, load = slug => own(asKept(slug));
+const stack = (n, spec) => own(normFilm({ name: 'Mirror of ' + n, spec: { target: 'hr', sub: { glass: 'N-BK7' }, lo: 500, hi: 600, design: 550, theta: 30, ...spec }, tol: { runs: 10 }, layers: Array.from({ length: n }, (_, i) => ({ n: i % 2 ? 1.46 : 2.1, d: 50 + i / 10 })) }));
 function pagesOf(f, tol) {
   const s = filmSpec(f), T = tol ? filmTolerance(f.layers, s, f.tol) : null;
   return filmSpecRecs(Page, f, { date: '2026-12-27', tol: T, yield: T ? filmYield(T.stacks, f, s, f.make) : null });
@@ -46,7 +47,7 @@ test('any number of layers, with and without a tolerance run: every layer once a
 test('the reflectance plot draws the limits on R and no other: the V-coat’s curve is not flat under its limit on T', () => {
   for (const slug of ['vcoat-1064', 'bbar-visible', 'hr-1064', 'splitter-45', 'longpass-600']) {
     const f = load(slug), pages = pagesOf(f, false), p = pages.find(q => q.text.some(x => x.t === 'Reflectance against wavelength'));
-    const R = p.lines.filter(l => l.dash && l.pts.length === 2 && l.pts[0][1] === l.pts[1][1] && l.pts[1][0] - l.pts[0][0] > 40);
+    const under = (p.text.find(x => x.t === 'Transmittance against wavelength') || { y: Infinity }).y, R = p.lines.filter(l => l.pts[0][1] < under && l.dash && l.pts.length === 2 && l.pts[0][1] === l.pts[1][1] && l.pts[1][0] - l.pts[0][0] > 40);
     // (the limit on the mean is no line the curve must keep to: an AR's R max alone, a mirror's R min; the curve of a design that meets them is on their right side)
     const lims = makeLimits(f, filmSpec(f), f.make).filter(r => r.q === 'R' && r.key !== 'mean'), key = f.spec.target === 'ar' ? 'R max limit' : f.spec.target === 'hr' ? 'R min limit' : 'limits';
     assert.equal(R.length, { ar: 1, hr: 1 }[f.spec.target] || 2, slug + ': its limits on R max and R min'); assert.equal(R.length, lims.length); assert.ok(p.text.some(q => q.t === key), slug + ': ' + key);
@@ -112,7 +113,7 @@ test('a yield under 1% is written plainly on the page and in the file', () => {
   assert.ok(t.some(x => /^Yield: 0\.35% of the runs \(7 of 2000\)/.test(x)), t.filter(x => /Yield/.test(x)).join()); assert.match(readFileSync(new URL('../../src/ui/designer.js', import.meta.url), 'utf8'), /runsShare\(Y\.pass, Y\.runs\) \+ ' %'/);
 });
 test('page 1 stands alone: the materials, the polarisation to measure in, how T is checked, no witness said, and s and p of a splitter judged on their mean (FB-22, 63, 64, 88)', () => {
-  const page = (o, make = {}, layers = [{ n: 1.46, d: 90 }, { n: 2.1, d: 60 }, { n: 1.46, d: 80 }]) => pagesOf(normFilm({ name: 'X', spec: o, layers, make }), false)[0].text.map(q => q.t), all = (o, m, l) => page(o, m, l).join(' ').replace(/\s+/g, ' '), check = t => t.slice(t.indexOf('Verification'), t.indexOf('Drawing note'));
+  const page = (o, make = {}, layers = [{ n: 1.46, d: 90 }, { n: 2.1, d: 60 }, { n: 1.46, d: 80 }]) => pagesOf(own(normFilm({ name: 'X', spec: o, layers, make })), false)[0].text.map(q => q.t), all = (o, m, l) => page(o, m, l).join(' ').replace(/\s+/g, ' '), check = t => t.slice(t.indexOf('Verification'), t.indexOf('Drawing note'));
   const t = page({}); assert.equal(t[t.indexOf('Materials') + 1], 'SiO2, Ta2O5'); assert.ok(t.some(x => /^≤ [\d.]+$/.test(x)) && t.some(x => /^≥ [\d.]+$/.test(x)) && !t.some(x => /[<>]=/.test(x)));
   // the polarisation: s, p, both for their mean, and nothing square on, where there is one
   for (const [o, words] of [[{ target: 'hr', theta: 45, pol: 's' }, /the reflectance of a witness .* at 0° and 45°, in s-polarised light, in air, and send the measured curve with/], [{ target: 'hr', theta: 45, pol: 'p' }, /, in p-polarised light, in air,/], [{ theta: 45 }, /the reflectance and the transmittance of a witness .*, in s and in p, their mean to be compared with the limits, in air, and send the measured curves with/],
@@ -125,7 +126,7 @@ test('page 1 stands alone: the materials, the polarisation to measure in, how T 
   assert.match(all(split, {}, []), both); assert.ok(!both.test(all({ ...split, pol: 's' }, {}, []))); assert.ok(!/which differ/.test(all({ target: 'split' })));
 });
 test('the drawing note names ISO 9211 only with that durability, the abrasion’s class, and that T is into the substrate', async () => {
-  const { drawingNote, MAKE_DURABILITY } = await import('../../../shared/core/film-make.js'), note = (durability, spec = {}) => { const f = normFilm({ spec, layers: [{ n: 1.38, d: 99 }], make: { durability } }); return drawingNote(f, filmSpec(f), f.make); };
+  const { drawingNote, MAKE_DURABILITY } = await import('../../../shared/core/film-make.js'), note = (durability, spec = {}) => { const f = own(normFilm({ spec, layers: [{ n: 1.38, d: 99 }], make: { durability } })); return drawingNote(f, filmSpec(f), f.make); };
   for (const k of Object.keys(MAKE_DURABILITY)) { const n = note(k); assert.equal(/ISO 9211/.test(n[0]), k === 'iso-9211', k); assert.equal(n.filter(l => /ISO 9211/.test(l)).length, k === 'iso-9211' ? 2 : 0, k); }
   assert.equal(note('mil-675').at(-1), 'Durability: MIL-C-675C (severe abrasion, adhesion, humidity, salt)');
   const n = note('maker'); assert.ok(n.filter(l => /τ/.test(l)).length === 1 && n.every(l => /τ/.test(l) === /, into the substrate$/.test(l)));
@@ -134,8 +135,8 @@ test('the drawing note names ISO 9211 only with that durability, the abrasion’
 
 test('a band of one wavelength is drawn: its point, and its limits across the plot (FB-107)', () => {
   for (const [spec, n] of [[{ target: 'ar' }, 1], [{ target: 'ar', theta: 45 }, 2], [{ target: 'split', theta: 45, theta0: 45, angles: 'band' }, 1]]) {
-    const f = normFilm({ spec: { ...spec, lo: 633, hi: 633, design: 633 }, layers: [{ n: 1.38, d: 114.7 }] }), p = pagesOf(f, false).find(q => q.text.some(x => x.t === 'Reflectance against wavelength'));
-    const plot = p.lines.filter(l => l.pts.every(([x, y]) => x < 290) && l.pts.length === 2), point = plot.filter(l => l.pts[1][0] - l.pts[0][0] === 10), lims = plot.filter(l => l.dash && l.pts[1][0] - l.pts[0][0] > 100);
+    const f = own(normFilm({ spec: { ...spec, lo: 633, hi: 633, design: 633 }, layers: [{ n: 1.38, d: 114.7 }] })), under = q => (q.text.find(x => x.t === 'Transmittance against wavelength') || { y: Infinity }).y, p = pagesOf(f, false).find(q => q.text.some(x => x.t === 'Reflectance against wavelength'));
+    const plot = p.lines.filter(l => l.pts.every(([x, y]) => x < 290 && y < under(p)) && l.pts.length === 2), point = plot.filter(l => l.pts[1][0] - l.pts[0][0] === 10), lims = plot.filter(l => l.dash && l.pts[1][0] - l.pts[0][0] > 100);
     assert.equal(point.length, n, JSON.stringify(spec)); assert.equal(lims.length, spec.target === 'ar' ? 1 : 2); for (const l of [...point, ...lims]) assert.ok(l.pts.flat().every(Number.isFinite));
   }
 });
@@ -147,19 +148,19 @@ test('one figure, written the same in Design, Make it, the tolerance run, the sp
     assert.equal(T.rows.length, 3);
   }
 });
-test('the curve goes as far as every limit does, beyond the band too, and what a splitter’s automatic limits are is said (FB-114, FB-115)', () => {
-  const f = normFilm({ spec: { target: 'split', R: 30, lo: 500, hi: 600, design: 550, theta: 20 }, make: { bands: { max: [700, 720], min: [450, 460] }, limits: { max: 32 } }, layers: [{ n: 2.1, d: 65 }, { n: 1.46, d: 90 }] }), pages = pagesOf(f, true), t = pages.flatMap(p => p.text.map(q => q.t)).join(' ');
+test('the curve goes as far as every limit does, beyond the band too, and what a splitter’s suggested limits are is said (FB-114, FB-115)', () => {
+  const f = normFilm({ spec: { target: 'split', R: 30, lo: 500, hi: 600, design: 550, theta: 20 }, make: { bands: { max: [700, 720], min: [450, 460] }, limits: { max: 32 } }, layers: [{ n: 2.1, d: 65 }, { n: 1.46, d: 90 }] }), offered = suggestWords(suggestedLimits(f, filmSpec(f), f.make), filmSpec(f), f.make); own(f); const pages = pagesOf(f, true), t = pages.flatMap(p => p.text.map(q => q.t)).join(' ');
   assert.match(t, /over 450–720 nm at 0° and 20°/);
   const p = pages.find(q => q.text.some(x => x.t === 'Reflectance against wavelength')), left = p.lines.filter(l => l.pts.length > 100 && l.pts.every(([x]) => x < 300)), xs = l => l.pts.map(q => q[0]);
-  assert.equal(left.length, 2); for (const l of left) assert.ok(Math.min(...xs(l)) === 82 && Math.abs(Math.max(...xs(l)) - 280) < 1e-6, 'from one end of the plot to the other');
+  assert.equal(left.length, 4, 'R and T, as a limit on T is ordered'); for (const l of left) assert.ok(Math.min(...xs(l)) === 82 && Math.abs(Math.max(...xs(l)) - 280) < 1e-6, 'from one end of the plot to the other');
   for (const w of ['450', '700']) assert.ok(p.text.some(x => x.t === w && x.x < 300), w);
-  assert.match(t, /Automatic: no limit was given: R min is the reflectance wanted, 30% ± 3%; T min is what the limit on R max leaves\./); assert.ok(!/with a margin/.test(t));
+  assert.equal(offered, 'R min is the reflectance wanted, 30% ± 3%; T min is what the limit on R max leaves');
   // the figure each limit is judged by is on the curve
   const C = filmCurves(f, 'R'), r = makeLimits(f, filmSpec(f), f.make).find(q => q.key === 'max'), on = [...C.R0, ...C.Rt].filter((v, i) => { const nm = C.nms[i % C.nms.length]; return nm >= 700 && nm <= 720; });
   assert.ok(on.length > 20 && 100 * Math.max(...on) <= r.design + 1e-9 && C.want.every((v, i) => Number.isNaN(v) === (C.nms[i] < 500 || C.nms[i] > 600)) && C.nms.every((nm, i) => !i || nm > C.nms[i - 1]));
 });
 test('a metal’s index has its source, one’s own film its table, and no colour is two things (FB-119)', () => {
-  const own = n => ({ name: 'Run 7', nm: Array.from({ length: n }, (_, i) => 400 + 5 * i), n: Array.from({ length: n }, (_, i) => 2.2 - i / 1000), k: null }), of = (n, spec) => pagesOf(normFilm({ spec: { target: 'hr', lo: 500, hi: 600, design: 550, theta: 45, ...spec }, layers: [{ n: 1, d: 20, metal: 'Ag' }, { n: 1, d: 80, mat: own(n) }, { n: 1.46, d: 90 }] }), true), words = P => P.flatMap(p => p.text.map(q => q.t)).join(' ');
+  const own = n => ({ name: 'Run 7', nm: Array.from({ length: n }, (_, i) => 400 + 5 * i), n: Array.from({ length: n }, (_, i) => 2.2 - i / 1000), k: null }), of = (n, spec) => pagesOf(ordered(normFilm({ spec: { target: 'hr', lo: 500, hi: 600, design: 550, theta: 45, ...spec }, layers: [{ n: 1, d: 20, metal: 'Ag' }, { n: 1, d: 80, mat: own(n) }, { n: 1.46, d: 90 }] })), true), words = P => P.flatMap(p => p.text.map(q => q.t)).join(' ');
   const t = words(of(25)); assert.match(t, /Silver: P\. B\. Johnson and R\. W\. Christy, Phys\. Rev\. B 6, 4370 \(1972\)/); assert.match(t, /Run 7: its index is the designer’s own, given at 25 wavelengths, 400–520 nm/); assert.ok(!/table of your own/.test(t));
   for (let i = 0; i < 25; i++) assert.ok(t.includes(String(+(2.2 - i / 1000).toPrecision(6))), 'line ' + (i + 1));
   const long = words(of(120)); assert.match(long, /given at 120 wavelengths.*coating’s own file \(\.coat\)/); assert.ok(!long.includes('2.137'));
@@ -167,5 +168,24 @@ test('a metal’s index has its source, one’s own film its table, and no colou
   for (const pol of ['avg', 's', 'p']) {
     const p = of(5, { pol }).find(q => q.text.some(x => x.t === 'Reflectance against wavelength')), long2 = p.lines.filter(l => l.pts.length > 50), at = l => (l.pts[0][0] < 300 ? 'band' : 'angle'), ink = k => long2.filter(l => at(l) === k).map(l => l.ink);
     const [s, pp] = ink('angle'), black = '#1a1a1a'; assert.deepEqual(ink('band'), [black, { avg: black, s, p: pp }[pol]], pol); assert.equal(new Set([s, pp, black]).size, 3); assert.deepEqual(long2.filter(l => at(l) === 'band').map(l => l.dash), [false, true]);
+  }
+});
+test('a limit given on T has the design’s T beside it on the pages, with the limit drawn over its own wavelengths; without one there is none (FB-125)', () => {
+  const f = asKept('longpass-600'), has = (g, t) => pagesOf(g, false).flatMap(p => p.text).filter(q => q.t === t).length;
+  const g = normFilm({ ...f, make: { limits: { refl: 97, tpass: 95 }, bands: { refl: [460, 570], tpass: [630, 750] }, use: { pass: false } } }), pages = pagesOf(g, false), p = pages.find(q => q.text.some(x => x.t === 'Transmittance against wavelength'));
+  assert.equal(has(f, 'Transmittance against wavelength'), 0); assert.ok(p && has(g, 'Transmittance against wavelength') === 1 && has(g, 'Reflectance against wavelength') === 1); assert.ok(p.text.some(q => q.t === 'T min, passed side limit'), 'its key');
+  assert.match(pages[0].text.map(q => q.t).join(' '), new RegExp('are on page ' + (1 + pages.findIndex(q => q.text.some(x => x.t === 'Reflectance against wavelength'))) + ', those of T on page ' + (1 + pages.indexOf(p)) + '\\.'), 'and page 1 names their pages');
+  const at = p.text.find(q => q.t === 'Transmittance against wavelength').y, flat = p.lines.filter(l => l.dash && l.pts.length === 2 && l.pts[0][1] === l.pts[1][1] && l.pts[0][1] > at && l.pts[1][0] - l.pts[0][0] > 30 && l.pts[1][0] < 300); assert.equal(flat.length, 1, 'its limit');
+  // (its curve is under the limit somewhere over 630–750 nm: 93.5 against 95)
+  const c = p.lines.find(l => !l.dash && l.pts.length >= 121 && l.pts[0][1] > at), [a, b] = flat[0].pts; assert.ok(c.pts.some(q => q[0] >= a[0] && q[0] <= b[0] && q[1] > a[1] + 0.5) && c.pts.some(q => q[0] >= a[0] && q[0] <= b[0] && q[1] < a[1]));
+});
+test('with no limit given the pages order none: what the design gives, for information, no limit, no verdict and no yield; and the note says so (FB-123)', () => {
+  for (const spec of [{}, { theta: 30 }, { target: 'hr' }, { target: 'split', theta: 45 }, { target: 'edge', edge: 600, hi: 750 }]) {
+    const f = normFilm({ spec, layers: [{ n: 1.38, d: 99 }, { n: 2.1, d: 60 }], tol: { runs: 10 } }), pages = pagesOf(f, true), t = pages.flatMap(p => p.text.map(q => q.t)), all = t.join(' '), said = JSON.stringify(spec);
+    assert.ok(t.includes('What the design gives') && !t.includes('Performance') && /No limits on its performance are ordered\. .*for information, and no conditions of acceptance\./.test(all), said);
+    assert.ok(!t.some(x => /^[≤≥] /.test(x) || /^(met|NOT MET)$/.test(x) || /^Yield:/.test(x)) && !/accepted when|compared with the limits|automatic|limits on page 1/.test(all), said); assert.ok(t.includes('no limits ordered on ρ(λ) or τ(λ)'), said);
+    for (const r of suggestedLimits(f, filmSpec(f), f.make)) { const i = t.indexOf(r.label + ' (%)'); assert.deepEqual(t.slice(i + 1, i + 3), [r.where, limText(r.design, r.op)], said + ' ' + r.label); }
+    // one given, and it alone is ordered
+    const key = suggestedLimits(f, filmSpec(f), f.make)[0].key; f.make.limits[key] = 40; const one = pagesOf(f, true)[0].text.map(q => q.t); assert.equal(one.filter(x => /^[≤≥] /.test(x)).length, 1, said); assert.ok(one.includes('Performance') && !one.some(x => /no limits ordered/.test(x)));
   }
 });

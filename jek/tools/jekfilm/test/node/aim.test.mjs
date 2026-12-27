@@ -1,0 +1,51 @@
+/* What the searches aim at (src/core/film-aim.js): with limits given, to meet them, then a lower merit; with none, the merit, as it always was. */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { filmSpec, normFilm } from '../../../shared/core/film.js';
+import { filmMerit } from '../../../shared/core/film-band.js';
+import { makeLimits } from '../../../shared/core/film-make.js';
+import { toEnd } from '../../../shared/core/coatdesign.js';
+import { aimCame, aimWords, filmAim, FILM_SEARCH } from '../../src/core/film-aim.js';
+import { filmJob } from '../../src/core/film-jobs.js';
+import { ownR } from './fixed/own-stack.mjs';
+
+const OLD = JSON.parse(readFileSync(new URL('./fixed/searches.json', import.meta.url), 'utf8')), KINDS = ['optimise', 'starts', 'needle', 'materials'], n12 = o => JSON.parse(JSON.stringify(o, (k, v) => (typeof v === 'number' ? +v.toPrecision(12) : v)));
+const rowsOf = (f, layers) => { const g = { ...f, layers }; return makeLimits(g, filmSpec(g), g.make); }, miss = rows => Math.max(0, ...rows.filter(r => !r.ok).map(r => Math.abs(r.design - r.value)));
+const longpass = make => normFilm({ ...JSON.parse(readFileSync(new URL('../../../demos/longpass-600.jekfilm', import.meta.url), 'utf8')), make });
+
+test('with no limit given every search comes to what it did before there was anything else to aim at (figures kept from then, FB-124)', () => {
+  for (const { film, came } of OLD) for (const kind of KINDS) assert.deepEqual(n12(toEnd(filmJob(kind, normFilm(film)))), came[kind], kind + ' ' + JSON.stringify(film.spec));
+  const f = normFilm(OLD[0].film); assert.equal(filmAim(f, filmSpec(f)), FILM_SEARCH);
+});
+test('with limits given no search ends worse than it began, by the figures of Make it: their largest miss, then the merit; and it tells that number', () => {
+  const pair = (H, L, n, l) => Array.from({ length: n }, (_, i) => { const m = i % 2 ? L : H; return { n: m, d: l / 4 / m }; });
+  const all = [[{ spec: { lo: 450, hi: 700, design: 550 }, layers: [{ n: 1.38, d: 100 }, { n: 2.3, d: 60 }, { n: 1.46, d: 90 }, { n: 2.3, d: 20 }], make: { limits: { max: 0.8, tmean: 99.7 } } }, true],
+    // (limits away from the band altogether, which the merit knows nothing of)
+    [{ spec: { lo: 530, hi: 534, design: 532 }, layers: pair(1.46, 2.1, 4, 700), make: { limits: { max: 0.1, lam: 0.05, mean: 0.2 }, bands: { mean: [1050, 1078] } } }, true],
+    [{ spec: { target: 'split', R: 30, lo: 600, hi: 660, design: 633, angles: 'band', theta0: 40, theta: 50, pol: 'p' }, layers: pair(2.3, 1.46, 5, 633), make: { limits: { min: 27, max: 33, tmin: 66 } } }, true],
+    [{ spec: { target: 'hr', lo: 500, hi: 600, design: 550, sub: { n: 1.5 } }, layers: [{ n: 1.46, d: 90 }, { n: 1, d: 60, metal: 'Ag' }], make: { limits: { min: 95, tmin: 0 } } }, false],
+    [{ spec: { lo: 450, hi: 650 }, layers: [{ n: 1.38, d: 99 }], make: { limits: { max: 0.001 } } }, false]];
+  for (const [d, can] of all) for (const kind of KINDS) {
+    const f = normFilm(d), s = filmSpec(f), o = toEnd(filmJob(kind, f)), was = rowsOf(f, f.layers), now = rowsOf(f, o.layers), of = (rows, L) => (miss(rows) ? 1 + miss(rows) : filmMerit(L, s)), said = kind + ' ' + JSON.stringify(d.make) + ': ' + o.before + ' to ' + o.after;
+    assert.ok(o.after <= o.before, said); assert.ok(Math.abs(o.before - of(was, f.layers)) < 1e-9 && Math.abs(o.after - of(now, o.layers)) < 1e-9, said + ', by Make it ' + of(now, o.layers));
+    if (can && kind !== 'optimise') assert.ok(now.every(r => r.ok), said + ', all to be met');
+    // from where all are met, none is missed, and the merit is no higher
+    if (o.after <= 1) { const again = toEnd(filmJob('optimise', { ...f, layers: o.layers })); assert.ok(again.after <= o.after && rowsOf(f, again.layers).every(r => r.ok), said); }
+  }
+});
+test('the long-pass that has to reflect 97% over 460–570 nm and pass 95% over 630–750: each search comes nearer, by a calculation of the test’s own, and Choose materials meets both', () => {
+  const f = longpass({ limits: { refl: 97, tpass: 95 }, bands: { refl: [460, 570], tpass: [630, 750] } }), s = filmSpec(f), far = L => { const over = (a, b) => Array.from({ length: 601 }, (_, i) => a + (b - a) * i / 600).map(nm => 100 * ownR(L, s.n0, s.nsAt(nm), 0, nm, 's')); return Math.max(97 - Math.min(...over(460, 570)), Math.max(...over(630, 750)) - 5, 0); }, start = far(f.layers);
+  assert.ok(start > 7); for (const [kind, most] of [['optimise', 4.5], ['needle', 1]]) { const o = toEnd(filmJob(kind, f)), d = far(o.layers); assert.ok(d < most && Math.abs(d - (o.after - 1)) < 0.01, kind + ': ' + d + ', told ' + (o.after - 1)); }
+  const o = toEnd(filmJob('materials', f)); assert.ok(o.after < 1 && far(o.layers) < 1e-3, 'materials: ' + far(o.layers));
+});
+test('the slope a search goes by has no step in it where a limit is met: a thickness moved a little moves it a little', () => {
+  const f = normFilm({ spec: { lo: 450, hi: 650 }, layers: [{ n: 1.38, d: 90 }, { n: 2.1, d: 125 }, { n: 1.63, d: 80 }], make: { limits: { max: 1, tmean: 99.5, lam: 0.4 }, bands: { max: [480, 700] } } }), s = filmSpec(f), a = filmAim(f, s), at = d => a.merit([{ n: 1.38, d }, ...f.layers.slice(1)], s, 25, 1);
+  let met = 0, not = 0, last = at(60); for (let d = 60.02; d < 130; d += 0.02) { const v = at(d); assert.ok(Math.abs(v - last) < 2e-3, d + ': ' + last + ' to ' + v); last = v; if (v < 0.01) met++; else not++; } assert.ok(met > 100 && not > 100, met + ' ' + not);
+});
+test('in words', () => {
+  assert.equal(aimWords(1.0702), 'largest miss of a limit 0.071%'); assert.equal(aimWords(0.00442), 'merit 4.42×10⁻³');
+  const r = n => Array.from({ length: 3 }, (_, i) => ({ ok: i < n }));
+  assert.equal(aimCame({ before: 0.02, after: 0.01 }, []), 'Merit 0.020 to 0.010'); assert.equal(aimCame({ before: 0.02, after: 0.01 }, r(3)), 'Merit 0.020 to 0.010, with all 3 limits met');
+  assert.equal(aimCame({ before: 3.5, after: 1.25 }, r(1)), 'Largest miss of a limit 2.500% to 0.250%, with 1 of 3 met'); assert.equal(aimCame({ before: 3.5, after: 0.01 }, r(3)), 'Largest miss of a limit 2.500% to none, with all 3 limits met: merit 0.010');
+});

@@ -1,7 +1,7 @@
 import { layerAbsorbs, layerN } from './coatings.js';
 import { COAT_POINTS, coatNs, coatSides, coatWant, stackR } from './coatdesign.js';
 import { stackReader } from './stack-read.js';
-import { CHANNELS, worstBy } from './film-worst.js';
+import { angleWeights, CHANNELS, worstBy } from './film-worst.js';
 
 /* ==========================================================================
    The figures of a coating over its band and its angles, as the Coating designer gives them everywhere: its merit, its
@@ -115,7 +115,7 @@ export function bandOf(at, spec, degs, N, on) { const nms = acrossBand(spec, N, 
 /* it at its smallest angle alone */
 export function bandFirst(b) {
   const P = b.pieces[0], one = v => v && v.slice(0, 1);
-  return { ...b, most: null, least: null, as: null, lost: false, pieces: [{ ...oneAngle(P.deg(0, b.nms[0])), v: one(P.v), T: one(P.T), a: one(P.a) }] };
+  return { ...b, most: null, least: null, as: null, meant: null, lost: false, pieces: [{ ...oneAngle(P.deg(0, b.nms[0])), v: one(P.v), T: one(P.T), a: one(P.a) }] };
 }
 /* its reading at that angle, a value a wavelength */
 export const bandRow = b => Array.from(b.pieces[0].v[0]);
@@ -123,7 +123,7 @@ export const bandRow = b => Array.from(b.pieces[0].v[0]);
 export function bandAs(b, q) {
   if (q === 'R') return b;
   const f = q === 'T' ? (R, T) => T : (R, T) => { const a = 1 - R - T; return a < 1e-9 ? 0 : a; }, was = b.at;
-  return { ...b, q, most: null, least: null, as: null, whole: q === 'T' && !b.pieces[0].T ? b : null, at: (nm, ci) => { const R = was(nm, ci); return f(R, was.T); }, pieces: b.pieces.map(P => ({ ...P, v: P.v.map((V, k) => V.map((r, i) => f(r, P.T ? P.T[k][i] : 1 - r))) })) };
+  return { ...b, q, most: null, least: null, as: null, meant: null, whole: q === 'T' && !b.pieces[0].T ? b : null, at: (nm, ci) => { const R = was(nm, ci); return f(R, was.T); }, pieces: b.pieces.map(P => ({ ...P, v: P.v.map((V, k) => V.map((r, i) => f(r, P.T ? P.T[k][i] : 1 - r))) })) };
 }
 /* its mean over the wavelengths and the angles (f: of what is made of each reading) */
 export function bandMean(b, f) {
@@ -134,6 +134,32 @@ export function bandMean(b, f) {
     sum += P.w[k] * s;
   }
   return sum;
+}
+
+/* Its mean over the wavelengths at the worst of the angles: the largest it is at any of them (op 'le': a mean that is to be at most so much) or the
+   smallest ('ge'), the angles read or not, and which: { v, deg }. That is what a limit on a mean is of, as a part is measured at one angle at a time.
+   Between the angles read the mean goes as the polynomial through all of them (they are Chebyshev's points); the top of that is then read itself.
+   Where the critical angle is among them each wavelength has its own angles, and the mean has a corner: there it is read at angles of its own,
+   crowded to either side of the corner, and the best of them closed in on. (Found once for a band.) */
+export function bandMeanWorst(b, op) {
+  const kept = b.meant || (b.meant = {}); if (kept[op]) return kept[op];
+  const P = b.pieces[0], s = op === 'le' ? 1 : -1; let best = null;
+  if (b.pieces.length === 1 && P.t.length === 1) return kept[op] = { v: bandMean(b), deg: P.deg(0, b.nms[0]) };
+  const take = (v, deg) => { if (!best || s * v > s * best.v) best = { v, deg }; return v; }, meanAt = deg => { const ci = cosDeg(deg); return take(evenMean(b.nms.map(nm => b.at(nm, ci))), deg); };
+  // (f from lo to hi, its top inside: golden sections)
+  const close = (f, lo, hi, n) => { const g = 0.6180339887498949; let c = hi - g * (hi - lo), d = lo + g * (hi - lo), fc = f(c), fd = f(d); for (let k = 0; k < n; k++) { if (fc > fd) { hi = d; d = c; fd = fc; c = hi - g * (hi - lo); fc = f(c); } else { lo = c; c = d; fc = fd; d = lo + g * (hi - lo); fd = f(d); } } return (lo + hi) / 2; };
+  if (b.pieces.length === 1 && !P.part) {
+    const V = P.v.map((r, k) => take(evenMean(r), P.deg(P.t[k]))), w = new Float64Array(V.length), f = t => { angleWeights(P.t, t, w); let v = 0; for (let k = 0; k < V.length; k++) v += w[k] * V[k]; return s * v; };
+    const n = 4 * (V.length - 1), T = Array.from({ length: n + 1 }, (_, j) => (1 - Math.cos(Math.PI * j / n)) / 2), F = T.map(f); let j = 0; for (let i = 1; i <= n; i++) if (F[i] > F[j]) j = i;
+    if (j && j < n) meanAt(P.deg(close(f, T[j - 1], T[j + 1], 30)));
+  } else {
+    // from the critical angle of the wavelengths, the least and the most (crit), outwards as a square
+    const [a, z] = b.angles, c = b.crit.map(x => Math.min(z, Math.max(a, x))), ends = [...new Set([a, ...c, z])], n = Math.max(16, 2 * P.t.length), at = [];
+    ends.slice(1).forEach((hi, i) => { const lo = ends[i], up = c.includes(hi), down = c.includes(lo); for (let k = 0; k <= n; k++) { const x = k / n; at.push(lo + (hi - lo) * (up && down ? x : up ? 1 - (1 - x) ** 2 : x * x)); } });
+    const all = [...new Set(at)].sort((x, y) => x - y), F = all.map(d => s * meanAt(d)); let j = 0; F.forEach((v, i) => { if (v > F[j]) j = i; });
+    close(d => s * meanAt(d), all[Math.max(0, j - 1)], all[Math.min(all.length - 1, j + 1)], 24);
+  }
+  return kept[op] = best;
 }
 
 /* ---------- the largest and the smallest ----------
@@ -156,7 +182,8 @@ export const reflectAt = (layers, spec) => (nm, ci) => stackR(layers, spec.n0, c
 function readAt(layers, spec, grid, was) {
   const { N, A } = grid;
   const read = stackReader(layers, spec, nm => coatNs(spec, nm)), metal = layers.some(L => layerAbsorbs(L, spec.lo, spec.hi));
-  const band = (on, one, old) => { const nms = acrossBand(spec, N, on); return { nms, at: read, read, pol: spec.pol, absorbs: metal, q: 'R', pieces: readAll(read, nms, one === undefined ? anglesOf(layers, spec, A, nms) : [oneAngle(one)], metal, old) }; };
+  const band = (on, one, old) => { const nms = acrossBand(spec, N, on); const ns = one === undefined && spec.theta > (spec.theta0 || 0) ? nms.map(nm => coatNs(spec, nm)) : [], crit = ns.some(x => x < spec.n0) ? [Math.min(...ns), Math.max(...ns)].map(x => Math.asin(Math.min(1, x / spec.n0)) * 180 / Math.PI) : null;
+    return { nms, at: read, read, pol: spec.pol, absorbs: metal, q: 'R', crit, angles: [spec.theta0 || 0, spec.theta], pieces: readAll(read, nms, one === undefined ? anglesOf(layers, spec, A, nms) : [oneAngle(one)], metal, old) }; };
   const sides = spec.target === 'edge' ? coatSides(spec) : null, ones = new Map();
   const parts = !sides ? [{ key: 'band', on: null, want: coatWant(spec, spec.lo), band: band(null, undefined, was && was.parts[0].band) }]
     : [['refl', 1], ['pass', 0]].filter(([k]) => sides[k]).map(([key, want], i) => ({ key, on: sides[key], want, band: band(sides[key], undefined, was && was.parts[i].band) }));

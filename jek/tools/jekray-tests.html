@@ -17822,7 +17822,7 @@ const TESTS = [
   },
   {
     name: 'Make the part: a lens with a JEKfilm coating gives its drawing, its part specification and the coating’s specification, its make settings set in the Drawings tab',
-    why: 'the Cooke triplet’s Front lens with a one-layer JEKfilm AR on S1: its Coating list in the element data names it (◆); Make the part gives three PDFs, the drawing with its scratch-dig and chamfers and the coating’s note, the part specification with its quantity and the coating’s file named, and the coating’s two-page specification; in the Drawings tab a quantity typed and S2 made fine ground are kept on the lens (1 when all hold)',
+    why: 'the Cooke triplet’s Front lens with a one-layer JEKfilm AR on S1: its Coating list in the element data names it (◆); Make the part gives three PDFs, the drawing with its scratch-dig and chamfers and the coating’s note, the part specification with its quantity and the coating’s file named, and the coating’s two-page specification, which, the coating having no limits of its own, orders none and gives the design’s figures, as the drawing’s note says; in the Drawings tab a quantity typed and S2 made fine ground are kept on the lens (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async J => {
       J.load(optTriplet());
@@ -17832,7 +17832,7 @@ const TESTS = [
       const filesOk = names.length === 3 && names[0] === 'Front - drawing.pdf' && names[1] === 'Front - part specification.pdf' && /^Front - S1 coating - AR 587\.pdf$/.test(names[2]);
       const drawOk = /\(Scratch-dig\)/.test(txt(0)) && /\(60-40\)/.test(txt(0)) && /AR 587/.test(txt(0)) && /MIL-PRF-13830B/.test(txt(0));
       const specOk = /\(Part specification\)/.test(txt(1)) && /\(Quantity\)/.test(txt(1)) && /\(10\)/.test(txt(1)) && /coating specification enclosed/.test(txt(1)) && /AR 587/.test(txt(1));
-      const coatOk = /\(Coating specification\)/.test(txt(2)) && (txt(2).match(/\/Type\s*\/Page\b/g) || []).length === 2;
+      const coatOk = /\(Coating specification\)/.test(txt(2)) && /\(What the design gives\)/.test(txt(2)) && /No limits on its performance are ordered/.test(txt(2)) && !/\(Performance\)|\(Yield/.test(txt(2)) && /no limits ordered/.test(txt(0)) && (txt(2).match(/\/Type\s*\/Page\b/g) || []).length === 2;
       J.openLensDesign('Cooke triplet');
       let listOk = false, tabOk = false;
       try {

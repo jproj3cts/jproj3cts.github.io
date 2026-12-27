@@ -8,8 +8,8 @@ import { h } from '../../../shared/ui/dom.js';
 let barToastTimer = null, typedSaid = '', typedAt = 0;
 /* what became of a number typed (ui/num-box.js). Entered by the very press of a button, it is not lost to what that button says */
 let typedHush = false;
-export const hushTyped = on => { typedHush = on; };       // (while a number half typed is only looked at: designer.js filmWithTyped)
-export function toastTyped(msg) { if (typedHush) return; typedSaid = ''; toast(msg, true); typedSaid = msg; typedAt = Date.now(); }
+export const hushTyped = on => { typedHush = on; }, typedHushed = () => typedHush;       // (while a number half typed is only looked at: designer.js filmWithTyped)
+export function toastTyped(msg, bad = true) { if (typedHush) return; typedSaid = ''; toast(msg, bad); typedSaid = msg; typedAt = Date.now(); }
 /* action: { label, fn }, a button beside the words */
 export function toast(msg, bad, action) {
   const t = document.getElementById('filmToast');

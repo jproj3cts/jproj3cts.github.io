@@ -20,6 +20,12 @@ html, body { margin: 0; background: var(--jek-well); }
 .film-plot .axes text { font: 12px var(--jek-mono); fill: var(--jek-ink-soft); }
 .film-plot .axes text.title { font-family: var(--jek-sans); font-size: 12px; }
 .film-plot .grid line.mark { stroke: var(--jek-line-2); stroke-dasharray: 3 3; }
+/* (the layers of a stack behind its field: the higher the index the darker; the substrate in a tint of its own) */
+.film-ws { --zsub: color-mix(in srgb, var(--jek-amber) 28%, transparent); }
+.z0 { --z: 0%; } .z1 { --z: 13%; } .z2 { --z: 20%; } .z3 { --z: 27%; } .z4 { --z: 34%; } .z5 { --z: 42%; }
+.film-plot .zones rect { fill: color-mix(in srgb, var(--jek-ink) var(--z, 0%), transparent); }
+.film-plot .zones rect.sub { fill: var(--zsub); }
+.film-plot .zones text { font: 11px var(--jek-sans); fill: var(--jek-ink-soft); }
 .film-plot .frame { fill: none; stroke: var(--jek-line-2); vector-effect: non-scaling-stroke; }
 .film-plot .line { fill: none; stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
 .film-plot .line.mean { stroke: var(--jek-ink); } .film-plot .line.s { stroke: var(--jek-cyan); } .film-plot .line.p { stroke: var(--jek-orange); } .film-plot .line.median { stroke: var(--rt-good-ink); }
@@ -33,6 +39,8 @@ html, body { margin: 0; background: var(--jek-well); }
 .film-key i.long { border: 0; height: 2px; background: repeating-linear-gradient(90deg, var(--jek-ink) 0 9px, transparent 9px 13px); }
 .film-key .s i.long { background: repeating-linear-gradient(90deg, var(--jek-cyan) 0 9px, transparent 9px 13px); } .film-key .p i.long { background: repeating-linear-gradient(90deg, var(--jek-orange) 0 9px, transparent 9px 13px); }
 .film-read { min-height: 1.1rem; margin-top: 0.15rem; font-size: 0.78rem; color: var(--jek-ink-soft); }
+.film-key .film-zone i { width: 13px; height: 11px; border: 1px solid var(--jek-line-2); vertical-align: -1px; background: color-mix(in srgb, var(--jek-ink) var(--z, 0%), transparent); }
+.film-key .film-zone i.sub { background: var(--zsub); }
 @media (max-width: 640px) {
   .film-name { width: calc(100% - 2rem); max-width: none; order: 10; }
   .film-head .rt-saved { order: 10; }
@@ -55,6 +63,8 @@ html, body { margin: 0; background: var(--jek-well); }
 .film-ws input.rt-lnum:hover, .film-ws select:hover { border-color: var(--jek-line-2); }
 .film-ws input.rt-lnum:focus, .film-ws select:focus { border-color: var(--jek-cyan); background: var(--rt-surface); outline: none; }
 .film-ws select { cursor: pointer; }
+/* (what was typed in it last was refused, and it has what it had) */
+.film-ws input[aria-invalid="true"] { border-color: var(--jek-red); box-shadow: inset 0 0 0 1px var(--jek-red); }
 
 /* properties: name | value | unit */
 .film-props { width: 100%; }
@@ -192,14 +202,16 @@ html, body { margin: 0; background: var(--jek-well); }
 .film-ws .film-layers tbody tr.on td { background: color-mix(in srgb, var(--jek-cyan) 14%, transparent); }
 .film-ws .film-layers tbody tr.drop-above td { box-shadow: inset 0 2px 0 var(--jek-orange); }
 .film-ws .film-layers tbody tr.drop-below td { box-shadow: inset 0 -2px 0 var(--jek-orange); }
+.film-slot { min-height: 6.6rem; }
+.film-thin { display: block; padding: 0 0.35rem 0.2rem; font-size: 0.72rem; color: var(--rt-warm-ink2); }
 .film-ws .film-made { margin: 0.7rem 0 0; font-size: 0.82rem; }
 .film-made .rt-btn { margin-top: 0.35rem; padding: 0.25rem 0.6rem; font-size: 0.8rem; }
 .film-matlist { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.1rem 1rem; margin: 0.8rem 0; }
 .film-matlist label { display: flex; align-items: center; gap: 0.5rem; min-height: 2rem; font-size: 0.9rem; cursor: pointer; }
 .film-matlist input { width: 1.1rem; height: 1.1rem; margin: 0; }
 /* the limits: their wavelengths typed in place, an automatic one marked and dimmed, ✕ to leave one out */
-.film-nms { display: inline-flex; align-items: center; white-space: nowrap; }
-.film-ws .film-nms input.film-nm { width: 3.6rem; field-sizing: content; padding-left: 0.15rem; padding-right: 0.15rem; font-size: 0.82rem; }
+.film-nms { display: inline-flex; align-items: center; gap: 0.25rem; white-space: nowrap; }
+.film-ws .film-nms input.film-nm { width: 3.6rem; field-sizing: content; padding-left: 0.3rem; padding-right: 0.3rem; font-size: 0.82rem; }
 @supports (field-sizing: content) { .film-ws .film-nms input.film-nm { width: auto; min-width: 1.6rem; max-width: 6rem; } }
 .film-ws input.film-need::placeholder { font-family: var(--jek-sans); color: var(--jek-ink-soft); opacity: 0.8; }
 .film-asmade { white-space: nowrap; }
@@ -216,9 +228,18 @@ html, body { margin: 0; background: var(--jek-well); }
   .film-ws .film-layers input.rt-lnum { width: 5.4rem; }
   .film-ws .film-results tbody th.lbl { white-space: normal; }
 }
-.film-ws input.film-dim { color: var(--jek-ink-soft); }
-.film-auto { margin-right: 0.5rem; font-size: 0.75rem; color: var(--jek-ink-soft); }
+.film-ws .film-nms input.film-nm { background: var(--rt-surface); border-color: var(--jek-line-2); }
+.film-at { display: block; font: 0.72rem var(--jek-sans); color: var(--jek-ink-soft); }
 .film-ws .film-limits td.acts { width: 1.6rem; padding-left: 0; }
+/* (those suggested, under those given: quieter, their boxes plain till pointed at) */
+.film-ws .film-limits .film-suggest th, .film-ws .film-limits .film-suggest td { color: var(--jek-ink-soft); font-weight: 400; }
+.film-ws .film-suggest tr:nth-child(n) > * { background: none; }
+.film-ws .film-limits .film-suggest .film-suggesthead td { padding-top: 0.7rem; text-align: left; white-space: normal; font-size: 0.8rem; }
+.film-suggesthead .rt-btn, .film-offer .rt-btn { margin-left: 0.4rem; padding: 0.2rem 0.55rem; font-size: 0.78rem; }
+.film-ws .film-suggest input.film-mkin { background: transparent; border-color: transparent; }
+.film-ws .film-suggest input.film-mkin:hover, .film-ws .film-suggest input.film-mkin:focus { border-color: var(--jek-line-2); }
+.film-ws .film-mkin::placeholder { color: var(--jek-ink-soft); opacity: 1; }
+.film-suggest .film-tbtn { color: var(--jek-ink); border-color: var(--jek-line-2); }
 .film-ws .film-limits td.film-met { white-space: normal; }
 /* the switch over the plots, and beside it how the plot over the band is drawn */
 .film-qrow { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 1.2rem; margin: 0 0 0.6rem; }
@@ -238,4 +259,5 @@ html, body { margin: 0; background: var(--jek-well); }
 .film-tools .film-more { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 0.05rem; padding: 0.25rem 0.6rem; text-align: left; line-height: 1.25; font-weight: 400; }
 .film-more b { font-size: 0.82rem; font-weight: 600; }
 .film-more small { font-size: 0.74rem; color: var(--jek-ink-soft); }
+.film-ws .film-aim { margin: 0.45rem 0 0; }
 .film-twrap + .rt-lsub { margin-top: 0.45rem; }

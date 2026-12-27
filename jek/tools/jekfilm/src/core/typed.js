@@ -30,9 +30,11 @@ export function typedNumber(text, unit = '') {
 }
 /* a figure with its unit: 550 nm, 45°, 5% */
 export const withUnit = (v, unit) => +(+v).toPrecision(9) + (!unit || unit === '%' || unit === '°' ? '' : ' ') + (unit || '');
-/* what was typed (v, as text) beside what the coating holds of it (got): nothing when they are one, else in words. whole: a number of things */
-export function typedAs(text, v, got, unit = '', whole = unit === 'runs') {
-  if (!isFinite(got) || Math.abs(got - v) <= 1e-9 * Math.max(1, Math.abs(v))) return '';
-  const near = whole && Math.abs(got - v) < 1 && got === Math.round(v);
-  return '“' + String(text).trim() + '” ' + (near ? 'is not a whole number' : v < got ? 'is too small' : 'is too large') + ': ' + withUnit(got, unit) + (unit === 'runs' ? ' were taken' : ' was taken');
+/* why a number typed (v, as text) cannot be what the box is for, in words; nothing when it can. within: [the least, the most] it can be;
+   whole: a number of things. The least is said rounded up and the most down, so that what is said would be taken */
+export function typedOutside(text, v, within = [], unit = '', whole = unit === 'runs') {
+  const [least = -Infinity, most = Infinity] = within, said = '“' + String(text).trim() + '” ', near = (x, way) => { if (String(+x.toPrecision(4)) === String(x)) return x; const k = 10 ** (2 - Math.floor(Math.log10(Math.abs(x)))); return way(x * k) / k; };
+  if (v < least) return said + 'is too small: the least is ' + withUnit(near(least, Math.ceil), unit);
+  if (v > most) return said + 'is too large: the most is ' + withUnit(near(most, Math.floor), unit);
+  return whole && v !== Math.round(v) ? said + 'is not a whole number' : '';
 }

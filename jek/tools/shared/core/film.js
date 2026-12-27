@@ -6,7 +6,7 @@ import { METAL_NAMES, METAL_NK, metalRange, metalSource } from './metals.js';
 import { CATALOG } from './glass-catalog.js';
 import { catalogIndex, catalogN, catalogRange, glassAlpha, rangeWords, transRange } from './glass-cat.js';
 import { normFilmTol } from './film-tol.js';
-import { makeLimits, normMake, specNum } from './film-make.js';
+import { makeLimits, normMake, specNum, surfaceT } from './film-make.js';
 
 /* ==========================================================================
    A coating, as JEKfilm keeps it: a .jekfilm file, one design to a file.
@@ -70,23 +70,26 @@ export const subTransRange = sub => (sub && sub.glass ? transRange(sub.glass) : 
 export const subClear = (sub, nm) => { const r = sub && sub.glass && FILM_CLEAR[sub.glass]; return isFinite(subIndex(sub, nm)) && (!r || (nm >= r[0] && nm <= r[1])); };
 
 const fnum = (v, lo, hi, d) => (v === null || v === undefined || v === '' || !isFinite(+v) ? d : Math.min(hi, Math.max(lo, +v)));
+/* the least and the most each number of a coating can be: what a box of the page takes, and what is put right in a file */
+export const FILM_WITHIN = { nm: [100, 20000], n: [1, 10], deg: [0, 89], pct: [0, 100], d: [0.01, 1e6] };
+const filmIn = (v, k, d) => fnum(v, ...FILM_WITHIN[k], d);
 /* a coating that opens, from whatever was given */
 export function normFilm(d) {
   d = d && typeof d === 'object' ? d : {};
   const s = d.spec && typeof d.spec === 'object' ? d.spec : {};
   const target = FILM_TARGETS[s.target] ? s.target : 'ar';
-  const lo = fnum(s.lo, 100, 20000, 450), hi = Math.max(lo, fnum(s.hi, 100, 20000, 650));
+  const lo = filmIn(s.lo, 'nm', 450), hi = Math.max(lo, filmIn(s.hi, 'nm', 650));
   const sub = s.sub && typeof s.sub === 'object' && (FILM_GLASSES[s.sub.glass] || CATALOG[s.sub.glass]) ? { glass: s.sub.glass }
-    : s.sub && typeof s.sub === 'object' && isFinite(+s.sub.n) ? { n: fnum(s.sub.n, 1, 10, 1.5) } : { glass: 'N-BK7' };
-  const design = fnum(s.design, 100, 20000, Math.round((lo + hi) / 2));
+    : s.sub && typeof s.sub === 'object' && isFinite(+s.sub.n) ? { n: filmIn(s.sub.n, 'n', 1.5) } : { glass: 'N-BK7' };
+  const design = filmIn(s.design, 'nm', Math.round((lo + hi) / 2));
   // the angles judged: from square on up to theta, or a band of them, theta0 to theta
-  const theta = fnum(s.theta, 0, 89, 0), angles = s.angles === 'band' ? 'band' : 'upto';
-  const spec = { target, sub, n0: fnum(s.n0, 1, 10, 1), lo, hi, design, angles, theta0: angles === 'band' ? Math.min(theta, fnum(s.theta0, 0, 89, 0)) : 0, theta, pol: ['s', 'p'].includes(s.pol) ? s.pol : 'avg',
-    R: fnum(s.R, 0, 100, 50), edge: fnum(s.edge, 100, 20000, design), passBelow: s.passBelow !== false };
+  const theta = filmIn(s.theta, 'deg', 0), angles = s.angles === 'band' ? 'band' : 'upto';
+  const spec = { target, sub, n0: filmIn(s.n0, 'n', 1), lo, hi, design, angles, theta0: angles === 'band' ? Math.min(theta, filmIn(s.theta0, 'deg', 0)) : 0, theta, pol: ['s', 'p'].includes(s.pol) ? s.pol : 'avg',
+    R: filmIn(s.R, 'pct', 50), edge: filmIn(s.edge, 'nm', design), passBelow: s.passBelow !== false };
   const layers = (Array.isArray(d.layers) ? d.layers : []).slice(0, 200).filter(L => L && typeof L === 'object')
-    .map(L => normLayerMat({ n: fnum(L.n, 1, 10, 1.38), d: fnum(L.d, 0, 1e6, 100), ...(METAL_NK[L.metal] ? { metal: L.metal } : {}) }, L, design));
+    .map(L => normLayerMat({ n: filmIn(L.n, 'n', 1.38), d: fnum(L.d, 0, 1e6, 100), ...(METAL_NK[L.metal] ? { metal: L.metal } : {}) }, L, design));
   // (kept while λ₀ is not the one the layers were made for, a metal's thickness being for none)
-  const madeFor = fnum(d.madeFor, 100, 20000, 0);
+  const madeFor = filmIn(d.madeFor, 'nm', 0);
   return { format: FILM_FORMAT, version: FILM_VERSION, name: String(d.name || 'Untitled coating').slice(0, 120), spec, layers, tol: normFilmTol(d.tol), make: normMake(d.make), ...(madeFor && madeFor !== design && layers.some(L => !L.metal) ? { madeFor } : {}) };
 }
 /* a new coating: a single MgF2 layer on N-BK7, anti-reflection over the visible */
@@ -264,4 +267,16 @@ export function filmCurves(f, tops) {
     nms = [...under, ...nms, ...over];
   }
   return { spec, nms, R0, Rt, want: nms.map(nm => (nm < spec.lo || nm > spec.hi ? NaN : coatWant(spec, nm))), own: own.length ? [nms[0], nms[nms.length - 1]] : null, A };
+}
+/* the curves as the quantity shown: R as drawn, T worked out at the same points, A what is left */
+export function filmCurvesQ(f, q) {
+  const C = filmCurves(f, q || 'R'), spec = C.spec, ciOf = d => Math.cos(d * Math.PI / 180);
+  if (q === 'R' || !q) return { ...C, q: 'R' };
+  const a0 = spec.theta0 || 0, tBand = d => C.nms.map(nm => surfaceT(f.layers, spec, ciOf(d), nm));
+  const T0 = tBand(a0), Tt = C.Rt ? tBand(spec.theta) : null;
+  const Ts = C.A.degs.map(d => surfaceT(f.layers, spec, ciOf(d), spec.design, 's')), Tp = C.A.degs.map(d => surfaceT(f.layers, spec, ciOf(d), spec.design, 'p'));
+  if (q === 'T') return { ...C, q, R0: T0, Rt: Tt, want: C.want.map(v => 1 - v), A: { degs: C.A.degs, s: Ts, p: Tp } };
+  // A is what is left: rounding leaves ~1e-16 for a lossless stack, which is nothing
+  const left = (R, T) => R.map((r, i) => { const a = 1 - r - T[i]; return a < 1e-9 ? 0 : a; });
+  return { ...C, q, R0: left(C.R0, T0), Rt: Tt ? left(C.Rt, Tt) : null, want: null, A: { degs: C.A.degs, s: left(C.A.s, Ts), p: left(C.A.p, Tp) } };
 }

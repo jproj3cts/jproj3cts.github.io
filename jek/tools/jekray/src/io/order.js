@@ -15,6 +15,10 @@ import { track } from '../../../shared/io/usage.js';
    the product pages fill), from which the customer emails sales. The link holds the lens and
    the horns and receivers on its tab, nothing else of the bench; a graded-index lens travels
    as its design, its plate rebuilt from it on opening. */
+/* Shelved for now (owner, 27 Dec 2026): we do not make RF lenses, so no panel offers a quote. true brings the buttons
+   back (the browser suite sets it, so what is behind it stays checked). */
+let QUOTING = false;
+export const setQuoting = on => { QUOTING = !!on; };
 const CART = 'JEK_QUOTE_CART';
 export const CART_PAGE = '/jek/cart.html';
 const mm = v => (+v).toFixed(v < 10 ? 2 : 1).replace(/\.0+$/, '').replace(/(\.\d*?)0+$/, '$1') + ' mm';
@@ -94,6 +98,8 @@ export function cartChanged() {
   const n = cartCount(), c = document.getElementById('cartCount');
   if (!c) return;
   c.textContent = String(n); c.hidden = !n;
+  // with no quotes offered, the cart shows only to someone who has something in it
+  for (const id of ['btnCart', 'moreCartRow']) { const e = document.getElementById(id); if (e) e.hidden = !QUOTING && !n; }
   const b = document.getElementById('btnCart'); if (b) b.setAttribute('aria-label', 'Quote cart' + (n ? ', ' + n + (n === 1 ? ' item' : ' items') : ', empty'));
 }
 export function wireCart() {
@@ -121,7 +127,7 @@ export async function requestQuote(el, qty, opts) {
 /* the panel's row: how many, and the two buttons for a lens that can be made: Quote now (orange: into the cart, and
    the cart opened in a new tab, its request ready to send) and Add to quote cart (to gather several first) */
 export function orderRow(el, opts) {
-  if (!orderSpec(el, opts)) return null;
+  if (!QUOTING || !orderSpec(el, opts)) return null;
   const qty = h('input', { type: 'number', min: '1', step: '1', value: '1', 'aria-label': 'How many', class: 'rt-order-qty' });
   const add = h('button', { type: 'button', class: 'rt-btn rt-orderadd', onclick: async () => {
     add.disabled = true;

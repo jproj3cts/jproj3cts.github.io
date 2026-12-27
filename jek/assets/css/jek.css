@@ -2334,3 +2334,6 @@ a.text-overlay:hover .jek-roll, a.text-overlay:focus-visible .jek-roll { opacity
 @keyframes jek-roll { to { background-position-y: calc(var(--roll-img) * 22 / 394 - var(--roll-h)); } }
 @media (prefers-reduced-motion: reduce) { .text-overlay .jek-roll { display: none; } }
 a.text-overlay:hover img { opacity: 1; }
+
+/* the cart shows once there is something in it */
+.top-container .bar6 .nav-cart:has([data-empty="true"]) { display: none; }

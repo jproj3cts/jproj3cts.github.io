@@ -22,7 +22,9 @@
 <style>
   /* the cards without their boxes: the photo the width of the words under it */
   .jek-cards.plain > .jek-card { border-top: 0; padding-top: 0; }
-  .jek-cards.plain > .jek-card > img { width: 100%; margin: 0 0 0.4rem; border: 0; border-radius: var(--jek-radius); }
+  .jek-cards.plain > .jek-card img { width: 100%; margin: 0 0 0.6rem; aspect-ratio: 16 / 10; object-fit: cover; border: 0; border-radius: var(--jek-radius); }
+  .jek-cards.plain .jek-acts a + a { margin-left: 1.4rem; }
+  .jek-cards.plain .jek-acts a { padding-inline: 0; }
 </style>
 
 </head>
@@ -36,53 +38,33 @@
   <main class="main-content jek-flush">
 
     <section class="jek-section" style="padding-bottom: 0.5rem">
-      <div class="jek-wrap"><h1 style="margin: 0.2rem 0 0; font-size: 1.6rem; line-height: 1.15; letter-spacing: -0.01em">Products</h1></div>
+      <div class="jek-wrap"><h1 style="margin: 0.2rem 0 0; font-size: 1.6rem; line-height: 1.15; letter-spacing: -0.01em">Products</h1>
+      <p class="jek-lede" style="margin: 0.5rem 0 0">Need something we do not list? See <a href="/jek/custom-solutions.html" style="color: inherit">custom work</a>.</p></div>
     </section>
 
     <section class="jek-section">
       <div class="jek-wrap">
         <div class="jek-cards plain">
-          <div class="jek-card cat-orange">
-            <img src="/jek/products/design-software/img/jeksuite.png" alt="" loading="lazy">
-            <div class="jek-eyebrow accent">Photonics</div>
-            <h3>JEKsuite</h3>
-            <p>Our design software: JEKray for optics, with its Optics and Coating designers, and JEKcad for parts (in development). Free in your browser, with one account and one plan for every app.</p>
-            <div class="subcat-grid">
-              <div class="subcat-box category-orange">
-                <button class="subcat-toggle" type="button">
-                  <span>JEKsuite</span>
-                  <span class="chevron">&gt;</span>
-                </button>
-                <div class="subcat-panel">
-                  <div class="subcat-panel-inner">
-                    <a href="/jek/products/design-software/">JEKsuite</a>
-                    <a href="/jek/products/design-software/jekray/">JEKray</a>
-                    <a href="/jek/products/design-software/jekray/#optics-designer" style="padding-left: 1.4rem">Optics designer</a>
-                    <a href="/jek/products/design-software/jekray/#coating-designer" style="padding-left: 1.4rem">Coating designer</a>
-                    <a href="/jek/products/design-software/jekcad/">JEKcad (in development)</a>
-                  </div>
-                </div>
-              </div>
-            </div>
+          <div class="jek-card">
+            <a href="/jek/products/design-software/jekray/"><img src="/jek/products/design-software/jekray/img/field-3d.png" alt="" loading="lazy"></a>
+            <div class="jek-eyebrow accent cat-orange">Software</div>
+            <h3>JEKray</h3>
+            <p>An optical bench simulator in your browser. Free; JEKrayPro adds cloud storage and the optimisers for £9.99 a month.</p>
+            <div class="jek-acts" style="margin-top: 0.6rem"><a class="jek-btn quiet" href="/jek/products/design-software/jekray/">About JEKray</a><a class="jek-btn quiet" href="/jek/products/design-software/jekray/#pricing">Prices</a></div>
           </div>
-          <div class="jek-card cat-orange">
-            <img src="/jek/products/photodetectors/img/pdva-si-card.jpg" alt="" loading="lazy">
-            <div class="jek-eyebrow accent">Photonics &middot; In development</div>
-            <h3>Photodetectors</h3>
-            <p>PDVA-Si: an amplified silicon photodetector with eight gain settings.</p>
-            <div class="subcat-grid">
-              <div class="subcat-box category-orange">
-                <button class="subcat-toggle" type="button">
-                  <span>Photodetectors</span>
-                  <span class="chevron">&gt;</span>
-                </button>
-                <div class="subcat-panel">
-                  <div class="subcat-panel-inner">
-                    <a href="/jek/products/photodetectors/">PDVA-Si amplified photodetector (in development)</a>
-                  </div>
-                </div>
-              </div>
-            </div>
+          <div class="jek-card">
+            <a href="/jek/products/photodetectors/"><img src="/jek/products/photodetectors/img/pdva-si-card.jpg" alt="" loading="lazy"></a>
+            <div class="jek-eyebrow accent cat-blue">Hardware &middot; In development</div>
+            <h3>PDVA-Si photodetector</h3>
+            <p>Amplified silicon, 320 to 1100&nbsp;nm, with eight gain settings.</p>
+            <div class="jek-acts" style="margin-top: 0.6rem"><a class="jek-btn quiet" href="/jek/products/photodetectors/">Specifications</a></div>
+          </div>
+          <div class="jek-card">
+            <a href="/jek/products/design-software/jekcad/"><img src="/jek/products/design-software/jekcad/img/plate.png" alt="" loading="lazy"></a>
+            <div class="jek-eyebrow accent cat-orange">Software &middot; In development</div>
+            <h3>JEKcad</h3>
+            <p>Parametric CAD in your browser, for parts and drawings.</p>
+            <div class="jek-acts" style="margin-top: 0.6rem"><a class="jek-btn quiet" href="/jek/products/design-software/jekcad/">About JEKcad</a></div>
           </div>
         </div>
       </div>
@@ -103,14 +85,6 @@
 </footer>
 
 
-
-<script>
-  document.querySelectorAll('.subcat-toggle').forEach(function (btn) {
-    btn.addEventListener('click', function () {
-      btn.closest('.subcat-box').classList.toggle('open');
-    });
-  });
-</script>
 
 <script src="/jek/assets/js/cart.js?v=20261015b"></script>
 <script src="/jek/assets/js/account.js?v=20261017"></script>

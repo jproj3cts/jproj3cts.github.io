@@ -16333,17 +16333,23 @@ const COAT_TARGETS = { ar: 'Anti-reflection', hr: 'High reflector', split: 'Beam
 const clampN = (v, lo, hi, d) => (isFinite(+v) ? Math.min(hi, Math.max(lo, +v)) : d);
 /* the specification, normalised: the medium's index n0, the substrate's ns, the band lo to hi (nm), the angles theta0
    (0 unless given: JEKfilm's band of angles) to theta (degrees), the polarisation judged ('avg' of s and p, 's' or 'p'), the design wavelength (nm; the band's middle
-   when left out), and for a splitter its reflectance (%), for an edge the wavelength it turns at and which side passes */
+   when left out), and for a splitter its reflectance (%), for an edge the wavelength it turns at and which side passes.
+   A substrate with dispersion gives nsAt too, its index at any nm (JEKfilm's glasses, core/film.js filmSpec): every
+   figure over the band then takes it there, and ns is its value at the design wavelength */
 function coatSpec(o) {
   o = o || {};
   const target = COAT_TARGETS[o.target] ? o.target : 'ar';
   const lo = clampN(o.lo, 100, 1e9, target === 'rf' ? 11.5e6 : 450), hi = Math.max(lo, clampN(o.hi, 100, 1e9, target === 'rf' ? 13.5e6 : 650));
   const theta = clampN(o.theta, 0, 89, 0);
-  return { target, n0: clampN(o.n0, 1, 20, 1), ns: clampN(o.ns, 1, 20, 1.5168), lo, hi, theta, theta0: Math.min(theta, clampN(o.theta0, 0, 89, 0)), pol: ['s', 'p'].includes(o.pol) ? o.pol : 'avg',
+  return { ...(typeof o.nsAt === 'function' ? { nsAt: o.nsAt } : {}), target, n0: clampN(o.n0, 1, 20, 1), ns: clampN(o.ns, 1, 20, 1.5168), lo, hi, theta, theta0: Math.min(theta, clampN(o.theta0, 0, 89, 0)), pol: ['s', 'p'].includes(o.pol) ? o.pol : 'avg',
     design: clampN(o.design, 100, 1e9, (lo + hi) / 2), R: clampN(o.R, 0, 100, 50), edge: clampN(o.edge, 100, 1e9, (lo + hi) / 2), passBelow: o.passBelow !== false };
 }
-/* the stack's power reflectance from n0 into ns at cosine ci and wavelength nm, for the polarisation asked */
+/* the substrate's index at nm */
+const coatNs = (spec, nm) => (spec.nsAt ? spec.nsAt(nm) : spec.ns);
+/* the stack's power reflectance from n0 into ns at cosine ci and wavelength nm, for the polarisation asked; not a
+   number where the substrate has no index (stackAmp gives 0 there, as for a stack that divides by nothing) */
 function stackR(layers, n0, ns, ci, nm, pol) {
+  if (Number.isNaN(ns)) return NaN;
   const r = p => cabs2(stackAmp(layers, n0, ns, ci, nm, p));
   return pol === 's' ? r('s') : pol === 'p' ? r('p') : (r('s') + r('p')) / 2;
 }
@@ -16371,8 +16377,8 @@ function coatMerit(layers, spec, nW = 41, nA = 5) {
   let sum = 0, cnt = 0;
   for (const nm of nms) {
     if (spec.target === 'edge' && Math.abs(nm - spec.edge) < 0.02 * spec.edge) continue;
-    const want = coatWant(spec, nm);
-    for (const ci of cis) { const e = stackR(layers, spec.n0, spec.ns, ci, nm, spec.pol) - want; sum += e * e; cnt++; }
+    const want = coatWant(spec, nm), ns = coatNs(spec, nm);
+    for (const ci of cis) { const e = stackR(layers, spec.n0, ns, ci, nm, spec.pol) - want; sum += e * e; cnt++; }
   }
   return cnt ? sum / cnt : 0;
 }
@@ -16382,7 +16388,7 @@ const COAT_POINTS = 121;
 /* the reflectance across the band at an angle (degrees), N points: { nms, R } */
 function coatCurve(layers, spec, deg, N = COAT_POINTS) {
   const ci = Math.cos((deg || 0) * Math.PI / 180), nms = [], R = [];
-  for (let i = 0; i < N; i++) { const nm = spec.lo + (spec.hi - spec.lo) * i / (N - 1); nms.push(nm); R.push(stackR(layers, spec.n0, spec.ns, ci, nm, spec.pol)); }
+  for (let i = 0; i < N; i++) { const nm = spec.lo + (spec.hi - spec.lo) * i / (N - 1); nms.push(nm); R.push(stackR(layers, spec.n0, coatNs(spec, nm), ci, nm, spec.pol)); }
   return { nms, R };
 }
 /* the reflectance against the angle at the design wavelength, s and p: { degs, s, p } */
@@ -93869,7 +93875,7 @@ function normMake(m) {
    them round for light from the glass, its layers being listed from the air). The field's |t|² times n cos θ beyond over
    n cos θ before; past the critical angle nothing */
 function surfaceT(layers, spec, ci, nm, pol = spec.pol) {
-  const n0 = spec.n0, ns = spec.ns, k = 1 - (n0 / ns) * (n0 / ns) * (1 - ci * ci);
+  const n0 = spec.n0, ns = coatNs(spec, nm), k = 1 - (n0 / ns) * (n0 / ns) * (1 - ci * ci);
   if (k <= 0) return 0;
   const norm = ns * Math.sqrt(k) / (n0 * ci), T = q => cabs2(stackT(layers, n0, ns, ci, nm, q)) * norm;
   return pol === 's' || pol === 'p' ? T(pol) : (T('s') + T('p')) / 2;
@@ -93882,7 +93888,7 @@ function sampleR(layers, spec, keep, kind) {
     if (keep && !keep(nm)) continue;
     for (let j = 0; j < nA; j++) {
       const a = spec.theta0 + (spec.theta - spec.theta0) * (nA > 1 ? j / (nA - 1) : 0), ci = Math.cos(a * Math.PI / 180);
-      out.push(kind === 'T' ? surfaceT(layers, spec, ci, nm) : stackR(layers, spec.n0, spec.ns, ci, nm, spec.pol));
+      out.push(kind === 'T' ? surfaceT(layers, spec, ci, nm) : stackR(layers, spec.n0, coatNs(spec, nm), ci, nm, spec.pol));
     }
   }
   return out;
@@ -93958,7 +93964,7 @@ function drawingNote(f, spec, make) {
   const aoi = spec.theta > spec.theta0 ? spec.theta0 + '°–' + spec.theta + '°' : spec.theta0 + '°';
   const lines = rows.map(r => {
     const [q, kind] = r.label.split(' '), sym = q === 'T' ? 'τ(λ)' : 'ρ(λ)', range = r.where.replace(/^(\d+)–(\d+) nm$/, '$1 nm ≤ λ ≤ $2 nm');
-    return (kind === 'mean' ? 'mean ' : '') + sym + ' ' + (r.op === 'le' ? '≤' : '≥') + ' ' + r.value + ' %, ' + range + ', AOI ' + aoi + ', ' + pol;
+    return (kind === 'mean' ? 'mean ' : '') + sym + ' ' + (r.op === 'le' ? '≤' : '≥') + ' ' + (isFinite(r.value) ? r.value : '—') + ' %, ' + range + ', AOI ' + aoi + ', ' + pol;
   });
   return ['Coating (λ in a circle on the surface), to ISO 9211:', ...lines, 'Durability: ' + MAKE_DURABILITY[(make && make.durability) || 'mil-48497'].split(':')[0]];
 }
@@ -94042,11 +94048,24 @@ function normFilm(d) {
 function newFilm(name) {
   return normFilm({ name: name || 'Untitled coating', spec: { target: 'ar', lo: 450, hi: 650, design: 550 }, layers: coatPreset('mgf2', 550) });
 }
-/* the spec as JEKray's coat designer takes it (core/coatdesign.js coatSpec), the substrate's index at the design wavelength */
-function filmSpec(f) {
-  const s = f.spec;
-  return coatSpec({ target: s.target, n0: s.n0, ns: subIndex(s.sub, s.design), lo: s.lo, hi: s.hi, theta0: s.theta0, theta: s.theta, pol: s.pol, design: s.design, R: s.R, edge: s.edge, passBelow: s.passBelow });
+/* the substrate's index at nm where it has one, else not a number: past a glass's own resonances its formula gives none
+   (n squared under 0), or one no material has (over 20, beside a resonance) */
+function subIndexOr(sub, nm) {
+  const row = sub && sub.glass && !FILM_GLASSES[sub.glass] ? CATALOG[sub.glass] : null, n = row ? catalogIndex(row, nm / 1000, true) : subIndex(sub, nm);
+  return n >= 1 && n <= 20 ? n : NaN;
 }
+/* the spec as JEKray's coat designer takes it (core/coatdesign.js coatSpec): ns the substrate's index at the design
+   wavelength and, for a glass, nsAt its index at any, each wavelength's worked out once (the optimiser asks for the
+   same few thousands of times). Where the glass has no index neither has the spec, and no figure comes of it */
+function filmSpec(f) {
+  const s = f.spec, known = new Map();
+  const nsAt = nm => { let n = known.get(nm); if (n === undefined) known.set(nm, n = subIndexOr(s.sub, nm)); return n; };
+  const out = coatSpec({ target: s.target, n0: s.n0, ns: s.sub.glass ? undefined : s.sub.n, ...(s.sub.glass ? { nsAt } : {}), lo: s.lo, hi: s.hi, theta0: s.theta0, theta: s.theta, pol: s.pol, design: s.design, R: s.R, edge: s.edge, passBelow: s.passBelow });
+  if (s.sub.glass) out.ns = nsAt(s.design);
+  return out;
+}
+/* whether the substrate has an index at every wavelength the band's figures are read at */
+const specKnown = spec => { for (let i = 0; i < COAT_POINTS; i++) if (!isFinite(coatNs(spec, spec.lo + (spec.hi - spec.lo) * i / (COAT_POINTS - 1)))) return false; return isFinite(spec.ns); };
 /* a substrate in words: its glass, or its index */
 const subLabelOf = sub => (sub && sub.glass ? sub.glass : 'n ' + (+(sub && sub.n) || 1.5));
 /* the presets: a starting stack for the design wavelength */
@@ -94128,7 +94147,8 @@ function splot(pg, x0, w, h, o) {
   stext(g, o.yTitle, x0, y0 - 1, { size: 7.5, ink: FP_SOFT });
   for (const s of o.series) {
     g.strokeStyle = s.ink; g.lineWidth = s.dash ? 0.7 : 1.2; g.setLineDash(s.dash ? [3, 2] : []); g.beginPath();
-    s.xs.forEach((xv, i) => { const yv = Math.max(o.yr[0], Math.min(o.yr[1], s.ys[i])); if (i) g.lineTo(X(xv), Y(yv)); else g.moveTo(X(xv), Y(yv)); });
+    let on = false;   // (a value missing breaks the line)
+    s.xs.forEach((xv, i) => { const was = on, yv = Math.max(o.yr[0], Math.min(o.yr[1], s.ys[i])); on = isFinite(yv); if (!on) return; if (was) g.lineTo(X(xv), Y(yv)); else g.moveTo(X(xv), Y(yv)); });
     g.stroke(); g.setLineDash([]);
   }
   let kx = x0 + L;
@@ -94136,7 +94156,7 @@ function splot(pg, x0, w, h, o) {
 }
 /* a layer's material as the maker reads it: MgF2, Ta2O5…, a metal by name, or an index of one's own */
 const smat = L => (L.metal ? METAL_NAMES[L.metal] + ' (' + L.metal + ')' : ((COAT_MATERIALS.find(m => Math.abs(+m[0] - L.n) < 1e-9) || [0, 'n = ' + L.n])[1]).replace(/ \([\d.]+\)$/, ''));
-const spct = v => (v >= 10 ? v.toFixed(2) : v >= 0.01 ? v.toFixed(3) : v.toExponential(2));
+const spct = v => (!isFinite(v) ? '—' : v >= 10 ? v.toFixed(2) : v >= 0.01 ? v.toFixed(3) : v.toExponential(2));
 /* Return two drawing records for the app’s PDF writer. */
 function filmSpecRecs(PageContext, f, o) {
   o = o || {};
@@ -94147,13 +94167,13 @@ function filmSpecRecs(PageContext, f, o) {
   shead(p1, 'Coating and substrate');
   stable(p1, [{ label: 'Item', w: 170 }, { label: 'Requirement', w: 329 }], [
     ['Coating', FILM_TARGETS[s.target] + ', ' + f.layers.length + (f.layers.length === 1 ? ' layer' : ' layers') + ' (design on page 2)'],
-    ['Substrate', subLabelOf(f.spec.sub) + ', n = ' + s.ns.toFixed(4) + ' at ' + s.design + ' nm'], ['Incident medium', 'n = ' + s.n0]]);
+    ['Substrate', subLabelOf(f.spec.sub) + (isFinite(s.ns) ? ', n = ' + s.ns.toFixed(4) + ' at ' + s.design + ' nm' + (s.nsAt && s.hi > s.lo && isFinite(s.nsAt(s.lo)) && isFinite(s.nsAt(s.hi)) ? ', ' + s.nsAt(s.lo).toFixed(4) + ' to ' + s.nsAt(s.hi).toFixed(4) + ' over ' + s.lo + '–' + s.hi + ' nm' : '') : ', no index at ' + s.design + ' nm')], ['Incident medium', 'n = ' + s.n0]]);
   shead(p1, 'Performance');
   spara(p1, 'One coated surface at ' + angles + ' angle of incidence, ' + pol + ' polarisation: its reflectance R, and its transmittance T into the substrate. The coating is accepted when each limit below is met over its band.');
   p1.y += 4;
   const rows = makeLimits(f, s, M);
   stable(p1, [{ label: 'Quantity', w: 150 }, { label: 'Band', w: 120 }, { label: 'Limit', w: 90, align: 'right', mono: true }, { label: 'Design gives', w: 90, align: 'right', mono: true }, { label: '', w: 49 }],
-    rows.map(r => [r.label + ' (%)', r.where, (r.op === 'le' ? '<= ' : '>= ') + r.value, spct(r.design), r.ok ? 'met' : 'NOT MET']));
+    rows.map(r => [r.label + ' (%)', r.where, (r.op === 'le' ? '<= ' : '>= ') + (isFinite(r.value) ? r.value : '—'), spct(r.design), r.ok ? 'met' : isFinite(r.design) ? 'NOT MET' : '—']));
   shead(p1, 'Durability');
   spara(p1, MAKE_DURABILITY[M.durability] + '.');
   shead(p1, 'Verification');
@@ -94171,8 +94191,8 @@ function filmSpecRecs(PageContext, f, o) {
   const series = [{ label: 'R at ' + s.theta0 + '°', ink: '#0077a8', xs: C.nms, ys: C.R0.map(v => 100 * v) }];
   if (C.Rt) series.push({ label: 'R at ' + s.theta + '°', ink: '#d9531e', xs: C.nms, ys: C.Rt.map(v => 100 * v) });
   for (const r of rows) series.push({ label: r === rows[0] ? 'limits' : '', ink: '#888', dash: true, xs: [s.lo, s.hi], ys: [r.value, r.value] });
-  const top = Math.min(100, Math.max(0.5, 1.15 * Math.max(...series.flatMap(q => q.ys))));
-  splot(p2, FP_M, 240, 190, { title: 'Reflectance against wavelength', xTitle: 'wavelength (nm)', yTitle: 'R (%)', xr: [s.lo, s.hi], yr: [s.target === 'hr' ? Math.max(0, Math.floor(Math.min(...C.R0) * 100 - 1)) : 0, top], series });
+  const top = Math.min(100, Math.max(0.5, 1.15 * Math.max(...series.flatMap(q => q.ys).filter(isFinite))));
+  splot(p2, FP_M, 240, 190, { title: 'Reflectance against wavelength', xTitle: 'wavelength (nm)', yTitle: 'R (%)', xr: [s.lo, s.hi], yr: [s.target === 'hr' ? Math.max(0, Math.floor(Math.min(1, ...C.R0.filter(isFinite)) * 100 - 1)) : 0, top], series });
   splot(p2, FP_M + 259, 240, 190, { title: 'Reflectance against angle at ' + s.design + ' nm', xTitle: 'angle of incidence (deg)', yTitle: 'R (%)', xr: [0, 89], yr: [0, 100],
     series: [{ label: 'Rs', ink: '#0077a8', xs: C.A.degs, ys: C.A.s.map(v => 100 * v) }, { label: 'Rp', ink: '#d9531e', xs: C.A.degs, ys: C.A.p.map(v => 100 * v) }] });
   p2.y += 222;

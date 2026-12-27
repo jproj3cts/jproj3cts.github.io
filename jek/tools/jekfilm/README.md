@@ -17,7 +17,7 @@ benches that use it. Served as `jek/tools/jekfilm.html`, built from the sources 
   account gates, reporting, cloud saving, share links and PDF writer live under `../shared/`. The designer supplies the
   account and autosave actions in `src/io/film-account.js` and its button list in `src/io/usage-clicks.js`.
 - `../shared/core/film.js`: the file (`normFilm`: any input opens, no migrations), the substrates (JEKray's Sellmeier
-  coefficients, copied; `.github/scripts/film-integration.test.mjs` checks them against JEKray), `filmSpec` (what coatdesign.js takes),
+  coefficients, copied; `.github/scripts/film-integration.test.mjs` checks them against JEKray), `filmSpec` (what coatdesign.js takes, with the glass's index at each wavelength as `nsAt`),
   `filmToCoat` (what a JEKray face takes: `normCoat` mode `stack`). RF matching layers are not JEKfilm's: they stay
   with the RF designer.
 - `../shared/core/film-tol.js` and `film-make.js` calculate tolerances and manufacturing limits. The editor, extra optimisation tools and field plot stay in JEKfilm.

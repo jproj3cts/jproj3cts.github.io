@@ -4,9 +4,9 @@ import { designPro, proMark } from '../../../shared/ui/pro.js';
 import { track } from '../../../shared/io/usage.js';
 import { COAT_MATERIALS, qwot } from '../../../shared/core/coatings.js';
 import { METAL_NAMES, metalCovers, metalNK } from '../../../shared/core/metals.js';
-import { coatMerit, coatOptimise, stackR } from '../../../shared/core/coatdesign.js';
+import { coatMerit, coatNs, coatOptimise, stackR } from '../../../shared/core/coatdesign.js';
 import {
-  dsFix, FILM_GLASSES, FILM_PRESETS, FILM_TARGETS, filmCurves, filmPreset, filmSpec, newFilm, normFilm, subAbsorbed,
+  dsFix, FILM_GLASSES, FILM_PRESETS, FILM_TARGETS, filmCurves, filmPreset, filmSpec, FILM_CLEAR, newFilm, normFilm, specKnown, subAbsorbed,
   subClear, subIndex, subOutOfRange, subTransRange
 } from '../../../shared/core/film.js';
 import { CATALOG } from '../../../shared/core/glass-catalog.js';
@@ -144,6 +144,8 @@ function substrateCell(S) {
     edit(f => { f.spec.sub = v === 'n' ? { n: +subIndex(f.spec.sub, f.spec.design).toFixed(4) } : { glass: v.slice(2) }; });
   }, 'The substrate');
 }
+/* what to say when the substrate has no index somewhere in the band or at λ₀ (core/film.js specKnown) */
+const noIndex = () => film.spec.sub.glass + '\u2019s formula gives no index at some of these wavelengths';
 function settingsCard(spec) {
   const S = film.spec, tb = h('tbody');
   tb.append(
@@ -170,10 +172,12 @@ function settingsCard(spec) {
   }
   const out = section('Design', h('table', { class: 'film-props' }, tb));
   if (S.sub.glass && !subClear(S.sub, S.design)) out.append(h('p', { class: 'film-warn' }, S.sub.glass + ' is not transparent at ' + dsFmt(S.design, 5) + ' nm: choose a design wavelength where it is, or another substrate.'));
+  else if (S.sub.glass && !(subClear(S.sub, S.lo) && subClear(S.sub, S.hi)) && FILM_CLEAR[S.sub.glass]) out.append(h('p', { class: 'film-warn' }, S.sub.glass + ' is transparent over ' + rangeWords(FILM_CLEAR[S.sub.glass]) + ' only: the figures at the rest of the band mean little.'));
+  if (!specKnown(spec)) out.append(h('p', { class: 'film-warn', id: 'filmNoIndex' }, noIndex() + ', so the figures that need it are not given.'));
   const oor = subOutOfRange(S.sub, Math.min(S.lo, S.design), Math.max(S.hi, S.design));
   if (oor) out.append(h('p', { class: 'film-warn' }, S.sub.glass + '\u2019s formula is fitted over ' + rangeWords(oor) + ': the band runs ' + dsFmt(Math.min(S.lo, S.design), 5) + '\u2013' + dsFmt(Math.max(S.hi, S.design), 5) + ' nm, so its index outside the range is extrapolated.'));
   out.append(dsHelp('Merit: mean square of R against the target over the band and angles.',
-    'An edge’s own wavelength ± 2% is left out, as no stack turns in no width. The stack is worked out with the thin-film model JEKray traces with, so a coating designed here behaves the same on a JEKray bench.'));
+    'An edge’s own wavelength ± 2% is left out, as no stack turns in no width. The stack is worked out with the thin-film model JEKray traces with, and the substrate’s index is taken at each wavelength, as the bench takes it: on a face of the same glass, with light from the air, a coating reflects and passes there what it does here.'));
   out.classList.add('rt-lcond');
   return out;
 }
@@ -213,12 +217,12 @@ function plotsCard() {
   const series = [{ label: q + ', ' + deg(a0), cls: 's0', xs: C.nms, ys: C.R0.map(v => 100 * v) }];
   if (C.Rt) series.push({ label: q + ', ' + deg(spec.theta), cls: 's1', xs: C.nms, ys: C.Rt.map(v => 100 * v) });
   if (C.want) series.push({ label: 'target', cls: 'tgt', dash: true, xs: C.nms, ys: C.want.map(v => 100 * v) });
-  const all = series.flatMap(s => s.ys), lo = Math.min(...all);
+  const all = series.flatMap(s => s.ys).filter(isFinite), lo = Math.min(100, ...all);
   // R and A from nothing up; T down from 100 %, to a little below its lowest
-  const yr = q === 'T' ? [Math.max(0, Math.floor(lo - Math.max(0.5, 0.15 * (100 - lo)))), 100] : [0, Math.min(100, Math.max(0.5, 1.15 * Math.max(...all)))];
+  const yr = q === 'T' ? [Math.max(0, Math.floor(lo - Math.max(0.5, 0.15 * (100 - lo)))), 100] : [0, Math.min(100, Math.max(0.5, 1.15 * Math.max(0, ...all)))];
   const wrap = h('div', { class: 'rt-lpair' }), a = h('div'), b = h('div'); wrap.append(a, b);
   linePlotSvg(a, { id: 'band', label: Q + ' against wavelength', xTitle: 'Wavelength (nm)', yTitle: q + ' (%)', xName: 'nm', yUnit: '%', yr, series });
-  const angTop = q === 'A' ? Math.min(100, Math.max(0.5, 1.15 * 100 * Math.max(...C.A.s, ...C.A.p))) : 100;
+  const angTop = q === 'A' ? Math.min(100, Math.max(0.5, 1.15 * 100 * Math.max(...[...C.A.s, ...C.A.p].filter(isFinite)))) : 100;
   linePlotSvg(b, { id: 'angle', label: Q + ' against angle at ' + dsFmt(spec.design, 5) + ' nm', xTitle: 'Angle of incidence (°)', yTitle: q + ' (%)', xName: '°', yUnit: '%', xr: [0, 89], yr: [0, angTop],
     series: [{ label: q + 's', cls: 's0', xs: C.A.degs, ys: C.A.s.map(v => 100 * v) }, { label: q + 'p', cls: 's1', xs: C.A.degs, ys: C.A.p.map(v => 100 * v) }] });
   // under the wavelength plot: the band's mean, largest and smallest at each angle drawn
@@ -226,7 +230,7 @@ function plotsCard() {
   const bandRows = [[deg(a0), ...stat(C.R0).map(dsR)], ...(C.Rt ? [[deg(spec.theta), ...stat(C.Rt).map(dsR)]] : [])];
   const bare = ((spec.n0 - spec.ns) / (spec.n0 + spec.ns)) ** 2;
   a.append(miniTable('filmFigures', Q + ' over the band', ['Angle', q + ' mean (%)', q + ' max (%)', q + ' min (%)'], bandRows,
-    'Merit ' + dsFix(coatMerit(film.layers, spec), 3) + (q === 'A' ? '' : ' · bare substrate ' + dsR(q === 'T' ? 1 - bare : bare) + ' %')));
+    'Merit ' + dsFix(coatMerit(film.layers, spec), 3) + (q === 'A' ? '' : ' · bare substrate at λ₀ ' + dsR(q === 'T' ? 1 - bare : bare) + ' %')));
   // under the angle plot: s, p and their mean at λ₀, square on and at the angles judged
   const angs = [...new Set([0, a0, spec.theta])], ci = d => Math.cos(d * Math.PI / 180);
   const at = (d, pol) => {
@@ -298,7 +302,7 @@ const keepField = () => { try { localStorage.setItem(FIELD_KEY, JSON.stringify({
 /* the field for the coating here, at the wavelength and angle chosen (λ₀ and the smallest angle judged unless set) */
 export function filmField(f, o = {}) {
   const spec = filmSpec(f), nm = o.nm || spec.design, deg = o.deg !== undefined && o.deg !== null ? o.deg : spec.theta0 || 0, pol = o.pol || 's';
-  const F = stackField(f.layers, spec.n0, spec.ns, Math.cos(deg * Math.PI / 180), nm, pol);
+  const F = stackField(f.layers, spec.n0, coatNs(spec, nm), Math.cos(deg * Math.PI / 180), nm, pol);
   // each layer's peak, and where it sits; the field at the outer surface and at each interface
   const peaks = f.layers.map((L, j) => { let best = -1, at = 0; F.z.forEach((z, i) => { if (z >= F.bounds[j] - 1e-9 && z <= F.bounds[j + 1] + 1e-9 && F.E2[i] > best) { best = F.E2[i]; at = z; } }); return { layer: j + 1, E2: best, z: at }; });
   const edgeAt = z => { let best = 0; F.z.forEach((v, i) => { if (Math.abs(v - z) < Math.abs(F.z[best] - z)) best = i; }); return F.E2[best]; };
@@ -321,6 +325,7 @@ function fieldCard(spec) {
   out.querySelector('.film-tolline').replaceChildren('At', num(F.nm, v => { fieldView.nm = v > 0 ? v : null; }, 'Wavelength for the field (nm)'), 'nm,',
     num(F.deg, v => { fieldView.deg = Math.max(0, Math.min(89, v)); }, 'Angle of incidence for the field (degrees)'), '°,',
     dsSelect([['s', 's'], ['p', 'p']], F.pol, v => { fieldView.pol = v; keepField(); render(); }, 'Polarisation for the field'));
+  if (!isFinite(F.surface)) { out.append(h('p', { class: 'rt-lsub' }, film.spec.sub.glass + ' has no index at ' + dsFmt(F.nm, 5) + ' nm, so there is no field to show there.')); return out; }
   const pl = h('div'), top = Math.max(...F.E2);
   linePlotSvg(pl, { id: 'field', H: 190, label: '|E|² against depth at ' + dsFmt(F.nm, 5) + ' nm, ' + dsFmt(F.deg, 3) + '°, ' + F.pol + ' (1 = the incident wave)',
     xTitle: 'Depth from the outer surface (nm)', yTitle: '|E|²', xName: 'nm', yUnit: '', yr: [0, Math.max(0.5, 1.1 * top)], marks: F.bounds,
@@ -399,6 +404,7 @@ function yieldPart() {
 /* the run, JEKrayPro's as tolerancing is in JEKray */
 export function tolNow() {
   if (!film.layers.length) { toast('Add a layer first: there is nothing to tolerance', true); return null; }
+  if (!specKnown(filmSpec(film))) { toast(noIndex() + ': there is nothing to tolerance', true); return null; }
   if (!designPro('tolerance a coating')) return null;
   const result = filmTolerance(film.layers, filmSpec(film), film.tol);
   filmTol = { key: tolKey(), result };
@@ -412,6 +418,7 @@ let filmSearching = false;
 export async function searchNow(kind) {
   if (filmSearching) return null;
   if (!film.layers.some(L => !L.metal)) { toast('Add a dielectric layer first: there is nothing to search', true); return null; }
+  if (!specKnown(filmSpec(film))) { toast(noIndex() + ': there is nothing to search on', true); return null; }
   if (!designPro('optimise a coating')) return null;
   filmSearching = true;
   const btns = ['filmOptimise', 'filmNeedle', 'filmMaterials'].map(id => document.getElementById(id)).filter(Boolean);
@@ -430,6 +437,7 @@ export async function searchNow(kind) {
 /* the optimiser, JEKrayPro's: the thicknesses searched from where they stand */
 export function optimiseNow() {
   if (!film.layers.length) { toast('Add a layer first: there is nothing to optimise', true); return null; }
+  if (!specKnown(filmSpec(film))) { toast(noIndex() + ': there is nothing to optimise on', true); return null; }
   if (!designPro('optimise a coating')) return null;
   const o = coatOptimise(film.layers, filmSpec(film));
   edit(f => { f.layers = o.layers; });

@@ -5,7 +5,7 @@ permalink: /jek/docs/jekray/jekfilm/
 description: "The Coating designer, JEKray's thin-film coating designer (once called JEKfilm): a stack on a substrate, judged over a band of wavelengths and a range of angles, its thicknesses optimised, kept as a .coat file or in the cloud beside your benches."
 ---
 
-<p class="dx-lead">The Coating designer is JEKray's designer for thin-film coatings, once called JEKfilm. It designs one coating at a time: a stack of layers on a substrate, what it is for, what it reflects across the band and against the angle, and the thicknesses that do it best. It uses the thin-film model JEKray traces with, so a coating designed here behaves the same on a JEKray bench. Each coating is a **.coat** file; one saved as a **.jekfilm** before the rename still opens.</p>
+<p class="dx-lead">The Coating designer is JEKray's designer for thin-film coatings, once called JEKfilm. It designs one coating at a time: a stack of layers on a substrate, what it is for, what it reflects across the band and against the angle, and the thicknesses that do it best. It uses the thin-film model JEKray traces with, with the substrate's index at each wavelength as the bench takes it, so on a face of the same glass, with light from the air, a coating reflects and passes on a JEKray bench what it does here. Each coating is a **.coat** file; one saved as a **.jekfilm** before the rename still opens.</p>
 
 Open it at [jeksys.net/jek/tools/jekfilm.html](/jek/tools/jekfilm.html), from [JEKsuite](/jek/docs/jekray/jeksuite/) (**New › Coating**, or **Coating designer** under JEKray in its left-hand list), or from JEKray: **Tools › Coating designer…**, or a face's **Design a coating…**. It opens in a tab of its own, reused each time.
 
@@ -20,7 +20,7 @@ The **Design** table on the left says what the stack is for and the light it is 
 - **Target**: anti-reflection (nothing reflected), a high reflector (everything reflected), a beam splitter (with the reflectance wanted), or a dichroic edge (with the wavelength it turns at and which side passes).
 - **Reference λ₀**: the design wavelength, where quarter waves are counted. **Band from** and **Band to**: the wavelengths the stack is judged over. **Angles**: either **Up to** a largest angle of incidence (from square on), or **A band** of angles, from one to another (a beam splitter at 40° to 50°, say). **Polarisation**: s, p or their mean.
 - **Incident medium n**: the index in front (1 for air, about 1.33 for water).
-- **Substrate**: N-BK7, fused silica, B270, the flints, CaF2, MgF2, sapphire, and ZnSe, silicon and germanium for the infrared, each with its dispersion (its index at λ₀ is shown, and the share of the light 10 mm of it absorbs there, by its maker's transmission table), or an index of your own. The Coating designer says when the substrate is not transparent at λ₀.
+- **Substrate**: N-BK7, fused silica, B270, the flints, CaF2, MgF2, sapphire, and ZnSe, silicon and germanium for the infrared, each with its dispersion: every curve, limit, tolerance run and optimisation takes the glass's index at each wavelength (its index at λ₀ is shown, and the share of the light 10 mm of it absorbs there, by its maker's transmission table), or an index of your own, the same at every wavelength. The Coating designer says when the substrate is not transparent at λ₀ or over all of the band, and gives no figure where the glass's formula gives no index.
 
 ## Reflectance, transmittance and absorption
 
@@ -28,11 +28,13 @@ The switch above the plots shows **Reflectance** R, **Transmittance** T (what on
 
 The reflectance against wavelength (at the smallest angle judged, at the largest, and the target dashed), and against the angle of incidence at λ₀, s and p. Move the pointer over a plot to read its values.
 
-Under the plots, the figures: the mean and largest reflectance over the band at the smallest angle judged, and at the largest when they differ; the reflectance at λ₀; the bare substrate's; and the merit, the mean square of the reflectance against its target over the band and the angles.
+Under the plots, the figures: the mean and largest reflectance over the band at the smallest angle judged, and at the largest when they differ; the reflectance at λ₀; the bare substrate's at λ₀; and the merit, the mean square of the reflectance against its target over the band and the angles.
 
 ## Layers
 
 The table lists the stack from the incident medium down to the substrate: each layer's material (MgF2, SiO2, Al2O3, a mid index, ZrO2, Ta2O5, TiO2, an index of your own, or a metal: silver, aluminium or gold), its index, its physical thickness in nanometres and its optical thickness in quarter waves at λ₀, with the total thickness underneath. **λ/4** makes a layer a quarter wave and **✕** removes it; **All quarter waves** does every layer; **Add layer** adds one; **Preset…** puts in a single MgF2 layer, a two-layer V-coat, a three-layer broadband AR, a three-layer 50:50 splitter or a six-pair high reflector, each for λ₀, or a metal mirror: protected silver or aluminium (a half-wave SiO2 overcoat), enhanced aluminium (a quarter-wave pair on it) or bare gold.
+
+A dielectric layer's index is one number, the same at every wavelength.
 
 **Metal layers** absorb. Each takes its complex index n − ik at every wavelength from measured data: silver and gold from Johnson and Christy (Phys. Rev. B 6, 4370, 1972, to 1.94 µm), aluminium from Rakić (Appl. Opt. 34, 4755, 1995, to 20 µm), through the refractiveindex.info database. The table shows a metal's n − ik at λ₀ in place of its index, and no quarter waves; the optimiser works its thickness in nanometres. A thick film reflects as the bulk metal does, and what a stack neither reflects nor passes is absorbed, on a JEKray face too.
 

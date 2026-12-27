@@ -33,8 +33,8 @@ export function linePlotSvg(parent, o) {
   svg.append(grid, axes, sv('defs', null, sv('clipPath', { id: 'clip' + o.id }, sv('rect', { x: L, y: T, width: W - L - R, height: H - B - T }))));
   const lines = sv('g', { 'clip-path': `url(#clip${o.id})` });
   for (const s of o.series) {
-    let d = '';
-    s.xs.forEach((x, i) => { const y = s.ys[i]; if (isFinite(y)) d += (d ? 'L' : 'M') + X(x).toFixed(1) + ' ' + Y(Math.min(yr[1] * 2, y)).toFixed(1); });
+    let d = '', on = false;   // (a value missing breaks the line)
+    s.xs.forEach((x, i) => { const y = s.ys[i], was = on; on = isFinite(y); if (on) d += (was ? 'L' : 'M') + X(x).toFixed(1) + ' ' + Y(Math.min(yr[1] * 2, y)).toFixed(1); });
     lines.append(sv('path', { d, class: 'line ' + (s.cls || ''), 'stroke-dasharray': s.dash ? '5 4' : null }));
   }
   const cursor = sv('line', { class: 'cursor', y1: T, y2: H - B, visibility: 'hidden' });
@@ -46,7 +46,7 @@ export function linePlotSvg(parent, o) {
     if (x < xr[0] || x > xr[1]) { cursor.setAttribute('visibility', 'hidden'); return; }
     cursor.setAttribute('x1', X(x)); cursor.setAttribute('x2', X(x)); cursor.setAttribute('visibility', 'visible');
     const at = s => { let best = 0; s.xs.forEach((v, i) => { if (Math.abs(v - x) < Math.abs(s.xs[best] - x)) best = i; }); return s.ys[best]; };
-    read.textContent = (o.xName || 'x') + ' ' + (+x.toPrecision(5)) + ': ' + o.series.filter(s => !s.dash).map(s => s.label + ' ' + (+at(s).toPrecision(3)) + (o.yUnit || '')).join(', ');
+    read.textContent = (o.xName || 'x') + ' ' + (+x.toPrecision(5)) + ': ' + o.series.filter(s => !s.dash).map(s => s.label + ' ' + (isFinite(at(s)) ? +at(s).toPrecision(3) + (o.yUnit || '') : '—')).join(', ');
   });
   svg.addEventListener('pointerleave', () => { cursor.setAttribute('visibility', 'hidden'); read.textContent = ' '; });
   parent.append(h('figure', { class: 'film-fig' }, h('figcaption', null, o.label), svg, key, read));

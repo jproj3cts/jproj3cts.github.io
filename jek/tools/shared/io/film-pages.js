@@ -54,7 +54,8 @@ function splot(pg, x0, w, h, o) {
   stext(g, o.yTitle, x0, y0 - 1, { size: 7.5, ink: FP_SOFT });
   for (const s of o.series) {
     g.strokeStyle = s.ink; g.lineWidth = s.dash ? 0.7 : 1.2; g.setLineDash(s.dash ? [3, 2] : []); g.beginPath();
-    s.xs.forEach((xv, i) => { const yv = Math.max(o.yr[0], Math.min(o.yr[1], s.ys[i])); if (i) g.lineTo(X(xv), Y(yv)); else g.moveTo(X(xv), Y(yv)); });
+    let on = false;   // (a value missing breaks the line)
+    s.xs.forEach((xv, i) => { const was = on, yv = Math.max(o.yr[0], Math.min(o.yr[1], s.ys[i])); on = isFinite(yv); if (!on) return; if (was) g.lineTo(X(xv), Y(yv)); else g.moveTo(X(xv), Y(yv)); });
     g.stroke(); g.setLineDash([]);
   }
   let kx = x0 + L;
@@ -62,7 +63,7 @@ function splot(pg, x0, w, h, o) {
 }
 /* a layer's material as the maker reads it: MgF2, Ta2O5…, a metal by name, or an index of one's own */
 const smat = L => (L.metal ? METAL_NAMES[L.metal] + ' (' + L.metal + ')' : ((COAT_MATERIALS.find(m => Math.abs(+m[0] - L.n) < 1e-9) || [0, 'n = ' + L.n])[1]).replace(/ \([\d.]+\)$/, ''));
-const spct = v => (v >= 10 ? v.toFixed(2) : v >= 0.01 ? v.toFixed(3) : v.toExponential(2));
+const spct = v => (!isFinite(v) ? '—' : v >= 10 ? v.toFixed(2) : v >= 0.01 ? v.toFixed(3) : v.toExponential(2));
 /* Return two drawing records for the app’s PDF writer. */
 export function filmSpecRecs(PageContext, f, o) {
   o = o || {};
@@ -73,13 +74,13 @@ export function filmSpecRecs(PageContext, f, o) {
   shead(p1, 'Coating and substrate');
   stable(p1, [{ label: 'Item', w: 170 }, { label: 'Requirement', w: 329 }], [
     ['Coating', FILM_TARGETS[s.target] + ', ' + f.layers.length + (f.layers.length === 1 ? ' layer' : ' layers') + ' (design on page 2)'],
-    ['Substrate', subLabelOf(f.spec.sub) + ', n = ' + s.ns.toFixed(4) + ' at ' + s.design + ' nm'], ['Incident medium', 'n = ' + s.n0]]);
+    ['Substrate', subLabelOf(f.spec.sub) + (isFinite(s.ns) ? ', n = ' + s.ns.toFixed(4) + ' at ' + s.design + ' nm' + (s.nsAt && s.hi > s.lo && isFinite(s.nsAt(s.lo)) && isFinite(s.nsAt(s.hi)) ? ', ' + s.nsAt(s.lo).toFixed(4) + ' to ' + s.nsAt(s.hi).toFixed(4) + ' over ' + s.lo + '–' + s.hi + ' nm' : '') : ', no index at ' + s.design + ' nm')], ['Incident medium', 'n = ' + s.n0]]);
   shead(p1, 'Performance');
   spara(p1, 'One coated surface at ' + angles + ' angle of incidence, ' + pol + ' polarisation: its reflectance R, and its transmittance T into the substrate. The coating is accepted when each limit below is met over its band.');
   p1.y += 4;
   const rows = makeLimits(f, s, M);
   stable(p1, [{ label: 'Quantity', w: 150 }, { label: 'Band', w: 120 }, { label: 'Limit', w: 90, align: 'right', mono: true }, { label: 'Design gives', w: 90, align: 'right', mono: true }, { label: '', w: 49 }],
-    rows.map(r => [r.label + ' (%)', r.where, (r.op === 'le' ? '<= ' : '>= ') + r.value, spct(r.design), r.ok ? 'met' : 'NOT MET']));
+    rows.map(r => [r.label + ' (%)', r.where, (r.op === 'le' ? '<= ' : '>= ') + (isFinite(r.value) ? r.value : '—'), spct(r.design), r.ok ? 'met' : isFinite(r.design) ? 'NOT MET' : '—']));
   shead(p1, 'Durability');
   spara(p1, MAKE_DURABILITY[M.durability] + '.');
   shead(p1, 'Verification');
@@ -97,8 +98,8 @@ export function filmSpecRecs(PageContext, f, o) {
   const series = [{ label: 'R at ' + s.theta0 + '°', ink: '#0077a8', xs: C.nms, ys: C.R0.map(v => 100 * v) }];
   if (C.Rt) series.push({ label: 'R at ' + s.theta + '°', ink: '#d9531e', xs: C.nms, ys: C.Rt.map(v => 100 * v) });
   for (const r of rows) series.push({ label: r === rows[0] ? 'limits' : '', ink: '#888', dash: true, xs: [s.lo, s.hi], ys: [r.value, r.value] });
-  const top = Math.min(100, Math.max(0.5, 1.15 * Math.max(...series.flatMap(q => q.ys))));
-  splot(p2, FP_M, 240, 190, { title: 'Reflectance against wavelength', xTitle: 'wavelength (nm)', yTitle: 'R (%)', xr: [s.lo, s.hi], yr: [s.target === 'hr' ? Math.max(0, Math.floor(Math.min(...C.R0) * 100 - 1)) : 0, top], series });
+  const top = Math.min(100, Math.max(0.5, 1.15 * Math.max(...series.flatMap(q => q.ys).filter(isFinite))));
+  splot(p2, FP_M, 240, 190, { title: 'Reflectance against wavelength', xTitle: 'wavelength (nm)', yTitle: 'R (%)', xr: [s.lo, s.hi], yr: [s.target === 'hr' ? Math.max(0, Math.floor(Math.min(1, ...C.R0.filter(isFinite)) * 100 - 1)) : 0, top], series });
   splot(p2, FP_M + 259, 240, 190, { title: 'Reflectance against angle at ' + s.design + ' nm', xTitle: 'angle of incidence (deg)', yTitle: 'R (%)', xr: [0, 89], yr: [0, 100],
     series: [{ label: 'Rs', ink: '#0077a8', xs: C.A.degs, ys: C.A.s.map(v => 100 * v) }, { label: 'Rp', ink: '#d9531e', xs: C.A.degs, ys: C.A.p.map(v => 100 * v) }] });
   p2.y += 222;

@@ -1,4 +1,4 @@
-import { COAT_POINTS, stackR } from './coatdesign.js';
+import { COAT_POINTS, coatNs, stackR } from './coatdesign.js';
 import { stackT } from './face-pol.js';
 import { cabs2 } from './numeric.js';
 
@@ -29,7 +29,7 @@ export function normMake(m) {
    them round for light from the glass, its layers being listed from the air). The field's |t|² times n cos θ beyond over
    n cos θ before; past the critical angle nothing */
 export function surfaceT(layers, spec, ci, nm, pol = spec.pol) {
-  const n0 = spec.n0, ns = spec.ns, k = 1 - (n0 / ns) * (n0 / ns) * (1 - ci * ci);
+  const n0 = spec.n0, ns = coatNs(spec, nm), k = 1 - (n0 / ns) * (n0 / ns) * (1 - ci * ci);
   if (k <= 0) return 0;
   const norm = ns * Math.sqrt(k) / (n0 * ci), T = q => cabs2(stackT(layers, n0, ns, ci, nm, q)) * norm;
   return pol === 's' || pol === 'p' ? T(pol) : (T('s') + T('p')) / 2;
@@ -42,7 +42,7 @@ function sampleR(layers, spec, keep, kind) {
     if (keep && !keep(nm)) continue;
     for (let j = 0; j < nA; j++) {
       const a = spec.theta0 + (spec.theta - spec.theta0) * (nA > 1 ? j / (nA - 1) : 0), ci = Math.cos(a * Math.PI / 180);
-      out.push(kind === 'T' ? surfaceT(layers, spec, ci, nm) : stackR(layers, spec.n0, spec.ns, ci, nm, spec.pol));
+      out.push(kind === 'T' ? surfaceT(layers, spec, ci, nm) : stackR(layers, spec.n0, coatNs(spec, nm), ci, nm, spec.pol));
     }
   }
   return out;
@@ -118,7 +118,7 @@ export function drawingNote(f, spec, make) {
   const aoi = spec.theta > spec.theta0 ? spec.theta0 + '°–' + spec.theta + '°' : spec.theta0 + '°';
   const lines = rows.map(r => {
     const [q, kind] = r.label.split(' '), sym = q === 'T' ? 'τ(λ)' : 'ρ(λ)', range = r.where.replace(/^(\d+)–(\d+) nm$/, '$1 nm ≤ λ ≤ $2 nm');
-    return (kind === 'mean' ? 'mean ' : '') + sym + ' ' + (r.op === 'le' ? '≤' : '≥') + ' ' + r.value + ' %, ' + range + ', AOI ' + aoi + ', ' + pol;
+    return (kind === 'mean' ? 'mean ' : '') + sym + ' ' + (r.op === 'le' ? '≤' : '≥') + ' ' + (isFinite(r.value) ? r.value : '—') + ' %, ' + range + ', AOI ' + aoi + ', ' + pol;
   });
   return ['Coating (λ in a circle on the surface), to ISO 9211:', ...lines, 'Durability: ' + MAKE_DURABILITY[(make && make.durability) || 'mil-48497'].split(':')[0]];
 }

@@ -16,17 +16,23 @@ export const COAT_TARGETS = { ar: 'Anti-reflection', hr: 'High reflector', split
 const clampN = (v, lo, hi, d) => (isFinite(+v) ? Math.min(hi, Math.max(lo, +v)) : d);
 /* the specification, normalised: the medium's index n0, the substrate's ns, the band lo to hi (nm), the angles theta0
    (0 unless given: JEKfilm's band of angles) to theta (degrees), the polarisation judged ('avg' of s and p, 's' or 'p'), the design wavelength (nm; the band's middle
-   when left out), and for a splitter its reflectance (%), for an edge the wavelength it turns at and which side passes */
+   when left out), and for a splitter its reflectance (%), for an edge the wavelength it turns at and which side passes.
+   A substrate with dispersion gives nsAt too, its index at any nm (JEKfilm's glasses, core/film.js filmSpec): every
+   figure over the band then takes it there, and ns is its value at the design wavelength */
 export function coatSpec(o) {
   o = o || {};
   const target = COAT_TARGETS[o.target] ? o.target : 'ar';
   const lo = clampN(o.lo, 100, 1e9, target === 'rf' ? 11.5e6 : 450), hi = Math.max(lo, clampN(o.hi, 100, 1e9, target === 'rf' ? 13.5e6 : 650));
   const theta = clampN(o.theta, 0, 89, 0);
-  return { target, n0: clampN(o.n0, 1, 20, 1), ns: clampN(o.ns, 1, 20, 1.5168), lo, hi, theta, theta0: Math.min(theta, clampN(o.theta0, 0, 89, 0)), pol: ['s', 'p'].includes(o.pol) ? o.pol : 'avg',
+  return { ...(typeof o.nsAt === 'function' ? { nsAt: o.nsAt } : {}), target, n0: clampN(o.n0, 1, 20, 1), ns: clampN(o.ns, 1, 20, 1.5168), lo, hi, theta, theta0: Math.min(theta, clampN(o.theta0, 0, 89, 0)), pol: ['s', 'p'].includes(o.pol) ? o.pol : 'avg',
     design: clampN(o.design, 100, 1e9, (lo + hi) / 2), R: clampN(o.R, 0, 100, 50), edge: clampN(o.edge, 100, 1e9, (lo + hi) / 2), passBelow: o.passBelow !== false };
 }
-/* the stack's power reflectance from n0 into ns at cosine ci and wavelength nm, for the polarisation asked */
+/* the substrate's index at nm */
+export const coatNs = (spec, nm) => (spec.nsAt ? spec.nsAt(nm) : spec.ns);
+/* the stack's power reflectance from n0 into ns at cosine ci and wavelength nm, for the polarisation asked; not a
+   number where the substrate has no index (stackAmp gives 0 there, as for a stack that divides by nothing) */
 export function stackR(layers, n0, ns, ci, nm, pol) {
+  if (Number.isNaN(ns)) return NaN;
   const r = p => cabs2(stackAmp(layers, n0, ns, ci, nm, p));
   return pol === 's' ? r('s') : pol === 'p' ? r('p') : (r('s') + r('p')) / 2;
 }
@@ -54,8 +60,8 @@ export function coatMerit(layers, spec, nW = 41, nA = 5) {
   let sum = 0, cnt = 0;
   for (const nm of nms) {
     if (spec.target === 'edge' && Math.abs(nm - spec.edge) < 0.02 * spec.edge) continue;
-    const want = coatWant(spec, nm);
-    for (const ci of cis) { const e = stackR(layers, spec.n0, spec.ns, ci, nm, spec.pol) - want; sum += e * e; cnt++; }
+    const want = coatWant(spec, nm), ns = coatNs(spec, nm);
+    for (const ci of cis) { const e = stackR(layers, spec.n0, ns, ci, nm, spec.pol) - want; sum += e * e; cnt++; }
   }
   return cnt ? sum / cnt : 0;
 }
@@ -65,7 +71,7 @@ export const COAT_POINTS = 121;
 /* the reflectance across the band at an angle (degrees), N points: { nms, R } */
 export function coatCurve(layers, spec, deg, N = COAT_POINTS) {
   const ci = Math.cos((deg || 0) * Math.PI / 180), nms = [], R = [];
-  for (let i = 0; i < N; i++) { const nm = spec.lo + (spec.hi - spec.lo) * i / (N - 1); nms.push(nm); R.push(stackR(layers, spec.n0, spec.ns, ci, nm, spec.pol)); }
+  for (let i = 0; i < N; i++) { const nm = spec.lo + (spec.hi - spec.lo) * i / (N - 1); nms.push(nm); R.push(stackR(layers, spec.n0, coatNs(spec, nm), ci, nm, spec.pol)); }
   return { nms, R };
 }
 /* the reflectance against the angle at the design wavelength, s and p: { degs, s, p } */

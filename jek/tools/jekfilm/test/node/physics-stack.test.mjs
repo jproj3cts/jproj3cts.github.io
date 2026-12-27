@@ -3,8 +3,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as F from '../../../shared/core/film.js';
-import { stackR } from '../../../shared/core/coatdesign.js';
-import { surfaceT } from '../../../shared/core/film-make.js';
+import { coatAngles, coatCurve, coatMerit, coatOptimise, coatSpec, coatSummary, stackR } from '../../../shared/core/coatdesign.js';
+import { makeLimits, surfaceT } from '../../../shared/core/film-make.js';
 import { metalNK } from '../../../shared/core/metals.js';
 import { seededRng } from '../../../shared/core/numeric.js';
 
@@ -27,6 +27,10 @@ function other(n0, ns, layers, nm, deg, pol) {
   }
   return { R: abs2(div(M[2], M[0])), T: q[q.length - 1].re / q[0].re / abs2(M[0]) };
 }
+// the glasses' published Sellmeier coefficients, typed in here
+const GLASS = { 'N-BK7': [1.03961212, 0.231792344, 1.01046945, 0.00600069867, 0.0200179144, 103.560653], 'N-SF11': [1.73759695, 0.313747346, 1.89878101, 0.013188707, 0.0623068142, 155.23629],
+  'Fused silica': [0.6961663, 0.4079426, 0.8974794, 0.0684043 ** 2, 0.1162414 ** 2, 9.896161 ** 2] };
+const glassN = (g, nm) => { const c = GLASS[g], x = (nm / 1000) ** 2; return Math.sqrt(1 + [0, 1, 2].reduce((a, i) => a + c[i] * x / (x - c[i + 3]), 0)); };
 const pick = (rnd, a) => a[Math.floor(rnd() * a.length)];
 /* a stack from the generator: up to eight layers, some of them metal, in an incident medium above or below the substrate */
 function aStack(rnd, sub) {
@@ -53,4 +57,67 @@ test('light leaving glass: 1.38, 100 nm then 2.10, 65 nm between 1.52 and air pa
   const f = F.normFilm({ spec: { sub: { n: 1 }, n0: 1.52, design: 550 }, layers: [{ n: 1.38, d: 100 }, { n: 2.1, d: 65 }] }), s = F.filmSpec(f);
   assert.ok(Math.abs(100 * stackR(f.layers, 1.52, 1, 1, 550, 'avg') - 31.08) < 0.01);
   assert.ok(Math.abs(100 * surfaceT(f.layers, s, 1, 550) - 68.92) < 0.01, String(100 * surfaceT(f.layers, s, 1, 550)));
+});
+/* the second calculation over a band: R and T (0 to 1) at N wavelengths and the angles given, the glass's index at each */
+function band(f, degs, N = 121) {
+  const { lo, hi, n0, pol, sub } = f.spec, R = [], T = [];
+  for (let i = 0; i < N; i++) for (const deg of degs) {
+    const nm = lo + (hi - lo) * i / (N - 1), w = (pol === 'avg' ? ['s', 'p'] : [pol]).map(p => other(n0, glassN(sub.glass, nm), seen(f, nm), nm, deg, p));
+    R.push(w.reduce((a, x) => a + x.R, 0) / w.length); T.push(w.reduce((a, x) => a + x.T, 0) / w.length);
+  }
+  return { R, T };
+}
+const mean = a => a.reduce((x, y) => x + y, 0) / a.length, near = (a, b, tol, said) => assert.ok(Math.abs(a - b) < tol, said + ': ' + a + ' against ' + b);
+
+test('on a glass, the curves, the merit and the limits take its index at each wavelength: 60 random stacks against the second calculation', async () => {
+  const { filmTolerance } = await import('../../../shared/core/film-tol.js');
+  const rnd = seededRng(5);
+  for (let i = 0; i < 60; i++) {
+    const f = aStack(rnd, { glass: pick(rnd, Object.keys(GLASS)) });
+    f.spec.theta = pick(rnd, [0, 30, 60]);
+    const s = F.filmSpec(f), C = F.filmCurves(f), said = JSON.stringify(f.spec) + JSON.stringify(f.layers), at0 = band(f, [0]);
+    C.R0.forEach((r, k) => near(r, at0.R[k], 1e-6, 'R square on at ' + C.nms[k] + ' ' + said));
+    C.nms.forEach((nm, k) => near(surfaceT(f.layers, s, 1, nm), at0.T[k], 1e-6, 'T square on at ' + nm + ' ' + said));
+    if (C.Rt) { const w = band(f, [f.spec.theta]).R; C.Rt.forEach((r, k) => near(r, w[k], 1e-6, 'R at the largest angle ' + said)); }
+    // the angles at λ₀, the merit (41 wavelengths, five angles) and the limits (121 wavelengths, five angles)
+    const degs = f.spec.theta ? [0, 1, 2, 3, 4].map(k => f.spec.theta * k / 4) : [0], all = band(f, degs), n = glassN(f.spec.sub.glass, s.design), A = coatAngles(f.layers, s);
+    near(A.p[60], other(s.n0, n, seen(f, s.design), s.design, A.degs[60], 'p').R, 1e-6, 'R p at an angle ' + said);
+    near(coatMerit(f.layers, s), mean(band(f, degs, 41).R.map(r => r * r)), 1e-6, 'the merit ' + said);
+    const L = Object.fromEntries(makeLimits(f, s, f.make).map(r => [r.key, r.design]));
+    near(L.mean, 100 * mean(all.R), 1e-4, 'Make it, R mean ' + said); near(L.max, 100 * Math.max(...all.R), 1e-4, 'Make it, R max ' + said); near(L.tmean, 100 * mean(all.T), 1e-4, 'Make it, T mean ' + said);
+    near(filmTolerance(f.layers, s, { runs: 10 }).mean.nominal, mean(at0.R), 1e-6, 'the tolerance run, R mean ' + said);
+    near(coatSummary(f.layers, s).mean, mean(at0.R), 1e-6, 'the summary ' + said);
+  }
+});
+test('bare N-SF11 reflects 8.113% over 400 to 700 nm and a quarter wave of MgF2 on N-BK7 1.357% over 450 to 650; the optimiser and the field see the same glass', async () => {
+  const { stackField } = await import('../../src/core/film-field.js');
+  const bare = F.normFilm({ spec: { sub: { glass: 'N-SF11' }, lo: 400, hi: 700, design: 550 } }), one = F.newFilm();
+  near(100 * coatSummary([], F.filmSpec(bare)).mean, 8.113, 1e-3, 'bare N-SF11');
+  near(100 * coatSummary(one.layers, F.filmSpec(one)).mean, 1.357, 1e-3, 'MgF2 on N-BK7');
+  const f = F.normFilm({ spec: { sub: { glass: 'N-SF11' }, lo: 400, hi: 700 }, layers: F.filmPreset('vcoat', 550) }), s = F.filmSpec(f), o = coatOptimise(f.layers, s);
+  near(o.before, mean(band(f, [0], 41).R.map(r => r * r)), 1e-9, 'the optimiser’s merit before');
+  near(o.after, mean(band({ ...f, layers: o.layers }, [0], 41).R.map(r => r * r)), 1e-9, 'and after');
+  // the field that reaches the substrate, n |E|², is what is not reflected, at 400 nm as at λ₀
+  const E = stackField(f.layers, 1, s.nsAt(400), 1, 400, 's').E2; near(glassN('N-SF11', 400) * E[E.length - 1], 1 - band({ ...f, spec: { ...f.spec, hi: 400 } }, [0], 2).R[0], 1e-9, 'the field at 400 nm');
+  const src = (await import('node:fs')).readFileSync(new URL('../../src/ui/designer.js', import.meta.url), 'utf8');
+  assert.match(src, /stackField\(f\.layers, spec\.n0, coatNs\(spec, nm\),/, 'and the page asks for it there');
+});
+test('each wavelength’s index is worked out once; a plain ns (the RF designer’s) is one index throughout, as it was', () => {
+  const s = F.filmSpec(F.newFilm()), a = s.nsAt(612.5);
+  assert.equal(a, F.subIndex({ glass: 'N-BK7' }, 612.5)); assert.equal(s.nsAt(s.design), s.ns);
+  assert.equal(F.filmSpec(F.normFilm({ spec: { sub: { n: 1.62 } } })).nsAt, undefined, 'an index of one’s own is a plain ns');
+  const rf = coatSpec({ target: 'rf', ns: 1.59, lo: 11.5e6, hi: 13.5e6 });
+  assert.ok(!('nsAt' in rf));
+  const L = [{ n: 1.26, d: 2.5e6 }]; coatCurve(L, rf, 20).R.forEach((r, i) => assert.equal(r, stackR(L, 1, 1.59, Math.cos(20 * Math.PI / 180), coatCurve(L, rf, 20).nms[i], 'avg')));
+});
+test('where a glass has no index, no figure: germanium below 0.4 µm and by its resonance at 1.18 µm, a catalogue glass far past its formula', async () => {
+  const { drawingNote } = await import('../../../shared/core/film-make.js');
+  const ge = F.normFilm({ spec: { sub: { glass: 'Germanium' }, lo: 380, hi: 700, design: 390 }, layers: [{ n: 1.38, d: 100 }] }), s = F.filmSpec(ge);
+  assert.ok(Number.isNaN(s.ns) && !F.specKnown(s) && Number.isNaN(coatMerit(ge.layers, s)));
+  const C = F.filmCurves(ge); assert.ok(Number.isNaN(C.R0[0]) && isFinite(C.R0[120]), 'the curve is there where the glass has an index');
+  for (const r of makeLimits(ge, s, ge.make)) assert.ok(Number.isNaN(r.value) && Number.isNaN(r.design) && !r.ok, r.label + ' ' + r.value);
+  assert.ok(drawingNote(ge, s, ge.make).slice(1, 4).every(l => /[≤≥] — %/.test(l)));
+  assert.ok(!F.specKnown(F.filmSpec(F.normFilm({ spec: { sub: { glass: 'Germanium' }, lo: 1100, hi: 1300 } }))));
+  assert.ok(F.specKnown(F.filmSpec(F.normFilm({ spec: { sub: { glass: 'Germanium' }, lo: 8000, hi: 12000 } }))));
+  assert.ok(F.specKnown(F.filmSpec(F.normFilm({ spec: { sub: { glass: 'S-LAH64' }, lo: 400, hi: 700 } }))));
 });

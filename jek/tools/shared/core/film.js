@@ -1,8 +1,8 @@
 import { coatPreset, qwot } from './coatings.js';
-import { coatAngles, coatCurve, coatSpec, coatToStack, coatWant } from './coatdesign.js';
+import { COAT_POINTS, coatAngles, coatCurve, coatNs, coatSpec, coatToStack, coatWant } from './coatdesign.js';
 import { METAL_NK } from './metals.js';
 import { CATALOG } from './glass-catalog.js';
-import { catalogN, catalogRange, glassAlpha, transRange } from './glass-cat.js';
+import { catalogIndex, catalogN, catalogRange, glassAlpha, transRange } from './glass-cat.js';
 import { normFilmTol } from './film-tol.js';
 import { normMake } from './film-make.js';
 
@@ -86,11 +86,24 @@ export function normFilm(d) {
 export function newFilm(name) {
   return normFilm({ name: name || 'Untitled coating', spec: { target: 'ar', lo: 450, hi: 650, design: 550 }, layers: coatPreset('mgf2', 550) });
 }
-/* the spec as JEKray's coat designer takes it (core/coatdesign.js coatSpec), the substrate's index at the design wavelength */
-export function filmSpec(f) {
-  const s = f.spec;
-  return coatSpec({ target: s.target, n0: s.n0, ns: subIndex(s.sub, s.design), lo: s.lo, hi: s.hi, theta0: s.theta0, theta: s.theta, pol: s.pol, design: s.design, R: s.R, edge: s.edge, passBelow: s.passBelow });
+/* the substrate's index at nm where it has one, else not a number: past a glass's own resonances its formula gives none
+   (n squared under 0), or one no material has (over 20, beside a resonance) */
+export function subIndexOr(sub, nm) {
+  const row = sub && sub.glass && !FILM_GLASSES[sub.glass] ? CATALOG[sub.glass] : null, n = row ? catalogIndex(row, nm / 1000, true) : subIndex(sub, nm);
+  return n >= 1 && n <= 20 ? n : NaN;
 }
+/* the spec as JEKray's coat designer takes it (core/coatdesign.js coatSpec): ns the substrate's index at the design
+   wavelength and, for a glass, nsAt its index at any, each wavelength's worked out once (the optimiser asks for the
+   same few thousands of times). Where the glass has no index neither has the spec, and no figure comes of it */
+export function filmSpec(f) {
+  const s = f.spec, known = new Map();
+  const nsAt = nm => { let n = known.get(nm); if (n === undefined) known.set(nm, n = subIndexOr(s.sub, nm)); return n; };
+  const out = coatSpec({ target: s.target, n0: s.n0, ns: s.sub.glass ? undefined : s.sub.n, ...(s.sub.glass ? { nsAt } : {}), lo: s.lo, hi: s.hi, theta0: s.theta0, theta: s.theta, pol: s.pol, design: s.design, R: s.R, edge: s.edge, passBelow: s.passBelow });
+  if (s.sub.glass) out.ns = nsAt(s.design);
+  return out;
+}
+/* whether the substrate has an index at every wavelength the band's figures are read at */
+export const specKnown = spec => { for (let i = 0; i < COAT_POINTS; i++) if (!isFinite(coatNs(spec, spec.lo + (spec.hi - spec.lo) * i / (COAT_POINTS - 1)))) return false; return isFinite(spec.ns); };
 /* a substrate in words: its glass, or its index */
 export const subLabelOf = sub => (sub && sub.glass ? sub.glass : 'n ' + (+(sub && sub.n) || 1.5));
 /* the presets: a starting stack for the design wavelength */

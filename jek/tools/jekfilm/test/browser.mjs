@@ -84,6 +84,18 @@ export async function check(pw, base, shots) {
         const was = await box().inputValue(), set = await put('0.7'), nil = await put('0'), gone = await put('');
         ok('A limit’s box emptied goes back to the design’s limit', set[0] === '0.7' && /:0\.7}$/.test(set[1]) && nil[0] === '0' && /:0}$/.test(nil[1]) && was !== '0.7' && gone[0] === was && gone[1] === '{}', JSON.stringify([was, set, nil, gone]));
       }
+      // a glass with no index in the band: its warning, and no number in any figure of the band, on the page, the note or the file
+      {
+        const none = await p.evaluate(async () => {
+          const J = window.JEKfilm, was = J.film(), out = {}, cells = s => [...document.querySelectorAll(s)].map(x => x.textContent);
+          J.load({ format: 'jekfilm', version: 1, name: 'Ge', spec: { target: 'ar', sub: { glass: 'Germanium' }, lo: 380, hi: 390, design: 385 }, layers: [{ n: 1.38, d: 100 }] });
+          J.tab('design'); out.warn = !!document.getElementById('filmNoIndex'); out.figs = cells('#filmFigures td.mono, #filmAngleFigures td.mono'); out.foot = document.querySelector('#filmFigures tfoot').textContent;
+          J.tab('tolerance'); out.run = J.tolerance(); J.tab('make'); out.design = cells('#filmLimits td.mono'); out.limits = [...document.querySelectorAll('#filmLimits input')].map(i => i.value); out.note = document.getElementById('filmDrawingNote').textContent;
+          out.csv = J.csv().split('\r\n')[1]; out.pdf = await (await J.specPdf({ raw: true })).text(); out.nan = /NaN|Infinity/.test(document.body.innerText + out.note + J.csv() + out.pdf); delete out.pdf;
+          J.load(was); return out;
+        });
+        ok('No index in the band: said, and nothing printed as a number', none.warn && [...none.figs, ...none.design].every(t => t === '—') && /Merit — /.test(none.foot) && !none.run && none.limits.every(v => v === '') && /≤ — %/.test(none.note) && none.csv === '380,,0' && !none.nan, JSON.stringify(none));
+      }
       const pdf = await p.evaluate(async () => await (await window.JEKfilm.specPdf({ raw: true })).text());
       ok('The coating specification: a two-page PDF with the order and the design', /^%PDF-1\.4/.test(pdf) && (pdf.match(/\/Type\s*\/Page\b/g) || []).length === 2 && pdf.includes('(Coating specification)') && pdf.includes('(Performance)') && pdf.includes('(Layers, from the incident medium to the substrate)') && pdf.includes('(Coating and substrate)') && pdf.includes('(Durability)') && pdf.includes('(Drawing note)'), pdf.slice(0, 80));
       await p.click('#tabDesign'); await p.waitForTimeout(100);

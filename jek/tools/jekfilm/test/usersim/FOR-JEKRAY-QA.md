@@ -29,3 +29,6 @@ From parts F and G (27 Dec 2026), reproduced on c30cd33's pages but where said:
 - **FJ-12** use (from a visit and the code). A mirror's coating rows show no wavelength but in a tip; nothing says its back face is left out (49.9% passes, a real plate 45.2%).
 - **FJ-13** number, not reproduced. A lens with two flat faces reads "Focal length 0 mm".
 - **FJ-14** use. No plate splitter or window part, no "same as face 1"; "power meter" finds nothing.
+- **FJ-15** lost, **do this one first**. Design… for surface 1 of a lens, put it on, press Flip on the lens in JEKray, then put it on again from the designer: it takes the place of the other surface's coating and
+  reports success. The face is found by its place in the list (`filmFaces`, `io/film-coats.js`). Right: it follows the face it was opened for. Made to happen on 89389c3's page by the checker of the fourth repairs.
+- **FJ-16** use. After Undo in JEKray takes a coating off a face, the designer still says it is on the face: JEKray would have to tell it.

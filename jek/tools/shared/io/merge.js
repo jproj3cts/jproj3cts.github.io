@@ -135,6 +135,7 @@ export function diffProject(a, b) {
     // a coating: its settings by name, its layers by place
     const d = diffWith(filmFlat(a, true), filmFlat(b, true), ['layers'], FILM_SETTINGS);
     for (const s of d.settings) s.key = FILM_SETTING_NAMES[s.key] || s.key;
+    for (const i of d.items) for (const f of i.fields || []) if (/^mat\b/.test(f.key)) f.label = 'film';
     return d;
   }
   return diffWith(...tabbed(a, b), KEYED, SETTINGS);

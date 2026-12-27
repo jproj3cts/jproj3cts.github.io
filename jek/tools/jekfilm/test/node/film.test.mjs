@@ -31,8 +31,8 @@ test('the examples are what their descriptions say', async () => {
   assert.deepEqual(FILM_EXAMPLES.map(e => e[0]), ['vcoat-1064', 'bbar-visible', 'hr-1064', 'longpass-600', 'splitter-45', 'protected-silver']);
   for (const [slug, name] of FILM_EXAMPLES) assert.equal(load(slug).name.replace(', s', ''), name.replace(', s', ''), slug);
   let s = S(load('vcoat-1064')); assert.ok(pc(s.worst) < 0.01 && load('vcoat-1064').layers.length === 2, 'V-coat');
-  s = S(load('bbar-visible')); assert.ok(Math.abs(pc(s.mean) - 0.13) < 0.01 && Math.abs(pc(s.meanAt) - 0.20) < 0.01 && load('bbar-visible').layers.length === 5, 'BBAR ' + pc(s.mean) + ' ' + pc(s.meanAt));
-  s = S(load('hr-1064')); assert.ok(Math.round(pc(s.mean) * 10) / 10 >= 99.9 && load('hr-1064').layers.length === 21, 'HR');
+  s = S(load('bbar-visible')); assert.ok(Math.abs(pc(s.mean) - 0.12) < 0.01 && Math.abs(pc(s.meanAt) - 0.20) < 0.01 && load('bbar-visible').layers.length === 5, 'BBAR ' + pc(s.mean) + ' ' + pc(s.meanAt));
+  s = S(load('hr-1064')); assert.ok(Math.round(pc(s.mean) * 10) / 10 >= 99.8 && load('hr-1064').layers.length === 21, 'HR');
   const lp = load('longpass-600'), sp = F.filmSpec(lp), R = nm => pc(stackR(lp.layers, 1, sp.ns, 1, nm, 'avg'));
   for (const nm of [460, 500, 540]) assert.ok(R(nm) > 90, 'long-pass reflects ' + nm + ' nm: ' + R(nm));
   for (const nm of [650, 700, 740]) assert.ok(R(nm) < 10, 'long-pass passes ' + nm + ' nm: ' + R(nm));
@@ -180,7 +180,7 @@ test('a default limit is written with its own decimals, between 0 and 100, and t
   check({ target: 'split', R: 1 }, [{ n: 1.38, d: 100 }], {}, 'R 1 %'); check({ target: 'split', R: 99 }, [{ n: 1.38, d: 100 }], {}, 'R 99 %');
   check({ target: 'hr', sub: { n: 1.01 } }, [], {}, 'a mirror of nothing');
   // (the V-coat example's in Node, a bare N-BK7's in Chromium)
-  const f = F.normFilm(JSON.parse((await import('node:fs')).readFileSync(new URL('../../../demos/vcoat-1064.jekfilm', import.meta.url), 'utf8')));
+  const f = F.normFilm(JSON.parse(readFileSync(new URL('./fixed/examples.json', import.meta.url), 'utf8'))['vcoat-1064']);
   assert.equal(makeLimits(f, F.filmSpec(f), f.make)[0].value, 0.0025);
   // a limit kept as nothing is no limit
   assert.deepEqual(normMake({ limits: { mean: null, max: '', tmean: 0 } }).limits, { tmean: 0 });
@@ -292,7 +292,7 @@ test('a limit kept in a file with rounding noise is read clean, on the page, in 
 });
 test('an edge’s limits are judged to the ends of the wavelengths they name, in Make it, the yield, the tolerance table and the note', async () => {
   const fs = await import('node:fs'), { drawingNote, filmYield, makeLimits } = await import('../../../shared/core/film-make.js'), { filmTolerance } = await import('../../../shared/core/film-tol.js');
-  const lp = F.normFilm(JSON.parse(fs.readFileSync(new URL('../../../demos/longpass-600.jekfilm', import.meta.url), 'utf8')));
+  const lp = F.normFilm(JSON.parse(fs.readFileSync(new URL('./fixed/examples.json', import.meta.url), 'utf8'))['longpass-600']);
   assert.ok(Math.abs(makeLimits(lp, F.filmSpec(lp), lp.make)[0].design - 70.70) < 0.01, 'the example’s R min over 450–588 nm');
   // [edge, theta, band]: a side's ends on a point of the band, between two, on a part of a nanometre, and cut by the band
   for (const [edge, theta, lo, hi] of [[600, 0, 450, 750], [603, 0, 450, 750], [675, 30, 450, 750], [611.13, 0, 500, 700], [600, 0, 450, 600], [600, 0, 600, 750]]) for (const passBelow of [false, true]) {

@@ -1,4 +1,5 @@
-import { layerN, qwot } from '../../../shared/core/coatings.js';
+import { hasFilm, layerN, qwot, withFilms } from '../../../shared/core/coatings.js';
+import { sameFilm } from '../../../shared/core/film-index.js';
 
 /* ==========================================================================
    Changes to a stack made by hand, on the layers alone: one put in, some moved, some repeated, one made of another
@@ -9,8 +10,6 @@ export const FILM_LAYERS_MAX = 200;                    // (as many as a file kee
 /* a quarter wave of a layer at nm, in nm of thickness; and whether it is one, to the three decimals the table shows */
 export const quarterOf = (L, nm) => qwot(layerN(L, nm), nm);
 export const isQuarter = (L, nm) => !L.metal && Math.abs(L.d / quarterOf(L, nm) - 1) < 5e-4;
-const matKey = L => JSON.stringify([L.metal || null, L.metal ? null : L.n, L.metal ? null : L.mat || null]);
-export const sameMaterial = (a, b) => matKey(a) === matKey(b);
 /* the layer made of m ({ n, mat } or { metal }): a quarter wave at nm stays one, a metal turned into a dielectric is made
    one, a dielectric turned into a metal is 100 nm of it; any other keeps its nanometres */
 export function ofMaterial(L, m, nm) {
@@ -20,10 +19,11 @@ export function ofMaterial(L, m, nm) {
   return out;
 }
 /* a quarter wave put in before layer at (at = as many as there are: next to the substrate), of a material that neither of its
-   neighbours is: the stack's own first, then SiO2, Ta2O5 and MgF2 */
+   neighbours is: the stack's own first, then SiO2, Ta2O5 and MgF2, the published films, or in a coating of fixed indices alone
+   those of the list */
 export function insertLayer(layers, at, nm) {
-  const beside = [layers[at - 1], layers[at]].filter(Boolean), all = [...layers.filter(L => !L.metal), { n: 1.46 }, { n: 2.10 }, { n: 1.38 }];
-  const L = { ...all.find(m => !beside.some(b => sameMaterial(b, m))) };
+  const beside = [layers[at - 1], layers[at]].filter(Boolean), own = layers.filter(L => !L.metal), low = [1.46, 2.10, 1.38].map(n => ({ n, d: 1 })), all = [...own, ...(own.length && !hasFilm(own) ? low : withFilms(low, nm))];
+  const L = { ...all.find(m => !beside.some(b => sameFilm(b, m))) };
   L.d = quarterOf(L, nm);
   return { layers: [...layers.slice(0, at), L, ...layers.slice(at)], a: at, b: at };
 }

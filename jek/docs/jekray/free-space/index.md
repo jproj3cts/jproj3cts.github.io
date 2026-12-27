@@ -85,7 +85,7 @@ A surface can carry:
 
 - an AR coating or a set reflectance $$R$$, reflecting $$\sqrt{R}$$ in amplitude;
 - a coating over a band of wavelengths, bare glass outside it;
-- a thin-film stack, worked out by the characteristic-matrix method.
+- a thin-film stack, worked out by the characteristic-matrix method. Each layer is a published film with its own n(λ) and absorption, a metal, or a fixed index that is the same at every wavelength; the films and their sources are under [Coating designer](/jek/docs/jekray/jekfilm/#layers). A stack saved with fixed indices keeps them.
 
 For the stack, each layer of index $$n_j$$ and thickness $$d_j$$ contributes
 

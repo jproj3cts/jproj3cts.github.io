@@ -43,12 +43,13 @@ test('the spec handed to the coat designer is the file’s, the substrate at the
   assert.equal(s.target, 'split'); assert.equal(s.lo, 500); assert.equal(s.hi, 600); assert.equal(s.design, 532); assert.equal(s.theta, 45); assert.equal(s.pol, 's'); assert.equal(s.R, 30);
   assert.ok(Math.abs(s.ns - F.filmGlassIndex('Fused silica', 532)) < 1e-12);
 });
-test('a new coating: a quarter-wave MgF2 layer on N-BK7, reflecting about 1.3% at 550 nm (the textbook figure)', () => {
+test('a new coating: a quarter-wave MgF2 layer on N-BK7, reflecting about 1.3% at 550 nm (the textbook figure for its published index there)', () => {
   const f = F.newFilm(), s = F.filmSpec(f);
   assert.equal(f.layers.length, 1);
-  assert.ok(Math.abs(f.layers[0].d - qwot(1.38, 550)) < 1e-9);
-  const R = stackR(f.layers, 1, s.ns, 1, 550, 'avg'), want = ((1.38 * 1.38 - s.ns) / (1.38 * 1.38 + s.ns)) ** 2;
-  assert.ok(Math.abs(R - want) < 1e-9, R + ' vs ' + want);
+  assert.ok(f.layers[0].mat === 'MgF2' && Math.abs(f.layers[0].n - 1.3838) < 1e-4);         // (Franta 2017, at 550 nm)
+  const n = f.layers[0].n; assert.ok(Math.abs(f.layers[0].d - qwot(n, 550)) < 1e-9);
+  const R = stackR(f.layers, 1, s.ns, 1, 550, 'avg'), want = ((n * n - s.ns) / (n * n + s.ns)) ** 2;
+  assert.ok(Math.abs(R - want) < 1e-9 && R > 0.012 && R < 0.014, R + ' vs ' + want);
 });
 test('the optimiser takes a three-layer stack to a broadband AR well under the single layer', () => {
   const f = F.normFilm({ spec: { target: 'ar', lo: 450, hi: 650, design: 550 }, layers: F.filmPreset('bb3', 550) });

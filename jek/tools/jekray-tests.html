@@ -16238,6 +16238,28 @@ const TESTS = [
       } finally { W.open = open; ch.close(); }
     },
   },
+  {
+    name: 'A face of published films: chosen in its Coating panel, its sources and fixed indices said, passing by rays, by a beam and by the diffracted field what the stack passes, and kept through Undo and the file',
+    why: 'the panel’s list tells “TiO2, published n(λ)” from “TiO2, fixed index 2.3”; the bench’s light through the plate, at 450 and 640 nm, is what the characteristic matrices give with each film’s index there (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), old = { mode: 'stack', design: 550, layers: [{ n: 2.3, d: 60 }, { n: 1.46, d: 90 }] }, note = c => (D.querySelector('.' + c) || {}).textContent || '', out = {};
+      const pick = (k, v) => { J.select('Plate'); const id = [...D.querySelectorAll('.rt-layer label')].find(l => l.textContent === 'Layer ' + k + ' material').htmlFor, s = D.getElementById(id), words = [...s.options].find(o => o.value === v).textContent; s.value = v; s.dispatchEvent(new W.Event('change')); return words; };
+      const coat = () => J.serialize().elements.find(e => e.name === 'Plate').surfaces[0].coat;
+      J.load(bench('filmn', [coatedPlate(old)])); J.select('Plate');
+      out.fixed = JSON.stringify(coat().layers) === JSON.stringify(old.layers) && /^Fixed index, the same at every wavelength: TiO2 \(2\.30\), SiO2 \(1\.46\)\.$/.test(note('rt-filmfixed')) && !note('rt-filmsource');
+      out.words = pick(1, 'mat:TiO2') === 'TiO2, published n(λ)' && pick(2, 'mat:SiO2') === 'SiO2, published n(λ)';
+      J.select('Plate'); out.said = coat().layers.map(L => L.mat + L.d).join() === 'TiO260,SiO290' && /TiO2: D\. Franta/.test(note('rt-filmsource')) && !note('rt-filmfixed');
+      const c = coat(); J.undo(); out.undo = coat().layers[1].mat === undefined && coat().layers[0].mat === 'TiO2'; J.redo(); out.redo = coat().layers[1].mat === 'SiO2';
+      // the light through it, against 1 − R of the stack (what the two films take at 450 nm is under 0.01%)
+      for (const nm of [450, 640]) for (const how of ['rays', 'beam', 'field']) {
+        J.load(Object.assign(bench('filmn2', [src({ x: -40, width: 1, rays: 5, wavelength: nm, pol: 's', ...(how === 'rays' ? {} : { gauss: true, w0: 0.5, z0: 0 }) }), coatedPlate(c), screen({ x: 40 })]), how === 'field' ? { light: { field: true } } : {}));
+        const T = J.metric('Screen', 'power'), r = J.stackAmp(c.layers, 1, J.index({ glass: 'N-BK7' }, nm), 1, nm, 's'), R = 100 * (r[0] * r[0] + r[1] * r[1]), was = J.stackAmp(old.layers, 1, J.index({ glass: 'N-BK7' }, nm), 1, nm, 's');
+        out[how + nm] = Math.abs(100 - T - R) < 0.1 && Math.abs(R - 100 * (was[0] * was[0] + was[1] * was[1])) > 0.3 || [T, R, was];
+      }
+      const ok = Object.values(out).every(v => v === true); if (!ok) console.log('film faces', JSON.stringify(out)); return ok ? 1 : 0;
+    },
+  },
   { group: 'The RF designer' },
   {
     name: 'RF designer: a new design collimates its feed, a two-face lens designed to couple into a receiver, placed on the bench with its horns',

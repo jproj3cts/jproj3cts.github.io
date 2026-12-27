@@ -1,4 +1,4 @@
-import { stackAmp, qwot } from './coatings.js';
+import { hasFilm, layerOf, normLayerMat, qwot, stackAmp } from './coatings.js';
 import { METAL_NK } from './metals.js';
 import { cabs2 } from './numeric.js';
 
@@ -34,7 +34,8 @@ export const coatNs = (spec, nm) => (spec.nsAt ? spec.nsAt(nm) : spec.ns);
 export function stackR(layers, n0, ns, ci, nm, pol) {
   if (Number.isNaN(ns)) return NaN;
   const r = p => cabs2(stackAmp(layers, n0, ns, ci, nm, p));
-  return pol === 's' ? r('s') : pol === 'p' ? r('p') : (r('s') + r('p')) / 2;
+  // (square on s and p are one, so a stack of films, which are slower to read, is gone through once)
+  return pol === 's' || (ci === 1 && hasFilm(layers)) ? r('s') : pol === 'p' ? r('p') : (r('s') + r('p')) / 2;
 }
 /* what the reflectance should be at nm, for the target */
 export function coatWant(spec, nm) {
@@ -117,7 +118,7 @@ export function* coatOptimising(layers, spec, opts) {
   const lo = layers.map(L => 0.01 * scale(L)), hi = layers.map(L => 16 * scale(L));
   const clampD = x => x.map((v, i) => Math.min(hi[i], Math.max(lo[i], v)));
   let evals = 0;
-  const f = x => { evals++; return merit(layers.map((L, i) => ({ n: L.n, d: x[i], ...(L.metal ? { metal: L.metal } : {}) })), spec, opts.nW || 25, opts.nA || 3); };
+  const f = x => { evals++; return merit(layers.map((L, i) => layerOf(L, x[i])), spec, opts.nW || 25, opts.nA || 3); };
   // a thickness not given (blank, or not a number) starts at a quarter wave
   let best = clampD(layers.map(L => (isFinite(L.d) ? L.d : scale(L)))), fBest = f(best);
   const rounds = opts.rounds || 3, maxIt = opts.maxIt || 150 * n;
@@ -148,8 +149,8 @@ export function* coatOptimising(layers, spec, opts) {
     if (F[i0] < fBest) { fBest = F[i0]; best = S[i0]; }
   }
   // before and after on the one sampling the designer reports (the search's is coarser); never a stack worse than the start
-  const start = layers.map((L, i) => ({ n: L.n, d: isFinite(L.d) ? L.d : +scale(L).toFixed(3), ...(L.metal ? { metal: L.metal } : {}) })), before = merit(start, spec);
-  const out = layers.map((L, i) => ({ n: L.n, d: +best[i].toFixed(3), ...(L.metal ? { metal: L.metal } : {}) })), after = merit(out, spec);
+  const start = layers.map(L => layerOf(L, isFinite(L.d) ? L.d : +scale(L).toFixed(3))), before = merit(start, spec);
+  const out = layers.map((L, i) => layerOf(L, +best[i].toFixed(3))), after = merit(out, spec);
   return after <= before ? { layers: out, before, after, evals } : { layers: start, before, after: before, evals };
 }
 /* a JEKfilm coating (a .jekfilm's data) as a face's coating: its stack at its design wavelength, named; src, when
@@ -158,8 +159,8 @@ export function* coatOptimising(layers, spec, opts) {
 export function coatFromFilm(d, src) {
   d = d && typeof d === 'object' ? d : {};
   const spec = d.spec && typeof d.spec === 'object' ? d.spec : {};
-  const layers = (Array.isArray(d.layers) ? d.layers : []).filter(L => L && isFinite(+L.n) && isFinite(+L.d)).slice(0, 200).map(L => ({ n: Math.max(1, +L.n), d: Math.max(0, +L.d), ...(METAL_NK[L.metal] ? { metal: L.metal } : {}) }));
-  return { mode: 'stack', design: clampN(spec.design, 100, 1e9, 550), layers, label: String(d.name || 'Coating').slice(0, 120), ...(src && src.id ? { src: { id: String(src.id), v: +src.v || 1 } } : {}) };
+  const design = clampN(spec.design, 100, 1e9, 550), layers = (Array.isArray(d.layers) ? d.layers : []).filter(L => L && isFinite(+L.n) && isFinite(+L.d)).slice(0, 200).map(L => normLayerMat({ n: Math.max(1, +L.n), d: Math.max(0, +L.d), ...(METAL_NK[L.metal] ? { metal: L.metal } : {}) }, L, design));
+  return { mode: 'stack', design, layers, label: String(d.name || 'Coating').slice(0, 120), ...(src && src.id ? { src: { id: String(src.id), v: +src.v || 1 } } : {}) };
 }
 /* a JEKfilm coating designed on another glass than this face's: both indices at its design wavelength and what that
    costs, R square on from air as designed and on this glass (shown when they differ by more than 0.005) */
@@ -172,5 +173,5 @@ export function filmSubCost(coat, nFace) {
    quote and the manufacturable check look for */
 export function coatToStack(layers, spec, label) {
   const one = layers.length === 1 && spec.target === 'rf';
-  return { mode: 'stack', design: Math.round(spec.design), layers: layers.map(L => ({ n: +L.n, d: +L.d, ...(L.metal ? { metal: L.metal } : {}) })), ...(one ? { label: 'Matching layer' } : label ? { label: String(label).slice(0, 120) } : {}) };
+  return { mode: 'stack', design: Math.round(spec.design), layers: layers.map(L => layerOf({ ...L, n: +L.n }, +L.d)), ...(one ? { label: 'Matching layer' } : label ? { label: String(label).slice(0, 120) } : {}) };
 }

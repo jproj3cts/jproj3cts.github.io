@@ -178,9 +178,20 @@ Met by that agent:
 - **FB-101** number. Limits over a wide band miss narrow dips between the 121 points: 40 layers over 400-1400 nm, edge 603.7: R min reads 14.40, right 11.30, and "met" at 13.3. At most 0.06 over 450-750 nm.
 - **FB-102** use. Choose materials counts its changes, not the layers changed: "5 layers of another material" of 3.
 
-Fourth round, merged and to be checked by another agent:
+Fourth round, checked by another agent on 89389c3's page (46 stacks against its own matrix code, 288 entries in 16 boxes, 88 searches, 12 faces in JEKray): all hold but FB-101 in part, and FB-98 (its new words, FB-105):
 FB-97 b611423 · FB-98 f7f0328 · FB-102 2e9bc53 · FB-99, FB-100 997d5fe · FB-89, FB-96 92bd616 · FB-101 9ead0f3 · FB-7, FB-70 (typed values), FB-91, FB-92 92eeb87 · FB-22 (the rest), FB-41, FB-63, FB-64,
 FB-80, FB-88 ede8939 · FB-10, FB-23, FB-39, FB-44, FB-48, FB-67, FB-68 f387dde · FB-74, FB-75, FB-76, FB-78 0f1b774 · FB-84 (its words) f8c9983 · FB-8, FB-9, FB-43, FB-77, FB-79, FB-81, FB-82, FB-85,
 FB-86 (said, not cured), FB-87 7c19dfe.
 The merit is now a mean by Simpson's rule at the table's points, so every merit shown changes a little (long-pass 4.73e-3 to 3.96e-3, broadband 3.12e-6 to 2.48e-6).
 Left: FB-83 and FB-84's two addresses, which need the API's list of links to say each link's app.
+Met by that agent:
+- **FB-101** again. Only four dips are refined, and none between the band's end and the next point: 21 quarter waves at 1064 on fused silica, high reflector, 700-1500 nm: R min 1.091% and "met" at 0.8; right 0.627.
+  A 27-layer edge 5.44%, right 2.70, "met" at 4.4. Of 240 random stacks 3 default limits were wrongly met (26 before).
+- **FB-103** lost, old, in shared code. A cloud coating edited, then another opened from File, Open from Files... within 5 s: the edit is not sent though the page says it is on its way. It is only in this
+  browser (Undo, Earlier versions).
+- **FB-104** number, old. The angles are read at five only: a 31-layer edge at 0-45 degrees reads R max 46.5% on the passed side, right 49.3 at 30 degrees; a mirror's mean over 0-60 is 92.995, right 92.738, "met" at
+  92.8, and its yield 30 of 60 runs, right 21; the mean across total reflection 72.99, right 74.64, the merit there 0.175, right 0.161.
+- **FB-105** use, made by f7f0328. "Done: it goes in once what you are typing is entered", but any value entered that changes the coating throws the result away. Escape does not put a box back.
+- **FB-106** number, small. Two cells pasted into a thickness (100 and 131) are 100131 nm.
+- **FB-107** small. A band of one wavelength has an empty plot in the PDF; a 100-layer mirror's curve is flat at 100% where its table says 37.454% (right 5.4); "9 runs in 10" and Design's table and foot round the
+  last digit differently (1.355, 1.356).

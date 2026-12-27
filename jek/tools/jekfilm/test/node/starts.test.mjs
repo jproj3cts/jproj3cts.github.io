@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import { filmSpec, normFilm } from '../../../shared/core/film.js';
 import { filmMerit } from '../../../shared/core/film-band.js';
 import { coatOptimise } from '../../../shared/core/coatdesign.js';
+import { withFilms } from '../../../shared/core/coatings.js';
+import { ownR } from './fixed/own-stack.mjs';
 import { FILM_SEARCH, filmMaterials } from '../../src/core/film-opt.js';
 import { filmStarts, startSteps, startsOf } from '../../src/core/film-starts.js';
 
@@ -33,6 +35,11 @@ test('never worse than the start, nor than Optimise; the same answer each time; 
     // the best there is already: nothing better, so the very same layers back
     const again = filmStarts(a.layers, s); if (again.after === again.before) assert.equal(again.layers, a.layers);
   }
+});
+test('of published films it goes by their own indices: judged by the tests’ own calculation, better than Optimise', () => {
+  const f = normFilm({ spec: { sub: { n: 1.52 }, lo: 420, hi: 680, design: 550 }, layers: withFilms(quarters([1.38, 2.3, 1.38, 2.3]), 550) }), s = filmSpec(f), one = coatOptimise(f.layers, s, FILM_SEARCH), many = filmStarts(f.layers, s);
+  const P = S => { let t = 0; for (let i = 0; i <= 1000; i++) t += (i % 1000 ? 1 : 0.5) * ownR(S, 1, 1.52, 0, 420 + 0.26 * i, 's') ** 2; return t / 1000; };
+  assert.ok(f.layers.every(L => L.mat) && P(many.layers) < P(one.layers) / 5, P(one.layers) + ' to ' + P(many.layers)); assert.ok(Math.abs(P(many.layers) - many.after) < 0.01 * many.after); assert.deepEqual(many.layers.map(L => L.mat), f.layers.map(L => L.mat));
 });
 test('each start is told of in turn, and the merit told of never rises', () => {
   const f = normFilm({ layers: quarters([1.38, 2.1, 1.63]) }), steps = startSteps(f.layers, filmSpec(f)), seen = []; let q, m = Infinity;

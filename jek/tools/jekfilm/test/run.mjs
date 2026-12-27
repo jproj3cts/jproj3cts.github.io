@@ -2,7 +2,7 @@
 /* Run JEKfilm's tests: the build (and its lint), the Node tests, then the browser checks (test/browser.mjs and
    test/browser-design.mjs, the second alone with --design) on the
    repository served locally, in Playwright, against the stand-in API. --no-browser runs the Node tests only;
-   --port N serves on that port; --shots <folder> keeps pictures of the page. */
+   --port N (or JEK_TEST_PORT) serves on that port; --shots <folder> keeps pictures of the page. */
 import { execFileSync, spawn } from 'node:child_process';
 import { createServer } from 'node:http';
 import { createReadStream, existsSync, readdirSync, statSync } from 'node:fs';
@@ -28,7 +28,7 @@ if (!failed && !flag('--no-browser')) {
   const pw = await loadPlaywright();
   if (!pw) { console.log('Playwright is not installed where Node can find it: the browser check was not run'); failed = true; }
   else {
-    const { server, port } = await serve(+val('--port') || 8771);
+    const { server, port } = await serve(+val('--port') || +process.env.JEK_TEST_PORT || 8771);
     console.log(`\n== browser: http://localhost:${port}/jek/tools/jekfilm.html`);
     const at = `http://localhost:${port}`, res = [...(flag('--design') ? [] : await check(pw, at, val('--shots'))), ...await checkDesign(pw, at, val('--shots'))];
     const bad = res.filter(r => !r.ok);

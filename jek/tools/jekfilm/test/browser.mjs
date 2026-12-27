@@ -194,7 +194,7 @@ export async function check(pw, base, shots) {
     {
       const { p, errs } = await page('?test');
       const s = await p.evaluate(() => ({ title: document.title, name: document.getElementById('filmName').value, rows: document.querySelectorAll('#filmLayers tbody tr').length, plots: document.querySelectorAll('svg.film-plot path.line').length, f: window.JEKfilm.film() }));
-      ok('A new coating: one MgF2 layer on N-BK7, its two plots drawn', s.title === 'Untitled coating | Coating designer' && s.name === 'Untitled coating' && s.rows === 1 && s.plots === 5 && s.f.layers[0].n === 1.38, JSON.stringify(s));
+      ok('A new coating: one MgF2 layer on N-BK7, its two plots drawn', s.title === 'Untitled coating | Coating designer' && s.name === 'Untitled coating' && s.rows === 1 && s.plots === 5 && s.f.layers[0].mat === 'MgF2' && Math.abs(s.f.layers[0].n - 1.3838) < 1e-4, JSON.stringify(s));
       await p.selectOption('select[aria-label="A preset stack"]', 'bb3');
       const before = await p.evaluate(() => window.JEKfilm.film().layers.length);
       await p.click('#filmOptimise'); await idle(p);
@@ -397,7 +397,20 @@ export async function check(pw, base, shots) {
       for (const fm of ['csv', 'xlsx', 'npz', 'mat']) await p.evaluate(x => window.JEKfilm.exportData(x), fm);
       await p.waitForTimeout(300);
       const ds = await p.evaluate(() => window.JEKfilm.dataSet().items.map(i => i.name + ':' + i.cols.length));
-      ok('Export data: the band, angle, layer and limit tables, as CSV (zip), Excel, NumPy and MATLAB files', dl.join('|') === 'HR mirror, 1064 nm data.zip|HR mirror, 1064 nm data.xlsx|HR mirror, 1064 nm data.npz|HR mirror, 1064 nm data.mat' && ds.join() === 'band:3,angle:3,layers:6,limits:7', JSON.stringify([dl, ds]));
+      ok('Export data: the band, angle, layer, limit and index tables, as CSV (zip), Excel, NumPy and MATLAB files', dl.join('|') === 'HR mirror, 1064 nm data.zip|HR mirror, 1064 nm data.xlsx|HR mirror, 1064 nm data.npz|HR mirror, 1064 nm data.mat' && ds.join() === 'band:3,angle:3,layers:7,limits:7,indices:5', JSON.stringify([dl, ds]));
+      // the films: an old coating's fixed indices said, and made films only when asked; a film from the list, whose figures are said, beyond its table too; a table of one's own
+      const old = { format: 'jekfilm', version: 1, name: 'Old', spec: { lo: 450, hi: 650, design: 550 }, layers: [{ n: 1.46, d: 94 }, { n: 1.7, d: 60 }, { n: 2.1, d: 65 }] };
+      await p.evaluate(c => window.JEKfilm.load(c), old);
+      const say = () => p.evaluate(() => ({ L: window.JEKfilm.film().layers, fixed: (document.getElementById('filmFixed') || {}).textContent || '', beyond: [...document.querySelectorAll('.film-beyond')].map(n => n.textContent), body: document.getElementById('filmBody').textContent, on: document.querySelector('[aria-label="Layer 1 material"]').selectedOptions[0].textContent }));
+      const f0 = await say(); await p.click('#filmPublished'); const f1 = await say();
+      ok('An old coating opens with its fixed indices, says so, and takes the published films only by its button', JSON.stringify(f0.L) === JSON.stringify(old.layers) && f0.on === 'SiO2, fixed index 1.46' && /^Fixed index, the same at every wavelength: SiO2 \(1\.46\), Mid index \(1\.70\), Ta2O5 \(2\.10\)\./.test(f0.fixed)
+        && f1.L.map(x => x.mat || x.n).join() === 'SiO2,1.7,Ta2O5' && f1.on === 'SiO2, published n(λ)' && Math.abs(f1.L[0].d * f1.L[0].n - 94 * 1.46) < 1e-6 && /^Fixed index[^:]*: Mid index \(1\.70\)\.$/.test(f1.fixed.trim()) && /SiO2: D\. Franta/.test(f1.body), JSON.stringify([f0.L, f0.on, f0.fixed, f1.L, f1.on, f1.fixed]));
+      await p.evaluate(() => window.JEKfilm.undo()); const f2 = await say(); await p.selectOption('[aria-label="Layer 1 material"]', 'mat:HfO2'); const f3 = await say(); await p.evaluate(c => window.JEKfilm.load({ ...c, layers: [{ n: 2, d: 94, mat: 'ZrO2' }, ...c.layers.slice(1)] }), old); const z = await say(), offered = await p.evaluate(() => [1, 2].map(k => !!document.querySelector('[aria-label="Layer ' + k + ' material"] option[value="mat:ZrO2"]')));
+      await p.fill('[aria-label="Band from (nm)"]', '300'); await p.press('[aria-label="Band from (nm)"]', 'Tab'); await p.waitForTimeout(60); const f4 = await say();
+      ok('A film chosen from the list keeps its thickness; Undo; a crystal’s table is offered to no layer but one of a file that names it, and said, as is a band beyond it', JSON.stringify(f2.L) === JSON.stringify(old.layers) && f3.L[0].mat === 'HfO2' && f3.L[0].d === 94 && z.L[0].mat === 'ZrO2' && offered.join() === 'true,false' && /ZrO2: .*bulk crystal/.test(z.body) && !z.beyond.length && f4.beyond.length === 1 && /^ZrO2’s index is measured over 361–5135 nm\. The band, 300–650 nm, runs beyond it/.test(f4.beyond[0]), JSON.stringify([f3.L, f4.beyond]));
+      await p.selectOption('[aria-label="Layer 2 material"]', 'table'); await p.fill('#filmOwnName', 'Run 7'); await p.fill('#filmOwnText', '400, 2.2'); await p.click('#filmOwnUse'); const why = await p.textContent('#filmOwnWhy');
+      await p.fill('#filmOwnText', 'nm,n,k\n400,2.2,0.02\n700,2.0,0'); await p.click('#filmOwnUse'); await p.waitForTimeout(60); const f5 = await say(), kept = await p.evaluate(() => document.querySelector('[aria-label="Layer 3 material"]').textContent);
+      ok('A table of one’s own: a bad one refused in words, a good one put on its layer and offered to the others', /^No table there/.test(why) && f5.L[1].mat.name === 'Run 7' && f5.L[1].d === 60 && Math.abs(f5.L[1].n - 2.1) < 1e-9 && /Run 7, my own n\(λ\)/.test(kept) && /Run 7: a table of your own, 400–700 nm/.test(f5.body), JSON.stringify([why, f5.L[1]]));
       // renamed in the bar
       await p.fill('#filmName', 'V-coat, fused silica'); await p.press('#filmName', 'Enter'); await p.waitForTimeout(100);
       ok('Renamed in the bar: the coating and the tab', await p.evaluate(() => window.JEKfilm.film().name === 'V-coat, fused silica' && document.title === 'V-coat, fused silica | Coating designer'), 'not renamed');

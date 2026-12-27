@@ -1,3 +1,4 @@
+import { hasFilm, layerAbsorbs } from './coatings.js';
 import { coatKnown, coatNs, coatSides, coatWant, stackR, toEnd } from './coatdesign.js';
 import { bandAngles, bandMean, bandOf, bandWorst, coatPoints, reflectAt } from './film-band.js';
 import { nineInTen } from './film-tol.js';
@@ -59,7 +60,7 @@ export function surfaceT(layers, spec, ci, nm, pol = spec.pol) {
   const n0 = spec.n0, ns = coatNs(spec, nm), k = 1 - (n0 / ns) * (n0 / ns) * (1 - ci * ci);
   if (k <= 0) return 0;
   const norm = ns * Math.sqrt(k) / (n0 * ci), T = q => cabs2(stackT(layers, n0, ns, ci, nm, q)) * norm;
-  return pol === 's' || pol === 'p' ? T(pol) : (T('s') + T('p')) / 2;
+  return ci === 1 && hasFilm(layers) ? T('s') : pol === 's' || pol === 'p' ? T(pol) : (T('s') + T('p')) / 2;
 }
 const restOf = b => ({ nms: b.nms, degs: b.degs, of: b, v: b.v.map(V => V.map(r => 1 - r)) });
 /* a default limit: the design's value with its margin, rounded outwards to two figures (a R at most) or down to a tenth
@@ -81,14 +82,15 @@ export const makeLimits = (f, spec, make, N, parts) => allLimits(f, spec, make, 
 export function allLimits(f, spec, make, N = coatPoints(f.layers, spec), parts = []) {
   const pc = v => 100 * v, set = (make && make.limits) || {}, bands = (make && make.bands) || {}, use = (make && make.use) || {}, known = coatKnown(spec);
   // (T is what R leaves where no layer absorbs)
-  const lossless = !f.layers.some(x => x.metal), at = { R: reflectAt(f.layers, spec), T: lossless ? null : (nm, ci) => surfaceT(f.layers, spec, ci, nm) }, degs = bandAngles(spec);
+  const at = { R: reflectAt(f.layers, spec), T: (nm, ci) => surfaceT(f.layers, spec, ci, nm) }, degs = bandAngles(spec);
   const whole = [spec.lo, spec.hi], readings = new Map(parts.map(p => ['R' + (p.on || ''), p.band]));
-  // a quantity over the band (no on), a part of it, or wavelengths of a limit's own (own), wherever they are
+  // a quantity over the band (no on), a part of it, or wavelengths of a limit's own (own), wherever they are; T is what R
+  // leaves where no layer absorbs over them
   const read = (q, on, own) => {
     const k = q + (own ? 'own' : '') + (on || '');
     if (!readings.has(k)) {
       const s = own ? { ...spec, lo: on[0], hi: on[1] } : spec;
-      readings.set(k, q === 'T' && lossless ? restOf(read('R', on, own)) : own ? bandOf(at[q], s, degs, coatPoints(f.layers, s)) : bandOf(at[q], spec, degs, N, on));
+      readings.set(k, q === 'T' && !f.layers.some(x => layerAbsorbs(x, s.lo, s.hi)) ? restOf(read('R', on, own)) : own ? bandOf(at[q], s, degs, coatPoints(f.layers, s)) : bandOf(at[q], spec, degs, N, on));
     }
     return readings.get(k);
   };

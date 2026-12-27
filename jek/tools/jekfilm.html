@@ -6331,7 +6331,8 @@ function filmPreset(kind, design) {
   if (kind === 'alp') return [{ n: 1.46, d: 2 * qwot(1.46, design) }, { n: 1, d: 100, metal: 'Al' }];
   if (kind === 'ale') return [q(2.10), q(1.46), { n: 1, d: 100, metal: 'Al' }];
   if (kind === 'au') return [{ n: 1, d: 150, metal: 'Au' }];
-  if (kind === 'bb3') return [{ n: 1.38, d: qwot(1.38, design) }, { n: 2.10, d: qwot(2.10, design) / 2 }, { n: 1.63, d: qwot(1.63, design) }];
+  // a quarter, a half and a quarter wave: the half wave, absent at the design wavelength, is what widens the band
+  if (kind === 'bb3') return [{ n: 1.38, d: qwot(1.38, design) }, { n: 2.10, d: 2 * qwot(2.10, design) }, { n: 1.63, d: qwot(1.63, design) }];
   return coatPreset(kind, design);
 }
 /* the coating as a JEKray face takes it (state/project.js normCoat, mode 'stack'), named */

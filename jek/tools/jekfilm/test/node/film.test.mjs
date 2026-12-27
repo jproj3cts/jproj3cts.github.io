@@ -225,3 +225,9 @@ test('a figure beside its limit never reads better than it is', async () => {
   const f = F.normFilm(JSON.parse((await import('node:fs')).readFileSync(new URL('../../../demos/vcoat-1064.jekfilm', import.meta.url), 'utf8'))), t = filmSpecRecs(Page, f, {})[0].t, T = makeLimits(f, F.filmSpec(f), f.make).find(r => r.key === 'tmean').design;
   assert.ok(T < 100 && +t[t.indexOf('T mean (%)') + 3] <= T && +t[t.indexOf('T mean (%)') + 3] > T - 0.001, T + ' is printed ' + t[t.indexOf('T mean (%)') + 3]);
 });
+test('the three-layer broadband preset is a quarter, a half and a quarter wave: 0.094% mean and 0.270% at most on N-BK7 over 450 to 650 nm', () => {
+  const f = F.normFilm({ spec: { lo: 450, hi: 650, design: 550 }, layers: F.filmPreset('bb3', 550) }), s = CD.coatSummary(f.layers, F.filmSpec(f));
+  assert.deepEqual(f.layers.map(L => +(L.d / qwot(L.n, 550)).toFixed(6)), [1, 2, 1]);
+  assert.ok(Math.abs(100 * s.mean - 0.094) < 0.001 && Math.abs(100 * s.worst - 0.270) < 0.001, 'R mean ' + 100 * s.mean + ', max ' + 100 * s.worst);
+  const one = CD.coatSummary(F.newFilm().layers, F.filmSpec(F.newFilm())); assert.ok(s.mean < one.mean / 10 && s.worst < one.worst / 5, 'and does better than one layer of MgF2');
+});

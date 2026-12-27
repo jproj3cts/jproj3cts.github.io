@@ -1,6 +1,6 @@
-import { COAT_MATERIALS, qwot } from '../core/coatings.js';
-import { METAL_NAMES, metalNK } from '../core/metals.js';
-import { FILM_TARGETS, filmCurves, filmSpec, noFigures, subLabelOf, subNoIndex } from '../core/film.js';
+import { qwot } from '../core/coatings.js';
+import { metalNK } from '../core/metals.js';
+import { FILM_TARGETS, filmCurves, filmSpec, layerMaterial, noFigures, subLabelOf, subNoIndex } from '../core/film.js';
 import { MAKE_DURABILITY, drawingNote, limText, makeLimits, mediumText, nearText, specNum } from '../core/film-make.js';
 
 /* ==========================================================================
@@ -96,8 +96,6 @@ function splot(pg, x0, w, h, o) {
   let kx = x0 + L;
   for (const s of o.series.filter(q => q.label)) { g.strokeStyle = s.ink; g.lineWidth = 1.2; g.setLineDash(s.dash ? [3, 2] : []); g.beginPath(); g.moveTo(kx, y0 + h + 8); g.lineTo(kx + 12, y0 + h + 8); g.stroke(); g.setLineDash([]); stext(g, s.label, kx + 16, y0 + h + 10.5, { size: 7.5, ink: FP_SOFT }); kx += 22 + s.label.length * 4.2; }
 }
-/* a layer's material as the maker reads it: MgF2, Ta2O5…, a metal by name, or an index of one's own */
-const smat = L => (L.metal ? METAL_NAMES[L.metal] + ' (' + L.metal + ')' : ((COAT_MATERIALS.find(m => Math.abs(+m[0] - L.n) < 1e-9) || [0, 'n = ' + L.n])[1]).replace(/ \([\d.]+\)$/, ''));
 /* the pages, as drawing records for the app’s PDF writer. Page 1 names the pages the design and its curves are on, which
    is known once they are laid out: laid out again until what it names is where they are */
 export function filmSpecRecs(PageContext, f, o) {
@@ -140,7 +138,7 @@ function specPages(PageContext, f, o, named) {
   shead(pg, 'Layers, from the incident medium to the substrate');
   const total = f.layers.reduce((a, L) => a + L.d, 0);
   stable(pg, [{ label: 'Layer', w: 40, align: 'right' }, { label: 'Material', w: 130 }, { label: 'n at ' + N(s.design) + ' nm', w: 90, align: 'right', mono: true }, { label: 'k', w: 60, align: 'right', mono: true }, { label: 'Thickness (nm)', w: 90, align: 'right', mono: true }, { label: 'QWOT', w: 80, align: 'right', mono: true }],
-    f.layers.map((L, i) => { const nk = L.metal ? metalNK(L.metal, s.design) : [L.n, 0]; return [String(i + 1), smat(L), nk[0].toFixed(3), nk[1].toFixed(3), L.d.toFixed(2), L.metal ? '-' : (L.d / qwot(L.n, s.design)).toFixed(3)]; }).concat([['', 'Total', '', '', total.toFixed(2), '']]));
+    f.layers.map((L, i) => { const nk = L.metal ? metalNK(L.metal, s.design) : [L.n, 0]; return [String(i + 1), layerMaterial(L), nk[0].toFixed(3), nk[1].toFixed(3), L.d.toFixed(2), L.metal ? '-' : (L.d / qwot(L.n, s.design)).toFixed(3)]; }).concat([['', 'Total', '', '', total.toFixed(2), '']]));
   const C = filmCurves(f);
   pg.y += 12;
   sroom(pg, 212); pg.at.curves = pg.all.length;

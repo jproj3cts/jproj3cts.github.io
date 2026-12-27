@@ -139,7 +139,7 @@ export function filmYieldOf(vals, f, spec, make) {
     rows: lims.map((r, i) => ({ key: r.key, label: r.label, op: r.op, value: r.value, where: r.where, nominal: r.design, pass: vals.filter(v => limitMet(v[i], r.op, r.value)).length, p10: nineInTen(vals.map(v => v[i]), r.op) })) };
 }
 /* the medium the light comes from, in words: air, or its index and that it is not air */
-export const mediumText = n0 => (Math.abs(n0 - 1) < 5e-4 ? 'air' : 'a medium of n = ' + +(+n0).toPrecision(6) + ', not air');
+export const mediumText = n0 => (Math.abs(n0 - 1) < 5e-4 ? 'air' : 'a medium of n = ' + specNum(n0) + ', not air');
 /* the coating as a note for the part's optical drawing, in the manner of ISO 10110-9 (the coating marked on its
    surface by λ in a circle, its requirements by ρ(λ) for reflectance and τ(λ) for transmittance, to ISO 9211): one
    line a requirement, then the durability. Its first line says what the light comes from, as every requirement is for that. The standard's own text was not to hand: check the layout against it. */

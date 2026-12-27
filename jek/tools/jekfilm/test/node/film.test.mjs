@@ -318,3 +318,13 @@ test('the needle and the choice of materials tell the merit the page shows, befo
     assert.ok(q.value.after < q.value.before);
   }
 });
+test('the exports name each layer’s material and the medium the light comes from, and give the file format’s version as the format’s', async () => {
+  const { filmDataSet } = await import('../../src/io/film-data.js'), { filmCsv } = await import('../../src/io/files.js'), { dfWrite } = await import('../../../shared/core/datafiles.js');
+  const f = F.normFilm({ name: 'Mixed', spec: { n0: 1.333333, sub: { glass: 'Fused silica' } }, layers: [{ n: 1.46, d: 90 }, { n: 2.1, d: 60 }, { n: 1.52, d: 70 }, { n: 1, d: 100, metal: 'Al' }] }), names = ['SiO2', 'Ta2O5', 'index of my own, n = 1.52', 'Aluminium (Al)'];
+  const set = filmDataSet(f), col = set.items.find(i => i.name === 'layers').cols.find(c => c.name === 'material'); assert.deepEqual(col.values, names);
+  assert.equal(set.meta.incident_medium, 'a medium of n = 1.333333, not air'); assert.equal(set.meta.incident_n, 1.333333); assert.equal(filmDataSet(F.newFilm()).meta.incident_medium, 'air');
+  assert.ok(!('version' in set.meta) && set.meta.format_version === 1);
+  for (const fmt of ['csv', 'json', 'xlsx', 'npz', 'mat']) assert.ok((await dfWrite(set, fmt)).bytes.length > 100, fmt);
+  const js = new TextDecoder().decode((await dfWrite(set, 'json')).bytes); for (const n of names) assert.ok(js.includes(n), n); assert.ok(js.includes('not air') && !/"version"/.test(js));
+  const csv = filmCsv(f).split('\r\n'); assert.ok(csv.includes('incident medium,"a medium of n = 1.333333, not air"') && csv.includes('substrate,Fused silica') && csv.includes('layer 2,Ta2O5,60 nm') && csv.includes('layer 4,Aluminium (Al),100 nm'), csv.slice(-8).join('|'));
+});

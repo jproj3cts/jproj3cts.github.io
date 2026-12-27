@@ -2,7 +2,8 @@ import { EMBED, TEST_MODE } from '../../../shared/core/runtime.js';
 import { appHooks } from '../../../shared/core/app-hooks.js';
 import { accountGate, designPro, keepHere, workChanged } from '../../../shared/ui/pro.js';
 import { goal, track } from '../../../shared/io/usage.js';
-import { FILM_FORMAT, FILM_STORE_KEY, filmCurves, filmText, newFilm, normFilm } from '../../../shared/core/film.js';
+import { FILM_FORMAT, FILM_STORE_KEY, filmCurves, filmText, layerMaterial, newFilm, normFilm, subLabelOf } from '../../../shared/core/film.js';
+import { mediumText } from '../../../shared/core/film-make.js';
 import { enterTyped, film, setFilm } from '../ui/designer.js';
 import { toast } from '../ui/bar.js';
 import { savedShown } from '../../../shared/io/saved-line.js';
@@ -92,13 +93,14 @@ export function newFilmHere() {
   filmAutosave();
   toast('A new coating. Undo brings the last one back.');
 }
-/* the curves as CSV, one heading row with units: wavelength against R, and angle against R(s), R(p) */
+/* the curves as CSV, one heading row with units: wavelength against R, and angle against R(s), R(p); then what they are of */
 export function filmCsv(f) {
   // (where the substrate has no index there is no reflectance: an empty field)
   const pc = v => (isFinite(v) ? +(100 * v).toPrecision(6) : ''), C = filmCurves(f), rows = [['wavelength (nm)', C.spec.theta0 ? 'R at ' + C.spec.theta0 + ' deg (%)' : 'R square on (%)', ...(C.Rt ? ['R at ' + C.spec.theta + ' deg (%)'] : []), 'target R (%)']];
   C.nms.forEach((nm, i) => rows.push([+nm.toFixed(3), pc(C.R0[i]), ...(C.Rt ? [pc(C.Rt[i])] : []), +(100 * C.want[i]).toPrecision(6)]));
   rows.push([], ['angle (deg)', 'R s at ' + C.spec.design + ' nm (%)', 'R p at ' + C.spec.design + ' nm (%)']);
   C.A.degs.forEach((d, i) => rows.push([+d.toFixed(3), pc(C.A.s[i]), pc(C.A.p[i])]));
+  rows.push([], ['incident medium', mediumText(C.spec.n0)], ['substrate', subLabelOf(f.spec.sub)], ...f.layers.map((L, i) => ['layer ' + (i + 1), layerMaterial(L, 'index of my own, '), L.d + ' nm']));
   return '﻿' + rows.map(r => r.map(v => (/[",\n]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : v)).join(',')).join('\r\n') + '\r\n';
 }
 export function exportCurves() {

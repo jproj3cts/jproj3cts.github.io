@@ -71,7 +71,7 @@ The coating you are working on is kept in this browser as you go, signed in or n
 
 **Share** (top right, or **File › Share a link…**; on a narrow screen only the File menu has it) shows the links you have, and **Make a link** there makes and copies a short link, jeksys.net/f/ and ten letters, that opens the coating as it is now. Making one is JEKrayPro's; anyone with the link can open it, without an account. What opens is a copy: changes to it do not reach yours, and changes to yours after sharing are not in the link.
 
-**File › Export data…** writes the coating's numbers as three tables with their units: the reflectance across the band (at the smallest and largest angles judged, and the target), against the angle at λ₀ (Rs and Rp), and the layers (material, n and k at λ₀, thickness, QWOT). As CSV (a zip of one file a table), JSON, Excel, NumPy (.npz) or MATLAB (.mat), with [JEKrayPro](/jek/products/design-software/jekray/#pricing).
+**File › Export data…** writes the coating's numbers as three tables with their units: the reflectance across the band (at the smallest and largest angles judged, and the target), against the angle at λ₀ (Rs and Rp), and the layers (material by name, n and k at λ₀, thickness, QWOT), with the medium the light comes from and the substrate. As CSV (a zip of one file a table), JSON, Excel, NumPy (.npz) or MATLAB (.mat), with [JEKrayPro](/jek/products/design-software/jekray/#pricing).
 
 ## On a JEKray bench
 

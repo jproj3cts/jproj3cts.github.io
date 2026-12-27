@@ -1,9 +1,9 @@
 # JEKfilm
 
 The JEK coating designer: one thin-film coating at a time, kept as a `.jekfilm` file or in the cloud beside the
-benches that use it. Served as `jek/tools/jekfilm.html`, built from the sources here as JEKsuite is (no worker).
+benches that use it. Served as `jek/tools/jekfilm.html`, built from the sources here as JEKion is.
 
-- `node build.mjs` writes `../jekfilm.html`, `../jekfilm-dev.html` and `src/main.js` (commit them); `--check` says
+- `node build.mjs` writes `../jekfilm.html`, `../jekfilm-dev.html`, `src/main.js` and `src/worker-main.js` (commit them); `--check` says
   whether they are current. The modules in `order.json` are joined into one scope with the lint in `../shared/`: unique
   top-level names, imports from where a name is declared, nothing run at load but `ui/boot.js`.
 - The build inlines `../shared/base.css` followed by JEKfilm’s `style.css`.
@@ -22,6 +22,14 @@ benches that use it. Served as `jek/tools/jekfilm.html`, built from the sources 
   with the RF designer.
 - `../shared/core/film-tol.js` and `film-make.js` calculate tolerances and manufacturing limits. The editor, extra optimisation tools and field plot stay in JEKfilm.
 - `../shared/io/film-pages.js` lays out the coating specification. `src/io/film-spec.js` supplies the drawing context and saves the PDF.
+- The work that takes its time (the thicknesses, the needle, the materials, the tolerance run with its yield) goes through
+  a worker, one piece at a time. Each is written as steps, a generator that says how far it has come
+  (`../shared/core/coatdesign.js` `coatOptimising`, `film-tol.js` `filmTolerancing`, `film-make.js` `yieldValues`,
+  `src/core/film-opt.js`); `src/core/film-jobs.js` names them, `src/worker/main.js` goes through them, and
+  `src/page/film-search.js` asks: the worker is the page's own script behind `../shared/worker/shim.js` (on the dev page
+  `src/worker/entry.js`), ended to stop it, and where none can be started the page takes the same steps a few at a time.
+  `src/ui/designer.js` (`workOn`) puts the result in only on the coating it was started from. The page's
+  Content-Security-Policy has `worker-src 'self' blob:` for it.
 - `src/ui/`: `bar.js` (toast, menus, icons, theme), `plot.js` (SVG line plots), `designer.js` (the coating, undo, the
   page; `optimiseNow`), `boot.js` (`window.JEKfilm`, `#cloud=<id>[@v]`, `#new`).
 - `src/io/`: `files.js` (the autosave, `.jekfilm` save/open, the curves as CSV), `film-account.js` (the shared

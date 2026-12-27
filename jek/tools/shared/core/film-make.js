@@ -1,4 +1,4 @@
-import { COAT_POINTS, coatKnown, coatNs, coatSides, stackR } from './coatdesign.js';
+import { COAT_POINTS, coatKnown, coatNs, coatSides, stackR, toEnd } from './coatdesign.js';
 import { nineInTen } from './film-tol.js';
 import { stackT } from './face-pol.js';
 import { cabs2 } from './numeric.js';
@@ -60,6 +60,8 @@ const pctIn = (v, dp) => +Math.min(100, Math.max(0, v)).toFixed(dp);
 const up = v => { if (Number.isNaN(v)) return NaN; if (!(v > 1e-9)) return 0.01; const e = Math.floor(Math.log10(v)) - 1; return pctIn(e < 0 ? Math.ceil(v * Math.pow(10, -e) - 1e-9) / Math.pow(10, -e) : Math.ceil(v), Math.max(0, -e)); };
 const down = v => pctIn(Math.floor(v * 10 + 1e-6) / 10, 1);
 const mean = a => a.reduce((x, y) => x + y, 0) / (a.length || 1);
+/* whether a figure is on the right side of its limit (or on it, but for rounding) */
+const limitMet = (v, op, limit) => (op === 'le' ? v <= limit + 1e-9 : v >= limit - 1e-9);
 /* (no index of the substrate somewhere in the band or at λ₀: nothing the design gives, no default, and no limit met)
    the requirement rows for the coating: [{ key, q ('R' | 'T'), label, op ('le' | 'ge'), value, auto, design, ok, where, on: [from, to] nm }] */
 export function makeLimits(f, spec, make) {
@@ -68,7 +70,7 @@ export function makeLimits(f, spec, make) {
   const row = (key, label, op, design, dflt, where, on = [spec.lo, spec.hi]) => {
     if (!known) design = dflt = NaN;
     const value = set[key] !== undefined ? set[key] : dflt;
-    rows.push({ key, q: label[0], label, op, value, auto: set[key] === undefined, design, ok: op === 'le' ? design <= value + 1e-9 : design >= value - 1e-9, where, on });
+    rows.push({ key, q: label[0], label, op, value, auto: set[key] === undefined, design, ok: limitMet(design, op, value), where, on });
   };
   const band = specNum(spec.lo) + '–' + specNum(spec.hi) + ' nm';
   if (spec.target === 'ar' || spec.target === 'hr') {
@@ -109,7 +111,7 @@ export function roundWorse(v, op, dp = 3) {
    5.6004 beside a most of 5.6 written 5.600. round: how it is to be rounded (for the worse unless said) */
 export function besideLimit(v, op, limit, round = roundWorse, dp = 3) {
   if (!isFinite(v) || !Number.isFinite(limit)) return { v, dp };
-  const in1 = x => (op === 'le' ? x <= limit : x >= limit), met = op === 'le' ? v <= limit + 1e-9 : v >= limit - 1e-9;
+  const in1 = x => (op === 'le' ? x <= limit : x >= limit), met = limitMet(v, op, limit);
   if (met && !in1(v)) v = limit;
   for (let n = dp; n <= 12; n++) if (in1(round(v, op, n)) === met) return { v, dp: n };
   return { v, dp: 12 };
@@ -123,22 +125,18 @@ export const nearText = (v, op, limit) => (isFinite(v) && v < 1e-6 && v !== 0 ? 
 /* the yield: how many of the tolerance runs' stacks meet every limit of Make it, and each limit alone. The limits are
    the coating's own (the values set, or the defaults from the nominal design), held fixed while each run is judged:
    { runs, pass (all limits), rows: [{ key, label, op, value, nominal, pass, p10 (the value nine runs in ten do as well as or better than, nineInTen) }] } */
-export function filmYield(stacks, f, spec, make) {
-  const lims = makeLimits(f, spec, make), fixed = { ...(make || {}), limits: Object.fromEntries(lims.map(r => [r.key, r.value])) };
-  const rows = lims.map(r => ({ key: r.key, label: r.label, op: r.op, value: r.value, where: r.where, nominal: r.design, pass: 0, vals: [] }));
-  let pass = 0;
-  for (const L of stacks || []) {
-    const got = makeLimits({ ...f, layers: L }, spec, fixed);
-    let all = true;
-    got.forEach((g, i) => { if (g.ok) rows[i].pass++; else all = false; rows[i].vals.push(g.design); });
-    if (all) pass++;
-  }
-  const n = (stacks || []).length;
-  for (const r of rows) {
-    r.p10 = nineInTen(r.vals, r.op);
-    delete r.vals;
-  }
-  return { runs: n, pass, rows };
+export const filmYield = (stacks, f, spec, make) => filmYieldOf(toEnd(yieldValues(stacks || [], f, spec)), f, spec, make);
+/* what each run gives for each of the limits, whatever they are set to, in their order: [run][limit]; a step a run */
+export function* yieldValues(stacks, f, spec) {
+  const out = [];
+  for (const L of stacks) { out.push(makeLimits({ ...f, layers: L }, spec).map(r => r.design)); yield out.length; }
+  return out;
+}
+/* those values counted against the limits as they stand (quick, so done again whenever a limit is changed) */
+export function filmYieldOf(vals, f, spec, make) {
+  const lims = makeLimits(f, spec, make);
+  return { runs: vals.length, pass: vals.filter(v => lims.every((r, i) => limitMet(v[i], r.op, r.value))).length,
+    rows: lims.map((r, i) => ({ key: r.key, label: r.label, op: r.op, value: r.value, where: r.where, nominal: r.design, pass: vals.filter(v => limitMet(v[i], r.op, r.value)).length, p10: nineInTen(vals.map(v => v[i]), r.op) })) };
 }
 /* the medium the light comes from, in words: air, or its index and that it is not air */
 export const mediumText = n0 => (Math.abs(n0 - 1) < 5e-4 ? 'air' : 'a medium of n = ' + +(+n0).toPrecision(6) + ', not air');

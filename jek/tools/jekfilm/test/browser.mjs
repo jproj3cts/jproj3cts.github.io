@@ -15,6 +15,7 @@ export async function check(pw, base, shots) {
     await p.waitForSelector('#filmLayers', { timeout: 10000 }).catch(() => {});
     return { p, errs, api };
   };
+  const idle = p => p.waitForFunction(() => !window.JEKfilm.working(), null, { timeout: 30000 }).catch(() => {});
   const figures = p => p.evaluate(() => document.getElementById('filmFigures').innerText);
   try {
     // opened again on each tab: the page as it was left, its right side drawn
@@ -52,7 +53,7 @@ export async function check(pw, base, shots) {
       const type = async (label, v) => { const i = p.locator('#filmBody input[aria-label="' + label + '"]'); await i.scrollIntoViewIfNeeded(); const r = await i.boundingBox(); await p.mouse.click(r.x + r.width / 2, r.y + r.height / 2, { clickCount: 3 }); await p.keyboard.type(v); };
       const st = () => p.evaluate(() => { const J = window.JEKfilm, f = J.film(); return { d: f.layers.map(L => +L.d.toFixed(2)), sigma: f.tol.sigma, limits: f.make.limits, tab: document.querySelector('.film-tabs [aria-selected="true"]').dataset.tab, boxes: [...document.querySelectorAll('#filmLayers input')].map(i => +i.value), ran: !!document.getElementById('filmTolTable'), title: (document.querySelector('svg.film-plot[aria-label*="runs"]') || { getAttribute() {} }).getAttribute('aria-label'), focus: (document.activeElement.getAttribute('aria-label') || document.activeElement.id) }; });
       const fresh = tab => p.evaluate(([c, t]) => { window.JEKfilm.load(c); window.JEKfilm.tab(t); }, [three, tab]);
-      const step = async (what, tab, label, v, target, good) => { await fresh(tab); await type(label, v); await press(target()); const s = await st(); ran.push([what, good(s), JSON.stringify(s)]); };
+      const step = async (what, tab, label, v, target, good) => { await fresh(tab); await type(label, v); await press(target()); await idle(p); const s = await st(); ran.push([what, good(s), JSON.stringify(s)]); };
       const T1 = 'Layer 1 thickness (nm)', $ = s => p.locator(s);
       await step('σ then Run', 'tolerance', 'Thickness error σ', '3', () => $('#filmTolRun'), s => s.sigma === 3 && s.ran && /σ 3 %/.test(s.title));
       await step('thickness then Add layer', 'design', T1, '51', () => $('#filmAddLayer'), s => s.d.length === 4 && s.d[0] === 51 && s.boxes.length === 4 && s.boxes[0] === 51);
@@ -103,10 +104,10 @@ export async function check(pw, base, shots) {
       ok('A new coating: one MgF2 layer on N-BK7, its two plots drawn', s.title === 'Untitled coating | Coating designer' && s.name === 'Untitled coating' && s.rows === 1 && s.plots === 4 && s.f.layers[0].n === 1.38, JSON.stringify(s));
       await p.selectOption('select[aria-label="A preset stack"]', 'bb3');
       const before = await p.evaluate(() => window.JEKfilm.film().layers.length);
-      await p.click('#filmOptimise'); await p.waitForTimeout(200);
+      await p.click('#filmOptimise'); await idle(p);
       const opt = await p.evaluate(() => ({ toast: document.getElementById('filmToast').textContent, d: window.JEKfilm.film().layers.map(L => L.d) }));
       await p.click('#btnUndo'); await p.waitForTimeout(100);
-      await p.click('#filmNeedle'); await p.waitForFunction(() => !document.getElementById('filmNeedle').disabled, null, { timeout: 15000 }).catch(() => {});
+      await p.click('#filmNeedle'); await idle(p);
       const nd = await p.evaluate(() => ({ n: window.JEKfilm.film().layers.length, toast: document.getElementById('filmToast').textContent }));
       ok('Add layers (needle): layers put in where they help, or said that none does', nd.n >= 3 && /^Merit .* layers$|^No layer added helps/.test(nd.toast), JSON.stringify(nd));
       if (nd.n > 3) { await p.click('#btnUndo'); await p.waitForTimeout(100); }
@@ -124,7 +125,7 @@ export async function check(pw, base, shots) {
       const edge = await p.evaluate(() => ({ turns: !!document.querySelector('input[aria-label="Edge wavelength (nm)"]'), passes: !!document.querySelector('select[aria-label="Which side passes"]') }));
       await p.click('#tabTolerance'); await p.waitForTimeout(100);
       const tabbed = await p.evaluate(() => ({ layers: !!document.getElementById('filmLayers'), tol: !!document.getElementById('filmTolRun'), sel: document.getElementById('tabTolerance').getAttribute('aria-selected') }));
-      await p.click('#filmTolRun'); await p.waitForTimeout(200);
+      await p.click('#filmTolRun'); await idle(p);
       const tl = await p.evaluate(() => ({ rows: [...document.querySelectorAll('#filmTolTable tbody tr')].map(r => r.firstChild.textContent), head: document.querySelector('#filmTolTable thead th:last-child').textContent, plot: !!document.querySelector('svg.film-plot[aria-label^="Reflectance at 0° over 200 runs"]') }));
       ok('The Tolerance tab: its own page (no layers table); Run gives the merit and the edge’s two sides as nominal, median and 9 runs in 10, and the spread drawn', !tabbed.layers && tabbed.tol && tabbed.sel === 'true' && tl.rows.join() === 'Merit,R min, reflected side (%),R max, passed side (%)' && tl.head === '9 runs in 10' && tl.plot, JSON.stringify([tabbed, tl]));
       const yl = await p.evaluate(() => ({ order: [...document.querySelectorAll('.rt-lmain > section')].map(x => x.getAttribute('aria-label')), inTol: !!document.querySelector('section[aria-label="Tolerance"] #filmYield'), line: (document.getElementById('filmYieldLine') || {}).textContent || '', rows: document.querySelectorAll('#filmYieldTable tbody tr').length, y: window.JEKfilm.yield() }));
@@ -153,10 +154,10 @@ export async function check(pw, base, shots) {
         ok('Make it and its drawing note name the medium the light comes from: air, or its index and not air', m[0] === 'Air' && /, light from air:$/.test(m[1]) && m[2] === 'A medium of n = 1.33, not air' && /n = 1\.33, not air:$/.test(m[3]), JSON.stringify(m));
       }
       {
-        const m = await p.evaluate(() => {
+        const m = await p.evaluate(async () => {
           const J = window.JEKfilm, was = J.film(), row = (id, n) => [...[...document.querySelectorAll(id + ' tbody tr')].find(r => r.firstChild.textContent.startsWith('R min')).children].slice(n).map(x => x.textContent);
           J.load({ format: 'jekfilm', version: 1, name: 'Mirror', spec: { target: 'hr', lo: 1060, hi: 1068, design: 1064 }, layers: Array.from({ length: 61 }, (_, i) => ({ n: i % 2 ? 1.46 : 2.1, d: 266 / (i % 2 ? 1.46 : 2.1) })), make: { limits: { min: 99.9995 } }, tol: { sigma: 0.1, runs: 10 } });
-          const make = row('#filmLimits', 3); J.tab('tolerance'); J.tolerance(); const out = { make, yld: row('#filmYieldTable', 2), tol: row('#filmTolTable', 1) }; J.load(was); J.tab('make'); return out;
+          const make = row('#filmLimits', 3); J.tab('tolerance'); await J.tolerance(); const out = { make, yld: row('#filmYieldTable', 2), tol: row('#filmTolTable', 1) }; J.load(was); J.tab('make'); return out;
         });
         ok('A mirror a hair from 100% reads as meeting its limit of 99.9995 in Make it, the yield and the tolerance table', +m.make[0] >= 99.9995 && m.make[1] === 'met' && m.yld[0] === '≥ 99.9995' && +m.yld[1] >= 99.9995 && +m.yld[2] >= 99.9995 && m.yld[3] === '100.0' && m.tol.every(t => +t >= 99.9995), JSON.stringify(m));
       }
@@ -166,7 +167,7 @@ export async function check(pw, base, shots) {
           const J = window.JEKfilm, was = J.film(), out = {}, cells = s => [...document.querySelectorAll(s)].map(x => x.textContent);
           J.load({ format: 'jekfilm', version: 1, name: 'Ge', spec: { target: 'ar', sub: { glass: 'Germanium' }, lo: 380, hi: 390, design: 385 }, layers: [{ n: 1.38, d: 100 }] });
           J.tab('design'); out.warn = !!document.getElementById('filmNoIndex'); out.figs = cells('#filmFigures td.mono, #filmAngleFigures td.mono'); out.foot = document.querySelector('#filmFigures tfoot').textContent;
-          J.tab('tolerance'); out.run = J.tolerance(); J.tab('make'); out.design = cells('#filmLimits td.mono'); out.limits = [...document.querySelectorAll('#filmLimits input')].map(i => i.value); out.note = document.getElementById('filmDrawingNote').textContent;
+          J.tab('tolerance'); out.run = await J.tolerance(); J.tab('make'); out.design = cells('#filmLimits td.mono'); out.limits = [...document.querySelectorAll('#filmLimits input')].map(i => i.value); out.note = document.getElementById('filmDrawingNote').textContent;
           out.csv = J.csv().split('\r\n')[1]; out.pdf = await (await J.specPdf({ raw: true })).text(); out.nan = /NaN|Infinity/.test(document.body.innerText + out.note + J.csv() + out.pdf); delete out.pdf;
           J.load(was); return out;
         });
@@ -178,7 +179,7 @@ export async function check(pw, base, shots) {
           const J = window.JEKfilm, was = J.film(), out = {}, cells = s => [...document.querySelectorAll(s)].map(x => x.textContent), said = () => document.getElementById('filmToast').textContent;
           J.load({ format: 'jekfilm', version: 1, name: 'Ge', spec: { target: 'ar', sub: { glass: 'Germanium' }, lo, hi, design }, layers: [{ n: 2.2, d: 62.5 }] });
           J.tab('design'); out.warn = document.getElementById('filmNoIndex').textContent; out.figs = cells('#filmFigures td.mono, #filmAngleFigures td.mono'); out.foot = document.querySelector('#filmFigures tfoot').textContent;
-          out.opt = J.optimise(); out.toasts = [said()]; J.tab('tolerance'); out.run = J.tolerance(); out.toasts.push(said());
+          out.opt = await J.optimise(); out.toasts = [said()]; J.tab('tolerance'); out.run = await J.tolerance(); out.toasts.push(said());
           J.tab('make'); out.met = cells('.film-met'); out.why = (document.getElementById('filmNoSpec') || {}).textContent; out.misses = /misses/.test(document.getElementById('filmBody').innerText);
           document.getElementById('filmSpecPdf').click(); await new Promise(res => setTimeout(res, 300)); out.toasts.push(said());
           J.load(was); return out;
@@ -282,6 +283,59 @@ export async function check(pw, base, shots) {
       const link = await p.evaluate(async () => { const before = JSON.stringify(window.JEKfilm.film()); const h = await window.JEKfilm.shareHash(); window.JEKfilm.load({ format: 'jekfilm', version: 1, name: 'Other', layers: [] }); await window.JEKfilm.openHash(h); return { kind: h[0], same: JSON.stringify(window.JEKfilm.film()) === before, len: h.length }; });
       ok('A coating through a share link and back is the same coating (deflated, “f”)', link.kind === 'f' && link.same, JSON.stringify(link));
       ok('The designer alone: no page errors', !errs.length, errs.join(' | '));
+      await p.close();
+    }
+    // the work that takes its time: off the page's thread, told of, stopped, put in only on the coating it was started from
+    const stack = (n, spec) => ({ format: 'jekfilm', version: 1, name: 'Mirror of ' + n, spec: { target: 'hr', sub: { glass: 'Fused silica' }, lo: 1000, hi: 1130, design: 1064, theta: 45, ...spec }, tol: { runs: 2000, sigma: 1 }, layers: Array.from({ length: n }, (_, i) => ({ n: i % 2 ? 1.46 : 2.1, d: 266 / (i % 2 ? 1.46 : 2.1) })) });
+    const watch = p => p.evaluate(() => { window.__held = 0; let l = performance.now(); const ch = new MessageChannel(); ch.port1.onmessage = () => { const n = performance.now(); window.__held = Math.max(window.__held, n - l); l = n; setTimeout(() => ch.port2.postMessage(0), 4); }; ch.port2.postMessage(0); });
+    const IDS = { optimise: 'filmOptimise', needle: 'filmNeedle', materials: 'filmMaterials', tolerance: 'filmTolRun' };
+    // (as the page is; and where no worker can be made, by the browser or by the page's policy)
+    for (const how of ['worker', 'no Worker', 'refused']) {
+      const p = await b.newPage({ viewport: { width: 1300, height: 900 } }), errs = [], got = []; p.on('pageerror', e => errs.push(e.message));
+      if (how === 'no Worker') await p.addInitScript(() => { delete window.Worker; });
+      else await p.addInitScript(() => { const W = window.Worker; window.__workers = 0; window.Worker = class extends W { constructor(...a) { super(...a); window.__workers++; } }; });
+      if (how === 'refused') await p.route('**/jekfilm.html*', async r => { const res = await r.fetch(); await r.fulfill({ response: res, body: (await res.text()).replace("worker-src 'self' blob:", "worker-src 'none'") }); });
+      await p.goto(base + '/jek/tools/jekfilm.html?test'); await p.waitForSelector('#filmLayers'); await watch(p);
+      const st = () => p.evaluate(ids => { const g = id => document.getElementById(id); return { on: window.JEKfilm.working(), btn: Object.fromEntries(Object.entries(ids).filter(([, id]) => g(id)).map(([k, id]) => [k, g(id).textContent + (g(id).disabled ? ' off' : '')])), line: g('filmWorking') ? g('filmWorking').textContent : '', film: JSON.stringify(window.JEKfilm.film().layers), undo: !g('btnUndo').disabled, toast: g('filmToast').textContent, held: Math.round(window.__held) }; }, IDS);
+      for (const kind of Object.keys(IDS)) {
+        await p.evaluate(([c, t]) => { window.JEKfilm.load(c); window.JEKfilm.tab(t); }, [stack(40), kind === 'tolerance' ? 'tolerance' : 'design']); await p.waitForTimeout(200);
+        const was = await st(); await p.evaluate(() => { window.__held = 0; }); await p.click('#' + IDS[kind]); await p.waitForTimeout(1100);
+        // (drawn again meanwhile, by the theme and by going to another tab and back: still Stop, and nothing else to start)
+        await p.evaluate(() => document.dispatchEvent(new CustomEvent('rt-theme'))); const a = await st();
+        await p.click(kind === 'tolerance' ? '#tabDesign' : '#tabTolerance'); const other = await st(), second = await p.evaluate(k => Promise.all([window.JEKfilm.optimise(), window.JEKfilm.search('needle'), window.JEKfilm.tolerance()]).then(r => r.every(x => x === null) && window.JEKfilm.working().kind === k), kind);
+        await p.click(kind === 'tolerance' ? '#tabTolerance' : '#tabDesign'); await p.click('#' + IDS[kind]); await p.waitForTimeout(300); const z = await st();
+        const rest = o => Object.entries(o.btn).filter(([k]) => k !== kind).every(([, t]) => / off$/.test(t));
+        if (!(a.on && a.on.kind === kind && a.btn[kind] === 'Stop' && /\d+%|merit/.test(a.line) && rest(a) && /, on the (Design|Tolerance) tab: /.test(other.line) && rest(other) && second && !z.on && z.film === was.film && z.btn[kind] !== 'Stop' && Object.values(z.btn).every(t => !/ off$/.test(t)) && /^Stopped: /.test(z.toast) && z.line === '' && z.held < 500)) got.push([kind, a, other, second, z]);
+      }
+      ok('Optimise, needle, materials and the tolerance run at 40 layers to 45° (' + how + '): the page never held half a second, how far each has come, one at a time, and Stop leaves the coating as it was', !got.length, JSON.stringify(got));
+      if (how !== 'no Worker') { const n = await p.evaluate(() => window.__workers); ok('(' + how + ') a worker is started afresh only after a Stop, or tried once where it is refused', how === 'worker' ? n === 4 : n === 1, n + ' started'); }
+      // to its end: the same figures as the sums done straight through, one step of Undo; the coating renamed meanwhile is the same coating
+      const O = await import('../src/core/film-opt.js'), F = await import('../../shared/core/film.js'), CD = await import('../../shared/core/coatdesign.js'), TL = await import('../../shared/core/film-tol.js'), M = await import('../../shared/core/film-make.js');
+      const c = F.normFilm(stack(6, { theta: 20 })), s = F.filmSpec(c), T = TL.filmTolerance(c.layers, s, c.tol), Y = M.filmYield(T.stacks, c, s, c.make);
+      const want = { optimise: CD.coatOptimise(c.layers, s).layers, needle: O.filmNeedle(c.layers, s).layers, materials: O.filmMaterials(c.layers, s).layers }, near = (x, y) => JSON.stringify(x, (k, v) => (typeof v === 'number' ? +v.toPrecision(11) : v)) === JSON.stringify(y, (k, v) => (typeof v === 'number' ? +v.toPrecision(11) : v)), ends = [];
+      for (const kind of Object.keys(want)) {
+        const r = await p.evaluate(async ([c, kind]) => { const J = window.JEKfilm; J.load(c); J.tab('design'); const run = kind === 'optimise' ? J.optimise() : J.search(kind), i = document.getElementById('filmName'); i.value = 'Renamed'; i.dispatchEvent(new Event('change')); await run; const f = J.film(), out = [f.layers, f.name]; J.undo(); out.push(J.film().layers, J.film().name); return out; }, [c, kind]);
+        if (!(near(r[0], want[kind]) && r[1] === 'Renamed' && r[3] === 'Renamed' && JSON.stringify(r[2]) === JSON.stringify(c.layers))) ends.push([kind, r, want[kind]]);
+      }
+      const r = await p.evaluate(async c => { const J = window.JEKfilm; J.load(c); J.tab('tolerance'); await J.tolerance(); return [J.yield(), document.querySelectorAll('#filmTolTable tbody tr').length]; }, c); if (!(near(r[0], Y) && r[1] === 3)) ends.push(['tolerance', r, Y]);
+      ok('Each to its end (' + how + '): what the sums come to straight through, as one step of Undo, on a coating renamed meanwhile too', !ends.length, JSON.stringify(ends));
+      // another coating opened, or the coating changed, while it runs: nothing is put in, and it is said
+      const lost = [];
+      for (const [what, change] of [['opened', () => window.JEKfilm.example('vcoat-1064')], ['λ₀', () => { const i = document.querySelector('[aria-label="Design wavelength (nm)"]'); i.value = '1000'; i.dispatchEvent(new Event('change')); }], ['a layer', () => document.querySelector('[aria-label="Remove layer 2"]').click()]]) {
+        await p.evaluate(c => { window.JEKfilm.load(c); window.JEKfilm.tab('design'); window.__run = window.JEKfilm.search('materials').then(o => { window.__came = o; }); }, stack(8)); await p.evaluate(change); await p.waitForTimeout(150);
+        const now = await st(), came = await p.evaluate(async () => { await window.__run; return window.__came; }); await p.waitForTimeout(700); const z = await st();
+        if (!(!now.on && came === null && z.film === now.film && /^Choose materials was stopped: the coating was changed/.test(z.line) && z.btn.materials === 'Choose materials' && !z.on)) lost.push([what, now, came, z]);
+      }
+      ok('A search whose coating is changed, or another opened, ends there (' + how + '): what is on the page stays, and it is said', !lost.length, JSON.stringify(lost));
+      ok('The work that takes its time (' + how + '): no page errors', !errs.length, errs.join(' | '));
+      await p.close();
+    }
+    // the page reloaded in the middle of a search: the coating as it was
+    {
+      const { p, errs } = await page('', { signedIn: true, pro: true }); await p.waitForSelector('#btnAcct.in', { timeout: 5000 }).catch(() => {}); await p.evaluate(c => window.JEKfilm.load(c), stack(30)); await p.click('#filmAddLayer'); await p.waitForTimeout(900);
+      const was = await p.evaluate(() => JSON.stringify(window.JEKfilm.film().layers)); await p.click('#filmMaterials'); await p.waitForTimeout(700); const on = await p.evaluate(() => (window.JEKfilm.working() || {}).kind);
+      await p.reload(); await p.waitForSelector('#filmLayers'); const z = await p.evaluate(() => [JSON.stringify(window.JEKfilm.film().layers), window.JEKfilm.working()]);
+      ok('Reloaded in the middle of a search: the coating is as it was, and nothing runs', on === 'materials' && z[0] === was && z[1] === null && !errs.length, JSON.stringify([on, z, errs]));
       await p.close();
     }
     // signed out: saving and exporting each ask for a free account; optimising and the cloud are JEKrayPro's

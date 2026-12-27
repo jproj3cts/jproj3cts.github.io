@@ -87,6 +87,9 @@ html, body { margin: 0; background: var(--jek-well); }
 .film-tbtn:hover { color: var(--jek-ink); border-color: var(--jek-line-2); }
 .film-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin-top: 0.8rem; }
 .film-tools .rt-btn { padding: 0.3rem 0.7rem; font-size: 0.82rem; }
+.film-working { font-size: 0.8rem; font-variant-numeric: tabular-nums; color: var(--jek-ink-soft); }
+.film-working:empty { display: none; }
+.film-tools .film-warn { margin: 0; }
 .film-tools select { border-color: var(--jek-line-2); }
 .film-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 

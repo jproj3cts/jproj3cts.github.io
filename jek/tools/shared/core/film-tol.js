@@ -1,5 +1,5 @@
 import { randn, seededRng } from './numeric.js';
-import { COAT_POINTS, coatCurve, coatMerit, coatNs, coatSides, stackR } from './coatdesign.js';
+import { COAT_POINTS, coatCurve, coatMerit, coatNs, coatSides, stackR, toEnd } from './coatdesign.js';
 
 /* ==========================================================================
    Tolerancing: how a coating fares as made. Each run gives every layer a thickness error drawn from a normal
@@ -38,7 +38,9 @@ export function tolFigures(spec, nms) {
   return [{ key: 'refl', label: 'R min, reflected side', op: 'ge', has: side.refl, of: (at => (R, L) => least(at(R, L)))(on(side.refl)) },
     { key: 'pass', label: 'R max, passed side', op: 'le', has: side.pass, of: (at => (R, L) => most(at(R, L)))(on(side.pass)) }].filter(f => f.has);
 }
-export function filmTolerance(layers, spec, tol) {
+export const filmTolerance = (layers, spec, tol) => toEnd(filmTolerancing(layers, spec, tol));
+/* its steps, one a run: how many are made */
+export function* filmTolerancing(layers, spec, tol) {
   const T = normFilmTol(tol), rnd = seededRng(T.seed), N = COAT_POINTS, a0 = spec.theta0 || 0;
   const stat = R => { let m = 0, w = 0; for (const r of R) { m += r; w = Math.max(w, r); } return [m / R.length, w]; };
   const nom = coatCurve(layers, spec, a0, N), nomMerit = coatMerit(layers, spec), [nomMean, nomWorst] = stat(nom.R);
@@ -52,6 +54,7 @@ export function filmTolerance(layers, spec, tol) {
     const [m, w] = stat(c.R);
     figs.forEach((f, i) => got[i].push(f.of(c.R, L)));
     means.push(m); worsts.push(w); merits.push(coatMerit(L, spec));
+    yield r + 1;
   }
   for (const c of cols) c.sort((a, b) => a - b);
   for (const a of [merits, means, worsts]) a.sort((x, y) => x - y);

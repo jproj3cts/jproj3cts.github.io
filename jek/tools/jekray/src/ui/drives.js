@@ -13,6 +13,7 @@ import { studyJob, updateSweepButtons } from './optimise.js';
 import { recHolds } from '../io/video.js';
 import { bindSync, syncPanel } from './panel.js';
 import { FIELD_FRAMES, clockIdle, commonPeriod, fieldFrames, fieldWanted, keepFrame, playing, renderedPeriod, sampleShown, sweepBenchEdited, sweepHolding, sweepJob } from './sweeps.js';
+import { sayText } from './say.js';
 
 /* The bench seen in time. Every drive goes by the one clock (state/clock.js), and the bench is seen one of three ways:
    Steady state, what a drive's cycle averages to, which a bench opens in; Live, in real time, a drive up to 5 Hz seen moving
@@ -116,7 +117,7 @@ export function driveButtons(g, icon) {
   const say = h('span');
   bindSync(btn, () => {
     const on = runs(), v = benchView();
-    btn.textContent = icon ? (on ? '\u275a\u275a' : '\u25b6') : on ? 'Pause' : 'Play';
+    sayText(btn, icon ? (on ? '\u275a\u275a' : '\u25b6') : on ? 'Pause' : 'Play');
     btn.title = (on ? 'Pause' : 'Play') + ' the bench’s drives';
     btn.setAttribute('aria-pressed', on ? 'true' : 'false');
     btn.setAttribute('aria-label', (on ? 'Pause ' : 'Play ') + driveFrom(now()));
@@ -125,7 +126,7 @@ export function driveButtons(g, icon) {
   bindSync(say, () => {
     const on = runs(), v = benchView();
     const seen = now().f * CLOCK.rate <= SLOW_HZ * (1 + 1e-9);
-    say.textContent = v === 'steady' ? 'its average (Steady state)' : !seen ? 'its average (too quick to see' + (v === 'live' ? ': Slow motion shows it)' : ' here)') : (on ? '' : 'paused, ') + (v === 'slow' ? 'in slow motion, ' + slowSaid() : 'live');
+    sayText(say, v === 'steady' ? 'its average (Steady state)' : !seen ? 'its average (too quick to see' + (v === 'live' ? ': Slow motion shows it)' : ' here)') : (on ? '' : 'paused, ') + (v === 'slow' ? 'in slow motion, ' + slowSaid() : 'live'));
   });
   return { btn, say };
 }
@@ -135,7 +136,7 @@ export function driveSection(el) {
   return G.map(g => {
     const B = driveButtons(g), own = g.from.includes(el.id);
     const what = h('span');
-    bindSync(what, () => { const q = driveNow(g); what.textContent = own && el.type !== 'chopper' ? 'Moves ' + driveTo(q) + ': ' : own ? 'Its blade: ' : 'Driven by ' + driveFrom(q) + ': '; });
+    bindSync(what, () => { const q = driveNow(g); sayText(what, own && el.type !== 'chopper' ? 'Moves ' + driveTo(q) + ': ' : own ? 'Its blade: ' : 'Driven by ' + driveFrom(q) + ': '); });
     return h('div', { class: 'rt-driveline' }, B.btn, h('span', null, what, B.say));
   });
 }

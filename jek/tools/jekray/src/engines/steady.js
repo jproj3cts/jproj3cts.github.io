@@ -4,13 +4,13 @@ import { STUDY } from '../core/study.js';
 import { getEl, lightMode } from '../state/elements.js';
 import { viewTime } from '../state/clock.js';
 import { project } from '../state/project.js';
-import { lastTrace, lastTraceKey, lastTraceMs, loadGen, setLastTrace, traceKeyNow } from './trace.js';
+import { lastTrace, lastTraceKey, lastTraceMs, loadGen, setLastTrace } from './trace.js';
 import { MOMENT, arrivalsAre, faceArrivals, fibreCoupling } from './fibre-face.js';
 import { netPower } from './fibre.js';
 import { travelling } from './travel.js';
 import { ccdRead } from './ccd.js';
 import { specLines } from './spectrometer.js';
-import { steadyDrives, steadyLevels, steadySig } from './elec.js';
+import { keyInLook, steadyDrives, steadyLevels, steadySig } from './elec.js';
 import { binCache, binKey, binnedField, screenStats } from './screen-stats.js';
 import { statsCache } from './pd-cavity.js';
 
@@ -129,7 +129,7 @@ export function steadyNow() {
   const away = !STUDY.step && !TEST_MODE && !STEADY.failed && !!hooks.fieldWorker();
   if (!away) return keep(steadyRun(ids));
   // (the light on show is of a bench since changed: its own is on the way)
-  if (lastTraceKey !== traceKeyNow()) return { R: null };
+  if (lastTraceKey !== keyInLook()) return { R: null };
   if (STEADY.slow !== loadGen && !ids.some(id => getEl(id).type === 'ccd') && lastTraceMs * 12 <= STEADY.HERE) {
     STEADY.until = performance.now() + STEADY.HERE;
     try { return keep(steadyRun(ids)); } catch (err) { if (err !== STEADY_LATE) throw err; STEADY.slow = loadGen; } finally { STEADY.until = 0; }

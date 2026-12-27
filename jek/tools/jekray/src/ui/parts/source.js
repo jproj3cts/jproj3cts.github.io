@@ -22,6 +22,7 @@ import { pulseLine, pulseToggle } from '../panels.js';
 import { popNote } from '../heavy.js';
 import { changed } from '../actions.js';
 import { gridRow, raysRow } from '../accuracy.js';
+import { sayText, setProp } from '../say.js';
 
 /* Source on the page: drawn on the bench, picked by the pointer, edited in its panel. What it is: parts/source.js */
 
@@ -123,7 +124,7 @@ function lampPanel(el) {
   panel.append(propTable(el, [raysRow(el, 'Rays in all'), { name: 'Up and down to', path: 'elev', unit: '°', opts: { placeholder: '0: flat' } },
     el.elev > 0 ? { name: 'Rings each way', path: 'rings', opts: { placeholder: 'auto', blank: 0, fmt: v => (v > 0 ? String(v) : '') } } : null]));
   const tot = h('p', { class: 'note', style: 'margin-top:0.1rem' });
-  bindSync(tot, () => { const W = 1 + (el.lines || []).length, L = lampRaysOf(el), rings = new Set(L.map(q => q[4].toFixed(6))).size; tot.textContent = L.length + ' rays' + (el.lampCone > 0 ? ' through its housing\u2019s opening' : rings > 1 ? ' over ' + rings + ' rings' + (el.elev >= 90 ? ', every way' : ', to ' + el.elev + '° up and down') : ' round it') + (W > 1 ? ', at each of ' + W + ' wavelengths' : '') + (el.pol === 'unpolarised' ? ', each in two halves (unpolarised)' : '') + '.'; });
+  bindSync(tot, () => { const W = 1 + (el.lines || []).length, L = lampRaysOf(el), rings = new Set(L.map(q => q[4].toFixed(6))).size; sayText(tot, L.length + ' rays' + (el.lampCone > 0 ? ' through its housing\u2019s opening' : rings > 1 ? ' over ' + rings + ' rings' + (el.elev >= 90 ? ', every way' : ', to ' + el.elev + '° up and down') : ' round it') + (W > 1 ? ', at each of ' + W + ' wavelengths' : '') + (el.pol === 'unpolarised' ? ', each in two halves (unpolarised)' : '') + '.'); });
   panel.append(tot);
   panel.append(h('p', null, 'Its rays in all are spread evenly over the directions it shines in: every way (Up and down to 90°), or a band about the bench plane, in rings of latitude, each ring given rays by its share of the sphere and every other ring turned half a step, so they pack evenly. Its power is shared by them all; more wavelengths each fire the same rays.'));
 }
@@ -176,12 +177,18 @@ function polDiagram(el) {
   const cv = h('canvas', { class: 'rt-poldiag', width: 96, height: 96, role: 'img' });
   const txt = h('span'), cap = h('p', { class: 'rt-polcap' }, h('b', null, 'Looking along the beam'), h('br'), txt);
   const box = h('div', { class: 'rt-polbox' }, cv, cap);
+  let drawn = '';
   const draw = () => {
     const g = cv.getContext && cv.getContext('2d');
     const P = el, pol = P.pol, ang = pol === 's' ? 90 : pol === 'p' ? 0 : pol === 'linear' ? (+P.polAngle || 0) : null;
-    txt.textContent = pol === 'unpolarised' ? 'Unpolarised: its field swings every way across the beam, half s and half p.'
+    // (drawn again only where what it shows has changed: a canvas set to its size and font at each picture of a drag has the
+    // styles of the whole page worked out for it)
+    const now = [pol, ang, el.colour, window.devicePixelRatio, getCss('--jek-ink'), getCss('--jek-ink-soft'), getCss('--jek-sans')].join('|');
+    if (now === drawn) return;
+    drawn = now;
+    sayText(txt, pol === 'unpolarised' ? 'Unpolarised: its field swings every way across the beam, half s and half p.'
       : pol === 's' ? 's: its field swings out of the bench plane.' : pol === 'p' ? 'p: its field swings in the bench plane.'
-        : 'Linear, ' + (+(+P.polAngle || 0).toPrecision(4)) + '° from p (the bench plane) towards s.';
+        : 'Linear, ' + (+(+P.polAngle || 0).toPrecision(4)) + '° from p (the bench plane) towards s.');
     cv.setAttribute('aria-label', 'Its polarisation, looking along the beam: ' + txt.textContent);
     if (!g) return;
     const dpr = window.devicePixelRatio || 1, W = 96;
@@ -248,7 +255,7 @@ function sourcePanel(el) {
         { name: 'Warning label', tick: () => !!el.bodyWarn, set: on => { el.bodyWarn = on; }, title: 'The yellow laser warning label on its top.' }] : [])]));
     if (laserHoused(el)) {
       const low = h('p', { class: 'note', style: 'margin-top:0.3rem' });
-      bindSync(low, () => { const d = laserUnder(el) - zOf(el); low.hidden = !(d > 1e-6); low.textContent = d > 1e-6 ? 'Its underside is ' + fmtLen(d) + ' below the breadboard: raise the beam, or lower where it leaves the housing.' : ''; });
+      bindSync(low, () => { const d = laserUnder(el) - zOf(el); setProp(low, 'hidden', !(d > 1e-6)); sayText(low, d > 1e-6 ? 'Its underside is ' + fmtLen(d) + ' below the breadboard: raise the beam, or lower where it leaves the housing.' : ''); });
       panel.append(low, h('p', { class: 'note', style: 'margin-top:0.3rem' }, 'Light that meets the housing or its posts stops there, light sent back into the laser too.'));
     }
   }
@@ -273,7 +280,7 @@ function sourcePanel(el) {
     if (Math.abs(el.divergence) >= 360) panel.append(h('p', { class: 'note', style: 'margin-top:0.3rem' }, 'A lamp: its rays all round, evenly spaced.'));
     if (el.angularSize > 0) panel.append(h('p', { class: 'note', style: 'margin-top:0.3rem' }, (el.angularRays || 5) + ' rays across its ' + el.angularSize + '\u00b0 from each point: ' + rayPattern(el, el.rays).length * (el.angularRays || 5) + ' in all.'));
     const pn = h('p', { class: 'note', style: 'margin-top:0.3rem' });
-    bindSync(pn, () => { const N = rayPattern(el, el.rays).length; pn.textContent = N + ' rays' + (el.pattern ? ' across the beam, up and down it too' : ' in the bench plane') + ', each traced in 3D; a screen\u2019s Rays tab shows where they land.'; });
+    bindSync(pn, () => { const N = rayPattern(el, el.rays).length; sayText(pn, N + ' rays' + (el.pattern ? ' across the beam, up and down it too' : ' in the bench plane') + ', each traced in 3D; a screen\u2019s Rays tab shows where they land.'); });
     panel.append(pn);
   }
   // what its field starts from: a Gaussian beam along its axis (a new source's), or even illumination across the fan (a
@@ -302,27 +309,27 @@ function sourcePanel(el) {
       { name: 'Far-field half-angle', unit: 'mrad', read: () => (isHigherMode(el) ? null : String(+(1000 * m2Of(el) * lam0() / (Math.PI * el.w0)).toPrecision(3))) }]));
     // a file's fan and waist that are not of one beam: which light uses which
     const apart = h('p', { class: 'note', style: 'margin-top:0.5rem' });
-    bindSync(apart, () => { apart.textContent = fanApartSaid(el); apart.hidden = !apart.textContent; });
+    bindSync(apart, () => { sayText(apart, fanApartSaid(el)); setProp(apart, 'hidden', !apart.textContent); });
     panel.append(apart);
     const line = h('p', { class: 'note', style: 'margin-top:0.5rem' });
     bindSync(line, () => {
       if (isHigherMode(el)) {
-        line.hidden = false;
+        setProp(line, 'hidden', false);
         const lam = el.wavelength * 1e-6, [mx, my] = modeM2(el), zR = Math.PI * el.w0 * el.w0 / lam;
-        line.textContent = (el.tem === 'hg' ? 'HG' + el.hm + el.hn : 'LG' + el.lp + (el.ll < 0 ? '\u2212' : '') + Math.abs(el.ll)) + ' of a Gaussian of waist ' + fmtLen(el.w0) +
+        sayText(line, (el.tem === 'hg' ? 'HG' + el.hm + el.hn : 'LG' + el.lp + (el.ll < 0 ? '\u2212' : '') + Math.abs(el.ll)) + ' of a Gaussian of waist ' + fmtLen(el.w0) +
           ': M\u00b2 ' + mx + (my !== mx ? ' in the bench plane, ' + my + ' out of it' : '') + ', so its second-moment waist is ' + fmtLen(el.w0 * Math.sqrt(mx)) + (my !== mx ? ' (' + fmtLen(el.w0 * Math.sqrt(my)) + ' out of the plane)' : '') +
           ' and its far-field half-angle ' + (+(1000 * Math.sqrt(mx) * lam / (Math.PI * el.w0)).toPrecision(3)) + ' mrad; Rayleigh range ' + fmtLen(zR) + '. ' +
           (el.tem === 'lg' ? 'It is carried as a coherent sum of ' + lgComps(el.lp, el.ll).length + ' Hermite\u2013Gauss modes, each with its own Gouy phase, so a pair of cylindrical lenses converts it as in the lab. ' : '') +
-          'The diffracted field uses the 2D model.';
+          'The diffracted field uses the 2D model.');
         return;
       }
       const lam = el.wavelength * 1e-6, M2 = m2Of(el);
       const zR = Math.PI * el.w0 * el.w0 / (M2 * lam);
-      line.hidden = !(M2 > 1);                       // (a plain Gaussian beam's two figures are rows of the table above)
-      line.textContent = 'Rayleigh range ' + fmtLen(zR) + ', far-field half-angle ' +
+      setProp(line, 'hidden', !(M2 > 1));                       // (a plain Gaussian beam's two figures are rows of the table above)
+      sayText(line, 'Rayleigh range ' + fmtLen(zR) + ', far-field half-angle ' +
         (+(1000 * M2 * lam / (Math.PI * el.w0)).toPrecision(3)) + ' mrad.' +
         (M2 > 1 ? ' With M\u00b2 above 1 the beam is partly coherent across itself: a sum of ' + gsmModes(M2).length +
-          ' Hermite\u2013Gauss modes of a Gaussian ' + (+Math.sqrt(M2).toPrecision(3)) + '\u00d7 narrower, added as powers (a Gaussian Schell-model beam, as from a multimode laser or an LED). The diffracted field runs once per mode, so it is that much slower.' : '');
+          ' Hermite\u2013Gauss modes of a Gaussian ' + (+Math.sqrt(M2).toPrecision(3)) + '\u00d7 narrower, added as powers (a Gaussian Schell-model beam, as from a multimode laser or an LED). The diffracted field runs once per mode, so it is that much slower.' : ''));
     });
     panel.append(line);
     // how it is shown (envelope, field) is the bench's, for every source alike; how its field is worked out is its own
@@ -332,7 +339,7 @@ function sourcePanel(el) {
     panel.append(helpLine('Rays, beams or field: one model for the whole bench.', ['Whether the light is rays, Gaussian beams or their diffracted field, drawn and read, is set for the whole bench: View, or the Bench panel\u2019s Light (click empty bench).'], 'note', 'margin-top:0.4rem'));
     if (lightOf().field) {
       const pn = h('p', { class: 'note', style: 'margin-top:0.5rem' });
-      bindSync(pn, () => { pn.textContent = popNote(el); });
+      bindSync(pn, () => { sayText(pn, popNote(el)); });
       panel.append(pn);
       panel.append(h('p', { style: 'margin-top:0.5rem' }, 'The field is propagated by diffraction, physical optics propagation with a pilot Gaussian choosing between near- and far-field steps. Each surface is a phase screen found by tracing rays through the real surface, so aberrations and clear apertures are included. While the beam stays round it is a radial profile moved with Hankel transforms; a tilted curved face, a tilted refracting face, an off-axis segment or an off-centre hit makes it a 2D field with separate pilots in and out of the bench plane, and what you see is the cut through the plane. Each slice is scaled to its own peak; the dashed lines are the 1/e\u00b2 radius of the Gaussian envelope for comparison.'));
     }
@@ -357,26 +364,26 @@ function sourcePanel(el) {
     const sl = h('p', { class: 'note', style: 'margin-top:0.2rem' });
     bindSync(sl, () => {
       const r = splitRoot(el), lag = lagOf(el), g = cohGamma(r);
-      sl.textContent = 'Light from ' + r.name + ', split before it reaches the bench (a fibre coupler, say): the two add as fields wherever they meet, so they interfere. ' +
+      sayText(sl, 'Light from ' + r.name + ', split before it reaches the bench (a fibre coupler, say): the two add as fields wherever they meet, so they interfere. ' +
         'This one keeps its own power, place, beam and polarisation; its wavelength and line are ' + r.name + '’s. ' +
         'The phase between them is set by the fibres to within a wavelength, which in practice drifts: sweep it to see the fringes move. ' +
         'The extra fibre is counted at a group index of ' + FIBRE_NG + ': ' + fmtLen(Math.abs(lag)) + ' of optical path against ' + r.name +
-        (g ? ', so fringes with its light have at most ' + (+g(lag).toPrecision(3)) + ' of full contrast.' : ', which matters only once the laser has a coherence length (set on ' + r.name + ').');
+        (g ? ', so fringes with its light have at most ' + (+g(lag).toPrecision(3)) + ' of full contrast.' : ', which matters only once the laser has a coherence length (set on ' + r.name + ').'));
     });
     panel.append(sl);
   }
   const cl = h('p', { class: 'note', style: 'margin-top:0.2rem' });
   bindSync(cl, () => {
-    if (linked) { cl.textContent = 'The line is ' + splitRoot(el).name + '\u2019s' + (el.coh > 0 ? ': coherence length ' + fmtLen(el.coh) + '.' : ': a single frequency.'); return; }
-    if (el.tau > 0) { cl.textContent = 'Set by the pulse (below): coherence length ' + fmtLen(el.coh) + ', Gaussian.'; return; }
-    cl.textContent = coherenceNote(el);
+    if (linked) { sayText(cl, 'The line is ' + splitRoot(el).name + '\u2019s' + (el.coh > 0 ? ': coherence length ' + fmtLen(el.coh) + '.' : ': a single frequency.')); return; }
+    if (el.tau > 0) { sayText(cl, 'Set by the pulse (below): coherence length ' + fmtLen(el.coh) + ', Gaussian.'); return; }
+    sayText(cl, coherenceNote(el));
   });
   panel.append(cl);
   // a pulse: folded until it is one (sectionise opens a section marked shut only when asked)
   panel.append(h('h3', el.tau > 0 || (linked && splitRoot(el).tau > 0) ? null : { 'data-shut': '' }, 'Pulse'));
   if (linked) {
     const pl = h('p', { class: 'note' });
-    bindSync(pl, () => { const r = splitRoot(el); pl.textContent = r.tau > 0 ? 'The pulse is ' + r.name + '\u2019s: ' + fmtFs(r.tau) + ', ' + (r.pshape === 'gauss' ? 'Gaussian' : 'sech\u00b2') + '. The extra fibre above delays it.' : r.name + ' is continuous.'; });
+    bindSync(pl, () => { const r = splitRoot(el); sayText(pl, r.tau > 0 ? 'The pulse is ' + r.name + '\u2019s: ' + fmtFs(r.tau) + ', ' + (r.pshape === 'gauss' ? 'Gaussian' : 'sech\u00b2') + '. The extra fibre above delays it.' : r.name + ' is continuous.'); });
     panel.append(pl);
   } else {
     panel.append(pulseToggle(el));
@@ -389,7 +396,7 @@ function sourcePanel(el) {
     const built = el.tau > 0, flip = () => { if ((el.tau > 0) !== built) setTimeout(renderPanel); };
     prow.addEventListener('focusout', flip);
     const pl = h('p', { class: 'note', style: 'margin-top:0.5rem' });
-    bindSync(pl, () => { pl.textContent = pulseLine(el); if (!prow.contains(document.activeElement)) flip(); });
+    bindSync(pl, () => { sayText(pl, pulseLine(el)); if (!prow.contains(document.activeElement)) flip(); });
     if (el.tau > 0) panel.append(pl);
   }
 

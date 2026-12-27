@@ -22767,6 +22767,51 @@ const TESTS = [
   },
   { group: 'Smoothness' },
   {
+    name: 'What a picture takes again as it was is what it would be worked out afresh, over drags, Undo, Live, sweeps and tabs (TB-56)',
+    why: 'a bench of 24 lasers with generators on their drives, its workers on. Within one picture the circuits’ answer, the steady light’s key and each photodiode’s reading are asked once and taken again; here each taken again is worked out too and compared, and every part’s text in the trace’s key is made afresh, while a laser is dragged, put back by Undo, the drives play in Live and Slow motion, a photodiode is open, a sweep plays and another tab is opened. None may differ. In the drag at most 6 parts are written out a picture (each picture wrote out all 72, several times over). 1 when all hold.',
+    want: 1, tol: 0, unit: '',
+    run: () => asReader(async ({ J, W, D, wait, raf }) => {
+      const bench = await (await fetch('jekray/test/usersim/files/driven-24.jekray')).json();
+      J.load(bench); await J.settled(30000); D.getElementById('btnFit').click(); await J.settled(30000);
+      const cv = D.getElementById('bench'), bad = [], see = v => D.querySelector('.rt-viewswitch [data-view="' + v + '"]').click();
+      const ev = (type, x, y, buttons = 1) => cv.dispatchEvent(new W.PointerEvent(type, { pointerId: 9, pointerType: 'mouse', button: 0, buttons, bubbles: true, cancelable: true, clientX: x, clientY: y }));
+      const drag = async (name, n) => { const b = cv.getBoundingClientRect(), [x, y] = J.elScreen(name).map((v, i) => v + (i ? b.top : b.left)); ev('pointerdown', x, y); for (let i = 1; i <= n; i++) { ev('pointermove', x + i, y + 4 * Math.sin(i / 3)); await raf(); if (!J.work().keyRight) bad.push('key, drag ' + i); } ev('pointerup', x + n, y, 0); await raf(); };
+      const keys = async (what, n) => { for (let i = 0; i < n; i++) { await raf(); if (!J.work().keyRight) bad.push('key, ' + what); } };
+      J.work(true);
+      const a = J.work(); await drag('Laser 12', 24); const b = J.work(), cuts = (b.cuts - a.cuts) / Math.max(1, b.pictures - a.pictures);
+      J.undo(); await keys('undo', 6); J.redo(); await keys('redo', 4); J.undo(); await J.settled(30000);
+      const pd = J.project().elements.find(e => e.type === 'detector');
+      see('live'); J.select(pd.name); await keys('live', 30); await drag('Laser 3', 10); J.set(pd.name, { gain: 2000 }); await keys('live, gain', 6);
+      see('slow'); await keys('slow', 20); see('steady'); await keys('steady', 6);
+      J.sweepPlay('Laser 5', 'y') || J.sweepPlay('Laser 5', 'power'); await keys('sweep', 20); J.sweepPause(); await J.settled(30000);
+      const w = J.work(), ok = !bad.length && !w.wrong.length && w.again > 200 && cuts <= 6;
+      if (!ok) console.log('one look: ' + JSON.stringify({ bad: bad.slice(0, 5), wrong: [...new Set(w.wrong)], n: w.wrong.length, again: w.again, cuts, pictures: b.pictures - a.pictures }));
+      J.work(false);
+      return ok ? 1 : 0;
+    }),
+  },
+  {
+    name: 'A picture in which nothing said has changed writes nothing on the page, and the page’s style asks nothing of what is inside the app',
+    why: 'the same bench with a laser’s panel open, drawn 12 times as it stands. Each picture wrote the panel’s words again as they were, the 3D switch’s and hint’s too, set its polarisation drawing’s canvas anew, and a rule asking whether a 3D stage was somewhere in the app had every word’s change work out the styles of all the page: a third of a picture in a drag. The changes the browser sees are counted (none), the canvas’s size is not set, and no rule asks :has() of the app. 1 when all hold.',
+    want: 1, tol: 0, unit: '',
+    run: () => asReader(async ({ J, W, D, wait, raf }) => {
+      const bench = await (await fetch('jekray/test/usersim/files/driven-24.jekray')).json();
+      J.load(bench); await J.settled(30000); J.select('Laser 12'); await J.settled(30000); await wait(1500);
+      const L = [], ob = new W.MutationObserver(m => L.push(...m)), a = J.work().pictures;
+      ob.observe(D.querySelector('.rt-app'), { subtree: true, childList: true, attributes: true, characterData: true });
+      for (let i = 0; i < 12; i++) { J.redraw(); await raf(); await raf(); }
+      L.push(...ob.takeRecords()); ob.disconnect();
+      // (but the bar that says something is being worked out, which goes by the work and not by the picture)
+      for (let i = L.length - 1; i >= 0; i--) if (L[i].target.closest && L[i].target.closest('[class*="rt-act"]')) L.splice(i, 1);
+      const drawn = J.work().pictures - a, rules = [];
+      const walk = R => { for (const r of R) { if (r.selectorText && /\.rt-app[^\s,]*:has\(/.test(r.selectorText)) rules.push(r.selectorText); if (r.cssRules) walk(r.cssRules); } };
+      for (const s of D.styleSheets) { try { walk(s.cssRules); } catch (e) { /* another site's */ } }
+      const ok = drawn >= 8 && !L.length && !rules.length;
+      if (!ok) console.log('a still picture: ' + JSON.stringify({ drawn, writes: L.length, what: [...new Set(L.map(m => m.type + ' ' + (m.attributeName || '') + ' ' + (m.target.id || m.target.className || m.target.nodeName)))].slice(0, 12), rules }));
+      return ok ? 1 : 0;
+    }),
+  },
+  {
     name: 'A bench slow to trace, a part dragged: the page traces nothing itself from the first move to after the hand lets go',
     why: 'the page as a reader has it (its workers on), with ten lines of a laser, two lenses and a mirror, and its clock run so that a trace takes about 90 ms, as on a slow laptop: a lens dragged over 40 moves and let go. Its light comes from the trace worker throughout, the last of it taken as the bench’s own: 0 traces made on the page, where letting go held it for a whole one (0.7 s on the whole-experiment example). Its panel’s drawing of the lens, the same lens all the way, is not drawn again, nor a palette’s symbol made in the drag',
     want: 1, tol: 0, unit: ' (1 = as described)',

@@ -13,6 +13,7 @@ import { helpLine, bindSync, coherenceFields, coherenceNote, panel, param, rende
 import { h } from '../../../../shared/ui/dom.js';
 import { pulseLine, pulseToggle, readoutBox, partnerSection } from '../panels.js';
 import { FIBRE_COLOUR } from '../../state/elements.js';
+import { sayText } from '../say.js';
 
 /* Fibre component on the page: drawn on the bench, picked by the pointer, edited in its panel. What it is: parts/fcomp.js */
 
@@ -64,9 +65,9 @@ function fcompPanel(el) {
   if (el.kind === 'split') {
     const sn = h('p', { class: 'note', style: 'margin-top:0.5rem' });
     bindSync(sn, () => { const N = el.ways, dB = 10 * Math.log10(N) + el.loss;
-      sn.textContent = (el.combine ? 'N\u00d71 combiner: ' : '1\u00d7N splitter: ') + 'each branch carries 1/' + N + ' of the power to or from the common port, ' + (+dB.toPrecision(3)) + ' dB down with its excess loss, in phase. ' +
+      sayText(sn, (el.combine ? 'N\u00d71 combiner: ' : '1\u00d7N splitter: ') + 'each branch carries 1/' + N + ' of the power to or from the common port, ' + (+dB.toPrecision(3)) + ' dB down with its excess loss, in phase. ' +
         (el.combine ? 'Light from unrelated sources on its inputs each reach the output ' + (+dB.toPrecision(3)) + ' dB down (a single-mode combiner keeps one mode); light of one laser adds as fields, so in phase it can all come through. '
-          : 'Run backwards it combines, as any splitter does. ') + 'Fewer ' + (el.combine ? 'inputs' : 'outputs') + ' takes the fibres off the branches that go.'; });
+          : 'Run backwards it combines, as any splitter does. ') + 'Fewer ' + (el.combine ? 'inputs' : 'outputs') + ' takes the fibres off the branches that go.'); });
     panel.append(rows, sn);
   }
   if (el.kind === 'laser') {
@@ -77,9 +78,9 @@ function fcompPanel(el) {
   }
   if (el.kind === 'laser') {
     const cn = h('p', { class: 'note', style: 'margin-top:0.5rem' });
-    bindSync(cn, () => { cn.textContent = el.tau > 0 ? 'Set by the pulse (below): coherence length ' + fmtLen(el.coh) + ', Gaussian.'
+    bindSync(cn, () => { sayText(cn, el.tau > 0 ? 'Set by the pulse (below): coherence length ' + fmtLen(el.coh) + ', Gaussian.'
       : (el.led ? 'A fibre-coupled LED: spontaneous emission, broadband and incoherent, its power into the fibre. ' : '') + coherenceNote(el) +
-        (el.pol === 'unpolarised' ? ' Unpolarised: s and p halves that never interfere.' : ''); });
+        (el.pol === 'unpolarised' ? ' Unpolarised: s and p halves that never interfere.' : '')); });
     panel.append(rows, cn);
   }
   if (el.kind === 'laser' && !el.led) {
@@ -91,7 +92,7 @@ function fcompPanel(el) {
       const flip = () => { if (!(el.tau > 0)) setTimeout(renderPanel); };
       prow.addEventListener('focusout', flip);
       const pl = h('p', { class: 'note', style: 'margin-top:0.5rem' });
-      bindSync(pl, () => { pl.textContent = pulseLine(el); if (!prow.contains(document.activeElement)) flip(); });
+      bindSync(pl, () => { sayText(pl, pulseLine(el)); if (!prow.contains(document.activeElement)) flip(); });
       panel.append(prow, pl);
     }
   }

@@ -27,6 +27,7 @@ import { TW, fieldWorker, fw2Ok, fwDrop, fwFieldsDrop, fwGiveUp, fwMismatch, fwP
 import { faceAsked, faceFieldGen, fieldAsked, popScreenState } from '../engines/pd-cavity.js';
 import { popScreenPrep } from '../engines/diffraction.js';
 import { fieldCardArg, fieldCardNote } from './field-card.js';
+import { setProp } from './say.js';
 
 /* ---------- A heavy field, said before it is worked out ----------
    What a field run will cost, from what the tracer made: the Gaussian segments each source's
@@ -146,13 +147,13 @@ function heavyShow(key, est, held) {
     acts.push(act('Raise the power floor to ' + f + '%', () => { checkpoint(); project.minPower = f; changed(true); toast('Power floor ' + f + '%'); }));
   }
   if (held) acts.push(act('Work it out anyway', () => { heavy.go.add(key); heavyHide(); schedulePop(); }));
-  else acts.push(act('Hide', () => { heavy.hidden.add(key); heavy.box.hidden = true; }));
+  else acts.push(act('Hide', () => { heavy.hidden.add(key); setProp(heavy.box, 'hidden', true); }));
   heavy.box.replaceChildren(
     h('p', null, h('b', null, (held ? 'This field would take ' : 'This field will take ') + heavy.about), ': ' + what + '.' + (held ? ' The page would be held up while it is worked out.' : '')),
     h('div', { class: 'rt-heavy-acts' }, ...acts));
-  heavy.box.hidden = heavy.hidden.has(key);
+  setProp(heavy.box, 'hidden', heavy.hidden.has(key));
 }
-function heavyHide() { if (heavy.box) heavy.box.hidden = true; heavy.key = heavy.cut = null; }
+function heavyHide() { if (heavy.box) setProp(heavy.box, 'hidden', true); heavy.key = heavy.cut = null; }
 /* What the field on show leaves out where a source reached its cap (runLeftOut): "about 3% of Laser 1's light" for each, the
    most first, two named */
 export const pctOut = v => (v < 0.0005 ? 'under 0.1%' : 'about ' + +(100 * v).toPrecision(2) + '%');
@@ -175,7 +176,7 @@ export function fieldCutShown(key = popState.key, cut = popState.result && popSo
   heavyBox().replaceChildren(
     h('p', null, h('b', null, 'This field is not all the light'), ': ' + leftOutWords(cut) + ' is not followed to its end. Each source\u2019s field stops at ' + POP_MAX_SEGS_2D + ' beam segments (' + POP_MAX_SEGS + ' where it is round), the strongest kept.'),
     h('div', { class: 'rt-heavy-acts' }, ...acts));
-  heavy.key = heavy.cut = key; heavy.box.hidden = false;
+  heavy.key = heavy.cut = key; setProp(heavy.box, 'hidden', false);
 }
 function heavyBox() {
   if (!heavy.box) {

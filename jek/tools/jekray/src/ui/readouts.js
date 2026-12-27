@@ -24,7 +24,7 @@ import { project } from '../state/project.js';
 import { benchNms, getEl, lightMode, selected } from '../state/elements.js';
 import { onTab } from '../state/tabs.js';
 import { meshSize } from '../core/stl.js';
-import { lastTrace, lastTraceKey, paraxial, traceKeyNow, waitsLight, zOf, sourceMw } from '../engines/trace.js';
+import { lastTrace, lastTraceKey, paraxial, waitsLight, zOf, sourceMw } from '../engines/trace.js';
 import { partNms } from '../engines/part-light.js';
 import { portsInUse, rayLegs } from './render.js';
 import { playing } from './sweeps.js';
@@ -33,7 +33,7 @@ import { beamWasCut, detectorReading, facePending, facesTwisted, fibreMode, notR
 import { netOnShow, tipReading } from '../engines/steady.js';
 import { ampASE, ampGain, netPower, pkey } from '../engines/fibre.js';
 import { fbgBand } from '../core/fbg.js';
-import { ELEC, drivenReading, loopReading, shownReading } from '../engines/elec.js';
+import { ELEC, drivenReading, keyInLook, loopReading, shownReading } from '../engines/elec.js';
 import { osaLines, osaPeak, osaSpan, pdNetMw, pdSignal } from '../engines/detector.js';
 import { PIC_UI } from './pic.js';
 import { benchBox, mainPanel, pinBoxes, syncTraced } from './panel.js';
@@ -47,6 +47,7 @@ import { cavityShort } from '../engines/gauss-cavity.js';
 import { gainNow } from '../engines/cavity.js';
 import { pctThrough } from './optimise.js';
 import { clamp } from '../../../shared/core/limits.js';
+import { asOne } from '../engines/one-look.js';
 
 /* ==========================================================================
    Readouts: the live numbers in a part's panel, refreshed as the bench plays.
@@ -135,7 +136,8 @@ export const readoutsTraced = () => { if (readTrace !== lastTrace) updateReadout
    field as it last was, shown faint (a row's third entry), so none is taken for the bench's as it stands */
 const LATE_ROW = ['Its light', 'the diffracted field, being worked out\u2026'];
 const lateRows = (late, rows) => late ? rows.map(r => [r[0], r[1], true]) : rows;
-export function updateReadouts() {
+export const updateReadouts = () => asOne(readoutsNow);
+function readoutsNow() {
   readTrace = lastTrace;
   syncTraced();
   const sel = selected();
@@ -149,7 +151,7 @@ const steadyNums = t => t.replace(/-?\d+\.\d+(?:e[+-]?\d+)?/g, m => { const x = 
 
 /* the trace on show is of the bench as it was, the one for the bench as it is still being worked out (a slow bench's, in the
    background: page/workers.js traceLater): what it has no light of is not dark, it is not known yet */
-const tracing = () => lastTraceKey !== traceKeyNow();
+const tracing = () => lastTraceKey !== keyInLook();
 /* the arm a system's figures follow, in words: the splitters its axis met (arms, engines/trace.js firstOrder) and which way
    it went at each; '' where it met none */
 export function armSaid(arms) {

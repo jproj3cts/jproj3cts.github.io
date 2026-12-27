@@ -11,7 +11,7 @@ import { hornGeom, manyColours, pdResp, responsivity, rfBeam } from '../core/rf.
 import { num } from '../core/maths.js';
 import { splitRoot } from '../core/coherence.js';
 import { V, nextName, project } from '../state/project.js';
-import { CLOCK, driveRuns, driveTime, LOCK_ID, LOCK_ROUND, viewTime } from '../state/clock.js';
+import { CLOCK, clockShown, driveRuns, driveTime, LOCK_ID, LOCK_ROUND, viewTime } from '../state/clock.js';
 import { VSRC, beamOn, benchNms, detR, getEl, lightMode, normElement, setVSRC, srcBody } from '../state/elements.js';
 import { makeSurf } from '../core/geometry.js';
 import {
@@ -28,14 +28,15 @@ import { netPdReading, pdNetMa, pdNetMw, pdSignal, qpdTones, toneSum } from './d
 import { diffCache, popScreenPrep } from './diffraction.js';
 import { findCavities } from './cavity.js';
 import { chipOf } from './pic.js';
-import { cavitiesOff, detFieldGen, detFieldKey, detectorField, statsCache } from './pd-cavity.js';
+import { answersGen, cavitiesOff, detFieldGen, detFieldKey, detectorField, statsCache } from './pd-cavity.js';
 import { popRun } from './beam-tree.js';
 import { binCache } from './screen-stats.js';
 import { cdiv, cmul } from '../../../shared/core/numeric.js';
 import { besselJn } from '../core/special.js';
 import { compileSignalFunction } from '../core/mask.js';
 import { driveReachOf } from './drive-reach.js';
-import { lockLevel, lockNow, lockPort, loopAtRest, loopOf, loopSeeds, loopStand, loopState, loopSystem } from './loop.js';
+import { inLook } from './one-look.js';
+import { lockLevel, lockNow, lockPort, loopAtRest, loopGen, loopLast, loopOf, loopSeeds, loopStand, loopState, loopSystem } from './loop.js';
 
 export const ELEC_YELLOW = '#f2c14e';
 export const DARK = '#2b2617';
@@ -863,7 +864,10 @@ let memo = { key: null, R: null }, liteMemo = { key: null, R: null };
 export const SLOW_HZ = 5;
 const drv = { hold: 0, posed: 0, mean: 0, T: null, looped: false };
 const restSaid = () => { drv.hold++; try { return traceKeyRestNow(); } finally { drv.hold--; } };
-const restKey = () => { drv.hold++; try { return traceKeyNow(); } finally { drv.hold--; } };
+const restKey = () => look('key at rest', restKeyNow);
+/* the trace's key, as it stands (traceKeyNow), once in a look */
+export const keyInLook = () => look('key', traceKeyNow);
+const restKeyNow = () => { drv.hold++; try { return traceKeyNow(); } finally { drv.hold--; } };
 /* the quickest that is seen moving: SLOW_HZ of the clock's, so in Slow motion as many times quicker as the clock is slower */
 export const slowHz = () => SLOW_HZ / CLOCK.rate;
 const isSlow = t => t.f > 0 && t.f <= slowHz() && Math.hypot(t.re, t.im) > 0;
@@ -888,7 +892,17 @@ function quickRest(S, T) {
 }
 /* every drive on the bench: [{ el, port, S, id, from }], id the drive it plays with (what makes it), from their names */
 const canDrive = () => project.elements.some(e => e.type === 'chopper') || (project.fibres || []).some(F => F.wire);
+/* what the circuits' answer and all read from it go by beside the bench as it is set (inLook): null where the bench is
+   being set by hand, at a drive's levels or for a study's step, and nothing may be taken as it was */
+const lookOf = () => (drv.hold || drv.posed || drv.mean || STUDY.step ? null : [project, project.elements, project.elements.length, lastTrace, lastTraceKey, clockShown(), viewTime(), CLOCK.rate, detFieldGen, answersGen, FL.gen, DRV.gen, loopGen(), loopLast(), MODS.rev]);
+const look = (name, make, same) => { const of = lookOf(); return of ? inLook(name, of, make, same) : make(); };
+const sameSaid = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b);
 function drivesNow() {
+  const K = look('drives', () => { const D = drivesOnBench(); return { D, looped: drv.looped }; }, (a, b) => a.looped === b.looped && a.D.length === b.D.length && a.D.every((d, i) => d.el === b.D[i].el && d.S === b.D[i].S && d.port === b.D[i].port));
+  drv.looped = K.looped;
+  return K.D;
+}
+function drivesOnBench() {
   if (!canDrive()) return [];
   const L = solve(true), out = [], lock = lockNow();      // (lock: the servo's lock being played: its drives where the run has them then)
   drv.looped = false;
@@ -1023,12 +1037,16 @@ const quickHolds = () => { const P = fastPlan(drivesNow(), drv.T); return !P || 
    level]], groups }. A group is the drives that keep time with one another, { all(v): their levels where one signal sets them
    all, at v; wave(u): their levels at u of the way through their cycle; pts: that one signal's levels and how long it is at
    each, or null where they differ }. A quick drive's part that is on the light as sidebands stands still here (q.slow) */
+/* a drive's rms noise over all it carries, kept by its density, which is never written again once the drive has it */
+const sdOf = new WeakMap();
+const driveSd = S => { let v = sdOf.get(S.psd); if (v === undefined) sdOf.set(S.psd, v = elecNoiseRms(S, 0.01, 1e10)); return v; };
 /* what the steady light depends on, as a key: the bench and what drives it, and where the drives that play have it; '' where
    nothing is driven, nothing is left to average, or a loop holds the light. said: without the counts the page and a worker each
    keep of their own, for a key they share */
-export function steadySig(said) {
+export const steadySig = said => look(said ? 'steady, said' : 'steady', () => steadySigNow(said));
+function steadySigNow(said) {
   if (drv.hold || drv.mean || !canDrive()) return '';
-  const T = viewTime(), D = drivesNow().map(d => [d, quickRest(d.S, T), d.port ? elecNoiseRms(d.S, 0.01, 1e10) : 0]);
+  const T = viewTime(), D = drivesNow().map(d => [d, quickRest(d.S, T), d.port ? driveSd(d.S) : 0]);
   return drv.looped || !D.some(([, q, sd]) => q.length || sd > 0) ? '' : (said ? restSaid() : restKey()) + '|' + JSON.stringify(D.map(([d, q, sd]) => [d.el.id, d.port, d.from, signalAt(d.S, T), q, sd]));
 }
 export function steadyDrives() {
@@ -1038,7 +1056,7 @@ export function steadyDrives() {
   const Q = fastPlan(D, drv.T === null ? lastTrace.quick || 0 : drv.T), still = [], vars = new Map();
   for (const d of D) {
     const q = Q && Q.get(d), S0 = q ? q.slow : d.S, S = T0 === null ? S0 : Object.assign({}, S0, { dc: signalAt(S0, T0), tones: quickRest(S0, T0) }), F = q ? q.F : undefined, e = { d, F };
-    const sd = d.port ? elecNoiseRms(S, 0.01, 1e10) : 0;
+    const sd = d.port ? driveSd(S) : 0;
     if (d.port === 'if' || !S.tones.some(t => Math.hypot(t.re, t.im) > 0) && !(sd > 0)) { still.push([e, driveLevel(q ? Object.assign({}, d, { S: S0 }) : d)]); continue; }
     const k = d.port ? d.from.join() + '|' + JSON.stringify([S.dc, S.tones, sd]) : d.el.id;
     if (!vars.has(k)) vars.set(k, { S, sd, chop: d.port ? null : d.el, on: [] });
@@ -1126,7 +1144,8 @@ const driveShape = () => slowRun().map(d => [d.el.id, d.port, d.S.dc, d.S.tones.
 const elecBlocks = (els, wires) => JSON.stringify([els.map(e => { const { x, y, angle, name, bench, sweeps, ...rest } = inOrder(e); return rest; }), wires.map(F => [F.a, F.b])]);
 const loopKey = (els, blocks) => restKey() + '|' + blocks + (els.some(e => e.mod) ? '|' + MODS.rev : '');
 const loopKeyNow = () => { const els = project.elements.filter(e => e.type === 'elec' && ELEC_KINDS[e.kind]); return loopKey(els, elecBlocks(els, (project.fibres || []).filter(F => F.wire))); };
-export function solve(lite) {
+export const solve = lite => look(lite ? 'wires' : 'circuits', () => solveNow(lite));
+function solveNow(lite) {
   const els = project.elements.filter(e => e.type === 'elec' && ELEC_KINDS[e.kind]), wires = (project.fibres || []).filter(F => F.wire);
   // with light in it, the bench as a whole (the trace's key) decides it
   const optical = wires.some(F => [F.a, F.b].some(p => { const E = getEl(p[0]); return E && E.type !== 'elec'; })) || project.elements.some(e => e.type === 'chopper');
@@ -1424,9 +1443,8 @@ function momentReading(el) {
   // (Live with nothing quick: the bench as it is traced now is the moment exactly)
   if (T === null || CLOCK.rate === 1 && drivesNow().every(d => !quickRest(d.S, T).length)) return null;
   // (what is not worked out is not worked out at a moment either: with the quick drives at their means the bench has a light,
-  // and it is no reading of this one)
-  const m = lightReading(el, T);
-  return m && (m.mw !== undefined || m.refused) ? m : null;
+  // and it is no reading of this one. Nor while it still is being worked out: said so, as in the steady state)
+  return lightReading(el, T);
 }
 /* either, as the page is seen: what a readout gives where drives move the light, null where the bench's own reading stands */
 export const drivenReading = el => steadyReading(el) || momentReading(el);
@@ -1467,7 +1485,8 @@ function lightReading(el, T) {
 }
 /* a free-space detector's reading as every readout gives it: detectorReading, with the steady state's figures where drives
    move its light (steady, or avg: a mean, over the drives' cycle or over what is too quick to be seen). off: why they are not worked out, where they are not */
-export function shownReading(el) {
+export const shownReading = el => look(el, () => shownReadingNow(el), sameSaid);
+function shownReadingNow(el) {
   const r = detectorReading(el), m = drivenReading(el);
   // (while a servo's loop is worked out for the bench as it stands, its drives are where the last answer had them, and the
   // light with them there is of neither bench: the last answer's own reading stands till the next)
@@ -1826,12 +1845,19 @@ function withOptics(apply, read, trace = traceSceneRaw) {
    takes from the bench beside its light through time (its responsivity to the light there, the amplifiers' noise, a
    horn's link) is the drive's, not the moment's the solve happened on. (In the diffracted field it is read as it stands:
    that bench's field is not the page's to ask for) */
+export const MEAN = { kept: null, traced: 0 };
 function meanBench(read) {
   if (lightMode() === 'field' || !drivesNow().some(d => driveTime(d.id) !== null)) return read();
   traceScene();
   const keep = { T: lastTrace, K: lastTraceKey, ms: lastTraceMs, V: VSRC };
   drv.mean++;
-  try { traceSceneRaw(); return read(); } finally {
+  try {
+    // (the light of that bench is kept, and the readings taken from it with it (deviceMemo): each answer that lands from a
+    // worker has the circuits worked out again, and with them the bench traced and every photodiode on it read)
+    const key = traceKeyNow(), M = MEAN.kept;
+    if (M && M.key === key) { MEAN.kept.used++; setLastTrace(M.T); setVSRC(M.V); } else { traceSceneRaw(); MEAN.traced++; MEAN.kept = { key, T: lastTrace, V: VSRC, used: 0 }; }
+    return read();
+  } finally {
     drv.mean--;
     setLastTrace(keep.T); setLastTraceKey(keep.K); setLastTraceMs(keep.ms); setVSRC(keep.V);
     statsCache.clear(); diffCache.clear(); binCache.clear();

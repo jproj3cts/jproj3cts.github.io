@@ -49,7 +49,7 @@ import {
   H, W, answering, beamPowerShare, benchBg, benchHoles, benchLight, bez, byPowerOn, fibreSegs, fibreSplit, filterColour,
   halfSize, hornShape, moveGrip, powerFade, powerTop, rayPowerShare, symbolCanvas, rayAlpha, rayDensity, rayLegs,
   rayTops, beamSkin, requestRender, resize, bodyAhead, segPlanes, selFibre, selection, setSelFibreId, setSelection, surfPoints,
-  otherHalf, scatFadeOf, SC_FIELD_FADE, scatLevel, FSYM
+  otherHalves, scatFadeOf, SC_FIELD_FADE, scatLevel, FSYM
 } from './render.js';
 import { groupOf } from './drawings.js';
 import { mateSpread, poseCarry, poseSnap, poseTurn } from '../core/mates.js';
@@ -79,6 +79,7 @@ import { qrLink } from '../io/share.js';
 import { exp, palette } from './experimental.js';
 import { fillRail, setPalette } from './rail.js';
 import { fieldWorker, fwGiveUp, fwProject, fwRequest, fwUnpackRun } from '../page/workers.js';
+import { sayText, setMark, setProp } from './say.js';
 
 /* ==========================================================================
    3D view: a tab of free-space parts seen in three dimensions, turned and zoomed as in a CAD
@@ -193,14 +194,16 @@ export const V3D = (() => {
   }
   function hintText() {
     if (!D) return;
-    if (tool && tool.hintText) { D.hint.textContent = tool.hintText(); return; }
+    if (tool && tool.hintText) { sayText(D.hint, tool.hintText()); D.hintWords = null; return; }
     const draw = project.elements.some(e => e.bench === project.tab && e.type === 'draw') ? ' · Drawings show in 2D only' : '';
     const touch = window.matchMedia && matchMedia('(pointer: coarse)').matches;
     D.touch = touch;
     // (two short lines: the rest of the mouse is on the page of the docs the 3D view has)
     const lines = touch ? ['One finger turns the view, two pan and zoom', 'Tap a part to move it, again to turn it']
       : [(ctrl === 'default' ? 'Right-drag to turn the view, or click a face of the cube' : 'Drag to turn the view, or click a face of the cube') + ' \u00b7 ' + (ctrl === 'default' ? 'Ctrl+right-drag to slide it \u00b7 Scroll' : 'Two fingers to slide it \u00b7 Pinch') + ' to zoom \u00b7 F to fit', 'Click a part to move it, again to turn it'];
-    D.hint.replaceChildren(h('div', null, lines[0]), h('div', null, lines[1] + draw));
+    // (as it was, it is let be: its place is looked for by the styles of all the stage)
+    const words = lines[0] + '\n' + lines[1] + draw;
+    if (D.hintWords !== words) { D.hint.replaceChildren(h('div', null, lines[0]), h('div', null, lines[1] + draw)); D.hintWords = words; }
   }
   /* the help shown, and gone again once the view has been turned (hintGo), or 10 s after the first press if it is not (hintSoon);
      a tool's own line stays till the view is turned */
@@ -211,30 +214,33 @@ export const V3D = (() => {
   function show() {
     if (!D) return;
     const on = active(), ok = eligible(project.tab), there = allowed();
-    D.sw.hidden = !there;
-    D.wait.hidden = !opening; D.b3.classList.toggle('opening', !!opening);
+    setProp(D.sw, 'hidden', !there);
+    setProp(D.wait, 'hidden', !opening); D.b3.classList.toggle('opening', !!opening);
     const mi = document.getElementById('btnView3d');
-    if (mi) mi.hidden = !there;
+    if (mi) setProp(mi, 'hidden', !there);
     D.stage.classList.toggle('v3d', on);
-    D.cv.hidden = !on || !R; D.hint.hidden = !on;
-    for (const n of D.bar) n.hidden = !on || !R;
-    if (D.touch) D.mouse.hidden = true;
-    D.nm.hidden = !there; D.tc.hidden = !there;
-    const sub3 = document.getElementById('view3dSub'); if (sub3) sub3.hidden = !there;      // (View › In 3D, its names and true colour)
-    D.tc.setAttribute('aria-checked', String(lightOf().field3d === 'colour'));
+    // (said on the whole app too, for the bar: its style asked instead for a 3D stage somewhere inside, and then every word
+    // written anywhere on the page had the styles of all of it worked out again)
+    const app = D.stage.closest('.rt-app'); if (app) app.classList.toggle('in3d', on);
+    setProp(D.cv, 'hidden', !on || !R); setProp(D.hint, 'hidden', !on);
+    for (const n of D.bar) setProp(n, 'hidden', !on || !R);
+    if (D.touch) setProp(D.mouse, 'hidden', true);
+    setProp(D.nm, 'hidden', !there); setProp(D.tc, 'hidden', !there);
+    const sub3 = document.getElementById('view3dSub'); if (sub3) setProp(sub3, 'hidden', !there);      // (View › In 3D, its names and true colour)
+    setMark(D.tc, 'aria-checked', String(lightOf().field3d === 'colour'));
     // drawings are 2D only: the rail's Draw palette goes while the 3D view shows, and comes back after
     if (on !== D.wasOn) { D.wasOn = on; if (on && palette === 'draw') setPalette('free'); else fillRail(); }
-    if (!on) D.vkey.hidden = true;
-    if (!flyOk()) D.flyBtn.hidden = true;
+    if (!on) setProp(D.vkey, 'hidden', true);
+    if (!flyOk()) setProp(D.flyBtn, 'hidden', true);
     if (tool && !on && tool.off) tool.off();
     if (fly && !on) flyStop();
     D.b2.classList.toggle('on', !on); D.b3.classList.toggle('on', on);
-    D.b2.setAttribute('aria-pressed', String(!on)); D.b3.setAttribute('aria-pressed', String(on));
-    D.b3.disabled = !ok && !on;
+    setMark(D.b2, 'aria-pressed', String(!on)); setMark(D.b3, 'aria-pressed', String(on));
+    setProp(D.b3, 'disabled', !ok && !on);
     const bl = blockers(project.tab);
-    D.b3.title = 'This tab in three dimensions (3D)' + (bl.length ? ': its free-space parts; ' + bl.length + ' fibre, electronic or chip part' + (bl.length > 1 ? 's stay' : ' stays') + ' in 2D' : '');
+    setProp(D.b3, 'title', 'This tab in three dimensions (3D)' + (bl.length ? ': its free-space parts; ' + bl.length + ' fibre, electronic or chip part' + (bl.length > 1 ? 's stay' : ' stays') + ' in 2D' : ''));
     const it = document.getElementById('btnView3d');
-    if (it) { it.setAttribute('aria-checked', String(on)); it.disabled = !ok && !on; }
+    if (it) { setMark(it, 'aria-checked', String(on)); setProp(it, 'disabled', !ok && !on); }
     hintText();
   }
   async function setOn(on) {
@@ -3197,7 +3203,7 @@ export const V3D = (() => {
        amplifier's spontaneous emission, a modulator's sidebands) leaves a collimator as a beam a slice, all along one
        line and alike to a few per cent. Drawn each on the last they were tens of see-through tubes to fill for one
        that looks the same; the strongest of each family is drawn, as bright as the family's power together. */
-    const fam = new Map(), lead = new Map();
+    const fam = new Map(), lead = new Map(), otherHalf = otherHalves(B);
     const envOk = seg => (lightMode() === 'gauss' || lightMode() === 'rays' && traceOther()) && !seg.fan && !otherHalf(seg) && seg.bench === project.tab && (seg.len3 || seg.len) > 0;
     B.forEach((seg, i) => {
       if (!envOk(seg)) return;

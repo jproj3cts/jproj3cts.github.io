@@ -214,13 +214,14 @@ function beamMap(s, X, Y, Z, dx, dy, uz, anyZ) {
    thousandth of it (each counted by how far inside it is, as apertureShare
    counts its samples). c: how steeply the beam meets the plate, its cells longer on it
    by 1/c */
-const openMemo = new WeakMap();
+const openMemo = new Map(), OPEN_KEEP = 2000;
+export let openWorked = 0;                 // how many it has worked out (the tests count them)
 export function openShare(s, at, c, w) {
-  // (kept by its opening's own settings and where the beam meets it: a trace makes its surfaces anew)
+  // (kept by its opening's own settings and where the beam meets it, all there is to it: a trace makes its surfaces anew, and
+  // the plates of a box or a housing with them, so by the part itself a photodetector's bore was worked out at every trace)
   const edge = s.maskMargin, K = 1 / Math.max(1e-6, c), e = s.el || s, key = [e.shape, e.aperture, e.offset, e.sep, e.pitch, e.count, e.side, e.height, e.outer, JSON.stringify(e.wall), w, c, ...at(0, 0), ...at(w, 0), ...at(0, w)].join();
-  let memo = openMemo.get(e);
-  if (!memo) openMemo.set(e, memo = new Map());
-  if (memo.has(key)) return memo.get(key);
+  if (openMemo.has(key)) return openMemo.get(key);
+  openWorked++;
   const L = 2.6 * w, whole = Math.PI / 2 * w * w;
   let half = L / 32, cells = [], sum = 0, was0 = 0, x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
   const took = (x, y, h) => { x0 = Math.min(x0, x - h); x1 = Math.max(x1, x + h); y0 = Math.min(y0, y - h); y1 = Math.max(y1, y + h); };
@@ -245,8 +246,8 @@ export function openShare(s, at, c, w) {
   }
   // (of the whole beam; the 4e-7 of it outside the square walked is nothing. A shut opening is a point: nothing)
   const share = sum / whole, out = share > 1e-12 ? [share > 1 - 1e-6 ? 1 : share, x0, x1, y0, y1] : [0];
-  if (memo.size > 32) memo.clear();
-  memo.set(key, out);
+  if (openMemo.size >= OPEN_KEEP) openMemo.delete(openMemo.keys().next().value);
+  openMemo.set(key, out);
   return out;
 }
 /* The share of a beam of radius w that a mask's amplitude lets through: the mean of A^2 over the beam's Gaussian on it,
@@ -752,7 +753,7 @@ export const traceKeyNow = () => loadGen + '|' + MODS.rev + '|' + scatRevNow() +
 const traceKeyBase = () => loadGen + '|' + MODS.rev + '|' + heldMark() + traceKeyRest();
 // (a cavity's laser locked or as built among it: what is read from a trace, a detector's reading, a tip's light, is kept with it)
 const traceKeyRest = () => (coversOff ? '' : bxLightKey(project)) + '|' + JSON.stringify(project.cavityLock || {}) + '|' + project.maxBounces + '|' + project.minPower + '|' + project.ghosts + '|' + lightMode() + '|' + accuracyKey() + '|' + project.benches.map(b => b.id).join(',') + '|' +
-  JSON.stringify(project.elements.filter(e => e.type !== 'elec' && e.type !== 'draw'), keyCut) + '|' + JSON.stringify((project.fibres || []).filter(F => !F.wire), keyCut) + ELEC.driveKey();   // (and where their drives put the driven parts)
+  '[' + project.elements.filter(e => e.type !== 'elec' && e.type !== 'draw').map(keyText) + ']|[' + (project.fibres || []).filter(F => !F.wire).map(keyText) + ']' + ELEC.driveKey();   // (and where their drives put the driven parts)
 // what changes nothing in the light: a part's name and where it is written, its import notes, drawings; where a
 // fibre component or a chip part sits (their networks are solved by what joins what: a fibre's length is its own
 // setting), and the way a fibre or waveguide is drawn across the bench
@@ -770,6 +771,26 @@ function keyCut(k, v) {
   if (PLACED.has(k) && this && (this.type === 'fcomp' || this.type === 'pic')) return undefined;
   if (DRAWN.has(k) && this && Array.isArray(this.a) && Array.isArray(this.b)) return undefined;
   return v && typeof v === 'object' && !Array.isArray(v) && !ArrayBuffer.isView(v) ? inOrder(v) : v;
+}
+/* A part (or a fibre) as the key has it (keyCut). Writing it out setting by setting is slow, and the key is asked for many
+   times a picture, so what was written is kept beside the part's plain text, which is quick to make and is all the cut goes
+   by: while the plain text is the same the part is, however it came by it (an edit, Undo, a drive's level put on and taken
+   off), and nothing has to say that it changed. The last KEY_TEXTS states of a part are kept: at rest, and as its drive has
+   it. (An imported body's plain text is megabytes: its cut is written each time, from its mesh's mark.) */
+const KEY_TEXTS = 3, keyTexts = new WeakMap();
+/* (tests) are the parts written out in the kept words as they would be afresh */
+export const keyRight = () => project.elements.every(e => keyText(e) === JSON.stringify(e, keyCut));
+export let keyCuts = 0;                    // how many times a part has been written out so (the tests count them)
+export function keyText(e) {
+  if (e.mesh) return JSON.stringify(e, keyCut);
+  const plain = JSON.stringify(e);
+  let L = keyTexts.get(e);
+  if (!L) keyTexts.set(e, L = []);
+  const i = L.findIndex(q => q.plain === plain);
+  if (i === 0) return L[0].cut;
+  const q = i > 0 ? L.splice(i, 1)[0] : { plain, cut: (keyCuts++, JSON.stringify(e, keyCut)) };
+  L.unshift(q); if (L.length > KEY_TEXTS) L.pop();
+  return q.cut;
 }
 /* A part's settings in one order, by name, however they came by them: one filled in as a panel opens (a laser's Frequency
    tuning) comes last on the page and in its place on a bench loaded with it, a worker's, and the two wrote the same bench as

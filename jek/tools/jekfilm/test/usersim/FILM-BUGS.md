@@ -163,10 +163,17 @@ FB-27 9f97be6 · FB-28 abbff70 · FB-29 bffe5e8 · FB-30, FB-51 e6a438d · FB-31
 FB-38 908bbb6 · FB-50 2f051db · FB-52 d5e7186 · FB-53 0b757d1. A cost: the tolerance's merit is sampled as finely as the nominal's now, so 2000 runs of 40 layers hold the page 3.3 s (1.7 before):
 with FB-4.
 
-Third round, waiting for a check by another agent:
+Third round, checked by another agent on 52a545d's page (24 runs the same to the digit as before, 14 things done during each of the four, 20 edges): all hold but for FB-98 and 99:
 FB-4, FB-54, FB-55 c549585 · FB-56 05f97a7 · FB-57 f116fcd · FB-58 559c66d · FB-59 83aa163 · FB-60 0e3ddab · FB-62 9767b2d · FB-71, FB-72 1dc1190 · FB-73, FB-90 52a545d.
 FB-4 now: the page is never held over 0.1 s (40 layers to 45°: Optimise 11.6 s in all, tolerance of 2000 runs 11.1 s, Choose materials over 400 s, each with Stop).
 - **FB-96** number. Choose materials' last step compares a merit of few points with one of many when it decides whether to keep the settled thicknesses. (the third fixer, from reading)
 - **FB-97** lost, made by c30cd33 (FB-36), caught by GitHub's run (`jekray/test/cloud-apps.mjs`, scene g; reproduced here). A box keeps the caret after Enter, and `handsFull` (`shared/io/cloud-save.js`) takes a
   caret in a box as someone typing: a newer version from another tab waits until the box is left, and Undo then goes back behind it. Run `node test/cloud-apps.mjs --app=jekfilm` in `jekray/` after any change
   to the designer's drawing or saving.
+Met by that agent:
+- **FB-98** number, made by 1dc1190 (FB-72). Hidden (another browser tab looked at) or a search ended while a number is half typed: the part is entered and written anew, and the rest joins it. σ `0.` then `5` is
+  5; λ₀ `10` then `64` is 10640; a limit `1.0` then `5` is 15; the name `My ` then `coating` is "Mycoating".
+- **FB-99** lost. A search started on one coating lands on another opened meanwhile if its layers and spec are the same (A.coat, Optimise, B.coat): B is changed, and its copy in the cloud.
+- **FB-100** use. Stop held down as the search ends: letting go starts another.
+- **FB-101** number. Limits over a wide band miss narrow dips between the 121 points: 40 layers over 400-1400 nm, edge 603.7: R min reads 14.40, right 11.30, and "met" at 13.3. At most 0.06 over 450-750 nm.
+- **FB-102** use. Choose materials counts its changes, not the layers changed: "5 layers of another material" of 3.

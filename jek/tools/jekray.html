@@ -3862,13 +3862,14 @@ const pdLimit = el => el.vmax * pdShare(el);
    stops (the front in two), each a plate with shape 'wall', the front one open over the bore (or the diode, if that is wider), so light
    that misses the bore stops on the housing and what passes it meets the diode as a bare one would. Not parts of the bench: made for each trace from the detector's record. */
 const DET_HOUSING = { w: 50, h: 70, d: 22, top: 20, front: 0.3, bore: 12.7 };
+// (a diode wider than the bore is a bare large-area one; a QPD is always in its housing)
 const detHoused = el => el.type === 'detector' && !el.diode && !el.mmw && (!!el.qpd || !(Math.hypot(el.length, el.areaH || 0) > 2 * DET_HOUSING.bore));
 // the box one stands in, in its own frame (mm: x the way it faces, y across, z up), and where its post goes in under it
 function detBox(el) {
   if (!isPdva(el)) { const H = DET_HOUSING; return { x0: H.front - H.d, x1: H.front, y0: -H.w / 2, y1: H.w / 2, z0: H.top - H.h, z1: H.top, post: H.front - H.d / 2 }; }
   const P = PDVA, B = { x0: P.back, x1: P.front, post: P.post };
   return el.up === 'knob' ? { ...B, y0: -P.ends, y1: P.end, z0: -P.side, z1: P.side } : { ...B, y0: -P.side, y1: P.side, z0: -P.end, z1: P.ends };
-}   // (a diode wider than the bore is a bare large-area one; a QPD is always in its housing)
+}
 // its outputs' jacks (BNCs; a PDVA-Si's an SMA), [back from the face, across, up from the diode's centre, which way it points: 0 up, 1 back, 2 to its right side]: a photodetector's one on its
 // top; a QPD's three in a row across its back, X, Y and the sum (QPD_CH in engines/fibre-face.js). Its power socket on its top
 const detJacks = el => { if (isPdva(el)) return [[...pdvaPlace(el, 9.7 - PDVA.ends, -6, -8.5), el.up === 'knob' ? 2 : 0]]; const H = DET_HOUSING, x0 = H.front - H.d; return el.qpd ? [[x0, 15, -12, 1], [x0, 0, -12, 1], [x0, -15, -12, 1]] : [[x0 + 9, 11, H.top, 0]]; };
@@ -80202,6 +80203,8 @@ function keepAnswer(cache, id, key, r) {
   let bytes = 0; for (const v of c.got.values()) bytes += answerBytes(v);
   while (c.got.size > Math.max(ANSWERS_KEPT, steps) && (bytes > ANSWERS_BYTES || c.got.size > 4096 || !steps)) { const [k, v] = c.got.entries().next().value; bytes -= answerBytes(v); c.got.delete(k); }
 }
+/* what a detector's field answer is kept under, here and in the worker that makes it */
+const detFieldKey = (J, el) => J.key + '|' + el.length + 'x' + (el.areaH || '') + cavLoadKey();
 /* its reading: at once in the tests and the worker, from the worker on the page (the tracer's
    meanwhile) */
 const detFieldCache = new Map();
@@ -80209,7 +80212,7 @@ let detFieldGen = 0;                   // readings come in from the worker: a ne
 function detectorFieldResult(el) {
   const J = popScreenPrep(el);
   if (!J) return { mw: 0, tones: [] };
-  const key = J.key + '|' + el.length + 'x' + (el.areaH || '') + cavLoadKey();
+  const key = detFieldKey(J, el);
   return workerAnswer(detFieldCache, el, key, 'detector', () => detectorField(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep })), () => { detFieldGen++; });   // (the electronics read it again)
 }
 
@@ -95546,7 +95549,7 @@ function workerMain() {
         out = J ? { key: J.key, T: popTrapOf(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep })) } : { key: null, T: null };
       } else if (kind === 'detector') {
         const el = getEl(args.id), J = el && popScreenPrep(el);
-        out = J ? { key: J.key + '|' + el.length + cavLoadKey(), r: detectorField(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep })) } : null;
+        out = J ? { key: detFieldKey(J, el), r: detectorField(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep })) } : null;
       } else if (kind === 'loop') {
         // a servo round the light, solved in time (engines/loop.js)
         out = { R: loopRun() };

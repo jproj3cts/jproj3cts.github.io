@@ -16,7 +16,7 @@ const work = (kind, a) => {
   const el = by(a.id), J = DF.popScreenPrep(el);
   if (kind === 'face') return PD.faceFieldJob(el);
   assert.equal(kind, 'detector');
-  return J ? { key: J.key + '|' + el.length + CL.cavLoadKey(), r: PD.detectorField(el, BT.popRun(TR.lastTrace.beams, J.srcs, { keep: J.keep })) } : null;
+  return J ? { key: PD.detFieldKey(J, el), r: PD.detectorField(el, BT.popRun(TR.lastTrace.beams, J.srcs, { keep: J.keep })) } : null;
 };
 const queue = [];
 const page = () => { PD.setAnswersHere(false); Object.assign(hooks, { fieldWorker: () => true, fwRequest: (kind, slot, args) => { hooks.fieldWorker = () => null; let v; try { v = work(kind, args); } finally { hooks.fieldWorker = () => true; } return new Promise(r => queue.push(() => r(v))); } }); };

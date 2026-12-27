@@ -16,9 +16,9 @@ import { closeupImage } from '../engines/closeup.js';
 import { volData, volLightBox } from '../engines/volume.js';
 import { litFaces, popDiffraction, popScreenPrep, popStrehlIdeal, popStrehlLone, popTrapOf } from '../engines/diffraction.js';
 import { particleTrapRaw, scatFind, scatKeep, scatterGen, scatterPrep, trapKeep, trapKept, trapKeyOf } from '../engines/scatter.js';
-import { detectorField, faceFieldJob } from '../engines/pd-cavity.js';
+import { detFieldKey, detectorField, faceFieldJob } from '../engines/pd-cavity.js';
 import { detLevels, opticalJob } from '../engines/elec.js';
-import { cavLoadKey, setCavExperimental } from '../engines/scatter-cavity.js';
+import { setCavExperimental } from '../engines/scatter-cavity.js';
 import { antennaJob } from '../engines/antenna-field.js';
 import { optRun } from '../engines/lens-opt.js';
 import { tolRun } from '../engines/lens-tol.js';
@@ -130,7 +130,7 @@ export function workerMain() {
         out = J ? { key: J.key, T: popTrapOf(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep })) } : { key: null, T: null };
       } else if (kind === 'detector') {
         const el = getEl(args.id), J = el && popScreenPrep(el);
-        out = J ? { key: J.key + '|' + el.length + cavLoadKey(), r: detectorField(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep })) } : null;
+        out = J ? { key: detFieldKey(J, el), r: detectorField(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep })) } : null;
       } else if (kind === 'loop') {
         // a servo round the light, solved in time (engines/loop.js)
         out = { R: loopRun() };

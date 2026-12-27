@@ -251,6 +251,8 @@ function keepAnswer(cache, id, key, r) {
   let bytes = 0; for (const v of c.got.values()) bytes += answerBytes(v);
   while (c.got.size > Math.max(ANSWERS_KEPT, steps) && (bytes > ANSWERS_BYTES || c.got.size > 4096 || !steps)) { const [k, v] = c.got.entries().next().value; bytes -= answerBytes(v); c.got.delete(k); }
 }
+/* what a detector's field answer is kept under, here and in the worker that makes it */
+export const detFieldKey = (J, el) => J.key + '|' + el.length + 'x' + (el.areaH || '') + cavLoadKey();
 /* its reading: at once in the tests and the worker, from the worker on the page (the tracer's
    meanwhile) */
 const detFieldCache = new Map();
@@ -258,7 +260,7 @@ export let detFieldGen = 0;                   // readings come in from the worke
 export function detectorFieldResult(el) {
   const J = popScreenPrep(el);
   if (!J) return { mw: 0, tones: [] };
-  const key = J.key + '|' + el.length + 'x' + (el.areaH || '') + cavLoadKey();
+  const key = detFieldKey(J, el);
   return workerAnswer(detFieldCache, el, key, 'detector', () => detectorField(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep })), () => { detFieldGen++; });   // (the electronics read it again)
 }
 

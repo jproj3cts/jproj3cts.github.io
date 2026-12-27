@@ -6,13 +6,14 @@ import { PDVA, isPdva, pdvaPlace } from './pd-model.js';
    stops (the front in two), each a plate with shape 'wall', the front one open over the bore (or the diode, if that is wider), so light
    that misses the bore stops on the housing and what passes it meets the diode as a bare one would. Not parts of the bench: made for each trace from the detector's record. */
 export const DET_HOUSING = { w: 50, h: 70, d: 22, top: 20, front: 0.3, bore: 12.7 };
+// (a diode wider than the bore is a bare large-area one; a QPD is always in its housing)
 export const detHoused = el => el.type === 'detector' && !el.diode && !el.mmw && (!!el.qpd || !(Math.hypot(el.length, el.areaH || 0) > 2 * DET_HOUSING.bore));
 // the box one stands in, in its own frame (mm: x the way it faces, y across, z up), and where its post goes in under it
 export function detBox(el) {
   if (!isPdva(el)) { const H = DET_HOUSING; return { x0: H.front - H.d, x1: H.front, y0: -H.w / 2, y1: H.w / 2, z0: H.top - H.h, z1: H.top, post: H.front - H.d / 2 }; }
   const P = PDVA, B = { x0: P.back, x1: P.front, post: P.post };
   return el.up === 'knob' ? { ...B, y0: -P.ends, y1: P.end, z0: -P.side, z1: P.side } : { ...B, y0: -P.side, y1: P.side, z0: -P.end, z1: P.ends };
-}   // (a diode wider than the bore is a bare large-area one; a QPD is always in its housing)
+}
 // its outputs' jacks (BNCs; a PDVA-Si's an SMA), [back from the face, across, up from the diode's centre, which way it points: 0 up, 1 back, 2 to its right side]: a photodetector's one on its
 // top; a QPD's three in a row across its back, X, Y and the sum (QPD_CH in engines/fibre-face.js). Its power socket on its top
 export const detJacks = el => { if (isPdva(el)) return [[...pdvaPlace(el, 9.7 - PDVA.ends, -6, -8.5), el.up === 'knob' ? 2 : 0]]; const H = DET_HOUSING, x0 = H.front - H.d; return el.qpd ? [[x0, 15, -12, 1], [x0, 0, -12, 1], [x0, -15, -12, 1]] : [[x0 + 9, 11, H.top, 0]]; };

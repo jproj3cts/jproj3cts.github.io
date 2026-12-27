@@ -1,4 +1,4 @@
-import { coatKnown, coatNs, coatSides, toEnd } from './coatdesign.js';
+import { coatKnown, coatNs, coatSides, stackR, toEnd } from './coatdesign.js';
 import { bandAngles, bandMean, bandOf, bandWorst, coatPoints, reflectAt } from './film-band.js';
 import { nineInTen } from './film-tol.js';
 import { stackT } from './face-pol.js';
@@ -140,17 +140,25 @@ export function filmYieldOf(vals, f, spec, make) {
 }
 /* k of n runs in per cent, in plain decimals: to a tenth, and to a hundredth under 1% or where a tenth would say all */
 export const runsShare = (k, n) => (n ? (100 * k / n).toFixed(k && k < n && (k < 0.01 * n || k >= 0.9995 * n) ? 2 : 1) : '—');
+/* a splitter judged on the mean of s and p at an angle, where the two are far apart: what the design reflects of each at
+   λ₀, at the angles judged. In words; nothing for any other coating */
+export function splitPols(f, spec) {
+  if (spec.target !== 'split' || spec.pol !== 'avg' || !(spec.theta > 0) || !coatKnown(spec)) return '';
+  const at = d => { const c = Math.cos(d * Math.PI / 180), R = p => (100 * stackR(f.layers, spec.n0, spec.ns, c, spec.design, p)).toFixed(1); return R('s') + '% of s and ' + R('p') + '% of p at ' + specNum(d) + '°'; };
+  return [...new Set([spec.theta0, spec.theta])].filter(d => d > 0).map(at).join(', ') + ', at ' + specNum(spec.design) + ' nm';
+}
 /* the medium the light comes from, in words: air, or its index and that it is not air */
 export const mediumText = n0 => (Math.abs(n0 - 1) < 5e-4 ? 'air' : 'a medium of n = ' + specNum(n0) + ', not air');
 /* the coating as a note for the part's optical drawing, in the manner of ISO 10110-9 (the coating marked on its
-   surface by λ in a circle, its requirements by ρ(λ) for reflectance and τ(λ) for transmittance, to ISO 9211): one
-   line a requirement, then the durability. Its first line says what the light comes from, as every requirement is for that. The standard's own text was not to hand: check the layout against it. */
+   surface by λ in a circle, its requirements by ρ(λ) for reflectance and τ(λ) for transmittance): one
+   line a requirement, then the durability with its class of abrasion, ISO 9211 named only where the durability is to it. Its first line says what the light comes from, as every requirement is for that. The standard's own text was not to hand: check the layout against it. */
 export function drawingNote(f, spec, make) {
   const rows = makeLimits(f, spec, make), pol = { avg: 'mean of s and p', s: 's', p: 'p' }[spec.pol];
   const aoi = spec.theta > spec.theta0 ? specNum(spec.theta0) + '°–' + specNum(spec.theta) + '°' : specNum(spec.theta0) + '°';
   const lines = rows.map(r => {
     const [q, kind] = r.label.split(' '), sym = q === 'T' ? 'τ(λ)' : 'ρ(λ)', range = r.where.replace(/^([\d.]+)–([\d.]+) nm$/, '$1 nm ≤ λ ≤ $2 nm');
-    return (kind === 'mean' ? 'mean ' : '') + sym + ' ' + (r.op === 'le' ? '≤' : '≥') + ' ' + (isFinite(r.value) ? r.value : '—') + ' %, ' + range + ', AOI ' + aoi + ', ' + pol;
+    return (kind === 'mean' ? 'mean ' : '') + sym + ' ' + (r.op === 'le' ? '≤' : '≥') + ' ' + (isFinite(r.value) ? r.value : '—') + ' %, ' + range + ', AOI ' + aoi + ', ' + pol + (q === 'T' ? ', into the substrate' : '');
   });
-  return ['Coating (λ in a circle on the surface), to ISO 9211, light from ' + mediumText(spec.n0).replace('a medium of ', '') + ':', ...lines, 'Durability: ' + MAKE_DURABILITY[(make && make.durability) || 'mil-48497'].split(':')[0]];
+  const dur = (make && make.durability) || 'mil-48497', both = splitPols(f, spec);
+  return ['Coating (λ in a circle on the surface)' + (dur === 'iso-9211' ? ', to ISO 9211' : '') + ', light from ' + mediumText(spec.n0).replace('a medium of ', '') + ':', ...lines, ...(both ? ['Design reflects ' + both] : []), 'Durability: ' + MAKE_DURABILITY[dur].replace(/: (.*)$/, ' ($1)')];
 }

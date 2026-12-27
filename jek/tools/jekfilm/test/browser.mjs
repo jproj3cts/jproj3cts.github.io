@@ -235,7 +235,7 @@ export async function check(pw, base, shots) {
         note: (document.getElementById('filmDrawingNote') || {}).textContent || '' }));
       const mkBox = await p.evaluate(() => ({ boxes: [...document.querySelectorAll('.rt-lmain > section')].map(x => x.getAttribute('aria-label')), parts: [...document.querySelectorAll('.rt-lmain .film-part > h3')].map(x => x.textContent) }));
       ok('The Make it tab is one box, its parts under small headings', mkBox.boxes.join() === 'Make it' && mkBox.parts.join() === 'Coating and substrate,Performance,Durability and checks,Drawing note,Files for the maker', JSON.stringify(mkBox));
-      ok('The Make it tab: R and T limits with what the design gives, the drawing note, and the specification button', mk.rows.length >= 2 && mk.rows.some(r => /^T /.test(r)) && mk.pdf && /ISO 9211/.test(mk.note) && /τ\(λ\)/.test(mk.note) && /Durability: /.test(mk.note), JSON.stringify(mk));
+      ok('The Make it tab: R and T limits with what the design gives, the drawing note, and the specification button', mk.rows.length >= 2 && mk.rows.some(r => /^T /.test(r)) && mk.pdf && /^Coating \(λ in a circle on the surface\), light from air:/.test(mk.note) && /τ\(λ\)/.test(mk.note) && /Durability: /.test(mk.note), JSON.stringify(mk));
       // a limit set, then its box emptied: back to the design's own (0 is a limit too, and stays one)
       {
         const box = () => p.locator('#filmLimits input').first(), put = async v => { await box().fill(v); await box().press('Tab'); await p.waitForTimeout(50); return [await box().inputValue(), await p.evaluate(() => JSON.stringify(window.JEKfilm.film().make.limits))]; };
@@ -295,6 +295,13 @@ export async function check(pw, base, shots) {
           && r.met.every(t => t === '—') && /Germanium/.test(r.why || '') && !r.misses && r.toasts.every(t => /Germanium is .*: there is no/.test(t)), JSON.stringify(r));
       }
       const pdf = await p.evaluate(async () => await (await window.JEKfilm.specPdf({ raw: true })).text());
+      // Greek letters and ≤ in the PDF as themselves, by the standard Symbol font; in a report's plain page by name, as before
+      ok('The PDF writes ρ(λ) ≤ as the page does', /\/BaseFont\/Symbol>>/.test(pdf) && /\/F5 8\.5 Tf \(r\) Tj \/F3 8\.5 Tf \(\\\(\) Tj \/F5 8\.5 Tf \(l\) Tj \/F3 8\.5 Tf \(\\\) \) Tj \/F5 8\.5 Tf \(\\243\) Tj/.test(pdf) && !/lambda|<=/.test(pdf), pdf.slice(-900));
+      // Make it: beside each limit met, how many of the run's stacks meet it, once there is a run
+      {
+        const m = await p.evaluate(async () => { const J = window.JEKfilm, was = J.film(), met = () => [...document.querySelectorAll('.film-met')].map(x => x.textContent); J.load({ format: 'jekfilm', version: 1, name: 'V', spec: { target: 'split', theta: 45, sub: { n: 1.5 } }, layers: [{ n: 1.38, d: 99 }, { n: 2.1, d: 60 }], make: { limits: { max: 90, min: 0 } } }); J.tab('make'); const a = met(); await J.tolerance(); const out = [a, met(), J.yield().rows.map(r => r.pass / 2), (document.getElementById('filmSplitPols') || {}).textContent]; J.load(was); J.tab('make'); return out; });
+        ok('Make it: “met” has the share of the tolerance run’s stacks that meet it beside it, once there is a run; s and p of a splitter judged on their mean', m[0].slice(0, 2).join() === 'met,met' && m[1].slice(0, 2).every((t, i) => t === 'met in ' + m[2][i].toFixed(1) + '% of runs') && /^The limits are on the mean of s and p\. The design reflects [\d.]+% of s and [\d.]+% of p at 45°, at 550 nm\.$/.test(m[3]), JSON.stringify(m));
+      }
       ok('The coating specification: a two-page PDF with the order and the design', /^%PDF-1\.4/.test(pdf) && (pdf.match(/\/Type\s*\/Page\b/g) || []).length === 2 && pdf.includes('(Coating specification)') && pdf.includes('(Performance)') && pdf.includes('(Layers, from the incident medium to the substrate)') && pdf.includes('(Coating and substrate)') && pdf.includes('(Durability)') && pdf.includes('(Drawing note)'), pdf.slice(0, 80));
       await p.click('#tabDesign'); await p.waitForTimeout(100);
       // the plots' switch: reflectance, transmittance into the substrate, or the share absorbed; R + T + A = 100 % everywhere

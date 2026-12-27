@@ -83,10 +83,10 @@ test('what a coater is sent: the coating and its substrate only; R and T limits 
   // the drawing note: a line a requirement, ρ(λ) or τ(λ), the band, the angles and the polarisation; then the durability
   const note = M.drawingNote(ar, as, ar.make);
   assert.equal(note.length, 1 + rows.length + 1);
-  assert.match(note[0], /ISO 9211/);
+  assert.ok(!/ISO 9211/.test(note.join()), 'the durability is MIL-C-48497A: ISO 9211 is not named beside it');
   assert.match(note[1], new RegExp('^mean ρ\\(λ\\) ≤ ' + rows[0].value + ' %, ' + as.lo + ' nm ≤ λ ≤ ' + as.hi + ' nm, AOI '));
   assert.match(note[3], /^mean τ\(λ\) ≥ /);
-  assert.match(note[note.length - 1], /^Durability: MIL-C-48497A$/);
+  assert.match(note[note.length - 1], /^Durability: MIL-C-48497A \(moderate abrasion, adhesion, humidity\)$/);
 });
 test('the field in the stack: |E|² at the outer surface is |1 + r|², in the substrate |t|² times its admittance ratio, the interfaces where the layers meet', async () => {
   const { stackField } = await import('../../src/core/film-field.js');
@@ -281,7 +281,7 @@ test('a mirror a hair from 100% reads as meeting the limit it meets on the pages
   class Page { constructor() { this.t = []; } fillText(t) { this.t.push(t); } moveTo() {} lineTo() {} setLineDash() {} fillRect() {} beginPath() {} stroke() {} }
   const f = F.normFilm({ spec: { target: 'hr', lo: 1060, hi: 1068, design: 1064 }, layers: Array.from({ length: 61 }, (_, i) => ({ n: i % 2 ? 1.46 : 2.1, d: qwot(i % 2 ? 1.46 : 2.1, 1064) })), make: { limits: { min: 99.9995 } } }), s = F.filmSpec(f);
   const [a, b] = filmSpecRecs(Page, f, { tol: filmTolerance(f.layers, s, { sigma: 0.1, runs: 10 }) }).map(p => p.t), at = a.indexOf('R min (%)');
-  assert.ok(a[at + 2] === '>= 99.9995' && +a[at + 3] >= 99.9995 && a[at + 4] === 'met', a.slice(at, at + 5).join(' | '));
+  assert.ok(a[at + 2] === '≥ 99.9995' && +a[at + 3] >= 99.9995 && a[at + 4] === 'met', a.slice(at, at + 5).join(' | '));
   const all = [...b, ...filmSpecRecs(Page, f, { tol: filmTolerance(f.layers, s, { sigma: 0.1, runs: 10 }) }).slice(2).flatMap(p => p.t)], r = all.indexOf('R min (%)');
   assert.ok(all.slice(r + 1, r + 4).every(t => +t >= 99.9995), all.slice(r, r + 4).join(' | '));
 });

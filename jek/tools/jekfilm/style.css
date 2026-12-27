@@ -154,6 +154,7 @@ html, body { margin: 0; background: var(--jek-well); }
 .film-op { margin-right: 0.35rem; color: var(--jek-ink-soft); }
 .film-band { font-size: 0.8rem; color: var(--jek-ink-soft); text-align: left !important; }
 .film-met { font-size: 0.78rem; color: var(--rt-good-ink); text-align: left !important; }
+.film-asmade { color: var(--jek-ink-soft); font-weight: 400; }
 .film-miss .film-met { color: var(--jek-red); font-weight: 600; }
 .film-chk { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.84rem; }
 .film-ws .film-mk th { width: 11rem; }

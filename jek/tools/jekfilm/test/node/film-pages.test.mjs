@@ -72,3 +72,12 @@ test('an edge’s limits are drawn on their own side of it, and named over no mo
     const where = pagesOf(f, false)[0].text.map(q => q.t), at = where.findIndex(t => /reflected side/.test(t)); assert.equal(where[at + 1], refl.join('–') + ' nm');
   }
 });
+test('page 1 names the pages the layers and the curves are on, however many the layers fill', () => {
+  const met = new Set();
+  for (const n of [0, 1, 6, 26, 27, 28, 29, 30, 31, 40, 60, 90, 120, 200]) for (const tol of n ? [false, true] : [false]) for (const n0 of [1, 1.33]) {
+    const pages = pagesOf(stack(n, { n0 }), tol), first = pages[0].text.map(q => q.t).join(' '), on = t => 1 + pages.findIndex(p => p.text.some(q => q.t === t)), curves = on('Reflectance against wavelength');
+    assert.equal(+/\(design on page (\d+)\)/.exec(first)[1], on('Layers, from the incident medium to the substrate'), n + ' layers');
+    assert.equal(+/are on page (\d+)\./.exec(first)[1], curves, n + ' layers: the curves'); met.add(curves);
+  }
+  assert.ok(met.has(2) && met.has(3) && met.size >= 4, [...met].join());
+});

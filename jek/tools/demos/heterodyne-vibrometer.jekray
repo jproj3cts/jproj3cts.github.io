@@ -1,0 +1,198 @@
+{
+  "format": "jekray",
+  "version": 1,
+  "name": "Heterodyne vibrometer",
+  "notes": "A heterodyne interferometer that reads a target mirror's position, as a laser vibrometer does. A 1 mW HeNe is split by a 50:50 cube. One arm goes through an 80 MHz acousto-optic modulator, whose first order is shifted up by 80 MHz; the other arm goes to the target mirror. A second cube recombines them on a photodiode, which sees an 80 MHz beat whose phase follows the target's path. A mixer against an 80 MHz reference (the AOM driver's own, in a real setup) and a 1 MHz low-pass turn that phase into a voltage: the target moving 316 nm, half a wavelength, takes the output through one full cycle. The target mirror's sweep moves it by 633 nm, two cycles: play it from the Sweeps menu and watch the scope and the low-pass output follow. Assumed: an 80 MHz AOM in TeO2 at 80% efficiency, a single-frequency laser, and no vibration but the sweep.",
+  "elements": [
+    {
+      "id": "laser",
+      "type": "source",
+      "name": "HeNe laser, 633 nm, 1 mW",
+      "x": 0,
+      "y": 0,
+      "angle": 0,
+      "wavelength": 633,
+      "power": 1,
+      "gauss": true,
+      "w0": 0.5,
+      "rays": 1,
+      "width": 1,
+      "pol": "p"
+    },
+    {
+      "id": "bs1",
+      "type": "cube",
+      "name": "50:50 cube",
+      "x": 40,
+      "y": 0,
+      "angle": 0,
+      "size": 12.7,
+      "reflect": 50
+    },
+    {
+      "id": "aom",
+      "type": "aom",
+      "name": "AOM, 80 MHz",
+      "x": 80,
+      "y": 0,
+      "angle": 0,
+      "rf": 80,
+      "eff": 80,
+      "order": 1
+    },
+    {
+      "id": "m1",
+      "type": "mirror",
+      "name": "Mirror",
+      "x": 130,
+      "y": 0.603,
+      "angle": 135.345,
+      "length": 25
+    },
+    {
+      "id": "m2",
+      "type": "mirror",
+      "name": "Target mirror",
+      "x": 40,
+      "y": 40,
+      "angle": 315,
+      "length": 25,
+      "sweeps": {
+        "y": {
+          "min": 40,
+          "max": 40.000633,
+          "freq": 0.2,
+          "phase": 0,
+          "wave": "sine"
+        }
+      }
+    },
+    {
+      "id": "bs2",
+      "type": "cube",
+      "name": "50:50 cube",
+      "x": 130,
+      "y": 40,
+      "angle": 0,
+      "size": 12.7,
+      "reflect": 50
+    },
+    {
+      "id": "pd",
+      "type": "detector",
+      "name": "Photodiode",
+      "x": 175,
+      "y": 40,
+      "angle": 180,
+      "bandwidth": 200000000.0,
+      "gain": 5000
+    },
+    {
+      "id": "gen",
+      "type": "elec",
+      "kind": "sig",
+      "name": "80 MHz reference",
+      "x": -40,
+      "y": -240,
+      "angle": 0,
+      "f": 80000000.0,
+      "amp": 0.5
+    },
+    {
+      "id": "mix",
+      "type": "elec",
+      "kind": "mixer",
+      "name": "Mixer",
+      "x": 240,
+      "y": -100,
+      "angle": 0
+    },
+    {
+      "id": "lpf",
+      "type": "elec",
+      "kind": "lpf",
+      "name": "Low-pass, 1 MHz",
+      "x": 350,
+      "y": -100,
+      "angle": 0,
+      "fc": 1000000.0,
+      "order": 2
+    },
+    {
+      "id": "scope",
+      "type": "elec",
+      "kind": "scope",
+      "name": "Scope",
+      "x": 420,
+      "y": 175,
+      "angle": 0,
+      "span": 5e-08
+    },
+    {
+      "id": "dump",
+      "type": "screen",
+      "name": "Beam dump",
+      "x": 130,
+      "y": 70,
+      "angle": 270,
+      "length": 10
+    }
+  ],
+  "fibres": [
+    {
+      "a": [
+        "pd",
+        0
+      ],
+      "b": [
+        "scope",
+        0
+      ],
+      "wire": true
+    },
+    {
+      "a": [
+        "pd",
+        0
+      ],
+      "b": [
+        "mix",
+        0
+      ],
+      "wire": true
+    },
+    {
+      "a": [
+        "gen",
+        1
+      ],
+      "b": [
+        "mix",
+        1
+      ],
+      "wire": true
+    },
+    {
+      "a": [
+        "mix",
+        2
+      ],
+      "b": [
+        "lpf",
+        0
+      ],
+      "wire": true
+    },
+    {
+      "a": [
+        "lpf",
+        1
+      ],
+      "b": [
+        "scope",
+        1
+      ],
+      "wire": true
+    }
+  ]
+}

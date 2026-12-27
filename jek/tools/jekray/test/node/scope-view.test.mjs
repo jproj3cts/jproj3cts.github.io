@@ -96,3 +96,12 @@ test('what is said beside the scope is true in every view (TB-8)', () => {
   const el = E.ST.project.elements.find(e => e.id === 'O'), words = () => { const R = ELEC.ELEC.readout(el); return JSON.stringify(R); };
   const said = words(); assert.doesNotMatch(said, /in steady state/); assert.match(said, /settled waveform/);
 });
+
+test('a sweep’s record names every line it draws, however many there are (TB-27)', () => {
+  const T = m => [1, 2, 3, 4].map(n => c(m * n * 1e6, 1 / n));
+  playing.set('X|x', { id: 'X', path: 'x' });
+  try {
+    const b = seen(1, 1, () => drawn([sig(0.5, ...T(1)), sig(0.2, ...T(1.1))], { mode: 'roll', span: 4 })), names = b.said.filter(q => /swing$|level$/.test(q[0]));
+    assert.equal(names.length, 10, JSON.stringify(names.map(q => q[0]))); assert.ok(names.every(q => q[1] + 6 * q[0].length <= 420), 'all on the plot');
+  } finally { playing.clear(); }
+});

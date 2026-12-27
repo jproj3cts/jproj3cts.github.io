@@ -50,7 +50,7 @@ An amplifier, a TIA, a photodetector's amplifier, a lock-in's outputs and a [ser
 
 - **Tones that share a period** (all harmonics of one frequency, such as 2 kHz and 3 kHz, harmonics of 1 kHz): the waveform through one period is held at the limit, and the DC and harmonics are read from it. The block says for how much of each period it is held.
 - **Noise**, alone or with tones: the waveform is averaged over the noise at each moment, taken as Gaussian, so the DC and tones are exact. The noise that comes out is split as Bussgang's theorem splits it. The part in step with the input's noise is exact: the input's noise multiplied by the share of the time the block is not at its limit, through the period. The rest has its power exact and its spectrum taken as the input noise's shape.
-- **Tones too far apart in frequency** to follow through one period (1 kHz and 1.4142 kHz, say): the block's output is not worked out. It says so, and so does every block it feeds. An oscilloscope or analyser leaves that input undrawn.
+- **Tones too far apart in frequency** to follow through one period (1 kHz and 1.4142 kHz, say): the block's output is not worked out. It says so, and so does every block it feeds. An oscilloscope or analyser leaves that input undrawn. A photodetector's own output is worked out where its light is made of two such frequencies: it is held at every combination of a moment of one and a moment of the other.
 
 The comparator, a custom component's function and the light a drive moves follow the same rule.
 
@@ -176,7 +176,7 @@ A bench with something driven has a switch at its foot, beside the light's, for 
 
 - **Steady state**, which a bench opens in: the average over the drives' cycle. The light drawn is the light's own average, not the light at the average voltage, so an EOM driven evenly either side of its darkest point is not dark. A photodiode reads its mean and what it swings between.
 - **Live**: real time. A drive of 5 Hz or slower moves; a quicker one is shown at its average.
-- **Slow motion**: slowed until one drive goes through its cycle in 4 s. Over the switch it says by how much (1 s = 12.5 ns for 20 MHz). It follows the fastest drive to begin with; with several, **Follow** picks another. On a bench with a [servo's](/jek/docs/jekray/electronics/servo/#on-the-bench) loop it can also follow the **Servo lock**: the loop closing, in 8 s. Drives more than twenty times quicker than the one followed are shown at their average.
+- **Slow motion**: slowed until one drive goes through its cycle in 4 s. Over the switch it says by how much (1 s = 12.5 ns for 20 MHz). It follows the fastest drive to begin with; with several, **Follow** picks another. On a bench with a [servo's](/jek/docs/jekray/electronics/servo/#on-the-bench) loop it can also follow the **Servo lock**: the loop closing, in 8 s. Drives more than twenty times quicker than the one followed are shown at their average. Sweeps that play are slowed with the drives.
 
 **Play** beside the switch starts and holds the drives, going to Live from Steady state. The Play in a driven part's panel, in its generator's and on the Play tab of the Sweeps dock is the same one.
 
@@ -192,7 +192,7 @@ A part driven from a photodiode with no servo between them is drawn at rest. One
 
 <div class="dx-warn" markdown="1">
 - Steady state only: there are no transients, start-up or settling times, except round a feedback loop through the light, which a [servo](/jek/docs/jekray/electronics/servo/) solves in time.
-- Linear blocks are linear up to their limits, and clipped at them (a servo's output range and integrator limit too, in its loop and standing alone). A signal clipped whose tones share no period is not worked out.
+- Linear blocks are linear up to their limits, and clipped at them (a servo's output range and integrator limit too, in its loop and standing alone). A signal clipped whose tones share no period is not worked out, but for a photodetector's output with two such frequencies.
 - Noise through a part that is not linear is taken as Gaussian. The part of its output noise not in step with its input's noise is given the input noise's spectrum.
 - A feedback loop through the electronics alone is not solved: only one through the light, closed by a servo.
 - Noise reaching one block by two paths is taken as uncorrelated.

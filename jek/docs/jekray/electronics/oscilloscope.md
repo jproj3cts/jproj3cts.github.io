@@ -15,7 +15,7 @@ Two inputs, **ch1** (red) and **ch2** (blue). It has no outputs.
 
 ## The model
 
-The scope goes with the [bench's view](/jek/docs/jekray/electronics/#on-the-bench). In Steady state it shows the settled waveform, as in Normal. In Live and Slow motion it rolls with a signal slow enough to be seen moving, and for a quicker one shows the waveform. **Mode** holds it to Normal or to Roll.
+The scope goes with the [bench's view](/jek/docs/jekray/electronics/#on-the-bench). In Steady state it shows the settled waveform, as in Normal. In Live and Slow motion it rolls if a signal on either channel is slow enough to be seen moving, and otherwise shows the waveforms. **Mode** holds it to Normal or to Roll.
 
 ### Normal
 
@@ -25,11 +25,11 @@ $$
 v(t) = v_\text{DC} + \sum_j \operatorname{Re}\!\left(c_j\, e^{i 2\pi f_j t}\right),
 $$
 
-from $$t = 0$$, where every generator's cycle starts. Round it is a band of $$\pm 1\sigma$$ for the noise, the rms of the noise density up to the scope's 100 MHz bandwidth. A tone too fast to draw over the span fills a lighter band as wide as its swing, as on a real scope. On auto the span is three periods of the slowest tone.
+from $$t = 0$$, where every generator's cycle starts. Round it is a band of $$\pm 1\sigma$$ for the noise, the rms of the noise density up to the scope's 100 MHz bandwidth. Tones too fast to draw over the span fill a lighter band, from the least to the most the waveform reaches, as on a real scope. On auto the span is three periods of the slowest tone. A channel with nothing on it but noise has “noise alone” beside its scale.
 
 ### Roll
 
-Roll shows the level recorded as a parameter sweep plays, over the last span of the sweep's clock (10 s on auto). Slow changes, a mirror scanning or a laser tuning, show as they happen. When nothing changes the trace is flat, with the same bands. With no sweep playing, Roll scrolls on the bench's clock, slowed with it in Slow motion.
+Roll shows the level recorded as a parameter sweep plays, over the last span of the sweep's clock (10 s on auto). Slow changes, a mirror scanning or a laser tuning, show as they happen. Where a drive slow enough to be seen plays beside the sweep, its waveform is drawn as each step of the sweep has it. When nothing changes the trace is flat, with the same bands. With no sweep playing, Roll scrolls on the bench's clock, slowed with it in Slow motion.
 
 ### Scales
 
@@ -43,7 +43,7 @@ Left on **Free run**, a trace starts at t = 0, as it always has. Set to a **Risi
 
 Choose up to four with **Measurement 1** to **Measurement 4** in its panel: their numbers are listed under its traces, and on its screen in 3D. Choosing one switches **Measurements** on.
 
-With **Measurements** on and none chosen, both show each channel's frequency (its slowest tone's) and its peak-to-peak swing, counting the band of tones too fast to draw and two standard deviations of its noise either side.
+With **Measurements** on and none chosen, both show each channel's frequency (how often it rises through the middle of its swing) and its peak-to-peak swing, from the least to the most its waveform reaches, with two standard deviations of its noise either side.
 
 ### Coupling, bandwidth limit and averaging
 

@@ -2,7 +2,8 @@ import { h } from '../../../shared/ui/dom.js';
 
 /* ==========================================================================
    A line plot, drawn as SVG in the page's own colours (so it follows the theme with no redraw): axes with round
-   ticks, the series with a key, and a readout of each series at the pointer. o = { label, xTitle, yTitle, xr, yr,
+   ticks, the series with a key, and a readout of each series at its point nearest the pointer, where the cursor stands
+   (the x read and the values are the same point's, as worked out: nothing between two points is guessed). o = { label, xTitle, yTitle, xr, yr,
    series: [{ label, cls, xs, ys, dash }], H, marks: [x…] }. The series' colours are classes (.s0…, .tgt) in style.css.
    ========================================================================== */
 const SVGNS = 'http://www.w3.org/2000/svg';
@@ -15,7 +16,13 @@ export function niceTicks(a, b, n = 5) {
   for (let v = Math.ceil(a / step - 1e-9) * step; v <= b + 1e-9 * step; v += step) out.push(+v.toPrecision(12));
   return out;
 }
-const tickText = v => (Math.abs(v) >= 1e4 || (v !== 0 && Math.abs(v) < 1e-3) ? v.toExponential(1) : String(+v.toPrecision(6)));
+/* the marks as written: as many figures as tell each from the next (at least six where they are plain), as a power of ten
+   only from a million up or under a thousandth */
+export function tickTexts(ts) {
+  const step = Math.min(...ts.slice(1).map((v, i) => v - ts[i])), top = Math.max(...ts.map(Math.abs));
+  const figs = v => (isFinite(step) && v ? Math.min(12, Math.max(1, Math.floor(Math.log10(Math.abs(v)) + 1e-9) - Math.floor(Math.log10(step) + 1e-9) + 1)) : 6);
+  return ts.map(v => (v !== 0 && (top >= 1e6 || Math.abs(v) < 1e-3) ? v.toExponential(Math.max(1, figs(v) - 1)) : String(+v.toPrecision(Math.max(6, figs(v))))));
+}
 export function linePlotSvg(parent, o) {
   const W = 520, H = o.H || 250, L = 46, R = 18, T = 10, B = 34;
   const xs = o.series.flatMap(s => s.xs), ys = o.series.flatMap(s => s.ys).filter(isFinite);
@@ -23,8 +30,9 @@ export function linePlotSvg(parent, o) {
   const X = v => L + (W - L - R) * (v - xr[0]) / ((xr[1] - xr[0]) || 1), Y = v => H - B - (H - B - T) * (v - yr[0]) / ((yr[1] - yr[0]) || 1);
   const svg = sv('svg', { viewBox: `0 0 ${W} ${H}`, class: 'film-plot', role: 'img', 'aria-label': o.label, preserveAspectRatio: 'none', style: H !== 250 ? `aspect-ratio: ${W} / ${H}` : null });
   const grid = sv('g', { class: 'grid' }), axes = sv('g', { class: 'axes' });
-  for (const t of niceTicks(xr[0], xr[1], 6)) { grid.append(sv('line', { x1: X(t), x2: X(t), y1: T, y2: H - B })); axes.append(sv('text', { x: X(t), y: H - B + 14, 'text-anchor': 'middle' }, tickText(t))); }
-  for (const t of niceTicks(yr[0], yr[1], 4)) { grid.append(sv('line', { x1: L, x2: W - R, y1: Y(t), y2: Y(t) })); axes.append(sv('text', { x: L - 5, y: Y(t) + 3.5, 'text-anchor': 'end' }, tickText(t))); }
+  const tx = niceTicks(xr[0], xr[1], 6), ty = niceTicks(yr[0], yr[1], 4), sx = tickTexts(tx), sy = tickTexts(ty);
+  for (const [i, t] of tx.entries()) { grid.append(sv('line', { x1: X(t), x2: X(t), y1: T, y2: H - B })); axes.append(sv('text', { x: X(t), y: H - B + 14, 'text-anchor': 'middle' }, sx[i])); }
+  for (const [i, t] of ty.entries()) { grid.append(sv('line', { x1: L, x2: W - R, y1: Y(t), y2: Y(t) })); axes.append(sv('text', { x: L - 5, y: Y(t) + 3.5, 'text-anchor': 'end' }, sy[i])); }
   axes.append(sv('rect', { x: L, y: T, width: W - L - R, height: H - B - T, class: 'frame' }),
     sv('text', { x: (L + W - R) / 2, y: H - 4, 'text-anchor': 'middle', class: 'title' }, o.xTitle || ''),
     sv('text', { x: 11, y: (T + H - B) / 2, 'text-anchor': 'middle', class: 'title', transform: `rotate(-90 11 ${(T + H - B) / 2})` }, o.yTitle || ''));
@@ -44,9 +52,10 @@ export function linePlotSvg(parent, o) {
   svg.addEventListener('pointermove', e => {
     const r = svg.getBoundingClientRect(), x = xr[0] + ((e.clientX - r.left) * W / r.width - L) / (W - L - R) * (xr[1] - xr[0]);
     if (x < xr[0] || x > xr[1]) { cursor.setAttribute('visibility', 'hidden'); return; }
-    cursor.setAttribute('x1', X(x)); cursor.setAttribute('x2', X(x)); cursor.setAttribute('visibility', 'visible');
-    const at = s => { let best = 0; s.xs.forEach((v, i) => { if (Math.abs(v - x) < Math.abs(s.xs[best] - x)) best = i; }); return s.ys[best]; };
-    read.textContent = (o.xName || 'x') + ' ' + (+x.toPrecision(5)) + ': ' + o.series.filter(s => !s.dash).map(s => s.label + ' ' + (isFinite(at(s)) ? +at(s).toPrecision(3) + (o.yUnit || '') : '—')).join(', ');
+    const near = (s, to) => { let best = 0; s.xs.forEach((v, i) => { if (Math.abs(v - to) < Math.abs(s.xs[best] - to)) best = i; }); return best; };
+    const lead = o.series.find(s => !s.dash) || o.series[0], xp = lead.xs[near(lead, x)], at = s => s.ys[near(s, xp)];
+    cursor.setAttribute('x1', X(xp)); cursor.setAttribute('x2', X(xp)); cursor.setAttribute('visibility', 'visible');
+    read.textContent = (o.xName || 'x') + ' ' + (+xp.toPrecision(6)) + ': ' + o.series.filter(s => !s.dash).map(s => s.label + ' ' + (isFinite(at(s)) ? +at(s).toPrecision(3) + (o.yUnit || '') : '—')).join(', ');
   });
   svg.addEventListener('pointerleave', () => { cursor.setAttribute('visibility', 'hidden'); read.textContent = ' '; });
   parent.append(h('figure', { class: 'film-fig' }, h('figcaption', null, o.label), svg, key, read));

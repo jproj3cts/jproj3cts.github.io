@@ -73,6 +73,8 @@ export function coatMerit(layers, spec, nW = 41, nA = 5) {
 /* the wavelengths across the band that every figure and curve of a coating is read at (its mean, largest and least, the
    limits of JEKfilm's Make it, its tolerance runs), so one figure is the same wherever it is shown */
 export const COAT_POINTS = 121;
+/* whether the substrate has an index at λ₀ and at every wavelength the band's figures are read at */
+export const coatKnown = spec => { for (let i = 0; i < COAT_POINTS; i++) if (!isFinite(coatNs(spec, spec.lo + (spec.hi - spec.lo) * i / (COAT_POINTS - 1)))) return false; return isFinite(spec.ns); };
 /* the reflectance across the band at an angle (degrees), N points: { nms, R } */
 export function coatCurve(layers, spec, deg, N = COAT_POINTS) {
   const ci = Math.cos((deg || 0) * Math.PI / 180), nms = [], R = [];

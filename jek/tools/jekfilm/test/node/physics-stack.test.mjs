@@ -112,7 +112,7 @@ test('each wavelength’s index is worked out once; a plain ns (the RF designer�
 });
 test('where a glass has no index, no figure: germanium below 0.4 µm and by its resonance at 1.18 µm, a catalogue glass far past its formula', async () => {
   const { drawingNote } = await import('../../../shared/core/film-make.js');
-  const ge = F.normFilm({ spec: { sub: { glass: 'Germanium' }, lo: 380, hi: 700, design: 390 }, layers: [{ n: 1.38, d: 100 }] }), s = F.filmSpec(ge);
+  const ge = F.normFilm({ spec: { sub: { glass: 'Germanium' }, lo: 380, hi: 2500, design: 390 }, layers: [{ n: 1.38, d: 100 }] }), s = F.filmSpec(ge);
   assert.ok(Number.isNaN(s.ns) && !F.specKnown(s) && Number.isNaN(coatMerit(ge.layers, s)));
   const C = F.filmCurves(ge); assert.ok(Number.isNaN(C.R0[0]) && isFinite(C.R0[120]), 'the curve is there where the glass has an index');
   for (const r of makeLimits(ge, s, ge.make)) assert.ok(Number.isNaN(r.value) && Number.isNaN(r.design) && !r.ok, r.label + ' ' + r.value);
@@ -120,4 +120,18 @@ test('where a glass has no index, no figure: germanium below 0.4 µm and by its 
   assert.ok(!F.specKnown(F.filmSpec(F.normFilm({ spec: { sub: { glass: 'Germanium' }, lo: 1100, hi: 1300 } }))));
   assert.ok(F.specKnown(F.filmSpec(F.normFilm({ spec: { sub: { glass: 'Germanium' }, lo: 8000, hi: 12000 } }))));
   assert.ok(F.specKnown(F.filmSpec(F.normFilm({ spec: { sub: { glass: 'S-LAH64' }, lo: 400, hi: 700 } }))));
+});
+test('an opaque substrate has no figures either, at λ₀ or anywhere in the band: no limit met, no merit, no run on the pages; a catalogue glass past its fitted range keeps its own', async () => {
+  const { filmSpecRecs } = await import('../../../shared/io/film-pages.js'), { filmTolerance } = await import('../../../shared/core/film-tol.js');
+  class Page { constructor() { this.t = []; } fillText(t) { this.t.push(t); } moveTo() {} lineTo() {} setLineDash() {} fillRect() {} beginPath() {} stroke() {} }
+  const at = (glass, lo, hi, design, target = 'ar', limits = {}) => F.normFilm({ spec: { target, sub: { glass }, lo, hi, design, edge: 1500 }, layers: [{ n: 2.2, d: 62.5 }], make: { limits } });
+  for (const [f, why] of [[at('Germanium', 450, 650, 550), /^Germanium is not transparent at 550 nm \(it is over 1800–23000 nm\)$/], [at('Germanium', 8000, 12000, 550), /not transparent at 550 nm/], [at('Germanium', 1500, 3000, 2500), /^Germanium is transparent over 1800–23000 nm only, and the band runs 1500–3000 nm$/],
+    [at('ZnSe', 500, 700, 600), /^ZnSe is transparent/], [at('Silicon', 1000, 2000, 1600, 'edge', { pass: 100, refl: 0, tpass: 0 }), /^Silicon is transparent/], [at('Germanium', 450, 650, 550, 'ar', { mean: 100, max: 100, tmean: 0 }), /not transparent/]]) {
+    const s = F.filmSpec(f), said = JSON.stringify(f.spec), rows = makeLimits(f, s, f.make);
+    assert.ok(!F.specKnown(s), said); assert.match(F.noFigures(f, s), why);
+    assert.ok(rows.length && rows.every(r => !r.ok && Number.isNaN(r.design)), said + JSON.stringify(rows));
+    const t = filmSpecRecs(Page, f, { tol: filmTolerance(f.layers, s, { runs: 10 }) }).flatMap(p => p.t);
+    assert.ok(t.some(x => x.startsWith(F.noFigures(f, s).slice(0, 40))) && !t.includes('met') && !t.includes('Tolerance') && !t.some(x => /NaN/.test(x)), said);
+  }
+  for (const f of [at('Germanium', 1800, 23000, 10600), at('N-BK7', 400, 3000, 550), at('S-LAH64', 250, 700, 550)]) { const s = F.filmSpec(f); assert.ok(F.specKnown(s) && F.noFigures(f, s) === '' && makeLimits(f, s, f.make).every(r => r.ok && isFinite(r.design)), JSON.stringify(f.spec)); }
 });

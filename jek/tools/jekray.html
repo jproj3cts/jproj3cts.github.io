@@ -95214,9 +95214,11 @@ function filmYield(stacks, f, spec, make) {
   }
   return { runs: n, pass, rows };
 }
+/* the medium the light comes from, in words: air, or its index and that it is not air */
+const mediumText = n0 => (Math.abs(n0 - 1) < 5e-4 ? 'air' : 'a medium of n = ' + +(+n0).toPrecision(6) + ', not air');
 /* the coating as a note for the part's optical drawing, in the manner of ISO 10110-9 (the coating marked on its
    surface by λ in a circle, its requirements by ρ(λ) for reflectance and τ(λ) for transmittance, to ISO 9211): one
-   line a requirement, then the durability. The standard's own text was not to hand: check the layout against it. */
+   line a requirement, then the durability. Its first line says what the light comes from, as every requirement is for that. The standard's own text was not to hand: check the layout against it. */
 function drawingNote(f, spec, make) {
   const rows = makeLimits(f, spec, make), pol = { avg: 'mean of s and p', s: 's', p: 'p' }[spec.pol];
   const aoi = spec.theta > spec.theta0 ? spec.theta0 + '°–' + spec.theta + '°' : spec.theta0 + '°';
@@ -95224,7 +95226,7 @@ function drawingNote(f, spec, make) {
     const [q, kind] = r.label.split(' '), sym = q === 'T' ? 'τ(λ)' : 'ρ(λ)', range = r.where.replace(/^(\d+)–(\d+) nm$/, '$1 nm ≤ λ ≤ $2 nm');
     return (kind === 'mean' ? 'mean ' : '') + sym + ' ' + (r.op === 'le' ? '≤' : '≥') + ' ' + (isFinite(r.value) ? r.value : '—') + ' %, ' + range + ', AOI ' + aoi + ', ' + pol;
   });
-  return ['Coating (λ in a circle on the surface), to ISO 9211:', ...lines, 'Durability: ' + MAKE_DURABILITY[(make && make.durability) || 'mil-48497'].split(':')[0]];
+  return ['Coating (λ in a circle on the surface), to ISO 9211, light from ' + mediumText(spec.n0) + ':', ...lines, 'Durability: ' + MAKE_DURABILITY[(make && make.durability) || 'mil-48497'].split(':')[0]];
 }
 /* ==========================================================================
    A coating, as JEKfilm keeps it: a .jekfilm file, one design to a file.
@@ -95447,12 +95449,13 @@ function filmSpecRecs(PageContext, f, o) {
   o = o || {};
   const s = filmSpec(f), M = f.make, pg = { Context: PageContext, name: f.name, date: o.date || new Date().toISOString().slice(0, 10), all: [], g: null, y: 0, title: '' };
   const angles = s.theta > s.theta0 ? s.theta0 + '–' + s.theta + '°' : s.theta0 + '°', pol = { avg: 'mean of s and p', s: 's', p: 'p' }[s.pol];
+  const air = mediumText(s.n0) === 'air';
   // page 1: the order
   spage(pg, 'Coating specification');
   shead(pg, 'Coating and substrate');
   stable(pg, [{ label: 'Item', w: 170 }, { label: 'Requirement', w: 329 }], [
     ['Coating', FILM_TARGETS[s.target] + ', ' + f.layers.length + (f.layers.length === 1 ? ' layer' : ' layers') + ' (design on page 2)'],
-    ['Substrate', subLabelOf(f.spec.sub) + (isFinite(s.ns) ? ', n = ' + s.ns.toFixed(4) + ' at ' + s.design + ' nm' + (s.nsAt && s.hi > s.lo && isFinite(s.nsAt(s.lo)) && isFinite(s.nsAt(s.hi)) ? ', ' + s.nsAt(s.lo).toFixed(4) + ' to ' + s.nsAt(s.hi).toFixed(4) + ' over ' + s.lo + '–' + s.hi + ' nm' : '') : ', ' + subNoIndex(f.spec.sub, s.design))], ['Incident medium', 'n = ' + s.n0]]);
+    ['Substrate', subLabelOf(f.spec.sub) + (isFinite(s.ns) ? ', n = ' + s.ns.toFixed(4) + ' at ' + s.design + ' nm' + (s.nsAt && s.hi > s.lo && isFinite(s.nsAt(s.lo)) && isFinite(s.nsAt(s.hi)) ? ', ' + s.nsAt(s.lo).toFixed(4) + ' to ' + s.nsAt(s.hi).toFixed(4) + ' over ' + s.lo + '–' + s.hi + ' nm' : '') : ', ' + subNoIndex(f.spec.sub, s.design))], ['Incident medium', mediumText(s.n0).replace(/^a/, 'A') + (air ? ' (n = ' + s.n0 + ')' : '')]]);
   shead(pg, 'Performance');
   spara(pg, 'One coated surface at ' + angles + ' angle of incidence, ' + pol + ' polarisation: its reflectance R, and its transmittance T into the substrate. The coating is accepted when each limit below is met over its band.');
   const none = noFigures(f, s);
@@ -95464,7 +95467,7 @@ function filmSpecRecs(PageContext, f, o) {
   shead(pg, 'Durability');
   spara(pg, MAKE_DURABILITY[M.durability] + '.');
   shead(pg, 'Verification');
-  spara(pg, M.witness ? 'Measure the reflectance of a witness sample from the same run over ' + s.lo + '–' + s.hi + ' nm at ' + (s.theta > s.theta0 ? s.theta0 + '° and ' + s.theta + '°' : s.theta0 + '°') + ', and send the measured curve with the parts. The design curves to compare it with are on page 2.' : 'The maker’s standard checks of the run.');
+  spara(pg, M.witness ? 'Measure the reflectance of a witness sample from the same run over ' + s.lo + '–' + s.hi + ' nm at ' + (s.theta > s.theta0 ? s.theta0 + '° and ' + s.theta + '°' : s.theta0 + '°') + (air ? ', in air,' : ', with its coated face in the incident medium (n = ' + +s.n0.toPrecision(6) + '), not in air, where the same coating reflects differently,') + ' and send the measured curve with the parts. The design curves to compare it with' + (air ? '' : ', for light from that medium,') + ' are on page 2.' : 'The maker’s standard checks of the run.');
   shead(pg, 'Drawing note');
   for (const ln of drawingNote(f, s, M)) { sroom(pg, 0); stext(pg.g, ln, FP_M, pg.y, { size: 8.5, mono: true }); pg.y += 12; }
   // from page 2: the design

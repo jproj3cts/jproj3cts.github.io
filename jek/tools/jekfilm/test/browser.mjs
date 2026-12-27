@@ -95,6 +95,10 @@ export async function check(pw, base, shots) {
         const was = await box().inputValue(), set = await put('0.7'), nil = await put('0'), gone = await put('');
         ok('A limit’s box emptied goes back to the design’s limit', set[0] === '0.7' && /:0\.7}$/.test(set[1]) && nil[0] === '0' && /:0}$/.test(nil[1]) && was !== '0.7' && gone[0] === was && gone[1] === '{}', JSON.stringify([was, set, nil, gone]));
       }
+      {
+        const m = await p.evaluate(() => { const J = window.JEKfilm, was = J.film(), out = []; for (const n0 of [1, 1.33]) { J.load({ ...was, spec: { ...was.spec, n0 } }); out.push(document.getElementById('filmMedium').textContent, document.getElementById('filmDrawingNote').textContent.split('\n')[0]); } J.load(was); return out; });
+        ok('Make it and its drawing note name the medium the light comes from: air, or its index and not air', m[0] === 'Air' && /, light from air:$/.test(m[1]) && m[2] === 'A medium of n = 1.33, not air' && /n = 1\.33, not air:$/.test(m[3]), JSON.stringify(m));
+      }
       // a glass with no index in the band: its warning, and no number in any figure of the band, on the page, the note or the file
       {
         const none = await p.evaluate(async () => {

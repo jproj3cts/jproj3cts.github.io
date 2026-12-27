@@ -54,3 +54,12 @@ test('the reflectance plot draws the limits on R and no other: the V-coat’s cu
     assert.ok(Math.max(...ys) - Math.min(...ys) > 20, slug + ': the curve runs over ' + (Math.max(...ys) - Math.min(...ys)).toFixed(1) + ' points of the plot');
   }
 });
+test('the medium the light comes from is named in the order, the drawing note and the witness’s instruction: air, or not air', () => {
+  for (const [n0, medium, note, sample] of [[1, 'Air (n = 1)', /, light from air:$/, / at 0°, in air, and send the measured curve/], [1.33, 'A medium of n = 1.33, not air', /, light from a medium of n = 1\.33, not air:$/, /in the incident medium \(n = 1\.33\), not in air, .*, for light from that medium, are on page 2/]]) {
+    const f = normFilm({ spec: { n0 }, layers: [{ n: 1.38, d: 99 }] }), p = pagesOf(f, false)[0], t = p.text.map(q => q.t);
+    assert.equal(t[t.indexOf('Incident medium') + 1], medium);
+    const at = t.indexOf('Verification'), lines = t.slice(at + 1, t.indexOf('Drawing note'));
+    assert.match(lines.join(' '), sample); assert.match(t[t.indexOf('Drawing note') + 1], note);
+    for (const q of p.text.filter(x => /^Coating \(λ/.test(x.t))) assert.ok(48 + q.t.length * 0.6 * q.size < 547, 'the note’s first line fits');
+  }
+});

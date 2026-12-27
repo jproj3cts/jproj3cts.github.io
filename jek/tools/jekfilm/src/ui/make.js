@@ -2,7 +2,7 @@ import { h } from '../../../shared/ui/dom.js';
 import { appHooks } from '../../../shared/core/app-hooks.js';
 import { proMark } from '../../../shared/ui/pro.js';
 import { FILM_TARGETS, noFigures, subLabelOf, subNoIndex } from '../../../shared/core/film.js';
-import { MAKE_DURABILITY, drawingNote, limText, makeLimits } from '../../../shared/core/film-make.js';
+import { MAKE_DURABILITY, drawingNote, limText, makeLimits, mediumText } from '../../../shared/core/film-make.js';
 import { edit, film } from './designer.js';
 import { saveFilmSpec } from '../io/film-spec.js';
 
@@ -31,7 +31,8 @@ export function makeCards(spec) {
   const M = film.make;
   const sub = h('table', { class: 'film-props film-mk' }, h('tbody', null,
     mkRow('Coating', h('span', null, FILM_TARGETS[spec.target] + ', ' + film.layers.length + (film.layers.length === 1 ? ' layer' : ' layers'))),
-    mkRow('Substrate', h('span', null, subLabelOf(film.spec.sub) + (isFinite(spec.ns) ? ', n = ' + spec.ns.toFixed(4) + ' at ' + spec.design + ' nm' : ', ' + subNoIndex(film.spec.sub, spec.design))))));
+    mkRow('Substrate', h('span', null, subLabelOf(film.spec.sub) + (isFinite(spec.ns) ? ', n = ' + spec.ns.toFixed(4) + ' at ' + spec.design + ' nm' : ', ' + subNoIndex(film.spec.sub, spec.design)))),
+    mkRow('Incident medium', h('span', { id: 'filmMedium' }, mediumText(spec.n0).replace(/^a/, 'A')))));
   const rows = makeLimits(film, spec, M);
   const lim = h('table', { class: 'film-results film-limits', id: 'filmLimits' },
     h('thead', null, h('tr', null, ...['Quantity', 'Band', 'Limit (%)', 'Design gives (%)', ''].map((t, k) => h('th', { scope: 'col', class: k >= 2 ? 'n' : null }, t)))),

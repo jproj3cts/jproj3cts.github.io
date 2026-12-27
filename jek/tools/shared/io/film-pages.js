@@ -1,7 +1,7 @@
 import { COAT_MATERIALS, qwot } from '../core/coatings.js';
 import { METAL_NAMES, metalNK } from '../core/metals.js';
 import { FILM_TARGETS, filmCurves, filmSpec, noFigures, subLabelOf, subNoIndex } from '../core/film.js';
-import { MAKE_DURABILITY, drawingNote, limText, makeLimits } from '../core/film-make.js';
+import { MAKE_DURABILITY, drawingNote, limText, makeLimits, mediumText } from '../core/film-make.js';
 
 /* ==========================================================================
    The coating specification: what a coater needs, the coating and the substrate it is on and no more, as a PDF of A4
@@ -82,12 +82,13 @@ export function filmSpecRecs(PageContext, f, o) {
   o = o || {};
   const s = filmSpec(f), M = f.make, pg = { Context: PageContext, name: f.name, date: o.date || new Date().toISOString().slice(0, 10), all: [], g: null, y: 0, title: '' };
   const angles = s.theta > s.theta0 ? s.theta0 + '–' + s.theta + '°' : s.theta0 + '°', pol = { avg: 'mean of s and p', s: 's', p: 'p' }[s.pol];
+  const air = mediumText(s.n0) === 'air';
   // page 1: the order
   spage(pg, 'Coating specification');
   shead(pg, 'Coating and substrate');
   stable(pg, [{ label: 'Item', w: 170 }, { label: 'Requirement', w: 329 }], [
     ['Coating', FILM_TARGETS[s.target] + ', ' + f.layers.length + (f.layers.length === 1 ? ' layer' : ' layers') + ' (design on page 2)'],
-    ['Substrate', subLabelOf(f.spec.sub) + (isFinite(s.ns) ? ', n = ' + s.ns.toFixed(4) + ' at ' + s.design + ' nm' + (s.nsAt && s.hi > s.lo && isFinite(s.nsAt(s.lo)) && isFinite(s.nsAt(s.hi)) ? ', ' + s.nsAt(s.lo).toFixed(4) + ' to ' + s.nsAt(s.hi).toFixed(4) + ' over ' + s.lo + '–' + s.hi + ' nm' : '') : ', ' + subNoIndex(f.spec.sub, s.design))], ['Incident medium', 'n = ' + s.n0]]);
+    ['Substrate', subLabelOf(f.spec.sub) + (isFinite(s.ns) ? ', n = ' + s.ns.toFixed(4) + ' at ' + s.design + ' nm' + (s.nsAt && s.hi > s.lo && isFinite(s.nsAt(s.lo)) && isFinite(s.nsAt(s.hi)) ? ', ' + s.nsAt(s.lo).toFixed(4) + ' to ' + s.nsAt(s.hi).toFixed(4) + ' over ' + s.lo + '–' + s.hi + ' nm' : '') : ', ' + subNoIndex(f.spec.sub, s.design))], ['Incident medium', mediumText(s.n0).replace(/^a/, 'A') + (air ? ' (n = ' + s.n0 + ')' : '')]]);
   shead(pg, 'Performance');
   spara(pg, 'One coated surface at ' + angles + ' angle of incidence, ' + pol + ' polarisation: its reflectance R, and its transmittance T into the substrate. The coating is accepted when each limit below is met over its band.');
   const none = noFigures(f, s);
@@ -99,7 +100,7 @@ export function filmSpecRecs(PageContext, f, o) {
   shead(pg, 'Durability');
   spara(pg, MAKE_DURABILITY[M.durability] + '.');
   shead(pg, 'Verification');
-  spara(pg, M.witness ? 'Measure the reflectance of a witness sample from the same run over ' + s.lo + '–' + s.hi + ' nm at ' + (s.theta > s.theta0 ? s.theta0 + '° and ' + s.theta + '°' : s.theta0 + '°') + ', and send the measured curve with the parts. The design curves to compare it with are on page 2.' : 'The maker’s standard checks of the run.');
+  spara(pg, M.witness ? 'Measure the reflectance of a witness sample from the same run over ' + s.lo + '–' + s.hi + ' nm at ' + (s.theta > s.theta0 ? s.theta0 + '° and ' + s.theta + '°' : s.theta0 + '°') + (air ? ', in air,' : ', with its coated face in the incident medium (n = ' + +s.n0.toPrecision(6) + '), not in air, where the same coating reflects differently,') + ' and send the measured curve with the parts. The design curves to compare it with' + (air ? '' : ', for light from that medium,') + ' are on page 2.' : 'The maker’s standard checks of the run.');
   shead(pg, 'Drawing note');
   for (const ln of drawingNote(f, s, M)) { sroom(pg, 0); stext(pg.g, ln, FP_M, pg.y, { size: 8.5, mono: true }); pg.y += 12; }
   // from page 2: the design

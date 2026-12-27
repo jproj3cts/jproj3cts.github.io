@@ -1630,7 +1630,7 @@ export function updateActivity() {
    at the top. Whatever else sits at the bottom of the bench across its width (the minimap, the 3D view's key, the
    drawing hint, the measuring bar, a note, an embed's bar) puts it above them; it is never higher than just under the
    rail, and never wider than the bench. */
-const DOCK_AVOID = '.rt-minimap, .rt-v3dkey, .rt-drawhint, .rt-measurebar, .rt-welcome, .rt-embedbar';
+const DOCK_AVOID = '.rt-lightswitch, .rt-viewswitch, .rt-viewswitch .said, .rt-minimap, .rt-v3dkey, .rt-drawhint, .rt-measurebar, .rt-welcome, .rt-embedbar';
 export function actDock() {
   const stage = document.getElementById('stage');
   let d = stage.querySelector(':scope > .rt-actdock');

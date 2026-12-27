@@ -1,6 +1,8 @@
+import { shownLight } from '../engines/steady.js';
+import { shownBeams } from '../engines/travel.js';
 import { keptNote } from '../../../shared/ui/stay-note.js';
 import { wireVersionsLink } from '../../../shared/io/earlier.js';
-import { drivesRest } from '../state/clock.js';
+import { benchView, CLOCK, drivesRest } from '../state/clock.js';
 import { labelBoxes } from './drawings.js';
 import { wireBoxes } from './boxes.js';
 import { boxTestKit, wireBoxFiles } from '../io/box-files.js';
@@ -56,7 +58,7 @@ import { V3D, wireView3d } from './view3d.js';
 import { MATE3D_API, wireMate3d } from './mate3d.js';
 import { INST } from './instruments.js';
 import { ELEC_UI } from './elec.js';
-import { drivePause, drivePlay, driveBack, drivesPlaying, wireDrives } from './drives.js';
+import { drivesHeld, drivesPause, drivesPlayAll, drivesPlaying, setView, wireDrives } from './drives.js';
 import { ELEC } from '../engines/elec.js';
 import { METRICS, metricRaw, optimise, optimiseMany, scanGen, scanSweep, sensitivity, updateSweepButtons, partHeadline } from './optimise.js';
 import { forgetTabsLeft, panelsAsked, pinBoxes, pins, renderPanel, renderPanelsRound, setPins, syncPanel, togglePin, wireNumbers, viewState, vs, wirePanelSweeps } from './panel.js';
@@ -306,7 +308,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     sweepSet(name, path, o) { const el = this.byName(name), sw = el.sweeps[path]; for (const [k, v] of Object.entries(o)) { if (v === null) delete sw[k]; else sw[k] = v; } for (const k of Object.keys(o)) sweepEdited(el, path, k); changed(false); },
     activityBars() { return activityBars(); },
     // the diffracted field as the 3D view takes it, worked out here: per segment its cuts along it, their reach and the irradiance on the axis (W/cm²)
-    vol3d() { traceScene(); const srcs = popSources(); if (!srcs.length) return null; const t0 = performance.now(), R = popRun(lastTrace.beams, srcs, {}), t1 = performance.now(), V = volData(R.segs, project.tab, null); self.__volMs = [t1 - t0, performance.now() - t1];
+    vol3d() { traceScene(); const srcs = popSources(); if (!srcs.length) return null; const t0 = performance.now(), R = popRun(shownBeams(), srcs, {}), t1 = performance.now(), V = volData(R.segs, project.tab, null); self.__volMs = [t1 - t0, performance.now() - t1];
       return { peak: V.peak * 100, disp: volDisp(V) * 100, rgb: new Set(V.segs.map(v => (v.rgb || []).map(c => c.toFixed(2)).join())).size, segs: V.segs.map(v => ({ i: v.i, two: v.two, coh: v.coh, ta: v.ta, tb: v.tb, o: v.o, e: v.e, ts: Array.from(v.ts), rmax: Array.from(v.rmax), peak: v.peak * 100,
         axis: Array.from(v.ts, (t, j) => 100 * (v.two ? v.I[(j * v.M + (v.M >> 1)) * v.M + (v.M >> 1)] : v.I[j * v.M])) })) }; },
     // part packs: checked as installing would ({ pack, notes } or { error }), installed without asking, listed, placed, removed, made
@@ -341,7 +343,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
       for (let i = 0; i < n; i++) {
         putStep(list, i, n, P);
         traceScene();
-        if (fieldFrames.bench.has(popKeyOf(lastTrace.beams, popSources()))) found++;
+        if (fieldFrames.bench.has(popKeyOf(shownBeams(), popSources()))) found++;
       }
       list.forEach(([e, p], k) => setParam(e, p, saved[k])); traceScene();
       return found / n;
@@ -465,7 +467,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     version: () => APP_VERSION,
     // experimental features: switch them on or off, and whether one is on
     palettesOn: () => palettesOn(),
-    steerPlaying: () => drivesPlaying(), drives: () => ELEC.driveGroups().map(g => ({ id: g.id, f: g.f, to: g.to.map(d => [d.el.name, d.port, ELEC.driveLevel(d)]) })), drivePlay: id => drivePlay(id), drivePause: id => drivePause(id), driveBack: id => driveBack(id), tracedMw: name => sourceMw(project.elements.find(q => q.name === name)), steerPose: name => { const e = project.elements.find(q => q.name === name); return e ? ELEC.steerPose(e) : null; },
+    steerPlaying: () => drivesPlaying(), drives: () => ELEC.driveGroups().map(g => ({ id: g.id, f: g.f, to: g.to.map(d => [d.el.name, d.port, ELEC.driveLevel(d)]) })), drivePlay: () => drivesPlayAll(), drivePause: () => drivesPause(), driveBack: () => setView('steady'), timeView: (v, id) => setView(v, id), drawnBeams: () => shownLight().beams.map(b => ({ x0: b.x0, len: b.len, w: b.w })), timeNow: () => ({ view: benchView(), rate: CLOCK.rate, held: drivesHeld(), all: ELEC.driveAll().map(g => [g.id, g.f]) }), tracedMw: name => sourceMw(project.elements.find(q => q.name === name)), steerPose: name => { const e = project.elements.find(q => q.name === name); return e ? ELEC.steerPose(e) : null; },
     // mods: wait until every result asked for has come (traced again after each), and how they stand
     async modsSettle() { for (let i = 0; i < 30; i++) { setLastTraceKey(null); traceScene(); if (!MODS.waiting.size) break; await Promise.allSettled([...MODS.waiting.values()]); } setLastTraceKey(null); traceScene(); },
     modsInfo: () => ({ packs: [...MODS.packs.keys()], failed: Object.fromEntries(MODS.failed), waiting: MODS.waiting.size, rev: MODS.rev, frame: !!MODS.frame, loaded: [...MODS.loaded.keys()] }),
@@ -543,7 +545,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     // the bench's field as drawn: each drawn stretch's half-width where it starts and ends
     fieldDrawn() {
       traceScene();
-      const R = popRun(lastTrace.beams, popSources(), { draw: true });
+      const R = popRun(shownBeams(), popSources(), { draw: true });
       return R.segs.filter(sg => sg.draw).map(sg => ({ at: sg.b.ev && sg.b.ev.el ? getEl(sg.b.ev.el).name : null, members: sg.draw.members,
         Ys: [sg.draw.Ys[0], sg.draw.Ys[sg.draw.Ys.length - 1]], ts: Array.from(sg.draw.ts), all: Array.from(sg.draw.Ys) }));
     },
@@ -847,7 +849,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     popSegments() {
       const withJ = (sg, s) => Object.assign({}, s, { power: s.power * segW(sg) });
       const srcs = allSources();
-      const R = popRun(lastTrace.beams, srcs);
+      const R = popRun(shownBeams(), srcs);
       return R.segs.map(sg => ({
         el: sg.b.ev ? (getEl(sg.b.ev.el) || {}).name : null, kind: sg.b.ev ? sg.b.ev.kind : 'source',
         len: sg.b.len, dx: sg.b.dx, dy: sg.b.dy, clipped: sg.clipped, engine: sg.eng,

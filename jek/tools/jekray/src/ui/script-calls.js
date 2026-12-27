@@ -8,7 +8,8 @@ import { bendDbPerTurn } from '../core/bend.js';
 import { frame, toLocal, toWorld } from '../core/mask.js';
 import { onTab } from '../state/tabs.js';
 import { getPath, setParam } from '../state/params.js';
-import { detectorReading, faceArrivals } from '../engines/fibre-face.js';
+import { faceArrivals } from '../engines/fibre-face.js';
+import { shownReading } from '../engines/elec.js';
 import { ccdRead } from '../engines/ccd.js';
 import { linkBudget, rfSweep } from '../engines/rf-sweep.js';
 import { antennaNow } from '../engines/antenna-field.js';
@@ -158,7 +159,7 @@ export function scriptCalls() {
       return { nx: r.nx, ny: r.ny, mw: r.mW, max: r.max, last: r.last, mean: r.mean, gain: r.gain, peak: Math.min(r.S.well, r.peak), peakAt: r.peakAt, snr: r.snr, full: r.full, top: r.top,
         ...(opts && opts.frame ? { counts: Array.from(r.counts), electrons: Array.from(r.e) } : {}) };
     },
-    detector(name) { const el = this.byName(name); if (!el || el.type !== 'detector') return null; const r = detectorReading(el); return { mw: r.mw, ...(r.qpd ? { qpd: { x: { V: r.qpd.x.V, mw: r.qpd.x.mw }, y: { V: r.qpd.y.V, mw: r.qpd.y.mw }, sum: { V: r.qpd.sum.V, mw: r.qpd.sum.mw }, quarters: r.qpd.q4, noiseV: r.qpd.noiseV } } : {}), scattered: r.scat ? { mw: r.scat.mw, interference: r.scat.cross } : null, field: r.field, pending: r.pending, via: viaCavity(el), V: r.V, snr: r.snr, ifMw: r.ifMw, mds: r.mds, rf: r.rf ? { eff: r.rf.eff, inMw: r.rf.inMw, mw: r.rf.mw, lines: r.rf.lines } : null }; },
+    detector(name) { const el = this.byName(name); if (!el || el.type !== 'detector') return null; const r = shownReading(el); return { mw: r.mw, ...(r.span ? { swing: r.span } : {}), ...(r.qpd ? { qpd: { x: { V: r.qpd.x.V, mw: r.qpd.x.mw }, y: { V: r.qpd.y.V, mw: r.qpd.y.mw }, sum: { V: r.qpd.sum.V, mw: r.qpd.sum.mw }, quarters: r.qpd.q4, noiseV: r.qpd.noiseV } } : {}), scattered: r.scat ? { mw: r.scat.mw, interference: r.scat.cross } : null, field: r.field, pending: r.pending, via: viaCavity(el), V: r.V, snr: r.snr, ifMw: r.ifMw, mds: r.mds, rf: r.rf ? { eff: r.rf.eff, inMw: r.rf.inMw, mw: r.rf.mw, lines: r.rf.lines } : null }; },
     // an RF lens as an antenna, from the bench's field: worked out now and kept for its panel
     lensAntenna(name) {
       traceScene(); const A = antennaNow(this.byName(name), 'ant');

@@ -9,6 +9,7 @@ import { V, dropParts, extraSel, future, history, nextName, project, selectOne, 
 import { makeElement, normElement } from '../state/elements.js';
 import { onTab } from '../state/tabs.js';
 import { lastTrace } from '../engines/trace.js';
+import { shownLight } from '../engines/steady.js';
 import {
   answerFirst, H, W, canvas, ctx, fibreAtPx, figure, getCss, halfSize, hornShape, lightLayer, partsBw, removeFibre, requestRender,
   selection, setSelFibreId, setSelection, sx, sy, themeDark, worldBox, wx, wy, otherHalf, stage
@@ -544,7 +545,7 @@ export function drawMinimap() {
   const dark = themeDark();               // drawn in the theme: light strokes over the dark, dark over paper
   g.lineWidth = 1; g.globalAlpha = dark ? 0.45 : 0.55;
   const byColour = new Map();              // each colour's beams, stroked at once in it, as on the bench
-  for (const b of lastTrace.beams || []) {
+  for (const b of shownLight().beams || []) {
     if (b.bench !== project.tab || b.fan || otherHalf(b)) continue;
     if (!byColour.has(b.colour)) byColour.set(b.colour, []);
     byColour.get(b.colour).push(b);

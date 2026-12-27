@@ -8,7 +8,7 @@ import { num } from '../core/maths.js';
 import { allParts, project } from '../state/project.js';
 import { PACKS } from '../state/packs.js';
 import { setLastTraceKey } from './trace.js';
-import { detectorReading } from './fibre-face.js';
+import { shownReading } from './elec.js';
 import { diffraction, strehlOf } from './pd-cavity.js';
 
 export async function modHash(code) {
@@ -196,7 +196,7 @@ function modReadoutCheck(out) {
 export const modReadouts = type => [...MODS.packs.values()].flatMap(pk => (pk.defs || []).filter(D => D.kind === 'readout' && D.for.includes(type)).map(D => ({ pk, D })));
 
 function modReadoutData(el) {
-  if (el.type === 'detector') { const r = detectorReading(el); return { kind: 'detector', mw: r.mw, mA: r.mA, V: r.V, noiseV: r.noiseV }; }
+  if (el.type === 'detector') { const r = shownReading(el); return { kind: 'detector', mw: r.mw, mA: r.mA, V: r.V, noiseV: r.noiseV }; }
   const D = diffraction(el);
   if (!D || !D.map || !D.map.v) return null;
   const M = D.map, I = Float64Array.from(M.v);

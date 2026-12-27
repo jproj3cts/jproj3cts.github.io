@@ -2657,7 +2657,7 @@
     {
      "k": "mode",
      "def": "\"normal\"",
-     "meaning": "Mode: \"normal\" (Normal), \"roll\" (Roll)"
+     "meaning": "Mode: \"normal\" (With the bench), \"hold\" (Normal), \"roll\" (Roll)"
     },
     {
      "k": "span",

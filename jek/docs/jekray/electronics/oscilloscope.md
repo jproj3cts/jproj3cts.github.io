@@ -3,7 +3,7 @@ layout: docs
 title: Oscilloscope
 permalink: /jek/docs/jekray/electronics/oscilloscope/
 redirect_from: /jek/docs/jekray2d/electronics/oscilloscope/
-description: "The JEKray oscilloscope: two channels rebuilt from their tones, with a band for the noise, in Normal or Roll mode."
+description: "The JEKray oscilloscope: two channels rebuilt from their tones, with a band for the noise, as a settled waveform or rolling with the bench."
 element: { palette: Electronics, type: elec, kind: scope }
 ---
 
@@ -14,6 +14,8 @@ element: { palette: Electronics, type: elec, kind: scope }
 Two inputs, **ch1** (red) and **ch2** (blue). It has no outputs.
 
 ## The model
+
+The scope goes with the [bench's view](/jek/docs/jekray/electronics/#on-the-bench). In Steady state it shows the settled waveform, as in Normal. In Live and Slow motion it rolls with a signal slow enough to be seen moving, and for a quicker one shows the waveform. **Mode** holds it to Normal or to Roll.
 
 ### Normal
 
@@ -27,7 +29,7 @@ from $$t = 0$$, where every generator's cycle starts. Round it is a band of $$\p
 
 ### Roll
 
-Roll shows the level recorded as a parameter sweep plays, over the last span of the sweep's clock (10 s on auto). Slow changes, a mirror scanning or a laser tuning, show as they happen. When nothing changes the trace is flat, with the same bands. With no sweep playing, Roll scrolls in real time on the bench's clock, which a slow steering mirror moves by too.
+Roll shows the level recorded as a parameter sweep plays, over the last span of the sweep's clock (10 s on auto). Slow changes, a mirror scanning or a laser tuning, show as they happen. When nothing changes the trace is flat, with the same bands. With no sweep playing, Roll scrolls on the bench's clock, slowed with it in Slow motion.
 
 ### Scales
 

@@ -1,6 +1,6 @@
 import { beamAt, m2Env } from '../core/beams-hom.js';
 import { fmtLen } from '../core/format.js';
-import { lastTrace } from '../engines/trace.js';
+import { shownLight } from '../engines/steady.js';
 import { getEl, lightMode } from '../state/elements.js';
 import { V, project } from '../state/project.js';
 import { otherHalf, wx, wy } from './render.js';
@@ -12,7 +12,7 @@ export function beamUnder(px, py) {
   if (lightMode() !== 'gauss') return null;
   const x = wx(px), y = wy(py), tol = 5 / V().scale;
   let best = null;
-  for (const b of lastTrace.beams || []) {
+  for (const b of shownLight().beams || []) {
     if (b.fan || b.bench !== project.tab || !(b.len > 0) || otherHalf(b)) continue;
     const t = (x - b.x0) * b.dx + (y - b.y0) * b.dy; if (t < 0 || t > b.len) continue;
     const off = Math.abs((y - b.y0) * b.dx - (x - b.x0) * b.dy), B = beamAt(b.qr + t, b.qi, b.n, b.nm, m2Env(getEl(b.src)));

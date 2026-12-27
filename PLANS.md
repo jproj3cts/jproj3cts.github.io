@@ -43,17 +43,10 @@ How to keep it:
   4. Several drives at once, and one drive with two unrelated frequencies: on main (500f4ad0; done before 3, owner
      26 Dec 2026). `drivesTogether`, `jointLight` in `engines/elec.js`;
      `test/node/physics-drives-together.test.mjs`. Three unrelated frequencies that all interact are refused.
-  5. The three views, one switch beside Play for the whole bench. Scope agreed (owner, 27 Dec 2026):
-     - Steady state (what a bench opens in; Play goes to Live): beams and detectors show the mean over a cycle and the swing. Today
-       a drive too slow for sidebands shows the light with its part at its mean instead: an amplitude modulator at 1 kHz reads
-       1.000 mW where its signal averages 0.821, and at 1 MHz 0.821.
-     - Live: real time, drives up to 5 Hz moving, quicker ones their mean.
-     - Slow motion: the drive followed takes about 4 s a cycle, the slowdown shown. It follows the fastest drive, a menu to pick
-       another (none with one drive). A very fast drive's modulation is seen travelling along the beam, from its sidebands.
-     - Bench, detectors and scope show the one moment; the scope follows the view, its Normal and Roll overriding it; the analyser
-       shows the settled spectrum in all three. In the diffracted field Slow motion waits for each frame, as sweeps do.
-     - Order: the means, then the switch and Slow motion, then the travelling light. Tests hold the moving views' mean to
-       Steady state's. No start-up or settling.
+  5. The three views, one switch beside Play for the whole bench (Steady state, Live, Slow motion): on main. `ui/view-switch.js`,
+     `ui/drives.js`, `state/clock.js`; the means `engines/steady.js`, a moment's light `engines/travel.js`;
+     `test/node/physics-view.test.mjs`. Left: a Particle is solved with each driven part at its average setting, and
+     sidebands do not beat at it (docs, Scattering).
   6. Servo loops on the same laws and clock, their solver their own. (Sweeps and servo loops still trace the whole bench at
      each step: `engines/drive-reach.js` is for the drives' levels alone.)
 - **The reel bug ledger, in batches** (owner, 23 Dec 2026; paused 24 Dec for the modulation work). The first batch and RB-76

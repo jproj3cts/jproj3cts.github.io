@@ -1,3 +1,4 @@
+import { shownBeams } from './travel.js';
 import { fanEdge, fanEdgeIsAuto } from '../core/fan-edge.js';
 import { accN } from '../state/accuracy.js';
 import { refIndex } from '../core/glass.js';
@@ -125,10 +126,8 @@ const MAP_N = 128;
 const readFaceAt = el => [el.x, el.y, el.z, el.angle, el.tip, el.roll, el.R, el.vectorFocus];
 /* where the faces of these parts that the light ends on stand, by id: what their pictures depend on beside the light (popScreenPrep's key) */
 export const litFaces = ids => Object.fromEntries(ids.map(getEl).filter(el => el && (lastTrace.beams || []).some(b => b.endEl === el.id)).map(el => [el.id, readFaceAt(el).join()]));
-export function popScreenPrep(el) {
-  // (the diffracted field is the Field model's: in the others nothing is read from it)
-  if (lightMode() !== 'field') return null;
-  const B = lastTrace.beams || [];
+/* the beams of B on their way to a part, by their places; null where none arrives */
+export function keptTo(el, B) {
   const a = el.angle * deg, nX = Math.cos(a), nY = Math.sin(a);
   const arrive = [];
   B.forEach((b, i) => { if (b.endEl === el.id && b.dx * nX + b.dy * nY < 0) arrive.push(i); });
@@ -144,14 +143,24 @@ export function popScreenPrep(el) {
     });
   }
   for (let i of arrive) while (i >= 0 && !keep.has(i)) { keep.add(i); i = B[i].parent; }
+  return keep;
+}
+export function popScreenPrep(el) {
+  // (the diffracted field is the Field model's: in the others nothing is read from it)
+  if (lightMode() !== 'field') return null;
+  // (a screen shows the moment on show; what reads beats, or gathers light over them, takes each offset's light apart)
+  const B = (el.type === 'screen' ? shownBeams() : lastTrace.beams) || [];
+  const keep = keptTo(el, B);
+  if (!keep) return null;
+  if (B.mean) keep.of = el.id;
   const ids = new Set([...keep].map(i => B[i].src));
   const srcs = allSources().filter(e => ids.has(e.id));
   const kept = [...keep].sort((x, y) => x - y).map(i => B[i]);
   // (where its face is and how it is turned, not only where the light ends: a screen slid along its own face, or turned about
   // where the light lands, reads the same beams elsewhere on it; and each laser's power, which the figures and a sensor's
   // watts are in)
-  const key = el.id + '|' + readFaceAt(el) + '|' + popKeyOf(kept, srcs, B) + JSON.stringify(srcs.map(e => { const r = splitRoot(e); return [beamOn(e), r.name, sourceMw(r)]; })) + '|mw' + kept.map(b => b.lmw || 0) + (el.trap && el.trap !== 'none' ? '|trap' + JSON.stringify([el.trap, el.trapF, el.trapMat, el.trapR, el.trapRho, el.trapMed, el.trapP, el.trapT, el.trapShape, el.trapLen]) : '');
-  return { keep, srcs, key };
+  const key = el.id + '|' + readFaceAt(el) + '|' + popKeyOf(kept, srcs, B) + (B.mean ? popKeyOf(B, srcs) : '') + JSON.stringify(srcs.map(e => { const r = splitRoot(e); return [beamOn(e), r.name, sourceMw(r)]; })) + '|mw' + kept.map(b => b.lmw || 0) + (el.trap && el.trap !== 'none' ? '|trap' + JSON.stringify([el.trap, el.trapF, el.trapMat, el.trapR, el.trapRho, el.trapMed, el.trapP, el.trapT, el.trapShape, el.trapLen]) : '');
+  return { keep, srcs, key, beams: B };
 }
 
 /* A trap's shape from the field itself: along the beam, where the light is brightest (a
@@ -270,7 +279,7 @@ export function trapBeams(el, R, dom, len, pup) {
   }
   const inSet = new Set(near.map(sg => sg.i));
   const beams = near.filter(sg => {
-    const par = lastTrace.beams[sg.b.parent];
+    const par = (R.beams || lastTrace.beams)[sg.b.parent];
     const thru = par && inSet.has(sg.b.parent) && par.endEl && (() => { const e = getEl(par.endEl); return e && e.type === 'screen' && !e.absorb; })();
     if (thru) passed.add(sg.b.parent);
     return !thru;
@@ -489,13 +498,13 @@ function bestCurve(lines, u, b0) {
   for (let d = h / 2; d > h * 1e-4; d /= 2) for (const c of [b - d, b + d]) { const v = at(c); if (v > S) { S = v; b = c; break; } }
   return [b, S];
 }
-function strehlIdeal(sg, len) {
+function strehlIdeal(sg, len, B = lastTrace.beams) {
   // the same path with every surface's aberration taken out, leaving the last surface and brought to its best
   // focus on the screen, so no lens of any power would make the light brighter there. Its on-axis sum is coherent, so the ripples of a band-limited edge cancel as they should
   // rather than adding up.
   const chain = new Set();
-  for (let i = sg.i; i >= 0; i = lastTrace.beams[i].parent) chain.add(i);
-  const twin = popRun(lastTrace.beams, [sg.src], { keep: chain, paraxial: true }).segs.find(s2 => s2.i === sg.i) || sg;
+  for (let i = sg.i; i >= 0; i = B[i].parent) chain.add(i);
+  const twin = popRun(B, [sg.src], { keep: chain, paraxial: true }).segs.find(s2 => s2.i === sg.i) || sg;
   const P0 = twin.F0;
   const kk = 2 * Math.PI * P0.n / P0.lam0, toScreen = -kk / (2 * len);
   // The references are put back and the curvature that brings the light best together on the screen put on, each way
@@ -623,7 +632,7 @@ export function popDiffraction(el, R, opts) {
 
   // (the ideal behind the Strehl ratio: strehlIdeal, left out where opts.noStrehl says the ratio is not wanted yet)
   const noStrehl = !!(opts && opts.noStrehl);
-  const Iideal = noStrehl ? 0 : strehlIdeal(sg, len);
+  const Iideal = noStrehl ? 0 : strehlIdeal(sg, len, R.beams);
   const kk = 2 * Math.PI * sg.F0.n / sg.F0.lam0, lamT = sg.F0.lam0 / sg.F0.n;
   // The actual field's on-axis value by the same direct sum, against what the transforms
   // gave: the ratio calibrates the propagated peak, so both sides share one numerics. Away from a focus the sum's terms
@@ -1170,12 +1179,13 @@ function trapTry(el, R, dom, len) { try { return trapSolve(el, R, dom, len); } c
 /* A screen's trap put into figures made without it (opts.noTrap), from the same run or one like it */
 export function popTrapOf(el, R) { const S = screenDom(el, R); return S ? trapTry(el, R, S.dom, S.len) : null; }
 export function popTrapSet(D, T) { if (D && D.trapLeft) { if (T) D.trap = T; delete D.trapLeft; } return D; }
-export function popStrehlIdeal(el, R) { const S = screenDom(el, R); return S ? strehlIdeal(S.dom.sg, S.len) : 0; }
+export function popStrehlIdeal(el, R) { const S = screenDom(el, R); return S ? strehlIdeal(S.dom.sg, S.len, R.beams) : 0; }
 /* The same from the trace alone, where one beam only arrives at the screen: that beam is the strongest arrival whatever
    its field, so the ideal (a run of its own, the twin) needs no run of the real field first, and a second worker can be
    on it while the first carries the real one. null where several arrive (the real fields say which is strongest), or
    the twin's run does not hold the beam: then popStrehlIdeal, after a run. J: popScreenPrep's. */
 export function popStrehlLone(el, J) {
+  if (J.beams && J.beams.mean) return null;      // (light seen at its mean: a beam for every moment)
   const B = lastTrace.beams || [], a = el.angle * deg, nX = Math.cos(a), nY = Math.sin(a);
   let lone = -1, n = 0;
   B.forEach((b, i) => { if (b.endEl === el.id && b.dx * nX + b.dy * nY < 0 && J.keep.has(i)) { lone = i; n++; } });

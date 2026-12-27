@@ -1,9 +1,10 @@
+import { turnAt } from './travel.js';
 import { clamp } from '../../../shared/core/limits.js';
 import { mkCanvas } from '../core/constants.js';
 import { cohModes, lagOf } from '../core/coherence.js';
 import { sagFn } from '../core/geometry.js';
 import { toLocal } from '../core/mask.js';
-import { cutVec, popJ } from './beam-tree.js';
+import { cutVec, popJ, turnedJ } from './beam-tree.js';
 
 /* ---------- The close-up: the field on each pixel ----------
    Zoomed in to a few tens of microns, every beam segment crossing the view is sampled at
@@ -37,7 +38,8 @@ export function closeupPrep(segs, cx, cy, hw, tab) {
     const nc = t1 > t0 ? Math.min(65, Math.max(3, Math.ceil((t1 - t0) / (zRh / 8)) + 1)) : 1;
     const ts = nc === 1 ? [t0] : Array.from({ length: nc }, (_, i) => t0 + (t1 - t0) * i / (nc - 1));
     const cuts = ts.map(t => sg.leg.cutC(t));
-    const J = popJ(b);
+    // (an offset seen at a moment turns so little across a view this small that it is one phase in it)
+    const J = turnedJ(popJ(b), turnAt(b, clamp(tc, 0, b.len)));
     out.push({ b, i: sg.i, parent: b.parent, ts, cuts, k: c1.k, J, par: b.par, ex: [exx, exy], colour: b.colour, coh: sg.coh, bounds: closeupBounds(b), reach: 4 * c1.w,
       src: sg.src, L: (b.gpl || 0) + (b.ng || b.n) * clamp(tc, 0, b.len) + lagOf(sg.src) });
   }

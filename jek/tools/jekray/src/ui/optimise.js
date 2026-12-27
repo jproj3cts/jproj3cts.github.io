@@ -12,7 +12,7 @@ import { holdTrace, paraxial, setLastTraceKey, traceCount, traceKeyRestNow, trac
 import { partNm } from '../engines/part-light.js';
 import { setFibreNetMemo } from '../engines/fibre.js';
 import { stepStore } from '../engines/sweep-store.js';
-import { isNetPd, netPdReading } from '../engines/detector.js';
+import { isNetPd } from '../engines/detector.js';
 import { answerFirst, getCss, inkA, renderNow } from './render.js';
 import { getPath, holdSettings, setParam } from '../state/params.js';
 import {
@@ -20,9 +20,10 @@ import {
   sampleShown, setAnimFrame, setAnimLast, setPlayStep, setStepSince, stepSince, stepValue, sweepHoldTick,
   sweepJob, sweepLimit, sweepMoved, sweepRested, tracedHere, tracedStep, tracesLeft, tracesStop
 } from './sweeps.js';
-import { detectorReading, facePending, fibreCoupling, notRead, twoPaths } from '../engines/fibre-face.js';
+import { facePending, notRead, twoPaths } from '../engines/fibre-face.js';
+import { tipReading } from '../engines/steady.js';
 import { scatterStudied } from '../engines/scatter.js';
-import { ELEC, loopReading } from '../engines/elec.js';
+import { ELEC, loopReading, shownNet, shownReading } from '../engines/elec.js';
 import { loopEnded, loopOf, loopStand } from '../engines/loop.js';
 import { ccdRead } from '../engines/ccd.js';
 import { findCavities, laserAt } from '../engines/cavity.js';
@@ -52,6 +53,7 @@ const pctNone = v => Math.abs(v) < 1e-10;
 export const pctTxt = v => (pctNone(v) ? 0 : +v.toPrecision(4)) + '%';
 export const pctThrough = v => v > 0 && pctNone(v) ? 'under 1e-10%' : v.toPrecision(4) + '%';
 const wavesTxt = v => (+v.toPrecision(4)) + ' waves';
+const told = v => (Number.isNaN(v) ? null : v);      // (a figure that is not worked out: none)
 const plainTxt = v => String(+v.toPrecision(5));
 /* a power of v mW in mW, \u00b5W or nW, whichever keeps its figures short; [its unit, mW per one of it] for a power of that size */
 const mwUnit = v => { const a = +Math.abs(v).toPrecision(5); return a >= 1 || !(a > 0) ? ['mW', 1] : a >= 1e-3 ? ['\u00b5W', 1e-3] : ['nW', 1e-6]; };
@@ -126,19 +128,19 @@ export const METRICS = [
     getEl: el => blockedPct(el) },
   { key: 'efl', fam: 'paraxial', on: 'lens', label: 'EFL', fmt: fmtLen, goals: ['match', 'min', 'max'], getEl: el => paraxial(el, partNm(el)).efl },
   { key: 'couple', fam: 'device', on: 'fibre', label: 'Coupling efficiency', fmt: pctTxt, goals: ['max', 'match', 'min'],
-    getEl: el => { const r = fibreCoupling(el); return r ? 100 * r.eff : null; } },
+    getEl: el => { const r = tipReading(el); return r ? 100 * r.eff : null; } },
   { key: 'fibremw', fam: 'device', on: 'fibre', label: 'Power into the fibre (mW)', fmt: mwTxt, per: 1, goals: ['max', 'match', 'min'],
-    getEl: el => { const r = fibreCoupling(el); return r ? r.mw : null; } },
+    getEl: el => { const r = tipReading(el); return r ? r.mw : null; } },
   { key: 'dmw', fam: 'device', on: 'detector', label: 'Optical power on the diode (mW)', fmt: mwTxt, per: 1, goals: ['max', 'match', 'min'],
-    getEl: el => notRead(el) ? null : detectorReading(el).mw },
+    getEl: el => notRead(el) ? null : told(shownReading(el).mw) },
   { key: 'dvolt', fam: 'device', on: 'detector', label: 'Output voltage (V)', fmt: plainTxt, goals: ['max', 'match', 'min'],
-    getEl: el => notRead(el) ? null : detectorReading(el).V },
+    getEl: el => notRead(el) ? null : told(shownReading(el).V) },
   { key: 'cmw', fam: 'device', on: 'ccd', label: 'Light on the pixels (mW)', fmt: mwTxt, per: 1, goals: ['max', 'match', 'min'], getEl: el => notRead(el) ? null : ccdRead(el).mW },
   { key: 'cmax', fam: 'device', on: 'ccd', label: 'Highest count', fmt: plainTxt, goals: ['match', 'max', 'min'], getEl: el => notRead(el) ? null : ccdRead(el).max },
   { key: 'cwell', fam: 'device', on: 'ccd', label: 'Brightest pixel, share of the full well', fmt: pctTxt, goals: ['match', 'max', 'min'], getEl: el => notRead(el) ? null : 100 * ccdRead(el).fillOfWell },
   { key: 'csnr', fam: 'device', on: 'ccd', label: 'Signal to noise at the brightest pixel', fmt: plainTxt, goals: ['max', 'match'], getEl: el => notRead(el) ? null : ccdRead(el).snr },
   { key: 'dsnr', fam: 'device', on: 'detector', label: 'Signal to noise (dB)', fmt: plainTxt, goals: ['max', 'match'],
-    getEl: el => detectorReading(el).snr },
+    getEl: el => shownReading(el).snr },
   // a servo's loop through the light, solved at each step (engines/loop.js), and what a detector reads with it closed: the
   // figures above are with the drives at rest (metricRead says so)
   { key: 'lvolt', fam: 'servo', on: 'detector', label: 'Output voltage, the loop closed (V)', fmt: plainTxt, goals: ['max', 'match', 'min'],
@@ -155,10 +157,10 @@ export const METRICS = [
     getEl: el => { const S = scatterStudied(el); return S ? S.collect.P * 1e9 : null; } },
   { key: 'pcsca', fam: 'field', on: 'particle', label: 'Scattering cross-section (nm\u00b2)', fmt: plainTxt, goals: ['max', 'match', 'min'],
     getEl: el => { const S = scatterStudied(el); return S ? S.Csca * 1e18 : null; } },
-  { key: 'nmw', fam: 'device', on: 'netpd', label: 'Optical power (mW)', fmt: mwTxt, per: 1, goals: ['max', 'match', 'min'], getEl: el => netPdReading(el).mw },
-  { key: 'nma', fam: 'device', on: 'netpd', label: 'Photocurrent (mA)', fmt: plainTxt, goals: ['max', 'match', 'min'], getEl: el => netPdReading(el).mA },
-  { key: 'nvolt', fam: 'device', on: 'netpd', label: 'Output voltage (V)', fmt: plainTxt, goals: ['max', 'match', 'min'], getEl: el => netPdReading(el).V },
-  { key: 'nsnr', fam: 'device', on: 'netpd', label: 'Signal to noise (dB)', fmt: plainTxt, goals: ['max', 'match'], getEl: el => netPdReading(el).snr },
+  { key: 'nmw', fam: 'device', on: 'netpd', label: 'Optical power (mW)', fmt: mwTxt, per: 1, goals: ['max', 'match', 'min'], getEl: el => told(shownNet(el).mw) },
+  { key: 'nma', fam: 'device', on: 'netpd', label: 'Photocurrent (mA)', fmt: plainTxt, goals: ['max', 'match', 'min'], getEl: el => told(shownNet(el).mA) },
+  { key: 'nvolt', fam: 'device', on: 'netpd', label: 'Output voltage (V)', fmt: plainTxt, goals: ['max', 'match', 'min'], getEl: el => told(shownNet(el).V) },
+  { key: 'nsnr', fam: 'device', on: 'netpd', label: 'Signal to noise (dB)', fmt: plainTxt, goals: ['max', 'match'], getEl: el => shownNet(el).snr },
   { key: 'pdur', fam: 'pulse', on: 'screen', label: 'Pulse duration (fs)', fmt: v => fmtFs(v), goals: ['min', 'match'], getEl: el => { const R = pulseReport(el); return R && R.dur ? R.dur : null; } },
   { key: 'pgdd', fam: 'pulse', on: 'screen', label: 'GDD of the main pulse (fs\u00b2)', fmt: v => fmtFs2(v), goals: ['match', 'min'], absolute: true, getEl: el => { const R = pulseReport(el); return R ? R.branches[R.main - 1].GDD : null; } },
   { key: 'ppk', fam: 'pulse', on: 'screen', label: 'Peak power (W)', fmt: plainTxt, goals: ['max', 'match'], getEl: el => { const R = pulseReport(el); return R ? R.peak : null; } },
@@ -229,13 +231,15 @@ export function partHeadline(el) {
   // (a detector or a camera that reads nothing in this light model, and why in its Readout: no figure, not a zero)
   const no = el.type === 'detector' || el.type === 'ccd' ? notRead(el) : '';
   if (no) return 'Not read in Rays: ' + no[0].toLowerCase() + no.slice(1).replace(/: (rays carry no phase|read it with).*$/, (m, a) => a[0] === 'r' && a[1] === 'a' ? ', and rays carry no phase' : '');
-  if (el.type === 'detector') { const r = detectorReading(el); if (r.pending) return 'Its light is being worked out\u2026'; }
+  const sr = el.type === 'detector' ? shownReading(el) : null;
+  if (sr && sr.pending) return 'Its light is being worked out\u2026';
+  if (sr && sr.off && !sr.steady) return 'Its light through the drives is not worked out: ' + sr.off;
   if (el.type === 'fibre' && facePending(el)) return 'Its light is being worked out\u2026';
   // (held by a servo's loop: what it reads with that closed, which is what its wire carries; with the drives at rest it is
   // in the Readout, named so)
   const loop = el.type === 'detector' ? loopReading(el) : null;
   if (loop && (!loop.pending || loop.old)) return t('lmw', loop.mw) + ' on it' + (el.diode ? '' : ' \u00b7 ' + t('lvolt', loop.V) + ' V out') + ', the servo\u2019s loop closed';
-  if (el.type === 'detector') { const mw = v('dmw'), V = v('dvolt'); return mw === null ? 'No light on it' : t('dmw', mw) + ' on it' + countedFrom(countedRays(el)) + (V !== null ? ' \u00b7 ' + t('dvolt', V) + ' V out' : '') + (loop ? ', the servo\u2019s drives at rest' : ''); }
+  if (el.type === 'detector') { const mw = v('dmw'), V = v('dvolt'); return mw === null ? 'No light on it' : t('dmw', mw) + ' on it' + (sr.steady ? ', mean' : '') + countedFrom(countedRays(el)) + (V !== null ? ' \u00b7 ' + t('dvolt', V) + ' V out' : '') + (loop ? ', the servo\u2019s drives at rest' : ''); }
   if (el.type === 'ccd') { const m = v('cmax'), w = v('cmw'); return !(w > 0) ? 'No light on its pixels' : 'Highest count ' + t('cmax', m) + ' \u00b7 ' + t('cmw', w) + ' on its pixels'; }
   if (el.type === 'screen') { const r = v('rms'), p = v('power'); if (r === null) return lightMode() === 'field' ? 'No Gaussian beam reaches it \u00b7 its Diffraction tab reads the field' : 'No light reaches it';
     // (a beam's spot is the ideal lens's: with a lens's aberration it can be many times that)
@@ -942,7 +946,7 @@ export function tick(t) {
   sweepsSync();
 }
 export function updateSweepButtons() {
-  const drives = ELEC.driveGroups(), total = allSweeps().length + drives.length, on = playing.size + drives.filter(g => driveRuns(g.id)).length;
+  const drives = ELEC.driveAll(), total = allSweeps().length + drives.length, on = playing.size + drives.filter(g => driveRuns(g.id)).length;
   const pa = document.getElementById('btnPauseAll');
   document.getElementById('btnPlayAll').disabled = !total || on >= total;
   document.getElementById('btnSync').disabled = !allSweeps().length;

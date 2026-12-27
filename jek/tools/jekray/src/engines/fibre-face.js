@@ -1,3 +1,5 @@
+import { viewTime } from '../state/clock.js';
+import { atMoment } from './travel.js';
 import { pdArea, pdGain, pdLimit } from '../core/pd-model.js';
 import { BEAM_Z } from '../core/constants.js';
 import { clamp } from '../../../shared/core/limits.js';
@@ -93,7 +95,15 @@ function faceHit(el, b) {
    whether it must be solved again, then again to solve it, and each readout asks once more; with a spectrum in
    slices and a beam of modes that was the larger part of a trace.) */
 const FACE_ARRIVALS = new WeakMap();
+/* a face's arrivals set by hand, for what is read of it meanwhile (engines/steady.js: those of every moment of its drives'
+   cycle); hands back what lets go of them */
+let handArrivals = null;
+/* what ends the family of a beam's or a ray's light with the moment it is of, where light of several moments is read at once.
+   Moments add as powers; how deep the fringes run is of them all together: the cross terms added as they turn (MOMENT) */
+export const MOMENT = '\u0001t', ofMoment = k => { const i = k.lastIndexOf(MOMENT); return i < 0 ? null : k.slice(0, i); };
+export function arrivalsAre(el, arr) { const was = handArrivals; handArrivals = arr && { id: el.id, arr }; return () => { handArrivals = was; }; }
 export function faceArrivals(el) {
+  if (handArrivals && handArrivals.id === el.id) return handArrivals.arr;
   if (lightMode() === 'field' && readsFaceField(el)) return fieldArrivals(el) || [];
   const B = lastTrace.beams;
   if (!B) return faceArrivalsOf(el);
@@ -1492,7 +1502,7 @@ export function twoPaths(el) {
    each across the whole face's height: coh, the fields added; inc, the powers added; cross, how deep the fringes between
    one launch's beams run there. The same figures a screen's rays give (screenStats, binnedField), mW. */
 export function gaussScreen(el, nb, rays, bins) {
-  const arr = faceArrivals(el), R = rays || [];
+  const arr = atMoment(faceArrivals(el), viewTime()), R = rays || [];
   if (!arr.length && !R.length) return null;
   const a = el.length / 2, G = groupsOf(arr), NV = 128, n = nb || 96;
   let lo = Infinity, hi = -Infinity, vlo = Infinity, vhi = -Infinity;
@@ -1504,8 +1514,10 @@ export function gaussScreen(el, nb, rays, bins) {
   const coh = new Float64Array(n), inc = new Float64Array(n), cross = new Float64Array(n);
   let W0 = 0, I0 = 0, m1 = 0, mv = 0, m2 = 0, S0 = 0, S1 = 0, S2 = 0, S3 = 0;       // (I0: W0 were nothing to interfere)
   const perNm = new Map(), nmAdd = (nm, w, u, c, i = w) => { const P = perNm.get(nm) || { w: 0, i: 0, m: 0, q: 0, count: 0 }; P.w += w; P.i += i; I0 += i; P.m += w * u; P.q += w * u * u; P.count += c; perNm.set(nm, P); };
+  const turns = new Map(), nth = new Map();
   if (dv > 0) for (const L of G) {
-    const nm = L[0].nm || L[0].b.nm;
+    const nm = L[0].nm || L[0].b.nm, one = ofMoment(L[0].coh), nt = nth.get(L[0].coh) || 0;
+    nth.set(L[0].coh, nt + 1); let ns = 0;
     nmAdd(nm, 0, 0, L.length);
     const N = perNm.get(nm);
     // (those of its arrivals that reach one another, on a grid as fine as the smallest of them needs where it lands)
@@ -1522,16 +1534,23 @@ export function gaussScreen(el, nb, rays, bins) {
           if (A.fieldAt || A.J[2] || A.J[3]) addField(F2, F3, c, pr, pi, xr, xi, ii, i * nv + J[0]);
         });
       });
+      let X = null;
+      if (one !== null) {
+        const key = [one, nt, ns++, U.length, nv, U[0].x, U[U.length - 1].x, V[0].x, V[nv - 1].x].join('|');
+        X = turns.get(key);
+        if (!X) turns.set(key, X = { re: new Float64Array(U.length * nv), im: new Float64Array(U.length * nv), U, nv });
+      }
       for (let i = 0, o = 0; i < U.length; i++) for (let j = 0; j < nv; j++, o++) {
         if (!ii[o]) continue;
         const { x: u, d: du, b } = U[i], { x: v, d: dw } = V[j], k = g[0].b.lmw * du * dw, r0 = sr[o], r1 = si[o], q0 = pr[o], q1 = pi[o];
         const Is = r0 * r0 + r1 * r1, Ip = q0 * q0 + q1 * q1, w = (Is + Ip) * k;
-        coh[b] += w; inc[b] += ii[o] * k; cross[b] += 2 * Math.hypot(xr[o], xi[o]) * k;
+        coh[b] += w; inc[b] += ii[o] * k; if (X) { X.re[o] += xr[o] * k; X.im[o] += xi[o] * k; } else cross[b] += 2 * Math.hypot(xr[o], xi[o]) * k;
         W0 += w; m1 += w * u; mv += w * v; m2 += w * u * u; N.w += w; N.i += ii[o] * k; I0 += ii[o] * k; N.m += w * u; N.q += w * u * u;
         S0 += w; S1 += (Ip - Is) * k; S2 += 2 * (q0 * r0 + q1 * r1) * k; S3 -= 2 * (q1 * r0 - q0 * r1) * k;   // (the field's e^{-ikz} against the rays' convention: Im(Ep conj(Es)) the other way round)
       }
     }
   }
+  for (const X of turns.values()) for (let i = 0, o = 0; i < X.U.length; i++) for (let j = 0; j < X.nv; j++, o++) cross[X.U[i].b] += 2 * Math.hypot(X.re[o], X.im[o]);
   // the rays of sources with no beam: their power where they land
   const RB = R.length && bins ? bins(lo, width, n) : null;
   if (RB) for (let b = 0; b < n; b++) { coh[b] += RB.coh[b]; inc[b] += RB.inc[b]; cross[b] += RB.cross[b]; }

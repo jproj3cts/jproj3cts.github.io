@@ -5,6 +5,7 @@ import { pdResp, responsivity } from '../core/rf.js';
 import { cohGamma, splitRoot } from '../core/coherence.js';
 import { benchNms, lightMode } from '../state/elements.js';
 import { lastTrace } from './trace.js';
+import { netOnShow } from './steady.js';
 import { arrivalField, arrivalWindow, detectorReading, deviceMemo, faceArrivals, faceGrids, qpdAdd, qpdOut } from './fibre-face.js';
 import { netPower } from './fibre.js';
 import { ELEC } from './elec.js';
@@ -159,7 +160,7 @@ export function qpdTones(el, ch) {
    holding the line's power, so a line narrower than the resolution peaks at its power and a
    broad one at its power in a resolution bandwidth. */
 export function osaLines(el) {
-  const net = lastTrace.net, out = [];
+  const net = netOnShow(), out = [];
   if (!net) return out;
   const byG = net.pd.get(el.id);
   for (const K of net.keys) {

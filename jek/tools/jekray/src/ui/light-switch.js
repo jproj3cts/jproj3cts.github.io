@@ -1,6 +1,7 @@
 import { project } from '../state/project.js';
 import { lightMode } from '../state/elements.js';
 import { applyLight, LIGHT_ITEMS } from './panel-cavity.js';
+import { fitTimeView, viewSwitchShown } from './view-switch.js';
 import { h } from '../../../shared/ui/dom.js';
 import { EMBED } from '../../../shared/core/runtime.js';
 
@@ -21,6 +22,7 @@ function pickLight(k) {
 /* the light in use marked: asked at each drawing of the bench, so an Undo, a file opened and a script all show */
 export function lightSwitchShown() {
   if (!project || !(S || makeSwitch())) return;
+  viewSwitchShown();
   const m = lightMode();
   if (m === S.shown) return;
   S.shown = m;
@@ -41,9 +43,10 @@ function fitSwitch() {
   S.wrap.classList.toggle('up', up);
   const own = up ? 0 : small ? S.one.offsetWidth : S.three.offsetWidth, right = v ? v + (up ? 0 : 10) : 0;
   S.wrap.style.right = (up ? 0 : right) + 'px';
-  S.stage.style.setProperty('--rt-sw', right + own + 'px');
+  const at = right + own, time = fitTimeView(at, W - tabs - 2 * gap - at, up, fitSwitch);
+  S.stage.style.setProperty('--rt-sw', at + time + 'px');
   // (the pointer's x and y stand between, while there is room for them, else over the switches)
-  S.stage.classList.toggle('rt-coordsup', tabs + right + own + 190 > W);
+  S.stage.classList.toggle('rt-coordsup', tabs + at + time + 190 > W);
 }
 /* made at the bench's first drawing, once the 2D / 3D switch it stands beside is there */
 function makeSwitch() {

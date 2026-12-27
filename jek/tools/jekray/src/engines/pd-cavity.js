@@ -261,7 +261,7 @@ export function detectorFieldResult(el) {
   const J = popScreenPrep(el);
   if (!J) return { mw: 0, tones: [] };
   const key = detFieldKey(J, el);
-  return workerAnswer(detFieldCache, el, key, 'detector', () => detectorField(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep })), () => { detFieldGen++; });   // (the electronics read it again)
+  return workerAnswer(detFieldCache, el, key, 'detector', () => detectorField(el, popRun(J.beams, J.srcs, { keep: J.keep })), () => { detFieldGen++; });   // (the electronics read it again)
 }
 
 /* ---------- The diffracted field on a fibre tip, a receiving horn or a spectrometer's entrance ----------
@@ -289,7 +289,7 @@ export let faceFieldGen = 0;
 export function faceFieldResult(el) {
   const J = popScreenPrep(el);
   if (!J) return [];
-  return workerAnswer(faceFieldCache, el, faceKey(el, J), 'face', () => faceFieldLegs(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep })), () => { faceFieldGen++; });
+  return workerAnswer(faceFieldCache, el, faceKey(el, J), 'face', () => faceFieldLegs(el, popRun(J.beams, J.srcs, { keep: J.keep })), () => { faceFieldGen++; });
 }
 /* the light at a fibre tip, a horn or a slit asked of the worker and not yet back: the page's trace has the light out of
    the fibre network as it was without it, while the worker traces with it worked out on the spot (the light a bench
@@ -307,7 +307,7 @@ export function fieldLeftOut(el) {
 /* the worker's answer for a face, its key with it */
 export function faceFieldJob(el) {
   const J = popScreenPrep(el);
-  return J ? { key: faceKey(el, J), r: faceFieldLegs(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep })) } : null;
+  return J ? { key: faceKey(el, J), r: faceFieldLegs(el, popRun(J.beams, J.srcs, { keep: J.keep })) } : null;
 }
 
 /* The screen's answer, now: for the optimiser, the tests and the export */
@@ -323,12 +323,12 @@ export function diffraction(el) {
   // (a study's step: asked of the field worker where the study can wait, and without the Strehl ratio, whose ideal is a
   // field run as long as the real one: strehlOf asks for that where it is what is measured)
   if (STUDY.step) {
-    const D = studyAnswer('screen|' + el.id + '|' + job.key, () => { liveScreens++; return popDiffraction(el, popRun(lastTrace.beams, job.srcs, { keep: job.keep }), { noStrehl: true }); },
+    const D = studyAnswer('screen|' + el.id + '|' + job.key, () => { liveScreens++; return popDiffraction(el, popRun(job.beams, job.srcs, { keep: job.keep }), { noStrehl: true }); },
       () => hooks.fwRequest('screen', 'screen:' + el.id, { id: el.id, noStrehl: true }).then(o => (o && o.key === job.key && o.D ? diffFns(o.D) : undefined)));
     return D || null;
   }
   liveScreens++;
-  const D = popDiffraction(el, popRun(lastTrace.beams, job.srcs, { keep: job.keep }));
+  const D = popDiffraction(el, popRun(job.beams, job.srcs, { keep: job.keep }));
   popScreenCache.set(el.id, { key: job.key, D });
   return D;
 }
@@ -340,20 +340,20 @@ export function strehlOf(el) {
   if (STUDY.step) {
     // (the ideal asked for beside the figures: the second field worker's)
     const job = (!D || D.strehlLeft) && popScreenPrep(el);
-    const I = job && studyAnswer('strehl|' + el.id + '|' + job.key, () => popStrehlIdeal(el, popRun(lastTrace.beams, job.srcs, { keep: job.keep })),
+    const I = job && studyAnswer('strehl|' + el.id + '|' + job.key, () => popStrehlIdeal(el, popRun(job.beams, job.srcs, { keep: job.keep })),
       () => hooks.fwRequest('strehl', 'strehl:' + el.id, { id: el.id }).then(o => (o && o.key === job.key ? o.I : undefined)));
     if (D && D.strehlLeft && I !== undefined) popStrehlSet(D, I);
     return D && !D.strehlLeft ? D.strehl : null;
   }
   if (!D) return null;
-  if (D.strehlLeft) { const job = popScreenPrep(el); popStrehlFill(el, popRun(lastTrace.beams, job.srcs, { keep: job.keep }), D); }
+  if (D.strehlLeft) { const job = popScreenPrep(el); popStrehlFill(el, popRun(job.beams, job.srcs, { keep: job.keep }), D); }
   return D.strehl;
 }
 /* A screen's trap, the same way: a sweep's steps leave it out unless the screen's Trap tab is open (trapLeft). */
 export function trapOf(el) {
   const D = diffraction(el);
   if (!D) return null;
-  if (D.trapLeft) { const job = popScreenPrep(el); popTrapSet(D, popTrapOf(el, popRun(lastTrace.beams, job.srcs, { keep: job.keep }))); }
+  if (D.trapLeft) { const job = popScreenPrep(el); popTrapSet(D, popTrapOf(el, popRun(job.beams, job.srcs, { keep: job.keep }))); }
   return D.trap || null;
 }
 function screenTrapLater(el, key, D) {
@@ -424,7 +424,7 @@ export function diffractionLater(el) {
     return { D: c ? c.D : null, busy: true };
   }
   if (!J0 || J0.key !== job.key) {
-    S.jobs.set(el.id, { key: job.key, el, gen: popRunGen(lastTrace.beams, job.srcs, { keep: job.keep }) });
+    S.jobs.set(el.id, { key: job.key, el, gen: popRunGen(job.beams, job.srcs, { keep: job.keep }) });
     hooks.showActivityNow();                 // a slice can run long: up before the first one
   }
   if (!S.timer) S.timer = setTimeout(function step() {

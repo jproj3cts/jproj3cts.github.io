@@ -1,9 +1,10 @@
+import { shownBeams } from '../engines/travel.js';
 import { particleAz } from '../core/traps.js';
 import { SPEC_L, SPEC_W } from '../parts/spectrometer.js';
 import { ccdHeight, ccdWidth } from '../parts/ccd.js';
 import { ffSag } from '../core/freeform.js';
 import { grinDesign } from '../core/grin.js';
-import { BEAM_Z, Z_MAX } from '../core/constants.js';
+import { VOL_ROWS, BEAM_Z, Z_MAX } from '../core/constants.js';
 import { clamp } from '../../../shared/core/limits.js';
 import { TEST_MODE } from '../../../shared/core/runtime.js';
 import { SWEEP_STEPS_MAX } from '../state/params.js';
@@ -42,6 +43,7 @@ import { hooks } from '../core/hooks.js';
 import { BOX_FLOOR_T } from '../core/boxes.js';
 import { BOX_INK } from './boxes.js';
 import { lastTrace, setRoll, setTip, setZ, tippable, traceKeyNow, traceOther, traceStore, traceStoreOn, zOf } from '../engines/trace.js';
+import { shownLight } from '../engines/steady.js';
 import { scatDbOf, scatFieldAt, scatReach } from '../engines/scatter-field.js';
 import {
   H, W, answering, beamPowerShare, benchBg, benchHoles, benchLight, bez, byPowerOn, fibreSegs, fibreSplit, filterColour,
@@ -615,7 +617,8 @@ export const V3D = (() => {
   function upToDate() {
     resize();
     const key = traceKeyNow() + '|' + netKey() + '|' + (lightOf().field3d || '') + '|' + picsKey() + '|' + project.tab + '|' + benchBg() + benchHoles() + names + '|' + R.w + 'x' + R.h + '|' + faceMapsKey() + '|' + project.elements.filter(e => e.hide3d).map(e => e.id).join() + '|L' + (lightOf().rays ? 'r' : '') + (lightOf().envelope ? 'e' : '') + (byPowerOn() ? 'p' : '') + (lightOf().field ? 'f|v' + VOL.rev + lightOf().scale + (fieldHeld() ? 'h' : '') : '') + '|' + scatVolKey();   // (a particle's Scale changes no trace)
-    if (key !== R.key || lastTrace !== R.trace) { R.key = key; R.trace = lastTrace; build(); }
+    const L = shownLight();
+    if (key !== R.key || L !== R.trace) { R.key = key; R.trace = L; build(); }
   }
   /* the camera turned to look at the target, from its angle down from straight up (th) and its
      heading round the vertical (ph): exact straight above or below too, where "up" alone cannot
@@ -1275,6 +1278,7 @@ export const V3D = (() => {
     if (T) for (const x of T.v) m = Math.max(m, Math.abs(x - off) + T.band + T.sd);
     return ceil125(Math.max(m / 3.5, 1e-6));
   }
+  const scopeNow = (el, ch) => INST.viewOf(el.mode, ch.slice(0, 2).find(Boolean), +el.span || 0);
   const scopeSpan = (el, ch) => el.span > 0 ? el.span : INST.autoSpan(ch.slice(0, 2).find(Boolean));
   // (what its channels show, as its front sets them: coupling, bandwidth limit, averaging; and its math trace)
   const scopeCh = el => scopeSignals(el);
@@ -1301,9 +1305,9 @@ export const V3D = (() => {
   function scopeShows(el) {
     // (its readouts as a bench scope's: each trace's scale across the top; its measurements over the head of the graticule;
     // its cursors' readings at its head, over the measurements (a menu covers its foot); at its foot the FFT's scale on the left, and on the right what is set that has no light of its own)
-    const ch = scopeCh(el), span = scopeSpan(el, ch), traces = [], bands = [], top = [], meas = [], right = [], roll = el.mode === 'roll';
+    const ch = scopeCh(el), { roll, span, at } = scopeNow(el, ch), traces = [], bands = [], top = [], meas = [], right = [];
     // (triggered: from where its source crosses its level, as the panel's trace does; in Normal, nothing until it does)
-    const TG = INST.trigAt(scopeTrigS(el, ch), el.trig, el.tlev || 0), t0 = roll ? 0 : TG.t0 + (+el.hpos || 0), wait = !roll && el.tmode === 'normal' && !TG.ok;
+    const TG = INST.trigAt(scopeTrigS(el, ch), el.trig, el.tlev || 0), t0 = roll ? (at === null ? 0 : at - span) : TG.t0 + (+el.hpos || 0), wait = !roll && el.tmode === 'normal' && !TG.ok;
     const dvs = []; let fftNote = '';
     ch.forEach((S, i) => {
       const shown = i < 2 ? el['s' + (i + 1)] !== 'off' : el.math && el.math !== 'off';
@@ -1418,7 +1422,7 @@ export const V3D = (() => {
   // SAVE: its traces as a CSV, its screen as a picture (an export: a free account's)
   function scopeSaveCsv(el) {
     if (!accountGate('export an oscilloscope’s traces')) return;
-    const ch = scopeCh(el), span = scopeSpan(el, ch), TG = INST.trigAt(scopeTrigS(el, ch), el.trig, el.tlev || 0), t0 = el.mode === 'roll' ? 0 : TG.t0 + (+el.hpos || 0), N = 1000;
+    const ch = scopeCh(el), { roll, span, at } = scopeNow(el, ch), TG = INST.trigAt(scopeTrigS(el, ch), el.trig, el.tlev || 0), t0 = roll ? (at === null ? 0 : at - span) : TG.t0 + (+el.hpos || 0), N = 1000;
     const cols = [['t (s)', null]].concat(ch.map((S, i) => [(i < 2 ? 'ch' + (i + 1) : 'math') + ' (' + (S ? S.unit || 'V' : 'V') + ')', S && el.math !== 'fft' || S && i < 2 ? INST.trace(S, span, N, t0).v : null]).filter(q => q[1]));
     const rows = [cols.map(q => q[0]).join(',')];
     for (let k = 0; k < N; k++) rows.push([(k * span / (N - 1)).toPrecision(6), ...cols.slice(1).map(q => (+q[1][k]).toPrecision(6))].join(','));
@@ -3114,7 +3118,7 @@ export const V3D = (() => {
   function light(box, bb) {
     const G = R.groups.light, add = !benchLight();
     const blend = add ? T.AdditiveBlending : T.NormalBlending;
-    const groups = new Map(), rays = lastTrace.rays || [], byPow = byPowerOn() ? powerTop(lastTrace, project.tab) : 0;
+    const groups = new Map(), rays = shownLight().rays || [], byPow = byPowerOn() ? powerTop(lastTrace, project.tab) : 0;
     let segs = 0; for (const r of rays) if (r.bench === project.tab && r.pts) segs += rayLegs(r) + 1;
     const dens = rayDensity(segs), tops = rayTops(rays, project.tab);
     // a ray that meets nothing ends a little past the parts, not at the board's far edge
@@ -3168,7 +3172,7 @@ export const V3D = (() => {
     }
     // Gaussian beams: in the bench plane as the tracer has them, out of it carried along each
     // branch by the same matrices the cavities and fibre tips use
-    const B = lastTrace.beams || [], qy = new Map(), m2 = new Map(), done = new Set();
+    const B = shownLight().beams || [], qy = new Map(), m2 = new Map(), done = new Set();
     const qyAt = i => {
       if (qy.has(i)) return qy.get(i);
       const b = B[i];
@@ -3262,12 +3266,12 @@ export const V3D = (() => {
   // all round, or one thinner than that is missed by pixel after pixel along it)
   const VOL_VS = 'uniform vec3 uCam, uPx; uniform float uR; varying vec3 vP; void main() { vP = position; vP.xy *= 1.0 + length(uPx) * distance(position, uCam) / uR; gl_Position = projectionMatrix * modelViewMatrix * vec4(vP, 1.0); }';
   const VOL_FS = `
-    uniform sampler2D uTex, uMap; uniform vec3 uCut[64]; uniform int uNc, uM, uTwo; uniform float uTa, uTb, uZa, uZb, uR, uK; uniform vec3 uCam, uPx, uCol; uniform vec4 uP0, uP1;
+    uniform sampler2D uTex, uMap; uniform vec3 uCut[${VOL_ROWS}]; uniform int uNc, uM, uTwo; uniform float uTa, uTb, uZa, uZb, uR, uK; uniform vec3 uCam, uPx, uCol; uniform vec4 uP0, uP1;
     varying vec3 vP;
     // the two cuts either side of t, how far between them, the larger reach, and their gap
     void cutAt(float t, out int lo, out int hi, out float f, out float rm, out float gap) {
       lo = 0; hi = uNc - 1;
-      for (int k = 0; k < 7; k++) { if (hi - lo <= 1) break; int m = (lo + hi) / 2; if (uCut[m].x <= t) lo = m; else hi = m; }
+      for (int k = 0; k < 8; k++) { if (hi - lo <= 1) break; int m = (lo + hi) / 2; if (uCut[m].x <= t) lo = m; else hi = m; }
       float a = uCut[lo].x, b = uCut[hi].x;
       f = b > a ? clamp((t - a) / (b - a), 0.0, 1.0) : 0.0; rm = max(uCut[lo].y, uCut[hi].y); gap = max(b - a, 1e-6);
     }
@@ -3388,15 +3392,15 @@ export const V3D = (() => {
   function volMeshes(G) {
     const V = R.vol, magmaTex = magmaMap();
     for (const s of V.segs) {
-      const nc = Math.min(64, s.ts.length), M = s.M, data = new Float32Array(s.I.length);
+      const nc = Math.min(VOL_ROWS, s.ts.length), M = s.M, data = new Float32Array(s.I.length);
       const Sh = volShared(), top = Sh ? Sh.top : volDisp(V), K = top / ((Sh ? Sh.line : volDispLine(V)) || 1);
       for (let i = 0; i < data.length; i++) data[i] = Math.min(1e4, s.I[i] / top);   // above the top colour, held at it (half floats end at 65504)
       const tex = new T.DataTexture(data, M, s.two ? M * nc : nc, T.RedFormat, T.FloatType);
       tex.internalFormat = 'R16F'; tex.magFilter = tex.minFilter = T.LinearFilter; tex.needsUpdate = true;
-      const Rm = Math.max(...s.rmax), cut = new Float32Array(3 * 64);
+      const Rm = Math.max(...s.rmax), cut = new Float32Array(3 * VOL_ROWS);
       // the surfaces its beam runs between, in the box's own frame (x across, z along), and how far past its ends to reach them
       const { pl, ext } = volPlanes(s);
-      for (let j = 0; j < 64; j++) { const c = Math.min(j, nc - 1); cut.set([s.ts[c], s.rmax[c], s.two && s.pack ? s.pack[c] : 0], 3 * j); }
+      for (let j = 0; j < VOL_ROWS; j++) { const c = Math.min(j, nc - 1); cut.set([s.ts[c], s.rmax[c], s.two && s.pack ? s.pack[c] : 0], 3 * j); }
       const za = s.ta - ext[0] * Rm, zb = s.tb + ext[1] * Rm, geo = new T.BoxGeometry(2 * Rm, 2 * Rm, zb - za); geo.translate(0, 0, (za + zb) / 2);
       // (a beam ends on the face of the part it meets, so its box's end lies in that face: seen from the other side of
       // the part the two were at one depth, and the light behind the face showed through it in patches. The box's
@@ -5023,7 +5027,7 @@ function lightOnTab() {
 function volLater(bb) {
   const srcs = popSources();
   if (!srcs.length || !lightOnTab()) { fieldCutShown(null); return { data: null, busy: false }; }
-  const pk = popKeyOf(lastTrace.beams, srcs), key = volKey(pk, project.tab, volLightBox(bb, lastTrace.beams, srcs));
+  const pk = popKeyOf(shownBeams(), srcs), key = volKey(pk, project.tab, volLightBox(bb, lastTrace.beams, srcs));
   if (VOL.cache.has(key)) { const d = VOL.cache.get(key); fieldCutShown(pk, d.cut); return { data: d, busy: false }; }
   let cut = null, said = null;
   const keep = d => volKeep(key, d);
@@ -5036,7 +5040,7 @@ function volLater(bb) {
   if (pool && pool.length > 1 && fieldWorker()) {
     if (VOL.job !== key) {
       VOL.job = key; VOL.t0 = performance.now();
-      const proj = fwProject(), n = pool.length, tab = project.tab, beams = lastTrace.beams; 
+      const proj = fwProject(), n = pool.length, tab = project.tab, beams = shownBeams(); 
       // the bench's field run once (the page may have it already), then each worker carries on its share
       // (the render workers load the bench meanwhile)
       for (const W of pool) swAsk(W, proj, {}, 'warm').catch(() => {});
@@ -5046,7 +5050,7 @@ function volLater(bb) {
         const segs = R && R.segs; cut = R && runLeftOut(R); said = R && runSaid(R);
         // (the bench moved on while the run was awaited, another opened over it: its segments are no longer this bench's,
         // and the volume is asked for again from where the bench is now)
-        if (!segs || lastTrace.beams !== beams || segs.some(sg => !sg.src)) return [null];
+        if (!segs || shownBeams() !== beams || segs.some(sg => !sg.src)) return [null];
         const shares = volShare(segs, tab, n, bb), mates = volPartners(segs, tab);
         const pack = sg => ({ i: sg.i, eng: sg.eng, F0: sg.F0, src: sg.src.id, root: sg.root, boost: sg.boost, coh: sg.coh });
         return Promise.all(shares.map((share, part) => {
@@ -5076,7 +5080,7 @@ function volLater(bb) {
     }
     return { data: null, busy: true };
   }
-  const R = popState.key === pk && popState.result && !popState.result.slim ? popState.result : popRun(lastTrace.beams, srcs, {});
+  const R = popState.key === pk && popState.result && !popState.result.slim ? popState.result : popRun(shownBeams(), srcs, {});
   return { data: keep(Object.assign(volData(R.segs, project.tab, bb), { said: runSaid(R) })), busy: false };
 }
 

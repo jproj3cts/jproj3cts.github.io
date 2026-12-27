@@ -273,7 +273,7 @@ test('bench: a collimated beam is one plane wave, and the sphere’s powers are 
 });
 test('bench: the tight focus’s plane waves add up to its vector field, and a sphere there scatters by Mie', async () => {
   const B = await openBench(bench('tight', [laser({}), objective, particle({})])); B.trace();
-  const el = E.ST.project.elements.find(e => e.name === 'S'), job = scatterPrep(el), R = popRun(E.TRACE.lastTrace.beams, job.srcs, { keep: job.keep });
+  const el = E.ST.project.elements.find(e => e.name === 'S'), job = scatterPrep(el), R = popRun(job.beams, job.srcs, { keep: job.keep });
   // (as scatterGen takes a Particle: the strongest beam near it, and a region three of its radii either side)
   const sd = particleDom(el, R), { dom, len } = sd, TB = trapBeams(Object.assign(Object.create(el), { length: 2 * Math.max(0.02, 3 * sd.w) }), R, dom, len, { reach: 3.2, M: 64 });
   assert.ok(TB.parts.length === 1 && TB.parts[0].P && TB.parts[0].P.NA > 0.6, 'a steep focus, by its pupil');

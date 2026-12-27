@@ -1,3 +1,4 @@
+import { shownBeams } from '../engines/travel.js';
 import { fibreSPMLater } from '../core/pulses.js';
 import { VSRC, allSources, getEl, loadProject } from '../state/elements.js';
 import { detectorReading, facesTwisted } from '../engines/fibre-face.js';
@@ -18,6 +19,7 @@ import { litFaces, popDiffraction, popScreenPrep, popStrehlIdeal, popStrehlLone,
 import { particleTrapRaw, scatFind, scatKeep, scatterGen, scatterPrep, trapKeep, trapKept, trapKeyOf } from '../engines/scatter.js';
 import { detFieldKey, detectorField, faceFieldJob } from '../engines/pd-cavity.js';
 import { detLevels, opticalJob } from '../engines/elec.js';
+import { STEADY, steadyJob } from '../engines/steady.js';
 import { setCavExperimental } from '../engines/scatter-cavity.js';
 import { antennaJob } from '../engines/antenna-field.js';
 import { optRun } from '../engines/lens-opt.js';
@@ -26,9 +28,10 @@ import { loopRun } from '../engines/loop.js';
 
 /* the bench the page sent, its slow drives at the page's time (page/workers.js fwProject), or at their mean where it sent none */
 function loadBench(proj) {
+  STEADY.off = true;
   const d = JSON.parse(proj);
   loadProject(d);
-  CLOCK.live = isFinite(d.clock); CLOCK.at = CLOCK.live ? d.clock : null; CLOCK.on = d.drives ? new Map(d.drives) : null;
+  CLOCK.live = isFinite(d.clock); CLOCK.at = CLOCK.live ? d.clock : null; CLOCK.on = d.drives ? new Map(d.drives) : null; CLOCK.rate = d.rate || 1;
 }
 /* the 3D view's field volume for a step, cut to its board, keyed as the view asks for it (by the board as the light
    meets it: volLightBox) */
@@ -104,11 +107,11 @@ export function workerMain() {
       const transfer = [];
       let out = null;
       if (kind === 'bench') {
-        const srcs = popSources(), key = popKeyOf(lastTrace.beams, srcs), tRun = performance.now();
+        const srcs = popSources(), key = popKeyOf(shownBeams(), srcs), tRun = performance.now();
         nRun = 0;
         // (a slice at a time, a cancel heard between them: a place a drag has passed is let go of as the hand lets go, and
         // this worker, with the steps it keeps, goes straight on to the place where it did)
-        const R = await popRunStop(lastTrace.beams, srcs, { card: !!(args && args.card) && await cardFor(args, srcs, false), draw: true, light: !args?.vol, per: popPerFor(lastTrace.beams, srcs) },
+        const R = await popRunStop(shownBeams(), srcs, { card: !!(args && args.card) && await cardFor(args, srcs, false), draw: true, light: !args?.vol, per: popPerFor(shownBeams(), srcs) },
           async () => { await tick(); return cancelled.delete(id); });
         if (!R) { self.postMessage({ id, ok: true, out: null, cav: fwPackCavities(before) }); return; }
         const took = performance.now() - tRun;           // (the run alone, not the wait, the trace or a fibre tip's: what the page learns its speed from)
@@ -117,20 +120,20 @@ export function workerMain() {
         out = { key, took, R: fwPackRun(R, transfer, false, !!(args && args.slim) || !!R.card), vol: args && args.vol ? volOut(R, key, args.vol, transfer) : null, card: R.card || null, gpu: args && args.card ? fieldGpuInfo() : undefined };
       } else if (kind === 'screen') {
         const el = getEl(args.id), J = el && popScreenPrep(el);
-        out = J ? { key: J.key, D: fwPackD(popDiffraction(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep }), { noStrehl: !!(args && args.noStrehl) })) } : { key: null, D: null };
+        out = J ? { key: J.key, D: fwPackD(popDiffraction(el, popRun(J.beams, J.srcs, { keep: J.keep }), { noStrehl: !!(args && args.noStrehl) })) } : { key: null, D: null };
       } else if (kind === 'strehl') {
         // the ideal behind a screen's Strehl ratio, for figures made without it
         const el = getEl(args.id), J = el && popScreenPrep(el);
         // (one beam arriving: from the trace alone, with no run of the real field; see popStrehlLone)
         const lone = J ? popStrehlLone(el, J) : null;
-        out = J ? { key: J.key, I: lone !== null ? lone : popStrehlIdeal(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep })) } : { key: null, I: 0 };
+        out = J ? { key: J.key, I: lone !== null ? lone : popStrehlIdeal(el, popRun(J.beams, J.srcs, { keep: J.keep })) } : { key: null, I: 0 };
       } else if (kind === 'screentrap') {
         // a screen's trap, for figures made without it
         const el = getEl(args.id), J = el && popScreenPrep(el);
-        out = J ? { key: J.key, T: popTrapOf(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep })) } : { key: null, T: null };
+        out = J ? { key: J.key, T: popTrapOf(el, popRun(J.beams, J.srcs, { keep: J.keep })) } : { key: null, T: null };
       } else if (kind === 'detector') {
         const el = getEl(args.id), J = el && popScreenPrep(el);
-        out = J ? { key: detFieldKey(J, el), r: detectorField(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep })) } : null;
+        out = J ? { key: detFieldKey(J, el), r: detectorField(el, popRun(J.beams, J.srcs, { keep: J.keep })) } : null;
       } else if (kind === 'loop') {
         // a servo round the light, solved in time (engines/loop.js)
         out = { R: loopRun() };
@@ -144,6 +147,9 @@ export function workerMain() {
       } else if (kind === 'optical') {
         // what the photodiodes read with the drives on, the bench traced at every level of each (engines/elec.js)
         out = opticalJob(args);
+      } else if (kind === 'steady') {
+        // the bench's light in the steady state, its drives gone through (engines/steady.js)
+        out = steadyJob(args);
       } else if (kind === 'cavity') {
         popRun(lastTrace.beams, allSources(), {});
         // (done: the cavities it solved come with it, as cav; none may be, and why not for those)
@@ -164,18 +170,18 @@ export function workerMain() {
         setPopCoarse(coarse);
         const tStep = Date.now();
         nRun = 0;
-        const srcs = popSources(), key = srcs.length ? popKeyOf(lastTrace.beams, srcs) : null, vk = (args.vol ? JSON.stringify(args.vol) : '') + ck;
+        const srcs = popSources(), key = srcs.length ? popKeyOf(shownBeams(), srcs) : null, vk = (args.vol ? JSON.stringify(args.vol) : '') + ck;
         // (args.have: the keys of the fields the page kept for this step from a render that was stopped, whole and in full:
         // the light still the same, there is nothing to work out)
         const have = args.have || null, haveB = !!have && !!key && have.bench === key, haveS = have ? new Map(have.screens) : null;
         let had = !!have && (!key || haveB);
         const sameB = !!key && !args.force && (haveB || (sent.bench === key && sent.vol === vk));
         let R = null;
-        if (key && !sameB && args.card) R = (await cardFor(args, srcs, true)) ? await popRunCard(lastTrace.beams, srcs, { draw: true, light: !args?.vol, per: popPerFor(lastTrace.beams, srcs) }) : popRun(lastTrace.beams, srcs, { draw: true, light: !args?.vol, per: popPerFor(lastTrace.beams, srcs) });
-        else if (key && !sameB) R = popRun(lastTrace.beams, srcs, { draw: true, light: !args?.vol, per: popPerFor(lastTrace.beams, srcs) });
+        if (key && !sameB && args.card) R = (await cardFor(args, srcs, true)) ? await popRunCard(shownBeams(), srcs, { draw: true, light: !args?.vol, per: popPerFor(shownBeams(), srcs) }) : popRun(shownBeams(), srcs, { draw: true, light: !args?.vol, per: popPerFor(shownBeams(), srcs) });
+        else if (key && !sameB) R = popRun(shownBeams(), srcs, { draw: true, light: !args?.vol, per: popPerFor(shownBeams(), srcs) });
         if (key && !sameB) { sent.bench = key; sent.vol = vk; }
         // (args.close: the page zoomed in to the close-up, its picture for this step; made before the run is packed)
-        const cq = key && !haveB && !coarse ? args.close : null, close = cq ? closeupImage((R && !R.slim && !args.vol ? R : popRun(lastTrace.beams, srcs, {})).segs, cq.view, cq.step, cq.log) : null;
+        const cq = key && !haveB && !coarse ? args.close : null, close = cq ? closeupImage((R && !R.slim && !args.vol ? R : popRun(shownBeams(), srcs, {})).segs, cq.view, cq.step, cq.log) : null;
         if (close) transfer.push(close.img.data.buffer);
         // (a sweep's step: its 2D legs without their samples, see fieldSlim)
         out = { bench: sameB ? { key, same: true } : R ? { key, R: fwPackRun(R, transfer, false, true), card: R.card || null } : null, vol: R && args.vol ? volOut(R, key, args.vol, transfer) : null,
@@ -190,7 +196,7 @@ export function workerMain() {
             sent.screens.set(id, sk);
             // (a sweep's step, rendered ahead: without the Strehl ratio, whose ideal is the whole field run over again;
             // the page asks for it once the sweep is paused, kind 'strehl')
-            return { key: J.key, D: fwPackD(popDiffraction(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep }), { noStrehl: true, noTrap: !trap })) };
+            return { key: J.key, D: fwPackD(popDiffraction(el, popRun(J.beams, J.srcs, { keep: J.keep }), { noStrehl: true, noTrap: !trap })) };
           }),
           trace: tr, close };
         out.ms = Date.now() - tStep;
@@ -211,7 +217,7 @@ export function workerMain() {
         // the tab, and the 3D view's board as the light meets it (ui/sweeps.js sweepRef)
         setStep(args.sets);
         traceScene();
-        out = { light: popKeyOf(lastTrace.beams, popSourcesJoined()), box: args.box ? args.box.tab + '|' + volLightBox(args.box.bb, lastTrace.beams, popSources()).map(Math.round).join() : '', faces: litFaces(args.ids || []) };
+        out = { light: popKeyOf(shownBeams(), popSourcesJoined()), box: args.box ? args.box.tab + '|' + volLightBox(args.box.bb, lastTrace.beams, popSources()).map(Math.round).join() : '', faces: litFaces(args.ids || []) };
       } else if (kind === 'antenna') {
         // an RF lens as an antenna: its far field, its tolerance or its scan, the bench traced again as they need
         const el = getEl(args.id);
@@ -242,13 +248,13 @@ export function workerMain() {
         figsFor(args.figs);
         out = { key: args.key, any: true, rest: traceKeyRestNow(), T: surfsNoted(lastTrace), ms: lastTraceMs, V: [...VSRC.values()] };
       } else if (kind === 'closeup') {
-        const srcs = popSources(), key = popKeyOf(lastTrace.beams, srcs);
-        if (bench.key !== key) bench = { key, R: popRun(lastTrace.beams, srcs, {}) };
+        const srcs = popSources(), key = popKeyOf(shownBeams(), srcs);
+        if (bench.key !== key) bench = { key, R: popRun(shownBeams(), srcs, {}) };
         if (key === args.key) { out = closeupImage(bench.R.segs, args.view, args.step, args.log); transfer.push(out.img.data.buffer); }
         else out = { mismatch: true };      } else if (kind === 'run') {
         // the bench's field run, without the bench's drawing of it (for the 3D view's render workers)
-        const srcs = popSources(), key = popKeyOf(lastTrace.beams, srcs);
-        if (bench.key !== key) bench = { key, R: popRun(lastTrace.beams, srcs, {}) };
+        const srcs = popSources(), key = popKeyOf(shownBeams(), srcs);
+        if (bench.key !== key) bench = { key, R: popRun(shownBeams(), srcs, {}) };
         // (never its drawing: a run kept from a 'bench' job has handed its drawn slices to the page already, and sending
         // them again failed the worker, DataCloneError, after which the page did every field itself)
         out = { key, R: fwPackRun(bench.R, transfer, true) };
@@ -257,16 +263,16 @@ export function workerMain() {
       } else if (kind === 'volpart') {
         // a render worker's share of the 3D field: the segments' starting fields as the field worker
         // worked them out, carried on from there, here
-        const srcs = popSources(), key = popKeyOf(lastTrace.beams, srcs);
+        const srcs = popSources(), key = popKeyOf(shownBeams(), srcs);
         if (key !== args.key) out = { mismatch: true };
         else {
-          const segs = args.segs.map(q => { const b = lastTrace.beams[q.i]; return Object.assign({}, q, { b, src: getEl(q.src), leg: legAlong(q.eng === '2d' ? popLeg2(q.F0) : popLeg(q.F0), b) }); });
+          const segs = args.segs.map(q => { const b = shownBeams()[q.i]; return Object.assign({}, q, { b, src: getEl(q.src), leg: legAlong(q.eng === '2d' ? popLeg2(q.F0) : popLeg(q.F0), b) }); });
           out = volData(segs, args.tab, args.bb, new Map(args.only));
           for (const v of out.segs) transfer.push(v.I.buffer, v.ts.buffer, v.rmax.buffer, v.pack.buffer);
         }
       } else if (kind === 'vol3d') {
-        const srcs = popSources(), key = popKeyOf(lastTrace.beams, srcs);
-        if (bench.key !== key) bench = { key, R: popRun(lastTrace.beams, srcs, {}) };
+        const srcs = popSources(), key = popKeyOf(shownBeams(), srcs);
+        if (bench.key !== key) bench = { key, R: popRun(shownBeams(), srcs, {}) };
         if (key === args.key) {
           // one share of a pooled job, or all of it
           out = Object.assign(volData(bench.R.segs, args.tab, args.bb, null), { cut: runLeftOut(bench.R), said: runSaid(bench.R) });
@@ -296,7 +302,7 @@ export function workerMain() {
       // (a trap this worker has solved before, a step come back to: sent again as it is)
       const tk = trapKeyOf(J.key);
       if (kind === 'trap' && trapKept.has(tk)) { self.postMessage({ id, ok: true, out: { key: J.key, T: trapKept.get(tk) } }); return; }
-      const R = popRun(lastTrace.beams, J.srcs, { keep: J.keep, bare: true });
+      const R = popRun(J.beams, J.srcs, { keep: J.keep, bare: true });
       if (kind === 'trap') { const T = particleTrapRaw(el, R); trapKeep(tk, T); self.postMessage({ id, ok: true, out: { key: J.key, T } }); return; }
       // (an answer this worker has worked out before, a state come back to: sent again as it is)
       // (a sweep's step solved ahead on a bench slow to trace: the step traced again here with its answer, and sent with it)

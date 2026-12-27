@@ -80,6 +80,30 @@ on 12d283e's page, but for FB-49. Marks, of 7: start 5.9, find 5.3, clear 4.1, t
 - **FB-49** use, not reproduced: a glass suggestion clicked in the search leaves the old glass until Return. (B12S)
 - FB-18 also: SiO2 is offered at 10.6 µm, where it absorbs, with no word of it. (B6P)
 
+Parts C, D and E, 27 Dec 2026, at d7c616f5 (19 visits besides the pilot's: 13 done, 6 partly). All but FB-62 **reproduced** by another agent on 12d283e's page. Marks: start 5.9, find
+5.0, clear 4.1, trust 4.3, again 5.1. Every export reads back right (R to 0.0002 points). Met again: FB-37 and FB-48 eight times each, FB-36 six, FB-47 four.
+FB-4 timed, longest hold of the page: Optimise at 40 layers to 45° 10.0 s, needle on an edge 13.1 s, Choose materials 10.6 s (over 100 s in all).
+- **FB-54** lost. A search puts its result over whatever is open when it ends: Choose materials on 21 layers, the V-coat example opened meanwhile, and the V-coat becomes 21 layers under its
+  own name. Edits made meanwhile go too. (C4D)
+- **FB-55** use. A redraw during a search makes its buttons live again, so a second can be started; no Stop. (C4D)
+- **FB-56** number. An edge's limits are judged at sample points inside their range, not to its ends: the long-pass example's R min 450-588 nm reads 71.64, right 70.70. (E3E)
+- **FB-57** number. A limit set by hand changes its meaning with the target: R mean ≤ 0.3 becomes ≥ 0.3 for a reflector, in the drawing note too. (E6D)
+- **FB-58** number. Needle and Choose materials tell of a merit from coarser samples than the page's. (C2E, C3S, C4D, C5E, C6P)
+- **FB-59** number. Exported layers lose their material ("n 1.46", not SiO2); "JEKray version 1" is the file format's. (E5P)  **FB-60** number. A yield under 1% reads "3.50×10⁻¹ %". (D1P)
+- **FB-61** use. A limit's wavelengths cannot be set, nor the gap round an edge: 460-570 and 630-750 wanted, 460-588 and 612-750 ordered. (E3E, C6P)
+- **FB-62** use. The PDF draws the limit on R mean as a line across the band, so a mirror that passes looks as if it failed. (E8P; from the visit's PDF and the code)
+- **FB-63** use. With FB-22: the note does not say that T is into the substrate, nor the abrasion class; page 1 does not name the materials; no witness wanted is not said; only R is to be measured
+  though T is a limit. (E3E, E7E, E8P)
+- **FB-64** use. A tilted splitter judged on the mean says nothing of s against p (67/33) in Make it, the note or the PDF; no s and p curves against wavelength. (C5E)
+- **FB-65** use. "As good as a needle can make it" is said of one layer at 1.4%, where two more by hand do far better; layers of 2 to 5 nm go in unsaid. (C2E, C5E)
+- **FB-66** use. The yield does not say that its limits are automatic ones. (C1P, C3S, D1P, D3S)
+- **FB-67** use. Tolerance: σ is not explained; over 2000 runs is cut unsaid; the draw is fixed and no uncertainty given (84.5% of 200 runs, 89.1% of 2000); the plot has the 5th and 95th
+  percentiles, the table nine in ten; the plot's axis never goes below 0.5%. (D1P, D2E, D3S, D5E)
+- **FB-68** use. The field is under Tolerance; a peak on a boundary is put down to one of its layers alone; the other interfaces are not listed. (D4P)
+- **FB-69** use. A material changed keeps the nm, so a quarter wave is lost; touching layers of one material are not said to be one. (C1P, C3S, C4D, E2P)
+- **FB-70** use. Small: Band from above Band to moves it unsaid; R mean in Make it is over the angles too, unsaid; automatic limits loosen as the design worsens; the Durability box is cut off;
+  exports leave out the medium, and CSV comes as a zip; no picture of a plot. (C2E, C4D, E4S, E5P, E6D, E7E)
+
 Met by the agent that checked the first repairs:
 - **FB-50** number. From 28 layers the PDF's page 1 sends the maker to page 2 for the curves, which are on page 3 or later.
 - **FB-51** number. Where the glass has no index Make it says that the design misses 3 limits, and the PDF is made as an order reading "<= —".

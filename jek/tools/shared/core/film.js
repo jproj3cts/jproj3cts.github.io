@@ -1,8 +1,8 @@
 import { coatPreset, qwot } from './coatings.js';
-import { COAT_POINTS, coatAngles, coatCurve, coatNs, coatSpec, coatToStack, coatWant } from './coatdesign.js';
+import { coatAngles, coatCurve, coatKnown, coatSpec, coatToStack, coatWant } from './coatdesign.js';
 import { METAL_NK } from './metals.js';
 import { CATALOG } from './glass-catalog.js';
-import { catalogIndex, catalogN, catalogRange, glassAlpha, transRange } from './glass-cat.js';
+import { catalogIndex, catalogN, catalogRange, glassAlpha, rangeWords, transRange } from './glass-cat.js';
 import { normFilmTol } from './film-tol.js';
 import { normMake } from './film-make.js';
 
@@ -87,8 +87,10 @@ export function newFilm(name) {
   return normFilm({ name: name || 'Untitled coating', spec: { target: 'ar', lo: 450, hi: 650, design: 550 }, layers: coatPreset('mgf2', 550) });
 }
 /* the substrate's index at nm where it has one, else not a number: past a glass's own resonances its formula gives none
-   (n squared under 0), or one no material has (over 20, beside a resonance) */
+   (n squared under 0), or one no material has (over 20, beside a resonance); and where an infrared material is opaque
+   (FILM_CLEAR) what its formula gives is no index of it, and no light gets into it to judge a coating by */
 export function subIndexOr(sub, nm) {
+  if (!subClear(sub, nm)) return NaN;
   const row = sub && sub.glass && !FILM_GLASSES[sub.glass] ? CATALOG[sub.glass] : null, n = row ? catalogIndex(row, nm / 1000, true) : subIndex(sub, nm);
   return n >= 1 && n <= 20 ? n : NaN;
 }
@@ -102,8 +104,19 @@ export function filmSpec(f) {
   if (s.sub.glass) out.ns = nsAt(s.design);
   return out;
 }
-/* whether the substrate has an index at every wavelength the band's figures are read at */
-export const specKnown = spec => { for (let i = 0; i < COAT_POINTS; i++) if (!isFinite(coatNs(spec, spec.lo + (spec.hi - spec.lo) * i / (COAT_POINTS - 1)))) return false; return isFinite(spec.ns); };
+/* whether the substrate has an index at λ₀ and at every wavelength the band's figures are read at: without it there are no
+   figures, no limit is met, and nothing is optimised, toleranced or sent to a maker */
+export const specKnown = spec => coatKnown(spec);
+/* why the substrate has no index to go by at nm: opaque there, or its formula gives none */
+export const subNoIndex = (sub, nm) => (sub && FILM_CLEAR[sub.glass] && !subClear(sub, nm) ? 'not transparent at ' : 'no index at ') + +(+nm).toPrecision(9) + ' nm';
+/* why a coating has no figures (specKnown), in words; nothing when it has them */
+export function noFigures(f, spec) {
+  const s = f.spec, r = FILM_CLEAR[s.sub.glass], nm = v => +(+v).toPrecision(9);
+  if (specKnown(spec)) return '';
+  if (r && !subClear(s.sub, s.design)) return s.sub.glass + ' is not transparent at ' + nm(s.design) + ' nm (it is over ' + rangeWords(r) + ')';
+  if (r && !(subClear(s.sub, s.lo) && subClear(s.sub, s.hi))) return s.sub.glass + ' is transparent over ' + rangeWords(r) + ' only, and the band runs ' + nm(s.lo) + '\u2013' + nm(s.hi) + ' nm';
+  return s.sub.glass + '\u2019s formula gives no index at some of these wavelengths';
+}
 /* a substrate in words: its glass, or its index */
 export const subLabelOf = sub => (sub && sub.glass ? sub.glass : 'n ' + (+(sub && sub.n) || 1.5));
 /* the presets: a starting stack for the design wavelength */

@@ -4,6 +4,7 @@ import { track } from '../../../shared/io/usage.js';
 import { film, filmTolResult, filmYieldResult } from '../ui/designer.js';
 import { toast } from '../ui/bar.js';
 import { downloadBlob, filmFileName } from './files.js';
+import { filmSpec, noFigures } from '../../../shared/core/film.js';
 import { filmSpecRecs } from '../../../shared/io/film-pages.js';
 
 /* ==========================================================================
@@ -19,6 +20,8 @@ export const filmSpecPdf = (f, o) => {
 /* Make it › Coating specification (PDF): JEKrayPro's */
 export async function saveFilmSpec() {
   if (!designPro('make a coating specification')) return false;
+  const none = noFigures(film, filmSpec(film));
+  if (none) { toast(none + ': there is no specification to send', true); return false; }
   try {
     const name = filmFileName(film.name + ' coating specification', 'pdf');
     downloadBlob(name, await filmSpecPdf(film));

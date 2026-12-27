@@ -1,6 +1,6 @@
 import { COAT_MATERIALS, qwot } from '../core/coatings.js';
 import { METAL_NAMES, metalNK } from '../core/metals.js';
-import { FILM_TARGETS, filmCurves, filmSpec, subLabelOf } from '../core/film.js';
+import { FILM_TARGETS, filmCurves, filmSpec, noFigures, subLabelOf, subNoIndex } from '../core/film.js';
 import { MAKE_DURABILITY, drawingNote, limText, makeLimits } from '../core/film-make.js';
 
 /* ==========================================================================
@@ -87,9 +87,11 @@ export function filmSpecRecs(PageContext, f, o) {
   shead(pg, 'Coating and substrate');
   stable(pg, [{ label: 'Item', w: 170 }, { label: 'Requirement', w: 329 }], [
     ['Coating', FILM_TARGETS[s.target] + ', ' + f.layers.length + (f.layers.length === 1 ? ' layer' : ' layers') + ' (design on page 2)'],
-    ['Substrate', subLabelOf(f.spec.sub) + (isFinite(s.ns) ? ', n = ' + s.ns.toFixed(4) + ' at ' + s.design + ' nm' + (s.nsAt && s.hi > s.lo && isFinite(s.nsAt(s.lo)) && isFinite(s.nsAt(s.hi)) ? ', ' + s.nsAt(s.lo).toFixed(4) + ' to ' + s.nsAt(s.hi).toFixed(4) + ' over ' + s.lo + '–' + s.hi + ' nm' : '') : ', no index at ' + s.design + ' nm')], ['Incident medium', 'n = ' + s.n0]]);
+    ['Substrate', subLabelOf(f.spec.sub) + (isFinite(s.ns) ? ', n = ' + s.ns.toFixed(4) + ' at ' + s.design + ' nm' + (s.nsAt && s.hi > s.lo && isFinite(s.nsAt(s.lo)) && isFinite(s.nsAt(s.hi)) ? ', ' + s.nsAt(s.lo).toFixed(4) + ' to ' + s.nsAt(s.hi).toFixed(4) + ' over ' + s.lo + '–' + s.hi + ' nm' : '') : ', ' + subNoIndex(f.spec.sub, s.design))], ['Incident medium', 'n = ' + s.n0]]);
   shead(pg, 'Performance');
   spara(pg, 'One coated surface at ' + angles + ' angle of incidence, ' + pol + ' polarisation: its reflectance R, and its transmittance T into the substrate. The coating is accepted when each limit below is met over its band.');
+  const none = noFigures(f, s);
+  if (none) spara(pg, none + ': the design has no figures, and meets no limit.');
   pg.y += 4;
   const rows = makeLimits(f, s, M);
   stable(pg, [{ label: 'Quantity', w: 150 }, { label: 'Band', w: 120 }, { label: 'Limit', w: 90, align: 'right', mono: true }, { label: 'Design gives', w: 90, align: 'right', mono: true }, { label: '', w: 49 }],
@@ -117,7 +119,7 @@ export function filmSpecRecs(PageContext, f, o) {
   splot(pg, FP_M + 259, 240, 190, { title: 'Reflectance against angle at ' + s.design + ' nm', xTitle: 'angle of incidence (deg)', yTitle: 'R (%)', xr: [0, 89], yr: [0, 100],
     series: [{ label: 'Rs', ink: '#0077a8', xs: C.A.degs, ys: C.A.s.map(v => 100 * v) }, { label: 'Rp', ink: '#d9531e', xs: C.A.degs, ys: C.A.p.map(v => 100 * v) }] });
   pg.y += 222;
-  const T = o.tol || null;
+  const T = none ? null : o.tol || null;
   if (T) {
     shead(pg, 'Tolerance', 130);
     spara(pg, 'Each layer’s thickness off by a normal error of σ = ' + T.tol.sigma + (T.tol.kind === 'rel' ? '% of the layer' : ' nm') + ', over ' + T.tol.runs + ' runs, at ' + s.theta0 + '°. 9 runs in 10: the value nine runs in ten do as well as or better than.');

@@ -1,7 +1,7 @@
 import { h } from '../../../shared/ui/dom.js';
 import { appHooks } from '../../../shared/core/app-hooks.js';
 import { proMark } from '../../../shared/ui/pro.js';
-import { FILM_TARGETS, subLabelOf } from '../../../shared/core/film.js';
+import { FILM_TARGETS, noFigures, subLabelOf, subNoIndex } from '../../../shared/core/film.js';
 import { MAKE_DURABILITY, drawingNote, limText, makeLimits } from '../../../shared/core/film-make.js';
 import { edit, film } from './designer.js';
 import { saveFilmSpec } from '../io/film-spec.js';
@@ -31,7 +31,7 @@ export function makeCards(spec) {
   const M = film.make;
   const sub = h('table', { class: 'film-props film-mk' }, h('tbody', null,
     mkRow('Coating', h('span', null, FILM_TARGETS[spec.target] + ', ' + film.layers.length + (film.layers.length === 1 ? ' layer' : ' layers'))),
-    mkRow('Substrate', h('span', null, subLabelOf(film.spec.sub) + (isFinite(spec.ns) ? ', n = ' + spec.ns.toFixed(4) + ' at ' + spec.design + ' nm' : ', no index at ' + spec.design + ' nm')))));
+    mkRow('Substrate', h('span', null, subLabelOf(film.spec.sub) + (isFinite(spec.ns) ? ', n = ' + spec.ns.toFixed(4) + ' at ' + spec.design + ' nm' : ', ' + subNoIndex(film.spec.sub, spec.design))))));
   const rows = makeLimits(film, spec, M);
   const lim = h('table', { class: 'film-results film-limits', id: 'filmLimits' },
     h('thead', null, h('tr', null, ...['Quantity', 'Band', 'Limit (%)', 'Design gives (%)', ''].map((t, k) => h('th', { scope: 'col', class: k >= 2 ? 'n' : null }, t)))),
@@ -47,9 +47,10 @@ export function makeCards(spec) {
     mkRow('Witness sample', h('label', { class: 'film-chk' }, h('input', { type: 'checkbox', checked: M.witness ? '' : null, onchange: e => edit(f => { f.make.witness = e.target.checked; }) }), ' measure it and send the curve'))));
   const pdf = proMark(h('button', { class: 'rt-btn primary', type: 'button', id: 'filmSpecPdf', title: 'The order and the design behind it, as a PDF to send to the maker' }, 'Coating specification (PDF)'), 'make a coating specification');
   pdf.addEventListener('click', () => saveFilmSpec());
-  const misses = rows.filter(r => !r.ok).length;
+  const none = noFigures(film, spec), misses = none ? 0 : rows.filter(r => !r.ok).length;
   const out = mkPart('Files for the maker',
     h('p', { class: 'rt-lsub' }, 'The specification is the coating and its substrate, the performance it is accepted against, durability and how it is checked, with the design (layers, curves, tolerance) from its second page. The data gives the design curves to compare the coater’s measurements with.'),
+    none ? h('p', { class: 'film-warn', id: 'filmNoSpec' }, none + ': the design has no figures to judge the limits by, so there is no specification to send.') : null,
     misses ? h('p', { class: 'film-warn' }, misses === 1 ? 'The design misses one of the limits: change the design, or the limit, before sending it.' : 'The design misses ' + misses + ' of the limits: change the design, or the limits, before sending it.') : null,
     h('div', { class: 'film-tools' }, pdf, h('button', { class: 'rt-btn', type: 'button', onclick: () => document.getElementById('btnExportData').click() }, 'Design data…')));
   // the note for the part's optical drawing (ISO 10110-9's way of marking a coating), to copy

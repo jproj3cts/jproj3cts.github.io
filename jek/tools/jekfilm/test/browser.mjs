@@ -107,6 +107,20 @@ export async function check(pw, base, shots) {
         });
         ok('No index in the band: said, and nothing printed as a number', none.warn && [...none.figs, ...none.design].every(t => t === '—') && /Merit — /.test(none.foot) && !none.run && none.limits.every(v => v === '') && /≤ — %/.test(none.note) && none.csv === '380,,0' && !none.nan, JSON.stringify(none));
       }
+      // an opaque substrate, in the band or at λ₀ alone: the same, and the optimiser, the run and the PDF each say why and do nothing
+      for (const [lo, hi, design] of [[450, 650, 550], [8000, 12000, 550], [1500, 3000, 2500]]) {
+        const r = await p.evaluate(async ([lo, hi, design]) => {
+          const J = window.JEKfilm, was = J.film(), out = {}, cells = s => [...document.querySelectorAll(s)].map(x => x.textContent), said = () => document.getElementById('filmToast').textContent;
+          J.load({ format: 'jekfilm', version: 1, name: 'Ge', spec: { target: 'ar', sub: { glass: 'Germanium' }, lo, hi, design }, layers: [{ n: 2.2, d: 62.5 }] });
+          J.tab('design'); out.warn = document.getElementById('filmNoIndex').textContent; out.figs = cells('#filmFigures td.mono, #filmAngleFigures td.mono'); out.foot = document.querySelector('#filmFigures tfoot').textContent;
+          out.opt = J.optimise(); out.toasts = [said()]; J.tab('tolerance'); out.run = J.tolerance(); out.toasts.push(said());
+          J.tab('make'); out.met = cells('.film-met'); out.why = (document.getElementById('filmNoSpec') || {}).textContent; out.misses = /misses/.test(document.getElementById('filmBody').innerText);
+          document.getElementById('filmSpecPdf').click(); await new Promise(res => setTimeout(res, 300)); out.toasts.push(said());
+          J.load(was); return out;
+        }, [lo, hi, design]);
+        ok('Germanium, ' + lo + '–' + hi + ' nm at ' + design + ' nm: no figure, no limit met or missed, no optimiser, run or PDF, and why', /Germanium is (not )?transparent.*no figures/.test(r.warn) && r.figs.every(t => t === '—') && /Merit — /.test(r.foot) && !r.opt && !r.run
+          && r.met.every(t => t === '—') && /Germanium/.test(r.why || '') && !r.misses && r.toasts.every(t => /Germanium is .*: there is no/.test(t)), JSON.stringify(r));
+      }
       const pdf = await p.evaluate(async () => await (await window.JEKfilm.specPdf({ raw: true })).text());
       ok('The coating specification: a two-page PDF with the order and the design', /^%PDF-1\.4/.test(pdf) && (pdf.match(/\/Type\s*\/Page\b/g) || []).length === 2 && pdf.includes('(Coating specification)') && pdf.includes('(Performance)') && pdf.includes('(Layers, from the incident medium to the substrate)') && pdf.includes('(Coating and substrate)') && pdf.includes('(Durability)') && pdf.includes('(Drawing note)'), pdf.slice(0, 80));
       await p.click('#tabDesign'); await p.waitForTimeout(100);

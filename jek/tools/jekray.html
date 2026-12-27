@@ -16493,6 +16493,8 @@ function coatMerit(layers, spec, nW = 41, nA = 5) {
 /* the wavelengths across the band that every figure and curve of a coating is read at (its mean, largest and least, the
    limits of JEKfilm's Make it, its tolerance runs), so one figure is the same wherever it is shown */
 const COAT_POINTS = 121;
+/* whether the substrate has an index at λ₀ and at every wavelength the band's figures are read at */
+const coatKnown = spec => { for (let i = 0; i < COAT_POINTS; i++) if (!isFinite(coatNs(spec, spec.lo + (spec.hi - spec.lo) * i / (COAT_POINTS - 1)))) return false; return isFinite(spec.ns); };
 /* the reflectance across the band at an angle (degrees), N points: { nms, R } */
 function coatCurve(layers, spec, deg, N = COAT_POINTS) {
   const ci = Math.cos((deg || 0) * Math.PI / 180), nms = [], R = [];
@@ -95141,11 +95143,13 @@ const pctIn = (v, dp) => +Math.min(100, Math.max(0, v)).toFixed(dp);
 const up = v => { if (Number.isNaN(v)) return NaN; if (!(v > 1e-9)) return 0.01; const e = Math.floor(Math.log10(v)) - 1; return pctIn(e < 0 ? Math.ceil(v * Math.pow(10, -e) - 1e-9) / Math.pow(10, -e) : Math.ceil(v), Math.max(0, -e)); };
 const down = v => pctIn(Math.floor(v * 10 + 1e-6) / 10, 1);
 const mean = a => a.reduce((x, y) => x + y, 0) / (a.length || 1);
-/* the requirement rows for the coating: [{ key, q ('R' | 'T'), label, op ('le' | 'ge'), value, auto, design, ok, where }] */
+/* (no index of the substrate somewhere in the band or at λ₀: nothing the design gives, no default, and no limit met)
+   the requirement rows for the coating: [{ key, q ('R' | 'T'), label, op ('le' | 'ge'), value, auto, design, ok, where }] */
 function makeLimits(f, spec, make) {
   const L = f.layers, pc = v => 100 * v, set = (make && make.limits) || {};
-  const rows = [];
+  const rows = [], known = coatKnown(spec);
   const row = (key, label, op, design, dflt, where) => {
+    if (!known) design = dflt = NaN;
     const value = set[key] !== undefined ? set[key] : dflt;
     rows.push({ key, q: label[0], label, op, value, auto: set[key] === undefined, design, ok: op === 'le' ? design <= value + 1e-9 : design >= value - 1e-9, where });
   };
@@ -95299,8 +95303,10 @@ function newFilm(name) {
   return normFilm({ name: name || 'Untitled coating', spec: { target: 'ar', lo: 450, hi: 650, design: 550 }, layers: coatPreset('mgf2', 550) });
 }
 /* the substrate's index at nm where it has one, else not a number: past a glass's own resonances its formula gives none
-   (n squared under 0), or one no material has (over 20, beside a resonance) */
+   (n squared under 0), or one no material has (over 20, beside a resonance); and where an infrared material is opaque
+   (FILM_CLEAR) what its formula gives is no index of it, and no light gets into it to judge a coating by */
 function subIndexOr(sub, nm) {
+  if (!subClear(sub, nm)) return NaN;
   const row = sub && sub.glass && !FILM_GLASSES[sub.glass] ? CATALOG[sub.glass] : null, n = row ? catalogIndex(row, nm / 1000, true) : subIndex(sub, nm);
   return n >= 1 && n <= 20 ? n : NaN;
 }
@@ -95314,8 +95320,19 @@ function filmSpec(f) {
   if (s.sub.glass) out.ns = nsAt(s.design);
   return out;
 }
-/* whether the substrate has an index at every wavelength the band's figures are read at */
-const specKnown = spec => { for (let i = 0; i < COAT_POINTS; i++) if (!isFinite(coatNs(spec, spec.lo + (spec.hi - spec.lo) * i / (COAT_POINTS - 1)))) return false; return isFinite(spec.ns); };
+/* whether the substrate has an index at λ₀ and at every wavelength the band's figures are read at: without it there are no
+   figures, no limit is met, and nothing is optimised, toleranced or sent to a maker */
+const specKnown = spec => coatKnown(spec);
+/* why the substrate has no index to go by at nm: opaque there, or its formula gives none */
+const subNoIndex = (sub, nm) => (sub && FILM_CLEAR[sub.glass] && !subClear(sub, nm) ? 'not transparent at ' : 'no index at ') + +(+nm).toPrecision(9) + ' nm';
+/* why a coating has no figures (specKnown), in words; nothing when it has them */
+function noFigures(f, spec) {
+  const s = f.spec, r = FILM_CLEAR[s.sub.glass], nm = v => +(+v).toPrecision(9);
+  if (specKnown(spec)) return '';
+  if (r && !subClear(s.sub, s.design)) return s.sub.glass + ' is not transparent at ' + nm(s.design) + ' nm (it is over ' + rangeWords(r) + ')';
+  if (r && !(subClear(s.sub, s.lo) && subClear(s.sub, s.hi))) return s.sub.glass + ' is transparent over ' + rangeWords(r) + ' only, and the band runs ' + nm(s.lo) + '\u2013' + nm(s.hi) + ' nm';
+  return s.sub.glass + '\u2019s formula gives no index at some of these wavelengths';
+}
 /* a substrate in words: its glass, or its index */
 const subLabelOf = sub => (sub && sub.glass ? sub.glass : 'n ' + (+(sub && sub.n) || 1.5));
 /* the presets: a starting stack for the design wavelength */
@@ -95431,9 +95448,11 @@ function filmSpecRecs(PageContext, f, o) {
   shead(pg, 'Coating and substrate');
   stable(pg, [{ label: 'Item', w: 170 }, { label: 'Requirement', w: 329 }], [
     ['Coating', FILM_TARGETS[s.target] + ', ' + f.layers.length + (f.layers.length === 1 ? ' layer' : ' layers') + ' (design on page 2)'],
-    ['Substrate', subLabelOf(f.spec.sub) + (isFinite(s.ns) ? ', n = ' + s.ns.toFixed(4) + ' at ' + s.design + ' nm' + (s.nsAt && s.hi > s.lo && isFinite(s.nsAt(s.lo)) && isFinite(s.nsAt(s.hi)) ? ', ' + s.nsAt(s.lo).toFixed(4) + ' to ' + s.nsAt(s.hi).toFixed(4) + ' over ' + s.lo + '–' + s.hi + ' nm' : '') : ', no index at ' + s.design + ' nm')], ['Incident medium', 'n = ' + s.n0]]);
+    ['Substrate', subLabelOf(f.spec.sub) + (isFinite(s.ns) ? ', n = ' + s.ns.toFixed(4) + ' at ' + s.design + ' nm' + (s.nsAt && s.hi > s.lo && isFinite(s.nsAt(s.lo)) && isFinite(s.nsAt(s.hi)) ? ', ' + s.nsAt(s.lo).toFixed(4) + ' to ' + s.nsAt(s.hi).toFixed(4) + ' over ' + s.lo + '–' + s.hi + ' nm' : '') : ', ' + subNoIndex(f.spec.sub, s.design))], ['Incident medium', 'n = ' + s.n0]]);
   shead(pg, 'Performance');
   spara(pg, 'One coated surface at ' + angles + ' angle of incidence, ' + pol + ' polarisation: its reflectance R, and its transmittance T into the substrate. The coating is accepted when each limit below is met over its band.');
+  const none = noFigures(f, s);
+  if (none) spara(pg, none + ': the design has no figures, and meets no limit.');
   pg.y += 4;
   const rows = makeLimits(f, s, M);
   stable(pg, [{ label: 'Quantity', w: 150 }, { label: 'Band', w: 120 }, { label: 'Limit', w: 90, align: 'right', mono: true }, { label: 'Design gives', w: 90, align: 'right', mono: true }, { label: '', w: 49 }],
@@ -95461,7 +95480,7 @@ function filmSpecRecs(PageContext, f, o) {
   splot(pg, FP_M + 259, 240, 190, { title: 'Reflectance against angle at ' + s.design + ' nm', xTitle: 'angle of incidence (deg)', yTitle: 'R (%)', xr: [0, 89], yr: [0, 100],
     series: [{ label: 'Rs', ink: '#0077a8', xs: C.A.degs, ys: C.A.s.map(v => 100 * v) }, { label: 'Rp', ink: '#d9531e', xs: C.A.degs, ys: C.A.p.map(v => 100 * v) }] });
   pg.y += 222;
-  const T = o.tol || null;
+  const T = none ? null : o.tol || null;
   if (T) {
     shead(pg, 'Tolerance', 130);
     spara(pg, 'Each layer’s thickness off by a normal error of σ = ' + T.tol.sigma + (T.tol.kind === 'rel' ? '% of the layer' : ' nm') + ', over ' + T.tol.runs + ' runs, at ' + s.theta0 + '°. 9 runs in 10: the value nine runs in ten do as well as or better than.');

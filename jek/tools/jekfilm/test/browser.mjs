@@ -317,8 +317,12 @@ export async function check(pw, base, shots) {
         const r = await p.evaluate(async ([c, kind]) => { const J = window.JEKfilm; J.load(c); J.tab('design'); const run = kind === 'optimise' ? J.optimise() : J.search(kind), i = document.getElementById('filmName'); i.value = 'Renamed'; i.dispatchEvent(new Event('change')); await run; const f = J.film(), out = [f.layers, f.name]; J.undo(); out.push(J.film().layers, J.film().name); return out; }, [c, kind]);
         if (!(near(r[0], want[kind]) && r[1] === 'Renamed' && r[3] === 'Renamed' && JSON.stringify(r[2]) === JSON.stringify(c.layers))) ends.push([kind, r, want[kind]]);
       }
+      for (const kind of ['optimise', 'needle', 'materials']) {
+        const m = await p.evaluate(async ([c, kind]) => { const J = window.JEKfilm, foot = () => /^Merit (\S+)/.exec(document.querySelector('#filmFigures tfoot').textContent)[1]; J.load(c); J.tab('design'); const was = foot(); await (kind === 'optimise' ? J.optimise() : J.search(kind)); return [document.getElementById('filmToast').textContent, was, foot()]; }, [stack(6, { theta: 20 }), kind]);
+        if (!m[0].startsWith('Merit ' + m[1] + ' to ' + m[2])) ends.push(m);
+      }
       const r = await p.evaluate(async c => { const J = window.JEKfilm; J.load(c); J.tab('tolerance'); await J.tolerance(); return [J.yield(), document.querySelectorAll('#filmTolTable tbody tr').length]; }, c); if (!(near(r[0], Y) && r[1] === 3)) ends.push(['tolerance', r, Y]);
-      ok('Each to its end (' + how + '): what the sums come to straight through, as one step of Undo, on a coating renamed meanwhile too', !ends.length, JSON.stringify(ends));
+      ok('Each to its end (' + how + '): what the sums come to straight through, as one step of Undo, on a coating renamed meanwhile too, and the merits told are the page’s', !ends.length, JSON.stringify(ends));
       // another coating opened, or the coating changed, while it runs: nothing is put in, and it is said
       const lost = [];
       for (const [what, change] of [['opened', () => window.JEKfilm.example('vcoat-1064')], ['λ₀', () => { const i = document.querySelector('[aria-label="Design wavelength (nm)"]'); i.value = '1000'; i.dispatchEvent(new Event('change')); }], ['a layer', () => document.querySelector('[aria-label="Remove layer 2"]').click()]]) {

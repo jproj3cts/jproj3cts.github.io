@@ -309,3 +309,12 @@ test('an edge’s limits are judged to the ends of the wavelengths they name, in
     assert.ok(rows.every((r, i) => drawingNote(f, s, f.make)[i + 1].includes(r.on[0] + ' nm ≤ λ ≤ ' + r.on[1] + ' nm')), said);
   }
 });
+test('the needle and the choice of materials tell the merit the page shows, before, after and on the way', async () => {
+  const { materialSteps, needleSteps } = await import('../../src/core/film-opt.js');
+  for (const spec of [{ lo: 400, hi: 800, theta: 40 }, { target: 'edge', edge: 560, lo: 450, hi: 700 }, { target: 'split', lo: 500, hi: 600 }]) for (const search of [needleSteps, materialSteps]) {
+    const f = F.normFilm({ spec, layers: [{ n: 1.38, d: 60 }, { n: 2.1, d: 130 }, { n: 1.46, d: 80 }] }), s = F.filmSpec(f), steps = search(f.layers, s), told = new Set();
+    let q; while (!(q = steps.next()).done) told.add(q.value.merit);
+    assert.equal(q.value.before, CD.coatMerit(f.layers, s)); assert.equal(q.value.after, CD.coatMerit(q.value.layers, s)); assert.ok(told.has(q.value.before) && [...told].every(m => m > 0), 'before, on the way');
+    assert.ok(q.value.after < q.value.before);
+  }
+});

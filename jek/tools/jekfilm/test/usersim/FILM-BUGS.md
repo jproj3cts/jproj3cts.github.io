@@ -32,3 +32,24 @@ FB-7: `183.5 nm` and `1 000` go too; λ₀ -5 becomes 100, an angle of 95 become
   its curve flat on the axis.
 - **FB-13** number. Emptying a limit's box in Make it sets the limit to 0 rather than back to the design's.
 - **FB-14** number. The help says a coating "behaves the same on a JEKray bench": with FB-6 that is not exact, as the bench takes the glass's index at each wavelength.
+
+## Notes from visits, to be reproduced
+
+Pilot, 27 Dec 2026, at d7c616f5: A2P B1S B10E E1E. FB-1 met by B10E (at 38° p: R + T = 110%, Absorbed 0), FB-6 by A2P and B1S, FB-9 by A2P, FB-10 by B1S,
+FB-12 and FB-13 by E1E, all unprompted. Every R read agrees with `judge.py`.
+- **FB-15** lost. Opened or reloaded on Make it, the page's right side is blank until another tab is clicked and Make it again: the coating looks lost. (A2P,
+  twice in two; likely `setFilm` draws in `boot.js` before `wireMake` has put the cards in.)
+- **FB-16** use. λ₀ changed leaves the layers' nm as they were, so a quarter wave no longer is one (a V-coat fell to 0.517 QWOT and R rose to 6.5%), and nothing near the
+  figures says so. (B1S, E1E)
+- **FB-17** use. The V-coat preset's second layer is "Mid index (1.70)", which no coater can load; not at zero either (0.052% at 1064 nm). (A2P, E1E)
+- **FB-18** use, perhaps number. The films' indices are one constant each at every wavelength (SiO2 1.46 beside a silica substrate of 1.4496 at 1064 nm), said nowhere on the
+  page; the PDF heads them "n at 1064 nm". (A2P, E1E) The constants themselves: a decision for the owner.
+- **FB-19** use. A limit cannot be left out, and the automatic R mean limit (0.004%) goes to the coater as if asked for. (E1E)
+- **FB-20** use. No T min for an anti-reflection coating, only T mean. (E1E)
+- **FB-21** use. No limit at λ₀ itself: a laser-line coating is accepted on the band's mean and largest only. (A2P)
+- **FB-22** use. The PDF: "rho(lambda) <= " where the page has ρ(λ) ≤; 7.74e-3 beside 0.2; T mean 100.00 where it is 99.997; the drawing note is "to ISO 9211" with MIL-C-48497A under it;
+  no word on how T is checked; "n = 1", not air; nothing of which surfaces, or whether the layers bind the coater. (E1E)
+- **FB-23** use. "Substrate absorbs at λ₀: not held" is not understood. (A2P)
+- **FB-24** use. "In this browser" does not say that the work is kept, and has no tip. (A2P; JEKsuite's branch changes this line)
+- **FB-25** use. No air in the substrate list, and no way to turn the stack round. (B10E)
+- **FB-26** use. Total internal reflection is not said where it happens. (B10E)

@@ -22,7 +22,8 @@ import {
 } from '../engines/beam-tree.js';
 import { changed, toast } from './actions.js';
 import { checkpoint } from './tabs.js';
-import { TW, fieldWorker, fw2Ok, fwDrop, fwFieldsDrop, fwMismatch, fwProject, fwRequest, fwUnpackRun, midDrag } from '../page/workers.js';
+import { hooks } from '../core/hooks.js';
+import { TW, fieldWorker, fw2Ok, fwDrop, fwFieldsDrop, fwGiveUp, fwMismatch, fwProject, fwRequest, fwUnpackRun, midDrag } from '../page/workers.js';
 import { faceAsked, faceFieldGen, fieldAsked, popScreenState } from '../engines/pd-cavity.js';
 import { popScreenPrep } from '../engines/diffraction.js';
 import { fieldCardArg, fieldCardNote } from './field-card.js';
@@ -215,10 +216,10 @@ function popMidDrag() {
       popState.result = fwUnpackRun(o.R, beams); popState.key = o.key;
       popTaken(popState.result, beams, true);
       fieldCardNote(o);
-      if (!midDrag()) syncPanel();
+      if (!midDrag()) hooks.answered();
     }
     requestRender();
-  }).catch(() => { over(); requestRender(); });
+  }).catch(err => { fwGiveUp(err); over(); requestRender(); });
 }
 
 /* Runs the field a few tens of milliseconds at a time; a change to the bench restarts it */
@@ -253,8 +254,8 @@ export function schedulePop() {
         popState.result = fwUnpackRun(o.R, beams); popState.key = key;
         popTaken(popState.result, beams, midDrag());      // (the bench may have moved on to its next step before it is drawn)
         fieldCardNote(o);
-        requestRender(); syncPanel();
-      }).catch(() => { if (popState.job === job) popState.job = null; schedulePop(); });
+        hooks.answered();
+      }).catch(err => { fwGiveUp(err); if (popState.job === job) popState.job = null; schedulePop(); });
     }, 60);
     return;
   }

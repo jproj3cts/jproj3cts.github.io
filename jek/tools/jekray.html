@@ -3582,7 +3582,9 @@ const hooks = Object.assign(appHooks, {
   // how far a servo's loop or a drive's levels are, said as they go (engines/loop.js, elec.js; worker/main.js, for the bar)
   jobSaid() {},
   // the field worker, when the page has one
-  fieldWorker: () => null, fwRequest: () => Promise.reject(new Error('no field worker')), fwDrop() {}, fwMismatch() {},
+  fieldWorker: () => null, fwRequest: () => Promise.reject(new Error('no field worker')), fwDrop() {}, fwMismatch() {}, fwGiveUp() {},
+  // a worker's answer taken up: the panels and the bench drawn with it, in a turn of their own
+  answered: () => queueMicrotask(() => { hooks.syncPanel(); hooks.requestRender(); }),
   // the bench's accuracy set: the fields under way were for the old one
   accuracySet() {},
   // the bench linked to a cloud bench, or unlinked (io/cloud.js cloudLink): what goes with it (io/film-coats.js)
@@ -31123,8 +31125,9 @@ function renderSweepFrames(list, onDone) {
         job.part = 1; stepDone(job, i); holdCheck(job);        // (the step done: the whole predicted again)
       }
       finish(true);
-    })().catch(() => {
+    })().catch(err => {
       // the worker failed: start the rendering again on the page
+      fwGiveUp(err);
       if (!live()) return;
       sweepJob = null;
       list.forEach(([el, path], k) => setParam(el, path, saved[k]));
@@ -36903,8 +36906,8 @@ function askLevels() {
     if (FL.got.size > 20000) { FL.got.clear(); FL.cavs.clear(); }
     for (const l of list) FL.got.set(l.key, o.mw[l.at[0]][l.at[1]]);
     FL.gen++;                                       // the electronics read it again
-    hooks.syncPanel(); hooks.requestRender();
-  }).catch(() => { FL.asked = ''; FL.failed = true; FL.gen++; hooks.syncPanel(); hooks.requestRender(); });
+    hooks.answered();
+  }).catch(() => { FL.asked = ''; FL.failed = true; FL.gen++; hooks.answered(); });
   if (S) { for (const l of list) S.asked.add('level|' + l.key); S.owing.set('levels', P); }
 }
 /* the field worker's side: each state's detectors read from the field, with the bench set as the page had it */
@@ -37396,8 +37399,8 @@ function opticalSignals(drives, dets, wait) {
       else { drvKeep(key, { P: o.P, notes: o.notes }); DRV.landed = { sig, P: o.P, notes: o.notes }; }
       if (o.ms < DRV.HERE / 2 && DRV.slow === sig) DRV.slow = '';
       DRV.gen++;                                      // the electronics read it again
-      hooks.syncPanel(); hooks.requestRender();
-    }).catch(() => { if (DRV.asked === key) DRV.asked = ''; DRV.failed = true; DRV.gen++; hooks.syncPanel(); hooks.requestRender(); });
+      hooks.answered();
+    }).catch(() => { if (DRV.asked === key) DRV.asked = ''; DRV.failed = true; DRV.gen++; hooks.answered(); });
   }
   if (playing && DRV.landed && DRV.landed.sig === sig) return { P: DRV.landed.P, notes: DRV.landed.notes, old: true };
   return { P: new Map(dets.map(D => [detKey(D), pendingSig('W')])), notes: [] };
@@ -38164,7 +38167,7 @@ function steadyNow() {
   }
   if (STEADY.asked !== key && !(STEADY.asked && (hooks.playing() || viewTime() !== null))) {
     STEADY.asked = key;
-    const over = () => { if (STEADY.asked === key) STEADY.asked = ''; hooks.syncPanel(); hooks.requestRender(); }, base = lastTrace;
+    const over = () => { if (STEADY.asked === key) STEADY.asked = ''; hooks.answered(); }, base = lastTrace;
     hooks.fwRequest('steady', 'steady', { ids }).then(o => {
       if (o) { const R = o.R; STEADY.kept.set(key, R); if (R) STEADY.share = { gen: loadGen, of: shares(R, base) }; if (o.ms < STEADY.HERE / 2) STEADY.slow = -1; }
       over();
@@ -38823,8 +38826,8 @@ function askLoop(lkey) {
     if (loopSystem() === Sys) LS.landed = { Sys, R: o.R };
     // (the drives have moved: the bench is traced with them there)
     if (!hooks.playing()) traceScene();
-    hooks.syncPanel(); hooks.requestRender();
-  }).catch(() => { if (LS.asked === lkey) LS.asked = null; });
+    hooks.answered();
+  }).catch(err => { hooks.fwGiveUp(err); if (LS.asked === lkey) LS.asked = null; });
 }
 /* the loop's answer for a servo as the bench stands, for its panel; while that is worked out, the last answer that came
    (old: true), of the bench a moment before; null before there is one */
@@ -38877,12 +38880,12 @@ function loopRun() {
 }
 function loopRun0() {
   const t0 = Date.now(), Sys = loopSystem();
-  if (!Sys) return { key: null, servos: {}, notes: [] };
+  if (!Sys) return { key: null, servos: {}, acts: [], notes: [] };
   const key = lpBenchKey(), notes = [], servoNotes = new Map(Sys.servos.map(S => [S.id, []]));
   const noteAll = m => { for (const S of Sys.servos) servoNotes.get(S.id).push(m); };
   // (a loop that cannot be solved is refused, as a block is: its output is not worked out, never left at its offset as
   // if that were where the loop ends)
-  const fail = (m, evals = 0) => { noteAll(m); return { key, servos: Object.fromEntries(Sys.servos.map(S => [S.id, { u: offOf(S), refused: 'its loop is not solved', notes: servoNotes.get(S.id) }])), notes, evals, ms: Date.now() - t0 }; };
+  const fail = (m, evals = 0) => { noteAll(m); return { key, servos: Object.fromEntries(Sys.servos.map(S => [S.id, { u: offOf(S), refused: 'its loop is not solved', notes: servoNotes.get(S.id) }])), acts: [], notes, evals, ms: Date.now() - t0 }; };
   traceScene();
   // a cavity's storage, its lag and its line are solved only in the diffracted field: in the other models a loop through
   // one is not closed (in Rays, too, its light reaches a photodiode by many paths, which rays do not read)
@@ -45312,8 +45315,8 @@ function volLater(bb) {
       fwRequest('vol3d', 'vol3d', { key: pk, tab: project.tab, bb }).then(o => {
         if (VOL.job === key) VOL.job = null;
         if (o && !o.mismatch) keep(o); else VOL.rev++;
-        requestRender(); syncPanel();
-      }).catch(() => { if (VOL.job === key) VOL.job = null; VOL.rev++; requestRender(); });
+        hooks.answered();
+      }).catch(err => { fwGiveUp(err); if (VOL.job === key) VOL.job = null; VOL.rev++; requestRender(); });
     }
     return { data: null, busy: true };
   }
@@ -61262,7 +61265,7 @@ function scatPump() {
     // (one asked for live: still wanted only if the bench still asks for it)
     if (!w || (!q.proj && (!scatterPrep(el) || scatterPrep(el).key !== q.key))) { if (q.resolve) q.resolve(null); syncPanel(); scatPump(); return; }
     SCW.job = Object.assign(q, { id: ++SCW.seq, t0: performance.now(), prog: null });
-    w.postMessage({ id: SCW.job.id, kind: q.kind, args: { id: q.elId, sets: q.sets || null, trap: false, trace: !!q.trace, figs: figIds(), cavx: cavExperimental() }, proj: q.proj || fwProject(), mods: modDelta(w) });
+    try { w.postMessage({ id: SCW.job.id, kind: q.kind, args: { id: q.elId, sets: q.sets || null, trap: false, trace: !!q.trace, figs: figIds(), cavx: cavExperimental() }, proj: q.proj || fwProject(), mods: modDelta(w) }); } catch (err) { console.warn('JEKray scattering worker:', err); scatFail(); return; }
     syncPanel();
   }, SCW.queue[0].proj ? 0 : 120);
 }
@@ -61854,9 +61857,10 @@ function cavityLater() {
     fwRequest('cavity', 'cavity').then(o => {
       // (answered, not replaced: what it found for each cavity asked about kept with the trace, the reason for one it did not solve)
       if (o && o.none) { const why = new Map(o.none); if (job.trace === lastTrace) for (const [k, w] of why) cavNone.set(k, { trace: lastTrace, why: w }); const M = cavByTrace.get(job.trace) || new Map(); for (const id of asked) if (!M.has(id)) M.set(id, { none: why.get(id) || 'faint' }); cavByTrace.set(job.trace, M); }
-      if (cavJob === job) { job.done = true; syncPanel(); if (job.trace !== lastTrace) cavityLater(); }
+      if (cavJob === job) { job.done = true; hooks.answered(); if (job.trace !== lastTrace) cavityLater(); }
     })
-      .catch(() => { if (cavJob === job) cavJob = null; cavityLater(); });
+      // (whatever went wrong, the worker is not asked again: solved here, or, that failing too, left)
+      .catch(err => { fwGiveUp(err); if (cavJob === job) { cavJob = null; cavityLater(); } });
     return;
   }
   const gen = popRunGen(lastTrace.beams, allSources(), {});
@@ -71662,10 +71666,10 @@ function popMidDrag() {
       popState.result = fwUnpackRun(o.R, beams); popState.key = o.key;
       popTaken(popState.result, beams, true);
       fieldCardNote(o);
-      if (!midDrag()) syncPanel();
+      if (!midDrag()) hooks.answered();
     }
     requestRender();
-  }).catch(() => { over(); requestRender(); });
+  }).catch(err => { fwGiveUp(err); over(); requestRender(); });
 }
 
 /* Runs the field a few tens of milliseconds at a time; a change to the bench restarts it */
@@ -71700,8 +71704,8 @@ function schedulePop() {
         popState.result = fwUnpackRun(o.R, beams); popState.key = key;
         popTaken(popState.result, beams, midDrag());      // (the bench may have moved on to its next step before it is drawn)
         fieldCardNote(o);
-        requestRender(); syncPanel();
-      }).catch(() => { if (popState.job === job) popState.job = null; schedulePop(); });
+        hooks.answered();
+      }).catch(err => { fwGiveUp(err); if (popState.job === job) popState.job = null; schedulePop(); });
     }, 60);
     return;
   }
@@ -72031,7 +72035,7 @@ function closeupCompute(vkey, srcs, step) {
       fwMismatch(true);
       if (closeState.asked !== vkey || (closeState.key === vkey && closeState.step <= step)) return;
       done(r); requestRender();
-    }).catch(() => { closeState.asked = null; requestRender(); });
+    }).catch(err => { fwGiveUp(err); closeState.asked = null; requestRender(); });
     return;
   }
   done(closeupImage(benchWhole(popState.key).segs, view, step, log));
@@ -76222,8 +76226,8 @@ function antennaLater(el, what) {
     hooks.fwRequest('antenna', 'antenna:' + id, { id: el.id, what }).then(o => {
       if (antAsked.get(id) === key) antAsked.delete(id);
       if (o) antCache.set(id, { key, out: o.out });
-      hooks.syncPanel(); hooks.requestRender();
-    }).catch(() => { antAsked.delete(id); });
+      hooks.answered();
+    }).catch(err => { hooks.fwGiveUp(err); antAsked.delete(id); hooks.answered(); });
   }
   return { A: c ? c.out : null, busy: true };
 }
@@ -81205,8 +81209,8 @@ function workerAnswer(cache, el, key, kind, now, took) {
       if (cache.get(el.id) !== c) return;
       c.asked = null; answersGen++;
       if (o && o.key === key) { keepAnswer(cache, el.id, key, o.r); took(); }
-      deviceCache.delete(lastTrace); hooks.syncPanel(); hooks.requestRender();
-    }).catch(() => { cache.delete(el.id); answersGen++; hooks.syncPanel(); });
+      deviceCache.delete(lastTrace); hooks.answered();
+    }).catch(err => { hooks.fwGiveUp(err); cache.delete(el.id); answersGen++; hooks.answered(); });
   }
   answersLate++;
   if (c.last && !c.old) c.old = Object.assign(Array.isArray(c.last) ? c.last.slice() : Object.assign({}, c.last), { old: true });
@@ -81333,8 +81337,8 @@ function screenTrapLater(el, key, D) {
   Object.defineProperty(D, 'trapAsked', { value: true, configurable: true });
   hooks.fwRequest('screentrap', 'screentrap:' + el.id, { id: el.id }).then(o => {
     if (o && o.key === key) popTrapSet(D, o.T); else delete D.trapAsked;
-    hooks.syncPanel();
-  }).catch(() => { delete D.trapAsked; });
+    hooks.answered();
+  }).catch(err => { hooks.fwGiveUp(err); delete D.trapAsked; hooks.answered(); });
 }
 /* The same for a panel on show, once nothing is playing: asked of the field worker, the figures filled in when it
    answers (the panel says so meanwhile). Asked once for each set of figures. */
@@ -81347,8 +81351,8 @@ function strehlLater(el, key, D) {
   ask.then(o => {
     if (strehlAsk.get(el.id) === A) strehlAsk.delete(el.id);
     if (o && o.key === key) popStrehlSet(D, o.I); else delete D.strehlAsked;
-    hooks.syncPanel();
-  }).catch(() => { if (strehlAsk.get(el.id) === A) strehlAsk.delete(el.id); delete D.strehlAsked; });
+    hooks.answered();
+  }).catch(err => { hooks.fwGiveUp(err); if (strehlAsk.get(el.id) === A) strehlAsk.delete(el.id); delete D.strehlAsked; });
 }
 /* A still bench's screen: its figures are asked of the field worker without the Strehl ratio, and the ratio's ideal
    (a field run of its own, as long as the real one) of the second field worker at the same moment, so the two go on
@@ -81389,8 +81393,8 @@ function diffractionLater(el) {
         S.jobs.delete(el.id);
         if (o) hooks.fwMismatch(o.key === J.key || J.face0 !== faceFieldGen);
         if (o && o.key === J.key) popScreenCache.set(el.id, { key: J.key, D: diffFns(o.D) });
-        hooks.syncPanel(); hooks.requestRender();
-      }).catch(() => { if (S.jobs.get(el.id) === J) S.jobs.delete(el.id); hooks.syncPanel(); });
+        hooks.answered();
+      }).catch(err => { hooks.fwGiveUp(err); if (S.jobs.get(el.id) === J) S.jobs.delete(el.id); hooks.answered(); });
     }
     return { D: c ? c.D : null, busy: true };
   }
@@ -92360,7 +92364,7 @@ function wireAutosave() {
 }
 // Generated by build.mjs from news.mjs: what the page shows under Help › What’s new. Do not edit: add an entry in news.mjs.
 const NEWS = [
-  ["1.1","12 October 2026",["<b>Servo locks on the bench</b>: the bench stands where a servo’s loop ends, so a locked photodetector has one reading, and the bench’s other drives keep their averages and sidebands beside it. A bench saved with its lock engaged opens locked; Loop › Open shows it unlocked.","In Slow motion, <b>Follow › Servo lock</b> plays the loop closing in 8 s, with the scope in step.","A servo <b>levels out a modulator</b> on its beam, slow or quick, as far as its loop gain allows. The modulator was left at its mean.","A driven <b>steering mirror</b> or <b>frequency-modulated laser</b> draws its light in the diffracted field in Steady state. The bench stopped drawing there.","RF lenses are <b>no longer made to order</b> for now, so their panels no longer offer a quote. Designing them, and checking whether they can be made, work as before.","<b>Steady state, Live and Slow motion</b>: a bench with something driven has a switch at its foot for how it is seen in time. Steady state shows the average over a cycle, in the light drawn and on every photodiode, screen and camera. Live is real time. Slow motion slows any drive to a cycle in 4 s, and light modulated at gigahertz is seen going along the beam. The bench, its detectors and the scope show the same moment.","A photodiode behind a driven modulator reads the <b>true average</b> and what it swings between, at any speed of the drive. It read the light at the drive’s average voltage where the drive was slow.","The <b>oscilloscope</b> goes with the bench’s view: the settled waveform in Steady state, rolling in Live and Slow motion. Its Mode still holds it to Normal or Roll.","In 3D a circuit node’s <b>BNC tee lies flat on the table</b>, its third arm out to the side its cable leaves by. That arm stood up, with its cable looping over.","A mirror changed from <b>steering to a piezo</b> moves with the wire it already had.","A new <b>Photodetector</b> is our own <b>PDVA-Si</b>: its housing in 3D and in the trace, its 2.4 × 2.8 mm chip, the eight gains of its knob and its 3.3 V output, mounted connectors up or knob up. Model in its panel gives the general one. The photodetectors on your benches stay as they are.","A photodetector’s or photodiode’s <b>active area</b> can be a rectangle.","A <b>photodiode beside a beam’s middle</b> reads the part of the beam that lands on it. A beam of 2 mm radius centred 0.9 mm from a 1 mm diode reads 0.080 of its power, where it read 0.13, or 0.32 in the diffracted field.","The lid and base of a <b>photodetector’s housing</b> stop light over the whole housing; their width and depth were swapped.","<b>Fast drives</b>: a modulator, laser, fibre stretcher or chip phase shifter wired to a generator now makes sidebands once its signal is quick against the light’s time across the bench, as its built-in drive does. A 20 MHz phase modulator before a path difference of 1 m reads a beat from either, where a generator gave none. Slow and fast drives work together.","<b>Shifted light in free space</b> (an EOM’s sidebands, an AOM’s order) now gains the phase of its own frequency over its path. A phase modulator before a Michelson with unequal arms gives the beat it should, where it gave none, and in the diffracted field weak sidebands are no longer dropped. Only benches with an EOM or AOM read differently; the PDH example’s diffracted-field signal moves by a few per cent.","<b>Save to cloud</b> asks where in a window of your folders: open one, make a new one, or take a team’s. <b>Make a copy</b> asks there too, and <b>File › Open from Files…</b> opens a bench from the same folders.","The <b>JEKsuite</b> mark at the left of the bar opens a menu of its home page, your files, the apps and your account. <b>Files</b> there works like the folders on your computer: click to select, double-click to open, and cut, copy and paste.","Beside the bench’s name the bar says whether it is <b>saved</b>: to the cloud and when, not yet, or in this browser only. A cloud bench is saved about 5 seconds after your last change, where it took up to 30.","Changes made <b>offline</b> to a cloud bench are kept apart from what other tabs keep, and go up when JEKray next opens with a connection. <b>My benches</b> is now called <b>Files</b>."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],556],
+  ["1.1","12 October 2026",["The <b>Pound-Drever-Hall example in Gaussian beams or Rays</b> says that its loop is solved only in the diffracted field. The page stopped answering there and could take its tab down.","<b>Servo locks on the bench</b>: the bench stands where a servo’s loop ends, so a locked photodetector has one reading, and the bench’s other drives keep their averages and sidebands beside it. A bench saved with its lock engaged opens locked; Loop › Open shows it unlocked.","In Slow motion, <b>Follow › Servo lock</b> plays the loop closing in 8 s, with the scope in step.","A servo <b>levels out a modulator</b> on its beam, slow or quick, as far as its loop gain allows. The modulator was left at its mean.","A driven <b>steering mirror</b> or <b>frequency-modulated laser</b> draws its light in the diffracted field in Steady state. The bench stopped drawing there.","RF lenses are <b>no longer made to order</b> for now, so their panels no longer offer a quote. Designing them, and checking whether they can be made, work as before.","<b>Steady state, Live and Slow motion</b>: a bench with something driven has a switch at its foot for how it is seen in time. Steady state shows the average over a cycle, in the light drawn and on every photodiode, screen and camera. Live is real time. Slow motion slows any drive to a cycle in 4 s, and light modulated at gigahertz is seen going along the beam. The bench, its detectors and the scope show the same moment.","A photodiode behind a driven modulator reads the <b>true average</b> and what it swings between, at any speed of the drive. It read the light at the drive’s average voltage where the drive was slow.","The <b>oscilloscope</b> goes with the bench’s view: the settled waveform in Steady state, rolling in Live and Slow motion. Its Mode still holds it to Normal or Roll.","In 3D a circuit node’s <b>BNC tee lies flat on the table</b>, its third arm out to the side its cable leaves by. That arm stood up, with its cable looping over.","A mirror changed from <b>steering to a piezo</b> moves with the wire it already had.","A new <b>Photodetector</b> is our own <b>PDVA-Si</b>: its housing in 3D and in the trace, its 2.4 × 2.8 mm chip, the eight gains of its knob and its 3.3 V output, mounted connectors up or knob up. Model in its panel gives the general one. The photodetectors on your benches stay as they are.","A photodetector’s or photodiode’s <b>active area</b> can be a rectangle.","A <b>photodiode beside a beam’s middle</b> reads the part of the beam that lands on it. A beam of 2 mm radius centred 0.9 mm from a 1 mm diode reads 0.080 of its power, where it read 0.13, or 0.32 in the diffracted field.","The lid and base of a <b>photodetector’s housing</b> stop light over the whole housing; their width and depth were swapped.","<b>Fast drives</b>: a modulator, laser, fibre stretcher or chip phase shifter wired to a generator now makes sidebands once its signal is quick against the light’s time across the bench, as its built-in drive does. A 20 MHz phase modulator before a path difference of 1 m reads a beat from either, where a generator gave none. Slow and fast drives work together.","<b>Shifted light in free space</b> (an EOM’s sidebands, an AOM’s order) now gains the phase of its own frequency over its path. A phase modulator before a Michelson with unequal arms gives the beat it should, where it gave none, and in the diffracted field weak sidebands are no longer dropped. Only benches with an EOM or AOM read differently; the PDH example’s diffracted-field signal moves by a few per cent.","<b>Save to cloud</b> asks where in a window of your folders: open one, make a new one, or take a team’s. <b>Make a copy</b> asks there too, and <b>File › Open from Files…</b> opens a bench from the same folders.","The <b>JEKsuite</b> mark at the left of the bar opens a menu of its home page, your files, the apps and your account. <b>Files</b> there works like the folders on your computer: click to select, double-click to open, and cut, copy and paste.","Beside the bench’s name the bar says whether it is <b>saved</b>: to the cloud and when, not yet, or in this browser only. A cloud bench is saved about 5 seconds after your last change, where it took up to 30."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],557],
   ["1.0","28 September 2026",["The free edition. An <b>examples gallery</b> with a picture of each bench, and a search.","<b>Guided tours</b>: focus a laser beam, and build a Michelson interferometer, step by step on a tab of their own.","<b>Earlier versions</b> (Open ▾): this browser keeps copies of your project as you work, and before you open something else.","<b>Embed</b> a live bench in a web page or course notes, from the Share link dialog.","A shared link opens with a bar to keep the bench, or go straight back to your own work.","A <b>Cite</b> button, and a licence page.","Short pulses, nonlinear optics, vapour cells and optical traps are no longer beta: each is now checked on the validation page. Polarisation spectroscopy, optical lattices and the gas damping of levitated particles stay in beta until they are checked too.","An <b>Experimental features</b> switch (under the toolbar): new features arrive there, off until you turn them on, before they reach beta.","<b>Photonic circuits</b> (experimental): grating couplers, directional couplers, MMIs, rings, phase shifters and on-chip photodiodes, joined by waveguides on a green palette, with a spectrum view; TE near 1550 nm, checked on the validation page against closed forms and SAX.","A <b>validation page</b> that runs JEKray against published results and independent codes in your browser. Vapour cells now use Alcock et al.’s vapour pressures, which put about 2.5% fewer atoms in a rubidium cell at 50 °C than before."],null,10],
   ["Before 1.0","23–27 September 2026",["Beams split where they cross an element’s edge: the part that misses carries on.","Aberration analysis across the field: Seidel and Zernike terms, spot diagrams, field curvature and distortion, with the chief ray aimed through the stop.","Nonlinear optics (beta): frequency doubling in PPLN and PPKTP, self-phase modulation and solitons in fibre.","Atoms and traps (beta): rubidium, caesium and potassium vapour cells, saturated absorption, Zeeman shifts (DAVLL, Faraday filters, polarisation spectroscopy), dipole traps, lattices, tweezers and levitated particles.","Short pulses (beta): spectral phase through glass, prisms, gratings, chirped mirrors and fibre; compressors and stretchers.","Lasers that settle at their output power; fibre subsystems with PM and multimode fibre and amplifiers.","Higher-order modes (Hermite–Gauss, Laguerre–Gauss, vortices) and SLM masks.","An optimiser over several parameters and goals, and tolerancing.","Tabs of benches joined by link planes; share links; an AI assistant guide; background tracing for big benches."],null,9]
 ];
@@ -96061,7 +96065,9 @@ function fwRequest(kind, slot, args, proj) {
     // (the worker given up on since this was decided on: done on the page instead, not left waiting for a worker that will
     // never come, the activity bar saying it is at work for ever)
     if (!laneWorker(L)) { reject(new Error('no field worker')); return; }
-    const job = { kind, slot, args: args || {}, generation: loadGen, proj: proj || fwProject(), trace: lastTrace, resolve, reject, passed: midDrag() };
+    // (nor for a bench that cannot be sent)
+    try { proj = proj || fwProject(); } catch (err) { fwGiveUp(err); reject(err); return; }
+    const job = { kind, slot, args: args || {}, generation: loadGen, proj, trace: lastTrace, resolve, reject, passed: midDrag() };
     const k = L.queue.findIndex(j => j.slot === slot);
     if (k >= 0) { L.queue[k].resolve(null); L.queue.splice(k, 1); }
     L.queue.push(job);
@@ -96144,6 +96150,15 @@ function fwRestart(L) {
   if (L.w) L.w.terminate();
   L.w = null; L.sent = null;
   if (job) job.resolve(null);
+}
+/* An error on the way to a worker's answer or in taking it up, whatever threw: the worker is asked for nothing more, and the
+   page does the work itself. Every request's catch calls it before what was asked for is let be asked for again: the bench
+   being as it was, it would fail as it did, and a panel that asked at each failure asked without end and killed its tab.
+   (What an answer has drawn, hooks.answered, is drawn after it: a fault in a panel is no fault of the worker's) */
+function fwGiveUp(err) {
+  if (FW.failed) return;
+  console.warn('JEKray field worker: working on the page instead:', err);
+  fwFail(String(err && err.message || err));
 }
 /* the worker cannot be relied on: every job waiting is handed back, to be done on the page */
 function fwFail(msg) {
@@ -97612,7 +97627,7 @@ installHooks({
   benchStyleShown: () => requestAnimationFrame(() => benchStyleShown()),
   view3dReset: () => { try { V3D.reset(); } catch (e) { /* not set up yet */ } },
   playing: () => playing.size > 0, sweepJob: () => sweepJob, fieldHeld, scatHeld: scatLayerHeld, frames: () => fieldFrames,
-  figWaits, fieldWorker, fwRequest, fwDrop, accuracySet: fwFieldsDrop, fwMismatch, modAsk, scatterAsk,
+  figWaits, fieldWorker, fwRequest, fwDrop, accuracySet: fwFieldsDrop, fwMismatch, fwGiveUp, modAsk, scatterAsk,
   cavExperimental: () => TEST_MODE || exp('cavx'),
 });
 wirePanelSweeps(sweepPressed);

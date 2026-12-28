@@ -100,11 +100,26 @@ test('a mixer given two frequencies brings down no steady error: the loop says s
   assert.match(off.notes, /Mixer has from the light is at 1 MHz, the drive of Modulator, and Osc is at 1\.25 MHz: what it brings down goes round at 250 kHz/);
 });
 
-test('the Pound-Drever-Hall example with only its modulator moved to 25 MHz is not locked', () => {
-  const at = fm => { const d = JSON.parse(readFileSync(new URL('../../../demos/pdh-lock.jekray', import.meta.url), 'utf8')); const el = id => d.elements.find(e => e.id === id); el('eom-20-mhz').fm = fm; Object.assign(el('servo'), { ki: 200000, tsim: 1e-3 }); return open(null, null, d); };
-  const off = at(25), c = off.L.cavs[0];
+/* the Pound-Drever-Hall example: one oscillator wired to its modulator and its mixer. own: as it was, the modulator on a drive of
+   its own (whose sign is a generator's the other way, engines/loop.js, so the servo's too) with the oscillator on the mixer alone */
+const pdh = ({ own, f = 20, quiet } = {}) => {
+  const d = JSON.parse(readFileSync(new URL('../../../demos/pdh-lock.jekray', import.meta.url), 'utf8')), el = id => d.elements.find(e => e.id === id);
+  Object.assign(el('servo'), { ki: 200000, tsim: 1e-3 }); el('oscillator').f = f * 1e6; if (quiet) el('laser-frequency-noise').psd = 0;
+  if (own) { d.fibres = d.fibres.filter(F => F.b[0] !== 'eom'); Object.assign(el('eom'), { fm: own, beta: 1.08 }); el('servo').sign = -1; }
+  return open(null, null, d);
+};
+test('a Pound-Drever-Hall lock with its modulator at 25 MHz and its mixer\u2019s oscillator at 20 MHz is not locked', () => {
+  const off = pdh({ own: 25 }), c = off.L.cavs[0];
   assert.ok(Math.abs(c.off) < c.linewidth, 'left within a linewidth, by chance');
   assert.match(off.lock, /^Not locked: there is no error signal/); assert.equal(off.says, 'Not holding: no error signal');
   assert.match(off.notes, /25 MHz.*20 MHz.*Set the two to one frequency/);
-  const on = at(20); assert.equal(on.lock, 'Locked'); assert.match(on.says, /^Holding: error /);
+});
+
+test('the Pound-Drever-Hall example\u2019s one oscillator locks it as a drive of the modulator\u2019s own at that frequency does, and at another frequency still', () => {
+  const old = pdh({ own: 20, quiet: true }), was = old.L, now = pdh({ quiet: true }), L = now.L;
+  // (its depth pi 1 V / 2.909 V = 1.07995 rad for 1.08)
+  for (const k of ['fu', 'pm', 'slope']) assert.ok(Math.abs(L[k] / was[k] - 1) < 1e-4, k + ': ' + L[k] + ' for ' + was[k]);
+  assert.ok(Math.abs(L.u - was.u) < 1e-6 && Math.abs(L.cavs[0].off - was.cavs[0].off) < 1, [L.u, was.u, L.cavs[0].off, was.cavs[0].off].join());
+  assert.equal(old.lock, 'Locked'); assert.equal(now.lock, 'Locked');
+  const other = pdh({ f: 25, quiet: true }); assert.equal(other.lock, 'Locked'); assert.match(other.says, /^Holding: error /);
 });

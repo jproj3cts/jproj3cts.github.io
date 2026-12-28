@@ -148,7 +148,7 @@ The noise goes through the integrator where that is not at its limit, for its sh
 
 ## Example
 
-[Pound–Drever–Hall lock](/jek/tools/jekray.html#demo=pdh-lock): the cavity's reflection, mixed down at 20 MHz and low-passed at 1 MHz, into an integrator on the laser's fm input, with frequency noise added, in the diffracted field. The laser starts 300 kHz off the line and the loop pulls it on; the loop crosses unity gain near 9.3 kHz.
+[Pound–Drever–Hall lock](/jek/tools/jekray.html#demo=pdh-lock): one 20 MHz oscillator drives the modulator and the mixer, so its frequency sets both. The cavity's reflection, mixed down and low-passed at 1 MHz, goes into an integrator on the laser's fm input, with frequency noise added, in the diffracted field. The laser starts 300 kHz off the line and the loop pulls it on; the loop crosses unity gain near 9.3 kHz.
 
 ## Checked against
 

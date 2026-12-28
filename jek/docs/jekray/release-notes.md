@@ -16,7 +16,7 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <div class="dx-release">
 <div class="dx-version"><h3 id="version-11">Version 1.1</h3><span>12 October 2026</span></div>
 <details>
-<summary>3D benches, STL models and data export <small>586 changes</small></summary>
+<summary>3D benches, STL models and data export <small>587 changes</small></summary>
 <details>
 <summary>Version highlights</summary>
 <ul>
@@ -31,6 +31,7 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 </ul>
 </details>
 <ul>
+<li>A part put on the bench <b>settles into place</b>, and the panels and the Sweeps slide in and out. None of it moves if your computer is set to reduce motion.</li>
 <li>The 3D view’s <b>cube</b> takes the theme’s colours, can be dragged to turn the view, and has arrows for 15° at a time and a home button.</li>
 <li><b>Mirrors in 3D</b> look like polished metal, in the colour of their own metal, and clear glass is clearer. Coated and dichroic mirrors keep their coatings’ colours.</li>
 <li>The <b>parts bar</b> has one set of drawn icons, the light in each in its palette’s colour, and the page’s own colours are quieter, so that the light on the bench stands out.</li>
@@ -50,11 +51,11 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <li><b>Zooming</b> with the pointer near the overview map stays on the pointer: the map gives way to it.</li>
 <li>The <b>time view</b> you chose stays when the last drive is taken off and another put on, and each tab keeps its own.</li>
 <li>A <b>servo takes out a modulator’s own drive</b> as it does a generator’s: with a unity gain at 9.5 kHz, a tenth of it is left at 1 kHz and three quarters at 10 kHz. The light had the whole of it, and the servo said that it oscillated. Disturbances quicker than the loop’s steps are followed too, up to thirty times its unity gain.</li>
-<li><b>Two colours on one photodiode</b> each give their signal at their own responsivity. The total photocurrent over the total light was used for both, so a 633 nm signal of 897 mV read 794 mV once 532 nm light fell beside it. A fibre photodetector’s photocurrent is worked out colour by colour too.</li>
 </ul>
 <details>
-<summary>Earlier changes <small>566</small></summary>
+<summary>Earlier changes <small>567</small></summary>
 <ul>
+<li><b>Two colours on one photodiode</b> each give their signal at their own responsivity. The total photocurrent over the total light was used for both, so a 633 nm signal of 897 mV read 794 mV once 532 nm light fell beside it. A fibre photodetector’s photocurrent is worked out colour by colour too.</li>
 <li>A <b>quadrant photodiode</b> with light centred on it is read while something drives the light. Its panel said the light was not followed through its drive.</li>
 <li><b>Three modulators or more</b> in one beam each act on it. Past the second in a row, one did nothing, and an AOM or a grating behind three kept only its strongest order.</li>
 <li><b>Two choppers and a modulator</b> in one beam are read by a photodiode, where the panel stayed on “being worked out”.</li>

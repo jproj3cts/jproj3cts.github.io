@@ -1,3 +1,4 @@
+import { settleLeft } from './motion.js';
 import { hooks } from '../core/hooks.js';
 import { BEAM_Z } from '../core/constants.js';
 import { clamp } from '../../../shared/core/limits.js';
@@ -2617,6 +2618,14 @@ function drawLines(el) {
   try { tinted(partsBw() ? BW_LINE : el.lineColour || (oneInk(el) ? benchInk() : ''), '', sel ? selInk() : null, () => drawBody(el)); } finally { linesOnly = false; tintBars = false; }
 }
 export function draw(el) {
+  const up = exporting || linesOnly ? 0 : settleLeft(el.id);
+  if (!up) { drawStill(el); return; }
+  // (a part just put down: a little larger and above its place, coming to it)
+  const x = sx(el.x), y = sy(el.y);
+  ctx.save(); ctx.translate(x, y - 12 * up); ctx.scale(1 + 0.06 * up, 1 + 0.06 * up); ctx.translate(-x, -y);
+  try { drawStill(el); } finally { ctx.restore(); requestRender(); }
+}
+function drawStill(el) {
   if (partsBw() && el.type !== 'draw') { tinted(BW_LINE, BW_FILL, null, () => { drawBody(el); if (el.type !== 'fcomp') ELEC_UI.drawExtras(el); }); return; }
   if ((el.lineColour || el.fillColour) && el.type !== 'draw') tinted(el.lineColour || (oneInk(el) ? benchInk() : ''), el.fillColour, el.id === selectedId || extraSel.has(el.id) ? selInk() : null, () => drawBody(el));
   else if (oneInk(el)) { tintBars = true; try { tinted(benchInk(), '', el.id === selectedId || extraSel.has(el.id) ? selInk() : null, () => drawBody(el)); } finally { tintBars = false; } }

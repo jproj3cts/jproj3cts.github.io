@@ -1,3 +1,4 @@
+import { motionOn, settleLeft, settling } from './motion.js';
 import { shownBeams } from '../engines/travel.js';
 import { particleAz } from '../core/traps.js';
 import { SPEC_L, SPEC_W } from '../parts/spectrometer.js';
@@ -566,6 +567,7 @@ export const V3D = (() => {
       R.boardEdge.visible = below;
       R.groups.board.traverse(o => { if (!o.material || o === R.boardEdge) return; for (const m of [].concat(o.material)) { m.transparent = below; m.opacity = below ? 0.18 : 1; m.depthWrite = !below; m.needsUpdate = true; } });
     }
+    settleDown();
     particleSizes(camera);
     spreadNames(camera);
     nearPlane(); volPass();
@@ -627,10 +629,21 @@ export const V3D = (() => {
     const by = CUBE_STEP * Math.PI / 180 / ORBIT_K, dx = k === 'left' ? by : k === 'right' ? -by : 0, dy = k === 'up' ? by : k === 'down' ? -by : 0;
     R.anim = null;
     // (in a few frames, so that the eye follows it; at once where motion is not wanted)
-    const n = TEST_MODE || matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 8, id = {}; let i = 0;
+    const n = motionOn() ? 8 : 1, id = {}; let i = 0;
     R.anim = id;
     const step = () => { if (R.anim !== id) return; orbit(dx / n, dy / n); if (++i < n) requestAnimationFrame(step); else { R.anim = null; keepCam(); } };
     step();
+  }
+  /* a part just put down comes the last 14 mm to its place, its shadow closing under it (ui/motion.js) */
+  function settleDown() {
+    const id = settling() || R.settled;
+    if (!id) return;
+    const o = R.groups.parts.children.find(q => q.userData.id === id), el = getEl(id);
+    if (!o || !el) { R.settled = null; return; }
+    const up = settleLeft(id);
+    o.position.z = z3(el) + 14 * up; o.updateMatrixWorld(true);
+    R.settled = up ? id : null; R.gl.shadowMap.needsUpdate = true;
+    if (up) need();
   }
   function need0() { if (R) need(); }
   function need() { if (!R || R.queued) return; R.queued = true; requestAnimationFrame(() => { R.queued = false; if (answering()) { setTimeout(need, 0); return; } draw(); }); }

@@ -1360,6 +1360,8 @@
   .rt-dock { position: relative; flex: 0 0 var(--dock-h, 300px); display: flex; flex-direction: column; min-height: 0;
     background: var(--jek-panel); border-top: 1px solid var(--jek-line-2); box-shadow: 0 -2px 8px rgba(0,0,0,0.08); }
   .rt-dock[hidden] { display: none; }
+  /* a panel or the dock put away, sliding out over the bench (ui/motion.js) */
+  .rt-slideout { position: fixed; z-index: 40; background: var(--jek-panel); pointer-events: none; }
   .rt-dock.rt-folded { flex-basis: auto; }
   .rt-dock.rt-folded .rt-dock-body { display: none; }
   .rt-dock-grip { position: absolute; left: 0; right: 0; top: -4px; height: 8px; cursor: ns-resize; z-index: 3; touch-action: none; }

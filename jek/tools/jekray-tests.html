@@ -24557,6 +24557,33 @@ const TESTS = [
     }, { width: 1366, height: 676 }),
   },
   {
+    name: 'A part dropped on the bench settles into its place, and the panel and the Sweeps slide, the bench its new size at once',
+    why: 'with motion on (these pages are still otherwise): a lens dropped on the bench stands at its place in the bench from the first moment, is drawn above it for a few frames, then stands still, the picture then the same as one drawn afresh; opening the Sweeps gives the bench its new height straight away while the dock slides, and putting them away gives it back, the picture of the dock sliding out gone soon after; with less motion asked for (motion off) nothing slides (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), root = D.documentElement, got = [], stage = D.getElementById('stage'), cv = D.getElementById('bench'), dock = D.getElementById('sweepsDock');
+      const pic = () => cv.toDataURL(), frame = () => new Promise(r => W.requestAnimationFrame(() => setTimeout(r, 0)));
+      J.load(bench('motion', [src({ name: 'HeNe' }), screen({ name: 'Screen', x: 60 })]));
+      try {
+        root.dataset.rtMotion = 'on';
+        cv.dispatchEvent(new W.PointerEvent('pointerdown', { bubbles: true, button: 2, clientX: -10, clientY: -10 })); cv.dispatchEvent(new W.PointerEvent('pointerup', { bubbles: true, button: 2, clientX: -10, clientY: -10 }));
+        const r = stage.getBoundingClientRect(), dt = new W.DataTransfer(); dt.setData('application/x-jekray-part', 'lens');
+        stage.dispatchEvent(new W.DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt, clientX: r.left + r.width / 2, clientY: r.top + r.height * 0.7 }));
+        const L = J.project().elements.find(e => e.type === 'lens'), at = L && [L.x, L.y].join();
+        await frame(); const p0 = pic(); await frame(); await frame(); await frame(); const p1 = pic(); await wait(500); const p2 = pic(); J.render && J.render(); await frame(); await frame();
+        got.push(!!L && [L.x, L.y].join() === at, p0 !== p2 || p1 !== p2, pic() === p2);
+        const tab = D.getElementById('btnSweepTab'), h0 = stage.offsetHeight; tab.click();
+        const slid = dock.getAnimations().length; await frame(); const h1 = stage.offsetHeight, s1 = dock.getAnimations().length; await wait(400); const h2 = stage.offsetHeight;
+        got.push(s1 > 0 || slid > 0, h1 < h0 && h1 === h2);
+        tab.click(); await frame(); const out = D.querySelectorAll('.rt-slideout').length, h3 = stage.offsetHeight; await wait(500);
+        got.push(out === 1 && h3 === h0, D.querySelectorAll('.rt-slideout').length === 0);
+        delete root.dataset.rtMotion; tab.click(); await frame(); got.push(dock.getAnimations().length === 0); tab.click(); await frame(); got.push(D.querySelectorAll('.rt-slideout').length === 0);
+        if (got.includes(false)) console.warn('motion', JSON.stringify({ got, h0, h1, h2, h3, slid, s1, out }));
+        return got.includes(false) ? 0 : 1;
+      } finally { delete root.dataset.rtMotion; if (!dock.hidden) D.getElementById('btnSweepTab').click(); }
+    },
+  },
+  {
     name: 'The view cube dragged turns the view, its arrows turn it 15° a press, and home goes back to the front corner',
     why: 'two mirrors, seen from the front: the cube dragged 40 px across turns the view about where it looks, 40 × 0.008 rad, as a drag on the bench does, and is not taken for a click; the left and right arrows turn it 15° there and back, up and down raise and lower it 15°; home looks from the front right corner, as a bench opens; and the arrows are gone in 2D (1 when all hold)',
     want: 1, tol: 0, unit: '',

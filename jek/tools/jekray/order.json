@@ -294,6 +294,7 @@
   "io/step.js",
   "ui/picker.js",
   "ui/group-icons.js",
+  "ui/motion.js",
   "ui/rail.js",
   "ui/part-icon.js",
   "ui/menu-aim.js",

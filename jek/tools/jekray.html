@@ -30354,9 +30354,14 @@ function getPath(el, path) {
 const ABSENT = { angularSize: [0, 'source'], height: [0, 'mirror'], hole: [0, 'mirror'], transmit: [null, 'mirror'], fresnel: [null, 'lens'], lift: [0, 'fcomp', 'elec', 'pic'],
   modBw: [0, 'source', 'fcomp', 'eom'], fmBw: [0, 'source', 'fcomp'], fmF0: [0, 'source', 'fcomp'], fmQ: [10, 'source', 'fcomp'], rfBw: [0, 'aom', 'fcomp'],
   steerF0: [0, 'mirror'], steerQ: [10, 'mirror'], piezoF0: [0, 'mirror', 'fcomp'], piezoQ: [10, 'mirror', 'fcomp'] };
-const absentIs = (el, path) => { const A = ABSENT[path.slice(path.lastIndexOf('.') + 1)]; return A && A.includes(el.type, 1) ? A[0] : undefined; };
+/* The same for those whose usual figure is shown in the box while it is not kept (an EOM's V\u03c0 of 5 V). A panel never writes
+   one into the part as it opens: that is a change to the bench, and the light, the field and a servo's loop of the better
+   part of a minute were worked out again for a click that changed nothing */
+const USUAL = { modk: [100, 'source', 'fcomp', 'pic'], fmk: [1, 'source', 'fcomp', 'pic'], vsat: [1, 'aom', 'fcomp'], vpi: [5, 'eom', 'fcomp', 'pic'] };
+const inTable = (T, el, path) => { const A = T[path.slice(path.lastIndexOf('.') + 1)]; return A && A.includes(el.type, 1) ? A[0] : undefined; };
+const absentIs = (el, path) => { const v = inTable(ABSENT, el, path); return v !== undefined ? v : inTable(USUAL, el, path); };
 /* whether a setting is one of those and not kept now: its box is blank */
-const notKept = (el, path) => { if (absentIs(el, path) === undefined) return false; const keys = path.split('.'), last = keys.pop(); return keys.reduce((o, k) => (o ? o[k] : o), el)?.[last] === undefined; };
+const notKept = (el, path) => { if (inTable(ABSENT, el, path) === undefined) return false; const keys = path.split('.'), last = keys.pop(); return keys.reduce((o, k) => (o ? o[k] : o), el)?.[last] === undefined; };
 /* a face's settings asked for past what it can reach, kept until this run of settings is over: several set one after
    another (a sweep's step, a bench put back) are each had once the others allow it, whatever their order */
 let asked = null;
@@ -47795,8 +47800,6 @@ function elecOpticPanel(el) {
     panel.append(h('h3', null, 'Electronics'));
     panel.append(h('label', { class: 'rt-check' }, tick, 'External control: modulation inputs for its power and frequency'));
     if (!el.ext) return;
-    if (el.modk === undefined) el.modk = 100;
-    if (el.fmk === undefined) el.fmk = 1;
     rows.append(param('Power modulation (%/V)', el, 'modk'), param('Frequency tuning (GHz/V)', el, 'fmk'), ...actRows(el, ['modBw', 'fmBw', 'fmF0', 'fmQ']));
     what = 'Its mod input sets the power: P = P₀ (1 + m v), never below zero. Its fm input tunes its frequency: Δν = k v (its wavelength shortens as the frequency rises), so a cell’s line, a cavity or an etalon turns it into a change in power.';
   } else if (steerable) {
@@ -47847,8 +47850,7 @@ function elecOpticPanel(el) {
     }
     what = 'Its turn input turns the mirror in the bench plane about its centre and its tip input tips it out of the plane, each by θ = k v; the reflected beam turns by twice that. The Angle and Tip above are where it rests, at 0 V.';
   } else {
-    const key = isLaser(el) ? 'modk' : el.kind === 'aom' || el.type === 'aom' ? 'vsat' : 'vpi', d = { modk: 100, vsat: 1, vpi: 5 }[key];
-    if (el[key] === undefined) el[key] = d;
+    const key = isLaser(el) ? 'modk' : el.kind === 'aom' || el.type === 'aom' ? 'vsat' : 'vpi';
     rows.append(param({ modk: 'Modulation (%/V)', vsat: 'RF in for full efficiency (V)', vpi: 'Vπ (V)' }[key], el, key, { wide: true }), ...actRows(el, key === 'vsat' ? ['rfBw'] : key === 'vpi' ? ['modBw'] : []));
     what = { modk: 'Its mod input sets the power: P = P₀ (1 + m v), never below zero.',
       vsat: 'Its rf input sets the RF level: the diffracted share is the efficiency set times sin²(π v / 2 V_full), so 0 V diffracts nothing.',

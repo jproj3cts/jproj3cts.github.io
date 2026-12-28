@@ -7209,6 +7209,27 @@ const TESTS = [
     },
   },
   {
+    name: 'Opening a driven part\u2019s panel changes nothing on the bench',
+    why: 'V\u03c0, the RF drive and the laser\u2019s two tunings show their usual figures while the part keeps none; written into the part as its panel opened they were a change to the bench, and its light, field and servo\u2019s loop were worked out again (32 s on the Pound-Drever-Hall example)',
+    want: 0, tol: 0, unit: '',
+    run: J => {
+      const free = [{ type: 'source', id: 'S', name: 'S', x: -100, y: 0, angle: 0, wavelength: 633, gauss: true, w0: 0.3, ext: true }, { type: 'eom', id: 'E', name: 'E', x: 0, y: 0, angle: 0 }, { type: 'aom', id: 'A', name: 'A', x: 50, y: 0, angle: 0 },
+        { type: 'elec', kind: 'sig', id: 'G', name: 'G', x: 0, y: 80, angle: 0, wave: 'sine', f: 1000, amp: 0.1 }];
+      const F = fnet([fc('laser', 'FL', { power: 1, ext: true }), fc('eom', 'FE'), fc('aom', 'FA')], [['FL', 0, 'FE', 0], ['FE', 1, 'FA', 0]]);
+      F.elements = [...F.elements, ...free]; J.load(F);
+      const shown = [], bad = [];
+      for (const [n, want] of [['S', [100, 1]], ['E', [5]], ['A', [1]], ['FL', [100, 1]], ['FE', [5]], ['FA', [1]]]) {
+        const was = JSON.stringify(J.project().elements);
+        J.select(n);
+        if (JSON.stringify(J.project().elements) !== was) bad.push(n + ' written to');
+        const got = [...document.getElementById('rig').contentDocument.querySelectorAll('#panel .rt-f')].filter(r => /V\u03c0|full efficiency|Power modulation|Frequency tuning/.test(r.textContent)).map(r => +r.querySelector('input').value);
+        shown.push(n + ': ' + got); if (JSON.stringify(got) !== JSON.stringify(want)) bad.push(n + ' shows ' + got);
+      }
+      if (bad.length) console.log(bad.join('; '));
+      return bad.length;
+    },
+  },
+  {
     name: 'Pure phase modulation makes no beat on a photodiode',
     why: 'the sidebands\u2019 beats with the carrier cancel in pairs: an EOM alone, \u03b2 = 1, leaves the power steady (to the rounding of phases some 10\u2077 radians long)',
     want: 0, tol: 1e-8, unit: ' mW',

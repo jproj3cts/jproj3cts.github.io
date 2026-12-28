@@ -32107,9 +32107,18 @@ function sweepAudit(opts = {}) {
 const DRIVE_WAIT_MS = 30000;            // the longest a step waits for its field (one that never comes does not stop the drives)
 let driving = false, driveNext = 0, driveStep = null, driveSince = 0;
 const driveDraw = () => { traceScene(); requestRender(); };
+/* the photodiodes read ahead, one at a time while the page has nothing else to do (engines/elec.js readAhead): not with a
+   hand on the bench, a sweep playing, or the bench's own light still to come */
+let aheadAsked = false;
+function aheadSoon() {
+  if (aheadAsked || TEST_MODE || typeof window === 'undefined' || typeof window.requestIdleCallback !== 'function') return;
+  aheadAsked = true;
+  // (in Live a turn waits for the page to be idle no longer than a tick or two: there is always the next moment to draw)
+  window.requestIdleCallback(() => { aheadAsked = false; if (!midDrag() && !playing.size && !studyJob) readAhead(); }, { timeout: 80 });
+}
 function driveTick() {
   if (studyJob || (typeof document !== 'undefined' && document.hidden)) return;       // (a study: every step of it at the one instant)
-  keepAll(); elecLeft();
+  keepAll(); elecLeft(); aheadSoon();
   if (!(CLOCK.on && CLOCK.on.size) || !ELEC.drivesMoving()) {
     if (driving) { driving = false; CLOCK.at = driveStep = null; driveDraw(); }
     return;
@@ -33285,6 +33294,7 @@ function groupsOf(arr) {
   return out;
 }
 const deviceCache = new WeakMap();
+const READINGS = { n: 0 };           // (how many readings were worked out, for the tests)
 function deviceMemo(el, fn, tag = '') {
   let M = deviceCache.get(lastTrace);
   if (!M) { M = new Map(); deviceCache.set(lastTrace, M); }
@@ -33293,6 +33303,7 @@ function deviceMemo(el, fn, tag = '') {
   // sweep keeps its steps' traces: it stands only until an answer comes, answersGen, and is then taken again)
   const c = M.get(key);
   if (c && (!c.late || !STUDY.step && c.gen === answersGen)) return c.v;
+  READINGS.n++;
   const late = answersLate, v = fn();
   M.set(key, { v, late: answersLate !== late, gen: answersGen });
   return v;
@@ -37247,6 +37258,29 @@ function meanBench(read) {
     statsCache.clear(); diffCache.clear(); binCache.clear();
   }
 }
+/* The circuits read every photodiode on the bench at once: on one of 24, 0.35 s inside the click that first asked for them.
+   One is read here, of the light the circuits take, for it to be there by then: false once there is none left to read. */
+const readOnes = new WeakMap();       // light -> the photodiodes read of it so far
+function readAhead() {
+  if (STUDY.step || drv.hold || drv.posed || drv.mean || lightMode() === 'field' || !lastTrace || viewTime() === null && lastTraceKey !== keyInLook() || !drivesNow().length) return false;
+  return meanBench(() => {
+    let done = readOnes.get(lastTrace); if (!done) readOnes.set(lastTrace, done = new Set());
+    for (const el of project.elements) if (el.type === 'detector') for (const [n, read] of [['mW', detectorReading], ['tones', pdSignal]]) {
+      const k = n + readingKey(el); if (done.has(k)) continue;
+      done.add(k); read(el); return true;
+    }
+    return false;
+  });
+}
+/* the light of the bench with its drives at their means, where it is traced already, and every part as it was set for it */
+function meanLight() {
+  drv.mean++;
+  try {
+    const key = traceKeyNow(), M = MEAN.kept, T = lastTraceKey === key ? lastTrace : M && M.key === key ? M.T : null;
+    if (!T) return null;
+    const back = driveOn(); try { return { T, said: JSON.stringify(project.elements) }; } finally { back(); }
+  } finally { drv.mean--; }
+}
 /* what a level changed on the bench, as [id, the fields set, the fields taken away] a part: what the field worker sets to
    trace the bench as it was here (detLevels) */
 function setsOf(snap) {
@@ -37760,7 +37794,7 @@ function drivesTogether(V, per, dets, ref, read, late, notes) {
    is shown instead, said to be old, and the one at work is let finish, as a loop's is (engines/loop.js askLoop). wait: a
    loop's own answer is still to come, and will move the drives: nothing is asked for until it has.
    Studies, the tests and a bench with a particle's answers on it (which the worker does not have) are worked out here. */
-const DRV = { kept: new Map(), landed: null, asked: '', slow: '', here: '', until: 0, gen: 0, failed: false, HERE: 60 };
+const DRV = { kept: new Map(), landed: null, asked: '', slow: '', here: '', until: 0, gen: 0, failed: false, HERE: 60, gaveUp: 0 };
 const DRV_KEEP = 16, DRV_LATE = { late: true };
 function drvKeep(key, R) { DRV.kept.delete(key); DRV.kept.set(key, R); if (DRV.kept.size > DRV_KEEP) DRV.kept.delete(DRV.kept.keys().next().value); }
 function opticalSignals(drives, dets, wait) {
@@ -37839,7 +37873,17 @@ function opticalAt(drives, dets) {
   // (about: how many there will be, once that can be told: what this drive and those after it start with. A light that bends
   // takes more, levels put between levels until it is followed)
   let thisTo = 0, after = 0;
-  const level = (apply, read, way) => { levels++; const about = Math.max(thisTo, levels) + after; hooks.jobSaid(thisTo ? { level: levels, about } : { level: levels }); if (DRV.until && performance.now() > DRV.until) throw DRV_LATE; return withOptics(apply, read, way); };
+  const level = (apply, read, way) => { levels++; const about = Math.max(thisTo, levels) + after; hooks.jobSaid(thisTo ? { level: levels, about } : { level: levels }); if (DRV.until) return timed(() => withOptics(apply, read, way)); return withOptics(apply, read, way); };
+  // (on the page: given up as soon as the levels still to come could not be done in time were each as quick as the quickest
+  // so far. A click that asks for the circuits waits for this, and all of the time was spent on what was then thrown away)
+  let quickest = Infinity;
+  const timed = go => {
+    const t0 = performance.now(), left = thisTo ? Math.max(0, thisTo - levels + 1) + after : 0;
+    if (t0 + (left && quickest < Infinity ? left * quickest : 0) > DRV.until) { DRV.gaveUp = levels; throw DRV_LATE; }
+    const r = go();
+    if (thisTo) quickest = Math.min(quickest, performance.now() - t0);
+    return r;
+  };
   // (each level after the first with the light alone that its drives can change, where that can be told: engines/drive-reach.js)
   const reach = driveReachOf(drives.map(d => d.el), dets.map(D => D.el));
   const at = apply => (reach ? level(() => { apply(); reach.level(); }, read, reach.trace) : level(apply, read));
@@ -37876,7 +37920,18 @@ function opticalAt(drives, dets) {
     });
     return row;
   };
-  const atMeans = () => level(() => { atMean(null); if (reach) reach.mean(); }, () => { const r = dets.map(readDet).concat(cur.map(j => readMa(dets[j]))); beats = dets.map(D => D.el.mmw && !D.el.mmw.part ? null : beatOf(D)); quickIn.T = lightTime(); quickIn.held = quickHeld(); return r; }, reach ? reach.traceMean : undefined);
+  // (at the means the bench is most often the one on show, or the one the circuits have just read (meanBench): where every
+  // part is set as it was for that trace, the photodiodes are read of that light, and what was read of it stands)
+  const had = lightMode() === 'field' || VSRC.length ? null : meanLight(), sameLight = () => { if (had && JSON.stringify(project.elements) === had.said) setLastTrace(had.T); };
+// (the first is for how long the light is on its way: where a drive is then written on the light, the bench is read with it so,
+  // and what was read of it without was thrown away)
+  let first = true;
+    const atMeans = () => level(() => { atMean(null); if (reach) reach.mean(); }, () => {
+    if (first) {
+      first = false; quickIn.T = lightTime(); quickIn.held = quickHeld();
+      if (drives.length && fastPlan(analog, quickIn.T)) return null;
+    }
+    sameLight(); const r = dets.map(readDet).concat(cur.map(j => readMa(dets[j]))); beats = dets.map(D => D.el.mmw && !D.el.mmw.part ? null : beatOf(D)); quickIn.T = lightTime(); quickIn.held = quickHeld(); return r; }, reach ? reach.traceMean : undefined);
   const notes = [], quickIn = { T: 0, held: true };
   ref = drives.length ? atMeans() : read();
   // drives too quick to follow level by level, now that the light's time across the bench is known: written on the light
@@ -37903,20 +37958,25 @@ function opticalAt(drives, dets) {
     else { cannot = 'a drive too quick for the light\u2019s way across the bench'; notes.push(d.el.name + '\u2019s drive is quick against the light\u2019s time across the bench, and ' + why + ': not worked out'); }
   }
   if (cannot) return { P: new Map(dets.map(D => [detKey(D), refusedSig('W', cannot)])), notes: [...new Set(notes)], lost: false, dropped };
+  const starts = d => (!d.S ? 1 : !moves(d) ? 0 : d.all.length === 1 && !d.F && linearDrive(d, d.S.dc, d.S.dc) ? 2 : DRIVE_LV0);
+  const toCome = () => [...chops, ...analog].reduce((n, d) => n + starts(d), 0);
   const per = [], vars = [];       // (vars: what moves the light, with its table, for the ones that do so together)
   // (what notes there are: at the means and at two levels of each slow drive, as a modulator at its null has none)
   if (beats && !beats.every(b => !b) && (chops.length || analog.some(moves))) {
     const seen = new Map(), add = () => dets.forEach((D, j) => { for (const t of beats[j] ? tonesAt(D) : []) if (!t.incoh && t.f > 0) seen.set(j + '|' + Math.round(t.f), { j, f: t.f, a: Math.max(t.amp, (seen.get(j + '|' + Math.round(t.f)) || { a: 0 }).a) }); });
-    const look = fn => level(fn, () => { dets.forEach((D, j) => { if (field(D)) readDet(D); }); add(); });
-    look(() => atMean(null));
+    const look = (fn, same) => level(fn, () => { if (same) sameLight(); dets.forEach((D, j) => { if (field(D)) readDet(D); }); add(); });
+    after = toCome(); thisTo = levels + 1 + 2 * analog.filter(moves).length;
+    // (each of these is the whole bench traced, and so no quicker than that)
+    quickest = lastTraceMs;
+    look(() => atMean(null), true);
+    quickest = Infinity;
     for (const d of analog) if (moves(d)) for (const x of [-0.61, 0.83]) look(() => { atMean(d); setTo(d, d.S.dc + x * swingOf(d.S)); });
     const most = dets.map((_, j) => mostIn([...seen.values()].filter(q => q.j === j), q => q.a, ref[j]));
     cols = [...seen.values()].filter(q => q.a > 1e-6 * most[q.j]).flatMap(q => (cur.includes(q.j) ? [false, true] : [false]).flatMap(mA => [{ j: q.j, f: q.f, im: 0, mA }, { j: q.j, f: q.f, im: 1, mA }]));
     if (cols.length) { ref = null; ref = level(() => { atMean(null); if (reach) reach.mean(); }, read, reach ? reach.traceMean : undefined); }
   }
   const rows = [...dets, ...cur.map(j => dets[j]), ...cols.map(() => ({ el: null }))];
-  const starts = d => (!d.S ? 1 : !moves(d) ? 0 : d.all.length === 1 && !d.F && linearDrive(d, d.S.dc, d.S.dc) ? 2 : DRIVE_LV0);
-  after = [...chops, ...analog].reduce((n, d) => n + starts(d), 0);
+  after = toCome();
   const begun = d => { after -= starts(d); thisTo = levels + starts(d); };
   for (const d of chops) {
     begun(d);

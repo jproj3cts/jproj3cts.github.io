@@ -140,3 +140,31 @@ test('a generator’s frequency typed through 0 leaves the bench in the view it 
     DR.setView('live'); by('G').f = 0; DR.keepAll(); drivesRest(); by('G').f = 1; DR.keepAll(); assert.equal(benchView(), 'steady');
   } finally { drivesRest(); CLOCK.on = null; }
 });
+
+test('the circuits’ photodiodes are read ahead one at a time, the same readings, and levels that cannot be done in time are given up at once (TB-56)', async () => {
+  const FF = await import('../../src/engines/fibre-face.js');
+  const p = file('driven-24'); open(p);
+  const dets = E.ST.project.elements.filter(e => e.type === 'detector');
+  let n = 0; while (X.readAhead()) assert.ok(++n < 200);
+  assert.equal(n, 2 * dets.length); assert.equal(X.readAhead(), false, 'once');
+  const ahead = dets.map(d => FF.detectorReading(d).mw);
+  E.TRACE.setLastTraceKey(null); E.TRACE.traceScene();          // (traced afresh: nothing kept with the light)
+  assert.deepEqual(dets.map(d => FF.detectorReading(d).mw), ahead);
+  // the circuits then find every one read, at the drives' means too, and say what they do with nothing read before
+  const solved = ahead => {
+    DRV.kept.clear(); X.MEAN.kept = null; open(file('driven-24')); if (ahead) while (X.readAhead());
+    const r0 = FF.READINGS.n, v = E.ST.project.elements.filter(e => e.type === 'detector').map(d => shownNet(d).mw); return [v, FF.READINGS.n - r0];
+  };
+  const [quick, few] = solved(true), [slow, all] = solved(false);
+  assert.deepEqual(quick, slow); assert.ok(all - few >= 2 * dets.length, 'read in the click: ' + few + ', else ' + all);
+  open(p);
+  const one = by(dets[0].id); one.x += 1; E.TRACE.traceScene(); assert.equal(X.readAhead(), true, 'a bench changed is read again'); 
+  // the levels: on the page for DRV.HERE ms at most, and not gone on with where it can be told that they will not fit (some 5 ms a
+  // level by this clock, and there are 80)
+  const was = { fieldWorker: hooks.fieldWorker, fwRequest: hooks.fwRequest, fwDrop: hooks.fwDrop, HERE: DRV.HERE }, now = performance.now; let clock = 0;
+  hooks.fieldWorker = () => true; hooks.fwRequest = () => new Promise(() => {}); hooks.fwDrop = () => {};
+  hooks.jobSaid = () => {};
+  performance.now = () => (clock += 2.5); DRV.kept.clear(); DRV.slow = DRV.asked = ''; DRV.gaveUp = 0; E.TRACE.setLastTraceMs(1);
+  try { X.solve(); } finally { performance.now = now; DRV.HERE = was.HERE; delete was.HERE; Object.assign(hooks, was, { jobSaid: () => {} }); DRV.asked = DRV.slow = ''; DRV.kept.clear(); }
+  assert.ok(DRV.gaveUp > 0 && DRV.gaveUp <= 8, 'given up at level ' + DRV.gaveUp);
+});

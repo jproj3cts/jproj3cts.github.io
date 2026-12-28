@@ -1,6 +1,6 @@
 import { TEST_MODE } from '../../../shared/core/runtime.js';
 import { h } from '../../../shared/ui/dom.js';
-import { ELEC, SLOW_HZ, elecLeft } from '../engines/elec.js';
+import { ELEC, SLOW_HZ, elecLeft, readAhead } from '../engines/elec.js';
 import { fmtHz, fmtTime } from '../core/format.js';
 import { lastTraceMs, traceScene } from '../engines/trace.js';
 import { lockRun } from '../engines/loop.js';
@@ -14,6 +14,7 @@ import { recHolds } from '../io/video.js';
 import { bindSync, syncPanel } from './panel.js';
 import { FIELD_FRAMES, clockIdle, commonPeriod, fieldFrames, fieldWanted, keepFrame, playing, renderedPeriod, sampleShown, sweepBenchEdited, sweepHolding, sweepJob } from './sweeps.js';
 import { sayText } from './say.js';
+import { midDrag } from '../page/workers.js';
 
 /* The bench seen in time. Every drive goes by the one clock (state/clock.js), and the bench is seen one of three ways:
    Steady state, what a drive's cycle averages to, which a bench opens in; Live, in real time, a drive up to 5 Hz seen moving
@@ -27,9 +28,18 @@ import { sayText } from './say.js';
 const DRIVE_WAIT_MS = 30000;            // the longest a step waits for its field (one that never comes does not stop the drives)
 let driving = false, driveNext = 0, driveStep = null, driveSince = 0;
 const driveDraw = () => { traceScene(); requestRender(); };
+/* the photodiodes read ahead, one at a time while the page has nothing else to do (engines/elec.js readAhead): not with a
+   hand on the bench, a sweep playing, or the bench's own light still to come */
+let aheadAsked = false;
+function aheadSoon() {
+  if (aheadAsked || TEST_MODE || typeof window === 'undefined' || typeof window.requestIdleCallback !== 'function') return;
+  aheadAsked = true;
+  // (in Live a turn waits for the page to be idle no longer than a tick or two: there is always the next moment to draw)
+  window.requestIdleCallback(() => { aheadAsked = false; if (!midDrag() && !playing.size && !studyJob) readAhead(); }, { timeout: 80 });
+}
 function driveTick() {
   if (studyJob || (typeof document !== 'undefined' && document.hidden)) return;       // (a study: every step of it at the one instant)
-  keepAll(); elecLeft();
+  keepAll(); elecLeft(); aheadSoon();
   if (!(CLOCK.on && CLOCK.on.size) || !ELEC.drivesMoving()) {
     if (driving) { driving = false; CLOCK.at = driveStep = null; driveDraw(); }
     return;

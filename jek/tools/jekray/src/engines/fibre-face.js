@@ -1021,6 +1021,7 @@ export function groupsOf(arr) {
   return out;
 }
 export const deviceCache = new WeakMap();
+export const READINGS = { n: 0 };           // (how many readings were worked out, for the tests)
 export function deviceMemo(el, fn, tag = '') {
   let M = deviceCache.get(lastTrace);
   if (!M) { M = new Map(); deviceCache.set(lastTrace, M); }
@@ -1029,6 +1030,7 @@ export function deviceMemo(el, fn, tag = '') {
   // sweep keeps its steps' traces: it stands only until an answer comes, answersGen, and is then taken again)
   const c = M.get(key);
   if (c && (!c.late || !STUDY.step && c.gen === answersGen)) return c.v;
+  READINGS.n++;
   const late = answersLate, v = fn();
   M.set(key, { v, late: answersLate !== late, gen: answersGen });
   return v;

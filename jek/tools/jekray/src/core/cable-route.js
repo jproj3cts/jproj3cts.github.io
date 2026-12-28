@@ -182,3 +182,40 @@ export function cableNodes(segs) {
   return { path: segs.slice(1).map((C, i) => ({ x: C[0][0], y: C[0][1], h1: off(C[0], segs[i][2]), h2: off(C[0], C[1]) })),
     ta: Math.hypot(...off(segs[0][0], segs[0][1])), tb: Math.hypot(...off(segs[n - 1][3], segs[n - 1][2])) };
 }
+/* where a reel of fibre, radius R, lies on the table: on its fibre's run ([x, y] points) where that is clearest of the parts
+   and the other reels ({ x, y, r }), or, where the run has no room for it, the nearest spot that has. { x, y, k }: its
+   middle, and the point of the run nearest it */
+const REEL_GAP = 12, REEL_FAR = 500;             // the room kept round a reel, and how far off its run it may lie
+const footAway = (o, x, y) => { const dx = x - o.x, dy = y - o.y, u = Math.abs(dx * o.c + dy * o.s) - o.hx, v = Math.abs(dy * o.c - dx * o.s) - o.hy; return u > 0 && v > 0 ? Math.hypot(u, v) : Math.max(u, v); };
+export function reelSpot(run, R, feet, reels = []) {
+  const S = [0]; for (let i = 1; i < run.length; i++) S.push(S[i - 1] + Math.hypot(run[i][0] - run[i - 1][0], run[i][1] - run[i - 1][1]));
+  const tot = S[S.length - 1], room = (x, y) => {
+    let c = Infinity;
+    for (const o of feet) c = Math.min(c, footAway(o, x, y) - R);
+    for (const q of reels) c = Math.min(c, Math.hypot(x - q.x, y - q.y) - q.r - R);
+    return c;
+  };
+  let best = null;
+  for (let i = 0; i <= 60; i++) {
+    const s = tot * (1 / 6 + i / 90); let k = 1; while (k < S.length - 1 && S[k] < s) k++;
+    const t = (s - S[k - 1]) / ((S[k] - S[k - 1]) || 1), x = run[k - 1][0] + t * (run[k][0] - run[k - 1][0]), y = run[k - 1][1] + t * (run[k][1] - run[k - 1][1]);
+    const c = room(x, y);
+    if (!best || c > best.c || (i === 30 && c >= best.c))      // (the middle, all else the same)
+      best = { x, y, k, c };
+  }
+  if (best.c >= REEL_GAP) return best;
+  for (let r = 5; r <= REEL_FAR; r += 5) {
+    const n = Math.max(16, Math.round(r * 2 * Math.PI / 10)); let at = null;
+    for (let i = 0; i < n; i++) { const a = 2 * Math.PI * i / n, x = best.x + r * Math.cos(a), y = best.y + r * Math.sin(a), c = room(x, y); if (c >= REEL_GAP && (!at || c > at.c)) at = { x, y, k: best.k, c }; }
+    if (at) return at;
+  }
+  return best;
+}
+/* the run drawn over to a reel that lies off it: moved the whole way where the reel is, less and less towards its ends */
+export function runToReel(run, at) {
+  const S = [0]; for (let i = 1; i < run.length; i++) S.push(S[i - 1] + Math.hypot(run[i][0] - run[i - 1][0], run[i][1] - run[i - 1][1]));
+  const a = run[at.k - 1], b = run[at.k], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, t = Math.min(1, Math.max(0, ((at.x - a[0]) * (b[0] - a[0]) + (at.y - a[1]) * (b[1] - a[1])) / (l * l)));
+  const s0 = S[at.k - 1] + t * l, on = [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])], dx = at.x - on[0], dy = at.y - on[1], tot = S[S.length - 1];
+  if (Math.hypot(dx, dy) < 1e-6) return run;
+  return run.map((p, i) => { const u = S[i] <= s0 ? S[i] / (s0 || 1) : (tot - S[i]) / ((tot - s0) || 1), w = u * u * (3 - 2 * u); return [p[0] + dx * w, p[1] + dy * w]; });
+}

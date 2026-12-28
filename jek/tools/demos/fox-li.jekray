@@ -3,13 +3,13 @@
   "version": 1,
   "name": "Fox–Li resonator, N = 1",
   "view": {
-    "cx": 197.47235387045814,
+    "cx": 130,
     "cy": 0,
-    "scale": 2.2
+    "scale": 1.7
   },
   "snap": 0,
   "maxBounces": 40,
-  "minPower": 1e-06,
+  "minPower": 0.000001,
   "ghosts": false,
   "library": [],
   "cavityLock": {},
@@ -18,7 +18,7 @@
       "id": "et451cdi",
       "type": "source",
       "name": "Laser",
-      "x": -50,
+      "x": -130,
       "y": 0,
       "angle": 0,
       "wavelength": 633,
@@ -28,7 +28,7 @@
       "divergence": 0,
       "gauss": true,
       "w0": 0.3,
-      "z0": 50,
+      "z0": 130,
       "beamView": "envelope",
       "beamScale": "lin",
       "popN": 256,
@@ -38,7 +38,8 @@
       "polAngle": 45,
       "lines": [],
       "rays": 1,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-et451cdi"
     },
     {
       "id": "evkc9g4c",
@@ -72,7 +73,7 @@
       "id": "edyxyq4j",
       "type": "screen",
       "name": "Leak",
-      "x": -20,
+      "x": -60,
       "y": 0,
       "angle": 0,
       "length": 20,
@@ -84,6 +85,76 @@
       "vectorFocus": "auto",
       "mtfFreq": 50,
       "sweeps": {}
+    },
+    {
+      "id": "et451cdi-mount",
+      "type": "stl",
+      "name": "Laser V-clamp",
+      "x": -160,
+      "y": 1.699607,
+      "angle": 0,
+      "group": "g-et451cdi",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "et451cdi-stud",
+      "type": "stl",
+      "name": "Laser clamp post",
+      "x": -160,
+      "y": 7.799213,
+      "angle": 0,
+      "group": "g-et451cdi",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "stud"
+      }
+    },
+    {
+      "id": "et451cdi-post",
+      "type": "stl",
+      "name": "Laser post",
+      "x": -159.999999,
+      "y": 0,
+      "angle": 0,
+      "group": "g-et451cdi",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "et451cdi-base",
+      "type": "stl",
+      "name": "Laser post holder",
+      "x": -160,
+      "y": 16.710001,
+      "angle": 0,
+      "group": "g-et451cdi",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "et451cdi-screw",
+      "type": "stl",
+      "name": "Laser thumbscrew",
+      "x": -160,
+      "y": 17.2,
+      "angle": 0,
+      "group": "g-et451cdi",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "screw"
+      }
     }
   ],
   "light": {

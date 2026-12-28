@@ -7,6 +7,13 @@
 export const NEWS_RECENT = 20;
 export const NEWS_ALL = [
   ['1.1', '12 October 2026', [
+    '<b>View › 3D graphics</b> sets how finely the 3D view is drawn, to suit your computer: Fast, Fine or Finest. The light and every reading are the same in all three.',
+    '<b>View › In 3D › Background</b> puts a room behind the bench, out of focus: a laboratory, an office, a white room or a workshop. It starts plain.',
+    'The <b>examples</b> stand on real mounts, posts and bases, each opening at its own view in 3D.',
+    'A <b>mount beside the light</b> no longer changes it. A wide beam through a cube on its platform could read up to a tenth low, and the diffracted field past a mount well clear of it could lose some of its power.',
+    'A step of a sweep worked out ahead <b>moves an optic’s mount with it</b>. The mount could stay where it was.',
+    'A <b>tight focus in the 3D light</b> is as bright as it should be. At one place it could be drawn about 15% dim.',
+    'A <b>reel of fibre</b> in 3D lies clear of the parts and the other reels.',
     'A <b>Beam block</b> part ends a beam: a stack of blackened blades between two plates, an opaque solid the rays, the beams and the field all stop on.',
     'The <b>free-space parts and their mounts</b> look like the real ones in 3D: lens mounts with their retaining rings, engraved rotation mounts, clamping arms, and housings for the cameras, spectrometers, modulators and photodetectors.',
     'New <b>aspheres, diffractive lenses, prisms and gratings</b> start at 1″, as the other optics do. Isolators, Faraday rotators, choppers and laser crystals start nearer the size of real ones, and a rotator’s housing has a length of its own.',

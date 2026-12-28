@@ -25,7 +25,7 @@ export const LENS = {
         // a hybrid achromat: a plano-convex lens with a diffractive face whose colour, the opposite way to
         // glass's, cancels its own (f 50 mm, C and F lines meeting)
         return { type: 'lens', name: nextName('Diffractive lens'), diffractive: true, x, y, diameter: 25.4,
-          surfaces: [{ R: 27.28 }, { R: null, ph: [-5.938] }], gaps: [6], materials: [{ glass: 'N-BK7' }] };
+          surfaces: [{ R: 27.305 }, { R: null, ph: [-6.203] }], gaps: [6], materials: [{ glass: 'N-BK7' }] };
       case 'grinrod':
         // a graded-index rod lens, a quarter of its pitch long: its index falling as a parabola from 1.608 on
         // its axis (√A = 0.326 mm⁻¹), it brings a collimated beam to a point on its back face

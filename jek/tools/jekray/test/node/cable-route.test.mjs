@@ -100,3 +100,21 @@ test('a route changes nothing that is worked out: a fibre’s light is the same 
   const plain = read({}); assert.ok(plain.length > 20);
   assert.equal(read({ path: [{ x: 50, y: 400, h1: [-20, 0], h2: [20, 0] }], ta: 30, tb: 90 }), plain); assert.equal(read({ route: 'square' }), plain);
 });
+
+test('a reel of fibre lies clear of the parts and the other reels, off its fibre’s way where that has no room', async () => {
+  const { cableFoot, reelSpot, runToReel } = await import('../../src/core/cable-route.js');
+  const box = (x, y, w, d) => cableFoot([[-w / 2, -d / 2], [w / 2, d / 2]], x, y, 0);
+  const away = (x, y, w, d, q) => Math.hypot(Math.max(0, Math.abs(q.x - x) - w / 2), Math.max(0, Math.abs(q.y - y) - d / 2));
+  const run = [[-200, 0], [-100, 0], [0, 0], [100, 0], [200, 0]];
+  // open table: the middle of the way, and the way as it was
+  const open = reelSpot(run, 45, []); assert.ok(Math.hypot(open.x, open.y) < 1e-9); assert.equal(runToReel(run, open), run);
+  // room further along it: on the way still
+  const along = reelSpot(run, 45, [box(40, 0, 60, 60)]); assert.ok(Math.abs(along.y) < 1e-9 && away(40, 0, 60, 60, along) >= 45 + 12);
+  // two boxes with less than its width between them: off the way, clear of both, and the way comes to it with its ends where they were
+  const two = [box(-150, 0, 200, 120), box(150, 0, 200, 120)], off = reelSpot(run, 110, two);
+  for (const x of [-150, 150]) assert.ok(away(x, 0, 200, 120, off) >= 110 + 12 - 1e-9, 'clear of the box at ' + x + ': ' + away(x, 0, 200, 120, off));
+  const to = runToReel(run, off); assert.deepEqual([to[0], to[4]], [run[0], run[4]]);
+  assert.ok(Math.min(...to.map(p => Math.hypot(p[0] - off.x, p[1] - off.y))) < 60, 'the fibre reaches it');
+  // a second reel on the same way keeps off the first
+  const second = reelSpot(run, 45, [], [{ x: open.x, y: open.y, r: 45 }]); assert.ok(Math.hypot(second.x - open.x, second.y - open.y) >= 90 + 12 - 1e-9);
+});

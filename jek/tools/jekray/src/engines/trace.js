@@ -57,7 +57,7 @@ import { binCache } from './screen-stats.js';
 import { cabs2, cmul } from '../../../shared/core/numeric.js';
 import { coatOpaque, mirrorCoatAmps, mirrorCoated } from '../core/mirror-coat.js';
 import {
-  wayAxes, facetBody, facetsMet, litShare, regionAt, regionOnFace, regionUpright, shadeAgain, shadeLeg, shadeOn,
+  wayAxes, facetBody, facetsLean, facetsMet, litShare, regionAt, regionOnFace, regionUpright, shadeAgain, shadeLeg, shadeOn,
   shadeS, shadeWith
 } from './beam-cut.js';
 import { clamp } from '../../../shared/core/limits.js';
@@ -775,10 +775,12 @@ const COSMETIC = new Set(['hide3d', 'label', 'name', 'assumed', 'design', 'sourc
    answer kept with a trace that comes back after a part was renamed is worked out again */
 export const cosmeticMark = () => project.elements.map(e => { let s = ''; for (const k of COSMETIC) if (e[k] !== undefined) s += k + ':' + (typeof e[k] === 'object' ? JSON.stringify(e[k]) : e[k]) + ';'; return s; }).join('|');
 // a Particle's density, and out of air its temperature and pressure: its trap's figures are read with them (trapReport), its light is not
+// how a mount was made and how its optic is held in it: the light meets its bodies where they stand, which are in the key themselves
+const HOLDING = new Set(['stock', 'held']);
 const UNLIT = new Set(['trapRho', 'trapT', 'trapP']);
 const PLACED = new Set(['x', 'y', 'angle']), DRAWN = new Set(['path', 'ta', 'tb', 'route']);
 function keyCut(k, v) {
-  if (COSMETIC.has(k)) return undefined;
+  if (COSMETIC.has(k) || HOLDING.has(k)) return undefined;
   if (UNLIT.has(k) && this && this.type === 'particle' && (k === 'trapRho' || this.trapMed !== 'air')) return undefined;
   if (k === 'mesh' && v && typeof v.data === 'string') return meshMark(v);      // (an imported body: its triangles by their mark, not their megabyte of text)
   if (PLACED.has(k) && this && (this.type === 'fcomp' || this.type === 'pic')) return undefined;
@@ -921,6 +923,7 @@ export function holdTrace() {
   return () => {
     lastTrace = T; lastTraceKey = K; lastTraceMs = ms; setVSRC(V); setGainSat(G); setNlcConv(N); cellPumps = C; setCellPlanMemo(P);
     statsCache.clear(); diffCache.clear(); binCache.clear();
+    if (read.length) applyHolders();              // (a mounted optic put back takes its mount back with it, as before a trace)
     if (read.length && traceIsBench()) for (const [M, kept] of read) for (const [k, v] of kept) M.set(k, v);
   };
 }
@@ -1016,6 +1019,7 @@ export const traceReadAtHand = () => { const got = traceStore.get(traceKeyBase()
 export const traceAdoptable = () => !MODS.packs.size && !project.elements.some(e => TRACE_STATEFUL.has(e.type));
 export const traceAnswers = () => project.elements.filter(e => e.type === 'particle').map(e => { const c = scatAnswer(e.id); return c && [e.id, c.key, c.S]; }).filter(Boolean);
 export function adoptTraceFrom(rest, T, ms, list, held) {
+  if (T) applyHolders();                         // (the mounts where their optics now are, as the worker had them)
   if (!T || typeof rest !== 'string' || T.made && T.made.some || !traceAdoptable() || loadGen + '|' + MODS.rev + '|' + (held ? 'H|' : '') + rest !== traceKeyBase() || !traceHasPics(T)) return false;
   for (const [id, R] of Object.entries((T.scat && T.scat.parts) || {})) {
     const have = R && R.key ? scatFind(id, R.key, true) : null;
@@ -1630,13 +1634,17 @@ function solidAhead(s, solids, lines, px, py, zh, d3, lim, wAt, lam) {
     }
   }
   if (!S.cuts) return null;
-  let e = S.cuts.ends.find(q => q > S.done + 1e-6);
-  if (e === undefined) return null;
-  let upTo = 1e-6, N = 128;
-  if (tc + e >= lim - 1e-9) { const to = lim - tc - 1e-6; e = S.cuts.before(to, S.done); if (e === null) return null; upTo = to - e; N = 256; }
-  if (e >= S.cuts.last) { upTo = 1e9; N = 256; }
-  const ir = shadowSurf(s, P.map((v, k) => v + d3[k] * e), d3, 4.5 * w(e), S.from === -1e9 ? -1e9 : S.from - e, upTo, N);
-  if (!ir) return null;
+  let e, ir = null;
+  while (!ir) {
+    e = S.cuts.ends.find(q => q > S.done + 1e-6);
+    if (e === undefined) return null;
+    let upTo = 1e-6, N = 128;
+    if (tc + e >= lim - 1e-9) { const to = lim - tc - 1e-6; e = S.cuts.before(to, S.done); if (e === null) return null; upTo = to - e; N = 256; }
+    if (e >= S.cuts.last) { upTo = 1e9; N = 256; }
+    ir = shadowSurf(s, P.map((v, k) => v + d3[k] * e), d3, 4.5 * w(e), S.from === -1e9 ? -1e9 : S.from - e, upTo, N);
+    // (a plane the light goes by clear of the solid is done with: past the next lens it would be asked of another beam)
+    if (!ir) S.done = e;
+  }
   Object.defineProperties(ir, { solid: { value: S, enumerable: false }, depth: { value: e, enumerable: false } });      // (the trace's own notes: no part of the surface)
   return { t: Math.max(0, tc + e), ir };
 }
@@ -2287,8 +2295,18 @@ function traceSceneAsPosed() {
           if (!nearTakes) near = null;
           if (holeS && !(holeT < best - 1e-9 && stackZones(surfs, holeS))) holeS = null;
         }
-        if (bulk && !gr) for (const o of bulk) {
-          const G = solidAhead(o, solids, solidLines, px, py, zh, [dx, dy, uz || 0], Math.min(best, near ? nearT : Infinity, holeS ? holeT : Infinity), t => beamAt(qr + t, qi, nCur, nm, m2Env(src)).w, nm * 1e-6 / nCur);
+        // (not on a plane that a slanted face of a cube, a prism or a plate crosses within the beam: before that body or after it)
+        let clear = Infinity;
+        if (bulk && !gr) {
+          const X = wayAxes(dx, dy, uz), P = [px, py, zh];
+          if (X) for (const B of facetsBy.get(bn) || NONE) {
+            if (B.el.id === skipEl) continue;
+            const s = facetsLean(B, P, X, beamAt(qr, qi, nCur, nm, m2Env(src)).w);
+            if (s && s[1] > 1e-3 && s[0] < clear) clear = s[0];          // (one just left is behind it)
+          }
+        }
+        if (bulk && !gr && clear > 1e-6) for (const o of bulk) {
+          const G = solidAhead(o, solids, solidLines, px, py, zh, [dx, dy, uz || 0], Math.min(best, clear, near ? nearT : Infinity, holeS ? holeT : Infinity), t => beamAt(qr + t, qi, nCur, nm, m2Env(src)).w, nm * 1e-6 / nCur);
           if (G) { best = G.t; hit = G.ir; hitSeg = false; near = null; holeS = null; }
         }
         if (thru) for (let i = 0; i < thru.length; i += 2) if (thru[i + 1] < best) reachedStop(thru[i], src.id);

@@ -16,7 +16,8 @@ const demo = JSON.parse(fs.readFileSync(new URL('../../../demos/levitated-trap.j
 const loop = async change => {
   const b = JSON.parse(JSON.stringify(demo)), el = id => b.elements.find(e => e.id === id);
   b.elements = b.elements.filter(e => e.type !== 'particle'); b.light = { rays: false, envelope: false, field: true };
-  el('pickoff').coat = { mode: 'custom', R: 0 }; if (change) change(b, el);
+  el('pickoff').coat = { mode: 'custom', R: 0 }; el('pickoff').size = 12.7;           // (the figure's cube; the example's 1" one takes another 1% in its glass)
+  if (change) change(b, el);
   const B = await openBench(b); B.trace();
   const net = E.TRACE.lastTrace.net, P = (w, k) => netPower(net[w].get(k), net.keys) || 0;
   return { a: P('inn', 'split#3'), b: P('inn', 'split#2'), back: P('out', 'split#0'), dark: P('out', 'split#1'), eff: ['tip-a', 'tip-b'].map(i => E.FF.fibreCoupling(E.EL.getEl(i)).eff) };

@@ -4,9 +4,9 @@
   "name": "Grating pulse compressor",
   "saved": "2026-09-26T22:57:15.371Z",
   "view": {
-    "cx": 45,
+    "cx": 20,
     "cy": 12,
-    "scale": 9
+    "scale": 5
   },
   "snap": 1,
   "maxBounces": 40,
@@ -19,9 +19,9 @@
       "id": "b1",
       "name": "Bench 1",
       "view": {
-        "cx": 45,
+        "cx": 20,
         "cy": 12,
-        "scale": 9
+        "scale": 5
       }
     }
   ],
@@ -31,7 +31,7 @@
       "id": "laser",
       "type": "source",
       "name": "Stretched pulse",
-      "x": 0,
+      "x": -70,
       "y": 0,
       "angle": 0,
       "bench": "b1",
@@ -63,13 +63,14 @@
       "pshape": "sech2",
       "rep": 80,
       "gdd0": 20000,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-laser"
     },
     {
       "id": "before",
       "type": "screen",
       "name": "Before",
-      "x": 30,
+      "x": -20,
       "y": 0,
       "angle": 180,
       "bench": "b1",
@@ -96,7 +97,8 @@
       "mode": "reflect",
       "blaze": 800,
       "eff": 90,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-g1"
     },
     {
       "id": "g2",
@@ -111,13 +113,14 @@
       "mode": "reflect",
       "blaze": 800,
       "eff": 90,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-g2"
     },
     {
       "id": "after",
       "type": "screen",
       "name": "After",
-      "x": 77.577,
+      "x": 100,
       "y": 31.681,
       "angle": 180,
       "bench": "b1",
@@ -129,7 +132,308 @@
       "mapScale": "lin",
       "vectorFocus": "auto",
       "mtfFreq": 50,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-after"
+    },
+    {
+      "id": "laser-mount",
+      "type": "stl",
+      "name": "Stretched pulse V-clamp",
+      "x": -100,
+      "y": 1.699607,
+      "angle": 0,
+      "group": "g-laser",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "laser-stud",
+      "type": "stl",
+      "name": "Stretched pulse clamp post",
+      "x": -100,
+      "y": 7.799213,
+      "angle": 0,
+      "group": "g-laser",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "stud"
+      }
+    },
+    {
+      "id": "laser-post",
+      "type": "stl",
+      "name": "Stretched pulse post",
+      "x": -99.999999,
+      "y": 0,
+      "angle": 0,
+      "group": "g-laser",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "laser-base",
+      "type": "stl",
+      "name": "Stretched pulse post holder",
+      "x": -100,
+      "y": 16.710001,
+      "angle": 0,
+      "group": "g-laser",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "laser-screw",
+      "type": "stl",
+      "name": "Stretched pulse thumbscrew",
+      "x": -100,
+      "y": 17.2,
+      "angle": 0,
+      "group": "g-laser",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "g1-mount",
+      "type": "stl",
+      "name": "Grating 1 platform",
+      "x": 62.598076211,
+      "y": -1.5,
+      "angle": 150,
+      "group": "g-g1",
+      "bench": "b1",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "g1-stud",
+      "type": "stl",
+      "name": "Grating 1 clamp post",
+      "x": 53.765321248,
+      "y": -4.598780367,
+      "angle": 150,
+      "group": "g-g1",
+      "bench": "b1",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "stud"
+      }
+    },
+    {
+      "id": "g1-post",
+      "type": "stl",
+      "name": "Grating 1 post",
+      "x": 62.598076211,
+      "y": -1.5,
+      "angle": 150,
+      "group": "g-g1",
+      "bench": "b1",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "g1-base",
+      "type": "stl",
+      "name": "Grating 1 post holder",
+      "x": 54.243075711,
+      "y": -15.971285363,
+      "angle": 150,
+      "group": "g-g1",
+      "bench": "b1",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "g1-screw",
+      "type": "stl",
+      "name": "Grating 1 thumbscrew",
+      "x": 53.998076211,
+      "y": -16.395636945,
+      "angle": 150,
+      "group": "g-g1",
+      "bench": "b1",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "g2-mount",
+      "type": "stl",
+      "name": "Grating 2 platform",
+      "x": 4.978923789,
+      "y": 33.181,
+      "angle": -30,
+      "group": "g-g2",
+      "bench": "b1",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "g2-stud",
+      "type": "stl",
+      "name": "Grating 2 clamp post",
+      "x": 15.311678752,
+      "y": 38.877856578,
+      "angle": -30,
+      "group": "g-g2",
+      "bench": "b1",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "stud"
+      }
+    },
+    {
+      "id": "g2-post",
+      "type": "stl",
+      "name": "Grating 2 post",
+      "x": 4.978923789,
+      "y": 33.181,
+      "angle": -30,
+      "group": "g-g2",
+      "bench": "b1",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "g2-base",
+      "type": "stl",
+      "name": "Grating 2 post holder",
+      "x": 13.333924289,
+      "y": 47.652285363,
+      "angle": -30,
+      "group": "g-g2",
+      "bench": "b1",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "g2-screw",
+      "type": "stl",
+      "name": "Grating 2 thumbscrew",
+      "x": 13.578923789,
+      "y": 48.076636945,
+      "angle": -30,
+      "group": "g-g2",
+      "bench": "b1",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "after-mount",
+      "type": "stl",
+      "name": "After plate holder",
+      "x": 112.795,
+      "y": 31.681,
+      "angle": 180,
+      "group": "g-after",
+      "bench": "b1",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "after-knobs",
+      "type": "stl",
+      "name": "After clamp screw",
+      "x": 126.254999,
+      "y": 31.681,
+      "angle": 180,
+      "group": "g-after",
+      "bench": "b1",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "knobs"
+      }
+    },
+    {
+      "id": "after-post",
+      "type": "stl",
+      "name": "After post",
+      "x": 112.795,
+      "y": 31.681,
+      "angle": 180,
+      "group": "g-after",
+      "bench": "b1",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "after-base",
+      "type": "stl",
+      "name": "After post holder",
+      "x": 112.795,
+      "y": 14.970999,
+      "angle": 180,
+      "group": "g-after",
+      "bench": "b1",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "after-screw",
+      "type": "stl",
+      "name": "After thumbscrew",
+      "x": 112.795,
+      "y": 14.481,
+      "angle": 180,
+      "group": "g-after",
+      "bench": "b1",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "screw"
+      }
     }
   ],
   "fibres": [],

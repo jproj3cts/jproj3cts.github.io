@@ -16,7 +16,7 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <div class="dx-release">
 <div class="dx-version"><h3 id="version-11">Version 1.1</h3><span>12 October 2026</span></div>
 <details>
-<summary>3D benches, STL models and data export <small>590 changes</small></summary>
+<summary>3D benches, STL models and data export <small>597 changes</small></summary>
 <details>
 <summary>Version highlights</summary>
 <ul>
@@ -31,6 +31,13 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 </ul>
 </details>
 <ul>
+<li><b>View › 3D graphics</b> sets how finely the 3D view is drawn, to suit your computer: Fast, Fine or Finest. The light and every reading are the same in all three.</li>
+<li><b>View › In 3D › Background</b> puts a room behind the bench, out of focus: a laboratory, an office, a white room or a workshop. It starts plain.</li>
+<li>The <b>examples</b> stand on real mounts, posts and bases, each opening at its own view in 3D.</li>
+<li>A <b>mount beside the light</b> no longer changes it. A wide beam through a cube on its platform could read up to a tenth low, and the diffracted field past a mount well clear of it could lose some of its power.</li>
+<li>A step of a sweep worked out ahead <b>moves an optic’s mount with it</b>. The mount could stay where it was.</li>
+<li>A <b>tight focus in the 3D light</b> is as bright as it should be. At one place it could be drawn about 15% dim.</li>
+<li>A <b>reel of fibre</b> in 3D lies clear of the parts and the other reels.</li>
 <li>A <b>Beam block</b> part ends a beam: a stack of blackened blades between two plates, an opaque solid the rays, the beams and the field all stop on.</li>
 <li>The <b>free-space parts and their mounts</b> look like the real ones in 3D: lens mounts with their retaining rings, engraved rotation mounts, clamping arms, and housings for the cameras, spectrometers, modulators and photodetectors.</li>
 <li>New <b>aspheres, diffractive lenses, prisms and gratings</b> start at 1″, as the other optics do. Isolators, Faraday rotators, choppers and laser crystals start nearer the size of real ones, and a rotator’s housing has a length of its own.</li>
@@ -44,6 +51,10 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <li>A laser drawn as a <b>module</b> is 60 mm long and 11 mm across, the size of a common one. It was 20 mm long.</li>
 <li>Benchtop instruments are <b>150 mm deep</b>, half what they were, so a row of them leaves more of the bench to the optics.</li>
 <li>Benches with <b>many drives</b> move smoothly. On an ordinary laptop our bench of 24 driven parts is dragged at 21 pictures a second where it was 8, zoomed at 54 where it was 17, and goes on at the same speed however long it plays. A photodiode’s panel opens there in about 0.1 s, where the page stood still for up to half a second.</li>
+</ul>
+<details>
+<summary>Earlier changes <small>577</small></summary>
+<ul>
 <li><b>Sweeping a lock’s cavity mirror</b> takes about half the time and half the memory, and says how long is left from its first step. It could take its tab down.</li>
 <li><b>Play all</b> on a bench with a servo lock and a sweep plays the sweep at its own speed. It went into the lock’s Slow motion, which slowed the sweep hundreds of times.</li>
 <li><b>Pause, then Play</b> on a trapped particle’s sweep goes on with the steps it has. They were worked out again.</li>
@@ -51,10 +62,6 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <li>A photodiode’s <b>Swings</b> with three drives or more give the range the signal reaches, and say “at most” where only a bound is known. A phase modulator alone puts no beat on a photodiode.</li>
 <li>The <b>oscilloscope</b> dims a stretch of its trace that is still being worked out.</li>
 <li>A detector whose light is <b>being worked out</b> says so, where it could read 0 mW.</li>
-</ul>
-<details>
-<summary>Earlier changes <small>570</small></summary>
-<ul>
 <li><b>Zooming</b> with the pointer near the overview map stays on the pointer: the map gives way to it.</li>
 <li>The <b>time view</b> you chose stays when the last drive is taken off and another put on, and each tab keeps its own.</li>
 <li>A <b>servo takes out a modulator’s own drive</b> as it does a generator’s: with a unity gain at 9.5 kHz, a tenth of it is left at 1 kHz and three quarters at 10 kHz. The light had the whole of it, and the servo said that it oscillated. Disturbances quicker than the loop’s steps are followed too, up to thirty times its unity gain.</li>

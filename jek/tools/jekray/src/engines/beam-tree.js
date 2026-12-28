@@ -16,7 +16,7 @@ import { fieldGpu, fieldGpuMaxN, gpuBegin, gpuCuts, gpuEnd, gpuFillAsk, gpuFree,
 import { cosmeticMark, lastTrace, traceCount, traceIsBench, traceStoreHits, zOf } from './trace.js';
 import { popGaussian, popLeg, popStats, popSurface, popW } from './field.js';
 import { cavNone, cavDot, cavLS, cavLin, cavLoops, cavMiss, cavRunCache, cavSolved, cavSteady, cavWeights } from './cavity.js';
-import { FILL_FULL, cardPre, field2Fill, fillFrom, field2Vector, popGaussAxes, popGaussian2, popLeg2, popStats2, popSurface2Gen } from './field2d.js';
+import { shadowClear, FILL_FULL, cardPre, field2Fill, fillFrom, field2Vector, popGaussAxes, popGaussian2, popLeg2, popStats2, popSurface2Gen } from './field2d.js';
 import { popSliceDraw, popSlices, popSlicesAhead, popSlicesMean } from './volume.js';
 import { tracedOf, turnAt, wholeBeams } from './travel.js';
 import { keptTo } from './diffraction.js';
@@ -663,7 +663,7 @@ function* popRunOne(beams, srcs, opts = {}) {
       const outKey = sd === null ? null : stepHash(endKey + '|surf|' + sd);
       let out = outKey ? stepGet(outKey) : undefined;
       if (!out) {
-        if (eng === '2d') out = cb.ev ? yield* popSurface2Gen(Fend, cb.ev, gain, opts.paraxial, onFrom(c), { Jin: b.J, Jout: cb.J, parIn: b.par, parOut: cb.par, compiled: true, turn: turnedAt(b, cb) }) : { field: Fend, clipped: false };
+        if (eng === '2d') out = cb.ev && !shadowClear(Fend, cb.ev) ? yield* popSurface2Gen(Fend, cb.ev, gain, opts.paraxial, onFrom(c), { Jin: b.J, Jout: cb.J, parIn: b.par, parOut: cb.par, compiled: true, turn: turnedAt(b, cb) }) : { field: Fend, clipped: false };
         else out = popSurface(Fend, [Fend.z, Fend.zR], { A: ev.A, C: ev.C, D: ev.D, n2: ev.n2, a: popClear(cb.ev), gain, raw: cb.ev, paraxial: opts.paraxial, tNext: onFrom(c),
           disc: cb.ev && cb.ev.mask && cb.ev.mask.shape === 'disc' ? cb.ev.mask.a : cb.ev && cb.ev.surf && cb.ev.surf.ringIn > 0 ? cb.ev.surf.ringIn : null });
         if (eng === '2d' && cb.ev && !opts.paraxial) {
@@ -901,7 +901,7 @@ export function popGroups(segs) {
   const groups = new Map();
   segs.forEach((sg, i) => { const r = find(i); if (!groups.has(r)) groups.set(r, []); groups.get(r).push(sg); });
   return [...groups.values()].map(members => ({
-    members, lead: members.reduce((x, y) => popWJ(y.b) > popWJ(x.b) ? y : x),     // the tracer's power, either engine
+    members, lead: members.reduce((x, y) => popWJ(y.b) > popWJ(x.b) || (popWJ(y.b) === popWJ(x.b) && y.b.len > x.b.len) ? y : x),     // the tracer's power, either engine (of two alike the longer: one may end where it begins, at a mount beside the light)
   }));
 }
 

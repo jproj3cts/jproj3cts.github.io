@@ -1270,11 +1270,11 @@ A laser, a 50/50 cube, two arms and two screens. Note the cube at angle 0 sends 
   "minPower": 0.001,
   "elements": [
     {"type":"source","id":"laser","name":"Laser","x":-130,"y":0,"angle":0,"width":2,"pattern":"hex","gauss":true,"w0":1,"z0":60,"popN":128,"pol":"s","rays":3},
-    {"type":"cube","id":"50-50-cube","name":"50/50 cube","x":0,"y":0,"angle":0,"size":25.4,"coat":{"mode":"custom","R":0}},
+    {"type":"cube","id":"50-50-cube","name":"50/50 cube","x":0,"y":0,"angle":0,"coat":{"mode":"custom","R":0}},
     {"type":"mirror","id":"moving-mirror","name":"Moving mirror","x":90,"y":0,"angle":180},
     {"type":"mirror","id":"fixed-mirror","name":"Fixed mirror","x":0,"y":90,"angle":-90},
-    {"type":"screen","id":"output-port","name":"Output port","x":0,"y":-80,"angle":90,"length":20},
-    {"type":"screen","id":"input-port","name":"Input port","x":-60,"y":0,"angle":0,"length":20}
+    {"type":"screen","id":"output-port","name":"Output port","x":0,"y":-80,"angle":90,"length":25.4},
+    {"type":"screen","id":"input-port","name":"Input port","x":-60,"y":0,"angle":0,"length":25.4}
   ]
 }
 ```
@@ -1291,11 +1291,11 @@ A linear cavity. The end mirror’s R = 500 mm is concave towards the cavity (it
   "maxBounces": 40,
   "minPower": 0.001,
   "elements": [
-    {"type":"source","id":"laser","name":"Laser","x":-50,"y":0,"angle":0,"width":0.5,"gauss":true,"w0":0.3,"z0":50,"pol":"s","rays":1},
+    {"type":"source","id":"laser","name":"Laser","x":-120,"y":0,"angle":0,"width":0.5,"gauss":true,"w0":0.3,"z0":120,"pol":"s","rays":1},
     {"type":"mirror","id":"input-coupler","name":"Input coupler","x":0,"y":0,"angle":0,"reflect":99},
     {"type":"mirror","id":"end-mirror","name":"End mirror","x":250,"y":0,"angle":180,"reflect":99.9,"R":500},
-    {"type":"screen","id":"transmitted","name":"Transmitted","x":300,"y":0,"angle":180,"length":20},
-    {"type":"screen","id":"reflected","name":"Reflected","x":-20,"y":0,"angle":0,"length":20}
+    {"type":"screen","id":"transmitted","name":"Transmitted","x":325,"y":0,"angle":180,"length":20},
+    {"type":"screen","id":"reflected","name":"Reflected","x":-60,"y":0,"angle":0,"length":20}
   ]
 }
 ```
@@ -1314,7 +1314,7 @@ Pound–Drever–Hall: an EOM’s 20 MHz sidebands, a pick-off cube sending the 
   "elements": [
     {"type":"source","id":"laser","name":"Laser","x":-240,"y":0,"angle":0,"wavelength":1064,"width":0.5,"gauss":true,"w0":0.3,"z0":130,"pol":"s","rays":1,"ext":true,"fmk":0.001},
     {"type":"eom","id":"eom-20-mhz","name":"EOM, 20 MHz","x":-155,"y":0,"angle":0},
-    {"type":"cube","id":"pick-off","name":"Pick-off","x":-65,"y":0,"angle":0,"size":25.4,"coat":{"mode":"custom","R":0}},
+    {"type":"cube","id":"pick-off","name":"Pick-off","x":-65,"y":0,"angle":0,"coat":{"mode":"custom","R":0}},
     {"type":"mirror","id":"input-coupler","name":"Input coupler","x":0,"y":0,"angle":0,"reflect":99},
     {"type":"mirror","id":"end-mirror","name":"End mirror","x":250.000233,"y":0,"angle":180,"reflect":99.9,"R":500},
     {"type":"screen","id":"beam-dump","name":"Beam dump","x":-65,"y":60,"angle":-90,"length":10},
@@ -1351,15 +1351,15 @@ A fibre network on the bench: a fibre laser, a coupler and two fibre tips, each 
   "name": "Two launches from one laser",
   "minPower": 0.0001,
   "elements": [
-    {"type":"fcomp","kind":"laser","id":"laser","name":"Laser","x":-303.2,"y":145.4,"angle":0,"coh":3000,"cmode":"line"},
-    {"type":"fcomp","kind":"coupler","id":"splitter","name":"Splitter","x":-88.8,"y":156,"angle":0},
+    {"type":"fcomp","kind":"laser","id":"laser","name":"Laser","x":-330,"y":230,"angle":0,"coh":3000,"cmode":"line"},
+    {"type":"fcomp","kind":"coupler","id":"splitter","name":"Splitter","x":-170,"y":140,"angle":0},
     {"type":"fibre","id":"launch-a","name":"Launch A","x":-110.6,"y":0,"angle":0,"core":9,"na":0.14,"emitPattern":"hex"},
     {"type":"lens","id":"collimator-a","name":"Collimator A","x":-60,"y":0,"angle":0,"surfaces":[{"R":51.5,"hole":0},{"R":-51.5,"hole":0}],"gaps":[3.6],"materials":[{"glass":"N-BK7"}]},
     {"type":"fibre","id":"launch-b","name":"Launch B","x":0,"y":110.6,"angle":-90,"core":9,"na":0.14,"emitPattern":"hex"},
     {"type":"lens","id":"collimator-b","name":"Collimator B","x":0,"y":60,"angle":-90,"surfaces":[{"R":51.5,"hole":0},{"R":-51.5,"hole":0}],"gaps":[3.6],"materials":[{"glass":"N-BK7"}]},
-    {"type":"cube","id":"50-50-cube","name":"50/50 cube","x":0,"y":0,"angle":0,"coat":{"mode":"custom","R":0}},
-    {"type":"detector","id":"photodiode","name":"Photodiode","x":0,"y":-50,"angle":90,"length":10,"material":"custom","resp":1,"gain":1000},
-    {"type":"screen","id":"other-port","name":"Other port","x":60,"y":0,"angle":180,"length":20}
+    {"type":"cube","id":"50-50-cube","name":"50/50 cube","x":0,"y":0,"angle":0,"size":50.8,"coat":{"mode":"custom","R":0}},
+    {"type":"detector","id":"photodiode","name":"Photodiode","x":0,"y":-65,"angle":90,"length":10,"material":"custom","resp":1,"gain":1000},
+    {"type":"screen","id":"other-port","name":"Other port","x":75,"y":0,"angle":180,"length":50.8}
   ],
   "fibres": [
     {"a":["laser",0],"b":["splitter",0],"len":1},

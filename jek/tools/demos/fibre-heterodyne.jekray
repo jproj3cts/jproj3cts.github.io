@@ -3,9 +3,9 @@
   "version": 1,
   "name": "Fibre heterodyne",
   "view": {
-    "cx": -91.3,
-    "cy": 0,
-    "scale": 0.81
+    "cx": -40,
+    "cy": 30,
+    "scale": 1.1
   },
   "snap": 0,
   "maxBounces": 200,
@@ -17,8 +17,8 @@
       "kind": "laser",
       "name": "Laser",
       "id": "Laser",
-      "x": -490.3,
-      "y": 0,
+      "x": -330,
+      "y": 110,
       "angle": 0,
       "power": 1,
       "wavelength": 1550
@@ -28,8 +28,8 @@
       "kind": "coupler",
       "name": "Splitter",
       "id": "Splitter",
-      "x": -305.3,
-      "y": 0,
+      "x": -130,
+      "y": -20,
       "angle": 0
     },
     {
@@ -37,8 +37,8 @@
       "kind": "aom",
       "name": "AOM, 80 MHz",
       "id": "AOM80MHz",
-      "x": -46.3,
-      "y": 92.5,
+      "x": 20,
+      "y": 40,
       "angle": 0,
       "rf": 80,
       "loss": 0
@@ -48,8 +48,8 @@
       "kind": "voa",
       "name": "Attenuator",
       "id": "Attenuator",
-      "x": -46.3,
-      "y": -92.5,
+      "x": 20,
+      "y": -80,
       "angle": 0,
       "att": 3
     },
@@ -58,8 +58,8 @@
       "kind": "coupler",
       "name": "Combiner",
       "id": "Combiner",
-      "x": 212.7,
-      "y": 0,
+      "x": 170,
+      "y": -20,
       "angle": 0
     },
     {
@@ -67,8 +67,8 @@
       "kind": "pd",
       "name": "Photodiode",
       "id": "Photodiode",
-      "x": 397.7,
-      "y": 44.4,
+      "x": 300,
+      "y": 10,
       "angle": 0,
       "demodF": 80,
       "gain": 10000
@@ -78,8 +78,8 @@
       "kind": "term",
       "name": "Dump",
       "id": "Dump",
-      "x": 397.7,
-      "y": -44.4,
+      "x": 290,
+      "y": -60,
       "angle": 0
     }
   ],

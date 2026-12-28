@@ -48,7 +48,7 @@
       "x": 0,
       "y": 0,
       "angle": 0,
-      "size": 25.4,
+      "size": 12.7,
       "mode": "npbs",
       "reflect": 50,
       "reflectS": 99,
@@ -101,7 +101,7 @@
       "x": 100,
       "y": 100,
       "angle": 0,
-      "size": 25.4,
+      "size": 12.7,
       "mode": "npbs",
       "reflect": 50,
       "reflectS": 99,
@@ -157,13 +157,27 @@
       "type": "stl",
       "name": "Laser V-clamp",
       "x": -130,
-      "y": 2.158662,
+      "y": 1.699607,
       "angle": 0,
       "group": "g-eujmqwe6",
       "stock": {
         "kind": "vee",
         "style": "fixed",
         "piece": "mount"
+      }
+    },
+    {
+      "id": "eujmqwe6-stud",
+      "type": "stl",
+      "name": "Laser clamp post",
+      "x": -130,
+      "y": 7.799213,
+      "angle": 0,
+      "group": "g-eujmqwe6",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "stud"
       }
     },
     {
@@ -212,14 +226,28 @@
       "id": "egt901pg-mount",
       "type": "stl",
       "name": "Splitter platform",
-      "x": 0.90459,
-      "y": 0.90459,
+      "x": 0,
+      "y": 0,
       "angle": 0,
       "group": "g-egt901pg",
       "stock": {
         "kind": "platform",
         "style": "fixed",
         "piece": "mount"
+      }
+    },
+    {
+      "id": "egt901pg-stud",
+      "type": "stl",
+      "name": "Splitter clamp post",
+      "x": 9.45,
+      "y": 9.45,
+      "angle": 0,
+      "group": "g-egt901pg",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "stud"
       }
     },
     {
@@ -464,14 +492,28 @@
       "id": "e9qg72xm-mount",
       "type": "stl",
       "name": "Combiner platform",
-      "x": 100.90459,
-      "y": 100.90459,
+      "x": 100,
+      "y": 100,
       "angle": 0,
       "group": "g-e9qg72xm",
       "stock": {
         "kind": "platform",
         "style": "fixed",
         "piece": "mount"
+      }
+    },
+    {
+      "id": "e9qg72xm-stud",
+      "type": "stl",
+      "name": "Combiner clamp post",
+      "x": 109.45,
+      "y": 109.45,
+      "angle": 0,
+      "group": "g-e9qg72xm",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "stud"
       }
     },
     {
@@ -534,7 +576,7 @@
       "id": "engf0hqp-knobs",
       "type": "stl",
       "name": "Output 1 clamp screw",
-      "x": 206.004999,
+      "x": 206.254999,
       "y": 100,
       "angle": 180,
       "group": "g-engf0hqp",
@@ -605,7 +647,7 @@
       "type": "stl",
       "name": "Output 2 clamp screw",
       "x": 100,
-      "y": 206.004999,
+      "y": 206.254999,
       "angle": -90,
       "group": "g-e5qyco3o",
       "stock": {

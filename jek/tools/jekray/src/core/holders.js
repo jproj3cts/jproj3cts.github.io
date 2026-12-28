@@ -1,5 +1,5 @@
 import { elementSurfaces, meshEncode } from './stl.js';
-import { boxTris, discTris, mirrorSolid, partSolids } from './part-solids.js';
+import { boxTris, discTris, mirrorSolid, mirrorThick, partSolids } from './part-solids.js';
 import { detBox, detHoused, diodeBarrel } from './det-housing.js';
 import { laserHoused } from './laser-housing.js';
 import { ccdHeight, ccdWidth } from '../parts/ccd.js';
@@ -325,8 +325,10 @@ export function holderPieces(el, zc, style, opts) {
     // the optic's rim: where its edge begins and ends along x
     let e0 = Infinity, e1 = -Infinity;
     for (const T of tris) for (let i = 0; i < T.length; i += 3) if (Math.hypot(T[i + 1], T[i + 2]) >= 0.97 * r) { if (T[i] < e0) e0 = T[i]; if (T[i] > e1) e1 = T[i]; }
-    const m = (e0 + e1) / 2;
     const mir = el.type === 'mirror';
+    // (an off-axis mirror's light leaves over the low side of its face, across the mount: the mirror stands out of its mount as far as that side)
+    if (mir && el.offset) e1 = Math.max(x0 + mirrorThick(el.length), e0);
+    const m = (e0 + e1) / 2;
     // a fibre port goes in a Ø1" mount by a connector adapter, a disc across the mount's bore with the port through it
     const port = el.type === 'fibre', rf = r;
     if (port) r = Math.max(r + 3, 12.7);
@@ -510,9 +512,11 @@ export function holderPieces(el, zc, style, opts) {
 /* What a stock holder was made for: the optic as it stood, but for where and which way (its holder follows those as
    any holder does). A holder whose key no longer matches its optic is made again (state/elements.js applyHolders). */
 const KEY_SKIP = new Set(['x', 'y', 'angle', 'name', 'named', 'label', 'sweeps', 'z', 'id', 'group', 'locked', 'bench', 'tip', 'roll', 'lineColour', 'fillColour', 'hide3d', 'coat', 'coats', 'held']);
+// (a laser's clamp is made for its body, whatever its light: a sweep of its wavelength makes it no new one)
+const KEY_LIGHT = new Set(['wavelength', 'power', 'pol', 'polAngle', 'gauss', 'w0', 'z0', 'm2', 'phase', 'rays', 'linewidth', 'popN', 'popModel', 'colour']);
 export function holderKey(el, zc, style, opts) {
   // (its settings in a fixed order: a part read from a file keeps them in another than one changed on the page)
-  const top = {}; for (const k of Object.keys(el).sort()) if (!KEY_SKIP.has(k)) top[k] = el[k];
+  const top = {}; for (const k of Object.keys(el).sort()) if (!KEY_SKIP.has(k) && !(el.type === 'source' && !el.lamp && KEY_LIGHT.has(k))) top[k] = el[k];
   // (a holder with a post and a post holder of lengths of their own is the same at any height the post reaches)
   const fixed = opts && opts.post && opts.hold;
   let h = 0x811c9dc5; const s = JSON.stringify(top) + '|' + (fixed ? 'p' + opts.post + 'h' + opts.hold : zc) + '|' + (style || '') + '|7' + (el.type === 'detector' ? 'd' : '') + (opts && opts.imperial ? '' : 'm');   // (the last number: the shapes' own version, so a holder made with older, coarser shapes is made again)
@@ -524,7 +528,7 @@ export function holderKey(el, zc, style, opts) {
    stands: { x, y, z, angle, tip, roll } */
 export function holderRide(el, zc, u, v = 0, w = 0) {
   const a = (el.angle || 0) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), [f, g, h] = kinTurn({ tip: el.tip, roll: el.roll }, [u, v, w]);
-  return { x: +(el.x + f * c - g * s).toFixed(9), y: +(el.y + f * s + g * c).toFixed(9), z: +(zc + h).toFixed(6), angle: el.angle || 0, tip: el.tip || 0, roll: el.roll || 0 };
+  return { x: +(el.x + f * c - g * s).toFixed(9) + 0, y: +(el.y + f * s + g * c).toFixed(9) + 0, z: +(zc + h).toFixed(6), angle: el.angle || 0, tip: el.tip || 0, roll: el.roll || 0 };
 }
 /* where an adjuster stands and how it is turned, for the holder's seat (where the optic's middle is with the
    adjusters at rest, and the way the holder faces: { x, y, z, angle }) and its pose: driven along its own line by
@@ -532,7 +536,7 @@ export function holderRide(el, zc, u, v = 0, w = 0) {
 export function holderAdj(seat, st, pose) {
   const d = adjTravel(st.adj, !!st.up, pose), turn = adjTurn(d), a = seat.angle * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
   const u = st.at[0] + (st.up ? 0 : d), v = st.at[1], wrap = t => +((((t % 360) + 540) % 360) - 180).toFixed(6);
-  return { x: +(seat.x + u * c - v * s).toFixed(9), y: +(seat.y + u * s + v * c).toFixed(9), z: +(seat.z + st.dz + (st.up ? d : 0)).toFixed(6),
+  return { x: +(seat.x + u * c - v * s).toFixed(9) + 0, y: +(seat.y + u * s + v * c).toFixed(9) + 0, z: +(seat.z + st.dz + (st.up ? d : 0)).toFixed(6),
     angle: st.up ? wrap(seat.angle + turn) : seat.angle, roll: st.up ? 0 : wrap(turn), travel: d, turn };
 }
 /* The bodies of the stock holder for an optic, as parts to put on the bench (plain objects for normElement): each an
@@ -557,7 +561,7 @@ export function holderBodies(el, zc, style, opts) {
       P.axis ? { axis: P.axis.map(r6) } : {}, lens.post && P.reach ? { reach: P.reach.map(r6) } : {}, p.len ? { len: p.len } : {}, p.hold ? { hold: p.hold } : {},
       // (the post holder and base stay on the table: their height is their own, not the optic's)
       p.unit ? { unit: true, zabs: r6(zc + m[2]) } : {});
-    return { type: 'stl', name: el.name + ' ' + p.name, x: +(el.x + m[0] * c - m[1] * s).toFixed(9), y: +(el.y + m[0] * s + m[1] * c).toFixed(9), angle: el.angle || 0,
+    return { type: 'stl', name: el.name + ' ' + p.name, x: +(el.x + m[0] * c - m[1] * s).toFixed(9) + 0, y: +(el.y + m[0] * s + m[1] * c).toFixed(9) + 0, angle: el.angle || 0,
       z: +(zc + m[2]).toFixed(6), units: 'mm', colour: p.colour, mesh: meshEncode(p.T, 'a stock ' + p.name), stock };
   });
 }

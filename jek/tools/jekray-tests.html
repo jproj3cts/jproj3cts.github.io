@@ -12384,6 +12384,46 @@ const TESTS = [
     },
   },
   {
+    name: 'View › 3D graphics draws the 3D view faster or finer, View › In 3D › Background puts a room behind it, and each is remembered',
+    why: 'a mirror on its mount: the menu has Fast, Fine and Finest, Fine ticked as it starts; Fast draws one pixel to one of the page’s with no reflection in the table, Finest at least two with a shadow map of 4096, and Fine is as it was; the camera and the light traced stay as they were through all of them; the setting is kept in this browser, Fine by keeping none. Background has five, Plain ticked, and keeps the one picked (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const V = J.view3d, D = rigDoc(), LS = D.defaultView.localStorage, wait = ms => new Promise(r => setTimeout(r, ms)), got = [], was = ['jek-3d-graphics', 'jek-3d-back'].map(k => [k, LS.getItem(k)]);
+      const row = (id, key, k) => D.querySelector('#' + id + ' [data-' + key + '="' + k + '"]'), on = (id, key) => [...D.getElementById(id).children].filter(b => b.getAttribute('aria-checked') === 'true').map(b => b.dataset[key]).join();
+      const pick = async k => { row('gfx3dMenu', 'gfx', k).click(); await wait(400); const g = V.graphics(); return { ...g, tick: on('gfx3dMenu', 'gfx'), kept: LS.getItem('jek-3d-graphics'), at: JSON.stringify(V.camera()), beams: J.beams ? J.beams().length : 0 }; };
+      J.load({ format: 'jekray', version: 1, light: { rays: true, envelope: false, field: false }, elements: [{ type: 'source', id: 'S', name: 'S', x: -80, y: 0, angle: 0, wavelength: 633, width: 2, rays: 3 }, { type: 'mirror', id: 'M', name: 'M1', x: 0, y: 0, angle: 160, length: 25.4 }] });
+      try {
+        await V.set(true); await wait(300);
+        const fine = await pick('fine'), fast = await pick('fast'), finest = await pick('finest'), back = await pick('fine');
+        got.push([...D.getElementById('gfx3dMenu').children].map(b => b.textContent).join() === 'Fast,Fine,Finest', !D.getElementById('gfx3dSub').hidden);
+        got.push(fast.px === 1 && !fast.table && fast.kept === 'fast' && fast.tick === 'fast', finest.px >= 2 && finest.shadow === 4096 && finest.table && finest.kept === 'finest');
+        got.push(back.is === 'fine' && back.kept === null && back.px === fine.px && back.shadow === 2048 && back.table, new Set([fine, fast, finest, back].map(g => g.at + g.beams)).size === 1);
+        const plain = on('back3dMenu', 'back'), n = D.getElementById('back3dMenu').children.length;
+        row('back3dMenu', 'back', 'lab').click(); await wait(100);
+        got.push(n === 5 && on('back3dMenu', 'back') === 'lab' && LS.getItem('jek-3d-back') === 'lab');
+        row('back3dMenu', 'back', '').click(); got.push(LS.getItem('jek-3d-back') === null && on('back3dMenu', 'back') === '');
+        if (got.includes(false)) console.warn('3D graphics', JSON.stringify({ got, fine, fast, finest, back, plain, n }));
+        return got.includes(false) ? 0 : 1;
+      } finally {
+        V.graphics('fine'); await V.set(false);
+        for (const [k, v] of was) if (v === null) LS.removeItem(k); else LS.setItem(k, v);
+      }
+    },
+  },
+  {
+    name: 'A Beam block is on the parts bar with the stops, starts at its usual size, and stops the light that meets it',
+    why: 'picked from the bar and put in a beam: 38 mm across, 19 high, and nothing reaches the screen behind it; beside the beam, all of it does',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const listed = J.palette('free').includes('block');
+      const at = y => { J.load({ format: 'jekray', version: 1, light: { rays: true, envelope: false, field: false }, elements: [{ type: 'source', id: 'S', name: 'S', x: -80, y: 0, angle: 0, wavelength: 633, width: 2, rays: 5 }, { type: 'block', id: 'B', name: 'B', x: 0, y, angle: 0 }, { type: 'screen', id: 'P', name: 'P', x: 80, y: 0, angle: 180, length: 25.4 }] }); return (J.lastTrace().screens[J.byName('P').id] || []).filter(t => !t.chief).length; };
+      const shut = at(0), open = at(60), b = J.elements().find(e => e.id === 'B');
+      const ok = listed && shut === 0 && open >= 5 && b.length === 38 && b.height === 19;
+      if (!ok) console.warn('beam block', JSON.stringify({ listed, shut, open, b }));
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'The view cube shades the face, edge or corner under the pointer',
     why: 'looking from straight in front, the middle of the cube is its front face (one cell shaded), half way to its right edge the edge between front and right (two cells, one on each face), and its top right corner the corner of front, right and top (three); its corners outside the cube shade nothing (1 when all hold)',
     want: 1, tol: 0, unit: '',

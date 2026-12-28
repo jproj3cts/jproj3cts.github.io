@@ -50,7 +50,7 @@
       "x": -65,
       "y": 0,
       "angle": 0,
-      "size": 25.4,
+      "size": 12.7,
       "mode": "npbs",
       "reflect": 50,
       "material": {
@@ -198,13 +198,27 @@
       "type": "stl",
       "name": "Laser V-clamp",
       "x": -270,
-      "y": 2.158662,
+      "y": 1.699607,
       "angle": 0,
       "group": "g-laser",
       "stock": {
         "kind": "vee",
         "style": "fixed",
         "piece": "mount"
+      }
+    },
+    {
+      "id": "laser-stud",
+      "type": "stl",
+      "name": "Laser clamp post",
+      "x": -270,
+      "y": 7.799213,
+      "angle": 0,
+      "group": "g-laser",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "stud"
       }
     },
     {
@@ -253,7 +267,7 @@
       "id": "eom-20-mhz-front",
       "type": "stl",
       "name": "EOM, 20 MHz top plate",
-      "x": -154.079926,
+      "x": -152.759406,
       "y": 0,
       "angle": 0,
       "group": "g-eom-20-mhz",
@@ -281,8 +295,8 @@
       "id": "eom-20-mhz-knobs",
       "type": "stl",
       "name": "EOM, 20 MHz tip adjuster",
-      "x": -163.929134,
-      "y": 8.929134,
+      "x": -175.79,
+      "y": 20.79,
       "angle": 0,
       "group": "g-eom-20-mhz",
       "stock": {
@@ -295,14 +309,28 @@
       "id": "eom-20-mhz-knob2",
       "type": "stl",
       "name": "EOM, 20 MHz roll adjuster",
-      "x": -146.070866,
-      "y": -8.929134,
+      "x": -134.21,
+      "y": -20.79,
       "angle": 0,
       "group": "g-eom-20-mhz",
       "stock": {
         "kind": "platform",
         "style": "kin",
         "piece": "knob2"
+      }
+    },
+    {
+      "id": "eom-20-mhz-stud",
+      "type": "stl",
+      "name": "EOM, 20 MHz clamp post",
+      "x": -130.7,
+      "y": 18.3,
+      "angle": 0,
+      "group": "g-eom-20-mhz",
+      "stock": {
+        "kind": "platform",
+        "style": "kin",
+        "piece": "stud"
       }
     },
     {
@@ -334,31 +362,31 @@
       }
     },
     {
-      "id": "eom-20-mhz-screw",
-      "type": "stl",
-      "name": "EOM, 20 MHz thumbscrew",
-      "x": -155,
-      "y": 17.2,
-      "angle": 0,
-      "group": "g-eom-20-mhz",
-      "stock": {
-        "kind": "platform",
-        "style": "kin",
-        "piece": "screw"
-      }
-    },
-    {
       "id": "pick-off-mount",
       "type": "stl",
       "name": "Pick-off platform",
-      "x": -64.09541,
-      "y": 0.90459,
+      "x": -65,
+      "y": 0,
       "angle": 0,
       "group": "g-pick-off",
       "stock": {
         "kind": "platform",
         "style": "fixed",
         "piece": "mount"
+      }
+    },
+    {
+      "id": "pick-off-stud",
+      "type": "stl",
+      "name": "Pick-off clamp post",
+      "x": -55.55,
+      "y": 9.45,
+      "angle": 0,
+      "group": "g-pick-off",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "stud"
       }
     },
     {
@@ -618,7 +646,7 @@
       "type": "stl",
       "name": "Beam dump clamp screw",
       "x": -65,
-      "y": 86.004999,
+      "y": 86.254999,
       "angle": -90,
       "group": "g-beam-dump",
       "stock": {
@@ -715,7 +743,7 @@
       "id": "transmitted-knobs",
       "type": "stl",
       "name": "Transmitted clamp screw",
-      "x": 326.004999,
+      "x": 326.254999,
       "y": 0,
       "angle": 180,
       "group": "g-transmitted",

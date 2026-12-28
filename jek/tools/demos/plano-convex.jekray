@@ -3,9 +3,9 @@
   "version": 1,
   "name": "Plano-convex: which way round?",
   "view": {
-    "cx": 50,
+    "cx": 20,
     "cy": 0,
-    "scale": 5
+    "scale": 3.6
   },
   "snap": 0,
   "maxBounces": 40,
@@ -17,8 +17,8 @@
       "id": "edfeilxk",
       "type": "source",
       "name": "Beam A",
-      "x": -40,
-      "y": 15,
+      "x": -70,
+      "y": 45,
       "angle": 0,
       "wavelength": 633,
       "colourAuto": true,
@@ -38,14 +38,15 @@
       "lines": [],
       "rays": 7,
       "pattern": "hex",
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-edfeilxk"
     },
     {
       "id": "e2me150b",
       "type": "source",
       "name": "Beam B",
-      "x": -40,
-      "y": -15,
+      "x": -70,
+      "y": -45,
       "angle": 0,
       "wavelength": 633,
       "colourAuto": true,
@@ -65,14 +66,15 @@
       "lines": [],
       "rays": 7,
       "pattern": "hex",
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-e2me150b"
     },
     {
       "id": "eiewlqzu",
       "type": "lens",
       "name": "Curved side first",
       "x": 0,
-      "y": 15,
+      "y": 45,
       "angle": 0,
       "diameter": 25.4,
       "surfaces": [
@@ -111,14 +113,15 @@
         }
       ],
       "source": null,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-eiewlqzu"
     },
     {
       "id": "e5eq5dnn",
       "type": "lens",
       "name": "Flat side first",
       "x": 0,
-      "y": -15,
+      "y": -45,
       "angle": 0,
       "diameter": 25.4,
       "surfaces": [
@@ -157,14 +160,15 @@
         }
       ],
       "source": null,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-e5eq5dnn"
     },
     {
       "id": "eb2s3w4a",
       "type": "screen",
       "name": "Focus A",
       "x": 98.6,
-      "y": 15,
+      "y": 45,
       "angle": 180,
       "length": 12,
       "absorb": true,
@@ -181,14 +185,15 @@
           "phase": 0,
           "wave": "sine"
         }
-      }
+      },
+      "group": "g-eb2s3w4a"
     },
     {
       "id": "ea5h41u7",
       "type": "screen",
       "name": "Focus B",
       "x": 99.2,
-      "y": -15,
+      "y": -45,
       "angle": 180,
       "length": 12,
       "absorb": true,
@@ -205,6 +210,399 @@
           "phase": 0,
           "wave": "sine"
         }
+      },
+      "group": "g-ea5h41u7"
+    },
+    {
+      "id": "edfeilxk-mount",
+      "type": "stl",
+      "name": "Beam A V-clamp",
+      "x": -100,
+      "y": 48.008268,
+      "angle": 0,
+      "group": "g-edfeilxk",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "edfeilxk-stud",
+      "type": "stl",
+      "name": "Beam A clamp post",
+      "x": -100,
+      "y": 60.216536,
+      "angle": 0,
+      "group": "g-edfeilxk",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "stud"
+      }
+    },
+    {
+      "id": "edfeilxk-post",
+      "type": "stl",
+      "name": "Beam A post",
+      "x": -99.999999,
+      "y": 45,
+      "angle": 0,
+      "group": "g-edfeilxk",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "edfeilxk-base",
+      "type": "stl",
+      "name": "Beam A post holder",
+      "x": -100,
+      "y": 61.710001,
+      "angle": 0,
+      "group": "g-edfeilxk",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "edfeilxk-screw",
+      "type": "stl",
+      "name": "Beam A thumbscrew",
+      "x": -100,
+      "y": 62.2,
+      "angle": 0,
+      "group": "g-edfeilxk",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "e2me150b-mount",
+      "type": "stl",
+      "name": "Beam B V-clamp",
+      "x": -100,
+      "y": -41.991732,
+      "angle": 0,
+      "group": "g-e2me150b",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "e2me150b-stud",
+      "type": "stl",
+      "name": "Beam B clamp post",
+      "x": -100,
+      "y": -29.783464,
+      "angle": 0,
+      "group": "g-e2me150b",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "stud"
+      }
+    },
+    {
+      "id": "e2me150b-post",
+      "type": "stl",
+      "name": "Beam B post",
+      "x": -99.999999,
+      "y": -45,
+      "angle": 0,
+      "group": "g-e2me150b",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "e2me150b-base",
+      "type": "stl",
+      "name": "Beam B post holder",
+      "x": -100,
+      "y": -28.289999,
+      "angle": 0,
+      "group": "g-e2me150b",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "e2me150b-screw",
+      "type": "stl",
+      "name": "Beam B thumbscrew",
+      "x": -100,
+      "y": -27.8,
+      "angle": 0,
+      "group": "g-e2me150b",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "eiewlqzu-mount",
+      "type": "stl",
+      "name": "Curved side first mount",
+      "x": 0.795241,
+      "y": 45,
+      "angle": 0,
+      "group": "g-eiewlqzu",
+      "stock": {
+        "kind": "ring",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "eiewlqzu-post",
+      "type": "stl",
+      "name": "Curved side first post",
+      "x": 0.795241,
+      "y": 45,
+      "angle": 0,
+      "group": "g-eiewlqzu",
+      "stock": {
+        "kind": "ring",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "eiewlqzu-base",
+      "type": "stl",
+      "name": "Curved side first post holder",
+      "x": 0.795241,
+      "y": 61.710001,
+      "angle": 0,
+      "group": "g-eiewlqzu",
+      "stock": {
+        "kind": "ring",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "eiewlqzu-screw",
+      "type": "stl",
+      "name": "Curved side first thumbscrew",
+      "x": 0.795241,
+      "y": 62.2,
+      "angle": 0,
+      "group": "g-eiewlqzu",
+      "stock": {
+        "kind": "ring",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "e5eq5dnn-mount",
+      "type": "stl",
+      "name": "Flat side first mount",
+      "x": -0.795241,
+      "y": -45,
+      "angle": 0,
+      "group": "g-e5eq5dnn",
+      "stock": {
+        "kind": "ring",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "e5eq5dnn-post",
+      "type": "stl",
+      "name": "Flat side first post",
+      "x": -0.795241,
+      "y": -45,
+      "angle": 0,
+      "group": "g-e5eq5dnn",
+      "stock": {
+        "kind": "ring",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "e5eq5dnn-base",
+      "type": "stl",
+      "name": "Flat side first post holder",
+      "x": -0.795241,
+      "y": -28.289999,
+      "angle": 0,
+      "group": "g-e5eq5dnn",
+      "stock": {
+        "kind": "ring",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "e5eq5dnn-screw",
+      "type": "stl",
+      "name": "Flat side first thumbscrew",
+      "x": -0.795241,
+      "y": -27.8,
+      "angle": 0,
+      "group": "g-e5eq5dnn",
+      "stock": {
+        "kind": "ring",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "eb2s3w4a-mount",
+      "type": "stl",
+      "name": "Focus A plate holder",
+      "x": 111.395,
+      "y": 45,
+      "angle": 180,
+      "group": "g-eb2s3w4a",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "eb2s3w4a-knobs",
+      "type": "stl",
+      "name": "Focus A clamp screw",
+      "x": 124.854999,
+      "y": 45,
+      "angle": 180,
+      "group": "g-eb2s3w4a",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "knobs"
+      }
+    },
+    {
+      "id": "eb2s3w4a-post",
+      "type": "stl",
+      "name": "Focus A post",
+      "x": 111.395,
+      "y": 45,
+      "angle": 180,
+      "group": "g-eb2s3w4a",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "eb2s3w4a-base",
+      "type": "stl",
+      "name": "Focus A post holder",
+      "x": 111.395,
+      "y": 28.289999,
+      "angle": 180,
+      "group": "g-eb2s3w4a",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "eb2s3w4a-screw",
+      "type": "stl",
+      "name": "Focus A thumbscrew",
+      "x": 111.395,
+      "y": 27.8,
+      "angle": 180,
+      "group": "g-eb2s3w4a",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "ea5h41u7-mount",
+      "type": "stl",
+      "name": "Focus B plate holder",
+      "x": 111.995,
+      "y": -45,
+      "angle": 180,
+      "group": "g-ea5h41u7",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "ea5h41u7-knobs",
+      "type": "stl",
+      "name": "Focus B clamp screw",
+      "x": 125.454999,
+      "y": -45,
+      "angle": 180,
+      "group": "g-ea5h41u7",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "knobs"
+      }
+    },
+    {
+      "id": "ea5h41u7-post",
+      "type": "stl",
+      "name": "Focus B post",
+      "x": 111.995,
+      "y": -45,
+      "angle": 180,
+      "group": "g-ea5h41u7",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "ea5h41u7-base",
+      "type": "stl",
+      "name": "Focus B post holder",
+      "x": 111.995,
+      "y": -61.710001,
+      "angle": 180,
+      "group": "g-ea5h41u7",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "ea5h41u7-screw",
+      "type": "stl",
+      "name": "Focus B thumbscrew",
+      "x": 111.995,
+      "y": -62.2,
+      "angle": 180,
+      "group": "g-ea5h41u7",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "screw"
       }
     }
   ]

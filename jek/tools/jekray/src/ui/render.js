@@ -2162,6 +2162,8 @@ function ownBase(e) {
   }
   return OWN_BASES.get(k);
 }
+/* for the 3D view: the footprints its reels of fibre keep off */
+export const cableFeet = tab => partsFeet(tab).feet;
 /* for the 3D view: changes when the parts its cables go round have */
 export const cableFeetKey = tab => (project.fibres || []).length ? partsFeet(tab).v + '.' + settledWays : 0;
 /* a route laid round the parts taken up by hand: its bends made nodes, so it can be pulled about from where it is */

@@ -32,7 +32,7 @@
       "type": "source",
       "name": "LG01 vortex beam",
       "x": -100,
-      "y": 25,
+      "y": 45,
       "angle": 0,
       "bench": "b1",
       "wavelength": 632.8,
@@ -68,17 +68,18 @@
       "pshape": "sech2",
       "rep": 80,
       "gdd0": 0,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-lg"
     },
     {
       "id": "c1",
       "type": "lens",
       "name": "First cylindrical lens, f 50 mm",
       "x": 0,
-      "y": 25,
+      "y": 45,
       "angle": 0,
       "bench": "b1",
-      "diameter": 12.7,
+      "diameter": 25.4,
       "surfaces": [
         {
           "R": null,
@@ -113,17 +114,18 @@
         }
       ],
       "cyl": "plane",
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-c1"
     },
     {
       "id": "c2",
       "type": "lens",
       "name": "Second cylindrical lens, f 50 mm",
       "x": 70.71067811865476,
-      "y": 25,
+      "y": 45,
       "angle": 0,
       "bench": "b1",
-      "diameter": 12.7,
+      "diameter": 25.4,
       "surfaces": [
         {
           "R": null,
@@ -158,14 +160,15 @@
         }
       ],
       "cyl": "plane",
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-c2"
     },
     {
       "id": "s1",
       "type": "screen",
       "name": "HG mode, turned 45°",
       "x": 300,
-      "y": 25,
+      "y": 45,
       "angle": 180,
       "bench": "b1",
       "length": 6,
@@ -183,14 +186,15 @@
       "trapP": 1013.25,
       "trapT": 295,
       "mtfFreq": 50,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-s1"
     },
     {
       "id": "g",
       "type": "source",
       "name": "Laser",
       "x": -100,
-      "y": -25,
+      "y": -45,
       "angle": 0,
       "bench": "b1",
       "wavelength": 632.8,
@@ -227,28 +231,30 @@
       "pshape": "sech2",
       "rep": 80,
       "gdd0": 0,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-g"
     },
     {
       "id": "slm",
       "type": "mask",
       "name": "SLM: blazed fork, charge 1",
       "x": 0,
-      "y": -25,
+      "y": -45,
       "angle": 0,
       "bench": "b1",
       "length": 12.7,
       "amp": "1",
       "delay": "mod(x/0.1 + theta/(2*pi), 1)",
       "preset": "fork",
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-slm"
     },
     {
       "id": "lens",
       "type": "lens",
       "name": "Lens, f 200 mm",
       "x": 50,
-      "y": -25,
+      "y": -45,
       "angle": 0,
       "bench": "b1",
       "diameter": 25.4,
@@ -285,14 +291,15 @@
           "abs": 0
         }
       ],
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-lens"
     },
     {
       "id": "s2",
       "type": "screen",
       "name": "Focus: a ring off the axis",
       "x": 250,
-      "y": -25,
+      "y": -45,
       "angle": 180,
       "bench": "b1",
       "length": 6,
@@ -310,7 +317,608 @@
       "trapP": 1013.25,
       "trapT": 295,
       "mtfFreq": 50,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-s2"
+    },
+    {
+      "id": "lg-mount",
+      "type": "stl",
+      "name": "LG01 vortex beam V-clamp",
+      "x": -130,
+      "y": 46.699607,
+      "angle": 0,
+      "group": "g-lg",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "lg-stud",
+      "type": "stl",
+      "name": "LG01 vortex beam clamp post",
+      "x": -130,
+      "y": 52.799213,
+      "angle": 0,
+      "group": "g-lg",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "stud"
+      }
+    },
+    {
+      "id": "lg-post",
+      "type": "stl",
+      "name": "LG01 vortex beam post",
+      "x": -129.999999,
+      "y": 45,
+      "angle": 0,
+      "group": "g-lg",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "lg-base",
+      "type": "stl",
+      "name": "LG01 vortex beam post holder",
+      "x": -130,
+      "y": 61.710001,
+      "angle": 0,
+      "group": "g-lg",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "lg-screw",
+      "type": "stl",
+      "name": "LG01 vortex beam thumbscrew",
+      "x": -130,
+      "y": 62.2,
+      "angle": 0,
+      "group": "g-lg",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "c1-mount",
+      "type": "stl",
+      "name": "First cylindrical lens, f 50 mm mount",
+      "x": 0.125,
+      "y": 45,
+      "angle": 0,
+      "group": "g-c1",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "turn",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "c1-ring",
+      "type": "stl",
+      "name": "First cylindrical lens, f 50 mm ring",
+      "x": -0.025,
+      "y": 45,
+      "angle": 0,
+      "group": "g-c1",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "turn",
+        "piece": "ring"
+      }
+    },
+    {
+      "id": "c1-lock",
+      "type": "stl",
+      "name": "First cylindrical lens, f 50 mm locking screw",
+      "x": 0,
+      "y": 45,
+      "angle": 0,
+      "group": "g-c1",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "turn",
+        "piece": "lock"
+      }
+    },
+    {
+      "id": "c1-post",
+      "type": "stl",
+      "name": "First cylindrical lens, f 50 mm post",
+      "x": 0,
+      "y": 45,
+      "angle": 0,
+      "group": "g-c1",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "turn",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "c1-base",
+      "type": "stl",
+      "name": "First cylindrical lens, f 50 mm post holder",
+      "x": 0,
+      "y": 61.710001,
+      "angle": 0,
+      "group": "g-c1",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "turn",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "c1-screw",
+      "type": "stl",
+      "name": "First cylindrical lens, f 50 mm thumbscrew",
+      "x": 0,
+      "y": 62.2,
+      "angle": 0,
+      "group": "g-c1",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "turn",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "c2-mount",
+      "type": "stl",
+      "name": "Second cylindrical lens, f 50 mm mount",
+      "x": 70.835678119,
+      "y": 45,
+      "angle": 0,
+      "group": "g-c2",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "turn",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "c2-ring",
+      "type": "stl",
+      "name": "Second cylindrical lens, f 50 mm ring",
+      "x": 70.685678119,
+      "y": 45,
+      "angle": 0,
+      "group": "g-c2",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "turn",
+        "piece": "ring"
+      }
+    },
+    {
+      "id": "c2-lock",
+      "type": "stl",
+      "name": "Second cylindrical lens, f 50 mm locking screw",
+      "x": 70.710678119,
+      "y": 45,
+      "angle": 0,
+      "group": "g-c2",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "turn",
+        "piece": "lock"
+      }
+    },
+    {
+      "id": "c2-post",
+      "type": "stl",
+      "name": "Second cylindrical lens, f 50 mm post",
+      "x": 70.710678119,
+      "y": 45,
+      "angle": 0,
+      "group": "g-c2",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "turn",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "c2-base",
+      "type": "stl",
+      "name": "Second cylindrical lens, f 50 mm post holder",
+      "x": 70.710678119,
+      "y": 61.710001,
+      "angle": 0,
+      "group": "g-c2",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "turn",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "c2-screw",
+      "type": "stl",
+      "name": "Second cylindrical lens, f 50 mm thumbscrew",
+      "x": 70.710678119,
+      "y": 62.2,
+      "angle": 0,
+      "group": "g-c2",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "turn",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "s1-mount",
+      "type": "stl",
+      "name": "HG mode, turned 45° plate holder",
+      "x": 312.795,
+      "y": 45,
+      "angle": 180,
+      "group": "g-s1",
+      "bench": "b1",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "s1-knobs",
+      "type": "stl",
+      "name": "HG mode, turned 45° clamp screw",
+      "x": 326.254999,
+      "y": 45,
+      "angle": 180,
+      "group": "g-s1",
+      "bench": "b1",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "knobs"
+      }
+    },
+    {
+      "id": "s1-post",
+      "type": "stl",
+      "name": "HG mode, turned 45° post",
+      "x": 312.795,
+      "y": 45,
+      "angle": 180,
+      "group": "g-s1",
+      "bench": "b1",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "s1-base",
+      "type": "stl",
+      "name": "HG mode, turned 45° post holder",
+      "x": 312.795,
+      "y": 28.289999,
+      "angle": 180,
+      "group": "g-s1",
+      "bench": "b1",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "s1-screw",
+      "type": "stl",
+      "name": "HG mode, turned 45° thumbscrew",
+      "x": 312.795,
+      "y": 27.8,
+      "angle": 180,
+      "group": "g-s1",
+      "bench": "b1",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "g-mount",
+      "type": "stl",
+      "name": "Laser V-clamp",
+      "x": -130,
+      "y": -43.300393,
+      "angle": 0,
+      "group": "g-g",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "g-stud",
+      "type": "stl",
+      "name": "Laser clamp post",
+      "x": -130,
+      "y": -37.200787,
+      "angle": 0,
+      "group": "g-g",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "stud"
+      }
+    },
+    {
+      "id": "g-post",
+      "type": "stl",
+      "name": "Laser post",
+      "x": -129.999999,
+      "y": -45,
+      "angle": 0,
+      "group": "g-g",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "g-base",
+      "type": "stl",
+      "name": "Laser post holder",
+      "x": -130,
+      "y": -28.289999,
+      "angle": 0,
+      "group": "g-g",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "g-screw",
+      "type": "stl",
+      "name": "Laser thumbscrew",
+      "x": -130,
+      "y": -27.8,
+      "angle": 0,
+      "group": "g-g",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "slm-mount",
+      "type": "stl",
+      "name": "SLM: blazed fork, charge 1 mount",
+      "x": 0,
+      "y": -45,
+      "angle": 0,
+      "group": "g-slm",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "slm-post",
+      "type": "stl",
+      "name": "SLM: blazed fork, charge 1 post",
+      "x": 0,
+      "y": -45,
+      "angle": 0,
+      "group": "g-slm",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "slm-base",
+      "type": "stl",
+      "name": "SLM: blazed fork, charge 1 post holder",
+      "x": 0,
+      "y": -28.289999,
+      "angle": 0,
+      "group": "g-slm",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "slm-screw",
+      "type": "stl",
+      "name": "SLM: blazed fork, charge 1 thumbscrew",
+      "x": 0,
+      "y": -27.8,
+      "angle": 0,
+      "group": "g-slm",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "lens-mount",
+      "type": "stl",
+      "name": "Lens, f 200 mm mount",
+      "x": 50.39298,
+      "y": -45,
+      "angle": 0,
+      "group": "g-lens",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "lens-post",
+      "type": "stl",
+      "name": "Lens, f 200 mm post",
+      "x": 50.39298,
+      "y": -45,
+      "angle": 0,
+      "group": "g-lens",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "lens-base",
+      "type": "stl",
+      "name": "Lens, f 200 mm post holder",
+      "x": 50.39298,
+      "y": -28.289999,
+      "angle": 0,
+      "group": "g-lens",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "lens-screw",
+      "type": "stl",
+      "name": "Lens, f 200 mm thumbscrew",
+      "x": 50.39298,
+      "y": -27.8,
+      "angle": 0,
+      "group": "g-lens",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "s2-mount",
+      "type": "stl",
+      "name": "Focus: a ring off the axis plate holder",
+      "x": 262.795,
+      "y": -45,
+      "angle": 180,
+      "group": "g-s2",
+      "bench": "b1",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "s2-knobs",
+      "type": "stl",
+      "name": "Focus: a ring off the axis clamp screw",
+      "x": 276.254999,
+      "y": -45,
+      "angle": 180,
+      "group": "g-s2",
+      "bench": "b1",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "knobs"
+      }
+    },
+    {
+      "id": "s2-post",
+      "type": "stl",
+      "name": "Focus: a ring off the axis post",
+      "x": 262.795,
+      "y": -45,
+      "angle": 180,
+      "group": "g-s2",
+      "bench": "b1",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "s2-base",
+      "type": "stl",
+      "name": "Focus: a ring off the axis post holder",
+      "x": 262.795,
+      "y": -61.710001,
+      "angle": 180,
+      "group": "g-s2",
+      "bench": "b1",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "s2-screw",
+      "type": "stl",
+      "name": "Focus: a ring off the axis thumbscrew",
+      "x": 262.795,
+      "y": -62.2,
+      "angle": 180,
+      "group": "g-s2",
+      "bench": "b1",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "screw"
+      }
     }
   ],
   "fibres": [],

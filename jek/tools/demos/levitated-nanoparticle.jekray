@@ -31,7 +31,7 @@
       "id": "laser",
       "type": "source",
       "name": "1064 nm laser, 200 mW",
-      "x": -30,
+      "x": -60,
       "y": 0,
       "angle": 0,
       "bench": "b1",
@@ -42,7 +42,7 @@
       "divergence": 0,
       "gauss": true,
       "w0": 1.5,
-      "z0": 0,
+      "z0": 30,
       "beamView": "field",
       "beamScale": "lin",
       "popN": 256,
@@ -69,7 +69,8 @@
       "pshape": "sech2",
       "rep": 80,
       "gdd0": 0,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-laser"
     },
     {
       "id": "obj",
@@ -83,7 +84,8 @@
       "amp": "1",
       "delay": "-(sqrt(r^2+4)-2)/lambda",
       "preset": "custom",
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-obj"
     },
     {
       "id": "trap",
@@ -117,6 +119,141 @@
       "scatLight": true,
       "scatFan": true,
       "sweeps": {}
+    },
+    {
+      "id": "laser-mount",
+      "type": "stl",
+      "name": "1064 nm laser, 200 mW V-clamp",
+      "x": -90,
+      "y": 1.699607,
+      "angle": 0,
+      "group": "g-laser",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "laser-stud",
+      "type": "stl",
+      "name": "1064 nm laser, 200 mW clamp post",
+      "x": -90,
+      "y": 7.799213,
+      "angle": 0,
+      "group": "g-laser",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "stud"
+      }
+    },
+    {
+      "id": "laser-post",
+      "type": "stl",
+      "name": "1064 nm laser, 200 mW post",
+      "x": -89.999999,
+      "y": 0,
+      "angle": 0,
+      "group": "g-laser",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "laser-base",
+      "type": "stl",
+      "name": "1064 nm laser, 200 mW post holder",
+      "x": -90,
+      "y": 16.710001,
+      "angle": 0,
+      "group": "g-laser",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "laser-screw",
+      "type": "stl",
+      "name": "1064 nm laser, 200 mW thumbscrew",
+      "x": -90,
+      "y": 17.2,
+      "angle": 0,
+      "group": "g-laser",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "obj-mount",
+      "type": "stl",
+      "name": "Objective, NA 0.8 mount",
+      "x": 0,
+      "y": 0,
+      "angle": 0,
+      "group": "g-obj",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "obj-post",
+      "type": "stl",
+      "name": "Objective, NA 0.8 post",
+      "x": 0,
+      "y": 0,
+      "angle": 0,
+      "group": "g-obj",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "obj-base",
+      "type": "stl",
+      "name": "Objective, NA 0.8 post holder",
+      "x": 0,
+      "y": 16.710001,
+      "angle": 0,
+      "group": "g-obj",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "obj-screw",
+      "type": "stl",
+      "name": "Objective, NA 0.8 thumbscrew",
+      "x": 0,
+      "y": 17.2,
+      "angle": 0,
+      "group": "g-obj",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "fixed",
+        "piece": "screw"
+      }
     }
   ],
   "fibres": [],

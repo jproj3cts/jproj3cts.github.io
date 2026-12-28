@@ -2775,6 +2775,9 @@ dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
             </div>
             </div>
             </div>
+            <div class="rt-sub" role="menuitem" tabindex="0" aria-haspopup="true" data-icon="blank" id="gfx3dSub" hidden title="How finely the 3D view is drawn, to suit your computer. The light worked out, and every reading, is the same in all three">3D graphics
+            <div class="rt-menu rt-imenu" role="menu" id="gfx3dMenu"></div>
+            </div>
             <div class="sep"></div>
             <button type="button" role="menuitemcheckbox" id="btnShowPanel" aria-checked="false" data-icon="check" title="The Bench panel, the selected part's and the pinned ones. Unticked, they stay away whatever you pick, until you tick this again or press Show panels at the bench's edge">Panels</button>
             <div class="sep"></div>
@@ -3691,6 +3694,43 @@ function cableNodes(segs) {
   const n = segs.length, off = (p, q) => [q[0] - p[0], q[1] - p[1]];
   return { path: segs.slice(1).map((C, i) => ({ x: C[0][0], y: C[0][1], h1: off(C[0], segs[i][2]), h2: off(C[0], C[1]) })),
     ta: Math.hypot(...off(segs[0][0], segs[0][1])), tb: Math.hypot(...off(segs[n - 1][3], segs[n - 1][2])) };
+}
+/* where a reel of fibre, radius R, lies on the table: on its fibre's run ([x, y] points) where that is clearest of the parts
+   and the other reels ({ x, y, r }), or, where the run has no room for it, the nearest spot that has. { x, y, k }: its
+   middle, and the point of the run nearest it */
+const REEL_GAP = 12, REEL_FAR = 500;             // the room kept round a reel, and how far off its run it may lie
+const footAway = (o, x, y) => { const dx = x - o.x, dy = y - o.y, u = Math.abs(dx * o.c + dy * o.s) - o.hx, v = Math.abs(dy * o.c - dx * o.s) - o.hy; return u > 0 && v > 0 ? Math.hypot(u, v) : Math.max(u, v); };
+function reelSpot(run, R, feet, reels = []) {
+  const S = [0]; for (let i = 1; i < run.length; i++) S.push(S[i - 1] + Math.hypot(run[i][0] - run[i - 1][0], run[i][1] - run[i - 1][1]));
+  const tot = S[S.length - 1], room = (x, y) => {
+    let c = Infinity;
+    for (const o of feet) c = Math.min(c, footAway(o, x, y) - R);
+    for (const q of reels) c = Math.min(c, Math.hypot(x - q.x, y - q.y) - q.r - R);
+    return c;
+  };
+  let best = null;
+  for (let i = 0; i <= 60; i++) {
+    const s = tot * (1 / 6 + i / 90); let k = 1; while (k < S.length - 1 && S[k] < s) k++;
+    const t = (s - S[k - 1]) / ((S[k] - S[k - 1]) || 1), x = run[k - 1][0] + t * (run[k][0] - run[k - 1][0]), y = run[k - 1][1] + t * (run[k][1] - run[k - 1][1]);
+    const c = room(x, y);
+    if (!best || c > best.c || (i === 30 && c >= best.c))      // (the middle, all else the same)
+      best = { x, y, k, c };
+  }
+  if (best.c >= REEL_GAP) return best;
+  for (let r = 5; r <= REEL_FAR; r += 5) {
+    const n = Math.max(16, Math.round(r * 2 * Math.PI / 10)); let at = null;
+    for (let i = 0; i < n; i++) { const a = 2 * Math.PI * i / n, x = best.x + r * Math.cos(a), y = best.y + r * Math.sin(a), c = room(x, y); if (c >= REEL_GAP && (!at || c > at.c)) at = { x, y, k: best.k, c }; }
+    if (at) return at;
+  }
+  return best;
+}
+/* the run drawn over to a reel that lies off it: moved the whole way where the reel is, less and less towards its ends */
+function runToReel(run, at) {
+  const S = [0]; for (let i = 1; i < run.length; i++) S.push(S[i - 1] + Math.hypot(run[i][0] - run[i - 1][0], run[i][1] - run[i - 1][1]));
+  const a = run[at.k - 1], b = run[at.k], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, t = Math.min(1, Math.max(0, ((at.x - a[0]) * (b[0] - a[0]) + (at.y - a[1]) * (b[1] - a[1])) / (l * l)));
+  const s0 = S[at.k - 1] + t * l, on = [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])], dx = at.x - on[0], dy = at.y - on[1], tot = S[S.length - 1];
+  if (Math.hypot(dx, dy) < 1e-6) return run;
+  return run.map((p, i) => { const u = S[i] <= s0 ? S[i] / (s0 || 1) : (tot - S[i]) / ((tot - s0) || 1), w = u * u * (3 - 2 * u); return [p[0] + dx * w, p[1] + dy * w]; });
 }
 /* ==========================================================================
    The experimental features, as every app reads them
@@ -15896,7 +15936,7 @@ const LENS = {
         // a hybrid achromat: a plano-convex lens with a diffractive face whose colour, the opposite way to
         // glass's, cancels its own (f 50 mm, C and F lines meeting)
         return { type: 'lens', name: nextName('Diffractive lens'), diffractive: true, x, y, diameter: 25.4,
-          surfaces: [{ R: 27.28 }, { R: null, ph: [-5.938] }], gaps: [6], materials: [{ glass: 'N-BK7' }] };
+          surfaces: [{ R: 27.305 }, { R: null, ph: [-6.203] }], gaps: [6], materials: [{ glass: 'N-BK7' }] };
       case 'grinrod':
         // a graded-index rod lens, a quarter of its pitch long: its index falling as a parabola from 1.608 on
         // its axis (√A = 0.326 mm⁻¹), it brings a collimated beam to a point on its back face
@@ -18162,7 +18202,8 @@ function holdOptic(el) {
    optic where it is. Its height is the post sliding in its holder, as far as the post reaches (stock.reach). The optic is then put where the pose swings it to about the mount's ball, the moving plate
    with it, and each adjuster driven and turned as far as the pose needs. */
 const HELD = new WeakMap(), BASED = new WeakMap();
-const seatWrap = a => ((a % 360) + 540) % 360 - 180, seat6 = v => +v.toFixed(6), seat9 = v => +v.toFixed(9);
+const seatWay = a => { const w = seat9(seatWrap(a)); return w === -180 ? 180 : w; };        // (one way of writing an angle, so that a mount brought back is as it was, to the last digit)
+const seatWrap = a => ((a % 360) + 540) % 360 - 180, seat6 = v => +v.toFixed(6) + 0, seat9 = v => +v.toFixed(9) + 0;      // (+ 0: a hair under nought is nought, not minus it, which a file would not keep)
 const seatZ = (e, z) => { if (z === BEAM_Z) delete e.z; else e.z = z; };
 const seatTurn = (deg, u, v) => { const a = deg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a); return [u * c - v * s, u * s + v * c]; };
 /* what an optic in a stock holder is placed at: the way its post is turned, its tilt adjuster, and the pose its mount keeps */
@@ -18316,6 +18357,7 @@ function applyHolders() {
       if (typeof b.stock.dz !== 'number') b.stock.dz = seat6(zOf(b) - S.z);
       seatZ(b, seat6(S.z + b.stock.dz));
     }
+    if (b.stock) b.angle = seatWay(b.angle || 0);
     const m = HELD.get(b);
     if (!m || m.o !== o || (m.p[0] === S.x && m.p[1] === S.y && m.p[2] === S.angle)) {
       const [u, v] = seatTurn(-S.angle, b.x - S.x, b.y - S.y);
@@ -18324,7 +18366,7 @@ function applyHolders() {
     }
     const [dx, dy] = seatTurn(S.angle, m.r[0], m.r[1]);
     b.x = seat9(S.x + dx); b.y = seat9(S.y + dy);
-    b.angle = seat9(seatWrap(S.angle + m.r[2]));
+    b.angle = b.stock ? seatWay(S.angle + m.r[2]) : seat9(seatWrap(S.angle + m.r[2]));
     m.p = [S.x, S.y, S.angle]; m.z = seat6(zOf(b) - S.z); m.oz = S.z; m.bz = zOf(b);
   }
   if (add) for (const b of add) { project.elements.push(b); const H = groups.get(b.group + '|' + b.bench); if (b.stock.ride !== undefined || b.stock.adj) posed.push([b, H]); else if (b.stock.unit && b.stock.at) seatUnit(b, H.seat); }
@@ -18637,6 +18679,9 @@ function loadProject(data) {
   // (a stock holder's pieces kept without their shapes, as the examples have them: made again from what they are)
   if (p.elements.some(e => e.type === 'stl' && e.stock && !e.mesh)) applyHolders();
   partitionParts(p);                                           // the suppressed parts, and the fibres plugged into them, kept apart
+  // (what holds an optic is met where the file has it, now: a sweep's step set in a worker before its first trace would
+  // otherwise move the optic out of a mount that does not know it yet)
+  if (p.elements.some(e => e.type === 'stl' && e.group)) applyHolders();
   p.measures = normMeasures(data.measures, p.benches);
   p.notes = typeof data.notes === 'string' ? data.notes.slice(0, 20000) : '';
   if (isFinite(data.labelMm) && data.labelMm > 0) p.labelMm = clamp(+data.labelMm, 1e-6, 1e4);     // parts' names, mm high
@@ -20392,8 +20437,10 @@ function holderPieces(el, zc, style, opts) {
     // the optic's rim: where its edge begins and ends along x
     let e0 = Infinity, e1 = -Infinity;
     for (const T of tris) for (let i = 0; i < T.length; i += 3) if (Math.hypot(T[i + 1], T[i + 2]) >= 0.97 * r) { if (T[i] < e0) e0 = T[i]; if (T[i] > e1) e1 = T[i]; }
-    const m = (e0 + e1) / 2;
     const mir = el.type === 'mirror';
+    // (an off-axis mirror's light leaves over the low side of its face, across the mount: the mirror stands out of its mount as far as that side)
+    if (mir && el.offset) e1 = Math.max(x0 + mirrorThick(el.length), e0);
+    const m = (e0 + e1) / 2;
     // a fibre port goes in a Ø1" mount by a connector adapter, a disc across the mount's bore with the port through it
     const port = el.type === 'fibre', rf = r;
     if (port) r = Math.max(r + 3, 12.7);
@@ -20577,9 +20624,11 @@ function holderPieces(el, zc, style, opts) {
 /* What a stock holder was made for: the optic as it stood, but for where and which way (its holder follows those as
    any holder does). A holder whose key no longer matches its optic is made again (state/elements.js applyHolders). */
 const KEY_SKIP = new Set(['x', 'y', 'angle', 'name', 'named', 'label', 'sweeps', 'z', 'id', 'group', 'locked', 'bench', 'tip', 'roll', 'lineColour', 'fillColour', 'hide3d', 'coat', 'coats', 'held']);
+// (a laser's clamp is made for its body, whatever its light: a sweep of its wavelength makes it no new one)
+const KEY_LIGHT = new Set(['wavelength', 'power', 'pol', 'polAngle', 'gauss', 'w0', 'z0', 'm2', 'phase', 'rays', 'linewidth', 'popN', 'popModel', 'colour']);
 function holderKey(el, zc, style, opts) {
   // (its settings in a fixed order: a part read from a file keeps them in another than one changed on the page)
-  const top = {}; for (const k of Object.keys(el).sort()) if (!KEY_SKIP.has(k)) top[k] = el[k];
+  const top = {}; for (const k of Object.keys(el).sort()) if (!KEY_SKIP.has(k) && !(el.type === 'source' && !el.lamp && KEY_LIGHT.has(k))) top[k] = el[k];
   // (a holder with a post and a post holder of lengths of their own is the same at any height the post reaches)
   const fixed = opts && opts.post && opts.hold;
   let h = 0x811c9dc5; const s = JSON.stringify(top) + '|' + (fixed ? 'p' + opts.post + 'h' + opts.hold : zc) + '|' + (style || '') + '|7' + (el.type === 'detector' ? 'd' : '') + (opts && opts.imperial ? '' : 'm');   // (the last number: the shapes' own version, so a holder made with older, coarser shapes is made again)
@@ -20591,7 +20640,7 @@ function holderKey(el, zc, style, opts) {
    stands: { x, y, z, angle, tip, roll } */
 function holderRide(el, zc, u, v = 0, w = 0) {
   const a = (el.angle || 0) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), [f, g, h] = kinTurn({ tip: el.tip, roll: el.roll }, [u, v, w]);
-  return { x: +(el.x + f * c - g * s).toFixed(9), y: +(el.y + f * s + g * c).toFixed(9), z: +(zc + h).toFixed(6), angle: el.angle || 0, tip: el.tip || 0, roll: el.roll || 0 };
+  return { x: +(el.x + f * c - g * s).toFixed(9) + 0, y: +(el.y + f * s + g * c).toFixed(9) + 0, z: +(zc + h).toFixed(6), angle: el.angle || 0, tip: el.tip || 0, roll: el.roll || 0 };
 }
 /* where an adjuster stands and how it is turned, for the holder's seat (where the optic's middle is with the
    adjusters at rest, and the way the holder faces: { x, y, z, angle }) and its pose: driven along its own line by
@@ -20599,7 +20648,7 @@ function holderRide(el, zc, u, v = 0, w = 0) {
 function holderAdj(seat, st, pose) {
   const d = adjTravel(st.adj, !!st.up, pose), turn = adjTurn(d), a = seat.angle * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
   const u = st.at[0] + (st.up ? 0 : d), v = st.at[1], wrap = t => +((((t % 360) + 540) % 360) - 180).toFixed(6);
-  return { x: +(seat.x + u * c - v * s).toFixed(9), y: +(seat.y + u * s + v * c).toFixed(9), z: +(seat.z + st.dz + (st.up ? d : 0)).toFixed(6),
+  return { x: +(seat.x + u * c - v * s).toFixed(9) + 0, y: +(seat.y + u * s + v * c).toFixed(9) + 0, z: +(seat.z + st.dz + (st.up ? d : 0)).toFixed(6),
     angle: st.up ? wrap(seat.angle + turn) : seat.angle, roll: st.up ? 0 : wrap(turn), travel: d, turn };
 }
 /* The bodies of the stock holder for an optic, as parts to put on the bench (plain objects for normElement): each an
@@ -20624,7 +20673,7 @@ function holderBodies(el, zc, style, opts) {
       P.axis ? { axis: P.axis.map(r6) } : {}, lens.post && P.reach ? { reach: P.reach.map(r6) } : {}, p.len ? { len: p.len } : {}, p.hold ? { hold: p.hold } : {},
       // (the post holder and base stay on the table: their height is their own, not the optic's)
       p.unit ? { unit: true, zabs: r6(zc + m[2]) } : {});
-    return { type: 'stl', name: el.name + ' ' + p.name, x: +(el.x + m[0] * c - m[1] * s).toFixed(9), y: +(el.y + m[0] * s + m[1] * c).toFixed(9), angle: el.angle || 0,
+    return { type: 'stl', name: el.name + ' ' + p.name, x: +(el.x + m[0] * c - m[1] * s).toFixed(9) + 0, y: +(el.y + m[0] * s + m[1] * c).toFixed(9) + 0, angle: el.angle || 0,
       z: +(zc + m[2]).toFixed(6), units: 'mm', colour: p.colour, mesh: meshEncode(p.T, 'a stock ' + p.name), stock };
   });
 }
@@ -22207,6 +22256,17 @@ function regionShare(shade, R, tol) {
   }
   return S;
 }
+/* The stretch of a beam's way, [from, to] along its axis from P, over which a body with a face at a slant to it stands: on an
+   upright plane there part of the beam would be through the slanted face and part not yet, so nothing else is to cut the
+   beam on such a plane (a mount's shadow is taken before the body, and after it). Null: no such face, or the beam goes by. */
+function facetsLean(B, P, X, w) {
+  const rel = [B.C[0] - P[0], B.C[1] - P[1], B.C[2] - P[2]];
+  if (Math.hypot(dot3(rel, X.L), dot3(rel, X.U)) > B.r + REACH * w) return null;
+  if (!B.faces.some(f => { const c = Math.abs(dot3(f.n, X.d)); return c > 1e-6 && c < 1 - 1e-9; })) return null;
+  let a = Infinity, b = -Infinity;
+  for (const f of B.faces) for (const p of f.P) { const s = (p[0] - P[0]) * X.d[0] + (p[1] - P[1]) * X.d[1] + (p[2] - P[2]) * X.d[2]; if (s < a) a = s; if (s > b) b = s; }
+  return [a, b];
+}
 /* Where a beam of radius w that sets out from P on its way (axes X) lands on a body: from, the face plane it sets out from
    (null: across the beam at P), shade, its cuts. Null where all of it goes by; { whole: true, t } where it is all on the
    face its own axis meets (or next to all: less than a branch is followed for goes elsewhere); else { faces: [{ f, share, R, t }],
@@ -23210,10 +23270,12 @@ const COSMETIC = new Set(['hide3d', 'label', 'name', 'assumed', 'design', 'sourc
    answer kept with a trace that comes back after a part was renamed is worked out again */
 const cosmeticMark = () => project.elements.map(e => { let s = ''; for (const k of COSMETIC) if (e[k] !== undefined) s += k + ':' + (typeof e[k] === 'object' ? JSON.stringify(e[k]) : e[k]) + ';'; return s; }).join('|');
 // a Particle's density, and out of air its temperature and pressure: its trap's figures are read with them (trapReport), its light is not
+// how a mount was made and how its optic is held in it: the light meets its bodies where they stand, which are in the key themselves
+const HOLDING = new Set(['stock', 'held']);
 const UNLIT = new Set(['trapRho', 'trapT', 'trapP']);
 const PLACED = new Set(['x', 'y', 'angle']), DRAWN = new Set(['path', 'ta', 'tb', 'route']);
 function keyCut(k, v) {
-  if (COSMETIC.has(k)) return undefined;
+  if (COSMETIC.has(k) || HOLDING.has(k)) return undefined;
   if (UNLIT.has(k) && this && this.type === 'particle' && (k === 'trapRho' || this.trapMed !== 'air')) return undefined;
   if (k === 'mesh' && v && typeof v.data === 'string') return meshMark(v);      // (an imported body: its triangles by their mark, not their megabyte of text)
   if (PLACED.has(k) && this && (this.type === 'fcomp' || this.type === 'pic')) return undefined;
@@ -23356,6 +23418,7 @@ function holdTrace() {
   return () => {
     lastTrace = T; lastTraceKey = K; lastTraceMs = ms; setVSRC(V); setGainSat(G); setNlcConv(N); cellPumps = C; setCellPlanMemo(P);
     statsCache.clear(); diffCache.clear(); binCache.clear();
+    if (read.length) applyHolders();              // (a mounted optic put back takes its mount back with it, as before a trace)
     if (read.length && traceIsBench()) for (const [M, kept] of read) for (const [k, v] of kept) M.set(k, v);
   };
 }
@@ -23451,6 +23514,7 @@ const traceReadAtHand = () => { const got = traceStore.get(traceKeyBase()); retu
 const traceAdoptable = () => !MODS.packs.size && !project.elements.some(e => TRACE_STATEFUL.has(e.type));
 const traceAnswers = () => project.elements.filter(e => e.type === 'particle').map(e => { const c = scatAnswer(e.id); return c && [e.id, c.key, c.S]; }).filter(Boolean);
 function adoptTraceFrom(rest, T, ms, list, held) {
+  if (T) applyHolders();                         // (the mounts where their optics now are, as the worker had them)
   if (!T || typeof rest !== 'string' || T.made && T.made.some || !traceAdoptable() || loadGen + '|' + MODS.rev + '|' + (held ? 'H|' : '') + rest !== traceKeyBase() || !traceHasPics(T)) return false;
   for (const [id, R] of Object.entries((T.scat && T.scat.parts) || {})) {
     const have = R && R.key ? scatFind(id, R.key, true) : null;
@@ -24065,13 +24129,17 @@ function solidAhead(s, solids, lines, px, py, zh, d3, lim, wAt, lam) {
     }
   }
   if (!S.cuts) return null;
-  let e = S.cuts.ends.find(q => q > S.done + 1e-6);
-  if (e === undefined) return null;
-  let upTo = 1e-6, N = 128;
-  if (tc + e >= lim - 1e-9) { const to = lim - tc - 1e-6; e = S.cuts.before(to, S.done); if (e === null) return null; upTo = to - e; N = 256; }
-  if (e >= S.cuts.last) { upTo = 1e9; N = 256; }
-  const ir = shadowSurf(s, P.map((v, k) => v + d3[k] * e), d3, 4.5 * w(e), S.from === -1e9 ? -1e9 : S.from - e, upTo, N);
-  if (!ir) return null;
+  let e, ir = null;
+  while (!ir) {
+    e = S.cuts.ends.find(q => q > S.done + 1e-6);
+    if (e === undefined) return null;
+    let upTo = 1e-6, N = 128;
+    if (tc + e >= lim - 1e-9) { const to = lim - tc - 1e-6; e = S.cuts.before(to, S.done); if (e === null) return null; upTo = to - e; N = 256; }
+    if (e >= S.cuts.last) { upTo = 1e9; N = 256; }
+    ir = shadowSurf(s, P.map((v, k) => v + d3[k] * e), d3, 4.5 * w(e), S.from === -1e9 ? -1e9 : S.from - e, upTo, N);
+    // (a plane the light goes by clear of the solid is done with: past the next lens it would be asked of another beam)
+    if (!ir) S.done = e;
+  }
   Object.defineProperties(ir, { solid: { value: S, enumerable: false }, depth: { value: e, enumerable: false } });      // (the trace's own notes: no part of the surface)
   return { t: Math.max(0, tc + e), ir };
 }
@@ -24722,8 +24790,18 @@ function traceSceneAsPosed() {
           if (!nearTakes) near = null;
           if (holeS && !(holeT < best - 1e-9 && stackZones(surfs, holeS))) holeS = null;
         }
-        if (bulk && !gr) for (const o of bulk) {
-          const G = solidAhead(o, solids, solidLines, px, py, zh, [dx, dy, uz || 0], Math.min(best, near ? nearT : Infinity, holeS ? holeT : Infinity), t => beamAt(qr + t, qi, nCur, nm, m2Env(src)).w, nm * 1e-6 / nCur);
+        // (not on a plane that a slanted face of a cube, a prism or a plate crosses within the beam: before that body or after it)
+        let clear = Infinity;
+        if (bulk && !gr) {
+          const X = wayAxes(dx, dy, uz), P = [px, py, zh];
+          if (X) for (const B of facetsBy.get(bn) || NONE) {
+            if (B.el.id === skipEl) continue;
+            const s = facetsLean(B, P, X, beamAt(qr, qi, nCur, nm, m2Env(src)).w);
+            if (s && s[1] > 1e-3 && s[0] < clear) clear = s[0];          // (one just left is behind it)
+          }
+        }
+        if (bulk && !gr && clear > 1e-6) for (const o of bulk) {
+          const G = solidAhead(o, solids, solidLines, px, py, zh, [dx, dy, uz || 0], Math.min(best, clear, near ? nearT : Infinity, holeS ? holeT : Infinity), t => beamAt(qr + t, qi, nCur, nm, m2Env(src)).w, nm * 1e-6 / nCur);
           if (G) { best = G.t; hit = G.ir; hitSeg = false; near = null; holeS = null; }
         }
         if (thru) for (let i = 0; i < thru.length; i += 2) if (thru[i + 1] < best) reachedStop(thru[i], src.id);
@@ -28635,6 +28713,8 @@ function ownBase(e) {
   }
   return OWN_BASES.get(k);
 }
+/* for the 3D view: the footprints its reels of fibre keep off */
+const cableFeet = tab => partsFeet(tab).feet;
 /* for the 3D view: changes when the parts its cables go round have */
 const cableFeetKey = tab => (project.fibres || []).length ? partsFeet(tab).v + '.' + settledWays : 0;
 /* a route laid round the parts taken up by hand: its bends made nodes, so it can be pulled about from where it is */
@@ -42324,7 +42404,7 @@ const V3D = (() => {
       const base = new URL('../assets/vendor/three/', location.href).href;
       const pics = new URL('../assets/vendor/cc0-surfaces/', location.href).href;
       loading = Promise.all([import(base + 'three.module.min.js'), import(base + 'RoomEnvironment.js'), picture(pics + 'brushed-metal.webp'), picture(pics + 'room.webp')])
-        .then(([m, r, metal, rm]) => { T = m; RoomEnv = r.RoomEnvironment; SP.spBox.value = new T.Vector4(); SP.tCol.value = new T.Color(); T.MeshStandardMaterial.prototype.onBeforeCompile = inSpace; scans = { metal, room: rm }; });
+        .then(([m, r, metal, rm]) => { T = m; RoomEnv = r.RoomEnvironment; SP.spBox.value = new T.Vector4(); SP.tCol.value = new T.Color(); T.MeshStandardMaterial.prototype.onBeforeCompile = inSpace; T.MeshStandardMaterial.prototype.customProgramCacheKey = () => 'space' + gfx; scans = { metal, room: rm }; });
       loading.catch(() => { loading = null; });
     }
     return loading;
@@ -42345,7 +42425,7 @@ const V3D = (() => {
     const flyBtn = byId('btn3dFly'), mouse = byId('btn3dMouse'), pngBtn = byId('btn3dPng'), nm = byId('btnNames3d');
     const mouseSet = () => { mouse.setAttribute('aria-pressed', String(ctrl === 'trackpad')); mouse.classList.toggle('on', ctrl === 'trackpad'); cv.classList.toggle('turns', ctrl === 'trackpad');
       mouse.title = ctrl === 'trackpad' ? 'Mouse: trackpad (drag turns the view, Shift-drag pans). Click for a mouse' : 'Mouse: default (right-drag turns the view). Click for a trackpad'; };
-    mouseSet(); backMenu();
+    mouseSet(); backMenu(); gfxMenu();
     mouse.addEventListener('click', () => { ctrl = ctrl === 'trackpad' ? 'default' : 'trackpad'; try { localStorage.setItem('jek-3d-mouse', ctrl); } catch (e) { /* kept for this visit */ } mouseSet(); hintText(); });
     nm.addEventListener('click', () => { names = !names; nm.setAttribute('aria-checked', String(names)); if (R) R.key = null; requestRender(); });
     // the diffracted field in the light's own colours, a setting of the bench's (light.field3d), as the Bench panel's Light ticks are
@@ -42417,7 +42497,7 @@ const V3D = (() => {
     for (const n of D.bar) setProp(n, 'hidden', !on || !R);
     if (D.touch) setProp(D.mouse, 'hidden', true);
     setProp(D.nm, 'hidden', !there); setProp(D.tc, 'hidden', !there);
-    const sub3 = document.getElementById('view3dSub'); if (sub3) setProp(sub3, 'hidden', !there);      // (View › In 3D, its names and true colour)
+    const sub3 = document.getElementById('view3dSub'); if (sub3) setProp(sub3, 'hidden', !there); const subG = document.getElementById('gfx3dSub'); if (subG) setProp(subG, 'hidden', !there);      // (View › In 3D, its names and true colour)
     setMark(D.tc, 'aria-checked', String(lightOf().field3d === 'colour'));
     // drawings are 2D only: the rail's Draw palette goes while the 3D view shows, and comes back after
     if (on !== D.wasOn) { D.wasOn = on; if (on && palette === 'draw') setPalette('free'); else fillRail(); }
@@ -42612,7 +42692,7 @@ const V3D = (() => {
     // the browser can take the graphics context away (memory short, the graphics driver restarted) and give it back:
     // three.js sets itself up again, and the view is built and drawn afresh then (it stayed blank until the next change)
     D.cv.addEventListener('webglcontextrestored', () => { if (!R) return; R.key = null; R.selKey = null; R.gl.shadowMap.needsUpdate = true; requestRender(); });
-    gl.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    gl.setPixelRatio(gfxRatio());
     // (filtered over a few texels, sun.shadow.radius: a shadow's edge soft, as a lab's broad lamps give, not a point sun's)
     gl.shadowMap.enabled = true; gl.shadowMap.type = T.PCFShadowMap;
     // the picture's range pressed into the screen's (toneCurve): a highlight on steel rolls off instead of clipping white,
@@ -42629,7 +42709,7 @@ const V3D = (() => {
     const camera = new T.PerspectiveCamera(35, 1, 1, 2e5);
     camera.up.set(0, 0, 1);
     const sun = new T.DirectionalLight(0xffffff, 1.6);
-    sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0005; sun.shadow.radius = 5; sun.shadow.blurSamples = 16;
+    sun.castShadow = true; sun.shadow.mapSize.setScalar(GFX[gfx].shadow); sun.shadow.bias = -0.0005; sun.shadow.radius = 5; sun.shadow.blurSamples = 16;
     const hemi = new T.HemisphereLight(0xffffff, 0x404850, 0.5);
     // the sun's light that no part shades (from where it is), and a soft light from the far side: a part in another's
     // shadow, or a face turned from the sun, is dimmed, not lost to black, as under a lab's broad lamps and pale walls
@@ -42786,7 +42866,7 @@ const V3D = (() => {
       U.lo.value = L.low.texture; U.hi.value = L.high.texture; U.size.value.set(w, h); U.sun.value.set(sun.x / sun.z, sun.y / sun.z); U.zt.value = Math.min(LIT_Z, Math.max(20, R.content ? R.content.max.z : 120));
       go(L.rays, L.a); V.t.value = L.a.texture; V.d.value.set(0.75 / M, 0); go(L.soft, L.b); V.t.value = L.b.texture; V.d.value.set(0, 0.75 / M); go(L.soft, L.a);
       SP.spBox.value.set(b.min.x, b.min.y, w, h); SP.spZ.value = U.zt.value; SP.lo.value = L.low.texture; SP.hi.value = L.high.texture; SP.tLit.value = L.a.texture; SP.topC.value = L.top.texture;
-      SP.tCol.value.setScalar(benchLight() ? 0.5 : 0.28); litSpace(go, L.full);
+      SP.tCol.value.setScalar(benchLight() ? 0.5 : 0.28); if (GFX[gfx].space) litSpace(go, L.full);
     });
     BU.tC.value = L.a.texture; BU.uB.value = SP.spBox.value;
   }
@@ -42799,16 +42879,17 @@ const V3D = (() => {
   const SP = { spA: { value: null }, spB: { value: null }, spBox: { value: null }, spZ: { value: 1 }, lo: { value: null }, hi: { value: null }, topC: { value: null }, tLit: { value: null }, tCol: { value: null } };
   function litSpace(go, full) {
     const L = R.lit;
-    if (!L.sA) {
-      L.sA = new T.WebGLMultipleRenderTargets(4 * SP_N, 4 * SP_N, 2, { minFilter: T.LinearFilter, magFilter: T.LinearFilter, depthBuffer: false });
+    if (!L.sA) L.sA = new T.WebGLMultipleRenderTargets(4 * SP_N, 4 * SP_N, 2, { minFilter: T.LinearFilter, magFilter: T.LinearFilter, depthBuffer: false });
+    if (!L.space) {
+      const n = GFX[gfx].space;
       L.space = full({ lo: SP.lo, hi: SP.hi, spBox: SP.spBox, spZ: SP.spZ, tLit: SP.tLit }, SP_IN + `
         uniform sampler2D tLit; uniform float spZ; varying vec2 u; layout(location = 0) out vec4 gA; layout(location = 1) out vec4 gB;
         void main() {
           vec2 c = floor(u * 4.0), q = fract(u * 4.0); vec3 p = vec3(spBox.xy + q * spBox.zw, (c.x + 4.0 * c.y) * spZ / ${(16 - 1).toFixed(1)} + 0.3);
           bool in0 = spIn(p); vec4 a = vec4(0.0), w = vec4(1e-4); vec2 a2 = vec2(0.0), w2 = vec2(1e-4);
           float n = 6.2831853 * fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
-          for (int i = 0; i < 24; i++) {
-            float z = 1.0 - (float(i) + 0.5) / 12.0, t = 2.399963 * float(i) + n, s = sqrt(1.0 - z * z), l = 2.5, v = 1.0; vec3 d = vec3(s * cos(t), s * sin(t), z); bool inside = in0;
+          for (int i = 0; i < ${n}; i++) {
+            float z = 1.0 - (float(i) + 0.5) / ${(n / 2).toFixed(1)}, t = 2.399963 * float(i) + n, s = sqrt(1.0 - z * z), l = 2.5, v = 1.0; vec3 d = vec3(s * cos(t), s * sin(t), z); bool inside = in0;
             for (int j = 0; j < 11; j++) {
               vec3 x = p + d * l;
               if (x.z < 0.0) { vec2 k = ((p + d * (p.z / -d.z)).xy - spBox.xy) / spBox.zw; if (k.x > 0.0 && k.y > 0.0 && k.x < 1.0 && k.y < 1.0) { vec2 g = texture2D(tLit, k).rg; v = 0.8 * (0.42 + 0.58 * g.x) * (0.25 + 0.75 * g.y); } break; }
@@ -42836,6 +42917,7 @@ const V3D = (() => {
       vSpP = (modelMatrix * q).xyz; }`);
   }
   function inSpace(sh) {
+    if (!GFX[gfx].space) return;
     Object.assign(sh.uniforms, { spA: SP.spA, spB: SP.spB, spBox: SP.spBox, spZ: SP.spZ });
     spaceVary(sh);
     sh.fragmentShader = SP_VARY + `uniform sampler2D spA, spB; uniform vec4 spBox; uniform float spZ;
@@ -42854,15 +42936,16 @@ const V3D = (() => {
      to the parts (the colour of their tops) or the table they come to first */
   function silvered(rgb) {
     const m = inRoom(new T.MeshStandardMaterial({ color: new T.Color(...rgb), metalness: 1, roughness: 0.2, side: T.DoubleSide, envMapIntensity: 1.2 }));
-    m.customProgramCacheKey = () => 'silvered';
+    m.customProgramCacheKey = () => 'silvered' + gfx;
     m.onBeforeCompile = sh => {
+      const n = GFX[gfx].mirror; if (!n) return;
       Object.assign(sh.uniforms, { spBox: SP.spBox, lo: SP.lo, hi: SP.hi, topC: SP.topC, tLit: SP.tLit, tCol: SP.tCol });
       spaceVary(sh);
       sh.fragmentShader = SP_VARY + SP_IN + 'uniform sampler2D topC, tLit; uniform vec3 tCol;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', `
         if (spBox.z > 0.0) { vec3 n = normalize((vec4(normal, 0.0) * viewMatrix).xyz), d = reflect(normalize(vSpP - cameraPosition), n), p = vSpP + n, c = vec3(0.0); float a = 0.0, l = 3.0;
           float texel = max(spBox.z, spBox.w) / 640.0;
-          for (int j = 0; j < 40 && a < 0.98; j++) {
-            vec3 x = p + d * l; float w = 1.5 + 0.07 * l, st = 1.5 + 0.09 * l; vec2 k = (x.xy - spBox.xy) / spBox.zw;
+          for (int j = 0; j < ${n} && a < 0.98; j++) {
+            vec3 x = p + d * l; float w = 1.5 + 0.07 * l, st = (1.5 + 0.09 * l) * ${(40 / n).toFixed(2)}; vec2 k = (x.xy - spBox.xy) / spBox.zw;
             if (x.z < 0.0) { l = p.z / -d.z; k = ((p + d * l).xy - spBox.xy) / spBox.zw; w = 1.5 + 0.07 * l; }        // (where it comes down on the table)
             float on = smoothstep(0.0, 1.0, 0.5 + 0.5 * min(min(k.x, 1.0 - k.x) * spBox.z, min(k.y, 1.0 - k.y) * spBox.w) / w);
             if (x.z < 0.0) { vec2 g = textureLod(tLit, clamp(k, 0.0, 1.0), 0.0).rg; float q = on * (1.0 - a); c += q * tCol * (0.42 + 0.58 * g.x) * (0.25 + 0.75 * g.y); a += q; break; }
@@ -42877,10 +42960,10 @@ const V3D = (() => {
     };
     return m;
   }
-  /* the parts mirrored in the table, half size, blurred where the table is drawn */
+  /* the parts mirrored in the table, blurred where the table is drawn */
   function mirrored() {
-    if (R.camera.position.z < 0) return;
-    const w = Math.max(1, Math.round(R.w / 2)), h = Math.max(1, Math.round(R.h / 2));
+    const k = GFX[gfx].table; if (!k || R.camera.position.z < 0) return;
+    const w = Math.max(1, Math.round(R.w * k)), h = Math.max(1, Math.round(R.h * k));
     if (!R.mRT) R.mRT = new T.WebGLRenderTarget(w, h, { type: T.HalfFloatType, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter }); else if (R.mRT.width !== w || R.mRT.height !== h) R.mRT.setSize(w, h);
     const W = twins();
     aside(gl => { gl.setRenderTarget(R.mRT); gl.setClearColor(0, 0); gl.clear(); gl.render(W.sc, R.camera); });
@@ -42890,6 +42973,34 @@ const V3D = (() => {
      picked, the plain one shown until then, or if it is not there */
   const BACKS = [['', 'Plain'], ['lab', 'Laboratory'], ['office', 'Office'], ['white', 'White room'], ['workshop', 'Workshop']], BACK_KEY = 'jek-3d-back';
   let backdrop = ''; try { const v = localStorage.getItem(BACK_KEY); if (BACKS.some(b => b[0] === v)) backdrop = v; } catch (e) { /* plain */ }
+  /* how finely the 3D view is drawn (View › 3D graphics), for the machine it is on: its looks alone, never the light worked
+     out or how much of it is drawn. px: the most pixels to one of the page's; shadow: the sun's shadow map; space: lines out
+     from each point of the light round the parts (0: no such light); table: the table's reflection, its picture's share of
+     the view's size and samples (0: none); mirror: steps along a metal mirror's reflection (0: the room alone); grain: the
+     metals' finish close up; scuffs: the table's */
+  const GFX = {
+    fast: { name: 'Fast', title: 'The least work for the graphics: plain metals, no reflections of the bench. For a laptop, or a bench that turns slowly', px: () => 1, shadow: 1024, space: 0, table: 0, blur: 0, mirror: 0, grain: false, scuffs: 1 },
+    fine: { name: 'Fine', title: 'Parts shade one another, metal shows its grain, and the table and the mirrors have a soft reflection of the bench', px: d => Math.min(2, d), shadow: 2048, space: 24, table: 0.5, blur: 6, mirror: 40, grain: true, scuffs: 6 },
+    finest: { name: 'Finest', title: 'More pixels, sharper shadows and finer reflections. For a computer with a graphics card', px: d => Math.min(3, Math.max(2, 1.5 * d)), shadow: 4096, space: 48, table: 1, blur: 12, mirror: 80, grain: true, scuffs: 6 },
+  }, GFX_KEY = 'jek-3d-graphics', gfxRatio = () => GFX[gfx].px(window.devicePixelRatio || 1);
+  let gfx = 'fine'; try { const v = localStorage.getItem(GFX_KEY); if (Object.hasOwn(GFX, v || '')) gfx = v; } catch (e) { /* fine */ }
+  function setGfx(k) {
+    if (!Object.hasOwn(GFX, k)) return;
+    gfx = k; try { if (k === 'fine') localStorage.removeItem(GFX_KEY); else localStorage.setItem(GFX_KEY, k); } catch (e) { /* kept for this visit */ }
+    if (!R) return;
+    R.gl.setPixelRatio(gfxRatio());
+    R.sun.shadow.mapSize.setScalar(GFX[k].shadow); if (R.sun.shadow.map) { R.sun.shadow.map.dispose(); R.sun.shadow.map = null; }
+    R.gl.shadowMap.needsUpdate = true; R.litKey = null; if (R.lit) { R.lit.space = null; if (!GFX[k].space && R.lit.sA) { R.lit.sA.dispose(); R.lit.sA = null; } }
+    if (!GFX[k].table && R.mRT) { R.mRT.dispose(); R.mRT = null; BU.tR.value = null; }
+    R.scene.traverse(o => { for (const m of [].concat(o.material || [])) if (m.isMeshStandardMaterial) m.needsUpdate = true; });      // (its shaders, made for the setting)
+    requestRender();
+  }
+  function gfxMenu() {
+    const el = document.getElementById('gfx3dMenu'); if (!el) return;
+    const tick = () => { for (const b of el.children) b.setAttribute('aria-checked', String(b.dataset.gfx === gfx)); };
+    el.append(...Object.entries(GFX).map(([k, g]) => h('button', { type: 'button', role: 'menuitemradio', 'data-icon': 'check', 'data-gfx': k, title: g.title, onclick: () => { setGfx(k); tick(); } }, g.name)));
+    tick();
+  }
   async function backdropShown() {
     if (!R || R.backIs === backdrop) return;
     const want = R.backIs = backdrop, im = want ? await picture(new URL(`../assets/vendor/cc0-surfaces/back-${want}.webp`, location.href).href) : null;
@@ -43224,9 +43335,9 @@ const V3D = (() => {
     printed: { cell: 0.2, along: 1, tip: 0.44, mottle: 0.05, rough: 0.2, glint: 2.2, edge: 0.09 } };
   function grain(m, kind, axis = 2) {
     const G = GRAIN[kind], f = v => v.toFixed(4), st = [1, 1, 1]; st[axis] = G.along;
-    m.customProgramCacheKey = () => 'grain-' + kind + axis;
+    m.customProgramCacheKey = () => 'grain-' + kind + axis + gfx;
     m.onBeforeCompile = sh => {
-      inSpace(sh);
+      inSpace(sh); if (!GFX[gfx].grain) return;
       sh.vertexShader = 'varying vec3 vGrainP;\n' + sh.vertexShader.replace('#include <begin_vertex>',
         '#include <begin_vertex>\n  vGrainP = position * vec3(length(modelMatrix[0].xyz), length(modelMatrix[1].xyz), length(modelMatrix[2].xyz));');
       const q = `(vGrainP * vec3(${st.map(f).join(', ')}) / ${f(G.cell)})`;
@@ -43588,29 +43699,21 @@ const V3D = (() => {
     return g;
   }
   /* A spool of fibre at its real size: two flanges and the fibre wound between them in its jacket's colour, lying flat on
-     the table at the middle of the fibre's run (10 m barely covers its barrel, 25 km makes it 24 cm across). */
-  // how far a part reaches from its centre on the bench: a network part its real footprint's corner, any other its half size
-  const partReach = e => { if (e.type === 'fcomp') return Math.hypot(fcLen(e), fcDepth(e)) / 2; if (e.type === 'elec' && e.kind !== 'node') { const Fz = ELEC.fit(e); return Math.hypot(Fz.len, Fz.depth) / 2; } return halfSize(e); };
-  function fibreSpool(F, pts, colour) {
-    if (pts.length < 2) return null;
+     the table where its run has room for it (reelSpot) (10 m barely covers its barrel, 25 km makes it 24 cm across). */
+  const spoolSize = F => {
     // its real size: bare fibre (250 um) wound side by side on a 75 mm barrel 40 mm wide, as long lengths are spooled, the
     // winding's volume the length times the fibre's square; flanges 6 mm past the winding (typical figures: the docs say so)
-    const Rb = 37.5, Wd = 40, V = F.len * 1000 * 0.25 * 0.25, Rw = Math.sqrt(V / (Math.PI * Wd) + Rb * Rb), Rf = Rw + 6, Hw = Wd, Rh = Rb * 0.55, grp = new T.Group();
-    // where along the fibre it lies: the point (from a sixth to five sixths of the way) clearest of the parts on the bench
-    const S = [0]; for (let k = 1; k < pts.length; k++) S.push(S[k - 1] + pts[k].distanceTo(pts[k - 1]));
-    const tot = S[S.length - 1], others = project.elements.filter(e => e.bench === project.tab && shown3(e)).map(e => [e.x, e.y, partReach(e)]);
-    const pointAt = s0 => { let k = 1; while (k < S.length - 1 && S[k] < s0) k++; return pts[k - 1].clone().lerp(pts[k], (s0 - S[k - 1]) / ((S[k] - S[k - 1]) || 1)); };
-    let at = pointAt(tot / 2), best = -Infinity;
-    for (let f = 1 / 6; f <= 5 / 6 + 1e-9; f += 1 / 30) {
-      const q = pointAt(tot * f), c = Math.min(Infinity, ...others.map(([x, y, r]) => Math.hypot(q.x - x, q.y - y) - r)) - (f === 0.5 ? 0 : 1e-6);
-      if (c > best) { best = c; at = q; }
-    }
+    const Rb = 37.5, Wd = 40, V = F.len * 1000 * 0.25 * 0.25, Rw = Math.sqrt(V / (Math.PI * Wd) + Rb * Rb), Rf = Rw + 6;
+    return { Rb, Rw, Rf, Hw: Wd };
+  };
+  function fibreSpool(F, at, colour) {
+    const { Rb, Rw, Rf, Hw } = spoolSize(F), Rh = Rb * 0.55, grp = new T.Group();
     const cyl = (r0, r1, z0, z1, m) => { const c = new T.CylinderGeometry(r1, r0, z1 - z0, 48); c.rotateX(Math.PI / 2); c.translate(0, 0, (z0 + z1) / 2); grp.add(mesh(c, m)); };
     const flange = mat.matte(0xd9dde0);
     cyl(Rf, Rf, 0, 0.8, flange); cyl(Rf, Rf, 0.8 + Hw, 1.6 + Hw, flange);
     cyl(Rw, Rw, 0.8, 0.8 + Hw, new T.MeshStandardMaterial({ color: colour, roughness: 0.55, metalness: 0 }));
     cyl(Rh, Rh, 1.6 + Hw, 1.7 + Hw, mat.matte(0x23262a));                    // the hub's dark centre, seen through the top flange
-    grp.position.set(at.x, at.y, 0); grp.userData.spool = true;
+    grp.position.set(at.x, at.y, 0); grp.userData.spool = { x: at.x, y: at.y, r: Rf };
     return grp;
   }
   /* Fibre and circuit parts drawn as the things they are, at their real size (core/net-size.js), by their style:
@@ -44940,6 +45043,7 @@ const V3D = (() => {
       if (!c || c.k !== k) { R.bendsMade = (R.bendsMade || 0) + 1; bends.set(F.id, c = { k, pts: bendLimit(way, lead, CABLE_BEND) }); }
       return c.pts.slice();
     };
+    const spools = [];
     const one = F => {
       let segs = null; try { segs = fibreSegs(F, null, FIBRE_HANDLE_3D); } catch (e) { segs = null; }
       if (!segs || !segs.length) return;
@@ -44998,6 +45102,9 @@ const V3D = (() => {
         return [E, [E[0] + d[0] * lead, E[1] + d[1] * lead], ...pts.slice(k)];
       };
       if (lead > 0.5) { run = straight(run, dA, jA ? plugOut(jA, dA) : tipOf(A, F.a[1], dA)); run = straight(run.slice().reverse(), dB, jB ? plugOut(jB, dB) : tipOf(B, F.b[1], dB)).reverse(); }
+      // a long fibre (10 m or more) is wound on a spool, clear of the parts and the other spools, the run drawn over to it
+      const reel = !F.wire && !F.wg && F.len >= 10 && run.length > 2 ? spoolSize(F) : null;
+      if (reel) { reel.at = reelSpot(run, reel.Rf, cableFeet(project.tab), spools); spools.push({ x: reel.at.x, y: reel.at.y, r: reel.Rf }); run = runToReel(run, reel.at); }
       const sAt = [0]; for (let k = 1; k < run.length; k++) sAt.push(sAt[k - 1] + Math.hypot(run[k][0] - run[k - 1][0], run[k][1] - run[k - 1][1]));
       const S = sAt[sAt.length - 1]; if (!(S > 0.05) || run.length < 2) return;
       // its height along it: a long run lies on the table, rising to each port over a smooth bend; a short one (or a
@@ -45014,14 +45121,16 @@ const V3D = (() => {
         return zT + (zA - zT) * f(Math.max(0, s0 - lv), zA - zT) + (zB - zT) * f(Math.max(0, S - s0 - lv), zB - zT);
       };
       // and nowhere bent tighter than a cable may be (CABLE_BEND), its straight leads kept
-      const pts = F.wg ? run.map(([x, y], k) => new T.Vector3(x, y, zAt(sAt[k]))) : bent(F, run.map(([x, y], k) => [x, y, zAt(sAt[k])]), lead);
+      // (over its spool's lower flange, up onto the winding)
+      const onReel = (x, y, z) => { if (!reel) return z; const t = (reel.Rf + 25 - Math.hypot(x - reel.at.x, y - reel.at.y)) / (reel.Rf + 25 - reel.Rw), u = Math.min(1, Math.max(0, t)); return z + (8 - z) * u * u * (3 - 2 * u); };
+      const pts = F.wg ? run.map(([x, y], k) => new T.Vector3(x, y, zAt(sAt[k]))) : bent(F, run.map(([x, y], k) => [x, y, onReel(x, y, zAt(sAt[k]))]), lead);
       // (off a jack that points up: up out of its plug first, then over)
       // (a quarter turn of TEE_BEND radius, from straight up to the way it heads)
       const overTop = (j, d) => [0.85, 0.6, 0.3, 0].map(t => { const u = t * Math.PI / 2, k = TEE_BEND * (1 - Math.cos(u)); return new T.Vector3(j.face[0] + (d ? d[0] * k : 0), j.face[1] + (d ? d[1] * k : 0), j.z + BNC_PLUG + TEE_BEND * Math.sin(u)); });
       if (jA && jA.up) pts.unshift(...overTop(jA, dA).reverse());
       if (jB && jB.up) pts.push(...overTop(jB, dB));
       const picked = selFibre() === F;
-      const gk = F.id + '|' + r + '|' + benchLight() + '|' + (F.lineColour || F.ftype || '') + '|' + (F.conn || '') + '|' + (F.len >= 10 ? Math.round(Math.log10(F.len) * 20) : 0) + '|' + pts.map(v => v.x.toFixed(3) + ',' + v.y.toFixed(3) + ',' + v.z.toFixed(3)).join(' ');
+      const gk = F.id + '|' + r + '|' + benchLight() + '|' + (F.lineColour || F.ftype || '') + '|' + (F.conn || '') + '|' + (reel ? [reel.Rf, reel.at.x, reel.at.y].map(v => v.toFixed(1)).join() : 0) + '|' + pts.map(v => v.x.toFixed(3) + ',' + v.y.toFixed(3) + ',' + v.z.toFixed(3)).join(' ');
       let c = kept.get(F.id);
       if (!c || c.gk !== gk) {
         if (c) { disposeObj(c.obj); for (const o of c.ends || []) disposeObj(o); }
@@ -45031,8 +45140,7 @@ const V3D = (() => {
         c.obj.userData.fibre = F.id; kept.set(F.id, c);
         // its ends: a wire's connector at each pin; a fibre's boot where it leaves a part, with a connector (PC, APC, a flat cleave) when it has one
         c.ends = [[A, F.a[1], dA, jA], [B, F.b[1], dB, jB]].map(([el, port, d, j]) => j ? bncPlug(j, r) : cableEnd(F, el, port, d, r)).filter(Boolean);
-        // a long fibre (10 m or more) is wound on a spool, lying on the table half way along it, wider and taller the longer it is
-        if (!F.wire && !F.wg && F.len >= 10) { const sp = fibreSpool(F, pts, m.color); if (sp) c.ends.push(sp); }
+        if (reel) c.ends.push(fibreSpool(F, reel.at, m.color));
         for (const o of c.ends) o.userData.fibre = F.id;
       }
       // the selected one lit cyan, as the bench marks a selection
@@ -46667,6 +46775,7 @@ const V3D = (() => {
       if (scans.metal) R.aluMap.anisotropy = 8;
     }
     m.onBeforeCompile = sh => {
+      const { scuffs, blur, table } = GFX[gfx];
       sh.uniforms.aluMap = { value: R.aluMap }; Object.assign(sh.uniforms, BU);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vHoleW;')
         .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvHoleW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
@@ -46674,7 +46783,7 @@ const V3D = (() => {
   const vec3 alMid = vec3(${SCAN_MID.map(v => v.toFixed(3)).join(', ')});
   float alC = grNoise(vec3(vHoleW.xy / 70.0, 5.3)) - 0.5;
   vec3 alS = vec3(0.0); vec2 alN = vec2(0.0);            // (its scuffs: the scan's, laid six ways, each showing in patches of its own)
-  for (int i = 0; i < 6; i++) { float t = 0.31 + 0.5236 * float(i); vec2 e = vec2(cos(t), sin(t)), k = vec2(-e.y, e.x);
+  for (int i = 0; i < ${scuffs}; i++) { float t = 0.31 + 0.5236 * float(i); vec2 e = vec2(cos(t), sin(t)), k = vec2(-e.y, e.x);
     vec3 v = (texture2D(aluMap, vec2(dot(vHoleW.xy, e), dot(vHoleW.xy, k)) / (71.0 + 9.0 * float(i)) + 0.17 * float(i)).rgb - alMid) * smoothstep(0.3, 0.75, grNoise(vec3(vHoleW.xy / 9.0, 11.0 * float(i))));
     alS += v; alN += v.b * k; }
   roughnessFactor = clamp(roughnessFactor * (1.0 + 0.15 * alC) + 0.35 * alS.g, 0.1, 1.0);
@@ -46682,10 +46791,10 @@ const V3D = (() => {
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
   normal = normalize(normal + (viewMatrix * vec4(0.35 * alN, 0.0, 0.0)).xyz);`)
         .replace('#include <opaque_fragment>', `
-  { vec2 q = gl_FragCoord.xy / uS; vec4 a = vec4(0.0); float wt = 0.0, j = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
-    for (int i = -6; i <= 6; i++) { float x = (float(i) + j) / 6.0, g = exp(-2.5 * x * x); a += g * textureLod(tR, q + vec2(0.0, x * 0.05 + 0.25 * alN.y), 3.2); wt += g; } a /= wt;
+  {${blur ? ` vec2 q = gl_FragCoord.xy / uS; vec4 a = vec4(0.0); float wt = 0.0, j = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
+    for (int i = -${blur}; i <= ${blur}; i++) { float x = (float(i) + j) / ${blur.toFixed(1)}, g = exp(-2.5 * x * x); a += g * textureLod(tR, q + vec2(0.0, x * 0.05 + 0.25 * alN.y), ${(3.2 + Math.log2(2 * table)).toFixed(2)}); wt += g; } a /= wt;
     float f = 0.33 + 0.35 * pow(1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0), 3.0);
-    outgoingLight = outgoingLight * (1.0 - f * a.a) + f * 0.9 * a.rgb;
+    outgoingLight = outgoingLight * (1.0 - f * a.a) + f * 0.9 * a.rgb;` : ''}
     vec2 k = texture2D(tC, (vHoleW.xy - uB.xy) / uB.zw).rg; outgoingLight *= (0.42 + 0.58 * k.x) * (0.25 + 0.75 * k.y);
     float l = max(outgoingLight.g, 1e-4); outgoingLight *= min(l, 0.5 + 0.35 * (1.0 - exp(-(max(l, 0.5) - 0.5) / 0.35))) / l; }   // (its glare held short of white)
   #include <opaque_fragment>`)
@@ -46722,7 +46831,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
   }
 }`);
     };
-    m.customProgramCacheKey = () => 'alu-holes' + (paper ? 'p' : 'd') + B.getHexString();
+    m.customProgramCacheKey = () => 'alu-holes' + gfx + (paper ? 'p' : 'd') + B.getHexString();
   }
   /* the breadboard under it all, its holes on the bench's 25 mm grid */
   function board(box) {
@@ -47844,7 +47953,9 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
       // a network part's body in 3D: its size (mm) and the picture on its top, as a data URL
       // (tests) how a network part is drawn: 'paddles', 'tube', 'case' or 'box'; and the spools on the bench
       netShapeOf(name) { const el = project.elements.find(e => e.name === name); if (!el || !NET_3D.has(el.type)) return null; return netStyle(el) || 'box'; },
+      graphics: k => { if (k) setGfx(k); return { is: gfx, px: R && R.gl.getPixelRatio(), shadow: R && R.sun.shadow.mapSize.x, table: !!(R && R.mRT) }; },
       spools: () => (R ? R.groups.wires.children.filter(o => o.userData.spool).length : 0),
+      spoolsAt: () => (R ? R.groups.wires.children.filter(o => o.userData.spool).map(o => o.userData.spool) : []),
       netBody(name) { const el = project.elements.find(e => e.name === name); if (!el || !NET_3D.has(el.type)) return null; const B = netBox(el); return { hx: B.hx, hy: B.hy, h: B.h, ports: B.P.length, top: symbolCanvas(el, B.hx, B.hy, 14).toDataURL() }; },
       // a screen's particle as drawn: its shape, its drawn half-width and length (mm), and its axis on the bench
       // (tests) the outlines of chosen parts made since the page opened, and how many are drawn
@@ -71380,6 +71491,26 @@ const fillFrom = (ms, slit) => Math.max(...ms.map(m => fillHold(m, slit)));
 const DARK_SAMPLE = 1e-16;
 /* Light a phase mask sends to the outer fifth of what the samples can carry: more than this share is flagged */
 const SPREAD_EDGE = 0.02;
+/* An object's shadow that none of the light comes near (a mount's platform under a beam, its post beside one): the shadow's
+   edge is further from the axis than any light on the grid, but for a million-millionth of it. The field goes by it as it
+   is, laid on no new grid, which would lose the faint light at the sides (the ring that goes past a lens) for nothing. */
+const SHADOW_LIT = 1e-12;
+function shadowClear(F, ev) {
+  if (!ev || !ev.surf || !ev.surf.shadowOf || !ev.surf.maskMargin || !F.ax || ev.n2 !== F.n) return false;
+  const m = ev.surf.maskMargin(isFinite(ev.ly) ? ev.ly : 0, ev.hz !== undefined ? ev.hz - zOf(ev.surf.el) : 0), N = F.N;
+  if (!(m > 0)) return false;
+  if (Math.hypot(F.ax.d, F.ay.d) * N / 2 < m) return true;
+  if (F.g) return false;                       // (on the card: only by the size of its grid)
+  let all = 0, past = 0;
+  for (const [kr, ki] of fieldComps(F)) {
+    const R = F[kr], I = F[ki];
+    for (let j = 0, o = 0; j < N; j++) {
+      const y = (j - N / 2) * F.ay.d, x2 = m * m - y * y;
+      for (let i = 0; i < N; i++, o++) { const p = R[o] * R[o] + I[o] * I[o], x = (i - N / 2) * F.ax.d; all += p; if (x * x >= x2) past += p; }
+    }
+  }
+  return past <= SHADOW_LIT * all;
+}
 /* Through one surface. The pilot in each plane goes through the ABCD the traced
    quadratic implies (in the bench plane this is the tracer's own; out of it, it is
    the only way to know); the traced phase less that quadratic is the aberration,
@@ -71540,6 +71671,11 @@ function* popSurface2Gen(F, ev, gain, paraxial, tNext, pol) {
   const holdOf = (c, w, A, d) => SinH && SinH.power > 0 ? Math.min(N * d, 2.4 * (Math.abs(c) + 1.5 * w) * A) : 0;
   const ax = { d: span(wxo, gx, ownX, holdOf(SinH && SinH.cx, SinH && SinH.wx, aAx, F.ax.d), F.ax.sub) / N, z: qxo[0], zR: qxo[1] };
   const ay = { d: span(wyo2, gy, ownY, holdOf(SinH && SinH.cy, SinH && SinH.wy, aAy, F.ay.d), F.ay.sub) / N, z: qyo[0], zR: qyo[1] };
+  // An object's shadow whose edge is three widths off the beam or more takes only the faint light out there: the field stays on
+  // the samples it is on, neither read between them nor laid on a grid of the beam's own width, which would lose the ring
+  // that goes past a lens
+  const farShadow = !replay && ev.surf && ev.surf.shadowOf && !swapped && ev.surf.maskMargin(isFinite(ev.ly) ? ev.ly : 0, ev.hz !== undefined ? ev.hz - zOf(ev.surf.el) : 0) >= 3 * Math.max(wix, wiy, statsIn().wx, statsIn().wy);
+  if (farShadow) { ax.d = F.ax.d; ay.d = F.ay.d; }
   // (and it is read between its samples past this surface too: a lens leaves as few of them to a fringe as the slit did)
   if (F.ax.sub || Ai && F.ay.sub) ax.sub = SLIT_SUB;
   if (F.ay.sub || Ai && F.ax.sub) ay.sub = SLIT_SUB;
@@ -71556,7 +71692,7 @@ function* popSurface2Gen(F, ev, gain, paraxial, tNext, pol) {
       const M = ev.mask, off = Math.abs(ev.ly - M.o);
       const near = M.shape === 'knife' ? off < 3 * wix : M.shape === 'disc' ? off - M.a < 3 * wix : true;
       if (near) { ex = true; ey = M.shape !== 'knife' && (!M.slits || M.h > 0); }
-    } else if (ev.surf && ev.surf.shadowOf) ex = ey = true;        // an object's shadow: an edge across the beam
+    } else if (ev.surf && ev.surf.shadowOf) ex = ey = !farShadow;        // an object's shadow: an edge across the beam
     else if (maskFn) {
       ex = maskJumps(maskFn, ev.ly, 0, 3 * wix / ev.cth, 0, lam0);
       ey = maskJumps(maskFn, ev.ly, 0, 0, 3 * wiy, lam0);
@@ -72760,7 +72896,7 @@ function* popRunOne(beams, srcs, opts = {}) {
       const outKey = sd === null ? null : stepHash(endKey + '|surf|' + sd);
       let out = outKey ? stepGet(outKey) : undefined;
       if (!out) {
-        if (eng === '2d') out = cb.ev ? yield* popSurface2Gen(Fend, cb.ev, gain, opts.paraxial, onFrom(c), { Jin: b.J, Jout: cb.J, parIn: b.par, parOut: cb.par, compiled: true, turn: turnedAt(b, cb) }) : { field: Fend, clipped: false };
+        if (eng === '2d') out = cb.ev && !shadowClear(Fend, cb.ev) ? yield* popSurface2Gen(Fend, cb.ev, gain, opts.paraxial, onFrom(c), { Jin: b.J, Jout: cb.J, parIn: b.par, parOut: cb.par, compiled: true, turn: turnedAt(b, cb) }) : { field: Fend, clipped: false };
         else out = popSurface(Fend, [Fend.z, Fend.zR], { A: ev.A, C: ev.C, D: ev.D, n2: ev.n2, a: popClear(cb.ev), gain, raw: cb.ev, paraxial: opts.paraxial, tNext: onFrom(c),
           disc: cb.ev && cb.ev.mask && cb.ev.mask.shape === 'disc' ? cb.ev.mask.a : cb.ev && cb.ev.surf && cb.ev.surf.ringIn > 0 ? cb.ev.surf.ringIn : null });
         if (eng === '2d' && cb.ev && !opts.paraxial) {
@@ -72998,7 +73134,7 @@ function popGroups(segs) {
   const groups = new Map();
   segs.forEach((sg, i) => { const r = find(i); if (!groups.has(r)) groups.set(r, []); groups.get(r).push(sg); });
   return [...groups.values()].map(members => ({
-    members, lead: members.reduce((x, y) => popWJ(y.b) > popWJ(x.b) ? y : x),     // the tracer's power, either engine
+    members, lead: members.reduce((x, y) => popWJ(y.b) > popWJ(x.b) || (popWJ(y.b) === popWJ(x.b) && y.b.len > x.b.len) ? y : x),     // the tracer's power, either engine (of two alike the longer: one may end where it begins, at a mount beside the light)
   }));
 }
 
@@ -73702,7 +73838,7 @@ function volPackOf(spots, M, R) {
   const out = new Float64Array(M * M); let best = 0, least = Infinity;
   const lit = read.filter(m => m.P > 0 && m.main), thin = lit.length ? Math.min(...lit.map(({ P, Q }) => P * P / (Math.PI * Q))) : 0;
   for (const k of VOL_PACKS2) {
-    if (volNear(M, R, k) >= Math.sqrt(thin) && k < 12) continue;          // (too far apart for the narrowest)
+    if (volNear(M, R, k) >= 0.6 * Math.sqrt(thin) && k < 12) continue;          // (too far apart for the narrowest: a point or more within its radius each way, since its fringes with the rest are as fine as it is)
     const X = volAxis(M, R, k); let off = 0, all = true;
     for (const { P, Q, on } of lit) {
       const h = volMapHeld(on(X, out), X), dp = Math.abs(h[0] / P - 1), dq = Math.abs(h[1] / Q - 1);
@@ -95456,7 +95592,7 @@ function wireAutosave() {
 }
 // Generated by build.mjs from news.mjs: what the page shows under Help › What’s new. Do not edit: add an entry in news.mjs.
 const NEWS = [
-  ["1.1","12 October 2026",["A <b>Beam block</b> part ends a beam: a stack of blackened blades between two plates, an opaque solid the rays, the beams and the field all stop on.","The <b>free-space parts and their mounts</b> look like the real ones in 3D: lens mounts with their retaining rings, engraved rotation mounts, clamping arms, and housings for the cameras, spectrometers, modulators and photodetectors.","New <b>aspheres, diffractive lenses, prisms and gratings</b> start at 1″, as the other optics do. Isolators, Faraday rotators, choppers and laser crystals start nearer the size of real ones, and a rotator’s housing has a length of its own.","A part put on the bench <b>settles into place</b>, and the panels and the Sweeps slide in and out. None of it moves if your computer is set to reduce motion.","The 3D view’s <b>cube</b> takes the theme’s colours, can be dragged to turn the view, and has arrows for 15° at a time and a home button.","<b>Mirrors in 3D</b> look like polished metal, in the colour of their own metal, and clear glass is clearer. Coated and dichroic mirrors keep their coatings’ colours.","The <b>parts bar</b> has one set of drawn icons, the light in each in its palette’s colour, and the page’s own colours are quieter, so that the light on the bench stands out.","Less text on the screen: a reading given in words is cut short, with an <b>i</b> for the rest; the Bench panel’s note is under <b>About these figures</b>; the 3D mouse help goes for good once you have turned the view (Help › Keyboard and mouse shortcuts has it).","A tab on the bench’s bottom edge brings the <b>Sweeps</b> out and puts them away, as the one on its left does the Bench panel. The bench keeps its zoom.","A cable or fibre you have not routed by hand <b>goes round the parts</b>, mounts and bases in its way, in 2D and 3D.","A laser drawn as a <b>module</b> is 60 mm long and 11 mm across, the size of a common one. It was 20 mm long.","Benchtop instruments are <b>150 mm deep</b>, half what they were, so a row of them leaves more of the bench to the optics.","Benches with <b>many drives</b> move smoothly. On an ordinary laptop our bench of 24 driven parts is dragged at 21 pictures a second where it was 8, zoomed at 54 where it was 17, and goes on at the same speed however long it plays. A photodiode’s panel opens there in about 0.1 s, where the page stood still for up to half a second.","<b>Sweeping a lock’s cavity mirror</b> takes about half the time and half the memory, and says how long is left from its first step. It could take its tab down.","<b>Play all</b> on a bench with a servo lock and a sweep plays the sweep at its own speed. It went into the lock’s Slow motion, which slowed the sweep hundreds of times.","<b>Pause, then Play</b> on a trapped particle’s sweep goes on with the steps it has. They were worked out again.","In 3D the diffracted field’s <b>colour scale</b> holds still through a drive’s cycle. It was fitted again at every moment.","A photodiode’s <b>Swings</b> with three drives or more give the range the signal reaches, and say “at most” where only a bound is known. A phase modulator alone puts no beat on a photodiode.","The <b>oscilloscope</b> dims a stretch of its trace that is still being worked out.","A detector whose light is <b>being worked out</b> says so, where it could read 0 mW."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],590],
+  ["1.1","12 October 2026",["<b>View › 3D graphics</b> sets how finely the 3D view is drawn, to suit your computer: Fast, Fine or Finest. The light and every reading are the same in all three.","<b>View › In 3D › Background</b> puts a room behind the bench, out of focus: a laboratory, an office, a white room or a workshop. It starts plain.","The <b>examples</b> stand on real mounts, posts and bases, each opening at its own view in 3D.","A <b>mount beside the light</b> no longer changes it. A wide beam through a cube on its platform could read up to a tenth low, and the diffracted field past a mount well clear of it could lose some of its power.","A step of a sweep worked out ahead <b>moves an optic’s mount with it</b>. The mount could stay where it was.","A <b>tight focus in the 3D light</b> is as bright as it should be. At one place it could be drawn about 15% dim.","A <b>reel of fibre</b> in 3D lies clear of the parts and the other reels.","A <b>Beam block</b> part ends a beam: a stack of blackened blades between two plates, an opaque solid the rays, the beams and the field all stop on.","The <b>free-space parts and their mounts</b> look like the real ones in 3D: lens mounts with their retaining rings, engraved rotation mounts, clamping arms, and housings for the cameras, spectrometers, modulators and photodetectors.","New <b>aspheres, diffractive lenses, prisms and gratings</b> start at 1″, as the other optics do. Isolators, Faraday rotators, choppers and laser crystals start nearer the size of real ones, and a rotator’s housing has a length of its own.","A part put on the bench <b>settles into place</b>, and the panels and the Sweeps slide in and out. None of it moves if your computer is set to reduce motion.","The 3D view’s <b>cube</b> takes the theme’s colours, can be dragged to turn the view, and has arrows for 15° at a time and a home button.","<b>Mirrors in 3D</b> look like polished metal, in the colour of their own metal, and clear glass is clearer. Coated and dichroic mirrors keep their coatings’ colours.","The <b>parts bar</b> has one set of drawn icons, the light in each in its palette’s colour, and the page’s own colours are quieter, so that the light on the bench stands out.","Less text on the screen: a reading given in words is cut short, with an <b>i</b> for the rest; the Bench panel’s note is under <b>About these figures</b>; the 3D mouse help goes for good once you have turned the view (Help › Keyboard and mouse shortcuts has it).","A tab on the bench’s bottom edge brings the <b>Sweeps</b> out and puts them away, as the one on its left does the Bench panel. The bench keeps its zoom.","A cable or fibre you have not routed by hand <b>goes round the parts</b>, mounts and bases in its way, in 2D and 3D.","A laser drawn as a <b>module</b> is 60 mm long and 11 mm across, the size of a common one. It was 20 mm long.","Benchtop instruments are <b>150 mm deep</b>, half what they were, so a row of them leaves more of the bench to the optics.","Benches with <b>many drives</b> move smoothly. On an ordinary laptop our bench of 24 driven parts is dragged at 21 pictures a second where it was 8, zoomed at 54 where it was 17, and goes on at the same speed however long it plays. A photodiode’s panel opens there in about 0.1 s, where the page stood still for up to half a second."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],597],
   ["1.0","28 September 2026",["The free edition. An <b>examples gallery</b> with a picture of each bench, and a search.","<b>Guided tours</b>: focus a laser beam, and build a Michelson interferometer, step by step on a tab of their own.","<b>Earlier versions</b> (Open ▾): this browser keeps copies of your project as you work, and before you open something else.","<b>Embed</b> a live bench in a web page or course notes, from the Share link dialog.","A shared link opens with a bar to keep the bench, or go straight back to your own work.","A <b>Cite</b> button, and a licence page.","Short pulses, nonlinear optics, vapour cells and optical traps are no longer beta: each is now checked on the validation page. Polarisation spectroscopy, optical lattices and the gas damping of levitated particles stay in beta until they are checked too.","An <b>Experimental features</b> switch (under the toolbar): new features arrive there, off until you turn them on, before they reach beta.","<b>Photonic circuits</b> (experimental): grating couplers, directional couplers, MMIs, rings, phase shifters and on-chip photodiodes, joined by waveguides on a green palette, with a spectrum view; TE near 1550 nm, checked on the validation page against closed forms and SAX.","A <b>validation page</b> that runs JEKray against published results and independent codes in your browser. Vapour cells now use Alcock et al.’s vapour pressures, which put about 2.5% fewer atoms in a rubidium cell at 50 °C than before."],null,10],
   ["Before 1.0","23–27 September 2026",["Beams split where they cross an element’s edge: the part that misses carries on.","Aberration analysis across the field: Seidel and Zernike terms, spot diagrams, field curvature and distortion, with the chief ray aimed through the stop.","Nonlinear optics (beta): frequency doubling in PPLN and PPKTP, self-phase modulation and solitons in fibre.","Atoms and traps (beta): rubidium, caesium and potassium vapour cells, saturated absorption, Zeeman shifts (DAVLL, Faraday filters, polarisation spectroscopy), dipole traps, lattices, tweezers and levitated particles.","Short pulses (beta): spectral phase through glass, prisms, gratings, chirped mirrors and fibre; compressors and stretchers.","Lasers that settle at their output power; fibre subsystems with PM and multimode fibre and amplifiers.","Higher-order modes (Hermite–Gauss, Laguerre–Gauss, vortices) and SLM masks.","An optimiser over several parameters and goals, and tolerancing.","Tabs of benches joined by link planes; share links; an AI assistant guide; background tracing for big benches."],null,9]
 ];

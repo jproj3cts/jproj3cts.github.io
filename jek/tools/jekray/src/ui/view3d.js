@@ -29,7 +29,7 @@ import { PDVA_LABEL, PDVA_MESH } from './pdva-model.js';
 import { isPdva, pdvaPlace } from '../core/pd-model.js';
 import { DIODE_FACE, JACKETS, gainGlow, lookR, bodyFinish, bodyLook, coatLook, metalRgb, shgAlong, spectrumRgb } from '../core/looks.js';
 import { FREE_3D, NET_3D, applyHolders, fieldDec, getEl, heldWhole, holderOf, holderPost, lightMode, lightOf, srcBody } from '../state/elements.js';
-import { FC, fcDepth, fcH, fcLen, fcLive, fibreNetCached, netPower, pkey, portWorld, portsOf, portsOfOptic } from '../engines/fibre.js';
+import { FC, fcH, fcLive, fibreNetCached, netPower, pkey, portWorld, portsOf, portsOfOptic } from '../engines/fibre.js';
 import { ELEC, ELEC_IN, ELEC_KINDS, elecPortNames, lockinSensList, scopeExt, scopeRun, scopeSignals, solve, specSignal, wireLate } from '../engines/elec.js';
 import { INST } from './instruments.js';
 import { osaLines, osaPeak, osaSpan, osaTrace } from '../engines/detector.js';
@@ -42,6 +42,7 @@ import { filterT } from '../core/crystals.js';
 import { wavelengthColour } from '../core/colour.js';
 import { C_SI } from '../core/cells.js';
 import { hooks } from '../core/hooks.js';
+import { reelSpot, runToReel } from '../core/cable-route.js';
 import { BOX_FLOOR_T } from '../core/boxes.js';
 import { BOX_INK } from './boxes.js';
 import { lastTrace, loadGen, setRoll, setTip, setZ, tippable, traceKeyNow, traceOther, traceStore, traceStoreOn, zOf } from '../engines/trace.js';
@@ -49,7 +50,7 @@ import { CLOCK } from '../state/clock.js';
 import { shownLight } from '../engines/steady.js';
 import { scatDbOf, scatFieldAt, scatReach } from '../engines/scatter-field.js';
 import {
-  H, W, getCss, answering, beamPowerShare, benchBg, benchHoles, benchLight, bez, byPowerOn, FIBRE_HANDLE_3D, cableFeetKey, fibreSegs, fibreSplit, filterColour,
+  H, W, getCss, answering, beamPowerShare, benchBg, benchHoles, benchLight, bez, byPowerOn, FIBRE_HANDLE_3D, cableFeet, cableFeetKey, fibreSegs, fibreSplit, filterColour,
   halfSize, hornShape, moveGrip, powerFade, powerTop, rayPowerShare, symbolCanvas, rayAlpha, rayDensity, rayLegs,
   rayTops, beamSkin, requestRender, resize, bodyAhead, segPlanes, selFibre, selection, setSelFibreId, setSelection, surfPoints,
   otherHalves, scatFadeOf, SC_FIELD_FADE, scatLevel, FSYM
@@ -146,7 +147,7 @@ export const V3D = (() => {
       const base = new URL('../assets/vendor/three/', location.href).href;
       const pics = new URL('../assets/vendor/cc0-surfaces/', location.href).href;
       loading = Promise.all([import(base + 'three.module.min.js'), import(base + 'RoomEnvironment.js'), picture(pics + 'brushed-metal.webp'), picture(pics + 'room.webp')])
-        .then(([m, r, metal, rm]) => { T = m; RoomEnv = r.RoomEnvironment; SP.spBox.value = new T.Vector4(); SP.tCol.value = new T.Color(); T.MeshStandardMaterial.prototype.onBeforeCompile = inSpace; scans = { metal, room: rm }; });
+        .then(([m, r, metal, rm]) => { T = m; RoomEnv = r.RoomEnvironment; SP.spBox.value = new T.Vector4(); SP.tCol.value = new T.Color(); T.MeshStandardMaterial.prototype.onBeforeCompile = inSpace; T.MeshStandardMaterial.prototype.customProgramCacheKey = () => 'space' + gfx; scans = { metal, room: rm }; });
       loading.catch(() => { loading = null; });
     }
     return loading;
@@ -167,7 +168,7 @@ export const V3D = (() => {
     const flyBtn = byId('btn3dFly'), mouse = byId('btn3dMouse'), pngBtn = byId('btn3dPng'), nm = byId('btnNames3d');
     const mouseSet = () => { mouse.setAttribute('aria-pressed', String(ctrl === 'trackpad')); mouse.classList.toggle('on', ctrl === 'trackpad'); cv.classList.toggle('turns', ctrl === 'trackpad');
       mouse.title = ctrl === 'trackpad' ? 'Mouse: trackpad (drag turns the view, Shift-drag pans). Click for a mouse' : 'Mouse: default (right-drag turns the view). Click for a trackpad'; };
-    mouseSet(); backMenu();
+    mouseSet(); backMenu(); gfxMenu();
     mouse.addEventListener('click', () => { ctrl = ctrl === 'trackpad' ? 'default' : 'trackpad'; try { localStorage.setItem('jek-3d-mouse', ctrl); } catch (e) { /* kept for this visit */ } mouseSet(); hintText(); });
     nm.addEventListener('click', () => { names = !names; nm.setAttribute('aria-checked', String(names)); if (R) R.key = null; requestRender(); });
     // the diffracted field in the light's own colours, a setting of the bench's (light.field3d), as the Bench panel's Light ticks are
@@ -239,7 +240,7 @@ export const V3D = (() => {
     for (const n of D.bar) setProp(n, 'hidden', !on || !R);
     if (D.touch) setProp(D.mouse, 'hidden', true);
     setProp(D.nm, 'hidden', !there); setProp(D.tc, 'hidden', !there);
-    const sub3 = document.getElementById('view3dSub'); if (sub3) setProp(sub3, 'hidden', !there);      // (View › In 3D, its names and true colour)
+    const sub3 = document.getElementById('view3dSub'); if (sub3) setProp(sub3, 'hidden', !there); const subG = document.getElementById('gfx3dSub'); if (subG) setProp(subG, 'hidden', !there);      // (View › In 3D, its names and true colour)
     setMark(D.tc, 'aria-checked', String(lightOf().field3d === 'colour'));
     // drawings are 2D only: the rail's Draw palette goes while the 3D view shows, and comes back after
     if (on !== D.wasOn) { D.wasOn = on; if (on && palette === 'draw') setPalette('free'); else fillRail(); }
@@ -434,7 +435,7 @@ export const V3D = (() => {
     // the browser can take the graphics context away (memory short, the graphics driver restarted) and give it back:
     // three.js sets itself up again, and the view is built and drawn afresh then (it stayed blank until the next change)
     D.cv.addEventListener('webglcontextrestored', () => { if (!R) return; R.key = null; R.selKey = null; R.gl.shadowMap.needsUpdate = true; requestRender(); });
-    gl.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    gl.setPixelRatio(gfxRatio());
     // (filtered over a few texels, sun.shadow.radius: a shadow's edge soft, as a lab's broad lamps give, not a point sun's)
     gl.shadowMap.enabled = true; gl.shadowMap.type = T.PCFShadowMap;
     // the picture's range pressed into the screen's (toneCurve): a highlight on steel rolls off instead of clipping white,
@@ -451,7 +452,7 @@ export const V3D = (() => {
     const camera = new T.PerspectiveCamera(35, 1, 1, 2e5);
     camera.up.set(0, 0, 1);
     const sun = new T.DirectionalLight(0xffffff, 1.6);
-    sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0005; sun.shadow.radius = 5; sun.shadow.blurSamples = 16;
+    sun.castShadow = true; sun.shadow.mapSize.setScalar(GFX[gfx].shadow); sun.shadow.bias = -0.0005; sun.shadow.radius = 5; sun.shadow.blurSamples = 16;
     const hemi = new T.HemisphereLight(0xffffff, 0x404850, 0.5);
     // the sun's light that no part shades (from where it is), and a soft light from the far side: a part in another's
     // shadow, or a face turned from the sun, is dimmed, not lost to black, as under a lab's broad lamps and pale walls
@@ -608,7 +609,7 @@ export const V3D = (() => {
       U.lo.value = L.low.texture; U.hi.value = L.high.texture; U.size.value.set(w, h); U.sun.value.set(sun.x / sun.z, sun.y / sun.z); U.zt.value = Math.min(LIT_Z, Math.max(20, R.content ? R.content.max.z : 120));
       go(L.rays, L.a); V.t.value = L.a.texture; V.d.value.set(0.75 / M, 0); go(L.soft, L.b); V.t.value = L.b.texture; V.d.value.set(0, 0.75 / M); go(L.soft, L.a);
       SP.spBox.value.set(b.min.x, b.min.y, w, h); SP.spZ.value = U.zt.value; SP.lo.value = L.low.texture; SP.hi.value = L.high.texture; SP.tLit.value = L.a.texture; SP.topC.value = L.top.texture;
-      SP.tCol.value.setScalar(benchLight() ? 0.5 : 0.28); litSpace(go, L.full);
+      SP.tCol.value.setScalar(benchLight() ? 0.5 : 0.28); if (GFX[gfx].space) litSpace(go, L.full);
     });
     BU.tC.value = L.a.texture; BU.uB.value = SP.spBox.value;
   }
@@ -621,16 +622,17 @@ export const V3D = (() => {
   const SP = { spA: { value: null }, spB: { value: null }, spBox: { value: null }, spZ: { value: 1 }, lo: { value: null }, hi: { value: null }, topC: { value: null }, tLit: { value: null }, tCol: { value: null } };
   function litSpace(go, full) {
     const L = R.lit;
-    if (!L.sA) {
-      L.sA = new T.WebGLMultipleRenderTargets(4 * SP_N, 4 * SP_N, 2, { minFilter: T.LinearFilter, magFilter: T.LinearFilter, depthBuffer: false });
+    if (!L.sA) L.sA = new T.WebGLMultipleRenderTargets(4 * SP_N, 4 * SP_N, 2, { minFilter: T.LinearFilter, magFilter: T.LinearFilter, depthBuffer: false });
+    if (!L.space) {
+      const n = GFX[gfx].space;
       L.space = full({ lo: SP.lo, hi: SP.hi, spBox: SP.spBox, spZ: SP.spZ, tLit: SP.tLit }, SP_IN + `
         uniform sampler2D tLit; uniform float spZ; varying vec2 u; layout(location = 0) out vec4 gA; layout(location = 1) out vec4 gB;
         void main() {
           vec2 c = floor(u * 4.0), q = fract(u * 4.0); vec3 p = vec3(spBox.xy + q * spBox.zw, (c.x + 4.0 * c.y) * spZ / ${(16 - 1).toFixed(1)} + 0.3);
           bool in0 = spIn(p); vec4 a = vec4(0.0), w = vec4(1e-4); vec2 a2 = vec2(0.0), w2 = vec2(1e-4);
           float n = 6.2831853 * fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
-          for (int i = 0; i < 24; i++) {
-            float z = 1.0 - (float(i) + 0.5) / 12.0, t = 2.399963 * float(i) + n, s = sqrt(1.0 - z * z), l = 2.5, v = 1.0; vec3 d = vec3(s * cos(t), s * sin(t), z); bool inside = in0;
+          for (int i = 0; i < ${n}; i++) {
+            float z = 1.0 - (float(i) + 0.5) / ${(n / 2).toFixed(1)}, t = 2.399963 * float(i) + n, s = sqrt(1.0 - z * z), l = 2.5, v = 1.0; vec3 d = vec3(s * cos(t), s * sin(t), z); bool inside = in0;
             for (int j = 0; j < 11; j++) {
               vec3 x = p + d * l;
               if (x.z < 0.0) { vec2 k = ((p + d * (p.z / -d.z)).xy - spBox.xy) / spBox.zw; if (k.x > 0.0 && k.y > 0.0 && k.x < 1.0 && k.y < 1.0) { vec2 g = texture2D(tLit, k).rg; v = 0.8 * (0.42 + 0.58 * g.x) * (0.25 + 0.75 * g.y); } break; }
@@ -658,6 +660,7 @@ export const V3D = (() => {
       vSpP = (modelMatrix * q).xyz; }`);
   }
   function inSpace(sh) {
+    if (!GFX[gfx].space) return;
     Object.assign(sh.uniforms, { spA: SP.spA, spB: SP.spB, spBox: SP.spBox, spZ: SP.spZ });
     spaceVary(sh);
     sh.fragmentShader = SP_VARY + `uniform sampler2D spA, spB; uniform vec4 spBox; uniform float spZ;
@@ -676,15 +679,16 @@ export const V3D = (() => {
      to the parts (the colour of their tops) or the table they come to first */
   function silvered(rgb) {
     const m = inRoom(new T.MeshStandardMaterial({ color: new T.Color(...rgb), metalness: 1, roughness: 0.2, side: T.DoubleSide, envMapIntensity: 1.2 }));
-    m.customProgramCacheKey = () => 'silvered';
+    m.customProgramCacheKey = () => 'silvered' + gfx;
     m.onBeforeCompile = sh => {
+      const n = GFX[gfx].mirror; if (!n) return;
       Object.assign(sh.uniforms, { spBox: SP.spBox, lo: SP.lo, hi: SP.hi, topC: SP.topC, tLit: SP.tLit, tCol: SP.tCol });
       spaceVary(sh);
       sh.fragmentShader = SP_VARY + SP_IN + 'uniform sampler2D topC, tLit; uniform vec3 tCol;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', `
         if (spBox.z > 0.0) { vec3 n = normalize((vec4(normal, 0.0) * viewMatrix).xyz), d = reflect(normalize(vSpP - cameraPosition), n), p = vSpP + n, c = vec3(0.0); float a = 0.0, l = 3.0;
           float texel = max(spBox.z, spBox.w) / 640.0;
-          for (int j = 0; j < 40 && a < 0.98; j++) {
-            vec3 x = p + d * l; float w = 1.5 + 0.07 * l, st = 1.5 + 0.09 * l; vec2 k = (x.xy - spBox.xy) / spBox.zw;
+          for (int j = 0; j < ${n} && a < 0.98; j++) {
+            vec3 x = p + d * l; float w = 1.5 + 0.07 * l, st = (1.5 + 0.09 * l) * ${(40 / n).toFixed(2)}; vec2 k = (x.xy - spBox.xy) / spBox.zw;
             if (x.z < 0.0) { l = p.z / -d.z; k = ((p + d * l).xy - spBox.xy) / spBox.zw; w = 1.5 + 0.07 * l; }        // (where it comes down on the table)
             float on = smoothstep(0.0, 1.0, 0.5 + 0.5 * min(min(k.x, 1.0 - k.x) * spBox.z, min(k.y, 1.0 - k.y) * spBox.w) / w);
             if (x.z < 0.0) { vec2 g = textureLod(tLit, clamp(k, 0.0, 1.0), 0.0).rg; float q = on * (1.0 - a); c += q * tCol * (0.42 + 0.58 * g.x) * (0.25 + 0.75 * g.y); a += q; break; }
@@ -699,10 +703,10 @@ export const V3D = (() => {
     };
     return m;
   }
-  /* the parts mirrored in the table, half size, blurred where the table is drawn */
+  /* the parts mirrored in the table, blurred where the table is drawn */
   function mirrored() {
-    if (R.camera.position.z < 0) return;
-    const w = Math.max(1, Math.round(R.w / 2)), h = Math.max(1, Math.round(R.h / 2));
+    const k = GFX[gfx].table; if (!k || R.camera.position.z < 0) return;
+    const w = Math.max(1, Math.round(R.w * k)), h = Math.max(1, Math.round(R.h * k));
     if (!R.mRT) R.mRT = new T.WebGLRenderTarget(w, h, { type: T.HalfFloatType, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter }); else if (R.mRT.width !== w || R.mRT.height !== h) R.mRT.setSize(w, h);
     const W = twins();
     aside(gl => { gl.setRenderTarget(R.mRT); gl.setClearColor(0, 0); gl.clear(); gl.render(W.sc, R.camera); });
@@ -712,6 +716,34 @@ export const V3D = (() => {
      picked, the plain one shown until then, or if it is not there */
   const BACKS = [['', 'Plain'], ['lab', 'Laboratory'], ['office', 'Office'], ['white', 'White room'], ['workshop', 'Workshop']], BACK_KEY = 'jek-3d-back';
   let backdrop = ''; try { const v = localStorage.getItem(BACK_KEY); if (BACKS.some(b => b[0] === v)) backdrop = v; } catch (e) { /* plain */ }
+  /* how finely the 3D view is drawn (View › 3D graphics), for the machine it is on: its looks alone, never the light worked
+     out or how much of it is drawn. px: the most pixels to one of the page's; shadow: the sun's shadow map; space: lines out
+     from each point of the light round the parts (0: no such light); table: the table's reflection, its picture's share of
+     the view's size and samples (0: none); mirror: steps along a metal mirror's reflection (0: the room alone); grain: the
+     metals' finish close up; scuffs: the table's */
+  const GFX = {
+    fast: { name: 'Fast', title: 'The least work for the graphics: plain metals, no reflections of the bench. For a laptop, or a bench that turns slowly', px: () => 1, shadow: 1024, space: 0, table: 0, blur: 0, mirror: 0, grain: false, scuffs: 1 },
+    fine: { name: 'Fine', title: 'Parts shade one another, metal shows its grain, and the table and the mirrors have a soft reflection of the bench', px: d => Math.min(2, d), shadow: 2048, space: 24, table: 0.5, blur: 6, mirror: 40, grain: true, scuffs: 6 },
+    finest: { name: 'Finest', title: 'More pixels, sharper shadows and finer reflections. For a computer with a graphics card', px: d => Math.min(3, Math.max(2, 1.5 * d)), shadow: 4096, space: 48, table: 1, blur: 12, mirror: 80, grain: true, scuffs: 6 },
+  }, GFX_KEY = 'jek-3d-graphics', gfxRatio = () => GFX[gfx].px(window.devicePixelRatio || 1);
+  let gfx = 'fine'; try { const v = localStorage.getItem(GFX_KEY); if (Object.hasOwn(GFX, v || '')) gfx = v; } catch (e) { /* fine */ }
+  function setGfx(k) {
+    if (!Object.hasOwn(GFX, k)) return;
+    gfx = k; try { if (k === 'fine') localStorage.removeItem(GFX_KEY); else localStorage.setItem(GFX_KEY, k); } catch (e) { /* kept for this visit */ }
+    if (!R) return;
+    R.gl.setPixelRatio(gfxRatio());
+    R.sun.shadow.mapSize.setScalar(GFX[k].shadow); if (R.sun.shadow.map) { R.sun.shadow.map.dispose(); R.sun.shadow.map = null; }
+    R.gl.shadowMap.needsUpdate = true; R.litKey = null; if (R.lit) { R.lit.space = null; if (!GFX[k].space && R.lit.sA) { R.lit.sA.dispose(); R.lit.sA = null; } }
+    if (!GFX[k].table && R.mRT) { R.mRT.dispose(); R.mRT = null; BU.tR.value = null; }
+    R.scene.traverse(o => { for (const m of [].concat(o.material || [])) if (m.isMeshStandardMaterial) m.needsUpdate = true; });      // (its shaders, made for the setting)
+    requestRender();
+  }
+  function gfxMenu() {
+    const el = document.getElementById('gfx3dMenu'); if (!el) return;
+    const tick = () => { for (const b of el.children) b.setAttribute('aria-checked', String(b.dataset.gfx === gfx)); };
+    el.append(...Object.entries(GFX).map(([k, g]) => h('button', { type: 'button', role: 'menuitemradio', 'data-icon': 'check', 'data-gfx': k, title: g.title, onclick: () => { setGfx(k); tick(); } }, g.name)));
+    tick();
+  }
   async function backdropShown() {
     if (!R || R.backIs === backdrop) return;
     const want = R.backIs = backdrop, im = want ? await picture(new URL(`../assets/vendor/cc0-surfaces/back-${want}.webp`, location.href).href) : null;
@@ -1046,9 +1078,9 @@ export const V3D = (() => {
     printed: { cell: 0.2, along: 1, tip: 0.44, mottle: 0.05, rough: 0.2, glint: 2.2, edge: 0.09 } };
   function grain(m, kind, axis = 2) {
     const G = GRAIN[kind], f = v => v.toFixed(4), st = [1, 1, 1]; st[axis] = G.along;
-    m.customProgramCacheKey = () => 'grain-' + kind + axis;
+    m.customProgramCacheKey = () => 'grain-' + kind + axis + gfx;
     m.onBeforeCompile = sh => {
-      inSpace(sh);
+      inSpace(sh); if (!GFX[gfx].grain) return;
       sh.vertexShader = 'varying vec3 vGrainP;\n' + sh.vertexShader.replace('#include <begin_vertex>',
         '#include <begin_vertex>\n  vGrainP = position * vec3(length(modelMatrix[0].xyz), length(modelMatrix[1].xyz), length(modelMatrix[2].xyz));');
       const q = `(vGrainP * vec3(${st.map(f).join(', ')}) / ${f(G.cell)})`;
@@ -1410,29 +1442,21 @@ export const V3D = (() => {
     return g;
   }
   /* A spool of fibre at its real size: two flanges and the fibre wound between them in its jacket's colour, lying flat on
-     the table at the middle of the fibre's run (10 m barely covers its barrel, 25 km makes it 24 cm across). */
-  // how far a part reaches from its centre on the bench: a network part its real footprint's corner, any other its half size
-  const partReach = e => { if (e.type === 'fcomp') return Math.hypot(fcLen(e), fcDepth(e)) / 2; if (e.type === 'elec' && e.kind !== 'node') { const Fz = ELEC.fit(e); return Math.hypot(Fz.len, Fz.depth) / 2; } return halfSize(e); };
-  function fibreSpool(F, pts, colour) {
-    if (pts.length < 2) return null;
+     the table where its run has room for it (reelSpot) (10 m barely covers its barrel, 25 km makes it 24 cm across). */
+  const spoolSize = F => {
     // its real size: bare fibre (250 um) wound side by side on a 75 mm barrel 40 mm wide, as long lengths are spooled, the
     // winding's volume the length times the fibre's square; flanges 6 mm past the winding (typical figures: the docs say so)
-    const Rb = 37.5, Wd = 40, V = F.len * 1000 * 0.25 * 0.25, Rw = Math.sqrt(V / (Math.PI * Wd) + Rb * Rb), Rf = Rw + 6, Hw = Wd, Rh = Rb * 0.55, grp = new T.Group();
-    // where along the fibre it lies: the point (from a sixth to five sixths of the way) clearest of the parts on the bench
-    const S = [0]; for (let k = 1; k < pts.length; k++) S.push(S[k - 1] + pts[k].distanceTo(pts[k - 1]));
-    const tot = S[S.length - 1], others = project.elements.filter(e => e.bench === project.tab && shown3(e)).map(e => [e.x, e.y, partReach(e)]);
-    const pointAt = s0 => { let k = 1; while (k < S.length - 1 && S[k] < s0) k++; return pts[k - 1].clone().lerp(pts[k], (s0 - S[k - 1]) / ((S[k] - S[k - 1]) || 1)); };
-    let at = pointAt(tot / 2), best = -Infinity;
-    for (let f = 1 / 6; f <= 5 / 6 + 1e-9; f += 1 / 30) {
-      const q = pointAt(tot * f), c = Math.min(Infinity, ...others.map(([x, y, r]) => Math.hypot(q.x - x, q.y - y) - r)) - (f === 0.5 ? 0 : 1e-6);
-      if (c > best) { best = c; at = q; }
-    }
+    const Rb = 37.5, Wd = 40, V = F.len * 1000 * 0.25 * 0.25, Rw = Math.sqrt(V / (Math.PI * Wd) + Rb * Rb), Rf = Rw + 6;
+    return { Rb, Rw, Rf, Hw: Wd };
+  };
+  function fibreSpool(F, at, colour) {
+    const { Rb, Rw, Rf, Hw } = spoolSize(F), Rh = Rb * 0.55, grp = new T.Group();
     const cyl = (r0, r1, z0, z1, m) => { const c = new T.CylinderGeometry(r1, r0, z1 - z0, 48); c.rotateX(Math.PI / 2); c.translate(0, 0, (z0 + z1) / 2); grp.add(mesh(c, m)); };
     const flange = mat.matte(0xd9dde0);
     cyl(Rf, Rf, 0, 0.8, flange); cyl(Rf, Rf, 0.8 + Hw, 1.6 + Hw, flange);
     cyl(Rw, Rw, 0.8, 0.8 + Hw, new T.MeshStandardMaterial({ color: colour, roughness: 0.55, metalness: 0 }));
     cyl(Rh, Rh, 1.6 + Hw, 1.7 + Hw, mat.matte(0x23262a));                    // the hub's dark centre, seen through the top flange
-    grp.position.set(at.x, at.y, 0); grp.userData.spool = true;
+    grp.position.set(at.x, at.y, 0); grp.userData.spool = { x: at.x, y: at.y, r: Rf };
     return grp;
   }
   /* Fibre and circuit parts drawn as the things they are, at their real size (core/net-size.js), by their style:
@@ -2762,6 +2786,7 @@ export const V3D = (() => {
       if (!c || c.k !== k) { R.bendsMade = (R.bendsMade || 0) + 1; bends.set(F.id, c = { k, pts: bendLimit(way, lead, CABLE_BEND) }); }
       return c.pts.slice();
     };
+    const spools = [];
     const one = F => {
       let segs = null; try { segs = fibreSegs(F, null, FIBRE_HANDLE_3D); } catch (e) { segs = null; }
       if (!segs || !segs.length) return;
@@ -2820,6 +2845,9 @@ export const V3D = (() => {
         return [E, [E[0] + d[0] * lead, E[1] + d[1] * lead], ...pts.slice(k)];
       };
       if (lead > 0.5) { run = straight(run, dA, jA ? plugOut(jA, dA) : tipOf(A, F.a[1], dA)); run = straight(run.slice().reverse(), dB, jB ? plugOut(jB, dB) : tipOf(B, F.b[1], dB)).reverse(); }
+      // a long fibre (10 m or more) is wound on a spool, clear of the parts and the other spools, the run drawn over to it
+      const reel = !F.wire && !F.wg && F.len >= 10 && run.length > 2 ? spoolSize(F) : null;
+      if (reel) { reel.at = reelSpot(run, reel.Rf, cableFeet(project.tab), spools); spools.push({ x: reel.at.x, y: reel.at.y, r: reel.Rf }); run = runToReel(run, reel.at); }
       const sAt = [0]; for (let k = 1; k < run.length; k++) sAt.push(sAt[k - 1] + Math.hypot(run[k][0] - run[k - 1][0], run[k][1] - run[k - 1][1]));
       const S = sAt[sAt.length - 1]; if (!(S > 0.05) || run.length < 2) return;
       // its height along it: a long run lies on the table, rising to each port over a smooth bend; a short one (or a
@@ -2836,14 +2864,16 @@ export const V3D = (() => {
         return zT + (zA - zT) * f(Math.max(0, s0 - lv), zA - zT) + (zB - zT) * f(Math.max(0, S - s0 - lv), zB - zT);
       };
       // and nowhere bent tighter than a cable may be (CABLE_BEND), its straight leads kept
-      const pts = F.wg ? run.map(([x, y], k) => new T.Vector3(x, y, zAt(sAt[k]))) : bent(F, run.map(([x, y], k) => [x, y, zAt(sAt[k])]), lead);
+      // (over its spool's lower flange, up onto the winding)
+      const onReel = (x, y, z) => { if (!reel) return z; const t = (reel.Rf + 25 - Math.hypot(x - reel.at.x, y - reel.at.y)) / (reel.Rf + 25 - reel.Rw), u = Math.min(1, Math.max(0, t)); return z + (8 - z) * u * u * (3 - 2 * u); };
+      const pts = F.wg ? run.map(([x, y], k) => new T.Vector3(x, y, zAt(sAt[k]))) : bent(F, run.map(([x, y], k) => [x, y, onReel(x, y, zAt(sAt[k]))]), lead);
       // (off a jack that points up: up out of its plug first, then over)
       // (a quarter turn of TEE_BEND radius, from straight up to the way it heads)
       const overTop = (j, d) => [0.85, 0.6, 0.3, 0].map(t => { const u = t * Math.PI / 2, k = TEE_BEND * (1 - Math.cos(u)); return new T.Vector3(j.face[0] + (d ? d[0] * k : 0), j.face[1] + (d ? d[1] * k : 0), j.z + BNC_PLUG + TEE_BEND * Math.sin(u)); });
       if (jA && jA.up) pts.unshift(...overTop(jA, dA).reverse());
       if (jB && jB.up) pts.push(...overTop(jB, dB));
       const picked = selFibre() === F;
-      const gk = F.id + '|' + r + '|' + benchLight() + '|' + (F.lineColour || F.ftype || '') + '|' + (F.conn || '') + '|' + (F.len >= 10 ? Math.round(Math.log10(F.len) * 20) : 0) + '|' + pts.map(v => v.x.toFixed(3) + ',' + v.y.toFixed(3) + ',' + v.z.toFixed(3)).join(' ');
+      const gk = F.id + '|' + r + '|' + benchLight() + '|' + (F.lineColour || F.ftype || '') + '|' + (F.conn || '') + '|' + (reel ? [reel.Rf, reel.at.x, reel.at.y].map(v => v.toFixed(1)).join() : 0) + '|' + pts.map(v => v.x.toFixed(3) + ',' + v.y.toFixed(3) + ',' + v.z.toFixed(3)).join(' ');
       let c = kept.get(F.id);
       if (!c || c.gk !== gk) {
         if (c) { disposeObj(c.obj); for (const o of c.ends || []) disposeObj(o); }
@@ -2853,8 +2883,7 @@ export const V3D = (() => {
         c.obj.userData.fibre = F.id; kept.set(F.id, c);
         // its ends: a wire's connector at each pin; a fibre's boot where it leaves a part, with a connector (PC, APC, a flat cleave) when it has one
         c.ends = [[A, F.a[1], dA, jA], [B, F.b[1], dB, jB]].map(([el, port, d, j]) => j ? bncPlug(j, r) : cableEnd(F, el, port, d, r)).filter(Boolean);
-        // a long fibre (10 m or more) is wound on a spool, lying on the table half way along it, wider and taller the longer it is
-        if (!F.wire && !F.wg && F.len >= 10) { const sp = fibreSpool(F, pts, m.color); if (sp) c.ends.push(sp); }
+        if (reel) c.ends.push(fibreSpool(F, reel.at, m.color));
         for (const o of c.ends) o.userData.fibre = F.id;
       }
       // the selected one lit cyan, as the bench marks a selection
@@ -4489,6 +4518,7 @@ export const V3D = (() => {
       if (scans.metal) R.aluMap.anisotropy = 8;
     }
     m.onBeforeCompile = sh => {
+      const { scuffs, blur, table } = GFX[gfx];
       sh.uniforms.aluMap = { value: R.aluMap }; Object.assign(sh.uniforms, BU);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vHoleW;')
         .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvHoleW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
@@ -4496,7 +4526,7 @@ export const V3D = (() => {
   const vec3 alMid = vec3(${SCAN_MID.map(v => v.toFixed(3)).join(', ')});
   float alC = grNoise(vec3(vHoleW.xy / 70.0, 5.3)) - 0.5;
   vec3 alS = vec3(0.0); vec2 alN = vec2(0.0);            // (its scuffs: the scan's, laid six ways, each showing in patches of its own)
-  for (int i = 0; i < 6; i++) { float t = 0.31 + 0.5236 * float(i); vec2 e = vec2(cos(t), sin(t)), k = vec2(-e.y, e.x);
+  for (int i = 0; i < ${scuffs}; i++) { float t = 0.31 + 0.5236 * float(i); vec2 e = vec2(cos(t), sin(t)), k = vec2(-e.y, e.x);
     vec3 v = (texture2D(aluMap, vec2(dot(vHoleW.xy, e), dot(vHoleW.xy, k)) / (71.0 + 9.0 * float(i)) + 0.17 * float(i)).rgb - alMid) * smoothstep(0.3, 0.75, grNoise(vec3(vHoleW.xy / 9.0, 11.0 * float(i))));
     alS += v; alN += v.b * k; }
   roughnessFactor = clamp(roughnessFactor * (1.0 + 0.15 * alC) + 0.35 * alS.g, 0.1, 1.0);
@@ -4504,10 +4534,10 @@ export const V3D = (() => {
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
   normal = normalize(normal + (viewMatrix * vec4(0.35 * alN, 0.0, 0.0)).xyz);`)
         .replace('#include <opaque_fragment>', `
-  { vec2 q = gl_FragCoord.xy / uS; vec4 a = vec4(0.0); float wt = 0.0, j = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
-    for (int i = -6; i <= 6; i++) { float x = (float(i) + j) / 6.0, g = exp(-2.5 * x * x); a += g * textureLod(tR, q + vec2(0.0, x * 0.05 + 0.25 * alN.y), 3.2); wt += g; } a /= wt;
+  {${blur ? ` vec2 q = gl_FragCoord.xy / uS; vec4 a = vec4(0.0); float wt = 0.0, j = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
+    for (int i = -${blur}; i <= ${blur}; i++) { float x = (float(i) + j) / ${blur.toFixed(1)}, g = exp(-2.5 * x * x); a += g * textureLod(tR, q + vec2(0.0, x * 0.05 + 0.25 * alN.y), ${(3.2 + Math.log2(2 * table)).toFixed(2)}); wt += g; } a /= wt;
     float f = 0.33 + 0.35 * pow(1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0), 3.0);
-    outgoingLight = outgoingLight * (1.0 - f * a.a) + f * 0.9 * a.rgb;
+    outgoingLight = outgoingLight * (1.0 - f * a.a) + f * 0.9 * a.rgb;` : ''}
     vec2 k = texture2D(tC, (vHoleW.xy - uB.xy) / uB.zw).rg; outgoingLight *= (0.42 + 0.58 * k.x) * (0.25 + 0.75 * k.y);
     float l = max(outgoingLight.g, 1e-4); outgoingLight *= min(l, 0.5 + 0.35 * (1.0 - exp(-(max(l, 0.5) - 0.5) / 0.35))) / l; }   // (its glare held short of white)
   #include <opaque_fragment>`)
@@ -4544,7 +4574,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
   }
 }`);
     };
-    m.customProgramCacheKey = () => 'alu-holes' + (paper ? 'p' : 'd') + B.getHexString();
+    m.customProgramCacheKey = () => 'alu-holes' + gfx + (paper ? 'p' : 'd') + B.getHexString();
   }
   /* the breadboard under it all, its holes on the bench's 25 mm grid */
   function board(box) {
@@ -5666,7 +5696,9 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
       // a network part's body in 3D: its size (mm) and the picture on its top, as a data URL
       // (tests) how a network part is drawn: 'paddles', 'tube', 'case' or 'box'; and the spools on the bench
       netShapeOf(name) { const el = project.elements.find(e => e.name === name); if (!el || !NET_3D.has(el.type)) return null; return netStyle(el) || 'box'; },
+      graphics: k => { if (k) setGfx(k); return { is: gfx, px: R && R.gl.getPixelRatio(), shadow: R && R.sun.shadow.mapSize.x, table: !!(R && R.mRT) }; },
       spools: () => (R ? R.groups.wires.children.filter(o => o.userData.spool).length : 0),
+      spoolsAt: () => (R ? R.groups.wires.children.filter(o => o.userData.spool).map(o => o.userData.spool) : []),
       netBody(name) { const el = project.elements.find(e => e.name === name); if (!el || !NET_3D.has(el.type)) return null; const B = netBox(el); return { hx: B.hx, hy: B.hy, h: B.h, ports: B.P.length, top: symbolCanvas(el, B.hx, B.hy, 14).toDataURL() }; },
       // a screen's particle as drawn: its shape, its drawn half-width and length (mm), and its axis on the bench
       // (tests) the outlines of chosen parts made since the page opened, and how many are drawn

@@ -286,7 +286,8 @@ export function holdOptic(el) {
    optic where it is. Its height is the post sliding in its holder, as far as the post reaches (stock.reach). The optic is then put where the pose swings it to about the mount's ball, the moving plate
    with it, and each adjuster driven and turned as far as the pose needs. */
 const HELD = new WeakMap(), BASED = new WeakMap();
-const seatWrap = a => ((a % 360) + 540) % 360 - 180, seat6 = v => +v.toFixed(6), seat9 = v => +v.toFixed(9);
+const seatWay = a => { const w = seat9(seatWrap(a)); return w === -180 ? 180 : w; };        // (one way of writing an angle, so that a mount brought back is as it was, to the last digit)
+const seatWrap = a => ((a % 360) + 540) % 360 - 180, seat6 = v => +v.toFixed(6) + 0, seat9 = v => +v.toFixed(9) + 0;      // (+ 0: a hair under nought is nought, not minus it, which a file would not keep)
 const seatZ = (e, z) => { if (z === BEAM_Z) delete e.z; else e.z = z; };
 const seatTurn = (deg, u, v) => { const a = deg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a); return [u * c - v * s, u * s + v * c]; };
 /* what an optic in a stock holder is placed at: the way its post is turned, its tilt adjuster, and the pose its mount keeps */
@@ -440,6 +441,7 @@ export function applyHolders() {
       if (typeof b.stock.dz !== 'number') b.stock.dz = seat6(zOf(b) - S.z);
       seatZ(b, seat6(S.z + b.stock.dz));
     }
+    if (b.stock) b.angle = seatWay(b.angle || 0);
     const m = HELD.get(b);
     if (!m || m.o !== o || (m.p[0] === S.x && m.p[1] === S.y && m.p[2] === S.angle)) {
       const [u, v] = seatTurn(-S.angle, b.x - S.x, b.y - S.y);
@@ -448,7 +450,7 @@ export function applyHolders() {
     }
     const [dx, dy] = seatTurn(S.angle, m.r[0], m.r[1]);
     b.x = seat9(S.x + dx); b.y = seat9(S.y + dy);
-    b.angle = seat9(seatWrap(S.angle + m.r[2]));
+    b.angle = b.stock ? seatWay(S.angle + m.r[2]) : seat9(seatWrap(S.angle + m.r[2]));
     m.p = [S.x, S.y, S.angle]; m.z = seat6(zOf(b) - S.z); m.oz = S.z; m.bz = zOf(b);
   }
   if (add) for (const b of add) { project.elements.push(b); const H = groups.get(b.group + '|' + b.bench); if (b.stock.ride !== undefined || b.stock.adj) posed.push([b, H]); else if (b.stock.unit && b.stock.at) seatUnit(b, H.seat); }
@@ -761,6 +763,9 @@ export function loadProject(data) {
   // (a stock holder's pieces kept without their shapes, as the examples have them: made again from what they are)
   if (p.elements.some(e => e.type === 'stl' && e.stock && !e.mesh)) applyHolders();
   partitionParts(p);                                           // the suppressed parts, and the fibres plugged into them, kept apart
+  // (what holds an optic is met where the file has it, now: a sweep's step set in a worker before its first trace would
+  // otherwise move the optic out of a mount that does not know it yet)
+  if (p.elements.some(e => e.type === 'stl' && e.group)) applyHolders();
   p.measures = normMeasures(data.measures, p.benches);
   p.notes = typeof data.notes === 'string' ? data.notes.slice(0, 20000) : '';
   if (isFinite(data.labelMm) && data.labelMm > 0) p.labelMm = clamp(+data.labelMm, 1e-6, 1e4);     // parts' names, mm high

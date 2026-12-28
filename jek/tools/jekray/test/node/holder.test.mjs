@@ -646,3 +646,17 @@ test('RB-67: a stock holder’s piece suppressed stays suppressed, is not made a
   TRACE.setLastTraceKey(null); TRACE.traceScene();
   assert.equal(kinds(), all, 'the double is gone'); assert.ok(STATE.project.elements.includes(post));
 });
+test('a wide beam through a mounted cube goes as it does through the cube alone: the platform under it takes nothing, nor cuts it into pieces', async () => {
+  const { holderBodies } = await import('../../src/core/holders.js'), { openBench } = await import('../../headless.mjs'), { serialize } = await import('../../src/state/elements.js'), ST = await import('../../src/state/project.js');
+  const bench = size => ({ format: 'jekray', version: 1, light: { rays: false, envelope: true, field: false }, elements: [
+    { type: 'source', id: 'S', name: 'S', x: -100, y: 0, angle: 0, wavelength: 1550, gauss: true, w0: size * 0.157, width: 2, rays: 1, power: 1 },
+    { type: 'cube', id: 'C', name: 'C', x: 0, y: 0, angle: 90, reflect: 10, size, group: 'g' },
+    { type: 'screen', id: 'D', name: 'D', x: 100, y: 0, angle: 180, length: 60 }, { type: 'screen', id: 'V', name: 'V', x: 0, y: -100, angle: 90, length: 60 }] });
+  for (const size of [12.7, 25.4]) {
+    const read = async d => { const B = await openBench(d); B.trace(); return ['D', 'V'].map(n => B.screen(n).power); };
+    const alone = await read(bench(size)), d = serialize();
+    d.elements.push(...holderBodies(ST.project.elements.find(e => e.id === 'C'), 75, 'fixed', {}).map(b => ({ ...b, group: 'g', bench: 'b1' })));
+    const held = await read(JSON.parse(JSON.stringify(d)));
+    held.forEach((v, i) => assert.ok(Math.abs(v / alone[i] - 1) < 1e-4, size + ' mm, ' + 'DV'[i] + ': ' + v + ' for ' + alone[i]));
+  }
+});

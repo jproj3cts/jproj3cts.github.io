@@ -4,9 +4,9 @@
   "name": "Off-axis parabola",
   "saved": "2026-09-26T23:34:36.644Z",
   "view": {
-    "cx": -5,
-    "cy": -25,
-    "scale": 6
+    "cx": -40,
+    "cy": -30,
+    "scale": 4.5
   },
   "snap": 1,
   "maxBounces": 20,
@@ -19,9 +19,9 @@
       "id": "b1",
       "name": "Bench 1",
       "view": {
-        "cx": -5,
-        "cy": -25,
-        "scale": 6
+        "cx": -40,
+        "cy": -30,
+        "scale": 4.5
       }
     }
   ],
@@ -31,7 +31,7 @@
       "id": "src",
       "type": "source",
       "name": "Collimated beam",
-      "x": -60,
+      "x": -90,
       "y": -50.8,
       "angle": 0,
       "bench": "b1",
@@ -64,7 +64,8 @@
       "pshape": "sech2",
       "rep": 80,
       "gdd0": 0,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-src"
     },
     {
       "id": "oap",
@@ -74,13 +75,14 @@
       "y": -50.8,
       "angle": 180,
       "bench": "b1",
-      "length": 12.7,
+      "length": 25.4,
       "reflect": 100,
       "offset": 50.8,
       "k": -1,
       "R": 50.8,
       "gdd": 0,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-oap"
     },
     {
       "id": "scr",
@@ -90,7 +92,7 @@
       "y": 0,
       "angle": 270,
       "bench": "b1",
-      "length": 1,
+      "length": 10,
       "absorb": true,
       "R": null,
       "binWidth": 0,
@@ -98,7 +100,263 @@
       "mapScale": "lin",
       "vectorFocus": "auto",
       "mtfFreq": 50,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-scr"
+    },
+    {
+      "id": "src-mount",
+      "type": "stl",
+      "name": "Collimated beam V-clamp",
+      "x": -120,
+      "y": -48.882283,
+      "angle": 0,
+      "group": "g-src",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "src-stud",
+      "type": "stl",
+      "name": "Collimated beam clamp post",
+      "x": -120,
+      "y": -41.764567,
+      "angle": 0,
+      "group": "g-src",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "stud"
+      }
+    },
+    {
+      "id": "src-post",
+      "type": "stl",
+      "name": "Collimated beam post",
+      "x": -119.999999,
+      "y": -50.8,
+      "angle": 0,
+      "group": "g-src",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "src-base",
+      "type": "stl",
+      "name": "Collimated beam post holder",
+      "x": -120,
+      "y": -34.089999,
+      "angle": 0,
+      "group": "g-src",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "src-screw",
+      "type": "stl",
+      "name": "Collimated beam thumbscrew",
+      "x": -120,
+      "y": -33.6,
+      "angle": 0,
+      "group": "g-src",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "oap-front",
+      "type": "stl",
+      "name": "Off-axis parabola, 90° front plate",
+      "x": 16.3025,
+      "y": -50.799999,
+      "angle": 180,
+      "group": "g-oap",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "front"
+      }
+    },
+    {
+      "id": "oap-mount",
+      "type": "stl",
+      "name": "Off-axis parabola, 90° mount",
+      "x": 26.8375,
+      "y": -50.8,
+      "angle": 180,
+      "group": "g-oap",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "oap-knobs",
+      "type": "stl",
+      "name": "Off-axis parabola, 90° tilt adjuster",
+      "x": 35.502501,
+      "y": -69.700001,
+      "angle": 180,
+      "group": "g-oap",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "knobs"
+      }
+    },
+    {
+      "id": "oap-knob2",
+      "type": "stl",
+      "name": "Off-axis parabola, 90° tip adjuster",
+      "x": 35.502501,
+      "y": -31.899999,
+      "angle": 180,
+      "group": "g-oap",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "knob2"
+      }
+    },
+    {
+      "id": "oap-post",
+      "type": "stl",
+      "name": "Off-axis parabola, 90° post",
+      "x": 28.1025,
+      "y": -50.8,
+      "angle": 180,
+      "group": "g-oap",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "oap-base",
+      "type": "stl",
+      "name": "Off-axis parabola, 90° post holder",
+      "x": 28.102501,
+      "y": -67.510001,
+      "angle": 180,
+      "group": "g-oap",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "oap-screw",
+      "type": "stl",
+      "name": "Off-axis parabola, 90° thumbscrew",
+      "x": 28.102501,
+      "y": -68,
+      "angle": 180,
+      "group": "g-oap",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "scr-mount",
+      "type": "stl",
+      "name": "Focus plate holder",
+      "x": 0,
+      "y": 12.795,
+      "angle": 270,
+      "group": "g-scr",
+      "bench": "b1",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "scr-knobs",
+      "type": "stl",
+      "name": "Focus clamp screw",
+      "x": 0,
+      "y": 26.254999,
+      "angle": 270,
+      "group": "g-scr",
+      "bench": "b1",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "knobs"
+      }
+    },
+    {
+      "id": "scr-post",
+      "type": "stl",
+      "name": "Focus post",
+      "x": 0,
+      "y": 12.795,
+      "angle": 270,
+      "group": "g-scr",
+      "bench": "b1",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "scr-base",
+      "type": "stl",
+      "name": "Focus post holder",
+      "x": 16.710001,
+      "y": 12.795,
+      "angle": 270,
+      "group": "g-scr",
+      "bench": "b1",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "scr-screw",
+      "type": "stl",
+      "name": "Focus thumbscrew",
+      "x": 17.2,
+      "y": 12.795,
+      "angle": 270,
+      "group": "g-scr",
+      "bench": "b1",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "screw"
+      }
     }
   ],
   "fibres": [],

@@ -74,3 +74,17 @@ test('a step traced on the page and not read takes the figures the worker sends 
     assert.equal(TR.traceReadAtHand(), true);
   } finally { hooks.playing = was; TR.dropTraceStore(); }
 });
+test('a mounted optic’s step traced ahead has its mount with it: the worker sets the step before it has traced the bench', async () => {
+  // a 1" lens in its ring, the light through one side of it: left behind, the ring would stand in the light
+  const { holderBodies } = await import('../../src/core/holders.js');
+  const lens = { type: 'lens', id: 'L', name: 'Lens', x: 100, y: 0, angle: 0, f: 200, diameter: 25.4, group: 'g' };
+  await openBench({ format: 'jekray', version: 1, elements: [{ type: 'source', id: 'S', name: 'S', x: 0, y: 0, angle: 0, wavelength: 633, gauss: true, w0: 1, width: 2, rays: 1, power: 1 }, lens, { type: 'screen', id: 'D', name: 'D', x: 200, y: 0, angle: 180, length: 40 }] });
+  for (const b of holderBodies(ST.project.elements.find(e => e.id === 'L'), 75, 'fixed', {}) || []) { const n = EL.normElement({ ...b, group: 'g', bench: 'b1' }); if (n) ST.project.elements.push(n); }
+  const proj = JSON.stringify(EL.serialize());
+  await openBench(JSON.parse(proj)); TR.traceScene();
+  const at = () => ST.project.elements.filter(e => e.type === 'stl').map(e => +e.y.toFixed(6)), rest = at();
+  assert.ok(rest.length > 2, 'it has a mount');
+  await openBench(JSON.parse(proj));                       // (as the worker does: loaded, set, then traced for the first time)
+  setParam(EL.getEl('L'), 'y', 15); TR.setLastTraceKey(null); TR.traceScene();
+  assert.deepEqual(at(), rest.map(y => +(y + 15).toFixed(6)), 'every piece has gone with its lens');
+});

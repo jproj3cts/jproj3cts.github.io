@@ -20,9 +20,10 @@ How to keep it:
   panel text; drawn icons on the parts bar, quieter colours (Get Pro an outline), a sheen on metal mirrors (the owner turned down
   true reflections: about 14 times slower on a heavy bench), clearer glass, a view cube to drag. Then, on
   `claude/3d-look-examples`: short motion, a real breadboard, table and lighting, backgrounds in View › In 3D, the free-space parts, their
-  mounts and the photodetectors modelled on the real ones, 1" as the usual starting size, a Beam block part. Next: the other 49 examples
-  arranged on mounts, each with its own opening view (panelled instruments behind the optics, small electronics in front; ½" optics to 1"
-  where they fit); then a moving bench in place of the welcome box, shown to the owner first; last the same icons and cube in the other
+  mounts and the photodetectors modelled on the real ones, 1" as the usual starting size, a Beam block part, the examples arranged on
+  mounts with their own opening views, fibre reels that keep clear of the parts, and View › 3D graphics (Fast, Fine, Finest). The radio
+  examples have no mounts yet: the stock ones stop short of 100 to 200 mm optics and horns. Next: the full suites and the push; then a moving bench in place
+  of the welcome box, shown to the owner first; last the same icons and cube in the other
   apps. Not picked: a calmer side panel, a studio picture export.
 - **Partner programme** (owner, 27 Dec 2026; branch `claude/partners`). People with an audience link to JEKray and are paid a share of
   the subscriptions through their link: `jek-api/src/partners.js`, `jek/partners.html`, `jek/partner-terms.html`. Built and tested

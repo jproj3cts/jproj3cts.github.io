@@ -48,7 +48,7 @@
       "x": 0,
       "y": 0,
       "angle": 0,
-      "size": 25.4,
+      "size": 12.7,
       "mode": "npbs",
       "reflect": 50,
       "reflectS": 99,
@@ -110,7 +110,7 @@
       "x": 0,
       "y": -80,
       "angle": 90,
-      "length": 20,
+      "length": 25.4,
       "absorb": true,
       "R": null,
       "binWidth": 0,
@@ -127,7 +127,7 @@
       "x": -60,
       "y": 0,
       "angle": 0,
-      "length": 20,
+      "length": 25.4,
       "absorb": false,
       "R": null,
       "binWidth": 0,
@@ -142,13 +142,27 @@
       "type": "stl",
       "name": "Laser V-clamp",
       "x": -160,
-      "y": 2.158662,
+      "y": 1.699607,
       "angle": 0,
       "group": "g-e0m6sulk",
       "stock": {
         "kind": "vee",
         "style": "fixed",
         "piece": "mount"
+      }
+    },
+    {
+      "id": "e0m6sulk-stud",
+      "type": "stl",
+      "name": "Laser clamp post",
+      "x": -160,
+      "y": 7.799213,
+      "angle": 0,
+      "group": "g-e0m6sulk",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "stud"
       }
     },
     {
@@ -197,14 +211,28 @@
       "id": "e4j38p7s-mount",
       "type": "stl",
       "name": "50/50 cube platform",
-      "x": 0.90459,
-      "y": 0.90459,
+      "x": 0,
+      "y": 0,
       "angle": 0,
       "group": "g-e4j38p7s",
       "stock": {
         "kind": "platform",
         "style": "fixed",
         "piece": "mount"
+      }
+    },
+    {
+      "id": "e4j38p7s-stud",
+      "type": "stl",
+      "name": "50/50 cube clamp post",
+      "x": 9.45,
+      "y": 9.45,
+      "angle": 0,
+      "group": "g-e4j38p7s",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "stud"
       }
     },
     {
@@ -464,7 +492,7 @@
       "type": "stl",
       "name": "Output port clamp screw",
       "x": 0,
-      "y": -106.004999,
+      "y": -106.254999,
       "angle": 90,
       "group": "g-er75ll60",
       "stock": {
@@ -533,7 +561,7 @@
       "id": "elfv9mrr-knobs",
       "type": "stl",
       "name": "Input port clamp screw",
-      "x": -86.004999,
+      "x": -86.254999,
       "y": 0,
       "angle": 0,
       "group": "g-elfv9mrr",

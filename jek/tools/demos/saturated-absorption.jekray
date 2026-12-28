@@ -137,7 +137,7 @@
       "y": 40,
       "angle": 90,
       "bench": "b1",
-      "size": 25.4,
+      "size": 12.7,
       "mode": "npbs",
       "reflect": 50,
       "reflectS": 99,
@@ -183,7 +183,7 @@
       "y": 40,
       "angle": 0,
       "bench": "b1",
-      "length": 20,
+      "length": 25.4,
       "absorb": false,
       "R": null,
       "binWidth": 0,
@@ -202,7 +202,7 @@
       "y": 110,
       "angle": 270,
       "bench": "b1",
-      "length": 20,
+      "length": 25.4,
       "absorb": true,
       "R": null,
       "binWidth": 0,
@@ -221,7 +221,7 @@
       "y": -30,
       "angle": 90,
       "bench": "b1",
-      "length": 20,
+      "length": 25.4,
       "absorb": false,
       "R": null,
       "binWidth": 0,
@@ -237,7 +237,7 @@
       "type": "stl",
       "name": "Laser, 780 nm (probe) V-clamp",
       "x": -200,
-      "y": 42.158662,
+      "y": 41.699607,
       "angle": 0,
       "group": "g-probe",
       "bench": "b1",
@@ -245,6 +245,21 @@
         "kind": "vee",
         "style": "fixed",
         "piece": "mount"
+      }
+    },
+    {
+      "id": "probe-stud",
+      "type": "stl",
+      "name": "Laser, 780 nm (probe) clamp post",
+      "x": -200,
+      "y": 47.799213,
+      "angle": 0,
+      "group": "g-probe",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "stud"
       }
     },
     {
@@ -296,7 +311,7 @@
       "id": "pump-mount",
       "type": "stl",
       "name": "Pump (from the same laser) V-clamp",
-      "x": 97.841338,
+      "x": 98.300393,
       "y": -160,
       "angle": 90,
       "group": "g-pump",
@@ -305,6 +320,21 @@
         "kind": "vee",
         "style": "fixed",
         "piece": "mount"
+      }
+    },
+    {
+      "id": "pump-stud",
+      "type": "stl",
+      "name": "Pump (from the same laser) clamp post",
+      "x": 92.200787,
+      "y": -160,
+      "angle": 90,
+      "group": "g-pump",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "stud"
       }
     },
     {
@@ -357,7 +387,7 @@
       "type": "stl",
       "name": "Rb cell, 75 mm V-clamp",
       "x": 0,
-      "y": 44.269685,
+      "y": 43.226378,
       "angle": 0,
       "group": "g-cell",
       "bench": "b1",
@@ -365,6 +395,21 @@
         "kind": "vee",
         "style": "fixed",
         "piece": "mount"
+      }
+    },
+    {
+      "id": "cell-stud",
+      "type": "stl",
+      "name": "Rb cell, 75 mm clamp post",
+      "x": 0,
+      "y": 56.452756,
+      "angle": 0,
+      "group": "g-cell",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "stud"
       }
     },
     {
@@ -416,8 +461,8 @@
       "id": "bs-mount",
       "type": "stl",
       "name": "Beam splitter, 50:50 platform",
-      "x": 99.09541,
-      "y": 40.90459,
+      "x": 100,
+      "y": 40,
       "angle": 90,
       "group": "g-bs",
       "bench": "b1",
@@ -425,6 +470,21 @@
         "kind": "platform",
         "style": "fixed",
         "piece": "mount"
+      }
+    },
+    {
+      "id": "bs-stud",
+      "type": "stl",
+      "name": "Beam splitter, 50:50 clamp post",
+      "x": 90.55,
+      "y": 49.45,
+      "angle": 90,
+      "group": "g-bs",
+      "bench": "b1",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "stud"
       }
     },
     {
@@ -521,7 +581,7 @@
       "id": "dump1-knobs",
       "type": "stl",
       "name": "Pump, past the cell clamp screw",
-      "x": -116.004999,
+      "x": -116.254999,
       "y": 40,
       "angle": 0,
       "group": "g-dump1",
@@ -597,7 +657,7 @@
       "type": "stl",
       "name": "Beam dump clamp screw",
       "x": 100,
-      "y": 136.004999,
+      "y": 136.254999,
       "angle": 270,
       "group": "g-dump2",
       "bench": "b1",
@@ -672,7 +732,7 @@
       "type": "stl",
       "name": "Probe, at the pump clamp screw",
       "x": 100,
-      "y": -56.004999,
+      "y": -56.254999,
       "angle": 90,
       "group": "g-dump3",
       "bench": "b1",

@@ -16,7 +16,7 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <div class="dx-release">
 <div class="dx-version"><h3 id="version-11">Version 1.1</h3><span>12 October 2026</span></div>
 <details>
-<summary>3D benches, STL models and data export <small>578 changes</small></summary>
+<summary>3D benches, STL models and data export <small>590 changes</small></summary>
 <details>
 <summary>Version highlights</summary>
 <ul>
@@ -31,6 +31,18 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 </ul>
 </details>
 <ul>
+<li>A photodiode, screen, camera or fibre says under its name whether its figure is a <b>mean, now or paused</b>, while something drives the light.</li>
+<li>Numbers can be typed <b>with their unit</b>: 50 MHz, 300 mV, 20k. A unit that does not fit is refused with a note.</li>
+<li><b>Alt</b> with the up or down arrow steps a number in a panel.</li>
+<li>A <b>servo’s settings</b> wait for a pause in your typing before its loop is solved again. Enter takes them at once.</li>
+<li>A <b>scope’s traces</b> are at the top of its panel. Two channels that would lie over one another are drawn in the upper and lower halves, and Display on XY draws one against the other there.</li>
+<li>A new sweep of a <b>cavity’s end mirror</b> covers a few widths of the cavity’s line, and gives its width in nm. It began at 10 mm either side.</li>
+<li>The Sweeps panel says when a sweep <b>waits for its steps</b>, what for and how long, as the nanorod example’s does. It said that every sweep plays at once.</li>
+<li><b>Duplicate</b> says which wires and fibres it left out.</li>
+<li>A <b>servo</b> names the drives too quick for its loop, which stay on the light.</li>
+<li>A photodiode in the dark says “No beam reaches it”. The scope gives a tone’s <b>amplitude</b>, where it said swing, the generator’s Amplitude says that it is the peak, and a modulator’s shares say when they are at its drive’s mean.</li>
+<li>The <b>scale bar</b> keeps clear of the switches at the bench’s foot, and the names of electrical ports are larger, with a steering mirror’s tip and turn apart.</li>
+<li>The words on teal, orange and red <b>buttons</b> are easier to read, and small buttons take a press over 24 px.</li>
 <li>Benches with <b>many drives</b> move smoothly. On an ordinary laptop our bench of 24 driven parts is dragged at 21 pictures a second where it was 8, zoomed at 54 where it was 17, and goes on at the same speed however long it plays. A photodiode’s panel opens there in about 0.1 s, where the page stood still for up to half a second.</li>
 <li><b>Sweeping a lock’s cavity mirror</b> takes about half the time and half the memory, and says how long is left from its first step. It could take its tab down.</li>
 <li><b>Play all</b> on a bench with a servo lock and a sweep plays the sweep at its own speed. It went into the lock’s Slow motion, which slowed the sweep hundreds of times.</li>
@@ -39,6 +51,10 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <li>A photodiode’s <b>Swings</b> with three drives or more give the range the signal reaches, and say “at most” where only a bound is known. A phase modulator alone puts no beat on a photodiode.</li>
 <li>The <b>oscilloscope</b> dims a stretch of its trace that is still being worked out.</li>
 <li>A detector whose light is <b>being worked out</b> says so, where it could read 0 mW.</li>
+</ul>
+<details>
+<summary>Earlier changes <small>570</small></summary>
+<ul>
 <li><b>Zooming</b> with the pointer near the overview map stays on the pointer: the map gives way to it.</li>
 <li>The <b>time view</b> you chose stays when the last drive is taken off and another put on, and each tab keeps its own.</li>
 <li>A <b>servo takes out a modulator’s own drive</b> as it does a generator’s: with a unity gain at 9.5 kHz, a tenth of it is left at 1 kHz and three quarters at 10 kHz. The light had the whole of it, and the servo said that it oscillated. Disturbances quicker than the loop’s steps are followed too, up to thirty times its unity gain.</li>
@@ -51,10 +67,6 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <li>A <b>Pound-Drever-Hall lock</b> on a cavity is worked out in about half the time.</li>
 <li><b>Coatings</b>: MgF2, SiO2, Al2O3, Ta2O5, TiO2, HfO2 and Nb2O5 have their published index and absorption at every wavelength, on JEKray’s faces and in the Coating designer, where a table of your own film can be pasted too. A stack newly picked on a face uses them; coatings you have keep their fixed indices and their figures.</li>
 <li>The <b>Coating designer</b> has layers you can insert, move, repeat and type in quarter waves; limits of your own, each over its own wavelengths, which the searches aim at and which alone go into the order; a search from several starts; and a V-coat worked out for your glass. Its long searches can be stopped, and the page stays usable meanwhile.</li>
-</ul>
-<details>
-<summary>Earlier changes <small>558</small></summary>
-<ul>
 <li>The Coating designer’s <b>figures</b> are right in cases where they were not: the light let through when it leaves glass for air, the largest and smallest reflectance between the angles and in narrow dips, and the field in the stack for p light at an angle.</li>
 <li>An account that could not be reached when a page opened is <b>looked for again by itself</b>, and changes that waited are sent, in every app. A change made in the last seconds before another file is opened is no longer left behind in the Coating designer, JEKion and JEKcad.</li>
 <li><b>Servo locks on the bench</b>: the bench stands where a servo’s loop ends, so a locked photodetector has one reading, and the bench’s other drives keep their averages and sidebands beside it. A bench saved with its lock engaged opens locked; Loop › Open shows it unlocked.</li>

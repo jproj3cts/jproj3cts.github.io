@@ -20228,6 +20228,154 @@ const TESTS = [
       return ok ? 1 : 0;
     },
   },
+  { group: 'Readings, units and small buttons' },
+  {
+    name: 'A scope’s trace is the first thing in its panel, its heading says of when it is, and Display on XY draws one channel against the other there',
+    why: 'a 1 Hz sine of 1 V, which drives a laser’s power too, and its quadrature on a scope: “Traces” is the first section, above Position; its heading says settled in Steady state, now in Live rolling, and nothing with no generator wired; and with Display on XY the plot’s axes are ch1 and ch2, no time. Expected: 1',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), bad = [], P = W.CanvasRenderingContext2D.prototype, fill = P.fillText; let said = [];
+      const g = (id, y, phase) => ({ type: 'elec', kind: 'sig', id, name: id, x: -80, y, wave: 'sine', f: 1, amp: 1, phase }), E = [g('A', 40, 0), g('B', -40, 90), { type: 'elec', kind: 'scope', id: 'O', name: 'O', x: 80, y: 0, mode: 'roll' }, { type: 'source', id: 'S', name: 'S', x: -60, y: 90, angle: 0, ext: true }];
+      const head = () => D.querySelector('#panel .rt-sech'), load = wires => { J.load({ format: 'jekray', version: 1, elements: E, fibres: wires }); J.select('O'); };
+      try {
+        P.fillText = function (t, ...a) { if (this.canvas.closest && this.canvas.closest('#panel')) said.push(String(t)); return fill.call(this, t, ...a); };
+        load([{ a: ['A', 0], b: ['O', 0], wire: true }, { a: ['B', 0], b: ['O', 1], wire: true }, { a: ['A', 0], b: ['S', 0], wire: true }]); await wait(400);
+        if (!head() || head().textContent.trim() !== 'Traces') bad.push('first: ' + (head() && head().textContent));
+        if (head().dataset.when !== ', settled') bad.push('steady: ' + head().dataset.when);
+        said = []; J.set('O', { xy: 'xy' }); await wait(400);
+        if (!said.some(t => /^ch1, V/.test(t)) || !said.some(t => /^ch2, V/.test(t)) || said.some(t => /^time/.test(t))) bad.push('xy: ' + said.join('|').slice(0, 200));
+        J.set('O', { xy: 'yt' }); J.timeView('live'); await wait(500);
+        if (!/, now/.test(head().dataset.when || '')) bad.push('live: ' + head().dataset.when);
+        J.timeView('steady'); load([]); await wait(300);
+        if (head().dataset.when) bad.push('nothing driven: ' + head().dataset.when);
+      } finally { P.fillText = fill; J.timeView('steady'); }
+      if (bad.length) console.warn('scope panel', bad.join('; '));
+      return bad.length ? 0 : 1;
+    },
+  },
+  {
+    name: 'A number typed with its unit is taken in its box’s own, a unit that does not fit is refused, and Alt with an arrow steps it',
+    why: 'a lens’s x (mm): “2 cm” and Enter gives 20, “5 V” is refused with why and 20 kept, one Undo step for the one taken; while “2 c” is typed nothing is; Alt+Up twice goes from 20 to 22, one Undo step; the arrow alone goes to the next row; a generator’s frequency takes “50 MHz”; and in the Sweeps dock a sweep’s To takes “1 cm”. Expected: 1',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), bad = [], box = p => D.querySelector('#panel input[data-path="' + p + '"]');
+      const type = (i, t) => { i.focus(); i.value = t; i.dispatchEvent(new W.Event('input', { bubbles: true })); }, enter = i => i.dispatchEvent(new W.Event('change', { bubbles: true })), key = (i, k, o = {}) => i.dispatchEvent(new W.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...o }));
+      const note = () => { const n = D.getElementById('boxNote'); return n && !n.hidden ? n.textContent : ''; }, eq = (what, got, want) => { if (got !== want) bad.push(what + ': ' + got + ' for ' + want); };
+      J.load({ format: 'jekray', version: 1, elements: [{ type: 'lens', id: 'L', name: 'L', x: 10, y: 0, angle: 0, sweeps: { x: { min: 0, max: 5, freq: 1, phase: 0, wave: 'sine' } } }, { type: 'elec', kind: 'sig', id: 'G', name: 'G', x: 0, y: 60 }] });
+      J.select('L'); await wait(200);
+      type(box('x'), '2 c'); await wait(200); eq('while typed', J.byName('L').x, 10); type(box('x'), '2 cm'); enter(box('x')); await wait(200); eq('2 cm', J.byName('L').x, 20); eq('its box', box('x').value, '20');
+      type(box('x'), '5 V'); enter(box('x')); await wait(50); if (!/V does not fit: this is in mm: 20 kept/.test(note())) bad.push('note: ' + note()); eq('refused', J.byName('L').x, 20);
+      const i = box('x'); i.focus(); key(i, 'ArrowUp', { altKey: true }); key(i, 'ArrowUp', { altKey: true }); await wait(200); eq('stepped', J.byName('L').x, 22); eq('still there', D.activeElement === box('x'), true);
+      key(box('x'), 'ArrowDown'); await wait(100); eq('next row', D.activeElement && D.activeElement.dataset.path, 'y'); D.activeElement.blur();
+      D.getElementById('btnUndo').click(); await wait(200); eq('one step', J.byName('L').x, 20); D.getElementById('btnUndo').click(); await wait(200); eq('and one', J.byName('L').x, 10);
+      J.select('G'); await wait(200); type(box('f'), '50 MHz'); enter(box('f')); await wait(200); eq('50 MHz', J.byName('G').f, 50e6);
+      D.getElementById('btnSweepsWin').click(); await wait(300);
+      const to = [...D.querySelectorAll('#swPlayList input')].find(q => /: to \(mm\)$/.test(q.getAttribute('aria-label') || ''));
+      if (!to) bad.push('no To box'); else { to.focus(); to.value = '1 cm'; to.dispatchEvent(new W.Event('change', { bubbles: true })); await wait(150); eq('To', J.byName('L').sweeps.x.max, 10); }
+      D.getElementById('sweepsClose').click();
+      if (bad.length) console.warn('typed units', bad.join('; '));
+      return bad.length ? 0 : 1;
+    },
+  },
+  {
+    name: 'A servo’s setting waits for a pause in the typing before its loop is solved, and Return takes it at once',
+    why: '“300” typed a key at a time in a servo’s integral gain, 200 ms between them: never 3 nor 30 on the bench, 300 within 1.5 s of the last; “400” and Return: 400 at once; a generator’s amplitude still goes at each key. Expected: 1',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), bad = [], box = p => D.querySelector('#panel input[data-path="' + p + '"]'), seen = new Set();
+      const type = (i, t) => { i.focus(); i.value = t; i.dispatchEvent(new W.Event('input', { bubbles: true })); };
+      J.load({ format: 'jekray', version: 1, elements: [{ type: 'elec', kind: 'servo', id: 'S', name: 'S', x: 0, y: 0, ki: 50 }, { type: 'elec', kind: 'sig', id: 'G', name: 'G', x: 0, y: 90 }] });
+      J.select('S'); await wait(200); const now = () => J.byName('S').ki;
+      for (const t of ['3', '30', '300']) { type(box('ki'), t); for (let k = 0; k < 10; k++) { seen.add(now()); await wait(20); } }
+      if (seen.size > 1 || !seen.has(50)) bad.push('while typed: ' + [...seen]);
+      for (let k = 0; k < 30 && now() !== 300; k++) await wait(50);
+      if (now() !== 300) bad.push('after: ' + now());
+      type(box('ki'), '400'); box('ki').dispatchEvent(new W.Event('change', { bubbles: true })); if (now() !== 400) bad.push('Return: ' + now());
+      J.select('G'); await wait(200); type(box('amp'), '3'); if (J.byName('G').amp !== 3) bad.push('generator: ' + J.byName('G').amp); box('amp').blur();
+      if (bad.length) console.warn('servo typing', bad.join('; '));
+      return bad.length ? 0 : 1;
+    },
+  },
+  {
+    name: 'Small buttons take a press over at least 24 px, and the words on the teal, orange and red ones stand out by 4.5 to 1, in light and dark',
+    why: 'with a laser and a scope selected and a sweep on: every section’s fold button, ∿, eye, the Bench panel’s tab and Play, measured with what a press meets round them, 24 px or more each way; and the contrast of Get Pro’s, Delete’s, the lit Sweeps button’s and Play’s words with what they stand on. Expected: 1',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), bad = [], c = D.createElement('canvas').getContext('2d', { willReadFrequently: true });
+      const rgb = q => { c.clearRect(0, 0, 1, 1); c.fillStyle = q; c.fillRect(0, 0, 1, 1); return [...c.getImageData(0, 0, 1, 1).data]; };
+      const lum = q => q.slice(0, 3).map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }).reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i], 0);
+      const under = e => { for (let n = e; n; n = n.parentElement) { const q = rgb(W.getComputedStyle(n).backgroundColor); if (q[3] === 255) return q; } return [255, 255, 255, 255]; };
+      const contrast = e => { const a = lum(rgb(W.getComputedStyle(e).color)), b = lum(under(e)); return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05); };
+      const shut = D.documentElement.dataset.rtTheme, pro = D.getElementById('btnGetPro'), hid = pro.hidden; pro.hidden = false;
+      try {
+        for (const dark of [false, true]) {
+          D.documentElement.dataset.rtTheme = dark ? 'dark' : 'light';
+          J.load({ format: 'jekray', version: 1, elements: [{ type: 'source', id: 'S', name: 'S', x: -60, y: 0, angle: 0, sweeps: { y: { min: 0, max: 5, freq: 1, phase: 0, wave: 'sine' } } }, { type: 'elec', kind: 'scope', id: 'O', name: 'O', x: 40, y: 50 }] });
+          for (const n of ['S', 'O']) {
+            J.select(n); await wait(150);
+            for (const b of D.querySelectorAll('#panel .rt-secbtn, #panel .rt-sweep-toggle, .rt-plrow .rt-eye, #btnSideTab, .rt-viewswitch .play')) {
+              const r = b.getBoundingClientRect(), a = W.getComputedStyle(b, '::after'), over = a.content !== 'none' && a.position === 'absolute'; if (!r.width) continue;
+              const w = Math.max(r.width, over ? parseFloat(a.width) : 0), hh = Math.max(r.height, over ? parseFloat(a.height) : 0);
+              if (w < 23.5 || hh < 23.5) bad.push((dark ? 'dark ' : '') + (b.id || b.className) + ' ' + w.toFixed(0) + ' x ' + hh.toFixed(0));
+            }
+          }
+          const play = D.createElement('button'), on = D.getElementById('btnSweeps'), was = on.className; play.className = 'rt-play'; play.textContent = 'Play'; D.getElementById('panel').append(play); on.classList.add('playing'); await wait(400);      // (its colours come over a moment)
+          for (const [what, e] of [['Get Pro', pro], ['Delete', D.querySelector('#panel .rt-btn.danger')], ['Sweeps', on], ['Play', play]]) { const k = e ? contrast(e) : 0; if (k < 4.5) bad.push((dark ? 'dark ' : '') + what + ' ' + k.toFixed(2)); }
+          play.remove(); on.className = was;
+        }
+      } finally { if (shut === undefined) delete D.documentElement.dataset.rtTheme; else D.documentElement.dataset.rtTheme = shut; pro.hidden = hid; }
+      if (bad.length) console.warn('buttons', [...new Set(bad)].join('; '));
+      return bad.length ? 0 : 1;
+    },
+  },
+  {
+    name: 'The scale bar is never under the switches at the bench’s foot, and a steering mirror’s tip and turn are named apart, 11 px high',
+    why: 'a bench seen in Slow motion, on a narrow stage where the time view’s words reach over the bar’s end, and on a wide one: the bar’s words and line are clear of every switch; where nothing is in its way it stands 44 px up as before; and a steering mirror on a piezo, 25 mm long, has its three port names in 11 px, no two over one another. Expected: 1',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), bad = [], P = W.CanvasRenderingContext2D.prototype, fill = P.fillText, stage = D.getElementById('stage'), was = stage.style.cssText; let said = [];
+      const S = { type: 'source', id: 'S', name: 'S', x: -60, y: 0, angle: 0, ext: true }, G = { type: 'elec', kind: 'sig', id: 'G', name: 'G', x: -60, y: 50, f: 1e6 }, H = { ...G, id: 'H', name: 'A generator with a long name', x: 0, f: 2e6 };
+      const M = { type: 'eom', id: 'M', name: 'M', x: 20, y: 0, angle: 0, ext: true, emode: 'amplitude' };
+      try {
+        P.fillText = function (t, x, y, ...a) { const m = this.getTransform(); said.push({ t: String(t), x: (m.a * x + m.c * y + m.e) / m.a, y: (m.b * x + m.d * y + m.f) / m.d, w: this.measureText(t).width, px: parseFloat(this.font.match(/([\d.]+)px/)[1]), left: this.textAlign !== 'right' && this.textAlign !== 'center', base: this.textBaseline }); return fill.call(this, t, x, y, ...a); };
+        J.load({ format: 'jekray', version: 1, elements: [S, M, G, H], fibres: [{ a: ['G', 0], b: ['S', 0], wire: true }, { a: ['H', 0], b: ['M', 0], wire: true }] }); J.timeView('slow'); await wait(300);
+        let lifted = 0;
+        for (const w of [0, 700, 560, 420]) {
+          stage.style.width = w ? w + 'px' : ''; await wait(350); said = []; J.redraw ? J.redraw() : J.select(null); await wait(200);
+          const R = stage.getBoundingClientRect(), t = said.filter(q => /^[\d.]+ [µnmk]?m$/.test(q.t) && q.px === 11 && q.x > 60).pop();
+          if (!t) { bad.push(w + ': no bar'); continue; }
+          if (Math.abs(R.height - t.y - 43) > 2) lifted++;
+          for (const n of stage.querySelectorAll('.rt-lightswitch, .rt-viewswitch .said')) { const r = n.getBoundingClientRect(); if (!r.width) continue; if (r.left - R.left < t.x + t.w && r.top - R.top < t.y + 1 && r.bottom - R.top > t.y - 9) bad.push(w + ' wide: under ' + n.className); }
+        }
+        if (!lifted) bad.push('no switch was in its way'); if (lifted === 4) bad.push('lifted where nothing was in its way');
+        stage.style.cssText = was; J.timeView('steady');
+        J.load({ format: 'jekray', version: 1, elements: [{ type: 'mirror', id: 'm', name: 'Z', x: 0, y: 0, angle: 180, length: 25, steer: true, piezo: true }, { type: 'mirror', id: 'n', name: 'Y', x: 40, y: 20, angle: 90, length: 25 }] }); await wait(200); said = []; J.select('Y'); await wait(250);
+        const N = ['tip', 'piezo', 'turn'].map(t => said.filter(q => q.t === t).pop());
+        if (N.some(q => !q)) bad.push('names: ' + N.map(q => q && q.t)); else { if (N.some(q => q.px !== 11)) bad.push('px ' + N.map(q => q.px)); const ys = N.map(q => q.y).sort((a, b) => a - b); if (ys[1] - ys[0] < 10 || ys[2] - ys[1] < 10) bad.push('names at ' + ys.map(y => y.toFixed(0))); }
+      } finally { P.fillText = fill; stage.style.cssText = was; J.timeView('steady'); }
+      if (bad.length) console.warn('bar and names', bad.join('; '));
+      return bad.length ? 0 : 1;
+    },
+  },
+  {
+    name: 'A cavity mirror’s new sweep is a few of its lines wide and says so in nm, and the Sweeps panel says when a sweep waits, and for what',
+    why: 'the mirrors 99% and 250 mm apart, the end one’s ∿ pressed: From and To within 10 nm, and “nm wide” by its name; and the nanorod example, which opens zoomed in to its trap: its note says that a sweep waits until the field and the light the nanorod scatters are worked out at every step, not that it plays at once; fitted to the bench, that it plays at once. Expected: 1',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), bad = [], M = (id, x) => ({ type: 'mirror', id, name: id, x, y: 0, angle: 180, length: 20, reflect: 99, R: id === 'E' ? 500 : null });
+      try {
+        J.load({ format: 'jekray', version: 1, light: { envelope: true }, elements: [{ type: 'source', id: 'S', name: 'S', x: -100, y: 0, angle: 0, gauss: true, w0: 0.3, wavelength: 1064 }, M('I', 0), M('E', 250)] }); await wait(200);
+        J.select('E'); await wait(200); D.querySelector('#panel input[data-path="x"]').closest('.rt-pt-row').querySelector('.rt-sweep-toggle').click(); await wait(400);
+        const s = J.byName('E').sweeps.x, row = D.querySelector('#swPlayList .rt-swname'), w = (s.max - s.min) * 1e6;
+        if (!(w > 1 && w < 20 && s.min < 250 && s.max > 250)) bad.push('range ' + s.min + ' to ' + s.max); if (!row || !row.textContent.includes(', ' + +w.toPrecision(3) + ' nm wide')) bad.push('row: ' + (row && row.textContent));
+        const demo = await (await fetch('/jek/tools/demos/levitated-trap.jekray')).json(); J.load(demo); await wait(1200);
+        const note = () => D.getElementById('swPlayNote').textContent; if (!/^Zoomed in this far .* a sweep waits until the field and the light scattered by Nanorod .* are worked out at every step, then plays/.test(note())) bad.push('zoomed in: ' + note());
+        D.getElementById('btnFit').click(); await wait(800); if (!/plays at once/.test(note())) bad.push('fitted: ' + note());
+      } finally { D.getElementById('sweepsClose').click(); J.load({ format: 'jekray', version: 1, elements: [] }); }
+      if (bad.length) console.warn('sweeps said', bad.join('; '));
+      return bad.length ? 0 : 1;
+    },
+  },
   { group: 'Part panels as tables' },
   {
     name: 'A panel\u2019s title row, with its pin and its close, stays in sight as the panel scrolls',

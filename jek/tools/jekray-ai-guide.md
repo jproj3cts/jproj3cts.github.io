@@ -985,7 +985,7 @@ Optical parts have electrical ports after their fibre ports: a "detector" (free 
 |---|---|---|
 | wave | `"sine"` | Waveform: "sine" (Sine), "square" (Square), "triangle" (Triangle), "pulse" (Pulse), "noise" (Noise) |
 | f | `1000` | Frequency (Hz) |
-| amp | `1` | Amplitude (V) |
+| amp | `1` | Amplitude (peak) (V) |
 | offset | `0` | Offset (V) |
 | phase | `0` | Phase (°) |
 | duty | `50` | Duty (%) |

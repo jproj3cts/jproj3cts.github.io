@@ -2310,7 +2310,7 @@
     {
      "k": "amp",
      "def": "1",
-     "meaning": "Amplitude (V)"
+     "meaning": "Amplitude (peak) (V)"
     },
     {
      "k": "offset",

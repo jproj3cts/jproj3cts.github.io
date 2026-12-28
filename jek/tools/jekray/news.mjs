@@ -7,6 +7,18 @@
 export const NEWS_RECENT = 20;
 export const NEWS_ALL = [
   ['1.1', '12 October 2026', [
+    'A photodiode, screen, camera or fibre says under its name whether its figure is a <b>mean, now or paused</b>, while something drives the light.',
+    'Numbers can be typed <b>with their unit</b>: 50 MHz, 300 mV, 20k. A unit that does not fit is refused with a note.',
+    '<b>Alt</b> with the up or down arrow steps a number in a panel.',
+    'A <b>servo’s settings</b> wait for a pause in your typing before its loop is solved again. Enter takes them at once.',
+    'A <b>scope’s traces</b> are at the top of its panel. Two channels that would lie over one another are drawn in the upper and lower halves, and Display on XY draws one against the other there.',
+    'A new sweep of a <b>cavity’s end mirror</b> covers a few widths of the cavity’s line, and gives its width in nm. It began at 10 mm either side.',
+    'The Sweeps panel says when a sweep <b>waits for its steps</b>, what for and how long, as the nanorod example’s does. It said that every sweep plays at once.',
+    '<b>Duplicate</b> says which wires and fibres it left out.',
+    'A <b>servo</b> names the drives too quick for its loop, which stay on the light.',
+    'A photodiode in the dark says “No beam reaches it”. The scope gives a tone’s <b>amplitude</b>, where it said swing, the generator’s Amplitude says that it is the peak, and a modulator’s shares say when they are at its drive’s mean.',
+    'The <b>scale bar</b> keeps clear of the switches at the bench’s foot, and the names of electrical ports are larger, with a steering mirror’s tip and turn apart.',
+    'The words on teal, orange and red <b>buttons</b> are easier to read, and small buttons take a press over 24 px.',
     'Benches with <b>many drives</b> move smoothly. On an ordinary laptop our bench of 24 driven parts is dragged at 21 pictures a second where it was 8, zoomed at 54 where it was 17, and goes on at the same speed however long it plays. A photodiode’s panel opens there in about 0.1 s, where the page stood still for up to half a second.',
     '<b>Sweeping a lock’s cavity mirror</b> takes about half the time and half the memory, and says how long is left from its first step. It could take its tab down.',
     '<b>Play all</b> on a bench with a servo lock and a sweep plays the sweep at its own speed. It went into the lock’s Slow motion, which slowed the sweep hundreds of times.',

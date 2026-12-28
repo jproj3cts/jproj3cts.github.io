@@ -18,7 +18,7 @@
 | Readings half done, or of another moment, given as the answer (5, 7, 9, 58, 59, 71) | They say what they are |
 
 ## For the owner to decide
-Each has the answer proposed.
+Each has the answer proposed. The owner said yes to all of it on 28 Dec 2026.
 
 1. **The beam hardly changes in Live** (17, 13 visits, the most common remark). Draw a driven beam against its own brightest moment. *Yes.*
 2. **A lock does not say that it holds** (20). One line at the top of the servo's panel: "Holding", "Not holding: at the end of its range" or "Oscillating", with "Watch it lock" beside it. *Yes.*

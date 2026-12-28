@@ -15,10 +15,6 @@ How to keep it:
 
 ## In progress
 
-- **JEKray's third QA campaign: modulation and time** (branch `qa-campaign-3`; the owner's session, started 27 Dec 2026). Scope and rules in
-  `jek/tools/jekray/test/usersim/SYLLABUS-3.md`: 60 simulated visits to main as of `c0ddb16b`, their findings checked and fixed on the branch,
-  physics, layout and wording for the owner to decide. Reset point `pre-qa-campaign-3`: never push to it, merge into it or delete it.
-
 - **Partner programme** (owner, 27 Dec 2026; branch `claude/partners`). People with an audience link to JEKray and are paid a share of
   the subscriptions through their link: `jek-api/src/partners.js`, `jek/partners.html`, `jek/partner-terms.html`. Built and tested
   against a stand-in for Stripe. The API was deployed with it off on 27 Dec 2026; `PARTNERS_ON` is "1" from the branch
@@ -70,6 +66,11 @@ How to keep it:
 
 ## Decided, not started
 
+- **What JEKray's third QA campaign, modulation and time, left** (landed 28 Dec 2026; reset point `pre-qa-campaign-3`, main at `c0ddb16b`: never push to it,
+  merge into it or delete it). Report and decisions `jek/tools/jekray/test/usersim/REPORT-3.md`, each fault in `TIME-BUGS.md` beside it. The owner said yes
+  to its decisions 1 to 16 (28 Dec 2026), none begun: the beam's change seen in Live first, then a servo saying whether it holds, "mean / now / paused" on every
+  reading, one Play for all that moves. 17 (fewer steps offered on a slow sweep) not now; 18 (the Pound-Drever-Hall loop solved twice as fast) later, a piece
+  of work of its own. Speed left: 3D's opening, 0.2 to 0.5 s in the graphics process, to be traced on a real computer; `driven-24` in Live at a third of a laptop's speed.
 - **The Coating designer (JEKfilm), left from its QA campaign** (landed 28 Dec 2026; reset point `pre-qa-jekfilm`, main at d7c616f5: never push to it,
   merge into it or delete it). For JEKray's QA: `jek/tools/jekfilm/test/usersim/FOR-JEKRAY-QA.md` (FJ-15, a coating put on the wrong face after Flip, first).
   For the API: its list of links to say each link's app, so that an opening through JEKray is counted once (FB-83, 84). A Restore empties Undo (said on

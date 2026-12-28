@@ -146,3 +146,22 @@ test('a screen whose beams cancel is dark: no spot, no curve, in every light mod
   assert.ok(!s.dark && s.mw > 1e-12 && s.mw < 1e-7, 'some light: ' + s.mw);
   assert.ok(Math.abs(s.rms - screenStats(o1).rms) < 0.02, 'its spot ' + s.rms);
 });
+
+/* seven lasers, each through a modulator of its own onto a screen of its own, driven alike a seventh of a cycle apart: the light of
+   the moment is strongest on each in turn */
+test('while the drives play, where the light ends names the same parts all through their cycle (TB-75)', async () => {
+  const { CLOCK } = await import('../../src/state/clock.js'), els = [{ type: 'screen', id: 'd', name: 'Dark', x: 60, y: 400, angle: 180, length: 5 }], fibres = [];
+  for (let i = 0; i < 7; i++) {
+    els.push(S({ id: 's' + i, name: 'S' + i, y: 40 * i, pol: 's', power: 1 }), { type: 'eom', id: 'm' + i, name: 'M' + i, x: 0, y: 40 * i, angle: 0, length: 6, emode: 'amplitude', bias: 90, beta: 0, loss: 0, vpi: 5, ext: true },
+      { type: 'screen', id: 'w' + i, name: 'W' + i, x: 40, y: 40 * i, angle: 180, length: 15, absorb: true }, { type: 'elec', kind: 'sig', id: 'g' + i, name: 'G' + i, x: -20, y: 40 * i + 20, wave: 'sine', f: 0.5, amp: 2.4, phase: 360 / 7 * i });
+    fibres.push({ a: ['g' + i, 0], b: ['m' + i, 0], wire: true });
+  }
+  const B = await openBench({ format: 'jekray', version: 1, light: { envelope: true }, elements: els, fibres }), T = await import('../../src/engines/trace.js'), was = { ...CLOCK }, said = [], strongest = new Set();
+  try {
+    CLOCK.live = true; CLOCK.on = null; CLOCK.rate = 1;
+    for (let k = 0; k < 80; k++) { CLOCK.at = 0.05 * k; B.trace(); said.push(darkLine(ST.project.elements[0])); const e = Object.entries(T.lastTrace.tally[ST.project.tab].ends).sort((a, b) => b[1] - a[1])[0]; strongest.add(e[0]); }
+  } finally { Object.assign(CLOCK, was); }
+  assert.ok(strongest.size >= 5, 'the strongest goes round them: ' + [...strongest]);
+  // (it settles within the first cycle, 2 s, and is the same all through the next)
+  assert.deepEqual([...new Set(said.slice(40))], ['The light ends at W0, W1, W2 and 4 others']);
+});

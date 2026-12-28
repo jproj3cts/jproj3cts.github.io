@@ -24,7 +24,7 @@ const nav = read('_includes/site-nav.html').replace(/^\{% comment %\}[\s\S]*?\{%
 const squash = (s) => s.replace(/\s+/g, ' ').replace(/> </g, '><').trim();
 const built = (f, text) => f.startsWith('_layouts/') || text.startsWith('---\n');
 const navBlock = (text) => {
-  const i = text.indexOf('<div class="top-container">');
+  const i = text.indexOf('<div class="top-container" data-site-nav>');
   if (i < 0) return null;
   const j = text.indexOf('<a class="text-overlay"', i);
   return j < 0 ? null : text.slice(i, text.indexOf('</div>', j) + 6);
@@ -32,7 +32,7 @@ const navBlock = (text) => {
 
 test('css_v is set in _config.yml and the include holds the nav', () => {
   assert.match(cssV ?? '', /^\w+$/);
-  assert.ok(nav.startsWith('<div class="top-container">') && nav.includes('data-nav-drop'));
+  assert.ok(nav.startsWith('<div class="top-container" data-site-nav>'));
 });
 
 test('every JEK page takes the nav from _includes/site-nav.html', () => {
@@ -42,7 +42,7 @@ test('every JEK page takes the nav from _includes/site-nav.html', () => {
     const text = read(f);
     const hasInclude = text.includes(INCLUDE);
     if (hasInclude && !built(f, text)) bad.push(`${f}: uses the include but has no front matter, so Jekyll copies it verbatim`);
-    if (!text.includes('data-nav-drop')) continue;
+    if (!text.includes('data-site-nav')) continue;
     if (COPIES.includes(f)) {
       if (squash(navBlock(text) ?? '') !== squash(nav)) bad.push(`${f}: its copy of the nav differs from _includes/site-nav.html`);
     } else bad.push(`${f}: has its own copy of the nav; use ${INCLUDE} (and front matter)`);

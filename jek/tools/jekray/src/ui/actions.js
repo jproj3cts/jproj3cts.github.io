@@ -12,14 +12,14 @@ import { lastTrace } from '../engines/trace.js';
 import { shownLight } from '../engines/steady.js';
 import {
   answerFirst, H, W, canvas, ctx, fibreAtPx, figure, getCss, halfSize, hornShape, lightLayer, partsBw, removeFibre, requestRender,
-  selection, setSelFibreId, setSelection, sx, sy, themeDark, worldBox, wx, wy, otherHalf, stage
+  selection, setSelFibreId, setSelection, sx, sy, themeDark, worldBox, wx, wy, otherHalves, stage
 } from './render.js';
 import { arrowAt, editText, flipEls, groupEls, groupOf, holdName, labelAt, noteAt, partsLocked, penEnded, restack, ungroupEls } from './drawings.js';
 import { RIGHT, drag, hitTest, setDrag, snapStep, snapVal, tidyMm } from './pointer.js';
 import { portWorld, portsOf } from '../engines/fibre.js';
 import { V3D } from './view3d.js';
 import { stopSweepsFor, updateSweepButtons } from './optimise.js';
-import { panelWaits, renderPanel, showSection, syncPanel } from './panel.js';
+import { heldPicking, panelWaits, renderPanel, showSection, syncPanel } from './panel.js';
 import { h } from '../../../shared/ui/dom.js';
 import { accountGate, keepHere } from '../../../shared/ui/pro.js';
 import { benchIsOpening } from './opening.js';
@@ -36,6 +36,7 @@ import { openDesign } from '../io/designs.js';
 import { deg, num } from '../core/maths.js';
 import { ZOOM_MAX, clamp } from '../../../shared/core/limits.js';
 import { EMBED, LOCKED, TEST_MODE } from '../../../shared/core/runtime.js';
+import { setProp } from './say.js';
 
 /* ==========================================================================
    Actions
@@ -430,7 +431,7 @@ export function benchMenu(X, Y, hit, at, in3d) {
         '-', { label: 'Add a note here', fn: () => noteAt(snapVal(at[0]), snapVal(at[1])) }, { label: 'Add an arrow here', fn: () => arrowAt(snapVal(at[0]), snapVal(at[1])) }])]);
     return;
   }
-  if (!(hit.id === selectedId || extraSel.has(hit.id))) { panelWaits(true); setSelection(groupOf(hit).sort((a, b) => (b === hit) - (a === hit))); }
+  if (!(hit.id === selectedId || extraSel.has(hit.id))) heldPicking(() => setSelection(groupOf(hit).sort((a, b) => (b === hit) - (a === hit))));
   const list = selection(), n = list.length, locked = list.every(x => x.locked), one = n === 1 ? list[0] : null;
   const grouped = n > 1 && list.every(x => x.group && x.group === list[0].group);
   showCtxMenu(X, Y, [
@@ -498,7 +499,7 @@ const mapWay = { away: false, timer: 0, want: false, asked: false, over: false, 
 function mapShown() {
   const mc = document.getElementById('minimap'), b = document.getElementById('btnMap');
   mc.classList.toggle('rt-away', mapWay.away);
-  b.hidden = !mapWay.away || mc.hidden;
+  setProp(b, 'hidden', !mapWay.away || mc.hidden);
 }
 /* its place on the bench, read again only when the bench has changed its size */
 function mapPlace(mc) {
@@ -529,8 +530,8 @@ export function drawMinimap() {
   for (const e of els) { const r = halfSize(e); x0 = Math.min(x0, e.x - r); x1 = Math.max(x1, e.x + r); y0 = Math.min(y0, e.y - r); y1 = Math.max(y1, e.y + r); }
   // (kept while a sweep plays: a part swept over the view's edge would have it come and go, and what stands above it jump)
   const kept = !mc.hidden && playing.size > 0;
-  if (!els.length || (x0 >= vx0 && x1 <= vx1 && y0 >= vy0 && y1 <= vy1) && !kept) { mc.hidden = true; miniMap = null; mapGivesWay(); return; }
-  mc.hidden = false;
+  if (!els.length || (x0 >= vx0 && x1 <= vx1 && y0 >= vy0 && y1 <= vy1) && !kept) { setProp(mc, 'hidden', true); miniMap = null; mapGivesWay(); return; }
+  setProp(mc, 'hidden', false);
   mapGivesWay();
   x0 = Math.min(x0, vx0); x1 = Math.max(x1, vx1); y0 = Math.min(y0, vy0); y1 = Math.max(y1, vy1);
   const mw = 180, mh = 120, d = window.devicePixelRatio || 1;
@@ -545,7 +546,8 @@ export function drawMinimap() {
   const dark = themeDark();               // drawn in the theme: light strokes over the dark, dark over paper
   g.lineWidth = 1; g.globalAlpha = dark ? 0.45 : 0.55;
   const byColour = new Map();              // each colour's beams, stroked at once in it, as on the bench
-  for (const b of shownLight().beams || []) {
+  const lit = shownLight().beams || [], otherHalf = otherHalves(lit);
+  for (const b of lit) {
     if (b.bench !== project.tab || b.fan || otherHalf(b)) continue;
     if (!byColour.has(b.colour)) byColour.set(b.colour, []);
     byColour.get(b.colour).push(b);
@@ -605,6 +607,7 @@ export function measureSnap(px, py, free) {
   if (best) return best;
   // the nearest beam, and where along it
   let bb = null; bd = 8;
+  const otherHalf = otherHalves();
   (lastTrace.beams || []).forEach((b, i) => {
     if (b.bench !== project.tab || b.fan || otherHalf(b)) return;
     const t = clamp((P.x - b.x0) * b.dx + (P.y - b.y0) * b.dy, 0, b.len), x = b.x0 + b.dx * t, y = b.y0 + b.dy * t, d = Math.hypot(sx(x) - px, sy(y) - py);
@@ -646,7 +649,7 @@ export function measureUp() {
    way (overlapping beams, like the two arms of a Michelson on its way out, give several) */
 function beamsThrough(p) {
   if (p.dx === undefined) return [];
-  const B = lastTrace.beams || [], tol = Math.max(1e-6, 0.5 / V().scale), out = [];
+  const B = lastTrace.beams || [], tol = Math.max(1e-6, 0.5 / V().scale), out = [], otherHalf = otherHalves();
   B.forEach((b, i) => {
     if (b.bench !== project.tab || b.fan || otherHalf(b) || Math.abs(b.dx - p.dx) > 1e-6 || Math.abs(b.dy - p.dy) > 1e-6) return;
     const t = (p.x - b.x0) * b.dx + (p.y - b.y0) * b.dy;
@@ -902,10 +905,10 @@ export function wireActions() {
     // (a chosen part under the pointer is the one meant, though another lies over it, as for the left button)
     const hit = hitTest(px, py, x => x.id === selectedId || extraSel.has(x.id)) || hitTest(px, py) || (labelAt(px, py) || {}).el || null, fh = hit || partsLocked() ? null : fibreAtPx(px, py);
     if (fh) {
-      panelWaits(true); setSelFibreId(fh.id); selectOne(null); renderPanel(); requestRender();
+      heldPicking(() => { setSelFibreId(fh.id); selectOne(null); renderPanel(); requestRender(); });
       showCtxMenu(e.clientX, e.clientY, [
         { label: 'Straighten', off: !((fh.path && fh.path.length) || fh.ta != null || fh.tb != null), fn: () => { checkpoint(); fh.path = []; fh.ta = null; fh.tb = null; changed(true); } },
-        { label: 'Delete fibre', key: 'Del', fn: () => removeFibre(fh) }]);
+        { label: fh.wire ? 'Delete wire' : 'Delete fibre', key: 'Del', fn: () => removeFibre(fh) }]);
       return;
     }
     benchMenu(e.clientX, e.clientY, hit, at);
@@ -955,16 +958,26 @@ export function wireActions() {
       V().cy = miniMap.y0 + (miniMap.mh - my - miniMap.oy) / miniMap.k;
       requestRender();
     };
-    mc.addEventListener('pointerdown', e => { mapWay.on = true; mc.setPointerCapture(e.pointerId); go(e); });
+    mc.addEventListener('pointerdown', e => { mapWay.on = true; came = false; mc.setPointerCapture(e.pointerId); go(e); });
     mc.addEventListener('pointermove', e => { if (mapWay.on) go(e); });
     const end = () => { if (mapWay.on) { mapWay.on = false; scheduleSave(); mapGivesWay(); } };
     mc.addEventListener('pointerup', end); mc.addEventListener('pointercancel', end);
     // the wheel over it zooms the bench, about the middle of the view: it comes up under the pointer as the bench is zoomed
-    mc.addEventListener('wheel', e => { e.preventDefault(); wheelZoom(e.deltaY, W / 2, H / 2); }, { passive: false });
+    // (come up under a pointer that has not moved, nobody is at the map: the zoom goes on about the pointer, till it leaves or presses)
+    mc.addEventListener('wheel', e => {
+      e.preventDefault();
+      const still = !mapWay.over && (came || seen && seen[0] === e.clientX && seen[1] === e.clientY), r = stage.getBoundingClientRect();
+      if (still) wheelZoom(e.deltaY, e.clientX - r.left, e.clientY - r.top); else wheelZoom(e.deltaY, W / 2, H / 2);
+    }, { passive: false });
     // the pointer resting on it, and a drag on the bench come under it (a part off the palette is the browser's own drag)
-    mc.addEventListener('pointerenter', e => { mapWay.over = !e.buttons; mapGivesWay(); });
-    mc.addEventListener('pointerleave', () => { mapWay.over = false; mapGivesWay(); });
-    const at = e => { const r = stage.getBoundingClientRect(); mapWay.pt = [e.clientX - r.left, e.clientY - r.top]; mapGivesWay(); };
+    // (the pointer brought to it, that is: where the map came up under one that has not moved, as a panel opened and the bench
+    // narrowed, nobody is at the map, and it gives way to a part beneath it)
+    let seen = null, came = false;
+    for (const t of ['pointermove', 'pointerdown', 'pointerup']) window.addEventListener(t, e => { seen = [e.clientX, e.clientY]; }, true);
+    mc.addEventListener('pointerenter', e => { came = !!seen && seen[0] === e.clientX && seen[1] === e.clientY; mapWay.over = !e.buttons && !came; mapGivesWay(); });
+    mc.addEventListener('pointerleave', () => { mapWay.over = came = false; mapGivesWay(); });
+    // (out of sight, there is nothing to give way, and where it would be need not be measured: it is as it comes out)
+    const at = e => { if (mc.hidden) { mapWay.pt = null; return; } const r = stage.getBoundingClientRect(); mapWay.pt = [e.clientX - r.left, e.clientY - r.top]; mapGivesWay(); };
     const off = () => { if (mapWay.pt) { mapWay.pt = null; mapGivesWay(); } };
     canvas.addEventListener('pointerdown', () => { mapWay.asked = false; });
     canvas.addEventListener('pointermove', e => { if (e.buttons) at(e); else off(); });

@@ -4,13 +4,13 @@ import { STUDY } from '../core/study.js';
 import { getEl, lightMode } from '../state/elements.js';
 import { viewTime } from '../state/clock.js';
 import { project } from '../state/project.js';
-import { lastTrace, lastTraceKey, lastTraceMs, loadGen, setLastTrace, traceKeyNow } from './trace.js';
+import { lastTrace, lastTraceKey, lastTraceMs, loadGen, setLastTrace } from './trace.js';
 import { MOMENT, arrivalsAre, faceArrivals, fibreCoupling } from './fibre-face.js';
 import { netPower } from './fibre.js';
 import { travelling } from './travel.js';
 import { ccdRead } from './ccd.js';
 import { specLines } from './spectrometer.js';
-import { steadyDrives, steadyLevels, steadySig } from './elec.js';
+import { keyInLook, steadyDrives, steadyLevels, steadySig } from './elec.js';
 import { binCache, binKey, binnedField, screenStats } from './screen-stats.js';
 import { statsCache } from './pd-cavity.js';
 
@@ -125,20 +125,21 @@ export function steadyNow() {
   if (!sig) return null;
   const ids = readIds(), key = sig + '|' + ids.map(readSig);
   if (STEADY.kept.has(key)) return { R: STEADY.kept.get(key) };
-  const keep = R => { STEADY.kept.set(key, R); if (STEADY.kept.size > STEADY_KEEP) STEADY.kept.delete(STEADY.kept.keys().next().value); if (R) STEADY.share = { gen: loadGen, of: shares(R, lastTrace) }; return { R }; };
+  // (the last few alone, however they were worked out: seen moving, every moment is a light of its own)
+  const keep = (R, T) => { STEADY.kept.set(key, R); if (STEADY.kept.size > STEADY_KEEP) STEADY.kept.delete(STEADY.kept.keys().next().value); if (R) STEADY.share = { gen: loadGen, of: shares(R, T) }; return { R }; };
   const away = !STUDY.step && !TEST_MODE && !STEADY.failed && !!hooks.fieldWorker();
-  if (!away) return keep(steadyRun(ids));
+  if (!away) return keep(steadyRun(ids), lastTrace);
   // (the light on show is of a bench since changed: its own is on the way)
-  if (lastTraceKey !== traceKeyNow()) return { R: null };
+  if (lastTraceKey !== keyInLook()) return { R: null };
   if (STEADY.slow !== loadGen && !ids.some(id => getEl(id).type === 'ccd') && lastTraceMs * 12 <= STEADY.HERE) {
     STEADY.until = performance.now() + STEADY.HERE;
-    try { return keep(steadyRun(ids)); } catch (err) { if (err !== STEADY_LATE) throw err; STEADY.slow = loadGen; } finally { STEADY.until = 0; }
+    try { return keep(steadyRun(ids), lastTrace); } catch (err) { if (err !== STEADY_LATE) throw err; STEADY.slow = loadGen; } finally { STEADY.until = 0; }
   }
   if (STEADY.asked !== key && !(STEADY.asked && (hooks.playing() || viewTime() !== null))) {
     STEADY.asked = key;
-    const over = () => { if (STEADY.asked === key) STEADY.asked = ''; hooks.syncPanel(); hooks.requestRender(); }, base = lastTrace;
+    const over = () => { if (STEADY.asked === key) STEADY.asked = ''; hooks.answered(); }, base = lastTrace;
     hooks.fwRequest('steady', 'steady', { ids }).then(o => {
-      if (o) { const R = o.R; STEADY.kept.set(key, R); if (R) STEADY.share = { gen: loadGen, of: shares(R, base) }; if (o.ms < STEADY.HERE / 2) STEADY.slow = -1; }
+      if (o) { keep(o.R, base); if (o.ms < STEADY.HERE / 2) STEADY.slow = -1; }
       over();
     }).catch(() => { STEADY.failed = true; over(); });
   }
@@ -192,8 +193,10 @@ export function steadyFig(name) {
 export const tipReading = el => (lightMode() === 'gauss' && steadyFig('tip|' + el.id)) || fibreCoupling(el);
 /* the light in the fibres, likewise */
 export const netOnShow = () => { const S = steadyNow(); return S && S.R && S.R.net || lastTrace.net; };
+/* what the glass on a tab takes in, mW, likewise: undefined where nothing moves the light, null while it is being worked out */
+export const glassTakes = tab => { const S = steadyNow(); return !S ? undefined : S.R ? S.R.glass && S.R.glass[tab] || 0 : null; };
 export const steadyWaits = () => { const S = steadyNow(); return !!S && S.R === null && STEADY.asked !== ''; };
-/* The steady light: { beams, rays, figs (what each part of ids reads, by the names of READ; later: those not worked out yet), net (the light in the fibres), n (the moments), short: the share of the light its moments still moved by when they were given up at MOST };
+/* The steady light: { beams, rays, glass (what each tab's glass takes in, mW), figs (what each part of ids reads, by the names of READ; later: those not worked out yet), net (the light in the fibres), n (the moments), short: the share of the light its moments still moved by when they were given up at MOST };
    null where nothing moves it. The moments are doubled until the light on every part has settled to STEADY_TOL */
 const STEADY_TOL = 5e-4;
 function steadyRun0(ids) {
@@ -202,11 +205,12 @@ function steadyRun0(ids) {
   const S = (ids || []).map(getEl).filter(el => el && READ[el.type]), base = lastTrace, rays = lightMode() === 'rays';
   let had = null, off = 1, seen = 0, field = null;
   for (let n = 6; ; n *= 2) {
-    const M = steadyMoments(D.groups, n), U = gather(), net = base.net ? { ...base.net, keys: [], out: new Map(), inn: new Map(), pd: new Map() } : null, on = new Map(), tips = new Map(), hits = {}, arr = new Map(S.map(el => [el.id, []]));
+    const M = steadyMoments(D.groups, n), U = gather(), net = base.net ? { ...base.net, keys: [], out: new Map(), inn: new Map(), pd: new Map() } : null, on = new Map(), tips = new Map(), hits = {}, arr = new Map(S.map(el => [el.id, []])), glass = {};
     U.add(base, 0); if (lightMode() === 'field') field = [];
     M.forEach(({ wt, at }, k) => steadyLevels(D, at, () => {
       if (STEADY.until && performance.now() > STEADY.until) throw STEADY_LATE;
       const T = lastTrace, tag = MOMENT + k, a = Math.sqrt(wt);
+      for (const [b, t] of Object.entries(T.tally || {})) glass[b] = (glass[b] || 0) + wt * (t.absorbedMw || 0);
       setLastTrace(base); U.add(T, wt); setLastTrace(T); if (field) field.push({ wt, beams: T.beams || [] });
       for (const b of T.beams || []) if (b.endEl && !b.fan) on.set(b.endEl, (on.get(b.endEl) || 0) + wt * b.w * (b.lmw === undefined ? 1 : b.lmw));
       if (rays) for (const r of T.rays || []) on.set(r.src + r.ev, (on.get(r.src + r.ev) || 0) + wt * r.w);
@@ -240,7 +244,7 @@ function steadyRun0(ids) {
         figs.set(name, st);
       } finally { setLastTrace(base); back(); for (const [M, L] of kept) { M.clear(); for (const [k, v] of L) M.set(k, v); } }
     });
-    return { beams: U.beams, rays: U.rays, net, figs, later, n: M.length, short: off > STEADY_TOL ? off : 0, field };
+    return { beams: U.beams, rays: U.rays, net, glass, figs, later, n: M.length, short: off > STEADY_TOL ? off : 0, field };
   }
 }
 /* ---------- the field's mean ----------

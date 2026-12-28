@@ -41,11 +41,10 @@
     // Add a line here when you add a page that should be found.
     const PAGES = [
       '/jek/', '/jek/products.html', '/jek/custom-solutions.html', '/jek/projects/metasenz.html', '/jek/bio.html', '/jek/contact.html',
-      '/jek/universities.html', '/jek/calculators/',
+      '/jek/universities.html',
       '/jek/products/design-software/', '/jek/products/design-software/jekray/', '/jek/products/design-software/jekcad/',
-      '/jek/products/signal-processing/',
       '/jek/products/photodetectors/',
-      '/jek/security.html', '/jek/accessibility.html', '/jek/privacy.html', '/jek/terms.html',
+      '/jek/security.html', '/jek/accessibility.html', '/jek/privacy.html', '/jek/terms.html', '/jek/partners.html', '/jek/partner-terms.html',
     ];
     (async function () {
       const q = (new URLSearchParams(location.search).get('q') || '').trim();
@@ -57,7 +56,7 @@
       status.textContent = 'Searching for “' + q + '”…';
       // a plural finds its singular ("photodiodes"), and the reverse
       const words = q.toLowerCase().split(/\s+/).filter(Boolean).map((w) => (w.length > 4 && /[^s]s$/.test(w) ? w.slice(0, -1) : w));
-      const legal = /\/(security|accessibility|privacy|terms)\.html$/;
+      const legal = /\/(security|accessibility|privacy|terms|partner-terms)\.html$/;
       const squash = (t) => t.replace(/\s+/g, ' ').replace(/ ([,.;:!?)])/g, '$1').trim();
       // one page as a result, or null: the words in its title count most, and the legal pages come last
       const look = (url, title, text, kind) => {
@@ -78,11 +77,10 @@
         // text nodes joined with a space, so words in neighbouring elements stay apart
         return [look(url, (doc.title || url).replace(/\s*\|\s*JEK Systems$/, '').replace(/^JEK Systems\s*\|\s*/, ''), squash(parts.join(' ')))];
       });
-      // the documentation, from the index its own search uses, and each calculator by its name
+      // the documentation, from the index its own search uses
       const docs = [['/jek/docs/jekray/', 'JEKray docs'], ['/jek/docs/jekcad/', 'JEKcad docs']].map(async ([home, kind]) =>
         (await (await fetch(home + 'search.json')).json()).map((d) => look(d.url, d.title, squash(d.text), kind)));
-      const sums = page('/jek/calculators/').then((doc) => [...doc.querySelectorAll('main a[href^="/jek/calculators/"]')].map((a) => look(a.getAttribute('href'), squash(a.textContent), '', 'calculator')));
-      const found = (await Promise.all([...pages, ...docs, sums].map((p) => p.catch(() => [])))).flat();
+      const found = (await Promise.all([...pages, ...docs].map((p) => p.catch(() => [])))).flat();
       const all = found.filter(Boolean).sort((a, b) => b.hits - a.hits), results = all.slice(0, 20);
       status.textContent = results.length ? all.length + (all.length === 1 ? ' page mentions' : ' pages mention') + ' “' + q + '”' + (all.length > results.length ? '; the closest ' + results.length + ' are below.' : '.') : 'No page mentions “' + q + '”. Try a shorter word, or email sales@jeksys.net.';
       for (const r of results) {
@@ -94,7 +92,7 @@
   </script>
 
 <script src="/jek/assets/js/cart.js?v=20261015b"></script>
-<script src="/jek/assets/js/account.js?v=20261017"></script>
+<script src="/jek/assets/js/account.js?v=20261227"></script>
 
 </body>
 </html>

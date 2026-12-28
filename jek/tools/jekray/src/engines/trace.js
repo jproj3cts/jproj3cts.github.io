@@ -98,6 +98,9 @@ function qUpEnd(B, b) {
   const q = Q_UP.get(b);
   return q && [q[0] * b.n, q[1] * b.n];
 }
+// the footprints met in this trace, by the face (emptied as each trace begins)
+let footsMet = new WeakMap();
+const NO_FIGS = Object.freeze([]);
 function beamFootprintT(s, F, n1, n2, nm, ly, lz, d, tn, qr, qi, n, bire, sLoc, up) {
   if (s.coatAt || s.cyl || s.zone || s.ph || s.tilt || bire || s.kind !== 'refract') return F;
   const bw = beamAt(qr, qi, n, nm, 1), w = bw ? bw.w : 0, q2 = qr * qr + qi * qi, invR = q2 > 0 ? qr / q2 : 0;
@@ -109,27 +112,37 @@ function beamFootprintT(s, F, n1, n2, nm, ly, lz, d, tn, qr, qi, n, bire, sLoc, 
   // the s the amplitudes are given in: the face's own where the trace has turned them into its plane of incidence (off the
   // plane: sLoc), else the beam's own (polFrame, as near up as it can be; an untipped face's frame shares the world's up)
   const Sc = sLoc || polFrame(d, 1)[0];
-  let W = 0, Ts = 0, Tp = 0;
-  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
-    const u = (i - (N - 1) / 2) * h, v = (j - (N - 1) / 2) * hU, wt = Math.exp(-2 * (u * u / (w * w) + v * v / (wU * wU)));
-    if (wt < 1e-6) continue;
-    const yy = ly + y0 + u, zz = lz + v, rho = Math.hypot(yy, zz);
-    if (rho > semi) continue;
-    const Sp = s.flat ? 0 : rawDsag(s, rho), Sy = rho > 0 ? Sp * yy / rho : 0, Sz = rho > 0 ? Sp * zz / rho : 0;
-    const nl = Math.hypot(1, Sy, Sz), nv = [sg / nl, -sg * Sy / nl, -sg * Sz / nl];
-    const dv = un([d[0], d[1] + u * invR, d[2] + v * invRU]);
-    const ci = Math.min(1, Math.abs(dv[0] * nv[0] + dv[1] * nv[1] + dv[2] * nv[2]));
-    const Fi = faceAmps(s, n1, n2, ci, nm);
-    if (Fi.tir) { W += wt; continue; }
-    const ts2 = Fi.ts[0] * Fi.ts[0] + Fi.ts[1] * Fi.ts[1], tp2 = Fi.tp[0] * Fi.tp[0] + Fi.tp[1] * Fi.tp[1];
-    const Si = un(cr(nv, dv)), c = Sc && Si ? Sc[0] * Si[0] + Sc[1] * Si[1] + Sc[2] * Si[2] : 1, c2 = c * c;
-    W += wt; Ts += wt * (ts2 * c2 + tp2 * (1 - c2)); Tp += wt * (ts2 * (1 - c2) + tp2 * c2);
-  }
+  // (a modulator's sidebands meet the face alike, their carrier's way being theirs: its answer for the very same beam)
+  const is = [qi, n1, n2, nm, ly, lz, n, qU ? qU[0] : 0, qU ? qU[1] : 0, d[0], d[1], d[2] || 0, tn[0], ...(Sc || NO_FIGS)];
+  let at = footsMet.get(s); if (!at) footsMet.set(s, at = new Map());
+  let had = at.get(qr); if (!had) at.set(qr, had = []);
+  let G = had.find(q => q.is.length === is.length && q.is.every((v, i) => v === is[i]));
+  if (!G) had.push(G = Object.assign({ is }, meanOver()));
+  const { W, Ts, Tp } = G;
   if (!(W > 0)) return F;
   const s0 = F.ts[0] * F.ts[0] + F.ts[1] * F.ts[1], p0 = F.tp[0] * F.tp[0] + F.tp[1] * F.tp[1];
   const fs = s0 > 0 ? Math.sqrt(Ts / W / s0) : 1, fp = p0 > 0 ? Math.sqrt(Tp / W / p0) : 1;
   if (Math.abs(fs - 1) < 1e-12 && Math.abs(fp - 1) < 1e-12) return F;
   return Object.assign({}, F, { ts: [F.ts[0] * fs, F.ts[1] * fs], tp: [F.tp[0] * fp, F.tp[1] * fp] });
+  function meanOver() {
+    let W = 0, Ts = 0, Tp = 0;
+    for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+      const u = (i - (N - 1) / 2) * h, v = (j - (N - 1) / 2) * hU, wt = Math.exp(-2 * (u * u / (w * w) + v * v / (wU * wU)));
+      if (wt < 1e-6) continue;
+      const yy = ly + y0 + u, zz = lz + v, rho = Math.hypot(yy, zz);
+      if (rho > semi) continue;
+      const Sp = s.flat ? 0 : rawDsag(s, rho), Sy = rho > 0 ? Sp * yy / rho : 0, Sz = rho > 0 ? Sp * zz / rho : 0;
+      const nl = Math.hypot(1, Sy, Sz), nv = [sg / nl, -sg * Sy / nl, -sg * Sz / nl];
+      const dv = un([d[0], d[1] + u * invR, d[2] + v * invRU]);
+      const ci = Math.min(1, Math.abs(dv[0] * nv[0] + dv[1] * nv[1] + dv[2] * nv[2]));
+      const Fi = faceAmps(s, n1, n2, ci, nm);
+      if (Fi.tir) { W += wt; continue; }
+      const ts2 = Fi.ts[0] * Fi.ts[0] + Fi.ts[1] * Fi.ts[1], tp2 = Fi.tp[0] * Fi.tp[0] + Fi.tp[1] * Fi.tp[1];
+      const Si = un(cr(nv, dv)), c = Sc && Si ? Sc[0] * Si[0] + Sc[1] * Si[1] + Sc[2] * Si[2] : 1, c2 = c * c;
+      W += wt; Ts += wt * (ts2 * c2 + tp2 * (1 - c2)); Tp += wt * (ts2 * (1 - c2) + tp2 * c2);
+    }
+    return { W, Ts, Tp };
+  }
 }
 function layerNext(s, px, py, zh, dx, dy, anyZ) {
   if (!s || !s.layers || s.tilt) return null;
@@ -214,13 +227,14 @@ function beamMap(s, X, Y, Z, dx, dy, uz, anyZ) {
    thousandth of it (each counted by how far inside it is, as apertureShare
    counts its samples). c: how steeply the beam meets the plate, its cells longer on it
    by 1/c */
-const openMemo = new WeakMap();
+const openMemo = new Map(), OPEN_KEEP = 2000;
+export let openWorked = 0;                 // how many it has worked out (the tests count them)
 export function openShare(s, at, c, w) {
-  // (kept by its opening's own settings and where the beam meets it: a trace makes its surfaces anew)
+  // (kept by its opening's own settings and where the beam meets it, all there is to it: a trace makes its surfaces anew, and
+  // the plates of a box or a housing with them, so by the part itself a photodetector's bore was worked out at every trace)
   const edge = s.maskMargin, K = 1 / Math.max(1e-6, c), e = s.el || s, key = [e.shape, e.aperture, e.offset, e.sep, e.pitch, e.count, e.side, e.height, e.outer, JSON.stringify(e.wall), w, c, ...at(0, 0), ...at(w, 0), ...at(0, w)].join();
-  let memo = openMemo.get(e);
-  if (!memo) openMemo.set(e, memo = new Map());
-  if (memo.has(key)) return memo.get(key);
+  if (openMemo.has(key)) return openMemo.get(key);
+  openWorked++;
   const L = 2.6 * w, whole = Math.PI / 2 * w * w;
   let half = L / 32, cells = [], sum = 0, was0 = 0, x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
   const took = (x, y, h) => { x0 = Math.min(x0, x - h); x1 = Math.max(x1, x + h); y0 = Math.min(y0, y - h); y1 = Math.max(y1, y + h); };
@@ -245,8 +259,8 @@ export function openShare(s, at, c, w) {
   }
   // (of the whole beam; the 4e-7 of it outside the square walked is nothing. A shut opening is a point: nothing)
   const share = sum / whole, out = share > 1e-12 ? [share > 1 - 1e-6 ? 1 : share, x0, x1, y0, y1] : [0];
-  if (memo.size > 32) memo.clear();
-  memo.set(key, out);
+  if (openMemo.size >= OPEN_KEEP) openMemo.delete(openMemo.keys().next().value);
+  openMemo.set(key, out);
   return out;
 }
 /* The share of a beam of radius w that a mask's amplitude lets through: the mean of A^2 over the beam's Gaussian on it,
@@ -752,7 +766,7 @@ export const traceKeyNow = () => loadGen + '|' + MODS.rev + '|' + scatRevNow() +
 const traceKeyBase = () => loadGen + '|' + MODS.rev + '|' + heldMark() + traceKeyRest();
 // (a cavity's laser locked or as built among it: what is read from a trace, a detector's reading, a tip's light, is kept with it)
 const traceKeyRest = () => (coversOff ? '' : bxLightKey(project)) + '|' + JSON.stringify(project.cavityLock || {}) + '|' + project.maxBounces + '|' + project.minPower + '|' + project.ghosts + '|' + lightMode() + '|' + accuracyKey() + '|' + project.benches.map(b => b.id).join(',') + '|' +
-  JSON.stringify(project.elements.filter(e => e.type !== 'elec' && e.type !== 'draw'), keyCut) + '|' + JSON.stringify((project.fibres || []).filter(F => !F.wire), keyCut) + ELEC.driveKey();   // (and where their drives put the driven parts)
+  '[' + project.elements.filter(e => e.type !== 'elec' && e.type !== 'draw').map(keyText) + ']|[' + (project.fibres || []).filter(F => !F.wire).map(keyText) + ']' + ELEC.driveKey();   // (and where their drives put the driven parts)
 // what changes nothing in the light: a part's name and where it is written, its import notes, drawings; where a
 // fibre component or a chip part sits (their networks are solved by what joins what: a fibre's length is its own
 // setting), and the way a fibre or waveguide is drawn across the bench
@@ -769,7 +783,39 @@ function keyCut(k, v) {
   if (k === 'mesh' && v && typeof v.data === 'string') return meshMark(v);      // (an imported body: its triangles by their mark, not their megabyte of text)
   if (PLACED.has(k) && this && (this.type === 'fcomp' || this.type === 'pic')) return undefined;
   if (DRAWN.has(k) && this && Array.isArray(this.a) && Array.isArray(this.b)) return undefined;
-  return v;
+  return v && typeof v === 'object' && !Array.isArray(v) && !ArrayBuffer.isView(v) ? inOrder(v) : v;
+}
+/* A part (or a fibre) as the key has it (keyCut). Writing it out setting by setting is slow, and the key is asked for many
+   times a picture, so what was written is kept beside the part's plain text, which is quick to make and is all the cut goes
+   by: while the plain text is the same the part is, however it came by it (an edit, Undo, a drive's level put on and taken
+   off), and nothing has to say that it changed. The last KEY_TEXTS states of a part are kept: at rest, and as its drive has
+   it. (An imported body's plain text is megabytes: its cut is written each time, from its mesh's mark.) */
+const KEY_TEXTS = 3, keyTexts = new WeakMap();
+/* (tests) are the parts written out in the kept words as they would be afresh */
+export const keyRight = () => project.elements.every(e => keyText(e) === JSON.stringify(e, keyCut));
+export let keyCuts = 0;                    // how many times a part has been written out so (the tests count them)
+export function keyText(e) {
+  if (e.mesh) return JSON.stringify(e, keyCut);
+  const plain = JSON.stringify(e);
+  let L = keyTexts.get(e);
+  if (!L) keyTexts.set(e, L = []);
+  const i = L.findIndex(q => q.plain === plain);
+  if (i === 0) return L[0].cut;
+  const q = i > 0 ? L.splice(i, 1)[0] : { plain, cut: (keyCuts++, JSON.stringify(e, keyCut)) };
+  L.unshift(q); if (L.length > KEY_TEXTS) L.pop();
+  return q.cut;
+}
+/* A part's settings in one order, by name, however they came by them: one filled in as a panel opens (a laser's Frequency
+   tuning) comes last on the page and in its place on a bench loaded with it, a worker's, and the two wrote the same bench as
+   two keys: each of the worker's answers was thrown away, and after five the worker given up on */
+const KEY_ORDER = new WeakMap();
+export function inOrder(v) {
+  const K = Object.keys(v); let O = KEY_ORDER.get(v), same = !!O && O.K.length === K.length;
+  for (let i = 0; same && i < K.length; i++) same = O.K[i] === K[i];
+  if (!same) { const S = K.slice().sort(); KEY_ORDER.set(v, O = { K, S: S.every((k, i) => k === K[i]) ? null : S }); }
+  if (!O.S) return v;
+  const o = {}; for (const k of O.S) { const q = v[k]; if (q !== undefined) o[k] = q; }
+  return o;
 }
 /* A particle's pictures (its scattered field's estimate, scatField; its radiation pattern for the 3D view, scatShape3d)
    are made with the trace but are no part of the light, so they are no part of its key: unticking one while a sweep
@@ -1232,10 +1278,11 @@ export function intersect3(s, px, py, h0, dx, dy, u, tmin) {
    the ray, in the part's frame, is taken into the tipped frame, where the part is as it was,
    and on into a face's own frame (a cube's or prism's face, lf); it is met there in 3D and
    kept only inside the aperture, round or square (see zInside). t is along the ray, as ever */
-// the passes through modulators a ray's path records ("e<n>.<bounce>" each), and how many split it into sidebands
-const EOM_PASS = /e-?\d+\./g, EOM_PASSES = 2;
-// and the passes through gratings and modulators ("g<m>." and "e<n>.") a ray's path records, and how many may split it
-const SPLIT_PASS = /[eg]-?\d+\./g, GRATING_PASSES = 3;
+// how many passes through one modulator, and through one grating or AOM, split a ray: light caught going to and fro through a
+// part would branch again on every pass. Counted by the part (a ray carries the ids of those that have split it, one a
+// pass), so light through any number of them one after another is split by each
+const EOM_PASSES = 2, GRATING_PASSES = 3, NO_SPLITS = Object.freeze([]);
+const passesOf = (by, id) => { let n = 0; for (const q of by) if (q === id) n++; return n; };
 export function tipFrame(s, x, h) { const c = Math.cos(s.tip), n = Math.sin(s.tip); return [x * c + h * n, -x * n + h * c]; }
 // and rolled about its own axis by s.roll (radians, right-handed about it): across and up in the rolled frame
 export function rollFrame(s, y, z) { if (!s.roll) return [y, z]; const c = Math.cos(s.roll), n = Math.sin(s.roll); return [y * c + z * n, -y * n + z * c]; }
@@ -1794,7 +1841,14 @@ function traceSceneAsPosed() {
   // It is a share of the light's own launch: an unpolarised source's two are half its power each, a lamp's rays share out
   // what its housing lets by (floorBy, set as each source is launched).
   let floorBy = 1;
-  const floorOf = f => (f ? minW * minW : minW) * floorBy;
+  // The sidebands a quick drive writes are one light with what they were written on: its fourth harmonic is a sideband of a
+  // ten-millionth of the power beating with all the rest. So each goes as far as that light goes (wroteAt: offset -> its share
+  // of it, the least of any written there), and one is let go as it is written only where its beat is nothing.
+  const wroteAt = new Map(), WROTE_LEAST = 1e-12;
+  footsMet = new WeakMap();
+  const shareOf = f => (f && wroteAt.size && wroteAt.get(f)) || 1;
+  const wroteAs = (f, share) => { if (f && share >= WROTE_LEAST) wroteAt.set(f, Math.min(share, wroteAt.has(f) ? wroteAt.get(f) : 1)); };
+  const floorOf = f => (f ? Math.min(minW * minW, minW * shareOf(f)) : minW) * floorBy;
   const ghosts = project.ghosts;
   const anyZ = anyHeights();
   unsplit = 0;
@@ -1978,13 +2032,14 @@ function traceSceneAsPosed() {
     // a quick drive on the laser's power or frequency: its sidebands leave with it, each light at its own offset
     // (conjugated: the tracer's amplitudes go as e^{-i w t}, their phase growing with the way)
     const wrote = src.virtual ? null : laserComb(root);
+    if (wrote) for (const [f, c] of wrote) wroteAs(f, c[0] * c[0] + c[1] * c[1]);
     if (wrote) for (const L of stack.splice(0)) {
       if (L.probe || L.fam === 'pulse') { stack.push(L); continue; }
       wrote.forEach(([f, c], i) => stack.push(Object.assign({}, L, { sr: L.sr * c[0] + L.si * c[1], si: L.si * c[0] - L.sr * c[1], pr: L.pr * c[0] + L.pi * c[1], pi: L.pi * c[0] - L.pr * c[1], fo: f, fam: famAt(L.fam, f), path: 'm' + i + '.' })));
     }
     while (stack.length) {
       if (budget <= 0) { truncated = true; break; }
-      let { px, py, dx, dy, sr, si, pr, pi, bounce, last, opl, nCur, aCur, id, chief, qr, qi, fam, k, path, probe, probeH, bid, evt, fan, pol, par, tag, wk, wn, bn, fo, gpl, gCur, skipEl, forceEl, qShare, cutQ, hole, shade, zh, uz, gr, zoneS, facet } = stack.pop();
+      let { px, py, dx, dy, sr, si, pr, pi, bounce, last, opl, nCur, aCur, id, chief, qr, qi, fam, k, path, probe, probeH, bid, evt, fan, pol, par, tag, wk, wn, bn, fo, gpl, gCur, skipEl, forceEl, qShare, cutQ, hole, shade, zh, uz, gr, zoneS, facet, splitBy } = stack.pop();
       hole = hole || 0;                 // a branch that went round an element: the radius of the hole it has in its middle
       // what light ends on a part (null: off the bench), told of light alone and not of a reference ray or a sample beside it: dw
       // of the power this one carries as it stands
@@ -1994,6 +2049,7 @@ function traceSceneAsPosed() {
         if (id) T.ends[id] = (T.ends[id] || 0) + mw; else T.gone += mw;
       };
       shade = shade || null;            // and the parts of its cross-section the cuts it was made by left dark (see beamCut)
+      splitBy = splitBy || NO_SPLITS;     // the modulators and gratings that have split it, one a pass (see passesOf)
       gr = gr || null;                  // inside a graded glass: its part, terms and own index (see grIn)
       let nlcPend = null;               // out of the plane: a doubling crystal's reference ray, until it leaves the crystal (see nlcSources)
       facet = facet || null;            // a face of a part of several the branch is to meet next, wherever its own axis crosses it: { s, cut }
@@ -2021,7 +2077,7 @@ function traceSceneAsPosed() {
         hid('push', function (x, y) { this.zs[this.length >> 1] = this.zNext !== undefined ? this.zNext : zh; this.zNext = undefined; return Array.prototype.push.call(this, x, y); });
       }
       // (a branch carries on in the medium the ray is in: a graded glass, unless it says otherwise)
-      const push = o => { if (anyZ && o.zh === undefined) { o.zh = zh; o.uz = uz; } if (o.gr === undefined) o.gr = gr; stack.push(o); };
+      const push = o => { if (anyZ && o.zh === undefined) { o.zh = zh; o.uz = uz; } if (o.gr === undefined) o.gr = gr; if (o.splitBy === undefined) o.splitBy = splitBy; stack.push(o); };
       // a beam segment of length L along the ray, as the beam's models take it: its direction in the
       // plane (a unit vector), its length there and its slope out of it; and, when it rises, its 3D
       // direction and length too (a leg straight up has none in the plane)
@@ -2518,17 +2574,18 @@ function traceSceneAsPosed() {
         if (s.kind === 'eom') {
           // each sideband carries on as a branch of its own, n f_m from where it came in
           // (light crossing it at an angle, in the plane or tipped, is modulated over a longer path: beta / cos)
-          // A ray caught bouncing through modulators would branch again on every pass, its sidebands'
-          // sidebands growing past counting: past EOM_PASSES passes along one line, it goes on unsplit
-          const passes = (path.match(EOM_PASS) || []).length;
+          // A ray caught bouncing through one modulator would branch again on every pass, its sidebands'
+          // sidebands growing past counting: past EOM_PASSES passes through it, it goes on unsplit
+          const passes = passesOf(splitBy, s.el.id);
           const secE = 1 / Math.max(0.05, Math.abs(cosd)), sb = probe || pls || passes >= EOM_PASSES ? [[0, [1, 0], 0]] : eomSidebands(secE > 1 + 1e-12 ? Object.assign(Object.create(s.el), { beta: s.el.beta * secE }) : s.el, true);
           const whole = s.el._Fmod && !probe && !pls && passes >= EOM_PASSES ? 'u' : '';
           for (const [i, [n, c, df]] of sb.entries()) {
             const nsr = sr * c[0] - si * c[1], nsi = sr * c[1] + si * c[0], npr = pr * c[0] - pi * c[1], npi = pr * c[1] + pi * c[0];
             const f2 = s.el._Fmod ? mHz(fo + df) : fo + df;
+            if (sb.length > 1) wroteAs(f2, shareOf(fo) * (c[0] * c[0] + c[1] * c[1]));
             if (!probe && nsr * nsr + nsi * nsi + npr * npr + npi * npi < floorOf(f2)) { countDrop(bn, chief, pls || fan); continue; }
             push({ qShare, cutQ, shade, px, py, dx, dy, sr: nsr, si: nsi, pr: npr, pi: npi, bn, fo: f2, bounce: bounce + 1, last: s, opl, nCur, aCur, gpl, gCur, id, chief, fan, pol, par,
-              qr, qi, bid, evt: isQ ? passEv() : null, fam: famAt(fam, f2), k, path: path + whole + 'e' + (s.el._Fmod ? i : n) + '.' + bounce, probe, probeH, tag, wk: 0 });
+              qr, qi, bid, evt: isQ ? passEv() : null, fam: famAt(fam, f2), k, path: path + whole + 'e' + (s.el._Fmod ? i : n) + '.' + bounce, splitBy: [...splitBy, s.el.id], probe, probeH, tag, wk: 0 });
           }
           break;                                                     // this ray ends here; its sidebands carry on
         }
@@ -2869,16 +2926,17 @@ function traceSceneAsPosed() {
           }
           const dIn = T3 ? T3.dt : ldy;
           const ords = el.type === 'aom' ? aomOrders(el, nm, dIn, nCur) : gratingOrders(el, nm, dIn, nCur);
-          // a ray caught bouncing through gratings and modulators branches on every pass: past GRATING_PASSES
-          // passes that split it along one line, it goes on in its strongest order alone
-          const passes = (path.match(SPLIT_PASS) || []).length;
+          // a ray caught going back and forth through a grating or an AOM branches on every pass: past GRATING_PASSES
+          // passes through it, it goes on in its strongest order alone
+          const passes = passesOf(splitBy, el.id);
           const use = probe || passes >= GRATING_PASSES ? ords.slice().sort((a, b) => b.eff - a.eff).slice(0, 1) : ords;
           const sx0 = ldx < 0 ? -1 : 1, cIn = T3 ? Math.abs(T3.dn) : Math.abs(ldx);
           const whole = el._Frf && !probe && !pls && passes >= GRATING_PASSES ? 'u' : '';
           for (const [i, o] of use.entries()) {
             // an order too weak to matter is dropped, the beam's reference ray included, as a
             // weak reflection is: orders bouncing between a grating and a mirror multiply fast
-            if (!probe && w * o.eff < floorOf(fo + (o.df || 0))) { countDrop(bn, chief, pls || fan); continue; }
+            if (o.c || shareOf(fo) < 1) wroteAs(o.c ? mHz(fo + o.df) : fo + (o.df || 0), shareOf(fo) * o.eff);
+            if (!probe && w * o.eff < floorOf(o.c ? mHz(fo + o.df) : fo + (o.df || 0))) { countDrop(bn, chief, pls || fan); continue; }
             // each order leaves along the grating equation, n sin(out) = n sin(in) + m lambda G,
             // reflected back across the normal or carried on through it
             // off the plane the light keeps its rise across the grooves (conical diffraction)
@@ -2902,7 +2960,7 @@ function traceSceneAsPosed() {
             const gph = nm * 1e-6 * orderLines(el, o) * (T3 ? T3.at : ly);
             push({ qShare, cutQ, shade, px, py, dx: odx, dy: ody, sr: (sr * c[0] - si * c[1]) * a, si: (sr * c[1] + si * c[0]) * a, pr: (pr * c[0] - pi * c[1]) * a, pi: (pr * c[1] + pi * c[0]) * a, bn, fo: f2,
               bounce: bounce + 1, last: s, opl: opl + gph, nCur, aCur, gpl, gCur, id, chief, fan, pol, par: refl ? par ^ 1 : par,
-              qr: chief ? qr * A * A : qr, qi: chief ? qi * A * A : qi, bid, evt: ev, fam: famAt(fam, f2), k, path: path + whole + 'g' + (o.c ? i : o.m) + '.' + bounce,
+              qr: chief ? qr * A * A : qr, qi: chief ? qi * A * A : qi, bid, evt: ev, fam: famAt(fam, f2), k, path: path + whole + 'g' + (o.c ? i : o.m) + '.' + bounce, splitBy: [...splitBy, el.id],
               probe, probeH, tag, wk: 0, ...(anyZ ? { zh, uz: oz / lo } : {}) });
           }
           if (probe) probeLast = { arms: probeLast.arms, way: probeLast.way, px, py, dx, dy, el: el.id, bent: true };

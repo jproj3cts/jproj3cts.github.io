@@ -30,13 +30,13 @@ import { meshHull, parseSTL } from '../core/stl.js';
 import { meshTopView } from '../core/topview.js';
 import { compileMaskExpr, maskFns } from '../core/mask.js';
 import {
-  lastTrace, lastTraceKey, lastTraceMs, setLastTraceKey, traceCount, traceTaken, traceKeyNow, traceScene, setTraceStoreTest,
+  lastTrace, lastTraceKey, lastTraceMs, setLastTraceKey, keyCuts, keyRight, openWorked, traceCount, traceTaken, traceKeyNow, traceScene, setTraceStoreTest,
   traceStore, traceStoreHits, sourceMw
 } from '../engines/trace.js';
 import { worldBox,
   beamPowerShare, benchStyleShown, bez, byPowerOn, fibreSegs, powerFade, powerTop, rayDensity, rayLegs,
   rayPowerShare, rayTops, handlePos, baseHandlePos, hornShape, requestRender, resize, segPlanes, selection,
-  setSelection, sx, sy, toScr, wireRender, lightLayer, drawCount, bodiesMade, otherHalf
+  setSelection, sx, sy, toScr, wireRender, lightLayer, drawCount, bodiesMade, otherHalves
 } from './render.js';
 import { hitTest, wirePointer } from './pointer.js';
 import { getPath, setParam } from '../state/params.js';
@@ -59,7 +59,8 @@ import { MATE3D_API, wireMate3d } from './mate3d.js';
 import { INST } from './instruments.js';
 import { ELEC_UI } from './elec.js';
 import { drivesHeld, drivesPause, drivesPlayAll, drivesPlaying, setView, wireDrives } from './drives.js';
-import { ELEC } from '../engines/elec.js';
+import { ELEC, MEAN } from '../engines/elec.js';
+import { LOOK } from '../engines/one-look.js';
 import { METRICS, metricRaw, optimise, optimiseMany, scanGen, scanSweep, sensitivity, updateSweepButtons, partHeadline } from './optimise.js';
 import { forgetTabsLeft, panelsAsked, pinBoxes, pins, renderPanel, renderPanelsRound, setPins, syncPanel, togglePin, wireNumbers, viewState, vs, wirePanelSweeps } from './panel.js';
 import { portPower } from './panels.js';
@@ -88,7 +89,7 @@ import {
   addElement, alignEls, changed, clipOf, fitView, markUnsaved, unsaved, measureLabels, measureOpl, measureSnap, pasteClip, rotateEls,
   toast, updateUndoButtons, wireActions
 } from './actions.js';
-import { addBench, adoptBench, renderBenchTabs, switchTab, undo, redo, checkpoint } from './tabs.js';
+import { addBench, adoptBench, renderBenchTabs, switchTab, undo, redo, checkpoint, selectEl } from './tabs.js';
 import { layoutSvg, recordLayout } from '../io/layout.js';
 import { AI_ANGLE, AI_FIELDS, AI_WHAT, aiFieldsOf, aiGuideText, docsParams } from '../io/guide.js';
 import {
@@ -115,9 +116,9 @@ import { wireSecondPress } from './second-press.js';
 import { wireRail } from './rail.js';
 import { normPack, packAssess, packFromSelection, packPut, packRemove, packTrustOf, placePackPart, wirePacks } from '../io/packs.js';
 import { packTrustLabel } from '../core/packsig.js';
-import { accountLoaded, accountsOn, proLink, wireAccount } from '../../../shared/io/account.js';
+import { accountLoaded, accountsOn, proLink, whenAccount, wireAccount } from '../../../shared/io/account.js';
 import { returnNudge, wireNudges } from '../io/nudges.js';
-import { cloudLink, openCloudBench, openSpace, wireCloud } from '../io/cloud.js';
+import { openCloudBench, openSpace, saver, wireCloud } from '../io/cloud.js';
 import { benchOpened, benchOpening } from './opening.js';
 import {
   designContent, modePage, opticFollow, opticHash, opticOffers, opticPageSetup, opticShow, placeDesign,
@@ -136,7 +137,7 @@ import { endTour, nameInput, openDemo, startNewBench, startTour, tour, TOURS, to
 import { wireMenus } from './menus.js';
 import { sweepPressed, wireSweepsWindow } from './sweeps-window.js';
 import { modAsk, modLoad, modPrepare, modReset, wireMods } from '../io/mods.js';
-import { FW, TW, WORKERS_OK, fieldWorker, fwBusy, fwWaiting, fwDrop, fwFieldsDrop, fwJobs, figWaits, fwMismatch, fwProject, fwRequest, newAppWorker } from '../page/workers.js';
+import { FW, TW, WORKERS_OK, fieldWorker, fwBusy, fwWaiting, fwDrop, fwFieldsDrop, fwJobs, figWaits, fwGiveUp, fwMismatch, fwProject, fwRequest, newAppWorker } from '../page/workers.js';
 import { LIN_STATS, scatKept, scatterCached, scatterPlain, scatterPrep } from '../engines/scatter.js';
 import { setCavDegenCheck } from '../engines/scatter-cavity.js';
 import { scatActivity, scatWork, scatterAsk, wireScatter } from './scatter.js';
@@ -181,7 +182,7 @@ installHooks({
   benchStyleShown: () => requestAnimationFrame(() => benchStyleShown()),
   view3dReset: () => { try { V3D.reset(); } catch (e) { /* not set up yet */ } },
   playing: () => playing.size > 0, sweepJob: () => sweepJob, fieldHeld, scatHeld: scatLayerHeld, frames: () => fieldFrames,
-  figWaits, fieldWorker, fwRequest, fwDrop, accuracySet: fwFieldsDrop, fwMismatch, modAsk, scatterAsk,
+  figWaits, fieldWorker, fwRequest, fwDrop, accuracySet: fwFieldsDrop, fwMismatch, fwGiveUp, modAsk, scatterAsk,
   cavExperimental: () => TEST_MODE || exp('cavx'),
 });
 wirePanelSweeps(sweepPressed);
@@ -238,7 +239,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
   else if (!restored && PAGE_MODE === 'ray' && !TEST_MODE && !EMBED && !/[#?&](demo=|tour=|examples|pro\b|ex=|place-optic)/.test(location.hash + '&' + location.search)) setTimeout(showWelcome, 400);
   // the Optics designer: its design open, the page its workspace; a bench: its designs in the cloud that moved on, offered
   if (DESIGNER) opticShow();
-  else if (restored && accountsOn()) Promise.resolve(accountLoaded).then(() => setTimeout(opticOffers, 2500));
+  else if (restored && accountsOn()) whenAccount(() => setTimeout(opticOffers, 2500));
   // restored on a later visit, signed out: what keeping it here alone means, once the account is known
   if (restored && accountsOn()) Promise.resolve(accountLoaded).then(() => setTimeout(() => returnNudge(again, arrived), 1500));
   usageStart(shared || short ? 'share' : /[#?&]demo=/.test(location.hash + '&' + location.search) ? 'example' : restored ? 'restored' : 'fresh');
@@ -246,7 +247,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
   requestAnimationFrame(() => requestAnimationFrame(usageDrawn));
   document.getElementById('stageLoading')?.remove();
   // the exercises solved, from the account once it is known (and this browser's, sent to it)
-  Promise.resolve(accountLoaded).then(exerciseSync);
+  whenAccount(exerciseSync);
   renderPanel();
   updateUndoButtons();
   updateSweepButtons();
@@ -270,7 +271,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     // one frame at a size of its own: { width, height, view: { cx, cy, scale }, labels }: a PNG data URL (a Promise)
     renderPNG(o) { return renderFrame(o); },
     // (another bench in place of a cloud bench's: no longer that bench's, as File › Open, so it is never saved over it)
-    load(data) { if (cloud && !cloudOpening) cloudLink(null); drivesRest(); loadProject(data); forgetTabsLeft(); panelsAsked(); nameInput.value = project.name; selectOne(null); setHistory([]); setFuture([]); renderBenchTabs(); renderPanel(); traceScene(); updateSweepButtons(); scheduleSave(); requestRender(); },   // (as a bench opened by hand: the Sweeps menu knows its sweeps, and it is kept for a reload)
+    load(data) { const left = cloud && !cloudOpening ? [JSON.stringify(benchToSave()), project.name] : null; drivesRest(); loadProject(data); if (left) saver.leave(...left); forgetTabsLeft(); panelsAsked(); nameInput.value = project.name; selectOne(null); setHistory([]); setFuture([]); renderBenchTabs(); renderPanel(); traceScene(); updateSweepButtons(); scheduleSave(); requestRender(); },   // (as a bench opened by hand: the Sweeps menu knows its sweeps, and it is kept for a reload)
     // sweeps: play one (resolving once any rendering of its field is done), pause them all, and
     // how many of the rendered steps, at the rates the sweeps have now, find their field ready
     sweepPlay(name, path) { play(this.byName(name), path); return new Promise(r => { const w = () => sweepJob ? setTimeout(w, 20) : r(playing.size); w(); }); },
@@ -304,6 +305,13 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     // (tests) whether the workers are still in use: one that failed is given up on, and the page does its work from then on
     workersOk() { return { field: !FW.failed, render: !SW.failed, scatter: !scatWork.failed, trace: !TW.failed }; },
     sweepAudit(opts) { return sweepAudit(opts); },
+    // (tests) the work done so far, counted: parts written out for the trace's key, openings worked out, what one look took
+    // again as it was and what it had to make, the bench traced at its drives' means, traces, pictures. check: every answer
+    // a look keeps is worked out afresh too, and those that were not the same are named (wrong)
+    work(check) {
+      if (check !== undefined) { LOOK.check = !!check; LOOK.wrong.length = 0; }
+      return { cuts: keyCuts, openings: openWorked, again: LOOK.hits, made: LOOK.made, wrong: LOOK.wrong.slice(), means: MEAN.traced, traces: traceCount, pictures: drawCount, keyRight: keyRight() };
+    },
     // (tests) the value a sweep is at on step i of n of its cycle
     sweepStepValue(name, path, i, n) { const sw = this.byName(name).sweeps[path]; return stepValue(sw, i, n, 1 / sw.freq); },
     // (tests) a sweep's settings changed as its panel changes them: { steps, min, max, wave, phase, freq }
@@ -355,6 +363,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     powerShown(beams) {
       const top = byPowerOn() ? powerTop(lastTrace, project.tab) : 0;
       if (!top) return null;
+      const otherHalf = otherHalves();
       // (or each beam segment's, where it starts: { x0, y0, f })
       if (beams) return (lastTrace.beams || []).filter(b => b.bench === project.tab && !b.fan && !otherHalf(b)).map(b => ({ x0: b.x0, y0: b.y0, f: powerFade(beamPowerShare(b, lastTrace, top)) }));
       const out = {}, tops = rayTops(lastTrace.rays, project.tab), put = (id, f) => { out[id] = Math.max(out[id] || 0, f); };
@@ -561,6 +570,8 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     // a photodiode's oscilloscope trace at a time span (0: by itself), as its CSV's columns
     scope(name, span, mode) { const el = this.byName(name), cv = document.createElement('canvas'); INST.scope(cv, [{ S: pdInstSignal(el), key: el.id, name: 'output' }], { mode: mode || 'normal', span, ch: [{ vdiv: 0, off: 0 }] }, el.name); const D = cv._csv; return { cols: D.cols, rows: typeof D.rows === 'function' ? D.rows() : D.rows }; },
     beamAt,
+    // (tests) a part picked as in the Bench panel's list
+    pickEl(name) { selectEl(this.byName(name)); },
     // a photodiode's own Spectrum view: its tones as drawn (f, dB at their rms level)
     pdSpectrum(name) { const el = this.byName(name), cv = document.createElement('canvas'); return INST.spectrum(cv, pdInstSignal(el), vs(el).spec || { scale: 'linear', rbw: 1000 }, el.name).tones; },
     // a swept setting stepped through its range: [{ v, raw }] (Sweeps › Scan)

@@ -239,7 +239,7 @@ async function cloudOpen(id, version, still) {
   // (its name is the cloud's, whatever the content was called when it was saved: renamed or forked in JEKsuite since)
   const data = Object.assign(JSON.parse(b.content), meta.name ? { name: version ? versionName(meta.name, version) : meta.name } : {});
   const left = saver.tookPlace(heldLink(cloud));
-  if (!version) setCloudOpening(true);
+  if (!version) setCloudOpening(meta.id);
   try { openProjectData(data, '“' + (meta.name || 'bench') + '”' + (version ? ', version ' + version : '') + ' from the cloud'); }
   finally { setCloudOpening(false); }
   // an old version opens as a copy: Save to cloud makes it a new bench
@@ -451,20 +451,8 @@ export function wireCloud() {
   hooks.signedOutOf = () => saver.sayOut();
   hooks.proWhy = proWhy; hooks.proFix = proFix;
   setExpGate(() => (accountsOn() && !account ? 'Sign in, top right, to use experimental features: a free account is enough' : ''));    // any account: a free one or JEKrayPro
-  window.addEventListener('online', async () => {
-    const link = cloud;
-    if (!link || !link.dirty || !accountsOn()) return;
-    if (account) { cloudPush({ quiet: true }); saver.leaseRenew(); return; }
-    // A reload while offline restored the edit but could not check the session.
-    // Retry only an unreachable account. A confirmed sign-out stays signed out.
-    // accountLoadedHere pushes the pending edit once the session is confirmed.
-    const pending = accountLoaded;
-    await pending;
-    if (pending === accountLoaded && !accountKnown && !account && cloud === link && link.dirty) {
-      setAccount(undefined);
-      accountShown();
-    }
-  });
+  // (an account that could not be reached is asked for again by io/account.js, and accountLoadedHere sends what waits)
+  window.addEventListener('online', () => { if (cloud && cloud.dirty && account) { cloudPush({ quiet: true }); saver.leaseRenew(); } });
 
   saver.wire();
 

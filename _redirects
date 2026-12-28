@@ -1,0 +1,4 @@
+# Cloudflare Pages serves these before any page of the same address.
+# A partner's link: the API counts the click and sends it on to JEKray (jek-api/src/partners.js).
+/r/* https://api.jeksys.net/r/:splat 302
+/partners /jek/partners 302

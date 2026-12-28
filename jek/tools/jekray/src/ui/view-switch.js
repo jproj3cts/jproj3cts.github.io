@@ -2,6 +2,7 @@ import { h } from '../../../shared/ui/dom.js';
 import { EMBED } from '../../../shared/core/runtime.js';
 import { benchView, CLOCK } from '../state/clock.js';
 import { driveFollowed, driveFollows, driveFrom, drivesHeld, drivesPause, drivesPlayAll, setView, slowSaid } from './drives.js';
+import { sayText, setProp } from './say.js';
 
 /* How the bench is seen in time, beside the light at its foot and drawn as it is: Play, then Steady state | Live | Slow
    motion, the one in use marked (ui/drives.js says what each is). Over it in Slow motion: how much slower, and which drive
@@ -10,7 +11,7 @@ import { driveFollowed, driveFollows, driveFrom, drivesHeld, drivesPause, drives
 const TIME_VIEWS = [['steady', 'Steady state', 'What the drives’ cycle averages to'], ['live', 'Live', 'In real time: a drive up to 5 Hz is seen moving, a quicker one at its average'],
   ['slow', 'Slow motion', 'Slowed until the drive followed goes through a cycle in 4 s; quicker ones at their average. A servo’s lock can be followed too']];
 let VS = null;
-const timeListOpen = on => { VS.list.hidden = !on; VS.said.style.visibility = on ? 'hidden' : ''; VS.one.setAttribute('aria-expanded', String(on)); };
+const timeListOpen = on => { setProp(VS.list, 'hidden', !on); VS.said.style.visibility = on ? 'hidden' : ''; VS.one.setAttribute('aria-expanded', String(on)); };
 function pickView(v) { const back = VS.small && VS.wrap.contains(document.activeElement); timeListOpen(false); setView(v); if (back) VS.one.focus(); }
 function makeTimeSwitch() {
   const stage = document.getElementById('stage');
@@ -38,14 +39,14 @@ export function viewSwitchShown() {
   if (now === VS.shown) return;
   VS.shown = now;
   const was = VS.wrap.hidden;
-  VS.wrap.hidden = !A.length;
-  VS.play.textContent = run ? '\u275a\u275a' : '\u25b6'; VS.play.title = run ? 'Pause' : 'Play'; VS.play.setAttribute('aria-label', run ? 'Pause' : 'Play');
+  setProp(VS.wrap, 'hidden', !A.length);
+  sayText(VS.play, run ? '\u275a\u275a' : '\u25b6'); VS.play.title = run ? 'Pause' : 'Play'; VS.play.setAttribute('aria-label', run ? 'Pause' : 'Play');
   for (const [k, b] of VS.wide) { b.classList.toggle('on', k === v); b.setAttribute('aria-pressed', String(k === v)); }
   for (const [k, b] of VS.items) { b.classList.toggle('on', k === v); b.setAttribute('aria-checked', String(k === v)); }
-  VS.word.textContent = TIME_VIEWS.find(q => q[0] === v)[1];
-  VS.said.hidden = !g;
+  sayText(VS.word, TIME_VIEWS.find(q => q[0] === v)[1]);
+  setProp(VS.said, 'hidden', !g);
   if (g) {
-    VS.rate.textContent = slowSaid(); VS.follow.hidden = A.length < 2 && !g.lock;
+    sayText(VS.rate, slowSaid()); setProp(VS.follow, 'hidden', A.length < 2 && !g.lock);
     const opts = JSON.stringify(A.map(q => [q.id, driveFrom(q)]));
     if (opts !== VS.opts) { VS.opts = opts; VS.sel.replaceChildren(...A.map(q => h('option', { value: q.id }, driveFrom(q)))); }
     VS.sel.value = g.id;

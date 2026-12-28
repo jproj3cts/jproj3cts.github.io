@@ -58,6 +58,8 @@ Nothing is set to where it should end. The servo starts at its offset, the bench
 - **Fast tones** (a 20 MHz PDH modulation, a lock-in's reference) are carried as tones whose amplitudes the loop moves; a mixer brings them down to the error as it does on the bench. Slower tones and noise are signals in time.
 - **Noise** from a [noise source](/jek/docs/jekray/electronics/noise-source/) (added through a [summing junction](/jek/docs/jekray/electronics/summing-junction/) to a drive, say) is played in time as a random signal of its spectrum.
 
+- **Light and drives are of one moment.** Each step is worked out until the light with the drives at its end is the light that puts them there. A gain of 1 or more round a loop far quicker than the steps settles as it does on the bench; it has no delay from the stepping. The delays a loop does have are kept: every pole's lag, and a DAQ's hold from one sample to the next.
+
 The time step is set from the loop's own speed (**Time step** at 0); the run lasts **Loop solved for**. A run that ends while the output is still on its way says it has not settled: raise that time.
 
 ### Where a loop is not solved
@@ -67,7 +69,8 @@ A loop is closed only on signals that are worked out. It is not solved, and the 
 - a photodiode in it reads nothing in the bench's light model (in Rays, one laser's light reaching it by two paths), anywhere the drive takes it;
 - a photodiode's output, or a signal coming into the loop from outside it, is not worked out (clipped upstream with tones too far apart to follow);
 - a block in the loop clips quick tones (a PDH's 20 MHz) too far apart in frequency to follow through one period;
-- its photodiode reads the light through a cavity held on resonance (set the cavity to As built).
+- its photodiode reads the light through a cavity held on resonance (set the cavity to As built);
+- by its loop gain it would oscillate where it ends, quicker than a million steps over **Loop solved for** can follow. The notes give the frequency and the time that would follow it.
 - its photodiode reads light that has come through a cavity and the bench's light model is not the diffracted field. A cavity's storage, its lag and its line are solved only in the diffracted field, so with Gaussian beams or Rays the loop is not solved, and what it drives stays at rest: **Settings › Diffracted field** solves it.
 
 In the run, every block's output is held to its range at each step, as the steady solve holds it: an amplifier's, a TIA's, a photodetector's amplifier, a lock-in's outputs, a DAQ's range, and the servo's own. Quick tones riding on a signal are held with it over their common period.
@@ -80,6 +83,8 @@ Where the run ends, the loop is linearised: the slope of each photodiode's readi
 - the frequency where the phase reaches −180° and the **gain margin**;
 - the noise each source leaves on the error and on the drives, closed loop, $$S_e = |1/(1+L)|^2 S$$ for a source on the error's path.
 
+With **Loop** on Open the gain and the margins are those the loop would have closed, and are labelled so; its error has the bench's own noise and its output none. A loop that oscillates gives no noise figures, which are for one that stands where it ends.
+
 A block held at the end of its range where the run ends passes no small change on (its slope there is none): a servo whose output ends at a rail has its loop open there, and gives no margins. Whether its sign is the wrong one is then read where the run started.
 
 ### Oscillation
@@ -88,19 +93,27 @@ A loop past its gain margin does not settle: its run in time swings, held by the
 
 ## The panel
 
-The readout says when the loop has been **solved in time**: the run is done, whether or not the loop took hold. Where it goes through a cavity, the **Lock** row says whether it did: **Locked** when the laser ends within a linewidth of the cavity's strongest resonance, otherwise how far off the cavity is.
+The readout says when the loop has been **solved in time**: the run is done, whether or not the loop took hold. Where it goes through a cavity, the **Lock** row says whether it did: **Locked** when the loop holds and the laser ends within a linewidth of the cavity's strongest resonance, otherwise why it does not hold or how far off the cavity is. With no cavity the row is there only when the loop does not hold.
 
-It gives the error and the output at the end (their means over the run's last tenth), where each drive stands from rest (a laser's frequency in Hz, a piezo's travel in nm), the margins, the noise left on the error and on each drive, and how long the solve took. As a sweep plays, the loop is solved for its steps one after another; until a step's answer comes the last figures stay, marked as a moment old. **Loop in time** draws the error and the output through the run; **Loop gain** draws $$|L|$$ and its phase against frequency. Both save as PNG or CSV.
+Whether a loop holds is read from its slope where the run ends: how far a small move of the servo's output moves its error, round the light and back. It does not hold when
+
+- there is **no error signal**: moving the output does nothing to the input. The beam is blocked, the photodiode is off the light, or a mixer is given two different frequencies or nothing at one input. A note says which. An error of 0 V is no sign of a lock here, as the error can be nothing else;
+- the error signal over the output's whole range is **below the noise** on the error;
+- the servo's gains are 0, or the loop gain is below 1 at every frequency;
+- the output stands at the end of its range, or the integrator at its limit;
+- the loop oscillates, or is still moving at the end of the run.
+
+It gives the error and the output at the end, their means over the run's last tenth. With another slow drive on the bench, or a loop that oscillates, it gives their means over that drive's cycle or over whole swings, and what they swing between: an integrator's mean error over a cycle is nothing however far the light strays, so the swing is the figure to read. It also gives where each drive stands from rest (a laser's frequency in Hz, a piezo's travel in nm), the margins, the noise left on the error and on each drive, and how long the solve took. As a sweep plays, the loop is solved for its steps one after another; until a step's answer comes the last figures stay, marked as a moment old. **Loop in time** draws the error and the output through the run; **Loop gain** draws $$|L|$$ and its phase against frequency. Both save as PNG or CSV.
 
 ## On the bench
 
 The bench stands where the loop ends: the laser at the frequency or power the servo holds it to, the mirror where its piezo is pushed. The light is drawn there, and every photodetector and screen reads it there. A loop that oscillates is shown over its swing: a photodetector gives its mean and what it swings between. To see the bench unlocked, set the servo's **Loop** to Open; the drives then stand at its **Output offset**.
 
-While the loop is being worked out the bench stands at the last answer (at the offset before there is one), and the photodetector's readout says so.
+While the loop is being worked out the bench stands at the last answer (at the offset before there is one). The photodetector gives its last reading with that loop, and says that the loop is being worked out. It does so at each step of a sweep too, until that step's loop is solved.
 
 **Playing the lock.** In [Slow motion](/jek/docs/jekray/electronics/#on-the-bench), **Follow › Servo lock** plays the solved run from its beginning to where it ends, in 8 s, holds the end for 2 s and starts again. The laser, the mirrors and the light move as the run has them. A scope wired into the loop draws its own record of the run up to that moment, and a line on **Loop in time** marks it. With the diffracted field shown, each of the run's 24 steps waits for its field, once.
 
-**Other drives beside a loop** keep their averages, sidebands and motion. Those slow enough for the loop's steps go through the loop: after the run it is carried on through one cycle of them, and what the servo answers them with goes on its output. So a servo levels out a modulator on its beam, by $$|1/(1+L)|$$ where the modulator is quick and wholly where it is slow. A cycle longer than eight times **Loop solved for** is taken as 32 moments, the loop settled at each. A drive quicker than the loop's steps is there as its sidebands, or at its mean, and the servo's notes say when it is at its mean.
+**Other drives beside a loop** keep their averages, sidebands and motion. They go through the loop, whatever makes them: a generator on a modulator or on the laser's power, a chopper, or a modulator's own Drive and Depth, whose light beats on the photodetector at that frequency. After the run it is carried on through one cycle of them, and what the servo answers them with goes on its output. So a servo leaves $$1/(1+L)$$ of a disturbance. Far below its unity gain it takes the disturbance out. Near its unity gain it still takes some and turns the rest in phase, and with a lag in the loop it can make the swing larger there. Far above, the light is as with no servo. Two disturbances at one frequency add with their phases first. The cycle is stepped through whole, however long it is, in at least 8192 steps, and again until it ends as it began. What is left on the light is then the loop's own lag: with a gain $$k_i$$ behind it, an output that has to swing by $$U$$ at $$f$$ leaves an error of $$2\pi f U / k_i$$. Where a drive is quicker than the run's steps, the cycle is stepped finer, for drives up to thirty times the unity gain frequency. The loop has a drive quicker than that at its mean, and the servo's notes say so for one that comes by a wire.
 
 **Sweeps** show the loop closed at every step, each step's light waiting for its loop.
 
@@ -108,7 +121,7 @@ While the loop is being worked out the bench stands at the last answer (at the o
 
 A tolerance study or the optimiser reads the light with the drives at rest, and its result says so, unless the measure is one of **Servo's loop** under **Measured with**: a photodetector's output voltage or power with the loop closed, or the servo's own output and error. With the servo's **Loop** set to Open none is closed, and these measures are not offered.
 
-In a script, `J.elec.loop('Servo')` returns all of it: the run in time (`t`, `series.e`, `series.u`, each drive's `x`), the loop gain (`f`, `Lre`, `Lim`), `fu`, `pm`, `f180`, `gm`, `osc`, and the noise spectra.
+In a script, `J.elec.loop('Servo')` returns all of it: the run in time (`t`, `series.e`, `series.u`, each drive's `x`), the loop gain (`f`, `Lre`, `Lim`), `fu`, `pm`, `f180`, `gm`, `osc`, the noise spectra, and `hold`: `{ ok: true }`, or `{ ok: false, kind, why }` where the loop does not hold. `old: true` marks figures of the bench a moment before, while the next are worked out.
 
 ## Standing alone
 
@@ -139,6 +152,10 @@ The validation page's three servo cases ([Validation](/jek/tools/jekray-validati
 - **The light crosses the bench at once.** The time light takes to go round the bench is not in the loop: at a metre it is a few nanoseconds, a phase lag of a degree at a megahertz.
 - **Atoms answer at once.** A vapour cell's absorption follows the laser's frequency with no delay of its own (its atoms settle in nanoseconds to microseconds).
 - **A cavity's stored light** (in the diffracted field: a loop through a cavity is solved in no other model) follows the drive as one pole at its half-linewidth: the slow-change limit of its build-up, good while the drive moves little within a linewidth per decay time.
+- **A cycle slower than the run is stepped through in longer steps** (an 8192nd of it, or a 64th of its quickest tone's period). What the loop does quicker than such a step, as when a chopper opens, is settled within the step, and does not show in the servo's waveform over the cycle.
+- **The loop reads the light in straight lines between traces**, a sixteenth of another drive's swing apart at most, and closer where the light is off the line by a hundredth. In the cycle after the run that is a thousandth while there are traces to spare, but not in the diffracted field. With a disturbance on it, the held light's mean and its small ripple are right to a few parts in 10,000 of the light, and to under a hundredth in the diffracted field.
+- **A quick disturbance is left out of the run in time** where it is quicker than the run's steps: the run has it at its mean, and only the cycle after the run follows it. Its tones over a tenth of its strongest set the cycle's steps.
+- **A free-space modulator's own drive** is a sine of the opposite sign to a positive voltage on its input: a generator at the same frequency and 0° works against it. A fibre modulator's has the voltage's sign.
 - **The light is quasi-static**: each step's light is the steady state at that step's drives. A fast tone is carried as a tone whose amplitude moves with the loop, so tones well above the loop's speed and the loop itself must be apart (as a PDH's modulation and its loop are).
 - **The margins and noise spectra are linear about where the run ends.** The run in time is not linearised: capture, losing lock, rails and oscillation are in it.
 - **Standing alone, an integrator with no steady error holds a mean of none.** A real one keeps whatever it had: the smallest steady error would carry it to a rail, and the servo shows that as soon as there is one.

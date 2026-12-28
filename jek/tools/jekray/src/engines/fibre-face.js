@@ -11,7 +11,7 @@ import { beamAt, fanFromGauss, m2Env, srcModes } from '../core/beams-hom.js';
 import { beamOn, benchNms, getEl, lightMode } from '../state/elements.js';
 import { frame, toLocal, toLocalDir, toWorld } from '../core/mask.js';
 import { beamTurn, sameLine } from './beam-cut.js';
-import { addField, addWhole, cellsIn, cellsLit, cutBoth, roundCut, roundShare } from './face-sum.js';
+import { addField, addWhole, cellsIn, cellsLit, cutBoth, roundCut, roundShare, feetOf, footAdd, footHas, footKept } from './face-sum.js';
 import { beamAmp, beamCut, cutBy, lastTrace, polFrame, raysLaunched, rollFrame, sourceLines, throughShare, tipFrame, traceIsBench, traceStoreOn, traceBeingMade, zOf, sourceMw } from './trace.js';
 import { beamFrame } from './phase-screen.js';
 import { QEig, QRot, beamQ, beamQM, cavEventABCD, ccInv, mfree, qThrough } from './cavity.js';
@@ -884,10 +884,12 @@ function qpdReading(el, q4, qI, P, I) {
    quadrant photodiode's four quarters, g (mm) the gap between them (q4, as qpdAdd). In mW:
    { mw, cross (with the beams), mutual (between bundles), q4, byNm: [[nm, mW]], cones }. */
 /* a particle's scattered light on a detector (mW; a QPD's output ch, or the whole disc), as detectorReading adds it */
-export function scatOnDet(el, ch) {
-  if (el.type !== 'detector' || viaCavity(el)) return 0;
-  const S = scatOnDisc(el, pdArea(el), el.qpd ? el.gap : 0);
-  return ch && S.q4 ? qpdOut(S.q4, ch) : S.mw;
+export function scatOnDet(el, ch) { return scatLight(el, ch)[0]; }
+// and with its photocurrent: [mW, mA], each colour at its own responsivity (a QPD's quarters at their colours' together)
+export function scatLight(el, ch) {
+  if (el.type !== 'detector' || viaCavity(el)) return [0, 0];
+  const S = scatOnDisc(el, pdArea(el), el.qpd ? el.gap : 0), mA = S.byNm.reduce((s, [nm, mw]) => s + mw * responsivity(el, nm), 0), mw = ch && S.q4 ? qpdOut(S.q4, ch) : S.mw;
+  return [mw, S.mw ? mA * mw / S.mw : 0];
 }
 export function scatOnDisc(el, F, g = 0) {
   const { a, b, rect } = F, onFace = r => rect ? Math.abs(r.u) <= a && Math.abs(r.v) <= b : r.u * r.u + r.v * r.v <= a * a, area = rect ? 4 * a * b : Math.PI * a * a;
@@ -1019,6 +1021,7 @@ export function groupsOf(arr) {
   return out;
 }
 export const deviceCache = new WeakMap();
+export const READINGS = { n: 0 };           // (how many readings were worked out, for the tests)
 export function deviceMemo(el, fn, tag = '') {
   let M = deviceCache.get(lastTrace);
   if (!M) { M = new Map(); deviceCache.set(lastTrace, M); }
@@ -1027,6 +1030,7 @@ export function deviceMemo(el, fn, tag = '') {
   // sweep keeps its steps' traces: it stands only until an answer comes, answersGen, and is then taken again)
   const c = M.get(key);
   if (c && (!c.late || !STUDY.step && c.gen === answersGen)) return c.v;
+  READINGS.n++;
   const late = answersLate, v = fn();
   M.set(key, { v, late: answersLate !== late, gen: answersGen });
   return v;
@@ -1362,6 +1366,63 @@ export function readingKeep(T, key, { r, twisted }) {
   if (!M) deviceCache.set(T, M = new Map());
   M.set(key, { v: r, late: false, gen: answersGen }); M.set('twisted' + key, { v: twisted, late: false, gen: answersGen });
 }
+/* What the shapes on a photodiode (face-sum.js feetOf) make there, each with itself and with each other: the integral over its
+   active area of one's field times the other's conjugate, as the sum over cells of detectorReading, a set of those that
+   reach one another at a time: [{ on: which shapes, M: x n + y -> [re, im, and on a QPD the same for its quarters] }], y from x on */
+function footPairs(feet, { a, b, rect }, g, qpd) {
+  const in2 = roundCut([{ p: [0, 1, 0], q: [0, 0, 1], r2: a * a }]);
+  return faceGrids(feet, a, arrivalWindow(feet, a, b), 128, 128, b).map(({ G, W, U, V }) => {
+    const n = G.length, nv = V.length, size = U.length * nv, M = new Map();
+    const S = G.map((A, q) => {
+      const I = cellsIn(U, W[q][0], W[q][1]), J = cellsIn(V, W[q][2], W[q][3]), lit = cellsLit(A.cut, U, V, I, J), re = new Float64Array(size), im = new Float64Array(size), on = new Uint8Array(size);
+      arrivalOn(A, U, V, I, J, lit, (i, n0, F) => { for (let j = 0, o = i * nv + J[0]; j < J[1] - J[0]; j++, o++) if (lit[n0 + j]) { on[o] = lit[n0 + j]; re[o] = F[0][j]; im[o] = F[1][j]; } });
+      return { re, im, on, cut: A.cut };
+    });
+    for (let x = 0; x < n; x++) for (let y = x; y < n; y++) M.set(x * n + y, { re: 0, im: 0, qr: qpd ? [0, 0, 0, 0] : null, qi: qpd ? [0, 0, 0, 0] : null });
+    for (let i = 0, o = 0; i < U.length; i++) for (let j = 0; j < nv; j++, o++) {
+      const { x: u, d: du } = U[i], { x: v, d: dv } = V[j], r = Math.sqrt(u * u + v * v), rimBand = Math.sqrt(du * du + dv * dv);
+      if (!rect && r > a + rimBand) continue;
+      const nearRim = !rect && Math.abs(r - a) < rimBand, share = (f, h) => cellShare(cutBoth(nearRim && in2, f, h), u, v, du / 2, dv / 2);
+      let all = nearRim ? -1 : 1;
+      for (let x = 0; x < n; x++) {
+        const A = S[x];
+        if (!A.on[o]) continue;
+        const f = A.on[o] === 2 ? A.cut : null, own = f ? share(f) : all < 0 ? (all = share()) : all;
+        for (let y = x; y < n; y++) {
+          const B = S[y];
+          if (!B.on[o]) continue;
+          const h = B.on[o] === 2 ? B.cut : null, w = (y === x || h === f || !h ? own : !f ? share(h) : share(f, h)) * du * dv;
+          if (!w) continue;
+          const t = M.get(x * n + y), re = w * (A.re[o] * B.re[o] + A.im[o] * B.im[o]), im = y === x ? 0 : w * (A.im[o] * B.re[o] - A.re[o] * B.im[o]);
+          t.re += re; t.im += im;
+          if (qpd) { qpdAdd(t.qr, u, v, re, g, du, dv); if (im) qpdAdd(t.qi, u, v, im, g, du, dv); }
+        }
+      }
+    }
+    return { on: G.map(A => feet.indexOf(A)), M };
+  });
+}
+/* The light of each launch on a photodiode (groupsOf's lists), by the shapes it comes in: [{ G, pw, q4 }] a list, as shares of its
+   laser's power; null for one to be added up as fields, cell by cell: with no such shapes, with more than are worth their
+   pairs, or so nearly dark that what is left of the pairs is their rounding */
+function launchesByFeet(lists, AR, g, qpd) {
+  const ways = lists.map(L => { const F = feetOf(L); return F && { F, key: ['P', AR.a, AR.b, !!AR.rect, qpd ? g : '', ...F.keys].join('|') }; }), times = new Map();
+  ways.forEach((w, i) => w && times.set(w.key, (times.get(w.key) || 0) + lists[i].length));
+  return ways.map((w, i) => {
+    const n = w && w.F.feet.length;
+    if (!w || !footHas(w.key) && n * (n + 1) / 2 > Math.max(10, times.get(w.key))) return null;
+    const c = footAdd(w.F, lists[i].keys()), q4 = qpd ? [0, 0, 0, 0] : null;
+    let pw = 0, most = 0;
+    for (const { on, M } of footKept(w.key, () => footPairs(w.F.feet, AR, g, qpd))) for (let x = 0; x < on.length; x++) for (let y = x; y < on.length; y++) {
+      const C = c.get(on[x]), D = c.get(on[y]), m = M.get(x * on.length + y), two = y === x ? 1 : 2;
+      const cr = two * (C[0] * D[0] + C[1] * D[1] + C[2] * D[2] + C[3] * D[3]), ci = y === x ? 0 : two * (C[1] * D[0] - C[0] * D[1] + C[3] * D[2] - C[2] * D[3]);
+      pw += cr * m.re - ci * m.im;
+      if (y === x) most += cr * m.re;
+      if (q4) for (let q = 0; q < 4; q++) q4[q] += cr * m.qr[q] - ci * m.qi[q];
+    }
+    return n > 1 && pw < 1e-9 * most ? null : { G: lists[i], pw, q4 };
+  });
+}
 /* What a photodiode sees, and what its amplifier makes of it */
 export function detectorReading(el) {
   return deviceMemo(el, () => {
@@ -1394,49 +1455,52 @@ export function detectorReading(el) {
     // it lies there, the rest to the gap)
     const qpd = !!el.qpd, g = qpd ? el.gap : 0, Q4 = qpd ? [0, 0, 0, 0] : null, QI = qpd ? [0, 0, 0, 0] : null;
     if (F) {
-      const R = responsivity(el, F.nm || benchNms()[0]);
-      P = F.mw; I = F.mw * R;
-      if (qpd) for (let n = 0; n < 4; n++) { Q4[n] = (F.q4 ? F.q4[n] : 0); QI[n] = Q4[n] * R; }
+      const mA = L => (L || []).reduce((s, [nm, mw]) => s + mw * responsivity(el, nm), 0);
+      P = F.mw; I = mA(F.byNm);
+      if (qpd) for (let n = 0; n < 4; n++) { Q4[n] = (F.q4 ? F.q4[n] : 0); QI[n] = F.q4Nm ? mA(F.q4Nm[n]) : 0; }
     }
     let SCA = null;
     // (each launch's arrivals that reach one another, on a grid as fine as the smallest of them needs where it lands)
-    if (mode === 'gauss') for (const { G, W, U, V } of groupsOf(faceArrivals(el)).flatMap(L => faceGrids(L, a, arrivalWindow(L, a, b), 128, 128, b))) {
-      let pw = 0;
-      const q4 = qpd ? [0, 0, 0, 0] : null;
-      // (light cut on its way is lit by its share of each cell across a cut's edge (arrivalField): the disc's own rim then
-      // likewise, so a cut the size of the disc, its housing's bore, is the disc's rim and not a ring of half-lit cells)
-      // each cell by the share of it the light reaches: inside the disc's rim and through each arrival's cuts (cellShare,
-      // smooth as an edge moves). Two cuts overlap only where both let light through, so their fields interfere over that
-      // share alone. A cut whose edge is the disc's rim (its housing's bore) is that rim, once
-      // (a rectangle's edges are its grid's own, so no cell of it is crossed by them)
-      // So: what lights a whole cell adds up there (E), and a cell an edge crosses has besides a list of the arrivals cut
-      // in it (part), each with its field
-      const in2 = roundCut([{ p: [0, 1, 0], q: [0, 0, 1], r2: a * a }]), nv = V.length, E = Array.from({ length: 4 }, () => new Float64Array(U.length * nv)), part = new Map();
-      G.forEach((A, q) => {
-        const I = cellsIn(U, W[q][0], W[q][1]), J = cellsIn(V, W[q][2], W[q][3]), lit = cellsLit(A.cut, U, V, I, J);
-        arrivalOn(A, U, V, I, J, lit, (i, n0, F) => {
-          const o = i * nv + J[0], nj = J[1] - J[0];
-          if (A.fieldAt || A.J[0] || A.J[1]) addWhole(F[0], F[1], lit, n0, nj, E[0], E[1], o);
-          if (A.fieldAt || A.J[2] || A.J[3]) addWhole(F[2], F[3], lit, n0, nj, E[2], E[3], o);
-          for (let q = 0; q < nj; q++) if (lit[n0 + q] === 2) { let L = part.get(o + q); if (!L) part.set(o + q, L = []); L.push({ f: A.cut, e: [F[0][q], F[1][q], F[2][q], F[3][q]] }); }
+    const lists = mode === 'gauss' ? groupsOf(faceArrivals(el)) : [], byFeet = launchesByFeet(lists, AR, g, qpd);
+    for (const { G, W, U, V, pw: pw0, q4: q40 } of lists.flatMap((L, i) => (byFeet[i] ? [byFeet[i]] : faceGrids(L, a, arrivalWindow(L, a, b), 128, 128, b)))) {
+      let pw = pw0 || 0;
+      const q4 = q40 || (qpd ? [0, 0, 0, 0] : null);
+      if (pw0 === undefined) {
+        // (light cut on its way is lit by its share of each cell across a cut's edge (arrivalField): the disc's own rim then
+        // likewise, so a cut the size of the disc, its housing's bore, is the disc's rim and not a ring of half-lit cells)
+        // each cell by the share of it the light reaches: inside the disc's rim and through each arrival's cuts (cellShare,
+        // smooth as an edge moves). Two cuts overlap only where both let light through, so their fields interfere over that
+        // share alone. A cut whose edge is the disc's rim (its housing's bore) is that rim, once
+        // (a rectangle's edges are its grid's own, so no cell of it is crossed by them)
+        // So: what lights a whole cell adds up there (E), and a cell an edge crosses has besides a list of the arrivals cut
+        // in it (part), each with its field
+        const in2 = roundCut([{ p: [0, 1, 0], q: [0, 0, 1], r2: a * a }]), nv = V.length, E = Array.from({ length: 4 }, () => new Float64Array(U.length * nv)), part = new Map();
+        G.forEach((A, q) => {
+          const I = cellsIn(U, W[q][0], W[q][1]), J = cellsIn(V, W[q][2], W[q][3]), lit = cellsLit(A.cut, U, V, I, J);
+          arrivalOn(A, U, V, I, J, lit, (i, n0, F) => {
+            const o = i * nv + J[0], nj = J[1] - J[0];
+            if (A.fieldAt || A.J[0] || A.J[1]) addWhole(F[0], F[1], lit, n0, nj, E[0], E[1], o);
+            if (A.fieldAt || A.J[2] || A.J[3]) addWhole(F[2], F[3], lit, n0, nj, E[2], E[3], o);
+            for (let q = 0; q < nj; q++) if (lit[n0 + q] === 2) { let L = part.get(o + q); if (!L) part.set(o + q, L = []); L.push({ f: A.cut, e: [F[0][q], F[1][q], F[2][q], F[3][q]] }); }
+          });
         });
-      });
-      for (let i = 0, o = 0; i < U.length; i++) for (let j = 0; j < nv; j++, o++) {
-        const { x: u, d: du } = U[i], { x: v, d: dv } = V[j], r = Math.sqrt(u * u + v * v), rimBand = Math.sqrt(du * du + dv * dv), L = part.get(o);
-        if (!rect && r > a + rimBand || !L && !E[0][o] && !E[1][o] && !E[2][o] && !E[3][o]) continue;
-        const nearRim = !rect && Math.abs(r - a) < rimBand, share = (f, h) => cellShare(cutBoth(nearRim && in2, f, h), u, v, du / 2, dv / 2);
-        const e0 = E[0][o], e1 = E[1][o], e2 = E[2][o], e3 = E[3][o], whole = e0 * e0 + e1 * e1 + e2 * e2 + e3 * e3;
-        let c = whole && (nearRim ? share() : 1) * whole;
-        if (L) for (let x = 0; x < L.length; x++) {
-          const { f, e } = L[x], own = share(f);
-          if (!own) continue;
-          c += own * (e[0] * e[0] + e[1] * e[1] + e[2] * e[2] + e[3] * e[3] + 2 * (e[0] * e0 + e[1] * e1 + e[2] * e2 + e[3] * e3));
-          for (let y = x + 1; y < L.length; y++) { const h = L[y].e; c += 2 * (L[y].f === f ? own : share(f, L[y].f)) * (e[0] * h[0] + e[1] * h[1] + e[2] * h[2] + e[3] * h[3]); }
+        for (let i = 0, o = 0; i < U.length; i++) for (let j = 0; j < nv; j++, o++) {
+          const { x: u, d: du } = U[i], { x: v, d: dv } = V[j], r = Math.sqrt(u * u + v * v), rimBand = Math.sqrt(du * du + dv * dv), L = part.get(o);
+          if (!rect && r > a + rimBand || !L && !E[0][o] && !E[1][o] && !E[2][o] && !E[3][o]) continue;
+          const nearRim = !rect && Math.abs(r - a) < rimBand, share = (f, h) => cellShare(cutBoth(nearRim && in2, f, h), u, v, du / 2, dv / 2);
+          const e0 = E[0][o], e1 = E[1][o], e2 = E[2][o], e3 = E[3][o], whole = e0 * e0 + e1 * e1 + e2 * e2 + e3 * e3;
+          let c = whole && (nearRim ? share() : 1) * whole;
+          if (L) for (let x = 0; x < L.length; x++) {
+            const { f, e } = L[x], own = share(f);
+            if (!own) continue;
+            c += own * (e[0] * e[0] + e[1] * e[1] + e[2] * e[2] + e[3] * e[3] + 2 * (e[0] * e0 + e[1] * e1 + e[2] * e2 + e[3] * e3));
+            for (let y = x + 1; y < L.length; y++) { const h = L[y].e; c += 2 * (L[y].f === f ? own : share(f, L[y].f)) * (e[0] * h[0] + e[1] * h[1] + e[2] * h[2] + e[3] * h[3]); }
+          }
+          if (!c) continue;
+          c *= du * dv;
+          pw += c;
+          if (q4) qpdAdd(q4, u, v, c, g, du, dv);
         }
-        if (!c) continue;
-        c *= du * dv;
-        pw += c;
-        if (q4) qpdAdd(q4, u, v, c, g, du, dv);
       }
       const k = G[0].b.lmw, mw = pw * k, R = responsivity(el, G[0].nm);
       P += mw; I += mw * R;

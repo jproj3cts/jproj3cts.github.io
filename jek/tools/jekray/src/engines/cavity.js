@@ -383,19 +383,28 @@ function thinLoop(beams, path, hit, p) {
 export function cavLoops(beams) {
   const kids = new Map(), found = new Map();
   beams.forEach((b, i) => { if (b.parent !== undefined && b.parent !== null && b.parent >= 0) { if (!kids.has(b.parent)) kids.set(b.parent, []); kids.get(b.parent).push(i); } });
+  // (each event's key worked out once, and told from the rest by a number: a cavity's light comes by the same few again and again)
+  const names = [], num = new Map(), at = new Int32Array(beams.length).fill(-1), SRC = -2;
+  const keyOf = j => {
+    if (at[j] !== -1) return at[j];
+    const k = cavKey(beams[j].ev); if (k === 'src') return (at[j] = SRC);
+    let n = num.get(k); if (n === undefined) { num.set(k, n = names.length); names.push(k); }
+    return (at[j] = n);
+  };
   beams.forEach((b, i) => {
     if (kids.has(i)) return;
-    const path = []; for (let j = i; j !== null && j !== undefined && j >= 0; j = beams[j].parent) path.unshift(j);
-    const keys = path.map(j => cavKey(beams[j].ev));
+    const path = []; for (let j = i; j !== null && j !== undefined && j >= 0; j = beams[j].parent) path.push(j);
+    path.reverse();
+    const keys = path.map(keyOf);
     for (let p = 1; 2 * p <= keys.length; p++) {
       let hit = -1;
       for (let s0 = 1; s0 + 2 * p <= keys.length && hit < 0; s0++) {
         let ok = true;
-        for (let j = 0; j < p && ok; j++) if (keys[s0 + j] !== keys[s0 + p + j] || keys[s0 + j] === 'src') ok = false;
+        for (let j = 0; j < p && ok; j++) if (keys[s0 + j] !== keys[s0 + p + j] || keys[s0 + j] === SRC) ok = false;
         if (ok) hit = s0;
       }
       if (hit < 0) continue;
-      const cyc = keys.slice(hit, hit + p);
+      const cyc = keys.slice(hit, hit + p).map(k => names[k]);
       // the faces of one lens, window or prism, uncoated: the light inside comes back weaker each time
       // round, a ghost and not a resonator. Solved as a cavity its mode would stand in for the
       // beam going through (a 3 mm cavity's narrow waist after a germanium lens, say); a coated
@@ -406,7 +415,7 @@ export function cavLoops(beams) {
       // same cavity on a branch of their own, and each is solved on its own
       const key = canon + '#' + path[hit];
       // the path that stays in the loop longest: it has the round trips the losses are read from
-      let reps = 0; while (hit + (reps + 1) * p <= keys.length && keys.slice(hit + reps * p, hit + (reps + 1) * p).join('|') === cyc.join('|')) reps++;
+      let reps = 0; while (hit + (reps + 1) * p <= keys.length && keys.slice(hit + reps * p, hit + (reps + 1) * p).every((k, j) => k === keys[hit + j])) reps++;
       const had = found.get(key);
       if (!had || reps > had.reps) found.set(key, { canon, path, s: hit, p, kids, reps });
       break;
@@ -793,6 +802,19 @@ export function* cavSteady(inst, beams, b, decision0, eng) {
   // a loop whose pilot misses itself: the field walks with it each round trip (only the 2D field can)
   const miss = eng === '2d' ? cavMiss(beams[path[s]], beams[path[s + p]]) : null;
   const ctx = { eng, steps, gamma, miss: miss && miss.size > 1e-9 ? miss : null };
+  // (the laser and a modulator's sidebands go round one loop as one shape of light: the round trip is the same but for the one
+  // complex factor gamma, so a space solved for one of them is every other's, its H times the ratio of the two. The round
+  // engine alone: on the 2D one each point carries its own polarisation, the factor in it)
+  const spaces = gamma && lastTrace && (cavSpaces.get(lastTrace) || (cavSpaces.set(lastTrace, []), cavSpaces.get(lastTrace)));
+  if (spaces) {
+    const had = spaces.find(S => sameLaunch(S.b, b) && sameTrips(S.steps, steps));
+    if (had) {
+      const g = had.ctx.gamma, a = cavC.abs2(g), k = [(gamma[0] * g[0] + gamma[1] * g[1]) / a, (gamma[1] * g[0] - gamma[0] * g[1]) / a];
+      const H = had.H.map(row => row && row.map(c => c && cavC.mul(c, k)));
+      return cavScanned({ ctx: { ...had.ctx, gamma }, Q: had.Q, H, m: had.m, beta: had.beta }, had.nS);
+    }
+  }
+  const asked = spaces && steps.map(st => ({ ...st }));       // (as they were asked for: a round trip settles their grids)
   // a first round trip settles every surface's grid
   const gSave = ctx.gamma; ctx.gamma = null;
   const Tb = yield* cavRoundTrip(ctx, b);
@@ -833,7 +855,26 @@ export function* cavSteady(inst, beams, b, decision0, eng) {
     if (hn < 1e-9 * beta) break;
     Q.push(cavLin(v, [[[1 / hn, 0], v]]));
   }
-  return { ctx, Q, H, m, beta, ...cavScan(H, m, beta, accN(2048, 512, 8192, 'cav')) };     // (at the bench's accuracy)
+  const nS = accN(2048, 512, 8192, 'cav');                 // (at the bench's accuracy)
+  if (spaces && cavC.abs2(gamma) > 0) spaces.push({ b, steps: asked, ctx, Q, H, m, beta, nS });
+  return cavScanned({ ctx, Q, H, m, beta }, nS);
+}
+const cavSpaces = new WeakMap();             // trace -> the Krylov spaces solved on it (cavSteady)
+/* the same value, or the same numbers in the same places; anything else counts as different */
+const sameValue = (a, b) => Object.is(a, b) || (!!a && !!b && ((Array.isArray(a) && Array.isArray(b)) || (a instanceof Float64Array && b instanceof Float64Array)) && a.length === b.length && a.every((v, i) => sameValue(v, b[i])));
+const sameProps = (a, b, but) => { const K = Object.getOwnPropertyNames(a); return K.length === Object.getOwnPropertyNames(b).length && K.every(k => (but && but(k)) || sameValue(a[k], b[k])); };
+const sameLaunch = (a, b) => a === b || sameProps(a, b);
+const sameTrips = (A, B) => A.length === B.length && A.every((a, i) => {
+  const b = B[i], d = a.decision, e = b.decision;
+  return a.len === b.len && a.tNext === b.tNext && (d === e || (!!d && !!e && sameProps(d, e))) && (a.ev === b.ev || sameProps(a.ev, b.ev));
+});
+/* ...with its resonances (scan, dLock, Plock) worked out when they are first asked for: thousands of solves, and a loop held
+   where the laser stands, a servo's lock, asks for none of them */
+function cavScanned(res, nS) {
+  let R = null; const of = () => R || (R = cavScan(res.H, res.m, res.beta, nS));
+  res.at = cavAtOf(res.H, res.m, res.beta); res.P0 = res.at(0).P;
+  for (const k of ['scan', 'dLock', 'Plock']) Object.defineProperty(res, k, { enumerable: true, get: () => of()[k] });
+  return res;
 }
 /* a solved loop's power over one free spectral range, in nS steps, and its strongest resonance found finely */
 function cavScan(H, m, beta, nS) {

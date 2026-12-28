@@ -148,6 +148,18 @@ for (const keeps of [false, true]) test('Undo past another bench gives back that
   assert.equal(X(C.v[C.head()]), 1); assert.ok(inHistory(C).includes(6), 'the newer one is kept: ' + inHistory(C));
   A.stop();
 });
+for (const keeps of [false, true]) test('another cloud bench opened in its place: the last changes go up to their own, and Undo has the link back; a newer version of the same one sends nothing' + (keeps ? ', by the API' : ''), async () => {
+  const C = cloud(T(1), keeps), A = tab(C), before = placeNow(); await A.s.leaseRenew(); await new Promise(r => setTimeout(r, 20));
+  A.edit(2); A.text = T(50); A.s.leave(T(2), 'B', 'other');
+  assert.equal(A.link.id, 'b', 'the app gives the other one\u2019s link next'); await new Promise(r => setTimeout(r, 20));
+  A.s.relink(A.s.linked({ id: 'other', version: 1, name: 'Other', dirty: false }));
+  assert.equal(X(C.v[C.head()]), 2); assert.equal(C.puts.length, 1); assert.notEqual(placeNow(), before);
+  A.text = T(2); A.s.backTo(before); assert.equal(A.link.id, 'b'); assert.equal(A.link.dirty, false); assert.equal(A.link.version, C.head());
+  A.edit(3); A.s.leave(T(3), 'B', 'b'); A.s.leave(T(3), 'B', true); await new Promise(r => setTimeout(r, 20)); assert.equal(C.puts.length, 1);
+  // offline: nothing is said to have gone
+  C.offline = true; A.s.leave(T(3), 'B', 'other'); await new Promise(r => setTimeout(r, 20)); assert.match(A.toasts.at(-1), /did not reach the cloud/); assert.equal(X(C.v[C.head()]), 2);
+  A.stop();
+});
 for (const keeps of [false, true]) test('someone else\u2019s lease: nothing saved, the work goes on; taken over, theirs is kept under their name' + (keeps ? ', by the API' : ''), async () => {
   const C = cloud(T(1), keeps), A = tab(C), sam = { id: 'sam', name: 'Sam' };
   C.lease = sam; await A.s.leaseRenew(); A.edit(2);

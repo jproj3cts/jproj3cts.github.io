@@ -21,8 +21,9 @@ import { popRunGen } from '../engines/beam-tree.js';
 import { changed, partsListMenu } from './actions.js';
 import { checkpoint, selectEl } from './tabs.js';
 import { scheduleSave } from '../io/autosave.js';
-import { cavByTrace, fieldWorker, fwDrop, fwRequest } from '../page/workers.js';
+import { cavByTrace, fieldWorker, fwDrop, fwGiveUp, fwRequest } from '../page/workers.js';
 import { deg } from '../core/maths.js';
+import { sayText } from './say.js';
 
 /* A card with nothing solved yet starts a field run of the bench in the background, in
    slices, and the panels refresh when it is done */
@@ -48,9 +49,10 @@ export function cavityLater() {
     fwRequest('cavity', 'cavity').then(o => {
       // (answered, not replaced: what it found for each cavity asked about kept with the trace, the reason for one it did not solve)
       if (o && o.none) { const why = new Map(o.none); if (job.trace === lastTrace) for (const [k, w] of why) cavNone.set(k, { trace: lastTrace, why: w }); const M = cavByTrace.get(job.trace) || new Map(); for (const id of asked) if (!M.has(id)) M.set(id, { none: why.get(id) || 'faint' }); cavByTrace.set(job.trace, M); }
-      if (cavJob === job) { job.done = true; syncPanel(); if (job.trace !== lastTrace) cavityLater(); }
+      if (cavJob === job) { job.done = true; hooks.answered(); if (job.trace !== lastTrace) cavityLater(); }
     })
-      .catch(() => { if (cavJob === job) cavJob = null; cavityLater(); });
+      // (whatever went wrong, the worker is not asked again: solved here, or, that failing too, left)
+      .catch(err => { fwGiveUp(err); if (cavJob === job) { cavJob = null; cavityLater(); } });
     return;
   }
   const gen = popRunGen(lastTrace.beams, allSources(), {});
@@ -114,7 +116,7 @@ function cavityCard(c) {
     // (the cavity as the trace on show has it: a mirror moved is the same loop, with a length and a mode of its own)
     c = findCavities().find(q => q.id === c.id) || c;
     const title = c.name + ': ' + (c.kind === 'linear' ? 'linear, ' : 'ring, ') + c.names.join(' \u2192 ') + (c.kind === 'ring' ? ' \u2192 ' + c.names[0] : '');
-    if (head.textContent !== title) head.textContent = title;
+    if (head.textContent !== title) sayText(head, title);
     let S = cavSolved.get(c.id);
     if (S && S.trace !== lastTrace) S = null;
     const laser = lasing(c), bare = c.gained !== 1 ? ', without the gain' : '';
@@ -197,7 +199,7 @@ function cavityCard(c) {
       // (lossy modes are not square to one another: each share is its own overlap, not a part of one whole)
       if (ms.reduce((a, md) => a + md.share, 0) > 1.0005) modesBox.append(h('p', { class: 'note' }, 'With losses at the edges the modes overlap one another, so these can add to more than 100%.'));
     }
-    note.textContent = 'Found from the light\u2019s own path: the run of surfaces that repeats. Its mode is the Gaussian its round trip reproduces, in the bench plane and out of it; the field inside is the sum of every round trip, solved at once, so the screens outside see what a real cavity sends them (the reflected light cancelling on resonance, the transmitted light built up). The plot is the circulating power against the laser\u2019s frequency over one free spectral range: the tall peaks are its fundamental mode, the small ones the higher modes a mismatched or misaligned input also excites. Scroll on it to zoom in on a line. The modes are the cavity\u2019s own, found from its round trip as Fox and Li found them: each with its loss per round trip (mirrors, and whatever its edges cut away) and its frequency from the strongest line, for those the input excites.';
+    sayText(note, 'Found from the light\u2019s own path: the run of surfaces that repeats. Its mode is the Gaussian its round trip reproduces, in the bench plane and out of it; the field inside is the sum of every round trip, solved at once, so the screens outside see what a real cavity sends them (the reflected light cancelling on resonance, the transmitted light built up). The plot is the circulating power against the laser\u2019s frequency over one free spectral range: the tall peaks are its fundamental mode, the small ones the higher modes a mismatched or misaligned input also excites. Scroll on it to zoom in on a line. The modes are the cavity\u2019s own, found from its round trip as Fox and Li found them: each with its loss per round trip (mirrors, and whatever its edges cut away) and its frequency from the strongest line, for those the input excites.');
   };
   bindSync(cv, refresh);
   return box;
@@ -323,7 +325,7 @@ export function renderOverview() {
       bindSync(s, () => { const c = col[el.type] || (el.type === 'draw' ? (el.stroke !== 'none' ? el.stroke : el.fill !== 'none' ? el.fill : '#9aa4ab') : el.colour); if (c !== was) s.style.background = was = c; });
       return s;
     };
-    const named = el => { const s = h('span', { class: 'nm' }); bindSync(s, () => { if (s.textContent !== el.name) s.textContent = el.name; }); return s; };
+    const named = el => { const s = h('span', { class: 'nm' }); bindSync(s, () => { if (s.textContent !== el.name) sayText(s, el.name); }); return s; };
     // with several benches, a tab for each (the one on show first, and chosen when it changes): the parts of the one chosen
     const multi = project.benches.length > 1;
     if (listShown !== curBench().id) { listShown = curBench().id; listTab = curBench().id; }

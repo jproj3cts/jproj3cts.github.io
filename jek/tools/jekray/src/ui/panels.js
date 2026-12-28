@@ -17,9 +17,10 @@ import { FIBRE_NG } from '../core/coherence.js';
 import { PULSE_SAMPLES, applyPulse, fibreDisp, fibreGDD, fibreGamma, pulseDnu } from '../core/pulses.js';
 import { deg } from '../core/maths.js';
 import { nextName, normCoat, project, typeLabel } from '../state/project.js';
-import { COAT_MATERIALS, MIRROR_METALS, PROTECTED, coatPreset, mirrorR, protectedCoat, qwot, stackAmp } from '../../../shared/core/coatings.js';
+import { MIRROR_METALS, PROTECTED, chosenLayer, coatPreset, layerChoice, layerChoices, layerN, mirrorR, protectedCoat, qwot, stackAmp, withFilms } from '../../../shared/core/coatings.js';
 import { MIRROR_SUB, mirrorCoatAmps } from '../core/mirror-coat.js';
 import { cabs2 } from '../../../shared/core/numeric.js';
+import { indexNotes } from '../../../shared/core/film.js';
 import { filmSubCost } from '../../../shared/core/coatdesign.js';
 import { METAL_NAMES } from '../../../shared/core/metals.js';
 import { hooks } from '../core/hooks.js';
@@ -56,6 +57,7 @@ import { exportScreen } from '../io/layout.js';
 import { acctMark } from '../../../shared/ui/pro.js';
 import { modReadoutSection } from '../io/mods.js';
 import { fibreBendDb } from '../core/bend.js';
+import { sayText, setProp } from './say.js';
 
 function drawPulse(cv, el, view) {
   const dpr = window.devicePixelRatio || 1, w = cv.clientWidth || 280, hgt = 160;
@@ -461,7 +463,7 @@ function aberReadout(el, A) {
 function plotNone(cv, note, why) {
   const frame = cv.parentElement;
   if (!cv._none) frame.before(cv._none = h('p', { class: 'rt-plotnone' }));
-  cv._none.hidden = !why; frame.hidden = !!why; cv._none.textContent = why; note.textContent = '';
+  setProp(cv._none, 'hidden', !why); setProp(frame, 'hidden', !!why); sayText(cv._none, why); sayText(note, '');
 }
 function drawAberPlot(cv, note, el) {
   plotNone(cv, note, '');
@@ -523,7 +525,7 @@ function drawAberPlot(cv, note, el) {
   c.restore();
   drawAxes(c, Ar, [xa, xb], [ya, yb], sx, sy);
   updateSyncButtons();
-  note.textContent = text;
+  sayText(note, text);
 }
 
 function drawRayPlot(cv, note, el) {
@@ -601,10 +603,10 @@ function drawRayPlot(cv, note, el) {
   // (the words give a length in the unit its axis is in; the CSV keeps to mm)
   const inUnit = (t, s, a, b) => (s.kind === 'len' ? t.replace(/\(mm\)$/, '(' + axisUnit('len', a, b) + ')') : t);
   const nRays = rayCount(pts.map(q => q[2]));                  // (an unpolarised ray's s and p halves are one ray, as the Readout counts it)
-  note.textContent = inUnit(yl, sy, ya, yb) + ' against ' + inUnit(xl, sx, xa, xb) + ', ' + nRays + (nRays === 1 ? ' ray' : ' rays') +
+  sayText(note, inUnit(yl, sy, ya, yb) + ' against ' + inUnit(xl, sx, xa, xb) + ', ' + nRays + (nRays === 1 ? ' ray' : ' rays') +
     (st.mixed && vs(el).rayView === 'wave' ? ', ' + (+st.nm.toPrecision(6)) + ' nm only' : '') + '.' +
     (vs(el).rayView === 'spot' ? (all.some(t => t.z) ? ' Every ray is traced exactly in 3D, up and down as across, so the spot shows the aberrations as they are.'
-      : ' Every ray lands at the beam height: give a source a pattern across the beam (a cross, a grid or hexapolar rings, with the 3D view on) to spread them up and down.') : '');
+      : ' Every ray lands at the beam height: give a source a pattern across the beam (a cross, a grid or hexapolar rings, with the 3D view on) to spread them up and down.') : ''));
 }
 
 /* a part's data saved from beside a plot's own PNG and CSV: the same small button, in words that say it is not this
@@ -651,14 +653,14 @@ export function setCoating(el, holder, v) {
   if (v === 'hr') { const nm = benchNms()[0]; holder.coat = normCoat({ mode: 'band', R: 99.9, lo: Math.round(nm * 0.85), hi: Math.round(nm * 1.15), label: 'Dielectric HR' }); return; }
   holder.coat = normCoat({ mode: v, R: v === 'ar' ? 0.5 : keep.R, design: keep.design, layers: keep.layers,
     lo: keep.lo, hi: keep.hi, label: keep.label });     // no src: a stack chosen plainly is this face's own, to edit
-  if (v === 'stack' && !holder.coat.layers.length) holder.coat.layers = coatPreset('mgf2', holder.coat.design);
+  if (v === 'stack' && !holder.coat.layers.length) holder.coat.layers = withFilms(coatPreset('mgf2', holder.coat.design), holder.coat.design);
 }
 /* A mirror's coating (core/mirror-coat.js), as rows of its table: the choice, then what it reflects. Set by hand (no
    coating: its reflectance and what it passes, the same at every wavelength), a protected metal, a dielectric mirror
    (over a band, or a stack of its own), or a coating from JEKfilm. What the chosen coating takes (its layers, its band)
    follows the table, as a lens face's does: mirrorCoatDetail. */
 export function mirrorCoatRows(el) {
-  const nm = benchNms()[0], hr = () => normCoat({ mode: 'stack', design: Math.round(nm), label: 'Dielectric mirror', layers: coatPreset('hr', Math.round(nm)) });
+  const nm = benchNms()[0], hr = () => normCoat({ mode: 'stack', design: Math.round(nm), label: 'Dielectric mirror', layers: withFilms(coatPreset('hr', Math.round(nm)), Math.round(nm)) });
   const prot = () => { const c = el.coat; if (!c || c.src || c.mode !== 'stack') return null; const m = Object.keys(PROTECTED).find(k => PROTECTED[k] === c.label); return m ? 'prot:' + m : null; };
   const opts = [['hand', 'Set by hand'], ...Object.entries(PROTECTED).map(([m, n]) => ['prot:' + m, n]), ['hr', 'Dielectric HR (over a band)'], ['stack', 'Thin-film stack'],
     ['design', 'Design a coating\u2026'], ...filmOptions(el.coat ? el : null), ...(hooks.filmFileOn ? [['filmfile', 'A coating from a file (.coat)\u2026']] : [])];
@@ -711,6 +713,7 @@ export function coatingRows(el, holder, label, opts = {}) {
   if (holder.coat.src) box.append(filmNote(holder));
   else if (holder.coat.mode === 'stack') box.append(stackRows(el, holder));
   const sn = holder.coat.mode === 'stack' ? filmSubNote(el, holder) : null; if (sn) box.append(sn);
+  if (holder.coat.mode === 'stack') box.append(...indexNote(holder.coat));
   return box;
 }
 
@@ -721,6 +724,12 @@ function faceGlass(el, holder) {
   if (el.type !== 'lens') return el.material || null;
   const i = el.surfaces.indexOf(holder), m = el.materials || [];
   return i === 0 ? m[0] || null : i === el.surfaces.length - 1 ? m[m.length - 1] || null : null;
+}
+/* what a stack's indices are: which layers have one at every wavelength, a film whose table the bench's light is beyond,
+   and where the films' own are from */
+function indexNote(coat) {
+  const nms = benchNms(), N = indexNotes(coat.layers, nms.length ? [{ word: 'the light on this bench', lo: Math.min(...nms), hi: Math.max(...nms) }] : []), say = (t, cls) => h('p', { class: 'note' + (cls || ''), style: 'margin-top:0.4rem' }, t);
+  return [...N.beyond.map(t => say(t, ' rt-filmbeyond')), ...(N.fixed ? [say(N.fixed, ' rt-filmfixed')] : []), ...(N.sources.length ? [say('Published films. ' + N.sources.join(' ') + ' A coater\u2019s own films will differ.', ' rt-filmsource')] : [])];
 }
 function filmSubNote(el, holder) {
   const c = holder.coat, g = faceGlass(el, holder);
@@ -755,7 +764,7 @@ function stackRows(el, holder) {
   pre.addEventListener('change', () => {
     if (!pre.value) return;
     checkpoint();
-    coat.layers = coatPreset(pre.value, coat.design);
+    coat.layers = withFilms(coatPreset(pre.value, coat.design), coat.design);
     changed(true);
   });
   box.append(h('div', { class: 'rt-rows' },
@@ -764,30 +773,27 @@ function stackRows(el, holder) {
 
   coat.layers.forEach((L, k) => {
     const sel = h('select', { id: 'rtf' + (setFid(fid + 1)) });
-    for (const [v, t] of COAT_MATERIALS) sel.append(h('option', { value: String(+v) }, t));
-    if (!L.metal && !COAT_MATERIALS.some(m => Math.abs(+m[0] - L.n) < 1e-9)) {
-      sel.append(h('option', { value: String(+L.n) }, 'n = ' + (+L.n.toPrecision(4))));
-    }
+    for (const [v, t] of layerChoices(L, coat.layers, coat.design)) sel.append(h('option', { value: v }, t));
     // a metal (core/metals.js: absorbing, its measured index at each wavelength)
     for (const [m, name] of Object.entries(METAL_NAMES)) sel.append(h('option', { value: 'metal:' + m }, name + ' (metal)'));
-    sel.value = L.metal ? 'metal:' + L.metal : String(+L.n);
+    sel.value = layerChoice(L, coat.layers);
     sel.addEventListener('change', () => {
       checkpoint();
-      if (sel.value.startsWith('metal:')) { if (!L.metal) L.d = 100; L.metal = sel.value.slice(6); }
-      else { if (L.metal) L.d = qwot(+sel.value, coat.design); L.n = +sel.value; delete L.metal; }
+      if (sel.value.startsWith('metal:')) { if (!L.metal) L.d = 100; L.metal = sel.value.slice(6); delete L.mat; }
+      else coat.layers[k] = chosenLayer(L, sel.value, coat.layers, coat.design);
       changed(true);
     });
     const row = h('div', { class: 'rt-rows rt-layer' },
       h('div', { class: 'rt-f' }, h('label', { for: sel.id }, 'Layer ' + (k + 1) + ' material'), sel),
       param('Thickness (nm)', el, base + '.layers.' + k + '.d'),
       h('div', { class: 'rt-inline wide' },
-        L.metal ? null : h('button', { class: 'rt-link', type: 'button', onclick: () => { checkpoint(); L.d = qwot(L.n, coat.design); changed(true); } }, 'Quarter wave'),
+        L.metal ? null : h('button', { class: 'rt-link', type: 'button', onclick: () => { checkpoint(); L.d = qwot(layerN(L, coat.design), coat.design); changed(true); } }, 'Quarter wave'),
         h('button', { class: 'rt-link', type: 'button', onclick: () => { checkpoint(); coat.layers.splice(k, 1); changed(true); } }, 'Remove')));
     box.append(row);
   });
   box.append(h('div', { class: 'rt-inline', style: 'margin-top:0.4rem' },
     h('button', { class: 'rt-link', type: 'button', onclick: () => {
-      checkpoint(); coat.layers.push({ n: 1.38, d: qwot(1.38, coat.design) }); changed(true);
+      checkpoint(); coat.layers.push(...withFilms(coatPreset('mgf2', coat.design), coat.design)); changed(true);
     } }, 'Add a layer')));
 
   const note = h('p', { class: 'note', style: 'margin-top:0.5rem' });
@@ -796,8 +802,8 @@ function stackRows(el, holder) {
     const n2 = refIndex(el.type === 'lens' ? (el.materials[0] || { glass: 'AIR' }) : el.type === 'mirror' ? MIRROR_SUB : el.material, nm);
     const rs = stackAmp(coat.layers, 1, n2, 1, nm, 's');
     const R = 100 * (rs[0] * rs[0] + rs[1] * rs[1]);
-    note.textContent = 'Layers run from the outside in, and a ray arriving through the glass meets them in reverse. ' +
-      'At normal incidence and ' + nm + ' nm this stack reflects ' + (+R.toPrecision(3)) + '%.';
+    sayText(note, 'Layers run from the outside in, and a ray arriving through the glass meets them in reverse. ' +
+      'At normal incidence and ' + nm + ' nm this stack reflects ' + (+R.toPrecision(3)) + '%.');
   });
   box.append(note);
   return box;
@@ -849,8 +855,8 @@ function rfReceiverSections(el) {
     c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, hgt);
     // (in the diffracted field each point is a field run of its own: in the worker, the last sweep shown meanwhile)
     const { A: S, busy } = lightMode() === 'field' ? antennaLater(el, 'band') : { A: rfSweep(el), busy: false };
-    if (!S && busy) { info.textContent = 'Working out the diffracted field at each frequency\u2026'; return; }
-    if (!S) { info.textContent = 'No feed horn on the bench to sweep.'; return; }
+    if (!S && busy) { sayText(info, 'Working out the diffracted field at each frequency\u2026'); return; }
+    if (!S) { sayText(info, 'No feed horn on the bench to sweep.'); return; }
     const lo = S.ghz[0], hi = S.ghz[S.ghz.length - 1], vals = S.s21.filter(v => v > -199);
     const top = vals.length ? Math.ceil(Math.max(...vals) / 5) * 5 : 0, bot = Math.max(top - 60, vals.length ? Math.floor(Math.min(...vals) / 5) * 5 : -60);
     const sy = { kind: 'plain', title: 'S21, dB' }, sx = { kind: 'plain', title: 'frequency, GHz' };
@@ -864,7 +870,7 @@ function rfReceiverSections(el) {
     drawAxes(c, A, [lo, hi], [bot, top], sx, sy);
     plotCsv(cv, el.name + ' sweep', ['frequency_GHz', 'S21_dB', 'coupling'], () => S.ghz.map((x, i) => [x, S.s21[i], S.eff[i]]));
     const at = S.ghz.reduce((m, x, i) => (Math.abs(x - S.f0) < Math.abs(S.ghz[m] - S.f0) ? i : m), 0);
-    info.textContent = 'The power into this horn\u2019s mode over the power the feed horns are set to (the share their modes carry counted), every feed horn swept together; ' + S.ghz.length + ' points, the bench traced at each (' + Math.round(S.ms) + ' ms). At ' + (+S.f0.toPrecision(4)) + ' GHz: ' + S.s21[at].toFixed(2) + ' dB.' + (busy ? ' From before the last change: being worked out again.' : '');
+    sayText(info, 'The power into this horn\u2019s mode over the power the feed horns are set to (the share their modes carry counted), every feed horn swept together; ' + S.ghz.length + ' points, the bench traced at each (' + Math.round(S.ms) + ' ms). At ' + (+S.f0.toPrecision(4)) + ' GHz: ' + S.s21[at].toFixed(2) + ' dB.' + (busy ? ' From before the last change: being worked out again.' : ''));
   });
   panel.append(h('h3', null, 'Link budget'));
   const box = h('div', { class: 'rt-readout' });
@@ -931,8 +937,8 @@ export function mountSection(el) {
     panel.append(note);
     bindSync(note, () => {
       const m = el.mount; if (!m) return;
-      note.textContent = 'Outside diameter ' + (+mountedDia(dia(), m).toFixed(1)) + ' mm' + (m.holes ? '; ' + m.holes + ' holes of ' + m.hole + ' mm on a ' + (+(dia() + m.width).toFixed(1)) + ' mm circle' : '') +
-        '. The flange is outside the lens, so the beam is not traced through it: any light past the rim would pass through plastic there.';
+      sayText(note, 'Outside diameter ' + (+mountedDia(dia(), m).toFixed(1)) + ' mm' + (m.holes ? '; ' + m.holes + ' holes of ' + m.hole + ' mm on a ' + (+(dia() + m.width).toFixed(1)) + ' mm circle' : '') +
+        '. The flange is outside the lens, so the beam is not traced through it: any light past the rim would pass through plastic there.');
     });
   }
 }
@@ -1006,16 +1012,16 @@ function rfLensSteerSection(el) {
   bindSync(lobes, () => {});                                       // kept current, so they stay under their plot
   bindSync(note, () => {
     const H = antennaHeld(el, 'scan'), C = H && H.A;
-    btn.textContent = C && !H.current ? 'Work it out again' : 'Work out the scan';
+    sayText(btn, C && !H.current ? 'Work it out again' : 'Work out the scan');
     if (!C || !C.length) {
-      note.textContent = H && !C ? 'The scan could not be worked out for this bench.' : 'The horn moved round the lens, as far away and aimed at its centre, and the bench traced again at each place: a few seconds.';
-      lobes.textContent = ''; return;
+      sayText(note, H && !C ? 'The scan could not be worked out for this bench.' : 'The horn moved round the lens, as far away and aimed at its centre, and the bench traced again at each place: a few seconds.');
+      sayText(lobes, ''); return;
     }
     const at = deg => { for (let i = 1; i < C.length; i++) if (C[i].loss < deg) { const f = (deg - C[i - 1].loss) / (C[i].loss - C[i - 1].loss); return Math.abs(C[i - 1].beam + f * (C[i].beam - C[i - 1].beam)); } return null; };
     const b1 = at(-1), b3 = at(-3), end = C[C.length - 1], lob = v => (v === null ? 'none' : v.toFixed(0) + ' dB');
-    note.textContent = (H.current ? '' : 'For the bench as it was: it has changed since. ') + 'The horn moved round the lens to ' + end.feed.toFixed(0) + '°, as far away and aimed at its centre; the beam goes to the other side of the axis. ' +
-      (b1 !== null ? 'Within 1 dB to ' + b1.toFixed(0) + '°' + (b3 !== null ? ', 3 dB to ' + b3.toFixed(0) + '°' : '') + '.' : 'Within 1 dB over all of it.');
-    lobes.textContent = 'Highest sidelobe ' + lob(C[0].lobe) + ' on the axis, ' + lob(end.lobe) + ' at ' + Math.abs(end.beam).toFixed(0) + '° (each place in the CSV). A longer focal length scans further for the same loss.';
+    sayText(note, (H.current ? '' : 'For the bench as it was: it has changed since. ') + 'The horn moved round the lens to ' + end.feed.toFixed(0) + '°, as far away and aimed at its centre; the beam goes to the other side of the axis. ' +
+      (b1 !== null ? 'Within 1 dB to ' + b1.toFixed(0) + '°' + (b3 !== null ? ', 3 dB to ' + b3.toFixed(0) + '°' : '') + '.' : 'Within 1 dB over all of it.'));
+    sayText(lobes, 'Highest sidelobe ' + lob(C[0].lobe) + ' on the axis, ' + lob(end.lobe) + ' at ' + Math.abs(end.beam).toFixed(0) + '° (each place in the CSV). A longer focal length scans further for the same loss.');
   });
 }
 /* an RF feed horn, sending or receiving: its frequency and power (a source), its type and size;
@@ -1168,9 +1174,9 @@ export function coloursRows(list, only) {
     bindSync(state, () => {
       const v = cur();
       col.classList.toggle('unset', !v);
-      col.title = title + (v ? ' Now ' + v + '.' : '');
-      state.textContent = v === null ? 'mixed' : v ? '' : 'default';
-      def.disabled = v === '';
+      setProp(col, 'title', title + (v ? ' Now ' + v + '.' : ''));
+      sayText(state, v === null ? 'mixed' : v ? '' : 'default');
+      setProp(def, 'disabled', v === '');
     });
     rows.append(h('div', { class: 'rt-f rt-partcol' }, h('label', { for: id }, label), h('span', { class: 'rt-colpick' }, col, state, def)));
   }
@@ -1232,7 +1238,7 @@ export function partnerSection(el, partnerOf, textOf, fields) {
   let sig = null;
   bindSync(st, () => {
     const P = partnerOf();
-    st.textContent = textOf(P);
+    sayText(st, textOf(P));
     const s2 = (P ? P.id : '') + '|' + project.benches.map(b => b.id + b.name).join();
     if (s2 === sig) return;
     sig = s2; acts.replaceChildren();

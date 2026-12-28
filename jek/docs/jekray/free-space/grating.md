@@ -47,6 +47,7 @@ Each ray leaves in every order that can propagate, each carrying its share of th
 - The efficiency is the scalar thin-grating one: it does not depend on polarisation, and it does not include the resonances (Wood's anomalies) of a real grating near the cut-off of an order.
 - The grating is flat and its grooves straight and evenly spaced.
 - At steep angles a Gaussian beam is less exact than the rays: at 80° or more from its normal, the share of a wide beam that gets through can differ from the share of the rays. To check a steep one, work the light out as rays (**Settings › Rays**).
+- Light that meets the same grating more than three times goes on in its strongest order alone.
 </div>
 
 ## Related

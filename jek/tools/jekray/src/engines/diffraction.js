@@ -8,7 +8,7 @@ import { cohModes, lagOf, lasersIn, splitRoot } from '../core/coherence.js';
 import { allSources, beamOn, getEl, lightMode } from '../state/elements.js';
 import { frame, toLocal } from '../core/mask.js';
 import { lastTrace, sourceMw } from './trace.js';
-import { arrival3 } from './fibre-face.js';
+import { MOMENT, arrival3 } from './fibre-face.js';
 import {
   field2LineAt, field2LineFine, halfWidthOf, ihankel, interpL, popFieldSeries, popFine, popGuard, popInside, popIntensityAt, popInvR,
   popPower, popRadii, popResidual, popStats, popW, qdht
@@ -155,11 +155,11 @@ export function popScreenPrep(el) {
   if (B.mean) keep.of = el.id;
   const ids = new Set([...keep].map(i => B[i].src));
   const srcs = allSources().filter(e => ids.has(e.id));
-  const kept = [...keep].sort((x, y) => x - y).map(i => B[i]);
+  const places = [...keep].sort((x, y) => x - y), kept = places.map(i => B[i]);
   // (where its face is and how it is turned, not only where the light ends: a screen slid along its own face, or turned about
   // where the light lands, reads the same beams elsewhere on it; and each laser's power, which the figures and a sensor's
   // watts are in)
-  const key = el.id + '|' + readFaceAt(el) + '|' + popKeyOf(kept, srcs, B) + (B.mean ? popKeyOf(B, srcs) : '') + JSON.stringify(srcs.map(e => { const r = splitRoot(e); return [beamOn(e), r.name, sourceMw(r)]; })) + '|mw' + kept.map(b => b.lmw || 0) + (el.trap && el.trap !== 'none' ? '|trap' + JSON.stringify([el.trap, el.trapF, el.trapMat, el.trapR, el.trapRho, el.trapMed, el.trapP, el.trapT, el.trapShape, el.trapLen]) : '');
+  const key = el.id + '|' + readFaceAt(el) + '|' + popKeyOf(kept, srcs, B, places.join()) + (B.mean ? popKeyOf(B, srcs) : '') + JSON.stringify(srcs.map(e => { const r = splitRoot(e); return [beamOn(e), r.name, sourceMw(r)]; })) + '|mw' + kept.map(b => b.lmw || 0) + (el.trap && el.trap !== 'none' ? '|trap' + JSON.stringify([el.trap, el.trapF, el.trapMat, el.trapR, el.trapRho, el.trapMed, el.trapP, el.trapT, el.trapShape, el.trapLen]) : '');
   return { keep, srcs, key, beams: B };
 }
 
@@ -974,6 +974,11 @@ export function popDiffraction(el, R, opts) {
   const launches = new Map();
   for (const h2 of hits) { if (!launches.has(h2.sg.coh)) launches.set(h2.sg.coh, []); launches.get(h2.sg.coh).push(h2); }
   const coherent = [...launches.values()].some(L2 => L2.length > 1);
+  // (light a drive moves is here at every moment of its cycle that is followed, each a launch of its own (MOMENT): how many
+  // moments, and what arrives at one of them, is what is said of it)
+  const at1 = new Map(), told = new Set();
+  for (const [key, L2] of launches) { const i = String(key).lastIndexOf(MOMENT), m = i < 0 ? '' : String(key).slice(i); at1.set(m, (at1.get(m) || 0) + L2.length); told.add(i < 0 ? key : String(key).slice(0, i)); }
+  const still = at1.get('') || 0, moved = [...at1].filter(([m]) => m), moments = moved.length, once = still + Math.max(0, ...moved.map(([, n]) => n));
   // a laser with a line of its own: each launch split into its incoherent parts, each a
   // weighted coherent sum of the launch's arrivals (the weights ride on the array as cs)
   const vLaunches = new Map();
@@ -1147,7 +1152,7 @@ export function popDiffraction(el, R, opts) {
   }
   if (dark) peakAll = 0;
   // one source's light arriving as its two polarisations, each a launch of its own and nothing else with it: its name
-  const halves = new Set(hits.map(h2 => String(h2.sg.coh).replace(/:q\d+/, ':q'))), unpol = launches.size === 2 && halves.size === 1 && dom.sg.src ? dom.sg.src.name : null;
+  const halves = new Set([...told].map(k => String(k).replace(/:q\d+/, ':q'))), unpol = told.size === 2 && halves.size === 1 && dom.sg.src ? dom.sg.src.name : null;
   // power arriving: each arrival's field power times its Jones power; where they
   // interfere, scaled by what the fields added up to on the map
   const powerInc = hits.reduce((s, h2) => s + h2.st.power * segW(h2.sg) * h2.lw * h2.lw / h2.sg.repr, 0);
@@ -1155,7 +1160,7 @@ export function popDiffraction(el, R, opts) {
   const Dout = {
     symmetric: sg.eng !== '2d', engine: sg.eng, NA, nm: sg.b.nm, airy, cutoff: shown[0], cutoffY: shown[1], mtfOpen, wEdge: edged,
     strehl: sibs.length ? null : strehlRatio(peak * calib, Iideal), ...(noStrehl ? { strehlLeft: true, strehlK: sibs.length ? null : peak * calib } : {}), peak: peakAll, ...(unpol ? { unpol } : {}), power, powerInc, interference, visibility, ...(dark ? { dark } : {}), fine,
-    coherent, wx, wy, arrivals: hits.length, launches: launches.size, tilt,
+    coherent, wx, wy, arrivals: once, launches: told.size, moments, tilt,
     laser: dom.sg.src ? { name: splitRoot(dom.sg.src).name, mW: PL } : null, lasers: new Set(hits.map(h2 => splitRoot(h2.sg.src).id)).size,
     stokes: stokes[0] > 0 ? stokes.map(v => v / stokes[0]) : null,
     dop: stokes[0] > 0 ? Math.hypot(stokes[1], stokes[2], stokes[3]) / stokes[0] : null,

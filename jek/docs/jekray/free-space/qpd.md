@@ -52,6 +52,7 @@ The three outputs are electrical ports, X, Y and Sum, which can be wired to the 
 - A ray of a fan has no width: one landing exactly on a dividing line (as every ray in the bench plane does on the line between top and bottom) counts half to each side, and one inside the gap counts for neither.
 - Behind a cavity, read from the cavity's solved field, the quarters are not taken apart: the sum is the whole disc's, and X and Y read nothing.
 - The housing is the Photodetector's.
+- A particle's scattered light of several colours counts in each quarter at those colours' responsivity taken together. Beams and rays count at their own.
 </div>
 
 ## Related

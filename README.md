@@ -9,7 +9,7 @@ forwards to it). GitHub Pages is switched off.
 
 | | | |
 |---|---|---|
-| **JEK Systems** | `/jek/` | Products, calculators, JEKray and JEKion (`jek/tools/`) and their documentation |
+| **JEK Systems** | `/jek/` | Products, JEKray and JEKion (`jek/tools/`) and their documentation |
 | **μRPG** | `/urpg/` | The tabletop game, its catalogue and its tools |
 
 The two sides share nothing: separate stylesheets, assets and navigation.
@@ -85,7 +85,7 @@ After merging concurrent edits, reconcile the source lists and regenerate.
 ## Conventions
 
 - Internal links start with `/jek/` or `/urpg/`, never `../`.
-- Directories with an `index.html` are linked as directories: `/jek/calculators/`.
+- Directories with an `index.html` are linked as directories: `/jek/products/`.
 - Filenames are lowercase and hyphenated. The host is case-sensitive.
 - `_config.yml` lists what is kept out of the published site.
 - The root `index.html` forwards to `/jek/`; `404.html` forwards old addresses.

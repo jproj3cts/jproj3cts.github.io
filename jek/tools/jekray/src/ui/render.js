@@ -50,6 +50,7 @@ import { scheduleSave } from '../io/autosave.js';
 import { updateEmpty } from './tours.js';
 import { lightBehind, traceLater } from '../page/workers.js';
 import { drawScatField, scatterKeepUp } from './scatter.js';
+import { asOne, lookOver } from '../engines/one-look.js';
 
 /* ==========================================================================
    Rendering
@@ -131,6 +132,21 @@ export function showGhosts(els) { if (!els.length && !ghosts.length) return; gho
 let openFit = null;
 export function openedFit() { fitView(); openFit = document.getElementById('sweepsDock').hidden ? null : { v: V(), now: viewAt(V()) }; }
 let benchMid = 0, benchMidY = 0, benchMidView = null, benchMidOf = null;   // where the bench's middle was on the page, and the view it showed (and of which project), for resize
+/* going from one tab's view to another's: each keeps where the bench's middle was as it was left, and one come back to with
+   a panel shut or open since (its part is chosen no more) moves as it would have on the screen */
+const viewMids = new WeakMap();
+export function tabView(from, to) {
+  if (from === to) return;
+  // (one moved to show a part beside its panel: that panel goes with it)
+  if (besideView && besideView.v === from && sameView(besideView.now, from)) Object.assign(from, besideView.was);
+  besideView = null;
+  viewMids.set(from, [benchMid, benchMidY]);
+  const at = viewMids.get(to);
+  if (!at) return;
+  const dx = (benchMid - at[0]) / to.scale, dy = -(benchMidY - at[1]) / to.scale;
+  to.cx += dx; to.cy += dy; benchMidView = to;
+  if (dx || dy) V3D.slid(to, dx, dy);
+}
 export function resize() {
   const r = stage.getBoundingClientRect();
   DPR = window.devicePixelRatio || 1;
@@ -719,7 +735,7 @@ function drawBeams(fieldShown) {
      bench's longest side): run to the figure's edge, a spreading beam was a wedge across half the page */
   let stray = 0;
   if (figure && figure.tidy) { let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (const e of project.elements) if (onTab(e) && e.type !== 'draw') { const b = worldBox(e); x0 = Math.min(x0, b.x0); x1 = Math.max(x1, b.x1); y0 = Math.min(y0, b.y0); y1 = Math.max(y1, b.y1); } if (isFinite(x0)) stray = Math.max(5, 0.125 * Math.max(x1 - x0, y1 - y0)); }
-  const items = [];
+  const items = [], otherHalf = otherHalves(B);
   for (const seg0 of B) {
     if (figure && figure.noLight) break;
     const seg = stray && !seg0.endEl && seg0.len > stray ? Object.assign({}, seg0, { len: stray }) : seg0;
@@ -1121,6 +1137,8 @@ export function powerTop(T, tab) {
   for (const b of T.beams || []) if (b.bench === tab) ids.add(b.src);
   let top = 0;
   for (const id of ids) top = Math.max(top, T.srcMw[id] || 0);
+  // (a laser whose power is driven, seen as it goes: against the most it comes to, so that it dims and comes up again)
+  for (const [id, mw] of ELEC.lasersMost(tab)) top = Math.max(top, mw);
   m.set(tab, top);
   return top;
 }
@@ -1130,11 +1148,13 @@ export const rayPowerShare = (r, T, top, tops) => (r.w / (tops.get(r.src) || 1))
 export const beamPowerShare = (seg, T, top) => (seg.w === undefined ? 1 : seg.w) * (seg.lmw !== undefined ? seg.lmw : (T.srcMw && T.srcMw[seg.src]) || top) / top;
 /* An unpolarised source is traced as two beams, its s and p halves (pol 1 and 0), one on the other until a part treats
    them differently. One envelope stands for the pair wherever both run: the stronger, as a polariser may have stopped
-   either. The other of the two is told here; a half on a path of its own (off a polarising cube) is nobody's other. */
+   either. The other of the two is told here; a half on a path of its own (off a polarising cube) is nobody's other.
+   Taken once for a list of beams, and asked of each: which light is on show means the whole bench looked at (shownLight),
+   and asked again for each beam a bench of many was too slow to drag. shown: the light on show, where it is to hand */
 const halves = new WeakMap();
-export function otherHalf(b) {
-  for (const B of [shownLight().beams, lastTrace.beams]) if (B && othersOf(B).has(b)) return true;
-  return false;
+export function otherHalves(shown = shownLight().beams) {
+  const L = [...new Set([shown, lastTrace.beams])].filter(Boolean).map(othersOf);
+  return b => L.some(S => S.has(b));
 }
 function othersOf(B) {
   let others = halves.get(B);
@@ -1671,7 +1691,7 @@ export function render() {
   // a light bench: the parts as ever, the words dark, the light stronger (see benchLight)
   lightLayer = benchLight(); inBench = true;
   if (lightLayer) ctx.fillText = inkedText;
-  try { renderAll(stale); } finally { if (ctx.fillText === inkedText) delete ctx.fillText; lightLayer = false; inBench = false; }
+  try { asOne(() => renderAll(stale)); } finally { if (ctx.fillText === inkedText) delete ctx.fillText; lightLayer = false; inBench = false; }
   if (!stale) updateReadouts();
 }
 /* a part hidden (the eye in the parts list, hide3d): not drawn on the bench, 2D or 3D, and its name not shown; the light
@@ -1722,7 +1742,7 @@ function renderAll(stale) {
     ctx.save(); ctx.strokeStyle = lightLayer ? 'rgba(0,120,147,0.85)' : 'rgba(127,220,255,0.85)'; ctx.lineWidth = 1; ctx.setLineDash([5, 4]);
     ctx.beginPath(); for (const [x0, y0, x1, y1] of guides) { ctx.moveTo(sx(x0), sy(y0)); ctx.lineTo(sx(x1), sy(y1)); } ctx.stroke(); ctx.restore();
   }
-  if (!exporting) { hooks.exerciseDraw(ctx); drawMinimap(); drawSelection(); drawToolOverlay(); hooks.boxTurnDraw(ctx); hooks.exerciseTick(); }
+  if (!exporting) { hooks.exerciseDraw(ctx); drawMinimap(); drawSelection(); drawToolOverlay(); hooks.boxTurnDraw(ctx); lookOver(); hooks.exerciseTick(); }
   if (!exporting) drawPortName();
   if (!figure) drawScaleBar();
   if (exporting && !thumbing && !figure) drawCredit();

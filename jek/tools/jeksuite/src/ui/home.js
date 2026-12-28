@@ -9,7 +9,7 @@ import { wireSwitcher } from '../../../shared/ui/switcher.js';
 import { SORTS, countOf, doneSay, folderCounts, folderFits, folderTree, kindMany, manyOf, notCompared, runOf, sortBenches } from '../core/files.js';
 import { changedAgo, docKind, folderKids, folderPath, folderStats, nameOrder, sizeWords } from '../../../shared/core/folders.js';
 import { EARLIER_KEYS, KEPT_KEYS, earlierHere, keptHere } from '../core/kept.js';
-import { API_BASE, account, accountKnown, accountMenuRows, api, avatarNode, fillAccount, setAccount, showSubscribe, showTeam } from '../../../shared/io/account.js';
+import { API_BASE, account, accountAway, accountKnown, accountMenuRows, api, avatarNode, fillAccount, setAccount, showSubscribe, showTeam } from '../../../shared/io/account.js';
 import { FILE_KINDS, MAX_CLOUD_FILE, acceptOf, fileKind, readCloudFile, replaceFile, uploadFile } from '../../../shared/io/my-files.js';
 
 /* ==========================================================================
@@ -1198,7 +1198,7 @@ export async function fillHome({ quiet } = {}) {
     strip(list.length);
     const linkNote = !!proWhy();
     note.hidden = !linkNote;
-    note.replaceChildren('Making share links needs JEKrayPro. The links you made still open for everyone, and you can delete them here. ', link('Subscribe', () => showSubscribe()));
+    note.replaceChildren('A free account keeps three share links at once: delete one here to make another. JEKrayPro keeps any number. ', link('Subscribe', () => showSubscribe()));
     const copyLink = (l, btn) => navigator.clipboard.writeText(shortUrl(l.id)).then(() => { toast('Copied ' + shortUrl(l.id)); if (btn) btn.textContent = 'Copied'; }, () => toast(shortUrl(l.id)));
     const open = l => openApp('jekray', 's=' + l.id);
     const del = l => () => {
@@ -1644,7 +1644,7 @@ export function newContent(app, name) {
   if (app === 'jekrf') return { format: 'jekrf', version: 1, name, elements: [], fibres: [] };
   if (app === 'jekrfd') return { format: 'jekrfd', version: 1, name, uid: 'o' + Array.from(crypto.getRandomValues(new Uint8Array(10)), b => b.toString(36).padStart(2, '0')).join('').slice(0, 18), elements: [], fibres: [] };
   if (app === 'jekoptic') return { format: 'jekoptic', version: 1, name, uid: 'o' + Array.from(crypto.getRandomValues(new Uint8Array(10)), b => b.toString(36).padStart(2, '0')).join('').slice(0, 18), elements: [], fibres: [] };
-  if (app === 'jekfilm') return { format: 'jekfilm', version: 1, name, spec: { target: 'ar', sub: { glass: 'N-BK7' }, lo: 450, hi: 650, design: 550 }, layers: [{ n: 1.38, d: 99.638 }] };
+  if (app === 'jekfilm') return { format: 'jekfilm', version: 1, name, spec: { target: 'ar', sub: { glass: 'N-BK7' }, lo: 450, hi: 650, design: 550 }, layers: [{ n: 1.383831, d: 99.362, mat: 'MgF2' }] };
   return { format: 'jekray', version: 1, name, elements: [], fibres: [] };
 }
 /* A new bench: in the cloud, named and placed (the workspace shown, or another the person can save to), then opened
@@ -1706,9 +1706,11 @@ function signedOutView() {
   box.classList.remove('rows', 'tbl', 'picking');
   box.replaceChildren(
     h('div', { class: 'rt-hsignin' },
-      h('h2', null, wentOut ? 'You have been signed out' : 'Sign in to see your files'),
+      h('h2', null, wentOut ? 'You have been signed out' : accountAway() ? 'Your files cannot be shown just now' : 'Sign in to see your files'),
+      // (nobody is signed out for sure: io/account.js asks again, and the files come once it is answered)
+      !wentOut && accountAway() ? h('p', { id: 'homeAway' }, 'The JEK service cannot be reached. It is tried again by itself, and your files are shown as soon as it answers.') : null,
       wentOut ? h('p', { id: 'homeWentOut' }, 'Your files are still in the cloud: sign in again to see them.' + (keptAlone().length ? ' Work that is not there yet is kept in this browser, below.' : '')) : null,
-      wentOut ? null : h('p', null, 'JEKsuite holds every file you keep in the cloud, from every JEK app, in your workspace and your teams’: open any of them in its app, see its history, make copies, compare versions and bring changes together, and manage your account, plan and teams. One account signs you in to every app.'),
+      wentOut || accountAway() ? null : h('p', null, 'JEKsuite holds every file you keep in the cloud, from every JEK app, in your workspace and your teams’: open any of them in its app, see its history, make copies, compare versions and bring changes together, and manage your account, plan and teams. One account signs you in to every app.'),
       h('div', { class: 'rt-actions', style: 'justify-content:flex-start' }, h('button', { type: 'button', class: 'rt-btn primary', id: 'homeSignIn', onclick: openAccountMenu }, wentOut ? 'Sign in again' : 'Sign in or create an account'),
         h('button', { type: 'button', class: 'rt-btn', onclick: () => showSubscribe() }, 'JEKrayPro: plans and prices')),
       homePriceLine()),

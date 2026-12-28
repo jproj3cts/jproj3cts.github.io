@@ -56,7 +56,7 @@
   .rt-v3dhint { position: absolute; left: 0.6rem; top: calc(var(--rt-top) + 0.5rem); z-index: 5;   /* (under the parts' list, .rt-flyout) */ max-width: calc(100% - 200px); font: 0.72rem/1.35 var(--jek-sans); color: var(--rt-over-ink); background: var(--rt-over); border: 1px solid var(--rt-over-line); padding: 3px 8px; border-radius: 4px; pointer-events: none; }
   .rt-v3dhint[hidden] { display: none; }
   /* a bar short of room gives up its fit and measure icons (the shared sheet): in 3D, easily lost in, Fit stays */
-  .rt-app:has(.rt-stage.v3d) .rt-bar.rt-shorter .rt-quick [data-click="btnFit"] { display: inline-grid; }
+  .rt-app.in3d .rt-bar.rt-shorter .rt-quick [data-click="btnFit"] { display: inline-grid; }
   /* the 3D view being got ready: over its button, a bar moving in it */
   .rt-v3dopen { position: absolute; right: 0.6rem; bottom: 2.4rem; z-index: 7; font: 600 0.75rem/1.35 var(--jek-sans); color: var(--rt-over-ink); background: var(--rt-over); border: 1px solid var(--rt-over-line); border-radius: 4px; padding: 6px 10px 8px; pointer-events: none; }
   .rt-v3dopen[hidden] { display: none; }
@@ -1452,7 +1452,7 @@
   .rt-dock .rt-tol-vars .rt-tolpm::placeholder { color: var(--jek-ink-soft); font-weight: 400; }
   /* the Sweeps dock's Play list and Tolerance's spreads */
   .rt-driveline { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.6rem; margin-top: 0.5rem; font-size: 0.875rem; }
-  .rt-driveline .rt-play { width: auto; flex: none; }
+  .rt-driveline .rt-play { width: auto; padding: 0.3rem 0.8rem; flex: none; }
   .rt-driveline .rt-play-icon { min-width: 2.2rem; padding: 0.25rem 0.5rem; }
   .rt-swtable { width: 100%; border-collapse: collapse; font-size: 0.875rem; font-variant-numeric: tabular-nums; }
   .rt-swtable th { white-space: nowrap; text-align: right; font-size: 0.8125rem; font-weight: 700; color: var(--jek-ink); padding: 0.1rem 0.3rem 0.25rem; border-bottom: 1px solid var(--jek-line-2); }
@@ -1529,4 +1529,5 @@
   .rt-swtable td input[type=text]:placeholder-shown { min-width: calc(4ch + 0.6rem + 4px); }
   /* the figures of a bench whose light is still being traced: of a moment ago (page/workers.js lightBehind) */
   .rt-readout[data-readout] { transition: opacity 0.12s; }
+  canvas.rt-late { opacity: 0.45; }
   .rt-behind .rt-readout[data-readout], .rt-behind .rt-diffcv, .rt-behind .rt-difffigs { opacity: 0.5; }

@@ -10,7 +10,7 @@ The tool is served as one page, `jek/tools/jekray.html`. That page is built from
 - JEKray and JEKfilm use the same thin-film and polarisation model in `../shared/core/` (`metals.js`, `coatings.js`, `coatdesign.js`, `face-pol.js`).
 - `../shared/core/datafiles.js` writes ZIP, CSV, JSON, Excel, NumPy and MATLAB files for JEKray, JEKion and JEKfilm.
 - The Optics designer uses the JEKfilm coating format, tolerances and manufacturing limits in `../shared/core/` (`film.js`, `film-tol.js`, `film-make.js`).
-- `../shared/io/film-pages.js` lays out the two coating specification pages for both apps. JEKray supplies its PDF drawing context.
+- `../shared/io/film-pages.js` lays out the coating specification's pages for both apps. JEKray supplies its PDF drawing context.
 - `../shared/worker/shim.js` supplies page stand-ins for the field and script workers, the headless runner and the docs generator. JEKion and JEKcad use it too.
 - The STEP reader in `../shared/io/step-reader.js` uses `../shared/core/step.js` and `limits.js` with JEKion.
 - JEKsuite also uses the experimental app settings, merge logic and cloud file picker under `../shared/`. JEKcad uses the picker too.

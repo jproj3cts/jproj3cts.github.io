@@ -13,6 +13,7 @@ import { academicEmail } from './academic.js';
 import { redirect, withOutcome } from './auth.js';
 import { createSession, currentUser } from './sessions.js';
 import { createUser } from './users.js';
+import { creditFor, partnerEvent } from './partners.js';
 import { ApiError, now } from './util.js';
 
 const STRIPE = 'https://api.stripe.com/v1';
@@ -36,8 +37,9 @@ function form(obj, prefix = '', out = new URLSearchParams()) {
   return out;
 }
 
-// With allow404, a missing object is null rather than an error.
-export async function stripe(env, method, path, params, { allow404 = false } = {}) {
+// With allow404, a missing object is null rather than an error. An error carries Stripe's own status and message as
+// err.stripe, which is never sent to the browser.
+export async function stripe(env, method, path, params, { allow404 = false, idempotencyKey = null } = {}) {
   if (!env.STRIPE_SECRET_KEY) throw new ApiError(503, 'billing_off', 'Subscriptions are not open yet.');
   const url = `${STRIPE}${path}${method === 'GET' && params ? '?' + form(params) : ''}`;
   const res = await fetch(url, {
@@ -45,6 +47,7 @@ export async function stripe(env, method, path, params, { allow404 = false } = {
     headers: {
       Authorization: `Bearer ${env.STRIPE_SECRET_KEY}`,
       'Stripe-Version': STRIPE_VERSION,
+      ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
       ...(method === 'GET' ? {} : { 'Content-Type': 'application/x-www-form-urlencoded' }),
     },
     body: method === 'GET' || !params ? undefined : form(params),
@@ -53,7 +56,9 @@ export async function stripe(env, method, path, params, { allow404 = false } = {
   if (allow404 && res.status === 404) return null;
   if (!res.ok) {
     console.error('Stripe', method, path, res.status, body.error && body.error.message);
-    throw new ApiError(502, 'stripe', 'The payment service did not answer as expected. Please try again.');
+    const err = new ApiError(502, 'stripe', 'The payment service did not answer as expected. Please try again.');
+    err.stripe = { status: res.status, message: (body.error && body.error.message) || '' };
+    throw err;
   }
   return body;
 }
@@ -106,6 +111,11 @@ function returnUrl(env, value, outcome) {
   return u.toString();
 }
 
+// What a partner's credit adds to a checkout: who, on the subscription, and the followers' discount in place of the
+// box for a promotion code (Stripe takes one or the other).
+const partnerMeta = (c) => (c ? { partner: c.partner, partner_post: c.tag || undefined } : {});
+const discountOf = (c) => (c && c.coupon ? { discounts: [{ coupon: c.coupon }] } : { allow_promotion_codes: 'true' });
+
 // POST /v1/workspaces/:w/billing/checkout  {plan: 'pro'|'academic'|'team', interval: 'month'|'year', seats?, return?}
 // A team's owner buys 'team' for it: a seat each for its paid members (at
 // least MIN_SEATS, or the seats asked for if more).
@@ -140,15 +150,16 @@ export async function checkout(req, env, user, wsId) {
   if (!price) throw new ApiError(503, 'billing_off', 'That price is not available yet.');
   const u = await env.DB.prepare('SELECT email FROM users WHERE id = ?').bind(user.id).first();
   const customer = current && current.stripe_customer !== 'manual' ? current.stripe_customer : null;
+  const credit = await creditFor(env, { ref: body.ref, post: body.refpost, user, ws: a.ws, interval });
   const session = await stripe(env, 'POST', '/checkout/sessions', {
     mode: 'subscription',
     line_items: [{ price: price.id, quantity }],
     client_reference_id: a.ws,
     metadata: { workspace_id: a.ws, user_id: user.id },
-    subscription_data: { metadata: { workspace_id: a.ws, user_id: user.id } },
+    subscription_data: { metadata: { workspace_id: a.ws, user_id: user.id, ...partnerMeta(credit) } },
     customer: customer || undefined,
     customer_email: customer ? undefined : body.email || (u && u.email) || undefined,
-    allow_promotion_codes: 'true',
+    ...discountOf(credit),
     consent_collection: { terms_of_service: 'required' },
     success_url: returnUrl(env, body.return, 'success'),
     cancel_url: returnUrl(env, body.return, 'cancelled'),
@@ -309,11 +320,13 @@ export async function webhook(req, env) {
   const o = event.data && event.data.object;
   if (event.type === 'checkout.session.completed' && o && o.metadata && o.metadata.guest === '1') await attachGuest(env, o);
   const id = subscriptionOf(event);
+  let s = null;
   if (id) {
     // Fetched afresh: the newest state, whatever order events arrive in.
-    const s = await stripe(env, 'GET', `/subscriptions/${id}`);
+    s = await stripe(env, 'GET', `/subscriptions/${id}`);
     await mirror(env, s);
   }
+  if (o) await partnerEvent(env, event, s);
   // Marked only once handled, so a failure is retried by Stripe.
   await env.AUTH.put(seen, '1', { expirationTtl: EVENT_TTL });
   return { received: true };
@@ -365,20 +378,21 @@ export async function quickCheckout(req, env, ctx) {
     if (tier === 'academic') await markAcademic(env, user.id, email || user.email);
     const ws = await personalWorkspace(env, user.id);
     const inner = new Request(req.url, { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ plan: tier, interval, return: body.return, email: email || undefined }) });
+      body: JSON.stringify({ plan: tier, interval, return: body.return, email: email || undefined, ref: body.ref, refpost: body.refpost }) });
     return checkout(inner, env, user, ws);
   }
   const price = (await prices(env))[`${tier}_${interval === 'year' ? 'yearly' : 'monthly'}`];
   if (!price) throw new ApiError(503, 'billing_off', 'That price is not available yet.');
   const ret = returnUrl(env, body.return, null);
   const api = env.API_URL || new URL(req.url).origin;
+  const credit = await creditFor(env, { ref: body.ref, post: body.refpost, interval });
   const session = await stripe(env, 'POST', '/checkout/sessions', {
     mode: 'subscription',
     line_items: [{ price: price.id, quantity: 1 }],
     metadata: { guest: '1', plan: tier },
-    subscription_data: { metadata: { guest: '1', plan: tier } },
+    subscription_data: { metadata: { guest: '1', plan: tier, ...partnerMeta(credit) } },
     customer_email: email || undefined,
-    allow_promotion_codes: 'true',
+    ...discountOf(credit),
     consent_collection: { terms_of_service: 'required' },
     // (Stripe fills in {CHECKOUT_SESSION_ID}: the braces must stay as they are)
     success_url: `${api}/auth/checkout?session_id={CHECKOUT_SESSION_ID}&r=${encodeURIComponent(ret)}`,

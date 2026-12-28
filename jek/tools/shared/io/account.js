@@ -22,7 +22,10 @@ export const API_BASE = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? '
 export let account;                                   // undefined: not asked yet; null: signed out; else /v1/me
 export function setAccount(v) { return (account = v); }
 export async function api(path, opts = {}) {
-  const res = await fetch(API_BASE + path, Object.assign({ credentials: 'include', headers: { Accept: 'application/json' } }, opts));
+  let res;
+  // (no answer at all: no connection, or the service down. Such an error has no status, and the browser's own words for it say nothing)
+  try { res = await fetch(API_BASE + path, Object.assign({ credentials: 'include', headers: { Accept: 'application/json' } }, opts)); }
+  catch (err) { throw new Error('The JEK service cannot be reached just now. Check your connection, or try again in a minute'); }
   const body = res.status === 204 ? null : await res.json().catch(() => null);
   if (!res.ok) {
     const e = new Error((body && body.error && body.error.message) || 'The service is unavailable.'); e.status = res.status;
@@ -80,6 +83,25 @@ function planText(w) {
 }
 const money = (pence, cur) => new Intl.NumberFormat('en-GB', { style: 'currency', currency: (cur || 'gbp').toUpperCase(), minimumFractionDigits: pence % 100 ? 2 : 0 }).format(pence / 100);
 let subInterval = 'month';
+/* A partner's link (jeksys.net/r/<name>/<post>) sends a visit here with ?ref=<name>&refpost=<post>. It is kept for the
+   visit, in this tab alone (sessionStorage), and handed to the API when an account is made and at checkout, so the
+   partner is credited and their followers' discount is taken off. { ref, refpost } or null */
+export function referral() {
+  try {
+    const q = new URLSearchParams(location.search), ref = q.get('ref') || '';
+    if (/^[a-z0-9_.]{1,30}$/i.test(ref)) sessionStorage.setItem('jek-ref', JSON.stringify({ ref: ref.toLowerCase(), refpost: (q.get('refpost') || '').slice(0, 40) }));
+    return JSON.parse(sessionStorage.getItem('jek-ref') || 'null');
+  } catch (err) { return null; }
+}
+async function referralNote(el) {
+  const r = referral();
+  if (!r) return;
+  let d;
+  try { d = (await api('/v1/referral/' + encodeURIComponent(r.ref))).discount; } catch (err) { return; }
+  if (!d) return;
+  el.textContent = 'You came by @' + r.ref + '\u2019s link: ' + d.percent + '% off ' + (d.months === 1 ? 'your first month' : d.months ? 'your first ' + d.months + ' months' : 'every month') + ' on a monthly plan, taken off as you pay.';
+  el.hidden = false;
+}
 export async function showSubscribe() {
   track('subscribe', account ? '' : 'out'); goal('subscribe');
   const dlg = document.getElementById('subDialog'), box = document.getElementById('subPlans');
@@ -127,7 +149,9 @@ export async function showSubscribe() {
   if (account) licNote.append('Does your university pay for JEKrayPro for everyone? ', uni, '.');
   else licNote.append('Pay now and your account is made from the address you pay with; you are signed in when you come back. Already have an account? ',
     h('button', { type: 'button', class: 'rt-link', onclick: () => { dlg.close(); proSignIn(); } }, 'Sign in'), ' first.');
-  box.replaceChildren(licNote, tabs, h('div', { class: 'rt-subcards' },
+  const refNote = h('p', { class: 'rt-subok', hidden: '' });
+  referralNote(refNote);
+  box.replaceChildren(licNote, refNote, tabs, h('div', { class: 'rt-subcards' },
     card('pro', 'JEKrayPro', 'For anyone: your files in the cloud, with their history, on every device; copies, folders, your own parts and any number of share links.'),
     card('academic', 'Academic', 'The same, at half the price, for students and staff at a university.', { node: acNode, email: ac ? null : acMail, err: acErr }),
     card('team', 'Team', 'For a lab, group or company: one workspace everyone works in, with roles, invitations by email and an activity record. A seat each for the owner, admins and editors, at least three; viewers are free. Each seat has JEKrayPro on their own files too.', { seat: true, go: teamGo })));
@@ -144,7 +168,7 @@ async function buyNow(tier, email, btn, errBox) {
     const mine = account && account.workspaces.find(w => w.kind === 'personal');
     try { if (mine) sessionStorage.setItem('jekcheckout', mine.id); } catch (err) { /* the personal workspace is assumed on return */ }
     track('subscribe', 'go.' + tier + (account ? '' : '.out'));
-    const { url } = await api('/v1/billing/checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ plan: tier, interval: subInterval, email: String(email || '').trim(), return: ret.toString() }) });
+    const { url } = await api('/v1/billing/checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ plan: tier, interval: subInterval, email: String(email || '').trim(), return: ret.toString(), ...referral() }) });
     location.href = url;
   } catch (err) {
     const mine = account && account.workspaces.find(w => w.kind === 'personal');
@@ -160,7 +184,7 @@ async function startCheckout(ws, tier, btn) {
     try { sessionStorage.setItem('jekcheckout', ws); } catch (err) { /* the personal workspace is assumed on return */ }
     const ret = new URL(location.href); ret.hash = ''; ret.searchParams.delete('jekbilling'); ret.searchParams.delete('jekauth');
     appHooks.keepWork();
-    const { url } = await api('/v1/workspaces/' + ws + '/billing/checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ plan: tier, interval: subInterval, return: ret.toString() }) });
+    const { url } = await api('/v1/workspaces/' + ws + '/billing/checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ plan: tier, interval: subInterval, return: ret.toString(), ...referral() }) });
     location.href = url;
   } catch (err) { acctSay(err.message, true); btn.disabled = false; btn.textContent = was; }
 }
@@ -738,25 +762,50 @@ function showDeleteAccount() {
   input.value = ''; go.disabled = true; err.hidden = true;
   dlg.showModal(); input.focus();
 }
-async function loadAccount() {
-  try { account = await api('/v1/me'); accountKnown = true; }
+/* When the account cannot be reached (away: no connection, or the service down), nobody is signed in or out for sure: it is asked
+   for again by itself, a little later each time, and at once when the browser is online again or the page is come back to. With an
+   answer everything goes on as after a first look (accountChanged, accountLoadedHere, whenAccount): the app takes its cloud document
+   up again, and what waited here is sent by the rules of io/cloud-save.js */
+const away = { on: false, timer: null, wait: 0, looks: 0 };
+export const accountAway = () => away.on;
+const askAgain = ms => { clearTimeout(away.timer); away.timer = setTimeout(() => { away.timer = null; if (away.on) loadAccount(true); }, ms); };
+const accountWaits = [];
+/* fn once the account has been looked at and the API has answered, now or after a time away */
+export function whenAccount(fn) { Promise.resolve().then(() => accountLoaded).then(() => { if (away.on) accountWaits.push(fn); else fn(); }); }
+async function loadAccount(again) {
+  const look = ++away.looks;
+  try { account = await api('/v1/me'); accountKnown = true; away.on = false; }
   catch (err) {
+    if (look !== away.looks) return;                       // (asked again meanwhile: that answer is the one)
     account = null;
-    if (err.status === 401) accountKnown = true;          // signed out for sure; the API out of reach says nothing
-    // said only to someone whose bench here saves to the cloud; anyone else just sees Sign in
-    if (err.status !== 401 && appHooks.sayUnreachable()) acctSay('Could not reach your account: ' + err.message, true);
+    accountKnown = err.status === 401;                     // signed out for sure; the API out of reach says nothing
+    away.on = !accountKnown;
+    // said only to someone whose bench here saves to the cloud, and once; anyone else just sees Sign in
+    if (away.on && !again && appHooks.sayUnreachable()) acctSay('Your account cannot be reached just now. It is tried again by itself, and your work is kept in this browser meanwhile', true);
   }
+  clearTimeout(away.timer); away.timer = null;
+  if (away.on) { away.wait = Math.min(60000, away.wait ? away.wait * 2 : 4000); askAgain(away.wait); if (again) return; }
+  else away.wait = 0;
   // someone who signs in with ORCID alone is told, once a session, that it is ending
   if (account && account.orcid_ends && !(account.identities || []).some(i => i.provider !== 'orcid') && !orcidWarned) {
     orcidWarned = true;
     setTimeout(() => acctSay('Signing in with ORCID ends on ' + shortDate(account.orcid_ends) + ': link Google or Microsoft from the account menu, top right, to keep your account.', true), 1200);
   }
+  // an account just made, by a partner's link: theirs (the API takes it once, for a new account only)
+  try {
+    const r = account && Date.now() - account.user.created_at < 864e5 && referral();
+    if (r && sessionStorage.getItem('jek-ref-sent') !== r.ref) {
+      sessionStorage.setItem('jek-ref-sent', r.ref);
+      api('/v1/me/referral', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ref: r.ref, post: r.refpost }) }).catch(() => sessionStorage.removeItem('jek-ref-sent'));
+    }
+  } catch (err) { /* no storage: at checkout alone */ }
   // an account made in the last half hour: counted once, against where the visit came from
   try {
     if (account && Date.now() - account.user.created_at < 30 * 60e3 && !localStorage.getItem('jek-goal-account')) { localStorage.setItem('jek-goal-account', '1'); goal('account'); }
   } catch (err) { /* not counted */ }
   fillAccount();
   appHooks.accountLoadedHere();
+  if (!away.on) for (const fn of accountWaits.splice(0)) fn();
   handleInvite();
 }
 export const FREE_GIVES = 'A free account lets you save files and export images, make part packs and use the experimental features, and join a team when invited.';
@@ -798,9 +847,13 @@ export function accountShown() {
 
 /* the page's wiring for this module: done once, from boot.js, after every module is loaded */
 export function wireAccount() {
+  referral();                                             // before anything changes the address
   const gp = document.getElementById('btnGetPro');
   if (gp) gp.addEventListener('click', () => { track('prompt', 'getpro.plans'); showSubscribe(); });
-  appHooks.account = () => ({ on: accountsOn(), signedIn: !!account, known: accountKnown });
+  appHooks.account = () => ({ on: accountsOn(), signedIn: !!account, known: accountKnown, away: away.on });
+  // (a connection is back a moment before it carries anything)
+  window.addEventListener('online', () => { if (away.on) { away.wait = 0; askAgain(400); } });
+  for (const [on, t] of [[window, 'focus'], [document, 'visibilitychange']]) on.addEventListener(t, () => { if (away.on && document.visibilityState !== 'hidden') askAgain(100); });
   appHooks.apiBase = () => API_BASE; appHooks.usageTier = () => (!account ? 'anon' : (account.workspaces || []).some(w => w.active && w.kind !== 'institution') ? 'pro' : 'free');
   for (const [d, c] of [['uniDialog', 'uniClose'], ['teamDialog', 'teamClose'], ['acctDialog', 'acctClose'], ['subDialog', 'subClose']]) {
     const b = document.getElementById(c); if (b) b.addEventListener('click', () => document.getElementById(d).close());

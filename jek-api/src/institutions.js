@@ -201,7 +201,7 @@ export async function checkInstitution(env, user) {
 
 // ---------- operations: JEK Systems only ----------
 
-const hexEq = (a, b) => {
+export const hexEq = (a, b) => {
   if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
   let d = 0;
   for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);

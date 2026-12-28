@@ -409,6 +409,11 @@ async function decided(visit) {
     const said = await p.textContent('.rt-hsignin'), rows = await kept(p); await p.click('[data-kept=jekion] button'); const opened = await p.evaluate(() => window.__opened.pop());
     ok('SU-137: signed out part way, it says so, that the files are in the cloud still, and lists the changes that are not', /You have been signed out/.test(said) && /still in the cloud/.test(said) && /Sign in again/.test(said) && /jekion:Quadrupole trap/.test(rows) && /#cloud=b2$/.test(opened[0]), [said.slice(0, 200), rows, opened]);
   }, keeps());
+  await visit('Loaded with the service out of reach', async (p, ok, t, calls) => {
+    calls.fail = () => 'offline'; await p.reload(); await p.waitForSelector('#homeAway'); const said = await p.textContent('.rt-hsignin');
+    calls.fail = null; await p.waitForSelector('[data-bench=b1]', { timeout: 20000 }).catch(() => {}); const back = await p.locator('[data-bench=b1]').count();
+    ok('FB-113: loaded while the service cannot be reached, it does not say to sign in to see the files, and shows them by itself once it can be', /cannot be shown just now/.test(said) && !/Sign in to see your files/.test(said) && back === 1, [said.slice(0, 200), back]);
+  });
   await visit('No connection, and changes made since', async (p, ok, t, calls) => {
     const marks = () => p.evaluate(() => [...document.querySelectorAll('.rt-hwaits')].map(x => x.closest('[data-bench]').dataset.bench).join()), was = await marks();
     calls.fail = () => 'offline'; await p.evaluate(() => { localStorage.setItem('jek-raytracer-session-v1', JSON.stringify({ cloudOf: 'b1', keptBy: 'x', keptAt: Date.now(), cloudLink: { id: 'b1', dirty: true }, name: 'Spectrophotometer', elements: [{ id: 'a' }] })); window.dispatchEvent(new Event('focus')); });

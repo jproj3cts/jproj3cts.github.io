@@ -1,0 +1,90 @@
+/* Whether a servo holds what it is there to hold (engines/loop.js holdOf): judged by what a small move of its own output does
+   to its input where the run ends, for whatever the loop is made of. An error of 0 V is no lock where the error cannot be
+   anything else: the Pound-Drever-Hall example with its modulator at 25 MHz and its oscillator left at 20 MHz read
+   'Locked', the laser 292 kHz off and held by nothing. */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { workerShim } from '../../../shared/worker/shim.js';
+globalThis.self = globalThis;
+globalThis.location = { hostname: '', hash: '', search: '', href: '' };
+workerShim();
+const { loadProject, getEl } = await import('../../src/state/elements.js');
+const TRACE = await import('../../src/engines/trace.js');
+const { ELEC, loopReading, solve } = await import('../../src/engines/elec.js');
+const { loopOf } = await import('../../src/engines/loop.js');
+const { partHeadline } = await import('../../src/ui/optimise.js');
+
+const E = (id, kind, o) => ({ id, type: 'elec', kind, name: id, x: 0, y: 200, angle: 0, ...o });
+const wires = L => L.map(([a, i, b, j]) => ({ a: [a, i], b: [b, j], wire: true }));
+const open = (elements, fibres, bench) => {
+  loadProject(bench || { format: 'jekray', version: 1, name: 't', ghosts: false, light: { rays: false, envelope: true, field: false }, elements, fibres });
+  TRACE.setLastTraceKey(null); TRACE.traceScene(); solve();
+  const S = getEl('servo'), L = loopOf(S), rows = ELEC.readout(S)[0];
+  return { L, lock: rows.filter(r => /^Lock/.test(r[0])).map(r => r[1]).join(), notes: rows.filter(r => r[0] === 'Note').map(r => r[1]).join(' | ') };
+};
+/* a Michelson interferometer held on the side of its fringe at 1.26 V by a mirror on a piezo of 20 nm a volt */
+const mirror = (id, name, x, y, angle, o) => ({ id, type: 'mirror', name, x, y, angle, length: 25.4, ...o });
+const round = [['pd', 0, 'servo', 0], ['dc', 0, 'servo', 1], ['servo', 2, 'm1', 0]];
+const michelson = (servo, { more = [], w = round, pd = {}, k = 20 } = {}) => open([
+  { id: 's', type: 'source', name: 'Source 1', x: -80, y: 0, angle: 0, wavelength: 633, power: 1, gauss: true, w0: 1, z0: 50, width: 2 },
+  { id: 'bs', type: 'cube', name: 'BS', x: 0, y: 0, angle: 0, size: 12.7, mode: 'npbs', reflect: 50 }, mirror('m1', 'Mirror 1', 25, 0, 180, { piezo: true, piezoK: k }), mirror('m2', 'Mirror 2', 0, 25, 270),
+  { id: 'pd', type: 'detector', name: 'Detector 1', x: 0, y: -40, angle: 90, length: 3.6, gain: 10000, ...pd }, E('servo', 'servo', { tsim: 0.05, ...servo }), E('dc', 'dc', { v: 1.26 }), ...more], wires(w));
+const wall = x => ({ id: 'wall', type: 'screen', name: 'Card', x, y: 0, angle: 180, length: 20 });
+
+test('a loop that holds says nothing against itself, and its slope is the fringe\u2019s', () => {
+  const { L, lock } = michelson({});
+  assert.deepEqual(L.hold, { ok: true }); assert.equal(lock, '');
+  // V = A (1 + cos(4 pi k u / lambda)), A half of the 3.258 V at the top of the fringe: its slope at 1.26 V
+  const top = michelson({ kp: 0, ki: 0 }).L.e + 1.26, A = top / 2, want = 4 * Math.PI * 20 / 633 * Math.sqrt(A * A - (1.26 - A) ** 2);
+  assert.ok(Math.abs(L.slope / want - 1) < 2e-3, L.slope + ' V/V, the fringe\u2019s ' + want);
+  assert.match(partHeadline(getEl('pd')), /does not hold it: its gains are all 0/);
+});
+
+test('a loop that holds nothing says so, and why, whatever it is that is missing', () => {
+  const mix = [['pd', 0, 'Mixer', 0], ['Mixer', 2, 'Filter', 0], ['Filter', 1, 'servo', 0], ['servo', 2, 'm1', 0]], M = [E('Mixer', 'mixer'), E('Filter', 'lpf', { fc: 1e4 })];
+  for (const [what, args, kind, note] of [
+    ['the beam blocked', [{}, { more: [wall(-60)] }], 'none', /No light reaches Detector 1/],
+    ['the photodiode off the light', [{}, { pd: { x: 100 } }], 'none', /No light reaches Detector 1/],
+    ['the moved arm blocked: light, but none that the piezo changes', [{}, { more: [wall(14)] }], 'none', /does not change as Mirror 1\u2019s piezo input moves/],
+    ['a piezo of 0 nm a volt', [{}, { k: 0 }], 'none', /does not change as Mirror 1/],
+    ['a mixer with nothing at its other input', [{ kp: 0 }, { w: mix, more: M }], 'none', /Nothing reaches Mixer\u2019s other input: it is not wired/],
+    ['a mixer with an oscillator and no tone on the light', [{ kp: 0 }, { w: [...mix, ['Osc', 0, 'Mixer', 1]], more: [...M, E('Osc', 'sig', { f: 1e6, amp: 1 })] }], 'none', /nothing at 1 MHz, the frequency of Osc/],
+    ['gains of 0', [{ kp: 0, ki: 0 }], 'gain', /^/],
+    ['a gain too small', [{ kp: 0.01, ki: 0 }], 'weak', /^/],
+    ['the integrator at its limit', [{ kp: 0, ilim: 0.01 }], 'limit', /integrator stands at its limit/],
+    ['the output at the end of its range', [{ vmin: -0.01, vmax: 0.01 }], 'rail', /end of its range/],
+    ['a run too short to settle', [{ tsim: 0.01 }], 'moving', /Not settled/]]) {
+    const { L, lock, notes } = michelson(...args);
+    assert.equal(L.hold.ok, false, what); assert.equal(L.hold.kind, kind, what + ': ' + JSON.stringify(L.hold));
+    assert.equal(lock, 'Not held: ' + L.hold.why, what); assert.match(notes, note, what);
+    assert.equal(loopReading(getEl('pd')).no, L.hold.why, what);
+  }
+  // no loop at all: nothing is said to be held
+  const { L, lock } = michelson({}, { w: [['pd', 0, 'servo', 0]] });
+  assert.equal(L, null); assert.equal(lock, '');
+});
+
+/* A laser's power held by the 1 MHz its light is modulated at, brought down by a mixer: no cavity, no Pound-Drever-Hall */
+const beat = fOsc => open([
+  { id: 'L', type: 'source', name: 'Laser', x: -50, y: 0, angle: 0, wavelength: 1064, width: 0.5, rays: 1, gauss: true, w0: 0.3, z0: 50, power: 1, ext: true, modk: 100, pol: 's' },
+  { id: 'M', type: 'eom', name: 'Modulator', x: 0, y: 0, angle: 0, length: 10, emode: 'amplitude', vpi: 5, bias: 90, beta: 0.3, fm: 1 },
+  { id: 'pd', type: 'detector', name: 'PD', x: 50, y: 0, angle: 180, length: 10, material: 'custom', resp: 1, gain: 1000, bandwidth: 1e8 },
+  E('Mixer', 'mixer', { k: 10 }), E('Osc', 'sig', { f: fOsc, amp: 1 }), E('Filter', 'lpf', { fc: 1e4, order: 1 }), E('servo', 'servo', { kp: 0, ki: 2000, sp: -0.5, sign: 1, tsim: 0.02 })],
+wires([['pd', 0, 'Mixer', 0], ['Osc', 0, 'Mixer', 1], ['Mixer', 2, 'Filter', 0], ['Filter', 1, 'servo', 0], ['servo', 2, 'L', 0]]));
+test('a mixer given two frequencies brings down no steady error: the loop says so, with both', () => {
+  const same = beat(1e6), off = beat(1.25e6);
+  assert.notEqual(same.L.hold.kind, 'none', JSON.stringify(same.L.hold)); assert.ok(same.L.slope > 0.01, 'slope ' + same.L.slope);
+  assert.doesNotMatch(same.notes, /one frequency/);
+  assert.equal(off.L.hold.kind, 'none', JSON.stringify(off.L.hold));
+  assert.match(off.notes, /Mixer has from the light is at 1 MHz, the drive of Modulator, and Osc is at 1\.25 MHz: what it brings down goes round at 250 kHz/);
+});
+
+test('the Pound-Drever-Hall example with only its modulator moved to 25 MHz is not locked', () => {
+  const at = fm => { const d = JSON.parse(readFileSync(new URL('../../../demos/pdh-lock.jekray', import.meta.url), 'utf8')); const el = id => d.elements.find(e => e.id === id); el('eom-20-mhz').fm = fm; Object.assign(el('servo'), { ki: 200000, tsim: 1e-3 }); return open(null, null, d); };
+  const off = at(25), c = off.L.cavs[0];
+  assert.ok(Math.abs(c.off) < c.linewidth, 'left within a linewidth, by chance');
+  assert.match(off.lock, /^Not locked: there is no error signal/);
+  assert.match(off.notes, /25 MHz.*20 MHz.*Set the two to one frequency/);
+  assert.equal(at(20).lock, 'Locked');
+});

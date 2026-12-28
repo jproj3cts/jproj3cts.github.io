@@ -3,7 +3,7 @@ import { fmtLen } from '../core/format.js';
 import { shownLight } from '../engines/steady.js';
 import { getEl, lightMode } from '../state/elements.js';
 import { V, project } from '../state/project.js';
-import { otherHalf, wx, wy } from './render.js';
+import { otherHalves, wx, wy } from './render.js';
 
 /* Pointing at a beam in Gaussian beams says its radius there and its waist. Read from the beams already traced: no light
    is worked out for it. */
@@ -12,7 +12,8 @@ export function beamUnder(px, py) {
   if (lightMode() !== 'gauss') return null;
   const x = wx(px), y = wy(py), tol = 5 / V().scale;
   let best = null;
-  for (const b of shownLight().beams || []) {
+  const lit = shownLight().beams || [], otherHalf = otherHalves(lit);
+  for (const b of lit) {
     if (b.fan || b.bench !== project.tab || !(b.len > 0) || otherHalf(b)) continue;
     const t = (x - b.x0) * b.dx + (y - b.y0) * b.dy; if (t < 0 || t > b.len) continue;
     const off = Math.abs((y - b.y0) * b.dx - (x - b.x0) * b.dy), B = beamAt(b.qr + t, b.qi, b.n, b.nm, m2Env(getEl(b.src)));

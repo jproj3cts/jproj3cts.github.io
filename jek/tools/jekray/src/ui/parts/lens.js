@@ -25,6 +25,7 @@ import { asmOf } from '../../core/assembly.js';
 import { makeAssembly } from '../assembly.js';
 import { openDesign } from '../../io/designs.js';
 import { deg } from '../../core/maths.js';
+import { sayText, setProp } from '../say.js';
 
 /* Lens on the page: drawn on the bench, picked by the pointer, edited in its panel. What it is: parts/lens.js */
 
@@ -255,7 +256,7 @@ function lensDiagram(el, rIn) {
     for (const yy of [Y(a), Y(-a)]) { g.beginPath(); g.moveTo(xd - 3, yy); g.lineTo(xd + 3, yy); g.stroke(); }
     g.save(); g.translate(xd - 7, cy); g.rotate(-Math.PI / 2); g.fillText('\u00d8 ' + (+(2 * a).toPrecision(4)), 0, 0); g.restore();
     const cross = crossSays(el);
-    warn.textContent = cross; warn.hidden = !cross;
+    sayText(warn, cross); setProp(warn, 'hidden', !cross);
   };
   bindSync(cv, () => requestAnimationFrame(draw));
   // a face clicked: its radius field
@@ -338,9 +339,9 @@ function lensPanel(el) {
   const moreRow = (key, what, set, nodes, cells, kind) => {
     const body = h('div', { class: 'rt-facemore' }, ...nodes);
     const open = foldOpen.has(key) ? foldOpen.get(key) : set;
-    body.hidden = !open;
+    setProp(body, 'hidden', !open);
     const btn = h('button', { class: 'rt-facebtn' + (open ? ' open' : ''), type: 'button', 'aria-expanded': String(open), title: what, 'aria-label': what,
-      onclick: () => { const o = body.hidden; body.hidden = !o; foldOpen.set(key, o); btn.classList.toggle('open', o); btn.setAttribute('aria-expanded', String(o)); } }, '▸');
+      onclick: () => { const o = body.hidden; setProp(body, 'hidden', !o); foldOpen.set(key, o); btn.classList.toggle('open', o); btn.setAttribute('aria-expanded', String(o)); } }, '▸');
     grid.append(h('div', { class: 'rt-facerow' + (kind ? ' ' + kind : '') }, ...cells, btn), body);
   };
   for (let i = 0; i < N; i++) {

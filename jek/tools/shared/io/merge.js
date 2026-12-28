@@ -18,6 +18,8 @@ const SETTINGS = ['snap', 'maxBounces', 'minPower', 'ghosts', 'light', 'cavityLo
 const FILM_SETTINGS = ['target', 'sub', 'n0', 'lo', 'hi', 'design', 'angles', 'theta0', 'theta', 'pol', 'R', 'edge', 'passBelow'];
 export const FILM_SETTING_NAMES = { target: 'target', sub: 'substrate', n0: 'incident medium n', lo: 'band from (nm)', hi: 'band to (nm)', design: 'reference λ₀ (nm)',
   angles: 'angles', theta0: 'angles from (°)', theta: 'angles to (°)', pol: 'polarisation', R: 'reflectance wanted (%)', edge: 'edge (nm)', passBelow: 'passes below the edge', layers: 'the layers' };
+/* a layer's, in the words of the designer's table, and their units */
+const FILM_LAYER_WORDS = { d: ['thickness', 'nm'], n: ['index n', ''], mat: ['film', ''], metal: ['metal', ''] };
 const isFilm = p => !!p && p.format === 'jekfilm';
 /* a coating's settings as top-level keys, and its layers keyed by place, for comparing */
 function filmFlat(p, keyedLayers) {
@@ -135,6 +137,7 @@ export function diffProject(a, b) {
     // a coating: its settings by name, its layers by place
     const d = diffWith(filmFlat(a, true), filmFlat(b, true), ['layers'], FILM_SETTINGS);
     for (const s of d.settings) s.key = FILM_SETTING_NAMES[s.key] || s.key;
+    for (const i of d.items) for (const f of i.fields || []) { const w = FILM_LAYER_WORDS[f.key.split('.')[0]]; if (w) { f.label = w[0]; f.unit = w[1]; } }
     return d;
   }
   return diffWith(...tabbed(a, b), KEYED, SETTINGS);

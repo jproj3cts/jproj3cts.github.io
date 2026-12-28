@@ -22,10 +22,12 @@ import {
 } from '../engines/beam-tree.js';
 import { changed, toast } from './actions.js';
 import { checkpoint } from './tabs.js';
-import { TW, fieldWorker, fw2Ok, fwDrop, fwFieldsDrop, fwMismatch, fwProject, fwRequest, fwUnpackRun, midDrag } from '../page/workers.js';
+import { hooks } from '../core/hooks.js';
+import { TW, fieldWorker, fw2Ok, fwDrop, fwFieldsDrop, fwGiveUp, fwMismatch, fwProject, fwRequest, fwUnpackRun, midDrag } from '../page/workers.js';
 import { faceAsked, faceFieldGen, fieldAsked, popScreenState } from '../engines/pd-cavity.js';
 import { popScreenPrep } from '../engines/diffraction.js';
 import { fieldCardArg, fieldCardNote } from './field-card.js';
+import { setProp } from './say.js';
 
 /* ---------- A heavy field, said before it is worked out ----------
    What a field run will cost, from what the tracer made: the Gaussian segments each source's
@@ -145,13 +147,13 @@ function heavyShow(key, est, held) {
     acts.push(act('Raise the power floor to ' + f + '%', () => { checkpoint(); project.minPower = f; changed(true); toast('Power floor ' + f + '%'); }));
   }
   if (held) acts.push(act('Work it out anyway', () => { heavy.go.add(key); heavyHide(); schedulePop(); }));
-  else acts.push(act('Hide', () => { heavy.hidden.add(key); heavy.box.hidden = true; }));
+  else acts.push(act('Hide', () => { heavy.hidden.add(key); setProp(heavy.box, 'hidden', true); }));
   heavy.box.replaceChildren(
     h('p', null, h('b', null, (held ? 'This field would take ' : 'This field will take ') + heavy.about), ': ' + what + '.' + (held ? ' The page would be held up while it is worked out.' : '')),
     h('div', { class: 'rt-heavy-acts' }, ...acts));
-  heavy.box.hidden = heavy.hidden.has(key);
+  setProp(heavy.box, 'hidden', heavy.hidden.has(key));
 }
-function heavyHide() { if (heavy.box) heavy.box.hidden = true; heavy.key = heavy.cut = null; }
+function heavyHide() { if (heavy.box) setProp(heavy.box, 'hidden', true); heavy.key = heavy.cut = null; }
 /* What the field on show leaves out where a source reached its cap (runLeftOut): "about 3% of Laser 1's light" for each, the
    most first, two named */
 export const pctOut = v => (v < 0.0005 ? 'under 0.1%' : 'about ' + +(100 * v).toPrecision(2) + '%');
@@ -174,7 +176,7 @@ export function fieldCutShown(key = popState.key, cut = popState.result && popSo
   heavyBox().replaceChildren(
     h('p', null, h('b', null, 'This field is not all the light'), ': ' + leftOutWords(cut) + ' is not followed to its end. Each source\u2019s field stops at ' + POP_MAX_SEGS_2D + ' beam segments (' + POP_MAX_SEGS + ' where it is round), the strongest kept.'),
     h('div', { class: 'rt-heavy-acts' }, ...acts));
-  heavy.key = heavy.cut = key; heavy.box.hidden = false;
+  heavy.key = heavy.cut = key; setProp(heavy.box, 'hidden', false);
 }
 function heavyBox() {
   if (!heavy.box) {
@@ -215,10 +217,10 @@ function popMidDrag() {
       popState.result = fwUnpackRun(o.R, beams); popState.key = o.key;
       popTaken(popState.result, beams, true);
       fieldCardNote(o);
-      if (!midDrag()) syncPanel();
+      if (!midDrag()) hooks.answered();
     }
     requestRender();
-  }).catch(() => { over(); requestRender(); });
+  }).catch(err => { fwGiveUp(err); over(); requestRender(); });
 }
 
 /* Runs the field a few tens of milliseconds at a time; a change to the bench restarts it */
@@ -253,8 +255,8 @@ export function schedulePop() {
         popState.result = fwUnpackRun(o.R, beams); popState.key = key;
         popTaken(popState.result, beams, midDrag());      // (the bench may have moved on to its next step before it is drawn)
         fieldCardNote(o);
-        requestRender(); syncPanel();
-      }).catch(() => { if (popState.job === job) popState.job = null; schedulePop(); });
+        hooks.answered();
+      }).catch(err => { fwGiveUp(err); if (popState.job === job) popState.job = null; schedulePop(); });
     }, 60);
     return;
   }
@@ -474,10 +476,17 @@ export function clipNote(el, R = popState.key && popState.key === popKeyOf(shown
   return { small: false, text: 'The beam is wider than this part: ' + (share > 0 ? 'about ' + share + ' % of its light' : 'some of its light') +
     ' goes round the rim, traced on its own, and the field through it is clipped (its pilot beam refitted after). A larger aperture, or a smaller beam, keeps it whole.' };
 }
+const FIELD_COMES = 'Computing the field\u2026';
+/* that note as a panel shows it: while the drives or a sweep play each step's field is worked out anew, and the last one's
+   line stands meanwhile, as with the short one in its place all that is under it moved up and down */
+export function popLine() {
+  let last = '';
+  return (t, plays) => { if (t !== FIELD_COMES) last = t; return plays && last ? last : t; };
+}
 export function popNote(el, run) {
   // (in 3D the bench's own field is not worked out: the volume's run says it)
   const key = run ? null : popKeyOf(shownBeams(), popSources()), R = run || (popState.key === key && popState.result ? runSaid(popState.result) : sweepVol.said(key));
-  if (!R) return 'Computing the field\u2026';
+  if (!R) return FIELD_COMES;
   const mine = R.segsOf.get(el.id) || 0;
   if (!mine) return 'No beam to propagate.';
   const name = id => { const e = getEl(id); return e ? e.name : '?'; };

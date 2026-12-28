@@ -85,8 +85,8 @@ const fwLane = slot => (/^((study\|)?strehl:|figs$|loop$)/.test(slot) && fw2Ok()
 export const fwBusy = () => [FW, FW2].filter(L => L.busy).map(L => L.busy.kind);
 /* how far the job running for a slot is (its prog, worker/main.js), null where it has said nothing yet */
 export const fwProg = slot => { const L = [FW, FW2].find(q => q.busy && q.busy.slot === slot); return (L && L.busy.prog) || null; };
-/* the same for the job on the field workers, whatever it is (a servo's loop, its drives' levels: hooks.jobSaid) */
-export const fwJobSaid = () => [FW, FW2].map(L => L.busy && L.busy.prog && L.busy.prog.job).find(Boolean) || null;
+/* the same for the job on the field workers, whatever it is, or of that kind (a servo's loop, its drives' levels: hooks.jobSaid) */
+export const fwJobSaid = kind => [FW, FW2].map(L => L.busy && (!kind || L.busy.kind === kind) && L.busy.prog && L.busy.prog.job).find(Boolean) || null;
 export const fwWaiting = () => [...FW.queue, ...FW2.queue].map(j => j.kind);
 /* the field workers' jobs, running then waiting: [slot, the accuracy its bench was sent with] (the tests) */
 export const fwJobs = () => [FW, FW2].flatMap(L => [L.busy, ...L.queue]).filter(Boolean).map(j => [j.slot, JSON.parse(j.proj).accuracy || 'normal']);
@@ -105,6 +105,7 @@ export function fieldWorker() { return laneWorker(FW); }
 /* the bench as the worker needs it: what is saved, less the view and when it was saved (the tab on show with it: the field
    is that tab's, popSources), and the clock's time where a slow drive moves a part, which stands where the page has it */
 export function fwProject() { const d = serialize(); delete d.mods; d.saved = ''; d.view = null; d.benches = d.benches.map(b => ({ id: b.id, name: b.name })); if (lastTrace && lastTrace.cavLoad) d.cavLoad = lastTrace.cavLoad; const loops = loopSent(); if (loops) d.loops = loops; if (CLOCK.on ? CLOCK.on.size : CLOCK.live && ELEC.drivesMoving()) { d.clock = clockShown(); if (CLOCK.on) d.drives = [...CLOCK.on]; d.rate = CLOCK.rate; } return JSON.stringify(d); }
+const FRESH_MS = 250;
 /* Asks the worker for a job; resolves with its answer, or null if it was replaced or
    abandoned, and rejects if the worker failed (the caller then does it on the page). proj: the bench as it stood for the
    trace on show, where that is behind the bench (TW.proj) */
@@ -116,14 +117,22 @@ export function fwRequest(kind, slot, args, proj) {
     // (the worker given up on since this was decided on: done on the page instead, not left waiting for a worker that will
     // never come, the activity bar saying it is at work for ever)
     if (!laneWorker(L)) { reject(new Error('no field worker')); return; }
-    const job = { kind, slot, args: args || {}, generation: loadGen, proj: proj || fwProject(), trace: lastTrace, resolve, reject, passed: midDrag() };
+    // (nor for a bench that cannot be sent)
+    try { proj = proj || fwProject(); } catch (err) { fwGiveUp(err); reject(err); return; }
+    const job = { kind, slot, args: args || {}, generation: loadGen, proj, trace: lastTrace, resolve, reject, passed: midDrag() };
     const k = L.queue.findIndex(j => j.slot === slot);
     if (k >= 0) { L.queue[k].resolve(null); L.queue.splice(k, 1); }
     L.queue.push(job);
     // mid-drag each step replaces the last: the worker gets the one where the drag ends. The bench's own field runs on
     // through the drag, one place after another, each finished before the next is asked for (ui/heavy.js schedulePop)
     if (midDrag()) { lanePump(L); return; }
-    if (L.busy && L.busy.slot === slot && (L.busy.passed || performance.now() - L.busy.t0 > 250)) fwStop(L);
+    // (one only just begun is given a quarter of a second, as it may be done by then; no more: a servo's loop asked for by a
+    // number half typed was left to its half a minute, its answer shown first, before the one for the whole number was begun)
+    const on = L.busy, age = on ? performance.now() - on.t0 : 0;
+    if (on && on.slot === slot) {
+      if (on.passed || age > FRESH_MS) fwStop(L);
+      else setTimeout(() => { if (L.busy === on && !midDrag() && L.queue.some(j => j.slot === slot)) { fwStop(L); lanePump(L); } }, FRESH_MS - age);
+    }
     lanePump(L);
   });
 }
@@ -199,6 +208,15 @@ function fwRestart(L) {
   if (L.w) L.w.terminate();
   L.w = null; L.sent = null;
   if (job) job.resolve(null);
+}
+/* An error on the way to a worker's answer or in taking it up, whatever threw: the worker is asked for nothing more, and the
+   page does the work itself. Every request's catch calls it before what was asked for is let be asked for again: the bench
+   being as it was, it would fail as it did, and a panel that asked at each failure asked without end and killed its tab.
+   (What an answer has drawn, hooks.answered, is drawn after it: a fault in a panel is no fault of the worker's) */
+export function fwGiveUp(err) {
+  if (FW.failed) return;
+  console.warn('JEKray field worker: working on the page instead:', err);
+  fwFail(String(err && err.message || err));
 }
 /* the worker cannot be relied on: every job waiting is handed back, to be done on the page */
 function fwFail(msg) {

@@ -9,9 +9,15 @@
      f  offline: the work goes on, and goes up afterwards
      g  a newer version taken up: Undo does not go back behind it, and nothing is saved over it
      h  a newer version waits while a box is typed in
+     o  (the Coating designer) words half typed in a box hold a newer version back until they are put back or entered; a caret alone does not
      i  an old version opens as a copy whose name says which, and the page says it is not in the cloud
      j  Keep mine as a copy: nothing is shown as unsaved, and the copy has its picture
-     k  Save and Ctrl+S: the cloud with JEKrayPro, a file with a free account, and the page says which */
+     k  Save and Ctrl+S: the cloud with JEKrayPro, a file with a free account, and the page says which
+     p  another cloud document opened (File › Open from Files…, a link to it) within seconds of a change, a file, New or Undo the
+        same: the change goes up, to its own document alone; offline it is kept, the page says so, and it goes up when back
+     q  loaded while the service cannot be reached: the page says so, finds out by itself when it can be, and sends what waits; asked
+        first when the cloud has a newer one (FB-113)
+     r  the word that a file is closed goes once the one in its place goes too */
 import { createServer } from 'node:http'; import { readFile } from 'node:fs'; import { extname, join } from 'node:path'; import { fileURLToPath } from 'node:url';
 const ROOT = fileURLToPath(new URL('../../../../', import.meta.url)), arg = k => (process.argv.find(a => a.startsWith('--' + k + '=')) || '').split('=')[1];
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.wasm': 'application/wasm' };
@@ -36,10 +42,10 @@ export async function cloudApps(b, only) {
     const scene = async (name, run) => {
       if (arg('only') && !arg('only').split(',').includes(name.split(' ')[0])) return;
       const ctx = await b.newContext({ viewport: { width: 1300, height: 850 } }), errs = [];
-      const S = { name: 'Bench', versions: [null, A.file('Bench', 11), A.file('Bench', 11)].map(v => v && JSON.stringify(v)), kept: new Set([1, 2]), labels: {}, puts: 0, made: 0, pics: [] }, head = () => S.versions.length - 1;
+      const S = { name: 'Bench', versions: [null, A.file('Bench', 11), A.file('Bench', 11)].map(v => v && JSON.stringify(v)), kept: new Set([1, 2]), labels: {}, puts: 0, made: 0, pics: [], two: [] }, head = () => S.versions.length - 1;
       await ctx.route('**/*', r => (new URL(r.request().url()).origin === origin ? r.continue() : r.abort()));
       await ctx.route('http://localhost:8787/**', async r => {
-        if (S.offline) return r.abort();
+        if (S.offline || S.lost && !(r.request().method() === 'GET' && /\/b2$/.test(r.request().url()))) return r.abort();
         const q = r.request(), m = q.method(), path = new URL(q.url()).pathname, body = () => JSON.parse(q.postData() || '{}');
         const cors = { 'access-control-allow-origin': origin, 'access-control-allow-credentials': 'true', 'access-control-allow-headers': 'content-type,if-match,accept', 'access-control-allow-methods': 'GET,PUT,POST,DELETE' };
         const j = (o, status = 200) => r.fulfill({ status, contentType: 'application/json', headers: cors, body: JSON.stringify(o) });
@@ -48,6 +54,11 @@ export async function cloudApps(b, only) {
         if (path === '/v1/me') return j({ user: { ...ME, email: 'jo@example.ac.uk', created_at: 1 }, identities: [], workspaces: [{ id: 'w1', kind: 'personal', name: 'Jo', role: 'owner', active: !S.free, plan: S.free ? null : { plan: 'individual', billing: true, status: 'active' } }] });
         const v = path.match(/^\/v1\/benches\/b1\/versions\/(\d+)$/);
         if (v) return S.kept.has(+v[1]) ? j({ version: +v[1], content: S.versions[+v[1]] }) : j({ error: { code: 'not_found', message: 'That version is not kept' } }, 404);
+        // (a second document, for one opened in the first one's place)
+        if (path === '/v1/benches/b2' && m === 'PUT') { S.two.push(body().content); return j({ id: 'b2', name: 'Second', version: 1 + S.two.length }); }
+        if (path === '/v1/benches/b2') return j({ id: 'b2', name: 'Second', tool: app, workspace_id: 'w1', version: 1 + S.two.length, content: S.two.at(-1) || JSON.stringify(A.file('Second', 55)), updated_at: Date.now(), updated_by: ME });
+        if (path === '/v1/benches/b2/lease') return j({ held: true, editing: ME, version: 1 + S.two.length, updated_by: ME });
+        if (path === '/v1/benches/b2/versions') return j({ versions: [{ version: 1 }] });
         if (path === '/v1/benches/b1/versions') return j({ versions: [...S.kept].map(version => ({ version, label: S.labels[version] || null })) });
         if (path === '/v1/benches/b1/lease' && m === 'POST') S.leases = (S.leases || 0) + 1;
         if (path === '/v1/benches/b1/lease') return j({ held: true, editing: ME, version: head(), updated_by: ME, updated_at: Date.now(), ...(NEW_API ? { name: S.name, keeps: true } : {}) });
@@ -140,6 +151,16 @@ export async function cloudApps(b, only) {
       await q.evaluate(() => document.activeElement.blur()); await q.waitForTimeout(2500); st.push(await at(q));
       return [(app === 'jekfilm' || st[1] === 11) && st[2] && st[3] === 21, JSON.stringify(st)];
     });
+    // (the Coating designer's boxes keep the caret once their words are entered: a caret alone holds nothing back, words half typed do)
+    if (app === 'jekfilm') await scene('o half typed in a box, then put back or entered', async ({ tab, set, save, at, asked }) => {
+      const box = '[aria-label="Layer 1 thickness (nm)"]', st = [];
+      const p = await tab(), q = await tab(), type = async v => { await q.bringToFront(); await q.focus(box); await q.keyboard.press('Control+a'); await q.keyboard.type(v); };
+      await type('3'); await set(p, 21); await save(p); await q.bringToFront(); await q.waitForTimeout(2500); st.push(await at(q), await q.evaluate(() => document.activeElement.value));
+      await q.keyboard.press('Control+a'); await q.keyboard.type('11.00'); await q.waitForTimeout(2500); st.push(await at(q));
+      await type('33'); await set(p, 25); await save(p); await q.bringToFront(); await q.waitForTimeout(2500); st.push(await at(q), await asked(q));
+      await q.keyboard.press('Enter'); await q.waitForFunction(d => { const x = document.querySelector(d); return !!x && x.open; }, A.dlg, { timeout: 9000 }).catch(() => {}); st.push(await at(q), await asked(q));
+      return [JSON.stringify(st) === '[11,"3",21,21,false,33,true]', JSON.stringify(st)];
+    });
     await scene('i an old version opened', async ({ tab, link }) => {
       const p = await tab(); await p.evaluate(() => { location.hash = '#cloud=b1@1'; }); await p.waitForTimeout(2500);
       const st = { name: await p.inputValue(A.name), toast: await p.evaluate(() => (document.getElementById('toast') || document.getElementById('filmToast')).textContent), link: await link(p), where: await p.evaluate(() => (document.getElementById('filmWhere') || document.getElementById('status')).textContent) };
@@ -163,6 +184,24 @@ export async function cloudApps(b, only) {
       await p.click('#btnSave'); await p.waitForTimeout(600); st.free = got.length; st.toast = await toast();
       return [st.cloud === 21 && st.kept && /to the cloud/.test(st.title) && !st.files && st.key === 22 && !st.files2 && st.file === 1 && /file/.test(st.freeTitle) && st.free === 2 && /Downloaded/.test(st.toast), JSON.stringify(st)];
     });
+    for (const [way, ends, go] of [['another opened by its link, as Open from Files does', 55, p => p.evaluate(() => { location.hash = '#cloud=b2'; })], ['an old version opened', 11, p => p.evaluate(() => { location.hash = '#cloud=b1@1'; })],
+      ['New', null, p => p.evaluate(() => { location.hash = '#new'; })], ['a file opened', 77, (p, open) => open(p, A.file('Mine', 77))]]) for (const off of [false, true]) {
+      if (off && ends !== 55 && ends !== 77) continue;
+      await scene('p a change, then ' + way + (off ? ', offline' : ''), async ({ S, tab, set, at, inCloud, link, open, earlier }) => {
+        const p = await tab(), note = () => p.evaluate(() => (document.querySelector('#stay-closed p') || {}).textContent || '');
+        await set(p, 21); const st = { before: inCloud() };
+        // (offline from here: but the document that is opened comes, as one the browser still has would)
+        if (off) S.lost = true;
+        await go(p, open); for (let i = 0; i < 20 && ends && await at(p) !== ends; i++) await p.waitForTimeout(150); await p.waitForTimeout(900);
+        Object.assign(st, { here: await at(p), link: await link(p), cloud: inCloud(), two: S.two.length, note: await note(), kept: (await earlier(p)).some(s => s.x === 21) });
+        if (off) { st.waits = await p.evaluate(() => Object.keys(localStorage).filter(k => k.endsWith(':unsent:b1')).length); S.lost = false; await p.evaluate(() => window.dispatchEvent(new Event('online'))); await p.waitForTimeout(3000); st.after = inCloud(); }
+        // Undo puts the first one back, linked, and what was done to the second goes to the second
+        else if (ends === 55) { await set(p, 56); for (let i = 0; i < 3 && await at(p) !== 21; i++) { await p.click(A.undo); await p.waitForTimeout(300); } await p.waitForTimeout(900); Object.assign(st, { back: await at(p), backLink: await link(p), first: inCloud(), second: S.two.map(t => A.x(JSON.parse(t))) }); }
+        const noted = ends !== 55 || (off ? /not in the cloud/.test(st.note) && !/on their way/.test(st.note) : /It is saved in the cloud/.test(st.note));
+        return [st.before === 11 && (!ends || st.here === ends) && st.link === (ends === 55 ? 'b2' : null) && st.kept && noted && !S.versions.slice(1).some((v, i) => ![11, 21].includes(inCloud(i + 1)))
+          && (off ? st.cloud === 11 && st.waits === 1 && st.after === 21 : st.cloud === 21 && (ends !== 55 || st.back === 21 && st.backLink === 'b1' && st.first === 21 && !st.second.includes(21))), JSON.stringify(st)];
+      });
+    }
     await scene('l worked on offline, closed and opened again: in the cloud, and leased', async ({ S, tab, set, up, inCloud, ctx }) => {
       let p = await tab();
       const menu = () => p.evaluate(() => ['btnCloudFork', 'btnCloudHist'].map(id => document.getElementById(id)).filter(Boolean).map(e => !e.hidden && e.getAttribute('aria-disabled') !== 'true' && !e.disabled && !e.classList.contains('rt-off')).join());
@@ -171,6 +210,20 @@ export async function cloudApps(b, only) {
       const n = S.leases; p = await ctx.newPage(); await p.goto(origin + '/jek/tools/' + app + '.html#cloud=b1'); await up(p, 21); await p.waitForTimeout(1500);
       Object.assign(st, { menu: await menu(), leased: S.leases > n, cloud: inCloud() });
       return [/true/.test(st.first) && st.menu === st.first && st.leased && st.cloud === 21, JSON.stringify(st)];
+    });
+    await scene('r the word that a file is closed goes with New (FB-121)', async ({ S, tab, at }) => {
+      const p = await tab(), note = () => p.evaluate(() => (document.querySelector('#stay-closed p') || {}).textContent || ''), go = h => p.evaluate(h => { location.hash = h; }, h), st = {};
+      await go('#cloud=b2'); for (let i = 0; i < 20 && await at(p) !== 55; i++) await p.waitForTimeout(150); await p.waitForTimeout(400); st.closed = await note(); await go('#new'); await p.waitForTimeout(900); st.after = await note();
+      return [/ is closed: /.test(st.closed) && st.after === '', JSON.stringify(st)];
+    });
+    for (const newer of [false, true]) await scene('q loaded with the service out of reach' + (newer ? ', and saved elsewhere since: asked' : ': found again by itself, and sent'), async ({ S, head, tab, up, set, at, asked, inCloud }) => {
+      const p = await tab(), line = () => p.evaluate(() => document.getElementById('savedLine').textContent);
+      S.offline = true; await set(p, 21); await p.reload(); await up(p, 21); const st = { line: await line(), cloud: inCloud(), leases: S.leases };
+      if (newer) S.versions.push(JSON.stringify(A.file('Bench', 31)));
+      // (the browser says nothing of it: the service was down, not the connection)
+      S.offline = false; for (let i = 0; i < 40 && !(newer ? await asked(p) : inCloud() === 21); i++) await p.waitForTimeout(300); await p.waitForTimeout(500);
+      Object.assign(st, { x: await at(p), now: inCloud(), asked: await asked(p), after: await line(), leased: S.leases > st.leases });
+      return [/^Offline/.test(st.line) && st.cloud === 11 && st.x === 21 && st.leased && (newer ? st.asked && st.now === 31 && head() === 3 : !st.asked && st.now === 21 && /^Saved to the cloud/.test(st.after)), JSON.stringify(st)];
     });
     await scene('m signed out part way', async ({ S, tab, set, inCloud }) => {
       const p = await tab(), got = []; p.on('download', d => got.push(d.suggestedFilename()));

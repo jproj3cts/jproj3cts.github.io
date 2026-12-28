@@ -4,6 +4,7 @@ import { applyLight, LIGHT_ITEMS } from './panel-cavity.js';
 import { fitTimeView, viewSwitchShown } from './view-switch.js';
 import { h } from '../../../shared/ui/dom.js';
 import { EMBED } from '../../../shared/core/runtime.js';
+import { sayText, setProp } from './say.js';
 
 /* The light the bench is worked out with, beside the 2D / 3D switch and drawn as it is: Rays | Gaussian beams |
    Diffracted field, the one in use marked. A press is Settings › Light's own (applyLight), as one Undo step. Where the
@@ -13,7 +14,7 @@ const NARROW = 600;
 const NAMES = { rays: 'Rays', gauss: 'Gaussian beams', field: 'Diffracted field' };
 let S = null;
 
-const openList = on => { S.list.hidden = !on; S.one.setAttribute('aria-expanded', String(on)); };
+const openList = on => { setProp(S.list, 'hidden', !on); S.one.setAttribute('aria-expanded', String(on)); };
 function pickLight(k) {
   const back = S.wrap.contains(document.activeElement) && S.small;
   applyLight(k); openList(false); lightSwitchShown();
@@ -28,7 +29,7 @@ export function lightSwitchShown() {
   S.shown = m;
   for (const [k, b] of S.wide) { b.classList.toggle('on', k === m); b.setAttribute('aria-pressed', String(k === m)); }
   for (const [k, b] of S.items) { b.classList.toggle('on', k === m); b.setAttribute('aria-checked', String(k === m)); }
-  S.word.textContent = NAMES[m];
+  sayText(S.word, NAMES[m]);
 }
 /* the three side by side or the one alone, by the room between the tabs and the bench's right edge; what stands along the
    bench's foot (the tabs' own end, the pointer's x and y) is told how much the switches take, --rt-sw */

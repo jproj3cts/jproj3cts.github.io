@@ -2,7 +2,7 @@ import { shownBeams } from '../engines/travel.js';
 import { reachHeld } from '../core/geometry.js';
 import { spmAsked } from '../core/pulses.js';
 import { V, future, project, selectedId } from '../state/project.js';
-import { CLOCK, CLOCK_ID, clockT, setClockT, drivesHold } from '../state/clock.js';
+import { CLOCK, CLOCK_ID, clockT, setClockT, drivesHold, viewTime } from '../state/clock.js';
 import { fieldDec, getEl, lightOf, serialize } from '../state/elements.js';
 import { loopClosedHere, loopTake } from '../engines/loop.js';
 import { holdTrace, keepTraceFrom, lastTrace, lastTraceKey, lastTraceMs, loadGen, setLastTraceKey, traceAdoptable, traceAtHand, traceKeyNow, traceReadAtHand, traceScene, traceStoreCan } from '../engines/trace.js';
@@ -33,7 +33,7 @@ import { changed, toast } from './actions.js';
 import { checkpoint, checkpointWith, snapshot } from './tabs.js';
 import { scheduleSave } from '../io/autosave.js';
 import { ELEC } from '../engines/elec.js';
-import { TW, WORKERS_OK, fieldWorker, figIds, fwBusy, fwJobSaid, fwProg, fwProject, fwRequest, fwUnpackRun, midDrag, newAppWorker } from '../page/workers.js';
+import { TW, WORKERS_OK, fieldWorker, figIds, fwBusy, fwGiveUp, fwJobSaid, fwProg, fwProject, fwRequest, fwUnpackRun, midDrag, newAppWorker } from '../page/workers.js';
 import { track } from '../../../shared/io/usage.js';
 import { clamp } from '../../../shared/core/limits.js';
 import {
@@ -56,16 +56,20 @@ export function clockIdle() {
   const now = performance.now(), dt = idleLast === null ? 0 : (now - idleLast) / 1000;
   if (playing.size || sweepJob) { idleLast = null; return clockT; }
   idleLast = now;
-  return dt < 5 ? setClockT(clockT + dt) : clockT;
+  return dt < 5 ? setClockT(clockT + dt, true) : clockT;
 }
+/* The time the sweeps are at, in the bench's own seconds: the drives', slowed with them in Slow motion (state/clock.js
+   CLOCK.rate). A sweep's rate, its cycle and the cycle it shares with the drives are all in those seconds */
+export const sweepT = () => clockT * CLOCK.rate;
+export const setSweepT = t => setClockT(t / CLOCK.rate);
 /* A cycle's step i of n over P seconds, with the drives that play (ui/drives.js: those up to 5 Hz) at the step's
    own time: they are swept by the clock as a setting is by its sweep. Where none does, the settings are the whole of it.
    driveSweeps: their tones as sweeps' rates, for the cycle that brings everything back (commonPeriod) */
 const drivesMove = () => ELEC.drivesMoving();
-const driveSweeps = () => drivesMove() ? ELEC.driveRates().map(freq => ({ freq })) : [];
-const clockStep = (i, n, P) => { CLOCK.at = drivesMove() ? (((i % n) + n) % n) * P / n : null; };
+const driveSweeps = () => drivesMove() ? ELEC.driveRates().map(f => ({ freq: f / CLOCK.rate })) : [];
+const clockStep = (i, n, P) => { CLOCK.at = drivesMove() ? (((i % n) + n) % n) * P / n / CLOCK.rate : null; };
 export const putStep = (list, i, n, P) => { list.forEach(([el, path]) => setParam(el, path, stepValue(el.sweeps[path], i, n, P))); clockStep(i, n, P); };
-const stepSets = (list, i, n, P) => [...list.map(([el, path]) => [el.id, path, stepValue(el.sweeps[path], i, n, P)]), ...(drivesMove() ? [[CLOCK_ID, '', i * P / n]] : [])];
+const stepSets = (list, i, n, P) => [...list.map(([el, path]) => [el.id, path, stepValue(el.sweeps[path], i, n, P)]), ...(drivesMove() ? [[CLOCK_ID, '', i * P / n / CLOCK.rate]] : [])];
 export let animFrame = null, animLast = null;
 export function setAnimLast(v) { return (animLast = v); }
 export function setAnimFrame(v) { return (animFrame = v); }
@@ -146,7 +150,7 @@ export function sweepValue(sw, frac) {
   return span > 0 ? +v.toFixed(clamp(12 - Math.floor(Math.log10(span)), 0, 100)) + 0 : v;
 }
 export const clockValueAt = (sw, t) => sweepValue(sw, waveShape(sw.wave, sw.freq * t + sw.phase / 360));
-const clockValue = sw => clockValueAt(sw, clockT);
+const clockValue = sw => clockValueAt(sw, sweepT());
 /* step i of n over a cycle P of the clock: the sweep at that point of its own cycles (P holds a
    whole number of them), from the fraction alone, so the same step comes out the same to the
    last digit at any rate, and finds the field rendered for it */
@@ -197,8 +201,20 @@ export function allSweeps() {
    worker was sent), so that the sweep's first cycle draws each step rather than tracing it here, a long wait at every
    step. */
 export const TRACE_SHARE_MS = 30;
+/* Where a step's servo loop ended, by the step, sent with whatever else is asked of a worker for it: the loop is most of a
+   minute's work, and each worker that was handed the step, to trace it, to render its field, to play it again after a pause,
+   solved it anew. (It carries the name of the very bench it is of: loop.js loopTake; another bench does not find it) */
+const stepLoops = new Map();
+const loopFor = sets => stepLoops.get(stepKeyOf(sets)) || null;
+/* A sweep that goes there and back (a sine, a triangle) passes most of its places twice, and the two are one step. Of order,
+   the first at each place, and all those at each (twins) */
+export function stepsOnce(order, keyAt) {
+  const twins = new Map(), once = [], again = [];
+  for (const i of order) { const k = keyAt(i), T = twins.get(k); if (T) { T.push(i); again.push(i); } else { twins.set(k, [i]); once.push(i); } }
+  return { once, again, twins };
+}
 export function traceAhead(t, step) {
-  if (t) loopTake(t.loop);
+  if (t && t.loop) { loopTake(t.loop); if (step) stepLoops.set(step, t.loop); while (stepLoops.size > 256) stepLoops.delete(stepLoops.keys().next().value); }
   return !!t && keepTraceFrom(t.rest, t.T, t.ms, t.V, step, t.held);
 }
 /* A sweep's steps traced ahead of its first cycle, on a bench slow to trace: by the render workers, the traces alone and
@@ -222,24 +238,31 @@ function tracesAhead(list, n, valueAt, live, behind) {
   const shut = loopClosedHere(), pool = !drivesMove() && (lightMs() > TRACES.min || shut) && traceStoreCan() && !closeupOnShow() && swPool();
   TRACES.here = 0;
   if (!pool) return Promise.resolve(false);
-  const run = TRACES.run = { in: new Set(), n, held: scatLayerHeld(), behind: !!behind, cold: !behind && !shut && !pool.some(W => W.up) && lightMs() <= 4 * TRACES.max, at: null }, proj = fwProject(), order = sweepCoarseToFine(n), on = () => TRACES.run === run && run.held === scatLayerHeld() && live();
+  const run = TRACES.run = { in: new Set(), n, held: scatLayerHeld(), behind: !!behind, cold: !behind && !shut && !pool.some(W => W.up) && lightMs() <= 4 * TRACES.max, at: null }, proj = fwProject(), on = () => TRACES.run === run && run.held === scatLayerHeld() && live();
   // (those kept from an earlier play, read at the screens, are in already)
   const saved = list.map(([el, path]) => getPath(el, path)), figs = figIds();
   for (let i = 0; i < n; i++) { list.forEach(([el, path]) => setParam(el, path, valueAt(el, path, i))); if (figs.length ? traceReadAtHand() : traceAtHand()) run.in.add(i); }
   list.forEach(([el, path], k) => setParam(el, path, saved[k]));
+  const setsAt = i => list.map(([el, path]) => [el.id, path, valueAt(el, path, i)]), { once: order, twins } = stepsOnce(sweepCoarseToFine(n), i => stepKeyOf(setsAt(i)));
   for (let q = order.length - 1; q >= 0; q--) if (run.in.has(order[q])) order.splice(q, 1);
   let next = 0;
+  // (how long is left is said from the first step on, looked at before the rest: withRef)
+  run.clock = poolClock(Math.min(pool.length, order.length)); run.left = () => run.clock.left(order.length - next);
+  if (refMs > 0) run.clock.first(refMs);
+  refMs = 0;
   const one = async W => {
     while (on() && next < order.length) {
-      const i = order[next++], sets = list.map(([el, path]) => [el.id, path, valueAt(el, path, i)]);
+      const i = order[next++], sets = setsAt(i), key = stepKeyOf(sets);
       if (run.in.has(i)) continue;
-      const o = await swAsk(W, proj, { sets, figs: figIds(), held: run.held }, 'steptrace');
+      run.clock.step(W);
+      const o = await swAsk(W, proj, { sets, figs: figIds(), held: run.held, loop: loopFor(sets) }, 'steptrace');
       run.cold = false;
       if (!on()) return;
-      if (!traceAhead(o, stepKeyOf(sets))) { tracesStop(); return; }
-      run.in.add(i);
+      if (!traceAhead(o, key)) { tracesStop(); return; }
+      for (const j of twins.get(key)) run.in.add(j);
       syncPanel();
     }
+    run.clock.step(W, performance.now(), false);
   };
   // (true: every step's trace is kept as the play will want it to the end, so the fields' jobs need not send them)
   return Promise.all(pool.map(one)).then(() => on() && run.in.size === n && !run.held, () => false).then(all => { if (TRACES.run === run) tracesStop(); if (!sweepJob) swRelease(); return all; });
@@ -515,7 +538,7 @@ function playNow(el, path) {
   if (!playing.size) {
     // first one to start: move the shared clock so this value carries on from where it is
     const u = waveInverse(sw.wave, sweepFrac(el, path));
-    setClockT((u - sw.phase / 360) / sw.freq);
+    setSweepT((u - sw.phase / 360) / sw.freq);
   }
   playing.set(sweepKey(el, path), { id: el.id, path });
   startLoop();
@@ -660,13 +683,20 @@ function sweepRef(list, n, period) {
 /* The same handed to go: at once where a trace is quick, and on a bench slow to trace once a worker has traced the
    step, the page left alone, if it is still wanted then (two traces of a trap were most of the 2 s its Play all stood still, SP-219) */
 const REF_HERE_MS = 75;       // (two such traces here: under the 0.2 s a click is to be answered in)
+// (how long the step took a worker, ms, where its trace came back with the look: the sweep's first step in, and how long the rest will be)
+let refMs = 0;
 let refSeen = null;             // (the look an edit was found by, for the render begun at once for it)
 function withRef(list, n, period, wanted, go) {
   if (refSeen && refSeen.n === n && refSeen.period === period && refSeen.tab === project.tab && refSeen.shape === sweepShapes(list)) { go(refSeen); return; }
   const W = lightMs() > REF_HERE_MS && !MODS.packs.size && popSourcesJoined().length ? swLook() : null;
   if (!W) { go(sweepRef(list, n, period)); return; }
-  const shape = sweepShapes(list), tab = project.tab;
-  swAsk(W, fwProject(), { sets: stepSets(list, 0, n, period), box: sweepVol.box(), ids: fieldReadouts().map(e => e.id) }, 'stepref')
+  const shape = sweepShapes(list), tab = project.tab, sets = stepSets(list, 0, n, period), t0 = performance.now();
+  // (its trace with it, on a bench whose steps the workers trace: a servo's loop solved for the look was solved again for the
+  // step. Not with a particle, whose light the steps' traces hold back while it is solved and the look does not)
+  const trace = !drivesMove() && traceStoreCan() && !project.elements.some(e => e.type === 'particle');
+  refMs = 0;
+  swAsk(W, fwProject(), { sets, box: sweepVol.box(), ids: fieldReadouts().map(e => e.id), trace, figs: figIds(), loop: loopFor(sets) }, 'stepref')
+    .then(o => { if (o && o.trace && wanted() && traceAhead(o.trace, stepKeyOf(sets))) refMs = performance.now() - t0; return o; })
     .then(o => wanted() && go({ key: o.light + '|' + o.box, light: o.light, n, period, shape, tab, faces: o.faces }), err => {
       // (the workers stopped on purpose, for another render: asked again, if it is not this one's place that was taken)
       if (!wanted()) return;
@@ -904,7 +934,7 @@ export function sweepEta(j) {
    how long the steps still to start and what is left of those at work will keep them all. NaN until each worker has
    finished one: the first to come in is the quickest of them, and says nothing of the rest */
 export function poolClock(size) {
-  const at = new Map(), had = new Set(); let ms = [];
+  const at = new Map(), had = new Set(); let ms = [], guess = 0;
   return {
     // a worker takes up a step (and has finished the one before), or has no more to take up
     step(W, now = performance.now(), more = true) {
@@ -913,10 +943,12 @@ export function poolClock(size) {
     },
     // (the step it is at was kept from before, and says nothing of how long one takes)
     skip(W) { at.delete(W); },
+    // (how long one took before these began: what is said until each worker has finished one)
+    first(t) { guess = t; },
     clear() { at.clear(); had.clear(); ms = []; },
     left(todo, now = performance.now()) {
-      if (had.size < size) return NaN;
-      const m = ms.reduce((a, v) => a + v, 0) / ms.length, on = [...at.values()].map(t => Math.max(0, m - (now - t)));
+      if (had.size < size && !(guess > 0)) return NaN;
+      const m = had.size < size ? Math.max(guess, ...ms) : ms.reduce((a, v) => a + v, 0) / ms.length, on = [...at.values()].map(t => Math.max(0, m - (now - t)));
       return Math.max(todo > 0 ? m : 0, ...on, (todo * m + on.reduce((a, v) => a + v, 0)) / size) / 1000;
     },
   };
@@ -1039,7 +1071,7 @@ function renderSweepFrames(list, onDone) {
   const period = commonPeriod([...list.map(([el, path]) => el.sweeps[path]), ...driveSweeps()]);
   if (!period) {
     scatWork.sweep = null;
-    toast(commonPeriod(list.map(([el, path]) => el.sweeps[path])) ? 'The sweep and a steering mirror\u2019s drive run at unrelated rates, so the field cannot be rendered ahead; it will be worked out live. Rates a whole number of times apart (0.25 and 1 Hz) can be.' : 'These sweeps run at unrelated rates, so their field cannot be rendered ahead; it will be worked out live.', true);
+    toast(commonPeriod(list.map(([el, path]) => el.sweeps[path])) ? 'The sweep and a drive on the bench run at unrelated rates, so the field cannot be rendered ahead; it will be worked out live. Rates a whole number of times apart (0.25 and 1 Hz) can be.' : 'These sweeps run at unrelated rates, so their field cannot be rendered ahead; it will be worked out live.', true);
     onDone();
     return;
   }
@@ -1180,8 +1212,9 @@ function renderSweepFrames(list, onDone) {
         job.part = 1; stepDone(job, i); holdCheck(job);        // (the step done: the whole predicted again)
       }
       finish(true);
-    })().catch(() => {
+    })().catch(err => {
       // the worker failed: start the rendering again on the page
+      fwGiveUp(err);
       if (!live()) return;
       sweepJob = null;
       list.forEach(([el, path], k) => setParam(el, path, saved[k]));
@@ -1357,7 +1390,6 @@ function renderOnPool(pool, list, n, cyc, job, onDone) {
   let trace = slow;
   const gone = () => list.some(([el, path]) => !getEl(el.id) || !el.sweeps || !el.sweeps[path]);
   const keys = new Set(list.map(([el, path]) => sweepKey(el, path)));
-  const order = sweepCoarseToFine(n);
   let first = Math.ceil(n / 8);
   const done = job.done;
   let next = 0, started = !!job.layered;       // (layered: playing already)
@@ -1366,6 +1398,8 @@ function renderOnPool(pool, list, n, cyc, job, onDone) {
   // zoomed in to the close-up: its picture for each step too, for the view as it is when the step is sent
   const closeNow = () => closeupOnShow() ? { view: closeupView(), step: CLOSEUP_STEP, log: fieldDec(lightOf().scale), scale: lightOf().scale } : null;
   const setsAt = i => stepSets(list, i, n, cyc());
+  // (a step come back to on the way back is the step it was on the way out: after the rest, when it is found kept)
+  const { once, again } = stepsOnce(sweepCoarseToFine(n), i => JSON.stringify(setsAt(i))), order = [...once, ...again];
   const had = stepsIn.M.size ? order.filter(i => i % stepsIn.stride === 0 && stepHave(setsAt(i), ids, traps, closeNow())) : [], K = had.length;
   if (K) {
     job.stride = job.rs.k = stepsIn.stride;
@@ -1377,7 +1411,7 @@ function renderOnPool(pool, list, n, cyc, job, onDone) {
   const keptIn = (step, o) => { stepsIn.M.set(step, { bench: o.bench ? o.bench.key : null, screens: new Map(ids.map((id, k) => [id, o.screens[k] ? o.screens[k].key : null])) }); stepsIn.stride = job.stride; };
   job.t0 = performance.now(); job.i0 = K; job.i = K - 1; job.part = 0; job.pool = true;
   job.stage = pool.length > 1 ? pool.length + ' at once' : '';
-  job.clock = poolClock(pool.length); job.left = () => order.length - next;
+  job.clock = poolClock(pool.length); job.left = () => new Set(order.slice(next).map(i => JSON.stringify(setsAt(i)))).size;
   // the pass: 'coarse' (the preview's steps), 'full' (the steps again, kept aside), or 'plain' (once, as ever)
   let pass = job.layered && !previewOff && !sweepVol.box() ? 'coarse' : 'plain';
   const pre = { bench: new Set(), screens: new Set() }, aside = [], asideKeys = new Set(), full = new Set();
@@ -1397,7 +1431,7 @@ function renderOnPool(pool, list, n, cyc, job, onDone) {
       await prep(sets);
       if (!live()) return;
       const cz = pass === 'coarse' ? PREVIEW_N : 0, t0 = performance.now();
-      let o = await swAsk(W, proj, { sets, ids, traps, vol: cz ? null : vol, trace: trace && pass !== 'full', figs: figIds(), coarse: cz, card: fieldCardArg(), close, have: K ? stepHave(sets, ids, traps, close) : null });
+      let o = await swAsk(W, proj, { sets, ids, traps, vol: cz ? null : vol, trace: trace && pass !== 'full', figs: figIds(), coarse: cz, card: fieldCardArg(), close, have: stepHave(sets, ids, traps, close), loop: loopFor(sets) });
       if (!live()) return;
       if (o.had) job.clock.skip(W);
       // (the first coarse step in says whether there is a preview to make: nothing of the bench was held coarse, and
@@ -1536,11 +1570,14 @@ export function benchWhole(key) {
    second and says what the slowest thing in progress is. Steps it can count show a filling
    bar, the rest a moving one. It shows only once a job has run for a moment, so quick ones
    do not flicker it. */
+const KIND_SAID = { steady: 'the light averaged over its drives', strehl: 'the Strehl ratio', figs: 'the light on the screens', loop: 'the servo’s loop', optical: 'the light at each level of its drives', detlevels: 'the light at each level of its drives', detector: 'the light at the photodiodes', closeup: 'the close-up', cavity: 'the cavity’s steady state', screen: 'the field at the screens', bench: 'the diffracted field on the bench' };
 export function activityNow() {
   // (a preview on show: its box at the top of the bench says so and carries the bar, previewBox)
   if (sweepJob && sweepJob.preview === 'playing') return null;
   if (sweepJob) return sweepJobSaid();
   if (HOLD.on) { const A = scatAheadEta(), eta = leftText(holdLeft(null)); return { text: 'The sweep plays once its steps are worked out' + (eta ? ' (' + eta + ')' : ''), frac: A ? A.done / A.of : null }; }
+  // (a sweep with no field to render, played on the steps in so far while the workers trace the rest)
+  if (TRACES.run && !TRACES.run.behind) return tracesSaid();
   if (studyJob) return { text: studyText(studyJob), frac: studyJob.n ? studyJob.i / studyJob.n : null };
   const jobs = [];
   if (popState.job) jobs.push('the diffracted field on the bench');
@@ -1549,10 +1586,16 @@ export function activityNow() {
   if (cavJob && !cavJob.done) jobs.push('the cavity’s steady state');
   if (spmAsked.size) jobs.push('the pulse through the fibre');
   if (TW.full) jobs.push('the rays');
-  if (!jobs.length && fwBusy().length) jobs.push({ strehl: 'the Strehl ratio', figs: 'the light on the screens', loop: 'the servo’s loop', optical: 'the light at each level of its drives', detlevels: 'the light at each level of its drives', detector: 'the light at the photodiodes', closeup: 'the close-up', cavity: 'the cavity’s steady state', screen: 'the field at the screens', bench: 'the diffracted field on the bench' }[fwBusy()[0]] || 'the field');
+  // (the steady light of what is too quick to see is asked for afresh at each moment while the drives or a sweep play: it is
+  // the playing, not something to wait for, and the bar was up nearly all the time)
+  const seen = viewTime() !== null || playing.size > 0, busy = fwBusy().filter(k => !(k === 'steady' && seen)), at0 = busy.includes('loop') ? 'loop' : busy[0];
+  if (!jobs.length && busy.length) jobs.push(KIND_SAID[at0] || 'the field');
   if (!jobs.length) return null;
-  const J = jobs.length === 1 && loopSaid(fwJobSaid(), fwBusy()[0]);
-  if (J) return { text: 'Computing ' + jobs[0] + ': ' + J.text, frac: J.frac };
+  // (a servo's loop at work beside them, on a worker of its own, is what takes the longest: first, with its own count, which
+  // is none of the field's)
+  const own = jobs.length === 1 && jobs[0] === KIND_SAID[at0], J = loopSaid(fwJobSaid(at0), at0);
+  if (J && own) return { text: 'Computing ' + jobs[0] + ': ' + J.text, frac: J.frac };
+  if (at0 === 'loop' && !own) return { text: 'Computing the servo\u2019s loop' + (J ? ': ' + J.text : '') + '; also ' + jobs.join(', '), frac: J ? J.frac : null };
   const text = jobs.join(', ');
   // (how far the field at work is, its own beam segments counted: the bench's, or the first screen's)
   const at = fwProg('bench') || (popState.job && popState.job.at && popState.job.at.of ? popState.job.at : null) || (J0[0] && fwProg('screen:' + J0[0].el.id));
@@ -1563,22 +1606,24 @@ export function activityNow() {
    come: a loop traces the bench wherever its drives go, and may run its time a second time) */
 export function loopSaid(at, kind) {
   if (!at) return null;
-  if (at.traces !== undefined) return { text: 'the bench traced ' + at.traces + ' time' + (at.traces === 1 ? '' : 's') + (at.of > 0 ? ', ' + ELEC.fmtSig(at.t, 's') + ' of ' + ELEC.fmtSig(at.of, 's') : ''), frac: null };
-  return { text: 'level ' + at.level + (at.of ? ' of ' + at.of : kind === 'loop' ? ' of its drives' : ''), frac: at.of ? (at.level - 1) / at.of : null };
+  if (at.traces !== undefined) return { text: 'the bench traced ' + at.traces + ' time' + (at.traces === 1 ? '' : 's') + (at.part === 'ends' ? ', now for its loop gain where it ends'
+    : at.of > 0 ? (at.part === 'cycle' ? ', round ' + at.round + ' of the bench\u2019s other signals after the run' : at.again ? at.again === 'finer' ? ', run again in finer steps' : ', second run from the light where the first settled' : '') + ', ' + ELEC.fmtSig(Math.min(at.t, at.of), 's') + ' of ' + ELEC.fmtSig(at.of, 's') : ''), frac: null };
+  return { text: 'level ' + at.level + (at.of ? ' of ' + at.of : at.about ? ' of about ' + at.about : kind === 'loop' ? ' of its drives' : ''), frac: at.of || at.about ? (at.level - 1) / (at.of || at.about) : null };
 }
-/* a field run's count, in words */
-const segsSaid = at => (at.draw ? 'drawing beam segment ' + Math.min(at.draw, at.drawn + 1) + ' of ' + at.draw : 'beam segment ' + at.done + ' of ' + at.of);
+/* a field run's count, in words; or, where a servo's loop is solved first for a sweep's step, how far that is */
+export const segsSaid = at => (at.done === undefined && !at.draw ? 'the servo’s loop: ' + loopSaid(at, 'loop').text : at.draw ? 'drawing beam segment ' + Math.min(at.draw, at.drawn + 1) + ' of ' + at.draw : 'beam segment ' + at.done + ' of ' + at.of);
 /* A sweep's field being rendered, in words: which pass (the low-resolution preview, which counts its own steps, then the
    full render), how far and how long is left. The bench's bar, the preview's box and the sweep's row in the dock all say
    this one, worked out as the bars are drawn (updateActivity), so no two of them are a step or a second apart */
 let jobSaid = null;
+function tracesSaid() { const { in: { size }, n, left } = TRACES.run, t = leftText(left()); return { text: 'Tracing the steps: ' + size + ' of ' + n + (t ? ', ' + t : ''), frac: size / n }; }
 export function sweepJobSaid(fresh) {
   const j = sweepJob;
   if (!j) return (jobSaid = null);
   if (jobSaid && jobSaid.job === j && !fresh && !TEST_MODE) return jobSaid;
   // (its steps' traces first, which the fields are worked out on)
   if (j.starting) return (jobSaid = { job: j, text: 'Tracing the first step', frac: null });
-  if (j.tracing && TRACES.run) { const { in: { size }, n } = TRACES.run; return (jobSaid = { job: j, text: 'Tracing the steps: ' + size + ' of ' + n, frac: size / n }); }
+  if (j.tracing && TRACES.run) return (jobSaid = { job: j, ...tracesSaid() });
   const eta = HOLD.on ? leftText(holdLeft(j)) : sweepEta(j);
   // (the steps at work, one a worker: how far each is, and while none is in yet the furthest's own count)
   const ats = j.pool ? SW.pool.flatMap(W => [...W.jobs.values()]).map(q => q.prog).filter(Boolean) : [], part = ats.reduce((a, q) => a + (q.share || 0), 0);

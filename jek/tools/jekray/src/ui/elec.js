@@ -11,7 +11,7 @@ import { pkey, portName, portWorld, portsOf, portsOfOptic } from '../engines/fib
 import {
   CHOP_HUB, CUSTOM_DC_MAX, CUSTOM_DC_TYPES, DARK, ELEC_KINDS, elecFit, ELEC_YELLOW, INK, NODE_PORT, NODE_R, PITCH,
   boxH, circ, customDcFunction, customDcValue, elecExtra, elecNoiseRms, elecPsdAt, isDet, isLaser, SCOPE_MEAS, line,
-  partner, portList, scopeExt, scopeRun, scopeSignals, signalOf, solve, specSignal, elecPortNames, ELEC
+  partner, portList, scopeExt, scopeRun, scopeSignals, signalOf, solve, specSignal, wireLate, elecPortNames, ELEC
 } from '../engines/elec.js';
 import { lockNow, loopOf, loopSystem } from '../engines/loop.js';
 import { INST } from './instruments.js';
@@ -270,12 +270,14 @@ function servoPlots(el) {
   };
   bindSync(time, () => {
     const L = inTime(); time.hidden = !L; if (!L) return;
+    for (const cv of [eT, uT]) cv.classList.toggle('rt-late', !!L.old);
     const K = lockNow(), at = K && K.R ? K.T : null;
     servoLine(eT, L.t, [L.series.e], sxT, { kind: 'plain', title: 'error', fmt: fV }, { mark: 0, at });
     servoLine(uT, L.t, [L.series.u], sxT, { kind: 'plain', title: 'output', fmt: fV }, { at });
   });
   bindSync(gain, () => {
     const G = inFreq(); gain.hidden = !G; if (!G) return;
+    for (const cv of [gB, pB]) cv.classList.toggle('rt-late', !!G.L.old);
     const lf = G.cut(G.L.f.map(Math.log10));
     servoLine(gB, lf, [G.cut(G.mag)], sxF, { kind: 'plain', title: '|L|, dB' }, { mark: 0 });
     servoLine(pB, lf, [G.cut(G.ph)], sxF, { kind: 'plain', title: 'phase, \u00b0' }, { mark: -180 });
@@ -401,7 +403,7 @@ function scopeInputs(cv, el) {
   const now = performance.now(), B = cv._solve;
   if (B && playing.size && B.id === el.id && now - B.at < 3 * B.cost) return B.chans;
   // (each channel as its front has it: coupling, bandwidth limit, averaging; and its math trace, when one is on)
-  const chans = scopeSignals(el).map((S, i) => ({ S, key: el.id + ':' + i, name: ['ch1', 'ch2', 'math'][i] })).filter((q, i) => i < 2 || q.S);
+  const chans = scopeSignals(el).map((S, i) => ({ S, key: el.id + ':' + i, name: ['ch1', 'ch2', 'math'][i], late: i < 2 ? wireLate(el, i) : wireLate(el, 0) || wireLate(el, 1) })).filter((q, i) => i < 2 || q.S);
   const took = performance.now() - now;
   cv._solve = { id: el.id, at: now, cost: Math.max(took, B && B.id === el.id ? 0.7 * B.cost : 0), chans };
   return chans;
@@ -418,10 +420,13 @@ function scopeMeasRows(el, ch) {
 }
 function drawScope(cv, el) {
   const chans = scopeInputs(cv, el);
-  return INST.scope(cv, chans, { mode: el.mode, span: el.span, trig: el.trig, tlev: el.tlev, tsrc: el.tsrc, ext: el.tsrc === 'ext' ? scopeExt(el) : null, run: scopeRun(el), tmode: el.tmode, hpos: el.hpos, ch: [{ vdiv: el.v1div, off: el.v1off }, { vdiv: el.v2div, off: el.v2off }],
+  const drew = INST.scope(cv, chans, { mode: el.mode, span: el.span, trig: el.trig, tlev: el.tlev, tsrc: el.tsrc, ext: el.tsrc === 'ext' ? scopeExt(el) : null, run: scopeRun(el), tmode: el.tmode, hpos: el.hpos, ch: [{ vdiv: el.v1div, off: el.v1off }, { vdiv: el.v2div, off: el.v2off }],
     share: playing.size && cv._share !== undefined ? cv._share : null }, el.name, () => drawScope(cv, el));
+  cv.classList.toggle('rt-late', cv._late === 'all');
+  return drew;
 }
 export function drawSpectrum(cv, el) {
+  cv.classList.toggle('rt-late', wireLate(el, 0));
   return INST.spectrum(cv, specSignal(el).S, { scale: el.scale, fmin: el.fmin, fmax: el.fmax, rbw: el.rbw, dbdiv: el.dbdiv, ref: el.ref }, el.name);
 }
 function instrumentSection(el) {
@@ -434,10 +439,10 @@ function instrumentSection(el) {
   bindSync(cv, () => {
     if (el.kind !== 'scope') { drawSpectrum(cv, el); return; }
     drawScope(cv, el);
-    const rows = scopeMeasRows(el, scopeInputs(cv, el).map(q => q.S)), s2 = JSON.stringify(rows);
+    const rows = scopeMeasRows(el, scopeInputs(cv, el).map(q => q.S)).map(q => (wireLate(el) ? [...q, true] : q)), s2 = JSON.stringify(rows);
     if (s2 === sig) return;
     sig = s2; nums.hidden = !rows.length;
-    nums.replaceChildren(h('dl', null, ...rows.flatMap(([a, b]) => [h('dt', null, a), h('dd', null, b)])));
+    nums.replaceChildren(h('dl', null, ...rows.flatMap(([a, b, late]) => [h('dt', null, a), h('dd', late ? { class: 'rt-late' } : null, b)])));
   });
   panel.append(helpLine(el.kind === 'scope' ? 'Channel 1 red, channel 2 blue, each on its own scale.' : 'Each tone a peak at its rms level, over the noise.', [el.kind === 'scope'
     ? 'Channel 1 red, channel 2 blue, each on its own scale (channel 1’s on the left, channel 2’s down the right), set as so much a division about an offset (the level at the centre line) or 0 for auto; a band of ±1σ for its noise up to 100 MHz, and a lighter band where a tone is too fast for the span. Normal shows the steady waveform, time starting where the generators’ cycles start; Roll shows the level as the sweeps play, over the last span of their clock (10 s on auto), flat with its bands when nothing changes.'
@@ -522,8 +527,6 @@ function elecOpticPanel(el) {
     panel.append(h('h3', null, 'Electronics'));
     panel.append(h('label', { class: 'rt-check' }, tick, 'External control: modulation inputs for its power and frequency'));
     if (!el.ext) return;
-    if (el.modk === undefined) el.modk = 100;
-    if (el.fmk === undefined) el.fmk = 1;
     rows.append(param('Power modulation (%/V)', el, 'modk'), param('Frequency tuning (GHz/V)', el, 'fmk'), ...actRows(el, ['modBw', 'fmBw', 'fmF0', 'fmQ']));
     what = 'Its mod input sets the power: P = P₀ (1 + m v), never below zero. Its fm input tunes its frequency: Δν = k v (its wavelength shortens as the frequency rises), so a cell’s line, a cavity or an etalon turns it into a change in power.';
   } else if (steerable) {
@@ -574,8 +577,7 @@ function elecOpticPanel(el) {
     }
     what = 'Its turn input turns the mirror in the bench plane about its centre and its tip input tips it out of the plane, each by θ = k v; the reflected beam turns by twice that. The Angle and Tip above are where it rests, at 0 V.';
   } else {
-    const key = isLaser(el) ? 'modk' : el.kind === 'aom' || el.type === 'aom' ? 'vsat' : 'vpi', d = { modk: 100, vsat: 1, vpi: 5 }[key];
-    if (el[key] === undefined) el[key] = d;
+    const key = isLaser(el) ? 'modk' : el.kind === 'aom' || el.type === 'aom' ? 'vsat' : 'vpi';
     rows.append(param({ modk: 'Modulation (%/V)', vsat: 'RF in for full efficiency (V)', vpi: 'Vπ (V)' }[key], el, key, { wide: true }), ...actRows(el, key === 'vsat' ? ['rfBw'] : key === 'vpi' ? ['modBw'] : []));
     what = { modk: 'Its mod input sets the power: P = P₀ (1 + m v), never below zero.',
       vsat: 'Its rf input sets the RF level: the diffracted share is the efficiency set times sin²(π v / 2 V_full), so 0 V diffracts nothing.',

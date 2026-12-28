@@ -18,7 +18,7 @@ import { popGaussian, popLeg, popStats, popSurface, popW } from './field.js';
 import { cavNone, cavDot, cavLS, cavLin, cavLoops, cavMiss, cavRunCache, cavSolved, cavSteady, cavWeights } from './cavity.js';
 import { FILL_FULL, cardPre, field2Fill, fillFrom, field2Vector, popGaussAxes, popGaussian2, popLeg2, popStats2, popSurface2Gen } from './field2d.js';
 import { popSliceDraw, popSlices, popSlicesAhead, popSlicesMean } from './volume.js';
-import { turnAt, wholeBeams } from './travel.js';
+import { tracedOf, turnAt, wholeBeams } from './travel.js';
 import { keptTo } from './diffraction.js';
 import { fanShape, popFan2, popFanRound } from './diffraction.js';
 
@@ -86,25 +86,36 @@ const keySorted = (k, v) => { if (!v || typeof v !== 'object' || Array.isArray(v
 // turn and looks for a field that moves while this stays)
 // asked for several times a frame, and of each of a sweep's steps again as it comes round: the beams part once per trace
 // (popKeyKept: by the beams, so kept while their trace is; for the parts named and written on as they were, cosmeticMark)
+// (kept with its trace, the whole of it as traced; the rest, a screen's share and the drives' mean, for the last trace alone)
+let popBodies = { of: null, mark: '', by: new Map() };
 let popKeyMemo = { beams: null, cfg: '', turn: -1, key: '' };
 const popKeyKept = new WeakMap();
-export function popKeyOf(beams, srcs, all = beams) {
+export let popKeysWritten = 0;             // how many times beams have been written out so (the tests count them)
+// (the beams themselves written out are most of a megabyte a thousand, and a bench with a cavity on it has five thousand: kept
+// apart from cfg, once a trace, whether they are asked for as the trace has them or marked as seen at their drives' mean.
+// sub: of some of its beams, a screen's, which: their places in it, joined)
+export function popKeyOf(beams, srcs, all = beams, sub) {
   if (!beams) return 'untraced';          // (a page drawn before its first trace is back from the worker: no light yet, and no field is this key's)
   const ids = new Set(srcs.map(e => e.id));
   const cfg = (all.mean || '') + accuracyKey() + JSON.stringify(srcs.map(e => [e.id, e.popN, e.popModel, e.coh, e.lineshape, m2Of(e), splitRoot(e).id, lagOf(e), isHigherMode(e) ? [e.tem, e.hm, e.hn, e.lp, e.ll] : 0, e.gauss ? 0 : fanEdge(e)])) + JSON.stringify(project.cavityLock || {});
   // (the last one asked for, until another trace is taken up: this one's, come round again, is read from what was kept)
   const turn = traceCount + traceStoreHits;
   if (popKeyMemo.beams === beams && popKeyMemo.cfg === cfg && popKeyMemo.turn === turn) return popKeyMemo.key;
-  const mark = cosmeticMark(), old = popKeyKept.get(beams), had = old && old.mark === mark ? old : { mark, by: new Map() };
-  if (had !== old) popKeyKept.set(beams, had);
-  if (had.by.has(cfg)) { popKeyMemo = { beams, cfg, turn, key: had.by.get(cfg) }; return popKeyMemo.key; }
+  const of = tracedOf(all), mark = cosmeticMark(), old = popKeyKept.get(of), had = old && old.mark === mark ? old : { mark, by: new Map() };
+  if (had !== old) popKeyKept.set(of, had);
+  const whose = [...ids].join() + '|' + (beams === all ? '' : sub), last = popBodies.of === of && popBodies.mark === mark ? popBodies.by : null, told = (beams === all || sub !== undefined) && (had.by.get(whose) || last && last.get(whose));
+  if (told) { popKeyMemo = { beams, cfg, turn, key: '[' + cfg + ',' + told }; return popKeyMemo.key; }
   // (a beam's parent by its place among these beams, not the whole trace's (all, of which beams may be a part): the same
   // light keeps its key when other sources' beams come before it)
   const mine = beams.filter(b => ids.has(b.src)), at = new Map(mine.map((b, i) => [b, i]));
-  const key = '[' + cfg + ',' + JSON.stringify(mine.map(b =>
+  popKeysWritten++;
+  const body = JSON.stringify(mine.map(b =>
     [b.parent >= 0 && all[b.parent] ? (at.has(all[b.parent]) ? at.get(all[b.parent]) : -2) : b.parent, b.x0, b.y0, b.dx, b.dy, b.len, b.qr, b.qi, b.n, b.nm, b.w, b.colour, b.ev, b.J, b.coh, evElementKey(b.ev), b.z0, b.uz, b.len3, b.d3, b.par, b.fo, !!b.fan, b.cutQ, b.gpl, b.ng]), keySorted) + ']';
-  popKeyMemo = { beams, cfg, turn, key }; if (beams === lastTrace.beams && traceIsBench()) had.by.set(cfg, key);
-  return key;
+  popKeyMemo = { beams, cfg, turn, key: '[' + cfg + ',' + body }; if ((beams === all || sub !== undefined) && of === lastTrace.beams && traceIsBench()) {
+    if (beams === of) had.by.set(whose, body);
+    else { if (!last) popBodies = { of, mark, by: new Map() }; popBodies.by.set(whose, body); }
+  }
+  return popKeyMemo.key;
 }
 
 /* Clear radius a surface offers the beam: its semi-aperture less the decentre, seen
@@ -318,7 +329,7 @@ export function popRun(beams, srcs, opts = {}) {
    are followed: a few may prove dark, and are not), then { drawn, draw } */
 export const runTold = { said: () => {}, done: () => {} };
 /* the share of a run done, its segments and then their drawing, each half of the work: what a bar shows */
-export const runShare = at => (at && at.of ? Math.min(1, at.done / at.of) * 0.5 + (at.draw ? 0.5 * at.drawn / at.draw : 0) : 0);
+export const runShare = at => (at && at.of && at.done !== undefined ? Math.min(1, at.done / at.of) * 0.5 + (at.draw ? 0.5 * at.drawn / at.draw : 0) : 0);
 /* The same with the 2D fields on the graphics card (field-gpu.js), where the run is one the card can take (see
    popRunGen): a promise. Its legs come back without their samples (slim), as a sweep's steps do. */
 export async function popRunCard(beams, srcs, opts = {}) {

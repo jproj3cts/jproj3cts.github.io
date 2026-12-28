@@ -5,7 +5,7 @@
      3  saved from another tab, nothing changed here: the newer one is opened, with a notice
      4  saved from another tab, changes here too: asked; saved over, the other is put in the history first, and can be opened
      5  saved by someone else: asked, as before
-     6  disconnected edits survive a reload and save on reconnection
+     6  disconnected edits survive a reload and save on reconnection; b: found out by the page itself, the browser saying nothing
      7  signed out on reconnection, the edit stays here without an upload
      8  two tabs, one on the cloud bench and one on another bench; the browser crashes: the reload never saves the other
         bench over the cloud one (the autosave and the link come from different tabs)
@@ -50,7 +50,8 @@
     46  the clash window: the menu's own words, what differs, Decide later, no button picked out; the newer one opened: a note that stays,
         and Open mine
     47  New from JEKsuite over a bench that is not saved: said, and opened again
-    48  the version both came from is in no history (the other side's autosave): the two can still be merged, after a reload too */
+    48  the version both came from is in no history (the other side's autosave): the two can still be merged, after a reload too
+    62  another cloud bench opened within seconds of a change, New, an example, a script's load: the change goes up, to its own bench */
 import { createServer } from 'node:http'; import { readFile } from 'node:fs'; import { extname, join } from 'node:path'; import { fileURLToPath } from 'node:url';
 import { cloudApps } from './cloud-apps.mjs';
 // --new-api: the API as migration 0025 makes it, else as before; --root=<dir>: another build of the site (an old page)
@@ -67,7 +68,7 @@ const ME = { id: 'u1', name: 'Jo Kelly' }, SAM = { id: 'u2', name: 'Sam' };
 const bench = (extra = {}) => ({ format: 'jekray', version: 1, name: 'Bench', elements: [{ type: 'source', id: 'S', name: 'S', x: 0, y: 0, angle: 0 }, { type: 'screen', id: 'C', name: 'C', x: 80, y: 0, angle: 180 }], ...extra });
 const b = await pw.chromium.launch(); let failed = 0;
 async function scene(name, run) {
-  if (process.argv.includes('--offline') && !/^[67] /.test(name)) return;
+  if (process.argv.includes('--offline') && !/^(6b?|7) /.test(name)) return;
   if (process.argv.includes('--tabs') && !/^(8|9|10) /.test(name)) return;
   if (PART.length && seen++ % PART[1] !== PART[0] - 1) return;
   const only = process.argv.find(a => /^--only=/.test(a));
@@ -220,6 +221,14 @@ await scene('6 offline edit survives reload, reconnect and reopen', async ({ p, 
   await open();
   return [head() === 3 && saved.elements.find(e => e.id === 'C')?.x === 97 &&
     JSON.stringify(await elements()) === JSON.stringify(saved.elements), 'saved revision ' + head()];
+});
+await scene('6b loaded with the service out of reach: found again by itself, with no word from the browser', async ({ p, S, head, edit, reload }) => {
+  S.offline = true; await edit(97); await p.fill('#projName', 'Offline bench');
+  await p.waitForFunction(() => JSON.parse(localStorage.getItem('jek-raytracer-session-v1'))?.elements.find(e => e.id === 'C')?.x === 97);
+  await reload(); const line = await p.evaluate(() => document.getElementById('savedLine').textContent), was = head();
+  S.offline = false; for (let i = 0; i < 40 && head() === was; i++) await p.waitForTimeout(300); await p.waitForTimeout(300);
+  const x = JSON.parse(S.versions[head()]).elements.find(e => e.id === 'C').x, after = await p.evaluate(() => document.getElementById('savedLine').textContent);
+  return [was === 2 && /^Offline/.test(line) && head() === 3 && x === 97 && /^Saved/.test(after), JSON.stringify([was, line, head(), x, after])];
 });
 await scene('7 signed out on reconnect keeps the local edit without saving', async ({ p, S, head, edit, reload }) => {
   S.offline = true;
@@ -860,6 +869,13 @@ await scene('61 #versions opens every app at its earlier versions', async ({ ctx
   }
   return [Object.values(st).every(Boolean), JSON.stringify(st)];
 });
+for (const [way, go] of [['by its link, as Open from Files does', () => { location.hash = '#cloud=b2'; }], ['New', () => { location.hash = '#new'; }], ['a script\u2019s load', () => { window.JEKray.load({ format: 'jekray', version: 1, name: 'Mine', elements: [] }); }]])
+  await scene('62 a change, then another bench in its place: ' + way, async ({ p, ctx, S, head }) => {
+    await ctx.route('http://localhost:8787/v1/benches/b2*', r => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': origin, 'access-control-allow-credentials': 'true' }, body: JSON.stringify({ id: 'b2', name: 'Second', tool: 'jekray', workspace_id: 'w1', version: 1, content: JSON.stringify(bench({ name: 'Second', elements: [] })), updated_at: 1, updated_by: ME }) }));
+    await nudge(p, 91); await p.waitForTimeout(300); const before = head(); await p.evaluate(go); await p.waitForTimeout(2500);
+    const st = { before, head: head(), up: at(S, head()), name: await p.inputValue('#projName'), note: await p.evaluate(() => (document.querySelector('#stay-closed p') || {}).textContent || '') };
+    return [before === 2 && st.head === 3 && st.up === 91 && st.name !== 'Bench' && (!/link/.test(way) || /\u201cBench\u201d is closed: .* It is saved in the cloud/.test(st.note)), JSON.stringify(st)];
+  });
 if (!process.argv.some(a => /^--(offline|tabs|only=)/.test(a)) && (!PART.length || PART[0] === PART[1])) failed += await cloudApps(b);
 await b.close(); srv.close();
 console.log(failed ? failed + ' failed' : 'all passed'); process.exit(failed ? 1 : 0);

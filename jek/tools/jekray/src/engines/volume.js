@@ -101,7 +101,8 @@ export function volPartners(segs, tab) {
     // a ghost of a ten-thousandth the power makes fringes of 2% at most: not worth a map, whose
     // coarse grid (as wide as the wider beam) would blur a tight focus of the stronger one
     const wa = volSegPower(a), wc = volSegPower(c);
-    if (Math.min(wa, wc) < 1e-4 * Math.max(wa, wc)) continue;
+    // (the sidebands of one light on one line are that light, however weak: they beat with the rest by their amplitude)
+    if (Math.min(wa, wc) < 1e-4 * Math.max(wa, wc) && !((A.fo || C.fo) && (A.fo || 0) !== (C.fo || 0) && volOneLine(A, C))) continue;
     // where c runs alongside a: its ends on a's axis
     const t0 = (C.x0 - A.x0) * A.dx + (C.y0 - A.y0) * A.dy, t1 = t0 + C.len * (C.dx * A.dx + C.dy * A.dy), lo = Math.max(0, Math.min(t0, t1)), hi = Math.min(A.len, Math.max(t0, t1));
     if (!(hi > lo)) continue;

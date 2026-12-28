@@ -39,6 +39,7 @@ export function wireSavedLine(app) {
 /* what is said now */
 export function savedNow() {
   const A = savedLine.app, s = A.saver.state();
+  if (appHooks.account().away) s.offline = true;            // (the account cannot be reached: nothing is sent until it is, io/account.js)
   return savedWords(Object.assign(s, { name: A.name(), viewer: A.viewer(s.link), unkept: !keepHere() && appHooks.account().on ? 'out' : A.room() ? '' : 'room' }));
 }
 export function savedShown() {

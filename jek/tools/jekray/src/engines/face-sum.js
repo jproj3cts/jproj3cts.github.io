@@ -114,3 +114,43 @@ export function addField(F0, F1, share, S0, S1, xr, xi, ii, o) {
 export function addWhole(F0, F1, lit, n0, n, S0, S1, o) {
   for (let q = 0; q < n; q++) if (lit[n0 + q] === 1) { S0[o + q] += F0[q]; S1[o + q] += F1[q]; }
 }
+/* ---------- One way in, many lights ----------
+   A modulator's sidebands, and the same light at another moment of a drive, come to a face by the same way: the same shape on
+   it, each with its own phase and polarisation. An arrival's field (arrivalField) is that shape times e^{-ik opl} times its
+   Jones vector conjugated, so what a face adds up of many arrivals is worked out for each shape once, and each light's
+   part in it is four numbers. Nothing is left out: the sums are the same to rounding.
+   feetOf: { feet: the shapes, as arrivals of unit amplitude with no phase of their own; keys: what each is known by; at: the
+   shape of each arrival; co: each one's four numbers [s re, s im, p re, p im] }; null where an arrival has no such shape (the
+   diffracted field's own, whose polarisation changes across it) */
+let ownFoot = 0;
+export function feetOf(arr) {
+  const by = new Map(), feet = [], keys = [], at = [], co = [];
+  for (const A of arr) {
+    if (A.fieldAt) return null;
+    // (a mask, or a cut that is not made of round edges, is a function made for this arrival: a shape of its own)
+    const own = A.amp || A.cut && !A.cut.rounds, M = A.QM;
+    const key = own ? '#' + ++ownFoot : JSON.stringify([A.lam0, A.u0, A.v0 || 0, A.ldx, A.ldy, A.vs || 0, A.qx, A.qy, A.Q || 0, M ? [M.Q, M.th, M.psi, M.comps] : 0, A.comps || 0, A.win || 0, A.cutBox || 0, A.cut ? [A.cutPx, A.cut.rounds] : 0]);
+    let i = by.get(key);
+    if (i === undefined) { by.set(key, i = feet.length); keys.push(key); feet.push(Object.assign({}, A, { J: [1, 0, 0, 0], opl: 0 })); }
+    const ph = -2 * Math.PI / A.lam0 * A.opl, c = Math.cos(ph), d = Math.sin(ph), J = A.J;
+    at.push(i); co.push([c * J[0] + d * J[1], d * J[0] - c * J[1], c * J[2] + d * J[3], d * J[2] - c * J[3]]);
+  }
+  return { feet, keys, at, co };
+}
+/* what is worked out for shapes, kept from one trace to the next (the oldest let go of first); not for a shape of its own */
+const FEET_KEPT = new Map(), FEET_MOST = 600;
+export function footKept(key, make) {
+  if (key.includes('#')) return make();
+  let v = FEET_KEPT.get(key);
+  if (v) FEET_KEPT.delete(key); else v = make();
+  FEET_KEPT.set(key, v);
+  if (FEET_KEPT.size > FEET_MOST) FEET_KEPT.delete(FEET_KEPT.keys().next().value);
+  return v;
+}
+export const footHas = key => FEET_KEPT.has(key);
+/* the numbers of all the arrivals of each shape added: a Map, shape -> [s re, s im, p re, p im] */
+export function footAdd(F, members) {
+  const m = new Map();
+  for (const i of members) { const c = F.co[i], t = m.get(F.at[i]); if (t) for (let q = 0; q < 4; q++) t[q] += c[q]; else m.set(F.at[i], c.slice()); }
+  return m;
+}

@@ -1,5 +1,5 @@
 // Run the normal app suite with only its declared sources, build tools and test inputs.
-// From the site root: node .github/scripts/test-isolated.mjs jekray [--no-browser|--no-node]
+// From the site root: node .github/scripts/test-isolated.mjs jekray [--no-browser|--no-node] [--part=2/4]
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
@@ -7,7 +7,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join, posix, resolve } from 'node:path';
 
-const [app, ...flags] = process.argv.slice(2);
+const [app, ...asked] = process.argv.slice(2), flags = asked.filter(f => !f.startsWith('--part=')), part = asked.find(f => f.startsWith('--part='));
 const inputs = {
   jekcad: {
     files: ['src/worker/entry.js'], sharedTests: [], args: [],
@@ -18,7 +18,7 @@ const inputs = {
     fixtures: ['jek/tools/jekion-tests.html', 'jek/assets/vendor/three', 'jek/assets/vendor/occt-import-js'],
   },
   jeksuite: { files: [], sharedTests: ['switcher'], fixtures: ['jek/tools/shared/io/earlier.js'], args: [] },
-  jekfilm: { files: [], sharedTests: ['film'], fixtures: [], args: [] },
+  jekfilm: { files: ['src/worker/entry.js'], sharedTests: ['film'], fixtures: [], args: [] },
   jekray: {
     files: ['news.mjs', 'src/state/shared.md', 'headless.mjs', 'cli.mjs', 'glasses.mjs', 'src/worker/entry.js'],
     sharedTests: ['coatdesign', 'datafiles', 'face-pol', 'film-pages', 'numeric', 'physics-metal-films', 'src-tag'],
@@ -30,6 +30,7 @@ const inputs = {
 };
 assert.ok(Object.hasOwn(inputs, app), 'No standalone test inputs for ' + app);
 assert.ok(app === 'jekray' || !flags.includes('--no-node'), 'Only JEKray supports --no-node');
+assert.ok(!part || app === 'jekray', 'Only JEKray supports --part');
 assert.ok(flags.length <= 1 && flags.every(f => ['--no-browser', '--no-node'].includes(f)), 'Choose one test phase or both');
 const site = resolve(import.meta.dirname, '../..'), source = join(site, 'jek/tools', app);
 const root = mkdtempSync(join(tmpdir(), app + '-isolated-')), cwd = join(root, 'jek/tools', app);
@@ -40,7 +41,7 @@ try {
   const { files, sharedTests, fixtures, args } = inputs[app];
   for (const f of ['build.mjs', 'order.json', 'page.html', 'package.json', 'style.css', ...files]) tools(app + '/' + f);
   for (const f of readdirSync(join(source, 'test'))) {
-    if (f === 'node' || f.endsWith('.mjs')) tools(app + '/test/' + f);
+    if (f === 'node' || f === 'weights.json' || f.endsWith('.mjs')) tools(app + '/test/' + f);
   }
   for (const f of ['base.css', 'build.mjs', 'lint.mjs', 'package.json', 'vendor']) tools('shared/' + f);
   if (app === 'jekion' || app === 'jekcad') tools('shared/test/cloud.mjs');
@@ -72,7 +73,7 @@ try {
     assert.ok(readFileSync(join(site, demo)).equals(readFileSync(join(root, demo))), 'Demo differs from checkout: ' + f);
   }
   console.log(app + ': verified the production page and ' + demos.length + ' demo file' + (demos.length === 1 ? '' : 's') + ' in isolation');
-  run('test/run.mjs', ...args, ...flags);
+  run('test/run.mjs', ...args, ...flags, ...(part ? ['--part', part.slice(7)] : []));
 } finally {
   rmSync(root, { recursive: true, force: true });
 }

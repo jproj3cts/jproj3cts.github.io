@@ -224,6 +224,36 @@ was as it left the team; none once it is gone), and a folder deleted is in it. T
 
 Turning these on: `npm run deploy`. No migration and no new secret. The pages can go out before or after.
 
+## Turning on the partner programme
+
+`src/partners.js`, migration 0026, `jek/partners.html`. Off until `PARTNERS_ON` is `"1"`; all but the last step is done with it off, and the
+site may be published before the API: the page then says the programme has not opened.
+Payouts are by hand: at the start of a month `SUPPORT_EMAIL` gets an email for each partner owed £20 or more, with a button to press
+once it has been paid from the bank; the partner is emailed to ask for their bank details, and again when it is marked as paid.
+
+1. Give the restricted key (`STRIPE_SECRET_KEY`) read on Charges, PaymentIntents, Balance transactions, Disputes, Invoices and Coupons.
+2. Add these to the webhook's events: `invoice.paid`, `charge.refunded`, `charge.dispute.created`, `charge.dispute.closed`.
+3. Optional: for a followers' discount (none for now), make a coupon (a percentage, duration once) and put its id in `PARTNER_COUPON`. It is taken off monthly
+   plans only, in place of the box for a promotion code.
+4. The 30 days' wait and the £20 are also in `jek/partner-terms.html`: change both together. The rate is `PARTNER_RATE`, `PARTNER_MONTHS`.
+5. `npm run migrate:remote`, then `npm run deploy`, then publish the site (`_redirects` sends `jeksys.net/r/…` to the API).
+6. Try it against Stripe's test mode before opening: it was tested against a stand-in only. On your own computer, put in `.dev.vars`
+   `PARTNERS_ON="1"`, the test mode's `STRIPE_SECRET_KEY`, and the `STRIPE_WEBHOOK_SECRET` that `stripe listen --forward-to
+   localhost:8787/stripe/webhook` prints; the test mode needs prices with the same lookup keys. Approve a partner, buy a plan as someone else
+   through `localhost:8787/r/<name>`, see it on the partner's page, then refund it and see it taken back.
+7. Set `PARTNERS_ON = "1"` and deploy again.
+
+**Payouts by Stripe instead** (`PARTNER_PAYOUTS = "stripe"`), when there are too many to do by hand. Mark every payout already paid
+first, or Stripe sends it again. Stripe charges for each partner paid each month, and a little for each payout: read its Connect
+prices. Turn on Connect (Express accounts, individuals, the `transfers` capability); give the key write on Connect accounts, account
+links, login links and Transfers; check which countries a UK platform can pay and which agreement each needs against `COUNTRIES` in
+`src/partners.js` (the recipient agreement's go in `PARTNER_RECIPIENT_COUNTRIES`; Stripe's pages disagreed about it); and try it in
+test mode. A payout is a transfer from the Stripe balance, so leave enough in it; one refused is tried again daily, and the daily run
+emails what was sent and what was not.
+
+`scripts/partners.mjs` lists everyone, and
+approves, removes, changes a rate, releases a payout over `PARTNER_MAX_PAYOUT` and records one paid by hand.
+
 ## Working on it
 
 ```sh

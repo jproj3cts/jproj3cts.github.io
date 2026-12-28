@@ -28,5 +28,8 @@ export function metalNK(metal, nm) {
   const t = (nm - w[i - 1]) / (w[i] - w[i - 1]);
   return [T.n[i - 1] + t * (T.n[i] - T.n[i - 1]), T.k[i - 1] + t * (T.k[i] - T.k[i - 1])];
 }
+/* the wavelengths its table runs over, [lo, hi] nm, and where its figures are from, in words */
+export const metalRange = metal => { const w = METAL_NK[metal].nm; return [w[0], w[w.length - 1]]; };
+export const metalSource = metal => METAL_NK[metal].ref + '. ' + metalRange(metal).map(v => Math.round(v)).join('\u2013') + ' nm.';
 /* whether the table reaches nm (outside it, metalNK gives the nearest end) */
 export const metalCovers = (metal, nm) => !!METAL_NK[metal] && nm >= METAL_NK[metal].nm[0] && nm <= METAL_NK[metal].nm[METAL_NK[metal].nm.length - 1];

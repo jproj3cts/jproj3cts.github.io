@@ -28,7 +28,7 @@ import { isPdva, pdvaPlace } from '../core/pd-model.js';
 import { DIODE_FACE, JACKETS, gainGlow, lookR, bodyFinish, bodyLook, coatLook, metalRgb, shgAlong, spectrumRgb } from '../core/looks.js';
 import { FREE_3D, NET_3D, applyHolders, fieldDec, getEl, heldWhole, holderOf, holderPost, lightMode, lightOf, srcBody } from '../state/elements.js';
 import { FC, fcDepth, fcH, fcLen, fcLive, fibreNetCached, netPower, pkey, portWorld, portsOf, portsOfOptic } from '../engines/fibre.js';
-import { ELEC, ELEC_KINDS, elecPortNames, lockinSensList, scopeExt, scopeRun, scopeSignals, solve, specSignal } from '../engines/elec.js';
+import { ELEC, ELEC_IN, ELEC_KINDS, elecPortNames, lockinSensList, scopeExt, scopeRun, scopeSignals, solve, specSignal, wireLate } from '../engines/elec.js';
 import { INST } from './instruments.js';
 import { osaLines, osaPeak, osaSpan, osaTrace } from '../engines/detector.js';
 import { PIC_GREEN } from '../engines/pic.js';
@@ -42,14 +42,15 @@ import { C_SI } from '../core/cells.js';
 import { hooks } from '../core/hooks.js';
 import { BOX_FLOOR_T } from '../core/boxes.js';
 import { BOX_INK } from './boxes.js';
-import { lastTrace, setRoll, setTip, setZ, tippable, traceKeyNow, traceOther, traceStore, traceStoreOn, zOf } from '../engines/trace.js';
+import { lastTrace, loadGen, setRoll, setTip, setZ, tippable, traceKeyNow, traceOther, traceStore, traceStoreOn, zOf } from '../engines/trace.js';
+import { CLOCK } from '../state/clock.js';
 import { shownLight } from '../engines/steady.js';
 import { scatDbOf, scatFieldAt, scatReach } from '../engines/scatter-field.js';
 import {
   H, W, answering, beamPowerShare, benchBg, benchHoles, benchLight, bez, byPowerOn, fibreSegs, fibreSplit, filterColour,
   halfSize, hornShape, moveGrip, powerFade, powerTop, rayPowerShare, symbolCanvas, rayAlpha, rayDensity, rayLegs,
   rayTops, beamSkin, requestRender, resize, bodyAhead, segPlanes, selFibre, selection, setSelFibreId, setSelection, surfPoints,
-  otherHalf, scatFadeOf, SC_FIELD_FADE, scatLevel, FSYM
+  otherHalves, scatFadeOf, SC_FIELD_FADE, scatLevel, FSYM
 } from './render.js';
 import { groupOf } from './drawings.js';
 import { mateSpread, poseCarry, poseSnap, poseTurn } from '../core/mates.js';
@@ -78,7 +79,8 @@ import { checkpoint, undo } from './tabs.js';
 import { qrLink } from '../io/share.js';
 import { exp, palette } from './experimental.js';
 import { fillRail, setPalette } from './rail.js';
-import { fieldWorker, fwProject, fwRequest, fwUnpackRun } from '../page/workers.js';
+import { fieldWorker, fwGiveUp, fwProject, fwRequest, fwUnpackRun } from '../page/workers.js';
+import { sayText, setMark, setProp } from './say.js';
 
 /* ==========================================================================
    3D view: a tab of free-space parts seen in three dimensions, turned and zoomed as in a CAD
@@ -193,14 +195,16 @@ export const V3D = (() => {
   }
   function hintText() {
     if (!D) return;
-    if (tool && tool.hintText) { D.hint.textContent = tool.hintText(); return; }
+    if (tool && tool.hintText) { sayText(D.hint, tool.hintText()); D.hintWords = null; return; }
     const draw = project.elements.some(e => e.bench === project.tab && e.type === 'draw') ? ' · Drawings show in 2D only' : '';
     const touch = window.matchMedia && matchMedia('(pointer: coarse)').matches;
     D.touch = touch;
     // (two short lines: the rest of the mouse is on the page of the docs the 3D view has)
     const lines = touch ? ['One finger turns the view, two pan and zoom', 'Tap a part to move it, again to turn it']
       : [(ctrl === 'default' ? 'Right-drag to turn the view, or click a face of the cube' : 'Drag to turn the view, or click a face of the cube') + ' \u00b7 ' + (ctrl === 'default' ? 'Ctrl+right-drag to slide it \u00b7 Scroll' : 'Two fingers to slide it \u00b7 Pinch') + ' to zoom \u00b7 F to fit', 'Click a part to move it, again to turn it'];
-    D.hint.replaceChildren(h('div', null, lines[0]), h('div', null, lines[1] + draw));
+    // (as it was, it is let be: its place is looked for by the styles of all the stage)
+    const words = lines[0] + '\n' + lines[1] + draw;
+    if (D.hintWords !== words) { D.hint.replaceChildren(h('div', null, lines[0]), h('div', null, lines[1] + draw)); D.hintWords = words; }
   }
   /* the help shown, and gone again once the view has been turned (hintGo), or 10 s after the first press if it is not (hintSoon);
      a tool's own line stays till the view is turned */
@@ -211,30 +215,33 @@ export const V3D = (() => {
   function show() {
     if (!D) return;
     const on = active(), ok = eligible(project.tab), there = allowed();
-    D.sw.hidden = !there;
-    D.wait.hidden = !opening; D.b3.classList.toggle('opening', !!opening);
+    setProp(D.sw, 'hidden', !there);
+    setProp(D.wait, 'hidden', !opening); D.b3.classList.toggle('opening', !!opening);
     const mi = document.getElementById('btnView3d');
-    if (mi) mi.hidden = !there;
+    if (mi) setProp(mi, 'hidden', !there);
     D.stage.classList.toggle('v3d', on);
-    D.cv.hidden = !on || !R; D.hint.hidden = !on;
-    for (const n of D.bar) n.hidden = !on || !R;
-    if (D.touch) D.mouse.hidden = true;
-    D.nm.hidden = !there; D.tc.hidden = !there;
-    const sub3 = document.getElementById('view3dSub'); if (sub3) sub3.hidden = !there;      // (View › In 3D, its names and true colour)
-    D.tc.setAttribute('aria-checked', String(lightOf().field3d === 'colour'));
+    // (said on the whole app too, for the bar: its style asked instead for a 3D stage somewhere inside, and then every word
+    // written anywhere on the page had the styles of all of it worked out again)
+    const app = D.stage.closest('.rt-app'); if (app) app.classList.toggle('in3d', on);
+    setProp(D.cv, 'hidden', !on || !R); setProp(D.hint, 'hidden', !on);
+    for (const n of D.bar) setProp(n, 'hidden', !on || !R);
+    if (D.touch) setProp(D.mouse, 'hidden', true);
+    setProp(D.nm, 'hidden', !there); setProp(D.tc, 'hidden', !there);
+    const sub3 = document.getElementById('view3dSub'); if (sub3) setProp(sub3, 'hidden', !there);      // (View › In 3D, its names and true colour)
+    setMark(D.tc, 'aria-checked', String(lightOf().field3d === 'colour'));
     // drawings are 2D only: the rail's Draw palette goes while the 3D view shows, and comes back after
     if (on !== D.wasOn) { D.wasOn = on; if (on && palette === 'draw') setPalette('free'); else fillRail(); }
-    if (!on) D.vkey.hidden = true;
-    if (!flyOk()) D.flyBtn.hidden = true;
+    if (!on) setProp(D.vkey, 'hidden', true);
+    if (!flyOk()) setProp(D.flyBtn, 'hidden', true);
     if (tool && !on && tool.off) tool.off();
     if (fly && !on) flyStop();
     D.b2.classList.toggle('on', !on); D.b3.classList.toggle('on', on);
-    D.b2.setAttribute('aria-pressed', String(!on)); D.b3.setAttribute('aria-pressed', String(on));
-    D.b3.disabled = !ok && !on;
+    setMark(D.b2, 'aria-pressed', String(!on)); setMark(D.b3, 'aria-pressed', String(on));
+    setProp(D.b3, 'disabled', !ok && !on);
     const bl = blockers(project.tab);
-    D.b3.title = 'This tab in three dimensions (3D)' + (bl.length ? ': its free-space parts; ' + bl.length + ' fibre, electronic or chip part' + (bl.length > 1 ? 's stay' : ' stays') + ' in 2D' : '');
+    setProp(D.b3, 'title', 'This tab in three dimensions (3D)' + (bl.length ? ': its free-space parts; ' + bl.length + ' fibre, electronic or chip part' + (bl.length > 1 ? 's stay' : ' stays') + ' in 2D' : ''));
     const it = document.getElementById('btnView3d');
-    if (it) { it.setAttribute('aria-checked', String(on)); it.disabled = !ok && !on; }
+    if (it) { setMark(it, 'aria-checked', String(on)); setProp(it, 'disabled', !ok && !on); }
     hintText();
   }
   async function setOn(on) {
@@ -1276,10 +1283,10 @@ export const V3D = (() => {
     const set = i < 2 ? el['v' + (i + 1) + 'div'] : 0;
     if (set > 0) return set;
     const off = i < 2 ? el['v' + (i + 1) + 'off'] || 0 : 0; let m = 0;
-    if (T) for (const x of T.v) m = Math.max(m, Math.abs(x - off) + T.band + T.sd);
+    if (T) T.v.forEach((x, k) => { m = Math.max(m, Math.abs((T.lo ? T.lo[k] : x) - off) + T.sd, Math.abs((T.hi ? T.hi[k] : x) - off) + T.sd); });
     return ceil125(Math.max(m / 3.5, 1e-6));
   }
-  const scopeNow = (el, ch) => INST.viewOf(el.mode, ch.slice(0, 2).find(Boolean), +el.span || 0);
+  const scopeNow = (el, ch) => INST.viewOf(el.mode, ch.slice(0, 2), +el.span || 0);
   const scopeSpan = (el, ch) => el.span > 0 ? el.span : INST.autoSpan(ch.slice(0, 2).find(Boolean));
   // (what its channels show, as its front sets them: coupling, bandwidth limit, averaging; and its math trace)
   const scopeCh = el => scopeSignals(el);
@@ -1323,7 +1330,8 @@ export const V3D = (() => {
       if (!S || !shown) { traces.push(null); bands.push(0); dvs.push(0); if (i < 2 && shown) top.push(nm + ' —'); return; }
       const RC = RN && RN.ch[i], T = RC ? { v: Float64Array.from({ length: 240 }, (_, k) => RC.v[Math.round(k / 239 * (RC.v.length - 1))]), band: 0, sd: 0, unit: RC.unit } : INST.trace(S, span, 240, RN ? 0 : t0), dv = scopeScale(el, i, T), off = i < 2 ? el['v' + (i + 1) + 'off'] || 0 : 0;
       dvs.push(dv);
-      traces.push(wait ? null : Array.from(T.v, x => r3(Math.max(0, Math.min(1, 0.5 + (x - off) / (8 * dv))))));
+      // (a band is drawn either side of its middle)
+      traces.push(wait ? null : Array.from(T.lo ? T.v.map((x, k) => (T.lo[k] + T.hi[k]) / 2) : T.v, x => r3(Math.max(0, Math.min(1, 0.5 + (x - off) / (8 * dv))))));
       // (tones too fast to draw at its time span, and its noise: a band either side of the trace, as on the panel's)
       bands.push(r3((T.band + T.sd) / (8 * dv)));
       const cp = i < 2 && el['c' + (i + 1)] && el['c' + (i + 1)] !== 'dc' ? ' ' + el['c' + (i + 1)].toUpperCase() : '';
@@ -1340,6 +1348,7 @@ export const V3D = (() => {
       if (el.cur === 'time') { const dt = (b - a) * span; curs = { x: [a, b] }; cread = 'ΔT ' + scopeFmt({ v: dt, unit: 's' }) + (dt ? ' 1/ΔT ' + scopeFmt({ v: 1 / Math.abs(dt), unit: 'Hz' }) : ''); }
       else { const i = el.csrc === 'ch2' ? 1 : 0, dv = dvs[i] || 0; curs = { y: [a, b] }; cread = 'CH' + (i + 1) + ' ΔV ' + (dv ? scopeFmt({ v: (b - a) * 8 * dv, unit: ch[i] ? ch[i].unit : 'V' }) : '—'); }
     }
+    if (wireLate(el)) right.push('UPDATING');               // (of a servo's loop still being worked out)
     if (+el.avg > 1) right.push('AVG' + el.avg);
     if (el.bwl === 'on') right.push('BW');
     if (+el.hpos && !roll) right.push('D' + fmtS(+el.hpos).replace(/\s+/g, ''));
@@ -3066,7 +3075,7 @@ export const V3D = (() => {
     // (filed by the trace's light and the particle's scattered field it carries: a triangle sweep's step on the way up and its
     // twin on the way down trace to the same light but each with a field of its own, and filed by the light alone the two
     // took turns, the light built again at every step of every cycle)
-    const lk = [R.boardKey, benchLight(), lightMode(), byPowerOn(), lightOf().field3d || '', picsKey(), lightOf().scale, VL.data ? VL.data.id : VL.busy ? 'b' : '-', project.tab, (volShared() || {}).top, scatVolKey()].join('|'), sig0 = traceStoreOn() ? lightSig(lastTrace) : null;
+    const lk = [R.boardKey, benchLight(), lightMode(), byPowerOn(), lightOf().field3d || '', picsKey(), lightOf().scale, VL.data ? VL.data.id : VL.busy ? 'b' : '-', project.tab, (volShared(VL.data && !VL.busy ? VL.data : null) || {}).top, scatVolKey()].join('|'), sig0 = traceStoreOn() ? lightSig(lastTrace) : null;
     const sig = sig0 !== null ? sig0 + '|' + scatVolKey() : null, got = sig !== null ? lc.get(sig) : null;
     if (got && got.k === lk) { stepTouch('light3d', sig); stepClaim('light3d', sig); for (const o of got.objs) G.light.add(o); R.nRays = got.nRays; R.nBeams = got.nBeams; R.lightReused = (R.lightReused || 0) + 1; }
     else {
@@ -3196,7 +3205,7 @@ export const V3D = (() => {
        amplifier's spontaneous emission, a modulator's sidebands) leaves a collimator as a beam a slice, all along one
        line and alike to a few per cent. Drawn each on the last they were tens of see-through tubes to fill for one
        that looks the same; the strongest of each family is drawn, as bright as the family's power together. */
-    const fam = new Map(), lead = new Map();
+    const fam = new Map(), lead = new Map(), otherHalf = otherHalves(B);
     const envOk = seg => (lightMode() === 'gauss' || lightMode() === 'rays' && traceOther()) && !seg.fan && !otherHalf(seg) && seg.bench === project.tab && (seg.len3 || seg.len) > 0;
     B.forEach((seg, i) => {
       if (!envOk(seg)) return;
@@ -5088,8 +5097,8 @@ function volLater(bb) {
       fwRequest('vol3d', 'vol3d', { key: pk, tab: project.tab, bb }).then(o => {
         if (VOL.job === key) VOL.job = null;
         if (o && !o.mismatch) keep(o); else VOL.rev++;
-        requestRender(); syncPanel();
-      }).catch(() => { if (VOL.job === key) VOL.job = null; VOL.rev++; requestRender(); });
+        hooks.answered();
+      }).catch(err => { fwGiveUp(err); if (VOL.job === key) VOL.job = null; VOL.rev++; requestRender(); });
     }
     return { data: null, busy: true };
   }
@@ -5104,8 +5113,21 @@ export const VOL = { job: null, t0: 0, cache: stepMaps.vol, n: 0, rev: 0, claims
 /* A field sweep's steps drawn to one scale: the brightest of its volumes (each normalised to its own would brighten the
    light before an absorber as the absorber darkened what follows it). Taken over the steps rendered, while the sweep
    plays its rendered field; else each volume to its own. */
-function volShared() {
-  if (!(renderedPeriod() > 0)) return null;
+/* The same while the bench's drives play (Live, Slow motion): the brightest of the moments shown since the bench was last
+   changed, so from the first time round on one scale for the whole cycle. Fitted to each moment, the top of the scale went up
+   and down with a modulated beam brought to a focus, and it was the steady beam before the modulator that was seen to pulse.
+   d: the volume now on show, this moment's (left out: the scale as it stands) */
+let volCycle = { id: 0, bench: '', top: 0, line: 0 };
+function volOfCycle(d) {
+  if (!(CLOCK.on && CLOCK.on.size) || !ELEC.drivesMoving()) { volCycle = { id: 0, bench: '', top: 0, line: 0 }; return null; }
+  if (d && d.peak > 0 && d.id !== volCycle.id) {
+    const bench = loadGen + '|' + project.tab + '|' + ELEC_IN.restSaid(), C = volCycle.bench === bench ? volCycle : { top: 0, line: 0 };
+    volCycle = { id: d.id, bench, top: Math.max(C.top, volDisp(d)), line: Math.max(C.line, volDispLine(d)) };
+  }
+  return volCycle.top > 0 ? volCycle : null;
+}
+function volShared(d) {
+  if (!(renderedPeriod() > 0)) return volOfCycle(d);
   // (the run's steps' volumes: those the store holds as its steps')
   const S = VOL.shared;
   if (S && S.rev === VOL.rev && S.gen === stepStore.gen && S.claims === VOL.claims) return S.top > 0 ? S : null;

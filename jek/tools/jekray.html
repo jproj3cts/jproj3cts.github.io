@@ -39454,7 +39454,7 @@ function mostAt(M, T) {
   B.forEach((b, i) => put(N[i], beamMw(b, T), b.w));
   for (const r of T.rays || []) put(rayName(r), rayMw(r, T), r.w);
 }
-const cycleMost = () => { const M = STEADY.most; return M && M.sig.startsWith(ELEC_IN.restKey() + '|') ? M.of : null; };
+const cycleMost = (rest = ELEC_IN.restKey()) => { const M = STEADY.most; return M && M.sig.startsWith(rest + '|') ? M.of : null; };
 let shareMemo = { T: null, of: null, L: null };
 /* the bench's light as it is drawn: { beams, rays } */
 /* (a quick drive's sidebands summed, at the moment on show while the bench is seen moving, else at their mean: engines/travel.js) */
@@ -39582,30 +39582,32 @@ const scaledField = (f, a) => (...x) => { const F = f(...x); return F && F.map ?
    Steady state.
    A beam's most is taken from the moments its steady light was made of, where that has been worked out for the bench as it
    is (steady.js cycleMost), and from the moments shown since: nothing is traced for it. Those shown are kept over two
-   stretches of a cycle or more each, (none let go of while a drive is held by itself, which may be all that kept a beam from its most), so that one that was drawn before its light was all worked out is let go of.
+   stretches of a cycle or more each, so that one that was drawn before its light was all
+   worked out is let go of (none is while a drive is held by itself, which may be all that keeps a beam from its most).
    ========================================================================== */
 const SPAN = 8, SAME = 1e-4, GROWN = 0.005;
 /* bench: the bench at rest that the figures are of; now, was: the most in this stretch of time and in the last, name ->
-   [mW, w]; driven: the names seen to change with the bench as it is; gen: up by one as a figure grows by more than GROWN */
-const K = { bench: '', now: new Map(), was: new Map(), driven: new Set(), from: 0, gen: 0 };
+   [mW, w]; driven: the names seen to change with the bench as it is; gen: up by one as a figure grows by more than GROWN;
+   span: how long a stretch is; left: some drive is too quick to be seen (both the bench's, so asked once for it) */
+const K = { bench: '', now: new Map(), was: new Map(), driven: new Set(), from: 0, gen: 0, span: SPAN, left: false };
 let last = { L: null, T: null, bench: '', out: null };
-const past = t => { if (t < K.from) K.from = t; const f = ELEC.driveRates()[0] || 1; if (!CLOCK.hold.size && t - K.from > Math.max(SPAN, 2 / f)) { K.was = K.now; K.now = new Map(); K.from = t; } };
+const past = t => { if (t < K.from) K.from = t; if (!CLOCK.hold.size && t - K.from > K.span) { K.was = K.now; K.now = new Map(); K.from = t; } };
 /* the light on show, L ({ beams, rays }), as it is to be drawn: null in Steady state; else { beams, rays: a list one for one
    with L's, each null where it is drawn as ever, or [its power now over its most, its share of its launch then over that now] } */
 function cycleLight(L) {
   const T = viewTime();
   if (T === null || !L || !lastTrace) return null;
-  const bench = loadGen + '|' + project.tab + '|' + CLOCK.rate + '|' + ELEC_IN.restKey();
+  const rest = ELEC_IN.restKey(), bench = loadGen + '|' + project.tab + '|' + CLOCK.rate + '|' + rest;
   if (last.L === L && last.T === T && last.bench === bench) return last.out;
   if (K.bench !== bench) {
     // (a part moved by hand, or by a sweep, is another bench at every step: the beams known to be driven keep their most)
     const on = K.bench.startsWith(loadGen + '|') && (hooks.playing() || hooks.byHand()), keep = M => new Map(on ? [...M].filter(([k]) => K.driven.has(k)) : []);
     K.now = keep(K.now); K.was = keep(K.was); if (!on) { K.driven.clear(); K.from = clockShown(); }
-    K.bench = bench; K.gen++;
+    K.bench = bench; K.gen++; K.span = Math.max(SPAN, 2 / (ELEC.driveRates()[0] || 1)); K.left = steadySig() !== '';
   }
   past(clockShown());
   // (what is too quick to be seen is at its mean here: the steady light's moments, which go through it, are then no guide)
-  const seed = steadySig() ? null : cycleMost();
+  const seed = K.left ? null : cycleMost(rest);
   const names = beamNames(L.beams || []), one = new Map(), had = k => { let q = K.now.get(k); for (const M of [K.was, seed]) { const v = M && M.get(k); if (v && !(q && q[0] >= v[0])) q = v; } return q; };
   const put = (k, p, w) => { const q = one.get(k); if (!q || p > q[0]) one.set(k, [p, w]); };
   (L.beams || []).forEach((b, i) => put(names[i], beamMw(b, lastTrace), b.w === undefined ? 1 : b.w));

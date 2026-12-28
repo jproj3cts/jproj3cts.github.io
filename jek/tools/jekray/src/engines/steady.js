@@ -186,7 +186,7 @@ function mostAt(M, T) {
   B.forEach((b, i) => put(N[i], beamMw(b, T), b.w));
   for (const r of T.rays || []) put(rayName(r), rayMw(r, T), r.w);
 }
-export const cycleMost = () => { const M = STEADY.most; return M && M.sig.startsWith(ELEC_IN.restKey() + '|') ? M.of : null; };
+export const cycleMost = (rest = ELEC_IN.restKey()) => { const M = STEADY.most; return M && M.sig.startsWith(rest + '|') ? M.of : null; };
 let shareMemo = { T: null, of: null, L: null };
 /* the bench's light as it is drawn: { beams, rays } */
 /* (a quick drive's sidebands summed, at the moment on show while the bench is seen moving, else at their mean: engines/travel.js) */

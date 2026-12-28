@@ -1,7 +1,7 @@
 import { fmtHz, fmtHzApart, fmtMw, fmtTime } from '../core/format.js';
 import { inkA, niceStep } from './render.js';
 import { loadGen } from '../engines/trace.js';
-import { ELEC, loopReading, pdRun, SLOW_HZ } from '../engines/elec.js';
+import { ELEC, loopReading, pdRun, scopeBand, SLOW_HZ } from '../engines/elec.js';
 import { osaLines, osaPeak, osaSpan, osaTrace, pdInstSignal, pdSignalAll } from '../engines/detector.js';
 import { helpLine, bindSync, fid, panel, param, setFid, vs } from './panel.js';
 import { h } from '../../../shared/ui/dom.js';
@@ -17,7 +17,7 @@ import { commonF0, drawFactors, leastIn, mostIn, sigEnvelope, sigFreq, sigRange,
    signal is looked at (the electronics' scope and analyser, a photodetector's own Signal
    section). A signal is a DC level, tones (each a frequency and complex amplitude c, the
    signal Re(c e^{i 2 pi f t}); a tone marked incoh, two lasers beating, has no steady phase)
-   and a noise density on ELEC's frequency grid, in volts or amps.
+   and a noise density on ELEC's frequency grid, in volts or amps. The scope is given it through its bandwidth (scopeBand).
    The scope goes with the bench's view (viewOf): Normal in the steady state, Roll at the bench's own moment while it
    moves; or stays on either. Normal rebuilds the steady-state waveform from the tones over the time span, a
    tone too fast for the span filling a band as on a real scope, with +-1 sigma of noise round
@@ -32,7 +32,6 @@ import { commonF0, drawFactors, leastIn, mostIn, sigEnvelope, sigFreq, sigRange,
 export const INST = (() => {
   const fmtSig = (v, u) => ELEC.fmtSig(v, u);
   const CH = ['#db3550', '#0092b2', '#d98a1c'];   // Jek red, Jek blue; a math trace in orange
-  const BW = 1e8;                      // the scope's own bandwidth, for its noise band
   const DIV_X = 10, DIV_Y = 8;
   /* Roll runs on the bench's clock (state/clock.js), in real time while no sweep plays: the signal each channel had, recorded
      at every redraw while a Roll view is showing ([from, signal, to]), each sample drawn from the one of its own moment, so a
@@ -203,9 +202,9 @@ export const INST = (() => {
     drawnAs.set(S, D);
     return D;
   }
-  /* the noise a trace that long shows, rms: from what changes across it up to the scope's own bandwidth (none, on a span over
-     before the scope could follow it) */
-  const noiseOver = (S, span) => (S.psd && 1 / span < BW ? ELEC.noiseRms(S, 1 / span, BW) : 0);
+  /* the noise a trace that long shows, rms: from what changes across it up (its signals come through the scope's bandwidth,
+     engines/elec.js scopeBand, which is where the noise ends) */
+  const noiseOver = (S, span) => (S.psd && 1 / span < 1e10 ? ELEC.noiseRms(S, 1 / span, 1e10) : 0);
   const unitOf = S => (S.unit === 'A' || /²$/.test(S.unit || '') ? S.unit : 'V');
   /* one channel over a span: the trace v; lo and hi, the band the tones too fast to draw fill (null with none; band: half
      its width where it is widest); the noise sd */
@@ -563,7 +562,7 @@ export function signalSection(el) {
     const S = pdInstSignal(el);
     if (unread(S)) { cv.hidden = drew !== vsEl.sigView; cv.classList.add('rt-late'); return; }
     drew = vsEl.sigView; cv.hidden = false;
-    if (vsEl.sigView === 'time') INST.scope(cv, [{ S, key: el.id, name: 'output', late: held() }], { ...sc, run: pdRun(el, S) }, el.name, draw); else INST.spectrum(cv, S, spc, el.name);
+    if (vsEl.sigView === 'time') INST.scope(cv, [{ S: scopeBand(S), key: el.id, name: 'output', late: held() }], { ...sc, run: pdRun(el, S) }, el.name, draw); else INST.spectrum(cv, S, spc, el.name);
     cv.classList.toggle('rt-late', vsEl.sigView === 'time' ? cv._late === 'all' : held());
   };
   const showCtl = () => ctl.replaceChildren(vsEl.sigView === 'time' ? INST.scopeControls(sc, 1, draw) : INST.spectrumControls(spc, draw));
@@ -609,6 +608,6 @@ export function signalSection(el) {
     putRows(held() ? [LOOP_ROW, ...r.map(([a, b]) => [a, b, true])] : r);
     draw();
   });
-  panel.append(helpLine('The beat between two frequencies, demodulated into an error signal.', ['Light of one laser at two frequencies (shifted by an AOM, or an EOM\u2019s sidebands) beats at their difference; the amplifier passes each beat through its bandwidth. The mixer multiplies the output by a cosine at the demodulation frequency and phase and keeps what averages out steady: with an EOM\u2019s drive frequency, off a cavity\u2019s reflection, that is the Pound\u2013Drever\u2013Hall error signal. The spectrum and oscilloscope are the electronics\u2019 own, on this output: the spectrum each tone at its rms level over the noise in the resolution bandwidth; the oscilloscope in Normal a few periods of the slowest tone by itself (or the span set), tones too fast for it filling a band, with \u00b11\u03c3 of noise; in Roll the output as the sweeps play, so slow changes (a mirror scanning, a wavelength tuning) show as they happen. Leave a setting blank for auto.'], 'note', 'margin-top:0.4rem'));
+  panel.append(helpLine('The beat between two frequencies, demodulated into an error signal.', ['Light of one laser at two frequencies (shifted by an AOM, or an EOM\u2019s sidebands) beats at their difference; the amplifier passes each beat through its bandwidth. The mixer multiplies the output by a cosine at the demodulation frequency and phase and keeps what averages out steady: with an EOM\u2019s drive frequency, off a cavity\u2019s reflection, that is the Pound\u2013Drever\u2013Hall error signal. The spectrum and oscilloscope are the electronics\u2019 own, on this output: the spectrum each tone at its rms level over the noise in the resolution bandwidth; the oscilloscope, which has a bandwidth of 100 MHz, in Normal a few periods of the slowest tone by itself (or the span set), tones too fast for it filling a band, with \u00b11\u03c3 of noise; in Roll the output as the sweeps play, so slow changes (a mirror scanning, a wavelength tuning) show as they happen. Leave a setting blank for auto.'], 'note', 'margin-top:0.4rem'));
 }
 

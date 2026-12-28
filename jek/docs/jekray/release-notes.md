@@ -16,7 +16,7 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <div class="dx-release">
 <div class="dx-version"><h3 id="version-11">Version 1.1</h3><span>12 October 2026</span></div>
 <details>
-<summary>3D benches, STL models and data export <small>578 changes</small></summary>
+<summary>3D benches, STL models and data export <small>580 changes</small></summary>
 <details>
 <summary>Version highlights</summary>
 <ul>
@@ -31,6 +31,8 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 </ul>
 </details>
 <ul>
+<li>The <b>oscilloscope’s 100 MHz bandwidth</b> acts on its signals, one pole in size and phase, on every trace, measurement and trigger, and on a photodiode’s own Oscilloscope view. A 2 GHz, 2 V sine is drawn at 0.1 V, where it was drawn at 2 V. The 80 MHz beat of the fibre heterodyne example goes from 7.06 V to 5.51 V peak to peak there; its Spectrum view and its list of tones are as they were.</li>
+<li>The IF of a signal sent up by an <b>upconverting horn</b> and brought down by a mixer has the power the receiver’s panel gives, on the wire and on the analyser. They read half of it, 3 dB low. The heterodyne link example’s two peaks are 3 dB higher.</li>
 <li>Benches with <b>many drives</b> move smoothly. On an ordinary laptop our bench of 24 driven parts is dragged at 21 pictures a second where it was 8, zoomed at 54 where it was 17, and goes on at the same speed however long it plays. A photodiode’s panel opens there in about 0.1 s, where the page stood still for up to half a second.</li>
 <li><b>Sweeping a lock’s cavity mirror</b> takes about half the time and half the memory, and says how long is left from its first step. It could take its tab down.</li>
 <li><b>Play all</b> on a bench with a servo lock and a sweep plays the sweep at its own speed. It went into the lock’s Slow motion, which slowed the sweep hundreds of times.</li>
@@ -49,12 +51,12 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <li>The <b>Pound-Drever-Hall example in Gaussian beams or Rays</b> says that its loop is solved only in the diffracted field. The page stopped answering there and could take its tab down.</li>
 <li>A <b>servo with a high gain</b> holds its light where the loop is stable, and a slow drive beside it leaves the ripple its gain allows. Gains above about 1 a step used to end dark or off the lock, and slow ripples came out up to twice or half their size.</li>
 <li>A <b>Pound-Drever-Hall lock</b> on a cavity is worked out in about half the time.</li>
-<li><b>Coatings</b>: MgF2, SiO2, Al2O3, Ta2O5, TiO2, HfO2 and Nb2O5 have their published index and absorption at every wavelength, on JEKray’s faces and in the Coating designer, where a table of your own film can be pasted too. A stack newly picked on a face uses them; coatings you have keep their fixed indices and their figures.</li>
-<li>The <b>Coating designer</b> has layers you can insert, move, repeat and type in quarter waves; limits of your own, each over its own wavelengths, which the searches aim at and which alone go into the order; a search from several starts; and a V-coat worked out for your glass. Its long searches can be stopped, and the page stays usable meanwhile.</li>
 </ul>
 <details>
-<summary>Earlier changes <small>558</small></summary>
+<summary>Earlier changes <small>560</small></summary>
 <ul>
+<li><b>Coatings</b>: MgF2, SiO2, Al2O3, Ta2O5, TiO2, HfO2 and Nb2O5 have their published index and absorption at every wavelength, on JEKray’s faces and in the Coating designer, where a table of your own film can be pasted too. A stack newly picked on a face uses them; coatings you have keep their fixed indices and their figures.</li>
+<li>The <b>Coating designer</b> has layers you can insert, move, repeat and type in quarter waves; limits of your own, each over its own wavelengths, which the searches aim at and which alone go into the order; a search from several starts; and a V-coat worked out for your glass. Its long searches can be stopped, and the page stays usable meanwhile.</li>
 <li>The Coating designer’s <b>figures</b> are right in cases where they were not: the light let through when it leaves glass for air, the largest and smallest reflectance between the angles and in narrow dips, and the field in the stack for p light at an angle.</li>
 <li>An account that could not be reached when a page opened is <b>looked for again by itself</b>, and changes that waited are sent, in every app. A change made in the last seconds before another file is opened is no longer left behind in the Coating designer, JEKion and JEKcad.</li>
 <li><b>Servo locks on the bench</b>: the bench stands where a servo’s loop ends, so a locked photodetector has one reading, and the bench’s other drives keep their averages and sidebands beside it. A bench saved with its lock engaged opens locked; Loop › Open shows it unlocked.</li>

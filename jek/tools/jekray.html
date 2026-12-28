@@ -37611,23 +37611,46 @@ function lockin(el, SigA, Ref, SigB) {
 /* ---------- the oscilloscope and the spectrum analyser ----------
    The scope rebuilds each channel from its tones over its time span, from the moment all
    the signals share (the start of the generators' cycles), with a band of +-1 sigma for
-   the noise up to its 100 MHz bandwidth. The analyser shows each tone as a peak at its rms
+   the noise, both through its 100 MHz bandwidth. The analyser shows each tone as a peak at its rms
    level in dBV, over the noise in its resolution bandwidth. */
 const CH = ['#db3550', '#0092b2'];   // Jek red, Jek blue
 /* What the scope's channels show, as its front sets them: each input through its coupling (AC: a first-order high-pass at
-   SCOPE_AC_FC, a typical scope's; GND: nothing), its 20 MHz bandwidth limit (one pole), its averaging (N sweeps, each
+   SCOPE_AC_FC, a typical scope's; GND: nothing), its own bandwidth or its 20 MHz limit (scopeBand), its averaging (N sweeps, each
    triggered on the same moment of the signals' cycles: the tones stay, the noise, unrelated from sweep to sweep, falls
    as 1/sqrt N); and its math trace, from the two as shown. Returns [ch1, ch2, math] (null for an open input, or no math). */
-const SCOPE_AC_FC = 10, SCOPE_BWL = 2e7;
+const SCOPE_AC_FC = 10, SCOPE_BWL = 2e7, SCOPE_BW = 1e8;
+/* a signal through a scope's front end, one pole at B (its own 100 MHz, or its limit): its tones smaller and later, its noise
+   narrower. Kept by the signal, as the traces drawn from it are. Where the signal's ends are known (a square's flat tops, which
+   its cut-off series does not say), the ends after the pole are those less what the pole takes off them */
+const bandKept = new WeakMap();
+function scopeBand(S, B = SCOPE_BW) {
+  if (!S || S.refused) return S;
+  const had = bandKept.get(S);
+  if (had && had.B === B && had.dc === S.dc && had.n === S.tones.length) return had.out;
+  const keep = out => { bandKept.set(S, { B, dc: S.dc, n: S.tones.length, out }); return out; };
+  const H = pole(1, B), out = Object.assign({}, S, { tones: S.tones.map(t => { const h = H(t.f); return Object.assign({}, t, { re: t.re * h[0] - t.im * h[1], im: t.re * h[1] + t.im * h[0] }); }) });
+  if (S.psd) out.psd = S.psd.map((p, i) => p / (1 + (FG[i] / B) ** 2));
+  const q = spanOf(S);
+  if (q) {
+    spanOn(S, out, 1, 0, false);
+    // (few tones say it themselves. Of many, those slow enough only wait, all alike, 1 / 2 pi B: off, how much each is changed
+    // beside that, under a ten-thousandth of the swing together, and the ends stand)
+    const bare = X => sigRange({ dc: X.dc, tones: X.tones }), off = t => { const x = t.f / B, h = H(t.f), c = Math.cos(x), s = Math.sin(x); return Math.hypot(t.re, t.im) * Math.hypot(h[0] * c - h[1] * s - 1, h[0] * s + h[1] * c); };
+    if (!q.met || S.tones.length < 10 && bare(out).sure) return keep(out);
+    if (S.tones.reduce((a, t) => a + off(t), 0) <= 1e-4 * (q.hi - q.lo)) spanOn(S, out);
+    else if (drawFactors(out.tones).some(g => g !== 1)) { const a = bare(S), b = bare(out); spanIs(out, q.lo + Math.max(0, b.lo - a.lo), q.hi - Math.max(0, a.hi - b.hi), true, q.K); }
+  }
+  return keep(out);
+}
 /* what reaches an oscilloscope's external trigger input */
-const scopeExt = el => inputOf(el, lateIx(ELEC_KINDS.scope, 'ext trig'));
+const scopeExt = el => scopeBand(inputOf(el, lateIx(ELEC_KINDS.scope, 'ext trig')));
 function scopeSignals(el, raw) {
   const ch = (raw || [0, 1].map(i => inputOf(el, i))).map((S, i) => {
     if (!S || S.refused) return null;
     const c = el['c' + (i + 1)];
     if (c === 'gnd') return zero(S.unit);
     if (c === 'ac') S = through(S, ELEC_FILTER.hpf({ order: 1, fc: SCOPE_AC_FC }), S.unit);
-    if (el.bwl === 'on') S = throughPole(S, 1, SCOPE_BWL, S.unit);
+    S = scopeBand(S, el.bwl === 'on' ? SCOPE_BWL : SCOPE_BW);
     const n = Math.max(1, +el.avg || 1);
     if (n > 1) S = spanOn(S, Object.assign({}, S, { psd: S.psd.map(p => p / n) }));
     // (inverted: every tone and its level the other way up)
@@ -37641,7 +37664,7 @@ function scopeSignals(el, raw) {
   return [a, b, m];
 }
 /* the same through a servo's lock while that is played: { t, ch: [ch1, ch2, math] } each { v, unit } or null, from the run's own
-   record of the wires; null where neither input was in the run. (Its bandwidth limit is quicker than any step of a run) */
+   record of the wires; null where neither input was in the run. (Its bandwidth is quicker than any step of a run) */
 function scopeRun(el) {
   const L = lockNow();
   if (!L || !L.R) return null;
@@ -47180,7 +47203,7 @@ const MATE3D_API = {
    signal is looked at (the electronics' scope and analyser, a photodetector's own Signal
    section). A signal is a DC level, tones (each a frequency and complex amplitude c, the
    signal Re(c e^{i 2 pi f t}); a tone marked incoh, two lasers beating, has no steady phase)
-   and a noise density on ELEC's frequency grid, in volts or amps.
+   and a noise density on ELEC's frequency grid, in volts or amps. The scope is given it through its bandwidth (scopeBand).
    The scope goes with the bench's view (viewOf): Normal in the steady state, Roll at the bench's own moment while it
    moves; or stays on either. Normal rebuilds the steady-state waveform from the tones over the time span, a
    tone too fast for the span filling a band as on a real scope, with +-1 sigma of noise round
@@ -47195,7 +47218,6 @@ const MATE3D_API = {
 const INST = (() => {
   const fmtSig = (v, u) => ELEC.fmtSig(v, u);
   const CH = ['#db3550', '#0092b2', '#d98a1c'];   // Jek red, Jek blue; a math trace in orange
-  const BW = 1e8;                      // the scope's own bandwidth, for its noise band
   const DIV_X = 10, DIV_Y = 8;
   /* Roll runs on the bench's clock (state/clock.js), in real time while no sweep plays: the signal each channel had, recorded
      at every redraw while a Roll view is showing ([from, signal, to]), each sample drawn from the one of its own moment, so a
@@ -47366,9 +47388,9 @@ const INST = (() => {
     drawnAs.set(S, D);
     return D;
   }
-  /* the noise a trace that long shows, rms: from what changes across it up to the scope's own bandwidth (none, on a span over
-     before the scope could follow it) */
-  const noiseOver = (S, span) => (S.psd && 1 / span < BW ? ELEC.noiseRms(S, 1 / span, BW) : 0);
+  /* the noise a trace that long shows, rms: from what changes across it up (its signals come through the scope's bandwidth,
+     engines/elec.js scopeBand, which is where the noise ends) */
+  const noiseOver = (S, span) => (S.psd && 1 / span < 1e10 ? ELEC.noiseRms(S, 1 / span, 1e10) : 0);
   const unitOf = S => (S.unit === 'A' || /²$/.test(S.unit || '') ? S.unit : 'V');
   /* one channel over a span: the trace v; lo and hi, the band the tones too fast to draw fill (null with none; band: half
      its width where it is widest); the noise sd */
@@ -47726,7 +47748,7 @@ function signalSection(el) {
     const S = pdInstSignal(el);
     if (unread(S)) { cv.hidden = drew !== vsEl.sigView; cv.classList.add('rt-late'); return; }
     drew = vsEl.sigView; cv.hidden = false;
-    if (vsEl.sigView === 'time') INST.scope(cv, [{ S, key: el.id, name: 'output', late: held() }], { ...sc, run: pdRun(el, S) }, el.name, draw); else INST.spectrum(cv, S, spc, el.name);
+    if (vsEl.sigView === 'time') INST.scope(cv, [{ S: scopeBand(S), key: el.id, name: 'output', late: held() }], { ...sc, run: pdRun(el, S) }, el.name, draw); else INST.spectrum(cv, S, spc, el.name);
     cv.classList.toggle('rt-late', vsEl.sigView === 'time' ? cv._late === 'all' : held());
   };
   const showCtl = () => ctl.replaceChildren(vsEl.sigView === 'time' ? INST.scopeControls(sc, 1, draw) : INST.spectrumControls(spc, draw));
@@ -47772,7 +47794,7 @@ function signalSection(el) {
     putRows(held() ? [LOOP_ROW, ...r.map(([a, b]) => [a, b, true])] : r);
     draw();
   });
-  panel.append(helpLine('The beat between two frequencies, demodulated into an error signal.', ['Light of one laser at two frequencies (shifted by an AOM, or an EOM\u2019s sidebands) beats at their difference; the amplifier passes each beat through its bandwidth. The mixer multiplies the output by a cosine at the demodulation frequency and phase and keeps what averages out steady: with an EOM\u2019s drive frequency, off a cavity\u2019s reflection, that is the Pound\u2013Drever\u2013Hall error signal. The spectrum and oscilloscope are the electronics\u2019 own, on this output: the spectrum each tone at its rms level over the noise in the resolution bandwidth; the oscilloscope in Normal a few periods of the slowest tone by itself (or the span set), tones too fast for it filling a band, with \u00b11\u03c3 of noise; in Roll the output as the sweeps play, so slow changes (a mirror scanning, a wavelength tuning) show as they happen. Leave a setting blank for auto.'], 'note', 'margin-top:0.4rem'));
+  panel.append(helpLine('The beat between two frequencies, demodulated into an error signal.', ['Light of one laser at two frequencies (shifted by an AOM, or an EOM\u2019s sidebands) beats at their difference; the amplifier passes each beat through its bandwidth. The mixer multiplies the output by a cosine at the demodulation frequency and phase and keeps what averages out steady: with an EOM\u2019s drive frequency, off a cavity\u2019s reflection, that is the Pound\u2013Drever\u2013Hall error signal. The spectrum and oscilloscope are the electronics\u2019 own, on this output: the spectrum each tone at its rms level over the noise in the resolution bandwidth; the oscilloscope, which has a bandwidth of 100 MHz, in Normal a few periods of the slowest tone by itself (or the span set), tones too fast for it filling a band, with \u00b11\u03c3 of noise; in Roll the output as the sweeps play, so slow changes (a mirror scanning, a wavelength tuning) show as they happen. Leave a setting blank for auto.'], 'note', 'margin-top:0.4rem'));
 }
 
 /* ==========================================================================
@@ -94213,7 +94235,7 @@ function wireAutosave() {
 }
 // Generated by build.mjs from news.mjs: what the page shows under Help › What’s new. Do not edit: add an entry in news.mjs.
 const NEWS = [
-  ["1.1","12 October 2026",["Benches with <b>many drives</b> move smoothly. On an ordinary laptop our bench of 24 driven parts is dragged at 21 pictures a second where it was 8, zoomed at 54 where it was 17, and goes on at the same speed however long it plays. A photodiode’s panel opens there in about 0.1 s, where the page stood still for up to half a second.","<b>Sweeping a lock’s cavity mirror</b> takes about half the time and half the memory, and says how long is left from its first step. It could take its tab down.","<b>Play all</b> on a bench with a servo lock and a sweep plays the sweep at its own speed. It went into the lock’s Slow motion, which slowed the sweep hundreds of times.","<b>Pause, then Play</b> on a trapped particle’s sweep goes on with the steps it has. They were worked out again.","In 3D the diffracted field’s <b>colour scale</b> holds still through a drive’s cycle. It was fitted again at every moment.","A photodiode’s <b>Swings</b> with three drives or more give the range the signal reaches, and say “at most” where only a bound is known. A phase modulator alone puts no beat on a photodiode.","The <b>oscilloscope</b> dims a stretch of its trace that is still being worked out.","A detector whose light is <b>being worked out</b> says so, where it could read 0 mW.","<b>Zooming</b> with the pointer near the overview map stays on the pointer: the map gives way to it.","The <b>time view</b> you chose stays when the last drive is taken off and another put on, and each tab keeps its own.","A <b>servo takes out a modulator’s own drive</b> as it does a generator’s: with a unity gain at 9.5 kHz, a tenth of it is left at 1 kHz and three quarters at 10 kHz. The light had the whole of it, and the servo said that it oscillated. Disturbances quicker than the loop’s steps are followed too, up to thirty times its unity gain.","<b>Two colours on one photodiode</b> each give their signal at their own responsivity. The total photocurrent over the total light was used for both, so a 633 nm signal of 897 mV read 794 mV once 532 nm light fell beside it. A fibre photodetector’s photocurrent is worked out colour by colour too.","A <b>quadrant photodiode</b> with light centred on it is read while something drives the light. Its panel said the light was not followed through its drive.","<b>Three modulators or more</b> in one beam each act on it. Past the second in a row, one did nothing, and an AOM or a grating behind three kept only its strongest order.","<b>Two choppers and a modulator</b> in one beam are read by a photodiode, where the panel stayed on “being worked out”.","The <b>Pound-Drever-Hall example in Gaussian beams or Rays</b> says that its loop is solved only in the diffracted field. The page stopped answering there and could take its tab down.","A <b>servo with a high gain</b> holds its light where the loop is stable, and a slow drive beside it leaves the ripple its gain allows. Gains above about 1 a step used to end dark or off the lock, and slow ripples came out up to twice or half their size.","A <b>Pound-Drever-Hall lock</b> on a cavity is worked out in about half the time.","<b>Coatings</b>: MgF2, SiO2, Al2O3, Ta2O5, TiO2, HfO2 and Nb2O5 have their published index and absorption at every wavelength, on JEKray’s faces and in the Coating designer, where a table of your own film can be pasted too. A stack newly picked on a face uses them; coatings you have keep their fixed indices and their figures.","The <b>Coating designer</b> has layers you can insert, move, repeat and type in quarter waves; limits of your own, each over its own wavelengths, which the searches aim at and which alone go into the order; a search from several starts; and a V-coat worked out for your glass. Its long searches can be stopped, and the page stays usable meanwhile."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],578],
+  ["1.1","12 October 2026",["The <b>oscilloscope’s 100 MHz bandwidth</b> acts on its signals, one pole in size and phase, on every trace, measurement and trigger, and on a photodiode’s own Oscilloscope view. A 2 GHz, 2 V sine is drawn at 0.1 V, where it was drawn at 2 V. The 80 MHz beat of the fibre heterodyne example goes from 7.06 V to 5.51 V peak to peak there; its Spectrum view and its list of tones are as they were.","The IF of a signal sent up by an <b>upconverting horn</b> and brought down by a mixer has the power the receiver’s panel gives, on the wire and on the analyser. They read half of it, 3 dB low. The heterodyne link example’s two peaks are 3 dB higher.","Benches with <b>many drives</b> move smoothly. On an ordinary laptop our bench of 24 driven parts is dragged at 21 pictures a second where it was 8, zoomed at 54 where it was 17, and goes on at the same speed however long it plays. A photodiode’s panel opens there in about 0.1 s, where the page stood still for up to half a second.","<b>Sweeping a lock’s cavity mirror</b> takes about half the time and half the memory, and says how long is left from its first step. It could take its tab down.","<b>Play all</b> on a bench with a servo lock and a sweep plays the sweep at its own speed. It went into the lock’s Slow motion, which slowed the sweep hundreds of times.","<b>Pause, then Play</b> on a trapped particle’s sweep goes on with the steps it has. They were worked out again.","In 3D the diffracted field’s <b>colour scale</b> holds still through a drive’s cycle. It was fitted again at every moment.","A photodiode’s <b>Swings</b> with three drives or more give the range the signal reaches, and say “at most” where only a bound is known. A phase modulator alone puts no beat on a photodiode.","The <b>oscilloscope</b> dims a stretch of its trace that is still being worked out.","A detector whose light is <b>being worked out</b> says so, where it could read 0 mW.","<b>Zooming</b> with the pointer near the overview map stays on the pointer: the map gives way to it.","The <b>time view</b> you chose stays when the last drive is taken off and another put on, and each tab keeps its own.","A <b>servo takes out a modulator’s own drive</b> as it does a generator’s: with a unity gain at 9.5 kHz, a tenth of it is left at 1 kHz and three quarters at 10 kHz. The light had the whole of it, and the servo said that it oscillated. Disturbances quicker than the loop’s steps are followed too, up to thirty times its unity gain.","<b>Two colours on one photodiode</b> each give their signal at their own responsivity. The total photocurrent over the total light was used for both, so a 633 nm signal of 897 mV read 794 mV once 532 nm light fell beside it. A fibre photodetector’s photocurrent is worked out colour by colour too.","A <b>quadrant photodiode</b> with light centred on it is read while something drives the light. Its panel said the light was not followed through its drive.","<b>Three modulators or more</b> in one beam each act on it. Past the second in a row, one did nothing, and an AOM or a grating behind three kept only its strongest order.","<b>Two choppers and a modulator</b> in one beam are read by a photodiode, where the panel stayed on “being worked out”.","The <b>Pound-Drever-Hall example in Gaussian beams or Rays</b> says that its loop is solved only in the diffracted field. The page stopped answering there and could take its tab down.","A <b>servo with a high gain</b> holds its light where the loop is stable, and a slow drive beside it leaves the ripple its gain allows. Gains above about 1 a step used to end dark or off the lock, and slow ripples came out up to twice or half their size.","A <b>Pound-Drever-Hall lock</b> on a cavity is worked out in about half the time."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],580],
   ["1.0","28 September 2026",["The free edition. An <b>examples gallery</b> with a picture of each bench, and a search.","<b>Guided tours</b>: focus a laser beam, and build a Michelson interferometer, step by step on a tab of their own.","<b>Earlier versions</b> (Open ▾): this browser keeps copies of your project as you work, and before you open something else.","<b>Embed</b> a live bench in a web page or course notes, from the Share link dialog.","A shared link opens with a bar to keep the bench, or go straight back to your own work.","A <b>Cite</b> button, and a licence page.","Short pulses, nonlinear optics, vapour cells and optical traps are no longer beta: each is now checked on the validation page. Polarisation spectroscopy, optical lattices and the gas damping of levitated particles stay in beta until they are checked too.","An <b>Experimental features</b> switch (under the toolbar): new features arrive there, off until you turn them on, before they reach beta.","<b>Photonic circuits</b> (experimental): grating couplers, directional couplers, MMIs, rings, phase shifters and on-chip photodiodes, joined by waveguides on a green palette, with a spectrum view; TE near 1550 nm, checked on the validation page against closed forms and SAX.","A <b>validation page</b> that runs JEKray against published results and independent codes in your browser. Vapour cells now use Alcock et al.’s vapour pressures, which put about 2.5% fewer atoms in a rubidium cell at 50 °C than before."],null,10],
   ["Before 1.0","23–27 September 2026",["Beams split where they cross an element’s edge: the part that misses carries on.","Aberration analysis across the field: Seidel and Zernike terms, spot diagrams, field curvature and distortion, with the chief ray aimed through the stop.","Nonlinear optics (beta): frequency doubling in PPLN and PPKTP, self-phase modulation and solitons in fibre.","Atoms and traps (beta): rubidium, caesium and potassium vapour cells, saturated absorption, Zeeman shifts (DAVLL, Faraday filters, polarisation spectroscopy), dipole traps, lattices, tweezers and levitated particles.","Short pulses (beta): spectral phase through glass, prisms, gratings, chirped mirrors and fibre; compressors and stretchers.","Lasers that settle at their output power; fibre subsystems with PM and multimode fibre and amplifiers.","Higher-order modes (Hermite–Gauss, Laguerre–Gauss, vortices) and SLM masks.","An optimiser over several parameters and goals, and tolerancing.","Tabs of benches joined by link planes; share links; an AI assistant guide; background tracing for big benches."],null,9]
 ];
@@ -100983,7 +101005,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     beamsAt(name) { traceScene(); const el = name && this.byName(name); return lastTrace.beams.filter(b => !el || (b.ev && b.ev.el === el.id)).length; },
     popCache(clear) { const C = popStepCache, r = { entries: C.map.size, mb: +(C.bytes / 2 ** 20).toFixed(1), hits: C.hits, misses: C.misses }; C.hits = C.misses = 0; if (clear) { C.map.clear(); C.bytes = 0; } return r; },
     // a photodiode's oscilloscope trace at a time span (0: by itself), as its CSV's columns
-    scope(name, span, mode) { const el = this.byName(name), cv = document.createElement('canvas'); INST.scope(cv, [{ S: pdInstSignal(el), key: el.id, name: 'output' }], { mode: mode || 'normal', span, ch: [{ vdiv: 0, off: 0 }] }, el.name); const D = cv._csv; return { cols: D.cols, rows: typeof D.rows === 'function' ? D.rows() : D.rows }; },
+    scope(name, span, mode) { const el = this.byName(name), cv = document.createElement('canvas'); INST.scope(cv, [{ S: scopeBand(pdInstSignal(el)), key: el.id, name: 'output' }], { mode: mode || 'normal', span, ch: [{ vdiv: 0, off: 0 }] }, el.name); const D = cv._csv; return { cols: D.cols, rows: typeof D.rows === 'function' ? D.rows() : D.rows }; },
     beamAt,
     // (tests) a part picked as in the Bench panel's list
     pickEl(name) { selectEl(this.byName(name)); },

@@ -88,7 +88,7 @@ A lock-in locks to its reference's fundamental, times the harmonic asked for. Ze
 
 ## Instruments
 
-- **The oscilloscope** rebuilds each channel's waveform from its tones over its time span, with a band of ±1σ for the noise up to its 100 MHz bandwidth.
+- **The oscilloscope** rebuilds each channel's waveform from its tones over its time span, with a band of ±1σ for the noise, both through its 100 MHz bandwidth (one pole).
 - **The spectrum analyser** shows each tone as a peak at its rms level in dBV, over the noise in its resolution bandwidth.
 
 **Size.** The oscilloscope, spectrum analyser, lock-in, signal generator, DC supply, noise source, servo and DAQ are each drawn at one of two sizes, chosen under **Case** in the panel. **Compact** is a small module with its inputs on one end and its outputs on the other, for a bench that a full case would crowd; it has no front panel in 3D, so its settings are changed in its panel. **Full size** is as it stands on a real bench. A new one starts compact, and a bench or file that does not say (`"compact": true`) has it full size. The settings, readings and wires are the same in both.

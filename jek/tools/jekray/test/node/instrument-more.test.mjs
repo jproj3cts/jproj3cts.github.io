@@ -19,6 +19,8 @@ const wired = (a, b, i = 0, j = 0) => ({ id: 'w' + a + i + b + j, a: [a, i], b: 
 const amp = S => S.tones.length ? Math.hypot(S.tones[0].re, S.tones[0].im) : 0;
 const toneAt = (S, f) => { const t = S.tones.find(q => Math.abs(q.f - f) <= 1e-9 * f); return t ? Math.hypot(t.re, t.im) : 0; };
 const el = id => E.ST.project.elements.find(e => e.id === id);
+// (what the scope's own bandwidth, one pole at 100 MHz, leaves of a tone at f)
+const band = f => 1 / Math.hypot(1, f / 1e8);
 
 test('a scope channel’s AC coupling is a 10 Hz high-pass; GND reads nothing', () => {
   const at = (c, f) => { load([sig({ f, offset: 0.5 }), scope({ c1: c })], [wired('S', 'O')]); return ELEC.scopeSignals(el('O'))[0]; };
@@ -38,15 +40,15 @@ test('averaging N sweeps: the tones stay, the noise’s power falls N times', ()
   const N = { type: 'elec', kind: 'noise', id: 'N', name: 'N', x: -400, y: 400, angle: 0, psd: 100, bw: 1e6 };
   load([sig(), N, scope({ avg: 16 })], [wired('S', 'O'), wired('N', 'O', 0, 1)]);
   const [a, n] = ELEC.scopeSignals(el('O')), raw = ELEC.inputOf(el('O'), 1);
-  near(amp(a), 1, 1e-12);
-  near(ELEC.elecNoiseRms(n, 1, 1e6), ELEC.elecNoiseRms(raw, 1, 1e6) / 4, 1e-15, 'sigma over sqrt 16');
+  near(amp(a), band(1000), 1e-12);
+  near(ELEC.elecNoiseRms(n, 1, 1e6), ELEC.elecNoiseRms(ELEC.scopeBand(raw), 1, 1e6) / 4, 1e-15, 'sigma over sqrt 16');
 });
 
 test('its math trace: the two channels added, taken one from the other, or multiplied', () => {
   const run = math => { load([sig({ amp: 1 }), sig2({ amp: 0.5, wave: 'sine' }), scope({ math })], [wired('S', 'O'), wired('T', 'O', 0, 1)]); return ELEC.scopeSignals(el('O'))[2]; };
-  near(amp(run('add')), 1.5, 1e-12); near(amp(run('sub')), 0.5, 1e-12);
+  near(amp(run('add')), 1.5 * band(1000), 1e-12); near(amp(run('sub')), 0.5 * band(1000), 1e-12);
   const m = run('mul');
-  near(m.dc, 0.25, 1e-12, 'sin times sin: half the product as a level'); near(toneAt(m, 2000), 0.25, 1e-12, 'and at twice the frequency');
+  near(m.dc, 0.25 * band(1000) ** 2, 1e-12, 'sin times sin: half the product as a level'); near(toneAt(m, 2000), 0.25 * band(1000) ** 2, 1e-12, 'and at twice the frequency');
   assert.equal(m.unit, 'V²');
   assert.equal(run('off'), null);
 });
@@ -153,5 +155,5 @@ test('a scope’s probe compensation output: a 1 kHz square from 0 to 3 V; its e
   near(X.dc, 1.5, 1e-12, 'its level'); near(toneAt(X, 1000), 4 / Math.PI * 1.5, 1e-9, 'its fundamental'); near(toneAt(X, 3000), 4 / (3 * Math.PI) * 1.5, 1e-9, 'its third');
   assert.equal(toneAt(X, 2000), 0, 'no even harmonics');
   const [c1] = ELEC.scopeSignals(el('O'));
-  near(c1.dc, -0.25, 1e-12, 'inverted: its level'); near(c1.tones[0].im, 1, 1e-12, 'and its sine');
+  near(c1.dc, -0.25, 1e-12, 'inverted: its level'); near(c1.tones[0].im, band(1000) ** 2, 1e-12, 'and its sine');
 });

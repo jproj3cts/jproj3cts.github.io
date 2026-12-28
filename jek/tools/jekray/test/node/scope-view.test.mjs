@@ -44,8 +44,9 @@ test('a fast sine keeps its size, however many tones are beside it (TB-33)', () 
 test('a 2 GHz sine and a photodiode’s light at it are drawn, with a noise that is a number (TB-29)', () => {
   const S = on({ f: 2e9, amp: 2 }), N = { ...S, psd: new Float64Array(S.psd.length).fill(1e-16) };
   for (const span of [1.5e-9, 1e-8, 2e-8]) { const T = INST.trace(N, span, 1200); assert.ok(isFinite(T.sd), span + ' s: ' + T.sd); near(all(T)[1], 2, 0.01); }
-  // on a span the scope can follow its noise over, from 1/span to its 100 MHz: √(1e-16 × 50 MHz)
-  near(INST.trace(N, 2e-8, 1200).sd, Math.sqrt(1e-16 * 5e7), 0.05 * Math.sqrt(1e-16 * 5e7), 'over 20 ns');
+  // over 20 ns, its noise from 50 MHz up through its one pole at 100 MHz: 1e-16 × 100 MHz × (π/2 less atan ½, and less the last of it past 10 GHz)
+  const sd = Math.sqrt(1e-16 * 1e8 * (Math.atan(100) - Math.atan(0.5)));
+  near(INST.trace(ELEC.scopeBand(N), 2e-8, 1200).sd, sd, 0.01 * sd, 'over 20 ns');
   assert.ok(drawn([N, S], { mode: 'normal', span: 0 }).tr.every(T => T.range.every(isFinite)));
 });
 

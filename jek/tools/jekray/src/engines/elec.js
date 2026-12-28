@@ -5,7 +5,7 @@ import { hooks } from '../core/hooks.js';
 import { STUDY } from '../core/study.js';
 import { fmtHz, fmtHzApart } from '../core/format.js';
 import { C_MM, MODS } from '../core/modulators.js';
-import { clockAt, clockGrid, clocksOf, commonF0, leastIn, mostIn, sigRange, spanIs, spanMade, spanOf, spanOn } from '../core/waveform.js';
+import { clockAt, clockGrid, clocksOf, commonF0, drawFactors, leastIn, mostIn, sigRange, spanIs, spanMade, spanOf, spanOn } from '../core/waveform.js';
 import { SB_MAX, combLost, driveMean, elecFft } from '../core/fastdrive.js';
 import { hornGeom, manyColours, pdResp, responsivity, rfBeam } from '../core/rf.js';
 import { num } from '../core/maths.js';
@@ -1640,23 +1640,46 @@ function lockin(el, SigA, Ref, SigB) {
 /* ---------- the oscilloscope and the spectrum analyser ----------
    The scope rebuilds each channel from its tones over its time span, from the moment all
    the signals share (the start of the generators' cycles), with a band of +-1 sigma for
-   the noise up to its 100 MHz bandwidth. The analyser shows each tone as a peak at its rms
+   the noise, both through its 100 MHz bandwidth. The analyser shows each tone as a peak at its rms
    level in dBV, over the noise in its resolution bandwidth. */
 const CH = ['#db3550', '#0092b2'];   // Jek red, Jek blue
 /* What the scope's channels show, as its front sets them: each input through its coupling (AC: a first-order high-pass at
-   SCOPE_AC_FC, a typical scope's; GND: nothing), its 20 MHz bandwidth limit (one pole), its averaging (N sweeps, each
+   SCOPE_AC_FC, a typical scope's; GND: nothing), its own bandwidth or its 20 MHz limit (scopeBand), its averaging (N sweeps, each
    triggered on the same moment of the signals' cycles: the tones stay, the noise, unrelated from sweep to sweep, falls
    as 1/sqrt N); and its math trace, from the two as shown. Returns [ch1, ch2, math] (null for an open input, or no math). */
-export const SCOPE_AC_FC = 10, SCOPE_BWL = 2e7;
+export const SCOPE_AC_FC = 10, SCOPE_BWL = 2e7, SCOPE_BW = 1e8;
+/* a signal through a scope's front end, one pole at B (its own 100 MHz, or its limit): its tones smaller and later, its noise
+   narrower. Kept by the signal, as the traces drawn from it are. Where the signal's ends are known (a square's flat tops, which
+   its cut-off series does not say), the ends after the pole are those less what the pole takes off them */
+const bandKept = new WeakMap();
+export function scopeBand(S, B = SCOPE_BW) {
+  if (!S || S.refused) return S;
+  const had = bandKept.get(S);
+  if (had && had.B === B && had.dc === S.dc && had.n === S.tones.length) return had.out;
+  const keep = out => { bandKept.set(S, { B, dc: S.dc, n: S.tones.length, out }); return out; };
+  const H = pole(1, B), out = Object.assign({}, S, { tones: S.tones.map(t => { const h = H(t.f); return Object.assign({}, t, { re: t.re * h[0] - t.im * h[1], im: t.re * h[1] + t.im * h[0] }); }) });
+  if (S.psd) out.psd = S.psd.map((p, i) => p / (1 + (FG[i] / B) ** 2));
+  const q = spanOf(S);
+  if (q) {
+    spanOn(S, out, 1, 0, false);
+    // (few tones say it themselves. Of many, those slow enough only wait, all alike, 1 / 2 pi B: off, how much each is changed
+    // beside that, under a ten-thousandth of the swing together, and the ends stand)
+    const bare = X => sigRange({ dc: X.dc, tones: X.tones }), off = t => { const x = t.f / B, h = H(t.f), c = Math.cos(x), s = Math.sin(x); return Math.hypot(t.re, t.im) * Math.hypot(h[0] * c - h[1] * s - 1, h[0] * s + h[1] * c); };
+    if (!q.met || S.tones.length < 10 && bare(out).sure) return keep(out);
+    if (S.tones.reduce((a, t) => a + off(t), 0) <= 1e-4 * (q.hi - q.lo)) spanOn(S, out);
+    else if (drawFactors(out.tones).some(g => g !== 1)) { const a = bare(S), b = bare(out); spanIs(out, q.lo + Math.max(0, b.lo - a.lo), q.hi - Math.max(0, a.hi - b.hi), true, q.K); }
+  }
+  return keep(out);
+}
 /* what reaches an oscilloscope's external trigger input */
-export const scopeExt = el => inputOf(el, lateIx(ELEC_KINDS.scope, 'ext trig'));
+export const scopeExt = el => scopeBand(inputOf(el, lateIx(ELEC_KINDS.scope, 'ext trig')));
 export function scopeSignals(el, raw) {
   const ch = (raw || [0, 1].map(i => inputOf(el, i))).map((S, i) => {
     if (!S || S.refused) return null;
     const c = el['c' + (i + 1)];
     if (c === 'gnd') return zero(S.unit);
     if (c === 'ac') S = through(S, ELEC_FILTER.hpf({ order: 1, fc: SCOPE_AC_FC }), S.unit);
-    if (el.bwl === 'on') S = throughPole(S, 1, SCOPE_BWL, S.unit);
+    S = scopeBand(S, el.bwl === 'on' ? SCOPE_BWL : SCOPE_BW);
     const n = Math.max(1, +el.avg || 1);
     if (n > 1) S = spanOn(S, Object.assign({}, S, { psd: S.psd.map(p => p / n) }));
     // (inverted: every tone and its level the other way up)
@@ -1670,7 +1693,7 @@ export function scopeSignals(el, raw) {
   return [a, b, m];
 }
 /* the same through a servo's lock while that is played: { t, ch: [ch1, ch2, math] } each { v, unit } or null, from the run's own
-   record of the wires; null where neither input was in the run. (Its bandwidth limit is quicker than any step of a run) */
+   record of the wires; null where neither input was in the run. (Its bandwidth is quicker than any step of a run) */
 export function scopeRun(el) {
   const L = lockNow();
   if (!L || !L.R) return null;

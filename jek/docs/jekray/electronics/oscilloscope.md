@@ -25,7 +25,7 @@ $$
 v(t) = v_\text{DC} + \sum_j \operatorname{Re}\!\left(c_j\, e^{i 2\pi f_j t}\right),
 $$
 
-from $$t = 0$$, where every generator's cycle starts. Round it is a band of $$\pm 1\sigma$$ for the noise, the rms of the noise density up to the scope's 100 MHz bandwidth. Tones too fast to draw over the span fill a lighter band, from the least to the most the waveform reaches, as on a real scope. On auto the span is three periods of the slowest tone. A channel with nothing on it but noise has “noise alone” beside its scale.
+from $$t = 0$$, where every generator's cycle starts. The tones are those the scope lets through: its 100 MHz bandwidth is one pole, $$1/(1 + i f/B)$$, on each channel and on its external trigger. A 100 MHz sine is drawn at 0.71 of its size and an eighth of a cycle late, and a 2 GHz, 2 V sine at 0.1 V. Its measurements and its math trace are of the signal after the pole. Use the [spectrum analyser](/jek/docs/jekray/electronics/spectrum-analyser/) for faster signals. Round the trace is a band of $$\pm 1\sigma$$ for the noise that comes through the same pole. Tones too fast to draw over the span fill a lighter band, from the least to the most the waveform reaches, as on a real scope. On auto the span is three periods of the slowest tone. A channel with nothing on it but noise has “noise alone” beside its scale.
 
 ### Roll
 
@@ -47,7 +47,7 @@ With **Measurements** on and none chosen, both show each channel's frequency (ho
 
 ### Coupling, bandwidth limit and averaging
 
-Each channel's **coupling**: DC passes everything; AC puts a first-order high-pass at 10 Hz before it, so its level is kept out; GND shows a flat zero. **Bandwidth limit** at 20 MHz puts one pole there, narrowing the noise band and slowing fast edges. **Averages** of 4 to 256 sweeps keep the tones, which each triggered sweep catches at the same moment, and divide the noise's power by the count, so its band narrows by the square root.
+Each channel's **coupling**: DC passes everything; AC puts a first-order high-pass at 10 Hz before it, so its level is kept out; GND shows a flat zero. **Bandwidth limit** at 20 MHz moves the scope's one pole there from 100 MHz, narrowing the noise band and slowing fast edges. **Averages** of 4 to 256 sweeps keep the tones, which each triggered sweep catches at the same moment, and divide the noise's power by the count, so its band narrows by the square root.
 
 ### Math
 
@@ -87,7 +87,7 @@ Its panel draws the traces, which can be saved as a picture (PNG) or as their nu
 - Noise is drawn as a band, not as a random trace.
 - Its inputs do not load the circuit.
 - The trigger picks where a steady-state trace starts. There is no jitter on it and no hold-off.
-- The AC coupling's corner (10 Hz) and the bandwidth limit (20 MHz, one pole) are a typical scope's.
+- The AC coupling's corner (10 Hz), its bandwidth (100 MHz) and the bandwidth limit (20 MHz) are a typical scope's, each one pole.
 - Averaging takes every tone as locked to the trigger, so none averages away.
 </div>
 

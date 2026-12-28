@@ -78,7 +78,7 @@ Also *material*: `si`, `ingaas`, `ge`, or `custom` for the fixed responsivity ab
 
 ## Readouts
 
-The optical power, the photocurrent, the output (held at its limit, and flagged, when it would go past it), the broadband light reaching it, the noise and signal-to-noise ratio, the beat notes and the mixer's output. Its Signal views show the output on an oscilloscope and a spectrum analyser.
+The optical power, the photocurrent, the output (held at its limit, and flagged, when it would go past it), the broadband light reaching it, the noise and signal-to-noise ratio, the beat notes and the mixer's output. Its Signal views show the output on an oscilloscope, with [its 100 MHz bandwidth](/jek/docs/jekray/electronics/oscilloscope/#normal), and a spectrum analyser.
 
 ## Assumptions
 

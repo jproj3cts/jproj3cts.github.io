@@ -69,15 +69,6 @@ How to keep it:
 
 ## Decided, not started
 
-- **JEKray's third QA campaign: modulation and time** (scope agreed with the owner, 27 Dec 2026). Starts once the servo work
-  (`claude/servo-views`) is on main: it changes how locked benches read, and visits made before it would be made twice.
-  About 60 visits, two thirds of them lab physicists and the rest students: A finding the time switch 10; B whether detector,
-  scope and light agree in each view and light model 14; C mixed benches 8; D changes while playing 8; E servo locks 8; F old
-  benches and refusals 6; G a slow machine 6, on the owner's laptop (it needs connecting again). By script: every example's
-  readings before and after, and `speed.mjs` with driven benches added. Plain faults are fixed on a test branch; physics,
-  layout and wording choices go to the owner. One or two driven examples may be added, shown to the owner first: of the 53 only
-  lockin-absorption, mm-wave-heterodyne and whole-experiment show the switch on opening. Saving and folders are out.
-
 - **What the web site's QA left** (landed 27 Dec 2026; reset point `pre-qa-website`: never push to it, merge into it or delete it; findings in
   `.github/site-visits/LEDGER.md`). Order of importance (owner): custom work, products, JEKray; cuts before additions. RF lenses are off the
   site, and their quotes off in JEKray (`QUOTING` in `src/io/order.js`), until there is the expertise. Waiting for facts from the owner: the

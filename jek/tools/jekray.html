@@ -20244,7 +20244,7 @@ function hPrismTris(a, b, pts, c) {
   }
   return Float32Array.from(T);
 }
-/* a knurled steel knob standing up (z0 to z1) at x, y: an adjuster's */
+/* a knurled knob standing up (z0 to z1) at x, y: an adjuster's */
 /* a number in raised strokes (seven to a figure, each upright stroke h long) on a face at x, its foot z above the
    axis and its middle over it, read from +x */
 const SEG7 = { 0: 'abcdef', 1: 'bc', 2: 'abged', 3: 'abgcd', 4: 'fgbc', 5: 'afgcd', 6: 'afgedc', 7: 'abc', 8: 'abcdefg', 9: 'abfgcd' };
@@ -20315,7 +20315,7 @@ function holderPieces(el, zc, style, opts) {
       // ball the front plate pivots on at a third
       // (the KM100's sizes for an optic up to 38 mm across, scaled to it; above that the KM200's, the Ø2" mount's)
       const K = kinSpec(r), u = K.s, hf = K.hf * u, hb = K.hb * u, f1 = mir ? e1 - 1 : Math.max(e1 + 1, m + K.tf * u / 2), f0 = Math.min(f1 - K.tf * u, (mir ? x0 : e0) - 1), b1 = f0 - K.g * u, b0 = b1 - K.tb * u, k = K.k * u;
-      // (the adjusters: a screw through the back plate and its knob, steel and knurled; a piece of their own, for their colour)
+      // (the adjusters: a screw through the back plate and its knob, black and knurled; a piece of their own, as each turns)
       const kr = 7.35 * u, k0 = b0 - K.off * u, k1 = k0 - 11.43 * u;
       const adj = (y, z) => hJoin([hShift(hJoin(hKnobBody(k1, k0, kr, u)), 0, y, z), hShift(hPlateTris(k0, f0, hRound(3.17 * u), null, 32), 0, y, z)]);
       out.push({ piece: 'front', name: 'front plate', colour: BLACK, ride: true, T: hJoin([hPlateTris(f0, f1, hRect(-hf, hf, -hf, hf, H_ROUND * 2), hRound(r)), ...adapter(f0, f1)]) });
@@ -20323,8 +20323,8 @@ function holderPieces(el, zc, style, opts) {
       // the ball at (k, k), its middle in the plane of the front plate's back; the adjuster beside it turns the plate
       // about the upright line through the ball (tilt), the one under it about the level line (tip)
       out.pivot = [f0, k, k];
-      out.push({ piece: 'knobs', name: 'tilt adjuster', colour: STEEL, T: adj(-k, k), adj: [0, -2 * k, 0] });
-      out.push({ piece: 'knob2', name: 'tip adjuster', colour: STEEL, T: adj(k, -k), adj: [0, 0, -2 * k] });
+      out.push({ piece: 'knobs', name: 'tilt adjuster', colour: BLACK, T: adj(-k, k), adj: [0, -2 * k, 0] });
+      out.push({ piece: 'knob2', name: 'tip adjuster', colour: BLACK, T: adj(k, -k), adj: [0, 0, -2 * k] });
       px = (b0 + b1) / 2; under = -hb;
     } else if (style === 'turn') {
       // a round body, and in it the ring that turns
@@ -20363,8 +20363,8 @@ function holderPieces(el, zc, style, opts) {
       // turns the plate about the level line across (tip), the one beside it about the line along the beam (roll)
       const adjP = (a, b) => hJoin([hStandTris(cx + a, cy + b, 3.17 * q, zb - tb - 5.9 * q, z0 - t, 32), hShift(hUpright(hJoin(hKnobBody(zb - tb - 5.9 * q - 11.43 * q, zb - tb - 5.9 * q, 7.35 * q, q))), cx + a, cy + b, 0)]);
       out.pivot = [cx + k, cy + k, z0 - t];
-      out.push({ piece: 'knobs', name: 'tip adjuster', colour: STEEL, T: adjP(-k, k), adj: [-2 * k, 0, 0], up: true });
-      out.push({ piece: 'knob2', name: 'roll adjuster', colour: STEEL, T: adjP(k, -k), adj: [0, -2 * k, 0], up: true });
+      out.push({ piece: 'knobs', name: 'tip adjuster', colour: BLACK, T: adjP(-k, k), adj: [-2 * k, 0, 0], up: true });
+      out.push({ piece: 'knob2', name: 'roll adjuster', colour: BLACK, T: adjP(k, -k), adj: [0, -2 * k, 0], up: true });
       under = zb - tb;
     } else out.push({ piece: 'mount', name: 'platform', colour: BLACK, T: top });
   } else if (kind === 'vee') {
@@ -20384,15 +20384,15 @@ function holderPieces(el, zc, style, opts) {
       out.push({ piece: 'mount', name: 'plate', colour: BLACK, T: hJoin([hBox(xm - hx, xm + hx, cy - hy, cy + hy, zp - tb, zp), hStandTris(xm + kx, cy + ky, 3.96 * q, zp, zb, 32)]) });
       const adjV = (a, b) => hJoin([hStandTris(xm + a, cy + b, 3.17 * q, zp - tb - 5.9 * q, zb, 32), hShift(hUpright(hJoin(hKnobBody(zp - tb - 5.9 * q - 11.43 * q, zp - tb - 5.9 * q, 7.35 * q, q))), xm + a, cy + b, 0)]);
       out.pivot = [xm + kx, cy + ky, zb];
-      out.push({ piece: 'knobs', name: 'tip adjuster', colour: STEEL, T: adjV(-kx, ky), adj: [-2 * kx, 0, 0], up: true });
-      out.push({ piece: 'knob2', name: 'roll adjuster', colour: STEEL, T: adjV(kx, -ky), adj: [0, -2 * ky, 0], up: true });
+      out.push({ piece: 'knobs', name: 'tip adjuster', colour: BLACK, T: adjV(-kx, ky), adj: [-2 * kx, 0, 0], up: true });
+      out.push({ piece: 'knob2', name: 'roll adjuster', colour: BLACK, T: adjV(kx, -ky), adj: [0, -2 * ky, 0], up: true });
       py = cy; under = zp - tb;
     } else out.push({ piece: 'mount', name: 'V-clamp', colour: BLACK, T: vee });
   } else if (kind === 'plate') {
     // a plate holder: the plate's foot between a fixed jaw and one pushed up to it by a screw, on a block
     const jh = Math.min(8, 0.3 * (z1 - z0)), hy = Math.min(11.43, 0.9 * y1), xf = x1 + 6, xb = xf - 37.59, zs = z0 + jh / 2;
     out.push({ piece: 'mount', name: 'plate holder', colour: BLACK, T: hJoin([hBox(xb, xf, -hy, hy, z0 - 12.83, z0), hBox(x1, xf, -hy, hy, z0, z0 + jh), hBox(Math.max(xb + 7, x0 - 8), x0, -hy, hy, z0, z0 + jh), hBox(xb, xb + 6, -hy, hy, z0, z0 + jh)]) });
-    out.push({ piece: 'knobs', name: 'clamp screw', colour: STEEL, T: hJoin([hShift(hPlateTris(xb, Math.max(xb + 7, x0 - 8), hRound(Math.min(2.4, jh / 2 - 0.2)), null, 32), 0, 0, zs), hShift(hPlateTris(xb - 10.92, xb, t => 5.2 * (1 + 0.04 * Math.cos(20 * t)), null, 80), 0, 0, zs)]) });
+    out.push({ piece: 'knobs', name: 'clamp screw', colour: BLACK, T: hJoin([hShift(hPlateTris(xb, Math.max(xb + 7, x0 - 8), hRound(Math.min(2.4, jh / 2 - 0.2)), null, 32), 0, 0, zs), hShift(hPlateTris(xb - 10.92, xb, t => 5.2 * (1 + 0.04 * Math.cos(20 * t)), null, 80), 0, 0, zs)]) });
     px = (xb + xf) / 2; under = z0 - 12.83;
   } else if (el.type === 'chopper') {
     // its motor's own bracket behind the wheel, the post under that: clear of the wheel
@@ -20458,8 +20458,8 @@ function holderPieces(el, zc, style, opts) {
   const sc = HOLD_R + 4 + SLOT[0] / 2, along = t => hSlot(SLOT[0], SLOT[1])(t - Math.PI / 2);
   const bar = hUpright(hPlateTris(-zc, BASE[2] - zc, hRect(-BASE[0] / 2, BASE[0] / 2, -(HOLD_R + sc), BASE[1] - HOLD_R - sc, H_ROUND * 2), along, 160));
   out.push({ piece: 'base', name: 'post holder', colour: BLACK, T: hJoin([hHolderTris(px, py, BASE[2] - zc, hold - zc), hShift(bar, px, py + sc, 0)]), unit: true, hold: hl });
-  // (its thumbscrew, steel and knurled as a mount's adjusters are: a piece of its own, for its colour)
-  if (hold - BASE[2] > 20) out.push({ piece: 'screw', name: 'thumbscrew', colour: STEEL, unit: true,
+  // (its thumbscrew, black and knurled as a mount's adjusters are: a piece of its own)
+  if (hold - BASE[2] > 20) out.push({ piece: 'screw', name: 'thumbscrew', colour: BLACK, unit: true,
     T: hShift(hTurned(hPlateTris(HOLD_R - 1, SCREW_OUT, t => SCREW_R * (1 + 0.04 * Math.cos(20 * t)), null, 80), Math.PI / 2), px, py, hold - zc - SCREW_DOWN) });
   return out;
 }
@@ -42199,12 +42199,18 @@ const V3D = (() => {
   /* the view got ready ahead of a click on 3D, as the pointer comes to the button (readyAhead): { tab, done } */
   let ahead = null, aheadNow = false;                     // (aheadNow: the scene being built for that)
 
+  /* two photographs the 3D view is dressed with (jek/assets/vendor/cc0-surfaces): a scan of brushed metal, the table's
+     grain, and a workshop, what its metal reflects. One that does not come is done without (null). */
+  let scans = {};
+  const picture = src => new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
+
   function load() {
     if (T) return Promise.resolve();
     if (!loading) {
       const base = new URL('../assets/vendor/three/', location.href).href;
-      loading = Promise.all([import(base + 'three.module.min.js'), import(base + 'RoomEnvironment.js')])
-        .then(([m, r]) => { T = m; RoomEnv = r.RoomEnvironment; });
+      const pics = new URL('../assets/vendor/cc0-surfaces/', location.href).href;
+      loading = Promise.all([import(base + 'three.module.min.js'), import(base + 'RoomEnvironment.js'), picture(pics + 'brushed-metal.webp'), picture(pics + 'room.webp')])
+        .then(([m, r, metal, rm]) => { T = m; RoomEnv = r.RoomEnvironment; scans = { metal, room: rm }; });
       loading.catch(() => { loading = null; });
     }
     return loading;
@@ -42546,7 +42552,43 @@ const V3D = (() => {
     gl.toneMapping = T.NoToneMapping; gl.setRenderTarget(to);
     try { gl.compile(room, R.camera); } finally { gl.setRenderTarget(null); gl.toneMapping = tone; to.dispose(); }
   }
-  function studio() { R.scene.environment = new T.PMREMGenerator(R.gl).fromScene(room, 0.04).texture; }
+  function studio() {
+    const P = new T.PMREMGenerator(R.gl);
+    R.scene.environment = P.fromScene(room, 0.04).texture;
+    if (!scans.room) return;
+    // the photographed room, on a ball round the scene (its brightness undone as LICENSE there says it is kept)
+    const t = new T.Texture(scans.room); t.minFilter = T.LinearFilter; t.generateMipmaps = false; t.wrapS = T.RepeatWrapping; t.needsUpdate = true;
+    const ball = new T.Mesh(new T.SphereGeometry(50, 48, 24), new T.ShaderMaterial({ side: T.BackSide, uniforms: { t: { value: t } },
+      vertexShader: 'varying vec2 vU; void main() { vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: 'uniform sampler2D t; varying vec2 vU; void main() { gl_FragColor = vec4(9.0 * pow(texture2D(t, vU).rgb, vec3(2.2)), 1.0); }' }));
+    ball.rotation.set(Math.PI / 2, 0.6, 0);
+    const sc = new T.Scene(); sc.add(ball); sc.updateMatrixWorld(true);
+    R.photoRoom = P.fromScene(sc, 0).texture;
+    ball.geometry.dispose(); ball.material.dispose(); t.dispose();
+  }
+  /* bare metal shown the photographed room (its windows drawn across the table) in place of the plain one */
+  const inRoom = m => { if (R.photoRoom) m.envMap = R.photoRoom; return m; };
+  /* what is behind it all: a studio's backdrop, brightest at the level of the eye and falling off above and below, in the
+     theme's colour; painted first, without depth, as the camera looks (dithered, so its slow shades show no bands) */
+  function sky() {
+    if (!R.sky) {
+      const m = new T.ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false, uniforms: { P: { value: null }, C: { value: null }, mid: { value: new T.Vector3() }, up: { value: new T.Vector3() }, down: { value: new T.Vector3() } },
+        vertexShader: 'uniform mat4 P, C; varying vec3 vD; void main() { vec4 q = P * vec4(position.xy, 1.0, 1.0); vD = mat3(C) * (q.xyz / q.w); gl_Position = vec4(position.xy, 0.0, 1.0); }',
+        fragmentShader: `uniform vec3 mid, up, down; varying vec3 vD;
+          void main() {
+            float e = asin(clamp(normalize(vD).z, -1.0, 1.0));
+            vec3 c = mix(mix(mid, up, smoothstep(-0.05, 0.9, e)), down, smoothstep(0.05, -0.85, e));
+            gl_FragColor = vec4(c + (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0, 1.0);
+          }` });
+      const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
+      const q = new T.Mesh(g, m), sc = new T.Scene(); q.frustumCulled = false; sc.add(q);
+      R.sky = { m, sc, cam: new T.Camera() };
+    }
+    const u = R.sky.m.uniforms, L = benchLight(); R.camera.updateMatrixWorld();
+    u.P.value = R.camera.projectionMatrixInverse; u.C.value = R.camera.matrixWorld;
+    u.mid.value.set(...(L ? [0.965, 0.95, 0.925] : [0.175, 0.195, 0.215])); u.up.value.set(...(L ? [0.86, 0.835, 0.795] : [0.055, 0.067, 0.078])); u.down.value.set(...(L ? [0.8, 0.775, 0.735] : [0.045, 0.055, 0.065]));
+    R.gl.render(R.sky.sc, R.sky.cam);
+  }
   // (CUBE_M: the room kept round it for its arrows)
   const CUBE_PX = 104, CUBE_M = 22;
 // css px, from the top left: clear of the parts rail across the top (its height, --rt-top, however many rows it takes)
@@ -42624,7 +42666,7 @@ const V3D = (() => {
     untoned();
     const { gl, scene, camera } = R;
     gl.setViewport(0, 0, R.w, R.h); gl.setScissorTest(false);
-    gl.setClearColor(new T.Color(sceneBg()), 1); gl.clear();
+    gl.setClearColor(new T.Color(sceneBg()), 1); gl.clear(); sky();
     // seen from under the table, the breadboard fades so what is on it still shows, its edge drawn so it is still seen to be there
     const below = camera.position.z < -0.5;
     if (below !== !!R.boardBelow) {
@@ -42877,15 +42919,72 @@ const V3D = (() => {
     // a black-anodised part: dyed oxide on aluminium. The oxide is a dielectric, dark and diffuse, sealed under a thin
     // clear sheen: lit as paint is (every face shaded by the lamps and the room), not as a dark mirror, which showed a
     // flat face turned from the sun as a black hole wherever it reflected a dark part of the room
-    // (the sheen is thin and wide, as blasting leaves it: a smoother one lit a holder's chamfer like bare metal);
+    // (as Thorlabs' own photographs show it: a neutral black, about #2e on the sides and #4b where the light falls, its edges a thin bright line);
     // c: another dye than black
-    anodised: c => grain(new T.MeshPhysicalMaterial({ color: c ? col(c) : benchLight() ? 0x2a2e33 : 0x24282c, metalness: 0, roughness: 0.9, side: T.DoubleSide, envMapIntensity: c ? 0.3 : benchLight() ? 0.9 : 1.1 }), 'blast'),   // black anodising stays black in either theme: its sheen shows its form
+    anodised: c => grain(new T.MeshPhysicalMaterial({ color: c ? col(c) : benchLight() ? 0x161616 : 0x181818, metalness: 0, roughness: c ? 0.9 : 0.5, side: T.DoubleSide, envMapIntensity: c ? 0.3 : 1 }), 'blast'),   // black anodising stays black in either theme: its sheen shows its form
     // black-oxide steel (a cap screw's head): a dark finish over the metal, some of it still a mirror
-    oxide: () => new T.MeshPhysicalMaterial({ color: 0x33383d, metalness: 0.2, roughness: 0.7, side: T.DoubleSide, envMapIntensity: 1 }),
+    oxide: () => new T.MeshPhysicalMaterial({ color: 0x1c1c1c, metalness: 0.2, roughness: 0.5, side: T.DoubleSide, envMapIntensity: 1 }),
     // ground stainless steel (a post, an adjuster): bright, its highlights drawn out by the grinding
-    steel: axis => grain(new T.MeshPhysicalMaterial({ color: col(0xa9aeb3), metalness: 0.75, roughness: benchLight() ? 0.72 : 0.68, anisotropy: 0.2, side: T.DoubleSide, envMapIntensity: benchLight() ? 1 : 0.8 }), 'ground', axis),   // (rougher and less of the room than it was: a small knob caught the sun and the room's lamps as a white blaze)
+    steel: axis => grain(new T.MeshPhysicalMaterial({ color: col(0xd2d1cf), metalness: 0.9, roughness: 0.42, anisotropy: 0.3, side: T.DoubleSide, envMapIntensity: 1.35 }), 'ground', axis),
     lamp: c => new T.MeshStandardMaterial({ color: col(c).lerp(new T.Color(0xffffff), 0.5), emissive: col(c), emissiveIntensity: 0.25, roughness: 0.9, metalness: 0, side: T.FrontSide }),
   };
+  /* a knob's knurl, worked out in the shader round its axis (y) between y0 and y1: N ridges round it, straight along it (an
+     adjuster's) or crossed (diamond: a thumbscrew's); only its rim (further than `rim` out), and faded before a ridge
+     is finer than the pixels can show */
+  function knurled(N, diamond, y0, y1, rim) {
+    const m = mat.anodised(), f = v => v.toFixed(4); m.roughness = 0.45;
+    m.customProgramCacheKey = () => ['knurl', N, diamond, f(y0), f(y1), f(rim)].join();
+    m.onBeforeCompile = sh => {
+      sh.vertexShader = 'varying vec3 vKp, vKt, vKy;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vKp = position; vKt = normalMatrix * vec3(-position.z, 0.0, position.x); vKy = normalMatrix * vec3(0.0, 1.0, 0.0);');
+      sh.fragmentShader = 'varying vec3 vKp, vKt, vKy; float knF, knA, knB;\n' + sh.fragmentShader
+        .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+          { float R = length(vKp.xz), th = atan(vKp.z, vKp.x) * ${f(N)}, y = vKp.y * ${f(N)} / max(R, 1e-3);
+            knF = smoothstep(${f(y0)}, ${f(y0 + 0.15)}, vKp.y) * (1.0 - smoothstep(${f(y1 - 0.15)}, ${f(y1)}, vKp.y)) * step(${f(rim)}, R);
+            knF *= 1.0 - smoothstep(0.25, 0.6, length(fwidth(vKp)) * ${f(N)} / (6.2832 * max(R, 1e-3)));
+            knA = ${diamond ? 'th + y' : 'th'}; knB = ${diamond ? 'th - y' : 'th'};
+            diffuseColor.rgb *= 1.0 + 0.225 * knF * (cos(knA) + cos(knB)); }`)
+        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+          if (knF > 0.0) normal = normalize(normal + 0.42 * knF * ((sin(knA) + sin(knB)) * normalize(vKt) + ${diamond ? '(sin(knA) - sin(knB))' : '0.0'} * normalize(vKy)));`);
+    };
+    return m;
+  }
+  /* a knob as they are turned, radius r and L long, standing on y = 0 with its outer end up: its edges bevelled, a
+     countersunk socket for a hex key, the knurl round it; an adjuster's on a narrower neck, with a white mark by its rim
+     that shows it turn (on its x) */
+  function knobMeshes(r, L, adjuster) {
+    const s = 0.36 * r, c = Math.min(0.12 * r, 0.1 * L), dp = Math.min(0.35 * L, 3), y0 = adjuster ? 0.14 * L + 0.6 * c : c;
+    const foot = adjuster ? [[0, 0], [0.7 * r, 0], [0.7 * r, 0.14 * L], [r - 0.6 * c, 0.14 * L], [r, y0]] : [[0, 0], [r - c, 0], [r, c]];
+    const g0 = new T.LatheGeometry([...foot, [r, L - c], [r - c, L], [1.25 * s, L], [0.8 * s, L - 0.22 * r], [0.8 * s, L - dp], [0, L - dp]].map(q => new T.Vector2(...q)), 72).toNonIndexed();
+    const P = g0.getAttribute('position').array, g = new T.BufferGeometry(); g0.dispose();
+    g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setAttribute('normal', new T.BufferAttribute(creasedNormals(P), 3));
+    const out = [mesh(g, knurled(Math.round(2 * Math.PI * r / (adjuster ? 0.8 : 1.1)), !adjuster, y0, L - c, 0.9 * r)),
+      mesh(new T.CylinderGeometry(0.53 * s, 0.53 * s, 0.1, 6).translate(0, L - dp + 0.06, 0), mat.matte(0x050505))];
+    if (adjuster) out.push(mesh(new T.CylinderGeometry(0.09 * r, 0.09 * r, 0.04, 24).translate(0.7 * r, L + 0.01, 0), mat.matte(0xe8e8e6)));
+    return out;
+  }
+  /* a stock holder's knob from its triangles (core/holders.js: a ridged drum, and on an adjuster the screw it turns, on one
+     axis): the screw as it is, in steel; the drum made as knobMeshes has it, in its place, turned as far as it is */
+  const KNOB_PIECES = new Set(['knobs', 'knob2', 'screw']), KNOB_COLOURS = new Set(['#2b3338', '#b9c0c6']);   // (black; steel, as they were kept before)
+  function knobbed(P, n) {
+    const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+    for (let i = 0; i < 9 * n; i++) { const a = i % 3; lo[a] = Math.min(lo[a], P[i]); hi[a] = Math.max(hi[a], P[i]); }
+    // its axis k: across it, it is as wide one way (u) as the other (v)
+    const d = hi.map((q, a) => q - lo[a]), [u, v, k] = [[1, 2, 0], [2, 0, 1], [0, 1, 2]].sort((p, q) => Math.abs(d[p[0]] - d[p[1]]) - Math.abs(d[q[0]] - d[q[1]]))[0];
+    const cu = (lo[u] + hi[u]) / 2, cv = (lo[v] + hi[v]) / 2, wide = d[u] / 2, screw = [];
+    let a0 = Infinity, a1 = -Infinity, th = null, mid = 0;
+    for (let i = 0; i < 9 * n; i += 9) {
+      const far = [0, 3, 6].map(j => Math.hypot(P[i + j + u] - cu, P[i + j + v] - cv));
+      if (Math.max(...far) <= 0.55 * wide) { for (let j = 0; j < 9; j++) screw.push(P[i + j]); continue; }
+      for (const j of [0, 3, 6]) { a0 = Math.min(a0, P[i + j + k]); a1 = Math.max(a1, P[i + j + k]); if (th === null && far[j / 3] > 0.9 * wide) th = Math.atan2(P[i + j + v] - cv, P[i + j + u] - cu); }
+    }
+    for (let i = k; i < screw.length; i += 3) mid += 3 * screw[i] / screw.length;
+    const down = screw.length > 0 && mid < (a0 + a1) / 2 ? 1 : screw.length ? -1 : 1, e = i => new T.Vector3().setComponent(i, 1);   // (its outer end is away from its screw)
+    const Y = e(k).multiplyScalar(down), X = e(u).multiplyScalar(Math.cos(th)).addScaledVector(e(v), Math.sin(th)), M = new T.Matrix4().makeBasis(X, Y, new T.Vector3().crossVectors(X, Y));
+    M.setPosition(new T.Vector3().setComponent(u, cu).setComponent(v, cv).setComponent(k, down > 0 ? a0 : a1));
+    const out = knobMeshes(wide / 1.04, a1 - a0, screw.length > 0); out.forEach(m => m.applyMatrix4(M));
+    if (screw.length) { const Q = Float32Array.from(screw), g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(Q, 3)); g.setAttribute('normal', new T.BufferAttribute(creasedNormals(Q), 3)); out.push(finished(g, Q, Q.length / 9, '#b9c0c6', k)); }
+    return out;
+  }
   /* an opaque body's triangles (P: their corners, n of them, as geo has them) in the finish its colour is (core/looks.js
      bodyFinish): anodised in its colour, or steel ground along its axis k (-1: its longest side) */
   function finished(geo, P, n, colour, k) {
@@ -42986,7 +43085,7 @@ const V3D = (() => {
   // washer), standing on the base's top at (x, y, z)
   const baseScrew = (x, y, z) => {
     const G = new T.Group(), up = (r, a, b, n) => new T.CylinderGeometry(r, r, b - a, n || 32).rotateX(Math.PI / 2).translate(x, y, z + (a + b) / 2);
-    G.add(mesh(up(6.4, 0, 1.2, 40), mat.steel(2)), mesh(up(4.75, 1.2, 7.2, 40), mat.oxide()), mesh(up(2.6, 6.95, 7.25, 6), mat.matte(0x0d0e10)));
+    G.add(mesh(up(6.4, 0, 1.2, 40), inRoom(new T.MeshStandardMaterial({ color: col(0x7c7c7a), metalness: 0.8, roughness: 0.75 }))), mesh(up(4.75, 1.2, 7.2, 40), mat.oxide()), mesh(up(2.6, 6.95, 7.25, 6), mat.matte(0x0d0e10)));
     return G;
   };
   // a 2D outline in the bench plane (local x, y), stood up to a height hz about the beam
@@ -44840,6 +44939,8 @@ const V3D = (() => {
         // a clear one as glass, tinted by its colour
         if (el.material) { add(mesh(geo, mat.glass(el.colour && el.colour !== '#8a8f96' ? el.colour : 0xa9d8e6, 0.3))); return g; }
         // an opaque one, imported or a stock holder's piece; ground along a stock piece's z, an imported one's longest side
+        // (a stock holder's knob, in the colour it comes in, as a knob is made; its screw steel)
+        if (el.stock && KNOB_PIECES.has(el.stock.piece) && KNOB_COLOURS.has(el.colour)) { geo.dispose(); add(...knobbed(P, M.n)); return g; }
         add(finished(geo, P, M.n, el.colour || '#8a8f96', el.stock ? 2 : -1));
         // (a post holder's base: the screw through its slot)
         const S = el.stock;
@@ -46056,27 +46157,36 @@ const V3D = (() => {
      light, with an M6 thread's 1 mm rings, or the dark bottom past HOLE_D; a thin bright chamfer round its rim. Drawn
      only: the top stays flat. Where a hole is a pixel or two across it fades back to the painted hole, so a far grid does
      not shimmer. */
-  /* The plate itself: aluminium, ground along its length and clear-anodised. Its grain is fine lines along x, some
-     broader than others, that tip the surface across them (so a highlight is drawn out along the grain and breaks into
-     streaks), and a faint unevenness over centimetres, as rolled plate has; each fades out before it is finer than a pixel */
-  const ALU_ENV = paper => (paper ? 0.95 : 0.8);
+  /* The plate itself: aluminium, brushed along its length. Its grain is a scan of brushed metal (scans.metal: how bright,
+     how rough and how tipped it is, across the grain, in its three colours), laid along x at two sizes at once so that
+     neither is seen to repeat, with a faint unevenness over centimetres, as rolled plate has. SCAN_MID: the scan's own averages */
+  const SCAN_MID = [0.584, 0.471, 0.502];
+  const ALU_ENV = paper => (paper ? 1 : 0.84);
   const HOLE_R = 3.125, HOLE_D = 10, HOLE_CH = 0.6;
   function holeDepth(m, paper, bg) {
     const B = new T.Color(bg);                                // (the table's own colour, linear, under the painted hole)
+    if (!R.aluMap) {
+      // (no scan: an even plate)
+      R.aluMap = scans.metal ? new T.Texture(scans.metal) : new T.DataTexture(new Uint8Array([...SCAN_MID.map(v => Math.round(255 * v)), 255]), 1, 1);
+      R.aluMap.wrapS = R.aluMap.wrapT = T.RepeatWrapping; R.aluMap.needsUpdate = true;
+      if (scans.metal) R.aluMap.anisotropy = 8;
+    }
     m.onBeforeCompile = sh => {
+      sh.uniforms.aluMap = { value: R.aluMap };
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vHoleW;')
         .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvHoleW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-  float alP = length(fwidth(vHoleW.xy)), alF = 1.0 - smoothstep(0.1, 0.4, alP), alM = 1.0 - smoothstep(0.3, 1.1, alP);
-  float alA = grNoise(vec3(vHoleW.x / 90.0, vHoleW.y / 0.22, 3.1)) - 0.5, alB = grNoise(vec3(vHoleW.x / 900.0, vHoleW.y / 0.8, 9.7)) - 0.5;
+  const vec3 alMid = vec3(${SCAN_MID.map(v => v.toFixed(3)).join(', ')});
+  vec3 alS = 0.65 * (texture2D(aluMap, vHoleW.xy / 125.0).rgb - alMid) + 0.45 * (texture2D(aluMap, vHoleW.xy / 293.0 + 0.37).rgb - alMid);
   float alC = grNoise(vec3(vHoleW.xy / 70.0, 5.3)) - 0.5;
-  roughnessFactor = clamp(roughnessFactor * (1.0 + 0.3 * alC + 0.25 * alB * alM), 0.1, 1.0);
-  diffuseColor.rgb *= 1.0 + 0.10 * alA * alF + 0.06 * alB * alM + 0.05 * alC;`)
+  roughnessFactor = clamp(roughnessFactor * (1.0 + 0.15 * alC) + 0.7 * alS.g, 0.1, 1.0);
+  diffuseColor.rgb *= 1.0 + 1.5 * alS.r + 0.03 * alC;`)
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-  normal = normalize(normal + (viewMatrix * vec4(0.0, 0.08 * alA * alF + 0.03 * alB * alM, 0.0, 0.0)).xyz);`)
+  normal = normalize(normal + (viewMatrix * vec4(0.0, 1.2 * alS.b, 0.0, 0.0)).xyz);`)
         .replace('#include <common>', `#include <common>
 ${GRAIN_GLSL}
 varying vec3 vHoleW;
+uniform sampler2D aluMap;
 const vec3 HBG = vec3(${B.r.toFixed(4)}, ${B.g.toFixed(4)}, ${B.b.toFixed(4)});
 const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.toFixed(1)}, HC = ${HOLE_CH.toFixed(2)};`)
         .replace('#include <map_fragment>', `#include <map_fragment>
@@ -46118,7 +46228,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
     if (bk === R.boardKey && R.groups.board.children.length) return;
     R.boardKey = bk; R.boardBelow = false;               // (a new board is opaque: draw fades it again if need be)
     disposeAll(R.groups.board);
-    const paper = new T.Color(benchBg()).getHSL({}).l > 0.5, bg = paper ? '#bfc2c4' : '#94989b', side = new T.MeshStandardMaterial({ color: col(bg), roughness: 0.5, metalness: 0.62, envMapIntensity: ALU_ENV(paper) });   // paper is matt, and a shade deeper, as the lights wash it out
+    const paper = new T.Color(benchBg()).getHSL({}).l > 0.5, bg = paper ? '#c4c3c1' : '#9a9998', side = inRoom(new T.MeshStandardMaterial({ color: col(bg), roughness: 0.5, metalness: 0.85, envMapIntensity: ALU_ENV(paper) }));   // paper is matt, and a shade deeper, as the lights wash it out
     let top = side;
     if (benchHoles()) {
       const c = document.createElement('canvas'); c.width = c.height = 64;
@@ -46128,7 +46238,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
       g.strokeStyle = L0 ? 'rgba(0,0,0,0.1)' : 'rgba(255,255,255,0.08)'; g.lineWidth = 1.5; g.stroke();
       const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping;
       t.repeat.set((x1 - x0) / PITCH, (y1 - y0) / PITCH); t.anisotropy = 8;
-      top = new T.MeshPhysicalMaterial({ color: 0xffffff, map: t, roughness: 0.44, metalness: 0.62, anisotropy: 0.6, envMapIntensity: ALU_ENV(paper) });
+      top = inRoom(new T.MeshPhysicalMaterial({ color: 0xffffff, map: t, roughness: 0.4, metalness: 0.78, anisotropy: 0.6, envMapIntensity: ALU_ENV(paper) }));
       holeDepth(top, true, bg);
     }
     // a plate with its corners rounded, and a bevel round its top edge that catches the light
@@ -46913,7 +47023,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
     if (!R) return;
     if (!accountGate('save a picture of the 3D view')) return;
     const { gl, scene, camera } = R;
-    gl.setViewport(0, 0, R.w, R.h); gl.setScissorTest(false); gl.setClearColor(new T.Color(sceneBg()), 1); gl.clear(); nearPlane(); volPass(true); gl.render(scene, camera);
+    gl.setViewport(0, 0, R.w, R.h); gl.setScissorTest(false); gl.setClearColor(new T.Color(sceneBg()), 1); gl.clear(); sky(); nearPlane(); volPass(true); gl.render(scene, camera);
     D.cv.toBlob(b => {
       if (!b) return;
       const a = h('a', { href: URL.createObjectURL(b), download: (project.name || 'bench').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-') + '-' + benchName(project.tab).replace(/\s+/g, '-') + '-3d.png' });
@@ -47077,7 +47187,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
       const { gl, scene, camera } = R, pr = gl.getPixelRatio(), other = k > 0 && Math.abs(k - pr) > 1e-6;
       try {
         if (other) gl.setPixelRatio(k);
-        gl.setViewport(0, 0, R.w, R.h); gl.setScissorTest(false); gl.setClearColor(new T.Color(sceneBg()), 1); gl.clear();
+        gl.setViewport(0, 0, R.w, R.h); gl.setScissorTest(false); gl.setClearColor(new T.Color(sceneBg()), 1); gl.clear(); sky();
         particleSizes(camera); spreadNames(camera); nearPlane(); volPass(true); gl.render(scene, camera);
         c.drawImage(D.cv, 0, 0, cw, ch);
       } finally { if (other) gl.setPixelRatio(pr); need(); }
@@ -88210,6 +88320,9 @@ function docsParams() {
 /* an example as short as it can be: only what differs from the defaults, readable ids */
 function aiCompact(data) {
   const d = JSON.parse(JSON.stringify(data)), ids = new Map(), used = new Set();
+  // (without the stock mounts its parts stand on, which are only drawn, nor the groups that held them: the optics are the example)
+  const held = new Set(d.elements.filter(e => e.stock).map(e => e.group));
+  d.elements = d.elements.filter(e => !e.stock); for (const e of d.elements) if (held.has(e.group)) delete e.group;
   const slug = n => { let s = String(n).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'el'; let t = s, i = 2; while (used.has(t)) t = s + '-' + i++; used.add(t); return t; };
   d.elements.forEach((e, i) => { const k = slug(e.name); ids.set('#' + i, k); if (e.id) ids.set(e.id, k); });
   const els = d.elements.map((e0, i) => {

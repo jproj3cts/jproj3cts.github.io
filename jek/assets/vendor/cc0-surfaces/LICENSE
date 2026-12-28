@@ -1,0 +1,8 @@
+Both files are made from works released under CC0 1.0 (public domain dedication,
+https://creativecommons.org/publicdomain/zero/1.0/). No attribution is required; the sources are named for the record.
+
+brushed-metal.webp  from "Metal009" by ambientCG (https://ambientcg.com/a/Metal009): its colour's brightness in red, its
+                    roughness in green and the up-down part of its normal map in blue.
+room.webp           from the "lab" environment of the npm package @pmndrs/assets 1.7.0, a photograph from Poly Haven
+                    (https://polyhaven.com/hdris), made smaller, its colour mostly taken out, its brightness b (up to 9)
+                    kept as (b / 9)^(1 / 2.2).

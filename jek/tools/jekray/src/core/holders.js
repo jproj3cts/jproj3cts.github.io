@@ -230,7 +230,7 @@ function hPrismTris(a, b, pts, c) {
   }
   return Float32Array.from(T);
 }
-/* a knurled steel knob standing up (z0 to z1) at x, y: an adjuster's */
+/* a knurled knob standing up (z0 to z1) at x, y: an adjuster's */
 /* a number in raised strokes (seven to a figure, each upright stroke h long) on a face at x, its foot z above the
    axis and its middle over it, read from +x */
 const SEG7 = { 0: 'abcdef', 1: 'bc', 2: 'abged', 3: 'abgcd', 4: 'fgbc', 5: 'afgcd', 6: 'afgedc', 7: 'abc', 8: 'abcdefg', 9: 'abfgcd' };
@@ -301,7 +301,7 @@ export function holderPieces(el, zc, style, opts) {
       // ball the front plate pivots on at a third
       // (the KM100's sizes for an optic up to 38 mm across, scaled to it; above that the KM200's, the Ø2" mount's)
       const K = kinSpec(r), u = K.s, hf = K.hf * u, hb = K.hb * u, f1 = mir ? e1 - 1 : Math.max(e1 + 1, m + K.tf * u / 2), f0 = Math.min(f1 - K.tf * u, (mir ? x0 : e0) - 1), b1 = f0 - K.g * u, b0 = b1 - K.tb * u, k = K.k * u;
-      // (the adjusters: a screw through the back plate and its knob, steel and knurled; a piece of their own, for their colour)
+      // (the adjusters: a screw through the back plate and its knob, black and knurled; a piece of their own, as each turns)
       const kr = 7.35 * u, k0 = b0 - K.off * u, k1 = k0 - 11.43 * u;
       const adj = (y, z) => hJoin([hShift(hJoin(hKnobBody(k1, k0, kr, u)), 0, y, z), hShift(hPlateTris(k0, f0, hRound(3.17 * u), null, 32), 0, y, z)]);
       out.push({ piece: 'front', name: 'front plate', colour: BLACK, ride: true, T: hJoin([hPlateTris(f0, f1, hRect(-hf, hf, -hf, hf, H_ROUND * 2), hRound(r)), ...adapter(f0, f1)]) });
@@ -309,8 +309,8 @@ export function holderPieces(el, zc, style, opts) {
       // the ball at (k, k), its middle in the plane of the front plate's back; the adjuster beside it turns the plate
       // about the upright line through the ball (tilt), the one under it about the level line (tip)
       out.pivot = [f0, k, k];
-      out.push({ piece: 'knobs', name: 'tilt adjuster', colour: STEEL, T: adj(-k, k), adj: [0, -2 * k, 0] });
-      out.push({ piece: 'knob2', name: 'tip adjuster', colour: STEEL, T: adj(k, -k), adj: [0, 0, -2 * k] });
+      out.push({ piece: 'knobs', name: 'tilt adjuster', colour: BLACK, T: adj(-k, k), adj: [0, -2 * k, 0] });
+      out.push({ piece: 'knob2', name: 'tip adjuster', colour: BLACK, T: adj(k, -k), adj: [0, 0, -2 * k] });
       px = (b0 + b1) / 2; under = -hb;
     } else if (style === 'turn') {
       // a round body, and in it the ring that turns
@@ -349,8 +349,8 @@ export function holderPieces(el, zc, style, opts) {
       // turns the plate about the level line across (tip), the one beside it about the line along the beam (roll)
       const adjP = (a, b) => hJoin([hStandTris(cx + a, cy + b, 3.17 * q, zb - tb - 5.9 * q, z0 - t, 32), hShift(hUpright(hJoin(hKnobBody(zb - tb - 5.9 * q - 11.43 * q, zb - tb - 5.9 * q, 7.35 * q, q))), cx + a, cy + b, 0)]);
       out.pivot = [cx + k, cy + k, z0 - t];
-      out.push({ piece: 'knobs', name: 'tip adjuster', colour: STEEL, T: adjP(-k, k), adj: [-2 * k, 0, 0], up: true });
-      out.push({ piece: 'knob2', name: 'roll adjuster', colour: STEEL, T: adjP(k, -k), adj: [0, -2 * k, 0], up: true });
+      out.push({ piece: 'knobs', name: 'tip adjuster', colour: BLACK, T: adjP(-k, k), adj: [-2 * k, 0, 0], up: true });
+      out.push({ piece: 'knob2', name: 'roll adjuster', colour: BLACK, T: adjP(k, -k), adj: [0, -2 * k, 0], up: true });
       under = zb - tb;
     } else out.push({ piece: 'mount', name: 'platform', colour: BLACK, T: top });
   } else if (kind === 'vee') {
@@ -370,15 +370,15 @@ export function holderPieces(el, zc, style, opts) {
       out.push({ piece: 'mount', name: 'plate', colour: BLACK, T: hJoin([hBox(xm - hx, xm + hx, cy - hy, cy + hy, zp - tb, zp), hStandTris(xm + kx, cy + ky, 3.96 * q, zp, zb, 32)]) });
       const adjV = (a, b) => hJoin([hStandTris(xm + a, cy + b, 3.17 * q, zp - tb - 5.9 * q, zb, 32), hShift(hUpright(hJoin(hKnobBody(zp - tb - 5.9 * q - 11.43 * q, zp - tb - 5.9 * q, 7.35 * q, q))), xm + a, cy + b, 0)]);
       out.pivot = [xm + kx, cy + ky, zb];
-      out.push({ piece: 'knobs', name: 'tip adjuster', colour: STEEL, T: adjV(-kx, ky), adj: [-2 * kx, 0, 0], up: true });
-      out.push({ piece: 'knob2', name: 'roll adjuster', colour: STEEL, T: adjV(kx, -ky), adj: [0, -2 * ky, 0], up: true });
+      out.push({ piece: 'knobs', name: 'tip adjuster', colour: BLACK, T: adjV(-kx, ky), adj: [-2 * kx, 0, 0], up: true });
+      out.push({ piece: 'knob2', name: 'roll adjuster', colour: BLACK, T: adjV(kx, -ky), adj: [0, -2 * ky, 0], up: true });
       py = cy; under = zp - tb;
     } else out.push({ piece: 'mount', name: 'V-clamp', colour: BLACK, T: vee });
   } else if (kind === 'plate') {
     // a plate holder: the plate's foot between a fixed jaw and one pushed up to it by a screw, on a block
     const jh = Math.min(8, 0.3 * (z1 - z0)), hy = Math.min(11.43, 0.9 * y1), xf = x1 + 6, xb = xf - 37.59, zs = z0 + jh / 2;
     out.push({ piece: 'mount', name: 'plate holder', colour: BLACK, T: hJoin([hBox(xb, xf, -hy, hy, z0 - 12.83, z0), hBox(x1, xf, -hy, hy, z0, z0 + jh), hBox(Math.max(xb + 7, x0 - 8), x0, -hy, hy, z0, z0 + jh), hBox(xb, xb + 6, -hy, hy, z0, z0 + jh)]) });
-    out.push({ piece: 'knobs', name: 'clamp screw', colour: STEEL, T: hJoin([hShift(hPlateTris(xb, Math.max(xb + 7, x0 - 8), hRound(Math.min(2.4, jh / 2 - 0.2)), null, 32), 0, 0, zs), hShift(hPlateTris(xb - 10.92, xb, t => 5.2 * (1 + 0.04 * Math.cos(20 * t)), null, 80), 0, 0, zs)]) });
+    out.push({ piece: 'knobs', name: 'clamp screw', colour: BLACK, T: hJoin([hShift(hPlateTris(xb, Math.max(xb + 7, x0 - 8), hRound(Math.min(2.4, jh / 2 - 0.2)), null, 32), 0, 0, zs), hShift(hPlateTris(xb - 10.92, xb, t => 5.2 * (1 + 0.04 * Math.cos(20 * t)), null, 80), 0, 0, zs)]) });
     px = (xb + xf) / 2; under = z0 - 12.83;
   } else if (el.type === 'chopper') {
     // its motor's own bracket behind the wheel, the post under that: clear of the wheel
@@ -444,8 +444,8 @@ export function holderPieces(el, zc, style, opts) {
   const sc = HOLD_R + 4 + SLOT[0] / 2, along = t => hSlot(SLOT[0], SLOT[1])(t - Math.PI / 2);
   const bar = hUpright(hPlateTris(-zc, BASE[2] - zc, hRect(-BASE[0] / 2, BASE[0] / 2, -(HOLD_R + sc), BASE[1] - HOLD_R - sc, H_ROUND * 2), along, 160));
   out.push({ piece: 'base', name: 'post holder', colour: BLACK, T: hJoin([hHolderTris(px, py, BASE[2] - zc, hold - zc), hShift(bar, px, py + sc, 0)]), unit: true, hold: hl });
-  // (its thumbscrew, steel and knurled as a mount's adjusters are: a piece of its own, for its colour)
-  if (hold - BASE[2] > 20) out.push({ piece: 'screw', name: 'thumbscrew', colour: STEEL, unit: true,
+  // (its thumbscrew, black and knurled as a mount's adjusters are: a piece of its own)
+  if (hold - BASE[2] > 20) out.push({ piece: 'screw', name: 'thumbscrew', colour: BLACK, unit: true,
     T: hShift(hTurned(hPlateTris(HOLD_R - 1, SCREW_OUT, t => SCREW_R * (1 + 0.04 * Math.cos(20 * t)), null, 80), Math.PI / 2), px, py, hold - zc - SCREW_DOWN) });
   return out;
 }

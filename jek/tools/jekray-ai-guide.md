@@ -1257,12 +1257,12 @@ A laser, a 50/50 cube, two arms and two screens. Note the cube at angle 0 sends 
   "maxBounces": 40,
   "minPower": 0.001,
   "elements": [
-    {"type":"source","id":"laser","name":"Laser","x":-60,"y":0,"angle":0,"width":2,"pattern":"hex","gauss":true,"w0":1,"z0":60,"popN":128,"pol":"s","rays":3},
+    {"type":"source","id":"laser","name":"Laser","x":-130,"y":0,"angle":0,"width":2,"pattern":"hex","gauss":true,"w0":1,"z0":60,"popN":128,"pol":"s","rays":3},
     {"type":"cube","id":"50-50-cube","name":"50/50 cube","x":0,"y":0,"angle":0,"coat":{"mode":"custom","R":0}},
-    {"type":"mirror","id":"moving-mirror","name":"Moving mirror","x":50,"y":0,"angle":180},
-    {"type":"mirror","id":"fixed-mirror","name":"Fixed mirror","x":0,"y":50,"angle":-90},
-    {"type":"screen","id":"output-port","name":"Output port","x":0,"y":-45,"angle":90,"length":20},
-    {"type":"screen","id":"input-port","name":"Input port","x":-30,"y":0,"angle":0,"length":20}
+    {"type":"mirror","id":"moving-mirror","name":"Moving mirror","x":90,"y":0,"angle":180},
+    {"type":"mirror","id":"fixed-mirror","name":"Fixed mirror","x":0,"y":90,"angle":-90},
+    {"type":"screen","id":"output-port","name":"Output port","x":0,"y":-80,"angle":90,"length":20},
+    {"type":"screen","id":"input-port","name":"Input port","x":-60,"y":0,"angle":0,"length":20}
   ]
 }
 ```
@@ -1300,20 +1300,20 @@ Pound–Drever–Hall: an EOM’s 20 MHz sidebands, a pick-off cube sending the 
   "maxBounces": 40,
   "minPower": 0.0001,
   "elements": [
-    {"type":"source","id":"laser","name":"Laser","x":-130,"y":0,"angle":0,"wavelength":1064,"width":0.5,"gauss":true,"w0":0.3,"z0":130,"pol":"s","rays":1,"ext":true,"fmk":0.001},
-    {"type":"eom","id":"eom-20-mhz","name":"EOM, 20 MHz","x":-100,"y":0,"angle":0},
-    {"type":"cube","id":"pick-off","name":"Pick-off","x":-50,"y":0,"angle":0,"coat":{"mode":"custom","R":0}},
+    {"type":"source","id":"laser","name":"Laser","x":-240,"y":0,"angle":0,"wavelength":1064,"width":0.5,"gauss":true,"w0":0.3,"z0":130,"pol":"s","rays":1,"ext":true,"fmk":0.001},
+    {"type":"eom","id":"eom-20-mhz","name":"EOM, 20 MHz","x":-155,"y":0,"angle":0},
+    {"type":"cube","id":"pick-off","name":"Pick-off","x":-65,"y":0,"angle":0,"coat":{"mode":"custom","R":0}},
     {"type":"mirror","id":"input-coupler","name":"Input coupler","x":0,"y":0,"angle":0,"reflect":99},
     {"type":"mirror","id":"end-mirror","name":"End mirror","x":250.000233,"y":0,"angle":180,"reflect":99.9,"R":500},
-    {"type":"screen","id":"beam-dump","name":"Beam dump","x":-50,"y":35,"angle":-90,"length":10},
-    {"type":"detector","id":"pdh-photodiode","name":"PDH photodiode","x":-50,"y":-40,"angle":90,"length":10,"material":"custom","resp":1,"gain":1000,"bandwidth":1000000000,"demodF":20,"demodPhase":90},
+    {"type":"screen","id":"beam-dump","name":"Beam dump","x":-65,"y":60,"angle":-90,"length":10},
+    {"type":"detector","id":"pdh-photodiode","name":"PDH photodiode","x":-65,"y":-60,"angle":90,"length":10,"material":"custom","resp":1,"gain":1000,"bandwidth":1000000000,"demodF":20,"demodPhase":90},
     {"type":"screen","id":"transmitted","name":"Transmitted","x":300,"y":0,"angle":180,"length":20},
-    {"type":"elec","kind":"sig","id":"local-oscillator-20-mhz","name":"Local oscillator, 20 MHz","x":-170,"y":-420,"angle":0,"wave":"sine","f":20000000,"amp":1,"offset":0,"phase":0,"duty":50,"nbw":1000000,"modn":"off","mfreq":100,"mdepth":100,"mdev":100,"out":"on","outsync":"on"},
-    {"type":"elec","kind":"mixer","id":"mixer","name":"Mixer","x":-60,"y":-130,"angle":0,"k":1},
-    {"type":"elec","kind":"lpf","id":"low-pass-1-mhz","name":"Low-pass, 1 MHz","x":80,"y":-150,"angle":0,"fc":1000000,"order":1},
-    {"type":"elec","kind":"servo","id":"servo","name":"Servo","x":240,"y":-150,"angle":0,"lock":"on","sign":-1,"sp":0,"kp":0,"ki":100000,"kd":0,"fd":100000,"ilim":10,"voff":0.3,"vmin":-10,"vmax":10,"bw":10000000,"ton":0,"tsim":0.02,"dt":0},
-    {"type":"elec","kind":"noise","id":"laser-frequency-noise","name":"Laser frequency noise","x":380,"y":-420,"angle":0,"psd":1000000,"bw":3000,"out":"on"},
-    {"type":"elec","kind":"sum","id":"sum","name":"Sum","x":380,"y":-150,"angle":0,"ga":1,"gb":1}
+    {"type":"elec","kind":"sig","id":"local-oscillator-20-mhz","name":"Local oscillator, 20 MHz","x":-150,"y":205,"angle":0,"wave":"sine","f":20000000,"amp":1,"offset":0,"phase":0,"duty":50,"nbw":1000000,"modn":"off","mfreq":100,"mdepth":100,"mdev":100,"out":"on","outsync":"on"},
+    {"type":"elec","kind":"mixer","id":"mixer","name":"Mixer","x":-50,"y":-150,"angle":0,"k":1},
+    {"type":"elec","kind":"lpf","id":"low-pass-1-mhz","name":"Low-pass, 1 MHz","x":25,"y":-152,"angle":0,"fc":1000000,"order":1},
+    {"type":"elec","kind":"servo","id":"servo","name":"Servo","x":110,"y":-150,"angle":0,"compact":true,"lock":"on","sign":-1,"sp":0,"kp":0,"ki":100000,"kd":0,"fd":100000,"ilim":10,"voff":0.3,"vmin":-10,"vmax":10,"bw":10000000,"ton":0,"tsim":0.02,"dt":0},
+    {"type":"elec","kind":"noise","id":"laser-frequency-noise","name":"Laser frequency noise","x":200,"y":205,"angle":0,"psd":1000000,"bw":3000,"out":"on"},
+    {"type":"elec","kind":"sum","id":"sum","name":"Sum","x":200,"y":-150,"angle":0,"ga":1,"gb":1}
   ],
   "cavityLock": {"end-mirror@0.000000:R:100,0|input-coupler@0.000000:R:-100,0":"built"},
   "fibres": [

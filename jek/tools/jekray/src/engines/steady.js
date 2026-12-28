@@ -125,20 +125,21 @@ export function steadyNow() {
   if (!sig) return null;
   const ids = readIds(), key = sig + '|' + ids.map(readSig);
   if (STEADY.kept.has(key)) return { R: STEADY.kept.get(key) };
-  const keep = R => { STEADY.kept.set(key, R); if (STEADY.kept.size > STEADY_KEEP) STEADY.kept.delete(STEADY.kept.keys().next().value); if (R) STEADY.share = { gen: loadGen, of: shares(R, lastTrace) }; return { R }; };
+  // (the last few alone, however they were worked out: seen moving, every moment is a light of its own)
+  const keep = (R, T) => { STEADY.kept.set(key, R); if (STEADY.kept.size > STEADY_KEEP) STEADY.kept.delete(STEADY.kept.keys().next().value); if (R) STEADY.share = { gen: loadGen, of: shares(R, T) }; return { R }; };
   const away = !STUDY.step && !TEST_MODE && !STEADY.failed && !!hooks.fieldWorker();
-  if (!away) return keep(steadyRun(ids));
+  if (!away) return keep(steadyRun(ids), lastTrace);
   // (the light on show is of a bench since changed: its own is on the way)
   if (lastTraceKey !== keyInLook()) return { R: null };
   if (STEADY.slow !== loadGen && !ids.some(id => getEl(id).type === 'ccd') && lastTraceMs * 12 <= STEADY.HERE) {
     STEADY.until = performance.now() + STEADY.HERE;
-    try { return keep(steadyRun(ids)); } catch (err) { if (err !== STEADY_LATE) throw err; STEADY.slow = loadGen; } finally { STEADY.until = 0; }
+    try { return keep(steadyRun(ids), lastTrace); } catch (err) { if (err !== STEADY_LATE) throw err; STEADY.slow = loadGen; } finally { STEADY.until = 0; }
   }
   if (STEADY.asked !== key && !(STEADY.asked && (hooks.playing() || viewTime() !== null))) {
     STEADY.asked = key;
     const over = () => { if (STEADY.asked === key) STEADY.asked = ''; hooks.answered(); }, base = lastTrace;
     hooks.fwRequest('steady', 'steady', { ids }).then(o => {
-      if (o) { const R = o.R; STEADY.kept.set(key, R); if (R) STEADY.share = { gen: loadGen, of: shares(R, base) }; if (o.ms < STEADY.HERE / 2) STEADY.slow = -1; }
+      if (o) { keep(o.R, base); if (o.ms < STEADY.HERE / 2) STEADY.slow = -1; }
       over();
     }).catch(() => { STEADY.failed = true; over(); });
   }

@@ -7,7 +7,7 @@
 export const NEWS_RECENT = 20;
 export const NEWS_ALL = [
   ['1.1', '12 October 2026', [
-    'Benches with <b>many drives</b> move smoothly. On our bench of 24 driven parts a drag went from 13 pictures a second to 55, and Live with a photodiode’s panel open from 4 to 34. That panel opens in about 0.1 s, where the page stood still for up to half a second.',
+    'Benches with <b>many drives</b> move smoothly. On an ordinary laptop our bench of 24 driven parts is dragged at 21 pictures a second where it was 8, zoomed at 54 where it was 17, and goes on at the same speed however long it plays. A photodiode’s panel opens there in about 0.1 s, where the page stood still for up to half a second.',
     '<b>Sweeping a lock’s cavity mirror</b> takes about half the time and half the memory, and says how long is left from its first step. It could take its tab down.',
     '<b>Play all</b> on a bench with a servo lock and a sweep plays the sweep at its own speed. It went into the lock’s Slow motion, which slowed the sweep hundreds of times.',
     '<b>Pause, then Play</b> on a trapped particle’s sweep goes on with the steps it has. They were worked out again.',

@@ -16,7 +16,9 @@ How to keep it:
 ## In progress
 
 - **What the owner decided from JEKray's third QA campaign, 1 to 16** (branch `claude/intelligent-brahmagupta-h1s4f4`; the owner's session, started 28 Dec 2026):
-  the list in `jek/tools/jekray/test/usersim/REPORT-3.md`. The owner sees it before it goes on main.
+  all sixteen built and merged on the branch, checked by two independent rounds (physics against calculations of their own, and the page by mouse and keyboard)
+  whose faults are mended. Waits for the owner to look at it and say that it goes on main. What each did is in the release notes and
+  `jek/tools/jekray/test/usersim/REPORT-3.md`.
 
 - **Partner programme** (owner, 27 Dec 2026; branch `claude/partners`). People with an audience link to JEKray and are paid a share of
   the subscriptions through their link: `jek-api/src/partners.js`, `jek/partners.html`, `jek/partner-terms.html`. Built and tested

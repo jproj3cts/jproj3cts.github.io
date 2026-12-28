@@ -45,6 +45,8 @@ summed over each input's tones against the other's noise. So noise beside a refe
 
 ## Readouts
 
+Where no tone on one input is at the frequency of a tone on the other, nothing they make is steady, and the first line of the panel says so with the two frequencies: "Its inputs are at 25 and 20 MHz and share no frequency: nothing at DC". For a demodulator, give both one frequency, best by wiring one oscillator to the modulator and to the mixer, as the [Pound–Drever–Hall lock](/jek/tools/jekray.html#demo=pdh-lock) does.
+
 The panel gives its output in the steady state: the DC level, the five strongest tones (each one's amplitude, rms and the phase of its cosine), and the noise, as a density at 1 kHz and in rms from 1 Hz to 1 GHz. Any notes, such as an input left unwired, are listed under it.
 
 ## Assumptions

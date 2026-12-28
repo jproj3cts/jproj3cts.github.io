@@ -148,12 +148,12 @@ test('a loop is not closed on a reading the light model does not give, nor on a 
   assert.ok(A && A.notes.some(n => /light model/.test(n) && /not solved/.test(n)) && !A.series, JSON.stringify(A && A.notes));
   const R = solve();
   assert.ok(R.out.get('S#2').refused, 'its output refused');
-  // the PI loop with its setpoint from an amplifier clipping two tones too far apart to follow
+  // the PI loop with its setpoint from a comparator given two tones too far apart to follow
   const gens = [{ id: 'G0', type: 'elec', kind: 'sig', name: 'G0', x: 0, y: 100, angle: 0, wave: 'sine', f: 1000, amp: 6 }, { id: 'G1', type: 'elec', kind: 'sig', name: 'G1', x: 0, y: 140, angle: 0, wave: 'sine', f: 2e7, amp: 6 },
-    { id: 'M', type: 'elec', kind: 'sum', name: 'M', x: 30, y: 120, angle: 0 }, { id: 'A', type: 'elec', kind: 'amp', name: 'Amp', x: 60, y: 120, angle: 0, gain: 1, bw: 1e9, vmax: 5 }];
+    { id: 'M', type: 'elec', kind: 'sum', name: 'M', x: 30, y: 120, angle: 0 }, { id: 'A', type: 'elec', kind: 'comp', name: 'Comp', x: 60, y: 120, angle: 0, thr: 0, vhi: 1, vlo: 0 }];
   const B = run([laser, pd(1000), servo({ kp: 1, ki: 2000, tsim: 0.01 }), ...gens],
     wires(['P', 0, 'S', 0], ['S', 2, 'L', 0], ['G0', 0, 'M', 0], ['G1', 0, 'M', 1], ['M', 2, 'A', 0], ['A', 1, 'S', 1]));
-  assert.ok(B && B.notes.some(n => /Amp/.test(n) && /not solved/.test(n)), JSON.stringify(B && B.notes));
+  assert.ok(B && B.notes.some(n => /Comp/.test(n) && /not solved/.test(n)), JSON.stringify(B && B.notes));
   assert.ok(solve().out.get('S#2').refused, 'its output refused');
 });
 
@@ -228,10 +228,16 @@ test('a servo alone, past its range: stepped in time, its waveform as a brute-fo
   }
 });
 
-test('a servo alone with tones too far apart to step through: refused, as any block clipping them is', () => {
-  // its output past its range
+test('a servo alone with tones too far apart to step through: its output held as any block holds them, its integrator refused', () => {
+  // its output past its range: its fundamentals and a product, against the mean over both the tones' phases
   const A = alone([{ f: 1000, amp: 6 }, { f: 2e7, amp: 6 }], { kp: 1, ki: 0, voff: 0 });
-  assert.ok(A.o.refused && A.notes.some(n => /too far apart/.test(n)), JSON.stringify([A.o.refused, A.notes]));
+  assert.ok(!A.o.refused && A.notes.some(n => /held at the end of its range/.test(n)), JSON.stringify([A.o.refused, A.notes]));
+  const n = 1024;
+  for (const [a, b] of [[1, 0], [0, 1], [2, 1], [-2, 1]]) {
+    let c = 0, s = 0;
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const p = 2 * Math.PI * (i + 0.5) / n, q = 2 * Math.PI * (j + 0.5) / n, v = clamp(6 * Math.sin(p) + 6 * Math.sin(q), -10, 10); c += v * Math.cos(a * p + b * q); s -= v * Math.sin(a * p + b * q); }
+    near(A.at(a * 1000 + b * 2e7), [2 * c / n / n, 2 * s / n / n], 3e-4, 'product ' + [a, b]);
+  }
   // its integrator past its limit
   const B = alone([{ f: 1000, amp: 1 }, { f: 2e7, amp: 0.1 }], { kp: 0.1, ki: 1e5, voff: 0 });
   assert.ok(B.o.refused && B.notes.some(n => /integrator/.test(n) && /too far apart/.test(n)), JSON.stringify([B.o.refused, B.notes]));
@@ -239,11 +245,11 @@ test('a servo alone with tones too far apart to step through: refused, as any bl
   const C = alone([{ f: 1000, amp: 1 }, { f: 2e7, amp: 1 }], { kp: 1, ki: 0, voff: 0 });
   assert.ok(!C.o.refused && !C.notes.length, JSON.stringify(C.notes));
   near(C.at(1000), [0, -1], 1e-6, 'linear');
-  // and a block it feeds is refused too
+  // and a block fed by one whose integrator is refused is refused too
   loadProject({ format: 'jekray', version: 1, name: 't', elements: [
-    { id: 'G0', type: 'elec', kind: 'sig', name: 'G0', x: 0, y: 0, angle: 0, wave: 'sine', f: 1000, amp: 6 }, { id: 'G1', type: 'elec', kind: 'sig', name: 'G1', x: 0, y: 40, angle: 0, wave: 'sine', f: 2e7, amp: 6 },
+    { id: 'G0', type: 'elec', kind: 'sig', name: 'G0', x: 0, y: 0, angle: 0, wave: 'sine', f: 1000, amp: 1 }, { id: 'G1', type: 'elec', kind: 'sig', name: 'G1', x: 0, y: 40, angle: 0, wave: 'sine', f: 2e7, amp: 0.1 },
     { id: 'M', type: 'elec', kind: 'sum', name: 'M', x: 30, y: 0, angle: 0 },
-    { id: 'S', type: 'elec', kind: 'servo', name: 'Servo', x: 50, y: 0, angle: 0, sign: 1, sp: 0, kp: 1, ki: 0, ilim: 10, vmin: -10, vmax: 10, bw: 1e12 },
+    { id: 'S', type: 'elec', kind: 'servo', name: 'Servo', x: 50, y: 0, angle: 0, sign: 1, sp: 0, kp: 0.1, ki: 1e5, ilim: 10, vmin: -10, vmax: 10, bw: 1e12 },
     { id: 'F', type: 'elec', kind: 'lpf', name: 'F', x: 80, y: 0, angle: 0, fc: 100, order: 1 }],
     fibres: [{ a: ['G0', 0], b: ['M', 0] }, { a: ['G1', 0], b: ['M', 1] }, { a: ['M', 2], b: ['S', 0] }, { a: ['S', 2], b: ['F', 0] }] });
   const R = solve();

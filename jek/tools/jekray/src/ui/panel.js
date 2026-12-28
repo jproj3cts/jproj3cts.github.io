@@ -4,6 +4,7 @@ import { BEAM_Z } from '../core/constants.js';
 import { asmOf, asmOfSelection } from '../core/assembly.js';
 import { assemblyPanel, designOneRow } from './assembly.js';
 import { fmtHz, fmtLen, fmtNum } from '../core/format.js';
+import { labelUnit, readQuantity, stepped } from '../core/units.js';
 import { syncLine } from '../core/pulses.js';
 import {
   V, dropParts, extraSel, future, history, nextName, project, selectOne, selectedId, suppressedPart, typeLabel, uid
@@ -40,6 +41,8 @@ import { modPanel } from '../io/mods.js';
 import { h } from '../../../shared/ui/dom.js';
 import { TEST_MODE } from '../../../shared/core/runtime.js';
 import { sayText, setProp } from './say.js';
+import { whenTip } from './when.js';
+import { typedDone, typedWaits, whileTaking } from './typed.js';
 import { asOne } from '../engines/one-look.js';
 
 /* ==========================================================================
@@ -146,12 +149,15 @@ export function boxNote(inp, text, at) {
   boxNoteTimer = setTimeout(() => { setProp(n, 'hidden', true); }, 7000);
 }
 /* what was typed in a number box, read whole or not at all: { v } or { why }. A comma is never guessed at: it is a
-   decimal point to some and a thousands mark to others */
-export function readEntry(text, blank) {
+   decimal point to some and a thousands mark to others. unit: the box's own (core/units.js), where a number may come with
+   one, or a prefix (unit: true) */
+export function readEntry(text, blank, unit) {
   const t = text.trim();
   if (t === '') return blank !== undefined ? { v: blank } : { why: 'Left empty' };
   const v = Number(t);
   if (isFinite(v)) return { v };
+  const q = unit === undefined ? null : readQuantity(t, unit);
+  if (q) return Object.assign(q, { unit: true });
   return { why: /\d\s*,/.test(t) || /,\s*\d/.test(t) ? 'A comma is not read (use a point for decimals)' : '\u201c' + (t.length > 20 ? t.slice(0, 19) + '\u2026' : t) + '\u201d is not a number' };
 }
 /* what a number typed (v) was limited to, if what is kept (got) is not it; nothing for one rounded, or an angle brought
@@ -172,7 +178,7 @@ function fitBox(inp) {
   const n = inp.value.length, row = inp.closest('.rt-pt-row') || inp;
   if (row !== inp) { inp.classList.remove('rt-long'); inp.style.removeProperty('--ch'); }
   row.classList.toggle('rt-long', n > 8);
-  if (n > 8) row.style.setProperty('--ch', n); else row.style.removeProperty('--ch');
+  if (row.style.getPropertyValue('--ch') !== String(n)) row.style.setProperty('--ch', n);
 }
 /* A plain number input. `onValue` receives a number (or `blank` when emptied). It may refuse one, leaving things as they
    were: by returning why ("Must be over 0"), or false. An entry that is refused, or does not read as a number, is refused
@@ -180,6 +186,7 @@ function fitBox(inp) {
    One taken but limited to a range has that said too (limitText); opts.limit(v): words of its own for it, opts.turn: an
    angle, opts.near: a value shown rounded or worked back from, never said to be limited.
    opts.onTake: called as a value is about to be taken. */
+const SERVO_PAUSE = 700;                 // the same for a servo's settings, whose loop is solved again for each
 export const EDIT_SETTLE = 140;          // ms of no typing before a number typed reaches the bench (numInput)
 /* The program's own names follow the values they state (engines/part-names.js): what the selected parts' names could state,
    read before an edit made by hand, then their names brought up to it. A name typed by someone is left, and one that a
@@ -227,6 +234,10 @@ function rowsFollowed(was) {
 export function numInput(id, get, onValue, opts = {}) {
   const inp = h('input', { id, type: 'text', inputmode: 'decimal', spellcheck: 'false', autocomplete: 'off', placeholder: opts.placeholder });
   const show = opts.fmt || fmtNum;
+  // (its unit: given, or the one in its label or its name)
+  const unit = () => inp.dataset.unit ?? labelUnit(inp.labels && inp.labels[0] ? inp.labels[0].textContent : inp.getAttribute('aria-label')), read = b => readEntry(inp.value, b, unit());
+  inp._reads = true;
+  const trail = [];                      // the steps made by hand from where it stood: { v before, up, text after }
   let put = '';                          // the text it was last given: still there, nothing has been typed
   const fill = () => { inp.value = show(get()); put = inp.value; fitBox(inp); };
   inp._untyped = () => inp.value === put;
@@ -241,14 +252,25 @@ export function numInput(id, get, onValue, opts = {}) {
   };
   // a double click picks the whole number (the browser's own leaves out a minus sign, or all but one side of the point)
   inp.addEventListener('dblclick', () => inp.select());
+  // Alt with the up or down arrow steps the number (alone they go to the row above or below: panelSteps)
+  inp.addEventListener('keydown', e => {
+    if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+    e.preventDefault(); e.stopPropagation();
+    const v = read().v, up = e.key === 'ArrowUp', last = trail[trail.length - 1];
+    if (typeof v !== 'number' || inp.readOnly) return;
+    // (a step the other way is the way back: 0, 1, 0)
+    if (last && last.up !== up && last.text === inp.value) { trail.pop(); inp._step(last.v); return; }
+    trail.push({ v, up }); inp._step(stepped(v, up)); trail[trail.length - 1].text = inp.value;
+  });
   // Escape leaves the box (in a dialog it closes the dialog, as ever)
   inp.addEventListener('keydown', e => { if (e.key === 'Escape' && !inp.closest('dialog')) { e.preventDefault(); inp.blur(); } });
   // taken only once typed (Enter, or leaving the field): for a value that rebuilds the part, so
   // its first digit alone (the 1 of 12 branches) does not take effect on the way
   if (opts.commit) {
     // (opts.blank: what an emptied box means, where it means something)
-    inp.addEventListener('change', () => {
-      const at = inp.getBoundingClientRect(), v = readEntry(inp.value).v, q = readEntry(inp.value, opts.blank);
+    const take = () => whileTaking(() => {
+      typedDone(inp);
+      const at = inp.getBoundingClientRect(), v = read().v, q = read(opts.blank);
       let why = q.why || '';
       if (!why) {
         const before = snapshot(), ahead = future, names = namesWere(), rows = rowsWere(inp);
@@ -259,7 +281,10 @@ export function numInput(id, get, onValue, opts = {}) {
       }
       finish(why, v, at);
     });
-    inp.addEventListener('input', () => boxNote(inp, ''));
+    inp.addEventListener('change', take);
+    inp.addEventListener('input', () => { boxNote(inp, ''); typedWaits(inp, take); });
+    inp.addEventListener('blur', () => typedDone(inp));
+    inp._step = v => { inp.value = fmtNum(v); inp.dispatchEvent(new Event('change')); inp.select(); };
     bindSync(inp, fill); inp.reread = fill;
     return inp;
   }
@@ -267,12 +292,18 @@ export function numInput(id, get, onValue, opts = {}) {
   // does with it (the panel's readouts, the trace, the 3D view, the workers: changed) waits until the typing pauses
   // (EDIT_SETTLE ms), or Enter or leaving the box, so a key never waits on a slow bench. One Undo step an edit, as before.
   // A keystroke that leaves what cannot be read or used (the comma of 12,5) puts the value from before the edit back.
+  // An entry with a unit is taken once finished (the m of "5 mm" is not metres), and one of a setting that takes long to
+  // answer (opts.pause: a servo's, whose loop is solved again) once the typing has stopped that long: `wait` till then.
   let settle = 0, owed = false, edit = null;              // edit: { was, why, took, step, ahead } while one goes on
   const flush = () => { clearTimeout(settle); settle = 0; if (owed) { owed = false; changed(false); } };
   const owe = () => { owed = true; clearTimeout(settle); settle = setTimeout(flush, EDIT_SETTLE); };
-  const typed = () => {
-    if (!edit) edit = { was: get(), why: '', took: false, step: null, ahead: null, names: namesWere(), rows: rowsWere(inp) };
-    const q = readEntry(inp.value, opts.blank);
+  const takeBack = () => { if (edit.took) { edit.took = false; onValue(edit.was); owe(); } };
+  const typed = now => whileTaking(() => {
+    if (!edit) edit = { was: get(), why: '', took: false, wait: 0, step: null, ahead: null, names: namesWere(), rows: rowsWere(inp) };
+    const q = read(opts.blank);
+    clearTimeout(edit.wait); edit.wait = 0;
+    // (the digits of "300 mV" are no volts: what they put on the bench on the way is taken back)
+    if (!now && (q.unit || opts.pause)) { edit.why = ''; edit.wait = q.unit ? -1 : setTimeout(() => typed(true), opts.pause); if (q.unit) takeBack(); return; }
     edit.why = q.why || '';
     if (!edit.why) {
       const before = editing === inp ? null : snapshot(), ahead = future;
@@ -283,11 +314,13 @@ export function numInput(id, get, onValue, opts = {}) {
         return;
       }
     }
-    if (edit.took) { edit.took = false; onValue(edit.was); owe(); }
-  };
-  const done = () => {
+    takeBack();
+  });
+  const done = () => whileTaking(() => {
+    typedDone(inp);
     // (read first: the panel, drawn again in flush, writes over a box no longer typed in)
-    const e = edit, at = inp.getBoundingClientRect(), v = readEntry(inp.value).v; edit = null;
+    if (edit && edit.wait) typed(true);
+    const e = edit, at = inp.getBoundingClientRect(), v = read().v; edit = null;
     if (e && e.took && !e.why && namesFollow(e.names)) owed = true;
     flush(); endEdit();
     if (!e) return;
@@ -295,10 +328,17 @@ export function numInput(id, get, onValue, opts = {}) {
     const redraw = e.step !== null && (!!e.why || snapshot() === e.step) && dropStep(e.step, e.ahead);
     finish(e.why, v, at);
     if (redraw) changed(true); else if (e.took && !e.why) rowsFollowed(e.rows);
-  };
-  inp.addEventListener('input', () => { boxNote(inp, ''); typed(); });
-  inp.addEventListener('change', () => { if (!edit) typed(); done(); });
+  });
+  inp.addEventListener('input', () => { boxNote(inp, ''); typed(); typedWaits(inp, done); });
+  inp.addEventListener('change', () => { if (!edit) typed(true); done(); });
   inp.addEventListener('blur', done);
+  // (stepped by hand: an edit going on until the box is left, one Undo step. A whole number, which a tenth leaves as it was, by one)
+  inp._step = v => {
+    const was = get(), put1 = q => { inp.value = fmtNum(q); boxNote(inp, ''); typed(!opts.pause); typedWaits(inp, done); };
+    put1(v); if (!opts.pause && edit.took && get() === was) put1(was + Math.sign(v - was));
+    if (!opts.pause && !edit.why) inp.value = show(get());
+    inp.select();
+  };
   bindSync(inp, fill);
   return inp;
 }
@@ -308,6 +348,17 @@ export function numInput(id, get, onValue, opts = {}) {
    the tables', the sweeps', the designers' */
 const isNumBox = n => !!n && n.tagName === 'INPUT' && (n.type === 'number' || (n.type === 'text' && /^(decimal|numeric)$/.test(n.inputMode)));
 export function wireNumbers() {
+  // a number typed with its unit in a box that is not one of numInput's (a designer's table, a scope's view in 3D): made the
+  // plain number of that box before the box's own reading of it, and refused with why where the unit does not fit
+  document.addEventListener('change', e => {
+    const box = isNumBox(e.target) && e.target.type === 'text' && !e.target._reads ? e.target : null, t = box ? box.value.trim() : '';
+    if (!t || isFinite(Number(t))) return;
+    const u = labelUnit(box.labels && box.labels[0] ? box.labels[0].textContent : box.getAttribute('aria-label')), q = readQuantity(t, u);
+    if (q && q.why) boxNote(box, refusalText(q.why)); else if (q && u) box.value = String(q.v);
+  }, true);
+  // (and what is typed in such a box is waiting till it is left)
+  document.addEventListener('input', e => { const box = e.target; if (isNumBox(box) && !box._reads && !box.closest('dialog')) typedWaits(box, () => box.dispatchEvent(new Event('change', { bubbles: true }))); });
+  for (const t of ['change', 'focusout']) document.addEventListener(t, e => typedDone(e.target));
   let press = null;                      // { box, fresh, x, y }: the last press of the pointer, on a number box or not
   document.addEventListener('pointerdown', e => {
     const box = isNumBox(e.target) ? e.target : null;
@@ -342,7 +393,8 @@ function paramBits(label, el, path, opts, id) {
   const sw = sweeps[path], key = sweepKey(el, path);
   // (a sweep of it playing or rendering stops: looked for first, as pausing redraws the panel)
   const inp = numInput(id, () => (notKept(el, path) ? undefined : getPath(el, path)), v => { const no = (el.locked && POSE.has(path) && lockedSays([el])) || reachRefused(el, path, v); if (no) return no; const H = opts.carry ? mateHold(el) : null; sweepTypedOver(el, path); setParam(el, path, v); mateFollow(H); },
-    Object.assign({ turn: label.includes('\u00b0'), limit: path === 'wavelength' ? wavelengthLimit : null }, opts));
+    Object.assign({ turn: label.includes('\u00b0'), limit: path === 'wavelength' ? wavelengthLimit : null, pause: el.type === 'elec' && el.kind === 'servo' && !POSE.has(path) ? SERVO_PAUSE : 0 }, opts));
+  if (opts.unit) inp.dataset.unit = opts.unit;
   inp.dataset.path = path;                      // which setting it is (an exercise lets only some be changed: ui/challenge.js)
   const name = label.replace(/\s*\(.*\)$/, '');
   if (!opts.noSweep) SWEEP_LABELS.set(key, label);           // (the dock names its row, and its unit, by it)
@@ -1137,8 +1189,11 @@ function renderPanelBody(el) {
   bindSync(title.firstChild, () => sayText(title.firstChild, el.name));
   // what it reads now, in one line (a detector's mW, a screen's spot, a lens's focal length), kept up to date
   const head = h('p', { class: 'rt-headline', 'aria-live': 'polite' });
-  bindSync(head, () => { const t = hooks.partHeadline(el); sayText(head, t); setProp(head, 'hidden', !t); });
+  bindSync(head, () => { const t = hooks.partHeadline(el); sayText(head, t); setProp(head, 'hidden', !t); setProp(head, 'title', whenTip(t)); });
   panel.append(head);
+  if (el.type === 'elec' && el.kind === 'servo') ELEC_UI.servoHead(el, head);               // ("Watch it lock" beside it)
+  ELEC_UI.ownDrive(el);
+  if (el.type === 'elec') ELEC_UI.instrument(el);           // a scope's or an analyser's screen, before all that sets it
   // a lens, mirror or window on its own: straight into lens design, right under its name
   const dz = panel === mainPanel && !el.retro ? designOneRow(el) : null;   // (a corner cube is three mirrors, not a surface of a lens design)
   // (in a table panel it goes with the part's other actions, at the foot)

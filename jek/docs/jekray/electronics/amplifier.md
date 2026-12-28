@@ -27,7 +27,7 @@ $$
 S_\text{out}(f) = \lvert H(f)\rvert^2\left(S_\text{in}(f) + e_n^2\right).
 $$
 
-When the output would pass the output limit it is clipped there, and the amplifier says for how much of each period ([Limits and clipping](/jek/docs/jekray/electronics/#limits-and-clipping)). An input that is a current (a bare photodiode's) is read as volts, and the amplifier notes it: a [transimpedance amplifier](/jek/docs/jekray/electronics/tia/) is the block for a current.
+When the output would pass the output limit it is clipped there, and the amplifier says for how much of the time ([Limits and clipping](/jek/docs/jekray/electronics/#limits-and-clipping)). An input that is a current (a bare photodiode's) is read as volts, and the amplifier notes it: a [transimpedance amplifier](/jek/docs/jekray/electronics/tia/) is the block for a current.
 
 ## Settings
 

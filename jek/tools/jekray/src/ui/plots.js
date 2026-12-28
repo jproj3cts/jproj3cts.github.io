@@ -13,6 +13,7 @@ import { pctTxt, stopSweepsFor } from './optimise.js';
 import { bindSync, naming, panel, propTable, vs } from './panel.js';
 import { h } from '../../../shared/ui/dom.js';
 import { ELEC } from '../engines/elec.js';
+import { cycleShown } from '../engines/cycle-light.js';
 import { diffractionLater } from '../engines/pd-cavity.js';
 import { changed, downloadFile, safeFileName, toast } from './actions.js';
 import { acctMark, accountGate } from '../../../shared/ui/pro.js';
@@ -68,10 +69,10 @@ const AXIS_FOOT = 30;
    corner kept clear for the button that matches plots to each other */
 export function plotArea(c, w, hgt, yr, sy, opt = {}) {
   c.font = axisFont();
-  // measured over the ticks drawAxes will draw (as many as the height takes)
+  // measured over the ticks drawAxes will draw (as many as the height takes; sy.own: a part of yr that alone has them)
   const t = opt.top !== undefined ? opt.top : 26, b = AXIS_FOOT;
   let lw = 0;
-  for (const k of axisTicks(yr[0], yr[1], sy, Math.max(4, Math.floor((hgt - t - b) / 20))).ticks) lw = Math.max(lw, c.measureText(k.text).width);
+  for (const k of axisTicks(...(sy.own || yr), sy, Math.max(4, Math.floor((hgt - t - b) / 20))).ticks) lw = Math.max(lw, c.measureText(k.text).width);
   const l = Math.ceil(lw) + 8;
   return { l, t, w: Math.max(10, w - l - (opt.right !== undefined ? opt.right : 6)), h: Math.max(10, hgt - t - b) };
 }
@@ -82,7 +83,7 @@ export function drawAxes(c, A, xr, yr, sx, sy, opt = {}) {
   const X = v => A.l + (v - xr[0]) / ((xr[1] - xr[0]) || 1) * A.w;
   const Y = v => bottom - (v - yr[0]) / ((yr[1] - yr[0]) || 1) * A.h;
   const tx = axisTicks(xr[0], xr[1], sx, Math.max(2, Math.floor(A.w / 60)));
-  const ty = axisTicks(yr[0], yr[1], sy, Math.max(4, Math.floor(A.h / 20)));
+  const ty = axisTicks(...(sy.own || yr), sy, Math.max(4, Math.floor(A.h / 20)));
   // faint grid at the ticks, then the axis lines and the ticks themselves
   if (!opt.noGrid) {
     c.strokeStyle = inkA(0.06); c.beginPath();
@@ -363,24 +364,28 @@ export function scatRamp(v, paper) {
 /* While sweeps play, a screen's irradiance keeps the brightest scale it has shown, so light
    that dims across the whole spot (a Michelson's port going dark) dims on the plot rather
    than being scaled back up to fill it, and its curves the widest axis; once they stop, each plot scales to itself again.
+   The same through a drive's cycle in Live and Slow motion, paused too, by the brightest of the moments shown since the bench
+   was last changed: there the figures are light, not light for each mW of the laser, whose own power a drive may move (mW).
+   late: what is drawn is of the bench or moment before, and sets no scale.
    A plot asked for each step's own scale (its view's ownScale: a light too dim to see beside the sweep's brightest) has it */
-export function holdScale(el, which, v) {
-  const st = vs(el);
-  if (!playing.size) { st.hold = null; return v; }
-  st.hold = st.hold || {};
-  st.hold[which] = Math.max(st.hold[which] || 0, v);
-  return st.ownScale && (which === 'map' || which === 'psf') ? v : st.hold[which];
+export function holdScale(el, which, v, mW = 1, late = false) {
+  const st = vs(el), key = playing.size ? 'sweep' : cycleShown(), k = !playing.size && mW > 0 && (which === 'map' || which === 'psf') ? mW : 1;
+  if (!key) { st.hold = null; return v; }
+  if (!st.hold || st.hold.key !== key) st.hold = { key };
+  if (late && !playing.size) return st.ownScale || !st.hold[which] ? v : st.hold[which] / k;
+  st.hold[which] = Math.max(st.hold[which] || 0, v * k);
+  return st.ownScale && (which === 'map' || which === 'psf') ? v : st.hold[which] / k;
 }
 /* whether the irradiance is drawn against the whole sweep's peak, as it is while sweeps play unless each step's own is asked for */
-const sweepTop = el => playing.size > 0 && !vs(el).ownScale;
+const sweepTop = el => (vs(el).ownScale ? '' : playing.size > 0 ? 'the sweep\u2019s peak' : cycleShown() ? 'the cycle\u2019s peak' : '');
 /* (more: another save beside its plot's PNG and CSV, the screen's Data) */
 export function diffractionSection(el, more) {
   // (its views chosen as a readout tab's views are: a row of tabs, the one shown marked)
   const tabs = h('div', { class: 'rt-views' });
   const cv = h('canvas', { class: 'rt-diffcv', style: 'width:100%;display:block' });
   const scaleRow = propTable(el, [{ name: 'Map scale', choose: [['lin', 'Linear'], ['log', 'Logarithmic, 30 dB'], ['log60', 'Logarithmic, 60 dB']], get: () => el.mapScale, set: v => { el.mapScale = v; }, opts: { rebuild: false } },
-    allSweeps().length ? { name: 'Its top in a sweep', choose: [['sweep', 'The sweep\u2019s peak'], ['own', 'Each step\u2019s own']], get: () => (vs(el).ownScale ? 'own' : 'sweep'), set: v => { vs(el).ownScale = v === 'own'; }, opts: { rebuild: false },
-      title: 'What the map and the profiles are drawn against while a sweep plays: the brightest the whole sweep has shown, so light that dims is seen to dim, or each step\u2019s own brightest point, so a dim step\u2019s shape is seen' } : null]);
+    allSweeps().length || ELEC.driveAll().length ? { name: allSweeps().length ? 'Its top in a sweep' : 'Its top in a cycle', choose: [['sweep', allSweeps().length ? 'The sweep\u2019s peak' : 'The cycle\u2019s peak'], ['own', 'Each step\u2019s own']], get: () => (vs(el).ownScale ? 'own' : 'sweep'), set: v => { vs(el).ownScale = v === 'own'; }, opts: { rebuild: false },
+      title: 'What the map and the profiles are drawn against while a sweep or a drive plays: the brightest the whole sweep or cycle has shown, so light that dims is seen to dim, or each step\u2019s own brightest point, so a dim step\u2019s shape is seen' } : null]);
   const box = h('div', { class: 'rt-readout rt-difffigs' });
   const views = [['map', 'Irradiance'], ['phase', 'Phase'], ['pol', 'Polarisation'], ['psf', 'Profiles'], ['mtf', 'MTF'], ['ee', 'Enclosed energy']];
   // (the two long names shown short, so the six fit a row: each keeps its words for a screen reader and in its tooltip)
@@ -418,7 +423,7 @@ export function diffractionSection(el, more) {
       box.replaceChildren(...(busy ? [h('p', { class: 'note' }, 'Computing the field\u2026')] : []));
       return;
     }
-    drawDiff(cv, D, el);
+    drawDiff(cv, D, el, busy);
     const two = !D.symmetric;
     const rows2 = [];
     if (keyed) keyBox.replaceChildren(...diffKey(vs(el).diffView, el));
@@ -480,7 +485,7 @@ export function diffractionSection(el, more) {
     box.replaceChildren(...(steep ? [h('p', { class: 'note' }, steep)] : []), h('dl', null, ...rows2.flatMap(([a, b2]) => [h('dt', null, a), h('dd', null, b2)])),
       ...notes.map(t => h('p', { class: 'note' }, t)));
   };
-  const getZ = () => plotZoom(el, vs(el).diffView), redraw = () => drawDiff(cv, diffractionLater(el).D, el);
+  const getZ = () => plotZoom(el, vs(el).diffView), redraw = () => { const { D, busy } = diffractionLater(el); drawDiff(cv, D, el, busy); };
   const why = h('p', { class: 'rt-plotnone', hidden: true }), frame = plotFrame(cv, () => 'diff-' + vs(el).diffView, getZ, redraw);
   // (no zoom while nothing is drawn: the plot would come up later zoomed to where the wheel had been)
   const zoom = zoomControls(cv, () => (cv._full ? getZ() : null), redraw, () => !['map', 'phase', 'pol'].includes(vs(el).diffView), more, face);
@@ -518,8 +523,8 @@ function diffKey(view, el) {
   const g = bar.getContext('2d'), im = g.createImageData(240, 1);
   for (let i = 0; i < 240; i++) { const t = i / 239, q = view === 'map' ? magma(t) : view === 'phase' ? phaseRgb(-Math.PI + 2 * Math.PI * t, 1) : polRgb(2 * t - 1, 1); im.data.set([q[0], q[1], q[2], 255], i * 4); }
   g.putImageData(im, 0, 0);
-  // (while sweeps play the map's scale is the whole sweep's, unless each step's own is asked for: holdScale)
-  const dB = 10 * fieldDec(el.mapScale), top = sweepTop(el) ? 'the sweep\u2019s peak' : playing.size ? 'this step\u2019s peak' : 'the peak';
+  // (while sweeps or drives play the map's scale is the whole sweep's or cycle's, unless each step's own is asked for: holdScale)
+  const dB = 10 * fieldDec(el.mapScale), top = sweepTop(el) || (playing.size || cycleShown() ? 'this step\u2019s peak' : 'the peak');
   const ticks = view === 'map' ? (dB ? [[0, '\u2212' + dB + ' dB and below'], [0.5, '\u2212' + dB / 2 + ' dB'], [1, '0 dB, ' + top]] : [[0, '0'], [0.5, 'half'], [1, top]]) : view === 'phase' ? [[0, '\u2212\u03c0'], [0.5, '0'], [1, '+\u03c0']] : [[0, 'left circular'], [0.5, 'linear'], [1, 'right circular']];
   return [bar, h('div', { class: 'tk' }, ...ticks.map(([f, t]) => h('span', { style: 'left:' + (100 * f) + '%' }, t)))];
 }
@@ -563,7 +568,8 @@ function mapPicture(P, view, pk, dec, B = 1) {
   Object.assign(k, { img: off, as, from, of: P.v });
   return off;
 }
-function drawDiff(cv, D, el) {
+function drawDiff(cv, D, el, late) {
+  const mW = D && D.laser ? D.laser.mW : 1;
   const dpr = window.devicePixelRatio || 1, view = vs(el).diffView, Z = plotZoom(el, view);
   const w = cv.clientWidth || 280, square = ['map', 'phase', 'pol'].includes(view);
   const c = cv.getContext('2d');
@@ -605,7 +611,7 @@ function drawDiff(cv, D, el) {
     // scaled to its own peak, but never above what the beams would give without interfering,
     // so a dark port shows dark rather than its rounding error blown up
     const { peak, inc } = mapTops(P);
-    let pk = holdScale(el, 'map', Math.max(peak, 0.02 * inc));
+    let pk = holdScale(el, 'map', Math.max(peak, 0.02 * inc), mW, late);
     if (Z.freeze && Z.freeze.pk) pk = Z.freeze.pk;
     cv._full.pk = pk;
     // the face in the window, and the map's rectangle on it, cut to the window; past the map's edges is
@@ -672,9 +678,9 @@ function drawDiff(cv, D, el) {
     series.push({ x: D.cutX.x, y: D.cutX.I, name: 'in the plane' }, { x: D.cutY.x, y: D.cutY.I, dash: true, name: 'out of the plane' });
     xs1 = D.rho[D.rho.length - 1]; xs0 = -xs1; top = Math.max(...D.cutX.I, ...D.cutY.I);
   }
-  if (view !== 'mtf' && view !== 'ee') { top = holdScale(el, 'psf', top); if (sweepTop(el)) yName = 'of the sweep\u2019s peak'; }
+  if (view !== 'mtf' && view !== 'ee') { top = holdScale(el, 'psf', top, mW, late); if (sweepTop(el)) yName = 'of ' + sweepTop(el); }
   // (and as far along: each step's curves end where its own grid does, and the axis jumped with it)
-  { const r = holdScale(el, view === 'mtf' ? 'freq' : 'reach', xs1); if (xs0 < 0) xs0 = -r; xs1 = r; }
+  { const r = holdScale(el, view === 'mtf' ? 'freq' : 'reach', xs1, 1, late); if (xs0 < 0) xs0 = -r; xs1 = r; }
   if (Z.freeze && Z.freeze.top) top = Z.freeze.top;
   plotCsv(cv, el.name + ' ' + ({ mtf: 'MTF', ee: 'enclosed energy' }[view] || 'profile'),
     ['series', view === 'mtf' ? 'lp_per_mm' : 'position_mm', view === 'mtf' ? 'MTF' : view === 'ee' ? 'share_of_the_light' : 'irradiance'],

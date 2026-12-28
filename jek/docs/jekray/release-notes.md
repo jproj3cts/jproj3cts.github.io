@@ -16,7 +16,7 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <div class="dx-release">
 <div class="dx-version"><h3 id="version-11">Version 1.1</h3><span>12 October 2026</span></div>
 <details>
-<summary>3D benches, STL models and data export <small>597 changes</small></summary>
+<summary>3D benches, STL models and data export <small>627 changes</small></summary>
 <details>
 <summary>Version highlights</summary>
 <ul>
@@ -50,11 +50,41 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <li>A cable or fibre you have not routed by hand <b>goes round the parts</b>, mounts and bases in its way, in 2D and 3D.</li>
 <li>A laser drawn as a <b>module</b> is 60 mm long and 11 mm across, the size of a common one. It was 20 mm long.</li>
 <li>Benchtop instruments are <b>150 mm deep</b>, half what they were, so a row of them leaves more of the bench to the optics.</li>
-<li>Benches with <b>many drives</b> move smoothly. On an ordinary laptop our bench of 24 driven parts is dragged at 21 pictures a second where it was 8, zoomed at 54 where it was 17, and goes on at the same speed however long it plays. A photodiode’s panel opens there in about 0.1 s, where the page stood still for up to half a second.</li>
+<li>A number <b>typed and not yet taken</b> is on the bench before it is saved, shared, exported, undone or closed. “300 mV” saved with Ctrl+S while the cursor was still in the box was kept as 300 V, and a servo’s setting saved or closed within 0.7 s of the last key was lost.</li>
 </ul>
 <details>
-<summary>Earlier changes <small>577</small></summary>
+<summary>Earlier changes <small>607</small></summary>
 <ul>
+<li>The <b>Sweeps panel</b> keeps its columns in place whatever is typed in them, and says when a sweep waits for a servo’s loop to be solved at each step.</li>
+<li>A photodiode that a slow drive moves says <b>now</b>, and its tooltip names the quick drives it is averaged over. In the dark part of a chop it reads 0 mW, now, where it said that no beam reached it. <b>Paused</b> is said only when nothing moves, a sweep included.</li>
+<li>A <b>scope’s two channels</b> drawn in halves each have their ticks beside their own half. A <b>math trace</b> is drawn on the scale of a channel in its unit, or says what the foot and the top of the screen are for it.</li>
+<li>What <b>Slow motion</b> says over its switch is read whole beside an open panel.</li>
+<li><b>Alt with the down arrow</b> undoes a step made with the up arrow: 0, 1, 0. It went to 0.99.</li>
+<li>A signal of <b>frequencies that share no period, clipped</b> at the limit of an amplifier, a photodetector, a lock-in’s outputs, a DAQ or a servo’s output, comes out with its harmonics and its intermodulation products, for up to five such frequencies. So does a second limit after the first, and the light that one such signal drives. A scope draws it at each moment as the limit leaves it, with steep edges and flat tops. They were not worked out, but for a photodetector’s output with two.</li>
+<li>The <b>oscilloscope’s 100 MHz bandwidth</b> acts on its signals, one pole in size and phase, on every trace, measurement and trigger, and on a photodiode’s own Oscilloscope view. A 2 GHz, 2 V sine is drawn at 0.1 V, where it was drawn at 2 V. The 80 MHz beat of the fibre heterodyne example goes from 7.06 V to 5.51 V peak to peak there; its Spectrum view and its list of tones are as they were.</li>
+<li>The IF of a signal sent up by an <b>upconverting horn</b> and brought down by a mixer has the power the receiver’s panel gives, on the wire and on the analyser. They read half of it, 3 dB low. The heterodyne link example’s two peaks are 3 dB higher.</li>
+<li><b>Drives that cannot be followed together</b> are named in the first line of the panel, with what to change: “Generators A, B and C (1000, 1414.2 and 1732.05 Hz) share no period. Give two of them a common one, or turn one off.” The panel said it three times over and did not name the generators.</li>
+<li>A <b>mixer</b> whose two inputs share no frequency says so: “Its inputs are at 25 and 20 MHz and share no frequency: nothing at DC”.</li>
+<li>The <b>Pound-Drever-Hall example</b> has one oscillator wired to both its modulator and its mixer, so one setting changes the frequency of both. They were two settings, and changing one ended the lock.</li>
+<li>An <b>electro-optic modulator</b> with a signal wired to it says when its own drive acts too (a new one has 20 MHz), and <b>Turn it off</b> leaves the signal alone.</li>
+<li>A <b>servo says whether it holds</b> in the first line of its panel: “Holding: error 0.4 mV”, “Not holding: at the end of its range”, “Oscillating at 1.4 kHz”, or “Still settling” for a ring that is dying away. With another drive on the bench it holds only if it does all the way through that drive’s cycle, and otherwise says for how much of it it does not. A loop resting on a balance that the least push would set ringing is “Not stable”. As a sweep plays, its figures are always those of the setting on show. <b>Watch it lock</b>, beside it, plays the lock in Slow motion.</li>
+<li>One <b>Play</b> for everything that moves: the button at the foot of the bench plays and pauses the sweeps with the drives, and goes to Slow motion where nothing is slow enough to see in Live. A drive’s own Pause holds that drive alone, at the voltage its row gives.</li>
+<li><b>Slow motion</b> says how much slower it is (4 × slower: 1 s here is 250 ms on the bench), takes 2, 4 or 8 s over a cycle as you choose, gives the moment it is paused at, and is found by the command search.</li>
+<li>A screen’s <b>diffraction map</b> keeps one colour scale through a drive’s cycle in Live and Slow motion, so its light is seen to come and go. Its top can still be set to each step’s own.</li>
+<li>In Live and Slow motion a <b>beam that a drive changes</b> is plainly seen to brighten and dim, in 2D and 3D: it is drawn in proportion to its power, against its own brightest moment. A laser whose own power is driven dims too.</li>
+<li>A photodiode, screen, camera or fibre says under its name whether its figure is a <b>mean, now or paused</b>, while something drives the light.</li>
+<li>Numbers can be typed <b>with their unit</b>: 50 MHz, 300 mV, 20k. A unit that does not fit is refused with a note.</li>
+<li><b>Alt</b> with the up or down arrow steps a number in a panel.</li>
+<li>A <b>servo’s settings</b> wait for a pause in your typing before its loop is solved again. Enter takes them at once.</li>
+<li>A <b>scope’s traces</b> are at the top of its panel. Two channels that would lie over one another are drawn in the upper and lower halves, and Display on XY draws one against the other there.</li>
+<li>A new sweep of a <b>cavity’s end mirror</b> covers a few widths of the cavity’s line, and gives its width in nm. It began at 10 mm either side.</li>
+<li>The Sweeps panel says when a sweep <b>waits for its steps</b>, what for and how long, as the nanorod example’s does. It said that every sweep plays at once.</li>
+<li><b>Duplicate</b> says which wires and fibres it left out.</li>
+<li>A <b>servo</b> names the drives too quick for its loop, which stay on the light.</li>
+<li>A photodiode in the dark says “No beam reaches it”. The scope gives a tone’s <b>amplitude</b>, where it said swing, the generator’s Amplitude says that it is the peak, and a modulator’s shares say when they are at its drive’s mean.</li>
+<li>The <b>scale bar</b> keeps clear of the switches at the bench’s foot, and the names of electrical ports are larger, with a steering mirror’s tip and turn apart.</li>
+<li>The words on teal, orange and red <b>buttons</b> are easier to read, and small buttons take a press over 24 px.</li>
+<li>Benches with <b>many drives</b> move smoothly. On an ordinary laptop our bench of 24 driven parts is dragged at 21 pictures a second where it was 8, zoomed at 54 where it was 17, and goes on at the same speed however long it plays. A photodiode’s panel opens there in about 0.1 s, where the page stood still for up to half a second.</li>
 <li><b>Sweeping a lock’s cavity mirror</b> takes about half the time and half the memory, and says how long is left from its first step. It could take its tab down.</li>
 <li><b>Play all</b> on a bench with a servo lock and a sweep plays the sweep at its own speed. It went into the lock’s Slow motion, which slowed the sweep hundreds of times.</li>
 <li><b>Pause, then Play</b> on a trapped particle’s sweep goes on with the steps it has. They were worked out again.</li>

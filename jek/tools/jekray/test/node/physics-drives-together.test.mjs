@@ -11,6 +11,7 @@ const { loadProject, getEl } = await import('../../src/state/elements.js');
 const { traceScene, setLastTraceKey } = await import('../../src/engines/trace.js');
 const { ELEC, elecExtra } = await import('../../src/engines/elec.js');
 const { portsOf } = await import('../../src/engines/fibre.js');
+const { partHeadline } = await import('../../src/ui/optimise.js');
 const { hooks } = await import('../../src/core/hooks.js');
 
 const VPI = 5, BW = 1e12, T = 2 * Math.PI;
@@ -103,7 +104,21 @@ test('two lasers modulated apart on one photodiode add; modulators in a row mult
 test('three unrelated frequencies that all change each other are refused, and it says why', () => {
   const F = [fib('L', 0, 'C', 0), fib('C', 2, 'M', 0), fib('M', 1, 'D', 0), fib('C', 3, 'N', 0), fib('N', 1, 'O', 0), fib('O', 1, 'D', 1), fib('D', 2, 'P', 0)];
   const S = read([...mz().filter(e => e.id !== 'Q'), eom('O', { y: 60 }), gen('G', 1e3), gen('H', 13711), gen('I', 211390.7), { id: 'X', type: 'elec', kind: 'scope', name: 'X', x: 0, y: 0, angle: 0 }], F, [['G', 0, 'M', 'mod'], ['H', 0, 'N', 'mod'], ['I', 0, 'O', 'mod'], ['P', port('P', 'out'), 'X', 0]]);
-  assert.ok(S.refused); assert.match(JSON.stringify(ELEC.moreReadout(getEl('P'), null)), /more than two frequencies/);
+  assert.ok(S.refused);
+  // (in one line, at the top of the panel of all it reaches, with what to change; nothing of it below. Each drive by what makes it)
+  const says = 'Not worked out: G, H and I (1000, 13711 and 211390.7 Hz) share no period. Give two of them a common one, or turn one off';
+  assert.equal(partHeadline(getEl('P')), says); assert.equal(partHeadline(getEl('X')), says);
+  const below = JSON.stringify([ELEC.moreReadout(getEl('P'), null), ELEC.readout(getEl('X'))]);
+  assert.ok(!/share no period|not followed|clipped|light through them/i.test(below), below); assert.match(below, /Input ch1 is not worked out: it is not drawn/);
+});
+test('three generators that share no period are followed once two are given a common one, or one is off, as their line says', () => {
+  const F = [fib('L', 0, 'C', 0), fib('C', 2, 'M', 0), fib('M', 1, 'D', 0), fib('C', 3, 'N', 0), fib('N', 1, 'O', 0), fib('O', 1, 'D', 1), fib('D', 2, 'P', 0)];
+  const go = (h, i, o, amp = 0.5) => { const S = read([...mz().filter(e => e.id !== 'Q'), eom('O', { y: 60 }), { ...gen('G', 1000, { amp }), name: 'Generator A' }, { ...gen('H', h, { amp }), name: 'Generator B' }, { ...gen('I', i, { amp, ...o }), name: 'Generator C' }, { id: 'A', type: 'elec', kind: 'att', name: 'Attenuator', x: 0, y: 0, angle: 0, db: 0 }],
+    F, [['G', 0, 'M', 'mod'], ['H', 0, 'N', 'mod'], ['I', 0, 'A', 0], ['A', 1, 'O', 'mod']]); return { S, line: partHeadline(getEl('P')) }; };
+  const no = go(1414.2, 1732.05); assert.ok(no.S.refused); assert.match(no.line, /^Not worked out: Generators A, B and C \(1000, 1414\.2 and 1732\.05 Hz\) share no period/);
+  for (const q of [go(1414.2, 1500), go(1414.2, 1732.05, { out: 'off' })]) { assert.ok(!q.S.refused, q.line); assert.ok(!/Not worked out/.test(q.line), q.line); }
+  // (swung wide they take more settings than can be traced, which is another thing to change)
+  assert.match(go(1414.2, 1500, {}, 2).line, /^Not worked out: Generators A, B and C change each other\u2019s light in more ways .* Turn one off, or make their swings smaller$/);
 });
 test('an interferometer driven, then a modulator after it: worked out together and multiplied', () => {
   const F = [...MZ.filter(f => f.b[0] !== 'P'), fib('D', 2, 'O', 0), fib('O', 1, 'P', 0)], els = [...mz(), eom('O', { emode: 'amplitude' })];

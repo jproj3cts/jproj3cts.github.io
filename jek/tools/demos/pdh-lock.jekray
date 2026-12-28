@@ -35,14 +35,14 @@
     },
     {
       "type": "eom",
-      "name": "EOM, 20 MHz",
+      "name": "EOM",
       "x": -155,
       "y": 0,
       "angle": 0,
-      "fm": 20,
-      "beta": 1.08,
-      "id": "eom-20-mhz",
-      "group": "g-eom-20-mhz"
+      "beta": 0,
+      "id": "eom",
+      "vpi": 2.909,
+      "group": "g-eom"
     },
     {
       "type": "cube",
@@ -107,8 +107,6 @@
       "resp": 1,
       "gain": 1000,
       "bandwidth": 1000000000,
-      "demodF": 20,
-      "demodPhase": 90,
       "id": "pdh-photodiode",
       "group": "g-pdh-photodiode"
     },
@@ -123,10 +121,10 @@
       "group": "g-transmitted"
     },
     {
-      "id": "local-oscillator-20-mhz",
+      "id": "oscillator",
       "type": "elec",
       "kind": "sig",
-      "name": "Local oscillator, 20 MHz",
+      "name": "Oscillator",
       "x": -150,
       "y": 205,
       "angle": 0,
@@ -163,7 +161,7 @@
       "x": 110,
       "y": -150,
       "angle": 0,
-      "sign": -1,
+      "sign": 1,
       "sp": 0,
       "kp": 0,
       "ki": 100000,
@@ -264,13 +262,13 @@
       }
     },
     {
-      "id": "eom-20-mhz-front",
+      "id": "eom-front",
       "type": "stl",
-      "name": "EOM, 20 MHz top plate",
+      "name": "EOM top plate",
       "x": -152.759406,
       "y": 0,
       "angle": 0,
-      "group": "g-eom-20-mhz",
+      "group": "g-eom",
       "stock": {
         "kind": "platform",
         "style": "kin",
@@ -278,13 +276,13 @@
       }
     },
     {
-      "id": "eom-20-mhz-mount",
+      "id": "eom-mount",
       "type": "stl",
-      "name": "EOM, 20 MHz platform",
+      "name": "EOM platform",
       "x": -155,
       "y": 0,
       "angle": 0,
-      "group": "g-eom-20-mhz",
+      "group": "g-eom",
       "stock": {
         "kind": "platform",
         "style": "kin",
@@ -292,13 +290,13 @@
       }
     },
     {
-      "id": "eom-20-mhz-knobs",
+      "id": "eom-knobs",
       "type": "stl",
-      "name": "EOM, 20 MHz tip adjuster",
+      "name": "EOM tip adjuster",
       "x": -175.79,
       "y": 20.79,
       "angle": 0,
-      "group": "g-eom-20-mhz",
+      "group": "g-eom",
       "stock": {
         "kind": "platform",
         "style": "kin",
@@ -306,13 +304,13 @@
       }
     },
     {
-      "id": "eom-20-mhz-knob2",
+      "id": "eom-knob2",
       "type": "stl",
-      "name": "EOM, 20 MHz roll adjuster",
+      "name": "EOM roll adjuster",
       "x": -134.21,
       "y": -20.79,
       "angle": 0,
-      "group": "g-eom-20-mhz",
+      "group": "g-eom",
       "stock": {
         "kind": "platform",
         "style": "kin",
@@ -320,13 +318,13 @@
       }
     },
     {
-      "id": "eom-20-mhz-stud",
+      "id": "eom-stud",
       "type": "stl",
-      "name": "EOM, 20 MHz clamp post",
+      "name": "EOM clamp post",
       "x": -130.7,
       "y": 18.3,
       "angle": 0,
-      "group": "g-eom-20-mhz",
+      "group": "g-eom",
       "stock": {
         "kind": "platform",
         "style": "kin",
@@ -334,13 +332,13 @@
       }
     },
     {
-      "id": "eom-20-mhz-post",
+      "id": "eom-post",
       "type": "stl",
-      "name": "EOM, 20 MHz post",
+      "name": "EOM post",
       "x": -155,
       "y": 0,
       "angle": 0,
-      "group": "g-eom-20-mhz",
+      "group": "g-eom",
       "stock": {
         "kind": "platform",
         "style": "kin",
@@ -348,13 +346,13 @@
       }
     },
     {
-      "id": "eom-20-mhz-base",
+      "id": "eom-base",
       "type": "stl",
-      "name": "EOM, 20 MHz post holder",
+      "name": "EOM post holder",
       "x": -155,
       "y": 16.710001,
       "angle": 0,
-      "group": "g-eom-20-mhz",
+      "group": "g-eom",
       "stock": {
         "kind": "platform",
         "style": "kin",
@@ -810,7 +808,18 @@
     },
     {
       "a": [
-        "local-oscillator-20-mhz",
+        "oscillator",
+        0
+      ],
+      "b": [
+        "eom",
+        0
+      ],
+      "wire": true
+    },
+    {
+      "a": [
+        "oscillator",
         0
       ],
       "b": [

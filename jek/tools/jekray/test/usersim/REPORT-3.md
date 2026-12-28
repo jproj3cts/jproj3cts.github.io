@@ -39,6 +39,16 @@ Each has the answer proposed. The owner said yes to all of it on 28 Dec 2026.
 17. **Fewer steps offered** when a sweep will take over a minute (72). *Not now: it says how long.*
 18. **The lock solved about twice as fast again** (some 28 s to 14 s on the example). *A piece of work of its own, later.*
 
+### What came of them
+
+1 to 16 are built (28 Dec 2026; the release notes have each). What two rounds of checking left, known and said in the docs:
+
+- With a servo's loop on the bench a drive's own Pause pauses them all: the loop is one run through time for all its drives.
+- A signal cut off at a limit is worked out for up to five frequencies without a common period; several drives on the same light, for two.
+- 1 GHz and 1 GHz + 1 Hz are added as one frequency, and the sum says so. A clipped square, sawtooth or pulse has softened edges on the scope.
+- Plain digits act as they are typed, so "300" stands as 300 V until its unit is typed.
+- A sweep on a bench with a servo waits at each step for its loop, about two steps a second the first time round.
+
 ## Kept as it is
 - A sweep in Slow motion goes at the followed drive's rate, so beside a very quick drive it nearly stands still.
 - A loop that oscillates too quickly to be followed is refused, with a note.

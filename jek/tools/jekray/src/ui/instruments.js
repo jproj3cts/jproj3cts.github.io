@@ -1,7 +1,7 @@
 import { fmtHz, fmtHzApart, fmtMw, fmtTime } from '../core/format.js';
 import { inkA, niceStep } from './render.js';
 import { loadGen } from '../engines/trace.js';
-import { ELEC, loopReading, pdRun, SLOW_HZ } from '../engines/elec.js';
+import { ELEC, loopReading, pdRun, scopeBand, SLOW_HZ } from '../engines/elec.js';
 import { osaLines, osaPeak, osaSpan, osaTrace, pdInstSignal, pdSignalAll } from '../engines/detector.js';
 import { helpLine, bindSync, fid, panel, param, setFid, vs } from './panel.js';
 import { h } from '../../../shared/ui/dom.js';
@@ -10,14 +10,15 @@ import { clockIdle, playing, renderedPeriod } from './sweeps.js';
 import { LIGHT_NAMES, getEl, lightMode } from '../state/elements.js';
 import { axisFont, drawAxes, plotArea, plotCsv, plotSaveRow } from './plots.js';
 import { deg } from '../core/maths.js';
-import { commonF0, drawFactors, leastIn, mostIn, sigEnvelope, sigFreq, sigRange, spanIs, spanOf } from '../core/waveform.js';
+import { commonF0, drawFactors, leastIn, mostIn, recipeIs, recipeOf, sigEnvelope, sigFreq, sigRange, spanIs, spanOf } from '../core/waveform.js';
+import { waveAt } from '../core/wave-at.js';
 
 /* ==========================================================================
    Instruments: one oscilloscope and one spectrum analyser view, drawn the same wherever a
    signal is looked at (the electronics' scope and analyser, a photodetector's own Signal
    section). A signal is a DC level, tones (each a frequency and complex amplitude c, the
    signal Re(c e^{i 2 pi f t}); a tone marked incoh, two lasers beating, has no steady phase)
-   and a noise density on ELEC's frequency grid, in volts or amps.
+   and a noise density on ELEC's frequency grid, in volts or amps. The scope is given it through its bandwidth (scopeBand).
    The scope goes with the bench's view (viewOf): Normal in the steady state, Roll at the bench's own moment while it
    moves; or stays on either. Normal rebuilds the steady-state waveform from the tones over the time span, a
    tone too fast for the span filling a band as on a real scope, with +-1 sigma of noise round
@@ -32,7 +33,6 @@ import { commonF0, drawFactors, leastIn, mostIn, sigEnvelope, sigFreq, sigRange,
 export const INST = (() => {
   const fmtSig = (v, u) => ELEC.fmtSig(v, u);
   const CH = ['#db3550', '#0092b2', '#d98a1c'];   // Jek red, Jek blue; a math trace in orange
-  const BW = 1e8;                      // the scope's own bandwidth, for its noise band
   const DIV_X = 10, DIV_Y = 8;
   /* Roll runs on the bench's clock (state/clock.js), in real time while no sweep plays: the signal each channel had, recorded
      at every redraw while a Roll view is showing ([from, signal, to]), each sample drawn from the one of its own moment, so a
@@ -52,7 +52,7 @@ export const INST = (() => {
     }
     if (H.length && H[H.length - 1][3] === late && alike(H[H.length - 1][1], S)) { H[H.length - 1][2] = t; return; }       // unchanged: the last entry lasts longer
     // (its waveform alone, without its noise)
-    const q = spanOf(S), W = { dc: S.dc, tones: S.tones, unit: S.unit };
+    const q = spanOf(S), W = recipeIs({ dc: S.dc, tones: S.tones, unit: S.unit }, recipeOf(S));
     H.push([t, q ? spanIs(W, q.lo, q.hi, q.met) : W, t, late]);
     while (H.length > 6000 || (H.length && H[0][2] < t - 3600)) H.shift();
   }
@@ -81,7 +81,7 @@ export const INST = (() => {
      time, at its own rate, so it is one axis for however many play together). At each step shown the channel's level
      and each tone's swing are recorded at the step's clock time, which is the time the step stands for, not when the
      page got round to drawing it. Drawn over the last span of that clock (auto: one cycle of the slowest sweep
-     playing): the level as the trace, each of the strongest tones' swing as a line of its own, named by its frequency. */
+     playing): the level as the trace, each of the strongest tones' amplitude as a line of its own, named by its frequency. */
   const swHist = new Map();
   let swGen = -1;
   const TONE_COLS = ['#e8a23a', '#7a5cd6', '#2f9e6b', '#8a8f98'];
@@ -149,7 +149,7 @@ export const INST = (() => {
     const legend = [];
     tr.forEach((T, i) => {
       if (!T) return;
-      T.top.forEach((f, j) => { line(T.rows, 2 + j, TONE_COLS[j % TONE_COLS.length], 1.2, [4, 3], T.late); legend.push([TONE_COLS[j % TONE_COLS.length], (chans.length > 1 ? chans[i].name + ' ' : '') + fmtHz(f) + ' swing']); });
+      T.top.forEach((f, j) => { line(T.rows, 2 + j, TONE_COLS[j % TONE_COLS.length], 1.2, [4, 3], T.late); legend.push([TONE_COLS[j % TONE_COLS.length], (chans.length > 1 ? chans[i].name + ' ' : '') + fmtHz(f) + ' amplitude']); });
       line(T.rows, 1, CH[i] || CH[0], 1.6, null, T.late);
       legend.unshift([CH[i] || CH[0], (chans.length > 1 ? chans[i].name + ' ' : '') + 'level']);
     });
@@ -182,10 +182,15 @@ export const INST = (() => {
   /* a signal as a scope with samples dt apart draws it: at(t) → its level at t, and what the tones too fast to draw take it
      between there (null with none). Kept by the signal, for the views that ask at every frame */
   const drawnAs = new WeakMap();
+  /* how a signal's waveform was made (core/wave-at.js), where it is known and samples dt apart follow it: it is then drawn as it
+     is at each moment, its edges as steep as they are, and not from the tones that were kept of it */
+  const wholeAt = (S, dt) => { const R = recipeOf(S); return R && R.top * dt < 0.25 ? R : null; };
   function drawn(S, dt) {
     const had = drawnAs.get(S);
     if (had && had.dt === dt && had.dc === S.dc && had.n === S.tones.length) return had;
-    const R = sigRange(S), quick = q => q.incoh || q.f * dt >= 0.25, all = drawFactors(S.tones), slow = [], sg = [];
+    const made = wholeAt(S, dt);
+    if (made) { const D = { dt, dc: S.dc, n: S.tones.length, at: t => waveAt(made, t, dt, 1)[0], env: null, run: (t0, N) => waveAt(made, t0, dt, N) }; drawnAs.set(S, D); return D; }
+    const R = sigRange(S), quick = q => q.incoh || q.f * dt >= 0.25, all = S.rounded ? S.tones.map(() => 1) : drawFactors(S.tones), slow = [], sg = [];
     S.tones.forEach((q, j) => { if (!quick(q)) { slow.push(q); sg.push(all[j]); } });
     // (a cut-off series smoothed, so that it does not ring, and held to where the signal goes)
     const w = slow.map(q => 2 * Math.PI * q.f);
@@ -199,32 +204,60 @@ export const INST = (() => {
       for (let j = 0; j < slow.length; j++) { const a = w[j] * t; x += sg[j] * (slow[j].re * Math.cos(a) - slow[j].im * Math.sin(a)); }
       return Math.max(R.lo, Math.min(R.hi, x));
     };
-    const D = { dt, dc: S.dc, n: S.tones.length, at, env };
+    // at N moments dt apart from t0, each tone turned on by the same step from one to the next (a sine and a cosine a tone, and
+    // not a tone a moment: a clipped signal has thousands of tones)
+    const run = (t0, N) => {
+      const v = new Float64Array(N).fill(S.dc);
+      for (let j = 0; j < slow.length; j++) {
+        const c = Math.cos(w[j] * dt), s = Math.sin(w[j] * dt), a = w[j] * t0, p = Math.cos(a), q = Math.sin(a), { re, im } = slow[j];
+        let x = sg[j] * (re * p - im * q), y = sg[j] * (re * q + im * p);
+        for (let k = 0; k < N; k++) { v[k] += x; const z = x * c - y * s; y = x * s + y * c; x = z; }
+      }
+      for (let k = 0; k < N; k++) v[k] = Math.max(R.lo, Math.min(R.hi, v[k]));
+      return v;
+    };
+    const D = { dt, dc: S.dc, n: S.tones.length, at, env, run };
     drawnAs.set(S, D);
     return D;
   }
-  /* the noise a trace that long shows, rms: from what changes across it up to the scope's own bandwidth (none, on a span over
-     before the scope could follow it) */
-  const noiseOver = (S, span) => (S.psd && 1 / span < BW ? ELEC.noiseRms(S, 1 / span, BW) : 0);
+  /* the noise a trace that long shows, rms: from what changes across it up (its signals come through the scope's bandwidth,
+     engines/elec.js scopeBand, which is where the noise ends) */
+  const noiseOver = (S, span) => (S.psd && 1 / span < 1e10 ? ELEC.noiseRms(S, 1 / span, 1e10) : 0);
   const unitOf = S => (S.unit === 'A' || /²$/.test(S.unit || '') ? S.unit : 'V');
   /* one channel over a span: the trace v; lo and hi, the band the tones too fast to draw fill (null with none; band: half
      its width where it is widest); the noise sd */
   function trace(S, span, N, t0 = 0) {
-    const dt = span / (N - 1), D = drawn(S, dt), v = new Float64Array(N), lo = D.env ? new Float64Array(N) : null, hi = D.env ? new Float64Array(N) : null;
+    const dt = span / (N - 1), D = drawn(S, dt), v = D.run(t0, N), lo = D.env ? new Float64Array(N) : null, hi = D.env ? new Float64Array(N) : null;
     let band = 0;
     for (let k = 0; k < N; k++) {
-      const t = t0 + k * dt; v[k] = D.at(t);
-      if (D.env) { [lo[k], hi[k]] = D.env(t, v[k]); band = Math.max(band, (hi[k] - lo[k]) / 2); }
+      if (D.env) { [lo[k], hi[k]] = D.env(t0 + k * dt, v[k]); band = Math.max(band, (hi[k] - lo[k]) / 2); }
     }
     return { v, lo, hi, band, sd: noiseOver(S, span), unit: unitOf(S) };
   }
   /* where a triggered sweep starts: the first moment, in one period of the slowest tone, at which the signal crosses the
      level the way asked ('rise' or 'fall'); none (a level it never reaches, or no tone at all) and it runs free, from 0 */
   const slowest = S => { const f = S ? S.tones.filter(t => !t.incoh && t.f > 0).map(t => t.f) : []; return f.length ? leastIn(f, q => q) : 0; };
+  /* the moment between a and b at which v(t), on either side of level there, comes to it */
+  function comesTo(v, level, a, b) {
+    const up = v(b) >= level;
+    for (let i = 0; i < 40; i++) { const m = (a + b) / 2; if ((v(m) >= level) === up) b = m; else a = m; }
+    return b;
+  }
   function trigAt(S, how, lev) {
     const f1 = slowest(S);
     if (!(how === 'rise' || how === 'fall') || !f1) return { t0: 0, ok: false };
-    const M = 2000, P = 1 / f1, T = trace(S, P, M), sg = how === 'rise' ? 1 : -1;
+    const sg = how === 'rise' ? 1 : -1, made = recipeOf(S), top = made ? made.top : 0;
+    // (a waveform known at every moment may have no period, and its slowest tone can be a product far below what it is made of: looked
+    // along in steps its quickest cannot hide in, as far as twenty periods of its strongest)
+    if (top > 0) {
+      const R = sigRange(S), f = sigFreq(S) || f1, dt = 1 / (40 * top), n = lev < R.lo || lev > R.hi ? 0 : Math.min(20000, Math.ceil(20 / f / dt)), D = drawn(S, dt);
+      for (let k = 0; k < n; k += 500) {
+        const v = D.run(k * dt, 501);
+        for (let i = 1; i <= 500; i++) if (sg * (v[i - 1] - lev) < 0 && sg * (v[i] - lev) >= 0) return { t0: comesTo(D.at, lev, (k + i - 1) * dt, (k + i) * dt), ok: true };
+      }
+      return { t0: 0, ok: false };
+    }
+    const M = 2000, P = 1 / f1, T = trace(S, P, M);
     for (let k = 1; k < M; k++) {
       const a = sg * (T.v[k - 1] - lev), b = sg * (T.v[k] - lev);
       if (a < 0 && b >= 0) return { t0: (k - 1 + a / (a - b)) * P / (M - 1), ok: true };
@@ -253,7 +286,18 @@ export const INST = (() => {
     if (kind === 'max' || kind === 'min') return { v: M[kind], unit: u };
     if (!f) return null;
     if (kind === 'rise' || kind === 'fall' || kind === 'duty') {
-      const N = 4000, v = Array.from(trace(S, 1 / f, N).v), lo = Math.min(...v), hi = Math.max(...v), sw = hi - lo;
+      const N = 4000, dt = 1 / f / (N - 1);
+      if (kind !== 'duty' && wholeAt(S, dt)) {
+        // (it has no period: the first whole edge in three of its cycles, its ends found between the moments looked at)
+        const D = drawn(S, dt), v = D.run(0, 3 * N), R = sigRange(S), up = kind === 'rise', [a, b] = up ? [0.1, 0.9] : [0.9, 0.1], at = q => R.lo + q * (R.hi - R.lo);
+        const past = (k, q) => (up ? v[k] >= at(q) : v[k] <= at(q));
+        for (let k = 1, from = -1; k < 3 * N; k++) {
+          if (!past(k - 1, a) && past(k, a)) from = k;
+          if (from > 0 && past(k, b)) return { v: comesTo(D.at, at(b), (k - 1) * dt, k * dt) - comesTo(D.at, at(a), (from - 1) * dt, from * dt), unit: 's' };
+        }
+        return null;
+      }
+      const v = Array.from(trace(S, 1 / f, N).v), lo = Math.min(...v), hi = Math.max(...v), sw = hi - lo;
       if (!(sw > 0)) return null;
       if (kind === 'duty') return { v: 100 * v.filter(x => x > lo + sw / 2).length / N, unit: '%' };
       // (round the period twice, so an edge across its end is found whole)
@@ -276,13 +320,42 @@ export const INST = (() => {
     }
     return null;
   }
+  /* XY: the second channel up against the first across, over the same record as the traces against time. Signals too quick for
+     that record, which it would draw at their means, over the period the two share instead. A dot at the bench's moment */
+  function drawXY(cv, c, w, hgt, chans, tr, rg, o) {
+    cv._late = chans.some(q => q.S && q.late) ? 'all' : '';
+    if (!tr[0] || !tr[1]) {
+      c.fillStyle = inkA(0.65); c.font = axisFont(); c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillText('XY needs a signal on both channels', w / 2, hgt / 2);
+      plotCsv(cv, o.title + ' XY', [], () => []);
+      return tr;
+    }
+    const f0 = !o.roll && (tr[0].band > 0 || tr[1].band > 0) ? commonF0([0, 1].flatMap(i => chans[i].S.tones.filter(t => !t.incoh)), 4000) : 0;
+    const T = f0 > 0 ? [0, 1].map(i => trace(chans[i].S, 1 / f0, 4000, o.t0)) : tr, v = [0, 1].map(i => (o.roll ? T[i].rows.map(r => r[1]) : Array.from(T[i].v)).slice(0, f0 > 0 ? 4000 : o.upto));
+    const R = [0, 1].map(i => { if (!(f0 > 0)) return rg[i]; const lo = leastIn(v[i], q => q), hi = mostIn(v[i], q => q), m = Math.max(0.08 * (hi - lo), 1e-9); return [Math.min(rg[i][0], lo - m), Math.max(rg[i][1], hi + m)]; });
+    const ax = i => ({ kind: 'plain', title: 'ch' + (i + 1) + ', ' + tr[i].unit, fmt: q => fmtSig(Math.abs(q) < 1e-9 * (R[i][1] - R[i][0]) ? 0 : q, tr[i].unit) });
+    const A = plotArea(c, w, hgt, R[1], ax(1)), X = q => A.l + (q - R[0][0]) / (R[0][1] - R[0][0]) * A.w, Y = q => A.t + A.h - (q - R[1][0]) / (R[1][1] - R[1][0]) * A.h;
+    c.save(); c.beginPath(); c.rect(A.l, A.t, A.w, A.h); c.clip();
+    c.strokeStyle = CH[1]; c.lineWidth = 1.5; c.beginPath();
+    v[0].forEach((q, k) => (k ? c.lineTo(X(q), Y(v[1][k])) : c.moveTo(X(q), Y(v[1][k])))); c.stroke();
+    const n = v[0].length - 1;
+    if (o.at) { c.fillStyle = CH[1]; c.beginPath(); c.arc(X(v[0][n]), Y(v[1][n]), 4, 0, 2 * Math.PI); c.fill(); }
+    c.restore();
+    drawAxes(c, A, R[0], R[1], ax(0), ax(1));
+    plotCsv(cv, o.title + ' XY', ['ch1_' + tr[0].unit, 'ch2_' + tr[1].unit], () => v[0].map((q, k) => [q, v[1][k]]));
+    tr.forEach((q, i) => { if (q) q.range = R[i]; });
+    return Object.assign(tr, { xy: v });
+  }
   /* the scope. chans: [{ S, key, name }] (S null for an open input); st: { mode, span, ch: [{ vdiv, off }] }.
      Returns, per channel, { v, band, sd, unit } as drawn (Normal), or the recorded rows (Roll). */
   function scope(cv, chans, st, title, redraw) {
-    const dpr = window.devicePixelRatio || 1, w = cv.clientWidth || 280, hgt = 170, c = cv.getContext('2d');
+    const dpr = window.devicePixelRatio || 1, w = cv.clientWidth || 280, hgt = st.xy ? 240 : 170, c = cv.getContext('2d');
     cv.width = Math.round(w * dpr); cv.height = Math.round(hgt * dpr); cv.style.height = hgt + 'px';
     c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, hgt);
-    const N = 1200, run = st.mode !== 'hold' && st.run || null, { roll, span, at, seen } = run ? { roll: false, span: run.t[run.t.length - 1], at: run.T } : viewOf(st.mode, chans.map(q => q.S), +st.span || 0), rolls = CLOCK.slow || seen;
+    const N = 1200, run = st.mode !== 'hold' && st.run || null, VW = run ? { roll: false, span: run.t[run.t.length - 1], at: run.T } : viewOf(st.mode, chans.map(q => q.S), +st.span || 0), { span, at, seen } = VW, rolls = CLOCK.slow || seen;
+    // (XY is one figure of the two channels: while sweeps play, of the step's own waveforms, not of their levels against time)
+    const roll = VW.roll && !(st.xy && playing.size > 0 && !rolls);
+    cv._roll = roll;
     // (run: a servo's lock being played, engines/elec.js scopeRun: its own record of the wires, drawn up to the moment on show)
     // (auto: three cycles of the slowest tone; in Roll with no tones, the last ten seconds)
     // each channel as drawn: Normal from its tones over the span from t = 0; Roll over the last span of
@@ -336,36 +409,54 @@ export const INST = (() => {
     let shared = false, own = false;
     if (tr[0] && tr[1] && tr[0].unit === tr[1].unit && autoCh(0) && autoCh(1)) {
       const lo = Math.min(rg[0][0], rg[1][0]), hi = Math.max(rg[0][1], rg[1][1]);
-      // each either flat at this scale (its swing under a percent of its level) or still filling a third of the screen
+      // each either flat at this scale (its swing under a percent of its level) or still filling a third of the screen; and not
+      // two alike, which on one scale lie one over the other and look like one
       // (st.share: which it was as a sweep began to play, kept while it plays, so that the axes do not come and go)
+      const vOf = (T, k) => (roll ? T.rows[k][1] : T.v[k]), apart = () => { for (let k = 0; k < N; k += 7) if (Math.abs(vOf(tr[0], k) - vOf(tr[1], k)) > 0.01 * (hi - lo)) return true; return false; };
       own = true;
-      if (st.share != null ? st.share : rg.every(r => r.swing <= 0.01 * Math.abs(r.mid) || r.swing >= (hi - lo) / 3)) { const m = 0.08 * (hi - lo); rg[0] = rg[1] = [lo - m, hi + m]; shared = true; own = false; }
+      if (st.share != null ? st.share : rg.every(r => r.swing <= 0.01 * Math.abs(r.mid) || r.swing >= (hi - lo) / 3) && apart()) { const m = 0.08 * (hi - lo); rg[0] = rg[1] = [lo - m, hi + m]; shared = true; own = false; }
       cv._share = shared;
     }
-    tr.forEach((T, i) => { if (T) T.range = rg[i]; });
+    // a math trace has a scale to be read by: that of a channel in its unit, widened to hold it where it is on auto: the one it
+    // widens least (a sum of 1 V and 10 mV goes with the first). In a unit of its own (V²) it has the whole height, its ends said
+    let host = -1;
+    if (tr[2] && !st.xy) {
+      const m = rg[2], fits = [0, 1].map(i => { if (!tr[i] || tr[i].unit !== tr[2].unit) return Infinity; const [a, b] = rg[i], w = (Math.max(b, m[1]) - Math.min(a, m[0])) / (b - a); return autoCh(i) || w <= 1.2 ? w : 1e9 * w; });
+      if (Math.min(...fits) < Infinity) {
+        host = fits[1] < fits[0] ? 1 : 0;
+        if (autoCh(host)) { const r = Object.assign([Math.min(rg[host][0], m[0]), Math.max(rg[host][1], m[1])], { swing: rg[host].swing, mid: rg[host].mid }); if (shared) rg[0] = rg[1] = r; else rg[host] = r; }
+      }
+    }
+    // (_late: 'part' of it dimmed here; 'all' in Normal, whose whole trace is of now: its view dims the canvas)
+    const dim = roll && tr.some(T => T && T.late.includes(1));
+    cv._late = dim ? 'part' : !roll && !run && chans.some(q => q.S && q.late) ? 'all' : '';
+    if (st.xy) return drawXY(cv, c, w, hgt, chans, tr, rg, { N, span, at: roll && at !== null || !!run, roll, upto: run ? Math.max(1, Math.ceil(at / span * (N - 1)) + 1) : N, t0, title });
     // a small swing on a large level, auto-scaled, is read as an offset and the swing about it
     const off = rg.map((r, i) => r && !(st.ch && st.ch[i] && st.ch[i].vdiv > 0) && Math.abs(r[0] + r[1]) / 2 > 500 * (r[1] - r[0]) ? (r[0] + r[1]) / 2 : 0);
     // (a channel with nothing on it but noise, its scale fitted to that: said, or its band is taken for a signal)
     const hiss = tr.map((T, i) => (T && T.sd > 0 && !(T.band > 0) && !(st.ch && st.ch[i] && st.ch[i].vdiv > 0) && rg[i].swing <= 2.02 * T.sd && rg[i][1] - rg[i][0] < 4 * T.sd ? ', noise alone' : ''));
-    const u0 = fi >= 0 ? tr[fi].unit : 'V', two = tr.filter(Boolean).length > 1, set0 = fi >= 0 && st.ch && st.ch[fi] && st.ch[fi].vdiv > 0;
+    // two channels each fitted to a scale of its own would be drawn one over the other: the first has the upper half, the second the lower
+    const parted = tr[0] && tr[1] && !shared && autoCh(0) && autoCh(1), own0 = parted ? rg[0] : null, own1 = parted ? rg[1] : null;
+    if (parted) { const [a, b] = rg; rg[0] = [a[0] - 1.04 * (a[1] - a[0]), a[1]]; rg[1] = [b[0], b[1] + 1.04 * (b[1] - b[0])]; }
+    if (host >= 0) rg[2] = rg[host];
+    tr.forEach((T, i) => { if (T) T.range = rg[i]; });
+    const u0 = fi >= 0 ? tr[fi].unit : 'V', two = !!(tr[0] && tr[1]), named = i => 'ch' + (i + 1) + (host === i ? ', math ' : ' '), set0 = fi >= 0 && st.ch && st.ch[fi] && st.ch[fi].vdiv > 0;
     const [lo, hi] = fi >= 0 ? rg[fi].map(v => v - off[fi]) : [-1, 1];
-    const sy = { kind: 'plain', title: (two ? (shared ? 'ch1, ch2 ' : 'ch' + (fi + 1) + ' ') : '') + (set0 ? fmtSig(st.ch[fi].vdiv, u0) + '/div' : u0) + (off[fi] ? ', swing about the level' : '') + (hiss[fi] || ''),
+    const sy = { kind: 'plain', own: parted ? own0.map(v => v - off[0]) : null, title: (two ? (shared ? 'ch1, ch2' + (host >= 0 ? ', math ' : ' ') : named(fi)) : '') + (set0 ? fmtSig(st.ch[fi].vdiv, u0) + '/div' : u0) + (off[fi] ? ', swing about the level' : '') + (hiss[fi] || ''),
       fmt: v => Math.abs(v) < 1e-9 * Math.max(1e-15, Math.abs(hi - lo)) ? fmtSig(off[fi] || 0, u0) : (off[fi] && v > 0 ? '+' : off[fi] ? '\u2212' : v < 0 ? '-' : '') + fmtSig(Math.abs(v), u0) };
-    // (_late: 'part' of it dimmed here; 'all' in Normal, whose whole trace is of now: its view dims the canvas)
-    const dim = roll && tr.some(T => T && T.late.includes(1));
-    cv._late = dim ? 'part' : !roll && !run && chans.some(q => q.S && q.late) ? 'all' : '';
     const sx = { kind: 's', title: roll ? 'time, last ' + fmtTime(span) + (dim ? LATE_SAID : ' (rolling)') : run ? 'time in the servo\u2019s lock' : 'time' };
     // a second channel on a scale of its own: down the right-hand edge, outside the traces, in its colour, its ticks round numbers
     // (of its swing about the level, where that is drawn as an offset)
     const other = two && !shared ? 1 - fi : -1, side = [];
     let sideTitle = '', right = 6;
     if (other >= 0) {
-      const [a, b] = rg[other], u = tr[other].unit, o = off[other], set = st.ch && st.ch[other] && st.ch[other].vdiv > 0, step = niceStep((b - a) / 5);
+      // (in halves, its ticks are its own half's, as close as on a scale that has the height to itself)
+      const [a, b] = parted ? own1 : rg[other], u = tr[other].unit, o = off[other], set = st.ch && st.ch[other] && st.ch[other].vdiv > 0, step = niceStep((b - a) / 5);
       for (let i = Math.ceil((a - o) / step - 1e-9); i * step <= b - o + step * 1e-9; i++) {
         const v = i * step;
         side.push([o + v, i === 0 ? fmtSig(o, u) : (o && v > 0 ? '+' : v < 0 ? '\u2212' : '') + fmtSig(Math.abs(v), u)]);
       }
-      sideTitle = 'ch' + (other + 1) + (own ? ' on its own scale, ' : ' ') + (set ? fmtSig(st.ch[other].vdiv, u) + '/div' : u) + hiss[other];
+      sideTitle = named(other) + (own ? (host === other ? 'on their own scale, ' : 'on its own scale, ') : '') + (set ? fmtSig(st.ch[other].vdiv, u) + '/div' : u) + hiss[other];
       c.font = axisFont(); right = Math.ceil(Math.max(...side.map(q => c.measureText(q[1]).width), 0)) + 9;
     }
     const A = plotArea(c, w, hgt, [lo, hi], sy, { right });
@@ -403,6 +494,12 @@ export const INST = (() => {
     });
     c.restore();
     drawAxes(c, A, [0, span], [lo, hi], sx, sy, { noGrid: true, titleRoom: sideTitle ? w - c.measureText(sideTitle).width - 12 : 0 });
+    if (tr[2] && host < 0) {
+      // (a math trace in a unit neither axis has: what the foot and the top of the screen are for it, in its colour, under the time)
+      const [a, b] = rg[2].map(v => (v < 0 ? '\u2212' : '') + fmtSig(+Math.abs(v).toPrecision(3), tr[2].unit)), u = / .*$/.exec(b);
+      c.save(); c.font = axisFont(); c.textAlign = 'left'; c.textBaseline = 'alphabetic'; c.fillStyle = CH[2];
+      c.fillText('math ' + (u && a.endsWith(u[0]) ? a.slice(0, -u[0].length) : a) + ' to ' + b, 2, Math.round(A.t + A.h) + 26.5); c.restore();
+    }
     if (other >= 0) {
       const [a, b] = rg[other], x0 = Math.round(A.l + A.w) + 0.5;
       c.save(); c.fillStyle = c.strokeStyle = CH[other]; c.font = axisFont(); c.lineWidth = 1; c.textAlign = 'left'; c.textBaseline = 'middle';
@@ -563,7 +660,7 @@ export function signalSection(el) {
     const S = pdInstSignal(el);
     if (unread(S)) { cv.hidden = drew !== vsEl.sigView; cv.classList.add('rt-late'); return; }
     drew = vsEl.sigView; cv.hidden = false;
-    if (vsEl.sigView === 'time') INST.scope(cv, [{ S, key: el.id, name: 'output', late: held() }], { ...sc, run: pdRun(el, S) }, el.name, draw); else INST.spectrum(cv, S, spc, el.name);
+    if (vsEl.sigView === 'time') INST.scope(cv, [{ S: scopeBand(S), key: el.id, name: 'output', late: held() }], { ...sc, run: pdRun(el, S) }, el.name, draw); else INST.spectrum(cv, S, spc, el.name);
     cv.classList.toggle('rt-late', vsEl.sigView === 'time' ? cv._late === 'all' : held());
   };
   const showCtl = () => ctl.replaceChildren(vsEl.sigView === 'time' ? INST.scopeControls(sc, 1, draw) : INST.spectrumControls(spc, draw));
@@ -591,12 +688,12 @@ export function signalSection(el) {
       return;
     }
     plot.hidden = !!no;
-    const r = no ? [['DC', S.refused ? 'not read in ' + LIGHT_NAMES[lightMode()] : 'not worked out'], ['Why', no[0].toUpperCase() + no.slice(1)]] : [['DC', fmtMw(S.dc) + ', ' + f(S.Vdc) + u]];
+    const r = no ? [['DC', S.refused ? 'not read in ' + LIGHT_NAMES[lightMode()] : 'not worked out'], ...(S.apart ? [] : [['Why', no[0].toUpperCase() + no.slice(1)]])] : [['DC', fmtMw(S.dc) + ', ' + f(S.Vdc) + u]];
     if (no) { had = null; putRows(r); return; }
     if (S.driven) r.push(['Modulated', 'by what drives the light on the bench (the tones below)']);
     // the strongest, in order of frequency
     const top = S.tones.slice().sort((a, b) => b.V - a.V).slice(0, 8).sort((a, b) => a.f - b.f);
-    for (const t of top) r.push([(t.incoh || !S.driven ? 'Beat at ' : 'At ') + fmtHzApart(t.f, top.map(q => q.f)), fmtMw(t.amp) + ' swing, ' + f(t.V) + u + (t.incoh ? ' (two lasers: phase wanders, line of both)' : ', phase ' + (t.phV / deg).toFixed(1) + '\u00b0')]);
+    for (const t of top) r.push([(t.incoh || !S.driven ? 'Beat at ' : 'At ') + fmtHzApart(t.f, top.map(q => q.f)), fmtMw(t.amp) + ' amplitude, ' + f(t.V) + u + (t.incoh ? ' (two lasers: phase wanders, line of both)' : ', phase ' + (t.phV / deg).toFixed(1) + '\u00b0')]);
     if (S.tones.length > 8) r.push(['', (S.tones.length - 8) + ' more']);
     if (S.mixer !== undefined) r.push(['Mixer output', f(S.mixer) + ' V']);
     if (S.noise) {
@@ -609,6 +706,6 @@ export function signalSection(el) {
     putRows(held() ? [LOOP_ROW, ...r.map(([a, b]) => [a, b, true])] : r);
     draw();
   });
-  panel.append(helpLine('The beat between two frequencies, demodulated into an error signal.', ['Light of one laser at two frequencies (shifted by an AOM, or an EOM\u2019s sidebands) beats at their difference; the amplifier passes each beat through its bandwidth. The mixer multiplies the output by a cosine at the demodulation frequency and phase and keeps what averages out steady: with an EOM\u2019s drive frequency, off a cavity\u2019s reflection, that is the Pound\u2013Drever\u2013Hall error signal. The spectrum and oscilloscope are the electronics\u2019 own, on this output: the spectrum each tone at its rms level over the noise in the resolution bandwidth; the oscilloscope in Normal a few periods of the slowest tone by itself (or the span set), tones too fast for it filling a band, with \u00b11\u03c3 of noise; in Roll the output as the sweeps play, so slow changes (a mirror scanning, a wavelength tuning) show as they happen. Leave a setting blank for auto.'], 'note', 'margin-top:0.4rem'));
+  panel.append(helpLine('The beat between two frequencies, demodulated into an error signal.', ['Light of one laser at two frequencies (shifted by an AOM, or an EOM\u2019s sidebands) beats at their difference; the amplifier passes each beat through its bandwidth. The mixer multiplies the output by a cosine at the demodulation frequency and phase and keeps what averages out steady: with an EOM\u2019s drive frequency, off a cavity\u2019s reflection, that is the Pound\u2013Drever\u2013Hall error signal. The spectrum and oscilloscope are the electronics\u2019 own, on this output: the spectrum each tone at its rms level over the noise in the resolution bandwidth; the oscilloscope, which has a bandwidth of 100 MHz, in Normal a few periods of the slowest tone by itself (or the span set), tones too fast for it filling a band, with \u00b11\u03c3 of noise; in Roll the output as the sweeps play, so slow changes (a mirror scanning, a wavelength tuning) show as they happen. Leave a setting blank for auto.'], 'note', 'margin-top:0.4rem'));
 }
 

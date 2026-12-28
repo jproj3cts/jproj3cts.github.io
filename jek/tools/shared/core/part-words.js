@@ -55,7 +55,7 @@ export const PART_WORDS = {
   "fcomp:eom": {"fm":"Drive|MHz","beta":"Depth β|rad","bias":"Bias (°, amplitude mode)","loss":"Insertion loss|dB"},
   "fcomp:amp": {"g0":"Small-signal gain|dB","psat":"Saturated output|dBm","nf":"Noise figure|dB","centre":"Band centre|nm","bw":"Band width|nm","iso":"Isolation backwards|dB","pset":"Held output","gset":"Held gain"},
   "elec:dc": {"v":"Voltage|V","out":"Output","compact":"Its size on the bench"},
-  "elec:sig": {"wave":"Waveform","f":"Frequency|Hz","amp":"Amplitude|V","offset":"Offset|V","phase":"Phase|°","duty":"Duty|%","nbw":"Noise bandwidth|Hz","modn":"Modulation","mfreq":"Modulation frequency|Hz","mdepth":"AM depth|%","mdev":"FM deviation|Hz","out":"Output","outsync":"Sync output","compact":"Its size on the bench"},
+  "elec:sig": {"wave":"Waveform","f":"Frequency|Hz","amp":"Amplitude (peak)|V","offset":"Offset|V","phase":"Phase|°","duty":"Duty|%","nbw":"Noise bandwidth|Hz","modn":"Modulation","mfreq":"Modulation frequency|Hz","mdepth":"AM depth|%","mdev":"FM deviation|Hz","out":"Output","outsync":"Sync output","compact":"Its size on the bench"},
   "elec:noise": {"psd":"Density|nV/√Hz","bw":"Bandwidth|Hz","out":"Output","compact":"Its size on the bench"},
   "elec:amp": {"gain":"Gain|V/V","bw":"Bandwidth|Hz","en":"Input noise|nV/√Hz","vmax":"Output limit|V"},
   "elec:tia": {"gain":"Gain|V/A","bw":"Bandwidth|Hz","inoise":"Input noise|pA/√Hz","vmax":"Output limit|V"},

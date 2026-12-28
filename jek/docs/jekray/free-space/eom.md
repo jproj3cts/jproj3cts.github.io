@@ -43,6 +43,8 @@ Sidebands at different offsets make no steady fringes with each other, but they 
 
 The EOM's modulation is also an electrical input. Wired to the [electronics](/jek/docs/jekray/electronics/), its drive sets the modulation through time, and a [fast one](/jek/docs/jekray/electronics/#fast-drives) makes sidebands as the RF does. In free space the modulator's own drive runs half a cycle from a generator's: the same modulation, its sign the other way.
 
+A signal wired to **mod** acts on top of the modulator's own drive, which a new modulator has at 20 MHz. Its panel then says **Its own drive, 20 MHz, acts too**, and **Turn it off** beside that sets its depth to 0.
+
 ## Settings
 
 {% include jekray_params.html group="free" key="eom" %}

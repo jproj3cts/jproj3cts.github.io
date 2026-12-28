@@ -1,3 +1,4 @@
+import { runKept } from './drives.js';
 import { swBusyNow, sweepsListChanged, sweepsSync } from './sweeps-window.js';
 import { fmtFixed, fmtFs, fmtFs2, fmtLen, fmtMw } from '../core/format.js';
 import { hooks } from '../core/hooks.js';
@@ -8,7 +9,7 @@ import { project } from '../state/project.js';
 import { CLOCK, clockT, driveRuns, setClockT } from '../state/clock.js';
 import { LIGHT_NAMES, getEl, lightMode } from '../state/elements.js';
 import { traceWaits } from '../page/workers.js';
-import { holdTrace, paraxial, setLastTraceKey, traceCount, traceKeyRestNow, traceScene, waitsLight } from '../engines/trace.js';
+import { holdTrace, lastTrace, paraxial, setLastTraceKey, traceCount, traceKeyRestNow, traceScene, waitsLight } from '../engines/trace.js';
 import { partNm } from '../engines/part-light.js';
 import { setFibreNetMemo } from '../engines/fibre.js';
 import { stepStore } from '../engines/sweep-store.js';
@@ -23,11 +24,12 @@ import {
 import { facePending, notRead, twoPaths } from '../engines/fibre-face.js';
 import { tipReading } from '../engines/steady.js';
 import { scatterStudied } from '../engines/scatter.js';
-import { ELEC, loopReading, shownNet, shownReading } from '../engines/elec.js';
-import { loopEnded, loopOf, loopStand } from '../engines/loop.js';
+import { ELEC, apartOf, apartSays, loopReading, mixerSays, servoSays, shownNet, shownReading } from '../engines/elec.js';
+import { readingWhen, readingWhenOf, whenSaid } from './when.js';
+import { loopEnded, loopOf, loopStand, loopWaits } from '../engines/loop.js';
 import { ccdRead } from '../engines/ccd.js';
 import { findCavities, laserAt } from '../engines/cavity.js';
-import { darkLine, mostMisses, noSource, underFloor } from '../engines/dark.js';
+import { NO_BEAM, darkLine, everLit, mostMisses, noSource, underFloor } from '../engines/dark.js';
 import { cavityShort } from '../engines/gauss-cavity.js';
 import { syncPanel } from './panel.js';
 import { nowMeet, overlapping } from './overlaps.js';
@@ -227,22 +229,26 @@ export function partHeadline(el) {
   // (what a crossed polariser's rounding lets by is nothing)
   // nothing read, and why if the bench or the part's own turn says it (engines/dark.js)
   const reads = { screen: ['power', x => x > 1e-12], detector: ['dmw', x => x > 1e-20], ccd: ['cmw', x => x > 1e-20], fibre: ['couple', x => x !== null] }[el.type];
-  if (reads && (noSource() || !reads[1](v(reads[0])))) { const why = darkLine(el); if (why) return why; }
+  if (reads && (noSource() || !reads[1](v(reads[0])))) { const why = darkLine(el); if (why) return why; if (el.type === 'detector' && !el.mmw && !notRead(el) && !everLit(el) && !reads[1](v('dmw'))) return NO_BEAM; }
   // (a detector or a camera that reads nothing in this light model, and why in its Readout: no figure, not a zero)
   const no = el.type === 'detector' || el.type === 'ccd' ? notRead(el) : '';
   if (no) return 'Not read in Rays: ' + no[0].toLowerCase() + no.slice(1).replace(/: (rays carry no phase|read it with).*$/, (m, a) => a[0] === 'r' && a[1] === 'a' ? ', and rays carry no phase' : '');
+  // (drives that cannot be followed together: which, and what to change, here alone)
+  const apart = apartOf(el);
+  if (apart) return apartSays(apart);
+  if (el.type === 'elec' && el.kind === 'mixer') return mixerSays(el);
   const sr = el.type === 'detector' ? shownReading(el) : null;
   if (sr && sr.pending) return 'Its light is being worked out\u2026';
   if (sr && sr.off && !isFinite(sr.mw)) return 'Its light through the drives is not worked out: ' + sr.off;
   if (el.type === 'fibre' && facePending(el)) return 'Its light is being worked out\u2026';
   // (held by a servo's loop: read where that leaves the bench)
   const loop = el.type === 'detector' ? loopReading(el) : null;
-  if (el.type === 'detector') { const mw = v('dmw'), V = v('dvolt'); return mw === null ? 'No light on it' : t('dmw', mw) + ' on it' + (sr.steady || sr.avg ? ', mean' : '') + countedFrom(countedRays(el)) + (V !== null ? ' \u00b7 ' + t('dvolt', V) + ' V out' : '') + (!loop ? '' : loop.pending ? (loop.old ? ', as the servo\u2019s loop last had it: it is being worked out' : ', the servo\u2019s loop being worked out') : loop.no ? ', and the servo\u2019s loop does not hold it: ' + loop.no : ', the servo\u2019s loop closed'); }
-  if (el.type === 'ccd') { const m = v('cmax'), w = v('cmw'); return !(w > 0) ? 'No light on its pixels' : 'Highest count ' + t('cmax', m) + ' \u00b7 ' + t('cmw', w) + ' on its pixels'; }
+  if (el.type === 'detector') { const mw = v('dmw'), V = v('dvolt'); return mw === null ? 'No light on it' : t('dmw', mw) + ' on it' + whenSaid(readingWhenOf(sr)) + countedFrom(countedRays(el)) + (V !== null ? ' \u00b7 ' + t('dvolt', V) + ' V out' : '') + (!loop ? '' : loop.pending ? (loop.old ? ', as the servo\u2019s loop last had it: it is being worked out' : ', the servo\u2019s loop being worked out') : loop.unsure ? ', the servo\u2019s loop not worked out to its end' : loop.no ? ', and the servo\u2019s loop does not hold it: ' + loop.no : ', the servo\u2019s loop closed'); }
+  if (el.type === 'ccd') { const m = v('cmax'), w = v('cmw'); return !(w > 0) ? 'No light on its pixels' : 'Highest count ' + t('cmax', m) + whenSaid(readingWhen()) + ' \u00b7 ' + t('cmw', w) + ' on its pixels'; }
   if (el.type === 'screen') { const r = v('rms'), p = v('power'); if (r === null) return lightMode() === 'field' ? 'No Gaussian beam reaches it \u00b7 its Diffraction tab reads the field' : 'No light reaches it';
     // (a beam's spot is the ideal lens's: with a lens's aberration it can be many times that)
     const lost = lightMode() !== 'rays' && screenStats(el).beam ? lostAberration(el) : null;
-    const says = t('rms', r) + ' RMS' + (lost ? ', about ' + fmtLen(+(r * lost.ratio).toPrecision(2)) + ' with ' + lost.name + '\u2019s aberration' : '') + (p !== null ? ' \u00b7 ' + t('power', p) + ' of ' + whoseLight(screenStats(el)) + countedFrom(countedRays(el)) : '');
+    const says = t('rms', r) + ' RMS' + (lost ? ', about ' + fmtLen(+(r * lost.ratio).toPrecision(2)) + ' with ' + lost.name + '\u2019s aberration' : '') + whenSaid(readingWhen()) + (p !== null ? ' \u00b7 ' + t('power', p) + ' of ' + whoseLight(screenStats(el)) + countedFrom(countedRays(el)) : '');
     // (in the diffracted field these are the beams' figures, not the field's, which the Diffraction tab has: said first)
     // (rays' powers add as powers, where by two paths of one laser they would interfere)
     if (lightMode() !== 'field') return 'Spot ' + says + (lightMode() === 'rays' && twoPaths(el) ? '. Its power and spot add the paths as powers in Rays, without interference: choose Gaussian beams or Diffracted field for that' : '');
@@ -251,7 +257,10 @@ export function partHeadline(el) {
   const whole = mostMisses(el);
   if (whole) return whole;
   if (el.type === 'lens') { const f = v('efl'), b = v('bfl'); return f === null || !isFinite(f) ? '' : 'f ' + t('efl', f) + (b !== null && isFinite(b) ? ' \u00b7 BFL ' + t('bfl', b) : ''); }
-  if (el.type === 'fibre') { const c = v('couple'), mw = v('fibremw'); return c === null ? 'No light on its end' : t('couple', c) + ' into the fibre' + (mw !== null ? ' \u00b7 ' + t('fibremw', mw) : ''); }
+  if (el.type === 'fibre') { const c = v('couple'), mw = v('fibremw'); return c === null ? 'No light on its end' : t('couple', c) + ' into the fibre' + whenSaid(readingWhen()) + (mw !== null ? ' \u00b7 ' + t('fibremw', mw) : ''); }
+  // (a fibre photodetector's is in its Readout; where drives move its light, here too, with which moment it is of)
+  if (el.type === 'fcomp' && el.kind === 'pd' && readingWhen()) { const r = shownNet(el); return r.pending || lastTrace.net && lastTrace.net.pending ? 'Its light is being worked out\u2026' : r.off && !isFinite(r.mw) ? 'Its light through the drives is not worked out: ' + r.off : fmtMw(r.mw) + ' on it' + whenSaid(readingWhenOf(r)) + (isFinite(r.V) && r.V !== null ? ' \u00b7 ' + (+r.V.toPrecision(4)) + ' V out' : ''); }
+  if (isServo(el)) return servoSays(el);
   if (el.type === 'stop') { const b = v('blocked'); return b === null ? 'No light reaches it' : 'Stops ' + t('blocked', b) + ' of what its sources emit' + countedFrom(blockedRays(el)) + (lightMode() === 'field' ? ' \u00b7 from the ' + blockedFrom(el).join(' and the ') : ''); }
   return '';
 }
@@ -869,6 +878,20 @@ function paceStep(t, last, gone) {
   pace.gone += gone;
   if (t - pace.t0 >= 1500) { pace.rate = pace.gone * 1000 / (t - pace.t0); pace.t0 = t; pace.gone = 0; }
 }
+/* On a bench with a servo's loop, the step just set (from: where each setting stood before it) is shown once its loop is
+   solved. Until then the settings stay where they were, and the step asked for comes before any later one, so the sweep goes
+   on by the steps there is time to solve; those of a cycle gone round before are kept */
+let loopStepOf = null;
+function loopStepped(from, moved) {
+  const put = L => { for (const [el, path, v] of L) { setParam(el, path, v); sweepMoved(el, path); } };
+  const same = loopStepOf && loopStepOf.length === from.length && loopStepOf.every(([el, path], i) => el === from[i][0] && path === from[i][1]);
+  if (!moved && !same) { loopStepOf = null; return moved; }
+  const want = same ? loopStepOf : from.map(([el, path]) => [el, path, getPath(el, path)]);
+  if (same) put(want);
+  if (loopWaits()) { loopStepOf = want; put(from); return false; }
+  loopStepOf = null;
+  return want.some(([, , v], i) => v !== from[i][2]);
+}
 export function tick(t) {
   if (!playing.size) { setAnimFrame(null); return; }
   // (a sweep being recorded: the recording sets each step, io/video.js, and the clock waits for it)
@@ -912,6 +935,7 @@ export function tick(t) {
   } else { setPlayStep(null); CLOCK.at = null; }
   paceStep(t, last, clockT - from);
   let moved = !!P;
+  const from0 = P ? null : [];          // (where each stood before this step)
   for (const [k, p] of playing) {
     const el = getEl(p.id);
     const sw = el && el.sweeps && el.sweeps[p.path];
@@ -925,8 +949,10 @@ export function tick(t) {
     const was = getPath(el, p.path);
     setParam(el, p.path, P ? stepValue(sw, tq, fieldRendered.n, P) : stepValue(sw, own, n, 1 / sw.freq));
     if (getPath(el, p.path) !== was) moved = true;
+    if (from0) from0.push([el, p.path, was]);
     sweepMoved(el, p.path);
   }
+  if (from0) moved = loopStepped(from0, moved);
   // traced before the panels look: a screen's field is found by the bench as traced, and a
   // trace a step behind its parts asks for a field no step has (worked out live, every step)
   // (still on the step it was at, there is nothing to trace or draw)
@@ -945,6 +971,7 @@ export function tick(t) {
   sweepsSync();
 }
 export function updateSweepButtons() {
+  runKept();
   const drives = ELEC.driveAll(), total = allSweeps().length + drives.length, on = playing.size + drives.filter(g => driveRuns(g.id)).length;
   const pa = document.getElementById('btnPauseAll');
   document.getElementById('btnPlayAll').disabled = !total || on >= total;

@@ -66,7 +66,7 @@ $$
 P(t) = P_\text{DC} + \sum 2\operatorname{Re}\!\left(\mathbf E_a\cdot\mathbf E_b^*\, e^{i2\pi(f_b - f_a)t}\right),
 $$
 
-with $$\mathbf E$$ the fields summed over the diode, and each pair of paths weighted by the laser's coherence at their delay. Two different lasers beat at the difference of their frequencies, with a wandering phase and a line as wide as both of theirs. The diode's **Signal** section shows the output on an oscilloscope and a spectrum analyser.
+with $$\mathbf E$$ the fields summed over the diode, and each pair of paths weighted by the laser's coherence at their delay. Two different lasers beat at the difference of their frequencies, with a wandering phase and a line as wide as both of theirs. The diode's **Signal** section shows the output on an oscilloscope, with [its 100 MHz bandwidth](/jek/docs/jekray/electronics/oscilloscope/#normal), and a spectrum analyser.
 
 ### Noise
 

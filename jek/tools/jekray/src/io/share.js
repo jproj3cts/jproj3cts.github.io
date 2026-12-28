@@ -1,12 +1,12 @@
 import { ELEC } from '../engines/elec.js';
-import { drivesPlayAll, drivesPlaying } from '../ui/drives.js';
+import { benchPlays, pauseBench, playBench } from '../ui/drives.js';
 import { PAGE_QUERY } from '../core/constants.js';
 import { project, selectOne, selectedId } from '../state/project.js';
 import { getEl } from '../state/elements.js';
 import { linkKey, slimBench } from '../state/slim.js';
 import { traceScene } from '../engines/trace.js';
 import { requestRender } from '../ui/render.js';
-import { allSweeps, benchToSave, pauseAll, playAll, playing } from '../ui/sweeps.js';
+import { allSweeps, benchToSave } from '../ui/sweeps.js';
 import { V3D } from '../ui/view3d.js';
 import { holdScroll, mainPanel, pinBoxes, pinOk, pins, renderPanel, setPins, viewState, vs } from '../ui/panel.js';
 import { h } from '../../../shared/ui/dom.js';
@@ -240,9 +240,9 @@ export function embedMode() {
 }
 /* Play and Pause for all the bench's sweeps, out of sight while it has none: in the embed's bar and a shared bench's */
 function playButton(cls = '') {
-  const going = () => playing.size > 0 || drivesPlaying();
-  const b = h('button', { class: cls, type: 'button', title: 'Play or pause what moves on this bench', onclick: () => { if (going()) pauseAll(); else { drivesPlayAll(allSweeps().length > 0); playAll(); } show(); } });
-  const show = () => { b.hidden = !allSweeps().length && !ELEC.driveGroups().length; b.textContent = going() ? '\u275a\u275a Pause' : '\u25b6 Play'; };
+  const going = benchPlays;
+  const b = h('button', { class: cls, type: 'button', title: 'Play or pause what moves on this bench', onclick: () => { if (going()) pauseBench(); else playBench(); show(); } });
+  const show = () => { b.hidden = !allSweeps().length && !ELEC.driveAll().length; b.textContent = going() ? '\u275a\u275a Pause' : '\u25b6 Play'; };
   show();
   const t = setInterval(() => { if (b.isConnected) show(); else clearInterval(t); }, 400);
   return b;

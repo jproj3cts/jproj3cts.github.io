@@ -25,7 +25,7 @@ $$
 v(t) = v_\text{DC} + \sum_j \operatorname{Re}\!\left(c_j\, e^{i 2\pi f_j t}\right),
 $$
 
-from $$t = 0$$, where every generator's cycle starts. Round it is a band of $$\pm 1\sigma$$ for the noise, the rms of the noise density up to the scope's 100 MHz bandwidth. Tones too fast to draw over the span fill a lighter band, from the least to the most the waveform reaches, as on a real scope. On auto the span is three periods of the slowest tone. A channel with nothing on it but noise has “noise alone” beside its scale.
+from $$t = 0$$, where every generator's cycle starts. The tones are those the scope lets through: its 100 MHz bandwidth is one pole, $$1/(1 + i f/B)$$, on each channel and on its external trigger. A 100 MHz sine is drawn at 0.71 of its size and an eighth of a cycle late, and a 2 GHz, 2 V sine at 0.1 V. A generator's waveform has its first 99 harmonics, so the corners of a short pulse are a little out: a 5 ns, 1 V pulse at 10 MHz reads 0.960 V where one pole gives 0.957 V. A [clipped](/jek/docs/jekray/electronics/#limits-and-clipping) signal has more tones than are kept of it, so it is drawn and measured from how it was made, at each moment, and then put through the pole. Its measurements and its math trace are of the signal after the pole. Use the [spectrum analyser](/jek/docs/jekray/electronics/spectrum-analyser/) for faster signals. Round the trace is a band of $$\pm 1\sigma$$ for the noise that comes through the same pole. Tones too fast to draw over the span fill a lighter band, from the least to the most the waveform reaches, as on a real scope. On auto the span is three periods of the slowest tone. A channel with nothing on it but noise has “noise alone” beside its scale.
 
 ### Roll
 
@@ -33,7 +33,11 @@ Roll shows the level recorded as a parameter sweep plays, over the last span of 
 
 ### Scales
 
-Each channel has its own vertical scale, channel 1's on the left and channel 2's down the right, on eight divisions. Each is set as so much a division about an offset (the level at the centre line), or left at 0 for auto.
+Each channel has its own vertical scale, channel 1's on the left and channel 2's down the right, on eight divisions. Each is set as so much a division about an offset (the level at the centre line), or left at 0 for auto. In the panel, two channels on auto share one scale when they are of a size and apart. Otherwise channel 1 is drawn in the upper half and channel 2 in the lower, each with its ticks beside its own half. A math trace is drawn on the scale of a channel in its own unit, widened to hold it. A product, in V², has the full height, and what the foot and the top of the screen are for it is said under the traces.
+
+### XY
+
+With **Display** on XY the panel and the 3D screen draw channel 2 against channel 1, over one common cycle of the two. In Live and Slow motion a dot marks the moment. It needs both channels wired.
 
 ### Trigger
 
@@ -47,7 +51,7 @@ With **Measurements** on and none chosen, both show each channel's frequency (ho
 
 ### Coupling, bandwidth limit and averaging
 
-Each channel's **coupling**: DC passes everything; AC puts a first-order high-pass at 10 Hz before it, so its level is kept out; GND shows a flat zero. **Bandwidth limit** at 20 MHz puts one pole there, narrowing the noise band and slowing fast edges. **Averages** of 4 to 256 sweeps keep the tones, which each triggered sweep catches at the same moment, and divide the noise's power by the count, so its band narrows by the square root.
+Each channel's **coupling**: DC passes everything; AC puts a first-order high-pass at 10 Hz before it, so its level is kept out; GND shows a flat zero. **Bandwidth limit** at 20 MHz moves the scope's one pole there from 100 MHz, narrowing the noise band and slowing fast edges. **Averages** of 4 to 256 sweeps keep the tones, which each triggered sweep catches at the same moment, and divide the noise's power by the count, so its band narrows by the square root.
 
 ### Math
 
@@ -70,7 +74,7 @@ A key's name never changes: what it sets shows by its light or on the screen. A 
 - **SAVE**: the traces as numbers (CSV, 1000 rows) or the screen as a picture (PNG), from the USB port, with a free account.
 - **DEFAULT** puts every setting back to a new scope's.
 
-The **probe compensation** output (1 kHz, 3 V) puts out a square wave from 0 V to 3 V, which can be wired anywhere on the bench. The hold, the menus, the cursor picked and what is being typed are the view's own: they are not saved with the bench and do not change the circuit. The cursors, the XY picture and the FFT are on its screen in 3D; its panel lists the measurements, and its trace follows its channels' settings, the trigger's source and mode.
+The **probe compensation** output (1 kHz, 3 V) puts out a square wave from 0 V to 3 V, which can be wired anywhere on the bench. The hold, the menus, the cursor picked and what is being typed are the view's own: they are not saved with the bench and do not change the circuit. The cursors and the FFT are on its screen in 3D; its panel lists the measurements, and its trace follows its channels' settings, the trigger's source and mode.
 
 ## Settings
 
@@ -78,7 +82,7 @@ The **probe compensation** output (1 kHz, 3 V) puts out a square wave from 0 V t
 
 ## Readouts
 
-Its panel draws the traces, which can be saved as a picture (PNG) or as their numbers (CSV) with a free account.
+Its panel begins with the traces. Where something on the bench drives the light, the heading says of which moment they are: **now** or **paused** as they roll, **settled** for the settled waveform, and **being worked out** while a servo's loop they come by is not solved yet. They can be saved as a picture (PNG) or as their numbers (CSV) with a free account.
 
 ## Assumptions
 
@@ -87,7 +91,7 @@ Its panel draws the traces, which can be saved as a picture (PNG) or as their nu
 - Noise is drawn as a band, not as a random trace.
 - Its inputs do not load the circuit.
 - The trigger picks where a steady-state trace starts. There is no jitter on it and no hold-off.
-- The AC coupling's corner (10 Hz) and the bandwidth limit (20 MHz, one pole) are a typical scope's.
+- The AC coupling's corner (10 Hz), its bandwidth (100 MHz) and the bandwidth limit (20 MHz) are a typical scope's, each one pole.
 - Averaging takes every tone as locked to the trigger, so none averages away.
 </div>
 

@@ -13,10 +13,14 @@ import {
   boxH, circ, customDcFunction, customDcValue, elecExtra, elecNoiseRms, elecPsdAt, isDet, isLaser, SCOPE_MEAS, line,
   partner, portList, scopeExt, scopeRun, scopeSignals, signalOf, solve, specSignal, wireLate, elecPortNames, ELEC
 } from '../engines/elec.js';
-import { lockNow, loopOf, loopSystem } from '../engines/loop.js';
+import { lockNow, lockRun, loopOf, loopSystem } from '../engines/loop.js';
+import { LOCK_ID } from '../state/clock.js';
+import { sayText, setProp } from './say.js';
 import { INST } from './instruments.js';
 import { playing } from './sweeps.js';
-import { driveSection } from './drives.js';
+import { driveSection, setView } from './drives.js';
+import { tracesWhen, whenSaid } from './when.js';
+import { setMark } from './say.js';
 import { helpLine, bindSync, panel, param, propTable, readRow, selectField, textField } from './panel.js';
 import { h } from '../../../shared/ui/dom.js';
 import { readoutBox, partnerSection } from './panels.js';
@@ -162,7 +166,7 @@ function elecDraw(el, sel) {
   const used = portsInUse(), r = portR(1.0), names = elecPortNames(K);
   // which ports are named on the bench: any on a side with more than one, and any not plainly "in" or "out"
   const named = (P, i) => ports.filter(Q => Q.elec === P.elec).length > 1 || !['in', 'out'].includes(names[i]);
-  const fs = clamp(1.7 * s, 8, 11);
+  const fs = PORT_PX;
   // (a compact instrument's names clear of its connectors, which drawNetBody draws this far out, px: over one a short name is lost)
   const conn = el.compact && F.T ? (1.25 + Math.min(3, F.T.D * 0.08)) * s : 0;
   // the ports and their names, in the tool's own colours whatever the part's (render.js untinted)
@@ -222,9 +226,32 @@ function elecPanelFor(el) {
     'Drag from an output to an input to wire them; an output can feed several inputs, an input takes one wire.' +
     (el.kind === 'node' ? ' A node is one point on the wiring: wire an output into it, then draw as many wires out of it as you like (drag from its centre dot; drag its ring to move it). It hands on what reaches it unchanged. Its name shows only when it is selected.' : el.kind === 'thru' ? ' A feedthrough has one connector: wire an output into it on either tab, and draw as many wires out of it as you like on both.' : '')));
   panel.append(...driveSection(el));
-  instrumentSection(el);
   panel.append(readoutBox('elec'));
   if (el.kind === 'servo') servoPlots(el);
+}
+/* beside the line that says whether a servo holds (engines/elec.js servoSays): its lock played from the servo engaging, in Slow
+   motion. There with a run to play; not while sweeps play, each step of which stands where its own loop ends */
+function servoHead(el, head) {
+  const watch = h('button', { class: 'rt-btn', type: 'button', onclick: () => setView('slow', LOCK_ID) }, 'Watch it lock');
+  const row = h('div', { class: 'rt-servohead' });
+  head.replaceWith(row); row.append(head, watch);
+  bindSync(watch, () => {
+    const Sys = loopSystem(), there = el.lock !== 'off' && !!Sys && Sys.servos.includes(el) && !!lockRun();
+    setProp(watch, 'hidden', !there); setProp(watch, 'disabled', playing.size > 0);
+    setProp(watch, 'title', playing.size ? 'Pause the sweeps to watch it: while they play, each step is shown where its loop ends' : 'Plays the run its loop was solved over, from the servo engaging to where it ends, in Slow motion');
+  });
+}
+/* an electro-optic modulator with a signal wired to it and its own sine going on under it: said under its name, with a way to turn
+   that off (its depth 0). An AOM's own drive is what the signal on its rf input sets the strength of, not one beside it */
+function ownDrive(el) {
+  if (el.type !== 'eom' && !(el.type === 'fcomp' && el.kind === 'eom')) return;
+  const says = h('p', { class: 'rt-headline' }), off = h('button', { class: 'rt-btn', type: 'button', title: 'Sets its Depth to 0, so that the signal on its mod input alone drives it', onclick: () => { checkpoint(); el.beta = 0; changed(false); } }, 'Turn it off');
+  const row = h('div', { class: 'rt-servohead', hidden: true }, says, off);
+  bindSync(row, () => {
+    const on = el.beta > 0 && el.fm > 0 && (project.fibres || []).some(F => F.wire && (F.a[0] === el.id || F.b[0] === el.id));
+    setProp(row, 'hidden', !on); if (on) sayText(says, 'Its own drive, ' + fmtHz(el.fm * 1e6) + ', acts too');
+  });
+  panel.append(row);
 }
 /* a servo's loop drawn: the error and the output through the run, and the loop's gain against frequency */
 const SERVO_CH = ['#db3550', '#0092b2'];
@@ -420,7 +447,7 @@ function scopeMeasRows(el, ch) {
 }
 function drawScope(cv, el) {
   const chans = scopeInputs(cv, el);
-  const drew = INST.scope(cv, chans, { mode: el.mode, span: el.span, trig: el.trig, tlev: el.tlev, tsrc: el.tsrc, ext: el.tsrc === 'ext' ? scopeExt(el) : null, run: scopeRun(el), tmode: el.tmode, hpos: el.hpos, ch: [{ vdiv: el.v1div, off: el.v1off }, { vdiv: el.v2div, off: el.v2off }],
+  const drew = INST.scope(cv, chans, { xy: el.xy === 'xy', mode: el.mode, span: el.span, trig: el.trig, tlev: el.tlev, tsrc: el.tsrc, ext: el.tsrc === 'ext' ? scopeExt(el) : null, run: scopeRun(el), tmode: el.tmode, hpos: el.hpos, ch: [{ vdiv: el.v1div, off: el.v1off }, { vdiv: el.v2div, off: el.v2off }],
     share: playing.size && cv._share !== undefined ? cv._share : null }, el.name, () => drawScope(cv, el));
   cv.classList.toggle('rt-late', cv._late === 'all');
   return drew;
@@ -429,30 +456,38 @@ export function drawSpectrum(cv, el) {
   cv.classList.toggle('rt-late', wireLate(el, 0));
   return INST.spectrum(cv, specSignal(el).S, { scale: el.scale, fmin: el.fmin, fmax: el.fmax, rbw: el.rbw, dbdiv: el.dbdiv, ref: el.ref }, el.name);
 }
+/* first in the panel, over its place and its settings (ui/panel.js) */
 function instrumentSection(el) {
   if (el.kind !== 'scope' && el.kind !== 'spec') return;
-  const cv = h('canvas', { height: '170', style: 'width:100%;display:block;margin-top:0.5rem' });
-  panel.append(h('h3', null, el.kind === 'scope' ? 'Traces' : 'Spectrum'), cv, plotSaveRow(cv));
+  const cv = h('canvas', { height: '170', style: 'width:100%;display:block;margin-top:0.5rem', 'aria-label': el.kind === 'scope' ? 'Its traces' : 'Its spectrum' });
+  const head = h('h3', null, el.kind === 'scope' ? 'Traces' : 'Spectrum');
+  panel.append(head, cv, plotSaveRow(cv));
   const nums = h('div', { class: 'rt-readout', 'data-scope-meas': '' });
   if (el.kind === 'scope') panel.append(nums);
   let sig = '';
   bindSync(cv, () => {
-    if (el.kind !== 'scope') { drawSpectrum(cv, el); return; }
+    if (el.kind !== 'scope') { drawSpectrum(cv, el); setMark(head, 'data-when', wireLate(el, 0) ? whenSaid(tracesWhen(false, true)) : ''); return; }
     drawScope(cv, el);
-    const rows = scopeMeasRows(el, scopeInputs(cv, el).map(q => q.S)).map(q => (wireLate(el) ? [...q, true] : q)), s2 = JSON.stringify(rows);
+    // (which moment they are of, where drives move the light: shown after the section's name, by which its fold is kept)
+    setMark(head, 'data-when', whenSaid(tracesWhen(!!cv._roll, cv._late === 'all')));
+    const CH = scopeInputs(cv, el), box = cv.closest('.rt-panel');
+    // (its channels' boxes in what each carries, for "300 mV" typed there)
+    if (box) for (const i of box.querySelectorAll('input[data-path^="v1"], input[data-path^="v2"]')) i.dataset.unit = ((CH[+i.dataset.path[1] - 1] || {}).S || {}).unit || 'V';
+    const rows = scopeMeasRows(el, CH.map(q => q.S)).map(q => (wireLate(el) ? [...q, true] : q)), s2 = JSON.stringify(rows);
     if (s2 === sig) return;
     sig = s2; nums.hidden = !rows.length;
     nums.replaceChildren(h('dl', null, ...rows.flatMap(([a, b, late]) => [h('dt', null, a), h('dd', late ? { class: 'rt-late' } : null, b)])));
   });
   panel.append(helpLine(el.kind === 'scope' ? 'Channel 1 red, channel 2 blue, each on its own scale.' : 'Each tone a peak at its rms level, over the noise.', [el.kind === 'scope'
-    ? 'Channel 1 red, channel 2 blue, each on its own scale (channel 1’s on the left, channel 2’s down the right), set as so much a division about an offset (the level at the centre line) or 0 for auto; a band of ±1σ for its noise up to 100 MHz, and a lighter band where a tone is too fast for the span. Normal shows the steady waveform, time starting where the generators’ cycles start; Roll shows the level as the sweeps play, over the last span of their clock (10 s on auto), flat with its bands when nothing changes.'
+    ? 'Channel 1 red, channel 2 blue, each on its own scale (channel 1’s on the left, channel 2’s down the right), channel 1 in the upper half and channel 2 in the lower while both scales are auto; or both on one scale where they are of a size. A scale is set as so much a division about an offset (the level at the centre line) or 0 for auto; a band of ±1σ for its noise up to 100 MHz, and a lighter band where a tone is too fast for the span. Normal shows the steady waveform, time starting where the generators’ cycles start; Roll shows the level as the sweeps play, over the last span of their clock (10 s on auto), flat with its bands when nothing changes. With Display on XY channel 2 is drawn against channel 1 over the same span.'
     : 'Each tone a peak at its rms level, over the noise in the resolution bandwidth (the noise density times it), in dB of a volt; both axes auto (0) or set.'], 'note', 'margin-top:0.35rem'));
 }
 /* ---------- the optical parts' electrical side, on the bench and in their panels ---------- */
+const PORT_PX = 11;                              // a port's name on the bench
 function elecDrawExtras(el) {
   const X = elecExtra(el);
   if (!X.length) return;
-  const base = portsOf(el).length - X.length, used = portsInUse(), r = portR(1.0);
+  const base = portsOf(el).length - X.length, used = portsInUse(), r = portR(1.0), X_AT = X.map((P, k) => portWorld(el, base + k));
   X.forEach((P, k) => {
     const Q = portWorld(el, base + k), on = used.has(pkey(el.id, base + k));
     ctx.beginPath(); ctx.arc(sx(Q.x), sy(Q.y), r, 0, 2 * Math.PI);
@@ -460,10 +495,13 @@ function elecDrawExtras(el) {
     keepOffLabel({ x: sx(Q.x) - r - 1, y: sy(Q.y) - r - 1, w: 2 * r + 2, h: 2 * r + 2 });                      // the part's name keeps off the port
     // its name beside it, outside the part, upright
     if ((V().scale > 2.2 || (figure && figure.ports === true)) && !(figure && figure.ports === false)) {
-      ctx.save(); ctx.font = clamp(1.7 * V().scale, 8, 11) + 'px ' + getCss('--jek-mono'); ctx.fillStyle = INK;
+      ctx.save(); ctx.font = PORT_PX + 'px ' + getCss('--jek-mono'); ctx.fillStyle = INK;
       const side = Math.abs(Q.dx) > 0.3, X = sx(Q.x), Y = sy(Q.y);
       ctx.textAlign = side ? (Q.dx > 0 ? 'left' : 'right') : 'left'; ctx.textBaseline = side ? 'bottom' : 'middle';
-      const tx = side ? X + Q.dx * (r + 3) : X + r + 3, ty = side ? Y - 3 : Y - Q.dy * (r + 4), tw = ctx.measureText(P.name).width, fs = parseFloat(ctx.font);
+      const tx = side ? X + Q.dx * (r + 3) : X + r + 3, tw = ctx.measureText(P.name).width, fs = parseFloat(ctx.font);
+      // (over its own port; of several close together, a mirror's tip, piezo and turn, the lowest one's under it and one between beside it)
+      const near = q => side && Math.abs(sx(q.x) - X) < 30 && Math.abs(sy(q.y) - Y) < 2 * PORT_PX + 3, above = X_AT.some(q => near(q) && sy(q.y) < Y - 1), below = X_AT.some(q => near(q) && sy(q.y) > Y + 1);
+      const ty = side ? Y + (!above ? -3 : below ? fs / 2 : 3 + fs) : Y - Q.dy * (r + 4);
       ctx.fillText(P.name, tx, ty);
       keepOffLabel({ x: ctx.textAlign === 'right' ? tx - tw : tx, y: side ? ty - fs : ty - fs / 2, w: tw, h: fs + 1 });   // the part's name steps out of its way
       ctx.restore();
@@ -596,7 +634,8 @@ export const ELEC_UI = {
   drawExtras: elecDrawExtras,
   drawChopper: elecDrawChopper,
   chopperPanel: elecChopperPanel,
-  opticPanel: elecOpticPanel,
+  opticPanel: elecOpticPanel, servoHead, ownDrive,
+  instrument: instrumentSection,
   api: {
   signal(name, j) {
     const el = project.elements.find(e => e.name === name);

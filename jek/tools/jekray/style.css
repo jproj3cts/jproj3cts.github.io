@@ -32,7 +32,7 @@
   .rt-viewswitch .play { width: 1.9rem; padding: 0; font-size: 0.6rem; border-right: 1px solid rgba(0,0,0,0.12); }
   .rt-viewswitch.high { bottom: 2rem; }
   .rt-viewswitch.up2 { bottom: 4rem; }
-  .rt-viewswitch .said { position: absolute; right: 0; bottom: 100%; display: flex; gap: 0.8rem; align-items: center; padding: 0.2rem 0.6rem; white-space: nowrap; font-size: 0.72rem; background: inherit; }
+  .rt-viewswitch .said { position: absolute; right: 0; bottom: 100%; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.2rem 0.8rem; align-items: center; width: max-content; box-sizing: border-box; padding: 0.2rem 0.6rem; font-size: 0.72rem; color: var(--jek-ink); background: var(--rt-chip); }
   .rt-viewswitch .said[hidden], .rt-viewswitch .said label[hidden] { display: none; }
   .rt-viewswitch .said select { font: inherit; padding: 0.05rem 0.2rem; max-width: 14rem; }
   .rt-lightswitch .list { position: absolute; right: 0; bottom: 100%; display: flex; flex-direction: column; min-width: 100%; box-shadow: 0 2px 10px rgba(0,0,0,0.3); }
@@ -135,7 +135,7 @@
   .rt-dropup .rt-dropmenu { top: auto; bottom: calc(100% + 4px); min-width: 13rem; }
   .rt-dropup .rt-dropmenu[hidden] { display: none !important; }   /* the workspaces sit outside .rt-wrap, whose rule hides [hidden] there */
 
-  .rt-beta { display: inline-block; margin-left: 0.4rem; padding: 0.05rem 0.4rem; border-radius: 2px; background: var(--jek-orange); color: #ffffff; font-size: 0.66rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; vertical-align: 0.1em; }
+  .rt-beta { display: inline-block; margin-left: 0.4rem; padding: 0.05rem 0.4rem; border-radius: 2px; background: var(--jek-orange); color: var(--rt-on-orange); font-size: 0.66rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; vertical-align: 0.1em; }
 
   .rt-card { display: flex; flex-direction: column; padding: 0; overflow: hidden; text-align: left; font: inherit; color: var(--jek-ink); background: var(--jek-panel); border: 1px solid var(--jek-line); border-radius: 2px; cursor: pointer; transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s; }
   .rt-card:hover, .rt-card:focus-visible { border-color: var(--jek-cyan); box-shadow: 0 4px 14px rgba(0,0,0,0.12); transform: translateY(-1px); outline: none; }
@@ -157,7 +157,7 @@
     font: 600 0.75rem var(--jek-sans); color: var(--rt-over-ink); background: var(--rt-over); border: 1px solid var(--rt-over-line); border-right: 0; border-radius: 6px 0 0 6px; box-shadow: -2px 0 6px rgba(0,0,0,0.12); cursor: pointer; }
   .rt-stage.v3d .rt-panelsback { top: max(var(--rt-top, 0px) + 9.8rem, 50% - 1rem); }      /* below the 3D view's cube; there is no minimap there */
   .rt-panelsback[hidden] { display: none; }
-  .rt-panelsback:hover, .rt-panelsback:focus-visible { color: #fff; background: var(--jek-cyan); border-color: var(--jek-cyan); outline: none; }
+  .rt-panelsback:hover, .rt-panelsback:focus-visible { color: #fff; background: var(--rt-teal); border-color: var(--rt-teal); outline: none; }
   .rt-panelsback .chev { width: 8px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   .rt-stage canvas.rt-minimap { position: absolute; right: 0.6rem; bottom: 2.9rem; width: 180px; height: 120px; border: 1px solid var(--rt-over-line);
     border-radius: 2px; background: var(--rt-over); cursor: pointer; touch-action: none; display: block; z-index: 3; transition: opacity 0.2s ease, visibility 0s; }
@@ -165,7 +165,7 @@
   .rt-stage canvas.rt-minimap.rt-away { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 0.2s ease, visibility 0s 0.2s; }
   .rt-mapback { position: absolute; right: 0.6rem; bottom: 2.9rem; z-index: 3; height: 1.6rem; margin: 0; padding: 0 0.55rem; font: 600 0.72rem var(--jek-sans); color: var(--rt-over-ink); background: var(--rt-over); border: 1px solid var(--rt-over-line); border-radius: 2px; cursor: pointer; }
   .rt-mapback[hidden], .rt-stage.v3d .rt-mapback { display: none; }
-  .rt-mapback:hover, .rt-mapback:focus-visible { color: #fff; background: var(--jek-cyan); border-color: var(--jek-cyan); outline: none; }
+  .rt-mapback:hover, .rt-mapback:focus-visible { color: #fff; background: var(--rt-teal); border-color: var(--rt-teal); outline: none; }
   body.rt-embed .rt-mapback { bottom: 6.1rem; }
   @media (prefers-reduced-motion: reduce) { .rt-stage canvas.rt-minimap, .rt-stage canvas.rt-minimap.rt-away { transition: none; } }
   /* (over the tabs and the light and view switches along the foot, the scale and the pointer's x and y) */
@@ -179,7 +179,7 @@
   .rt-measurebar button.on { background: var(--rt-surface); color: var(--jek-ink); box-shadow: inset 0 -2px 0 var(--jek-cyan); }
   .rt-addrow { flex: 1 1 0; flex-wrap: nowrap; min-width: 13.5rem; }   /* the palette switch and More always fit; Import wraps below on a phone */
   .rt-palette { display: flex; flex-wrap: nowrap; gap: 0.35rem; min-width: 0; overflow: hidden; }
-  .rt-btn.palette { color: #fff; background: var(--jek-orange); border-color: var(--jek-orange); }
+  .rt-btn.palette { color: var(--rt-on-orange); background: var(--jek-orange); border-color: var(--jek-orange); }
   .rt-btn.palette:hover { background: #d9602f; border-color: #d9602f; }
   /* the fibre palette in the site's red, so which set of parts is showing is plain at a glance */
   .rt-btn.palette.fibre { background: var(--jek-red); border-color: var(--jek-red); }
@@ -272,11 +272,11 @@
     background: var(--jek-panel); color: var(--jek-ink-soft); cursor: pointer;
   }
   .rt-sync[hidden] { display: none; }
-  .rt-sync:hover { color: #fff; background: var(--jek-cyan); border-color: var(--jek-cyan); }
+  .rt-sync:hover { color: #fff; background: var(--rt-teal); border-color: var(--rt-teal); }
   .rt-sync:focus-visible { outline: none; box-shadow: var(--jek-focus); }
   .rt-sync.rt-freeze { opacity: 0.55; }
   .rt-plot:hover .rt-sync.rt-freeze, .rt-sync.rt-freeze:focus-visible { opacity: 1; }
-  .rt-sync.rt-freeze[aria-pressed=true] { opacity: 1; color: #fff; background: var(--jek-cyan); border-color: var(--jek-cyan); }
+  .rt-sync.rt-freeze[aria-pressed=true] { opacity: 1; color: #fff; background: var(--rt-teal); border-color: var(--rt-teal); }
 
   .rt-rows > .rt-f > .rt-lab { display: contents; }
 
@@ -348,7 +348,12 @@
   .rt-actions-even > .rt-btn[data-short] { font-size: 0; }
   .rt-actions-even > .rt-btn[data-short]::before { content: attr(data-short); font-size: 0.875rem; }
   /* what a part reads now, under its name (panel.js) */
+  /* which moment a scope's traces are of, after the section's name (ui/when.js) */
+  .rt-sech[data-when]::after { content: attr(data-when); margin-left: -0.3rem; font-weight: 400; color: var(--jek-ink-soft); }
   .rt-panel p.rt-headline { margin: 0.35rem 0 0.2rem; font-size: 0.9rem; font-weight: 600; color: var(--jek-ink); font-variant-numeric: tabular-nums; }
+  .rt-servohead { display: flex; align-items: baseline; justify-content: space-between; gap: 0.6rem; }
+  .rt-servohead[hidden] { display: none; }
+  .rt-servohead > .rt-btn { flex: none; }
   /* the Position section: two rows of three, each number with its name over it (panel.js paramGrid) */
   .rt-rows > .rt-f.rt-pgridf { display: block; }
   .rt-pgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 0.5rem; }
@@ -405,8 +410,8 @@
     font-size: 1.05rem; line-height: 1; font-weight: 400; color: var(--jek-ink-soft); opacity: 0.45; border-radius: 2px;
   }
   .rt-sweep-toggle:hover, .rt-sweep-toggle:focus-visible { opacity: 1; color: var(--jek-cyan-dark); background: var(--jek-well); }
-  .rt-sweep-toggle.on { opacity: 1; color: #fff; background: var(--jek-cyan); }
-  .rt-sweep-toggle.on:hover { background: var(--jek-cyan-dark); color: #fff; }
+  .rt-sweep-toggle.on { opacity: 1; color: #fff; background: var(--rt-teal); }
+  .rt-sweep-toggle.on:hover { background: var(--rt-teal-hover); color: #fff; }
   .rt-sweep-sum { display: flex; align-items: center; gap: 0.5rem; }
   .rt-sweep-sum .rt-play { width: 3.4rem; padding: 0.15rem 0; font-size: 0.75rem; }
   .rt-sweep-line {
@@ -478,12 +483,12 @@
     font-size: 0.8125rem;
     font-weight: 600;
     color: #fff;
-    background: var(--jek-cyan);
+    background: var(--rt-teal);
     border: none;
     border-radius: 2px;
     cursor: pointer;
   }
-  .rt-play:hover { background: var(--jek-cyan-dark); }
+  .rt-play:hover { background: var(--rt-teal-hover); }
   .rt-play[aria-pressed="true"] { background: var(--jek-ink); color: var(--rt-surface); }   /* (on the dark theme the ink is pale: its words take the surface's colour) */
   .rt-play:focus-visible { outline: none; box-shadow: var(--jek-focus); }
 
@@ -525,8 +530,9 @@
   .rt-plrow.hid .nm { opacity: 0.5; }
   .rt-plrow.sup .nm { opacity: 0.6; text-decoration: line-through; }
   .rt-plrow.sup .swatch { opacity: 0.4; }
-  .rt-plrow .rt-eye { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 1.6rem; height: 1.4rem; padding: 0; border: 0; background: none; color: var(--jek-ink-soft); cursor: pointer; opacity: 0; }
+  .rt-plrow .rt-eye { flex: none; display: inline-flex; align-items: center; justify-content: center; position: relative; width: 1.6rem; height: 1.4rem; padding: 0; border: 0; background: none; color: var(--jek-ink-soft); cursor: pointer; opacity: 0; }
   .rt-plrow:hover .rt-eye, .rt-plrow:focus-within .rt-eye, .rt-plrow .rt-eye.off, .rt-plrow .rt-eye:focus-visible { opacity: 1; }
+  .rt-plrow .rt-eye::after { content: ''; position: absolute; inset: -2px 0; }
   .rt-plrow .rt-eye:hover { color: var(--jek-ink); }
   .rt-plrow .rt-eye.off { color: var(--rt-caution); }
   .rt-plrow .rt-eye svg { display: block; width: 15px; height: 15px; }
@@ -704,7 +710,7 @@
   /* black, as the site's bar: the main action, belonging to no palette (their colours mean them) */
   .rt-app .rt-toolbar .rt-menubar #btnSweeps.rt-mbar { padding-right: 0; }          /* (the count's room, most of it the button's own padding) */
   .rt-swcount { display: inline-block; width: 1.15rem; margin-left: 0.15rem; text-align: left; white-space: nowrap; font-size: 0.62rem; }
-  #btnSweeps.playing { color: #fff; background: var(--jek-cyan); border-color: var(--jek-cyan); }
+  #btnSweeps.playing { color: #fff; background: var(--rt-teal); border-color: var(--rt-teal); }
   /* centred on the page when it clears both sides (ui/tours.js centreName) */
   @media (min-width: 961px) {
 
@@ -723,14 +729,14 @@
   .rt-cmdbox input:focus { outline: none; border-color: var(--jek-cyan); box-shadow: var(--jek-focus); }
   .rt-cmd ul { list-style: none; margin: 0; padding: 0.3rem 0; max-height: min(26rem, 60vh); overflow-y: auto; }
   .rt-cmd li { display: flex; align-items: center; gap: 0.6rem; padding: 0.38rem 0.8rem; font-size: 0.85rem; cursor: pointer; }
-  .rt-cmd li.at { background: var(--jek-cyan); color: #fff; }
+  .rt-cmd li.at { background: var(--rt-teal); color: #fff; }
   .rt-cmd li.off { opacity: 0.45; cursor: default; }
   .rt-cmd li.off.at { background: var(--jek-well); color: var(--jek-ink); }
   .rt-cmdpath { flex: none; min-width: 7.5rem; font-size: 0.75rem; color: var(--jek-ink-soft); }
   .rt-cmdname { flex: 1; min-width: 0; }
   .rt-cmd .k { flex: none; font: 0.75rem var(--jek-mono); color: var(--jek-ink-soft); }
   .rt-cmd li.at .rt-cmdpath, .rt-cmd li.at .k { color: rgba(255,255,255,0.85); }
-  .rt-cmdneed { flex: none; padding: 0 0.4em; border-radius: 0.6em; font: 700 0.66rem/1.5 var(--jek-sans); color: #fff; background: var(--jek-orange, #f47742); }
+  .rt-cmdneed { flex: none; padding: 0 0.4em; border-radius: 0.6em; font: 700 0.66rem/1.5 var(--jek-sans); color: var(--rt-on-orange); background: var(--jek-orange, #f47742); }
   .rt-cmdneed.acct { background: var(--jek-cyan-dark, #007893); }
   .rt-cmd li.rt-cmdnone { color: var(--jek-ink-soft); cursor: default; }
 
@@ -755,7 +761,7 @@
   .rt-swatch.auto { background: linear-gradient(135deg, #f6f4ef 0 50%, #2c3439 50% 100%); }
   .rt-swatch { flex: none; width: 14px; height: 14px; border: 1px solid var(--jek-line-2); border-radius: 2px; box-sizing: border-box; }
   .rt-imenu .rt-swatchrow { display: flex; align-items: center; gap: 0.55rem; padding: 0.3rem 0.9rem 0.3rem 0.6rem; font: 400 0.8125rem/1.35 var(--jek-sans); color: var(--jek-ink); cursor: pointer; white-space: nowrap; }
-  .rt-imenu .rt-swatchrow:hover { background: var(--jek-cyan); color: #fff; }
+  .rt-imenu .rt-swatchrow:hover { background: var(--rt-teal); color: #fff; }
   .rt-swatchpick { width: 1.8rem; height: 1.3rem; padding: 0; border: 1px solid var(--jek-line-2); border-radius: 2px; background: none; cursor: pointer; }
 
   /* the parts picker, under + Add part */
@@ -920,12 +926,12 @@
   .rt-orderrow label { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.85rem; font-weight: 600; }
   .rt-orderrow .rt-order-qty { width: 4.2rem; }
   .rt-orderrow .note { flex-basis: 100%; margin: 0; }
-  .rt-btn.rt-order { background: var(--jek-orange, #f07e26); border-color: var(--jek-orange, #f07e26); color: #fff; font-weight: 700; }
+  .rt-btn.rt-order { background: var(--jek-orange, #f07e26); border-color: var(--jek-orange, #f07e26); color: var(--rt-on-orange); font-weight: 700; }
   .rt-btn.rt-order:hover { background: #d96a14; border-color: #d96a14; }
   .rt-btn.rt-order:disabled { opacity: 0.6; }
   .rt-orderrow .rt-orderadd { margin-left: 0.4rem; }
   .rt-cartbtn { text-decoration: none; display: inline-flex; align-items: center; gap: 0.35rem; }
-  .rt-cartcount { background: var(--jek-orange, #f07e26); color: #fff; border-radius: 999px; font-size: 0.72rem; font-weight: 700; min-width: 1.15rem; padding: 0 0.32rem; line-height: 1.15rem; text-align: center; }
+  .rt-cartcount { background: var(--jek-orange, #f07e26); color: var(--rt-on-orange); border-radius: 999px; font-size: 0.72rem; font-weight: 700; min-width: 1.15rem; padding: 0 0.32rem; line-height: 1.15rem; text-align: center; }
 
   /* the maker's view of a graded-index lens's bands */
   .rt-grin-rings { width: 100%; margin-top: 0.4rem; border-collapse: collapse; font-size: 0.78rem; font-variant-numeric: tabular-nums; }
@@ -1423,7 +1429,6 @@
     .rt-swbusy > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; font-size: 0.7rem; line-height: 1.1; }
     .rt-swbusy > .rt-pbar { display: none; }
     #swPlayList { overflow-x: auto; }
-    #swPlayList .rt-swtable { min-width: 40rem; }
   }
   /* its settings a row each, as a part's panel has them (.rt-pt): the name, soft, beside its value, plain text until
      pointed at, a line under each row */
@@ -1477,58 +1482,74 @@
   .rt-swtable { width: 100%; border-collapse: collapse; font-size: 0.875rem; font-variant-numeric: tabular-nums; }
   .rt-swtable th { white-space: nowrap; text-align: right; font-size: 0.8125rem; font-weight: 700; color: var(--jek-ink); padding: 0.1rem 0.3rem 0.25rem; border-bottom: 1px solid var(--jek-line-2); }
   .rt-swtable th:nth-child(2), .rt-swtable th:nth-child(6), .rt-swtable th:nth-child(9) { text-align: left; }
-  .rt-swtable td { padding: 0.1rem 0.2rem; vertical-align: middle; border-bottom: 1px solid var(--jek-line); height: 1.7rem; }
-  .rt-swtable td:first-child { width: 1.8rem; padding-left: 0; }
+  .rt-swtable td { padding: 0.1rem 0.1875rem; vertical-align: middle; border-bottom: 1px solid var(--jek-line); height: 1.7rem; }
   .rt-swtable td:first-child > * { width: 1.6rem; min-width: 0; height: 1.4rem; padding: 0; }
-  .rt-swtable td input, .rt-swtable td select { width: 100%; min-width: 3.3rem; box-sizing: border-box; }
-  /* From and To: ten figures wide, whatever is typed, so no column moves under the pointer (ui/sweeps-window.js) */
-  .rt-swtable td:nth-child(3) input[type=text], .rt-swtable td:nth-child(4) input[type=text] { width: calc(10ch + 0.6rem + 4px); text-overflow: ellipsis; }
-  .rt-swtable td.rt-swname { max-width: 14rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--jek-ink-soft); }
+  .rt-swtable td input, .rt-swtable td select { width: 100%; min-width: 0; box-sizing: border-box; }
+  .rt-swtable td.rt-swname { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--jek-ink-soft); }
   .rt-swtable td.rt-swname b { font-weight: 600; color: var(--jek-ink); margin-right: 0.35rem; }
   /* the part's bench tab, on a line of its own (only with several tabs) */
   .rt-swtable .rt-swtab { display: block; font-size: 0.75rem; line-height: 1.1; white-space: normal; overflow-wrap: anywhere; color: var(--jek-ink-soft); }
   .rt-swtable .rt-swunit { color: var(--jek-ink-soft); font-size: 0.8125rem; }
-  .rt-swtable td.rt-swslider { min-width: 4.5rem; }
   .rt-swtable .rt-swat { display: block; font-size: 0.75rem; line-height: 0.85rem; text-align: center; white-space: nowrap; color: var(--jek-ink-soft); }      /* over the slider: the row has no width to spare */
   .rt-swtable td.rt-swslider input { display: block; width: 100%; min-width: 0; height: 0.8rem; margin: 0; accent-color: var(--jek-cyan); }
   /* (kept in view at the right where long values make the table wider than the dock) */
-  .rt-swtable td.rt-swacts { white-space: nowrap; width: 1%; text-align: right; position: sticky; right: -0.7rem; background: var(--jek-panel); }
+  .rt-swtable td.rt-swacts { white-space: nowrap; text-align: right; position: sticky; right: -0.7rem; background: var(--jek-panel); }
   .rt-swtable .rt-swicon { width: 1.5rem; height: 1.5rem; padding: 0; margin-left: 0.1rem; font-size: 0.8rem; background: transparent; border-color: transparent; color: var(--jek-ink-soft); }
   #swPlayList { container-type: inline-size; }
-  @container (max-width: 52rem) {
+  /* Its columns are of set widths, in rem, and the setting's name has what is left: nothing typed, no font (one that comes
+     in late, or another in its place) and no figure on show moves a column under the pointer. From and To: ten figures at
+     0.875rem (a figure is 0.6 of its size); a longer number, a cavity mirror's 250.0002302, is set smaller, no wider.
+     All in sixteenths of a rem, whole pixels: a box of 54.4 px with 0.8 px of padding is a pixel short of itself in some
+     versions of Chromium, which round its two sides apart, and its number then counts as cut */
+  #swPlayList { --c1: 1.875rem; --c34: 6.5rem; --c5: 3.75rem; --c6: 5.875rem; --c7: 3.875rem; --c8: 4.25rem; --c9: 8rem; --c10: 3.75rem; }
+  .rt-swtable { table-layout: fixed; }
+  .rt-swtable th:nth-child(1) { width: var(--c1); } .rt-swtable th:nth-child(3), .rt-swtable th:nth-child(4) { width: var(--c34); }
+  .rt-swtable th:nth-child(5) { width: var(--c5); } .rt-swtable th:nth-child(6) { width: var(--c6); } .rt-swtable th:nth-child(7) { width: var(--c7); }
+  .rt-swtable th:nth-child(8) { width: var(--c8); } .rt-swtable th:nth-child(9) { width: var(--c9); } .rt-swtable th:nth-child(10) { width: var(--c10); }
+  .rt-swtable th { overflow: hidden; }
+  .rt-swtable td.rt-swslider { overflow: hidden; }
+  .rt-swtable td:first-child { padding-left: 0; }
+  .rt-swtable td input[type=text] { text-overflow: ellipsis; }
+  .rt-swtable td input[type=text].rt-long { font-size: min(0.75rem, calc(8.4rem / var(--ch))) !important; padding: 0 0.0625rem; }
+  /* (Hz and Phase, narrower, the same: from five figures on, each as large as its box takes) */
+  .rt-swtable td:nth-child(7) input[type=text], .rt-swtable td:nth-child(8) input[type=text] { padding: 0 0.125rem !important; font-size: min(0.875rem, calc(4.3rem / var(--ch, 1))) !important; }
+  .rt-swtable td:nth-child(8) input[type=text] { font-size: min(0.875rem, calc(5.1rem / var(--ch, 1))) !important; }
+  @container (max-width: 62rem) {
+    #swPlayList .rt-swtable { --c34: 6.125rem; --c5: 3.3125rem; --c6: 5.625rem; --c7: 3.5rem; --c8: 4rem; --c9: 3.75rem; --c10: 3.625rem; }
     .rt-swtable th { padding: 0.1rem 0.2rem 0.25rem; }
-    .rt-swtable td.rt-swslider { min-width: 2.8rem; }
-    .rt-swtable td.rt-swname { width: 100%; min-width: 7rem; white-space: normal; line-height: 1.2; }        /* on two lines, not cut */
-    .rt-swtable td input[type=text]:not(:placeholder-shown) { min-width: 2.2rem; }
-    .rt-swtable td:nth-child(3) input[type=text], .rt-swtable td:nth-child(4) input[type=text] { width: calc(10ch + 0.3rem + 2px); padding: 0 0.15rem; }
-    .rt-swtable td:nth-child(7) input[type=text] { width: calc(5ch + 0.3rem + 2px); padding: 0 0.15rem; }        /* Hz: 0.125 */
+    .rt-swtable td.rt-swname { white-space: normal; line-height: 1.2; }        /* the part's name over the setting's, not cut */
+    .rt-swtable td.rt-swname b { display: block; margin: 0; }
+    .rt-swtable td input[type=text] { padding: 0 0.125rem !important; }
   }
   /* a window of 1280 or 1366 px with a panel open on each side */
   @container (max-width: 43rem) {
+    #swPlayList .rt-swtable { --c1: 1.6875rem; --c34: 5.875rem; --c5: 3.125rem; --c6: 4.8125rem; --c7: 3.25rem; --c8: 3.75rem; --c9: 3.125rem; --c10: 2.8125rem; }
     .rt-swtable th { padding: 0.1rem 0.1rem 0.25rem; font-size: 0.75rem; }
-    .rt-swtable td { padding: 0.1rem 0.1rem; }
-    .rt-swtable td.rt-swname { min-width: 5.2rem; }
-    .rt-swtable td.rt-swname b { display: block; margin: 0; }
-    .rt-swtable td.rt-swslider { min-width: 2.6rem; }
-    .rt-swtable td input[type=text], .rt-swtable td select { font-size: 0.8125rem; }
-    #swPlayList td select { min-width: 4.6rem; padding: 0; }
+    .rt-swtable td { padding: 0.1rem 0.125rem; }
+    #swPlayList td select { padding: 0; }
     .rt-swtable .rt-swicon { width: 1.3rem; margin-left: 0; }
   }
   /* narrower, a laptop with both panels open: a sweep on two lines, its name, place and buttons over its numbers, each
-     named beside its box (three lines where even those have no room) */
-  @container (max-width: 38rem) {
+     named beside its box (three lines where even those have no room). Each box of a set width still, its name in the rest of its cell */
+  @container (max-width: 40rem) {
     .rt-swtable, .rt-swtable tbody { display: block; }
     .rt-swtable tr { display: flex; flex-wrap: wrap; align-items: center; column-gap: 0.5rem; padding: 0.15rem 0; border-bottom: 1px solid var(--jek-line); }
     .rt-swtable tr:first-child { display: none; }
-    .rt-swtable tr td { flex: none; display: flex; align-items: center; gap: 0.25rem; height: auto; min-height: 1.6rem; padding: 0; border: 0; order: 2; }
-    .rt-swtable td[data-name]::before { content: attr(data-name); font-size: 0.75rem; color: var(--jek-ink-soft); }
+    .rt-swtable tr td { flex: none; display: flex; align-items: center; justify-content: space-between; height: auto; min-height: 1.6rem; padding: 0; border: 0; order: 2; }
+    .rt-swtable td[data-name]::before { content: attr(data-name); flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; font-size: 0.75rem; color: var(--jek-ink-soft); }
     .rt-swtable td:nth-child(1), .rt-swtable td.rt-swname, .rt-swtable td.rt-swslider, .rt-swtable td.rt-swacts { order: 1; }
+    .rt-swtable td:nth-child(1) { width: 1.6875rem; }
     .rt-swtable td.rt-swname { display: block; flex: 1 1 0; min-width: calc(100% - 11.5rem); width: auto; max-width: none; }
     .rt-swtable td.rt-swname b { display: inline; margin-right: 0.35rem; }
     .rt-swtable td.rt-swslider { display: block; width: 4.5rem; }
-    .rt-swtable td.rt-swacts { width: auto; position: static; }
-    .rt-swtable td:nth-child(5) input[type=text], .rt-swtable td:nth-child(8) input[type=text] { width: calc(4ch + 0.3rem + 2px); min-width: 0; padding: 0 0.15rem; }
-    .rt-swtable tr.rt-swsub td { flex: 1 1 100%; }
+    .rt-swtable td.rt-swacts { width: 2.8rem; position: static; }
+    .rt-swtable td:nth-child(3) { width: 7.6875rem; } .rt-swtable td:nth-child(4) { width: 6.6875rem; } .rt-swtable td:nth-child(5) { width: 4.875rem; }
+    .rt-swtable td:nth-child(6) { width: 4.8125rem; } .rt-swtable td:nth-child(7) { width: 4.1875rem; } .rt-swtable td:nth-child(8) { width: 5.8125rem; }
+    .rt-swtable td input[type=text] { flex: none; width: 2.625rem; }
+    .rt-swtable td:nth-child(3) input[type=text], .rt-swtable td:nth-child(4) input[type=text] { width: 5.625rem; }
+    .rt-swtable td:nth-child(7) input[type=text] { width: 3.125rem; }
+    .rt-swtable td:nth-child(8) input[type=text] { width: 3.5rem; }
+    .rt-swtable tr.rt-swsub td { flex: 1 1 100%; display: block; }
     .rt-swtable tr.rt-swsub td:first-child { display: none; }
   }
   .rt-swtable .rt-swicon:hover { border-color: var(--jek-line-2); color: var(--jek-ink); }
@@ -1536,7 +1557,7 @@
   .rt-swtable tr.rt-swsub > td { padding-top: 0; font-size: 0.8125rem; color: var(--jek-ink-soft); height: auto; }
   .rt-swtable tr.rt-swsub .rt-pbar { margin-top: 0.2rem; }
   /* its numbers as a part's panel has them: plain until pointed at, boxed while typed in */
-  .rt-swtable td input[type=text] { height: 1.5rem; padding: 0 0.3rem; text-align: right; background: transparent; border: 1px solid transparent; border-radius: 2px; box-shadow: none;
+  .rt-swtable td input[type=text] { height: 1.5rem; padding: 0 0.3125rem; text-align: right; background: transparent; border: 1px solid transparent; border-radius: 2px; box-shadow: none;
     color: var(--jek-ink); font: 600 0.875rem var(--jek-mono); }
   .rt-swtable td input[type=text]::placeholder { color: var(--jek-ink-soft); font-weight: 400; }
   .rt-swtable td input[type=text]:hover { border-color: var(--jek-line-2); }
@@ -1544,15 +1565,12 @@
   .rt-swtable td select { height: 1.5rem; padding: 0 0.2rem; background: transparent; border: 1px solid transparent; border-radius: 2px; box-shadow: none; color: var(--jek-ink); font: 600 0.875rem var(--jek-sans); cursor: pointer; }
   .rt-swtable td select:hover, .rt-swtable td select:focus { background: var(--jek-well); border-color: var(--jek-line-2); outline: none; }
   .rt-tol-vars .rt-tolpm { width: 9.75rem; margin-left: 0.25rem; }
-  /* the longest waveform's name, and what stands in an empty Steps (auto), in full */
-  .rt-swtable td select { min-width: 5.2rem; }
-  .rt-swtable td input[type=text]:placeholder-shown { min-width: calc(4ch + 0.6rem + 4px); }
   /* the figures of a bench whose light is still being traced: of a moment ago (page/workers.js lightBehind) */
   /* the button for the rest of a reading in words, and the line it opens; the bench's note on its figures, folded */
   .rt-readout dd.rt-whole[hidden], .rt-readout dt[hidden] { display: none; }
   .rt-said { font-family: var(--jek-sans); overflow-wrap: break-word; min-width: 0; }
   .rt-whybtn { flex: none; align-self: center; width: 1.15rem; height: 1.15rem; margin-left: 0.4rem; padding: 0; border: 1px solid var(--jek-line); border-radius: 50%; background: none; color: var(--jek-ink-soft); font: 600 0.7rem/1 var(--jek-sans); cursor: pointer; }
-  .rt-whybtn:hover, .rt-whybtn:focus-visible, .rt-whybtn[aria-expanded="true"] { color: #fff; background: var(--jek-cyan); border-color: var(--jek-cyan); outline: none; }
+  .rt-whybtn:hover, .rt-whybtn:focus-visible, .rt-whybtn[aria-expanded="true"] { color: #fff; background: var(--rt-teal); border-color: var(--rt-teal); outline: none; }
   @media (pointer: coarse) { .rt-whybtn { width: 1.75rem; height: 1.75rem; } }
   .rt-about { margin-top: 0.4rem; font-size: 0.75rem; }
   .rt-about summary { cursor: pointer; width: fit-content; }

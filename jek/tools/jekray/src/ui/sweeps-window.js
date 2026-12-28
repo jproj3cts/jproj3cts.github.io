@@ -9,9 +9,11 @@ import {
 } from './panel.js';
 import {
   WAVES, allSweeps, playStepsOf, fieldRendered, isPlaying, paramLabel, paramNamed, pause, pauseAll,
-  playAll, studyText, sweepBack, sweepEdited, sweepFrac, sweepJob, sweepJobSaid, sweepKey, sweepLimit, sweepShowsField,
+  playAll, studyText, sweepBack, sweepEdited, sweepFrac, sweepJob, sweepJobSaid, sweepKey, sweepFieldSaid, sweepLimit, sweepShowsField,
   stoppedChanged, sweepSnap, sweepStoppedAt, sweepsByHand, swPool, swRelease, syncPhases
 } from './sweeps.js';
+import { closeupOnShow } from './closeup.js';
+import { sayText, setProp } from './say.js';
 import { fmtNum, fmtStep } from '../core/format.js';
 import { project } from '../state/project.js';
 import { benchName } from '../state/tabs.js';
@@ -98,8 +100,8 @@ function swShow(tab) {
   const dock = swDock();
   for (const b of dock.querySelectorAll('[data-swtab]')) { const on = b.dataset.swtab === tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); }
   for (const s of dock.querySelectorAll('[data-swpane]')) s.hidden = s.dataset.swpane !== tab;
-  document.getElementById('swNone').hidden = allSweeps().length > 0 || (tab === 'play' && ELEC.driveGroups().length > 0);
-  document.getElementById('swDrives').hidden = !ELEC.driveGroups().length;
+  document.getElementById('swNone').hidden = allSweeps().length > 0 || (tab === 'play' && ELEC.driveAll().length > 0);
+  document.getElementById('swDrives').hidden = !ELEC.driveAll().length;
   if (!swFilled.has(tab)) {
     swFilled.add(tab);
     if (tab === 'play') fillPlay(); else if (SW_FILL[tab]) SW_FILL[tab](!swStale.has(tab));
@@ -293,9 +295,11 @@ function fillPlay() {
       steps.firstChild.placeholder = 'auto';
       // (an end past what the setting can be is brought to its limit, and the box says so)
       const within = end => ({ get: s => s[end], set: (s, v) => { s[end] = sweepLimit(el, path, v) ?? v; } });
+      // (a range of less than a micrometre, as a cavity's mirror has, is lost in its From and To's figures: how wide it is, in nm)
+      const across = h('span', { class: 'rt-swunit' });
       const tr = h('tr', { 'data-k': key },
         h('td', null, sweepPlay(el, path, label, true)),
-        h('td', { class: 'rt-swname', title: label + u }, h('b', null, el.name), name, unit ? h('span', { class: 'rt-swunit' }, ' ' + unit) : null, tab ? h('span', { class: 'rt-swtab' }, tab) : null),
+        h('td', { class: 'rt-swname', title: label + u }, h('b', null, el.name), name, unit ? across : null, tab ? h('span', { class: 'rt-swtab' }, tab) : null),
         num(el, path, 'min', label + ': from' + u, within('min')), num(el, path, 'max', label + ': to' + u, within('max')), steps,
         h('td', null, wave), num(el, path, 'freq', label + ': frequency (Hz)', { check: v => (v > 0 && v <= 50 ? '' : 'Over 0 and up to 50') }),
         num(el, path, 'phase', label + ': phase (\u00b0)'), h('td', { class: 'rt-swslider' }, at, slider), h('td', { class: 'rt-swacts' }, rec, del));
@@ -308,7 +312,8 @@ function fillPlay() {
       sub.hidden = true;
       // (the slider, the status and the bar follow the sweep as it plays: syncPanel)
       tr._sync = () => {
-        const now = getPath(el, path);
+        const now = getPath(el, path), wide = unit === 'mm' ? Math.abs(sw.max - sw.min) * 1e6 : 0;
+        sayText(across, ' ' + unit + (wide > 0 && wide < 1000 ? ', ' + +wide.toPrecision(3) + ' nm wide' : ''));
         at.textContent = typeof now === 'number' ? fmtStep(now, (sw.max - sw.min) / playStepsOf(sw)) : swNone(path);
         if (document.activeElement !== slider) slider.value = String(Math.round(sweepFrac(el, path) * 1000));
         const r = rendering(), stop = sweepStoppedAt(el, path), slow = swSlow(el, path);
@@ -343,15 +348,16 @@ function fillPlay() {
     if (to) { e.preventDefault(); to.focus(); to.select(); }
   });
   // the bench shows the diffracted field: what Play does about it, said once for every sweep, for as long as it does
-  box._refs.push(...withRefs(() => bindSync(note, () => {
-    note.textContent = sweepShowsField() ? 'The bench shows the diffracted field: a sweep plays at once, and its field is added once every step is rendered.' : '';
-    note.hidden = !note.textContent;
-  })));
+  box._refs.push(...withRefs(() => bindSync(note, noteSay)));
   // the render workers warmed up while the sweeps are in view, so Play does not wait for them to start
   if (sweepShowsField() && swPool()) swRelease();
 }
+function noteSay() { const n = document.getElementById('swPlayNote'); if (sweepsOpen()) { sayText(n, sweepFieldSaid()); setProp(n, 'hidden', !n.textContent); } }
+/* asked at each drawing of the bench: zoomed in to the light itself, or out of it, what a sweep does is said again */
+let zoomSaid = false;
+export function sweepZoomSaid() { const z = closeupOnShow(); if (z !== zoomSaid) { zoomSaid = z; noteSay(); } }
 /* the rows of the sweeps being rendered brought up to what the bench says of it, as it is said (sweeps.js updateActivity) */
-export function sweepRowsSay() { if (sweepJob && sweepsOpen()) for (const tr of document.querySelectorAll('#swPlayList tr[data-k]')) if (tr._sync) tr._sync(); }
+export function sweepRowsSay() { noteSay(); if (sweepJob && sweepsOpen()) for (const tr of document.querySelectorAll('#swPlayList tr[data-k]')) if (tr._sync) tr._sync(); }
 /* the page's wiring for this module: done once, from boot.js, after every module is loaded */
 export function wireSweepsWindow() {
   const dock = swDock();

@@ -56,6 +56,20 @@ function fitSwitch() {
     tab.style.setProperty('--sw-at', (low ? Math.max(lo, Math.min(hi, W / 2)) : W / 2) + 'px');
   }
 }
+/* how far up from the bench's foot to draw a line of words that reaches x px from its left, h px tall: at up, or higher where
+   the switches stand in its way. They are measured again only when they have changed, not at every drawing */
+const FOOT = { key: '', boxes: [] };
+export function clearOfSwitches(x, up, h, W) {
+  if (!S) return up;
+  const on = [...S.stage.querySelectorAll('.rt-lightswitch, .rt-viewswitch .said')].filter(n => !n.hidden && !n.parentElement.hidden);
+  const key = W + on.map(n => n.className + n.style.right + n.style.maxWidth + n.textContent.length).join();
+  if (key !== FOOT.key) {
+    const R = S.stage.getBoundingClientRect();
+    FOOT.key = key; FOOT.boxes = on.map(n => n.getBoundingClientRect()).map(r => ({ left: r.left - R.left, foot: R.bottom - r.bottom, top: R.bottom - r.top })).sort((a, b) => a.foot - b.foot);
+  }
+  for (const b of FOOT.boxes) if (b.left < x && b.top > up - 6 && b.foot < up + h) up = b.top + 8;
+  return up;
+}
 /* made at the bench's first drawing, once the 2D / 3D switch it stands beside is there */
 function makeSwitch() {
   const stage = document.getElementById('stage'), tabs = document.getElementById('benchTabs');

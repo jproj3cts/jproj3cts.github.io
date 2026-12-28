@@ -27,6 +27,7 @@ export const hooks = Object.assign(appHooks, {
   partHeadline: () => '',
   // what the page is doing meanwhile
   playing: () => false,                 // a sweep is playing
+  byHand: () => false,                  // a part is being moved by hand
   sweepJob: () => null,                 // a sweep's field is being rendered
   fieldHeld: () => false,               // a sweep plays while its field is still rendered: none shown
   scatHeld: () => false,                // a sweep plays while its particles' scattering is still solved: none shown

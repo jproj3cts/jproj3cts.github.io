@@ -98,8 +98,8 @@ function swShow(tab) {
   const dock = swDock();
   for (const b of dock.querySelectorAll('[data-swtab]')) { const on = b.dataset.swtab === tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); }
   for (const s of dock.querySelectorAll('[data-swpane]')) s.hidden = s.dataset.swpane !== tab;
-  document.getElementById('swNone').hidden = allSweeps().length > 0 || (tab === 'play' && ELEC.driveGroups().length > 0);
-  document.getElementById('swDrives').hidden = !ELEC.driveGroups().length;
+  document.getElementById('swNone').hidden = allSweeps().length > 0 || (tab === 'play' && ELEC.driveAll().length > 0);
+  document.getElementById('swDrives').hidden = !ELEC.driveAll().length;
   if (!swFilled.has(tab)) {
     swFilled.add(tab);
     if (tab === 'play') fillPlay(); else if (SW_FILL[tab]) SW_FILL[tab](!swStale.has(tab));

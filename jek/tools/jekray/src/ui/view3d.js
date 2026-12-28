@@ -43,13 +43,13 @@ import { hooks } from '../core/hooks.js';
 import { BOX_FLOOR_T } from '../core/boxes.js';
 import { BOX_INK } from './boxes.js';
 import { lastTrace, loadGen, setRoll, setTip, setZ, tippable, traceKeyNow, traceOther, traceStore, traceStoreOn, zOf } from '../engines/trace.js';
-import { CLOCK } from '../state/clock.js';
 import { shownLight } from '../engines/steady.js';
+import { cycleGen, cycleLight, cycleShown } from '../engines/cycle-light.js';
 import { scatDbOf, scatFieldAt, scatReach } from '../engines/scatter-field.js';
 import {
   H, W, answering, beamPowerShare, benchBg, benchHoles, benchLight, bez, byPowerOn, fibreSegs, fibreSplit, filterColour,
   halfSize, hornShape, moveGrip, powerFade, powerTop, rayPowerShare, symbolCanvas, rayAlpha, rayDensity, rayLegs,
-  rayTops, beamSkin, requestRender, resize, bodyAhead, segPlanes, selFibre, selection, setSelFibreId, setSelection, surfPoints,
+  rayTops, beamSkin, mostShare, requestRender, resize, bodyAhead, segPlanes, selFibre, selection, setSelFibreId, setSelection, surfPoints,
   otherHalves, scatFadeOf, SC_FIELD_FADE, scatLevel, FSYM
 } from './render.js';
 import { groupOf } from './drawings.js';
@@ -3075,7 +3075,7 @@ export const V3D = (() => {
     // (filed by the trace's light and the particle's scattered field it carries: a triangle sweep's step on the way up and its
     // twin on the way down trace to the same light but each with a field of its own, and filed by the light alone the two
     // took turns, the light built again at every step of every cycle)
-    const lk = [R.boardKey, benchLight(), lightMode(), byPowerOn(), lightOf().field3d || '', picsKey(), lightOf().scale, VL.data ? VL.data.id : VL.busy ? 'b' : '-', project.tab, (volShared(VL.data && !VL.busy ? VL.data : null) || {}).top, scatVolKey()].join('|'), sig0 = traceStoreOn() ? lightSig(lastTrace) : null;
+    const lk = [R.boardKey, benchLight(), lightMode(), byPowerOn(), lightOf().field3d || '', picsKey(), lightOf().scale, VL.data ? VL.data.id : VL.busy ? 'b' : '-', project.tab, (volShared(VL.data && !VL.busy ? VL.data : null) || {}).top, scatVolKey(), cycleGen()].join('|'), sig0 = traceStoreOn() ? lightSig(lastTrace) : null;
     const sig = sig0 !== null ? sig0 + '|' + scatVolKey() : null, got = sig !== null ? lc.get(sig) : null;
     if (got && got.k === lk) { stepTouch('light3d', sig); stepClaim('light3d', sig); for (const o of got.objs) G.light.add(o); R.nRays = got.nRays; R.nBeams = got.nBeams; R.lightReused = (R.lightReused || 0) + 1; }
     else {
@@ -3137,16 +3137,18 @@ export const V3D = (() => {
   function light(box, bb) {
     const G = R.groups.light, add = !benchLight();
     const blend = add ? T.AdditiveBlending : T.NormalBlending;
-    const groups = new Map(), rays = shownLight().rays || [], byPow = byPowerOn() ? powerTop(lastTrace, project.tab) : 0;
+    const groups = new Map(), rays = shownLight().rays || [], byPow = byPowerOn() ? powerTop(lastTrace, project.tab) : 0, CL = cycleLight(shownLight());
     let segs = 0; for (const r of rays) if (r.bench === project.tab && r.pts) segs += rayLegs(r) + 1;
     const dens = rayDensity(segs), tops = rayTops(rays, project.tab);
     // a ray that meets nothing ends a little past the parts, not at the board's far edge
     const rb = box.isEmpty() ? bb : new T.Box3(new T.Vector3(Math.max(bb.min.x, box.min.x - 40), Math.max(bb.min.y, box.min.y - 40), bb.min.z), new T.Vector3(Math.min(bb.max.x, box.max.x + 40), Math.min(bb.max.y, box.max.y + 40), bb.max.z));
-    for (const r of rays) {
+    for (let n = 0; n < rays.length; n++) {
+      const r = rays[n], cl = CL && !r.sc ? CL.rays[n] : null;
       if (r.bench !== project.tab || !r.pts || r.pts.length < 4) continue;
       // (by power, as on the bench: against the bench's brightest source, the faintest gone)
       // (a particle's scattered light, far below the beam that drives it, is the faintest steps that show: as on the bench)
-      const lvl = r.sc ? Math.max(scatLevel(r, tops), byPow ? Math.round(0.8 * powerFade(rayPowerShare(r, lastTrace, byPow, tops)) * dens * 12) : 0)
+      // (one a drive changes: as on the bench too, as its most is drawn, times what it is of that)
+      const lvl = cl ? Math.round(60 * dens * cl[0] * (q => (byPow ? 0.8 * powerFade(q) : rayAlpha(q)))(mostShare(byPow ? rayPowerShare(r, lastTrace, byPow, tops) : r.w / (tops.get(r.src) || 1), cl, byPow))) / 5 : r.sc ? Math.max(scatLevel(r, tops), byPow ? Math.round(0.8 * powerFade(rayPowerShare(r, lastTrace, byPow, tops)) * dens * 12) : 0)
         : byPow ? Math.round(0.8 * powerFade(rayPowerShare(r, lastTrace, byPow, tops)) * dens * 12) : Math.max(1, Math.round(rayAlpha(r.w / (tops.get(r.src) || 1)) * dens * 12));
       if (!lvl) continue;
       // (a particle drawing its scattered field: its cones faded, as on the bench)
@@ -3215,13 +3217,14 @@ export const V3D = (() => {
       const Mx = m2.get(seg.src)[0], L3 = seg.len3 || seg.len, wa = beamAt(seg.qr, seg.qi, seg.n, seg.nm, Mx), wb = beamAt(seg.qr + L3, seg.qi, seg.n, seg.nm, Mx);
       const bin = b2 => b2 && b2.w > 0 ? Math.round(Math.log(b2.w) / 0.08) : 'x';                  // sizes within about 8%
       const k = [seg.x0, seg.y0, seg.z0 === undefined ? '' : seg.z0, seg.dx, seg.dy, seg.uz || 0, L3].map(v => typeof v === 'number' ? v.toFixed(2) : v).join() + seg.colour + '|' + bin(wa) + ',' + bin(wb);
-      const sh = byPow ? beamPowerShare(seg, lastTrace, byPow) : seg.w === undefined ? 1 : seg.w, f = fam.get(k);
-      if (!f) fam.set(k, { i, top: sh, sum: sh }); else { f.sum += sh; if (sh > f.top) { f.top = sh; f.i = i; } }
+      const sh = byPow ? beamPowerShare(seg, lastTrace, byPow) : seg.w === undefined ? 1 : seg.w, cl = CL && CL.beams[i], hi = cl ? mostShare(sh, cl, byPow) : sh, f = fam.get(k);
+      if (!f) fam.set(k, { i, top: sh, sum: sh, most: hi }); else { f.sum += sh; f.most += hi; if (sh > f.top) { f.top = sh; f.i = i; } }
     });
-    for (const f of fam.values()) lead.set(f.i, Math.min(1, f.sum));
+    // (its share now, and how strongly it is drawn: a family with a beam a drive changes as its most is, times what it is of that)
+    for (const f of fam.values()) lead.set(f.i, [Math.min(1, f.sum), f.sum < f.most ? beamSkin(Math.min(1, f.most), !byPow) * f.sum / f.most : beamSkin(Math.min(1, f.sum), !byPow)]);
     B.forEach((seg, i) => {
       if (!lead.has(i)) return;
-      const share = lead.get(i);
+      const [share, skin] = lead.get(i);
       if (byPow && !(powerFade(share) > 0.0025)) return;
       const src = getEl(seg.src);
       const [Mx, My] = m2.get(seg.src), q0 = qyAt(i), lam0 = seg.nm * 1e-6;
@@ -3261,7 +3264,7 @@ export const V3D = (() => {
       }
       for (let s = 0; s < steps; s++) for (let j = 0; j < nt; j++) { const a = s * nt + j, b = s * nt + (j + 1) % nt; idx.push(a, a + nt, b + nt, a, b + nt, b); }
       const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); geo.setIndex(idx);
-      G.add(new T.Mesh(geo, new T.MeshBasicMaterial({ clippingPlanes: segClip3(PL), color: col(seg.colour), transparent: true, opacity: (add ? 0.2 : 0.26) * beamSkin(share, !byPow), blending: blend, side: T.DoubleSide, depthWrite: false })));
+      G.add(new T.Mesh(geo, new T.MeshBasicMaterial({ clippingPlanes: segClip3(PL), color: col(seg.colour), transparent: true, opacity: (add ? 0.2 : 0.26) * skin, blending: blend, side: T.DoubleSide, depthWrite: false })));
       R.nBeams++;
       geo.computeBoundingBox(); box.union(geo.boundingBox);
     });
@@ -5119,7 +5122,7 @@ export const VOL = { job: null, t0: 0, cache: stepMaps.vol, n: 0, rev: 0, claims
    d: the volume now on show, this moment's (left out: the scale as it stands) */
 let volCycle = { id: 0, bench: '', top: 0, line: 0 };
 function volOfCycle(d) {
-  if (!(CLOCK.on && CLOCK.on.size) || !ELEC.drivesMoving()) { volCycle = { id: 0, bench: '', top: 0, line: 0 }; return null; }
+  if (!cycleShown()) { volCycle = { id: 0, bench: '', top: 0, line: 0 }; return null; }
   if (d && d.peak > 0 && d.id !== volCycle.id) {
     const bench = loadGen + '|' + project.tab + '|' + ELEC_IN.restSaid(), C = volCycle.bench === bench ? volCycle : { top: 0, line: 0 };
     volCycle = { id: d.id, bench, top: Math.max(C.top, volDisp(d)), line: Math.max(C.line, volDispLine(d)) };

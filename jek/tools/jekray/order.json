@@ -151,6 +151,7 @@
   "engines/elec.js",
   "engines/travel.js",
   "engines/steady.js",
+  "engines/cycle-light.js",
   "engines/loop.js",
   "engines/mods.js",
   "engines/detector.js",

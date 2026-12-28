@@ -74,7 +74,7 @@ export function travelling(B, T) {
         if (b.len3) q.len3 = b.len3 / N;
         if (b.d3) q.d3 = b.d3.map(v => v / N);
         if (b.z0 !== undefined) q.z0 = b.z0 + (b.uz || 0) * b.len * s;
-        if (j) q.ev = null;
+        if (j) { q.ev = null; q.piece = true; }
         if (j < N - 1) q.endEl = null;
       }
       out.push(j === N - 1 ? withEnd(q, b) : q);

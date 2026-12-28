@@ -10,7 +10,7 @@ import { netPower } from './fibre.js';
 import { travelling } from './travel.js';
 import { ccdRead } from './ccd.js';
 import { specLines } from './spectrometer.js';
-import { keyInLook, steadyDrives, steadyLevels, steadySig } from './elec.js';
+import { ELEC_IN, keyInLook, steadyDrives, steadyLevels, steadySig } from './elec.js';
 import { binCache, binKey, binnedField, screenStats } from './screen-stats.js';
 import { statsCache } from './pd-cavity.js';
 
@@ -102,7 +102,7 @@ function gather() {
 /* The steady light as the page has it, kept for the last few benches. Worked out where it is asked for if that takes no more
    than STEADY.HERE ms, in the field worker if it takes longer, and there and then for a study, a script and the tests.
    off: a worker's side, which sends traces as they are */
-export const STEADY = { off: false, kept: new Map(), asked: '', slow: -1, busy: false, until: 0, failed: false, share: null, HERE: 30 };
+export const STEADY = { off: false, kept: new Map(), asked: '', slow: -1, busy: false, until: 0, failed: false, share: null, most: null, HERE: 30 };
 const STEADY_LATE = { late: true }, STEADY_KEEP = 24;
 // what each part that light lands on makes of it: [[the name its figure is kept by, how it is read]] (a photodiode's: elec.js steadyReading)
 const READ = {
@@ -124,9 +124,11 @@ export function steadyNow() {
   const sig = steadySig();
   if (!sig) return null;
   const ids = readIds(), key = sig + '|' + ids.map(readSig);
-  if (STEADY.kept.has(key)) return { R: STEADY.kept.get(key) };
+  // (each beam's most, of the whole cycle: worked out in Steady state alone)
+  const most = R => { if (R && R.most && R.most.size) STEADY.most = { sig, of: R.most }; };
+  if (STEADY.kept.has(key)) { const R = STEADY.kept.get(key); most(R); return { R }; }
   // (the last few alone, however they were worked out: seen moving, every moment is a light of its own)
-  const keep = (R, T) => { STEADY.kept.set(key, R); if (STEADY.kept.size > STEADY_KEEP) STEADY.kept.delete(STEADY.kept.keys().next().value); if (R) STEADY.share = { gen: loadGen, of: shares(R, T) }; return { R }; };
+  const keep = (R, T) => { STEADY.kept.set(key, R); if (STEADY.kept.size > STEADY_KEEP) STEADY.kept.delete(STEADY.kept.keys().next().value); most(R); if (R) STEADY.share = { gen: loadGen, of: shares(R, T) }; return { R }; };
   const away = !STUDY.step && !TEST_MODE && !STEADY.failed && !!hooks.fieldWorker();
   if (!away) return keep(steadyRun(ids), lastTrace);
   // (the light on show is of a bench since changed: its own is on the way)
@@ -155,12 +157,36 @@ export function steadyJob({ ids }) {
 }
 /* what each run of beams (by the parts it has come by) and of rays has of the light at the drives' means, for a bench being
    changed to be drawn by until its own is worked out */
-const runName = (B, i, m) => { if (!m.has(i)) { const b = B[i]; m.set(i, (b.parent >= 0 ? runName(B, b.parent, m) : b.src + '|' + b.nm) + '>' + (b.ev ? b.ev.el + (b.ev.mode || '') : '')); } return m.get(i); };
+/* (a beam handed on in pieces, a quick drive's wave going down it, is one: engines/travel.js) */
+const runName = (B, i, m) => { if (B[i].piece) return runName(B, B[i].parent, m); if (!m.has(i)) { const b = B[i]; m.set(i, (b.parent >= 0 ? runName(B, b.parent, m) : b.src + '|' + b.nm) + '>' + (b.ev ? b.ev.el + (b.ev.mode || '') : '')); } return m.get(i); };
 function shares(R, T) {
   const at = new Map(), add = (k, w, j) => { const q = at.get(k) || [0, 0]; q[j] += w; at.set(k, q); };
   [[R, 0], [T, 1]].forEach(([L, j]) => { const m = new Map(); (L.beams || []).forEach((b, i) => add(runName(L.beams, i, m), b.w === undefined ? 1 : b.w, j)); for (const r of L.rays || []) add(r.src + '|' + r.ev, r.w, j); });
   return new Map([...at].filter(([, q]) => q[1] > 0).map(([k, q]) => [k, q[0] / q[1]]));
 }
+/* Each beam of a list by a name of its own, the same at every moment of the bench: the parts it has come by, and which of
+   those that came so it is */
+export function beamNames(B) {
+  const m = new Map(), nth = new Map(), out = new Array(B.length);
+  B.forEach((b, i) => {
+    if (b.piece) { out[i] = out[b.parent]; return; }
+    const k = runName(B, i, m) + '|' + (b.pol || 0) + (b.par || '') + '|' + (b.fan ? 1 : 0), n = nth.get(k) || 0;
+    nth.set(k, n + 1); out[i] = n ? k + '~' + n : k;
+  });
+  return out;
+}
+/* a beam's power, and a ray's, mW, in the trace T it is of */
+export const beamMw = (b, T) => (b.w === undefined ? 1 : b.w) * (b.lmw !== undefined ? b.lmw : (T.srcMw && T.srcMw[b.src]) || 1);
+export const rayMw = (r, T) => r.w * ((T.srcMw && T.srcMw[r.src]) || 1);
+export const rayName = r => r.src + '|' + r.ev;
+/* the most each beam, and the strongest of each run of rays, comes to at any of the moments the steady light was made of:
+   what each is drawn against once the bench is seen moving (engines/cycle-light.js). By the bench at rest */
+function mostAt(M, T) {
+  const put = (k, p, w) => { const q = M.get(k); if (!q || p > q[0]) M.set(k, [p, w]); }, B = T.beams || [], N = beamNames(B);
+  B.forEach((b, i) => put(N[i], beamMw(b, T), b.w));
+  for (const r of T.rays || []) put(rayName(r), rayMw(r, T), r.w);
+}
+export const cycleMost = (rest = ELEC_IN.restKey()) => { const M = STEADY.most; return M && M.sig.startsWith(rest + '|') ? M.of : null; };
 let shareMemo = { T: null, of: null, L: null };
 /* the bench's light as it is drawn: { beams, rays } */
 /* (a quick drive's sidebands summed, at the moment on show while the bench is seen moving, else at their mean: engines/travel.js) */
@@ -205,13 +231,13 @@ function steadyRun0(ids) {
   const S = (ids || []).map(getEl).filter(el => el && READ[el.type]), base = lastTrace, rays = lightMode() === 'rays';
   let had = null, off = 1, seen = 0, field = null;
   for (let n = 6; ; n *= 2) {
-    const M = steadyMoments(D.groups, n), U = gather(), net = base.net ? { ...base.net, keys: [], out: new Map(), inn: new Map(), pd: new Map() } : null, on = new Map(), tips = new Map(), hits = {}, arr = new Map(S.map(el => [el.id, []])), glass = {};
+    const M = steadyMoments(D.groups, n), U = gather(), net = base.net ? { ...base.net, keys: [], out: new Map(), inn: new Map(), pd: new Map() } : null, on = new Map(), tips = new Map(), hits = {}, arr = new Map(S.map(el => [el.id, []])), glass = {}, most = new Map();
     U.add(base, 0); if (lightMode() === 'field') field = [];
     M.forEach(({ wt, at }, k) => steadyLevels(D, at, () => {
       if (STEADY.until && performance.now() > STEADY.until) throw STEADY_LATE;
       const T = lastTrace, tag = MOMENT + k, a = Math.sqrt(wt);
       for (const [b, t] of Object.entries(T.tally || {})) glass[b] = (glass[b] || 0) + wt * (t.absorbedMw || 0);
-      setLastTrace(base); U.add(T, wt); setLastTrace(T); if (field) field.push({ wt, beams: T.beams || [] });
+      setLastTrace(base); U.add(T, wt); setLastTrace(T); if (viewTime() === null) mostAt(most, T); if (field) field.push({ wt, beams: T.beams || [] });
       for (const b of T.beams || []) if (b.endEl && !b.fan) on.set(b.endEl, (on.get(b.endEl) || 0) + wt * b.w * (b.lmw === undefined ? 1 : b.lmw));
       if (rays) for (const r of T.rays || []) on.set(r.src + r.ev, (on.get(r.src + r.ev) || 0) + wt * r.w);
       if (net && T.net) {
@@ -244,7 +270,7 @@ function steadyRun0(ids) {
         figs.set(name, st);
       } finally { setLastTrace(base); back(); for (const [M, L] of kept) { M.clear(); for (const [k, v] of L) M.set(k, v); } }
     });
-    return { beams: U.beams, rays: U.rays, net, glass, figs, later, n: M.length, short: off > STEADY_TOL ? off : 0, field };
+    return { beams: U.beams, rays: U.rays, net, glass, most, figs, later, n: M.length, short: off > STEADY_TOL ? off : 0, field };
   }
 }
 /* ---------- the field's mean ----------

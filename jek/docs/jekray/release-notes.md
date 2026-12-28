@@ -16,7 +16,7 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <div class="dx-release">
 <div class="dx-version"><h3 id="version-11">Version 1.1</h3><span>12 October 2026</span></div>
 <details>
-<summary>3D benches, STL models and data export <small>586 changes</small></summary>
+<summary>3D benches, STL models and data export <small>590 changes</small></summary>
 <details>
 <summary>Version highlights</summary>
 <ul>
@@ -39,6 +39,10 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <li>The <b>Pound-Drever-Hall example</b> has one oscillator wired to both its modulator and its mixer, so one setting changes the frequency of both. They were two settings, and changing one ended the lock.</li>
 <li>An <b>electro-optic modulator</b> with a signal wired to it says when its own drive acts too (a new one has 20 MHz), and <b>Turn it off</b> leaves the signal alone.</li>
 <li>A <b>servo says whether it holds</b> in the first line of its panel: “Holding: error 0.4 mV”, “Not holding: at the end of its range”, “Oscillating at 1.4 kHz”. <b>Watch it lock</b>, beside it, plays the lock in Slow motion.</li>
+<li>One <b>Play</b> for everything that moves: the button at the foot of the bench plays and pauses the sweeps with the drives, and goes to Slow motion where nothing is slow enough to see in Live. A drive’s own Pause holds that drive alone, at the voltage its row gives.</li>
+<li><b>Slow motion</b> says how much slower it is (4 × slower: 1 s here is 250 ms on the bench), takes 2, 4 or 8 s over a cycle as you choose, gives the moment it is paused at, and is found by the command search.</li>
+<li>A screen’s <b>diffraction map</b> keeps one colour scale through a drive’s cycle in Live and Slow motion, so its light is seen to come and go. Its top can still be set to each step’s own.</li>
+<li>In Live and Slow motion a <b>beam that a drive changes</b> is plainly seen to brighten and dim, in 2D and 3D: it is drawn in proportion to its power, against its own brightest moment. A laser whose own power is driven dims too.</li>
 <li>Benches with <b>many drives</b> move smoothly. On an ordinary laptop our bench of 24 driven parts is dragged at 21 pictures a second where it was 8, zoomed at 54 where it was 17, and goes on at the same speed however long it plays. A photodiode’s panel opens there in about 0.1 s, where the page stood still for up to half a second.</li>
 <li><b>Sweeping a lock’s cavity mirror</b> takes about half the time and half the memory, and says how long is left from its first step. It could take its tab down.</li>
 <li><b>Play all</b> on a bench with a servo lock and a sweep plays the sweep at its own speed. It went into the lock’s Slow motion, which slowed the sweep hundreds of times.</li>
@@ -47,14 +51,14 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <li>A photodiode’s <b>Swings</b> with three drives or more give the range the signal reaches, and say “at most” where only a bound is known. A phase modulator alone puts no beat on a photodiode.</li>
 <li>The <b>oscilloscope</b> dims a stretch of its trace that is still being worked out.</li>
 <li>A detector whose light is <b>being worked out</b> says so, where it could read 0 mW.</li>
+</ul>
+<details>
+<summary>Earlier changes <small>570</small></summary>
+<ul>
 <li><b>Zooming</b> with the pointer near the overview map stays on the pointer: the map gives way to it.</li>
 <li>The <b>time view</b> you chose stays when the last drive is taken off and another put on, and each tab keeps its own.</li>
 <li>A <b>servo takes out a modulator’s own drive</b> as it does a generator’s: with a unity gain at 9.5 kHz, a tenth of it is left at 1 kHz and three quarters at 10 kHz. The light had the whole of it, and the servo said that it oscillated. Disturbances quicker than the loop’s steps are followed too, up to thirty times its unity gain.</li>
 <li><b>Two colours on one photodiode</b> each give their signal at their own responsivity. The total photocurrent over the total light was used for both, so a 633 nm signal of 897 mV read 794 mV once 532 nm light fell beside it. A fibre photodetector’s photocurrent is worked out colour by colour too.</li>
-</ul>
-<details>
-<summary>Earlier changes <small>566</small></summary>
-<ul>
 <li>A <b>quadrant photodiode</b> with light centred on it is read while something drives the light. Its panel said the light was not followed through its drive.</li>
 <li><b>Three modulators or more</b> in one beam each act on it. Past the second in a row, one did nothing, and an AOM or a grating behind three kept only its strongest order.</li>
 <li><b>Two choppers and a modulator</b> in one beam are read by a photodiode, where the panel stayed on “being worked out”.</li>

@@ -7,6 +7,7 @@ import { project, typeLabel } from '../state/project.js';
 import { PALETTE_NAMES, addPart, exp, palettesOn, partsOf } from './experimental.js';
 import { examplesShown } from './news.js';
 import { openDemo } from './tours.js';
+import { driveFollows, setCycle, setView } from './drives.js';
 import { PART_USES, partCalled } from './part-uses.js';
 
 /* ---------- Search commands (Ctrl+K) ----------
@@ -71,6 +72,13 @@ export function findList() {
   for (const [group, , list] of examplesShown()) for (const [id, t, , x] of list) if (!x || exp(x)) out.push({ label: t, path: ['Example', group], key: '', off: false, need: '', run: () => openDemo(id, true) });
   return out;
 }
+// how the bench is seen in time (ui/view-switch.js), which no menu has: found by what is typed
+export function timeList() {
+  const none = !driveFollows().length, why = none ? 'nothing on the bench is driven' : '';
+  return [['steady', 'Steady state', 'time average mean stop drives'], ['live', 'Live', 'time real time moving play drives'], ['slow', 'Slow motion', 'time slower slowed speed rate cycle follow play drives']]
+    .map(([v, label, uses]) => ({ label, path: ['Seen in time'], key: '', off: none, why, need: '', uses, run: () => setView(v) }))
+    .concat([2, 4, 8].map(s => ({ label: 'Slow motion, ' + s + ' s a cycle', path: ['Seen in time'], key: '', off: none, why, need: '', uses: 'time slower faster speed rate', run: () => { setCycle(s); setView('slow'); } })));
+}
 // the commands holding every word typed, those whose name starts with it first
 export function commandFind(q, list) {
   const words = q.toLowerCase().split(/\s+/).filter(Boolean), Q = words.join(' ');
@@ -84,7 +92,7 @@ const CMD_FILLER = new Set(['a', 'an', 'the', 'my', 'to', 'of', 'in', 'on', 'how
 function cmdSearch(q) {
   // (a part by what it is called at the bench, “laser”: before all else)
   const look = t => {
-    const found = commandFind(t, commandList()).concat(t.trim() ? commandFind(t, benchList()) : [], t.trim() ? commandFind(t, findList()) : []);
+    const found = commandFind(t, commandList()).concat(t.trim() ? commandFind(t, benchList()) : [], t.trim() ? commandFind(t, timeList().concat(findList())) : []);
     const called = found.filter(c => c.key0 && partCalled(c.key0, t.trim()));
     return called.length ? called.concat(found.filter(c => !called.includes(c))) : found;
   };

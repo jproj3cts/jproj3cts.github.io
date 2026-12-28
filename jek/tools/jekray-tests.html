@@ -9509,6 +9509,33 @@ const TESTS = [
     },
   },
   {
+    name: 'One Play for all that moves: the switch’s plays and pauses the sweeps with the drives, a drive’s own row pauses it alone, and a paused bench says at what moment',
+    why: 'two generators, 1 and 1.7 Hz, an amplitude EOM each, and a sweep of the laser: Play plays the sweep and both drives, Live; the first row’s Pause holds that drive at a level it names while the other goes on, live, and the photodiode still changes; its Play lets it go; the switch’s Pause holds all, no sweep left playing, each row “paused at …”, never “live”, and the light still; a kHz drive alone is played in Slow motion, with a choice of 2, 4 or 8 s a cycle that changes how much slower it says. 1 when all hold',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const doc = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), bad = [], $ = q => doc.querySelector(q);
+      const eom = (id, x) => ({ type: 'eom', id, name: 'E' + id, x, y: 0, angle: 0, length: 6, emode: 'amplitude', bias: 0, beta: 0, loss: 0, vpi: 5 }), sig = (id, f, x) => ({ type: 'elec', kind: 'sig', id, name: 'Gen ' + id, x, y: 90, wave: 'sine', f, amp: 2, offset: 0 });
+      const laser = { type: 'source', id: 'S', name: 'Laser', x: -100, y: 0, angle: 0, gauss: true, w0: 0.3, wavelength: 1064, power: 1, pol: 's' }, pd = { type: 'detector', id: 'P', name: 'PD', x: 150, y: 0, angle: 180, length: 10 };
+      const load = (f, g, sweeps) => J.load({ format: 'jekray', version: 1, name: 't', light: { rays: false, envelope: true, field: false }, elements: [{ ...laser, ...(sweeps ? { sweeps } : {}) }, eom('M', 0), ...(g ? [eom('N', 50), sig('H', g, 50)] : []), pd, sig('G', f, 0)], fibres: [{ a: ['G', 0], b: ['M', 0], wire: true }, ...(g ? [{ a: ['H', 0], b: ['N', 0], wire: true }] : [])] });
+      const play = () => $('.rt-viewswitch .play'), line = id => $('#panel .rt-driveline') && (J.select('Gen ' + id), $('#panel .rt-driveline').textContent), moves = async () => { const s = new Set(); for (let i = 0; i < 12; i++) { s.add(J.detector('PD').mw.toFixed(5)); await wait(50); } return s.size > 3; };
+      try {
+        load(1, 1.7, { x: { min: -101, max: -99, freq: 0.5, phase: 0, wave: 'sine' } }); J.select('Gen G'); await wait(200);
+        play().click(); await wait(300);
+        if (J.timeNow().view !== 'live' || !J.layers().playing || !/live/.test(line('G')) || play().getAttribute('aria-label') !== 'Pause') bad.push('Play: ' + JSON.stringify([J.timeNow(), J.layers().playing, line('G')]));
+        J.sweepPause(); J.drivePlay('G'); await wait(100); J.select('Gen G'); await wait(100); $('#panel .rt-driveline .rt-play').click(); await wait(200);
+        if (!/paused, held at -?[\d.]+ m?V/.test(line('G')) || !/live/.test(line('H')) || !(await moves())) bad.push('one paused: ' + line('G') + ' / ' + line('H'));
+        J.select('Gen G'); await wait(100); $('#panel .rt-driveline .rt-play').click(); await wait(200); if (!/live/.test(line('G'))) bad.push('let go: ' + line('G'));
+        play().click(); await wait(200);
+        if (J.layers().playing || !/paused at [\d.]+ m?s/.test(line('G')) || /live/.test(line('G') + line('H')) || await moves() || !/^Paused at/.test($('.rt-viewswitch .said').textContent)) bad.push('all paused: ' + line('G') + ' / ' + line('H') + ' / ' + $('.rt-viewswitch .said').textContent);
+        load(1000); await wait(200); play().click(); await wait(200); const said = () => $('.rt-viewswitch .said').textContent, four = said(), pace = $('.rt-viewswitch .said select[aria-label^="How long"]');
+        pace.value = '8'; pace.dispatchEvent(new (rigWin().Event)('change', { bubbles: true })); await wait(200); const eight = said(); pace.value = '4'; pace.dispatchEvent(new (rigWin().Event)('change', { bubbles: true }));
+        if (J.timeNow().view !== 'slow' || !/4,000 \u00d7 slower: 1 s here is 250 \u00b5s on the bench/.test(four) || !/8,000 \u00d7 slower: 1 s here is 125 \u00b5s on the bench/.test(eight)) bad.push('a kHz drive: ' + J.timeNow().view + ', ' + four + ', ' + eight);
+      } finally { J.sweepPause(); J.timeView('steady'); }
+      if (bad.length) console.warn('one Play: ' + bad.join('; '));
+      return bad.length ? 0 : 1;
+    },
+  },
+  {
     name: 'A right click that fails half way leaves the panels opening as before',
     why: 'choosing a part by a right click on it made to fail as its group is read, as an error in what the panel reads did: the parts chosen after it have their panels (1 when so)',
     want: 1, tol: 0, unit: '',
@@ -9527,15 +9554,15 @@ const TESTS = [
   },
   {
     name: 'A drive’s frequency changed as it plays: its panel, the switch and the light all go by the new one',
-    why: 'a 2 GHz generator on an amplitude EOM in Slow motion, set to 50 MHz: within half a second its panel says 1 s = 5 ns, as the switch does, and a panel of the EOM names 50 MHz. A 0.5 Hz chopper in Live, set to 500 Hz while it is shut: the bench is drawn with it open, the light at the detector and nothing said to end at the chopper, and the detector reads its mean, half of 1 mW (1 when all hold)',
+    why: 'a 2 GHz generator on an amplitude EOM in Slow motion, set to 50 MHz: within half a second its panel says 1 s here is 5 ns, as the switch does, and a panel of the EOM names 50 MHz. A 0.5 Hz chopper in Live, set to 500 Hz while it is shut: the bench is drawn with it open, the light at the detector and nothing said to end at the chopper, and the detector reads its mean, half of 1 mW (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const doc = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), said = () => doc.querySelector('.rt-viewswitch .said').textContent, line = () => [...doc.querySelectorAll('#panel .rt-driveline')].map(e => e.textContent).join('|'), bad = [];
       const src = { type: 'source', id: 'S', name: 'Laser', x: -100, y: 0, angle: 0, gauss: true, w0: 0.3, z0: 0, wavelength: 1550, pol: 's', power: 1 }, pd = { type: 'detector', id: 'D', name: 'PD', x: 200, y: 0, angle: 180, length: 5 }, light = { rays: false, envelope: true, field: false, scale: 'lin' };
       try {
         J.load({ format: 'jekray', version: 1, name: 't', light, elements: [src, { type: 'eom', id: 'M', name: 'EOM', x: 0, y: 0, angle: 0, length: 6, emode: 'amplitude', bias: 0, beta: 0, loss: 0, vpi: 5 }, pd, { type: 'elec', kind: 'sig', id: 'G', name: 'Gen', x: 0, y: 90, f: 2e9, amp: 2, offset: 0, wave: 'sine' }], fibres: [{ a: ['G', 0], b: ['M', 0], wire: true }] });
-        J.timeView('slow'); J.select('Gen'); await wait(200); if (!/1 s = 125 ps/.test(line())) bad.push('at 2 GHz: ' + line());
-        J.setParam('Gen', 'f', 5e7); await wait(500); if (!/1 s = 5 ns/.test(line()) || !/1 s = 5 ns/.test(said())) bad.push('at 50 MHz: ' + line() + ' / ' + said());
+        J.timeView('slow'); J.select('Gen'); await wait(200); if (!/1 s here is 125 ps/.test(line())) bad.push('at 2 GHz: ' + line());
+        J.setParam('Gen', 'f', 5e7); await wait(500); if (!/1 s here is 5 ns/.test(line()) || !/1 s here is 5 ns/.test(said())) bad.push('at 50 MHz: ' + line() + ' / ' + said());
         J.select('EOM'); await wait(100); J.setParam('Gen', 'f', 1e8); await wait(500); if (!/Gen, 100 MHz/.test(line())) bad.push('the EOM: ' + line());
         J.load({ format: 'jekray', version: 1, name: 't', light, elements: [src, { type: 'chopper', id: 'C', name: 'Chop', x: 0, y: 0, angle: 0, f: 0.5, duty: 50 }, pd], fibres: [] });
         J.timeView('live'); J.select(null); const t0 = performance.now(); while (J.detector('PD').mw > 1e-6 && performance.now() - t0 < 3000) await wait(30);
@@ -9567,10 +9594,10 @@ const TESTS = [
         const past = () => J.drawnBeams().filter(b => b.x0 > -1e-6 && b.len > 1), mw = () => J.detector('PD').mw, said = () => sw().querySelector('.said').textContent;
         const m0 = mw(), steady = !sw().hidden && but('steady').getAttribute('aria-pressed') === 'true' && past().length === 1;
         but('slow').click(); await wait(200);
-        const W = past().map(b => b.w), wave = W.length >= 16 && Math.min(...W) < 0.75 * Math.max(...W) && /1 s = 83.3 ps/.test(said()) && J.timeNow().view === 'slow';
+        const W = past().map(b => b.w), wave = W.length >= 16 && Math.min(...W) < 0.75 * Math.max(...W) && /1 s here is 83.3 ps/.test(said()) && J.timeNow().view === 'slow';
         const sel = sw().querySelector('select'), two = sel.options.length === 2 && sel.value === 'G';
         sel.value = 'H'; sel.dispatchEvent(new Event('change')); await wait(200);
-        const other = /1 s = 250 ns/.test(said()) && past().length === 1;
+        const other = /1 s here is 250 ns/.test(said()) && past().length === 1;
         sw().querySelector('.play').click(); await wait(100); const p = mw(); await wait(300); const held = mw() === p && J.timeNow().held;
         but('steady').click(); await wait(150);
         const back = Math.abs(mw() - m0) < 1e-9 && past().length === 1, ok = none && steady && wave && two && other && held && back;
@@ -9581,7 +9608,7 @@ const TESTS = [
   },
   {
     name: 'A servo’s lock on the bench: the laser and its photodetector where the loop ends, one reading, and the lock played by Follow › Servo lock with the scope in step',
-    why: 'a 1 mW laser held to 0.4 mW by a servo on its power input, 20 ms of loop: the switch is there with no other drive; the readout has 0.4 mW and no “drives at rest”; Play goes to Slow motion on the lock, 1 s = 2.5 ms, the light at each look the run’s at that moment, to 0.001 mW; Pause holds it; the scope’s trace is the run’s; and with Loop on Open the detector reads 1 mW and there is no switch',
+    why: 'a 1 mW laser held to 0.4 mW by a servo on its power input, 20 ms of loop: the switch is there with no other drive; the readout has 0.4 mW and no “drives at rest”; Play goes to Slow motion on the lock, 1 s here is 2.5 ms, the light at each look the run’s at that moment, to 0.001 mW; Pause holds it; the scope’s trace is the run’s; and with Loop on Open the detector reads 1 mW and there is no switch',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const doc = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), sw = () => doc.querySelector('.rt-viewswitch'), w = (a, i, b, j) => ({ a: [a, i], b: [b, j], wire: true });
@@ -9595,7 +9622,7 @@ const TESTS = [
         const mw = () => J.detector('PD').mw, near = (a, b) => Math.abs(a - b) < 2e-3, text = doc.getElementById('panel').textContent;
         const held = near(mw(), 0.4) && !/drives at rest/.test(text) && /The servo’s loop is closed/.test(text) && !sw().hidden;
         sw().querySelector('.play').click(); await wait(150);
-        const sel = sw().querySelector('select'), said = sw().querySelector('.said').textContent, named = J.timeNow().view === 'slow' && sel.value === 'lock' && /^Servo lock, 20 ms$/.test(sel.selectedOptions[0].textContent) && /1 s = 2\.5 ms/.test(said);
+        const sel = sw().querySelector('select'), said = sw().querySelector('.said').textContent, named = J.timeNow().view === 'slow' && sel.value === 'lock' && /^Servo lock, 20 ms$/.test(sel.selectedOptions[0].textContent) && /1 s here is 2\.5 ms/.test(said);
         // (the light at each look: 1 mW and what the servo's output takes from it, somewhere between the run's moments at the last look and this)
         const run = J.elec.scope('Scope')[1].v, n = run.length - 1, ix = T => T / 0.02 * n, off = []; let was = 0, looks = 0, ran = 0; const t0 = performance.now();
         while (performance.now() - t0 < 3500) {
@@ -23140,6 +23167,29 @@ const TESTS = [
       D.querySelector('.rt-viewswitch [data-view="steady"]').click(); await J.settled(40000);
       const ok = before === 1 && drawn > 5 && inPlay === 0;
       if (!ok) console.log('dimmed: ' + JSON.stringify({ before, drawn, inPlay }));
+      return ok ? 1 : 0;
+    }),
+  },
+  {
+    name: 'A screen’s map keeps one scale through a drive’s cycle, so that its light is seen to come and go (TB-60)',
+    why: 'the modulator at 1 Hz with a lens and a screen, the diffracted field, Live, the screen’s Diffraction tab: over a cycle the brightest point of the map falls and rises again (each step had a scale of its own, so the map stood as bright all through), and its key names the cycle’s peak; in Steady state it is drawn to its own peak. 1 when all hold.',
+    want: 1, tol: 0, unit: '',
+    run: () => asReader(async ({ J, D, wait }) => {
+      const p = await (await fetch('jekray/test/usersim/files/modulated-beam.jekray')).json();
+      p.elements.push({ id: 'N', type: 'lens', name: 'Lens', x: 40, y: 0, angle: 0, diameter: 25.4, surfaces: [{ R: 60 }, { R: -60 }], gaps: [4], materials: [{ glass: 'N-BK7' }] }, { id: 'S', type: 'screen', name: 'Screen', x: 80, y: 0, angle: 180, length: 25, absorb: false });
+      p.light = { rays: false, envelope: false, field: true };
+      J.load(p); await J.settled(40000); J.select('Screen'); await J.settled(40000);
+      const tab = [...D.querySelectorAll('#panel button')].find(b => b.textContent === 'Diffraction'); if (tab) tab.click();
+      await J.settled(40000);
+      // (the map's middle, where the spot is, by its brightest pixel)
+      const lit = () => { const c = D.querySelector('.rt-diffcv'), a = c._area, w = c.width / c.clientWidth, q = c.getContext('2d').getImageData(Math.round((a.l + a.w / 2 - 15) * w), Math.round((a.t + a.h / 2 - 15) * w), Math.round(30 * w), Math.round(30 * w)).data; let m = 0; for (let i = 0; i < q.length; i += 4) m = Math.max(m, q[i] + q[i + 1] + q[i + 2]); return m; };
+      const words = () => D.getElementById('panel').textContent, still = lit(), own = !/the cycle’s peak/.test(words());
+      D.querySelector('.rt-viewswitch [data-view="live"]').click(); await wait(4000);
+      const at = []; for (let i = 0; i < 60; i++) { await wait(50); at.push(lit()); }
+      const named = /the cycle’s peak/.test(words());
+      D.querySelector('.rt-viewswitch [data-view="steady"]').click(); await J.settled(40000);
+      const ok = own && named && still > 0 && Math.max(...at) > 0.95 * still && Math.min(...at) < 0.93 * Math.max(...at) && !/the cycle’s peak/.test(words());
+      if (!ok) console.log('one scale: ' + JSON.stringify({ still, own, named, most: Math.max(...at), least: Math.min(...at) }));
       return ok ? 1 : 0;
     }),
   },

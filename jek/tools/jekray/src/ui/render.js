@@ -21,6 +21,7 @@ import { frame, toLocal, toWorld } from '../core/mask.js';
 import { asmCheck, asmMembers, assemblies } from '../core/assembly.js';
 import { exporting, lastTrace, traceOther, zOf } from '../engines/trace.js';
 import { netOnShow, shownLight } from '../engines/steady.js';
+import { cycleLight } from '../engines/cycle-light.js';
 import { bodyTop, topView } from '../core/topview.js';
 import { mirrorSolid, partSolids } from '../core/part-solids.js';
 import { drawHalf, drawToolOverlay, labelBoxes, partsLocked, textEdit } from './drawings.js';
@@ -735,7 +736,7 @@ function drawBeams(fieldShown) {
      bench's longest side): run to the figure's edge, a spreading beam was a wedge across half the page */
   let stray = 0;
   if (figure && figure.tidy) { let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (const e of project.elements) if (onTab(e) && e.type !== 'draw') { const b = worldBox(e); x0 = Math.min(x0, b.x0); x1 = Math.max(x1, b.x1); y0 = Math.min(y0, b.y0); y1 = Math.max(y1, b.y1); } if (isFinite(x0)) stray = Math.max(5, 0.125 * Math.max(x1 - x0, y1 - y0)); }
-  const items = [], otherHalf = otherHalves(B);
+  const items = [], otherHalf = otherHalves(B), CL = cycleLight(shownLight());
   for (const seg0 of B) {
     if (figure && figure.noLight) break;
     const seg = stray && !seg0.endEl && seg0.len > stray ? Object.assign({}, seg0, { len: stray }) : seg0;
@@ -784,7 +785,9 @@ function drawBeams(fieldShown) {
     const share = byPow ? beamPowerShare(seg, lastTrace, byPow) : (seg.w === undefined ? 1 : seg.w) / (tops.get(seg.src) || 1);
     if (byPow && !(powerFade(share) > 0.0025)) continue;
     if (drawnAs) done.add(drawnAs);         // (only once it is drawn: an unpolarised source's blocked half is not to stand for its lit half)
-    items.push({ at: at || [NaN, NaN, NaN, NaN, 0, 0], colour: seg.colour, share, hole: seg.hole || 0, seg, PL, wMax, up, dn, upIn, dnIn, outline });
+    // (one a drive changes: as bright as its most is drawn, times what it is of that: engines/cycle-light.js)
+    const c = CL && CL.beams[idx.get(seg0)];
+    items.push({ at: at || [NaN, NaN, NaN, NaN, 0, 0], colour: seg.colour, share, most: c ? mostShare(share, c, byPow) : share, hole: seg.hole || 0, seg, PL, wMax, up, dn, upIn, dnIn, outline });
   }
   const mates = beamMates(items);
   for (const q of items) if (!mates.has(q)) drawBeam(q, !byPow);
@@ -792,7 +795,7 @@ function drawBeams(fieldShown) {
     // (an edge of its own where the colours have spread apart, one of them all where they run together)
     let edge = null;
     for (const q of G.all) { if (!edge || Math.abs(q.at[4] - edge[0].at[4]) > 1.3 || Math.abs(q.at[5] - edge[0].at[5]) > 1.3) edge = []; edge.push(q); q.edge = edge; }
-    const part = (all, q, a) => mixAlpha(all, q, a(Math.min(1, all.reduce((t, o) => t + o.share, 0))));
+    const part = (all, q, a) => { const now = all.reduce((t, o) => t + o.share, 0), most = all.reduce((t, o) => t + o.most, 0); return mixAlpha(all, q, a(Math.min(1, most)) * (now < most ? now / most : 1)); };
     const colour = mixColour(G.all);
     for (const q of G.all) drawBeam(q, !byPow, a => part(G.all, q, a), a => part(q.edge, q, a), colour, mixColour(q.edge));
   }
@@ -800,8 +803,8 @@ function drawBeams(fieldShown) {
 }
 /* one beam's envelope, its edges and what is between them; fill, line: its part of a mix's strength (beamMates), given how
    that follows from the mix's share; colour, edge: the mix's own */
-function drawBeam({ seg, share, PL, wMax, up, dn, upIn, dnIn, outline }, all, fill, line, colour = seg.colour, edge = colour) {
-  const own = a => a(share);
+function drawBeam({ seg, share, most, PL, wMax, up, dn, upIn, dnIn, outline }, all, fill, line, colour = seg.colour, edge = colour) {
+  const own = a => (share < most ? a(Math.min(1, most)) * share / most : a(share));
   ctx.save(); clipSegPlanes(PL, seg.len + wMax * 6);
   ctx.beginPath();
   if (upIn.length === up.length) {
@@ -1034,15 +1037,18 @@ function drawRaysOn(ctx, rays, shared) {
   const dens = rayDensity(segs), tops = rayTops(rays, project.tab);
   // by power (Light: draw light by its power): each ray's power against the bench's brightest source, faded out below
   const byPow = byPowerOn() ? powerTop(lastTrace, project.tab) : 0;
+  const CL = cycleLight(shownLight()), at = CL && new Map(shownLight().rays.map((r, i) => [r, CL.rays[i]]).filter(q => q[1]));
   const RW = (lightOf().rayWidth || 1.2) / 1.2, GLOW = !!lightOf().glow;
   ctx.lineWidth = (dens < 1 ? 1.4 : 1.2) * RW;          // a dense fan: lines wide enough to run together into a fill (drawn at twice the resolution, see drawRays)
   if (shared === undefined) shared = lightLayer ? whiteRuns(rays) : null;
   for (const r of rays) {
     if (r.bench !== project.tab || r.sc === 2) continue;        // (sc 2: a particle's scattered ray off the cut the bench plane shows; 3D draws it)
     // a few steps: lines in one step are one stroke, and do not pile up where they cross; by power, the faintest go
-    const alpha = (byPow ? 0.8 * powerFade(rayPowerShare(r, lastTrace, byPow, tops)) : rayAlpha(r.w / (tops.get(r.src) || 1))) * dens;
+    // (one a drive changes: as its most is drawn, times what it is of that, in finer steps)
+    const c = at && at.get(r), p = byPow ? rayPowerShare(r, lastTrace, byPow, tops) : r.w / (tops.get(r.src) || 1), strength = q => (byPow ? 0.8 * powerFade(q) : rayAlpha(q)) * dens;
+    const alpha = c ? strength(mostShare(p, c, byPow)) * c[0] : strength(p);
     // (a particle's scattered light is far below the beam that drives it: by power it is the faintest step that shows, never nothing)
-    const lvl = byPow ? Math.max(r.sc ? scatLevel(r, tops) : 0, Math.round(alpha * 12)) : r.sc ? scatLevel(r, tops) : Math.max(1, Math.round(alpha * 12));
+    const lvl = c && !r.sc ? Math.round(alpha * 60) / 5 : byPow ? Math.max(r.sc ? scatLevel(r, tops) : 0, Math.round(alpha * 12)) : r.sc ? scatLevel(r, tops) : Math.max(1, Math.round(alpha * 12));
     if (!lvl) continue;
     const fade = r.sc ? scatFadeOf(r.src) : 1;
     for (const part of shared && shared.has(r) ? shared.get(r) : [{ pts: r.pts, colour: r.colour }]) {
@@ -1142,6 +1148,9 @@ export function powerTop(T, tab) {
   m.set(tab, top);
   return top;
 }
+/* the share a beam or ray has at its most of the cycle, from the one it has now and what cycleLight says of it: against the
+   bench's brightest by its power, against its own launch by its share of that */
+export const mostShare = (share, [k, kw], byPow) => Math.min(1, byPow ? share / Math.max(k, 1e-12) : share * kw);
 /* a ray's share of the bench's brightest (its share of its own source's strongest ray, times that source's launch) */
 export const rayPowerShare = (r, T, top, tops) => (r.w / (tops.get(r.src) || 1)) * ((T.srcMw && T.srcMw[r.src]) || top) / top;
 /* a beam's: its share of its line's launch, times that launch */

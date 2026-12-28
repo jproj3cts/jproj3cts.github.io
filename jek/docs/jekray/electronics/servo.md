@@ -97,9 +97,9 @@ The line under the servo's name says how its loop stands, from the solved run:
 
 | It reads | When |
 |---|---|
-| Holding: error 0.4 mV | the loop holds; the error where the run ends, or what it swings between as another drive moves it (±480 µV) |
+| Holding: error 0.4 mV | the loop holds, all the way through the other drives' cycle where there are any; the error where the run ends, or what it swings between as another drive moves it (±480 µV) |
 | Still settling: rings at 1.4 kHz, dying away. A longer run shows where it ends | the loop is stable, with little margin, and its ring has not died by the end of the run: raise **Loop solved for** |
-| Not holding: at the end of its range | or why else, from the list below: no error signal, a loop gain under 1, a cavity more than a linewidth away |
+| Not holding: at the end of its range | or why else, from the list below: no error signal, a loop gain under 1, a cavity more than a linewidth away. With **for 22% of the cycle** the loop holds for the rest of it |
 | Oscillating at 1.4 kHz | with how far its output swings |
 | Open | its **Loop** is on Open |
 | The loop is being solved… | the answer for the bench as it now is has not come |
@@ -114,17 +114,26 @@ Whether a loop holds is read from its slope where the run ends: how far a small 
 - the error signal over the output's whole range is **below the noise** on the error;
 - the servo's gains are 0, or the loop gain is below 1 at every frequency;
 - the output stands at the end of its range, or the integrator at its limit;
-- the loop oscillates, or is still moving or ringing at the end of the run.
+- the loop oscillates, or is still moving or ringing at the end of the run;
+- the run stopped before its end, because the bench had been traced as often as it may be.
+
+**Holding** is said of the whole settled cycle when another drive moves the bench. The loop does not hold if at any time in that cycle
+
+- its output is at the end of its range, or its integrator at its limit;
+- the error is as large as what the servo is held to (its setpoint and its second input), for an input that never changes sign, such as a photodetector's: the light has gone dark there, or is twice as bright;
+- the light is past the turn of its error signal, the top of a fringe or the far side of a resonance's slope. A small move of the drive moves the error the other way there, and the servo pushes the light on towards the next fringe: it slips. This is looked for with one servo on one drive, and no tone in the loop slower than the run's steps.
+
+The share of the cycle for which this lasts is given. A large error without any of these still reads **Holding**, with its size.
 
 A ring is told from an oscillation by its size, turn by turn, through the second half of the run. Where it shrinks towards nothing the loop is still settling, and the **Rings** row gives how large it is at the end and how soon half of that is left. Where it grows, keeps its size, or shrinks to a size that stays (held at a limit, say), the loop oscillates.
 
-It gives the error and the output at the end, their means over the run's last tenth. With another slow drive on the bench, or a loop that oscillates, it gives their means over that drive's cycle or over whole swings, and what they swing between: an integrator's mean error over a cycle is nothing however far the light strays, so the swing is the figure to read. It also gives where each drive stands from rest (a laser's frequency in Hz, a piezo's travel in nm), the margins, the noise left on the error and on each drive, and how long the solve took. As a sweep plays, the loop is solved for its steps one after another; until a step's answer comes the last figures stay, marked as a moment old. **Loop in time** draws the error and the output through the run; **Loop gain** draws $$|L|$$ and its phase against frequency. Both save as PNG or CSV.
+It gives the error and the output at the end, their means over the run's last tenth. With another slow drive on the bench, or a loop that oscillates, it gives their means over that drive's cycle or over whole swings, and what they swing between: an integrator's mean error over a cycle is nothing however far the light strays, so the swing is the figure to read. It also gives where each drive stands from rest (a laser's frequency in Hz, a piezo's travel in nm), the margins, the noise left on the error and on each drive, and how long the solve took. As a sweep plays, each step waits for its loop, so the figures are always of the setting on show. They change through the sweep if what it moves changes the loop: a filter in front of the photodetector swept from an optical density of 0.1 to 0.3 takes the unity gain down by the same factor as the light, 1.6. **Steady state** averages the bench's drives and leaves its sweeps playing. **Loop in time** draws the error and the output through the run; **Loop gain** draws $$|L|$$ and its phase against frequency. Both save as PNG or CSV.
 
 ## On the bench
 
 The bench stands where the loop ends: the laser at the frequency or power the servo holds it to, the mirror where its piezo is pushed. The light is drawn there, and every photodetector and screen reads it there. A loop that oscillates is shown over its swing: a photodetector gives its mean and what it swings between. To see the bench unlocked, set the servo's **Loop** to Open; the drives then stand at its **Output offset**.
 
-While the loop is being worked out the bench stands at the last answer (at the offset before there is one). The photodetector gives its last reading with that loop, and says that the loop is being worked out. It does so at each step of a sweep too, until that step's loop is solved.
+While the loop is being worked out the bench stands at the last answer (at the offset before there is one). The photodetector gives its last reading with that loop, and says that the loop is being worked out. A sweep shows each step once its loop is solved, and passes over steps there is no time for; those it has solved are kept for the next time round.
 
 **Playing the lock.** In [Slow motion](/jek/docs/jekray/electronics/#on-the-bench), **Follow › Servo lock** plays the solved run from its beginning to where it ends, in 8 s, holds the end for 2 s and starts again. **Watch it lock** in the servo's panel goes there, and Slow motion picked with the servo selected follows its lock first. The laser, the mirrors and the light move as the run has them. A scope wired into the loop draws its own record of the run up to that moment, and a line on **Loop in time** marks it. With the diffracted field shown, each of the run's 24 steps waits for its field, once.
 
@@ -136,7 +145,7 @@ While the loop is being worked out the bench stands at the last answer (at the o
 
 A tolerance study or the optimiser reads the light with the drives at rest, and its result says so, unless the measure is one of **Servo's loop** under **Measured with**: a photodetector's output voltage or power with the loop closed, or the servo's own output and error. With the servo's **Loop** set to Open none is closed, and these measures are not offered.
 
-In a script, `J.elec.loop('Servo')` returns all of it: the run in time (`t`, `series.e`, `series.u`, each drive's `x`), the loop gain (`f`, `Lre`, `Lim`), `fu`, `pm`, `f180`, `gm`, `osc`, the noise spectra, and `hold`: `{ ok: true }`, or `{ ok: false, kind, why }` where the loop does not hold. `old: true` marks figures of the bench a moment before, while the next are worked out.
+In a script, `J.elec.loop('Servo')` returns all of it: the run in time (`t`, `series.e`, `series.u`, each drive's `x`), the loop gain (`f`, `Lre`, `Lim`), `fu`, `pm`, `f180`, `gm`, `osc`, the noise spectra, and `hold`: `{ ok: true }`, or `{ ok: false, kind, why }` where the loop does not hold (`share`, from 0 to 1, where that is for part of the cycle). `old: true` marks figures of the bench a moment before, while the next are worked out.
 
 ## Standing alone
 

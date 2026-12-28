@@ -146,3 +146,29 @@ test('the Pound-Drever-Hall example\u2019s one oscillator locks it as a drive of
   assert.equal(old.lock, 'Locked'); assert.equal(now.lock, 'Locked');
   const other = pdh({ f: 25, quiet: true }); assert.equal(other.lock, 'Locked'); assert.match(other.says, /^Holding: error /);
 });
+
+test('a loop whose output reaches the end of its range for part of the other drive\u2019s cycle does not hold, and says for how much of it', () => {
+  const at = f => { const d = JSON.parse(readFileSync(new URL('../usersim/files/power-lock.jekray', import.meta.url), 'utf8')); f(id => d.elements.find(e => e.id === id));
+    loadProject(d); TRACE.setLastTraceKey(null); TRACE.traceScene(); solve(); const S = getEl('S'); return { hold: loopOf(S).hold, line: partHeadline(S), pd: partHeadline(getEl('P')), rows: Object.fromEntries(ELEC.readout(S)[0]) }; };
+  // 1 mW through a modulator of 5 V a half wave at its half way, T = (1 - sin(pi V / 5)) / 2 or its mirror, held at 0.4 mW: the
+  // laser's 1 + u has to be 0.4 / T, which is over 11 while T < 0.4 / 11
+  const want = 0.5 - Math.asin(Math.asin(1 - 0.8 / 11) / (Math.PI / 2)) / Math.PI, big = at(e => { e('G').amp = 2.5; });
+  assert.equal(big.hold.kind, 'rail'); assert.ok(Math.abs(big.hold.share - want) < 0.01, big.hold.share + ' for ' + want);
+  assert.match(big.line, /^Not holding: at the end of its range for 2\d% of the cycle$/); assert.match(big.pd, /does not hold it: its output is at the end of its range for 2\d% of the cycle/);
+  assert.match(big.rows.Lock, /for 2\d% of the cycle/);
+  assert.match(at(e => Object.assign(e('S'), { vmin: -0.1, vmax: 0.1 })).line, /^Not holding: at the end of its range for 9\d% of the cycle$/);
+  assert.equal(at(e => { e('S').ilim = 0.1; }).hold.kind, 'limit');
+  // (within a range just wide enough it holds as before; and one the traces run out on is not said to)
+  assert.match(at(e => Object.assign(e('S'), { vmin: -0.45, vmax: 0.45 })).line, /^Holding: error \u00b1480 \u00b5V$/);
+  assert.match(at(e => { e('G').amp = 3; }).line, /^Not holding: its run stopped before its end$/);
+});
+test('a loop whose light goes dark, or slips past the turn of its error signal, as another signal takes it round does not hold', () => {
+  // the mirror pushed by a generator beside the servo at 10 Hz; an integrator can follow no quicker than ki times the largest error.
+  // zero: the 1.26 V taken off the photodiode before the servo, whose error signal then goes either side of nothing
+  const at = (amp, zero) => michelson({ kp: 0, ki: 500, tsim: 0.2, vmin: -60, vmax: 60, ilim: 60 }, { more: [E('add', 'sum', {}), E('g', 'sig', { wave: 'sine', f: 10, amp }), E('off', 'sum', { ga: 1, gb: -1 })],
+    w: [...(zero ? [['pd', 0, 'off', 0], ['dc', 0, 'off', 1], ['off', 2, 'servo', 0]] : round.slice(0, 2)), ['servo', 2, 'add', 0], ['g', 0, 'add', 1], ['add', 2, 'm1', 0]] });
+  for (const zero of [false, true]) { const { L, says } = at(8, zero); assert.ok(L.hold.ok, JSON.stringify(L.hold)); assert.match(says, /^Holding: error /); }
+  const dark = at(12, false), slip = at(12, true);
+  assert.equal(dark.L.hold.kind, 'swing'); assert.match(dark.says, /^Not holding: its error is as large as its setpoint for \d+% of the cycle$/);
+  assert.equal(slip.L.hold.kind, 'slip'); assert.match(slip.says, /^Not holding: it slips, past the turn of its error signal for \d+% of the cycle$/);
+});

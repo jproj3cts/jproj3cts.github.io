@@ -22839,19 +22839,19 @@ const TESTS = [
       P.elements.push(bk7Lens({ id: 'LX', name: 'Lens X', x: 50, surfaces: [{ R: 25.8 }, { R: -25.8 }], gaps: [4], diameter: 12.7 }));
       J.load(P); await J.settled(5000);
       const see = v => D.querySelector('.rt-viewswitch [data-view="' + v + '"]').click();
-      const tops = async ms => { const S = new Set(), t0 = performance.now(); let n = 0, was = null; while (performance.now() - t0 < ms) { await wait(40); const f = V.field(); if (f && f.top && !f.busy) { S.add(+f.top.toPrecision(5)); const k = V.field().peak; if (k !== was) { n++; was = k; } } } return { tops: [...S], moments: n }; };
+      const tops = async ms => { const S = new Set(), t0 = performance.now(); let n = 0, was = null; while (performance.now() - t0 < ms) { await wait(60); const f = V.field(); if (f && f.top && !f.busy) { S.add(+f.top.toPrecision(5)); const k = V.field().peak; if (k !== was) { n++; was = k; } } } return { tops: [...S], moments: n }; };
       see('live'); await V.set(true);
       try {
-        await tops(4000);
+        await tops(2500);
         const a = await tops(2500);
-        J.set('Lens X', { surfaces: [{ R: 60 }, { R: -60 }] }); await tops(4000);
+        J.set('Lens X', { surfaces: [{ R: 60 }, { R: -60 }] }); await tops(2500);
         const b = await tops(2500);
         see('steady'); await tops(3000);
         const c = V.field(), ok = a.tops.length === 1 && a.moments > 5 && b.tops.length === 1 && b.tops[0] < 0.8 * a.tops[0] && !c.shared;
         if (!ok) console.log('traces: ' + JSON.stringify({ a, b, c }));
         return ok ? 1 : 0;
       } finally { await V.set(false); }
-    }),
+    }, { width: 640, height: 400 }),
   },
   {
     name: 'What a picture takes again as it was is what it would be worked out afresh, over drags, Undo, Live, sweeps and tabs (TB-56)',

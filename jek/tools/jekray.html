@@ -4375,6 +4375,23 @@ function quadFactors(n, b, d) {
   for (let i = 0; i < n; i++) { const x = (i - n / 2) * d; sinCosTo(b * x * x, o); s[i] = o[0]; c[i] = o[1]; }
   return [c, s];
 }
+/* A long name's short stand-in, for what is kept by it: its length and 128 bits mixed from all of it, four lanes of 32
+   multiplied and turned through one another at every character (the mixing of MurmurHash3's 128-bit form). Two names of
+   one bench's light alike in all of that is a chance of 1 in 10^30 or so for as many as are ever kept. For a name of
+   megabytes, a whole field's key, whose answer is a few numbers: the names were all the memory */
+function digest(s) {
+  let a = 0x239b961b, b = 0xab0e9789, c = 0x38b34ae5, d = 0xa1e38b93;
+  for (let i = 0; i < s.length; i++) {
+    const k = s.charCodeAt(i);
+    a = b ^ Math.imul(a ^ k, 0x239b961b);
+    b = c ^ Math.imul(b ^ k, 0xab0e9789);
+    c = d ^ Math.imul(c ^ k, 0x38b34ae5);
+    d = a ^ Math.imul(d ^ k, 0xa1e38b93);
+  }
+  const end = h => { h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); return ((h ^ h >>> 16) >>> 0).toString(36); };
+  a += b + c + d; b += a; c += a; d += a;
+  return s.length.toString(36) + '.' + end(a) + '.' + end(b) + '.' + end(c) + '.' + end(d);
+}
 /* ==========================================================================
    A surface's sag, written once
    A rotationally symmetric surface: a conic of curvature c and constant k, an r² term a2, even aspheric
@@ -37596,7 +37613,9 @@ function fieldLevelMw(el, ch) {
   const J = popScreenPrep(el);
   FL.at = []; FL.tones = []; FL.mA = 0;
   if (!J) return 0;
-  const key = el.id + '|' + detFieldKey(J, el), pick = v => {
+  // (kept by a digest of the field's key: a cavity's light has a key of a megabyte and a half, a servo's loop reads some
+  // sixty levels, and a sweep's 24 steps of it kept 2 GB of names in the workers)
+  const field = detFieldKey(J, el), key = el.id + '|' + digest(field), pick = v => {
     const S = scatLight(el, ch), k = ch || 'sum';
     FL.tones = v.tones[k] || []; FL.mA = (v.I[k] || []).reduce((a, [nm, mw]) => a + mw * responsivity(el, nm), S[1]);
     const all = v.sum + scatLight(el)[0], mw = bareOf(v[k] + S[0], all);
@@ -37608,7 +37627,8 @@ function fieldLevelMw(el, ch) {
   // (a study that can wait asks for its levels too, once: what did not come is worked out here)
   const S = STUDY.step, here = S && !(S.waits && !S.asked.has('level|' + key));
   if (here || TEST_MODE && !S || FL.failed || !hooks.fieldWorker()) {
-    const v = levelOf(el, detectorField(el, popRun(J.beams, J.srcs, { keep: J.keep })));
+    // (the loop asks the photodiode first whether it can be read at all: its field at this level is then worked out already)
+    const v = levelOf(el, detFieldKept(el, field) || detectorField(el, popRun(J.beams, J.srcs, { keep: J.keep })));
     FL.got.set(key, v); FL.cavs.set(key, FL.at = cavitiesOff(el));
     return pick(v);
   }
@@ -82489,12 +82509,21 @@ const detFieldKey = (J, el) => J.key + '|' + el.length + 'x' + (el.areaH || '') 
 /* its reading: at once in the tests and the worker, from the worker on the page (the tracer's
    meanwhile) */
 const detFieldCache = new Map();
+/* a detector's field as worked out here on the trace in hand, if it has been: with it the cavities on its way were solved for
+   this very trace (cavitiesOff), which one kept from another trace of the same light would not say */
+const detFieldOf = new WeakMap();
+const detFieldKept = (el, key) => { const q = detFieldOf.get(lastTrace)?.get(el.id); return q && q.key === key ? q.r : null; };
 let detFieldGen = 0;                   // readings come in from the worker: a new one counts up
 function detectorFieldResult(el) {
   const J = popScreenPrep(el);
   if (!J) return { mw: 0, tones: [] };
   const key = detFieldKey(J, el);
-  return workerAnswer(detFieldCache, el, key, 'detector', () => detectorField(el, popRun(J.beams, J.srcs, { keep: J.keep })), () => { detFieldGen++; });   // (the electronics read it again)
+  return workerAnswer(detFieldCache, el, key, 'detector', () => {
+    const r = detectorField(el, popRun(J.beams, J.srcs, { keep: J.keep }));
+    if (!detFieldOf.has(lastTrace)) detFieldOf.set(lastTrace, new Map());
+    detFieldOf.get(lastTrace).set(el.id, { key, r });
+    return r;
+  }, () => { detFieldGen++; });   // (the electronics read it again)
 }
 
 /* ---------- The diffracted field on a fibre tip, a receiving horn or a spectrometer's entrance ----------

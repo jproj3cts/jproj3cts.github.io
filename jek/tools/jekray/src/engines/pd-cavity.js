@@ -260,12 +260,21 @@ export const detFieldKey = (J, el) => J.key + '|' + el.length + 'x' + (el.areaH 
 /* its reading: at once in the tests and the worker, from the worker on the page (the tracer's
    meanwhile) */
 const detFieldCache = new Map();
+/* a detector's field as worked out here on the trace in hand, if it has been: with it the cavities on its way were solved for
+   this very trace (cavitiesOff), which one kept from another trace of the same light would not say */
+const detFieldOf = new WeakMap();
+export const detFieldKept = (el, key) => { const q = detFieldOf.get(lastTrace)?.get(el.id); return q && q.key === key ? q.r : null; };
 export let detFieldGen = 0;                   // readings come in from the worker: a new one counts up
 export function detectorFieldResult(el) {
   const J = popScreenPrep(el);
   if (!J) return { mw: 0, tones: [] };
   const key = detFieldKey(J, el);
-  return workerAnswer(detFieldCache, el, key, 'detector', () => detectorField(el, popRun(J.beams, J.srcs, { keep: J.keep })), () => { detFieldGen++; });   // (the electronics read it again)
+  return workerAnswer(detFieldCache, el, key, 'detector', () => {
+    const r = detectorField(el, popRun(J.beams, J.srcs, { keep: J.keep }));
+    if (!detFieldOf.has(lastTrace)) detFieldOf.set(lastTrace, new Map());
+    detFieldOf.get(lastTrace).set(el.id, { key, r });
+    return r;
+  }, () => { detFieldGen++; });   // (the electronics read it again)
 }
 
 /* ---------- The diffracted field on a fibre tip, a receiving horn or a spectrometer's entrance ----------

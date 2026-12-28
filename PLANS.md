@@ -21,12 +21,13 @@ How to keep it:
 
 - **Partner programme** (owner, 27 Dec 2026; branch `claude/partners`). People with an audience link to JEKray and are paid a share of
   the subscriptions through their link: `jek-api/src/partners.js`, `jek/partners.html`, `jek/partner-terms.html`. Built and tested
-  against a stand-in for Stripe; off until `PARTNERS_ON` is "1". Settled: the owner approves each partner; no cookie, so credit is
+  against a stand-in for Stripe. The API was deployed with it off on 27 Dec 2026; `PARTNERS_ON` is "1" from the branch
+  `claude/partners-on`. Settled: the owner approves each partner; no cookie, so credit is
   for the visit or an account made in it; partners see totals only; 30% of each
   subscriber's first 12 months; payouts by the owner's own bank transfer, since Stripe Connect charges for each partner each
   month (it is built, as a setting, for when there are many). No discount for followers; the link opens the plans (owner, 27 Dec 2026).
-  Still the owner's: a run in Stripe's test
-  mode and the deploy (`jek-api/README.md`, Turning on the partner programme).
+  Still the owner's: deploying that
+  branch once the pages are published, then one real purchase through a partner's link, refunded.
 - **JEKsuite's QA campaign: files and saving** (branch `claude/qa-jeksuite`; the owner's session, 25 Dec 2026). Syllabus agreed
   (`jek/tools/jeksuite/test/usersim/SYLLABUS.md`), simulator built; the 62 visits come first, all fixing after them. Reset point
   `pre-qa-jeksuite`: never push to it, merge into it or delete it. All visits made (76): findings in
@@ -36,7 +37,7 @@ How to keep it:
   folder system: a design with pictures to agree first, before the repeat visits. Settled so far (owner, 26 Dec 2026): like Windows Explorer;
   on a computer a click selects and a double-click opens (one tap on a phone). Built and on the branch: Files as folders, JEKsuite's home page and the switcher on its mark in every app. One
   folder window for Save, Make a copy, files read in and Open from Files in every app; a note, with the way back, when a file takes another's place in an app's one tab. Share
-  from Files is not possible yet (JEKsuite has no way to make a link). The twelve repeat visits are made (every mark up) and what they still met is repaired (SU-130 to 137), but that the Bin forgets the folder of a file deleted with it, which needs the API. Main is merged in. The owner cannot deploy the API until about 3 Jan 2027, so the pages can go to main first, with the owner's yes: they work with the API as it is. What waits for the deploy (`npm run deploy` in `jek-api`, no migration of this branch's own): Delete for good and Empty the Bin (the page offers them once the API says it can), names in a team's activity, the export zip's name. Then put back in `jek/docs/jekray/jeksuite.md`, after "for its 30 days.": To make room sooner, **Delete for good** in its **⋯** menu, or in the details for several selected, or **Empty the Bin** at the top. Each asks first, naming what goes: its history goes too, and nothing brings it back. In a team, only its owner and admins can. Whether migration 0025 is live is not known, and
+  from Files is not possible yet (JEKsuite has no way to make a link). The twelve repeat visits are made (every mark up) and what they still met is repaired (SU-130 to 137), but that the Bin forgets the folder of a file deleted with it, which needs the API. Main is merged in. The pages went to main on 27 Dec 2026 (59ec5285) and the API was deployed the same day, with migrations to 0026. The help page's words on Delete for good are on the branch. Left: a tab for each file, and the Bin remembering the folder of a file deleted with it (needs a migration: a plan to the owner first). Whether migration 0025 is live is not known, and
   the owner is away from the computer they deploy from: every fix must work with the API before and after it (part F is visited on
   both), and the owner deploys the API just before the push to main (owner, 26 Dec 2026).
 - **Modulation: one system for slow and fast** (owner, 24 Dec 2026). Sweeps, generators and the parts' own drives become
@@ -181,6 +182,8 @@ would open a new tab beside the bench they are meant for.
   - "3D turned on as the field arrives keeps the workers; a screen's face pattern…" (Sweep store) failed once on CI (branch run
     51678351941, 24 Dec 2026: `built:2`, 7 scene updates in 49 frames); the same commit passed on main's run. Likely, not proved: a
     slow runner has not drawn every step's light when the count starts, as `quiet()` waits for traces to stop, not for the light.
+  - JEKsuite's "Reading and pressing, dark: ran to its end" (`getComputedStyle` of nothing) and "Emptying the bin: ran to its end"
+    (5 s wait) failed together on main's run 52178062385 (27 Dec 2026). The same tree passed on both runs before the merge, and twice here.
   - JEKcad's "A dimension typed on the model that grows the part past the view's edge" failed once in the same run, its double-click
     letting go of the feature. Four runs here passed. Likely the view fitted again just after the label was found; the check now
     waits for the labels to stand still.

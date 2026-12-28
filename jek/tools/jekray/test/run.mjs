@@ -9,6 +9,7 @@
      --port N  serve the repository on this port
      --serial      the browser groups one after another in one page (as it used to be)    --pages N  on N pages at once
      --live        test the working tree itself, not a copy of it
+   --part 2/4    with --full, the second of four shares of the tests (CI runs them on a machine each: test/ci-parts.mjs)
    Every fifth smaller run is made a full one (the count is kept in test/.runs.json); --full resets the count.
 
    The tests run on a copy of the repository made once the page is built, so the tree can be edited and built again
@@ -24,11 +25,12 @@ import { fileURLToPath } from 'node:url';
 import { checkDirect } from './direct.mjs';
 import { FW_APPS, checkFolderWindow } from '../../shared/test/folder-window.mjs';
 import { AREAS, areasOf, planFor } from './areas.mjs';
+import { WEIGHTS, parsePart, shareOf } from './ci-parts.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url)), root = resolve(here, '..'), repo = resolve(root, '../../..');
 const args = process.argv.slice(2), flag = n => args.includes(n), val = n => { const i = args.indexOf(n); return i >= 0 && !args[i + 1]?.startsWith('--') ? args[i + 1] : null; };
 // (a flag it does not know, --help say, is not a run of everything: it says so and what there is)
-const KNOWN = ['--changed', '--areas', '--full', '--list', '--run', '--no-browser', '--no-node', '--dry', '--port', '--serial', '--pages', '--live', '--console'];
+const KNOWN = ['--changed', '--areas', '--full', '--list', '--run', '--no-browser', '--no-node', '--dry', '--port', '--serial', '--pages', '--live', '--console', '--part'];
 { const odd = args.filter(a => a.startsWith('-') && !KNOWN.includes(a)); if (odd.length) { console.log('unknown: ' + odd.join(' ') + '\nflags: ' + KNOWN.join(' ') + ' (the head of test/run.mjs says what each does)'); process.exit(2); } }
 const FULL_EVERY = 5, runsFile = join(here, '.runs.json'), timesFile = join(here, '.times.json');
 // The automatic sweep samples animation frames over a fixed interval. Run it without a competing test page.
@@ -58,6 +60,9 @@ if (flag('--list')) {
 }
 let plan = planFor(areas, nodeFiles, extraNode);
 if (!plan.full && runs.smaller >= FULL_EVERY - 1) { plan = planFor(null, nodeFiles); why += `; this is the ${FULL_EVERY}th smaller run in a row, so everything runs`; }
+const part = parsePart(flag('--part') ? val('--part') || '' : null);
+if (part && !plan.full) { console.log('--part goes with --full'); process.exit(1); }
+if (part) plan.node = shareOf(plan.node, WEIGHTS.node, part);
 console.log(`plan: ${plan.full ? 'everything' : plan.node.length + ' Node test file(s), ' + plan.browser.length + ' browser group(s)'} (${why})`);
 if (!plan.full) { console.log('  node:    ' + plan.node.join(', ')); console.log('  browser: ' + (plan.browser.join(' | ') || '-')); }
 if (flag('--dry') || (flag('--list') && !flag('--run'))) process.exit(0);
@@ -99,11 +104,11 @@ if (!failed && !flag('--no-browser') && (plan.full || plan.browser.length)) {
     const page = `http://localhost:${port}/jek/tools/jekray-tests.html`;
     // (WebGPU, on the software renderer Chromium carries: the 2D field's graphics-card path is checked on it)
     const b = await pw.chromium.launch({ args: ['--enable-unsafe-webgpu'] });
-    if (plan.full || plan.node.includes('cloud-save.test.mjs')) {
+    if (part ? part.i === 1 : plan.full || plan.node.includes('cloud-save.test.mjs')) {
       let held = 0;
       await checkFolderWindow(b, 'http://localhost:' + port, { ...FW_APPS.jekray, ok: (what, is, why) => { if (is) held++; else { failed = true; console.log('  FAIL ' + what + ' [' + why + ']'); } } }); console.log('the folder window: ' + held + ' checks held');
     }
-    if (plan.full) {
+    if (plan.full && (!part || part.i === 1)) {
       try { await checkDirect(b, 'http://localhost:' + port); }
       catch (error) { console.error('Direct workflow failed', error); failed = true; }
     }
@@ -127,17 +132,18 @@ if (!failed && !flag('--no-browser') && (plan.full || plan.browser.length)) {
     // the groups to run, by name (all of them: asked of the page)
     let names = plan.full ? null : plan.browser;
     const pages = flag('--serial') ? 1 : +val('--pages') || Math.max(1, Math.min(2, availableParallelism() - 1));   // (two: on three, a check that times the page or drags in 3D failed about one run in two)
-    if (pages > 1 && !names) {
+    if ((pages > 1 || part) && !names) {
       const ctx = await b.newContext(), p = await ctx.newPage();
       await p.goto(page + '?groups=-'); await p.waitForFunction(() => /passed|failed|did not|no /i.test(document.getElementById('summary').textContent) || window.__tt, null, { timeout: 120000 }).catch(() => {});
       names = await p.evaluate(() => (window.__tt && window.__tt.all) || null);
-      if (!names) console.log('the page did not list its groups: they run on one page');
+      if (!names) { console.log('the page did not list its groups' + (part ? '' : ': they run on one page')); if (part) failed = true; }
+      else if (part) { const all = names.length; names = shareOf(names, WEIGHTS.browser, part); console.log(`part ${part.i} of ${part.n}: ${names.length} of ${all} groups`); }
       await ctx.close();
     }
-    console.log(`\n== browser: ${plan.full ? 'all groups' : plan.browser.length + ' group(s)'}${pages > 1 && names ? ', on ' + pages + ' pages at once' : ''} at ${page}`);
-    if (pages === 1 || !names) await runPage(plan.full ? null : plan.browser);
+    console.log(`\n== browser: ${part && names ? names.length + ' group(s)' : plan.full ? 'all groups' : plan.browser.length + ' group(s)'}${pages > 1 && names ? ', on ' + pages + ' pages at once' : ''} at ${page}`);
+    if (pages === 1 || !names) await runPage(part ? names : plan.full ? null : plan.browser);
     else {
-      const last = existsSync(timesFile) ? JSON.parse(readFileSync(timesFile, 'utf8')) : {}, w = g => last[g] || 5000;
+      const last = existsSync(timesFile) ? JSON.parse(readFileSync(timesFile, 'utf8')) : { ...WEIGHTS.browser }, w = g => last[g] || 5000;
       const solo = names.filter(g => SOLO.includes(g)), rest = names.filter(g => !SOLO.includes(g)).sort((x, y) => w(y) - w(x));
       const shards = Array.from({ length: Math.min(pages, rest.length || 1) }, () => ({ t: 0, g: [] }));
       for (const g of rest) { const sh = shards.reduce((m, x) => x.t < m.t ? x : m); sh.g.push(g); sh.t += w(g); }

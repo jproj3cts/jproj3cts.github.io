@@ -1072,7 +1072,9 @@ const playsInLayers = () => !!swPool() && !MODS.packs.size && !closeupOnShow();
 export function sweepFieldSaid() {
   const zoomed = closeupOnShow(), field = sweepShowsField();
   // (a servo's loop solved anew at each step, tracesAhead: the steps come in one by one, the first with the workers still to start)
-  if (!zoomed && loopClosedHere() && !drivesMove() && !MODS.packs.size) {
+  if (!zoomed && loopClosedHere() && !(field && MODS.packs.size)) {
+    // (beside a drive seen moving, or with a module on the bench, none is solved ahead: ui/optimise.js loopStepped)
+    if (drivesMove() || MODS.packs.size) return 'The servo\u2019s loop is solved again at every step: the first time round, a sweep waits at each step until it is.' + (field ? ' The diffracted field is added once every step is rendered.' : '');
     const left = sweepJob ? (/about .* left/.exec(sweepJobSaid().text) || [''])[0] : '';
     return 'The servo\u2019s loop is solved again at every step: the first time it plays, a sweep waits for its steps' + (left ? ' (' + left + ')' : '. That can take minutes; the time left is said once the first step is in') + '.' + (field ? ' The diffracted field is added once every step is rendered.' : '');
   }

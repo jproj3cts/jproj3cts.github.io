@@ -158,3 +158,17 @@ test('Display on XY draws the second channel against the first (TB-21)', () => {
   seen(0.25, 1, () => { const b = drawn(S, { mode: 'normal', xy: true, span: 0 }), [x, y] = b.tr.xy; assert.equal(b.dots.length, 1); near(x.at(-1), 0, 1e-6); near(y.at(-1), 1, 1e-6); });
   assert.ok(drawn([S[0], null], { mode: 'normal', xy: true, span: 0 }).said.some(q => /both channels/.test(q[0])));
 });
+
+test('a math trace is drawn on a scale that is there to read it by: a channel\u2019s, widened to hold it, or its own ends said', () => {
+  const S1 = sig(0, c(1000, 1)), S2 = sig(0, c(1500, 0.01)), sum = sig(0, c(1000, 1), c(1500, 0.01)), big = sig(3, c(1000, 1)), sq = Object.assign(sig(0, c(500, 0.005), c(2500, 0.005)), { unit: 'V\u00b2' });
+  const inside = T => Math.min(...T.v) >= T.range[0] && Math.max(...T.v) <= T.range[1];
+  // 1 V and 10 mV: with the first, in its half, and none of it below that
+  const A = drawn([S1, S2, sum], { mode: 'normal', span: 0 }); assert.deepEqual(A.tr[2].range, A.tr[0].range); assert.ok(A.tr.every(inside));
+  const foot = (Math.min(...A.tr[2].v) - A.tr[2].range[0]) / (A.tr[2].range[1] - A.tr[2].range[0]); assert.ok(foot > 0.5, 'its foot at ' + foot); assert.ok(A.said.some(q => /^ch1, math V/.test(q[0])), JSON.stringify(A.said.map(q => q[0])));
+  // with the larger, where that is the second; and the scale both channels share is widened to it
+  const B = drawn([S2, S1, sum], { mode: 'normal', span: 0 }); assert.deepEqual(B.tr[2].range, B.tr[1].range); assert.ok(B.said.some(q => /^ch2, math on their own scale/.test(q[0])));
+  const C = drawn([S1, sig(0.5, c(1000, 0.9, 1)), big], { mode: 'normal', span: 0 }); assert.deepEqual(C.tr[2].range, C.tr[0].range); assert.deepEqual(C.tr[1].range, C.tr[0].range); assert.ok(C.tr.every(inside));
+  // a product is in V²: its own ends said
+  const D = drawn([S1, S2, sq], { mode: 'normal', span: 0 }); assert.ok(inside(D.tr[2])); assert.ok(D.said.some(q => /^math \u2212([\d.]+) to \1 mV\u00b2$/.test(q[0])), JSON.stringify(D.said.map(q => q[0])));
+  assert.ok(!drawn([S1, S2], { mode: 'normal', span: 0 }).said.some(q => /math/.test(q[0])));
+});

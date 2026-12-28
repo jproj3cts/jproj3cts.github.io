@@ -33,8 +33,8 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <ul>
 <li>A number <b>typed and not yet taken</b> is on the bench before it is saved, shared, exported, undone or closed. “300 mV” saved with Ctrl+S while the cursor was still in the box was kept as 300 V, and a servo’s setting saved or closed within 0.7 s of the last key was lost.</li>
 <li>The <b>Sweeps panel</b> keeps its columns in place whatever is typed in them, and says when a sweep waits for a servo’s loop to be solved at each step.</li>
-<li>A photodiode that a slow drive moves says <b>now</b>, and its tooltip names the quick drives it is averaged over. <b>Paused</b> is said only when nothing moves, a sweep included.</li>
-<li>A <b>scope’s two channels</b> drawn in halves each have their ticks beside their own half.</li>
+<li>A photodiode that a slow drive moves says <b>now</b>, and its tooltip names the quick drives it is averaged over. In the dark part of a chop it reads 0 mW, now, where it said that no beam reached it. <b>Paused</b> is said only when nothing moves, a sweep included.</li>
+<li>A <b>scope’s two channels</b> drawn in halves each have their ticks beside their own half. A <b>math trace</b> is drawn on the scale of a channel in its unit, or says what the foot and the top of the screen are for it.</li>
 <li>What <b>Slow motion</b> says over its switch is read whole beside an open panel.</li>
 <li><b>Alt with the down arrow</b> undoes a step made with the up arrow: 0, 1, 0. It went to 0.99.</li>
 <li>A signal of <b>frequencies that share no period, clipped</b> at the limit of an amplifier, a photodetector, a lock-in’s outputs, a DAQ or a servo’s output, comes out with its harmonics and its intermodulation products, for up to five such frequencies. So does a second limit after the first, and the light that one such signal drives. They were not worked out, but for a photodetector’s output with two.</li>

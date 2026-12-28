@@ -118,10 +118,13 @@ export function lightEnds(bench, el) {
 }
 /* does a part that reads light on its face get none? */
 export const unlit = el => !((lastTrace.screens || {})[el.id] || []).length && !(lastTrace.beams || []).some(b => b.endEl === el.id && b.w > 1e-14);
-/* does any light come to a part, now or, while the drives play, at a moment of theirs seen since the bench was last changed? */
+/* does any light come to a part, now or, while the drives play, at any moment of their cycle: by its mean (a photodiode's), or
+   one seen since the bench was last changed? */
 export function everLit(el) {
   const t = lastTrace && lastTrace.tally && lastTrace.tally[el.bench];
-  return !unlit(el) || !!(t && t.ends) && endsNow(el.bench, t).L.some(([id, mw]) => id === el.id && mw > 1e-20);
+  // (asked first: what is lit now is kept for when it is dark)
+  const seen = !!(t && t.ends) && endsNow(el.bench, t).L.some(([id, mw]) => id === el.id && mw > 1e-20);
+  return !unlit(el) || seen || viewTime() !== null && ELEC_IN.meanMw(el) > 1e-20;
 }
 /* (a photodiode's: where all the other beams on the bench end is no help with one that is dark) */
 export const NO_BEAM = 'No beam reaches it';

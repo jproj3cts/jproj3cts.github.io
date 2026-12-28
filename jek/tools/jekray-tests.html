@@ -20503,12 +20503,12 @@ const TESTS = [
   },
   {
     name: 'The Sweeps dock’s columns stay where they are in any font, at any width, and a sweep on a servo’s loop is said to wait for its steps',
-    why: 'the widths went by the figures’ own font, so that on a computer with others, or as the page’s own came in, To moved. With three other pairs of fonts forced, at eight widths, From typed short and long: no box moves by a tenth of a pixel. And the Pound–Drever–Hall example, its end mirror swept: the note says that the loop is solved at every step and the sweep waits, not that it plays at once. Expected: 1',
+    why: 'the widths went by the figures’ own font, so that on a computer with others, or as the page’s own came in, To moved. With three other pairs of fonts forced, at eight widths, From typed short and long: no box moves by a tenth of a pixel, and a phase of eight figures is read whole at 9 px or more. And the Pound–Drever–Hall example, its end mirror swept: the note says that the loop is solved at every step and the sweep waits, not that it plays at once. Expected: 1',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const D = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), bad = [], css = D.documentElement.style, pane = D.querySelector('[data-swpane="play"]');
       try {
-        J.load({ format: 'jekray', version: 1, elements: [{ type: 'mirror', id: 'M', name: 'M', x: 0, y: 0, angle: 180, sweeps: { x: { min: -2, max: 2, freq: 0.5, phase: 0, wave: 'sine' } } }] });
+        J.load({ format: 'jekray', version: 1, elements: [{ type: 'mirror', id: 'M', name: 'M', x: 0, y: 0, angle: 180, sweeps: { x: { min: -2, max: 2, freq: 0.5, phase: 28.647889, wave: 'sine' } } }] });
         D.getElementById('btnSweepsWin').click(); await wait(100);
         const ins = () => [...D.querySelectorAll('#swPlayList tr[data-k]:not(.rt-swsub) input[type=text]')], at = () => ins().map(i => i.getBoundingClientRect()).map(r => r.left.toFixed(1) + '+' + r.width.toFixed(1)).join();
         const put = v => { const n = ins()[0]; n.focus(); n.value = v; n.dispatchEvent(new W.Event('input', { bubbles: true })); n.dispatchEvent(new W.Event('change', { bubbles: true })); n.blur(); };
@@ -20518,6 +20518,7 @@ const TESTS = [
             if (mono) { css.setProperty('--jek-mono', mono); css.setProperty('--jek-sans', sans); }
             for (const v of ['-2', '-0.0005', '100.000123', '250.0002302', '-123456.78901']) { put(v); await wait(5); if (at() !== was) bad.push(w + ' ' + mono + ' ' + v + ': ' + was + ' to ' + at()); }
           }
+          css.removeProperty('--jek-mono'); css.removeProperty('--jek-sans'); const ph = ins()[4]; if (ph.value !== '28.647889') bad.push('phase ' + ph.value); if (ph.scrollWidth > ph.clientWidth || parseFloat(W.getComputedStyle(ph).fontSize) < 9) bad.push(w + ': phase ' + ph.scrollWidth + ' in ' + ph.clientWidth + ' at ' + W.getComputedStyle(ph).fontSize);
         }
         css.removeProperty('--jek-mono'); css.removeProperty('--jek-sans'); pane.style.cssText = '';
         const p = JSON.parse(getDemo('pdh-lock')); p.elements.find(e => e.name === 'End mirror').sweeps = { x: { min: 250, max: 250.00001, freq: 0.5, phase: 0, wave: 'sine' } }; J.load(p); await wait(300);
@@ -23265,6 +23266,27 @@ const TESTS = [
       await J.settled(60000);
       await is('Scope', { xy: 'yt' }, 'Traces, settled,false', 400); await is('Analyser', null, 'Spectrum,false', 100);
       if (bad.length) console.warn('late traces', bad.join('; '));
+      return bad.length ? 0 : 1;
+    }),
+  },
+  {
+    name: 'Paused after a sweep in Slow motion on a servo’s lock, the bench stands at a moment of that lock, which selecting parts does not change; and in Live a sweep is said to wait for the loop at each step',
+    why: 'mixed-drives, Slow motion of its servo’s 50 ms lock with the filter swept beside it for longer than the lock takes to play: Pause said 86.8 ms, and 24.3 ms once a part was selected, though nothing had moved. The moment said is within the lock, and it and the photodiode’s figure are the same after two selections. In Steady state and in Live the Sweeps panel says that the loop is solved again at every step and that a sweep waits (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: () => asReader(async ({ J, D, wait, until }) => {
+      const p = await (await fetch('jekray/test/usersim/files/mixed-drives.jekray')).json(), bad = [], note = () => D.getElementById('swPlayNote').textContent;
+      p.elements.find(e => e.name === 'Filter').sweeps = { od: { min: 0.1, max: 0.3, freq: 0.1, phase: 28.6478898, wave: 'sine', steps: 4 } }; J.load(p); await J.settled(60000);
+      D.getElementById('btnSweepsWin').click(); await wait(200);
+      for (const v of ['steady', 'live']) { J.timeView(v); if (!await until(() => /^The servo’s loop is solved again at every step: .* waits /.test(note()), 60)) bad.push(v + ': ' + note()); }
+      D.getElementById('sweepsClose').click(); J.timeView('steady');
+      const play = D.querySelector('.rt-viewswitch .play'), said = () => ([...D.querySelectorAll('.rt-viewswitch .said span')].map(n => n.textContent).find(t => /^Paused at/.test(t)) || ''), ms = () => { const m = /at ([\d.]+) (m?s)$/.exec(said()); return m ? m[1] * (m[2] === 's' ? 1000 : 1) : NaN; };
+      J.select('Servo'); await wait(200); J.timeView('slow'); const follow = await until(() => /Servo lock/.test(D.querySelector('.rt-viewswitch .said').textContent), 200);
+      if (!follow) bad.push('not following the lock');
+      play.click(); await wait(300); play.click(); await wait(10500); play.click(); await wait(400);
+      const at = ms(), run = 50; if (!(at >= 0 && at <= run * 1.001)) bad.push('paused: ' + said());
+      const seen = []; for (const n of ['Photodiode', 'Laser', 'Photodiode']) { J.select(n); await wait(500); if (n === 'Photodiode') seen.push(D.querySelector('#panel .rt-headline').textContent); if (ms() !== at) bad.push(n + ': ' + said() + ' after ' + at); }
+      if (seen[0] !== seen[1] || !/, paused/.test(seen[0])) bad.push(seen.join(' then '));
+      if (bad.length) console.warn('paused lock', bad.join('; '));
       return bad.length ? 0 : 1;
     }),
   },

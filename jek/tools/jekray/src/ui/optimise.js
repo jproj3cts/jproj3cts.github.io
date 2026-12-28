@@ -1,3 +1,4 @@
+import { runKept } from './drives.js';
 import { swBusyNow, sweepsListChanged, sweepsSync } from './sweeps-window.js';
 import { fmtFixed, fmtFs, fmtFs2, fmtLen, fmtMw } from '../core/format.js';
 import { hooks } from '../core/hooks.js';
@@ -970,6 +971,7 @@ export function tick(t) {
   sweepsSync();
 }
 export function updateSweepButtons() {
+  runKept();
   const drives = ELEC.driveAll(), total = allSweeps().length + drives.length, on = playing.size + drives.filter(g => driveRuns(g.id)).length;
   const pa = document.getElementById('btnPauseAll');
   document.getElementById('btnPlayAll').disabled = !total || on >= total;

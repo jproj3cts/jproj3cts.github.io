@@ -1629,6 +1629,8 @@ function momentReading(el) {
 }
 /* either, as the page is seen: what a readout gives where drives move the light, null where the bench's own reading stands */
 export const drivenReading = el => steadyReading(el) || momentReading(el);
+/* the light on a detector at its mean over the drives' cycle, mW; null where that is not known */
+const meanMw = el => { const m = lightReading(el, null); return m && m.mw >= 0 ? m.mw : null; };
 // (most: its ends are what it cannot pass, not known to be reached)
 const spanV = S => { const R = sigRange(S); return Object.assign([R.lo, R.hi], R.sure ? {} : { most: true }); };
 function lightReading(el, T) {
@@ -3256,7 +3258,7 @@ function servoRows(el) {
 export const ELEC_IN = { zero, through, mixer, sum, pole, ELEC_FILTER, addTone, tidy, sideTone, FG, NF, KT, lockin, lockinSine, biasTee, comparator,
   customDcSignal, customDcValue, daq, applyDrive, withOptics, readDet, readMa, levelCavs, detOutput, detKey, lateIx, isOff: el => !!(el.off && netSwitched(el)),
   commonF0, chopKept, noiseRms: elecNoiseRms, quickPlan: D => fastPlan(D, lightTime()),
-  servoH, clipSig, refusedSig, drv, restKey, restSaid, loopKey: loopKeyNow, exactTones, fmk, piezoK: el => num(el.piezoK, 20), modk, LOCKIN_I, LOCKIN_AC_FC, LOCKIN_OUT_FS, partner };
+  servoH, clipSig, refusedSig, drv, restKey, restSaid, meanMw, loopKey: loopKeyNow, exactTones, fmk, piezoK: el => num(el.piezoK, 20), modk, LOCKIN_I, LOCKIN_AC_FC, LOCKIN_OUT_FS, partner };
 export const ELEC = {
   lasersMost,
   KINDS: ELEC_KINDS,

@@ -37274,7 +37274,9 @@ function meanBench(read, ahead) {
 const readOnes = new WeakMap();       // light -> the photodiodes read of it so far
 function readAhead() {
   if (STUDY.step || drv.hold || drv.posed || drv.mean || lightMode() === 'field' || !lastTrace || viewTime() === null && lastTraceKey !== keyInLook() || !drivesNow().length) return false;
+  const n = MEAN.traced;
   return meanBench(() => {
+    if (MEAN.traced !== n) return true;       // (that light had to be traced first: a turn's work of its own)
     let done = readOnes.get(lastTrace); if (!done) readOnes.set(lastTrace, done = new Set());
     for (const el of project.elements) if (el.type === 'detector') for (const [n, read] of [['mW', detectorReading], ['tones', pdSignal]]) {
       const k = n + readingKey(el); if (done.has(k)) continue;

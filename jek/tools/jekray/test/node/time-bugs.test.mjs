@@ -149,6 +149,8 @@ test('reading ahead in Live and Slow motion traces the drives’ mean once, and 
     RT.traceScene(); const shown = RT.lastTrace, key = RT.lastTraceKey, t0 = X.MEAN.traced;
     for (let i = 0; i < 6; i++) { setClockT(0.11 + i * 0.01); assert.equal(X.readAhead(), true); assert.equal(RT.lastTrace, shown); assert.equal(RT.lastTraceKey, key); }
     assert.equal(X.MEAN.traced - t0, 1);
+    // (the first turn traced it, and read nothing)
+    X.MEAN.kept = null; const r0 = (await import('../../src/engines/fibre-face.js')).READINGS; let n0 = r0.n; X.readAhead(); assert.equal(r0.n, n0); X.readAhead(); assert.ok(r0.n > n0);
   } finally { CLOCK.on = null; setClockT(0); }
 });
 

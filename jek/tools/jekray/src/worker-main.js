@@ -102,6 +102,8 @@ import './state/clock.js';
 import './state/accuracy.js';
 import './state/packs.js';
 import './../../shared/core/metals.js';
+import './../../shared/core/film-mats.js';
+import './../../shared/core/film-index.js';
 import './../../shared/core/coatings.js';
 import './core/looks.js';
 import './../../shared/core/coatdesign.js';

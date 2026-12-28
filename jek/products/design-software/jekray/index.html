@@ -47,7 +47,14 @@
   @media (max-width: 900px) { .rt-models { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   @media (max-width: 560px) { .rt-models { grid-template-columns: 1fr; } }
 
-  /* Examples: each opens in the tool with #demo=<name> */
+  /* Examples: a picture of each bench over its name, opened in the tool with #demo=<name> */
+  .rt-exgrid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.4rem 1.2rem; }
+  .rt-exgrid a { display: block; color: var(--jek-ink); text-decoration: none; }
+  .rt-exgrid img { display: block; width: 100%; height: auto; aspect-ratio: 8 / 5; object-fit: cover; border: 1px solid var(--jek-line); border-radius: var(--jek-radius); background: #1f2529; }
+  .rt-exgrid b { display: block; margin-top: 0.55rem; font-size: 0.98rem; line-height: 1.3; }
+  .rt-exgrid span { display: block; margin-top: 0.2rem; font-size: 0.86rem; line-height: 1.45; color: var(--jek-ink-soft); }
+  .rt-exgrid a:hover b { text-decoration: underline; text-decoration-color: var(--jek-orange); text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
+  @media (max-width: 900px) { .rt-exgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 
   /* compact: the sections closer, the features three to a row (a picture over its words), the example topics and the
@@ -111,7 +118,6 @@
             <a class="jek-btn quiet" href="#examples">Try an example</a>
             <a href="#pricing">Pricing</a>
           </div>
-          <div class="jek-facts"><span>Free, in your browser</span><span>Nothing to install</span><span>Starts without an account</span></div>
         </div>
         <figure class="jek-shot cover">
           <video id="demoVideo" poster="img/jekray-trailer.jpg" width="1280" height="720" muted loop playsinline autoplay preload="metadata" controls
@@ -165,11 +171,11 @@
         <h2>Designers</h2>
         <div class="jek-feature" id="optics-designer">
           <div><h3>Optics designer</h3><p>Design a lens of one or more elements, surface by surface, then use it on your bench. Optimise it, tolerance it and send the workshop a drawing. Zemax files import.</p><p><a href="/jek/tools/jekray.html?optic">Open the Optics designer</a> &middot; <a href="/jek/docs/jekray/lens-design/">How lens design works</a></p></div>
-          <figure class="jek-shot"><img src="img/optics-designer.png" alt="The Optics designer: a singlet's design conditions, its layout with two fields, its first-order figures and its element data" loading="lazy"></figure>
+          <figure class="jek-shot"><img src="img/optics-designer.webp" alt="The Optics designer: a singlet's design conditions, its layout with two fields, its first-order figures and its element data" loading="lazy"></figure>
         </div>
         <div class="jek-feature" id="coating-designer">
           <div><h3>Coating designer</h3><p>Design a thin-film coating for your band and range of angles, then put it on any face on the bench.</p><p><a href="/jek/tools/jekfilm.html">Open the Coating designer</a> &middot; <a href="/jek/tools/jekfilm.html?demo=bbar-visible">Open an example</a> &middot; <a href="/jek/docs/jekray/jekfilm/">How it works</a></p></div>
-          <figure class="jek-shot"><img src="img/coating-designer.png" alt="The Coating designer with a three-layer broadband anti-reflection coating on N-BK7: its design settings, its reflectance against wavelength and angle, and its layers" loading="lazy"></figure>
+          <figure class="jek-shot"><img src="img/coating-designer.webp" alt="The Coating designer with a broadband anti-reflection coating for 420 to 680 nm on N-BK7: its design settings, its reflectance against wavelength and angle, and its layers" loading="lazy"></figure>
         </div>
       </div>
     </section>
@@ -178,7 +184,7 @@
       <div class="jek-wrap">
         <h2>Examples</h2>
         <p class="rt-ex-lede">Each opens in JEKray, ready to change. <a href="/jek/tools/jekray.html#examples">See all 42, with pictures</a>.</p>
-        <div class="rt-topics"><div class="rt-topic"><ul><li><a href="/jek/tools/jekray.html#demo=michelson" title="A 50/50 cube with one fixed and one moving mirror. Sweep the moving mirror to see the output port go light and dark.">Michelson interferometer</a></li><li><a href="/jek/tools/jekray.html#demo=fabry-perot" title="Two mirrors with screens on the reflected and transmitted light. Shows finesse, linewidth and the resonance scan.">Fabry–Perot cavity</a></li><li><a href="/jek/tools/jekray.html#demo=pdh-lock" title="A 20 MHz EOM, a pick-off and a Fabry–Perot cavity. The photodiode’s mixer gives the PDH error signal: zero when locked, changing sign either side of resonance.">Pound–Drever–Hall lock</a></li><li><a href="/jek/tools/jekray.html#demo=youngs-double-slit" title="A laser through a double slit onto a screen 1 m away. The fringes come from the diffracted field.">Young’s double slit</a></li></ul></div><div class="rt-topic"><ul><li><a href="/jek/tools/jekray.html#demo=grating-spectrometer" title="Mercury lines through a 600 l/mm grating and a 100 mm lens. Each colour lands at its own place; the yellow doublet, 2.1 nm apart, lands 0.1 mm apart.">Grating spectrometer</a></li><li><a href="/jek/tools/jekray.html#demo=fibre-heterodyne" title="A fibre Mach–Zehnder with an 80 MHz AOM in one arm. The photodiode shows the beat note in its RF spectrum and on its oscilloscope.">Fibre heterodyne</a></li><li><a href="/jek/tools/jekray.html#demo=saturated-absorption" title="A weak probe and a strong pump through a rubidium cell: the Doppler-broadened D2 line, with sub-Doppler Lamb dips and crossovers where pump and probe meet the same atoms.">Saturated absorption, rubidium</a></li><li><a href="/jek/tools/jekray.html#demo=optical-tweezers" title="A water-immersion objective, NA 1.2, holding a 120 nm polystyrene bead: stiffer across the polarisation than along it, and overdamped by the water.">Optical tweezers in water</a></li></ul></div></div>
+        <ul class="rt-exgrid"><li><a href="/jek/tools/jekray.html#demo=michelson"><img src="/jek/tools/demos/thumbs/michelson.webp" alt="" width="640" height="400" loading="lazy"><b>Michelson interferometer</b><span>Move one mirror and the output goes light and dark.</span></a></li><li><a href="/jek/tools/jekray.html#demo=mach-zehnder"><img src="/jek/tools/demos/thumbs/mach-zehnder.webp" alt="" width="640" height="400" loading="lazy"><b>Mach–Zehnder interferometer</b><span>The power swaps between the two outputs with the path difference.</span></a></li><li><a href="/jek/tools/jekray.html#demo=pdh-lock"><img src="/jek/tools/demos/thumbs/pdh-lock.webp" alt="" width="640" height="400" loading="lazy"><b>Pound–Drever–Hall lock</b><span>The error signal from a 20&nbsp;MHz EOM and a mixer.</span></a></li><li><a href="/jek/tools/jekray.html#demo=dispersing-prism"><img src="/jek/tools/demos/thumbs/dispersing-prism.webp" alt="" width="640" height="400" loading="lazy"><b>Dispersing prism</b><span>White light split into colours by an N-SF11 prism.</span></a></li><li><a href="/jek/tools/jekray.html#demo=grating-spectrometer"><img src="/jek/tools/demos/thumbs/grating-spectrometer.webp" alt="" width="640" height="400" loading="lazy"><b>Grating spectrometer</b><span>Mercury’s yellow doublet, 2.1&nbsp;nm apart, lands 0.1&nbsp;mm apart.</span></a></li><li><a href="/jek/tools/jekray.html#demo=fibre-heterodyne"><img src="/jek/tools/demos/thumbs/fibre-heterodyne.webp" alt="" width="640" height="400" loading="lazy"><b>Fibre heterodyne</b><span>An 80&nbsp;MHz beat note on the scope and spectrum analyser.</span></a></li><li><a href="/jek/tools/jekray.html#demo=saturated-absorption"><img src="/jek/tools/demos/thumbs/saturated-absorption.webp" alt="" width="640" height="400" loading="lazy"><b>Saturated absorption, rubidium</b><span>Lamb dips and crossovers inside the Doppler-broadened D2 line.</span></a></li><li><a href="/jek/tools/jekray.html#demo=optical-tweezers"><img src="/jek/tools/demos/thumbs/optical-tweezers.webp" alt="" width="640" height="400" loading="lazy"><b>Optical tweezers in water</b><span>A 120&nbsp;nm bead held by an NA&nbsp;1.2 objective.</span></a></li></ul>
       </div>
     </section>
 

@@ -40,6 +40,9 @@ export async function check(pw, base, shots) {
       await p.goto(base + '/jek/tools/jeksuite.html'); await p.waitForSelector('#startFiles', { timeout: 5000 }).catch(() => {});
       const app = await p.evaluate(() => (document.querySelector('.rt-htile.files p') || {}).textContent);
       ok('A free account’s empty list, and its home, say that the cloud needs JEKrayPro and where its work is kept, and does not send it to Save to cloud', [list, app].every(t => /needs? JEKrayPro.*in this browser/.test(t) && !/Save to cloud/.test(t)), JSON.stringify([list, app]));
+      await p.goto(base + '/jek/tools/jeksuite.html#links'); await p.waitForFunction(() => /share links/.test(document.body.innerText), null, { timeout: 5000 }).catch(() => {}); await p.waitForTimeout(300);
+      const links = await p.evaluate(() => document.body.innerText);
+      ok('A free account’s share links: it keeps three at once, and is not told that they need JEKrayPro', /A free account keeps three share links at once: delete one here to make another\. JEKrayPro keeps any number\./.test(links) && !/Making share links needs/.test(links), links.slice(0, 600));
       ok('A free account: no page errors', !errs.length, errs.join(' | '));
       await p.close();
     }

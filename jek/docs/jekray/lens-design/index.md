@@ -325,7 +325,7 @@ To coat a face with a coating designed in the [Coating designer](/jek/docs/jekra
 |---|---|
 | *part* - drawing.pdf | the drawing, as above |
 | *part* - part specification.pdf | the order: the part and its quantity, its glass, diameter, thicknesses and centring with their tolerances, each face's radius, clear aperture, finish, surface form, scratch-dig, chamfer and coating, and the documents enclosed |
-| *part* - S*n* coating - *name*.pdf | each designed coating on it, the same two-page coating specification the Coating designer writes, with its tolerance run and yield |
+| *part* - S*n* coating - *name*.pdf | each designed coating on it, the same coating specification the Coating designer writes, with its tolerance run and yield |
 
 A face with a thin-film stack but no coating specification (one typed in by hand, or put on before faces kept their specification) is listed in the part specification as having none: put the coating on again from the Coating designer to include it. Making the part needs a free account, as the drawings do.
 

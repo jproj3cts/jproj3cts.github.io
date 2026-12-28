@@ -4,13 +4,16 @@ import { designPro, designWhy, proMark } from '../../../shared/ui/pro.js';
 import { track } from '../../../shared/io/usage.js';
 import { API_BASE, account, accountKnown, accountLoaded, accountsOn, cloudStanding, lookAgain, viewsOnly, api, fillAccount, setAccount } from '../../../shared/io/account.js';
 import { h } from '../../../shared/ui/dom.js';
+import { stayNoteOff } from '../../../shared/ui/stay-note.js';
 import { wireSwitcher } from '../../../shared/ui/switcher.js';
-import { filmCurves, filmText } from '../../../shared/core/film.js';
-import { film, forgetUndo, render } from '../ui/designer.js';
+import { stackR } from '../../../shared/core/coatdesign.js';
+import { specNum } from '../../../shared/core/film-make.js';
+import { dsFix, filmCurves, filmSpec, filmText, normFilm, subLabelOf } from '../../../shared/core/film.js';
+import { film, filmWithTyped, forgetUndo, halfTyped, render } from '../ui/designer.js';
 import { toast } from '../ui/bar.js';
 import { filmAutosave, filmKeepNow, keeper, openFilmData, saveFilmFile, savedLink } from './files.js';
-import { placeNew, placeNow } from '../../../shared/core/bench-place.js';
-import { askOpen, barSave, cloudSaver, openedOld, saveShown, versionFrom, versionName } from '../../../shared/io/cloud-save.js';
+import { placeNow } from '../../../shared/core/bench-place.js';
+import { askOpen, barSave, benchMark, cloudSaver, openedOld, saveShown, versionFrom, versionName } from '../../../shared/io/cloud-save.js';
 import { savedShown, wireSavedLine } from '../../../shared/io/saved-line.js';
 import { cloudCopier } from '../../../shared/io/cloud-copy.js';
 import { folderOf, folderWindow, openFromFiles } from '../../../shared/ui/folder-window.js';
@@ -27,34 +30,88 @@ import { folderOf, folderWindow, openFromFiles } from '../../../shared/ui/folder
 const FILM_LINK_KEY = 'jek-film-cloud-link';
 export const SPACE_URL = '/jek/tools/jeksuite.html';
 export let filmLink = null;
-/* the JEKray face this coating is designed for (#design=…): { face, label, ws, folder }, until it goes back */
-export let filmFor = null;
-export function setFilmFor(v) { filmFor = v; forShown(); }
+/* ---------- the JEKray face a coating is for (#design=…) ----------
+   { face (its token), label, ws, folder (the bench's), sub (its glass), came (when), on (what was put on it last: the mark, the
+   time and the cloud version of it), why (it could not be put on), asking }. It is the design's own: kept by the design's
+   place (core/bench-place.js), so it goes and comes back with it through New, a file, an example, Undo and Redo, and one
+   face's coating can never be put on another; and through a reload, for this tab, by the design's mark */
+const FACE_KEY = 'jek-film-for', facesFor = new Map();
+export const filmFor = () => facesFor.get(placeNow()) || null;
+export function setFilmFor(v) {
+  if (v) facesFor.set(placeNow(), { came: Date.now(), on: null, why: '', ...v }); else facesFor.delete(placeNow());
+  forShown();
+}
+const markNow = () => benchMark(filmText(film));
+function faceKeep() {
+  if (TEST_MODE || EMBED) return;
+  const to = filmFor();
+  try { if (to) sessionStorage.setItem(FACE_KEY, JSON.stringify({ to: { ...to, asking: false }, mark: benchMark(filmText(filmWithTyped() || film)) })); else sessionStorage.removeItem(FACE_KEY); } catch (err) { /* no store: this page only */ }
+}
+function faceRestore() {
+  if (TEST_MODE || EMBED) return;
+  try { const k = JSON.parse(sessionStorage.getItem(FACE_KEY) || 'null'); if (k && k.to && k.mark === markNow()) facesFor.set(placeNow(), k.to); } catch (err) { /* none */ }
+}
+const clock = t => new Date(t).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+/* what was put on the face last, and whether it is what is here */
+export function onFaceWords(on, mark) {
+  const v = on.v ? ' (version ' + on.v + ')' : '';
+  return on.mark === mark ? 'On the face: this coating as it is now' + v + ', put on at ' + clock(on.at) + '. ' : 'On the face: this coating as it was at ' + clock(on.at) + v + '. It has changed here since. ';
+}
+/* the face's glass is not the one designed on here: what the coating reflects on each, at λ₀ and the smallest angle judged */
+export function otherGlass(f, sub) {
+  if (!sub) return '';
+  const face = normFilm({ ...f, spec: { ...f.spec, sub } }), here = subLabelOf(f.spec.sub), there = subLabelOf(face.spec.sub);
+  if (here === there) return '';
+  const R = x => { const s = filmSpec(x); return dsFix(100 * stackR(x.layers, s.n0, s.ns, Math.cos(s.theta0 * Math.PI / 180), s.design, s.pol), 3) + '%'; };
+  return 'That face is ' + there + ', where this coating reflects ' + R(face) + ' at ' + specNum(f.spec.design) + ' nm; on ' + here + ', as designed here, ' + R(f) + '. ';
+}
 function forShown() {
   const bar = document.getElementById('filmFor');
   if (!bar) return;
-  bar.hidden = !filmFor;
-  // put on the face from here, a copy; with a plan, the cloud's way too, which keeps it linked
-  const put = proMark(h('button', { class: 'rt-btn', type: 'button', id: 'filmPut', title: 'A copy of this coating on that face, on the bench open in JEKray', onclick: () => putOnFace() }, 'Put it on the face'), 'put the coating on its face');
-  const words = designWhy('save to the cloud') ? 'It takes the bench open in JEKray. Closed since? Save it (File › Save as .coat) and choose A coating from a file (.coat)… in that face’s Coating list. With JEKrayPro, Save to cloud… puts it on the face and keeps it linked.'
-    : 'Or save it to the cloud (File › Save to cloud…) and it goes onto that face linked to this coating.';
-  if (filmFor) bar.replaceChildren(h('b', null, 'For JEKray: ' + filmFor.label + '. '), put, words,
-    h('button', { class: 'rt-link', type: 'button', onclick: () => setFilmFor(null) }, 'Not for that face'));
+  const to = filmFor();
+  bar.hidden = !to;
+  if (!to) return;
+  // put on the face from here, a copy; with a plan, the cloud's way too, which keeps it linked. (Made once: a button drawn
+  // again as a box is left, by the press on that very button, would lose its click)
+  if (!bar.firstChild) {
+    bar.append(h('b'), ' ', proMark(h('button', { class: 'rt-btn', type: 'button', id: 'filmPut', title: 'A copy of this coating on that face, on the bench open in JEKray', onclick: () => putOnFace() }), 'put the coating on its face'),
+      ...['filmOnFace', 'filmOtherGlass', 'filmForWords'].map(id => h('span', { id })), h('button', { class: 'rt-link', type: 'button', onclick: () => setFilmFor(null) }, 'Not for that face'));
+  }
+  const say = (el, words) => { if (el.textContent !== words) el.textContent = words; }, at = id => document.getElementById(id), put = at('filmPut');
+  say(bar.firstChild, 'For JEKray: ' + to.label + '.');
+  // (the badge on it is the button's own: its words alone are written)
+  if (!put.firstChild || put.firstChild.nodeType !== 3) put.prepend('');
+  put.firstChild.data = to.asking ? 'Asking JEKray…' : to.on ? 'Put it on again' : 'Put it on the face';
+  put.disabled = !!to.asking;
+  say(at('filmOnFace'), to.on ? onFaceWords(to.on, markNow()) : '');
+  say(at('filmOtherGlass'), otherGlass(film, to.sub));
+  say(at('filmForWords'), to.why || (to.on ? '' : designWhy('save to the cloud') ? 'It takes the bench open in JEKray. Closed since? Save it (File › Save as .coat) and choose A coating from a file (.coat)… in that face’s Coating list. With JEKrayPro, Save to cloud… puts it on the face and keeps it linked.'
+    : 'Or save it to the cloud (File › Save to cloud…) and it goes onto that face linked to this coating.'));
 }
+/* whether the JEKray page that sent the face here is still that page: closed, or loaded again since (its faces are known by
+   the page alone). Only when it can be told: that tab opened this one */
+function benchTab(came) {
+  try { const w = window.opener; return !w ? '' : w.closed || !/jekray/.test(w.location.pathname) ? 'closed' : w.performance.timeOrigin > came ? 'again' : ''; } catch (err) { return ''; }
+}
+const NOT_THERE = { closed: 'No bench with that face is open in JEKray: its tab has been closed.', again: 'That bench has been opened again in JEKray since, and no longer knows which face this is for.', '': 'No bench with that face is open in JEKray, or it has been opened again since.' };
 /* the coating as it stands onto the JEKray face it is for: a copy, sent to the page with that bench open, which answers.
    No answer in PUT_WAIT ms: the bench is not open (one that wakes later leaves it), and a .coat file is the way */
 const PUT_WAIT = 2500;
 export async function putOnFace() {
-  if (!filmFor) return false;
   if (!designPro('put the coating on its face')) return false;
-  const to = filmFor, put = 'p' + Math.random().toString(36).slice(2, 10);
+  const to = filmFor();
+  if (!to || to.asking) return false;
+  const put = 'p' + Math.random().toString(36).slice(2, 10), sent = { mark: markNow(), v: filmLink && !filmLink.dirty ? filmLink.version : 0 };
+  to.asking = true; forShown();
   const said = typeof BroadcastChannel !== 'function' ? null : await new Promise(res => {
     const ch = new BroadcastChannel('jek-film'), end = m => { ch.close(); clearTimeout(t); res(m); }, t = setTimeout(() => end(null), PUT_WAIT);
     ch.onmessage = e => { if (e.data && e.data.put === put && !e.data.coat) end(e.data); };
     ch.postMessage({ face: to.face, put, by: Date.now() + PUT_WAIT, coat: JSON.parse(filmText(film)), name: film.name });
   });
-  if (said && said.ok) { toast('On ' + to.label + ' in JEKray, as a copy. Change it here and put it on again'); track('designer', 'film-put'); return true; }
-  toast((said ? to.label + ' is no longer on the bench open in JEKray.' : 'No bench with that face is open in JEKray.') + ' Save it (File › Save as .coat), then choose A coating from a file (.coat)… in the face’s Coating list', true);
+  to.asking = false;
+  if (said && said.ok) { to.on = { ...sent, at: Date.now() }; to.why = ''; forShown(); toast('On ' + to.label + ' in JEKray, as a copy. Change it here and put it on again'); track('designer', 'film-put'); return true; }
+  to.why = (said ? to.label + ' is no longer on the bench open in JEKray.' : NOT_THERE[benchTab(to.came)]) + ' Save it (File › Save as .coat), then choose A coating from a file (.coat)… in the face’s Coating list. ';
+  forShown(); toast(to.why.trim().replace(/\.$/, ''), true);
   return false;
 }
 const filmJson = body => ({ headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
@@ -71,7 +128,9 @@ export function linkRestore() {
   filmLink = savedLink();
   if (filmLink) delete filmLink.newer;
 }
-let filmOpening = false;
+let filmOpening = null, undoGone = false;
+/* (a newer version taken up, a Restore in Files: what comes after it says that Undo has nothing behind it now) */
+const cloudToast = (msg, bad, action) => { if (undoGone) msg = msg.replace(/\.?$/, '. Undo starts again from here'); undoGone = false; toast(msg, bad, action); };
 export const saver = cloudSaver({
   keptIn: 'File \u203a Earlier versions', historyIn: 'File \u203a History of this coating',
   openMine: (text, name) => openFilmData(JSON.parse(text), name),
@@ -80,8 +139,8 @@ export const saver = cloudSaver({
   thing: 'coating', api, link: () => filmLink, on: () => filmCloudOn() && !TEST_MODE, me: () => (account && account.user ? account.user.id : null),
   setLink: link => { filmLink = link; linkKeep(); cloudShown(); },
   content: () => filmText(film), name: () => film.name, setName: name => { film.name = name; render(); }, keep: linkKeep,
-  say: () => {}, toast,
-  open: (id, still) => filmCloudOpen(id, undefined, still), forget: () => forgetUndo(),
+  say: () => {}, toast: cloudToast,
+  open: (id, still) => filmCloudOpen(id, undefined, still), forget: () => { undoGone = forgetUndo(); }, typing: halfTyped,
   unlink: () => { toast('That coating is no longer in the cloud (it may be in the bin). This copy is kept in this browser.', true); setFilmLink(null); },
   ask: (head, words, answers) => filmConflict(words, answers),
   unask: () => { const d = document.getElementById('filmConflict'); if (d) d.close(); },
@@ -90,7 +149,7 @@ export const saver = cloudSaver({
   saved: (link, opts) => {
     cloudShown();
     if (opts.same) return;
-    if (opts.checkpoint && !opts.over) toast('Saved to the cloud, as version ' + link.version);
+    if (opts.checkpoint && !opts.over) toast('Saved to the cloud, and kept as version ' + link.version + ' in its history');
     filmTell(link);
     if (opts.keepalive) link.thumbOld = true; else filmThumb(link, opts.checkpoint);
   }, picture: link => filmThumb(link, true),
@@ -142,7 +201,7 @@ export function cloudShown() {
   if (b) b.querySelector('.lbl').textContent = filmLink ? 'Save to cloud' : 'Save to cloud…';
 }
 /* ---------- saving ---------- */
-export function filmCloudChanged() { if (filmLink) { saver.edited(); cloudShown(); } }
+export function filmCloudChanged() { forShown(); if (filmLink) { saver.edited(); cloudShown(); } }
 /* saved elsewhere since it was opened here, and changed here too. One question; whichever is not chosen is kept. Closed
    without an answer, it stays in this browser and is saved nowhere until Save to cloud asks again */
 function filmConflict(words, answers) {
@@ -162,16 +221,19 @@ export async function saveToCloud() {
   if (filmLink) { await filmPush({ checkpoint: true }); return; }
   if (!account) return;
   if (!newPlaces().length) { designPro('save to the cloud'); return; }
+  const forFace = filmFor(), at0 = placeNow();
   await folderWindow({
-    title: 'Save to the cloud', app: 'jekfilm', name: film.name, at: filmFor && filmFor.ws ? { ws: filmFor.ws, folder: filmFor.folder } : folderOf(versionFrom.link),
-    words: filmFor ? 'It opens on the bench’s own folder: a coating kept there is offered in its faces’ Coating lists.' : 'Kept in the folder of the benches it is for, it is offered in their faces’ Coating lists.',
+    title: 'Save to the cloud', app: 'jekfilm', name: film.name, at: forFace && forFace.ws ? { ws: forFace.ws, folder: forFace.folder } : folderOf(versionFrom.link),
+    words: forFace ? 'This is the folder of the JEKray bench it is for. Saved here, it goes onto ' + forFace.label + ' and is in the Coating list of the bench’s other faces.' : 'In the folder of a JEKray bench, it is in the Coating list of that bench’s faces: a lens, a window, a prism. You can move it there later, in JEKsuite.',
     take: async at => {
       film.name = at.name;
       const b = await api('/v1/workspaces/' + at.ws + '/benches', Object.assign({ method: 'POST' }, filmJson({ name: at.name, folder_id: at.folder, content: filmText(film) })));
+      // (another coating has come to be here meanwhile, from JEKray: this one is saved, and is not that one)
+      if (placeNow() !== at0) { toast('Saved to the cloud: “' + (b.name || at.name) + '” is in ' + at.path); return; }
       setFilmLink({ id: b.id, ws: b.workspace_id || at.ws, folder: at.folder, version: b.version || 1, name: b.name || at.name, dirty: false });
       filmThumb(filmLink, true); filmTell(filmLink);
       render(); filmAutosave();
-      toast('Saved to the cloud: “' + (b.name || at.name) + '” is in ' + at.path + ', and saves there as you work'); track('cloud', 'film-new');
+      toast('Saved to the cloud: “' + (b.name || at.name) + '” is in ' + at.path + ', and saves there as you work. Save keeps a version in its history'); track('cloud', 'film-new');
     },
   });
 }
@@ -182,10 +244,11 @@ export const saveCoating = () => barSave({ out: saver.outAtSave, settled: accoun
    list a new coating in their folder */
 function filmTell(link) {
   if (typeof BroadcastChannel !== 'function' || !link) return;
+  const to = filmFor();
   try {
     const ch = new BroadcastChannel('jek-film');
-    ch.postMessage({ id: link.id, version: link.version, name: link.name, ws: link.ws, folder: link.folder || null, face: filmFor ? filmFor.face : null }); ch.close();
-    if (filmFor) { toast('Saved, and on ' + filmFor.label + ' in JEKray'); setFilmFor(null); }
+    ch.postMessage({ id: link.id, version: link.version, name: link.name, ws: link.ws, folder: link.folder || null, face: to ? to.face : null }); ch.close();
+    if (to) { toast('Saved as version ' + link.version + ', and sent to ' + to.label + ' in JEKray, which keeps it linked'); setFilmFor(null); }
   } catch (err) { /* no channel: JEKray finds out when the bench is next opened */ }
 }
 /* ---------- the picture JEKsuite shows: the stack, and its reflectance across the band ---------- */
@@ -201,7 +264,7 @@ export function filmThumbCanvas(f) {
   for (const L of f.layers) { const hh = (bot - top) * L.n * L.d / tot, k = Math.min(1, (L.n - 1.3) / 1.1); g.fillStyle = `rgb(${Math.round(115 + 140 * k)}, ${Math.round(185 - 60 * k)}, ${Math.round(202 - 140 * k)})`; g.fillRect(sx, y, sw, Math.max(1, hh - 1)); y += hh; }
   g.fillStyle = '#d8dee3'; g.fillRect(sx, bot, sw, H - 24 - bot);
   // the curve: R against wavelength, its target dashed
-  const px = 150, pw = W - px - 20, pt = 30, ph = H - 70, top100 = Math.min(1, Math.max(0.005, 1.15 * Math.max(...C.R0, ...C.want)));
+  const px = 150, pw = W - px - 20, pt = 30, ph = H - 70, top100 = Math.min(1, Math.max(0.005, 1.15 * Math.max(...C.R0.filter(isFinite), ...C.want)));
   const X = i => px + pw * i / (C.nms.length - 1), Y = r => pt + ph * (1 - Math.min(1.05, r / top100));
   g.strokeStyle = 'rgba(255,255,255,0.15)'; g.lineWidth = 1; g.strokeRect(px, pt, pw, ph);
   g.setLineDash([6, 5]); g.strokeStyle = 'rgba(255,255,255,0.45)'; g.beginPath(); C.want.forEach((r, i) => (i ? g.lineTo(X(i), Y(r)) : g.moveTo(X(i), Y(r)))); g.stroke(); g.setLineDash([]);
@@ -239,13 +302,14 @@ async function filmCloudOpen(id, version, still) {
   }
   let d = null;
   try { d = JSON.parse(b.content); } catch (err) { toast('That coating could not be read', true); return; }
-  const left = saver.tookPlace();
-  filmOpening = !version;
-  try { if (!openFilmData(Object.assign(d, { name: version ? versionName(meta.name, version) : meta.name }))) return; } finally { filmOpening = false; }
+  const left = saver.tookPlace(), face = !version && filmLink && filmLink.id === id ? filmFor() : null;       // (the same coating, a newer version of it: for the same face)
+  filmOpening = version ? null : meta.id;
+  try { if (!openFilmData(Object.assign(d, { name: version ? versionName(meta.name, version) : meta.name }))) return; } finally { filmOpening = null; }
   // an old version opens as a copy: Save to the cloud makes it a coating of its own
   if (version) { setFilmLink(null); toast(openedOld(meta.name, version, 'coating'), false, { label: 'Open the newest', fn: () => openCloudFilm(meta.id) }); }
   else { setFilmLink({ id: meta.id, ws: meta.workspace_id, folder: meta.folder_id || null, version: meta.version, name: meta.name, dirty: false }); }
   left(version ? null : meta.id, version ? versionName(meta.name, version) : meta.name);
+  if (face) setFilmFor(face);
   filmAutosave(); track('cloud', 'film-open');
   return true;
 }
@@ -266,9 +330,10 @@ export function openSpace(at = 'files') {
 }
 export function wireCloud() {
   wireSavedLine({ saver, viewer: viewsOnly, name: () => film.name, room: () => keeper.room(), toCloud: savesToCloud });
-  linkRestore();
-  Object.assign(appHooks, { signedOutOf: () => saver.sayOut(), filmLinked: () => !!filmLink, filmLink: () => filmLink, filmPlaced: (text, name) => { if (filmOpening) placeNew(filmLink); else saver.leave(text, name); },
-    filmBack: (at, text, name) => { if (at !== placeNow()) saver.sendLeft(filmLink, text, name); saver.backTo(at); }, filmCloudShown: cloudShown });
+  linkRestore(); faceRestore();
+  window.addEventListener('pagehide', faceKeep); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') faceKeep(); });
+  Object.assign(appHooks, { signedOutOf: () => saver.sayOut(), filmLinked: () => !!filmLink, filmLink: () => filmLink, filmPlaced: (text, name) => { saver.leave(text, name, filmOpening); forShown(); },
+    filmBack: (at, text, name) => { if (at !== placeNow()) saver.sendLeft(filmLink, text, name); saver.backTo(at); stayNoteOff('cut'); forShown(); }, filmCloudShown: cloudShown });
   document.getElementById('btnCloudSave').addEventListener('click', saveToCloud);
   document.getElementById('btnOpenFiles').addEventListener('click', () => openFromFiles({ app: 'jekfilm', tools: ['jekfilm'], link: filmLink, words: 'Your coatings in the cloud, and your teams\u2019.', empty: 'No coatings in this folder.' }));
   document.getElementById('btnSave').addEventListener('click', saveCoating);
@@ -277,7 +342,8 @@ export function wireCloud() {
   wireSwitcher('jekfilm', { signedIn: () => !!account });
   saver.wire();                      // (the page hidden or closed, the browser's other tabs: io/cloud-save.js)
   window.addEventListener('online', () => { if (filmLink && filmLink.dirty) filmPush({ quiet: true }); });
-  // a coating restored with the page takes its lease once the account is known
-  Promise.resolve().then(() => { if (accountLoaded) accountLoaded.then(() => { if (filmLink && !filmLease.held && !filmLease.timer) saver.leaseStart(); if (filmLink && filmLink.dirty) filmPush({ quiet: true }); }); });
+  // a coating restored with the page takes its lease, and sends what waits, once the account is known: as the page opens, or when
+  // the API can be reached again (io/account.js)
+  appHooks.accountLoadedHere = () => { if (account && filmLink && !filmLease.held && !filmLease.timer) saver.leaseStart(); if (account && filmLink && filmLink.dirty) filmPush({ quiet: true }); };
   cloudShown();
 }

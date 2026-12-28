@@ -1,6 +1,7 @@
 import { EMBED, TEST_MODE } from '../../../shared/core/runtime.js';
 import { cloud } from '../core/constants.js';
 import { hooks } from '../core/hooks.js';
+import { coatPreset, withFilms } from '../../../shared/core/coatings.js';
 import { coatFromFilm } from '../../../shared/core/coatdesign.js';
 import { normCoat, project } from '../state/project.js';
 import { benchNms, getEl } from '../state/elements.js';
@@ -9,7 +10,7 @@ import { h } from '../../../shared/ui/dom.js';
 import { changed, toast } from '../ui/actions.js';
 import { checkpoint } from '../ui/tabs.js';
 import { track } from '../../../shared/io/usage.js';
-import { account, accountLoaded, accountsOn, api } from '../../../shared/io/account.js';
+import { account, accountsOn, api, whenAccount } from '../../../shared/io/account.js';
 
 /* ==========================================================================
    JEKfilm's coatings on a bench's faces
@@ -170,7 +171,7 @@ export function designInFilm(from) {
     filmFaces.set(token, { uid: project.uid, elId: el.id, i, label: from.label || el.name });
     const seed = { format: 'jekfilm', version: 1, name: (from.label || el.name) + ' coating',
       spec: { target: 'ar', sub: { glass: key || m.glass, n: +refIndex(m, design).toFixed(5) }, design, lo: Math.max(100, Math.round(design * 0.85)), hi: Math.round(design * 1.15) },
-      layers: coat && coat.mode === 'stack' ? coat.layers : [{ n: 1.38, d: design / (4 * 1.38) }] };
+      layers: coat && coat.mode === 'stack' ? coat.layers : withFilms(coatPreset('mgf2', design), design) };
     const pass = { seed, face: token, label: from.label || el.name, ws: filmFolder.ws, folder: filmFolder.folder };
     hash = 'design=' + btoa(unescape(encodeURIComponent(JSON.stringify(pass)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   }
@@ -187,7 +188,7 @@ function faceOf(f) {
 export function wireFilmCoats() {
   Object.assign(hooks, { cloudLinked: link => { if (!link || link.id !== filmFolder.benchId) loadFilmFolder(link); }, filmFolder: () => filmFolder.list, useFilmOn, filmFileOn, filmDocOn, openFilm, updateFilms, designInFilm });
   // a cloud bench restored with the page: its folder listed once the account is known
-  Promise.resolve().then(() => { if (accountLoaded) accountLoaded.then(() => { if (cloud && filmFolder.benchId !== cloud.id) loadFilmFolder(); }); });
+  whenAccount(() => { if (cloud && filmFolder.benchId !== cloud.id) loadFilmFolder(); });
   if (EMBED || typeof BroadcastChannel !== 'function') return;
   // JEKfilm says when it saves a coating: a coating of this folder moves on, and the faces linked to it are offered it
   const ch = new BroadcastChannel('jek-film');

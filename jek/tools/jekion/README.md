@@ -37,4 +37,4 @@ node test/run.mjs         # the build, the Node tests and the browser suite (../
 ```
 
 The examples are `jek/tools/demos/*.jekion`; the documentation `jek/docs/jekion/` with its contents in
-`_data/jekion_docs.yml`; the product page `jek/products/design-software/jekion/`.
+`_data/jekion_docs.yml`. JEKion has no product page while it is experimental; its old address forwards to the docs.

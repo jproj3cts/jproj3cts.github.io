@@ -70,6 +70,11 @@ How to keep it:
 
 ## Decided, not started
 
+- **The Coating designer (JEKfilm), left from its QA campaign** (landed 28 Dec 2026; reset point `pre-qa-jekfilm`, main at d7c616f5: never push to it,
+  merge into it or delete it). For JEKray's QA: `jek/tools/jekfilm/test/usersim/FOR-JEKRAY-QA.md` (FJ-15, a coating put on the wrong face after Flip, first).
+  For the API: its list of links to say each link's app, so that an opening through JEKray is counted once (FB-83, 84). A Restore empties Undo (said on
+  the page); a `#cloud=` link opened while the service is down has to be opened again; N-BK7 past 10.2 µm is judged by a formula that means nothing
+  there (said to be extrapolated). The report: `REPORT.md` beside that file.
 - **What the web site's QA left** (landed 27 Dec 2026; reset point `pre-qa-website`: never push to it, merge into it or delete it; findings in
   `.github/site-visits/LEDGER.md`). Order of importance (owner): custom work, products, JEKray; cuts before additions. RF lenses are off the
   site, and their quotes off in JEKray (`QUOTING` in `src/io/order.js`), until there is the expertise. Waiting for facts from the owner: the
@@ -134,7 +139,7 @@ would open a new tab beside the bench they are meant for.
   changed nothing of JEKray's own. Why was not seen: the log cuts the reason off.
 - JEKray's browser check 'A sweep that cannot be played at its Hz says the rate it manages…' failed once on a merge of the third QA campaign (28 Dec 2026, run
   52203651033) and passed on the re-run and eight times alone. It waits 6 s for words that need 1.5 s of made-up frames, which a very busy machine may not draw.
-- JEKray's browser check 'A photodiode’s Roll view while a sweep plays…' failed once on main (25 Dec 2026, run 51820420615, first try) and passed on the re-run. It may read the plot after only four of the sweep's eight steps on a slow machine: not proved.
+- JEKray's browser check 'A photodiode’s Roll view while a sweep plays…' failed once on main (25 Dec 2026, run 51820420615, first try) and passed on the re-run. It may read the plot after only four of the sweep's eight steps on a slow machine: not proved. Again on `claude/qa-jeksuite` at 59ec5285 (27 Dec 2026), where main's own run of the same commit passed.
 - JEKray's own merge dialog (`io/cloud.js`) still counts by `m.taken`, and says Fork; JEKsuite counts what it lists (`mergeCount`) and says Make a copy.
 - JEKsuite's Upload (`ui/home.js`) makes its file input held by nothing, as JEKcad's was (CB-246): now and then its window may not open.
 - A script that puts another bench in place of the one on the page leaves the old bench's name in the box at the top (`adoptBench`, `ui/tabs.js`), until an Undo and Redo.

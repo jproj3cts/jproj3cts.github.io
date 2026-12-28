@@ -5,11 +5,17 @@ import { h } from '../../../shared/ui/dom.js';
    aria-controls and its role="menu" box, as JEKray's and JEKion's), their icons, and the theme (JEKray's, kept as
    'jekray-theme', so the apps and JEKsuite look alike).
    ========================================================================== */
-let barToastTimer = null;
+let barToastTimer = null, typedSaid = '', typedAt = 0;
+/* what became of a number typed (ui/num-box.js). Entered by the very press of a button, it is not lost to what that button says */
+let typedHush = false;
+export const hushTyped = on => { typedHush = on; }, typedHushed = () => typedHush;       // (while a number half typed is only looked at: designer.js filmWithTyped)
+export function toastTyped(msg, bad = true) { if (typedHush) return; typedSaid = ''; toast(msg, bad); typedSaid = msg; typedAt = Date.now(); }
 /* action: { label, fn }, a button beside the words */
 export function toast(msg, bad, action) {
   const t = document.getElementById('filmToast');
   if (!t) return;
+  if (typedSaid && Date.now() - typedAt < 600) { msg = typedSaid + '. ' + msg; bad = true; }
+  typedSaid = '';
   t.textContent = msg;
   if (action) t.append(' ', h('button', { type: 'button', class: 'rt-link rt-toastact', onclick: () => { t.classList.remove('show', 'act'); action.fn(); } }, action.label));
   if (action && action.stays) t.append(' ', h('button', { type: 'button', class: 'rt-link rt-toastact', 'aria-label': 'Put this away', title: 'Put this away', onclick: () => t.classList.remove('show', 'act') }, '\u00d7'));

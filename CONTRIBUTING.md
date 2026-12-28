@@ -59,7 +59,7 @@ styles, check all five apps at desktop and phone widths.
 
 Each app keeps its own `build.mjs`. The common builder and lint live in `jek/tools/shared/` with Acorn and
 its licences under `vendor/`. The build input test rebuilds each app in a temporary directory using the
-source files listed in its manifest. For JEKray, JEKion and JEKcad it also loads the development worker
+source files listed in its manifest. For JEKray, JEKion, JEKcad and JEKfilm it also loads the development worker
 entry in Node and checks that the app takes over from the startup queue after `shared/worker/shim.js` runs.
 
 ### Testing a standalone app

@@ -21,7 +21,7 @@ export const cssColour = (() => {
 })();
 export class VecCtx {
   constructor(w, h, opts) {
-    this.w = w; this.h = h; this.plain = !!(opts && opts.plain); this.res = opts && opts.res || 2; this.ops = []; this.path = []; this.stack = [];
+    this.w = w; this.h = h; this.plain = !!(opts && opts.plain); this.symbols = !!(opts && opts.symbols); this.res = opts && opts.res || 2; this.ops = []; this.path = []; this.stack = [];
     this.M = [1, 0, 0, 1, 0, 0];
     this.fillStyle = '#000'; this.strokeStyle = '#000'; this.lineWidth = 1; this.lineCap = 'butt'; this.lineJoin = 'miter';
     this.globalAlpha = 1; this.globalCompositeOperation = 'source-over'; this.font = '10px sans-serif';
@@ -148,6 +148,15 @@ const WINANSI = { 0x20ac: 128, 0x201a: 130, 0x192: 131, 0x201e: 132, 0x2026: 133
 const PDF_SUBS = { '−': '-', '→': '->', '←': '<-', '⇄': '<->', '↔': '<->', '≈': '~', '≤': '<=', '≥': '>=', '∞': 'inf',
   'λ': 'lambda', 'Δ': 'Delta', 'δ': 'delta', 'ω': 'omega', 'π': 'pi', 'θ': 'theta', 'φ': 'phi', 'α': 'alpha',
   'β': 'beta', 'γ': 'gamma', 'ρ': 'rho', 'σ': 'sigma', 'ν': 'nu', 'τ': 'tau', ' ': ' ', ' ': ' ', '′': "'", '″': '"', '⁄': '/' };
+/* Greek letters and ≤ ≥ as themselves, for a page that asks for them (symbols): the Symbol font, one of the standard
+   ones, so nothing is embedded either. Each piece of a line in its own font: [[in Symbol, text]] */
+const PDF_SYMBOL = { α: 97, β: 98, γ: 103, δ: 100, Δ: 68, ε: 101, θ: 113, λ: 108, ν: 110, π: 112, ρ: 114, σ: 115, τ: 116, φ: 102, ω: 119, '≤': 163, '≥': 179 };
+function symbolPieces(t) {
+  const out = [];
+  for (const ch of String(t)) { const s = ch in PDF_SYMBOL, last = out[out.length - 1]; if (last && last[0] === s) last[1] += ch; else out.push([s, ch]); }
+  return out;
+}
+const symbolText = t => [...t].map(ch => (PDF_SYMBOL[ch] > 126 ? '\\' + PDF_SYMBOL[ch].toString(8) : String.fromCharCode(PDF_SYMBOL[ch]))).join('');
 function pdfText(t) {
   let s = '';
   for (const ch of String(t)) {
@@ -169,7 +178,7 @@ export async function pdfDoc(recs, title, opts) {
     if (!gsKey.has(k)) { gsKey.set(k, 'G' + gsList.length); gsList.push({ ca: n(ca), CA: n(CA), bm }); }
     return gsKey.get(k);
   };
-  const fonts = { F1: 'Helvetica', F2: 'Helvetica-Bold', F3: 'Courier', F4: 'Courier-Bold' };
+  const fonts = { F1: 'Helvetica', F2: 'Helvetica-Bold', F3: 'Courier', F4: 'Courier-Bold', ...(recs.some(r => r.symbols) ? { F5: 'Symbol' } : {}) };
   const path = segs => segs.map(s => (s[0] === 'M' ? n(s[1]) + ' ' + n(s[2]) + ' m' : s[0] === 'L' ? n(s[1]) + ' ' + n(s[2]) + ' l' : s[0] === 'C' ? s.slice(1).map(n).join(' ') + ' c' : 'h')).join(' ');
   // a clip and those it is within, each cutting what is left (one of no path leaves nothing)
   const cut = c => (c ? cut(c.up) + (c.segs.length ? path(c.segs) : '0 0 0 0 re') + (c.rule === 'evenodd' ? ' W* n ' : ' W n ') : '');
@@ -190,7 +199,7 @@ export async function pdfDoc(recs, title, opts) {
         // (a page drawn for print, in the standard fonts themselves, keeps their own widths)
         const est = o.t.length * (o.mono ? 0.6 : 0.52) * o.size, tz = rec.plain ? 100 : Math.min(130, Math.max(70, 100 * o.w / (est || 1)));
         C.push('q ' + cut(o.clip) + '/' + gs(o.fill.a * o.alpha, 1, o.blend) + ' gs ' + col(o.fill) + ' rg BT /' + f + ' ' + n(o.size) + ' Tf ' + n(tz) + ' Tz ' +
-          [n(c), n(s), n(s), n(-c), n(o.x), n(o.y)].join(' ') + ' Tm (' + pdfText(o.t) + ') Tj ET Q');
+          [n(c), n(s), n(s), n(-c), n(o.x), n(o.y)].join(' ') + ' Tm ' + (rec.symbols && symbolPieces(o.t).some(p => p[0]) ? symbolPieces(o.t).map(([sym, s]) => '/' + (sym ? 'F5' : f) + ' ' + n(o.size) + ' Tf (' + (sym ? symbolText(s) : pdfText(s)) + ') Tj').join(' ') : '(' + pdfText(o.t) + ') Tj') + ' ET Q');
       } else if (o.k === 'layer') {
         C.push('q /' + gs(1, 1, o.blend) + ' gs ' + n(rec.w) + ' 0 0 ' + n(-rec.h) + ' 0 ' + n(rec.h) + ' cm /Im1 Do Q');
       }
@@ -226,7 +235,7 @@ export async function pdfDoc(recs, title, opts) {
   obj(1, '<</Type/Catalog/Pages 2 0 R>>');
   obj(2, '<</Type/Pages/Kids[' + pages.map(p => p.id + ' 0 R').join(' ') + ']/Count ' + pages.length + '>>');
   obj(3, '<</Title(' + pdfText(title || 'Untitled') + ')/Producer(' + pdfText(appHooks.appName || 'JEKray') + ')>>');
-  for (const k in fonts) obj(fontIds[k], '<</Type/Font/Subtype/Type1/BaseFont/' + fonts[k] + '/Encoding/WinAnsiEncoding>>');
+  for (const k in fonts) obj(fontIds[k], '<</Type/Font/Subtype/Type1/BaseFont/' + fonts[k] + (k === 'F5' ? '' : '/Encoding/WinAnsiEncoding') + '>>');
   gsList.forEach((g, i) => obj(gsIds[i], '<</Type/ExtGState/ca ' + g.ca + '/CA ' + g.CA + (g.bm ? (g.bm === 'multiply' ? '/BM/Multiply' : '/BM/Screen') : '') + '>>'));
   pages.forEach((pg, i) => {
     const rec = recs[i];

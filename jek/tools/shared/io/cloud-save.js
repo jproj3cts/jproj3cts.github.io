@@ -166,10 +166,11 @@ function watchHands() {
   on('input', e => { hands.typed = typeBox(e.target); });
   on('change', () => { hands.typed = null; });
 }
-function handsFull() {
+/* typing (or none): the app's own answer to whether something is typed and not entered, in place of a caret in a box */
+function handsFull(typing) {
   if (typeof document === 'undefined' || !document.querySelector) return false;
   const box = typeBox(document.activeElement);
-  return hands.down.size > 0 || !!document.querySelector('dialog[open]') || (!!box && (document.hasFocus() || hands.typed === box));
+  return hands.down.size > 0 || !!document.querySelector('dialog[open]') || (typing ? !!box && typing(box) : !!box && (document.hasFocus() || hands.typed === box));
 }
 const stirring = () => hands.down.size > 0 || Date.now() - hands.key < 3000;
 /* the question put up with none of its answers chosen: an Enter meant for something else answers nothing */
@@ -199,6 +200,8 @@ export const savedAgo = t => {
      forget()                    nothing before the bench that is here now is left to Undo
      picture(link)               (or none) the bench's picture sent, when the one in the cloud is behind (link.thumbOld)
      atWork()                    (or none) something of the app's own that a bench changing under it would lose
+     typing(box)                 (or none) whether something is typed in the box the caret is in and not yet entered, for an app whose
+                                 boxes keep the caret afterwards; without it any caret in a box of the page in use counts as typing
      unlink()                    no longer that bench's (it is gone from the cloud)
      ask(head, words, answers)   the one question, when both have changed: { theirs, mine } to call
      unask()                     that question taken away: another bench is here now
@@ -304,8 +307,9 @@ export function cloudSaver(app) {
       }
       Object.assign(link, { version: out.version, safe: out.version, name: out.name || link.name, base: mark, sent: [], dirty: false }); delete link.byHand;
       if (K && !(app.link() && app.link().id === link.id)) K.unsentDrop(link.id);
+      closedSay(link.id, IN_CLOUD);
       tell({ id: link.id, version: out.version, name: out.name });
-    } catch (err) { app.toast('The last changes to \u201c' + link.name + '\u201d did not reach the cloud. They are in ' + (app.keptIn || 'Earlier versions, in this browser') + '.', true); }
+    } catch (err) { closedSay(link.id, 'Its last changes are not in the cloud: they are kept in this browser. Open it again to send them.'); app.toast('The last changes to \u201c' + link.name + '\u201d did not reach the cloud. They are in ' + (app.keptIn || 'Earlier versions, in this browser') + '.', true); }
   }
   /* ---------- changes no page has any more ----------
      A cloud bench worked on without a connection, its page closed since: its own copy (io/earlier.js) sent by the next page of
@@ -488,7 +492,7 @@ export function cloudSaver(app) {
     own = false; heardTab = null;
     return true;
   }
-  const atWork = () => handsFull() || !!(app.atWork && app.atWork());
+  const atWork = () => handsFull(app.typing) || !!(app.atWork && app.atWork());
   /* the same, by itself, when nothing here would be lost by it; it waits until the person's hands are off the bench */
   async function follow(link, by) {
     try {
@@ -589,12 +593,16 @@ export function cloudSaver(app) {
   }
   /* asked as another file is about to open here (an app has one tab), and what it gives called once it has (its id, or null
      for a copy of a version, and its name): what was here is said to be closed, for a while, with the way back to it */
+  const IN_CLOUD = 'It is saved in the cloud.', closed = { id: null, el: null, start: '' };
+  function closedSay(id, how) { if (closed.el && closed.id === id && closed.el.isConnected) closed.el.querySelector('p').textContent = closed.start + how; }
   function tookPlace(l = app.link()) {
-    const was = l && { id: l.id, name: l.name, dirty: l.dirty };
+    const was = l && { id: l.id, name: l.name };
     return (id, name) => {
       if (!was || was.id === id || typeof document === 'undefined') return;
-      const el = stayNote('closed', '\u201c' + was.name + '\u201d is closed: \u201c' + name + '\u201d opened in its place. ' + (was.dirty ? 'Its last changes are on their way to the cloud.' : 'It is saved in the cloud.'),
+      // (whether it has changes is asked now, what was half typed in it counted; and it is said again once they are there, or are not: sendLeft)
+      const start = '\u201c' + was.name + '\u201d is closed: \u201c' + name + '\u201d opened in its place. ', el = stayNote('closed', start + (l.dirty ? 'Its last changes are on their way to the cloud.' : IN_CLOUD),
         [{ label: 'Open it again', fn: () => { location.hash = '#cloud=' + was.id; } }]);
+      Object.assign(closed, { id: was.id, el, start });
       setTimeout(() => { if (el.isConnected) stayNoteOff('closed'); }, 15000);
     };
   }
@@ -611,14 +619,17 @@ export function cloudSaver(app) {
     lease, push, edited, linked, unchanged: link => nothingNew(link), takeName, leaseStart, leaseRenew, leaseStop, takeOver, heard, wire,
     relink, tookPlace, openUnsent, sendKept,
     sendLeft,
-    /* another bench has taken this one's place (File > New, Open, an example): the last changes to the one that left
-       (text, name: as it was) go up, and what is here now is no longer the cloud's */
-    leave(text, name) {
-      versionFrom.link = null;
-      const was = app.link();
-      if (was) { sendLeft(was, text, name); leaseStop(was); }
+    /* another bench has taken this one's place, whichever way (File > New, Open, an example, another cloud bench): the last
+       changes to the one that left (text, name: as it was) go up, and what is here now is no longer that one's. coming: the
+       cloud bench that is being opened, whose own link the app gives next (true: this one, as it is to be). A newer version of
+       the same one takes nothing's place: what was here is for the rules above */
+    leave(text, name, coming) {
+      const was = app.link(), same = coming === true || !!was && coming === was.id;
+      if (!coming) versionFrom.link = null;
+      if (!same && typeof document !== 'undefined') stayNoteOff('closed');                     // (of the one before this, and this one goes now)
+      if (was && !same) { sendLeft(was, text, name); leaseStop(was); }
       placeNew(was);
-      if (was) relink(null);
+      if (was && !coming) relink(null);
     },
     /* an Undo or a Redo brought back the bench of another place, with the link it had. One of the same cloud bench, from
        before a newer version of it was opened here, stays linked as it is, and that version is kept before this is saved */

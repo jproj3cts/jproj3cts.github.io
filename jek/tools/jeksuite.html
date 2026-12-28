@@ -1963,8 +1963,9 @@ const appHooks = {
   proWhy: () => '', proFix(what, kind) {},
   // a free account's tasters of that work (io/tasters.js): how many are left, spend one, and the card once spent
   tasterLeft: () => null, tasterUse: () => false, tasterOut: () => false, tasterRefresh() {},
-  // the account as an export asks after it (ui/pro.js): accounts here, signed in, known (the API has said); and its sign-in prompt
-  account: () => ({ on: false, signedIn: false, known: false }), exportSignIn() {},
+  // the account as an export asks after it (ui/pro.js): accounts here, signed in, known (the API has said), away (it cannot be
+  // reached); and its sign-in prompt
+  account: () => ({ on: false, signedIn: false, known: false, away: false }), exportSignIn() {},
   // signed out part way with a cloud document here: said, with the way back in, in place of any other prompt (true when so)
   signedOutOf: () => false,
   // the cloud link of the document on the page (null: not in the cloud), for a window to open on its folder
@@ -2259,6 +2260,8 @@ const SETTINGS = ['snap', 'maxBounces', 'minPower', 'ghosts', 'light', 'cavityLo
 const FILM_SETTINGS = ['target', 'sub', 'n0', 'lo', 'hi', 'design', 'angles', 'theta0', 'theta', 'pol', 'R', 'edge', 'passBelow'];
 const FILM_SETTING_NAMES = { target: 'target', sub: 'substrate', n0: 'incident medium n', lo: 'band from (nm)', hi: 'band to (nm)', design: 'reference λ₀ (nm)',
   angles: 'angles', theta0: 'angles from (°)', theta: 'angles to (°)', pol: 'polarisation', R: 'reflectance wanted (%)', edge: 'edge (nm)', passBelow: 'passes below the edge', layers: 'the layers' };
+/* a layer's, in the words of the designer's table, and their units */
+const FILM_LAYER_WORDS = { d: ['thickness', 'nm'], n: ['index n', ''], mat: ['film', ''], metal: ['metal', ''] };
 const isFilm = p => !!p && p.format === 'jekfilm';
 /* a coating's settings as top-level keys, and its layers keyed by place, for comparing */
 function filmFlat(p, keyedLayers) {
@@ -2376,6 +2379,7 @@ function diffProject(a, b) {
     // a coating: its settings by name, its layers by place
     const d = diffWith(filmFlat(a, true), filmFlat(b, true), ['layers'], FILM_SETTINGS);
     for (const s of d.settings) s.key = FILM_SETTING_NAMES[s.key] || s.key;
+    for (const i of d.items) for (const f of i.fields || []) { const w = FILM_LAYER_WORDS[f.key.split('.')[0]]; if (w) { f.label = w[0]; f.unit = w[1]; } }
     return d;
   }
   return diffWith(...tabbed(a, b), KEYED, SETTINGS);
@@ -3036,7 +3040,10 @@ const API_BASE = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? 'http://
 let account;                                   // undefined: not asked yet; null: signed out; else /v1/me
 function setAccount(v) { return (account = v); }
 async function api(path, opts = {}) {
-  const res = await fetch(API_BASE + path, Object.assign({ credentials: 'include', headers: { Accept: 'application/json' } }, opts));
+  let res;
+  // (no answer at all: no connection, or the service down. Such an error has no status, and the browser's own words for it say nothing)
+  try { res = await fetch(API_BASE + path, Object.assign({ credentials: 'include', headers: { Accept: 'application/json' } }, opts)); }
+  catch (err) { throw new Error('The JEK service cannot be reached just now. Check your connection, or try again in a minute'); }
   const body = res.status === 204 ? null : await res.json().catch(() => null);
   if (!res.ok) {
     const e = new Error((body && body.error && body.error.message) || 'The service is unavailable.'); e.status = res.status;
@@ -3773,14 +3780,30 @@ function showDeleteAccount() {
   input.value = ''; go.disabled = true; err.hidden = true;
   dlg.showModal(); input.focus();
 }
-async function loadAccount() {
-  try { account = await api('/v1/me'); accountKnown = true; }
+/* When the account cannot be reached (away: no connection, or the service down), nobody is signed in or out for sure: it is asked
+   for again by itself, a little later each time, and at once when the browser is online again or the page is come back to. With an
+   answer everything goes on as after a first look (accountChanged, accountLoadedHere, whenAccount): the app takes its cloud document
+   up again, and what waited here is sent by the rules of io/cloud-save.js */
+const away = { on: false, timer: null, wait: 0, looks: 0 };
+const accountAway = () => away.on;
+const askAgain = ms => { clearTimeout(away.timer); away.timer = setTimeout(() => { away.timer = null; if (away.on) loadAccount(true); }, ms); };
+const accountWaits = [];
+/* fn once the account has been looked at and the API has answered, now or after a time away */
+function whenAccount(fn) { Promise.resolve().then(() => accountLoaded).then(() => { if (away.on) accountWaits.push(fn); else fn(); }); }
+async function loadAccount(again) {
+  const look = ++away.looks;
+  try { account = await api('/v1/me'); accountKnown = true; away.on = false; }
   catch (err) {
+    if (look !== away.looks) return;                       // (asked again meanwhile: that answer is the one)
     account = null;
-    if (err.status === 401) accountKnown = true;          // signed out for sure; the API out of reach says nothing
-    // said only to someone whose bench here saves to the cloud; anyone else just sees Sign in
-    if (err.status !== 401 && appHooks.sayUnreachable()) acctSay('Could not reach your account: ' + err.message, true);
+    accountKnown = err.status === 401;                     // signed out for sure; the API out of reach says nothing
+    away.on = !accountKnown;
+    // said only to someone whose bench here saves to the cloud, and once; anyone else just sees Sign in
+    if (away.on && !again && appHooks.sayUnreachable()) acctSay('Your account cannot be reached just now. It is tried again by itself, and your work is kept in this browser meanwhile', true);
   }
+  clearTimeout(away.timer); away.timer = null;
+  if (away.on) { away.wait = Math.min(60000, away.wait ? away.wait * 2 : 4000); askAgain(away.wait); if (again) return; }
+  else away.wait = 0;
   // someone who signs in with ORCID alone is told, once a session, that it is ending
   if (account && account.orcid_ends && !(account.identities || []).some(i => i.provider !== 'orcid') && !orcidWarned) {
     orcidWarned = true;
@@ -3800,6 +3823,7 @@ async function loadAccount() {
   } catch (err) { /* not counted */ }
   fillAccount();
   appHooks.accountLoadedHere();
+  if (!away.on) for (const fn of accountWaits.splice(0)) fn();
   handleInvite();
 }
 const FREE_GIVES = 'A free account lets you save files and export images, make part packs and use the experimental features, and join a team when invited.';
@@ -3844,7 +3868,10 @@ function wireAccount() {
   referral();                                             // before anything changes the address
   const gp = document.getElementById('btnGetPro');
   if (gp) gp.addEventListener('click', () => { track('prompt', 'getpro.plans'); showSubscribe(); });
-  appHooks.account = () => ({ on: accountsOn(), signedIn: !!account, known: accountKnown });
+  appHooks.account = () => ({ on: accountsOn(), signedIn: !!account, known: accountKnown, away: away.on });
+  // (a connection is back a moment before it carries anything)
+  window.addEventListener('online', () => { if (away.on) { away.wait = 0; askAgain(400); } });
+  for (const [on, t] of [[window, 'focus'], [document, 'visibilitychange']]) on.addEventListener(t, () => { if (away.on && document.visibilityState !== 'hidden') askAgain(100); });
   appHooks.apiBase = () => API_BASE; appHooks.usageTier = () => (!account ? 'anon' : (account.workspaces || []).some(w => w.active && w.kind !== 'institution') ? 'pro' : 'free');
   for (const [d, c] of [['uniDialog', 'uniClose'], ['teamDialog', 'teamClose'], ['acctDialog', 'acctClose'], ['subDialog', 'subClose']]) {
     const b = document.getElementById(c); if (b) b.addEventListener('click', () => document.getElementById(d).close());
@@ -5696,7 +5723,7 @@ async function fillHome({ quiet } = {}) {
     strip(list.length);
     const linkNote = !!proWhy();
     note.hidden = !linkNote;
-    note.replaceChildren('Making share links needs JEKrayPro. The links you made still open for everyone, and you can delete them here. ', link('Subscribe', () => showSubscribe()));
+    note.replaceChildren('A free account keeps three share links at once: delete one here to make another. JEKrayPro keeps any number. ', link('Subscribe', () => showSubscribe()));
     const copyLink = (l, btn) => navigator.clipboard.writeText(shortUrl(l.id)).then(() => { toast('Copied ' + shortUrl(l.id)); if (btn) btn.textContent = 'Copied'; }, () => toast(shortUrl(l.id)));
     const open = l => openApp('jekray', 's=' + l.id);
     const del = l => () => {
@@ -6142,7 +6169,7 @@ function newContent(app, name) {
   if (app === 'jekrf') return { format: 'jekrf', version: 1, name, elements: [], fibres: [] };
   if (app === 'jekrfd') return { format: 'jekrfd', version: 1, name, uid: 'o' + Array.from(crypto.getRandomValues(new Uint8Array(10)), b => b.toString(36).padStart(2, '0')).join('').slice(0, 18), elements: [], fibres: [] };
   if (app === 'jekoptic') return { format: 'jekoptic', version: 1, name, uid: 'o' + Array.from(crypto.getRandomValues(new Uint8Array(10)), b => b.toString(36).padStart(2, '0')).join('').slice(0, 18), elements: [], fibres: [] };
-  if (app === 'jekfilm') return { format: 'jekfilm', version: 1, name, spec: { target: 'ar', sub: { glass: 'N-BK7' }, lo: 450, hi: 650, design: 550 }, layers: [{ n: 1.38, d: 99.638 }] };
+  if (app === 'jekfilm') return { format: 'jekfilm', version: 1, name, spec: { target: 'ar', sub: { glass: 'N-BK7' }, lo: 450, hi: 650, design: 550 }, layers: [{ n: 1.383831, d: 99.362, mat: 'MgF2' }] };
   return { format: 'jekray', version: 1, name, elements: [], fibres: [] };
 }
 /* A new bench: in the cloud, named and placed (the workspace shown, or another the person can save to), then opened
@@ -6204,9 +6231,11 @@ function signedOutView() {
   box.classList.remove('rows', 'tbl', 'picking');
   box.replaceChildren(
     h('div', { class: 'rt-hsignin' },
-      h('h2', null, wentOut ? 'You have been signed out' : 'Sign in to see your files'),
+      h('h2', null, wentOut ? 'You have been signed out' : accountAway() ? 'Your files cannot be shown just now' : 'Sign in to see your files'),
+      // (nobody is signed out for sure: io/account.js asks again, and the files come once it is answered)
+      !wentOut && accountAway() ? h('p', { id: 'homeAway' }, 'The JEK service cannot be reached. It is tried again by itself, and your files are shown as soon as it answers.') : null,
       wentOut ? h('p', { id: 'homeWentOut' }, 'Your files are still in the cloud: sign in again to see them.' + (keptAlone().length ? ' Work that is not there yet is kept in this browser, below.' : '')) : null,
-      wentOut ? null : h('p', null, 'JEKsuite holds every file you keep in the cloud, from every JEK app, in your workspace and your teams’: open any of them in its app, see its history, make copies, compare versions and bring changes together, and manage your account, plan and teams. One account signs you in to every app.'),
+      wentOut || accountAway() ? null : h('p', null, 'JEKsuite holds every file you keep in the cloud, from every JEK app, in your workspace and your teams’: open any of them in its app, see its history, make copies, compare versions and bring changes together, and manage your account, plan and teams. One account signs you in to every app.'),
       h('div', { class: 'rt-actions', style: 'justify-content:flex-start' }, h('button', { type: 'button', class: 'rt-btn primary', id: 'homeSignIn', onclick: openAccountMenu }, wentOut ? 'Sign in again' : 'Sign in or create an account'),
         h('button', { type: 'button', class: 'rt-btn', onclick: () => showSubscribe() }, 'JEKrayPro: plans and prices')),
       homePriceLine()),

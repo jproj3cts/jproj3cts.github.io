@@ -22,7 +22,7 @@ The workspace takes the frequency in GHz and the band as a share either side, th
 
 ## What is traced
 
-The reflectance is the stack's power reflectance from the characteristic matrices of its layers, the same calculation the bench's rays, the diffracted field, the lens designer's polarisation trace and the RF designer's reflections take for a coating given as a stack (see [Coatings](/jek/docs/jekray/free-space/#coatings)). A coating written to a face is a stack (`mode: 'stack'`, its design wavelength and its layers' indices and thicknesses), so a face carries the design itself, not a reflectance that stands for it, and meets it at every angle and wavelength the light has. The indices are taken as constant across the band.
+The reflectance is the stack's power reflectance from the characteristic matrices of its layers, the same calculation the bench's rays, the diffracted field, the lens designer's polarisation trace and the RF designer's reflections take for a coating given as a stack (see [Coatings](/jek/docs/jekray/free-space/#coatings)). A coating written to a face is a stack (`mode: 'stack'`, its design wavelength and its layers' indices and thicknesses), so a face carries the design itself, not a reflectance that stands for it, and meets it at every angle and wavelength the light has. A matching layer's index is taken as constant across the band.
 
 A coating kept by name in this browser before the Coating designer still appears at the bottom of every face's Coating list (★); the Coating designer's **File › Coatings kept in JEKray…** opens each one there, to save to the cloud. Choosing it writes its stack to the face, and the bench then carries the stack.
 

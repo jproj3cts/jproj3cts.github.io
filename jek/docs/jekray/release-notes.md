@@ -16,7 +16,7 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <div class="dx-release">
 <div class="dx-version"><h3 id="version-11">Version 1.1</h3><span>12 October 2026</span></div>
 <details>
-<summary>3D benches, STL models and data export <small>564 changes</small></summary>
+<summary>3D benches, STL models and data export <small>578 changes</small></summary>
 <details>
 <summary>Version highlights</summary>
 <ul>
@@ -31,6 +31,16 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 </ul>
 </details>
 <ul>
+<li>Benches with <b>many drives</b> move smoothly. On our bench of 24 driven parts a drag went from 13 pictures a second to 55, and Live with a photodiode’s panel open from 4 to 34. That panel opens in about 0.1 s, where the page stood still for up to half a second.</li>
+<li><b>Sweeping a lock’s cavity mirror</b> takes about half the time and half the memory, and says how long is left from its first step. It could take its tab down.</li>
+<li><b>Play all</b> on a bench with a servo lock and a sweep plays the sweep at its own speed. It went into the lock’s Slow motion, which slowed the sweep hundreds of times.</li>
+<li><b>Pause, then Play</b> on a trapped particle’s sweep goes on with the steps it has. They were worked out again.</li>
+<li>In 3D the diffracted field’s <b>colour scale</b> holds still through a drive’s cycle. It was fitted again at every moment.</li>
+<li>A photodiode’s <b>Swings</b> with three drives or more give the range the signal reaches, and say “at most” where only a bound is known. A phase modulator alone puts no beat on a photodiode.</li>
+<li>The <b>oscilloscope</b> dims a stretch of its trace that is still being worked out.</li>
+<li>A detector whose light is <b>being worked out</b> says so, where it could read 0 mW.</li>
+<li><b>Zooming</b> with the pointer near the overview map stays on the pointer: the map gives way to it.</li>
+<li>The <b>time view</b> you chose stays when the last drive is taken off and another put on, and each tab keeps its own.</li>
 <li>A <b>servo takes out a modulator’s own drive</b> as it does a generator’s: with a unity gain at 9.5 kHz, a tenth of it is left at 1 kHz and three quarters at 10 kHz. The light had the whole of it, and the servo said that it oscillated. Disturbances quicker than the loop’s steps are followed too, up to thirty times its unity gain.</li>
 <li><b>Two colours on one photodiode</b> each give their signal at their own responsivity. The total photocurrent over the total light was used for both, so a 633 nm signal of 897 mV read 794 mV once 532 nm light fell beside it. A fibre photodetector’s photocurrent is worked out colour by colour too.</li>
 <li>A <b>quadrant photodiode</b> with light centred on it is read while something drives the light. Its panel said the light was not followed through its drive.</li>
@@ -39,6 +49,14 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <li>The <b>Pound-Drever-Hall example in Gaussian beams or Rays</b> says that its loop is solved only in the diffracted field. The page stopped answering there and could take its tab down.</li>
 <li>A <b>servo with a high gain</b> holds its light where the loop is stable, and a slow drive beside it leaves the ripple its gain allows. Gains above about 1 a step used to end dark or off the lock, and slow ripples came out up to twice or half their size.</li>
 <li>A <b>Pound-Drever-Hall lock</b> on a cavity is worked out in about half the time.</li>
+<li><b>Coatings</b>: MgF2, SiO2, Al2O3, Ta2O5, TiO2, HfO2 and Nb2O5 have their published index and absorption at every wavelength, on JEKray’s faces and in the Coating designer, where a table of your own film can be pasted too. A stack newly picked on a face uses them; coatings you have keep their fixed indices and their figures.</li>
+<li>The <b>Coating designer</b> has layers you can insert, move, repeat and type in quarter waves; limits of your own, each over its own wavelengths, which the searches aim at and which alone go into the order; a search from several starts; and a V-coat worked out for your glass. Its long searches can be stopped, and the page stays usable meanwhile.</li>
+</ul>
+<details>
+<summary>Earlier changes <small>558</small></summary>
+<ul>
+<li>The Coating designer’s <b>figures</b> are right in cases where they were not: the light let through when it leaves glass for air, the largest and smallest reflectance between the angles and in narrow dips, and the field in the stack for p light at an angle.</li>
+<li>An account that could not be reached when a page opened is <b>looked for again by itself</b>, and changes that waited are sent, in every app. A change made in the last seconds before another file is opened is no longer left behind in the Coating designer, JEKion and JEKcad.</li>
 <li><b>Servo locks on the bench</b>: the bench stands where a servo’s loop ends, so a locked photodetector has one reading, and the bench’s other drives keep their averages and sidebands beside it. A bench saved with its lock engaged opens locked; Loop › Open shows it unlocked.</li>
 <li>In Slow motion, <b>Follow › Servo lock</b> plays the loop closing in 8 s, with the scope in step.</li>
 <li>A servo <b>levels out a modulator</b> on its beam, slow or quick, as far as its loop gain allows. The modulator was left at its mean.</li>
@@ -51,10 +69,6 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <li>A mirror changed from <b>steering to a piezo</b> moves with the wire it already had.</li>
 <li>A new <b>Photodetector</b> is our own <b>PDVA-Si</b>: its housing in 3D and in the trace, its 2.4 × 2.8 mm chip, the eight gains of its knob and its 3.3 V output, mounted connectors up or knob up. Model in its panel gives the general one. The photodetectors on your benches stay as they are.</li>
 <li>A photodetector’s or photodiode’s <b>active area</b> can be a rectangle.</li>
-</ul>
-<details>
-<summary>Earlier changes <small>544</small></summary>
-<ul>
 <li>A <b>photodiode beside a beam’s middle</b> reads the part of the beam that lands on it. A beam of 2 mm radius centred 0.9 mm from a 1 mm diode reads 0.080 of its power, where it read 0.13, or 0.32 in the diffracted field.</li>
 <li>The lid and base of a <b>photodetector’s housing</b> stop light over the whole housing; their width and depth were swapped.</li>
 <li><b>Fast drives</b>: a modulator, laser, fibre stretcher or chip phase shifter wired to a generator now makes sidebands once its signal is quick against the light’s time across the bench, as its built-in drive does. A 20 MHz phase modulator before a path difference of 1 m reads a beat from either, where a generator gave none. Slow and fast drives work together.</li>

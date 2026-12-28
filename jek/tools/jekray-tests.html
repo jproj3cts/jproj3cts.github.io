@@ -71,7 +71,7 @@
 </head>
 <body>
 
-<div class="top-container">
+<div class="top-container" data-site-nav>
     <div class="bar bar1"></div>
     <div class="bar bar2"></div>
     <div class="bar bar3"></div>
@@ -80,19 +80,7 @@
     <div class="bar6">
       <a href="/jek/custom-solutions.html">Custom work</a> |
       <a href="/jek/products.html">Products</a> |
-      <span class="nav-drop" data-nav-drop>
-        <button type="button" class="nav-drop-btn" aria-expanded="false">Software</button>
-        <span class="nav-drop-menu">
-          <a href="/jek/products/design-software/jekray/">JEKray</a>
-          <a class="nav-sub" href="/jek/tools/jekray.html?optic">Optics designer</a>
-          <a class="nav-sub" href="/jek/tools/jekfilm.html">Coating designer</a>
-          <a class="nav-sub" href="/jek/products/design-software/jekray/#pricing">Prices</a>
-          <a class="nav-sub" href="/jek/docs/jekray/">Documentation</a>
-          <a href="/jek/tools/jekcad.html">JEKcad</a>
-          <a href="/jek/tools/jeksuite.html">JEKsuite</a>
-          <a href="/jek/calculators/">Calculators</a>
-        </span>
-      </span> |
+      <a href="/jek/products/design-software/">Software</a> |
       <a href="/jek/bio.html">Team</a> |
       <a href="/jek/contact.html">Contact</a>
       <form class="nav-search" action="/jek/search-results.html" method="get" role="search">
@@ -9627,6 +9615,27 @@ const TESTS = [
     },
   },
   {
+    name: 'Play all on a bench with a servo’s lock and a sweep plays the sweep at its own speed, the lock left where it ends',
+    why: 'the servo’s lock above with its photodetector swept along the beam at 0.5 Hz: Play all plays the sweep and the bench stays in Steady state at the clock’s own rate, where it went to the lock’s Slow motion, 400 times slower with the sweep; with the sweep gone, Play all still plays the lock (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const doc = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), w = (a, i, b, j) => ({ a: [a, i], b: [b, j], wire: true });
+      const bench = sweeps => ({ format: 'jekray', version: 1, name: 't', light: { rays: false, envelope: true, field: false, scale: 'lin' }, elements: [
+        { type: 'source', id: 'L', name: 'Laser', x: -100, y: 0, angle: 0, gauss: true, w0: 1, z0: 50, wavelength: 1064, pol: 's', power: 1, ext: true, modk: 100 },
+        { type: 'detector', id: 'P', name: 'PD', x: 100, y: 0, angle: 180, length: 10, material: 'custom', resp: 1, gain: 1000, bandwidth: 1000, ...(sweeps ? { sweeps } : {}) },
+        { type: 'elec', kind: 'servo', id: 'S', name: 'Servo', x: 0, y: 60, angle: 0, sign: -1, sp: 0.4, ilim: 10, bw: 1e8, kp: 0.5, ki: 600, tsim: 0.02, ton: 0.002 }], fibres: [w('P', 0, 'S', 0), w('S', 2, 'L', 0)] });
+      try {
+        J.load(bench({ x: { min: 90, max: 110, freq: 0.5, phase: 0, wave: 'triangle', steps: 6 } })); await wait(300);
+        doc.getElementById('btnPlayAll').click(); await wait(500);
+        const swept = J.timeNow(), sweep = swept.view === 'steady' && swept.rate === 1;
+        J.timeView('steady'); J.load(bench(null)); await wait(300); J.drivePlay(); await wait(200);
+        const lock = J.timeNow().view === 'slow';
+        if (!sweep || !lock) console.warn('play all with a lock', JSON.stringify({ swept, lock }));
+        return sweep && lock ? 1 : 0;
+      } finally { J.timeView('steady'); }
+    },
+  },
+  {
     name: 'A sweep and a steering mirror’s slow drive share one clock: the field rendered ahead holds the mirror at each step’s own time',
     why: 'a beam’s waist swept at 0.25 Hz, shown as its field, off a mirror on a 0.5 Hz sine: the share of the rendered steps found again as it plays (none, while the mirror went by a clock of its own), the mirror seen at more than four places, and each place where the sine has it at one of the steps; then with the sweep paused the mirror still moves',
     want: 1, tol: 0, unit: '',
@@ -16517,6 +16526,28 @@ const TESTS = [
       } finally { W.open = open; ch.close(); }
     },
   },
+  {
+    name: 'A face of published films: chosen in its Coating panel, its sources and fixed indices said, passing by rays, by a beam and by the diffracted field what the stack passes, and kept through Undo and the file',
+    why: 'the panel’s list tells “TiO2, published n(λ)” from “TiO2, fixed index 2.3”; the bench’s light through the plate, at 450 and 640 nm, is what the characteristic matrices give with each film’s index there (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), old = { mode: 'stack', design: 550, layers: [{ n: 2.3, d: 60 }, { n: 1.46, d: 90 }] }, note = c => (D.querySelector('.' + c) || {}).textContent || '', out = {};
+      const pick = (k, v) => { J.select('Plate'); const id = [...D.querySelectorAll('.rt-layer label')].find(l => l.textContent === 'Layer ' + k + ' material').htmlFor, s = D.getElementById(id), words = [...s.options].find(o => o.value === v).textContent; s.value = v; s.dispatchEvent(new W.Event('change')); return words; };
+      const coat = () => J.serialize().elements.find(e => e.name === 'Plate').surfaces[0].coat;
+      J.load(bench('filmn', [coatedPlate(old)])); J.select('Plate');
+      out.fixed = JSON.stringify(coat().layers) === JSON.stringify(old.layers) && /^Fixed index, the same at every wavelength: TiO2 \(2\.30\), SiO2 \(1\.46\)\.$/.test(note('rt-filmfixed')) && !note('rt-filmsource');
+      out.words = pick(1, 'mat:TiO2') === 'TiO2, published n(λ)' && pick(2, 'mat:SiO2') === 'SiO2, published n(λ)';
+      J.select('Plate'); out.said = coat().layers.map(L => L.mat + L.d).join() === 'TiO260,SiO290' && /TiO2: D\. Franta/.test(note('rt-filmsource')) && !note('rt-filmfixed');
+      const c = coat(); J.undo(); out.undo = coat().layers[1].mat === undefined && coat().layers[0].mat === 'TiO2'; J.redo(); out.redo = coat().layers[1].mat === 'SiO2';
+      // the light through it, against 1 − R of the stack (what the two films take at 450 nm is under 0.01%)
+      for (const nm of [450, 640]) for (const how of ['rays', 'beam', 'field']) {
+        J.load(Object.assign(bench('filmn2', [src({ x: -40, width: 1, rays: 5, wavelength: nm, pol: 's', ...(how === 'rays' ? {} : { gauss: true, w0: 0.5, z0: 0 }) }), coatedPlate(c), screen({ x: 40 })]), how === 'field' ? { light: { field: true } } : {}));
+        const T = J.metric('Screen', 'power'), r = J.stackAmp(c.layers, 1, J.index({ glass: 'N-BK7' }, nm), 1, nm, 's'), R = 100 * (r[0] * r[0] + r[1] * r[1]), was = J.stackAmp(old.layers, 1, J.index({ glass: 'N-BK7' }, nm), 1, nm, 's');
+        out[how + nm] = Math.abs(100 - T - R) < 0.1 && Math.abs(R - 100 * (was[0] * was[0] + was[1] * was[1])) > 0.3 || [T, R, was];
+      }
+      const ok = Object.values(out).every(v => v === true); if (!ok) console.log('film faces', JSON.stringify(out)); return ok ? 1 : 0;
+    },
+  },
   { group: 'The RF designer' },
   {
     name: 'RF designer: a new design collimates its feed, a two-face lens designed to couple into a receiver, placed on the bench with its horns',
@@ -17982,7 +18013,7 @@ const TESTS = [
   },
   {
     name: 'Make the part: a lens with a JEKfilm coating gives its drawing, its part specification and the coating’s specification, its make settings set in the Drawings tab',
-    why: 'the Cooke triplet’s Front lens with a one-layer JEKfilm AR on S1: its Coating list in the element data names it (◆); Make the part gives three PDFs, the drawing with its scratch-dig and chamfers and the coating’s note, the part specification with its quantity and the coating’s file named, and the coating’s two-page specification; in the Drawings tab a quantity typed and S2 made fine ground are kept on the lens (1 when all hold)',
+    why: 'the Cooke triplet’s Front lens with a one-layer JEKfilm AR on S1: its Coating list in the element data names it (◆); Make the part gives three PDFs, the drawing with its scratch-dig and chamfers and the coating’s note, the part specification with its quantity and the coating’s file named, and the coating’s two-page specification, which, the coating having no limits of its own, orders none and gives the design’s figures, as the drawing’s note says; in the Drawings tab a quantity typed and S2 made fine ground are kept on the lens (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async J => {
       J.load(optTriplet());
@@ -17992,7 +18023,7 @@ const TESTS = [
       const filesOk = names.length === 3 && names[0] === 'Front - drawing.pdf' && names[1] === 'Front - part specification.pdf' && /^Front - S1 coating - AR 587\.pdf$/.test(names[2]);
       const drawOk = /\(Scratch-dig\)/.test(txt(0)) && /\(60-40\)/.test(txt(0)) && /AR 587/.test(txt(0)) && /MIL-PRF-13830B/.test(txt(0));
       const specOk = /\(Part specification\)/.test(txt(1)) && /\(Quantity\)/.test(txt(1)) && /\(10\)/.test(txt(1)) && /coating specification enclosed/.test(txt(1)) && /AR 587/.test(txt(1));
-      const coatOk = /\(Coating specification\)/.test(txt(2)) && (txt(2).match(/\/Type\s*\/Page\b/g) || []).length === 2;
+      const coatOk = /\(Coating specification\)/.test(txt(2)) && /\(What the design gives\)/.test(txt(2)) && /No limits on its performance are ordered/.test(txt(2)) && !/\(Performance\)|\(Yield/.test(txt(2)) && /no limits ordered/.test(txt(0)) && (txt(2).match(/\/Type\s*\/Page\b/g) || []).length === 2;
       J.openLensDesign('Cooke triplet');
       let listOk = false, tabOk = false;
       try {

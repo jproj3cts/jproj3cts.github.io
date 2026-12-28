@@ -1239,7 +1239,7 @@ Custom component is experimental. To add or edit one, enable it under Settings �
 
 **Detector materials**: "si" (Silicon), "ingaas" (InGaAs), "ge" (Germanium), "s1223" (Silicon (S1223)), "custom" (Fixed responsivity).
 
-**Coatings** ("coat", on lens surfaces, cubes and prisms): {"mode": "bare"} (Fresnel), {"mode": "ar", "R": 0.5} (% reflected), {"mode": "custom", "R": %}, {"mode": "band", "R": %, "lo": nm, "hi": nm} (coated over a band, bare outside), {"mode": "stack", "design": nm, "layers": [{"n": 1.38, "d": nm}, …]}.
+**Coatings** ("coat", on lens surfaces, cubes and prisms): {"mode": "bare"} (Fresnel), {"mode": "ar", "R": 0.5} (% reflected), {"mode": "custom", "R": %}, {"mode": "band", "R": %, "lo": nm, "hi": nm} (coated over a band, bare outside), {"mode": "stack", "design": nm, "layers": [{"n": 1.38, "d": nm}, …]}, listed from the outside in. A layer with "n" alone has that index at every wavelength; {"mat": name, "d": nm} is a published film, its n(λ) and absorption measured: "MgF2", "SiO2", "Al2O3", "HfO2", "Ta2O5", "TiO2", "Nb2O5", "ZrO2" (ZrO2’s is a crystal’s; "n" is then worked out, not set); {"metal": "Ag", "Al" or "Au", "d": nm} a metal.
 
 ## Examples
 

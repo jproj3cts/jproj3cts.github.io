@@ -514,7 +514,7 @@ export function wireTours() {
 
   document.getElementById('fileMenu').addEventListener('click', e => { const b = e.target.closest('[data-export]'); if (b) exportLayout(b.dataset.export, !!b.dataset.view); });
 
-  document.getElementById('btnPlayAll').addEventListener('click', () => { drivesPlayAll(); playAll(); });
+  document.getElementById('btnPlayAll').addEventListener('click', () => { drivesPlayAll(allSweeps().length > 0); playAll(); });
 
   document.getElementById('btnPauseAll').addEventListener('click', pauseAll);
 

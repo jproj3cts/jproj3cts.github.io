@@ -115,9 +115,10 @@ export function setView(view, follow) {
   if (CLOCK.run) setClockT(0);        // (from the servo engaging)
   viewDone();
 }
-/* the drives' clock run (from Steady state: Live), or held where it is */
-export function drivesPlayAll() {
-  if (benchView() === 'steady') { if (driveFollows().length) setView(ELEC.driveAll().length ? 'live' : 'slow'); return; }
+/* the drives' clock run (from Steady state: Live), or held where it is; swept: with the bench's sweeps, played beside them
+   (a lock alone is left where it ends then: its Slow motion would slow the sweeps with it) */
+export function drivesPlayAll(swept) {
+  if (benchView() === 'steady') { if (ELEC.driveAll().length) setView('live'); else if (!swept && driveFollows().length) setView('slow'); return; }
   const held = [...CLOCK.on.values()].find(v => typeof v === 'number');
   // (the clock is taken up where it was paused)
   if (held !== undefined && !playing.size) setClockT(held);

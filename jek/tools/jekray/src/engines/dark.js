@@ -118,15 +118,24 @@ export function lightEnds(bench, el) {
 }
 /* does a part that reads light on its face get none? */
 export const unlit = el => !((lastTrace.screens || {})[el.id] || []).length && !(lastTrace.beams || []).some(b => b.endEl === el.id && b.w > 1e-14);
+/* does any light come to a part, now or, while the drives play, at a moment of theirs seen since the bench was last changed? */
+export function everLit(el) {
+  const t = lastTrace && lastTrace.tally && lastTrace.tally[el.bench];
+  return !unlit(el) || !!(t && t.ends) && endsNow(el.bench, t).L.some(([id, mw]) => id === el.id && mw > 1e-20);
+}
+/* (a photodiode's: where all the other beams on the bench end is no help with one that is dark) */
+export const NO_BEAM = 'No beam reaches it';
 /* the line for a part that reads nothing */
 export function darkLine(el) {
   const s = noSource();
   if (s) return 'No light: ' + s;
+  // (a photodiode dark at one moment of the drives and lit at another reads nothing now: its figure says so)
+  if (el.type === 'detector' && viewTime() !== null && everLit(el)) return '';
   if (el.type !== 'screen' && el.type !== 'detector' && el.type !== 'ccd') return el.type === 'fibre' ? lightEnds(el.bench, el) : '';
   if (allCancel(el)) return 'Dark: the beams that reach it cancel' + (lightMode() === 'field' ? '. The field\u2019s figures: Diffraction tab' : '');
   const m = missedSide(el);
   if (m) return m === 'back' ? (el.type === 'screen' && el.absorb ? 'Light reaches its back, which stops it' : 'The light meets its back') + ': right-click it \u203a Turn round' : 'The light meets it edge-on: turn it to face the light';
-  return underFloor(el) ? 'Its light is below the power floor' : noRayThrough(el.bench) || lightEnds(el.bench, el);
+  return underFloor(el) ? 'Its light is below the power floor' : noRayThrough(el.bench) || (lightEnds(el.bench, el) && (el.type === 'detector' ? NO_BEAM : lightEnds(el.bench, el)));
 }
 /* in Rays, every ray of a tab stopped at one stop that has an opening (a double slit far narrower than the gaps between
    the rays): none met it, though light would go through. Said so, with what shows it; '' otherwise */

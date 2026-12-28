@@ -79,6 +79,7 @@
   @media (min-width: 761px) {
     .rt-sidetab { left: auto; right: 0; border-left: 1px solid var(--rt-over-line); border-right: 0; border-radius: 6px 0 0 6px; box-shadow: -2px 0 6px rgba(0,0,0,0.12); }
     .rt-sidetab .chev { transform: none; }
+    .rt-sidetab::after { inset: 0 0 0 -9px; }
     .rt-sidetab.open .chev { transform: scaleX(-1); }
   }
   /* the cut's position: a slider, a number and a step either way, beside the 2D / 3D switch (words alone for a planar or cylindrical array) */

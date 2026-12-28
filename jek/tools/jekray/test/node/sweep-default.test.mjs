@@ -33,3 +33,26 @@ test('a wavelength starts a few per cent about its value, or across the line it 
   assert.ok(Math.abs(780.246 - c - 0.01218) < 1e-4 && Math.abs(d - 780.246 - 0.01218) < 1e-4, c + ' to ' + d);
   assert.deepEqual(of([S(852), V], 'S', 'wavelength'), [835, 869]);
 });
+/* A resonant cavity's end mirror (TB-72): 240 to 260 mm was 37 000 of its lines */
+test('a mirror at the end of a resonant cavity starts at three widths of its line either side, any other as before', async () => {
+  const { findCavities } = await import('../../src/engines/cavity.js'), T = await import('../../src/engines/trace.js'), C = 299792458e3;
+  const cavity = (R, turn = 0) => {
+    const at = (x, y) => [x * Math.cos(turn) - y * Math.sin(turn), x * Math.sin(turn) + y * Math.cos(turn)], a = turn * 180 / Math.PI, put = (x, o) => ({ x: at(x, 0)[0], y: at(x, 0)[1], angle: (o.angle || 0) + a, ...o, ...{ angle: (o.angle || 0) + a } });
+    loadProject({ format: 'jekray', version: 1, light: { envelope: true }, elements: [{ type: 'source', id: 'S', name: 'S', gauss: true, w0: 0.3, wavelength: 1064, ...put(-100, { angle: 0 }) },
+      { type: 'mirror', id: 'I', name: 'I', length: 20, reflect: R, ...put(0, { angle: 180 }) }, { type: 'mirror', id: 'E', name: 'E', length: 20, reflect: R, R: 500, ...put(250.000233, { angle: 180 }) }] });
+    T.traceScene(); return P.project.elements.find(e => e.id === 'E');
+  };
+  const of = (el, path) => { const s = sweepDefault(path, el[path], el); return [s.min, s.max]; };
+  // R = 0.99 a mirror: finesse pi sqrt(R) / (1 - R); a line's width in length, half a wavelength over it
+  const F = Math.PI * Math.sqrt(0.99) / 0.01, w = 1064e-6 / 2 / F, E = cavity(99), [a, b] = of(E, 'x');
+  assert.ok(Math.abs((b - a) / 2 - 3 * w) < 0.02 * 3 * w, (b - a) / 2 + ' for ' + 3 * w); assert.ok(Math.abs((a + b) / 2 - 250.000233) < 0.05 * w, 'about where it stands');
+  // the same by the cavity's own figures: what moves its line by its width
+  const c = findCavities()[0]; assert.ok(Math.abs((b - a) / 6 / 250 - c.linewidth / (C / 1064e-6)) < 0.03 * w / 250, 'by its linewidth');
+  assert.deepEqual(of(E, 'y'), [-10, 10], 'along its face');
+  // turned by 60 degrees, a move along x is half of one along the light
+  const G = cavity(99, Math.PI / 3), [p, q] = of(G, 'x'), [r, s] = of(G, 'y');
+  assert.ok(Math.abs((q - p) / 2 / (3 * w) - 2) < 0.02 && Math.abs((s - r) / 2 / (3 * w) - 2 / Math.sqrt(3)) < 0.02, (q - p) + ', ' + (s - r));
+  // lines too broad to tell apart, and a mirror in no cavity: as before
+  const D = cavity(30); assert.deepEqual(of(D, 'x'), [240, 260]);
+  P.project.elements = P.project.elements.filter(e => e.id !== 'I'); T.traceScene(); assert.deepEqual(of(D, 'x'), [240, 260]);
+});

@@ -175,9 +175,11 @@ A part wired to a signal stands on the bench where that signal puts it: a laser'
 
 A bench with something driven has a switch at its foot, beside the light's, for how it is seen in time. The bench, its photodiodes and screens, and the scope all show the same moment.
 
-- **Steady state**, which a bench opens in: the average over the drives' cycle. The light drawn is the light's own average, not the light at the average voltage, so an EOM driven evenly either side of its darkest point is not dark. A photodiode reads its mean and what it swings between.
+- **Steady state**, which a bench opens in: the average over the drives' cycle. The light drawn is the light's own average, not the light at the average voltage, so an EOM driven evenly either side of its darkest point is not dark. A photodiode reads its mean and what it swings between. An amplitude modulator's readout gives its shares at its drive's mean, and says so.
 - **Live**: real time. A drive of 5 Hz or slower moves; a quicker one is shown at its average.
 - **Slow motion**: slowed until one drive goes through its cycle in 4 s, or in 2 s or 8 s by the list over the switch. Beside it is how much slower that is (for 20 MHz, 80 million × slower: 1 s here is 12.5 ns on the bench). It follows the fastest drive to begin with, or a selected servo's lock; with several, **Follow** picks another. On a bench with a [servo's](/jek/docs/jekray/electronics/servo/#on-the-bench) loop it can also follow the **Servo lock**: the loop closing, in 8 s. Drives more than twenty times quicker than the one followed are shown at their average. Sweeps that play are slowed with the drives.
+
+While something drives the light, the line under the name of a photodiode, a power meter, a screen, a camera or a fibre says which moment its figure is of: **mean** over the drives' cycle, **now**, or **paused**. A figure of drives too quick to be seen is a mean in every view.
 
 In Live and Slow motion a beam or ray that a drive changes is drawn in proportion to its power, against its own brightest moment of the cycle: at 0.65 mW of a most of 1 mW it is drawn at 0.65 of the strength. At that brightest moment it is as bright as any light of its power, and light that nothing drives is drawn [as it always is](/jek/docs/jekray/getting-started/). The brightest moment is found from the steady light, or, on a bench changed while it plays, from the moments shown, so it is right after the first cycle. The diffracted field has scales of its own.
 

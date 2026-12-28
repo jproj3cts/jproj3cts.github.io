@@ -62,7 +62,7 @@ export const ELEC_KINDS = {
   dc: { label: 'DC source', tag: 'DC', ins: [], outs: ['out'], params: [['v', 'Voltage (V)', 1], ['out', 'Output', 'on', ONOFF]] },
   sig: { label: 'Signal generator', tag: 'SIG', ins: [], outs: ['out', 'sync'],
     params: [['wave', 'Waveform', 'sine', choice(['sine', 'Sine'], ['square', 'Square'], ['triangle', 'Triangle'], ['pulse', 'Pulse'], ['noise', 'Noise'])],
-      ['f', 'Frequency (Hz)', 1000], ['amp', 'Amplitude (V)', 1], ['offset', 'Offset (V)', 0], ['phase', 'Phase (°)', 0], ['duty', 'Duty (%)', 50],
+      ['f', 'Frequency (Hz)', 1000], ['amp', 'Amplitude (peak) (V)', 1], ['offset', 'Offset (V)', 0], ['phase', 'Phase (°)', 0], ['duty', 'Duty (%)', 50],
       ['nbw', 'Noise bandwidth (Hz)', 1e6, null, el => el.wave === 'noise'],
       // its internal modulation of its own output (modn: a part's "mod" is a mod's own, see Mods): amplitude (a depth) or frequency (a deviation), at a modulation frequency
       ['modn', 'Modulation', 'off', choice(['off', 'Off'], ['am', 'AM'], ['fm', 'FM'])],

@@ -776,6 +776,15 @@ function loopRun0(finer, had = 0) {
   for (const o of follow) { const w = 2 * o.S.tones.reduce((a, q) => a + Math.hypot(q.re, q.im), 0); o.h = o.two ? 1 : Math.max(w * 1e-9, Math.min(featureWidth(o) / 8, w / 16)); }
   Map0.move(follow);
   for (const o of others) if (!follow.includes(o) && o.S.tones.length) notes.push(o.el.name + '\u2019s drive is quicker than the loop\u2019s steps (' + fmtT(dt) + ') can follow: the loop has it at its mean');
+  // (and those written on the light as sidebands, which no step of the loop meets: said for each, by its strongest tone past what
+  // the cycle follows. Not where the loop reads the light at such a tone itself, through a mixer or a lock-in, as a PDH's does)
+  const mixes = Sys.order.some(E => E.kind === 'mixer' || E.kind === 'lockin'), said = new Set();
+  if (!mixes) for (const d of all) if (!(d.act >= 0) && of(d) && !said.has(d.el.id)) {
+    const past = d.S.tones.filter(t => t.f > fQuick);
+    if (!past.length) continue;
+    said.add(d.el.id);
+    notes.push(d.el.name + '\u2019s drive at ' + ELEC.fmtHz(past.reduce((a, t) => (sizeT(t) > sizeT(a) ? t : a)).f) + ' does not go through the loop: it is quicker than the loop\u2019s steps (' + fmtT(dt) + ') can follow, and stays on the light as with no servo');
+  }
   // the run
   // (the noise's seed is the bench's alone, not the counts the page and each worker keep of their own: one bench, one run)
   const how = { x0, range, dt, N, fFast, fQuick, fUnity, tOn, cavPole, follow, seed: seedOf(key.slice(ownCounts().length)), noise: new Map() };

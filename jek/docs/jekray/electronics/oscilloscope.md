@@ -33,7 +33,11 @@ Roll shows the level recorded as a parameter sweep plays, over the last span of 
 
 ### Scales
 
-Each channel has its own vertical scale, channel 1's on the left and channel 2's down the right, on eight divisions. Each is set as so much a division about an offset (the level at the centre line), or left at 0 for auto.
+Each channel has its own vertical scale, channel 1's on the left and channel 2's down the right, on eight divisions. Each is set as so much a division about an offset (the level at the centre line), or left at 0 for auto. In the panel, two channels on auto share one scale when they are of a size and apart. Otherwise channel 1 is drawn in the upper half and channel 2 in the lower.
+
+### XY
+
+With **Display** on XY the panel and the 3D screen draw channel 2 against channel 1, over one common cycle of the two. In Live and Slow motion a dot marks the moment. It needs both channels wired.
 
 ### Trigger
 
@@ -70,7 +74,7 @@ A key's name never changes: what it sets shows by its light or on the screen. A 
 - **SAVE**: the traces as numbers (CSV, 1000 rows) or the screen as a picture (PNG), from the USB port, with a free account.
 - **DEFAULT** puts every setting back to a new scope's.
 
-The **probe compensation** output (1 kHz, 3 V) puts out a square wave from 0 V to 3 V, which can be wired anywhere on the bench. The hold, the menus, the cursor picked and what is being typed are the view's own: they are not saved with the bench and do not change the circuit. The cursors, the XY picture and the FFT are on its screen in 3D; its panel lists the measurements, and its trace follows its channels' settings, the trigger's source and mode.
+The **probe compensation** output (1 kHz, 3 V) puts out a square wave from 0 V to 3 V, which can be wired anywhere on the bench. The hold, the menus, the cursor picked and what is being typed are the view's own: they are not saved with the bench and do not change the circuit. The cursors and the FFT are on its screen in 3D; its panel lists the measurements, and its trace follows its channels' settings, the trigger's source and mode.
 
 ## Settings
 
@@ -78,7 +82,7 @@ The **probe compensation** output (1 kHz, 3 V) puts out a square wave from 0 V t
 
 ## Readouts
 
-Its panel draws the traces, which can be saved as a picture (PNG) or as their numbers (CSV) with a free account.
+Its panel begins with the traces. Where something on the bench drives the light, the heading says of which moment they are: **now** or **paused** as they roll, **settled** for the settled waveform. They can be saved as a picture (PNG) or as their numbers (CSV) with a free account.
 
 ## Assumptions
 

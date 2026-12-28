@@ -82,6 +82,8 @@
     --rt-metal: #d8dee3;
     --rt-screen: #ffb347;
     --rt-source: #f47742;
+    /* buttons: the teal one with white words, the orange one with dark, and Delete's red words, each 4.5 to 1 or more */
+    --rt-teal: #007893; --rt-teal-hover: #006075; --rt-on-orange: #1a1a1a; --rt-danger-ink: #b8243d;
   }
 
   :root[data-rt-theme="dark"] {
@@ -112,6 +114,7 @@
     --rt-on-strong: #121518;
     --rt-warm-bg: #3a2a1d; --rt-warm-ink: #f3c39e; --rt-warm-ink2: #f0a874;
     --rt-bad-bg: #3d2226; --rt-good-bg: #1d3328; --rt-good-ink: #9fd8b8; --rt-violet-bg: #2e2840;
+    --rt-danger-ink: #f27a8d;
   }
   /* links in running text: the browser's dark blue cannot be read on the dark page */
   :root[data-rt-theme="dark"] a:not([role]):not(.rt-btn):not(.rt-link), :root[data-rt-theme="dark"] a:not([role]):not(.rt-btn):not(.rt-link):visited { color: #4fc0d8; }
@@ -168,7 +171,7 @@
   .rt-btn .rt-savedot { position: absolute; top: 3px; right: 3px; width: 7px; height: 7px; border-radius: 50%; background: var(--jek-cyan); }      /* (in the button's corner: the bar does not move as it comes and goes) */
   .rt-btn:has(> .rt-savedot) { position: relative; }
   .rt-btn .rt-savedot[hidden] { display: none; }
-  .rt-btn.danger { color: var(--jek-red); }
+  .rt-btn.danger { color: var(--rt-danger-ink); }
   .rt-btn.primary.danger, .rt-btn.primary.danger:hover { color: #fff; background: var(--jek-red); border-color: var(--jek-red); }
   .rt-btn.primary.danger:disabled { opacity: 0.45; cursor: not-allowed; }
   #uniBody h3, #teamBody h3 { font-size: 0.95rem; margin: 1.1rem 0 0.4rem; }
@@ -247,7 +250,7 @@
   .rt-sidetab { position: absolute; left: 0; top: 50%; transform: translateY(-50%); z-index: 7; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
     width: 16px; height: 48px; padding: 0; color: var(--rt-over-ink); background: var(--rt-over); border: 1px solid var(--rt-over-line); border-left: 0; border-radius: 0 6px 6px 0;
     box-shadow: 2px 0 6px rgba(0,0,0,0.12); cursor: pointer; }
-  .rt-sidetab:hover, .rt-sidetab:focus-visible { color: #fff; background: var(--jek-cyan); border-color: var(--jek-cyan); outline: none; }
+  .rt-sidetab:hover, .rt-sidetab:focus-visible { color: #fff; background: var(--rt-teal); border-color: var(--rt-teal); outline: none; }
   .rt-sidetab .chev { width: 9px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.15s ease; transform: scaleX(-1); }
   .rt-sidetab.open .chev { transform: none; }
 
@@ -361,7 +364,7 @@
   .rt-menu .sep { height: 1px; margin: 0.25rem 0.3rem; background: var(--jek-line); }
   .rt-menu button .k { float: right; margin-left: 1.5rem; color: var(--jek-ink-soft); font-size: 0.78rem; }
   .rt-menu.rt-ctx { position: fixed; top: 0; left: 0; min-width: 13rem; z-index: 65; }   /* over the picker and the rail's flyout, whose parts it can act on */
-  .rt-btn[aria-pressed="true"] { color: #fff; background: var(--jek-cyan); border-color: var(--jek-cyan); }
+  .rt-btn[aria-pressed="true"] { color: #fff; background: var(--rt-teal); border-color: var(--rt-teal); }
 
   .rt-menu {
     position: absolute; z-index: 66; top: calc(100% + 4px); left: 0; min-width: 15rem;
@@ -472,6 +475,11 @@
   .rt-sec.shut .rt-secbtn::before { transform: rotate(-90deg); }
   .rt-secbtn:focus-visible { outline: none; box-shadow: var(--jek-focus); border-radius: 2px; }
   .rt-sec.shut > .rt-secbody { display: none; }
+  /* small buttons keep their looks and take a press over 24 px or more */
+  .rt-secbtn, .rt-sweep-toggle { position: relative; }
+  .rt-secbtn::after, .rt-sweep-toggle::after, .rt-sidetab::after { content: ''; position: absolute; inset: -4px; }
+  .rt-sweep-toggle::after { inset: -2px; }
+  .rt-sidetab::after { inset: 0 -9px 0 0; }
 
   .rt-sweep-toggle:focus-visible, .rt-link:focus-visible { outline: none; box-shadow: var(--jek-focus); border-radius: 2px; }
 
@@ -785,7 +793,7 @@
     font: 400 0.8125rem/1.35 var(--jek-sans); color: var(--jek-ink); background: none; border: 0; border-radius: 0; text-align: left; cursor: pointer; white-space: nowrap; }
   .rt-imenu .ic { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; opacity: 0.75; }
   .rt-menu.rt-imenu button .k { float: none; margin-left: auto; padding-left: 1.5rem; font: 0.75rem var(--jek-mono); color: var(--jek-ink-soft); }
-  .rt-imenu > a:hover, .rt-imenu > a:focus-visible, .rt-imenu > button:hover, .rt-imenu > button:focus-visible, .rt-imenu > .rt-sub:hover, .rt-imenu > .rt-sub:focus-within, .rt-imenu > .rt-sub.rt-held { background: var(--jek-cyan); color: #fff; outline: none; }
+  .rt-imenu > a:hover, .rt-imenu > a:focus-visible, .rt-imenu > button:hover, .rt-imenu > button:focus-visible, .rt-imenu > .rt-sub:hover, .rt-imenu > .rt-sub:focus-within, .rt-imenu > .rt-sub.rt-held { background: var(--rt-teal); color: #fff; outline: none; }
   .rt-menu.rt-imenu > button:hover .k, .rt-menu.rt-imenu > button:focus-visible .k { color: rgba(255,255,255,0.85); }
   .rt-imenu > button:hover .ic, .rt-imenu > .rt-sub:hover > .ic { opacity: 1; }
   .rt-imenu > button:disabled, .rt-imenu > button:disabled:hover { color: var(--jek-ink); background: none; opacity: 0.4; cursor: default; }
@@ -833,7 +841,7 @@
   }
   @media (max-width: 1140px) { #btnExamples, #btnShare { display: none; } }
   @media (max-width: 1040px) { .rt-quick [data-click], .rt-qsep { display: none; } }
-  .rt-btn.rt-mbar[aria-pressed="true"] { color: #fff; background: var(--jek-cyan); border-color: var(--jek-cyan); }
+  .rt-btn.rt-mbar[aria-pressed="true"] { color: #fff; background: var(--rt-teal); border-color: var(--rt-teal); }
   @media (max-width: 600px), (max-height: 520px) and (pointer: coarse) {
     #btnExamples, #btnShare { display: none; }
   }
@@ -918,7 +926,7 @@
   /* the badges (ui/pro.js): Pro, and Free account, on what needs them, shown only while it is needed */
   .rt-proneed::after, .rt-acctneed::after, .rt-sub.rt-acctneed::before, .rt-sub.rt-proneed::before { flex: none; margin-left: 0.4em; padding: 0 0.4em; border-radius: 0.6em;
     font: 700 0.68em/1.5 var(--jek-sans); letter-spacing: 0.04em; text-transform: none; vertical-align: 0.1em; white-space: nowrap; opacity: 1; color: #fff; }
-  .rt-proneed::after, .rt-sub.rt-proneed::before { content: 'Pro'; background: var(--jek-orange, #f47742); }
+  .rt-proneed::after, .rt-sub.rt-proneed::before { content: 'Pro'; color: var(--rt-on-orange); background: var(--jek-orange, #f47742); }
   .rt-founding { margin: 0.2rem 0 0.7rem; padding: 0.5rem 0.7rem; border-radius: 6px; background: color-mix(in srgb, var(--jek-orange, #f47742) 12%, transparent); font-size: 0.88rem; }
   /* a free account's free uses of it left this month (io/tasters.js) */
   .rt-proneed[data-free]::after, .rt-sub.rt-proneed[data-free]::before { content: attr(data-free) ' free'; background: var(--jek-cyan-dark, #0e6e7a); }
@@ -974,6 +982,7 @@
 
   .rt-sidetab { top: auto; bottom: 0; left: 50%; right: auto; transform: translateX(-50%); flex-direction: row; width: 48px; height: 18px; border: 1px solid var(--rt-over-line); border-bottom: 0; border-radius: 6px 6px 0 0; box-shadow: 0 -2px 6px rgba(0,0,0,0.12); }
   .rt-sidetab .chev { transform: rotate(90deg); }
+  .rt-sidetab::after { inset: -8px 0 0; }
   .rt-sidetab.open { display: none; }
   /* touch: buttons and fields big enough for a finger */
   .rt-panel input, .rt-panel select { min-height: 2.25rem; font-size: 16px; }
@@ -984,7 +993,7 @@
 dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; margin: 0.6rem 0; }
 
 /* Get Pro, in the bar: for anyone without JEKrayPro; the plans and prices, signed in or not */
-.rt-btn.rt-getpro { color: #fff; background: var(--jek-orange); border-color: var(--jek-orange); font-weight: 600; }
+.rt-btn.rt-getpro { color: var(--rt-on-orange); background: var(--jek-orange); border-color: var(--jek-orange); font-weight: 600; }
 .rt-btn.rt-getpro:hover { filter: brightness(1.08); }
 .rt-btn.rt-getpro[hidden] { display: none; }
 
@@ -1213,7 +1222,7 @@ dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
   .rt-cavity { margin-top: 1rem; padding-top: 0.75rem; border-top: 1px solid var(--jek-line); }
   .rt-tabs + .rt-cavity { margin-top: 0.25rem; border-top: none; padding-top: 0; }
   .rt-tab.cav { border: 1.5px solid var(--jek-orange); border-radius: 2px; margin-left: 0.4rem; color: var(--jek-orange); }
-  .rt-tab.cav.on { background: var(--jek-orange); color: #fff; }
+  .rt-tab.cav.on { background: var(--jek-orange); color: var(--rt-on-orange); }
   .rt-cavlink { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-top: 0.9rem;
     padding: 0.45rem 0.6rem; border: 1.5px solid var(--jek-orange); border-radius: 2px; font-size: 0.8rem; }
   .rt-cavity h3 { margin: 0 0 0.5rem; font-size: 0.95rem; }
@@ -1242,7 +1251,7 @@ dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
   .rt-dropup .rt-dropmenu { top: auto; bottom: calc(100% + 4px); min-width: 13rem; }
   .rt-dropup .rt-dropmenu[hidden] { display: none !important; }   /* the workspaces sit outside .rt-wrap, whose rule hides [hidden] there */
 
-  .rt-beta { display: inline-block; margin-left: 0.4rem; padding: 0.05rem 0.4rem; border-radius: 2px; background: var(--jek-orange); color: #ffffff; font-size: 0.66rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; vertical-align: 0.1em; }
+  .rt-beta { display: inline-block; margin-left: 0.4rem; padding: 0.05rem 0.4rem; border-radius: 2px; background: var(--jek-orange); color: var(--rt-on-orange); font-size: 0.66rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; vertical-align: 0.1em; }
 
   .rt-card { display: flex; flex-direction: column; padding: 0; overflow: hidden; text-align: left; font: inherit; color: var(--jek-ink); background: var(--jek-panel); border: 1px solid var(--jek-line); border-radius: 2px; cursor: pointer; transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s; }
   .rt-card:hover, .rt-card:focus-visible { border-color: var(--jek-cyan); box-shadow: 0 4px 14px rgba(0,0,0,0.12); transform: translateY(-1px); outline: none; }
@@ -1264,7 +1273,7 @@ dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
     font: 600 0.75rem var(--jek-sans); color: var(--rt-over-ink); background: var(--rt-over); border: 1px solid var(--rt-over-line); border-right: 0; border-radius: 6px 0 0 6px; box-shadow: -2px 0 6px rgba(0,0,0,0.12); cursor: pointer; }
   .rt-stage.v3d .rt-panelsback { top: max(var(--rt-top, 0px) + 7.8rem, 50% - 1rem); }      /* below the 3D view's cube; there is no minimap there */
   .rt-panelsback[hidden] { display: none; }
-  .rt-panelsback:hover, .rt-panelsback:focus-visible { color: #fff; background: var(--jek-cyan); border-color: var(--jek-cyan); outline: none; }
+  .rt-panelsback:hover, .rt-panelsback:focus-visible { color: #fff; background: var(--rt-teal); border-color: var(--rt-teal); outline: none; }
   .rt-panelsback .chev { width: 8px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   .rt-stage canvas.rt-minimap { position: absolute; right: 0.6rem; bottom: 2.9rem; width: 180px; height: 120px; border: 1px solid var(--rt-over-line);
     border-radius: 2px; background: var(--rt-over); cursor: pointer; touch-action: none; display: block; z-index: 3; transition: opacity 0.2s ease, visibility 0s; }
@@ -1272,7 +1281,7 @@ dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
   .rt-stage canvas.rt-minimap.rt-away { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 0.2s ease, visibility 0s 0.2s; }
   .rt-mapback { position: absolute; right: 0.6rem; bottom: 2.9rem; z-index: 3; height: 1.6rem; margin: 0; padding: 0 0.55rem; font: 600 0.72rem var(--jek-sans); color: var(--rt-over-ink); background: var(--rt-over); border: 1px solid var(--rt-over-line); border-radius: 2px; cursor: pointer; }
   .rt-mapback[hidden], .rt-stage.v3d .rt-mapback { display: none; }
-  .rt-mapback:hover, .rt-mapback:focus-visible { color: #fff; background: var(--jek-cyan); border-color: var(--jek-cyan); outline: none; }
+  .rt-mapback:hover, .rt-mapback:focus-visible { color: #fff; background: var(--rt-teal); border-color: var(--rt-teal); outline: none; }
   body.rt-embed .rt-mapback { bottom: 6.1rem; }
   @media (prefers-reduced-motion: reduce) { .rt-stage canvas.rt-minimap, .rt-stage canvas.rt-minimap.rt-away { transition: none; } }
   /* (over the tabs and the light and view switches along the foot, the scale and the pointer's x and y) */
@@ -1286,7 +1295,7 @@ dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
   .rt-measurebar button.on { background: var(--rt-surface); color: var(--jek-ink); box-shadow: inset 0 -2px 0 var(--jek-cyan); }
   .rt-addrow { flex: 1 1 0; flex-wrap: nowrap; min-width: 13.5rem; }   /* the palette switch and More always fit; Import wraps below on a phone */
   .rt-palette { display: flex; flex-wrap: nowrap; gap: 0.35rem; min-width: 0; overflow: hidden; }
-  .rt-btn.palette { color: #fff; background: var(--jek-orange); border-color: var(--jek-orange); }
+  .rt-btn.palette { color: var(--rt-on-orange); background: var(--jek-orange); border-color: var(--jek-orange); }
   .rt-btn.palette:hover { background: #d9602f; border-color: #d9602f; }
   /* the fibre palette in the site's red, so which set of parts is showing is plain at a glance */
   .rt-btn.palette.fibre { background: var(--jek-red); border-color: var(--jek-red); }
@@ -1379,11 +1388,11 @@ dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
     background: var(--jek-panel); color: var(--jek-ink-soft); cursor: pointer;
   }
   .rt-sync[hidden] { display: none; }
-  .rt-sync:hover { color: #fff; background: var(--jek-cyan); border-color: var(--jek-cyan); }
+  .rt-sync:hover { color: #fff; background: var(--rt-teal); border-color: var(--rt-teal); }
   .rt-sync:focus-visible { outline: none; box-shadow: var(--jek-focus); }
   .rt-sync.rt-freeze { opacity: 0.55; }
   .rt-plot:hover .rt-sync.rt-freeze, .rt-sync.rt-freeze:focus-visible { opacity: 1; }
-  .rt-sync.rt-freeze[aria-pressed=true] { opacity: 1; color: #fff; background: var(--jek-cyan); border-color: var(--jek-cyan); }
+  .rt-sync.rt-freeze[aria-pressed=true] { opacity: 1; color: #fff; background: var(--rt-teal); border-color: var(--rt-teal); }
 
   .rt-rows > .rt-f > .rt-lab { display: contents; }
 
@@ -1455,6 +1464,8 @@ dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
   .rt-actions-even > .rt-btn[data-short] { font-size: 0; }
   .rt-actions-even > .rt-btn[data-short]::before { content: attr(data-short); font-size: 0.875rem; }
   /* what a part reads now, under its name (panel.js) */
+  /* which moment a scope's traces are of, after the section's name (ui/when.js) */
+  .rt-sech[data-when]::after { content: attr(data-when); margin-left: -0.3rem; font-weight: 400; color: var(--jek-ink-soft); }
   .rt-panel p.rt-headline { margin: 0.35rem 0 0.2rem; font-size: 0.9rem; font-weight: 600; color: var(--jek-ink); font-variant-numeric: tabular-nums; }
   .rt-servohead { display: flex; align-items: baseline; justify-content: space-between; gap: 0.6rem; }
   .rt-servohead[hidden] { display: none; }
@@ -1515,8 +1526,8 @@ dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
     font-size: 1.05rem; line-height: 1; font-weight: 400; color: var(--jek-ink-soft); opacity: 0.45; border-radius: 2px;
   }
   .rt-sweep-toggle:hover, .rt-sweep-toggle:focus-visible { opacity: 1; color: var(--jek-cyan-dark); background: var(--jek-well); }
-  .rt-sweep-toggle.on { opacity: 1; color: #fff; background: var(--jek-cyan); }
-  .rt-sweep-toggle.on:hover { background: var(--jek-cyan-dark); color: #fff; }
+  .rt-sweep-toggle.on { opacity: 1; color: #fff; background: var(--rt-teal); }
+  .rt-sweep-toggle.on:hover { background: var(--rt-teal-hover); color: #fff; }
   .rt-sweep-sum { display: flex; align-items: center; gap: 0.5rem; }
   .rt-sweep-sum .rt-play { width: 3.4rem; padding: 0.15rem 0; font-size: 0.75rem; }
   .rt-sweep-line {
@@ -1588,12 +1599,12 @@ dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
     font-size: 0.8125rem;
     font-weight: 600;
     color: #fff;
-    background: var(--jek-cyan);
+    background: var(--rt-teal);
     border: none;
     border-radius: 2px;
     cursor: pointer;
   }
-  .rt-play:hover { background: var(--jek-cyan-dark); }
+  .rt-play:hover { background: var(--rt-teal-hover); }
   .rt-play[aria-pressed="true"] { background: var(--jek-ink); color: var(--rt-surface); }   /* (on the dark theme the ink is pale: its words take the surface's colour) */
   .rt-play:focus-visible { outline: none; box-shadow: var(--jek-focus); }
 
@@ -1635,8 +1646,9 @@ dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
   .rt-plrow.hid .nm { opacity: 0.5; }
   .rt-plrow.sup .nm { opacity: 0.6; text-decoration: line-through; }
   .rt-plrow.sup .swatch { opacity: 0.4; }
-  .rt-plrow .rt-eye { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 1.6rem; height: 1.4rem; padding: 0; border: 0; background: none; color: var(--jek-ink-soft); cursor: pointer; opacity: 0; }
+  .rt-plrow .rt-eye { flex: none; display: inline-flex; align-items: center; justify-content: center; position: relative; width: 1.6rem; height: 1.4rem; padding: 0; border: 0; background: none; color: var(--jek-ink-soft); cursor: pointer; opacity: 0; }
   .rt-plrow:hover .rt-eye, .rt-plrow:focus-within .rt-eye, .rt-plrow .rt-eye.off, .rt-plrow .rt-eye:focus-visible { opacity: 1; }
+  .rt-plrow .rt-eye::after { content: ''; position: absolute; inset: -2px 0; }
   .rt-plrow .rt-eye:hover { color: var(--jek-ink); }
   .rt-plrow .rt-eye.off { color: var(--jek-orange); }
   .rt-plrow .rt-eye svg { display: block; width: 15px; height: 15px; }
@@ -1813,7 +1825,7 @@ dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
   /* black, as the site's bar: the main action, belonging to no palette (their colours mean them) */
   .rt-app .rt-toolbar .rt-menubar #btnSweeps.rt-mbar { padding-right: 0; }          /* (the count's room, most of it the button's own padding) */
   .rt-swcount { display: inline-block; width: 1.15rem; margin-left: 0.15rem; text-align: left; white-space: nowrap; font-size: 0.62rem; }
-  #btnSweeps.playing { color: #fff; background: var(--jek-cyan); border-color: var(--jek-cyan); }
+  #btnSweeps.playing { color: #fff; background: var(--rt-teal); border-color: var(--rt-teal); }
   /* centred on the page when it clears both sides (ui/tours.js centreName) */
   @media (min-width: 961px) {
 
@@ -1832,14 +1844,14 @@ dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
   .rt-cmdbox input:focus { outline: none; border-color: var(--jek-cyan); box-shadow: var(--jek-focus); }
   .rt-cmd ul { list-style: none; margin: 0; padding: 0.3rem 0; max-height: min(26rem, 60vh); overflow-y: auto; }
   .rt-cmd li { display: flex; align-items: center; gap: 0.6rem; padding: 0.38rem 0.8rem; font-size: 0.85rem; cursor: pointer; }
-  .rt-cmd li.at { background: var(--jek-cyan); color: #fff; }
+  .rt-cmd li.at { background: var(--rt-teal); color: #fff; }
   .rt-cmd li.off { opacity: 0.45; cursor: default; }
   .rt-cmd li.off.at { background: var(--jek-well); color: var(--jek-ink); }
   .rt-cmdpath { flex: none; min-width: 7.5rem; font-size: 0.75rem; color: var(--jek-ink-soft); }
   .rt-cmdname { flex: 1; min-width: 0; }
   .rt-cmd .k { flex: none; font: 0.75rem var(--jek-mono); color: var(--jek-ink-soft); }
   .rt-cmd li.at .rt-cmdpath, .rt-cmd li.at .k { color: rgba(255,255,255,0.85); }
-  .rt-cmdneed { flex: none; padding: 0 0.4em; border-radius: 0.6em; font: 700 0.66rem/1.5 var(--jek-sans); color: #fff; background: var(--jek-orange, #f47742); }
+  .rt-cmdneed { flex: none; padding: 0 0.4em; border-radius: 0.6em; font: 700 0.66rem/1.5 var(--jek-sans); color: var(--rt-on-orange); background: var(--jek-orange, #f47742); }
   .rt-cmdneed.acct { background: var(--jek-cyan-dark, #007893); }
   .rt-cmd li.rt-cmdnone { color: var(--jek-ink-soft); cursor: default; }
 
@@ -1864,7 +1876,7 @@ dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
   .rt-swatch.auto { background: linear-gradient(135deg, #f6f4ef 0 50%, #2c3439 50% 100%); }
   .rt-swatch { flex: none; width: 14px; height: 14px; border: 1px solid var(--jek-line-2); border-radius: 2px; box-sizing: border-box; }
   .rt-imenu .rt-swatchrow { display: flex; align-items: center; gap: 0.55rem; padding: 0.3rem 0.9rem 0.3rem 0.6rem; font: 400 0.8125rem/1.35 var(--jek-sans); color: var(--jek-ink); cursor: pointer; white-space: nowrap; }
-  .rt-imenu .rt-swatchrow:hover { background: var(--jek-cyan); color: #fff; }
+  .rt-imenu .rt-swatchrow:hover { background: var(--rt-teal); color: #fff; }
   .rt-swatchpick { width: 1.8rem; height: 1.3rem; padding: 0; border: 1px solid var(--jek-line-2); border-radius: 2px; background: none; cursor: pointer; }
 
   /* the parts picker, under + Add part */
@@ -2030,12 +2042,12 @@ dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
   .rt-orderrow label { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.85rem; font-weight: 600; }
   .rt-orderrow .rt-order-qty { width: 4.2rem; }
   .rt-orderrow .note { flex-basis: 100%; margin: 0; }
-  .rt-btn.rt-order { background: var(--jek-orange, #f07e26); border-color: var(--jek-orange, #f07e26); color: #fff; font-weight: 700; }
+  .rt-btn.rt-order { background: var(--jek-orange, #f07e26); border-color: var(--jek-orange, #f07e26); color: var(--rt-on-orange); font-weight: 700; }
   .rt-btn.rt-order:hover { background: #d96a14; border-color: #d96a14; }
   .rt-btn.rt-order:disabled { opacity: 0.6; }
   .rt-orderrow .rt-orderadd { margin-left: 0.4rem; }
   .rt-cartbtn { text-decoration: none; display: inline-flex; align-items: center; gap: 0.35rem; }
-  .rt-cartcount { background: var(--jek-orange, #f07e26); color: #fff; border-radius: 999px; font-size: 0.72rem; font-weight: 700; min-width: 1.15rem; padding: 0 0.32rem; line-height: 1.15rem; text-align: center; }
+  .rt-cartcount { background: var(--jek-orange, #f07e26); color: var(--rt-on-orange); border-radius: 999px; font-size: 0.72rem; font-weight: 700; min-width: 1.15rem; padding: 0 0.32rem; line-height: 1.15rem; text-align: center; }
 
   /* the maker's view of a graded-index lens's bands */
   .rt-grin-rings { width: 100%; margin-top: 0.4rem; border-collapse: collapse; font-size: 0.78rem; font-variant-numeric: tabular-nums; }
@@ -2223,7 +2235,7 @@ dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
   .rt-lmirrow { margin-top: 0.2rem; }
   .rt-lmir { font-size: 0.78rem; padding: 0.1rem 0.2rem; }
   .rt-lv, .rt-ls { flex: none; min-width: 1.6rem; height: 1.6rem; padding: 0 0.3rem; border: 1px solid var(--jek-line-2); border-radius: 2px; background: var(--rt-surface); color: var(--jek-ink-soft); font: inherit; font-size: 0.72rem; font-weight: 700; cursor: pointer; white-space: nowrap; }
-  .rt-lv[aria-pressed="true"] { background: var(--jek-orange); border-color: var(--jek-orange); color: #fff; }
+  .rt-lv[aria-pressed="true"] { background: var(--jek-orange); border-color: var(--jek-orange); color: var(--rt-on-orange); }
   .rt-lv:disabled { opacity: 0.35; cursor: default; }
   .rt-ls.on { background: #e8f1f8; border-color: #a9cde0; color: #0b5f7a; }
   .rt-lglass { width: 8rem; font-size: 0.85rem; padding: 0.3rem 0.4rem; border: 1px solid var(--jek-line-2); border-radius: 2px; background: var(--rt-surface); box-sizing: border-box; }
@@ -2597,6 +2609,8 @@ dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
   .rt-swtable .rt-swunit { color: var(--jek-ink-soft); font-size: 0.8125rem; }
   .rt-swtable td.rt-swslider { min-width: 4.5rem; }
   .rt-swtable .rt-swat { display: block; font-size: 0.75rem; line-height: 0.85rem; text-align: center; white-space: nowrap; color: var(--jek-ink-soft); }      /* over the slider: the row has no width to spare */
+  /* (a cavity mirror's, 250.0002302: eleven in the room of ten) */
+  .rt-swtable td:nth-child(n+3) input[type=text].rt-long { font-size: 0.75rem; width: calc(max(10, var(--ch)) * 1ch + 0.3rem + 4px); padding: 0 0.15rem; }
   .rt-swtable td.rt-swslider input { display: block; width: 100%; min-width: 0; height: 0.8rem; margin: 0; accent-color: var(--jek-cyan); }
   /* (kept in view at the right where long values make the table wider than the dock) */
   .rt-swtable td.rt-swacts { white-space: nowrap; width: 1%; text-align: right; position: sticky; right: -0.7rem; background: var(--jek-panel); }
@@ -4542,6 +4556,59 @@ function fmtLine(v) {
 }
 
 const packText = (v, n) => typeof v === 'string' ? v.replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, n) : '';
+/* ---------- A number typed with its unit ----------
+   "50 MHz", "20k", "1.5G" or "300 mV" in a number box whose own unit is known: the number that box takes. The rest of the
+   entry is read first as a unit of the box's own kind (in a box in mm, "5 m" is metres), and only then as a prefix alone
+   ("300 m" in a box in V is millivolts). What does not fit is refused with why, never guessed at. */
+const UNIT_PREFIX = { f: 1e-15, p: 1e-12, n: 1e-9, '\u00b5': 1e-6, m: 1e-3, '': 1, k: 1e3, M: 1e6, G: 1e9, T: 1e12 };
+// each unit that takes a prefix, and those of a kind that are not its powers of ten
+const UNIT_PLAIN = ['m', 'Hz', 's', 'V', 'A', 'W', '\u03a9', 'F', 'H', 'K', 'J', 'eV', 'T', 'Pa', 'bar', 'g', 'rad', 'N', 'C'];
+const UNIT_OTHER = { cm: ['m', 0.01], in: ['m', 0.0254], '\u00c5': ['m', 1e-10], min: ['s', 60], h: ['s', 3600], '\u00b0': ['rad', Math.PI / 180], 'm\u00b0': ['rad', Math.PI / 180e3], G: ['T', 1e-4] };
+const UNIT_SAME = { deg: '\u00b0', degrees: '\u00b0', '\u00ba': '\u00b0', mdeg: 'm\u00b0', ohm: '\u03a9', ohms: '\u03a9', hz: 'Hz', khz: 'kHz', ghz: 'GHz', thz: 'THz', KHz: 'kHz', KHZ: 'kHz', HZ: 'Hz', MHZ: 'MHz', GHZ: 'GHz', Ghz: 'GHz', Mhz: 'MHz', Khz: 'kHz', sec: 's', v: 'V', mv: 'mV', w: 'W', mw: 'mW', NM: 'nm', MM: 'mm', kohm: 'k\u03a9' };
+const tidyUnit = u => { u = u.trim().replace(/[\u03bc]|^u(?=[A-Za-z\u03a9])/g, '\u00b5').replace(/\^2/g, '\u00b2').replace(/\^3/g, '\u00b3').replace(/\s*\/\s*/g, '/').replace(/sqrt\(?Hz\)?|rtHz/, '\u221aHz'); return UNIT_SAME[u] || u; };
+/* a unit as { of: what it measures, k: how many of its base it is }; null for one not known here. One over another
+   ("nV/\u221aHz") and a power ("mm\u00b2") are read by their first part */
+function unitOf(u) {
+  const m = /^([^/\u00b2\u00b3]+)([\u00b2\u00b3]?)(\/.*)?$/.exec(u);
+  if (!m) return null;
+  const pow = m[2] === '\u00b2' ? 2 : m[2] === '\u00b3' ? 3 : 1, rest = (m[2] || '') + (m[3] || ''), is = (of, k) => ({ of: of + rest, k: k ** pow });
+  if (UNIT_OTHER[m[1]]) return is(...UNIT_OTHER[m[1]]);
+  for (const b of UNIT_PLAIN) if (m[1].endsWith(b)) { const p = m[1].slice(0, -b.length); if (p in UNIT_PREFIX) return is(b, UNIT_PREFIX[p]); }
+  return null;
+}
+/* the unit in a setting's label: "Radius (mm)", "Time span (s; 0: auto)"; '' for none that can be typed */
+function labelUnit(label) {
+  for (const m of [...String(label || '').matchAll(/\(([^()]*(?:\([^()]*\))?[^()]*)\)/g)].reverse()) { const u = tidyUnit(m[1].split(/[;,]/)[0]); if (u === '%' || u === 'dB' || u === 'dBm' || u === '\u00b0C' || unitOf(u)) return u; }
+  return '';
+}
+const QUANTITY = /^([+\-\u2212]?(?:\d+\.?\d*|\.\d+)(?:[eE][+\-]?\d+)?)\s*([^\d\s.,+\-\u2212][^,]*)$/;
+const unitKnown = u => u === '%' || u === 'dB' || u === 'dBm' || u === '\u00b0C' || !!unitOf(u);
+/* text read as a number and a unit, for a box in `unit` ('' for one with none): { v }, { why }, or null where it is not
+   one (a word, a comma) */
+function readQuantity(text, unit) {
+  const m = QUANTITY.exec(text.trim());
+  if (!m) return null;
+  const n = Number(m[1].replace('\u2212', '-')), raw = m[2].trim(), u = tidyUnit(raw), own = unit ? unitOf(unit) : null, as = k => ({ v: +(n * k).toPrecision(12) });
+  if (unit && u === unit) return as(1);
+  if (/^mhz$/.test(raw)) return { why: 'Write MHz (mega) or mHz (milli)' };
+  const typed = unitOf(u);
+  if (typed && own && typed.of === own.of) return as(typed.k / own.k);
+  // (a prefix alone, of the box's own unit; k, M and G of a length say too little: in mm or in m?)
+  const p = raw === 'K' ? 'k' : /^[u\u03bc]$/.test(raw) ? '\u00b5' : raw;
+  if (p && p in UNIT_PREFIX) {
+    if (own && own.of === 'm' && UNIT_PREFIX[p] > 1) return { why: 'Give the unit too, as in 2 mm' };
+    if (own || !unit) return as(UNIT_PREFIX[p] / (own ? own.k : 1));
+  }
+  if (!unitKnown(u)) return null;
+  return { why: unit ? raw + ' does not fit: this is in ' + unit : 'This has no unit: type the number alone' };
+}
+/* a value stepped by hand (Alt with the up or down arrow): by one in its second figure, 50 to 51, 0.5 to 0.51, 1200 to 1300 */
+function stepped(v, up) {
+  if (!v || !isFinite(v)) return up ? 1 : -1;
+  const a = Math.abs(v), out = up === v > 0, p = Math.floor(Math.log10(a) + 1e-9), at = Math.abs(a / 10 ** p - 1) < 1e-9;
+  const s = 10 ** (p - (at && !out ? 2 : 1));                    // (down from 10: 9.9)
+  return +((Math.round(v / s) + (up ? 1 : -1)) * s).toPrecision(12);
+}
 /* ==========================================================================
    Data files, written here with no library: a zip (stored, or deflated where the browser can), CSV, JSON,
    an Excel workbook (.xlsx), NumPy's .npz and MATLAB's .mat (Level 5). File › Export › Data and a script's
@@ -27967,14 +28034,16 @@ function niceStep(target) {
 function drawScaleBar() {
   const mm = niceStep(90 / V().scale);
   const px = mm * V().scale;
-  const x = 14, y = H - (exporting ? 16 : 44);                                           // above the bench's tabs
+  const words = fmtLen(mm), x = 14;
+  ctx.font = '11px ' + getCss('--jek-mono');
+  // above the bench's tabs, and above the switches at its foot where they come as far left as it does
+  const y = H - (exporting ? 16 : clearOfSwitches(x + px + 16 + ctx.measureText(words).width, 44, 10, W));
   ctx.strokeStyle = lightLayer ? 'rgba(0,0,0,0.7)' : 'rgba(255,255,255,0.7)';           // dark with its words on a light bench
   ctx.lineWidth = 2;
   ctx.beginPath(); ctx.moveTo(x, y - 5); ctx.lineTo(x, y); ctx.lineTo(x + px, y); ctx.lineTo(x + px, y - 5); ctx.stroke();
   ctx.fillStyle = 'rgba(255,255,255,0.7)';
-  ctx.font = '11px ' + getCss('--jek-mono');
   ctx.textAlign = 'left';
-  ctx.fillText(fmtLen(mm), x + px + 8, y + 1);
+  ctx.fillText(words, x + px + 8, y + 1);
 }
 
 const cssCache = {};
@@ -28006,7 +28075,7 @@ function render() {
   // a tab shown in 3D draws there instead (the 2D bench under it waits)
   let in3d = false;
   try { V3D.sync(); in3d = V3D.active(); } catch (e) { in3d = false; }
-  lightSwitchShown();
+  lightSwitchShown(); sweepZoomSaid();
   // (the empty bench's note is looked at in 3D too: a part added there takes it away)
   // (a figure is of the bench from above whichever view is up: recorded, it is drawn here all the same)
   if (in3d && !exporting) { if (!stale) updateReadouts(); updateEmpty(); return; }
@@ -31043,6 +31112,24 @@ function wavelengthRange(v, el, own) {
   const d = clamp(2 - Math.floor(Math.log10(hi - lo)), 0, 9);
   return [Math.max(100, +lo.toFixed(d)), +hi.toFixed(d)];
 }
+/* A mirror at the end of a resonant cavity, moved along `path` (x or y): the range that takes the cavity LINES_ACROSS of its
+   lines' widths to either side of where it stands. The light's way round grows with the move by the mirror's part of it, in
+   less out along the move (k: 2 for a mirror pushed square on), and its phase goes through a line's width, 2 pi over the
+   finesse, in a wavelength / (k finesse): the finesse of the cavity's solved mode where it is known, else of its coatings.
+   null for any other part, for a move along the mirror's face, and where the lines are too broad to be told apart */
+const LINES_ACROSS = 3;
+function cavityRange(path, v, el) {
+  if (!el || el.type !== 'mirror' || path !== 'x' && path !== 'y') return null;
+  for (const c of cavitiesOf(el)) {
+    const F = (cavOwn(c) || c).finesse, B = c.segs, i = B.findIndex(b => b.endEl === el.id), a = B[i], b = B[(i + 1) % B.length];
+    if (!a || !(F > 4 * LINES_ACROSS) || a.dx * b.dx + a.dy * b.dy > -0.9) continue;
+    const k = (a.n || 1) * Math.abs(path === 'x' ? a.dx - b.dx : a.dy - b.dy);
+    if (k < 0.2) continue;
+    const w = LINES_ACROSS * c.lam0 / (k * F), d = clamp(Math.ceil(1.4 - Math.log10(w)), 0, 12);      // (each end within 2 % of the range, in no more digits than its box shows)
+    return [+(v - w).toFixed(d), +(v + w).toFixed(d)];
+  }
+  return null;
+}
 /* the range a setting's sweep starts with: v what it is set to, el its part */
 function sweepDefault(path, v, el) {
   const last = path.split('.').pop();
@@ -31051,6 +31138,8 @@ function sweepDefault(path, v, el) {
     const [min, max] = wavelengthRange(v, el, last !== 'wavelength');
     return { min, max, freq: 0.5, phase: 0, wave: 'sine' };
   }
+  const cav = cavityRange(path, v, el);
+  if (cav) return { min: cav[0], max: cav[1], freq: 0.5, phase: 0, wave: 'sine' };
   let lo, hi;
   if (last === 'R' && v === null) { lo = 100; hi = 1000; }
   else if (last === 'reflect') { lo = 0; hi = 100; }
@@ -31968,6 +32057,17 @@ const fieldHeld = () => playing.size > 0 && !!(fieldRendered && fieldRendered.pe
 const scatLayerHeld = () => playing.size > 0 && scatAheadOn();
 /* whether a sweep works out the diffracted field: the bench shows it */
 const sweepShowsField = () => fieldWanted();
+/* can a sweep play while its field is rendered beside it, or must every step be in first (renderSweepFrames says why) */
+const playsInLayers = () => !!swPool() && !MODS.packs.size && !closeupOnShow();
+/* what Play does with the field on show, for the Sweeps panel: '' without one */
+function sweepFieldSaid() {
+  if (!sweepShowsField()) return '';
+  const zoomed = closeupOnShow();
+  if (!(sweepJob ? !sweepJob.layered : HOLD.on) && !zoomed && !MODS.packs.size) return 'The bench shows the diffracted field: a sweep plays at once, and its field is added once every step is rendered.';
+  const lit = project.elements.filter(e => e.type === 'particle' && e.scatLight !== false).map(e => e.name), eta = sweepJob && !sweepJob.layered || HOLD.on ? leftText(holdLeft(sweepJob)) : '';
+  return (zoomed ? 'Zoomed in this far the bench shows the light itself: a' : 'A') + ' sweep waits until the field' + (lit.length ? ' and the light scattered by ' + (lit.length > 1 ? lit.length + ' particles' : lit[0]) : '') + (lit.length ? ' are' : ' is')
+    + ' worked out at every step, then plays' + (eta ? ' (' + eta + ')' : '. That can take minutes; the time left is said here once it begins') + '.';
+}
 /* the elements whose diffracted field a sweep's frames work out: every screen, and a mirror
    whose Diffraction tab is open (a bench has many mirrors, and few are read) */
 const fieldReadouts = () => {
@@ -32065,7 +32165,7 @@ function renderSweepFrames(list, onDone) {
   // the pool leaves the page's bench alone, so the sweep plays at once beside it, the field held until all of it is in
   // (not with modules, whose results are asked for on the page at each step, nor in the close-up, whose picture is the
   // light itself: rendered first there)
-  job.layered = !!pool && !MODS.packs.size && !closeupOnShow();
+  job.layered = playsInLayers();
   job.starting = true;       // (so said by whatever is drawn before its steps are counted)
   if (job.layered) {
     // (stopped before the render has begun: the play it was for goes on without the field, as when the render is stopped)
@@ -33056,6 +33156,26 @@ function fitTimeView(right, room, up, fit) {
   VS.said.style.right = (small || high ? 0 : -Math.max(0, right + 10 - 195)) + 'px';
   return high ? 0 : 10 + p + (small ? VS.one.offsetWidth : VS.three.offsetWidth);
 }
+/* Of which moment a reading is, one word for its heading, where drives move the bench's light: 'mean', over their cycle
+   (in the Steady state, and where every drive is too quick to be seen); 'now', as the bench stands while it is seen moving;
+   'paused', the same with its drives held. '' where nothing drives the light: there is one reading. */
+function readingWhen() {
+  const v = benchView(), A = ELEC.driveAll();
+  if (v !== 'steady' && CLOCK.run) return drivesHeld() ? 'paused' : 'now';       // (a servo's lock played: the light goes by its run)
+  if (!A.length) return '';
+  return v === 'steady' || !A.some(g => g.f * CLOCK.rate <= SLOW_HZ * (1 + 1e-9)) ? 'mean' : drivesHeld() ? 'paused' : 'now';
+}
+/* does a part stand at the mean of what drives it (Steady state, or drives too quick to be seen moving)? */
+const drivesAtMean = el => { const D = ELEC.drivesOf(el); return D.length > 0 && (benchView() === 'steady' || !D.some(d => d.S.tones.some(t => t.f > 0 && t.f <= slowHz()))); };
+/* a detector's (sr, its shownReading): a mean too where some of its light is quicker than can be seen */
+const readingWhenOf = sr => { const w = readingWhen(); return w === 'paused' ? w : sr.steady || sr.avg ? 'mean' : w; };
+/* the word as it goes on the end of a figure, and what it means, for a tooltip */
+const whenSaid = w => (w ? ', ' + w : '');
+const WHEN_TIP = { mean: 'mean: over the cycle of the drives on the bench', now: 'now: at this moment of the drives on the bench', paused: 'paused: at the moment the drives were paused' };
+const whenTip = line => { const m = /, (mean|now|paused)(?= \u00b7|,|$|\. )/.exec(line); return m ? WHEN_TIP[m[1]] : ''; };
+/* a scope's traces: rolling they end now, or where they were paused; else they are the waveform the drives settle to, which is no
+   mean of it */
+const tracesWhen = roll => { const w = readingWhen(); return !w ? '' : roll && w !== 'mean' ? w : 'settled'; };
 /* ---------- Fibres and photodetectors: the field that reaches their face ----------
    A fibre takes in the overlap of the arriving field with its own mode; a photodiode takes
    all of |E|^2 over its active area. Both are worked out from the Gaussian beams that arrive,
@@ -36276,7 +36396,7 @@ const ELEC_KINDS = {
   dc: { label: 'DC source', tag: 'DC', ins: [], outs: ['out'], params: [['v', 'Voltage (V)', 1], ['out', 'Output', 'on', ONOFF]] },
   sig: { label: 'Signal generator', tag: 'SIG', ins: [], outs: ['out', 'sync'],
     params: [['wave', 'Waveform', 'sine', choice(['sine', 'Sine'], ['square', 'Square'], ['triangle', 'Triangle'], ['pulse', 'Pulse'], ['noise', 'Noise'])],
-      ['f', 'Frequency (Hz)', 1000], ['amp', 'Amplitude (V)', 1], ['offset', 'Offset (V)', 0], ['phase', 'Phase (°)', 0], ['duty', 'Duty (%)', 50],
+      ['f', 'Frequency (Hz)', 1000], ['amp', 'Amplitude (peak) (V)', 1], ['offset', 'Offset (V)', 0], ['phase', 'Phase (°)', 0], ['duty', 'Duty (%)', 50],
       ['nbw', 'Noise bandwidth (Hz)', 1e6, null, el => el.wave === 'noise'],
       // its internal modulation of its own output (modn: a part's "mod" is a mod's own, see Mods): amplitude (a depth) or frequency (a deviation), at a modulation frequency
       ['modn', 'Modulation', 'off', choice(['off', 'Off'], ['am', 'AM'], ['fm', 'FM'])],
@@ -40696,6 +40816,15 @@ function loopRun0(finer, had = 0) {
   for (const o of follow) { const w = 2 * o.S.tones.reduce((a, q) => a + Math.hypot(q.re, q.im), 0); o.h = o.two ? 1 : Math.max(w * 1e-9, Math.min(featureWidth(o) / 8, w / 16)); }
   Map0.move(follow);
   for (const o of others) if (!follow.includes(o) && o.S.tones.length) notes.push(o.el.name + '\u2019s drive is quicker than the loop\u2019s steps (' + fmtT(dt) + ') can follow: the loop has it at its mean');
+  // (and those written on the light as sidebands, which no step of the loop meets: said for each, by its strongest tone past what
+  // the cycle follows. Not where the loop reads the light at such a tone itself, through a mixer or a lock-in, as a PDH's does)
+  const mixes = Sys.order.some(E => E.kind === 'mixer' || E.kind === 'lockin'), said = new Set();
+  if (!mixes) for (const d of all) if (!(d.act >= 0) && of(d) && !said.has(d.el.id)) {
+    const past = d.S.tones.filter(t => t.f > fQuick);
+    if (!past.length) continue;
+    said.add(d.el.id);
+    notes.push(d.el.name + '\u2019s drive at ' + ELEC.fmtHz(past.reduce((a, t) => (sizeT(t) > sizeT(a) ? t : a)).f) + ' does not go through the loop: it is quicker than the loop\u2019s steps (' + fmtT(dt) + ') can follow, and stays on the light as with no servo');
+  }
   // the run
   // (the noise's seed is the bench's alone, not the counts the page and each worker keep of their own: one bench, one run)
   const how = { x0, range, dt, N, fFast, fQuick, fUnity, tOn, cavPole, follow, seed: seedOf(key.slice(ownCounts().length)), noise: new Map() };
@@ -47721,7 +47850,7 @@ const INST = (() => {
      time, at its own rate, so it is one axis for however many play together). At each step shown the channel's level
      and each tone's swing are recorded at the step's clock time, which is the time the step stands for, not when the
      page got round to drawing it. Drawn over the last span of that clock (auto: one cycle of the slowest sweep
-     playing): the level as the trace, each of the strongest tones' swing as a line of its own, named by its frequency. */
+     playing): the level as the trace, each of the strongest tones' amplitude as a line of its own, named by its frequency. */
   const swHist = new Map();
   let swGen = -1;
   const TONE_COLS = ['#e8a23a', '#7a5cd6', '#2f9e6b', '#8a8f98'];
@@ -47789,7 +47918,7 @@ const INST = (() => {
     const legend = [];
     tr.forEach((T, i) => {
       if (!T) return;
-      T.top.forEach((f, j) => { line(T.rows, 2 + j, TONE_COLS[j % TONE_COLS.length], 1.2, [4, 3], T.late); legend.push([TONE_COLS[j % TONE_COLS.length], (chans.length > 1 ? chans[i].name + ' ' : '') + fmtHz(f) + ' swing']); });
+      T.top.forEach((f, j) => { line(T.rows, 2 + j, TONE_COLS[j % TONE_COLS.length], 1.2, [4, 3], T.late); legend.push([TONE_COLS[j % TONE_COLS.length], (chans.length > 1 ? chans[i].name + ' ' : '') + fmtHz(f) + ' amplitude']); });
       line(T.rows, 1, CH[i] || CH[0], 1.6, null, T.late);
       legend.unshift([CH[i] || CH[0], (chans.length > 1 ? chans[i].name + ' ' : '') + 'level']);
     });
@@ -47916,13 +48045,42 @@ const INST = (() => {
     }
     return null;
   }
+  /* XY: the second channel up against the first across, over the same record as the traces against time. Signals too quick for
+     that record, which it would draw at their means, over the period the two share instead. A dot at the bench's moment */
+  function drawXY(cv, c, w, hgt, chans, tr, rg, o) {
+    cv._late = chans.some(q => q.S && q.late) ? 'all' : '';
+    if (!tr[0] || !tr[1]) {
+      c.fillStyle = inkA(0.65); c.font = axisFont(); c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillText('XY needs a signal on both channels', w / 2, hgt / 2);
+      plotCsv(cv, o.title + ' XY', [], () => []);
+      return tr;
+    }
+    const f0 = !o.roll && (tr[0].band > 0 || tr[1].band > 0) ? commonF0([0, 1].flatMap(i => chans[i].S.tones.filter(t => !t.incoh)), 4000) : 0;
+    const T = f0 > 0 ? [0, 1].map(i => trace(chans[i].S, 1 / f0, 4000, o.t0)) : tr, v = [0, 1].map(i => (o.roll ? T[i].rows.map(r => r[1]) : Array.from(T[i].v)).slice(0, f0 > 0 ? 4000 : o.upto));
+    const R = [0, 1].map(i => { if (!(f0 > 0)) return rg[i]; const lo = leastIn(v[i], q => q), hi = mostIn(v[i], q => q), m = Math.max(0.08 * (hi - lo), 1e-9); return [Math.min(rg[i][0], lo - m), Math.max(rg[i][1], hi + m)]; });
+    const ax = i => ({ kind: 'plain', title: 'ch' + (i + 1) + ', ' + tr[i].unit, fmt: q => fmtSig(Math.abs(q) < 1e-9 * (R[i][1] - R[i][0]) ? 0 : q, tr[i].unit) });
+    const A = plotArea(c, w, hgt, R[1], ax(1)), X = q => A.l + (q - R[0][0]) / (R[0][1] - R[0][0]) * A.w, Y = q => A.t + A.h - (q - R[1][0]) / (R[1][1] - R[1][0]) * A.h;
+    c.save(); c.beginPath(); c.rect(A.l, A.t, A.w, A.h); c.clip();
+    c.strokeStyle = CH[1]; c.lineWidth = 1.5; c.beginPath();
+    v[0].forEach((q, k) => (k ? c.lineTo(X(q), Y(v[1][k])) : c.moveTo(X(q), Y(v[1][k])))); c.stroke();
+    const n = v[0].length - 1;
+    if (o.at) { c.fillStyle = CH[1]; c.beginPath(); c.arc(X(v[0][n]), Y(v[1][n]), 4, 0, 2 * Math.PI); c.fill(); }
+    c.restore();
+    drawAxes(c, A, R[0], R[1], ax(0), ax(1));
+    plotCsv(cv, o.title + ' XY', ['ch1_' + tr[0].unit, 'ch2_' + tr[1].unit], () => v[0].map((q, k) => [q, v[1][k]]));
+    tr.forEach((q, i) => { if (q) q.range = R[i]; });
+    return Object.assign(tr, { xy: v });
+  }
   /* the scope. chans: [{ S, key, name }] (S null for an open input); st: { mode, span, ch: [{ vdiv, off }] }.
      Returns, per channel, { v, band, sd, unit } as drawn (Normal), or the recorded rows (Roll). */
   function scope(cv, chans, st, title, redraw) {
-    const dpr = window.devicePixelRatio || 1, w = cv.clientWidth || 280, hgt = 170, c = cv.getContext('2d');
+    const dpr = window.devicePixelRatio || 1, w = cv.clientWidth || 280, hgt = st.xy ? 240 : 170, c = cv.getContext('2d');
     cv.width = Math.round(w * dpr); cv.height = Math.round(hgt * dpr); cv.style.height = hgt + 'px';
     c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, hgt);
-    const N = 1200, run = st.mode !== 'hold' && st.run || null, { roll, span, at, seen } = run ? { roll: false, span: run.t[run.t.length - 1], at: run.T } : viewOf(st.mode, chans.map(q => q.S), +st.span || 0), rolls = CLOCK.slow || seen;
+    const N = 1200, run = st.mode !== 'hold' && st.run || null, VW = run ? { roll: false, span: run.t[run.t.length - 1], at: run.T } : viewOf(st.mode, chans.map(q => q.S), +st.span || 0), { span, at, seen } = VW, rolls = CLOCK.slow || seen;
+    // (XY is one figure of the two channels: while sweeps play, of the step's own waveforms, not of their levels against time)
+    const roll = VW.roll && !(st.xy && playing.size > 0 && !rolls);
+    cv._roll = roll;
     // (run: a servo's lock being played, engines/elec.js scopeRun: its own record of the wires, drawn up to the moment on show)
     // (auto: three cycles of the slowest tone; in Roll with no tones, the last ten seconds)
     // each channel as drawn: Normal from its tones over the span from t = 0; Roll over the last span of
@@ -47976,17 +48134,22 @@ const INST = (() => {
     let shared = false, own = false;
     if (tr[0] && tr[1] && tr[0].unit === tr[1].unit && autoCh(0) && autoCh(1)) {
       const lo = Math.min(rg[0][0], rg[1][0]), hi = Math.max(rg[0][1], rg[1][1]);
-      // each either flat at this scale (its swing under a percent of its level) or still filling a third of the screen
+      // each either flat at this scale (its swing under a percent of its level) or still filling a third of the screen; and not
+      // two alike, which on one scale lie one over the other and look like one
       // (st.share: which it was as a sweep began to play, kept while it plays, so that the axes do not come and go)
+      const vOf = (T, k) => (roll ? T.rows[k][1] : T.v[k]), apart = () => { for (let k = 0; k < N; k += 7) if (Math.abs(vOf(tr[0], k) - vOf(tr[1], k)) > 0.01 * (hi - lo)) return true; return false; };
       own = true;
-      if (st.share != null ? st.share : rg.every(r => r.swing <= 0.01 * Math.abs(r.mid) || r.swing >= (hi - lo) / 3)) { const m = 0.08 * (hi - lo); rg[0] = rg[1] = [lo - m, hi + m]; shared = true; own = false; }
+      if (st.share != null ? st.share : rg.every(r => r.swing <= 0.01 * Math.abs(r.mid) || r.swing >= (hi - lo) / 3) && apart()) { const m = 0.08 * (hi - lo); rg[0] = rg[1] = [lo - m, hi + m]; shared = true; own = false; }
       cv._share = shared;
     }
-    tr.forEach((T, i) => { if (T) T.range = rg[i]; });
+    if (st.xy) return drawXY(cv, c, w, hgt, chans, tr, rg, { N, span, at: roll && at !== null || !!run, roll, upto: run ? Math.max(1, Math.ceil(at / span * (N - 1)) + 1) : N, t0, title });
     // a small swing on a large level, auto-scaled, is read as an offset and the swing about it
     const off = rg.map((r, i) => r && !(st.ch && st.ch[i] && st.ch[i].vdiv > 0) && Math.abs(r[0] + r[1]) / 2 > 500 * (r[1] - r[0]) ? (r[0] + r[1]) / 2 : 0);
     // (a channel with nothing on it but noise, its scale fitted to that: said, or its band is taken for a signal)
     const hiss = tr.map((T, i) => (T && T.sd > 0 && !(T.band > 0) && !(st.ch && st.ch[i] && st.ch[i].vdiv > 0) && rg[i].swing <= 2.02 * T.sd && rg[i][1] - rg[i][0] < 4 * T.sd ? ', noise alone' : ''));
+    // two channels each fitted to a scale of its own would be drawn one over the other: the first has the upper half, the second the lower
+    if (tr[0] && tr[1] && !shared && autoCh(0) && autoCh(1)) { const [a, b] = rg; rg[0] = [a[0] - 1.04 * (a[1] - a[0]), a[1]]; rg[1] = [b[0], b[1] + 1.04 * (b[1] - b[0])]; }
+    tr.forEach((T, i) => { if (T) T.range = rg[i]; });
     const u0 = fi >= 0 ? tr[fi].unit : 'V', two = tr.filter(Boolean).length > 1, set0 = fi >= 0 && st.ch && st.ch[fi] && st.ch[fi].vdiv > 0;
     const [lo, hi] = fi >= 0 ? rg[fi].map(v => v - off[fi]) : [-1, 1];
     const sy = { kind: 'plain', title: (two ? (shared ? 'ch1, ch2 ' : 'ch' + (fi + 1) + ' ') : '') + (set0 ? fmtSig(st.ch[fi].vdiv, u0) + '/div' : u0) + (off[fi] ? ', swing about the level' : '') + (hiss[fi] || ''),
@@ -48236,7 +48399,7 @@ function signalSection(el) {
     if (S.driven) r.push(['Modulated', 'by what drives the light on the bench (the tones below)']);
     // the strongest, in order of frequency
     const top = S.tones.slice().sort((a, b) => b.V - a.V).slice(0, 8).sort((a, b) => a.f - b.f);
-    for (const t of top) r.push([(t.incoh || !S.driven ? 'Beat at ' : 'At ') + fmtHzApart(t.f, top.map(q => q.f)), fmtMw(t.amp) + ' swing, ' + f(t.V) + u + (t.incoh ? ' (two lasers: phase wanders, line of both)' : ', phase ' + (t.phV / deg).toFixed(1) + '\u00b0')]);
+    for (const t of top) r.push([(t.incoh || !S.driven ? 'Beat at ' : 'At ') + fmtHzApart(t.f, top.map(q => q.f)), fmtMw(t.amp) + ' amplitude, ' + f(t.V) + u + (t.incoh ? ' (two lasers: phase wanders, line of both)' : ', phase ' + (t.phV / deg).toFixed(1) + '\u00b0')]);
     if (S.tones.length > 8) r.push(['', (S.tones.length - 8) + ' more']);
     if (S.mixer !== undefined) r.push(['Mixer output', f(S.mixer) + ' V']);
     if (S.noise) {
@@ -48387,7 +48550,7 @@ function elecDraw(el, sel) {
   const used = portsInUse(), r = portR(1.0), names = elecPortNames(K);
   // which ports are named on the bench: any on a side with more than one, and any not plainly "in" or "out"
   const named = (P, i) => ports.filter(Q => Q.elec === P.elec).length > 1 || !['in', 'out'].includes(names[i]);
-  const fs = clamp(1.7 * s, 8, 11);
+  const fs = PORT_PX;
   // (a compact instrument's names clear of its connectors, which drawNetBody draws this far out, px: over one a short name is lost)
   const conn = el.compact && F.T ? (1.25 + Math.min(3, F.T.D * 0.08)) * s : 0;
   // the ports and their names, in the tool's own colours whatever the part's (render.js untinted)
@@ -48447,7 +48610,6 @@ function elecPanelFor(el) {
     'Drag from an output to an input to wire them; an output can feed several inputs, an input takes one wire.' +
     (el.kind === 'node' ? ' A node is one point on the wiring: wire an output into it, then draw as many wires out of it as you like (drag from its centre dot; drag its ring to move it). It hands on what reaches it unchanged. Its name shows only when it is selected.' : el.kind === 'thru' ? ' A feedthrough has one connector: wire an output into it on either tab, and draw as many wires out of it as you like on both.' : '')));
   panel.append(...driveSection(el));
-  instrumentSection(el);
   panel.append(readoutBox('elec'));
   if (el.kind === 'servo') servoPlots(el);
 }
@@ -48669,7 +48831,7 @@ function scopeMeasRows(el, ch) {
 }
 function drawScope(cv, el) {
   const chans = scopeInputs(cv, el);
-  const drew = INST.scope(cv, chans, { mode: el.mode, span: el.span, trig: el.trig, tlev: el.tlev, tsrc: el.tsrc, ext: el.tsrc === 'ext' ? scopeExt(el) : null, run: scopeRun(el), tmode: el.tmode, hpos: el.hpos, ch: [{ vdiv: el.v1div, off: el.v1off }, { vdiv: el.v2div, off: el.v2off }],
+  const drew = INST.scope(cv, chans, { xy: el.xy === 'xy', mode: el.mode, span: el.span, trig: el.trig, tlev: el.tlev, tsrc: el.tsrc, ext: el.tsrc === 'ext' ? scopeExt(el) : null, run: scopeRun(el), tmode: el.tmode, hpos: el.hpos, ch: [{ vdiv: el.v1div, off: el.v1off }, { vdiv: el.v2div, off: el.v2off }],
     share: playing.size && cv._share !== undefined ? cv._share : null }, el.name, () => drawScope(cv, el));
   cv.classList.toggle('rt-late', cv._late === 'all');
   return drew;
@@ -48678,30 +48840,38 @@ function drawSpectrum(cv, el) {
   cv.classList.toggle('rt-late', wireLate(el, 0));
   return INST.spectrum(cv, specSignal(el).S, { scale: el.scale, fmin: el.fmin, fmax: el.fmax, rbw: el.rbw, dbdiv: el.dbdiv, ref: el.ref }, el.name);
 }
+/* first in the panel, over its place and its settings (ui/panel.js) */
 function instrumentSection(el) {
   if (el.kind !== 'scope' && el.kind !== 'spec') return;
-  const cv = h('canvas', { height: '170', style: 'width:100%;display:block;margin-top:0.5rem' });
-  panel.append(h('h3', null, el.kind === 'scope' ? 'Traces' : 'Spectrum'), cv, plotSaveRow(cv));
+  const cv = h('canvas', { height: '170', style: 'width:100%;display:block;margin-top:0.5rem', 'aria-label': el.kind === 'scope' ? 'Its traces' : 'Its spectrum' });
+  const head = h('h3', null, el.kind === 'scope' ? 'Traces' : 'Spectrum');
+  panel.append(head, cv, plotSaveRow(cv));
   const nums = h('div', { class: 'rt-readout', 'data-scope-meas': '' });
   if (el.kind === 'scope') panel.append(nums);
   let sig = '';
   bindSync(cv, () => {
     if (el.kind !== 'scope') { drawSpectrum(cv, el); return; }
     drawScope(cv, el);
-    const rows = scopeMeasRows(el, scopeInputs(cv, el).map(q => q.S)).map(q => (wireLate(el) ? [...q, true] : q)), s2 = JSON.stringify(rows);
+    // (which moment they are of, where drives move the light: shown after the section's name, by which its fold is kept)
+    setMark(head, 'data-when', whenSaid(tracesWhen(!!cv._roll)));
+    const CH = scopeInputs(cv, el), box = cv.closest('.rt-panel');
+    // (its channels' boxes in what each carries, for "300 mV" typed there)
+    if (box) for (const i of box.querySelectorAll('input[data-path^="v1"], input[data-path^="v2"]')) i.dataset.unit = ((CH[+i.dataset.path[1] - 1] || {}).S || {}).unit || 'V';
+    const rows = scopeMeasRows(el, CH.map(q => q.S)).map(q => (wireLate(el) ? [...q, true] : q)), s2 = JSON.stringify(rows);
     if (s2 === sig) return;
     sig = s2; nums.hidden = !rows.length;
     nums.replaceChildren(h('dl', null, ...rows.flatMap(([a, b, late]) => [h('dt', null, a), h('dd', late ? { class: 'rt-late' } : null, b)])));
   });
   panel.append(helpLine(el.kind === 'scope' ? 'Channel 1 red, channel 2 blue, each on its own scale.' : 'Each tone a peak at its rms level, over the noise.', [el.kind === 'scope'
-    ? 'Channel 1 red, channel 2 blue, each on its own scale (channel 1’s on the left, channel 2’s down the right), set as so much a division about an offset (the level at the centre line) or 0 for auto; a band of ±1σ for its noise up to 100 MHz, and a lighter band where a tone is too fast for the span. Normal shows the steady waveform, time starting where the generators’ cycles start; Roll shows the level as the sweeps play, over the last span of their clock (10 s on auto), flat with its bands when nothing changes.'
+    ? 'Channel 1 red, channel 2 blue, each on its own scale (channel 1’s on the left, channel 2’s down the right), channel 1 in the upper half and channel 2 in the lower while both scales are auto; or both on one scale where they are of a size. A scale is set as so much a division about an offset (the level at the centre line) or 0 for auto; a band of ±1σ for its noise up to 100 MHz, and a lighter band where a tone is too fast for the span. Normal shows the steady waveform, time starting where the generators’ cycles start; Roll shows the level as the sweeps play, over the last span of their clock (10 s on auto), flat with its bands when nothing changes. With Display on XY channel 2 is drawn against channel 1 over the same span.'
     : 'Each tone a peak at its rms level, over the noise in the resolution bandwidth (the noise density times it), in dB of a volt; both axes auto (0) or set.'], 'note', 'margin-top:0.35rem'));
 }
 /* ---------- the optical parts' electrical side, on the bench and in their panels ---------- */
+const PORT_PX = 11;                              // a port's name on the bench
 function elecDrawExtras(el) {
   const X = elecExtra(el);
   if (!X.length) return;
-  const base = portsOf(el).length - X.length, used = portsInUse(), r = portR(1.0);
+  const base = portsOf(el).length - X.length, used = portsInUse(), r = portR(1.0), X_AT = X.map((P, k) => portWorld(el, base + k));
   X.forEach((P, k) => {
     const Q = portWorld(el, base + k), on = used.has(pkey(el.id, base + k));
     ctx.beginPath(); ctx.arc(sx(Q.x), sy(Q.y), r, 0, 2 * Math.PI);
@@ -48709,10 +48879,13 @@ function elecDrawExtras(el) {
     keepOffLabel({ x: sx(Q.x) - r - 1, y: sy(Q.y) - r - 1, w: 2 * r + 2, h: 2 * r + 2 });                      // the part's name keeps off the port
     // its name beside it, outside the part, upright
     if ((V().scale > 2.2 || (figure && figure.ports === true)) && !(figure && figure.ports === false)) {
-      ctx.save(); ctx.font = clamp(1.7 * V().scale, 8, 11) + 'px ' + getCss('--jek-mono'); ctx.fillStyle = INK;
+      ctx.save(); ctx.font = PORT_PX + 'px ' + getCss('--jek-mono'); ctx.fillStyle = INK;
       const side = Math.abs(Q.dx) > 0.3, X = sx(Q.x), Y = sy(Q.y);
       ctx.textAlign = side ? (Q.dx > 0 ? 'left' : 'right') : 'left'; ctx.textBaseline = side ? 'bottom' : 'middle';
-      const tx = side ? X + Q.dx * (r + 3) : X + r + 3, ty = side ? Y - 3 : Y - Q.dy * (r + 4), tw = ctx.measureText(P.name).width, fs = parseFloat(ctx.font);
+      const tx = side ? X + Q.dx * (r + 3) : X + r + 3, tw = ctx.measureText(P.name).width, fs = parseFloat(ctx.font);
+      // (over its own port; of several close together, a mirror's tip, piezo and turn, the lowest one's under it and one between beside it)
+      const near = q => side && Math.abs(sx(q.x) - X) < 30 && Math.abs(sy(q.y) - Y) < 2 * PORT_PX + 3, above = X_AT.some(q => near(q) && sy(q.y) < Y - 1), below = X_AT.some(q => near(q) && sy(q.y) > Y + 1);
+      const ty = side ? Y + (!above ? -3 : below ? fs / 2 : 3 + fs) : Y - Q.dy * (r + 4);
       ctx.fillText(P.name, tx, ty);
       keepOffLabel({ x: ctx.textAlign === 'right' ? tx - tw : tx, y: side ? ty - fs : ty - fs / 2, w: tw, h: fs + 1 });   // the part's name steps out of its way
       ctx.restore();
@@ -48846,6 +49019,7 @@ const ELEC_UI = {
   drawChopper: elecDrawChopper,
   chopperPanel: elecChopperPanel,
   opticPanel: elecOpticPanel, servoHead, ownDrive,
+  instrument: instrumentSection,
   api: {
   signal(name, j) {
     const el = project.elements.find(e => e.name === name);
@@ -51890,7 +52064,7 @@ function updateReadoutsIn(container, el) {
     // (an amplitude modulator's always, as its drive has it now 0% and now most of it: a row that came and went moved all
     // that is under it)
     if (tot < 0.999 || el.emode === 'amplitude') rows.push(['Lost', tot > 1 - 1e-6 ? '0%' : (100 * (1 - tot)).toPrecision(3) + '%']);
-    parts = [rows, el.emode === 'amplitude' ? 'Shares of the power that goes in, at the bias set' + (ELEC.drivesOf(el).length ? ' and where its drive has it.' : '.') : 'Shares of the power that goes in: J\u2099(\u03b2)\u00b2.'];
+    parts = [rows, el.emode === 'amplitude' ? 'Shares of the power that goes in, at the bias set' + (!ELEC.drivesOf(el).length ? '.' : drivesAtMean(el) ? ' and at its drive\u2019s mean. The light\u2019s own mean over the drive\u2019s cycle is another figure.' : ' and where its drive has it.') : 'Shares of the power that goes in: J\u2099(\u03b2)\u00b2.'];
   } else if (el.type === 'grating') {
     // at each wavelength landing on it (none does: each on the bench, met square on), the first eight
     const came = new Map(), f = frame(el);
@@ -52379,7 +52553,7 @@ function partHeadline(el) {
   // (what a crossed polariser's rounding lets by is nothing)
   // nothing read, and why if the bench or the part's own turn says it (engines/dark.js)
   const reads = { screen: ['power', x => x > 1e-12], detector: ['dmw', x => x > 1e-20], ccd: ['cmw', x => x > 1e-20], fibre: ['couple', x => x !== null] }[el.type];
-  if (reads && (noSource() || !reads[1](v(reads[0])))) { const why = darkLine(el); if (why) return why; }
+  if (reads && (noSource() || !reads[1](v(reads[0])))) { const why = darkLine(el); if (why) return why; if (el.type === 'detector' && !el.mmw && !notRead(el) && !everLit(el) && !reads[1](v('dmw'))) return NO_BEAM; }
   // (a detector or a camera that reads nothing in this light model, and why in its Readout: no figure, not a zero)
   const no = el.type === 'detector' || el.type === 'ccd' ? notRead(el) : '';
   if (no) return 'Not read in Rays: ' + no[0].toLowerCase() + no.slice(1).replace(/: (rays carry no phase|read it with).*$/, (m, a) => a[0] === 'r' && a[1] === 'a' ? ', and rays carry no phase' : '');
@@ -52393,12 +52567,12 @@ function partHeadline(el) {
   if (el.type === 'fibre' && facePending(el)) return 'Its light is being worked out\u2026';
   // (held by a servo's loop: read where that leaves the bench)
   const loop = el.type === 'detector' ? loopReading(el) : null;
-  if (el.type === 'detector') { const mw = v('dmw'), V = v('dvolt'); return mw === null ? 'No light on it' : t('dmw', mw) + ' on it' + (sr.steady || sr.avg ? ', mean' : '') + countedFrom(countedRays(el)) + (V !== null ? ' \u00b7 ' + t('dvolt', V) + ' V out' : '') + (!loop ? '' : loop.pending ? (loop.old ? ', as the servo\u2019s loop last had it: it is being worked out' : ', the servo\u2019s loop being worked out') : loop.no ? ', and the servo\u2019s loop does not hold it: ' + loop.no : ', the servo\u2019s loop closed'); }
-  if (el.type === 'ccd') { const m = v('cmax'), w = v('cmw'); return !(w > 0) ? 'No light on its pixels' : 'Highest count ' + t('cmax', m) + ' \u00b7 ' + t('cmw', w) + ' on its pixels'; }
+  if (el.type === 'detector') { const mw = v('dmw'), V = v('dvolt'); return mw === null ? 'No light on it' : t('dmw', mw) + ' on it' + whenSaid(readingWhenOf(sr)) + countedFrom(countedRays(el)) + (V !== null ? ' \u00b7 ' + t('dvolt', V) + ' V out' : '') + (!loop ? '' : loop.pending ? (loop.old ? ', as the servo\u2019s loop last had it: it is being worked out' : ', the servo\u2019s loop being worked out') : loop.no ? ', and the servo\u2019s loop does not hold it: ' + loop.no : ', the servo\u2019s loop closed'); }
+  if (el.type === 'ccd') { const m = v('cmax'), w = v('cmw'); return !(w > 0) ? 'No light on its pixels' : 'Highest count ' + t('cmax', m) + whenSaid(readingWhen()) + ' \u00b7 ' + t('cmw', w) + ' on its pixels'; }
   if (el.type === 'screen') { const r = v('rms'), p = v('power'); if (r === null) return lightMode() === 'field' ? 'No Gaussian beam reaches it \u00b7 its Diffraction tab reads the field' : 'No light reaches it';
     // (a beam's spot is the ideal lens's: with a lens's aberration it can be many times that)
     const lost = lightMode() !== 'rays' && screenStats(el).beam ? lostAberration(el) : null;
-    const says = t('rms', r) + ' RMS' + (lost ? ', about ' + fmtLen(+(r * lost.ratio).toPrecision(2)) + ' with ' + lost.name + '\u2019s aberration' : '') + (p !== null ? ' \u00b7 ' + t('power', p) + ' of ' + whoseLight(screenStats(el)) + countedFrom(countedRays(el)) : '');
+    const says = t('rms', r) + ' RMS' + (lost ? ', about ' + fmtLen(+(r * lost.ratio).toPrecision(2)) + ' with ' + lost.name + '\u2019s aberration' : '') + whenSaid(readingWhen()) + (p !== null ? ' \u00b7 ' + t('power', p) + ' of ' + whoseLight(screenStats(el)) + countedFrom(countedRays(el)) : '');
     // (in the diffracted field these are the beams' figures, not the field's, which the Diffraction tab has: said first)
     // (rays' powers add as powers, where by two paths of one laser they would interfere)
     if (lightMode() !== 'field') return 'Spot ' + says + (lightMode() === 'rays' && twoPaths(el) ? '. Its power and spot add the paths as powers in Rays, without interference: choose Gaussian beams or Diffracted field for that' : '');
@@ -52407,7 +52581,9 @@ function partHeadline(el) {
   const whole = mostMisses(el);
   if (whole) return whole;
   if (el.type === 'lens') { const f = v('efl'), b = v('bfl'); return f === null || !isFinite(f) ? '' : 'f ' + t('efl', f) + (b !== null && isFinite(b) ? ' \u00b7 BFL ' + t('bfl', b) : ''); }
-  if (el.type === 'fibre') { const c = v('couple'), mw = v('fibremw'); return c === null ? 'No light on its end' : t('couple', c) + ' into the fibre' + (mw !== null ? ' \u00b7 ' + t('fibremw', mw) : ''); }
+  if (el.type === 'fibre') { const c = v('couple'), mw = v('fibremw'); return c === null ? 'No light on its end' : t('couple', c) + ' into the fibre' + whenSaid(readingWhen()) + (mw !== null ? ' \u00b7 ' + t('fibremw', mw) : ''); }
+  // (a fibre photodetector's is in its Readout; where drives move its light, here too, with which moment it is of)
+  if (el.type === 'fcomp' && el.kind === 'pd' && readingWhen()) { const r = shownNet(el); return r.pending || lastTrace.net && lastTrace.net.pending ? 'Its light is being worked out\u2026' : r.off && !isFinite(r.mw) ? 'Its light through the drives is not worked out: ' + r.off : fmtMw(r.mw) + ' on it' + whenSaid(readingWhenOf(r)) + (isFinite(r.V) && r.V !== null ? ' \u00b7 ' + (+r.V.toPrecision(4)) + ' V out' : ''); }
   if (isServo(el)) return servoSays(el);
   if (el.type === 'stop') { const b = v('blocked'); return b === null ? 'No light reaches it' : 'Stops ' + t('blocked', b) + ' of what its sources emit' + countedFrom(blockedRays(el)) + (lightMode() === 'field' ? ' \u00b7 from the ' + blockedFrom(el).join(' and the ') : ''); }
   return '';
@@ -54732,12 +54908,15 @@ function boxNote(inp, text, at) {
   boxNoteTimer = setTimeout(() => { setProp(n, 'hidden', true); }, 7000);
 }
 /* what was typed in a number box, read whole or not at all: { v } or { why }. A comma is never guessed at: it is a
-   decimal point to some and a thousands mark to others */
-function readEntry(text, blank) {
+   decimal point to some and a thousands mark to others. unit: the box's own (core/units.js), where a number may come with
+   one, or a prefix (unit: true) */
+function readEntry(text, blank, unit) {
   const t = text.trim();
   if (t === '') return blank !== undefined ? { v: blank } : { why: 'Left empty' };
   const v = Number(t);
   if (isFinite(v)) return { v };
+  const q = unit === undefined ? null : readQuantity(t, unit);
+  if (q) return Object.assign(q, { unit: true });
   return { why: /\d\s*,/.test(t) || /,\s*\d/.test(t) ? 'A comma is not read (use a point for decimals)' : '\u201c' + (t.length > 20 ? t.slice(0, 19) + '\u2026' : t) + '\u201d is not a number' };
 }
 /* what a number typed (v) was limited to, if what is kept (got) is not it; nothing for one rounded, or an angle brought
@@ -54766,6 +54945,7 @@ function fitBox(inp) {
    One taken but limited to a range has that said too (limitText); opts.limit(v): words of its own for it, opts.turn: an
    angle, opts.near: a value shown rounded or worked back from, never said to be limited.
    opts.onTake: called as a value is about to be taken. */
+const SERVO_PAUSE = 700;                 // the same for a servo's settings, whose loop is solved again for each
 const EDIT_SETTLE = 140;          // ms of no typing before a number typed reaches the bench (numInput)
 /* The program's own names follow the values they state (engines/part-names.js): what the selected parts' names could state,
    read before an edit made by hand, then their names brought up to it. A name typed by someone is left, and one that a
@@ -54813,6 +54993,9 @@ function rowsFollowed(was) {
 function numInput(id, get, onValue, opts = {}) {
   const inp = h('input', { id, type: 'text', inputmode: 'decimal', spellcheck: 'false', autocomplete: 'off', placeholder: opts.placeholder });
   const show = opts.fmt || fmtNum;
+  // (its unit: given, or the one in its label or its name)
+  const unit = () => inp.dataset.unit ?? labelUnit(inp.labels && inp.labels[0] ? inp.labels[0].textContent : inp.getAttribute('aria-label')), read = b => readEntry(inp.value, b, unit());
+  inp._reads = true;
   let put = '';                          // the text it was last given: still there, nothing has been typed
   const fill = () => { inp.value = show(get()); put = inp.value; fitBox(inp); };
   inp._untyped = () => inp.value === put;
@@ -54827,6 +55010,12 @@ function numInput(id, get, onValue, opts = {}) {
   };
   // a double click picks the whole number (the browser's own leaves out a minus sign, or all but one side of the point)
   inp.addEventListener('dblclick', () => inp.select());
+  // Alt with the up or down arrow steps the number (alone they go to the row above or below: panelSteps)
+  inp.addEventListener('keydown', e => {
+    if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+    e.preventDefault(); e.stopPropagation();
+    const v = read().v; if (typeof v === 'number' && !inp.readOnly) inp._step(stepped(v, e.key === 'ArrowUp'));
+  });
   // Escape leaves the box (in a dialog it closes the dialog, as ever)
   inp.addEventListener('keydown', e => { if (e.key === 'Escape' && !inp.closest('dialog')) { e.preventDefault(); inp.blur(); } });
   // taken only once typed (Enter, or leaving the field): for a value that rebuilds the part, so
@@ -54834,7 +55023,7 @@ function numInput(id, get, onValue, opts = {}) {
   if (opts.commit) {
     // (opts.blank: what an emptied box means, where it means something)
     inp.addEventListener('change', () => {
-      const at = inp.getBoundingClientRect(), v = readEntry(inp.value).v, q = readEntry(inp.value, opts.blank);
+      const at = inp.getBoundingClientRect(), v = read().v, q = read(opts.blank);
       let why = q.why || '';
       if (!why) {
         const before = snapshot(), ahead = future, names = namesWere(), rows = rowsWere(inp);
@@ -54846,6 +55035,7 @@ function numInput(id, get, onValue, opts = {}) {
       finish(why, v, at);
     });
     inp.addEventListener('input', () => boxNote(inp, ''));
+    inp._step = v => { inp.value = fmtNum(v); inp.dispatchEvent(new Event('change')); inp.select(); };
     bindSync(inp, fill); inp.reread = fill;
     return inp;
   }
@@ -54853,12 +55043,16 @@ function numInput(id, get, onValue, opts = {}) {
   // does with it (the panel's readouts, the trace, the 3D view, the workers: changed) waits until the typing pauses
   // (EDIT_SETTLE ms), or Enter or leaving the box, so a key never waits on a slow bench. One Undo step an edit, as before.
   // A keystroke that leaves what cannot be read or used (the comma of 12,5) puts the value from before the edit back.
+  // An entry with a unit is taken once finished (the m of "5 mm" is not metres), and one of a setting that takes long to
+  // answer (opts.pause: a servo's, whose loop is solved again) once the typing has stopped that long: `wait` till then.
   let settle = 0, owed = false, edit = null;              // edit: { was, why, took, step, ahead } while one goes on
   const flush = () => { clearTimeout(settle); settle = 0; if (owed) { owed = false; changed(false); } };
   const owe = () => { owed = true; clearTimeout(settle); settle = setTimeout(flush, EDIT_SETTLE); };
-  const typed = () => {
-    if (!edit) edit = { was: get(), why: '', took: false, step: null, ahead: null, names: namesWere(), rows: rowsWere(inp) };
-    const q = readEntry(inp.value, opts.blank);
+  const typed = now => {
+    if (!edit) edit = { was: get(), why: '', took: false, wait: 0, step: null, ahead: null, names: namesWere(), rows: rowsWere(inp) };
+    const q = read(opts.blank);
+    clearTimeout(edit.wait); edit.wait = 0;
+    if (!now && (q.unit || opts.pause)) { edit.why = ''; edit.wait = q.unit ? -1 : setTimeout(() => typed(true), opts.pause); return; }
     edit.why = q.why || '';
     if (!edit.why) {
       const before = editing === inp ? null : snapshot(), ahead = future;
@@ -54873,7 +55067,8 @@ function numInput(id, get, onValue, opts = {}) {
   };
   const done = () => {
     // (read first: the panel, drawn again in flush, writes over a box no longer typed in)
-    const e = edit, at = inp.getBoundingClientRect(), v = readEntry(inp.value).v; edit = null;
+    if (edit && edit.wait) typed(true);
+    const e = edit, at = inp.getBoundingClientRect(), v = read().v; edit = null;
     if (e && e.took && !e.why && namesFollow(e.names)) owed = true;
     flush(); endEdit();
     if (!e) return;
@@ -54883,8 +55078,15 @@ function numInput(id, get, onValue, opts = {}) {
     if (redraw) changed(true); else if (e.took && !e.why) rowsFollowed(e.rows);
   };
   inp.addEventListener('input', () => { boxNote(inp, ''); typed(); });
-  inp.addEventListener('change', () => { if (!edit) typed(); done(); });
+  inp.addEventListener('change', () => { if (!edit) typed(true); done(); });
   inp.addEventListener('blur', done);
+  // (stepped by hand: an edit going on until the box is left, one Undo step. A whole number, which a tenth leaves as it was, by one)
+  inp._step = v => {
+    const was = get(), put1 = q => { inp.value = fmtNum(q); boxNote(inp, ''); typed(!opts.pause); };
+    put1(v); if (!opts.pause && edit.took && get() === was) put1(was + Math.sign(v - was));
+    if (!opts.pause && !edit.why) inp.value = show(get());
+    inp.select();
+  };
   bindSync(inp, fill);
   return inp;
 }
@@ -54894,6 +55096,14 @@ function numInput(id, get, onValue, opts = {}) {
    the tables', the sweeps', the designers' */
 const isNumBox = n => !!n && n.tagName === 'INPUT' && (n.type === 'number' || (n.type === 'text' && /^(decimal|numeric)$/.test(n.inputMode)));
 function wireNumbers() {
+  // a number typed with its unit in a box that is not one of numInput's (a designer's table, a scope's view in 3D): made the
+  // plain number of that box before the box's own reading of it, and refused with why where the unit does not fit
+  document.addEventListener('change', e => {
+    const box = isNumBox(e.target) && e.target.type === 'text' && !e.target._reads ? e.target : null, t = box ? box.value.trim() : '';
+    if (!t || isFinite(Number(t))) return;
+    const u = labelUnit(box.labels && box.labels[0] ? box.labels[0].textContent : box.getAttribute('aria-label')), q = readQuantity(t, u);
+    if (q && q.why) boxNote(box, refusalText(q.why)); else if (q && u) box.value = String(q.v);
+  }, true);
   let press = null;                      // { box, fresh, x, y }: the last press of the pointer, on a number box or not
   document.addEventListener('pointerdown', e => {
     const box = isNumBox(e.target) ? e.target : null;
@@ -54928,7 +55138,8 @@ function paramBits(label, el, path, opts, id) {
   const sw = sweeps[path], key = sweepKey(el, path);
   // (a sweep of it playing or rendering stops: looked for first, as pausing redraws the panel)
   const inp = numInput(id, () => (notKept(el, path) ? undefined : getPath(el, path)), v => { const no = (el.locked && POSE.has(path) && lockedSays([el])) || reachRefused(el, path, v); if (no) return no; const H = opts.carry ? mateHold(el) : null; sweepTypedOver(el, path); setParam(el, path, v); mateFollow(H); },
-    Object.assign({ turn: label.includes('\u00b0'), limit: path === 'wavelength' ? wavelengthLimit : null }, opts));
+    Object.assign({ turn: label.includes('\u00b0'), limit: path === 'wavelength' ? wavelengthLimit : null, pause: el.type === 'elec' && el.kind === 'servo' && !POSE.has(path) ? SERVO_PAUSE : 0 }, opts));
+  if (opts.unit) inp.dataset.unit = opts.unit;
   inp.dataset.path = path;                      // which setting it is (an exercise lets only some be changed: ui/challenge.js)
   const name = label.replace(/\s*\(.*\)$/, '');
   if (!opts.noSweep) SWEEP_LABELS.set(key, label);           // (the dock names its row, and its unit, by it)
@@ -55723,10 +55934,11 @@ function renderPanelBody(el) {
   bindSync(title.firstChild, () => sayText(title.firstChild, el.name));
   // what it reads now, in one line (a detector's mW, a screen's spot, a lens's focal length), kept up to date
   const head = h('p', { class: 'rt-headline', 'aria-live': 'polite' });
-  bindSync(head, () => { const t = hooks.partHeadline(el); sayText(head, t); setProp(head, 'hidden', !t); });
+  bindSync(head, () => { const t = hooks.partHeadline(el); sayText(head, t); setProp(head, 'hidden', !t); setProp(head, 'title', whenTip(t)); });
   panel.append(head);
   if (el.type === 'elec' && el.kind === 'servo') ELEC_UI.servoHead(el, head);               // ("Watch it lock" beside it)
   ELEC_UI.ownDrive(el);
+  if (el.type === 'elec') ELEC_UI.instrument(el);           // a scope's or an analyser's screen, before all that sets it
   // a lens, mirror or window on its own: straight into lens design, right under its name
   const dz = panel === mainPanel && !el.retro ? designOneRow(el) : null;   // (a corner cube is three mirrors, not a surface of a lens design)
   // (in a table panel it goes with the part's other actions, at the foot)
@@ -64603,6 +64815,20 @@ function fitSwitch() {
   S.stage.style.setProperty('--rt-sw', at + time + 'px');
   // (the pointer's x and y stand between, while there is room for them, else over the switches)
   S.stage.classList.toggle('rt-coordsup', tabs + at + time + 190 > W);
+}
+/* how far up from the bench's foot to draw a line of words that reaches x px from its left, h px tall: at up, or higher where
+   the switches stand in its way. They are measured again only when they have changed, not at every drawing */
+const FOOT = { key: '', boxes: [] };
+function clearOfSwitches(x, up, h, W) {
+  if (!S) return up;
+  const on = [...S.stage.querySelectorAll('.rt-lightswitch, .rt-viewswitch .said')].filter(n => !n.hidden && !n.parentElement.hidden);
+  const key = W + on.map(n => n.className + n.style.right + n.textContent.length).join();
+  if (key !== FOOT.key) {
+    const R = S.stage.getBoundingClientRect();
+    FOOT.key = key; FOOT.boxes = on.map(n => n.getBoundingClientRect()).map(r => ({ left: r.left - R.left, foot: R.bottom - r.bottom, top: R.bottom - r.top })).sort((a, b) => a.foot - b.foot);
+  }
+  for (const b of FOOT.boxes) if (b.left < x && b.top > up - 6 && b.foot < up + h) up = b.top + 8;
+  return up;
 }
 /* made at the bench's first drawing, once the 2D / 3D switch it stands beside is there */
 function makeSwitch() {
@@ -84277,15 +84503,24 @@ function lightEnds(bench, el) {
 }
 /* does a part that reads light on its face get none? */
 const unlit = el => !((lastTrace.screens || {})[el.id] || []).length && !(lastTrace.beams || []).some(b => b.endEl === el.id && b.w > 1e-14);
+/* does any light come to a part, now or, while the drives play, at a moment of theirs seen since the bench was last changed? */
+function everLit(el) {
+  const t = lastTrace && lastTrace.tally && lastTrace.tally[el.bench];
+  return !unlit(el) || !!(t && t.ends) && endsNow(el.bench, t).L.some(([id, mw]) => id === el.id && mw > 1e-20);
+}
+/* (a photodiode's: where all the other beams on the bench end is no help with one that is dark) */
+const NO_BEAM = 'No beam reaches it';
 /* the line for a part that reads nothing */
 function darkLine(el) {
   const s = noSource();
   if (s) return 'No light: ' + s;
+  // (a photodiode dark at one moment of the drives and lit at another reads nothing now: its figure says so)
+  if (el.type === 'detector' && viewTime() !== null && everLit(el)) return '';
   if (el.type !== 'screen' && el.type !== 'detector' && el.type !== 'ccd') return el.type === 'fibre' ? lightEnds(el.bench, el) : '';
   if (allCancel(el)) return 'Dark: the beams that reach it cancel' + (lightMode() === 'field' ? '. The field\u2019s figures: Diffraction tab' : '');
   const m = missedSide(el);
   if (m) return m === 'back' ? (el.type === 'screen' && el.absorb ? 'Light reaches its back, which stops it' : 'The light meets its back') + ': right-click it \u203a Turn round' : 'The light meets it edge-on: turn it to face the light';
-  return underFloor(el) ? 'Its light is below the power floor' : noRayThrough(el.bench) || lightEnds(el.bench, el);
+  return underFloor(el) ? 'Its light is below the power floor' : noRayThrough(el.bench) || (lightEnds(el.bench, el) && (el.type === 'detector' ? NO_BEAM : lightEnds(el.bench, el)));
 }
 /* in Rays, every ray of a tab stopped at one stop that has an opening (a double slit far narrower than the gaps between
    the rays): none met it, though light would go through. Said so, with what shows it; '' otherwise */
@@ -85582,7 +85817,16 @@ function addElement(kind) {
   selectOne(el.id);
   changed(true);
 }
+/* the wires and fibres from parts copied to parts that are not: left out of the copy, and said so, by the parts they go to */
+function linksLeft(list) {
+  const ids = new Set(list.map(e => e.id)), left = (project.fibres || []).filter(F => ids.has(F.a[0]) !== ids.has(F.b[0]));
+  if (!left.length) return '';
+  const to = [...new Set(left.map(F => (getEl(ids.has(F.a[0]) ? F.b[0] : F.a[0]) || {}).name).filter(Boolean))], wires = left.filter(F => F.wire).length, fibres = left.length - wires;
+  const count = (n, w) => (n ? [n + ' ' + w + (n > 1 ? 's' : '')] : []), names = to.length > 3 ? [...to.slice(0, 2), to.length - 2 + ' other parts'] : to;
+  return [...count(wires, 'wire'), ...count(fibres, 'fibre')].join(' and ') + ' to ' + names.join(', ').replace(/, ([^,]*)$/, ' and $1') + (left.length > 1 ? ' were' : ' was') + ' not copied';
+}
 function duplicate(el) {
+  const left = linksLeft([el]);
   checkpoint();
   const c = normElement(JSON.parse(JSON.stringify(el)));
   c.id = uid(); c.name = nextName(el.name.replace(/\s+\d+$/, '')); delete c.group;
@@ -85591,6 +85835,7 @@ function duplicate(el) {
   copyStandsClear([c]);
   selectOne(c.id);
   changed(true);
+  if (left) toast(left);
 }
 /* move, turn and remove several at once (locked ones stay) */
 function moveEls(list, dx, dy) {
@@ -85725,7 +85970,7 @@ function pasteClip(clip, at) {
   changed(true);
   return true;
 }
-function duplicateSel() { const list = selection(); if (list.length) pasteClip(clipOf(list)); }
+function duplicateSel() { const list = selection(), left = linksLeft(list); if (list.length) pasteClip(clipOf(list)); if (left) toast(left); }
 /* the Edit menu's commands: what their keys do, to the selection on this tab */
 function editCommand(k) {
   if (LOCKED) return;
@@ -91643,7 +91888,7 @@ const PART_WORDS = {
   "fcomp:eom": {"fm":"Drive|MHz","beta":"Depth β|rad","bias":"Bias (°, amplitude mode)","loss":"Insertion loss|dB"},
   "fcomp:amp": {"g0":"Small-signal gain|dB","psat":"Saturated output|dBm","nf":"Noise figure|dB","centre":"Band centre|nm","bw":"Band width|nm","iso":"Isolation backwards|dB","pset":"Held output","gset":"Held gain"},
   "elec:dc": {"v":"Voltage|V","out":"Output","compact":"Its size on the bench"},
-  "elec:sig": {"wave":"Waveform","f":"Frequency|Hz","amp":"Amplitude|V","offset":"Offset|V","phase":"Phase|°","duty":"Duty|%","nbw":"Noise bandwidth|Hz","modn":"Modulation","mfreq":"Modulation frequency|Hz","mdepth":"AM depth|%","mdev":"FM deviation|Hz","out":"Output","outsync":"Sync output","compact":"Its size on the bench"},
+  "elec:sig": {"wave":"Waveform","f":"Frequency|Hz","amp":"Amplitude (peak)|V","offset":"Offset|V","phase":"Phase|°","duty":"Duty|%","nbw":"Noise bandwidth|Hz","modn":"Modulation","mfreq":"Modulation frequency|Hz","mdepth":"AM depth|%","mdev":"FM deviation|Hz","out":"Output","outsync":"Sync output","compact":"Its size on the bench"},
   "elec:noise": {"psd":"Density|nV/√Hz","bw":"Bandwidth|Hz","out":"Output","compact":"Its size on the bench"},
   "elec:amp": {"gain":"Gain|V/V","bw":"Bandwidth|Hz","en":"Input noise|nV/√Hz","vmax":"Output limit|V"},
   "elec:tia": {"gain":"Gain|V/A","bw":"Bandwidth|Hz","inoise":"Input noise|pA/√Hz","vmax":"Output limit|V"},
@@ -94727,7 +94972,7 @@ function wireAutosave() {
 }
 // Generated by build.mjs from news.mjs: what the page shows under Help › What’s new. Do not edit: add an entry in news.mjs.
 const NEWS = [
-  ["1.1","12 October 2026",["A signal of <b>frequencies that share no period, clipped</b> at the limit of an amplifier, a photodetector, a lock-in’s outputs, a DAQ or a servo’s output, comes out with its harmonics and its intermodulation products, for up to five such frequencies. It was not worked out, and nor was anything after it, but for a photodetector’s with two.","The <b>oscilloscope’s 100 MHz bandwidth</b> acts on its signals, one pole in size and phase, on every trace, measurement and trigger, and on a photodiode’s own Oscilloscope view. A 2 GHz, 2 V sine is drawn at 0.1 V, where it was drawn at 2 V. The 80 MHz beat of the fibre heterodyne example goes from 7.06 V to 5.51 V peak to peak there; its Spectrum view and its list of tones are as they were.","The IF of a signal sent up by an <b>upconverting horn</b> and brought down by a mixer has the power the receiver’s panel gives, on the wire and on the analyser. They read half of it, 3 dB low. The heterodyne link example’s two peaks are 3 dB higher.","<b>Drives that cannot be followed together</b> are named in the first line of the panel, with what to change: “Generators A, B and C (1000, 1414.2 and 1732.05 Hz) share no period. Give two of them a common one, or turn one off.” The panel said it three times over and did not name the generators.","A <b>mixer</b> whose two inputs share no frequency says so: “Its inputs are at 25 and 20 MHz and share no frequency: nothing at DC”.","The <b>Pound-Drever-Hall example</b> has one oscillator wired to both its modulator and its mixer, so one setting changes the frequency of both. They were two settings, and changing one ended the lock.","An <b>electro-optic modulator</b> with a signal wired to it says when its own drive acts too (a new one has 20 MHz), and <b>Turn it off</b> leaves the signal alone.","A <b>servo says whether it holds</b> in the first line of its panel: “Holding: error 0.4 mV”, “Not holding: at the end of its range”, “Oscillating at 1.4 kHz”. <b>Watch it lock</b>, beside it, plays the lock in Slow motion.","One <b>Play</b> for everything that moves: the button at the foot of the bench plays and pauses the sweeps with the drives, and goes to Slow motion where nothing is slow enough to see in Live. A drive’s own Pause holds that drive alone, at the voltage its row gives.","<b>Slow motion</b> says how much slower it is (4 × slower: 1 s here is 250 ms on the bench), takes 2, 4 or 8 s over a cycle as you choose, gives the moment it is paused at, and is found by the command search.","A screen’s <b>diffraction map</b> keeps one colour scale through a drive’s cycle in Live and Slow motion, so its light is seen to come and go. Its top can still be set to each step’s own.","In Live and Slow motion a <b>beam that a drive changes</b> is plainly seen to brighten and dim, in 2D and 3D: it is drawn in proportion to its power, against its own brightest moment. A laser whose own power is driven dims too.","Benches with <b>many drives</b> move smoothly. On an ordinary laptop our bench of 24 driven parts is dragged at 21 pictures a second where it was 8, zoomed at 54 where it was 17, and goes on at the same speed however long it plays. A photodiode’s panel opens there in about 0.1 s, where the page stood still for up to half a second.","<b>Sweeping a lock’s cavity mirror</b> takes about half the time and half the memory, and says how long is left from its first step. It could take its tab down.","<b>Play all</b> on a bench with a servo lock and a sweep plays the sweep at its own speed. It went into the lock’s Slow motion, which slowed the sweep hundreds of times.","<b>Pause, then Play</b> on a trapped particle’s sweep goes on with the steps it has. They were worked out again.","In 3D the diffracted field’s <b>colour scale</b> holds still through a drive’s cycle. It was fitted again at every moment.","A photodiode’s <b>Swings</b> with three drives or more give the range the signal reaches, and say “at most” where only a bound is known. A phase modulator alone puts no beat on a photodiode.","The <b>oscilloscope</b> dims a stretch of its trace that is still being worked out.","A detector whose light is <b>being worked out</b> says so, where it could read 0 mW."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],590],
+  ["1.1","12 October 2026",["A signal of <b>frequencies that share no period, clipped</b> at the limit of an amplifier, a photodetector, a lock-in’s outputs, a DAQ or a servo’s output, comes out with its harmonics and its intermodulation products, for up to five such frequencies. It was not worked out, and nor was anything after it, but for a photodetector’s with two.","The <b>oscilloscope’s 100 MHz bandwidth</b> acts on its signals, one pole in size and phase, on every trace, measurement and trigger, and on a photodiode’s own Oscilloscope view. A 2 GHz, 2 V sine is drawn at 0.1 V, where it was drawn at 2 V. The 80 MHz beat of the fibre heterodyne example goes from 7.06 V to 5.51 V peak to peak there; its Spectrum view and its list of tones are as they were.","The IF of a signal sent up by an <b>upconverting horn</b> and brought down by a mixer has the power the receiver’s panel gives, on the wire and on the analyser. They read half of it, 3 dB low. The heterodyne link example’s two peaks are 3 dB higher.","<b>Drives that cannot be followed together</b> are named in the first line of the panel, with what to change: “Generators A, B and C (1000, 1414.2 and 1732.05 Hz) share no period. Give two of them a common one, or turn one off.” The panel said it three times over and did not name the generators.","A <b>mixer</b> whose two inputs share no frequency says so: “Its inputs are at 25 and 20 MHz and share no frequency: nothing at DC”.","The <b>Pound-Drever-Hall example</b> has one oscillator wired to both its modulator and its mixer, so one setting changes the frequency of both. They were two settings, and changing one ended the lock.","An <b>electro-optic modulator</b> with a signal wired to it says when its own drive acts too (a new one has 20 MHz), and <b>Turn it off</b> leaves the signal alone.","A <b>servo says whether it holds</b> in the first line of its panel: “Holding: error 0.4 mV”, “Not holding: at the end of its range”, “Oscillating at 1.4 kHz”. <b>Watch it lock</b>, beside it, plays the lock in Slow motion.","One <b>Play</b> for everything that moves: the button at the foot of the bench plays and pauses the sweeps with the drives, and goes to Slow motion where nothing is slow enough to see in Live. A drive’s own Pause holds that drive alone, at the voltage its row gives.","<b>Slow motion</b> says how much slower it is (4 × slower: 1 s here is 250 ms on the bench), takes 2, 4 or 8 s over a cycle as you choose, gives the moment it is paused at, and is found by the command search.","A screen’s <b>diffraction map</b> keeps one colour scale through a drive’s cycle in Live and Slow motion, so its light is seen to come and go. Its top can still be set to each step’s own.","In Live and Slow motion a <b>beam that a drive changes</b> is plainly seen to brighten and dim, in 2D and 3D: it is drawn in proportion to its power, against its own brightest moment. A laser whose own power is driven dims too.","A photodiode, screen, camera or fibre says under its name whether its figure is a <b>mean, now or paused</b>, while something drives the light.","Numbers can be typed <b>with their unit</b>: 50 MHz, 300 mV, 20k. A unit that does not fit is refused with a note.","<b>Alt</b> with the up or down arrow steps a number in a panel.","A <b>servo’s settings</b> wait for a pause in your typing before its loop is solved again. Enter takes them at once.","A <b>scope’s traces</b> are at the top of its panel. Two channels that would lie over one another are drawn in the upper and lower halves, and Display on XY draws one against the other there.","A new sweep of a <b>cavity’s end mirror</b> covers a few widths of the cavity’s line, and gives its width in nm. It began at 10 mm either side.","The Sweeps panel says when a sweep <b>waits for its steps</b>, what for and how long, as the nanorod example’s does. It said that every sweep plays at once.","<b>Duplicate</b> says which wires and fibres it left out."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],602],
   ["1.0","28 September 2026",["The free edition. An <b>examples gallery</b> with a picture of each bench, and a search.","<b>Guided tours</b>: focus a laser beam, and build a Michelson interferometer, step by step on a tab of their own.","<b>Earlier versions</b> (Open ▾): this browser keeps copies of your project as you work, and before you open something else.","<b>Embed</b> a live bench in a web page or course notes, from the Share link dialog.","A shared link opens with a bar to keep the bench, or go straight back to your own work.","A <b>Cite</b> button, and a licence page.","Short pulses, nonlinear optics, vapour cells and optical traps are no longer beta: each is now checked on the validation page. Polarisation spectroscopy, optical lattices and the gas damping of levitated particles stay in beta until they are checked too.","An <b>Experimental features</b> switch (under the toolbar): new features arrive there, off until you turn them on, before they reach beta.","<b>Photonic circuits</b> (experimental): grating couplers, directional couplers, MMIs, rings, phase shifters and on-chip photodiodes, joined by waveguides on a green palette, with a spectrum view; TE near 1550 nm, checked on the validation page against closed forms and SAX.","A <b>validation page</b> that runs JEKray against published results and independent codes in your browser. Vapour cells now use Alcock et al.’s vapour pressures, which put about 2.5% fewer atoms in a rubidium cell at 50 °C than before."],null,10],
   ["Before 1.0","23–27 September 2026",["Beams split where they cross an element’s edge: the part that misses carries on.","Aberration analysis across the field: Seidel and Zernike terms, spot diagrams, field curvature and distortion, with the chief ray aimed through the stop.","Nonlinear optics (beta): frequency doubling in PPLN and PPKTP, self-phase modulation and solitons in fibre.","Atoms and traps (beta): rubidium, caesium and potassium vapour cells, saturated absorption, Zeeman shifts (DAVLL, Faraday filters, polarisation spectroscopy), dipole traps, lattices, tweezers and levitated particles.","Short pulses (beta): spectral phase through glass, prisms, gratings, chirped mirrors and fibre; compressors and stretchers.","Lasers that settle at their output power; fibre subsystems with PM and multimode fibre and amplifiers.","Higher-order modes (Hermite–Gauss, Laguerre–Gauss, vortices) and SLM masks.","An optimiser over several parameters and goals, and tolerancing.","Tabs of benches joined by link planes; share links; an AI assistant guide; background tracing for big benches."],null,9]
 ];
@@ -96290,9 +96535,11 @@ function fillPlay() {
       steps.firstChild.placeholder = 'auto';
       // (an end past what the setting can be is brought to its limit, and the box says so)
       const within = end => ({ get: s => s[end], set: (s, v) => { s[end] = sweepLimit(el, path, v) ?? v; } });
+      // (a range of less than a micrometre, as a cavity's mirror has, is lost in its From and To's figures: how wide it is, in nm)
+      const across = h('span', { class: 'rt-swunit' });
       const tr = h('tr', { 'data-k': key },
         h('td', null, sweepPlay(el, path, label, true)),
-        h('td', { class: 'rt-swname', title: label + u }, h('b', null, el.name), name, unit ? h('span', { class: 'rt-swunit' }, ' ' + unit) : null, tab ? h('span', { class: 'rt-swtab' }, tab) : null),
+        h('td', { class: 'rt-swname', title: label + u }, h('b', null, el.name), name, unit ? across : null, tab ? h('span', { class: 'rt-swtab' }, tab) : null),
         num(el, path, 'min', label + ': from' + u, within('min')), num(el, path, 'max', label + ': to' + u, within('max')), steps,
         h('td', null, wave), num(el, path, 'freq', label + ': frequency (Hz)', { check: v => (v > 0 && v <= 50 ? '' : 'Over 0 and up to 50') }),
         num(el, path, 'phase', label + ': phase (\u00b0)'), h('td', { class: 'rt-swslider' }, at, slider), h('td', { class: 'rt-swacts' }, rec, del));
@@ -96305,7 +96552,8 @@ function fillPlay() {
       sub.hidden = true;
       // (the slider, the status and the bar follow the sweep as it plays: syncPanel)
       tr._sync = () => {
-        const now = getPath(el, path);
+        const now = getPath(el, path), wide = unit === 'mm' ? Math.abs(sw.max - sw.min) * 1e6 : 0;
+        sayText(across, ' ' + unit + (wide > 0 && wide < 1000 ? ', ' + +wide.toPrecision(3) + ' nm wide' : ''));
         at.textContent = typeof now === 'number' ? fmtStep(now, (sw.max - sw.min) / playStepsOf(sw)) : swNone(path);
         if (document.activeElement !== slider) slider.value = String(Math.round(sweepFrac(el, path) * 1000));
         const r = rendering(), stop = sweepStoppedAt(el, path), slow = swSlow(el, path);
@@ -96340,15 +96588,16 @@ function fillPlay() {
     if (to) { e.preventDefault(); to.focus(); to.select(); }
   });
   // the bench shows the diffracted field: what Play does about it, said once for every sweep, for as long as it does
-  box._refs.push(...withRefs(() => bindSync(note, () => {
-    note.textContent = sweepShowsField() ? 'The bench shows the diffracted field: a sweep plays at once, and its field is added once every step is rendered.' : '';
-    note.hidden = !note.textContent;
-  })));
+  box._refs.push(...withRefs(() => bindSync(note, noteSay)));
   // the render workers warmed up while the sweeps are in view, so Play does not wait for them to start
   if (sweepShowsField() && swPool()) swRelease();
 }
+function noteSay() { const n = document.getElementById('swPlayNote'); if (sweepsOpen()) { sayText(n, sweepFieldSaid()); setProp(n, 'hidden', !n.textContent); } }
+/* asked at each drawing of the bench: zoomed in to the light itself, or out of it, what a sweep does is said again */
+let zoomSaid = false;
+function sweepZoomSaid() { const z = closeupOnShow(); if (z !== zoomSaid) { zoomSaid = z; noteSay(); } }
 /* the rows of the sweeps being rendered brought up to what the bench says of it, as it is said (sweeps.js updateActivity) */
-function sweepRowsSay() { if (sweepJob && sweepsOpen()) for (const tr of document.querySelectorAll('#swPlayList tr[data-k]')) if (tr._sync) tr._sync(); }
+function sweepRowsSay() { noteSay(); if (sweepJob && sweepsOpen()) for (const tr of document.querySelectorAll('#swPlayList tr[data-k]')) if (tr._sync) tr._sync(); }
 /* the page's wiring for this module: done once, from boot.js, after every module is loaded */
 function wireSweepsWindow() {
   const dock = swDock();
@@ -97217,7 +97466,7 @@ function wireTours() {
       range.parentElement.hidden = !q;
       if (!q) return;
       for (const box of ends) if (document.activeElement !== box) box.reread();
-      unitOf.textContent = swUnit(q.el, q.path);
+      unitOf.textContent = swUnit(q.el, q.path); for (const box of ends) box.dataset.unit = unitOf.textContent;
     };
     /* what is measured is on the tab of the setting scanned, where that tab has something to measure: light stays on its tab */
     let varTab = null;

@@ -102,7 +102,7 @@ test('a sweep’s record names every line it draws, however many there are (TB-2
   const T = m => [1, 2, 3, 4].map(n => c(m * n * 1e6, 1 / n));
   playing.set('X|x', { id: 'X', path: 'x' });
   try {
-    const b = seen(1, 1, () => drawn([sig(0.5, ...T(1)), sig(0.2, ...T(1.1))], { mode: 'roll', span: 4 })), names = b.said.filter(q => /swing$|level$/.test(q[0]));
+    const b = seen(1, 1, () => drawn([sig(0.5, ...T(1)), sig(0.2, ...T(1.1))], { mode: 'roll', span: 4 })), names = b.said.filter(q => /amplitude$|level$/.test(q[0]));
     assert.equal(names.length, 10, JSON.stringify(names.map(q => q[0]))); assert.ok(names.every(q => q[1] + 6 * q[0].length <= 420), 'all on the plot');
   } finally { playing.clear(); }
 });
@@ -125,4 +125,31 @@ test('a scope that runs draws the moments of a loop not solved yet dimmer, and s
     assert.ok(Math.abs((L[1].x1 - L[1].x0) / all - 1 / 3) < 0.03 && Math.abs((L[1].x0 - L[0].x0) / all - 1 / 3) < 0.03, 'the third of it that was late: ' + JSON.stringify(L));
     assert.ok(P.ops.words.some(t => /being worked out/.test(t)), P.ops.words.join(' | '));
   } finally { Object.assign(CLOCK, was); if (!wd) delete globalThis.window; }
+});
+
+test('two channels each on a scale of its own are drawn one above the other, and two alike too (TB-43)', () => {
+  // where on the screen each trace goes: 0 its foot, 1 its head
+  const at = T => { const [a, b] = T.range, v = Array.from(T.v); return [Math.min(...v), Math.max(...v)].map(q => (q - a) / (b - a)); };
+  const S1 = sig(0, c(1000, 1)), S2 = sig(0.02, c(1000, 0.01));
+  for (const two of [[S1, S2], [S1, S1], [sig(0.3), sig(0.3)]]) {
+    const [p, q] = drawn(two, { mode: 'normal', span: 0 }).tr.map(at);
+    assert.ok(p[0] > 0.5 && p[1] < 1 && q[1] < 0.5 && q[0] > 0, JSON.stringify([p, q]));
+  }
+  // of a size and apart: one scale, as ever; a scale set by hand is kept
+  const one = drawn([S1, sig(0.5, c(1000, 0.9, 1))], { mode: 'normal', span: 0 }).tr; assert.deepEqual(one[0].range, one[1].range);
+  assert.deepEqual(drawn([S1, S2], { mode: 'normal', span: 0, ch: [{ vdiv: 1, off: 0 }, { vdiv: 0.01, off: 0 }] }).tr.map(T => T.range), [[-4, 4], [-0.04, 0.04]]);
+  assert.deepEqual(drawn([S1], { mode: 'normal', span: 0 }).tr[0].range.length, 2);
+});
+
+test('Display on XY draws the second channel against the first (TB-21)', () => {
+  // a quarter of a cycle apart: a circle, whatever the time span, and for a pair too quick for it
+  for (const [f, span] of [[1000, 2e-3], [1e6, 0.01]]) {
+    const b = drawn([sig(0, c(f, 1)), sig(0, c(f, 1, -Math.PI / 2))], { mode: 'normal', xy: true, span }), [x, y] = b.tr.xy;
+    assert.ok(x.length > 1000); x.forEach((q, k) => near(Math.hypot(q, y[k]), 1, 2e-3, f + ' Hz')); near(Math.max(...x), 1, 1e-3); near(Math.min(...y), -1, 1e-3);
+    assert.ok(b.said.some(q => /^ch1, V/.test(q[0])) && b.said.some(q => /^ch2, V/.test(q[0])) && !b.said.some(q => /time/.test(q[0])), JSON.stringify(b.said.map(q => q[0])));
+  }
+  // while the bench moves: a dot where it stands
+  const S = [sig(0, c(1, 1)), sig(0, c(1, 1, -Math.PI / 2))];
+  seen(0.25, 1, () => { const b = drawn(S, { mode: 'normal', xy: true, span: 0 }), [x, y] = b.tr.xy; assert.equal(b.dots.length, 1); near(x.at(-1), 0, 1e-6); near(y.at(-1), 1, 1e-6); });
+  assert.ok(drawn([S[0], null], { mode: 'normal', xy: true, span: 0 }).said.some(q => /both channels/.test(q[0])));
 });

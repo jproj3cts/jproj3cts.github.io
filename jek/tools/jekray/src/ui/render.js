@@ -31,7 +31,8 @@ import { netAccent } from '../core/net-size.js';
 import { PIC } from '../engines/pic.js';
 import { ELEC } from '../engines/elec.js';
 import { V3D } from './view3d.js';
-import { lightSwitchShown } from './light-switch.js';
+import { lightSwitchShown, clearOfSwitches } from './light-switch.js';
+import { sweepZoomSaid } from './sweeps-window.js';
 import { phosphorKick } from './phosphor.js';
 import { ELEC_UI } from './elec.js';
 import { PART_UI } from './parts/registry.js';
@@ -1653,14 +1654,16 @@ export function niceStep(target) {
 function drawScaleBar() {
   const mm = niceStep(90 / V().scale);
   const px = mm * V().scale;
-  const x = 14, y = H - (exporting ? 16 : 44);                                           // above the bench's tabs
+  const words = fmtLen(mm), x = 14;
+  ctx.font = '11px ' + getCss('--jek-mono');
+  // above the bench's tabs, and above the switches at its foot where they come as far left as it does
+  const y = H - (exporting ? 16 : clearOfSwitches(x + px + 16 + ctx.measureText(words).width, 44, 10, W));
   ctx.strokeStyle = lightLayer ? 'rgba(0,0,0,0.7)' : 'rgba(255,255,255,0.7)';           // dark with its words on a light bench
   ctx.lineWidth = 2;
   ctx.beginPath(); ctx.moveTo(x, y - 5); ctx.lineTo(x, y); ctx.lineTo(x + px, y); ctx.lineTo(x + px, y - 5); ctx.stroke();
   ctx.fillStyle = 'rgba(255,255,255,0.7)';
-  ctx.font = '11px ' + getCss('--jek-mono');
   ctx.textAlign = 'left';
-  ctx.fillText(fmtLen(mm), x + px + 8, y + 1);
+  ctx.fillText(words, x + px + 8, y + 1);
 }
 
 const cssCache = {};
@@ -1692,7 +1695,7 @@ export function render() {
   // a tab shown in 3D draws there instead (the 2D bench under it waits)
   let in3d = false;
   try { V3D.sync(); in3d = V3D.active(); } catch (e) { in3d = false; }
-  lightSwitchShown();
+  lightSwitchShown(); sweepZoomSaid();
   // (the empty bench's note is looked at in 3D too: a part added there takes it away)
   // (a figure is of the bench from above whichever view is up: recorded, it is drawn here all the same)
   if (in3d && !exporting) { if (!stale) updateReadouts(); updateEmpty(); return; }

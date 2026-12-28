@@ -48,6 +48,8 @@
     --rt-metal: #d8dee3;
     --rt-screen: #ffb347;
     --rt-source: #f47742;
+    /* buttons: the teal one with white words, the orange one with dark, and Delete's red words, each 4.5 to 1 or more */
+    --rt-teal: #007893; --rt-teal-hover: #006075; --rt-on-orange: #1a1a1a; --rt-danger-ink: #b8243d;
   }
 
   :root[data-rt-theme="dark"] {
@@ -78,6 +80,7 @@
     --rt-on-strong: #121518;
     --rt-warm-bg: #3a2a1d; --rt-warm-ink: #f3c39e; --rt-warm-ink2: #f0a874;
     --rt-bad-bg: #3d2226; --rt-good-bg: #1d3328; --rt-good-ink: #9fd8b8; --rt-violet-bg: #2e2840;
+    --rt-danger-ink: #f27a8d;
   }
   /* links in running text: the browser's dark blue cannot be read on the dark page */
   :root[data-rt-theme="dark"] a:not([role]):not(.rt-btn):not(.rt-link), :root[data-rt-theme="dark"] a:not([role]):not(.rt-btn):not(.rt-link):visited { color: #4fc0d8; }
@@ -134,7 +137,7 @@
   .rt-btn .rt-savedot { position: absolute; top: 3px; right: 3px; width: 7px; height: 7px; border-radius: 50%; background: var(--jek-cyan); }      /* (in the button's corner: the bar does not move as it comes and goes) */
   .rt-btn:has(> .rt-savedot) { position: relative; }
   .rt-btn .rt-savedot[hidden] { display: none; }
-  .rt-btn.danger { color: var(--jek-red); }
+  .rt-btn.danger { color: var(--rt-danger-ink); }
   .rt-btn.primary.danger, .rt-btn.primary.danger:hover { color: #fff; background: var(--jek-red); border-color: var(--jek-red); }
   .rt-btn.primary.danger:disabled { opacity: 0.45; cursor: not-allowed; }
   #uniBody h3, #teamBody h3 { font-size: 0.95rem; margin: 1.1rem 0 0.4rem; }
@@ -213,7 +216,7 @@
   .rt-sidetab { position: absolute; left: 0; top: 50%; transform: translateY(-50%); z-index: 7; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
     width: 16px; height: 48px; padding: 0; color: var(--rt-over-ink); background: var(--rt-over); border: 1px solid var(--rt-over-line); border-left: 0; border-radius: 0 6px 6px 0;
     box-shadow: 2px 0 6px rgba(0,0,0,0.12); cursor: pointer; }
-  .rt-sidetab:hover, .rt-sidetab:focus-visible { color: #fff; background: var(--jek-cyan); border-color: var(--jek-cyan); outline: none; }
+  .rt-sidetab:hover, .rt-sidetab:focus-visible { color: #fff; background: var(--rt-teal); border-color: var(--rt-teal); outline: none; }
   .rt-sidetab .chev { width: 9px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.15s ease; transform: scaleX(-1); }
   .rt-sidetab.open .chev { transform: none; }
 
@@ -327,7 +330,7 @@
   .rt-menu .sep { height: 1px; margin: 0.25rem 0.3rem; background: var(--jek-line); }
   .rt-menu button .k { float: right; margin-left: 1.5rem; color: var(--jek-ink-soft); font-size: 0.78rem; }
   .rt-menu.rt-ctx { position: fixed; top: 0; left: 0; min-width: 13rem; z-index: 65; }   /* over the picker and the rail's flyout, whose parts it can act on */
-  .rt-btn[aria-pressed="true"] { color: #fff; background: var(--jek-cyan); border-color: var(--jek-cyan); }
+  .rt-btn[aria-pressed="true"] { color: #fff; background: var(--rt-teal); border-color: var(--rt-teal); }
 
   .rt-menu {
     position: absolute; z-index: 66; top: calc(100% + 4px); left: 0; min-width: 15rem;
@@ -438,6 +441,11 @@
   .rt-sec.shut .rt-secbtn::before { transform: rotate(-90deg); }
   .rt-secbtn:focus-visible { outline: none; box-shadow: var(--jek-focus); border-radius: 2px; }
   .rt-sec.shut > .rt-secbody { display: none; }
+  /* small buttons keep their looks and take a press over 24 px or more */
+  .rt-secbtn, .rt-sweep-toggle { position: relative; }
+  .rt-secbtn::after, .rt-sweep-toggle::after, .rt-sidetab::after { content: ''; position: absolute; inset: -4px; }
+  .rt-sweep-toggle::after { inset: -2px; }
+  .rt-sidetab::after { inset: 0 -9px 0 0; }
 
   .rt-sweep-toggle:focus-visible, .rt-link:focus-visible { outline: none; box-shadow: var(--jek-focus); border-radius: 2px; }
 
@@ -751,7 +759,7 @@
     font: 400 0.8125rem/1.35 var(--jek-sans); color: var(--jek-ink); background: none; border: 0; border-radius: 0; text-align: left; cursor: pointer; white-space: nowrap; }
   .rt-imenu .ic { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; opacity: 0.75; }
   .rt-menu.rt-imenu button .k { float: none; margin-left: auto; padding-left: 1.5rem; font: 0.75rem var(--jek-mono); color: var(--jek-ink-soft); }
-  .rt-imenu > a:hover, .rt-imenu > a:focus-visible, .rt-imenu > button:hover, .rt-imenu > button:focus-visible, .rt-imenu > .rt-sub:hover, .rt-imenu > .rt-sub:focus-within, .rt-imenu > .rt-sub.rt-held { background: var(--jek-cyan); color: #fff; outline: none; }
+  .rt-imenu > a:hover, .rt-imenu > a:focus-visible, .rt-imenu > button:hover, .rt-imenu > button:focus-visible, .rt-imenu > .rt-sub:hover, .rt-imenu > .rt-sub:focus-within, .rt-imenu > .rt-sub.rt-held { background: var(--rt-teal); color: #fff; outline: none; }
   .rt-menu.rt-imenu > button:hover .k, .rt-menu.rt-imenu > button:focus-visible .k { color: rgba(255,255,255,0.85); }
   .rt-imenu > button:hover .ic, .rt-imenu > .rt-sub:hover > .ic { opacity: 1; }
   .rt-imenu > button:disabled, .rt-imenu > button:disabled:hover { color: var(--jek-ink); background: none; opacity: 0.4; cursor: default; }
@@ -799,7 +807,7 @@
   }
   @media (max-width: 1140px) { #btnExamples, #btnShare { display: none; } }
   @media (max-width: 1040px) { .rt-quick [data-click], .rt-qsep { display: none; } }
-  .rt-btn.rt-mbar[aria-pressed="true"] { color: #fff; background: var(--jek-cyan); border-color: var(--jek-cyan); }
+  .rt-btn.rt-mbar[aria-pressed="true"] { color: #fff; background: var(--rt-teal); border-color: var(--rt-teal); }
   @media (max-width: 600px), (max-height: 520px) and (pointer: coarse) {
     #btnExamples, #btnShare { display: none; }
   }
@@ -884,7 +892,7 @@
   /* the badges (ui/pro.js): Pro, and Free account, on what needs them, shown only while it is needed */
   .rt-proneed::after, .rt-acctneed::after, .rt-sub.rt-acctneed::before, .rt-sub.rt-proneed::before { flex: none; margin-left: 0.4em; padding: 0 0.4em; border-radius: 0.6em;
     font: 700 0.68em/1.5 var(--jek-sans); letter-spacing: 0.04em; text-transform: none; vertical-align: 0.1em; white-space: nowrap; opacity: 1; color: #fff; }
-  .rt-proneed::after, .rt-sub.rt-proneed::before { content: 'Pro'; background: var(--jek-orange, #f47742); }
+  .rt-proneed::after, .rt-sub.rt-proneed::before { content: 'Pro'; color: var(--rt-on-orange); background: var(--jek-orange, #f47742); }
   .rt-founding { margin: 0.2rem 0 0.7rem; padding: 0.5rem 0.7rem; border-radius: 6px; background: color-mix(in srgb, var(--jek-orange, #f47742) 12%, transparent); font-size: 0.88rem; }
   /* a free account's free uses of it left this month (io/tasters.js) */
   .rt-proneed[data-free]::after, .rt-sub.rt-proneed[data-free]::before { content: attr(data-free) ' free'; background: var(--jek-cyan-dark, #0e6e7a); }
@@ -940,6 +948,7 @@
 
   .rt-sidetab { top: auto; bottom: 0; left: 50%; right: auto; transform: translateX(-50%); flex-direction: row; width: 48px; height: 18px; border: 1px solid var(--rt-over-line); border-bottom: 0; border-radius: 6px 6px 0 0; box-shadow: 0 -2px 6px rgba(0,0,0,0.12); }
   .rt-sidetab .chev { transform: rotate(90deg); }
+  .rt-sidetab::after { inset: -8px 0 0; }
   .rt-sidetab.open { display: none; }
   /* touch: buttons and fields big enough for a finger */
   .rt-panel input, .rt-panel select { min-height: 2.25rem; font-size: 16px; }
@@ -950,7 +959,7 @@
 dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; margin: 0.6rem 0; }
 
 /* Get Pro, in the bar: for anyone without JEKrayPro; the plans and prices, signed in or not */
-.rt-btn.rt-getpro { color: #fff; background: var(--jek-orange); border-color: var(--jek-orange); font-weight: 600; }
+.rt-btn.rt-getpro { color: var(--rt-on-orange); background: var(--jek-orange); border-color: var(--jek-orange); font-weight: 600; }
 .rt-btn.rt-getpro:hover { filter: brightness(1.08); }
 .rt-btn.rt-getpro[hidden] { display: none; }
 
@@ -1136,7 +1145,7 @@ dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
   .rt-hcard .rt-hinfo small { font-size: 0.76rem; color: var(--jek-ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .rt-hcard .rt-hinfo small.rt-hfork { display: flex; align-items: center; gap: 0.25rem; }
   /* the other tool's bench: a chip before its name (both tools' benches share the workspaces) */
-  .rt-hcard .rt-hinfo .rt-htool { display: inline-block; margin-right: 0.4rem; padding: 0.05rem 0.4rem; border-radius: 2px; background: var(--jek-cyan); color: #fff; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; vertical-align: 0.1em; }
+  .rt-hcard .rt-hinfo .rt-htool { display: inline-block; margin-right: 0.4rem; padding: 0.05rem 0.4rem; border-radius: 2px; background: var(--rt-teal); color: #fff; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; vertical-align: 0.1em; }
   .rt-hcard .rt-hinfo small.rt-hfork .ic { width: 12px; height: 12px; }
   .rt-hcard .rt-hmore { position: absolute; right: 0.35rem; bottom: 0.45rem; width: 1.9rem; height: 1.9rem; padding: 0; border: 1px solid transparent; border-radius: 2px; background: none; color: var(--jek-ink-soft); font-size: 1.1rem; line-height: 1; cursor: pointer; }
   .rt-hcard .rt-hmore:hover, .rt-hcard .rt-hmore[aria-expanded="true"] { background: var(--jek-well); border-color: var(--jek-line); color: var(--jek-ink); }
@@ -2098,7 +2107,7 @@ const PART_WORDS = {
   "fcomp:eom": {"fm":"Drive|MHz","beta":"Depth β|rad","bias":"Bias (°, amplitude mode)","loss":"Insertion loss|dB"},
   "fcomp:amp": {"g0":"Small-signal gain|dB","psat":"Saturated output|dBm","nf":"Noise figure|dB","centre":"Band centre|nm","bw":"Band width|nm","iso":"Isolation backwards|dB","pset":"Held output","gset":"Held gain"},
   "elec:dc": {"v":"Voltage|V","out":"Output","compact":"Its size on the bench"},
-  "elec:sig": {"wave":"Waveform","f":"Frequency|Hz","amp":"Amplitude|V","offset":"Offset|V","phase":"Phase|°","duty":"Duty|%","nbw":"Noise bandwidth|Hz","modn":"Modulation","mfreq":"Modulation frequency|Hz","mdepth":"AM depth|%","mdev":"FM deviation|Hz","out":"Output","outsync":"Sync output","compact":"Its size on the bench"},
+  "elec:sig": {"wave":"Waveform","f":"Frequency|Hz","amp":"Amplitude (peak)|V","offset":"Offset|V","phase":"Phase|°","duty":"Duty|%","nbw":"Noise bandwidth|Hz","modn":"Modulation","mfreq":"Modulation frequency|Hz","mdepth":"AM depth|%","mdev":"FM deviation|Hz","out":"Output","outsync":"Sync output","compact":"Its size on the bench"},
   "elec:noise": {"psd":"Density|nV/√Hz","bw":"Bandwidth|Hz","out":"Output","compact":"Its size on the bench"},
   "elec:amp": {"gain":"Gain|V/V","bw":"Bandwidth|Hz","en":"Input noise|nV/√Hz","vmax":"Output limit|V"},
   "elec:tia": {"gain":"Gain|V/A","bw":"Bandwidth|Hz","inoise":"Input noise|pA/√Hz","vmax":"Output limit|V"},

@@ -571,28 +571,28 @@ export const V3D = (() => {
   function litTable() {
     if (!R.boardBox || R.litKey === R.shadowKey) return;
     R.litKey = R.shadowKey;
-    const b = R.boardBox, w = b.max.x - b.min.x, h = b.max.y - b.min.y, N = 640;
+    const b = R.boardBox, w = b.max.x - b.min.x, h = b.max.y - b.min.y, N = 640, M = 384;            // (M: its picture's own size; the heights it is worked out from are finer)
     if (!R.lit) {
-      const rt = type => new T.WebGLRenderTarget(N, N, { type, minFilter: T.LinearFilter, magFilter: T.LinearFilter });
+      const rt = (type, n = N) => new T.WebGLRenderTarget(n, n, { type, minFilter: T.LinearFilter, magFilter: T.LinearFilter });
       const mips = t => { t.texture.generateMipmaps = true; t.texture.minFilter = T.LinearMipmapLinearFilter; return t; };   // (a mirror looks them up wider the further off)
       const full = (uniforms, fragmentShader) => new T.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms, vertexShader: FULL_VS, fragmentShader });
       const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
       const q = new T.Mesh(g), sc = new T.Scene(); q.frustumCulled = false; sc.add(q);
-      R.lit = { low: mips(rt(T.HalfFloatType)), high: mips(rt(T.HalfFloatType)), top: mips(rt(T.UnsignedByteType)), full, a: rt(T.UnsignedByteType), b: rt(T.UnsignedByteType), q, sc, cam: new T.Camera(),
+      R.lit = { low: mips(rt(T.HalfFloatType)), high: mips(rt(T.HalfFloatType)), top: mips(rt(T.UnsignedByteType)), full, a: rt(T.UnsignedByteType, M), b: rt(T.UnsignedByteType, M), q, sc, cam: new T.Camera(),
         z: new T.ShaderMaterial({ side: T.DoubleSide, uniforms: { box: { value: new T.Vector4() }, up: { value: 0 } },
           vertexShader: `uniform vec4 box; uniform float up; varying float z; void main() { vec4 p = modelMatrix * vec4(position, 1.0); z = -p.z; float d = z / ${LIT_Z.toFixed(1)}; gl_Position = vec4((p.xy - box.xy) / box.zw * 2.0 - 1.0, (up > 0.5 ? 1.0 - d : d) * 2.0 - 1.0, 1.0); }`,
           fragmentShader: 'varying float z; void main() { gl_FragColor = vec4(max(z, 0.01), 0.0, 0.0, 1.0); }' }),
         rays: full({ lo: { value: null }, hi: { value: null }, size: { value: new T.Vector2() }, sun: { value: new T.Vector2() }, zt: { value: 1 } }, `uniform sampler2D lo, hi; uniform vec2 size, sun; uniform float zt; varying vec2 u;
           float open(vec2 s, float j) {                        // s: how far across a line goes for each mm up
-            float dz = zt / 26.0;
-            for (int i = 0; i < 26; i++) { float z = (float(i) + j) * dz; vec2 q = u + s * z / size; if (q.x < 0.0 || q.y < 0.0 || q.x > 1.0 || q.y > 1.0) return 1.0; float a = textureLod(lo, q, 0.0).r, b = textureLod(hi, q, 0.0).r; if (b > 0.0 && z + dz > a && z < b) return 0.0; }
+            float dz = zt / 20.0;
+            for (int i = 0; i < 20; i++) { float z = (float(i) + j) * dz; vec2 q = u + s * z / size; if (q.x < 0.0 || q.y < 0.0 || q.x > 1.0 || q.y > 1.0) return 1.0; ivec2 e = ivec2(q * 640.0); if (z < texelFetch(hi, e, 0).r && z + dz > texelFetch(lo, e, 0).r) return 0.0; }
             return 1.0;
           }
           void main() {
             float n = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453), m = fract(n * 57.31), l = 0.0, r = 0.0;
-            for (int i = 0; i < 28; i++) { float k = (float(i) + 0.5) / 28.0, t = 2.399963 * float(i) + 6.2831853 * n; vec2 d = vec2(cos(t), sin(t));
+            for (int i = 0; i < 20; i++) { float k = (float(i) + 0.5) / 20.0, t = 2.399963 * float(i) + 6.2831853 * n; vec2 d = vec2(cos(t), sin(t));
               l += open(sun + 0.2 * sqrt(k) * d, m); float c = min(0.93, k); r += open(sqrt(c / (1.0 - c)) * d, m); }
-            gl_FragColor = vec4(l / 28.0, r / 28.0, 0.0, 1.0);
+            gl_FragColor = vec4(l / 20.0, r / 20.0, 0.0, 1.0);
           }`),
         soft: full({ t: { value: null }, d: { value: new T.Vector2() } }, 'uniform sampler2D t; uniform vec2 d; varying vec2 u; void main() { vec2 s = vec2(0.0); float w = 0.0; for (int i = -5; i <= 5; i++) { float x = float(i), g = exp(-0.12 * x * x); s += g * texture2D(t, u + d * x).rg; w += g; } gl_FragColor = vec4(s / w, 0.0, 1.0); }') };
     }
@@ -605,7 +605,7 @@ export const V3D = (() => {
       W.box.value.set(b.min.x, b.min.y, w, h); gl.setRenderTarget(L.top); gl.clear(); gl.render(W.sc, R.camera); W.box.value.set(0, 0, 0, 0);
       const U = L.rays.uniforms, V = L.soft.uniforms, go = (m, to) => { L.q.material = m; gl.setRenderTarget(to); gl.render(L.sc, L.cam); };
       U.lo.value = L.low.texture; U.hi.value = L.high.texture; U.size.value.set(w, h); U.sun.value.set(sun.x / sun.z, sun.y / sun.z); U.zt.value = Math.min(LIT_Z, Math.max(20, R.content ? R.content.max.z : 120));
-      go(L.rays, L.a); V.t.value = L.a.texture; V.d.value.set(1 / N, 0); go(L.soft, L.b); V.t.value = L.b.texture; V.d.value.set(0, 1 / N); go(L.soft, L.a);
+      go(L.rays, L.a); V.t.value = L.a.texture; V.d.value.set(0.75 / M, 0); go(L.soft, L.b); V.t.value = L.b.texture; V.d.value.set(0, 0.75 / M); go(L.soft, L.a);
       SP.spBox.value.set(b.min.x, b.min.y, w, h); SP.spZ.value = U.zt.value; SP.lo.value = L.low.texture; SP.hi.value = L.high.texture; SP.tLit.value = L.a.texture; SP.topC.value = L.top.texture;
       SP.tCol.value.setScalar(benchLight() ? 0.5 : 0.28); litSpace(go, L.full);
     });
@@ -615,35 +615,34 @@ export const V3D = (() => {
      space over the table (SP_N across, SP_K levels up), how bright it is each way (±x, ±y, up, down), by lines out from each,
      stopped by the parts, lit by the table where they come down on it, by the room where they get away. Made with the
      table's shadows, when the parts move; a part's shading looks it up where it is, so it holds still as the view turns. */
-  const SP_N = 128, SP_K = 16, SP_IN = `uniform sampler2D lo, hi; uniform vec4 spBox;
-    bool spIn(vec3 p) { vec2 q = (p.xy - spBox.xy) / spBox.zw; if (q.x < 0.0 || q.y < 0.0 || q.x > 1.0 || q.y > 1.0) return false; float b = textureLod(hi, q, 0.0).r; return b > 0.0 && p.z < b && p.z > textureLod(lo, q, 0.0).r; }`;
+  const SP_N = 96, SP_K = 16, SP_IN = `uniform sampler2D lo, hi; uniform vec4 spBox;
+    bool spIn(vec3 p) { vec2 q = (p.xy - spBox.xy) / spBox.zw; if (q.x < 0.0 || q.y < 0.0 || q.x > 1.0 || q.y > 1.0) return false; ivec2 i = ivec2(q * 640.0); return p.z < texelFetch(hi, i, 0).r && p.z > texelFetch(lo, i, 0).r; }`;
   const SP = { spA: { value: null }, spB: { value: null }, spBox: { value: null }, spZ: { value: 1 }, lo: { value: null }, hi: { value: null }, topC: { value: null }, tLit: { value: null }, tCol: { value: null } };
   function litSpace(go, full) {
     const L = R.lit;
     if (!L.sA) {
-      const rt = () => new T.WebGLRenderTarget(4 * SP_N, 4 * SP_N, { minFilter: T.LinearFilter, magFilter: T.LinearFilter, depthBuffer: false });
-      L.sA = rt(); L.sB = rt();
-      L.space = full({ lo: SP.lo, hi: SP.hi, spBox: SP.spBox, spZ: SP.spZ, tLit: SP.tLit, half_: { value: 0 } }, SP_IN + `
-        uniform sampler2D tLit; uniform float spZ, half_; varying vec2 u;
+      L.sA = new T.WebGLMultipleRenderTargets(4 * SP_N, 4 * SP_N, 2, { minFilter: T.LinearFilter, magFilter: T.LinearFilter, depthBuffer: false });
+      L.space = full({ lo: SP.lo, hi: SP.hi, spBox: SP.spBox, spZ: SP.spZ, tLit: SP.tLit }, SP_IN + `
+        uniform sampler2D tLit; uniform float spZ; varying vec2 u; layout(location = 0) out vec4 gA; layout(location = 1) out vec4 gB;
         void main() {
           vec2 c = floor(u * 4.0), q = fract(u * 4.0); vec3 p = vec3(spBox.xy + q * spBox.zw, (c.x + 4.0 * c.y) * spZ / ${(16 - 1).toFixed(1)} + 0.3);
-          bool in0 = spIn(p); vec4 a = vec4(0.0), w = vec4(1e-4);
+          bool in0 = spIn(p); vec4 a = vec4(0.0), w = vec4(1e-4); vec2 a2 = vec2(0.0), w2 = vec2(1e-4);
           float n = 6.2831853 * fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
           for (int i = 0; i < 24; i++) {
             float z = 1.0 - (float(i) + 0.5) / 12.0, t = 2.399963 * float(i) + n, s = sqrt(1.0 - z * z), l = 2.5, v = 1.0; vec3 d = vec3(s * cos(t), s * sin(t), z); bool inside = in0;
             for (int j = 0; j < 11; j++) {
               vec3 x = p + d * l;
               if (x.z < 0.0) { vec2 k = ((p + d * (p.z / -d.z)).xy - spBox.xy) / spBox.zw; if (k.x > 0.0 && k.y > 0.0 && k.x < 1.0 && k.y < 1.0) { vec2 g = texture2D(tLit, k).rg; v = 0.8 * (0.42 + 0.58 * g.x) * (0.25 + 0.75 * g.y); } break; }
-              bool h = spIn(x); if (h && !inside) { v = 0.05; break; } if (!h) inside = false;
+              if (x.z > spZ) break; bool h = spIn(x); if (h && !inside) { v = 0.05; break; } if (!h) inside = false;
               l *= 1.42;
             }
-            vec4 f = half_ < 0.5 ? vec4(d.x, -d.x, d.y, -d.y) : vec4(d.z, -d.z, 0.0, 0.0); f = max(f, 0.0); f *= f; a += f * v; w += f;
+            vec4 f = max(vec4(d.x, -d.x, d.y, -d.y), 0.0); f *= f; a += f * v; w += f; vec2 g = max(vec2(d.z, -d.z), 0.0); g *= g; a2 += g * v; w2 += g;
           }
-          gl_FragColor = a / w;
+          gA = a / w; gB = vec4(a2 / w2, 0.0, 1.0);
         }`);
+      L.space.glslVersion = T.GLSL3;
     }
-    L.space.uniforms.half_.value = 0; go(L.space, L.sA); L.space.uniforms.half_.value = 1; go(L.space, L.sB);
-    SP.spA.value = L.sA.texture; SP.spB.value = L.sB.texture;
+    go(L.space, L.sA); SP.spA.value = L.sA.texture[0]; SP.spB.value = L.sA.texture[1];
   }
   /* a part's shading, its room's light and reflections dimmed or brightened by that (every standard material's, given as
      three.js compiles it) */

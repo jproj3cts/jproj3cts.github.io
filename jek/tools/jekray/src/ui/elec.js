@@ -15,7 +15,7 @@ import {
 } from '../engines/elec.js';
 import { lockNow, lockRun, loopOf, loopSystem } from '../engines/loop.js';
 import { LOCK_ID } from '../state/clock.js';
-import { setProp } from './say.js';
+import { sayText, setProp } from './say.js';
 import { INST } from './instruments.js';
 import { playing } from './sweeps.js';
 import { driveSection, setView } from './drives.js';
@@ -239,6 +239,18 @@ function servoHead(el, head) {
     setProp(watch, 'hidden', !there); setProp(watch, 'disabled', playing.size > 0);
     setProp(watch, 'title', playing.size ? 'Pause the sweeps to watch it: while they play, each step is shown where its loop ends' : 'Plays the run its loop was solved over, from the servo engaging to where it ends, in Slow motion');
   });
+}
+/* an electro-optic modulator with a signal wired to it and its own sine going on under it: said under its name, with a way to turn
+   that off (its depth 0). An AOM's own drive is what the signal on its rf input sets the strength of, not one beside it */
+function ownDrive(el) {
+  if (el.type !== 'eom' && !(el.type === 'fcomp' && el.kind === 'eom')) return;
+  const says = h('p', { class: 'rt-headline' }), off = h('button', { class: 'rt-btn', type: 'button', title: 'Sets its Depth to 0, so that the signal on its mod input alone drives it', onclick: () => { checkpoint(); el.beta = 0; changed(false); } }, 'Turn it off');
+  const row = h('div', { class: 'rt-servohead', hidden: true }, says, off);
+  bindSync(row, () => {
+    const on = el.beta > 0 && el.fm > 0 && (project.fibres || []).some(F => F.wire && (F.a[0] === el.id || F.b[0] === el.id));
+    setProp(row, 'hidden', !on); if (on) sayText(says, 'Its own drive, ' + fmtHz(el.fm * 1e6) + ', acts too');
+  });
+  panel.append(row);
 }
 /* a servo's loop drawn: the error and the output through the run, and the loop's gain against frequency */
 const SERVO_CH = ['#db3550', '#0092b2'];
@@ -610,7 +622,7 @@ export const ELEC_UI = {
   drawExtras: elecDrawExtras,
   drawChopper: elecDrawChopper,
   chopperPanel: elecChopperPanel,
-  opticPanel: elecOpticPanel, servoHead,
+  opticPanel: elecOpticPanel, servoHead, ownDrive,
   api: {
   signal(name, j) {
     const el = project.elements.find(e => e.name === name);

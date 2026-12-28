@@ -333,6 +333,7 @@
   /* what a part reads now, under its name (panel.js) */
   .rt-panel p.rt-headline { margin: 0.35rem 0 0.2rem; font-size: 0.9rem; font-weight: 600; color: var(--jek-ink); font-variant-numeric: tabular-nums; }
   .rt-servohead { display: flex; align-items: baseline; justify-content: space-between; gap: 0.6rem; }
+  .rt-servohead[hidden] { display: none; }
   .rt-servohead > .rt-btn { flex: none; }
   /* the Position section: two rows of three, each number with its name over it (panel.js paramGrid) */
   .rt-rows > .rt-f.rt-pgridf { display: block; }

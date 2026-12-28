@@ -86004,9 +86004,13 @@ function stageClear() {
    its edges in */
 function viewTakes(el, at) {
   if (V3D.active()) return;
-  const B = worldBox(el), { mL, mR, mT, mB, vw, vh } = stageClear(), s0 = V().scale;
+  const first = !project.elements.some(e => e !== el && onTab(e)), most = first && !at ? 0.7 : 1, whole = stageClear();
+  // (its panel has opened beside the bench: one added with others there is fitted to the room that leaves. One dropped
+  // stays under the pointer, and the first is judged by the whole bench)
+  if (!at && !first && stage.clientWidth !== Math.round(W)) resize();
+  const B = worldBox(el), { mL, mR, mT, mB, vw, vh } = first ? whole : stageClear(), s0 = V().scale;
   for (let i = 0; i < portsOf(el).length; i++) { const Q = portWorld(el, i); B.x0 = Math.min(B.x0, Q.x); B.x1 = Math.max(B.x1, Q.x); B.y0 = Math.min(B.y0, Q.y); B.y1 = Math.max(B.y1, Q.y); }
-  const w = B.x1 - B.x0, hh = B.y1 - B.y0, first = !project.elements.some(e => e !== el && onTab(e)), most = first && !at ? 0.7 : 1;
+  const w = B.x1 - B.x0, hh = B.y1 - B.y0;
   if (!(w * s0 > most * vw || hh * s0 > most * vh)) return;
   const s = Math.max(0.05, Math.min(vw / w, vh / hh) * (!first ? 0.95 : at ? 0.6 : 0.35));
   if (first && !at) Object.assign(V(), { cx: (B.x0 + B.x1) / 2 - (mL - mR) / (2 * s), cy: (B.y0 + B.y1) / 2 + (mT - mB) / (2 * s), scale: s });

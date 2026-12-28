@@ -176,7 +176,7 @@ A bench with something driven has a switch at its foot, beside the light's, for 
 
 - **Steady state**, which a bench opens in: the average over the drives' cycle. The light drawn is the light's own average, not the light at the average voltage, so an EOM driven evenly either side of its darkest point is not dark. A photodiode reads its mean and what it swings between.
 - **Live**: real time. A drive of 5 Hz or slower moves; a quicker one is shown at its average.
-- **Slow motion**: slowed until one drive goes through its cycle in 4 s. Over the switch it says by how much (1 s = 12.5 ns for 20 MHz). It follows the fastest drive to begin with; with several, **Follow** picks another. On a bench with a [servo's](/jek/docs/jekray/electronics/servo/#on-the-bench) loop it can also follow the **Servo lock**: the loop closing, in 8 s. Drives more than twenty times quicker than the one followed are shown at their average. Sweeps that play are slowed with the drives.
+- **Slow motion**: slowed until one drive goes through its cycle in 4 s. Over the switch it says by how much (1 s = 12.5 ns for 20 MHz). It follows the fastest drive to begin with, or a selected servo's lock; with several, **Follow** picks another. On a bench with a [servo's](/jek/docs/jekray/electronics/servo/#on-the-bench) loop it can also follow the **Servo lock**: the loop closing, in 8 s. Drives more than twenty times quicker than the one followed are shown at their average. Sweeps that play are slowed with the drives.
 
 **Play** beside the switch starts and holds the drives, going to Live from Steady state. The Play in a driven part's panel, in its generator's and on the Play tab of the Sweeps dock is the same one.
 

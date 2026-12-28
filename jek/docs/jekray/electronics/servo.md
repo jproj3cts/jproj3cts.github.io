@@ -93,6 +93,18 @@ A loop past its gain margin does not settle: its run in time swings, held by the
 
 ## The panel
 
+The line under the servo's name says how its loop stands, from the solved run:
+
+| It reads | When |
+|---|---|
+| Holding: error 0.4 mV | the loop holds; the error where the run ends, or what it swings between as another drive moves it (±480 µV) |
+| Not holding: at the end of its range | or why else, from the list below: no error signal, a loop gain under 1, a cavity more than a linewidth away |
+| Oscillating at 1.4 kHz | with how far its output swings |
+| Open | its **Loop** is on Open |
+| The loop is being solved… | the answer for the bench as it now is has not come |
+
+**Watch it lock**, beside it, plays the run in Slow motion from the servo engaging. It rests while sweeps play. A servo in no loop through the light has neither.
+
 The readout says when the loop has been **solved in time**: the run is done, whether or not the loop took hold. Where it goes through a cavity, the **Lock** row says whether it did: **Locked** when the loop holds and the laser ends within a linewidth of the cavity's strongest resonance, otherwise why it does not hold or how far off the cavity is. With no cavity the row is there only when the loop does not hold.
 
 Whether a loop holds is read from its slope where the run ends: how far a small move of the servo's output moves its error, round the light and back. It does not hold when
@@ -111,7 +123,7 @@ The bench stands where the loop ends: the laser at the frequency or power the se
 
 While the loop is being worked out the bench stands at the last answer (at the offset before there is one). The photodetector gives its last reading with that loop, and says that the loop is being worked out. It does so at each step of a sweep too, until that step's loop is solved.
 
-**Playing the lock.** In [Slow motion](/jek/docs/jekray/electronics/#on-the-bench), **Follow › Servo lock** plays the solved run from its beginning to where it ends, in 8 s, holds the end for 2 s and starts again. The laser, the mirrors and the light move as the run has them. A scope wired into the loop draws its own record of the run up to that moment, and a line on **Loop in time** marks it. With the diffracted field shown, each of the run's 24 steps waits for its field, once.
+**Playing the lock.** In [Slow motion](/jek/docs/jekray/electronics/#on-the-bench), **Follow › Servo lock** plays the solved run from its beginning to where it ends, in 8 s, holds the end for 2 s and starts again. **Watch it lock** in the servo's panel goes there, and Slow motion picked with the servo selected follows its lock first. The laser, the mirrors and the light move as the run has them. A scope wired into the loop draws its own record of the run up to that moment, and a line on **Loop in time** marks it. With the diffracted field shown, each of the run's 24 steps waits for its field, once.
 
 **Other drives beside a loop** keep their averages, sidebands and motion. They go through the loop, whatever makes them: a generator on a modulator or on the laser's power, a chopper, or a modulator's own Drive and Depth, whose light beats on the photodetector at that frequency. After the run it is carried on through one cycle of them, and what the servo answers them with goes on its output. So a servo leaves $$1/(1+L)$$ of a disturbance. Far below its unity gain it takes the disturbance out. Near its unity gain it still takes some and turns the rest in phase, and with a lag in the loop it can make the swing larger there. Far above, the light is as with no servo. Two disturbances at one frequency add with their phases first. The cycle is stepped through whole, however long it is, in at least 8192 steps, and again until it ends as it began. What is left on the light is then the loop's own lag: with a gain $$k_i$$ behind it, an output that has to swing by $$U$$ at $$f$$ leaves an error of $$2\pi f U / k_i$$. Where a drive is quicker than the run's steps, the cycle is stepped finer, for drives up to thirty times the unity gain frequency. The loop has a drive quicker than that at its mean, and the servo's notes say so for one that comes by a wire.
 

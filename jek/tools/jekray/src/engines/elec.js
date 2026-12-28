@@ -3014,14 +3014,34 @@ const intPsd = p => { let a = 0; for (let i = 1; i < NF; i++) a += 0.5 * (p[i] +
 /* whether the loop holds its cavity: the laser, where the loop ends, against the cavity's strongest resonance, held when it is
    within a linewidth of it (a lock to a line's side stands about half of one off) and the loop holds it there (loop.js holdOf).
    Round no cavity there is no lock to tell of, only a loop that holds nothing */
+const cavOff = c => (Math.abs(c.off) <= c.linewidth ? '' : 'cavity off by ' + fmtHz(Math.abs(c.off)));
 function lockRows(el, L) {
   const C = el.lock === 'off' ? [] : L.cavs || [];
   const H = L.hold && !L.hold.ok ? L.hold : null;
   if (!C.length) return H ? [['Lock', 'Not held: ' + H.why]] : [];
-  return C.map(c => { const off = Math.abs(c.off) <= c.linewidth ? '' : 'cavity off by ' + fmtHz(Math.abs(c.off)); return ['Lock' + (C.length > 1 ? ', ' + c.name : ''), !off && !H ? 'Locked' : 'Not locked: ' + [off, H && !(off && H.kind === 'moving') ? H.why : ''].filter(Boolean).join('; ')]; });
+  return C.map(c => { const off = cavOff(c); return ['Lock' + (C.length > 1 ? ', ' + c.name : ''), !off && !H ? 'Locked' : 'Not locked: ' + [off, H && !(off && H.kind === 'moving') ? H.why : ''].filter(Boolean).join('; ')]; });
 }
 // (a mean that is nothing beside what it swings by: 0, not the run's rounding)
 const near0 = (v, [a, b]) => (Math.abs(v) < 1e-5 * (b - a) ? 0 : v);
+/* the same in one line, for the top of a servo's panel ('' for one round no loop through the light): what its solved run came
+   to, by the judgement the Lock row gives (loop.js holdOf), in a few words; with its Loop on Open, that; and while the run is
+   worked out, that, for the last answer may be of a loop that held and this one not */
+const NOT_HELD = { none: 'no error signal', rail: 'at the end of its range', limit: 'its integrator is at its limit', gain: 'its gains are all 0', noise: 'its error signal is below its noise', weak: 'its loop gain is under 1', moving: 'still moving at the end of its run' };
+export function servoSays(el) {
+  const Sys = loopSystem();
+  if (!Sys || !Sys.servos.includes(el)) return '';
+  if (el.lock === 'off') return 'Open: its output stands at its offset';
+  const L = loopOf(el);
+  if (!L || L.old) return 'The loop is being solved\u2026';
+  if (L.refused) return 'Not solved: the notes in its Readout say why';
+  if (L.osc) return 'Oscillating at ' + fmtHz(L.osc.f) + ', ' + elecFmtSig(L.osc.amp, 'V') + ' either way on its output';
+  const off = (L.cavs || []).map(cavOff).find(Boolean), c = L.cycle;
+  if (L.hold && !L.hold.ok) return 'Not holding: ' + (NOT_HELD[L.hold.kind] || L.hold.why);
+  if (off) return 'Not holding: ' + off;
+  // (in two figures; with the bench's other drives moving it, its error goes to and fro)
+  const V = v => elecFmtSig(+v.toPrecision(2), 'V').replace('-', '\u2212'), [a, b] = c ? c.e.map(v => near0(v, c.e)) : [L.e, L.e];
+  return 'Holding: error ' + (V(a) === V(b) ? V(a) : V(-a) === V(b) ? '\u00b1' + V(b) : V(a) + ' to ' + V(b));
+}
 function servoRows(el) {
   const L = loopOf(el);
   if (!L) return [['Loop', loopSystem() ? 'Working out the loop\u2026' : 'Not in a loop through the light: wire its output to a drive (a laser\u2019s fm or mod, a mirror\u2019s piezo or turn) and its input back from a photodiode that sees it']];

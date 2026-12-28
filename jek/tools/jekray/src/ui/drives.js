@@ -3,9 +3,9 @@ import { h } from '../../../shared/ui/dom.js';
 import { ELEC, SLOW_HZ, elecLeft, readAhead } from '../engines/elec.js';
 import { fmtHz, fmtTime } from '../core/format.js';
 import { lastTraceMs, traceScene } from '../engines/trace.js';
-import { lockRun } from '../engines/loop.js';
-import { benchView, CLOCK, clockT, driveRuns, drivesHold, LOCK_SHOW, setClockT, SLOW_CYCLE } from '../state/clock.js';
-import { getEl } from '../state/elements.js';
+import { lockRun, loopSystem } from '../engines/loop.js';
+import { benchView, CLOCK, clockT, driveRuns, drivesHold, LOCK_ID, LOCK_SHOW, setClockT, SLOW_CYCLE } from '../state/clock.js';
+import { getEl, selected } from '../state/elements.js';
 import { popState } from '../engines/beam-tree.js';
 import { requestRender } from './render.js';
 import { viewSwitchShown } from './view-switch.js';
@@ -98,7 +98,7 @@ export function keepAll() {
   setRate(r); CLOCK.run = runNow();
   if (now !== rateSaid) { rateSaid = now; syncPanel(); viewSwitchShown(); requestRender(); }
 }
-let rateSaid = '';
+let rateSaid = '', servoPicked = false;       // (servoPicked: what Slow motion follows was taken from the servo selected, not chosen)
 /* the clock's rate, the sweeps playing left where they are in their cycles */
 function setRate(r) { if (playing.size && r !== CLOCK.rate) setClockT(clockT * CLOCK.rate / r); CLOCK.rate = r; }
 const viewDone = () => {
@@ -108,7 +108,9 @@ const viewDone = () => {
 /* the bench's view: 'steady', 'live' or 'slow', and which drive Slow motion follows (left out: as it was). Live and Slow
    motion run from the moment they are picked */
 export function setView(view, follow) {
-  if (follow !== undefined) CLOCK.follow = follow;
+  if (follow !== undefined) { CLOCK.follow = follow; servoPicked = false; }
+  // (with a servo selected, its lock first, unless another was chosen)
+  else if (view === 'slow' && (CLOCK.follow === null || servoPicked)) { const Sys = loopSystem(), S = selected(); servoPicked = !!Sys && Sys.servos.includes(S) && S.lock !== 'off'; CLOCK.follow = servoPicked ? LOCK_ID : null; }
   if (!CLOCK.on) return;
   CLOCK.on.clear(); CLOCK.kept = CLOCK.step = null; CLOCK.slow = view === 'slow'; setRate(view === 'slow' ? slowRate() : 1); CLOCK.at = driveStep = null; CLOCK.run = runNow();
   if (view !== 'steady') for (const g of driveFollows()) CLOCK.on.set(g.id, null);

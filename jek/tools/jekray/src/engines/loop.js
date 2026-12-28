@@ -1061,12 +1061,13 @@ const HOLD_NONE = 1e-7;                          // (of what stands at its input
 function holdOf(S, q, moving, osc) {
   const no = (kind, why) => ({ ok: false, kind, why }), reach = q.slope * (S.vmax - S.vmin);
   if (!S.kp && !S.ki && !S.kd) return no('gain', 'its gains are all 0');
+  // (first: a loop that swings may stand, on average, where its slope is nothing or at the end of its range)
+  if (osc) return no('osc', 'it oscillates');
   if (!(reach > HOLD_NONE * q.level)) return no('none', 'there is no error signal where it stands: moving its output does nothing to its input');
   if (q.railed) return no('rail', 'its output stands at the end of its range');
   if (q.limit && !(q.most >= 1)) return no('limit', 'its integrator stands at its limit');
   if (reach < q.noise) return no('noise', 'its error signal is below its noise: ' + fmtV(reach) + ' for the whole range of its output, against ' + fmtV(q.noise) + ' rms');
   if (!(q.most >= 1)) return no('weak', 'its loop gain is at most ' + (+q.most.toPrecision(2)) + ', and it takes more than 1 to hold');
-  if (osc) return no('osc', 'it oscillates');
   if (moving) return no('moving', 'it is still moving at the end of the run');
   return { ok: true };
 }

@@ -13,10 +13,12 @@ import {
   boxH, circ, customDcFunction, customDcValue, elecExtra, elecNoiseRms, elecPsdAt, isDet, isLaser, SCOPE_MEAS, line,
   partner, portList, scopeExt, scopeRun, scopeSignals, signalOf, solve, specSignal, wireLate, elecPortNames, ELEC
 } from '../engines/elec.js';
-import { lockNow, loopOf, loopSystem } from '../engines/loop.js';
+import { lockNow, lockRun, loopOf, loopSystem } from '../engines/loop.js';
+import { LOCK_ID } from '../state/clock.js';
+import { setProp } from './say.js';
 import { INST } from './instruments.js';
 import { playing } from './sweeps.js';
-import { driveSection } from './drives.js';
+import { driveSection, setView } from './drives.js';
 import { helpLine, bindSync, panel, param, propTable, readRow, selectField, textField } from './panel.js';
 import { h } from '../../../shared/ui/dom.js';
 import { readoutBox, partnerSection } from './panels.js';
@@ -225,6 +227,18 @@ function elecPanelFor(el) {
   instrumentSection(el);
   panel.append(readoutBox('elec'));
   if (el.kind === 'servo') servoPlots(el);
+}
+/* beside the line that says whether a servo holds (engines/elec.js servoSays): its lock played from the servo engaging, in Slow
+   motion. There with a run to play; not while sweeps play, each step of which stands where its own loop ends */
+function servoHead(el, head) {
+  const watch = h('button', { class: 'rt-btn', type: 'button', onclick: () => setView('slow', LOCK_ID) }, 'Watch it lock');
+  const row = h('div', { class: 'rt-servohead' });
+  head.replaceWith(row); row.append(head, watch);
+  bindSync(watch, () => {
+    const Sys = loopSystem(), there = el.lock !== 'off' && !!Sys && Sys.servos.includes(el) && !!lockRun();
+    setProp(watch, 'hidden', !there); setProp(watch, 'disabled', playing.size > 0);
+    setProp(watch, 'title', playing.size ? 'Pause the sweeps to watch it: while they play, each step is shown where its loop ends' : 'Plays the run its loop was solved over, from the servo engaging to where it ends, in Slow motion');
+  });
 }
 /* a servo's loop drawn: the error and the output through the run, and the loop's gain against frequency */
 const SERVO_CH = ['#db3550', '#0092b2'];
@@ -596,7 +610,7 @@ export const ELEC_UI = {
   drawExtras: elecDrawExtras,
   drawChopper: elecDrawChopper,
   chopperPanel: elecChopperPanel,
-  opticPanel: elecOpticPanel,
+  opticPanel: elecOpticPanel, servoHead,
   api: {
   signal(name, j) {
     const el = project.elements.find(e => e.name === name);

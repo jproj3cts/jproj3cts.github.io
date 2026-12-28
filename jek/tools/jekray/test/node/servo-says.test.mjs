@@ -11,6 +11,7 @@ const { loadProject, getEl } = await import('../../src/state/elements.js');
 const TRACE = await import('../../src/engines/trace.js');
 const { ELEC, solve } = await import('../../src/engines/elec.js');
 const { loopOf } = await import('../../src/engines/loop.js');
+const { partHeadline } = await import('../../src/ui/optimise.js');
 
 const mirror = (id, name, x, y, angle, o) => Object.assign({ id, type: 'mirror', name, x, y, angle, length: 25.4 }, o);
 const wires = [['pd', 0, 'servo', 0], ['dc', 0, 'servo', 1], ['servo', 2, 'm1', 0]].map(([a, i, b, j]) => ({ a: [a, i], b: [b, j], wire: true }));
@@ -101,7 +102,9 @@ test('figures of a moment before are marked late, every one of them, while the l
     loadProject(michelson({ servo: { tsim: 0.05 } })); TRACE.setLastTraceKey(null); at(25); await land(); at(25);
     const rows = () => ELEC.readout(getEl('servo'))[0], late = r => r[2] === true, says = r => r[0] === 'Loop' || r[0] === 'Note';
     assert.ok(rows().some(r => r[0] === 'Unity gain at') && !rows().some(late), 'as solved: ' + JSON.stringify(rows().filter(late)));
+    assert.match(partHeadline(getEl('servo')), /^Holding: error /);
     at(25.00002);
+    assert.equal(partHeadline(getEl('servo')), 'The loop is being solved\u2026', 'the line at the top of its panel is not of a moment before');
     assert.match(rows().find(r => r[0] === 'Loop')[1], /^Updating/);
     assert.deepEqual(rows().filter(r => late(r) === says(r)), []);
     await land(); at(25.00002); assert.ok(!rows().some(late));

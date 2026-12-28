@@ -43172,9 +43172,9 @@ const V3D = (() => {
     // a black-anodised part: dyed oxide on aluminium. The oxide is a dielectric, dark and diffuse, sealed under a thin
     // clear sheen: lit as paint is (every face shaded by the lamps and the room), not as a dark mirror, which showed a
     // flat face turned from the sun as a black hole wherever it reflected a dark part of the room
-    // (as Thorlabs' own photographs show it: a neutral black, about #2e on the sides and #4b where the light falls, its edges a thin bright line);
+    // (as Thorlabs' own photographs show it: a neutral black, #11 to #25 in its shadows, about #35 on the sides and #4b where the light falls, its edges a thin bright line);
     // c: another dye than black
-    anodised: c => grain(new T.MeshPhysicalMaterial({ color: c ? col(c) : benchLight() ? 0x121212 : 0x141414, metalness: 0, roughness: c ? 0.9 : 0.56, specularIntensity: c ? 1 : 0.7, side: T.DoubleSide, envMapIntensity: c ? 0.3 : 1 }), 'blast'),   // black anodising stays black in either theme: its sheen shows its form
+    anodised: c => grain(new T.MeshPhysicalMaterial({ color: c ? col(c) : 0x0b0b0b, metalness: 0, roughness: c ? 0.9 : 0.54, specularIntensity: c ? 1 : 0.7, side: T.DoubleSide, envMapIntensity: c ? 0.3 : 0.55 }), 'blast'),   // black anodising stays black in either theme: its sheen shows its form
     // black-oxide steel (a cap screw's head): a dark finish over the metal, some of it still a mirror
     oxide: () => new T.MeshPhysicalMaterial({ color: 0x141414, metalness: 0.2, roughness: 0.55, side: T.DoubleSide, envMapIntensity: 1 }),
     // ground stainless steel (a post, an adjuster): bright, its highlights drawn out by the grinding
@@ -43338,11 +43338,13 @@ const V3D = (() => {
   // small gap alone runs out of depth precision far off and the two fight
   const decal = m => Object.assign(m, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
   const boxG = (x0, x1, y0, y1, z0, z1) => { const g = new T.BoxGeometry(x1 - x0, y1 - y0, z1 - z0); g.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); return g; };
-  // the cap screw that holds a post holder's base down through its slot (a 1/4-20 or M6 socket head, black oxide, on its
+  // the cap screw that holds a post holder's base down through its slot (a 1/4-20 or M6 socket head, stainless steel, on its
   // washer), standing on the base's top at (x, y, z)
   const baseScrew = (x, y, z) => {
-    const G = new T.Group(), up = (r, a, b, n) => new T.CylinderGeometry(r, r, b - a, n || 32).rotateX(Math.PI / 2).translate(x, y, z + (a + b) / 2);
-    G.add(mesh(up(6.4, 0, 1.2, 40), inRoom(new T.MeshStandardMaterial({ color: col(0x7c7c7a), metalness: 0.8, roughness: 0.75 }))), mesh(up(4.75, 1.2, 7.2, 40), mat.oxide()), mesh(up(2.6, 6.95, 7.25, 6), mat.matte(0x0d0e10)));
+    const G = new T.Group(), steel = rough => inRoom(new T.MeshStandardMaterial({ color: col(0xd6d6d3), metalness: 0.9, roughness: rough, side: T.DoubleSide, envMapIntensity: 1.1 }));
+    const turned = q => { const g = new T.LatheGeometry(q.map(v => new T.Vector2(...v)), 48).toNonIndexed(), P = g.getAttribute('position').array; g.setAttribute('normal', new T.BufferAttribute(creasedNormals(P), 3)); return g.rotateX(Math.PI / 2).translate(x, y, z); };
+    G.add(mesh(turned([[3.3, 1.2], [6.1, 1.2], [6.4, 0.9], [6.4, 0]]), steel(0.42)), mesh(turned([[4.75, 1.2], [4.75, 6.7], [4.3, 7.2], [2.95, 7.2], [2.6, 6.9]]), steel(0.3)),
+      mesh(new T.CylinderGeometry(2.75, 2.75, 0.1, 6).rotateX(Math.PI / 2).translate(x, y, z + 6.95), mat.matte(0x15161a)));
     return G;
   };
   // a 2D outline in the bench plane (local x, y), stood up to a height hz about the beam

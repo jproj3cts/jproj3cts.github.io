@@ -4,5 +4,5 @@ https://creativecommons.org/publicdomain/zero/1.0/). No attribution is required;
 brushed-metal.webp  from "Metal009" by ambientCG (https://ambientcg.com/a/Metal009): its colour's brightness in red, its
                     roughness in green and the up-down part of its normal map in blue.
 room.webp           from the "lab" environment of the npm package @pmndrs/assets 1.7.0, a photograph from Poly Haven
-                    (https://polyhaven.com/hdris), made smaller, its colour mostly taken out, its brightness b (up to 9)
-                    kept as (b / 9)^(1 / 2.2).
+                    (https://polyhaven.com/hdris), made smaller, its colour mostly taken out, its brightness b (held to 1.4, or its
+                    windows burn a metal table out to white) kept as (b / 1.4)^(1 / 2.2).

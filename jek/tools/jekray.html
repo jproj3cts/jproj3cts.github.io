@@ -42560,7 +42560,7 @@ const V3D = (() => {
     const t = new T.Texture(scans.room); t.minFilter = T.LinearFilter; t.generateMipmaps = false; t.wrapS = T.RepeatWrapping; t.needsUpdate = true;
     const ball = new T.Mesh(new T.SphereGeometry(50, 48, 24), new T.ShaderMaterial({ side: T.BackSide, uniforms: { t: { value: t } },
       vertexShader: 'varying vec2 vU; void main() { vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: 'uniform sampler2D t; varying vec2 vU; void main() { gl_FragColor = vec4(9.0 * pow(texture2D(t, vU).rgb, vec3(2.2)), 1.0); }' }));
+      fragmentShader: 'uniform sampler2D t; varying vec2 vU; void main() { gl_FragColor = vec4(1.4 * pow(texture2D(t, vU).rgb, vec3(2.2)), 1.0); }' }));
     ball.rotation.set(Math.PI / 2, 0.6, 0);
     const sc = new T.Scene(); sc.add(ball); sc.updateMatrixWorld(true);
     R.photoRoom = P.fromScene(sc, 0).texture;
@@ -46161,7 +46161,7 @@ const V3D = (() => {
      how rough and how tipped it is, across the grain, in its three colours), laid along x at two sizes at once so that
      neither is seen to repeat, with a faint unevenness over centimetres, as rolled plate has. SCAN_MID: the scan's own averages */
   const SCAN_MID = [0.584, 0.471, 0.502];
-  const ALU_ENV = paper => (paper ? 1 : 0.84);
+  const ALU_ENV = paper => (paper ? 1.2 : 1);
   const HOLE_R = 3.125, HOLE_D = 10, HOLE_CH = 0.6;
   function holeDepth(m, paper, bg) {
     const B = new T.Color(bg);                                // (the table's own colour, linear, under the painted hole)

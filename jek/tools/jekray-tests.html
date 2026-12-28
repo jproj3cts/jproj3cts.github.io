@@ -11299,6 +11299,32 @@ const TESTS = [
     },
   },
   {
+    name: 'A cable nobody has routed goes round a part put in its way, in 2D and 3D alike; one routed by hand does not move; pulled, it is a hand-made route from there',
+    why: 'two amplifiers 300 mm apart, cabled: straight between them; a scope\u2019s case put across the line, the cable goes round it at least 25 mm from its middle line, the same way in 3D; with a node of its own it stays through it; dragged on the bench it gets nodes and keeps its way elsewhere (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const amp = (id, x) => ({ type: 'elec', kind: 'amp', id, name: id, x, y: 0, angle: 0 }), box = y => ({ type: 'elec', kind: 'servo', id: 'B', name: 'B', x: 150, y, angle: 0, compact: true });
+      const load = (y, f) => { J.load({ format: 'jekray', version: 1, view: { cx: 150, cy: 0, scale: 2 }, elements: [amp('P', 0), amp('Q', 300), box(y)], fibres: [{ id: 'w', a: ['P', 1], b: ['Q', 0], wire: true, ...f }] }); J.select(null); };
+      const raf = () => new Promise(r => rigWin().requestAnimationFrame(() => r())), F = () => J.project().fibres.find(f => f.id === 'w');
+      // (how far its middle stands from the line between its ends, mm)
+      const off = () => { const v = J.serialize().view, H = rigDoc().getElementById('bench').clientHeight; return Math.abs(v.cy - (J.fibreMid('w')[1] - H / 2) / v.scale); };
+      const out = {};
+      try {
+        load(120); await raf(); out.clear = off() < 0.5;
+        load(5); await raf(); const d = off(); out.round = d > 25 && d < 80; out.saved = !(F().path || []).length;
+        load(5, { path: [{ x: 150, y: 0, h1: [-40, 0], h2: [40, 0] }] }); await raf(); const n = F().path[0]; out.hand = F().path.length === 1 && n.x === 150 && n.y === 0 && J.fibreRoute('w').length === 2;
+        load(5); await raf(); const two = JSON.stringify(J.fibreRoute('w')); await J.view3d.set(true); J.view3d.sync(); out.same = JSON.stringify(J.fibreRoute('w')) === two && J.fibreRoute('w').length > 2; await J.view3d.set(false); await raf();
+        // (its middle pulled out by 20 px: its ends' leads stay)
+        const cv = rigDoc().getElementById('bench'), r = cv.getBoundingClientRect(), [mx, my] = J.fibreMid('w'), lead = J.fibreRoute('w')[0], ev = (t, x, y, b = 1) => cv.dispatchEvent(new (rigWin().PointerEvent)(t, { clientX: r.left + x, clientY: r.top + y, button: 0, buttons: b, pointerId: 1, isPrimary: true, bubbles: true }));
+        ev('pointerdown', mx, my); ev('pointerup', mx, my, 0); await raf(); await raf();       // (picked first, as any)
+        ev('pointerdown', mx, my); for (let i = 1; i <= 5; i++) { ev('pointermove', mx, my + 4 * i); await raf(); } ev('pointerup', mx, my + 20, 0); await raf();
+        const after = J.fibreRoute('w')[0]; out.pulled = (F().path || []).length > 2 && lead.every((p, i) => Math.hypot(p[0] - after[i][0], p[1] - after[i][1]) < 1e-6);
+      } finally { if (J.view3d.on && J.view3d.on()) await J.view3d.set(false); }
+      const ok = Object.keys(out).length === 6 && Object.values(out).every(Boolean); if (!ok) console.log('cable round', JSON.stringify(out));
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'A fibre in 3D: clicked it is selected, dragged it is pulled out at a new node',
     why: 'the two-launch example in 3D: the splitter\u2019s fibre to Launch A found under the pointer; a click selects it (its panel, Fibre); a drag along the table puts a node into it where it was taken hold of and moves it, one Undo step (1 when all hold)',
     want: 1, tol: 0, unit: '',

@@ -7,6 +7,7 @@
 export const NEWS_RECENT = 20;
 export const NEWS_ALL = [
   ['1.1', '12 October 2026', [
+    'A cable or fibre you have not routed by hand <b>goes round the parts</b>, mounts and bases in its way, in 2D and 3D.',
     'A laser drawn as a <b>module</b> is 60 mm long and 11 mm across, the size of a common one. It was 20 mm long.',
     'Benchtop instruments are <b>150 mm deep</b>, half what they were, so a row of them leaves more of the bench to the optics.',
     'Benches with <b>many drives</b> move smoothly. On an ordinary laptop our bench of 24 driven parts is dragged at 21 pictures a second where it was 8, zoomed at 54 where it was 17, and goes on at the same speed however long it plays. A photodiode’s panel opens there in about 0.1 s, where the page stood still for up to half a second.',

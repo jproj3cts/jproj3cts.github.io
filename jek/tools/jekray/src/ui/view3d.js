@@ -47,7 +47,7 @@ import { CLOCK } from '../state/clock.js';
 import { shownLight } from '../engines/steady.js';
 import { scatDbOf, scatFieldAt, scatReach } from '../engines/scatter-field.js';
 import {
-  H, W, answering, beamPowerShare, benchBg, benchHoles, benchLight, bez, byPowerOn, fibreSegs, fibreSplit, filterColour,
+  H, W, answering, beamPowerShare, benchBg, benchHoles, benchLight, bez, byPowerOn, FIBRE_HANDLE_3D, cableFeetKey, fibreSegs, fibreSplit, filterColour,
   halfSize, hornShape, moveGrip, powerFade, powerTop, rayPowerShare, symbolCanvas, rayAlpha, rayDensity, rayLegs,
   rayTops, beamSkin, requestRender, resize, bodyAhead, segPlanes, selFibre, selection, setSelFibreId, setSelection, surfPoints,
   otherHalves, scatFadeOf, SC_FIELD_FADE, scatLevel, FSYM
@@ -597,7 +597,7 @@ export const V3D = (() => {
   // (what a part's model shows of its settings: an instrument's figures on its screen, an attenuator's loss on its band, a
   // generator's waveform on its plate)
   const netLook = e => { if (netStyle(e) !== 'case') return e.compact ? [e.wave, !!e.off] : [e.db]; return [JSON.stringify(instrPanel(e, []))]; };
-  const netKey = () => JSON.stringify([project.elements.filter(e => e.bench === project.tab && NET_3D.has(e.type)).map(e => [e.id, e.x, e.y, e.angle, netLook(e)]), hooks.boxFrames().map(b => [b.id, b.covered, b.floor, b.a, b.corners, b.holes, b.ports.map(q => [q.x, q.y])]), (project.fibres || []).map(F => [F.a, F.b, F.path, F.route, F.ta, F.tb]), (selFibre() || {}).id || '']);
+  const netKey = () => JSON.stringify([project.elements.filter(e => e.bench === project.tab && NET_3D.has(e.type)).map(e => [e.id, e.x, e.y, e.angle, netLook(e)]), hooks.boxFrames().map(b => [b.id, b.covered, b.floor, b.a, b.corners, b.holes, b.ports.map(q => [q.x, q.y])]), (project.fibres || []).map(F => [F.a, F.b, F.path, F.route, F.ta, F.tb]), (selFibre() || {}).id || '', cableFeetKey(project.tab)]);
   function sync() {
     init();
     // a tab not yet shown either way opens in 2D (3D, once chosen, stays for the visit; a share link made in 3D opens there)
@@ -2189,7 +2189,6 @@ export const V3D = (() => {
      lie on the table (a waveguide stays at its chips' height), rising to each port */
   /* the fibres, cables and waveguides: each tube kept while its route is the same (a sweep's step, a trace, moves none of
      them: made again for each, they cost an orbit its frames), its colour and glow set afresh */
-  const FIBRE_HANDLE_3D = 6;          // mm: a route's own handles at their shortest in 3D, whatever the 2D zoom
   /* A cable's BNC plug where a wire meets a BNC: an instrument's, a detector's or a laser's jack, or an arm of a circuit's
      node, a BNC tee flat on the table (three arms, a cable on each: along it both ways, and out to one side).
      A jack's face is where its barrel starts (its tip 12 mm out); the plug's coupling nut goes over the barrel and the

@@ -3,6 +3,7 @@ import './../../shared/core/runtime.js';
 import './core/constants.js';
 import './../../shared/core/limits.js';
 import './core/net-size.js';
+import './core/cable-route.js';
 import './../../shared/core/exp-list.js';
 import './../../shared/core/app-hooks.js';
 import './core/hooks.js';

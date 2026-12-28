@@ -44,6 +44,8 @@ $$
 
 with $$V = k a\,\mathrm{NA}$$, $$\kappa$$ and $$\gamma$$ the mode's constants in the core and the cladding and $$K_1$$ the modified Bessel function. Every kind but multimode is taken as standard single-mode fibre (SMF-28: core radius 4.1 µm, an effective NA of 0.13, which matches Corning's figures where the datasheet's 0.14 gives too little loss): at 1550 nm about 0.003 dB a turn at 16 mm radius, 0.5 dB at 10 mm and 4 dB at 7.5 mm, and almost none at 25 mm or at 1310 nm. The fibre's panel reads the loss at the network's wavelengths. Multimode fibre's bend loss is not modelled. `J.bendDbPerTurn(R, nm)` gives the loss of one turn from a script.
 
+A fibre or cable you have not routed goes round the parts, mounts and bases in its way, in 2D and 3D, where there is room to. Pull it anywhere and the route is yours: it stays where you put it. A route is a drawing only; the fibre's length and bend radius are its settings.
+
 A fibre's route, its corners and bends, moves with the parts at its ends: drag a part and a route drawn by hand stays the same shape, stretched between them.
 
 ### Dispersion and self-phase modulation

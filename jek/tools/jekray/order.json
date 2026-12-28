@@ -3,6 +3,7 @@
   "core/constants.js",
   "../../shared/core/limits.js",
   "core/net-size.js",
+  "core/cable-route.js",
   "../../shared/core/exp-list.js",
   "../../shared/core/app-hooks.js",
   "core/hooks.js",

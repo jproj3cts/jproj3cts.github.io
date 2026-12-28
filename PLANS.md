@@ -14,7 +14,6 @@ How to keep it:
 - Keep each item to a few lines. Detail belongs in the branch, the pull request or the docs.
 
 ## In progress
-- **Site de-bloat** (`claude/mobile-nav`, the owner's, ready to merge): the nav's Software is one link to the software page; the calculators, Selected work, the JEKion product page, Signal processing and Coming soon are taken down, their addresses forwarded in `404.html`; the software page, JEKray, JEKcad and Custom work pages trimmed. Decided by the owner, 28 Dec 2026: cut what is not needed, keep the flier and Partners.
 
 - **Partner programme** (owner, 27 Dec 2026; branch `claude/partners`). People with an audience link to JEKray and are paid a share of
   the subscriptions through their link: `jek-api/src/partners.js`, `jek/partners.html`, `jek/partner-terms.html`. Built and tested

@@ -30,14 +30,14 @@ const base = 'http://localhost:' + server.address().port;
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const browser = await chromium.launch();
-const page = await browser.newPage({ viewport: { width: 960, height: 1100 }, deviceScaleFactor: 1 });
+const page = await browser.newPage({ viewport: { width: 960, height: 676 }, deviceScaleFactor: 1 });
 await page.addInitScript(t => { localStorage.setItem('jekray-theme', t); localStorage.setItem('jek-raytracer-welcomed', '1'); }, dark ? 'dark' : 'light');
 // the bench alone: no panel, rail, tabs, switches or notes over it
 await page.addInitScript(() => addEventListener('DOMContentLoaded', () => document.head.append(Object.assign(document.createElement('style'), { textContent:
   '.rt-grid{grid-template-columns:1fr!important}.rt-app .rt-stage{height:600px!important;min-height:0!important}.rt-panel,.rt-rail,.rt-flyout,.rt-benchtabs,.rt-v3dswitch,.rt-gear,.rt-coords,#minimap,.rt-welcome,.rt-toast,.rt-drawhint{display:none!important}' }))));
 await page.goto(base + '/jek/tools/jekray.html');
 await page.waitForFunction(() => window.JEKray && document.getElementById('bench'));
-// the stage 960 × 600, drawn down to the pictures' 640 × 400: the names as large as in the gallery's first pictures
+// the stage 960 × 600 (it fills the window under its 76 px bar), drawn down to the pictures' 640 × 400: the names as large as in the gallery's first pictures
 
 for (const id of ids) {
   const demo = JSON.parse(readFileSync(join(demos, id + '.jekray'), 'utf8'));
@@ -48,7 +48,9 @@ for (const id of ids) {
   for (let k = 0; k < 60 && await page.evaluate(() => /Computing/.test(document.getElementById('stage').innerText)); k++) await page.waitForTimeout(500);
   await page.waitForTimeout(500);
   const url = await page.evaluate(() => {
-    const src = document.getElementById('bench'), c = document.createElement('canvas');
+    const src = document.getElementById('bench');
+    if (src.width !== 960 || src.height !== 600) throw new Error('the stage is ' + src.width + ' × ' + src.height + ', not 960 × 600: the picture would be squashed');
+    const c = document.createElement('canvas');
     c.width = 640; c.height = 400;
     const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(src, 0, 0, 640, 400);
     return c.toDataURL('image/webp', 0.85);

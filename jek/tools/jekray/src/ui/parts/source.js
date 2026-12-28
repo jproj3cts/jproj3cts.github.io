@@ -248,7 +248,7 @@ function sourcePanel(el) {
     panel.append(h('h3', null, 'Body'), propTable(el, [
       { name: 'Body', choose: [['module', 'Laser module'], ['head', 'Laser head'], ['tunable', 'Tunable diode laser'], ['hene', 'HeNe tube'], ['chip', 'Chip'], ['none', 'None']], get: () => el.body || 'module',
         set: v => { const H = holderOf(el); if (H && H.bodies.some(b => b.stock) && !holderKind({ ...el, body: v })) setStockHolder(el, '', false); laserSet(el, v); setTimeout(renderPanel); },
-        title: 'How it is drawn and held. A laser module: 20 mm long, in a V-clamp. A laser head, a tunable diode laser or a HeNe tube: a housing at its own size, standing on posts. A chip: a millimetre deep (a VCSEL\u2019s or an LED\u2019s die). None: for a source inside a device modelled round it. The light it gives is the same.' },
+        title: 'How it is drawn and held. A laser module: 60 mm long and 11 mm across, in a V-clamp. A laser head, a tunable diode laser or a HeNe tube: a housing at its own size, standing on posts. A chip: a millimetre deep (a VCSEL\u2019s or an LED\u2019s die). None: for a source inside a device modelled round it. The light it gives is the same.' },
       ...(laserHoused(el) ? [
         { name: 'Length', path: 'bodyL', unit: 'mm' }, { name: el.body === 'hene' ? 'Diameter' : 'Width', path: 'bodyW', unit: 'mm' },
         ...(el.body === 'hene' ? [] : [{ name: 'Height', path: 'bodyH', unit: 'mm' }, { name: 'Beam above its base', path: 'bodyB', unit: 'mm' }]),

@@ -15,11 +15,6 @@ How to keep it:
 
 ## In progress
 
-- **What the owner decided from JEKray's third QA campaign, 1 to 16** (branch `claude/intelligent-brahmagupta-h1s4f4`; the owner's session, started 28 Dec 2026):
-  all sixteen built and merged on the branch, checked by two independent rounds (physics against calculations of their own, and the page by mouse and keyboard)
-  whose faults are mended. Waits for the owner to look at it and say that it goes on main. What each did is in the release notes and
-  `jek/tools/jekray/test/usersim/REPORT-3.md`.
-
 - **Partner programme** (owner, 27 Dec 2026; branch `claude/partners`). People with an audience link to JEKray and are paid a share of
   the subscriptions through their link: `jek-api/src/partners.js`, `jek/partners.html`, `jek/partner-terms.html`. Built and tested
   against a stand-in for Stripe. The API was deployed with it off on 27 Dec 2026; `PARTNERS_ON` is "1" from the branch
@@ -73,8 +68,7 @@ How to keep it:
 
 - **What JEKray's third QA campaign, modulation and time, left** (landed 28 Dec 2026; reset point `pre-qa-campaign-3`, main at `c0ddb16b`: never push to it,
   merge into it or delete it). Report and decisions `jek/tools/jekray/test/usersim/REPORT-3.md`, each fault in `TIME-BUGS.md` beside it. The owner said yes
-  to its decisions 1 to 16 (28 Dec 2026), being built (In progress): the beam's change seen in Live first, then a servo saying whether it holds, "mean / now / paused" on every
-  reading, one Play for all that moves. 17 (fewer steps offered on a slow sweep) not now; 18 (the Pound-Drever-Hall loop solved twice as fast) later, a piece
+  to its decisions 1 to 16, landed on 28 Dec 2026 too (main was at `b8937b25` before them); what they leave is under "What came of them" in the report. 17 (fewer steps offered on a slow sweep) not now; 18 (the Pound-Drever-Hall loop solved twice as fast) later, a piece
   of work of its own. Speed left: 3D's opening, 0.2 to 0.5 s in the graphics process, to be traced on a real computer; `driven-24` in Live at a third of a laptop's speed.
 - **The Coating designer (JEKfilm), left from its QA campaign** (landed 28 Dec 2026; reset point `pre-qa-jekfilm`, main at d7c616f5: never push to it,
   merge into it or delete it). For JEKray's QA: `jek/tools/jekfilm/test/usersim/FOR-JEKRAY-QA.md` (FJ-15, a coating put on the wrong face after Flip, first).
@@ -144,7 +138,8 @@ would open a new tab beside the bench they are meant for.
 
   changed nothing of JEKray's own. Why was not seen: the log cuts the reason off.
 - JEKray's browser check 'A sweep that cannot be played at its Hz says the rate it manages…' failed once on a merge of the third QA campaign (28 Dec 2026, run
-  52203651033) and passed on the re-run and eight times alone. It waits 6 s for words that need 1.5 s of made-up frames, which a very busy machine may not draw.
+  52203651033) and passed on the re-run and eight times alone. Again at 5c423fbe and 9150b2b9 the same day, in two of seven runs, never on another machine; the runner's log now
+  keeps what a failed check says of itself, so the next failure gives its reason (`sweep pace`). It waits 6 s for words that need 1.5 s of made-up frames, which a very busy machine may not draw.
 - JEKray's browser check 'A photodiode’s Roll view while a sweep plays…' failed once on main (25 Dec 2026, run 51820420615, first try) and passed on the re-run. It may read the plot after only four of the sweep's eight steps on a slow machine: not proved. Again on `claude/qa-jeksuite` at 59ec5285 (27 Dec 2026), where main's own run of the same commit passed.
 - JEKray's own merge dialog (`io/cloud.js`) still counts by `m.taken`, and says Fork; JEKsuite counts what it lists (`mergeCount`) and says Make a copy.
 - JEKsuite's Upload (`ui/home.js`) makes its file input held by nothing, as JEKcad's was (CB-246): now and then its window may not open.

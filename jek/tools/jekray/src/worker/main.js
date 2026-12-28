@@ -89,7 +89,9 @@ export function workerMain() {
     if (TOLD.has(kind)) runTold.said = at => { const t = performance.now(); if (t - toldAt < 200) return; toldAt = t; self.postMessage({ id, prog: Object.assign({ share: runs && nRun >= 0 ? Math.min(1, (nRun + runShare(at)) / runs) : null }, at) }); };
     runTold.done = () => { if (nRun >= 0) nRun++; };
     // (a loop's traces and how far through its time it is; the levels of its drives)
-    hooks.jobSaid = at => { const t = performance.now(); if (t - toldAt < 200) return; toldAt = t; self.postMessage({ id, prog: { job: at } }); };
+    // (a new part of its work at once: what comes next may be a trace of seconds)
+    let stage = '';
+    hooks.jobSaid = at => { const t = performance.now(), now = [at.part, at.round, at.again].join(); if (t - toldAt < 200 && now === stage) return; toldAt = t; stage = now; self.postMessage({ id, prog: { job: at } }); };
     // (a trace for a page whose particles' scattered light is held: held here too; kind 'steptrace' holds its own)
     const heldWas = hooks.scatHeld;
     if (args && 'cavx' in args) setCavExperimental(args.cavx);

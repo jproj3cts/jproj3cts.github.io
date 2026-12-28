@@ -35,7 +35,7 @@ import { besselJn } from '../core/special.js';
 import { compileSignalFunction } from '../core/mask.js';
 import { driveReachOf } from './drive-reach.js';
 import { inLook } from './one-look.js';
-import { lockLevel, lockNow, lockPort, loopAtRest, loopGen, loopLast, loopLeft, loopOf, loopSeeds, loopStand, loopState, loopSystem } from './loop.js';
+import { lockLevel, lockNow, lockPort, loopAtRest, loopGen, loopLast, loopLeft, loopOf, loopSeeds, loopStand, loopState, loopSystem, notHeld } from './loop.js';
 
 export const ELEC_YELLOW = '#f2c14e';
 export const DARK = '#2b2617';
@@ -1431,13 +1431,13 @@ function detLight(el) {
 /* What a servo's loop makes of a photodetector, as solved: its light (mW) and output (V) where the run ends. The bench is
    traced there too, so this is that reading, and stands in for it while the light is still being worked out (shownReading).
    null where no loop is closed on the bench, or it is not solved; { pending } while it is worked out, with the last
-   answer's figures where there are any ({ old: true }) */
+   answer's figures where there are any ({ old: true }); no: why the loop holds nothing, where it does not */
 export function loopReading(el) {
   if (el.type !== 'detector' || el.qpd || el.mmw || notRead(el)) return null;
   const L = loopStand();
   if (!L || L.refused) return null;
   if (!L.R) { const d = L.old && L.old.dets && L.old.dets[el.id]; return Object.assign({ pending: true }, d ? { old: true, ...d } : {}); }
-  if (L.R.dets && L.R.dets[el.id]) return Object.assign({}, L.R.dets[el.id]);
+  if (L.R.dets && L.R.dets[el.id]) { const no = notHeld(L.R, el); return Object.assign(no ? { no } : {}, L.R.dets[el.id]); }
   // (one the loop does not read, in the light its drives move)
   const R = solve(), S = R.out.get(pkey(el.id, portsOf(el).length - 1)), mw = R.light.get(el.id);
   return S && S.pending ? { pending: true } : !S || S.refused || mw === undefined ? null : { V: S.dc, mw };
@@ -2989,10 +2989,13 @@ const sgn4 = v => String(+v.toPrecision(4));
 const fmtQty = (v, u) => u === 'V' ? elecFmtSig(v, 'V') : u === 'Hz' ? (v < 0 ? '\u2212' : '') + fmtHz(Math.abs(v)) : sgn4(v) + ' ' + u;
 const intPsd = p => { let a = 0; for (let i = 1; i < NF; i++) a += 0.5 * (p[i] + p[i - 1]) * (FG[i] - FG[i - 1]); return Math.sqrt(Math.max(0, a)); };
 /* whether the loop holds its cavity: the laser, where the loop ends, against the cavity's strongest resonance, held when it is
-   within a linewidth of it (a lock to a line's side stands about half of one off) */
+   within a linewidth of it (a lock to a line's side stands about half of one off) and the loop holds it there (loop.js holdOf).
+   Round no cavity there is no lock to tell of, only a loop that holds nothing */
 function lockRows(el, L) {
   const C = el.lock === 'off' ? [] : L.cavs || [];
-  return C.map(c => ['Lock' + (C.length > 1 ? ', ' + c.name : ''), Math.abs(c.off) <= c.linewidth ? 'Locked' : 'Not locked: cavity off by ' + fmtHz(Math.abs(c.off))]);
+  const H = L.hold && !L.hold.ok ? L.hold : null;
+  if (!C.length) return H ? [['Lock', 'Not held: ' + H.why]] : [];
+  return C.map(c => { const off = Math.abs(c.off) <= c.linewidth ? '' : 'cavity off by ' + fmtHz(Math.abs(c.off)); return ['Lock' + (C.length > 1 ? ', ' + c.name : ''), !off && !H ? 'Locked' : 'Not locked: ' + [off, H && !(off && H.kind === 'moving') ? H.why : ''].filter(Boolean).join('; ')]; });
 }
 // (a mean that is nothing beside what it swings by: 0, not the run's rounding)
 const near0 = (v, [a, b]) => (Math.abs(v) < 1e-5 * (b - a) ? 0 : v);

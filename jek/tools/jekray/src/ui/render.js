@@ -97,7 +97,8 @@ function besidePanel(el) {
 /* the Sweeps dock about to open under the bench, or to grow (ui/sweeps-window.js): once the bench has given up the room,
    those of these parts that were in sight and are now under the dock are brought back by the least that shows them,
    smaller only where what is left of the bench cannot hold them at their size; while a sweep plays, nothing moves.
-   'closing': the dock giving the room back, the bench moved or made smaller for it is as it was, if it was left so */
+   'closing': the dock giving the room back, the bench moved or made smaller for it is as it was, if it was left so; 'back':
+   the same, but a bench opened with the dock out is not fitted again */
 let aboveIds = null, dockView = null;                            // { v, was, now }: the view before it was made smaller, and since
 export function showAboveDock(ids) { aboveIds = ids; }
 const viewAt = v => ({ cx: v.cx, cy: v.cy, scale: v.scale }), sameView = (a, b) => a.cx === b.cx && a.cy === b.cy && a.scale === b.scale;
@@ -163,7 +164,7 @@ export function resize() {
   if (v && v !== benchMidView && project !== benchMidOf && r.width < W && Math.abs(benchMid - shutMid()) < 1) benchMidView = v;
   const smaller = dockView && dockView.v === v && ['cx', 'cy', 'scale'].every(k => dockView.now[k] === v[k]) ? dockView : dockView = null;
   const under = Array.isArray(aboveIds) && !V3D.active() && r.height < H && v === benchMidView ? aboveIds.map(getEl).filter(e => e && onTab(e) && sx(e.x) >= 0 && sx(e.x) <= W && sy(e.y) >= 0 && sy(e.y) <= H) : [];
-  const closing = aboveIds === 'closing';
+  const closing = aboveIds === 'closing' || aboveIds === 'back', refit = aboveIds === 'closing';
   if (openFit && !(openFit.v === v && sameView(openFit.now, v))) openFit = null;
   aboveIds = null;
   const beside = besideId && !V3D.active() ? besideId.map(getEl).filter(e => e && onTab(e)) : [], several = beside.length > 1 && r.width < W && v === benchMidView && beside.length === selection().length ? beside.filter(e => sx(e.x) >= 0 && sx(e.x) <= W) : [];
@@ -188,7 +189,7 @@ export function resize() {
   else if (several.length) besideSeveral(several);
   aboveDock(under, true);
   if (dockView) dockView.now = viewAt(v);
-  if (openFit) { if (closing) fitView(); if (document.getElementById('sweepsDock').hidden) openFit = null; else openFit.now = viewAt(v); }
+  if (openFit) { if (refit) fitView(); if (document.getElementById('sweepsDock').hidden) openFit = null; else openFit.now = viewAt(v); }
   // a window narrowed until none of the bench's parts is left in it (a wide window made a phone's width): the bench is
   // fitted to what there is now, and on a phone the part chosen is brought out from under its sheet
   if (was > 0 && W > 0 && W < was && v) {

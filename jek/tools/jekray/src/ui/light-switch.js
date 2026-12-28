@@ -10,7 +10,7 @@ import { sayText, setProp } from './say.js';
    Diffracted field, the one in use marked. A press is Settings › Light's own (applyLight), as one Undo step. Where the
    three would run into the benches' tabs, or the bench is narrower than NARROW, the one in use stands alone and opens
    the three above it. An embed has no settings, so no switch. */
-const NARROW = 600;
+const NARROW = 600, SW_TAB = 48;       // (SW_TAB: the Sweeps dock's tab, as wide as in style.css)
 const NAMES = { rays: 'Rays', gauss: 'Gaussian beams', field: 'Diffracted field' };
 let S = null;
 
@@ -47,7 +47,14 @@ function fitSwitch() {
   const at = right + own, time = fitTimeView(at, W - tabs - 2 * gap - at, up, fitSwitch);
   S.stage.style.setProperty('--rt-sw', at + time + 'px');
   // (the pointer's x and y stand between, while there is room for them, else over the switches)
-  S.stage.classList.toggle('rt-coordsup', tabs + at + time + 190 > W);
+  // (and the Sweeps dock's tab: in the middle of the bench, or as near it as the room between leaves; over them where there is none)
+  const low = W - tabs - at - time >= SW_TAB + 2 * gap, up2 = tabs + at + time + 190 + (low ? SW_TAB + gap : 0) > W, tab = document.getElementById('btnSweepTab');
+  S.stage.classList.toggle('rt-coordsup', up2);
+  if (tab) {
+    const lo = tabs + gap + SW_TAB / 2, hi = W - at - time - (up2 ? 0 : 190) - gap - SW_TAB / 2;
+    tab.classList.toggle('high', !low);
+    tab.style.setProperty('--sw-at', (low ? Math.max(lo, Math.min(hi, W / 2)) : W / 2) + 'px');
+  }
 }
 /* made at the bench's first drawing, once the 2D / 3D switch it stands beside is there */
 function makeSwitch() {

@@ -10800,6 +10800,26 @@ const TESTS = [
     },
   },
   {
+    name: 'The tab on the bench\u2019s bottom edge brings the Sweeps dock out and puts it away; the bench is not zoomed and what is drawn stays where it was on the screen',
+    why: 'the Michelson example, its Laser selected low on the bench: the tab opens the dock and says so (pressed, its chevron turned), the bench\u2019s scale and the Laser\u2019s place on the screen as they were; pressed again it closes, the same; it stands clear of the benches\u2019 tabs and the switches (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), tab = D.getElementById('btnSweepTab'), dock = D.getElementById('sweepsDock'), cv = D.getElementById('bench'), raf = async (n = 4) => { for (let i = 0; i < n; i++) await new Promise(r => W.requestAnimationFrame(() => r())); };
+      if (!dock.hidden) D.getElementById('sweepsClose').click();
+      J.load(JSON.parse(getDemo('michelson'))); await raf(); const v0 = J.serialize().view, L = J.byName('Laser'); J.setView({ cx: L.x, cy: L.y + 0.42 * cv.clientHeight / v0.scale, scale: v0.scale }); J.select('Laser'); await raf();
+      const at = () => { const v = J.serialize().view, r = cv.getBoundingClientRect(); return [r.left + r.width / 2 + (L.x - v.cx) * v.scale, r.top + r.height / 2 - (L.y - v.cy) * v.scale, v.scale]; };
+      const still = (a, b) => a.every((x, i) => Math.abs(x - b[i]) < (i < 2 ? 0.6 : 1e-9)), says = (on, open) => tab.getAttribute('aria-pressed') === String(on) && tab.classList.contains('open') === on && dock.hidden === !open && (on ? /Hide/ : /Sweeps/).test(tab.title);
+      const a = at(), out = { shut: says(false, false) };
+      // (nothing else on the foot under it)
+      const T = tab.getBoundingClientRect(); out.clear = [...D.querySelectorAll('#benchTabs button, .rt-v3dswitch button')].every(b => { const r = b.getBoundingClientRect(); return !r.width || W.getComputedStyle(b.parentElement).visibility === 'hidden' || r.right <= T.left || r.left >= T.right || r.bottom <= T.top || r.top >= T.bottom; });
+      tab.click(); await raf(); out.open = says(true, true); out.still = still(a, at());
+      tab.click(); await raf(); out.close = says(false, false); out.back = still(a, at());
+      D.getElementById('btnSweepsWin').click(); await raf(); out.menu = says(true, true); D.getElementById('sweepsClose').click(); await raf(); out.closed = says(false, false);
+      const ok = Object.values(out).every(Boolean); if (!ok) console.log('sweeps tab kept', JSON.stringify([out, a, at()]));
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'The tab on the bench\u2019s left edge brings the Bench panel out on the left and puts it away; a part\u2019s panel opens on the right beside it and closes with its \u00d7',
     why: 'the Bench panel comes out and goes with the tab. A selected part opens its panel on the right with its name and type in the heading and its name in the Name field. Closing the part panel leaves the Bench panel open, hiding the Bench panel keeps the selection, and closing a pinned panel unpins it (1 when all hold)',
     want: 1, tol: 0, unit: '',

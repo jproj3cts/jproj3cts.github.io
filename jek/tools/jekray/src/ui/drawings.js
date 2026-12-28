@@ -22,6 +22,7 @@ import { changed, moveEls, rotateEls, toast } from './actions.js';
 import { checkpoint } from './tabs.js';
 import { palette } from './experimental.js';
 import { rail, setPalette } from './rail.js';
+import { sayText, setMark, setProp } from './say.js';
 
 const DRAW_STYLE_KEYS = ['fill', 'fillOpacity', 'stroke', 'strokeOpacity', 'strokeWidth', 'dash', 'cap', 'join', 'opacity', 'layer'];
 const fontFamily = k => { const v = DRAW_FONTS[k][1]; return v.startsWith('--') ? (IN_WORKER ? 'sans-serif' : getCss(v)) : v; };
@@ -223,13 +224,13 @@ export function setDrawTool(t) {
   requestRender();
 }
 export function drawToolsShown() {
-  rail.querySelectorAll('[data-dtool]').forEach(b => { const on = b.dataset.dtool === drawTool; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+  rail.querySelectorAll('[data-dtool]').forEach(b => { const on = b.dataset.dtool === drawTool; b.classList.toggle('on', on); setMark(b, 'aria-pressed', on ? 'true' : 'false'); });
   drawBarShown();
   const bar = document.getElementById('drawHint');
   if (!bar) return;
-  bar.hidden = palette !== 'draw' || EMBED;
+  setProp(bar, 'hidden', palette !== 'draw' || EMBED);
   const T = DRAW_TOOLS.find(t => t[0] === drawTool);
-  bar.textContent = T[3];
+  sayText(bar, T[3]);
 }
 /* a new drawing from what the tool made, in world mm, on this tab, and selected */
 /* a text started at a point (mm) and opened to be typed: the Text tool's click, and the bench's right-click Add a note here */
@@ -839,7 +840,7 @@ export function drawBarShown() {
     stage.append(drawBarEl);
   }
   const on = palette === 'draw' && !EMBED;
-  drawBarEl.hidden = !on;
+  setProp(drawBarEl, 'hidden', !on);
   if (!on && alignBox) alignBox.hidden = true;
   const L = selection(), hasDraw = L.some(e => e.type === 'draw');
   drawBarEl.querySelectorAll('button[data-sel]').forEach(b => { b.disabled = b.dataset.sel === 'draw' ? !hasDraw : b.dataset.sel === 'any' ? !L.length : false; });

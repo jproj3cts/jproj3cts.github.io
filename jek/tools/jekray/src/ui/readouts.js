@@ -24,16 +24,16 @@ import { project } from '../state/project.js';
 import { benchNms, getEl, lightMode, selected } from '../state/elements.js';
 import { onTab } from '../state/tabs.js';
 import { meshSize } from '../core/stl.js';
-import { lastTrace, lastTraceKey, paraxial, traceKeyNow, waitsLight, zOf, sourceMw } from '../engines/trace.js';
+import { lastTrace, lastTraceKey, paraxial, waitsLight, zOf, sourceMw } from '../engines/trace.js';
 import { partNms } from '../engines/part-light.js';
 import { portsInUse, rayLegs } from './render.js';
 import { playing } from './sweeps.js';
 import { lostAberration } from '../engines/aberration.js';
 import { beamWasCut, detectorReading, facePending, facesTwisted, fibreMode, notRead, rfCoupling } from '../engines/fibre-face.js';
-import { netOnShow, tipReading } from '../engines/steady.js';
+import { glassTakes, netOnShow, tipReading } from '../engines/steady.js';
 import { ampASE, ampGain, netPower, pkey } from '../engines/fibre.js';
 import { fbgBand } from '../core/fbg.js';
-import { ELEC, drivenReading, loopReading, shownReading } from '../engines/elec.js';
+import { ELEC, drivenReading, keyInLook, loopReading, shownReading } from '../engines/elec.js';
 import { osaLines, osaPeak, osaSpan, pdNetMw, pdSignal } from '../engines/detector.js';
 import { PIC_UI } from './pic.js';
 import { benchBox, mainPanel, pinBoxes, syncTraced } from './panel.js';
@@ -47,6 +47,7 @@ import { cavityShort } from '../engines/gauss-cavity.js';
 import { gainNow } from '../engines/cavity.js';
 import { pctThrough } from './optimise.js';
 import { clamp } from '../../../shared/core/limits.js';
+import { asOne } from '../engines/one-look.js';
 
 /* ==========================================================================
    Readouts: the live numbers in a part's panel, refreshed as the bench plays.
@@ -135,7 +136,8 @@ export const readoutsTraced = () => { if (readTrace !== lastTrace) updateReadout
    field as it last was, shown faint (a row's third entry), so none is taken for the bench's as it stands */
 const LATE_ROW = ['Its light', 'the diffracted field, being worked out\u2026'];
 const lateRows = (late, rows) => late ? rows.map(r => [r[0], r[1], true]) : rows;
-export function updateReadouts() {
+export const updateReadouts = () => asOne(readoutsNow);
+function readoutsNow() {
   readTrace = lastTrace;
   syncTraced();
   const sel = selected();
@@ -149,7 +151,7 @@ const steadyNums = t => t.replace(/-?\d+\.\d+(?:e[+-]?\d+)?/g, m => { const x = 
 
 /* the trace on show is of the bench as it was, the one for the bench as it is still being worked out (a slow bench's, in the
    background: page/workers.js traceLater): what it has no light of is not dark, it is not known yet */
-const tracing = () => lastTraceKey !== traceKeyNow();
+const tracing = () => lastTraceKey !== keyInLook();
 /* the arm a system's figures follow, in words: the splitters its axis met (arms, engines/trace.js firstOrder) and which way
    it went at each; '' where it met none */
 export function armSaid(arms) {
@@ -193,7 +195,9 @@ export function benchReadout() {
   const ends = project.elements.some(e => onTab(e) && (e.type === 'screen' || e.type === 'detector' || e.type === 'ccd' || e.type === 'fibre') && unlit(e)) && lightEnds(tab);
   if (ends) rows.push(['The light ends at', ends.replace(/^The light ends at /, '')]);
   const sent = project.elements.reduce((a, e) => a + (e.type === 'source' && onTab(e) ? Math.max(0, sourceMw(e) || 0) : 0), 0);
-  if (sent > 0 && C.absorbedMw > 1e-6 * sent) rows.push(['Absorbed in glass', (+(100 * C.absorbedMw / sent).toPrecision(3)) + '% of emitted']);
+  // (where drives move the light, their mean, as the screens read it)
+  const mean = C.absorbedMw > 0 ? glassTakes(tab) : undefined, took = mean === undefined || mean === null ? C.absorbedMw : mean;
+  if (sent > 0 && took > 1e-6 * sent) rows.push(['Absorbed in glass', (+(100 * took / sent).toPrecision(3)) + '% of emitted', mean === null]);
   rows.push(...benchRangeRows());
   return [rows, T.truncated ? 'The scene needs more work than one redraw allows, so some rays were cut short. Choose Settings \u203a Draft accuracy, or lower the ray count or the interaction limit.'
     : 'First-order figures come from three thin rays sent in parallel to this tab\u2019s first source, so they describe the system that source sees. ' +
@@ -431,7 +435,9 @@ export function updateReadoutsIn(container, el) {
     const rows = new Set(sb.map(q => q[0])).size < sb.length
       ? sb.slice().sort((p, q) => pw(q) - pw(p)).slice(0, 9).sort((p, q) => p[2] - q[2]).map(([, c, f]) => [f ? 'Sideband ' + (f > 0 ? '+' : '\u2212') + fmtHz(Math.abs(f)) : 'Carrier', share(c)])
       : sb.filter(([n]) => Math.abs(n) <= 4).map(([n, c]) => [n === 0 ? 'Carrier' : 'Sideband ' + (n > 0 ? '+' : '\u2212') + Math.abs(n) + ' (' + (n > 0 ? '+' : '\u2212') + fmtHz(Math.abs(n) * el.fm * 1e6) + ')', share(c)]);
-    if (tot < 0.999) rows.push(['Lost', (100 * (1 - tot)).toPrecision(3) + '%']);
+    // (an amplitude modulator's always, as its drive has it now 0% and now most of it: a row that came and went moved all
+    // that is under it)
+    if (tot < 0.999 || el.emode === 'amplitude') rows.push(['Lost', tot > 1 - 1e-6 ? '0%' : (100 * (1 - tot)).toPrecision(3) + '%']);
     parts = [rows, el.emode === 'amplitude' ? 'Shares of the power that goes in, at the bias set' + (ELEC.drivesOf(el).length ? ' and where its drive has it.' : '.') : 'Shares of the power that goes in: J\u2099(\u03b2)\u00b2.'];
   } else if (el.type === 'grating') {
     // at each wavelength landing on it (none does: each on the bench, met square on), the first eight

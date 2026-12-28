@@ -126,7 +126,7 @@ export function beatMm(L) {
    diffracted field, where a drive is gone through level by level and seen at its mean, they are marked so (mean: what
    drives them), and the engine takes every moment's instead (wholeBeams), which only it need work out: elsewhere
    the mark tells the light's key */
-let shownMemo = { B: null, T: null, hz: 0, sig: '', out: null }, wholeMemo = { of: null, out: null };
+let shownMemo = { B: null, T: null, hz: 0, sig: '', out: null, turned: false }, wholeMemo = { of: null, out: null };
 export function shownBeams() {
   const B = lastTrace && lastTrace.beams, T = viewTime();
   if (!B || steadyBusy()) return B;
@@ -134,8 +134,9 @@ export function shownBeams() {
   if (T === null && !sig) return B;
   if (shownMemo.B !== B || shownMemo.T !== T || shownMemo.hz !== slowHz() || shownMemo.sig !== sig) {
     let out = atMoment(B, T);
+    const turned = out !== B;
     if (sig) out = Object.assign(out.slice(), { mean: sig });
-    shownMemo = { B, T, hz: slowHz(), sig, out };
+    shownMemo = { B, T, hz: slowHz(), sig, out, turned };
   }
   return shownMemo.out;
 }
@@ -144,5 +145,7 @@ export function wholeBeams(L) {
   if (wholeMemo.of !== L) wholeMemo = { of: L, out: meanBeams(L, L.mean, b => atMoment(b, viewTime())) || L.slice() };
   return wholeMemo.out;
 }
-/* what tells the light of one moment from another's in a key, where the trace alone does not: '' where it does */
-export const momentTag = () => { const B = lastTrace && lastTrace.beams, S = shownBeams(); return S === B || viewTime() === null ? '' : '|T' + viewTime(); };
+/* what tells the light of one moment from another's in a key, where the trace alone does not: '' where it does. (Beams only
+   marked as a mean are at every moment the same: with the moment in their name, a screen's figure of the steady light was
+   looked for by another name than it was kept by, and the light at the drives' means read for it) */
+export const momentTag = () => { const B = lastTrace && lastTrace.beams, S = shownBeams(); return S === B || viewTime() === null || !shownMemo.turned ? '' : '|T' + viewTime(); };

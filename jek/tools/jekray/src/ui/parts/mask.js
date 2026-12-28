@@ -15,6 +15,7 @@ import { checkpoint } from '../tabs.js';
 import { asmOf } from '../../core/assembly.js';
 import { makeAssembly } from '../assembly.js';
 import { openDesign } from '../../io/designs.js';
+import { sayText } from '../say.js';
 
 /* Mask on the page: drawn on the bench, picked by the pointer, edited in its panel. What it is: parts/mask.js */
 
@@ -101,8 +102,8 @@ function maskPanel(el) {
     const inp = h('input', { id, type: 'text', spellcheck: 'false', autocomplete: 'off', value: el[key], style: 'font-family:var(--jek-mono)' });
     inp.addEventListener('change', () => {
       const v = inp.value.trim() || (key === 'amp' ? '1' : '0');
-      try { compileMaskExpr(v); } catch (e) { err.textContent = label + ': ' + e.message + '.'; return; }
-      err.textContent = '';
+      try { compileMaskExpr(v); } catch (e) { sayText(err, label + ': ' + e.message + '.'); return; }
+      sayText(err, '');
       checkpoint(); el[key] = v; el.preset = 'custom'; changed(true);
     });
     // (a long one on a line of its own, the panel's whole width)
@@ -112,7 +113,7 @@ function maskPanel(el) {
   panel.append(rows, err, helpLine('x runs along the mask and y out of the bench, in mm from its centre. A slit 0.2 mm wide: rect(x/0.2).',
     ['r and theta are x and y in polar form, lambda is the wavelength in mm. ' + MASK_FUNCTIONS], 'note rt-units'));
   const me = maskFns(el);
-  if (me.err) err.textContent = me.err;
+  if (me.err) sayText(err, me.err);
   panel.append(h('p', { style: 'margin-top:0.6rem' }, 'The mask multiplies the field by A\u00b7exp(\u22122\u03c0iD): A is the amplitude transmission (the intensity goes as A\u00b2), and D delays the light by D waves, so a positive D acts like extra glass. x runs along the mask in the bench plane, y out of it, r and theta are their polar form, all in mm from its centre, and lambda is the wavelength in mm. ' + MASK_FUNCTIONS));
   panel.append(h('p', { style: 'margin-top:0.4rem' }, 'Rays take A and D where they cross, and bend by the slope of D, so a phase lens focuses them and a grating\u2019s slope steers them; the diffracted field takes the full function. A function that is round about the beam keeps it round; anything else makes it a 2D field.'));
 }

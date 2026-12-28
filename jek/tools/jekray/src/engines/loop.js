@@ -470,9 +470,12 @@ function extIn(S, fFast) {
 /* ---------- the solve ---------- */
 // (landed: the last answer that came, { Sys, R }: what a servo's loop is shown as while the bench has moved on from it, as a
 // sweep plays, and the next is worked out)
-const LS = { busy: 0, cache: new Map(), asked: null, gen: 0, last: null, landed: null, told: null, ms: Infinity }, LOOP_KEEP = 256;
+const LS = { busy: 0, cache: new Map(), asked: null, gen: 0, last: null, landed: null, told: null, ms: Infinity, n: 0 }, LOOP_KEEP = 256;
 const landed = Sys => LS.landed && LS.landed.Sys === Sys ? LS.landed.R : null;
 const canHere = () => TEST_MODE || !hooks.fieldWorker();
+/* what changes when a loop's answer comes or is let go */
+export const loopLast = () => LS.last;
+export const loopGen = () => LS.busy + '.' + LS.gen + '.' + LS.n;
 /* where the loop's solve stands, for the steady solve's key */
 export function loopState(lkey) {
   if (LS.busy) return '|open';
@@ -482,9 +485,11 @@ export function loopState(lkey) {
 const flat = (v, unit) => { const S = ELEC_IN.zero(unit || 'V'); S.dc = v; return S; };
 const offOf = el => clamp(el.voff, el.vmin, el.vmax);
 /* each servo's output, for the steady solve: at its offset in the open bench, else where its loop left it */
+/* a loop still at work for a bench that has none (another was opened, or its servo unwired) is dropped: no one waits for it */
+export function loopLeft() { if (LS.asked && !LS.busy && !STUDY.step && !loopSystem()) { LS.asked = null; hooks.fwDrop('loop'); } }
 export function loopSeeds(lkey) {
   const M = new Map(), Sys = lkey ? loopSystem() : null;
-  if (!Sys) { if (!LS.busy) LS.last = null; return M; }
+  if (!Sys) { if (!LS.busy) LS.last = null; loopLeft(); return M; }
   if (LS.told && !LS.busy && LS.told.key === lkey) return seedsOf(Sys, LS.told.R);
   if (!LS.busy) LS.last = lkey;
   if (LS.busy) { for (const S of Sys.servos) M.set(S.id, { S: flat(offOf(S)), notes: [] }); return M; }
@@ -572,7 +577,7 @@ export function loopTake(o) { if (o) keepLoop(ownCounts() + o.said, o.R); }
 /* (a step is not shown by an answer of another bench, as the page shows its own bench meanwhile: worked out there) */
 export function loopStep() { if (LS.told && LS.told.old) LS.told = null; }
 export function loopTold(q) { LS.told = q ? Object.assign({ key: q.rest ? '' : ELEC_IN.loopKey() }, q) : null; }
-function keepLoop(lkey, R) { LS.cache.set(lkey, R); if (LS.cache.size > LOOP_KEEP) LS.cache.delete(LS.cache.keys().next().value); }
+function keepLoop(lkey, R) { LS.n++; LS.cache.set(lkey, R); if (LS.cache.size > LOOP_KEEP) LS.cache.delete(LS.cache.keys().next().value); }
 /* A new request for the loop drops the one being solved for the bench as it was: right for an edit, but a sweep playing
    changes the bench quicker than a loop is solved, and none would ever be finished. So while one plays, or where the last
    took under LOOP_WAIT, the one at work is let finish, and the next asked for as its answer comes (the panel then reads

@@ -39,6 +39,8 @@ import { checkpoint, checkpointWith, dropStep, selectEl, snapshot, switchTab } f
 import { modPanel } from '../io/mods.js';
 import { h } from '../../../shared/ui/dom.js';
 import { TEST_MODE } from '../../../shared/core/runtime.js';
+import { sayText, setProp } from './say.js';
+import { asOne } from '../engines/one-look.js';
 
 /* ==========================================================================
    Properties panel
@@ -98,7 +100,7 @@ export function throttle(fn, ms = 200) {
 export function helpLine(short, long, cls, style) {
   const more = h('span', { class: 'rt-helpmore', hidden: '' }, ' ', ...(Array.isArray(long) ? long : [long]));
   const btn = h('button', { type: 'button', class: 'rt-helpbtn', 'aria-expanded': 'false', 'aria-label': 'More about this', title: 'More about this',
-    onclick: () => { const open = more.hidden; more.hidden = !open; btn.setAttribute('aria-expanded', String(open)); } }, '\u24d8');
+    onclick: () => { const open = more.hidden; setProp(more, 'hidden', !open); btn.setAttribute('aria-expanded', String(open)); } }, '\u24d8');
   return h('p', { class: cls || 'rt-lsub', ...(style ? { style } : {}) }, ...(Array.isArray(short) ? short : [short]), ' ', btn, more);
 }
 /* settings two to a row, each its name over it (a part's panel: the lens's, the source's); an odd one out keeps its
@@ -129,19 +131,19 @@ let boxNoteTimer = 0;
 export function boxNote(inp, text, at) {
   let n = document.getElementById('boxNote');
   clearTimeout(boxNoteTimer);
-  if (!text) { if (n) n.hidden = true; return; }
+  if (!text) { if (n) setProp(n, 'hidden', true); return; }
   if (!n) {
     n = h('div', { id: 'boxNote', class: 'rt-boxnote', role: 'status' });
-    document.addEventListener('pointerdown', () => { n.hidden = true; }, true);
+    document.addEventListener('pointerdown', () => { setProp(n, 'hidden', true); }, true);
   }
   const host = inp.closest('dialog') || document.body, r = at || inp.getBoundingClientRect();
   if (n.parentNode !== host) host.append(n);
-  n.textContent = text; n.hidden = false;
+  sayText(n, text); setProp(n, 'hidden', false);
   // over the box, its right edge on the box's: the box below is the next one typed in
   const b = n.getBoundingClientRect(), up = r.top - b.height - 4;
   n.style.left = Math.max(8, Math.min(r.right - b.width, window.innerWidth - b.width - 8)) + 'px';
   n.style.top = (up < 8 ? r.bottom + 4 : up) + 'px';
-  boxNoteTimer = setTimeout(() => { n.hidden = true; }, 7000);
+  boxNoteTimer = setTimeout(() => { setProp(n, 'hidden', true); }, 7000);
 }
 /* what was typed in a number box, read whole or not at all: { v } or { why }. A comma is never guessed at: it is a
    decimal point to some and a thousands mark to others */
@@ -400,8 +402,8 @@ export function readRow(r) {
   const v = h('span', { class: 'rt-pt-val' }), u = h('span', { class: 'rt-pt-unit' }, r.unit || ''), row = h('div', { class: 'rt-pt-row derived', title: r.title }, h('span', { class: 'rt-pt-name' }, r.name), v, u, h('span'));
   bindSync(v, () => {
     const t = r.read(), m = r.unit || t === null || t === undefined ? null : /^(\S+) (\S+)$/.exec(String(t));
-    v.textContent = m ? m[1] : t; if (!r.unit) u.textContent = m ? m[2] : '';
-    row.hidden = t === null || t === undefined || t === '';
+    sayText(v, m ? m[1] : t); if (!r.unit) sayText(u, m ? m[2] : '');
+    setProp(row, 'hidden', t === null || t === undefined || t === '');
   });
   return row;
 }
@@ -511,7 +513,7 @@ function tabulate(root, el) {
     const m = w || (lone ? UNIT_IN_LABEL.exec(lab.textContent) : null);
     if (ctl.inputMode === 'decimal') fitBox(ctl);
     if (!ctl.dataset.path && !m) { f.classList.add('rt-pt-text'); shorten(lab, lab); return; }
-    if (m) { const whole = lab.textContent; lab.textContent = m[1]; lab.append(h('span', { class: 'rt-sr' }, whole.slice(m[1].length))); }
+    if (m) { const whole = lab.textContent; sayText(lab, m[1]); lab.append(h('span', { class: 'rt-sr' }, whole.slice(m[1].length))); }
     f.append(h('span', { class: 'rt-pt-unit' }, m ? m[2] : ''));
     if (!m) shorten(lab, lab);
     if (fresh && ctl.dataset.path) bindSync(f, () => { let d; try { d = getPath(fresh, ctl.dataset.path); } catch (err) { d = NaN; } f.classList.toggle('dflt', same(getPath(el, ctl.dataset.path), d)); });
@@ -552,7 +554,7 @@ export function sweepPlay(el, path, label, icon) {      // (icon: a small one, a
   btn.addEventListener('click', () => isPlaying(el, path) ? pauseByHand(el, path) : rendering() ? sweepJob.cancel() : play(el, path));
   bindSync(btn, () => {
     const on = isPlaying(el, path);
-    btn.textContent = icon ? (on ? '\u275a\u275a' : rendering() ? '\u00d7' : '\u25b6') : on ? 'Pause' : rendering() ? 'Cancel' : 'Play';
+    sayText(btn, icon ? (on ? '\u275a\u275a' : rendering() ? '\u00d7' : '\u25b6') : on ? 'Pause' : rendering() ? 'Cancel' : 'Play');
     if (icon) btn.title = on ? 'Pause' : rendering() ? 'Cancel' : 'Play';
     btn.setAttribute('aria-pressed', on ? 'true' : 'false');
     btn.setAttribute('aria-label', (on ? 'Pause ' : 'Play ') + label + ' sweep');
@@ -617,7 +619,8 @@ export function routeField(F) {
   return selectField('Route', [['curved', 'Curved'], ['square', 'Square (as in a schematic)']], () => F.route === 'square' ? 'square' : 'curved',
     v => { if (v === 'square') F.route = 'square'; else delete F.route; F.path = []; delete F.ta; delete F.tb; }, { wide: true });
 }
-export function syncPanel() {
+export const syncPanel = () => asOne(syncNow);
+function syncNow() {
   // skip the input the person is typing in or dragging; buttons always refresh
   // (the Bench panel too: its list of sweeps has their play buttons)
   for (const box of new Set([mainPanel, benchBox, ...pinBoxes.values(), document.getElementById('swPlayList'), document.getElementById('swDriveList')])) if (box)
@@ -841,7 +844,7 @@ export function renderPanel() {
   const item = document.getElementById('btnShowPanel');
   if (item) item.setAttribute('aria-checked', panelsOut() ? 'true' : 'false');
   const back = document.getElementById('btnPanelsBack');
-  if (back) back.hidden = !hidBy || phone;                  // (a phone has the handle at the bench's foot)
+  if (back) setProp(back, 'hidden', !hidBy || phone);                  // (a phone has the handle at the bench's foot)
 }
 /* the tab on the bench's left edge: the Bench panel brought out or put away, the selection left as it is (on a phone,
    where one sheet shows either, the selection put down to show the bench's) */
@@ -1123,7 +1126,7 @@ function renderPanelBody(el) {
   const asm = assumedBox(el);
   if (asm) panel.append(asm);
   if (!onSub) {
-    const nameF = textField('Name', () => el.name, v => { el.name = v; el.named = true; title.firstChild.textContent = v; }, { wide: true });
+    const nameF = textField('Name', () => el.name, v => { el.name = v; el.named = true; sayText(title.firstChild, v); }, { wide: true });
     if (asTable) {
       nameF.className = 'rt-pt-row rt-pt-text rt-part-name-row';
       nameF.querySelector('label').className = 'rt-pt-name';
@@ -1131,10 +1134,10 @@ function renderPanelBody(el) {
     } else panel.append(h('div', { class: 'rt-rows' }, nameF));
   }
   // (and a name that states a value follows it, namesFollow)
-  bindSync(title.firstChild, () => { title.firstChild.textContent = el.name; });
+  bindSync(title.firstChild, () => sayText(title.firstChild, el.name));
   // what it reads now, in one line (a detector's mW, a screen's spot, a lens's focal length), kept up to date
   const head = h('p', { class: 'rt-headline', 'aria-live': 'polite' });
-  bindSync(head, () => { const t = hooks.partHeadline(el); head.textContent = t; head.hidden = !t; });
+  bindSync(head, () => { const t = hooks.partHeadline(el); sayText(head, t); setProp(head, 'hidden', !t); });
   panel.append(head);
   // a lens, mirror or window on its own: straight into lens design, right under its name
   const dz = panel === mainPanel && !el.retro ? designOneRow(el) : null;   // (a corner cube is three mirrors, not a surface of a lens design)

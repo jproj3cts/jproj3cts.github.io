@@ -30,13 +30,13 @@ import { meshHull, parseSTL } from '../core/stl.js';
 import { meshTopView } from '../core/topview.js';
 import { compileMaskExpr, maskFns } from '../core/mask.js';
 import {
-  lastTrace, lastTraceKey, lastTraceMs, setLastTraceKey, traceCount, traceTaken, traceKeyNow, traceScene, setTraceStoreTest,
+  lastTrace, lastTraceKey, lastTraceMs, setLastTraceKey, keyCuts, keyRight, openWorked, traceCount, traceTaken, traceKeyNow, traceScene, setTraceStoreTest,
   traceStore, traceStoreHits, sourceMw
 } from '../engines/trace.js';
 import { worldBox,
   beamPowerShare, benchStyleShown, bez, byPowerOn, fibreSegs, powerFade, powerTop, rayDensity, rayLegs,
   rayPowerShare, rayTops, handlePos, baseHandlePos, hornShape, requestRender, resize, segPlanes, selection,
-  setSelection, sx, sy, toScr, wireRender, lightLayer, drawCount, bodiesMade, otherHalf
+  setSelection, sx, sy, toScr, wireRender, lightLayer, drawCount, bodiesMade, otherHalves
 } from './render.js';
 import { hitTest, wirePointer } from './pointer.js';
 import { getPath, setParam } from '../state/params.js';
@@ -59,7 +59,8 @@ import { MATE3D_API, wireMate3d } from './mate3d.js';
 import { INST } from './instruments.js';
 import { ELEC_UI } from './elec.js';
 import { drivesHeld, drivesPause, drivesPlayAll, drivesPlaying, setView, wireDrives } from './drives.js';
-import { ELEC } from '../engines/elec.js';
+import { ELEC, MEAN } from '../engines/elec.js';
+import { LOOK } from '../engines/one-look.js';
 import { METRICS, metricRaw, optimise, optimiseMany, scanGen, scanSweep, sensitivity, updateSweepButtons, partHeadline } from './optimise.js';
 import { forgetTabsLeft, panelsAsked, pinBoxes, pins, renderPanel, renderPanelsRound, setPins, syncPanel, togglePin, wireNumbers, viewState, vs, wirePanelSweeps } from './panel.js';
 import { portPower } from './panels.js';
@@ -88,7 +89,7 @@ import {
   addElement, alignEls, changed, clipOf, fitView, markUnsaved, unsaved, measureLabels, measureOpl, measureSnap, pasteClip, rotateEls,
   toast, updateUndoButtons, wireActions
 } from './actions.js';
-import { addBench, adoptBench, renderBenchTabs, switchTab, undo, redo, checkpoint } from './tabs.js';
+import { addBench, adoptBench, renderBenchTabs, switchTab, undo, redo, checkpoint, selectEl } from './tabs.js';
 import { layoutSvg, recordLayout } from '../io/layout.js';
 import { AI_ANGLE, AI_FIELDS, AI_WHAT, aiFieldsOf, aiGuideText, docsParams } from '../io/guide.js';
 import {
@@ -304,6 +305,13 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     // (tests) whether the workers are still in use: one that failed is given up on, and the page does its work from then on
     workersOk() { return { field: !FW.failed, render: !SW.failed, scatter: !scatWork.failed, trace: !TW.failed }; },
     sweepAudit(opts) { return sweepAudit(opts); },
+    // (tests) the work done so far, counted: parts written out for the trace's key, openings worked out, what one look took
+    // again as it was and what it had to make, the bench traced at its drives' means, traces, pictures. check: every answer
+    // a look keeps is worked out afresh too, and those that were not the same are named (wrong)
+    work(check) {
+      if (check !== undefined) { LOOK.check = !!check; LOOK.wrong.length = 0; }
+      return { cuts: keyCuts, openings: openWorked, again: LOOK.hits, made: LOOK.made, wrong: LOOK.wrong.slice(), means: MEAN.traced, traces: traceCount, pictures: drawCount, keyRight: keyRight() };
+    },
     // (tests) the value a sweep is at on step i of n of its cycle
     sweepStepValue(name, path, i, n) { const sw = this.byName(name).sweeps[path]; return stepValue(sw, i, n, 1 / sw.freq); },
     // (tests) a sweep's settings changed as its panel changes them: { steps, min, max, wave, phase, freq }
@@ -355,6 +363,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     powerShown(beams) {
       const top = byPowerOn() ? powerTop(lastTrace, project.tab) : 0;
       if (!top) return null;
+      const otherHalf = otherHalves();
       // (or each beam segment's, where it starts: { x0, y0, f })
       if (beams) return (lastTrace.beams || []).filter(b => b.bench === project.tab && !b.fan && !otherHalf(b)).map(b => ({ x0: b.x0, y0: b.y0, f: powerFade(beamPowerShare(b, lastTrace, top)) }));
       const out = {}, tops = rayTops(lastTrace.rays, project.tab), put = (id, f) => { out[id] = Math.max(out[id] || 0, f); };
@@ -561,6 +570,8 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     // a photodiode's oscilloscope trace at a time span (0: by itself), as its CSV's columns
     scope(name, span, mode) { const el = this.byName(name), cv = document.createElement('canvas'); INST.scope(cv, [{ S: pdInstSignal(el), key: el.id, name: 'output' }], { mode: mode || 'normal', span, ch: [{ vdiv: 0, off: 0 }] }, el.name); const D = cv._csv; return { cols: D.cols, rows: typeof D.rows === 'function' ? D.rows() : D.rows }; },
     beamAt,
+    // (tests) a part picked as in the Bench panel's list
+    pickEl(name) { selectEl(this.byName(name)); },
     // a photodiode's own Spectrum view: its tones as drawn (f, dB at their rms level)
     pdSpectrum(name) { const el = this.byName(name), cv = document.createElement('canvas'); return INST.spectrum(cv, pdInstSignal(el), vs(el).spec || { scale: 'linear', rbw: 1000 }, el.name).tones; },
     // a swept setting stepped through its range: [{ v, raw }] (Sweeps › Scan)

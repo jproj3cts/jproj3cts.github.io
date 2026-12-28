@@ -9,6 +9,7 @@ import { V } from '../../state/project.js';
 import { bindSync, helpLine, panel, propTable, renderPanel, vs } from '../panel.js';
 import { h } from '../../../../shared/ui/dom.js';
 import { drawAxes, plotArea, plotCsv, plotSaveRow } from '../plots.js';
+import { setProp } from '../say.js';
 
 /* CCD sensor on the page: drawn on the bench, picked by the pointer, edited in its panel. What it is: parts/ccd.js; the
    light on its pixels: engines/ccd.js; its chain from watts to counts: core/ccd.js */
@@ -97,7 +98,7 @@ function ccdFrameSection(el) {
   let sig = '', shown = null;
   bindSync(cv, () => {
     const { C, busy: b } = ccdReadLater(el);
-    busy.hidden = !b;
+    setProp(busy, 'hidden', !b);
     if (!C) return;
     const r = [];
     if (!(C.mW > 0)) r.push(['Light', 'None on its pixels']);

@@ -443,6 +443,7 @@ export const INST = (() => {
     c.lineWidth = 1.8;
     for (const t of tones) {
       const x = X(t.f), base = S.psd ? dB(ELEC.psdAt(S, t.f) * rbw) : lo;
+      if (t.db <= base) continue;             // (under the noise, where no analyser shows it; it is in the numbers behind the plot)
       c.strokeStyle = t.incoh ? CH[1] + '80' : CH[1];
       c.beginPath(); c.moveTo(x, Y(Math.max(base, lo))); c.lineTo(x, Y(t.db)); c.stroke();
     }

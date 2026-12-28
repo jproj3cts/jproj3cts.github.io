@@ -880,7 +880,7 @@ export function tick(t) {
   const step = Math.min(...[...playing.values()].map(p => { const e = getEl(p.id), s = e && e.sweeps && e.sweeps[p.path]; return s && s.freq > 0 ? 1 / (fieldFramesOf(s) * s.freq) : Infinity; }));
   const dt = animLast === null ? 0 : Math.min(Math.max(0.1, isFinite(step) ? step / CLOCK.rate : 0), (t - animLast) / 1000), last = animLast, from = clockT;
   setAnimLast(t);
-  setClockT(clockT + (dt));
+  setClockT(clockT + dt, true);
   // with the field rendered ahead for exactly what is playing, step between its samples
   let tq = sweepT();
   const P = renderedPeriod();
@@ -936,6 +936,7 @@ export function tick(t) {
   // (a step said to be in and traced here all the same is not this bench's: no more is made of the steps ahead)
   // (nor is a slow bench's traced here, where the worker can: its parts are drawn where the step has them, its light a trace later)
   if (moved) {
+    CLOCK.step = clockT; CLOCK.swept = performance.now();      // (the drives at this step's moment, till the next)
     if (traceWaits()) tracesLeft();
     else { const c = traceCount; traceScene(); if (traceCount !== c && !tracedHere()) tracesStop(); }
     syncPanel(); renderNow();

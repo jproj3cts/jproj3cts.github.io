@@ -11,6 +11,7 @@ import { setParam } from '../../state/params.js';
 import { fmtNum } from '../../core/format.js';
 import { fibreBody, portsOfOptic } from '../../engines/fibre.js';
 import { anyPulse, pulseSection, pulseSectionEmpty, readoutBox } from '../panels.js';
+import { sayText } from '../say.js';
 
 /* Fibre on the page: drawn on the bench, picked by the pointer, edited in its panel. What it is: parts/fibre.js */
 
@@ -58,7 +59,7 @@ function fibrePanel(el) {
   if (el.coll > 0 && !el.mm) {
     // the beam it sends out, as the focal length is edited: lambda f / (pi w) at 1550 nm
     const note = h('p', { class: 'note', style: 'margin-top:0.3rem' });
-    bindSync(note, () => { note.textContent = 'Collimated beam out: 1/e\u00b2 radius ' + (+(1550e-6 * el.coll / (Math.PI * fibreMode(el.core, el.na, 1550).w)).toPrecision(3)) + ' mm at 1550 nm.'; });
+    bindSync(note, () => { sayText(note, 'Collimated beam out: 1/e\u00b2 radius ' + (+(1550e-6 * el.coll / (Math.PI * fibreMode(el.core, el.na, 1550).w)).toPrecision(3)) + ' mm at 1550 nm.'); });
     panel.append(note);
   }
   // the light it sends out, as a source's: its ray fan and its Gaussian beam (both always; the bench's Light turns them off)

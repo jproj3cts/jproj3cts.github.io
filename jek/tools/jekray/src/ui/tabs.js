@@ -10,7 +10,7 @@ import {
 import { getEl, loadProject, selected } from '../state/elements.js';
 import { normMates } from '../core/mates.js';
 import { benchName, curBench, ensureBenches, onTab } from '../state/tabs.js';
-import { requestRender, setSelection, tabView } from './render.js';
+import { requestRender, setSelection, setSelFibreId, tabView } from './render.js';
 import { drivesRest } from '../state/clock.js';
 import { benchToSave, restParts, stopAll, sweepBenchEdited, sweepsBegan, sweepsCarry, sweepsThrough } from './sweeps.js';
 import { stopSweepsFor } from './optimise.js';
@@ -44,7 +44,7 @@ export function switchTab(id) {
 /* select an element, going to its tab first */
 export function selectEl(el) {
   if (!el) return;
-  extraSel.clear();
+  extraSel.clear(); setSelFibreId(null);            // (a fibre or wire picked before is not any more)
   if (!onTab(el)) switchTab(el.bench);
   selectOne(el.id); renderPanel(); requestRender();
 }

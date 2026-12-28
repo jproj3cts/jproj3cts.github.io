@@ -1139,6 +1139,8 @@ function renderPanelBody(el) {
   const head = h('p', { class: 'rt-headline', 'aria-live': 'polite' });
   bindSync(head, () => { const t = hooks.partHeadline(el); sayText(head, t); setProp(head, 'hidden', !t); });
   panel.append(head);
+  if (el.type === 'elec' && el.kind === 'servo') ELEC_UI.servoHead(el, head);               // ("Watch it lock" beside it)
+  ELEC_UI.ownDrive(el);
   // a lens, mirror or window on its own: straight into lens design, right under its name
   const dz = panel === mainPanel && !el.retro ? designOneRow(el) : null;   // (a corner cube is three mirrors, not a surface of a lens design)
   // (in a table panel it goes with the part's other actions, at the foot)

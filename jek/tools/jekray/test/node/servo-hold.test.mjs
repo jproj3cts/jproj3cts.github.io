@@ -21,7 +21,7 @@ const open = (elements, fibres, bench) => {
   loadProject(bench || { format: 'jekray', version: 1, name: 't', ghosts: false, light: { rays: false, envelope: true, field: false }, elements, fibres });
   TRACE.setLastTraceKey(null); TRACE.traceScene(); solve();
   const S = getEl('servo'), L = loopOf(S), rows = ELEC.readout(S)[0];
-  return { L, lock: rows.filter(r => /^Lock/.test(r[0])).map(r => r[1]).join(), notes: rows.filter(r => r[0] === 'Note').map(r => r[1]).join(' | ') };
+  return { L, says: partHeadline(S), lock: rows.filter(r => /^Lock/.test(r[0])).map(r => r[1]).join(), notes: rows.filter(r => r[0] === 'Note').map(r => r[1]).join(' | ') };
 };
 /* a Michelson interferometer held on the side of its fringe at 1.26 V by a mirror on a piezo of 20 nm a volt */
 const mirror = (id, name, x, y, angle, o) => ({ id, type: 'mirror', name, x, y, angle, length: 25.4, ...o });
@@ -31,6 +31,26 @@ const michelson = (servo, { more = [], w = round, pd = {}, k = 20 } = {}) => ope
   { id: 'bs', type: 'cube', name: 'BS', x: 0, y: 0, angle: 0, size: 12.7, mode: 'npbs', reflect: 50 }, mirror('m1', 'Mirror 1', 25, 0, 180, { piezo: true, piezoK: k }), mirror('m2', 'Mirror 2', 0, 25, 270),
   { id: 'pd', type: 'detector', name: 'Detector 1', x: 0, y: -40, angle: 90, length: 3.6, gain: 10000, ...pd }, E('servo', 'servo', { tsim: 0.05, ...servo }), E('dc', 'dc', { v: 1.26 }), ...more], wires(w));
 const wall = x => ({ id: 'wall', type: 'screen', name: 'Card', x, y: 0, angle: 180, length: 20 });
+
+/* the line at the top of the servo's panel: the same judgement in a few words (engines/elec.js servoSays) */
+const line = () => partHeadline(getEl('servo'));
+test('a servo\u2019s panel says in its first line whether the loop holds, and how far off it is', () => {
+  // (no integrator: what its loop gain leaves of the error, not nothing)
+  const { L } = michelson({ ki: 0, kp: 5 }), said = /^Holding: error (.*) mV$/.exec(line());
+  assert.ok(said, line()); assert.ok(Math.abs(+said[1].replace('\u2212', '-') - L.e * 1e3) <= Math.abs(L.e) * 51, line() + ' for ' + L.e);
+  assert.equal(michelson({ vmin: -0.01, vmax: 0.01 }).L.hold.kind, 'rail'); assert.equal(line(), 'Not holding: at the end of its range');
+  assert.equal(michelson({}, { more: [wall(-60)] }).L.hold.kind, 'none'); assert.equal(line(), 'Not holding: no error signal');
+  michelson({ kp: 0, ki: 0 }); assert.equal(line(), 'Not holding: its gains are all 0');
+  michelson({ kp: 0, ki: 0, lock: 'off' }); assert.equal(line(), 'Open: its output stands at its offset');
+  michelson({}, { w: [['pd', 0, 'servo', 0]] }); assert.equal(line(), '', 'round no loop there is nothing to say');
+});
+test('a loop that swings says that it oscillates, one another drive moves how far its error goes', () => {
+  const say = () => partHeadline(getEl('S')), load = f => { loadProject(JSON.parse(readFileSync(f, 'utf8'))); TRACE.setLastTraceKey(null); TRACE.traceScene(); solve(); };
+  load(new URL('../usersim/files/power-lock-ringing.jekray', import.meta.url));
+  assert.match(say(), /^Oscillating at 1\.4\d* kHz, 100 mV either way on its output$/); assert.equal(loopOf(getEl('S')).hold.kind, 'osc');
+  load(new URL('../usersim/files/power-lock.jekray', import.meta.url));
+  assert.match(say(), /^Holding: error \u00b1480 \u00b5V$/);
+});
 
 test('a loop that holds says nothing against itself, and its slope is the fringe\u2019s', () => {
   const { L, lock } = michelson({});
@@ -80,11 +100,26 @@ test('a mixer given two frequencies brings down no steady error: the loop says s
   assert.match(off.notes, /Mixer has from the light is at 1 MHz, the drive of Modulator, and Osc is at 1\.25 MHz: what it brings down goes round at 250 kHz/);
 });
 
-test('the Pound-Drever-Hall example with only its modulator moved to 25 MHz is not locked', () => {
-  const at = fm => { const d = JSON.parse(readFileSync(new URL('../../../demos/pdh-lock.jekray', import.meta.url), 'utf8')); const el = id => d.elements.find(e => e.id === id); el('eom-20-mhz').fm = fm; Object.assign(el('servo'), { ki: 200000, tsim: 1e-3 }); return open(null, null, d); };
-  const off = at(25), c = off.L.cavs[0];
+/* the Pound-Drever-Hall example: one oscillator wired to its modulator and its mixer. own: as it was, the modulator on a drive of
+   its own (whose sign is a generator's the other way, engines/loop.js, so the servo's too) with the oscillator on the mixer alone */
+const pdh = ({ own, f = 20, quiet } = {}) => {
+  const d = JSON.parse(readFileSync(new URL('../../../demos/pdh-lock.jekray', import.meta.url), 'utf8')), el = id => d.elements.find(e => e.id === id);
+  Object.assign(el('servo'), { ki: 200000, tsim: 1e-3 }); el('oscillator').f = f * 1e6; if (quiet) el('laser-frequency-noise').psd = 0;
+  if (own) { d.fibres = d.fibres.filter(F => F.b[0] !== 'eom'); Object.assign(el('eom'), { fm: own, beta: 1.08 }); el('servo').sign = -1; }
+  return open(null, null, d);
+};
+test('a Pound-Drever-Hall lock with its modulator at 25 MHz and its mixer\u2019s oscillator at 20 MHz is not locked', () => {
+  const off = pdh({ own: 25 }), c = off.L.cavs[0];
   assert.ok(Math.abs(c.off) < c.linewidth, 'left within a linewidth, by chance');
-  assert.match(off.lock, /^Not locked: there is no error signal/);
+  assert.match(off.lock, /^Not locked: there is no error signal/); assert.equal(off.says, 'Not holding: no error signal');
   assert.match(off.notes, /25 MHz.*20 MHz.*Set the two to one frequency/);
-  assert.equal(at(20).lock, 'Locked');
+});
+
+test('the Pound-Drever-Hall example\u2019s one oscillator locks it as a drive of the modulator\u2019s own at that frequency does, and at another frequency still', () => {
+  const old = pdh({ own: 20, quiet: true }), was = old.L, now = pdh({ quiet: true }), L = now.L;
+  // (its depth pi 1 V / 2.909 V = 1.07995 rad for 1.08)
+  for (const k of ['fu', 'pm', 'slope']) assert.ok(Math.abs(L[k] / was[k] - 1) < 1e-4, k + ': ' + L[k] + ' for ' + was[k]);
+  assert.ok(Math.abs(L.u - was.u) < 1e-6 && Math.abs(L.cavs[0].off - was.cavs[0].off) < 1, [L.u, was.u, L.cavs[0].off, was.cavs[0].off].join());
+  assert.equal(old.lock, 'Locked'); assert.equal(now.lock, 'Locked');
+  const other = pdh({ f: 25, quiet: true }); assert.equal(other.lock, 'Locked'); assert.match(other.says, /^Holding: error /);
 });

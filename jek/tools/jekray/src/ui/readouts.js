@@ -343,7 +343,8 @@ export function updateReadoutsIn(container, el) {
       if (el.balanced && net && !(M && !M.pending)) { const net = netOnShow(), a = netPower(net.pd.get(el.id), net.keys), b = netPower(net.pd.get(el.id + '~'), net.keys); rows.unshift(['On in +, in \u2212', fmtMw(a) + ', ' + fmtMw(b)]); }
       if (net && net.pending) rows.forEach(r => { r[2] = true; });
       const late = net && net.pending || !!(M && M.pending);
-      if (M && M.refused) rows.unshift(['Drives', 'the light through them is not worked out: ' + M.refused]);
+      if (M && M.apart) { /* (said at the top of the panel) */ }
+      else if (M && M.refused) rows.unshift(['Drives', 'the light through them is not worked out: ' + M.refused]);
       else rows.unshift(...(late ? [LATE_ROW] : []), ...lateRows(late, [[(el.balanced ? 'Optical power, + less \u2212' : 'Optical power') + of, fmtMw(mw)], ...swingRow(on && !on.now && on.span.mw, fmtMw), ['Responsivity', (+R.toPrecision(3)) + ' A/W' + (el.material === 'custom' ? '' : ', at ' + (+fibrePdNm(el).toFixed(1)) + ' nm')],
         ['Photocurrent' + of, (+mA.toPrecision(4)) + ' mA'],
         ...(el.diode ? (N ? [['Noise', f(Math.sqrt(N.i2) * 1e9) + ' nA rms']] : []) : [['Output' + of, V === null ? 'not worked out: ' + on.why : (+Math.min(V, el.vmax).toPrecision(4)) + ' V' + (V > el.vmax || on && on.sat ? ', at its limit' : '')], ...swingRow(on && !on.now && on.span.V, v => f(v) + ' V'), ...(N ? [['Noise', f(N.V * 1e3) + ' mV rms']] : [])]),
@@ -415,7 +416,7 @@ export function updateReadoutsIn(container, el) {
     const L = loopReading(el), looped = L && L.pending ? [['Servo\u2019s loop', 'being worked out\u2026']] : [], late = r.pending || looped.length > 0;
     if (r.refused) parts = [[['Not read', r.refused]], 'What a detector reads follows the bench\u2019s light model (Settings \u203a Light).'];
     else parts = [[...(twisted && lightMode() === 'gauss' ? [twistNote] : []), ['Read from', model + (r.pending ? ', being worked out\u2026' : '')],
-      ...looped, ...lateRows(late, [...(r.off && !isFinite(r.mw) ? [['Drives', 'the light through them is not worked out: ' + r.off]] : [['Optical power' + of, r.pending && !(r.mw > 0) ? '\u2014' : fmtMw(r.mw) + countedFrom(countedRays(el))], ...swingRow(r.span && r.span.mw, fmtMw)])]), ...cavityRow(el), ...(r.mw > 0 || r.pending ? [] : floorRow(el)),
+      ...looped, ...lateRows(late, [...(r.apart ? [] : r.off && !isFinite(r.mw) ? [['Drives', 'the light through them is not worked out: ' + r.off]] : [['Optical power' + of, r.pending && !(r.mw > 0) ? '\u2014' : fmtMw(r.mw) + countedFrom(countedRays(el))], ...swingRow(r.span && r.span.mw, fmtMw)])]), ...cavityRow(el), ...(r.mw > 0 || r.pending ? [] : floorRow(el)),
       ...(r.scat ? [['Scattered light', fmtMw(r.scat.mw - r.scat.cross) + ' from a particle' + (Math.abs(r.scat.cross) > 0 ? '; its interference with the beam ' + (r.scat.cross < 0 ? 'takes ' : 'adds ') + fmtMw(Math.abs(r.scat.cross)) : '')]] : []),
       ...lateRows(late, r.qpd ? qpdRows(r.qpd, f) : []),
       r.mw > 0 ? ['Responsivity', (+(r.mA / r.mw).toPrecision(3)) + ' A/W, for the light arriving'] : ['Responsivity at ' + nm + ' nm', (+responsivity(el, nm).toPrecision(3)) + ' A/W'],

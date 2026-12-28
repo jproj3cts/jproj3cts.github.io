@@ -9636,6 +9636,63 @@ const TESTS = [
     },
   },
   {
+    name: 'A servo’s panel says in one line whether it holds, with Watch it lock beside it, and Slow motion follows its lock first while it is selected',
+    why: 'a 1 mW laser held to 0.4 mW by a servo, a 0.5 Hz generator on a modulator in its beam: the line under the servo’s name reads “Holding: error …”; Watch it lock goes to Slow motion on the lock from the servo engaging; with the servo selected Slow motion takes the lock, with the photodetector selected the generator, and a drive chosen by hand stays; a set point out of reach reads “Not holding: at the end of its range”, and Loop on Open “Open”, with no button (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const doc = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), w = (a, i, b, j) => ({ a: [a, i], b: [b, j], wire: true });
+      const line = () => (doc.querySelector('#panel .rt-headline') || {}).textContent, btn = () => [...doc.querySelectorAll('#panel button')].find(b => b.textContent === 'Watch it lock' && !b.hidden), follows = () => doc.querySelector('.rt-viewswitch select').value;
+      const bench = () => ({ format: 'jekray', version: 1, name: 't', light: { rays: false, envelope: true, field: false, scale: 'lin' }, elements: [
+          { type: 'source', id: 'L', name: 'Laser', x: -100, y: 0, angle: 0, gauss: true, w0: 1, z0: 50, wavelength: 1064, pol: 's', power: 1, ext: true, modk: 100 },
+          { type: 'eom', id: 'E', name: 'Modulator', x: 0, y: 0, angle: 0, length: 10, emode: 'amplitude', vpi: 5, bias: 0, beta: 0 },
+          { type: 'detector', id: 'P', name: 'PD', x: 100, y: 0, angle: 180, length: 10, material: 'custom', resp: 1, gain: 1000, bandwidth: 1000 },
+          { type: 'elec', kind: 'sig', id: 'G', name: 'Generator', x: 0, y: 130, f: 0.5, amp: 0.3, wave: 'sine' },
+          { type: 'elec', kind: 'servo', id: 'S', name: 'Servo', x: 0, y: 60, angle: 0, sign: -1, sp: 0.4, ilim: 10, bw: 1e8, kp: 0.5, ki: 600, tsim: 0.05 }], fibres: [w('P', 0, 'S', 0), w('S', 2, 'L', 0), w('G', 0, 'E', 0)] });
+      try {
+        J.load(bench());
+        J.select('Servo'); await wait(300);
+        const said = line(), holds = /^Holding: error /.test(said), there = !!btn();
+        if (there) btn().click(); await wait(200);
+        const T = J.timeNow(), watched = T.view === 'slow' && !T.held && follows() === 'lock' && T.at < 0.02;
+        J.timeView('steady'); J.timeView('slow'); await wait(100); const lock = follows() === 'lock';
+        J.timeView('steady'); J.select('PD'); await wait(100);
+        const sel = doc.querySelector('.rt-viewswitch select');
+        sel.value = [...sel.options].find(o => o.value !== 'lock').value; sel.dispatchEvent(new Event('change')); J.timeView('steady'); J.select('Servo'); J.timeView('slow'); await wait(100); const chosen = follows() !== 'lock';
+        J.timeView('steady'); J.load(bench()); J.select('PD'); await wait(200); J.timeView('slow'); await wait(100); const first = follows() !== 'lock'; J.timeView('steady');
+        J.select('Servo'); J.set('Servo', { sp: 3, vmin: -0.5, vmax: 0.5 }); await wait(400); const rail = line();
+        J.set('Servo', { lock: 'off' }); await wait(400); const open = line(), gone = !btn();
+        const ok = holds && there && watched && lock && chosen && first && rail === 'Not holding: at the end of its range' && /^Open/.test(open) && gone;
+        if (!ok) console.warn('servo line', JSON.stringify({ said, there, watched, T, lock, chosen, first, rail, open, gone }));
+        return ok ? 1 : 0;
+      } finally { J.timeView('steady'); }
+    },
+  },
+  {
+    name: 'A modulator with a signal wired to it says that its own drive acts too, and turns it off in one step',
+    why: 'a new electro-optic modulator on Amplitude (its own depth 1.08 rad at 20 MHz) with a 1 V, 1 Hz generator on mod: “Its own drive, 20 MHz, acts too” under its name; the 1 Hz on the photodetector is J0(1.08) = 0.729 of what it is once the button has set its depth to 0; Undo brings the drive and the line back; the same line on a fibre modulator at 1 GHz; none with no wire, and none on an acousto-optic modulator (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const doc = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), w = (a, i, b, j) => ({ a: [a, i], b: [b, j], wire: true });
+      const row = () => [...doc.querySelectorAll('#panel .rt-servohead')].find(r => !r.hidden), says = () => (row() ? row().querySelector('p').textContent : '');
+      const bench = wired => ({ format: 'jekray', version: 1, name: 't', light: { rays: false, envelope: true, field: false, scale: 'lin' }, elements: [
+        { type: 'source', id: 'L', name: 'Laser', x: -100, y: 0, angle: 0, gauss: true, w0: 0.3, z0: 100, wavelength: 1064, pol: 's', power: 1 },
+        { type: 'eom', id: 'E', name: 'Modulator', x: 0, y: 0, angle: 0, emode: 'amplitude' }, { type: 'aom', id: 'A', name: 'Cell', x: 0, y: 200, angle: 0 },
+        { type: 'detector', id: 'P', name: 'PD', x: 100, y: 0, angle: 180, length: 10, material: 'custom', resp: 1, gain: 1000, bandwidth: 1000 },
+        { type: 'fcomp', kind: 'eom', id: 'F', name: 'Fibre modulator', x: 0, y: -100, angle: 0 },
+        { type: 'elec', kind: 'sig', id: 'G', name: 'Generator', x: 0, y: 130, f: 1, amp: 1, offset: 1, wave: 'sine' }], fibres: wired ? [w('G', 0, 'E', 0), w('G', 0, 'F', 2), w('G', 0, 'A', 0)] : [] });
+      const tone = () => { const t = J.elec.signal('PD').tones.find(q => Math.abs(q.f - 1) < 1e-6); return t.amp; };
+      J.load(bench(false)); J.select('Modulator'); await wait(100); const none = says() === '';
+      J.load(bench(true)); J.select('Cell'); await wait(100); const cell = says() === '';
+      J.select('Fibre modulator'); await wait(100); const fibre = says();
+      J.select('Modulator'); await wait(200); const said = says(), was = tone();
+      row().querySelector('button').click(); await wait(200); const off = J.byName('Modulator').beta === 0 && says() === '', now = tone();
+      J.undo(); await wait(200); J.select('Modulator'); await wait(100); const back = J.byName('Modulator').beta === 1.08 && says() === said;
+      const ok = none && cell && /^Its own drive, \d+(\.\d+)? [MG]Hz, acts too$/.test(fibre) && said === 'Its own drive, 20 MHz, acts too' && off && back && Math.abs(was / now - 0.7288) < 2e-3;
+      if (!ok) console.warn('own drive', JSON.stringify({ none, cell, fibre, said, off, back, was, now }));
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'A sweep and a steering mirror’s slow drive share one clock: the field rendered ahead holds the mirror at each step’s own time',
     why: 'a beam’s waist swept at 0.25 Hz, shown as its field, off a mirror on a 0.5 Hz sine: the share of the rendered steps found again as it plays (none, while the mirror went by a clock of its own), the mirror seen at more than four places, and each place where the sine has it at one of the steps; then with the sweep paused the mirror still moves',
     want: 1, tol: 0, unit: '',
@@ -22902,6 +22959,21 @@ const TESTS = [
       for (let k = 0; k < 30; k++) { at.add(dc()); if (/worked out/.test(dc()) && [...D.querySelectorAll('#panel canvas')].some(c => c.getClientRects().length && +c.getAttribute('height') === 170)) plots++; await wait(100); }
       const ok = [...at].some(t => /being worked out/.test(t)) && ![...at].some(t => /^0 mW/.test(t)) && !plots;
       if (!ok) console.warn('signal tab', JSON.stringify({ at: [...at], plots }));
+      return ok ? 1 : 0;
+    }),
+  },
+  {
+    name: 'Drives that cannot be followed together are named once in the panel, with what to change (TB-38)',
+    why: 'three-tones: three generators at 1000, 1414.2 and 1732.05 Hz on three modulators that change each other’s light. The first line of the photodiode’s panel names them, and says it once in all of the panel; with the third at 1500 Hz it is gone (1 when so)',
+    want: 1, tol: 0, unit: '',
+    run: () => asReader(async ({ J, D, wait, until }) => {
+      const p = await (await fetch('jekray/test/usersim/files/three-tones.jekray')).json(); J.load(p); await J.settled(20000); J.select('Photodiode');
+      const line = () => (D.querySelector('#panel .rt-headline:not([hidden])') || {}).textContent || '';
+      await until(() => /Generators A, B and C/.test(line())); await wait(400);
+      const said = line(), all = D.querySelector('#panel').textContent, n = (all.match(/share no period|not followed|through them|clipped/gi) || []).length;
+      p.elements.find(e => e.name === 'Generator C').f = 1500; J.load(p); await J.settled(20000); J.select('Photodiode'); await wait(400);
+      const ok = said === 'Not worked out: Generators A, B and C (1000, 1414.2 and 1732.05 Hz) share no period. Give two of them a common one, or turn one off' && n === 1 && !/Not worked out/.test(line());
+      if (!ok) console.warn('together', JSON.stringify({ said, n, then: line(), all: all.slice(0, 900) }));
       return ok ? 1 : 0;
     }),
   },

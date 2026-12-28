@@ -23,7 +23,7 @@ import {
 import { facePending, notRead, twoPaths } from '../engines/fibre-face.js';
 import { tipReading } from '../engines/steady.js';
 import { scatterStudied } from '../engines/scatter.js';
-import { ELEC, loopReading, shownNet, shownReading } from '../engines/elec.js';
+import { ELEC, apartOf, apartSays, loopReading, mixerSays, servoSays, shownNet, shownReading } from '../engines/elec.js';
 import { loopEnded, loopOf, loopStand } from '../engines/loop.js';
 import { ccdRead } from '../engines/ccd.js';
 import { findCavities, laserAt } from '../engines/cavity.js';
@@ -231,6 +231,10 @@ export function partHeadline(el) {
   // (a detector or a camera that reads nothing in this light model, and why in its Readout: no figure, not a zero)
   const no = el.type === 'detector' || el.type === 'ccd' ? notRead(el) : '';
   if (no) return 'Not read in Rays: ' + no[0].toLowerCase() + no.slice(1).replace(/: (rays carry no phase|read it with).*$/, (m, a) => a[0] === 'r' && a[1] === 'a' ? ', and rays carry no phase' : '');
+  // (drives that cannot be followed together: which, and what to change, here alone)
+  const apart = apartOf(el);
+  if (apart) return apartSays(apart);
+  if (el.type === 'elec' && el.kind === 'mixer') return mixerSays(el);
   const sr = el.type === 'detector' ? shownReading(el) : null;
   if (sr && sr.pending) return 'Its light is being worked out\u2026';
   if (sr && sr.off && !isFinite(sr.mw)) return 'Its light through the drives is not worked out: ' + sr.off;
@@ -252,6 +256,7 @@ export function partHeadline(el) {
   if (whole) return whole;
   if (el.type === 'lens') { const f = v('efl'), b = v('bfl'); return f === null || !isFinite(f) ? '' : 'f ' + t('efl', f) + (b !== null && isFinite(b) ? ' \u00b7 BFL ' + t('bfl', b) : ''); }
   if (el.type === 'fibre') { const c = v('couple'), mw = v('fibremw'); return c === null ? 'No light on its end' : t('couple', c) + ' into the fibre' + (mw !== null ? ' \u00b7 ' + t('fibremw', mw) : ''); }
+  if (isServo(el)) return servoSays(el);
   if (el.type === 'stop') { const b = v('blocked'); return b === null ? 'No light reaches it' : 'Stops ' + t('blocked', b) + ' of what its sources emit' + countedFrom(blockedRays(el)) + (lightMode() === 'field' ? ' \u00b7 from the ' + blockedFrom(el).join(' and the ') : ''); }
   return '';
 }

@@ -11,6 +11,7 @@ const { loadProject, getEl } = await import('../../src/state/elements.js');
 const TRACE = await import('../../src/engines/trace.js');
 const { ELEC, solve } = await import('../../src/engines/elec.js');
 const { loopOf } = await import('../../src/engines/loop.js');
+const { partHeadline } = await import('../../src/ui/optimise.js');
 
 const mirror = (id, name, x, y, angle, o) => Object.assign({ id, type: 'mirror', name, x, y, angle, length: 25.4 }, o);
 const wires = [['pd', 0, 'servo', 0], ['dc', 0, 'servo', 1], ['servo', 2, 'm1', 0]].map(([a, i, b, j]) => ({ a: [a, i], b: [b, j], wire: true }));
@@ -101,7 +102,9 @@ test('figures of a moment before are marked late, every one of them, while the l
     loadProject(michelson({ servo: { tsim: 0.05 } })); TRACE.setLastTraceKey(null); at(25); await land(); at(25);
     const rows = () => ELEC.readout(getEl('servo'))[0], late = r => r[2] === true, says = r => r[0] === 'Loop' || r[0] === 'Note';
     assert.ok(rows().some(r => r[0] === 'Unity gain at') && !rows().some(late), 'as solved: ' + JSON.stringify(rows().filter(late)));
+    assert.match(partHeadline(getEl('servo')), /^Holding: error /);
     at(25.00002);
+    assert.equal(partHeadline(getEl('servo')), 'The loop is being solved\u2026', 'the line at the top of its panel is not of a moment before');
     assert.match(rows().find(r => r[0] === 'Loop')[1], /^Updating/);
     assert.deepEqual(rows().filter(r => late(r) === says(r)), []);
     await land(); at(25.00002); assert.ok(!rows().some(late));
@@ -293,4 +296,16 @@ test('a photodiode whose light is still being worked out says so, and gives no 0
     TRACE.setLastTraceKey(null); TRACE.traceScene();
     const S = pdSignalAll(getEl('pd')); assert.ok(S.pending, JSON.stringify([S.dc, S.Vdc])); assert.ok(S.dc !== 0 && S.Vdc !== 0, 'no 0 put on it');
   } finally { DRV.HERE = HERE; Object.assign(hooks, was); }
+});
+
+test('a mixer whose inputs share no frequency says so, with both; one whose inputs share one says nothing', () => {
+  const gen = (id, f, o) => ({ id, type: 'elec', kind: 'sig', name: id, x: 0, y: 0, angle: 0, wave: 'sine', f, amp: 1, offset: 0, ...o });
+  const says = (a, b) => { loadProject({ format: 'jekray', version: 1, name: 'm', elements: [gen('A', ...a), gen('B', ...b), { id: 'mix', type: 'elec', kind: 'mixer', name: 'Mixer', x: 90, y: 0, angle: 0 }],
+    fibres: [['A', 0, 'mix', 0], ['B', 0, 'mix', 1]].map(([p, i, q, j]) => ({ a: [p, i], b: [q, j], wire: true })) }); return partHeadline(getEl('mix')); };
+  assert.equal(says([25e6], [20e6]), 'Its inputs are at 25 and 20 MHz and share no frequency: nothing at DC');
+  assert.equal(says([25e6, { offset: 1 }], [20e6, { offset: 1 }]), 'Its inputs are at 25 and 20 MHz and share no frequency: its DC is from their DC levels alone');
+  assert.equal(says([20e6], [20e6]), '');
+  // (a square wave has its third harmonic, which a sine at three times its frequency brings down to DC)
+  assert.equal(says([1e6, { wave: 'square' }], [3e6]), '');
+  assert.match(says([1e6, { wave: 'square' }], [2.5e6]), /^Its inputs are at 1 and 2\.5 MHz and share no frequency/);
 });

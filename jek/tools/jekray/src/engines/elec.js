@@ -37,7 +37,7 @@ import { compileSignalFunction } from '../core/mask.js';
 import { digest } from '../core/digest.js';
 import { driveReachOf } from './drive-reach.js';
 import { inLook } from './one-look.js';
-import { lockLevel, lockNow, lockPort, loopAtRest, loopGen, loopLast, loopLeft, loopOf, loopSeeds, loopStand, loopState, loopSystem, notHeld, shareSaid } from './loop.js';
+import { lockLevel, lockNow, lockPort, loopAtRest, loopGen, loopLast, loopLeft, loopOf, loopSeeds, loopStand, loopState, loopSystem, notHeld, shareSaid, tipsSaid } from './loop.js';
 
 export const ELEC_YELLOW = '#f2c14e';
 export const DARK = '#2b2617';
@@ -1587,7 +1587,7 @@ export function loopReading(el) {
   const L = loopStand();
   if (!L || L.refused) return null;
   if (!L.R) { const d = L.old && L.old.dets && L.old.dets[el.id]; return Object.assign({ pending: true }, d ? { old: true, ...d } : {}); }
-  if (L.R.dets && L.R.dets[el.id]) { const no = notHeld(L.R, el); return Object.assign(no ? { no } : {}, L.R.dets[el.id]); }
+  if (L.R.dets && L.R.dets[el.id]) { const no = notHeld(L.R, el); return Object.assign(no ? { no: no.why, unsure: no.ok === null } : {}, L.R.dets[el.id]); }
   // (one the loop does not read, in the light its drives move)
   const R = solve(), S = R.out.get(pkey(el.id, portsOf(el).length - 1)), mw = R.light.get(el.id);
   return S && S.pending ? { pending: true } : !S || S.refused || mw === undefined ? null : { V: S.dc, mw };
@@ -3205,15 +3205,15 @@ const cavOff = c => (Math.abs(c.off) <= c.linewidth ? '' : 'cavity off by ' + fm
 function lockRows(el, L) {
   const C = el.lock === 'off' ? [] : L.cavs || [];
   const H = L.hold && !L.hold.ok ? L.hold : null;
-  if (!C.length) return H ? [['Lock', 'Not held: ' + H.why]] : [];
-  return C.map(c => { const off = cavOff(c); return ['Lock' + (C.length > 1 ? ', ' + c.name : ''), !off && !H ? 'Locked' : 'Not locked: ' + [off, H && !(off && H.kind === 'moving') ? H.why : ''].filter(Boolean).join('; ')]; });
+  if (!C.length) return H ? [['Lock', H.ok === null ? 'Not known: ' + H.why : 'Not held: ' + H.why]] : [];
+  return C.map(c => { const off = cavOff(c); return ['Lock' + (C.length > 1 ? ', ' + c.name : ''), !off && !H ? 'Locked' : !off && H.ok === null ? 'Not known: ' + H.why : 'Not locked: ' + [off, H && !(off && H.kind === 'moving') ? H.why : ''].filter(Boolean).join('; ')]; });
 }
 // (a mean that is nothing beside what it swings by: 0, not the run's rounding)
 const near0 = (v, [a, b]) => (Math.abs(v) < 1e-5 * (b - a) ? 0 : v);
 /* the same in one line, for the top of a servo's panel ('' for one round no loop through the light): what its solved run came
    to, by the judgement the Lock row gives (loop.js holdOf), in a few words; with its Loop on Open, that; and while the run is
    worked out, that, for the last answer may be of a loop that held and this one not */
-const NOT_HELD = { none: 'no error signal', rail: 'at the end of its range', limit: 'its integrator is at its limit', gain: 'its gains are all 0', noise: 'its error signal is below its noise', weak: 'its loop gain is under 1', moving: 'still moving at the end of its run', swing: 'its error is as large as its setpoint', slip: 'it slips, past the turn of its error signal', short: 'its run stopped before its end' };
+const NOT_HELD = { none: 'no error signal', rail: 'at the end of its range', limit: 'its integrator is at its limit', gain: 'its gains are all 0', noise: 'its error signal is below its noise', weak: 'its loop gain is under 1', moving: 'still moving at the end of its run', swing: 'its error is as large as its setpoint', slip: 'it slips, past the turn of its error signal' };
 export function servoSays(el) {
   const Sys = loopSystem();
   if (!Sys || !Sys.servos.includes(el)) return '';
@@ -3224,6 +3224,8 @@ export function servoSays(el) {
   if (L.osc) return 'Oscillating at ' + fmtHz(L.osc.f) + ', ' + elecFmtSig(L.osc.amp, 'V') + ' either way on its output';
   if (L.ring) return 'Still settling: rings at ' + fmtHz(+L.ring.f.toPrecision(2)) + ', dying away. A longer run shows where it ends';
   const off = (L.cavs || []).map(cavOff).find(Boolean), c = L.cycle;
+  if (L.hold && L.hold.ok === null) return 'Not worked out to its end: the notes in its Readout say why';
+  if (L.hold && L.hold.kind === 'unstable') return 'Not stable: ' + tipsSaid(L.hold);
   if (L.hold && !L.hold.ok) return 'Not holding: ' + (NOT_HELD[L.hold.kind] || L.hold.why) + (L.hold.share ? ' for ' + shareSaid(L.hold.share) + ' of the cycle' : '');
   if (off) return 'Not holding: ' + off;
   // (in two figures; with the bench's other drives moving it, its error goes to and fro)

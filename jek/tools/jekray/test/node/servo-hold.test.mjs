@@ -158,9 +158,9 @@ test('a loop whose output reaches the end of its range for part of the other dri
   assert.match(big.rows.Lock, /for 2\d% of the cycle/);
   assert.match(at(e => Object.assign(e('S'), { vmin: -0.1, vmax: 0.1 })).line, /^Not holding: at the end of its range for 9\d% of the cycle$/);
   assert.equal(at(e => { e('S').ilim = 0.1; }).hold.kind, 'limit');
-  // (within a range just wide enough it holds as before; and one the traces run out on is not said to)
+  // (within a range just wide enough it holds as before; past the most the modulator turns, for longer)
   assert.match(at(e => Object.assign(e('S'), { vmin: -0.45, vmax: 0.45 })).line, /^Holding: error \u00b1480 \u00b5V$/);
-  assert.match(at(e => { e('G').amp = 3; }).line, /^Not holding: its run stopped before its end$/);
+  const more = at(e => { e('G').amp = 3; }).hold; assert.ok(Math.abs(more.share - (0.5 - Math.asin(Math.asin(1 - 0.8 / 11) / (0.6 * Math.PI)) / Math.PI)) < 0.01, JSON.stringify(more));
 });
 test('a loop whose light goes dark, or slips past the turn of its error signal, as another signal takes it round does not hold', () => {
   // the mirror pushed by a generator beside the servo at 10 Hz; an integrator can follow no quicker than ki times the largest error.
@@ -168,7 +168,31 @@ test('a loop whose light goes dark, or slips past the turn of its error signal, 
   const at = (amp, zero) => michelson({ kp: 0, ki: 500, tsim: 0.2, vmin: -60, vmax: 60, ilim: 60 }, { more: [E('add', 'sum', {}), E('g', 'sig', { wave: 'sine', f: 10, amp }), E('off', 'sum', { ga: 1, gb: -1 })],
     w: [...(zero ? [['pd', 0, 'off', 0], ['dc', 0, 'off', 1], ['off', 2, 'servo', 0]] : round.slice(0, 2)), ['servo', 2, 'add', 0], ['g', 0, 'add', 1], ['add', 2, 'm1', 0]] });
   for (const zero of [false, true]) { const { L, says } = at(8, zero); assert.ok(L.hold.ok, JSON.stringify(L.hold)); assert.match(says, /^Holding: error /); }
+  // (the bench traced as often as it may be before the run was over: whether it holds is not known)
+  const cut = at(13, true); assert.deepEqual([cut.L.hold.ok, cut.L.hold.kind], [null, 'short']); assert.match(cut.says, /^Not worked out to its end/); assert.match(cut.lock, /^Not known: /);
+  assert.match(partHeadline(getEl('pd')), /, the servo\u2019s loop not worked out to its end$/); assert.doesNotMatch(partHeadline(getEl('pd')), /does not hold/);
   const dark = at(12, false), slip = at(12, true);
   assert.equal(dark.L.hold.kind, 'swing'); assert.match(dark.says, /^Not holding: its error is as large as its setpoint for \d+% of the cycle$/);
   assert.equal(slip.L.hold.kind, 'slip'); assert.match(slip.says, /^Not holding: it slips, past the turn of its error signal for \d+% of the cycle$/);
+});
+
+test('a loop past its gain margin that stands where it balances is not stable: a push of next to nothing grows there; short of it the push dies', () => {
+  // the third-order low-pass again, critical at a gain of 3, at 1.41 kHz; its offset, -0.5 V, is where the loop balances
+  const at = o => { const d = JSON.parse(readFileSync(new URL('../usersim/files/power-lock-ringing.jekray', import.meta.url), 'utf8')); Object.assign(d.elements.find(e => e.id === 'S'), o);
+    loadProject(d); TRACE.setLastTraceKey(null); TRACE.traceScene(); solve(); return { L: loopOf(getEl('S')), line: partHeadline(getEl('S')), pd: partHeadline(getEl('P')) }; };
+  for (const kp of [3.01, 3.02, 3.05, 3.1]) {
+    const q = at({ kp }); assert.equal(q.line, 'Not stable: the least disturbance sets it ringing at 1.4 kHz', kp + ': ' + q.line);
+    assert.ok(q.L.evals < 20, 'traces: ' + q.L.evals); assert.match(q.pd, /does not hold it: it is not stable/); assert.ok(!q.L.psdE);
+  }
+  for (const kp of [2.5, 2.9, 2.99]) { const q = at({ kp }); assert.match(q.line, /^Holding: error /, kp + ': ' + q.line); }
+  assert.match(at({ kp: 3.05, sp: 0.49 }).line, /^Oscillating at 1\.4\d* kHz/);
+});
+test('a lock on a light near nothing is solved to its end: the bench is traced more finely along the drive that bends the light alone', () => {
+  // the laser goes dark at -1 V on it, whatever the modulator does: a kink across one drive of the two. What is left goes as the setpoint
+  for (const sp of [0.03, 0.02, 0.01]) {
+    const d = JSON.parse(readFileSync(new URL('../usersim/files/power-lock.jekray', import.meta.url), 'utf8')); d.elements.find(e => e.id === 'S').sp = sp;
+    loadProject(d); TRACE.setLastTraceKey(null); TRACE.traceScene(); solve(); const L = loopOf(getEl('S'));
+    assert.ok(L.hold.ok, sp + ' V: ' + JSON.stringify(L.hold)); assert.ok(L.evals < 400, sp + ' V: ' + L.evals + ' traces');
+    assert.ok(Math.abs(L.cycle.e[1] / sp / (475.1e-6 / 0.4) - 1) < 0.03, sp + ' V: ' + L.cycle.e);
+  }
 });

@@ -38099,7 +38099,7 @@ function loopReading(el) {
   const L = loopStand();
   if (!L || L.refused) return null;
   if (!L.R) { const d = L.old && L.old.dets && L.old.dets[el.id]; return Object.assign({ pending: true }, d ? { old: true, ...d } : {}); }
-  if (L.R.dets && L.R.dets[el.id]) { const no = notHeld(L.R, el); return Object.assign(no ? { no } : {}, L.R.dets[el.id]); }
+  if (L.R.dets && L.R.dets[el.id]) { const no = notHeld(L.R, el); return Object.assign(no ? { no: no.why, unsure: no.ok === null } : {}, L.R.dets[el.id]); }
   // (one the loop does not read, in the light its drives move)
   const R = solve(), S = R.out.get(pkey(el.id, portsOf(el).length - 1)), mw = R.light.get(el.id);
   return S && S.pending ? { pending: true } : !S || S.refused || mw === undefined ? null : { V: S.dc, mw };
@@ -39717,15 +39717,15 @@ const cavOff = c => (Math.abs(c.off) <= c.linewidth ? '' : 'cavity off by ' + fm
 function lockRows(el, L) {
   const C = el.lock === 'off' ? [] : L.cavs || [];
   const H = L.hold && !L.hold.ok ? L.hold : null;
-  if (!C.length) return H ? [['Lock', 'Not held: ' + H.why]] : [];
-  return C.map(c => { const off = cavOff(c); return ['Lock' + (C.length > 1 ? ', ' + c.name : ''), !off && !H ? 'Locked' : 'Not locked: ' + [off, H && !(off && H.kind === 'moving') ? H.why : ''].filter(Boolean).join('; ')]; });
+  if (!C.length) return H ? [['Lock', H.ok === null ? 'Not known: ' + H.why : 'Not held: ' + H.why]] : [];
+  return C.map(c => { const off = cavOff(c); return ['Lock' + (C.length > 1 ? ', ' + c.name : ''), !off && !H ? 'Locked' : !off && H.ok === null ? 'Not known: ' + H.why : 'Not locked: ' + [off, H && !(off && H.kind === 'moving') ? H.why : ''].filter(Boolean).join('; ')]; });
 }
 // (a mean that is nothing beside what it swings by: 0, not the run's rounding)
 const near0 = (v, [a, b]) => (Math.abs(v) < 1e-5 * (b - a) ? 0 : v);
 /* the same in one line, for the top of a servo's panel ('' for one round no loop through the light): what its solved run came
    to, by the judgement the Lock row gives (loop.js holdOf), in a few words; with its Loop on Open, that; and while the run is
    worked out, that, for the last answer may be of a loop that held and this one not */
-const NOT_HELD = { none: 'no error signal', rail: 'at the end of its range', limit: 'its integrator is at its limit', gain: 'its gains are all 0', noise: 'its error signal is below its noise', weak: 'its loop gain is under 1', moving: 'still moving at the end of its run', swing: 'its error is as large as its setpoint', slip: 'it slips, past the turn of its error signal', short: 'its run stopped before its end' };
+const NOT_HELD = { none: 'no error signal', rail: 'at the end of its range', limit: 'its integrator is at its limit', gain: 'its gains are all 0', noise: 'its error signal is below its noise', weak: 'its loop gain is under 1', moving: 'still moving at the end of its run', swing: 'its error is as large as its setpoint', slip: 'it slips, past the turn of its error signal' };
 function servoSays(el) {
   const Sys = loopSystem();
   if (!Sys || !Sys.servos.includes(el)) return '';
@@ -39736,6 +39736,8 @@ function servoSays(el) {
   if (L.osc) return 'Oscillating at ' + fmtHz(L.osc.f) + ', ' + elecFmtSig(L.osc.amp, 'V') + ' either way on its output';
   if (L.ring) return 'Still settling: rings at ' + fmtHz(+L.ring.f.toPrecision(2)) + ', dying away. A longer run shows where it ends';
   const off = (L.cavs || []).map(cavOff).find(Boolean), c = L.cycle;
+  if (L.hold && L.hold.ok === null) return 'Not worked out to its end: the notes in its Readout say why';
+  if (L.hold && L.hold.kind === 'unstable') return 'Not stable: ' + tipsSaid(L.hold);
   if (L.hold && !L.hold.ok) return 'Not holding: ' + (NOT_HELD[L.hold.kind] || L.hold.why) + (L.hold.share ? ' for ' + shareSaid(L.hold.share) + ' of the cycle' : '');
   if (off) return 'Not holding: ' + off;
   // (in two figures; with the bench's other drives moving it, its error goes to and fro)
@@ -40584,21 +40586,22 @@ function makeMap(Sys, others, quick) {
   });
   const refuse = v => { if (v && v.refused) { if (!M.refused) M.refused = v.refused; return null; } return v; };
   // a cell of the grid is split in two along each drive (to a 256th of the grid at most) where the light at its middle
-  // is not the mean of its corners: the light's own kinks and curves (a laser going dark, a line's peak) are met
+  // is not the mean of its corners, and only along the drives it is bent along (a laser going dark is a kink in its own
+  // drive, whatever the others do): the light's own kinks and curves (a line's peak) are met
   // (splits: which are, for the run and, finer, for a cycle after it)
   const DEEP = 8, splits = [new Map(), new Map()], tones = (d, f) => { const T = d.T.find(t => Math.abs(t.f - f) <= 1e-9 * f); return T || { re: 0, im: 0 }; };
   // the cell volts x lie in, split as far as the light there is bent: each photodiode's corners, tone by tone
   const cellAt = xv => {
     const n = A.length;
-    for (let l = 0; ; l++) {
-      const h = M.h.map(v => v / 2 ** l), i0 = h.map((v, a) => Math.floor((xv[a] - M.x0[a]) / v)), C = [];
+    for (const l = A.map(() => 0); ;) {
+      const h = M.h.map((v, a) => v / 2 ** l[a]), i0 = h.map((v, a) => Math.floor((xv[a] - M.x0[a]) / v)), C = [];
       for (let c = 0; c < (1 << n); c++) { const v = M.at(i0.map((i, a) => i + ((c >> a) & 1)), l); if (!v) return null; C.push(v); }
-      if (l < DEEP) {
-        const ck = l + ':' + i0.join(',');
+      if (l.every((q, a) => q < DEEP || A[a].two)) {
+        const ck = l.join() + ':' + i0.join(',');
         const split = splits[+finer];
         let sp = split.get(ck);
         if (sp === undefined) { sp = M.bent(l, i0, C); if (!over) split.set(ck, sp); }
-        if (sp) continue;
+        if (sp) { for (const a of sp) l[a]++; continue; }
       }
       const dets = Sys.dets.map((D, j) => {
         const T = [];
@@ -40615,7 +40618,7 @@ function makeMap(Sys, others, quick) {
     }
   };
   const M = {
-    x0: null, h: null, refused: '', get evals() { return evals; }, get over() { return over; },
+    x0: null, h: null, refused: '', get evals() { return evals; }, get most() { return LOOP_EVALS * (1 + moved.length); }, get over() { return over; },
     move(L) { for (const o of L) { moved.push(o); A.push(o); M.x0.push(o.v); M.h.push(o.h); } cell = null; for (const q of splits) q.clear(); },
     // on: for a cycle that goes on for ever, of which the loop leaves far less on the light than there is without it, cells
     // are split to a tenth of what does for the run that settles, as long as there are traces to spare; not in the
@@ -40629,29 +40632,40 @@ function makeMap(Sys, others, quick) {
     // (for the bar: the traces so far, had before this run of finer steps among them, and how far through what: the run (again:
     // a second or a finer one), a round of the cycle after it, or, the time all gone through, its loop gain where it ends)
     at0: 0, of: 0, had: 0, stage: {}, say() { hooks.jobSaid({ traces: M.had + evals, t: M.at0, of: M.of, ...M.stage }); },
-    at(idx, l = 0) {
+    at(idx, l = []) {
       if (idx.length < A.length) idx = A.map((_, a) => idx[a] || 0);
-      const k = idx.map(i => i * 2 ** (DEEP - l)).join(',').replace(/(,0)+$/, '');
+      const k = idx.map((i, a) => i * 2 ** (DEEP - (l[a] || 0))).join(',').replace(/(,0)+$/, '');
       let v = cache.get(k);
-      if (!v) { if (evals >= LOOP_EVALS * (1 + moved.length)) { over = true; return null; } evals++; v = exact(idx.map((i, a) => M.x0[a] + i * M.h[a] / 2 ** l)); cache.set(k, v); M.say(); }
+      if (!v) { if (evals >= LOOP_EVALS * (1 + moved.length)) { over = true; return null; } evals++; v = exact(idx.map((i, a) => M.x0[a] + i * M.h[a] / 2 ** (l[a] || 0))); cache.set(k, v); M.say(); }
       return refuse(v);
     },
-    // is a cell's middle off the mean of its corners?
+    // the drives a cell is to be split along, null where its middle is the mean of its corners: those with a side of the cell
+    // whose own middle is off the mean of its ends, or all of them where none has (l: how far it is split along each already)
     bent(l, i0, C) {
-      const mid = M.at(i0.map((i, a) => 2 * i + (A[a].two ? 0 : 1)), l + 1);
+      const free = A.flatMap((a, k) => (a.two ? [] : [k])), at = k => l.map((q, a) => q + (k === null ? +free.includes(a) : +(a === k))), tol1 = finer && evals < LOOP_EVALS * (1 + moved.length) * 0.75 ? 1e-3 : 1e-2;
       // (a chopper is open or shut, with nothing between)
-      if (A.some(a => a.two)) C = C.filter((_, c) => A.every((a, k) => !a.two || !((c >> k) & 1)));
-      if (!mid) return false;
-      let dev = 0, scale = 0;
-      mid.forEach((d, j) => {
-        let m = 0; for (const c of C) m += c[j].dc / C.length;
-        dev = Math.max(dev, Math.abs(d.dc - m)); scale = Math.max(scale, Math.abs(d.dc), ...C.map(c => Math.abs(c[j].dc)));
-        for (const t of d.T) {
-          let mr = 0, mi = 0; for (const c of C) { const q = tones(c[j], t.f); mr += q.re / C.length; mi += q.im / C.length; }
-          dev = Math.max(dev, Math.hypot(t.re - mr, t.im - mi)); scale = Math.max(scale, Math.hypot(t.re, t.im), ...C.map(c => { const q = tones(c[j], t.f); return Math.hypot(q.re, q.im); }));
-        }
-      });
-      return dev > (finer && evals < LOOP_EVALS * (1 + moved.length) * 0.75 ? 1e-3 : 1e-2) * scale;
+      const low = C.map((_, c) => c).filter(c => A.every((a, k) => !a.two || !((c >> k) & 1)));
+      const off = (mid, L, all) => {
+        let dev = 0, scale = 0;
+        mid.forEach((d, j) => {
+          let m = 0; for (const c of L) m += c[j].dc / L.length;
+          dev = Math.max(dev, Math.abs(d.dc - m)); scale = Math.max(scale, Math.abs(d.dc), ...all.map(c => Math.abs(c[j].dc)));
+          for (const t of d.T) {
+            let mr = 0, mi = 0; for (const c of L) { const q = tones(c[j], t.f); mr += q.re / L.length; mi += q.im / L.length; }
+            dev = Math.max(dev, Math.hypot(t.re - mr, t.im - mi)); scale = Math.max(scale, Math.hypot(t.re, t.im), ...all.map(c => { const q = tones(c[j], t.f); return Math.hypot(q.re, q.im); }));
+          }
+        });
+        return dev > tol1 * scale;
+      };
+      const all = low.map(c => C[c]), mid = M.at(i0.map((i, a) => (A[a].two ? i : 2 * i + 1)), at(null));
+      if (!mid || !off(mid, all, all)) return null;
+      if (free.length < 2) return free;
+      const along = free.filter(k => low.some(c => {
+        if ((c >> k) & 1) return false;
+        const q = M.at(i0.map((i, a) => (a === k ? 2 * i + 1 : i + ((c >> a) & 1))), at(k));
+        return !!q && off(q, [C[c], C[c | (1 << k)]], all);
+      }));
+      return along.length ? along : free;
     },
     // the photodiodes at volts x, between the grid's points (the cell last read in is kept: a settling drive stays in it)
     read(xv) {
@@ -40917,11 +40931,11 @@ function loopStand() {
   const R = (LS.last && LS.cache.get(LS.last)) || null, old = R ? null : landed(Sys), Q = R || old;
   return { servos: Sys.servos, dets: Sys.dets, R, old, refused: !!Q && Sys.servos.every(S => (Q.servos[S.id] || {}).refused) };
 }
-/* a photodiode the loops of the answer R read, none of which holds: why, in a few words ('' where one does, and where the
-   answer has nothing to say of it) */
+/* a photodiode the loops of the answer R read, none of which is known to hold: { ok: false, or null where it is not known, why }
+   (null where one does, and where the answer has nothing to say of it) */
 function notHeld(R, el) {
   const Sys = loopSystem(), Q = Sys && R ? Sys.loops.filter(L => L.servo.lock !== 'off' && L.dets.some(d => d.el === el)).map(L => (R.servos[L.servo.id] || {}).hold) : [];
-  return Q.length && Q.every(h => h && !h.ok) ? Q[0].why : '';
+  return Q.length && Q.every(h => h && !h.ok) ? Q.find(h => h.ok === false) || Q[0] : null;
 }
 /* whether a loop is closed on the bench at all, solved or not (cheap: asked at every look at the Scan tab) */
 const loopClosedHere = () => { const Sys = loopSystem(); return !!Sys && Sys.servos.some(S => S.lock !== 'off'); };
@@ -41115,16 +41129,16 @@ function loopRun0(finer, had = 0) {
     if ((q && q.wrongSign) || (atRail && lin0 && lin0.servos[i].wrongSign)) nts.push('Round the loop its gain is negative at low frequencies: it pushes the drive away from where its error is zero (change its Sign)');
     else if (run.rings[i]) nts.push('Not settled: its output still rings at ' + ELEC.fmtHz(run.rings[i].f) + ' at the end of the run, dying away (half of it is left after ' + fmtTime(run.rings[i].half) + '). Raise \u201cLoop solved for\u201d to see where it ends');
     else if (run.moving[i]) nts.push('Not settled: its output is still moving at the end of the run (by ' + fmtV(run.moving[i].by) + ' over ' + (run.tones[i].length ? 'the cycle of the bench\u2019s other signals' : 'its last tenth') + '), so its figures are of that moment and not of where it settles. Raise \u201cLoop solved for\u201d');
-    const hold = !q || S.lock === 'off' ? null : holdOf(S, q, run.moving[i], run.osc[i], run.rings[i], run.cycle[i], run.short);
+    const hold = !q || S.lock === 'off' ? null : holdOf(S, q, run.moving[i], run.osc[i], run.rings[i], run.cycle[i], run.short, run.tips[i]);
     if (hold && hold.kind === 'none') nts.push(...lin.why);
     // (how far off the cavities its own photodiodes see the laser ends, for its panel)
     const cavs = new Map(); if (end) for (const L of Sys.loops) if (L.servo === S) for (const d of L.dets) for (const c of end.cavs[Sys.dets.findIndex(q => q.el === d.el && q.ch === d.ch)]) cavs.set(c.id, c);
     out.servos[S.id] = Object.assign({ cavs: [...cavs.values()], u: uEnd[i], e: run.eEnd[i], eRms: run.eRmsEnd[i], cycle: run.cycle[i], series: { e: run.e[i], u: run.u[i] }, osc: run.osc[i], ring: run.rings[i], tones: run.tones[i], hold, notes: nts.concat(notes) },
       q ? { slope: q.slope, Lre: q.Lre, Lim: q.Lim, fu: q.fu, pm: q.pm, f180: q.f180, gm: q.gm,
         // (none for a loop that swings: it is worked out for one that stands where it ends)
-        ...(run.osc[i] ? {} : { psdE: q.psdE, psdU: q.psdU }) } : {});
+        ...(run.osc[i] || run.tips[i] ? {} : { psdE: q.psdE, psdU: q.psdU }) } : {});
   });
-  A.forEach((a, k) => { const U = actUnit(a.el, a.port); out.acts.push({ id: a.el.id, name: a.el.name, port: a.port, x: run.x[k], xEnd: xEnd[k], unit: U.unit, k: U.k, what: U.what, psd: lin ? lin.psdX[k] : null,
+  A.forEach((a, k) => { const U = actUnit(a.el, a.port); out.acts.push({ id: a.el.id, name: a.el.name, port: a.port, x: run.x[k], xEnd: xEnd[k], unit: U.unit, k: U.k, what: U.what, psd: lin && !run.tips.some(Boolean) ? lin.psdX[k] : null,
     // (noise far finer than anything the light has to show along the drive moves no mean: the bench is not averaged over it)
     still: !lin || rmsOf(lin.psdX[k]) < LOOP_STILL * Math.min(featureWidth(a), 32 * Map0.h[k]) }); });
   out.ms = Date.now() - t0;
@@ -41371,19 +41385,23 @@ function dying(u, cross) {
   return r0 > 0 ? { amp: A[n - 1], loss: r2, r0 } : null;
 }
 /* Whether a servo holds what it is there to hold, by its loop's slope where the run ends: how far a small move of its own
-   output moves its error (linear: slope, V/V), whatever the loop is made of. { ok: true }, or { ok: false, kind, why }: its gains are
+   output moves its error (linear: slope, V/V), whatever the loop is made of. { ok: true }, or { ok: false, kind, why } (ok: null where the run stopped short and it is not known): its gains are
    nothing; moving its output does nothing to its input, or less over its whole range than the noise there; it stands at the
    end of its range or its integrator's, or does for a part of the cycle the bench's other drives take it round (strays), or its
    error is there as large as what it is held to, or past the signal's turn; round the loop its gain
-   comes to less than 1; it swings, or is still on its way. An error of nothing is no lock where the error cannot
+   comes to less than 1; it swings, or would for the least push (tips), or is still on its way. An error of nothing is no lock where the error cannot
    be anything else: a laser left where it happened to be, its error signal gone, reads just so */
+const tipsSaid = q => 'the least disturbance ' + (q.f > 0 ? 'sets it ringing at ' + ELEC.fmtHz(+q.f.toPrecision(2)) : 'sends it off');
 const shareSaid = v => (v < 0.01 ? 'under 1%' : Math.round(100 * v) + '%');
 const HOLD_NONE = 1e-7;                          // (of what stands at its input: over its whole range, no more than the light's own rounding)
-function holdOf(S, q, moving, osc, ring, cycle, short) {
+function holdOf(S, q, moving, osc, ring, cycle, short, tips) {
   const no = (kind, why, share) => ({ ok: false, kind, why: why + (share ? ' for ' + shareSaid(share) + ' of the cycle' : ''), ...(share ? { share } : {}) }), C = cycle && !cycle.own ? cycle : {}, reach = q.slope * (S.vmax - S.vmin);
   if (!S.kp && !S.ki && !S.kd) return no('gain', 'its gains are all 0');
   // (first: a loop that swings may stand, on average, where its slope is nothing or at the end of its range)
   if (osc) return no('osc', 'it oscillates');
+  if (tips) return { ...no('unstable', 'it is not stable, and ' + tipsSaid(tips)), f: tips.f };
+  // (stopped before its end: whether it holds is not known, unless what there is of a cycle already shows that it does not)
+  if (short && !(C.rail || C.swing || C.turned || C.limit)) return { ok: null, kind: 'short', why: 'its loop is not worked out to its end: the bench was traced as often as it may be' };
   if (!(reach > HOLD_NONE * q.level)) return no('none', 'there is no error signal where it stands: moving its output does nothing to its input');
   if (q.railed) return no('rail', 'its output stands at the end of its range');
   // (as another drive takes it round: held only if it is held all the way)
@@ -41391,7 +41409,6 @@ function holdOf(S, q, moving, osc, ring, cycle, short) {
   if (C.swing) return no('swing', 'its error is as large as what it is held to', C.swing);
   if (C.turned) return no('slip', 'it slips: the light is past the turn of its error signal', C.turned);
   if (C.limit) return no('limit', 'its integrator is at its limit', C.limit);
-  if (short) return no('short', 'its run stopped before its end, the bench traced as often as it may be');
   if (q.limit && !(q.most >= 1)) return no('limit', 'its integrator stands at its limit');
   if (reach < q.noise) return no('noise', 'its error signal is below its noise: ' + fmtV(reach) + ' for the whole range of its output, against ' + fmtV(q.noise) + ' rms');
   if (!(q.most >= 1)) return no('weak', 'its loop gain is at most ' + (+q.most.toPrecision(2)) + ', and it takes more than 1 to hold');
@@ -41543,7 +41560,7 @@ function timeRun(Sys, R0, M, o) {
   /* Once round the loop at the time t, with the drives at g: the light there (each photodiode seeing them through its
      cavity's storage), the electronics in order, and where that puts the drives; null where the light could not be had.
      how: 'at', the end of a step from where everything last stood, nothing moved; 'jump', the run's first moment */
-  let xo = [], h = dt, late = false;
+  let xo = [], h = dt, late = false, nudge = null;
   const round = (g, how) => {
     said = '';
     for (let j = 0; j < dets.length; j++) {
@@ -41567,6 +41584,7 @@ function timeRun(Sys, R0, M, o) {
         // the error at the step's end, which settles whatever the loop's gain over a step; and so over the first step after it
         // is engaged, at whose beginning the light jumps)
         if (q.on) { q.next = how === 'jump' ? q.I : clamp(q.I + S.ki * h * (late || q.fresh ? e : (q.e + e) / 2), -Math.max(0, S.ilim), Math.max(0, S.ilim)); raw += S.kp * e + q.next + (q.d ? q.d[how](e) : 0); }
+        if (nudge && q.on) raw += nudge[i];
         const u = q.out[how](clamp(raw, S.vmin, S.vmax));
         val.set(pkey(S.id, nInOf(S)), { s: u, T: [] });
         uNow[i] = u; eNow[i] = e; refNow[i] = ref;
@@ -41786,8 +41804,35 @@ function timeRun(Sys, R0, M, o) {
     }
   }
   rings.forEach((r, i) => { if (r) moving[i] = null; });      // (said as what it is)
+  // where it stands still, is that a balance it keeps? A loop past its gain margin that began where it balances has nothing to set
+  // it swinging. Each output is pushed for one step by next to nothing, and the same loop goes on for half its run again, the
+  // bench's other drives standing as they last were and no noise: what the push left dies away, or grows
+  const tips = Sv.map(() => null), said0 = said;
+  if (got && !refused && !M.over && M.evals < M.most * 0.9 && !osc.some(Boolean) && !rings.some(Boolean) && !moving.some(Boolean) && ![...runTones].some(q => q[1] > 1e-6 && q[0] <= fFast)) {
+    const u0 = uNow.slice(), e0 = eNow.slice(), K = 8, W = Math.floor(N / 2 / K), V = Sv.map(() => []), t0 = t, at = td, set = v => { for (const c of [...chains, ...sv.map(q => q.d), ...run.map(B => B.st)]) if (c) c.set(v); };
+    if (h !== dt) { h = dt; late = false; set(dt); J = null; was = null; }
+    let ok = W > 1;
+    M.stage = { ...whole, part: 'ends', from: t0 }; M.of = K * W * dt;
+    for (let k = 1; k <= K * W && ok; k++, n++) {
+      const u1 = uNow.slice();
+      nudge = k === 1 ? Sv.map((S, i) => (1 + i / 3) * 1e-6 * (S.vmax - S.vmin) * (uNow[i] > (S.vmin + S.vmax) / 2 ? -1 : 1)) : null;
+      ok = step(t0 + k * dt, at, false);
+      if (ok) uNow.forEach((u, i) => V[i].push(u - u1[i]));
+    }
+    nudge = null;
+    // (by how far it moves a step, so that where it balances need not be known: the most in each eighth of it)
+    if (ok) Sv.forEach((S, i) => {
+      if (S.lock === 'off') return;
+      const v = V[i], top = Array.from({ length: K }, (_, w) => { let a = 0; for (let k = w * W; k < (w + 1) * W; k++) a = Math.max(a, Math.abs(v[k])); return a; }), kick = top[0];
+      const grows = top[K - 1] > 10 * kick || top[K - 1] > 1e-3 * kick && top[K - 1] > 1.001 * top[K / 2] && top.slice(K / 2 + 1).every((a, w) => a > top[K / 2 + w]);
+      if (!grows) return;
+      const up = []; for (let k = (K / 2) * W + 1; k < v.length; k++) if (v[k - 1] < 0 && v[k] >= 0) up.push(k - v[k] / (v[k] - v[k - 1]));
+      tips[i] = { f: up.length > 2 ? (up.length - 1) / ((up[up.length - 1] - up[0]) * dt) : 0 };
+    });
+    uNow.splice(0, u0.length, ...u0); eNow.splice(0, e0.length, ...e0); said = said0; refused = '';
+  }
   M.finer(false); M.stage = whole; M.of = N * dt; M.at0 = refused ? tEnd : M.of;
-  return { t: keepT, n: nRun, tEnd, xEnd, uEnd, eEnd, eRmsEnd, e: keepE, u: keepU, x: keepX, osc, rings, tones, apart, cycle, reads, ports, moving, limits, left, refused, short };
+  return { t: keepT, n: nRun, tEnd, xEnd, uEnd, eEnd, eRmsEnd, e: keepE, u: keepU, x: keepX, osc, rings, tones, apart, cycle, reads, ports, moving, limits, left, refused, short, tips };
 }
 const CYCLE_STEPS = 8192;
 /* What a servo does through a settled cycle, from its samples [output, error, what it is held to, integral]: the shares of it
@@ -52371,7 +52416,7 @@ function updateReadoutsIn(container, el) {
       r.mw > 0 ? ['Responsivity', (+(r.mA / r.mw).toPrecision(3)) + ' A/W, for the light arriving'] : ['Responsivity at ' + nm + ' nm', (+responsivity(el, nm).toPrecision(3)) + ' A/W'],
       ...lateRows(late, r.qpd ? [['Noise', f(r.qpd.noiseV * 1e3) + ' mV rms on each output']] : r.off && !isFinite(r.mw) ? [] : [['Photocurrent' + of, f(r.mA) + ' mA'], ...(el.diode ? [['Noise', f(r.noiseI * 1e9) + ' nA rms']] : [['Output' + of, Number.isNaN(r.V) ? 'not worked out: ' + r.off : f(r.V) + ' V' + (r.sat ? ', at its limit' : '')], ...swingRow(r.span && r.span.V, v => f(v) + ' V'),
       ['Noise', f(r.noiseV * 1e3) + ' mV rms']]), ['Signal to noise', snrSaid(r)]])],
-      (r.mw > 0 || r.pending ? '' : floorNote(el)) + 'Sources count at the power set on each, as their drives have it. Noise is over the noise bandwidth, \u03c0/2 times the bandwidth given (its single pole\u2019s 3 dB corner).' + (!L ? '' : L.no ? ' The servo\u2019s loop does not hold this light (' + L.no + '): read where it ends.' : ' The servo\u2019s loop is closed: read where it ends.')];
+      (r.mw > 0 || r.pending ? '' : floorNote(el)) + 'Sources count at the power set on each, as their drives have it. Noise is over the noise bandwidth, \u03c0/2 times the bandwidth given (its single pole\u2019s 3 dB corner).' + (!L ? '' : L.unsure ? ' The servo\u2019s loop is not worked out to its end: read where its run stopped.' : L.no ? ' The servo\u2019s loop does not hold this light (' + L.no + '): read where it ends.' : ' The servo\u2019s loop is closed: read where it ends.')];
   } else if (el.type === 'aom') {
     const nm = benchNms()[0], lam = nm * 1e-6, Lam = el.v * 1e3 / (el.rf * 1e6);
     parts = [[['Deflection at ' + nm + ' nm', (Math.asin(clamp(lam / Lam, -1, 1)) / deg * 1000).toPrecision(4) + ' mdeg (' + (lam / Lam * 1000).toPrecision(4) + ' mrad)'],
@@ -52891,7 +52936,7 @@ function partHeadline(el) {
   if (el.type === 'fibre' && facePending(el)) return 'Its light is being worked out\u2026';
   // (held by a servo's loop: read where that leaves the bench)
   const loop = el.type === 'detector' ? loopReading(el) : null;
-  if (el.type === 'detector') { const mw = v('dmw'), V = v('dvolt'); return mw === null ? 'No light on it' : t('dmw', mw) + ' on it' + whenSaid(readingWhenOf(sr)) + countedFrom(countedRays(el)) + (V !== null ? ' \u00b7 ' + t('dvolt', V) + ' V out' : '') + (!loop ? '' : loop.pending ? (loop.old ? ', as the servo\u2019s loop last had it: it is being worked out' : ', the servo\u2019s loop being worked out') : loop.no ? ', and the servo\u2019s loop does not hold it: ' + loop.no : ', the servo\u2019s loop closed'); }
+  if (el.type === 'detector') { const mw = v('dmw'), V = v('dvolt'); return mw === null ? 'No light on it' : t('dmw', mw) + ' on it' + whenSaid(readingWhenOf(sr)) + countedFrom(countedRays(el)) + (V !== null ? ' \u00b7 ' + t('dvolt', V) + ' V out' : '') + (!loop ? '' : loop.pending ? (loop.old ? ', as the servo\u2019s loop last had it: it is being worked out' : ', the servo\u2019s loop being worked out') : loop.unsure ? ', the servo\u2019s loop not worked out to its end' : loop.no ? ', and the servo\u2019s loop does not hold it: ' + loop.no : ', the servo\u2019s loop closed'); }
   if (el.type === 'ccd') { const m = v('cmax'), w = v('cmw'); return !(w > 0) ? 'No light on its pixels' : 'Highest count ' + t('cmax', m) + whenSaid(readingWhen()) + ' \u00b7 ' + t('cmw', w) + ' on its pixels'; }
   if (el.type === 'screen') { const r = v('rms'), p = v('power'); if (r === null) return lightMode() === 'field' ? 'No Gaussian beam reaches it \u00b7 its Diffraction tab reads the field' : 'No light reaches it';
     // (a beam's spot is the ideal lens's: with a lens's aberration it can be many times that)
@@ -95332,7 +95377,7 @@ function wireAutosave() {
 }
 // Generated by build.mjs from news.mjs: what the page shows under Help › What’s new. Do not edit: add an entry in news.mjs.
 const NEWS = [
-  ["1.1","12 October 2026",["A number <b>typed and not yet taken</b> is on the bench before it is saved, shared, exported, undone or closed. “300 mV” saved with Ctrl+S while the cursor was still in the box was kept as 300 V, and a servo’s setting saved or closed within 0.7 s of the last key was lost.","The <b>Sweeps panel</b> keeps its columns in place whatever is typed in them, and says when a sweep waits for a servo’s loop to be solved at each step.","A photodiode that a slow drive moves says <b>now</b>, and its tooltip names the quick drives it is averaged over. <b>Paused</b> is said only when nothing moves, a sweep included.","A <b>scope’s two channels</b> drawn in halves each have their ticks beside their own half.","What <b>Slow motion</b> says over its switch is read whole beside an open panel.","<b>Alt with the down arrow</b> undoes a step made with the up arrow: 0, 1, 0. It went to 0.99.","A signal of <b>frequencies that share no period, clipped</b> at the limit of an amplifier, a photodetector, a lock-in’s outputs, a DAQ or a servo’s output, comes out with its harmonics and its intermodulation products, for up to five such frequencies. So does a second limit after the first, and the light that one such signal drives. They were not worked out, but for a photodetector’s output with two.","The <b>oscilloscope’s 100 MHz bandwidth</b> acts on its signals, one pole in size and phase, on every trace, measurement and trigger, and on a photodiode’s own Oscilloscope view. A 2 GHz, 2 V sine is drawn at 0.1 V, where it was drawn at 2 V. The 80 MHz beat of the fibre heterodyne example goes from 7.06 V to 5.51 V peak to peak there; its Spectrum view and its list of tones are as they were.","The IF of a signal sent up by an <b>upconverting horn</b> and brought down by a mixer has the power the receiver’s panel gives, on the wire and on the analyser. They read half of it, 3 dB low. The heterodyne link example’s two peaks are 3 dB higher.","<b>Drives that cannot be followed together</b> are named in the first line of the panel, with what to change: “Generators A, B and C (1000, 1414.2 and 1732.05 Hz) share no period. Give two of them a common one, or turn one off.” The panel said it three times over and did not name the generators.","A <b>mixer</b> whose two inputs share no frequency says so: “Its inputs are at 25 and 20 MHz and share no frequency: nothing at DC”.","The <b>Pound-Drever-Hall example</b> has one oscillator wired to both its modulator and its mixer, so one setting changes the frequency of both. They were two settings, and changing one ended the lock.","An <b>electro-optic modulator</b> with a signal wired to it says when its own drive acts too (a new one has 20 MHz), and <b>Turn it off</b> leaves the signal alone.","A <b>servo says whether it holds</b> in the first line of its panel: “Holding: error 0.4 mV”, “Not holding: at the end of its range”, “Oscillating at 1.4 kHz”, or “Still settling” for a ring that is dying away. With another drive on the bench it holds only if it does all the way through that drive’s cycle, and otherwise says for how much of it it does not. As a sweep plays, its figures are always those of the setting on show. <b>Watch it lock</b>, beside it, plays the lock in Slow motion.","One <b>Play</b> for everything that moves: the button at the foot of the bench plays and pauses the sweeps with the drives, and goes to Slow motion where nothing is slow enough to see in Live. A drive’s own Pause holds that drive alone, at the voltage its row gives.","<b>Slow motion</b> says how much slower it is (4 × slower: 1 s here is 250 ms on the bench), takes 2, 4 or 8 s over a cycle as you choose, gives the moment it is paused at, and is found by the command search.","A screen’s <b>diffraction map</b> keeps one colour scale through a drive’s cycle in Live and Slow motion, so its light is seen to come and go. Its top can still be set to each step’s own.","In Live and Slow motion a <b>beam that a drive changes</b> is plainly seen to brighten and dim, in 2D and 3D: it is drawn in proportion to its power, against its own brightest moment. A laser whose own power is driven dims too.","A photodiode, screen, camera or fibre says under its name whether its figure is a <b>mean, now or paused</b>, while something drives the light.","Numbers can be typed <b>with their unit</b>: 50 MHz, 300 mV, 20k. A unit that does not fit is refused with a note."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],608],
+  ["1.1","12 October 2026",["A number <b>typed and not yet taken</b> is on the bench before it is saved, shared, exported, undone or closed. “300 mV” saved with Ctrl+S while the cursor was still in the box was kept as 300 V, and a servo’s setting saved or closed within 0.7 s of the last key was lost.","The <b>Sweeps panel</b> keeps its columns in place whatever is typed in them, and says when a sweep waits for a servo’s loop to be solved at each step.","A photodiode that a slow drive moves says <b>now</b>, and its tooltip names the quick drives it is averaged over. <b>Paused</b> is said only when nothing moves, a sweep included.","A <b>scope’s two channels</b> drawn in halves each have their ticks beside their own half.","What <b>Slow motion</b> says over its switch is read whole beside an open panel.","<b>Alt with the down arrow</b> undoes a step made with the up arrow: 0, 1, 0. It went to 0.99.","A signal of <b>frequencies that share no period, clipped</b> at the limit of an amplifier, a photodetector, a lock-in’s outputs, a DAQ or a servo’s output, comes out with its harmonics and its intermodulation products, for up to five such frequencies. So does a second limit after the first, and the light that one such signal drives. They were not worked out, but for a photodetector’s output with two.","The <b>oscilloscope’s 100 MHz bandwidth</b> acts on its signals, one pole in size and phase, on every trace, measurement and trigger, and on a photodiode’s own Oscilloscope view. A 2 GHz, 2 V sine is drawn at 0.1 V, where it was drawn at 2 V. The 80 MHz beat of the fibre heterodyne example goes from 7.06 V to 5.51 V peak to peak there; its Spectrum view and its list of tones are as they were.","The IF of a signal sent up by an <b>upconverting horn</b> and brought down by a mixer has the power the receiver’s panel gives, on the wire and on the analyser. They read half of it, 3 dB low. The heterodyne link example’s two peaks are 3 dB higher.","<b>Drives that cannot be followed together</b> are named in the first line of the panel, with what to change: “Generators A, B and C (1000, 1414.2 and 1732.05 Hz) share no period. Give two of them a common one, or turn one off.” The panel said it three times over and did not name the generators.","A <b>mixer</b> whose two inputs share no frequency says so: “Its inputs are at 25 and 20 MHz and share no frequency: nothing at DC”.","The <b>Pound-Drever-Hall example</b> has one oscillator wired to both its modulator and its mixer, so one setting changes the frequency of both. They were two settings, and changing one ended the lock.","An <b>electro-optic modulator</b> with a signal wired to it says when its own drive acts too (a new one has 20 MHz), and <b>Turn it off</b> leaves the signal alone.","A <b>servo says whether it holds</b> in the first line of its panel: “Holding: error 0.4 mV”, “Not holding: at the end of its range”, “Oscillating at 1.4 kHz”, or “Still settling” for a ring that is dying away. With another drive on the bench it holds only if it does all the way through that drive’s cycle, and otherwise says for how much of it it does not. A loop resting on a balance that the least push would set ringing is “Not stable”. As a sweep plays, its figures are always those of the setting on show. <b>Watch it lock</b>, beside it, plays the lock in Slow motion.","One <b>Play</b> for everything that moves: the button at the foot of the bench plays and pauses the sweeps with the drives, and goes to Slow motion where nothing is slow enough to see in Live. A drive’s own Pause holds that drive alone, at the voltage its row gives.","<b>Slow motion</b> says how much slower it is (4 × slower: 1 s here is 250 ms on the bench), takes 2, 4 or 8 s over a cycle as you choose, gives the moment it is paused at, and is found by the command search.","A screen’s <b>diffraction map</b> keeps one colour scale through a drive’s cycle in Live and Slow motion, so its light is seen to come and go. Its top can still be set to each step’s own.","In Live and Slow motion a <b>beam that a drive changes</b> is plainly seen to brighten and dim, in 2D and 3D: it is drawn in proportion to its power, against its own brightest moment. A laser whose own power is driven dims too.","A photodiode, screen, camera or fibre says under its name whether its figure is a <b>mean, now or paused</b>, while something drives the light.","Numbers can be typed <b>with their unit</b>: 50 MHz, 300 mV, 20k. A unit that does not fit is refused with a note."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],608],
   ["1.0","28 September 2026",["The free edition. An <b>examples gallery</b> with a picture of each bench, and a search.","<b>Guided tours</b>: focus a laser beam, and build a Michelson interferometer, step by step on a tab of their own.","<b>Earlier versions</b> (Open ▾): this browser keeps copies of your project as you work, and before you open something else.","<b>Embed</b> a live bench in a web page or course notes, from the Share link dialog.","A shared link opens with a bar to keep the bench, or go straight back to your own work.","A <b>Cite</b> button, and a licence page.","Short pulses, nonlinear optics, vapour cells and optical traps are no longer beta: each is now checked on the validation page. Polarisation spectroscopy, optical lattices and the gas damping of levitated particles stay in beta until they are checked too.","An <b>Experimental features</b> switch (under the toolbar): new features arrive there, off until you turn them on, before they reach beta.","<b>Photonic circuits</b> (experimental): grating couplers, directional couplers, MMIs, rings, phase shifters and on-chip photodiodes, joined by waveguides on a green palette, with a spectrum view; TE near 1550 nm, checked on the validation page against closed forms and SAX.","A <b>validation page</b> that runs JEKray against published results and independent codes in your browser. Vapour cells now use Alcock et al.’s vapour pressures, which put about 2.5% fewer atoms in a rubidium cell at 50 °C than before."],null,10],
   ["Before 1.0","23–27 September 2026",["Beams split where they cross an element’s edge: the part that misses carries on.","Aberration analysis across the field: Seidel and Zernike terms, spot diagrams, field curvature and distortion, with the chief ray aimed through the stop.","Nonlinear optics (beta): frequency doubling in PPLN and PPKTP, self-phase modulation and solitons in fibre.","Atoms and traps (beta): rubidium, caesium and potassium vapour cells, saturated absorption, Zeeman shifts (DAVLL, Faraday filters, polarisation spectroscopy), dipole traps, lattices, tweezers and levitated particles.","Short pulses (beta): spectral phase through glass, prisms, gratings, chirped mirrors and fibre; compressors and stretchers.","Lasers that settle at their output power; fibre subsystems with PM and multimode fibre and amplifiers.","Higher-order modes (Hermite–Gauss, Laguerre–Gauss, vortices) and SLM masks.","An optimiser over several parameters and goals, and tolerancing.","Tabs of benches joined by link planes; share links; an AI assistant guide; background tracing for big benches."],null,9]
 ];

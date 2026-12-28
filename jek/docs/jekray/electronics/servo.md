@@ -101,6 +101,8 @@ The line under the servo's name says how its loop stands, from the solved run:
 | Still settling: rings at 1.4 kHz, dying away. A longer run shows where it ends | the loop is stable, with little margin, and its ring has not died by the end of the run: raise **Loop solved for** |
 | Not holding: at the end of its range | or why else, from the list below: no error signal, a loop gain under 1, a cavity more than a linewidth away. With **for 22% of the cycle** the loop holds for the rest of it |
 | Oscillating at 1.4 kHz | with how far its output swings |
+| Not stable: the least disturbance sets it ringing at 1.4 kHz | the loop is past its gain margin and stands where it balances, with nothing on the bench to push it off |
+| Not worked out to its end | the bench was traced as often as it may be before the run was over, so whether the loop holds is not known |
 | Open | its **Loop** is on Open |
 | The loop is being solved… | the answer for the bench as it now is has not come |
 
@@ -115,7 +117,7 @@ Whether a loop holds is read from its slope where the run ends: how far a small 
 - the servo's gains are 0, or the loop gain is below 1 at every frequency;
 - the output stands at the end of its range, or the integrator at its limit;
 - the loop oscillates, or is still moving or ringing at the end of the run;
-- the run stopped before its end, because the bench had been traced as often as it may be.
+- the loop is **not stable** where it stands. When a run ends at rest, the servo's output is pushed for one step by a millionth of its range and the same loop is carried on for half the run again, with no noise and the other drives standing. In a stable loop the push dies away. Where it grows, the loop would swing on a real bench. This is not looked for when a tone slower than the run's steps goes round the loop.
 
 **Holding** is said of the whole settled cycle when another drive moves the bench. The loop does not hold if at any time in that cycle
 
@@ -145,7 +147,7 @@ While the loop is being worked out the bench stands at the last answer (at the o
 
 A tolerance study or the optimiser reads the light with the drives at rest, and its result says so, unless the measure is one of **Servo's loop** under **Measured with**: a photodetector's output voltage or power with the loop closed, or the servo's own output and error. With the servo's **Loop** set to Open none is closed, and these measures are not offered.
 
-In a script, `J.elec.loop('Servo')` returns all of it: the run in time (`t`, `series.e`, `series.u`, each drive's `x`), the loop gain (`f`, `Lre`, `Lim`), `fu`, `pm`, `f180`, `gm`, `osc`, the noise spectra, and `hold`: `{ ok: true }`, or `{ ok: false, kind, why }` where the loop does not hold (`share`, from 0 to 1, where that is for part of the cycle). `old: true` marks figures of the bench a moment before, while the next are worked out.
+In a script, `J.elec.loop('Servo')` returns all of it: the run in time (`t`, `series.e`, `series.u`, each drive's `x`), the loop gain (`f`, `Lre`, `Lim`), `fu`, `pm`, `f180`, `gm`, `osc`, the noise spectra, and `hold`: `{ ok: true }`, or `{ ok: false, kind, why }` where the loop does not hold (`ok: null` where its run stopped short and that is not known) (`share`, from 0 to 1, where that is for part of the cycle). `old: true` marks figures of the bench a moment before, while the next are worked out.
 
 ## Standing alone
 

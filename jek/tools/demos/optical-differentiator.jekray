@@ -175,7 +175,7 @@
       "x": 200,
       "y": 0,
       "angle": 180,
-      "length": 12,
+      "length": 20,
       "absorb": true,
       "R": null,
       "binWidth": 0,
@@ -196,7 +196,8 @@
       "abH": 1,
       "abN": 7,
       "abRays": 61,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-output"
     },
     {
       "id": "laser-mount",
@@ -488,6 +489,76 @@
       "group": "g-lens2",
       "stock": {
         "kind": "ring",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "output-mount",
+      "type": "stl",
+      "name": "Output plate holder",
+      "x": 212.795,
+      "y": 0,
+      "angle": 180,
+      "group": "g-output",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "output-knobs",
+      "type": "stl",
+      "name": "Output clamp screw",
+      "x": 226.254999,
+      "y": 0,
+      "angle": 180,
+      "group": "g-output",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "knobs"
+      }
+    },
+    {
+      "id": "output-post",
+      "type": "stl",
+      "name": "Output post",
+      "x": 212.795,
+      "y": 0,
+      "angle": 180,
+      "group": "g-output",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "output-base",
+      "type": "stl",
+      "name": "Output post holder",
+      "x": 212.795,
+      "y": -16.710001,
+      "angle": 180,
+      "group": "g-output",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "output-screw",
+      "type": "stl",
+      "name": "Output thumbscrew",
+      "x": 212.795,
+      "y": -17.2,
+      "angle": 180,
+      "group": "g-output",
+      "stock": {
+        "kind": "plate",
         "style": "fixed",
         "piece": "screw"
       }

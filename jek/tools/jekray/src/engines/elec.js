@@ -6,6 +6,7 @@ import { STUDY } from '../core/study.js';
 import { fmtHz, fmtHzApart } from '../core/format.js';
 import { C_MM, MODS } from '../core/modulators.js';
 import { clockAt, clockGrid, clocksOf, commonF0, drawFactors, leastIn, mostIn, sigRange, spanIs, spanMade, spanOf, spanOn } from '../core/waveform.js';
+import { CLOCKS_MOST, manyClocks, overMany, seriesOf } from '../core/many-clocks.js';
 import { SB_MAX, combLost, driveMean, elecFft } from '../core/fastdrive.js';
 import { hornGeom, manyColours, pdResp, responsivity, rfBeam } from '../core/rf.js';
 import { num } from '../core/maths.js';
@@ -447,7 +448,7 @@ function servoStatic(el, In, Set, note) {
     R.psd[i] = err.psd[i] * (h[0] * h[0] + h[1] * h[1]);
   }
   // held to its range as any block's output is, then its output's pole
-  const C = clipSig(tidy(R), el.vmin, el.vmax, 'Its output', note);
+  const C = clipSig(tidy(R), el.vmin, el.vmax, 'Its output', note, true);
   return C.refused ? C : through(C, Ho, 'V');
 }
 /* The servo's controller stepped in time through its input's common period (commonF0) until it repeats: the error and its
@@ -689,11 +690,12 @@ const CLIP_HMAX = 4096;
    - Inside, with its noise's 3 sigma: as it is.
    - Noise alone (no tones): its mean and rms exact for Gaussian noise held there, its spectrum's shape kept.
    - Tones: its waveform over their common period, held there, and its DC and harmonics read back (an FFT); the noise through
-     it for the share of the time it is not held. A photodiode's (two), of drives that share no period: over the two cycles
-     of the two frequencies they are made of.
-   - Otherwise (tones too far apart, which may pass the limit): refused, with why.
+     it for the share of the time it is not held.
+   - Tones that share no period: the same over every set of moments of the cycles of the frequencies they are made of
+     (clipMany, core/many-clocks.js), up to CLOCKS_MOST of them. (many false, for a loop's own steps, which ask at every one: refused)
+   - Otherwise (more frequencies than that, which may pass the limit): refused, with why.
    what names it for the notes ('Its output'). */
-function clipSig(S, lo, hi, what, note, two = false) {
+function clipSig(S, lo, hi, what, note, many = false) {
   if (S.refused) return S;
   const sd = elecNoiseRms(S, 0.01, 1e10), P = sigRange(S), nil = 1e-9 * (hi - lo);       // (nil: past the range by the arithmetic's rounding alone)
   const range = elecFmtSig(lo, S.unit) + ' to ' + elecFmtSig(hi, S.unit);
@@ -703,50 +705,86 @@ function clipSig(S, lo, hi, what, note, two = false) {
     note(what + ' is held to its range (' + range + ')' + (sd > 0 ? ': its noise clipped there, worked out for Gaussian noise' : ''));
     return tidy(out);
   }
-  const f0 = commonF0(S.tones, CLIP_HMAX), hold = x => clampMoments(x, sd, lo, hi), past = P.lo < lo - nil || P.hi > hi + nil;
-  const K = f0 || !two ? null : S.tones.length <= 400 ? clocksOf(S.tones.map(t => t.f)) : null;
-  if (!f0 && !(K && K.length === 2)) {
-    // (of more than two frequencies that share no period its ends are not known, only what they cannot pass)
-    note(what + (P.sure ? ' would pass its range (' : ' may pass its range (') + range + '), and its tones are too far apart in frequency to follow through one period: not worked out');
-    return refusedSig(S.unit, what + ' clips');
+  const f0 = commonF0(S.tones, CLIP_HMAX), hold = x => clampMoments(x, sd, lo, hi);
+  const past = P.lo < lo - nil || P.hi > hi + nil;
+  const said = (past, share, ofWhat) => note(what + (past ? ' is held at the end of its range (' + range + ') for ' + (+(100 * share).toPrecision(2) || 'under 0.01') + '% of ' + ofWhat : ' comes within its noise of the end of its range (' + range + ')') + (sd > 0 ? ', its noise clipped there too (worked out for Gaussian noise)' : ''));
+  if (!f0) {
+    const C = many ? clipMany(S, lo, hi, sd, P) : null;
+    if (!C) {
+      // (of more frequencies than are followed its ends are not known, only what they cannot pass)
+      note(what + (P.sure ? ' would pass its range (' : ' may pass its range (') + range + '), and ' + (many ? 'its tones are of more than ' + CLOCKS_MOST + ' frequencies that share no period' : 'its tones are too far apart in frequency to follow through one period') + ': not worked out');
+      return refusedSig(S.unit, what + ' clips');
+    }
+    if (C.out === S) return S;
+    said(C.past, C.held, 'the time');
+    return spanOn(C.out, Object.assign({}, C.out));
   }
-  let v, out, held = 0;
-  if (K) {
-    // two frequencies that share no period: held at every pair of moments of their two cycles
-    const M = CYCLE, L = S.tones.map(t => [...clockAt(K, t.f), t.re, t.im]);
-    v = clockGrid(L, M, M);
-    for (let m = 0; m < v.length; m++) { v[m] += S.dc; if (v[m] < lo || v[m] > hi) held++; }
-    out = noisyClocks(v, K, M, S, sd, hold, S.unit);
-  } else {
-    const nmax = Math.round(mostIn(S.tones, t => t.f) / f0);
-    let M = 1024; while (M < 16 * nmax) M <<= 1;
-    v = clockGrid(S.tones.map(t => [Math.round(t.f / f0), 0, t.re, t.im]), M, 1);
-    for (let m = 0; m < M; m++) { v[m] += S.dc; if (v[m] < lo || v[m] > hi) held++; }
-    out = noisyWave(v, f0, S, sd, hold, S.unit);
-  }
+  const nmax = Math.round(mostIn(S.tones, t => t.f) / f0);
+  let M = 1024, held = 0; while (M < 16 * nmax) M <<= 1;
+  const v = clockGrid(S.tones.map(t => [Math.round(t.f / f0), 0, t.re, t.im]), M, 1);
+  for (let m = 0; m < M; m++) { v[m] += S.dc; if (v[m] < lo || v[m] > hi) held++; }
   // (as far as it goes, held: the ends are the waveform's own, whatever its series does)
-  spanIs(out, hold(P.lo).mean, hold(P.hi).mean);
-  note(what + (past ? ' is held at the end of its range (' + range + ') for ' + (+(100 * held / v.length).toPrecision(2) || 'under 0.01') + '% of ' + (K ? 'the time' : 'each period') : ' comes within its noise of the end of its range (' + range + ')') + (sd > 0 ? ', its noise clipped there too (worked out for Gaussian noise)' : ''));
+  const out = spanIs(noisyWave(v, f0, S, sd, hold, S.unit), hold(P.lo).mean, hold(P.hi).mean);
+  said(past, held / M, 'each period');
   return out;
 }
-/* noisyWave for a waveform over two clocks K (clockGrid's M by M moments) */
-function noisyClocks(v, K, M, S, sd, mom, unit) {
-  const N = v.length, y = new Float64Array(N), g = new Float64Array(N);
-  let vc = 0, free = 0;
-  for (let m = 0; m < N; m++) { const r = mom(v[m]); y[m] = r.mean; g[m] = r.gain; vc += r.varc / N; free += r.gain / N; }
-  const out = fromClocks(y, 3, K, M, unit);
-  // (tones a millionth of the strongest say nothing, and every block after this would carry them)
-  const top = mostIn(out.tones, t => Math.hypot(t.re, t.im));
-  out.tones = out.tones.filter(t => Math.hypot(t.re, t.im) > 1e-6 * top);
+/* A signal of tones that share no period held between lo and hi (its noise sd, how far it goes P): { out, past, held: the share of
+   the time it is at an end }; out is S itself where it never comes to one; null of more than CLOCKS_MOST frequencies. The tones it
+   came with are kept as they are and what the limit takes off it is worked out (many-clocks.js), so that a tone far up is
+   exact. Of the products only those over what the lattice is right to are kept, and over MANY_LEAST of the range. The last few answers are kept: a bench asks
+   for the same ones again while other things on it move */
+const MANY_LEAST = 5e-6, manyKept = [];
+function clipMany(S, lo, hi, sd, P) {
+  const same = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]), q = spanOf(S), key = [lo, hi, S.dc, sd, P.lo, P.hi, tonesExact, ...S.tones.flatMap(t => [t.f, t.re, t.im])];
+  const had = manyKept.find(k => k.unit === S.unit && same(k.key, key) && same(k.psd, S.psd));
+  if (had) return had.R && had.R.out === null ? { out: S } : had.R;
+  const R = clipManyNow(S, lo, hi, sd, P, q && q.K);
+  manyKept.unshift({ key, psd: S.psd, unit: S.unit, R: R && R.out === S ? { out: null } : R }); manyKept.length = Math.min(manyKept.length, 8);
+  return R;
+}
+function clipManyNow(S, lo, hi, sd, P, known) {
+  const T = S.tones, C = manyClocks(T, known);
+  if (!C) return null;
+  const { K, at } = C, x = overMany(T, at, K.length), M = x.length, off = new Float64Array(M), g = sd > 0 ? new Float64Array(M) : null;
+  let least = Infinity, most = -Infinity, held = 0, vc = 0, free = 0;
+  for (let m = 0; m < M; m++) { x[m] += S.dc; if (x[m] < least) least = x[m]; if (x[m] > most) most = x[m]; }
+  // (its true ends, where they are known, are a little past the moments looked at)
+  if (P.sure) { least = P.lo; most = P.hi; }
+  const nil = 1e-9 * (hi - lo), past = least < lo - nil || most > hi + nil;
+  if (least - 3 * sd >= lo - nil && most + 3 * sd <= hi + nil) return { out: S };
+  // each moment averaged over the noise: near an end only, or, the noise large beside the swing, from a table by the level
+  const N = 1 << 14, h = (most - least) / N, table = sd > 5 * h && P.sure ? Array.from({ length: N + 2 }, (_, i) => clampMoments(least + i * h, sd, lo, hi)) : null;
+  for (let m = 0; m < M; m++) {
+    const v = x[m];
+    if (v < lo || v > hi) held++;
+    if (!(sd > 0)) { off[m] = (v < lo ? lo : v > hi ? hi : v) - v; if (!off[m]) free++; continue; }
+    if (table) {
+      const u = Math.min(N, Math.max(0, (v - least) / h)), i = Math.floor(u), p = u - i, a = table[i], b = table[i + 1];
+      // (its slope is the gain: a cubic between the two)
+      const c = p * p * (3 - 2 * p), y = a.mean + c * (b.mean - a.mean) + h * p * (1 - p) * ((1 - p) * a.gain - p * b.gain);
+      off[m] = y - v; g[m] = a.gain + p * (b.gain - a.gain); vc += a.varc + p * (b.varc - a.varc);
+    } else if (Math.abs(v - lo) > 8 * sd && Math.abs(v - hi) > 8 * sd) { const inn = v > lo && v < hi; off[m] = inn ? 0 : (v < lo ? lo : hi) - v; g[m] = +inn; vc += inn ? sd * sd : 0; } else { const r = clampMoments(v, sd, lo, hi); off[m] = r.mean - v; g[m] = r.gain; vc += r.varc; }
+    free += g[m];
+  }
+  vc /= M; free /= M;
+  const F = seriesOf(off, g, K, at, MANY_LEAST * (hi - lo), 1e-3 * free), out = zero(S.unit), strong = L => L.sort((a, b) => Math.hypot(b[1], b[2]) - Math.hypot(a[1], a[2])).slice(0, 4000);
+  out.dc = S.dc + F.w.dc;
+  // (a tone too weak to be placed goes through as the noise does, by the share of the time it is not held)
+  T.forEach((t, i) => addTone(out.tones, t.f, (at[i] ? 1 : free) * t.re, (at[i] ? 1 : free) * t.im));
+  for (const [f, re, im] of strong(F.w.tones)) if (f <= 1e10) addTone(out.tones, f, re, im);
+  { const top = mostIn(out.tones, t => Math.hypot(t.re, t.im)); out.tones = out.tones.filter(t => Math.hypot(t.re, t.im) > 1e-6 * top); }
   if (sd > 0) {
-    const G = fromClocks(g, 3, K, M, unit), kept = G.tones.filter(t => Math.hypot(t.re, t.im) > 1e-3 * free);
-    G.tones = kept;
+    const G = zero(S.unit);
+    G.dc = F.u.dc;
+    for (const [f, re, im] of strong(F.u.tones)) addTone(G.tones, f, re, im);
     out.psd = mixer(tidy(G), Object.assign(zero(S.unit), { psd: S.psd }), 1).psd;
     // (the rest of the noise, by its power: noisyWave)
-    const rest = Math.max(0, vc - (G.dc * G.dc + kept.reduce((a, t) => a + (t.re * t.re + t.im * t.im) / 2, 0)) * sd * sd) / (sd * sd);
+    const rest = Math.max(0, vc - (G.dc * G.dc + G.tones.reduce((a, t) => a + (t.re * t.re + t.im * t.im) / 2, 0)) * sd * sd) / (sd * sd);
     for (let i = 0; i < NF; i++) out.psd[i] += S.psd[i] * rest;
   }
-  return tidy(out);
+  tidy(out);
+  // (as far as it goes, held: at an end it was seen to pass, else no further than it could without the limit)
+  return { out: spanIs(out, clampMoments(P.lo, sd, lo, hi).mean, clampMoments(P.hi, sd, lo, hi).mean, P.sure || least < lo && most > hi, K), past, held: held / M };
 }
 /* a comparator: vhi where its input is above the threshold, vlo below. For a periodic input
    (its tones all harmonics of the lowest), the crossings over one period are found on a fine
@@ -826,7 +864,7 @@ function biasTee(el, RF, DC) {
    that band, taken as flat there. Its output is the signal as read, rebuilt. */
 function daq(el, S, note) {
   const fs = Math.max(1e-3, el.rate), bits = Math.round(clamp(el.bits, 1, 32)), rng = Math.max(1e-9, el.range), lsb = 2 * rng / 2 ** bits;
-  S = clipSig(S, -rng, rng, 'Its input', note);
+  S = clipSig(S, -rng, rng, 'Its input', note, true);
   if (S.refused) return { out: S, info: { fs, bits, lsb, qn: lsb / Math.sqrt(12), sd: 0, folded: [] } };
   const out = zero(S.unit), folded = [];
   out.dc = S.dc;
@@ -1289,13 +1327,13 @@ function solveNow(lite) {
       case 'noise': { const S = zero(), e2 = el.out === 'off' ? 0 : (el.psd * 1e-9) ** 2; for (let i = 0; i < NF; i++) S.psd[i] = FG[i] <= el.bw ? e2 : 0; set(0, S); break; }
       case 'amp': {
         if (In[0].unit === 'A') note(el, 'Its input is a current: a voltage amplifier reads it as volts; a TIA turns a current into a voltage');
-        const S = clipSig(throughPole(In[0], el.gain, el.bw, 'V', () => (el.en * 1e-9) ** 2), -el.vmax, el.vmax, 'Its output', m => note(el, m));
+        const S = clipSig(throughPole(In[0], el.gain, el.bw, 'V', () => (el.en * 1e-9) ** 2), -el.vmax, el.vmax, 'Its output', m => note(el, m), true);
         set(0, S); break;
       }
       case 'tia': {
         if (In[0].unit !== 'A' && (In[0].dc || In[0].tones.length)) note(el, 'Its input is a voltage: a TIA takes a current (a photodiode’s), and reads this as amps');
         // input current noise, and the feedback resistor's own (4kT/R)
-        const S = clipSig(throughPole(In[0], el.gain, el.bw, 'V', () => (el.inoise * 1e-12) ** 2 + (el.gain > 0 ? 4 * KT / el.gain : 0)), -el.vmax, el.vmax, 'Its output', m => note(el, m));
+        const S = clipSig(throughPole(In[0], el.gain, el.bw, 'V', () => (el.inoise * 1e-12) ** 2 + (el.gain > 0 ? 4 * KT / el.gain : 0)), -el.vmax, el.vmax, 'Its output', m => note(el, m), true);
         set(0, S); break;
       }
       case 'lpf': case 'hpf': case 'bpf': set(0, through(In[0], ELEC_FILTER[el.kind](el), In[0].unit)); break;
@@ -1632,8 +1670,8 @@ function lockin(el, SigA, Ref, SigB) {
     res.outX = through(res.outX, () => [k, 0], 'V'); res.outY = through(res.outY, () => [k, 0], 'V');
     res.outOver = Math.max(Math.abs(X), Math.abs(Y)) > el.sens;
     if (res.outOver) { res.over = true; notes.push('X or Y is past its sensitivity (' + elecFmtSig(el.sens, Sig.unit) + ' full scale): its outputs are held at ±' + LOCKIN_OUT_FS + ' V'); }
-    res.outX = clipSig(res.outX, -LOCKIN_OUT_FS, LOCKIN_OUT_FS, 'Its X output', m => notes.push(m));
-    res.outY = clipSig(res.outY, -LOCKIN_OUT_FS, LOCKIN_OUT_FS, 'Its Y output', m => notes.push(m));
+    res.outX = clipSig(res.outX, -LOCKIN_OUT_FS, LOCKIN_OUT_FS, 'Its X output', m => notes.push(m), true);
+    res.outY = clipSig(res.outY, -LOCKIN_OUT_FS, LOCKIN_OUT_FS, 'Its Y output', m => notes.push(m), true);
   }
   return res;
 }

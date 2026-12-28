@@ -50,9 +50,10 @@ An amplifier, a TIA, a photodetector's amplifier, a lock-in's outputs and a [ser
 
 - **Tones that share a period** (all harmonics of one frequency, such as 2 kHz and 3 kHz, harmonics of 1 kHz): the waveform through one period is held at the limit, and the DC and harmonics are read from it. The block says for how much of each period it is held.
 - **Noise**, alone or with tones: the waveform is averaged over the noise at each moment, taken as Gaussian, so the DC and tones are exact. The noise that comes out is split as Bussgang's theorem splits it. The part in step with the input's noise is exact: the input's noise multiplied by the share of the time the block is not at its limit, through the period. The rest has its power exact and its spectrum taken as the input noise's shape.
-- **Tones too far apart in frequency** to follow through one period (1 kHz and 1.4142 kHz, say): the block's output is not worked out. It says so, and so does every block it feeds. An oscilloscope or analyser leaves that input undrawn. A photodetector's own output is worked out where its light is made of two such frequencies: it is held at every combination of a moment of one and a moment of the other.
+- **Tones that share no period** (1 kHz and 1.4142 kHz, say): the frequencies they are made of, up to five, are found, and the waveform is held at the limit at some 130,000 to 260,000 sets of moments spread evenly over all their cycles at once. Its harmonics and its products at $$n_1 f_1 + n_2 f_2 + \dots$$ are read from it by one Fourier transform. Each is right to 0.001% of the limits' range for two frequencies, 0.01% for three or four and 0.06% for five. The 4000 strongest are kept, up to 10 GHz. It takes a tenth to a quarter of a second on an ordinary computer when the signal changes.
+- **Tones of more than five frequencies** that share no period: the block's output is not worked out. It says so, and so does every block it feeds. An oscilloscope or analyser leaves that input undrawn.
 
-The comparator, a custom component's function and the light a drive moves follow the same rule.
+The comparator, a custom component's function and a servo's integrator limit follow tones that share a period, and noise, in the same way. Tones that share no period are not worked out through them, and they say so. Nor are they through a limit met inside a servo's loop, which is stepped through time.
 
 
 ## The mixer
@@ -192,7 +193,7 @@ A part driven from a photodiode with no servo between them is drawn at rest. One
 
 <div class="dx-warn" markdown="1">
 - Steady state only: there are no transients, start-up or settling times, except round a feedback loop through the light, which a [servo](/jek/docs/jekray/electronics/servo/) solves in time.
-- Linear blocks are linear up to their limits, and clipped at them (a servo's output range and integrator limit too, in its loop and standing alone). A signal clipped whose tones share no period is not worked out, but for a photodetector's output with two such frequencies.
+- Linear blocks are linear up to their limits, and clipped at them (a servo's output range and integrator limit too, in its loop and standing alone). A signal clipped whose tones are of more than five frequencies that share no period is not worked out.
 - Noise through a part that is not linear is taken as Gaussian. The part of its output noise not in step with its input's noise is given the input noise's spectrum.
 - A feedback loop through the electronics alone is not solved: only one through the light, closed by a servo.
 - Noise reaching one block by two paths is taken as uncorrelated.

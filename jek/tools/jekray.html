@@ -12213,6 +12213,166 @@ function sigFreq(S) {
     return n ? n / (long * dt) : strong;
   });
 }
+/* ==========================================================================
+   A waveform of several frequencies that share no period
+   Its tones are at whole combinations n1 f1 + n2 f2 + ... of a few frequencies, its clocks. As none is a multiple of another
+   every set of moments of their cycles comes round, so what a part that is not linear makes of it is a Fourier series over
+   all the clocks' phases at once: c(n1, n2, ...) is the mean over them of the output times e^{-i (n1 p1 + n2 p2 + ...)}.
+   That mean is taken over a lattice of M sets of phases, p = 2 pi g m / M for m = 0 to M - 1, g whole numbers (a good lattice
+   rule for multiple integrals, Korobov's). Along it the waveform is one of period M, so one FFT gives every coefficient, the
+   one of n at n . g (mod M), in a time that does not grow with the number of clocks. What is wrong with each is the
+   coefficients that fall in one place with it. g is chosen by the spectral test, so that the first of those is as far off as
+   it can be: 55 orders from it with three clocks, 24 with four and 13 with five. How large those are is seen in each answer
+   itself, in the places that no low combination has (seriesOf's rest).
+   ========================================================================== */
+const CLOCKS_MOST = 5;
+/* by the number of clocks: M and g */
+const LATTICE = {
+  1: [1 << 16, [1]],
+  2: [1 << 17, [1, 81541]],
+  3: [1 << 17, [1, 30481, 53025]],
+  4: [1 << 18, [1, 64029, 190453, 9253]],
+  5: [1 << 18, [1, 175685, 122521, 195901, 243569]],
+};
+const ampOf = t => Math.hypot(t.re, t.im), mod = (n, M) => ((n % M) + M) % M;
+/* the places of a list's numbers from the least up: each number's place carried beside it, in one sort of plain numbers */
+function inOrderOf(L) {
+  const at = new Map(), S = Float64Array.from(L).sort(), out = new Int32Array(L.length);
+  L.forEach((x, i) => { const q = at.get(x); if (q) q.push(i); else at.set(x, [i]); });
+  for (let i = 0; i < S.length;) for (const q of at.get(S[i])) out[i++] = q;
+  return out;
+}
+/* every whole combination of the clocks K whose numbers multiply to no more than so many (a product of square waves has its
+   strongest tones there), and every harmonic of each, by frequency, to look a tone's up in. The last few are kept: a bench asks for the same ones */
+const PLACES = [0, JOINT_NMAX, JOINT_NMAX * JOINT_NMAX, 128, 64, 32], tables = [];
+function tableOf(K) {
+  const key = K.join(), had = tables.find(t => t.key === key);
+  if (had) return had;
+  const D = K.length, L = [], N = [], n = Array(D).fill(0);
+  // (left: what the rest may multiply to, null before the first of them that is not 0, which may go all the way up)
+  const go = (i, left, f) => {
+    if (i === D) { if (f > 0) { L.push(f); N.push(...n); } return; }
+    for (let k = 0; k <= Math.min(left === null ? JOINT_NMAX : left, JOINT_NMAX); k++) for (const s of k ? [k, -k] : [0]) { n[i] = s; go(i + 1, k ? Math.floor((left === null ? PLACES[D] : left) / k) : left, f + s * K[i]); }
+    n[i] = 0;
+  };
+  go(0, null, 0);
+  const by = inOrderOf(L), T = { key, D, f: Float64Array.from(by, i => L[i]), n: Int16Array.from({ length: N.length }, (_, q) => N[D * by[Math.floor(q / D)] + q % D]), top: Math.max(...K) };
+  tables.unshift(T); tables.length = Math.min(tables.length, 6);
+  return T;
+}
+/* where f stands on the clocks: the lowest of the combinations at it, or null */
+function lookUp(T, f) {
+  const tol = 1e-9 * f + 1e-13 * T.top;
+  let a = 0, b = T.f.length;
+  while (a < b) { const m = (a + b) >> 1; if (T.f[m] < f - tol) a = m + 1; else b = m; }
+  let best = -1, least = Infinity;
+  for (; a < T.f.length && T.f[a] <= f + tol; a++) { let o = 0; for (let d = 0; d < T.D; d++) o += Math.abs(T.n[a * T.D + d]); if (o < least) { least = o; best = a; } }
+  return best < 0 ? null : Array.from(T.n.subarray(best * T.D, (best + 1) * T.D));
+}
+/* the clocks of the lattice of frequencies that K and f make together, where m f = n . K: K's own steps and f, in whole mths
+   of K, brought to as many rows as K has by taking one from another */
+function finer(K, n, m) {
+  const D = K.length, rows = [...K.map((_, i) => K.map((__, j) => (i === j ? m : 0))), n.slice()];
+  for (let c = 0; c < D; c++) for (;;) {
+    const on = rows.slice(c).filter(r => r[c]).sort((p, q) => Math.abs(p[c]) - Math.abs(q[c]));
+    const at = rows.indexOf(on[0]); [rows[c], rows[at]] = [rows[at], rows[c]];
+    if (on.length < 2) break;
+    for (const r of on.slice(1)) { const k = Math.round(r[c] / on[0][c]); for (let j = 0; j < D; j++) r[j] -= k * on[0][j]; }
+  }
+  return rows.slice(0, D).map(r => Math.abs(r.reduce((a, x, j) => a + x * K[j], 0) / m)).filter(f => f > 0);
+}
+/* The clocks a signal's tones are made of, CLOCKS_MOST at the most (null past that), found from the strongest down: { K, at:
+   where each of the tones T stands on them, null for one too weak to say which it is }. known: the clocks, where what made the
+   signal says them. A tone far up the clocks found so far is put on them only if it is as weak as a square wave's is there
+   (1 / its number): a strong one is given a clock of its own, as on them its own low harmonics would use the lattice up. The
+   series is as true of clocks that do share a period: it holds at every set of phases, so at the ones they go through, and its
+   products that fall at one frequency add */
+function manyClocks(T, known) {
+  const by = T.map((t, i) => i).filter(i => T[i].f > 0 && ampOf(T[i]) > 0).sort((a, b) => ampOf(T[b]) - ampOf(T[a]));
+  const place = K => { const B = tableOf(K), left = { n: 3e6 }; return T.map(t => (t.f > 0 ? lookUp(B, t.f) || (left.n > 0 ? placeOn(K, t.f, JOINT_NMAX, left) : null) : null)); };
+  const all = by.reduce((a, i) => a + ampOf(T[i]) ** 2, 0), lost = at => by.reduce((a, i) => a + (at[i] ? 0 : ampOf(T[i]) ** 2), 0);
+  if (known && known.length && known.length <= CLOCKS_MOST) { const at = place(known); if (lost(at) <= 1e-6 * all) return { K: known, at }; }
+  const top = by.length ? ampOf(T[by[0]]) : 0, look = { n: 1e6 };
+  let K = [], rest = all;
+  for (const i of by) {
+    // (the last millionth of the power is not looked at for a clock of its own)
+    if (rest <= 1e-6 * all) break;
+    const f = T[i].f, a = ampOf(T[i]); rest -= a ** 2;
+    const far = n => { const o = Math.max(...n.map(Math.abs)); return o > 8 && a * o > 4 * top; };
+    const on = K.length ? lookUp(tableOf(K), f) || (4 * a < top && look.n > 0 ? placeOn(K, f, JOINT_NMAX, look) : null) : null;
+    if (on && !far(on)) continue;
+    let made = false;
+    for (const k of on ? [] : K) {
+      const g = commonF0([{ f: k }, { f }], JOINT_NMAX);
+      if (!g || Math.round(k / g) > 8 || far([Math.round(f / g)])) continue;
+      K = K.map(q => (q === k ? g : q)); made = true; break;
+    }
+    for (let m = 2; !on && !made && K.length > 1 && m <= 6; m++) { const n = lookUp(tableOf(K), m * f); if (n && n.every(x => Math.abs(x) <= 8)) { K = finer(K, n, m); made = true; } }
+    if (made) { K.sort((x, y) => x - y); continue; }
+    if (K.length === CLOCKS_MOST) { if (on) continue; return null; }
+    K = [...K, f].sort((x, y) => x - y);
+  }
+  if (!K.length) return null;
+  // the clocks the tones stand nearest to nothing on: one put for its sum or difference with another where that brings them down
+  const some = by.slice(0, 100).map(i => [ampOf(T[i]), lookUp(tableOf(K), T[i].f)]).filter(q => q[1]).map(([w, n]) => [w, n.slice()]);
+  for (let more = true, turn = 0; more && turn < 50; turn++) {
+    more = false;
+    for (let i = 0; i < K.length; i++) for (let j = 0; j < K.length; j++) for (const s of i === j ? [] : [1, -1]) {
+      const f = K[i] + s * K[j];
+      if (!(Math.abs(f) > 1e-9 * K[j])) continue;
+      const gain = some.reduce((a, [w, n]) => a + w * (Math.abs(n[j]) - Math.abs(n[j] - s * n[i])), 0);
+      if (gain > 1e-9 * some.reduce((a, q) => a + q[0], 0)) { for (const [, n] of some) { n[j] -= s * n[i]; if (f < 0) n[i] = -n[i]; } K = K.map((k, q) => (q === i ? Math.abs(f) : k)); more = true; }
+    }
+  }
+  const at = place(K);
+  return lost(at) <= 1e-4 * all ? { K, at } : null;
+}
+/* the waveform (about its level) at the lattice's M sets of moments, of the tones T that stand at `at` on D clocks */
+function overMany(T, at, D) {
+  const [M, g] = LATTICE[D], re = new Float64Array(M), im = new Float64Array(M);
+  T.forEach((t, i) => { if (!at[i]) return; let b = 0; for (let d = 0; d < D; d++) b += at[i][d] * g[d]; b = mod(b, M); re[b] += t.re; im[b] -= t.im; });
+  elecFft(re, im);
+  return re;
+}
+/* which combination each place of the series is, the nearest to nothing at it, the clocks measured by how far up each the wave
+   goes (reach, in powers of two): { n: D whole numbers a combination, b: the places } */
+const COMBOS = 40000, sets = new Map();
+function combosOf(D, reach) {
+  const key = D + '|' + reach.join(), had = sets.get(key);
+  if (had) return had;
+  const [M, g] = LATTICE[D], ball = [0, 2, Math.PI, 4.189, 4.935, 5.264][D], R = Math.min(M / 4 / Math.max(...reach), Math.pow(2 * COMBOS / ball / reach.reduce((a, x) => a * x, 1), 1 / D)), L = [], B = [], N = [], n = Array(D).fill(0);
+  const go = (i, s, b, on) => {
+    if (i === D) { if (on) { L.push(s); B.push(mod(b, M)); N.push(...n); } return; }
+    // (one of each and its opposite: the first of its numbers that is not 0 is above it)
+    const top = Math.floor(reach[i] * Math.sqrt(Math.max(0, R * R - s)));
+    for (let k = on ? -top : 0; k <= top; k++) { n[i] = k; go(i + 1, s + (k / reach[i]) ** 2, b + k * g[i], on || k > 0); }
+    n[i] = 0;
+  };
+  go(0, 0, 0, false);
+  const used = new Uint8Array(M); used[0] = 1;
+  const own = inOrderOf(L).filter(i => { const b = B[i]; if (used[b]) return false; used[b] = used[mod(-b, M)] = 1; return true; });
+  const out = { n: Int16Array.from({ length: own.length * D }, (_, q) => N[D * own[Math.floor(q / D)] + q % D]), b: Int32Array.from(own, i => B[i]) };
+  sets.set(key, out); if (sets.size > 4) sets.delete(sets.keys().next().value);
+  return out;
+}
+/* the Fourier series over the clocks K of w, its values at the lattice's moments, and of a second waveform u along with it (one
+   FFT does both): each { dc, tones: [[Hz, re, im], ...] }. at: where the wave's own tones stand, for how far up each clock it
+   goes. least: tones over that alone; and of w only those over its rest, the size a tone has, rms, in the places no combination
+   was given: what falls in with every other is as large */
+function seriesOf(w, u, K, at, least, leastU) {
+  const D = K.length, M = w.length, reach = K.map((_, d) => { let m = 1; for (const n of at) if (n) m = Math.max(m, Math.abs(n[d])); return 1 << Math.max(0, Math.ceil(Math.log2(m / 4))); });
+  const re = Float64Array.from(w), im = u ? Float64Array.from(u) : new Float64Array(M), C = combosOf(D, reach), n = C.b.length;
+  elecFft(re, im);
+  // (two real waveforms in one transform: at a place b and its opposite c, w's part is even and u's odd)
+  let all = 0, had = 0;
+  const wOf = b => { const c = (M - b) % M; return [(re[b] + re[c]) / M, (im[b] - im[c]) / M]; }, uOf = b => { const c = (M - b) % M; return [(im[b] + im[c]) / M, (re[c] - re[b]) / M]; };
+  for (let b = 1; b < M / 2; b++) { const [x, y] = wOf(b); all += x * x + y * y; }
+  const W = Array.from(C.b, b => { const q = wOf(b); had += q[0] * q[0] + q[1] * q[1]; return q; });
+  const rest = Math.sqrt(Math.max(0, all - had) / Math.max(1, M / 2 - n)), A = { dc: re[0] / M, tones: [], rest }, B = u ? { dc: im[0] / M, tones: [] } : null;
+  const put = (X, i, [x, y], floor) => { if (Math.hypot(x, y) <= floor) return; let f = 0; for (let d = 0; d < D; d++) f += C.n[i * D + d] * K[d]; X.tones.push(f < 0 ? [-f, x, -y] : [f, x, y]); };
+  for (let i = 0; i < n; i++) { put(A, i, W[i], Math.max(least, rest)); if (B) put(B, i, uOf(C.b[i]), leastU); }
+  return { w: A, u: B };
+}
 /* ---------- Modulators: light shifted in frequency ----------
    Light carries a frequency offset f (Hz) from its laser's own line. Light at different
    offsets makes no steady fringes (it is part of a different launch as far as adding fields
@@ -36418,7 +36578,7 @@ function servoStatic(el, In, Set, note) {
     R.psd[i] = err.psd[i] * (h[0] * h[0] + h[1] * h[1]);
   }
   // held to its range as any block's output is, then its output's pole
-  const C = clipSig(tidy(R), el.vmin, el.vmax, 'Its output', note);
+  const C = clipSig(tidy(R), el.vmin, el.vmax, 'Its output', note, true);
   return C.refused ? C : through(C, Ho, 'V');
 }
 /* The servo's controller stepped in time through its input's common period (commonF0) until it repeats: the error and its
@@ -36660,11 +36820,12 @@ const CLIP_HMAX = 4096;
    - Inside, with its noise's 3 sigma: as it is.
    - Noise alone (no tones): its mean and rms exact for Gaussian noise held there, its spectrum's shape kept.
    - Tones: its waveform over their common period, held there, and its DC and harmonics read back (an FFT); the noise through
-     it for the share of the time it is not held. A photodiode's (two), of drives that share no period: over the two cycles
-     of the two frequencies they are made of.
-   - Otherwise (tones too far apart, which may pass the limit): refused, with why.
+     it for the share of the time it is not held.
+   - Tones that share no period: the same over every set of moments of the cycles of the frequencies they are made of
+     (clipMany, core/many-clocks.js), up to CLOCKS_MOST of them. (many false, for a loop's own steps, which ask at every one: refused)
+   - Otherwise (more frequencies than that, which may pass the limit): refused, with why.
    what names it for the notes ('Its output'). */
-function clipSig(S, lo, hi, what, note, two = false) {
+function clipSig(S, lo, hi, what, note, many = false) {
   if (S.refused) return S;
   const sd = elecNoiseRms(S, 0.01, 1e10), P = sigRange(S), nil = 1e-9 * (hi - lo);       // (nil: past the range by the arithmetic's rounding alone)
   const range = elecFmtSig(lo, S.unit) + ' to ' + elecFmtSig(hi, S.unit);
@@ -36674,50 +36835,86 @@ function clipSig(S, lo, hi, what, note, two = false) {
     note(what + ' is held to its range (' + range + ')' + (sd > 0 ? ': its noise clipped there, worked out for Gaussian noise' : ''));
     return tidy(out);
   }
-  const f0 = commonF0(S.tones, CLIP_HMAX), hold = x => clampMoments(x, sd, lo, hi), past = P.lo < lo - nil || P.hi > hi + nil;
-  const K = f0 || !two ? null : S.tones.length <= 400 ? clocksOf(S.tones.map(t => t.f)) : null;
-  if (!f0 && !(K && K.length === 2)) {
-    // (of more than two frequencies that share no period its ends are not known, only what they cannot pass)
-    note(what + (P.sure ? ' would pass its range (' : ' may pass its range (') + range + '), and its tones are too far apart in frequency to follow through one period: not worked out');
-    return refusedSig(S.unit, what + ' clips');
+  const f0 = commonF0(S.tones, CLIP_HMAX), hold = x => clampMoments(x, sd, lo, hi);
+  const past = P.lo < lo - nil || P.hi > hi + nil;
+  const said = (past, share, ofWhat) => note(what + (past ? ' is held at the end of its range (' + range + ') for ' + (+(100 * share).toPrecision(2) || 'under 0.01') + '% of ' + ofWhat : ' comes within its noise of the end of its range (' + range + ')') + (sd > 0 ? ', its noise clipped there too (worked out for Gaussian noise)' : ''));
+  if (!f0) {
+    const C = many ? clipMany(S, lo, hi, sd, P) : null;
+    if (!C) {
+      // (of more frequencies than are followed its ends are not known, only what they cannot pass)
+      note(what + (P.sure ? ' would pass its range (' : ' may pass its range (') + range + '), and ' + (many ? 'its tones are of more than ' + CLOCKS_MOST + ' frequencies that share no period' : 'its tones are too far apart in frequency to follow through one period') + ': not worked out');
+      return refusedSig(S.unit, what + ' clips');
+    }
+    if (C.out === S) return S;
+    said(C.past, C.held, 'the time');
+    return spanOn(C.out, Object.assign({}, C.out));
   }
-  let v, out, held = 0;
-  if (K) {
-    // two frequencies that share no period: held at every pair of moments of their two cycles
-    const M = CYCLE, L = S.tones.map(t => [...clockAt(K, t.f), t.re, t.im]);
-    v = clockGrid(L, M, M);
-    for (let m = 0; m < v.length; m++) { v[m] += S.dc; if (v[m] < lo || v[m] > hi) held++; }
-    out = noisyClocks(v, K, M, S, sd, hold, S.unit);
-  } else {
-    const nmax = Math.round(mostIn(S.tones, t => t.f) / f0);
-    let M = 1024; while (M < 16 * nmax) M <<= 1;
-    v = clockGrid(S.tones.map(t => [Math.round(t.f / f0), 0, t.re, t.im]), M, 1);
-    for (let m = 0; m < M; m++) { v[m] += S.dc; if (v[m] < lo || v[m] > hi) held++; }
-    out = noisyWave(v, f0, S, sd, hold, S.unit);
-  }
+  const nmax = Math.round(mostIn(S.tones, t => t.f) / f0);
+  let M = 1024, held = 0; while (M < 16 * nmax) M <<= 1;
+  const v = clockGrid(S.tones.map(t => [Math.round(t.f / f0), 0, t.re, t.im]), M, 1);
+  for (let m = 0; m < M; m++) { v[m] += S.dc; if (v[m] < lo || v[m] > hi) held++; }
   // (as far as it goes, held: the ends are the waveform's own, whatever its series does)
-  spanIs(out, hold(P.lo).mean, hold(P.hi).mean);
-  note(what + (past ? ' is held at the end of its range (' + range + ') for ' + (+(100 * held / v.length).toPrecision(2) || 'under 0.01') + '% of ' + (K ? 'the time' : 'each period') : ' comes within its noise of the end of its range (' + range + ')') + (sd > 0 ? ', its noise clipped there too (worked out for Gaussian noise)' : ''));
+  const out = spanIs(noisyWave(v, f0, S, sd, hold, S.unit), hold(P.lo).mean, hold(P.hi).mean);
+  said(past, held / M, 'each period');
   return out;
 }
-/* noisyWave for a waveform over two clocks K (clockGrid's M by M moments) */
-function noisyClocks(v, K, M, S, sd, mom, unit) {
-  const N = v.length, y = new Float64Array(N), g = new Float64Array(N);
-  let vc = 0, free = 0;
-  for (let m = 0; m < N; m++) { const r = mom(v[m]); y[m] = r.mean; g[m] = r.gain; vc += r.varc / N; free += r.gain / N; }
-  const out = fromClocks(y, 3, K, M, unit);
-  // (tones a millionth of the strongest say nothing, and every block after this would carry them)
-  const top = mostIn(out.tones, t => Math.hypot(t.re, t.im));
-  out.tones = out.tones.filter(t => Math.hypot(t.re, t.im) > 1e-6 * top);
+/* A signal of tones that share no period held between lo and hi (its noise sd, how far it goes P): { out, past, held: the share of
+   the time it is at an end }; out is S itself where it never comes to one; null of more than CLOCKS_MOST frequencies. The tones it
+   came with are kept as they are and what the limit takes off it is worked out (many-clocks.js), so that a tone far up is
+   exact. Of the products only those over what the lattice is right to are kept, and over MANY_LEAST of the range. The last few answers are kept: a bench asks
+   for the same ones again while other things on it move */
+const MANY_LEAST = 5e-6, manyKept = [];
+function clipMany(S, lo, hi, sd, P) {
+  const same = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]), q = spanOf(S), key = [lo, hi, S.dc, sd, P.lo, P.hi, tonesExact, ...S.tones.flatMap(t => [t.f, t.re, t.im])];
+  const had = manyKept.find(k => k.unit === S.unit && same(k.key, key) && same(k.psd, S.psd));
+  if (had) return had.R && had.R.out === null ? { out: S } : had.R;
+  const R = clipManyNow(S, lo, hi, sd, P, q && q.K);
+  manyKept.unshift({ key, psd: S.psd, unit: S.unit, R: R && R.out === S ? { out: null } : R }); manyKept.length = Math.min(manyKept.length, 8);
+  return R;
+}
+function clipManyNow(S, lo, hi, sd, P, known) {
+  const T = S.tones, C = manyClocks(T, known);
+  if (!C) return null;
+  const { K, at } = C, x = overMany(T, at, K.length), M = x.length, off = new Float64Array(M), g = sd > 0 ? new Float64Array(M) : null;
+  let least = Infinity, most = -Infinity, held = 0, vc = 0, free = 0;
+  for (let m = 0; m < M; m++) { x[m] += S.dc; if (x[m] < least) least = x[m]; if (x[m] > most) most = x[m]; }
+  // (its true ends, where they are known, are a little past the moments looked at)
+  if (P.sure) { least = P.lo; most = P.hi; }
+  const nil = 1e-9 * (hi - lo), past = least < lo - nil || most > hi + nil;
+  if (least - 3 * sd >= lo - nil && most + 3 * sd <= hi + nil) return { out: S };
+  // each moment averaged over the noise: near an end only, or, the noise large beside the swing, from a table by the level
+  const N = 1 << 14, h = (most - least) / N, table = sd > 5 * h && P.sure ? Array.from({ length: N + 2 }, (_, i) => clampMoments(least + i * h, sd, lo, hi)) : null;
+  for (let m = 0; m < M; m++) {
+    const v = x[m];
+    if (v < lo || v > hi) held++;
+    if (!(sd > 0)) { off[m] = (v < lo ? lo : v > hi ? hi : v) - v; if (!off[m]) free++; continue; }
+    if (table) {
+      const u = Math.min(N, Math.max(0, (v - least) / h)), i = Math.floor(u), p = u - i, a = table[i], b = table[i + 1];
+      // (its slope is the gain: a cubic between the two)
+      const c = p * p * (3 - 2 * p), y = a.mean + c * (b.mean - a.mean) + h * p * (1 - p) * ((1 - p) * a.gain - p * b.gain);
+      off[m] = y - v; g[m] = a.gain + p * (b.gain - a.gain); vc += a.varc + p * (b.varc - a.varc);
+    } else if (Math.abs(v - lo) > 8 * sd && Math.abs(v - hi) > 8 * sd) { const inn = v > lo && v < hi; off[m] = inn ? 0 : (v < lo ? lo : hi) - v; g[m] = +inn; vc += inn ? sd * sd : 0; } else { const r = clampMoments(v, sd, lo, hi); off[m] = r.mean - v; g[m] = r.gain; vc += r.varc; }
+    free += g[m];
+  }
+  vc /= M; free /= M;
+  const F = seriesOf(off, g, K, at, MANY_LEAST * (hi - lo), 1e-3 * free), out = zero(S.unit), strong = L => L.sort((a, b) => Math.hypot(b[1], b[2]) - Math.hypot(a[1], a[2])).slice(0, 4000);
+  out.dc = S.dc + F.w.dc;
+  // (a tone too weak to be placed goes through as the noise does, by the share of the time it is not held)
+  T.forEach((t, i) => addTone(out.tones, t.f, (at[i] ? 1 : free) * t.re, (at[i] ? 1 : free) * t.im));
+  for (const [f, re, im] of strong(F.w.tones)) if (f <= 1e10) addTone(out.tones, f, re, im);
+  { const top = mostIn(out.tones, t => Math.hypot(t.re, t.im)); out.tones = out.tones.filter(t => Math.hypot(t.re, t.im) > 1e-6 * top); }
   if (sd > 0) {
-    const G = fromClocks(g, 3, K, M, unit), kept = G.tones.filter(t => Math.hypot(t.re, t.im) > 1e-3 * free);
-    G.tones = kept;
+    const G = zero(S.unit);
+    G.dc = F.u.dc;
+    for (const [f, re, im] of strong(F.u.tones)) addTone(G.tones, f, re, im);
     out.psd = mixer(tidy(G), Object.assign(zero(S.unit), { psd: S.psd }), 1).psd;
     // (the rest of the noise, by its power: noisyWave)
-    const rest = Math.max(0, vc - (G.dc * G.dc + kept.reduce((a, t) => a + (t.re * t.re + t.im * t.im) / 2, 0)) * sd * sd) / (sd * sd);
+    const rest = Math.max(0, vc - (G.dc * G.dc + G.tones.reduce((a, t) => a + (t.re * t.re + t.im * t.im) / 2, 0)) * sd * sd) / (sd * sd);
     for (let i = 0; i < NF; i++) out.psd[i] += S.psd[i] * rest;
   }
-  return tidy(out);
+  tidy(out);
+  // (as far as it goes, held: at an end it was seen to pass, else no further than it could without the limit)
+  return { out: spanIs(out, clampMoments(P.lo, sd, lo, hi).mean, clampMoments(P.hi, sd, lo, hi).mean, P.sure || least < lo && most > hi, K), past, held: held / M };
 }
 /* a comparator: vhi where its input is above the threshold, vlo below. For a periodic input
    (its tones all harmonics of the lowest), the crossings over one period are found on a fine
@@ -36797,7 +36994,7 @@ function biasTee(el, RF, DC) {
    that band, taken as flat there. Its output is the signal as read, rebuilt. */
 function daq(el, S, note) {
   const fs = Math.max(1e-3, el.rate), bits = Math.round(clamp(el.bits, 1, 32)), rng = Math.max(1e-9, el.range), lsb = 2 * rng / 2 ** bits;
-  S = clipSig(S, -rng, rng, 'Its input', note);
+  S = clipSig(S, -rng, rng, 'Its input', note, true);
   if (S.refused) return { out: S, info: { fs, bits, lsb, qn: lsb / Math.sqrt(12), sd: 0, folded: [] } };
   const out = zero(S.unit), folded = [];
   out.dc = S.dc;
@@ -37260,13 +37457,13 @@ function solveNow(lite) {
       case 'noise': { const S = zero(), e2 = el.out === 'off' ? 0 : (el.psd * 1e-9) ** 2; for (let i = 0; i < NF; i++) S.psd[i] = FG[i] <= el.bw ? e2 : 0; set(0, S); break; }
       case 'amp': {
         if (In[0].unit === 'A') note(el, 'Its input is a current: a voltage amplifier reads it as volts; a TIA turns a current into a voltage');
-        const S = clipSig(throughPole(In[0], el.gain, el.bw, 'V', () => (el.en * 1e-9) ** 2), -el.vmax, el.vmax, 'Its output', m => note(el, m));
+        const S = clipSig(throughPole(In[0], el.gain, el.bw, 'V', () => (el.en * 1e-9) ** 2), -el.vmax, el.vmax, 'Its output', m => note(el, m), true);
         set(0, S); break;
       }
       case 'tia': {
         if (In[0].unit !== 'A' && (In[0].dc || In[0].tones.length)) note(el, 'Its input is a voltage: a TIA takes a current (a photodiode’s), and reads this as amps');
         // input current noise, and the feedback resistor's own (4kT/R)
-        const S = clipSig(throughPole(In[0], el.gain, el.bw, 'V', () => (el.inoise * 1e-12) ** 2 + (el.gain > 0 ? 4 * KT / el.gain : 0)), -el.vmax, el.vmax, 'Its output', m => note(el, m));
+        const S = clipSig(throughPole(In[0], el.gain, el.bw, 'V', () => (el.inoise * 1e-12) ** 2 + (el.gain > 0 ? 4 * KT / el.gain : 0)), -el.vmax, el.vmax, 'Its output', m => note(el, m), true);
         set(0, S); break;
       }
       case 'lpf': case 'hpf': case 'bpf': set(0, through(In[0], ELEC_FILTER[el.kind](el), In[0].unit)); break;
@@ -37603,8 +37800,8 @@ function lockin(el, SigA, Ref, SigB) {
     res.outX = through(res.outX, () => [k, 0], 'V'); res.outY = through(res.outY, () => [k, 0], 'V');
     res.outOver = Math.max(Math.abs(X), Math.abs(Y)) > el.sens;
     if (res.outOver) { res.over = true; notes.push('X or Y is past its sensitivity (' + elecFmtSig(el.sens, Sig.unit) + ' full scale): its outputs are held at ±' + LOCKIN_OUT_FS + ' V'); }
-    res.outX = clipSig(res.outX, -LOCKIN_OUT_FS, LOCKIN_OUT_FS, 'Its X output', m => notes.push(m));
-    res.outY = clipSig(res.outY, -LOCKIN_OUT_FS, LOCKIN_OUT_FS, 'Its Y output', m => notes.push(m));
+    res.outX = clipSig(res.outX, -LOCKIN_OUT_FS, LOCKIN_OUT_FS, 'Its X output', m => notes.push(m), true);
+    res.outY = clipSig(res.outY, -LOCKIN_OUT_FS, LOCKIN_OUT_FS, 'Its Y output', m => notes.push(m), true);
   }
   return res;
 }
@@ -94235,7 +94432,7 @@ function wireAutosave() {
 }
 // Generated by build.mjs from news.mjs: what the page shows under Help › What’s new. Do not edit: add an entry in news.mjs.
 const NEWS = [
-  ["1.1","12 October 2026",["The <b>oscilloscope’s 100 MHz bandwidth</b> acts on its signals, one pole in size and phase, on every trace, measurement and trigger, and on a photodiode’s own Oscilloscope view. A 2 GHz, 2 V sine is drawn at 0.1 V, where it was drawn at 2 V. The 80 MHz beat of the fibre heterodyne example goes from 7.06 V to 5.51 V peak to peak there; its Spectrum view and its list of tones are as they were.","The IF of a signal sent up by an <b>upconverting horn</b> and brought down by a mixer has the power the receiver’s panel gives, on the wire and on the analyser. They read half of it, 3 dB low. The heterodyne link example’s two peaks are 3 dB higher.","Benches with <b>many drives</b> move smoothly. On an ordinary laptop our bench of 24 driven parts is dragged at 21 pictures a second where it was 8, zoomed at 54 where it was 17, and goes on at the same speed however long it plays. A photodiode’s panel opens there in about 0.1 s, where the page stood still for up to half a second.","<b>Sweeping a lock’s cavity mirror</b> takes about half the time and half the memory, and says how long is left from its first step. It could take its tab down.","<b>Play all</b> on a bench with a servo lock and a sweep plays the sweep at its own speed. It went into the lock’s Slow motion, which slowed the sweep hundreds of times.","<b>Pause, then Play</b> on a trapped particle’s sweep goes on with the steps it has. They were worked out again.","In 3D the diffracted field’s <b>colour scale</b> holds still through a drive’s cycle. It was fitted again at every moment.","A photodiode’s <b>Swings</b> with three drives or more give the range the signal reaches, and say “at most” where only a bound is known. A phase modulator alone puts no beat on a photodiode.","The <b>oscilloscope</b> dims a stretch of its trace that is still being worked out.","A detector whose light is <b>being worked out</b> says so, where it could read 0 mW.","<b>Zooming</b> with the pointer near the overview map stays on the pointer: the map gives way to it.","The <b>time view</b> you chose stays when the last drive is taken off and another put on, and each tab keeps its own.","A <b>servo takes out a modulator’s own drive</b> as it does a generator’s: with a unity gain at 9.5 kHz, a tenth of it is left at 1 kHz and three quarters at 10 kHz. The light had the whole of it, and the servo said that it oscillated. Disturbances quicker than the loop’s steps are followed too, up to thirty times its unity gain.","<b>Two colours on one photodiode</b> each give their signal at their own responsivity. The total photocurrent over the total light was used for both, so a 633 nm signal of 897 mV read 794 mV once 532 nm light fell beside it. A fibre photodetector’s photocurrent is worked out colour by colour too.","A <b>quadrant photodiode</b> with light centred on it is read while something drives the light. Its panel said the light was not followed through its drive.","<b>Three modulators or more</b> in one beam each act on it. Past the second in a row, one did nothing, and an AOM or a grating behind three kept only its strongest order.","<b>Two choppers and a modulator</b> in one beam are read by a photodiode, where the panel stayed on “being worked out”.","The <b>Pound-Drever-Hall example in Gaussian beams or Rays</b> says that its loop is solved only in the diffracted field. The page stopped answering there and could take its tab down.","A <b>servo with a high gain</b> holds its light where the loop is stable, and a slow drive beside it leaves the ripple its gain allows. Gains above about 1 a step used to end dark or off the lock, and slow ripples came out up to twice or half their size.","A <b>Pound-Drever-Hall lock</b> on a cavity is worked out in about half the time."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],580],
+  ["1.1","12 October 2026",["A signal of <b>frequencies that share no period, clipped</b> at the limit of an amplifier, a photodetector, a lock-in’s outputs, a DAQ or a servo’s output, comes out with its harmonics and its intermodulation products, for up to five such frequencies. It was not worked out, and nor was anything after it, but for a photodetector’s with two.","The <b>oscilloscope’s 100 MHz bandwidth</b> acts on its signals, one pole in size and phase, on every trace, measurement and trigger, and on a photodiode’s own Oscilloscope view. A 2 GHz, 2 V sine is drawn at 0.1 V, where it was drawn at 2 V. The 80 MHz beat of the fibre heterodyne example goes from 7.06 V to 5.51 V peak to peak there; its Spectrum view and its list of tones are as they were.","The IF of a signal sent up by an <b>upconverting horn</b> and brought down by a mixer has the power the receiver’s panel gives, on the wire and on the analyser. They read half of it, 3 dB low. The heterodyne link example’s two peaks are 3 dB higher.","Benches with <b>many drives</b> move smoothly. On an ordinary laptop our bench of 24 driven parts is dragged at 21 pictures a second where it was 8, zoomed at 54 where it was 17, and goes on at the same speed however long it plays. A photodiode’s panel opens there in about 0.1 s, where the page stood still for up to half a second.","<b>Sweeping a lock’s cavity mirror</b> takes about half the time and half the memory, and says how long is left from its first step. It could take its tab down.","<b>Play all</b> on a bench with a servo lock and a sweep plays the sweep at its own speed. It went into the lock’s Slow motion, which slowed the sweep hundreds of times.","<b>Pause, then Play</b> on a trapped particle’s sweep goes on with the steps it has. They were worked out again.","In 3D the diffracted field’s <b>colour scale</b> holds still through a drive’s cycle. It was fitted again at every moment.","A photodiode’s <b>Swings</b> with three drives or more give the range the signal reaches, and say “at most” where only a bound is known. A phase modulator alone puts no beat on a photodiode.","The <b>oscilloscope</b> dims a stretch of its trace that is still being worked out.","A detector whose light is <b>being worked out</b> says so, where it could read 0 mW.","<b>Zooming</b> with the pointer near the overview map stays on the pointer: the map gives way to it.","The <b>time view</b> you chose stays when the last drive is taken off and another put on, and each tab keeps its own.","A <b>servo takes out a modulator’s own drive</b> as it does a generator’s: with a unity gain at 9.5 kHz, a tenth of it is left at 1 kHz and three quarters at 10 kHz. The light had the whole of it, and the servo said that it oscillated. Disturbances quicker than the loop’s steps are followed too, up to thirty times its unity gain.","<b>Two colours on one photodiode</b> each give their signal at their own responsivity. The total photocurrent over the total light was used for both, so a 633 nm signal of 897 mV read 794 mV once 532 nm light fell beside it. A fibre photodetector’s photocurrent is worked out colour by colour too.","A <b>quadrant photodiode</b> with light centred on it is read while something drives the light. Its panel said the light was not followed through its drive.","<b>Three modulators or more</b> in one beam each act on it. Past the second in a row, one did nothing, and an AOM or a grating behind three kept only its strongest order.","<b>Two choppers and a modulator</b> in one beam are read by a photodiode, where the panel stayed on “being worked out”.","The <b>Pound-Drever-Hall example in Gaussian beams or Rays</b> says that its loop is solved only in the diffracted field. The page stopped answering there and could take its tab down.","A <b>servo with a high gain</b> holds its light where the loop is stable, and a slow drive beside it leaves the ripple its gain allows. Gains above about 1 a step used to end dark or off the lock, and slow ripples came out up to twice or half their size."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],581],
   ["1.0","28 September 2026",["The free edition. An <b>examples gallery</b> with a picture of each bench, and a search.","<b>Guided tours</b>: focus a laser beam, and build a Michelson interferometer, step by step on a tab of their own.","<b>Earlier versions</b> (Open ▾): this browser keeps copies of your project as you work, and before you open something else.","<b>Embed</b> a live bench in a web page or course notes, from the Share link dialog.","A shared link opens with a bar to keep the bench, or go straight back to your own work.","A <b>Cite</b> button, and a licence page.","Short pulses, nonlinear optics, vapour cells and optical traps are no longer beta: each is now checked on the validation page. Polarisation spectroscopy, optical lattices and the gas damping of levitated particles stay in beta until they are checked too.","An <b>Experimental features</b> switch (under the toolbar): new features arrive there, off until you turn them on, before they reach beta.","<b>Photonic circuits</b> (experimental): grating couplers, directional couplers, MMIs, rings, phase shifters and on-chip photodiodes, joined by waveguides on a green palette, with a spectrum view; TE near 1550 nm, checked on the validation page against closed forms and SAX.","A <b>validation page</b> that runs JEKray against published results and independent codes in your browser. Vapour cells now use Alcock et al.’s vapour pressures, which put about 2.5% fewer atoms in a rubidium cell at 50 °C than before."],null,10],
   ["Before 1.0","23–27 September 2026",["Beams split where they cross an element’s edge: the part that misses carries on.","Aberration analysis across the field: Seidel and Zernike terms, spot diagrams, field curvature and distortion, with the chief ray aimed through the stop.","Nonlinear optics (beta): frequency doubling in PPLN and PPKTP, self-phase modulation and solitons in fibre.","Atoms and traps (beta): rubidium, caesium and potassium vapour cells, saturated absorption, Zeeman shifts (DAVLL, Faraday filters, polarisation spectroscopy), dipole traps, lattices, tweezers and levitated particles.","Short pulses (beta): spectral phase through glass, prisms, gratings, chirped mirrors and fibre; compressors and stretchers.","Lasers that settle at their output power; fibre subsystems with PM and multimode fibre and amplifiers.","Higher-order modes (Hermite–Gauss, Laguerre–Gauss, vortices) and SLM masks.","An optimiser over several parameters and goals, and tolerancing.","Tabs of benches joined by link planes; share links; an AI assistant guide; background tracing for big benches."],null,9]
 ];

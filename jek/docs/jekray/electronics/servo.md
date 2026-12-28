@@ -67,7 +67,7 @@ The time step is set from the loop's own speed (**Time step** at 0); the run las
 A loop is closed only on signals that are worked out. It is not solved, and the servo's output and everything it drives say so, when
 
 - a photodiode in it reads nothing in the bench's light model (in Rays, one laser's light reaching it by two paths), anywhere the drive takes it;
-- a photodiode's output, or a signal coming into the loop from outside it, is not worked out (clipped upstream with tones too far apart to follow);
+- a photodiode's output, or a signal coming into the loop from outside it, is not worked out (clipped upstream, of more than five frequencies that share no period);
 - a block in the loop clips quick tones (a PDH's 20 MHz) too far apart in frequency to follow through one period;
 - its photodiode reads the light through a cavity held on resonance (set the cavity to As built);
 - by its loop gain it would oscillate where it ends, quicker than a million steps over **Loop solved for** can follow. The notes give the frequency and the time that would follow it.
@@ -130,7 +130,7 @@ A servo not in a loop through the light (a generator into it, a scope on its out
 - **While its integrator is off its limit** the controller is linear: each tone of the error goes through $$k_p + k_i/(i\omega) + D$$. With no steady error the integrator swings about the mean it had, taken as none. A steady error runs it to its limit, where it stays, and the servo says so.
 - **Where the integrator would meet its limit**, the controller is stepped in time through its input's common period until the waveform repeats. The error and its integral over each step come exactly from the tones, and what it puts out is read back as its DC and harmonics.
 - **Its output** is then held to its range as every block's is ([Limits and clipping](/jek/docs/jekray/electronics/#limits-and-clipping)), and passed through its output's pole. A sine clipped at the rails comes out with its odd harmonics; two tones clipped together make their intermodulation products; noise near a rail is clipped there, worked out for Gaussian noise. It takes a few milliseconds to a few tens, so the scope follows a knob as it turns.
-- **Tones too far apart in frequency** to follow through one period (a 1 kHz tone with a 20 MHz one) are not worked out where the output would leave its range or the integrator meet its limit: the servo says so, and so does every block it feeds.
+- **Tones too far apart in frequency** to follow through one period (a 1 kHz tone with a 20 MHz one) are not worked out where the integrator would meet its limit: the servo says so, and so does every block it feeds. Where only its output is held, up to five such frequencies are followed, as [through any limit](/jek/docs/jekray/electronics/#limits-and-clipping).
 
 The noise goes through the integrator where that is not at its limit, for its share of the time.
 

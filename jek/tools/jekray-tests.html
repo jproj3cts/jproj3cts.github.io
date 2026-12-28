@@ -14473,8 +14473,8 @@ const TESTS = [
     },
   },
   {
-    name: 'An amplifier past its limit clips: a sine held at its rails, and tones too far apart to follow refused all the way down',
-    why: 'a 1 V sine at 1 kHz into an amplifier of gain 20 limited at 10 V: held there, its fundamental is (2A/π)(asin ½ + ½√¾) = 12.181 V for A = 20 V, and it says it is held. Then 1 kHz and 1.4142 kHz together past the limit: the amplifier and the low-pass after it read nothing worked out, each saying why (12.181 when all hold)',
+    name: 'An amplifier past its limit clips: a sine held at its rails, two tones that share no period with their products, six refused all the way down',
+    why: 'a 1 V sine at 1 kHz into an amplifier of gain 20 limited at 10 V: held there, its fundamental is (2A/π)(asin ½ + ½√¾) = 12.181 V for A = 20 V, and it says it is held. Then 1 kHz and 1.4142 kHz, 0.5 V each, together past the limit: their product at 2 × 1 − 1.4142 kHz is as strong as the mean of the held waveform over both their phases has it. Six frequencies that share no period: the amplifier and the low-pass after it read nothing worked out, each saying why (12.181 when all hold)',
     want: 12.181, tol: 0.002, unit: 'V',
     run: J => {
       const load = (tones, vmax) => J.load(elecBench([...tones.map(([f, a], i) => elecPart('sig', 'G' + i, { x: -90, y: 30 * i, f, amp: a })),
@@ -14484,9 +14484,17 @@ const TESTS = [
       const S = J.elec.signal('Amp', 0), t = S.tones.find(t => Math.abs(t.f - 1000) < 1e-3);
       const said = J.elec.notes('Amp').some(m => /held at the end of its range/.test(m));
       load([[1000, 0.5], [1414.2135623, 0.5]], 10);
+      const two = J.elec.signal('Amp', 0).tones.find(q => Math.abs(q.f - 585.7864377) < 1e-3);
+      let c = 0; const n = 512;
+      for (let i = 0; i < n; i++) for (let k = 0; k < n; k++) { const p = 2 * Math.PI * (i + 0.5) / n, q = 2 * Math.PI * (k + 0.5) / n; c += Math.max(-10, Math.min(10, 10 * (Math.sin(p) + Math.sin(q)))) * Math.sin(2 * p - q); }
+      const product = !!two && Math.abs(two.amp - Math.abs(2 * c / n / n)) < 1e-3;
+      const six = [1000, 1414.2135, 1732.0508, 2645.7513, 3316.6248, 4123.1056];
+      J.load(elecBench([...six.map((f, i) => elecPart('sig', 'G' + i, { x: -200, y: 30 * i, f, amp: 0.5 })), ...six.slice(1).map((_, i) => elecPart('sum', 'S' + i, { x: -170 + 20 * i, y: 200 })),
+        elecPart('amp', 'Amp', { x: -30, gain: 20, vmax: 10, en: 0, bw: 1e9 }), elecPart('lpf', 'LPF', { x: 0, fc: 10 })],
+        [['G0', 0, 'S0', 0], ...six.slice(1).flatMap((_, i) => [['G' + (i + 1), 0, 'S' + i, 1], ['S' + i, 2, i < 4 ? 'S' + (i + 1) : 'Amp', 0]]), ['Amp', 1, 'LPF', 0]]));
       const A = J.elec.signal('Amp', 0), F = J.elec.signal('LPF', 0);
       const refused = !!(A.refused && F.refused) && J.elec.notes('LPF').some(m => /clipped upstream/.test(m));
-      if (!(said && refused)) throw new Error(JSON.stringify({ said, refused, A, notes: J.elec.notes('Amp') }));
+      if (!(said && refused && product)) throw new Error(JSON.stringify({ said, refused, product, two, A, notes: J.elec.notes('Amp') }));
       return t ? t.amp : 0;
     },
   },

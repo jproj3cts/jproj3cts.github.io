@@ -2,8 +2,8 @@
    its period, averaged over Gaussian noise on a dense grid, and its harmonics summed out. An amplifier past its limit
    clips a sine to the closed form; tones and noise clipped together, noise alone through a clamp, a comparator and a
    custom limiter give the brute mean, harmonics and rms; a comparator's edges blurred or jittered by noise; tones that
-   share a period only by their spacing (2 and 3 kHz) are followed through it; tones too far apart to follow are refused,
-   and so is every block after them; a drive's table of the light follows an EOM driven past several Vpi, a laser
+   share a period only by their spacing (2 and 3 kHz) are followed through it; tones that share none through an amplifier
+   give their products (physics-clip-many has them), through a comparator are refused, and so is every block after it; a drive's table of the light follows an EOM driven past several Vpi, a laser
    clamped at zero by two tones, and an EOM driven with large noise. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -103,22 +103,31 @@ test('a comparator and a custom limiter on noise and tones, against the brute av
   near(amp(S, 1000), ref.H(1), 1e-4, 'limiter h1'); near(amp(S, 3000), ref.H(3), 1e-3, 'limiter h3'); near(rms(S), ref.rms, 0.01, 'limiter rms');
 });
 
-test('tones that share a period by their spacing are followed through it; tones too far apart are refused, and so is every block after them', () => {
+test('tones that share a period by their spacing are followed through it; through a comparator, tones too far apart are refused, and so is every block after it', () => {
   // 2 kHz and 3 kHz: a period of 1 ms
   let R = into({ kind: 'comp', thr: 0, vhi: 5, vlo: 0 }, [[2000, 1], [3000, 0.8]]);
   const ref = brute(v => v > 0 ? 5 : 0, [[2, 1], [3, 0.8]], 0, 16384);
   for (const h of [1, 2, 3, 4]) near(amp(R.out.get('B#1'), 1000 * h), ref.H(h), 2e-3, 'comparator h' + h);
   assert.deepEqual(R.warn.get('B') || [], []);
-  // 1 kHz and 1.4142 kHz clipped: not worked out, said so, and the filter after it is refused too
-  R = into({ kind: 'amp', gain: 1, vmax: 1, en: 0, bw: 1e9 }, [[1000, 1], [1414.2135623, 1]]);
+  // 1 kHz and 1.4142 kHz clipped by an amplifier: their products, against the mean over both their phases
+  const A = [[1000, 1], [1414.2135623, 1]], n = 1024;
+  R = into({ kind: 'amp', gain: 1, vmax: 1, en: 0, bw: 1e9 }, A);
+  for (const [a, b] of [[1, 0], [0, 1], [2, -1], [1, 2], [3, 0]]) {
+    let c = 0, s = 0;
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const p = 2 * Math.PI * (i + 0.5) / n, q = 2 * Math.PI * (j + 0.5) / n, v = clampF(-1, 1)(Math.sin(p) + Math.sin(q)); c += v * Math.cos(a * p + b * q); s += v * Math.sin(a * p + b * q); }
+    near(amp(R.out.get('B#1'), Math.abs(a * A[0][0] + b * A[1][0])), 2 * Math.hypot(c, s) / n / n, 3e-5, 'product ' + [a, b]);
+  }
+  assert.ok(!R.out.get('F#1').refused, 'and goes on to the filter');
+  // through a comparator: not worked out, said so, and the filter after it is refused too
+  R = into({ kind: 'comp', thr: 0, vhi: 5, vlo: 0 }, A);
   assert.ok(R.out.get('B#1').refused && R.out.get('F#1').refused, 'refused downstream');
-  assert.ok((R.warn.get('B') || []).some(m => /too far apart/.test(m)) && (R.warn.get('F') || []).some(m => /clipped upstream/.test(m)));
+  assert.ok((R.warn.get('B') || []).some(m => /too far apart/.test(m)) && (R.warn.get('F') || []).some(m => /not worked out/.test(m)));
   // unclipped, the same tones pass as they are
   R = into({ kind: 'amp', gain: 1, vmax: 1, en: 0, bw: 1e9 }, [[1000, 0.4], [1414.2135623, 0.4]]);
   assert.ok(!R.out.get('B#1').refused); near(amp(R.out.get('B#1'), 1000), 0.4, 1e-6, 'unclipped');
   // a scope on a refused signal draws nothing on that channel
   loadProject({ format: 'jekray', version: 1, name: 'sc', elements: [sig('G0', 1000, 1), sig('G1', 1414.2135623, 1), { id: 'S', type: 'elec', kind: 'sum', name: 'S', x: 0, y: 0, angle: 0, ga: 1, gb: 1 },
-    { id: 'B', type: 'elec', kind: 'amp', name: 'B', x: 40, y: 0, angle: 0, gain: 1, vmax: 1, en: 0 }, { id: 'C', type: 'elec', kind: 'scope', name: 'C', x: 80, y: 0, angle: 0 }].map(e => Object.assign({ type: 'elec', name: e.id, x: 0, y: 0, angle: 0 }, e)),
+    { id: 'B', type: 'elec', kind: 'comp', name: 'B', x: 40, y: 0, angle: 0, thr: 0, vhi: 5, vlo: 0 }, { id: 'C', type: 'elec', kind: 'scope', name: 'C', x: 80, y: 0, angle: 0 }].map(e => Object.assign({ type: 'elec', name: e.id, x: 0, y: 0, angle: 0 }, e)),
   fibres: [[['G0', 0], ['S', 0]], [['G1', 0], ['S', 1]], [['S', 2], ['B', 0]], [['B', 1], ['C', 0]]].map(([a, b]) => ({ a, b, wire: true })) });
   solve();
   assert.equal(scopeSignals(getEl('C'))[0], null);

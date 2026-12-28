@@ -50,7 +50,7 @@ export function clockAt(K, f) {
 }
 /* the same with any number of clocks: where f stands on them, a whole number of each (up to most), or null. left: { n }, how
    much more looking there may be */
-function placeOn(K, f, most, left) {
+export function placeOn(K, f, most, left) {
   const d = K.length, N = Array(d).fill(0), tol = 1e-9 * Math.max(f, ...K);
   const go = (i, r) => {
     if (left && --left.n < 0) return false;

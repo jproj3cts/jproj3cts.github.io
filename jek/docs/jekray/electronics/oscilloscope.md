@@ -82,7 +82,7 @@ The **probe compensation** output (1 kHz, 3 V) puts out a square wave from 0 V t
 
 ## Readouts
 
-Its panel begins with the traces. Where something on the bench drives the light, the heading says of which moment they are: **now** or **paused** as they roll, **settled** for the settled waveform. They can be saved as a picture (PNG) or as their numbers (CSV) with a free account.
+Its panel begins with the traces. Where something on the bench drives the light, the heading says of which moment they are: **now** or **paused** as they roll, **settled** for the settled waveform, and **being worked out** while a servo's loop they come by is not solved yet. They can be saved as a picture (PNG) or as their numbers (CSV) with a free account.
 
 ## Assumptions
 

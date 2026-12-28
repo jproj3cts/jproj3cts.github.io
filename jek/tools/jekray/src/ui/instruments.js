@@ -372,28 +372,30 @@ export const INST = (() => {
       if (st.share != null ? st.share : rg.every(r => r.swing <= 0.01 * Math.abs(r.mid) || r.swing >= (hi - lo) / 3) && apart()) { const m = 0.08 * (hi - lo); rg[0] = rg[1] = [lo - m, hi + m]; shared = true; own = false; }
       cv._share = shared;
     }
+    // (_late: 'part' of it dimmed here; 'all' in Normal, whose whole trace is of now: its view dims the canvas)
+    const dim = roll && tr.some(T => T && T.late.includes(1));
+    cv._late = dim ? 'part' : !roll && !run && chans.some(q => q.S && q.late) ? 'all' : '';
     if (st.xy) return drawXY(cv, c, w, hgt, chans, tr, rg, { N, span, at: roll && at !== null || !!run, roll, upto: run ? Math.max(1, Math.ceil(at / span * (N - 1)) + 1) : N, t0, title });
     // a small swing on a large level, auto-scaled, is read as an offset and the swing about it
     const off = rg.map((r, i) => r && !(st.ch && st.ch[i] && st.ch[i].vdiv > 0) && Math.abs(r[0] + r[1]) / 2 > 500 * (r[1] - r[0]) ? (r[0] + r[1]) / 2 : 0);
     // (a channel with nothing on it but noise, its scale fitted to that: said, or its band is taken for a signal)
     const hiss = tr.map((T, i) => (T && T.sd > 0 && !(T.band > 0) && !(st.ch && st.ch[i] && st.ch[i].vdiv > 0) && rg[i].swing <= 2.02 * T.sd && rg[i][1] - rg[i][0] < 4 * T.sd ? ', noise alone' : ''));
     // two channels each fitted to a scale of its own would be drawn one over the other: the first has the upper half, the second the lower
-    if (tr[0] && tr[1] && !shared && autoCh(0) && autoCh(1)) { const [a, b] = rg; rg[0] = [a[0] - 1.04 * (a[1] - a[0]), a[1]]; rg[1] = [b[0], b[1] + 1.04 * (b[1] - b[0])]; }
+    const parted = tr[0] && tr[1] && !shared && autoCh(0) && autoCh(1), own1 = parted ? rg[1] : null;
+    if (parted) { const [a, b] = rg; rg[0] = [a[0] - 1.04 * (a[1] - a[0]), a[1]]; rg[1] = [b[0], b[1] + 1.04 * (b[1] - b[0])]; }
     tr.forEach((T, i) => { if (T) T.range = rg[i]; });
     const u0 = fi >= 0 ? tr[fi].unit : 'V', two = tr.filter(Boolean).length > 1, set0 = fi >= 0 && st.ch && st.ch[fi] && st.ch[fi].vdiv > 0;
     const [lo, hi] = fi >= 0 ? rg[fi].map(v => v - off[fi]) : [-1, 1];
     const sy = { kind: 'plain', title: (two ? (shared ? 'ch1, ch2 ' : 'ch' + (fi + 1) + ' ') : '') + (set0 ? fmtSig(st.ch[fi].vdiv, u0) + '/div' : u0) + (off[fi] ? ', swing about the level' : '') + (hiss[fi] || ''),
       fmt: v => Math.abs(v) < 1e-9 * Math.max(1e-15, Math.abs(hi - lo)) ? fmtSig(off[fi] || 0, u0) : (off[fi] && v > 0 ? '+' : off[fi] ? '\u2212' : v < 0 ? '-' : '') + fmtSig(Math.abs(v), u0) };
-    // (_late: 'part' of it dimmed here; 'all' in Normal, whose whole trace is of now: its view dims the canvas)
-    const dim = roll && tr.some(T => T && T.late.includes(1));
-    cv._late = dim ? 'part' : !roll && !run && chans.some(q => q.S && q.late) ? 'all' : '';
     const sx = { kind: 's', title: roll ? 'time, last ' + fmtTime(span) + (dim ? LATE_SAID : ' (rolling)') : run ? 'time in the servo\u2019s lock' : 'time' };
     // a second channel on a scale of its own: down the right-hand edge, outside the traces, in its colour, its ticks round numbers
     // (of its swing about the level, where that is drawn as an offset)
     const other = two && !shared ? 1 - fi : -1, side = [];
     let sideTitle = '', right = 6;
     if (other >= 0) {
-      const [a, b] = rg[other], u = tr[other].unit, o = off[other], set = st.ch && st.ch[other] && st.ch[other].vdiv > 0, step = niceStep((b - a) / 5);
+      // (in halves, its ticks are its own half's, as close as on a scale that has the height to itself)
+      const [a, b] = parted ? own1 : rg[other], u = tr[other].unit, o = off[other], set = st.ch && st.ch[other] && st.ch[other].vdiv > 0, step = niceStep((b - a) / 5);
       for (let i = Math.ceil((a - o) / step - 1e-9); i * step <= b - o + step * 1e-9; i++) {
         const v = i * step;
         side.push([o + v, i === 0 ? fmtSig(o, u) : (o && v > 0 ? '+' : v < 0 ? '\u2212' : '') + fmtSig(Math.abs(v), u)]);

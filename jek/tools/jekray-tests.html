@@ -23168,6 +23168,24 @@ const TESTS = [
     }),
   },
   {
+    name: 'A scope and an analyser on a servo’s loop that is not solved yet say that their trace is being worked out, not settled',
+    why: 'power-lock, its error driven at 0.5 Hz, in Steady state, the page as a reader has it: while the loop is computed the scope drew a flat 0 V under “Traces, settled”. Until it is solved the scope’s heading, in YT and in XY, and the analyser’s say “being worked out”; then the scope’s says settled, and nothing is dim (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: () => asReader(async ({ J, D, wait, until }) => {
+      const p = await (await fetch('jekray/test/usersim/files/power-lock.jekray')).json(), bad = [];
+      p.elements.push({ type: 'elec', kind: 'spec', id: 'A', name: 'Analyser', x: 230, y: 60 }); p.fibres.push({ a: ['P', 0], b: ['A', 0], wire: true });
+      const at = () => { const q = D.querySelector('#panel .rt-sech'), cv = D.querySelector('#panel canvas'); return [q ? q.textContent + (q.dataset.when || '') : '', !!cv && cv.classList.contains('rt-late')].join(); };
+      const is = async (name, o, want, n) => { if (o) J.set(name, o); J.select(name); if (!await until(() => at() === want, n)) bad.push(name + ' ' + JSON.stringify(o) + ': ' + at() + ' for ' + want); };
+      // (each with a loop of its own not solved before, so that a quick computer has not solved it by then)
+      const anew = ki => { p.elements.find(e => e.kind === 'servo').ki = ki; J.load(p); };
+      anew(2000); await is('Scope', null, 'Traces, being worked out,true', 30); anew(2001); await is('Analyser', null, 'Spectrum, being worked out,true', 30); anew(2002); await is('Scope', { xy: 'xy' }, 'Traces, being worked out,true', 30);
+      await J.settled(60000);
+      await is('Scope', { xy: 'yt' }, 'Traces, settled,false', 400); await is('Analyser', null, 'Spectrum,false', 100);
+      if (bad.length) console.warn('late traces', bad.join('; '));
+      return bad.length ? 0 : 1;
+    }),
+  },
+  {
     name: 'A cavity being solved is dropped with the cavity: another bench opened is not left waiting for it',
     why: 'the Fabry–Perot example opened and, once its steady state is under way, a plain beam on a screen opened over it, the page as a reader has it: half a second on, the bar says nothing of a cavity and no worker is on one (it went on for seconds: SP-277, SP-304)',
     want: 1, tol: 0, unit: '',

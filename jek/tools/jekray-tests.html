@@ -10801,17 +10801,17 @@ const TESTS = [
   },
   {
     name: 'A reading in words shows its short words, with all of it in its button\u2019s title and in the line the button opens; the bench\u2019s note on its figures is folded',
-    why: 'a lens after a stop that blocks the axis: the System focal length reads \u201cnone\u201d, its button says which part stops the light, pressed it shows the line and says so, and it stays open when the figures change; \u201cAbout these figures\u201d opens to the note (1 when all hold)',
+    why: 'a lens standing in the fold mirror: the System focal length reads \u201cnone\u201d, its button says which part stops the light, pressed it shows the line and says so, and it stays open when the figures change; \u201cAbout these figures\u201d opens to the note (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const D = rigDoc(), W = rigWin(), raf = async (n = 3) => { for (let i = 0; i < n; i++) await new Promise(r => W.requestAnimationFrame(() => r())); };
-      const load = w => J.load({ format: 'jekray', version: 1, light: { rays: true, envelope: false, field: false }, elements: [{ type: 'source', id: 'S', name: 'S', x: -60, y: 0, angle: 0, width: w, rays: 8 }, { type: 'screen', id: 'B', name: 'Block', x: -20, y: 0, angle: 180, length: 20, absorb: true }, { type: 'lens', id: 'L', name: 'L', x: 0, y: 0, diameter: 25.4, surfaces: [{ R: 50 }, { R: 0 }], gaps: [4], glass: 'N-BK7' }] });
-      load(2); J.select(null); await raf(); if (!D.querySelector('.rt-panel [data-readout] dt')) D.getElementById('btnSideTab').click(); await raf();
+      const load = w => J.load(Object.assign(bench('inwords', [src({ name: 'S', x: -60, width: w }), bk7Lens({ name: 'L', x: 25 }), { type: 'mirror', name: 'Fold', x: 25, y: 0, angle: 135, length: 25.4 }]), { light: LM.rays }));
+      load(10); J.select(null); J.trace(); await raf(8); if (!D.querySelector('.rt-panel [data-readout] dt')) D.getElementById('btnSideTab').click(); await raf();
       const row = () => { const dt = [...D.querySelectorAll('.rt-panel [data-readout] dt')].find(x => x.textContent === 'System focal length' && x.getClientRects().length); if (!dt) return null; const dd = dt.nextElementSibling; return { short: dd.firstChild.textContent, b: dd.querySelector('button'), all: dd.nextElementSibling.nextElementSibling }; };
       const r = row(), out = {}; if (!r) { console.log('reading kept: no row'); return 0; }
-      out.short = r.short === 'none' && /^none: Block stops the light/.test(r.b.title) && r.all.hidden && r.b.getAttribute('aria-expanded') === 'false';
+      out.short = r.short === 'none' && /^none: L stops the light/.test(r.b.title) && r.all.hidden && r.b.getAttribute('aria-expanded') === 'false';
       r.b.click(); out.open = !r.all.hidden && r.all.textContent === r.b.title && r.b.getAttribute('aria-expanded') === 'true';
-      J.setParam('S', 'rays', 12); await raf(); const q = row(); out.stays = q && !q.all.hidden; if (q) q.b.click();
+      J.setParam('S', 'rays', 12); await raf(8); const q = row(); out.stays = q && !q.all.hidden; if (q) q.b.click();
       const about = [...D.querySelectorAll('.rt-panel .rt-about')].find(x => x.getClientRects().length); out.note = !!about && !about.open && /First-order figures/.test(about.textContent) && !!about.querySelector('summary');
       const ok = Object.values(out).every(Boolean); if (!ok) console.log('reading kept', JSON.stringify([out, r.short, r.b && r.b.title]));
       return ok ? 1 : 0;

@@ -20503,7 +20503,7 @@ const TESTS = [
   },
   {
     name: 'The Sweeps dock’s columns stay where they are in any font, at any width, and a sweep on a servo’s loop is said to wait for its steps',
-    why: 'the widths went by the figures’ own font, so that on a computer with others, or as the page’s own came in, To moved. With three other pairs of fonts forced, at eight widths, From typed short and long: no box moves by a tenth of a pixel, and a phase of eight figures is read whole at 9 px or more. And the Pound–Drever–Hall example, its end mirror swept: the note says that the loop is solved at every step and the sweep waits, not that it plays at once. Expected: 1',
+    why: 'the widths went by the figures’ own font, so that on a computer with others, or as the page’s own came in, To moved. With three other pairs of fonts forced, at eight widths, From typed short and long: no box moves by a tenth of a pixel, and a phase of eight figures is read whole at 9 px or more; every box and its padding is of whole pixels, as Chromium 141 counted a number in one of 54.4 px as cut. And the Pound–Drever–Hall example, its end mirror swept: the note says that the loop is solved at every step and the sweep waits, not that it plays at once. Expected: 1',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const D = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), bad = [], css = D.documentElement.style, pane = D.querySelector('[data-swpane="play"]');
@@ -20518,7 +20518,9 @@ const TESTS = [
             if (mono) { css.setProperty('--jek-mono', mono); css.setProperty('--jek-sans', sans); }
             for (const v of ['-2', '-0.0005', '100.000123', '250.0002302', '-123456.78901']) { put(v); await wait(5); if (at() !== was) bad.push(w + ' ' + mono + ' ' + v + ': ' + was + ' to ' + at()); }
           }
-          css.removeProperty('--jek-mono'); css.removeProperty('--jek-sans'); const ph = ins()[4]; if (ph.value !== '28.647889') bad.push('phase ' + ph.value); if (ph.scrollWidth > ph.clientWidth || parseFloat(W.getComputedStyle(ph).fontSize) < 9) bad.push(w + ': phase ' + ph.scrollWidth + ' in ' + ph.clientWidth + ' at ' + W.getComputedStyle(ph).fontSize);
+          css.removeProperty('--jek-mono'); css.removeProperty('--jek-sans'); const ph = ins()[4], frac = x => Math.abs(x - Math.round(x)) > 0.02;
+          for (const i of ins()) { const r = i.getBoundingClientRect(), pad = parseFloat(W.getComputedStyle(i).paddingLeft); if (frac(r.width) || frac(pad)) bad.push(w + ': ' + i.getAttribute('aria-label') + ' ' + r.width + ' wide, padding ' + pad); if (i.scrollWidth > i.clientWidth) bad.push(w + ': cut ' + i.value); }
+          if (ph.value !== '28.647889') bad.push('phase ' + ph.value); if (ph.scrollWidth > ph.clientWidth || parseFloat(W.getComputedStyle(ph).fontSize) < 9) bad.push(w + ': phase ' + ph.scrollWidth + ' in ' + ph.clientWidth + ' at ' + W.getComputedStyle(ph).fontSize);
         }
         css.removeProperty('--jek-mono'); css.removeProperty('--jek-sans'); pane.style.cssText = '';
         const p = JSON.parse(getDemo('pdh-lock')); p.elements.find(e => e.name === 'End mirror').sweeps = { x: { min: 250, max: 250.00001, freq: 0.5, phase: 0, wave: 'sine' } }; J.load(p); await wait(300);

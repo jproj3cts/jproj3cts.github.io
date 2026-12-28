@@ -444,7 +444,7 @@ export const V3D = (() => {
     const camera = new T.PerspectiveCamera(35, 1, 1, 2e5);
     camera.up.set(0, 0, 1);
     const sun = new T.DirectionalLight(0xffffff, 1.6);
-    sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0005; sun.shadow.radius = 4; sun.shadow.blurSamples = 12;
+    sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0005; sun.shadow.radius = 7; sun.shadow.blurSamples = 16;
     const hemi = new T.HemisphereLight(0xffffff, 0x404850, 0.5);
     // the sun's light that no part shades (from where it is), and a soft light from the far side: a part in another's
     // shadow, or a face turned from the sun, is dimmed, not lost to black, as under a lab's broad lamps and pale walls
@@ -814,11 +814,11 @@ export const V3D = (() => {
     // flat face turned from the sun as a black hole wherever it reflected a dark part of the room
     // (the sheen is thin and wide, as blasting leaves it: a smoother one lit a holder's chamfer like bare metal);
     // c: another dye than black
-    anodised: c => grain(new T.MeshPhysicalMaterial({ color: c ? col(c) : benchLight() ? 0x2a2e33 : 0x24282c, metalness: 0, roughness: 0.55, clearcoat: 0.25, clearcoatRoughness: 0.5, side: T.DoubleSide, envMapIntensity: c ? 0.3 : benchLight() ? 1.2 : 1.4 }), 'blast'),   // black anodising stays black in either theme: its sheen shows its form
+    anodised: c => grain(new T.MeshPhysicalMaterial({ color: c ? col(c) : benchLight() ? 0x2a2e33 : 0x24282c, metalness: 0, roughness: 0.9, side: T.DoubleSide, envMapIntensity: c ? 0.3 : benchLight() ? 0.9 : 1.1 }), 'blast'),   // black anodising stays black in either theme: its sheen shows its form
     // black-oxide steel (a cap screw's head): a dark finish over the metal, some of it still a mirror
-    oxide: () => new T.MeshPhysicalMaterial({ color: 0x33383d, metalness: 0.35, roughness: 0.4, clearcoat: 0.4, clearcoatRoughness: 0.25, side: T.DoubleSide, envMapIntensity: 1.3 }),
+    oxide: () => new T.MeshPhysicalMaterial({ color: 0x33383d, metalness: 0.2, roughness: 0.7, side: T.DoubleSide, envMapIntensity: 1 }),
     // ground stainless steel (a post, an adjuster): bright, its highlights drawn out by the grinding
-    steel: axis => grain(new T.MeshPhysicalMaterial({ color: col(0xc9ced3), metalness: 1, roughness: benchLight() ? 0.5 : 0.45, anisotropy: 0.3, side: T.DoubleSide, envMapIntensity: benchLight() ? 1.5 : 0.9 }), 'ground', axis),   // (rougher and less of the room than it was: a small knob caught the sun and the room's lamps as a white blaze)
+    steel: axis => grain(new T.MeshPhysicalMaterial({ color: col(0xa9aeb3), metalness: 0.75, roughness: benchLight() ? 0.72 : 0.68, anisotropy: 0.2, side: T.DoubleSide, envMapIntensity: benchLight() ? 1 : 0.8 }), 'ground', axis),   // (rougher and less of the room than it was: a small knob caught the sun and the room's lamps as a white blaze)
     lamp: c => new T.MeshStandardMaterial({ color: col(c).lerp(new T.Color(0xffffff), 0.5), emissive: col(c), emissiveIntensity: 0.25, roughness: 0.9, metalness: 0, side: T.FrontSide }),
   };
   /* an opaque body's triangles (P: their corners, n of them, as geo has them) in the finish its colour is (core/looks.js
@@ -3166,7 +3166,7 @@ export const V3D = (() => {
     const paper = benchLight();
     // (the sun split in two: half of it shaded by the parts, half not, so a shadow takes half its light, not all)
     const sunAll = paper ? 1.3 : 1.15;
-    R.sun.intensity = sunAll * 0.5; R.sunSoft.intensity = sunAll * 0.5;
+    R.sun.intensity = sunAll * 0.72; R.sunSoft.intensity = sunAll * 0.28;
     R.back.intensity = paper ? 0.45 : 0.4;
     R.hemi.intensity = paper ? 1.4 : 1.05; R.hemi.color.set(paper ? 0xfffaf4 : 0xffffff); R.hemi.groundColor.set(paper ? 0xb9b0a2 : 0x5a6470);
     const sc = R.sun.shadow.camera; sc.left = -rad * 1.2; sc.right = rad * 1.2; sc.top = rad * 1.2; sc.bottom = -rad * 1.2; sc.near = 1; sc.far = 6 * rad; sc.updateProjectionMatrix();
@@ -4040,7 +4040,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
     if (bk === R.boardKey && R.groups.board.children.length) return;
     R.boardKey = bk; R.boardBelow = false;               // (a new board is opaque: draw fades it again if need be)
     disposeAll(R.groups.board);
-    const paper = new T.Color(benchBg()).getHSL({}).l > 0.5, bg = paper ? '#cbc0ac' : benchBg(), side = new T.MeshStandardMaterial({ color: col(bg), roughness: paper ? 0.9 : 0.7, metalness: paper ? 0.05 : 0.25 });   // paper is matt, and a shade deeper, as the lights wash it out
+    const paper = new T.Color(benchBg()).getHSL({}).l > 0.5, bg = paper ? '#b4b7ba' : '#7d8286', side = new T.MeshStandardMaterial({ color: col(bg), roughness: 0.6, metalness: 0.45 });   // paper is matt, and a shade deeper, as the lights wash it out
     let top = side;
     if (benchHoles()) {
       const c = document.createElement('canvas'); c.width = c.height = 64;
@@ -4050,12 +4050,23 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
       g.strokeStyle = L0 ? 'rgba(0,0,0,0.1)' : 'rgba(255,255,255,0.08)'; g.lineWidth = 1.5; g.stroke();
       const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping;
       t.repeat.set((x1 - x0) / PITCH, (y1 - y0) / PITCH); t.anisotropy = 8;
-      top = new T.MeshStandardMaterial({ color: 0xffffff, map: t, roughness: paper ? 0.9 : 0.7, metalness: paper ? 0.05 : 0.25 });
-      holeDepth(top, paper, bg);
+      top = new T.MeshStandardMaterial({ color: 0xffffff, map: t, roughness: 0.6, metalness: 0.45 });
+      holeDepth(top, true, bg);
     }
-    const m = new T.Mesh(boxG(x0, x1, y0, y1, -BOARD_T, 0), [side, side, side, side, top, side]);
+    // a plate with its corners rounded, and a bevel round its top edge that catches the light
+    const RC = 6, BV = 1.6, round = d => { const q = new T.Shape(), a = x0 + d, b = x1 - d, e = y0 + d, f = y1 - d, k = RC - d; q.moveTo(a + k, e); q.lineTo(b - k, e); q.absarc(b - k, e + k, k, -Math.PI / 2, 0); q.lineTo(b, f - k); q.absarc(b - k, f - k, k, 0, Math.PI / 2); q.lineTo(a + k, f); q.absarc(a + k, f - k, k, Math.PI / 2, Math.PI); q.lineTo(a, e + k); q.absarc(a + k, e + k, k, Math.PI, 1.5 * Math.PI); return q; };
+    const face = new T.ShapeGeometry(round(BV), 8), fp = face.attributes.position, fu = face.attributes.uv;
+    for (let i = 0; i < fp.count; i++) fu.setXY(i, (fp.getX(i) - x0) / (x1 - x0), (fp.getY(i) - y0) / (y1 - y0));
+    const A = round(0).getPoints(8), Bp = round(BV).getPoints(8), n = A.length, V = [], quad = (p, q, u, v) => V.push(...p, ...q, ...u, ...p, ...u, ...v), Vb = [];
+    for (let i = 0; i < n; i++) { const j = (i + 1) % n, a = A[i], b = A[j], c = Bp[i], d = Bp[j];
+      quad([a.x, a.y, -BOARD_T], [b.x, b.y, -BOARD_T], [b.x, b.y, -BV], [a.x, a.y, -BV]);
+      Vb.push(a.x, a.y, -BV, b.x, b.y, -BV, d.x, d.y, 0, a.x, a.y, -BV, d.x, d.y, 0, c.x, c.y, 0); }
+    const flat = q => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(q, 3)); g.computeVertexNormals(); return g; };
+    const bev = new T.MeshStandardMaterial({ color: col(bg).multiplyScalar(1.3), roughness: 0.3, metalness: 0.6 });
+    const m = new T.Mesh(face, top), under = new T.Mesh(new T.ShapeGeometry(round(0), 8).rotateX(Math.PI).translate(0, y0 + y1, -BOARD_T), side);
+    R.groups.board.add(new T.Mesh(flat(V), side), new T.Mesh(flat(Vb), bev), under);
     m.receiveShadow = true;
-    const edge = R.boardEdge = new T.LineSegments(new T.EdgesGeometry(m.geometry), new T.LineBasicMaterial({ color: paper ? 0x7a6a50 : 0x8fa3ad }));
+    const edge = R.boardEdge = new T.LineSegments(new T.EdgesGeometry(boxG(x0, x1, y0, y1, -BOARD_T, 0)), new T.LineBasicMaterial({ color: paper ? 0x5f6468 : 0x8fa3ad }));
     edge.visible = false; edge.raycast = () => {};       // (shown from below only: draw)
     R.groups.board.add(m, edge);
     R.boardBox = new T.Box3(new T.Vector3(x0, y0, -BOARD_T), new T.Vector3(x1, y1, 0));

@@ -849,5 +849,9 @@
   ],
   "cavityLock": {
     "end-mirror@0.000000:R:100,0|input-coupler@0.000000:R:-100,0": "built"
-  }
+  },
+  "look": [
+    -58,
+    36
+  ]
 }

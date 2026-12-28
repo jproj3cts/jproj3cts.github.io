@@ -2981,7 +2981,10 @@ function elecReadout(el) {
     : el.kind === 'lockin' ? 'X and Y are rms, as a bench lock-in reads them: a sine of amplitude A in phase gives X = A/√2. Its outputs carry X and Y on.'
     : el.kind === 'scope' || el.kind === 'spec' ? 'What reaches its inputs. The figures are of the settled waveform, whichever view the bench is in.'
     : 'Steady state: DC, the strongest tones (amplitude and phase of a cosine), and the noise density.';
-  return [rows, what];
+  // (a servo's figures of a moment before, while its loop is solved again: every one of them marked late, third in its row, as
+  // the readouts mark the rest; what says so, and the notes, are of now)
+  const L = el.kind === 'servo' ? loopOf(el) : null;
+  return [L && L.old ? rows.map(r => (r[0] === 'Loop' || r[0] === 'Note' ? r : [r[0], r[1], true])) : rows, what];
 }
 
 /* a servo's loop, as its readout gives it (loop.js) */

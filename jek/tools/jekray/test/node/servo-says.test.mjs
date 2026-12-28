@@ -95,6 +95,19 @@ test('while a sweep plays the servo\u2019s readout keeps its last solved figures
   });
 });
 
+test('figures of a moment before are marked late, every one of them, while the loop is solved again, and only then', async () => {
+  // (they stood at full strength for 20 s and more, 'Locked' among them, the one line that says so out of view)
+  await onPage(async (jobs, land) => {
+    loadProject(michelson({ servo: { tsim: 0.05 } })); TRACE.setLastTraceKey(null); at(25); await land(); at(25);
+    const rows = () => ELEC.readout(getEl('servo'))[0], late = r => r[2] === true, says = r => r[0] === 'Loop' || r[0] === 'Note';
+    assert.ok(rows().some(r => r[0] === 'Unity gain at') && !rows().some(late), 'as solved: ' + JSON.stringify(rows().filter(late)));
+    at(25.00002);
+    assert.match(rows().find(r => r[0] === 'Loop')[1], /^Updating/);
+    assert.deepEqual(rows().filter(r => late(r) === says(r)), []);
+    await land(); at(25.00002); assert.ok(!rows().some(late));
+  });
+});
+
 test('a loop that turns out slow is not waited for because the last one was quick', async () => {
   await onPage(async (jobs, land) => {
     loadProject(michelson({ servo: { tsim: 0.05 } })); TRACE.setLastTraceKey(null); at(25); await land(); at(25);

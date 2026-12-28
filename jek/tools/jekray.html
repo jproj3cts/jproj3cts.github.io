@@ -2653,6 +2653,7 @@ dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
   .rt-swtable td input[type=text]:placeholder-shown { min-width: calc(4ch + 0.6rem + 4px); }
   /* the figures of a bench whose light is still being traced: of a moment ago (page/workers.js lightBehind) */
   .rt-readout[data-readout] { transition: opacity 0.12s; }
+  canvas.rt-late { opacity: 0.45; }
   .rt-behind .rt-readout[data-readout], .rt-behind .rt-diffcv, .rt-behind .rt-difffigs { opacity: 0.5; }
 </style>
 </head>
@@ -38652,7 +38653,10 @@ function elecReadout(el) {
     : el.kind === 'lockin' ? 'X and Y are rms, as a bench lock-in reads them: a sine of amplitude A in phase gives X = A/√2. Its outputs carry X and Y on.'
     : el.kind === 'scope' || el.kind === 'spec' ? 'What reaches its inputs. The figures are of the settled waveform, whichever view the bench is in.'
     : 'Steady state: DC, the strongest tones (amplitude and phase of a cosine), and the noise density.';
-  return [rows, what];
+  // (a servo's figures of a moment before, while its loop is solved again: every one of them marked late, third in its row, as
+  // the readouts mark the rest; what says so, and the notes, are of now)
+  const L = el.kind === 'servo' ? loopOf(el) : null;
+  return [L && L.old ? rows.map(r => (r[0] === 'Loop' || r[0] === 'Note' ? r : [r[0], r[1], true])) : rows, what];
 }
 
 /* a servo's loop, as its readout gives it (loop.js) */
@@ -47632,12 +47636,14 @@ function servoPlots(el) {
   };
   bindSync(time, () => {
     const L = inTime(); time.hidden = !L; if (!L) return;
+    for (const cv of [eT, uT]) cv.classList.toggle('rt-late', !!L.old);
     const K = lockNow(), at = K && K.R ? K.T : null;
     servoLine(eT, L.t, [L.series.e], sxT, { kind: 'plain', title: 'error', fmt: fV }, { mark: 0, at });
     servoLine(uT, L.t, [L.series.u], sxT, { kind: 'plain', title: 'output', fmt: fV }, { at });
   });
   bindSync(gain, () => {
     const G = inFreq(); gain.hidden = !G; if (!G) return;
+    for (const cv of [gB, pB]) cv.classList.toggle('rt-late', !!G.L.old);
     const lf = G.cut(G.L.f.map(Math.log10));
     servoLine(gB, lf, [G.cut(G.mag)], sxF, { kind: 'plain', title: '|L|, dB' }, { mark: 0 });
     servoLine(pB, lf, [G.cut(G.ph)], sxF, { kind: 'plain', title: 'phase, \u00b0' }, { mark: -180 });
@@ -50971,14 +50977,14 @@ function updateReadoutsIn(container, el) {
     const twisted = facesTwisted(el), twistNote = ['Note', 'a higher-order beam arrives twisted (parts at odd angles to each other turned its axes apart): its modes are only roughly placed; read it from the diffracted field'];
     const model = lightMode() === 'field' ? 'the diffracted field' : lightMode() === 'gauss' ? 'the Gaussian beams' : 'the rays';
     // (held by a servo's loop: read where that ends; while it is worked out, where it was last)
-    const L = loopReading(el), looped = L && L.pending ? [['Servo\u2019s loop', 'being worked out\u2026']] : [];
+    const L = loopReading(el), looped = L && L.pending ? [['Servo\u2019s loop', 'being worked out\u2026']] : [], late = r.pending || looped.length > 0;
     if (r.refused) parts = [[['Not read', r.refused]], 'What a detector reads follows the bench\u2019s light model (Settings \u203a Light).'];
     else parts = [[...(twisted && lightMode() === 'gauss' ? [twistNote] : []), ['Read from', model + (r.pending ? ', being worked out\u2026' : '')],
-      ...lateRows(r.pending, [...looped, ...(r.off && !isFinite(r.mw) ? [['Drives', 'the light through them is not worked out: ' + r.off]] : [['Optical power' + of, r.pending && !(r.mw > 0) ? '\u2014' : fmtMw(r.mw) + countedFrom(countedRays(el))], ...swingRow(r.span && r.span.mw, fmtMw)])]), ...cavityRow(el), ...(r.mw > 0 || r.pending ? [] : floorRow(el)),
+      ...looped, ...lateRows(late, [...(r.off && !isFinite(r.mw) ? [['Drives', 'the light through them is not worked out: ' + r.off]] : [['Optical power' + of, r.pending && !(r.mw > 0) ? '\u2014' : fmtMw(r.mw) + countedFrom(countedRays(el))], ...swingRow(r.span && r.span.mw, fmtMw)])]), ...cavityRow(el), ...(r.mw > 0 || r.pending ? [] : floorRow(el)),
       ...(r.scat ? [['Scattered light', fmtMw(r.scat.mw - r.scat.cross) + ' from a particle' + (Math.abs(r.scat.cross) > 0 ? '; its interference with the beam ' + (r.scat.cross < 0 ? 'takes ' : 'adds ') + fmtMw(Math.abs(r.scat.cross)) : '')]] : []),
-      ...lateRows(r.pending, r.qpd ? qpdRows(r.qpd, f) : []),
+      ...lateRows(late, r.qpd ? qpdRows(r.qpd, f) : []),
       r.mw > 0 ? ['Responsivity', (+(r.mA / r.mw).toPrecision(3)) + ' A/W, for the light arriving'] : ['Responsivity at ' + nm + ' nm', (+responsivity(el, nm).toPrecision(3)) + ' A/W'],
-      ...lateRows(r.pending, r.qpd ? [['Noise', f(r.qpd.noiseV * 1e3) + ' mV rms on each output']] : r.off && !isFinite(r.mw) ? [] : [['Photocurrent' + of, f(r.mA) + ' mA'], ...(el.diode ? [['Noise', f(r.noiseI * 1e9) + ' nA rms']] : [['Output' + of, Number.isNaN(r.V) ? 'not worked out: ' + r.off : f(r.V) + ' V' + (r.sat ? ', at its limit' : '')], ...swingRow(r.span && r.span.V, v => f(v) + ' V'),
+      ...lateRows(late, r.qpd ? [['Noise', f(r.qpd.noiseV * 1e3) + ' mV rms on each output']] : r.off && !isFinite(r.mw) ? [] : [['Photocurrent' + of, f(r.mA) + ' mA'], ...(el.diode ? [['Noise', f(r.noiseI * 1e9) + ' nA rms']] : [['Output' + of, Number.isNaN(r.V) ? 'not worked out: ' + r.off : f(r.V) + ' V' + (r.sat ? ', at its limit' : '')], ...swingRow(r.span && r.span.V, v => f(v) + ' V'),
       ['Noise', f(r.noiseV * 1e3) + ' mV rms']]), ['Signal to noise', snrSaid(r)]])],
       (r.mw > 0 || r.pending ? '' : floorNote(el)) + 'Sources count at the power set on each, as their drives have it. Noise is over the noise bandwidth, \u03c0/2 times the bandwidth given (its single pole\u2019s 3 dB corner).' + (!L ? '' : L.no ? ' The servo\u2019s loop does not hold this light (' + L.no + '): read where it ends.' : ' The servo\u2019s loop is closed: read where it ends.')];
   } else if (el.type === 'aom') {

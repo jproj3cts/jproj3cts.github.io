@@ -270,12 +270,14 @@ function servoPlots(el) {
   };
   bindSync(time, () => {
     const L = inTime(); time.hidden = !L; if (!L) return;
+    for (const cv of [eT, uT]) cv.classList.toggle('rt-late', !!L.old);
     const K = lockNow(), at = K && K.R ? K.T : null;
     servoLine(eT, L.t, [L.series.e], sxT, { kind: 'plain', title: 'error', fmt: fV }, { mark: 0, at });
     servoLine(uT, L.t, [L.series.u], sxT, { kind: 'plain', title: 'output', fmt: fV }, { at });
   });
   bindSync(gain, () => {
     const G = inFreq(); gain.hidden = !G; if (!G) return;
+    for (const cv of [gB, pB]) cv.classList.toggle('rt-late', !!G.L.old);
     const lf = G.cut(G.L.f.map(Math.log10));
     servoLine(gB, lf, [G.cut(G.mag)], sxF, { kind: 'plain', title: '|L|, dB' }, { mark: 0 });
     servoLine(pB, lf, [G.cut(G.ph)], sxF, { kind: 'plain', title: 'phase, \u00b0' }, { mark: -180 });

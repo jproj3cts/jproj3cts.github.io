@@ -24,7 +24,7 @@ import { setCavExperimental } from '../engines/scatter-cavity.js';
 import { antennaJob } from '../engines/antenna-field.js';
 import { optRun } from '../engines/lens-opt.js';
 import { tolRun } from '../engines/lens-tol.js';
-import { loopGive, loopRun, loopStep, loopTold } from '../engines/loop.js';
+import { loopGive, loopLit, loopRun, loopStep, loopTold } from '../engines/loop.js';
 
 /* the bench the page sent, its slow drives at the page's time (page/workers.js fwProject), or at their mean where it sent none */
 function loadBench(proj) {
@@ -89,7 +89,9 @@ export function workerMain() {
     if (TOLD.has(kind)) runTold.said = at => { const t = performance.now(); if (t - toldAt < 200) return; toldAt = t; self.postMessage({ id, prog: Object.assign({ share: runs && nRun >= 0 ? Math.min(1, (nRun + runShare(at)) / runs) : null }, at) }); };
     runTold.done = () => { if (nRun >= 0) nRun++; };
     // (a loop's traces and how far through its time it is; the levels of its drives)
-    hooks.jobSaid = at => { const t = performance.now(); if (t - toldAt < 200) return; toldAt = t; self.postMessage({ id, prog: { job: at } }); };
+    // (a new part of its work at once: what comes next may be a trace of seconds)
+    let stage = '';
+    hooks.jobSaid = at => { const t = performance.now(), now = [at.part, at.round, at.again].join(); if (t - toldAt < 200 && now === stage) return; toldAt = t; stage = now; self.postMessage({ id, prog: { job: at } }); };
     // (a trace for a page whose particles' scattered light is held: held here too; kind 'steptrace' holds its own)
     const heldWas = hooks.scatHeld;
     if (args && 'cavx' in args) setCavExperimental(args.cavx);
@@ -137,7 +139,9 @@ export function workerMain() {
         out = J ? { key: detFieldKey(J, el), r: detectorField(el, popRun(J.beams, J.srcs, { keep: J.keep })) } : null;
       } else if (kind === 'loop') {
         // a servo round the light, solved in time (engines/loop.js)
-        out = { R: loopRun() };
+        // (with the bench's light where it leaves the drives, which the page would otherwise trace for itself as the answer lands)
+        const R = loopRun();
+        out = { R, trace: R.acts.length ? loopLit(R, () => stepTrace([])) : null };
       } else if (kind === 'face') {
         // a fibre tip's, a horn's or a spectrometer's arriving field (engines/pd-cavity.js faceFieldResult)
         const el = getEl(args.id);

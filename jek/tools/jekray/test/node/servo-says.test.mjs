@@ -95,6 +95,34 @@ test('while a sweep plays the servo\u2019s readout keeps its last solved figures
   });
 });
 
+test('figures of a moment before are marked late, every one of them, while the loop is solved again, and only then', async () => {
+  // (they stood at full strength for 20 s and more, 'Locked' among them, the one line that says so out of view)
+  await onPage(async (jobs, land) => {
+    loadProject(michelson({ servo: { tsim: 0.05 } })); TRACE.setLastTraceKey(null); at(25); await land(); at(25);
+    const rows = () => ELEC.readout(getEl('servo'))[0], late = r => r[2] === true, says = r => r[0] === 'Loop' || r[0] === 'Note';
+    assert.ok(rows().some(r => r[0] === 'Unity gain at') && !rows().some(late), 'as solved: ' + JSON.stringify(rows().filter(late)));
+    at(25.00002);
+    assert.match(rows().find(r => r[0] === 'Loop')[1], /^Updating/);
+    assert.deepEqual(rows().filter(r => late(r) === says(r)), []);
+    await land(); at(25.00002); assert.ok(!rows().some(late));
+  });
+});
+
+test('a loop that turns out slow is not waited for because the last one was quick', async () => {
+  await onPage(async (jobs, land) => {
+    loadProject(michelson({ servo: { tsim: 0.05 } })); TRACE.setLastTraceKey(null); at(25); await land(); at(25);
+    let reads = 0; const was = hooks.answered; hooks.answered = () => { reads++; };
+    try {
+      // (asked for at 25.00002, and never answered; the bench is changed on at once)
+      at(25.00002); const slow = jobs[0]; at(25.00004); assert.ok(jobs[0] === slow, 'given its time, as the last took under a second');
+      await new Promise(r => setTimeout(r, 3200));
+      assert.ok(reads > 0, 'the page looks again once it has had it'); at(25.00004);
+      assert.ok(jobs.length === 1 && jobs[0] !== slow, 'and the bench as it is now is asked for');
+      const u = jobs[0].R.servos.servo.u; await land(); at(25.00004); assert.ok(!loopOf(getEl('servo')).old && loopOf(getEl('servo')).u === u);
+    } finally { hooks.answered = was; }
+  });
+});
+
 /* The mirror scanned moves 100 nm: at 2 x 2 pi / 633 nm of phase a metre the light swings through 0.316 of a fringe with
    the drives at rest. With the loop closed the piezo (20 nm a volt) takes up the 100 nm, 5 V of the servo's output, and
    the detector stays at the 1.26 V it is held at. */
@@ -208,6 +236,31 @@ test('a loop being solved says how many traces it has made and how far through i
   assert.ok(Math.max(...told.map(q => q.t)) > 0.9 * 0.05 && Math.abs(told.at(-1).of - 0.05) < 1e-4);
   assert.deepEqual(loopSaid({ traces: 37, t: 0.021, of: 0.05 }), { text: 'the bench traced 37 times, 21 ms of 50 ms', frac: null });
   assert.deepEqual(loopSaid({ level: 3, of: 8 }), { text: 'level 3 of 8', frac: 0.25 });
+});
+test('the bar never says more than the whole: a second run, a cycle after the run and the gain where it ends are said to be that', async () => {
+  // (it read "27.8 ms of 20 ms" in the cycle after the run, went back to a smaller count with no word of a second run, and
+  // stood still at the last count while the loop's gain was traced)
+  const { hooks } = await import('../../src/core/hooks.js'), { loopSaid } = await import('../../src/ui/sweeps.js');
+  const told = [], was = hooks.jobSaid;
+  hooks.jobSaid = at => { if (at.traces !== undefined) told.push({ ...at }); };
+  let R;
+  try {
+    // (another signal in the loop, a slow one: a cycle after each run)
+    const B = michelson({ y: 25.00003, servo: { tsim: 0.05 } });
+    B.elements.push({ id: 'g', type: 'elec', kind: 'sig', name: 'Drift', x: 0, y: -200, angle: 0, f: 700, amp: 0.02, wave: 'sine' }, { id: 'sum', type: 'elec', kind: 'sum', name: 'Sum', x: 0, y: -250, angle: 0 });
+    B.fibres = [['pd', 0, 'sum', 0], ['g', 0, 'sum', 1], ['sum', 2, 'servo', 0], ['dc', 0, 'servo', 1], ['servo', 2, 'm1', 0]].map(([a, i, b, j]) => ({ a: [a, i], b: [b, j], wire: true }));
+    loadProject(B); TRACE.setLastTraceKey(null); R = loopRun();
+  } finally { hooks.jobSaid = was; }
+  assert.ok(R.servos.servo.cycle, 'the cycle after the run is gone through');
+  const run = told.filter(q => !q.part), parts = told.map(q => [q.again, q.part, q.round].join());
+  assert.ok(told.every(q => q.t <= q.of * (1 + 1e-9)), 'past its whole: ' + JSON.stringify(told.find(q => q.t > q.of * (1 + 1e-9))));
+  assert.ok(told.every((q, i) => !i || q.traces >= told[i - 1].traces), 'the traces are counted on through it all');
+  // the time goes back only where another part is begun, and is said to be
+  told.forEach((q, i) => { if (i && q.t < told[i - 1].t) assert.notEqual(parts[i], parts[i - 1], JSON.stringify([told[i - 1], q])); });
+  assert.ok(run.length && told.some(q => q.part === 'cycle') && told.at(-1).part === 'ends' && told.some(q => q.again === 'second'), [...new Set(parts)].join(' | '));
+  assert.equal(loopSaid({ traces: 9, t: 0.004, of: 0.02, again: 'second' }).text, 'the bench traced 9 times, second run from the light where the first settled, 4 ms of 20 ms');
+  assert.equal(loopSaid({ traces: 9, t: 0.001, of: 0.002, part: 'cycle', round: 2 }).text, 'the bench traced 9 times, round 2 of the bench’s other signals after the run, 1 ms of 2 ms');
+  assert.equal(loopSaid({ traces: 9, t: 0.02, of: 0.02, part: 'ends' }).text, 'the bench traced 9 times, now for its loop gain where it ends');
 });
 test('a sweep’s step whose servo’s loop is solved first says so, not a count of beam segments that is not there', async () => {
   const { segsSaid } = await import('../../src/ui/sweeps.js'), { runShare } = await import('../../src/engines/beam-tree.js');

@@ -2653,6 +2653,7 @@ dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
   .rt-swtable td input[type=text]:placeholder-shown { min-width: calc(4ch + 0.6rem + 4px); }
   /* the figures of a bench whose light is still being traced: of a moment ago (page/workers.js lightBehind) */
   .rt-readout[data-readout] { transition: opacity 0.12s; }
+  canvas.rt-late { opacity: 0.45; }
   .rt-behind .rt-readout[data-readout], .rt-behind .rt-diffcv, .rt-behind .rt-difffigs { opacity: 0.5; }
 </style>
 </head>
@@ -30354,9 +30355,14 @@ function getPath(el, path) {
 const ABSENT = { angularSize: [0, 'source'], height: [0, 'mirror'], hole: [0, 'mirror'], transmit: [null, 'mirror'], fresnel: [null, 'lens'], lift: [0, 'fcomp', 'elec', 'pic'],
   modBw: [0, 'source', 'fcomp', 'eom'], fmBw: [0, 'source', 'fcomp'], fmF0: [0, 'source', 'fcomp'], fmQ: [10, 'source', 'fcomp'], rfBw: [0, 'aom', 'fcomp'],
   steerF0: [0, 'mirror'], steerQ: [10, 'mirror'], piezoF0: [0, 'mirror', 'fcomp'], piezoQ: [10, 'mirror', 'fcomp'] };
-const absentIs = (el, path) => { const A = ABSENT[path.slice(path.lastIndexOf('.') + 1)]; return A && A.includes(el.type, 1) ? A[0] : undefined; };
+/* The same for those whose usual figure is shown in the box while it is not kept (an EOM's V\u03c0 of 5 V). A panel never writes
+   one into the part as it opens: that is a change to the bench, and the light, the field and a servo's loop of the better
+   part of a minute were worked out again for a click that changed nothing */
+const USUAL = { modk: [100, 'source', 'fcomp', 'pic'], fmk: [1, 'source', 'fcomp', 'pic'], vsat: [1, 'aom', 'fcomp'], vpi: [5, 'eom', 'fcomp', 'pic'] };
+const inTable = (T, el, path) => { const A = T[path.slice(path.lastIndexOf('.') + 1)]; return A && A.includes(el.type, 1) ? A[0] : undefined; };
+const absentIs = (el, path) => { const v = inTable(ABSENT, el, path); return v !== undefined ? v : inTable(USUAL, el, path); };
 /* whether a setting is one of those and not kept now: its box is blank */
-const notKept = (el, path) => { if (absentIs(el, path) === undefined) return false; const keys = path.split('.'), last = keys.pop(); return keys.reduce((o, k) => (o ? o[k] : o), el)?.[last] === undefined; };
+const notKept = (el, path) => { if (inTable(ABSENT, el, path) === undefined) return false; const keys = path.split('.'), last = keys.pop(); return keys.reduce((o, k) => (o ? o[k] : o), el)?.[last] === undefined; };
 /* a face's settings asked for past what it can reach, kept until this run of settings is over: several set one after
    another (a sweep's step, a bench put back) are each had once the others allow it, whatever their order */
 let asked = null;
@@ -32015,6 +32021,7 @@ function benchWhole(key) {
    second and says what the slowest thing in progress is. Steps it can count show a filling
    bar, the rest a moving one. It shows only once a job has run for a moment, so quick ones
    do not flicker it. */
+const KIND_SAID = { steady: 'the light averaged over its drives', strehl: 'the Strehl ratio', figs: 'the light on the screens', loop: 'the servo’s loop', optical: 'the light at each level of its drives', detlevels: 'the light at each level of its drives', detector: 'the light at the photodiodes', closeup: 'the close-up', cavity: 'the cavity’s steady state', screen: 'the field at the screens', bench: 'the diffracted field on the bench' };
 function activityNow() {
   // (a preview on show: its box at the top of the bench says so and carries the bar, previewBox)
   if (sweepJob && sweepJob.preview === 'playing') return null;
@@ -32030,11 +32037,14 @@ function activityNow() {
   if (TW.full) jobs.push('the rays');
   // (the steady light of what is too quick to see is asked for afresh at each moment while the drives or a sweep play: it is
   // the playing, not something to wait for, and the bar was up nearly all the time)
-  const seen = viewTime() !== null || playing.size > 0, busy = fwBusy().filter(k => !(k === 'steady' && seen));
-  if (!jobs.length && busy.length) jobs.push({ steady: 'the light averaged over its drives', strehl: 'the Strehl ratio', figs: 'the light on the screens', loop: 'the servo’s loop', optical: 'the light at each level of its drives', detlevels: 'the light at each level of its drives', detector: 'the light at the photodiodes', closeup: 'the close-up', cavity: 'the cavity’s steady state', screen: 'the field at the screens', bench: 'the diffracted field on the bench' }[busy[0]] || 'the field');
+  const seen = viewTime() !== null || playing.size > 0, busy = fwBusy().filter(k => !(k === 'steady' && seen)), at0 = busy.includes('loop') ? 'loop' : busy[0];
+  if (!jobs.length && busy.length) jobs.push(KIND_SAID[at0] || 'the field');
   if (!jobs.length) return null;
-  const J = jobs.length === 1 && loopSaid(fwJobSaid(), busy[0]);
-  if (J) return { text: 'Computing ' + jobs[0] + ': ' + J.text, frac: J.frac };
+  // (a servo's loop at work beside them, on a worker of its own, is what takes the longest: first, with its own count, which
+  // is none of the field's)
+  const own = jobs.length === 1 && jobs[0] === KIND_SAID[at0], J = loopSaid(fwJobSaid(at0), at0);
+  if (J && own) return { text: 'Computing ' + jobs[0] + ': ' + J.text, frac: J.frac };
+  if (at0 === 'loop' && !own) return { text: 'Computing the servo\u2019s loop' + (J ? ': ' + J.text : '') + '; also ' + jobs.join(', '), frac: J ? J.frac : null };
   const text = jobs.join(', ');
   // (how far the field at work is, its own beam segments counted: the bench's, or the first screen's)
   const at = fwProg('bench') || (popState.job && popState.job.at && popState.job.at.of ? popState.job.at : null) || (J0[0] && fwProg('screen:' + J0[0].el.id));
@@ -32045,7 +32055,8 @@ function activityNow() {
    come: a loop traces the bench wherever its drives go, and may run its time a second time) */
 function loopSaid(at, kind) {
   if (!at) return null;
-  if (at.traces !== undefined) return { text: 'the bench traced ' + at.traces + ' time' + (at.traces === 1 ? '' : 's') + (at.of > 0 ? ', ' + ELEC.fmtSig(at.t, 's') + ' of ' + ELEC.fmtSig(at.of, 's') : ''), frac: null };
+  if (at.traces !== undefined) return { text: 'the bench traced ' + at.traces + ' time' + (at.traces === 1 ? '' : 's') + (at.part === 'ends' ? ', now for its loop gain where it ends'
+    : at.of > 0 ? (at.part === 'cycle' ? ', round ' + at.round + ' of the bench\u2019s other signals after the run' : at.again ? at.again === 'finer' ? ', run again in finer steps' : ', second run from the light where the first settled' : '') + ', ' + ELEC.fmtSig(Math.min(at.t, at.of), 's') + ' of ' + ELEC.fmtSig(at.of, 's') : ''), frac: null };
   return { text: 'level ' + at.level + (at.of ? ' of ' + at.of : at.about ? ' of about ' + at.about : kind === 'loop' ? ' of its drives' : ''), frac: at.of || at.about ? (at.level - 1) / (at.of || at.about) : null };
 }
 /* a field run's count, in words; or, where a servo's loop is solved first for a sweep's step, how far that is */
@@ -37092,13 +37103,13 @@ function detLight(el) {
 /* What a servo's loop makes of a photodetector, as solved: its light (mW) and output (V) where the run ends. The bench is
    traced there too, so this is that reading, and stands in for it while the light is still being worked out (shownReading).
    null where no loop is closed on the bench, or it is not solved; { pending } while it is worked out, with the last
-   answer's figures where there are any ({ old: true }) */
+   answer's figures where there are any ({ old: true }); no: why the loop holds nothing, where it does not */
 function loopReading(el) {
   if (el.type !== 'detector' || el.qpd || el.mmw || notRead(el)) return null;
   const L = loopStand();
   if (!L || L.refused) return null;
   if (!L.R) { const d = L.old && L.old.dets && L.old.dets[el.id]; return Object.assign({ pending: true }, d ? { old: true, ...d } : {}); }
-  if (L.R.dets && L.R.dets[el.id]) return Object.assign({}, L.R.dets[el.id]);
+  if (L.R.dets && L.R.dets[el.id]) { const no = notHeld(L.R, el); return Object.assign(no ? { no } : {}, L.R.dets[el.id]); }
   // (one the loop does not read, in the light its drives move)
   const R = solve(), S = R.out.get(pkey(el.id, portsOf(el).length - 1)), mw = R.light.get(el.id);
   return S && S.pending ? { pending: true } : !S || S.refused || mw === undefined ? null : { V: S.dc, mw };
@@ -38642,7 +38653,10 @@ function elecReadout(el) {
     : el.kind === 'lockin' ? 'X and Y are rms, as a bench lock-in reads them: a sine of amplitude A in phase gives X = A/√2. Its outputs carry X and Y on.'
     : el.kind === 'scope' || el.kind === 'spec' ? 'What reaches its inputs. The figures are of the settled waveform, whichever view the bench is in.'
     : 'Steady state: DC, the strongest tones (amplitude and phase of a cosine), and the noise density.';
-  return [rows, what];
+  // (a servo's figures of a moment before, while its loop is solved again: every one of them marked late, third in its row, as
+  // the readouts mark the rest; what says so, and the notes, are of now)
+  const L = el.kind === 'servo' ? loopOf(el) : null;
+  return [L && L.old ? rows.map(r => (r[0] === 'Loop' || r[0] === 'Note' ? r : [r[0], r[1], true])) : rows, what];
 }
 
 /* a servo's loop, as its readout gives it (loop.js) */
@@ -38650,10 +38664,13 @@ const sgn4 = v => String(+v.toPrecision(4));
 const fmtQty = (v, u) => u === 'V' ? elecFmtSig(v, 'V') : u === 'Hz' ? (v < 0 ? '\u2212' : '') + fmtHz(Math.abs(v)) : sgn4(v) + ' ' + u;
 const intPsd = p => { let a = 0; for (let i = 1; i < NF; i++) a += 0.5 * (p[i] + p[i - 1]) * (FG[i] - FG[i - 1]); return Math.sqrt(Math.max(0, a)); };
 /* whether the loop holds its cavity: the laser, where the loop ends, against the cavity's strongest resonance, held when it is
-   within a linewidth of it (a lock to a line's side stands about half of one off) */
+   within a linewidth of it (a lock to a line's side stands about half of one off) and the loop holds it there (loop.js holdOf).
+   Round no cavity there is no lock to tell of, only a loop that holds nothing */
 function lockRows(el, L) {
   const C = el.lock === 'off' ? [] : L.cavs || [];
-  return C.map(c => ['Lock' + (C.length > 1 ? ', ' + c.name : ''), Math.abs(c.off) <= c.linewidth ? 'Locked' : 'Not locked: cavity off by ' + fmtHz(Math.abs(c.off))]);
+  const H = L.hold && !L.hold.ok ? L.hold : null;
+  if (!C.length) return H ? [['Lock', 'Not held: ' + H.why]] : [];
+  return C.map(c => { const off = Math.abs(c.off) <= c.linewidth ? '' : 'cavity off by ' + fmtHz(Math.abs(c.off)); return ['Lock' + (C.length > 1 ? ', ' + c.name : ''), !off && !H ? 'Locked' : 'Not locked: ' + [off, H && !(off && H.kind === 'moving') ? H.why : ''].filter(Boolean).join('; ')]; });
 }
 // (a mean that is nothing beside what it swings by: 0, not the run's rounding)
 const near0 = (v, [a, b]) => (Math.abs(v) < 1e-5 * (b - a) ? 0 : v);
@@ -38835,6 +38852,9 @@ function beatMm(L) {
    drives them), and the engine takes every moment's instead (wholeBeams), which only it need work out: elsewhere
    the mark tells the light's key */
 let shownMemo = { B: null, T: null, hz: 0, sig: '', out: null, turned: false }, wholeMemo = { of: null, out: null };
+// (marked so and otherwise the trace's own, beam for beam: which trace's, for what is kept by it)
+const asTraced = new WeakMap();
+const tracedOf = L => asTraced.get(L) || L;
 function shownBeams() {
   const B = lastTrace && lastTrace.beams, T = viewTime();
   if (!B || steadyBusy()) return B;
@@ -38843,7 +38863,7 @@ function shownBeams() {
   if (shownMemo.B !== B || shownMemo.T !== T || shownMemo.hz !== slowHz() || shownMemo.sig !== sig) {
     let out = atMoment(B, T);
     const turned = out !== B;
-    if (sig) out = Object.assign(out.slice(), { mean: sig });
+    if (sig) { out = Object.assign(out.slice(), { mean: sig }); if (!turned) asTraced.set(out, B); }
     shownMemo = { B, T, hz: slowHz(), sig, out, turned };
   }
   return shownMemo.out;
@@ -39452,7 +39472,10 @@ function makeMap(Sys, others, quick) {
       finer = on; cell = null;
       if (settled) { const { x, ex } = settled; settled = null; M.settle(x, ex); }
     },
-    exact(xv) { evals++; return refuse(exact(whole(xv))); }, at0: 0, of: 0, say() { hooks.jobSaid({ traces: evals, t: M.at0, of: M.of }); },
+    exact(xv) { evals++; M.say(); return refuse(exact(whole(xv))); },
+    // (for the bar: the traces so far, had before this run of finer steps among them, and how far through what: the run (again:
+    // a second or a finer one), a round of the cycle after it, or, the time all gone through, its loop gain where it ends)
+    at0: 0, of: 0, had: 0, stage: {}, say() { hooks.jobSaid({ traces: M.had + evals, t: M.at0, of: M.of, ...M.stage }); },
     at(idx, l = 0) {
       if (idx.length < A.length) idx = A.map((_, a) => idx[a] || 0);
       const k = idx.map(i => i * 2 ** (DEEP - l)).join(',').replace(/(,0)+$/, '');
@@ -39574,7 +39597,7 @@ function extIn(S, fFast) {
 /* ---------- the solve ---------- */
 // (landed: the last answer that came, { Sys, R }: what a servo's loop is shown as while the bench has moved on from it, as a
 // sweep plays, and the next is worked out)
-const LS = { busy: 0, cache: new Map(), asked: null, gen: 0, last: null, landed: null, told: null, ms: Infinity, n: 0 }, LOOP_KEEP = 256;
+const LS = { busy: 0, cache: new Map(), asked: null, gen: 0, last: null, landed: null, told: null, ms: Infinity, at: 0, n: 0 }, LOOP_KEEP = 256;
 const landed = Sys => LS.landed && LS.landed.Sys === Sys ? LS.landed.R : null;
 const canHere = () => TEST_MODE || !hooks.fieldWorker();
 /* what changes when a loop's answer comes or is let go */
@@ -39681,15 +39704,27 @@ function loopTake(o) { if (o) keepLoop(ownCounts() + o.said, o.R); }
 /* (a step is not shown by an answer of another bench, as the page shows its own bench meanwhile: worked out there) */
 function loopStep() { if (LS.told && LS.told.old) LS.told = null; }
 function loopTold(q) { LS.told = q ? Object.assign({ key: q.rest ? '' : ELEC_IN.loopKey() }, q) : null; }
+/* what read makes of the bench's light with the answer just worked out here standing on its drives, whatever answer the page
+   said it was showing as it asked (told); the light and that put back after */
+function loopLit(R, read) {
+  const told = LS.told, back = holdTrace();
+  LS.told = null; keepLoop(ELEC_IN.loopKey(), R);
+  try { traceScene(); return read(); } finally { LS.told = told; LS.n++; back(); }
+}
 function keepLoop(lkey, R) { LS.n++; LS.cache.set(lkey, R); if (LS.cache.size > LOOP_KEEP) LS.cache.delete(LS.cache.keys().next().value); }
 /* A new request for the loop drops the one being solved for the bench as it was: right for an edit, but a sweep playing
    changes the bench quicker than a loop is solved, and none would ever be finished. So while one plays, or where the last
    took under LOOP_WAIT, the one at work is let finish, and the next asked for as its answer comes (the panel then reads
-   the loop again) */
+   the loop again). For LOOP_WAIT at most: the last may have been another bench's, or this one's before a change that made
+   it slow */
 const LOOP_WAIT = 3000;
 function askLoop(lkey) {
-  if (LS.asked === lkey || (LS.asked && (hooks.playing() || LS.ms < LOOP_WAIT))) return;
-  LS.asked = lkey;
+  if (LS.asked === lkey) return;
+  if (LS.asked && (hooks.playing() || LS.ms < LOOP_WAIT && performance.now() - LS.at < LOOP_WAIT)) {
+    if (!hooks.playing() && !LS.timer) LS.timer = setTimeout(() => { LS.timer = 0; if (LS.asked) hooks.answered(); }, Math.max(0, LOOP_WAIT - (performance.now() - LS.at)) + 1);
+    return;
+  }
+  LS.asked = lkey; LS.at = performance.now();
   const Sys = loopSystem();
   hooks.fwRequest('loop', 'loop', {}).then(o => {
     if (LS.asked === lkey) LS.asked = null;
@@ -39697,8 +39732,8 @@ function askLoop(lkey) {
     keepLoop(lkey, o.R); LS.gen++; LS.ms = o.R.ms;
     // (the answer the readouts show meanwhile, though the bench may be past it: a sweep's playing leaves each behind)
     if (loopSystem() === Sys) LS.landed = { Sys, R: o.R };
-    // (the drives have moved: the bench is traced with them there)
-    if (!hooks.playing()) traceScene();
+    // (the drives have moved: the bench is traced with them there, by the worker as it solved them)
+    if (!hooks.playing()) { if (o.trace) offerTrace(o.trace.rest, o.trace.T, o.trace.ms, o.trace.V); traceScene(); }
     hooks.answered();
   }).catch(err => { hooks.fwGiveUp(err); if (LS.asked === lkey) LS.asked = null; });
 }
@@ -39718,6 +39753,12 @@ function loopStand() {
   solve();
   const R = (LS.last && LS.cache.get(LS.last)) || null, old = R ? null : landed(Sys), Q = R || old;
   return { servos: Sys.servos, dets: Sys.dets, R, old, refused: !!Q && Sys.servos.every(S => (Q.servos[S.id] || {}).refused) };
+}
+/* a photodiode the loops of the answer R read, none of which holds: why, in a few words ('' where one does, and where the
+   answer has nothing to say of it) */
+function notHeld(R, el) {
+  const Sys = loopSystem(), Q = Sys && R ? Sys.loops.filter(L => L.servo.lock !== 'off' && L.dets.some(d => d.el === el)).map(L => (R.servos[L.servo.id] || {}).hold) : [];
+  return Q.length && Q.every(h => h && !h.ok) ? Q[0].why : '';
 }
 /* whether a loop is closed on the bench at all, solved or not (cheap: asked at every look at the Scan tab) */
 const loopClosedHere = () => { const Sys = loopSystem(); return !!Sys && Sys.servos.some(S => S.lock !== 'off'); };
@@ -39751,7 +39792,7 @@ function loopRun() {
   const back = holdTrace();
   try { return loopRun0(); } finally { back(); LS.busy--; }
 }
-function loopRun0(finer) {
+function loopRun0(finer, had = 0) {
   const t0 = Date.now(), Sys = loopSystem();
   if (!Sys) return { key: null, servos: {}, acts: [], notes: [] };
   const key = lpBenchKey(), notes = [], servoNotes = new Map(Sys.servos.map(S => [S.id, []]));
@@ -39815,7 +39856,7 @@ function loopRun0(finer) {
     const P = staticPorts(Sys, R0, ends, null);
     A.forEach((a, k) => { const S = P.get(srcKey(Sys, a.el, a.idx)); const v = S ? S.dc : x0[k]; range[k][0] = Math.min(range[k][0], v, x0[k]); range[k][1] = Math.max(range[k][1], v, x0[k]); });
   }
-  Map0.x0 = x0;
+  Map0.x0 = x0; Map0.had = had; if (finer) Map0.stage = { again: 'finer' };
   Map0.h = A.map((a, k) => { const span = Math.max(1e-9, range[k][1] - range[k][0]); return Math.max(span * 1e-9, Math.min(featureWidth(a) / 8, span / 32)); });
   // the electronics' own signals at the start, and the step
   const Sv = Sys.servos, tsim = Math.max(...Sv.map(S => Math.max(1e-9, S.tsim))), tOn = Sv.map(S => Math.max(0, S.ton));
@@ -39868,6 +39909,7 @@ function loopRun0(finer) {
   // (the straight lines between traces are a little off the light, and the loop settles that far off its set point: run
   // again with the light as traced where it settled, so its error is nothing on the bench too)
   if (ran() && !run.osc.some(Boolean) && !run.moving.some(Boolean) && Map0.settle(run.xEnd, end)) {
+    Map0.stage = { again: 'second' };
     run = timeRun(Sys, R0, Map0, how);
     if (ran()) end = Map0.exact(run.xEnd);
   }
@@ -39877,15 +39919,16 @@ function loopRun0(finer) {
   if (run.apart) notes.push('The bench\u2019s other slow signals share no cycle: the loop has them as they stand as its run ends');
   // where it ends: the drives' and the outputs' mean over its last tenth
   const xEnd = run.xEnd, uEnd = run.uEnd;
+  Map0.stage = { part: 'ends' }; Map0.at0 = Map0.of;
   const lin = linear(Sys, R0, Map0, xEnd, uEnd, cavPole, false, run.limits, end);
   // (a loop that would swing there quicker than the steps can show, which the steps then hold where it does not stay: run
   // again in steps that follow it, or, where that is more of them than a run has, not solved)
   if (lin && lin.swings > 0 && !run.osc.some(Boolean) && 1 / (10 * lin.swings) < dt) {
     const want = 1 / (20 * lin.swings);
-    if (want >= dtMin && !isFinite(dtSet)) return loopRun0(want);
+    if (want >= dtMin && !isFinite(dtSet)) return loopRun0(want, had + Map0.evals);
     return fail('Past its gain margin where it ends, it would oscillate at about ' + ELEC.fmtHz(lin.swings) + ', quicker than its steps (' + fmtT(dt) + ') can follow: the loop is not solved. ' + (isFinite(dtSet) ? 'A Time step of ' + fmtT(want) + ' or less' : '\u201cLoop solved for\u201d ' + fmtT(want * 1e6) + ' or less') + ' follows it', Map0.evals);
   }
-  const out = { key, t: run.t, ports: new Map([...run.ports].map(([k, v]) => [k, Float32Array.from(v)])), f: Array.from(ELEC_IN.FG), dt, N: run.n, evals: Map0.evals, ms: 0, servos: {}, acts: [], notes,
+  const out = { key, t: run.t, ports: new Map([...run.ports].map(([k, v]) => [k, Float32Array.from(v)])), f: Array.from(ELEC_IN.FG), dt, N: run.n, evals: had + Map0.evals, ms: 0, servos: {}, acts: [], notes,
     // (every drive as the loop leaves it: loopEnded)
     drives: [...others.flatMap(o => o.all.map(d => ({ id: d.el.id, port: d.port, v: o.v, F: o.F }))), ...A.map((a, k) => ({ id: a.el.id, port: a.port, v: xEnd[k] }))],
     // (what each photodiode in the loop reads there, for the readouts, and with something still going on, the loop's swing or
@@ -39899,10 +39942,12 @@ function loopRun0(finer) {
     // (held at its rail, its loop passes nothing on where it ends: whether its sign is wrong is read where it started)
     if ((q && q.wrongSign) || (atRail && lin0 && lin0.servos[i].wrongSign)) nts.push('Round the loop its gain is negative at low frequencies: it pushes the drive away from where its error is zero (change its Sign)');
     else if (run.moving[i]) nts.push('Not settled: its output is still moving at the end of the run (by ' + fmtV(run.moving[i].by) + ' over ' + (run.tones[i].length ? 'the cycle of the bench\u2019s other signals' : 'its last tenth') + '), so its figures are of that moment and not of where it settles. Raise \u201cLoop solved for\u201d');
+    const hold = !q || S.lock === 'off' ? null : holdOf(S, q, run.moving[i], run.osc[i]);
+    if (hold && hold.kind === 'none') nts.push(...lin.why);
     // (how far off the cavities its own photodiodes see the laser ends, for its panel)
     const cavs = new Map(); if (end) for (const L of Sys.loops) if (L.servo === S) for (const d of L.dets) for (const c of end.cavs[Sys.dets.findIndex(q => q.el === d.el && q.ch === d.ch)]) cavs.set(c.id, c);
-    out.servos[S.id] = Object.assign({ cavs: [...cavs.values()], u: uEnd[i], e: run.eEnd[i], eRms: run.eRmsEnd[i], cycle: run.cycle[i], series: { e: run.e[i], u: run.u[i] }, osc: run.osc[i], tones: run.tones[i], notes: nts.concat(notes) },
-      q ? { Lre: q.Lre, Lim: q.Lim, fu: q.fu, pm: q.pm, f180: q.f180, gm: q.gm,
+    out.servos[S.id] = Object.assign({ cavs: [...cavs.values()], u: uEnd[i], e: run.eEnd[i], eRms: run.eRmsEnd[i], cycle: run.cycle[i], series: { e: run.e[i], u: run.u[i] }, osc: run.osc[i], tones: run.tones[i], hold, notes: nts.concat(notes) },
+      q ? { slope: q.slope, Lre: q.Lre, Lim: q.Lim, fu: q.fu, pm: q.pm, f180: q.f180, gm: q.gm,
         // (none for a loop that swings: it is worked out for one that stands where it ends)
         ...(run.osc[i] ? {} : { psdE: q.psdE, psdU: q.psdU }) } : {});
   });
@@ -40054,8 +40099,8 @@ function linear(Sys, R0, M, x, u, cavPole, quick, limits, end) {
     return { ret: ret.map(c => c || [0, 0]), ein: ein.map(c => c || [0, 0]), dx, tone };
   };
   const servoKey = S => pkey(S.id, nInOf(S));
-  const res = { servos: Sys.servos.map(() => ({ Lre: new Float64Array(FG.length), Lim: new Float64Array(FG.length), psdE: new Float64Array(FG.length), psdU: new Float64Array(FG.length) })), psdX: A.map(() => new Float64Array(FG.length)), turns: [], swings: 0 };
-  const Dt = [];                                   // det(1 + L), all the loops together
+  const res = { servos: Sys.servos.map(() => ({ Lre: new Float64Array(FG.length), Lim: new Float64Array(FG.length), psdE: new Float64Array(FG.length), psdU: new Float64Array(FG.length), slope: 0, noise: 0 })), psdX: A.map(() => new Float64Array(FG.length)), turns: [], swings: 0 };
+  const Dt = [], [open, own] = [0, 1].map(() => Sys.servos.map(() => new Float64Array(FG.length)));      // det(1 + L), all the loops together; each error's noise with the loops open, and how it answers its own output
   // (the tones as they are, a small offset beside a fast one kept apart from it: exactTones in elec.js)
   I.exactTones(true);
   try { FG.forEach((f, fi) => {
@@ -40067,7 +40112,7 @@ function linear(Sys, R0, M, x, u, cavPole, quick, limits, end) {
       Lm.push(C.ret.map(c => [-c[0], -c[1]])); Xu.push(C.dx); Eu.push(C.ein);
     }
     // (Lm[k][i]: servo i's return for servo k stirred: L_ik = -return)
-    for (let i = 0; i < nS; i++) { res.servos[i].Lre[fi] = Lm[i][i][0]; res.servos[i].Lim[fi] = Lm[i][i][1]; }
+    for (let i = 0; i < nS; i++) { res.servos[i].Lre[fi] = Lm[i][i][0]; res.servos[i].Lim[fi] = Lm[i][i][1]; own[i][fi] = Math.hypot(...Eu[i][i]); }
     // (I + L)^-1, small and complex
     const IL = Array.from({ length: nS }, (_, i) => Array.from({ length: nS }, (_, k) => (shut[i] ? [(i === k ? 1 : 0) + Lm[k][i][0], Lm[k][i][1]] : [+(i === k), 0])));
     Dt.push(cdet(IL));
@@ -40084,6 +40129,7 @@ function linear(Sys, R0, M, x, u, cavPole, quick, limits, end) {
       for (let i = 0; i < nS; i++) {
         let e = C.ein[i]; for (let k = 0; k < nS; k++) { const m = cmul(Eu[k][i], uu[k]); e = [e[0] + m[0], e[1] + m[1]]; }
         res.servos[i].psdE[fi] += p * (e[0] ** 2 + e[1] ** 2);
+        open[i][fi] += p * (C.ein[i][0] ** 2 + C.ein[i][1] ** 2);
         res.servos[i].psdU[fi] += p * (uu[i][0] ** 2 + uu[i][1] ** 2);
       }
       for (let m = 0; m < nA; m++) { let xv = C.dx[m]; for (let k = 0; k < nS; k++) { const q = cmul(Xu[k][m], uu[k]); xv = [xv[0] + q[0], xv[1] + q[1]]; } res.psdX[m][fi] += p * (xv[0] ** 2 + xv[1] ** 2); }
@@ -40103,7 +40149,7 @@ function linear(Sys, R0, M, x, u, cavPole, quick, limits, end) {
   if (Math.abs(turn) > Math.PI) res.swings = cross;
   // each loop's margins, with the others open
   res.servos.forEach((q, i) => {
-    q.limit = limit[i];
+    q.limit = limit[i]; q.railed = railed[i];
     const L = Array.from(FG, (_, j) => [q.Lre[j], q.Lim[j]]), mag = L.map(c => Math.hypot(c[0], c[1]));
     // the phase unwrapped up from the lowest frequency
     const ph = []; let prev = null;
@@ -40119,8 +40165,64 @@ function linear(Sys, R0, M, x, u, cavPole, quick, limits, end) {
     q.f180 = 0; q.gm = null;
     const base = Math.round(ph[0] / 360) * 360;
     for (let j = 1; j < FG.length; j++) if (ph[j - 1] - base > -180 && ph[j] - base <= -180) { const t = (ph[j - 1] - base + 180) / (ph[j - 1] - ph[j]); q.f180 = FG[j - 1] * Math.pow(FG[j] / FG[j - 1], t); const m = Math.exp(Math.log(mag[j - 1]) + t * (Math.log(mag[j]) - Math.log(mag[j - 1]))); q.gm = m > 0 ? 1 / m : null; break; }
+    // what its hold is judged by (holdOf): the most its loop gain comes to, and as far up as the loop acts how its error
+    // answers its output and the noise on it with nothing done about it; and what its input stands at
+    q.most = mostIn(mag, m => m, 0);
+    const S = Sys.servos[i], fTop = Math.max(q.fu, 1 / S.tsim), In = [0, 1].map(k => { const p = lpSrc(Sys, S, k); return p ? Math.abs((P0.get(pkey(...p)) || R0.out.get(pkey(...p)) || { dc: 0 }).dc) : 0; });
+    q.level = In[0] + In[1] + Math.abs(S.sp);
+    if (!quick) q.noise = ELEC_IN.noiseRms({ psd: open[i], tones: [] }, FG[0], fTop);
+    own[i].forEach((g, j) => { if (FG[j] <= fTop) q.slope = Math.max(q.slope, g); });
   });
+  if (!quick) res.why = noSignal(Sys, R0, P0, E0, dS);
   return res;
+}
+/* Whether a servo holds what it is there to hold, by its loop's slope where the run ends: how far a small move of its own
+   output moves its error (linear: slope, V/V), whatever the loop is made of. { ok: true }, or { ok: false, kind, why }: its gains are
+   nothing; moving its output does nothing to its input, or less over its whole range than the noise there; it stands at the
+   end of its range or its integrator's; round the loop its gain comes to less than 1; it swings, or is still on its way. An error of nothing is no lock where the error cannot
+   be anything else: a laser left where it happened to be, its error signal gone, reads just so */
+const HOLD_NONE = 1e-7;                          // (of what stands at its input: over its whole range, no more than the light's own rounding)
+function holdOf(S, q, moving, osc) {
+  const no = (kind, why) => ({ ok: false, kind, why }), reach = q.slope * (S.vmax - S.vmin);
+  if (!S.kp && !S.ki && !S.kd) return no('gain', 'its gains are all 0');
+  if (!(reach > HOLD_NONE * q.level)) return no('none', 'there is no error signal where it stands: moving its output does nothing to its input');
+  if (q.railed) return no('rail', 'its output stands at the end of its range');
+  if (q.limit && !(q.most >= 1)) return no('limit', 'its integrator stands at its limit');
+  if (reach < q.noise) return no('noise', 'its error signal is below its noise: ' + fmtV(reach) + ' for the whole range of its output, against ' + fmtV(q.noise) + ' rms');
+  if (!(q.most >= 1)) return no('weak', 'its loop gain is at most ' + (+q.most.toPrecision(2)) + ', and it takes more than 1 to hold');
+  if (osc) return no('osc', 'it oscillates');
+  if (moving) return no('moving', 'it is still moving at the end of the run');
+  return { ok: true };
+}
+/* why a loop's light says nothing of its drives, where the bench shows it: a photodiode in the dark, a mixer or a lock-in with
+   nothing at one side or given two frequencies that are not one another's, a drive that does nothing to the light */
+function noSignal(Sys, R0, P0, E0, dS) {
+  const says = [], big = T => { const pk = mostIn(T, t => Math.hypot(t.re, t.im), 0); return T.filter(t => t.f > 0 && Math.hypot(t.re, t.im) > 0.1 * pk).sort((a, b) => a.f - b.f)[0]; }, F = f => ELEC.fmtHz(f);
+  Sys.dets.forEach((D, j) => {
+    if (!(E0[j].mw > 1e-12)) says.push('No light reaches ' + D.el.name);
+    else if (dS.every(q => !q[j].dc && !q[j].T.length)) says.push('The light on ' + D.el.name + ' does not change as ' + Sys.acts.map(a => a.el.name + '\u2019s ' + a.port).join(' and ') + ' input moves');
+  });
+  if (says.length) return says;
+  // (what an input carries: the steady tones, and, where it comes from the light, those that move with the drives)
+  const from = (E, i, seen = new Set()) => { const s = lpSrc(Sys, E, i), G = s && getEl(s[0]); if (!G || seen.has(G)) return []; seen.add(G); const j = Sys.dets.findIndex(D => D.el === G && D.idx === s[1]); return j >= 0 ? [j] : Sys.blocks.has(G) && G.kind !== 'servo' ? lpInIdx(G).flatMap(k => from(G, k, seen)) : []; };
+  for (const E of Sys.order) {
+    if (E.kind !== 'mixer' && E.kind !== 'lockin') continue;
+    const side = i => {
+      const s = lpSrc(Sys, E, i), S = s && (P0.get(pkey(...s)) || R0.out.get(pkey(...s))), js = from(E, i), T = [...(S ? S.tones : [])];
+      const lit = big(js.flatMap(j => dS.flatMap(q => q[j].T))) || big(T), G = s && getEl(s[0]);
+      return { f: js.length ? lit && lit.f : (big(T) || {}).f, all: [...T, ...js.flatMap(j => dS.flatMap(q => q[j].T))].map(t => t.f), dc: S ? S.dc : 0, name: G ? G.name : '', light: js.length > 0, wired: !!s };
+    };
+    const own = E.kind === 'lockin' && E.refsrc === 'int', B = own ? { f: (big(ELEC_IN.lockinSine(E).tones) || {}).f, name: 'its own oscillator', dc: 0 } : side(1), A = side(0);
+    if (E.kind === 'lockin' && B.f) B.f *= Math.max(1, Math.round(E.harm));
+    const [L, O] = A.light || !B.light ? [A, B] : [B, A], o = O.f;
+    if (!o && !O.dc) says.push('Nothing reaches ' + E.name + (E.kind === 'lockin' ? '\u2019s reference' : '\u2019s other input') + (O.wired ? ' from ' + O.name : ': it is not wired'));
+    else if (o && !L.f) says.push('What ' + E.name + ' has from the light carries nothing at ' + F(o) + ', the frequency of ' + O.name);
+    else if (o && !(L.all || []).some(f => Math.abs(f - o) <= 1e-9 * o)) {
+      const M = project.elements.find(e => (e.type === 'eom' || e.type === 'fcomp' && e.kind === 'eom') && Math.abs(num(e.fm, 0) * 1e6 - L.f) <= 1e-6 * L.f);
+      says.push('What ' + E.name + ' has from the light is at ' + F(L.f) + (M ? ', the drive of ' + M.name : '') + ', and ' + O.name + ' is at ' + F(o) + ': what it brings down goes round at ' + F(Math.abs(L.f - o)) + ' and is no steady error. Set the two to one frequency');
+    }
+  }
+  return says;
 }
 function cdet(M) {
   const n = M.length, A = M.map(r => r.map(c => c.slice()));
@@ -40232,7 +40334,7 @@ function timeRun(Sys, R0, M, o) {
   let x = o.x0.slice(), was = null, n = 0, tEnd = 0, t = 0, td = 0;
   const uNow = Sv.map(offOf), eNow = Sv.map(() => 0), ports = new Map();     // (ports: every port's own series, for a scope on it)
   const xKey = A.map(a => srcKey(Sys, a.el, a.idx)), chains = [...act, ...dets.flatMap(d => [...d.lag, d.amp]), ...sv.map(q => q.out)];
-  M.of = N * dt;
+  M.of = N * dt; const whole = M.stage;
   /* Once round the loop at the time t, with the drives at g: the light there (each photodiode seeing them through its
      cavity's storage), the electronics in order, and where that puts the drives; null where the light could not be had.
      how: 'at', the end of a step from where everything last stood, nothing moved; 'jump', the run's first moment */
@@ -40325,7 +40427,7 @@ function timeRun(Sys, R0, M, o) {
   };
   // one step to t, the loop's time, with the other signals at td; false where the light could not be had
   const step = (t1, td1, kept) => {
-    M.at0 = t1; if (n % 1024 === 0) M.say();           // (for the bar: how many traces, and how far through its time)
+    M.at0 = t1 - (M.stage.from || 0); if (n % 1024 === 0) M.say();           // (for the bar: how many traces, and how far through its time)
     t = t1; td = td1; xo = others(td);
     const first = !kept ? false : n === 0, to = first ? round(x, 'jump') : balance();
     if (said) refused = said;
@@ -40436,6 +40538,7 @@ function timeRun(Sys, R0, M, o) {
       J = null; was = null; M.finer(true);
       for (let go = 0, t1 = (N - 1) * dt; go < 4 && !refused; go++, t1 += m * P) {
         const S = [], u0 = uNow.slice();
+        M.stage = { ...whole, part: 'cycle', round: go + 1, from: t1 }; M.of = m * P;
         let ok = true;
         for (let k = 1; k <= Np && ok; k++, n++) { ok = step(t1 + k * h, t1 + k * h, false); if (ok && k > from && k % every1 === 0) S.push([t1 + k * h, uNow.slice(), x.slice(), eNow.slice(), dets.map(d => d.V), dets.map(d => d.mw)]); }
         if (!ok) break;
@@ -40455,7 +40558,7 @@ function timeRun(Sys, R0, M, o) {
       }
     }
   }
-  M.finer(false);
+  M.finer(false); M.stage = whole; M.of = N * dt; M.at0 = refused ? tEnd : M.of;
   return { t: keepT, n: nRun, tEnd, xEnd, uEnd, eEnd, eRmsEnd, e: keepE, u: keepU, x: keepX, osc, tones, apart, cycle, reads, ports, moving, limits, left, refused };
 }
 const CYCLE_STEPS = 8192;
@@ -47543,12 +47646,14 @@ function servoPlots(el) {
   };
   bindSync(time, () => {
     const L = inTime(); time.hidden = !L; if (!L) return;
+    for (const cv of [eT, uT]) cv.classList.toggle('rt-late', !!L.old);
     const K = lockNow(), at = K && K.R ? K.T : null;
     servoLine(eT, L.t, [L.series.e], sxT, { kind: 'plain', title: 'error', fmt: fV }, { mark: 0, at });
     servoLine(uT, L.t, [L.series.u], sxT, { kind: 'plain', title: 'output', fmt: fV }, { at });
   });
   bindSync(gain, () => {
     const G = inFreq(); gain.hidden = !G; if (!G) return;
+    for (const cv of [gB, pB]) cv.classList.toggle('rt-late', !!G.L.old);
     const lf = G.cut(G.L.f.map(Math.log10));
     servoLine(gB, lf, [G.cut(G.mag)], sxF, { kind: 'plain', title: '|L|, dB' }, { mark: 0 });
     servoLine(pB, lf, [G.cut(G.ph)], sxF, { kind: 'plain', title: 'phase, \u00b0' }, { mark: -180 });
@@ -47795,8 +47900,6 @@ function elecOpticPanel(el) {
     panel.append(h('h3', null, 'Electronics'));
     panel.append(h('label', { class: 'rt-check' }, tick, 'External control: modulation inputs for its power and frequency'));
     if (!el.ext) return;
-    if (el.modk === undefined) el.modk = 100;
-    if (el.fmk === undefined) el.fmk = 1;
     rows.append(param('Power modulation (%/V)', el, 'modk'), param('Frequency tuning (GHz/V)', el, 'fmk'), ...actRows(el, ['modBw', 'fmBw', 'fmF0', 'fmQ']));
     what = 'Its mod input sets the power: P = P₀ (1 + m v), never below zero. Its fm input tunes its frequency: Δν = k v (its wavelength shortens as the frequency rises), so a cell’s line, a cavity or an etalon turns it into a change in power.';
   } else if (steerable) {
@@ -47847,8 +47950,7 @@ function elecOpticPanel(el) {
     }
     what = 'Its turn input turns the mirror in the bench plane about its centre and its tip input tips it out of the plane, each by θ = k v; the reflected beam turns by twice that. The Angle and Tip above are where it rests, at 0 V.';
   } else {
-    const key = isLaser(el) ? 'modk' : el.kind === 'aom' || el.type === 'aom' ? 'vsat' : 'vpi', d = { modk: 100, vsat: 1, vpi: 5 }[key];
-    if (el[key] === undefined) el[key] = d;
+    const key = isLaser(el) ? 'modk' : el.kind === 'aom' || el.type === 'aom' ? 'vsat' : 'vpi';
     rows.append(param({ modk: 'Modulation (%/V)', vsat: 'RF in for full efficiency (V)', vpi: 'Vπ (V)' }[key], el, key, { wide: true }), ...actRows(el, key === 'vsat' ? ['rfBw'] : key === 'vpi' ? ['modBw'] : []));
     what = { modk: 'Its mod input sets the power: P = P₀ (1 + m v), never below zero.',
       vsat: 'Its rf input sets the RF level: the diffracted share is the efficiency set times sin²(π v / 2 V_full), so 0 V diffracts nothing.',
@@ -50885,16 +50987,16 @@ function updateReadoutsIn(container, el) {
     const twisted = facesTwisted(el), twistNote = ['Note', 'a higher-order beam arrives twisted (parts at odd angles to each other turned its axes apart): its modes are only roughly placed; read it from the diffracted field'];
     const model = lightMode() === 'field' ? 'the diffracted field' : lightMode() === 'gauss' ? 'the Gaussian beams' : 'the rays';
     // (held by a servo's loop: read where that ends; while it is worked out, where it was last)
-    const L = loopReading(el), looped = L && L.pending ? [['Servo\u2019s loop', 'being worked out\u2026']] : [];
+    const L = loopReading(el), looped = L && L.pending ? [['Servo\u2019s loop', 'being worked out\u2026']] : [], late = r.pending || looped.length > 0;
     if (r.refused) parts = [[['Not read', r.refused]], 'What a detector reads follows the bench\u2019s light model (Settings \u203a Light).'];
     else parts = [[...(twisted && lightMode() === 'gauss' ? [twistNote] : []), ['Read from', model + (r.pending ? ', being worked out\u2026' : '')],
-      ...lateRows(r.pending, [...looped, ...(r.off && !isFinite(r.mw) ? [['Drives', 'the light through them is not worked out: ' + r.off]] : [['Optical power' + of, r.pending && !(r.mw > 0) ? '\u2014' : fmtMw(r.mw) + countedFrom(countedRays(el))], ...swingRow(r.span && r.span.mw, fmtMw)])]), ...cavityRow(el), ...(r.mw > 0 || r.pending ? [] : floorRow(el)),
+      ...looped, ...lateRows(late, [...(r.off && !isFinite(r.mw) ? [['Drives', 'the light through them is not worked out: ' + r.off]] : [['Optical power' + of, r.pending && !(r.mw > 0) ? '\u2014' : fmtMw(r.mw) + countedFrom(countedRays(el))], ...swingRow(r.span && r.span.mw, fmtMw)])]), ...cavityRow(el), ...(r.mw > 0 || r.pending ? [] : floorRow(el)),
       ...(r.scat ? [['Scattered light', fmtMw(r.scat.mw - r.scat.cross) + ' from a particle' + (Math.abs(r.scat.cross) > 0 ? '; its interference with the beam ' + (r.scat.cross < 0 ? 'takes ' : 'adds ') + fmtMw(Math.abs(r.scat.cross)) : '')]] : []),
-      ...lateRows(r.pending, r.qpd ? qpdRows(r.qpd, f) : []),
+      ...lateRows(late, r.qpd ? qpdRows(r.qpd, f) : []),
       r.mw > 0 ? ['Responsivity', (+(r.mA / r.mw).toPrecision(3)) + ' A/W, for the light arriving'] : ['Responsivity at ' + nm + ' nm', (+responsivity(el, nm).toPrecision(3)) + ' A/W'],
-      ...lateRows(r.pending, r.qpd ? [['Noise', f(r.qpd.noiseV * 1e3) + ' mV rms on each output']] : r.off && !isFinite(r.mw) ? [] : [['Photocurrent' + of, f(r.mA) + ' mA'], ...(el.diode ? [['Noise', f(r.noiseI * 1e9) + ' nA rms']] : [['Output' + of, Number.isNaN(r.V) ? 'not worked out: ' + r.off : f(r.V) + ' V' + (r.sat ? ', at its limit' : '')], ...swingRow(r.span && r.span.V, v => f(v) + ' V'),
+      ...lateRows(late, r.qpd ? [['Noise', f(r.qpd.noiseV * 1e3) + ' mV rms on each output']] : r.off && !isFinite(r.mw) ? [] : [['Photocurrent' + of, f(r.mA) + ' mA'], ...(el.diode ? [['Noise', f(r.noiseI * 1e9) + ' nA rms']] : [['Output' + of, Number.isNaN(r.V) ? 'not worked out: ' + r.off : f(r.V) + ' V' + (r.sat ? ', at its limit' : '')], ...swingRow(r.span && r.span.V, v => f(v) + ' V'),
       ['Noise', f(r.noiseV * 1e3) + ' mV rms']]), ['Signal to noise', snrSaid(r)]])],
-      (r.mw > 0 || r.pending ? '' : floorNote(el)) + 'Sources count at the power set on each, as their drives have it. Noise is over the noise bandwidth, \u03c0/2 times the bandwidth given (its single pole\u2019s 3 dB corner).' + (L ? ' The servo\u2019s loop is closed: read where it ends.' : '')];
+      (r.mw > 0 || r.pending ? '' : floorNote(el)) + 'Sources count at the power set on each, as their drives have it. Noise is over the noise bandwidth, \u03c0/2 times the bandwidth given (its single pole\u2019s 3 dB corner).' + (!L ? '' : L.no ? ' The servo\u2019s loop does not hold this light (' + L.no + '): read where it ends.' : ' The servo\u2019s loop is closed: read where it ends.')];
   } else if (el.type === 'aom') {
     const nm = benchNms()[0], lam = nm * 1e-6, Lam = el.v * 1e3 / (el.rf * 1e6);
     parts = [[['Deflection at ' + nm + ' nm', (Math.asin(clamp(lam / Lam, -1, 1)) / deg * 1000).toPrecision(4) + ' mdeg (' + (lam / Lam * 1000).toPrecision(4) + ' mrad)'],
@@ -51410,7 +51512,7 @@ function partHeadline(el) {
   if (el.type === 'fibre' && facePending(el)) return 'Its light is being worked out\u2026';
   // (held by a servo's loop: read where that leaves the bench)
   const loop = el.type === 'detector' ? loopReading(el) : null;
-  if (el.type === 'detector') { const mw = v('dmw'), V = v('dvolt'); return mw === null ? 'No light on it' : t('dmw', mw) + ' on it' + (sr.steady || sr.avg ? ', mean' : '') + countedFrom(countedRays(el)) + (V !== null ? ' \u00b7 ' + t('dvolt', V) + ' V out' : '') + (!loop ? '' : loop.pending ? (loop.old ? ', as the servo\u2019s loop last had it: it is being worked out' : ', the servo\u2019s loop being worked out') : ', the servo\u2019s loop closed'); }
+  if (el.type === 'detector') { const mw = v('dmw'), V = v('dvolt'); return mw === null ? 'No light on it' : t('dmw', mw) + ' on it' + (sr.steady || sr.avg ? ', mean' : '') + countedFrom(countedRays(el)) + (V !== null ? ' \u00b7 ' + t('dvolt', V) + ' V out' : '') + (!loop ? '' : loop.pending ? (loop.old ? ', as the servo\u2019s loop last had it: it is being worked out' : ', the servo\u2019s loop being worked out') : loop.no ? ', and the servo\u2019s loop does not hold it: ' + loop.no : ', the servo\u2019s loop closed'); }
   if (el.type === 'ccd') { const m = v('cmax'), w = v('cmw'); return !(w > 0) ? 'No light on its pixels' : 'Highest count ' + t('cmax', m) + ' \u00b7 ' + t('cmw', w) + ' on its pixels'; }
   if (el.type === 'screen') { const r = v('rms'), p = v('power'); if (r === null) return lightMode() === 'field' ? 'No Gaussian beam reaches it \u00b7 its Diffraction tab reads the field' : 'No light reaches it';
     // (a beam's spot is the ideal lens's: with a lens's aberration it can be many times that)
@@ -70537,25 +70639,36 @@ const keySorted = (k, v) => { if (!v || typeof v !== 'object' || Array.isArray(v
 // turn and looks for a field that moves while this stays)
 // asked for several times a frame, and of each of a sweep's steps again as it comes round: the beams part once per trace
 // (popKeyKept: by the beams, so kept while their trace is; for the parts named and written on as they were, cosmeticMark)
+// (kept with its trace, the whole of it as traced; the rest, a screen's share and the drives' mean, for the last trace alone)
+let popBodies = { of: null, mark: '', by: new Map() };
 let popKeyMemo = { beams: null, cfg: '', turn: -1, key: '' };
 const popKeyKept = new WeakMap();
-function popKeyOf(beams, srcs, all = beams) {
+let popKeysWritten = 0;             // how many times beams have been written out so (the tests count them)
+// (the beams themselves written out are most of a megabyte a thousand, and a bench with a cavity on it has five thousand: kept
+// apart from cfg, once a trace, whether they are asked for as the trace has them or marked as seen at their drives' mean.
+// sub: of some of its beams, a screen's, which: their places in it, joined)
+function popKeyOf(beams, srcs, all = beams, sub) {
   if (!beams) return 'untraced';          // (a page drawn before its first trace is back from the worker: no light yet, and no field is this key's)
   const ids = new Set(srcs.map(e => e.id));
   const cfg = (all.mean || '') + accuracyKey() + JSON.stringify(srcs.map(e => [e.id, e.popN, e.popModel, e.coh, e.lineshape, m2Of(e), splitRoot(e).id, lagOf(e), isHigherMode(e) ? [e.tem, e.hm, e.hn, e.lp, e.ll] : 0, e.gauss ? 0 : fanEdge(e)])) + JSON.stringify(project.cavityLock || {});
   // (the last one asked for, until another trace is taken up: this one's, come round again, is read from what was kept)
   const turn = traceCount + traceStoreHits;
   if (popKeyMemo.beams === beams && popKeyMemo.cfg === cfg && popKeyMemo.turn === turn) return popKeyMemo.key;
-  const mark = cosmeticMark(), old = popKeyKept.get(beams), had = old && old.mark === mark ? old : { mark, by: new Map() };
-  if (had !== old) popKeyKept.set(beams, had);
-  if (had.by.has(cfg)) { popKeyMemo = { beams, cfg, turn, key: had.by.get(cfg) }; return popKeyMemo.key; }
+  const of = tracedOf(all), mark = cosmeticMark(), old = popKeyKept.get(of), had = old && old.mark === mark ? old : { mark, by: new Map() };
+  if (had !== old) popKeyKept.set(of, had);
+  const whose = [...ids].join() + '|' + (beams === all ? '' : sub), last = popBodies.of === of && popBodies.mark === mark ? popBodies.by : null, told = (beams === all || sub !== undefined) && (had.by.get(whose) || last && last.get(whose));
+  if (told) { popKeyMemo = { beams, cfg, turn, key: '[' + cfg + ',' + told }; return popKeyMemo.key; }
   // (a beam's parent by its place among these beams, not the whole trace's (all, of which beams may be a part): the same
   // light keeps its key when other sources' beams come before it)
   const mine = beams.filter(b => ids.has(b.src)), at = new Map(mine.map((b, i) => [b, i]));
-  const key = '[' + cfg + ',' + JSON.stringify(mine.map(b =>
+  popKeysWritten++;
+  const body = JSON.stringify(mine.map(b =>
     [b.parent >= 0 && all[b.parent] ? (at.has(all[b.parent]) ? at.get(all[b.parent]) : -2) : b.parent, b.x0, b.y0, b.dx, b.dy, b.len, b.qr, b.qi, b.n, b.nm, b.w, b.colour, b.ev, b.J, b.coh, evElementKey(b.ev), b.z0, b.uz, b.len3, b.d3, b.par, b.fo, !!b.fan, b.cutQ, b.gpl, b.ng]), keySorted) + ']';
-  popKeyMemo = { beams, cfg, turn, key }; if (beams === lastTrace.beams && traceIsBench()) had.by.set(cfg, key);
-  return key;
+  popKeyMemo = { beams, cfg, turn, key: '[' + cfg + ',' + body }; if ((beams === all || sub !== undefined) && of === lastTrace.beams && traceIsBench()) {
+    if (beams === of) had.by.set(whose, body);
+    else { if (!last) popBodies = { of, mark, by: new Map() }; popBodies.by.set(whose, body); }
+  }
+  return popKeyMemo.key;
 }
 
 /* Clear radius a surface offers the beam: its semi-aperture less the decentre, seen
@@ -73384,11 +73497,11 @@ function popScreenPrep(el) {
   if (B.mean) keep.of = el.id;
   const ids = new Set([...keep].map(i => B[i].src));
   const srcs = allSources().filter(e => ids.has(e.id));
-  const kept = [...keep].sort((x, y) => x - y).map(i => B[i]);
+  const places = [...keep].sort((x, y) => x - y), kept = places.map(i => B[i]);
   // (where its face is and how it is turned, not only where the light ends: a screen slid along its own face, or turned about
   // where the light lands, reads the same beams elsewhere on it; and each laser's power, which the figures and a sensor's
   // watts are in)
-  const key = el.id + '|' + readFaceAt(el) + '|' + popKeyOf(kept, srcs, B) + (B.mean ? popKeyOf(B, srcs) : '') + JSON.stringify(srcs.map(e => { const r = splitRoot(e); return [beamOn(e), r.name, sourceMw(r)]; })) + '|mw' + kept.map(b => b.lmw || 0) + (el.trap && el.trap !== 'none' ? '|trap' + JSON.stringify([el.trap, el.trapF, el.trapMat, el.trapR, el.trapRho, el.trapMed, el.trapP, el.trapT, el.trapShape, el.trapLen]) : '');
+  const key = el.id + '|' + readFaceAt(el) + '|' + popKeyOf(kept, srcs, B, places.join()) + (B.mean ? popKeyOf(B, srcs) : '') + JSON.stringify(srcs.map(e => { const r = splitRoot(e); return [beamOn(e), r.name, sourceMw(r)]; })) + '|mw' + kept.map(b => b.lmw || 0) + (el.trap && el.trap !== 'none' ? '|trap' + JSON.stringify([el.trap, el.trapF, el.trapMat, el.trapR, el.trapRho, el.trapMed, el.trapP, el.trapT, el.trapShape, el.trapLen]) : '');
   return { keep, srcs, key, beams: B };
 }
 
@@ -75621,8 +75734,8 @@ function particlePrep(el) {
   for (let { i } of near) while (i >= 0 && !keep.has(i)) { keep.add(i); i = B[i].parent; }
   const ids = new Set([...keep].map(i => B[i].src));
   const srcs = allSources().filter(e => ids.has(e.id));
-  const kept = [...keep].sort((x, y) => x - y).map(i => B[i]);
-  const key = el.id + '|' + [el.x, el.y, el.z] + '|' + popKeyOf(kept, srcs, B) + JSON.stringify(srcs.map(e => [e.popModel, beamOn(e)])) + JSON.stringify(project.cavityLock || {})
+  const places = [...keep].sort((x, y) => x - y), kept = places.map(i => B[i]);
+  const key = el.id + '|' + [el.x, el.y, el.z] + '|' + popKeyOf(kept, srcs, B, places.join()) + JSON.stringify(srcs.map(e => [e.popModel, beamOn(e)])) + JSON.stringify(project.cavityLock || {})
     + '|trap' + JSON.stringify([el.trap, el.trapMat, el.trapR, el.trapMed, ...(el.trapMed === 'air' ? [el.trapP, el.trapT] : []), el.trapShape, el.trapLen, el.scatDx || 0, el.scatDy || 0, el.scatDz || 0])
     // (not its density, nor its temperature and pressure unless it is in air, whose index they set: no light depends on them)
     + '|mw' + kept.map(b => b.lmw || 0);       // (the answer is in watts and kelvin, so the light's power is part of what it is for)
@@ -97295,8 +97408,8 @@ const fwLane = slot => (/^((study\|)?strehl:|figs$|loop$)/.test(slot) && fw2Ok()
 const fwBusy = () => [FW, FW2].filter(L => L.busy).map(L => L.busy.kind);
 /* how far the job running for a slot is (its prog, worker/main.js), null where it has said nothing yet */
 const fwProg = slot => { const L = [FW, FW2].find(q => q.busy && q.busy.slot === slot); return (L && L.busy.prog) || null; };
-/* the same for the job on the field workers, whatever it is (a servo's loop, its drives' levels: hooks.jobSaid) */
-const fwJobSaid = () => [FW, FW2].map(L => L.busy && L.busy.prog && L.busy.prog.job).find(Boolean) || null;
+/* the same for the job on the field workers, whatever it is, or of that kind (a servo's loop, its drives' levels: hooks.jobSaid) */
+const fwJobSaid = kind => [FW, FW2].map(L => L.busy && (!kind || L.busy.kind === kind) && L.busy.prog && L.busy.prog.job).find(Boolean) || null;
 const fwWaiting = () => [...FW.queue, ...FW2.queue].map(j => j.kind);
 /* the field workers' jobs, running then waiting: [slot, the accuracy its bench was sent with] (the tests) */
 const fwJobs = () => [FW, FW2].flatMap(L => [L.busy, ...L.queue]).filter(Boolean).map(j => [j.slot, JSON.parse(j.proj).accuracy || 'normal']);
@@ -97315,6 +97428,7 @@ function fieldWorker() { return laneWorker(FW); }
 /* the bench as the worker needs it: what is saved, less the view and when it was saved (the tab on show with it: the field
    is that tab's, popSources), and the clock's time where a slow drive moves a part, which stands where the page has it */
 function fwProject() { const d = serialize(); delete d.mods; d.saved = ''; d.view = null; d.benches = d.benches.map(b => ({ id: b.id, name: b.name })); if (lastTrace && lastTrace.cavLoad) d.cavLoad = lastTrace.cavLoad; const loops = loopSent(); if (loops) d.loops = loops; if (CLOCK.on ? CLOCK.on.size : CLOCK.live && ELEC.drivesMoving()) { d.clock = clockShown(); if (CLOCK.on) d.drives = [...CLOCK.on]; d.rate = CLOCK.rate; } return JSON.stringify(d); }
+const FRESH_MS = 250;
 /* Asks the worker for a job; resolves with its answer, or null if it was replaced or
    abandoned, and rejects if the worker failed (the caller then does it on the page). proj: the bench as it stood for the
    trace on show, where that is behind the bench (TW.proj) */
@@ -97335,7 +97449,13 @@ function fwRequest(kind, slot, args, proj) {
     // mid-drag each step replaces the last: the worker gets the one where the drag ends. The bench's own field runs on
     // through the drag, one place after another, each finished before the next is asked for (ui/heavy.js schedulePop)
     if (midDrag()) { lanePump(L); return; }
-    if (L.busy && L.busy.slot === slot && (L.busy.passed || performance.now() - L.busy.t0 > 250)) fwStop(L);
+    // (one only just begun is given a quarter of a second, as it may be done by then; no more: a servo's loop asked for by a
+    // number half typed was left to its half a minute, its answer shown first, before the one for the whole number was begun)
+    const on = L.busy, age = on ? performance.now() - on.t0 : 0;
+    if (on && on.slot === slot) {
+      if (on.passed || age > FRESH_MS) fwStop(L);
+      else setTimeout(() => { if (L.busy === on && !midDrag() && L.queue.some(j => j.slot === slot)) { fwStop(L); lanePump(L); } }, FRESH_MS - age);
+    }
     lanePump(L);
   });
 }
@@ -97826,7 +97946,9 @@ function workerMain() {
     if (TOLD.has(kind)) runTold.said = at => { const t = performance.now(); if (t - toldAt < 200) return; toldAt = t; self.postMessage({ id, prog: Object.assign({ share: runs && nRun >= 0 ? Math.min(1, (nRun + runShare(at)) / runs) : null }, at) }); };
     runTold.done = () => { if (nRun >= 0) nRun++; };
     // (a loop's traces and how far through its time it is; the levels of its drives)
-    hooks.jobSaid = at => { const t = performance.now(); if (t - toldAt < 200) return; toldAt = t; self.postMessage({ id, prog: { job: at } }); };
+    // (a new part of its work at once: what comes next may be a trace of seconds)
+    let stage = '';
+    hooks.jobSaid = at => { const t = performance.now(), now = [at.part, at.round, at.again].join(); if (t - toldAt < 200 && now === stage) return; toldAt = t; stage = now; self.postMessage({ id, prog: { job: at } }); };
     // (a trace for a page whose particles' scattered light is held: held here too; kind 'steptrace' holds its own)
     const heldWas = hooks.scatHeld;
     if (args && 'cavx' in args) setCavExperimental(args.cavx);
@@ -97874,7 +97996,9 @@ function workerMain() {
         out = J ? { key: detFieldKey(J, el), r: detectorField(el, popRun(J.beams, J.srcs, { keep: J.keep })) } : null;
       } else if (kind === 'loop') {
         // a servo round the light, solved in time (engines/loop.js)
-        out = { R: loopRun() };
+        // (with the bench's light where it leaves the drives, which the page would otherwise trace for itself as the answer lands)
+        const R = loopRun();
+        out = { R, trace: R.acts.length ? loopLit(R, () => stepTrace([])) : null };
       } else if (kind === 'face') {
         // a fibre tip's, a horn's or a spectrometer's arriving field (engines/pd-cavity.js faceFieldResult)
         const el = getEl(args.id);

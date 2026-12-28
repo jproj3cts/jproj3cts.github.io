@@ -79,8 +79,8 @@ function particlePrep(el) {
   for (let { i } of near) while (i >= 0 && !keep.has(i)) { keep.add(i); i = B[i].parent; }
   const ids = new Set([...keep].map(i => B[i].src));
   const srcs = allSources().filter(e => ids.has(e.id));
-  const kept = [...keep].sort((x, y) => x - y).map(i => B[i]);
-  const key = el.id + '|' + [el.x, el.y, el.z] + '|' + popKeyOf(kept, srcs, B) + JSON.stringify(srcs.map(e => [e.popModel, beamOn(e)])) + JSON.stringify(project.cavityLock || {})
+  const places = [...keep].sort((x, y) => x - y), kept = places.map(i => B[i]);
+  const key = el.id + '|' + [el.x, el.y, el.z] + '|' + popKeyOf(kept, srcs, B, places.join()) + JSON.stringify(srcs.map(e => [e.popModel, beamOn(e)])) + JSON.stringify(project.cavityLock || {})
     + '|trap' + JSON.stringify([el.trap, el.trapMat, el.trapR, el.trapMed, ...(el.trapMed === 'air' ? [el.trapP, el.trapT] : []), el.trapShape, el.trapLen, el.scatDx || 0, el.scatDy || 0, el.scatDz || 0])
     // (not its density, nor its temperature and pressure unless it is in air, whose index they set: no light depends on them)
     + '|mw' + kept.map(b => b.lmw || 0);       // (the answer is in watts and kelvin, so the light's power is part of what it is for)

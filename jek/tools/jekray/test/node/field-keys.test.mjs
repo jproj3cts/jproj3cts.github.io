@@ -152,3 +152,21 @@ test('a bench sent to a worker has the page\u2019s keys there, whatever order it
   assert.equal(loopGive().said, said, 'a sweep\u2019s step\u2019s loop');
   loopTold(null);
 });
+
+/* A bench of many beams on the page: its key and its screens' are asked for several times a picture, and each was megabytes
+   written out anew where a drive has the light seen at its mean (the Pound-Drever-Hall example's 5000 beams: 65 ms a time,
+   the page held up for a second and more as a servo's loop was solved) */
+test('the beams are written out for the keys once a trace, and the keys are as they are written afresh', async () => {
+  const { readFileSync } = await import('node:fs'), { loadProject } = await import('../../src/state/elements.js'), { shownBeams } = await import('../../src/engines/travel.js');
+  const BT = await import('../../src/engines/beam-tree.js'), d = JSON.parse(readFileSync(new URL('../../../demos/pdh-lock.jekray', import.meta.url)));
+  d.elements.find(e => e.id === 'servo').lock = 'off'; loadProject(d); TR.setLastTraceKey(null); TR.traceScene();
+  const all = () => [popKeyOf(shownBeams(), popSources()), ...E.ST.project.elements.filter(e => e.type === 'screen' || e.type === 'detector').map(e => (popScreenPrep(e) || {}).key)];
+  assert.ok(shownBeams().mean && shownBeams() !== TR.lastTrace.beams, 'seen at its drives\u2019 mean');
+  const first = all(), n0 = BT.popKeysWritten;
+  for (let i = 0; i < 5; i++) assert.deepEqual(all(), first);
+  assert.equal(BT.popKeysWritten, n0, 'written out again');
+  // (traced afresh: nothing is kept of the last)
+  TR.setLastTraceKey(null); TR.traceScene(); assert.ok(all().every((k, i) => k === first[i]), 'the same light has the same keys'); assert.ok(BT.popKeysWritten > n0);
+  // and another bench is not taken for it
+  getEl('end-mirror').x += 1e-5; TR.setLastTraceKey(null); TR.traceScene(); const now = all(); assert.ok(first.every((k, i) => !k || k !== now[i]));
+});

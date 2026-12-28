@@ -1541,6 +1541,7 @@ export function benchWhole(key) {
    second and says what the slowest thing in progress is. Steps it can count show a filling
    bar, the rest a moving one. It shows only once a job has run for a moment, so quick ones
    do not flicker it. */
+const KIND_SAID = { steady: 'the light averaged over its drives', strehl: 'the Strehl ratio', figs: 'the light on the screens', loop: 'the servo’s loop', optical: 'the light at each level of its drives', detlevels: 'the light at each level of its drives', detector: 'the light at the photodiodes', closeup: 'the close-up', cavity: 'the cavity’s steady state', screen: 'the field at the screens', bench: 'the diffracted field on the bench' };
 export function activityNow() {
   // (a preview on show: its box at the top of the bench says so and carries the bar, previewBox)
   if (sweepJob && sweepJob.preview === 'playing') return null;
@@ -1556,11 +1557,14 @@ export function activityNow() {
   if (TW.full) jobs.push('the rays');
   // (the steady light of what is too quick to see is asked for afresh at each moment while the drives or a sweep play: it is
   // the playing, not something to wait for, and the bar was up nearly all the time)
-  const seen = viewTime() !== null || playing.size > 0, busy = fwBusy().filter(k => !(k === 'steady' && seen));
-  if (!jobs.length && busy.length) jobs.push({ steady: 'the light averaged over its drives', strehl: 'the Strehl ratio', figs: 'the light on the screens', loop: 'the servo’s loop', optical: 'the light at each level of its drives', detlevels: 'the light at each level of its drives', detector: 'the light at the photodiodes', closeup: 'the close-up', cavity: 'the cavity’s steady state', screen: 'the field at the screens', bench: 'the diffracted field on the bench' }[busy[0]] || 'the field');
+  const seen = viewTime() !== null || playing.size > 0, busy = fwBusy().filter(k => !(k === 'steady' && seen)), at0 = busy.includes('loop') ? 'loop' : busy[0];
+  if (!jobs.length && busy.length) jobs.push(KIND_SAID[at0] || 'the field');
   if (!jobs.length) return null;
-  const J = jobs.length === 1 && loopSaid(fwJobSaid(), busy[0]);
-  if (J) return { text: 'Computing ' + jobs[0] + ': ' + J.text, frac: J.frac };
+  // (a servo's loop at work beside them, on a worker of its own, is what takes the longest: first, with its own count, which
+  // is none of the field's)
+  const own = jobs.length === 1 && jobs[0] === KIND_SAID[at0], J = loopSaid(fwJobSaid(at0), at0);
+  if (J && own) return { text: 'Computing ' + jobs[0] + ': ' + J.text, frac: J.frac };
+  if (at0 === 'loop' && !own) return { text: 'Computing the servo\u2019s loop' + (J ? ': ' + J.text : '') + '; also ' + jobs.join(', '), frac: J ? J.frac : null };
   const text = jobs.join(', ');
   // (how far the field at work is, its own beam segments counted: the bench's, or the first screen's)
   const at = fwProg('bench') || (popState.job && popState.job.at && popState.job.at.of ? popState.job.at : null) || (J0[0] && fwProg('screen:' + J0[0].el.id));
@@ -1571,7 +1575,8 @@ export function activityNow() {
    come: a loop traces the bench wherever its drives go, and may run its time a second time) */
 export function loopSaid(at, kind) {
   if (!at) return null;
-  if (at.traces !== undefined) return { text: 'the bench traced ' + at.traces + ' time' + (at.traces === 1 ? '' : 's') + (at.of > 0 ? ', ' + ELEC.fmtSig(at.t, 's') + ' of ' + ELEC.fmtSig(at.of, 's') : ''), frac: null };
+  if (at.traces !== undefined) return { text: 'the bench traced ' + at.traces + ' time' + (at.traces === 1 ? '' : 's') + (at.part === 'ends' ? ', now for its loop gain where it ends'
+    : at.of > 0 ? (at.part === 'cycle' ? ', round ' + at.round + ' of the bench\u2019s other signals after the run' : at.again ? at.again === 'finer' ? ', run again in finer steps' : ', second run from the light where the first settled' : '') + ', ' + ELEC.fmtSig(Math.min(at.t, at.of), 's') + ' of ' + ELEC.fmtSig(at.of, 's') : ''), frac: null };
   return { text: 'level ' + at.level + (at.of ? ' of ' + at.of : at.about ? ' of about ' + at.about : kind === 'loop' ? ' of its drives' : ''), frac: at.of || at.about ? (at.level - 1) / (at.of || at.about) : null };
 }
 /* a field run's count, in words; or, where a servo's loop is solved first for a sweep's step, how far that is */

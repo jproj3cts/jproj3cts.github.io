@@ -5,8 +5,7 @@ import { readFileSync } from 'node:fs';
 import { engine } from '../../headless.mjs';
 
 const E = await engine();
-const at = f => import('../../src/' + f);
-const { levelsKept } = await at('engines/elec.js'), { DET_FIELDS } = await at('engines/pd-cavity.js'), L = await at('engines/loop.js'), { digest } = await at('core/digest.js'), SW = await at('ui/sweeps.js');
+const { levelsKept } = await import('../../src/engines/elec.js'), { DET_FIELDS } = await import('../../src/engines/pd-cavity.js'), L = await import('../../src/engines/loop.js'), { digest } = await import('../../src/core/digest.js'), SW = await import('../../src/ui/sweeps.js');
 const load = () => { const P = JSON.parse(readFileSync(new URL('../usersim/files/power-lock.jekray', import.meta.url))); P.light = { rays: false, envelope: false, field: true }; E.EL.loadProject(P); };
 const solve = () => { const n = DET_FIELDS.n; E.TRACE.traceScene(); return DET_FIELDS.n - n; };
 

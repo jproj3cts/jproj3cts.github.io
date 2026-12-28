@@ -21986,7 +21986,8 @@ const TESTS = [
     run: async J => {
       const W = rigWin(), D = rigDoc(), frames = async (n = 6) => { for (let i = 0; i < n; i++) await new Promise(r => W.requestAnimationFrame(r)); };
       J.load({ format: 'jekray', version: 1, elements: [] }); const inp = D.getElementById('fileStl'), T = new W.DataTransfer(); T.items.add(new W.File([new Uint8Array(19)], 'bracket.stl')); inp.files = T.files; inp.dispatchEvent(new W.Event('change'));
-      await new Promise(r => setTimeout(r, 200)); const said = D.getElementById('toast').textContent, ok = /bracket\.stl/.test(said) && J.serialize().elements.length === 0;
+      for (let i = 0; i < 100 && !/bracket\.stl/.test(D.getElementById('toast').textContent); i++) await new Promise(r => setTimeout(r, 50));      // (a slow machine reads the file later than 200 ms)
+      const said = D.getElementById('toast').textContent, ok = /bracket\.stl/.test(said) && J.serialize().elements.length === 0;
       if (!ok) console.log('damaged file', said);
       return ok ? 1 : 0;
     },

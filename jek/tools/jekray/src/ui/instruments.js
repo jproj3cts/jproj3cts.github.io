@@ -184,7 +184,7 @@ export const INST = (() => {
   function drawn(S, dt) {
     const had = drawnAs.get(S);
     if (had && had.dt === dt && had.dc === S.dc && had.n === S.tones.length) return had;
-    const R = sigRange(S), quick = q => q.incoh || q.f * dt >= 0.25, all = drawFactors(S.tones), slow = [], sg = [];
+    const R = sigRange(S), quick = q => q.incoh || q.f * dt >= 0.25, all = S.rounded ? S.tones.map(() => 1) : drawFactors(S.tones), slow = [], sg = [];
     S.tones.forEach((q, j) => { if (!quick(q)) { slow.push(q); sg.push(all[j]); } });
     // (a cut-off series smoothed, so that it does not ring, and held to where the signal goes)
     const w = slow.map(q => 2 * Math.PI * q.f);
@@ -198,7 +198,19 @@ export const INST = (() => {
       for (let j = 0; j < slow.length; j++) { const a = w[j] * t; x += sg[j] * (slow[j].re * Math.cos(a) - slow[j].im * Math.sin(a)); }
       return Math.max(R.lo, Math.min(R.hi, x));
     };
-    const D = { dt, dc: S.dc, n: S.tones.length, at, env };
+    // at N moments dt apart from t0, each tone turned on by the same step from one to the next (a sine and a cosine a tone, and
+    // not a tone a moment: a clipped signal has thousands of tones)
+    const run = (t0, N) => {
+      const v = new Float64Array(N).fill(S.dc);
+      for (let j = 0; j < slow.length; j++) {
+        const c = Math.cos(w[j] * dt), s = Math.sin(w[j] * dt), a = w[j] * t0, p = Math.cos(a), q = Math.sin(a), { re, im } = slow[j];
+        let x = sg[j] * (re * p - im * q), y = sg[j] * (re * q + im * p);
+        for (let k = 0; k < N; k++) { v[k] += x; const z = x * c - y * s; y = x * s + y * c; x = z; }
+      }
+      for (let k = 0; k < N; k++) v[k] = Math.max(R.lo, Math.min(R.hi, v[k]));
+      return v;
+    };
+    const D = { dt, dc: S.dc, n: S.tones.length, at, env, run };
     drawnAs.set(S, D);
     return D;
   }
@@ -209,11 +221,10 @@ export const INST = (() => {
   /* one channel over a span: the trace v; lo and hi, the band the tones too fast to draw fill (null with none; band: half
      its width where it is widest); the noise sd */
   function trace(S, span, N, t0 = 0) {
-    const dt = span / (N - 1), D = drawn(S, dt), v = new Float64Array(N), lo = D.env ? new Float64Array(N) : null, hi = D.env ? new Float64Array(N) : null;
+    const dt = span / (N - 1), D = drawn(S, dt), v = D.run(t0, N), lo = D.env ? new Float64Array(N) : null, hi = D.env ? new Float64Array(N) : null;
     let band = 0;
     for (let k = 0; k < N; k++) {
-      const t = t0 + k * dt; v[k] = D.at(t);
-      if (D.env) { [lo[k], hi[k]] = D.env(t, v[k]); band = Math.max(band, (hi[k] - lo[k]) / 2); }
+      if (D.env) { [lo[k], hi[k]] = D.env(t0 + k * dt, v[k]); band = Math.max(band, (hi[k] - lo[k]) / 2); }
     }
     return { v, lo, hi, band, sd: noiseOver(S, span), unit: unitOf(S) };
   }

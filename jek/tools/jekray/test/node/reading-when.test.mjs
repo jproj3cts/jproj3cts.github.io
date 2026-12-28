@@ -113,3 +113,15 @@ test('the moment a bench is paused at is said only where something is seen to mo
   withRead('detector', 1); seen(0.62, 1, true, () => assert.equal(momentSaid(), '0.62 s'));
   withRead('detector', 1000); seen(0.62, 1, true, () => assert.equal(momentSaid(), '')); seen(2.5e-4, 1e-3 / 4, true, () => assert.equal(momentSaid(), '0.25 ms'));
 });
+
+test('a photodiode dark for part of a chop reads 0 W, now, in that part; one dark all through says no beam reaches it', () => {
+  const pds = () => E.ST.project.elements.filter(e => e.type === 'detector');
+  // (from the dark part first, with no lit moment seen; then after a lit one)
+  for (const order of [[0.7, 0.8], [0.2, 0.7]]) {
+    file('../../../demos/lockin-absorption.jekray');
+    for (const at of order) seen(at / 1000, 1 / 4000, false, () => { for (const el of pds()) { const t = partHeadline(el); assert.match(t, at < 0.5 ? /^0\.\d+ mW on it, now/ : /^0 mW on it, now/, el.name + ' at ' + at); } });
+  }
+  // moved out of the beam: dark at every moment
+  file('../../../demos/lockin-absorption.jekray', p => { for (const e of p.elements) if (e.name === 'Reference detector') { e.x += 300; e.y += 300; } });
+  for (const at of [0.2, 0.7]) seen(at / 1000, 1 / 4000, false, () => assert.equal(partHeadline(pds().find(e => e.name === 'Reference detector')), 'No beam reaches it'));
+});

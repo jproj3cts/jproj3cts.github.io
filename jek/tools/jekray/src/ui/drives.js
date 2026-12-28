@@ -103,7 +103,15 @@ export function keepAll() {
 let rateSaid = '', servoPicked = false;       // (servoPicked: what Slow motion follows was taken from the servo selected, not chosen)
 /* the clock's rate, the sweeps playing left where they are in their cycles */
 function setRate(r) { if (playing.size && r !== CLOCK.rate) setClockT(clockT * CLOCK.rate / r); CLOCK.rate = r; }
+/* the lock's run is played while no sweep is (runNow): taken up as the last of them stops, not at the next thing done on the
+   bench, or the paused moment would be of one time now and of another then */
+export function runKept() {
+  const r = CLOCK.on && CLOCK.on.size ? runNow() : CLOCK.run;
+  if (r === CLOCK.run) return;
+  CLOCK.run = r; viewSwitchShown(); requestRender();
+}
 const viewDone = () => {
+  runKept();
   if (!ELEC.drivesMoving() && !playing.size) { driving = false; CLOCK.at = driveStep = null; }
   driveDraw(); sweepBenchEdited(); syncPanel(); updateSweepButtons(); viewSwitchShown();
 };

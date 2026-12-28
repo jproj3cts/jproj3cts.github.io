@@ -383,6 +383,16 @@ export const INST = (() => {
       if (st.share != null ? st.share : rg.every(r => r.swing <= 0.01 * Math.abs(r.mid) || r.swing >= (hi - lo) / 3) && apart()) { const m = 0.08 * (hi - lo); rg[0] = rg[1] = [lo - m, hi + m]; shared = true; own = false; }
       cv._share = shared;
     }
+    // a math trace has a scale to be read by: that of a channel in its unit, widened to hold it where it is on auto: the one it
+    // widens least (a sum of 1 V and 10 mV goes with the first). In a unit of its own (V²) it has the whole height, its ends said
+    let host = -1;
+    if (tr[2] && !st.xy) {
+      const m = rg[2], fits = [0, 1].map(i => { if (!tr[i] || tr[i].unit !== tr[2].unit) return Infinity; const [a, b] = rg[i], w = (Math.max(b, m[1]) - Math.min(a, m[0])) / (b - a); return autoCh(i) || w <= 1.2 ? w : 1e9 * w; });
+      if (Math.min(...fits) < Infinity) {
+        host = fits[1] < fits[0] ? 1 : 0;
+        if (autoCh(host)) { const r = Object.assign([Math.min(rg[host][0], m[0]), Math.max(rg[host][1], m[1])], { swing: rg[host].swing, mid: rg[host].mid }); if (shared) rg[0] = rg[1] = r; else rg[host] = r; }
+      }
+    }
     // (_late: 'part' of it dimmed here; 'all' in Normal, whose whole trace is of now: its view dims the canvas)
     const dim = roll && tr.some(T => T && T.late.includes(1));
     cv._late = dim ? 'part' : !roll && !run && chans.some(q => q.S && q.late) ? 'all' : '';
@@ -394,10 +404,11 @@ export const INST = (() => {
     // two channels each fitted to a scale of its own would be drawn one over the other: the first has the upper half, the second the lower
     const parted = tr[0] && tr[1] && !shared && autoCh(0) && autoCh(1), own0 = parted ? rg[0] : null, own1 = parted ? rg[1] : null;
     if (parted) { const [a, b] = rg; rg[0] = [a[0] - 1.04 * (a[1] - a[0]), a[1]]; rg[1] = [b[0], b[1] + 1.04 * (b[1] - b[0])]; }
+    if (host >= 0) rg[2] = rg[host];
     tr.forEach((T, i) => { if (T) T.range = rg[i]; });
-    const u0 = fi >= 0 ? tr[fi].unit : 'V', two = tr.filter(Boolean).length > 1, set0 = fi >= 0 && st.ch && st.ch[fi] && st.ch[fi].vdiv > 0;
+    const u0 = fi >= 0 ? tr[fi].unit : 'V', two = !!(tr[0] && tr[1]), named = i => 'ch' + (i + 1) + (host === i ? ', math ' : ' '), set0 = fi >= 0 && st.ch && st.ch[fi] && st.ch[fi].vdiv > 0;
     const [lo, hi] = fi >= 0 ? rg[fi].map(v => v - off[fi]) : [-1, 1];
-    const sy = { kind: 'plain', own: parted ? own0.map(v => v - off[0]) : null, title: (two ? (shared ? 'ch1, ch2 ' : 'ch' + (fi + 1) + ' ') : '') + (set0 ? fmtSig(st.ch[fi].vdiv, u0) + '/div' : u0) + (off[fi] ? ', swing about the level' : '') + (hiss[fi] || ''),
+    const sy = { kind: 'plain', own: parted ? own0.map(v => v - off[0]) : null, title: (two ? (shared ? 'ch1, ch2' + (host >= 0 ? ', math ' : ' ') : named(fi)) : '') + (set0 ? fmtSig(st.ch[fi].vdiv, u0) + '/div' : u0) + (off[fi] ? ', swing about the level' : '') + (hiss[fi] || ''),
       fmt: v => Math.abs(v) < 1e-9 * Math.max(1e-15, Math.abs(hi - lo)) ? fmtSig(off[fi] || 0, u0) : (off[fi] && v > 0 ? '+' : off[fi] ? '\u2212' : v < 0 ? '-' : '') + fmtSig(Math.abs(v), u0) };
     const sx = { kind: 's', title: roll ? 'time, last ' + fmtTime(span) + (dim ? LATE_SAID : ' (rolling)') : run ? 'time in the servo\u2019s lock' : 'time' };
     // a second channel on a scale of its own: down the right-hand edge, outside the traces, in its colour, its ticks round numbers
@@ -411,7 +422,7 @@ export const INST = (() => {
         const v = i * step;
         side.push([o + v, i === 0 ? fmtSig(o, u) : (o && v > 0 ? '+' : v < 0 ? '\u2212' : '') + fmtSig(Math.abs(v), u)]);
       }
-      sideTitle = 'ch' + (other + 1) + (own ? ' on its own scale, ' : ' ') + (set ? fmtSig(st.ch[other].vdiv, u) + '/div' : u) + hiss[other];
+      sideTitle = named(other) + (own ? (host === other ? 'on their own scale, ' : 'on its own scale, ') : '') + (set ? fmtSig(st.ch[other].vdiv, u) + '/div' : u) + hiss[other];
       c.font = axisFont(); right = Math.ceil(Math.max(...side.map(q => c.measureText(q[1]).width), 0)) + 9;
     }
     const A = plotArea(c, w, hgt, [lo, hi], sy, { right });
@@ -449,6 +460,12 @@ export const INST = (() => {
     });
     c.restore();
     drawAxes(c, A, [0, span], [lo, hi], sx, sy, { noGrid: true, titleRoom: sideTitle ? w - c.measureText(sideTitle).width - 12 : 0 });
+    if (tr[2] && host < 0) {
+      // (a math trace in a unit neither axis has: what the foot and the top of the screen are for it, in its colour, under the time)
+      const [a, b] = rg[2].map(v => (v < 0 ? '\u2212' : '') + fmtSig(+Math.abs(v).toPrecision(3), tr[2].unit)), u = / .*$/.exec(b);
+      c.save(); c.font = axisFont(); c.textAlign = 'left'; c.textBaseline = 'alphabetic'; c.fillStyle = CH[2];
+      c.fillText('math ' + (u && a.endsWith(u[0]) ? a.slice(0, -u[0].length) : a) + ' to ' + b, 2, Math.round(A.t + A.h) + 26.5); c.restore();
+    }
     if (other >= 0) {
       const [a, b] = rg[other], x0 = Math.round(A.l + A.w) + 0.5;
       c.save(); c.fillStyle = c.strokeStyle = CH[other]; c.font = axisFont(); c.lineWidth = 1; c.textAlign = 'left'; c.textBaseline = 'middle';

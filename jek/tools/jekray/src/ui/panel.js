@@ -178,7 +178,7 @@ function fitBox(inp) {
   const n = inp.value.length, row = inp.closest('.rt-pt-row') || inp;
   if (row !== inp) { inp.classList.remove('rt-long'); inp.style.removeProperty('--ch'); }
   row.classList.toggle('rt-long', n > 8);
-  if (n > 8) row.style.setProperty('--ch', n); else row.style.removeProperty('--ch');
+  if (row.style.getPropertyValue('--ch') !== String(n)) row.style.setProperty('--ch', n);
 }
 /* A plain number input. `onValue` receives a number (or `blank` when emptied). It may refuse one, leaving things as they
    were: by returning why ("Must be over 0"), or false. An entry that is refused, or does not read as a number, is refused

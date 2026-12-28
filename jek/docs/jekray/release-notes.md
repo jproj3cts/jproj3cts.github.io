@@ -16,7 +16,7 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <div class="dx-release">
 <div class="dx-version"><h3 id="version-11">Version 1.1</h3><span>12 October 2026</span></div>
 <details>
-<summary>3D benches, STL models and data export <small>581 changes</small></summary>
+<summary>3D benches, STL models and data export <small>586 changes</small></summary>
 <details>
 <summary>Version highlights</summary>
 <ul>
@@ -34,6 +34,11 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <li>The 3D view’s <b>cube</b> takes the theme’s colours, can be dragged to turn the view, and has arrows for 15° at a time and a home button.</li>
 <li><b>Mirrors in 3D</b> look like polished metal, in the colour of their own metal, and clear glass is clearer. Coated and dichroic mirrors keep their coatings’ colours.</li>
 <li>The <b>parts bar</b> has one set of drawn icons, the light in each in its palette’s colour, and the page’s own colours are quieter, so that the light on the bench stands out.</li>
+<li>Less text on the screen: a reading given in words is cut short, with an <b>i</b> for the rest; the Bench panel’s note is under <b>About these figures</b>; the 3D mouse help goes for good once you have turned the view (Help › Keyboard and mouse shortcuts has it).</li>
+<li>A tab on the bench’s bottom edge brings the <b>Sweeps</b> out and puts them away, as the one on its left does the Bench panel. The bench keeps its zoom.</li>
+<li>A cable or fibre you have not routed by hand <b>goes round the parts</b>, mounts and bases in its way, in 2D and 3D.</li>
+<li>A laser drawn as a <b>module</b> is 60 mm long and 11 mm across, the size of a common one. It was 20 mm long.</li>
+<li>Benchtop instruments are <b>150 mm deep</b>, half what they were, so a row of them leaves more of the bench to the optics.</li>
 <li>Benches with <b>many drives</b> move smoothly. On an ordinary laptop our bench of 24 driven parts is dragged at 21 pictures a second where it was 8, zoomed at 54 where it was 17, and goes on at the same speed however long it plays. A photodiode’s panel opens there in about 0.1 s, where the page stood still for up to half a second.</li>
 <li><b>Sweeping a lock’s cavity mirror</b> takes about half the time and half the memory, and says how long is left from its first step. It could take its tab down.</li>
 <li><b>Play all</b> on a bench with a servo lock and a sweep plays the sweep at its own speed. It went into the lock’s Slow motion, which slowed the sweep hundreds of times.</li>
@@ -46,15 +51,15 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <li>The <b>time view</b> you chose stays when the last drive is taken off and another put on, and each tab keeps its own.</li>
 <li>A <b>servo takes out a modulator’s own drive</b> as it does a generator’s: with a unity gain at 9.5 kHz, a tenth of it is left at 1 kHz and three quarters at 10 kHz. The light had the whole of it, and the servo said that it oscillated. Disturbances quicker than the loop’s steps are followed too, up to thirty times its unity gain.</li>
 <li><b>Two colours on one photodiode</b> each give their signal at their own responsivity. The total photocurrent over the total light was used for both, so a 633 nm signal of 897 mV read 794 mV once 532 nm light fell beside it. A fibre photodetector’s photocurrent is worked out colour by colour too.</li>
+</ul>
+<details>
+<summary>Earlier changes <small>566</small></summary>
+<ul>
 <li>A <b>quadrant photodiode</b> with light centred on it is read while something drives the light. Its panel said the light was not followed through its drive.</li>
 <li><b>Three modulators or more</b> in one beam each act on it. Past the second in a row, one did nothing, and an AOM or a grating behind three kept only its strongest order.</li>
 <li><b>Two choppers and a modulator</b> in one beam are read by a photodiode, where the panel stayed on “being worked out”.</li>
 <li>The <b>Pound-Drever-Hall example in Gaussian beams or Rays</b> says that its loop is solved only in the diffracted field. The page stopped answering there and could take its tab down.</li>
 <li>A <b>servo with a high gain</b> holds its light where the loop is stable, and a slow drive beside it leaves the ripple its gain allows. Gains above about 1 a step used to end dark or off the lock, and slow ripples came out up to twice or half their size.</li>
-</ul>
-<details>
-<summary>Earlier changes <small>561</small></summary>
-<ul>
 <li>A <b>Pound-Drever-Hall lock</b> on a cavity is worked out in about half the time.</li>
 <li><b>Coatings</b>: MgF2, SiO2, Al2O3, Ta2O5, TiO2, HfO2 and Nb2O5 have their published index and absorption at every wavelength, on JEKray’s faces and in the Coating designer, where a table of your own film can be pasted too. A stack newly picked on a face uses them; coatings you have keep their fixed indices and their figures.</li>
 <li>The <b>Coating designer</b> has layers you can insert, move, repeat and type in quarter waves; limits of your own, each over its own wavelengths, which the searches aim at and which alone go into the order; a search from several starts; and a V-coat worked out for your glass. Its long searches can be stopped, and the page stays usable meanwhile.</li>

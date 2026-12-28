@@ -10800,6 +10800,44 @@ const TESTS = [
     },
   },
   {
+    name: 'A reading in words shows its short words, with all of it in its button\u2019s title and in the line the button opens; the bench\u2019s note on its figures is folded',
+    why: 'a lens standing in the fold mirror: the System focal length reads \u201cnone\u201d, its button says which part stops the light, pressed it shows the line and says so, and it stays open when the figures change; \u201cAbout these figures\u201d opens to the note (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), raf = async (n = 3) => { for (let i = 0; i < n; i++) await new Promise(r => W.requestAnimationFrame(() => r())); };
+      const load = w => J.load(Object.assign(bench('inwords', [src({ name: 'S', x: -60, width: w }), bk7Lens({ name: 'L', x: 25 }), { type: 'mirror', name: 'Fold', x: 25, y: 0, angle: 135, length: 25.4 }]), { light: LM.rays }));
+      load(10); J.select(null); J.trace(); await raf(8); if (!D.querySelector('.rt-panel [data-readout] dt')) D.getElementById('btnSideTab').click(); await raf();
+      const row = () => { const dt = [...D.querySelectorAll('.rt-panel [data-readout] dt')].find(x => x.textContent === 'System focal length' && x.getClientRects().length); if (!dt) return null; const dd = dt.nextElementSibling; return { short: dd.firstChild.textContent, b: dd.querySelector('button'), all: dd.nextElementSibling.nextElementSibling }; };
+      const r = row(), out = {}; if (!r) { console.log('reading kept: no row'); return 0; }
+      out.short = r.short === 'none' && /^none: L stops the light/.test(r.b.title) && r.all.hidden && r.b.getAttribute('aria-expanded') === 'false';
+      r.b.click(); out.open = !r.all.hidden && r.all.textContent === r.b.title && r.b.getAttribute('aria-expanded') === 'true';
+      J.setParam('S', 'rays', 12); await raf(8); const q = row(); out.stays = q && !q.all.hidden; if (q) q.b.click();
+      const about = [...D.querySelectorAll('.rt-panel .rt-about')].find(x => x.getClientRects().length); out.note = !!about && !about.open && /First-order figures/.test(about.textContent) && !!about.querySelector('summary');
+      const ok = Object.values(out).every(Boolean); if (!ok) console.log('reading kept', JSON.stringify([out, r.short, r.b && r.b.title]));
+      return ok ? 1 : 0;
+    },
+  },
+  {
+    name: 'The tab on the bench\u2019s bottom edge brings the Sweeps dock out and puts it away; the bench is not zoomed and what is drawn stays where it was on the screen',
+    why: 'the Michelson example, its Laser selected low on the bench: the tab opens the dock and says so (pressed, its chevron turned), the bench\u2019s scale and the Laser\u2019s place on the screen as they were; pressed again it closes, the same; it stands clear of the benches\u2019 tabs and the switches (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), tab = D.getElementById('btnSweepTab'), dock = D.getElementById('sweepsDock'), cv = D.getElementById('bench'), raf = async (n = 4) => { for (let i = 0; i < n; i++) await new Promise(r => W.requestAnimationFrame(() => r())); };
+      if (!dock.hidden) D.getElementById('sweepsClose').click();
+      J.load(JSON.parse(getDemo('michelson'))); await raf(); const v0 = J.serialize().view, L = J.byName('Laser'); J.setView({ cx: L.x, cy: L.y + 0.42 * cv.clientHeight / v0.scale, scale: v0.scale }); J.select('Laser'); await raf();
+      const at = () => { const v = J.serialize().view, r = cv.getBoundingClientRect(); return [r.left + r.width / 2 + (L.x - v.cx) * v.scale, r.top + r.height / 2 - (L.y - v.cy) * v.scale, v.scale]; };
+      const still = (a, b) => a.every((x, i) => Math.abs(x - b[i]) < (i < 2 ? 0.6 : 1e-9)), says = (on, open) => tab.getAttribute('aria-pressed') === String(on) && tab.classList.contains('open') === on && dock.hidden === !open && (on ? /Hide/ : /Sweeps/).test(tab.title);
+      const a = at(), out = { shut: says(false, false) };
+      // (nothing else on the foot under it)
+      const T = tab.getBoundingClientRect(); out.clear = [...D.querySelectorAll('#benchTabs button, .rt-v3dswitch button')].every(b => { const r = b.getBoundingClientRect(); return !r.width || W.getComputedStyle(b.parentElement).visibility === 'hidden' || r.right <= T.left || r.left >= T.right || r.bottom <= T.top || r.top >= T.bottom; });
+      tab.click(); await raf(); out.open = says(true, true); out.still = still(a, at());
+      tab.click(); await raf(); out.close = says(false, false); out.back = still(a, at());
+      D.getElementById('btnSweepsWin').click(); await raf(); out.menu = says(true, true); D.getElementById('sweepsClose').click(); await raf(); out.closed = says(false, false);
+      const ok = Object.values(out).every(Boolean); if (!ok) console.log('sweeps tab kept', JSON.stringify([out, a, at()]));
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'The tab on the bench\u2019s left edge brings the Bench panel out on the left and puts it away; a part\u2019s panel opens on the right beside it and closes with its \u00d7',
     why: 'the Bench panel comes out and goes with the tab. A selected part opens its panel on the right with its name and type in the heading and its name in the Name field. Closing the part panel leaves the Bench panel open, hiding the Bench panel keeps the selection, and closing a pinned panel unpins it (1 when all hold)',
     want: 1, tol: 0, unit: '',
@@ -11296,6 +11334,32 @@ const TESTS = [
       const second = names(), tabs2 = [...doc.querySelectorAll('#benchPanel .rt-listtabs .rt-tab')];
       return counted && oneLine && marked && tabs.length === 2 && tabs[0].classList.contains('on') && /\((\d+)\)$/.test(tabs[0].textContent) && first.length > 0 && second.length > 0
         && !first.some(t => second.includes(t)) && tabs2[1].classList.contains('on') && first.length + second.length === cur.length ? 1 : 0;
+    },
+  },
+  {
+    name: 'A cable nobody has routed goes round a part put in its way, in 2D and 3D alike; one routed by hand does not move; pulled, it is a hand-made route from there',
+    why: 'two amplifiers 300 mm apart, cabled: straight between them; a scope\u2019s case put across the line, the cable goes round it at least 25 mm from its middle line, the same way in 3D; with a node of its own it stays through it; dragged on the bench it gets nodes and keeps its way elsewhere (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const amp = (id, x) => ({ type: 'elec', kind: 'amp', id, name: id, x, y: 0, angle: 0 }), box = y => ({ type: 'elec', kind: 'servo', id: 'B', name: 'B', x: 150, y, angle: 0, compact: true });
+      const load = (y, f) => { J.load({ format: 'jekray', version: 1, view: { cx: 150, cy: 0, scale: 2 }, elements: [amp('P', 0), amp('Q', 300), box(y)], fibres: [{ id: 'w', a: ['P', 1], b: ['Q', 0], wire: true, ...f }] }); J.select(null); };
+      const raf = () => new Promise(r => rigWin().requestAnimationFrame(() => r())), F = () => J.project().fibres.find(f => f.id === 'w');
+      // (how far its middle stands from the line between its ends, mm)
+      const off = () => { const v = J.serialize().view, H = rigDoc().getElementById('bench').clientHeight; return Math.abs(v.cy - (J.fibreMid('w')[1] - H / 2) / v.scale); };
+      const out = {};
+      try {
+        load(120); await raf(); out.clear = off() < 0.5;
+        load(5); await raf(); const d = off(); out.round = d > 25 && d < 80; out.saved = !(F().path || []).length;
+        load(5, { path: [{ x: 150, y: 0, h1: [-40, 0], h2: [40, 0] }] }); await raf(); const n = F().path[0]; out.hand = F().path.length === 1 && n.x === 150 && n.y === 0 && J.fibreRoute('w').length === 2;
+        load(5); await raf(); const two = JSON.stringify(J.fibreRoute('w')); await J.view3d.set(true); J.view3d.sync(); out.same = JSON.stringify(J.fibreRoute('w')) === two && J.fibreRoute('w').length > 2; await J.view3d.set(false); await raf();
+        // (its middle pulled out by 20 px: its ends' leads stay)
+        const cv = rigDoc().getElementById('bench'), r = cv.getBoundingClientRect(), [mx, my] = J.fibreMid('w'), lead = J.fibreRoute('w')[0], ev = (t, x, y, b = 1) => cv.dispatchEvent(new (rigWin().PointerEvent)(t, { clientX: r.left + x, clientY: r.top + y, button: 0, buttons: b, pointerId: 1, isPrimary: true, bubbles: true }));
+        ev('pointerdown', mx, my); ev('pointerup', mx, my, 0); await raf(); await raf();       // (picked first, as any)
+        ev('pointerdown', mx, my); for (let i = 1; i <= 5; i++) { ev('pointermove', mx, my + 4 * i); await raf(); } ev('pointerup', mx, my + 20, 0); await raf();
+        const after = J.fibreRoute('w')[0]; out.pulled = (F().path || []).length > 2 && lead.every((p, i) => Math.hypot(p[0] - after[i][0], p[1] - after[i][1]) < 1e-6);
+      } finally { if (J.view3d.on && J.view3d.on()) await J.view3d.set(false); }
+      const ok = Object.keys(out).length === 6 && Object.values(out).every(Boolean); if (!ok) console.log('cable round', JSON.stringify(out));
+      return ok ? 1 : 0;
     },
   },
   {
@@ -18631,19 +18695,22 @@ const TESTS = [
     },
   },
   {
-    name: 'In 3D the Fit button stays in the bar at laptop widths, and the help until the view is turned',
-    why: 'pages 1100 to 1360 px wide, where the bar gives up icons for the bench\u2019s name: in 3D Fit went with them (SP-162); it is there, and Measure goes. The help stays through a click on a part and goes once the view is turned; it went at the first press (1 when all hold)',
+    name: 'In 3D the Fit button stays in the bar at laptop widths, and the help until the view is first turned',
+    why: 'pages 1100 to 1360 px wide, where the bar gives up icons for the bench\u2019s name: in 3D Fit went with them (SP-162); it is there, and Measure goes. The help stays through a click on a part and goes once the view is turned, for good; it went at the first press (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const V = J.view3d, P = V.pointer, D = rigDoc(), W = rigWin(), rig = document.getElementById('rig'), was = rig.style.width, wait = ms => new Promise(r => setTimeout(r, ms)), out = [];
       J.load({ format: 'jekray', version: 1, name: 'Michelson interferometer', light: { rays: true, envelope: false, field: false }, elements: [{ type: 'mirror', id: 'M', name: 'M', x: 0, y: 0, angle: 180 }] });
       try {
+        W.localStorage.removeItem('jek-3d-turned');       // (as someone who has not turned a view yet)
         await V.set(true); const fit = D.querySelector('.rt-quick [data-click="btnFit"]'), ruler = D.querySelector('.rt-quick [data-click="btnMeasure"]'), bar = fit.closest('.rt-bar'); let short = 0;
         for (const w of [1100, 1200, 1280, 1360]) { rig.style.width = w + 'px'; await wait(250); if (bar.classList.contains('rt-shorter')) { short++; out.push(ruler.offsetWidth === 0); } out.push(fit.offsetWidth > 0 && fit.getBoundingClientRect().right <= bar.querySelector('.rt-right').getBoundingClientRect().left); }
         out.push(short > 0);
         const hint = D.querySelector('.rt-v3dhint'), up = () => !hint.classList.contains('faded'), s = V.screenOf('M');
         P('pointerdown', s.x, s.y); P('pointerup', s.x, s.y, { buttons: 0 }); await wait(60); out.push(up());
         const o = { button: 2, buttons: 2 }; P('pointerdown', s.x, s.y, o); for (let i = 1; i <= 10; i++) P('pointermove', s.x + 4 * i, s.y, o); P('pointerup', s.x + 40, s.y, { button: 2, buttons: 0 }); await wait(60); out.push(!up());
+        // and it is not shown again to someone who has turned a view once
+        await V.set(false); await V.set(true); await wait(60); out.push(!up(), W.localStorage.getItem('jek-3d-turned') === '1');
         if (!out.every(Boolean)) console.log('3D bar and help', JSON.stringify(out));
         return out.every(Boolean) ? 1 : 0;
       } finally { rig.style.width = was; await V.set(false); await wait(100); }
@@ -20781,7 +20848,7 @@ const TESTS = [
   },
   {
     name: 'The tour\u2019s source is put where it can be seen, with its panel open beside the bench',
-    why: 'the panel that opens as the source is added takes 330 px of the bench, and the tour put the source 90 mm left of the middle of what was left, off its edge: 1 when the source, 20 mm long, is inside the bench',
+    why: 'the panel that opens as the source is added takes 330 px of the bench, and the tour put the source 90 mm left of the middle of what was left, off its edge: 1 when the source, its whole body, is inside the bench',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const W = rigWin(), D = rigDoc(), frames = async n => { for (let i = 0; i < n; i++) await new Promise(r => W.requestAnimationFrame(r)); };
@@ -20790,8 +20857,8 @@ const TESTS = [
         const name = J.add('source'); await frames(4);
         J.tourTick(); await frames(4);
         const w = D.getElementById('bench').getBoundingClientRect().width, v = J.serialize().view, x = w / 2 + (J.byName(name).x - v.cx) * v.scale;
-        if (!(x - 20 * v.scale > 0 && x < w)) console.log('tour source', x, w, v.scale);
-        return D.getElementById('panel').style.display !== 'none' && x - 20 * v.scale > 0 && x < w ? 1 : 0;
+        if (!(x - 60 * v.scale > 0 && x < w)) console.log('tour source', x, w, v.scale);
+        return D.getElementById('panel').style.display !== 'none' && x - 60 * v.scale > 0 && x < w ? 1 : 0;
       } finally { J.tourEnd(); }
     },
   },

@@ -4,7 +4,16 @@
 
   /* the Bench panel's ×: the tab does its work on a wide screen (a phone's sheet keeps it) */
   .rt-pin.rt-benchclose { display: none; }
-  body.rt-embed .rt-sidetab, body.rt-embed .rt-panelsback { display: none; }
+  body.rt-embed .rt-sidetab, body.rt-embed .rt-panelsback, body.rt-embed .rt-sweeptab { display: none; }
+  /* the tab on the bench's bottom edge: brings the Sweeps dock out under the bench, or puts it away, as the side tab does
+     the Bench panel. Where along the edge is fitSwitch's (ui/light-switch.js), clear of the benches' tabs and the switches */
+  .rt-sweeptab { position: absolute; left: var(--sw-at, 50%); bottom: 0; transform: translateX(-50%); z-index: 7; display: flex; align-items: center; justify-content: center;
+    width: 48px; height: 16px; padding: 0; color: var(--rt-over-ink); background: var(--rt-over); border: 1px solid var(--rt-over-line); border-bottom: 0; border-radius: 6px 6px 0 0;
+    box-shadow: 0 -2px 6px rgba(0,0,0,0.12); cursor: pointer; }
+  .rt-sweeptab.high { bottom: 2rem; border-bottom: 1px solid var(--rt-over-line); border-radius: 6px; }
+  .rt-sweeptab:hover, .rt-sweeptab:focus-visible { color: #fff; background: var(--jek-cyan); border-color: var(--jek-cyan); outline: none; }
+  .rt-sweeptab .chev { width: 14px; height: 9px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.15s ease; }
+  .rt-sweeptab.open .chev { transform: scaleY(-1); }
 
   .rt-v3dswitch .rt-exp { margin-left: 0.3rem; padding: 0 0.25rem; font-size: 0.55rem; }
   /* the light, beside it: the three, or on a narrow bench the one in use, which opens them (ui/light-switch.js) */
@@ -681,6 +690,7 @@
   .rt-wx:hover, .rt-wx:focus-visible { color: #fff; background: var(--jek-red); }
   @media (pointer: coarse) { .rt-wx { width: 2.75rem; height: 2.75rem; top: 0.1rem; right: 0.1rem; } .rt-welcome h3 { padding-right: 2.6rem; } }
   .rt-welcome ul { margin: 0 0 0.6rem; padding-left: 1.1rem; color: var(--jek-ink-soft); }
+  .rt-welcome .rt-wstart { margin: 0 0 0.6rem; color: var(--jek-ink-soft); }
   .rt-welcome .rt-actions { display: flex; gap: 0.4rem; justify-content: flex-end; margin: 0; }
 
 
@@ -1187,6 +1197,7 @@
 .rt-sheetbtn { display: none !important; }
 .rt-welcome .rt-wdesk { margin: 0 0 0.5rem; padding: 0.4rem 0.55rem; background: var(--rt-warm-bg); color: var(--rt-warm-ink); border-radius: 2px; }
 @media (max-width: 760px), (max-width: 960px) and (pointer: coarse), (max-height: 520px) and (pointer: coarse) {
+  .rt-sweeptab { display: none; }               /* (its place is the panels’ handle; the Sweeps menu opens the dock) */
 
   /* (the sweeps dock under it, at most half the screen) */
   .rt-app .rt-stagecol { position: absolute; inset: 0; }
@@ -1227,7 +1238,7 @@
 .rt-landacct p { font-size: 0.85rem; }
 /* Recording mode (ui/boot.js kioskSet): the bench alone */
 .rt-kiosk .rt-activity, .rt-kiosk .rt-v3dopen, .rt-kiosk #emptyHint, .rt-kiosk #welcome, .rt-kiosk .rt-nudge, .rt-kiosk .rt-coach, .rt-kiosk .rt-toast,
-.rt-kiosk .rt-panel, .rt-kiosk #minimap, .rt-kiosk .rt-mapback, .rt-kiosk .rt-coords, .rt-kiosk .rt-sidetab, .rt-kiosk .rt-panelsback, .rt-kiosk .rt-drawhint, .rt-kiosk .rt-picker { display: none !important; }
+.rt-kiosk .rt-panel, .rt-kiosk #minimap, .rt-kiosk .rt-mapback, .rt-kiosk .rt-coords, .rt-kiosk .rt-sidetab, .rt-kiosk .rt-sweeptab, .rt-kiosk .rt-panelsback, .rt-kiosk .rt-drawhint, .rt-kiosk .rt-picker { display: none !important; }
 .rt-kiosk .rt-grid { grid-template-columns: 1fr !important; }
 .rt-kiosk-all .rt-rail, .rt-kiosk-all .rt-flyout, .rt-kiosk-all .rt-benchtabs, .rt-kiosk-all .rt-v3dswitch { display: none !important; }
 /* an exercise's bar (ui/challenge.js): at the bench's top, the goal, the reading against it, hints, and once solved what next */
@@ -1535,6 +1546,14 @@
   .rt-swtable td select { min-width: 5.2rem; }
   .rt-swtable td input[type=text]:placeholder-shown { min-width: calc(4ch + 0.6rem + 4px); }
   /* the figures of a bench whose light is still being traced: of a moment ago (page/workers.js lightBehind) */
+  /* the button for the rest of a reading in words, and the line it opens; the bench's note on its figures, folded */
+  .rt-readout dd.rt-whole[hidden], .rt-readout dt[hidden] { display: none; }
+  .rt-said { font-family: var(--jek-sans); overflow-wrap: break-word; min-width: 0; }
+  .rt-whybtn { flex: none; align-self: center; width: 1.15rem; height: 1.15rem; margin-left: 0.4rem; padding: 0; border: 1px solid var(--jek-line); border-radius: 50%; background: none; color: var(--jek-ink-soft); font: 600 0.7rem/1 var(--jek-sans); cursor: pointer; }
+  .rt-whybtn:hover, .rt-whybtn:focus-visible, .rt-whybtn[aria-expanded="true"] { color: #fff; background: var(--jek-cyan); border-color: var(--jek-cyan); outline: none; }
+  @media (pointer: coarse) { .rt-whybtn { width: 1.75rem; height: 1.75rem; } }
+  .rt-about { margin-top: 0.4rem; font-size: 0.75rem; }
+  .rt-about summary { cursor: pointer; width: fit-content; }
   .rt-readout[data-readout] { transition: opacity 0.12s; }
   canvas.rt-late { opacity: 0.45; }
   .rt-behind .rt-readout[data-readout], .rt-behind .rt-diffcv, .rt-behind .rt-difffigs { opacity: 0.5; }

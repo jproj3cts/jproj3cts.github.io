@@ -124,7 +124,7 @@ A source can be a launch from a single-mode fibre, given its core diameter and N
 
 ### Its body
 
-A source is drawn in 3D as a laser module, a tube 20 mm long held in a V-clamp. The **Body** section of its panel gives it a laser's housing instead:
+A source is drawn in 3D as a laser module, a tube 60 mm long and 11 mm across (wider for a beam over 8 mm) held in a V-clamp. The **Body** section of its panel gives it a laser's housing instead:
 
 | Body | What it is | As it comes |
 |---|---|---|

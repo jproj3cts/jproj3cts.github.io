@@ -15,6 +15,14 @@ How to keep it:
 
 ## In progress
 
+- **The 3D look and less on screen** (owner, 28 Dec 2026; branch `claude/3d-look`). Built there: benchtop instruments 150 mm deep, the
+  default laser 60 mm long, cables that go round the parts in their way, a tab on the bench's bottom edge for the Sweeps, shorter
+  panel text; drawn icons on the parts bar, quieter colours (Get Pro an outline), a sheen on metal mirrors (the owner turned down
+  true reflections: about 14 times slower on a heavy bench), clearer glass, a view cube to drag. Next, agreed 28 Dec 2026, in this order:
+  short motion (a dropped part settles, panels and the Sweeps slide over the bench, off for reduced motion); the 53 examples arranged,
+  on mounts, each with its own opening view (panelled instruments behind the optics, small electronics in front); then, each shown to
+  the owner first, a better table and lighting, and a moving bench in place of the welcome box; last the same icons and cube in the other
+  apps. Not picked: a calmer side panel, a studio picture export.
 - **Partner programme** (owner, 27 Dec 2026; branch `claude/partners`). People with an audience link to JEKray and are paid a share of
   the subscriptions through their link: `jek-api/src/partners.js`, `jek/partners.html`, `jek/partner-terms.html`. Built and tested
   against a stand-in for Stripe. The API was deployed with it off on 27 Dec 2026; `PARTNERS_ON` is "1" from the branch
@@ -138,6 +146,8 @@ would open a new tab beside the bench they are meant for.
 ## Known problems
 
   changed nothing of JEKray's own. Why was not seen: the log cuts the reason off.
+- Opening the Pound-Drever-Hall example in 3D logs an error from the 3D field workers while the servo's loop is worked out (`legAlong`, `len3` of
+  undefined: `worker/main.js` looks a segment up in its own shown beams by the page's number). Also before the 3D look work (28 Dec 2026).
 - JEKray's browser check 'A sweep that cannot be played at its Hz says the rate it manages…' failed once on a merge of the third QA campaign (28 Dec 2026, run
   52203651033) and passed on the re-run and eight times alone. It waits 6 s for words that need 1.5 s of made-up frames, which a very busy machine may not draw.
 - JEKray's browser check 'A photodiode’s Roll view while a sweep plays…' failed once on main (25 Dec 2026, run 51820420615, first try) and passed on the re-run. It may read the plot after only four of the sweep's eight steps on a slow machine: not proved. Again on `claude/qa-jeksuite` at 59ec5285 (27 Dec 2026), where main's own run of the same commit passed.

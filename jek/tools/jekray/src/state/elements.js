@@ -773,8 +773,7 @@ export function loadProject(data) {
 /* a photodetector as the literature draws it: a semicircle, its flat side the active face towards the light */
 export const detR = el => Math.max(el.length / 2 + 1.5, 4);
 
-/* a source's body, in mm on the bench (so it zooms with everything else): its length, and its
-   half-height, a little more than its beam's */
-/* a source's body: a laser module 20 mm long, or a chip's die a millimetre deep, none (a point of light in a device), or a housing at its own size (core/laser-housing.js) */
+/* a source's body, in mm on the bench (so it zooms with everything else): its length and its half-width. A laser module
+   60 mm long and 11 across (as the common tube modules are), or wide enough for a beam wider than 8; or a chip's die a millimetre deep, none (a point of light in a device), or a housing at its own size (core/laser-housing.js) */
 export const srcBody = el => laserHoused(el) ? { L: el.bodyL, hw: el.bodyW / 2, housed: true } : el.body === 'none' ? { L: 0.2, hw: Math.max(el.width / 2, 0.3), none: true }
-  : el.body === 'chip' ? { L: 1, hw: Math.max(el.width / 2, 0.5) + 0.5, chip: true } : { L: 20, hw: Math.max(el.width / 2, 2) + 1.5 };
+  : el.body === 'chip' ? { L: 1, hw: Math.max(el.width / 2, 0.5) + 0.5, chip: true } : { L: 60, hw: Math.max(el.width / 2 + 1.5, 5.5) };

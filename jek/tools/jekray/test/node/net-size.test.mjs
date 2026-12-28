@@ -21,7 +21,7 @@ test('a fused coupler: a 55 mm tube, its ports a pigtail beyond each end, its sy
 
 test('an instrument: its case’s length and depth, its symbol scaled up into it, its ports on its front panel (an OSA’s too)', () => {
   const el = mk({ type: 'elec', kind: 'scope', name: 'S', x: 0, y: 0 }), F = elecFit(el), T = NET_SIZE.elec.scope;
-  assert.ok(F.k > 10, String(F.k));
+  assert.ok(F.k > 5, String(F.k)); assert.equal(F.k, T.D / F.h);        // (as large as the case's depth takes)
   assert.equal(F.len, T.L); assert.equal(F.depth, T.D);
   // (its inputs along its front, right of its screen, inside its ends, leaving across the case; its probe
   // compensation output under the screen)
@@ -55,7 +55,7 @@ test('every size listed is a positive body with a style the 3D view builds', () 
 
 test('every benchtop instrument is one depth, and a network part keeps its lift (its base above the table) only when set', async () => {
   const cases = Object.values(NET_SIZE).flatMap(o => Object.values(o)).filter(T => T.style === 'case');
-  assert.ok(cases.length > 5 && cases.every(T => T.D === cases[0].D), 'depths ' + cases.map(T => T.D));
+  assert.ok(cases.length > 5 && cases.every(T => T.D === 150), 'depths ' + cases.map(T => T.D));
   const { normElement } = await import('../../src/state/elements.js');
   assert.equal(normElement({ type: 'elec', kind: 'scope', lift: 120 }).lift, 120);
   assert.equal(normElement({ type: 'fcomp', kind: 'iso', lift: 0 }).lift, undefined);

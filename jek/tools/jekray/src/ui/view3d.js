@@ -47,8 +47,7 @@ import { CLOCK } from '../state/clock.js';
 import { shownLight } from '../engines/steady.js';
 import { scatDbOf, scatFieldAt, scatReach } from '../engines/scatter-field.js';
 import {
-  getCss,
-  H, W, answering, beamPowerShare, benchBg, benchHoles, benchLight, bez, byPowerOn, fibreSegs, fibreSplit, filterColour,
+  H, W, getCss, answering, beamPowerShare, benchBg, benchHoles, benchLight, bez, byPowerOn, FIBRE_HANDLE_3D, cableFeetKey, fibreSegs, fibreSplit, filterColour,
   halfSize, hornShape, moveGrip, powerFade, powerTop, rayPowerShare, symbolCanvas, rayAlpha, rayDensity, rayLegs,
   rayTops, beamSkin, requestRender, resize, bodyAhead, segPlanes, selFibre, selection, setSelFibreId, setSelection, surfPoints,
   otherHalves, scatFadeOf, SC_FIELD_FADE, scatLevel, FSYM
@@ -210,7 +209,10 @@ export const V3D = (() => {
   }
   /* the help shown, and gone again once the view has been turned (hintGo), or 10 s after the first press if it is not (hintSoon);
      a tool's own line stays till the view is turned */
-  function hintShow() { clearTimeout(D.hintT); D.hintT = 0; D.hint.classList.remove('faded'); }
+  // (someone who has turned the view knows how: it is not shown again, and Help \u203a Keyboard and mouse shortcuts has it all)
+  const TURNED = 'jek-3d-turned', hasTurned = () => { try { return !!localStorage.getItem(TURNED); } catch (e) { return false; } };
+  function hintShow() { clearTimeout(D.hintT); D.hintT = 0; D.hint.classList.toggle('faded', !tool && hasTurned()); }
+  function hintTurned() { if (!hasTurned()) { try { localStorage.setItem(TURNED, '1'); } catch (e) { /* shown again next time */ } } hintGo(); }
   function hintGo() { clearTimeout(D.hintT); D.hintT = 0; D.hint.classList.add('faded'); }
   function hintSoon() { if (!D.hintT) D.hintT = setTimeout(() => { D.hintT = 0; if (!tool) hintGo(); }, 10000); }
   /* the switch's state, and the 3D view shown or hidden, for the tab now showing */
@@ -639,7 +641,7 @@ export const V3D = (() => {
   // (what a part's model shows of its settings: an instrument's figures on its screen, an attenuator's loss on its band, a
   // generator's waveform on its plate)
   const netLook = e => { if (netStyle(e) !== 'case') return e.compact ? [e.wave, !!e.off] : [e.db]; return [JSON.stringify(instrPanel(e, []))]; };
-  const netKey = () => JSON.stringify([project.elements.filter(e => e.bench === project.tab && NET_3D.has(e.type)).map(e => [e.id, e.x, e.y, e.angle, netLook(e)]), hooks.boxFrames().map(b => [b.id, b.covered, b.floor, b.a, b.corners, b.holes, b.ports.map(q => [q.x, q.y])]), (project.fibres || []).map(F => [F.a, F.b, F.path, F.route, F.ta, F.tb]), (selFibre() || {}).id || '']);
+  const netKey = () => JSON.stringify([project.elements.filter(e => e.bench === project.tab && NET_3D.has(e.type)).map(e => [e.id, e.x, e.y, e.angle, netLook(e)]), hooks.boxFrames().map(b => [b.id, b.covered, b.floor, b.a, b.corners, b.holes, b.ports.map(q => [q.x, q.y])]), (project.fibres || []).map(F => [F.a, F.b, F.path, F.route, F.ta, F.tb]), (selFibre() || {}).id || '', cableFeetKey(project.tab)]);
   function sync() {
     init();
     // a tab not yet shown either way opens in 2D (3D, once chosen, stays for the visit; a share link made in 3D opens there)
@@ -2232,7 +2234,6 @@ export const V3D = (() => {
      lie on the table (a waveguide stays at its chips' height), rising to each port */
   /* the fibres, cables and waveguides: each tube kept while its route is the same (a sweep's step, a trace, moves none of
      them: made again for each, they cost an orbit its frames), its colour and glow set afresh */
-  const FIBRE_HANDLE_3D = 6;          // mm: a route's own handles at their shortest in 3D, whatever the 2D zoom
   /* A cable's BNC plug where a wire meets a BNC: an instrument's, a detector's or a laser's jack, or an arm of a circuit's
      node, a BNC tee flat on the table (three arms, a cable on each: along it both ways, and out to one side).
      A jack's face is where its barrel starts (its tip 12 mm out); the plug's coupling nut goes over the barrel and the
@@ -4698,8 +4699,8 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
       // let go of a control: it comes back up, and does what it does (unless the pointer slid off it)
       if (d.mode === 'ctl') { const el = getEl(d.C.id), act = el && d.moved < 8; if (!(act && d.C.kind === 'slide')) pressCtl(d.C, false); clickSound(true); if (act) instrAct(el, d.C, d.dir); return; }
       if (d.mode === 'orbit' && d.moved) orbited = { pivot: R.target.clone(), t: performance.now() };
-      if (d.moved >= 5 && (d.mode === 'orbit' || d.mode === 'touch2')) hintGo();
-      if (d.cube) { if (d.moved < 5) { cubeClick(e); hintGo(); } return; }
+      if (d.moved >= 5 && (d.mode === 'orbit' || d.mode === 'touch2')) hintTurned();
+      if (d.cube) { if (d.moved < 5) cubeClick(e); hintTurned(); return; }
       if (d.mode === 'box') { D.box.hidden = true; boxSelect(d.x0, d.y0, e.clientX, e.clientY, e.shiftKey || e.ctrlKey || e.metaKey); return; }
       if ((d.mode === 'grab' || d.mode === 'rot' || d.mode === 'lift' || d.mode === 'axis' || d.mode === 'fibre') && d.started) { changed(); return; }
       if (d.mode === 'fibre') { setSelFibreId(d.F.id); selectOne(null); renderPanel(); requestRender(); return; }

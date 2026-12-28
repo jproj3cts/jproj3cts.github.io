@@ -1128,7 +1128,16 @@ dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
 
   /* the Bench panel's ×: the tab does its work on a wide screen (a phone's sheet keeps it) */
   .rt-pin.rt-benchclose { display: none; }
-  body.rt-embed .rt-sidetab, body.rt-embed .rt-panelsback { display: none; }
+  body.rt-embed .rt-sidetab, body.rt-embed .rt-panelsback, body.rt-embed .rt-sweeptab { display: none; }
+  /* the tab on the bench's bottom edge: brings the Sweeps dock out under the bench, or puts it away, as the side tab does
+     the Bench panel. Where along the edge is fitSwitch's (ui/light-switch.js), clear of the benches' tabs and the switches */
+  .rt-sweeptab { position: absolute; left: var(--sw-at, 50%); bottom: 0; transform: translateX(-50%); z-index: 7; display: flex; align-items: center; justify-content: center;
+    width: 48px; height: 16px; padding: 0; color: var(--rt-over-ink); background: var(--rt-over); border: 1px solid var(--rt-over-line); border-bottom: 0; border-radius: 6px 6px 0 0;
+    box-shadow: 0 -2px 6px rgba(0,0,0,0.12); cursor: pointer; }
+  .rt-sweeptab.high { bottom: 2rem; border-bottom: 1px solid var(--rt-over-line); border-radius: 6px; }
+  .rt-sweeptab:hover, .rt-sweeptab:focus-visible { color: #fff; background: var(--jek-cyan); border-color: var(--jek-cyan); outline: none; }
+  .rt-sweeptab .chev { width: 14px; height: 9px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.15s ease; }
+  .rt-sweeptab.open .chev { transform: scaleY(-1); }
 
   .rt-v3dswitch .rt-exp { margin-left: 0.3rem; padding: 0 0.25rem; font-size: 0.55rem; }
   /* the light, beside it: the three, or on a narrow bench the one in use, which opens them (ui/light-switch.js) */
@@ -1805,6 +1814,7 @@ dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
   .rt-wx:hover, .rt-wx:focus-visible { color: #fff; background: var(--jek-red); }
   @media (pointer: coarse) { .rt-wx { width: 2.75rem; height: 2.75rem; top: 0.1rem; right: 0.1rem; } .rt-welcome h3 { padding-right: 2.6rem; } }
   .rt-welcome ul { margin: 0 0 0.6rem; padding-left: 1.1rem; color: var(--jek-ink-soft); }
+  .rt-welcome .rt-wstart { margin: 0 0 0.6rem; color: var(--jek-ink-soft); }
   .rt-welcome .rt-actions { display: flex; gap: 0.4rem; justify-content: flex-end; margin: 0; }
 
 
@@ -2311,6 +2321,7 @@ dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
 .rt-sheetbtn { display: none !important; }
 .rt-welcome .rt-wdesk { margin: 0 0 0.5rem; padding: 0.4rem 0.55rem; background: var(--rt-warm-bg); color: var(--rt-warm-ink); border-radius: 2px; }
 @media (max-width: 760px), (max-width: 960px) and (pointer: coarse), (max-height: 520px) and (pointer: coarse) {
+  .rt-sweeptab { display: none; }               /* (its place is the panels’ handle; the Sweeps menu opens the dock) */
 
   /* (the sweeps dock under it, at most half the screen) */
   .rt-app .rt-stagecol { position: absolute; inset: 0; }
@@ -2351,7 +2362,7 @@ dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
 .rt-landacct p { font-size: 0.85rem; }
 /* Recording mode (ui/boot.js kioskSet): the bench alone */
 .rt-kiosk .rt-activity, .rt-kiosk .rt-v3dopen, .rt-kiosk #emptyHint, .rt-kiosk #welcome, .rt-kiosk .rt-nudge, .rt-kiosk .rt-coach, .rt-kiosk .rt-toast,
-.rt-kiosk .rt-panel, .rt-kiosk #minimap, .rt-kiosk .rt-mapback, .rt-kiosk .rt-coords, .rt-kiosk .rt-sidetab, .rt-kiosk .rt-panelsback, .rt-kiosk .rt-drawhint, .rt-kiosk .rt-picker { display: none !important; }
+.rt-kiosk .rt-panel, .rt-kiosk #minimap, .rt-kiosk .rt-mapback, .rt-kiosk .rt-coords, .rt-kiosk .rt-sidetab, .rt-kiosk .rt-sweeptab, .rt-kiosk .rt-panelsback, .rt-kiosk .rt-drawhint, .rt-kiosk .rt-picker { display: none !important; }
 .rt-kiosk .rt-grid { grid-template-columns: 1fr !important; }
 .rt-kiosk-all .rt-rail, .rt-kiosk-all .rt-flyout, .rt-kiosk-all .rt-benchtabs, .rt-kiosk-all .rt-v3dswitch { display: none !important; }
 /* an exercise's bar (ui/challenge.js): at the bench's top, the goal, the reading against it, hints, and once solved what next */
@@ -2659,6 +2670,14 @@ dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
   .rt-swtable td select { min-width: 5.2rem; }
   .rt-swtable td input[type=text]:placeholder-shown { min-width: calc(4ch + 0.6rem + 4px); }
   /* the figures of a bench whose light is still being traced: of a moment ago (page/workers.js lightBehind) */
+  /* the button for the rest of a reading in words, and the line it opens; the bench's note on its figures, folded */
+  .rt-readout dd.rt-whole[hidden], .rt-readout dt[hidden] { display: none; }
+  .rt-said { font-family: var(--jek-sans); overflow-wrap: break-word; min-width: 0; }
+  .rt-whybtn { flex: none; align-self: center; width: 1.15rem; height: 1.15rem; margin-left: 0.4rem; padding: 0; border: 1px solid var(--jek-line); border-radius: 50%; background: none; color: var(--jek-ink-soft); font: 600 0.7rem/1 var(--jek-sans); cursor: pointer; }
+  .rt-whybtn:hover, .rt-whybtn:focus-visible, .rt-whybtn[aria-expanded="true"] { color: #fff; background: var(--jek-cyan); border-color: var(--jek-cyan); outline: none; }
+  @media (pointer: coarse) { .rt-whybtn { width: 1.75rem; height: 1.75rem; } }
+  .rt-about { margin-top: 0.4rem; font-size: 0.75rem; }
+  .rt-about summary { cursor: pointer; width: fit-content; }
   .rt-readout[data-readout] { transition: opacity 0.12s; }
   canvas.rt-late { opacity: 0.45; }
   .rt-behind .rt-readout[data-readout], .rt-behind .rt-diffcv, .rt-behind .rt-difffigs { opacity: 0.5; }
@@ -2950,6 +2969,7 @@ dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
         <div class="rt-menu rt-ctx" id="ctxMenu" role="menu" hidden></div>
         <div class="rt-coords" id="coords"></div>
         <button type="button" class="rt-sidetab" id="btnSideTab" aria-pressed="false" aria-label="Bench panel" title="The bench: its parts list and readout"><svg class="chev" viewBox="0 0 10 16" aria-hidden="true"><path d="M7 3L2.5 8L7 13"/></svg></button>
+        <button type="button" class="rt-sweeptab" id="btnSweepTab" aria-pressed="false" aria-controls="sweepsDock" aria-label="Sweeps" title="Sweeps: every swept setting, scans, the optimiser and tolerances"><svg class="chev" viewBox="0 0 16 10" aria-hidden="true"><path d="M3 7L8 2.5L13 7"/></svg></button>
         <button type="button" class="rt-panelsback" id="btnPanelsBack" hidden title="Bring back the panels that View › Panels put away"><svg class="chev" viewBox="0 0 10 16" aria-hidden="true"><path d="M7 3L2.5 8L7 13"/></svg>Show panels</button>
         <div class="rt-drop">Drop a .zmx, .stl, .jekray or .jekpack file</div>
         <div class="rt-toast" id="toast" role="status"></div>
@@ -3396,14 +3416,15 @@ const ZOOM_MAX = 1e5;          // px per mm: 10 nm a pixel, enough to see a stan
    controller), and where a real one's fibres leave it otherwise than its symbol's do, its ports (as the symbol's, sides
    [x, y] of a 14 by 9 box). These are typical figures for each kind, not any one product's (the docs say so). A kind not listed
    keeps the schematic symbol's size (core blocks of the electronics, a mod's component). Every benchtop instrument ('case')
-   is 300 deep, so a row of them stands flush front and back.
+   is 150 deep, so a row of them stands flush front and back and leaves the bench to the optics (many real ones are
+   deeper: their fronts, which are what is worked with, are at a real one's size).
    compact: the same instrument as a small module, for a bench its case would crowd (el.compact, its Size in its panel):
    only its body and where its ports stand differ, its inputs on one end and its outputs on the other as a block's are.
    A new one from the palette is compact; a file that does not say is full size.
    ========================================================================== */
 const NET_SIZE = {
   fcomp: {
-    laser: { L: 250, D: 300, H: 100, style: 'case', ports: [[0.74, -1]] },   // a benchtop fibre-coupled laser: its output on its front, bottom right
+    laser: { L: 250, D: 150, H: 100, style: 'case', ports: [[0.74, -1]] },   // a benchtop fibre-coupled laser: its output on its front, bottom right
     split: { L: 55, D: 5, H: 5, style: 'tube' },           // a fused 1x2 splitter
     coupler: { L: 55, D: 5, H: 5, style: 'tube' },         // a fused 2x2 coupler
     wdm: { L: 55, D: 5, H: 5, style: 'tube' },             // a fused WDM
@@ -3415,7 +3436,7 @@ const NET_SIZE = {
     tbf: { L: 100, D: 60, H: 20, style: 'box' },           // a tunable filter module
     depol: { L: 60, D: 5.5, H: 5.5, style: 'tube' },       // an inline Lyot depolariser
     star: { L: 100, D: 80, H: 10, style: 'box' },          // a star coupler's box
-    osa: { L: 425, D: 300, H: 220, style: 'case', ports: [[0.76, -1]] },   // a benchtop optical spectrum analyser: its input on its front, bottom right
+    osa: { L: 425, D: 150, H: 220, style: 'case', ports: [[0.76, -1]] },   // a benchtop optical spectrum analyser: its input on its front, bottom right
     circ: { L: 50, D: 5.5, H: 5.5, style: 'tube', ports: [[-1, 0.5], [1, 0], [-1, -0.5]] },   // an inline circulator: ports 1 and 3 out of one end, 2 the other
     iso: { L: 35, D: 5.5, H: 5.5, style: 'tube' },         // an inline isolator
     voa: { L: 35, D: 10, H: 8, style: 'box' },             // an inline variable attenuator
@@ -3427,17 +3448,17 @@ const NET_SIZE = {
     pd: { L: 70, D: 40, H: 25, style: 'box' },             // a fibre-coupled photodetector
     pdiode: { L: 34, D: 24, H: 18, style: 'box' },         // a fibre-coupled photodiode (bare: its photocurrent out), a small box
     thru: { L: 20, D: 10, H: 10, style: 'tube' },          // a bulkhead mating sleeve
-    amp: { L: 300, D: 300, H: 90, style: 'case', ports: [[0.58, -1], [0.74, -1]] },   // a benchtop fibre amplifier: its input and output on its front, bottom right
+    amp: { L: 300, D: 150, H: 90, style: 'case', ports: [[0.58, -1], [0.74, -1]] },   // a benchtop fibre amplifier: its input and output on its front, bottom right
     aom: { L: 70, D: 20, H: 15, style: 'box' },            // a fibre-coupled acousto-optic modulator
     eom: { L: 85, D: 15, H: 10, style: 'box' },            // a fibre-coupled electro-optic modulator
   },
   elec: {
-    scope: { L: 320, D: 300, H: 160, style: 'case', compact: { L: 70, D: 50, H: 25, style: 'box' } },      // a bench oscilloscope
-    spec: { L: 400, D: 300, H: 180, style: 'case', compact: { L: 60, D: 40, H: 25, style: 'box' } },       // an RF spectrum analyser
-    lockin: { L: 430, D: 300, H: 130, style: 'case', compact: { L: 80, D: 60, H: 25, style: 'box' } },     // a lock-in amplifier (19-inch)
-    sig: { L: 260, D: 300, H: 105, style: 'case', compact: { L: 60, D: 40, H: 20, style: 'box' } },        // a function generator
-    dc: { L: 210, D: 300, H: 100, style: 'case', compact: { L: 50, D: 30, H: 20, style: 'box' } },         // a bench DC supply
-    noise: { L: 210, D: 300, H: 90, style: 'case', compact: { L: 50, D: 30, H: 20, style: 'box' } },       // a noise source
+    scope: { L: 320, D: 150, H: 160, style: 'case', compact: { L: 70, D: 50, H: 25, style: 'box' } },      // a bench oscilloscope
+    spec: { L: 400, D: 150, H: 180, style: 'case', compact: { L: 60, D: 40, H: 25, style: 'box' } },       // an RF spectrum analyser
+    lockin: { L: 430, D: 150, H: 130, style: 'case', compact: { L: 80, D: 60, H: 25, style: 'box' } },     // a lock-in amplifier (19-inch)
+    sig: { L: 260, D: 150, H: 105, style: 'case', compact: { L: 60, D: 40, H: 20, style: 'box' } },        // a function generator
+    dc: { L: 210, D: 150, H: 100, style: 'case', compact: { L: 50, D: 30, H: 20, style: 'box' } },         // a bench DC supply
+    noise: { L: 210, D: 150, H: 90, style: 'case', compact: { L: 50, D: 30, H: 20, style: 'box' } },       // a noise source
     daq: { L: 140, D: 90, H: 25, style: 'box', compact: { L: 60, D: 40, H: 20, style: 'box' } },           // a USB DAQ
     servo: { L: 160, D: 120, H: 45, style: 'box', compact: { L: 70, D: 50, H: 25, style: 'box' } },        // a servo controller (a PID box)
     amp: { L: 50, D: 25, H: 18, style: 'box' },            // a connectorised amplifier
@@ -3482,6 +3503,190 @@ const netPlace = (F, w, p) => {
   const ends = F.T && F.T.style !== 'tube' && F.T.style !== 'paddles' && Math.abs(p.dx || 0) > 0.5;
   return Object.assign({}, p, { x: p.x * F.len / w, y: p.y * (ends ? Math.min(F.k, PORT_SPREAD * F.depth / F.h) : F.k) });
 };
+/* ==========================================================================
+   The way a cable or fibre goes when nobody has routed it by hand
+   Its own curve from port to port (cubic segments, as fibreSegs in ui/render.js makes them) is kept where it is clear of
+   the parts. Where it runs through one, it is laid round them: straight out of each port, then the shortest way past the
+   parts' corners, kept a finger's width off them, each turn a round bend. It is a drawing only: a fibre's length, loss
+   and bends are its own settings, and nothing worked out reads its route.
+   A part here is its footprint on the bench, a rectangle turned as the part is: { x, y, c, s, hx, hy }, its middle, the
+   cosine and sine of its angle, and its half-sizes. All in mm.
+   ========================================================================== */
+const CABLE_GAPS = [10, 6, 3.5];                 // how far a route keeps off the parts: the first of these that finds a way
+const CABLE_CLEAR = 1.5, CABLE_BENDS = 45, CABLE_LOOP = 32;       // the nearest a curve may come (a cable's half thickness), the most of a run a bend takes up, and how wide a loop back is
+/* a footprint from an outline in a part's own frame ([u, v] points), the part at x, y turned by a (radians) */
+function cableFoot(outline, x, y, a) {
+  let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
+  for (const [u, v] of outline) { u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); }
+  if (!(u1 >= u0 && v1 >= v0) || !isFinite(u1 - u0 + v1 - v0)) return null;
+  const c = Math.cos(a), s = Math.sin(a), u = (u0 + u1) / 2, v = (v0 + v1) / 2;
+  return { x: x + u * c - v * s, y: y + u * s + v * c, c, s, hx: (u1 - u0) / 2, hy: (v1 - v0) / 2 };
+}
+/* how far a point is outside a footprint (across its nearer side; under 0 inside it) */
+const footOff = (o, p) => { const dx = p[0] - o.x, dy = p[1] - o.y; return Math.max(Math.abs(dx * o.c + dy * o.s) - o.hx, Math.abs(dy * o.c - dx * o.s) - o.hy); };
+const cableOver = (o, p) => footOff(o, p) < 0;
+/* does the straight run p to q pass within m of a footprint? */
+function footCut(o, p, q, m) {
+  const r = o.hx + o.hy + m;                     // (most are nowhere near)
+  if ((p[0] < o.x - r && q[0] < o.x - r) || (p[0] > o.x + r && q[0] > o.x + r) || (p[1] < o.y - r && q[1] < o.y - r) || (p[1] > o.y + r && q[1] > o.y + r)) return false;
+  const px = (p[0] - o.x) * o.c + (p[1] - o.y) * o.s, py = (p[1] - o.y) * o.c - (p[0] - o.x) * o.s;
+  const dx = (q[0] - p[0]) * o.c + (q[1] - p[1]) * o.s, dy = (q[1] - p[1]) * o.c - (q[0] - p[0]) * o.s;
+  let t0 = 0, t1 = 1;
+  for (const [a, d, h] of [[px, dx, o.hx + m], [py, dy, o.hy + m]]) {
+    if (h <= 0) return false;
+    if (Math.abs(d) < 1e-12) { if (Math.abs(a) >= h) return false; continue; }
+    const u = (-h - a) / d, v = (h - a) / d;
+    t0 = Math.max(t0, Math.min(u, v)); t1 = Math.min(t1, Math.max(u, v));
+    if (t0 >= t1 - 1e-12) return false;
+  }
+  return true;
+}
+const cubicAt = (C, t) => { const u = 1 - t, a = u * u * u, b = 3 * u * u * t, c = 3 * u * t * t, d = t * t * t; return [a * C[0][0] + b * C[1][0] + c * C[2][0] + d * C[3][0], a * C[0][1] + b * C[1][1] + c * C[2][1] + d * C[3][1]]; };
+function cablePoints(segs, n) {
+  const P = [segs[0][0]];
+  for (const C of segs) for (let i = 1; i <= n; i++) P.push(cubicAt(C, i / n));
+  return P;
+}
+/* the parts a curve runs through. A part its own end stands on or in (a jack on a housing's top, a mount's base under a
+   detector) is left once without counting, and counts if the curve comes back over it */
+function cableHits(segs, feet) {
+  const P = cablePoints(segs, 24), hits = [], n = P.length;
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (const [x, y] of P) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  for (const o of feet) {
+    const r = Math.hypot(o.hx, o.hy) + CABLE_CLEAR;
+    if (o.x + r < x0 || o.x - r > x1 || o.y + r < y0 || o.y - r > y1) continue;
+    const a = footOff(o, P[0]), b = footOff(o, P[n - 1]), m = Math.min(CABLE_CLEAR, a - 0.5, b - 0.5);
+    let i = 0, j = n - 1;
+    if (a < -0.5) while (i < j && footOff(o, P[i]) < CABLE_CLEAR) i++;
+    if (b < -0.5) while (j > i && footOff(o, P[j]) < CABLE_CLEAR) j--;
+    const keep = a < -0.5 || b < -0.5 ? 0 : m;
+    for (let k = i; k < j; k++) if (footCut(o, P[k], P[k + 1], keep)) { hits.push(o); break; }
+  }
+  return hits;
+}
+/* straight out of a port: the point at its lead's end, further where it must first clear a part it stands on, nearer
+   where another part faces it */
+function leadEnd(port, lead, feet) {
+  const l = Math.hypot(port.dx || 0, port.dy || 0), p = [port.x, port.y];
+  if (l < 1e-9) return p;
+  const d = [port.dx / l, port.dy / l], at = t => [p[0] + d[0] * t, p[1] + d[1] * t];
+  let far = lead;
+  for (const o of feet) if (footOff(o, p) < -0.5) { let t = 0; while (t < 150 && footOff(o, at(t)) < 0) t += 1; if (t < 150) far = Math.max(far, t + 6); }
+  for (const o of feet) {
+    if (footOff(o, p) < 1 || !footCut(o, p, at(far + 4), 0)) continue;
+    let t = 0; while (t < far && footOff(o, at(t)) > 4) t += 0.5;
+    far = Math.min(far, t);
+  }
+  return at(Math.max(1, far));
+}
+/* the shortest way from a to b past the corners of the parts in its way, turning little. What it returns keeps what has been worked out
+   as parts are found to be in the way and added (add): each part's corners, and which runs between two points are clear of
+   how many of the parts, so a look again tests only the new ones. way(): points, or null */
+function waysPast(a, b, da, db, gap) {
+  const Q = [a, b], act = [], runs = new Map(), shut = [], N = 4096;
+  const inside = p => act.some(o => footOff(o, p) < gap.get(o) - 1e-6);
+  const put = p => { Q.push(p); shut.push(false); };
+  shut.push(false, false);
+  // (a step to either side of each lead's end, for a cable that must head back the way it came: a loop, not a kink)
+  for (const [e, d] of [[a, da], [b, db]]) if (d) for (const k of [CABLE_LOOP, -CABLE_LOOP]) put([e[0] - d[1] * k, e[1] + d[0] * k]);
+  const add = more => {
+    for (const o of more) {
+      act.push(o);
+      const m = gap.get(o) + 1e-3;
+      for (const [i, j] of [[1, 1], [1, -1], [-1, -1], [-1, 1]]) { const u = i * (o.hx + m), v = j * (o.hy + m); put([o.x + u * o.c - v * o.s, o.y + u * o.s + v * o.c]); }
+    }
+    for (let k = 2; k < Q.length; k++) if (!shut[k]) shut[k] = inside(Q[k]);
+  };
+  const clear = (i, j) => {
+    const k = i < j ? i * N + j : j * N + i; let c = runs.get(k) || 0;
+    if (c < 0) return false;
+    for (; c < act.length; c++) if (footCut(act[c], Q[i], Q[j], gap.get(act[c]) - 1e-6)) { runs.set(k, -1); return false; }
+    runs.set(k, c); return true;
+  };
+  const way = () => {
+    const n = Q.length, cost = new Array(n).fill(Infinity), from = new Array(n).fill(-1), done = shut.slice(), left = Q.map(p => Math.hypot(p[0] - b[0], p[1] - b[1]));
+    cost[0] = 0;
+    for (;;) {
+      let i = -1; for (let k = 0; k < n; k++) if (!done[k] && cost[k] < Infinity && (i < 0 || cost[k] + left[k] < cost[i] + left[i])) i = k;
+      if (i < 0) return null;
+      if (i === 1) break;
+      done[i] = true;
+      const [x, y] = Q[i], f = from[i], l0 = i ? Math.hypot(x - Q[f][0], y - Q[f][1]) || 1 : 1, cx = i ? (x - Q[f][0]) / l0 : da ? da[0] : 0, cy = i ? (y - Q[f][1]) / l0 : da ? da[1] : 0, turns = i || da;
+      for (let j = 1; j < n; j++) {
+        if (done[j]) continue;
+        const dx = Q[j][0] - x, dy = Q[j][1] - y, l = Math.hypot(dx, dy) || 1;
+        // (what a turn is worth in mm of cable: 2 for 45°, 20 for a right angle, 80 for straight back)
+        let c = cost[i] + l; if (c >= cost[j]) continue;
+        if (turns) c += 20 * (1 - (cx * dx + cy * dy) / l) ** 2;
+        if (j === 1 && db) c += 20 * (1 + (db[0] * dx + db[1] * dy) / l) ** 2;
+        if (c < cost[j] && clear(i, j)) { cost[j] = c; from[j] = i; }
+      }
+    }
+    const P = []; for (let i = 1; i >= 0; i = from[i]) P.unshift(Q[i]);
+    return P;
+  };
+  return { add, way, act };
+}
+/* a run of points as cubic segments: straight runs, each corner a round bend as wide as its runs and the parts leave room for */
+function roundedRun(P, lead, act, gap) {
+  const V = P.filter((p, i) => !i || Math.hypot(p[0] - P[i - 1][0], p[1] - P[i - 1][1]) > 1e-6), n = V.length;
+  const len = i => Math.hypot(V[i + 1][0] - V[i][0], V[i + 1][1] - V[i][1]);
+  const line = (a, b) => [a, [a[0] + (b[0] - a[0]) / 3, a[1] + (b[1] - a[1]) / 3], [a[0] + 2 * (b[0] - a[0]) / 3, a[1] + 2 * (b[1] - a[1]) / 3], b];
+  const segs = []; let at = V[0];
+  for (let i = 1; i < n - 1; i++) {
+    const la = len(i - 1), lb = len(i), d = [(V[i][0] - V[i - 1][0]) / la, (V[i][1] - V[i - 1][1]) / la], e = [(V[i + 1][0] - V[i][0]) / lb, (V[i + 1][1] - V[i][1]) / lb];
+    const th = Math.acos(Math.max(-1, Math.min(1, d[0] * e[0] + d[1] * e[1])));
+    if (th < 1e-3) continue;
+    // (the straight run out of a port keeps its lead; the runs between share theirs between their two bends)
+    let t = Math.min(i === 1 ? Math.max(la - lead[0], la * 0.3) : la / 2, i === n - 2 ? Math.max(lb - lead[1], lb * 0.3) : lb / 2, CABLE_BENDS), C = null;
+    for (let k = 0; k < 7; k++, t *= 0.7) {
+      const a = [V[i][0] - d[0] * t, V[i][1] - d[1] * t], b = [V[i][0] + e[0] * t, V[i][1] + e[1] * t], q = 4 / 3 * Math.tan(th / 4) * t / Math.tan(th / 2) || t * 0.55, w = Math.min(q, t);
+      C = [a, [a[0] + d[0] * w, a[1] + d[1] * w], [b[0] - e[0] * w, b[1] - e[1] * w], b];
+      const S = cablePoints([C], 12);
+      if (act.every(o => { const m = Math.min(gap.get(o), 3) - 1e-3; return S.every((p, j) => !j || !footCut(o, S[j - 1], p, m)); })) break;
+    }
+    if (Math.hypot(C[0][0] - at[0], C[0][1] - at[1]) > 0.05) segs.push(line(at, C[0])); else C[0] = at;
+    segs.push(C); at = C[3];
+  }
+  segs.push(line(at, V[n - 1]));
+  return segs;
+}
+/* a way round the parts from port a to port b (each { x, y, dx, dy }, the way it points; 0, 0 for a joint's), leaving each
+   straight for its lead (mm); wide: how much further off the parts than usual, so cables that go the same way lie side by
+   side. Cubic segments, or null where there is none (a port shut in, or a way round many times as long); with them what
+   cableMinds needs */
+function cableRound(a, b, feet, { lead = [10, 10], wide = 0 } = {}) {
+  const A = leadEnd(a, lead[0] + 14, feet), B = leadEnd(b, lead[1] + 14, feet), one = (p, q) => { const l = Math.hypot(q[0] - p[0], q[1] - p[1]); return l > 1e-9 ? [(q[0] - p[0]) / l, (q[1] - p[1]) / l] : null; };
+  const pa = [a.x, a.y], pb = [b.x, b.y], da = one(pa, A), db = one(pb, B), most = 4 * Math.hypot(pb[0] - pa[0], pb[1] - pa[1]) + 900;
+  const past = new Set();
+  for (const g of CABLE_GAPS) {
+    // (a part nearer a lead's end than that is kept off by as much as it leaves; one the end is on cannot be)
+    const gap = new Map(); for (const o of feet) { const m = Math.min(g + wide, footOff(o, A) - 0.01, footOff(o, B) - 0.01); if (m > 0) gap.set(o, m); }
+    const all = [...gap.keys()], W = waysPast(A, B, da, db, gap);
+    for (let k = 0; k < 40; k++) {
+      const way = W.way();
+      if (!way) break;
+      const more = all.filter(o => !W.act.includes(o) && way.some((p, i) => i && footCut(o, way[i - 1], p, gap.get(o) - 1e-6)));
+      if (more.length) { for (const o of more) past.add(o); W.add(more); continue; }
+      const P = [...(da ? [pa] : []), ...way, ...(db ? [pb] : [])];
+      if (P.reduce((l, p, i) => l + (i ? Math.hypot(p[0] - P[i - 1][0], p[1] - P[i - 1][1]) : 0), 0) > most) return null;
+      const segs = roundedRun(P, lead, all, gap);
+      if (!cableHits(segs, feet).length) return Object.assign(segs, { run: P, past, off: g + wide + 4 });
+      break;
+    }
+  }
+  return null;
+}
+/* the parts a way round depends on: those it was laid past, and any that stand by it. While these are the same (with its
+   ends) so is the way, whatever moves elsewhere. was: the ones it was laid past, by their keys (o.k) */
+const cableMinds = (way, feet, was) => feet.filter(o => was.has(o.k) || way.run.some((p, i) => i && footCut(o, way.run[i - 1], p, way.off))).map(o => o.k).join(';');
+/* a route as the nodes and handles a hand-made one has (a fibre's path, ta and tb), so it can be pulled about from there */
+function cableNodes(segs) {
+  const n = segs.length, off = (p, q) => [q[0] - p[0], q[1] - p[1]];
+  return { path: segs.slice(1).map((C, i) => ({ x: C[0][0], y: C[0][1], h1: off(C[0], segs[i][2]), h2: off(C[0], C[1]) })),
+    ta: Math.hypot(...off(segs[0][0], segs[0][1])), tb: Math.hypot(...off(segs[n - 1][3], segs[n - 1][2])) };
+}
 /* ==========================================================================
    The experimental features, as every app reads them
    New features start here, off until someone switches them on, then move to beta (a Beta badge on their examples),
@@ -18400,11 +18605,10 @@ function loadProject(data) {
 /* a photodetector as the literature draws it: a semicircle, its flat side the active face towards the light */
 const detR = el => Math.max(el.length / 2 + 1.5, 4);
 
-/* a source's body, in mm on the bench (so it zooms with everything else): its length, and its
-   half-height, a little more than its beam's */
-/* a source's body: a laser module 20 mm long, or a chip's die a millimetre deep, none (a point of light in a device), or a housing at its own size (core/laser-housing.js) */
+/* a source's body, in mm on the bench (so it zooms with everything else): its length and its half-width. A laser module
+   60 mm long and 11 across (as the common tube modules are), or wide enough for a beam wider than 8; or a chip's die a millimetre deep, none (a point of light in a device), or a housing at its own size (core/laser-housing.js) */
 const srcBody = el => laserHoused(el) ? { L: el.bodyL, hw: el.bodyW / 2, housed: true } : el.body === 'none' ? { L: 0.2, hw: Math.max(el.width / 2, 0.3), none: true }
-  : el.body === 'chip' ? { L: 1, hw: Math.max(el.width / 2, 0.5) + 0.5, chip: true } : { L: 20, hw: Math.max(el.width / 2, 2) + 1.5 };
+  : el.body === 'chip' ? { L: 1, hw: Math.max(el.width / 2, 0.5) + 0.5, chip: true } : { L: 60, hw: Math.max(el.width / 2 + 1.5, 5.5) };
 /* A bench as small as it goes without losing anything, for a share link (io/share.js): what serialize() gives, less
    what opening it would put back by itself. serialize() is the one list of what a bench is: a field added there goes
    into a link as it stands unless it is named here, so none can be forgotten (test/node/share-slim.test.mjs). */
@@ -26249,7 +26453,8 @@ function besidePanel(el) {
 /* the Sweeps dock about to open under the bench, or to grow (ui/sweeps-window.js): once the bench has given up the room,
    those of these parts that were in sight and are now under the dock are brought back by the least that shows them,
    smaller only where what is left of the bench cannot hold them at their size; while a sweep plays, nothing moves.
-   'closing': the dock giving the room back, the bench moved or made smaller for it is as it was, if it was left so */
+   'closing': the dock giving the room back, the bench moved or made smaller for it is as it was, if it was left so; 'back':
+   the same, but a bench opened with the dock out is not fitted again */
 let aboveIds = null, dockView = null;                            // { v, was, now }: the view before it was made smaller, and since
 function showAboveDock(ids) { aboveIds = ids; }
 const viewAt = v => ({ cx: v.cx, cy: v.cy, scale: v.scale }), sameView = (a, b) => a.cx === b.cx && a.cy === b.cy && a.scale === b.scale;
@@ -26315,7 +26520,7 @@ function resize() {
   if (v && v !== benchMidView && project !== benchMidOf && r.width < W && Math.abs(benchMid - shutMid()) < 1) benchMidView = v;
   const smaller = dockView && dockView.v === v && ['cx', 'cy', 'scale'].every(k => dockView.now[k] === v[k]) ? dockView : dockView = null;
   const under = Array.isArray(aboveIds) && !V3D.active() && r.height < H && v === benchMidView ? aboveIds.map(getEl).filter(e => e && onTab(e) && sx(e.x) >= 0 && sx(e.x) <= W && sy(e.y) >= 0 && sy(e.y) <= H) : [];
-  const closing = aboveIds === 'closing';
+  const closing = aboveIds === 'closing' || aboveIds === 'back', refit = aboveIds === 'closing';
   if (openFit && !(openFit.v === v && sameView(openFit.now, v))) openFit = null;
   aboveIds = null;
   const beside = besideId && !V3D.active() ? besideId.map(getEl).filter(e => e && onTab(e)) : [], several = beside.length > 1 && r.width < W && v === benchMidView && beside.length === selection().length ? beside.filter(e => sx(e.x) >= 0 && sx(e.x) <= W) : [];
@@ -26340,7 +26545,7 @@ function resize() {
   else if (several.length) besideSeveral(several);
   aboveDock(under, true);
   if (dockView) dockView.now = viewAt(v);
-  if (openFit) { if (closing) fitView(); if (document.getElementById('sweepsDock').hidden) openFit = null; else openFit.now = viewAt(v); }
+  if (openFit) { if (refit) fitView(); if (document.getElementById('sweepsDock').hidden) openFit = null; else openFit.now = viewAt(v); }
   // a window narrowed until none of the bench's parts is left in it (a wide window made a phone's width): the bench is
   // fitted to what there is now, and on a phone the part chosen is brought out from under its sheet
   if (was > 0 && W > 0 && W < was && v) {
@@ -28211,7 +28416,7 @@ function boxRenderPort(el, i) { return hooks.boxPort(el, i) || portWorld(el, i);
    routes do not hang on how the 2D bench happens to be zoomed (unset when a bench opens straight in 3D). */
 // a node's handle as an offset: one left out, or set to null (a script writing a path), is none
 const hnd = v => Array.isArray(v) && v.length === 2 && isFinite(v[0]) && isFinite(v[1]) ? v : [0, 0];
-function fibreSegs(F, endB, minHandle) {
+function plainSegs(F, endB, minHandle) {
   const A = getEl(F.a[0]);
   if (!A) return null;
   const viewPort = boxRenderPort;                     // (a covered box's port is on its side, in 2D and in 3D)
@@ -28233,6 +28438,90 @@ function fibreSegs(F, endB, minHandle) {
     segs.push([P[i], c1, c2, P[i + 1]]);
   }
   return segs;
+}
+/* The route shown, in 2D and 3D: that curve, or, where nobody has set the way by hand (no node, no end pulled, not square)
+   and the curve would run through a part, a mount, a post or its base, a way round them (core/cable-route.js; today's
+   curve where there is none). The way round is worked out from the curve as the 3D view makes it, whatever the zoom, so
+   both views show one route. */
+const FIBRE_HANDLE_3D = 6;               // mm: a route's own handles at their shortest in 3D, whatever the 2D zoom
+function fibreSegs(F, endB, minHandle) {
+  const segs = plainSegs(F, endB, minHandle);
+  if (!segs || endB || !routedAlone(F)) return segs;
+  const base = minHandle === FIBRE_HANDLE_3D ? segs : plainSegs(F, null, FIBRE_HANDLE_3D), round = wayRound(F, base);
+  if (round) return round;
+  // (clear in 3D, but its longer handles on a bench zoomed out swing it through a part: the 3D view's curve then)
+  return round === false && base !== segs && cableHits(segs, partsFeet(getEl(F.a[0]).bench).feet).length ? base : segs;
+}
+const routedAlone = F => !F.wg && F.route !== 'square' && !(F.path && F.path.length) && F.ta == null && F.tb == null;
+/* a route's way round the parts (segments), null when it needs one and there is none, false when its own curve is clear:
+   kept until an end or a part it passes moves */
+const waysKept = new WeakMap();
+let waysMade = 0;                        // (the tests: how many were looked for)
+function wayRound(F, base) {
+  const A = getEl(F.a[0]), B = getEl(F.b[0]), P = partsFeet(A.bench), last = base[base.length - 1];
+  const n = Math.max(0, (project.fibres || []).indexOf(F)) % 4, lead = [plugLead(F, A), plugLead(F, B)], k = [n, ...lead, ...base[0][0], ...base[0][1], ...last[2], ...last[3]].join(), w = waysKept.get(F);
+  if (w && w.k === k && w.v === P.v) { w.at = settledWays; return w.way; }
+  let way = false, by = null, minds = '';
+  if (cableHits(base, P.feet).length) {
+    // (parts have moved, but none it passes)
+    if (w && w.k === k && w.way) {
+      if (cableMinds(w.way, P.feet, w.by) === w.minds) { w.v = P.v; w.at = settledWays; return w.way; }
+      // (one it passes is on the move, dragged or swept, but not into it: laid afresh once things are still)
+      if (!exporting && w.at === settledWays && !cableHits(w.way, P.feet).length) { if (w.seen !== P.v) { w.seen = P.v; settleSoon(); } return w.way; }
+    }
+    waysMade++;
+    way = cableRound(boxRenderPort(A, F.a[1]), boxRenderPort(B, F.b[1]), P.feet, { lead, wide: 2.5 * n });
+    if (way) { by = new Set([...way.past].map(o => o.k)); minds = cableMinds(way, P.feet, by); }
+  }
+  waysKept.set(F, { k, v: P.v, way, by, minds, at: settledWays });
+  return way;
+}
+let settledWays = 0, settleT = 0;
+function settleSoon() { clearTimeout(settleT); settleT = setTimeout(() => { settledWays++; requestRender(); }, 250); }
+/* how far a cable runs straight out of a port before it may bend: a BNC plug's length and a little, or a boot's */
+const plugLead = (F, el) => F.wire && (el.type === 'detector' || el.type === 'source' || ((netFull(el) || {}).style === 'case' && !el.compact) || (el.kind === 'daq' && !el.compact)) ? 33 : 10;
+/* the footprints a tab's cables go round: every part and body shown, a covered box as one. Worked out once for whatever is
+   drawn in one go; v changes when one of them has moved (by a quarter of a millimetre or a tenth of a degree) */
+const FEET = new Map();
+function partsFeet(tab) {
+  let K = FEET.get(tab);
+  if (K && K.now) return K;
+  const feet = [], on = project.elements.filter(e => e.bench === tab && !e.hide3d && !hooks.boxHidden(e));
+  for (const e of on) {
+    if (e.type === 'draw' || e.type === 'link' || e.type === 'pic' || (e.type === 'elec' && e.kind === 'node') || (e.type === 'source' && e.body === 'none')) continue;
+    const o = cableFoot(bodyOutline(e), Math.round(e.x * 4) / 4, Math.round(e.y * 4) / 4, Math.round((e.angle || 0) * 10) / 10 * deg);
+    // (a body others stand on, a breadboard or a table, is no obstacle)
+    if (o && !(e.type === 'stl' && !e.stock && on.filter(q => q !== e && (!e.group || q.group !== e.group) && cableOver(o, [q.x, q.y])).length > 1)) feet.push(o);
+    const own = o && ownBase(e); if (own) feet.push(cableFoot(own, Math.round(e.x * 4) / 4, Math.round(e.y * 4) / 4, Math.round((e.angle || 0) * 10) / 10 * deg));
+  }
+  for (const b of tab === project.tab ? hooks.boxFrames() : []) if (b.covered) feet.push(cableFoot(b.corners.map(q => [q.x, q.y]), 0, 0, 0));
+  for (const o of feet) o.k = [o.x, o.y, o.c, o.s, o.hx, o.hy].map(v => v.toFixed(3)).join();
+  const sig = feet.map(o => o.k).join(';');
+  if (!K || K.sig !== sig) FEET.set(tab, K = { sig, v: K ? K.v + 1 : 0, feet });
+  K.now = true; queueMicrotask(() => { K.now = false; });
+  return K;
+}
+/* the base a detector stands on in 3D when it has no holder of its own: its outline from above, in the detector's frame */
+const OWN_BASES = new Map();
+function ownBase(e) {
+  if (e.type !== 'detector' || (e.mmw && !e.mmw.part) || e.tip || e.roll || holderOf(e)) return null;
+  const opts = { imperial: project.hardware === 'imperial' }, k = holderKey(e, zOf(e), 'post', opts);
+  if (!OWN_BASES.has(k)) {
+    if (OWN_BASES.size > 60) OWN_BASES.clear();
+    let P = null; try { P = holderPieces(e, zOf(e), 'post', opts); } catch (err) { P = null; }
+    const T = ((P || []).find(p => p.piece === 'base') || {}).T, q = [];
+    if (T) for (let i = 0; i < T.length; i += 3) q.push([T[i], T[i + 1]]);
+    const f = q.length ? cableFoot(q, 0, 0, 0) : null;
+    OWN_BASES.set(k, f && [[f.x - f.hx, f.y - f.hy], [f.x + f.hx, f.y + f.hy]]);
+  }
+  return OWN_BASES.get(k);
+}
+/* for the 3D view: changes when the parts its cables go round have */
+const cableFeetKey = tab => (project.fibres || []).length ? partsFeet(tab).v + '.' + settledWays : 0;
+/* a route laid round the parts taken up by hand: its bends made nodes, so it can be pulled about from where it is */
+function takeRoute(F) {
+  const way = routedAlone(F) && wayRound(F, plainSegs(F, null, FIBRE_HANDLE_3D));
+  if (way) Object.assign(F, cableNodes(way));
 }
 /* Square routing (a fibre, wire or waveguide with route 'square', laid as in a schematic program): a
    short straight stub out of each port along its direction, then only horizontal and vertical runs
@@ -28325,6 +28614,7 @@ function fibreNearest(F, px, py) {
    split there (de Casteljau), the neighbours' handles shortened to match */
 function fibreSplit(F, k, t) {
   const segs = fibreSegs(F), [P0, P1, P2, P3] = segs[k];
+  takeRoute(F);
   if (F.route === 'square') {                    // a corner put in where it was taken
     const M = bez(segs[k], t), i = segs[k].span;
     F.path = F.path || [];
@@ -28364,6 +28654,7 @@ function fibreGrip(F, px, py) {
 }
 /* moving a grip to a point on the bench; free (Shift) lets a node's two handles part */
 function moveGrip(F, g, X, Y, free) {
+  if (g.type === 'ta' || g.type === 'tb') takeRoute(F);
   const nodes = F.path || [];
   if (g.type === 'node') { nodes[g.i].x = X; nodes[g.i].y = Y; return; }
   if (g.type === 'h1' || g.type === 'h2') {
@@ -41969,7 +42260,10 @@ const V3D = (() => {
   }
   /* the help shown, and gone again once the view has been turned (hintGo), or 10 s after the first press if it is not (hintSoon);
      a tool's own line stays till the view is turned */
-  function hintShow() { clearTimeout(D.hintT); D.hintT = 0; D.hint.classList.remove('faded'); }
+  // (someone who has turned the view knows how: it is not shown again, and Help \u203a Keyboard and mouse shortcuts has it all)
+  const TURNED = 'jek-3d-turned', hasTurned = () => { try { return !!localStorage.getItem(TURNED); } catch (e) { return false; } };
+  function hintShow() { clearTimeout(D.hintT); D.hintT = 0; D.hint.classList.toggle('faded', !tool && hasTurned()); }
+  function hintTurned() { if (!hasTurned()) { try { localStorage.setItem(TURNED, '1'); } catch (e) { /* shown again next time */ } } hintGo(); }
   function hintGo() { clearTimeout(D.hintT); D.hintT = 0; D.hint.classList.add('faded'); }
   function hintSoon() { if (!D.hintT) D.hintT = setTimeout(() => { D.hintT = 0; if (!tool) hintGo(); }, 10000); }
   /* the switch's state, and the 3D view shown or hidden, for the tab now showing */
@@ -42398,7 +42692,7 @@ const V3D = (() => {
   // (what a part's model shows of its settings: an instrument's figures on its screen, an attenuator's loss on its band, a
   // generator's waveform on its plate)
   const netLook = e => { if (netStyle(e) !== 'case') return e.compact ? [e.wave, !!e.off] : [e.db]; return [JSON.stringify(instrPanel(e, []))]; };
-  const netKey = () => JSON.stringify([project.elements.filter(e => e.bench === project.tab && NET_3D.has(e.type)).map(e => [e.id, e.x, e.y, e.angle, netLook(e)]), hooks.boxFrames().map(b => [b.id, b.covered, b.floor, b.a, b.corners, b.holes, b.ports.map(q => [q.x, q.y])]), (project.fibres || []).map(F => [F.a, F.b, F.path, F.route, F.ta, F.tb]), (selFibre() || {}).id || '']);
+  const netKey = () => JSON.stringify([project.elements.filter(e => e.bench === project.tab && NET_3D.has(e.type)).map(e => [e.id, e.x, e.y, e.angle, netLook(e)]), hooks.boxFrames().map(b => [b.id, b.covered, b.floor, b.a, b.corners, b.holes, b.ports.map(q => [q.x, q.y])]), (project.fibres || []).map(F => [F.a, F.b, F.path, F.route, F.ta, F.tb]), (selFibre() || {}).id || '', cableFeetKey(project.tab)]);
   function sync() {
     init();
     // a tab not yet shown either way opens in 2D (3D, once chosen, stays for the visit; a share link made in 3D opens there)
@@ -43991,7 +44285,6 @@ const V3D = (() => {
      lie on the table (a waveguide stays at its chips' height), rising to each port */
   /* the fibres, cables and waveguides: each tube kept while its route is the same (a sweep's step, a trace, moves none of
      them: made again for each, they cost an orbit its frames), its colour and glow set afresh */
-  const FIBRE_HANDLE_3D = 6;          // mm: a route's own handles at their shortest in 3D, whatever the 2D zoom
   /* A cable's BNC plug where a wire meets a BNC: an instrument's, a detector's or a laser's jack, or an arm of a circuit's
      node, a BNC tee flat on the table (three arms, a cable on each: along it both ways, and out to one side).
      A jack's face is where its barrel starts (its tip 12 mm out); the plug's coupling nut goes over the barrel and the
@@ -46457,8 +46750,8 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
       // let go of a control: it comes back up, and does what it does (unless the pointer slid off it)
       if (d.mode === 'ctl') { const el = getEl(d.C.id), act = el && d.moved < 8; if (!(act && d.C.kind === 'slide')) pressCtl(d.C, false); clickSound(true); if (act) instrAct(el, d.C, d.dir); return; }
       if (d.mode === 'orbit' && d.moved) orbited = { pivot: R.target.clone(), t: performance.now() };
-      if (d.moved >= 5 && (d.mode === 'orbit' || d.mode === 'touch2')) hintGo();
-      if (d.cube) { if (d.moved < 5) { cubeClick(e); hintGo(); } return; }
+      if (d.moved >= 5 && (d.mode === 'orbit' || d.mode === 'touch2')) hintTurned();
+      if (d.cube) { if (d.moved < 5) cubeClick(e); hintTurned(); return; }
       if (d.mode === 'box') { D.box.hidden = true; boxSelect(d.x0, d.y0, e.clientX, e.clientY, e.shiftKey || e.ctrlKey || e.metaKey); return; }
       if ((d.mode === 'grab' || d.mode === 'rot' || d.mode === 'lift' || d.mode === 'axis' || d.mode === 'fibre') && d.started) { changed(); return; }
       if (d.mode === 'fibre') { setSelFibreId(d.F.id); selectOne(null); renderPanel(); requestRender(); return; }
@@ -48909,7 +49202,7 @@ function sourcePanel(el) {
     panel.append(h('h3', null, 'Body'), propTable(el, [
       { name: 'Body', choose: [['module', 'Laser module'], ['head', 'Laser head'], ['tunable', 'Tunable diode laser'], ['hene', 'HeNe tube'], ['chip', 'Chip'], ['none', 'None']], get: () => el.body || 'module',
         set: v => { const H = holderOf(el); if (H && H.bodies.some(b => b.stock) && !holderKind({ ...el, body: v })) setStockHolder(el, '', false); laserSet(el, v); setTimeout(renderPanel); },
-        title: 'How it is drawn and held. A laser module: 20 mm long, in a V-clamp. A laser head, a tunable diode laser or a HeNe tube: a housing at its own size, standing on posts. A chip: a millimetre deep (a VCSEL\u2019s or an LED\u2019s die). None: for a source inside a device modelled round it. The light it gives is the same.' },
+        title: 'How it is drawn and held. A laser module: 60 mm long and 11 mm across, in a V-clamp. A laser head, a tunable diode laser or a HeNe tube: a housing at its own size, standing on posts. A chip: a millimetre deep (a VCSEL\u2019s or an LED\u2019s die). None: for a source inside a device modelled round it. The light it gives is the same.' },
       ...(laserHoused(el) ? [
         { name: 'Length', path: 'bodyL', unit: 'mm' }, { name: el.body === 'hene' ? 'Diameter' : 'Width', path: 'bodyW', unit: 'mm' },
         ...(el.body === 'hene' ? [] : [{ name: 'Height', path: 'bodyH', unit: 'mm' }, { name: 'Beam above its base', path: 'bodyB', unit: 'mm' }]),
@@ -51185,6 +51478,24 @@ const steadyNums = t => t.replace(/-?\d+\.\d+(?:e[+-]?\d+)?/g, m => { const x = 
 /* the trace on show is of the bench as it was, the one for the bench as it is still being worked out (a slow bench's, in the
    background: page/workers.js traceLater): what it has no light of is not dark, it is not known yet */
 const tracing = () => lastTraceKey !== keyInLook();
+/* a reading in words cut to what fits its column: [the short of it, all of it], or null where it fits or is a figure.
+   Its first words, up to the reason they are given ('none: L stops the light\u2026' is 'none'); a figure loses only the arm it is for */
+function readShort(v) {
+  if (typeof v !== 'string' || v.length < 29) return null;
+  const arm = /^([^,]*\d[^,]*), by the (?:arm|stronger arm) /.exec(v), words = arm || /^([^\d:;,(]{2,30}?)(?:[:;,]| \() ?\S/.exec(v);
+  return words ? [words[1].trim(), v.trim()] : null;
+}
+/* a readout's row: its name and its value; a value too long for the column is its short words and a button for the rest
+   (its title, and pressed the line under it), and a note runs the width of the panel */
+function sayRow(name, value, late, open, keep) {
+  const cls = late ? { class: 'rt-late' } : null, cut = name === 'Note' || name === 'The light ends at' ? null : readShort(value);      // (parts' names, in full)
+  if (name === 'Note') return [h('dt', null), h('dd', cls, value)];
+  if (!cut) return [h('dt', null, name), h('dd', cls, value)];
+  const dt = h('dt', { hidden: true }), all = h('dd', { class: 'rt-whole' + (late ? ' rt-late' : ''), hidden: !open }, cut[1]);
+  const why = h('button', { type: 'button', class: 'rt-whybtn', title: cut[1], 'aria-label': name + ': ' + cut[1], 'aria-expanded': String(!!open),
+    onclick: () => { all.hidden = !all.hidden; why.setAttribute('aria-expanded', String(!all.hidden)); keep(!all.hidden); } }, 'i');
+  return [h('dt', null, name), h('dd', cls, h('span', { class: 'rt-said' }, cut[0]), why), dt, all];
+}
 /* the arm a system's figures follow, in words: the splitters its axis met (arms, engines/trace.js firstOrder) and which way
    it went at each; '' where it met none */
 function armSaid(arms) {
@@ -51230,14 +51541,14 @@ function benchReadout() {
   const sent = project.elements.reduce((a, e) => a + (e.type === 'source' && onTab(e) ? Math.max(0, sourceMw(e) || 0) : 0), 0);
   // (where drives move the light, their mean, as the screens read it)
   const mean = C.absorbedMw > 0 ? glassTakes(tab) : undefined, took = mean === undefined || mean === null ? C.absorbedMw : mean;
-  if (sent > 0 && took > 1e-6 * sent) rows.push(['Absorbed in glass', (+(100 * took / sent).toPrecision(3)) + '% of emitted', mean === null]);
+  if (sent > 0 && took > 1e-6 * sent) rows.push(['Absorbed in glass', (+(100 * took / sent).toPrecision(3)) + '%', mean === null]);
   rows.push(...benchRangeRows());
   return [rows, T.truncated ? 'The scene needs more work than one redraw allows, so some rays were cut short. Choose Settings \u203a Draft accuracy, or lower the ray count or the interaction limit.'
     : 'First-order figures come from three thin rays sent in parallel to this tab\u2019s first source, so they describe the system that source sees. ' +
       (S && S.skew && getEl(S.skew) ? 'They are sent in the bench plane: ' + getEl(S.skew).name + (getEl(S.skew).cyl ? ' is a cylinder' : ' is met at an angle') + ', so out of that plane the light focuses at another length. ' : '') +
       (S && S.fnum && S.fan ? 'The f/number and the NA are those of the source\u2019s own spreading light where it comes to its focus. ' : '') +
-      'Each reflection, refraction or pass through a screen counts as one interaction.' +
-      (beams.length ? ' An unpolarised source sends two beams, its s and p halves.' : '') + (C.weak ? ' Settings \u203a Bench settings\u2026 \u203a Follow weak reflections traces the ones not followed.' : '')];
+      'Each reflection, refraction or pass through a screen counts as one interaction. Absorbed in glass is a share of the light emitted.' +
+      (beams.length ? ' An unpolarised source sends two beams, its s and p halves.' : '') + (C.weak ? ' Settings \u203a Bench settings\u2026 \u203a Follow weak reflections traces the ones not followed.' : ''), !T.truncated];       // (true: said only when asked for, updateReadoutsIn)
 }
 /* the row for a part whose light fell below the power floor on its way, and so reads nothing (engines/dark.js), and the words under it */
 const floorRow = el => { const u = underFloor(el);
@@ -51579,14 +51890,15 @@ function updateReadoutsIn(container, el) {
       const v = steadyNums(b), w = Math.max(W.get(keys[i]) || 0, v.length);
       W.set(keys[i], w);
       return [a, v.padStart(w, '\u2007'), late];
-    }), parts[1]];
+    }), ...parts.slice(1)];
   } else box._w = null;
   const sig = JSON.stringify(parts);
   if (sig === box._sig && box.childNodes.length) return;      // each box its own: no rebuilding every frame
   box._sig = sig;
   if (live) box.style.minHeight = Math.max(box.offsetHeight, parseFloat(box.style.minHeight) || 0) + 'px';
-  box.replaceChildren(h('dl', null, ...parts[0].flatMap(([a, b, late]) => [h('dt', null, a), h('dd', late ? { class: 'rt-late' } : null, b)])),
-    h('p', { class: 'note' }, parts[1]));
+  const open = box._open || (box._open = new Set()), keep = (key, on) => { if (on) open.add(key); else open.delete(key); }, keys = rowKeys(parts[0]);
+  box.replaceChildren(h('dl', null, ...parts[0].flatMap(([a, b, late], i) => sayRow(a, b, late, open.has(keys[i]), on => keep(keys[i], on)))),
+    parts[2] ? h('details', { class: 'rt-about', open: open.has(''), ontoggle: e => keep('', e.target.open) }, h('summary', null, 'About these figures'), h('p', { class: 'note' }, parts[1])) : h('p', { class: 'note' }, parts[1]));
 }
 
 /* ---------- An RF lens: what it costs the beam, how well the beam fits it, and whether it prints ----------
@@ -64134,7 +64446,7 @@ function showNotes() {
    Diffracted field, the one in use marked. A press is Settings › Light's own (applyLight), as one Undo step. Where the
    three would run into the benches' tabs, or the bench is narrower than NARROW, the one in use stands alone and opens
    the three above it. An embed has no settings, so no switch. */
-const NARROW = 600;
+const NARROW = 600, SW_TAB = 48;       // (SW_TAB: the Sweeps dock's tab, as wide as in style.css)
 const NAMES = { rays: 'Rays', gauss: 'Gaussian beams', field: 'Diffracted field' };
 let S = null;
 
@@ -64171,7 +64483,14 @@ function fitSwitch() {
   const at = right + own, time = fitTimeView(at, W - tabs - 2 * gap - at, up, fitSwitch);
   S.stage.style.setProperty('--rt-sw', at + time + 'px');
   // (the pointer's x and y stand between, while there is room for them, else over the switches)
-  S.stage.classList.toggle('rt-coordsup', tabs + at + time + 190 > W);
+  // (and the Sweeps dock's tab: in the middle of the bench, or as near it as the room between leaves; over them where there is none)
+  const low = W - tabs - at - time >= SW_TAB + 2 * gap, up2 = tabs + at + time + 190 + (low ? SW_TAB + gap : 0) > W, tab = document.getElementById('btnSweepTab');
+  S.stage.classList.toggle('rt-coordsup', up2);
+  if (tab) {
+    const lo = tabs + gap + SW_TAB / 2, hi = W - at - time - (up2 ? 0 : 190) - gap - SW_TAB / 2;
+    tab.classList.toggle('high', !low);
+    tab.style.setProperty('--sw-at', (low ? Math.max(lo, Math.min(hi, W / 2)) : W / 2) + 'px');
+  }
 }
 /* made at the bench's first drawing, once the 2D / 3D switch it stands beside is there */
 function makeSwitch() {
@@ -94350,7 +94669,7 @@ function wireAutosave() {
 }
 // Generated by build.mjs from news.mjs: what the page shows under Help › What’s new. Do not edit: add an entry in news.mjs.
 const NEWS = [
-  ["1.1","12 October 2026",["The 3D view’s <b>cube</b> takes the theme’s colours, can be dragged to turn the view, and has arrows for 15° at a time and a home button.","<b>Mirrors in 3D</b> look like polished metal, in the colour of their own metal, and clear glass is clearer. Coated and dichroic mirrors keep their coatings’ colours.","The <b>parts bar</b> has one set of drawn icons, the light in each in its palette’s colour, and the page’s own colours are quieter, so that the light on the bench stands out.","Benches with <b>many drives</b> move smoothly. On an ordinary laptop our bench of 24 driven parts is dragged at 21 pictures a second where it was 8, zoomed at 54 where it was 17, and goes on at the same speed however long it plays. A photodiode’s panel opens there in about 0.1 s, where the page stood still for up to half a second.","<b>Sweeping a lock’s cavity mirror</b> takes about half the time and half the memory, and says how long is left from its first step. It could take its tab down.","<b>Play all</b> on a bench with a servo lock and a sweep plays the sweep at its own speed. It went into the lock’s Slow motion, which slowed the sweep hundreds of times.","<b>Pause, then Play</b> on a trapped particle’s sweep goes on with the steps it has. They were worked out again.","In 3D the diffracted field’s <b>colour scale</b> holds still through a drive’s cycle. It was fitted again at every moment.","A photodiode’s <b>Swings</b> with three drives or more give the range the signal reaches, and say “at most” where only a bound is known. A phase modulator alone puts no beat on a photodiode.","The <b>oscilloscope</b> dims a stretch of its trace that is still being worked out.","A detector whose light is <b>being worked out</b> says so, where it could read 0 mW.","<b>Zooming</b> with the pointer near the overview map stays on the pointer: the map gives way to it.","The <b>time view</b> you chose stays when the last drive is taken off and another put on, and each tab keeps its own.","A <b>servo takes out a modulator’s own drive</b> as it does a generator’s: with a unity gain at 9.5 kHz, a tenth of it is left at 1 kHz and three quarters at 10 kHz. The light had the whole of it, and the servo said that it oscillated. Disturbances quicker than the loop’s steps are followed too, up to thirty times its unity gain.","<b>Two colours on one photodiode</b> each give their signal at their own responsivity. The total photocurrent over the total light was used for both, so a 633 nm signal of 897 mV read 794 mV once 532 nm light fell beside it. A fibre photodetector’s photocurrent is worked out colour by colour too.","A <b>quadrant photodiode</b> with light centred on it is read while something drives the light. Its panel said the light was not followed through its drive.","<b>Three modulators or more</b> in one beam each act on it. Past the second in a row, one did nothing, and an AOM or a grating behind three kept only its strongest order.","<b>Two choppers and a modulator</b> in one beam are read by a photodiode, where the panel stayed on “being worked out”.","The <b>Pound-Drever-Hall example in Gaussian beams or Rays</b> says that its loop is solved only in the diffracted field. The page stopped answering there and could take its tab down.","A <b>servo with a high gain</b> holds its light where the loop is stable, and a slow drive beside it leaves the ripple its gain allows. Gains above about 1 a step used to end dark or off the lock, and slow ripples came out up to twice or half their size."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],581],
+  ["1.1","12 October 2026",["The 3D view’s <b>cube</b> takes the theme’s colours, can be dragged to turn the view, and has arrows for 15° at a time and a home button.","<b>Mirrors in 3D</b> look like polished metal, in the colour of their own metal, and clear glass is clearer. Coated and dichroic mirrors keep their coatings’ colours.","The <b>parts bar</b> has one set of drawn icons, the light in each in its palette’s colour, and the page’s own colours are quieter, so that the light on the bench stands out.","Less text on the screen: a reading given in words is cut short, with an <b>i</b> for the rest; the Bench panel’s note is under <b>About these figures</b>; the 3D mouse help goes for good once you have turned the view (Help › Keyboard and mouse shortcuts has it).","A tab on the bench’s bottom edge brings the <b>Sweeps</b> out and puts them away, as the one on its left does the Bench panel. The bench keeps its zoom.","A cable or fibre you have not routed by hand <b>goes round the parts</b>, mounts and bases in its way, in 2D and 3D.","A laser drawn as a <b>module</b> is 60 mm long and 11 mm across, the size of a common one. It was 20 mm long.","Benchtop instruments are <b>150 mm deep</b>, half what they were, so a row of them leaves more of the bench to the optics.","Benches with <b>many drives</b> move smoothly. On an ordinary laptop our bench of 24 driven parts is dragged at 21 pictures a second where it was 8, zoomed at 54 where it was 17, and goes on at the same speed however long it plays. A photodiode’s panel opens there in about 0.1 s, where the page stood still for up to half a second.","<b>Sweeping a lock’s cavity mirror</b> takes about half the time and half the memory, and says how long is left from its first step. It could take its tab down.","<b>Play all</b> on a bench with a servo lock and a sweep plays the sweep at its own speed. It went into the lock’s Slow motion, which slowed the sweep hundreds of times.","<b>Pause, then Play</b> on a trapped particle’s sweep goes on with the steps it has. They were worked out again.","In 3D the diffracted field’s <b>colour scale</b> holds still through a drive’s cycle. It was fitted again at every moment.","A photodiode’s <b>Swings</b> with three drives or more give the range the signal reaches, and say “at most” where only a bound is known. A phase modulator alone puts no beat on a photodiode.","The <b>oscilloscope</b> dims a stretch of its trace that is still being worked out.","A detector whose light is <b>being worked out</b> says so, where it could read 0 mW.","<b>Zooming</b> with the pointer near the overview map stays on the pointer: the map gives way to it.","The <b>time view</b> you chose stays when the last drive is taken off and another put on, and each tab keeps its own.","A <b>servo takes out a modulator’s own drive</b> as it does a generator’s: with a unity gain at 9.5 kHz, a tenth of it is left at 1 kHz and three quarters at 10 kHz. The light had the whole of it, and the servo said that it oscillated. Disturbances quicker than the loop’s steps are followed too, up to thirty times its unity gain.","<b>Two colours on one photodiode</b> each give their signal at their own responsivity. The total photocurrent over the total light was used for both, so a 633 nm signal of 897 mV read 794 mV once 532 nm light fell beside it. A fibre photodetector’s photocurrent is worked out colour by colour too."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],586],
   ["1.0","28 September 2026",["The free edition. An <b>examples gallery</b> with a picture of each bench, and a search.","<b>Guided tours</b>: focus a laser beam, and build a Michelson interferometer, step by step on a tab of their own.","<b>Earlier versions</b> (Open ▾): this browser keeps copies of your project as you work, and before you open something else.","<b>Embed</b> a live bench in a web page or course notes, from the Share link dialog.","A shared link opens with a bar to keep the bench, or go straight back to your own work.","A <b>Cite</b> button, and a licence page.","Short pulses, nonlinear optics, vapour cells and optical traps are no longer beta: each is now checked on the validation page. Polarisation spectroscopy, optical lattices and the gas damping of levitated particles stay in beta until they are checked too.","An <b>Experimental features</b> switch (under the toolbar): new features arrive there, off until you turn them on, before they reach beta.","<b>Photonic circuits</b> (experimental): grating couplers, directional couplers, MMIs, rings, phase shifters and on-chip photodiodes, joined by waveguides on a green palette, with a spectrum view; TE near 1550 nm, checked on the validation page against closed forms and SAX.","A <b>validation page</b> that runs JEKray against published results and independent codes in your browser. Vapour cells now use Alcock et al.’s vapour pressures, which put about 2.5% fewer atoms in a rubidium cell at 50 °C than before."],null,10],
   ["Before 1.0","23–27 September 2026",["Beams split where they cross an element’s edge: the part that misses carries on.","Aberration analysis across the field: Seidel and Zernike terms, spot diagrams, field curvature and distortion, with the chief ray aimed through the stop.","Nonlinear optics (beta): frequency doubling in PPLN and PPKTP, self-phase modulation and solitons in fibre.","Atoms and traps (beta): rubidium, caesium and potassium vapour cells, saturated absorption, Zeeman shifts (DAVLL, Faraday filters, polarisation spectroscopy), dipole traps, lattices, tweezers and levitated particles.","Short pulses (beta): spectral phase through glass, prisms, gratings, chirped mirrors and fibre; compressors and stretchers.","Lasers that settle at their output power; fibre subsystems with PM and multimode fibre and amplifiers.","Higher-order modes (Hermite–Gauss, Laguerre–Gauss, vortices) and SLM masks.","An optimiser over several parameters and goals, and tolerancing.","Tabs of benches joined by link planes; share links; an AI assistant guide; background tracing for big benches."],null,9]
 ];
@@ -94501,15 +94820,9 @@ function showWelcome() {
     h('h3', null, 'Welcome to JEKray'),
     phone ? h('p', { class: 'rt-wdesk' }, 'JEKray is best used on a desktop or laptop: the bench works here, but the designers, plots and shortcuts need a larger screen and a mouse.') : null,
     phone ? remindForm() : null,
-    touch ? h('ul', null,
-      h('li', null, 'Tap + Add, at the top of the bench, to add parts, or pick one from the lists beside it.'),
-      h('li', null, 'Drag a part to move it; drag the blue handle to turn it. Drag the empty bench with one finger to pan, pinch to zoom.'),
-      h('li', null, 'Tap a part for its settings and readings: they open at the bottom, \u2191 makes them taller. Tap the empty bench to close them.'))
-    : h('ul', null,
-      h('li', null, 'Add parts with Add, the first button of the parts rail across the top of the bench (or press A), or from the rail\u2019s own buttons; its switcher changes it between Parts and Draw.'),
-      h('li', null, 'Drag to move, scroll to zoom, right-drag (or middle-drag, or Space-drag) to pan.'),
-      h('li', null, 'Click anything for its settings and readings; right-click for more. The arrow tab on the bench\u2019s left edge brings out the bench\u2019s own settings.'),
-      h('li', null, 'Ctrl+K finds any command, part or example by name; ? lists every shortcut.')),
+    // (two lines to start from; the tour and the shortcuts have the rest)
+    h('p', { class: 'rt-wstart' }, touch ? 'Tap + Add for a part. Drag it to move it, tap it for its settings.' : 'Press A to add a part. Drag it to move it, click it for its settings.', h('br'),
+      touch ? 'Drag the empty bench to pan, pinch to zoom.' : 'Right-drag to pan, scroll to zoom. Press ? for every shortcut.'),
     exerciseInvite(),
     accountOffer('welcome'),
     h('div', { class: 'rt-actions' }, pick, h('button', { class: 'rt-btn', type: 'button', onclick: () => startTour('focus') }, 'Take the tour'),
@@ -95767,7 +96080,7 @@ function swFold(folded) {
 
 /* the dock opened at a tab (or the one it was last on); with a sweep's key (sweepKey), at that sweep's row, or on Scan with it
    as the setting to scan */
-function openSweeps(tab, focus) {
+function openSweeps(tab, focus, still) {      // (still: the bench stays as it is on the screen, whatever the dock covers)
   const P = swPrefs();
   tab = tab || P.tab || 'play';
   if (SW_GATE[tab] && !SW_GATE[tab]()) return;
@@ -95776,7 +96089,8 @@ function openSweeps(tab, focus) {
   if (opening && phoneSheet()) { setPanelClosed(true); renderPanel(); }
   if (opening) { swFilled = new Set(); swSigCheck(); dock.hidden = false; swHeight(P.h || 300); }
   if (dock.classList.contains('rt-folded')) swFold(false);
-  if (opening) swTakesRoom(focus);
+  if (still) showAboveDock(null); else if (opening) swTakesRoom(focus);
+  sweepTabShown();
   if (focus) { swFilled.delete(tab); swSigCheck(); }
   swShow(tab);
   swBusyNow();
@@ -95797,16 +96111,25 @@ function openSweeps(tab, focus) {
 }
 /* a setting's ∿ pressed: its row on Play, or, with the dock open on Scan, the setting to scan there */
 const sweepPressed = key => { const dock = swDock(); openSweeps(!dock.hidden && dock.dataset.tab === 'scan' ? 'scan' : 'play', key); };
-function closeSweeps() {
+function closeSweeps(still) {
   const dock = swDock();
   if (dock.hidden) return;
   dock.hidden = true;
-  showAboveDock('closing');
+  showAboveDock(still === true ? 'back' : 'closing');
+  sweepTabShown();
   // (a study at work stops with it: the bench as it was set)
   if (studyJob) studyJob.stop();
   dock.dispatchEvent(new Event('close'));
 }
 const sweepsOpen = () => !swDock().hidden;
+/* the tab on the bench's bottom edge: the dock brought out, at the tab it was last on, or put away; the bench is not
+   zoomed or moved for it (only what the dock itself made smaller to show a part is put back). Its chevron says which */
+function sweepTabShown() {
+  const tab = document.getElementById('btnSweepTab'), out = sweepsOpen(); if (!tab) return;
+  tab.classList.toggle('open', out); tab.setAttribute('aria-pressed', String(out));
+  tab.title = out ? 'Hide the sweeps' : 'Sweeps: every swept setting, scans, the optimiser and tolerances';
+  tab.setAttribute('aria-label', out ? 'Hide the sweeps' : 'Sweeps');
+}
 
 /* the swept settings changed (a ∿ pressed, a sweep removed, another bench opened) while the dock is open: its tabs
    filled again for the new list, the one in view now and the others when next shown */
@@ -96002,6 +96325,7 @@ function wireSweepsWindow() {
     e.preventDefault();
     swKeep({ h: swHeight(dock.getBoundingClientRect().height + (e.key === 'ArrowUp' ? 24 : -24)) });
   });
+  document.getElementById('btnSweepTab').addEventListener('click', () => { if (sweepsOpen()) closeSweeps(true); else openSweeps('', '', true); });
   document.getElementById('btnSweepsWin').addEventListener('click', () => openSweeps('play'));
   document.getElementById('btnScan').addEventListener('click', () => openSweeps('scan'));
   document.getElementById('swPlayAll').addEventListener('click', playAll);
@@ -100936,6 +101260,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     handleScreen(name) { const q = handlePos(this.byName(name)); return Array.isArray(q) ? q : [q.x, q.y]; },
     portScreen(id, i) { const Q = portWorld(getEl(id), i); return [sx(Q.x), sy(Q.y)]; },
     fibrePoint(id, k, t) { const segs = fibreSegs(project.fibres.find(F => F.id === id)); return toScr(bez(segs[k], t)); },
+    fibreRoute(id) { return fibreSegs(project.fibres.find(F => F.id === id)); },
     fibreMid(id) { const segs = fibreSegs(project.fibres.find(F => F.id === id)); return toScr(bez(segs[Math.floor((segs.length - 1) / 2)], segs.length % 2 ? 0.5 : 1)); },
     // the Gaussian beams' field arriving at a point on a part's face (u across, v up), summed: [s re, s im, p re, p im]
     arrivalE(name, u, v) { const e = [0, 0, 0, 0]; for (const A of faceArrivals(this.byName(name))) { const f = arrivalField(A, u, v); for (let k = 0; k < 4; k++) e[k] += f[k]; } return e; },

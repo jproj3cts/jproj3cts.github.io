@@ -162,7 +162,7 @@ Parts wired to one output move together, as one drive. Each drive is first follo
 
 - Drives that share a period are followed through it.
 - Drives at two frequencies that share no period (1 kHz and 13.71 kHz) are followed through every combination of a moment of one and a moment of the other. The light then has tones at every $$n f_1 + m f_2$$, up to the 99th of each.
-- Drives at three or more such frequencies that all change each other's light are not worked out, and the photodiode's notes say so. Nor are drives that need more than 2048 settings of the bench together.
+- Drives at three or more such frequencies that all change each other's light are not worked out. The first line of the photodiode's panel, and of what is wired after it, names the generators and says what to change: "Not worked out: Generators A, B and C (1000, 1414.2 and 1732.05 Hz) share no period. Give two of them a common one, or turn one off". Nor are drives that need more than 2048 settings of the bench together.
 
 One drive that carries two such frequencies itself, a carrier with its modulation or two generators through a summing junction, is followed the same way from its own table. Noise on drives worked out together moves the light by its slope with each, averaged over the noise at three points; noise multiplied by noise is left out, and the noises of two different outputs are taken as independent.
 

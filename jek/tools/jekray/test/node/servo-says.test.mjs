@@ -297,3 +297,15 @@ test('a photodiode whose light is still being worked out says so, and gives no 0
     const S = pdSignalAll(getEl('pd')); assert.ok(S.pending, JSON.stringify([S.dc, S.Vdc])); assert.ok(S.dc !== 0 && S.Vdc !== 0, 'no 0 put on it');
   } finally { DRV.HERE = HERE; Object.assign(hooks, was); }
 });
+
+test('a mixer whose inputs share no frequency says so, with both; one whose inputs share one says nothing', () => {
+  const gen = (id, f, o) => ({ id, type: 'elec', kind: 'sig', name: id, x: 0, y: 0, angle: 0, wave: 'sine', f, amp: 1, offset: 0, ...o });
+  const says = (a, b) => { loadProject({ format: 'jekray', version: 1, name: 'm', elements: [gen('A', ...a), gen('B', ...b), { id: 'mix', type: 'elec', kind: 'mixer', name: 'Mixer', x: 90, y: 0, angle: 0 }],
+    fibres: [['A', 0, 'mix', 0], ['B', 0, 'mix', 1]].map(([p, i, q, j]) => ({ a: [p, i], b: [q, j], wire: true })) }); return partHeadline(getEl('mix')); };
+  assert.equal(says([25e6], [20e6]), 'Its inputs are at 25 and 20 MHz and share no frequency: nothing at DC');
+  assert.equal(says([25e6, { offset: 1 }], [20e6, { offset: 1 }]), 'Its inputs are at 25 and 20 MHz and share no frequency: its DC is from their DC levels alone');
+  assert.equal(says([20e6], [20e6]), '');
+  // (a square wave has its third harmonic, which a sine at three times its frequency brings down to DC)
+  assert.equal(says([1e6, { wave: 'square' }], [3e6]), '');
+  assert.match(says([1e6, { wave: 'square' }], [2.5e6]), /^Its inputs are at 1 and 2\.5 MHz and share no frequency/);
+});

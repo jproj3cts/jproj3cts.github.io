@@ -16,7 +16,7 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <div class="dx-release">
 <div class="dx-version"><h3 id="version-11">Version 1.1</h3><span>12 October 2026</span></div>
 <details>
-<summary>3D benches, STL models and data export <small>580 changes</small></summary>
+<summary>3D benches, STL models and data export <small>583 changes</small></summary>
 <details>
 <summary>Version highlights</summary>
 <ul>
@@ -31,6 +31,9 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 </ul>
 </details>
 <ul>
+<li><b>Drives that cannot be followed together</b> are named in the first line of the panel, with what to change: “Generators A, B and C (1000, 1414.2 and 1732.05 Hz) share no period. Give two of them a common one, or turn one off.” The panel said it three times over and did not name the generators.</li>
+<li>A <b>mixer</b> whose two inputs share no frequency says so: “Its inputs are at 25 and 20 MHz and share no frequency: nothing at DC”.</li>
+<li>The <b>Pound-Drever-Hall example</b> has one oscillator wired to both its modulator and its mixer, so one setting changes the frequency of both. They were two settings, and changing one ended the lock.</li>
 <li>An <b>electro-optic modulator</b> with a signal wired to it says when its own drive acts too (a new one has 20 MHz), and <b>Turn it off</b> leaves the signal alone.</li>
 <li>A <b>servo says whether it holds</b> in the first line of its panel: “Holding: error 0.4 mV”, “Not holding: at the end of its range”, “Oscillating at 1.4 kHz”. <b>Watch it lock</b>, beside it, plays the lock in Slow motion.</li>
 <li>Benches with <b>many drives</b> move smoothly. On an ordinary laptop our bench of 24 driven parts is dragged at 21 pictures a second where it was 8, zoomed at 54 where it was 17, and goes on at the same speed however long it plays. A photodiode’s panel opens there in about 0.1 s, where the page stood still for up to half a second.</li>
@@ -48,13 +51,13 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <li>A <b>quadrant photodiode</b> with light centred on it is read while something drives the light. Its panel said the light was not followed through its drive.</li>
 <li><b>Three modulators or more</b> in one beam each act on it. Past the second in a row, one did nothing, and an AOM or a grating behind three kept only its strongest order.</li>
 <li><b>Two choppers and a modulator</b> in one beam are read by a photodiode, where the panel stayed on “being worked out”.</li>
+</ul>
+<details>
+<summary>Earlier changes <small>563</small></summary>
+<ul>
 <li>The <b>Pound-Drever-Hall example in Gaussian beams or Rays</b> says that its loop is solved only in the diffracted field. The page stopped answering there and could take its tab down.</li>
 <li>A <b>servo with a high gain</b> holds its light where the loop is stable, and a slow drive beside it leaves the ripple its gain allows. Gains above about 1 a step used to end dark or off the lock, and slow ripples came out up to twice or half their size.</li>
 <li>A <b>Pound-Drever-Hall lock</b> on a cavity is worked out in about half the time.</li>
-</ul>
-<details>
-<summary>Earlier changes <small>560</small></summary>
-<ul>
 <li><b>Coatings</b>: MgF2, SiO2, Al2O3, Ta2O5, TiO2, HfO2 and Nb2O5 have their published index and absorption at every wavelength, on JEKray’s faces and in the Coating designer, where a table of your own film can be pasted too. A stack newly picked on a face uses them; coatings you have keep their fixed indices and their figures.</li>
 <li>The <b>Coating designer</b> has layers you can insert, move, repeat and type in quarter waves; limits of your own, each over its own wavelengths, which the searches aim at and which alone go into the order; a search from several starts; and a V-coat worked out for your glass. Its long searches can be stopped, and the page stays usable meanwhile.</li>
 <li>The Coating designer’s <b>figures</b> are right in cases where they were not: the light let through when it leaves glass for air, the largest and smallest reflectance between the angles and in narrow dips, and the field in the stack for p light at an angle.</li>

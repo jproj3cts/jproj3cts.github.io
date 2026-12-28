@@ -356,7 +356,7 @@ export function pdSignalAll(el) {
   const S = pdSignal(el), E = ELEC.detSignal(el);
   if (!E) return S;
   if (E.pending) return Object.assign({}, S, { pending: true });      // (still being worked out: its 0 is no reading)
-  if (E.refused) return Object.assign({}, S, { notDone: E.cause || E.refused });      // (a drive on the bench not worked out: nor is the light)
+  if (E.refused) return Object.assign({}, S, { notDone: E.cause || E.refused, apart: E.apart });      // (a drive on the bench not worked out: nor is the light)
   const fibre = el.type === 'fcomp' || el.type === 'pic', rd = fibre ? null : detectorReading(el);           // PIC hook: an on-chip photodiode reads as a fibre one
   // (light of several colours: its swings are its own, as the output's are no one number times them)
   const W = manyColours(el) && ELEC.detLight(el), swing = f => { const t = W.tones.find(q => Math.abs(q.f - f) <= 1e-9 * f); return t ? Math.hypot(t.re, t.im) : 0; };

@@ -22955,6 +22955,21 @@ const TESTS = [
     }),
   },
   {
+    name: 'Drives that cannot be followed together are named once in the panel, with what to change (TB-38)',
+    why: 'three-tones: three generators at 1000, 1414.2 and 1732.05 Hz on three modulators that change each other’s light. The first line of the photodiode’s panel names them, and says it once in all of the panel; with the third at 1500 Hz it is gone (1 when so)',
+    want: 1, tol: 0, unit: '',
+    run: () => asReader(async ({ J, D, wait, until }) => {
+      const p = await (await fetch('jekray/test/usersim/files/three-tones.jekray')).json(); J.load(p); await J.settled(20000); J.select('Photodiode');
+      const line = () => (D.querySelector('#panel .rt-headline:not([hidden])') || {}).textContent || '';
+      await until(() => /Generators A, B and C/.test(line())); await wait(400);
+      const said = line(), all = D.querySelector('#panel').textContent, n = (all.match(/share no period|not followed|through them|clipped/gi) || []).length;
+      p.elements.find(e => e.name === 'Generator C').f = 1500; J.load(p); await J.settled(20000); J.select('Photodiode'); await wait(400);
+      const ok = said === 'Not worked out: Generators A, B and C (1000, 1414.2 and 1732.05 Hz) share no period. Give two of them a common one, or turn one off' && n === 1 && !/Not worked out/.test(line());
+      if (!ok) console.warn('together', JSON.stringify({ said, n, then: line(), all: all.slice(0, 900) }));
+      return ok ? 1 : 0;
+    }),
+  },
+  {
     name: 'The scope marks the moments whose loop is not solved yet, as a sweep plays in Slow motion (TB-5)',
     why: 'mixed-drives, its filter swept, Slow motion, the page as a reader has it: while the servo’s loop is worked out for a step the scope’s trace is dimmed there, and said on its axis; the sweep paused and the loop solved, the scope in Normal is not dim (1 when both hold)',
     want: 1, tol: 0, unit: '',

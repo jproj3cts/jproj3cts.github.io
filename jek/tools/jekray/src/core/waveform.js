@@ -93,7 +93,14 @@ const size = t => Math.hypot(t.re, t.im), sizes = T => T.reduce((a, t) => a + si
 const spans = new WeakMap();
 export function spanIs(S, lo, hi, met = true, K = null) { spans.set(S, { lo: Math.min(lo, hi), hi: Math.max(lo, hi), met, K, dc: S.dc, n: S.tones.length }); return S; }
 export function spanOf(S) { const q = spans.get(S); return q && q.dc === S.dc && q.n === S.tones.length ? q : null; }
-export function spanOn(from, to, k = 1, add = 0, met = true) { const q = spanOf(from); return q ? spanIs(to, k * q.lo + add, k * q.hi + add, met && q.met, q.K) : to; }
+/* ---------- a waveform kept beside its signal ----------
+   A clipped signal of frequencies that share no period has more tones than are kept. Its waveform itself goes with it, at the
+   lattice's moments (many-clocks.js), so that the next limit, or a curve the light follows, acts on all of it: { K, get(): the
+   samples, ends(S): how far it goes }. Kept as the ends are, and carried on by the same things */
+const waves = new WeakMap();
+export function waveIs(S, W) { if (W) waves.set(S, { W, dc: S.dc, n: S.tones.length }); return S; }
+export function waveOf(S) { const q = waves.get(S); return q && q.dc === S.dc && q.n === S.tones.length ? q.W : null; }
+export function spanOn(from, to, k = 1, add = 0, met = true) { if (met && waveOf(from)) waveIs(to, waveOf(from).scaled(k, add)); const q = spanOf(from); return q ? spanIs(to, k * q.lo + add, k * q.hi + add, met && q.met, q.K) : to; }
 /* a signal's clocks, those of what made it where they are known (spanIs's K) */
 export const sigClocks = S => { const q = spanOf(S), T = S.tones.filter(t => !t.incoh && t.f > 0); return q && q.K ? q.K : !T.length ? [] : T.length < S.tones.length ? null : clocksFor(T) || clocks3(T); };
 /* S, made of parts (signals) multiplied (mul) or added, less by: where the parts have no moment in common, every corner of their
@@ -282,7 +289,7 @@ function rangeOf(T, bound) {
 const rangesKept = new Map(), KEPT = 80;
 function keyed(S, tag, make) {
   const q = spanOf(S), T = S.tones, k = new Float64Array(5 + 3 * T.length);
-  k[0] = tag; k[1] = S.dc; if (q) { k[2] = q.met ? 2 : 1; k[3] = q.lo; k[4] = q.hi; }
+  k[0] = S.rounded ? -1 - tag : tag; k[1] = S.dc; if (q) { k[2] = q.met ? 2 : 1; k[3] = q.lo; k[4] = q.hi; }
   T.forEach((t, i) => { k[5 + 3 * i] = t.incoh ? -t.f : t.f; k[6 + 3 * i] = t.re; k[7 + 3 * i] = t.im; });
   let h = 17; const w = new Int32Array(k.buffer);
   for (let i = 0; i < w.length; i++) h = Math.imul(h ^ w[i], 16777619) + (h >>> 13) | 0;
@@ -296,9 +303,11 @@ function keyed(S, tag, make) {
 export function sigRange(S) {
   return keyed(S, 0, q => {
     if (q && q.met) return { lo: q.lo, hi: q.hi, mean: S.dc, sure: true };
+    const W = waveOf(S);
+    if (W) { const [a, b] = W.ends(S); return { lo: q ? Math.max(a, q.lo) : a, hi: q ? Math.min(b, q.hi) : b, mean: S.dc, sure: true }; }
     // (a series cut off is drawn without its ringing, but where it is held between ends that are known)
     // (two lasers' beat has no steady phase: it lines up with everything)
-    const beat = sizes(S.tones.filter(t => t.incoh)), [a, b, sure] = rangeOf(S.tones.filter(t => !t.incoh && t.f > 0 && size(t) > 0), !!q && isFinite(q.lo) && isFinite(q.hi));
+    const beat = sizes(S.tones.filter(t => t.incoh)), [a, b, sure] = rangeOf(S.tones.filter(t => !t.incoh && t.f > 0 && size(t) > 0), S.rounded || !!q && isFinite(q.lo) && isFinite(q.hi));
     let lo = S.dc + a - beat, hi = S.dc + b + beat;
     if (q) { lo = Math.max(lo, q.lo); hi = Math.min(hi, q.hi); }
     return { lo, hi, mean: S.dc, sure };
@@ -326,7 +335,8 @@ export function sigEnvelope(S, quick) {
         }
       }
     }
-    const [lo, hi] = [rangeOf(F.filter(t => !t.incoh), false), sizes(F.filter(t => t.incoh))].reduce((r, b) => [r[0] - b, r[1] + b]);
+    const wave = waveOf(S);
+    const [lo, hi] = [wave && !F.some(t => t.incoh) ? wave.part(F) : rangeOf(F.filter(t => !t.incoh), false), sizes(F.filter(t => t.incoh))].reduce((r, b) => [r[0] - b, r[1] + b]);
     return { lo, hi };
   });
   const in2 = (a, b) => [Math.max(R.lo, a), Math.min(R.hi, b)];

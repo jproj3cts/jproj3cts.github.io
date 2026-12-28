@@ -56,3 +56,8 @@ test('a photodiode’s own oscilloscope has it too; its spectrum and its list of
   near(Math.hypot(F.tones[0].re, F.tones[0].im), Math.SQRT1_2, 1e-12); near(F.tones[0].im / F.tones[0].re, -1, 1e-12);
   assert.ok(F.tones[1].incoh); assert.equal(S.tones[0].re, 1); assert.equal(X.scopeBand(S), F, 'kept');
 });
+test('a short pulse keeps its top: 5 ns at 10 MHz comes to (1 − e^(−2πBw)) / (1 − e^(−2πBT)) through one pole', () => {
+  const { ch: [S] } = scope({}, { wave: 'pulse', f: 1e7, duty: 5 }), want = (1 - Math.exp(-2 * Math.PI * 1e8 * 5e-9)) / (1 - Math.exp(-2 * Math.PI * 1e8 * 1e-7));
+  near(m('max', S), want, 0.004, 'its top'); near(m('min', S), 0, 1e-3, 'its foot');
+  near(Math.max(...INST.trace(S, 1e-7, 2001).v), want, 0.004, 'as drawn');
+});

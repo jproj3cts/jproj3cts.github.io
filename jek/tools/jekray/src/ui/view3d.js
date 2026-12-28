@@ -145,7 +145,7 @@ export const V3D = (() => {
       const base = new URL('../assets/vendor/three/', location.href).href;
       const pics = new URL('../assets/vendor/cc0-surfaces/', location.href).href;
       loading = Promise.all([import(base + 'three.module.min.js'), import(base + 'RoomEnvironment.js'), picture(pics + 'brushed-metal.webp'), picture(pics + 'room.webp')])
-        .then(([m, r, metal, rm]) => { T = m; RoomEnv = r.RoomEnvironment; scans = { metal, room: rm }; });
+        .then(([m, r, metal, rm]) => { T = m; RoomEnv = r.RoomEnvironment; SP.spBox.value = new T.Vector4(); SP.tCol.value = new T.Color(); T.MeshStandardMaterial.prototype.onBeforeCompile = inSpace; scans = { metal, room: rm }; });
       loading.catch(() => { loading = null; });
     }
     return loading;
@@ -511,7 +511,7 @@ export const V3D = (() => {
   /* The parts as the table sees them, for its shadows and its soft reflection: each part one plain shape in its colours,
      turned over in the table (z to −z), so that a bench of any size costs the table one simple drawing a part. A shape is
      kept as long as its part is, and only moved with it. */
-  const TWIN = { vertexShader: `uniform vec3 c; varying vec3 vC; varying vec3 vN; varying float vZ;
+  const TWIN = { vertexShader: `uniform vec3 c; uniform vec4 box; varying vec3 vC; varying vec3 vN; varying float vZ;
       #ifdef EACH
         attribute vec3 tint;
       #endif
@@ -519,7 +519,7 @@ export const V3D = (() => {
       #ifdef EACH
         vC *= tint;
       #endif
-      gl_Position = projectionMatrix * viewMatrix * p; }`,
+      gl_Position = box.z > 0.0 ? vec4((p.xy - box.xy) / box.zw * 2.0 - 1.0, 1.0 - 2.0 * vZ / 260.0, 1.0) : projectionMatrix * viewMatrix * p; }`,
     fragmentShader: `uniform float gain; varying vec3 vC; varying vec3 vN; varying float vZ;
       void main() { if (vZ < 0.0) discard; vec3 n = normalize(vN); gl_FragColor = vec4(vC * gain * (0.62 + 0.25 * n.z + 0.45 * max(0.0, dot(n, vec3(-0.19, -0.31, 0.93)))), 1.0); }` };
   function twinOf(g) {
@@ -527,7 +527,7 @@ export const V3D = (() => {
     g.traverse(o => { const m = o.isMesh && !o.isInstancedMesh && o.visible && [].concat(o.material)[0]; if (m && !m.transparent && m.depthWrite !== false && o.geometry.attributes.position) L.push([o, m]); });
     if (!L.length) return null;
     const colour = m => m.color || (m.uniforms && m.uniforms.uC ? new T.Color(...m.uniforms.uC.value.toArray()) : new T.Color(0.5, 0.5, 0.5));
-    const mat = (c, each) => new T.ShaderMaterial({ ...TWIN, side: T.DoubleSide, defines: each ? { EACH: 1 } : {}, uniforms: { c: { value: c }, gain: R.twins.gain } });
+    const mat = (c, each) => new T.ShaderMaterial({ ...TWIN, side: T.DoubleSide, defines: each ? { EACH: 1 } : {}, uniforms: { c: { value: c }, gain: R.twins.gain, box: R.twins.box } });
     let geo, own = false, k;
     if (L.length === 1 && L[0][0] === g) { geo = L[0][0].geometry; k = colour(L[0][1]); }
     else {
@@ -545,7 +545,7 @@ export const V3D = (() => {
     return t;
   }
   function twins() {
-    const W = R.twins || (R.twins = { sc: new T.Scene(), of: new Map(), key: null, gain: { value: 1 }, flip: new T.Matrix4().makeScale(1, 1, -1) });
+    const W = R.twins || (R.twins = { sc: new T.Scene(), of: new Map(), key: null, gain: { value: 1 }, box: { value: new T.Vector4() }, flip: new T.Matrix4().makeScale(1, 1, -1) });
     if (W.key === R.shadowKey) return W;
     W.key = R.shadowKey; W.gain.value = benchLight() ? 1 : 0.7;
     const gone = new Set(W.of.keys());
@@ -574,17 +574,18 @@ export const V3D = (() => {
     const b = R.boardBox, w = b.max.x - b.min.x, h = b.max.y - b.min.y, N = 640;
     if (!R.lit) {
       const rt = type => new T.WebGLRenderTarget(N, N, { type, minFilter: T.LinearFilter, magFilter: T.LinearFilter });
+      const mips = t => { t.texture.generateMipmaps = true; t.texture.minFilter = T.LinearMipmapLinearFilter; return t; };   // (a mirror looks them up wider the further off)
       const full = (uniforms, fragmentShader) => new T.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms, vertexShader: FULL_VS, fragmentShader });
       const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
       const q = new T.Mesh(g), sc = new T.Scene(); q.frustumCulled = false; sc.add(q);
-      R.lit = { low: rt(T.HalfFloatType), high: rt(T.HalfFloatType), a: rt(T.UnsignedByteType), b: rt(T.UnsignedByteType), q, sc, cam: new T.Camera(),
+      R.lit = { low: mips(rt(T.HalfFloatType)), high: mips(rt(T.HalfFloatType)), top: mips(rt(T.UnsignedByteType)), full, a: rt(T.UnsignedByteType), b: rt(T.UnsignedByteType), q, sc, cam: new T.Camera(),
         z: new T.ShaderMaterial({ side: T.DoubleSide, uniforms: { box: { value: new T.Vector4() }, up: { value: 0 } },
           vertexShader: `uniform vec4 box; uniform float up; varying float z; void main() { vec4 p = modelMatrix * vec4(position, 1.0); z = -p.z; float d = z / ${LIT_Z.toFixed(1)}; gl_Position = vec4((p.xy - box.xy) / box.zw * 2.0 - 1.0, (up > 0.5 ? 1.0 - d : d) * 2.0 - 1.0, 1.0); }`,
           fragmentShader: 'varying float z; void main() { gl_FragColor = vec4(max(z, 0.01), 0.0, 0.0, 1.0); }' }),
         rays: full({ lo: { value: null }, hi: { value: null }, size: { value: new T.Vector2() }, sun: { value: new T.Vector2() }, zt: { value: 1 } }, `uniform sampler2D lo, hi; uniform vec2 size, sun; uniform float zt; varying vec2 u;
           float open(vec2 s, float j) {                        // s: how far across a line goes for each mm up
             float dz = zt / 26.0;
-            for (int i = 0; i < 26; i++) { float z = (float(i) + j) * dz; vec2 q = u + s * z / size; if (q.x < 0.0 || q.y < 0.0 || q.x > 1.0 || q.y > 1.0) return 1.0; float a = texture2D(lo, q).r, b = texture2D(hi, q).r; if (b > 0.0 && z + dz > a && z < b) return 0.0; }
+            for (int i = 0; i < 26; i++) { float z = (float(i) + j) * dz; vec2 q = u + s * z / size; if (q.x < 0.0 || q.y < 0.0 || q.x > 1.0 || q.y > 1.0) return 1.0; float a = textureLod(lo, q, 0.0).r, b = textureLod(hi, q, 0.0).r; if (b > 0.0 && z + dz > a && z < b) return 0.0; }
             return 1.0;
           }
           void main() {
@@ -601,11 +602,102 @@ export const V3D = (() => {
       L.z.uniforms.box.value.set(b.min.x, b.min.y, w, h); W.sc.overrideMaterial = L.z; gl.setClearColor(0, 0);
       for (const [to, up] of [[L.high, 1], [L.low, 0]]) { L.z.uniforms.up.value = up; gl.setRenderTarget(to); gl.clear(); gl.render(W.sc, R.camera); }
       W.sc.overrideMaterial = null;
+      W.box.value.set(b.min.x, b.min.y, w, h); gl.setRenderTarget(L.top); gl.clear(); gl.render(W.sc, R.camera); W.box.value.set(0, 0, 0, 0);
       const U = L.rays.uniforms, V = L.soft.uniforms, go = (m, to) => { L.q.material = m; gl.setRenderTarget(to); gl.render(L.sc, L.cam); };
       U.lo.value = L.low.texture; U.hi.value = L.high.texture; U.size.value.set(w, h); U.sun.value.set(sun.x / sun.z, sun.y / sun.z); U.zt.value = Math.min(LIT_Z, Math.max(20, R.content ? R.content.max.z : 120));
       go(L.rays, L.a); V.t.value = L.a.texture; V.d.value.set(1 / N, 0); go(L.soft, L.b); V.t.value = L.b.texture; V.d.value.set(0, 1 / N); go(L.soft, L.a);
+      SP.spBox.value.set(b.min.x, b.min.y, w, h); SP.spZ.value = U.zt.value; SP.lo.value = L.low.texture; SP.hi.value = L.high.texture; SP.tLit.value = L.a.texture; SP.topC.value = L.top.texture;
+      SP.tCol.value.setScalar(benchLight() ? 0.5 : 0.28); litSpace(go, L.full);
     });
-    BU.tC.value = L.a.texture; BU.uB.value = new T.Vector4(b.min.x, b.min.y, w, h);
+    BU.tC.value = L.a.texture; BU.uB.value = SP.spBox.value;
+  }
+  /* The light in the space round the parts, so that they shade one another and are lit by the table: at points through the
+     space over the table (SP_N across, SP_K levels up), how bright it is each way (±x, ±y, up, down), by lines out from each,
+     stopped by the parts, lit by the table where they come down on it, by the room where they get away. Made with the
+     table's shadows, when the parts move; a part's shading looks it up where it is, so it holds still as the view turns. */
+  const SP_N = 128, SP_K = 16, SP_IN = `uniform sampler2D lo, hi; uniform vec4 spBox;
+    bool spIn(vec3 p) { vec2 q = (p.xy - spBox.xy) / spBox.zw; if (q.x < 0.0 || q.y < 0.0 || q.x > 1.0 || q.y > 1.0) return false; float b = textureLod(hi, q, 0.0).r; return b > 0.0 && p.z < b && p.z > textureLod(lo, q, 0.0).r; }`;
+  const SP = { spA: { value: null }, spB: { value: null }, spBox: { value: null }, spZ: { value: 1 }, lo: { value: null }, hi: { value: null }, topC: { value: null }, tLit: { value: null }, tCol: { value: null } };
+  function litSpace(go, full) {
+    const L = R.lit;
+    if (!L.sA) {
+      const rt = () => new T.WebGLRenderTarget(4 * SP_N, 4 * SP_N, { minFilter: T.LinearFilter, magFilter: T.LinearFilter, depthBuffer: false });
+      L.sA = rt(); L.sB = rt();
+      L.space = full({ lo: SP.lo, hi: SP.hi, spBox: SP.spBox, spZ: SP.spZ, tLit: SP.tLit, half_: { value: 0 } }, SP_IN + `
+        uniform sampler2D tLit; uniform float spZ, half_; varying vec2 u;
+        void main() {
+          vec2 c = floor(u * 4.0), q = fract(u * 4.0); vec3 p = vec3(spBox.xy + q * spBox.zw, (c.x + 4.0 * c.y) * spZ / ${(16 - 1).toFixed(1)} + 0.3);
+          bool in0 = spIn(p); vec4 a = vec4(0.0), w = vec4(1e-4);
+          float n = 6.2831853 * fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
+          for (int i = 0; i < 24; i++) {
+            float z = 1.0 - (float(i) + 0.5) / 12.0, t = 2.399963 * float(i) + n, s = sqrt(1.0 - z * z), l = 2.5, v = 1.0; vec3 d = vec3(s * cos(t), s * sin(t), z); bool inside = in0;
+            for (int j = 0; j < 11; j++) {
+              vec3 x = p + d * l;
+              if (x.z < 0.0) { vec2 k = ((p + d * (p.z / -d.z)).xy - spBox.xy) / spBox.zw; if (k.x > 0.0 && k.y > 0.0 && k.x < 1.0 && k.y < 1.0) { vec2 g = texture2D(tLit, k).rg; v = 0.8 * (0.42 + 0.58 * g.x) * (0.25 + 0.75 * g.y); } break; }
+              bool h = spIn(x); if (h && !inside) { v = 0.05; break; } if (!h) inside = false;
+              l *= 1.42;
+            }
+            vec4 f = half_ < 0.5 ? vec4(d.x, -d.x, d.y, -d.y) : vec4(d.z, -d.z, 0.0, 0.0); f = max(f, 0.0); f *= f; a += f * v; w += f;
+          }
+          gl_FragColor = a / w;
+        }`);
+    }
+    L.space.uniforms.half_.value = 0; go(L.space, L.sA); L.space.uniforms.half_.value = 1; go(L.space, L.sB);
+    SP.spA.value = L.sA.texture; SP.spB.value = L.sB.texture;
+  }
+  /* a part's shading, its room's light and reflections dimmed or brightened by that (every standard material's, given as
+     three.js compiles it) */
+  const SP_VARY = 'varying vec3 vSpP;\n';
+  function spaceVary(sh) {
+    if (sh.vertexShader.includes('vSpP')) return;
+    sh.vertexShader = SP_VARY + sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+      { vec4 q = vec4(transformed, 1.0);
+      #ifdef USE_INSTANCING
+        q = instanceMatrix * q;
+      #endif
+      vSpP = (modelMatrix * q).xyz; }`);
+  }
+  function inSpace(sh) {
+    Object.assign(sh.uniforms, { spA: SP.spA, spB: SP.spB, spBox: SP.spBox, spZ: SP.spZ });
+    spaceVary(sh);
+    sh.fragmentShader = SP_VARY + `uniform sampler2D spA, spB; uniform vec4 spBox; uniform float spZ;
+      float spLook(vec4 a, vec2 b, vec3 d) { vec3 s = d * d; return (d.x > 0.0 ? a.x : a.y) * s.x + (d.y > 0.0 ? a.z : a.w) * s.y + (d.z > 0.0 ? b.x : b.y) * s.z; }
+      ` + sh.fragmentShader.replace('#include <aomap_fragment>', `#include <aomap_fragment>
+      { vec3 n = normalize((vec4(normal, 0.0) * viewMatrix).xyz), v = normalize(vSpP - cameraPosition), p = vSpP + 3.0 * n; vec2 q = (p.xy - spBox.xy) / spBox.zw;
+        if (spBox.z > 0.0 && q.x > 0.0 && q.y > 0.0 && q.x < 1.0 && q.y < 1.0) {
+          q = clamp(q, ${(0.5 / SP_N).toFixed(5)}, ${(1 - 0.5 / SP_N).toFixed(5)}); float k = clamp(p.z / spZ, 0.0, 1.0) * ${(SP_K - 1).toFixed(1)}, k0 = min(floor(k), ${(SP_K - 2).toFixed(1)}), f = k - k0;
+          vec2 a0 = (vec2(mod(k0, 4.0), floor(k0 / 4.0)) + q) / 4.0, a1 = (vec2(mod(k0 + 1.0, 4.0), floor((k0 + 1.0) / 4.0)) + q) / 4.0;
+          vec4 A = mix(texture2D(spA, a0), texture2D(spA, a1), f); vec2 B = mix(texture2D(spB, a0).rg, texture2D(spB, a1).rg, f);
+          float o = spLook(A, B, n), m = spLook(A, B, reflect(v, n));
+          reflectedLight.indirectDiffuse *= o; reflectedLight.indirectSpecular *= 0.2 + 1.05 * m; reflectedLight.directDiffuse *= 0.45 + 0.55 * o; reflectedLight.directSpecular *= 0.3 + 0.7 * m;
+        } }`);
+  }
+  /* a metal mirror's face: the room, and a blurred hint of the bench in it: a few lines from each point the way it reflects,
+     to the parts (the colour of their tops) or the table they come to first */
+  function silvered(rgb) {
+    const m = inRoom(new T.MeshStandardMaterial({ color: new T.Color(...rgb), metalness: 1, roughness: 0.2, side: T.DoubleSide, envMapIntensity: 1.2 }));
+    m.customProgramCacheKey = () => 'silvered';
+    m.onBeforeCompile = sh => {
+      Object.assign(sh.uniforms, { spBox: SP.spBox, lo: SP.lo, hi: SP.hi, topC: SP.topC, tLit: SP.tLit, tCol: SP.tCol });
+      spaceVary(sh);
+      sh.fragmentShader = SP_VARY + SP_IN + 'uniform sampler2D topC, tLit; uniform vec3 tCol;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', `
+        if (spBox.z > 0.0) { vec3 n = normalize((vec4(normal, 0.0) * viewMatrix).xyz), d = reflect(normalize(vSpP - cameraPosition), n), p = vSpP + n, c = vec3(0.0); float a = 0.0, l = 3.0;
+          float texel = max(spBox.z, spBox.w) / 640.0;
+          for (int j = 0; j < 40 && a < 0.98; j++) {
+            vec3 x = p + d * l; float w = 1.5 + 0.07 * l, st = 1.5 + 0.09 * l; vec2 k = (x.xy - spBox.xy) / spBox.zw;
+            if (x.z < 0.0) { l = p.z / -d.z; k = ((p + d * l).xy - spBox.xy) / spBox.zw; w = 1.5 + 0.07 * l; }        // (where it comes down on the table)
+            float on = smoothstep(0.0, 1.0, 0.5 + 0.5 * min(min(k.x, 1.0 - k.x) * spBox.z, min(k.y, 1.0 - k.y) * spBox.w) / w);
+            if (x.z < 0.0) { vec2 g = textureLod(tLit, clamp(k, 0.0, 1.0), 0.0).rg; float q = on * (1.0 - a); c += q * tCol * (0.42 + 0.58 * g.x) * (0.25 + 0.75 * g.y); a += q; break; }
+            if (on <= 0.0) break;
+            float lod = max(0.0, log2(w / texel)); vec4 t = textureLod(topC, k, lod); float o = 0.0;
+            if (t.a > 0.01) { float h1 = textureLod(hi, k, lod).r / t.a, h0 = textureLod(lo, k, lod).r / t.a; o = t.a * on * clamp((h1 - x.z) / w + 0.5, 0.0, 1.0) * clamp((x.z - h0) / w + 0.5, 0.0, 1.0); }
+            { float q = smoothstep(6.0, 30.0, l) * (1.0 - pow(1.0 - min(o, 0.99), st / w)) * (1.0 - a); c += q * t.rgb / max(t.a, 0.01); a += q; }     // (its own mount, close by, left out)
+            l += st;
+          }
+          outgoingLight = outgoingLight * (1.0 - a) + c * material.specularColor; }
+        #include <opaque_fragment>`);
+    };
+    return m;
   }
   /* the parts mirrored in the table, half size, blurred where the table is drawn */
   function mirrored() {
@@ -748,7 +840,7 @@ export const V3D = (() => {
     settleDown();
     particleSizes(camera);
     spreadNames(camera);
-    nearPlane(); volPass(); if (benchHoles()) { litTable(); mirrored(); }
+    nearPlane(); volPass(); litTable(); if (benchHoles()) mirrored();
     // (no ambient occlusion: it darkened corners only once the view stood still, so the picture changed as it stopped)
     gl.render(scene, camera);
     // a tool's own overlay kept with the picture (as the view turns)
@@ -950,11 +1042,12 @@ export const V3D = (() => {
       return mix(mix(mix(grHash(i), grHash(i + vec3(1, 0, 0)), f.x), mix(grHash(i + vec3(0, 1, 0)), grHash(i + vec3(1, 1, 0)), f.x), f.y),
                  mix(mix(grHash(i + vec3(0, 0, 1)), grHash(i + vec3(1, 0, 1)), f.x), mix(grHash(i + vec3(0, 1, 1)), grHash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
     }`;
-  const GRAIN = { blast: { cell: 0.09, along: 1, tip: 0.22, mottle: 0.1, rough: 0.12, glint: 1 }, ground: { cell: 0.06, along: 0.12, tip: 0.05, mottle: 0.03, rough: 0.12 } };
+  const GRAIN = { blast: { cell: 0.09, along: 1, tip: 0.22, mottle: 0.1, rough: 0.12, glint: 1, edge: 0.075 }, ground: { cell: 0.06, along: 0.12, tip: 0.05, mottle: 0.03, rough: 0.12 } };
   function grain(m, kind, axis = 2) {
     const G = GRAIN[kind], f = v => v.toFixed(4), st = [1, 1, 1]; st[axis] = G.along;
     m.customProgramCacheKey = () => 'grain-' + kind + axis;
     m.onBeforeCompile = sh => {
+      inSpace(sh);
       sh.vertexShader = 'varying vec3 vGrainP;\n' + sh.vertexShader.replace('#include <begin_vertex>',
         '#include <begin_vertex>\n  vGrainP = position * vec3(length(modelMatrix[0].xyz), length(modelMatrix[1].xyz), length(modelMatrix[2].xyz));');
       const q = `(vGrainP * vec3(${st.map(f).join(', ')}) / ${f(G.cell)})`;
@@ -962,9 +1055,11 @@ export const V3D = (() => {
         .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
           vec3 grQ = ${q};
           float grFade = 1.0 - smoothstep(0.25, 0.8, length(fwidth(grQ)));
+          float edgeW = length(fwidth(vGrainP)), edge = smoothstep(0.7, 1.8, length(fwidth(normalize(vNormal))) / max(edgeW, 1e-4)) * (1.0 - smoothstep(0.35, 1.1, edgeW));   // (an edge broken over: the surface turning within a chamfer's width; faded once that is under a pixel)
           float grLow = grNoise(vGrainP / 2.5);
           diffuseColor.rgb *= 1.0 + ${f(G.mottle)} * (grLow - 0.5);
-          roughnessFactor = clamp(roughnessFactor * (1.0 + ${f(G.rough)} * grFade * (grNoise(grQ * 0.5) - 0.5) * 2.0), 0.04, 1.0);`)
+          roughnessFactor = clamp(roughnessFactor * (1.0 + ${f(G.rough)} * grFade * (grNoise(grQ * 0.5) - 0.5) * 2.0), 0.04, 1.0);${G.edge ? `
+          roughnessFactor *= 1.0 - 0.3 * edge; diffuseColor.rgb += ${f(G.edge)} * edge * (0.7 + 0.6 * grLow);` : ''}`)
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
           vec3 grN = vec3(grNoise(grQ), grNoise(grQ + 17.3), grNoise(grQ + 41.7)) - 0.5;
           normal = normalize(normal + ${f(G.tip)} * grFade * (grN - dot(grN, normal) * normal));`);
@@ -2795,14 +2890,14 @@ export const V3D = (() => {
         const up = s.zr > 0 ? s.zr / s.semi : 1;            // an elliptical one: as high as it is
         // a coated mirror: a metal film in the colour it reflects; a dielectric one glass with its coating's colour on its face
         if (mirrorCoated(el)) {
-          if (coatOpaque(el.coat)) { const c = spectrumRgb(nm => lookR(el.coat, MIRROR_SUB, nm, 1)), mm = sheenMat(c, s.semi); add(...sagSolid(sg, s.semi, lo - t, false, mm, mat.ground(), up)); return g; }
+          if (coatOpaque(el.coat)) { const c = spectrumRgb(nm => lookR(el.coat, MIRROR_SUB, nm, 1)), mm = silvered(c); add(...sagSolid(sg, s.semi, lo - t, false, mm, mat.ground(), up)); return g; }
           add(...sagSolid(sg, s.semi, lo - t, false, mat.glass(), mat.ground(), up));
           const look = coatLook(el.coat, MIRROR_SUB);
           if (look) { const f = sagSolid(sg, s.semi, lo - t, false, coatMat(look), coatMat(look), up)[0]; f.renderOrder = 2; f.userData.texs = [f.material.uniforms.uT.value]; add(f); }
           return g;
         }
         if (el.metal && RF_METALS[el.metal]) { const mm = mat.metal(MC[el.metal] || 0xd9dde2, el.metal === 'steel' ? 0.3 : 0.18); add(...sagSolid(sg, s.semi, lo - t, false, mm, mm, up)); return g; }
-        add(...sagSolid(sg, s.semi, lo - t, false, R0 ? inRoom(new T.MeshStandardMaterial({ color: new T.Color(...metalRgb('Ag')), metalness: 1, roughness: 0.04, side: T.DoubleSide, envMapIntensity: 1.2 })) : Object.assign(mat.metal(0xd8e4ea, 0.05), { transparent: true, opacity: 0.35 + 0.55 * el.reflect / 100 }), mat.ground(), up));
+        add(...sagSolid(sg, s.semi, lo - t, false, R0 ? silvered(metalRgb('Ag')) : Object.assign(mat.metal(0xd8e4ea, 0.05), { transparent: true, opacity: 0.35 + 0.55 * el.reflect / 100 }), mat.ground(), up));
         return g;
       }
       case 'particle': add(particle3(el)); return g;          // the sign alone: it has no body
@@ -3020,7 +3115,7 @@ export const V3D = (() => {
         const sc = el.scale || 1, P = new Float32Array(9 * M.n);
         for (let i = 0; i < P.length; i++) P[i] = M.T[i] * sc;
         const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(P, 3));
-        const N = M.n <= 150000 ? creasedNormals(P) : null;                      // (a very large body: each triangle flat, as before)
+        const N = M.n <= 150000 ? creasedNormals(P, !!el.stock) : null;                      // (a very large body: each triangle flat, as before)
         if (N) geo.setAttribute('normal', new T.BufferAttribute(N, 3)); else geo.computeVertexNormals();
         // a clear one as glass, tinted by its colour
         if (el.material) { add(mesh(geo, mat.glass(el.colour && el.colour !== '#8a8f96' ? el.colour : 0xa9d8e6, 0.3))); return g; }
@@ -3082,7 +3177,11 @@ export const V3D = (() => {
   /* A body's normals, for its shading: at each corner of each triangle, the triangles round that point that turn less
      than 40 degrees from this one are averaged (by their area), so a round surface made of flat strips is shaded as
      round, and an edge sharper than that stays an edge. P: the triangles' corners, nine numbers each. */
-  function creasedNormals(P) {
+  /* (soft: a machined part's, its edges broken by a narrow chamfer (core/holders.js). A strip as wide as those are (BEVEL) takes, at each
+     side, the way the wide face beside it faces, and turns from the one to the other across it: shaded as an edge rounded
+     over, it catches a line of light whichever way it is seen; the wide faces stay flat up to it) */
+  const BEVEL = 0.4 * Math.SQRT2;
+  function creasedNormals(P, soft) {
     const n = P.length / 9, F = new Float32Array(3 * n), N = new Float32Array(P.length), at = new Map(), cosMax = Math.cos(40 * Math.PI / 180);
     let lo = Infinity, hi = -Infinity; for (let i = 0; i < P.length; i++) { if (P[i] < lo) lo = P[i]; if (P[i] > hi) hi = P[i]; }
     const q = 1e5 / Math.max(1e-9, hi - lo), key = i => Math.round((P[i] - lo) * q) + ',' + Math.round((P[i + 1] - lo) * q) + ',' + Math.round((P[i + 2] - lo) * q);
@@ -3092,13 +3191,14 @@ export const V3D = (() => {
       for (let c = 0; c < 3; c++) { const k = key(i + 3 * c); let l = at.get(k); if (!l) at.set(k, l = []); l.push(f); }
     }
     const len = f => Math.hypot(F[3 * f], F[3 * f + 1], F[3 * f + 2]);
+    const thin = soft && Uint8Array.from({ length: n }, (_, f) => { const e = (a, b) => Math.hypot(P[9 * f + a] - P[9 * f + b], P[9 * f + a + 1] - P[9 * f + b + 1], P[9 * f + a + 2] - P[9 * f + b + 2]); const L = [e(0, 3), e(3, 6), e(6, 0)]; return L.some(l => Math.abs(l - BEVEL) < 0.01) && len(f) / Math.max(1e-9, ...L) < BEVEL + 0.02 ? 1 : 0; }), cosThin = Math.cos(75 * Math.PI / 180);
     for (let f = 0; f < n; f++) {
       const lf = len(f);
       for (let c = 0; c < 3; c++) {
         let x = 0, y = 0, z = 0;
         for (const g of at.get(key(9 * f + 3 * c))) {
           const lg = len(g), d = F[3 * f] * F[3 * g] + F[3 * f + 1] * F[3 * g + 1] + F[3 * f + 2] * F[3 * g + 2];
-          if (g === f || (lf > 0 && lg > 0 && d >= cosMax * lf * lg)) { x += F[3 * g]; y += F[3 * g + 1]; z += F[3 * g + 2]; }
+          if (g === f || (lf > 0 && lg > 0 && d >= (soft && thin[f] ? cosThin : cosMax) * lf * lg && !(soft && !thin[f] && thin[g] && d < 0.94 * lf * lg))) { x += F[3 * g]; y += F[3 * g + 1]; z += F[3 * g + 2]; }
         }
         const l = Math.hypot(x, y, z) || 1, o = 9 * f + 3 * c;
         N[o] = x / l; N[o + 1] = y / l; N[o + 2] = z / l;

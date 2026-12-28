@@ -15,9 +15,6 @@ How to keep it:
 
 ## In progress
 
-- **Faster checks on GitHub** (owner, 27 Dec 2026; branch `claude/faster-tests`). JEKray's Node, browser and cloud tests are shared
-  out over machines (`jek/tools/jekray/test/ci-parts.mjs`, `.github/workflows/tests.yml`); the same tests, and `jekray` is still the
-  required check. Left: the owner's look at the timing, then a pull request.
 - **Partner programme** (owner, 27 Dec 2026; branch `claude/partners`). People with an audience link to JEKray and are paid a share of
   the subscriptions through their link: `jek-api/src/partners.js`, `jek/partners.html`, `jek/partner-terms.html`. Built and tested
   against a stand-in for Stripe. The API was deployed with it off on 27 Dec 2026; `PARTNERS_ON` is "1" from the branch

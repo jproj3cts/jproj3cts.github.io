@@ -18,7 +18,7 @@ Several people work on this repository, each with their own Claude sessions. The
 - Before a pull request is merged, merge `origin/main` into the branch (never rebase or force-push a shared branch),
   rebuild, re-run the full suite, and report the counts in the pull request.
 - CI (`.github/workflows/tests.yml`) runs the build/docs checks, the Node and browser suites and the API tests on pushes to
-  `main` and `claude/**` and on every pull request (~7 min). Still run the suites locally before pushing.
+  `main` and `claude/**` and on every pull request, with JEKray's tests shared out over machines (`test/ci-parts.mjs`). Still run the suites locally before pushing.
 - **Commit as the person whose session it is.** Before the first commit of a session, set `git config user.name` and
   `git config user.email` to that person's own GitHub name and noreply address (the owner's: `jproj3cts`,
   `114860885+jproj3cts@users.noreply.github.com`). Never commit under someone else's name. Commit messages carry no
@@ -255,6 +255,7 @@ new sections with `propTable`. When adding to a panel:
 ## Running the tests (from `jek/tools/jekray`)
 - `node test/run.mjs` — what the working tree touches; `--areas fibre,io`; `--full` (everything, ~7 min, Node + the
   browser suite in Playwright; Chromium is at `/opt/pw-browsers/chromium`). Every fifth run is made a full one.
+  `--full --part 2/4` is one of CI's shares, weighed by `test/weights.json` (a new test needs no entry).
 - `node --test test/node/<file>.test.mjs` for one file. `build.test.mjs` fails until the page is rebuilt.
 - `jek-api`: `npm test` (vitest, Workers pool). Deploy is manual: `npm run migrate:remote`, then `npm run deploy`.
   A change that needs a new secret or migration (e.g. signed packs) goes: migrate → secret → deploy the API → then the

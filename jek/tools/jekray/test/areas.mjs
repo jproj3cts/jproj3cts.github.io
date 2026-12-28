@@ -110,7 +110,7 @@ export const AREAS = {
     src: ['src/state/elements.js', 'src/state/project.js', 'src/state/params.js', 'src/state/tabs.js', 'src/parts/registry.js', 'src/ui/parts/registry.js', 'src/ui/boot.js',
       'src/core/constants.js', 'src/core/hooks.js', '../shared/core/runtime.js', '../shared/core/limits.js', '../shared/core/exp-list.js', '../shared/core/app-hooks.js', '../shared/io/account.js',
       '../shared/ui/dom.js', '../shared/io/usage.js', 'style.css', '../shared/core/numeric.js', '../shared/test/numeric.test.mjs', '../shared/worker/shim.js', '../shared/test/worker-shim.test.mjs',
-      '../shared/base.css', '../shared/build.mjs', '../shared/lint.mjs', '../shared/vendor/', '../jekray-tests.html', 'test/areas.mjs', 'test/direct.mjs', 'test/run.mjs'],
+      '../shared/base.css', '../shared/build.mjs', '../shared/lint.mjs', '../shared/vendor/', '../jekray-tests.html', 'test/areas.mjs', 'test/ci-parts.mjs', 'test/weights.json', 'test/direct.mjs', 'test/run.mjs'],
     node: ['*'],
     browser: ['*'],
   },

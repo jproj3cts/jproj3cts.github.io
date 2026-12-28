@@ -29,7 +29,7 @@ from $$t = 0$$, where every generator's cycle starts. Round it is a band of $$\p
 
 ### Roll
 
-Roll shows the level recorded as a parameter sweep plays, over the last span of the sweep's clock (10 s on auto). Slow changes, a mirror scanning or a laser tuning, show as they happen. Where a drive slow enough to be seen plays beside the sweep, its waveform is drawn as each step of the sweep has it. When nothing changes the trace is flat, with the same bands. With no sweep playing, Roll scrolls on the bench's clock, slowed with it in Slow motion.
+Roll shows the level recorded as a parameter sweep plays, over the last span of the sweep's clock (10 s on auto). Slow changes, a mirror scanning or a laser tuning, show as they happen. Where a drive slow enough to be seen plays beside the sweep, its waveform is drawn as each step of the sweep has it. When nothing changes the trace is flat, with the same bands. With no sweep playing, Roll scrolls on the bench's clock, slowed with it in Slow motion. While a servo’s loop is still being worked out for the bench as it stands, that part of the trace is drawn dimmer and the time axis says so.
 
 ### Scales
 

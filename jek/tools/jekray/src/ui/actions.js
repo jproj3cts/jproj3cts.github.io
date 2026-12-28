@@ -958,19 +958,24 @@ export function wireActions() {
       V().cy = miniMap.y0 + (miniMap.mh - my - miniMap.oy) / miniMap.k;
       requestRender();
     };
-    mc.addEventListener('pointerdown', e => { mapWay.on = true; mc.setPointerCapture(e.pointerId); go(e); });
+    mc.addEventListener('pointerdown', e => { mapWay.on = true; came = false; mc.setPointerCapture(e.pointerId); go(e); });
     mc.addEventListener('pointermove', e => { if (mapWay.on) go(e); });
     const end = () => { if (mapWay.on) { mapWay.on = false; scheduleSave(); mapGivesWay(); } };
     mc.addEventListener('pointerup', end); mc.addEventListener('pointercancel', end);
     // the wheel over it zooms the bench, about the middle of the view: it comes up under the pointer as the bench is zoomed
-    mc.addEventListener('wheel', e => { e.preventDefault(); wheelZoom(e.deltaY, W / 2, H / 2); }, { passive: false });
+    // (come up under a pointer that has not moved, nobody is at the map: the zoom goes on about the pointer, till it leaves or presses)
+    mc.addEventListener('wheel', e => {
+      e.preventDefault();
+      const still = !mapWay.over && (came || seen && seen[0] === e.clientX && seen[1] === e.clientY), r = stage.getBoundingClientRect();
+      if (still) wheelZoom(e.deltaY, e.clientX - r.left, e.clientY - r.top); else wheelZoom(e.deltaY, W / 2, H / 2);
+    }, { passive: false });
     // the pointer resting on it, and a drag on the bench come under it (a part off the palette is the browser's own drag)
     // (the pointer brought to it, that is: where the map came up under one that has not moved, as a panel opened and the bench
     // narrowed, nobody is at the map, and it gives way to a part beneath it)
-    let seen = null;
+    let seen = null, came = false;
     for (const t of ['pointermove', 'pointerdown', 'pointerup']) window.addEventListener(t, e => { seen = [e.clientX, e.clientY]; }, true);
-    mc.addEventListener('pointerenter', e => { mapWay.over = !e.buttons && !(seen && seen[0] === e.clientX && seen[1] === e.clientY); mapGivesWay(); });
-    mc.addEventListener('pointerleave', () => { mapWay.over = false; mapGivesWay(); });
+    mc.addEventListener('pointerenter', e => { came = !!seen && seen[0] === e.clientX && seen[1] === e.clientY; mapWay.over = !e.buttons && !came; mapGivesWay(); });
+    mc.addEventListener('pointerleave', () => { mapWay.over = came = false; mapGivesWay(); });
     // (out of sight, there is nothing to give way, and where it would be need not be measured: it is as it comes out)
     const at = e => { if (mc.hidden) { mapWay.pt = null; return; } const r = stage.getBoundingClientRect(); mapWay.pt = [e.clientX - r.left, e.clientY - r.top]; mapGivesWay(); };
     const off = () => { if (mapWay.pt) { mapWay.pt = null; mapGivesWay(); } };

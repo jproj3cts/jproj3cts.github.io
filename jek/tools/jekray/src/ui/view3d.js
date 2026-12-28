@@ -28,7 +28,7 @@ import { isPdva, pdvaPlace } from '../core/pd-model.js';
 import { DIODE_FACE, JACKETS, gainGlow, lookR, bodyFinish, bodyLook, coatLook, metalRgb, shgAlong, spectrumRgb } from '../core/looks.js';
 import { FREE_3D, NET_3D, applyHolders, fieldDec, getEl, heldWhole, holderOf, holderPost, lightMode, lightOf, srcBody } from '../state/elements.js';
 import { FC, fcDepth, fcH, fcLen, fcLive, fibreNetCached, netPower, pkey, portWorld, portsOf, portsOfOptic } from '../engines/fibre.js';
-import { ELEC, ELEC_KINDS, elecPortNames, lockinSensList, scopeExt, scopeRun, scopeSignals, solve, specSignal } from '../engines/elec.js';
+import { ELEC, ELEC_KINDS, elecPortNames, lockinSensList, scopeExt, scopeRun, scopeSignals, solve, specSignal, wireLate } from '../engines/elec.js';
 import { INST } from './instruments.js';
 import { osaLines, osaPeak, osaSpan, osaTrace } from '../engines/detector.js';
 import { PIC_GREEN } from '../engines/pic.js';
@@ -1347,6 +1347,7 @@ export const V3D = (() => {
       if (el.cur === 'time') { const dt = (b - a) * span; curs = { x: [a, b] }; cread = 'ΔT ' + scopeFmt({ v: dt, unit: 's' }) + (dt ? ' 1/ΔT ' + scopeFmt({ v: 1 / Math.abs(dt), unit: 'Hz' }) : ''); }
       else { const i = el.csrc === 'ch2' ? 1 : 0, dv = dvs[i] || 0; curs = { y: [a, b] }; cread = 'CH' + (i + 1) + ' ΔV ' + (dv ? scopeFmt({ v: (b - a) * 8 * dv, unit: ch[i] ? ch[i].unit : 'V' }) : '—'); }
     }
+    if (wireLate(el)) right.push('UPDATING');               // (of a servo's loop still being worked out)
     if (+el.avg > 1) right.push('AVG' + el.avg);
     if (el.bwl === 'on') right.push('BW');
     if (+el.hpos && !roll) right.push('D' + fmtS(+el.hpos).replace(/\s+/g, ''));

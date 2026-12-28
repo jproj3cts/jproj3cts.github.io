@@ -105,3 +105,23 @@ test('a sweep’s record names every line it draws, however many there are (TB-2
     assert.equal(names.length, 10, JSON.stringify(names.map(q => q[0]))); assert.ok(names.every(q => q[1] + 6 * q[0].length <= 420), 'all on the plot');
   } finally { playing.clear(); }
 });
+
+/* a canvas that keeps what is drawn on it: each line's strength, colour and moments across, and the words */
+function paper() {
+  const ops = { lines: [], words: [] }; let pts = [];
+  const c = new Proxy({ globalAlpha: 1 }, { get: (o, k) => k in o ? o[k] : k === 'measureText' ? t => ({ width: 5 * String(t).length }) : k === 'beginPath' ? () => { pts = []; } : k === 'moveTo' || k === 'lineTo' ? (x, y) => pts.push([x, y]) : k === 'stroke' ? () => ops.lines.push({ a: o.globalAlpha, col: o.strokeStyle, pts }) : k === 'fillText' ? t => ops.words.push(String(t)) : () => ({ addColorStop() {} }), set: (o, k, v) => { o[k] = v; return true; } });
+  return { ops, cv: { clientWidth: 400, style: {}, isConnected: true, classList: { toggle() {}, remove() {}, add() {} }, getContext: () => c, addEventListener() {}, setAttribute() {}, dataset: {} } };
+}
+test('a scope that runs draws the moments of a loop not solved yet dimmer, and says what they are (TB-5)', async () => {
+  const { CLOCK } = await import('../../src/state/clock.js'), { zero } = ELEC.ELEC_IN, was = { ...CLOCK }, wd = globalThis.window, gs = globalThis.getComputedStyle;
+  globalThis.window = globalThis.window || { devicePixelRatio: 1 };
+  const S = dc => Object.assign(zero('V'), { dc, psd: null, tones: [{ f: 1, re: 0, im: 0.1 }] });
+  try {
+    CLOCK.live = true; CLOCK.on = null; CLOCK.rate = 1; let P;
+    for (let k = 0; k <= 60; k++) { CLOCK.at = 0.05 * k; P = paper(); const late = k >= 20 && k < 40; INST.scope(P.cv, [{ S: S(late ? 1.3 : 1), key: 'late-test', name: 'ch1', late }], { mode: 'roll', span: 3 }, 'O'); }
+    const L = P.ops.lines.filter(q => q.col === '#db3550' && q.pts.length > 20).map(q => ({ a: q.a, x0: q.pts[0][0], x1: q.pts[q.pts.length - 1][0] })), all = L[L.length - 1].x1 - L[0].x0;
+    assert.deepEqual(L.map(q => q.a < 1), [false, true, false], JSON.stringify(L));
+    assert.ok(Math.abs((L[1].x1 - L[1].x0) / all - 1 / 3) < 0.03 && Math.abs((L[1].x0 - L[0].x0) / all - 1 / 3) < 0.03, 'the third of it that was late: ' + JSON.stringify(L));
+    assert.ok(P.ops.words.some(t => /being worked out/.test(t)), P.ops.words.join(' | '));
+  } finally { Object.assign(CLOCK, was); if (!wd) delete globalThis.window; }
+});

@@ -1442,6 +1442,20 @@ export function loopReading(el) {
   const R = solve(), S = R.out.get(pkey(el.id, portsOf(el).length - 1)), mw = R.light.get(el.id);
   return S && S.pending ? { pending: true } : !S || S.refused || mw === undefined ? null : { V: S.dc, mw };
 }
+/* Is what a wire brings into a part's input (i; left out, any of them) made by a servo's loop, or by a photodetector in the light it
+   holds, while the loop is worked out for the bench as it stands? The drives are then where the last answer had them, and what they
+   give is of neither bench: the scope and the analyser mark it */
+export function wireLate(el, i) {
+  const L = loopStand();
+  if (!L || L.refused || L.R) return false;
+  const seen = new Set(), made = (id, k) => (project.fibres || []).some(F => {
+    if (!F.wire || F.b[0] !== id || k !== undefined && F.b[1] !== k || seen.has(F.a[0])) return false;
+    seen.add(F.a[0]);
+    const E = getEl(F.a[0]);
+    return !!E && (isDet(E) || E.type === 'elec' && (E.kind === 'servo' || made(E.id)));
+  });
+  return made(el.id, i);
+}
 /* What a photodiode reads in the steady state, where drives move its light: the mean over their cycle, and what it swings
    between. detectorReading is of the bench at one moment, or with each drive at its mean, which is no mean of the light: a
    modulator biased at its peak passes all of it at its drive's mean and less through the cycle. From the light through time

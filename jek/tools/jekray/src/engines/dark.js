@@ -10,6 +10,8 @@ import { detectorReading } from './fibre-face.js';
 import { screenStats } from './screen-stats.js';
 import { stepStore } from './sweep-store.js';
 import { deg } from '../core/maths.js';
+import { viewTime } from '../state/clock.js';
+import { ELEC_IN } from './elec.js';
 
 /* ---------- Why a part is dark ----------
    In words, for the line under its name and the Bench panel (ui/optimise.js, ui/readouts.js), from what is on the
@@ -86,13 +88,28 @@ export function underFloor(el) {
   M.set(el.id, r);
   return r;
 }
+/* While the drives play the light on each part comes and goes, and by the light of the moment the names would change places
+   with it: they go by the most each has had since the bench was last changed, to the nearest doubling, and those alike by
+   the bench's order. { L: [id, mW] of each, gone: what leaves the bench } */
+const endsMost = { key: '', of: new Map() };
+function endsNow(bench, t) {
+  if (viewTime() === null) { endsMost.key = ''; return { L: Object.entries(t.ends), gone: t.gone }; }
+  const key = ELEC_IN.restKey();
+  if (endsMost.key !== key) { endsMost.key = key; endsMost.of.clear(); }
+  if (!endsMost.of.has(bench)) endsMost.of.set(bench, { mw: new Map(), gone: 0 });
+  const M = endsMost.of.get(bench);
+  M.gone = Math.max(M.gone, t.gone);
+  for (const [id, mw] of Object.entries(t.ends)) M.mw.set(id, Math.max(M.mw.get(id) || 0, mw));
+  const at = new Map(project.elements.map((e, i) => [e.id, i])), place = id => at.get(id) ?? at.size;
+  return { L: [...M.mw].filter(q => q[1] > 0).sort((a, b) => place(a[0]) - place(b[0])).map(([id, mw]) => [id, 2 ** Math.round(Math.log2(mw))]), gone: M.gone };
+}
 /* where a bench's light ends, for a part or a tab it does not reach: the parts that take most of it, as the trace told them (its
    tally's ends), up to three of them by name and the rest that take a hundredth of it or more by their number; '' where some of it does end on that part (its reading may still be on its way), or where half of it or more leaves the bench without ending on any */
 export function lightEnds(bench, el) {
   const t = lastTrace && lastTrace.tally && lastTrace.tally[bench]; if (!t || !t.ends || (el && t.ends[el.id] > 1e-20)) return '';
   const name = id => (getEl(id) || (project.boxes || []).find(b => b.id === id) || {}).name;
-  const L = Object.entries(t.ends).filter(([id]) => name(id)).sort((a, b) => b[1] - a[1]), all = L.reduce((a, [, mw]) => a + mw, 0);
-  if (!(all > t.gone)) return '';
+  const E = endsNow(bench, t), L = E.L.filter(([id]) => name(id)).sort((a, b) => b[1] - a[1]), all = L.reduce((a, [, mw]) => a + mw, 0);
+  if (!(all > E.gone)) return '';
   const at = []; let n = 0;
   for (const [id, mw] of L) { if (at.length === 3 || n >= 0.9 * all) break; at.push(name(id)); n += mw; }
   const more = L.slice(at.length).filter(([, mw]) => mw >= 0.01 * all).length;

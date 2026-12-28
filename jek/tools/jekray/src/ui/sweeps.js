@@ -1043,7 +1043,7 @@ function renderSweepFrames(list, onDone) {
   const period = commonPeriod([...list.map(([el, path]) => el.sweeps[path]), ...driveSweeps()]);
   if (!period) {
     scatWork.sweep = null;
-    toast(commonPeriod(list.map(([el, path]) => el.sweeps[path])) ? 'The sweep and a steering mirror\u2019s drive run at unrelated rates, so the field cannot be rendered ahead; it will be worked out live. Rates a whole number of times apart (0.25 and 1 Hz) can be.' : 'These sweeps run at unrelated rates, so their field cannot be rendered ahead; it will be worked out live.', true);
+    toast(commonPeriod(list.map(([el, path]) => el.sweeps[path])) ? 'The sweep and a drive on the bench run at unrelated rates, so the field cannot be rendered ahead; it will be worked out live. Rates a whole number of times apart (0.25 and 1 Hz) can be.' : 'These sweeps run at unrelated rates, so their field cannot be rendered ahead; it will be worked out live.', true);
     onDone();
     return;
   }

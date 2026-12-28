@@ -10089,11 +10089,11 @@ const TESTS = [
   },
   {
     name: 'and an oscilloscope draws what reaches it',
-    why: 'a 1 kHz, 1 V sine over 3 ms against sin 2πft, and its sync against 0–5 V: the largest error in volts',
+    why: 'a 1 kHz, 1 V sine over 3 ms against sin(2πft − φ), φ = atan(1 kHz / 100 MHz) its own bandwidth’s, and its sync against 0–5 V: the largest error in volts',
     want: 0, tol: 1e-6, unit: 'V',
     run: J => elecRun(J, [elecPart('sig', 'G', { f: 1000, amp: 1 }), elecPart('scope', 'SC', { span: 0.003 })], [['G', 0, 'SC', 0], ['G', 1, 'SC', 1]], () => {
       const [a, s] = J.elec.scope('SC'); let e = 0;
-      a.v.forEach((v, k) => { e = Math.max(e, Math.abs(v - Math.sin(2 * Math.PI * 1000 * 0.003 * k / (a.v.length - 1)))); });
+      a.v.forEach((v, k) => { e = Math.max(e, Math.abs(v - Math.sin(2 * Math.PI * 1000 * 0.003 * k / (a.v.length - 1) - Math.atan(1e-5)))); });
       const lo = Math.min(...s.v), hi = Math.max(...s.v);
       return Math.max(e, Math.abs(lo) > 0.1 || Math.abs(hi - 5) > 0.1 ? 1 : 0);
     }),
@@ -10111,13 +10111,13 @@ const TESTS = [
   },
   {
     name: 'and its external trigger, and Normal: no trace until it triggers',
-    why: 'a 1 kHz, 1 V sine on Ch1 and the same a quarter-cycle on into its EXT TRIG input, triggered rising at 0 V from EXT: the trace starts with Ch1 at a peak; in Normal with the level at 5 V, which nothing reaches, no trace at all, and in Auto the trace runs free (1 when all hold)',
+    why: 'a 1 kHz, 1 V sine on Ch1 and the same a quarter-cycle on into its EXT TRIG input, triggered rising at 0 V from EXT: the trace starts with Ch1 at a peak; in Normal with the level at 5 V, which nothing reaches, no trace at all, and in Auto the trace runs free, from 0 V but for the 10⁻⁵ of a radian that its 100 MHz bandwidth holds 1 kHz back (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: J => {
       const at = o => elecRun(J, [elecPart('sig', 'G', { f: 1000, amp: 1 }), elecPart('sig', 'H', { f: 1000, amp: 1, phase: 90 }), elecPart('scope', 'SC', Object.assign({ span: 0.003, trig: 'rise', tlev: 0 }, o))],
         [['G', 0, 'SC', 0], ['H', 0, 'SC', 2]], () => J.elec.scope('SC')[0]);
       const ext = at({ tsrc: 'ext' }), wait = at({ tsrc: 'ext', tmode: 'normal', tlev: 5 }), free = at({ tsrc: 'ext', tlev: 5 });
-      return ext && Math.abs(Math.abs(ext.v[0]) - 1) < 1e-3 && wait === null && free && Math.abs(free.v[0]) < 1e-9 ? 1 : 0;
+      return ext && Math.abs(Math.abs(ext.v[0]) - 1) < 1e-3 && wait === null && free && Math.abs(free.v[0] + Math.sin(Math.atan(1e-5))) < 1e-9 ? 1 : 0;
     },
   },
   {
@@ -14034,7 +14034,7 @@ const TESTS = [
   },
   {
     name: 'An upconverting horn sends its IF up and a mixer brings it down: the link is linear in the IF voltage',
-    why: 'a 1 GHz, 1 V generator into a 150 GHz smooth-wall upconverter (6 dB conversion loss; its modes carry g = 94% of its power) sends two sidebands, 149 and 151 GHz, across to a mixer with a 149 GHz local oscillator (6 dB, a 5 GHz IF band): the IF out has the upper sideband at 2 GHz, half the drive times √(G · 10^-1.2), G the link’s power transfer from the horn’s nominal power to what the receiver takes in, through the IF band’s pole; and a video detector in its place reads the mean carrier power, (1 V)² / 2 / 50 Ω less 6 dB, times g, through the link, times its 1000 V/W (1 when both hold to 1%)',
+    why: 'a 1 GHz, 1 V generator into a 150 GHz smooth-wall upconverter (6 dB conversion loss; its modes carry g = 94% of its power) sends two sidebands, 149 and 151 GHz, across to a mixer with a 149 GHz local oscillator (6 dB, a 5 GHz IF band): the carrier is V²/50 Ω, √2 times the drive in amplitude, so the IF out has the upper sideband at 2 GHz, the drive over √2 times √(G · 10^-1.2), G the link’s power transfer from the horn’s nominal power to what the receiver takes in, through the IF band’s pole; and a video detector in its place reads the mean carrier power, (1 V)² / 2 / 50 Ω less 6 dB, times g, through the link, times its 1000 V/W (1 when both hold to 1%)',
     want: 1, tol: 0, unit: '',
     run: J => {
       J.experimental(true);
@@ -14046,7 +14046,7 @@ const TESTS = [
         J.load(mk({ rx: 'mixer', lo: 149, cl: 6, ifbw: 5000 }));
         const ok0 = Math.abs(J.detector('Rx').mw / (1000 * 0.5 / 50 * Math.pow(10, -0.6) * G) - 1) < 1e-3;
         const S = J.elec.signal('Rx', 0), t = S.tones.find(q => Math.abs(q.f - 2e9) < 1);
-        const ok1 = t && Math.abs(t.amp / (0.5 * Math.sqrt(G * Math.pow(10, -1.2)) / Math.sqrt(1 + (2e9 / 5e9) ** 2)) - 1) < 1e-6;
+        const ok1 = t && Math.abs(t.amp / (Math.SQRT1_2 * Math.sqrt(G * Math.pow(10, -1.2)) / Math.sqrt(1 + (2e9 / 5e9) ** 2)) - 1) < 1e-6;
         J.load(mk({ rx: 'video', rv: 1000, nep: 5, vbw: 5000 }));
         const V = J.elec.signal('Rx', 0).dc, want = 1000 * G * 0.5 / 50 * Math.pow(10, -0.6);
         return ok0 && ok1 && Math.abs(V / want - 1) < 0.01 ? 1 : 0;

@@ -98,6 +98,7 @@ The line under the servo's name says how its loop stands, from the solved run:
 | It reads | When |
 |---|---|
 | Holding: error 0.4 mV | the loop holds; the error where the run ends, or what it swings between as another drive moves it (±480 µV) |
+| Still settling: rings at 1.4 kHz, dying away. A longer run shows where it ends | the loop is stable, with little margin, and its ring has not died by the end of the run: raise **Loop solved for** |
 | Not holding: at the end of its range | or why else, from the list below: no error signal, a loop gain under 1, a cavity more than a linewidth away |
 | Oscillating at 1.4 kHz | with how far its output swings |
 | Open | its **Loop** is on Open |
@@ -113,7 +114,9 @@ Whether a loop holds is read from its slope where the run ends: how far a small 
 - the error signal over the output's whole range is **below the noise** on the error;
 - the servo's gains are 0, or the loop gain is below 1 at every frequency;
 - the output stands at the end of its range, or the integrator at its limit;
-- the loop oscillates, or is still moving at the end of the run.
+- the loop oscillates, or is still moving or ringing at the end of the run.
+
+A ring is told from an oscillation by its size, turn by turn, through the second half of the run. Where it shrinks towards nothing the loop is still settling, and the **Rings** row gives how large it is at the end and how soon half of that is left. Where it grows, keeps its size, or shrinks to a size that stays (held at a limit, say), the loop oscillates.
 
 It gives the error and the output at the end, their means over the run's last tenth. With another slow drive on the bench, or a loop that oscillates, it gives their means over that drive's cycle or over whole swings, and what they swing between: an integrator's mean error over a cycle is nothing however far the light strays, so the swing is the figure to read. It also gives where each drive stands from rest (a laser's frequency in Hz, a piezo's travel in nm), the margins, the noise left on the error and on each drive, and how long the solve took. As a sweep plays, the loop is solved for its steps one after another; until a step's answer comes the last figures stay, marked as a moment old. **Loop in time** draws the error and the output through the run; **Loop gain** draws $$|L|$$ and its phase against frequency. Both save as PNG or CSV.
 

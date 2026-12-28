@@ -52,6 +52,29 @@ test('a loop that swings says that it oscillates, one another drive moves how fa
   assert.match(say(), /^Holding: error \u00b1480 \u00b5V$/);
 });
 
+test('a ring that dies away is still settling, on one side of the critical gain; on the other, or coming down to a swing that stays, it oscillates', () => {
+  // the laser's power held through a third-order Butterworth low-pass at 1 kHz: a gain of 3 is critical (its phase is -180 degrees
+  // at sqrt 2 kHz, where it passes 1/3); an integrator's, 4736 (|F| = ki / 2 pi f at 707 Hz, where the filter turns 90)
+  const at = o => { const d = JSON.parse(readFileSync(new URL('../usersim/files/power-lock-ringing.jekray', import.meta.url), 'utf8')); Object.assign(d.elements.find(e => e.id === 'S'), { voff: -0.45, vmin: -1, vmax: 1 }, o);
+    loadProject(d); TRACE.setLastTraceKey(null); TRACE.traceScene(); solve(); const S = getEl('S'), L = loopOf(S), rows = Object.fromEntries(ELEC.readout(S)[0]); return { L, rows, line: partHeadline(S), pd: partHeadline(getEl('P')) }; };
+  for (const [o, f] of [[{ kp: 2.9 }, '1.4 kHz'], [{ kp: 2.99 }, '1.4 kHz'], [{ kp: 0, ki: 4500 }, '700 Hz']]) {
+    const { L, rows, line, pd } = at(o), why = JSON.stringify([o, line, L.ring, L.osc]);
+    assert.equal(line, 'Still settling: rings at ' + f + ', dying away. A longer run shows where it ends', why);
+    assert.ok(L.pm > 0 && L.gm > 1 && !L.osc && !L.tones.length && L.hold.kind === 'ring', why);
+    assert.match(rows.Lock, /^Not held: it still rings at the end of the run, dying away$/); assert.match(rows.Rings, /dying away/); assert.ok(!('Oscillates' in rows));
+    assert.match(rows.Note, /still rings .* Raise \u201cLoop solved for\u201d/); assert.match(pd, /still rings at the end of the run, dying away/);
+  }
+  // (how fast it dies: the closed loop's own pole, (1 + s)(1 + s + s^2) = -kp by Newton's steps, s in units of 2 pi 1 kHz)
+  let s = [0, Math.SQRT2]; const mul = (a, b) => [a[0] * b[0] - a[1] * b[1], a[0] * b[1] + a[1] * b[0]];
+  for (let k = 0; k < 50; k++) { const q = mul(s, s), c = mul(q, s), F = [1 + 2 * s[0] + 2 * q[0] + c[0] + 2.9, 2 * s[1] + 2 * q[1] + c[1]], D = [2 + 4 * s[0] + 3 * q[0], 4 * s[1] + 3 * q[1]], m = D[0] ** 2 + D[1] ** 2, z = mul(F, [D[0] / m, -D[1] / m]); s = [s[0] - z[0], s[1] - z[1]]; }
+  const half = Math.LN2 / (-s[0] * 2 * Math.PI * 1000), R = at({ kp: 2.9 }).L.ring;
+  assert.ok(Math.abs(R.half / half - 1) < 0.01, R.half + ' s for ' + half);
+  assert.match(at({ kp: 2.9, tsim: 0.2 }).line, /^Holding: error \u221213 mV$/);
+  for (const o of [{ kp: 3.01 }, { kp: 3.1 }, { kp: 0, ki: 4760 }, { kp: 3.05, vmin: -0.6, vmax: -0.4, voff: -0.6, tsim: 0.02 }]) {
+    const { L, rows, line } = at(o); assert.match(line, /^Oscillating at /, JSON.stringify(o)); assert.ok(L.osc && !L.ring && L.hold.kind === 'osc' && 'Oscillates' in rows && !('Rings' in rows));
+  }
+});
+
 test('a loop that holds says nothing against itself, and its slope is the fringe\u2019s', () => {
   const { L, lock } = michelson({});
   assert.deepEqual(L.hold, { ok: true }); assert.equal(lock, '');

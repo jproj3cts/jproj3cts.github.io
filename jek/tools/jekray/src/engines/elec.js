@@ -3165,6 +3165,7 @@ export function servoSays(el) {
   if (!L || L.old) return 'The loop is being solved\u2026';
   if (L.refused) return 'Not solved: the notes in its Readout say why';
   if (L.osc) return 'Oscillating at ' + fmtHz(L.osc.f) + ', ' + elecFmtSig(L.osc.amp, 'V') + ' either way on its output';
+  if (L.ring) return 'Still settling: rings at ' + fmtHz(+L.ring.f.toPrecision(2)) + ', dying away. A longer run shows where it ends';
   const off = (L.cavs || []).map(cavOff).find(Boolean), c = L.cycle;
   if (L.hold && !L.hold.ok) return 'Not holding: ' + (NOT_HELD[L.hold.kind] || L.hold.why);
   if (off) return 'Not holding: ' + off;
@@ -3183,6 +3184,7 @@ function servoRows(el) {
   for (const a of L.acts || []) rows.push([a.name + ', ' + a.port, fmtQty(a.xEnd * a.k, a.unit) + ' (its ' + a.what + ' from rest)']);
   if (L.fu > 0) rows.push(['Unity gain at' + shut, fmtHz(L.fu)], ['Phase margin' + shut, L.pm === null ? '\u2013' : (+L.pm.toFixed(1)) + '\u00b0']);
   if (L.f180 > 0) rows.push(['Phase \u2212180\u00b0 at' + shut, fmtHz(L.f180)], ['Gain margin' + shut, L.gm > 0 ? (+(20 * Math.log10(L.gm)).toFixed(1)) + ' dB' : '\u2013']);
+  if (L.ring) rows.push(['Rings', 'at ' + fmtHz(L.ring.f) + ', dying away: ' + elecFmtSig(L.ring.amp, 'V') + ' either way on its output at the end, half of that after ' + fmtSec(L.ring.half)]);
   if (L.osc) rows.push(['Oscillates', 'at ' + fmtHz(L.osc.f) + ', ' + elecFmtSig(L.osc.amp, 'V') + ' either way on its output']);
   if (L.psdE && L.psdE.some(p => p > 0)) {
     rows.push(['Error, its noise', elecFmtSig(intPsd(L.psdE), 'V') + ' rms']);

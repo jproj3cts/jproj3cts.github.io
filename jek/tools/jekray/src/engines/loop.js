@@ -793,7 +793,7 @@ function loopRun0(finer, had = 0) {
   if (ran()) end = Map0.exact(run.xEnd);
   // (the straight lines between traces are a little off the light, and the loop settles that far off its set point: run
   // again with the light as traced where it settled, so its error is nothing on the bench too)
-  if (ran() && !run.osc.some(Boolean) && !run.moving.some(Boolean) && Map0.settle(run.xEnd, end)) {
+  if (ran() && !run.osc.some(Boolean) && !run.rings.some(Boolean) && !run.moving.some(Boolean) && Map0.settle(run.xEnd, end)) {
     Map0.stage = { again: 'second' };
     run = timeRun(Sys, R0, Map0, how);
     if (ran()) end = Map0.exact(run.xEnd);
@@ -826,12 +826,13 @@ function loopRun0(finer, had = 0) {
     if (atRail) nts.push('Its output ends at the end of its range');
     // (held at its rail, its loop passes nothing on where it ends: whether its sign is wrong is read where it started)
     if ((q && q.wrongSign) || (atRail && lin0 && lin0.servos[i].wrongSign)) nts.push('Round the loop its gain is negative at low frequencies: it pushes the drive away from where its error is zero (change its Sign)');
+    else if (run.rings[i]) nts.push('Not settled: its output still rings at ' + ELEC.fmtHz(run.rings[i].f) + ' at the end of the run, dying away (half of it is left after ' + fmtT(run.rings[i].half) + '). Raise \u201cLoop solved for\u201d to see where it ends');
     else if (run.moving[i]) nts.push('Not settled: its output is still moving at the end of the run (by ' + fmtV(run.moving[i].by) + ' over ' + (run.tones[i].length ? 'the cycle of the bench\u2019s other signals' : 'its last tenth') + '), so its figures are of that moment and not of where it settles. Raise \u201cLoop solved for\u201d');
-    const hold = !q || S.lock === 'off' ? null : holdOf(S, q, run.moving[i], run.osc[i]);
+    const hold = !q || S.lock === 'off' ? null : holdOf(S, q, run.moving[i], run.osc[i], run.rings[i]);
     if (hold && hold.kind === 'none') nts.push(...lin.why);
     // (how far off the cavities its own photodiodes see the laser ends, for its panel)
     const cavs = new Map(); if (end) for (const L of Sys.loops) if (L.servo === S) for (const d of L.dets) for (const c of end.cavs[Sys.dets.findIndex(q => q.el === d.el && q.ch === d.ch)]) cavs.set(c.id, c);
-    out.servos[S.id] = Object.assign({ cavs: [...cavs.values()], u: uEnd[i], e: run.eEnd[i], eRms: run.eRmsEnd[i], cycle: run.cycle[i], series: { e: run.e[i], u: run.u[i] }, osc: run.osc[i], tones: run.tones[i], hold, notes: nts.concat(notes) },
+    out.servos[S.id] = Object.assign({ cavs: [...cavs.values()], u: uEnd[i], e: run.eEnd[i], eRms: run.eRmsEnd[i], cycle: run.cycle[i], series: { e: run.e[i], u: run.u[i] }, osc: run.osc[i], ring: run.rings[i], tones: run.tones[i], hold, notes: nts.concat(notes) },
       q ? { slope: q.slope, Lre: q.Lre, Lim: q.Lim, fu: q.fu, pm: q.pm, f180: q.f180, gm: q.gm,
         // (none for a loop that swings: it is worked out for one that stands where it ends)
         ...(run.osc[i] ? {} : { psdE: q.psdE, psdU: q.psdU }) } : {});
@@ -1061,13 +1062,35 @@ function linear(Sys, R0, M, x, u, cavPole, quick, limits, end) {
   if (!quick) res.why = noSignal(Sys, R0, P0, E0, dS);
   return res;
 }
+/* A swing's size through the run, by its own turns: u, with cross where it goes up through its mean (in steps). How far it goes
+   either way at the end and how much of it is lost a turn, as natural logs, where it is dying away; null where it keeps going,
+   grows, or comes down to a swing that stays. Three stretches of it, the first and the last apart by the most turns there are,
+   have a rate of loss between each two. A loop whose gain hangs on how far it swings (a fringe's bend) loses at a rate that goes as
+   the square of the swing: carried on to no swing at all, it still loses where the swing dies, and gains where one stays */
+function dying(u, cross) {
+  const at = (k, s) => { const a = s * u[k - 1], b = s * u[k], c = s * u[k + 1], q = a - 2 * b + c; return q < 0 ? b - (a - c) ** 2 / (8 * q) : b; };      // (a turn's top, between the steps)
+  const A = cross.slice(1).map((c, i) => {
+    let hi = Math.max(1, Math.ceil(cross[i])), lo = hi;
+    for (let k = hi; k < Math.min(c, u.length - 1); k++) { if (u[k] > u[hi]) hi = k; if (u[k] < u[lo]) lo = k; }
+    return (at(hi, 1) + at(lo, -1)) / 2;
+  });
+  if (A.length < 3 || A.some(a => !(a > 0))) return null;
+  const n = A.length, w = Math.ceil(n / 3), L = A.map(Math.log), mean = (V, i) => V.slice(i, i + w).reduce((a, b) => a + b, 0) / w, mid = (n - w) >> 1;
+  const [a, b, c] = [0, mid, n - w].map(i => mean(L, i)), r1 = (a - b) / mid, r2 = (b - c) / (n - w - mid);
+  if (!(r1 > 0 && r2 > 0)) return null;
+  // (noise that keeps a swing up makes it wander: what it falls by is to stand clear of what it strays by about its fall)
+  const kn = (n - 1) / 2, m = L.reduce((p, q) => p + q, 0) / n, sl = L.reduce((p, q, k) => p + (k - kn) * (q - m), 0) / (n * (n * n - 1) / 12);
+  if (n > 3 && a - c < 4 * Math.sqrt(L.reduce((p, q, k) => p + (q - m - sl * (k - kn)) ** 2, 0) / n)) return null;
+  const s1 = Math.exp(a + b), s2 = Math.exp(b + c), r0 = r2 - (r1 - r2) * s2 / (s1 - s2);
+  return r0 > 0 ? { amp: A[n - 1], loss: r2, r0 } : null;
+}
 /* Whether a servo holds what it is there to hold, by its loop's slope where the run ends: how far a small move of its own
    output moves its error (linear: slope, V/V), whatever the loop is made of. { ok: true }, or { ok: false, kind, why }: its gains are
    nothing; moving its output does nothing to its input, or less over its whole range than the noise there; it stands at the
    end of its range or its integrator's; round the loop its gain comes to less than 1; it swings, or is still on its way. An error of nothing is no lock where the error cannot
    be anything else: a laser left where it happened to be, its error signal gone, reads just so */
 const HOLD_NONE = 1e-7;                          // (of what stands at its input: over its whole range, no more than the light's own rounding)
-function holdOf(S, q, moving, osc) {
+function holdOf(S, q, moving, osc, ring) {
   const no = (kind, why) => ({ ok: false, kind, why }), reach = q.slope * (S.vmax - S.vmin);
   if (!S.kp && !S.ki && !S.kd) return no('gain', 'its gains are all 0');
   // (first: a loop that swings may stand, on average, where its slope is nothing or at the end of its range)
@@ -1077,6 +1100,7 @@ function holdOf(S, q, moving, osc) {
   if (q.limit && !(q.most >= 1)) return no('limit', 'its integrator stands at its limit');
   if (reach < q.noise) return no('noise', 'its error signal is below its noise: ' + fmtV(reach) + ' for the whole range of its output, against ' + fmtV(q.noise) + ' rms');
   if (!(q.most >= 1)) return no('weak', 'its loop gain is at most ' + (+q.most.toPrecision(2)) + ', and it takes more than 1 to hold');
+  if (ring) return no('ring', 'it still rings at the end of the run, dying away');
   if (moving) return no('moving', 'it is still moving at the end of the run');
   return { ok: true };
 }
@@ -1178,7 +1202,7 @@ function timeRun(Sys, R0, M, o) {
     return { D, key: pkey(D.el.id, D.idx), lag, amp, nz: null, V: 0, mw: 0, lim: !D.ch && D.el.diode ? 0 : num(pdLimit(D.el), 0) };
   });
   const E0 = M.read(o.x0);
-  if (!E0) return { t: [0], n: 0, tEnd: 0, xEnd: o.x0, uEnd: Sv.map(offOf), eEnd: Sv.map(() => 0), eRmsEnd: Sv.map(() => 0), e: Sv.map(() => []), u: Sv.map(() => []), x: A.map(() => []), osc: Sv.map(() => null), tones: Sv.map(() => []), cycle: Sv.map(() => null), moving: Sv.map(() => null), limits: Sv.map(() => false), left: [] };
+  if (!E0) return { t: [0], n: 0, tEnd: 0, xEnd: o.x0, uEnd: Sv.map(offOf), eEnd: Sv.map(() => 0), eRmsEnd: Sv.map(() => 0), e: Sv.map(() => []), u: Sv.map(() => []), x: A.map(() => []), osc: Sv.map(() => null), rings: Sv.map(() => null), tones: Sv.map(() => []), cycle: Sv.map(() => null), moving: Sv.map(() => null), limits: Sv.map(() => false), left: [] };
   const X0 = M.at(A.map(() => 0)) || E0;         // (the light traced at the start itself, with its noise)
   dets.forEach((d, j) => { const ex = X0[j]; d.nz = ex.psd ? series(ex.psd) : null; d.lag.forEach((c, k) => c.hold(k < nA ? o.x0[k] : O[k - nA].v)); d.amp.hold(E0[j].dc); });
   // the drives' own response
@@ -1365,7 +1389,7 @@ function timeRun(Sys, R0, M, o) {
     if (fast.length && ELEC_IN.commonF0(all, 1024) > 0) { slow = all; quick = true; } else { left = [...new Set(fast.map(q => q.f))]; follows(o.fFast); }
   }
   const forced = f => slow.some(q => [1, 2, 3].some(k => Math.abs(f / (k * q.f) - 1) < 0.01));
-  const osc = uHalf.map((U, i) => {
+  const rings = Sv.map(() => null), osc = uHalf.map((U, i) => {
     if (U.length < 20) return null;
     const m = U.reduce((a, b) => a + b, 0) / U.length;
     let lo = Infinity, hi = -Infinity, cross = [];
@@ -1376,12 +1400,17 @@ function timeRun(Sys, R0, M, o) {
     const gaps = cross.slice(1).map((c, k) => c - cross[k]), gm = gaps.reduce((a, b) => a + b, 0) / gaps.length;
     if (Math.sqrt(gaps.reduce((a, g) => a + (g - gm) ** 2, 0) / gaps.length) > 0.1 * gm) return null;
     const f = (cross.length - 1) / ((cross[cross.length - 1] - cross[0]) * dt);
-    return forced(f) ? null : { f, amp };
+    if (forced(f)) return null;
+    // (one that dies away is no oscillation, however slowly: the loop is on its way to where it holds. One with no more
+    // left at the end than a 500th of the way the output came has died, as what still moves has stopped, below)
+    const d = dying(U, cross);
+    if (d && d.amp > (Math.max(...keepU[i]) - Math.min(...keepU[i])) / 500) rings[i] = { f, amp: d.amp, half: Math.LN2 / (d.loss * f) };
+    return d ? null : { f, amp };
   });
   // still on its way at the end: its mean over the last tenth on past the one before as that was past its own, by more
   // than it strays within a tenth (noise), and what is left, at the rate the steps shrink, over a 500th of the way it came
   const moving = thirds.map((T, i) => {
-    if (!got || osc[i] || N < 100) return null;
+    if (!got || osc[i] || rings[i] || N < 100) return null;
     const [a, b, c] = T.map(v => v / tail), d1 = b - a, d2 = c - b, r = d2 / d1, U = uHalf[i].slice(-tail);
     if (!(d1 * d2 > 0)) return null;
     const sd = Math.sqrt(U.reduce((s, u) => s + (u - c) ** 2, 0) / U.length), way = Math.max(...keepU[i], c) - Math.min(...keepU[i], c);
@@ -1436,7 +1465,7 @@ function timeRun(Sys, R0, M, o) {
           const W = harmonics(S.map(q => [q[0], q[1][i]]), f0, top, 1e-8 * Math.max(1e-12, Sv[i].vmax - Sv[i].vmin)), E = S.map(q => q[3][i]);
           uEnd[i] = W.dc; tones[i] = W.tones; eEnd[i] = mean(3, i);
           cycle[i] = { P, e: [low(E), peak(E)], u: [low(U), peak(U)] };
-          moving[i] = Math.abs(by) > all / 500 ? { by } : null; still = still && Math.abs(by) <= all * 1e-5;
+          moving[i] = Math.abs(by) > all / 500 ? { by } : null; if (!moving[i]) rings[i] = null; still = still && Math.abs(by) <= all * 1e-5;
         });
         A.forEach((_, k) => { xEnd[k] = mean(2, k); });
         reads = dets.map((_, j) => ({ V: mean(4, j), mw: mean(5, j) }));
@@ -1444,8 +1473,9 @@ function timeRun(Sys, R0, M, o) {
       }
     }
   }
+  rings.forEach((r, i) => { if (r) moving[i] = null; });      // (said as what it is)
   M.finer(false); M.stage = whole; M.of = N * dt; M.at0 = refused ? tEnd : M.of;
-  return { t: keepT, n: nRun, tEnd, xEnd, uEnd, eEnd, eRmsEnd, e: keepE, u: keepU, x: keepX, osc, tones, apart, cycle, reads, ports, moving, limits, left, refused };
+  return { t: keepT, n: nRun, tEnd, xEnd, uEnd, eEnd, eRmsEnd, e: keepE, u: keepU, x: keepX, osc, rings, tones, apart, cycle, reads, ports, moving, limits, left, refused };
 }
 const CYCLE_STEPS = 8192;
 /* evenly spaced samples [[t, v], …] over whole periods of f: their mean, and the harmonics of f in them up to top (those

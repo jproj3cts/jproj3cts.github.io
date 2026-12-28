@@ -15,6 +15,9 @@ How to keep it:
 
 ## In progress
 
+- **Green PDH example for the Reddit post** (owner, 28 Dec 2026; branch `claude/green-pdh-example`, ready, waiting for "push main").
+  `demos/green-pdh-lock.jekray`: 1064 nm doubled in PPKTP, the green locked to a cavity by a servo on the laser's tuning
+  (the end mirror's piezo was tried: the loop runs out of its 400 traces before it settles). First card in the JEKray page's examples.
 - **Partner programme** (owner, 27 Dec 2026; branch `claude/partners`). People with an audience link to JEKray and are paid a share of
   the subscriptions through their link: `jek-api/src/partners.js`, `jek/partners.html`, `jek/partner-terms.html`. Built and tested
   against a stand-in for Stripe. The API was deployed with it off on 27 Dec 2026; `PARTNERS_ON` is "1" from the branch

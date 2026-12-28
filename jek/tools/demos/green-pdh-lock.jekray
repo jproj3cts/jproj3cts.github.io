@@ -1,0 +1,370 @@
+{
+ "format": "jekray",
+ "version": 1,
+ "name": "Green PDH lock",
+ "maxBounces": 24,
+ "minPower": 0.001,
+ "elements": [
+  {
+   "id": "laser",
+   "type": "source",
+   "name": "Nd:YAG laser, 1064 nm, 1 W",
+   "x": -90,
+   "y": 0,
+   "angle": 0,
+   "wavelength": 1064,
+   "gauss": true,
+   "w0": 1,
+   "width": 2,
+   "rays": 1,
+   "pol": "p",
+   "power": 1000,
+   "ext": true,
+   "fmk": 0.001,
+   "beamView": "field"
+  },
+  {
+   "id": "lens1",
+   "type": "lens",
+   "name": "Lens, f 100 mm",
+   "x": -50,
+   "y": 0,
+   "angle": 0,
+   "diameter": 25.4,
+   "surfaces": [
+    {
+     "R": 51.5
+    },
+    {
+     "R": null
+    }
+   ],
+   "gaps": [
+    3.6
+   ],
+   "materials": [
+    {
+     "glass": "N-BK7"
+    }
+   ]
+  },
+  {
+   "id": "ppktp",
+   "type": "nlc",
+   "name": "PPKTP, 20 mm",
+   "x": 55.5,
+   "y": 0,
+   "angle": 0,
+   "length": 2,
+   "nlLen": 20,
+   "material": "ppktp",
+   "period": 8.996,
+   "temp": 40,
+   "axis": "p",
+   "faces": "ar"
+  },
+  {
+   "id": "lens2",
+   "type": "lens",
+   "name": "Lens, f 20 mm (532 nm)",
+   "x": 85,
+   "y": 0,
+   "angle": 0,
+   "diameter": 12.7,
+   "surfaces": [
+    {
+     "R": 10.4
+    },
+    {
+     "R": null
+    }
+   ],
+   "gaps": [
+    2.5
+   ],
+   "materials": [
+    {
+     "glass": "N-BK7"
+    }
+   ]
+  },
+  {
+   "id": "dich",
+   "type": "filter",
+   "name": "Dichroic, long-pass 800 nm",
+   "x": 130,
+   "y": 0,
+   "angle": 135,
+   "length": 25,
+   "ftype": "longpass",
+   "edge": 800,
+   "slope": 20,
+   "reflect": true
+  },
+  {
+   "id": "irdump",
+   "type": "screen",
+   "name": "IR dump",
+   "x": 175,
+   "y": 0,
+   "angle": 180,
+   "length": 15
+  },
+  {
+   "id": "dump2",
+   "type": "screen",
+   "name": "Beam dump, back-reflection",
+   "x": 130,
+   "y": -35,
+   "angle": 90,
+   "length": 10
+  },
+  {
+   "id": "eom",
+   "type": "eom",
+   "name": "EOM, 20 MHz",
+   "x": 130,
+   "y": 35,
+   "angle": 90,
+   "fm": 20,
+   "beta": 1.08
+  },
+  {
+   "id": "pick",
+   "type": "cube",
+   "name": "Polarising cube",
+   "x": 130,
+   "y": 65,
+   "angle": 0,
+   "size": 12.7,
+   "reflect": 50,
+   "coat": {
+    "mode": "ar",
+    "R": 0
+   },
+   "mode": "pbs",
+   "reflectS": 99.9,
+   "reflectP": 1
+  },
+  {
+   "id": "dump",
+   "type": "screen",
+   "name": "Beam dump",
+   "x": 170,
+   "y": 65,
+   "angle": 180,
+   "length": 10
+  },
+  {
+   "id": "pdh",
+   "type": "detector",
+   "name": "PDH photodiode",
+   "x": 90,
+   "y": 65,
+   "angle": 0,
+   "length": 10,
+   "material": "custom",
+   "resp": 1,
+   "gain": 50,
+   "bandwidth": 1000000000.0,
+   "demodF": 20,
+   "demodPhase": 90
+  },
+  {
+   "id": "qwp",
+   "type": "waveplate",
+   "name": "Quarter-wave plate at 45\u00b0",
+   "x": 130,
+   "y": 82,
+   "angle": 90,
+   "length": 12.7,
+   "retard": 0.25,
+   "axis": 45
+  },
+  {
+   "id": "ic",
+   "type": "mirror",
+   "name": "Input coupler",
+   "x": 130,
+   "y": 100,
+   "angle": 90,
+   "length": 25,
+   "reflect": 99
+  },
+  {
+   "id": "em",
+   "type": "mirror",
+   "name": "End mirror",
+   "x": 130,
+   "y": 200.0001065,
+   "angle": 270,
+   "length": 25,
+   "reflect": 99.9,
+   "R": 200
+  },
+  {
+   "id": "pdt",
+   "type": "detector",
+   "name": "Transmission",
+   "x": 130,
+   "y": 240,
+   "angle": 270,
+   "length": 10
+  },
+  {
+   "id": "lo",
+   "type": "elec",
+   "kind": "sig",
+   "name": "Local oscillator, 20 MHz",
+   "x": -30,
+   "y": 105,
+   "angle": 0,
+   "f": 20000000.0,
+   "amp": 1,
+   "compact": true
+  },
+  {
+   "id": "mix",
+   "type": "elec",
+   "kind": "mixer",
+   "name": "Mixer",
+   "x": 40,
+   "y": 105,
+   "angle": 0
+  },
+  {
+   "id": "lpf",
+   "type": "elec",
+   "kind": "lpf",
+   "name": "Low-pass, 1 MHz",
+   "x": 40,
+   "y": 160,
+   "angle": 0,
+   "fc": 1000000.0
+  },
+  {
+   "id": "servo",
+   "type": "elec",
+   "kind": "servo",
+   "name": "Servo",
+   "x": -30,
+   "y": 165,
+   "angle": 0,
+   "sign": -1,
+   "sp": 0,
+   "kp": 0,
+   "ki": 100000,
+   "ilim": 10,
+   "voff": 0.3,
+   "bw": 10000000,
+   "tsim": 0.001,
+   "compact": true
+  },
+  {
+   "id": "scope",
+   "type": "elec",
+   "kind": "scope",
+   "name": "Scope",
+   "x": -30,
+   "y": 235,
+   "angle": 0,
+   "mode": "normal",
+   "span": 1e-07,
+   "compact": true
+  }
+ ],
+ "fibres": [
+  {
+   "a": [
+    "pdh",
+    0
+   ],
+   "b": [
+    "mix",
+    0
+   ],
+   "wire": true
+  },
+  {
+   "a": [
+    "lo",
+    0
+   ],
+   "b": [
+    "mix",
+    1
+   ],
+   "wire": true
+  },
+  {
+   "a": [
+    "mix",
+    2
+   ],
+   "b": [
+    "lpf",
+    0
+   ],
+   "wire": true
+  },
+  {
+   "a": [
+    "lpf",
+    1
+   ],
+   "b": [
+    "servo",
+    0
+   ],
+   "wire": true
+  },
+  {
+   "a": [
+    "lpf",
+    1
+   ],
+   "b": [
+    "scope",
+    0
+   ],
+   "wire": true
+  },
+  {
+   "a": [
+    "pdt",
+    0
+   ],
+   "b": [
+    "scope",
+    1
+   ],
+   "wire": true
+  },
+  {
+   "a": [
+    "servo",
+    2
+   ],
+   "b": [
+    "laser",
+    1
+   ],
+   "wire": true
+  }
+ ],
+ "light": {
+  "rays": false,
+  "envelope": false,
+  "field": true,
+  "scale": "lin"
+ },
+ "view": {
+  "cx": 40,
+  "cy": 120,
+  "scale": 2.0
+ },
+ "cavityLock": {
+  "em@0.000000:R:0,100|ic@0.000000:R:0,-100": "built"
+ },
+ "ghosts": false
+}

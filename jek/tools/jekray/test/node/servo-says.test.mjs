@@ -309,3 +309,39 @@ test('a mixer whose inputs share no frequency says so, with both; one whose inpu
   assert.equal(says([1e6, { wave: 'square' }], [3e6]), '');
   assert.match(says([1e6, { wave: 'square' }], [2.5e6]), /^Its inputs are at 1 and 2\.5 MHz and share no frequency/);
 });
+
+test('as a sweep of another part plays, a step is shown once its loop is solved: the servo\u2019s figures are always of the setting on show', async () => {
+  globalThis.requestAnimationFrame = globalThis.requestAnimationFrame || (() => 1);
+  const { tick } = await import('../../src/ui/optimise.js'), SW = await import('../../src/ui/sweeps.js'), { readFileSync } = await import('node:fs');
+  const { loopWaits } = await import('../../src/engines/loop.js');
+  const B = JSON.parse(readFileSync(new URL('../usersim/files/mixed-drives.jekray', import.meta.url), 'utf8')), id = q => B.elements.find(q).id;
+  const S = id(e => e.kind === 'servo'), N = id(e => e.sweeps && e.sweeps.od);
+  loadProject(B); TRACE.setLastTraceKey(null); TRACE.traceScene(); solve();
+  const rest = loopOf(getEl(S)).fu, od0 = getEl(N).od, seen = new Set();
+  // (the loop gain goes as what the filter lets through)
+  const right = when => { const L = loopOf(getEl(S)), fu = rest * 10 ** (od0 - getEl(N).od); assert.ok(L && !L.old, when + ': of a moment before'); assert.ok(Math.abs(L.fu / fu - 1) < 0.03, when + ': ' + L.fu + ' Hz with the filter at ' + getEl(N).od + ', for ' + fu); };
+  await onPage(async (jobs, land) => {
+    hooks.playing = () => SW.playing.size > 0;
+    const loops = hooks.fwRequest; hooks.fwRequest = (kind, ...a) => (kind === 'loop' ? loops(kind, ...a) : new Promise(() => {}));        // (the drives' average is not looked at here)
+    SW.playing.set(SW.sweepKey(getEl(N), 'od'), { id: N, path: 'od' }); SW.setAnimLast(null);
+    try {
+      for (let k = 0; k < 40; k++) { tick(1000 + 100 * k); right('frame ' + k); seen.add(getEl(N).od); if (k % 3 === 2 && jobs.length) { await land(); right('answered at frame ' + k); } }
+      assert.ok(seen.size > 8, 'it plays on: ' + seen.size + ' steps');
+    } finally { SW.playing.clear(); }
+    right('stopped'); assert.equal(loopWaits(), false);
+  });
+});
+
+test('a servo\u2019s readout says once that its loop is being worked out, and its notes give the steps in a unit that fits them', async () => {
+  const { readFileSync } = await import('node:fs'), B = JSON.parse(readFileSync(new URL('../usersim/files/mixed-drives.jekray', import.meta.url), 'utf8')), S = B.elements.find(e => e.kind === 'servo');
+  S.ki += 1;                 // (a bench no other test has solved)
+  await onPage(async (jobs, land) => {
+    const loops = hooks.fwRequest; hooks.fwRequest = (kind, ...a) => (kind === 'loop' ? loops(kind, ...a) : new Promise(() => {}));
+    loadProject(B); TRACE.setLastTraceKey(null); TRACE.traceScene(); solve();
+    const rows = () => ELEC.readout(getEl(S.id))[0];
+    assert.deepEqual(rows().filter(r => /Working out the loop/.test(r[1])).map(r => r[0]), ['Loop']);
+    await land();
+    const steps = rows().filter(r => r[0] === 'Note' && /loop\u2019s steps/.test(r[1]));
+    assert.ok(steps.length && steps.every(r => /steps \(2\.5 \u00b5s\) can follow/.test(r[1])), JSON.stringify(rows()));
+  });
+});

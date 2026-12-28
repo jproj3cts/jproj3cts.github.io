@@ -37,7 +37,7 @@ import { compileSignalFunction } from '../core/mask.js';
 import { digest } from '../core/digest.js';
 import { driveReachOf } from './drive-reach.js';
 import { inLook } from './one-look.js';
-import { lockLevel, lockNow, lockPort, loopAtRest, loopGen, loopLast, loopLeft, loopOf, loopSeeds, loopStand, loopState, loopSystem, notHeld } from './loop.js';
+import { lockLevel, lockNow, lockPort, loopAtRest, loopGen, loopLast, loopLeft, loopOf, loopSeeds, loopStand, loopState, loopSystem, notHeld, shareSaid } from './loop.js';
 
 export const ELEC_YELLOW = '#f2c14e';
 export const DARK = '#2b2617';
@@ -3180,7 +3180,7 @@ function elecReadout(el) {
     }
   }
   if (el.kind === 'servo') rows.push(...servoRows(el));
-  for (const w of R.warn.get(el.id) || []) if (!w.startsWith(APART) && !rows.some(r => r[0] === 'Note' && r[1] === w)) rows.push(['Note', w]);
+  for (const w of R.warn.get(el.id) || []) if (!w.startsWith(APART) && !rows.some(r => (r[0] === 'Note' || r[0] === 'Loop') && r[1] === w)) rows.push(['Note', w]);
   const what = el.kind === 'servo' ? (!loopOf(el) || loopOf(el).refused ? '' : 'The loop solved in time from its start (its offset), then about where it ends: the error and the output are their means ' + (loopOf(el).cycle ? 'over ' + (loopOf(el).cycle.own ? 'whole swings of the loop' : 'the cycle of the bench\u2019s other drives, ' + fmtSec(loopOf(el).cycle.P)) + ', and how far they swing in it' : 'over the run\u2019s last tenth') + '; the margins and the noise are from the loop gain there.')
     : el.kind === 'daq' ? 'The signal as it reads it: tones moved to their aliases below half the sample rate, the noise and quantisation folded into that band. Its output carries it on.'
     : el.kind === 'comp' ? 'Its output switches between its two levels as its input crosses the threshold.'
@@ -3213,7 +3213,7 @@ const near0 = (v, [a, b]) => (Math.abs(v) < 1e-5 * (b - a) ? 0 : v);
 /* the same in one line, for the top of a servo's panel ('' for one round no loop through the light): what its solved run came
    to, by the judgement the Lock row gives (loop.js holdOf), in a few words; with its Loop on Open, that; and while the run is
    worked out, that, for the last answer may be of a loop that held and this one not */
-const NOT_HELD = { none: 'no error signal', rail: 'at the end of its range', limit: 'its integrator is at its limit', gain: 'its gains are all 0', noise: 'its error signal is below its noise', weak: 'its loop gain is under 1', moving: 'still moving at the end of its run' };
+const NOT_HELD = { none: 'no error signal', rail: 'at the end of its range', limit: 'its integrator is at its limit', gain: 'its gains are all 0', noise: 'its error signal is below its noise', weak: 'its loop gain is under 1', moving: 'still moving at the end of its run', swing: 'its error is as large as its setpoint', slip: 'it slips, past the turn of its error signal', short: 'its run stopped before its end' };
 export function servoSays(el) {
   const Sys = loopSystem();
   if (!Sys || !Sys.servos.includes(el)) return '';
@@ -3224,7 +3224,7 @@ export function servoSays(el) {
   if (L.osc) return 'Oscillating at ' + fmtHz(L.osc.f) + ', ' + elecFmtSig(L.osc.amp, 'V') + ' either way on its output';
   if (L.ring) return 'Still settling: rings at ' + fmtHz(+L.ring.f.toPrecision(2)) + ', dying away. A longer run shows where it ends';
   const off = (L.cavs || []).map(cavOff).find(Boolean), c = L.cycle;
-  if (L.hold && !L.hold.ok) return 'Not holding: ' + (NOT_HELD[L.hold.kind] || L.hold.why);
+  if (L.hold && !L.hold.ok) return 'Not holding: ' + (NOT_HELD[L.hold.kind] || L.hold.why) + (L.hold.share ? ' for ' + shareSaid(L.hold.share) + ' of the cycle' : '');
   if (off) return 'Not holding: ' + off;
   // (in two figures; with the bench's other drives moving it, its error goes to and fro)
   const V = v => elecFmtSig(+v.toPrecision(2), 'V').replace('-', '\u2212'), none = 1e-9 * L.slope * (el.vmax - el.vmin), [a, b] = c ? c.e.map(v => near0(v, c.e)) : Array(2).fill(Math.abs(L.e) < none ? 0 : L.e);      // (none: the run's rounding)

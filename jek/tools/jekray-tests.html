@@ -23153,18 +23153,23 @@ const TESTS = [
     }),
   },
   {
-    name: 'The scope marks the moments whose loop is not solved yet, as a sweep plays in Slow motion (TB-5)',
-    why: 'mixed-drives, its filter swept, Slow motion, the page as a reader has it: while the servo’s loop is worked out for a step the scope’s trace is dimmed there, and said on its axis; the sweep paused and the loop solved, the scope in Normal is not dim (1 when both hold)',
+    name: 'The scope marks the moments whose loop is not solved yet, and a sweep has none: each of its steps waits for its loop (TB-5)',
+    why: 'mixed-drives, its filter swept, the page as a reader has it: as the sweep plays in Live the filter moves, no moment on the scope is dim and the servo’s unity gain is the one for the filter as it stands, 50.8 Hz times what it lets through; in Slow motion, the servo’s gain changed, the scope’s trace is dimmed while that loop is worked out, and said on its axis; paused and the loop solved, the scope in Normal is not dim (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: () => asReader(async ({ J, D, wait, until }) => {
       const p = await (await fetch('jekray/test/usersim/files/mixed-drives.jekray')).json(); J.load(p); await J.settled(20000);
-      J.select('Scope'); J.timeView('slow'); await wait(300); const cv = () => [...D.querySelectorAll('#panel canvas')].find(c => c.getClientRects().length && +c.getAttribute('height') === 170);
+      J.select('Scope'); J.timeView('live'); await wait(300); const cv = () => [...D.querySelectorAll('#panel canvas')].find(c => c.getClientRects().length && +c.getAttribute('height') === 170);
       await until(cv); const before = cv()._late;
-      [...D.querySelectorAll('button')].find(b => b.id === 'btnPlayAll' || /^Play all/.test(b.textContent)).click(); const marked = await until(() => cv() && cv()._late === 'part', 400);
+      [...D.querySelectorAll('button')].find(b => b.id === 'btnPlayAll' || /^Play all/.test(b.textContent)).click();
+      const od = () => J.byName('Filter').od, off = [], ods = new Set();
+      for (let k = 0; k < 60; k++) { await wait(100); const L = J.elec.loop('Servo'), at = od(); ods.add(at); if (cv() && cv()._late || !L || L.old || Math.abs(L.fu / (50.8 * 10 ** (0.2 - at)) - 1) > 0.03) off.push([k, at, L && L.fu, L && !!L.old, cv() && cv()._late]); }
+      J.timeView('slow'); await wait(300);
+      let marked = false; for (let ki = 2001; ki < 2006 && !marked; ki++) { J.set('Servo', { ki }); marked = await until(() => cv() && cv()._late === 'part', 60); }
       J.sweepPause(); J.timeView('steady'); await J.settled(20000); await wait(300);
       const clear = await until(() => !cv()._late && !cv().classList.contains('rt-late'), 400);
-      if (!(marked && clear)) console.warn('late scope', JSON.stringify({ before, marked: !!marked, clear: !!clear, now: cv()._late }));
-      return marked && clear ? 1 : 0;
+      const swept = ods.size > 3 && !off.length;
+      if (!(marked && clear && swept)) console.warn('late scope', JSON.stringify({ before, marked: !!marked, clear: !!clear, now: cv()._late, steps: ods.size, off: off.slice(0, 6) }));
+      return marked && clear && swept ? 1 : 0;
     }),
   },
   {

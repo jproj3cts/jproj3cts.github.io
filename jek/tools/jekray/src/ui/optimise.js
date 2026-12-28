@@ -25,7 +25,7 @@ import { tipReading } from '../engines/steady.js';
 import { scatterStudied } from '../engines/scatter.js';
 import { ELEC, apartOf, apartSays, loopReading, mixerSays, servoSays, shownNet, shownReading } from '../engines/elec.js';
 import { readingWhen, readingWhenOf, whenSaid } from './when.js';
-import { loopEnded, loopOf, loopStand } from '../engines/loop.js';
+import { loopEnded, loopOf, loopStand, loopWaits } from '../engines/loop.js';
 import { ccdRead } from '../engines/ccd.js';
 import { findCavities, laserAt } from '../engines/cavity.js';
 import { NO_BEAM, darkLine, everLit, mostMisses, noSource, underFloor } from '../engines/dark.js';
@@ -877,6 +877,20 @@ function paceStep(t, last, gone) {
   pace.gone += gone;
   if (t - pace.t0 >= 1500) { pace.rate = pace.gone * 1000 / (t - pace.t0); pace.t0 = t; pace.gone = 0; }
 }
+/* On a bench with a servo's loop, the step just set (from: where each setting stood before it) is shown once its loop is
+   solved. Until then the settings stay where they were, and the step asked for comes before any later one, so the sweep goes
+   on by the steps there is time to solve; those of a cycle gone round before are kept */
+let loopStepOf = null;
+function loopStepped(from, moved) {
+  const put = L => { for (const [el, path, v] of L) { setParam(el, path, v); sweepMoved(el, path); } };
+  const same = loopStepOf && loopStepOf.length === from.length && loopStepOf.every(([el, path], i) => el === from[i][0] && path === from[i][1]);
+  if (!moved && !same) { loopStepOf = null; return moved; }
+  const want = same ? loopStepOf : from.map(([el, path]) => [el, path, getPath(el, path)]);
+  if (same) put(want);
+  if (loopWaits()) { loopStepOf = want; put(from); return false; }
+  loopStepOf = null;
+  return want.some(([, , v], i) => v !== from[i][2]);
+}
 export function tick(t) {
   if (!playing.size) { setAnimFrame(null); return; }
   // (a sweep being recorded: the recording sets each step, io/video.js, and the clock waits for it)
@@ -920,6 +934,7 @@ export function tick(t) {
   } else { setPlayStep(null); CLOCK.at = null; }
   paceStep(t, last, clockT - from);
   let moved = !!P;
+  const from0 = P ? null : [];          // (where each stood before this step)
   for (const [k, p] of playing) {
     const el = getEl(p.id);
     const sw = el && el.sweeps && el.sweeps[p.path];
@@ -933,8 +948,10 @@ export function tick(t) {
     const was = getPath(el, p.path);
     setParam(el, p.path, P ? stepValue(sw, tq, fieldRendered.n, P) : stepValue(sw, own, n, 1 / sw.freq));
     if (getPath(el, p.path) !== was) moved = true;
+    if (from0) from0.push([el, p.path, was]);
     sweepMoved(el, p.path);
   }
+  if (from0) moved = loopStepped(from0, moved);
   // traced before the panels look: a screen's field is found by the bench as traced, and a
   // trace a step behind its parts asks for a field no step has (worked out live, every step)
   // (still on the step it was at, there is nothing to trace or draw)

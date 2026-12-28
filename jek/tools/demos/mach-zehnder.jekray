@@ -3,9 +3,9 @@
   "version": 1,
   "name": "Mach-Zehnder interferometer",
   "view": {
-    "cx": 45,
-    "cy": 40,
-    "scale": 4
+    "cx": 30,
+    "cy": 85,
+    "scale": 2.6
   },
   "snap": 0,
   "maxBounces": 40,
@@ -17,7 +17,7 @@
       "id": "eujmqwe6",
       "type": "source",
       "name": "Laser",
-      "x": -50,
+      "x": -100,
       "y": 0,
       "angle": 0,
       "wavelength": 633,
@@ -38,7 +38,8 @@
       "lines": [],
       "rays": 3,
       "pattern": "hex",
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-eujmqwe6"
     },
     {
       "id": "egt901pg",
@@ -61,13 +62,14 @@
         "R": 0
       },
       "source": null,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-egt901pg"
     },
     {
       "id": "ebnq7bpj",
       "type": "mirror",
       "name": "Mirror A",
-      "x": 50,
+      "x": 100,
       "y": 0,
       "angle": 135,
       "length": 25,
@@ -75,27 +77,29 @@
       "offset": 0,
       "k": 0,
       "R": null,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-ebnq7bpj"
     },
     {
       "id": "e28k4dzj",
       "type": "mirror",
       "name": "Mirror B",
       "x": 0,
-      "y": 50,
+      "y": 100,
       "angle": -45,
       "length": 25,
       "reflect": 100,
       "offset": 0,
       "k": 0,
-      "R": null
+      "R": null,
+      "group": "g-e28k4dzj"
     },
     {
       "id": "e9qg72xm",
       "type": "cube",
       "name": "Combiner",
-      "x": 50,
-      "y": 50,
+      "x": 100,
+      "y": 100,
       "angle": 0,
       "size": 12.7,
       "mode": "npbs",
@@ -111,14 +115,15 @@
         "R": 0
       },
       "source": null,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-e9qg72xm"
     },
     {
       "id": "engf0hqp",
       "type": "screen",
       "name": "Output 1",
-      "x": 100,
-      "y": 50,
+      "x": 180,
+      "y": 100,
       "angle": 180,
       "length": 20,
       "absorb": true,
@@ -127,14 +132,15 @@
       "binInterp": true,
       "mapScale": "lin",
       "mtfFreq": 50,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-engf0hqp"
     },
     {
       "id": "e5qyco3o",
       "type": "screen",
       "name": "Output 2",
-      "x": 50,
-      "y": 100,
+      "x": 100,
+      "y": 180,
       "angle": -90,
       "length": 20,
       "absorb": true,
@@ -143,7 +149,512 @@
       "binInterp": true,
       "mapScale": "lin",
       "mtfFreq": 50,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-e5qyco3o"
+    },
+    {
+      "id": "eujmqwe6-mount",
+      "type": "stl",
+      "name": "Laser V-clamp",
+      "x": -130,
+      "y": 2.158662,
+      "angle": 0,
+      "group": "g-eujmqwe6",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "eujmqwe6-post",
+      "type": "stl",
+      "name": "Laser post",
+      "x": -129.999999,
+      "y": 0,
+      "angle": 0,
+      "group": "g-eujmqwe6",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "eujmqwe6-base",
+      "type": "stl",
+      "name": "Laser post holder",
+      "x": -130,
+      "y": 16.710001,
+      "angle": 0,
+      "group": "g-eujmqwe6",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "eujmqwe6-screw",
+      "type": "stl",
+      "name": "Laser thumbscrew",
+      "x": -130,
+      "y": 17.2,
+      "angle": 0,
+      "group": "g-eujmqwe6",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "egt901pg-mount",
+      "type": "stl",
+      "name": "Splitter platform",
+      "x": 0.90459,
+      "y": 0.90459,
+      "angle": 0,
+      "group": "g-egt901pg",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "egt901pg-post",
+      "type": "stl",
+      "name": "Splitter post",
+      "x": 0,
+      "y": 0,
+      "angle": 0,
+      "group": "g-egt901pg",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "egt901pg-base",
+      "type": "stl",
+      "name": "Splitter post holder",
+      "x": 0,
+      "y": 16.710001,
+      "angle": 0,
+      "group": "g-egt901pg",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "egt901pg-screw",
+      "type": "stl",
+      "name": "Splitter thumbscrew",
+      "x": 0,
+      "y": 17.2,
+      "angle": 0,
+      "group": "g-egt901pg",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "ebnq7bpj-front",
+      "type": "stl",
+      "name": "Mirror A front plate",
+      "x": 103.623226461,
+      "y": -3.623226461,
+      "angle": 135,
+      "group": "g-ebnq7bpj",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "front"
+      }
+    },
+    {
+      "id": "ebnq7bpj-mount",
+      "type": "stl",
+      "name": "Mirror A mount",
+      "x": 110.95528385,
+      "y": -10.95528385,
+      "angle": 135,
+      "group": "g-ebnq7bpj",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "ebnq7bpj-knobs",
+      "type": "stl",
+      "name": "Mirror A tilt adjuster",
+      "x": 130.139731462,
+      "y": -3.832017415,
+      "angle": 135,
+      "group": "g-ebnq7bpj",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "knobs"
+      }
+    },
+    {
+      "id": "ebnq7bpj-knob2",
+      "type": "stl",
+      "name": "Mirror A tip adjuster",
+      "x": 103.832017415,
+      "y": -30.139731462,
+      "angle": 135,
+      "group": "g-ebnq7bpj",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "knob2"
+      }
+    },
+    {
+      "id": "ebnq7bpj-post",
+      "type": "stl",
+      "name": "Mirror A post",
+      "x": 111.835687654,
+      "y": -11.835687654,
+      "angle": 135,
+      "group": "g-ebnq7bpj",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "ebnq7bpj-base",
+      "type": "stl",
+      "name": "Mirror A post holder",
+      "x": 100.019931926,
+      "y": -23.651441967,
+      "angle": 135,
+      "group": "g-ebnq7bpj",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "ebnq7bpj-screw",
+      "type": "stl",
+      "name": "Mirror A thumbscrew",
+      "x": 99.673451017,
+      "y": -23.99792429,
+      "angle": 135,
+      "group": "g-ebnq7bpj",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "e28k4dzj-front",
+      "type": "stl",
+      "name": "Mirror B front plate",
+      "x": -3.623226461,
+      "y": 103.623226461,
+      "angle": -45,
+      "group": "g-e28k4dzj",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "front"
+      }
+    },
+    {
+      "id": "e28k4dzj-mount",
+      "type": "stl",
+      "name": "Mirror B mount",
+      "x": -10.95528385,
+      "y": 110.95528385,
+      "angle": -45,
+      "group": "g-e28k4dzj",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "e28k4dzj-knobs",
+      "type": "stl",
+      "name": "Mirror B tilt adjuster",
+      "x": -30.139731462,
+      "y": 103.832017415,
+      "angle": -45,
+      "group": "g-e28k4dzj",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "knobs"
+      }
+    },
+    {
+      "id": "e28k4dzj-knob2",
+      "type": "stl",
+      "name": "Mirror B tip adjuster",
+      "x": -3.832017415,
+      "y": 130.139731462,
+      "angle": -45,
+      "group": "g-e28k4dzj",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "knob2"
+      }
+    },
+    {
+      "id": "e28k4dzj-post",
+      "type": "stl",
+      "name": "Mirror B post",
+      "x": -11.835687654,
+      "y": 111.835687654,
+      "angle": -45,
+      "group": "g-e28k4dzj",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "e28k4dzj-base",
+      "type": "stl",
+      "name": "Mirror B post holder",
+      "x": -0.019931926,
+      "y": 123.651441967,
+      "angle": -45,
+      "group": "g-e28k4dzj",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "e28k4dzj-screw",
+      "type": "stl",
+      "name": "Mirror B thumbscrew",
+      "x": 0.326548983,
+      "y": 123.99792429,
+      "angle": -45,
+      "group": "g-e28k4dzj",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "e9qg72xm-mount",
+      "type": "stl",
+      "name": "Combiner platform",
+      "x": 100.90459,
+      "y": 100.90459,
+      "angle": 0,
+      "group": "g-e9qg72xm",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "e9qg72xm-post",
+      "type": "stl",
+      "name": "Combiner post",
+      "x": 100,
+      "y": 100,
+      "angle": 0,
+      "group": "g-e9qg72xm",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "e9qg72xm-base",
+      "type": "stl",
+      "name": "Combiner post holder",
+      "x": 100,
+      "y": 116.710001,
+      "angle": 0,
+      "group": "g-e9qg72xm",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "e9qg72xm-screw",
+      "type": "stl",
+      "name": "Combiner thumbscrew",
+      "x": 100,
+      "y": 117.2,
+      "angle": 0,
+      "group": "g-e9qg72xm",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "engf0hqp-mount",
+      "type": "stl",
+      "name": "Output 1 plate holder",
+      "x": 192.795,
+      "y": 100,
+      "angle": 180,
+      "group": "g-engf0hqp",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "engf0hqp-knobs",
+      "type": "stl",
+      "name": "Output 1 clamp screw",
+      "x": 206.004999,
+      "y": 100,
+      "angle": 180,
+      "group": "g-engf0hqp",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "knobs"
+      }
+    },
+    {
+      "id": "engf0hqp-post",
+      "type": "stl",
+      "name": "Output 1 post",
+      "x": 192.795,
+      "y": 100,
+      "angle": 180,
+      "group": "g-engf0hqp",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "engf0hqp-base",
+      "type": "stl",
+      "name": "Output 1 post holder",
+      "x": 192.795,
+      "y": 83.289999,
+      "angle": 180,
+      "group": "g-engf0hqp",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "engf0hqp-screw",
+      "type": "stl",
+      "name": "Output 1 thumbscrew",
+      "x": 192.795,
+      "y": 82.8,
+      "angle": 180,
+      "group": "g-engf0hqp",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "e5qyco3o-mount",
+      "type": "stl",
+      "name": "Output 2 plate holder",
+      "x": 100,
+      "y": 192.795,
+      "angle": -90,
+      "group": "g-e5qyco3o",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "e5qyco3o-knobs",
+      "type": "stl",
+      "name": "Output 2 clamp screw",
+      "x": 100,
+      "y": 206.004999,
+      "angle": -90,
+      "group": "g-e5qyco3o",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "knobs"
+      }
+    },
+    {
+      "id": "e5qyco3o-post",
+      "type": "stl",
+      "name": "Output 2 post",
+      "x": 100,
+      "y": 192.795,
+      "angle": -90,
+      "group": "g-e5qyco3o",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "e5qyco3o-base",
+      "type": "stl",
+      "name": "Output 2 post holder",
+      "x": 116.710001,
+      "y": 192.795,
+      "angle": -90,
+      "group": "g-e5qyco3o",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "e5qyco3o-screw",
+      "type": "stl",
+      "name": "Output 2 thumbscrew",
+      "x": 117.2,
+      "y": 192.795,
+      "angle": -90,
+      "group": "g-e5qyco3o",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "screw"
+      }
     }
   ]
 }

@@ -57,7 +57,7 @@ export function slimBench(d) {
   }
   out.format = FORMAT;
   out.view = { cx: +d.view.cx.toPrecision(8), cy: +d.view.cy.toPrecision(8), scale: +d.view.scale.toPrecision(6) };
-  if (multi) out.benches = d.benches.map(b => ({ id: b.id, name: b.name, view: b.view })); else { delete out.benches; delete out.tab; }
+  if (multi) out.benches = d.benches.map(b => ({ id: b.id, name: b.name, view: b.view, ...(b.look ? { look: b.look } : {}) })); else { delete out.benches; delete out.tab; if (d.benches[0] && d.benches[0].look) out.look = d.benches[0].look; }
   out.elements = d.elements.map(e => slimPart(e, multi));
   if (d.fibres.length) out.fibres = slimFibres(d.fibres, d.elements);
   // (the light model: only what differs from the one every bench starts with)

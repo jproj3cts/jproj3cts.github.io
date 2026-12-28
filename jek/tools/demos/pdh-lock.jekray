@@ -3,9 +3,9 @@
   "version": 1,
   "name": "Pound-Drever-Hall lock",
   "view": {
-    "cx": 100,
-    "cy": -200,
-    "scale": 1.1
+    "cx": 20,
+    "cy": 20,
+    "scale": 1.6
   },
   "snap": 0,
   "maxBounces": 40,
@@ -15,7 +15,7 @@
     {
       "type": "source",
       "name": "Laser",
-      "x": -130,
+      "x": -240,
       "y": 0,
       "angle": 0,
       "wavelength": 1064,
@@ -30,22 +30,24 @@
       "beamView": "field",
       "id": "laser",
       "ext": true,
-      "fmk": 0.001
+      "fmk": 0.001,
+      "group": "g-laser"
     },
     {
       "type": "eom",
       "name": "EOM, 20 MHz",
-      "x": -100,
+      "x": -155,
       "y": 0,
       "angle": 0,
       "fm": 20,
       "beta": 1.08,
-      "id": "eom-20-mhz"
+      "id": "eom-20-mhz",
+      "group": "g-eom-20-mhz"
     },
     {
       "type": "cube",
       "name": "Pick-off",
-      "x": -50,
+      "x": -65,
       "y": 0,
       "angle": 0,
       "size": 12.7,
@@ -58,7 +60,8 @@
         "mode": "custom",
         "R": 0
       },
-      "id": "pick-off"
+      "id": "pick-off",
+      "group": "g-pick-off"
     },
     {
       "type": "mirror",
@@ -68,7 +71,8 @@
       "angle": 0,
       "length": 25,
       "reflect": 99,
-      "id": "input-coupler"
+      "id": "input-coupler",
+      "group": "g-input-coupler"
     },
     {
       "type": "mirror",
@@ -79,22 +83,24 @@
       "length": 25,
       "reflect": 99.9,
       "R": 500,
-      "id": "end-mirror"
+      "id": "end-mirror",
+      "group": "g-end-mirror"
     },
     {
       "type": "screen",
       "name": "Beam dump",
-      "x": -50,
-      "y": 35,
+      "x": -65,
+      "y": 60,
       "angle": -90,
       "length": 10,
-      "id": "beam-dump"
+      "id": "beam-dump",
+      "group": "g-beam-dump"
     },
     {
       "type": "detector",
       "name": "PDH photodiode",
-      "x": -50,
-      "y": -40,
+      "x": -65,
+      "y": -60,
       "angle": 90,
       "length": 10,
       "material": "custom",
@@ -103,7 +109,8 @@
       "bandwidth": 1000000000,
       "demodF": 20,
       "demodPhase": 90,
-      "id": "pdh-photodiode"
+      "id": "pdh-photodiode",
+      "group": "g-pdh-photodiode"
     },
     {
       "type": "screen",
@@ -112,15 +119,16 @@
       "y": 0,
       "angle": 180,
       "length": 20,
-      "id": "transmitted"
+      "id": "transmitted",
+      "group": "g-transmitted"
     },
     {
       "id": "local-oscillator-20-mhz",
       "type": "elec",
       "kind": "sig",
       "name": "Local oscillator, 20 MHz",
-      "x": -170,
-      "y": -420,
+      "x": -150,
+      "y": 205,
       "angle": 0,
       "wave": "sine",
       "f": 20000000,
@@ -132,8 +140,8 @@
       "type": "elec",
       "kind": "mixer",
       "name": "Mixer",
-      "x": -60,
-      "y": -130,
+      "x": -50,
+      "y": -150,
       "angle": 0
     },
     {
@@ -141,8 +149,8 @@
       "type": "elec",
       "kind": "lpf",
       "name": "Low-pass, 1 MHz",
-      "x": 80,
-      "y": -150,
+      "x": 25,
+      "y": -152,
       "angle": 0,
       "fc": 1000000,
       "order": 1
@@ -152,7 +160,7 @@
       "type": "elec",
       "kind": "servo",
       "name": "Servo",
-      "x": 240,
+      "x": 110,
       "y": -150,
       "angle": 0,
       "sign": -1,
@@ -162,15 +170,16 @@
       "ilim": 10,
       "voff": 0.3,
       "bw": 10000000,
-      "tsim": 0.02
+      "tsim": 0.02,
+      "compact": true
     },
     {
       "id": "laser-frequency-noise",
       "type": "elec",
       "kind": "noise",
       "name": "Laser frequency noise",
-      "x": 380,
-      "y": -420,
+      "x": 200,
+      "y": 205,
       "angle": 0,
       "psd": 1000000,
       "bw": 3000
@@ -180,9 +189,583 @@
       "type": "elec",
       "kind": "sum",
       "name": "Sum",
-      "x": 380,
+      "x": 200,
       "y": -150,
       "angle": 0
+    },
+    {
+      "id": "laser-mount",
+      "type": "stl",
+      "name": "Laser V-clamp",
+      "x": -270,
+      "y": 2.158662,
+      "angle": 0,
+      "group": "g-laser",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "laser-post",
+      "type": "stl",
+      "name": "Laser post",
+      "x": -269.999999,
+      "y": 0,
+      "angle": 0,
+      "group": "g-laser",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "laser-base",
+      "type": "stl",
+      "name": "Laser post holder",
+      "x": -270,
+      "y": 16.710001,
+      "angle": 0,
+      "group": "g-laser",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "laser-screw",
+      "type": "stl",
+      "name": "Laser thumbscrew",
+      "x": -270,
+      "y": 17.2,
+      "angle": 0,
+      "group": "g-laser",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "eom-20-mhz-front",
+      "type": "stl",
+      "name": "EOM, 20 MHz top plate",
+      "x": -154.079926,
+      "y": 0,
+      "angle": 0,
+      "group": "g-eom-20-mhz",
+      "stock": {
+        "kind": "platform",
+        "style": "kin",
+        "piece": "front"
+      }
+    },
+    {
+      "id": "eom-20-mhz-mount",
+      "type": "stl",
+      "name": "EOM, 20 MHz platform",
+      "x": -155,
+      "y": 0,
+      "angle": 0,
+      "group": "g-eom-20-mhz",
+      "stock": {
+        "kind": "platform",
+        "style": "kin",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "eom-20-mhz-knobs",
+      "type": "stl",
+      "name": "EOM, 20 MHz tip adjuster",
+      "x": -163.929134,
+      "y": 8.929134,
+      "angle": 0,
+      "group": "g-eom-20-mhz",
+      "stock": {
+        "kind": "platform",
+        "style": "kin",
+        "piece": "knobs"
+      }
+    },
+    {
+      "id": "eom-20-mhz-knob2",
+      "type": "stl",
+      "name": "EOM, 20 MHz roll adjuster",
+      "x": -146.070866,
+      "y": -8.929134,
+      "angle": 0,
+      "group": "g-eom-20-mhz",
+      "stock": {
+        "kind": "platform",
+        "style": "kin",
+        "piece": "knob2"
+      }
+    },
+    {
+      "id": "eom-20-mhz-post",
+      "type": "stl",
+      "name": "EOM, 20 MHz post",
+      "x": -155,
+      "y": 0,
+      "angle": 0,
+      "group": "g-eom-20-mhz",
+      "stock": {
+        "kind": "platform",
+        "style": "kin",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "eom-20-mhz-base",
+      "type": "stl",
+      "name": "EOM, 20 MHz post holder",
+      "x": -155,
+      "y": 16.710001,
+      "angle": 0,
+      "group": "g-eom-20-mhz",
+      "stock": {
+        "kind": "platform",
+        "style": "kin",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "eom-20-mhz-screw",
+      "type": "stl",
+      "name": "EOM, 20 MHz thumbscrew",
+      "x": -155,
+      "y": 17.2,
+      "angle": 0,
+      "group": "g-eom-20-mhz",
+      "stock": {
+        "kind": "platform",
+        "style": "kin",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "pick-off-mount",
+      "type": "stl",
+      "name": "Pick-off platform",
+      "x": -64.09541,
+      "y": 0.90459,
+      "angle": 0,
+      "group": "g-pick-off",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "pick-off-post",
+      "type": "stl",
+      "name": "Pick-off post",
+      "x": -65,
+      "y": 0,
+      "angle": 0,
+      "group": "g-pick-off",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "pick-off-base",
+      "type": "stl",
+      "name": "Pick-off post holder",
+      "x": -65,
+      "y": 16.710001,
+      "angle": 0,
+      "group": "g-pick-off",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "pick-off-screw",
+      "type": "stl",
+      "name": "Pick-off thumbscrew",
+      "x": -65,
+      "y": 17.2,
+      "angle": 0,
+      "group": "g-pick-off",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "input-coupler-front",
+      "type": "stl",
+      "name": "Input coupler front plate",
+      "x": -5.124016,
+      "y": 0,
+      "angle": 0,
+      "group": "g-input-coupler",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "front"
+      }
+    },
+    {
+      "id": "input-coupler-mount",
+      "type": "stl",
+      "name": "Input coupler mount",
+      "x": -15.493111,
+      "y": 0,
+      "angle": 0,
+      "group": "g-input-coupler",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "input-coupler-knobs",
+      "type": "stl",
+      "name": "Input coupler tilt adjuster",
+      "x": -24.021654,
+      "y": -18.602363,
+      "angle": 0,
+      "group": "g-input-coupler",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "knobs"
+      }
+    },
+    {
+      "id": "input-coupler-knob2",
+      "type": "stl",
+      "name": "Input coupler tip adjuster",
+      "x": -24.021654,
+      "y": 18.602363,
+      "angle": 0,
+      "group": "g-input-coupler",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "knob2"
+      }
+    },
+    {
+      "id": "input-coupler-post",
+      "type": "stl",
+      "name": "Input coupler post",
+      "x": -16.73819,
+      "y": 0,
+      "angle": 0,
+      "group": "g-input-coupler",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "input-coupler-base",
+      "type": "stl",
+      "name": "Input coupler post holder",
+      "x": -16.738189,
+      "y": 16.710001,
+      "angle": 0,
+      "group": "g-input-coupler",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "input-coupler-screw",
+      "type": "stl",
+      "name": "Input coupler thumbscrew",
+      "x": -16.73819,
+      "y": 17.2,
+      "angle": 0,
+      "group": "g-input-coupler",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "end-mirror-front",
+      "type": "stl",
+      "name": "End mirror front plate",
+      "x": 254.967974,
+      "y": 0,
+      "angle": 180,
+      "group": "g-end-mirror",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "front"
+      }
+    },
+    {
+      "id": "end-mirror-mount",
+      "type": "stl",
+      "name": "End mirror mount",
+      "x": 265.337069,
+      "y": 0,
+      "angle": 180,
+      "group": "g-end-mirror",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "end-mirror-knobs",
+      "type": "stl",
+      "name": "End mirror tilt adjuster",
+      "x": 273.865613,
+      "y": 18.602363,
+      "angle": 180,
+      "group": "g-end-mirror",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "knobs"
+      }
+    },
+    {
+      "id": "end-mirror-knob2",
+      "type": "stl",
+      "name": "End mirror tip adjuster",
+      "x": 273.865613,
+      "y": -18.602363,
+      "angle": 180,
+      "group": "g-end-mirror",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "knob2"
+      }
+    },
+    {
+      "id": "end-mirror-post",
+      "type": "stl",
+      "name": "End mirror post",
+      "x": 266.582148,
+      "y": 0,
+      "angle": 180,
+      "group": "g-end-mirror",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "end-mirror-base",
+      "type": "stl",
+      "name": "End mirror post holder",
+      "x": 266.582148,
+      "y": -16.710001,
+      "angle": 180,
+      "group": "g-end-mirror",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "end-mirror-screw",
+      "type": "stl",
+      "name": "End mirror thumbscrew",
+      "x": 266.582148,
+      "y": -17.2,
+      "angle": 180,
+      "group": "g-end-mirror",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "beam-dump-mount",
+      "type": "stl",
+      "name": "Beam dump plate holder",
+      "x": -65,
+      "y": 72.795,
+      "angle": -90,
+      "group": "g-beam-dump",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "beam-dump-knobs",
+      "type": "stl",
+      "name": "Beam dump clamp screw",
+      "x": -65,
+      "y": 86.004999,
+      "angle": -90,
+      "group": "g-beam-dump",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "knobs"
+      }
+    },
+    {
+      "id": "beam-dump-post",
+      "type": "stl",
+      "name": "Beam dump post",
+      "x": -65,
+      "y": 72.795,
+      "angle": -90,
+      "group": "g-beam-dump",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "beam-dump-base",
+      "type": "stl",
+      "name": "Beam dump post holder",
+      "x": -48.289999,
+      "y": 72.795,
+      "angle": -90,
+      "group": "g-beam-dump",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "beam-dump-screw",
+      "type": "stl",
+      "name": "Beam dump thumbscrew",
+      "x": -47.8,
+      "y": 72.795,
+      "angle": -90,
+      "group": "g-beam-dump",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "pdh-photodiode-post",
+      "type": "stl",
+      "name": "PDH photodiode post",
+      "x": -65,
+      "y": -70.7,
+      "angle": 90,
+      "group": "g-pdh-photodiode",
+      "stock": {
+        "kind": "post",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "pdh-photodiode-base",
+      "type": "stl",
+      "name": "PDH photodiode post holder",
+      "x": -81.710001,
+      "y": -70.7,
+      "angle": 90,
+      "group": "g-pdh-photodiode",
+      "stock": {
+        "kind": "post",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "transmitted-mount",
+      "type": "stl",
+      "name": "Transmitted plate holder",
+      "x": 312.795,
+      "y": 0,
+      "angle": 180,
+      "group": "g-transmitted",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "transmitted-knobs",
+      "type": "stl",
+      "name": "Transmitted clamp screw",
+      "x": 326.004999,
+      "y": 0,
+      "angle": 180,
+      "group": "g-transmitted",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "knobs"
+      }
+    },
+    {
+      "id": "transmitted-post",
+      "type": "stl",
+      "name": "Transmitted post",
+      "x": 312.795,
+      "y": 0,
+      "angle": 180,
+      "group": "g-transmitted",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "transmitted-base",
+      "type": "stl",
+      "name": "Transmitted post holder",
+      "x": 312.795,
+      "y": -16.710001,
+      "angle": 180,
+      "group": "g-transmitted",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "transmitted-screw",
+      "type": "stl",
+      "name": "Transmitted thumbscrew",
+      "x": 312.795,
+      "y": -17.2,
+      "angle": 180,
+      "group": "g-transmitted",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "screw"
+      }
     }
   ],
   "fibres": [

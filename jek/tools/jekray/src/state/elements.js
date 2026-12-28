@@ -705,6 +705,9 @@ export const FREE_3D = new Set(['source', 'detector', 'spectrometer', 'ccd', 'sc
    them laid as tubes (ui/view3d.js); the light of free space does not meet them */
 export const NET_3D = new Set(['fcomp', 'elec', 'pic']);
 
+/* where a tab's 3D view opens from, when its bench says: [the way round the camera stands, degrees anticlockwise from +x;
+   how high, degrees above the table]. null: the view finds its own (openingDir in ui/view3d.js) */
+export const normLook = q => (Array.isArray(q) && q.length === 2 && q.every(v => typeof v === 'number' && isFinite(v)) ? [q[0] % 360, clamp(q[1], 5, 88)] : null);
 export function loadProject(data) {
   hooks.view3dReset();        // another project: back to 2D, its views forgotten
   setLoadGen(loadGen + 1);
@@ -746,13 +749,15 @@ export function loadProject(data) {
   }
   if (Array.isArray(data.benches) && data.benches.length) {
     const vw = v => ({ cx: num(v && v.cx, 0), cy: num(v && v.cy, 0), scale: Math.min(ZOOM_MAX, Math.max(0.05, num(v && v.scale, 4))) });
-    p.benches = data.benches.filter(b => b && typeof b.id === 'string').map((b, i) => ({ id: b.id, name: String(b.name || 'Bench ' + (i + 1)).slice(0, 40), view: vw(b.view) }));
+    p.benches = data.benches.filter(b => b && typeof b.id === 'string').map((b, i) => ({ id: b.id, name: String(b.name || 'Bench ' + (i + 1)).slice(0, 40), view: vw(b.view), ...(normLook(b.look) ? { look: normLook(b.look) } : {}) }));
     p.tab = data.tab;
-  } else p.benches = [{ id: 'b1', name: 'Bench 1', view: p.view }];
+  } else p.benches = [{ id: 'b1', name: 'Bench 1', view: p.view, ...(normLook(data.look) ? { look: normLook(data.look) } : {}) }];
   ensureBenches(p);
   p.fibres = normFibres(data.fibres, p.elements);
   p.assemblies = normAssemblies(data.assemblies, p.elements);
   p.mates = normMates(data.mates, p.elements);                 // faces of parts held together (core/mates.js)
+  // (a stock holder's pieces kept without their shapes, as the examples have them: made again from what they are)
+  if (p.elements.some(e => e.type === 'stl' && e.stock && !e.mesh)) applyHolders();
   partitionParts(p);                                           // the suppressed parts, and the fibres plugged into them, kept apart
   p.measures = normMeasures(data.measures, p.benches);
   p.notes = typeof data.notes === 'string' ? data.notes.slice(0, 20000) : '';

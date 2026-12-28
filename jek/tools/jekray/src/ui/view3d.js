@@ -33,7 +33,7 @@ import { ELEC, ELEC_IN, ELEC_KINDS, elecPortNames, lockinSensList, scopeExt, sco
 import { INST } from './instruments.js';
 import { osaLines, osaPeak, osaSpan, osaTrace } from '../engines/detector.js';
 import { PIC_GREEN } from '../engines/pic.js';
-import { benchName, curBench, linkPartner } from '../state/tabs.js';
+import { benchName, curBench, linkPartner, onTab } from '../state/tabs.js';
 import { lensSurfaces, polyVerts, rawSag, sagFn, lensStacks } from '../core/geometry.js';
 import { crystalGeom, elementSurfaces, meshOf } from '../core/stl.js';
 import { frame, stopBlades, toWorld } from '../core/mask.js';
@@ -351,7 +351,7 @@ export const V3D = (() => {
     await driverDone(going); if (!going()) return;
     // the picture as it will be, from the camera it will have (the 2D view, which a camera moved takes with it, left alone)
     const v = curBench().view, was = v && [v.cx, v.cy], cam = s.cam;
-    if (cam) setCam(cam.p, cam.t); else fit('iso', false);
+    if (cam) setCam(cam.p, cam.t); else openShot(false);
     if (v) [v.cx, v.cy] = was;
     if (cam) s.cam = cam; else delete s.cam;
     R.camTab = null;
@@ -611,7 +611,7 @@ export const V3D = (() => {
     const btn = (k, name, title, d) => {
       const b = h('button', { type: 'button', class: 'rt-cubebtn ' + k, title, 'aria-label': name });
       b.innerHTML = '<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="' + d + '"/></svg>';
-      b.addEventListener('click', () => (k === 'home' ? fit('iso', true) : turnStep(k)));
+      b.addEventListener('click', () => (k === 'home' ? openShot(true) : turnStep(k)));
       return b;
     };
     const by = ' the view ' + CUBE_STEP + '° ';
@@ -665,7 +665,7 @@ export const V3D = (() => {
     show();
     if (!active() || !R) return;
     upToDate();
-    if (R.camTab !== project.tab) { if (tool && tool.off && R.camTab !== null) tool.off(); R.camTab = project.tab; if (s.cam) setCam(s.cam.p, s.cam.t); else fit('iso', false); }
+    if (R.camTab !== project.tab) { if (tool && tool.off && R.camTab !== null) tool.off(); R.camTab = project.tab; if (s.cam) setCam(s.cam.p, s.cam.t); else openShot(false); }
     // (and where the selected parts are and how they are turned, so their handles follow them, through an undo too)
     handles();
     need();
@@ -4241,6 +4241,35 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
     go(c.clone().add(dir.multiplyScalar(dist * 1.08)), c, animate);
   }
   function view(name) { fit(name, true); }
+  /* The way the view opens (and what the home button goes back to): where the bench says (its look, state/elements.js),
+     else facing the light, which crosses the picture from the left, a little of the way round to where it starts */
+  function openingDir() {
+    const at = (az, el) => new T.Vector3(Math.cos(az * deg) * Math.cos(el * deg), Math.sin(az * deg) * Math.cos(el * deg), Math.sin(el * deg)), look = curBench().look;
+    if (look) return at(...look);
+    const s = project.elements.find(e => onTab(e) && e.type === 'source' && !e.off);
+    return at((s ? s.angle || 0 : 0) - 118, 33);
+  }
+  /* the view opened: framed on the parts themselves as they are seen from there, as close as shows them all, clear of what
+     stands over the picture's top and foot */
+  function openShot(animate) {
+    if (!R) return;
+    const P = [], b = new T.Box3();
+    for (const o of R.groups.parts.children) {
+      if (!o.visible) continue;
+      b.setFromObject(o); if (b.isEmpty()) continue;
+      for (let i = 0; i < 8; i++) P.push(new T.Vector3(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z));
+    }
+    const dir = openingDir().normalize(), all = new T.Box3().setFromPoints(P);
+    // (a part or two: the frame a fit gives them, with some table round them)
+    if (!P.length || Math.max(all.max.x - all.min.x, all.max.y - all.min.y) < 200) { fit(dir, animate); return; }
+    const up = new T.Vector3(0, 0, 1), right = new T.Vector3().crossVectors(up, dir).normalize(), upV = new T.Vector3().crossVectors(dir, right).normalize();
+    const tv = Math.tan(R.camera.fov * deg / 2), th = tv * R.camera.aspect, room = [0.88, Math.max(0.6, 1 - 150 / Math.max(300, R.h))], c = all.getCenter(new T.Vector3());
+    // for a camera in line with a point, how far back each corner needs it on each of the four sides: the middle is where opposite sides ask alike
+    const side = (axis, t) => { let lo = -Infinity, hi = -Infinity; for (const p of P) { const q = p.clone().sub(c), d = q.dot(dir), w = q.dot(axis); hi = Math.max(hi, d + w / t); lo = Math.max(lo, d - w / t); } return [(hi + lo) / 2, (hi - lo) / 2 * t]; };
+    const [dx, mx] = side(right, th * room[0]), [dy, my] = side(upV, tv * room[1]), dist = Math.max(dx, dy, 20);
+    c.add(right.multiplyScalar(mx)).add(upV.multiplyScalar(my));
+    go(c.clone().add(dir.multiplyScalar(dist)), c, animate);
+  }
   /* the camera to a new place, turning smoothly about the target there */
   function go(p, t, animate) {
     // (a view chosen afresh is centred on the canvas again: the shift that kept the old one in place goes with the move)

@@ -1,5 +1,6 @@
 import { TEST_MODE } from '../../../shared/core/runtime.js';
 import { fmtLen } from '../core/format.js';
+import { MODS } from '../core/modulators.js';
 import { GLASS, glassInfo, outOfRange } from '../core/glass.js';
 import { rangeWords } from '../../../shared/core/glass-cat.js';
 import { METAL_NAMES } from '../../../shared/core/metals.js';
@@ -11,10 +12,10 @@ import { modDelta } from '../engines/mods.js';
 import { cavExperimental } from '../engines/scatter-cavity.js';
 import {
   SCAT_NHARD, SCAT_NMAX, particleTrapNow, scatCache, scatFind, scatKeep, scatStore, scatterNow, scatterPrep,
-  scatterRun, setScatMode, trapKeep, trapKeyOf, trapKept
+  scatKept, scatterRun, setScatMode, trapKeep, trapKeyOf, trapKept
 } from '../engines/scatter.js';
 import { popRun } from '../engines/beam-tree.js';
-import { lastTrace, offerTrace } from '../engines/trace.js';
+import { lastTrace, loadGen, offerTrace } from '../engines/trace.js';
 import { lightMs, trapReport } from '../engines/screen-stats.js';
 import { DPR, H, W, benchLight, ctx, getCss, glowA, glowOp, inkA, lightLayer, requestRender, sx, sy } from './render.js';
 import { SCAT_SCALES, scatDbOf, scatFieldLevel, scatPlaneAt, scatReach } from '../engines/scatter-field.js';
@@ -23,7 +24,7 @@ import { h } from '../../../shared/ui/dom.js';
 import { axisFont, drawAxes, magma, plotArea, plotCsv, plotSaveRow, scatRamp } from './plots.js';
 import { WORKERS_OK, figIds, fwProject, midDrag, newAppWorker } from '../page/workers.js';
 import { TRACE_SHARE_MS, leftText, poolClock, traceAhead } from './sweeps.js';
-import { stepKeyOf, stepStore } from '../engines/sweep-store.js';
+import { stepClaim, stepKeyOf, stepStore } from '../engines/sweep-store.js';
 import { changed } from './actions.js';
 import { checkpoint } from './tabs.js';
 
@@ -232,6 +233,37 @@ export function scatterAsk(el) {
   if (TEST_MODE || SCW.failed || !WORKERS_OK || !scatWorker()) return null;
   return new Promise((resolve, reject) => { SCW.queue.unshift({ kind: 'scatter', elId: el.id, key: null, proj: fwProject(), sets: null, gen: -1, resolve, reject }); scatPump(); }).then(o => (o && o.S ? true : undefined));
 }
+/* What the steps solved ahead came to: for the bench as it was sent, its swept settings aside (said), the key of each step's
+   answer and of its trap. The sweep played again after a pause finds the ones still kept by them, where it asked the worker
+   for every step of the cycle once more, the scattered light and the trap off the bench meanwhile */
+const SOLVED = { said: '', at: new Map() };
+export function solvedFor(list, proj) {
+  const d = JSON.parse(proj);
+  delete d.clock;                                    // (each step has its own time, in its sets)
+  for (const [el, path] of list) {
+    const keys = path.split('.'), last = keys.pop(), o = keys.reduce((q, k) => (q ? q[k] : q), (d.elements || []).find(e => e.id === el.id));
+    if (o) o[last] = null;
+  }
+  const said = JSON.stringify([d, loadGen, MODS.rev, cavExperimental()]);
+  if (SOLVED.said !== said) { SOLVED.said = said; SOLVED.at.clear(); }
+}
+const solvedName = (kind, elId, sets) => kind + '|' + elId + '|' + JSON.stringify(sets);
+/* a step's answer (or its trap) kept from before, taken as this run's: true where there is one */
+function solvedHere(kind, elId, sets) {
+  const key = SOLVED.at.get(solvedName(kind, elId, sets));
+  if (key === undefined) return false;
+  if (kind === 'trap') return trapKept.has(trapKeyOf(key));
+  if (!scatKept.has(key)) return false;
+  stepClaim('scat', key, stepKeyOf(sets));
+  return true;
+}
+/* a step solved ahead, unless it is kept: false when it was dropped (ask: what solves it, the tests' own) */
+export async function solveStep(kind, elId, proj, sets, trace, ask = scatterAhead) {
+  if (solvedHere(kind, elId, sets)) return true;
+  const said = SOLVED.said, o = await ask(elId, proj, sets, trace, kind);
+  if (o && o.key && SOLVED.said === said) SOLVED.at.set(solvedName(kind, elId, sets), o.key);
+  return !!o;
+}
 /* A sweep's steps solved ahead for every Particle part whose light is on, one after another on the scattering worker
    (beside the field's workers), each answer kept by its key (engines/scatter.js scatKept) so that each step, played,
    finds its own. valueAt(el, path, i) the step's value, as the sweep will set it; live() false once the sweep is gone;
@@ -247,6 +279,7 @@ export async function particlesAhead(list, n, valueAt, live, wanted) {
   // (on a bench slow to trace, each step's trace comes back with its answer, the last particle's of the step, so that the
   // page need not trace the step when it plays: TRACE_SHARE_MS in ui/sweeps.js)
   const proj = fwProject(), slow = lightMs() > TRACE_SHARE_MS;
+  solvedFor(list, proj);
   try {
     // (a step the render does not keep is put by, not solved and not counted in what is left, and looked at again after
     // the rest: the render may take it up after all, once it knows what each step takes: ui/sweeps.js stepDone)
@@ -262,7 +295,7 @@ export async function particlesAhead(list, n, valueAt, live, wanted) {
       for (const [k, el] of parts.entries()) {
         if (SCW.ahead !== run || !live()) { if (SCW.ahead === run) SCW.ahead = null; return; }
         run.i = i; run.clock.step(0);
-        await scatterAhead(el.id, proj, list.map(([e, p]) => [e.id, p, valueAt(e, p, i)]), slow && k === parts.length - 1);
+        await solveStep('scatter', el.id, proj, list.map(([e, p]) => [e.id, p, valueAt(e, p, i)]), slow && k === parts.length - 1);
         if (SCW.ahead !== run) return;
         run.done++;
         syncPanel();
@@ -273,18 +306,21 @@ export async function particlesAhead(list, n, valueAt, live, wanted) {
   // (every step's answer in: the scattered light, held meanwhile, is added to the playing sweep now)
   requestRender(); syncPanel();
 }
+/* whether a particle's trap is read now, of the sweep W, and that sweep is still the one going */
+const trapWanted = (el, W) => SCW.sweep === W && W.live() && SCW.inSweep() && vs(el).screenTab === 'trap' && (el.id === selectedId || pins.includes(el.id)) && getEl(el.id) === el;
 /* The trap of a Particle part whose Trap tab is read while sweeps play, solved for every step of the sweep once the
    scattering is, as particlesAhead does it: its figures come when all are in, where a trap asked for at each step came
    and went with it. Left (another tab, a pause) part way, it goes on from there when it is read again. */
 async function trapsAhead(el, W, run) {
-  const on = () => SCW.sweep === W && W.live() && SCW.inSweep() && vs(el).screenTab === 'trap' && (el.id === selectedId || pins.includes(el.id)) && getEl(el.id) === el;
+  const on = () => trapWanted(el, W);
   run.going = true;
   const proj = fwProject();
+  solvedFor(W.list, proj);
   try {
     while (on() && (scatAheadOn() || run.i < W.n)) {
       if (scatAheadOn()) { await new Promise(r => setTimeout(r, 100)); continue; }
       const i = run.i;
-      if (!W.wanted || W.wanted(i)) { run.solving = true; if (!await scatterAhead(el.id, proj, W.list.map(([e, p]) => [e.id, p, W.valueAt(e, p, i)]), false, 'trap')) break; }
+      if (!W.wanted || W.wanted(i)) { run.solving = true; if (!await solveStep('trap', el.id, proj, W.list.map(([e, p]) => [e.id, p, W.valueAt(e, p, i)]), false)) break; }
       run.i++;
     }
   } catch (err) { /* the worker failed: worked out on the page */ }
@@ -307,11 +343,13 @@ function trapInSweep(el) {
   // (a step the sweep does not keep has none: asked for as it goes by, it would be dropped at the next)
   return T ? { T: T.error ? { error: T.error } : trapReport(el, T), busy: false } : { T: null, busy: false, says: 'This step\u2019s trap is worked out when the sweep is paused.' };
 }
-function trapRun(el, W) {
+export function trapRun(el, W) {
   let r = W.traps.get(el.id);
   if (!r) W.traps.set(el.id, r = { i: 0, going: false, solving: false });
   // (a particle put where the trap holds it has its trap in its scattering's answers, unless its light is not sent: none are solved)
-  if (!r.going && r.i < W.n && (el.scatAt !== 'trap' || el.scatLight === false)) trapsAhead(el, W, r);
+  // (and none is begun where it would stop at once, the sweep not yet playing or gone: it ends by drawing the panel again,
+  // whose Trap tab asks for it again, without end)
+  if (!r.going && r.i < W.n && trapWanted(el, W) && (el.scatAt !== 'trap' || el.scatLight === false)) trapsAhead(el, W, r);
   return r;
 }
 /* the same on the page, for one step as the bench now stands (the render on the page sets each step's values) */

@@ -303,14 +303,15 @@ export function workerMain() {
       // (a trap this worker has solved before, a step come back to: sent again as it is)
       const tk = trapKeyOf(J.key);
       if (kind === 'trap' && trapKept.has(tk)) { self.postMessage({ id, ok: true, out: { key: J.key, T: trapKept.get(tk) } }); return; }
-      const R = popRun(J.beams, J.srcs, { keep: J.keep, bare: true });
-      if (kind === 'trap') { const T = particleTrapRaw(el, R); trapKeep(tk, T); self.postMessage({ id, ok: true, out: { key: J.key, T } }); return; }
+      // (the light at the particle, seconds of work: only for what is not kept)
+      const light = () => popRun(J.beams, J.srcs, { keep: J.keep, bare: true });
+      if (kind === 'trap') { const R = light(), T = particleTrapRaw(el, R); trapKeep(tk, T); self.postMessage({ id, ok: true, out: { key: J.key, T } }); return; }
       // (an answer this worker has worked out before, a state come back to: sent again as it is)
       // (a sweep's step solved ahead on a bench slow to trace: the step traced again here with its answer, and sent with it)
       const traced = () => { if (!args.trace) return null; setLastTraceKey(null); traceScene(); return stepTrace(args.figs); };
       const was = scatFind(el.id, J.key, true);
       if (was && (was.S.trapRaw || !args.trap)) { self.postMessage({ id, ok: true, out: { key: J.key, S: was.S, trace: traced() } }); return; }
-      const g = scatterGen(el, R, { trap: !!args.trap });
+      const g = scatterGen(el, light(), { trap: !!args.trap });
       // (its progress ten times a second, and each new stage as it starts, however short the one before it was; a slice of
       // about 40 ms at a time, a cancel heard between them. A stage's last word is sent as the next begins, if it has
       // not been: a solve done within a tenth of a second still says where its residual ended.)

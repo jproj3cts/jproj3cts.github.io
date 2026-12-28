@@ -473,7 +473,7 @@ function extIn(S, fFast) {
 /* ---------- the solve ---------- */
 // (landed: the last answer that came, { Sys, R }: what a servo's loop is shown as while the bench has moved on from it, as a
 // sweep plays, and the next is worked out)
-const LS = { busy: 0, cache: new Map(), asked: null, gen: 0, last: null, landed: null, told: null, ms: Infinity, n: 0 }, LOOP_KEEP = 256;
+const LS = { busy: 0, cache: new Map(), asked: null, gen: 0, last: null, landed: null, told: null, ms: Infinity, at: 0, n: 0 }, LOOP_KEEP = 256;
 const landed = Sys => LS.landed && LS.landed.Sys === Sys ? LS.landed.R : null;
 const canHere = () => TEST_MODE || !hooks.fieldWorker();
 /* what changes when a loop's answer comes or is let go */
@@ -584,11 +584,16 @@ function keepLoop(lkey, R) { LS.n++; LS.cache.set(lkey, R); if (LS.cache.size > 
 /* A new request for the loop drops the one being solved for the bench as it was: right for an edit, but a sweep playing
    changes the bench quicker than a loop is solved, and none would ever be finished. So while one plays, or where the last
    took under LOOP_WAIT, the one at work is let finish, and the next asked for as its answer comes (the panel then reads
-   the loop again) */
+   the loop again). For LOOP_WAIT at most: the last may have been another bench's, or this one's before a change that made
+   it slow */
 const LOOP_WAIT = 3000;
 function askLoop(lkey) {
-  if (LS.asked === lkey || (LS.asked && (hooks.playing() || LS.ms < LOOP_WAIT))) return;
-  LS.asked = lkey;
+  if (LS.asked === lkey) return;
+  if (LS.asked && (hooks.playing() || LS.ms < LOOP_WAIT && performance.now() - LS.at < LOOP_WAIT)) {
+    if (!hooks.playing() && !LS.timer) LS.timer = setTimeout(() => { LS.timer = 0; if (LS.asked) hooks.answered(); }, Math.max(0, LOOP_WAIT - (performance.now() - LS.at)) + 1);
+    return;
+  }
+  LS.asked = lkey; LS.at = performance.now();
   const Sys = loopSystem();
   hooks.fwRequest('loop', 'loop', {}).then(o => {
     if (LS.asked === lkey) LS.asked = null;

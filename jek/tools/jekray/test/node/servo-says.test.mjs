@@ -95,6 +95,21 @@ test('while a sweep plays the servo\u2019s readout keeps its last solved figures
   });
 });
 
+test('a loop that turns out slow is not waited for because the last one was quick', async () => {
+  await onPage(async (jobs, land) => {
+    loadProject(michelson({ servo: { tsim: 0.05 } })); TRACE.setLastTraceKey(null); at(25); await land(); at(25);
+    let reads = 0; const was = hooks.answered; hooks.answered = () => { reads++; };
+    try {
+      // (asked for at 25.00002, and never answered; the bench is changed on at once)
+      at(25.00002); const slow = jobs[0]; at(25.00004); assert.ok(jobs[0] === slow, 'given its time, as the last took under a second');
+      await new Promise(r => setTimeout(r, 3200));
+      assert.ok(reads > 0, 'the page looks again once it has had it'); at(25.00004);
+      assert.ok(jobs.length === 1 && jobs[0] !== slow, 'and the bench as it is now is asked for');
+      const u = jobs[0].R.servos.servo.u; await land(); at(25.00004); assert.ok(!loopOf(getEl('servo')).old && loopOf(getEl('servo')).u === u);
+    } finally { hooks.answered = was; }
+  });
+});
+
 /* The mirror scanned moves 100 nm: at 2 x 2 pi / 633 nm of phase a metre the light swings through 0.316 of a fringe with
    the drives at rest. With the loop closed the piezo (20 nm a volt) takes up the 100 nm, 5 V of the servo's output, and
    the detector stays at the 1.26 V it is held at. */

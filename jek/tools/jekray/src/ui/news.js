@@ -167,15 +167,9 @@ export function showWelcome() {
     h('h3', null, 'Welcome to JEKray'),
     phone ? h('p', { class: 'rt-wdesk' }, 'JEKray is best used on a desktop or laptop: the bench works here, but the designers, plots and shortcuts need a larger screen and a mouse.') : null,
     phone ? remindForm() : null,
-    touch ? h('ul', null,
-      h('li', null, 'Tap + Add, at the top of the bench, to add parts, or pick one from the lists beside it.'),
-      h('li', null, 'Drag a part to move it; drag the blue handle to turn it. Drag the empty bench with one finger to pan, pinch to zoom.'),
-      h('li', null, 'Tap a part for its settings and readings: they open at the bottom, \u2191 makes them taller. Tap the empty bench to close them.'))
-    : h('ul', null,
-      h('li', null, 'Add parts with Add, the first button of the parts rail across the top of the bench (or press A), or from the rail\u2019s own buttons; its switcher changes it between Parts and Draw.'),
-      h('li', null, 'Drag to move, scroll to zoom, right-drag (or middle-drag, or Space-drag) to pan.'),
-      h('li', null, 'Click anything for its settings and readings; right-click for more. The arrow tab on the bench\u2019s left edge brings out the bench\u2019s own settings.'),
-      h('li', null, 'Ctrl+K finds any command, part or example by name; ? lists every shortcut.')),
+    // (two lines to start from; the tour and the shortcuts have the rest)
+    h('p', { class: 'rt-wstart' }, touch ? 'Tap + Add for a part. Drag it to move it, tap it for its settings.' : 'Press A to add a part. Drag it to move it, click it for its settings.', h('br'),
+      touch ? 'Drag the empty bench to pan, pinch to zoom.' : 'Right-drag to pan, scroll to zoom. Press ? for every shortcut.'),
     exerciseInvite(),
     accountOffer('welcome'),
     h('div', { class: 'rt-actions' }, pick, h('button', { class: 'rt-btn', type: 'button', onclick: () => startTour('focus') }, 'Take the tour'),

@@ -682,6 +682,7 @@
   .rt-wx:hover, .rt-wx:focus-visible { color: #fff; background: var(--jek-red); }
   @media (pointer: coarse) { .rt-wx { width: 2.75rem; height: 2.75rem; top: 0.1rem; right: 0.1rem; } .rt-welcome h3 { padding-right: 2.6rem; } }
   .rt-welcome ul { margin: 0 0 0.6rem; padding-left: 1.1rem; color: var(--jek-ink-soft); }
+  .rt-welcome .rt-wstart { margin: 0 0 0.6rem; color: var(--jek-ink-soft); }
   .rt-welcome .rt-actions { display: flex; gap: 0.4rem; justify-content: flex-end; margin: 0; }
 
 
@@ -1538,6 +1539,14 @@
   .rt-swtable td select { min-width: 5.2rem; }
   .rt-swtable td input[type=text]:placeholder-shown { min-width: calc(4ch + 0.6rem + 4px); }
   /* the figures of a bench whose light is still being traced: of a moment ago (page/workers.js lightBehind) */
+  /* the button for the rest of a reading in words, and the line it opens; the bench's note on its figures, folded */
+  .rt-readout dd.rt-whole[hidden], .rt-readout dt[hidden] { display: none; }
+  .rt-said { font-family: var(--jek-sans); overflow-wrap: break-word; min-width: 0; }
+  .rt-whybtn { flex: none; align-self: center; width: 1.15rem; height: 1.15rem; margin-left: 0.4rem; padding: 0; border: 1px solid var(--jek-line); border-radius: 50%; background: none; color: var(--jek-ink-soft); font: 600 0.7rem/1 var(--jek-sans); cursor: pointer; }
+  .rt-whybtn:hover, .rt-whybtn:focus-visible, .rt-whybtn[aria-expanded="true"] { color: #fff; background: var(--jek-cyan); border-color: var(--jek-cyan); outline: none; }
+  @media (pointer: coarse) { .rt-whybtn { width: 1.75rem; height: 1.75rem; } }
+  .rt-about { margin-top: 0.4rem; font-size: 0.75rem; }
+  .rt-about summary { cursor: pointer; width: fit-content; }
   .rt-readout[data-readout] { transition: opacity 0.12s; }
   canvas.rt-late { opacity: 0.45; }
   .rt-behind .rt-readout[data-readout], .rt-behind .rt-diffcv, .rt-behind .rt-difffigs { opacity: 0.5; }

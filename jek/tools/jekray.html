@@ -1806,6 +1806,7 @@ dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
   .rt-wx:hover, .rt-wx:focus-visible { color: #fff; background: var(--jek-red); }
   @media (pointer: coarse) { .rt-wx { width: 2.75rem; height: 2.75rem; top: 0.1rem; right: 0.1rem; } .rt-welcome h3 { padding-right: 2.6rem; } }
   .rt-welcome ul { margin: 0 0 0.6rem; padding-left: 1.1rem; color: var(--jek-ink-soft); }
+  .rt-welcome .rt-wstart { margin: 0 0 0.6rem; color: var(--jek-ink-soft); }
   .rt-welcome .rt-actions { display: flex; gap: 0.4rem; justify-content: flex-end; margin: 0; }
 
 
@@ -2662,6 +2663,14 @@ dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
   .rt-swtable td select { min-width: 5.2rem; }
   .rt-swtable td input[type=text]:placeholder-shown { min-width: calc(4ch + 0.6rem + 4px); }
   /* the figures of a bench whose light is still being traced: of a moment ago (page/workers.js lightBehind) */
+  /* the button for the rest of a reading in words, and the line it opens; the bench's note on its figures, folded */
+  .rt-readout dd.rt-whole[hidden], .rt-readout dt[hidden] { display: none; }
+  .rt-said { font-family: var(--jek-sans); overflow-wrap: break-word; min-width: 0; }
+  .rt-whybtn { flex: none; align-self: center; width: 1.15rem; height: 1.15rem; margin-left: 0.4rem; padding: 0; border: 1px solid var(--jek-line); border-radius: 50%; background: none; color: var(--jek-ink-soft); font: 600 0.7rem/1 var(--jek-sans); cursor: pointer; }
+  .rt-whybtn:hover, .rt-whybtn:focus-visible, .rt-whybtn[aria-expanded="true"] { color: #fff; background: var(--jek-cyan); border-color: var(--jek-cyan); outline: none; }
+  @media (pointer: coarse) { .rt-whybtn { width: 1.75rem; height: 1.75rem; } }
+  .rt-about { margin-top: 0.4rem; font-size: 0.75rem; }
+  .rt-about summary { cursor: pointer; width: fit-content; }
   .rt-readout[data-readout] { transition: opacity 0.12s; }
   canvas.rt-late { opacity: 0.45; }
   .rt-behind .rt-readout[data-readout], .rt-behind .rt-diffcv, .rt-behind .rt-difffigs { opacity: 0.5; }
@@ -42243,7 +42252,10 @@ const V3D = (() => {
   }
   /* the help shown, and gone again once the view has been turned (hintGo), or 10 s after the first press if it is not (hintSoon);
      a tool's own line stays till the view is turned */
-  function hintShow() { clearTimeout(D.hintT); D.hintT = 0; D.hint.classList.remove('faded'); }
+  // (someone who has turned the view knows how: it is not shown again, and Help \u203a Keyboard and mouse shortcuts has it all)
+  const TURNED = 'jek-3d-turned', hasTurned = () => { try { return !!localStorage.getItem(TURNED); } catch (e) { return false; } };
+  function hintShow() { clearTimeout(D.hintT); D.hintT = 0; D.hint.classList.toggle('faded', !tool && hasTurned()); }
+  function hintTurned() { if (!hasTurned()) { try { localStorage.setItem(TURNED, '1'); } catch (e) { /* shown again next time */ } } hintGo(); }
   function hintGo() { clearTimeout(D.hintT); D.hintT = 0; D.hint.classList.add('faded'); }
   function hintSoon() { if (!D.hintT) D.hintT = setTimeout(() => { D.hintT = 0; if (!tool) hintGo(); }, 10000); }
   /* the switch's state, and the 3D view shown or hidden, for the tab now showing */
@@ -46653,8 +46665,8 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
       // let go of a control: it comes back up, and does what it does (unless the pointer slid off it)
       if (d.mode === 'ctl') { const el = getEl(d.C.id), act = el && d.moved < 8; if (!(act && d.C.kind === 'slide')) pressCtl(d.C, false); clickSound(true); if (act) instrAct(el, d.C, d.dir); return; }
       if (d.mode === 'orbit' && d.moved) orbited = { pivot: R.target.clone(), t: performance.now() };
-      if (d.moved >= 5 && (d.mode === 'orbit' || d.mode === 'touch2')) hintGo();
-      if (d.cube) { if (d.moved < 5) { cubeClick(e); hintGo(); } return; }
+      if (d.moved >= 5 && (d.mode === 'orbit' || d.mode === 'touch2')) hintTurned();
+      if (d.cube) { if (d.moved < 5) { cubeClick(e); hintTurned(); } return; }
       if (d.mode === 'box') { D.box.hidden = true; boxSelect(d.x0, d.y0, e.clientX, e.clientY, e.shiftKey || e.ctrlKey || e.metaKey); return; }
       if ((d.mode === 'grab' || d.mode === 'rot' || d.mode === 'lift' || d.mode === 'axis' || d.mode === 'fibre') && d.started) { changed(); return; }
       if (d.mode === 'fibre') { setSelFibreId(d.F.id); selectOne(null); renderPanel(); requestRender(); return; }
@@ -51381,6 +51393,24 @@ const steadyNums = t => t.replace(/-?\d+\.\d+(?:e[+-]?\d+)?/g, m => { const x = 
 /* the trace on show is of the bench as it was, the one for the bench as it is still being worked out (a slow bench's, in the
    background: page/workers.js traceLater): what it has no light of is not dark, it is not known yet */
 const tracing = () => lastTraceKey !== keyInLook();
+/* a reading in words cut to what fits its column: [the short of it, all of it], or null where it fits or is a figure.
+   Its first words, up to the reason they are given ('none: L stops the light\u2026' is 'none'); a figure loses only the arm it is for */
+function readShort(v) {
+  if (typeof v !== 'string' || v.length < 29) return null;
+  const arm = /^([^,]*\d[^,]*), by the (?:arm|stronger arm) /.exec(v), words = arm || /^([^\d:;,(]{2,30}?)(?:[:;,]| \() ?\S/.exec(v);
+  return words ? [words[1].trim(), v.trim()] : null;
+}
+/* a readout's row: its name and its value; a value too long for the column is its short words and a button for the rest
+   (its title, and pressed the line under it), and a note runs the width of the panel */
+function sayRow(name, value, late, open, keep) {
+  const cls = late ? { class: 'rt-late' } : null, cut = name === 'Note' || name === 'The light ends at' ? null : readShort(value);      // (parts' names, in full)
+  if (name === 'Note') return [h('dt', null), h('dd', cls, value)];
+  if (!cut) return [h('dt', null, name), h('dd', cls, value)];
+  const dt = h('dt', { hidden: true }), all = h('dd', { class: 'rt-whole' + (late ? ' rt-late' : ''), hidden: !open }, cut[1]);
+  const why = h('button', { type: 'button', class: 'rt-whybtn', title: cut[1], 'aria-label': name + ': ' + cut[1], 'aria-expanded': String(!!open),
+    onclick: () => { all.hidden = !all.hidden; why.setAttribute('aria-expanded', String(!all.hidden)); keep(!all.hidden); } }, 'i');
+  return [h('dt', null, name), h('dd', cls, h('span', { class: 'rt-said' }, cut[0]), why), dt, all];
+}
 /* the arm a system's figures follow, in words: the splitters its axis met (arms, engines/trace.js firstOrder) and which way
    it went at each; '' where it met none */
 function armSaid(arms) {
@@ -51433,7 +51463,7 @@ function benchReadout() {
       (S && S.skew && getEl(S.skew) ? 'They are sent in the bench plane: ' + getEl(S.skew).name + (getEl(S.skew).cyl ? ' is a cylinder' : ' is met at an angle') + ', so out of that plane the light focuses at another length. ' : '') +
       (S && S.fnum && S.fan ? 'The f/number and the NA are those of the source\u2019s own spreading light where it comes to its focus. ' : '') +
       'Each reflection, refraction or pass through a screen counts as one interaction.' +
-      (beams.length ? ' An unpolarised source sends two beams, its s and p halves.' : '') + (C.weak ? ' Settings \u203a Bench settings\u2026 \u203a Follow weak reflections traces the ones not followed.' : '')];
+      (beams.length ? ' An unpolarised source sends two beams, its s and p halves.' : '') + (C.weak ? ' Settings \u203a Bench settings\u2026 \u203a Follow weak reflections traces the ones not followed.' : ''), !T.truncated];       // (true: said only when asked for, updateReadoutsIn)
 }
 /* the row for a part whose light fell below the power floor on its way, and so reads nothing (engines/dark.js), and the words under it */
 const floorRow = el => { const u = underFloor(el);
@@ -51775,14 +51805,15 @@ function updateReadoutsIn(container, el) {
       const v = steadyNums(b), w = Math.max(W.get(keys[i]) || 0, v.length);
       W.set(keys[i], w);
       return [a, v.padStart(w, '\u2007'), late];
-    }), parts[1]];
+    }), ...parts.slice(1)];
   } else box._w = null;
   const sig = JSON.stringify(parts);
   if (sig === box._sig && box.childNodes.length) return;      // each box its own: no rebuilding every frame
   box._sig = sig;
   if (live) box.style.minHeight = Math.max(box.offsetHeight, parseFloat(box.style.minHeight) || 0) + 'px';
-  box.replaceChildren(h('dl', null, ...parts[0].flatMap(([a, b, late]) => [h('dt', null, a), h('dd', late ? { class: 'rt-late' } : null, b)])),
-    h('p', { class: 'note' }, parts[1]));
+  const open = box._open || (box._open = new Set()), keep = (key, on) => { if (on) open.add(key); else open.delete(key); }, keys = rowKeys(parts[0]);
+  box.replaceChildren(h('dl', null, ...parts[0].flatMap(([a, b, late], i) => sayRow(a, b, late, open.has(keys[i]), on => keep(keys[i], on)))),
+    parts[2] ? h('details', { class: 'rt-about', open: open.has(''), ontoggle: e => keep('', e.target.open) }, h('summary', null, 'About these figures'), h('p', { class: 'note' }, parts[1])) : h('p', { class: 'note' }, parts[1]));
 }
 
 /* ---------- An RF lens: what it costs the beam, how well the beam fits it, and whether it prints ----------
@@ -94499,7 +94530,7 @@ function wireAutosave() {
 }
 // Generated by build.mjs from news.mjs: what the page shows under Help › What’s new. Do not edit: add an entry in news.mjs.
 const NEWS = [
-  ["1.1","12 October 2026",["A tab on the bench’s bottom edge brings the <b>Sweeps</b> out and puts them away, as the one on its left does the Bench panel. The bench keeps its zoom.","A cable or fibre you have not routed by hand <b>goes round the parts</b>, mounts and bases in its way, in 2D and 3D.","A laser drawn as a <b>module</b> is 60 mm long and 11 mm across, the size of a common one. It was 20 mm long.","Benchtop instruments are <b>150 mm deep</b>, half what they were, so a row of them leaves more of the bench to the optics.","Benches with <b>many drives</b> move smoothly. On an ordinary laptop our bench of 24 driven parts is dragged at 21 pictures a second where it was 8, zoomed at 54 where it was 17, and goes on at the same speed however long it plays. A photodiode’s panel opens there in about 0.1 s, where the page stood still for up to half a second.","<b>Sweeping a lock’s cavity mirror</b> takes about half the time and half the memory, and says how long is left from its first step. It could take its tab down.","<b>Play all</b> on a bench with a servo lock and a sweep plays the sweep at its own speed. It went into the lock’s Slow motion, which slowed the sweep hundreds of times.","<b>Pause, then Play</b> on a trapped particle’s sweep goes on with the steps it has. They were worked out again.","In 3D the diffracted field’s <b>colour scale</b> holds still through a drive’s cycle. It was fitted again at every moment.","A photodiode’s <b>Swings</b> with three drives or more give the range the signal reaches, and say “at most” where only a bound is known. A phase modulator alone puts no beat on a photodiode.","The <b>oscilloscope</b> dims a stretch of its trace that is still being worked out.","A detector whose light is <b>being worked out</b> says so, where it could read 0 mW.","<b>Zooming</b> with the pointer near the overview map stays on the pointer: the map gives way to it.","The <b>time view</b> you chose stays when the last drive is taken off and another put on, and each tab keeps its own.","A <b>servo takes out a modulator’s own drive</b> as it does a generator’s: with a unity gain at 9.5 kHz, a tenth of it is left at 1 kHz and three quarters at 10 kHz. The light had the whole of it, and the servo said that it oscillated. Disturbances quicker than the loop’s steps are followed too, up to thirty times its unity gain.","<b>Two colours on one photodiode</b> each give their signal at their own responsivity. The total photocurrent over the total light was used for both, so a 633 nm signal of 897 mV read 794 mV once 532 nm light fell beside it. A fibre photodetector’s photocurrent is worked out colour by colour too.","A <b>quadrant photodiode</b> with light centred on it is read while something drives the light. Its panel said the light was not followed through its drive.","<b>Three modulators or more</b> in one beam each act on it. Past the second in a row, one did nothing, and an AOM or a grating behind three kept only its strongest order.","<b>Two choppers and a modulator</b> in one beam are read by a photodiode, where the panel stayed on “being worked out”.","The <b>Pound-Drever-Hall example in Gaussian beams or Rays</b> says that its loop is solved only in the diffracted field. The page stopped answering there and could take its tab down."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],582],
+  ["1.1","12 October 2026",["Less text on the screen: a reading given in words is cut short, with an <b>i</b> for the rest; the Bench panel’s note is under <b>About these figures</b>; the 3D mouse help goes for good once you have turned the view (Help › Keyboard and mouse shortcuts has it).","A tab on the bench’s bottom edge brings the <b>Sweeps</b> out and puts them away, as the one on its left does the Bench panel. The bench keeps its zoom.","A cable or fibre you have not routed by hand <b>goes round the parts</b>, mounts and bases in its way, in 2D and 3D.","A laser drawn as a <b>module</b> is 60 mm long and 11 mm across, the size of a common one. It was 20 mm long.","Benchtop instruments are <b>150 mm deep</b>, half what they were, so a row of them leaves more of the bench to the optics.","Benches with <b>many drives</b> move smoothly. On an ordinary laptop our bench of 24 driven parts is dragged at 21 pictures a second where it was 8, zoomed at 54 where it was 17, and goes on at the same speed however long it plays. A photodiode’s panel opens there in about 0.1 s, where the page stood still for up to half a second.","<b>Sweeping a lock’s cavity mirror</b> takes about half the time and half the memory, and says how long is left from its first step. It could take its tab down.","<b>Play all</b> on a bench with a servo lock and a sweep plays the sweep at its own speed. It went into the lock’s Slow motion, which slowed the sweep hundreds of times.","<b>Pause, then Play</b> on a trapped particle’s sweep goes on with the steps it has. They were worked out again.","In 3D the diffracted field’s <b>colour scale</b> holds still through a drive’s cycle. It was fitted again at every moment.","A photodiode’s <b>Swings</b> with three drives or more give the range the signal reaches, and say “at most” where only a bound is known. A phase modulator alone puts no beat on a photodiode.","The <b>oscilloscope</b> dims a stretch of its trace that is still being worked out.","A detector whose light is <b>being worked out</b> says so, where it could read 0 mW.","<b>Zooming</b> with the pointer near the overview map stays on the pointer: the map gives way to it.","The <b>time view</b> you chose stays when the last drive is taken off and another put on, and each tab keeps its own.","A <b>servo takes out a modulator’s own drive</b> as it does a generator’s: with a unity gain at 9.5 kHz, a tenth of it is left at 1 kHz and three quarters at 10 kHz. The light had the whole of it, and the servo said that it oscillated. Disturbances quicker than the loop’s steps are followed too, up to thirty times its unity gain.","<b>Two colours on one photodiode</b> each give their signal at their own responsivity. The total photocurrent over the total light was used for both, so a 633 nm signal of 897 mV read 794 mV once 532 nm light fell beside it. A fibre photodetector’s photocurrent is worked out colour by colour too.","A <b>quadrant photodiode</b> with light centred on it is read while something drives the light. Its panel said the light was not followed through its drive.","<b>Three modulators or more</b> in one beam each act on it. Past the second in a row, one did nothing, and an AOM or a grating behind three kept only its strongest order.","<b>Two choppers and a modulator</b> in one beam are read by a photodiode, where the panel stayed on “being worked out”."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],583],
   ["1.0","28 September 2026",["The free edition. An <b>examples gallery</b> with a picture of each bench, and a search.","<b>Guided tours</b>: focus a laser beam, and build a Michelson interferometer, step by step on a tab of their own.","<b>Earlier versions</b> (Open ▾): this browser keeps copies of your project as you work, and before you open something else.","<b>Embed</b> a live bench in a web page or course notes, from the Share link dialog.","A shared link opens with a bar to keep the bench, or go straight back to your own work.","A <b>Cite</b> button, and a licence page.","Short pulses, nonlinear optics, vapour cells and optical traps are no longer beta: each is now checked on the validation page. Polarisation spectroscopy, optical lattices and the gas damping of levitated particles stay in beta until they are checked too.","An <b>Experimental features</b> switch (under the toolbar): new features arrive there, off until you turn them on, before they reach beta.","<b>Photonic circuits</b> (experimental): grating couplers, directional couplers, MMIs, rings, phase shifters and on-chip photodiodes, joined by waveguides on a green palette, with a spectrum view; TE near 1550 nm, checked on the validation page against closed forms and SAX.","A <b>validation page</b> that runs JEKray against published results and independent codes in your browser. Vapour cells now use Alcock et al.’s vapour pressures, which put about 2.5% fewer atoms in a rubidium cell at 50 °C than before."],null,10],
   ["Before 1.0","23–27 September 2026",["Beams split where they cross an element’s edge: the part that misses carries on.","Aberration analysis across the field: Seidel and Zernike terms, spot diagrams, field curvature and distortion, with the chief ray aimed through the stop.","Nonlinear optics (beta): frequency doubling in PPLN and PPKTP, self-phase modulation and solitons in fibre.","Atoms and traps (beta): rubidium, caesium and potassium vapour cells, saturated absorption, Zeeman shifts (DAVLL, Faraday filters, polarisation spectroscopy), dipole traps, lattices, tweezers and levitated particles.","Short pulses (beta): spectral phase through glass, prisms, gratings, chirped mirrors and fibre; compressors and stretchers.","Lasers that settle at their output power; fibre subsystems with PM and multimode fibre and amplifiers.","Higher-order modes (Hermite–Gauss, Laguerre–Gauss, vortices) and SLM masks.","An optimiser over several parameters and goals, and tolerancing.","Tabs of benches joined by link planes; share links; an AI assistant guide; background tracing for big benches."],null,9]
 ];
@@ -94650,15 +94681,9 @@ function showWelcome() {
     h('h3', null, 'Welcome to JEKray'),
     phone ? h('p', { class: 'rt-wdesk' }, 'JEKray is best used on a desktop or laptop: the bench works here, but the designers, plots and shortcuts need a larger screen and a mouse.') : null,
     phone ? remindForm() : null,
-    touch ? h('ul', null,
-      h('li', null, 'Tap + Add, at the top of the bench, to add parts, or pick one from the lists beside it.'),
-      h('li', null, 'Drag a part to move it; drag the blue handle to turn it. Drag the empty bench with one finger to pan, pinch to zoom.'),
-      h('li', null, 'Tap a part for its settings and readings: they open at the bottom, \u2191 makes them taller. Tap the empty bench to close them.'))
-    : h('ul', null,
-      h('li', null, 'Add parts with Add, the first button of the parts rail across the top of the bench (or press A), or from the rail\u2019s own buttons; its switcher changes it between Parts and Draw.'),
-      h('li', null, 'Drag to move, scroll to zoom, right-drag (or middle-drag, or Space-drag) to pan.'),
-      h('li', null, 'Click anything for its settings and readings; right-click for more. The arrow tab on the bench\u2019s left edge brings out the bench\u2019s own settings.'),
-      h('li', null, 'Ctrl+K finds any command, part or example by name; ? lists every shortcut.')),
+    // (two lines to start from; the tour and the shortcuts have the rest)
+    h('p', { class: 'rt-wstart' }, touch ? 'Tap + Add for a part. Drag it to move it, tap it for its settings.' : 'Press A to add a part. Drag it to move it, click it for its settings.', h('br'),
+      touch ? 'Drag the empty bench to pan, pinch to zoom.' : 'Right-drag to pan, scroll to zoom. Press ? for every shortcut.'),
     exerciseInvite(),
     accountOffer('welcome'),
     h('div', { class: 'rt-actions' }, pick, h('button', { class: 'rt-btn', type: 'button', onclick: () => startTour('focus') }, 'Take the tour'),

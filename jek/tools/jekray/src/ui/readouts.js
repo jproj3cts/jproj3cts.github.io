@@ -152,6 +152,24 @@ const steadyNums = t => t.replace(/-?\d+\.\d+(?:e[+-]?\d+)?/g, m => { const x = 
 /* the trace on show is of the bench as it was, the one for the bench as it is still being worked out (a slow bench's, in the
    background: page/workers.js traceLater): what it has no light of is not dark, it is not known yet */
 const tracing = () => lastTraceKey !== keyInLook();
+/* a reading in words cut to what fits its column: [the short of it, all of it], or null where it fits or is a figure.
+   Its first words, up to the reason they are given ('none: L stops the light\u2026' is 'none'); a figure loses only the arm it is for */
+export function readShort(v) {
+  if (typeof v !== 'string' || v.length < 29) return null;
+  const arm = /^([^,]*\d[^,]*), by the (?:arm|stronger arm) /.exec(v), words = arm || /^([^\d:;,(]{2,30}?)(?:[:;,]| \() ?\S/.exec(v);
+  return words ? [words[1].trim(), v.trim()] : null;
+}
+/* a readout's row: its name and its value; a value too long for the column is its short words and a button for the rest
+   (its title, and pressed the line under it), and a note runs the width of the panel */
+function sayRow(name, value, late, open, keep) {
+  const cls = late ? { class: 'rt-late' } : null, cut = name === 'Note' || name === 'The light ends at' ? null : readShort(value);      // (parts' names, in full)
+  if (name === 'Note') return [h('dt', null), h('dd', cls, value)];
+  if (!cut) return [h('dt', null, name), h('dd', cls, value)];
+  const dt = h('dt', { hidden: true }), all = h('dd', { class: 'rt-whole' + (late ? ' rt-late' : ''), hidden: !open }, cut[1]);
+  const why = h('button', { type: 'button', class: 'rt-whybtn', title: cut[1], 'aria-label': name + ': ' + cut[1], 'aria-expanded': String(!!open),
+    onclick: () => { all.hidden = !all.hidden; why.setAttribute('aria-expanded', String(!all.hidden)); keep(!all.hidden); } }, 'i');
+  return [h('dt', null, name), h('dd', cls, h('span', { class: 'rt-said' }, cut[0]), why), dt, all];
+}
 /* the arm a system's figures follow, in words: the splitters its axis met (arms, engines/trace.js firstOrder) and which way
    it went at each; '' where it met none */
 export function armSaid(arms) {
@@ -204,7 +222,7 @@ export function benchReadout() {
       (S && S.skew && getEl(S.skew) ? 'They are sent in the bench plane: ' + getEl(S.skew).name + (getEl(S.skew).cyl ? ' is a cylinder' : ' is met at an angle') + ', so out of that plane the light focuses at another length. ' : '') +
       (S && S.fnum && S.fan ? 'The f/number and the NA are those of the source\u2019s own spreading light where it comes to its focus. ' : '') +
       'Each reflection, refraction or pass through a screen counts as one interaction.' +
-      (beams.length ? ' An unpolarised source sends two beams, its s and p halves.' : '') + (C.weak ? ' Settings \u203a Bench settings\u2026 \u203a Follow weak reflections traces the ones not followed.' : '')];
+      (beams.length ? ' An unpolarised source sends two beams, its s and p halves.' : '') + (C.weak ? ' Settings \u203a Bench settings\u2026 \u203a Follow weak reflections traces the ones not followed.' : ''), !T.truncated];       // (true: said only when asked for, updateReadoutsIn)
 }
 /* the row for a part whose light fell below the power floor on its way, and so reads nothing (engines/dark.js), and the words under it */
 const floorRow = el => { const u = underFloor(el);
@@ -546,14 +564,15 @@ export function updateReadoutsIn(container, el) {
       const v = steadyNums(b), w = Math.max(W.get(keys[i]) || 0, v.length);
       W.set(keys[i], w);
       return [a, v.padStart(w, '\u2007'), late];
-    }), parts[1]];
+    }), ...parts.slice(1)];
   } else box._w = null;
   const sig = JSON.stringify(parts);
   if (sig === box._sig && box.childNodes.length) return;      // each box its own: no rebuilding every frame
   box._sig = sig;
   if (live) box.style.minHeight = Math.max(box.offsetHeight, parseFloat(box.style.minHeight) || 0) + 'px';
-  box.replaceChildren(h('dl', null, ...parts[0].flatMap(([a, b, late]) => [h('dt', null, a), h('dd', late ? { class: 'rt-late' } : null, b)])),
-    h('p', { class: 'note' }, parts[1]));
+  const open = box._open || (box._open = new Set()), keep = (key, on) => { if (on) open.add(key); else open.delete(key); }, keys = rowKeys(parts[0]);
+  box.replaceChildren(h('dl', null, ...parts[0].flatMap(([a, b, late], i) => sayRow(a, b, late, open.has(keys[i]), on => keep(keys[i], on)))),
+    parts[2] ? h('details', { class: 'rt-about', open: open.has(''), ontoggle: e => keep('', e.target.open) }, h('summary', null, 'About these figures'), h('p', { class: 'note' }, parts[1])) : h('p', { class: 'note' }, parts[1]));
 }
 
 /* ---------- An RF lens: what it costs the beam, how well the beam fits it, and whether it prints ----------

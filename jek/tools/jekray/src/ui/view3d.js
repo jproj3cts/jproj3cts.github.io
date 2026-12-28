@@ -208,7 +208,10 @@ export const V3D = (() => {
   }
   /* the help shown, and gone again once the view has been turned (hintGo), or 10 s after the first press if it is not (hintSoon);
      a tool's own line stays till the view is turned */
-  function hintShow() { clearTimeout(D.hintT); D.hintT = 0; D.hint.classList.remove('faded'); }
+  // (someone who has turned the view knows how: it is not shown again, and Help \u203a Keyboard and mouse shortcuts has it all)
+  const TURNED = 'jek-3d-turned', hasTurned = () => { try { return !!localStorage.getItem(TURNED); } catch (e) { return false; } };
+  function hintShow() { clearTimeout(D.hintT); D.hintT = 0; D.hint.classList.toggle('faded', !tool && hasTurned()); }
+  function hintTurned() { if (!hasTurned()) { try { localStorage.setItem(TURNED, '1'); } catch (e) { /* shown again next time */ } } hintGo(); }
   function hintGo() { clearTimeout(D.hintT); D.hintT = 0; D.hint.classList.add('faded'); }
   function hintSoon() { if (!D.hintT) D.hintT = setTimeout(() => { D.hintT = 0; if (!tool) hintGo(); }, 10000); }
   /* the switch's state, and the 3D view shown or hidden, for the tab now showing */
@@ -4618,8 +4621,8 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
       // let go of a control: it comes back up, and does what it does (unless the pointer slid off it)
       if (d.mode === 'ctl') { const el = getEl(d.C.id), act = el && d.moved < 8; if (!(act && d.C.kind === 'slide')) pressCtl(d.C, false); clickSound(true); if (act) instrAct(el, d.C, d.dir); return; }
       if (d.mode === 'orbit' && d.moved) orbited = { pivot: R.target.clone(), t: performance.now() };
-      if (d.moved >= 5 && (d.mode === 'orbit' || d.mode === 'touch2')) hintGo();
-      if (d.cube) { if (d.moved < 5) { cubeClick(e); hintGo(); } return; }
+      if (d.moved >= 5 && (d.mode === 'orbit' || d.mode === 'touch2')) hintTurned();
+      if (d.cube) { if (d.moved < 5) { cubeClick(e); hintTurned(); } return; }
       if (d.mode === 'box') { D.box.hidden = true; boxSelect(d.x0, d.y0, e.clientX, e.clientY, e.shiftKey || e.ctrlKey || e.metaKey); return; }
       if ((d.mode === 'grab' || d.mode === 'rot' || d.mode === 'lift' || d.mode === 'axis' || d.mode === 'fibre') && d.started) { changed(); return; }
       if (d.mode === 'fibre') { setSelFibreId(d.F.id); selectOne(null); renderPanel(); requestRender(); return; }

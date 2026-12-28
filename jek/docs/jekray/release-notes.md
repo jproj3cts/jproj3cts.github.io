@@ -16,7 +16,7 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <div class="dx-release">
 <div class="dx-version"><h3 id="version-11">Version 1.1</h3><span>12 October 2026</span></div>
 <details>
-<summary>3D benches, STL models and data export <small>582 changes</small></summary>
+<summary>3D benches, STL models and data export <small>583 changes</small></summary>
 <details>
 <summary>Version highlights</summary>
 <ul>
@@ -31,6 +31,7 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 </ul>
 </details>
 <ul>
+<li>Less text on the screen: a reading given in words is cut short, with an <b>i</b> for the rest; the Bench panel’s note is under <b>About these figures</b>; the 3D mouse help goes for good once you have turned the view (Help › Keyboard and mouse shortcuts has it).</li>
 <li>A tab on the bench’s bottom edge brings the <b>Sweeps</b> out and puts them away, as the one on its left does the Bench panel. The bench keeps its zoom.</li>
 <li>A cable or fibre you have not routed by hand <b>goes round the parts</b>, mounts and bases in its way, in 2D and 3D.</li>
 <li>A laser drawn as a <b>module</b> is 60 mm long and 11 mm across, the size of a common one. It was 20 mm long.</li>
@@ -50,11 +51,11 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <li>A <b>quadrant photodiode</b> with light centred on it is read while something drives the light. Its panel said the light was not followed through its drive.</li>
 <li><b>Three modulators or more</b> in one beam each act on it. Past the second in a row, one did nothing, and an AOM or a grating behind three kept only its strongest order.</li>
 <li><b>Two choppers and a modulator</b> in one beam are read by a photodiode, where the panel stayed on “being worked out”.</li>
-<li>The <b>Pound-Drever-Hall example in Gaussian beams or Rays</b> says that its loop is solved only in the diffracted field. The page stopped answering there and could take its tab down.</li>
 </ul>
 <details>
-<summary>Earlier changes <small>562</small></summary>
+<summary>Earlier changes <small>563</small></summary>
 <ul>
+<li>The <b>Pound-Drever-Hall example in Gaussian beams or Rays</b> says that its loop is solved only in the diffracted field. The page stopped answering there and could take its tab down.</li>
 <li>A <b>servo with a high gain</b> holds its light where the loop is stable, and a slow drive beside it leaves the ripple its gain allows. Gains above about 1 a step used to end dark or off the lock, and slow ripples came out up to twice or half their size.</li>
 <li>A <b>Pound-Drever-Hall lock</b> on a cavity is worked out in about half the time.</li>
 <li><b>Coatings</b>: MgF2, SiO2, Al2O3, Ta2O5, TiO2, HfO2 and Nb2O5 have their published index and absorption at every wavelength, on JEKray’s faces and in the Coating designer, where a table of your own film can be pasted too. A stack newly picked on a face uses them; coatings you have keep their fixed indices and their figures.</li>

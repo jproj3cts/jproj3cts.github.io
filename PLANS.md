@@ -15,6 +15,10 @@ How to keep it:
 
 ## In progress
 
+- **The 3D look and less on screen** (owner, 28 Dec 2026; branch `claude/3d-look`). Built there: benchtop instruments 150 mm deep, the
+  default laser 60 mm long, cables that go round the parts in their way, a tab on the bench's bottom edge for the Sweeps, shorter
+  panel text. Awaiting the owner: colours, icons, the view cube (the first proposal was refused: it was not a cube), the sheen of coated
+  mirrors (not a full mirror), the glass, and the examples rearranged (paneled instruments behind the optics, small electronics in front).
 - **Partner programme** (owner, 27 Dec 2026; branch `claude/partners`). People with an audience link to JEKray and are paid a share of
   the subscriptions through their link: `jek-api/src/partners.js`, `jek/partners.html`, `jek/partner-terms.html`. Built and tested
   against a stand-in for Stripe. The API was deployed with it off on 27 Dec 2026; `PARTNERS_ON` is "1" from the branch

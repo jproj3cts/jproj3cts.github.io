@@ -10800,6 +10800,24 @@ const TESTS = [
     },
   },
   {
+    name: 'A reading in words shows its short words, with all of it in its button\u2019s title and in the line the button opens; the bench\u2019s note on its figures is folded',
+    why: 'a lens after a stop that blocks the axis: the System focal length reads \u201cnone\u201d, its button says which part stops the light, pressed it shows the line and says so, and it stays open when the figures change; \u201cAbout these figures\u201d opens to the note (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), raf = async (n = 3) => { for (let i = 0; i < n; i++) await new Promise(r => W.requestAnimationFrame(() => r())); };
+      const load = w => J.load({ format: 'jekray', version: 1, light: { rays: true, envelope: false, field: false }, elements: [{ type: 'source', id: 'S', name: 'S', x: -60, y: 0, angle: 0, width: w, rays: 8 }, { type: 'screen', id: 'B', name: 'Block', x: -20, y: 0, angle: 180, length: 20, absorb: true }, { type: 'lens', id: 'L', name: 'L', x: 0, y: 0, diameter: 25.4, surfaces: [{ R: 50 }, { R: 0 }], gaps: [4], glass: 'N-BK7' }] });
+      load(2); J.select(null); await raf(); if (!D.querySelector('.rt-panel [data-readout] dt')) D.getElementById('btnSideTab').click(); await raf();
+      const row = () => { const dt = [...D.querySelectorAll('.rt-panel [data-readout] dt')].find(x => x.textContent === 'System focal length' && x.getClientRects().length); if (!dt) return null; const dd = dt.nextElementSibling; return { short: dd.firstChild.textContent, b: dd.querySelector('button'), all: dd.nextElementSibling.nextElementSibling }; };
+      const r = row(), out = {}; if (!r) { console.log('reading kept: no row'); return 0; }
+      out.short = r.short === 'none' && /^none: Block stops the light/.test(r.b.title) && r.all.hidden && r.b.getAttribute('aria-expanded') === 'false';
+      r.b.click(); out.open = !r.all.hidden && r.all.textContent === r.b.title && r.b.getAttribute('aria-expanded') === 'true';
+      J.setParam('S', 'rays', 12); await raf(); const q = row(); out.stays = q && !q.all.hidden; if (q) q.b.click();
+      const about = [...D.querySelectorAll('.rt-panel .rt-about')].find(x => x.getClientRects().length); out.note = !!about && !about.open && /First-order figures/.test(about.textContent) && !!about.querySelector('summary');
+      const ok = Object.values(out).every(Boolean); if (!ok) console.log('reading kept', JSON.stringify([out, r.short, r.b && r.b.title]));
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'The tab on the bench\u2019s bottom edge brings the Sweeps dock out and puts it away; the bench is not zoomed and what is drawn stays where it was on the screen',
     why: 'the Michelson example, its Laser selected low on the bench: the tab opens the dock and says so (pressed, its chevron turned), the bench\u2019s scale and the Laser\u2019s place on the screen as they were; pressed again it closes, the same; it stands clear of the benches\u2019 tabs and the switches (1 when all hold)',
     want: 1, tol: 0, unit: '',
@@ -18677,19 +18695,22 @@ const TESTS = [
     },
   },
   {
-    name: 'In 3D the Fit button stays in the bar at laptop widths, and the help until the view is turned',
-    why: 'pages 1100 to 1360 px wide, where the bar gives up icons for the bench\u2019s name: in 3D Fit went with them (SP-162); it is there, and Measure goes. The help stays through a click on a part and goes once the view is turned; it went at the first press (1 when all hold)',
+    name: 'In 3D the Fit button stays in the bar at laptop widths, and the help until the view is first turned',
+    why: 'pages 1100 to 1360 px wide, where the bar gives up icons for the bench\u2019s name: in 3D Fit went with them (SP-162); it is there, and Measure goes. The help stays through a click on a part and goes once the view is turned, for good; it went at the first press (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const V = J.view3d, P = V.pointer, D = rigDoc(), W = rigWin(), rig = document.getElementById('rig'), was = rig.style.width, wait = ms => new Promise(r => setTimeout(r, ms)), out = [];
       J.load({ format: 'jekray', version: 1, name: 'Michelson interferometer', light: { rays: true, envelope: false, field: false }, elements: [{ type: 'mirror', id: 'M', name: 'M', x: 0, y: 0, angle: 180 }] });
       try {
+        W.localStorage.removeItem('jek-3d-turned');       // (as someone who has not turned a view yet)
         await V.set(true); const fit = D.querySelector('.rt-quick [data-click="btnFit"]'), ruler = D.querySelector('.rt-quick [data-click="btnMeasure"]'), bar = fit.closest('.rt-bar'); let short = 0;
         for (const w of [1100, 1200, 1280, 1360]) { rig.style.width = w + 'px'; await wait(250); if (bar.classList.contains('rt-shorter')) { short++; out.push(ruler.offsetWidth === 0); } out.push(fit.offsetWidth > 0 && fit.getBoundingClientRect().right <= bar.querySelector('.rt-right').getBoundingClientRect().left); }
         out.push(short > 0);
         const hint = D.querySelector('.rt-v3dhint'), up = () => !hint.classList.contains('faded'), s = V.screenOf('M');
         P('pointerdown', s.x, s.y); P('pointerup', s.x, s.y, { buttons: 0 }); await wait(60); out.push(up());
         const o = { button: 2, buttons: 2 }; P('pointerdown', s.x, s.y, o); for (let i = 1; i <= 10; i++) P('pointermove', s.x + 4 * i, s.y, o); P('pointerup', s.x + 40, s.y, { button: 2, buttons: 0 }); await wait(60); out.push(!up());
+        // and it is not shown again to someone who has turned a view once
+        await V.set(false); await V.set(true); await wait(60); out.push(!up(), W.localStorage.getItem('jek-3d-turned') === '1');
         if (!out.every(Boolean)) console.log('3D bar and help', JSON.stringify(out));
         return out.every(Boolean) ? 1 : 0;
       } finally { rig.style.width = was; await V.set(false); await wait(100); }

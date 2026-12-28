@@ -32887,6 +32887,8 @@ function fitTimeView(right, room, up, fit) {
   if (small !== VS.small) { VS.small = small; VS.wrap.classList.toggle('small', small); timeListOpen(false); }
   VS.wrap.classList.toggle('high', high && !up); VS.wrap.classList.toggle('up2', up);
   VS.wrap.style.right = (high ? 0 : right + 10) + 'px';
+  // (its line of words reaches right over the light's switch, clear of the overview in the corner, and leaves the scale bar be)
+  VS.said.style.right = (small || high ? 0 : -Math.max(0, right + 10 - 195)) + 'px';
   return high ? 0 : 10 + p + (small ? VS.one.offsetWidth : VS.three.offsetWidth);
 }
 /* ---------- Fibres and photodetectors: the field that reaches their face ----------

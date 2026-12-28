@@ -296,8 +296,8 @@
       "id": "ebnq7bpj-knobs",
       "type": "stl",
       "name": "Mirror A tilt adjuster",
-      "x": 130.139731462,
-      "y": -3.832017415,
+      "x": 103.832017415,
+      "y": -30.139731462,
       "angle": 135,
       "group": "g-ebnq7bpj",
       "stock": {
@@ -310,8 +310,8 @@
       "id": "ebnq7bpj-knob2",
       "type": "stl",
       "name": "Mirror A tip adjuster",
-      "x": 103.832017415,
-      "y": -30.139731462,
+      "x": 130.139731462,
+      "y": -3.832017415,
       "angle": 135,
       "group": "g-ebnq7bpj",
       "stock": {
@@ -394,8 +394,8 @@
       "id": "e28k4dzj-knobs",
       "type": "stl",
       "name": "Mirror B tilt adjuster",
-      "x": -30.139731462,
-      "y": 103.832017415,
+      "x": -3.832017415,
+      "y": 130.139731462,
       "angle": -45,
       "group": "g-e28k4dzj",
       "stock": {
@@ -408,8 +408,8 @@
       "id": "e28k4dzj-knob2",
       "type": "stl",
       "name": "Mirror B tip adjuster",
-      "x": -3.832017415,
-      "y": 130.139731462,
+      "x": -30.139731462,
+      "y": 103.832017415,
       "angle": -45,
       "group": "g-e28k4dzj",
       "stock": {

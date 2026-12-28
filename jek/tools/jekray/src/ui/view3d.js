@@ -166,7 +166,7 @@ export const V3D = (() => {
     const flyBtn = byId('btn3dFly'), mouse = byId('btn3dMouse'), pngBtn = byId('btn3dPng'), nm = byId('btnNames3d');
     const mouseSet = () => { mouse.setAttribute('aria-pressed', String(ctrl === 'trackpad')); mouse.classList.toggle('on', ctrl === 'trackpad'); cv.classList.toggle('turns', ctrl === 'trackpad');
       mouse.title = ctrl === 'trackpad' ? 'Mouse: trackpad (drag turns the view, Shift-drag pans). Click for a mouse' : 'Mouse: default (right-drag turns the view). Click for a trackpad'; };
-    mouseSet();
+    mouseSet(); backMenu();
     mouse.addEventListener('click', () => { ctrl = ctrl === 'trackpad' ? 'default' : 'trackpad'; try { localStorage.setItem('jek-3d-mouse', ctrl); } catch (e) { /* kept for this visit */ } mouseSet(); hintText(); });
     nm.addEventListener('click', () => { names = !names; nm.setAttribute('aria-checked', String(names)); if (R) R.key = null; requestRender(); });
     // the diffracted field in the light's own colours, a setting of the bench's (light.field3d), as the Bench panel's Light ticks are
@@ -450,7 +450,7 @@ export const V3D = (() => {
     const camera = new T.PerspectiveCamera(35, 1, 1, 2e5);
     camera.up.set(0, 0, 1);
     const sun = new T.DirectionalLight(0xffffff, 1.6);
-    sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0005; sun.shadow.radius = 7; sun.shadow.blurSamples = 16;
+    sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0005; sun.shadow.radius = 5; sun.shadow.blurSamples = 16;
     const hemi = new T.HemisphereLight(0xffffff, 0x404850, 0.5);
     // the sun's light that no part shades (from where it is), and a soft light from the far side: a part in another's
     // shadow, or a face turned from the sun, is dimmed, not lost to black, as under a lab's broad lamps and pale walls
@@ -481,6 +481,7 @@ export const V3D = (() => {
   /* the studio light round it all, its ceiling turned to be up (+z) as the bench's is; and its shaders asked for ahead of
      it, as the generator draws with them: onto a target of its own, untoned */
   let room = null;
+  const ROOM_TURN = 0.6;                                   // (how the photographed rooms stand round the bench)
   function studioShaders() {
     const gl = R.gl, tone = gl.toneMapping, to = new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType });
     room = room || new RoomEnv(); room.rotation.x = Math.PI / 2; room.updateMatrixWorld(true);
@@ -493,26 +494,160 @@ export const V3D = (() => {
     if (!scans.room) return;
     // the photographed room, on a ball round the scene (its brightness undone as LICENSE there says it is kept)
     const t = new T.Texture(scans.room); t.minFilter = T.LinearFilter; t.generateMipmaps = false; t.wrapS = T.RepeatWrapping; t.needsUpdate = true;
-    const ball = new T.Mesh(new T.SphereGeometry(50, 48, 24), new T.ShaderMaterial({ side: T.BackSide, uniforms: { t: { value: t } },
+    const ball = new T.Mesh(new T.SphereGeometry(50, 48, 24), new T.ShaderMaterial({ side: T.BackSide, uniforms: { t: { value: t }, cap: { value: 0.95 } },
       vertexShader: 'varying vec2 vU; void main() { vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: 'uniform sampler2D t; varying vec2 vU; void main() { gl_FragColor = vec4(1.4 * pow(texture2D(t, vU).rgb, vec3(2.2)), 1.0); }' }));
-    ball.rotation.set(Math.PI / 2, 0.6, 0);
+      fragmentShader: 'uniform sampler2D t; uniform float cap; varying vec2 vU; void main() { vec3 c = 8.0 * pow(texture2D(t, vU).rgb, vec3(3.0)); c *= min(1.0, cap / max(1e-3, dot(c, vec3(0.2126, 0.7152, 0.0722)))); gl_FragColor = vec4(c, 1.0); }' }));
+    ball.rotation.set(Math.PI / 2, ROOM_TURN, 0);
     const sc = new T.Scene(); sc.add(ball); sc.updateMatrixWorld(true);
     R.photoRoom = P.fromScene(sc, 0).texture;
+    ball.material.uniforms.cap.value = 1.9; R.scene.environment = P.fromScene(sc, 0.02).texture;   // (every other part's light: its lamps brighter than the table's, or a black mount shows no sheen)
     ball.geometry.dispose(); ball.material.dispose(); t.dispose();
   }
   /* bare metal shown the photographed room (its windows drawn across the table) in place of the plain one */
   const inRoom = m => { if (R.photoRoom) m.envMap = R.photoRoom; return m; };
   /* what is behind it all: a studio's backdrop, brightest at the level of the eye and falling off above and below, in the
      theme's colour; painted first, without depth, as the camera looks (dithered, so its slow shades show no bands) */
+  const BU = { tC: { value: null }, uB: { value: null }, tR: { value: null }, uS: { value: null } };
+  /* The parts as the table sees them, for its shadows and its soft reflection: each part one plain shape in its colours,
+     turned over in the table (z to −z), so that a bench of any size costs the table one simple drawing a part. A shape is
+     kept as long as its part is, and only moved with it. */
+  const TWIN = { vertexShader: `uniform vec3 c; varying vec3 vC; varying vec3 vN; varying float vZ;
+      #ifdef EACH
+        attribute vec3 tint;
+      #endif
+      void main() { vec4 p = modelMatrix * vec4(position, 1.0); vZ = -p.z; vN = mat3(modelMatrix) * normal; vN.z = -vN.z; vC = c;
+      #ifdef EACH
+        vC *= tint;
+      #endif
+      gl_Position = projectionMatrix * viewMatrix * p; }`,
+    fragmentShader: `uniform float gain; varying vec3 vC; varying vec3 vN; varying float vZ;
+      void main() { if (vZ < 0.0) discard; vec3 n = normalize(vN); gl_FragColor = vec4(vC * gain * (0.62 + 0.25 * n.z + 0.45 * max(0.0, dot(n, vec3(-0.19, -0.31, 0.93)))), 1.0); }` };
+  function twinOf(g) {
+    const L = [], W = g.matrixWorld.clone().invert();
+    g.traverse(o => { const m = o.isMesh && !o.isInstancedMesh && o.visible && [].concat(o.material)[0]; if (m && !m.transparent && m.depthWrite !== false && o.geometry.attributes.position) L.push([o, m]); });
+    if (!L.length) return null;
+    const colour = m => m.color || (m.uniforms && m.uniforms.uC ? new T.Color(...m.uniforms.uC.value.toArray()) : new T.Color(0.5, 0.5, 0.5));
+    const mat = (c, each) => new T.ShaderMaterial({ ...TWIN, side: T.DoubleSide, defines: each ? { EACH: 1 } : {}, uniforms: { c: { value: c }, gain: R.twins.gain } });
+    let geo, own = false, k;
+    if (L.length === 1 && L[0][0] === g) { geo = L[0][0].geometry; k = colour(L[0][1]); }
+    else {
+      const n = L.reduce((q, [o]) => q + (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count), 0), P = new Float32Array(3 * n), Q = new Float32Array(3 * n), C = new Uint8Array(3 * n), v = new T.Vector3(), M = new T.Matrix4(), NM = new T.Matrix3();
+      let i = 0;
+      for (const [o, m] of L) {
+        const { position: p, normal: q } = o.geometry.attributes, ix = o.geometry.index, c = colour(m), t = [c.r, c.g, c.b].map(x => Math.round(255 * Math.max(0, Math.min(1, x))));
+        M.multiplyMatrices(W, o.matrixWorld); NM.getNormalMatrix(M);
+        for (let j = 0, e = ix ? ix.count : p.count; j < e; j++, i += 3) { const a = ix ? ix.getX(j) : j; v.fromBufferAttribute(p, a).applyMatrix4(M).toArray(P, i); if (q) v.fromBufferAttribute(q, a).applyMatrix3(NM).toArray(Q, i); else Q[i + 2] = 1; C[i] = t[0]; C[i + 1] = t[1]; C[i + 2] = t[2]; }
+      }
+      geo = new T.BufferGeometry(); own = true; geo.setAttribute('position', new T.BufferAttribute(P, 3)); geo.setAttribute('normal', new T.BufferAttribute(Q, 3)); geo.setAttribute('tint', new T.BufferAttribute(C, 3, true));
+      k = new T.Color(1, 1, 1);
+    }
+    const t = new T.Mesh(geo, mat(k, own)); t.matrixAutoUpdate = false; t.frustumCulled = false; t.userData.own = own;
+    return t;
+  }
+  function twins() {
+    const W = R.twins || (R.twins = { sc: new T.Scene(), of: new Map(), key: null, gain: { value: 1 }, flip: new T.Matrix4().makeScale(1, 1, -1) });
+    if (W.key === R.shadowKey) return W;
+    W.key = R.shadowKey; W.gain.value = benchLight() ? 1 : 0.7;
+    const gone = new Set(W.of.keys());
+    for (const G of [R.groups.parts, R.groups.wires]) { G.updateMatrixWorld(); for (const o of G.children) {
+      gone.delete(o.id); let t = W.of.get(o.id);
+      if (t === undefined) { W.of.set(o.id, t = twinOf(o)); if (t) W.sc.add(t); }
+      if (t) { t.visible = o.visible; t.matrix.multiplyMatrices(W.flip, o.matrixWorld); t.matrixWorldNeedsUpdate = true; }
+    } }
+    for (const id of gone) { const t = W.of.get(id); W.of.delete(id); if (t) { W.sc.remove(t); t.material.dispose(); if (t.userData.own) t.geometry.dispose(); } }
+    return W;
+  }
+  /* a drawing onto a picture of its own, the view's own settings put back after it */
+  function aside(f) {
+    const gl = R.gl, cc = gl.getClearColor(new T.Color()), ca = gl.getClearAlpha(), sh = gl.shadowMap.needsUpdate;
+    gl.shadowMap.needsUpdate = false;
+    try { f(gl); } finally { gl.setRenderTarget(null); gl.setClearColor(cc, ca); gl.shadowMap.needsUpdate = sh; }
+  }
+  /* The parts' shadows on the table: how much of a broad lamp overhead, and how much of the room, each place on it sees.
+     Kept as a picture laid on the table (so it does not change as the view turns), made again when what casts it moves:
+     the parts' undersides and tops over the table (two drawings, however many parts there are), then for each place lines
+     up to the lamp and out to the room, stopped by any part they pass through */
+  const FULL_VS = 'varying vec2 u; void main() { u = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }', LIT_Z = 260;
+  function litTable() {
+    if (!R.boardBox || R.litKey === R.shadowKey) return;
+    R.litKey = R.shadowKey;
+    const b = R.boardBox, w = b.max.x - b.min.x, h = b.max.y - b.min.y, N = 640;
+    if (!R.lit) {
+      const rt = type => new T.WebGLRenderTarget(N, N, { type, minFilter: T.LinearFilter, magFilter: T.LinearFilter });
+      const full = (uniforms, fragmentShader) => new T.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms, vertexShader: FULL_VS, fragmentShader });
+      const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
+      const q = new T.Mesh(g), sc = new T.Scene(); q.frustumCulled = false; sc.add(q);
+      R.lit = { low: rt(T.HalfFloatType), high: rt(T.HalfFloatType), a: rt(T.UnsignedByteType), b: rt(T.UnsignedByteType), q, sc, cam: new T.Camera(),
+        z: new T.ShaderMaterial({ side: T.DoubleSide, uniforms: { box: { value: new T.Vector4() }, up: { value: 0 } },
+          vertexShader: `uniform vec4 box; uniform float up; varying float z; void main() { vec4 p = modelMatrix * vec4(position, 1.0); z = -p.z; float d = z / ${LIT_Z.toFixed(1)}; gl_Position = vec4((p.xy - box.xy) / box.zw * 2.0 - 1.0, (up > 0.5 ? 1.0 - d : d) * 2.0 - 1.0, 1.0); }`,
+          fragmentShader: 'varying float z; void main() { gl_FragColor = vec4(max(z, 0.01), 0.0, 0.0, 1.0); }' }),
+        rays: full({ lo: { value: null }, hi: { value: null }, size: { value: new T.Vector2() }, sun: { value: new T.Vector2() }, zt: { value: 1 } }, `uniform sampler2D lo, hi; uniform vec2 size, sun; uniform float zt; varying vec2 u;
+          float open(vec2 s, float j) {                        // s: how far across a line goes for each mm up
+            float dz = zt / 26.0;
+            for (int i = 0; i < 26; i++) { float z = (float(i) + j) * dz; vec2 q = u + s * z / size; if (q.x < 0.0 || q.y < 0.0 || q.x > 1.0 || q.y > 1.0) return 1.0; float a = texture2D(lo, q).r, b = texture2D(hi, q).r; if (b > 0.0 && z + dz > a && z < b) return 0.0; }
+            return 1.0;
+          }
+          void main() {
+            float n = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453), m = fract(n * 57.31), l = 0.0, r = 0.0;
+            for (int i = 0; i < 28; i++) { float k = (float(i) + 0.5) / 28.0, t = 2.399963 * float(i) + 6.2831853 * n; vec2 d = vec2(cos(t), sin(t));
+              l += open(sun + 0.2 * sqrt(k) * d, m); float c = min(0.93, k); r += open(sqrt(c / (1.0 - c)) * d, m); }
+            gl_FragColor = vec4(l / 28.0, r / 28.0, 0.0, 1.0);
+          }`),
+        soft: full({ t: { value: null }, d: { value: new T.Vector2() } }, 'uniform sampler2D t; uniform vec2 d; varying vec2 u; void main() { vec2 s = vec2(0.0); float w = 0.0; for (int i = -5; i <= 5; i++) { float x = float(i), g = exp(-0.12 * x * x); s += g * texture2D(t, u + d * x).rg; w += g; } gl_FragColor = vec4(s / w, 0.0, 1.0); }') };
+    }
+    const L = R.lit, W = twins(), sun = R.sun.position.clone().sub(R.sun.target.position);
+    aside(gl => {
+      // the tops of the parts, then their undersides
+      L.z.uniforms.box.value.set(b.min.x, b.min.y, w, h); W.sc.overrideMaterial = L.z; gl.setClearColor(0, 0);
+      for (const [to, up] of [[L.high, 1], [L.low, 0]]) { L.z.uniforms.up.value = up; gl.setRenderTarget(to); gl.clear(); gl.render(W.sc, R.camera); }
+      W.sc.overrideMaterial = null;
+      const U = L.rays.uniforms, V = L.soft.uniforms, go = (m, to) => { L.q.material = m; gl.setRenderTarget(to); gl.render(L.sc, L.cam); };
+      U.lo.value = L.low.texture; U.hi.value = L.high.texture; U.size.value.set(w, h); U.sun.value.set(sun.x / sun.z, sun.y / sun.z); U.zt.value = Math.min(LIT_Z, Math.max(20, R.content ? R.content.max.z : 120));
+      go(L.rays, L.a); V.t.value = L.a.texture; V.d.value.set(1 / N, 0); go(L.soft, L.b); V.t.value = L.b.texture; V.d.value.set(0, 1 / N); go(L.soft, L.a);
+    });
+    BU.tC.value = L.a.texture; BU.uB.value = new T.Vector4(b.min.x, b.min.y, w, h);
+  }
+  /* the parts mirrored in the table, half size, blurred where the table is drawn */
+  function mirrored() {
+    if (R.camera.position.z < 0) return;
+    const w = Math.max(1, Math.round(R.w / 2)), h = Math.max(1, Math.round(R.h / 2));
+    if (!R.mRT) R.mRT = new T.WebGLRenderTarget(w, h, { type: T.HalfFloatType, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter }); else if (R.mRT.width !== w || R.mRT.height !== h) R.mRT.setSize(w, h);
+    const W = twins();
+    aside(gl => { gl.setRenderTarget(R.mRT); gl.setClearColor(0, 0); gl.clear(); gl.render(W.sc, R.camera); });
+    BU.tR.value = R.mRT.texture; const z = R.gl.getDrawingBufferSize(new T.Vector2()); BU.uS.value = z;
+  }
+  /* a photographed room behind it instead (View › In 3D › Background), out of focus: its picture fetched when it is first
+     picked, the plain one shown until then, or if it is not there */
+  const BACKS = [['', 'Plain'], ['lab', 'Laboratory'], ['office', 'Office'], ['white', 'White room'], ['workshop', 'Workshop']], BACK_KEY = 'jek-3d-back';
+  let backdrop = ''; try { const v = localStorage.getItem(BACK_KEY); if (BACKS.some(b => b[0] === v)) backdrop = v; } catch (e) { /* plain */ }
+  async function backdropShown() {
+    if (!R || R.backIs === backdrop) return;
+    const want = R.backIs = backdrop, im = want ? await picture(new URL(`../assets/vendor/cc0-surfaces/back-${want}.webp`, location.href).href) : null;
+    if (!R || backdrop !== want) return;
+    if (R.backPic) R.backPic.dispose();
+    R.backPic = null;
+    if (im) { const t = R.backPic = new T.Texture(im); t.minFilter = T.LinearFilter; t.generateMipmaps = false; t.wrapS = T.RepeatWrapping; t.needsUpdate = true; }
+    requestRender();
+  }
+  function backMenu() {
+    const el = document.getElementById('back3dMenu'); if (!el) return;
+    const tick = () => { for (const b of el.children) b.setAttribute('aria-checked', String(b.dataset.back === backdrop)); };
+    el.append(...BACKS.map(([k, name]) => h('button', { type: 'button', role: 'menuitemradio', 'data-icon': 'check', 'data-back': k, onclick: () => { backdrop = k; try { if (k) localStorage.setItem(BACK_KEY, k); else localStorage.removeItem(BACK_KEY); } catch (e) { /* kept for this visit */ } tick(); backdropShown(); } }, name)));
+    tick();
+  }
   function sky() {
+    backdropShown();
     if (!R.sky) {
-      const m = new T.ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false, uniforms: { P: { value: null }, C: { value: null }, mid: { value: new T.Vector3() }, up: { value: new T.Vector3() }, down: { value: new T.Vector3() } },
+      const m = new T.ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false, uniforms: { P: { value: null }, C: { value: null }, t: { value: null }, M: { value: new T.Matrix3().setFromMatrix4(new T.Matrix4().makeRotationFromEuler(new T.Euler(Math.PI / 2, ROOM_TURN, 0)).invert()) }, has: { value: 0 }, dim: { value: 1 }, mid: { value: new T.Vector3() }, up: { value: new T.Vector3() }, down: { value: new T.Vector3() } },
         vertexShader: 'uniform mat4 P, C; varying vec3 vD; void main() { vec4 q = P * vec4(position.xy, 1.0, 1.0); vD = mat3(C) * (q.xyz / q.w); gl_Position = vec4(position.xy, 0.0, 1.0); }',
-        fragmentShader: `uniform vec3 mid, up, down; varying vec3 vD;
+        fragmentShader: `uniform vec3 mid, up, down; uniform sampler2D t; uniform mat3 M; uniform float has, dim; varying vec3 vD;
           void main() {
             float e = asin(clamp(normalize(vD).z, -1.0, 1.0));
             vec3 c = mix(mix(mid, up, smoothstep(-0.05, 0.9, e)), down, smoothstep(0.05, -0.85, e));
+            if (has > 0.5) {
+              vec3 d = normalize(M * vD);
+              c = pow(dim * pow(texture2D(t, vec2(atan(d.z, -d.x) / 6.2831853, 1.0 - acos(clamp(d.y, -1.0, 1.0)) / 3.14159265)).rgb, vec3(2.2)), vec3(1.0 / 2.2));
+            }
             gl_FragColor = vec4(c + (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0, 1.0);
           }` });
       const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
@@ -522,6 +657,7 @@ export const V3D = (() => {
     const u = R.sky.m.uniforms, L = benchLight(); R.camera.updateMatrixWorld();
     u.P.value = R.camera.projectionMatrixInverse; u.C.value = R.camera.matrixWorld;
     u.mid.value.set(...(L ? [0.965, 0.95, 0.925] : [0.175, 0.195, 0.215])); u.up.value.set(...(L ? [0.86, 0.835, 0.795] : [0.055, 0.067, 0.078])); u.down.value.set(...(L ? [0.8, 0.775, 0.735] : [0.045, 0.055, 0.065]));
+    u.t.value = R.backPic || null; u.has.value = R.backPic ? 1 : 0; u.dim.value = L ? 0.6 : 0.14;
     R.gl.render(R.sky.sc, R.sky.cam);
   }
   // (CUBE_M: the room kept round it for its arrows)
@@ -612,7 +748,7 @@ export const V3D = (() => {
     settleDown();
     particleSizes(camera);
     spreadNames(camera);
-    nearPlane(); volPass();
+    nearPlane(); volPass(); if (benchHoles()) { litTable(); mirrored(); }
     // (no ambient occlusion: it darkened corners only once the view stood still, so the picture changed as it stopped)
     gl.render(scene, camera);
     // a tool's own overlay kept with the picture (as the view turns)
@@ -814,7 +950,7 @@ export const V3D = (() => {
       return mix(mix(mix(grHash(i), grHash(i + vec3(1, 0, 0)), f.x), mix(grHash(i + vec3(0, 1, 0)), grHash(i + vec3(1, 1, 0)), f.x), f.y),
                  mix(mix(grHash(i + vec3(0, 0, 1)), grHash(i + vec3(1, 0, 1)), f.x), mix(grHash(i + vec3(0, 1, 1)), grHash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
     }`;
-  const GRAIN = { blast: { cell: 0.09, along: 1, tip: 0.22, mottle: 0.1, rough: 0.12 }, ground: { cell: 0.06, along: 0.12, tip: 0.05, mottle: 0.03, rough: 0.12 } };
+  const GRAIN = { blast: { cell: 0.09, along: 1, tip: 0.22, mottle: 0.1, rough: 0.12, glint: 1 }, ground: { cell: 0.06, along: 0.12, tip: 0.05, mottle: 0.03, rough: 0.12 } };
   function grain(m, kind, axis = 2) {
     const G = GRAIN[kind], f = v => v.toFixed(4), st = [1, 1, 1]; st[axis] = G.along;
     m.customProgramCacheKey = () => 'grain-' + kind + axis;
@@ -832,13 +968,24 @@ export const V3D = (() => {
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
           vec3 grN = vec3(grNoise(grQ), grNoise(grQ + 17.3), grNoise(grQ + 41.7)) - 0.5;
           normal = normalize(normal + ${f(G.tip)} * grFade * (grN - dot(grN, normal) * normal));`);
+      // blasted metal under its dye: here and there a grain's flat facet catches the lamp or the ceiling, and winks as the
+      // view turns (its grains about a pixel wide however near, one size fading into the next)
+      if (G.glint) sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `
+          { float gl2 = log2(max(0.8 * length(fwidth(vGrainP)), 0.03)), gl0 = floor(gl2); vec3 gV = normalize(vViewPosition), gU = normalize((viewMatrix * vec4(0.2, 0.3, 1.0, 0.0)).xyz); float gS = 0.0;
+            for (int i = 0; i < 2; i++) {
+              vec3 c = floor(vGrainP / exp2(gl0 + float(i))), h = fract(sin(vec3(dot(c, vec3(127.1, 311.7, 74.7)), dot(c, vec3(269.5, 183.3, 246.1)), dot(c, vec3(113.5, 271.9, 124.6)))) * 43758.5453);
+              vec3 n = normalize(normal + 0.9 * (h - 0.5)), w = reflect(-gV, n);
+              gS += (i == 0 ? 1.0 - (gl2 - gl0) : gl2 - gl0) * (pow(max(dot(w, directionalLights[0].direction), 0.0), 14.0) + 0.4 * pow(max(dot(w, gU), 0.0), 8.0));
+            }
+            outgoingLight += GLINT * gS / (1.0 + 2.5 * length(fwidth(vGrainP))); }
+          #include <opaque_fragment>`.replace('GLINT', f(0.028 * G.glint)));
     };
     return m;
   }
   const mat = {
     // (plain glass is all but clear, seen by its faces' reflections and its edges, glassShine; a colour given is a tint)
     glass: (c = 0xd4ece8, o = 0.14) => Object.assign(new T.MeshStandardMaterial({ color: col(c), transparent: true, opacity: o, roughness: 0.05, metalness: 0, side: T.DoubleSide, depthWrite: false }), { userData: { glassy: o <= 0.5 } }),
-    metal: (c = 0xe6eaee, r = 0.12) => new T.MeshStandardMaterial({ color: col(c), metalness: 0.9, roughness: benchLight() ? Math.max(r, 0.35) : Math.max(r, 0.2), side: T.DoubleSide, envMapIntensity: benchLight() ? 3.2 : 1.4 }),   // (a little of it lit as paint, and more of the room: a mirror seen from above showed the room's dark as a grey disc)   // satin on paper: a sharp mirror shows the dark it faces
+    metal: (c = 0xe6eaee, r = 0.12) => new T.MeshStandardMaterial({ color: col(c), metalness: 0.9, roughness: benchLight() ? Math.max(r, 0.35) : Math.max(r, 0.2), side: T.DoubleSide, envMapIntensity: 1.3 }),   // (a little of it lit as paint, and more of the room: a mirror seen from above showed the room's dark as a grey disc)   // satin on paper: a sharp mirror shows the dark it faces
     body: (c = 0x262b30) => new T.MeshStandardMaterial({ color: paperBody3(c), metalness: 0.35, roughness: benchLight() ? 0.45 : 0.55, side: T.DoubleSide }),
     matte: c => new T.MeshStandardMaterial({ color: col(c), metalness: 0, roughness: 0.8, side: T.DoubleSide }),
     // a mirror's back and edge: glass ground, not polished, a plain grey (in a lens's pale blue it was taken for one)
@@ -850,24 +997,24 @@ export const V3D = (() => {
     of: (m, c, o) => { const B = bodyLook(m); return !B ? mat.glass(c, o) : B.metal ? mat.tinted(B.colour, 0.3) : mat.glass(B.colour, B.opacity); },
     // a polished surface with a colour of its own (gold, a silicon lens): mostly a mirror, but lit by the lamps too, so its
     // colour shows where it faces the dark
-    tinted: (c, r = 0.25) => new T.MeshStandardMaterial({ color: col(c), metalness: 0.6, roughness: r, side: T.DoubleSide, envMapIntensity: benchLight() ? 2.6 : 1.4 }),
+    tinted: (c, r = 0.25) => new T.MeshStandardMaterial({ color: col(c), metalness: 0.6, roughness: r, side: T.DoubleSide, envMapIntensity: 1.3 }),
     // a black-anodised part: dyed oxide on aluminium. The oxide is a dielectric, dark and diffuse, sealed under a thin
     // clear sheen: lit as paint is (every face shaded by the lamps and the room), not as a dark mirror, which showed a
     // flat face turned from the sun as a black hole wherever it reflected a dark part of the room
     // (as Thorlabs' own photographs show it: a neutral black, about #2e on the sides and #4b where the light falls, its edges a thin bright line);
     // c: another dye than black
-    anodised: c => grain(new T.MeshPhysicalMaterial({ color: c ? col(c) : benchLight() ? 0x161616 : 0x181818, metalness: 0, roughness: c ? 0.9 : 0.5, side: T.DoubleSide, envMapIntensity: c ? 0.3 : 1 }), 'blast'),   // black anodising stays black in either theme: its sheen shows its form
+    anodised: c => grain(new T.MeshPhysicalMaterial({ color: c ? col(c) : benchLight() ? 0x121212 : 0x141414, metalness: 0, roughness: c ? 0.9 : 0.56, specularIntensity: c ? 1 : 0.7, side: T.DoubleSide, envMapIntensity: c ? 0.3 : 1 }), 'blast'),   // black anodising stays black in either theme: its sheen shows its form
     // black-oxide steel (a cap screw's head): a dark finish over the metal, some of it still a mirror
-    oxide: () => new T.MeshPhysicalMaterial({ color: 0x1c1c1c, metalness: 0.2, roughness: 0.5, side: T.DoubleSide, envMapIntensity: 1 }),
+    oxide: () => new T.MeshPhysicalMaterial({ color: 0x141414, metalness: 0.2, roughness: 0.55, side: T.DoubleSide, envMapIntensity: 1 }),
     // ground stainless steel (a post, an adjuster): bright, its highlights drawn out by the grinding
-    steel: axis => grain(new T.MeshPhysicalMaterial({ color: col(0xd2d1cf), metalness: 0.9, roughness: 0.42, anisotropy: 0.3, side: T.DoubleSide, envMapIntensity: 1.35 }), 'ground', axis),
+    steel: axis => grain(new T.MeshPhysicalMaterial({ color: col(0xd2d1cf), metalness: 0.9, roughness: 0.42, anisotropy: 0.3, side: T.DoubleSide, envMapIntensity: 0.85 }), 'ground', axis),
     lamp: c => new T.MeshStandardMaterial({ color: col(c).lerp(new T.Color(0xffffff), 0.5), emissive: col(c), emissiveIntensity: 0.25, roughness: 0.9, metalness: 0, side: T.FrontSide }),
   };
   /* a knob's knurl, worked out in the shader round its axis (y) between y0 and y1: N ridges round it, straight along it (an
      adjuster's) or crossed (diamond: a thumbscrew's); only its rim (further than `rim` out), and faded before a ridge
      is finer than the pixels can show */
   function knurled(N, diamond, y0, y1, rim) {
-    const m = mat.anodised(), f = v => v.toFixed(4); m.roughness = 0.45;
+    const m = mat.anodised(), f = v => v.toFixed(4); m.roughness = 0.7;
     m.customProgramCacheKey = () => ['knurl', N, diamond, f(y0), f(y1), f(rim)].join();
     m.onBeforeCompile = sh => {
       sh.vertexShader = 'varying vec3 vKp, vKt, vKy;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vKp = position; vKt = normalMatrix * vec3(-position.z, 0.0, position.x); vKy = normalMatrix * vec3(0.0, 1.0, 0.0);');
@@ -886,7 +1033,7 @@ export const V3D = (() => {
   /* a knob as they are turned, radius r and L long, standing on y = 0 with its outer end up: its edges bevelled, a
      countersunk socket for a hex key, the knurl round it; an adjuster's on a narrower neck, with a white mark by its rim
      that shows it turn (on its x) */
-  function knobMeshes(r, L, adjuster) {
+  function knobMeshes(r, L, adjuster, inPlate) {
     const s = 0.36 * r, c = Math.min(0.12 * r, 0.1 * L), dp = Math.min(0.35 * L, 3), y0 = adjuster ? 0.14 * L + 0.6 * c : c;
     const foot = adjuster ? [[0, 0], [0.7 * r, 0], [0.7 * r, 0.14 * L], [r - 0.6 * c, 0.14 * L], [r, y0]] : [[0, 0], [r - c, 0], [r, c]];
     const g0 = new T.LatheGeometry([...foot, [r, L - c], [r - c, L], [1.25 * s, L], [0.8 * s, L - 0.22 * r], [0.8 * s, L - dp], [0, L - dp]].map(q => new T.Vector2(...q)), 72).toNonIndexed();
@@ -894,13 +1041,15 @@ export const V3D = (() => {
     g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setAttribute('normal', new T.BufferAttribute(creasedNormals(P), 3));
     const out = [mesh(g, knurled(Math.round(2 * Math.PI * r / (adjuster ? 0.8 : 1.1)), !adjuster, y0, L - c, 0.9 * r)),
       mesh(new T.CylinderGeometry(0.53 * s, 0.53 * s, 0.1, 6).translate(0, L - dp + 0.06, 0), mat.matte(0x050505))];
+    // (and the bushing its screw runs in, a copper ring in the plate behind it)
+    if (inPlate) { const q = 0.432 * L; out.push(mesh(new T.LatheGeometry([[0.43 * r, -q + 0.25], [0.56 * r, -q + 0.25], [0.6 * r, -q + 0.05], [0.6 * r, -0.55 * L]].map(v => new T.Vector2(...v)), 48), new T.MeshStandardMaterial({ color: 0xa06a48, metalness: 0.85, roughness: 0.42, side: T.DoubleSide, envMapIntensity: 0.9 }))); }
     if (adjuster) out.push(mesh(new T.CylinderGeometry(0.09 * r, 0.09 * r, 0.04, 24).translate(0.7 * r, L + 0.01, 0), mat.matte(0xe8e8e6)));
     return out;
   }
   /* a stock holder's knob from its triangles (core/holders.js: a ridged drum, and on an adjuster the screw it turns, on one
      axis): the screw as it is, in steel; the drum made as knobMeshes has it, in its place, turned as far as it is */
   const KNOB_PIECES = new Set(['knobs', 'knob2', 'screw']), KNOB_COLOURS = new Set(['#2b3338', '#b9c0c6']);   // (black; steel, as they were kept before)
-  function knobbed(P, n) {
+  function knobbed(P, n, inPlate) {
     const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
     for (let i = 0; i < 9 * n; i++) { const a = i % 3; lo[a] = Math.min(lo[a], P[i]); hi[a] = Math.max(hi[a], P[i]); }
     // its axis k: across it, it is as wide one way (u) as the other (v)
@@ -912,11 +1061,13 @@ export const V3D = (() => {
       if (Math.max(...far) <= 0.55 * wide) { for (let j = 0; j < 9; j++) screw.push(P[i + j]); continue; }
       for (const j of [0, 3, 6]) { a0 = Math.min(a0, P[i + j + k]); a1 = Math.max(a1, P[i + j + k]); if (th === null && far[j / 3] > 0.9 * wide) th = Math.atan2(P[i + j + v] - cv, P[i + j + u] - cu); }
     }
+    // (the drum's own socket is as near the axis as the screw: knobMeshes makes that)
+    for (let i = screw.length - 9; i >= 0; i -= 9) if ([0, 3, 6].every(j => screw[i + j + k] > a0 - 1e-3 && screw[i + j + k] < a1 + 1e-3)) screw.splice(i, 9);
     for (let i = k; i < screw.length; i += 3) mid += 3 * screw[i] / screw.length;
     const down = screw.length > 0 && mid < (a0 + a1) / 2 ? 1 : screw.length ? -1 : 1, e = i => new T.Vector3().setComponent(i, 1);   // (its outer end is away from its screw)
     const Y = e(k).multiplyScalar(down), X = e(u).multiplyScalar(Math.cos(th)).addScaledVector(e(v), Math.sin(th)), M = new T.Matrix4().makeBasis(X, Y, new T.Vector3().crossVectors(X, Y));
     M.setPosition(new T.Vector3().setComponent(u, cu).setComponent(v, cv).setComponent(k, down > 0 ? a0 : a1));
-    const out = knobMeshes(wide / 1.04, a1 - a0, screw.length > 0); out.forEach(m => m.applyMatrix4(M));
+    const out = knobMeshes(wide / 1.04, a1 - a0, screw.length > 0, inPlate); out.forEach(m => m.applyMatrix4(M));
     if (screw.length) { const Q = Float32Array.from(screw), g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(Q, 3)); g.setAttribute('normal', new T.BufferAttribute(creasedNormals(Q), 3)); out.push(finished(g, Q, Q.length / 9, '#b9c0c6', k)); }
     return out;
   }
@@ -2651,7 +2802,7 @@ export const V3D = (() => {
           return g;
         }
         if (el.metal && RF_METALS[el.metal]) { const mm = mat.metal(MC[el.metal] || 0xd9dde2, el.metal === 'steel' ? 0.3 : 0.18); add(...sagSolid(sg, s.semi, lo - t, false, mm, mm, up)); return g; }
-        add(...sagSolid(sg, s.semi, lo - t, false, R0 ? sheenMat(metalRgb('Ag'), s.semi) : Object.assign(mat.metal(0xd8e4ea, 0.05), { transparent: true, opacity: 0.35 + 0.55 * el.reflect / 100 }), mat.ground(), up));
+        add(...sagSolid(sg, s.semi, lo - t, false, R0 ? inRoom(new T.MeshStandardMaterial({ color: new T.Color(...metalRgb('Ag')), metalness: 1, roughness: 0.04, side: T.DoubleSide, envMapIntensity: 1.2 })) : Object.assign(mat.metal(0xd8e4ea, 0.05), { transparent: true, opacity: 0.35 + 0.55 * el.reflect / 100 }), mat.ground(), up));
         return g;
       }
       case 'particle': add(particle3(el)); return g;          // the sign alone: it has no body
@@ -2859,7 +3010,7 @@ export const V3D = (() => {
         const look = coatLook(el.coat, el.material);
         if (look) for (let k = 0; k < 4; k++) { const f = new T.PlaneGeometry(el.size, el.size); f.rotateY(Math.PI / 2); f.translate(a + 0.03, 0, 0); f.rotateZ(k * Math.PI / 2); add(coatShell(f, look)); }
         const p = new T.PlaneGeometry(el.size * Math.SQRT2, el.size); p.rotateX(Math.PI / 2); p.rotateZ(Math.PI / 4);
-        add(mesh(p, Object.assign(mat.metal(0xd8e4ea, 0.1), { transparent: true, opacity: 0.3 + 0.5 * (el.reflect || 50) / 100 })));
+        add(mesh(p, Object.assign(inRoom(mat.metal(0xd8e4ea, 0.1)), { transparent: true, opacity: 0.12 + 0.3 * (el.reflect || 50) / 100, envMapIntensity: 0.8, depthWrite: false })));
         return g;
       }
       case 'prism': add(mesh(upright(polyVerts(el), el.size), mat.of(el.material))); return g;
@@ -2875,7 +3026,7 @@ export const V3D = (() => {
         if (el.material) { add(mesh(geo, mat.glass(el.colour && el.colour !== '#8a8f96' ? el.colour : 0xa9d8e6, 0.3))); return g; }
         // an opaque one, imported or a stock holder's piece; ground along a stock piece's z, an imported one's longest side
         // (a stock holder's knob, in the colour it comes in, as a knob is made; its screw steel)
-        if (el.stock && KNOB_PIECES.has(el.stock.piece) && KNOB_COLOURS.has(el.colour)) { geo.dispose(); add(...knobbed(P, M.n)); return g; }
+        if (el.stock && KNOB_PIECES.has(el.stock.piece) && KNOB_COLOURS.has(el.colour)) { geo.dispose(); add(...knobbed(P, M.n, !!el.stock.adj)); return g; }
         add(finished(geo, P, M.n, el.colour || '#8a8f96', el.stock ? 2 : -1));
         // (a post holder's base: the screw through its slot)
         const S = el.stock;
@@ -3267,9 +3418,9 @@ export const V3D = (() => {
     const paper = benchLight();
     // (the sun split in two: half of it shaded by the parts, half not, so a shadow takes half its light, not all)
     const sunAll = paper ? 1.3 : 1.15;
-    R.sun.intensity = sunAll * 0.72; R.sunSoft.intensity = sunAll * 0.28;
-    R.back.intensity = paper ? 0.45 : 0.4;
-    R.hemi.intensity = paper ? 1.4 : 1.05; R.hemi.color.set(paper ? 0xfffaf4 : 0xffffff); R.hemi.groundColor.set(paper ? 0xb9b0a2 : 0x5a6470);
+    R.sun.intensity = sunAll * 1.25; R.sunSoft.intensity = sunAll * 0.15;
+    R.back.intensity = paper ? 0.3 : 0.3;
+    R.scene.environmentIntensity = paper ? 0.8 : 0.5; R.hemi.intensity = paper ? 0.35 : 0.2; R.hemi.color.set(paper ? 0xfffaf4 : 0xffffff); R.hemi.groundColor.set(paper ? 0xb9b0a2 : 0x5a6470);
     const sc = R.sun.shadow.camera; sc.left = -rad * 1.2; sc.right = rad * 1.2; sc.top = rad * 1.2; sc.bottom = -rad * 1.2; sc.near = 1; sc.far = 6 * rad; sc.updateProjectionMatrix();
     R.content = box;
     R.selKey = null;
@@ -3857,8 +4008,8 @@ export const V3D = (() => {
     const L = [];
     G.traverse(o => { if (o.isMesh && o.material && o.material.userData && o.material.userData.glassy) L.push(o); });
     for (const o of L) {
-      const sh = new T.Mesh(o.geometry, new T.MeshStandardMaterial({ color: 0x000000, metalness: 0, roughness: 0.02, transparent: true, blending: T.AdditiveBlending, depthWrite: false, envMapIntensity: 2.2 }));
-      const e = new T.LineSegments(new T.EdgesGeometry(o.geometry, 40), new T.LineBasicMaterial({ color: benchLight() ? 0x5f8088 : 0xd8f0ee, transparent: true, opacity: 0.35, depthWrite: false }));
+      const sh = new T.Mesh(o.geometry, new T.MeshStandardMaterial({ color: 0x000000, metalness: 0, roughness: 0.02, transparent: true, blending: T.AdditiveBlending, depthWrite: false, envMapIntensity: 0.1 }));
+      const e = new T.LineSegments(new T.EdgesGeometry(o.geometry, 40), new T.LineBasicMaterial({ color: benchLight() ? 0x5f8088 : 0xd8f0ee, transparent: true, opacity: 0.5, depthWrite: false }));
       sh.userData.shine = true; sh.renderOrder = 3; e.raycast = () => {};
       o.add(sh, e);
     }
@@ -4107,7 +4258,7 @@ export const V3D = (() => {
       if (scans.metal) R.aluMap.anisotropy = 8;
     }
     m.onBeforeCompile = sh => {
-      sh.uniforms.aluMap = { value: R.aluMap };
+      sh.uniforms.aluMap = { value: R.aluMap }; Object.assign(sh.uniforms, BU);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vHoleW;')
         .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvHoleW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
@@ -4118,10 +4269,19 @@ export const V3D = (() => {
   diffuseColor.rgb *= 1.0 + 1.5 * alS.r + 0.03 * alC;`)
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
   normal = normalize(normal + (viewMatrix * vec4(0.0, 1.2 * alS.b, 0.0, 0.0)).xyz);`)
+        .replace('#include <opaque_fragment>', `
+  { vec2 q = gl_FragCoord.xy / uS; vec4 a = vec4(0.0); float wt = 0.0, j = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
+    for (int i = -6; i <= 6; i++) { float x = (float(i) + j) / 6.0, g = exp(-2.5 * x * x); a += g * textureLod(tR, q + vec2(0.0, x * 0.045 + 1.0 * alS.b), 3.2); wt += g; } a /= wt;
+    float f = 0.5 + 0.4 * pow(1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0), 3.0);
+    outgoingLight = outgoingLight * (1.0 - f * a.a) + f * 0.9 * a.rgb;
+    vec2 k = texture2D(tC, (vHoleW.xy - uB.xy) / uB.zw).rg; outgoingLight *= (0.42 + 0.58 * k.x) * (0.25 + 0.75 * k.y);
+    float l = max(outgoingLight.g, 1e-4); outgoingLight *= min(l, 0.5 + 0.35 * (1.0 - exp(-(max(l, 0.5) - 0.5) / 0.35))) / l; }   // (its glare held short of white)
+  #include <opaque_fragment>`)
         .replace('#include <common>', `#include <common>
 ${GRAIN_GLSL}
 varying vec3 vHoleW;
-uniform sampler2D aluMap;
+uniform sampler2D aluMap, tC, tR;
+uniform vec4 uB; uniform vec2 uS;
 const vec3 HBG = vec3(${B.r.toFixed(4)}, ${B.g.toFixed(4)}, ${B.b.toFixed(4)});
 const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.toFixed(1)}, HC = ${HOLE_CH.toFixed(2)};`)
         .replace('#include <map_fragment>', `#include <map_fragment>
@@ -4136,7 +4296,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
     if (q >= HR) {
       // the chamfer: a narrow bevel round the rim, catching the light on its far side
       float f = dot(-p / max(q, 1e-4), L2);
-      sh = base * (1.12 + 0.4 * f);
+      sh = base * (0.95 + 0.3 * f);
     } else {
       vec2 d = V.xy; float a = dot(d, d), b = dot(p, d), c = q * q - HR * HR;
       float t = a > 1e-8 ? (-b + sqrt(max(b * b - a * c, 0.0))) / a : 1e9, z = -t * V.z;   // where it leaves the circle, how deep
@@ -4188,7 +4348,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
     const bev = new T.MeshStandardMaterial({ color: col(bg).multiplyScalar(1.3), roughness: 0.28, metalness: 0.9, envMapIntensity: 1.2 * ALU_ENV(paper) });
     const m = new T.Mesh(face, top), under = new T.Mesh(new T.ShapeGeometry(round(0), 8).rotateX(Math.PI).translate(0, y0 + y1, -BOARD_T), side);
     R.groups.board.add(new T.Mesh(flat(V), side), new T.Mesh(flat(Vb), bev), under);
-    m.receiveShadow = true;
+    m.receiveShadow = !benchHoles();                       // (the metal one's shadows are litTable's)
     const edge = R.boardEdge = new T.LineSegments(new T.EdgesGeometry(boxG(x0, x1, y0, y1, -BOARD_T, 0)), new T.LineBasicMaterial({ color: paper ? 0x5f6468 : 0x8fa3ad }));
     edge.visible = false; edge.raycast = () => {};       // (shown from below only: draw)
     R.groups.board.add(m, edge);

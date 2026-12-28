@@ -215,6 +215,14 @@ const hRect = (y0, y1, z0, z1, rr = 0) => {
     for (let i = 0; i <= 6; i++) { const a = a0 + i * Math.PI / 12; corners.push(Math.atan2(z + rr * Math.sin(a), y + rr * Math.cos(a))); }
   return Object.assign(f, { corners });
 };
+/* an outline by its corners [y, z] in order, seen whole from the axis: how far out it is each way */
+const hPoly = pts => Object.assign(t => { const c = Math.cos(t), s = Math.sin(t); let far = 0;
+  pts.forEach(([y0, z0], i) => { const [y1, z1] = pts[(i + 1) % pts.length], ey = y1 - y0, ez = z1 - z0, D = c * ez - s * ey; if (Math.abs(D) < 1e-12) return; const u = (y0 * ez - z0 * ey) / D, w = (y0 * s - z0 * c) / D; if (u > 0 && w >= -1e-9 && w <= 1 + 1e-9) far = Math.max(far, u); });
+  return far; }, { corners: pts.map(([y, z]) => Math.atan2(z, y)) });
+/* an L: its elbow's middle on the axis, arms w either side of it reaching l across (+y) and up (+z), o out past the elbow, its corners cut by c, its inner corner filled by f */
+const hEll = (w, o, l, c, f) => hPoly([[o, -o + c], [o, l - c], [o - c, l], [-w + c, l], [-w, l - c], [-w, w + f], [-w - f, w], [-l + c, w], [-l, w - c], [-l, -o + c], [-l + c, -o], [o - c, -o]].map(([y, z]) => [-y, z]));
+/* eight-sided, h from the middle to each flat */
+const hOct = h => hPoly(Array.from({ length: 8 }, (_, i) => [0, 1].map(j => h / Math.cos(Math.PI / 8) * (j ? Math.sin : Math.cos)((i + 0.5) * Math.PI / 4))));
 /* round above, square below: a fixed lens mount's outline */
 const hTomb = (R, D) => { const low = hRect(-R, R, -D, R, H_ROUND * 2); return Object.assign(t => Math.sin(t) >= 0 ? R : low(t), { corners: [0, Math.PI, ...low.corners.filter(t => Math.sin(t) < 0)] }); };
 /* a slot l long along y, w half across, its ends round */
@@ -300,17 +308,17 @@ export function holderPieces(el, zc, style, opts) {
       // one, bored for the light that goes through, carries the post and the two adjusters, at opposite corners, the
       // ball the front plate pivots on at a third
       // (the KM100's sizes for an optic up to 38 mm across, scaled to it; above that the KM200's, the Ø2" mount's)
-      const K = kinSpec(r), u = K.s, hf = K.hf * u, hb = K.hb * u, f1 = mir ? e1 - 1 : Math.max(e1 + 1, m + K.tf * u / 2), f0 = Math.min(f1 - K.tf * u, (mir ? x0 : e0) - 1), b1 = f0 - K.g * u, b0 = b1 - K.tb * u, k = K.k * u;
+      const K = kinSpec(r), u = K.s, hf = K.hf * u, hb = K.hb * u, f1 = mir ? e1 - 1 : Math.max(e1 + 1, m + K.tf * u / 2), f0 = Math.min(f1 - K.tf * u, (mir ? x0 : e0) - 1), b1 = f0 - K.g * u, b0 = b1 - K.tb * u, k = K.k * u, c = 2.2 * u;
       // (the adjusters: a screw through the back plate and its knob, black and knurled; a piece of their own, as each turns)
       const kr = 7.35 * u, k0 = b0 - K.off * u, k1 = k0 - 11.43 * u;
       const adj = (y, z) => hJoin([hShift(hJoin(hKnobBody(k1, k0, kr, u)), 0, y, z), hShift(hPlateTris(k0, f0, hRound(3.17 * u), null, 32), 0, y, z)]);
-      out.push({ piece: 'front', name: 'front plate', colour: BLACK, ride: true, T: hJoin([hPlateTris(f0, f1, hRect(-hf, hf, -hf, hf, H_ROUND * 2), hRound(r)), ...adapter(f0, f1)]) });
-      out.push({ piece: 'mount', name: 'mount', colour: BLACK, T: hJoin([hPlateTris(b0, b1, hRect(-hb, hb, -hb, hb, H_ROUND * 2), hRound(0.7 * r)), hShift(hPlateTris(b1, f0, hRound(3.96 * u), null, 32), 0, k, k)]) });
+      out.push({ piece: 'front', name: 'front plate', colour: BLACK, ride: true, T: hJoin([hPlateTris(f0, f1, hOct(1.32 * r), hRound(r)), hShift(hPlateTris(f0, f1 - 0.6 * u, hEll(0.27 * k, hf - k, k + hf, c, c)), 0, -k, -k), ...adapter(f0, f1)]) });
+      out.push({ piece: 'mount', name: 'mount', colour: BLACK, T: hJoin([hShift(hPlateTris(b0, b1, hEll(0.36 * k, hb - k, k + hb, c, 0.4 * k)), 0, -k, -k), hShift(hPlateTris(b1, f0, hRound(3.96 * u), null, 32), 0, -k, -k)]) });
       // the ball at (k, k), its middle in the plane of the front plate's back; the adjuster beside it turns the plate
       // about the upright line through the ball (tilt), the one under it about the level line (tip)
-      out.pivot = [f0, k, k];
-      out.push({ piece: 'knobs', name: 'tilt adjuster', colour: BLACK, T: adj(-k, k), adj: [0, -2 * k, 0] });
-      out.push({ piece: 'knob2', name: 'tip adjuster', colour: BLACK, T: adj(k, -k), adj: [0, 0, -2 * k] });
+      out.pivot = [f0, -k, -k];
+      out.push({ piece: 'knobs', name: 'tilt adjuster', colour: BLACK, T: adj(k, -k), adj: [0, 2 * k, 0] });
+      out.push({ piece: 'knob2', name: 'tip adjuster', colour: BLACK, T: adj(-k, k), adj: [0, 0, 2 * k] });
       px = (b0 + b1) / 2; under = -hb;
     } else if (style === 'turn') {
       // a round body, and in it the ring that turns

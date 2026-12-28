@@ -178,10 +178,10 @@ test('a kinematic mount: a tip turns its knob by what the screw’s pitch gives,
   const { ADJ_PITCH, adjTravel, adjTurn } = HOLD;
   near(ADJ_PITCH, 0.3175, 1e-12, 'a 1/4"-80 screw');
   run([{ type: 'mirror', name: 'M1', x: 10, y: 5, angle: 30, length: 25.4 }]); stand('M1');
-  const K = kin('M1'), arm = Math.hypot(...kin('M1').k2.stock.adj), rest = { a1: K.k1.roll || 0, a2: K.k2.roll || 0, x1: K.k1.x, y1: K.k1.y, x2: K.k2.x, y2: K.k2.y, bx: K.base.x, by: K.base.y, ba: K.base.angle, px: K.post.x };
-  near(Math.hypot(...K.k1.stock.adj), 37.8, 1e-4, 'the tilt screw 37.8 mm from the ball'); near(arm, 37.8, 1e-4);
+  const K = kin('M1'), arm = -kin('M1').k2.stock.adj[2], rest = { a1: K.k1.roll || 0, a2: K.k2.roll || 0, x1: K.k1.x, y1: K.k1.y, x2: K.k2.x, y2: K.k2.y, bx: K.base.x, by: K.base.y, ba: K.base.angle, px: K.post.x };
+  near(Math.hypot(...K.k1.stock.adj), 37.8, 1e-4, 'the tilt screw 37.8 mm from the ball'); near(arm, -37.8, 1e-4, 'the tip screw as far above it, as on a KM100: tipped up, it is driven back');
   assert.ok(Math.abs(K.k1.stock.adj[1]) > 1 && !K.k1.stock.adj[2], 'the tilt adjuster level with the ball, beside it');
-  assert.ok(Math.abs(K.k2.stock.adj[2]) > 1 && !K.k2.stock.adj[1], 'the tip adjuster under it');
+  assert.ok(Math.abs(K.k2.stock.adj[2]) > 1 && !K.k2.stock.adj[1], 'the tip adjuster over it');
   K.o.tip = 1.5; TRACE.traceScene();
   const d = arm * Math.tan(1.5 * Math.PI / 180), turns = d / 0.3175;
   near(adjTravel(K.k2.stock.adj, false, { tip: 1.5 }), d, 1e-9, 'the screw driven in by the arm times the tangent of the tip');
@@ -189,9 +189,9 @@ test('a kinematic mount: a tip turns its knob by what the screw’s pitch gives,
   const u = [Math.cos(30 * Math.PI / 180), Math.sin(30 * Math.PI / 180)];
   near((K.k2.x - rest.x2) * u[0] + (K.k2.y - rest.y2) * u[1], d, 1e-6, 'the knob driven along the screw');
   const wrap = a => ((a % 360) + 540) % 360 - 180;
-  near(wrap((K.k2.roll || 0) - wrap(360 * turns)), 0, 1e-4, `the knob turned ${turns.toFixed(3)} turns (${(1.5 * Math.PI / 180 * 1000 / turns).toFixed(2)} mrad a turn)`);
+  near(wrap((K.k2.roll || 0) - wrap(360 * turns)), 0, 1e-4, `the knob turned ${turns.toFixed(3)} turns (${(1.5 * Math.PI / 180 * 1000 / Math.abs(turns)).toFixed(2)} mrad a turn)`);
   near(adjTurn(d), 360 * turns, 1e-9);
-  near(1.5 * Math.PI / 180 * 1000 / turns, 8.4, 0.05, 'about Thorlabs’ 8 mrad a turn');
+  near(1.5 * Math.PI / 180 * 1000 / Math.abs(turns), 8.4, 0.05, 'about Thorlabs’ 8 mrad a turn');
   assert.ok(!K.k1.roll, 'the tilt knob has not turned'); near(K.k1.x, rest.x1, 1e-9, 'nor moved'); near(K.k1.y, rest.y1, 1e-9);
   near(K.front.tip, 1.5, 1e-9, 'the front plate tips with the optic'); assert.ok(!K.mount.tip && !K.post.tip, 'the back plate and the post do not');
   near(K.base.x, rest.bx, 1e-9, 'and the base stays put'); near(K.base.y, rest.by, 1e-9);
@@ -209,7 +209,7 @@ test('a kinematic mount: a turn of the optic within 4 degrees is the mount’s t
   near(K.post.x, rest.px, 1e-9, 'and the post'); near(K.mount.angle, rest.ma, 1e-9, 'and the back plate');
   near(K.front.angle, 32.5, 1e-9, 'the front plate turns with the optic');
   near(K.mount.stock.pose.tilt, 2.5, 1e-9, 'the mount tilted 2.5 degrees');
-  const d = Math.hypot(...K.k1.stock.adj) * Math.tan(2.5 * Math.PI / 180), u = [Math.cos(30 * Math.PI / 180), Math.sin(30 * Math.PI / 180)], wrap = a => ((a % 360) + 540) % 360 - 180;
+  const d = -K.k1.stock.adj[1] * Math.tan(2.5 * Math.PI / 180), u = [Math.cos(30 * Math.PI / 180), Math.sin(30 * Math.PI / 180)], wrap = a => ((a % 360) + 540) % 360 - 180;
   near((K.k1.x - rest.x1) * u[0] + (K.k1.y - rest.y1) * u[1], d, 1e-6, 'the tilt knob driven by the arm times the tangent');
   near(wrap((K.k1.roll || 0) - wrap(360 * d / 0.3175)), 0, 1e-4, 'and turned by that over the pitch');
   assert.ok(!K.k2.roll, 'the tip knob has not turned');
@@ -237,14 +237,14 @@ test('a kinematic mount pivots on the ball at its corner: the optic’s middle s
   const { kinShift } = HOLD;
   run([{ type: 'mirror', name: 'M1', x: 0, y: 0, angle: 0, length: 25.4 }, { type: 'mirror', name: 'M2', x: 0, y: 100, angle: 0, length: 25.4 }]); stand('M1');
   const K = kin('M1'), P = K.mount.stock.pivot, M2 = byName('M2');
-  near(P[1], 18.9, 1e-4, 'the ball 18.9 mm across from the optic’s middle'); near(P[2], 18.9, 1e-4, 'and 18.9 mm above it'); assert.ok(P[0] < 0, 'behind its face');
-  // tipped: about the level line through the ball, so the middle (18.9 below the ball) swings forward and a little up
+  near(P[1], -18.9, 1e-4, 'the ball 18.9 mm across from the optic’s middle'); near(P[2], -18.9, 1e-4, 'and 18.9 mm below it, in the lower corner of the L, as on a KM100'); assert.ok(P[0] < 0, 'behind its face');
+  // tipped: about the level line through the ball, so the middle (18.9 above the ball) swings back and a little down
   K.o.tip = 3; M2.tip = 3; TRACE.traceScene();
   const t = 3 * Math.PI / 180, ex = [P[0] - (P[0] * Math.cos(t) - P[2] * Math.sin(t)), 0, P[2] - (P[0] * Math.sin(t) + P[2] * Math.cos(t))];
   assert.deepEqual(kinShift(P, { tip: 3 }).map(v => +v.toFixed(9)), ex.map(v => +v.toFixed(9)));
   near(K.o.x, ex[0], 1e-8, 'the middle moves along the beam'); near(K.o.y, 0, 1e-9); near(TRACE.zOf(K.o), 75 + ex[2], 1e-8, 'and in height');
   near(K.o.x, P[2] * Math.sin(t) + P[0] * (1 - Math.cos(t)), 1e-8, 'by the ball’s height times the sine of the tip, nearly: ' + K.o.x.toFixed(4) + ' mm');
-  assert.ok(K.o.x > 0.9 && K.o.x < 1.1, 'about a millimetre at 3 degrees');
+  assert.ok(K.o.x < -0.9 && K.o.x > -1.1, 'about a millimetre at 3 degrees');
   near(M2.x, 0, 1e-12, 'a bare optic tips about its own middle'); near(TRACE.zOf(M2), 75, 1e-12);
   // the point of the plate at the ball has not moved: the front plate's middle is as far from the ball as at rest
   const fp = [K.front.x, K.front.y, TRACE.zOf(K.front)], rest = [K.front.stock.ride, K.front.stock.side || 0, 75 + (K.front.stock.rise || 0)], ball = [P[0], P[1], 75 + P[2]];

@@ -436,7 +436,7 @@
       "type": "stl",
       "name": "Input coupler tilt adjuster",
       "x": -24.021654,
-      "y": -18.602363,
+      "y": 18.602363,
       "angle": 0,
       "group": "g-input-coupler",
       "stock": {
@@ -450,7 +450,7 @@
       "type": "stl",
       "name": "Input coupler tip adjuster",
       "x": -24.021654,
-      "y": 18.602363,
+      "y": -18.602363,
       "angle": 0,
       "group": "g-input-coupler",
       "stock": {
@@ -534,7 +534,7 @@
       "type": "stl",
       "name": "End mirror tilt adjuster",
       "x": 273.865613,
-      "y": 18.602363,
+      "y": -18.602363,
       "angle": 180,
       "group": "g-end-mirror",
       "stock": {
@@ -548,7 +548,7 @@
       "type": "stl",
       "name": "End mirror tip adjuster",
       "x": 273.865613,
-      "y": -18.602363,
+      "y": 18.602363,
       "angle": 180,
       "group": "g-end-mirror",
       "stock": {

@@ -58,6 +58,7 @@ import { V3D, wireView3d } from './view3d.js';
 import { MATE3D_API, wireMate3d } from './mate3d.js';
 import { INST } from './instruments.js';
 import { ELEC_UI } from './elec.js';
+import { takeTyped, wireTyped } from './typed.js';
 import { drivesHeld, drivesPause, drivesPlayAll, drivesPlaying, setView, wireDrives } from './drives.js';
 import { ELEC, MEAN, scopeBand } from '../engines/elec.js';
 import { LOOK } from '../engines/one-look.js';
@@ -186,7 +187,7 @@ installHooks({
   cavExperimental: () => TEST_MODE || exp('cavx'),
 });
 wirePanelSweeps(sweepPressed);
-wireSecondPress(); wireBoxes(); wireBoxFiles(); wireRender(); wireDrives(); wireScatter(); wirePointer(); wireActions(); wireShare(); wireOpen(); wirePicker(); wireRail(); wirePacks(); wireNudges(); wireAccount(); wireCloud(); wireNews(); wireScripts(); wireDataExport(); wireFigure(); wireVideo(); wireTasters(); wireTours(); wireMenus(); wireNumbers(); wireSweepsWindow(); wireCoatDesign(); wireFilmCoats(); wireOptic(); wireMods(); wireView3d(); wireMate3d(); wireCart(); wireUsage(USAGE_CLICKS, 'jekray'); wireChallenge(); wireStep(); installHooks({ partHeadline, vecLightLayer: () => lightLayer }); wireCommands(); wireRecent(); wireAutosave(); wireFieldCard(); fieldWasmStart();
+wireTyped(); wireSecondPress(); wireBoxes(); wireBoxFiles(); wireRender(); wireDrives(); wireScatter(); wirePointer(); wireActions(); wireShare(); wireOpen(); wirePicker(); wireRail(); wirePacks(); wireNudges(); wireAccount(); wireCloud(); wireNews(); wireScripts(); wireDataExport(); wireFigure(); wireVideo(); wireTasters(); wireTours(); wireMenus(); wireNumbers(); wireSweepsWindow(); wireCoatDesign(); wireFilmCoats(); wireOptic(); wireMods(); wireView3d(); wireMate3d(); wireCart(); wireUsage(USAGE_CLICKS, 'jekray'); wireChallenge(); wireStep(); installHooks({ partHeadline, vecLightLayer: () => lightLayer }); wireCommands(); wireRecent(); wireAutosave(); wireFieldCard(); fieldWasmStart();
 
 if (!TEST_MODE) setInterval(updateActivity, 150);
 
@@ -271,7 +272,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     // one frame at a size of its own: { width, height, view: { cx, cy, scale }, labels }: a PNG data URL (a Promise)
     renderPNG(o) { return renderFrame(o); },
     // (another bench in place of a cloud bench's: no longer that bench's, as File › Open, so it is never saved over it)
-    load(data) { const left = cloud && !cloudOpening ? [JSON.stringify(benchToSave()), project.name] : null; drivesRest(); loadProject(data); if (left) saver.leave(...left); forgetTabsLeft(); panelsAsked(); nameInput.value = project.name; selectOne(null); setHistory([]); setFuture([]); renderBenchTabs(); renderPanel(); traceScene(); updateSweepButtons(); scheduleSave(); requestRender(); },   // (as a bench opened by hand: the Sweeps menu knows its sweeps, and it is kept for a reload)
+    load(data) { takeTyped(); const left = cloud && !cloudOpening ? [JSON.stringify(benchToSave()), project.name] : null; drivesRest(); loadProject(data); if (left) saver.leave(...left); forgetTabsLeft(); panelsAsked(); nameInput.value = project.name; selectOne(null); setHistory([]); setFuture([]); renderBenchTabs(); renderPanel(); traceScene(); updateSweepButtons(); scheduleSave(); requestRender(); },   // (as a bench opened by hand: the Sweeps menu knows its sweeps, and it is kept for a reload)
     // sweeps: play one (resolving once any rendering of its field is done), pause them all, and
     // how many of the rendered steps, at the rates the sweeps have now, find their field ready
     sweepPlay(name, path) { play(this.byName(name), path); return new Promise(r => { const w = () => sweepJob ? setTimeout(w, 20) : r(playing.size); w(); }); },

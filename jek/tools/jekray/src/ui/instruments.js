@@ -392,12 +392,12 @@ export const INST = (() => {
     // (a channel with nothing on it but noise, its scale fitted to that: said, or its band is taken for a signal)
     const hiss = tr.map((T, i) => (T && T.sd > 0 && !(T.band > 0) && !(st.ch && st.ch[i] && st.ch[i].vdiv > 0) && rg[i].swing <= 2.02 * T.sd && rg[i][1] - rg[i][0] < 4 * T.sd ? ', noise alone' : ''));
     // two channels each fitted to a scale of its own would be drawn one over the other: the first has the upper half, the second the lower
-    const parted = tr[0] && tr[1] && !shared && autoCh(0) && autoCh(1), own1 = parted ? rg[1] : null;
+    const parted = tr[0] && tr[1] && !shared && autoCh(0) && autoCh(1), own0 = parted ? rg[0] : null, own1 = parted ? rg[1] : null;
     if (parted) { const [a, b] = rg; rg[0] = [a[0] - 1.04 * (a[1] - a[0]), a[1]]; rg[1] = [b[0], b[1] + 1.04 * (b[1] - b[0])]; }
     tr.forEach((T, i) => { if (T) T.range = rg[i]; });
     const u0 = fi >= 0 ? tr[fi].unit : 'V', two = tr.filter(Boolean).length > 1, set0 = fi >= 0 && st.ch && st.ch[fi] && st.ch[fi].vdiv > 0;
     const [lo, hi] = fi >= 0 ? rg[fi].map(v => v - off[fi]) : [-1, 1];
-    const sy = { kind: 'plain', title: (two ? (shared ? 'ch1, ch2 ' : 'ch' + (fi + 1) + ' ') : '') + (set0 ? fmtSig(st.ch[fi].vdiv, u0) + '/div' : u0) + (off[fi] ? ', swing about the level' : '') + (hiss[fi] || ''),
+    const sy = { kind: 'plain', own: parted ? own0.map(v => v - off[0]) : null, title: (two ? (shared ? 'ch1, ch2 ' : 'ch' + (fi + 1) + ' ') : '') + (set0 ? fmtSig(st.ch[fi].vdiv, u0) + '/div' : u0) + (off[fi] ? ', swing about the level' : '') + (hiss[fi] || ''),
       fmt: v => Math.abs(v) < 1e-9 * Math.max(1e-15, Math.abs(hi - lo)) ? fmtSig(off[fi] || 0, u0) : (off[fi] && v > 0 ? '+' : off[fi] ? '\u2212' : v < 0 ? '-' : '') + fmtSig(Math.abs(v), u0) };
     const sx = { kind: 's', title: roll ? 'time, last ' + fmtTime(span) + (dim ? LATE_SAID : ' (rolling)') : run ? 'time in the servo\u2019s lock' : 'time' };
     // a second channel on a scale of its own: down the right-hand edge, outside the traces, in its colour, its ticks round numbers

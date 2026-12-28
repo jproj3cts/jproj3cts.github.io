@@ -87,3 +87,29 @@ test('what a copy leaves out is said by the parts it was wired to (TB-66)', asyn
 });
 
 test('the generator’s amplitude is said to be the peak (TB-19)', () => assert.equal(ELEC.KINDS.sig.params.find(p => p[0] === 'amp')[1], 'Amplitude (peak) (V)'));
+
+test('“paused” is said only when nothing moves: with a sweep playing while each drive is held it is “now”', async () => {
+  const { playing } = await import('../../src/ui/sweeps.js'), { benchPlays } = await import('../../src/ui/drives.js');
+  withRead('detector', 1);
+  seen(0.1, 1, true, () => {
+    assert.equal(word(partHeadline(by('P'))), 'paused'); assert.equal(tracesWhen(true), 'paused'); assert.equal(benchPlays(), false);
+    playing.set('P|x', { id: 'P', path: 'x' }); try { assert.equal(word(partHeadline(by('P'))), 'now'); assert.equal(tracesWhen(true), 'now'); assert.equal(benchPlays(), true); } finally { playing.clear(); }
+  });
+});
+
+test('a photodiode that moves with a slow drive says “now”, and its tooltip which quick one it is averaged over', () => {
+  // two modulators, 1 Hz and 20 MHz, on one beam
+  const two = slow => bench((p, el) => {
+    el('G').f = slow; const M = p.elements.find(e => e.type === 'eom'), N = { ...M, id: 'M2', name: 'Second', x: M.x + 15 }, H = { ...el('G'), id: 'H', name: 'Quick generator', f: 2e7, y: el('G').y + 60 }, F = p.fibres.find(q => q.a[0] === 'G' && q.b[0] === M.id);
+    p.elements.push(N, H); p.fibres.push({ ...F, id: 'w2', a: ['H', F.a[1]], b: ['M2', F.b[1]] });
+  });
+  two(1); seen(0.1, 1, false, () => { const t = partHeadline(by('P')); assert.equal(word(t), 'now', t); assert.match(whenTip(t), /^now: .*averaged over Quick generator, 20 MHz, too quick to be seen$/); });
+  // both too quick: a mean, over them both
+  two(1e4); seen(0.1, 1, false, () => { const t = partHeadline(by('P')); assert.equal(word(t), 'mean', t); assert.match(whenTip(t), /^mean: over the cycle of .*20 MHz.* and .*10 kHz$/); });
+});
+
+test('the moment a bench is paused at is said only where something is seen to move', async () => {
+  const { momentSaid } = await import('../../src/ui/drives.js');
+  withRead('detector', 1); seen(0.62, 1, true, () => assert.equal(momentSaid(), '0.62 s'));
+  withRead('detector', 1000); seen(0.62, 1, true, () => assert.equal(momentSaid(), '')); seen(2.5e-4, 1e-3 / 4, true, () => assert.equal(momentSaid(), '0.25 ms'));
+});

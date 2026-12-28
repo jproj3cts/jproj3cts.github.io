@@ -177,11 +177,12 @@ const timeOf = r => (r < 0.9995e-9 ? +(r * 1e12).toPrecision(3) + ' ps' : fmtTim
 const timesOf = n => { const [v, w] = n >= 0.9995e12 ? [n / 1e12, ' trillion'] : n >= 0.9995e9 ? [n / 1e9, ' billion'] : n >= 0.9995e6 ? [n / 1e6, ' million'] : [n, '']; return (+v.toPrecision(3)).toLocaleString('en-GB') + w; };
 export const slowSaid = () => { const r = CLOCK.rate; return (r > 0.9995 ? 'Not slowed' : timesOf(1 / r) + ' \u00d7 slower') + ': 1 s here is ' + timeOf(r) + ' on the bench'; };
 /* the moment a paused bench stands at, in its own time, to a hundredth of a cycle of what is followed, or of the slowest drive
-   seen: "0.62 s" */
+   seen: "0.62 s"; '' where none is */
 export function momentSaid() {
   const T = viewTime(), g = driveFollowed(), f = CLOCK.slow && g ? (g.lock ? 1 / g.run : g.f) : ELEC.driveRates()[0] / CLOCK.rate || Math.min(...ELEC.driveGroups().map(q => q.f));
-  if (T === null) return '';
-  const P = f > 0 && isFinite(f) ? 1 / f : 1, M = Math.max(T, P) * (1 + 1e-9), [k, u] = M >= 1 ? [1, ' s'] : M >= 1e-3 ? [1e3, ' ms'] : M >= 1e-6 ? [1e6, ' \u00b5s'] : M >= 1e-9 ? [1e9, ' ns'] : [1e12, ' ps'];
+  // (nothing on the bench is slow enough to be seen moving: all of it is at its average, at any moment)
+  if (T === null || !(f > 0 && isFinite(f))) return '';
+  const P = 1 / f, M = Math.max(T, P) * (1 + 1e-9), [k, u] = M >= 1 ? [1, ' s'] : M >= 1e-3 ? [1e3, ' ms'] : M >= 1e-6 ? [1e6, ' \u00b5s'] : M >= 1e-9 ? [1e9, ' ns'] : [1e12, ' ps'];
   return (T * k).toFixed(Math.max(0, Math.min(9, Math.ceil(-Math.log10(k * P / 100) - 1e-9)))) + u;
 }
 /* what drives what, in words: "Signal generator, 1 Hz" and "EOM (mod), AOM (rf)" */

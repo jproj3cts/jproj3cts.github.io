@@ -138,6 +138,8 @@ test('two channels each on a scale of its own are drawn one above the other, and
   // the second's ticks are its own half's, as close as on the whole height: 0.01 to 0.03 V in steps of 5 mV, none beside the first's trace
   const ticks = drawn([S1, S2], { mode: 'normal', span: 0 }).said.filter(q => q[1] > 330 && / ?m?V$/.test(q[0]) && !/^ch2/.test(q[0]));
   assert.deepEqual(ticks.map(q => q[0]), ['10 mV', '15 mV', '20 mV', '25 mV', '30 mV']); for (let i = 1; i < ticks.length; i++) assert.ok(ticks[i - 1][2] - ticks[i][2] >= 10, 'room between them');
+  // the first's are in the upper half, none beside the second's trace
+  const own = drawn([S1, S2], { mode: 'normal', span: 0 }).said.filter(q => q[1] < 60 && / ?m?V$/.test(q[0]) && !/^ch1/.test(q[0])); assert.ok(own.length >= 3 && own.every(q => Math.abs(parseFloat(q[0].replace('\u2212', '-')) * (/mV/.test(q[0]) ? 1e-3 : 1)) <= 1.1 && q[2] < ticks[4][2] + 1), JSON.stringify(own));
   // of a size and apart: one scale, as ever; a scale set by hand is kept
   const one = drawn([S1, sig(0.5, c(1000, 0.9, 1))], { mode: 'normal', span: 0 }).tr; assert.deepEqual(one[0].range, one[1].range);
   assert.deepEqual(drawn([S1, S2], { mode: 'normal', span: 0, ch: [{ vdiv: 1, off: 0 }, { vdiv: 0.01, off: 0 }] }).tr.map(T => T.range), [[-4, 4], [-0.04, 0.04]]);

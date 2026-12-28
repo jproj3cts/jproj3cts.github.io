@@ -69,10 +69,10 @@ const AXIS_FOOT = 30;
    corner kept clear for the button that matches plots to each other */
 export function plotArea(c, w, hgt, yr, sy, opt = {}) {
   c.font = axisFont();
-  // measured over the ticks drawAxes will draw (as many as the height takes)
+  // measured over the ticks drawAxes will draw (as many as the height takes; sy.own: a part of yr that alone has them)
   const t = opt.top !== undefined ? opt.top : 26, b = AXIS_FOOT;
   let lw = 0;
-  for (const k of axisTicks(yr[0], yr[1], sy, Math.max(4, Math.floor((hgt - t - b) / 20))).ticks) lw = Math.max(lw, c.measureText(k.text).width);
+  for (const k of axisTicks(...(sy.own || yr), sy, Math.max(4, Math.floor((hgt - t - b) / 20))).ticks) lw = Math.max(lw, c.measureText(k.text).width);
   const l = Math.ceil(lw) + 8;
   return { l, t, w: Math.max(10, w - l - (opt.right !== undefined ? opt.right : 6)), h: Math.max(10, hgt - t - b) };
 }
@@ -83,7 +83,7 @@ export function drawAxes(c, A, xr, yr, sx, sy, opt = {}) {
   const X = v => A.l + (v - xr[0]) / ((xr[1] - xr[0]) || 1) * A.w;
   const Y = v => bottom - (v - yr[0]) / ((yr[1] - yr[0]) || 1) * A.h;
   const tx = axisTicks(xr[0], xr[1], sx, Math.max(2, Math.floor(A.w / 60)));
-  const ty = axisTicks(yr[0], yr[1], sy, Math.max(4, Math.floor(A.h / 20)));
+  const ty = axisTicks(...(sy.own || yr), sy, Math.max(4, Math.floor(A.h / 20)));
   // faint grid at the ticks, then the axis lines and the ticks themselves
   if (!opt.noGrid) {
     c.strokeStyle = inkA(0.06); c.beginPath();

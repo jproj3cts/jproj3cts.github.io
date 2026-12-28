@@ -33,7 +33,7 @@ Roll shows the level recorded as a parameter sweep plays, over the last span of 
 
 ### Scales
 
-Each channel has its own vertical scale, channel 1's on the left and channel 2's down the right, on eight divisions. Each is set as so much a division about an offset (the level at the centre line), or left at 0 for auto. In the panel, two channels on auto share one scale when they are of a size and apart. Otherwise channel 1 is drawn in the upper half and channel 2 in the lower.
+Each channel has its own vertical scale, channel 1's on the left and channel 2's down the right, on eight divisions. Each is set as so much a division about an offset (the level at the centre line), or left at 0 for auto. In the panel, two channels on auto share one scale when they are of a size and apart. Otherwise channel 1 is drawn in the upper half and channel 2 in the lower, each with its ticks beside its own half.
 
 ### XY
 

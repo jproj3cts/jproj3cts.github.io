@@ -42,6 +42,7 @@ import { h } from '../../../shared/ui/dom.js';
 import { TEST_MODE } from '../../../shared/core/runtime.js';
 import { sayText, setProp } from './say.js';
 import { whenTip } from './when.js';
+import { typedDone, typedWaits, whileTaking } from './typed.js';
 import { asOne } from '../engines/one-look.js';
 
 /* ==========================================================================
@@ -236,6 +237,7 @@ export function numInput(id, get, onValue, opts = {}) {
   // (its unit: given, or the one in its label or its name)
   const unit = () => inp.dataset.unit ?? labelUnit(inp.labels && inp.labels[0] ? inp.labels[0].textContent : inp.getAttribute('aria-label')), read = b => readEntry(inp.value, b, unit());
   inp._reads = true;
+  const trail = [];                      // the steps made by hand from where it stood: { v before, up, text after }
   let put = '';                          // the text it was last given: still there, nothing has been typed
   const fill = () => { inp.value = show(get()); put = inp.value; fitBox(inp); };
   inp._untyped = () => inp.value === put;
@@ -254,7 +256,11 @@ export function numInput(id, get, onValue, opts = {}) {
   inp.addEventListener('keydown', e => {
     if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
     e.preventDefault(); e.stopPropagation();
-    const v = read().v; if (typeof v === 'number' && !inp.readOnly) inp._step(stepped(v, e.key === 'ArrowUp'));
+    const v = read().v, up = e.key === 'ArrowUp', last = trail[trail.length - 1];
+    if (typeof v !== 'number' || inp.readOnly) return;
+    // (a step the other way is the way back: 0, 1, 0)
+    if (last && last.up !== up && last.text === inp.value) { trail.pop(); inp._step(last.v); return; }
+    trail.push({ v, up }); inp._step(stepped(v, up)); trail[trail.length - 1].text = inp.value;
   });
   // Escape leaves the box (in a dialog it closes the dialog, as ever)
   inp.addEventListener('keydown', e => { if (e.key === 'Escape' && !inp.closest('dialog')) { e.preventDefault(); inp.blur(); } });
@@ -262,7 +268,8 @@ export function numInput(id, get, onValue, opts = {}) {
   // its first digit alone (the 1 of 12 branches) does not take effect on the way
   if (opts.commit) {
     // (opts.blank: what an emptied box means, where it means something)
-    inp.addEventListener('change', () => {
+    const take = () => whileTaking(() => {
+      typedDone(inp);
       const at = inp.getBoundingClientRect(), v = read().v, q = read(opts.blank);
       let why = q.why || '';
       if (!why) {
@@ -274,7 +281,9 @@ export function numInput(id, get, onValue, opts = {}) {
       }
       finish(why, v, at);
     });
-    inp.addEventListener('input', () => boxNote(inp, ''));
+    inp.addEventListener('change', take);
+    inp.addEventListener('input', () => { boxNote(inp, ''); typedWaits(inp, take); });
+    inp.addEventListener('blur', () => typedDone(inp));
     inp._step = v => { inp.value = fmtNum(v); inp.dispatchEvent(new Event('change')); inp.select(); };
     bindSync(inp, fill); inp.reread = fill;
     return inp;
@@ -288,11 +297,13 @@ export function numInput(id, get, onValue, opts = {}) {
   let settle = 0, owed = false, edit = null;              // edit: { was, why, took, step, ahead } while one goes on
   const flush = () => { clearTimeout(settle); settle = 0; if (owed) { owed = false; changed(false); } };
   const owe = () => { owed = true; clearTimeout(settle); settle = setTimeout(flush, EDIT_SETTLE); };
-  const typed = now => {
+  const takeBack = () => { if (edit.took) { edit.took = false; onValue(edit.was); owe(); } };
+  const typed = now => whileTaking(() => {
     if (!edit) edit = { was: get(), why: '', took: false, wait: 0, step: null, ahead: null, names: namesWere(), rows: rowsWere(inp) };
     const q = read(opts.blank);
     clearTimeout(edit.wait); edit.wait = 0;
-    if (!now && (q.unit || opts.pause)) { edit.why = ''; edit.wait = q.unit ? -1 : setTimeout(() => typed(true), opts.pause); return; }
+    // (the digits of "300 mV" are no volts: what they put on the bench on the way is taken back)
+    if (!now && (q.unit || opts.pause)) { edit.why = ''; edit.wait = q.unit ? -1 : setTimeout(() => typed(true), opts.pause); if (q.unit) takeBack(); return; }
     edit.why = q.why || '';
     if (!edit.why) {
       const before = editing === inp ? null : snapshot(), ahead = future;
@@ -303,9 +314,10 @@ export function numInput(id, get, onValue, opts = {}) {
         return;
       }
     }
-    if (edit.took) { edit.took = false; onValue(edit.was); owe(); }
-  };
-  const done = () => {
+    takeBack();
+  });
+  const done = () => whileTaking(() => {
+    typedDone(inp);
     // (read first: the panel, drawn again in flush, writes over a box no longer typed in)
     if (edit && edit.wait) typed(true);
     const e = edit, at = inp.getBoundingClientRect(), v = read().v; edit = null;
@@ -316,13 +328,13 @@ export function numInput(id, get, onValue, opts = {}) {
     const redraw = e.step !== null && (!!e.why || snapshot() === e.step) && dropStep(e.step, e.ahead);
     finish(e.why, v, at);
     if (redraw) changed(true); else if (e.took && !e.why) rowsFollowed(e.rows);
-  };
-  inp.addEventListener('input', () => { boxNote(inp, ''); typed(); });
+  });
+  inp.addEventListener('input', () => { boxNote(inp, ''); typed(); typedWaits(inp, done); });
   inp.addEventListener('change', () => { if (!edit) typed(true); done(); });
   inp.addEventListener('blur', done);
   // (stepped by hand: an edit going on until the box is left, one Undo step. A whole number, which a tenth leaves as it was, by one)
   inp._step = v => {
-    const was = get(), put1 = q => { inp.value = fmtNum(q); boxNote(inp, ''); typed(!opts.pause); };
+    const was = get(), put1 = q => { inp.value = fmtNum(q); boxNote(inp, ''); typed(!opts.pause); typedWaits(inp, done); };
     put1(v); if (!opts.pause && edit.took && get() === was) put1(was + Math.sign(v - was));
     if (!opts.pause && !edit.why) inp.value = show(get());
     inp.select();
@@ -344,6 +356,9 @@ export function wireNumbers() {
     const u = labelUnit(box.labels && box.labels[0] ? box.labels[0].textContent : box.getAttribute('aria-label')), q = readQuantity(t, u);
     if (q && q.why) boxNote(box, refusalText(q.why)); else if (q && u) box.value = String(q.v);
   }, true);
+  // (and what is typed in such a box is waiting till it is left)
+  document.addEventListener('input', e => { const box = e.target; if (isNumBox(box) && !box._reads && !box.closest('dialog')) typedWaits(box, () => box.dispatchEvent(new Event('change', { bubbles: true }))); });
+  for (const t of ['change', 'focusout']) document.addEventListener(t, e => typedDone(e.target));
   let press = null;                      // { box, fresh, x, y }: the last press of the pointer, on a number box or not
   document.addEventListener('pointerdown', e => {
     const box = isNumBox(e.target) ? e.target : null;

@@ -7,6 +7,12 @@
 export const NEWS_RECENT = 20;
 export const NEWS_ALL = [
   ['1.1', '12 October 2026', [
+    'A number <b>typed and not yet taken</b> is on the bench before it is saved, shared, exported, undone or closed. “300 mV” saved with Ctrl+S while the cursor was still in the box was kept as 300 V, and a servo’s setting saved or closed within 0.7 s of the last key was lost.',
+    'The <b>Sweeps panel</b> keeps its columns in place whatever is typed in them, and says when a sweep waits for a servo’s loop to be solved at each step.',
+    'A photodiode that a slow drive moves says <b>now</b>, and its tooltip names the quick drives it is averaged over. <b>Paused</b> is said only when nothing moves, a sweep included.',
+    'A <b>scope’s two channels</b> drawn in halves each have their ticks beside their own half.',
+    'What <b>Slow motion</b> says over its switch is read whole beside an open panel.',
+    '<b>Alt with the down arrow</b> undoes a step made with the up arrow: 0, 1, 0. It went to 0.99.',
     'A signal of <b>frequencies that share no period, clipped</b> at the limit of an amplifier, a photodetector, a lock-in’s outputs, a DAQ or a servo’s output, comes out with its harmonics and its intermodulation products, for up to five such frequencies. So does a second limit after the first, and the light that one such signal drives. They were not worked out, but for a photodetector’s output with two.',
     'The <b>oscilloscope’s 100 MHz bandwidth</b> acts on its signals, one pole in size and phase, on every trace, measurement and trigger, and on a photodiode’s own Oscilloscope view. A 2 GHz, 2 V sine is drawn at 0.1 V, where it was drawn at 2 V. The 80 MHz beat of the fibre heterodyne example goes from 7.06 V to 5.51 V peak to peak there; its Spectrum view and its list of tones are as they were.',
     'The IF of a signal sent up by an <b>upconverting horn</b> and brought down by a mixer has the power the receiver’s panel gives, on the wire and on the analyser. They read half of it, 3 dB low. The heterodyne link example’s two peaks are 3 dB higher.',

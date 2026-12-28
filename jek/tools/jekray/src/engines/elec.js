@@ -1661,12 +1661,12 @@ function lightReading(el, T) {
   // (its output clipped past what can be followed: the light is known, the volts are not)
   const Vs = no ? null : spanV(S), q = 1.602176634e-19, n0 = fibre ? null : el.qpd ? rd.qpd.noiseI : rd.noiseI;
   const Bn = Math.PI / 2 * el.bandwidth, noiseI = fibre ? null : Math.sqrt(Math.max(0, n0 ** 2 + 2 * q * (mA - rd.mA) * 1e-3 * Bn));
-  const sat = !el.diode && Math.abs(mA * g) > vm, out = { ...(T === null ? {} : { now: true, avg: quickRest(W, T).some(t => Math.hypot(t.re, t.im) > 1e-6 * Math.abs(W.dc)) }), mw, mA, V: no ? null : at(S), why: no && S ? S.cause || S.refused : '', sat, noiseI, noiseV: noiseI === null ? null : noiseI * pdGain(el), snr: noiseI && mA > 0 && !sat ? 20 * Math.log10(mA * 1e-3 / noiseI) : null, span: { mw: spanV(W), V: Vs } };
+  const sat = !el.diode && Math.abs(mA * g) > vm, out = { ...(T === null ? {} : { now: true, avg: quickRest(W, T).some(t => Math.hypot(t.re, t.im) > 1e-6 * Math.abs(W.dc)), moves: W.tones.some(t => isSlow(t) && Math.hypot(t.re, t.im) > 1e-6 * Math.abs(W.dc)) }), mw, mA, V: no ? null : at(S), why: no && S ? S.cause || S.refused : '', sat, noiseI, noiseV: noiseI === null ? null : noiseI * pdGain(el), snr: noiseI && mA > 0 && !sat ? 20 * Math.log10(mA * 1e-3 / noiseI) : null, span: { mw: spanV(W), V: Vs } };
   if (el.qpd) out.ch = Object.fromEntries(QPD_CH.map(ch => { const p = part(ch); return [ch, p && p.P ? { mw: at(T === null ? p.P : p.W), V: p.S && !p.S.refused ? at(p.S) : null, span: p.S && !p.S.refused ? spanV(p.S) : null } : p]; }));
   return out;
 }
 /* a free-space detector's reading as every readout gives it: detectorReading, with the steady state's figures where drives
-   move its light (steady, or avg: a mean, over the drives' cycle or over what is too quick to be seen). off: why they are not worked out, where they are not */
+   move its light (steady, or avg: a mean, over the drives' cycle or over what is too quick to be seen; moves: seen to move with a slow one all the same). off: why they are not worked out, where they are not */
 export const shownReading = el => look(el, () => shownReadingNow(el), sameSaid);
 function shownReadingNow(el) {
   const r = detectorReading(el), m = drivenReading(el);
@@ -1679,7 +1679,7 @@ function shownReadingNow(el) {
   const L = m.pending ? held : null;
   if (L) return L.mw === undefined ? r : Object.assign({}, r, { mw: L.mw, mA: r.mw > 0 ? r.mA * L.mw / r.mw : r.mA, V: el.diode ? r.V : L.V, pending: false });
   if (m.mw === undefined) return m.pending ? Object.assign({}, r, { pending: true }) : Object.assign({}, r, { mw: NaN, mA: NaN, V: NaN, snr: null, sat: false, off: m.refused, apart: m.apart });
-  const o = Object.assign({}, r, { mw: m.mw, mA: m.mA, V: m.V === null ? NaN : m.V, sat: m.sat, noiseI: m.noiseI, noiseV: m.noiseV, snr: m.snr, ...(m.now ? { avg: m.avg } : { span: m.span, steady: true }), off: m.why || '' });
+  const o = Object.assign({}, r, { mw: m.mw, mA: m.mA, V: m.V === null ? NaN : m.V, sat: m.sat, noiseI: m.noiseI, noiseV: m.noiseV, snr: m.snr, ...(m.now ? { avg: m.avg, moves: m.moves } : { span: m.span, steady: true }), off: m.why || '' });
   if (r.qpd) o.qpd = Object.assign({}, r.qpd, ...QPD_CH.map(ch => { const c = m.ch[ch]; return c && c.mw !== undefined ? { [ch]: Object.assign({}, r.qpd[ch], { mw: c.mw, V: c.V === null ? NaN : c.V, ...(m.now ? {} : { span: c.span }) }) } : {}; }), { noiseI: m.noiseI, noiseV: m.noiseI * el.gain });
   return o;
 }
@@ -1688,7 +1688,7 @@ export function shownNet(el) {
   const r = netPdReading(el), m = drivenReading(el);
   if (!m) return r;
   if (m.mw === undefined) return m.pending ? Object.assign({}, r, { pending: true }) : Object.assign({}, r, { mw: NaN, mA: NaN, V: NaN, snr: null, sat: false, off: m.refused, apart: m.apart });
-  return Object.assign({}, r, { mw: m.mw, mA: m.mA, V: el.diode ? null : m.V === null ? NaN : m.V, sat: m.sat, ...(m.now ? { avg: m.avg } : { span: m.span, steady: true }), off: m.why || '' });
+  return Object.assign({}, r, { mw: m.mw, mA: m.mA, V: el.diode ? null : m.V === null ? NaN : m.V, sat: m.sat, ...(m.now ? { avg: m.avg, moves: m.moves } : { span: m.span, steady: true }), off: m.why || '' });
 }
 /* what a part's input receives */
 export function inputOf(el, i) {

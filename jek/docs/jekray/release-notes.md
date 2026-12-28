@@ -16,7 +16,7 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <div class="dx-release">
 <div class="dx-version"><h3 id="version-11">Version 1.1</h3><span>12 October 2026</span></div>
 <details>
-<summary>3D benches, STL models and data export <small>602 changes</small></summary>
+<summary>3D benches, STL models and data export <small>608 changes</small></summary>
 <details>
 <summary>Version highlights</summary>
 <ul>
@@ -31,6 +31,12 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 </ul>
 </details>
 <ul>
+<li>A number <b>typed and not yet taken</b> is on the bench before it is saved, shared, exported, undone or closed. “300 mV” saved with Ctrl+S while the cursor was still in the box was kept as 300 V, and a servo’s setting saved or closed within 0.7 s of the last key was lost.</li>
+<li>The <b>Sweeps panel</b> keeps its columns in place whatever is typed in them, and says when a sweep waits for a servo’s loop to be solved at each step.</li>
+<li>A photodiode that a slow drive moves says <b>now</b>, and its tooltip names the quick drives it is averaged over. <b>Paused</b> is said only when nothing moves, a sweep included.</li>
+<li>A <b>scope’s two channels</b> drawn in halves each have their ticks beside their own half.</li>
+<li>What <b>Slow motion</b> says over its switch is read whole beside an open panel.</li>
+<li><b>Alt with the down arrow</b> undoes a step made with the up arrow: 0, 1, 0. It went to 0.99.</li>
 <li>A signal of <b>frequencies that share no period, clipped</b> at the limit of an amplifier, a photodetector, a lock-in’s outputs, a DAQ or a servo’s output, comes out with its harmonics and its intermodulation products, for up to five such frequencies. So does a second limit after the first, and the light that one such signal drives. They were not worked out, but for a photodetector’s output with two.</li>
 <li>The <b>oscilloscope’s 100 MHz bandwidth</b> acts on its signals, one pole in size and phase, on every trace, measurement and trigger, and on a photodiode’s own Oscilloscope view. A 2 GHz, 2 V sine is drawn at 0.1 V, where it was drawn at 2 V. The 80 MHz beat of the fibre heterodyne example goes from 7.06 V to 5.51 V peak to peak there; its Spectrum view and its list of tones are as they were.</li>
 <li>The IF of a signal sent up by an <b>upconverting horn</b> and brought down by a mixer has the power the receiver’s panel gives, on the wire and on the analyser. They read half of it, 3 dB low. The heterodyne link example’s two peaks are 3 dB higher.</li>
@@ -45,16 +51,16 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <li>In Live and Slow motion a <b>beam that a drive changes</b> is plainly seen to brighten and dim, in 2D and 3D: it is drawn in proportion to its power, against its own brightest moment. A laser whose own power is driven dims too.</li>
 <li>A photodiode, screen, camera or fibre says under its name whether its figure is a <b>mean, now or paused</b>, while something drives the light.</li>
 <li>Numbers can be typed <b>with their unit</b>: 50 MHz, 300 mV, 20k. A unit that does not fit is refused with a note.</li>
+</ul>
+<details>
+<summary>Earlier changes <small>588</small></summary>
+<ul>
 <li><b>Alt</b> with the up or down arrow steps a number in a panel.</li>
 <li>A <b>servo’s settings</b> wait for a pause in your typing before its loop is solved again. Enter takes them at once.</li>
 <li>A <b>scope’s traces</b> are at the top of its panel. Two channels that would lie over one another are drawn in the upper and lower halves, and Display on XY draws one against the other there.</li>
 <li>A new sweep of a <b>cavity’s end mirror</b> covers a few widths of the cavity’s line, and gives its width in nm. It began at 10 mm either side.</li>
 <li>The Sweeps panel says when a sweep <b>waits for its steps</b>, what for and how long, as the nanorod example’s does. It said that every sweep plays at once.</li>
 <li><b>Duplicate</b> says which wires and fibres it left out.</li>
-</ul>
-<details>
-<summary>Earlier changes <small>582</small></summary>
-<ul>
 <li>A <b>servo</b> names the drives too quick for its loop, which stay on the light.</li>
 <li>A photodiode in the dark says “No beam reaches it”. The scope gives a tone’s <b>amplitude</b>, where it said swing, the generator’s Amplitude says that it is the peak, and a modulator’s shares say when they are at its drive’s mean.</li>
 <li>The <b>scale bar</b> keeps clear of the switches at the bench’s foot, and the names of electrical ports are larger, with a steering mirror’s tip and turn apart.</li>

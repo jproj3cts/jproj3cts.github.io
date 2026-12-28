@@ -20450,6 +20450,84 @@ const TESTS = [
     },
   },
   {
+    name: 'What is typed in a number box is on the bench before anything reads it: Ctrl+S, the page closed, a click elsewhere, Undo and a call; and the digits of “300 mV” never stay on it as volts',
+    why: 'a generator’s amplitude typed a key at a time to “300 mV”: from the space on the bench has the 1 V it had, and the file Ctrl+S saves with the caret still in the box has 0.3 V (it had 300); “2k” and pagehide; a servo’s integral gain, whose 0.7 s wait lost it, by Ctrl+S, pagehide, the page hidden, a button’s click with the caret left in the box, a script’s call and Undo (which then takes that very entry back); Ctrl+C takes nothing. Expected: 1',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), bad = [], box = p => D.querySelector('#panel input[data-path="' + p + '"]'), eq = (what, got, want) => { if (got !== want) bad.push(what + ': ' + got + ' for ' + want); };
+      const type = (i, t) => { i.focus(); i.value = t; i.dispatchEvent(new W.Event('input', { bubbles: true })); }, ctrl = k => D.activeElement.dispatchEvent(new W.KeyboardEvent('keydown', { key: k, ctrlKey: true, bubbles: true, cancelable: true }));
+      const made = W.URL.createObjectURL, files = []; W.URL.createObjectURL = function (b) { files.push(b); return made.call(W.URL, b); };
+      const saved = async id => { files.length = 0; ctrl('s'); for (let k = 0; k < 40 && !files.length; k++) await wait(25); return files.length ? JSON.parse(await files[files.length - 1].text()).elements.find(e => e.id === id) : {}; };
+      try {
+        J.load({ format: 'jekray', version: 1, elements: [{ type: 'elec', kind: 'servo', id: 'S', name: 'S', x: 0, y: 0, ki: 50 }, { type: 'elec', kind: 'sig', id: 'G', name: 'G', x: 0, y: 90, amp: 1 }] });
+        J.select('G'); await wait(200); const amp = () => J.byName('G').amp, ki = () => J.byName('S').ki;
+        for (const t of ['3', '30', '300', '300 ', '300 m', '300 mV']) { type(box('amp'), t); if (/m/.test(t)) { eq('at ' + t, amp(), 1); await wait(200); eq('after ' + t, amp(), 1); } }
+        eq('saved', (await saved('G')).amp, 0.3); eq('its box', box('amp').value, '0.3');
+        type(box('f'), '2'); type(box('f'), '2k'); W.dispatchEvent(new W.Event('pagehide')); eq('2k', J.byName('G').f, 2000);
+        J.select('S'); await wait(200);
+        type(box('ki'), '61'); eq('waits', ki(), 50); ctrl('c'); eq('Ctrl+C', ki(), 50); eq('servo saved', (await saved('S')).ki, 61);
+        type(box('ki'), '62'); W.dispatchEvent(new W.Event('pagehide')); eq('pagehide', ki(), 62);
+        type(box('ki'), '63'); W.dispatchEvent(new W.Event('beforeunload', { cancelable: true })); eq('beforeunload', ki(), 63);
+        type(box('ki'), '64'); D.getElementById('btnFit').dispatchEvent(new W.MouseEvent('click', { bubbles: true })); eq('a click', ki(), 64);
+        type(box('ki'), '65'); eq('a call', J.serialize().elements.find(e => e.id === 'S').ki, 65); box('ki').blur();
+        type(box('ki'), '66'); J.undo(); eq('Undo', ki(), 65);
+      } finally { W.URL.createObjectURL = made; }
+      if (bad.length) console.warn('typed and waiting', bad.join('; '));
+      return bad.length ? 0 : 1;
+    },
+  },
+  {
+    name: 'Alt with the down arrow undoes the step up: 0, 1, 0; and the Slow motion line over the switch is read whole beside an open panel',
+    why: 'from 0, Alt+Up gave 1 and Alt+Down 0.99; up twice and down twice comes back too, and down once more goes on past it. At 706 px of bench, as a 1366 px window has with the panels open, and at narrower ones, the line’s words were off the bench’s left edge: every one of them is on it. Expected: 1',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), bad = [], stage = D.getElementById('stage'), was = stage.style.cssText;
+      const alt = k => D.activeElement.dispatchEvent(new W.KeyboardEvent('keydown', { key: k, altKey: true, bubbles: true, cancelable: true }));
+      const S = { type: 'source', id: 'S', name: 'S', x: -60, y: 0, angle: 0, ext: true }, G = (id, x, f) => ({ type: 'elec', kind: 'sig', id, name: 'Generator ' + id, x, y: 50, f }), M = { type: 'eom', id: 'M', name: 'M', x: 20, y: 0, angle: 0, ext: true, emode: 'amplitude' };
+      try {
+        J.load({ format: 'jekray', version: 1, elements: [S, M, G('A', -60, 0.5), G('B', 0, 3)], fibres: [{ a: ['A', 0], b: ['S', 0], wire: true }, { a: ['B', 0], b: ['M', 0], wire: true }] });
+        J.select('M'); await wait(200); D.querySelector('#panel input[data-path="y"]').focus(); const y = () => J.byName('M').y, seen = [];
+        for (const k of ['Up', 'Down', 'Up', 'Up', 'Down', 'Down', 'Down']) { alt('Arrow' + k); seen.push(y()); } D.activeElement.blur();
+        if (seen.join() !== '1,0,1,1.1,1,0,-1') bad.push('steps ' + seen);
+        J.timeView('slow'); await wait(300);
+        for (const w of [706, 620, 520, 400]) {
+          stage.style.width = w + 'px'; await wait(350); const R = stage.getBoundingClientRect(), said = stage.querySelector('.rt-viewswitch .said');
+          const N = [...said.querySelectorAll('span, select')].filter(n => n.getClientRects().length);
+          if (!N.some(n => /slower/.test(n.textContent))) bad.push(w + ': not said');
+          for (const n of N) for (const r of n.getClientRects()) if (r.left < R.left || r.right > R.right + 0.5) bad.push(w + ': ' + n.textContent.slice(0, 20) + ' at ' + Math.round(r.left - R.left));
+        }
+      } finally { stage.style.cssText = was; J.timeView('steady'); }
+      if (bad.length) console.warn('steps and line', bad.join('; '));
+      return bad.length ? 0 : 1;
+    },
+  },
+  {
+    name: 'The Sweeps dock’s columns stay where they are in any font, at any width, and a sweep on a servo’s loop is said to wait for its steps',
+    why: 'the widths went by the figures’ own font, so that on a computer with others, or as the page’s own came in, To moved. With three other pairs of fonts forced, at eight widths, From typed short and long: no box moves by a tenth of a pixel. And the Pound–Drever–Hall example, its end mirror swept: the note says that the loop is solved at every step and the sweep waits, not that it plays at once. Expected: 1',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), bad = [], css = D.documentElement.style, pane = D.querySelector('[data-swpane="play"]');
+      try {
+        J.load({ format: 'jekray', version: 1, elements: [{ type: 'mirror', id: 'M', name: 'M', x: 0, y: 0, angle: 180, sweeps: { x: { min: -2, max: 2, freq: 0.5, phase: 0, wave: 'sine' } } }] });
+        D.getElementById('btnSweepsWin').click(); await wait(100);
+        const ins = () => [...D.querySelectorAll('#swPlayList tr[data-k]:not(.rt-swsub) input[type=text]')], at = () => ins().map(i => i.getBoundingClientRect()).map(r => r.left.toFixed(1) + '+' + r.width.toFixed(1)).join();
+        const put = v => { const n = ins()[0]; n.focus(); n.value = v; n.dispatchEvent(new W.Event('input', { bubbles: true })); n.dispatchEvent(new W.Event('change', { bubbles: true })); n.blur(); };
+        for (const w of [1000, 840, 760, 700, 660, 600, 450, 370]) {
+          pane.style.cssText = 'width:' + w + 'px;flex:none'; css.removeProperty('--jek-mono'); css.removeProperty('--jek-sans'); put('-2'); await wait(20); const was = at();
+          for (const [mono, sans] of [['', ''], ['"Courier New", monospace', 'serif'], ['serif', '"DejaVu Sans Mono", "Courier New", serif'], ['sans-serif', '"DejaVu Sans", Verdana, sans-serif']]) {
+            if (mono) { css.setProperty('--jek-mono', mono); css.setProperty('--jek-sans', sans); }
+            for (const v of ['-2', '-0.0005', '100.000123', '250.0002302', '-123456.78901']) { put(v); await wait(5); if (at() !== was) bad.push(w + ' ' + mono + ' ' + v + ': ' + was + ' to ' + at()); }
+          }
+        }
+        css.removeProperty('--jek-mono'); css.removeProperty('--jek-sans'); pane.style.cssText = '';
+        const p = JSON.parse(getDemo('pdh-lock')); p.elements.find(e => e.name === 'End mirror').sweeps = { x: { min: 250, max: 250.00001, freq: 0.5, phase: 0, wave: 'sine' } }; J.load(p); await wait(300);
+        const note = D.getElementById('swPlayNote').textContent; if (!/^The servo’s loop is solved again at every step: .* waits for its steps/.test(note) || /at once/.test(note)) bad.push('note: ' + note);
+      } finally { css.removeProperty('--jek-mono'); css.removeProperty('--jek-sans'); pane.style.cssText = ''; D.getElementById('sweepsClose').click(); J.load({ format: 'jekray', version: 1, elements: [] }); }
+      if (bad.length) console.warn('columns and note', bad.length, bad.slice(0, 4).join('; '));
+      return bad.length ? 0 : 1;
+    },
+  },
+  {
     name: 'A cavity mirror’s new sweep is a few of its lines wide and says so in nm, and the Sweeps panel says when a sweep waits, and for what',
     why: 'the mirrors 99% and 250 mm apart, the end one’s ∿ pressed: From and To within 10 nm, and “nm wide” by its name; and the nanorod example, which opens zoomed in to its trap: its note says that a sweep waits until the field and the light the nanorod scatters are worked out at every step, not that it plays at once; fitted to the bench, that it plays at once. Expected: 1',
     want: 1, tol: 0, unit: '',

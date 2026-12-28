@@ -55,7 +55,7 @@ const FOOT = { key: '', boxes: [] };
 export function clearOfSwitches(x, up, h, W) {
   if (!S) return up;
   const on = [...S.stage.querySelectorAll('.rt-lightswitch, .rt-viewswitch .said')].filter(n => !n.hidden && !n.parentElement.hidden);
-  const key = W + on.map(n => n.className + n.style.right + n.textContent.length).join();
+  const key = W + on.map(n => n.className + n.style.right + n.style.maxWidth + n.textContent.length).join();
   if (key !== FOOT.key) {
     const R = S.stage.getBoundingClientRect();
     FOOT.key = key; FOOT.boxes = on.map(n => n.getBoundingClientRect()).map(r => ({ left: r.left - R.left, foot: R.bottom - r.bottom, top: R.bottom - r.top })).sort((a, b) => a.foot - b.foot);

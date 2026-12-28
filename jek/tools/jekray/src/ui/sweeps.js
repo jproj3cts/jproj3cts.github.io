@@ -1068,10 +1068,15 @@ export const scatLayerHeld = () => playing.size > 0 && scatAheadOn();
 export const sweepShowsField = () => fieldWanted();
 /* can a sweep play while its field is rendered beside it, or must every step be in first (renderSweepFrames says why) */
 const playsInLayers = () => !!swPool() && !MODS.packs.size && !closeupOnShow();
-/* what Play does with the field on show, for the Sweeps panel: '' without one */
+/* what Play waits for, for the Sweeps panel: '' where it plays at once with nothing to add */
 export function sweepFieldSaid() {
-  if (!sweepShowsField()) return '';
-  const zoomed = closeupOnShow();
+  const zoomed = closeupOnShow(), field = sweepShowsField();
+  // (a servo's loop solved anew at each step, tracesAhead: the steps come in one by one, the first with the workers still to start)
+  if (!zoomed && loopClosedHere() && !drivesMove() && !MODS.packs.size) {
+    const left = sweepJob ? (/about .* left/.exec(sweepJobSaid().text) || [''])[0] : '';
+    return 'The servo\u2019s loop is solved again at every step: the first time it plays, a sweep waits for its steps' + (left ? ' (' + left + ')' : '. That can take minutes; the time left is said once the first step is in') + '.' + (field ? ' The diffracted field is added once every step is rendered.' : '');
+  }
+  if (!field) return '';
   if (!(sweepJob ? !sweepJob.layered : HOLD.on) && !zoomed && !MODS.packs.size) return 'The bench shows the diffracted field: a sweep plays at once, and its field is added once every step is rendered.';
   const lit = project.elements.filter(e => e.type === 'particle' && e.scatLight !== false).map(e => e.name), eta = sweepJob && !sweepJob.layered || HOLD.on ? leftText(holdLeft(sweepJob)) : '';
   return (zoomed ? 'Zoomed in this far the bench shows the light itself: a' : 'A') + ' sweep waits until the field' + (lit.length ? ' and the light scattered by ' + (lit.length > 1 ? lit.length + ' particles' : lit[0]) : '') + (lit.length ? ' are' : ' is')

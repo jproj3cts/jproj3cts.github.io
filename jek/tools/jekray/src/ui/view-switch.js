@@ -39,7 +39,7 @@ function makeTimeSwitch() {
 /* kept to the bench as it is: asked at each drawing of it */
 export function viewSwitchShown() {
   if (!(VS || makeTimeSwitch())) return;
-  const A = driveFollows(), v = benchView(), run = benchPlays(), g = v === 'slow' ? driveFollowed() : null, at = v !== 'steady' && drivesHeld() ? momentSaid() : '', field = lightMode() === 'field';
+  const A = driveFollows(), v = benchView(), run = benchPlays(), g = v === 'slow' ? driveFollowed() : null, at = v !== 'steady' && !run && drivesHeld() ? momentSaid() : '', field = lightMode() === 'field';
   const now = JSON.stringify([A.map(q => [q.id, q.f, driveFrom(q)]), v, run, g && g.id, CLOCK.rate, CLOCK.cycle, at, field]);
   if (now === VS.shown) return;
   VS.shown = now;
@@ -73,6 +73,9 @@ export function fitTimeView(right, room, up, fit) {
   VS.wrap.classList.toggle('high', high && !up); VS.wrap.classList.toggle('up2', up);
   VS.wrap.style.right = (high ? 0 : right + 10) + 'px';
   // (its line of words reaches right over the light's switch, clear of the overview in the corner, and leaves the scale bar be)
-  VS.said.style.right = (small || high ? 0 : -Math.max(0, right + 10 - 195)) + 'px';
+  const out = small || high ? 0 : Math.max(0, right + 10 - 195);
+  VS.said.style.right = -out + 'px';
+  // (no wider than the bench has to its left: on two lines there, never off the edge)
+  VS.said.style.maxWidth = Math.max(120, VS.wrap.parentElement.clientWidth - (high ? 0 : right + 10) + out - 8) + 'px';
   return high ? 0 : 10 + p + (small ? VS.one.offsetWidth : VS.three.offsetWidth);
 }

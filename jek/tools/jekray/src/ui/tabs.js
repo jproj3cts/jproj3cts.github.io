@@ -12,6 +12,7 @@ import { normMates } from '../core/mates.js';
 import { benchName, curBench, ensureBenches, onTab } from '../state/tabs.js';
 import { requestRender, setSelection, setSelFibreId, tabView } from './render.js';
 import { drivesRest } from '../state/clock.js';
+import { takeTyped } from './typed.js';
 import { benchToSave, restParts, stopAll, sweepBenchEdited, sweepsBegan, sweepsCarry, sweepsThrough } from './sweeps.js';
 import { stopSweepsFor } from './optimise.js';
 import { renderPanel } from './panel.js';
@@ -30,6 +31,7 @@ import { LOCKED } from '../../../shared/core/runtime.js';
    ========================================================================== */
 
 export function switchTab(id) {
+  takeTyped();
   if (!project.benches.some(b => b.id === id)) return;
   const from = project.view;
   project.tab = id;
@@ -288,6 +290,7 @@ export const redoWords = () => future.length ? stepWords(snapshot(), future[futu
 
 /* whole: another bench takes this one's place (File > New, a script's own), so its name, settings and views are kept too (WHOLE) */
 export function checkpoint(whole) {
+  takeTyped();
   history.push(snapshot(whole === true)); keepPicked(history[history.length - 1]);
   if (history.length > 150) history.shift();
   setFuture([]);
@@ -381,6 +384,7 @@ export function asideBack(A) {
   changed(true); markUnsaved(dot);
 }
 export function undo() {
+  takeTyped();
   if (!history.length) return;
   const what = undoWords(), step = history.pop();
   const before = snapshot(isWhole(step));        // (what the sweeps move, as it was before them)
@@ -391,6 +395,7 @@ export function undo() {
 }
 
 export function redo() {
+  takeTyped();
   if (!future.length) return;
   const what = redoWords(), step = future.pop();
   const before = snapshot(isWhole(step));

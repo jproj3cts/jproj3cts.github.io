@@ -144,6 +144,7 @@
   "ui/sweep-audit.js",
   "ui/drives.js",
   "ui/view-switch.js",
+  "ui/typed.js",
   "ui/when.js",
   "engines/fibre-face.js",
   "engines/gauss-cavity.js",

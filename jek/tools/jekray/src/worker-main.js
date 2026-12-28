@@ -144,6 +144,7 @@ import './ui/sweeps.js';
 import './ui/sweep-audit.js';
 import './ui/drives.js';
 import './ui/view-switch.js';
+import './ui/typed.js';
 import './ui/when.js';
 import './engines/fibre-face.js';
 import './engines/gauss-cavity.js';

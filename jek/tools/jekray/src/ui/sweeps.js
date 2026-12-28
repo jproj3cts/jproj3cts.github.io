@@ -23,7 +23,8 @@ import { studyJob, tick, updateSweepButtons } from './optimise.js';
 import { pins, syncPanel, vs } from './panel.js';
 import { tabsJoined } from '../state/tabs.js';
 import { h } from '../../../shared/ui/dom.js';
-import { cavJob } from './panel-cavity.js';
+import { cavJob, cavOwn } from './panel-cavity.js';
+import { cavitiesOf } from '../engines/cavity.js';
 import { popKeyOf, popPerFor, popRun, popRunGen, popSources, popSourcesJoined, popState, runShare, runSlim } from '../engines/beam-tree.js';
 import { CLOSEUP_STEP, closeupImage } from '../engines/closeup.js';
 import { closeupFrame, closeupKey, closeupOnShow, closeupView } from './closeup.js';
@@ -120,6 +121,24 @@ function wavelengthRange(v, el, own) {
   const d = clamp(2 - Math.floor(Math.log10(hi - lo)), 0, 9);
   return [Math.max(100, +lo.toFixed(d)), +hi.toFixed(d)];
 }
+/* A mirror at the end of a resonant cavity, moved along `path` (x or y): the range that takes the cavity LINES_ACROSS of its
+   lines' widths to either side of where it stands. The light's way round grows with the move by the mirror's part of it, in
+   less out along the move (k: 2 for a mirror pushed square on), and its phase goes through a line's width, 2 pi over the
+   finesse, in a wavelength / (k finesse): the finesse of the cavity's solved mode where it is known, else of its coatings.
+   null for any other part, for a move along the mirror's face, and where the lines are too broad to be told apart */
+const LINES_ACROSS = 3;
+function cavityRange(path, v, el) {
+  if (!el || el.type !== 'mirror' || path !== 'x' && path !== 'y') return null;
+  for (const c of cavitiesOf(el)) {
+    const F = (cavOwn(c) || c).finesse, B = c.segs, i = B.findIndex(b => b.endEl === el.id), a = B[i], b = B[(i + 1) % B.length];
+    if (!a || !(F > 4 * LINES_ACROSS) || a.dx * b.dx + a.dy * b.dy > -0.9) continue;
+    const k = (a.n || 1) * Math.abs(path === 'x' ? a.dx - b.dx : a.dy - b.dy);
+    if (k < 0.2) continue;
+    const w = LINES_ACROSS * c.lam0 / (k * F), d = clamp(2 - Math.floor(Math.log10(w)), 0, 12);
+    return [+(v - w).toFixed(d), +(v + w).toFixed(d)];
+  }
+  return null;
+}
 /* the range a setting's sweep starts with: v what it is set to, el its part */
 export function sweepDefault(path, v, el) {
   const last = path.split('.').pop();
@@ -128,6 +147,8 @@ export function sweepDefault(path, v, el) {
     const [min, max] = wavelengthRange(v, el, last !== 'wavelength');
     return { min, max, freq: 0.5, phase: 0, wave: 'sine' };
   }
+  const cav = cavityRange(path, v, el);
+  if (cav) return { min: cav[0], max: cav[1], freq: 0.5, phase: 0, wave: 'sine' };
   let lo, hi;
   if (last === 'R' && v === null) { lo = 100; hi = 1000; }
   else if (last === 'reflect') { lo = 0; hi = 100; }
@@ -1045,6 +1066,17 @@ export const fieldHeld = () => playing.size > 0 && !!(fieldRendered && fieldRend
 export const scatLayerHeld = () => playing.size > 0 && scatAheadOn();
 /* whether a sweep works out the diffracted field: the bench shows it */
 export const sweepShowsField = () => fieldWanted();
+/* can a sweep play while its field is rendered beside it, or must every step be in first (renderSweepFrames says why) */
+const playsInLayers = () => !!swPool() && !MODS.packs.size && !closeupOnShow();
+/* what Play does with the field on show, for the Sweeps panel: '' without one */
+export function sweepFieldSaid() {
+  if (!sweepShowsField()) return '';
+  const zoomed = closeupOnShow();
+  if (!(sweepJob ? !sweepJob.layered : HOLD.on) && !zoomed && !MODS.packs.size) return 'The bench shows the diffracted field: a sweep plays at once, and its field is added once every step is rendered.';
+  const lit = project.elements.filter(e => e.type === 'particle' && e.scatLight !== false).map(e => e.name), eta = sweepJob && !sweepJob.layered || HOLD.on ? leftText(holdLeft(sweepJob)) : '';
+  return (zoomed ? 'Zoomed in this far the bench shows the light itself: a' : 'A') + ' sweep waits until the field' + (lit.length ? ' and the light scattered by ' + (lit.length > 1 ? lit.length + ' particles' : lit[0]) : '') + (lit.length ? ' are' : ' is')
+    + ' worked out at every step, then plays' + (eta ? ' (' + eta + ')' : '. That can take minutes; the time left is said here once it begins') + '.';
+}
 /* the elements whose diffracted field a sweep's frames work out: every screen, and a mirror
    whose Diffraction tab is open (a bench has many mirrors, and few are read) */
 export const fieldReadouts = () => {
@@ -1142,7 +1174,7 @@ function renderSweepFrames(list, onDone) {
   // the pool leaves the page's bench alone, so the sweep plays at once beside it, the field held until all of it is in
   // (not with modules, whose results are asked for on the page at each step, nor in the close-up, whose picture is the
   // light itself: rendered first there)
-  job.layered = !!pool && !MODS.packs.size && !closeupOnShow();
+  job.layered = playsInLayers();
   job.starting = true;       // (so said by whatever is drawn before its steps are counted)
   if (job.layered) {
     // (stopped before the render has begun: the play it was for goes on without the field, as when the render is stopped)

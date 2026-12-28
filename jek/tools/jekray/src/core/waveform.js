@@ -1,4 +1,5 @@
 import { elecFft } from './fastdrive.js';
+import { gainWave, tonesWave } from './wave-at.js';
 
 /* the greatest and the least that of(x) comes to over a list, from m on. A signal can have tens of thousands of tones, more
    than a call takes arguments: Math.max(...tones) over them is an error, not a number */
@@ -100,7 +101,13 @@ export function spanOf(S) { const q = spans.get(S); return q && q.dc === S.dc &&
 const waves = new WeakMap();
 export function waveIs(S, W) { if (W) waves.set(S, { W, dc: S.dc, n: S.tones.length }); return S; }
 export function waveOf(S) { const q = waves.get(S); return q && q.dc === S.dc && q.n === S.tones.length ? q.W : null; }
-export function spanOn(from, to, k = 1, add = 0, met = true) { if (met && waveOf(from)) waveIs(to, waveOf(from).scaled(k, add)); const q = spanOf(from); return q ? spanIs(to, k * q.lo + add, k * q.hi + add, met && q.met, q.K) : to; }
+/* and how it was made, from which it is known at any moment (wave-at.js), kept and carried on the same way */
+const recipes = new WeakMap();
+export function recipeIs(S, R) { if (R) recipes.set(S, { R, dc: S.dc, n: S.tones.length }); return S; }
+export function recipeOf(S) { const q = recipes.get(S); return q && q.dc === S.dc && q.n === S.tones.length ? q.R : null; }
+/* the same of a signal that has none with it: its own tones, where they are all of it (not a square's cut-off series) and few */
+export const recipeFrom = S => recipeOf(S) || (S.tones.length <= 400 && drawFactors(S.tones).every(g => g === 1) ? tonesWave(S) : null);
+export function spanOn(from, to, k = 1, add = 0, met = true) { if (met && waveOf(from)) waveIs(to, waveOf(from).scaled(k, add)); if (met) recipeIs(to, gainWave(recipeOf(from), k, add)); const q = spanOf(from); return q ? spanIs(to, k * q.lo + add, k * q.hi + add, met && q.met, q.K) : to; }
 /* a signal's clocks, those of what made it where they are known (spanIs's K) */
 export const sigClocks = S => { const q = spanOf(S), T = S.tones.filter(t => !t.incoh && t.f > 0); return q && q.K ? q.K : !T.length ? [] : T.length < S.tones.length ? null : clocksFor(T) || clocks3(T); };
 /* S, made of parts (signals) multiplied (mul) or added, less by: where the parts have no moment in common, every corner of their

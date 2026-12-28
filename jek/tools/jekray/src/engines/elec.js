@@ -5,8 +5,9 @@ import { hooks } from '../core/hooks.js';
 import { STUDY } from '../core/study.js';
 import { fmtHz, fmtHzApart } from '../core/format.js';
 import { C_MM, MODS } from '../core/modulators.js';
-import { JOINT_NMAX, clockAt, clockGrid, clocksOf, commonF0, drawFactors, leastIn, mostIn, sigRange, spanIs, spanMade, spanOf, spanOn, waveIs, waveOf } from '../core/waveform.js';
+import { JOINT_NMAX, clockAt, clockGrid, clocksOf, commonF0, drawFactors, leastIn, mostIn, recipeFrom, recipeIs, recipeOf, sigRange, spanIs, spanMade, spanOf, spanOn, waveIs, waveOf } from '../core/waveform.js';
 import { CLOCKS_MOST, placeIn, seriesOf, togetherAt, waveFrom, waveMake, wavePack, waveJoin, waveThrough, waveUnpack } from '../core/many-clocks.js';
+import { byWave, clampMoments, curveWave, heldWave, poleWave, stdPdf, stdPhi, sumWave, throughWave, waveAt } from '../core/wave-at.js';
 import { SB_MAX, combLost, driveMean, elecFft } from '../core/fastdrive.js';
 import { hornGeom, manyColours, pdResp, responsivity, rfBeam } from '../core/rf.js';
 import { num } from '../core/maths.js';
@@ -388,7 +389,8 @@ function through(S, H, unit, n2) {
   for (const t of S.tones) { const h = H(t.f); out.tones.push({ f: t.f, re: t.re * h[0] - t.im * h[1], im: t.re * h[1] + t.im * h[0] }); }
   for (let i = 0; i < NF; i++) { const h = H(FG[i]); out.psd[i] = (S.psd[i] + (n2 ? n2(FG[i]) : 0)) * (h[0] * h[0] + h[1] * h[1]); }
   const W = waveOf(S);
-  return W ? waveIs(tidy(out), waveThrough(W, H, S)) : tidy(out);
+  if (W) waveIs(tidy(out), waveThrough(W, H, S)); else tidy(out);
+  return recipeIs(out, throughWave(recipeOf(S), H, S));
 }
 /* A servo's response, error in to output: sign (kp + ki / s + kd s / (1 + s / wd)) through its output's one pole, the
    integrator left out where it stands at its limit (int0: false) */
@@ -518,7 +520,8 @@ function butterLP(n, s) {
 /* through one pole of gain G and bandwidth B. (One pole lags and never overshoots: what goes in between two levels comes out
    between G times them; and to those very levels where it only makes the waveform wait: poleOff) */
 function throughPole(S, G, B, unit, n2) {
-  const out = through(S, pole(G, B), unit, n2), q = spanOf(S);
+  const H = pole(G, B), out = through(S, H, unit, n2), q = spanOf(S);
+  recipeIs(out, poleWave(recipeOf(S), G, B, H, S));
   return q ? spanIs(out, G * q.lo, G * q.hi, q.met && S.tones.length >= 10 && poleOff(S, B) <= 1e-4 * (q.hi - q.lo), q.K) : out;
 }
 /* how much a pole at B changes a waveform's shape, at the most: its tones slow enough only wait, all alike, 1 / 2 pi B; off,
@@ -614,6 +617,7 @@ function mixer(A, B, k) {
     out.psd[i] = k * k * v;
   }
   tidy(out);
+  if (recipeOf(A) || recipeOf(B)) recipeIs(out, byWave(recipeFrom(A), recipeFrom(B), k));
   return A.tones.length && B.tones.length && (waveOf(A) || waveOf(B)) ? waveIs(out, waveJoin(A, B, (a, b) => k * a * b, false)) : out;
 }
 /* two tones, one of each, that addTone takes as one though they are apart by more than rounding: [Hz, how far], or null */
@@ -631,6 +635,7 @@ function sum(A, B, ga, gb) {
   for (let i = 0; i < NF; i++) out.psd[i] = ga * ga * A.psd[i] + gb * gb * B.psd[i];
   tidy(out);
   if (A.tones.length && B.tones.length && (waveOf(A) || waveOf(B))) waveIs(out, waveJoin(A, B, (a, b) => ga * a + gb * b, true));
+  if (recipeOf(A) || recipeOf(B)) recipeIs(out, sumWave(recipeFrom(A), recipeFrom(B), ga, gb));
   return !B.tones.length ? spanOn(A, out, ga, gb * B.dc) : !A.tones.length ? spanOn(B, out, gb, ga * A.dc) : out;
 }
 /* ---------- what a block does past its limits ----------
@@ -697,12 +702,6 @@ export function mixerSays(el) {
 }
 const upstreamWhy = S => S.apart ? 'not worked out' : S.cause ? 'not worked out (' + S.cause + ')' : 'clipped upstream and not worked out';
 /* the standard normal's distribution and density (erf by Abramowitz and Stegun 7.1.26, to 1.5e-7) */
-function stdPhi(x) {
-  const z = Math.abs(x) / Math.SQRT2, t = 1 / (1 + 0.3275911 * z);
-  const e = 1 - t * (0.254829592 + t * (-0.284496736 + t * (1.421413741 + t * (-1.453152027 + t * 1.061405429)))) * Math.exp(-z * z);
-  return x >= 0 ? 0.5 * (1 + e) : 0.5 * (1 - e);
-}
-const stdPdf = x => Math.exp(-x * x / 2) / Math.sqrt(2 * Math.PI);
 /* the mean and variance of f(X), X Gaussian (mean m, rms s), and its gain E[f'(X)] (Stein's lemma: E[(X - m) f(X)] / s^2):
    Simpson's rule over m +- 9 s in N steps */
 function gaussMoments(f, m, s, N = 4000) {
@@ -714,14 +713,6 @@ function gaussMoments(f, m, s, N = 4000) {
     a += w * y; b += w * y * y; c += w * (x - m) * y;
   }
   return { mean: a, varc: Math.max(0, b - a * a), gain: c / (s * s) };
-}
-/* the mean and variance of X held between lo and hi, X Gaussian (mean m, rms s): exact */
-function clampMoments(m, s, lo, hi) {
-  if (!(s > 0)) return { mean: clamp(m, lo, hi), varc: 0, gain: m > lo && m < hi ? 1 : 0 };
-  const al = (lo - m) / s, be = (hi - m) / s, Pa = stdPhi(al), Pb = stdPhi(be), pa = stdPdf(al), pb = stdPdf(be);
-  const mean = lo * Pa + hi * (1 - Pb) + m * (Pb - Pa) + s * (pa - pb);
-  const m2 = lo * lo * Pa + hi * hi * (1 - Pb) + (m * m + s * s) * (Pb - Pa) + 2 * m * s * (pa - pb) + s * s * (al * pa - be * pb);
-  return { mean, varc: Math.max(0, m2 - mean * mean), gain: Pb - Pa };
 }
 /* A part that is not linear, f, met by a periodic waveform v (M samples over a period of 1/f0, M a power of two) and
    stationary Gaussian noise (S's density, rms sd) together. mom(x) gives f's mean, variance and gain over the noise about
@@ -736,9 +727,13 @@ function noisyWave(v, f0, S, sd, mom, unit) {
   elecFft(y, yi); elecFft(g, gi);
   const out = zero(unit), G = zero(unit), pk = Math.max(1e-300, ...Array.from(y.subarray(1, M / 2), (q, k) => Math.hypot(q, yi[k + 1])));
   out.dc = y[0] / M; G.dc = g[0] / M;
-  for (let k = 1; k < M / 2 && k * f0 <= 1e10; k++) {
-    if (Math.hypot(y[k], yi[k]) * 2 / M > 1e-9 * pk) addTone(out.tones, k * f0, 2 * y[k] / M, 2 * yi[k] / M);
-    addTone(G.tones, k * f0, 2 * g[k] / M, 2 * gi[k] / M);
+  const top = Math.min(M / 2, Math.floor(1e10 / f0) + 1), over = (a, b, least) => {      // (the size its CLIP_TONES strongest are over)
+    if (top <= CLIP_TONES) return least;
+    const z = Float64Array.from({ length: top - 1 }, (_, q) => Math.hypot(a[q + 1], b[q + 1])).sort(); return Math.max(least, z[z.length - CLIP_TONES - 1] || 0);
+  }, yl = over(y, yi, 0.5e-9 * M * pk), gl = over(g, gi, -1);
+  for (let k = 1; k < top; k++) {
+    if (Math.hypot(y[k], yi[k]) > yl) addTone(out.tones, k * f0, 2 * y[k] / M, 2 * yi[k] / M);
+    if (sd > 0 && Math.hypot(g[k], gi[k]) > gl) addTone(G.tones, k * f0, 2 * g[k] / M, 2 * gi[k] / M);
   }
   if (sd > 0) {
     const N0 = Object.assign(zero(S.unit), { psd: S.psd });
@@ -757,7 +752,7 @@ function noiseThrough(S, mom, unit) {
   return out;
 }
 /* a radix-2 FFT in place (re, im of length 2^k), forward: X_k = sum x_n e^{-2 pi i k n / N} */
-const CLIP_HMAX = 4096;
+const CLIP_HMAX = 4096, CLIP_MMAX = 1 << 17, CLIP_TONES = 4000;
 /* A signal held between lo and hi, as an amplifier's output stage or an ADC's range holds it.
    - Inside, with its noise's 3 sigma: as it is.
    - Noise alone (no tones): its mean and rms exact for Gaussian noise held there, its spectrum's shape kept.
@@ -777,7 +772,7 @@ function clipSig(S, lo, hi, what, note, many = false) {
     note(what + ' is held to its range (' + range + ')' + (sd > 0 ? ': its noise clipped there, worked out for Gaussian noise' : ''));
     return tidy(out);
   }
-  const f0 = waveOf(S) ? 0 : commonF0(S.tones, CLIP_HMAX), hold = x => clampMoments(x, sd, lo, hi);
+  const K0 = (spanOf(S) || {}).K, f0 = waveOf(S) ? 0 : commonF0(S.tones, CLIP_HMAX) || (recipeOf(S) && K0 && K0.length === 1 ? K0[0] : 0), hold = x => clampMoments(x, sd, lo, hi);
   const past = P.lo < lo - nil || P.hi > hi + nil;
   const said = (past, share, ofWhat) => note(what + (past ? ' is held at the end of its range (' + range + ') for ' + (+(100 * share).toPrecision(2) || 'under 0.01') + '% of ' + ofWhat : ' comes within its noise of the end of its range (' + range + ')') + (sd > 0 ? ', its noise clipped there too (worked out for Gaussian noise)' : ''));
   if (!f0) {
@@ -789,16 +784,19 @@ function clipSig(S, lo, hi, what, note, many = false) {
     }
     if (C.out === S) return S;
     said(C.past, C.held, 'the time');
-    return spanOn(C.out, Object.assign({}, C.out));
+    return recipeIs(spanOn(C.out, Object.assign({}, C.out)), heldWave(recipeFrom(S), lo, hi, sd));
   }
-  const nmax = Math.round(mostIn(S.tones, t => t.f) / f0);
-  let M = 1024, held = 0; while (M < 16 * nmax) M <<= 1;
-  const v = clockGrid(S.tones.map(t => [Math.round(t.f / f0), 0, t.re, t.im]), M, 1);
-  for (let m = 0; m < M; m++) { v[m] += S.dc; if (v[m] < lo || v[m] > hi) held++; }
+  const made = recipeFrom(S), nmax = Math.min(CLIP_HMAX, Math.round(mostIn(S.tones, t => t.f) / f0));
+  // (a limit's edges last a small part of the quickest cycle: of a signal known at every moment, that is looked at finely too, up
+  // to CLIP_MMAX moments a period, and of what comes out the strongest tones are kept)
+  let M = 1024, held = 0; while (M < 16 * nmax || made && M < 256 * made.top / f0) M <<= 1;
+  M = Math.min(M, CLIP_MMAX);
+  const v = made ? waveAt(made, 0, 1 / f0 / M, M, 4) : clockGrid(S.tones.map(t => [Math.round(t.f / f0), 0, t.re, t.im]), M, 1);
+  for (let m = 0; m < M; m++) { if (!made) v[m] += S.dc; if (v[m] < lo || v[m] > hi) held++; }
   // (as far as it goes, held: the ends are the waveform's own, whatever its series does)
-  const out = spanIs(noisyWave(v, f0, S, sd, hold, S.unit), hold(P.lo).mean, hold(P.hi).mean);
+  const out = spanIs(noisyWave(v, f0, S, sd, hold, S.unit), hold(P.lo).mean, hold(P.hi).mean, true, M / 2 > CLIP_TONES ? [f0] : null);
   said(past, held / M, 'each period');
-  return out;
+  return recipeIs(out, heldWave(made, lo, hi, sd));
 }
 /* A signal of tones that share no period held between lo and hi (its noise sd, how far it goes P): { out, past, held: the share of
    the time it is at an end }; out is S itself where it never comes to one; null of more than CLOCKS_MOST frequencies. The tones it
@@ -1007,8 +1005,11 @@ const isSlow = t => t.f > 0 && t.f <= slowHz() && Math.hypot(t.re, t.im) > 0;
 /* a signal at time T: its whole waveform where it repeats slowly and can be followed (a slow square's edges with it), else
    its slow tones alone */
 const waveKept = new WeakMap();
+/* a signal known at every moment by how it was made (core/wave-at.js), of nothing too quick to be seen */
+const followed = S => { const R = recipeOf(S); return !!R && R.top <= slowHz(); };
 function signalAt(S, T) {
   if (T === null || !S.tones.some(isSlow)) return S.dc;
+  if (followed(S)) return waveAt(recipeOf(S), T, 0, 1)[0];
   if (!waveKept.has(S)) waveKept.set(S, { W: S.tones.length >= 10 ? oneCycle(S, CYCLE) : null, R: sigRange(S) });
   const { W, R } = waveKept.get(S), within = v => clamp(v, R.lo, R.hi);       // (a cut-off series rings past where the signal goes: light under nothing)
   if (W) return within(W.v[((Math.round(T * W.f0 * CYCLE) % CYCLE) + CYCLE) % CYCLE]);
@@ -1018,6 +1019,7 @@ function signalAt(S, T) {
 /* what of it is too quick to be seen at time T, about nothing: those tones (all of them in the steady state, T null) */
 function quickRest(S, T) {
   if (T === null || !S.tones.some(isSlow)) return S.tones;
+  if (followed(S)) return [];
   signalAt(S, T);
   if (waveKept.get(S).W) return [];
   const f0 = commonF0(S.tones, CYCLE / 4);
@@ -1080,8 +1082,7 @@ function driveLevel(d) {
   if (!d.port) return T === null || !d.S.tones.some(isSlow) ? 1 : signalAt(d.S, T);
   const v = signalAt(d.S, T);
   if (d.port !== 'if') return v;
-  const some = d.S.tones.some(isSlow) && T !== null;
-  return Math.sqrt(v * v + d.S.tones.reduce((a, t) => a + (some && t.f <= slowHz() ? 0 : (t.re * t.re + t.im * t.im) / 2), 0));
+  return Math.sqrt(v * v + quickRest(d.S, T).reduce((a, t) => a + (t.re * t.re + t.im * t.im) / 2, 0));
 }
 const driveKey = () => { if (drv.hold) return ''; const D = drivesNow(); return D.length ? JSON.stringify(D.map(d => [d.el.id, d.port, d.port ? +driveLevel(d).toPrecision(9) : driveLevel(d) > 0.5, ...(quickable(d.el, d.port) ? [tonesKey(d.S)] : [])])) : ''; };
 /* the lasers of a tab whose power is driven, as the bench is seen in time: [id, the most each comes to over its drive's cycle, mW];
@@ -1091,7 +1092,7 @@ function lasersMost(tab) {
   if (viewTime() === null) return out;
   for (const d of drivesNow()) {
     if (d.el.type !== 'source' || !d.port || d.port === 'fm' || d.el.bench !== tab) continue;
-    const S = { dc: d.S.dc, tones: d.S.tones.filter(isSlow) };
+    const S = followed(d.S) ? d.S : { dc: d.S.dc, tones: d.S.tones.filter(isSlow) };
     if (!S.tones.length) continue;
     const R = sigRange(S);
     if (d.port === 'if') { const c = Object.assign({}, d.el); applyDrive(c, Math.max(Math.abs(R.lo), Math.abs(R.hi)), 'if'); out.push([d.el.id, lineMw(c)]); continue; }
@@ -1812,11 +1813,15 @@ export function scopeBand(S, B = SCOPE_BW) {
   if (S.psd) out.psd = S.psd.map((p, i) => p / (1 + (FG[i] / B) ** 2));
   const q = spanOf(S), W = waveOf(S);
   if (W) waveIs(out, waveThrough(W, H, S));
+  recipeIs(out, poleWave(recipeOf(S), 1, B, H, S));
   if (q) {
     spanOn(S, out, 1, 0, false);
     // (few tones say it themselves. Of many, those slow enough only wait: under a ten-thousandth of the swing together, the ends stand)
     const bare = X => sigRange({ dc: X.dc, tones: X.tones });
     if (W) { if (q.met && poleOff(S, B) <= 1e-4 * (q.hi - q.lo)) spanIs(out, q.lo, q.hi, true, q.K); return keep(out); }
+    // (known at every moment, of one period: looked at through it)
+    const R = recipeOf(out), f1 = R && R.op === 'pole' ? (q.K && q.K.length === 1 ? q.K[0] : commonF0(S.tones, CLIP_HMAX)) : 0;
+    if (f1) { const N = Math.min(CLIP_MMAX, Math.max(4096, Math.ceil(256 * R.top / f1))), v = waveAt(R, 0, 1 / f1 / N, N, 8); spanIs(out, leastIn(v, x => x), mostIn(v, x => x), true, q.K); return keep(out); }
     if (!q.met || S.tones.length < 10 && bare(out).sure) return keep(out);
     if (poleOff(S, B) <= 1e-4 * (q.hi - q.lo)) spanOn(S, out);
     // (a series that goes well past the pole has its edges rounded by it: it no longer rings, and smoothing it as one with
@@ -2641,7 +2646,7 @@ function opticalSignals(drives, dets, wait) {
   const playing = hooks.playing();
   if (DRV.asked !== key && !(DRV.asked && playing) && !(wait && !playing)) {
     DRV.asked = key;
-    hooks.fwRequest('optical', 'optical', { drives: drives.map(d => ({ id: d.el.id, port: d.port, from: d.from, S: d.S, q: d.S && spanOf(d.S), W: d.S && wavePack(waveOf(d.S)) })), dets: dets.map(D => ({ id: D.el.id, ch: D.ch })) }).then(o => {
+    hooks.fwRequest('optical', 'optical', { drives: drives.map(d => ({ id: d.el.id, port: d.port, from: d.from, S: d.S, q: d.S && spanOf(d.S), W: d.S && wavePack(waveOf(d.S)), R: d.S && recipeOf(d.S) })), dets: dets.map(D => ({ id: D.el.id, ch: D.ch })) }).then(o => {
       if (DRV.asked === key) DRV.asked = '';
       if (!o) return;
       opticalLanded(o);
@@ -2658,9 +2663,9 @@ function opticalSignals(drives, dets, wait) {
 }
 /* the field worker's side */
 export function opticalJob({ drives, dets }) {
-  for (const d of drives) { if (d.q) spanIs(d.S, d.q.lo, d.q.hi, d.q.met, d.q.K); if (d.W) waveIs(d.S, waveUnpack(d.W)); }
+  for (const d of drives) { if (d.q) spanIs(d.S, d.q.lo, d.q.hi, d.q.met, d.q.K); if (d.W) waveIs(d.S, waveUnpack(d.W)); if (d.R) recipeIs(d.S, d.R); }
   const t0 = performance.now(), R = opticalRun(drives.map(d => ({ el: getEl(d.id), port: d.port, from: d.from, S: d.S })), dets.map(D => (D.ch ? { el: getEl(D.id), ch: D.ch } : { el: getEl(D.id) })));
-  return { P: R.P, ends: [...R.P].map(([k, S]) => [k, spanOf(S), S.I && spanOf(S.I), wavePack(waveOf(S)), S.I && wavePack(waveOf(S.I))]), notes: R.notes, ms: performance.now() - t0 };
+  return { P: R.P, ends: [...R.P].map(([k, S]) => [k, spanOf(S), S.I && spanOf(S.I), wavePack(waveOf(S)), S.I && wavePack(waveOf(S.I)), recipeOf(S), S.I && recipeOf(S.I)]), notes: R.notes, ms: performance.now() - t0 };
 }
 /* What is known of a waveform's ends is kept beside the signal (spanIs), not in it, so it does not come across from the
    worker with it: it is sent as well and put back here. Without it light could go below nothing in a readout's Swings */
@@ -2671,7 +2676,7 @@ export function elecLeft() {
   if (DRV.asked && !STUDY.step && !canDrive()) { DRV.asked = ''; hooks.fwDrop('optical'); }
 }
 export function opticalLanded(o) {
-  for (const [k, q, qI, W, WI] of o.ends || []) { const S = o.P.get(k); if (q) spanIs(S, q.lo, q.hi, q.met, q.K); if (qI) spanIs(S.I, qI.lo, qI.hi, qI.met, qI.K); if (W) waveIs(S, waveUnpack(W)); if (WI) waveIs(S.I, waveUnpack(WI)); }
+  for (const [k, q, qI, W, WI, A, AI] of o.ends || []) { const S = o.P.get(k); if (q) spanIs(S, q.lo, q.hi, q.met, q.K); if (qI) spanIs(S.I, qI.lo, qI.hi, qI.met, qI.K); if (W) waveIs(S, waveUnpack(W)); if (WI) waveIs(S.I, waveUnpack(WI)); recipeIs(S, A); if (AI) recipeIs(S.I, AI); }
   return o;
 }
 /* each photodiode's light through time, mW, given the drives: Map(id -> signal), and notes */
@@ -2866,22 +2871,24 @@ function opticalAt(drives, dets) {
         if (sd > 0 && sp.curv * sd * sd / 2 > DRIVE_TOL * sc) notes.push('A drive of noise alone moves the light along a curve: its mean and rms worked out for Gaussian noise, its spectrum taken as the noise\u2019s shape');
         return tidy(o);
       }
+      // (a drive held at a limit on the way: the light at every moment by the same curve)
+      const onCurve = (o, f) => { const R = recipeOf(S); return R ? recipeIs(o, curveWave(R, f, lo, hi)) : o; }, smooth = f => (sd > 0 ? v => GH3.reduce((a, [z, g]) => a + g * f(v + z * sd), 0) : f);
       if (!C) {
         // tones that share no period: over the cycles of the two frequencies they are made of, or, with more of them,
         // right only where the light is straight across the swing
         const K = S.tones.length <= 400 ? clocksOf(S.tones.map(t => t.f)) : null;
         if (K) {
-          const L = overClocks(S, K, CYCLE), smooth = f => (sd > 0 ? v => GH3.reduce((a, [z, g]) => a + g * f(v + z * sd), 0) : f), o = fromClocks(Float64Array.from(L.v, smooth(P)), L.dep, K, CYCLE, 'W');
+          const L = overClocks(S, K, CYCLE), o = fromClocks(Float64Array.from(L.v, smooth(P)), L.dep, K, CYCLE, 'W');
           if (sd > 0) o.psd = mixer(fromClocks(Float64Array.from(L.v, smooth(sp.P1)), L.dep, K, CYCLE, 'W'), noiseOnly, 1).psd;
-          return o;
+          return onCurve(o, smooth(P));
         }
         // of more, at the lattice's moments of all their cycles (core/many-clocks.js)
         const W = waveIn(S);
         if (W.get) {
-          const w = W.get(), smooth = f => (sd > 0 ? v => GH3.reduce((a, [z, g]) => a + g * f(v + z * sd), 0) : f), y = Float32Array.from(w, smooth(P)), g = sd > 0 ? Float64Array.from(w, smooth(sp.P1)) : null;
+          const w = W.get(), y = Float32Array.from(w, smooth(P)), g = sd > 0 ? Float64Array.from(w, smooth(sp.P1)) : null;
           const F = seriesOf(y, g, W.K, W.reach, MANY_LEAST * (mostIn(y, v => v) - leastIn(y, v => v)), 1e-3 * Math.abs(slope)), o = fromSeries(F.w, F.u, S, W, y, 'W');
           if (sd > 0) { const G = zero(S.unit); G.dc = F.u.dc; G.tones = togetherAt(F.u.tones); o.psd = mixer(G, noiseOnly, 1).psd; }
-          return o;
+          return onCurve(o, smooth(P));
         }
         const ls = sp.P1(S.dc), dev = Math.max(...tb.xs.map((v, m) => Math.abs(y[m] - (P(S.dc) + ls * (v - S.dc)))));
         if (dev > DRIVE_TOL * sc) {
@@ -2896,7 +2903,7 @@ function opticalAt(drives, dets) {
       // noise large enough for the curve to bend under it, with tones: the light through one cycle averaged over the noise
       if (sd > 0 && sp.curv * sd * sd / 2 > DRIVE_TOL * sc) {
         notes.push('The noise on ' + d.el.name + '\u2019s drive moves the light along a curve: worked out for Gaussian noise, the part of the light\u2019s noise not in step with the drive\u2019s taken with the drive noise\u2019s spectrum');
-        return noisyWave(Float64Array.from(C.v), C.f0, S, sd, x => gaussMoments(P, x, sd, 240), 'W');
+        return onCurve(noisyWave(Float64Array.from(C.v), C.f0, S, sd, x => gaussMoments(P, x, sd, 240), 'W'), x => gaussMoments(P, x, sd, 240).mean);
       }
       // the light through one cycle, and its harmonics; the noise moved by the slope as it is through the cycle
       const w = Array.from(C.v, P), g = Array.from(C.v, sp.P1), sl = zero('W');
@@ -2909,7 +2916,7 @@ function opticalAt(drives, dets) {
         addTone(sl.tones, n * C.f0, 2 * gr / CYCLE, -2 * gi / CYCLE);
       }
       if (sd > 0) out.psd = mixer(sl, noiseOnly, 1).psd;
-      return tidy(out);
+      return onCurve(tidy(out), P);
     }));
   }
   // several at once: together where they change each other's light

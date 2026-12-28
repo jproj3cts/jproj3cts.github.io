@@ -10,7 +10,8 @@ import { clockIdle, playing, renderedPeriod } from './sweeps.js';
 import { LIGHT_NAMES, getEl, lightMode } from '../state/elements.js';
 import { axisFont, drawAxes, plotArea, plotCsv, plotSaveRow } from './plots.js';
 import { deg } from '../core/maths.js';
-import { commonF0, drawFactors, leastIn, mostIn, sigEnvelope, sigFreq, sigRange, spanIs, spanOf } from '../core/waveform.js';
+import { commonF0, drawFactors, leastIn, mostIn, recipeIs, recipeOf, sigEnvelope, sigFreq, sigRange, spanIs, spanOf } from '../core/waveform.js';
+import { waveAt } from '../core/wave-at.js';
 
 /* ==========================================================================
    Instruments: one oscilloscope and one spectrum analyser view, drawn the same wherever a
@@ -51,7 +52,7 @@ export const INST = (() => {
     }
     if (H.length && H[H.length - 1][3] === late && alike(H[H.length - 1][1], S)) { H[H.length - 1][2] = t; return; }       // unchanged: the last entry lasts longer
     // (its waveform alone, without its noise)
-    const q = spanOf(S), W = { dc: S.dc, tones: S.tones, unit: S.unit };
+    const q = spanOf(S), W = recipeIs({ dc: S.dc, tones: S.tones, unit: S.unit }, recipeOf(S));
     H.push([t, q ? spanIs(W, q.lo, q.hi, q.met) : W, t, late]);
     while (H.length > 6000 || (H.length && H[0][2] < t - 3600)) H.shift();
   }
@@ -181,9 +182,14 @@ export const INST = (() => {
   /* a signal as a scope with samples dt apart draws it: at(t) → its level at t, and what the tones too fast to draw take it
      between there (null with none). Kept by the signal, for the views that ask at every frame */
   const drawnAs = new WeakMap();
+  /* how a signal's waveform was made (core/wave-at.js), where it is known and samples dt apart follow it: it is then drawn as it
+     is at each moment, its edges as steep as they are, and not from the tones that were kept of it */
+  const wholeAt = (S, dt) => { const R = recipeOf(S); return R && R.top * dt < 0.25 ? R : null; };
   function drawn(S, dt) {
     const had = drawnAs.get(S);
     if (had && had.dt === dt && had.dc === S.dc && had.n === S.tones.length) return had;
+    const made = wholeAt(S, dt);
+    if (made) { const D = { dt, dc: S.dc, n: S.tones.length, at: t => waveAt(made, t, dt, 1)[0], env: null, run: (t0, N) => waveAt(made, t0, dt, N) }; drawnAs.set(S, D); return D; }
     const R = sigRange(S), quick = q => q.incoh || q.f * dt >= 0.25, all = S.rounded ? S.tones.map(() => 1) : drawFactors(S.tones), slow = [], sg = [];
     S.tones.forEach((q, j) => { if (!quick(q)) { slow.push(q); sg.push(all[j]); } });
     // (a cut-off series smoothed, so that it does not ring, and held to where the signal goes)
@@ -231,10 +237,27 @@ export const INST = (() => {
   /* where a triggered sweep starts: the first moment, in one period of the slowest tone, at which the signal crosses the
      level the way asked ('rise' or 'fall'); none (a level it never reaches, or no tone at all) and it runs free, from 0 */
   const slowest = S => { const f = S ? S.tones.filter(t => !t.incoh && t.f > 0).map(t => t.f) : []; return f.length ? leastIn(f, q => q) : 0; };
+  /* the moment between a and b at which v(t), on either side of level there, comes to it */
+  function comesTo(v, level, a, b) {
+    const up = v(b) >= level;
+    for (let i = 0; i < 40; i++) { const m = (a + b) / 2; if ((v(m) >= level) === up) b = m; else a = m; }
+    return b;
+  }
   function trigAt(S, how, lev) {
     const f1 = slowest(S);
     if (!(how === 'rise' || how === 'fall') || !f1) return { t0: 0, ok: false };
-    const M = 2000, P = 1 / f1, T = trace(S, P, M), sg = how === 'rise' ? 1 : -1;
+    const sg = how === 'rise' ? 1 : -1, made = recipeOf(S), top = made ? made.top : 0;
+    // (a waveform known at every moment may have no period, and its slowest tone can be a product far below what it is made of: looked
+    // along in steps its quickest cannot hide in, as far as twenty periods of its strongest)
+    if (top > 0) {
+      const R = sigRange(S), f = sigFreq(S) || f1, dt = 1 / (40 * top), n = lev < R.lo || lev > R.hi ? 0 : Math.min(20000, Math.ceil(20 / f / dt)), D = drawn(S, dt);
+      for (let k = 0; k < n; k += 500) {
+        const v = D.run(k * dt, 501);
+        for (let i = 1; i <= 500; i++) if (sg * (v[i - 1] - lev) < 0 && sg * (v[i] - lev) >= 0) return { t0: comesTo(D.at, lev, (k + i - 1) * dt, (k + i) * dt), ok: true };
+      }
+      return { t0: 0, ok: false };
+    }
+    const M = 2000, P = 1 / f1, T = trace(S, P, M);
     for (let k = 1; k < M; k++) {
       const a = sg * (T.v[k - 1] - lev), b = sg * (T.v[k] - lev);
       if (a < 0 && b >= 0) return { t0: (k - 1 + a / (a - b)) * P / (M - 1), ok: true };
@@ -263,7 +286,18 @@ export const INST = (() => {
     if (kind === 'max' || kind === 'min') return { v: M[kind], unit: u };
     if (!f) return null;
     if (kind === 'rise' || kind === 'fall' || kind === 'duty') {
-      const N = 4000, v = Array.from(trace(S, 1 / f, N).v), lo = Math.min(...v), hi = Math.max(...v), sw = hi - lo;
+      const N = 4000, dt = 1 / f / (N - 1);
+      if (kind !== 'duty' && wholeAt(S, dt)) {
+        // (it has no period: the first whole edge in three of its cycles, its ends found between the moments looked at)
+        const D = drawn(S, dt), v = D.run(0, 3 * N), R = sigRange(S), up = kind === 'rise', [a, b] = up ? [0.1, 0.9] : [0.9, 0.1], at = q => R.lo + q * (R.hi - R.lo);
+        const past = (k, q) => (up ? v[k] >= at(q) : v[k] <= at(q));
+        for (let k = 1, from = -1; k < 3 * N; k++) {
+          if (!past(k - 1, a) && past(k, a)) from = k;
+          if (from > 0 && past(k, b)) return { v: comesTo(D.at, at(b), (k - 1) * dt, k * dt) - comesTo(D.at, at(a), (from - 1) * dt, from * dt), unit: 's' };
+        }
+        return null;
+      }
+      const v = Array.from(trace(S, 1 / f, N).v), lo = Math.min(...v), hi = Math.max(...v), sw = hi - lo;
       if (!(sw > 0)) return null;
       if (kind === 'duty') return { v: 100 * v.filter(x => x > lo + sw / 2).length / N, unit: '%' };
       // (round the period twice, so an edge across its end is found whole)

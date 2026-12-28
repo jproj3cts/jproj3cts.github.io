@@ -40,6 +40,7 @@
   "core/nlc.js",
   "core/fastdrive.js",
   "core/waveform.js",
+  "core/wave-at.js",
   "core/many-clocks.js",
   "core/modulators.js",
   "core/packsig.js",

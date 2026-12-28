@@ -40,6 +40,7 @@ import './core/zeeman.js';
 import './core/nlc.js';
 import './core/fastdrive.js';
 import './core/waveform.js';
+import './core/wave-at.js';
 import './core/many-clocks.js';
 import './core/modulators.js';
 import './core/packsig.js';

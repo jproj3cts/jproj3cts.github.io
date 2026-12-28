@@ -874,7 +874,7 @@ export function wireTours() {
       range.parentElement.hidden = !q;
       if (!q) return;
       for (const box of ends) if (document.activeElement !== box) box.reread();
-      unitOf.textContent = swUnit(q.el, q.path);
+      unitOf.textContent = swUnit(q.el, q.path); for (const box of ends) box.dataset.unit = unitOf.textContent;
     };
     /* what is measured is on the tab of the setting scanned, where that tab has something to measure: light stays on its tab */
     let varTab = null;

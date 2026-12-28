@@ -1263,6 +1263,7 @@ export function halfSize(el) {
   if (el.type === 'lens') return el.diameter / 2;
   if (el.type === 'source') return srcBody(el).hw;
   if (el.type === 'stop') return el.outer / 2;
+  if (el.type === 'block') return Math.hypot(el.length / 2 + 3, el.depth / 2 + 1.5);
   if (el.type === 'waveplate' || el.type === 'polariser') return el.length / 2;
   if (el.type === 'cube') return el.size / Math.SQRT2;
   if (el.type === 'prism') return el.shape === 'window' ? Math.hypot(el.size, el.thickness) / 2 : el.shape === 'dove' ? el.size * DOVE_RATIO / 2 : el.size * 0.72;
@@ -1703,7 +1704,7 @@ export function render() {
 export const benchHidden = e => hooks.boxHidden(e) || (!!e.hide3d && !(e.id === selectedId || extraSel.has(e.id)));
 function renderAll(stale) {
   drawBench();
-  const order = { lens: 0, prism: 0, cube: 0, crystal: 0, mirror: 1, grating: 1, screen: 2, stop: 2, waveplate: 2, polariser: 2,
+  const order = { lens: 0, prism: 0, cube: 0, crystal: 0, mirror: 1, grating: 1, screen: 2, stop: 2, block: 2, waveplate: 2, polariser: 2,
     mask: 2, fibre: 2, detector: 2, ccd: 2, faraday: 2, isolator: 2, filter: 2, gain: 2, cell: 1, nlc: 1, link: 2, fcomp: 2, pic: 2, aom: 2, eom: 2, chopper: 2, elec: 2, source: 3, stl: -1, draw: 0, particle: 2 };
   // (imported bodies first, the lowest of them first: a mount under the optic it holds, a post under the mount on it)
   const tops = new Map(), top = e => { if (!tops.has(e)) tops.set(e, bodyTop(e, zOf(e))); return tops.get(e); };
@@ -2712,10 +2713,10 @@ export function bodyViews(el, make, grid = 256) {
    that say what it is); tipped or rolled, the body alone, since the symbol is a drawing of it standing level. Glass
    that is already drawn as its true outline level (a lens, a cube, a prism) keeps that drawing level. A mirror and an
    imported body draw themselves this way. */
-const SOLID_LEVEL = new Set(['waveplate', 'polariser', 'filter', 'mask', 'gain', 'faraday', 'isolator', 'stop', 'screen', 'grating', 'aom', 'eom', 'nlc', 'detector', 'spectrometer', 'ccd', 'source', 'lens', 'cube', 'prism', 'crystal']);
+const SOLID_LEVEL = new Set(['waveplate', 'polariser', 'filter', 'mask', 'gain', 'faraday', 'isolator', 'stop', 'block', 'screen', 'grating', 'aom', 'eom', 'nlc', 'detector', 'spectrometer', 'ccd', 'source', 'lens', 'cube', 'prism', 'crystal']);
 /* level, these are their body alone with a mark or two on it (an active area, an arrow): the body carries the selection
    and the lines over the light */
-const BODY_ONLY = new Set(['gain', 'faraday', 'isolator', 'aom', 'detector', 'spectrometer', 'source']);
+const BODY_ONLY = new Set(['block', 'gain', 'faraday', 'isolator', 'aom', 'detector', 'spectrometer', 'source']);
 /* level, glass already drawn as its true outline: the body gives its tone and shadow, the symbol its lines (its own
    fills left out, symFillOff) */
 const BODY_GLASS = new Set(['lens', 'cube', 'prism', 'crystal']);

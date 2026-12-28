@@ -37,7 +37,7 @@ An isolator rolled about its axis by its **Roll** turns both its polarisers with
 
 ## Its housing
 
-The three stand in a black tube, from the **Aperture** out to the **Outer diameter**, met by the light as the [Faraday rotator's](/jek/docs/jekray/free-space/faraday/#its-housing) is and of the same sizes. A beam wider than the aperture loses what falls outside it, both ways, so none of that light gets round to the laser. Light beyond the outer diameter goes past.
+The three stand in a black tube, from the **Aperture** out to the **Outer diameter**, met by the light as the [Faraday rotator's](/jek/docs/jekray/free-space/faraday/#its-housing) is. A new isolator has a 5 mm aperture in a tube 30 mm across and 45 mm long. A beam wider than the aperture loses what falls outside it, both ways, so none of that light gets round to the laser. Light beyond the outer diameter goes past.
 
 ## Settings
 

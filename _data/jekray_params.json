@@ -401,7 +401,7 @@
   },
   "stop": {
    "label": "Stop",
-   "what": "An aperture: iris, slit, double slit, slit comb, knife edge or beam block.",
+   "what": "An aperture: iris, slit, double slit, slit comb, knife edge or opaque disc.",
    "angle": "its normal: 0 for a beam travelling ±x (the blades then lie along y).",
    "fields": [
     {
@@ -412,7 +412,7 @@
     {
      "k": "outer",
      "def": "25.4",
-     "meaning": "mm: the outer size (a beam block’s diameter)."
+     "meaning": "mm: the plate’s diameter (an opaque disc has none: its aperture is its diameter)."
     },
     {
      "k": "shape",
@@ -448,6 +448,28 @@
      "k": "side",
      "def": "1",
      "meaning": "1 or −1: which side a knife edge covers."
+    }
+   ]
+  },
+  "block": {
+   "label": "Beam block",
+   "what": "A beam block: a stack of blackened blades between two plates. All the light that meets it stops there.",
+   "angle": "the way its blades face: 0 for a beam travelling ±x.",
+   "fields": [
+    {
+     "k": "length",
+     "def": "38",
+     "meaning": "mm: how wide its blades are across the beam."
+    },
+    {
+     "k": "height",
+     "def": "19",
+     "meaning": "mm: how tall the stack is."
+    },
+    {
+     "k": "depth",
+     "def": "22",
+     "meaning": "mm: how deep the stack is along the beam."
     }
    ]
   },

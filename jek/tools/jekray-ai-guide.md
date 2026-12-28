@@ -251,14 +251,14 @@ A screen: records the rays and the field arriving on its face, and gives spot si
 
 ### "stop": Stop
 
-An aperture: iris, slit, double slit, slit comb, knife edge or beam block.
+An aperture: iris, slit, double slit, slit comb, knife edge or opaque disc.
 
 **angle:** its normal: 0 for a beam travelling ±x (the blades then lie along y).
 
 | field | default | meaning |
 |---|---|---|
 | aperture | `5` | mm: the opening (an iris’s diameter, a slit’s width). |
-| outer | `25.4` | mm: the outer size (a beam block’s diameter). |
+| outer | `25.4` | mm: the plate’s diameter (an opaque disc has none: its aperture is its diameter). |
 | shape | `"round"` | one of the stop shapes below. |
 | sep | `0.5` | mm: a double slit’s centre-to-centre separation. |
 | pitch | `0.2` | mm: a slit comb’s pitch. |
@@ -266,6 +266,18 @@ An aperture: iris, slit, double slit, slit comb, knife edge or beam block.
 | offset | `0` | mm: the opening’s centre along the stop. |
 | height | `0` | mm: a slit’s height out of the plane (0 unlimited). |
 | side | `1` | 1 or −1: which side a knife edge covers. |
+
+### "block": Beam block
+
+A beam block: a stack of blackened blades between two plates. All the light that meets it stops there.
+
+**angle:** the way its blades face: 0 for a beam travelling ±x.
+
+| field | default | meaning |
+|---|---|---|
+| length | `38` | mm: how wide its blades are across the beam. |
+| height | `19` | mm: how tall the stack is. |
+| depth | `22` | mm: how deep the stack is along the beam. |
 
 ### "cube": Beam splitter cube
 
@@ -1233,7 +1245,7 @@ Custom component is experimental. To add or edit one, enable it under Settings �
 
 **Prism shapes**: "right" (Right-angle prism), "equilateral" (Equilateral prism), "window" (Window), "dove" (Dove prism), "penta" (Pentaprism), "amici" (Amici roof prism), "pellin" (Pellin–Broca prism), "polygon" (Polygon (its corners)).
 
-**Stop shapes**: "round" (Iris), "slit" (Slit), "double" (Double slit), "comb" (Slit comb), "knife" (Knife edge), "disc" (Beam block).
+**Stop shapes**: "round" (Iris), "slit" (Slit), "double" (Double slit), "comb" (Slit comb), "knife" (Knife edge), "disc" (Opaque disc).
 
 **Filter types** ("ftype"): "longpass" (Long-pass), "shortpass" (Short-pass), "bandpass" (Band-pass), "nd" (Neutral density).
 
@@ -1258,7 +1270,7 @@ A laser, a 50/50 cube, two arms and two screens. Note the cube at angle 0 sends 
   "minPower": 0.001,
   "elements": [
     {"type":"source","id":"laser","name":"Laser","x":-130,"y":0,"angle":0,"width":2,"pattern":"hex","gauss":true,"w0":1,"z0":60,"popN":128,"pol":"s","rays":3},
-    {"type":"cube","id":"50-50-cube","name":"50/50 cube","x":0,"y":0,"angle":0,"coat":{"mode":"custom","R":0}},
+    {"type":"cube","id":"50-50-cube","name":"50/50 cube","x":0,"y":0,"angle":0,"size":25.4,"coat":{"mode":"custom","R":0}},
     {"type":"mirror","id":"moving-mirror","name":"Moving mirror","x":90,"y":0,"angle":180},
     {"type":"mirror","id":"fixed-mirror","name":"Fixed mirror","x":0,"y":90,"angle":-90},
     {"type":"screen","id":"output-port","name":"Output port","x":0,"y":-80,"angle":90,"length":20},
@@ -1302,7 +1314,7 @@ Pound–Drever–Hall: an EOM’s 20 MHz sidebands, a pick-off cube sending the 
   "elements": [
     {"type":"source","id":"laser","name":"Laser","x":-240,"y":0,"angle":0,"wavelength":1064,"width":0.5,"gauss":true,"w0":0.3,"z0":130,"pol":"s","rays":1,"ext":true,"fmk":0.001},
     {"type":"eom","id":"eom-20-mhz","name":"EOM, 20 MHz","x":-155,"y":0,"angle":0},
-    {"type":"cube","id":"pick-off","name":"Pick-off","x":-65,"y":0,"angle":0,"coat":{"mode":"custom","R":0}},
+    {"type":"cube","id":"pick-off","name":"Pick-off","x":-65,"y":0,"angle":0,"size":25.4,"coat":{"mode":"custom","R":0}},
     {"type":"mirror","id":"input-coupler","name":"Input coupler","x":0,"y":0,"angle":0,"reflect":99},
     {"type":"mirror","id":"end-mirror","name":"End mirror","x":250.000233,"y":0,"angle":180,"reflect":99.9,"R":500},
     {"type":"screen","id":"beam-dump","name":"Beam dump","x":-65,"y":60,"angle":-90,"length":10},

@@ -7,6 +7,9 @@
 export const NEWS_RECENT = 20;
 export const NEWS_ALL = [
   ['1.1', '12 October 2026', [
+    'A <b>Beam block</b> part ends a beam: a stack of blackened blades between two plates, an opaque solid the rays, the beams and the field all stop on.',
+    'The <b>free-space parts and their mounts</b> look like the real ones in 3D: lens mounts with their retaining rings, engraved rotation mounts, clamping arms, and housings for the cameras, spectrometers, modulators and photodetectors.',
+    'New <b>aspheres, diffractive lenses, prisms and gratings</b> start at 1″, as the other optics do. Isolators, Faraday rotators, choppers and laser crystals start nearer the size of real ones, and a rotator’s housing has a length of its own.',
     'A part put on the bench <b>settles into place</b>, and the panels and the Sweeps slide in and out. None of it moves if your computer is set to reduce motion.',
     'The 3D view’s <b>cube</b> takes the theme’s colours, can be dragged to turn the view, and has arrows for 15° at a time and a home button.',
     '<b>Mirrors in 3D</b> look like polished metal, in the colour of their own metal, and clear glass is clearer. Coated and dichroic mirrors keep their coatings’ colours.',

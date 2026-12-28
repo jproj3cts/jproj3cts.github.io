@@ -90,7 +90,7 @@ test('a stock holder is offered for round optics and blocks of glass, and is a r
   assert.equal(holderKind(byName('L1')), 'ring'); assert.equal(holderKind(byName('C1')), 'platform');
   assert.equal(holderKind(byName('S')), 'vee', 'a laser is a tube, held in a V-clamp'); assert.equal(holderKind(byName('Cy')), 'ring', 'a cylinder lens goes in a rotation mount');
   assert.deepEqual(holderPieces(byName('L1'), 75).map(p => p.piece), ['mount', 'post', 'base', 'screw']);
-  assert.deepEqual(holderPieces(byName('C1'), 75).map(p => p.piece), ['mount', 'post', 'base', 'screw']);
+  assert.deepEqual(holderPieces(byName('C1'), 75).map(p => p.piece), ['mount', 'stud', 'post', 'base', 'screw']);
   // the base sits on the breadboard (0), and nothing of the holder is below it
   for (const n of ['L1', 'C1']) { let lo = Infinity; for (const p of holderPieces(byName(n), 75)) for (let i = 2; i < p.T.length; i += 3) lo = Math.min(lo, p.T[i]); near(lo, -75, 1e-4, n + ' reaches the breadboard'); }
   // a mirror's mount has its two adjusters as a piece of their own, black as the plates are (Thorlabs' KM100)
@@ -338,17 +338,18 @@ test('every free-space part that is held in a mount has a stock holder: its piec
     [{ type: 'fibre', name: 'P', x: 0, y: 0, angle: 180 }, 'ring', ['kin', 'fixed'], ['front', 'mount', 'knobs', 'knob2', 'post', 'base', 'screw'], false],
     [{ type: 'mirror', name: 'P', x: 0, y: 0, angle: 135, steer: true, length: 10 }, 'post', ['fixed'], ['mount', 'post', 'base', 'screw'], false],
     [{ type: 'stop', name: 'P', x: 0, y: 0, angle: 0, aperture: 8 }, 'post', ['fixed'], ['post', 'base', 'screw'], true],
+    [{ type: 'block', name: 'P', x: 0, y: 0, angle: 0 }, 'post', ['fixed'], ['post', 'base', 'screw'], false],
     [{ type: 'detector', name: 'P', x: 0, y: 0, angle: 180 }, 'post', ['fixed'], ['post', 'base', 'screw'], false],
     [{ type: 'chopper', name: 'P', x: 0, y: 0, angle: 0 }, 'post', ['fixed'], ['mount', 'post', 'base', 'screw'], true],
     [{ type: 'screen', name: 'P', x: 0, y: 0, angle: 180, length: 30 }, 'plate', ['fixed'], ['mount', 'knobs', 'post', 'base', 'screw'], false],
-    [{ type: 'source', name: 'P', x: -100, y: 0, angle: 0, wavelength: 633, rays: 5, width: 2 }, 'vee', ['fixed', 'kin'], ['mount', 'post', 'base', 'screw'], true],
-    [{ type: 'cell', name: 'P', x: 0, y: 0, angle: 0 }, 'vee', ['fixed'], ['mount', 'post', 'base', 'screw'], true],
-    [{ type: 'faraday', name: 'P', x: 0, y: 0, angle: 0 }, 'vee', ['turn'], ['mount', 'post', 'base', 'screw'], true],
-    [{ type: 'isolator', name: 'P', x: 0, y: 0, angle: 0 }, 'vee', ['turn'], ['mount', 'post', 'base', 'screw'], true],
-    [{ type: 'aom', name: 'P', x: 0, y: 0, angle: 0 }, 'platform', ['kin', 'fixed'], ['front', 'mount', 'knobs', 'knob2', 'post', 'base', 'screw'], true],
-    [{ type: 'eom', name: 'P', x: 0, y: 0, angle: 0 }, 'platform', ['kin', 'fixed'], ['front', 'mount', 'knobs', 'knob2', 'post', 'base', 'screw'], true],
-    [{ type: 'cube', name: 'P', x: 0, y: 0, angle: 0 }, 'platform', ['fixed', 'kin'], ['mount', 'post', 'base', 'screw'], true],
-    [{ type: 'grating', name: 'P', x: 0, y: 0, angle: 0 }, 'platform', ['fixed', 'kin'], ['mount', 'post', 'base', 'screw'], null],
+    [{ type: 'source', name: 'P', x: -100, y: 0, angle: 0, wavelength: 633, rays: 5, width: 2 }, 'vee', ['fixed', 'kin'], ['mount', 'stud', 'post', 'base', 'screw'], true],
+    [{ type: 'cell', name: 'P', x: 0, y: 0, angle: 0 }, 'vee', ['fixed'], ['mount', 'stud', 'post', 'base', 'screw'], true],
+    [{ type: 'faraday', name: 'P', x: 0, y: 0, angle: 0 }, 'vee', ['turn'], ['mount', 'stud', 'post', 'base', 'screw'], true],
+    [{ type: 'isolator', name: 'P', x: 0, y: 0, angle: 0 }, 'vee', ['turn'], ['mount', 'stud', 'post', 'base', 'screw'], true],
+    [{ type: 'aom', name: 'P', x: 0, y: 0, angle: 0 }, 'platform', ['kin', 'fixed'], ['front', 'mount', 'knobs', 'knob2', 'stud', 'post', 'base', 'screw'], true],
+    [{ type: 'eom', name: 'P', x: 0, y: 0, angle: 0 }, 'platform', ['kin', 'fixed'], ['front', 'mount', 'knobs', 'knob2', 'stud', 'post', 'base', 'screw'], true],
+    [{ type: 'cube', name: 'P', x: 0, y: 0, angle: 0 }, 'platform', ['fixed', 'kin'], ['mount', 'stud', 'post', 'base', 'screw'], true],
+    [{ type: 'grating', name: 'P', x: 0, y: 0, angle: 0 }, 'platform', ['fixed', 'kin'], ['mount', 'stud', 'post', 'base', 'screw'], null],
   ];
   const hits = () => (TRACE.lastTrace.screens[byName('Scr').id] || []).length;
   for (const [part, kind, styles, pieces, through] of cases) {
@@ -374,9 +375,9 @@ test('every free-space part that is held in a mount has a stock holder: its piec
       if (through !== null) assert.equal(stopped.length, 0, what + ' ' + st + ': no light stops on the holder');
     }
   }
-  // none for a lamp, a spectrometer or an RF part
+  // a lamp stands on its socket and a spectrometer on a post
   run([{ type: 'source', name: 'La', x: 0, y: 0, angle: 0, lamp: true }, { type: 'spectrometer', name: 'Sp', x: 50, y: 0, angle: 180 }]);
-  assert.equal(holderKind(byName('La')), null); assert.equal(holderKind(byName('Sp')), null);
+  assert.equal(holderKind(byName('La')), 'post'); assert.equal(holderKind(byName('Sp')), 'post');
 });
 
 

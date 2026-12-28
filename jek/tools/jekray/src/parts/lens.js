@@ -19,13 +19,13 @@ export const LENS = {
         return { type: 'lens', name: nextName('Diverging lens'), x, y, diameter: 25.4,
           surfaces: [{ R: -52.2 }, { R: 52.2 }], gaps: [3], materials: [{ glass: 'N-BK7' }] };
       case 'asphere':
-        return { type: 'lens', name: nextName('Asphere'), asphere: true, x, y, diameter: 12.7,
-          surfaces: [{ R: 8.2, k: -0.9 }, { R: null }], gaps: [5], materials: [{ glass: 'S-LAH64' }] };
+        return { type: 'lens', name: nextName('Asphere'), asphere: true, x, y, diameter: 25.4,
+          surfaces: [{ R: 16.4, k: -0.9 }, { R: null }], gaps: [10], materials: [{ glass: 'S-LAH64' }] };
       case 'diffractive':
         // a hybrid achromat: a plano-convex lens with a diffractive face whose colour, the opposite way to
         // glass's, cancels its own (f 50 mm, C and F lines meeting)
-        return { type: 'lens', name: nextName('Diffractive lens'), diffractive: true, x, y, diameter: 12.7,
-          surfaces: [{ R: 27.28 }, { R: null, ph: [-5.938] }], gaps: [4], materials: [{ glass: 'N-BK7' }] };
+        return { type: 'lens', name: nextName('Diffractive lens'), diffractive: true, x, y, diameter: 25.4,
+          surfaces: [{ R: 27.28 }, { R: null, ph: [-5.938] }], gaps: [6], materials: [{ glass: 'N-BK7' }] };
       case 'grinrod':
         // a graded-index rod lens, a quarter of its pitch long: its index falling as a parabola from 1.608 on
         // its axis (√A = 0.326 mm⁻¹), it brings a collimated beam to a point on its back face

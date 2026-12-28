@@ -18,7 +18,7 @@ export const GAIN = {
   type: 'gain', label: 'Gain medium',
   picker: [{ key: 'gain', short: 'Gain medium' }],
   keys: ['gain'],
-  make: (x, y) => ({ type: 'gain', name: nextName('Gain medium'), x, y, angle: 0 }),
+  make: (x, y) => ({ type: 'gain', name: nextName('Gain medium'), x, y, angle: 0, length: 12.7 }),
   norm(e, base) {
     return Object.assign(base, {
       length: Math.max(0.1, num(e.length, 6)),

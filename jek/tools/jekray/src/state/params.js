@@ -10,7 +10,7 @@ import { reachHeld } from '../core/geometry.js';
 import { project } from './project.js';
 import { ccdSettle } from '../parts/ccd.js';
 import { selected } from './elements.js';
-import { isHoused, rotatorOD } from '../core/rotator-housing.js';
+import { isHoused, rotatorLength, rotatorOD } from '../core/rotator-housing.js';
 import { setRoll, setTip, setZ, zOf } from '../engines/trace.js';
 import { applyFibre } from '../engines/fibre-face.js';
 import { gaussFromFan } from '../engines/cavity.js';
@@ -24,6 +24,7 @@ export function getPath(el, path) {
   // a free-space part's place out of the plane: kept only when not the default
   if (path === 'z' || path === 'tip' || path === 'roll') return path === 'z' ? zOf(el) : el[path] || 0;
   if (path === 'trapD') return el.trapR > 0 ? 2 * el.trapR : undefined;      // a particle's diameter, kept as its radius
+  if (path === 'tube' && isHoused(el)) return rotatorLength(el);
   if (path === 'outer' && isHoused(el)) return rotatorOD(el);          // (as it stands: round an aperture set wider than it was)
   let o = el;
   for (const k of path.split('.')) { if (o === null || o === undefined) return undefined; o = o[k]; }
@@ -117,6 +118,7 @@ function setOne(el, path, v) {
     case 'bodyW': v = clamp(v, 5, 3000); break;
     case 'bodyH': v = clamp(v, 5, 3000); el.bodyB = Math.min(el.bodyB, v); break;
     case 'bodyB': v = clamp(v, 0, el.bodyH); break;
+    case 'tube': v = Math.max(4, Math.min(500, v)); break;
     case 'outer': v = Math.max(isHoused(el) ? el.length + 2 : 0.2, v); break;
     case 'lpmm': v = clamp(v, 1, 10000); break;
     case 'eff': case 'tmax': v = clamp(v, 0, 100); break;

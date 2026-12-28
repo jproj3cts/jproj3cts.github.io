@@ -1,3 +1,4 @@
+import { blockPieces } from '../core/part-solids.js';
 import { motionOn, settleLeft, settling } from './motion.js';
 import { shownBeams } from '../engines/travel.js';
 import { particleAz } from '../core/traps.js';
@@ -13,7 +14,7 @@ import { fmtIrr, fmtLine } from '../core/format.js';
 import { MOD_COLOURS } from '../core/modulators.js';
 import { m2Of } from '../core/pulses.js';
 import { beamAt, envelopeSteps, isHigherMode, m2Env, modeM2 } from '../core/beams-hom.js';
-import { RF_METALS, hornLam } from '../core/rf.js';
+import { RF_METALS, DETECTOR_MATERIALS, hornLam } from '../core/rf.js';
 import { deg } from '../core/maths.js';
 import { extraSel, project, selectOne, selectedId, typeLabel } from '../state/project.js';
 import { GAIN_HOSTS } from '../parts/gain.js';
@@ -23,7 +24,7 @@ import { elecSymbol } from './elec.js';
 import { rotatorLength, rotatorOD } from '../core/rotator-housing.js';
 import { laserHoused, laserJacks, laserLabels, laserPieces, laserStand, laserTop, letteringInk, paintLaserWarning } from '../core/laser-housing.js';
 import { DET_HOUSING, detHoused, detJacks, detPowerJack, diodeBarrel } from '../core/det-housing.js';
-import { BASE_SLOT, holderPieces } from '../core/holders.js';
+import { BASE_SLOT, hBox, holderPieces, partHousing } from '../core/holders.js';
 import { PDVA_LABEL, PDVA_MESH } from './pdva-model.js';
 import { isPdva, pdvaPlace } from '../core/pd-model.js';
 import { DIODE_FACE, JACKETS, gainGlow, lookR, bodyFinish, bodyLook, coatLook, metalRgb, shgAlong, spectrumRgb } from '../core/looks.js';
@@ -1041,7 +1042,8 @@ export const V3D = (() => {
       return mix(mix(mix(grHash(i), grHash(i + vec3(1, 0, 0)), f.x), mix(grHash(i + vec3(0, 1, 0)), grHash(i + vec3(1, 1, 0)), f.x), f.y),
                  mix(mix(grHash(i + vec3(0, 0, 1)), grHash(i + vec3(1, 0, 1)), f.x), mix(grHash(i + vec3(0, 1, 1)), grHash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
     }`;
-  const GRAIN = { blast: { cell: 0.09, along: 1, tip: 0.22, mottle: 0.1, rough: 0.12, glint: 1, edge: 0.075 }, ground: { cell: 0.06, along: 0.12, tip: 0.05, mottle: 0.03, rough: 0.12 } };
+  const GRAIN = { blast: { cell: 0.09, along: 1, tip: 0.22, mottle: 0.1, rough: 0.12, glint: 1, edge: 0.075 }, ground: { cell: 0.06, along: 0.12, tip: 0.05, mottle: 0.03, rough: 0.12 },
+    printed: { cell: 0.2, along: 1, tip: 0.44, mottle: 0.05, rough: 0.2, glint: 2.2, edge: 0.09 } };
   function grain(m, kind, axis = 2) {
     const G = GRAIN[kind], f = v => v.toFixed(4), st = [1, 1, 1]; st[axis] = G.along;
     m.customProgramCacheKey = () => 'grain-' + kind + axis;
@@ -1078,7 +1080,7 @@ export const V3D = (() => {
   }
   const mat = {
     // (plain glass is all but clear, seen by its faces' reflections and its edges, glassShine; a colour given is a tint)
-    glass: (c = 0xd4ece8, o = 0.14) => Object.assign(new T.MeshStandardMaterial({ color: col(c), transparent: true, opacity: o, roughness: 0.05, metalness: 0, side: T.DoubleSide, depthWrite: false }), { userData: { glassy: o <= 0.5 } }),
+    glass: (c = 0xd4ece8, o = 0.14) => Object.assign(new T.MeshStandardMaterial({ color: benchLight() && o < 0.3 ? col(c).multiplyScalar(0.55) : col(c), transparent: true, opacity: o, roughness: 0.05, metalness: 0, envMapIntensity: benchLight() ? 0.35 : 1, side: T.DoubleSide, depthWrite: false }), { userData: { glassy: o <= 0.5 } }),
     metal: (c = 0xe6eaee, r = 0.12) => new T.MeshStandardMaterial({ color: col(c), metalness: 0.9, roughness: benchLight() ? Math.max(r, 0.35) : Math.max(r, 0.2), side: T.DoubleSide, envMapIntensity: 1.3 }),   // (a little of it lit as paint, and more of the room: a mirror seen from above showed the room's dark as a grey disc)   // satin on paper: a sharp mirror shows the dark it faces
     body: (c = 0x262b30) => new T.MeshStandardMaterial({ color: paperBody3(c), metalness: 0.35, roughness: benchLight() ? 0.45 : 0.55, side: T.DoubleSide }),
     matte: c => new T.MeshStandardMaterial({ color: col(c), metalness: 0, roughness: 0.8, side: T.DoubleSide }),
@@ -1102,6 +1104,9 @@ export const V3D = (() => {
     oxide: () => new T.MeshPhysicalMaterial({ color: 0x141414, metalness: 0.2, roughness: 0.55, side: T.DoubleSide, envMapIntensity: 1 }),
     // ground stainless steel (a post, an adjuster): bright, its highlights drawn out by the grinding
     steel: axis => grain(new T.MeshPhysicalMaterial({ color: col(0xd2d1cf), metalness: 0.9, roughness: 0.42, anisotropy: 0.3, side: T.DoubleSide, envMapIntensity: 0.85 }), 'ground', axis),
+    // a printed metal part, bare: a grey that shades like stone, coarser in its grain than blasted anodising, a grain here and
+    // there catching the light
+    printed: () => grain(new T.MeshPhysicalMaterial({ color: col(0xa9a8a6), metalness: 0.8, roughness: 0.58, side: T.DoubleSide, envMapIntensity: 0.9 }), 'printed'),
     lamp: c => new T.MeshStandardMaterial({ color: col(c).lerp(new T.Color(0xffffff), 0.5), emissive: col(c), emissiveIntensity: 0.25, roughness: 0.9, metalness: 0, side: T.FrontSide }),
   };
   /* a knob's knurl, worked out in the shader round its axis (y) between y0 and y1: N ridges round it, straight along it (an
@@ -1165,6 +1170,30 @@ export const V3D = (() => {
     if (screw.length) { const Q = Float32Array.from(screw), g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(Q, 3)); g.setAttribute('normal', new T.BufferAttribute(creasedNormals(Q), 3)); out.push(finished(g, Q, Q.length / 9, '#b9c0c6', k)); }
     return out;
   }
+  /* a rotation mount's body or dial (core/holders.js): its marks, the last quarter millimetre in front, apart from the rest.
+     The body's one line is white paint; the dial's scale is drawn afresh on its face as it is engraved on the real one: a
+     line each 2 degrees, a longer one each 10, its angle each 20 */
+  let dialTex = null;
+  function dialPicture() {
+    if (dialTex) return dialTex;
+    const N = 1024, c = document.createElement('canvas'); c.width = c.height = N; const x = c.getContext('2d'), R = N / 2;
+    x.translate(R, R); x.fillStyle = x.strokeStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '600 ' + Math.round(0.094 * R) + 'px Arial, Helvetica, sans-serif';
+    for (let i = 0; i < 180; i++) { x.save(); x.rotate(i * Math.PI / 90); x.lineWidth = 0.008 * R; x.beginPath(); x.moveTo(0, -0.985 * R); x.lineTo(0, -(i % 5 ? 0.925 : 0.895) * R); x.stroke(); if (i % 10 === 0) x.fillText(String(2 * i), 0, -0.815 * R); x.restore(); }
+    dialTex = new T.CanvasTexture(c); dialTex.colorSpace = T.SRGBColorSpace; dialTex.anisotropy = 8; dialTex.userData = { kept: true };
+    return dialTex;
+  }
+  function dialled(P, n, ring) {
+    let hi = -Infinity; for (let i = 0; i < 9 * n; i += 3) hi = Math.max(hi, P[i]);
+    const face = hi - 0.25, body = [], marks = [], out = [];
+    for (let i = 0; i < 9 * n; i += 9) { const far = Math.max(P[i], P[i + 3], P[i + 6]), to = far > face + 0.05 ? marks : body; for (let j = 0; j < 9; j++) to.push(P[i + j]); }
+    const geoOf = L => { const Q = Float32Array.from(L), q = new T.BufferGeometry(); q.setAttribute('position', new T.BufferAttribute(Q, 3)); q.setAttribute('normal', new T.BufferAttribute(creasedNormals(Q, true), 3)); return q; };
+    out.push(mesh(geoOf(body), mat.anodised()));
+    if (!ring) { if (marks.length) out.push(mesh(geoOf(marks), mat.matte(0xf2f2ee))); return out; }
+    let R = 0; for (let i = 0; i < body.length; i += 3) R = Math.max(R, Math.hypot(body[i + 1], body[i + 2]));
+    const d = new T.RingGeometry(0.72 * R, 0.985 * R, 96, 1); d.applyMatrix4(new T.Matrix4().set(0, 0, 1, face + 0.03, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1));   // (its x across the bench, its y up, as read from in front)
+    const m = mesh(d, new T.MeshStandardMaterial({ map: dialPicture(), transparent: true, roughness: 0.8, metalness: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 })); m.castShadow = false;
+    out.push(m); return out;
+  }
   /* an opaque body's triangles (P: their corners, n of them, as geo has them) in the finish its colour is (core/looks.js
      bodyFinish): anodised in its colour, or steel ground along its axis k (-1: its longest side) */
   function finished(geo, P, n, colour, k) {
@@ -1192,6 +1221,38 @@ export const V3D = (() => {
   const brightMetal = () => new T.MeshStandardMaterial({ color: 0xd8dcdf, metalness: 0.9, roughness: 0.22, side: T.DoubleSide });
   // a BNC jack, its foot at (x, y, z) and pointing up, or out of the back: its hex nut, threaded body, bayonet sleeve
   // with its two studs, and down inside the sleeve its PTFE insulator and gold centre pin
+  // triangles as they are, and a turned piece ([x, r] along its outline, back to front), its edges kept as edges
+  const solidOf = (P, m) => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setAttribute('normal', new T.BufferAttribute(creasedNormals(P, true), 3)); return m === 'steel' ? finished(g, P, P.length / 9, '#b9c0c6', 0) : mesh(g, m); };
+  const turned = (pts, m) => { const g = lathe(pts).toNonIndexed(), P = g.getAttribute('position').array; g.dispose(); return solidOf(P, m); };
+  // a socket cap screw's head on a face looking along +x at (x, y, z), rs across
+  const capAt = (x, y, z, rs) => { const G = new T.Group(); G.add(turned([[0, rs], [0.35 * rs, rs], [0.5 * rs, 0.85 * rs], [0.5 * rs, 0]], mat.metal(0xc4c8cc, 0.35)), mesh(new T.CylinderGeometry(0.45 * rs, 0.45 * rs, 0.04, 6).rotateZ(Math.PI / 2).translate(0.5 * rs + 0.02, 0, 0), mat.matte(0x111111))); G.position.set(x, y, z); return G; };
+  // an SMA socket out of a side looking along +y, its flange on it at y
+  const smaAt = (x, y, z) => { const G = new T.Group(), gold = mat.metal(0xd2ab4b, 0.3), out = o => { o.rotateZ(Math.PI / 2); return o; };
+    G.add(out(mesh(boxG(0, 1.4, -4.2, 4.2, -4.2, 4.2), gold)), out(turned([[1.4, 3.1], [2.4, 3.1], ...Array.from({ length: 6 }, (_, i) => [[2.6 + i * 0.8, 2.85], [3 + i * 0.8, 3.15]]).flat(), [7.6, 2.9], [7.6, 2.2], [2, 2.2]], gold)), out(mesh(disc(5.4, 2.1, 4.4), mat.matte(0xeeeae0))), out(mesh(disc(0.4, 0.45, 7.2), gold)));
+    G.position.set(x, y, z); return G; };
+  // a picture round a tube of radius r between x0 and x1, its middle `at` round from the top towards the front (-y): paint(g, w, h) about its middle, in pixels
+  function wrapped(r, x0, x1, at, wide, paint) {
+    const len = x1 - x0, k = Math.min(24, 1024 / Math.max(len, wide)), cv = document.createElement('canvas'); cv.width = Math.max(8, Math.round(len * k)); cv.height = Math.max(8, Math.round(wide * k));
+    const g = cv.getContext('2d'); g.translate(cv.width / 2, cv.height / 2); paint(g, cv.width, cv.height);
+    const tex = new T.CanvasTexture(cv); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 8;
+    const geo = new T.PlaneGeometry(len, wide, 1, 16), p = geo.attributes.position, R1 = r + 0.04;
+    for (let i = 0; i < p.count; i++) { const q = p.getY(i) / r - at; p.setY(i, R1 * Math.sin(q)); p.setZ(i, R1 * Math.cos(q)); }
+    geo.translate((x0 + x1) / 2, 0, 0); geo.computeVertexNormals();
+    const o = new T.Mesh(geo, decal(new T.MeshStandardMaterial({ map: tex, transparent: true, depthWrite: false, roughness: 0.75, metalness: 0 }))); o.receiveShadow = true; o.userData.texs = [tex]; return o;
+  }
+  /* an iris: its black body, thirteen steel leaves closed to radius a, each lying over the next, and the lever that turns
+     them, round as far as they are open */
+  function irisMeshes(b, a) {
+    const n = 13, rb = b - 1.6, P = [], swirl = 1.15, rf = 10, hub = 2 * Math.PI / n, at = (k, u, v) => { const rr = a + (rb - a) * v, th = hub * (k + u) + swirl * Math.pow(v, 0.8); return [0.22 * (0.75 - u), rr * Math.cos(th), rr * Math.sin(th)]; };
+    for (let k = 0; k < n; k++) for (let i = 0; i < 3; i++) for (let j = 0; j < rf; j++) { const p = at(k, i / 2, j / rf), q = at(k, (i + 1) / 2, j / rf), r = at(k, (i + 1) / 2, (j + 1) / rf), s = at(k, i / 2, (j + 1) / rf); P.push(...p, ...q, ...r, ...p, ...r, ...s); }
+    // (the edge of each leaf over the next one, on either side of them)
+    const E = []; for (let k = 0; k < n; k++) for (const [u, x] of [[0, 0.02], [1.5, -0.02]]) for (let j = 0; j < rf; j++) { const p = at(k, u, j / rf), q = at(k, u, (j + 1) / rf), c = (v, d) => { const m = Math.hypot(v[1], v[2]), g = d / m; return [v[0] + x, v[1] - g * v[2], v[2] + g * v[1]]; }, o = Math.min(0.16, 0.05 * b); E.push(...c(p, -o), ...c(p, 0), ...c(q, 0), ...c(p, -o), ...c(q, 0), ...c(q, -o)); }
+    const w = Math.min(2.6, 0.25 * b), leaf = new T.MeshStandardMaterial({ color: 0x3a3b3d, metalness: 0.6, roughness: 0.42, side: T.DoubleSide, envMapIntensity: 0.8 });
+    const body = [[0.4, rb - 0.1], [0.4, rb - 0.7], [0.9, rb - 0.7], [w - 0.4, rb + 0.2], [w, rb + 0.6], [w, b - 0.4], [w - 0.4, b]], back = body.map(([x, r]) => [-x, r]).reverse();
+    const th = (150 - 120 * Math.min(1, a / rb)) * Math.PI / 180, lever = new T.Group();
+    lever.add(turned([[b - 0.5, 0.7], [b + 3.5, 0.7], [b + 3.5, 1.35], [b + 3.8, 1.6], [b + 8.2, 1.6], [b + 8.5, 1.3], [b + 8.5, 0]], 'steel')); lever.applyMatrix4(new T.Matrix4().makeBasis(new T.Vector3(0, Math.cos(th), Math.sin(th)), new T.Vector3(0, -Math.sin(th), Math.cos(th)), new T.Vector3(1, 0, 0)));
+    return [solidOf(Float32Array.from(P), leaf), solidOf(Float32Array.from(E), mat.matte(0x0e0e0f)), turned(back.concat(body), mat.anodised()), lever];
+  }
   function bncJackAt(x, y, z, back) {
     const nickel = mat.metal(0xcfd3d7, 0.3), ptfe = mat.matte(0xe9e6dc), gold = mat.metal(0xd4af37, 0.25), bright = brightMetal();
     const J = new T.Group(), up = (r, a, b, n, open) => { const c = new T.CylinderGeometry(r, r, b - a, n || 32, 1, !!open); c.rotateX(Math.PI / 2); c.translate(0, 0, (a + b) / 2); return c; };
@@ -1234,9 +1295,20 @@ export const V3D = (() => {
   function pdvaModel(el) {
     const G = new T.Group(), put = (g, m, z = 0) => { g.translate(9.7, 0, z); const o = mesh(g, m); G.add(o); return o; };
     const paint = (c, m = 0, r = 0.6) => new T.MeshStandardMaterial({ color: col(c), metalness: m, roughness: r, side: T.DoubleSide });
-    for (const [k, m] of [['body', paint(0x5c6670)], ['lid', paint(0x7d8794)], ['knob', paint(0xffb347)], ['sma', mat.metal(0xd4af37, 0.3)]]) {
+    for (const [k, m] of [['body', mat.printed()], ['lid', mat.printed()], ['knob', paint(0xf5a030, 0, 0.72)], ['sma', mat.metal(0xd4af37, 0.3)]]) {
       const { T: P, N } = pdvaTris(k), g = new T.BufferGeometry();
       g.setAttribute('position', new T.BufferAttribute(P.slice(), 3)); g.setAttribute('normal', new T.BufferAttribute(N.slice(), 3)); G.add(mesh(g, m));
+    }
+    // the four socket screws in its lid, and its SMA's thread, insulator and centre contact
+    for (const [x, y] of [[15, 15], [15, -15], [-22.23, 15], [-22.23, -15]]) {
+      const q = new T.Group(); q.add(mesh(new T.CylinderGeometry(1.18, 1.18, 0.9, 24).rotateX(Math.PI / 2), mat.steel()), mesh(new T.CylinderGeometry(0.6, 0.6, 0.04, 6).rotateX(Math.PI / 2).translate(0, 0, -0.46), mat.matte(0x111214)));
+      q.position.set(x, y, -15.75); G.add(q);
+    }
+    {
+      const q = new T.Group(), gold = mat.metal(0xd4af37, 0.3), end = -36.29;
+      for (let k = 0; k < 8; k++) q.add(turned([[end + 0.7 + k * 0.7, 3.17], [end + 1.05 + k * 0.7, 3.34], [end + 1.4 + k * 0.7, 3.17]], gold));
+      q.add(mesh(disc(0.04, 2.55, end - 0.02), mat.matte(0x3a2f14)), mesh(disc(0.05, 2.05, end - 0.04), mat.matte(0xe9e6dc)), mesh(disc(0.06, 0.62, end - 0.06), gold));
+      q.position.set(0, -6, -8.5); G.add(q);
     }
     // its label, its picture drawn in once the browser has read it
     const cv = document.createElement('canvas'); cv.width = 778; cv.height = 706;
@@ -1251,7 +1323,7 @@ export const V3D = (() => {
     put(new T.CircleGeometry(6.6, 48), mat.matte(0x16181a), 0.3);
     put(new T.CircleGeometry(3.9, 48), gold, 2.6);
     put(new T.BoxGeometry(3.2, 2.8, 0.38), paint(0x8f959c, 0.6, 0.4), 2.79);
-    put(new T.BoxGeometry(2.8, 2.4, 0.02), new T.MeshStandardMaterial({ color: col(DIODE_FACE.si), metalness: 0.55, roughness: 0.16 }), 2.99);
+    put(new T.BoxGeometry(2.8, 2.4, 0.02), new T.MeshStandardMaterial({ color: col(DIODE_FACE.si).lerp(col(0x1c2030), 0.6), metalness: 0.55, roughness: 0.16 }), 2.99);
     put(new T.CircleGeometry(2.95, 48), mat.glass(0xffffff, 0.1), 4.2);
     const o = pdvaPlace(el, 0, 0, 0), ax = (...p) => { const q = pdvaPlace(el, ...p); return new T.Vector3(q[0] - o[0], q[1] - o[1], q[2] - o[2]); };
     G.matrixAutoUpdate = false; G.matrix.makeBasis(ax(1, 0, 0), ax(0, 1, 0), ax(0, 0, 1)).setPosition(o[0], o[1], o[2]);
@@ -2942,26 +3014,44 @@ export const V3D = (() => {
           return g;
         }
         // its emitting face glowing; behind it a laser module (a tube, as one is held in a V-clamp), a chip's die, or nothing
-        if (!none) add(mesh(disc(len, hw, -len / 2), chip ? mat.oxide() : mat.anodised()));
+        if (chip) add(mesh(disc(len, hw, -len / 2), mat.oxide()));
+        else if (!none && (hw < 2 || len < 12)) add(mesh(disc(len, hw, -len / 2), mat.anodised()));
+        else if (!none) {
+          // a module as they are sold: a brushed steel tube, its ends turned, a black cap round the window in front and the cable's sleeve behind
+          const e = 0.06 * hw, a = Math.min(0.72 * hw, Math.max(el.width / 2 + 0.4, 0.3 * hw)), c = 0.8 * hw, gr = 0.05 * hw, gx = -len + 0.35 * hw;
+          add(turned([[-len, 0.3 * hw], [-len, hw - e], [-len + e, hw], [gx, hw], [gx + gr, hw - gr], [gx + 3 * gr, hw - gr], [gx + 4 * gr, hw], [-e, hw], [0, hw - e], [0, c]], 'steel'),
+            turned([[0, c], [-0.4, c], [-0.4, a + 0.5], [-0.8, a], [-2.4, a]], mat.anodised()), mesh(disc(0.05, a, -2.4), mat.matte(0x08080a)),
+            turned([[-len - 0.75 * hw, 0], [-len - 0.75 * hw, 0.14 * hw], [-len - 0.7 * hw, 0.18 * hw], [-len, 0.3 * hw]], mat.matte(0x161616)));
+          const nm = Math.round(el.wavelength || 0), wide = 1.1 * hw, l0 = -0.46 * len, l1 = -0.08 * len;
+          if (nm > 0) add(wrapped(hw, l0, l1, 0.75, wide, (g, w, h) => { g.fillStyle = 'rgba(30,30,32,0.85)'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '600 ' + Math.round(0.42 * h) + 'px Arial, Helvetica, sans-serif'; g.fillText(nm + ' nm', 0, 0, 0.9 * w); }));
+        }
         add(mesh(disc(chip || none ? 0.15 : 0.6, Math.max(chip || none ? 0.15 : 0.6, el.width / 2), chip || none ? 0.075 : 0.3), Object.assign(mat.glow(el.colour || '#ff3030'), { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 })));      // (nearer than the module's face just behind it, however far off or slanted it is seen: a wide one flickered)
         return g;
       }
       case 'ccd': {
-        // the chip on its carrier
-        const hw = ccdWidth(el) / 2, hz = ccdHeight(el) / 2;
-        add(mesh(boxG(-1.6, -0.3, -hw - 1.5, hw + 1.5, -hz - 1.5, hz + 1.5), mat.anodised()), mesh(boxG(-0.3, 0, -hw, hw, -hz, hz), mat.matte(0x4a5a86)), ccdFace(el, hw, hz));
+        // the chip in the front of the camera's body: a black block, its chip in a frame between four screws, its socket behind
+        const hw = ccdWidth(el) / 2, hz = ccdHeight(el) / 2, [x0, x1, y0, y1, z0, z1] = partHousing(el), rf = Math.min(y1, z1) - 0.8;
+        add(solidOf(hBox(x0, x1, y0, y1, z0, z1, 1.2), mat.anodised()));
+        if (Math.hypot(hw, hz) + 1 < rf) { const ri = Math.hypot(hw, hz) + 0.8, w = Math.min(0.9, (rf - ri) / 3); add(turned([[x1, rf], [x1 + 0.2, rf - 0.2], [x1 + 0.2, ri], [x1, ri]], mat.anodised()), turned([[x1 + 0.2, ri + w], [x1 + 0.26, ri + w], [x1 + 0.26, ri], [x1, ri]], 'steel')); }
+        for (const a of [-1, 1]) for (const b of [-1, 1]) add(mesh(disc(0.1, 1, x1 + 0.05).translate(0, a * (y1 - 2.2), b * (z1 - 2.2)), mat.metal(0xc4c8cc, 0.35)), mesh(boxG(x1 + 0.1, x1 + 0.13, -0.7, 0.7, -0.15, 0.15).translate(0, a * (y1 - 2.2), b * (z1 - 2.2)), mat.matte(0x111111)));
+        add(mesh(boxG(-0.32, -0.25, -hw - 1, hw + 1, -hz - 1, hz + 1), mat.matte(0x17181a)), mesh(boxG(-0.3, 0, -hw, hw, -hz, hz), mat.matte(0x4a5a86)), ccdFace(el, hw, hz));
+        add(mesh(boxG(x0 - 0.6, x0 + 0.2, -4.5, 4.5, -1.6, 1.6), mat.metal(0xb9bdc1, 0.35)), mesh(boxG(x0 - 0.65, x0 - 0.55, -3.9, 3.9, -1.1, 1.1), mat.matte(0x0c0c0c)));
         return g;
       }
       case 'spectrometer': {
         // its body behind the face, and the entrance on it: a slit (drawn at least half a millimetre wide) or a fibre's core
         const hw = SPEC_W / 2, e = Math.max(0.25, (el.entrance === 'fibre' ? el.core : el.slit) / 2000);
-        add(mesh(boxG(-SPEC_L, 0, -hw, hw, -hw, hw), mat.anodised()));
+        add(solidOf(hBox(-SPEC_L, 0, -hw, hw, -hw, hw, 1.4), mat.anodised()));
+        // its lid, let into the top and held by four screws; what light goes in by, in a plate on the front
+        add(solidOf(hBox(-SPEC_L + 3, -3, -hw + 3, hw - 3, hw - 0.5, hw + 0.5, 0.3), mat.anodised()));
+        for (const a of [-SPEC_L + 6, -6]) for (const b of [-1, 1]) { const c = capAt(0, 0, 0, 1.3); c.rotation.y = -Math.PI / 2; c.position.set(a, b * (hw - 6), hw + 0.5); add(c); }
+        if (e < 3) add(turned([[0, 4.6], [0.12, 4.5], [0.12, 0]], 'steel'), mesh(boxG(0.1, 0.16, -Math.max(0.5, e + 0.3), Math.max(0.5, e + 0.3), -Math.min(3.6, el.entrance === 'fibre' ? e + 0.3 : el.slitH / 2 + 0.4), Math.min(3.6, el.entrance === 'fibre' ? e + 0.3 : el.slitH / 2 + 0.4)), mat.matte(0x101010)));
         add(mesh(el.entrance === 'fibre' ? disc(0.3, e, 0.15) : boxG(0, 0.3, -e, e, -el.slitH / 2, el.slitH / 2), mat.glow('#3f9a63')));
         return g;
       }
       case 'detector': {
         // its chip: a silicon diode's blue-violet film; any other a dark polished grey
-        const chip = new T.MeshStandardMaterial({ color: col(DIODE_FACE[el.material] || '#34373c'), metalness: 0.55, roughness: 0.16, side: T.DoubleSide });
+        const chip = new T.MeshStandardMaterial({ color: col(DIODE_FACE[el.material] || '#34373c').lerp(col(0x1c2030), 0.6), metalness: 0.55, roughness: 0.16, side: T.DoubleSide });
         const black = mat.anodised(), nickel = mat.metal(0xcfd3d7, 0.28), gold = mat.metal(0xd4af37, 0.25), z0 = zOf(el), level = !el.tip && !el.roll;
         // its hardware, when it has no stock holder of its own (one is a group of bodies beside it): the post, post holder
         // and base the stock holder gives it (core/holders.js: under a housing's middle, or a bare diode's lens mount and
@@ -2983,30 +3073,36 @@ export const V3D = (() => {
         if (detHoused(el)) {
           // an amplified photodetector (core/det-housing.js, as the trace meets it): a black anodised box with its corners
           // rounded, the diode behind an SM1-threaded bore in its front; its outputs, power, gain switch and LED on it
-          const D = DET_HOUSING, x0 = D.front - D.d, zt = D.top, zbot = D.top - D.h, rb = Math.max(D.bore, Lr), xb = -3.4, rc = 3;
+          const D = DET_HOUSING, x0 = D.front - D.d, zt = D.top, zbot = D.top - D.h, rb = Math.max(D.bore, Lr), xb = -3.4, rc = 5;
           // the box's outline across it (y, z), corners rounded, drawn out along its depth (x): solid behind the diode's can,
           // and in front of it a plate with the bore through it, so the diode shows down the bore
           const outline = (i = 0) => { const s = new T.Shape(), a = -D.w / 2 + i, b = D.w / 2 - i, lo = zbot + i, hi = zt - i;
             s.moveTo(a + rc, lo); s.lineTo(b - rc, lo); s.quadraticCurveTo(b, lo, b, lo + rc); s.lineTo(b, hi - rc); s.quadraticCurveTo(b, hi, b - rc, hi);
             s.lineTo(a + rc, hi); s.quadraticCurveTo(a, hi, a, hi - rc); s.lineTo(a, lo + rc); s.quadraticCurveTo(a, lo, a + rc, lo); return s; };
-          const along = (s, xa, xz) => { const e = new T.ExtrudeGeometry(s, { depth: xz - xa, bevelEnabled: false, curveSegments: 40 }); e.applyMatrix4(new T.Matrix4().set(0, 0, 1, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1)); e.translate(xa, 0, 0); return e; };
+          // (each edge broken by e, so it catches the light)
+          const e = 0.9, along = (q, xa, xz) => { const E = new T.ExtrudeGeometry(q, { depth: xz - xa - 2 * e, bevelEnabled: true, bevelThickness: e, bevelSize: e, bevelOffset: -e, bevelSegments: 4, curveSegments: 40 }); E.applyMatrix4(ACROSS()); E.translate(xa + e, 0, 0); return E; };
           const plate = outline(), hole = new T.Path(); hole.absarc(0, 0, rb, 0, 2 * Math.PI, true); plate.holes.push(hole);
-          add(mesh(along(outline(), x0, xb), black), mesh(along(plate, xb, D.front), black), mesh(disc(0.05, rb, xb + 0.03), mat.matte(0x101214)));
+          add(solidOf(along(outline(), x0, xb).getAttribute('position').array, black), solidOf(along(plate, x0 + 2, D.front).getAttribute('position').array, black), mesh(disc(0.05, rb + e, xb + 0.03), mat.matte(0x101214)));
           // the bore's thread: fine rings down it
-          for (let k = 0; k < 6; k++) add(mesh(lathe([[D.front - 0.5 - k * 0.55, rb + 0.05], [D.front - 0.25 - k * 0.55, rb - 0.35], [D.front - k * 0.55, rb + 0.05]]), black));
-          // the front: a satin face plate inset on it, held by four screws at its corners
-          const satin = grain(new T.MeshPhysicalMaterial({ color: benchLight() ? 0x1c2024 : 0x1a1d21, metalness: 0, roughness: 0.65, clearcoat: 0.3, clearcoatRoughness: 0.4 }), 'blast');
-          const fp = outline(1.5), fh = new T.Path(); fh.absarc(0, 0, rb + 1.2, 0, 2 * Math.PI, true); fp.holes.push(fh);
-          add(mesh(along(fp, D.front, D.front + 0.35), satin));
-          for (const [sy, sz] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) {
-            const y = sy * (D.w / 2 - 4.5), z = sz > 0 ? zt - 4.5 : zbot + 4.5;
-            add(mesh(disc(0.5, 1.4, D.front + 0.6).translate(0, y, z), nickel), mesh(boxG(D.front + 0.82, D.front + 0.9, -0.9, 0.9, -0.2, 0.2).translate(0, y, z), mat.matte(0x15171a)));
-          }
+          for (let k = 0; k < 6; k++) add(turned([[D.front - 0.5 - k * 0.55 - e, rb + 0.05], [D.front - 0.25 - k * 0.55 - e, rb - 0.35], [D.front - k * 0.55 - e, rb + 0.05]], black));
+          // its front, printed in white: a line round it, what it is, and a mark at each side of the bore
+          const cv = document.createElement('canvas'), k = 16; cv.width = D.w * k; cv.height = D.h * k;
+          const c = cv.getContext('2d'), at = (y, z) => [(y + D.w / 2) * k, (zt - z) * k], ink = '#e8eaeb';
+          c.strokeStyle = c.fillStyle = ink; c.lineWidth = 0.35 * k; c.lineJoin = 'round';
+          { const [a, b] = at(-D.w / 2 + 3, zt - 3), w = (D.w - 6) * k, h = (D.h - 6) * k, q = 3 * k; c.beginPath(); c.moveTo(a + q, b); c.arcTo(a + w, b, a + w, b + h, q); c.arcTo(a + w, b + h, a, b + h, q); c.arcTo(a, b + h, a, b, q); c.arcTo(a, b, a + w, b, q); c.closePath(); c.stroke(); }
+          for (let m = 0; m < 4; m++) { const t = m * Math.PI / 2, u = [Math.cos(t), Math.sin(t)]; c.beginPath(); c.moveTo(...at(u[0] * (rb + 1.8), u[1] * (rb + 1.8))); c.lineTo(...at(u[0] * (rb + 3.4), u[1] * (rb + 3.4))); c.stroke(); }
+          c.textAlign = 'center'; c.textBaseline = 'middle';
+          const say = (t, z, mm, w) => { c.font = w + ' ' + mm * k + 'px Arial, sans-serif'; c.fillText(t, ...at(0, z), (D.w - 12) * k); };
+          say(el.qpd ? 'Quadrant detector' : 'Amplified detector', zbot + 16, 4, 600);
+          if (el.material !== 'custom') say((DETECTOR_MATERIALS[el.material] || {}).name || '', zbot + 10, 3, 400);
+          const tx = new T.CanvasTexture(cv); tx.colorSpace = T.SRGBColorSpace; tx.anisotropy = 8;
+          const face = new T.Mesh(new T.PlaneGeometry(D.w, D.h).translate(0, (zt + zbot) / 2, 0).applyMatrix4(ACROSS()).translate(D.front + 0.03, 0, 0), decal(new T.MeshStandardMaterial({ map: tx, transparent: true, depthWrite: false, roughness: 0.7, metalness: 0 })));
+          face.receiveShadow = true; face.userData.texs = [tx]; add(face);
           // the diode in its can, set back in the bore
           add(mesh(chipOf(), chip));
           // (a QPD's gap between its quarters: a dark cross on the chip, at least a line to see)
           if (el.qpd) { const gw = Math.max(el.gap / 2, 0.08), dark = mat.matte(0x15181b); add(mesh(boxG(-0.05, 0.03, -L, L, -gw, gw), dark), mesh(boxG(-0.05, 0.03, -gw, gw, -L, L), dark)); }
-          add(mesh(lathe([[-3.2, Math.max(Lr + 1.6, 3)], [-3.2, 4.6], [-0.1, 4.6], [-0.1, Math.max(Lr + 1.6, 3)]]), nickel));
+          add(mesh(lathe([[-3.2, Math.max(Lr + 1.6, 3)], [-3.2, 4.6], [-0.1, 4.6], [-0.1, Math.max(Lr + 1.6, 3)]]), mat.metal(0xd9b45a, 0.35)));
           const bright = brightMetal();
           for (const [jx, jy, jz, back] of detJacks(el)) add(bncJackAt(jx, jy, jz, back));   // (a QPD's three on its back: X, Y and the sum)
           // its power socket: a round three-pin connector, the pins in a dark insert
@@ -3043,10 +3139,12 @@ export const V3D = (() => {
         return g;
       }
       case 'fibre': {
-        // a bare tip's ferrule, or a collimator's barrel with its lens glinting at the face
-        const r = Math.max(L, 1.25), len = el.coll > 0 ? Math.max(el.coll * 1.4, 10) : 10;
-        add(mesh(disc(len, r, -len / 2), mat.metal(0xcfd8dc, 0.3)));
-        if (el.coll > 0) add(mesh(disc(0.6, r * 0.85, 0.05), mat.glass(0x8fd3e8, 0.4)));
+        // a bare tip's white ceramic ferrule, or a collimator's steel barrel, its lens set in the front of it
+        const r = el.coll > 0 ? L + 2.5 : Math.max(L, 1.25), len = el.coll > 0 ? Math.max(el.coll * 1.4, 10) : 10;
+        if (el.coll > 0) add(turned([[-len, 0], [-len, r - 0.8], [-len + 0.8, r], [-0.62 * len, r], [-0.62 * len + 0.4, r - 0.4], [-0.5 * len, r - 0.4], [-0.5 * len + 0.4, r], [-0.4, r], [0, r - 0.4], [0, L + 0.6], [-0.5, L + 0.1], [-1.4, L + 0.1]], 'steel'), mesh(disc(0.05, L + 0.1, -1.45), mat.matte(0x101214)), mesh(disc(0.8, L, -0.5), mat.glass(0xcfe6e2, 0.22)));
+        else add(turned([[-len, 0], [-len, r], [-0.3, r], [0, r - 0.3], [0, 0]], mat.matte(0xe9e7e1)));
+        // the black boot its fibre comes out of the back by
+        add(turned([[-len - 9, 0.6], [-len - 9, 1.1], [-len - 3, 1.9], [-len, 2.1], [-len, 0]].map(([x, q]) => [x, Math.min(q, r)]), mat.matte(0x1b1c1e)));
         // (its fibre is laid from the back of the ferrule, along its route: see wires)
         add(mesh(disc(0.3, Math.max(0.3, el.core * 5e-4), 0.15), mat.glow('#ffb347')));
         return g;
@@ -3054,10 +3152,10 @@ export const V3D = (() => {
       case 'waveplate': case 'polariser': {
         if (el.mod) { add(mesh(disc(1.5, L), mat.glass(parseInt(MOD_COLOURS[el.mod.colour || 'grey'].slice(1), 16), 0.45))); return g; }   // a mod's polarisation plate
         const pol = el.type === 'polariser';
-        add(mesh(disc(pol ? 2.5 : 1.5, L), mat.glass(pol ? 0xb79bff : 0x73b9ca, pol ? 0.45 : 0.35)));
+        add(mesh(disc(pol ? 2.5 : 1.5, L), mat.glass(pol ? 0x55585e : 0xd3e4e8, pol ? 0.5 : 0.18)));
         // the axis across the face: p along the bench, s up
         const a = (el.axis || 0) * deg, bar = boxG(-0.1, 0.1, -L * 0.9, L * 0.9, -0.25, 0.25); bar.rotateX(a); bar.translate(pol ? 1.35 : 0.85, 0, 0);
-        add(mesh(bar, mat.matte(pol ? 0x6b4fd0 : 0x2f7d8f)));
+        add(mesh(bar, mat.matte(pol ? 0xe6e6e2 : 0x2f7d8f)));
         return g;
       }
       case 'filter': {
@@ -3069,7 +3167,7 @@ export const V3D = (() => {
         return g;
       }
       case 'mask': if (el.grin) { const Dg = grinDesign(el.grin, el.length); add(mesh(disc(isFinite(Dg.tTot) ? Dg.tTot : 2, L), mat.glass(0xf2f2ec, 0.55))); return g; }
-        add(mesh(disc(1.5, L), mat.glass(el.mod ? parseInt(MOD_COLOURS[el.mod.colour || 'grey'].slice(1), 16) : 0xd8b35a, 0.45))); return g;
+        add(mesh(disc(1.5, L), mat.glass(el.mod ? parseInt(MOD_COLOURS[el.mod.colour || 'grey'].slice(1), 16) : 0xd9d2c0, 0.3))); return g;
       case 'gain': {
         // pumped, it fluoresces across its line: the more gain a pass, the brighter. Only the part of the line the eye sees
         // shows (Ti:sapphire's red wing; Nd:YAG's 1064 nm none at all), in its colour (core/looks.js gainGlow)
@@ -3080,15 +3178,19 @@ export const V3D = (() => {
       }
       case 'faraday': case 'isolator': {
         // (its housing a tube, its crystal in the bore)
-        const R = rotatorOD(el) / 2, t = rotatorLength(el), s = shapeOf(circle(R)); s.holes.push(circle(L));
-        add(mesh(plateShape(s, t), mat.metal(0xff9f6b, 0.35))); add(mesh(disc(t * 0.6, L), mat.glass(0x9fd8a0, 0.35)));
-        const cone = new T.ConeGeometry(1.6, 4, 16); cone.rotateZ(-Math.PI / 2); cone.translate(0, 0, R + 3);
-        add(mesh(cone, mat.matte(0xff9f6b)));
+        const R = rotatorOD(el) / 2, t = rotatorLength(el);
+        // (black, its ends turned: a rotator's of steel, an isolator's the two polarisers' own rings; the way it lets light by in white on it)
+        const h = t / 2, e = Math.min(0.6, 0.08 * R), w = Math.min(0.24 * t, 5), iso = el.type === 'isolator', gr = Math.min(0.5, 0.05 * R);
+        add(turned([[-h + w, L], [-h + w, R - gr], [-h + w + 0.5, R], [h - w - 0.5, R], [h - w, R - gr], [h - w, L]], mat.anodised()));
+        for (const k of [-1, 1]) add(turned([[k * (h - w), R - gr], [k * (h - w + 0.4), R - gr], [k * (h - w + 0.6), R], [k * (h - e), R], [k * h, R - e], [k * h, L + e], [k * (h - e), L], [k * (h - w), L]], iso ? mat.anodised() : 'steel'));
+        add(turned([[-h + w, L], [h - w, L]], mat.matte(0x101010)), mesh(disc(t * 0.6, L), mat.glass(0xdfeedd, 0.2)));
+        add(wrapped(R, -h + w + 0.6, h - w - 0.6, 0.7, 0.9 * R, (c, x, y) => { const q = 0.42 * x, v = 0.09 * y, b = Math.min(0.28 * y, 0.5 * q); c.fillStyle = '#f2f2ee'; c.beginPath(); c.moveTo(-q, -v); c.lineTo(q - 1.4 * b, -v); c.lineTo(q - 1.4 * b, -b); c.lineTo(q, 0); c.lineTo(q - 1.4 * b, b); c.lineTo(q - 1.4 * b, v); c.lineTo(-q, v); c.fill(); }));
         return g;
       }
       case 'stop': {
         const b = el.outer / 2, o = el.offset || 0, m = mat.anodised();
-        if (el.shape === 'round') { const s = shapeOf(circle(b)); s.holes.push(circle(el.aperture / 2, o)); add(mesh(plateShape(s, 1.5), m)); }
+        if (el.shape === 'round' && !o && b - el.aperture / 2 > 3 && b > 6) add(...irisMeshes(b, el.aperture / 2));
+        else if (el.shape === 'round') { const s = shapeOf(circle(b)); s.holes.push(circle(el.aperture / 2, o)); add(mesh(plateShape(s, 1.5), m)); }
         else if (el.shape === 'disc') add(mesh(plateShape(shapeOf(circle(el.aperture / 2, o)), 1.5), m));
         else if (el.height > 0) {
           // a plate with openings where the blades leave a gap, as tall as the slit
@@ -3097,6 +3199,25 @@ export const V3D = (() => {
           if (b > y + 1e-6) s.holes.push(rectP(y, b, -hz, hz));
           add(mesh(plateShape(s, 1.5), m));
         } else for (const [lo, hi] of stopBlades(el)) add(mesh(boxG(-0.75, 0.75, lo, hi, -b, b), m));
+        return g;
+      }
+      case 'block': {
+        // a stack of blackened blades, their edges the way the light comes, between two black plates: the solids the trace meets
+        // (core/part-solids.js), the blades' edges and the plate's lettering drawn on them
+        const { blades, ends, plates, rivets, screw } = blockPieces(el), X = el.depth / 2, Y = el.length / 2, Z = el.height / 2, y1 = 0.86 * Y, x1 = X - Math.min(2, 0.2 * X), top = Z + 1.2;
+        add(solidOf(blades, new T.MeshStandardMaterial({ color: 0x020203, roughness: 1, metalness: 0, envMapIntensity: 0.35, side: T.DoubleSide })), solidOf(ends, 'steel'), solidOf(plates, mat.anodised()), solidOf(rivets, 'steel'), solidOf(screw, mat.anodised()));
+        const n = Math.max(4, Math.min(60, Math.round(2 * Z / 0.5))), E = [], B = [];
+        for (let k = 1; k < n; k++) { const z = -Z + 2 * Z * k / n; for (const q of [1, -1]) { E.push(q * (X + 0.03), -y1, z, q * (X + 0.03), y1, z); B.push(-x1, q * (Y + 0.03), z, x1, q * (Y + 0.03), z); for (const w of [1, -1]) B.push(w * (x1 + 0.03), q * y1, z, w * (x1 + 0.03), q * Y, z); } }
+        const lines = (P, c, o) => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); const m = new T.LineSegments(g, new T.LineBasicMaterial({ color: col(c), transparent: true, opacity: o })); m.raycast = () => {}; return m; };
+        add(lines(E, 0x3a3d41, 0.22), lines(B, 0x2a2c2f, 0.5));
+        const rs = Math.min(4.5, 0.8 * X);
+        add(mesh(new T.CylinderGeometry(0.5 * rs, 0.5 * rs, 0.04, 6).rotateX(Math.PI / 2).translate(0, 0, top + 4.02), mat.matte(0x0b0c0d)));
+        // its warning, along the front edge of the plate
+        const cv = document.createElement('canvas'); cv.width = 512; cv.height = 64;
+        const c = cv.getContext('2d'); c.fillStyle = '#e9ebec'; c.font = '600 40px Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('CAUTION: MAY BE HOT', 256, 34);
+        const tx = new T.CanvasTexture(cv); tx.anisotropy = 8; if ('colorSpace' in tx) tx.colorSpace = T.SRGBColorSpace;
+        const w = Math.min(1.5 * Y, 10 * (X - 0.5)), pl = new T.PlaneGeometry(w, w / 8); pl.rotateZ(Math.PI / 2); pl.translate(X + 0.6 - w / 16 - 0.3, 0, top + 0.05);
+        const words = new T.Mesh(pl, new T.MeshStandardMaterial({ map: tx, transparent: true, roughness: 0.7, metalness: 0, depthWrite: false })); words.userData.texs = [tx]; words.raycast = () => {}; add(words);
         return g;
       }
       case 'cube': {
@@ -3123,31 +3244,40 @@ export const V3D = (() => {
         // an opaque one, imported or a stock holder's piece; ground along a stock piece's z, an imported one's longest side
         // (a stock holder's knob, in the colour it comes in, as a knob is made; its screw steel)
         if (el.stock && KNOB_PIECES.has(el.stock.piece) && KNOB_COLOURS.has(el.colour)) { geo.dispose(); add(...knobbed(P, M.n, !!el.stock.adj)); return g; }
+        // (a rotation mount's scale and the line it is read against, raised a hair in the file, are white; the scale's figures drawn on the dial)
+        const dial = el.stock && el.stock.style === 'turn' && (el.stock.piece === 'ring' || el.stock.piece === 'mount') && el.stock.kind === 'ring' ? dialled(P, M.n, el.stock.piece === 'ring') : null;
+        if (dial) { add(...dial); return g; }
         add(finished(geo, P, M.n, el.colour || '#8a8f96', el.stock ? 2 : -1));
         // (a post holder's base: the screw through its slot)
         const S = el.stock;
         if (S && S.piece === 'base' && S.axis && S.at && typeof S.zabs === 'number') add(baseScrew(S.axis[0] - S.at[0], S.axis[1] + BASE_SLOT.off - S.at[1], BASE_SLOT.top - S.zabs));
         return g;
       }
-      case 'crystal': { const G = crystalGeom(el), hz = 2 * Math.max(...G.outline.map(p => Math.abs(p[1]))); add(mesh(upright(G.outline, hz), mat.glass(0xb79bff, 0.3))); return g; }
+      case 'crystal': { const G = crystalGeom(el), hz = 2 * Math.max(...G.outline.map(p => Math.abs(p[1]))); add(mesh(upright(G.outline, hz), mat.glass(0xece9f2, 0.2))); return g; }
       case 'grating': {
         const refl = el.mode === 'reflect';
-        add(mesh(boxG(refl ? -6 : -1.5, 0, -L, L, -L, L), refl ? mat.metal(0xb7a2e6, 0.25) : mat.glass(0xc9a6ff, 0.35)));
+        add(mesh(boxG(refl ? -6 : -1.5, 0, -L, L, -L, L), refl ? mat.ground() : mat.glass(0xe4e9ea, 0.2)));
         // its ruled face: the room's light spread into colours by its own lines (grooves up and down, so along the bench)
         add(sheenFace(L, L, 0.02, { n: [2 * L * el.lpmm, 1], pitch: [1e6 / el.lpmm, 0], base: refl ? [0.42, 0.43, 0.47] : [0, 0, 0], cell: refl ? [0.55, 0.56, 0.6] : [0, 0, 0], two: !refl, glass: !refl, gain: refl ? 0.45 : 0.3 }));
         return g;
       }
-      case 'aom': add(mesh(boxG(-4, 4, -L, L, -L * 0.6, L * 0.6), mat.glass(0x9ad0ff, 0.35)), mesh(boxG(-3, 3, L, L + 3, -L * 0.6, L * 0.6), mat.metal(0x8fb8e0, 0.3))); return g;
-      case 'eom': {
-        const hz = Math.max(1.5, L * 0.5);
-        add(mesh(boxG(-6, 6, -L, L, -hz, hz), mat.glass(0xc6a8ff, 0.35)), mesh(boxG(-6, 6, -L, L, hz, hz + 0.6), mat.metal(0xe8c547, 0.3)), mesh(boxG(-6, 6, -L, L, -hz - 0.6, -hz), mat.metal(0xe8c547, 0.3)));
+      case 'aom': case 'eom': {
+        // its crystal in a black housing open where the light goes, its drive's socket at one side
+        const eo = el.type === 'eom', hz = eo ? Math.max(1.5, L * 0.5) : L * 0.6, [x0, x1, y0, y1, z0, z1] = partHousing(el), t = x1 - x0;
+        const s = shapeOf(rectP(y0 + 0.5, y1 - 0.5, z0 + 0.5, z1 - 0.5)); s.holes.push(rectP(-L - 0.3, L + 0.3, -hz - 0.3, hz + 0.3));
+        const shell = new T.ExtrudeGeometry(s, { depth: t - 1, bevelEnabled: true, bevelThickness: 0.5, bevelSize: 0.5, bevelSegments: 3 }); shell.translate(0, 0, x0 + 0.5); shell.applyMatrix4(ACROSS()); add(mesh(shell, mat.anodised()));
+        const c = eo ? 6 : 4; add(mesh(boxG(-c, c, -L, L, -hz, hz), mat.glass(eo ? 0xeceff0 : 0xf3efdb, 0.2)));
+        if (eo) add(mesh(boxG(-c, c, -L, L, hz, hz + 0.25), mat.metal(0xe0b84a, 0.3)), mesh(boxG(-c, c, -L, L, -hz - 0.25, -hz), mat.metal(0xe0b84a, 0.3)));
+        else add(mesh(boxG(-3, 3, L, L + 0.28, -hz, hz), mat.metal(0xe0b84a, 0.3)));
+        add(smaAt(0, y1, 0));
+        for (const a of [y0 + 1.5, y1 - 1.5]) for (const b of [z0 + 1.5, z1 - 1.5]) add(capAt(x1, a, b, 0.8));
         return g;
       }
       case 'cell': {
         const H = el.cellLen / 2, tube = new T.CylinderGeometry(L, L, 2 * H, 48, 1, true); tube.rotateZ(-Math.PI / 2);
-        add(mesh(tube, mat.glass(0xd6c4f2, 0.16)), mesh(disc(1.2, L, -H), mat.glass(0x73b9ca, 0.4)), mesh(disc(1.2, L, H), mat.glass(0x73b9ca, 0.4)));
+        add(mesh(tube, mat.glass(0x6c7f86, 0.09)), mesh(disc(1.2, L, -H), mat.glass(0x6f8a90, 0.13)), mesh(disc(1.2, L, H), mat.glass(0x6f8a90, 0.13)));
         const stem = new T.CylinderGeometry(2.5, 2.5, Math.min(8, L * 0.5), 24); stem.rotateX(Math.PI / 2); stem.translate(0, 0, L + Math.min(8, L * 0.5) / 2);   // its stem up, where the metal sits
-        add(mesh(stem, mat.glass(0xc79bff, 0.35)));
+        add(mesh(stem, mat.glass(0xe9e8ef, 0.25)));
         return g;
       }
       case 'nlc': { const H = el.nlLen / 2, hz = Math.max(0.5, L * 0.3); add(mesh(boxG(-H, H, -L, L, -hz, hz), mat.glass(0xdcebe6, 0.2))); return g; }   // lithium niobate and KTP are clear: the light in it shows
@@ -4109,7 +4239,7 @@ export const V3D = (() => {
     const L = [];
     G.traverse(o => { if (o.isMesh && o.material && o.material.userData && o.material.userData.glassy) L.push(o); });
     for (const o of L) {
-      const sh = new T.Mesh(o.geometry, new T.MeshStandardMaterial({ color: 0x000000, metalness: 0, roughness: 0.02, transparent: true, blending: T.AdditiveBlending, depthWrite: false, envMapIntensity: 0.1 }));
+      const sh = new T.Mesh(o.geometry, new T.MeshStandardMaterial({ color: 0x000000, metalness: 0, roughness: 0.02, transparent: true, blending: T.AdditiveBlending, depthWrite: false, envMapIntensity: benchLight() ? 0.01 : 0.1 }));
       const e = new T.LineSegments(new T.EdgesGeometry(o.geometry, 40), new T.LineBasicMaterial({ color: benchLight() ? 0x5f8088 : 0xd8f0ee, transparent: true, opacity: 0.5, depthWrite: false }));
       sh.userData.shine = true; sh.renderOrder = 3; e.raycast = () => {};
       o.add(sh, e);

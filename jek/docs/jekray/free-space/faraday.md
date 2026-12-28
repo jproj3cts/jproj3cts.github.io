@@ -25,7 +25,7 @@ So light that crosses a 45° rotator, reflects from a mirror and crosses back co
 
 The crystal sits in the bore of a magnet, a black tube from the **Aperture** out to the **Outer diameter**. The tube is an opaque solid, met by the light as an [imported object](/jek/docs/jekray/free-space/stl/) is: rays stop on its ends, its bore and its barrel, and a Gaussian beam or the diffracted field is cut to the aperture at the end it meets first. So a beam wider than the aperture loses what falls outside it, and an isolator built from a rotator and two polarisers lets none of that light round. Light beyond the outer diameter goes past.
 
-A new rotator's outer diameter is twice its aperture, or 10 mm more than it if that is larger, and one from an older file is given the same. It is never less than 2 mm more than the aperture. The tube is 8 mm long, or 0.7 of the aperture if that is longer.
+A new rotator has a 5 mm aperture in a tube 25.4 mm across and 25 mm long; set the length with **Housing length**. The outer diameter is never less than 2 mm more than the aperture. In a file with neither, it is twice the aperture, or 10 mm more than it if that is larger, and the tube is 8 mm long, or 0.7 of the aperture if that is longer.
 
 ## Turned about the beam
 

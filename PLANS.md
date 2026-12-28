@@ -18,10 +18,11 @@ How to keep it:
 - **The 3D look and less on screen** (owner, 28 Dec 2026; branch `claude/3d-look`). Built there: benchtop instruments 150 mm deep, the
   default laser 60 mm long, cables that go round the parts in their way, a tab on the bench's bottom edge for the Sweeps, shorter
   panel text; drawn icons on the parts bar, quieter colours (Get Pro an outline), a sheen on metal mirrors (the owner turned down
-  true reflections: about 14 times slower on a heavy bench), clearer glass, a view cube to drag. Next, agreed 28 Dec 2026, in this order:
-  short motion (a dropped part settles, panels and the Sweeps slide over the bench, off for reduced motion); the 53 examples arranged,
-  on mounts, each with its own opening view (panelled instruments behind the optics, small electronics in front); then, each shown to
-  the owner first, a better table and lighting, and a moving bench in place of the welcome box; last the same icons and cube in the other
+  true reflections: about 14 times slower on a heavy bench), clearer glass, a view cube to drag. Then, on
+  `claude/3d-look-examples`: short motion, a real breadboard, table and lighting, backgrounds in View › In 3D, the free-space parts, their
+  mounts and the photodetectors modelled on the real ones, 1" as the usual starting size, a Beam block part. Next: the other 49 examples
+  arranged on mounts, each with its own opening view (panelled instruments behind the optics, small electronics in front; ½" optics to 1"
+  where they fit); then a moving bench in place of the welcome box, shown to the owner first; last the same icons and cube in the other
   apps. Not picked: a calmer side panel, a studio picture export.
 - **Partner programme** (owner, 27 Dec 2026; branch `claude/partners`). People with an audience link to JEKray and are paid a share of
   the subscriptions through their link: `jek-api/src/partners.js`, `jek/partners.html`, `jek/partner-terms.html`. Built and tested

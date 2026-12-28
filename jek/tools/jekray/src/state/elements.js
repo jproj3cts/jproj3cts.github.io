@@ -384,6 +384,8 @@ function seatHolder(H) {
     }
     for (const n of made) if (!stock.some(b => b.stock.piece === n.stock.piece)) {
       const b = normElement(Object.assign(n, { bench: o.bench, group: o.group }));
+      // (an adapter ring from an older file was kept as a plain body beside the holder: this one stands in its place)
+      if (n.stock.piece === 'adapter') { const old = H.bodies.filter(q => !q.stock && / adapter ring$/.test(q.name || '')); if (old.length) H.drop = (H.drop || []).concat(old); }
       H.add = (H.add || []).concat(b); H.bodies.push(b);
     }
     P = P2;
@@ -699,7 +701,7 @@ export function lensKind(el) {
 
 /* the parts the 3D view can show: a bench with others on it cannot go to 3D */
 export const FREE_3D = new Set(['source', 'detector', 'spectrometer', 'ccd', 'screen', 'fibre', 'mirror', 'lens', 'cube', 'waveplate', 'polariser', 'crystal', 'faraday', 'isolator',
-  'stop', 'mask', 'filter', 'grating', 'prism', 'gain', 'cell', 'nlc', 'particle', 'aom', 'eom', 'chopper', 'link', 'stl', 'draw']);
+  'stop', 'block', 'mask', 'filter', 'grating', 'prism', 'gain', 'cell', 'nlc', 'particle', 'aom', 'eom', 'chopper', 'link', 'stl', 'draw']);
 
 /* fibre components, circuit parts and chips: in the 3D view on the table, the fibres, wires and waveguides between
    them laid as tubes (ui/view3d.js); the light of free space does not meet them */

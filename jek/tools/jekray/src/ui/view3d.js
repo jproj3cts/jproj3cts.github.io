@@ -47,6 +47,7 @@ import { CLOCK } from '../state/clock.js';
 import { shownLight } from '../engines/steady.js';
 import { scatDbOf, scatFieldAt, scatReach } from '../engines/scatter-field.js';
 import {
+  getCss,
   H, W, answering, beamPowerShare, benchBg, benchHoles, benchLight, bez, byPowerOn, fibreSegs, fibreSplit, filterColour,
   halfSize, hornShape, moveGrip, powerFade, powerTop, rayPowerShare, symbolCanvas, rayAlpha, rayDensity, rayLegs,
   rayTops, beamSkin, requestRender, resize, bodyAhead, segPlanes, selFibre, selection, setSelFibreId, setSelection, surfPoints,
@@ -175,8 +176,9 @@ export const V3D = (() => {
     const vkey = h('div', { class: 'rt-v3dkey', hidden: true, role: 'status' });
     const box = h('div', { class: 'rt-v3dbox', hidden: true, 'aria-hidden': 'true' });
     const wait = h('div', { class: 'rt-v3dopen', hidden: true, role: 'status' }, 'Opening the 3D view\u2026', h('div', { class: 'rt-pbar rt-busy rt-indet' }));
-    stage.append(sw, hint, flyHint, vkey, box, wait);
-    D = { stage, cv, sw, b2, b3, bar, hint, wait, mouse, nm, tc, flyBtn, flyHint, vkey, box };
+    const cubeBarEl = cubeBar();
+    stage.append(sw, hint, flyHint, vkey, box, wait, cubeBarEl);
+    D = { stage, cubeBar: cubeBarEl, cv, sw, b2, b3, bar, hint, wait, mouse, nm, tc, flyBtn, flyHint, vkey, box };
     // the view's own tool first: a press it takes is not the view's
     for (const type of ['pointerdown', 'pointermove', 'pointerup', 'dblclick']) cv.addEventListener(type, e => {
       if (tool && !fly && R && tool[type] && tool[type](e)) { e.stopImmediatePropagation(); e.preventDefault(); }
@@ -223,7 +225,7 @@ export const V3D = (() => {
     // (said on the whole app too, for the bar: its style asked instead for a 3D stage somewhere inside, and then every word
     // written anywhere on the page had the styles of all of it worked out again)
     const app = D.stage.closest('.rt-app'); if (app) app.classList.toggle('in3d', on);
-    setProp(D.cv, 'hidden', !on || !R); setProp(D.hint, 'hidden', !on);
+    setProp(D.cv, 'hidden', !on || !R); if (!on || !R) setProp(D.cubeBar, 'hidden', true); setProp(D.hint, 'hidden', !on);
     for (const n of D.bar) setProp(n, 'hidden', !on || !R);
     if (D.touch) setProp(D.mouse, 'hidden', true);
     setProp(D.nm, 'hidden', !there); setProp(D.tc, 'hidden', !there);
@@ -458,21 +460,13 @@ export const V3D = (() => {
     }
     // the view cube: its own small scene, drawn in the top right corner over the bench
     const cube = new T.Scene(), cubeCam = new T.OrthographicCamera(-0.9, 0.9, 0.9, -0.9, 0.1, 10);
-    const faceTex = label => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
-      g.fillStyle = '#eef1f3'; g.fillRect(0, 0, 128, 128); g.strokeStyle = '#9aa4ab'; g.lineWidth = 4; g.strokeRect(2, 2, 124, 124);
-      g.fillStyle = '#2b3338'; g.font = '600 26px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(label, 64, 66);
-      const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t; };
+    // (its names in the page's lettering; its colours the theme's: cubeInk, as it is drawn)
     // built Y-up and turned so that its +Y face is the top: then every label reads upright
-    const box = new T.Mesh(new T.BoxGeometry(1, 1, 1), ['RIGHT', 'LEFT', 'TOP', 'BOTTOM', 'FRONT', 'BACK'].map(l => new T.MeshBasicMaterial({ map: faceTex(l) })));
+    const box = new T.Mesh(new T.BoxGeometry(1, 1, 1), ['Right', 'Left', 'Top', 'Bottom', 'Front', 'Back'].map(l => Object.assign(new T.MeshBasicMaterial({ toneMapped: false }), { name: l })));
     box.rotation.x = Math.PI / 2;
-    cube.add(box, new T.LineSegments(new T.EdgesGeometry(box.geometry), new T.LineBasicMaterial({ color: 0x55606a })).rotateX(Math.PI / 2));
-    const axes = new T.Group();
-    for (const [d, c] of [[[1, 0, 0], 0xdb3550], [[0, 1, 0], 0x3fa34d], [[0, 0, 1], 0x0092b2]]) {
-      const g = new T.BufferGeometry().setFromPoints([new T.Vector3(-0.5, -0.5, -0.5), new T.Vector3(-0.5 + 0.75 * d[0], -0.5 + 0.75 * d[1], -0.5 + 0.75 * d[2])]);
-      axes.add(new T.Line(g, new T.LineBasicMaterial({ color: c })));
-    }
-    cube.add(axes);
-    R = { gl, scene, camera, sun, hemi, sunSoft, back, groups, cube, cubeCam, box, target: new T.Vector3(), key: null, trace: null, selKey: null, camTab: null, w: 0, h: 0, anim: null, queued: false };
+    const cubeEdge = new T.LineSegments(new T.EdgesGeometry(box.geometry), new T.LineBasicMaterial({ toneMapped: false })).rotateX(Math.PI / 2);
+    cube.add(box, cubeEdge);
+    R = { gl, scene, camera, sun, hemi, sunSoft, back, groups, cube, cubeCam, cubeEdge, box, target: new T.Vector3(), key: null, trace: null, selKey: null, camTab: null, w: 0, h: 0, anim: null, queued: false };
     return R;
   }
   /* the studio light round it all, its ceiling turned to be up (+z) as the bench's is; and its shaders asked for ahead of
@@ -485,9 +479,10 @@ export const V3D = (() => {
     try { gl.compile(room, R.camera); } finally { gl.setRenderTarget(null); gl.toneMapping = tone; to.dispose(); }
   }
   function studio() { R.scene.environment = new T.PMREMGenerator(R.gl).fromScene(room, 0.04).texture; }
-  const CUBE_PX = 104, CUBE_M = 8;
+  // (CUBE_M: the room kept round it for its arrows)
+  const CUBE_PX = 104, CUBE_M = 22;
 // css px, from the top left: clear of the parts rail across the top (its height, --rt-top, however many rows it takes)
-  const cubeRect = () => ({ x: R.w - CUBE_PX - CUBE_M, y: Math.max(36, (parseFloat(D.stage.style.getPropertyValue('--rt-top')) || 0) + 10), w: CUBE_PX, h: CUBE_PX });
+  const cubeRect = () => ({ x: R.w - CUBE_PX - CUBE_M, y: Math.max(36, (parseFloat(D.stage.style.getPropertyValue('--rt-top')) || 0) + 10) + 14, w: CUBE_PX, h: CUBE_PX });
   /* the picture R.shift css px right of the canvas's middle and R.shiftY px below it (what keeps the view in place as
      panels and the Sweeps dock open, close or are dragged) */
   function lensShift() {
@@ -578,7 +573,7 @@ export const V3D = (() => {
     if (tool && tool.frame) tool.frame();
     // the view cube, looking the way the camera looks
     const c = cubeRect();
-    cubeAim();
+    cubeInk(); cubeAim(); cubeBarAt();
     gl.setScissorTest(true); gl.setScissor(c.x, R.h - c.y - c.h, c.w, c.h); gl.setViewport(c.x, R.h - c.y - c.h, c.w, c.h);
     gl.clearDepth(); gl.render(R.cube, R.cubeCam);
     gl.setScissorTest(false); gl.setViewport(0, 0, R.w, R.h);
@@ -587,6 +582,53 @@ export const V3D = (() => {
   function cubeAim() {
     const dir = R.camera.position.clone().sub(R.target).normalize();
     R.cubeCam.position.copy(dir.multiplyScalar(3)); R.cubeCam.quaternion.copy(R.camera.quaternion); R.cubeCam.updateMatrixWorld();
+  }
+  /* the cube in the theme's colours: a face is lighter the more it faces up, so that its three sides tell apart */
+  const CUBE_LOOK = { light: { top: '#fbf8f1', side: ['#ebe4d6', '#dbd3c3'], under: '#cfc6b4', ink: '#1f232a', edge: '#7c8591' },
+    dark: { top: '#565f69', side: ['#434b53', '#363d44'], under: '#2c3238', ink: '#eceae4', edge: '#99a2ab' } };
+  function cubeInk() {
+    const k = document.documentElement.dataset.rtTheme === 'dark' ? 'dark' : 'light';
+    if (R.cubeTheme === k) return;
+    R.cubeTheme = k;
+    const L = CUBE_LOOK[k];
+    for (const m of R.box.material) {
+      const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+      g.fillStyle = m.name === 'Top' ? L.top : m.name === 'Bottom' ? L.under : L.side[m.name === 'Left' || m.name === 'Right' ? 1 : 0]; g.fillRect(0, 0, 256, 256);
+      g.fillStyle = L.ink; g.font = '600 62px ' + (getCss('--jek-sans') || 'system-ui, sans-serif'); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(m.name, 128, 132);
+      const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = R.gl.capabilities.getMaxAnisotropy();
+      if (m.map) m.map.dispose();
+      m.map = t; m.needsUpdate = true;
+    }
+    R.cubeEdge.material.color.set(L.edge);
+  }
+  /* round the cube: arrows that turn the view a step at a time, and the home view */
+  const CUBE_STEP = 15;
+  function cubeBar() {
+    const btn = (k, name, title, d) => {
+      const b = h('button', { type: 'button', class: 'rt-cubebtn ' + k, title, 'aria-label': name });
+      b.innerHTML = '<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="' + d + '"/></svg>';
+      b.addEventListener('click', () => (k === 'home' ? fit('iso', true) : turnStep(k)));
+      return b;
+    };
+    const by = ' the view ' + CUBE_STEP + '° ';
+    return h('div', { class: 'rt-cubebar', hidden: true, role: 'group', 'aria-label': 'Turn the view' },
+      btn('up', 'Turn the view up', 'Turn' + by + 'up', 'M5 12.5L10 7.5L15 12.5'), btn('down', 'Turn the view down', 'Turn' + by + 'down', 'M5 7.5L10 12.5L15 7.5'),
+      btn('left', 'Turn the view left', 'Turn' + by + 'left', 'M12.5 5L7.5 10L12.5 15'), btn('right', 'Turn the view right', 'Turn' + by + 'right', 'M7.5 5L12.5 10L7.5 15'),
+      btn('home', 'Home view', 'Home: the whole bench, from its front corner', 'M3 9.5L10 3.5L17 9.5M5 8.5V16H15V8.5'));
+  }
+  function cubeBarAt() {
+    const c = cubeRect(), key = c.x + ' ' + c.y;
+    if (D.cubeBar.hidden) D.cubeBar.hidden = false;
+    if (R.cubeBarKey !== key) { R.cubeBarKey = key; Object.assign(D.cubeBar.style, { left: c.x + 'px', top: c.y + 'px', width: c.w + 'px', height: c.h + 'px' }); }
+  }
+  function turnStep(k) {
+    const by = CUBE_STEP * Math.PI / 180 / ORBIT_K, dx = k === 'left' ? by : k === 'right' ? -by : 0, dy = k === 'up' ? by : k === 'down' ? -by : 0;
+    R.anim = null;
+    // (in a few frames, so that the eye follows it; at once where motion is not wanted)
+    const n = TEST_MODE || matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 8, id = {}; let i = 0;
+    R.anim = id;
+    const step = () => { if (R.anim !== id) return; orbit(dx / n, dy / n); if (++i < n) requestAnimationFrame(step); else { R.anim = null; keepCam(); } };
+    step();
   }
   function need0() { if (R) need(); }
   function need() { if (!R || R.queued) return; R.queued = true; requestAnimationFrame(() => { R.queued = false; if (answering()) { setTimeout(need, 0); return; } draw(); }); }
@@ -737,7 +779,8 @@ export const V3D = (() => {
     return m;
   }
   const mat = {
-    glass: (c = 0xa9d8e6, o = 0.3) => new T.MeshStandardMaterial({ color: col(c), transparent: true, opacity: o, roughness: 0.05, metalness: 0, side: T.DoubleSide, depthWrite: false }),
+    // (plain glass is all but clear, seen by its faces' reflections and its edges, glassShine; a colour given is a tint)
+    glass: (c = 0xd4ece8, o = 0.14) => Object.assign(new T.MeshStandardMaterial({ color: col(c), transparent: true, opacity: o, roughness: 0.05, metalness: 0, side: T.DoubleSide, depthWrite: false }), { userData: { glassy: o <= 0.5 } }),
     metal: (c = 0xe6eaee, r = 0.12) => new T.MeshStandardMaterial({ color: col(c), metalness: 0.9, roughness: benchLight() ? Math.max(r, 0.35) : Math.max(r, 0.2), side: T.DoubleSide, envMapIntensity: benchLight() ? 3.2 : 1.4 }),   // (a little of it lit as paint, and more of the room: a mirror seen from above showed the room's dark as a grey disc)   // satin on paper: a sharp mirror shows the dark it faces
     body: (c = 0x262b30) => new T.MeshStandardMaterial({ color: paperBody3(c), metalness: 0.35, roughness: benchLight() ? 0.45 : 0.55, side: T.DoubleSide }),
     matte: c => new T.MeshStandardMaterial({ color: col(c), metalness: 0, roughness: 0.8, side: T.DoubleSide }),
@@ -2477,7 +2520,7 @@ export const V3D = (() => {
         if (s.retro) {
           const D = s.retro, F = [0, 1, 2].map(i => Math.PI / 2 + 2 * Math.PI * i / 3);
           const cut = (y, z) => -D + Math.SQRT2 * Math.max(...F.map(f => -(y * Math.cos(f) + z * Math.sin(f))));
-          add(...sagSolid(cut, s.semi, -D - Math.max(2, 0.15 * L), false, mat.metal(), mat.matte(0x3a3f45)));
+          add(...sagSolid(cut, s.semi, -D - Math.max(2, 0.15 * L), false, sheenMat(metalRgb('Ag'), s.semi), mat.matte(0x3a3f45)));
           return g;
         }
         const sg = sag3(s);
@@ -2488,14 +2531,14 @@ export const V3D = (() => {
         const up = s.zr > 0 ? s.zr / s.semi : 1;            // an elliptical one: as high as it is
         // a coated mirror: a metal film in the colour it reflects; a dielectric one glass with its coating's colour on its face
         if (mirrorCoated(el)) {
-          if (coatOpaque(el.coat)) { const c = spectrumRgb(nm => lookR(el.coat, MIRROR_SUB, nm, 1)), mm = mat.tinted(new T.Color(...c), 0.16); add(...sagSolid(sg, s.semi, lo - t, false, mm, mat.ground(), up)); return g; }
-          add(...sagSolid(sg, s.semi, lo - t, false, mat.glass(0xa9d8e6, 0.3), mat.ground(), up));
+          if (coatOpaque(el.coat)) { const c = spectrumRgb(nm => lookR(el.coat, MIRROR_SUB, nm, 1)), mm = sheenMat(c, s.semi); add(...sagSolid(sg, s.semi, lo - t, false, mm, mat.ground(), up)); return g; }
+          add(...sagSolid(sg, s.semi, lo - t, false, mat.glass(), mat.ground(), up));
           const look = coatLook(el.coat, MIRROR_SUB);
           if (look) { const f = sagSolid(sg, s.semi, lo - t, false, coatMat(look), coatMat(look), up)[0]; f.renderOrder = 2; f.userData.texs = [f.material.uniforms.uT.value]; add(f); }
           return g;
         }
         if (el.metal && RF_METALS[el.metal]) { const mm = mat.metal(MC[el.metal] || 0xd9dde2, el.metal === 'steel' ? 0.3 : 0.18); add(...sagSolid(sg, s.semi, lo - t, false, mm, mm, up)); return g; }
-        add(...sagSolid(sg, s.semi, lo - t, false, R0 ? mat.metal() : Object.assign(mat.metal(0xd8e4ea, 0.05), { transparent: true, opacity: 0.35 + 0.55 * el.reflect / 100 }), mat.ground(), up));
+        add(...sagSolid(sg, s.semi, lo - t, false, R0 ? sheenMat(metalRgb('Ag'), s.semi) : Object.assign(mat.metal(0xd8e4ea, 0.05), { transparent: true, opacity: 0.35 + 0.55 * el.reflect / 100 }), mat.ground(), up));
         return g;
       }
       case 'particle': add(particle3(el)); return g;          // the sign alone: it has no body
@@ -2974,7 +3017,7 @@ export const V3D = (() => {
     let p = null;
     // (a model that cannot be made is left out, the rest of the bench drawn; it is said, or it only looks missing)
     const F = R.unmade || (R.unmade = new Map());
-    try { p = part(el); F.delete(el.id); } catch (e) { p = null; if (F.get(el.id) !== e.message) { F.set(el.id, e.message); console.warn('JEKray 3D: no model for ' + el.name + ': ' + e.message); } }
+    try { p = part(el); if (p) glassShine(p); F.delete(el.id); } catch (e) { p = null; if (F.get(el.id) !== e.message) { F.set(el.id, e.message); console.warn('JEKray 3D: no model for ' + el.name + ': ' + e.message); } }
     if (p) parts.set(el.id, { k, obj: p });
     return p;
   }
@@ -3672,6 +3715,40 @@ export const V3D = (() => {
     return new T.ShaderMaterial({ vertexShader: COAT_VS, fragmentShader: COAT_FS, side: T.DoubleSide, toneMapped: false, transparent: true, depthWrite: false,
       uniforms: { uT: { value: tex }, uSteps: { value: look.steps }, uL: { value: CCD_LIGHTS.map(l => new T.Vector3(l[0], l[1], l[2]).normalize()) }, uW: { value: CCD_LIGHTS.map(l => l[3]) } } });
   }
+  /* A metal mirror's face: polished metal in the colour the metal reflects (core/looks.js metalRgb, or a coating's own),
+     with the room's light in it: paler towards the walls and the ceiling, dark towards the table, and the view's lights
+     as soft patches that move over it as the view turns. A look worked out on the face, as the coatings' and the chips'
+     are: the bench is not drawn again in it. r: the face's half-height, over which the light on it varies a little. */
+  const SHEEN_FS = `
+    uniform vec3 uC; uniform vec2 uRoom; uniform float uR; uniform vec3 uL[7]; uniform float uW[7];
+    varying vec3 vP, vN, vO;
+    void main() {
+      vec3 V = normalize(cameraPosition - vP), N = normalize(vN); if (dot(V, N) < 0.0) N = -N;
+      vec3 D = normalize(reflect(-V, N) + 0.28 * vec3(0.0, 0.0, vO.z / uR) + 0.28 * vO.y / uR * normalize(cross(vec3(0.0, 0.0, 1.0), N) + vec3(1e-5, 0.0, 0.0)));
+      float room = mix(uRoom.x, uRoom.y, smoothstep(-0.55, 0.75, D.z));
+      for (int i = 0; i < 7; i++) room += 0.55 * uW[i] * pow(max(0.0, dot(D, uL[i])), 14.0);
+      room += 0.16 * smoothstep(0.1, 0.9, sin(9.0 * dot(D, normalize(vec3(0.6, 0.35, 0.9))) + 0.6));
+      gl_FragColor = vec4(min(vec3(1.0), mix(uC, vec3(1.0), pow(1.0 - abs(dot(V, N)), 5.0)) * room), 1.0);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`;
+  const SHEEN_VS = 'varying vec3 vP, vN, vO; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; vO = position; vN = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * w; }';
+  const sheenMat = (rgb, r) => new T.ShaderMaterial({ vertexShader: SHEEN_VS, fragmentShader: SHEEN_FS, side: T.DoubleSide,
+    uniforms: { uC: { value: new T.Vector3(...rgb) }, uRoom: { value: benchLight() ? new T.Vector2(0.42, 0.95) : new T.Vector2(0.10, 0.62) },   // (the table's end and the ceiling's: a pale room round the light bench)
+      uR: { value: Math.max(1e-3, r) }, uL: { value: CCD_LIGHTS.map(l => new T.Vector3(l[0], l[1], l[2]).normalize()) }, uW: { value: CCD_LIGHTS.map(l => l[3]) } } });
+  /* Glass shows by what it reflects and by its edges: over each clear body of a part, the room's reflections alone (added
+     to what is seen through it), and its edges drawn faintly. */
+  function glassShine(G) {
+    const L = [];
+    G.traverse(o => { if (o.isMesh && o.material && o.material.userData && o.material.userData.glassy) L.push(o); });
+    for (const o of L) {
+      const sh = new T.Mesh(o.geometry, new T.MeshStandardMaterial({ color: 0x000000, metalness: 0, roughness: 0.02, transparent: true, blending: T.AdditiveBlending, depthWrite: false, envMapIntensity: 2.2 }));
+      const e = new T.LineSegments(new T.EdgesGeometry(o.geometry, 40), new T.LineBasicMaterial({ color: benchLight() ? 0x5f8088 : 0xd8f0ee, transparent: true, opacity: 0.35, depthWrite: false }));
+      sh.userData.shine = true; sh.renderOrder = 3; e.raycast = () => {};
+      o.add(sh, e);
+    }
+    return G;
+  }
   const coatShell = (geo, look) => { const o = new T.Mesh(geo, coatMat(look)); o.userData.texs = [o.material.uniforms.uT.value]; o.renderOrder = 2; return o; };
   /* Light a part gives out along a beam through it, each from what the trace worked out for that beam.
      A vapour cell: the atoms send back out, in every direction, the light they take from the beam, so the beam's path
@@ -4116,7 +4193,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
     for (const p of R.groups.parts.children) {
       if (!ids.has(p.userData.id)) continue;
       p.updateMatrixWorld(true);
-      p.traverse(o => { if (!o.isMesh) return; const e = new T.LineSegments(outlineOf(o.geometry), m); e.userData.outline = true; e.applyMatrix4(o.matrixWorld); e.renderOrder = 5; R.groups.sel.add(e); });
+      p.traverse(o => { if (!o.isMesh || o.userData.shine) return; const e = new T.LineSegments(outlineOf(o.geometry), m); e.userData.outline = true; e.applyMatrix4(o.matrixWorld); e.renderOrder = 5; R.groups.sel.add(e); });
     }
     need();
   }
@@ -4319,9 +4396,10 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
     if (parts.length && !parts.some(p => seen.intersectsBox(new T.Box3().setFromObject(p)))) { fit(dir, true); return; }
     go(at, R.target.clone(), true);
   }
+  const ORBIT_K = 0.008;                                 // a drag's turn, radians a pixel
   function orbit(dx, dy) {
     camMoved();
-    const cam = R.camera, k = 0.008, pivot = middle().clone();
+    const cam = R.camera, k = ORBIT_K, pivot = middle().clone();
     const rot = (axis, a) => { const q = new T.Quaternion().setFromAxisAngle(axis, a); for (const v of [cam.position, R.target]) v.sub(pivot).applyQuaternion(q).add(pivot); };
     rot(new T.Vector3(0, 0, 1), -dx * k);
     if (R.heading !== undefined) R.heading -= dx * k;              // (kept turning straight above or below, where the view alone cannot show it)
@@ -4493,7 +4571,8 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
       const last = P.get(e.pointerId), dx = e.clientX - last.x, dy = e.clientY - last.y;
       P.set(e.pointerId, { x: e.clientX, y: e.clientY });
       drag.moved += Math.abs(dx) + Math.abs(dy);
-      if (drag.cube) return;
+      // the cube dragged turns the view, as a drag on the bench does; let go where it was pressed, it is a click
+      if (drag.cube) { if (drag.moved >= 5) { cubeHover(null); cv.style.cursor = 'grabbing'; orbit(dx, dy); } return; }
       // the step it moves by and what frees it, said from the first pixel (a pull of less than a step moves nothing)
       if (drag.mode === 'axis' || drag.mode === 'lift') dragHint(e, drag.mode === 'lift');
       else if (drag.mode === 'grab' && drag.started) dragHint(e);

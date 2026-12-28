@@ -235,7 +235,7 @@
   .rt-v3dswitch button:first-child { border-right: 1px solid rgba(0,0,0,0.12); }
   .rt-v3dswitch button:last-child { border-bottom-right-radius: var(--jek-radius); }
   .rt-v3dswitch button:hover { background: var(--rt-surface); color: var(--jek-ink); }
-  .rt-v3dswitch button.on { background: var(--rt-surface); color: var(--jek-ink); box-shadow: inset 0 2px 0 var(--jek-orange); }
+  .rt-v3dswitch button.on { background: var(--rt-surface); color: var(--jek-ink); box-shadow: inset 0 2px 0 var(--jek-ink); }
   .rt-v3dswitch button:disabled { opacity: 0.45; cursor: not-allowed; }
 
   .rt-flyhint { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 7; max-width: calc(100% - 32px); font: 0.78rem/1.35 var(--jek-sans); color: rgba(255,255,255,0.9); background: rgba(10,13,16,0.6); padding: 4px 10px; border-radius: 4px; pointer-events: none; text-align: center; }
@@ -255,8 +255,8 @@
   }
   .rt-benchtabs button:first-child { border-bottom-left-radius: var(--jek-radius); }
   .rt-benchtabs button:hover { background: var(--rt-surface); color: var(--jek-ink); }
-  .rt-benchtabs button.on { background: var(--rt-surface); color: var(--jek-ink); box-shadow: inset 0 2px 0 var(--jek-orange); }
-  .rt-benchtabs button.dragging { transition: none; z-index: 2; position: relative; background: var(--rt-surface); color: var(--jek-ink); box-shadow: 0 2px 8px rgba(0,0,0,0.3), inset 0 2px 0 var(--jek-orange); cursor: grabbing; }
+  .rt-benchtabs button.on { background: var(--rt-surface); color: var(--jek-ink); box-shadow: inset 0 2px 0 var(--jek-ink); }
+  .rt-benchtabs button.dragging { transition: none; z-index: 2; position: relative; background: var(--rt-surface); color: var(--jek-ink); box-shadow: 0 2px 8px rgba(0,0,0,0.3), inset 0 2px 0 var(--jek-ink); cursor: grabbing; }
   .rt-benchtabs button .x { margin-left: 0.45rem; opacity: 0.5; }
   .rt-benchtabs button .x:hover { opacity: 1; color: var(--jek-red); }
   .rt-benchtabs input { cursor: text; width: 9rem; color: var(--jek-ink); background: var(--rt-surface); outline: none; box-shadow: inset 0 2px 0 var(--jek-cyan); }
@@ -943,8 +943,8 @@
 dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; margin: 0.6rem 0; }
 
 /* Get Pro, in the bar: for anyone without JEKrayPro; the plans and prices, signed in or not */
-.rt-btn.rt-getpro { color: #fff; background: var(--jek-orange); border-color: var(--jek-orange); font-weight: 600; }
-.rt-btn.rt-getpro:hover { filter: brightness(1.08); }
+.rt-btn.rt-getpro { color: var(--jek-ink); background: transparent; border-color: var(--jek-ink-soft); font-weight: 600; }
+.rt-btn.rt-getpro:hover { background: var(--jek-well); border-color: var(--jek-ink); }
 .rt-btn.rt-getpro[hidden] { display: none; }
 
 /* signed out, nothing is kept: the sign beside the bar's Save (ui/pro.js keepSign), which opens the sign-in */

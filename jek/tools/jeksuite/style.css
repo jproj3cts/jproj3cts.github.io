@@ -409,7 +409,6 @@ html, body { margin: 0; background: var(--jek-well); }
 /* reds, blues and the orange's words, dark or light enough to read (4.5 to 1) */
 :root { --rt-danger-ink: #b8243d; --rt-help-ink: #006075; }
 :root[data-rt-theme="dark"] { --rt-danger-ink: #f27a8d; --rt-help-ink: var(--jek-sky); }
-.space-home .rt-btn.rt-getpro { color: #1a1a1a; }
 .space-home .rt-toast.bad { color: var(--rt-danger-ink); }
 /* the account menu's circle: the initials in its middle, in the ink that goes on it */
 .rt-hmenu.rt-acctmenu .rt-accthead .rt-avatar { display: inline-grid; place-items: center; color: var(--rt-on-strong); }

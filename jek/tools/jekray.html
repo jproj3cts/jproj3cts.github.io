@@ -276,7 +276,7 @@
   .rt-v3dswitch button:first-child { border-right: 1px solid rgba(0,0,0,0.12); }
   .rt-v3dswitch button:last-child { border-bottom-right-radius: var(--jek-radius); }
   .rt-v3dswitch button:hover { background: var(--rt-surface); color: var(--jek-ink); }
-  .rt-v3dswitch button.on { background: var(--rt-surface); color: var(--jek-ink); box-shadow: inset 0 2px 0 var(--jek-orange); }
+  .rt-v3dswitch button.on { background: var(--rt-surface); color: var(--jek-ink); box-shadow: inset 0 2px 0 var(--jek-ink); }
   .rt-v3dswitch button:disabled { opacity: 0.45; cursor: not-allowed; }
 
   .rt-flyhint { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 7; max-width: calc(100% - 32px); font: 0.78rem/1.35 var(--jek-sans); color: rgba(255,255,255,0.9); background: rgba(10,13,16,0.6); padding: 4px 10px; border-radius: 4px; pointer-events: none; text-align: center; }
@@ -296,8 +296,8 @@
   }
   .rt-benchtabs button:first-child { border-bottom-left-radius: var(--jek-radius); }
   .rt-benchtabs button:hover { background: var(--rt-surface); color: var(--jek-ink); }
-  .rt-benchtabs button.on { background: var(--rt-surface); color: var(--jek-ink); box-shadow: inset 0 2px 0 var(--jek-orange); }
-  .rt-benchtabs button.dragging { transition: none; z-index: 2; position: relative; background: var(--rt-surface); color: var(--jek-ink); box-shadow: 0 2px 8px rgba(0,0,0,0.3), inset 0 2px 0 var(--jek-orange); cursor: grabbing; }
+  .rt-benchtabs button.on { background: var(--rt-surface); color: var(--jek-ink); box-shadow: inset 0 2px 0 var(--jek-ink); }
+  .rt-benchtabs button.dragging { transition: none; z-index: 2; position: relative; background: var(--rt-surface); color: var(--jek-ink); box-shadow: 0 2px 8px rgba(0,0,0,0.3), inset 0 2px 0 var(--jek-ink); cursor: grabbing; }
   .rt-benchtabs button .x { margin-left: 0.45rem; opacity: 0.5; }
   .rt-benchtabs button .x:hover { opacity: 1; color: var(--jek-red); }
   .rt-benchtabs input { cursor: text; width: 9rem; color: var(--jek-ink); background: var(--rt-surface); outline: none; box-shadow: inset 0 2px 0 var(--jek-cyan); }
@@ -984,8 +984,8 @@
 dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; margin: 0.6rem 0; }
 
 /* Get Pro, in the bar: for anyone without JEKrayPro; the plans and prices, signed in or not */
-.rt-btn.rt-getpro { color: #fff; background: var(--jek-orange); border-color: var(--jek-orange); font-weight: 600; }
-.rt-btn.rt-getpro:hover { filter: brightness(1.08); }
+.rt-btn.rt-getpro { color: var(--jek-ink); background: transparent; border-color: var(--jek-ink-soft); font-weight: 600; }
+.rt-btn.rt-getpro:hover { background: var(--jek-well); border-color: var(--jek-ink); }
 .rt-btn.rt-getpro[hidden] { display: none; }
 
 /* signed out, nothing is kept: the sign beside the bar's Save (ui/pro.js keepSign), which opens the sign-in */
@@ -1153,7 +1153,7 @@ dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
   .rt-lightswitch .list { position: absolute; right: 0; bottom: 100%; display: flex; flex-direction: column; min-width: 100%; box-shadow: 0 2px 10px rgba(0,0,0,0.3); }
   .rt-lightswitch .list[hidden] { display: none; }
   .rt-lightswitch .list button { height: 2.1rem; text-align: left; white-space: nowrap; }
-  .rt-lightswitch .list button.on { box-shadow: inset 2px 0 0 var(--jek-orange); }
+  .rt-lightswitch .list button.on { box-shadow: inset 2px 0 0 var(--jek-ink); }
   .rt-stage.rt-flying { position: fixed; inset: 0; z-index: 1000; width: auto; height: auto !important; min-height: 0; margin: 0; border-radius: 0; }
   .rt-stage.rt-flying > :not(.rt-v3d):not(.rt-flyhint):not(.rt-tryme) { display: none !important; }
   .rt-tryme { position: absolute; right: 16px; bottom: 16px; z-index: 8; background: var(--rt-surface); border-radius: 8px; padding: 10px 12px 12px; box-shadow: 0 4px 18px rgba(0,0,0,0.35); text-align: center; pointer-events: none; }
@@ -1179,6 +1179,14 @@ dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
   .rt-stage canvas.rt-v3d.turns { cursor: grab; }
   .rt-v3dhint { position: absolute; left: 0.6rem; top: calc(var(--rt-top) + 0.5rem); z-index: 5;   /* (under the parts' list, .rt-flyout) */ max-width: calc(100% - 200px); font: 0.72rem/1.35 var(--jek-sans); color: var(--rt-over-ink); background: var(--rt-over); border: 1px solid var(--rt-over-line); padding: 3px 8px; border-radius: 4px; pointer-events: none; }
   .rt-v3dhint[hidden] { display: none; }
+  /* round the view cube (view3d.js draws it): arrows that turn the view, and home */
+  .rt-cubebar { position: absolute; z-index: 5; pointer-events: none; }
+  .rt-cubebar[hidden], .rt-kiosk .rt-cubebar { display: none; }
+  .rt-cubebtn { position: absolute; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--rt-over-mute); cursor: pointer; pointer-events: auto; }
+  .rt-cubebtn svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .rt-cubebtn:hover, .rt-cubebtn:focus-visible { color: var(--jek-ink); background: var(--rt-over-tint); outline: none; } .rt-cubebtn:focus-visible { box-shadow: var(--jek-focus); }
+  .rt-cubebtn.up { left: calc(50% - 12px); top: -19px; } .rt-cubebtn.down { left: calc(50% - 12px); bottom: -19px; }
+  .rt-cubebtn.left { left: -20px; top: calc(50% - 12px); } .rt-cubebtn.right { right: -20px; top: calc(50% - 12px); } .rt-cubebtn.home { right: -18px; top: -19px; }
   /* a bar short of room gives up its fit and measure icons (the shared sheet): in 3D, easily lost in, Fit stays */
   .rt-app.in3d .rt-bar.rt-shorter .rt-quick [data-click="btnFit"] { display: inline-grid; }
   /* the 3D view being got ready: over its button, a bar moving in it */
@@ -1212,8 +1220,8 @@ dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
   .rt-panel > h2 { position: sticky; top: -1rem; z-index: 2; margin: -0.6rem -1.1rem 0.4rem; padding: 0.35rem 1.1rem; background: var(--jek-panel); }
   .rt-cavity { margin-top: 1rem; padding-top: 0.75rem; border-top: 1px solid var(--jek-line); }
   .rt-tabs + .rt-cavity { margin-top: 0.25rem; border-top: none; padding-top: 0; }
-  .rt-tab.cav { border: 1.5px solid var(--jek-orange); border-radius: 2px; margin-left: 0.4rem; color: var(--jek-orange); }
-  .rt-tab.cav.on { background: var(--jek-orange); color: #fff; }
+  .rt-tab.cav { border: 1.5px solid var(--jek-ink-soft); border-radius: 2px; margin-left: 0.4rem; color: var(--jek-ink-soft); }
+  .rt-tab.cav.on { background: var(--rt-strong); border-color: var(--rt-strong); color: var(--rt-on-strong); }
   .rt-cavlink { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-top: 0.9rem;
     padding: 0.45rem 0.6rem; border: 1.5px solid var(--jek-orange); border-radius: 2px; font-size: 0.8rem; }
   .rt-cavity h3 { margin: 0 0 0.5rem; font-size: 0.95rem; }
@@ -1262,7 +1270,7 @@ dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
      short bench, just above the minimap */
   .rt-panelsback { position: absolute; right: 0; top: max(var(--rt-top, 0px) + 0.4rem, min(50% - 1rem, 100% - 2.9rem - 120px - 2.6rem)); z-index: 7; display: flex; align-items: center; gap: 0.4rem; height: 2rem; margin: 0; padding: 0 0.6rem 0 0.5rem;
     font: 600 0.75rem var(--jek-sans); color: var(--rt-over-ink); background: var(--rt-over); border: 1px solid var(--rt-over-line); border-right: 0; border-radius: 6px 0 0 6px; box-shadow: -2px 0 6px rgba(0,0,0,0.12); cursor: pointer; }
-  .rt-stage.v3d .rt-panelsback { top: max(var(--rt-top, 0px) + 7.8rem, 50% - 1rem); }      /* below the 3D view's cube; there is no minimap there */
+  .rt-stage.v3d .rt-panelsback { top: max(var(--rt-top, 0px) + 9.8rem, 50% - 1rem); }      /* below the 3D view's cube; there is no minimap there */
   .rt-panelsback[hidden] { display: none; }
   .rt-panelsback:hover, .rt-panelsback:focus-visible { color: #fff; background: var(--jek-cyan); border-color: var(--jek-cyan); outline: none; }
   .rt-panelsback .chev { width: 8px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
@@ -1339,7 +1347,7 @@ dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
   .rt-act-text span:first-child { overflow: hidden; text-overflow: ellipsis; }
   .rt-act-pct { font-family: var(--jek-mono); font-variant-numeric: tabular-nums; }
   .rt-act-bar { position: relative; height: 2px; overflow: hidden; background: rgba(127,127,127,0.28); }
-  .rt-act-bar i { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--jek-orange, #f4793e); transition: width 0.15s linear; }
+  .rt-act-bar i { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--jek-ink-soft); transition: width 0.15s linear; }
   /* the particles' scattering: its own bar under the bench's, in the cool colour its scattered field is drawn in */
   .rt-act-scat .rt-act-bar i { background: var(--jek-cyan, #4fc0d8); }
   /* moved by transform, which the browser keeps animating even while a long step holds the page */
@@ -1635,7 +1643,7 @@ dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
   .rt-plrow .rt-eye { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 1.6rem; height: 1.4rem; padding: 0; border: 0; background: none; color: var(--jek-ink-soft); cursor: pointer; opacity: 0; }
   .rt-plrow:hover .rt-eye, .rt-plrow:focus-within .rt-eye, .rt-plrow .rt-eye.off, .rt-plrow .rt-eye:focus-visible { opacity: 1; }
   .rt-plrow .rt-eye:hover { color: var(--jek-ink); }
-  .rt-plrow .rt-eye.off { color: var(--jek-orange); }
+  .rt-plrow .rt-eye.off { color: var(--rt-caution); }
   .rt-plrow .rt-eye svg { display: block; width: 15px; height: 15px; }
   @media (hover: none) { .rt-plrow .rt-eye { opacity: 1; } }
   .rt-list .rt-eye { flex: none; width: 2rem; justify-content: center; padding: 0; color: var(--jek-ink); }
@@ -1876,8 +1884,7 @@ dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
   .rt-ptabs { display: flex; gap: 0.25rem; padding: 0 0.6rem; border-bottom: 1px solid var(--jek-line); }
   .rt-ptab { padding: 0.4rem 0.75rem; font: 600 0.8125rem var(--jek-sans); color: var(--jek-ink-soft); background: none; border: 0; border-bottom: 3px solid transparent; cursor: pointer; }
   .rt-ptab.on { color: var(--jek-ink); }
-  .rt-ptab.free.on { border-color: var(--jek-orange); } .rt-ptab.fibre.on { border-color: var(--jek-red); }
-  .rt-ptab.pic.on { border-color: #3a9d5d; } .rt-ptab.elec.on { border-color: #c08a12; } .rt-ptab.rf.on { border-color: var(--jek-amber); }
+  .rt-ptab.on { border-color: var(--c, var(--jek-ink)); }
   .rt-pbody { flex: 1; min-height: 0; overflow-y: auto; padding: 0.2rem 0.6rem 0.6rem; }
   .rt-pbody h4, .rt-flyout h4 { margin: 0.7rem 0 0.35rem; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--jek-ink-soft); }
   .rt-pbody h4 + h5 { margin-top: 0.2rem; }
@@ -1887,11 +1894,7 @@ dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
     color: var(--jek-ink); background: none; border: 1px solid var(--jek-line); border-radius: 2px; cursor: pointer; text-align: center; }
   .rt-picon { background: var(--rt-bench); }   /* (a part's symbol still to be drawn: its room, in the bench's colour) */
   .rt-ptile img { display: block; width: 48px; height: 48px; border-radius: 2px; pointer-events: none; }
-  .rt-ptile:hover, .rt-ptile:focus-visible { outline: none; border-color: var(--jek-orange); background: var(--jek-well); }
-  .rt-ptile.fibre:hover, .rt-ptile.fibre:focus-visible { border-color: var(--jek-red); }
-  .rt-ptile.pic:hover, .rt-ptile.pic:focus-visible { border-color: #3a9d5d; }
-  .rt-ptile.elec:hover, .rt-ptile.elec:focus-visible { border-color: #c08a12; }
-  .rt-ptile.rf:hover, .rt-ptile.rf:focus-visible { border-color: var(--jek-amber); }
+  .rt-ptile:hover, .rt-ptile:focus-visible { outline: none; border-color: var(--c, var(--jek-ink-soft)); background: var(--jek-well); }
   .rt-pnone { margin: 1rem 0; color: var(--jek-ink-soft); font-size: 0.875rem; }
   .rt-ptab.mine { margin-left: auto; color: var(--rt-strong); } .rt-ptab.mine.on { border-color: var(--rt-strong); }
   .rt-ptab.recent.on { border-color: var(--rt-strong); color: var(--rt-strong); }
@@ -1927,12 +1930,15 @@ dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
   .rt-radd svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
   .rt-rpals { display: flex; align-items: center; flex: none; padding-right: 4px; margin-right: 2px; border-right: 1px solid var(--rt-over-line); }
   /* the palette switcher: the palette in use, its icon in its colour over its name; it opens the list beside the rail */
-  .rt-rswitch { --c: var(--jek-orange); position: relative; width: 44px; min-height: 44px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 4px 1px 6px;
+  .rt-rswitch { position: relative; width: 44px; min-height: 44px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 4px 1px 6px;
     font: 700 0.56rem/1.05 var(--jek-sans); color: var(--rt-over-ink); background: var(--rt-surface); border: 1px solid var(--rt-over-line); border-radius: 5px; cursor: pointer; text-align: center; }
   .rt-rswitch:hover, .rt-rswitch[aria-expanded="true"], .rt-rswitch:focus-visible { border-color: var(--c); outline: none; }
   .rt-rswitch .ic, .rt-palmenu .ic { width: 20px; height: 20px; flex: none; fill: none; stroke: var(--c); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
   .rt-rswitch::after { content: ""; position: absolute; right: 3px; bottom: 3px; border: 3px solid transparent; border-top-color: var(--rt-over-mute); border-bottom: 0; }
-  .free { --c: var(--jek-orange); } .fibre { --c: var(--jek-red); } .elec { --c: #c08a12; } .rf { --c: #e09a2f; } .pic { --c: #3a9d5d; } .draw { --c: #8b6ee0; }
+  /* each palette's colour, in its icons, its tab and its tiles */
+  :root { --rt-free: #d05a28; --rt-fibre: #a87c0c; --rt-elec: #23809a; --rt-rf: #b5701a; --rt-pic: #2f8a4f; --rt-caution: #b06f00; }
+  :root[data-rt-theme="dark"] { --rt-free: #ff9a6b; --rt-fibre: #e8c14a; --rt-elec: #73b9ca; --rt-rf: #ecb05c; --rt-pic: #6cc78c; --rt-caution: var(--jek-amber); }
+  .free { --c: var(--rt-free); } .fibre { --c: var(--rt-fibre); } .elec { --c: var(--rt-elec); } .rf { --c: var(--rt-rf); } .pic { --c: var(--rt-pic); } .draw { --c: #8b6ee0; } .parts { --c: var(--rt-over-ink); }
   .rt-palmenu { position: absolute; left: 0; z-index: 7; width: 15rem; padding: 4px 0; background: var(--jek-panel); border: 1px solid var(--jek-line-2); border-radius: 5px; box-shadow: 0 10px 28px rgba(0,0,0,0.25); }
   .rt-palmenu[hidden] { display: none; }
   .rt-palmenu button { display: flex; align-items: center; gap: 0.6rem; width: 100%; padding: 0.45rem 0.75rem; border: 0; background: none; text-align: left; font: inherit; color: var(--jek-ink); cursor: pointer; }
@@ -2003,11 +2009,12 @@ dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
   .rt-textedit { position: absolute; z-index: 7; margin: 0; padding: 2px 4px; box-sizing: content-box; min-width: 3rem; resize: none; overflow: hidden; white-space: pre;
     line-height: 1.25; color: #1b2328; background: rgba(255,255,255,0.94); border: 1px dashed #8b6ee0; border-radius: 0; outline: none; box-shadow: 0 2px 10px rgba(0,0,0,0.3); }
   .rt-textedit.pale { background: rgba(27,35,40,0.96); }
-  .rt-rgroup { flex: none; width: 42px; height: 42px; padding: 2px; background: none; border: 1px solid transparent; border-radius: 2px; cursor: pointer; }
-  .rt-rgroup img { display: block; width: 36px; height: 36px; border-radius: 2px; pointer-events: none; }
+  .rt-rgroup { flex: none; width: 42px; height: 42px; padding: 2px; background: none; border: 1px solid transparent; border-radius: 6px; cursor: pointer; }
+  .rt-gicon { display: block; pointer-events: none; color: var(--rt-over-ink); }
+  .rt-gicon svg { display: block; margin: auto; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  .rt-gicon .a { stroke: var(--c, currentColor); } .rt-gicon .g { fill: rgba(110, 190, 210, 0.22); } .rt-gicon .dim { opacity: 0.55; }
   .rt-rgroup:hover, .rt-rgroup.on, .rt-rgroup:focus-visible { outline: none; border-color: var(--rt-over-mute); }
-  .rt-rgroup.free.on { border-color: var(--jek-orange); } .rt-rgroup.fibre.on { border-color: var(--jek-red); }
-  .rt-rgroup.pic.on { border-color: #3a9d5d; } .rt-rgroup.elec.on { border-color: #c08a12; } .rt-rgroup.rf.on { border-color: var(--jek-amber); }
+  .rt-rgroup.on { border-color: var(--c, var(--rt-over-mute)); }
   /* (over the note and the tour's card, z 7, which name the parts in it) */
   .rt-flyout { position: absolute; left: 0; z-index: 8; width: min(19rem, calc(100% - 1rem)); max-height: calc(100% - var(--rt-top) - 1rem); overflow-y: auto; box-sizing: border-box; padding: 0 0.55rem 0.55rem;
     background: var(--jek-panel); border: 1px solid var(--jek-line-2); border-radius: 2px; box-shadow: 0 10px 28px rgba(0,0,0,0.3); }
@@ -2188,7 +2195,7 @@ dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
   .rt-lmakepart th { text-align: left; font-weight: 500; color: var(--jek-ink-soft); }
   .rt-lmakepart td.unit { color: var(--jek-ink-soft); font-size: 0.8rem; }
   .rt-lmakefaces { min-width: 34rem !important; }
-  .rt-lmakewarn { margin: 0 0 0.5rem; padding: 0.45rem 0.7rem; border-left: 3px solid var(--jek-orange); background: var(--jek-well); font-size: 0.82rem; }
+  .rt-lmakewarn { margin: 0 0 0.5rem; padding: 0.45rem 0.7rem; border-left: 3px solid var(--rt-caution); background: var(--jek-well); font-size: 0.82rem; }
   .rt-lmake .rt-lfrom { color: var(--jek-ink-soft); font-style: italic; }
   .rt-lmake .rt-lbar { margin-top: 0.8rem; }
   @media (max-width: 900px) { .rt-lmakegrid { grid-template-columns: 1fr; } }
@@ -2220,7 +2227,7 @@ dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
   .rt-lmirrow { margin-top: 0.2rem; }
   .rt-lmir { font-size: 0.78rem; padding: 0.1rem 0.2rem; }
   .rt-lv, .rt-ls { flex: none; min-width: 1.6rem; height: 1.6rem; padding: 0 0.3rem; border: 1px solid var(--jek-line-2); border-radius: 2px; background: var(--rt-surface); color: var(--jek-ink-soft); font: inherit; font-size: 0.72rem; font-weight: 700; cursor: pointer; white-space: nowrap; }
-  .rt-lv[aria-pressed="true"] { background: var(--jek-orange); border-color: var(--jek-orange); color: #fff; }
+  .rt-lv[aria-pressed="true"] { background: var(--rt-strong); border-color: var(--rt-strong); color: var(--rt-on-strong); }
   .rt-lv:disabled { opacity: 0.35; cursor: default; }
   .rt-ls.on { background: #e8f1f8; border-color: #a9cde0; color: #0b5f7a; }
   .rt-lglass { width: 8rem; font-size: 0.85rem; padding: 0.3rem 0.4rem; border: 1px solid var(--jek-line-2); border-radius: 2px; background: var(--rt-surface); box-sizing: border-box; }
@@ -2252,7 +2259,7 @@ dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
   .rt-lcfgname { width: 8.5rem; font: inherit; font-size: 0.85rem; font-weight: 600; padding: 0.3rem 0.4rem; border: 1px solid var(--jek-line-2); border-radius: 2px; background: var(--rt-surface); }
   .rt-lshare { display: flex; align-items: center; gap: 0.5rem; }
   .rt-lshare .bar { width: 7rem; height: 0.5rem; background: var(--jek-well); border-radius: 4px; overflow: hidden; flex: none; }
-  .rt-lshare .bar span { display: block; height: 100%; background: var(--jek-orange); }
+  .rt-lshare .bar span { display: block; height: 100%; background: var(--jek-cyan); }
   .rt-lshare .mono { font-size: 0.8rem; }
   .rt-lbar select { font: inherit; font-size: 0.85rem; padding: 0.3rem; border: 1px solid var(--jek-line-2); border-radius: 2px; background: var(--rt-surface); }
   .rt-lbnds { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 0.4rem 1rem; margin-bottom: 0.6rem; }
@@ -2367,12 +2374,12 @@ dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
 .rt-exsolved { margin: 0.45rem 0 0; font-weight: 600; color: var(--rt-good-ink); }
 .rt-exacct { border-top: 1px solid var(--jek-line); margin-top: 0.5rem; padding-top: 0.4rem; }
 .rt-exacct p { margin: 0; font-size: 0.85rem; }
-.rt-exnote { border-left: 3px solid var(--jek-orange); padding-left: 0.5rem; }
+.rt-exnote { border-left: 3px solid var(--jek-line-2); padding-left: 0.5rem; }
 .rt-exinvite { font-size: 0.85rem; margin: 0.4rem 0; }
 .rt-exlist { list-style: none; padding: 0; margin: 0.6rem 0; display: grid; gap: 0.3rem; counter-reset: ex; }
 .rt-exlist li { counter-increment: ex; }
 .rt-exitem { display: block; width: 100%; text-align: left; border: 1px solid var(--jek-line); background: none; border-radius: 6px; padding: 0.4rem 0.6rem; font: inherit; color: inherit; cursor: pointer; }
-.rt-exitem:hover { border-color: var(--jek-orange); }
+.rt-exitem:hover { border-color: var(--jek-ink-soft); }
 .rt-exitem b::before { content: counter(ex) '. '; color: var(--jek-ink-soft); font-weight: 400; }
 .rt-exitem small { display: block; color: var(--jek-ink-soft); }
 .rt-chlist .rt-exitem b::before { content: none; }
@@ -2434,7 +2441,7 @@ dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
 .rt-matecard { position: absolute; z-index: 7; left: 12px; top: calc(var(--rt-top, 0px) + 12px); max-width: min(23rem, calc(100% - 24px)); box-sizing: border-box; padding: 0.55rem 0.7rem; background: var(--jek-panel); color: var(--jek-ink); border: 1px solid var(--jek-line); border-radius: 6px; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2); font: 0.78rem/1.35 var(--jek-sans); }
 .rt-matehead { margin: 0 0 0.45rem; }
 .rt-matetypes { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-bottom: 0.45rem; }
-.rt-matetypes .rt-btn.on { border-color: var(--jek-orange); background: rgba(244, 119, 66, 0.14); }
+.rt-matetypes .rt-btn.on { border-color: var(--jek-ink); background: var(--jek-well); }
 .rt-matetypes .rt-btn:disabled { opacity: 0.4; }
 .rt-materow { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.7rem; margin-top: 0.35rem; }
 .rt-matef input { width: 4.5rem; height: 1.6rem; box-sizing: border-box; padding: 0.1rem 0.35rem; }
@@ -41928,8 +41935,9 @@ const V3D = (() => {
     const vkey = h('div', { class: 'rt-v3dkey', hidden: true, role: 'status' });
     const box = h('div', { class: 'rt-v3dbox', hidden: true, 'aria-hidden': 'true' });
     const wait = h('div', { class: 'rt-v3dopen', hidden: true, role: 'status' }, 'Opening the 3D view\u2026', h('div', { class: 'rt-pbar rt-busy rt-indet' }));
-    stage.append(sw, hint, flyHint, vkey, box, wait);
-    D = { stage, cv, sw, b2, b3, bar, hint, wait, mouse, nm, tc, flyBtn, flyHint, vkey, box };
+    const cubeBarEl = cubeBar();
+    stage.append(sw, hint, flyHint, vkey, box, wait, cubeBarEl);
+    D = { stage, cubeBar: cubeBarEl, cv, sw, b2, b3, bar, hint, wait, mouse, nm, tc, flyBtn, flyHint, vkey, box };
     // the view's own tool first: a press it takes is not the view's
     for (const type of ['pointerdown', 'pointermove', 'pointerup', 'dblclick']) cv.addEventListener(type, e => {
       if (tool && !fly && R && tool[type] && tool[type](e)) { e.stopImmediatePropagation(); e.preventDefault(); }
@@ -41976,7 +41984,7 @@ const V3D = (() => {
     // (said on the whole app too, for the bar: its style asked instead for a 3D stage somewhere inside, and then every word
     // written anywhere on the page had the styles of all of it worked out again)
     const app = D.stage.closest('.rt-app'); if (app) app.classList.toggle('in3d', on);
-    setProp(D.cv, 'hidden', !on || !R); setProp(D.hint, 'hidden', !on);
+    setProp(D.cv, 'hidden', !on || !R); if (!on || !R) setProp(D.cubeBar, 'hidden', true); setProp(D.hint, 'hidden', !on);
     for (const n of D.bar) setProp(n, 'hidden', !on || !R);
     if (D.touch) setProp(D.mouse, 'hidden', true);
     setProp(D.nm, 'hidden', !there); setProp(D.tc, 'hidden', !there);
@@ -42211,21 +42219,13 @@ const V3D = (() => {
     }
     // the view cube: its own small scene, drawn in the top right corner over the bench
     const cube = new T.Scene(), cubeCam = new T.OrthographicCamera(-0.9, 0.9, 0.9, -0.9, 0.1, 10);
-    const faceTex = label => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
-      g.fillStyle = '#eef1f3'; g.fillRect(0, 0, 128, 128); g.strokeStyle = '#9aa4ab'; g.lineWidth = 4; g.strokeRect(2, 2, 124, 124);
-      g.fillStyle = '#2b3338'; g.font = '600 26px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(label, 64, 66);
-      const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t; };
+    // (its names in the page's lettering; its colours the theme's: cubeInk, as it is drawn)
     // built Y-up and turned so that its +Y face is the top: then every label reads upright
-    const box = new T.Mesh(new T.BoxGeometry(1, 1, 1), ['RIGHT', 'LEFT', 'TOP', 'BOTTOM', 'FRONT', 'BACK'].map(l => new T.MeshBasicMaterial({ map: faceTex(l) })));
+    const box = new T.Mesh(new T.BoxGeometry(1, 1, 1), ['Right', 'Left', 'Top', 'Bottom', 'Front', 'Back'].map(l => Object.assign(new T.MeshBasicMaterial({ toneMapped: false }), { name: l })));
     box.rotation.x = Math.PI / 2;
-    cube.add(box, new T.LineSegments(new T.EdgesGeometry(box.geometry), new T.LineBasicMaterial({ color: 0x55606a })).rotateX(Math.PI / 2));
-    const axes = new T.Group();
-    for (const [d, c] of [[[1, 0, 0], 0xdb3550], [[0, 1, 0], 0x3fa34d], [[0, 0, 1], 0x0092b2]]) {
-      const g = new T.BufferGeometry().setFromPoints([new T.Vector3(-0.5, -0.5, -0.5), new T.Vector3(-0.5 + 0.75 * d[0], -0.5 + 0.75 * d[1], -0.5 + 0.75 * d[2])]);
-      axes.add(new T.Line(g, new T.LineBasicMaterial({ color: c })));
-    }
-    cube.add(axes);
-    R = { gl, scene, camera, sun, hemi, sunSoft, back, groups, cube, cubeCam, box, target: new T.Vector3(), key: null, trace: null, selKey: null, camTab: null, w: 0, h: 0, anim: null, queued: false };
+    const cubeEdge = new T.LineSegments(new T.EdgesGeometry(box.geometry), new T.LineBasicMaterial({ toneMapped: false })).rotateX(Math.PI / 2);
+    cube.add(box, cubeEdge);
+    R = { gl, scene, camera, sun, hemi, sunSoft, back, groups, cube, cubeCam, cubeEdge, box, target: new T.Vector3(), key: null, trace: null, selKey: null, camTab: null, w: 0, h: 0, anim: null, queued: false };
     return R;
   }
   /* the studio light round it all, its ceiling turned to be up (+z) as the bench's is; and its shaders asked for ahead of
@@ -42238,9 +42238,10 @@ const V3D = (() => {
     try { gl.compile(room, R.camera); } finally { gl.setRenderTarget(null); gl.toneMapping = tone; to.dispose(); }
   }
   function studio() { R.scene.environment = new T.PMREMGenerator(R.gl).fromScene(room, 0.04).texture; }
-  const CUBE_PX = 104, CUBE_M = 8;
+  // (CUBE_M: the room kept round it for its arrows)
+  const CUBE_PX = 104, CUBE_M = 22;
 // css px, from the top left: clear of the parts rail across the top (its height, --rt-top, however many rows it takes)
-  const cubeRect = () => ({ x: R.w - CUBE_PX - CUBE_M, y: Math.max(36, (parseFloat(D.stage.style.getPropertyValue('--rt-top')) || 0) + 10), w: CUBE_PX, h: CUBE_PX });
+  const cubeRect = () => ({ x: R.w - CUBE_PX - CUBE_M, y: Math.max(36, (parseFloat(D.stage.style.getPropertyValue('--rt-top')) || 0) + 10) + 14, w: CUBE_PX, h: CUBE_PX });
   /* the picture R.shift css px right of the canvas's middle and R.shiftY px below it (what keeps the view in place as
      panels and the Sweeps dock open, close or are dragged) */
   function lensShift() {
@@ -42331,7 +42332,7 @@ const V3D = (() => {
     if (tool && tool.frame) tool.frame();
     // the view cube, looking the way the camera looks
     const c = cubeRect();
-    cubeAim();
+    cubeInk(); cubeAim(); cubeBarAt();
     gl.setScissorTest(true); gl.setScissor(c.x, R.h - c.y - c.h, c.w, c.h); gl.setViewport(c.x, R.h - c.y - c.h, c.w, c.h);
     gl.clearDepth(); gl.render(R.cube, R.cubeCam);
     gl.setScissorTest(false); gl.setViewport(0, 0, R.w, R.h);
@@ -42340,6 +42341,53 @@ const V3D = (() => {
   function cubeAim() {
     const dir = R.camera.position.clone().sub(R.target).normalize();
     R.cubeCam.position.copy(dir.multiplyScalar(3)); R.cubeCam.quaternion.copy(R.camera.quaternion); R.cubeCam.updateMatrixWorld();
+  }
+  /* the cube in the theme's colours: a face is lighter the more it faces up, so that its three sides tell apart */
+  const CUBE_LOOK = { light: { top: '#fbf8f1', side: ['#ebe4d6', '#dbd3c3'], under: '#cfc6b4', ink: '#1f232a', edge: '#7c8591' },
+    dark: { top: '#565f69', side: ['#434b53', '#363d44'], under: '#2c3238', ink: '#eceae4', edge: '#99a2ab' } };
+  function cubeInk() {
+    const k = document.documentElement.dataset.rtTheme === 'dark' ? 'dark' : 'light';
+    if (R.cubeTheme === k) return;
+    R.cubeTheme = k;
+    const L = CUBE_LOOK[k];
+    for (const m of R.box.material) {
+      const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+      g.fillStyle = m.name === 'Top' ? L.top : m.name === 'Bottom' ? L.under : L.side[m.name === 'Left' || m.name === 'Right' ? 1 : 0]; g.fillRect(0, 0, 256, 256);
+      g.fillStyle = L.ink; g.font = '600 62px ' + (getCss('--jek-sans') || 'system-ui, sans-serif'); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(m.name, 128, 132);
+      const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = R.gl.capabilities.getMaxAnisotropy();
+      if (m.map) m.map.dispose();
+      m.map = t; m.needsUpdate = true;
+    }
+    R.cubeEdge.material.color.set(L.edge);
+  }
+  /* round the cube: arrows that turn the view a step at a time, and the home view */
+  const CUBE_STEP = 15;
+  function cubeBar() {
+    const btn = (k, name, title, d) => {
+      const b = h('button', { type: 'button', class: 'rt-cubebtn ' + k, title, 'aria-label': name });
+      b.innerHTML = '<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="' + d + '"/></svg>';
+      b.addEventListener('click', () => (k === 'home' ? fit('iso', true) : turnStep(k)));
+      return b;
+    };
+    const by = ' the view ' + CUBE_STEP + '° ';
+    return h('div', { class: 'rt-cubebar', hidden: true, role: 'group', 'aria-label': 'Turn the view' },
+      btn('up', 'Turn the view up', 'Turn' + by + 'up', 'M5 12.5L10 7.5L15 12.5'), btn('down', 'Turn the view down', 'Turn' + by + 'down', 'M5 7.5L10 12.5L15 7.5'),
+      btn('left', 'Turn the view left', 'Turn' + by + 'left', 'M12.5 5L7.5 10L12.5 15'), btn('right', 'Turn the view right', 'Turn' + by + 'right', 'M7.5 5L12.5 10L7.5 15'),
+      btn('home', 'Home view', 'Home: the whole bench, from its front corner', 'M3 9.5L10 3.5L17 9.5M5 8.5V16H15V8.5'));
+  }
+  function cubeBarAt() {
+    const c = cubeRect(), key = c.x + ' ' + c.y;
+    if (D.cubeBar.hidden) D.cubeBar.hidden = false;
+    if (R.cubeBarKey !== key) { R.cubeBarKey = key; Object.assign(D.cubeBar.style, { left: c.x + 'px', top: c.y + 'px', width: c.w + 'px', height: c.h + 'px' }); }
+  }
+  function turnStep(k) {
+    const by = CUBE_STEP * Math.PI / 180 / ORBIT_K, dx = k === 'left' ? by : k === 'right' ? -by : 0, dy = k === 'up' ? by : k === 'down' ? -by : 0;
+    R.anim = null;
+    // (in a few frames, so that the eye follows it; at once where motion is not wanted)
+    const n = TEST_MODE || matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 8, id = {}; let i = 0;
+    R.anim = id;
+    const step = () => { if (R.anim !== id) return; orbit(dx / n, dy / n); if (++i < n) requestAnimationFrame(step); else { R.anim = null; keepCam(); } };
+    step();
   }
   function need0() { if (R) need(); }
   function need() { if (!R || R.queued) return; R.queued = true; requestAnimationFrame(() => { R.queued = false; if (answering()) { setTimeout(need, 0); return; } draw(); }); }
@@ -42490,7 +42538,8 @@ const V3D = (() => {
     return m;
   }
   const mat = {
-    glass: (c = 0xa9d8e6, o = 0.3) => new T.MeshStandardMaterial({ color: col(c), transparent: true, opacity: o, roughness: 0.05, metalness: 0, side: T.DoubleSide, depthWrite: false }),
+    // (plain glass is all but clear, seen by its faces' reflections and its edges, glassShine; a colour given is a tint)
+    glass: (c = 0xd4ece8, o = 0.14) => Object.assign(new T.MeshStandardMaterial({ color: col(c), transparent: true, opacity: o, roughness: 0.05, metalness: 0, side: T.DoubleSide, depthWrite: false }), { userData: { glassy: o <= 0.5 } }),
     metal: (c = 0xe6eaee, r = 0.12) => new T.MeshStandardMaterial({ color: col(c), metalness: 0.9, roughness: benchLight() ? Math.max(r, 0.35) : Math.max(r, 0.2), side: T.DoubleSide, envMapIntensity: benchLight() ? 3.2 : 1.4 }),   // (a little of it lit as paint, and more of the room: a mirror seen from above showed the room's dark as a grey disc)   // satin on paper: a sharp mirror shows the dark it faces
     body: (c = 0x262b30) => new T.MeshStandardMaterial({ color: paperBody3(c), metalness: 0.35, roughness: benchLight() ? 0.45 : 0.55, side: T.DoubleSide }),
     matte: c => new T.MeshStandardMaterial({ color: col(c), metalness: 0, roughness: 0.8, side: T.DoubleSide }),
@@ -44230,7 +44279,7 @@ const V3D = (() => {
         if (s.retro) {
           const D = s.retro, F = [0, 1, 2].map(i => Math.PI / 2 + 2 * Math.PI * i / 3);
           const cut = (y, z) => -D + Math.SQRT2 * Math.max(...F.map(f => -(y * Math.cos(f) + z * Math.sin(f))));
-          add(...sagSolid(cut, s.semi, -D - Math.max(2, 0.15 * L), false, mat.metal(), mat.matte(0x3a3f45)));
+          add(...sagSolid(cut, s.semi, -D - Math.max(2, 0.15 * L), false, sheenMat(metalRgb('Ag'), s.semi), mat.matte(0x3a3f45)));
           return g;
         }
         const sg = sag3(s);
@@ -44241,14 +44290,14 @@ const V3D = (() => {
         const up = s.zr > 0 ? s.zr / s.semi : 1;            // an elliptical one: as high as it is
         // a coated mirror: a metal film in the colour it reflects; a dielectric one glass with its coating's colour on its face
         if (mirrorCoated(el)) {
-          if (coatOpaque(el.coat)) { const c = spectrumRgb(nm => lookR(el.coat, MIRROR_SUB, nm, 1)), mm = mat.tinted(new T.Color(...c), 0.16); add(...sagSolid(sg, s.semi, lo - t, false, mm, mat.ground(), up)); return g; }
-          add(...sagSolid(sg, s.semi, lo - t, false, mat.glass(0xa9d8e6, 0.3), mat.ground(), up));
+          if (coatOpaque(el.coat)) { const c = spectrumRgb(nm => lookR(el.coat, MIRROR_SUB, nm, 1)), mm = sheenMat(c, s.semi); add(...sagSolid(sg, s.semi, lo - t, false, mm, mat.ground(), up)); return g; }
+          add(...sagSolid(sg, s.semi, lo - t, false, mat.glass(), mat.ground(), up));
           const look = coatLook(el.coat, MIRROR_SUB);
           if (look) { const f = sagSolid(sg, s.semi, lo - t, false, coatMat(look), coatMat(look), up)[0]; f.renderOrder = 2; f.userData.texs = [f.material.uniforms.uT.value]; add(f); }
           return g;
         }
         if (el.metal && RF_METALS[el.metal]) { const mm = mat.metal(MC[el.metal] || 0xd9dde2, el.metal === 'steel' ? 0.3 : 0.18); add(...sagSolid(sg, s.semi, lo - t, false, mm, mm, up)); return g; }
-        add(...sagSolid(sg, s.semi, lo - t, false, R0 ? mat.metal() : Object.assign(mat.metal(0xd8e4ea, 0.05), { transparent: true, opacity: 0.35 + 0.55 * el.reflect / 100 }), mat.ground(), up));
+        add(...sagSolid(sg, s.semi, lo - t, false, R0 ? sheenMat(metalRgb('Ag'), s.semi) : Object.assign(mat.metal(0xd8e4ea, 0.05), { transparent: true, opacity: 0.35 + 0.55 * el.reflect / 100 }), mat.ground(), up));
         return g;
       }
       case 'particle': add(particle3(el)); return g;          // the sign alone: it has no body
@@ -44727,7 +44776,7 @@ const V3D = (() => {
     let p = null;
     // (a model that cannot be made is left out, the rest of the bench drawn; it is said, or it only looks missing)
     const F = R.unmade || (R.unmade = new Map());
-    try { p = part(el); F.delete(el.id); } catch (e) { p = null; if (F.get(el.id) !== e.message) { F.set(el.id, e.message); console.warn('JEKray 3D: no model for ' + el.name + ': ' + e.message); } }
+    try { p = part(el); if (p) glassShine(p); F.delete(el.id); } catch (e) { p = null; if (F.get(el.id) !== e.message) { F.set(el.id, e.message); console.warn('JEKray 3D: no model for ' + el.name + ': ' + e.message); } }
     if (p) parts.set(el.id, { k, obj: p });
     return p;
   }
@@ -45425,6 +45474,40 @@ const V3D = (() => {
     return new T.ShaderMaterial({ vertexShader: COAT_VS, fragmentShader: COAT_FS, side: T.DoubleSide, toneMapped: false, transparent: true, depthWrite: false,
       uniforms: { uT: { value: tex }, uSteps: { value: look.steps }, uL: { value: CCD_LIGHTS.map(l => new T.Vector3(l[0], l[1], l[2]).normalize()) }, uW: { value: CCD_LIGHTS.map(l => l[3]) } } });
   }
+  /* A metal mirror's face: polished metal in the colour the metal reflects (core/looks.js metalRgb, or a coating's own),
+     with the room's light in it: paler towards the walls and the ceiling, dark towards the table, and the view's lights
+     as soft patches that move over it as the view turns. A look worked out on the face, as the coatings' and the chips'
+     are: the bench is not drawn again in it. r: the face's half-height, over which the light on it varies a little. */
+  const SHEEN_FS = `
+    uniform vec3 uC; uniform vec2 uRoom; uniform float uR; uniform vec3 uL[7]; uniform float uW[7];
+    varying vec3 vP, vN, vO;
+    void main() {
+      vec3 V = normalize(cameraPosition - vP), N = normalize(vN); if (dot(V, N) < 0.0) N = -N;
+      vec3 D = normalize(reflect(-V, N) + 0.28 * vec3(0.0, 0.0, vO.z / uR) + 0.28 * vO.y / uR * normalize(cross(vec3(0.0, 0.0, 1.0), N) + vec3(1e-5, 0.0, 0.0)));
+      float room = mix(uRoom.x, uRoom.y, smoothstep(-0.55, 0.75, D.z));
+      for (int i = 0; i < 7; i++) room += 0.55 * uW[i] * pow(max(0.0, dot(D, uL[i])), 14.0);
+      room += 0.16 * smoothstep(0.1, 0.9, sin(9.0 * dot(D, normalize(vec3(0.6, 0.35, 0.9))) + 0.6));
+      gl_FragColor = vec4(min(vec3(1.0), mix(uC, vec3(1.0), pow(1.0 - abs(dot(V, N)), 5.0)) * room), 1.0);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`;
+  const SHEEN_VS = 'varying vec3 vP, vN, vO; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; vO = position; vN = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * w; }';
+  const sheenMat = (rgb, r) => new T.ShaderMaterial({ vertexShader: SHEEN_VS, fragmentShader: SHEEN_FS, side: T.DoubleSide,
+    uniforms: { uC: { value: new T.Vector3(...rgb) }, uRoom: { value: benchLight() ? new T.Vector2(0.42, 0.95) : new T.Vector2(0.10, 0.62) },   // (the table's end and the ceiling's: a pale room round the light bench)
+      uR: { value: Math.max(1e-3, r) }, uL: { value: CCD_LIGHTS.map(l => new T.Vector3(l[0], l[1], l[2]).normalize()) }, uW: { value: CCD_LIGHTS.map(l => l[3]) } } });
+  /* Glass shows by what it reflects and by its edges: over each clear body of a part, the room's reflections alone (added
+     to what is seen through it), and its edges drawn faintly. */
+  function glassShine(G) {
+    const L = [];
+    G.traverse(o => { if (o.isMesh && o.material && o.material.userData && o.material.userData.glassy) L.push(o); });
+    for (const o of L) {
+      const sh = new T.Mesh(o.geometry, new T.MeshStandardMaterial({ color: 0x000000, metalness: 0, roughness: 0.02, transparent: true, blending: T.AdditiveBlending, depthWrite: false, envMapIntensity: 2.2 }));
+      const e = new T.LineSegments(new T.EdgesGeometry(o.geometry, 40), new T.LineBasicMaterial({ color: benchLight() ? 0x5f8088 : 0xd8f0ee, transparent: true, opacity: 0.35, depthWrite: false }));
+      sh.userData.shine = true; sh.renderOrder = 3; e.raycast = () => {};
+      o.add(sh, e);
+    }
+    return G;
+  }
   const coatShell = (geo, look) => { const o = new T.Mesh(geo, coatMat(look)); o.userData.texs = [o.material.uniforms.uT.value]; o.renderOrder = 2; return o; };
   /* Light a part gives out along a beam through it, each from what the trace worked out for that beam.
      A vapour cell: the atoms send back out, in every direction, the light they take from the beam, so the beam's path
@@ -45869,7 +45952,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
     for (const p of R.groups.parts.children) {
       if (!ids.has(p.userData.id)) continue;
       p.updateMatrixWorld(true);
-      p.traverse(o => { if (!o.isMesh) return; const e = new T.LineSegments(outlineOf(o.geometry), m); e.userData.outline = true; e.applyMatrix4(o.matrixWorld); e.renderOrder = 5; R.groups.sel.add(e); });
+      p.traverse(o => { if (!o.isMesh || o.userData.shine) return; const e = new T.LineSegments(outlineOf(o.geometry), m); e.userData.outline = true; e.applyMatrix4(o.matrixWorld); e.renderOrder = 5; R.groups.sel.add(e); });
     }
     need();
   }
@@ -46072,9 +46155,10 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
     if (parts.length && !parts.some(p => seen.intersectsBox(new T.Box3().setFromObject(p)))) { fit(dir, true); return; }
     go(at, R.target.clone(), true);
   }
+  const ORBIT_K = 0.008;                                 // a drag's turn, radians a pixel
   function orbit(dx, dy) {
     camMoved();
-    const cam = R.camera, k = 0.008, pivot = middle().clone();
+    const cam = R.camera, k = ORBIT_K, pivot = middle().clone();
     const rot = (axis, a) => { const q = new T.Quaternion().setFromAxisAngle(axis, a); for (const v of [cam.position, R.target]) v.sub(pivot).applyQuaternion(q).add(pivot); };
     rot(new T.Vector3(0, 0, 1), -dx * k);
     if (R.heading !== undefined) R.heading -= dx * k;              // (kept turning straight above or below, where the view alone cannot show it)
@@ -46246,7 +46330,8 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
       const last = P.get(e.pointerId), dx = e.clientX - last.x, dy = e.clientY - last.y;
       P.set(e.pointerId, { x: e.clientX, y: e.clientY });
       drag.moved += Math.abs(dx) + Math.abs(dy);
-      if (drag.cube) return;
+      // the cube dragged turns the view, as a drag on the bench does; let go where it was pressed, it is a click
+      if (drag.cube) { if (drag.moved >= 5) { cubeHover(null); cv.style.cursor = 'grabbing'; orbit(dx, dy); } return; }
       // the step it moves by and what frees it, said from the first pixel (a pull of less than a step moves nothing)
       if (drag.mode === 'axis' || drag.mode === 'lift') dragHint(e, drag.mode === 'lift');
       else if (drag.mode === 'grab' && drag.started) dragHint(e);
@@ -90153,6 +90238,60 @@ function wirePicker() {
   }, true);
 
 }
+/* The parts bar's icons, one drawn set: a line drawing for each group of parts, 24 units square. The part itself is in
+   the bar's ink (cls g: its glass, palely filled), the light or the signal going through it in its palette's colour
+   (cls a; .rt-gicon in style.css). By palette and the group's name, as the parts' own `groups` give them. */
+const GROUP_ICONS = {
+  free: {
+    'Sources': '<path d="M3 9h10v6H3z"/><path class="a" d="M15 12h7"/>',
+    'Screens': '<path d="M14 4v16"/><path class="a" d="M3 12h8M8 9l3 3-3 3"/><path class="dim" d="M18 6v12"/>',
+    'Detectors': '<path d="M10 5a7 7 0 0 1 0 14z"/><path class="a" d="M2 12h6"/><path d="M17 12h5"/>',
+    'Mirrors': '<path d="M7 4l12 12"/><path class="dim" d="M10 3h2M13 6h2M16 9h2M19 12h2"/><path class="a" d="M3 11h11v10"/>',
+    'Lenses': '<path class="g" d="M12 3c4 5 4 13 0 18c-4-5-4-13 0-18z"/><path class="a" d="M2 12h5M17 12h5"/>',
+    'Splitting and polarisation': '<path class="g" d="M5 5h14v14H5z"/><path d="M5 19L19 5"/><path class="a" d="M1 12h4M19 12h4M12 1v4"/>',
+    'Shaping and filtering': '<path d="M12 2v7M12 15v7M9 9h6M9 15h6"/><path class="a" d="M2 12h20"/>',
+    'Active and atomic': '<path class="g" d="M4 8h16v8H4z"/><path class="a" d="M1 12h22"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/>',
+    'Modulators': '<path class="g" d="M8 5h8v14H8z"/><path class="dim" d="M8 9h8M8 15h8"/><path class="a" d="M1 12h7M16 12h7M16 11l6-5"/>',
+    'Tabs': '<path d="M3 5h7l2 3h9v11H3z"/><path class="a" d="M7 13h9M13 10l3 3-3 3"/>',
+  },
+  fibre: {
+    'Sources': '<path d="M2 8h11v8H2z"/><path class="a" d="M13 12c4 0 3 6 9 6"/>',
+    'Splitting and routing': '<path class="a" d="M2 6c6 0 5 5 10 5s4-5 10-5M2 18c6 0 5-5 10-5s4 5 10 5"/>',
+    'Polarisation': '<circle class="g" cx="7" cy="9" r="4"/><circle class="g" cx="17" cy="9" r="4"/><path class="a" d="M2 17h20"/><path d="M7 13v4M17 13v4"/>',
+    'Filters and spectra': '<path d="M8 6h8v12H8z"/><path class="a" d="M2 12h6M16 9h6M16 12h6M16 15h6"/>',
+    'Amplifiers and modulators': '<path d="M8 5l10 7-10 7z"/><path class="a" d="M2 12h6M18 12h4"/>',
+    'Detection': '<path d="M12 6a6 6 0 0 1 0 12z"/><path class="a" d="M2 7c6 0 4 5 10 5"/><path d="M18 12h4"/>',
+    'Ends and links': '<path d="M14 9h6v6h-6z"/><path class="a" d="M2 17c7 0 5-5 12-5"/><path d="M20 12h2"/>',
+  },
+  elec: {
+    'Sources': '<circle cx="12" cy="12" r="7"/><path d="M12 8.5v4M10 10.5h4M10 15h4"/><path class="a" d="M12 2v3M12 19v3"/>',
+    'Amplifiers': '<path d="M7 5l11 7-11 7z"/><path class="a" d="M2 9h5M2 15h5M18 12h4"/>',
+    'Filters': '<path d="M3 4v15h18"/><path class="a" d="M4 8h8c4 0 4 9 8 9"/>',
+    'Signal handling': '<circle cx="12" cy="12" r="7"/><path d="M7 7l10 10M17 7L7 17"/><path class="a" d="M2 12h3M19 12h3M12 19v3"/>',
+    'Control': '<path d="M3 4v15h18"/><path class="a" d="M4 17h3c2 0 1-10 4-10s1 3 4 3h6"/>',
+    'Instruments': '<path d="M3 5h18v14H3z"/><path class="a" d="M6 12c2-6 4-6 6 0s4 6 6 0"/>',
+  },
+  rf: {
+    'Horns': '<path d="M2 10h6l8-5v14l-8-5H2z"/><path class="a" d="M19 8c1.6 2.5 1.6 5.5 0 8"/>',
+    'Lenses and mirrors': '<path class="g" d="M8 3c4 5 4 13 0 18z"/><path class="a" d="M2 12h6M11 12h4"/><path d="M17 4c4 5 4 11 0 16"/>',
+    'Windows': '<path class="g" d="M10 3h4v18h-4z"/><path class="a" d="M2 12h8M14 12h8"/>',
+    'Polarisation, splitting and filtering': '<circle cx="12" cy="12" r="8"/><path class="dim" d="M8 5v14M12 4v16M16 5v14"/><path class="a" d="M1 12h22"/>',
+    'Loads': '<path d="M20 4v16M20 5l-8 2.5 8 2.5-8 2.5 8 2.5-8 2.5L20 20"/><path class="a" d="M2 12h7M6 9l3 3-3 3"/>',
+  },
+  pic: {
+    'Couplers': '<path class="dim" d="M2 4h20v16H2z"/><path class="a" d="M2 8c6 0 5 3 10 3s4-3 10-3M2 16c6 0 5-3 10-3s4 3 10 3"/>',
+    'Rings': '<circle class="a" cx="12" cy="9" r="5.5"/><path class="a" d="M2 17h20"/>',
+    'Control and detection': '<path class="a" d="M2 15h20"/><path d="M7 11h10v8H7zM9 11V5M15 11V5"/>',
+  },
+};
+const OTHER = '<circle cx="6" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="18" cy="12" r="1.5"/>';
+const groupIconOf = (pal, name) => (GROUP_ICONS[pal] || {})[name] || null;
+/* a group's icon (one with no drawing of its own: three dots) */
+function groupIcon(pal, name) {
+  const s = h('span', { class: 'rt-gicon', 'aria-hidden': 'true' });
+  s.innerHTML = '<svg viewBox="0 0 24 24" width="26" height="26">' + (groupIconOf(pal, name) || OTHER) + '</svg>';
+  return s;
+}
 /* ---------- the rail ---------- */
 const RAIL_KEY = 'jek-raytracer-rail';
 let railOn = (() => { try { return localStorage.getItem(RAIL_KEY) !== '0'; } catch (err) { return true; } })();   // (a private window: on)
@@ -90251,7 +90390,7 @@ function fillRail() {
     // every palette's groups, one after another, a line between palettes, each group its palette's colour
     i ? h('span', { class: 'rt-rsep ' + pal, 'aria-hidden': 'true' }) : null,
     ...partGroups(pal).map(g => {
-      const b = h('button', { type: 'button', class: 'rt-rgroup ' + pal, title: PALETTE_NAMES[pal] + ': ' + g.name, 'aria-label': PALETTE_NAMES[pal] + ': ' + g.name, 'data-parts': g.parts.map(p => p.key).join(' ') }, iconOf(g.parts[0].key, 26));
+      const b = h('button', { type: 'button', class: 'rt-rgroup ' + pal, title: PALETTE_NAMES[pal] + ': ' + g.name, 'aria-label': PALETTE_NAMES[pal] + ': ' + g.name, 'data-parts': g.parts.map(p => p.key).join(' ') }, groupIcon(pal, g.name));
       b.addEventListener('click', e => { e.stopPropagation(); if (palette !== pal) { assignPalette(pal); lastParts = pal; try { localStorage.setItem(appStoreKey('jek-raytracer-palette'), pal); } catch (err) { /* fine */ } } flyShown(b, g); });
       return b;
     })]).filter(Boolean);
@@ -94211,7 +94350,7 @@ function wireAutosave() {
 }
 // Generated by build.mjs from news.mjs: what the page shows under Help › What’s new. Do not edit: add an entry in news.mjs.
 const NEWS = [
-  ["1.1","12 October 2026",["Benches with <b>many drives</b> move smoothly. On an ordinary laptop our bench of 24 driven parts is dragged at 21 pictures a second where it was 8, zoomed at 54 where it was 17, and goes on at the same speed however long it plays. A photodiode’s panel opens there in about 0.1 s, where the page stood still for up to half a second.","<b>Sweeping a lock’s cavity mirror</b> takes about half the time and half the memory, and says how long is left from its first step. It could take its tab down.","<b>Play all</b> on a bench with a servo lock and a sweep plays the sweep at its own speed. It went into the lock’s Slow motion, which slowed the sweep hundreds of times.","<b>Pause, then Play</b> on a trapped particle’s sweep goes on with the steps it has. They were worked out again.","In 3D the diffracted field’s <b>colour scale</b> holds still through a drive’s cycle. It was fitted again at every moment.","A photodiode’s <b>Swings</b> with three drives or more give the range the signal reaches, and say “at most” where only a bound is known. A phase modulator alone puts no beat on a photodiode.","The <b>oscilloscope</b> dims a stretch of its trace that is still being worked out.","A detector whose light is <b>being worked out</b> says so, where it could read 0 mW.","<b>Zooming</b> with the pointer near the overview map stays on the pointer: the map gives way to it.","The <b>time view</b> you chose stays when the last drive is taken off and another put on, and each tab keeps its own.","A <b>servo takes out a modulator’s own drive</b> as it does a generator’s: with a unity gain at 9.5 kHz, a tenth of it is left at 1 kHz and three quarters at 10 kHz. The light had the whole of it, and the servo said that it oscillated. Disturbances quicker than the loop’s steps are followed too, up to thirty times its unity gain.","<b>Two colours on one photodiode</b> each give their signal at their own responsivity. The total photocurrent over the total light was used for both, so a 633 nm signal of 897 mV read 794 mV once 532 nm light fell beside it. A fibre photodetector’s photocurrent is worked out colour by colour too.","A <b>quadrant photodiode</b> with light centred on it is read while something drives the light. Its panel said the light was not followed through its drive.","<b>Three modulators or more</b> in one beam each act on it. Past the second in a row, one did nothing, and an AOM or a grating behind three kept only its strongest order.","<b>Two choppers and a modulator</b> in one beam are read by a photodiode, where the panel stayed on “being worked out”.","The <b>Pound-Drever-Hall example in Gaussian beams or Rays</b> says that its loop is solved only in the diffracted field. The page stopped answering there and could take its tab down.","A <b>servo with a high gain</b> holds its light where the loop is stable, and a slow drive beside it leaves the ripple its gain allows. Gains above about 1 a step used to end dark or off the lock, and slow ripples came out up to twice or half their size.","A <b>Pound-Drever-Hall lock</b> on a cavity is worked out in about half the time.","<b>Coatings</b>: MgF2, SiO2, Al2O3, Ta2O5, TiO2, HfO2 and Nb2O5 have their published index and absorption at every wavelength, on JEKray’s faces and in the Coating designer, where a table of your own film can be pasted too. A stack newly picked on a face uses them; coatings you have keep their fixed indices and their figures.","The <b>Coating designer</b> has layers you can insert, move, repeat and type in quarter waves; limits of your own, each over its own wavelengths, which the searches aim at and which alone go into the order; a search from several starts; and a V-coat worked out for your glass. Its long searches can be stopped, and the page stays usable meanwhile."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],578],
+  ["1.1","12 October 2026",["The 3D view’s <b>cube</b> takes the theme’s colours, can be dragged to turn the view, and has arrows for 15° at a time and a home button.","<b>Mirrors in 3D</b> look like polished metal, in the colour of their own metal, and clear glass is clearer. Coated and dichroic mirrors keep their coatings’ colours.","The <b>parts bar</b> has one set of drawn icons, the light in each in its palette’s colour, and the page’s own colours are quieter, so that the light on the bench stands out.","Benches with <b>many drives</b> move smoothly. On an ordinary laptop our bench of 24 driven parts is dragged at 21 pictures a second where it was 8, zoomed at 54 where it was 17, and goes on at the same speed however long it plays. A photodiode’s panel opens there in about 0.1 s, where the page stood still for up to half a second.","<b>Sweeping a lock’s cavity mirror</b> takes about half the time and half the memory, and says how long is left from its first step. It could take its tab down.","<b>Play all</b> on a bench with a servo lock and a sweep plays the sweep at its own speed. It went into the lock’s Slow motion, which slowed the sweep hundreds of times.","<b>Pause, then Play</b> on a trapped particle’s sweep goes on with the steps it has. They were worked out again.","In 3D the diffracted field’s <b>colour scale</b> holds still through a drive’s cycle. It was fitted again at every moment.","A photodiode’s <b>Swings</b> with three drives or more give the range the signal reaches, and say “at most” where only a bound is known. A phase modulator alone puts no beat on a photodiode.","The <b>oscilloscope</b> dims a stretch of its trace that is still being worked out.","A detector whose light is <b>being worked out</b> says so, where it could read 0 mW.","<b>Zooming</b> with the pointer near the overview map stays on the pointer: the map gives way to it.","The <b>time view</b> you chose stays when the last drive is taken off and another put on, and each tab keeps its own.","A <b>servo takes out a modulator’s own drive</b> as it does a generator’s: with a unity gain at 9.5 kHz, a tenth of it is left at 1 kHz and three quarters at 10 kHz. The light had the whole of it, and the servo said that it oscillated. Disturbances quicker than the loop’s steps are followed too, up to thirty times its unity gain.","<b>Two colours on one photodiode</b> each give their signal at their own responsivity. The total photocurrent over the total light was used for both, so a 633 nm signal of 897 mV read 794 mV once 532 nm light fell beside it. A fibre photodetector’s photocurrent is worked out colour by colour too.","A <b>quadrant photodiode</b> with light centred on it is read while something drives the light. Its panel said the light was not followed through its drive.","<b>Three modulators or more</b> in one beam each act on it. Past the second in a row, one did nothing, and an AOM or a grating behind three kept only its strongest order.","<b>Two choppers and a modulator</b> in one beam are read by a photodiode, where the panel stayed on “being worked out”.","The <b>Pound-Drever-Hall example in Gaussian beams or Rays</b> says that its loop is solved only in the diffracted field. The page stopped answering there and could take its tab down.","A <b>servo with a high gain</b> holds its light where the loop is stable, and a slow drive beside it leaves the ripple its gain allows. Gains above about 1 a step used to end dark or off the lock, and slow ripples came out up to twice or half their size."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],581],
   ["1.0","28 September 2026",["The free edition. An <b>examples gallery</b> with a picture of each bench, and a search.","<b>Guided tours</b>: focus a laser beam, and build a Michelson interferometer, step by step on a tab of their own.","<b>Earlier versions</b> (Open ▾): this browser keeps copies of your project as you work, and before you open something else.","<b>Embed</b> a live bench in a web page or course notes, from the Share link dialog.","A shared link opens with a bar to keep the bench, or go straight back to your own work.","A <b>Cite</b> button, and a licence page.","Short pulses, nonlinear optics, vapour cells and optical traps are no longer beta: each is now checked on the validation page. Polarisation spectroscopy, optical lattices and the gas damping of levitated particles stay in beta until they are checked too.","An <b>Experimental features</b> switch (under the toolbar): new features arrive there, off until you turn them on, before they reach beta.","<b>Photonic circuits</b> (experimental): grating couplers, directional couplers, MMIs, rings, phase shifters and on-chip photodiodes, joined by waveguides on a green palette, with a spectrum view; TE near 1550 nm, checked on the validation page against closed forms and SAX.","A <b>validation page</b> that runs JEKray against published results and independent codes in your browser. Vapour cells now use Alcock et al.’s vapour pressures, which put about 2.5% fewer atoms in a rubidium cell at 50 °C than before."],null,10],
   ["Before 1.0","23–27 September 2026",["Beams split where they cross an element’s edge: the part that misses carries on.","Aberration analysis across the field: Seidel and Zernike terms, spot diagrams, field curvature and distortion, with the chief ray aimed through the stop.","Nonlinear optics (beta): frequency doubling in PPLN and PPKTP, self-phase modulation and solitons in fibre.","Atoms and traps (beta): rubidium, caesium and potassium vapour cells, saturated absorption, Zeeman shifts (DAVLL, Faraday filters, polarisation spectroscopy), dipole traps, lattices, tweezers and levitated particles.","Short pulses (beta): spectral phase through glass, prisms, gratings, chirped mirrors and fibre; compressors and stretchers.","Lasers that settle at their output power; fibre subsystems with PM and multimode fibre and amplifiers.","Higher-order modes (Hermite–Gauss, Laguerre–Gauss, vortices) and SLM masks.","An optimiser over several parameters and goals, and tolerancing.","Tabs of benches joined by link planes; share links; an AI assistant guide; background tracing for big benches."],null,9]
 ];

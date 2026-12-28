@@ -292,6 +292,7 @@ import './ui/field-card.js';
 import './../../shared/io/step-reader.js';
 import './io/step.js';
 import './ui/picker.js';
+import './ui/group-icons.js';
 import './ui/rail.js';
 import './ui/part-icon.js';
 import './ui/menu-aim.js';

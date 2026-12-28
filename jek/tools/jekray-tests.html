@@ -23313,7 +23313,7 @@ const TESTS = [
   },
   {
     name: 'A change of theme shows its colours and its name at once, the parts’ symbols following',
-    why: 'a page opened afresh in a frame of its own, the other theme chosen: before the click is over the page’s colours, the bench’s and the menu’s tick are the new theme’s, while the bar’s symbols still wait to be made on it, the old ones in their place; a little later all of them are new (1 when all hold)',
+    why: 'a page opened afresh in a frame of its own, Add open in it, the other theme chosen: before the click is over the page’s colours, the bench’s, the bar’s icons and the menu’s tick are the new theme’s, while the symbols of the parts in Add still wait to be made on it, the old ones in their place; a little later all of them are new (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async () => {
       const dev = /[?&]dev=1/.test(location.search), wait = ms => new Promise(r => setTimeout(r, ms)), f = document.createElement('iframe');
@@ -23323,15 +23323,16 @@ const TESTS = [
       try {
         const W = f.contentWindow;
         for (let i = 0; i < 1200 && !(W.JEKray && W.JEKray.load && W.document.querySelector('#themeMenu [data-theme]')); i++) await wait(25);
-        const D = W.document, imgs = () => [...D.querySelectorAll('#rail .rt-rgroup img')], left = () => imgs().filter(i => i.hasAttribute('data-wait')).length;
+        const D = W.document, imgs = () => [...D.querySelectorAll('#picker .rt-ptile img')], inks = () => { const g = D.querySelector('#rail .rt-rgroup.free .rt-gicon'); return W.getComputedStyle(g).color + W.getComputedStyle(g.querySelector('.a')).stroke; }, left = () => imgs().filter(i => i.hasAttribute('data-wait')).length;
+        D.getElementById('btnAddPart').click();
         for (let i = 0; i < 400 && (left() || !imgs().length); i++) await wait(25);
-        const was = imgs().map(i => i.src), bg0 = D.getElementById('stage').style.background;
+        const ink0 = inks(), was = imgs().map(i => i.src), bg0 = D.getElementById('stage').style.background;
         D.querySelector('#themeMenu [data-theme="dark"]').click();
-        const now = { theme: D.documentElement.dataset.rtTheme, bg: D.getElementById('stage').style.background !== bg0, tick: D.querySelector('#themeMenu [data-theme="dark"]').getAttribute('aria-checked'), wait: left(), old: imgs().filter((im, i) => im.src === was[i]).length };
+        const now = { theme: D.documentElement.dataset.rtTheme, bg: D.getElementById('stage').style.background !== bg0, tick: D.querySelector('#themeMenu [data-theme="dark"]').getAttribute('aria-checked'), bar: inks() !== ink0, wait: left(), old: imgs().filter((im, i) => im.src === was[i]).length };
         for (let i = 0; i < 400 && left(); i++) await wait(25);
         const end = { left: left(), fresh: imgs().filter((im, i) => im.src !== was[i]).length };
         D.querySelector('#themeMenu [data-theme="light"]').click();
-        const ok = now.theme === 'dark' && now.bg && now.tick === 'true' && now.wait === was.length && now.old === was.length && !end.left && end.fresh === was.length;
+        const ok = now.theme === 'dark' && now.bg && now.tick === 'true' && now.bar && was.length > 20 && now.wait === was.length && now.old === was.length && !end.left && end.fresh === was.length;
         if (!ok) console.warn('theme', JSON.stringify({ n: was.length, now, end }));
         return ok ? 1 : 0;
       } finally { f.remove(); }
@@ -23364,8 +23365,8 @@ const TESTS = [
     },
   },
   {
-    name: 'Opening the page: the bench is drawn first, then the bar’s symbols a few at a time, and nothing moves as they come',
-    why: 'the page opened in a frame of its own and looked at in each frame: the bench is on its canvas while symbols of the bar are still to come; they come over several frames, all of them; and the bar’s buttons stand where they stood before the first of them (1 when all hold)',
+    name: 'Opening the page: the bar’s icons are all there with its buttons, and nothing in it moves as the bench comes',
+    why: 'the page opened in a frame of its own and looked at in each frame: from the first frame the bar’s buttons are seen in, every one has its icon, and each button and icon stands where it stands once the bench has been drawn (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async () => {
       const dev = /[?&]dev=1/.test(location.search), f = document.createElement('iframe'), seen = [];
@@ -23378,12 +23379,12 @@ const TESTS = [
           const D = f.contentDocument, cv = D && D.getElementById('bench'), b = D ? [...D.querySelectorAll('#rail .rt-rgroup')] : [];
           if (!b.length || !cv.width) continue;
           const d = cv.getContext('2d').getImageData(cv.width >> 1, 0, 1, cv.height).data; let drawn = false; for (let k = 3; k < d.length && !drawn; k += 4) drawn = d[k] > 0;
-          const got = b.filter(x => !x.querySelector('img').hasAttribute('data-wait')).length;
-          seen.push({ drawn, got, of: b.length, at: b.map(x => { const r = x.getBoundingClientRect(), q = x.querySelector('img').getBoundingClientRect(); return [r.x, r.y, r.width, q.width, q.height].map(Math.round).join(); }).join(' ') });
-          if (got === b.length) end++;
+          const got = b.filter(x => x.querySelector('.rt-gicon svg > *')).length;
+          seen.push({ drawn, got, of: b.length, at: b.map(x => { const r = x.getBoundingClientRect(), q = x.querySelector('svg').getBoundingClientRect(); return [r.x, r.y, r.width, q.x, q.width, q.height].map(Math.round).join(); }).join(' ') });
+          if (drawn) end++;
         }
-        const last = seen[seen.length - 1], part = seen.filter(q => q.drawn && q.got < q.of);
-        const ok = !!last && last.got === last.of && new Set(part.map(q => q.got)).size >= 3 && part.every(q => q.at === last.at);
+        const last = seen[seen.length - 1];
+        const ok = !!last && last.drawn && last.of > 15 && seen.every(q => q.got === q.of && q.of === last.of && q.at === last.at);
         if (!ok) console.warn('opening', JSON.stringify(seen.map(q => [q.drawn, q.got, q.of, q.at === last.at])));
         return ok ? 1 : 0;
       } finally { f.remove(); }
@@ -24487,6 +24488,33 @@ const TESTS = [
       if (!ok) console.log('first drag in 3D', JSON.stringify({ narrower, went, jump, xs }));
       return ok ? 1 : 0;
     }, { width: 1366, height: 676 }),
+  },
+  {
+    name: 'The view cube dragged turns the view, its arrows turn it 15° a press, and home goes back to the front corner',
+    why: 'two mirrors, seen from the front: the cube dragged 40 px across turns the view about where it looks, 40 × 0.008 rad, as a drag on the bench does, and is not taken for a click; the left and right arrows turn it 15° there and back, up and down raise and lower it 15°; home looks from the front right corner, as a bench opens; and the arrows are gone in 2D (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      J.load({ format: 'jekray', version: 1, light: { rays: true, envelope: false, field: false }, elements: [{ type: 'mirror', id: 'M', name: 'M1', x: 0, y: 0, angle: 180, length: 25.4 }, { type: 'mirror', id: 'N', name: 'M2', x: 90, y: 30, angle: 180, length: 25.4 }] });
+      const V = J.view3d, D = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), got = [];
+      const at = () => { const c = V.camera(), d = c.p.map((v, i) => v - c.t[i]), n = Math.hypot(...d); return { az: Math.atan2(d[1], d[0]) * 180 / Math.PI, up: Math.asin(d[2] / n) * 180 / Math.PI, n }; };
+      const by = (a, b) => ((a - b + 540) % 360) - 180, still = async () => { for (let i = 0, was = ''; i < 60; i++) { await wait(60); const now = JSON.stringify(V.camera()); if (now === was) return; was = now; } };
+      const press = async k => { const a = at(); D.querySelector('.rt-cubebtn.' + k).click(); await still(); const b = at(); return [by(b.az, a.az), b.up - a.up]; };
+      const near = (a, b) => Math.abs(a - b) < 0.05;
+      try {
+        await V.set(true); V.look([20, -300, 200], [20, 0, 75]); await wait(60);
+        const c = V.cubeRect(), x = c.x + c.w / 2, y = c.y + c.h / 2, a0 = at();
+        V.pointer('pointerdown', x, y, { button: 0 }); V.pointer('pointermove', x + 20, y, { button: 0 }); V.pointer('pointermove', x + 40, y, { button: 0 }); V.pointer('pointerup', x + 40, y, { button: 0, buttons: 0 });
+        await still(); const a1 = at(), turned = by(a1.az, a0.az);
+        got.push(near(Math.abs(turned), 40 * 0.008 * 180 / Math.PI) && near(a1.up, a0.up) && near(a1.n, a0.n));
+        const l = await press('left'), r = await press('right'), u = await press('up'), d = await press('down');
+        got.push(near(Math.abs(l[0]), 15) && near(l[0], -r[0]) && near(l[1], 0), near(u[1], 15) && near(d[1], -15) && near(u[0], 0));
+        D.querySelector('.rt-cubebtn.home').click(); await wait(500); await still(); const h = at();
+        got.push(near(h.az, -45));
+        await V.set(false); got.push(D.querySelector('.rt-cubebar').hidden);
+        if (got.includes(false)) console.warn('view cube', JSON.stringify({ got, turned, l, r, u, d, h }));
+        return got.includes(false) ? 0 : 1;
+      } finally { await V.set(false); }
+    },
   },
   {
     name: 'A face of the view cube pressed with the view off the bench brings the bench into sight, and with it in sight only turns about it',

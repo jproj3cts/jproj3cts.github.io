@@ -1437,7 +1437,9 @@ export const steadyReading = el => (viewTime() === null ? lightReading(el, null)
 function momentReading(el) {
   const T = viewTime();
   // (Live with nothing quick: the bench as it is traced now is the moment exactly)
-  if (T === null || CLOCK.rate === 1 && drivesNow().every(d => !quickRest(d.S, T).length)) return null;
+  // (nor where its light beats at a rate that is seen, a modulator's own slow drive: the light as traced has that at its mean,
+  // and a servo's answer to it moving)
+  if (T === null || CLOCK.rate === 1 && drivesNow().every(d => !quickRest(d.S, T).length) && !(isDet(el) && !el.mmw && pdSignal(el).tones.some(t => !t.incoh && t.f <= SLOW_HZ))) return null;
   // (what is not worked out is not worked out at a moment either: with the quick drives at their means the bench has a light,
   // and it is no reading of this one)
   const m = lightReading(el, T);
@@ -2467,7 +2469,7 @@ function opticalAt(drives, dets) {
     cur.forEach((j, k) => row.push(reach && ref && !reach.fresh(j) ? ref[dets.length + k] : readMa(dets[j])));
     cols.forEach((c, k) => {
       if (!T[c.j]) { row.push(ref[nD + k]); return; }
-      const t = T[c.j].find(q => !q.incoh && Math.abs(q.f - c.f) < 0.5);
+      const t = T[c.j].find(q => !q.incoh && Math.abs(q.f - c.f) < (c.f < 100 ? 0.005 : 0.5));
       const [a, ph] = !t ? [0, 0] : c.mA ? [t.mA, t.phA] : [t.amp, t.ph];
       row.push(row[c.mA ? dets.length + cur.indexOf(c.j) : c.j] + a * (c.im ? Math.sin(ph) : Math.cos(ph)));
     });
@@ -2503,7 +2505,7 @@ function opticalAt(drives, dets) {
   const per = [], vars = [];       // (vars: what moves the light, with its table, for the ones that do so together)
   // (what notes there are: at the means and at two levels of each slow drive, as a modulator at its null has none)
   if (beats && !beats.every(b => !b) && (chops.length || analog.some(moves))) {
-    const seen = new Map(), add = () => dets.forEach((D, j) => { for (const t of beats[j] ? tonesAt(D) : []) if (!t.incoh && t.f > 0) seen.set(j + '|' + Math.round(t.f), { j, f: t.f, a: Math.max(t.amp, (seen.get(j + '|' + Math.round(t.f)) || { a: 0 }).a) }); });
+    const seen = new Map(), add = () => dets.forEach((D, j) => { for (const t of beats[j] ? tonesAt(D) : []) if (!t.incoh && t.f > 0) { const k = j + '|' + (t.f < 100 ? t.f.toFixed(2) : Math.round(t.f)); seen.set(k, { j, f: t.f, a: Math.max(t.amp, (seen.get(k) || { a: 0 }).a) }); } });
     const look = fn => level(fn, () => { dets.forEach((D, j) => { if (field(D)) readDet(D); }); add(); });
     look(() => atMean(null));
     for (const d of analog) if (moves(d)) for (const x of [-0.61, 0.83]) look(() => { atMean(d); setTo(d, d.S.dc + x * swingOf(d.S)); });

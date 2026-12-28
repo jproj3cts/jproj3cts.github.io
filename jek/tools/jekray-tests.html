@@ -20367,7 +20367,7 @@ const TESTS = [
         J.load({ format: 'jekray', version: 1, light: { envelope: true }, elements: [{ type: 'source', id: 'S', name: 'S', x: -100, y: 0, angle: 0, gauss: true, w0: 0.3, wavelength: 1064 }, M('I', 0), M('E', 250)] }); await wait(200);
         J.select('E'); await wait(200); D.querySelector('#panel input[data-path="x"]').closest('.rt-pt-row').querySelector('.rt-sweep-toggle').click(); await wait(400);
         const s = J.byName('E').sweeps.x, row = D.querySelector('#swPlayList .rt-swname'), w = (s.max - s.min) * 1e6;
-        if (!(w > 1 && w < 20 && s.min < 250 && s.max > 250)) bad.push('range ' + s.min + ' to ' + s.max); if (!row || !row.textContent.includes(', ' + +w.toPrecision(3) + ' nm wide')) bad.push('row: ' + (row && row.textContent));
+        if (!(w > 1 && w < 20 && s.min < 250 && s.max > 250)) bad.push('range ' + s.min + ' to ' + s.max); if ([...D.querySelectorAll('#swPlayList input[type=text]')].some(i => i.scrollWidth > i.clientWidth)) bad.push('its From or To is cut'); if (!row || !row.textContent.includes(', ' + +w.toPrecision(3) + ' nm wide')) bad.push('row: ' + (row && row.textContent));
         const demo = await (await fetch('/jek/tools/demos/levitated-trap.jekray')).json(); J.load(demo); await wait(1200);
         const note = () => D.getElementById('swPlayNote').textContent; if (!/^Zoomed in this far .* a sweep waits until the field and the light scattered by Nanorod .* are worked out at every step, then plays/.test(note())) bad.push('zoomed in: ' + note());
         D.getElementById('btnFit').click(); await wait(800); if (!/plays at once/.test(note())) bad.push('fitted: ' + note());

@@ -134,7 +134,7 @@ function cavityRange(path, v, el) {
     if (!a || !(F > 4 * LINES_ACROSS) || a.dx * b.dx + a.dy * b.dy > -0.9) continue;
     const k = (a.n || 1) * Math.abs(path === 'x' ? a.dx - b.dx : a.dy - b.dy);
     if (k < 0.2) continue;
-    const w = LINES_ACROSS * c.lam0 / (k * F), d = clamp(2 - Math.floor(Math.log10(w)), 0, 12);
+    const w = LINES_ACROSS * c.lam0 / (k * F), d = clamp(Math.ceil(1.4 - Math.log10(w)), 0, 12);      // (each end within 2 % of the range, in no more digits than its box shows)
     return [+(v - w).toFixed(d), +(v + w).toFixed(d)];
   }
   return null;

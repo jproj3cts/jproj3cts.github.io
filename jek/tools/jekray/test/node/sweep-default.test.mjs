@@ -45,7 +45,7 @@ test('a mirror at the end of a resonant cavity starts at three widths of its lin
   const of = (el, path) => { const s = sweepDefault(path, el[path], el); return [s.min, s.max]; };
   // R = 0.99 a mirror: finesse pi sqrt(R) / (1 - R); a line's width in length, half a wavelength over it
   const F = Math.PI * Math.sqrt(0.99) / 0.01, w = 1064e-6 / 2 / F, E = cavity(99), [a, b] = of(E, 'x');
-  assert.ok(Math.abs((b - a) / 2 - 3 * w) < 0.02 * 3 * w, (b - a) / 2 + ' for ' + 3 * w); assert.ok(Math.abs((a + b) / 2 - 250.000233) < 0.01 * w, 'about where it stands');
+  assert.ok(Math.abs((b - a) / 2 - 3 * w) < 0.02 * 3 * w, (b - a) / 2 + ' for ' + 3 * w); assert.ok(Math.abs((a + b) / 2 - 250.000233) < 0.05 * w, 'about where it stands');
   // the same by the cavity's own figures: what moves its line by its width
   const c = findCavities()[0]; assert.ok(Math.abs((b - a) / 6 / 250 - c.linewidth / (C / 1064e-6)) < 0.03 * w / 250, 'by its linewidth');
   assert.deepEqual(of(E, 'y'), [-10, 10], 'along its face');

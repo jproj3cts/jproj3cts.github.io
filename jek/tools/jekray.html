@@ -2606,6 +2606,8 @@ dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
   .rt-swtable .rt-swunit { color: var(--jek-ink-soft); font-size: 0.8125rem; }
   .rt-swtable td.rt-swslider { min-width: 4.5rem; }
   .rt-swtable .rt-swat { display: block; font-size: 0.75rem; line-height: 0.85rem; text-align: center; white-space: nowrap; color: var(--jek-ink-soft); }      /* over the slider: the row has no width to spare */
+  /* (a cavity mirror's, 250.0002302: eleven in the room of ten) */
+  .rt-swtable td:nth-child(n+3) input[type=text].rt-long { font-size: 0.75rem; width: calc(max(10, var(--ch)) * 1ch + 0.3rem + 4px); padding: 0 0.15rem; }
   .rt-swtable td.rt-swslider input { display: block; width: 100%; min-width: 0; height: 0.8rem; margin: 0; accent-color: var(--jek-cyan); }
   /* (kept in view at the right where long values make the table wider than the dock) */
   .rt-swtable td.rt-swacts { white-space: nowrap; width: 1%; text-align: right; position: sticky; right: -0.7rem; background: var(--jek-panel); }
@@ -30947,7 +30949,7 @@ function cavityRange(path, v, el) {
     if (!a || !(F > 4 * LINES_ACROSS) || a.dx * b.dx + a.dy * b.dy > -0.9) continue;
     const k = (a.n || 1) * Math.abs(path === 'x' ? a.dx - b.dx : a.dy - b.dy);
     if (k < 0.2) continue;
-    const w = LINES_ACROSS * c.lam0 / (k * F), d = clamp(2 - Math.floor(Math.log10(w)), 0, 12);
+    const w = LINES_ACROSS * c.lam0 / (k * F), d = clamp(Math.ceil(1.4 - Math.log10(w)), 0, 12);      // (each end within 2 % of the range, in no more digits than its box shows)
     return [+(v - w).toFixed(d), +(v + w).toFixed(d)];
   }
   return null;

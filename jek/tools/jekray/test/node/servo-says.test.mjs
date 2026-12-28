@@ -216,3 +216,28 @@ test('a sweep’s step whose servo’s loop is solved first says so, not a count
   assert.equal(segsSaid({ level: 4 }), 'the servo’s loop: level 4 of its drives');
   assert.equal(segsSaid({ done: 3, of: 9 }), 'beam segment 3 of 9'); assert.equal(runShare({ done: 3, of: 6 }), 0.25);
 });
+
+test('what a wire brings of a loop still being worked out is late, and nothing else on the bench is', async () => {
+  const { wireLate } = await import('../../src/engines/elec.js');
+  await onPage(async (jobs, land) => {
+    const B = michelson({ servo: { tsim: 0.05 } });
+    B.elements.push({ id: 'lpf', type: 'elec', kind: 'lpf', name: 'F', x: 60, y: -150, angle: 0, fc: 1000 }, { id: 'o1', type: 'elec', kind: 'scope', name: 'O1', x: 100, y: -200, angle: 0 }, { id: 'o2', type: 'elec', kind: 'scope', name: 'O2', x: 100, y: -250, angle: 0 });
+    B.fibres.push(...[['pd', 0, 'lpf', 0], ['lpf', 1, 'o1', 0], ['dc', 0, 'o1', 1], ['servo', 2, 'o2', 0]].map(([a, i, b, j]) => ({ a: [a, i], b: [b, j], wire: true })));
+    const late = () => [['o1', 0], ['o1', 1], ['o2', 0], ['o2', 1], ['o1', undefined]].map(([id, i]) => wireLate(getEl(id), i));
+    loadProject(B); TRACE.setLastTraceKey(null); at(25);
+    assert.deepEqual(late(), [true, false, true, false, true], 'before the first answer');
+    await land(); at(25); assert.deepEqual(late(), [false, false, false, false, false], 'solved');
+    at(25.00002); assert.deepEqual(late(), [true, false, true, false, true], 'the bench changed');
+  });
+});
+
+test('a photodiode whose light is still being worked out says so, and gives no 0 as its reading (TB-71)', async () => {
+  const { pdSignalAll } = await import('../../src/engines/detector.js'), was = { fieldWorker: hooks.fieldWorker, fwRequest: hooks.fwRequest }, HERE = DRV.HERE;
+  hooks.fieldWorker = () => true; hooks.fwRequest = () => new Promise(() => {}); DRV.HERE = -1;
+  try {
+    loadProject({ format: 'jekray', version: 1, name: 't', light: { rays: false, envelope: true, field: false }, elements: [{ id: 's', type: 'source', name: 'S', x: -50, y: 0, angle: 0, wavelength: 1064, power: 1, gauss: true, w0: 0.3, pol: 's' },
+      { id: 'm', type: 'eom', name: 'M', x: 0, y: 0, angle: 0, length: 10, emode: 'amplitude', vpi: 5, bias: 90, beta: 0, ext: true }, { id: 'pd', type: 'detector', name: 'P', x: 50, y: 0, angle: 180, length: 10 }, { id: 'g', type: 'elec', kind: 'sig', name: 'G', x: 0, y: 80, wave: 'sine', f: 777, amp: 1.7 }], fibres: [{ a: ['g', 0], b: ['m', 0], wire: true }] });
+    TRACE.setLastTraceKey(null); TRACE.traceScene();
+    const S = pdSignalAll(getEl('pd')); assert.ok(S.pending, JSON.stringify([S.dc, S.Vdc])); assert.ok(S.dc !== 0 && S.Vdc !== 0, 'no 0 put on it');
+  } finally { DRV.HERE = HERE; Object.assign(hooks, was); }
+});

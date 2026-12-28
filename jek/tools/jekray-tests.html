@@ -21346,6 +21346,43 @@ const TESTS = [
     },
   },
   {
+    name: 'The overview map come up under a pointer that has not moved leaves the wheel zooming about the pointer (TB-69)',
+    why: 'the pointer resting on the bench where the map then comes up, the wheel turned over it 14 notches: what was under the pointer is under it still, to a pixel. The pointer moved off and brought to the map: the zoom is about the middle of the view (1 when both hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), mc = D.getElementById('minimap'), cv = D.getElementById('bench');
+      J.load({ format: 'jekray', version: 1, view: { cx: 7, cy: 3, scale: 6 }, elements: [{ type: 'screen', id: 'A', name: 'A', x: 0, y: 0, angle: 0 }, { type: 'screen', id: 'B', name: 'B', x: 900, y: 0, angle: 180 }] });
+      for (let i = 0; i < 4; i++) await new Promise(r => W.requestAnimationFrame(r));
+      if (mc.hidden) throw new Error('no map');
+      const r = mc.getBoundingClientRect(), b = cv.getBoundingClientRect(), x = Math.round(r.left + 30), y = Math.round(r.top + 20), at = { bubbles: true, cancelable: true, clientX: x, clientY: y };
+      const view = () => ({ ...J.serialize().view }), dx = x - b.left - b.width / 2, dy = y - b.top - b.height / 2, under = v => [v.cx + dx / v.scale, v.cy - dy / v.scale];
+      cv.dispatchEvent(new W.PointerEvent('pointermove', at)); mc.dispatchEvent(new W.PointerEvent('pointerenter', at));
+      const v0 = view(), p0 = under(v0); for (let k = 0; k < 14; k++) mc.dispatchEvent(new W.WheelEvent('wheel', { ...at, deltaY: -100 }));
+      const v1 = view(), p1 = under(v1), off = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) * v1.scale;
+      mc.dispatchEvent(new W.PointerEvent('pointerleave', at)); const at2 = { ...at, clientX: x + 9 };
+      cv.dispatchEvent(new W.PointerEvent('pointermove', at)); mc.dispatchEvent(new W.PointerEvent('pointerenter', at2)); mc.dispatchEvent(new W.PointerEvent('pointermove', at2));
+      mc.dispatchEvent(new W.WheelEvent('wheel', { ...at2, deltaY: 100 })); const v2 = view(); mc.dispatchEvent(new W.PointerEvent('pointerleave', at2));
+      const ok = v1.scale > 5 * v0.scale && off < 1.5 && v2.scale < v1.scale && Math.abs(v2.cx - v1.cx) < 1e-6 && Math.abs(v2.cy - v1.cy) < 1e-6;
+      if (!ok) console.warn('wheel over the map', JSON.stringify({ v0, v1, v2, off }));
+      return ok ? 1 : 0;
+    },
+  },
+  {
+    name: 'A sweep and a drive that share no cycle are said to be that, with no mirror named that is not there (TB-76)',
+    why: 'a lens swept at 0.25 Hz, a chopper at 0.37 Hz in Live, the diffracted field on a screen: the message as the sweep plays names a drive on the bench, and no steering mirror (1 when so)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), said = new Set();
+      J.load({ format: 'jekray', version: 1, light: { rays: false, envelope: false, field: true }, elements: [{ type: 'source', id: 'S', name: 'S', x: -80, y: 0, angle: 0, wavelength: 633, gauss: true, w0: 0.5, popN: 128 }, { type: 'chopper', id: 'C', name: 'C', x: -40, y: 0, angle: 0, freq: 0.3717, slots: 1 },
+        { type: 'lens', id: 'L', name: 'L', x: 0, y: 0, angle: 0, f: 100, sweeps: { x: { min: -5, max: 5, freq: 0.25, phase: 0, wave: 'triangle', steps: 6 } } }, { type: 'screen', id: 'Q', name: 'Q', x: 60, y: 0, angle: 180 }] });
+      const seen = new (rigWin().MutationObserver)(() => { const t = D.body.textContent.match(/[^.]*unrelated rates[^.]*/); if (t) said.add(t[0].slice(-160)); });
+      try { seen.observe(D.body, { subtree: true, childList: true, characterData: true }); J.select('Q', 'plots'); J.timeView('live'); await wait(200); J.sweepPlay('L', 'x'); await wait(2500); } finally { seen.disconnect(); J.sweepPause(); J.timeView('steady'); }
+      const t = [...said].join(' | '), ok = /drive on the bench/.test(t) && !/mirror/.test(t);
+      if (!ok) console.warn('unrelated: ' + t);
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'The overview map gives way to a part or a drag under it, calmly, and Map brings it out',
     why: 'nothing under it: there. A lens dragged across its corner in a few frames: it does not go. The lens held under the pointer there: it goes, takes no press, and Map stands in its corner, a button by name; the lens dragged away and let go: it is back. A part left under it: away; Map pressed: shown over the part, and still there a second later; the bench pressed on: away again (1 when all hold)',
     want: 1, tol: 0, unit: '',
@@ -22792,6 +22829,37 @@ const TESTS = [
     }),
   },
   { group: 'What is worked out, and what is not' },
+  {
+    name: 'A photodiode’s Signal tab says that its light is being worked out, and gives no 0 for it (TB-71)',
+    why: 'the Pound–Drever–Hall example just opened, the page as a reader has it, its photodiode’s Signal tab: for the first 24 s it gave DC 0 mW, 0 V. For three seconds from its opening it says “being worked out”, never 0 mW, and no plot is on show (1 when so)',
+    want: 1, tol: 0, unit: '',
+    run: () => asReader(async ({ J, D, wait, until }) => {
+      J.load(JSON.parse(getDemo('pdh-lock'))); J.select('PDH photodiode');
+      const tab = () => [...D.querySelectorAll('#panel .rt-tabs .rt-tab')].find(b => b.textContent === 'Signal');
+      await until(tab); tab().click();
+      const dc = () => [...D.querySelectorAll('#panel dt')].filter(t => t.textContent === 'DC').map(t => t.nextElementSibling.textContent).join(), at = new Set(); let plots = 0;
+      await until(dc);
+      for (let k = 0; k < 30; k++) { at.add(dc()); if (/worked out/.test(dc()) && [...D.querySelectorAll('#panel canvas')].some(c => c.getClientRects().length && +c.getAttribute('height') === 170)) plots++; await wait(100); }
+      const ok = [...at].some(t => /being worked out/.test(t)) && ![...at].some(t => /^0 mW/.test(t)) && !plots;
+      if (!ok) console.warn('signal tab', JSON.stringify({ at: [...at], plots }));
+      return ok ? 1 : 0;
+    }),
+  },
+  {
+    name: 'The scope marks the moments whose loop is not solved yet, as a sweep plays in Slow motion (TB-5)',
+    why: 'mixed-drives, its filter swept, Slow motion, the page as a reader has it: while the servo’s loop is worked out for a step the scope’s trace is dimmed there, and said on its axis; the sweep paused and the loop solved, the scope in Normal is not dim (1 when both hold)',
+    want: 1, tol: 0, unit: '',
+    run: () => asReader(async ({ J, D, wait, until }) => {
+      const p = await (await fetch('jekray/test/usersim/files/mixed-drives.jekray')).json(); J.load(p); await J.settled(20000);
+      J.select('Scope'); J.timeView('slow'); await wait(300); const cv = () => [...D.querySelectorAll('#panel canvas')].find(c => c.getClientRects().length && +c.getAttribute('height') === 170);
+      await until(cv); const before = cv()._late;
+      [...D.querySelectorAll('button')].find(b => b.id === 'btnPlayAll' || /^Play all/.test(b.textContent)).click(); const marked = await until(() => cv() && cv()._late === 'part', 400);
+      J.sweepPause(); J.timeView('steady'); await J.settled(20000); await wait(300);
+      const clear = await until(() => !cv()._late && !cv().classList.contains('rt-late'), 400);
+      if (!(marked && clear)) console.warn('late scope', JSON.stringify({ before, marked: !!marked, clear: !!clear, now: cv()._late }));
+      return marked && clear ? 1 : 0;
+    }),
+  },
   {
     name: 'A cavity being solved is dropped with the cavity: another bench opened is not left waiting for it',
     why: 'the Fabry–Perot example opened and, once its steady state is under way, a plain beam on a screen opened over it, the page as a reader has it: half a second on, the bar says nothing of a cavity and no worker is on one (it went on for seconds: SP-277, SP-304)',

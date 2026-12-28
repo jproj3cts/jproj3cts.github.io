@@ -141,6 +141,17 @@ test('a generator’s frequency typed through 0 leaves the bench in the view it 
   } finally { drivesRest(); CLOCK.on = null; }
 });
 
+test('reading ahead in Live and Slow motion traces the drives’ mean once, and never the moment on show (TB-56)', async () => {
+  const RT = await import('../../src/engines/trace.js');
+  open(file('driven-24')); X.MEAN.kept = null;
+  CLOCK.on = new Map(ELEC.driveAll().map(g => [g.id, null])); setClockT(0.1);
+  try {
+    RT.traceScene(); const shown = RT.lastTrace, key = RT.lastTraceKey, t0 = X.MEAN.traced;
+    for (let i = 0; i < 6; i++) { setClockT(0.11 + i * 0.01); assert.equal(X.readAhead(), true); assert.equal(RT.lastTrace, shown); assert.equal(RT.lastTraceKey, key); }
+    assert.equal(X.MEAN.traced - t0, 1);
+  } finally { CLOCK.on = null; setClockT(0); }
+});
+
 test('the circuits’ photodiodes are read ahead one at a time, the same readings, and levels that cannot be done in time are given up at once (TB-56)', async () => {
   const FF = await import('../../src/engines/fibre-face.js');
   const p = file('driven-24'); open(p);

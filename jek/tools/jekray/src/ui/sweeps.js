@@ -56,7 +56,7 @@ export function clockIdle() {
   const now = performance.now(), dt = idleLast === null ? 0 : (now - idleLast) / 1000;
   if (playing.size || sweepJob) { idleLast = null; return clockT; }
   idleLast = now;
-  return dt < 5 ? setClockT(clockT + dt) : clockT;
+  return dt < 5 ? setClockT(clockT + dt, true) : clockT;
 }
 /* The time the sweeps are at, in the bench's own seconds: the drives', slowed with them in Slow motion (state/clock.js
    CLOCK.rate). A sweep's rate, its cycle and the cycle it shares with the drives are all in those seconds */

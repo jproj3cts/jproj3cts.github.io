@@ -1846,9 +1846,10 @@ function withOptics(apply, read, trace = traceSceneRaw) {
    horn's link) is the drive's, not the moment's the solve happened on. (In the diffracted field it is read as it stands:
    that bench's field is not the page's to ask for) */
 export const MEAN = { kept: null, traced: 0 };
-function meanBench(read) {
+// (ahead: what is on show is let be, where it is of a moment since gone too)
+function meanBench(read, ahead) {
   if (lightMode() === 'field' || !drivesNow().some(d => driveTime(d.id) !== null)) return read();
-  traceScene();
+  if (!ahead) traceScene();
   const keep = { T: lastTrace, K: lastTraceKey, ms: lastTraceMs, V: VSRC };
   drv.mean++;
   try {
@@ -1875,7 +1876,7 @@ export function readAhead() {
       done.add(k); read(el); return true;
     }
     return false;
-  });
+  }, true);
 }
 /* the light of the bench with its drives at their means, where it is traced already, and every part as it was set for it */
 function meanLight() {

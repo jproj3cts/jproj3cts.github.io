@@ -9,7 +9,8 @@
    shown, traced and rendered at the step's own time, whatever the clock says meanwhile (CLOCK.at).
    ========================================================================== */
 export let clockT = 0;                     // seconds; advances while anything plays
-export function setClockT(v) { return (clockT = v); }
+/* (on: the clock running on by itself, which leaves the moment on show, CLOCK.step, as it is) */
+export function setClockT(v, on) { if (!on) CLOCK.step = null; return (clockT = v); }
 /* live: the drives are shown at the clock's time (off, as in a test or a script, they stand at their mean); at: the time
    of the step the bench stands at, null when it goes by the clock itself; on: which drives play, by the id of what makes
    them (a generator, a chopper), each to null while it runs or to the time it was paused at. A drive not in it stands at
@@ -20,14 +21,17 @@ export function setClockT(v) { return (clockT = v); }
    three ways a bench is seen: Steady state (no drive plays), Live and Slow motion. run: seconds, where what is followed is a
    servo's lock (LOCK_ID): the loop's run is played over and over, in LOCK_SHOW seconds with its end held a quarter as long,
    and the drives' time is the run's */
-export const CLOCK = { live: false, at: null, on: null, rate: 1, slow: false, follow: null, run: null, view: null };
+export const CLOCK = { live: false, at: null, on: null, rate: 1, slow: false, follow: null, run: null, view: null, step: null, swept: 0 };
+/* (step: the drives move on moment by moment, each as long as the light takes to be traced for it (ui/drives.js driveTick),
+   or with each step of a sweep that plays (swept: when the last was, by performance.now()), and what is drawn between two is of the last. By the clock itself every picture was of a new
+   moment, so a zoom or an open menu had the whole bench traced again for each) */
 /* (view: while nothing on the bench is driven any more, that it was seen in time and where the clock was held: its drives play
    again as one is back) */
 export const LOCK_ID = 'lock', LOCK_SHOW = 8, LOCK_ROUND = 1.25;
 const inRun = T => { if (T === null || !(CLOCK.run > 0)) return T; const P = LOCK_ROUND * CLOCK.run; return Math.min(CLOCK.run, ((T % P) + P) % P); };
 export const benchView = () => (!CLOCK.on ? (CLOCK.live ? 'live' : 'steady') : !CLOCK.on.size ? 'steady' : CLOCK.slow ? 'slow' : 'live');
 export const SLOW_CYCLE = 4;
-export const clockShown = () => (CLOCK.at === null ? clockT : CLOCK.at);
+export const clockShown = () => (CLOCK.at !== null ? CLOCK.at : CLOCK.step !== null ? CLOCK.step : clockT);
 /* the time as one of a step's values, beside the swept settings a worker is sent ([part id, path, value], sent by
    ui/sweeps.js stepSets, set by engines/sweep-store.js setStep) */
 export const CLOCK_ID = 'clock';
@@ -40,7 +44,7 @@ export function driveTime(id) {
 }
 /* every drive that runs paused where it is; or all of them back at their means (another bench) */
 export function drivesHold() { if (CLOCK.on) for (const [id, held] of CLOCK.on) if (held === null) CLOCK.on.set(id, clockShown()); }
-export function drivesRest() { if (CLOCK.on) CLOCK.on.clear(); CLOCK.view = null; CLOCK.rate = 1; CLOCK.slow = false; CLOCK.follow = CLOCK.run = null; }
+export function drivesRest() { if (CLOCK.on) CLOCK.on.clear(); CLOCK.view = CLOCK.step = null; CLOCK.rate = 1; CLOCK.slow = false; CLOCK.follow = CLOCK.run = null; }
 /* the drives' own time on show, one for all of them; null in the steady state */
 export function viewTime() { if (!CLOCK.on) return driveTime(''); const k = CLOCK.on.keys().next(); return k.done ? null : driveTime(k.value); }
 export const driveRuns = id => (CLOCK.on ? CLOCK.on.get(id) === null : true);

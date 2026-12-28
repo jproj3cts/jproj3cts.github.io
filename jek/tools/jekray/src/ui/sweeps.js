@@ -1574,8 +1574,8 @@ export function loopSaid(at, kind) {
   if (at.traces !== undefined) return { text: 'the bench traced ' + at.traces + ' time' + (at.traces === 1 ? '' : 's') + (at.of > 0 ? ', ' + ELEC.fmtSig(at.t, 's') + ' of ' + ELEC.fmtSig(at.of, 's') : ''), frac: null };
   return { text: 'level ' + at.level + (at.of ? ' of ' + at.of : at.about ? ' of about ' + at.about : kind === 'loop' ? ' of its drives' : ''), frac: at.of || at.about ? (at.level - 1) / (at.of || at.about) : null };
 }
-/* a field run's count, in words */
-const segsSaid = at => (at.draw ? 'drawing beam segment ' + Math.min(at.draw, at.drawn + 1) + ' of ' + at.draw : 'beam segment ' + at.done + ' of ' + at.of);
+/* a field run's count, in words; or, where a servo's loop is solved first for a sweep's step, how far that is */
+export const segsSaid = at => (at.done === undefined && !at.draw ? 'the servo’s loop: ' + loopSaid(at, 'loop').text : at.draw ? 'drawing beam segment ' + Math.min(at.draw, at.drawn + 1) + ' of ' + at.draw : 'beam segment ' + at.done + ' of ' + at.of);
 /* A sweep's field being rendered, in words: which pass (the low-resolution preview, which counts its own steps, then the
    full render), how far and how long is left. The bench's bar, the preview's box and the sweep's row in the dock all say
    this one, worked out as the bars are drawn (updateActivity), so no two of them are a step or a second apart */

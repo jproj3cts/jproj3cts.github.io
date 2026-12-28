@@ -318,7 +318,7 @@ export function popRun(beams, srcs, opts = {}) {
    are followed: a few may prove dark, and are not), then { drawn, draw } */
 export const runTold = { said: () => {}, done: () => {} };
 /* the share of a run done, its segments and then their drawing, each half of the work: what a bar shows */
-export const runShare = at => (at && at.of ? Math.min(1, at.done / at.of) * 0.5 + (at.draw ? 0.5 * at.drawn / at.draw : 0) : 0);
+export const runShare = at => (at && at.of && at.done !== undefined ? Math.min(1, at.done / at.of) * 0.5 + (at.draw ? 0.5 * at.drawn / at.draw : 0) : 0);
 /* The same with the 2D fields on the graphics card (field-gpu.js), where the run is one the card can take (see
    popRunGen): a promise. Its legs come back without their samples (slim), as a sweep's steps do. */
 export async function popRunCard(beams, srcs, opts = {}) {

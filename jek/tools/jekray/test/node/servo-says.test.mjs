@@ -209,3 +209,10 @@ test('a loop being solved says how many traces it has made and how far through i
   assert.deepEqual(loopSaid({ traces: 37, t: 0.021, of: 0.05 }), { text: 'the bench traced 37 times, 21 ms of 50 ms', frac: null });
   assert.deepEqual(loopSaid({ level: 3, of: 8 }), { text: 'level 3 of 8', frac: 0.25 });
 });
+test('a sweep’s step whose servo’s loop is solved first says so, not a count of beam segments that is not there', async () => {
+  const { segsSaid } = await import('../../src/ui/sweeps.js'), { runShare } = await import('../../src/engines/beam-tree.js');
+  const at = { share: 0, traces: 12, t: 0.01, of: 0.05 };
+  assert.equal(segsSaid(at), 'the servo’s loop: the bench traced 12 times, 10 ms of 50 ms'); assert.equal(runShare(at), 0);
+  assert.equal(segsSaid({ level: 4 }), 'the servo’s loop: level 4 of its drives');
+  assert.equal(segsSaid({ done: 3, of: 9 }), 'beam segment 3 of 9'); assert.equal(runShare({ done: 3, of: 6 }), 0.25);
+});

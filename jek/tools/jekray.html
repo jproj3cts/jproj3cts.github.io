@@ -46419,12 +46419,12 @@ const V3D = (() => {
      light, with an M6 thread's 1 mm rings, or the dark bottom past HOLE_D; a thin bright chamfer round its rim. Drawn
      only: the top stays flat. Where a hole is a pixel or two across it fades back to the painted hole, so a far grid does
      not shimmer. */
-  /* The plate itself: aluminium, brushed along its length. Its grain is a scan of brushed metal (scans.metal: how bright,
-     how rough and how tipped it is, across the grain, in its three colours), laid along x at two sizes at once so that
-     neither is seen to repeat, with a faint unevenness over centimetres, as rolled plate has. SCAN_MID: the scan's own averages */
+  /* The plate itself: steel, sanded every way to a pale satin, as an optical table's is. Its scuffs are a scan of brushed
+     metal (scans.metal: how bright, how rough and how tipped it is, across the grain, in its three colours) laid six ways,
+     each in patches of its own, with a faint unevenness over centimetres. SCAN_MID: the scan's own averages */
   const SCAN_MID = [0.584, 0.471, 0.502];
   const ALU_ENV = paper => (paper ? 1.2 : 1);
-  const HOLE_R = 3.125, HOLE_D = 10, HOLE_CH = 0.6;
+  const HOLE_R = 3.125, HOLE_D = 10, HOLE_CH = 1.15;
   function holeDepth(m, paper, bg) {
     const B = new T.Color(bg);                                // (the table's own colour, linear, under the painted hole)
     if (!R.aluMap) {
@@ -46439,15 +46439,18 @@ const V3D = (() => {
         .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvHoleW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
   const vec3 alMid = vec3(${SCAN_MID.map(v => v.toFixed(3)).join(', ')});
-  vec3 alS = 0.65 * (texture2D(aluMap, vHoleW.xy / 125.0).rgb - alMid) + 0.45 * (texture2D(aluMap, vHoleW.xy / 293.0 + 0.37).rgb - alMid);
   float alC = grNoise(vec3(vHoleW.xy / 70.0, 5.3)) - 0.5;
-  roughnessFactor = clamp(roughnessFactor * (1.0 + 0.15 * alC) + 0.7 * alS.g, 0.1, 1.0);
-  diffuseColor.rgb *= 1.0 + 1.5 * alS.r + 0.03 * alC;`)
+  vec3 alS = vec3(0.0); vec2 alN = vec2(0.0);            // (its scuffs: the scan's, laid six ways, each showing in patches of its own)
+  for (int i = 0; i < 6; i++) { float t = 0.31 + 0.5236 * float(i); vec2 e = vec2(cos(t), sin(t)), k = vec2(-e.y, e.x);
+    vec3 v = (texture2D(aluMap, vec2(dot(vHoleW.xy, e), dot(vHoleW.xy, k)) / (71.0 + 9.0 * float(i)) + 0.17 * float(i)).rgb - alMid) * smoothstep(0.3, 0.75, grNoise(vec3(vHoleW.xy / 9.0, 11.0 * float(i))));
+    alS += v; alN += v.b * k; }
+  roughnessFactor = clamp(roughnessFactor * (1.0 + 0.15 * alC) + 0.35 * alS.g, 0.1, 1.0);
+  diffuseColor.rgb *= 1.0 + 0.5 * alS.r + 0.04 * alC;`)
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-  normal = normalize(normal + (viewMatrix * vec4(0.0, 1.2 * alS.b, 0.0, 0.0)).xyz);`)
+  normal = normalize(normal + (viewMatrix * vec4(0.35 * alN, 0.0, 0.0)).xyz);`)
         .replace('#include <opaque_fragment>', `
   { vec2 q = gl_FragCoord.xy / uS; vec4 a = vec4(0.0); float wt = 0.0, j = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
-    for (int i = -6; i <= 6; i++) { float x = (float(i) + j) / 6.0, g = exp(-2.5 * x * x); a += g * textureLod(tR, q + vec2(0.0, x * 0.045 + 1.0 * alS.b), 3.2); wt += g; } a /= wt;
+    for (int i = -6; i <= 6; i++) { float x = (float(i) + j) / 6.0, g = exp(-2.5 * x * x); a += g * textureLod(tR, q + vec2(0.0, x * 0.05 + 0.25 * alN.y), 3.2); wt += g; } a /= wt;
     float f = 0.5 + 0.4 * pow(1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0), 3.0);
     outgoingLight = outgoingLight * (1.0 - f * a.a) + f * 0.9 * a.rgb;
     vec2 k = texture2D(tC, (vHoleW.xy - uB.xy) / uB.zw).rg; outgoingLight *= (0.42 + 0.58 * k.x) * (0.25 + 0.75 * k.y);
@@ -46472,7 +46475,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
     if (q >= HR) {
       // the chamfer: a narrow bevel round the rim, catching the light on its far side
       float f = dot(-p / max(q, 1e-4), L2);
-      sh = base * (0.95 + 0.3 * f);
+      sh = base * (0.98 + 0.42 * smoothstep(-0.2, 0.9, f) - 0.38 * smoothstep(0.1, 1.0, -f));
     } else {
       vec2 d = V.xy; float a = dot(d, d), b = dot(p, d), c = q * q - HR * HR;
       float t = a > 1e-8 ? (-b + sqrt(max(b * b - a * c, 0.0))) / a : 1e9, z = -t * V.z;   // where it leaves the circle, how deep
@@ -46499,7 +46502,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
     if (bk === R.boardKey && R.groups.board.children.length) return;
     R.boardKey = bk; R.boardBelow = false;               // (a new board is opaque: draw fades it again if need be)
     disposeAll(R.groups.board);
-    const paper = new T.Color(benchBg()).getHSL({}).l > 0.5, bg = paper ? '#c4c3c1' : '#9a9998', side = inRoom(new T.MeshStandardMaterial({ color: col(bg), roughness: 0.5, metalness: 0.85, envMapIntensity: ALU_ENV(paper) }));   // paper is matt, and a shade deeper, as the lights wash it out
+    const paper = new T.Color(benchBg()).getHSL({}).l > 0.5, bg = paper ? '#d6d5d2' : '#aaa9a7', side = inRoom(new T.MeshStandardMaterial({ color: col(bg), roughness: 0.5, metalness: 0.85, envMapIntensity: ALU_ENV(paper) }));   // paper is matt, and a shade deeper, as the lights wash it out
     let top = side;
     if (benchHoles()) {
       const c = document.createElement('canvas'); c.width = c.height = 64;
@@ -46509,21 +46512,23 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
       g.strokeStyle = L0 ? 'rgba(0,0,0,0.1)' : 'rgba(255,255,255,0.08)'; g.lineWidth = 1.5; g.stroke();
       const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping;
       t.repeat.set((x1 - x0) / PITCH, (y1 - y0) / PITCH); t.anisotropy = 8;
-      top = inRoom(new T.MeshPhysicalMaterial({ color: 0xffffff, map: t, roughness: 0.4, metalness: 0.78, anisotropy: 0.6, envMapIntensity: ALU_ENV(paper) }));
+      top = inRoom(new T.MeshPhysicalMaterial({ color: 0xffffff, map: t, roughness: 0.46, metalness: 0.78, envMapIntensity: ALU_ENV(paper) }));
       holeDepth(top, true, bg);
     }
     // a plate with its corners rounded, and a bevel round its top edge that catches the light
-    const RC = 6, BV = 1.6, round = d => { const q = new T.Shape(), a = x0 + d, b = x1 - d, e = y0 + d, f = y1 - d, k = RC - d; q.moveTo(a + k, e); q.lineTo(b - k, e); q.absarc(b - k, e + k, k, -Math.PI / 2, 0); q.lineTo(b, f - k); q.absarc(b - k, f - k, k, 0, Math.PI / 2); q.lineTo(a + k, f); q.absarc(a + k, f - k, k, Math.PI / 2, Math.PI); q.lineTo(a, e + k); q.absarc(a + k, e + k, k, Math.PI, 1.5 * Math.PI); return q; };
+    const RC = 12, BV = 2.5, SKIN = 5, round = d => { const q = new T.Shape(), a = x0 + d, b = x1 - d, e = y0 + d, f = y1 - d, k = RC - d; q.moveTo(a + k, e); q.lineTo(b - k, e); q.absarc(b - k, e + k, k, -Math.PI / 2, 0); q.lineTo(b, f - k); q.absarc(b - k, f - k, k, 0, Math.PI / 2); q.lineTo(a + k, f); q.absarc(a + k, f - k, k, Math.PI / 2, Math.PI); q.lineTo(a, e + k); q.absarc(a + k, e + k, k, Math.PI, 1.5 * Math.PI); return q; };
     const face = new T.ShapeGeometry(round(BV), 8), fp = face.attributes.position, fu = face.attributes.uv;
     for (let i = 0; i < fp.count; i++) fu.setXY(i, (fp.getX(i) - x0) / (x1 - x0), (fp.getY(i) - y0) / (y1 - y0));
-    const A = round(0).getPoints(8), Bp = round(BV).getPoints(8), n = A.length, V = [], quad = (p, q, u, v) => V.push(...p, ...q, ...u, ...p, ...u, ...v), Vb = [];
-    for (let i = 0; i < n; i++) { const j = (i + 1) % n, a = A[i], b = A[j], c = Bp[i], d = Bp[j];
-      quad([a.x, a.y, -BOARD_T], [b.x, b.y, -BOARD_T], [b.x, b.y, -BV], [a.x, a.y, -BV]);
-      Vb.push(a.x, a.y, -BV, b.x, b.y, -BV, d.x, d.y, 0, a.x, a.y, -BV, d.x, d.y, 0, c.x, c.y, 0); }
-    const flat = q => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(q, 3)); g.computeVertexNormals(); return g; };
-    const bev = new T.MeshStandardMaterial({ color: col(bg).multiplyScalar(1.3), roughness: 0.28, metalness: 0.9, envMapIntensity: 1.2 * ALU_ENV(paper) });
+    // its side: a steel skin over and under, the frame between them black, a shade in; the skin's top edge rolled over
+    const flat = q => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(q, 3)); g.setAttribute('normal', new T.BufferAttribute(creasedNormals(Float32Array.from(q)), 3)); return g; };
+    const band = L => { const V = []; for (let k = 0; k + 1 < L.length; k++) { const [d, z] = L[k], [e, w] = L[k + 1], P = round(d).getPoints(12), Q = round(e).getPoints(12), n = P.length;
+      for (let i = 0; i < n; i++) { const j = (i + 1) % n; V.push(P[i].x, P[i].y, z, P[j].x, P[j].y, z, Q[j].x, Q[j].y, w, P[i].x, P[i].y, z, Q[j].x, Q[j].y, w, Q[i].x, Q[i].y, w); } } return flat(V); };
+    const roll = [0, 1, 2, 3, 4].map(i => [BV * (1 - Math.cos(i * Math.PI / 8)), -BV * (1 - Math.sin(i * Math.PI / 8))]);
+    const bev = inRoom(new T.MeshStandardMaterial({ color: col(bg), roughness: 0.36, metalness: 0.8, side: T.DoubleSide, envMapIntensity: 0.9 * ALU_ENV(paper) }));
+    const frame = new T.MeshStandardMaterial({ color: 0x121212, roughness: 0.6, metalness: 0, side: T.DoubleSide });
+    R.groups.board.add(new T.Mesh(band([[1, -SKIN], [0, -SKIN], ...roll]), bev), new T.Mesh(band([[1, SKIN - BOARD_T], [1, -SKIN]]), frame), new T.Mesh(band([[0, -BOARD_T], [0, SKIN - BOARD_T], [1, SKIN - BOARD_T]]), bev));
     const m = new T.Mesh(face, top), under = new T.Mesh(new T.ShapeGeometry(round(0), 8).rotateX(Math.PI).translate(0, y0 + y1, -BOARD_T), side);
-    R.groups.board.add(new T.Mesh(flat(V), side), new T.Mesh(flat(Vb), bev), under);
+    R.groups.board.add(under);
     m.receiveShadow = !benchHoles();                       // (the metal one's shadows are litTable's)
     const edge = R.boardEdge = new T.LineSegments(new T.EdgesGeometry(boxG(x0, x1, y0, y1, -BOARD_T, 0)), new T.LineBasicMaterial({ color: paper ? 0x5f6468 : 0x8fa3ad }));
     edge.visible = false; edge.raycast = () => {};       // (shown from below only: draw)

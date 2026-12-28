@@ -9,8 +9,8 @@ import { lastTrace, setZ, traceScene, zOf } from '../engines/trace.js';
 import { H, W, openedFit, requestRender, resize, selection, stage, sx, sy } from './render.js';
 import { drag, snapVal } from './pointer.js';
 import { drivesRest } from '../state/clock.js';
-import { drivesPlayAll } from './drives.js';
-import { allSweeps, benchToSave, isPlaying, pauseAll, playAll, stopAll, sweepEdited, sweepLimit, syncPhases } from './sweeps.js';
+import { pauseBench, playBench } from './drives.js';
+import { allSweeps, benchToSave, isPlaying, pauseAll, stopAll, sweepEdited, sweepLimit, syncPhases } from './sweeps.js';
 import { V3D } from './view3d.js';
 import {
   GOAL_LABEL, METRIC_FAMS, drawConvergence, drawHistogram, drawScan, measurable, metricByKey, metricName, metricWhy,
@@ -514,9 +514,9 @@ export function wireTours() {
 
   document.getElementById('fileMenu').addEventListener('click', e => { const b = e.target.closest('[data-export]'); if (b) exportLayout(b.dataset.export, !!b.dataset.view); });
 
-  document.getElementById('btnPlayAll').addEventListener('click', () => { drivesPlayAll(allSweeps().length > 0); playAll(); });
+  document.getElementById('btnPlayAll').addEventListener('click', playBench);
 
-  document.getElementById('btnPauseAll').addEventListener('click', pauseAll);
+  document.getElementById('btnPauseAll').addEventListener('click', pauseBench);
 
   document.getElementById('btnSync').addEventListener('click', syncPhases);
 

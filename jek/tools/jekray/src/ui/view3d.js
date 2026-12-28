@@ -43,9 +43,8 @@ import { hooks } from '../core/hooks.js';
 import { BOX_FLOOR_T } from '../core/boxes.js';
 import { BOX_INK } from './boxes.js';
 import { lastTrace, loadGen, setRoll, setTip, setZ, tippable, traceKeyNow, traceOther, traceStore, traceStoreOn, zOf } from '../engines/trace.js';
-import { CLOCK } from '../state/clock.js';
 import { shownLight } from '../engines/steady.js';
-import { cycleGen, cycleLight } from '../engines/cycle-light.js';
+import { cycleGen, cycleLight, cycleShown } from '../engines/cycle-light.js';
 import { scatDbOf, scatFieldAt, scatReach } from '../engines/scatter-field.js';
 import {
   H, W, answering, beamPowerShare, benchBg, benchHoles, benchLight, bez, byPowerOn, fibreSegs, fibreSplit, filterColour,
@@ -5123,7 +5122,7 @@ export const VOL = { job: null, t0: 0, cache: stepMaps.vol, n: 0, rev: 0, claims
    d: the volume now on show, this moment's (left out: the scale as it stands) */
 let volCycle = { id: 0, bench: '', top: 0, line: 0 };
 function volOfCycle(d) {
-  if (!(CLOCK.on && CLOCK.on.size) || !ELEC.drivesMoving()) { volCycle = { id: 0, bench: '', top: 0, line: 0 }; return null; }
+  if (!cycleShown()) { volCycle = { id: 0, bench: '', top: 0, line: 0 }; return null; }
   if (d && d.peak > 0 && d.id !== volCycle.id) {
     const bench = loadGen + '|' + project.tab + '|' + ELEC_IN.restSaid(), C = volCycle.bench === bench ? volCycle : { top: 0, line: 0 };
     volCycle = { id: d.id, bench, top: Math.max(C.top, volDisp(d)), line: Math.max(C.line, volDispLine(d)) };

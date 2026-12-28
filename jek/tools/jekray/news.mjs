@@ -7,6 +7,9 @@
 export const NEWS_RECENT = 20;
 export const NEWS_ALL = [
   ['1.1', '12 October 2026', [
+    'One <b>Play</b> for everything that moves: the button at the foot of the bench plays and pauses the sweeps with the drives, and goes to Slow motion where nothing is slow enough to see in Live. A drive’s own Pause holds that drive alone, at the voltage its row gives.',
+    '<b>Slow motion</b> says how much slower it is (4 × slower: 1 s here is 250 ms on the bench), takes 2, 4 or 8 s over a cycle as you choose, gives the moment it is paused at, and is found by the command search.',
+    'A screen’s <b>diffraction map</b> keeps one colour scale through a drive’s cycle in Live and Slow motion, so its light is seen to come and go. Its top can still be set to each step’s own.',
     'In Live and Slow motion a <b>beam that a drive changes</b> is plainly seen to brighten and dim, in 2D and 3D: it is drawn in proportion to its power, against its own brightest moment. A laser whose own power is driven dims too.',
     'Benches with <b>many drives</b> move smoothly. On an ordinary laptop our bench of 24 driven parts is dragged at 21 pictures a second where it was 8, zoomed at 54 where it was 17, and goes on at the same speed however long it plays. A photodiode’s panel opens there in about 0.1 s, where the page stood still for up to half a second.',
     '<b>Sweeping a lock’s cavity mirror</b> takes about half the time and half the memory, and says how long is left from its first step. It could take its tab down.',

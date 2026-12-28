@@ -13,14 +13,14 @@ import { lastTrace, loadGen } from './trace.js';
    Steady state.
    A beam's most is taken from the moments its steady light was made of, where that has been worked out for the bench as it
    is (steady.js cycleMost), and from the moments shown since: nothing is traced for it. Those shown are kept over two
-   stretches of a cycle or more each, so that one that was drawn before its light was all worked out is let go of.
+   stretches of a cycle or more each, (none let go of while a drive is held by itself, which may be all that kept a beam from its most), so that one that was drawn before its light was all worked out is let go of.
    ========================================================================== */
 const SPAN = 8, SAME = 1e-4, GROWN = 0.005;
 /* bench: the bench at rest that the figures are of; now, was: the most in this stretch of time and in the last, name ->
    [mW, w]; driven: the names seen to change with the bench as it is; gen: up by one as a figure grows by more than GROWN */
 const K = { bench: '', now: new Map(), was: new Map(), driven: new Set(), from: 0, gen: 0 };
 let last = { L: null, T: null, bench: '', out: null };
-const past = t => { if (t < K.from) K.from = t; const f = ELEC.driveRates()[0] || 1; if (t - K.from > Math.max(SPAN, 2 / f)) { K.was = K.now; K.now = new Map(); K.from = t; } };
+const past = t => { if (t < K.from) K.from = t; const f = ELEC.driveRates()[0] || 1; if (!CLOCK.hold.size && t - K.from > Math.max(SPAN, 2 / f)) { K.was = K.now; K.now = new Map(); K.from = t; } };
 /* the light on show, L ({ beams, rays }), as it is to be drawn: null in Steady state; else { beams, rays: a list one for one
    with L's, each null where it is drawn as ever, or [its power now over its most, its share of its launch then over that now] } */
 export function cycleLight(L) {
@@ -55,5 +55,8 @@ export function cycleLight(L) {
   last = { L, T, bench, out };
   return out;
 }
+/* is a drive's cycle on show, going on or paused: what is drawn to one scale through it (a screen's map, the field in 3D) is
+   then drawn so. By the bench at rest, the tab and the view: another of any has a scale of its own */
+export const cycleShown = () => (viewTime() !== null && (ELEC.driveGroups().length > 0 || ELEC.drivesMoving()) ? loadGen + '|' + project.tab + '|' + CLOCK.rate + '|' + ELEC_IN.restKey() : '');
 /* what a picture kept of the light goes by, besides the light */
 export const cycleGen = () => (viewTime() === null ? 0 : K.gen);

@@ -894,7 +894,7 @@ function quickRest(S, T) {
 const canDrive = () => project.elements.some(e => e.type === 'chopper') || (project.fibres || []).some(F => F.wire);
 /* what the circuits' answer and all read from it go by beside the bench as it is set (inLook): null where the bench is
    being set by hand, at a drive's levels or for a study's step, and nothing may be taken as it was */
-const lookOf = () => (drv.hold || drv.posed || drv.mean || STUDY.step ? null : [project, project.elements, project.elements.length, lastTrace, lastTraceKey, clockShown(), viewTime(), CLOCK.rate, detFieldGen, answersGen, FL.gen, DRV.gen, loopGen(), loopLast(), MODS.rev]);
+const lookOf = () => (drv.hold || drv.posed || drv.mean || STUDY.step ? null : [project, project.elements, project.elements.length, lastTrace, lastTraceKey, clockShown(), viewTime(), CLOCK.rate, CLOCK.hold, detFieldGen, answersGen, FL.gen, DRV.gen, loopGen(), loopLast(), MODS.rev]);
 const look = (name, make, same) => { const of = lookOf(); return of ? inLook(name, of, make, same) : make(); };
 const sameSaid = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b);
 function drivesNow() {
@@ -902,12 +902,17 @@ function drivesNow() {
   drv.looped = K.looped;
   return K.D;
 }
+/* the signal of a drive paused by itself, the level it is held at (state/clock.js CLOCK.hold): null for one that is not */
+function heldAt(el, port, unit) {
+  const q = CLOCK.hold.get(el.id + '|' + (port || ''));
+  return q ? q.S || (q.S = Object.assign(zero(unit), { dc: q.v })) : null;
+}
 function drivesOnBench() {
   if (!canDrive()) return [];
   const L = solve(true), out = [], lock = lockNow();      // (lock: the servo's lock being played: its drives where the run has them then)
   drv.looped = false;
   for (const el of project.elements) {
-    if (el.type === 'chopper') { out.push({ el, port: null, S: chopKept(el), id: el.id, from: [el.id] }); continue; }
+    if (el.type === 'chopper') { const S = chopKept(el), h = heldAt(el, null, S.unit); out.push({ el, port: null, S: h || S, id: el.id, from: [el.id], ...(h ? { free: S } : {}) }); continue; }
     const D = L.get(el.id);
     if (!D || el.retro) continue;
     for (const port of Object.keys(D)) {
@@ -916,9 +921,10 @@ function drivesOnBench() {
       if (d.S.refused || d.loop) continue;
       const x = lock && lockLevel(lock, el.id, port);
       if (x !== null) { out.push({ el, port, S: { dc: x, tones: [], psd: NO_PSD, unit: d.S.unit }, id: d.id, from: d.from }); continue; }
-      const Fa = actFactors(el, port), k = JSON.stringify(Fa);
+      // (free: what it is when it is not held)
+      const Fa = actFactors(el, port), k = JSON.stringify(Fa), h = heldAt(el, port, d.S.unit);
       if (!d.by.has(k)) d.by.set(k, loopNoise(Fa.length ? through(d.S, f => factorsH(Fa, f), d.S.unit) : d.S, d.act, true));
-      out.push({ el, port, S: d.by.get(k), id: d.id, from: d.from });
+      out.push({ el, port, S: h || d.by.get(k), id: d.id, from: d.from, ...(h ? { free: d.by.get(k) } : {}) });
     }
   }
   return out;
@@ -935,6 +941,7 @@ function chopKept(el) {
 }
 /* the level a drive puts its part at now */
 function driveLevel(d) {
+  if (d.free) return d.S.dc;
   const T = drv.mean ? null : driveTime(d.id);
   // (a chopper: its blade as it stands; open, too quick to be seen, as in the steady state)
   if (!d.port) return T === null || !d.S.tones.some(isSlow) ? 1 : signalAt(d.S, T);
@@ -1127,7 +1134,7 @@ function steerPose(el) {
 function driveAll() {
   const by = new Map();
   for (const d of drivesNow()) {
-    const t = d.S.tones.reduce((a, q) => (q.f > 0 && (!a || Math.hypot(q.re, q.im) > Math.hypot(a.re, a.im) * (1 + 1e-9)) ? q : a), null);
+    const t = (d.free || d.S).tones.reduce((a, q) => (q.f > 0 && (!a || Math.hypot(q.re, q.im) > Math.hypot(a.re, a.im) * (1 + 1e-9)) ? q : a), null);
     if (!t) continue;
     const g = by.get(d.id) || { id: d.id, from: d.from, to: [], f: 0 };
     g.to.push(d); g.f = Math.max(g.f, t.f); by.set(d.id, g);
@@ -1137,7 +1144,7 @@ function driveAll() {
 function driveGroups() {
   const by = new Map();
   for (const d of drivesNow()) {
-    const T = d.S.tones.filter(isSlow);
+    const T = (d.free || d.S).tones.filter(isSlow);
     if (!T.length) continue;
     const g = by.get(d.id) || { id: d.id, from: d.from, to: [], f: Infinity };
     g.to.push(d); g.f = leastIn(T, t => t.f, g.f); by.set(d.id, g);
@@ -1170,7 +1177,7 @@ function solveNow(lite) {
   // (lite: only what the wires carry to the bench's own parts, which no light decides: see driven parts above)
   // (and which of a part's drives each wire comes to, by name: a mirror made a piezo's from a steering one has another on the same port)
   const lkey0 = lite ? blocks + wires.map(F => [F.a, F.b].map(p => { const E = getEl(p[0]); return E && E.type !== 'elec' ? E.type + ':' + elecExtra(E).map(q => q.name) : ''; })).join('|') : '';
-  const key0 = lite ? '' : (optical ? restKey() + '|' + detFieldGen + '.' + FL.gen + '.' + DRV.gen + (STUDY.step ? '.study' + STUDY.n : '') : '') + '|' + blocks + (els.some(e => e.mod) ? '|' + MODS.rev : '');   // a mod's block: as its results stand
+  const key0 = lite ? '' : (optical ? restKey() + '|' + detFieldGen + '.' + FL.gen + '.' + DRV.gen + (STUDY.step ? '.study' + STUDY.n : '') + (CLOCK.hold.size ? '|held ' + [...CLOCK.hold].map(([k, q]) => k + q.v) : '') : '') + '|' + blocks + (els.some(e => e.mod) ? '|' + MODS.rev : '');   // a mod's block: as its results stand
   // (and where a loop's solve stands: the open bench while it is worked out, the loop's answer once it is; asked for
   // first, as a loop solved here and now changes it)
   // (the loop's own key: the bench and its wiring, not the field results its photodiodes come back with)
@@ -1198,7 +1205,7 @@ function solveNow(lite) {
   const fromOptics = src => {
     const O = getEl(src[0]);
     if (!O) return zero();
-    if (O.type === 'chopper') return chopRef(O);
+    if (O.type === 'chopper') { const h = heldAt(O, null, ''); return h ? Object.assign(zero(), { dc: h.dc > 0.5 ? 5 : 0 }) : chopRef(O); }
     if (!isDet(O) || lite) return zero();                    // (a photodiode's output into a drive is a loop through the light: nothing, as below)
     if (optState === 1) { note(O, 'Its output feeds back into the light it reads: loops through the light are not solved, so it reads nothing'); return zero(); }
     runOptics();
@@ -1214,11 +1221,11 @@ function solveNow(lite) {
       const drives = [], dets = [];
       for (const E of project.elements) {
         if (E.type === 'elec') continue;
-        if (E.type === 'chopper') drives.push({ el: E });
+        if (E.type === 'chopper') { const h = heldAt(E, null, ''); drives.push(h ? { el: E, port: null, S: h } : { el: E }); }
         const base = portsOf(E).length - elecExtra(E).length;
         elecExtra(E).forEach((P, k) => {
           // (through the actuator's own response, where it has one)
-          if (P.elec === 'in' && feed.has(pkey(E.id, base + k))) { const Fa = actFactors(E, P.name), S0 = input(E, base + k); drives.push({ el: E, port: P.name, from: pkey(...feed.get(pkey(E.id, base + k))), S: loopNoise(Fa.length && !S0.refused ? through(S0, f => factorsH(Fa, f), S0.unit) : S0, seeds && seeds.acts && seeds.acts.get(pkey(E.id, P.name))) }); }
+          if (P.elec === 'in' && feed.has(pkey(E.id, base + k))) { const Fa = actFactors(E, P.name), S0 = input(E, base + k), h = heldAt(E, P.name, S0.unit); drives.push({ el: E, port: P.name, from: pkey(...feed.get(pkey(E.id, base + k))), S: h || loopNoise(Fa.length && !S0.refused ? through(S0, f => factorsH(Fa, f), S0.unit) : S0, seeds && seeds.acts && seeds.acts.get(pkey(E.id, P.name))) }); }
         });
         // (a QPD read as its three outputs, each through time on its own, and all the light on it, its gap's too: 'all')
         if (isDet(E) && elecExtra(E).length) { if (E.qpd) for (const ch of [...QPD_CH, 'all']) dets.push({ el: E, ch }); else dets.push({ el: E }); }

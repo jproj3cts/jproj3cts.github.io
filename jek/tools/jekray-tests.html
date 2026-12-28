@@ -2438,7 +2438,7 @@ const TESTS = [
     why: 'the example’s 2D field on a 128 grid, run on the processor and on the graphics card (WebGPU; the software renderer here): the drawn slices’ worst difference as a share of each slice’s brightest, the three dark-port groups aside (the input port’s screen lets its light on to the laser); every leg on the card, none left with its samples',
     want: 0, tol: 2e-5, unit: '',
     run: async J => {
-      const d = JSON.parse(getDemo('michelson'));
+      const d = offMounts(JSON.parse(getDemo('michelson')));
       for (const e of d.elements) if (e.type === 'source') { e.popN = 128; e.popModel = '2d'; }
       J.load(d);
       const r = await J.fieldCardCheck();
@@ -2466,7 +2466,7 @@ const TESTS = [
     why: 'the Michelson on 256 points: each axis’s plan (transforms, reversals, phases by sample) done in one pass with the lines in the workgroup’s own memory, and each drawn slice’s line moved along the beam by its own plan on the card, its phases worked out exactly in integers; against the processor, as close as with the transforms a pass a stage and the lines moved on the processor: the worst difference as a share of each slice’s brightest, the two dark ports aside',
     want: 0, tol: 2e-5, unit: '',
     run: async J => {
-      const d = JSON.parse(getDemo('michelson'));
+      const d = offMounts(JSON.parse(getDemo('michelson')));
       for (const e of d.elements) if (e.type === 'source') { e.popN = 256; e.popModel = '2d'; }
       J.load(d);
       const a = await J.fieldCardCheck(), b = await J.fieldCardCheck(true);
@@ -2500,7 +2500,7 @@ const TESTS = [
     why: 'the Michelson on 128 points: its two arms and their returns go through their surfaces side by side, and whatever they ask the card for is read at once, so the run waits for the card 19 times (two reads a surface down the deepest branch, and the cuts) where one branch at a time waited 34; its segments come back in the processor’s order and its slices as before',
     want: 19, tol: 0, unit: ' reads',
     run: async J => {
-      const d = JSON.parse(getDemo('michelson'));
+      const d = offMounts(JSON.parse(getDemo('michelson')));
       for (const e of d.elements) if (e.type === 'source') { e.popN = 128; e.popModel = '2d'; }
       J.load(d);
       const r = await J.fieldCardCheck();
@@ -7691,11 +7691,11 @@ const TESTS = [
   {
     light: 'rays',
     name: 'Right-click › Suppress takes a part out of the bench and the light, struck through in the list; Undo and Unsuppress bring it back',
-    why: 'the Michelson: Fixed mirror right-clicked on the bench and suppressed is saved so, not drawn, its name not shown, not picked by a click, and the light no longer meets it (the trace changes); in the Bench panel’s list its name is struck through, its panel says it is suppressed; one Undo puts all back; suppressed again, its row’s right-click › Unsuppress brings it back; two parts selected suppress together, in one step (1 when all hold)',
+    why: 'the Michelson: Fixed mirror right-clicked on the bench and suppressed is saved so, not drawn, its name not shown, not picked by a click, and the light no longer meets it (the trace changes); in the Bench panel’s list its name is struck through, its panel says it is suppressed; one Undo puts all back; suppressed again, its row’s right-click › Unsuppress brings it back; two parts selected suppress together, in one step; the mirror on its mount, as the example has it, goes with the mount as one part: one row struck through, and its panel’s Unsuppress brings all of it back (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const W = rigWin(), D = rigDoc(), cv = D.getElementById('bench');
-      J.load(JSON.parse(getDemo('michelson')));
+      J.load(offMounts(JSON.parse(getDemo('michelson'))));
       J.select(null); J.redraw(); J.trace();
       const M = J.byName('Fixed mirror'), rays0 = JSON.stringify(J.rays().map(r => r.points)), svg0 = J.layoutSvg();
       const menu = (el, X, Y) => { el.dispatchEvent(new W.MouseEvent('contextmenu', { clientX: X, clientY: Y, bubbles: true, cancelable: true })); return [...D.querySelectorAll('#ctxMenu button')]; };
@@ -7731,8 +7731,15 @@ const TESTS = [
       // a share link keeps it so: the parts and fibres the same, in their order (a field's place among a part's keys aside)
       const R = J.shareRoundTrip(), parts = t => { const d = JSON.parse(t); return JSON.stringify([d.elements.map(e => Object.fromEntries(Object.entries(e).sort())), d.fibres]); };
       const shared = parts(R.before) === parts(R.after) && J.serialize().elements.find(e => e.name === 'Fixed mirror').suppressed === true;
-      const ok = menuOk && saved && gone && lightMoved && noHit && shared && panelSays && struck && undone && back && two.length === 2 && both && bothOff && bothBack;
-      if (!ok) console.log('suppress', JSON.stringify({ menuOk, saved, gone, lightMoved, noHit, shared, panelSays, struck, undone, back, two, both, bothOff, bothBack }));
+      // on its mount
+      J.load(JSON.parse(getDemo('michelson'))); J.select(null); J.setView({ cx: M.x, cy: M.y, scale: 4 }); J.redraw();
+      const off = () => J.serialize().elements.filter(e => e.suppressed).length, rows = () => [...D.querySelectorAll('#benchPanel .rt-plist li.rt-plrow')].filter(l => l.textContent.includes('Fixed mirror')), whole = J.serialize().elements.filter(e => e.name.startsWith('Fixed mirror')).length;
+      pick(menu(cv, r.left + r.width / 2, r.top + r.height / 2), 'Suppress'); J.redraw();
+      const gone8 = whole > 1 && off() === whole, one = rows().length === 1 && rows()[0].classList.contains('sup') && /in its holder/.test(rows()[0].textContent), un8 = [...D.querySelectorAll('#panel button')].find(b => b.textContent === 'Unsuppress');
+      if (un8) un8.click();
+      const mounted = gone8 && one && !!un8 && off() === 0;
+      const ok = menuOk && saved && gone && lightMoved && noHit && shared && panelSays && struck && undone && back && two.length === 2 && both && bothOff && bothBack && mounted;
+      if (!ok) console.log('suppress', JSON.stringify({ menuOk, saved, gone, lightMoved, noHit, shared, panelSays, struck, undone, back, two, both, bothOff, bothBack, gone8, one, un8: !!un8, mounted }));
       return ok ? 1 : 0;
     },
   },
@@ -8894,7 +8901,7 @@ const TESTS = [
     name: 'Poisson\u2019s spot comes out at its height',
     why: 'the example\u2019s 3 mm disc in a 6 mm beam, 250 mm, 500 mm and 2 m behind it: on the axis exactly exp(\u22122a\u00b2/w\u2080\u00b2) = 0.8825 of the free beam at every distance (Fresnel). The spot, 0.38\u03bbz/a across, is too narrow for the beam\u2019s own grid, so the disc\u2019s light goes on as a field of its own on a grid sized to the disc (Babinet); it once came out 4\u201317% low, and at 100 mm not at all. Nothing is flagged; worst relative error',
     want: 0, tol: 0.03, unit: '',
-    run: J => { const d = JSON.parse(getDemo('poissons-spot')), zR = Math.PI * 36 / 633e-6;
+    run: J => { const d = offMounts(JSON.parse(getDemo('poissons-spot'))), zR = Math.PI * 36 / 633e-6;
       let worst = 0;
       for (const z of [250, 500, 2000]) { const e = JSON.parse(JSON.stringify(d)); e.elements.find(x => x.type === 'screen').x = z; J.load(e);
         const D = J.diffraction('Screen, 500 mm'); if (D.coarse.length) return NaN;
@@ -11141,11 +11148,11 @@ const TESTS = [
     why: 'the Michelson example in 3D: its six parts each made (a source, a cube, two mirrors, two screens), rays as lines in Rays and its Gaussian beams as tubes with Gaussian beams, no names to start with and a name over each with View › Names in 3D, and a breadboard under them all; then back to 2D (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async J => {
-      J.load(Object.assign(JSON.parse(getDemo('michelson')), { light: LM.rays }));
+      J.load(Object.assign(offMounts(JSON.parse(getDemo('michelson'))), { light: LM.rays }));
       try {
         J.experimental(true); await J.view3d.set(true);
         const rays = J.view3d.stats().rays;
-        J.load(Object.assign(JSON.parse(getDemo('michelson')), { light: LM.gauss })); await J.view3d.set(true);
+        J.load(Object.assign(offMounts(JSON.parse(getDemo('michelson'))), { light: LM.gauss })); await J.view3d.set(true);
         const s = J.view3d.stats(), D = rigDoc(), unnamed = s && s.names === 0;
         D.getElementById('btnNames3d').click(); const named = J.view3d.stats().names; D.getElementById('btnNames3d').click();
         const k = s && s.kinds, ok = s && s.parts === 6 && k.source === 1 && k.cube === 1 && k.mirror === 2 && k.screen === 2 && rays > 0 && s.rays === 0 && s.beams > 0 && unnamed && named === 6
@@ -11221,7 +11228,7 @@ const TESTS = [
     why: 'the Michelson\u2019s fixed mirror: each of z, Tip and Roll has its Sweep button, and setting them as a sweep does lands them where the panel would (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async J => {
-      J.load(JSON.parse(getDemo('michelson')));
+      J.load(offMounts(JSON.parse(getDemo('michelson'))));
       J.select('Fixed mirror');
       const doc = document.getElementById('rig').contentDocument;
       const swept = ['Z (mm)', 'Tip (\u00b0)', 'Roll (\u00b0)'].every(t => { const l = [...doc.querySelectorAll('#panel label')].find(x => x.textContent === t); return l && l.closest('.rt-pcell, .rt-f, .rt-pt-row').querySelector('.rt-sweep-toggle'); });
@@ -11398,7 +11405,7 @@ const TESTS = [
     why: 'the Czerny–Turner, two benches: a tab for each, the one on show first and chosen, its count in its name; the list shows only the chosen bench’s parts, and the other tab shows the other’s (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async J => {
-      J.load(JSON.parse(getDemo('czerny-turner')));
+      J.load(offMounts(JSON.parse(getDemo('czerny-turner'))));
       const doc = document.getElementById('rig').contentDocument;
       J.select(null);
       if (doc.getElementById('benchPanel').style.display === 'none') doc.getElementById('btnSideTab').click();
@@ -11452,7 +11459,7 @@ const TESTS = [
     want: 1, tol: 0, unit: '',
     run: async J => {
       // (its own bends let go: a drag where one is moves it, not a new one)
-      const B = JSON.parse(getDemo('split-laser')); for (const f of B.fibres || []) if (f.b[0] === 'LaunchA' || f.a[0] === 'LaunchA') { f.path = []; delete f.ta; delete f.tb; }
+      const B = offMounts(JSON.parse(getDemo('split-laser'))); for (const f of B.fibres || []) if (f.b[0] === 'LaunchA' || f.a[0] === 'LaunchA') { f.path = []; delete f.ta; delete f.tb; }
       J.load(B); J.select(null);
       const V = J.view3d, raf = () => new Promise(r => requestAnimationFrame(() => r())), doc = rigDoc();
       try {
@@ -11510,7 +11517,7 @@ const TESTS = [
     why: 'the plano-convex example with Beam A a Gaussian of 10 mm waist radius on a 25.4 mm lens: the branch past the rim, its hole (mm, the lens\u2019s clear radius, 12.7) and its share of the power exp(\u22122\u00b712.7\u00b2/10\u00b2) = 0.040 (1 when both hold)',
     want: 1, tol: 0, unit: '',
     run: J => {
-      const d = JSON.parse(getDemo('plano-convex'));
+      const d = offMounts(JSON.parse(getDemo('plano-convex')));
       d.elements[0].gauss = true; d.elements[0].w0 = 10;
       J.load(d); J.trace();
       const L = J.byName('Beam A'), past = J.lastTrace().beams.filter(b => b.src === L.id && b.hole > 0);
@@ -11746,7 +11753,7 @@ const TESTS = [
     why: 'the fixed mirror (facing −90°) clicked twice in 3D from above, for its rings: its blue ring dragged a quarter turn anticlockwise round it, with Shift, leaves it facing 0° (the largest error, degrees)',
     want: 0, tol: 1e-9, unit: '°',
     run: async J => {
-      J.load(JSON.parse(getDemo('michelson')));
+      J.load(offMounts(JSON.parse(getDemo('michelson'))));
       try {
         J.experimental(true); await J.view3d.set(true); J.view3d.view('top');
         const s = J.view3d.screenOf('Fixed mirror'), P = J.view3d.pointer;
@@ -11791,7 +11798,7 @@ const TESTS = [
     why: 'the Michelson in 3D: a right-click (no drag) on the fixed mirror opens its menu (Duplicate first), on empty bench the bench’s (Paste here first); a lens added from the menu lands within 25 mm of where the view looks (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async J => {
-      J.load(JSON.parse(getDemo('michelson')));
+      J.load(offMounts(JSON.parse(getDemo('michelson'))));
       try {
         J.experimental(true); await J.view3d.set(true); J.view3d.view('iso');
         const s = J.view3d.screenOf('Fixed mirror'), P = J.view3d.pointer, R2 = { button: 2, buttons: 2 };
@@ -11967,15 +11974,15 @@ const TESTS = [
   },
   {
     name: 'Holder in an optic\u2019s panel stands it in a stock holder: a mount, a post and a base made to it, one part with it, taken away again with None',
-    why: 'a 25.4 mm lens picked: its panel has a Holder section with Stock holder at None; Fixed mount adds four bodies (mount, post, post holder, thumbscrew) grouped with the lens, all picked, the parts list one row; the lens made 50.8 mm across, the mount is made again more than 20 mm wider; a spectrometer has no Stock holder row; None takes them away and the group with them; Undo brings them back (1 when all hold)',
+    why: 'a 25.4 mm lens picked: its panel has a Holder section with Stock holder at None; Fixed mount adds four bodies (mount, post, post holder, thumbscrew) grouped with the lens, all picked, the parts list one row; the lens made 50.8 mm across, the mount is made again more than 20 mm wider; a particle has no Stock holder row; None takes them away and the group with them; Undo brings them back (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const D = rigDoc(), tick = () => new Promise(r => setTimeout(r, 120));
-      J.load({ format: 'jekray', version: 1, elements: [{ type: 'source', id: 'S', name: 'Laser', x: -100, y: 0, angle: 0 }, { type: 'lens', id: 'L', name: 'L1', x: 0, y: 0, angle: 0, diameter: 25.4 }, { type: 'spectrometer', id: 'Q', name: 'Spec', x: 100, y: 0, angle: 180 }] });
+      J.load({ format: 'jekray', version: 1, elements: [{ type: 'source', id: 'S', name: 'Laser', x: -100, y: 0, angle: 0 }, { type: 'lens', id: 'L', name: 'L1', x: 0, y: 0, angle: 0, diameter: 25.4 }, { type: 'particle', id: 'Q', name: 'Bead', x: 100, y: 0 }] });
       const pick = () => { const r = [...D.querySelectorAll('#panel .rt-pt-row')].find(x => /^Stock holder/.test(x.textContent)); return r ? r.querySelector('select') : null; };
       const set = async v => { const s = pick(); s.value = v; s.dispatchEvent(new Event('change', { bubbles: true })); await tick(); await tick(); };
       const stl = () => J.project().elements.filter(e => e.type === 'stl');
-      J.select('Spec'); await tick();
+      J.select('Bead'); await tick();
       const none = !pick();
       J.select('L1'); await tick();
       const offered = !!pick() && pick().value === '' && [...D.querySelectorAll('#panel h3')].some(x => x.textContent.trim() === 'Holder');
@@ -11983,7 +11990,7 @@ const TESTS = [
       const B = stl(), made = B.length === 4 && B.map(b => b.stock && b.stock.piece).join() === 'mount,post,base,screw' && B.every(b => b.group && b.group === J.byName('L1').group) && J.sel().length === 5 && pick().value === 'fixed' && /holds it level/.test(D.getElementById('panel').textContent);
       const w0 = B[0] ? B[0].mesh.size[1] : 0;
       J.select(null); await tick();
-      const one = [...D.querySelectorAll('.rt-plrow .rt-plname .nm')].map(x => x.textContent).join() === 'Laser,L1,Spec';
+      const one = [...D.querySelectorAll('.rt-plrow .rt-plname .nm')].map(x => x.textContent).join() === 'Laser,L1,Bead';
       J.set('L1', { diameter: 50.8 }); await tick(); await tick();
       const refit = stl()[0] && stl()[0].mesh.size[1] > w0 + 20;
       [...D.querySelectorAll('.rt-plrow .rt-plname')].find(x => /L1/.test(x.textContent)).click(); await tick();
@@ -12469,19 +12476,23 @@ const TESTS = [
   },
   {
     name: 'View › 3D graphics draws the 3D view faster or finer, View › In 3D › Background puts a room behind it, and each is remembered',
-    why: 'a mirror on its mount: the menu has Fast, Fine and Finest, Fine ticked as it starts; Fast draws one pixel to one of the page’s with no reflection in the table, Finest at least two with a shadow map of 4096, and Fine is as it was; the camera and the light traced stay as they were through all of them; the setting is kept in this browser, Fine by keeping none. Background has five, Plain ticked, and keeps the one picked (1 when all hold)',
+    why: 'a mirror on its mount: the menu has Fast, Fine and Finest, Fine ticked as it starts, or Fast on a computer with no graphics card; Fast draws one pixel to one of the page’s with no reflection in the table, Finest at least two with a shadow map of 4096, and Fine is as it was; the camera and the light traced stay as they were through all of them; the setting picked is kept in this browser. Background has five, Plain ticked, and keeps the one picked (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const V = J.view3d, D = rigDoc(), LS = D.defaultView.localStorage, wait = ms => new Promise(r => setTimeout(r, ms)), got = [], was = ['jek-3d-graphics', 'jek-3d-back'].map(k => [k, LS.getItem(k)]);
       const row = (id, key, k) => D.querySelector('#' + id + ' [data-' + key + '="' + k + '"]'), on = (id, key) => [...D.getElementById(id).children].filter(b => b.getAttribute('aria-checked') === 'true').map(b => b.dataset[key]).join();
       const pick = async k => { row('gfx3dMenu', 'gfx', k).click(); await wait(400); const g = V.graphics(); return { ...g, tick: on('gfx3dMenu', 'gfx'), kept: LS.getItem('jek-3d-graphics'), at: JSON.stringify(V.camera()), beams: J.beams ? J.beams().length : 0 }; };
       J.load({ format: 'jekray', version: 1, light: { rays: true, envelope: false, field: false }, elements: [{ type: 'source', id: 'S', name: 'S', x: -80, y: 0, angle: 0, wavelength: 633, width: 2, rays: 3 }, { type: 'mirror', id: 'M', name: 'M1', x: 0, y: 0, angle: 160, length: 25.4 }] });
+      let start = 'fine';
       try {
         await V.set(true); await wait(300);
+        start = V.graphics().is;
+        const c = D.createElement('canvas').getContext('webgl2'), soft = /swiftshader|llvmpipe|softpipe|basic render/i.test(c.getParameter(c.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL)), first = start, set = LS.getItem('jek-3d-graphics');
+        got.push(on('gfx3dMenu', 'gfx') === first && first === (set || (soft ? 'fast' : 'fine')));
         const fine = await pick('fine'), fast = await pick('fast'), finest = await pick('finest'), back = await pick('fine');
         got.push([...D.getElementById('gfx3dMenu').children].map(b => b.textContent).join() === 'Fast,Fine,Finest', !D.getElementById('gfx3dSub').hidden);
         got.push(fast.px === 1 && !fast.table && fast.kept === 'fast' && fast.tick === 'fast', finest.px >= 2 && finest.shadow === 4096 && finest.table && finest.kept === 'finest');
-        got.push(back.is === 'fine' && back.kept === null && back.px === fine.px && back.shadow === 2048 && back.table, new Set([fine, fast, finest, back].map(g => g.at + g.beams)).size === 1);
+        got.push(back.is === 'fine' && back.kept === 'fine' && back.px === fine.px && back.shadow === 2048 && back.table, new Set([fine, fast, finest, back].map(g => g.at + g.beams)).size === 1);
         const plain = on('back3dMenu', 'back'), n = D.getElementById('back3dMenu').children.length;
         row('back3dMenu', 'back', 'lab').click(); await wait(100);
         got.push(n === 5 && on('back3dMenu', 'back') === 'lab' && LS.getItem('jek-3d-back') === 'lab');
@@ -12489,7 +12500,7 @@ const TESTS = [
         if (got.includes(false)) console.warn('3D graphics', JSON.stringify({ got, fine, fast, finest, back, plain, n }));
         return got.includes(false) ? 0 : 1;
       } finally {
-        V.graphics('fine'); await V.set(false);
+        V.graphics(start); await V.set(false);
         for (const [k, v] of was) if (v === null) LS.removeItem(k); else LS.setItem(k, v);
       }
     },
@@ -18664,7 +18675,7 @@ const TESTS = [
     why: 'the Michelson’s fixed mirror clicked in 3D: arrows (x, y and up, each taken hold of where it is drawn), then rings (facing, tip and roll, each by its dot, on the arc that faces the eye), then no handles at all (the part left clear to look at, still selected), then arrows; another part clicked starts at its arrows. (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async J => {
-      J.load(JSON.parse(getDemo('michelson')));
+      J.load(offMounts(JSON.parse(getDemo('michelson'))));
       try {
         J.experimental(true); await J.view3d.set(true); J.view3d.view('iso');
         const V = J.view3d, P = V.pointer, click = n => { const c = V.screenOf(n); P('pointerdown', c.x, c.y); P('pointerup', c.x, c.y, { buttons: 0 }); };
@@ -19096,7 +19107,7 @@ const TESTS = [
     why: 'the Michelson: Fixed mirror hidden is not drawn in 2D and its name is not shown, a click where it is does not pick it, the light still meets it (the trace is unchanged); chosen in the list it is drawn faintly; shown again, all is back (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async J => {
-      J.load(JSON.parse(getDemo('michelson')));
+      J.load(offMounts(JSON.parse(getDemo('michelson'))));
       J.select(null); J.redraw();
       const M = J.byName('Fixed mirror'), n0 = J.traceInfo().rays, svg0 = J.layoutSvg();
       const name0 = svg0.includes('>Fixed mirror<');
@@ -23296,10 +23307,10 @@ const TESTS = [
   },
   {
     name: 'The Cavity tab names the line with nearly all of the light the strongest',
-    why: 'the Pound–Drever–Hall example: two modes that lose 1.0996 and 1.1042% a round trip, overlapping 0.1 and 99.6% of the light let in. The first listed, and it alone, is the strongest line, with over 99% of it (the one of least loss was, with 0.1%); the other’s offset is from it',
+    why: 'the Pound–Drever–Hall example, its laser’s waist 15 mm short of the cavity’s: two modes that lose 1.085 and 1.098% a round trip, overlapping 0.1 and 99.8% of the light let in. The first listed, and it alone, is the strongest line, with over 99% of it (the one of least loss was, with 0.1%); the other’s offset is from it',
     want: 1, tol: 0, unit: '',
     run: () => asReader(async ({ J, D, until }) => {
-      J.load(JSON.parse(getDemo('pdh-lock'))); await J.settled(20000);
+      const d = JSON.parse(getDemo('pdh-lock')); d.elements.find(e => e.type === 'source').z0 = 225; J.load(d); await J.settled(20000);
       const tab = () => [...D.querySelectorAll('.rt-tabs .rt-tab')].find(b => b.textContent.startsWith('Cavit'));
       await until(tab); tab().click(); await until(() => D.querySelector('.rt-mode'));
       const said = [...D.querySelectorAll('.rt-mode')].map(e => e.textContent), share = t => +(/Overlaps ([\d.e+-]+)% of the light/.exec(t) || [])[1];
@@ -25318,6 +25329,8 @@ const asmTriplet = () => {
     L('Back', 16.493, 79.684, -18.395, 2.952, 'N-SK16'),
     { type: 'screen', name: 'Sensor', x: 60, y: 0, angle: 180, length: 30 }] };
 };
+/* an example with its optics alone, off their mounts (a check of the light or the drawing that is not about what the mounts are in the way of) */
+const offMounts = d => { d.elements = d.elements.filter(e => !(e.type === 'stl' && e.stock)); return d; };
 const getDemo = k => { const x = new XMLHttpRequest(); x.open('GET', 'demos/' + k + '.jekray', false); x.send(); return x.responseText; };
 const rigrodOut = (Psat, R1, R2, G0) => Math.max(0, Psat * (1 - R2) * Math.sqrt(R1) / ((Math.sqrt(R1) + Math.sqrt(R2)) * (1 - Math.sqrt(R1 * R2))) * (Math.log(G0) + Math.log(Math.sqrt(R1 * R2))));
 function laserBench(g0, oc) {

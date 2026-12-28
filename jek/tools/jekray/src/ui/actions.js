@@ -6,7 +6,7 @@ import { liveMates, mateSpread, matesCopied, normMates } from '../core/mates.js'
 import { designOne, makeAssembly, splitAssembly } from './assembly.js';
 import { fmtLen } from '../core/format.js';
 import { V, dropParts, extraSel, future, history, nextName, project, selectOne, selectedId, setSuppressed, uid } from '../state/project.js';
-import { getEl, makeElement, normElement } from '../state/elements.js';
+import { heldOff, getEl, makeElement, normElement } from '../state/elements.js';
 import { onTab } from '../state/tabs.js';
 import { lastTrace } from '../engines/trace.js';
 import { shownLight } from '../engines/steady.js';
@@ -285,14 +285,15 @@ export function removeEls(list) {
 }
 /* suppressed, as a CAD feature is: out of the bench, in 2D and 3D, and out of every engine, until unsuppressed (the
    fibres plugged into it wait, as they are: state/project.js setSuppressed). One part suppressed stays chosen, its
-   panel saying so with Unsuppress; several are put down. One step for Undo */
+   panel saying so with Unsuppress, and so does one with its holder; several are put down. One step for Undo */
 export function suppressEls(list, on) {
   list = list.filter(e => !!e.suppressed !== !!on);
   if (!list.length) return;
   checkpoint();
   if (on) for (const e of list) stopSweepsFor(e);
   setSuppressed(list, on);
-  if (on) selectOne(list.length === 1 ? list[0].id : null);
+  const H = on ? heldOff(list[0]) : null, one = list.length === 1 ? list[0] : H && H.bodies.length + 1 === list.length ? H.optic : null;
+  if (on) selectOne(one ? one.id : null);
   else { const here = list.filter(onTab); setSelection(here.length ? here : []); }
   changed(true);
 }
@@ -301,9 +302,11 @@ export function partsListMenu(X, Y, el) {
   if (!el.suppressed) { if (!onTab(el)) switchTab(el.bench); benchMenu(X, Y, el, [el.x, el.y]); return; }
   selectOne(el.id); renderPanel(); requestRender();
   showCtxMenu(X, Y, [
-    { label: 'Unsuppress', fn: () => suppressEls([el], false) },
-    { label: 'Delete', key: 'Del', fn: () => removeEls([el]) }]);
+    { label: 'Unsuppress', fn: () => suppressEls(withMount(el), false) },
+    { label: 'Delete', key: 'Del', fn: () => removeEls(withMount(el)) }]);
 }
+/* a suppressed part, with the holder suppressed with it */
+export const withMount = el => { const H = heldOff(el); return H ? [H.optic, ...H.bodies] : [el]; };
 /* why parts locked in place do not move, or '' when one of them can */
 export const lockedSays = list => (list.length && list.every(e => e.locked) ? (list.length === 1 ? list[0].name + ' is' : 'They are') + ' locked in place' : '');
 export function setLocked(list, on) { checkpoint(); for (const e of list) { if (on) e.locked = true; else delete e.locked; } changed(true); }

@@ -39,7 +39,7 @@ import { stackMet, stackOrder } from '../core/sag.js';
 import { ffGrad, ffSag } from '../core/freeform.js';
 import { dpBend, dpPhase, dpPower, dpSlopeOverR } from '../core/diffractive.js';
 import { GR_REACH, grDelta, grH, grSlopeOverR, grStep } from '../core/gradient.js';
-import { elementSurfaces, meshCuts, meshFace, meshMark, meshRay, meshShadow, meshSize } from '../core/stl.js';
+import { elementSurfaces, meshCuts, meshFace, meshMark, meshRay, meshShadow, shadowOn, meshSize } from '../core/stl.js';
 import { ELEC } from './elec.js';
 import { reachAlong, reachIndex } from './reach.js';
 import {
@@ -408,8 +408,9 @@ function extendedSurf(s) {
    them, whether a beam stays round, a mask's or a mirror's effect on it) then read a bare event, and one plain lens was
    found to be a cavity. So a trace is sent with where each came from (surfsNoted), and they are made again on the page from
    its own parts, the same ones, when the trace is taken (surfsBack).
-   surfHow: each surface made for one beam, by the one it was made from, how, and with what */
-const surfHow = new WeakMap(), surfsOfTrace = new WeakMap();      // (surfsOfTrace: a trace's beams to the bench's surfaces it met, by bench)
+   surfHow: each surface made for one beam, by the one it was made from, how, and with what
+   surfGrid: an object's shadow's map, sent as it is (made.grids): working it out again would hold the page up */
+const surfHow = new WeakMap(), surfGrid = new WeakMap(), surfsOfTrace = new WeakMap();      // (surfsOfTrace: a trace's beams to the bench's surfaces it met, by bench)
 function surfMade(s, from, how, ...a) { surfHow.set(s, [from, how, a]); return s; }
 const SURF_MAKE = {
   past: s => bypassSurf(s),
@@ -418,7 +419,7 @@ const SURF_MAKE = {
   rim: (s, a) => rimSurf(s, a[0]),
   mix: (s, a) => mixedFace(s, ...a, true),
   mesh: (s, a) => meshSurf(s, a[0], true),
-  shadow: (s, a) => shadowSurf(s, ...a),
+  shadow: (s, a, L, grid) => shadowSurf(s, ...a, grid),
   edge: (s, a) => bodyShadow(getEl(a[0]), a[1], a[2]),      // (made from no face: a lamp's body has none)
   plate: (s, a) => plateSurf(s, ...a),
   facet: (s, a) => facetSurf(s, a[0]),
@@ -429,7 +430,7 @@ const SURF_MAKE = {
    cannot be told (a vapour cell's); or, to be drawn only (some), sent without those, and marked so (made.some) */
 export function surfsNoted(T, some) {
   if (!T || !T.beams) return null;
-  const by = surfsOfTrace.get(T.beams), at = new Map(), list = [], base = new Map();
+  const by = surfsOfTrace.get(T.beams), at = new Map(), list = [], grids = {}, base = new Map();
   if (!by) return !T.beams.length ? T : some ? Object.assign({}, T, { made: { list: [], ev: [], end: [], roots: null, some: true } }) : null;
   for (const [bn, L] of by) L.forEach((s, i) => base.set(s, [bn, i]));
   let ok = true;
@@ -440,11 +441,12 @@ export function surfsNoted(T, some) {
     let q = base.get(s);
     if (!q) { const h = surfHow.get(s); if (!h) { ok = false; return -2; } const up = h[0] ? ref(h[0]) : -1; if (up === -2) return -2; q = [up, h[1], h[2]]; }
     list.push(q); at.set(s, list.length - 1);
+    if (surfGrid.has(s)) grids[list.length - 1] = surfGrid.get(s);
     return list.length - 1;
   };
   const ev = T.beams.map(b => ref(b.ev ? b.ev.surf : undefined)), end = T.beams.map(b => ref(b.endSurf));
   const roots = T.net && T.net.keys ? T.net.keys.map(K => (K.root && project.elements.includes(K.root) ? K.root.id : null)) : null;
-  return ok || some ? Object.assign({}, T, { made: { list, ev, end, roots, ...(ok ? {} : { some: true }) } }) : null;
+  return ok || some ? Object.assign({}, T, { made: { list, grids, ev, end, roots, ...(ok ? {} : { some: true }) } }) : null;
 }
 /* a trace sent from elsewhere, taken for the bench as it is now, the one it was made for: its surfaces made again */
 export function surfsBack(T) {
@@ -456,7 +458,7 @@ export function surfsBack(T) {
     const by = benchSurfs().surfsBy, S = [], bench = [];
     M.list.forEach(([a, b, args], i) => {
       if (args === undefined) { bench[i] = by.get(a) || []; S[i] = bench[i][b]; }
-      else { bench[i] = bench[a] || []; S[i] = SURF_MAKE[b](S[a], args, bench[i]); }
+      else { bench[i] = bench[a] || []; S[i] = SURF_MAKE[b](S[a], args, bench[i], M.grids && M.grids[i]); }
     });
     const put = (o, k, i) => { if (o && i >= -1) Object.defineProperty(o, k, { value: i < 0 ? null : S[i], enumerable: false, configurable: true }); };
     T.beams.forEach((b, i) => { put(b.ev, 'surf', M.ev[i]); put(b, 'endSurf', M.end[i]); });
@@ -1012,10 +1014,11 @@ export function offerTrace(rest, T, ms, list) {
    (traceAnswers), so its trace is the one the page would make. Taken only if it is for the very bench (its key, as an
    offered one's), nothing on it traced statefully and no mod, and each particle's answer in it is the one the page has
    (or, still to come, the page has none either: the page then asks for it as after its own trace). */
-/* a trace to hand for the bench as it is (one offered, or kept by a sweep), which traceScene takes without tracing */
-export const traceAtHand = () => { const k = traceKeyBase(); return !!(traceOffer && traceOffer.key === k) || !!traceStore.get(k); };
+/* a trace to hand for the bench as it is (one offered, or kept by a sweep), which traceScene takes without tracing (its
+   mounts brought to where their optics are first, as traceScene does) */
+export const traceAtHand = () => { applyHolders(); const k = traceKeyBase(); return !!(traceOffer && traceOffer.key === k) || !!traceStore.get(k); };
 /* the same, a step's kept trace with its screens' figures too */
-export const traceReadAtHand = () => { const got = traceStore.get(traceKeyBase()); return !!(got && got.T.figs); };
+export const traceReadAtHand = () => { applyHolders(); const got = traceStore.get(traceKeyBase()); return !!(got && got.T.figs); };
 export const traceAdoptable = () => !MODS.packs.size && !project.elements.some(e => TRACE_STATEFUL.has(e.type));
 export const traceAnswers = () => project.elements.filter(e => e.type === 'particle').map(e => { const c = scatAnswer(e.id); return c && [e.id, c.key, c.S]; }).filter(Boolean);
 export function adoptTraceFrom(rest, T, ms, list, held) {
@@ -1603,11 +1606,11 @@ function meshSurf(s, info, note) {
 /* An opaque imported body in a beam's way, at one of the planes it cuts the beam at (meshCuts): on the upright plane through P,
    square to a beam along d3, the shadow of all of it the light has met between two depths along the beam from there (from:
    where the beam set out, upTo), reaching Ls across; null: none. (N: how fine a grid: finest for the edges light is read past, the last and one short of a part) */
-function shadowSurf(s, P, d3, Ls, from, upTo, N) {
-  const h0 = P[2] - zOf(s.el), margin = meshShadow(s.el, P, d3, Ls, from, upTo, N), hD = Math.hypot(d3[0], d3[1]);
+function shadowSurf(s, P, d3, Ls, from, upTo, N, grid) {
+  const h0 = P[2] - zOf(s.el), margin = grid ? shadowOn(grid) : meshShadow(s.el, P, d3, Ls, from, upTo, N), hD = Math.hypot(d3[0], d3[1]);
   if (!margin) return null;
   const ir = makeSurf(s.el, 0, 0, 0, 0, [], 1e9, { kind: 'iris', shadowOf: s.el.id, solidOf: s.el.id });
-  ir.f = { ox: P[0], oy: P[1], c: d3[0] / hD, s: d3[1] / hD }; ir.maskMargin = h0 ? (u, v) => margin(u, v - h0) : margin;
+  ir.f = { ox: P[0], oy: P[1], c: d3[0] / hD, s: d3[1] / hD }; ir.maskMargin = h0 ? (u, v) => margin(u, v - h0) : margin; surfGrid.set(ir, margin.grid);
   ir.at = (P[0] - s.el.x) * d3[0] + (P[1] - s.el.y) * d3[1] + (P[2] - zOf(s.el)) * d3[2];      // (which of its planes: cavKey)
   return surfMade(ir, s, 'shadow', P, d3, Ls, from, upTo, N);
 }
@@ -2662,7 +2665,7 @@ function traceSceneAsPosed() {
               const way = [dx, dy, uz || 0], at = [px, py, zh], of = cutBy(s), again = shade && shade.cuts.some(c => c.solid === S);
               const base = again ? { ...shade, cuts: shade.cuts.filter(c => c.solid !== S), S: null } : shadeAgain(shade, q => q === of, way, at, bwI), S0 = shadeS(again ? shade : base);
               shade = shadeWith(base, { ...cutLit(beamCut(s, px, py, zh, dx, dy, uz, anyZ, false), bwI, dx, dy), of, at, solid: S }, way, par);
-              through = S0 > 0 ? Math.min(1, shadeS(shade) / S0) : 0; S.kept *= through;
+              through = S0 > 0 ? Math.min(1, shadeS(shade) / S0) : 1; S.kept *= through;      // (from a beam a mask has left dark already it takes nothing)
             } else if (s.shadowOf) { through = beamShare(s, px, py, zh, dx, dy, uz, bwI, anyZ, shade); if (through < 1 && !s.outline) shade = shaded(shade, beamCut(s, px, py, zh, dx, dy, uz, anyZ, false), bwI, px, py, zh, dx, dy, uz, par, s); }
             else [through, shade] = cutThrough(s, px, py, zh, dx, dy, uz, bwI, anyZ, nm * 1e-6, shade, par);
             // (light that went round a part, and next to none of it through here: it ends)

@@ -21,7 +21,7 @@
       "wavelength": 1064,
       "gauss": true,
       "w0": 0.3,
-      "z0": 130,
+      "z0": 240,
       "width": 0.5,
       "rays": 1,
       "pol": "s",

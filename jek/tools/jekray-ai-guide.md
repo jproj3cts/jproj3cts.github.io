@@ -1312,7 +1312,7 @@ Pound–Drever–Hall: one 20 MHz oscillator (elec kind sig) wired both to an EO
   "maxBounces": 40,
   "minPower": 0.0001,
   "elements": [
-    {"type":"source","id":"laser","name":"Laser","x":-240,"y":0,"angle":0,"wavelength":1064,"width":0.5,"gauss":true,"w0":0.3,"z0":130,"pol":"s","rays":1,"ext":true,"fmk":0.001},
+    {"type":"source","id":"laser","name":"Laser","x":-240,"y":0,"angle":0,"wavelength":1064,"width":0.5,"gauss":true,"w0":0.3,"z0":240,"pol":"s","rays":1,"ext":true,"fmk":0.001},
     {"type":"eom","id":"eom","name":"EOM","x":-155,"y":0,"angle":0,"beta":0,"vpi":2.909},
     {"type":"cube","id":"pick-off","name":"Pick-off","x":-65,"y":0,"angle":0,"coat":{"mode":"custom","R":0}},
     {"type":"mirror","id":"input-coupler","name":"Input coupler","x":0,"y":0,"angle":0,"reflect":99},

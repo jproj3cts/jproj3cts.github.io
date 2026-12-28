@@ -435,7 +435,7 @@ export const V3D = (() => {
     // the browser can take the graphics context away (memory short, the graphics driver restarted) and give it back:
     // three.js sets itself up again, and the view is built and drawn afresh then (it stayed blank until the next change)
     D.cv.addEventListener('webglcontextrestored', () => { if (!R) return; R.key = null; R.selKey = null; R.gl.shadowMap.needsUpdate = true; requestRender(); });
-    gl.setPixelRatio(gfxRatio());
+    gfxFor(gl); gl.setPixelRatio(gfxRatio());
     // (filtered over a few texels, sun.shadow.radius: a shadow's edge soft, as a lab's broad lamps give, not a point sun's)
     gl.shadowMap.enabled = true; gl.shadowMap.type = T.PCFShadowMap;
     // the picture's range pressed into the screen's (toneCurve): a highlight on steel rolls off instead of clipping white,
@@ -726,10 +726,16 @@ export const V3D = (() => {
     fine: { name: 'Fine', title: 'Parts shade one another, metal shows its grain, and the table and the mirrors have a soft reflection of the bench', px: d => Math.min(2, d), shadow: 2048, space: 24, table: 0.5, blur: 6, mirror: 40, grain: true, scuffs: 6 },
     finest: { name: 'Finest', title: 'More pixels, sharper shadows and finer reflections. For a computer with a graphics card', px: d => Math.min(3, Math.max(2, 1.5 * d)), shadow: 4096, space: 48, table: 1, blur: 12, mirror: 80, grain: true, scuffs: 6 },
   }, GFX_KEY = 'jek-3d-graphics', gfxRatio = () => GFX[gfx].px(window.devicePixelRatio || 1);
-  let gfx = 'fine'; try { const v = localStorage.getItem(GFX_KEY); if (Object.hasOwn(GFX, v || '')) gfx = v; } catch (e) { /* fine */ }
+  let gfx = 'fine', gfxPicked = false; try { const v = localStorage.getItem(GFX_KEY); if (Object.hasOwn(GFX, v || '')) { gfx = v; gfxPicked = true; } } catch (e) { /* fine */ }
+  // a computer drawing with no graphics card (its processor stands in for one) starts at Fast, until one is picked
+  function gfxFor(gl) {
+    if (gfxPicked) return;
+    try { const c = gl.getContext(), e = c.getExtension('WEBGL_debug_renderer_info'); if (/swiftshader|llvmpipe|softpipe|basic render/i.test(String(c.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : c.RENDERER)))) gfx = 'fast'; } catch (e) { /* fine */ }
+    gfxTick();
+  }
   function setGfx(k) {
     if (!Object.hasOwn(GFX, k)) return;
-    gfx = k; try { if (k === 'fine') localStorage.removeItem(GFX_KEY); else localStorage.setItem(GFX_KEY, k); } catch (e) { /* kept for this visit */ }
+    gfx = k; gfxPicked = true; try { localStorage.setItem(GFX_KEY, k); } catch (e) { /* kept for this visit */ }
     if (!R) return;
     R.gl.setPixelRatio(gfxRatio());
     R.sun.shadow.mapSize.setScalar(GFX[k].shadow); if (R.sun.shadow.map) { R.sun.shadow.map.dispose(); R.sun.shadow.map = null; }
@@ -740,10 +746,10 @@ export const V3D = (() => {
   }
   function gfxMenu() {
     const el = document.getElementById('gfx3dMenu'); if (!el) return;
-    const tick = () => { for (const b of el.children) b.setAttribute('aria-checked', String(b.dataset.gfx === gfx)); };
-    el.append(...Object.entries(GFX).map(([k, g]) => h('button', { type: 'button', role: 'menuitemradio', 'data-icon': 'check', 'data-gfx': k, title: g.title, onclick: () => { setGfx(k); tick(); } }, g.name)));
-    tick();
+    el.append(...Object.entries(GFX).map(([k, g]) => h('button', { type: 'button', role: 'menuitemradio', 'data-icon': 'check', 'data-gfx': k, title: g.title, onclick: () => { setGfx(k); gfxTick(); } }, g.name)));
+    gfxTick();
   }
+  function gfxTick() { for (const b of (document.getElementById('gfx3dMenu') || { children: [] }).children) b.setAttribute('aria-checked', String(b.dataset.gfx === gfx)); }
   async function backdropShown() {
     if (!R || R.backIs === backdrop) return;
     const want = R.backIs = backdrop, im = want ? await picture(new URL(`../assets/vendor/cc0-surfaces/back-${want}.webp`, location.href).href) : null;

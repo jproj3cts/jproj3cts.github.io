@@ -18688,6 +18688,12 @@ function holderAll(el) {
   const live = H ? H.bodies : [], dupes = off.filter(b => b.stock && live.some(q => q.stock && q.stock.piece === b.stock.piece));
   return { optic: H ? H.optic : optic[0], bodies: live.concat(off.filter(b => !dupes.includes(b))), ...(dupes.length ? { dupes } : {}) };
 }
+/* a mounted optic suppressed with all of its holder, from any of its parts: still one part to the person. { optic, bodies }; else null */
+function heldOff(el) {
+  if (!el || !el.suppressed || !el.group) return null;
+  const all = allParts().filter(e => e.group === el.group && e.bench === el.bench), of = all.filter(e => e.type !== 'stl');
+  return of.length === 1 && of[0].type !== 'draw' && all.length > 1 && all.every(e => e.suppressed) ? { optic: of[0], bodies: all.filter(e => e.type === 'stl') } : null;
+}
 /* a selection that is one mounted optic, whole: { optic, bodies }; else null */
 function heldWhole(list) {
   const H = list.length > 1 ? holderOf(list[0]) : null;
@@ -18816,7 +18822,7 @@ function seatHolder(H) {
       const n = made.find(q => q.stock.piece === b.stock.piece);
       if (!n) { H.drop = (H.drop || []).concat(b); continue; }
       const mv = moved.get(b), [mx, my] = mv ? seatTurn(S.angle, mv[0], mv[1]) : [0, 0];
-      b.mesh = n.mesh; b.x = seat9(n.x + mx); b.y = seat9(n.y + my); b.angle = n.angle; seatZ(b, n.z); delete b.tip; delete b.roll; b.colour = n.colour;
+      b.mesh = n.mesh; b.x = seat9(n.x + mx); b.y = seat9(n.y + my); b.angle = n.angle; seatZ(b, n.z); delete b.tip; delete b.roll; if (b.stock.key || !b.stock.at) b.colour = n.colour;      // (from a link, without its shape: in the colour it has)
       b.stock = Object.assign({}, n.stock); HELD.delete(b);
     }
     for (const n of made) if (!stock.some(b => b.stock.piece === n.stock.piece)) {
@@ -18880,14 +18886,24 @@ function applyHolders() {
     if (b.stock) b.angle = seatWay(b.angle || 0);
     const m = HELD.get(b);
     if (!m || m.o !== o || (m.p[0] === S.x && m.p[1] === S.y && m.p[2] === S.angle)) {
-      const [u, v] = seatTurn(-S.angle, b.x - S.x, b.y - S.y);
-      HELD.set(b, { o, p: [S.x, S.y, S.angle], r: [u, v, (b.angle || 0) - S.angle], z: seat6(zOf(b) - S.z), oz: S.z, bz: zOf(b) });
+      // (where it was put and has not been moved from: its place in the holder is the one it was put there by, not read back
+      // from a rounded one, which crept by the last digit each time round a sweep. A stock piece's is the one it was made
+      // at, or was moved to by hand, to a nanometre: the same in every copy of the bench)
+      const mine = m && m.o === o && m.at && m.at[0] === b.x && m.at[1] === b.y && m.at[2] === (b.angle || 0);
+      let [u, v] = seatTurn(-S.angle, b.x - S.x, b.y - S.y), w = (b.angle || 0) - S.angle;
+      if (mine) [u, v, w] = m.r;
+      else if (b.stock) {
+        const at = b.stock.at;
+        [u, v] = at && Math.hypot(u - at[0], v - at[1]) < 3e-6 ? at : [seat6(u), seat6(v)]; w = seat6(seatWrap(w));
+        const [dx, dy] = seatTurn(S.angle, u, v); b.x = seat9(S.x + dx); b.y = seat9(S.y + dy); b.angle = seatWay(S.angle + w);
+      }
+      HELD.set(b, { o, p: [S.x, S.y, S.angle], at: [b.x, b.y, b.angle || 0], r: [u, v, w], z: seat6(zOf(b) - S.z), oz: S.z, bz: zOf(b) });
       continue;
     }
     const [dx, dy] = seatTurn(S.angle, m.r[0], m.r[1]);
     b.x = seat9(S.x + dx); b.y = seat9(S.y + dy);
     b.angle = b.stock ? seatWay(S.angle + m.r[2]) : seat9(seatWrap(S.angle + m.r[2]));
-    m.p = [S.x, S.y, S.angle]; m.z = seat6(zOf(b) - S.z); m.oz = S.z; m.bz = zOf(b);
+    m.p = [S.x, S.y, S.angle]; m.at = [b.x, b.y, b.angle]; m.z = seat6(zOf(b) - S.z); m.oz = S.z; m.bz = zOf(b);
   }
   if (add) for (const b of add) { project.elements.push(b); const H = groups.get(b.group + '|' + b.bench); if (b.stock.ride !== undefined || b.stock.adj) posed.push([b, H]); else if (b.stock.unit && b.stock.at) seatUnit(b, H.seat); }
   // a piece that moves with its optic (a kinematic mount's front plate, a rotation mount's ring) stands where the optic
@@ -19282,7 +19298,11 @@ function slimBench(d) {
   out.format = FORMAT;
   out.view = { cx: +d.view.cx.toPrecision(8), cy: +d.view.cy.toPrecision(8), scale: +d.view.scale.toPrecision(6) };
   if (multi) out.benches = d.benches.map(b => ({ id: b.id, name: b.name, view: b.view, ...(b.look ? { look: b.look } : {}) })); else { delete out.benches; delete out.tab; if (d.benches[0] && d.benches[0].look) out.look = d.benches[0].look; }
-  out.elements = d.elements.map(e => slimPart(e, multi));
+  // (a stock holder's pieces without their shapes, some 20 kB each: they are made to their optic again as a bench opens,
+  // state/elements.js seatHolder, told by the key left out. One with no optic beside it, or one hidden from its holder, keeps its own)
+  const optics = new Set(d.elements.filter(e => e.type !== 'stl' && e.group && !e.suppressed).map(e => e.group + '|' + e.bench));
+  const made = e => e.type === 'stl' && e.stock && e.stock.key && e.group && !e.suppressed && optics.has(e.group + '|' + e.bench);
+  out.elements = d.elements.map(e => { const o = slimPart(e, multi); if (made(e)) { delete o.mesh; o.stock = { ...e.stock }; delete o.stock.key; } return o; });
   if (d.fibres.length) out.fibres = slimFibres(d.fibres, d.elements);
   // (the light model: only what differs from the one every bench starts with)
   const L = normLight(null, d.elements), light = Object.fromEntries(Object.entries(d.light).filter(([k, v]) => !sameJson(L[k], v)));
@@ -19902,6 +19922,8 @@ function meshCuts(el, P, d, L, w, lam, from) {
       const x = (i + 0.5) * px - L, y = (k + 0.5) * px - L, ws = w(s), g = Math.exp(-2 * (x * x + y * y) / (ws * ws)) * px * px / (Math.PI / 2 * ws * ws);
       if (g > 1e-15) { H.push([s, g]); W += g; }
     }
+    // (a mount well clear of the beam stands in the far tail of its Gaussian: under a million-millionth of the light, none)
+    if (W < 1e-12) H.length = 0;
     H.sort((a, b) => a[0] - b[0]);
     // (what lies deeper than all but a millionth of the beam is met with the last of it)
     let run = 0, m = H.length;
@@ -19922,6 +19944,14 @@ function meshCuts(el, P, d, L, w, lam, from) {
 }
 // an object as it stands, for what is kept of it (its shape and place, not its id: two alike in one place are one)
 const placeKey = (el, M) => [meshMark(el.mesh), M.size, el.x, el.y, zOf(el), el.angle, el.tip, el.roll, el.scale].map(v => typeof v === 'number' ? +v.toPrecision(9) : v).join();
+// a square grid of n by n over ±L read between its pixels' centres (a distance is near enough straight between them)
+const gridBetween = (G, n, p, L, u, v) => {
+  const fi = Math.min(n - 1, Math.max(0, (u + L) / p - 0.5)), fk = Math.min(n - 1, Math.max(0, (v + L) / p - 0.5));
+  const i = Math.min(n - 2, Math.floor(fi)), k = Math.min(n - 2, Math.floor(fk)), x = fi - i, y = fk - k;
+  return (G[k * n + i] * (1 - x) + G[k * n + i + 1] * x) * (1 - y) + (G[(k + 1) * n + i] * (1 - x) + G[(k + 1) * n + i + 1] * x) * y;
+};
+/* a shadow's margin from the grid it is kept as ({ m, N, L }: how it is sent with a trace, surfsNoted) */
+const shadowOn = G => { const { m, N, L } = G, pc = 2 * L / N, margin = (u, v) => gridBetween(m, N, pc, L, u, v); margin.grid = G; return margin; };
 /* An opaque object's shadow on a beam at the plane through P: what it has met of the light by then (meshDepth, past from),
    kept as the signed distance to the shadow's edge (positive in the light, in mm), as a stop's edge is told to the beam and
    the field: (u, v) => margin, on a grid N by N over ±L. Null when the shadow misses the square. */
@@ -19931,7 +19961,7 @@ function meshShadow(el, P, d, L, from, upTo = Infinity, N = 256) {
   const key = [placeKey(el, M), ...P, ...d, L, N, from, upTo].map(v => typeof v === 'number' ? +v.toPrecision(9) : v).join(',');
   if (shadowKept.has(key)) return shadowKept.get(key);
   // (laid on a grid twice as fine as the one kept, so the edge's place is good to a quarter of a kept pixel)
-  const NF = 2 * N, px = 2 * L / NF, D = meshDepth(el, P, d, L, NF, from), dark = new Uint8Array(NF * NF), u0 = 0, v0 = 0;
+  const NF = 2 * N, px = 2 * L / NF, D = meshDepth(el, P, d, L, NF, from), dark = new Uint8Array(NF * NF);
   let any = false;
   if (D) for (let o = 0; o < NF * NF; o++) if (D.Z[o] <= upTo) { dark[o] = 1; any = true; }
   if (!any) { shadowKept.set(key, null); return null; }
@@ -19941,9 +19971,13 @@ function meshShadow(el, P, d, L, from, upTo = Infinity, N = 256) {
     for (let o = 0; o < NF * NF; o++) f[o] = dark[o] === want ? 0 : INF;
     // the squared distance along one line of the grid (from o, every stride), in place
     const line = (o, stride) => {
-      for (let q = 0; q < NF; q++) g[q] = f[o + q * stride];
-      let k = 0; v[0] = 0; z[0] = -INF; z[1] = INF;
-      for (let q = 1; q < NF; q++) {
+      // (only the pixels something has been found from have a say; a line all of the kind wanted, or with none, stays as it is)
+      let first = -1, zero = true;
+      for (let q = 0; q < NF; q++) { const h = g[q] = f[o + q * stride]; if (h !== 0) zero = false; if (first < 0 && h < INF) first = q; }
+      if (zero || first < 0) return;
+      let k = 0; v[0] = first; z[0] = -INF; z[1] = INF;
+      for (let q = first + 1; q < NF; q++) {
+        if (g[q] >= INF) continue;
         let r = v[k], s = ((g[q] + q * q) - (g[r] + r * r)) / (2 * (q - r));
         while (s <= z[k]) { k--; r = v[k]; s = ((g[q] + q * q) - (g[r] + r * r)) / (2 * (q - r)); }
         k++; v[k] = q; z[k] = s; z[k + 1] = INF;
@@ -19958,16 +19992,10 @@ function meshShadow(el, P, d, L, from, upTo = Infinity, N = 256) {
   const toDark = edt(1), toLight = edt(0), mf = new Float64Array(NF * NF);
   // (half a pixel back: the edge lies between a pixel and its neighbour of the other kind)
   for (let o = 0; o < NF * NF; o++) mf[o] = dark[o] ? -(Math.sqrt(toLight[o]) - 0.5) * px : (Math.sqrt(toDark[o]) - 0.5) * px;
-  // read on the fine grid between its pixels' centres (a distance is near enough straight between them)
-  const lerp = (G, n, p, u, v) => {
-    const fi = Math.min(n - 1, Math.max(0, (u - u0 + L) / p - 0.5)), fk = Math.min(n - 1, Math.max(0, (v - v0 + L) / p - 0.5));
-    const i = Math.min(n - 2, Math.floor(fi)), k = Math.min(n - 2, Math.floor(fk)), x = fi - i, y = fk - k;
-    return (G[k * n + i] * (1 - x) + G[k * n + i + 1] * x) * (1 - y) + (G[(k + 1) * n + i] * (1 - x) + G[(k + 1) * n + i + 1] * x) * y;
-  };
   // kept on the coarser grid, read the same way
   const pc = 2 * L / N, m = new Float32Array(N * N);
-  for (let k = 0; k < N; k++) for (let i = 0; i < N; i++) m[k * N + i] = lerp(mf, NF, px, u0 - L + (i + 0.5) * pc, v0 - L + (k + 0.5) * pc);
-  const margin = (u, v) => lerp(m, N, pc, u, v);
+  for (let k = 0; k < N; k++) for (let i = 0; i < N; i++) m[k * N + i] = gridBetween(mf, NF, px, L, (i + 0.5) * pc - L, (k + 0.5) * pc - L);
+  const margin = shadowOn({ m, N, L });
   if (shadowKept.size > 256) shadowKept.delete(shadowKept.keys().next().value);
   shadowKept.set(key, margin);
   return margin;
@@ -21143,7 +21171,7 @@ function holderPieces(el, zc, style, opts) {
 }
 /* What a stock holder was made for: the optic as it stood, but for where and which way (its holder follows those as
    any holder does). A holder whose key no longer matches its optic is made again (state/elements.js applyHolders). */
-const KEY_SKIP = new Set(['x', 'y', 'angle', 'name', 'named', 'label', 'sweeps', 'z', 'id', 'group', 'locked', 'bench', 'tip', 'roll', 'lineColour', 'fillColour', 'hide3d', 'coat', 'coats', 'held']);
+const KEY_SKIP = new Set(['x', 'y', 'angle', 'name', 'named', 'label', 'sweeps', 'z', 'id', 'group', 'locked', 'bench', 'tip', 'roll', 'lineColour', 'fillColour', 'hide3d', 'coat', 'coats', 'held', 'suppressed']);
 // (a laser's clamp is made for its body, whatever its light: a sweep of its wavelength makes it no new one)
 const KEY_LIGHT = new Set(['wavelength', 'power', 'pol', 'polAngle', 'gauss', 'w0', 'z0', 'm2', 'phase', 'rays', 'linewidth', 'popN', 'popModel', 'colour']);
 function holderKey(el, zc, style, opts) {
@@ -23423,8 +23451,9 @@ function extendedSurf(s) {
    them, whether a beam stays round, a mask's or a mirror's effect on it) then read a bare event, and one plain lens was
    found to be a cavity. So a trace is sent with where each came from (surfsNoted), and they are made again on the page from
    its own parts, the same ones, when the trace is taken (surfsBack).
-   surfHow: each surface made for one beam, by the one it was made from, how, and with what */
-const surfHow = new WeakMap(), surfsOfTrace = new WeakMap();      // (surfsOfTrace: a trace's beams to the bench's surfaces it met, by bench)
+   surfHow: each surface made for one beam, by the one it was made from, how, and with what
+   surfGrid: an object's shadow's map, sent as it is (made.grids): working it out again would hold the page up */
+const surfHow = new WeakMap(), surfGrid = new WeakMap(), surfsOfTrace = new WeakMap();      // (surfsOfTrace: a trace's beams to the bench's surfaces it met, by bench)
 function surfMade(s, from, how, ...a) { surfHow.set(s, [from, how, a]); return s; }
 const SURF_MAKE = {
   past: s => bypassSurf(s),
@@ -23433,7 +23462,7 @@ const SURF_MAKE = {
   rim: (s, a) => rimSurf(s, a[0]),
   mix: (s, a) => mixedFace(s, ...a, true),
   mesh: (s, a) => meshSurf(s, a[0], true),
-  shadow: (s, a) => shadowSurf(s, ...a),
+  shadow: (s, a, L, grid) => shadowSurf(s, ...a, grid),
   edge: (s, a) => bodyShadow(getEl(a[0]), a[1], a[2]),      // (made from no face: a lamp's body has none)
   plate: (s, a) => plateSurf(s, ...a),
   facet: (s, a) => facetSurf(s, a[0]),
@@ -23444,7 +23473,7 @@ const SURF_MAKE = {
    cannot be told (a vapour cell's); or, to be drawn only (some), sent without those, and marked so (made.some) */
 function surfsNoted(T, some) {
   if (!T || !T.beams) return null;
-  const by = surfsOfTrace.get(T.beams), at = new Map(), list = [], base = new Map();
+  const by = surfsOfTrace.get(T.beams), at = new Map(), list = [], grids = {}, base = new Map();
   if (!by) return !T.beams.length ? T : some ? Object.assign({}, T, { made: { list: [], ev: [], end: [], roots: null, some: true } }) : null;
   for (const [bn, L] of by) L.forEach((s, i) => base.set(s, [bn, i]));
   let ok = true;
@@ -23455,11 +23484,12 @@ function surfsNoted(T, some) {
     let q = base.get(s);
     if (!q) { const h = surfHow.get(s); if (!h) { ok = false; return -2; } const up = h[0] ? ref(h[0]) : -1; if (up === -2) return -2; q = [up, h[1], h[2]]; }
     list.push(q); at.set(s, list.length - 1);
+    if (surfGrid.has(s)) grids[list.length - 1] = surfGrid.get(s);
     return list.length - 1;
   };
   const ev = T.beams.map(b => ref(b.ev ? b.ev.surf : undefined)), end = T.beams.map(b => ref(b.endSurf));
   const roots = T.net && T.net.keys ? T.net.keys.map(K => (K.root && project.elements.includes(K.root) ? K.root.id : null)) : null;
-  return ok || some ? Object.assign({}, T, { made: { list, ev, end, roots, ...(ok ? {} : { some: true }) } }) : null;
+  return ok || some ? Object.assign({}, T, { made: { list, grids, ev, end, roots, ...(ok ? {} : { some: true }) } }) : null;
 }
 /* a trace sent from elsewhere, taken for the bench as it is now, the one it was made for: its surfaces made again */
 function surfsBack(T) {
@@ -23471,7 +23501,7 @@ function surfsBack(T) {
     const by = benchSurfs().surfsBy, S = [], bench = [];
     M.list.forEach(([a, b, args], i) => {
       if (args === undefined) { bench[i] = by.get(a) || []; S[i] = bench[i][b]; }
-      else { bench[i] = bench[a] || []; S[i] = SURF_MAKE[b](S[a], args, bench[i]); }
+      else { bench[i] = bench[a] || []; S[i] = SURF_MAKE[b](S[a], args, bench[i], M.grids && M.grids[i]); }
     });
     const put = (o, k, i) => { if (o && i >= -1) Object.defineProperty(o, k, { value: i < 0 ? null : S[i], enumerable: false, configurable: true }); };
     T.beams.forEach((b, i) => { put(b.ev, 'surf', M.ev[i]); put(b, 'endSurf', M.end[i]); });
@@ -24027,10 +24057,11 @@ function offerTrace(rest, T, ms, list) {
    (traceAnswers), so its trace is the one the page would make. Taken only if it is for the very bench (its key, as an
    offered one's), nothing on it traced statefully and no mod, and each particle's answer in it is the one the page has
    (or, still to come, the page has none either: the page then asks for it as after its own trace). */
-/* a trace to hand for the bench as it is (one offered, or kept by a sweep), which traceScene takes without tracing */
-const traceAtHand = () => { const k = traceKeyBase(); return !!(traceOffer && traceOffer.key === k) || !!traceStore.get(k); };
+/* a trace to hand for the bench as it is (one offered, or kept by a sweep), which traceScene takes without tracing (its
+   mounts brought to where their optics are first, as traceScene does) */
+const traceAtHand = () => { applyHolders(); const k = traceKeyBase(); return !!(traceOffer && traceOffer.key === k) || !!traceStore.get(k); };
 /* the same, a step's kept trace with its screens' figures too */
-const traceReadAtHand = () => { const got = traceStore.get(traceKeyBase()); return !!(got && got.T.figs); };
+const traceReadAtHand = () => { applyHolders(); const got = traceStore.get(traceKeyBase()); return !!(got && got.T.figs); };
 const traceAdoptable = () => !MODS.packs.size && !project.elements.some(e => TRACE_STATEFUL.has(e.type));
 const traceAnswers = () => project.elements.filter(e => e.type === 'particle').map(e => { const c = scatAnswer(e.id); return c && [e.id, c.key, c.S]; }).filter(Boolean);
 function adoptTraceFrom(rest, T, ms, list, held) {
@@ -24618,11 +24649,11 @@ function meshSurf(s, info, note) {
 /* An opaque imported body in a beam's way, at one of the planes it cuts the beam at (meshCuts): on the upright plane through P,
    square to a beam along d3, the shadow of all of it the light has met between two depths along the beam from there (from:
    where the beam set out, upTo), reaching Ls across; null: none. (N: how fine a grid: finest for the edges light is read past, the last and one short of a part) */
-function shadowSurf(s, P, d3, Ls, from, upTo, N) {
-  const h0 = P[2] - zOf(s.el), margin = meshShadow(s.el, P, d3, Ls, from, upTo, N), hD = Math.hypot(d3[0], d3[1]);
+function shadowSurf(s, P, d3, Ls, from, upTo, N, grid) {
+  const h0 = P[2] - zOf(s.el), margin = grid ? shadowOn(grid) : meshShadow(s.el, P, d3, Ls, from, upTo, N), hD = Math.hypot(d3[0], d3[1]);
   if (!margin) return null;
   const ir = makeSurf(s.el, 0, 0, 0, 0, [], 1e9, { kind: 'iris', shadowOf: s.el.id, solidOf: s.el.id });
-  ir.f = { ox: P[0], oy: P[1], c: d3[0] / hD, s: d3[1] / hD }; ir.maskMargin = h0 ? (u, v) => margin(u, v - h0) : margin;
+  ir.f = { ox: P[0], oy: P[1], c: d3[0] / hD, s: d3[1] / hD }; ir.maskMargin = h0 ? (u, v) => margin(u, v - h0) : margin; surfGrid.set(ir, margin.grid);
   ir.at = (P[0] - s.el.x) * d3[0] + (P[1] - s.el.y) * d3[1] + (P[2] - zOf(s.el)) * d3[2];      // (which of its planes: cavKey)
   return surfMade(ir, s, 'shadow', P, d3, Ls, from, upTo, N);
 }
@@ -25677,7 +25708,7 @@ function traceSceneAsPosed() {
               const way = [dx, dy, uz || 0], at = [px, py, zh], of = cutBy(s), again = shade && shade.cuts.some(c => c.solid === S);
               const base = again ? { ...shade, cuts: shade.cuts.filter(c => c.solid !== S), S: null } : shadeAgain(shade, q => q === of, way, at, bwI), S0 = shadeS(again ? shade : base);
               shade = shadeWith(base, { ...cutLit(beamCut(s, px, py, zh, dx, dy, uz, anyZ, false), bwI, dx, dy), of, at, solid: S }, way, par);
-              through = S0 > 0 ? Math.min(1, shadeS(shade) / S0) : 0; S.kept *= through;
+              through = S0 > 0 ? Math.min(1, shadeS(shade) / S0) : 1; S.kept *= through;      // (from a beam a mask has left dark already it takes nothing)
             } else if (s.shadowOf) { through = beamShare(s, px, py, zh, dx, dy, uz, bwI, anyZ, shade); if (through < 1 && !s.outline) shade = shaded(shade, beamCut(s, px, py, zh, dx, dy, uz, anyZ, false), bwI, px, py, zh, dx, dy, uz, par, s); }
             else [through, shade] = cutThrough(s, px, py, zh, dx, dy, uz, bwI, anyZ, nm * 1e-6, shade, par);
             // (light that went round a part, and next to none of it through here: it ends)
@@ -43823,7 +43854,7 @@ const V3D = (() => {
     // the browser can take the graphics context away (memory short, the graphics driver restarted) and give it back:
     // three.js sets itself up again, and the view is built and drawn afresh then (it stayed blank until the next change)
     D.cv.addEventListener('webglcontextrestored', () => { if (!R) return; R.key = null; R.selKey = null; R.gl.shadowMap.needsUpdate = true; requestRender(); });
-    gl.setPixelRatio(gfxRatio());
+    gfxFor(gl); gl.setPixelRatio(gfxRatio());
     // (filtered over a few texels, sun.shadow.radius: a shadow's edge soft, as a lab's broad lamps give, not a point sun's)
     gl.shadowMap.enabled = true; gl.shadowMap.type = T.PCFShadowMap;
     // the picture's range pressed into the screen's (toneCurve): a highlight on steel rolls off instead of clipping white,
@@ -44114,10 +44145,16 @@ const V3D = (() => {
     fine: { name: 'Fine', title: 'Parts shade one another, metal shows its grain, and the table and the mirrors have a soft reflection of the bench', px: d => Math.min(2, d), shadow: 2048, space: 24, table: 0.5, blur: 6, mirror: 40, grain: true, scuffs: 6 },
     finest: { name: 'Finest', title: 'More pixels, sharper shadows and finer reflections. For a computer with a graphics card', px: d => Math.min(3, Math.max(2, 1.5 * d)), shadow: 4096, space: 48, table: 1, blur: 12, mirror: 80, grain: true, scuffs: 6 },
   }, GFX_KEY = 'jek-3d-graphics', gfxRatio = () => GFX[gfx].px(window.devicePixelRatio || 1);
-  let gfx = 'fine'; try { const v = localStorage.getItem(GFX_KEY); if (Object.hasOwn(GFX, v || '')) gfx = v; } catch (e) { /* fine */ }
+  let gfx = 'fine', gfxPicked = false; try { const v = localStorage.getItem(GFX_KEY); if (Object.hasOwn(GFX, v || '')) { gfx = v; gfxPicked = true; } } catch (e) { /* fine */ }
+  // a computer drawing with no graphics card (its processor stands in for one) starts at Fast, until one is picked
+  function gfxFor(gl) {
+    if (gfxPicked) return;
+    try { const c = gl.getContext(), e = c.getExtension('WEBGL_debug_renderer_info'); if (/swiftshader|llvmpipe|softpipe|basic render/i.test(String(c.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : c.RENDERER)))) gfx = 'fast'; } catch (e) { /* fine */ }
+    gfxTick();
+  }
   function setGfx(k) {
     if (!Object.hasOwn(GFX, k)) return;
-    gfx = k; try { if (k === 'fine') localStorage.removeItem(GFX_KEY); else localStorage.setItem(GFX_KEY, k); } catch (e) { /* kept for this visit */ }
+    gfx = k; gfxPicked = true; try { localStorage.setItem(GFX_KEY, k); } catch (e) { /* kept for this visit */ }
     if (!R) return;
     R.gl.setPixelRatio(gfxRatio());
     R.sun.shadow.mapSize.setScalar(GFX[k].shadow); if (R.sun.shadow.map) { R.sun.shadow.map.dispose(); R.sun.shadow.map = null; }
@@ -44128,10 +44165,10 @@ const V3D = (() => {
   }
   function gfxMenu() {
     const el = document.getElementById('gfx3dMenu'); if (!el) return;
-    const tick = () => { for (const b of el.children) b.setAttribute('aria-checked', String(b.dataset.gfx === gfx)); };
-    el.append(...Object.entries(GFX).map(([k, g]) => h('button', { type: 'button', role: 'menuitemradio', 'data-icon': 'check', 'data-gfx': k, title: g.title, onclick: () => { setGfx(k); tick(); } }, g.name)));
-    tick();
+    el.append(...Object.entries(GFX).map(([k, g]) => h('button', { type: 'button', role: 'menuitemradio', 'data-icon': 'check', 'data-gfx': k, title: g.title, onclick: () => { setGfx(k); gfxTick(); } }, g.name)));
+    gfxTick();
   }
+  function gfxTick() { for (const b of (document.getElementById('gfx3dMenu') || { children: [] }).children) b.setAttribute('aria-checked', String(b.dataset.gfx === gfx)); }
   async function backdropShown() {
     if (!R || R.backIs === backdrop) return;
     const want = R.backIs = backdrop, im = want ? await picture(new URL(`../assets/vendor/cc0-surfaces/back-${want}.webp`, location.href).href) : null;
@@ -57645,8 +57682,8 @@ function suppressedPanel(el) {
   panel.append(h('h2', null, h('span', null, el.name), h('span', { class: 'kind' }, typeLabel(el))),
     h('p', { class: 'rt-locknote rt-supnote' }, 'Suppressed: it is not on the bench, in 2D or 3D, and nothing meets it. The light passes where it stands, and the fibres and wires plugged into it wait, unplugged at its end, until it is unsuppressed. Its settings are kept.'),
     h('div', { class: 'rt-actions' },
-      h('button', { class: 'rt-btn', type: 'button', onclick: () => suppressEls([el], false) }, 'Unsuppress'),
-      h('button', { class: 'rt-btn danger', type: 'button', onclick: () => removeEl(el) }, 'Delete')));
+      h('button', { class: 'rt-btn', type: 'button', onclick: () => suppressEls(withMount(el), false) }, 'Unsuppress'),
+      h('button', { class: 'rt-btn danger', type: 'button', onclick: () => removeEls(withMount(el)) }, 'Delete')));
 }
 /* A mounted optic's holder, in the optic's panel (its last section): a row for each body that holds it, opened on its
    own to seat the optic in it or change it, and the way to take the optic out again. */
@@ -66405,15 +66442,16 @@ function renderOverview() {
         b.name + ' (' + every.filter(e => e.bench === b.id).length + ')'))));
     // as a CAD feature list: a heading for each kind of part with its count, a row each, one line, its kind small at the
     // end; the eye only on hover (or while hidden); the selected parts marked
+    const holds = el => (el.suppressed ? heldOff(el) : holderOf(el));
     const chosen = new Set(selection().map(e => e.id));
     if (suppressedPart(selectedId)) chosen.add(selectedId);
     for (const b of project.benches.filter(b2 => !multi || b2.id === listTab)) {
       const mine = every.filter(e => e.bench === b.id);
       // the groups on it, by number where there are several (a part and its holder are one part, not a group here)
-      const groups = [...new Set(mine.filter(e => e.group && !holderOf(e)).map(e => e.group))];
+      const groups = [...new Set(mine.filter(e => e.group && !holds(e)).map(e => e.group))];
       if (multi && !mine.length) list.append(h('li', { class: 'tabhead' }, 'No parts on ' + b.name + ' yet'));
       for (const [key, title] of LIST_KINDS) {
-        const of = mine.filter(e => listKind(e) === key && !(e.type === 'stl' && e.group && holderOf(e)));   // (a holder's bodies are part of their optic's row)
+        const of = mine.filter(e => listKind(e) === key && !(e.type === 'stl' && e.group && holds(e)));   // (a holder's bodies are part of their optic's row)
         if (!of.length) continue;
         list.append(h('li', { class: 'rt-plhead' }, title + ' (' + of.length + ')'));
         for (const el of of) {
@@ -66423,8 +66461,8 @@ function renderOverview() {
             'aria-label': (el.hide3d ? 'Show ' : 'Hide ') + el.name + ' on the bench',
             onclick: () => { checkpoint(); if (el.hide3d) delete el.hide3d; else el.hide3d = true; changed(true); } }) : null;
           if (eye) eye.innerHTML = el.hide3d ? EYE_SHUT : EYE_OPEN;
-          const kind = typeLabel(el) + (el.group ? holderOf(el) ? ', in its holder' : groups.length > 1 ? ', group ' + (groups.indexOf(el.group) + 1) : ', grouped' : '');
-          const mates = el.group && !holderOf(el) ? mine.filter(e => e !== el && e.group === el.group).map(e => e.name) : [];
+          const kind = typeLabel(el) + (el.group ? holds(el) ? ', in its holder' : groups.length > 1 ? ', group ' + (groups.indexOf(el.group) + 1) : ', grouped' : '');
+          const mates = el.group && !holds(el) ? mine.filter(e => e !== el && e.group === el.group).map(e => e.name) : [];
           // suppressed: struck through, its menu's Unsuppress bringing it back (the bench's menu for the rest)
           list.append(h('li', { class: 'rt-plrow' + (chosen.has(el.id) ? ' on' : '') + (el.hide3d ? ' hid' : '') + (el.suppressed ? ' sup' : ''),
             oncontextmenu: ev => { ev.preventDefault(); partsListMenu(ev.clientX, ev.clientY, el); } },
@@ -87752,14 +87790,15 @@ function removeEls(list) {
 }
 /* suppressed, as a CAD feature is: out of the bench, in 2D and 3D, and out of every engine, until unsuppressed (the
    fibres plugged into it wait, as they are: state/project.js setSuppressed). One part suppressed stays chosen, its
-   panel saying so with Unsuppress; several are put down. One step for Undo */
+   panel saying so with Unsuppress, and so does one with its holder; several are put down. One step for Undo */
 function suppressEls(list, on) {
   list = list.filter(e => !!e.suppressed !== !!on);
   if (!list.length) return;
   checkpoint();
   if (on) for (const e of list) stopSweepsFor(e);
   setSuppressed(list, on);
-  if (on) selectOne(list.length === 1 ? list[0].id : null);
+  const H = on ? heldOff(list[0]) : null, one = list.length === 1 ? list[0] : H && H.bodies.length + 1 === list.length ? H.optic : null;
+  if (on) selectOne(one ? one.id : null);
   else { const here = list.filter(onTab); setSelection(here.length ? here : []); }
   changed(true);
 }
@@ -87768,9 +87807,11 @@ function partsListMenu(X, Y, el) {
   if (!el.suppressed) { if (!onTab(el)) switchTab(el.bench); benchMenu(X, Y, el, [el.x, el.y]); return; }
   selectOne(el.id); renderPanel(); requestRender();
   showCtxMenu(X, Y, [
-    { label: 'Unsuppress', fn: () => suppressEls([el], false) },
-    { label: 'Delete', key: 'Del', fn: () => removeEls([el]) }]);
+    { label: 'Unsuppress', fn: () => suppressEls(withMount(el), false) },
+    { label: 'Delete', key: 'Del', fn: () => removeEls(withMount(el)) }]);
 }
+/* a suppressed part, with the holder suppressed with it */
+const withMount = el => { const H = heldOff(el); return H ? [H.optic, ...H.bodies] : [el]; };
 /* why parts locked in place do not move, or '' when one of them can */
 const lockedSays = list => (list.length && list.every(e => e.locked) ? (list.length === 1 ? list[0].name + ' is' : 'They are') + ' locked in place' : '');
 function setLocked(list, on) { checkpoint(); for (const e of list) { if (on) e.locked = true; else delete e.locked; } changed(true); }
@@ -96981,7 +97022,7 @@ function wireAutosave() {
 }
 // Generated by build.mjs from news.mjs: what the page shows under Help › What’s new. Do not edit: add an entry in news.mjs.
 const NEWS = [
-  ["1.1","12 October 2026",["<b>View › 3D graphics</b> sets how finely the 3D view is drawn, to suit your computer: Fast, Fine or Finest. The light and every reading are the same in all three.","<b>View › In 3D › Background</b> puts a room behind the bench, out of focus: a laboratory, an office, a white room or a workshop. It starts plain.","The <b>examples</b> stand on real mounts, posts and bases, each opening at its own view in 3D.","A <b>mount beside the light</b> no longer changes it. A wide beam through a cube on its platform could read up to a tenth low, and the diffracted field past a mount well clear of it could lose some of its power.","A step of a sweep worked out ahead <b>moves an optic’s mount with it</b>. The mount could stay where it was.","A <b>tight focus in the 3D light</b> is as bright as it should be. At one place it could be drawn about 15% dim.","A <b>reel of fibre</b> in 3D lies clear of the parts and the other reels.","A <b>Beam block</b> part ends a beam: a stack of blackened blades between two plates, an opaque solid the rays, the beams and the field all stop on.","The <b>free-space parts and their mounts</b> look like the real ones in 3D: lens mounts with their retaining rings, engraved rotation mounts, clamping arms, and housings for the cameras, spectrometers, modulators and photodetectors.","New <b>aspheres, diffractive lenses, prisms and gratings</b> start at 1″, as the other optics do. Isolators, Faraday rotators, choppers and laser crystals start nearer the size of real ones, and a rotator’s housing has a length of its own.","A part put on the bench <b>settles into place</b>, and the panels and the Sweeps slide in and out. None of it moves if your computer is set to reduce motion.","The 3D view’s <b>cube</b> takes the theme’s colours, can be dragged to turn the view, and has arrows for 15° at a time and a home button.","<b>Mirrors in 3D</b> look like polished metal, in the colour of their own metal, and clear glass is clearer. Coated and dichroic mirrors keep their coatings’ colours.","The <b>parts bar</b> has one set of drawn icons, the light in each in its palette’s colour, and the page’s own colours are quieter, so that the light on the bench stands out.","Less text on the screen: a reading given in words is cut short, with an <b>i</b> for the rest; the Bench panel’s note is under <b>About these figures</b>; the 3D mouse help goes for good once you have turned the view (Help › Keyboard and mouse shortcuts has it).","A tab on the bench’s bottom edge brings the <b>Sweeps</b> out and puts them away, as the one on its left does the Bench panel. The bench keeps its zoom.","A cable or fibre you have not routed by hand <b>goes round the parts</b>, mounts and bases in its way, in 2D and 3D.","A laser drawn as a <b>module</b> is 60 mm long and 11 mm across, the size of a common one. It was 20 mm long.","Benchtop instruments are <b>150 mm deep</b>, half what they were, so a row of them leaves more of the bench to the optics.","A number <b>typed and not yet taken</b> is on the bench before it is saved, shared, exported, undone or closed. “300 mV” saved with Ctrl+S while the cursor was still in the box was kept as 300 V, and a servo’s setting saved or closed within 0.7 s of the last key was lost."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],627],
+  ["1.1","12 October 2026",["<b>View › 3D graphics</b> sets how finely the 3D view is drawn, to suit your computer: Fast, Fine or Finest. It starts at Fast on a computer with no graphics card. The light and every reading are the same in all three.","<b>View › In 3D › Background</b> puts a room behind the bench, out of focus: a laboratory, an office, a white room or a workshop. It starts plain.","The <b>examples</b> stand on real mounts, posts and bases, each opening at its own view in 3D.","A <b>mount beside the light</b> no longer changes it. A wide beam through a cube on its platform could read up to a tenth low, and the diffracted field past a mount well clear of it could lose some of its power.","A step of a sweep worked out ahead <b>moves an optic’s mount with it</b>. The mount could stay where it was.","A <b>tight focus in the 3D light</b> is as bright as it should be. At one place it could be drawn about 15% dim.","A <b>reel of fibre</b> in 3D lies clear of the parts and the other reels.","A <b>Beam block</b> part ends a beam: a stack of blackened blades between two plates, an opaque solid the rays, the beams and the field all stop on.","The <b>free-space parts and their mounts</b> look like the real ones in 3D: lens mounts with their retaining rings, engraved rotation mounts, clamping arms, and housings for the cameras, spectrometers, modulators and photodetectors.","New <b>aspheres, diffractive lenses, prisms and gratings</b> start at 1″, as the other optics do. Isolators, Faraday rotators, choppers and laser crystals start nearer the size of real ones, and a rotator’s housing has a length of its own.","A part put on the bench <b>settles into place</b>, and the panels and the Sweeps slide in and out. None of it moves if your computer is set to reduce motion.","The 3D view’s <b>cube</b> takes the theme’s colours, can be dragged to turn the view, and has arrows for 15° at a time and a home button.","<b>Mirrors in 3D</b> look like polished metal, in the colour of their own metal, and clear glass is clearer. Coated and dichroic mirrors keep their coatings’ colours.","The <b>parts bar</b> has one set of drawn icons, the light in each in its palette’s colour, and the page’s own colours are quieter, so that the light on the bench stands out.","Less text on the screen: a reading given in words is cut short, with an <b>i</b> for the rest; the Bench panel’s note is under <b>About these figures</b>; the 3D mouse help goes for good once you have turned the view (Help › Keyboard and mouse shortcuts has it).","A tab on the bench’s bottom edge brings the <b>Sweeps</b> out and puts them away, as the one on its left does the Bench panel. The bench keeps its zoom.","A cable or fibre you have not routed by hand <b>goes round the parts</b>, mounts and bases in its way, in 2D and 3D.","A laser drawn as a <b>module</b> is 60 mm long and 11 mm across, the size of a common one. It was 20 mm long.","Benchtop instruments are <b>150 mm deep</b>, half what they were, so a row of them leaves more of the bench to the optics.","A number <b>typed and not yet taken</b> is on the bench before it is saved, shared, exported, undone or closed. “300 mV” saved with Ctrl+S while the cursor was still in the box was kept as 300 V, and a servo’s setting saved or closed within 0.7 s of the last key was lost."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],627],
   ["1.0","28 September 2026",["The free edition. An <b>examples gallery</b> with a picture of each bench, and a search.","<b>Guided tours</b>: focus a laser beam, and build a Michelson interferometer, step by step on a tab of their own.","<b>Earlier versions</b> (Open ▾): this browser keeps copies of your project as you work, and before you open something else.","<b>Embed</b> a live bench in a web page or course notes, from the Share link dialog.","A shared link opens with a bar to keep the bench, or go straight back to your own work.","A <b>Cite</b> button, and a licence page.","Short pulses, nonlinear optics, vapour cells and optical traps are no longer beta: each is now checked on the validation page. Polarisation spectroscopy, optical lattices and the gas damping of levitated particles stay in beta until they are checked too.","An <b>Experimental features</b> switch (under the toolbar): new features arrive there, off until you turn them on, before they reach beta.","<b>Photonic circuits</b> (experimental): grating couplers, directional couplers, MMIs, rings, phase shifters and on-chip photodiodes, joined by waveguides on a green palette, with a spectrum view; TE near 1550 nm, checked on the validation page against closed forms and SAX.","A <b>validation page</b> that runs JEKray against published results and independent codes in your browser. Vapour cells now use Alcock et al.’s vapour pressures, which put about 2.5% fewer atoms in a rubidium cell at 50 °C than before."],null,10],
   ["Before 1.0","23–27 September 2026",["Beams split where they cross an element’s edge: the part that misses carries on.","Aberration analysis across the field: Seidel and Zernike terms, spot diagrams, field curvature and distortion, with the chief ray aimed through the stop.","Nonlinear optics (beta): frequency doubling in PPLN and PPKTP, self-phase modulation and solitons in fibre.","Atoms and traps (beta): rubidium, caesium and potassium vapour cells, saturated absorption, Zeeman shifts (DAVLL, Faraday filters, polarisation spectroscopy), dipole traps, lattices, tweezers and levitated particles.","Short pulses (beta): spectral phase through glass, prisms, gratings, chirped mirrors and fibre; compressors and stretchers.","Lasers that settle at their output power; fibre subsystems with PM and multimode fibre and amplifiers.","Higher-order modes (Hermite–Gauss, Laguerre–Gauss, vortices) and SLM masks.","An optimiser over several parameters and goals, and tolerancing.","Tabs of benches joined by link planes; share links; an AI assistant guide; background tracing for big benches."],null,9]
 ];

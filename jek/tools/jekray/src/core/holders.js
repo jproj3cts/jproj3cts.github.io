@@ -511,7 +511,7 @@ export function holderPieces(el, zc, style, opts) {
 }
 /* What a stock holder was made for: the optic as it stood, but for where and which way (its holder follows those as
    any holder does). A holder whose key no longer matches its optic is made again (state/elements.js applyHolders). */
-const KEY_SKIP = new Set(['x', 'y', 'angle', 'name', 'named', 'label', 'sweeps', 'z', 'id', 'group', 'locked', 'bench', 'tip', 'roll', 'lineColour', 'fillColour', 'hide3d', 'coat', 'coats', 'held']);
+const KEY_SKIP = new Set(['x', 'y', 'angle', 'name', 'named', 'label', 'sweeps', 'z', 'id', 'group', 'locked', 'bench', 'tip', 'roll', 'lineColour', 'fillColour', 'hide3d', 'coat', 'coats', 'held', 'suppressed']);
 // (a laser's clamp is made for its body, whatever its light: a sweep of its wavelength makes it no new one)
 const KEY_LIGHT = new Set(['wavelength', 'power', 'pol', 'polAngle', 'gauss', 'w0', 'z0', 'm2', 'phase', 'rays', 'linewidth', 'popN', 'popModel', 'colour']);
 export function holderKey(el, zc, style, opts) {

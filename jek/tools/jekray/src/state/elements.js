@@ -252,6 +252,12 @@ export function holderAll(el) {
   const live = H ? H.bodies : [], dupes = off.filter(b => b.stock && live.some(q => q.stock && q.stock.piece === b.stock.piece));
   return { optic: H ? H.optic : optic[0], bodies: live.concat(off.filter(b => !dupes.includes(b))), ...(dupes.length ? { dupes } : {}) };
 }
+/* a mounted optic suppressed with all of its holder, from any of its parts: still one part to the person. { optic, bodies }; else null */
+export function heldOff(el) {
+  if (!el || !el.suppressed || !el.group) return null;
+  const all = allParts().filter(e => e.group === el.group && e.bench === el.bench), of = all.filter(e => e.type !== 'stl');
+  return of.length === 1 && of[0].type !== 'draw' && all.length > 1 && all.every(e => e.suppressed) ? { optic: of[0], bodies: all.filter(e => e.type === 'stl') } : null;
+}
 /* a selection that is one mounted optic, whole: { optic, bodies }; else null */
 export function heldWhole(list) {
   const H = list.length > 1 ? holderOf(list[0]) : null;
@@ -380,7 +386,7 @@ function seatHolder(H) {
       const n = made.find(q => q.stock.piece === b.stock.piece);
       if (!n) { H.drop = (H.drop || []).concat(b); continue; }
       const mv = moved.get(b), [mx, my] = mv ? seatTurn(S.angle, mv[0], mv[1]) : [0, 0];
-      b.mesh = n.mesh; b.x = seat9(n.x + mx); b.y = seat9(n.y + my); b.angle = n.angle; seatZ(b, n.z); delete b.tip; delete b.roll; b.colour = n.colour;
+      b.mesh = n.mesh; b.x = seat9(n.x + mx); b.y = seat9(n.y + my); b.angle = n.angle; seatZ(b, n.z); delete b.tip; delete b.roll; if (b.stock.key || !b.stock.at) b.colour = n.colour;      // (from a link, without its shape: in the colour it has)
       b.stock = Object.assign({}, n.stock); HELD.delete(b);
     }
     for (const n of made) if (!stock.some(b => b.stock.piece === n.stock.piece)) {
@@ -444,14 +450,24 @@ export function applyHolders() {
     if (b.stock) b.angle = seatWay(b.angle || 0);
     const m = HELD.get(b);
     if (!m || m.o !== o || (m.p[0] === S.x && m.p[1] === S.y && m.p[2] === S.angle)) {
-      const [u, v] = seatTurn(-S.angle, b.x - S.x, b.y - S.y);
-      HELD.set(b, { o, p: [S.x, S.y, S.angle], r: [u, v, (b.angle || 0) - S.angle], z: seat6(zOf(b) - S.z), oz: S.z, bz: zOf(b) });
+      // (where it was put and has not been moved from: its place in the holder is the one it was put there by, not read back
+      // from a rounded one, which crept by the last digit each time round a sweep. A stock piece's is the one it was made
+      // at, or was moved to by hand, to a nanometre: the same in every copy of the bench)
+      const mine = m && m.o === o && m.at && m.at[0] === b.x && m.at[1] === b.y && m.at[2] === (b.angle || 0);
+      let [u, v] = seatTurn(-S.angle, b.x - S.x, b.y - S.y), w = (b.angle || 0) - S.angle;
+      if (mine) [u, v, w] = m.r;
+      else if (b.stock) {
+        const at = b.stock.at;
+        [u, v] = at && Math.hypot(u - at[0], v - at[1]) < 3e-6 ? at : [seat6(u), seat6(v)]; w = seat6(seatWrap(w));
+        const [dx, dy] = seatTurn(S.angle, u, v); b.x = seat9(S.x + dx); b.y = seat9(S.y + dy); b.angle = seatWay(S.angle + w);
+      }
+      HELD.set(b, { o, p: [S.x, S.y, S.angle], at: [b.x, b.y, b.angle || 0], r: [u, v, w], z: seat6(zOf(b) - S.z), oz: S.z, bz: zOf(b) });
       continue;
     }
     const [dx, dy] = seatTurn(S.angle, m.r[0], m.r[1]);
     b.x = seat9(S.x + dx); b.y = seat9(S.y + dy);
     b.angle = b.stock ? seatWay(S.angle + m.r[2]) : seat9(seatWrap(S.angle + m.r[2]));
-    m.p = [S.x, S.y, S.angle]; m.z = seat6(zOf(b) - S.z); m.oz = S.z; m.bz = zOf(b);
+    m.p = [S.x, S.y, S.angle]; m.at = [b.x, b.y, b.angle]; m.z = seat6(zOf(b) - S.z); m.oz = S.z; m.bz = zOf(b);
   }
   if (add) for (const b of add) { project.elements.push(b); const H = groups.get(b.group + '|' + b.bench); if (b.stock.ride !== undefined || b.stock.adj) posed.push([b, H]); else if (b.stock.unit && b.stock.at) seatUnit(b, H.seat); }
   // a piece that moves with its optic (a kinematic mount's front plate, a rotation mount's ring) stands where the optic

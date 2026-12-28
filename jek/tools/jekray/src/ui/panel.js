@@ -35,7 +35,7 @@ import { namedValues, nameFollowing } from '../engines/part-names.js';
 import { exerciseOn } from './challenge.js';
 import { scriptsName } from './scripts.js';
 import { cavitiesOf } from '../engines/cavity.js';
-import { changed, duplicate, duplicateSel, lockedSays, removeEl, removeEls, suppressEls, toast } from './actions.js';
+import { changed, duplicate, duplicateSel, lockedSays, removeEl, removeEls, suppressEls, toast, withMount } from './actions.js';
 import { checkpoint, checkpointWith, dropStep, selectEl, snapshot, switchTab } from './tabs.js';
 import { modPanel } from '../io/mods.js';
 import { h } from '../../../shared/ui/dom.js';
@@ -1059,8 +1059,8 @@ function suppressedPanel(el) {
   panel.append(h('h2', null, h('span', null, el.name), h('span', { class: 'kind' }, typeLabel(el))),
     h('p', { class: 'rt-locknote rt-supnote' }, 'Suppressed: it is not on the bench, in 2D or 3D, and nothing meets it. The light passes where it stands, and the fibres and wires plugged into it wait, unplugged at its end, until it is unsuppressed. Its settings are kept.'),
     h('div', { class: 'rt-actions' },
-      h('button', { class: 'rt-btn', type: 'button', onclick: () => suppressEls([el], false) }, 'Unsuppress'),
-      h('button', { class: 'rt-btn danger', type: 'button', onclick: () => removeEl(el) }, 'Delete')));
+      h('button', { class: 'rt-btn', type: 'button', onclick: () => suppressEls(withMount(el), false) }, 'Unsuppress'),
+      h('button', { class: 'rt-btn danger', type: 'button', onclick: () => removeEls(withMount(el)) }, 'Delete')));
 }
 /* A mounted optic's holder, in the optic's panel (its last section): a row for each body that holds it, opened on its
    own to seat the optic in it or change it, and the way to take the optic out again. */

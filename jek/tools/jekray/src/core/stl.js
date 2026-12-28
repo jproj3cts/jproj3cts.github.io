@@ -222,6 +222,8 @@ export function meshCuts(el, P, d, L, w, lam, from) {
       const x = (i + 0.5) * px - L, y = (k + 0.5) * px - L, ws = w(s), g = Math.exp(-2 * (x * x + y * y) / (ws * ws)) * px * px / (Math.PI / 2 * ws * ws);
       if (g > 1e-15) { H.push([s, g]); W += g; }
     }
+    // (a mount well clear of the beam stands in the far tail of its Gaussian: under a million-millionth of the light, none)
+    if (W < 1e-12) H.length = 0;
     H.sort((a, b) => a[0] - b[0]);
     // (what lies deeper than all but a millionth of the beam is met with the last of it)
     let run = 0, m = H.length;
@@ -242,6 +244,14 @@ export function meshCuts(el, P, d, L, w, lam, from) {
 }
 // an object as it stands, for what is kept of it (its shape and place, not its id: two alike in one place are one)
 const placeKey = (el, M) => [meshMark(el.mesh), M.size, el.x, el.y, zOf(el), el.angle, el.tip, el.roll, el.scale].map(v => typeof v === 'number' ? +v.toPrecision(9) : v).join();
+// a square grid of n by n over ±L read between its pixels' centres (a distance is near enough straight between them)
+const gridBetween = (G, n, p, L, u, v) => {
+  const fi = Math.min(n - 1, Math.max(0, (u + L) / p - 0.5)), fk = Math.min(n - 1, Math.max(0, (v + L) / p - 0.5));
+  const i = Math.min(n - 2, Math.floor(fi)), k = Math.min(n - 2, Math.floor(fk)), x = fi - i, y = fk - k;
+  return (G[k * n + i] * (1 - x) + G[k * n + i + 1] * x) * (1 - y) + (G[(k + 1) * n + i] * (1 - x) + G[(k + 1) * n + i + 1] * x) * y;
+};
+/* a shadow's margin from the grid it is kept as ({ m, N, L }: how it is sent with a trace, surfsNoted) */
+export const shadowOn = G => { const { m, N, L } = G, pc = 2 * L / N, margin = (u, v) => gridBetween(m, N, pc, L, u, v); margin.grid = G; return margin; };
 /* An opaque object's shadow on a beam at the plane through P: what it has met of the light by then (meshDepth, past from),
    kept as the signed distance to the shadow's edge (positive in the light, in mm), as a stop's edge is told to the beam and
    the field: (u, v) => margin, on a grid N by N over ±L. Null when the shadow misses the square. */
@@ -251,7 +261,7 @@ export function meshShadow(el, P, d, L, from, upTo = Infinity, N = 256) {
   const key = [placeKey(el, M), ...P, ...d, L, N, from, upTo].map(v => typeof v === 'number' ? +v.toPrecision(9) : v).join(',');
   if (shadowKept.has(key)) return shadowKept.get(key);
   // (laid on a grid twice as fine as the one kept, so the edge's place is good to a quarter of a kept pixel)
-  const NF = 2 * N, px = 2 * L / NF, D = meshDepth(el, P, d, L, NF, from), dark = new Uint8Array(NF * NF), u0 = 0, v0 = 0;
+  const NF = 2 * N, px = 2 * L / NF, D = meshDepth(el, P, d, L, NF, from), dark = new Uint8Array(NF * NF);
   let any = false;
   if (D) for (let o = 0; o < NF * NF; o++) if (D.Z[o] <= upTo) { dark[o] = 1; any = true; }
   if (!any) { shadowKept.set(key, null); return null; }
@@ -261,9 +271,13 @@ export function meshShadow(el, P, d, L, from, upTo = Infinity, N = 256) {
     for (let o = 0; o < NF * NF; o++) f[o] = dark[o] === want ? 0 : INF;
     // the squared distance along one line of the grid (from o, every stride), in place
     const line = (o, stride) => {
-      for (let q = 0; q < NF; q++) g[q] = f[o + q * stride];
-      let k = 0; v[0] = 0; z[0] = -INF; z[1] = INF;
-      for (let q = 1; q < NF; q++) {
+      // (only the pixels something has been found from have a say; a line all of the kind wanted, or with none, stays as it is)
+      let first = -1, zero = true;
+      for (let q = 0; q < NF; q++) { const h = g[q] = f[o + q * stride]; if (h !== 0) zero = false; if (first < 0 && h < INF) first = q; }
+      if (zero || first < 0) return;
+      let k = 0; v[0] = first; z[0] = -INF; z[1] = INF;
+      for (let q = first + 1; q < NF; q++) {
+        if (g[q] >= INF) continue;
         let r = v[k], s = ((g[q] + q * q) - (g[r] + r * r)) / (2 * (q - r));
         while (s <= z[k]) { k--; r = v[k]; s = ((g[q] + q * q) - (g[r] + r * r)) / (2 * (q - r)); }
         k++; v[k] = q; z[k] = s; z[k + 1] = INF;
@@ -278,16 +292,10 @@ export function meshShadow(el, P, d, L, from, upTo = Infinity, N = 256) {
   const toDark = edt(1), toLight = edt(0), mf = new Float64Array(NF * NF);
   // (half a pixel back: the edge lies between a pixel and its neighbour of the other kind)
   for (let o = 0; o < NF * NF; o++) mf[o] = dark[o] ? -(Math.sqrt(toLight[o]) - 0.5) * px : (Math.sqrt(toDark[o]) - 0.5) * px;
-  // read on the fine grid between its pixels' centres (a distance is near enough straight between them)
-  const lerp = (G, n, p, u, v) => {
-    const fi = Math.min(n - 1, Math.max(0, (u - u0 + L) / p - 0.5)), fk = Math.min(n - 1, Math.max(0, (v - v0 + L) / p - 0.5));
-    const i = Math.min(n - 2, Math.floor(fi)), k = Math.min(n - 2, Math.floor(fk)), x = fi - i, y = fk - k;
-    return (G[k * n + i] * (1 - x) + G[k * n + i + 1] * x) * (1 - y) + (G[(k + 1) * n + i] * (1 - x) + G[(k + 1) * n + i + 1] * x) * y;
-  };
   // kept on the coarser grid, read the same way
   const pc = 2 * L / N, m = new Float32Array(N * N);
-  for (let k = 0; k < N; k++) for (let i = 0; i < N; i++) m[k * N + i] = lerp(mf, NF, px, u0 - L + (i + 0.5) * pc, v0 - L + (k + 0.5) * pc);
-  const margin = (u, v) => lerp(m, N, pc, u, v);
+  for (let k = 0; k < N; k++) for (let i = 0; i < N; i++) m[k * N + i] = gridBetween(mf, NF, px, L, (i + 0.5) * pc - L, (k + 0.5) * pc - L);
+  const margin = shadowOn({ m, N, L });
   if (shadowKept.size > 256) shadowKept.delete(shadowKept.keys().next().value);
   shadowKept.set(key, margin);
   return margin;

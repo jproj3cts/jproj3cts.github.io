@@ -920,7 +920,7 @@ export const V3D = (() => {
     return h('div', { class: 'rt-cubebar', hidden: true, role: 'group', 'aria-label': 'Turn the view' },
       btn('up', 'Turn the view up', 'Turn' + by + 'up', 'M5 12.5L10 7.5L15 12.5'), btn('down', 'Turn the view down', 'Turn' + by + 'down', 'M5 7.5L10 12.5L15 7.5'),
       btn('left', 'Turn the view left', 'Turn' + by + 'left', 'M12.5 5L7.5 10L12.5 15'), btn('right', 'Turn the view right', 'Turn' + by + 'right', 'M7.5 5L12.5 10L7.5 15'),
-      btn('home', 'Home view', 'Home: the whole bench, from its front corner', 'M3 9.5L10 3.5L17 9.5M5 8.5V16H15V8.5'));
+      btn('home', 'Home view', 'Home: the whole bench, as its 3D view opens', 'M3 9.5L10 3.5L17 9.5M5 8.5V16H15V8.5'));
   }
   function cubeBarAt() {
     const c = cubeRect(), key = c.x + ' ' + c.y;

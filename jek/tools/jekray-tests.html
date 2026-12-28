@@ -12417,7 +12417,7 @@ const TESTS = [
     run: async J => {
       const listed = J.palette('free').includes('block');
       const at = y => { J.load({ format: 'jekray', version: 1, light: { rays: true, envelope: false, field: false }, elements: [{ type: 'source', id: 'S', name: 'S', x: -80, y: 0, angle: 0, wavelength: 633, width: 2, rays: 5 }, { type: 'block', id: 'B', name: 'B', x: 0, y, angle: 0 }, { type: 'screen', id: 'P', name: 'P', x: 80, y: 0, angle: 180, length: 25.4 }] }); return (J.lastTrace().screens[J.byName('P').id] || []).filter(t => !t.chief).length; };
-      const shut = at(0), open = at(60), b = J.elements().find(e => e.id === 'B');
+      const shut = at(0), open = at(60), b = J.byName('B');
       const ok = listed && shut === 0 && open >= 5 && b.length === 38 && b.height === 19;
       if (!ok) console.warn('beam block', JSON.stringify({ listed, shut, open, b }));
       return ok ? 1 : 0;
@@ -24624,11 +24624,12 @@ const TESTS = [
     },
   },
   {
-    name: 'The view cube dragged turns the view, its arrows turn it 15° a press, and home goes back to the front corner',
-    why: 'two mirrors, seen from the front: the cube dragged 40 px across turns the view about where it looks, 40 × 0.008 rad, as a drag on the bench does, and is not taken for a click; the left and right arrows turn it 15° there and back, up and down raise and lower it 15°; home looks from the front right corner, as a bench opens; and the arrows are gone in 2D (1 when all hold)',
+    name: 'The view cube dragged turns the view, its arrows turn it 15° a press, and home goes back to the view the bench opens with',
+    why: 'two mirrors, seen from the front: the cube dragged 40 px across turns the view about where it looks, 40 × 0.008 rad, as a drag on the bench does, and is not taken for a click; the left and right arrows turn it 15° there and back, up and down raise and lower it 15°; home goes to the view the bench opens with: facing the way light would go, 33° up, or the one the file says; and the arrows are gone in 2D (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async J => {
-      J.load({ format: 'jekray', version: 1, light: { rays: true, envelope: false, field: false }, elements: [{ type: 'mirror', id: 'M', name: 'M1', x: 0, y: 0, angle: 180, length: 25.4 }, { type: 'mirror', id: 'N', name: 'M2', x: 90, y: 30, angle: 180, length: 25.4 }] });
+      const file = { format: 'jekray', version: 1, light: { rays: true, envelope: false, field: false }, elements: [{ type: 'mirror', id: 'M', name: 'M1', x: 0, y: 0, angle: 180, length: 25.4 }, { type: 'mirror', id: 'N', name: 'M2', x: 90, y: 30, angle: 180, length: 25.4 }] };
+      J.load(file);
       const V = J.view3d, D = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), got = [];
       const at = () => { const c = V.camera(), d = c.p.map((v, i) => v - c.t[i]), n = Math.hypot(...d); return { az: Math.atan2(d[1], d[0]) * 180 / Math.PI, up: Math.asin(d[2] / n) * 180 / Math.PI, n }; };
       const by = (a, b) => ((a - b + 540) % 360) - 180, still = async () => { for (let i = 0, was = ''; i < 60; i++) { await wait(60); const now = JSON.stringify(V.camera()); if (now === was) return; was = now; } };
@@ -24643,9 +24644,11 @@ const TESTS = [
         const l = await press('left'), r = await press('right'), u = await press('up'), d = await press('down');
         got.push(near(Math.abs(l[0]), 15) && near(l[0], -r[0]) && near(l[1], 0), near(u[1], 15) && near(d[1], -15) && near(u[0], 0));
         D.querySelector('.rt-cubebtn.home').click(); await wait(500); await still(); const h = at();
-        got.push(near(h.az, -45));
+        got.push(near(by(h.az, -118), 0) && near(h.up, 33));
+        J.load({ ...file, look: [-60, 20] }); await V.set(true); V.look([20, -300, 200], [20, 0, 75]); await wait(60); D.querySelector('.rt-cubebtn.home').click(); await wait(500); await still(); const o = at();
+        got.push(near(by(o.az, -60), 0) && near(o.up, 20));
         await V.set(false); got.push(D.querySelector('.rt-cubebar').hidden);
-        if (got.includes(false)) console.warn('view cube', JSON.stringify({ got, turned, l, r, u, d, h }));
+        if (got.includes(false)) console.warn('view cube', JSON.stringify({ got, turned, l, r, u, d, h, o }));
         return got.includes(false) ? 0 : 1;
       } finally { await V.set(false); }
     },

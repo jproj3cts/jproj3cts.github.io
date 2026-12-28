@@ -80,7 +80,7 @@ export function driveFollowed() { const A = driveFollows(); return A.find(g => g
 const slowRate = () => { const g = driveFollowed(); return !g ? 1 : g.lock ? Math.min(1, g.run / LOCK_SHOW) : Math.min(1, 1 / (SLOW_CYCLE * g.f)); };
 const runNow = () => { const g = CLOCK.slow ? driveFollowed() : null; return g && g.lock && !playing.size ? g.run : null; };
 /* (a drive wired in while the bench is seen moving moves with the rest; one whose speed is changed is followed at its new one) */
-function keepAll() {
+export function keepAll() {
   if (!CLOCK.on || !CLOCK.on.size && !CLOCK.kept) return;
   if (!CLOCK.on.size) {
     // (a drive again, on a bench that lost its last: seen as it was)

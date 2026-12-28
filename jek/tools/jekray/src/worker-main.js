@@ -16,6 +16,7 @@ import './core/rotator-housing.js';
 import './core/maths.js';
 import './../../shared/core/numeric.js';
 import './core/special.js';
+import './core/digest.js';
 import './core/sag.js';
 import './core/format.js';
 import './../../shared/core/datafiles.js';

@@ -16,6 +16,7 @@
   "core/maths.js",
   "../../shared/core/numeric.js",
   "core/special.js",
+  "core/digest.js",
   "core/sag.js",
   "core/format.js",
   "../../shared/core/datafiles.js",

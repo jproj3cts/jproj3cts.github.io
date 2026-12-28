@@ -24,7 +24,7 @@ import { setCavExperimental } from '../engines/scatter-cavity.js';
 import { antennaJob } from '../engines/antenna-field.js';
 import { optRun } from '../engines/lens-opt.js';
 import { tolRun } from '../engines/lens-tol.js';
-import { loopGive, loopLit, loopRun, loopStep, loopTold } from '../engines/loop.js';
+import { loopGive, loopLit, loopRun, loopStep, loopTake, loopTold } from '../engines/loop.js';
 
 /* the bench the page sent, its slow drives at the page's time (page/workers.js fwProject), or at their mean where it sent none */
 function loadBench(proj) {
@@ -161,7 +161,7 @@ export function workerMain() {
         out = { none: [...cavNone].filter(([, v]) => v.trace === lastTrace).map(([k, v]) => [k, v.why]) };
       } else if (kind === 'step') {
         // a sweep's step for the render pool: the swept values set as the page sets them, then its fields
-        loopStep(); setStep(args.sets);
+        loopStep(); setStep(args.sets); loopTake(args.loop);
         traceScene();
         // (asked for on a bench slow to trace: the step's trace too, as it stands before the fields are run on it)
         const tr = args.trace ? stepTrace(args.figs) : null;
@@ -212,7 +212,7 @@ export function workerMain() {
       } else if (kind === 'steptrace') {
         // a sweep's step traced, and nothing else (ui/sweeps.js tracesAhead); held: its particles' light held, as the
         // page has it while their scattering is still being solved
-        loopStep(); setStep(args.sets);
+        loopStep(); setStep(args.sets); loopTake(args.loop);
         const was = hooks.scatHeld;
         hooks.scatHeld = () => !!args.held;
         try { traceScene(); out = stepTrace(args.figs); } finally { hooks.scatHeld = was; }
@@ -220,9 +220,10 @@ export function workerMain() {
       } else if (kind === 'stepref') {
         // what a sweep's frames are kept for: its field's key at its first step, of every source whose light could reach
         // the tab, and the 3D view's board as the light meets it (ui/sweeps.js sweepRef)
-        loopStep(); setStep(args.sets);
+        loopStep(); setStep(args.sets); loopTake(args.loop);
         traceScene();
-        out = { light: popKeyOf(shownBeams(), popSourcesJoined()), box: args.box ? args.box.tab + '|' + volLightBox(args.box.bb, lastTrace.beams, popSources()).map(Math.round).join() : '', faces: litFaces(args.ids || []) };
+        const tr = args.trace ? stepTrace(args.figs) : null;
+        out = { trace: tr, light: popKeyOf(shownBeams(), popSourcesJoined()), box: args.box ? args.box.tab + '|' + volLightBox(args.box.bb, lastTrace.beams, popSources()).map(Math.round).join() : '', faces: litFaces(args.ids || []) };
       } else if (kind === 'antenna') {
         // an RF lens as an antenna: its far field, its tolerance or its scan, the bench traced again as they need
         const el = getEl(args.id);
@@ -307,14 +308,15 @@ export function workerMain() {
       // (a trap this worker has solved before, a step come back to: sent again as it is)
       const tk = trapKeyOf(J.key);
       if (kind === 'trap' && trapKept.has(tk)) { self.postMessage({ id, ok: true, out: { key: J.key, T: trapKept.get(tk) } }); return; }
-      const R = popRun(J.beams, J.srcs, { keep: J.keep, bare: true });
-      if (kind === 'trap') { const T = particleTrapRaw(el, R); trapKeep(tk, T); self.postMessage({ id, ok: true, out: { key: J.key, T } }); return; }
+      // (the light at the particle, seconds of work: only for what is not kept)
+      const light = () => popRun(J.beams, J.srcs, { keep: J.keep, bare: true });
+      if (kind === 'trap') { const R = light(), T = particleTrapRaw(el, R); trapKeep(tk, T); self.postMessage({ id, ok: true, out: { key: J.key, T } }); return; }
       // (an answer this worker has worked out before, a state come back to: sent again as it is)
       // (a sweep's step solved ahead on a bench slow to trace: the step traced again here with its answer, and sent with it)
       const traced = () => { if (!args.trace) return null; setLastTraceKey(null); traceScene(); return stepTrace(args.figs); };
       const was = scatFind(el.id, J.key, true);
       if (was && (was.S.trapRaw || !args.trap)) { self.postMessage({ id, ok: true, out: { key: J.key, S: was.S, trace: traced() } }); return; }
-      const g = scatterGen(el, R, { trap: !!args.trap });
+      const g = scatterGen(el, light(), { trap: !!args.trap });
       // (its progress ten times a second, and each new stage as it starts, however short the one before it was; a slice of
       // about 40 ms at a time, a cancel heard between them. A stage's last word is sent as the next begins, if it has
       // not been: a solve done within a tenth of a second still says where its residual ended.)

@@ -27,12 +27,13 @@ import { netPdReading, pdNetMa, pdNetMw, pdSignal, qpdTones, toneSum } from './d
 import { diffCache, popScreenPrep } from './diffraction.js';
 import { findCavities } from './cavity.js';
 import { chipOf } from './pic.js';
-import { answersGen, cavitiesOff, detFieldGen, detFieldKey, detectorField, statsCache } from './pd-cavity.js';
+import { answersGen, cavitiesOff, detFieldGen, detFieldKept, detFieldKey, detectorField, statsCache } from './pd-cavity.js';
 import { popRun } from './beam-tree.js';
 import { binCache } from './screen-stats.js';
 import { cdiv, cmul } from '../../../shared/core/numeric.js';
 import { besselJn } from '../core/special.js';
 import { compileSignalFunction } from '../core/mask.js';
+import { digest } from '../core/digest.js';
 import { driveReachOf } from './drive-reach.js';
 import { inLook } from './one-look.js';
 import { lockLevel, lockNow, lockPort, loopAtRest, loopGen, loopLast, loopLeft, loopOf, loopSeeds, loopStand, loopState, loopSystem, notHeld } from './loop.js';
@@ -1945,11 +1946,15 @@ const FL = { tones: [], got: new Map(), cavs: new Map(), at: [], want: new Map()
 // (I: each output's light by its colours, [[nm, mW], …], for its photocurrent)
 const levelOf = (el, r) => ({ I: { sum: r.byNm || [], ...(r.q4Nm ? { x: qpdNm(r.q4Nm, 'x'), y: qpdNm(r.q4Nm, 'y') } : {}) }, sum: r.mw, x: r.q4 ? qpdOut(r.q4, 'x') : 0, y: r.q4 ? qpdOut(r.q4, 'y') : 0, tones: { sum: r.tones || [], ...(r.qtones || {}) } });
 const qpdNm = (Q, ch) => Q.flatMap((L, n) => { const q = [0, 0, 0, 0]; q[n] = 1; const w = qpdOut(q, ch); return L.map(([nm, mw]) => [nm, w * mw]); });
+/* (the tests) the levels kept: how many, and the characters of their names */
+export const levelsKept = () => ({ n: FL.got.size, chars: [...FL.got.keys()].reduce((a, k) => a + k.length, 0) });
 function fieldLevelMw(el, ch) {
   const J = popScreenPrep(el);
   FL.at = []; FL.tones = []; FL.mA = 0;
   if (!J) return 0;
-  const key = el.id + '|' + detFieldKey(J, el), pick = v => {
+  // (kept by a digest of the field's key: a cavity's light has a key of a megabyte and a half, a servo's loop reads some
+  // sixty levels, and a sweep's 24 steps of it kept 2 GB of names in the workers)
+  const field = detFieldKey(J, el), key = el.id + '|' + digest(field), pick = v => {
     const S = scatLight(el, ch), k = ch || 'sum';
     FL.tones = v.tones[k] || []; FL.mA = (v.I[k] || []).reduce((a, [nm, mw]) => a + mw * responsivity(el, nm), S[1]);
     const all = v.sum + scatLight(el)[0], mw = bareOf(v[k] + S[0], all);
@@ -1961,7 +1966,8 @@ function fieldLevelMw(el, ch) {
   // (a study that can wait asks for its levels too, once: what did not come is worked out here)
   const S = STUDY.step, here = S && !(S.waits && !S.asked.has('level|' + key));
   if (here || TEST_MODE && !S || FL.failed || !hooks.fieldWorker()) {
-    const v = levelOf(el, detectorField(el, popRun(J.beams, J.srcs, { keep: J.keep })));
+    // (the loop asks the photodiode first whether it can be read at all: its field at this level is then worked out already)
+    const v = levelOf(el, detFieldKept(el, field) || detectorField(el, popRun(J.beams, J.srcs, { keep: J.keep })));
     FL.got.set(key, v); FL.cavs.set(key, FL.at = cavitiesOff(el));
     return pick(v);
   }

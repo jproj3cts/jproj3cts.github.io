@@ -4376,6 +4376,23 @@ function quadFactors(n, b, d) {
   for (let i = 0; i < n; i++) { const x = (i - n / 2) * d; sinCosTo(b * x * x, o); s[i] = o[0]; c[i] = o[1]; }
   return [c, s];
 }
+/* A long name's short stand-in, for what is kept by it: its length and 128 bits mixed from all of it, four lanes of 32
+   multiplied and turned through one another at every character (the mixing of MurmurHash3's 128-bit form). Two names of
+   one bench's light alike in all of that is a chance of 1 in 10^30 or so for as many as are ever kept. For a name of
+   megabytes, a whole field's key, whose answer is a few numbers: the names were all the memory */
+function digest(s) {
+  let a = 0x239b961b, b = 0xab0e9789, c = 0x38b34ae5, d = 0xa1e38b93;
+  for (let i = 0; i < s.length; i++) {
+    const k = s.charCodeAt(i);
+    a = b ^ Math.imul(a ^ k, 0x239b961b);
+    b = c ^ Math.imul(b ^ k, 0xab0e9789);
+    c = d ^ Math.imul(c ^ k, 0x38b34ae5);
+    d = a ^ Math.imul(d ^ k, 0xa1e38b93);
+  }
+  const end = h => { h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); return ((h ^ h >>> 16) >>> 0).toString(36); };
+  a += b + c + d; b += a; c += a; d += a;
+  return s.length.toString(36) + '.' + end(a) + '.' + end(b) + '.' + end(c) + '.' + end(d);
+}
 /* ==========================================================================
    A surface's sag, written once
    A rotationally symmetric surface: a conic of curvature c and constant k, an r² term a2, even aspheric
@@ -30681,8 +30698,20 @@ function allSweeps() {
    worker was sent), so that the sweep's first cycle draws each step rather than tracing it here, a long wait at every
    step. */
 const TRACE_SHARE_MS = 30;
+/* Where a step's servo loop ended, by the step, sent with whatever else is asked of a worker for it: the loop is most of a
+   minute's work, and each worker that was handed the step, to trace it, to render its field, to play it again after a pause,
+   solved it anew. (It carries the name of the very bench it is of: loop.js loopTake; another bench does not find it) */
+const stepLoops = new Map();
+const loopFor = sets => stepLoops.get(stepKeyOf(sets)) || null;
+/* A sweep that goes there and back (a sine, a triangle) passes most of its places twice, and the two are one step. Of order,
+   the first at each place, and all those at each (twins) */
+function stepsOnce(order, keyAt) {
+  const twins = new Map(), once = [], again = [];
+  for (const i of order) { const k = keyAt(i), T = twins.get(k); if (T) { T.push(i); again.push(i); } else { twins.set(k, [i]); once.push(i); } }
+  return { once, again, twins };
+}
 function traceAhead(t, step) {
-  if (t) loopTake(t.loop);
+  if (t && t.loop) { loopTake(t.loop); if (step) stepLoops.set(step, t.loop); while (stepLoops.size > 256) stepLoops.delete(stepLoops.keys().next().value); }
   return !!t && keepTraceFrom(t.rest, t.T, t.ms, t.V, step, t.held);
 }
 /* A sweep's steps traced ahead of its first cycle, on a bench slow to trace: by the render workers, the traces alone and
@@ -30706,24 +30735,31 @@ function tracesAhead(list, n, valueAt, live, behind) {
   const shut = loopClosedHere(), pool = !drivesMove() && (lightMs() > TRACES.min || shut) && traceStoreCan() && !closeupOnShow() && swPool();
   TRACES.here = 0;
   if (!pool) return Promise.resolve(false);
-  const run = TRACES.run = { in: new Set(), n, held: scatLayerHeld(), behind: !!behind, cold: !behind && !shut && !pool.some(W => W.up) && lightMs() <= 4 * TRACES.max, at: null }, proj = fwProject(), order = sweepCoarseToFine(n), on = () => TRACES.run === run && run.held === scatLayerHeld() && live();
+  const run = TRACES.run = { in: new Set(), n, held: scatLayerHeld(), behind: !!behind, cold: !behind && !shut && !pool.some(W => W.up) && lightMs() <= 4 * TRACES.max, at: null }, proj = fwProject(), on = () => TRACES.run === run && run.held === scatLayerHeld() && live();
   // (those kept from an earlier play, read at the screens, are in already)
   const saved = list.map(([el, path]) => getPath(el, path)), figs = figIds();
   for (let i = 0; i < n; i++) { list.forEach(([el, path]) => setParam(el, path, valueAt(el, path, i))); if (figs.length ? traceReadAtHand() : traceAtHand()) run.in.add(i); }
   list.forEach(([el, path], k) => setParam(el, path, saved[k]));
+  const setsAt = i => list.map(([el, path]) => [el.id, path, valueAt(el, path, i)]), { once: order, twins } = stepsOnce(sweepCoarseToFine(n), i => stepKeyOf(setsAt(i)));
   for (let q = order.length - 1; q >= 0; q--) if (run.in.has(order[q])) order.splice(q, 1);
   let next = 0;
+  // (how long is left is said from the first step on, looked at before the rest: withRef)
+  run.clock = poolClock(Math.min(pool.length, order.length)); run.left = () => run.clock.left(order.length - next);
+  if (refMs > 0) run.clock.first(refMs);
+  refMs = 0;
   const one = async W => {
     while (on() && next < order.length) {
-      const i = order[next++], sets = list.map(([el, path]) => [el.id, path, valueAt(el, path, i)]);
+      const i = order[next++], sets = setsAt(i), key = stepKeyOf(sets);
       if (run.in.has(i)) continue;
-      const o = await swAsk(W, proj, { sets, figs: figIds(), held: run.held }, 'steptrace');
+      run.clock.step(W);
+      const o = await swAsk(W, proj, { sets, figs: figIds(), held: run.held, loop: loopFor(sets) }, 'steptrace');
       run.cold = false;
       if (!on()) return;
-      if (!traceAhead(o, stepKeyOf(sets))) { tracesStop(); return; }
-      run.in.add(i);
+      if (!traceAhead(o, key)) { tracesStop(); return; }
+      for (const j of twins.get(key)) run.in.add(j);
       syncPanel();
     }
+    run.clock.step(W, performance.now(), false);
   };
   // (true: every step's trace is kept as the play will want it to the end, so the fields' jobs need not send them)
   return Promise.all(pool.map(one)).then(() => on() && run.in.size === n && !run.held, () => false).then(all => { if (TRACES.run === run) tracesStop(); if (!sweepJob) swRelease(); return all; });
@@ -31144,13 +31180,20 @@ function sweepRef(list, n, period) {
 /* The same handed to go: at once where a trace is quick, and on a bench slow to trace once a worker has traced the
    step, the page left alone, if it is still wanted then (two traces of a trap were most of the 2 s its Play all stood still, SP-219) */
 const REF_HERE_MS = 75;       // (two such traces here: under the 0.2 s a click is to be answered in)
+// (how long the step took a worker, ms, where its trace came back with the look: the sweep's first step in, and how long the rest will be)
+let refMs = 0;
 let refSeen = null;             // (the look an edit was found by, for the render begun at once for it)
 function withRef(list, n, period, wanted, go) {
   if (refSeen && refSeen.n === n && refSeen.period === period && refSeen.tab === project.tab && refSeen.shape === sweepShapes(list)) { go(refSeen); return; }
   const W = lightMs() > REF_HERE_MS && !MODS.packs.size && popSourcesJoined().length ? swLook() : null;
   if (!W) { go(sweepRef(list, n, period)); return; }
-  const shape = sweepShapes(list), tab = project.tab;
-  swAsk(W, fwProject(), { sets: stepSets(list, 0, n, period), box: sweepVol.box(), ids: fieldReadouts().map(e => e.id) }, 'stepref')
+  const shape = sweepShapes(list), tab = project.tab, sets = stepSets(list, 0, n, period), t0 = performance.now();
+  // (its trace with it, on a bench whose steps the workers trace: a servo's loop solved for the look was solved again for the
+  // step. Not with a particle, whose light the steps' traces hold back while it is solved and the look does not)
+  const trace = !drivesMove() && traceStoreCan() && !project.elements.some(e => e.type === 'particle');
+  refMs = 0;
+  swAsk(W, fwProject(), { sets, box: sweepVol.box(), ids: fieldReadouts().map(e => e.id), trace, figs: figIds(), loop: loopFor(sets) }, 'stepref')
+    .then(o => { if (o && o.trace && wanted() && traceAhead(o.trace, stepKeyOf(sets))) refMs = performance.now() - t0; return o; })
     .then(o => wanted() && go({ key: o.light + '|' + o.box, light: o.light, n, period, shape, tab, faces: o.faces }), err => {
       // (the workers stopped on purpose, for another render: asked again, if it is not this one's place that was taken)
       if (!wanted()) return;
@@ -31388,7 +31431,7 @@ function sweepEta(j) {
    how long the steps still to start and what is left of those at work will keep them all. NaN until each worker has
    finished one: the first to come in is the quickest of them, and says nothing of the rest */
 function poolClock(size) {
-  const at = new Map(), had = new Set(); let ms = [];
+  const at = new Map(), had = new Set(); let ms = [], guess = 0;
   return {
     // a worker takes up a step (and has finished the one before), or has no more to take up
     step(W, now = performance.now(), more = true) {
@@ -31397,10 +31440,12 @@ function poolClock(size) {
     },
     // (the step it is at was kept from before, and says nothing of how long one takes)
     skip(W) { at.delete(W); },
+    // (how long one took before these began: what is said until each worker has finished one)
+    first(t) { guess = t; },
     clear() { at.clear(); had.clear(); ms = []; },
     left(todo, now = performance.now()) {
-      if (had.size < size) return NaN;
-      const m = ms.reduce((a, v) => a + v, 0) / ms.length, on = [...at.values()].map(t => Math.max(0, m - (now - t)));
+      if (had.size < size && !(guess > 0)) return NaN;
+      const m = had.size < size ? Math.max(guess, ...ms) : ms.reduce((a, v) => a + v, 0) / ms.length, on = [...at.values()].map(t => Math.max(0, m - (now - t)));
       return Math.max(todo > 0 ? m : 0, ...on, (todo * m + on.reduce((a, v) => a + v, 0)) / size) / 1000;
     },
   };
@@ -31842,7 +31887,6 @@ function renderOnPool(pool, list, n, cyc, job, onDone) {
   let trace = slow;
   const gone = () => list.some(([el, path]) => !getEl(el.id) || !el.sweeps || !el.sweeps[path]);
   const keys = new Set(list.map(([el, path]) => sweepKey(el, path)));
-  const order = sweepCoarseToFine(n);
   let first = Math.ceil(n / 8);
   const done = job.done;
   let next = 0, started = !!job.layered;       // (layered: playing already)
@@ -31851,6 +31895,8 @@ function renderOnPool(pool, list, n, cyc, job, onDone) {
   // zoomed in to the close-up: its picture for each step too, for the view as it is when the step is sent
   const closeNow = () => closeupOnShow() ? { view: closeupView(), step: CLOSEUP_STEP, log: fieldDec(lightOf().scale), scale: lightOf().scale } : null;
   const setsAt = i => stepSets(list, i, n, cyc());
+  // (a step come back to on the way back is the step it was on the way out: after the rest, when it is found kept)
+  const { once, again } = stepsOnce(sweepCoarseToFine(n), i => JSON.stringify(setsAt(i))), order = [...once, ...again];
   const had = stepsIn.M.size ? order.filter(i => i % stepsIn.stride === 0 && stepHave(setsAt(i), ids, traps, closeNow())) : [], K = had.length;
   if (K) {
     job.stride = job.rs.k = stepsIn.stride;
@@ -31862,7 +31908,7 @@ function renderOnPool(pool, list, n, cyc, job, onDone) {
   const keptIn = (step, o) => { stepsIn.M.set(step, { bench: o.bench ? o.bench.key : null, screens: new Map(ids.map((id, k) => [id, o.screens[k] ? o.screens[k].key : null])) }); stepsIn.stride = job.stride; };
   job.t0 = performance.now(); job.i0 = K; job.i = K - 1; job.part = 0; job.pool = true;
   job.stage = pool.length > 1 ? pool.length + ' at once' : '';
-  job.clock = poolClock(pool.length); job.left = () => order.length - next;
+  job.clock = poolClock(pool.length); job.left = () => new Set(order.slice(next).map(i => JSON.stringify(setsAt(i)))).size;
   // the pass: 'coarse' (the preview's steps), 'full' (the steps again, kept aside), or 'plain' (once, as ever)
   let pass = job.layered && !previewOff && !sweepVol.box() ? 'coarse' : 'plain';
   const pre = { bench: new Set(), screens: new Set() }, aside = [], asideKeys = new Set(), full = new Set();
@@ -31882,7 +31928,7 @@ function renderOnPool(pool, list, n, cyc, job, onDone) {
       await prep(sets);
       if (!live()) return;
       const cz = pass === 'coarse' ? PREVIEW_N : 0, t0 = performance.now();
-      let o = await swAsk(W, proj, { sets, ids, traps, vol: cz ? null : vol, trace: trace && pass !== 'full', figs: figIds(), coarse: cz, card: fieldCardArg(), close, have: K ? stepHave(sets, ids, traps, close) : null });
+      let o = await swAsk(W, proj, { sets, ids, traps, vol: cz ? null : vol, trace: trace && pass !== 'full', figs: figIds(), coarse: cz, card: fieldCardArg(), close, have: stepHave(sets, ids, traps, close), loop: loopFor(sets) });
       if (!live()) return;
       if (o.had) job.clock.skip(W);
       // (the first coarse step in says whether there is a preview to make: nothing of the bench was held coarse, and
@@ -32027,6 +32073,8 @@ function activityNow() {
   if (sweepJob && sweepJob.preview === 'playing') return null;
   if (sweepJob) return sweepJobSaid();
   if (HOLD.on) { const A = scatAheadEta(), eta = leftText(holdLeft(null)); return { text: 'The sweep plays once its steps are worked out' + (eta ? ' (' + eta + ')' : ''), frac: A ? A.done / A.of : null }; }
+  // (a sweep with no field to render, played on the steps in so far while the workers trace the rest)
+  if (TRACES.run && !TRACES.run.behind) return tracesSaid();
   if (studyJob) return { text: studyText(studyJob), frac: studyJob.n ? studyJob.i / studyJob.n : null };
   const jobs = [];
   if (popState.job) jobs.push('the diffracted field on the bench');
@@ -32065,13 +32113,14 @@ const segsSaid = at => (at.done === undefined && !at.draw ? 'the servo’s loop:
    full render), how far and how long is left. The bench's bar, the preview's box and the sweep's row in the dock all say
    this one, worked out as the bars are drawn (updateActivity), so no two of them are a step or a second apart */
 let jobSaid = null;
+function tracesSaid() { const { in: { size }, n, left } = TRACES.run, t = leftText(left()); return { text: 'Tracing the steps: ' + size + ' of ' + n + (t ? ', ' + t : ''), frac: size / n }; }
 function sweepJobSaid(fresh) {
   const j = sweepJob;
   if (!j) return (jobSaid = null);
   if (jobSaid && jobSaid.job === j && !fresh && !TEST_MODE) return jobSaid;
   // (its steps' traces first, which the fields are worked out on)
   if (j.starting) return (jobSaid = { job: j, text: 'Tracing the first step', frac: null });
-  if (j.tracing && TRACES.run) { const { in: { size }, n } = TRACES.run; return (jobSaid = { job: j, text: 'Tracing the steps: ' + size + ' of ' + n, frac: size / n }); }
+  if (j.tracing && TRACES.run) return (jobSaid = { job: j, ...tracesSaid() });
   const eta = HOLD.on ? leftText(holdLeft(j)) : sweepEta(j);
   // (the steps at work, one a worker: how far each is, and while none is in yet the furthest's own count)
   const ats = j.pool ? SW.pool.flatMap(W => [...W.jobs.values()]).map(q => q.prog).filter(Boolean) : [], part = ats.reduce((a, q) => a + (q.share || 0), 0);
@@ -37617,11 +37666,15 @@ const FL = { tones: [], got: new Map(), cavs: new Map(), at: [], want: new Map()
 // (I: each output's light by its colours, [[nm, mW], …], for its photocurrent)
 const levelOf = (el, r) => ({ I: { sum: r.byNm || [], ...(r.q4Nm ? { x: qpdNm(r.q4Nm, 'x'), y: qpdNm(r.q4Nm, 'y') } : {}) }, sum: r.mw, x: r.q4 ? qpdOut(r.q4, 'x') : 0, y: r.q4 ? qpdOut(r.q4, 'y') : 0, tones: { sum: r.tones || [], ...(r.qtones || {}) } });
 const qpdNm = (Q, ch) => Q.flatMap((L, n) => { const q = [0, 0, 0, 0]; q[n] = 1; const w = qpdOut(q, ch); return L.map(([nm, mw]) => [nm, w * mw]); });
+/* (the tests) the levels kept: how many, and the characters of their names */
+const levelsKept = () => ({ n: FL.got.size, chars: [...FL.got.keys()].reduce((a, k) => a + k.length, 0) });
 function fieldLevelMw(el, ch) {
   const J = popScreenPrep(el);
   FL.at = []; FL.tones = []; FL.mA = 0;
   if (!J) return 0;
-  const key = el.id + '|' + detFieldKey(J, el), pick = v => {
+  // (kept by a digest of the field's key: a cavity's light has a key of a megabyte and a half, a servo's loop reads some
+  // sixty levels, and a sweep's 24 steps of it kept 2 GB of names in the workers)
+  const field = detFieldKey(J, el), key = el.id + '|' + digest(field), pick = v => {
     const S = scatLight(el, ch), k = ch || 'sum';
     FL.tones = v.tones[k] || []; FL.mA = (v.I[k] || []).reduce((a, [nm, mw]) => a + mw * responsivity(el, nm), S[1]);
     const all = v.sum + scatLight(el)[0], mw = bareOf(v[k] + S[0], all);
@@ -37633,7 +37686,8 @@ function fieldLevelMw(el, ch) {
   // (a study that can wait asks for its levels too, once: what did not come is worked out here)
   const S = STUDY.step, here = S && !(S.waits && !S.asked.has('level|' + key));
   if (here || TEST_MODE && !S || FL.failed || !hooks.fieldWorker()) {
-    const v = levelOf(el, detectorField(el, popRun(J.beams, J.srcs, { keep: J.keep })));
+    // (the loop asks the photodiode first whether it can be read at all: its field at this level is then worked out already)
+    const v = levelOf(el, detFieldKept(el, field) || detectorField(el, popRun(J.beams, J.srcs, { keep: J.keep })));
     FL.got.set(key, v); FL.cavs.set(key, FL.at = cavitiesOff(el));
     return pick(v);
   }
@@ -44522,7 +44576,7 @@ const V3D = (() => {
     // (filed by the trace's light and the particle's scattered field it carries: a triangle sweep's step on the way up and its
     // twin on the way down trace to the same light but each with a field of its own, and filed by the light alone the two
     // took turns, the light built again at every step of every cycle)
-    const lk = [R.boardKey, benchLight(), lightMode(), byPowerOn(), lightOf().field3d || '', picsKey(), lightOf().scale, VL.data ? VL.data.id : VL.busy ? 'b' : '-', project.tab, (volShared() || {}).top, scatVolKey()].join('|'), sig0 = traceStoreOn() ? lightSig(lastTrace) : null;
+    const lk = [R.boardKey, benchLight(), lightMode(), byPowerOn(), lightOf().field3d || '', picsKey(), lightOf().scale, VL.data ? VL.data.id : VL.busy ? 'b' : '-', project.tab, (volShared(VL.data && !VL.busy ? VL.data : null) || {}).top, scatVolKey()].join('|'), sig0 = traceStoreOn() ? lightSig(lastTrace) : null;
     const sig = sig0 !== null ? sig0 + '|' + scatVolKey() : null, got = sig !== null ? lc.get(sig) : null;
     if (got && got.k === lk) { stepTouch('light3d', sig); stepClaim('light3d', sig); for (const o of got.objs) G.light.add(o); R.nRays = got.nRays; R.nBeams = got.nBeams; R.lightReused = (R.lightReused || 0) + 1; }
     else {
@@ -46560,8 +46614,21 @@ const VOL = { job: null, t0: 0, cache: stepMaps.vol, n: 0, rev: 0, claims: 0, sh
 /* A field sweep's steps drawn to one scale: the brightest of its volumes (each normalised to its own would brighten the
    light before an absorber as the absorber darkened what follows it). Taken over the steps rendered, while the sweep
    plays its rendered field; else each volume to its own. */
-function volShared() {
-  if (!(renderedPeriod() > 0)) return null;
+/* The same while the bench's drives play (Live, Slow motion): the brightest of the moments shown since the bench was last
+   changed, so from the first time round on one scale for the whole cycle. Fitted to each moment, the top of the scale went up
+   and down with a modulated beam brought to a focus, and it was the steady beam before the modulator that was seen to pulse.
+   d: the volume now on show, this moment's (left out: the scale as it stands) */
+let volCycle = { id: 0, bench: '', top: 0, line: 0 };
+function volOfCycle(d) {
+  if (!(CLOCK.on && CLOCK.on.size) || !ELEC.drivesMoving()) { volCycle = { id: 0, bench: '', top: 0, line: 0 }; return null; }
+  if (d && d.peak > 0 && d.id !== volCycle.id) {
+    const bench = loadGen + '|' + project.tab + '|' + ELEC_IN.restSaid(), C = volCycle.bench === bench ? volCycle : { top: 0, line: 0 };
+    volCycle = { id: d.id, bench, top: Math.max(C.top, volDisp(d)), line: Math.max(C.line, volDispLine(d)) };
+  }
+  return volCycle.top > 0 ? volCycle : null;
+}
+function volShared(d) {
+  if (!(renderedPeriod() > 0)) return volOfCycle(d);
   // (the run's steps' volumes: those the store holds as its steps')
   const S = VOL.shared;
   if (S && S.rev === VOL.rev && S.gen === stepStore.gen && S.claims === VOL.claims) return S.top > 0 ? S : null;
@@ -62614,6 +62681,37 @@ function scatterAsk(el) {
   if (TEST_MODE || SCW.failed || !WORKERS_OK || !scatWorker()) return null;
   return new Promise((resolve, reject) => { SCW.queue.unshift({ kind: 'scatter', elId: el.id, key: null, proj: fwProject(), sets: null, gen: -1, resolve, reject }); scatPump(); }).then(o => (o && o.S ? true : undefined));
 }
+/* What the steps solved ahead came to: for the bench as it was sent, its swept settings aside (said), the key of each step's
+   answer and of its trap. The sweep played again after a pause finds the ones still kept by them, where it asked the worker
+   for every step of the cycle once more, the scattered light and the trap off the bench meanwhile */
+const SOLVED = { said: '', at: new Map() };
+function solvedFor(list, proj) {
+  const d = JSON.parse(proj);
+  delete d.clock;                                    // (each step has its own time, in its sets)
+  for (const [el, path] of list) {
+    const keys = path.split('.'), last = keys.pop(), o = keys.reduce((q, k) => (q ? q[k] : q), (d.elements || []).find(e => e.id === el.id));
+    if (o) o[last] = null;
+  }
+  const said = JSON.stringify([d, loadGen, MODS.rev, cavExperimental()]);
+  if (SOLVED.said !== said) { SOLVED.said = said; SOLVED.at.clear(); }
+}
+const solvedName = (kind, elId, sets) => kind + '|' + elId + '|' + JSON.stringify(sets);
+/* a step's answer (or its trap) kept from before, taken as this run's: true where there is one */
+function solvedHere(kind, elId, sets) {
+  const key = SOLVED.at.get(solvedName(kind, elId, sets));
+  if (key === undefined) return false;
+  if (kind === 'trap') return trapKept.has(trapKeyOf(key));
+  if (!scatKept.has(key)) return false;
+  stepClaim('scat', key, stepKeyOf(sets));
+  return true;
+}
+/* a step solved ahead, unless it is kept: false when it was dropped (ask: what solves it, the tests' own) */
+async function solveStep(kind, elId, proj, sets, trace, ask = scatterAhead) {
+  if (solvedHere(kind, elId, sets)) return true;
+  const said = SOLVED.said, o = await ask(elId, proj, sets, trace, kind);
+  if (o && o.key && SOLVED.said === said) SOLVED.at.set(solvedName(kind, elId, sets), o.key);
+  return !!o;
+}
 /* A sweep's steps solved ahead for every Particle part whose light is on, one after another on the scattering worker
    (beside the field's workers), each answer kept by its key (engines/scatter.js scatKept) so that each step, played,
    finds its own. valueAt(el, path, i) the step's value, as the sweep will set it; live() false once the sweep is gone;
@@ -62629,6 +62727,7 @@ async function particlesAhead(list, n, valueAt, live, wanted) {
   // (on a bench slow to trace, each step's trace comes back with its answer, the last particle's of the step, so that the
   // page need not trace the step when it plays: TRACE_SHARE_MS in ui/sweeps.js)
   const proj = fwProject(), slow = lightMs() > TRACE_SHARE_MS;
+  solvedFor(list, proj);
   try {
     // (a step the render does not keep is put by, not solved and not counted in what is left, and looked at again after
     // the rest: the render may take it up after all, once it knows what each step takes: ui/sweeps.js stepDone)
@@ -62644,7 +62743,7 @@ async function particlesAhead(list, n, valueAt, live, wanted) {
       for (const [k, el] of parts.entries()) {
         if (SCW.ahead !== run || !live()) { if (SCW.ahead === run) SCW.ahead = null; return; }
         run.i = i; run.clock.step(0);
-        await scatterAhead(el.id, proj, list.map(([e, p]) => [e.id, p, valueAt(e, p, i)]), slow && k === parts.length - 1);
+        await solveStep('scatter', el.id, proj, list.map(([e, p]) => [e.id, p, valueAt(e, p, i)]), slow && k === parts.length - 1);
         if (SCW.ahead !== run) return;
         run.done++;
         syncPanel();
@@ -62655,18 +62754,21 @@ async function particlesAhead(list, n, valueAt, live, wanted) {
   // (every step's answer in: the scattered light, held meanwhile, is added to the playing sweep now)
   requestRender(); syncPanel();
 }
+/* whether a particle's trap is read now, of the sweep W, and that sweep is still the one going */
+const trapWanted = (el, W) => SCW.sweep === W && W.live() && SCW.inSweep() && vs(el).screenTab === 'trap' && (el.id === selectedId || pins.includes(el.id)) && getEl(el.id) === el;
 /* The trap of a Particle part whose Trap tab is read while sweeps play, solved for every step of the sweep once the
    scattering is, as particlesAhead does it: its figures come when all are in, where a trap asked for at each step came
    and went with it. Left (another tab, a pause) part way, it goes on from there when it is read again. */
 async function trapsAhead(el, W, run) {
-  const on = () => SCW.sweep === W && W.live() && SCW.inSweep() && vs(el).screenTab === 'trap' && (el.id === selectedId || pins.includes(el.id)) && getEl(el.id) === el;
+  const on = () => trapWanted(el, W);
   run.going = true;
   const proj = fwProject();
+  solvedFor(W.list, proj);
   try {
     while (on() && (scatAheadOn() || run.i < W.n)) {
       if (scatAheadOn()) { await new Promise(r => setTimeout(r, 100)); continue; }
       const i = run.i;
-      if (!W.wanted || W.wanted(i)) { run.solving = true; if (!await scatterAhead(el.id, proj, W.list.map(([e, p]) => [e.id, p, W.valueAt(e, p, i)]), false, 'trap')) break; }
+      if (!W.wanted || W.wanted(i)) { run.solving = true; if (!await solveStep('trap', el.id, proj, W.list.map(([e, p]) => [e.id, p, W.valueAt(e, p, i)]), false)) break; }
       run.i++;
     }
   } catch (err) { /* the worker failed: worked out on the page */ }
@@ -62693,7 +62795,9 @@ function trapRun(el, W) {
   let r = W.traps.get(el.id);
   if (!r) W.traps.set(el.id, r = { i: 0, going: false, solving: false });
   // (a particle put where the trap holds it has its trap in its scattering's answers, unless its light is not sent: none are solved)
-  if (!r.going && r.i < W.n && (el.scatAt !== 'trap' || el.scatLight === false)) trapsAhead(el, W, r);
+  // (and none is begun where it would stop at once, the sweep not yet playing or gone: it ends by drawing the panel again,
+  // whose Trap tab asks for it again, without end)
+  if (!r.going && r.i < W.n && trapWanted(el, W) && (el.scatAt !== 'trap' || el.scatLight === false)) trapsAhead(el, W, r);
   return r;
 }
 /* the same on the page, for one step as the bench now stands (the render on the page sets each step's values) */
@@ -82480,7 +82584,9 @@ function fieldOnDisc(h2, F, cz) {
   }
   return P / M;
 }
+const DET_FIELDS = { n: 0 };        // (how many were read, for the tests)
 function detectorField(el, R) {
+  DET_FIELDS.n++;
   const f = frame(el), a0 = el.angle * deg, sYx = -Math.sin(a0), sYy = Math.cos(a0), nX = Math.cos(a0), nY = Math.sin(a0);
   const arr = R.segs.filter(sg => sg.b.endEl === el.id && sg.b.dx * nX + sg.b.dy * nY < 0);
   const out = { mw: 0, tones: [], byNm: [], cut: runLeftOut(R) };
@@ -82619,12 +82725,21 @@ const detFieldKey = (J, el) => J.key + '|' + el.length + 'x' + (el.areaH || '') 
 /* its reading: at once in the tests and the worker, from the worker on the page (the tracer's
    meanwhile) */
 const detFieldCache = new Map();
+/* a detector's field as worked out here on the trace in hand, if it has been: with it the cavities on its way were solved for
+   this very trace (cavitiesOff), which one kept from another trace of the same light would not say */
+const detFieldOf = new WeakMap();
+const detFieldKept = (el, key) => { const q = detFieldOf.get(lastTrace)?.get(el.id); return q && q.key === key ? q.r : null; };
 let detFieldGen = 0;                   // readings come in from the worker: a new one counts up
 function detectorFieldResult(el) {
   const J = popScreenPrep(el);
   if (!J) return { mw: 0, tones: [] };
   const key = detFieldKey(J, el);
-  return workerAnswer(detFieldCache, el, key, 'detector', () => detectorField(el, popRun(J.beams, J.srcs, { keep: J.keep })), () => { detFieldGen++; });   // (the electronics read it again)
+  return workerAnswer(detFieldCache, el, key, 'detector', () => {
+    const r = detectorField(el, popRun(J.beams, J.srcs, { keep: J.keep }));
+    if (!detFieldOf.has(lastTrace)) detFieldOf.set(lastTrace, new Map());
+    detFieldOf.get(lastTrace).set(el.id, { key, r });
+    return r;
+  }, () => { detFieldGen++; });   // (the electronics read it again)
 }
 
 /* ---------- The diffracted field on a fibre tip, a receiving horn or a spectrometer's entrance ----------
@@ -98092,7 +98207,7 @@ function workerMain() {
         out = { none: [...cavNone].filter(([, v]) => v.trace === lastTrace).map(([k, v]) => [k, v.why]) };
       } else if (kind === 'step') {
         // a sweep's step for the render pool: the swept values set as the page sets them, then its fields
-        loopStep(); setStep(args.sets);
+        loopStep(); setStep(args.sets); loopTake(args.loop);
         traceScene();
         // (asked for on a bench slow to trace: the step's trace too, as it stands before the fields are run on it)
         const tr = args.trace ? stepTrace(args.figs) : null;
@@ -98143,7 +98258,7 @@ function workerMain() {
       } else if (kind === 'steptrace') {
         // a sweep's step traced, and nothing else (ui/sweeps.js tracesAhead); held: its particles' light held, as the
         // page has it while their scattering is still being solved
-        loopStep(); setStep(args.sets);
+        loopStep(); setStep(args.sets); loopTake(args.loop);
         const was = hooks.scatHeld;
         hooks.scatHeld = () => !!args.held;
         try { traceScene(); out = stepTrace(args.figs); } finally { hooks.scatHeld = was; }
@@ -98151,9 +98266,10 @@ function workerMain() {
       } else if (kind === 'stepref') {
         // what a sweep's frames are kept for: its field's key at its first step, of every source whose light could reach
         // the tab, and the 3D view's board as the light meets it (ui/sweeps.js sweepRef)
-        loopStep(); setStep(args.sets);
+        loopStep(); setStep(args.sets); loopTake(args.loop);
         traceScene();
-        out = { light: popKeyOf(shownBeams(), popSourcesJoined()), box: args.box ? args.box.tab + '|' + volLightBox(args.box.bb, lastTrace.beams, popSources()).map(Math.round).join() : '', faces: litFaces(args.ids || []) };
+        const tr = args.trace ? stepTrace(args.figs) : null;
+        out = { trace: tr, light: popKeyOf(shownBeams(), popSourcesJoined()), box: args.box ? args.box.tab + '|' + volLightBox(args.box.bb, lastTrace.beams, popSources()).map(Math.round).join() : '', faces: litFaces(args.ids || []) };
       } else if (kind === 'antenna') {
         // an RF lens as an antenna: its far field, its tolerance or its scan, the bench traced again as they need
         const el = getEl(args.id);
@@ -98238,14 +98354,15 @@ function workerMain() {
       // (a trap this worker has solved before, a step come back to: sent again as it is)
       const tk = trapKeyOf(J.key);
       if (kind === 'trap' && trapKept.has(tk)) { self.postMessage({ id, ok: true, out: { key: J.key, T: trapKept.get(tk) } }); return; }
-      const R = popRun(J.beams, J.srcs, { keep: J.keep, bare: true });
-      if (kind === 'trap') { const T = particleTrapRaw(el, R); trapKeep(tk, T); self.postMessage({ id, ok: true, out: { key: J.key, T } }); return; }
+      // (the light at the particle, seconds of work: only for what is not kept)
+      const light = () => popRun(J.beams, J.srcs, { keep: J.keep, bare: true });
+      if (kind === 'trap') { const R = light(), T = particleTrapRaw(el, R); trapKeep(tk, T); self.postMessage({ id, ok: true, out: { key: J.key, T } }); return; }
       // (an answer this worker has worked out before, a state come back to: sent again as it is)
       // (a sweep's step solved ahead on a bench slow to trace: the step traced again here with its answer, and sent with it)
       const traced = () => { if (!args.trace) return null; setLastTraceKey(null); traceScene(); return stepTrace(args.figs); };
       const was = scatFind(el.id, J.key, true);
       if (was && (was.S.trapRaw || !args.trap)) { self.postMessage({ id, ok: true, out: { key: J.key, S: was.S, trace: traced() } }); return; }
-      const g = scatterGen(el, R, { trap: !!args.trap });
+      const g = scatterGen(el, light(), { trap: !!args.trap });
       // (its progress ten times a second, and each new stage as it starts, however short the one before it was; a slice of
       // about 40 ms at a time, a cancel heard between them. A stage's last word is sent as the next begins, if it has
       // not been: a solve done within a tenth of a second still says where its residual ended.)

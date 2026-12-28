@@ -90652,6 +90652,8 @@ function settle(id) { if (motionOn()) { coming = { id, t0: 0 }; requestRender();
 function settleLeft(id) {
   if (!coming || coming.id !== id) return 0;
   const now = performance.now();
+  // (timed from after its first frame, which makes its model and works out its light, and can be the slowest by far)
+  if (!coming.seen) { coming.seen = true; return 1; }
   if (!coming.t0) coming.t0 = now;
   const u = (now - coming.t0) / SETTLE_MS;
   if (u >= 1) { coming = null; return 0; }

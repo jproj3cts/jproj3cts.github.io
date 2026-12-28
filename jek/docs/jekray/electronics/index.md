@@ -95,12 +95,12 @@ A lock-in locks to its reference's fundamental, times the harmonic asked for. Ze
 
 | Instrument | Full size (mm) | Compact (mm) |
 |---|---|---|
-| Oscilloscope | 320 × 300 × 160 | 70 × 50 × 25 |
-| Spectrum analyser | 400 × 300 × 180 | 60 × 40 × 25 |
-| Lock-in amplifier | 430 × 300 × 130 | 80 × 60 × 25 |
-| Signal generator | 260 × 300 × 105 | 60 × 40 × 20 |
-| DC supply | 210 × 300 × 100 | 50 × 30 × 20 |
-| Noise source | 210 × 300 × 90 | 50 × 30 × 20 |
+| Oscilloscope | 320 × 150 × 160 | 70 × 50 × 25 |
+| Spectrum analyser | 400 × 150 × 180 | 60 × 40 × 25 |
+| Lock-in amplifier | 430 × 150 × 130 | 80 × 60 × 25 |
+| Signal generator | 260 × 150 × 105 | 60 × 40 × 20 |
+| DC supply | 210 × 150 × 100 | 50 × 30 × 20 |
+| Noise source | 210 × 150 × 90 | 50 × 30 × 20 |
 | Servo | 160 × 120 × 45 | 70 × 50 × 25 |
 | DAQ | 140 × 90 × 25 | 60 × 40 × 20 |
 

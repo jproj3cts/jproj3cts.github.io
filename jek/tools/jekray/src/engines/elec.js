@@ -1932,6 +1932,8 @@ const FL = { tones: [], got: new Map(), cavs: new Map(), at: [], want: new Map()
 // (I: each output's light by its colours, [[nm, mW], …], for its photocurrent)
 const levelOf = (el, r) => ({ I: { sum: r.byNm || [], ...(r.q4Nm ? { x: qpdNm(r.q4Nm, 'x'), y: qpdNm(r.q4Nm, 'y') } : {}) }, sum: r.mw, x: r.q4 ? qpdOut(r.q4, 'x') : 0, y: r.q4 ? qpdOut(r.q4, 'y') : 0, tones: { sum: r.tones || [], ...(r.qtones || {}) } });
 const qpdNm = (Q, ch) => Q.flatMap((L, n) => { const q = [0, 0, 0, 0]; q[n] = 1; const w = qpdOut(q, ch); return L.map(([nm, mw]) => [nm, w * mw]); });
+/* (the tests) the levels kept: how many, and the characters of their names */
+export const levelsKept = () => ({ n: FL.got.size, chars: [...FL.got.keys()].reduce((a, k) => a + k.length, 0) });
 function fieldLevelMw(el, ch) {
   const J = popScreenPrep(el);
   FL.at = []; FL.tones = []; FL.mA = 0;

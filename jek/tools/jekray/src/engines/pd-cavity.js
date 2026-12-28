@@ -121,7 +121,9 @@ function fieldOnDisc(h2, F, cz) {
   }
   return P / M;
 }
+export const DET_FIELDS = { n: 0 };        // (how many were read, for the tests)
 export function detectorField(el, R) {
+  DET_FIELDS.n++;
   const f = frame(el), a0 = el.angle * deg, sYx = -Math.sin(a0), sYy = Math.cos(a0), nX = Math.cos(a0), nY = Math.sin(a0);
   const arr = R.segs.filter(sg => sg.b.endEl === el.id && sg.b.dx * nX + sg.b.dy * nY < 0);
   const out = { mw: 0, tones: [], byNm: [], cut: runLeftOut(R) };

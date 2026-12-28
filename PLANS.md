@@ -161,6 +161,9 @@ would open a new tab beside the bench they are meant for.
 - **JEKray's reel bug ledger** is `REEL-BUGS.md` on the branch `claude/reel-bug-ledger`: left alone until the owner
   says to work on it (CLAUDE.md).
 - **Flaky browser checks** (passed on rerun, never reproduced locally):
+  - "The second click of a double click does not go through a menu or a dock the first one shut…" failed once on GitHub (28 Dec 2026, run
+    52203817656, part 3; passed on the re-run). Likely, not proved: `ui/second-press.js` guards for 500 ms after the first press, and the runner took
+    longer between the check's two presses. Here the guard holds at 421 ms and not at 541. It also times by when a press is handled, not when it was made.
   - "While the optimiser, a sensitivity run or the trials work…" (GitHub, 27 Dec 2026) and "The bench’s bar counts a heavy field’s beam segments…"
     (GitHub, the same day, twice, once on main e0e8eb77): each looks at work while it goes on, and a quick machine may be done too soon. Not proved: they
     now log what they saw.

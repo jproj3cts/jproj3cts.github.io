@@ -661,9 +661,16 @@ tried on the fixed version, headless at 1366 x 650, load 2 to 6 on 4 cores. "Con
 - What happened: the lock's own run began in Slow motion and the sweep went at its rate, 1/400 (a 2 s cycle in 800 s). Now the sweep plays at its own speed and
   the lock stays where it ends; with no sweep, Play still plays the lock.
 
-## Where each stands at the end (28 Dec 2026)
-Tested together at `d495785d`, each fix with a test that fails without it.
+## TB-79: a driven bench left playing gets slower and slower
+- Status: fixed. Severity: high (speed). Found by the laptop's ten-minute run on the fixed version; the same before the campaign.
+- Bench: `driven-24`, Gaussian beams, Live. Steps: leave it playing.
+- What happened: 29 pictures a second in the first minute, 19 in the tenth, the page's memory from 71 to 262 MB.
+- Cause: `steadyNow` (`engines/steady.js`) kept each moment's light under a name of over 16 000 characters. The worker's answers were kept without the limit of 24
+  that the page's own have, and a browser looks through all names of that length one by one.
 
-- **Fixed**: TB-1 to 9, 11, 12, 14, 15, 24 to 29, 31 to 37, 39, 40, 45 to 53, 56 to 65, 68 to 74, 78, and the plain faults of 54, 66 and 76.
+## Where each stands at the end (28 Dec 2026)
+Tested together at `d495785d` (TB-79 after it), each fix with a test that fails without it.
+
+- **Fixed**: TB-1 to 9, 11, 12, 14, 15, 24 to 29, 31 to 37, 39, 40, 45 to 53, 56 to 65, 68 to 74, 78, 79, and the plain faults of 54, 66 and 76.
 - **For the owner**, in `REPORT-3.md`: TB-10, 13, 16 to 23, 30, 38, 41 to 43, 75 (its wording), and the rest of 54, 60, 66 and 76.
 - **Not faults, or not reproduced**: TB-44, 55, 67, 77. Of TB-76, the panel leaving a particle's Trap tab as the field goes off: that tab has nothing to show there.

@@ -654,3 +654,16 @@ tried on the fixed version, headless at 1366 x 650, load 2 to 6 on 4 cores. "Con
 - A paused sweep leaving the part where it is (G35Q 14): its row has "Back to" for that.
 - A drag of a photodiode that began on its port (G31P 4): the port takes the drag, as it should; the visitor thought it a slip as well.
 - "undefined of undefined" (G33P 10): mended after the copy tested here was made; this copy still shows it.
+
+## TB-78: Play all on a bench with a servo's lock and a sweep plays the sweep hundreds of times slower
+- Status: fixed. Severity: medium. Found by the fixer of TB-72.
+- Bench: `pdh-lock` (or any bench whose only thing in time is a servo's lock) with a sweep, any light model; Steady state. Steps: Play all.
+- What happened: the lock's own run began in Slow motion and the sweep went at its rate, 1/400 (a 2 s cycle in 800 s). Now the sweep plays at its own speed and
+  the lock stays where it ends; with no sweep, Play still plays the lock.
+
+## Where each stands at the end (28 Dec 2026)
+Tested together at `d495785d`, each fix with a test that fails without it.
+
+- **Fixed**: TB-1 to 9, 11, 12, 14, 15, 24 to 29, 31 to 37, 39, 40, 45 to 53, 56 to 65, 68 to 74, 78, and the plain faults of 54, 66 and 76.
+- **For the owner**, in `REPORT-3.md`: TB-10, 13, 16 to 23, 30, 38, 41 to 43, 75 (its wording), and the rest of 54, 60, 66 and 76.
+- **Not faults, or not reproduced**: TB-44, 55, 67, 77. Of TB-76, the panel leaving a particle's Trap tab as the field goes off: that tab has nothing to show there.

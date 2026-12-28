@@ -46451,7 +46451,7 @@ const V3D = (() => {
         .replace('#include <opaque_fragment>', `
   { vec2 q = gl_FragCoord.xy / uS; vec4 a = vec4(0.0); float wt = 0.0, j = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
     for (int i = -6; i <= 6; i++) { float x = (float(i) + j) / 6.0, g = exp(-2.5 * x * x); a += g * textureLod(tR, q + vec2(0.0, x * 0.05 + 0.25 * alN.y), 3.2); wt += g; } a /= wt;
-    float f = 0.5 + 0.4 * pow(1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0), 3.0);
+    float f = 0.33 + 0.35 * pow(1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0), 3.0);
     outgoingLight = outgoingLight * (1.0 - f * a.a) + f * 0.9 * a.rgb;
     vec2 k = texture2D(tC, (vHoleW.xy - uB.xy) / uB.zw).rg; outgoingLight *= (0.42 + 0.58 * k.x) * (0.25 + 0.75 * k.y);
     float l = max(outgoingLight.g, 1e-4); outgoingLight *= min(l, 0.5 + 0.35 * (1.0 - exp(-(max(l, 0.5) - 0.5) / 0.35))) / l; }   // (its glare held short of white)
@@ -46512,7 +46512,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
       g.strokeStyle = L0 ? 'rgba(0,0,0,0.1)' : 'rgba(255,255,255,0.08)'; g.lineWidth = 1.5; g.stroke();
       const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping;
       t.repeat.set((x1 - x0) / PITCH, (y1 - y0) / PITCH); t.anisotropy = 8;
-      top = inRoom(new T.MeshPhysicalMaterial({ color: 0xffffff, map: t, roughness: 0.46, metalness: 0.78, envMapIntensity: ALU_ENV(paper) }));
+      top = inRoom(new T.MeshPhysicalMaterial({ color: 0xffffff, map: t, roughness: 0.52, metalness: 0.78, envMapIntensity: ALU_ENV(paper) }));
       holeDepth(top, true, bg);
     }
     // a plate with its corners rounded, and a bevel round its top edge that catches the light

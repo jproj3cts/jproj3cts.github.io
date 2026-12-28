@@ -2870,8 +2870,9 @@ function qpdOutput(el, P, note, ch) {
    come down at the full conversion gain; the noise is a sideband's: an SSB mixer (the default) has T_rx quoted
    SSB, its image band terminated cold (its noise in T_rx), so k (T_ant + T_rx) R; a DSB mixer has T_rx quoted
    DSB and takes in the antenna's noise in both sidebands, each at the full gain, so 2 k (T_ant + T_rx) R. A feed horn
-   that is an upconverter sends its IF input up and this mixer brings it down: the IF out is the
-   drive, scaled by the link, mixed with the difference of the two local oscillators. A carrier
+   that is an upconverter sends its IF input up, a carrier of v^2 / 50 less its conversion loss, and this mixer brings it down
+   as it does any carrier: the IF out is the drive, sqrt(2) times it and scaled by the link, mixed with the difference of the
+   two local oscillators. A carrier
    whose power the bench's drives move puts its square root on the IF (linearised about the
    mean). */
 const R_IF = 50;
@@ -2894,7 +2895,8 @@ function rfMixerOutput(el, P, note) {
       // from the IF in to the IF out: what arrives against what the horn sends as the bench is traced (its nominal power
       // times what its drive makes of it) gives the link's power gain
       const G = ln.mw / Math.pow(10, src.mmw.dbm / 10) * src.power / sourceMw(src) * Math.pow(10, -src.mmw.cl / 10) * gcl;
-      out = sum(out, mixer(scaled(d.S, Math.sqrt(G), 'V'), tone(fif, ph), 1), 1, 1);
+      // (v into 50 ohm is a carrier of v^2 / 50, whose amplitude there is sqrt(2) v: a steady level and a tone alike)
+      out = sum(out, mixer(scaled(d.S, Math.sqrt(2 * G), 'V'), tone(fif, ph), 1), 1, 1);
       continue;
     }
     const Vp = Math.sqrt(2 * R_IF * ln.mw * 1e-3 * gcl), A = zero('V');

@@ -61,6 +61,8 @@ test('a slit before a Michelson: what the light that interferes holds', async ()
   J.elements.push({ type: 'stop', id: 'I', name: 'slit', x: -45, y: 0, angle: 0, shape: 'slit', aperture: 0.3 });
   const { list } = await cuts(J), w = J.elements.find(e => e.type === 'source').w0, erf = 2 / Math.sqrt(Math.PI) * [...Array(1000)].reduce((a, _, i) => a + Math.exp(-(((i + 0.5) / 1000 * 0.15 * Math.SQRT2 / w) ** 2)) / 1000, 0) * 0.15 * Math.SQRT2 / w;
   near(list.find(s => s.x === -45 && s.dx === 1).mW, erf, 0.02, 'past the slit');
-  // equal arms: all of it to the screen, less the faces' few thousandths
-  near(Math.max(...list.filter(s => s.dx === 0 && s.end === 'er75ll60').map(s => s.mW)), erf, 0.03, 'both arms together on the screen');
+  // equal arms: all of it to the screen, less the faces' few thousandths and the slit's pattern past the cube's edges, 6.35 mm
+  // either side, on its last way through: of sinc^2 beyond m of its zeros, 1 / (pi^2 m)
+  const at = n => J.elements.find(e => e.name === n), arm = Math.abs(at('Moving mirror').x - at('50/50 cube').x), m = 6.35 * 0.3 / (633e-6 * (45 + 2 * arm + 6.35));
+  near(Math.max(...list.filter(s => s.dx === 0 && s.end === 'er75ll60').map(s => s.mW)), erf * (1 - 1 / (Math.PI ** 2 * m)), 0.03, 'both arms together on the screen');
 });

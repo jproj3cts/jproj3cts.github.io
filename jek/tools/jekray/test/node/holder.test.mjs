@@ -660,3 +660,19 @@ test('a wide beam through a mounted cube goes as it does through the cube alone:
     held.forEach((v, i) => assert.ok(Math.abs(v / alone[i] - 1) < 1e-4, size + ' mm, ' + 'DV'[i] + ': ' + v + ' for ' + alone[i]));
   }
 });
+
+test('a body clear of a beam is told from one in it without a map of it', async () => {
+  const { meshDepth, meshNear } = await import('../../src/core/stl.js');
+  run([body('mount', 0, 0, 20)]);
+  const el = byName('mount'), L = 30; el.tip = 12; el.roll = -8;
+  let clear = 0, met = 0;
+  for (let i = 0; i < 60; i++) {
+    const a = i * 0.7, up = 0.3 * Math.sin(i * 1.3), d = [Math.cos(a) * Math.cos(up), Math.sin(a) * Math.cos(up), Math.sin(up)], P = [12 * Math.sin(i * 2.1), 12 * Math.cos(i * 1.7), el.z + 12 * Math.sin(i * 0.9)];
+    // how near the axis the map of it has it, to a pixel
+    const D = meshDepth(el, P, d, L, 256); let r = Infinity;
+    if (D) for (let o = 0; o < D.Z.length; o++) if (D.Z[o] < Infinity) r = Math.min(r, Math.hypot((o % 256 + 0.5) * D.px - L, (Math.floor(o / 256) + 0.5) * D.px - L));
+    if (r > 1) { assert.equal(meshNear(el, P, d, r - 0.5), false, 'clear at ' + i); clear++; } else met++;
+    assert.equal(meshNear(el, P, d, r + 0.01), true, 'met at ' + i);
+  }
+  assert.ok(clear > 8 && met > 8, clear + ' clear, ' + met + ' met');
+});

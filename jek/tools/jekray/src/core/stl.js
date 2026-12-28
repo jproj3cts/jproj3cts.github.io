@@ -199,6 +199,41 @@ export function meshDepth(el, P, d, L, n, from = -Infinity) {
   }
   return any ? { Z, n, px, L } : null;
 }
+/* Whether any of the object comes within rho of a beam's axis, as meshDepth lays it on the plane through P: asked of the
+   tree of boxes, which holds a mount well clear of the light without a map of it. */
+export function meshNear(el, P, d, rho) {
+  const M = meshOf(el); if (!M || !M.n) return false;
+  const h = Math.hypot(d[0], d[1]); if (h < 1e-6) return false;
+  const a = el.angle * deg, ca = Math.cos(a), sa = Math.sin(a), t = (el.tip || 0) * deg, ct = Math.cos(t), st = Math.sin(t), r = (el.roll || 0) * deg, cr = Math.cos(r), sr = Math.sin(r);
+  const sc = el.scale || 1, z0 = zOf(el) - P[2], nx = d[0] / h, ny = d[1] / h, dn = d[0] * nx + d[1] * ny;
+  // where a point of the object falls (meshDepth's u and v): straight in its place, so a number and three slopes each
+  const at = (x0, y0, z) => {
+    const x = x0 * sc, y = y0 * sc, w = z * sc, y1 = y * cr - w * sr, z1 = y * sr + w * cr, x2 = x * ct - z1 * st, z2 = x * st + z1 * ct + z0;
+    const X = el.x + x2 * ca - y1 * sa - P[0], Y = el.y + x2 * sa + y1 * ca - P[1], s = (X * nx + Y * ny) / dn;
+    return [-(X - d[0] * s) * ny + (Y - d[1] * s) * nx, z2 - d[2] * s];
+  };
+  const [u0, v0] = at(0, 0, 0), A = [at(1, 0, 0), at(0, 1, 0), at(0, 0, 1)], U = A.map(q => q[0] - u0), V = A.map(q => q[1] - v0), r2 = rho * rho, T = M.T;
+  const u = o => u0 + U[0] * T[o] + U[1] * T[o + 1] + U[2] * T[o + 2], v = o => v0 + V[0] * T[o] + V[1] * T[o + 1] + V[2] * T[o + 2];
+  // how near the axis the side from (ax, ay) to (bx, by) comes, squared
+  const side = (ax, ay, bx, by) => { const ex = bx - ax, ey = by - ay, l = ex * ex + ey * ey, k = l > 0 ? Math.min(1, Math.max(0, -(ax * ex + ay * ey) / l)) : 0; return (ax + k * ex) ** 2 + (ay + k * ey) ** 2; };
+  const stack = [0];
+  while (stack.length) {
+    const N = M.nodes[stack.pop()];
+    let cu = u0, cv = v0, hu = 0, hv = 0;
+    for (let k = 0; k < 3; k++) { const c = (N.lo[k] + N.hi[k]) / 2, e = (N.hi[k] - N.lo[k]) / 2; cu += U[k] * c; cv += V[k] * c; hu += Math.abs(U[k]) * e; hv += Math.abs(V[k]) * e; }
+    if (Math.max(0, Math.abs(cu) - hu) ** 2 + Math.max(0, Math.abs(cv) - hv) ** 2 > r2) continue;
+    if (N.l >= 0) { stack.push(N.l, N.r); continue; }
+    for (let j = N.a; j < N.b; j++) {
+      const o = 9 * M.idx[j], ax = u(o), ay = v(o), bx = u(o + 3), by = v(o + 3), cx = u(o + 6), cy = v(o + 6);
+      if (side(ax, ay, bx, by) <= r2 || side(bx, by, cx, cy) <= r2 || side(cx, cy, ax, ay) <= r2) return true;
+      const p = ax * by - ay * bx, q = bx * cy - by * cx, w = cx * ay - cy * ax;
+      if ((p > 0 && q > 0 && w > 0) || (p < 0 && q < 0 && w < 0)) return true;      // (the axis goes through it)
+    }
+  }
+  return false;
+}
+// the light of a Gaussian beam further out than this many of its radii is under a million-millionth: exp(-2 x^2) = 1e-12, and a little over
+const CLEAR_OF = 3.8;
 /* The planes a solid cuts a beam at. Light meets it at the depth its surface has there, so the beam, which is one ray and a
    width, is cut in a few planes, from the first point of the solid in it to the last, at each of all the light the solid
    has met by then: a face square to the beam is one plane, a slope or a ball several. They stand where equal shares of the
@@ -210,7 +245,10 @@ export const SOLID_CUTS = 8;
 const cutsKept = new Map();
 export function meshCuts(el, P, d, L, w, lam, from) {
   const M = meshOf(el); if (!M) return null;
-  const R = Math.hypot(...meshSize(el)) / 2, key = [placeKey(el, M), ...P, ...d, L, w(-R), w(0), w(R), lam, from].map(v => typeof v === 'number' ? +v.toPrecision(9) : v).join();
+  const R = Math.hypot(...meshSize(el)) / 2;
+  // (clear of the light: none of it, below, said without a map. Within R the beam is nowhere wider than at an end)
+  if (!meshNear(el, P, d, CLEAR_OF * Math.max(w(-R), w(0), w(R)))) return null;
+  const key = [placeKey(el, M), ...P, ...d, L, w(-R), w(0), w(R), lam, from].map(v => typeof v === 'number' ? +v.toPrecision(9) : v).join();
   if (cutsKept.has(key)) return cutsKept.get(key);
   const D = meshDepth(el, P, d, L, 256, from);
   let out = null;

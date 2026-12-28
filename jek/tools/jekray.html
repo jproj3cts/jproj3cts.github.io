@@ -19899,6 +19899,41 @@ function meshDepth(el, P, d, L, n, from = -Infinity) {
   }
   return any ? { Z, n, px, L } : null;
 }
+/* Whether any of the object comes within rho of a beam's axis, as meshDepth lays it on the plane through P: asked of the
+   tree of boxes, which holds a mount well clear of the light without a map of it. */
+function meshNear(el, P, d, rho) {
+  const M = meshOf(el); if (!M || !M.n) return false;
+  const h = Math.hypot(d[0], d[1]); if (h < 1e-6) return false;
+  const a = el.angle * deg, ca = Math.cos(a), sa = Math.sin(a), t = (el.tip || 0) * deg, ct = Math.cos(t), st = Math.sin(t), r = (el.roll || 0) * deg, cr = Math.cos(r), sr = Math.sin(r);
+  const sc = el.scale || 1, z0 = zOf(el) - P[2], nx = d[0] / h, ny = d[1] / h, dn = d[0] * nx + d[1] * ny;
+  // where a point of the object falls (meshDepth's u and v): straight in its place, so a number and three slopes each
+  const at = (x0, y0, z) => {
+    const x = x0 * sc, y = y0 * sc, w = z * sc, y1 = y * cr - w * sr, z1 = y * sr + w * cr, x2 = x * ct - z1 * st, z2 = x * st + z1 * ct + z0;
+    const X = el.x + x2 * ca - y1 * sa - P[0], Y = el.y + x2 * sa + y1 * ca - P[1], s = (X * nx + Y * ny) / dn;
+    return [-(X - d[0] * s) * ny + (Y - d[1] * s) * nx, z2 - d[2] * s];
+  };
+  const [u0, v0] = at(0, 0, 0), A = [at(1, 0, 0), at(0, 1, 0), at(0, 0, 1)], U = A.map(q => q[0] - u0), V = A.map(q => q[1] - v0), r2 = rho * rho, T = M.T;
+  const u = o => u0 + U[0] * T[o] + U[1] * T[o + 1] + U[2] * T[o + 2], v = o => v0 + V[0] * T[o] + V[1] * T[o + 1] + V[2] * T[o + 2];
+  // how near the axis the side from (ax, ay) to (bx, by) comes, squared
+  const side = (ax, ay, bx, by) => { const ex = bx - ax, ey = by - ay, l = ex * ex + ey * ey, k = l > 0 ? Math.min(1, Math.max(0, -(ax * ex + ay * ey) / l)) : 0; return (ax + k * ex) ** 2 + (ay + k * ey) ** 2; };
+  const stack = [0];
+  while (stack.length) {
+    const N = M.nodes[stack.pop()];
+    let cu = u0, cv = v0, hu = 0, hv = 0;
+    for (let k = 0; k < 3; k++) { const c = (N.lo[k] + N.hi[k]) / 2, e = (N.hi[k] - N.lo[k]) / 2; cu += U[k] * c; cv += V[k] * c; hu += Math.abs(U[k]) * e; hv += Math.abs(V[k]) * e; }
+    if (Math.max(0, Math.abs(cu) - hu) ** 2 + Math.max(0, Math.abs(cv) - hv) ** 2 > r2) continue;
+    if (N.l >= 0) { stack.push(N.l, N.r); continue; }
+    for (let j = N.a; j < N.b; j++) {
+      const o = 9 * M.idx[j], ax = u(o), ay = v(o), bx = u(o + 3), by = v(o + 3), cx = u(o + 6), cy = v(o + 6);
+      if (side(ax, ay, bx, by) <= r2 || side(bx, by, cx, cy) <= r2 || side(cx, cy, ax, ay) <= r2) return true;
+      const p = ax * by - ay * bx, q = bx * cy - by * cx, w = cx * ay - cy * ax;
+      if ((p > 0 && q > 0 && w > 0) || (p < 0 && q < 0 && w < 0)) return true;      // (the axis goes through it)
+    }
+  }
+  return false;
+}
+// the light of a Gaussian beam further out than this many of its radii is under a million-millionth: exp(-2 x^2) = 1e-12, and a little over
+const CLEAR_OF = 3.8;
 /* The planes a solid cuts a beam at. Light meets it at the depth its surface has there, so the beam, which is one ray and a
    width, is cut in a few planes, from the first point of the solid in it to the last, at each of all the light the solid
    has met by then: a face square to the beam is one plane, a slope or a ball several. They stand where equal shares of the
@@ -19910,7 +19945,10 @@ const SOLID_CUTS = 8;
 const cutsKept = new Map();
 function meshCuts(el, P, d, L, w, lam, from) {
   const M = meshOf(el); if (!M) return null;
-  const R = Math.hypot(...meshSize(el)) / 2, key = [placeKey(el, M), ...P, ...d, L, w(-R), w(0), w(R), lam, from].map(v => typeof v === 'number' ? +v.toPrecision(9) : v).join();
+  const R = Math.hypot(...meshSize(el)) / 2;
+  // (clear of the light: none of it, below, said without a map. Within R the beam is nowhere wider than at an end)
+  if (!meshNear(el, P, d, CLEAR_OF * Math.max(w(-R), w(0), w(R)))) return null;
+  const key = [placeKey(el, M), ...P, ...d, L, w(-R), w(0), w(R), lam, from].map(v => typeof v === 'number' ? +v.toPrecision(9) : v).join();
   if (cutsKept.has(key)) return cutsKept.get(key);
   const D = meshDepth(el, P, d, L, 256, from);
   let out = null;
@@ -20421,16 +20459,18 @@ function topChain(S, q) {
 
 /* the outlines of the covered cells (corners in cells), material on the left, straightened */
 function topLoops(gw, gh, has) {
-  const W = gw + 1, full = (i, j) => i >= 0 && j >= 0 && i < gw && j < gh && has(j * gw + i);
+  // (each cell asked once, into a map with a clear cell all round it, w cells a row)
+  const W = gw + 1, w = gw + 2, B = new Uint8Array(w * (gh + 2));
+  for (let j = 0, o = 0; j < gh; j++) for (let i = 0, q = (j + 1) * w + 1; i < gw; i++, o++, q++) if (has(o)) B[q] = 1;
   const next = new Map();                                              // corner → the corners its outline goes on to
   const put = (a, b) => { const L = next.get(a); if (L) L.push(b); else next.set(a, [b]); };
-  for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) {
-    if (!full(i, j)) continue;
+  for (let j = 0; j < gh; j++) for (let i = 0, q = (j + 1) * w + 1; i < gw; i++, q++) {
+    if (!B[q] || (B[q - 1] && B[q + 1] && B[q - w] && B[q + w])) continue;
     const c00 = j * W + i, c10 = c00 + 1, c01 = c00 + W, c11 = c01 + 1;
-    if (!full(i, j - 1)) put(c00, c10);
-    if (!full(i + 1, j)) put(c10, c11);
-    if (!full(i, j + 1)) put(c11, c01);
-    if (!full(i - 1, j)) put(c01, c00);
+    if (!B[q - w]) put(c00, c10);
+    if (!B[q + 1]) put(c10, c11);
+    if (!B[q + w]) put(c11, c01);
+    if (!B[q - 1]) put(c01, c00);
   }
   const loops = [];
   for (const [start, L] of next) {
@@ -20494,11 +20534,27 @@ function trisTopView(name, T, tip, roll, grid) {
 }
 /* how high a body's highest point stands over the bench (mm): bodies are drawn lowest first, so one lying over
    another covers the lines of the one beneath */
-function bodyTop(el, z) { const v = meshTopView(el); return z + (v ? v.top * (el.scale || 1) : 0); }
+function bodyTop(el, z) {
+  const M = meshOf(el); if (!M || !M.n) return z;
+  // (from its corners alone: a bench just opened is put in order before any of its bodies is drawn)
+  const key = viewKey(el);
+  let top = topKeptAt.get(key);
+  if (top === undefined) {
+    const T = M.T, t = (el.tip || 0) * Math.PI / 180, r = (el.roll || 0) * Math.PI / 180, ct = Math.cos(t), st = Math.sin(t), cr = Math.cos(r), sr = Math.sin(r);
+    top = -Infinity;
+    for (let j = 0; j < T.length; j += 3) top = Math.max(top, T[j] * st + (T[j + 1] * sr + T[j + 2] * cr) * ct);
+    topKeptAt.set(key, top);
+    if (topKeptAt.size > TOP_KEEP) topKeptAt.delete(topKeptAt.keys().next().value);
+  }
+  return z + top * (el.scale || 1);
+}
+const topKeptAt = new Map(), viewKey = el => meshMark(el.mesh) + '|' + (el.tip || 0) + '|' + (el.roll || 0);
+/* whether a body's view is there to be drawn, or has still to be worked out */
+const topViewMade = el => topViewCache.has('mesh\n' + viewKey(el));
 /* (an imported body's by its mesh, not the part: a copy of it is drawn with the view its original has) */
 function meshTopView(el) {
   const M = meshOf(el); if (!M || !M.n) return null;
-  return topKept('mesh', meshMark(el.mesh) + '|' + (el.tip || 0) + '|' + (el.roll || 0), () => topView(M.T, el.tip || 0, el.roll || 0));
+  return topKept('mesh', viewKey(el), () => topView(M.T, el.tip || 0, el.roll || 0));
 }
 /* Each part's page in the docs, by what the part is: its type, or its kind in the fibre, circuit and chip palettes.
    A page is under its palette's folder by the part's type or kind unless it has a name of its own here
@@ -43967,8 +44023,8 @@ const V3D = (() => {
   }
   function twins() {
     const W = R.twins || (R.twins = { sc: new T.Scene(), of: new Map(), key: null, gain: { value: 1 }, box: { value: new T.Vector4() }, flip: new T.Matrix4().makeScale(1, 1, -1) });
-    if (W.key === R.shadowKey) return W;
-    W.key = R.shadowKey; W.gain.value = benchLight() ? 1 : 0.7;
+    if (W.key === R.partsKey) return W;
+    W.key = R.partsKey; W.gain.value = benchLight() ? 1 : 0.7;
     const gone = new Set(W.of.keys());
     for (const G of [R.groups.parts, R.groups.wires]) { G.updateMatrixWorld(); for (const o of G.children) {
       gone.delete(o.id); let t = W.of.get(o.id);
@@ -43990,9 +44046,9 @@ const V3D = (() => {
      up to the lamp and out to the room, stopped by any part they pass through */
   const FULL_VS = 'varying vec2 u; void main() { u = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }', LIT_Z = 260;
   function litTable() {
-    if (!R.boardBox || R.litKey === R.shadowKey) return;
-    R.litKey = R.shadowKey;
-    const b = R.boardBox, w = b.max.x - b.min.x, h = b.max.y - b.min.y, N = 640, M = 384;            // (M: its picture's own size; the heights it is worked out from are finer)
+    if (!R.boardBox || R.litKey === R.partsKey) return;
+    R.litKey = R.partsKey;
+    const b = R.boardBox, w = b.max.x - b.min.x, h = b.max.y - b.min.y, N = 640, { soft: M, lines, steps } = GFX[gfx];            // (M: its picture's own size; the heights it is worked out from are finer)
     if (!R.lit) {
       const rt = (type, n = N) => new T.WebGLRenderTarget(n, n, { type, minFilter: T.LinearFilter, magFilter: T.LinearFilter });
       const mips = t => { t.texture.generateMipmaps = true; t.texture.minFilter = T.LinearMipmapLinearFilter; return t; };   // (a mirror looks them up wider the further off)
@@ -44003,20 +44059,21 @@ const V3D = (() => {
         z: new T.ShaderMaterial({ side: T.DoubleSide, uniforms: { box: { value: new T.Vector4() }, up: { value: 0 } },
           vertexShader: `uniform vec4 box; uniform float up; varying float z; void main() { vec4 p = modelMatrix * vec4(position, 1.0); z = -p.z; float d = z / ${LIT_Z.toFixed(1)}; gl_Position = vec4((p.xy - box.xy) / box.zw * 2.0 - 1.0, (up > 0.5 ? 1.0 - d : d) * 2.0 - 1.0, 1.0); }`,
           fragmentShader: 'varying float z; void main() { gl_FragColor = vec4(max(z, 0.01), 0.0, 0.0, 1.0); }' }),
-        rays: full({ lo: { value: null }, hi: { value: null }, size: { value: new T.Vector2() }, sun: { value: new T.Vector2() }, zt: { value: 1 } }, `uniform sampler2D lo, hi; uniform vec2 size, sun; uniform float zt; varying vec2 u;
+        rays: full({ lo: { value: null }, hi: { value: null }, size: { value: new T.Vector2() }, sun: { value: new T.Vector2() }, zt: { value: 1 }, nl: { value: 20 }, ns: { value: 20 } }, `uniform sampler2D lo, hi; uniform vec2 size, sun; uniform float zt; uniform int nl, ns; varying vec2 u;
           float open(vec2 s, float j) {                        // s: how far across a line goes for each mm up
-            float dz = zt / 20.0;
-            for (int i = 0; i < 20; i++) { float z = (float(i) + j) * dz; vec2 q = u + s * z / size; if (q.x < 0.0 || q.y < 0.0 || q.x > 1.0 || q.y > 1.0) return 1.0; ivec2 e = ivec2(q * 640.0); if (z < texelFetch(hi, e, 0).r && z + dz > texelFetch(lo, e, 0).r) return 0.0; }
+            float dz = zt / float(ns);
+            for (int i = 0; i < ns; i++) { float z = (float(i) + j) * dz; vec2 q = u + s * z / size; if (q.x < 0.0 || q.y < 0.0 || q.x > 1.0 || q.y > 1.0) return 1.0; ivec2 e = ivec2(q * 640.0); if (z < texelFetch(hi, e, 0).r && z + dz > texelFetch(lo, e, 0).r) return 0.0; }
             return 1.0;
           }
           void main() {
             float n = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453), m = fract(n * 57.31), l = 0.0, r = 0.0;
-            for (int i = 0; i < 20; i++) { float k = (float(i) + 0.5) / 20.0, t = 2.399963 * float(i) + 6.2831853 * n; vec2 d = vec2(cos(t), sin(t));
+            for (int i = 0; i < nl; i++) { float k = (float(i) + 0.5) / float(nl), t = 2.399963 * float(i) + 6.2831853 * n; vec2 d = vec2(cos(t), sin(t));
               l += open(sun + 0.2 * sqrt(k) * d, m); float c = min(0.93, k); r += open(sqrt(c / (1.0 - c)) * d, m); }
-            gl_FragColor = vec4(l / 20.0, r / 20.0, 0.0, 1.0);
+            gl_FragColor = vec4(vec2(l, r) / float(nl), 0.0, 1.0);
           }`),
         soft: full({ t: { value: null }, d: { value: new T.Vector2() } }, 'uniform sampler2D t; uniform vec2 d; varying vec2 u; void main() { vec2 s = vec2(0.0); float w = 0.0; for (int i = -5; i <= 5; i++) { float x = float(i), g = exp(-0.12 * x * x); s += g * texture2D(t, u + d * x).rg; w += g; } gl_FragColor = vec4(s / w, 0.0, 1.0); }') };
     }
+    if (R.lit.a.width !== M) { R.lit.a.setSize(M, M); R.lit.b.setSize(M, M); }
     const L = R.lit, W = twins(), sun = R.sun.position.clone().sub(R.sun.target.position);
     aside(gl => {
       // the tops of the parts, then their undersides
@@ -44026,6 +44083,7 @@ const V3D = (() => {
       W.box.value.set(b.min.x, b.min.y, w, h); gl.setRenderTarget(L.top); gl.clear(); gl.render(W.sc, R.camera); W.box.value.set(0, 0, 0, 0);
       const U = L.rays.uniforms, V = L.soft.uniforms, go = (m, to) => { L.q.material = m; gl.setRenderTarget(to); gl.render(L.sc, L.cam); };
       U.lo.value = L.low.texture; U.hi.value = L.high.texture; U.size.value.set(w, h); U.sun.value.set(sun.x / sun.z, sun.y / sun.z); U.zt.value = Math.min(LIT_Z, Math.max(20, R.content ? R.content.max.z : 120));
+      U.nl.value = lines; U.ns.value = steps;
       go(L.rays, L.a); V.t.value = L.a.texture; V.d.value.set(0.75 / M, 0); go(L.soft, L.b); V.t.value = L.b.texture; V.d.value.set(0, 0.75 / M); go(L.soft, L.a);
       SP.spBox.value.set(b.min.x, b.min.y, w, h); SP.spZ.value = U.zt.value; SP.lo.value = L.low.texture; SP.hi.value = L.high.texture; SP.tLit.value = L.a.texture; SP.topC.value = L.top.texture;
       SP.tCol.value.setScalar(benchLight() ? 0.5 : 0.28); if (GFX[gfx].space) litSpace(go, L.full);
@@ -44136,14 +44194,15 @@ const V3D = (() => {
   const BACKS = [['', 'Plain'], ['lab', 'Laboratory'], ['office', 'Office'], ['white', 'White room'], ['workshop', 'Workshop']], BACK_KEY = 'jek-3d-back';
   let backdrop = ''; try { const v = localStorage.getItem(BACK_KEY); if (BACKS.some(b => b[0] === v)) backdrop = v; } catch (e) { /* plain */ }
   /* how finely the 3D view is drawn (View › 3D graphics), for the machine it is on: its looks alone, never the light worked
-     out or how much of it is drawn. px: the most pixels to one of the page's; shadow: the sun's shadow map; space: lines out
+     out or how much of it is drawn. px: the most pixels to one of the page's; shadow: the sun's shadow map; soft: the table's soft
+     shadows' picture, by so many lines out from each place in so many steps; space: lines out
      from each point of the light round the parts (0: no such light); table: the table's reflection, its picture's share of
      the view's size and samples (0: none); mirror: steps along a metal mirror's reflection (0: the room alone); grain: the
      metals' finish close up; scuffs: the table's */
   const GFX = {
-    fast: { name: 'Fast', title: 'The least work for the graphics: plain metals, no reflections of the bench. For a laptop, or a bench that turns slowly', px: () => 1, shadow: 1024, space: 0, table: 0, blur: 0, mirror: 0, grain: false, scuffs: 1 },
-    fine: { name: 'Fine', title: 'Parts shade one another, metal shows its grain, and the table and the mirrors have a soft reflection of the bench', px: d => Math.min(2, d), shadow: 2048, space: 24, table: 0.5, blur: 6, mirror: 40, grain: true, scuffs: 6 },
-    finest: { name: 'Finest', title: 'More pixels, sharper shadows and finer reflections. For a computer with a graphics card', px: d => Math.min(3, Math.max(2, 1.5 * d)), shadow: 4096, space: 48, table: 1, blur: 12, mirror: 80, grain: true, scuffs: 6 },
+    fast: { name: 'Fast', title: 'The least work for the graphics: plain metals, no reflections of the bench. For a laptop, or a bench that turns slowly', px: () => 1, shadow: 1024, soft: 192, lines: 8, steps: 10, space: 0, table: 0, blur: 0, mirror: 0, grain: false, scuffs: 1 },
+    fine: { name: 'Fine', title: 'Parts shade one another, metal shows its grain, and the table and the mirrors have a soft reflection of the bench', px: d => Math.min(2, d), shadow: 2048, soft: 384, lines: 20, steps: 20, space: 24, table: 0.5, blur: 6, mirror: 40, grain: true, scuffs: 6 },
+    finest: { name: 'Finest', title: 'More pixels, sharper shadows and finer reflections. For a computer with a graphics card', px: d => Math.min(3, Math.max(2, 1.5 * d)), shadow: 4096, soft: 384, lines: 20, steps: 20, space: 48, table: 1, blur: 12, mirror: 80, grain: true, scuffs: 6 },
   }, GFX_KEY = 'jek-3d-graphics', gfxRatio = () => GFX[gfx].px(window.devicePixelRatio || 1);
   let gfx = 'fine', gfxPicked = false; try { const v = localStorage.getItem(GFX_KEY); if (Object.hasOwn(GFX, v || '')) { gfx = v; gfxPicked = true; } } catch (e) { /* fine */ }
   // a computer drawing with no graphics card (its processor stands in for one) starts at Fast, until one is picked
@@ -47111,7 +47170,10 @@ const V3D = (() => {
     R.selKey = null;
     // shadows drawn again only when what casts them moved or changed (a sweep's step that changes a value and not the
     // scene leaves them: drawing them every step cost an orbit half its frames)
-    const shk = [...G.parts.children, ...G.wires.children, ...G.light.children].map(o => o.id + ':' + o.position.toArray().join(',') + ':' + o.rotation.toArray().slice(0, 3).join(',')).join() + '|' + R.boardKey + '|' + [c.x, c.y, rad].join();
+    // (the table's soft shadows by the parts and wires alone, which are all they are made from: light that plays leaves them)
+    const placed = L => L.map(o => o.id + ':' + o.position.toArray().join(',') + ':' + o.rotation.toArray().slice(0, 3).join(',')).join();
+    R.partsKey = placed([...G.parts.children, ...G.wires.children]) + '|' + R.boardKey + '|' + [c.x, c.y, rad].join();
+    const shk = placed(G.light.children) + '|' + R.partsKey;
     if (shk !== R.shadowKey) { R.shadowKey = shk; R.gl.shadowMap.needsUpdate = true; }
   }
   /* the light: rays as lines, Gaussian beams as tubes as wide as the beam both ways */
@@ -52926,11 +52988,25 @@ const ISOLATOR_UI = {
 };
 /* STL object on the page: drawn on the bench, picked by the pointer, edited in its panel. What it is: parts/stl.js */
 
+/* A bench opened with thirty mounts on it has thirty views to work out, a tenth of a second each: for VIEW_MS a picture
+   they are, and those still to come are drawn by their hulls until the pictures after it. A figure or a file has them all. */
+const VIEW_MS = 30;
+let viewsAt = -1, viewsMs = 0, viewsLeft = false;
+const viewsWaiting = () => viewsLeft && viewsAt === drawCount;
+function viewSoon(el) {
+  if (viewsAt !== drawCount) { viewsAt = drawCount; viewsMs = 0; viewsLeft = false; }
+  if (exporting || !el.mesh || topViewMade(el)) return meshTopView(el);
+  if (viewsMs > VIEW_MS) { if (!viewsLeft) { viewsLeft = true; requestRender(); } return null; }
+  const t0 = performance.now(), v = meshTopView(el);
+  viewsMs += performance.now() - t0;
+  return v;
+}
+
 /* an imported body from above, as a drawing of it: what it covers filled (its holes left open), its
    outline and its sharp edges over that, less what a higher part of it hides (core/topview.js).
    Lines keep their width on screen; the inner ones fade out as the body gets small. */
 function drawStl(el, sel) {
-  const f = frame(el), tv = meshTopView(el);
+  const f = frame(el), tv = viewSoon(el);
   if (!tv || !tv.loops.length) {                        // nothing to see from above (or no shape yet): its hull
     pathLocal(f, meshHull(el), true);
     ctx.fillStyle = (el.colour || '#8a8f96') + 'cc'; ctx.fill();
@@ -73562,7 +73638,8 @@ function* popSurface2Gen(F, ev, gain, paraxial, tNext, pol) {
     // that, which comes back in as light at the wrong angle
     if (spec.x.edge > SPREAD_EDGE || spec.y.edge > SPREAD_EDGE) steep = 1;
   }
-  const refitted = fixed ? (fixed.refit !== undefined ? fixed.refit : fixed.clipped) : clipped || spread;
+  // (nothing got through: there is no light to fit one to, and it stays as it was)
+  const refitted = fixed ? (fixed.refit !== undefined ? fixed.refit : fixed.clipped) : clipped && S.power > 0 || spread;
   if (refitted && card) {
     // (the card has no pass for the refit: the field is brought back, with the factors it was owed)
     const L = yield gpuDown(out), k = kPend;
@@ -103678,7 +103755,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
       // asked for a moment after the trace they follow, on timers of their own)
       for (let since = 0; performance.now() - t0 < limit;) {
         requestRender(); await frame(); await new Promise(r => setTimeout(r, 0));
-        const calm = lastTraceKey === traceKeyNow() && !activityNow() && !fwBusy().length && !fwWaiting().length && !V3D.api.opening() && !TW.full && !scatWork.job && !waiting() && !popState.timer && !popState.job;
+        const calm = lastTraceKey === traceKeyNow() && !activityNow() && !fwBusy().length && !fwWaiting().length && !V3D.api.opening() && !TW.full && !scatWork.job && !waiting() && !popState.timer && !popState.job && !viewsWaiting();
         if (!calm) since = 0; else if (!since) since = performance.now(); else if (performance.now() - since >= 320) return true;
       }
       return false;

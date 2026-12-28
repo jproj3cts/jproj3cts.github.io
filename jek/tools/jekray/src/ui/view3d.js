@@ -548,8 +548,8 @@ export const V3D = (() => {
   }
   function twins() {
     const W = R.twins || (R.twins = { sc: new T.Scene(), of: new Map(), key: null, gain: { value: 1 }, box: { value: new T.Vector4() }, flip: new T.Matrix4().makeScale(1, 1, -1) });
-    if (W.key === R.shadowKey) return W;
-    W.key = R.shadowKey; W.gain.value = benchLight() ? 1 : 0.7;
+    if (W.key === R.partsKey) return W;
+    W.key = R.partsKey; W.gain.value = benchLight() ? 1 : 0.7;
     const gone = new Set(W.of.keys());
     for (const G of [R.groups.parts, R.groups.wires]) { G.updateMatrixWorld(); for (const o of G.children) {
       gone.delete(o.id); let t = W.of.get(o.id);
@@ -571,9 +571,9 @@ export const V3D = (() => {
      up to the lamp and out to the room, stopped by any part they pass through */
   const FULL_VS = 'varying vec2 u; void main() { u = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }', LIT_Z = 260;
   function litTable() {
-    if (!R.boardBox || R.litKey === R.shadowKey) return;
-    R.litKey = R.shadowKey;
-    const b = R.boardBox, w = b.max.x - b.min.x, h = b.max.y - b.min.y, N = 640, M = 384;            // (M: its picture's own size; the heights it is worked out from are finer)
+    if (!R.boardBox || R.litKey === R.partsKey) return;
+    R.litKey = R.partsKey;
+    const b = R.boardBox, w = b.max.x - b.min.x, h = b.max.y - b.min.y, N = 640, { soft: M, lines, steps } = GFX[gfx];            // (M: its picture's own size; the heights it is worked out from are finer)
     if (!R.lit) {
       const rt = (type, n = N) => new T.WebGLRenderTarget(n, n, { type, minFilter: T.LinearFilter, magFilter: T.LinearFilter });
       const mips = t => { t.texture.generateMipmaps = true; t.texture.minFilter = T.LinearMipmapLinearFilter; return t; };   // (a mirror looks them up wider the further off)
@@ -584,20 +584,21 @@ export const V3D = (() => {
         z: new T.ShaderMaterial({ side: T.DoubleSide, uniforms: { box: { value: new T.Vector4() }, up: { value: 0 } },
           vertexShader: `uniform vec4 box; uniform float up; varying float z; void main() { vec4 p = modelMatrix * vec4(position, 1.0); z = -p.z; float d = z / ${LIT_Z.toFixed(1)}; gl_Position = vec4((p.xy - box.xy) / box.zw * 2.0 - 1.0, (up > 0.5 ? 1.0 - d : d) * 2.0 - 1.0, 1.0); }`,
           fragmentShader: 'varying float z; void main() { gl_FragColor = vec4(max(z, 0.01), 0.0, 0.0, 1.0); }' }),
-        rays: full({ lo: { value: null }, hi: { value: null }, size: { value: new T.Vector2() }, sun: { value: new T.Vector2() }, zt: { value: 1 } }, `uniform sampler2D lo, hi; uniform vec2 size, sun; uniform float zt; varying vec2 u;
+        rays: full({ lo: { value: null }, hi: { value: null }, size: { value: new T.Vector2() }, sun: { value: new T.Vector2() }, zt: { value: 1 }, nl: { value: 20 }, ns: { value: 20 } }, `uniform sampler2D lo, hi; uniform vec2 size, sun; uniform float zt; uniform int nl, ns; varying vec2 u;
           float open(vec2 s, float j) {                        // s: how far across a line goes for each mm up
-            float dz = zt / 20.0;
-            for (int i = 0; i < 20; i++) { float z = (float(i) + j) * dz; vec2 q = u + s * z / size; if (q.x < 0.0 || q.y < 0.0 || q.x > 1.0 || q.y > 1.0) return 1.0; ivec2 e = ivec2(q * 640.0); if (z < texelFetch(hi, e, 0).r && z + dz > texelFetch(lo, e, 0).r) return 0.0; }
+            float dz = zt / float(ns);
+            for (int i = 0; i < ns; i++) { float z = (float(i) + j) * dz; vec2 q = u + s * z / size; if (q.x < 0.0 || q.y < 0.0 || q.x > 1.0 || q.y > 1.0) return 1.0; ivec2 e = ivec2(q * 640.0); if (z < texelFetch(hi, e, 0).r && z + dz > texelFetch(lo, e, 0).r) return 0.0; }
             return 1.0;
           }
           void main() {
             float n = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453), m = fract(n * 57.31), l = 0.0, r = 0.0;
-            for (int i = 0; i < 20; i++) { float k = (float(i) + 0.5) / 20.0, t = 2.399963 * float(i) + 6.2831853 * n; vec2 d = vec2(cos(t), sin(t));
+            for (int i = 0; i < nl; i++) { float k = (float(i) + 0.5) / float(nl), t = 2.399963 * float(i) + 6.2831853 * n; vec2 d = vec2(cos(t), sin(t));
               l += open(sun + 0.2 * sqrt(k) * d, m); float c = min(0.93, k); r += open(sqrt(c / (1.0 - c)) * d, m); }
-            gl_FragColor = vec4(l / 20.0, r / 20.0, 0.0, 1.0);
+            gl_FragColor = vec4(vec2(l, r) / float(nl), 0.0, 1.0);
           }`),
         soft: full({ t: { value: null }, d: { value: new T.Vector2() } }, 'uniform sampler2D t; uniform vec2 d; varying vec2 u; void main() { vec2 s = vec2(0.0); float w = 0.0; for (int i = -5; i <= 5; i++) { float x = float(i), g = exp(-0.12 * x * x); s += g * texture2D(t, u + d * x).rg; w += g; } gl_FragColor = vec4(s / w, 0.0, 1.0); }') };
     }
+    if (R.lit.a.width !== M) { R.lit.a.setSize(M, M); R.lit.b.setSize(M, M); }
     const L = R.lit, W = twins(), sun = R.sun.position.clone().sub(R.sun.target.position);
     aside(gl => {
       // the tops of the parts, then their undersides
@@ -607,6 +608,7 @@ export const V3D = (() => {
       W.box.value.set(b.min.x, b.min.y, w, h); gl.setRenderTarget(L.top); gl.clear(); gl.render(W.sc, R.camera); W.box.value.set(0, 0, 0, 0);
       const U = L.rays.uniforms, V = L.soft.uniforms, go = (m, to) => { L.q.material = m; gl.setRenderTarget(to); gl.render(L.sc, L.cam); };
       U.lo.value = L.low.texture; U.hi.value = L.high.texture; U.size.value.set(w, h); U.sun.value.set(sun.x / sun.z, sun.y / sun.z); U.zt.value = Math.min(LIT_Z, Math.max(20, R.content ? R.content.max.z : 120));
+      U.nl.value = lines; U.ns.value = steps;
       go(L.rays, L.a); V.t.value = L.a.texture; V.d.value.set(0.75 / M, 0); go(L.soft, L.b); V.t.value = L.b.texture; V.d.value.set(0, 0.75 / M); go(L.soft, L.a);
       SP.spBox.value.set(b.min.x, b.min.y, w, h); SP.spZ.value = U.zt.value; SP.lo.value = L.low.texture; SP.hi.value = L.high.texture; SP.tLit.value = L.a.texture; SP.topC.value = L.top.texture;
       SP.tCol.value.setScalar(benchLight() ? 0.5 : 0.28); if (GFX[gfx].space) litSpace(go, L.full);
@@ -717,14 +719,15 @@ export const V3D = (() => {
   const BACKS = [['', 'Plain'], ['lab', 'Laboratory'], ['office', 'Office'], ['white', 'White room'], ['workshop', 'Workshop']], BACK_KEY = 'jek-3d-back';
   let backdrop = ''; try { const v = localStorage.getItem(BACK_KEY); if (BACKS.some(b => b[0] === v)) backdrop = v; } catch (e) { /* plain */ }
   /* how finely the 3D view is drawn (View › 3D graphics), for the machine it is on: its looks alone, never the light worked
-     out or how much of it is drawn. px: the most pixels to one of the page's; shadow: the sun's shadow map; space: lines out
+     out or how much of it is drawn. px: the most pixels to one of the page's; shadow: the sun's shadow map; soft: the table's soft
+     shadows' picture, by so many lines out from each place in so many steps; space: lines out
      from each point of the light round the parts (0: no such light); table: the table's reflection, its picture's share of
      the view's size and samples (0: none); mirror: steps along a metal mirror's reflection (0: the room alone); grain: the
      metals' finish close up; scuffs: the table's */
   const GFX = {
-    fast: { name: 'Fast', title: 'The least work for the graphics: plain metals, no reflections of the bench. For a laptop, or a bench that turns slowly', px: () => 1, shadow: 1024, space: 0, table: 0, blur: 0, mirror: 0, grain: false, scuffs: 1 },
-    fine: { name: 'Fine', title: 'Parts shade one another, metal shows its grain, and the table and the mirrors have a soft reflection of the bench', px: d => Math.min(2, d), shadow: 2048, space: 24, table: 0.5, blur: 6, mirror: 40, grain: true, scuffs: 6 },
-    finest: { name: 'Finest', title: 'More pixels, sharper shadows and finer reflections. For a computer with a graphics card', px: d => Math.min(3, Math.max(2, 1.5 * d)), shadow: 4096, space: 48, table: 1, blur: 12, mirror: 80, grain: true, scuffs: 6 },
+    fast: { name: 'Fast', title: 'The least work for the graphics: plain metals, no reflections of the bench. For a laptop, or a bench that turns slowly', px: () => 1, shadow: 1024, soft: 192, lines: 8, steps: 10, space: 0, table: 0, blur: 0, mirror: 0, grain: false, scuffs: 1 },
+    fine: { name: 'Fine', title: 'Parts shade one another, metal shows its grain, and the table and the mirrors have a soft reflection of the bench', px: d => Math.min(2, d), shadow: 2048, soft: 384, lines: 20, steps: 20, space: 24, table: 0.5, blur: 6, mirror: 40, grain: true, scuffs: 6 },
+    finest: { name: 'Finest', title: 'More pixels, sharper shadows and finer reflections. For a computer with a graphics card', px: d => Math.min(3, Math.max(2, 1.5 * d)), shadow: 4096, soft: 384, lines: 20, steps: 20, space: 48, table: 1, blur: 12, mirror: 80, grain: true, scuffs: 6 },
   }, GFX_KEY = 'jek-3d-graphics', gfxRatio = () => GFX[gfx].px(window.devicePixelRatio || 1);
   let gfx = 'fine', gfxPicked = false; try { const v = localStorage.getItem(GFX_KEY); if (Object.hasOwn(GFX, v || '')) { gfx = v; gfxPicked = true; } } catch (e) { /* fine */ }
   // a computer drawing with no graphics card (its processor stands in for one) starts at Fast, until one is picked
@@ -3692,7 +3695,10 @@ export const V3D = (() => {
     R.selKey = null;
     // shadows drawn again only when what casts them moved or changed (a sweep's step that changes a value and not the
     // scene leaves them: drawing them every step cost an orbit half its frames)
-    const shk = [...G.parts.children, ...G.wires.children, ...G.light.children].map(o => o.id + ':' + o.position.toArray().join(',') + ':' + o.rotation.toArray().slice(0, 3).join(',')).join() + '|' + R.boardKey + '|' + [c.x, c.y, rad].join();
+    // (the table's soft shadows by the parts and wires alone, which are all they are made from: light that plays leaves them)
+    const placed = L => L.map(o => o.id + ':' + o.position.toArray().join(',') + ':' + o.rotation.toArray().slice(0, 3).join(',')).join();
+    R.partsKey = placed([...G.parts.children, ...G.wires.children]) + '|' + R.boardKey + '|' + [c.x, c.y, rad].join();
+    const shk = placed(G.light.children) + '|' + R.partsKey;
     if (shk !== R.shadowKey) { R.shadowKey = shk; R.gl.shadowMap.needsUpdate = true; }
   }
   /* the light: rays as lines, Gaussian beams as tubes as wide as the beam both ways */

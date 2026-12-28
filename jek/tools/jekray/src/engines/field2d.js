@@ -1528,7 +1528,8 @@ export function* popSurface2Gen(F, ev, gain, paraxial, tNext, pol) {
     // that, which comes back in as light at the wrong angle
     if (spec.x.edge > SPREAD_EDGE || spec.y.edge > SPREAD_EDGE) steep = 1;
   }
-  const refitted = fixed ? (fixed.refit !== undefined ? fixed.refit : fixed.clipped) : clipped || spread;
+  // (nothing got through: there is no light to fit one to, and it stays as it was)
+  const refitted = fixed ? (fixed.refit !== undefined ? fixed.refit : fixed.clipped) : clipped && S.power > 0 || spread;
   if (refitted && card) {
     // (the card has no pass for the refit: the field is brought back, with the factors it was owed)
     const L = yield gpuDown(out), k = kPend;

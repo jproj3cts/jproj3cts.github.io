@@ -174,16 +174,18 @@ export function topChain(S, q) {
 
 /* the outlines of the covered cells (corners in cells), material on the left, straightened */
 function topLoops(gw, gh, has) {
-  const W = gw + 1, full = (i, j) => i >= 0 && j >= 0 && i < gw && j < gh && has(j * gw + i);
+  // (each cell asked once, into a map with a clear cell all round it, w cells a row)
+  const W = gw + 1, w = gw + 2, B = new Uint8Array(w * (gh + 2));
+  for (let j = 0, o = 0; j < gh; j++) for (let i = 0, q = (j + 1) * w + 1; i < gw; i++, o++, q++) if (has(o)) B[q] = 1;
   const next = new Map();                                              // corner → the corners its outline goes on to
   const put = (a, b) => { const L = next.get(a); if (L) L.push(b); else next.set(a, [b]); };
-  for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) {
-    if (!full(i, j)) continue;
+  for (let j = 0; j < gh; j++) for (let i = 0, q = (j + 1) * w + 1; i < gw; i++, q++) {
+    if (!B[q] || (B[q - 1] && B[q + 1] && B[q - w] && B[q + w])) continue;
     const c00 = j * W + i, c10 = c00 + 1, c01 = c00 + W, c11 = c01 + 1;
-    if (!full(i, j - 1)) put(c00, c10);
-    if (!full(i + 1, j)) put(c10, c11);
-    if (!full(i, j + 1)) put(c11, c01);
-    if (!full(i - 1, j)) put(c01, c00);
+    if (!B[q - w]) put(c00, c10);
+    if (!B[q + 1]) put(c10, c11);
+    if (!B[q + w]) put(c11, c01);
+    if (!B[q - 1]) put(c01, c00);
   }
   const loops = [];
   for (const [start, L] of next) {
@@ -247,9 +249,25 @@ export function trisTopView(name, T, tip, roll, grid) {
 }
 /* how high a body's highest point stands over the bench (mm): bodies are drawn lowest first, so one lying over
    another covers the lines of the one beneath */
-export function bodyTop(el, z) { const v = meshTopView(el); return z + (v ? v.top * (el.scale || 1) : 0); }
+export function bodyTop(el, z) {
+  const M = meshOf(el); if (!M || !M.n) return z;
+  // (from its corners alone: a bench just opened is put in order before any of its bodies is drawn)
+  const key = viewKey(el);
+  let top = topKeptAt.get(key);
+  if (top === undefined) {
+    const T = M.T, t = (el.tip || 0) * Math.PI / 180, r = (el.roll || 0) * Math.PI / 180, ct = Math.cos(t), st = Math.sin(t), cr = Math.cos(r), sr = Math.sin(r);
+    top = -Infinity;
+    for (let j = 0; j < T.length; j += 3) top = Math.max(top, T[j] * st + (T[j + 1] * sr + T[j + 2] * cr) * ct);
+    topKeptAt.set(key, top);
+    if (topKeptAt.size > TOP_KEEP) topKeptAt.delete(topKeptAt.keys().next().value);
+  }
+  return z + top * (el.scale || 1);
+}
+const topKeptAt = new Map(), viewKey = el => meshMark(el.mesh) + '|' + (el.tip || 0) + '|' + (el.roll || 0);
+/* whether a body's view is there to be drawn, or has still to be worked out */
+export const topViewMade = el => topViewCache.has('mesh\n' + viewKey(el));
 /* (an imported body's by its mesh, not the part: a copy of it is drawn with the view its original has) */
 export function meshTopView(el) {
   const M = meshOf(el); if (!M || !M.n) return null;
-  return topKept('mesh', meshMark(el.mesh) + '|' + (el.tip || 0) + '|' + (el.roll || 0), () => topView(M.T, el.tip || 0, el.roll || 0));
+  return topKept('mesh', viewKey(el), () => topView(M.T, el.tip || 0, el.roll || 0));
 }

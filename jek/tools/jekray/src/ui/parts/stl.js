@@ -1,7 +1,8 @@
 import { STL_UNITS, meshHull, meshHullCache } from '../../core/stl.js';
-import { meshTopView } from '../../core/topview.js';
+import { meshTopView, topViewMade } from '../../core/topview.js';
 import { frame } from '../../core/mask.js';
-import { bodyInk, ctx, paintTopView, pathLocal, selInk } from '../render.js';
+import { bodyInk, ctx, drawCount, paintTopView, pathLocal, requestRender, selInk } from '../render.js';
+import { exporting } from '../../engines/trace.js';
 import { inPolygon } from '../pointer.js';
 import { helpLine, fid, panel, param, selectField, setFid } from '../panel.js';
 import { h } from '../../../../shared/ui/dom.js';
@@ -14,11 +15,25 @@ import { acctMark } from '../../../../shared/ui/pro.js';
 
 /* STL object on the page: drawn on the bench, picked by the pointer, edited in its panel. What it is: parts/stl.js */
 
+/* A bench opened with thirty mounts on it has thirty views to work out, a tenth of a second each: for VIEW_MS a picture
+   they are, and those still to come are drawn by their hulls until the pictures after it. A figure or a file has them all. */
+const VIEW_MS = 30;
+let viewsAt = -1, viewsMs = 0, viewsLeft = false;
+export const viewsWaiting = () => viewsLeft && viewsAt === drawCount;
+function viewSoon(el) {
+  if (viewsAt !== drawCount) { viewsAt = drawCount; viewsMs = 0; viewsLeft = false; }
+  if (exporting || !el.mesh || topViewMade(el)) return meshTopView(el);
+  if (viewsMs > VIEW_MS) { if (!viewsLeft) { viewsLeft = true; requestRender(); } return null; }
+  const t0 = performance.now(), v = meshTopView(el);
+  viewsMs += performance.now() - t0;
+  return v;
+}
+
 /* an imported body from above, as a drawing of it: what it covers filled (its holes left open), its
    outline and its sharp edges over that, less what a higher part of it hides (core/topview.js).
    Lines keep their width on screen; the inner ones fade out as the body gets small. */
 function drawStl(el, sel) {
-  const f = frame(el), tv = meshTopView(el);
+  const f = frame(el), tv = viewSoon(el);
   if (!tv || !tv.loops.length) {                        // nothing to see from above (or no shape yet): its hull
     pathLocal(f, meshHull(el), true);
     ctx.fillStyle = (el.colour || '#8a8f96') + 'cc'; ctx.fill();

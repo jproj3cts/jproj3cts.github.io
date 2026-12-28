@@ -921,7 +921,7 @@ export const V3D = (() => {
   // washer), standing on the base's top at (x, y, z)
   const baseScrew = (x, y, z) => {
     const G = new T.Group(), up = (r, a, b, n) => new T.CylinderGeometry(r, r, b - a, n || 32).rotateX(Math.PI / 2).translate(x, y, z + (a + b) / 2);
-    G.add(mesh(up(6.4, 0, 1.2, 40), mat.metal(0xc9ced2, 0.3)), mesh(up(4.75, 1.2, 7.2, 40), mat.oxide()), mesh(up(2.6, 6.95, 7.25, 6), mat.matte(0x0d0e10)));
+    G.add(mesh(up(6.4, 0, 1.2, 40), mat.steel(2)), mesh(up(4.75, 1.2, 7.2, 40), mat.oxide()), mesh(up(2.6, 6.95, 7.25, 6), mat.matte(0x0d0e10)));
     return G;
   };
   // a 2D outline in the bench plane (local x, y), stood up to a height hz about the beam
@@ -3991,13 +3991,26 @@ export const V3D = (() => {
      light, with an M6 thread's 1 mm rings, or the dark bottom past HOLE_D; a thin bright chamfer round its rim. Drawn
      only: the top stays flat. Where a hole is a pixel or two across it fades back to the painted hole, so a far grid does
      not shimmer. */
-  const HOLE_R = 3.125, HOLE_D = 10, HOLE_CH = 0.45;
+  /* The plate itself: aluminium, ground along its length and clear-anodised. Its grain is fine lines along x, some
+     broader than others, that tip the surface across them (so a highlight is drawn out along the grain and breaks into
+     streaks), and a faint unevenness over centimetres, as rolled plate has; each fades out before it is finer than a pixel */
+  const ALU_ENV = paper => (paper ? 0.95 : 0.8);
+  const HOLE_R = 3.125, HOLE_D = 10, HOLE_CH = 0.6;
   function holeDepth(m, paper, bg) {
     const B = new T.Color(bg);                                // (the table's own colour, linear, under the painted hole)
     m.onBeforeCompile = sh => {
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vHoleW;')
         .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvHoleW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+      sh.fragmentShader = sh.fragmentShader.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+  float alP = length(fwidth(vHoleW.xy)), alF = 1.0 - smoothstep(0.1, 0.4, alP), alM = 1.0 - smoothstep(0.3, 1.1, alP);
+  float alA = grNoise(vec3(vHoleW.x / 90.0, vHoleW.y / 0.22, 3.1)) - 0.5, alB = grNoise(vec3(vHoleW.x / 900.0, vHoleW.y / 0.8, 9.7)) - 0.5;
+  float alC = grNoise(vec3(vHoleW.xy / 70.0, 5.3)) - 0.5;
+  roughnessFactor = clamp(roughnessFactor * (1.0 + 0.3 * alC + 0.25 * alB * alM), 0.1, 1.0);
+  diffuseColor.rgb *= 1.0 + 0.10 * alA * alF + 0.06 * alB * alM + 0.05 * alC;`)
+        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+  normal = normalize(normal + (viewMatrix * vec4(0.0, 0.08 * alA * alF + 0.03 * alB * alM, 0.0, 0.0)).xyz);`)
+        .replace('#include <common>', `#include <common>
+${GRAIN_GLSL}
 varying vec3 vHoleW;
 const vec3 HBG = vec3(${B.r.toFixed(4)}, ${B.g.toFixed(4)}, ${B.b.toFixed(4)});
 const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.toFixed(1)}, HC = ${HOLE_CH.toFixed(2)};`)
@@ -4013,7 +4026,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
     if (q >= HR) {
       // the chamfer: a narrow bevel round the rim, catching the light on its far side
       float f = dot(-p / max(q, 1e-4), L2);
-      sh = base * (1.0 + ${paper ? '0.18' : '0.6'} * f);
+      sh = base * (1.12 + 0.4 * f);
     } else {
       vec2 d = V.xy; float a = dot(d, d), b = dot(p, d), c = q * q - HR * HR;
       float t = a > 1e-8 ? (-b + sqrt(max(b * b - a * c, 0.0))) / a : 1e9, z = -t * V.z;   // where it leaves the circle, how deep
@@ -4027,7 +4040,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
   }
 }`);
     };
-    m.customProgramCacheKey = () => 'holes' + (paper ? 'p' : 'd') + B.getHexString();
+    m.customProgramCacheKey = () => 'alu-holes' + (paper ? 'p' : 'd') + B.getHexString();
   }
   /* the breadboard under it all, its holes on the bench's 25 mm grid */
   function board(box) {
@@ -4040,7 +4053,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
     if (bk === R.boardKey && R.groups.board.children.length) return;
     R.boardKey = bk; R.boardBelow = false;               // (a new board is opaque: draw fades it again if need be)
     disposeAll(R.groups.board);
-    const paper = new T.Color(benchBg()).getHSL({}).l > 0.5, bg = paper ? '#b4b7ba' : '#7d8286', side = new T.MeshStandardMaterial({ color: col(bg), roughness: 0.6, metalness: 0.45 });   // paper is matt, and a shade deeper, as the lights wash it out
+    const paper = new T.Color(benchBg()).getHSL({}).l > 0.5, bg = paper ? '#bfc2c4' : '#94989b', side = new T.MeshStandardMaterial({ color: col(bg), roughness: 0.5, metalness: 0.62, envMapIntensity: ALU_ENV(paper) });   // paper is matt, and a shade deeper, as the lights wash it out
     let top = side;
     if (benchHoles()) {
       const c = document.createElement('canvas'); c.width = c.height = 64;
@@ -4050,7 +4063,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
       g.strokeStyle = L0 ? 'rgba(0,0,0,0.1)' : 'rgba(255,255,255,0.08)'; g.lineWidth = 1.5; g.stroke();
       const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping;
       t.repeat.set((x1 - x0) / PITCH, (y1 - y0) / PITCH); t.anisotropy = 8;
-      top = new T.MeshStandardMaterial({ color: 0xffffff, map: t, roughness: 0.6, metalness: 0.45 });
+      top = new T.MeshPhysicalMaterial({ color: 0xffffff, map: t, roughness: 0.44, metalness: 0.62, anisotropy: 0.6, envMapIntensity: ALU_ENV(paper) });
       holeDepth(top, true, bg);
     }
     // a plate with its corners rounded, and a bevel round its top edge that catches the light
@@ -4062,7 +4075,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
       quad([a.x, a.y, -BOARD_T], [b.x, b.y, -BOARD_T], [b.x, b.y, -BV], [a.x, a.y, -BV]);
       Vb.push(a.x, a.y, -BV, b.x, b.y, -BV, d.x, d.y, 0, a.x, a.y, -BV, d.x, d.y, 0, c.x, c.y, 0); }
     const flat = q => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(q, 3)); g.computeVertexNormals(); return g; };
-    const bev = new T.MeshStandardMaterial({ color: col(bg).multiplyScalar(1.3), roughness: 0.3, metalness: 0.6 });
+    const bev = new T.MeshStandardMaterial({ color: col(bg).multiplyScalar(1.3), roughness: 0.28, metalness: 0.9, envMapIntensity: 1.2 * ALU_ENV(paper) });
     const m = new T.Mesh(face, top), under = new T.Mesh(new T.ShapeGeometry(round(0), 8).rotateX(Math.PI).translate(0, y0 + y1, -BOARD_T), side);
     R.groups.board.add(new T.Mesh(flat(V), side), new T.Mesh(flat(Vb), bev), under);
     m.receiveShadow = true;

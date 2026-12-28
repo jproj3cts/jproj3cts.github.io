@@ -4446,7 +4446,8 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
     for (let i = 0; i < fp.count; i++) fu.setXY(i, (fp.getX(i) - x0) / (x1 - x0), (fp.getY(i) - y0) / (y1 - y0));
     // its side: a steel skin over and under, the frame between them black, a shade in; the skin's top edge rolled over
     const flat = q => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(q, 3)); g.setAttribute('normal', new T.BufferAttribute(creasedNormals(Float32Array.from(q)), 3)); return g; };
-    const band = L => { const V = []; for (let k = 0; k + 1 < L.length; k++) { const [d, z] = L[k], [e, w] = L[k + 1], P = round(d).getPoints(12), Q = round(e).getPoints(12), n = P.length;
+    const rim = d => { const k = RC - d, P = []; [[x1 - RC, y0 + RC], [x1 - RC, y1 - RC], [x0 + RC, y1 - RC], [x0 + RC, y0 + RC]].forEach(([u, v], c) => { for (let i = 0; i <= 12; i++) { const a = (c - 1 + i / 12) * Math.PI / 2; P.push({ x: u + k * Math.cos(a), y: v + k * Math.sin(a) }); } }); return P; };   // (as many points whatever its size)
+    const band = L => { const V = []; for (let k = 0; k + 1 < L.length; k++) { const [d, z] = L[k], [e, w] = L[k + 1], P = rim(d), Q = rim(e), n = P.length;
       for (let i = 0; i < n; i++) { const j = (i + 1) % n; V.push(P[i].x, P[i].y, z, P[j].x, P[j].y, z, Q[j].x, Q[j].y, w, P[i].x, P[i].y, z, Q[j].x, Q[j].y, w, Q[i].x, Q[i].y, w); } } return flat(V); };
     const roll = [0, 1, 2, 3, 4].map(i => [BV * (1 - Math.cos(i * Math.PI / 8)), -BV * (1 - Math.sin(i * Math.PI / 8))]);
     const bev = inRoom(new T.MeshStandardMaterial({ color: col(bg), roughness: 0.36, metalness: 0.8, side: T.DoubleSide, envMapIntensity: 0.9 * ALU_ENV(paper) }));

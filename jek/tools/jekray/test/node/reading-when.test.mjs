@@ -45,7 +45,7 @@ test('a fibre photodetector has a heading of its own where its light is driven, 
   const one = p => { p.fibres = p.fibres.filter(F => !F.wire || F.a[0] === 'G'); };
   file('../usersim/files/three-tones.jekray', one);
   assert.match(partHeadline(by('Photodiode')), /^[\d.]+ .?W on it, mean \u00b7 [\d.]+ V out$/);
-  assert.equal(tracesWhen(false), 'settled');
+  assert.equal(tracesWhen(false), 'settled'); assert.equal(tracesWhen(false, true), 'being worked out', 'a loop not solved yet');
   bench(); seen(0.1, 1, false, () => { assert.equal(tracesWhen(true), 'now'); assert.equal(tracesWhen(false), 'settled'); }); seen(0.1, 1, true, () => assert.equal(tracesWhen(true), 'paused'));
   file('../usersim/files/three-tones.jekray', p => { p.fibres = p.fibres.filter(F => !F.wire); });
   assert.equal(partHeadline(by('Photodiode')), '');

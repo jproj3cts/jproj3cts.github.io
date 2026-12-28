@@ -20,5 +20,5 @@ export const whenSaid = w => (w ? ', ' + w : '');
 const WHEN_TIP = { mean: 'mean: over the cycle of the drives on the bench', now: 'now: at this moment of the drives on the bench', paused: 'paused: at the moment the drives were paused' };
 export const whenTip = line => { const m = /, (mean|now|paused)(?= \u00b7|,|$|\. )/.exec(line); return m ? WHEN_TIP[m[1]] : ''; };
 /* a scope's traces: rolling they end now, or where they were paused; else they are the waveform the drives settle to, which is no
-   mean of it */
-export const tracesWhen = roll => { const w = readingWhen(); return !w ? '' : roll && w !== 'mean' ? w : 'settled'; };
+   mean of it. late: a servo's loop they come by is not solved yet, driven or not (what is drawn is dimmed, and may be a flat 0) */
+export const tracesWhen = (roll, late = false) => { if (late) return 'being worked out'; const w = readingWhen(); return !w ? '' : roll && w !== 'mean' ? w : 'settled'; };

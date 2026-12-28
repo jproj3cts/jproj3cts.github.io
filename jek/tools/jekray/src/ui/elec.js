@@ -466,10 +466,10 @@ function instrumentSection(el) {
   if (el.kind === 'scope') panel.append(nums);
   let sig = '';
   bindSync(cv, () => {
-    if (el.kind !== 'scope') { drawSpectrum(cv, el); return; }
+    if (el.kind !== 'scope') { drawSpectrum(cv, el); setMark(head, 'data-when', wireLate(el, 0) ? whenSaid(tracesWhen(false, true)) : ''); return; }
     drawScope(cv, el);
     // (which moment they are of, where drives move the light: shown after the section's name, by which its fold is kept)
-    setMark(head, 'data-when', whenSaid(tracesWhen(!!cv._roll)));
+    setMark(head, 'data-when', whenSaid(tracesWhen(!!cv._roll, cv._late === 'all')));
     const CH = scopeInputs(cv, el), box = cv.closest('.rt-panel');
     // (its channels' boxes in what each carries, for "300 mV" typed there)
     if (box) for (const i of box.querySelectorAll('input[data-path^="v1"], input[data-path^="v2"]')) i.dataset.unit = ((CH[+i.dataset.path[1] - 1] || {}).S || {}).unit || 'V';

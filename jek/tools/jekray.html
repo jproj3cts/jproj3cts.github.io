@@ -44457,7 +44457,7 @@ const V3D = (() => {
     // (filed by the trace's light and the particle's scattered field it carries: a triangle sweep's step on the way up and its
     // twin on the way down trace to the same light but each with a field of its own, and filed by the light alone the two
     // took turns, the light built again at every step of every cycle)
-    const lk = [R.boardKey, benchLight(), lightMode(), byPowerOn(), lightOf().field3d || '', picsKey(), lightOf().scale, VL.data ? VL.data.id : VL.busy ? 'b' : '-', project.tab, (volShared() || {}).top, scatVolKey()].join('|'), sig0 = traceStoreOn() ? lightSig(lastTrace) : null;
+    const lk = [R.boardKey, benchLight(), lightMode(), byPowerOn(), lightOf().field3d || '', picsKey(), lightOf().scale, VL.data ? VL.data.id : VL.busy ? 'b' : '-', project.tab, (volShared(VL.data && !VL.busy ? VL.data : null) || {}).top, scatVolKey()].join('|'), sig0 = traceStoreOn() ? lightSig(lastTrace) : null;
     const sig = sig0 !== null ? sig0 + '|' + scatVolKey() : null, got = sig !== null ? lc.get(sig) : null;
     if (got && got.k === lk) { stepTouch('light3d', sig); stepClaim('light3d', sig); for (const o of got.objs) G.light.add(o); R.nRays = got.nRays; R.nBeams = got.nBeams; R.lightReused = (R.lightReused || 0) + 1; }
     else {
@@ -46495,8 +46495,21 @@ const VOL = { job: null, t0: 0, cache: stepMaps.vol, n: 0, rev: 0, claims: 0, sh
 /* A field sweep's steps drawn to one scale: the brightest of its volumes (each normalised to its own would brighten the
    light before an absorber as the absorber darkened what follows it). Taken over the steps rendered, while the sweep
    plays its rendered field; else each volume to its own. */
-function volShared() {
-  if (!(renderedPeriod() > 0)) return null;
+/* The same while the bench's drives play (Live, Slow motion): the brightest of the moments shown since the bench was last
+   changed, so from the first time round on one scale for the whole cycle. Fitted to each moment, the top of the scale went up
+   and down with a modulated beam brought to a focus, and it was the steady beam before the modulator that was seen to pulse.
+   d: the volume now on show, this moment's (left out: the scale as it stands) */
+let volCycle = { id: 0, bench: '', top: 0, line: 0 };
+function volOfCycle(d) {
+  if (!(CLOCK.on && CLOCK.on.size) || !ELEC.drivesMoving()) { volCycle = { id: 0, bench: '', top: 0, line: 0 }; return null; }
+  if (d && d.peak > 0 && d.id !== volCycle.id) {
+    const bench = loadGen + '|' + project.tab + '|' + ELEC_IN.restSaid(), C = volCycle.bench === bench ? volCycle : { top: 0, line: 0 };
+    volCycle = { id: d.id, bench, top: Math.max(C.top, volDisp(d)), line: Math.max(C.line, volDispLine(d)) };
+  }
+  return volCycle.top > 0 ? volCycle : null;
+}
+function volShared(d) {
+  if (!(renderedPeriod() > 0)) return volOfCycle(d);
   // (the run's steps' volumes: those the store holds as its steps')
   const S = VOL.shared;
   if (S && S.rev === VOL.rev && S.gen === stepStore.gen && S.claims === VOL.claims) return S.top > 0 ? S : null;

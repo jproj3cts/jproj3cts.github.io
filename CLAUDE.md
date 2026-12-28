@@ -18,7 +18,7 @@ Several people work on this repository, each with their own Claude sessions. The
 - Before a pull request is merged, merge `origin/main` into the branch (never rebase or force-push a shared branch),
   rebuild, re-run the full suite, and report the counts in the pull request.
 - CI (`.github/workflows/tests.yml`) runs the build/docs checks, the Node and browser suites and the API tests on pushes to
-  `main` and `claude/**` and on every pull request (~7 min). Still run the suites locally before pushing.
+  `main` and `claude/**` and on every pull request, with JEKray's tests shared out over machines (`test/ci-parts.mjs`). Still run the suites locally before pushing.
 - **Commit as the person whose session it is.** Before the first commit of a session, set `git config user.name` and
   `git config user.email` to that person's own GitHub name and noreply address (the owner's: `jproj3cts`,
   `114860885+jproj3cts@users.noreply.github.com`). Never commit under someone else's name. Commit messages carry no
@@ -71,6 +71,7 @@ The site should read as written by the people who build the things on it. Before
 | JEKfilm, the coating designer (`.jekfilm`; a cloud bench with tool `jekfilm`) | `jek/tools/jekfilm/` — built into `jek/tools/jekfilm.html` (committed), as JEKsuite is; `README.md` there; shares `shared/core/coatings.js`, `shared/core/coatdesign.js` and the makers’ glass catalogues (`shared/core/glass-catalog.js`, `shared/core/glass-cat.js`) with JEKray; saving and optimising need a free account, the cloud Pro; tests `node test/run.mjs`; docs `jek/docs/jekray/jekfilm.md` |
 | JEKcad, the Part Studio CAD app (`.jekcad`; a cloud bench with tool `jekcad`, also known by its content's format) | `jek/tools/jekcad/` — built into `jek/tools/jekcad.html` (committed), as JEKfilm is; `README.md` there; OpenCascade (replicad-opencascadejs, LGPL-2.1) vendored in `jek/assets/vendor/replicad-opencascadejs/<version>/`, run in a worker, loaded on first use; feature list, sketch solver and tools in `src/core/`; a document is tabs, Part Studios, Assemblies and Drawings (`normFile` in `core/doc.js`, mates in `core/assembly.js`, `ui/assembly.js`; views, dimensions and the PDF in `core/drawing.js`, `ui/drawing.js`); exports need a free account, the cloud Pro (as JEKion); share links short with an account (`io/share.js`, the API's `links.js` letters c and d, `/c/<id>` forwarded by `404.html`); tests `node test/run.mjs`; docs `jek/docs/jekcad/` (`_data/jekcad_docs.yml`); demo `jek/tools/demos/*.jekcad` |
 | Accounts / benches / billing API (Cloudflare Worker) | `jek-api/` (routes in `src/index.js`, D1 migrations in `migrations/`) |
+| Partner programme (links, commission, payouts) | `jek-api/src/partners.js`, `jek/partners.html`, `jek/partner-terms.html`; `/r/<name>` in `_redirects` |
 | Shop fulfilment worker | `worker/` (separate; products in `src/catalogue.js`) |
 | Instagram post rules | `.claude/commands/instagram-conversion.md`; tag parsing `jek/tools/shared/core/src-tag.js` |
 | JEKray's bug ledger from the Instagram reel runs | `jek/tools/jekray/REEL-BUGS.md`, on the branch `claude/reel-bug-ledger` only (new entries at its end). **Leave it alone until the owner says to work on it**: do not read it into a plan, fix from it or merge that branch. When told to: go through the entries, fix what can be fixed on a normal feature branch, and mark each entry's status on the ledger branch (fixed, with the commit; not a bug, with why; or cannot reproduce) |
@@ -254,6 +255,7 @@ new sections with `propTable`. When adding to a panel:
 ## Running the tests (from `jek/tools/jekray`)
 - `node test/run.mjs` — what the working tree touches; `--areas fibre,io`; `--full` (everything, ~7 min, Node + the
   browser suite in Playwright; Chromium is at `/opt/pw-browsers/chromium`). Every fifth run is made a full one.
+  `--full --part 2/4` is one of CI's shares, weighed by `test/weights.json` (a new test needs no entry).
 - `node --test test/node/<file>.test.mjs` for one file. `build.test.mjs` fails until the page is rebuilt.
 - `jek-api`: `npm test` (vitest, Workers pool). Deploy is manual: `npm run migrate:remote`, then `npm run deploy`.
   A change that needs a new secret or migration (e.g. signed packs) goes: migrate → secret → deploy the API → then the

@@ -154,7 +154,7 @@ and each $$c_n$$ leaves the part as light shifted by $$n f$$, as a modulator's o
 - **How many:** each part keeps its 64 strongest sidebands (a chip, up to 64 either side). If more than 0.1% of the power is in the rest, the photodiode's notes say how much; if more than 1% is, the drive is not written this way.
 - **Where it cannot be written** (too many sidebands, or a drive made of too many unrelated frequencies), it is followed by levels if that leaves out at most about 3%, and the notes say how much. Past that the photodiode is not worked out, and says why. A laser's frequency swung over gigahertz at a slow rate needs thousands of sidebands, and is one of these on a long path.
 - **Rays** carry no phase between paths, and every drive there is followed by levels.
-- **Noise** on a drive is followed as on a slow one, by the slope of the light. So is every drive in a loop closed by a [servo](/jek/docs/jekray/electronics/servo/).
+- **Noise** on a drive is followed as on a slow one, by the slope of the light.
 
 #### Several drives
 
@@ -166,7 +166,7 @@ Parts wired to one output move together, as one drive. Each drive is first follo
 
 One drive that carries two such frequencies itself, a carrier with its modulation or two generators through a summing junction, is followed the same way from its own table. Noise on drives worked out together moves the light by its slope with each, averaged over the noise at three points; noise multiplied by noise is left out, and the noises of two different outputs are taken as independent.
 
-A [servo](/jek/docs/jekray/electronics/servo/) wired from a photodiode round to a drive closes a loop through the light. That loop is solved in time, the bench traced again where the loop takes the drives, and the drive ends where the loop puts it.
+A [servo](/jek/docs/jekray/electronics/servo/) wired from a photodiode round to a drive closes a loop through the light. That loop is solved in time, the bench traced again where the loop takes the drives, and the bench stands where the loop ends. The bench's other drives keep their averages and sidebands beside it.
 
 ### On the bench
 
@@ -176,7 +176,7 @@ A bench with something driven has a switch at its foot, beside the light's, for 
 
 - **Steady state**, which a bench opens in: the average over the drives' cycle. The light drawn is the light's own average, not the light at the average voltage, so an EOM driven evenly either side of its darkest point is not dark. A photodiode reads its mean and what it swings between.
 - **Live**: real time. A drive of 5 Hz or slower moves; a quicker one is shown at its average.
-- **Slow motion**: slowed until one drive goes through its cycle in 4 s. Over the switch it says by how much (1 s = 12.5 ns for 20 MHz). It follows the fastest drive to begin with; with several, **Follow** picks another. Drives more than twenty times quicker than the one followed are shown at their average.
+- **Slow motion**: slowed until one drive goes through its cycle in 4 s. Over the switch it says by how much (1 s = 12.5 ns for 20 MHz). It follows the fastest drive to begin with; with several, **Follow** picks another. On a bench with a [servo's](/jek/docs/jekray/electronics/servo/#on-the-bench) loop it can also follow the **Servo lock**: the loop closing, in 8 s. Drives more than twenty times quicker than the one followed are shown at their average.
 
 **Play** beside the switch starts and holds the drives, going to Live from Steady state. The Play in a driven part's panel, in its generator's and on the Play tab of the Sweeps dock is the same one.
 
@@ -186,7 +186,7 @@ Where the diffracted field is shown, a drive goes through its cycle in 24 steps.
 
 An upconverting horn, whose power goes as the square of its IF voltage, stands in Steady state at the signal's rms. How a drive starts up or settles is not shown: each view is of the drives already running.
 
-A part whose drive comes from a photodiode, through a servo or not, is drawn at rest.
+A part driven from a photodiode with no servo between them is drawn at rest. One driven by a [servo](/jek/docs/jekray/electronics/servo/) stands where its loop ends.
 
 ## Limits
 

@@ -31,6 +31,7 @@ exclude:
 # JEKray sign-in app belongs to jeksys.net
 include:
   - .well-known
+  - _redirects              # short links, for Cloudflare Pages
 # the old addresses (JEKray2D, before the rename) send people on to the new ones
 plugins:
   - jekyll-redirect-from

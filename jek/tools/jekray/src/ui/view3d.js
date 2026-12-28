@@ -28,7 +28,7 @@ import { isPdva, pdvaPlace } from '../core/pd-model.js';
 import { DIODE_FACE, JACKETS, gainGlow, lookR, bodyFinish, bodyLook, coatLook, metalRgb, shgAlong, spectrumRgb } from '../core/looks.js';
 import { FREE_3D, NET_3D, applyHolders, fieldDec, getEl, heldWhole, holderOf, holderPost, lightMode, lightOf, srcBody } from '../state/elements.js';
 import { FC, fcDepth, fcH, fcLen, fcLive, fibreNetCached, netPower, pkey, portWorld, portsOf, portsOfOptic } from '../engines/fibre.js';
-import { ELEC, ELEC_KINDS, elecPortNames, lockinSensList, scopeExt, scopeSignals, solve, specSignal } from '../engines/elec.js';
+import { ELEC, ELEC_KINDS, elecPortNames, lockinSensList, scopeExt, scopeRun, scopeSignals, solve, specSignal } from '../engines/elec.js';
 import { INST } from './instruments.js';
 import { osaLines, osaPeak, osaSpan, osaTrace } from '../engines/detector.js';
 import { PIC_GREEN } from '../engines/pic.js';
@@ -1306,9 +1306,10 @@ export const V3D = (() => {
   function scopeShows(el) {
     // (its readouts as a bench scope's: each trace's scale across the top; its measurements over the head of the graticule;
     // its cursors' readings at its head, over the measurements (a menu covers its foot); at its foot the FFT's scale on the left, and on the right what is set that has no light of its own)
-    const ch = scopeCh(el), { roll, span, at } = scopeNow(el, ch), traces = [], bands = [], top = [], meas = [], right = [];
+    // (while a servo's lock is played: the run's own record of its wires, up to the moment on show)
+    const RN = el.mode === 'hold' ? null : scopeRun(el), ch = scopeCh(el), { roll, span, at } = RN ? { roll: false, span: RN.t[RN.t.length - 1], at: RN.T } : scopeNow(el, ch), traces = [], bands = [], top = [], meas = [], right = [];
     // (triggered: from where its source crosses its level, as the panel's trace does; in Normal, nothing until it does)
-    const TG = INST.trigAt(scopeTrigS(el, ch), el.trig, el.tlev || 0), t0 = roll ? (at === null ? 0 : at - span) : TG.t0 + (+el.hpos || 0), wait = !roll && el.tmode === 'normal' && !TG.ok;
+    const TG = INST.trigAt(scopeTrigS(el, ch), el.trig, el.tlev || 0), t0 = roll ? (at === null ? 0 : at - span) : TG.t0 + (+el.hpos || 0), wait = !roll && !RN && el.tmode === 'normal' && !TG.ok;
     const dvs = []; let fftNote = '';
     ch.forEach((S, i) => {
       const shown = i < 2 ? el['s' + (i + 1)] !== 'off' : el.math && el.math !== 'off';
@@ -1320,7 +1321,7 @@ export const V3D = (() => {
       }
       const nm = i < 2 ? 'CH' + (i + 1) : 'M' + ({ add: '+', sub: '−', mul: '×' }[el.math] || '');
       if (!S || !shown) { traces.push(null); bands.push(0); dvs.push(0); if (i < 2 && shown) top.push(nm + ' —'); return; }
-      const T = INST.trace(S, span, 240, t0), dv = scopeScale(el, i, T), off = i < 2 ? el['v' + (i + 1) + 'off'] || 0 : 0;
+      const RC = RN && RN.ch[i], T = RC ? { v: Float64Array.from({ length: 240 }, (_, k) => RC.v[Math.round(k / 239 * (RC.v.length - 1))]), band: 0, sd: 0, unit: RC.unit } : INST.trace(S, span, 240, RN ? 0 : t0), dv = scopeScale(el, i, T), off = i < 2 ? el['v' + (i + 1) + 'off'] || 0 : 0;
       dvs.push(dv);
       traces.push(wait ? null : Array.from(T.v, x => r3(Math.max(0, Math.min(1, 0.5 + (x - off) / (8 * dv))))));
       // (tones too fast to draw at its time span, and its noise: a band either side of the trace, as on the panel's)
@@ -1345,7 +1346,7 @@ export const V3D = (() => {
     const srcName = el.tsrc === 'ext' ? 'EXT' : 'CH' + (el.tsrc === 'ch2' ? '2' : '1');
     right.push(roll ? 'ROLL' : srcName + (el.trig === 'rise' ? '↑' + ELEC.fmtSig(el.tlev || 0, 'V').replace(/\s+/g, '') : el.trig === 'fall' ? '↓' + ELEC.fmtSig(el.tlev || 0, 'V').replace(/\s+/g, '') : ' FREE'));
     if (!roll) right.push(wait ? 'WAIT' : TG.ok ? "T'D" : 'AUTO');
-    return { traces, bands, xy: el.xy === 'xy', curs, top: [el.xy === 'xy' ? 'XY  ' + top.slice(0, 2).join('  ') : top.join('  '), el.xy === 'xy' ? '' : 'T ' + fmtS(span / 10).replace(/\s+/g, '')], meas: cread ? [cread, ''].concat(meas) : meas, bottom: [fftNote, right.join(' ')] };
+    return { traces, bands, ...(RN ? { upto: RN.T / span } : {}), xy: el.xy === 'xy', curs, top: [el.xy === 'xy' ? 'XY  ' + top.slice(0, 2).join('  ') : top.join('  '), el.xy === 'xy' ? '' : 'T ' + fmtS(span / 10).replace(/\s+/g, '')], meas: cread ? [cread, ''].concat(meas) : meas, bottom: [fftNote, right.join(' ')] };
   }
   // its menus, on the softkeys under its screen: each a title and up to five items { t, v, act(dir), front }, front true for
   // what is the front's own (which cursor the knob moves, the measurement about to be added); and what its ADJUST knob
@@ -1667,7 +1668,7 @@ export const V3D = (() => {
         // (RUN/STOP or SINGLE: stopped, the screen holds what it showed)
         const held = heldOf.get(el.id), D = on ? held || scopeShows(el) : null, C1 = 0.57, CM = 0.6475, C2 = 0.725, CH = 0.83, CT = 0.94, KW = 0.058, KH = 0.055;
         const mName = on ? scopeMenuOf.get(el.id) : null, M = mName ? scopeMenu(el, mName) : null, SX = 0.035, SW = 0.39, AX = 0.4775;
-        screen(SX, 0.1, SW, 0.46, 'dso', { off: !on, traces: D ? D.traces : [], bands: D ? D.bands : [], xy: D && D.xy, curs: D && D.curs, top: D ? D.top : [], ends: true, meas: D ? D.meas : [],
+        screen(SX, 0.1, SW, 0.46, 'dso', { off: !on, traces: D ? D.traces : [], bands: D ? D.bands : [], upto: D && D.upto, xy: D && D.xy, curs: D && D.curs, top: D ? D.top : [], ends: true, meas: D ? D.meas : [],
           bottom: D ? [D.bottom[0], (held ? 'STOP ' : '') + D.bottom[1]] : [], menu: M ? { title: M.title, items: M.items.map(q => [q.t, q.v]) } : null });
         // (the softkeys, under where the screen draws their names; the ADJUST knob and, under it, SELECT, which takes what it
         // turns to, at the top of the gap between the screen and the controls)
@@ -1922,7 +1923,8 @@ export const V3D = (() => {
         // its band: the columns filled between the trace less and plus it, faintly
         const bd = (S.bands || [])[i] || 0;
         if (bd > 0.004) { c.fillStyle = LCD_INK; c.globalAlpha = i ? 0.22 : 0.35; for (let x = 0; x <= gw - dot; x += dot) { const v = of(A)(x / gw), y0 = gy + gh * (1 - Math.min(1, v + bd)), y1 = gy + gh * (1 - Math.max(0, v - bd)); for (let yy = Math.round(y0 / dot) * dot; yy <= y1; yy += dot * 2) c.fillRect(gx + x, yy, dot - 1, dot - 1); } c.globalAlpha = 1; }
-        plot(of(A), gx, gy, gw, gh, i ? 0.6 : 1);
+        c.save(); if (S.upto != null) { c.beginPath(); c.rect(gx, gy, gw * S.upto + dot, gh); c.clip(); }
+        plot(of(A), gx, gy, gw, gh, i ? 0.6 : 1); c.restore();
       });
       else if (S.curve) plot(of(S.curve), gx, gy, gw, gh);
       c.fillStyle = LCD_INK; font(Hp * 0.075);

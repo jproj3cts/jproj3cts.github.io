@@ -10,7 +10,7 @@ import { hornGeom, pdResp, responsivity, rfBeam } from '../core/rf.js';
 import { num } from '../core/maths.js';
 import { splitRoot } from '../core/coherence.js';
 import { V, nextName, project } from '../state/project.js';
-import { CLOCK, driveRuns, driveTime, viewTime } from '../state/clock.js';
+import { CLOCK, driveRuns, driveTime, LOCK_ID, LOCK_ROUND, viewTime } from '../state/clock.js';
 import { VSRC, beamOn, benchNms, detR, getEl, lightMode, normElement, setVSRC, srcBody } from '../state/elements.js';
 import { makeSurf } from '../core/geometry.js';
 import {
@@ -35,7 +35,7 @@ import { cdiv, cmul } from '../../../shared/core/numeric.js';
 import { besselJn } from '../core/special.js';
 import { compileSignalFunction } from '../core/mask.js';
 import { driveReachOf } from './drive-reach.js';
-import { loopOf, loopSeeds, loopStand, loopState, loopSystem } from './loop.js';
+import { lockLevel, lockNow, lockPort, loopAtRest, loopOf, loopSeeds, loopStand, loopState, loopSystem } from './loop.js';
 
 export const ELEC_YELLOW = '#f2c14e';
 export const DARK = '#2b2617';
@@ -908,7 +908,7 @@ function quickRest(S, T) {
 const canDrive = () => project.elements.some(e => e.type === 'chopper') || (project.fibres || []).some(F => F.wire);
 function drivesNow() {
   if (!canDrive()) return [];
-  const L = solve(true), out = [];
+  const L = solve(true), out = [], lock = lockNow();      // (lock: the servo's lock being played: its drives where the run has them then)
   drv.looped = false;
   for (const el of project.elements) {
     if (el.type === 'chopper') { out.push({ el, port: null, S: chopKept(el), id: el.id, from: [el.id] }); continue; }
@@ -918,13 +918,19 @@ function drivesNow() {
       const d = D[port];
       if (d.loop) drv.looped = true;
       if (d.S.refused || d.loop) continue;
+      const x = lock && lockLevel(lock, el.id, port);
+      if (x !== null) { out.push({ el, port, S: { dc: x, tones: [], psd: NO_PSD, unit: d.S.unit }, id: d.id, from: d.from }); continue; }
       const Fa = actFactors(el, port), k = JSON.stringify(Fa);
-      if (!d.by.has(k)) d.by.set(k, Fa.length ? through(d.S, f => factorsH(Fa, f), d.S.unit) : d.S);
+      if (!d.by.has(k)) d.by.set(k, loopNoise(Fa.length ? through(d.S, f => factorsH(Fa, f), d.S.unit) : d.S, d.act, true));
       out.push({ el, port, S: d.by.get(k), id: d.id, from: d.from });
     }
   }
   return out;
 }
+/* a drive of a servo's loop with the noise it has there with the loop closed (its own and what the loop makes of the rest's
+   are not two noises that add); drawn: none, where it is too fine for the light to show (engines/loop.js) */
+const NO_PSD = new Float64Array(NF);
+const loopNoise = (S, act, drawn) => (act && !S.refused ? Object.assign({}, S, { psd: drawn && act.still ? NO_PSD : Float64Array.from(act.psd) }) : S);
 let chopMemo = new Map();
 function chopKept(el) {
   const k = el.f + '|' + el.duty + '|' + el.phase;
@@ -1125,29 +1131,35 @@ const drivesOf = el => drivesNow().filter(d => d.el === el);
 /* the slow tones of the drives that run: do any, their Hz on the bench's clock ([…], each once, slowest first: a waveform that repeats by its
    lowest), and what of them a cycle's steps depend on */
 const slowRun = () => drivesNow().filter(d => driveRuns(d.id) && d.S.tones.some(isSlow));
-const drivesMoving = () => slowRun().length > 0;
-const driveRates = () => [...new Set(slowRun().flatMap(d => {
+// (a servo's lock being played: everything goes by its run, round and round)
+const lockPlays = () => driveRuns(LOCK_ID) && !!lockNow();
+const drivesMoving = () => lockPlays() || slowRun().length > 0;
+const driveRates = () => lockPlays() ? [CLOCK.rate / (LOCK_ROUND * CLOCK.run)] : [...new Set(slowRun().flatMap(d => {
   const f0 = commonF0(d.S.tones, CYCLE / 4);
   return f0 > 0 && d.S.tones.some(t => Math.abs(t.f - f0) < 1e-9 * f0) ? [f0 * CLOCK.rate] : d.S.tones.filter(isSlow).map(t => t.f * CLOCK.rate);
 }))].sort((a, b) => a - b);
 const driveShape = () => slowRun().map(d => [d.el.id, d.port, d.S.dc, d.S.tones.map(t => [t.f, t.re, t.im])]);
+/* the bench and its wiring, as a loop's answer goes by them; the bench as it stands */
+const elecBlocks = (els, wires) => JSON.stringify([els.map(e => { const { x, y, angle, name, bench, sweeps, ...rest } = e; return rest; }), wires.map(F => [F.a, F.b])]);
+const loopKey = (els, blocks) => restKey() + '|' + blocks + (els.some(e => e.mod) ? '|' + MODS.rev : '');
+const loopKeyNow = () => { const els = project.elements.filter(e => e.type === 'elec' && ELEC_KINDS[e.kind]); return loopKey(els, elecBlocks(els, (project.fibres || []).filter(F => F.wire))); };
 export function solve(lite) {
   const els = project.elements.filter(e => e.type === 'elec' && ELEC_KINDS[e.kind]), wires = (project.fibres || []).filter(F => F.wire);
   // with light in it, the bench as a whole (the trace's key) decides it
   const optical = wires.some(F => [F.a, F.b].some(p => { const E = getEl(p[0]); return E && E.type !== 'elec'; })) || project.elements.some(e => e.type === 'chopper');
   // what the network is: each block's settings and the wiring, not where a block sits on the bench
-  const blocks = JSON.stringify([els.map(e => { const { x, y, angle, name, bench, sweeps, ...rest } = e; return rest; }), wires.map(F => [F.a, F.b])]);
+  const blocks = elecBlocks(els, wires);
   // (lite: only what the wires carry to the bench's own parts, which no light decides: see driven parts above)
   // (and which of a part's drives each wire comes to, by name: a mirror made a piezo's from a steering one has another on the same port)
   const lkey0 = lite ? blocks + wires.map(F => [F.a, F.b].map(p => { const E = getEl(p[0]); return E && E.type !== 'elec' ? E.type + ':' + elecExtra(E).map(q => q.name) : ''; })).join('|') : '';
-  if (lite && liteMemo.key === lkey0) return liteMemo.R;
   const key0 = lite ? '' : (optical ? restKey() + '|' + detFieldGen + '.' + FL.gen + '.' + DRV.gen + (STUDY.step ? '.study' + STUDY.n : '') : '') + '|' + blocks + (els.some(e => e.mod) ? '|' + MODS.rev : '');   // a mod's block: as its results stand
   // (and where a loop's solve stands: the open bench while it is worked out, the loop's answer once it is; asked for
   // first, as a loop solved here and now changes it)
   // (the loop's own key: the bench and its wiring, not the field results its photodiodes come back with)
-  const lkey = lite || !optical ? '' : restKey() + '|' + blocks + (els.some(e => e.mod) ? '|' + MODS.rev : '');
-  const seeds = lite ? null : loopSeeds(lkey), stand = lite ? '' : loopState(lkey), key = key0 + stand;
-  if (!lite && memo.key === key) return memo.R;
+  // (and what the wires carry from a servo of such a loop is known without the light too: its output, as solved)
+  const looped = optical && !(lite && (loopAtRest() || !loopSystem())), lkey = looped ? loopKey(els, blocks) : '';
+  const seeds = lite && !looped ? null : loopSeeds(lkey), stand = lite && !looped ? '' : loopState(lkey), key = lite ? lkey0 + (looped ? lkey + stand : '') : key0 + stand;
+  if ((lite ? liteMemo : memo).key === key) return (lite ? liteMemo : memo).R;
   const feed = new Map(wires.map(F => [pkey(...F.b), F.a]));     // an input's port, to the output wired to it
   const out = new Map(), warn = new Map(), state = new Map(), lock = new Map(), light = new Map(), thru = new Map();   // (thru: that light through time, by detKey; light: what each photodetector takes in with the drives as they are, mW)
   const note = (el, msg) => { if (!warn.has(el.id)) warn.set(el.id, []); if (!warn.get(el.id).includes(msg)) warn.get(el.id).push(msg); };
@@ -1188,7 +1200,7 @@ export function solve(lite) {
         const base = portsOf(E).length - elecExtra(E).length;
         elecExtra(E).forEach((P, k) => {
           // (through the actuator's own response, where it has one)
-          if (P.elec === 'in' && feed.has(pkey(E.id, base + k))) { const Fa = actFactors(E, P.name), S0 = input(E, base + k); drives.push({ el: E, port: P.name, from: pkey(...feed.get(pkey(E.id, base + k))), S: Fa.length && !S0.refused ? through(S0, f => factorsH(Fa, f), S0.unit) : S0 }); }
+          if (P.elec === 'in' && feed.has(pkey(E.id, base + k))) { const Fa = actFactors(E, P.name), S0 = input(E, base + k); drives.push({ el: E, port: P.name, from: pkey(...feed.get(pkey(E.id, base + k))), S: loopNoise(Fa.length && !S0.refused ? through(S0, f => factorsH(Fa, f), S0.unit) : S0, seeds && seeds.acts && seeds.acts.get(pkey(E.id, P.name))) }); }
         });
         // (a QPD read as its three outputs, each through time on its own, and all the light on it, its gap's too: 'all')
         if (isDet(E) && elecExtra(E).length) { if (E.qpd) for (const ch of [...QPD_CH, 'all']) dets.push({ el: E, ch }); else dets.push({ el: E }); }
@@ -1328,11 +1340,17 @@ export function solve(lite) {
   }
   if (lite) {
     // what a wire's signal comes from: the blocks upstream of an output that make one, and is a photodiode among them
-    const roots = (src, seen, R) => {
+    const hz = e => (e.kind === 'lockin' ? e.fint : e.f), roots = (src, seen, R) => {
       const k = pkey(...src), E = getEl(src[0]);
       if (seen.has(k) || !E) return R;
       seen.add(k);
       if (isDet(E)) { R.loop = true; return R; }
+      // (a servo of a loop through the light makes its own signal; what it does in step with another source's, by that)
+      if (E.kind === 'servo' && seeds && seeds.has(E.id)) {
+        const Q = seeds.get(E.id), by = Q.osc ? [] : project.elements.filter(e => (e.type === 'chopper' || e.kind === 'sig' || e.kind === 'lockin') && hz(e) > 0 && Q.S.tones.some(t => Math.abs(t.f - hz(e)) <= 1e-6 * t.f));
+        R.els.push(...(by.length ? by : [E]));
+        return R;
+      }
       if (E.type === 'chopper') { R.els.push(E); return R; }
       if (!ELEC_KINDS[E.kind]) return R;
       const P = E.kind === 'thru' ? partner(E) : null, ins = [E, P].filter(Boolean).flatMap(B => wires.filter(F => F.b[0] === B.id).map(F => F.a));
@@ -1347,16 +1365,16 @@ export function solve(lite) {
       X.forEach((P, k) => {
         if (P.elec !== 'in' || !feed.has(pkey(E.id, base + k))) return;
         const S = input(E, base + k), R = roots(feed.get(pkey(E.id, base + k)), new Set(), { els: [], loop: false });
-        const hz = e => (e.kind === 'lockin' ? e.fint : e.f), slow = R.els.filter(e => hz(e) > 0 && hz(e) <= SLOW_HZ);
+        const slow = R.els.filter(e => hz(e) > 0 && hz(e) <= SLOW_HZ);
         const from = (slow.length ? slow : R.els).map(e => e.id);
-        all.push(o[P.name] = { S, loop: R.loop, from: from.length ? from : [feed.get(pkey(E.id, base + k))[0]], by: new Map() });
+        all.push(o[P.name] = { S, loop: R.loop, act: seeds && seeds.acts && seeds.acts.get(pkey(E.id, P.name)), from: from.length ? from : [feed.get(pkey(E.id, base + k))[0]], by: new Map() });
       });
       if (Object.keys(o).length) lv.set(E.id, o);
     }
     // inputs that share a source play together, by the first of their sources
     for (let more = true; more;) { more = false; for (const p of all) for (const q of all) if (p.from.some(i => q.from.includes(i)) && q.from.some(i => !p.from.includes(i))) { p.from = [...new Set([...p.from, ...q.from])]; more = true; } }
     for (const p of all) { p.from.sort(); p.id = p.from[0]; }
-    liteMemo = { key: lkey0, R: lv };
+    liteMemo = { key, R: lv };
     return lv;
   }
   for (const el of els) visit(el);
@@ -1384,10 +1402,10 @@ function elecDetSignal(el) {
   const R = solve();
   return R.driven ? R.out.get(pkey(el.id, portsOf(el).length - 1)) || null : null;
 }
-/* What a photodetector reads with the servos' loops closed, as solved: its light (mW) and output (V) where the run ends.
-   detectorReading and every other figure of the light are of the bench traced with the drives at rest, so a detector a
-   loop holds has two readings, and each is said to be which. null where no loop is closed on the bench, or it is not
-   solved; { pending } while it is worked out, with the last answer's figures where there are any ({ old: true }) */
+/* What a servo's loop makes of a photodetector, as solved: its light (mW) and output (V) where the run ends. The bench is
+   traced there too, so this is that reading, and stands in for it while the light is still being worked out (shownReading).
+   null where no loop is closed on the bench, or it is not solved; { pending } while it is worked out, with the last
+   answer's figures where there are any ({ old: true }) */
 export function loopReading(el) {
   if (el.type !== 'detector' || el.qpd || el.mmw || notRead(el)) return null;
   const L = loopStand();
@@ -1431,12 +1449,15 @@ function lightReading(el, T) {
   if (!isDet(el) || el.mmw || !canDrive() || el.type === 'detector' && notRead(el)) return null;
   const R = solve();
   if (!R.driven || !curDrives.some(d => !d.S || !d.S.refused && moves(d))) return null;
+  // (the servo's lock being played: the bench as it is traced then)
+  if (T !== null && lockNow()) return null;
+  // (a study's bench has the loop's drives at rest: its own reading stands)
   const L = loopStand();
-  if (L && !L.refused) return null;
+  if (L && !L.refused && STUDY.step) return null;
   const outOf = ch0 => { const ch = ch0 === 'all' ? 'sum' : ch0, n = portsOf(el).length; return R.out.get(pkey(el.id, ch ? n - QPD_CH.length + QPD_CH.indexOf(ch) : n - 1)); };
   const part = ch => {
     const S = outOf(ch), P = R.thru.get(detKey(ch ? { el, ch } : { el }));
-    if (!P) return S && S.refused ? { refused: S.cause || S.refused } : null;
+    if (!P) return S && S.pending ? { pending: true } : S && S.refused ? { refused: S.cause || S.refused } : null;
     if (P.pending || S && S.pending) return { pending: true };
     if (P.refused) return { refused: P.refused };
     const W = scaled(P, 1);
@@ -1459,6 +1480,9 @@ function lightReading(el, T) {
 export function shownReading(el) {
   const r = detectorReading(el), m = steadyReading(el) || momentReading(el);
   if (!m) return r;
+  // (held by a servo's loop: where the loop ends as solved, or as the bench stands until it is, not nothing)
+  const L = m.pending ? loopReading(el) : null;
+  if (L) return L.mw === undefined ? r : Object.assign({}, r, { mw: L.mw, mA: r.mw > 0 ? r.mA * L.mw / r.mw : r.mA, V: el.diode ? r.V : L.V, pending: false });
   if (m.mw === undefined) return m.pending ? Object.assign({}, r, { pending: true }) : Object.assign({}, r, { mw: NaN, mA: NaN, V: NaN, snr: null, sat: false, off: m.refused });
   const o = Object.assign({}, r, { mw: m.mw, mA: m.mA, V: m.V === null ? NaN : m.V, sat: m.sat, noiseI: m.noiseI, noiseV: m.noiseV, snr: m.snr, ...(m.now ? {} : { span: m.span, steady: true }), off: m.why || '' });
   if (r.qpd) o.qpd = Object.assign({}, r.qpd, ...QPD_CH.map(ch => { const c = m.ch[ch]; return c && c.mw !== undefined ? { [ch]: Object.assign({}, r.qpd[ch], { mw: c.mw, V: c.V === null ? NaN : c.V, ...(m.now ? {} : { span: c.span }) }) } : {}; }), { noiseI: m.noiseI, noiseV: m.noiseI * el.gain });
@@ -1620,6 +1644,32 @@ export function scopeSignals(el, raw) {
   else if (el.math === 'mul') m = a && b ? Object.assign(mixer(a, b, 1), { unit: a.unit === b.unit ? a.unit + '²' : a.unit + b.unit }) : null;
   return [a, b, m];
 }
+/* the same through a servo's lock while that is played: { t, ch: [ch1, ch2, math] } each { v, unit } or null, from the run's own
+   record of the wires; null where neither input was in the run. (Its bandwidth limit is quicker than any step of a run) */
+export function scopeRun(el) {
+  const L = lockNow();
+  if (!L || !L.R) return null;
+  const S = scopeSignals(el), t = L.R.t, dt = t[1] - t[0], a = Math.exp(-2 * Math.PI * SCOPE_AC_FC * dt);
+  const ch = [0, 1].map(i => {
+    const F = (project.fibres || []).find(G => G.wire && pkey(...G.b) === pkey(el.id, i)), P = F && lockPort(L, pkey(...F.a)), c = el['c' + (i + 1)];
+    if (!P || !S[i]) return null;
+    let v = P.v;
+    if (c === 'gnd') v = v.map(() => 0);
+    if (c === 'ac') { let m = v[0]; v = v.map(x => { m = a * m + (1 - a) * x; return x - m; }); }
+    return { v: el['inv' + (i + 1)] === 'on' ? v.map(x => -x) : v, unit: S[i].unit };
+  });
+  if (!ch[0] && !ch[1]) return null;
+  // (a channel from outside the loop: its own waveform over the run)
+  const of = i => ch[i] ? ch[i].v : S[i] && Float32Array.from(t, T => signalNow(S[i], T)), [A, B] = [of(0), of(1)];
+  const m = S[2] && A && B ? { v: A.map((x, k) => (el.math === 'mul' ? x * B[k] : el.math === 'sub' ? x - B[k] : x + B[k])), unit: S[2].unit } : null;
+  return { t, T: L.T, ch: [...ch.map((c, i) => c || (S[i] ? { v: of(i), unit: S[i].unit } : null)), m] };
+}
+/* and one photodiode's own output through it, for the scope in its panel */
+export function pdRun(el, S) {
+  const L = S ? lockNow() : null, P = L && L.R && lockPort(L, pkey(el.id, portsOf(el).length - 1));
+  return P ? { t: P.t, T: L.T, ch: [{ v: P.v, unit: S.unit }] } : null;
+}
+const signalNow = (S, T) => S.dc + S.tones.reduce((a, q) => a + (q.incoh ? 0 : q.re * Math.cos(2 * Math.PI * q.f * T) - q.im * Math.sin(2 * Math.PI * q.f * T)), 0);
 /* The analyser's input attenuator and its own noise: its mixer reads the input over the attenuation, and its noise floor,
    a typical displayed average noise level of -150 dBm/Hz in 50 ohms at 0 dB, rises with the attenuation as it is
    referred back to the input. Auto picks the least attenuation in 10 dB steps that keeps the mixer under SPEC_MIX_AUTO
@@ -2835,7 +2885,8 @@ function servoRows(el) {
 /* what the loop's solve (engines/loop.js) works with: the blocks' own signal arithmetic, and the light's */
 export const ELEC_IN = { zero, through, mixer, sum, pole, ELEC_FILTER, addTone, tidy, sideTone, FG, NF, KT, lockin, lockinSine, biasTee, comparator,
   customDcSignal, customDcValue, daq, applyDrive, withOptics, readDet, levelCavs, detOutput, detKey, lateIx, isOff: el => !!(el.off && netSwitched(el)),
-  servoH, clipSig, refusedSig, drv, restKey, exactTones, fmk, piezoK: el => num(el.piezoK, 20), modk, LOCKIN_I, LOCKIN_AC_FC, LOCKIN_OUT_FS, partner };
+  commonF0, chopKept, noiseRms: elecNoiseRms, quickPlan: D => fastPlan(D, lightTime()),
+  servoH, clipSig, refusedSig, drv, restKey, restSaid, loopKey: loopKeyNow, exactTones, fmk, piezoK: el => num(el.piezoK, 20), modk, LOCKIN_I, LOCKIN_AC_FC, LOCKIN_OUT_FS, partner };
 export const ELEC = {
   KINDS: ELEC_KINDS,
   YELLOW: ELEC_YELLOW,

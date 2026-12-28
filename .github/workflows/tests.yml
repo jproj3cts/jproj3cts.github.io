@@ -16,8 +16,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # JEKray's checks in three jobs side by side (the builds and the Node tests; the browser suite; saving to the cloud), and the check main's
-  # ruleset requires, "jekray", passed only when all have
+  # JEKray's checks in jobs side by side (the builds, the Node tests, the browser suite, the cloud tests), and the check
+  # main's ruleset requires, "jekray", passed only when all of them have
   jekray-node:
     runs-on: ubuntu-24.04   # Playwright 1.56.1 has no Chromium for ubuntu-latest (26.04) yet
     timeout-minutes: 30
@@ -50,8 +50,6 @@ jobs:
           python-version: '3.12'
       - name: The field's WebAssembly module is what its Rust builds (wasm/rust-toolchain.toml pins the compiler)
         run: node wasm.mjs --check
-      - name: Python's readers for the data export tests (numpy, scipy, openpyxl, pandas)
-        run: python -m pip install numpy scipy openpyxl pandas
       - name: Shared module tests without any app source
         working-directory: .
         run: |
@@ -59,13 +57,37 @@ jobs:
           cp -R jek/tools/shared "$isolated/"
           cd "$isolated/shared"
           node --test test/*.test.mjs
+
+  # The Node tests, the browser suite and the cloud tests are each shared out over machines, which part has what is
+  # worked out in test/ci-parts.mjs (the cloud tests: in the file itself). To add a part, add it to the list and raise the
+  # number after the stroke; .github/scripts/integration/test-parts.test.mjs checks that the two agree
+  jekray-node-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Python's readers for the data export tests (numpy, scipy, openpyxl, pandas)
+        run: python -m pip install numpy scipy openpyxl pandas
       - name: Node tests
-        working-directory: .
-        run: node .github/scripts/test-isolated.mjs jekray --no-browser
+        run: node .github/scripts/test-isolated.mjs jekray --no-browser --part=${{ matrix.part }}/2
 
   jekray-browser:
     runs-on: ubuntu-24.04   # Playwright 1.56.1 has no Chromium for ubuntu-latest (26.04) yet
-    timeout-minutes: 60   # the job takes 37 to 40 on an ordinary runner, more on a slow one
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
     defaults:
       run:
         working-directory: jek/tools/jekray
@@ -80,12 +102,15 @@ jobs:
           npx playwright install --with-deps chromium
       - name: The browser suite
         working-directory: .
-        run: node .github/scripts/test-isolated.mjs jekray --no-node
+        run: node .github/scripts/test-isolated.mjs jekray --no-node --part=${{ matrix.part }}/4
 
-  # (its own job: after the suite above, the two came to within a minute of the time allowed, then past it)
   jekray-cloud:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    runs-on: ubuntu-24.04   # Playwright 1.56.1 has no Chromium for ubuntu-latest (26.04) yet
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
     defaults:
       run:
         working-directory: jek/tools/jekray
@@ -94,23 +119,25 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Playwright for the cloud scenes
+      - name: Playwright for the browser suite
         run: |
           npm i --no-save --no-package-lock playwright@1.56.1
           npx playwright install --with-deps chromium
       - name: Cloud conflicts and offline recovery against the test API
-        run: node test/cloud-conflict.mjs
+        run: node test/cloud-conflict.mjs --part=${{ matrix.part }}/3
 
   jekray:
-    needs: [jekray-node, jekray-browser, jekray-cloud]
+    needs: [jekray-node, jekray-node-tests, jekray-browser, jekray-cloud]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: All of JEKray's jobs passed
+      - name: Every JEKray job passed (all the parts of those in parts)
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
         run: |
-          echo "Node: ${{ needs.jekray-node.result }}, browser: ${{ needs.jekray-browser.result }}, cloud: ${{ needs.jekray-cloud.result }}"
-          test "${{ needs.jekray-node.result }}" = success && test "${{ needs.jekray-browser.result }}" = success && test "${{ needs.jekray-cloud.result }}" = success
+          echo "$RESULTS"
+          test "$RESULTS" = "success success success success"
 
   jekion:
     runs-on: ubuntu-24.04   # Playwright 1.56.1 has no Chromium for ubuntu-latest (26.04) yet

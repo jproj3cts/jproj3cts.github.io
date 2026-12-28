@@ -16,7 +16,7 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <div class="dx-release">
 <div class="dx-version"><h3 id="version-11">Version 1.1</h3><span>12 October 2026</span></div>
 <details>
-<summary>3D benches, STL models and data export <small>557 changes</small></summary>
+<summary>3D benches, STL models and data export <small>560 changes</small></summary>
 <details>
 <summary>Version highlights</summary>
 <ul>
@@ -35,6 +35,9 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <li>The <b>Coating designer</b> has layers you can insert, move, repeat and type in quarter waves; limits of your own, each over its own wavelengths, which the searches aim at and which alone go into the order; a search from several starts; and a V-coat worked out for your glass. Its long searches can be stopped, and the page stays usable meanwhile.</li>
 <li>The Coating designer’s <b>figures</b> are right in cases where they were not: the light let through when it leaves glass for air, the largest and smallest reflectance between the angles and in narrow dips, and the field in the stack for p light at an angle.</li>
 <li>An account that could not be reached when a page opened is <b>looked for again by itself</b>, and changes that waited are sent, in every app. A change made in the last seconds before another file is opened is no longer left behind in the Coating designer, JEKion and JEKcad.</li>
+<li><b>Servo locks on the bench</b>: the bench stands where a servo’s loop ends, so a locked photodetector has one reading, and the bench’s other drives keep their averages and sidebands beside it. A bench saved with its lock engaged opens locked; Loop › Open shows it unlocked.</li>
+<li>In Slow motion, <b>Follow › Servo lock</b> plays the loop closing in 8 s, with the scope in step.</li>
+<li>A servo <b>levels out a modulator</b> on its beam, slow or quick, as far as its loop gain allows. The modulator was left at its mean.</li>
 <li>A driven <b>steering mirror</b> or <b>frequency-modulated laser</b> draws its light in the diffracted field in Steady state. The bench stopped drawing there.</li>
 <li>RF lenses are <b>no longer made to order</b> for now, so their panels no longer offer a quote. Designing them, and checking whether they can be made, work as before.</li>
 <li><b>Steady state, Live and Slow motion</b>: a bench with something driven has a switch at its foot for how it is seen in time. Steady state shows the average over a cycle, in the light drawn and on every photodiode, screen and camera. Live is real time. Slow motion slows any drive to a cycle in 4 s, and light modulated at gigahertz is seen going along the beam. The bench, its detectors and the scope show the same moment.</li>
@@ -48,13 +51,13 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <li>The lid and base of a <b>photodetector’s housing</b> stop light over the whole housing; their width and depth were swapped.</li>
 <li><b>Fast drives</b>: a modulator, laser, fibre stretcher or chip phase shifter wired to a generator now makes sidebands once its signal is quick against the light’s time across the bench, as its built-in drive does. A 20 MHz phase modulator before a path difference of 1 m reads a beat from either, where a generator gave none. Slow and fast drives work together.</li>
 <li><b>Shifted light in free space</b> (an EOM’s sidebands, an AOM’s order) now gains the phase of its own frequency over its path. A phase modulator before a Michelson with unequal arms gives the beat it should, where it gave none, and in the diffracted field weak sidebands are no longer dropped. Only benches with an EOM or AOM read differently; the PDH example’s diffracted-field signal moves by a few per cent.</li>
+</ul>
+<details>
+<summary>Earlier changes <small>540</small></summary>
+<ul>
 <li><b>Save to cloud</b> asks where in a window of your folders: open one, make a new one, or take a team’s. <b>Make a copy</b> asks there too, and <b>File › Open from Files…</b> opens a bench from the same folders.</li>
 <li>The <b>JEKsuite</b> mark at the left of the bar opens a menu of its home page, your files, the apps and your account. <b>Files</b> there works like the folders on your computer: click to select, double-click to open, and cut, copy and paste.</li>
 <li>Beside the bench’s name the bar says whether it is <b>saved</b>: to the cloud and when, not yet, or in this browser only. A cloud bench is saved about 5 seconds after your last change, where it took up to 30.</li>
-</ul>
-<details>
-<summary>Earlier changes <small>537</small></summary>
-<ul>
 <li>Changes made <b>offline</b> to a cloud bench are kept apart from what other tabs keep, and go up when JEKray next opens with a connection. <b>My benches</b> is now called <b>Files</b>.</li>
 <li><b>Compact instruments</b>: the oscilloscope, spectrum analyser, lock-in, signal generator, DC supply, noise source, servo and DAQ each have a <b>Size</b> in their panel. Compact draws one as a small module, a lock-in 80 × 60 mm where its case is 430 × 300, with the same settings, readings and wires. New ones start compact; the ones on your benches stay full size until you change them.</li>
 <li><b>Large benches</b> trace several times faster: a bench of 24 lasers, each with its modulator and photodiode, takes 0.05 s where it took 0.4 s, and what its photodiodes read with every modulator driven takes about 3 s where it took 3 minutes. No reading changes.</li>

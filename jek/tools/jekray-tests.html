@@ -4943,7 +4943,7 @@ const TESTS = [
         $('sweepsClose').click();
       }
       $('tolN').value = '200';
-      if (bad.length) console.log('between slices', JSON.stringify(bad));
+      if (bad.length) console.warn('between slices', JSON.stringify(bad));
       return bad.length ? 0 : 1;
     },
   },
@@ -9479,6 +9479,41 @@ const TESTS = [
         but('steady').click(); await wait(150);
         const back = Math.abs(mw() - m0) < 1e-9 && past().length === 1, ok = none && steady && wave && two && other && held && back;
         if (!ok) console.warn('views in time', JSON.stringify({ none, steady, wave, two, other, held, back, W, said: said(), m0, now: mw() }));
+        return ok ? 1 : 0;
+      } finally { J.timeView('steady'); }
+    },
+  },
+  {
+    name: 'A servo’s lock on the bench: the laser and its photodetector where the loop ends, one reading, and the lock played by Follow › Servo lock with the scope in step',
+    why: 'a 1 mW laser held to 0.4 mW by a servo on its power input, 20 ms of loop: the switch is there with no other drive; the readout has 0.4 mW and no “drives at rest”; Play goes to Slow motion on the lock, 1 s = 2.5 ms, the light at each look the run’s at that moment, to 0.001 mW; Pause holds it; the scope’s trace is the run’s; and with Loop on Open the detector reads 1 mW and there is no switch',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const doc = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), sw = () => doc.querySelector('.rt-viewswitch'), w = (a, i, b, j) => ({ a: [a, i], b: [b, j], wire: true });
+      try {
+        J.load({ format: 'jekray', version: 1, name: 't', light: { rays: false, envelope: true, field: false, scale: 'lin' }, elements: [
+          { type: 'source', id: 'L', name: 'Laser', x: -100, y: 0, angle: 0, gauss: true, w0: 1, z0: 50, wavelength: 1064, pol: 's', power: 1, ext: true, modk: 100 },
+          { type: 'detector', id: 'P', name: 'PD', x: 100, y: 0, angle: 180, length: 10, material: 'custom', resp: 1, gain: 1000, bandwidth: 1000 },
+          { type: 'elec', kind: 'servo', id: 'S', name: 'Servo', x: 0, y: 60, angle: 0, sign: -1, sp: 0.4, ilim: 10, bw: 1e8, kp: 0.5, ki: 600, tsim: 0.02, ton: 0.002 },
+          { type: 'elec', kind: 'scope', id: 'O', name: 'Scope', x: 60, y: 120, angle: 0 }], fibres: [w('P', 0, 'S', 0), w('S', 2, 'L', 0), w('P', 0, 'O', 0), w('S', 2, 'O', 1)] });
+        J.select('PD'); await wait(200);
+        const mw = () => J.detector('PD').mw, near = (a, b) => Math.abs(a - b) < 2e-3, text = doc.getElementById('panel').textContent;
+        const held = near(mw(), 0.4) && !/drives at rest/.test(text) && /The servo’s loop is closed/.test(text) && !sw().hidden;
+        sw().querySelector('.play').click(); await wait(150);
+        const sel = sw().querySelector('select'), said = sw().querySelector('.said').textContent, named = J.timeNow().view === 'slow' && sel.value === 'lock' && /^Servo lock, 20 ms$/.test(sel.selectedOptions[0].textContent) && /1 s = 2\.5 ms/.test(said);
+        // (the light at each look: 1 mW and what the servo's output takes from it, somewhere between the run's moments at the last look and this)
+        const run = J.elec.scope('Scope')[1].v, n = run.length - 1, ix = T => T / 0.02 * n, off = []; let was = 0, looks = 0, ran = 0; const t0 = performance.now();
+        while (performance.now() - t0 < 3500) {
+          await wait(60); const v = mw(), T = J.timeNow().at;
+          if (T > was) { const part = [...run.slice(Math.floor(ix(was)), Math.ceil(ix(T)) + 1)].map(x => 1 + x); looks++; ran += T - was; if (v < Math.min(...part) - 1e-3 || v > Math.max(...part) + 1e-3) off.push([T, v, Math.min(...part), Math.max(...part)]); }
+          was = T;
+        }
+        const moved = !off.length && looks >= 4 && ran > 0.005;
+        sw().querySelector('.play').click(); await wait(100); const p = mw(); await wait(300); const paused = mw() === p && J.timeNow().held;
+        const T = J.elec.scope('Scope'), scope = T[0] && Math.abs(T[0].v[0] - 1) < 2e-3 && Math.abs(T[0].v[T[0].v.length - 1] - 0.4) < 2e-3;
+        J.timeView('steady'); await wait(100); const back = near(mw(), 0.4);
+        J.set('Servo', { lock: 'off' }); await wait(300); const open = near(mw(), 1) && sw().hidden;
+        const ok = held && named && moved && paused && scope && back && open;
+        if (!ok) console.warn('servo lock', JSON.stringify({ held, named, moved, paused, scope, back, open, off: off.slice(0, 5), looks, ran, p, said, now: mw(), text: text.slice(0, 600) }));
         return ok ? 1 : 0;
       } finally { J.timeView('steady'); }
     },
@@ -22780,7 +22815,7 @@ const TESTS = [
       J.byName('Lens 0').sweeps = { y: { min: -0.2, max: 0.2, freq: 0.5, phase: 0, wave: 'triangle', steps: 24 } }; J.sweepPlay('Lens 0', 'y');
       const many = await watch(() => /step ([2-9]|\d\d) of/.test(bar())), first = many.filter(t => /step 1 of 24/.test(t)); J.sweepPause();
       const ok = counts(one).length >= 2 && up.length >= 2 && up.every((v, i) => !i || v >= up[i - 1]) && counts(first).length >= 1 && !first.some(t => /step 1 of 24 0%/.test(t));
-      if (!ok) console.log('the bar: one field: ' + JSON.stringify(one) + '; a sweep: ' + JSON.stringify(many));
+      if (!ok) console.warn('the bar: one field: ' + JSON.stringify(one) + '; a sweep: ' + JSON.stringify(many));
       return ok ? 1 : 0;
     }),
   },
@@ -24694,6 +24729,6 @@ document.getElementById('rig').addEventListener('load', () => { if (!rigReloadin
 </script>
 
 <script src="/jek/assets/js/cart.js?v=20261015b"></script>
-<script src="/jek/assets/js/account.js?v=20261017"></script>
+<script src="/jek/assets/js/account.js?v=20261227"></script>
 </body>
 </html>

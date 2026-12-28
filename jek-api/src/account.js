@@ -14,6 +14,7 @@
 import { deleteKeys, fileKeys } from './files.js';
 import { stripe } from './billing.js';
 import { removeAll as removeLinks } from './links.js';
+import { forgetStatements } from './partners.js';
 import { syncSeats } from './teams.js';
 import { ApiError, now } from './util.js';
 
@@ -74,6 +75,7 @@ export async function deleteAccount(req, env, user) {
   if (av && av.avatar_key) await env.BENCHES.delete(av.avatar_key);
   const del = (sql, ...args) => env.DB.prepare(sql).bind(...args);
   await env.DB.batch([
+    ...forgetStatements(env, user.id, ids),
     // benches, versions, folders, members, invitations, the subscription and activity go with each workspace
     ...ids.flatMap((ws) => [
       del('DELETE FROM benches WHERE workspace_id = ?', ws),

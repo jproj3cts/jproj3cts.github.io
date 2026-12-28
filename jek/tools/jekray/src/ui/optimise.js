@@ -235,11 +235,9 @@ export function partHeadline(el) {
   if (sr && sr.pending) return 'Its light is being worked out\u2026';
   if (sr && sr.off && !sr.steady) return 'Its light through the drives is not worked out: ' + sr.off;
   if (el.type === 'fibre' && facePending(el)) return 'Its light is being worked out\u2026';
-  // (held by a servo's loop: what it reads with that closed, which is what its wire carries; with the drives at rest it is
-  // in the Readout, named so)
+  // (held by a servo's loop: read where that leaves the bench)
   const loop = el.type === 'detector' ? loopReading(el) : null;
-  if (loop && (!loop.pending || loop.old)) return t('lmw', loop.mw) + ' on it' + (el.diode ? '' : ' \u00b7 ' + t('lvolt', loop.V) + ' V out') + ', the servo\u2019s loop closed';
-  if (el.type === 'detector') { const mw = v('dmw'), V = v('dvolt'); return mw === null ? 'No light on it' : t('dmw', mw) + ' on it' + (sr.steady ? ', mean' : '') + countedFrom(countedRays(el)) + (V !== null ? ' \u00b7 ' + t('dvolt', V) + ' V out' : '') + (loop ? ', the servo\u2019s drives at rest' : ''); }
+  if (el.type === 'detector') { const mw = v('dmw'), V = v('dvolt'); return mw === null ? 'No light on it' : t('dmw', mw) + ' on it' + (sr.steady ? ', mean' : '') + countedFrom(countedRays(el)) + (V !== null ? ' \u00b7 ' + t('dvolt', V) + ' V out' : '') + (!loop ? '' : loop.pending && !loop.old ? ', the servo\u2019s loop being worked out' : ', the servo\u2019s loop closed'); }
   if (el.type === 'ccd') { const m = v('cmax'), w = v('cmw'); return !(w > 0) ? 'No light on its pixels' : 'Highest count ' + t('cmax', m) + ' \u00b7 ' + t('cmw', w) + ' on its pixels'; }
   if (el.type === 'screen') { const r = v('rms'), p = v('power'); if (r === null) return lightMode() === 'field' ? 'No Gaussian beam reaches it \u00b7 its Diffraction tab reads the field' : 'No light reaches it';
     // (a beam's spot is the ideal lens's: with a lens's aberration it can be many times that)

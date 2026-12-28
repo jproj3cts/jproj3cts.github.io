@@ -41,6 +41,28 @@ QUOTE_FROM = "JEK Systems <quotes@jeksys.net>"
 # verifies its domain for signing part packs (src/packs.js).
 DOH_URL = "https://cloudflare-dns.com/dns-query"
 
+# The partner programme (src/partners.js; README, Turning on the partner programme).
+# "1" opens it; "" closes it to new people, clicks and credit (what is earned is still paid).
+PARTNERS_ON = "1"
+# Per cent of what is received from a partner's subscribers, less tax and card
+# fees, and for how many months of each subscription (0: as long as it is paid).
+# Fixed for each partner when they are approved.
+PARTNER_RATE = "30"
+PARTNER_MONTHS = "12"
+# "hand": the owner is emailed each payout to make from their own bank, with a
+# button to say it is done. "stripe": Stripe Connect sends them, for a fee.
+PARTNER_PAYOUTS = "hand"
+# Days a payment waits, in case it is refunded, before its commission can be paid.
+PARTNER_HOLD_DAYS = "30"
+# In pence: the least that is paid out, and the most Stripe sends in a month to
+# one partner without the owner releasing it.
+PARTNER_MIN_PAYOUT = "2000"
+PARTNER_MAX_PAYOUT = "50000"
+# The id of a Stripe coupon (a percentage) followers get on a monthly plan; "" for none.
+PARTNER_COUPON = ""
+# Countries whose partners take Stripe's recipient service agreement, by comma.
+PARTNER_RECIPIENT_COUNTRIES = ""
+
 # Accounts, sessions, workspaces and bench heads.
 [[d1_databases]]
 binding        = "DB"

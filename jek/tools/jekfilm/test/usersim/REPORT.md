@@ -1,6 +1,6 @@
 # The Coating designer's QA campaign: findings, 27 Dec 2026
 
-**Finished on the branch, not on main** (the owner, 27 Dec 2026: not to main for now). 56 visits and 10 repeats; nine rounds of repairs, each but the last checked by an agent that did not write it; the owner's
+**Finished**, and to main on the owner's yes (28 Dec 2026). 56 visits and 10 repeats; nine rounds of repairs, each but the last checked by an agent that did not write it; the owner's
 eleven decisions built. `FILM-BUGS.md` has 132 entries: what is left is under its rounds. The same ten jobs, first and repeat visit:
 
 | Average mark, of 7 | First | Repeat |

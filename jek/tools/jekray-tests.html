@@ -21369,13 +21369,13 @@ const TESTS = [
   },
   {
     name: 'A sweep and a drive that share no cycle are said to be that, with no mirror named that is not there (TB-76)',
-    why: 'a lens swept at 0.25 Hz, a chopper at 0.37 Hz in Live, the diffracted field on a screen: the message as the sweep plays names a drive on the bench, and no steering mirror (1 when so)',
+    why: 'a lens swept at 0.25 Hz, a laser’s power driven at 0.37 Hz in Live, the diffracted field on a screen: the message as the sweep plays names a drive on the bench, and no steering mirror (1 when so)',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const D = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), said = new Set();
-      J.load({ format: 'jekray', version: 1, light: { rays: false, envelope: false, field: true }, elements: [{ type: 'source', id: 'S', name: 'S', x: -80, y: 0, angle: 0, wavelength: 633, gauss: true, w0: 0.5, popN: 128 }, { type: 'chopper', id: 'C', name: 'C', x: -40, y: 0, angle: 0, freq: 0.3717, slots: 1 },
-        { type: 'lens', id: 'L', name: 'L', x: 0, y: 0, angle: 0, f: 100, sweeps: { x: { min: -5, max: 5, freq: 0.25, phase: 0, wave: 'triangle', steps: 6 } } }, { type: 'screen', id: 'Q', name: 'Q', x: 60, y: 0, angle: 180 }] });
-      const seen = new (rigWin().MutationObserver)(() => { const t = D.body.textContent.match(/[^.]*unrelated rates[^.]*/); if (t) said.add(t[0].slice(-160)); });
+      J.load({ format: 'jekray', version: 1, light: { rays: false, envelope: false, field: true }, elements: [{ type: 'source', id: 'S', name: 'S', x: -80, y: 0, angle: 0, wavelength: 633, gauss: true, w0: 0.5, popN: 128, ext: true, modk: 50 }, { type: 'elec', kind: 'sig', id: 'G', name: 'G', x: -80, y: 60, wave: 'sine', f: 0.3717, amp: 1, offset: 0 },
+        { type: 'lens', id: 'L', name: 'L', x: 0, y: 0, angle: 0, f: 100, sweeps: { x: { min: -5, max: 5, freq: 0.25, phase: 0, wave: 'triangle', steps: 6 } } }, { type: 'screen', id: 'Q', name: 'Q', x: 60, y: 0, angle: 180 }], fibres: [{ a: ['G', 0], b: ['S', 0], wire: true }] });
+      const seen = new (rigWin().MutationObserver)(() => { const q = D.getElementById('toast'), t = q && q.textContent.match(/[^.]*unrelated rates[^.]*/); if (t) said.add(t[0]); });
       try { seen.observe(D.body, { subtree: true, childList: true, characterData: true }); J.select('Q', 'plots'); J.timeView('live'); await wait(200); J.sweepPlay('L', 'x'); await wait(2500); } finally { seen.disconnect(); J.sweepPause(); J.timeView('steady'); }
       const t = [...said].join(' | '), ok = /drive on the bench/.test(t) && !/mirror/.test(t);
       if (!ok) console.warn('unrelated: ' + t);

@@ -3094,6 +3094,25 @@ function planText(w) {
 }
 const money = (pence, cur) => new Intl.NumberFormat('en-GB', { style: 'currency', currency: (cur || 'gbp').toUpperCase(), minimumFractionDigits: pence % 100 ? 2 : 0 }).format(pence / 100);
 let subInterval = 'month';
+/* A partner's link (jeksys.net/r/<name>/<post>) sends a visit here with ?ref=<name>&refpost=<post>. It is kept for the
+   visit, in this tab alone (sessionStorage), and handed to the API when an account is made and at checkout, so the
+   partner is credited and their followers' discount is taken off. { ref, refpost } or null */
+function referral() {
+  try {
+    const q = new URLSearchParams(location.search), ref = q.get('ref') || '';
+    if (/^[a-z0-9_.]{1,30}$/i.test(ref)) sessionStorage.setItem('jek-ref', JSON.stringify({ ref: ref.toLowerCase(), refpost: (q.get('refpost') || '').slice(0, 40) }));
+    return JSON.parse(sessionStorage.getItem('jek-ref') || 'null');
+  } catch (err) { return null; }
+}
+async function referralNote(el) {
+  const r = referral();
+  if (!r) return;
+  let d;
+  try { d = (await api('/v1/referral/' + encodeURIComponent(r.ref))).discount; } catch (err) { return; }
+  if (!d) return;
+  el.textContent = 'You came by @' + r.ref + '\u2019s link: ' + d.percent + '% off ' + (d.months === 1 ? 'your first month' : d.months ? 'your first ' + d.months + ' months' : 'every month') + ' on a monthly plan, taken off as you pay.';
+  el.hidden = false;
+}
 async function showSubscribe() {
   track('subscribe', account ? '' : 'out'); goal('subscribe');
   const dlg = document.getElementById('subDialog'), box = document.getElementById('subPlans');
@@ -3141,7 +3160,9 @@ async function showSubscribe() {
   if (account) licNote.append('Does your university pay for JEKrayPro for everyone? ', uni, '.');
   else licNote.append('Pay now and your account is made from the address you pay with; you are signed in when you come back. Already have an account? ',
     h('button', { type: 'button', class: 'rt-link', onclick: () => { dlg.close(); proSignIn(); } }, 'Sign in'), ' first.');
-  box.replaceChildren(licNote, tabs, h('div', { class: 'rt-subcards' },
+  const refNote = h('p', { class: 'rt-subok', hidden: '' });
+  referralNote(refNote);
+  box.replaceChildren(licNote, refNote, tabs, h('div', { class: 'rt-subcards' },
     card('pro', 'JEKrayPro', 'For anyone: your files in the cloud, with their history, on every device; copies, folders, your own parts and any number of share links.'),
     card('academic', 'Academic', 'The same, at half the price, for students and staff at a university.', { node: acNode, email: ac ? null : acMail, err: acErr }),
     card('team', 'Team', 'For a lab, group or company: one workspace everyone works in, with roles, invitations by email and an activity record. A seat each for the owner, admins and editors, at least three; viewers are free. Each seat has JEKrayPro on their own files too.', { seat: true, go: teamGo })));
@@ -3158,7 +3179,7 @@ async function buyNow(tier, email, btn, errBox) {
     const mine = account && account.workspaces.find(w => w.kind === 'personal');
     try { if (mine) sessionStorage.setItem('jekcheckout', mine.id); } catch (err) { /* the personal workspace is assumed on return */ }
     track('subscribe', 'go.' + tier + (account ? '' : '.out'));
-    const { url } = await api('/v1/billing/checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ plan: tier, interval: subInterval, email: String(email || '').trim(), return: ret.toString() }) });
+    const { url } = await api('/v1/billing/checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ plan: tier, interval: subInterval, email: String(email || '').trim(), return: ret.toString(), ...referral() }) });
     location.href = url;
   } catch (err) {
     const mine = account && account.workspaces.find(w => w.kind === 'personal');
@@ -3174,7 +3195,7 @@ async function startCheckout(ws, tier, btn) {
     try { sessionStorage.setItem('jekcheckout', ws); } catch (err) { /* the personal workspace is assumed on return */ }
     const ret = new URL(location.href); ret.hash = ''; ret.searchParams.delete('jekbilling'); ret.searchParams.delete('jekauth');
     appHooks.keepWork();
-    const { url } = await api('/v1/workspaces/' + ws + '/billing/checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ plan: tier, interval: subInterval, return: ret.toString() }) });
+    const { url } = await api('/v1/workspaces/' + ws + '/billing/checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ plan: tier, interval: subInterval, return: ret.toString(), ...referral() }) });
     location.href = url;
   } catch (err) { acctSay(err.message, true); btn.disabled = false; btn.textContent = was; }
 }
@@ -3765,6 +3786,14 @@ async function loadAccount() {
     orcidWarned = true;
     setTimeout(() => acctSay('Signing in with ORCID ends on ' + shortDate(account.orcid_ends) + ': link Google or Microsoft from the account menu, top right, to keep your account.', true), 1200);
   }
+  // an account just made, by a partner's link: theirs (the API takes it once, for a new account only)
+  try {
+    const r = account && Date.now() - account.user.created_at < 864e5 && referral();
+    if (r && sessionStorage.getItem('jek-ref-sent') !== r.ref) {
+      sessionStorage.setItem('jek-ref-sent', r.ref);
+      api('/v1/me/referral', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ref: r.ref, post: r.refpost }) }).catch(() => sessionStorage.removeItem('jek-ref-sent'));
+    }
+  } catch (err) { /* no storage: at checkout alone */ }
   // an account made in the last half hour: counted once, against where the visit came from
   try {
     if (account && Date.now() - account.user.created_at < 30 * 60e3 && !localStorage.getItem('jek-goal-account')) { localStorage.setItem('jek-goal-account', '1'); goal('account'); }
@@ -3812,6 +3841,7 @@ function accountShown() {
 
 /* the page's wiring for this module: done once, from boot.js, after every module is loaded */
 function wireAccount() {
+  referral();                                             // before anything changes the address
   const gp = document.getElementById('btnGetPro');
   if (gp) gp.addEventListener('click', () => { track('prompt', 'getpro.plans'); showSubscribe(); });
   appHooks.account = () => ({ on: accountsOn(), signedIn: !!account, known: accountKnown });

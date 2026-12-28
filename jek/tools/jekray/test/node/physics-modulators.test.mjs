@@ -62,9 +62,9 @@ test('light caught to and fro through one modulator is split by its first two pa
   const T0 = performance.now(), M = (id, x, refl) => ({ id, type: 'mirror', name: id, x, y: 0, angle: 0, length: 10, R: 0, reflect: refl });
   through([{ ...eom('M', 30e6, 0.6), emode: 'phase' }], [M('A', -30, 70), M('B', 30, 70)]);
   const B = E.TRACE.lastTrace.beams, n = {}; for (const b of B) n[Math.round((b.fo || 0) / 30e6)] = 1;
-  // (a pass makes seven orders either side at this depth, so two make no more than fourteen)
+  // (a pass makes seven orders either side at this depth, so two make no more than fourteen; the count is a guard on cost: about 5800 with the weak sidebands kept, TB-12)
   const top = Math.max(...Object.keys(n).map(Number));
-  assert.ok(top > 4 && top <= 14 && B.length > 200 && B.length < 5000, B.length + ' beams, to order ' + top); assert.ok(performance.now() - T0 < 20000);
+  assert.ok(top > 4 && top <= 14 && B.length > 200 && B.length < 8000, B.length + ' beams, to order ' + top); assert.ok(performance.now() - T0 < 20000);
 });
 test('light worked out in the worker goes no lower than nothing, as on the page', async () => {
   const { opticalJob, opticalLanded } = await import('../../src/engines/elec.js');

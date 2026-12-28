@@ -13,6 +13,7 @@ import { exportAll } from './export.js';
 import * as I from './institutions.js';
 import * as F from './files.js';
 import * as P from './parts.js';
+import * as R from './partners.js';
 import * as L from './links.js';
 import * as K from './packs.js';
 import * as T from './teams.js';
@@ -220,6 +221,24 @@ const router = new Router()
     json(await switchInterval(req, env, await requireUser(req, env, ctx), w)),
   )
   // JEK Systems' own operations: a bearer token, never a browser (scripts/institutions.mjs)
+  // partners: their links, their page, and the owner's say
+  .on('GET', '/r/:handle', async (req, env, ctx, { handle }) => R.follow(req, env, handle, ''))
+  .on('GET', '/r/:handle/:post', async (req, env, ctx, { handle, post }) => R.follow(req, env, handle, post))
+  .on('GET', '/v1/partners/programme', async (req, env) => json(await R.programmeInfo(env)))
+  .on('GET', '/v1/referral/:handle', async (req, env, ctx, { handle }) => json(await R.referralInfo(env, handle)))
+  .on('POST', '/v1/me/referral', async (req, env, ctx) => json(await R.setReferral(req, env, await requireUser(req, env, ctx))))
+  .on('GET', '/v1/partner', async (req, env, ctx) => json(await R.mine(env, await requireUser(req, env, ctx))))
+  .on('POST', '/v1/partner', async (req, env, ctx) => json(await R.apply(req, env, await requireUser(req, env, ctx)), 201))
+  .on('DELETE', '/v1/partner', async (req, env, ctx) => json(await R.leave(env, await requireUser(req, env, ctx))))
+  .on('GET', '/v1/partner/stats', async (req, env, ctx) => json(await R.stats(req, env, await requireUser(req, env, ctx))))
+  .on('POST', '/v1/partner/bank', async (req, env, ctx) => json(await R.bank(req, env, await requireUser(req, env, ctx))))
+  .on('POST', '/v1/partner/stripe', async (req, env, ctx) => json(await R.stripePage(env, await requireUser(req, env, ctx))))
+  .on('GET', '/partners/decide/:id/:token', async (req, env, ctx, { id, token }) => R.decide(req, env, id, token))
+  .on('POST', '/partners/decide/:id/:token', async (req, env, ctx, { id, token }) => R.decide(req, env, id, token), { anyOrigin: true })
+  .on('GET', '/partners/paid/:id/:token', async (req, env, ctx, { id, token }) => R.paid(req, env, id, token))
+  .on('POST', '/partners/paid/:id/:token', async (req, env, ctx, { id, token }) => R.paid(req, env, id, token), { anyOrigin: true })
+  .on('GET', '/ops/partners', async (req, env) => json(await R.opsList(req, env)), { anyOrigin: true })
+  .on('POST', '/ops/partners', async (req, env) => json(await R.opsDo(req, env)), { anyOrigin: true })
   .on('GET', '/ops/institutions', async (req, env) => json(await I.opsList(req, env)), { anyOrigin: true })
   .on('POST', '/ops/institutions', async (req, env) => json(await I.opsCreate(req, env), 201), { anyOrigin: true })
   .on('GET', '/ops/institutions/:id', async (req, env, ctx, { id }) => json(await I.opsGet(req, env, id)), { anyOrigin: true })
@@ -265,6 +284,7 @@ export default {
     ctx.waitUntil(B.purgeLeases(env));
     ctx.waitUntil(purgeExpired(env));
     ctx.waitUntil(purgeOrcid(env));
+    ctx.waitUntil(R.partnersDaily(env));
   },
   async fetch(req, env) {
     if (req.method === 'OPTIONS') return preflight(req, env);

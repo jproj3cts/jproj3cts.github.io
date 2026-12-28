@@ -38852,6 +38852,9 @@ function beatMm(L) {
    drives them), and the engine takes every moment's instead (wholeBeams), which only it need work out: elsewhere
    the mark tells the light's key */
 let shownMemo = { B: null, T: null, hz: 0, sig: '', out: null, turned: false }, wholeMemo = { of: null, out: null };
+// (marked so and otherwise the trace's own, beam for beam: which trace's, for what is kept by it)
+const asTraced = new WeakMap();
+const tracedOf = L => asTraced.get(L) || L;
 function shownBeams() {
   const B = lastTrace && lastTrace.beams, T = viewTime();
   if (!B || steadyBusy()) return B;
@@ -38860,7 +38863,7 @@ function shownBeams() {
   if (shownMemo.B !== B || shownMemo.T !== T || shownMemo.hz !== slowHz() || shownMemo.sig !== sig) {
     let out = atMoment(B, T);
     const turned = out !== B;
-    if (sig) out = Object.assign(out.slice(), { mean: sig });
+    if (sig) { out = Object.assign(out.slice(), { mean: sig }); if (!turned) asTraced.set(out, B); }
     shownMemo = { B, T, hz: slowHz(), sig, out, turned };
   }
   return shownMemo.out;
@@ -39701,6 +39704,13 @@ function loopTake(o) { if (o) keepLoop(ownCounts() + o.said, o.R); }
 /* (a step is not shown by an answer of another bench, as the page shows its own bench meanwhile: worked out there) */
 function loopStep() { if (LS.told && LS.told.old) LS.told = null; }
 function loopTold(q) { LS.told = q ? Object.assign({ key: q.rest ? '' : ELEC_IN.loopKey() }, q) : null; }
+/* what read makes of the bench's light with the answer just worked out here standing on its drives, whatever answer the page
+   said it was showing as it asked (told); the light and that put back after */
+function loopLit(R, read) {
+  const told = LS.told, back = holdTrace();
+  LS.told = null; keepLoop(ELEC_IN.loopKey(), R);
+  try { traceScene(); return read(); } finally { LS.told = told; LS.n++; back(); }
+}
 function keepLoop(lkey, R) { LS.n++; LS.cache.set(lkey, R); if (LS.cache.size > LOOP_KEEP) LS.cache.delete(LS.cache.keys().next().value); }
 /* A new request for the loop drops the one being solved for the bench as it was: right for an edit, but a sweep playing
    changes the bench quicker than a loop is solved, and none would ever be finished. So while one plays, or where the last
@@ -39722,8 +39732,8 @@ function askLoop(lkey) {
     keepLoop(lkey, o.R); LS.gen++; LS.ms = o.R.ms;
     // (the answer the readouts show meanwhile, though the bench may be past it: a sweep's playing leaves each behind)
     if (loopSystem() === Sys) LS.landed = { Sys, R: o.R };
-    // (the drives have moved: the bench is traced with them there)
-    if (!hooks.playing()) traceScene();
+    // (the drives have moved: the bench is traced with them there, by the worker as it solved them)
+    if (!hooks.playing()) { if (o.trace) offerTrace(o.trace.rest, o.trace.T, o.trace.ms, o.trace.V); traceScene(); }
     hooks.answered();
   }).catch(err => { hooks.fwGiveUp(err); if (LS.asked === lkey) LS.asked = null; });
 }
@@ -70629,25 +70639,36 @@ const keySorted = (k, v) => { if (!v || typeof v !== 'object' || Array.isArray(v
 // turn and looks for a field that moves while this stays)
 // asked for several times a frame, and of each of a sweep's steps again as it comes round: the beams part once per trace
 // (popKeyKept: by the beams, so kept while their trace is; for the parts named and written on as they were, cosmeticMark)
+// (kept with its trace, the whole of it as traced; the rest, a screen's share and the drives' mean, for the last trace alone)
+let popBodies = { of: null, mark: '', by: new Map() };
 let popKeyMemo = { beams: null, cfg: '', turn: -1, key: '' };
 const popKeyKept = new WeakMap();
-function popKeyOf(beams, srcs, all = beams) {
+let popKeysWritten = 0;             // how many times beams have been written out so (the tests count them)
+// (the beams themselves written out are most of a megabyte a thousand, and a bench with a cavity on it has five thousand: kept
+// apart from cfg, once a trace, whether they are asked for as the trace has them or marked as seen at their drives' mean.
+// sub: of some of its beams, a screen's, which: their places in it, joined)
+function popKeyOf(beams, srcs, all = beams, sub) {
   if (!beams) return 'untraced';          // (a page drawn before its first trace is back from the worker: no light yet, and no field is this key's)
   const ids = new Set(srcs.map(e => e.id));
   const cfg = (all.mean || '') + accuracyKey() + JSON.stringify(srcs.map(e => [e.id, e.popN, e.popModel, e.coh, e.lineshape, m2Of(e), splitRoot(e).id, lagOf(e), isHigherMode(e) ? [e.tem, e.hm, e.hn, e.lp, e.ll] : 0, e.gauss ? 0 : fanEdge(e)])) + JSON.stringify(project.cavityLock || {});
   // (the last one asked for, until another trace is taken up: this one's, come round again, is read from what was kept)
   const turn = traceCount + traceStoreHits;
   if (popKeyMemo.beams === beams && popKeyMemo.cfg === cfg && popKeyMemo.turn === turn) return popKeyMemo.key;
-  const mark = cosmeticMark(), old = popKeyKept.get(beams), had = old && old.mark === mark ? old : { mark, by: new Map() };
-  if (had !== old) popKeyKept.set(beams, had);
-  if (had.by.has(cfg)) { popKeyMemo = { beams, cfg, turn, key: had.by.get(cfg) }; return popKeyMemo.key; }
+  const of = tracedOf(all), mark = cosmeticMark(), old = popKeyKept.get(of), had = old && old.mark === mark ? old : { mark, by: new Map() };
+  if (had !== old) popKeyKept.set(of, had);
+  const whose = [...ids].join() + '|' + (beams === all ? '' : sub), last = popBodies.of === of && popBodies.mark === mark ? popBodies.by : null, told = (beams === all || sub !== undefined) && (had.by.get(whose) || last && last.get(whose));
+  if (told) { popKeyMemo = { beams, cfg, turn, key: '[' + cfg + ',' + told }; return popKeyMemo.key; }
   // (a beam's parent by its place among these beams, not the whole trace's (all, of which beams may be a part): the same
   // light keeps its key when other sources' beams come before it)
   const mine = beams.filter(b => ids.has(b.src)), at = new Map(mine.map((b, i) => [b, i]));
-  const key = '[' + cfg + ',' + JSON.stringify(mine.map(b =>
+  popKeysWritten++;
+  const body = JSON.stringify(mine.map(b =>
     [b.parent >= 0 && all[b.parent] ? (at.has(all[b.parent]) ? at.get(all[b.parent]) : -2) : b.parent, b.x0, b.y0, b.dx, b.dy, b.len, b.qr, b.qi, b.n, b.nm, b.w, b.colour, b.ev, b.J, b.coh, evElementKey(b.ev), b.z0, b.uz, b.len3, b.d3, b.par, b.fo, !!b.fan, b.cutQ, b.gpl, b.ng]), keySorted) + ']';
-  popKeyMemo = { beams, cfg, turn, key }; if (beams === lastTrace.beams && traceIsBench()) had.by.set(cfg, key);
-  return key;
+  popKeyMemo = { beams, cfg, turn, key: '[' + cfg + ',' + body }; if ((beams === all || sub !== undefined) && of === lastTrace.beams && traceIsBench()) {
+    if (beams === of) had.by.set(whose, body);
+    else { if (!last) popBodies = { of, mark, by: new Map() }; popBodies.by.set(whose, body); }
+  }
+  return popKeyMemo.key;
 }
 
 /* Clear radius a surface offers the beam: its semi-aperture less the decentre, seen
@@ -73476,11 +73497,11 @@ function popScreenPrep(el) {
   if (B.mean) keep.of = el.id;
   const ids = new Set([...keep].map(i => B[i].src));
   const srcs = allSources().filter(e => ids.has(e.id));
-  const kept = [...keep].sort((x, y) => x - y).map(i => B[i]);
+  const places = [...keep].sort((x, y) => x - y), kept = places.map(i => B[i]);
   // (where its face is and how it is turned, not only where the light ends: a screen slid along its own face, or turned about
   // where the light lands, reads the same beams elsewhere on it; and each laser's power, which the figures and a sensor's
   // watts are in)
-  const key = el.id + '|' + readFaceAt(el) + '|' + popKeyOf(kept, srcs, B) + (B.mean ? popKeyOf(B, srcs) : '') + JSON.stringify(srcs.map(e => { const r = splitRoot(e); return [beamOn(e), r.name, sourceMw(r)]; })) + '|mw' + kept.map(b => b.lmw || 0) + (el.trap && el.trap !== 'none' ? '|trap' + JSON.stringify([el.trap, el.trapF, el.trapMat, el.trapR, el.trapRho, el.trapMed, el.trapP, el.trapT, el.trapShape, el.trapLen]) : '');
+  const key = el.id + '|' + readFaceAt(el) + '|' + popKeyOf(kept, srcs, B, places.join()) + (B.mean ? popKeyOf(B, srcs) : '') + JSON.stringify(srcs.map(e => { const r = splitRoot(e); return [beamOn(e), r.name, sourceMw(r)]; })) + '|mw' + kept.map(b => b.lmw || 0) + (el.trap && el.trap !== 'none' ? '|trap' + JSON.stringify([el.trap, el.trapF, el.trapMat, el.trapR, el.trapRho, el.trapMed, el.trapP, el.trapT, el.trapShape, el.trapLen]) : '');
   return { keep, srcs, key, beams: B };
 }
 
@@ -75713,8 +75734,8 @@ function particlePrep(el) {
   for (let { i } of near) while (i >= 0 && !keep.has(i)) { keep.add(i); i = B[i].parent; }
   const ids = new Set([...keep].map(i => B[i].src));
   const srcs = allSources().filter(e => ids.has(e.id));
-  const kept = [...keep].sort((x, y) => x - y).map(i => B[i]);
-  const key = el.id + '|' + [el.x, el.y, el.z] + '|' + popKeyOf(kept, srcs, B) + JSON.stringify(srcs.map(e => [e.popModel, beamOn(e)])) + JSON.stringify(project.cavityLock || {})
+  const places = [...keep].sort((x, y) => x - y), kept = places.map(i => B[i]);
+  const key = el.id + '|' + [el.x, el.y, el.z] + '|' + popKeyOf(kept, srcs, B, places.join()) + JSON.stringify(srcs.map(e => [e.popModel, beamOn(e)])) + JSON.stringify(project.cavityLock || {})
     + '|trap' + JSON.stringify([el.trap, el.trapMat, el.trapR, el.trapMed, ...(el.trapMed === 'air' ? [el.trapP, el.trapT] : []), el.trapShape, el.trapLen, el.scatDx || 0, el.scatDy || 0, el.scatDz || 0])
     // (not its density, nor its temperature and pressure unless it is in air, whose index they set: no light depends on them)
     + '|mw' + kept.map(b => b.lmw || 0);       // (the answer is in watts and kelvin, so the light's power is part of what it is for)
@@ -97975,7 +97996,9 @@ function workerMain() {
         out = J ? { key: detFieldKey(J, el), r: detectorField(el, popRun(J.beams, J.srcs, { keep: J.keep })) } : null;
       } else if (kind === 'loop') {
         // a servo round the light, solved in time (engines/loop.js)
-        out = { R: loopRun() };
+        // (with the bench's light where it leaves the drives, which the page would otherwise trace for itself as the answer lands)
+        const R = loopRun();
+        out = { R, trace: R.acts.length ? loopLit(R, () => stepTrace([])) : null };
       } else if (kind === 'face') {
         // a fibre tip's, a horn's or a spectrometer's arriving field (engines/pd-cavity.js faceFieldResult)
         const el = getEl(args.id);

@@ -6,7 +6,7 @@ import { ATOM_ISO } from '../core/cells.js';
 import { project } from '../state/project.js';
 import { CLOCK, LOCK_ID, viewTime } from '../state/clock.js';
 import { getEl, lightMode } from '../state/elements.js';
-import { holdTrace, inOrder, traceScene } from './trace.js';
+import { holdTrace, inOrder, offerTrace, traceScene } from './trace.js';
 import { findCavities } from './cavity.js';
 import { throughCavity, viaCavity } from './pd-cavity.js';
 import { QPD_CH, detectorReading } from './fibre-face.js';
@@ -580,6 +580,13 @@ export function loopTake(o) { if (o) keepLoop(ownCounts() + o.said, o.R); }
 /* (a step is not shown by an answer of another bench, as the page shows its own bench meanwhile: worked out there) */
 export function loopStep() { if (LS.told && LS.told.old) LS.told = null; }
 export function loopTold(q) { LS.told = q ? Object.assign({ key: q.rest ? '' : ELEC_IN.loopKey() }, q) : null; }
+/* what read makes of the bench's light with the answer just worked out here standing on its drives, whatever answer the page
+   said it was showing as it asked (told); the light and that put back after */
+export function loopLit(R, read) {
+  const told = LS.told, back = holdTrace();
+  LS.told = null; keepLoop(ELEC_IN.loopKey(), R);
+  try { traceScene(); return read(); } finally { LS.told = told; LS.n++; back(); }
+}
 function keepLoop(lkey, R) { LS.n++; LS.cache.set(lkey, R); if (LS.cache.size > LOOP_KEEP) LS.cache.delete(LS.cache.keys().next().value); }
 /* A new request for the loop drops the one being solved for the bench as it was: right for an edit, but a sweep playing
    changes the bench quicker than a loop is solved, and none would ever be finished. So while one plays, or where the last
@@ -601,8 +608,8 @@ function askLoop(lkey) {
     keepLoop(lkey, o.R); LS.gen++; LS.ms = o.R.ms;
     // (the answer the readouts show meanwhile, though the bench may be past it: a sweep's playing leaves each behind)
     if (loopSystem() === Sys) LS.landed = { Sys, R: o.R };
-    // (the drives have moved: the bench is traced with them there)
-    if (!hooks.playing()) traceScene();
+    // (the drives have moved: the bench is traced with them there, by the worker as it solved them)
+    if (!hooks.playing()) { if (o.trace) offerTrace(o.trace.rest, o.trace.T, o.trace.ms, o.trace.V); traceScene(); }
     hooks.answered();
   }).catch(err => { hooks.fwGiveUp(err); if (LS.asked === lkey) LS.asked = null; });
 }

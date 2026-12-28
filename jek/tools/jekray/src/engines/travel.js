@@ -127,6 +127,9 @@ export function beatMm(L) {
    drives them), and the engine takes every moment's instead (wholeBeams), which only it need work out: elsewhere
    the mark tells the light's key */
 let shownMemo = { B: null, T: null, hz: 0, sig: '', out: null, turned: false }, wholeMemo = { of: null, out: null };
+// (marked so and otherwise the trace's own, beam for beam: which trace's, for what is kept by it)
+const asTraced = new WeakMap();
+export const tracedOf = L => asTraced.get(L) || L;
 export function shownBeams() {
   const B = lastTrace && lastTrace.beams, T = viewTime();
   if (!B || steadyBusy()) return B;
@@ -135,7 +138,7 @@ export function shownBeams() {
   if (shownMemo.B !== B || shownMemo.T !== T || shownMemo.hz !== slowHz() || shownMemo.sig !== sig) {
     let out = atMoment(B, T);
     const turned = out !== B;
-    if (sig) out = Object.assign(out.slice(), { mean: sig });
+    if (sig) { out = Object.assign(out.slice(), { mean: sig }); if (!turned) asTraced.set(out, B); }
     shownMemo = { B, T, hz: slowHz(), sig, out, turned };
   }
   return shownMemo.out;

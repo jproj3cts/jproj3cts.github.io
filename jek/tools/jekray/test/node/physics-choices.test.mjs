@@ -179,8 +179,9 @@ test('a part no light reaches says where the light ends', () => {
   for (const m of Object.keys(LIGHT)) for (const d of D) {
     for (const [name, part] of ways) {
       load([SRC, { id: 'W', ...part }, d], m);
-      assert.equal(darkLine(byId(d.id)), 'The light ends at ' + name, m + ', ' + d.type + ', ' + name);
-      assert.match(partHeadline(byId(d.id)), /^The light ends at /);
+      const says = d.type === 'detector' ? 'No beam reaches it' : 'The light ends at ' + name;      // (the owner's words for a dark photodiode, TB-75)
+      assert.equal(darkLine(byId(d.id)), says, m + ', ' + d.type + ', ' + name);
+      assert.equal(partHeadline(byId(d.id)), says);
     }
     // off the bench, by way of a mirror: no part to name
     load([SRC, { type: 'mirror', id: 'W', name: 'W', length: 25, reflect: 100, ...P({ angle: 135 }) }, d], m);

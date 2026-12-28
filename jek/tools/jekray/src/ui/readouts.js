@@ -33,6 +33,7 @@ import { beamWasCut, detectorReading, facePending, facesTwisted, fibreMode, notR
 import { glassTakes, netOnShow, tipReading } from '../engines/steady.js';
 import { ampASE, ampGain, netPower, pkey } from '../engines/fibre.js';
 import { fbgBand } from '../core/fbg.js';
+import { drivesAtMean } from './when.js';
 import { ELEC, drivenReading, keyInLook, loopReading, shownReading } from '../engines/elec.js';
 import { osaLines, osaPeak, osaSpan, pdNetMw, pdSignal } from '../engines/detector.js';
 import { PIC_UI } from './pic.js';
@@ -438,7 +439,7 @@ export function updateReadoutsIn(container, el) {
     // (an amplitude modulator's always, as its drive has it now 0% and now most of it: a row that came and went moved all
     // that is under it)
     if (tot < 0.999 || el.emode === 'amplitude') rows.push(['Lost', tot > 1 - 1e-6 ? '0%' : (100 * (1 - tot)).toPrecision(3) + '%']);
-    parts = [rows, el.emode === 'amplitude' ? 'Shares of the power that goes in, at the bias set' + (ELEC.drivesOf(el).length ? ' and where its drive has it.' : '.') : 'Shares of the power that goes in: J\u2099(\u03b2)\u00b2.'];
+    parts = [rows, el.emode === 'amplitude' ? 'Shares of the power that goes in, at the bias set' + (!ELEC.drivesOf(el).length ? '.' : drivesAtMean(el) ? ' and at its drive\u2019s mean. The light\u2019s own mean over the drive\u2019s cycle is another figure.' : ' and where its drive has it.') : 'Shares of the power that goes in: J\u2099(\u03b2)\u00b2.'];
   } else if (el.type === 'grating') {
     // at each wavelength landing on it (none does: each on the bench, met square on), the first eight
     const came = new Map(), f = frame(el);

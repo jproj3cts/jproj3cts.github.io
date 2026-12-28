@@ -6,7 +6,7 @@ import { liveMates, mateSpread, matesCopied, normMates } from '../core/mates.js'
 import { designOne, makeAssembly, splitAssembly } from './assembly.js';
 import { fmtLen } from '../core/format.js';
 import { V, dropParts, extraSel, future, history, nextName, project, selectOne, selectedId, setSuppressed, uid } from '../state/project.js';
-import { makeElement, normElement } from '../state/elements.js';
+import { getEl, makeElement, normElement } from '../state/elements.js';
 import { onTab } from '../state/tabs.js';
 import { lastTrace } from '../engines/trace.js';
 import { shownLight } from '../engines/steady.js';
@@ -226,7 +226,16 @@ export function addElement(kind) {
   selectOne(el.id);
   changed(true);
 }
+/* the wires and fibres from parts copied to parts that are not: left out of the copy, and said so, by the parts they go to */
+export function linksLeft(list) {
+  const ids = new Set(list.map(e => e.id)), left = (project.fibres || []).filter(F => ids.has(F.a[0]) !== ids.has(F.b[0]));
+  if (!left.length) return '';
+  const to = [...new Set(left.map(F => (getEl(ids.has(F.a[0]) ? F.b[0] : F.a[0]) || {}).name).filter(Boolean))], wires = left.filter(F => F.wire).length, fibres = left.length - wires;
+  const count = (n, w) => (n ? [n + ' ' + w + (n > 1 ? 's' : '')] : []), names = to.length > 3 ? [...to.slice(0, 2), to.length - 2 + ' other parts'] : to;
+  return [...count(wires, 'wire'), ...count(fibres, 'fibre')].join(' and ') + ' to ' + names.join(', ').replace(/, ([^,]*)$/, ' and $1') + (left.length > 1 ? ' were' : ' was') + ' not copied';
+}
 export function duplicate(el) {
+  const left = linksLeft([el]);
   checkpoint();
   const c = normElement(JSON.parse(JSON.stringify(el)));
   c.id = uid(); c.name = nextName(el.name.replace(/\s+\d+$/, '')); delete c.group;
@@ -235,6 +244,7 @@ export function duplicate(el) {
   copyStandsClear([c]);
   selectOne(c.id);
   changed(true);
+  if (left) toast(left);
 }
 /* move, turn and remove several at once (locked ones stay) */
 export function moveEls(list, dx, dy) {
@@ -369,7 +379,7 @@ export function pasteClip(clip, at) {
   changed(true);
   return true;
 }
-export function duplicateSel() { const list = selection(); if (list.length) pasteClip(clipOf(list)); }
+export function duplicateSel() { const list = selection(), left = linksLeft(list); if (list.length) pasteClip(clipOf(list)); if (left) toast(left); }
 /* the Edit menu's commands: what their keys do, to the selection on this tab */
 export function editCommand(k) {
   if (LOCKED) return;

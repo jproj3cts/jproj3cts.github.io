@@ -289,7 +289,7 @@ function fillPlay() {
       const across = h('span', { class: 'rt-swunit' });
       const tr = h('tr', { 'data-k': key },
         h('td', null, sweepPlay(el, path, label, true)),
-        h('td', { class: 'rt-swname', title: label + u }, h('b', null, el.name), name, unit ? h('span', { class: 'rt-swunit' }, ' ' + unit) : null, across, tab ? h('span', { class: 'rt-swtab' }, tab) : null),
+        h('td', { class: 'rt-swname', title: label + u }, h('b', null, el.name), name, unit ? across : null, tab ? h('span', { class: 'rt-swtab' }, tab) : null),
         num(el, path, 'min', label + ': from' + u, within('min')), num(el, path, 'max', label + ': to' + u, within('max')), steps,
         h('td', null, wave), num(el, path, 'freq', label + ': frequency (Hz)', { check: v => (v > 0 && v <= 50 ? '' : 'Over 0 and up to 50') }),
         num(el, path, 'phase', label + ': phase (\u00b0)'), h('td', { class: 'rt-swslider' }, at, slider), h('td', { class: 'rt-swacts' }, rec, del));
@@ -303,7 +303,7 @@ function fillPlay() {
       // (the slider, the status and the bar follow the sweep as it plays: syncPanel)
       tr._sync = () => {
         const now = getPath(el, path), wide = unit === 'mm' ? Math.abs(sw.max - sw.min) * 1e6 : 0;
-        sayText(across, wide > 0 && wide < 1000 ? ', ' + +wide.toPrecision(3) + ' nm wide' : '');
+        sayText(across, ' ' + unit + (wide > 0 && wide < 1000 ? ', ' + +wide.toPrecision(3) + ' nm wide' : ''));
         at.textContent = typeof now === 'number' ? fmtStep(now, (sw.max - sw.min) / playStepsOf(sw)) : swNone(path);
         if (document.activeElement !== slider) slider.value = String(Math.round(sweepFrac(el, path) * 1000));
         const r = rendering(), stop = sweepStoppedAt(el, path), slow = swSlow(el, path);

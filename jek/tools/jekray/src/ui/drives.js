@@ -28,6 +28,7 @@ import { midDrag } from '../page/workers.js';
    moment the field was let go for the next place, and never came.) While sweeps play over a field rendered ahead, their
    steps have the drives at the step's time (ui/optimise.js tick). */
 const DRIVE_WAIT_MS = 30000;            // the longest a step waits for its field (one that never comes does not stop the drives)
+export let stepsTaken = 0;               // (the drives' own steps with rays and beams, counted for the tests' page: J.work)
 let driving = false, driveNext = 0, driveStep = null, driveSince = 0;
 /* the traces kept for the steps of the drives' cycle let go, as a sweep's are, once the bench is back at rest (paused, they are its) */
 const tracesDrop = () => { if (!playing.size && benchView() === 'steady') dropTraceStore(); };
@@ -62,7 +63,7 @@ function driveTick() {
   const pace = drivePace();
   // (to the nearest of this timer's own turns, 40 ms apart)
   if (playing.size && now - CLOCK.swept < pace - 20) return;
-  CLOCK.at = null; CLOCK.step = clockT;
+  CLOCK.at = null; CLOCK.step = clockT; stepsTaken++;
   // (with a sweep stepping quickly, traced as it is drawn: its next step may come first, and stands for both)
   driveNext = now + pace - 20;
   if (playing.size && now - CLOCK.swept < 250) { requestRender(); return; }

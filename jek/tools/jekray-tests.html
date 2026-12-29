@@ -23683,14 +23683,14 @@ const TESTS = [
   },
   {
     name: 'In Slow motion a zoom draws the moment on show, and a sweep’s step is traced once, not again for the drives (TB-56)',
-    why: '24 modulators, and one driven at 1 Hz with its place swept: between two of the drives’ own steps every picture a zoom, a pan or an open menu made was of a new moment of the clock, and had the whole bench traced again for it; and with a sweep playing the drives had each of its steps traced once more. Counted: pictures drawn over 2 s of asking for one at every frame, and traces in them; the swept part still moves, and the light between its steps too; and the traces a sweep’s pictures take. 1 when all hold.',
+    why: '24 modulators, and one driven at 1 Hz with its place swept: between two of the drives’ own steps every picture a zoom, a pan or an open menu made was of a new moment of the clock, and had the whole bench traced again for it; and with a sweep playing the drives had each of its steps traced once more. Counted: pictures drawn over 2 s of asking for one at every frame, traces in them, and the drives’ own steps (none traced beyond those, however few pictures a slow machine draws between); the swept part still moves, and the light between its steps too; and the traces a sweep’s pictures take. 1 when all hold.',
     want: 1, tol: 0, unit: '',
     run: () => asReader(async ({ J, W, D, wait, raf }) => {
       const p = await (await fetch('jekray/test/usersim/files/driven-24.jekray')).json(); J.load(p); await J.settled(40000);
       const see = v => D.querySelector('.rt-viewswitch [data-view="' + v + '"]').click(), cv = D.getElementById('bench');
-      const over = async (ms, go) => { const a = J.work(), t = W.performance.now(); let i = 0; while (W.performance.now() - t < ms) { if (go) go(i++); await raf(); } const z = J.work(); return { pictures: z.pictures - a.pictures, traces: z.traces - a.traces }; };
+      const over = async (ms, go) => { const a = J.work(), t = W.performance.now(); let i = 0; while (W.performance.now() - t < ms) { if (go) go(i++); await raf(); } const z = J.work(); return { pictures: z.pictures - a.pictures, traces: z.traces - a.traces, steps: z.steps - a.steps }; };
       const pace = v => { const q = D.querySelector('select[aria-label="How long a cycle takes in Slow motion"]'), w = q.value; q.value = v; q.dispatchEvent(new W.Event('change')); return w; };
-      see('slow'); const paced = pace('8'); await wait(800);         // (8 s a cycle: its steps far enough apart that a slow machine draws between them)
+      see('slow'); const paced = pace('8'); await wait(800);         // (8 s a cycle, the longest there is)
       const b = cv.getBoundingClientRect(), zoom = i => cv.dispatchEvent(new W.WheelEvent('wheel', { deltaY: i % 8 < 4 ? -20 : 20, bubbles: true, cancelable: true, clientX: b.left + b.width / 2, clientY: b.top + b.height / 2 }));
       const Z = await over(2000, zoom); pace(paced);
       see('steady'); await J.settled(40000);
@@ -23698,7 +23698,7 @@ const TESTS = [
       m.sweeps = { x: { min: m.x - 2, max: m.x + 2, freq: 2, phase: 0, wave: 'sine' } }; J.load(q); await J.settled(40000);
       see('slow'); await wait(500); D.getElementById('btnPlayAll').click(); await wait(500);
       const places = new Set(); let moves = 0, was = null; const S = await over(2000, () => { const x = J.project().elements.find(e => e.id === m.id).x; places.add(x); if (x !== was) moves++; was = x; }); J.sweepPause(); see('steady'); await J.settled(40000);
-      const ok = Z.traces > 3 && Z.pictures > 1.5 * Z.traces && places.size > 3 && S.traces > 3 && S.traces <= 1.1 * S.pictures + 2 && S.traces > moves;
+      const ok = Z.traces > 3 && Z.traces <= Z.steps + 1 && Z.pictures > Z.traces + 2 && places.size > 3 && S.traces > 3 && S.traces <= 1.1 * S.pictures + 2 && S.traces > moves;
       console.log('zoom in Slow motion ' + JSON.stringify({ Z, S, places: places.size, moves }));
       return ok ? 1 : 0;
     }, { width: 640, height: 400 }),         // (a small window: a slow machine draws it more often than the drives step)
@@ -25136,8 +25136,8 @@ const TESTS = [
     want: 1, tol: 0, unit: '',
     run: async () => {
       const dev = /[?&]dev=1/.test(location.search), wait = ms => new Promise(r => setTimeout(r, ms)), out = {}, KEYS = ['jek-raytracer-welcomed', 'jek-raytracer-session-v1', 'jek-raytracer-snapshots'], was = KEYS.map(k => localStorage.getItem(k)), clear = () => KEYS.forEach(k => localStorage.removeItem(k));
-      const open = async card => {
-        const f = document.createElement('iframe'); f.style.cssText = 'position:absolute;left:-5000px;top:0;width:1200px;height:720px;border:0'; f.src = '/jek/tools/' + (dev ? 'jekray-dev.html' : 'jekray.html') + '?probe=first';
+      const open = async (card, hash = '') => {
+        const f = document.createElement('iframe'); f.style.cssText = 'position:absolute;left:-5000px;top:0;width:1200px;height:720px;border:0'; f.src = '/jek/tools/' + (dev ? 'jekray-dev.html' : 'jekray.html') + '?probe=first' + hash;
         document.body.append(f);
         // (a computer with no graphics card, as these checks run on, stays in 2D: the page is told here that it has one, or not)
         for (let i = 0; i < 2000; i++) { const w = f.contentWindow; if (w && w.location.href !== 'about:blank' && w.HTMLCanvasElement) { const P = w.WebGL2RenderingContext.prototype, own = P.getParameter; P.getParameter = function (k) { return k === 0x9246 ? (card ? 'A graphics card' : 'SwiftShader') : own.call(this, k); }; break; } await wait(2); }
@@ -25147,12 +25147,14 @@ const TESTS = [
       try {
         clear(); f = await open(true); const W = f.contentWindow, $ = id => W.document.getElementById(id), scan = () => (W.JEKray.project().elements.find(e => e.id === 'scan') || {}).angle;
         out.there = await till(() => W.JEKray && $('welcome') && W.JEKray.project().name === 'Laser scanner', 20000);
-        out.three = await till(() => W.JEKray.view3d.on(), 40000);
+        out.three = await till(() => W.JEKray.view3d.on(), 120000);      // (14 s with no graphics card and nothing else running, far more beside another page)
+        if (!out.three) console.log('no 3D', JSON.stringify({ opening: W.JEKray.view3d.opening(), gl: !!W.document.createElement('canvas').getContext('webgl2'), card: W.WebGL2RenderingContext.prototype.getParameter.length }));
         const a = scan(); out.moves = await till(() => Math.abs(scan() - a) > 0.05, 8000);
         out.line = /This laser scanner is live/.test($('welcome').textContent) && $('welcome').querySelectorAll('.rt-btn').length === 2;
         out.folded = $('btnSideTab').getAttribute('aria-pressed') === 'false'; out.kept = KEYS.every(k => localStorage.getItem(k) === null); out.quiet = !W.document.querySelector('dialog[open]');
         $('welcome').querySelector('.rt-btn.primary').click(); await wait(300);
-        out.own = W.JEKray.project().elements.length === 0 && !$('welcome') && $('btnSideTab').getAttribute('aria-pressed') === 'true' && localStorage.getItem(KEYS[0]) === '1';
+        const own = { empty: W.JEKray.project().elements.length === 0, line: !$('welcome'), panel: $('btnSideTab').getAttribute('aria-pressed') === 'true', seen: localStorage.getItem(KEYS[0]) === '1', nobodys: !/Laser scanner/.test(localStorage.getItem(KEYS[2]) || '') };
+        out.own = Object.values(own).every(Boolean); if (!out.own) console.log('own bench', JSON.stringify(own));
         // (opened as the example it is, its lens in its mount: nothing amiss to report)
         W.location.hash = '#demo=laser-scanner'; await till(() => W.JEKray.project().name === 'Laser scanner', 10000); await wait(300);
         out.example = W.JEKray.project().elements.length === 29 && !W.document.querySelector('dialog[open]');
@@ -25165,6 +25167,10 @@ const TESTS = [
         await till(() => V.JEKray && V.JEKray.load && V.JEKray.project() && V.document.getElementById('bench'), 20000);
         V.JEKray.load({ format: 'jekray', version: 1, name: 'Mine', elements: [{ type: 'source', id: 'S', name: 'Laser', x: 0, y: 0, angle: 0, wavelength: 633 }] }); await wait(2500);
         out.mine = V.JEKray.project().name === 'Mine' && V.JEKray.project().elements.length === 1 && !V.JEKray.view3d.on();
+        // (an address that asks for a new bench, or one from the cloud, gets that and no scanner)
+        g.remove(); g = null; await wait(200); clear(); g = await open(true, '#new'); const N = g.contentWindow;
+        await till(() => N.JEKray && N.JEKray.project() && N.JEKray.project().name === 'Untitled bench', 20000); await wait(1500);
+        out.asked = N.JEKray.project().elements.length === 0 && !N.document.getElementById('welcome') && !/Laser scanner/.test(localStorage.getItem(KEYS[2]) || '');
       } finally { for (const q of [f, g]) if (q) q.remove(); await wait(100); KEYS.forEach((k, i) => (was[i] === null ? localStorage.removeItem(k) : localStorage.setItem(k, was[i]))); }
       const ok = Object.values(out).every(Boolean); if (!ok) console.log('first visit', JSON.stringify(out)); return ok ? 1 : 0;
     },

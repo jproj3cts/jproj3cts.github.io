@@ -62,7 +62,7 @@ import { MATE3D_API, wireMate3d } from './mate3d.js';
 import { INST } from './instruments.js';
 import { ELEC_UI } from './elec.js';
 import { takeTyped, wireTyped } from './typed.js';
-import { drivesHeld, drivesPause, drivesPlayAll, drivesPlaying, driveSteps, setView, wireDrives } from './drives.js';
+import { drivesHeld, drivesPause, drivesPlayAll, drivesPlaying, driveSteps, setView, stepsTaken, wireDrives } from './drives.js';
 import { ELEC, MEAN, scopeBand } from '../engines/elec.js';
 import { LOOK } from '../engines/one-look.js';
 import { METRICS, metricRaw, optimise, optimiseMany, scanGen, scanSweep, sensitivity, updateSweepButtons, partHeadline } from './optimise.js';
@@ -241,7 +241,8 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     goal('landing');
     setTimeout(() => openDemo('michelson').then(() => playAll()), 300);
   }
-  else if (!restored && PAGE_MODE === 'ray' && !TEST_MODE && !EMBED && !/[#?&](demo=|tour=|examples|pro\b|ex=|place-optic)/.test(location.hash + '&' + location.search) && firstVisit()) openWelcome();
+  // (an address that asks for something, a cloud bench, a new bench or an example, gets that and no welcome)
+  else if (!restored && PAGE_MODE === 'ray' && !TEST_MODE && !EMBED && !location.hash && !/[?&](demo=|tour=|examples|pro\b|ex=)/.test(location.search) && firstVisit()) openWelcome();
   // the Optics designer: its design open, the page its workspace; a bench: its designs in the cloud that moved on, offered
   if (DESIGNER) opticShow();
   else if (restored && accountsOn()) whenAccount(() => setTimeout(opticOffers, 2500));
@@ -319,7 +320,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     // a look keeps is worked out afresh too, and those that were not the same are named (wrong)
     work(check) {
       if (check !== undefined) { LOOK.check = !!check; LOOK.wrong.length = 0; }
-      return { cuts: keyCuts, openings: openWorked, again: LOOK.hits, made: LOOK.made, wrong: LOOK.wrong.slice(), means: MEAN.traced, traces: traceCount, pictures: drawCount, keyRight: keyRight() };
+      return { cuts: keyCuts, openings: openWorked, again: LOOK.hits, made: LOOK.made, wrong: LOOK.wrong.slice(), means: MEAN.traced, traces: traceCount, pictures: drawCount, steps: stepsTaken, keyRight: keyRight() };
     },
     // (tests) the value a sweep is at on step i of n of its cycle
     sweepStepValue(name, path, i, n) { const sw = this.byName(name).sweeps[path]; return stepValue(sw, i, n, 1 / sw.freq); },

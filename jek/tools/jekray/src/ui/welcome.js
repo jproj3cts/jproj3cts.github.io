@@ -7,6 +7,7 @@ import { benchOpened, benchOpening } from './opening.js';
 import { nameInput, startNewBench } from './tours.js';
 import { panelClosed, phoneSheet, renderPanel, setPanelClosed } from './panel.js';
 import { requestRender } from './render.js';
+import { benchNobodys } from '../io/autosave.js';
 import { motionOn } from './motion.js';
 import { playAll } from './sweeps.js';
 import { V3D, noCard } from './view3d.js';
@@ -42,7 +43,7 @@ export async function openWelcome() {
     const res = await fetch('demos/laser-scanner.jekray'); if (!res.ok) throw new Error('not fetched');
     const data = await res.json();
     if (project !== blank) return;                         // (another bench opened meanwhile: that one stays)
-    loadProject(data); setHistory([]); setFuture([]); nameInput.value = project.name;
+    loadProject(data); setHistory([]); setFuture([]); nameInput.value = project.name; benchNobodys();
     live = true;
   } catch (err) { /* the bench that was here comes back: the first example, still */ }
   finally { benchOpened(); }

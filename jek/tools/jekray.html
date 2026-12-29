@@ -34156,6 +34156,7 @@ function sweepAudit(opts = {}) {
    moment the field was let go for the next place, and never came.) While sweeps play over a field rendered ahead, their
    steps have the drives at the step's time (ui/optimise.js tick). */
 const DRIVE_WAIT_MS = 30000;            // the longest a step waits for its field (one that never comes does not stop the drives)
+let stepsTaken = 0;               // (the drives' own steps with rays and beams, counted for the tests' page: J.work)
 let driving = false, driveNext = 0, driveStep = null, driveSince = 0;
 /* the traces kept for the steps of the drives' cycle let go, as a sweep's are, once the bench is back at rest (paused, they are its) */
 const tracesDrop = () => { if (!playing.size && benchView() === 'steady') dropTraceStore(); };
@@ -34190,7 +34191,7 @@ function driveTick() {
   const pace = drivePace();
   // (to the nearest of this timer's own turns, 40 ms apart)
   if (playing.size && now - CLOCK.swept < pace - 20) return;
-  CLOCK.at = null; CLOCK.step = clockT;
+  CLOCK.at = null; CLOCK.step = clockT; stepsTaken++;
   // (with a sweep stepping quickly, traced as it is drawn: its next step may come first, and stands for both)
   driveNext = now + pace - 20;
   if (playing.size && now - CLOCK.swept < 250) { requestRender(); return; }
@@ -97685,7 +97686,10 @@ const keeper = benchKeeper({
   may: () => !TEST_MODE && !EMBED && !!project && keepHere(), parts: d => (d.elements || []).length, unsaved: () => unsaved, swept: () => sweepsBegan(),
 });
 /* a copy of the bench just before something replaces it */
-const keepSnapshot = why => keeper.keep(why);
+const keepSnapshot = why => (project && project === nobodys && !history.length && !unsaved ? undefined : keeper.keep(why));
+/* the first visit's bench is nobody's work: not kept while nothing on it has been changed (ui/welcome.js) */
+let nobodys = null;
+function benchNobodys() { nobodys = project; }
 /* the bench as the autosave has it, with the cloud link it has now */
 const autosaveText = () => keeper.text();
 /* the cloud bench an autosave is a copy of, read from its start: an id, null for none, undefined for an autosave from
@@ -98025,7 +98029,7 @@ async function openWelcome() {
     const res = await fetch('demos/laser-scanner.jekray'); if (!res.ok) throw new Error('not fetched');
     const data = await res.json();
     if (project !== blank) return;                         // (another bench opened meanwhile: that one stays)
-    loadProject(data); setHistory([]); setFuture([]); nameInput.value = project.name;
+    loadProject(data); setHistory([]); setFuture([]); nameInput.value = project.name; benchNobodys();
     live = true;
   } catch (err) { /* the bench that was here comes back: the first example, still */ }
   finally { benchOpened(); }
@@ -104221,7 +104225,8 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     goal('landing');
     setTimeout(() => openDemo('michelson').then(() => playAll()), 300);
   }
-  else if (!restored && PAGE_MODE === 'ray' && !TEST_MODE && !EMBED && !/[#?&](demo=|tour=|examples|pro\b|ex=|place-optic)/.test(location.hash + '&' + location.search) && firstVisit()) openWelcome();
+  // (an address that asks for something, a cloud bench, a new bench or an example, gets that and no welcome)
+  else if (!restored && PAGE_MODE === 'ray' && !TEST_MODE && !EMBED && !location.hash && !/[?&](demo=|tour=|examples|pro\b|ex=)/.test(location.search) && firstVisit()) openWelcome();
   // the Optics designer: its design open, the page its workspace; a bench: its designs in the cloud that moved on, offered
   if (DESIGNER) opticShow();
   else if (restored && accountsOn()) whenAccount(() => setTimeout(opticOffers, 2500));
@@ -104299,7 +104304,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     // a look keeps is worked out afresh too, and those that were not the same are named (wrong)
     work(check) {
       if (check !== undefined) { LOOK.check = !!check; LOOK.wrong.length = 0; }
-      return { cuts: keyCuts, openings: openWorked, again: LOOK.hits, made: LOOK.made, wrong: LOOK.wrong.slice(), means: MEAN.traced, traces: traceCount, pictures: drawCount, keyRight: keyRight() };
+      return { cuts: keyCuts, openings: openWorked, again: LOOK.hits, made: LOOK.made, wrong: LOOK.wrong.slice(), means: MEAN.traced, traces: traceCount, pictures: drawCount, steps: stepsTaken, keyRight: keyRight() };
     },
     // (tests) the value a sweep is at on step i of n of its cycle
     sweepStepValue(name, path, i, n) { const sw = this.byName(name).sweeps[path]; return stepValue(sw, i, n, 1 / sw.freq); },

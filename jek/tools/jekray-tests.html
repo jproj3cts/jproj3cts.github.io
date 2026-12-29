@@ -25136,8 +25136,8 @@ const TESTS = [
     want: 1, tol: 0, unit: '',
     run: async () => {
       const dev = /[?&]dev=1/.test(location.search), wait = ms => new Promise(r => setTimeout(r, ms)), out = {}, KEYS = ['jek-raytracer-welcomed', 'jek-raytracer-session-v1', 'jek-raytracer-snapshots'], was = KEYS.map(k => localStorage.getItem(k)), clear = () => KEYS.forEach(k => localStorage.removeItem(k));
-      const open = async (card, hash = '') => {
-        const f = document.createElement('iframe'); f.style.cssText = 'position:absolute;left:-5000px;top:0;width:1200px;height:720px;border:0'; f.src = '/jek/tools/' + (dev ? 'jekray-dev.html' : 'jekray.html') + '?probe=first' + hash;
+      const open = async (card, hash = '', size = '') => {
+        const f = document.createElement('iframe'); f.style.cssText = 'position:absolute;left:-5000px;top:0;width:' + (size || '1200px') + ';height:' + (size || '720px') + ';border:0'; f.src = '/jek/tools/' + (dev ? 'jekray-dev.html' : 'jekray.html') + '?probe=first' + hash;
         document.body.append(f);
         // (a computer with no graphics card, as these checks run on, stays in 2D: the page is told here that it has one, or not)
         for (let i = 0; i < 2000; i++) { const w = f.contentWindow; if (w && w.location.href !== 'about:blank' && w.HTMLCanvasElement) { const P = w.WebGL2RenderingContext.prototype, own = P.getParameter; P.getParameter = function (k) { return k === 0x9246 ? (card ? 'A graphics card' : 'SwiftShader') : own.call(this, k); }; break; } await wait(2); }
@@ -25146,7 +25146,7 @@ const TESTS = [
       let f, g;
       try {
         clear(); f = await open(true); const W = f.contentWindow, $ = id => W.document.getElementById(id), scan = () => (W.JEKray.project().elements.find(e => e.id === 'scan') || {}).angle;
-        out.there = await till(() => W.JEKray && $('welcome') && W.JEKray.project().name === 'Laser scanner', 20000);
+        out.there = await till(() => W.JEKray && $('welcome') && W.JEKray.project().name === 'Laser scanner', 60000);      // (over 20 s on a machine busy with another page)
         out.three = await till(() => W.JEKray.view3d.on(), 120000);      // (14 s with no graphics card and nothing else running, far more beside another page)
         if (!out.three) console.log('no 3D', JSON.stringify({ opening: W.JEKray.view3d.opening(), gl: !!W.document.createElement('canvas').getContext('webgl2'), card: W.WebGL2RenderingContext.prototype.getParameter.length }));
         const a = scan(); out.moves = await till(() => Math.abs(scan() - a) > 0.05, 8000);
@@ -25167,6 +25167,12 @@ const TESTS = [
         await till(() => V.JEKray && V.JEKray.load && V.JEKray.project() && V.document.getElementById('bench'), 20000);
         V.JEKray.load({ format: 'jekray', version: 1, name: 'Mine', elements: [{ type: 'source', id: 'S', name: 'Laser', x: 0, y: 0, angle: 0, wavelength: 633 }] }); await wait(2500);
         out.mine = V.JEKray.project().name === 'Mine' && V.JEKray.project().elements.length === 1 && !V.JEKray.view3d.on();
+        // (a frame with no size as the page loads, as a slow browser lays one out: it passed for a phone, and one's own bench came without its panel)
+        g.remove(); g = null; await wait(200); clear(); g = await open(false, '', '0px'); const Z = g.contentWindow, z = id => Z.document.getElementById(id);
+        await till(() => Z.JEKray && Z.JEKray.project && Z.JEKray.project(), 60000); g.style.width = '1200px'; g.style.height = '720px';
+        await till(() => z('welcome') && Z.JEKray.project().name === 'Laser scanner', 60000); await wait(300);
+        if (z('welcome')) z('welcome').querySelector('.rt-btn.primary').click(); await wait(300);
+        out.panel = z('btnSideTab').getAttribute('aria-pressed') === 'true' && !Z.JEKray.project().elements.length;
         // (an address that asks for a new bench, or one from the cloud, gets that and no scanner)
         g.remove(); g = null; await wait(200); clear(); g = await open(true, '#new'); const N = g.contentWindow;
         await till(() => N.JEKray && N.JEKray.project() && N.JEKray.project().name === 'Untitled bench', 20000); await wait(1500);

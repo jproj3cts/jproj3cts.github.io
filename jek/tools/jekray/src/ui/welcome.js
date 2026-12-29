@@ -51,14 +51,15 @@ export async function openWelcome() {
   const folded = !phoneSheet() && !panelClosed;
   if (folded) setPanelClosed(true);
   renderPanel(); requestRender();
-  welcomeStrip(live, folded);
+  welcomeStrip(live);
   if (!live) return;
   // (it moves in 2D at once, while the 3D view is fetched; still for someone whose computer asks for less motion)
   if (motionOn()) playAll();
   if (welcome3d()) await V3D.api.set(true);
 }
-function welcomeStrip(live, folded) {
-  const own = () => { hideWelcome(); if (folded) setPanelClosed(false); startNewBench(); };
+function welcomeStrip(live) {
+  // (the window as it is now, not as it was when the page loaded: one that had no size yet passed for a phone's, and the panel stayed away)
+  const own = () => { hideWelcome(); if (!phoneSheet()) setPanelClosed(false); startNewBench(); };
   const phone = phoneSheet(), mail = phone && h('button', { class: 'rt-link', type: 'button', onclick: () => { const f = remindForm(); mail.replaceWith(f); f.querySelector('input').focus(); } }, 'Email me a link for my computer');
   document.getElementById('stage').append(h('div', { class: 'rt-welcome rt-wstrip', id: 'welcome', role: 'note' },
     h('button', { class: 'rt-wx', type: 'button', title: 'Close', 'aria-label': 'Close the welcome note', onclick: hideWelcome }, '\u00d7'),

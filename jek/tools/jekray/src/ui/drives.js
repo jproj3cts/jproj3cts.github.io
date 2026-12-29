@@ -2,7 +2,7 @@ import { TEST_MODE } from '../../../shared/core/runtime.js';
 import { h } from '../../../shared/ui/dom.js';
 import { ELEC, ELEC_IN, elecLeft, readAhead } from '../engines/elec.js';
 import { fmtHz, fmtTime } from '../core/format.js';
-import { lastTraceMs, traceScene } from '../engines/trace.js';
+import { dropTraceStore, lastTraceMs, traceScene } from '../engines/trace.js';
 import { lockRun, loopSystem } from '../engines/loop.js';
 import { benchView, CLOCK, clockT, driveRuns, drivesHold, heldAlone, LOCK_ID, LOCK_SHOW, setClockT, viewTime } from '../state/clock.js';
 import { getEl, selected } from '../state/elements.js';
@@ -28,6 +28,8 @@ import { midDrag } from '../page/workers.js';
    steps have the drives at the step's time (ui/optimise.js tick). */
 const DRIVE_WAIT_MS = 30000;            // the longest a step waits for its field (one that never comes does not stop the drives)
 let driving = false, driveNext = 0, driveStep = null, driveSince = 0;
+/* the traces kept for the steps of the drives' cycle let go, as a sweep's are, once the bench is back at rest (paused, they are its) */
+const tracesDrop = () => { if (!playing.size && benchView() === 'steady') dropTraceStore(); };
 const driveDraw = () => { traceScene(); requestRender(); };
 /* the photodiodes read ahead, one at a time while the page has nothing else to do (engines/elec.js readAhead): not with a
    hand on the bench, a sweep playing, or the bench's own light still to come */
@@ -43,7 +45,7 @@ function driveTick() {
   if (studyJob || (typeof document !== 'undefined' && document.hidden)) return;       // (a study: every step of it at the one instant)
   keepAll(); elecLeft(); aheadSoon();
   if (!(CLOCK.on && CLOCK.on.size) || !ELEC.drivesMoving()) {
-    if (driving) { driving = false; CLOCK.at = CLOCK.step = driveStep = null; driveDraw(); }
+    if (driving) { driving = false; CLOCK.at = CLOCK.step = driveStep = null; tracesDrop(); driveDraw(); }
     return;
   }
   driving = true;
@@ -118,6 +120,7 @@ export function runKept() {
 const viewDone = () => {
   runKept();
   if (!ELEC.drivesMoving() && !playing.size) { driving = false; CLOCK.at = driveStep = null; }
+  tracesDrop();
   driveDraw(); sweepBenchEdited(); syncPanel(); updateSweepButtons(); viewSwitchShown();
 };
 /* the bench's view: 'steady', 'live' or 'slow', and which drive Slow motion follows (left out: as it was). Live and Slow

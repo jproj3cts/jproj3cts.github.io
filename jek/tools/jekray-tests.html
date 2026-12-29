@@ -23574,6 +23574,23 @@ const TESTS = [
     }),
   },
   {
+    name: 'A drive’s cycle in the diffracted field is traced once: from the second time round each step is the trace kept, with the readings it was made with',
+    why: 'a modulator driven at 1 Hz, the diffracted field, Live. The field of each step was kept but not its trace, so a laser lock was traced afresh at every step of every cycle and showed 3 steps a second. Watched for three seconds once every step has been in: no trace is made; each step’s beams are the ones that came of its first trace; and back in Steady state the traces are let go. 1 when all hold.',
+    want: 1, tol: 0, unit: '',
+    run: () => asReader(async ({ J, W, D, wait, raf }) => {
+      const p = await (await fetch('jekray/test/usersim/files/modulated-beam.jekray')).json(); p.light = { rays: false, envelope: false, field: true };
+      J.load(p); await J.settled(40000);
+      const see = v => D.querySelector('.rt-viewswitch [data-view="' + v + '"]').click(), at = new Map(), off = [];
+      const over = async ms => { const t = performance.now(), a = J.traceInfo(); while (performance.now() - t < ms) { await raf(); const T = J.traceInfo(), k = J.timeNow().at; if (k === null || !T.current) continue; const v = JSON.stringify(J.dataItems(['beams']), (q, x) => (ArrayBuffer.isView(x) ? Array.from(x) : x)); if (!at.has(k)) at.set(k, v); else if (at.get(k) !== v) off.push(k); } const b = J.traceInfo(); return { made: b.count - a.count, back: b.restored - a.restored, stored: b.stored }; };
+      see('live');
+      let first = null; for (let i = 0; i < 15 && !(first && first.made === 0); i++) first = await over(2000);
+      const again = await over(3000); see('steady'); await J.settled(40000); const left = J.traceInfo().stored;
+      const ok = again.made === 0 && again.back > 3 && at.size === 24 && new Set(at.values()).size > 3 && !off.length && left === 0;
+      if (!ok) console.log('drive cycle: ' + JSON.stringify({ first, again, steps: at.size, readings: new Set(at.values()).size, off: off.slice(0, 3), left }));
+      return ok ? 1 : 0;
+    }),
+  },
+  {
     name: 'While a drive plays in the diffracted field, a screen’s map and figures are not dimmed at each step (TB-60)',
     why: 'a modulator driven at 1 Hz, a lens and a screen, the diffracted field, Live, the screen’s Diffraction tab open: every step is a new bench whose field is on its way, and the map was dimmed at each, 35 times in 6 s, which was taken for the modulation. 1 when all hold.',
     want: 1, tol: 0, unit: '',

@@ -18,7 +18,8 @@ import { popGaussian, popLeg, popStats, popSurface, popW } from './field.js';
 import { cavNone, cavDot, cavLS, cavLin, cavLoops, cavMiss, cavRunCache, cavSolved, cavSteady, cavWeights } from './cavity.js';
 import { shadowClear, FILL_FULL, cardPre, field2Fill, fillFrom, field2Vector, popGaussAxes, popGaussian2, popLeg2, popStats2, popSurface2Gen } from './field2d.js';
 import { popSliceDraw, popSlices, popSlicesAhead, popSlicesMean } from './volume.js';
-import { tracedOf, turnAt, wholeBeams } from './travel.js';
+import { digest } from '../core/digest.js';
+import { isShownNow, tracedOf, turnAt, wholeBeams } from './travel.js';
 import { keptTo } from './diffraction.js';
 import { fanShape, popFan2, popFanRound } from './diffraction.js';
 
@@ -87,6 +88,9 @@ const keySorted = (k, v) => { if (!v || typeof v !== 'object' || Array.isArray(v
 // asked for several times a frame, and of each of a sweep's steps again as it comes round: the beams part once per trace
 // (popKeyKept: by the beams, so kept while their trace is; for the parts named and written on as they were, cosmeticMark)
 // (kept with its trace, the whole of it as traced; the rest, a screen's share and the drives' mean, for the last trace alone)
+// (written long, as five thousand beams are at some megabytes, it is told by its digest (core/digest.js):
+// each step of a sweep or a drive's cycle keeps its key, and a cycle of them so written took more memory than their traces)
+const KEY_LONG = 100000;
 let popBodies = { of: null, mark: '', by: new Map() };
 let popKeyMemo = { beams: null, cfg: '', turn: -1, key: '' };
 const popKeyKept = new WeakMap();
@@ -109,9 +113,10 @@ export function popKeyOf(beams, srcs, all = beams, sub) {
   // light keeps its key when other sources' beams come before it)
   const mine = beams.filter(b => ids.has(b.src)), at = new Map(mine.map((b, i) => [b, i]));
   popKeysWritten++;
-  const body = JSON.stringify(mine.map(b =>
+  let body = JSON.stringify(mine.map(b =>
     [b.parent >= 0 && all[b.parent] ? (at.has(all[b.parent]) ? at.get(all[b.parent]) : -2) : b.parent, b.x0, b.y0, b.dx, b.dy, b.len, b.qr, b.qi, b.n, b.nm, b.w, b.colour, b.ev, b.J, b.coh, evElementKey(b.ev), b.z0, b.uz, b.len3, b.d3, b.par, b.fo, !!b.fan, b.cutQ, b.gpl, b.ng]), keySorted) + ']';
-  popKeyMemo = { beams, cfg, turn, key: '[' + cfg + ',' + body }; if ((beams === all || sub !== undefined) && of === lastTrace.beams && traceIsBench()) {
+  if (body.length > KEY_LONG) body = digest(body) + ']';
+  popKeyMemo = { beams, cfg, turn, key: '[' + cfg + ',' + body }; if ((beams === all || sub !== undefined) && (of === lastTrace.beams || isShownNow(of)) && traceIsBench()) {
     if (beams === of) had.by.set(whose, body);
     else { if (!last) popBodies = { of, mark, by: new Map() }; popBodies.by.set(whose, body); }
   }

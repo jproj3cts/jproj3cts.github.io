@@ -24095,14 +24095,17 @@ function holdTrace() {
    setTraceStoreTest: it is off in TEST_MODE otherwise.) */
 const traceStore = stepMaps.trace;
 let traceStoreHits = 0;
-const TRACE_STORE_RAYS = 400000;
+const TRACE_STORE_RAYS = 400000, TRACE_CYCLES = 48;          // (and for drives alone, two of their cycles: ui/sweeps.js FIELD_FRAMES)
 const TRACE_STATEFUL = new Set(['gain', 'cell']);
 let traceStoreTest = false;
 function setTraceStoreTest(on) { traceStoreTest = !!on; dropTraceStore(); }
 /* whether traces may be kept on this bench at all, and whether they are now: while a sweep plays */
 const traceStoreCan = () => (!TEST_MODE || traceStoreTest) && !IN_WORKER && !MODS.packs.size && !project.elements.some(e => TRACE_STATEFUL.has(e.type));
 // (or the bench at one of the steps of the sweeps' run, paused: its slider pulled along a sweep already worked out)
-const traceStoreOn = () => traceStoreCan() && (hooks.playing() || (!!stepStore.run && stepNow() !== null));
+// (or the drives stepping through their cycle by themselves, each step waiting for its field: CLOCK.at, ui/drives.js driveFieldStep.
+// Moving on from moment to moment, as on rays and beams, they come back to none)
+const traceStoreOn = () => traceStoreCan() && (hooks.playing() || cycleStep() || (!!stepStore.run && stepNow() !== null));
+const cycleStep = () => CLOCK.at !== null && !!CLOCK.on && CLOCK.on.size > 0;
 /* the particles' answers a trace was made with, [id, key] each, or null when one was still to come for it */
 function traceParts(T) {
   const P = (T.scat && T.scat.parts) || {}, parts = [];
@@ -24124,7 +24127,7 @@ function keepTrace(key, T, ms, V = VSRC, step) {
   const parts = traceParts(T);
   if (!parts || T.net && T.net.pending) return;      // (an answer still to come, a particle's or a fibre tip's light: this trace is not the step's)
   const n = (T.rays || []).length + 1;
-  stepKeep('trace', key, { T, ms, n, V, parts }, { bytes: traceBytes(T), n, step, loose: { n: TRACE_STORE_RAYS } });
+  stepKeep('trace', key, { T, ms, n, V, parts }, { bytes: traceBytes(T), n, step, loose: hooks.playing() ? { n: TRACE_STORE_RAYS } : { n: TRACE_STORE_RAYS, count: TRACE_CYCLES } });
 }
 function dropTraceStore() { stepDropLayer('trace'); }
 /* whether a trace is one keepTrace would keep: every particle's answer was there for it (none still to come) */
@@ -33849,6 +33852,8 @@ function sweepAudit(opts = {}) {
    steps have the drives at the step's time (ui/optimise.js tick). */
 const DRIVE_WAIT_MS = 30000;            // the longest a step waits for its field (one that never comes does not stop the drives)
 let driving = false, driveNext = 0, driveStep = null, driveSince = 0;
+/* the traces kept for the steps of the drives' cycle let go, as a sweep's are, once the bench is back at rest (paused, they are its) */
+const tracesDrop = () => { if (!playing.size && benchView() === 'steady') dropTraceStore(); };
 const driveDraw = () => { traceScene(); requestRender(); };
 /* the photodiodes read ahead, one at a time while the page has nothing else to do (engines/elec.js readAhead): not with a
    hand on the bench, a sweep playing, or the bench's own light still to come */
@@ -33864,7 +33869,7 @@ function driveTick() {
   if (studyJob || (typeof document !== 'undefined' && document.hidden)) return;       // (a study: every step of it at the one instant)
   keepAll(); elecLeft(); aheadSoon();
   if (!(CLOCK.on && CLOCK.on.size) || !ELEC.drivesMoving()) {
-    if (driving) { driving = false; CLOCK.at = CLOCK.step = driveStep = null; driveDraw(); }
+    if (driving) { driving = false; CLOCK.at = CLOCK.step = driveStep = null; tracesDrop(); driveDraw(); }
     return;
   }
   driving = true;
@@ -33939,6 +33944,7 @@ function runKept() {
 const viewDone = () => {
   runKept();
   if (!ELEC.drivesMoving() && !playing.size) { driving = false; CLOCK.at = driveStep = null; }
+  tracesDrop();
   driveDraw(); sweepBenchEdited(); syncPanel(); updateSweepButtons(); viewSwitchShown();
 };
 /* the bench's view: 'steady', 'live' or 'slow', and which drive Slow motion follows (left out: as it was). Live and Slow
@@ -40769,16 +40775,28 @@ let shownMemo = { B: null, T: null, hz: 0, sig: '', out: null, turned: false }, 
 // (marked so and otherwise the trace's own, beam for beam: which trace's, for what is kept by it)
 const asTraced = new WeakMap();
 const tracedOf = L => asTraced.get(L) || L;
+/* The moments of a cycle that is stepped through round after round, kept with the trace each is of while that is kept (engines/trace.js
+   traceStoreOn): the same beams each time round, with what is kept by them (the field's key). Up to so many beams in all */
+const MOMENT_BEAMS = 200000;
+let moments = { by: new WeakMap(), n: 0 };
+const isShownNow = L => L === shownMemo.out && !!lastTrace && shownMemo.B === lastTrace.beams;
 function shownBeams() {
   const B = lastTrace && lastTrace.beams, T = viewTime();
   if (!B || steadyBusy()) return B;
   const sig = lightMode() === 'field' ? steadySig(true) : '';
   if (T === null && !sig) return B;
   if (shownMemo.B !== B || shownMemo.T !== T || shownMemo.hz !== slowHz() || shownMemo.sig !== sig) {
+    const keep = T !== null && traceStoreOn(), at = T + '|' + slowHz() + '|' + sig, had = keep && moments.by.get(B), was = had && had.get(at);
+    if (was) { shownMemo = was; return was.out; }
     let out = atMoment(B, T);
     const turned = out !== B;
     if (sig) { out = Object.assign(out.slice(), { mean: sig }); if (!turned) asTraced.set(out, B); }
     shownMemo = { B, T, hz: slowHz(), sig, out, turned };
+    if (keep && turned) {
+      if (moments.n + out.length > MOMENT_BEAMS) moments = { by: new WeakMap(), n: 0 };
+      if (!moments.by.has(B)) moments.by.set(B, new Map());
+      moments.by.get(B).set(at, shownMemo); moments.n += out.length;
+    }
   }
   return shownMemo.out;
 }
@@ -73946,6 +73964,9 @@ const keySorted = (k, v) => { if (!v || typeof v !== 'object' || Array.isArray(v
 // asked for several times a frame, and of each of a sweep's steps again as it comes round: the beams part once per trace
 // (popKeyKept: by the beams, so kept while their trace is; for the parts named and written on as they were, cosmeticMark)
 // (kept with its trace, the whole of it as traced; the rest, a screen's share and the drives' mean, for the last trace alone)
+// (written long, as five thousand beams are at some megabytes, it is told by its digest (core/digest.js):
+// each step of a sweep or a drive's cycle keeps its key, and a cycle of them so written took more memory than their traces)
+const KEY_LONG = 100000;
 let popBodies = { of: null, mark: '', by: new Map() };
 let popKeyMemo = { beams: null, cfg: '', turn: -1, key: '' };
 const popKeyKept = new WeakMap();
@@ -73968,9 +73989,10 @@ function popKeyOf(beams, srcs, all = beams, sub) {
   // light keeps its key when other sources' beams come before it)
   const mine = beams.filter(b => ids.has(b.src)), at = new Map(mine.map((b, i) => [b, i]));
   popKeysWritten++;
-  const body = JSON.stringify(mine.map(b =>
+  let body = JSON.stringify(mine.map(b =>
     [b.parent >= 0 && all[b.parent] ? (at.has(all[b.parent]) ? at.get(all[b.parent]) : -2) : b.parent, b.x0, b.y0, b.dx, b.dy, b.len, b.qr, b.qi, b.n, b.nm, b.w, b.colour, b.ev, b.J, b.coh, evElementKey(b.ev), b.z0, b.uz, b.len3, b.d3, b.par, b.fo, !!b.fan, b.cutQ, b.gpl, b.ng]), keySorted) + ']';
-  popKeyMemo = { beams, cfg, turn, key: '[' + cfg + ',' + body }; if ((beams === all || sub !== undefined) && of === lastTrace.beams && traceIsBench()) {
+  if (body.length > KEY_LONG) body = digest(body) + ']';
+  popKeyMemo = { beams, cfg, turn, key: '[' + cfg + ',' + body }; if ((beams === all || sub !== undefined) && (of === lastTrace.beams || isShownNow(of)) && traceIsBench()) {
     if (beams === of) had.by.set(whose, body);
     else { if (!last) popBodies = { of, mark, by: new Map() }; popBodies.by.set(whose, body); }
   }

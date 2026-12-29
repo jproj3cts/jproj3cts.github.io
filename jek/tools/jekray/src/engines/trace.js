@@ -23,6 +23,7 @@ import { wavelengthColour } from '../core/colour.js';
 import { PARTS } from '../parts/registry.js';
 import { deg } from '../core/maths.js';
 import { project } from '../state/project.js';
+import { CLOCK } from '../state/clock.js';
 import { faceAmps } from '../../../shared/core/face-pol.js';
 import { accuracyKey } from '../state/accuracy.js';
 import { scatAnswer, scatFind, scatRevNow } from './scatter.js';
@@ -938,14 +939,17 @@ export function holdTrace() {
    setTraceStoreTest: it is off in TEST_MODE otherwise.) */
 export const traceStore = stepMaps.trace;
 export let traceStoreHits = 0;
-const TRACE_STORE_RAYS = 400000;
+const TRACE_STORE_RAYS = 400000, TRACE_CYCLES = 48;          // (and for drives alone, two of their cycles: ui/sweeps.js FIELD_FRAMES)
 export const TRACE_STATEFUL = new Set(['gain', 'cell']);
 let traceStoreTest = false;
 export function setTraceStoreTest(on) { traceStoreTest = !!on; dropTraceStore(); }
 /* whether traces may be kept on this bench at all, and whether they are now: while a sweep plays */
 export const traceStoreCan = () => (!TEST_MODE || traceStoreTest) && !IN_WORKER && !MODS.packs.size && !project.elements.some(e => TRACE_STATEFUL.has(e.type));
 // (or the bench at one of the steps of the sweeps' run, paused: its slider pulled along a sweep already worked out)
-export const traceStoreOn = () => traceStoreCan() && (hooks.playing() || (!!stepStore.run && stepNow() !== null));
+// (or the drives stepping through their cycle by themselves, each step waiting for its field: CLOCK.at, ui/drives.js driveFieldStep.
+// Moving on from moment to moment, as on rays and beams, they come back to none)
+export const traceStoreOn = () => traceStoreCan() && (hooks.playing() || cycleStep() || (!!stepStore.run && stepNow() !== null));
+const cycleStep = () => CLOCK.at !== null && !!CLOCK.on && CLOCK.on.size > 0;
 /* the particles' answers a trace was made with, [id, key] each, or null when one was still to come for it */
 function traceParts(T) {
   const P = (T.scat && T.scat.parts) || {}, parts = [];
@@ -967,7 +971,7 @@ function keepTrace(key, T, ms, V = VSRC, step) {
   const parts = traceParts(T);
   if (!parts || T.net && T.net.pending) return;      // (an answer still to come, a particle's or a fibre tip's light: this trace is not the step's)
   const n = (T.rays || []).length + 1;
-  stepKeep('trace', key, { T, ms, n, V, parts }, { bytes: traceBytes(T), n, step, loose: { n: TRACE_STORE_RAYS } });
+  stepKeep('trace', key, { T, ms, n, V, parts }, { bytes: traceBytes(T), n, step, loose: hooks.playing() ? { n: TRACE_STORE_RAYS } : { n: TRACE_STORE_RAYS, count: TRACE_CYCLES } });
 }
 export function dropTraceStore() { stepDropLayer('trace'); }
 /* whether a trace is one keepTrace would keep: every particle's answer was there for it (none still to come) */

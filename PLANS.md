@@ -147,7 +147,7 @@ would open a new tab beside the bench they are meant for.
   solved a step at a time on one worker (`SCW` in `ui/scatter.js`), which builds a step's answer from the ones before it. More workers would each need a share of steps that lie together.
 - JEKray's browser check 'A field left before it is done is let go…' failed twice on GitHub, two ways (899f24e0: the box “This field will take about…” not up within its fifth look;
   d02bd997, 29 Dec 2026: the light's buttons were not on the framed page, which are made at the bench's first drawing). Opened 200 times here on crowded machines, the page
-  always drew. The heavy group 'The 2D field on the graphics card' runs beside it there: whether that keeps the frame from drawing is still to be tried.
+  always drew. (7b4cbdd0, 29 Dec 2026: the same in 'A double click on a button that opens and shuts…'; the check's error now says what the page had got to.) The heavy group 'The 2D field on the graphics card' runs beside it there: whether that keeps the frame from drawing is still to be tried.
 - Mounts in 2D stay plain shapes for a while on a laptop (Intel UHD, 29 Dec 2026, before the queue was mended: 2.7 s on the Michelson, 10 to 14 s on the laser lock; to be timed again there).
   In 3D it turns at 45 to 60 frames a second at Fast, 36 to 57 at Fine, 18 to 30 at Finest.
 - JEKray's browser check 'A change of theme shows its colours…' failed once on main (d9a7edbb, run 52428859407): the page it opens in a frame had no Add button after up to 30 s. Not

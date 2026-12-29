@@ -25429,10 +25429,16 @@ async function asReader(fn, { width = 1200, height = 700 } = {}) {
   f.src = '/jek/tools/' + (/[?&]dev=1/.test(location.search) ? 'jekray-dev.html' : 'jekray.html') + '?said';
   document.body.append(f);
   try {
-    const W = f.contentWindow;
+    const W = f.contentWindow, said = [];
+    await until(() => W.location.href !== 'about:blank', 100); W.addEventListener('error', e => said.push(String(e.message).slice(0, 200)));
     await until(() => W.JEKray && W.JEKray.load && W.JEKray.sweepPreview && W.JEKray.settled);
     // (its script is there before its parts bar and the bench's own buttons, which come with its first drawing)
-    if (!await until(() => W.document.readyState === 'complete' && W.document.getElementById('btnAddPart') && W.document.querySelector('.three [data-light]'))) throw new Error('the page in the frame did not finish opening: ' + W.document.readyState);
+    if (!await until(() => W.document.readyState === 'complete' && W.document.getElementById('btnAddPart') && W.document.querySelector('.three [data-light]'))) {
+      // (seen now and then on GitHub alone: what the page had got to is said, to find what holds it)
+      const D = W.document, raf = await Promise.race([new Promise(r => W.requestAnimationFrame(() => r('drawn'))), wait(2000).then(() => 'none in 2 s')]), at = D.getElementById('stage');
+      const L = W.JEKray && W.JEKray.layers ? W.JEKray.layers() : {};
+      throw new Error('the page in the frame did not finish opening: ' + JSON.stringify({ state: D.readyState, script: !!(W.JEKray && W.JEKray.settled), add: !!D.getElementById('btnAddPart'), switches: D.querySelectorAll('.rt-v3dswitch').length, tabs: !!D.getElementById('benchTabs'), stage: at && [at.clientWidth, at.clientHeight], seen: D.visibilityState, frame: raf, drawn: L.drawn, errors: said }));
+    }
     await wait(300);
     return await fn({ J: W.JEKray, W, D: W.document, wait, until, raf: () => new Promise(r => W.requestAnimationFrame(() => r())) });
   } finally { f.remove(); }

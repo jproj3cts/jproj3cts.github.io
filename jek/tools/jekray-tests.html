@@ -23904,7 +23904,7 @@ const TESTS = [
       document.body.append(f);
       try {
         const W = f.contentWindow, t0 = performance.now();
-        for (let i = 0; i < 1200 && !(W.JEKray && W.JEKray.load && W.document.querySelector('#themeMenu [data-theme]')); i++) await wait(25);
+        for (let i = 0; i < 1200 && !(W.JEKray && W.JEKray.load && W.document.querySelector('#themeMenu [data-theme]') && W.document.getElementById('btnAddPart')); i++) await wait(25);       // (its script is there a moment before its parts bar)
         { const o = W.document; if (!o.getElementById('btnAddPart')) throw new Error('the page in the frame is not open: ' + JSON.stringify({ after: Math.round(performance.now() - t0), at: W.location.href, state: o.readyState, app: !!W.JEKray, length: o.body ? o.body.innerHTML.length : 0, rail: W.localStorage.getItem('jek-raytracer-rail') })); }
         const D = W.document, imgs = () => [...D.querySelectorAll('#picker .rt-ptile img')], inks = () => { const g = D.querySelector('#rail .rt-rgroup.free .rt-gicon'); return W.getComputedStyle(g).color + W.getComputedStyle(g.querySelector('.a')).stroke; }, left = () => imgs().filter(i => i.hasAttribute('data-wait')).length;
         D.getElementById('btnAddPart').click();
@@ -25359,7 +25359,10 @@ async function asReader(fn, { width = 1200, height = 700 } = {}) {
   document.body.append(f);
   try {
     const W = f.contentWindow;
-    await until(() => W.JEKray && W.JEKray.load && W.JEKray.sweepPreview && W.JEKray.settled); await wait(300);
+    await until(() => W.JEKray && W.JEKray.load && W.JEKray.sweepPreview && W.JEKray.settled);
+    // (its script is there before its parts bar and the bench's own buttons, which come with its first drawing)
+    if (!await until(() => W.document.readyState === 'complete' && W.document.getElementById('btnAddPart') && W.document.querySelector('.three [data-light]'))) throw new Error('the page in the frame did not finish opening: ' + W.document.readyState);
+    await wait(300);
     return await fn({ J: W.JEKray, W, D: W.document, wait, until, raf: () => new Promise(r => W.requestAnimationFrame(() => r())) });
   } finally { f.remove(); }
 }

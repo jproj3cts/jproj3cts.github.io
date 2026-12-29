@@ -187,6 +187,8 @@ would open a new tab beside the bench they are meant for.
   says to work on it (CLAUDE.md).
 - **API tests over their 5 s on a slow CI machine** (28 Dec 2026): `links.test.js` twice, `isolation.test.js` once (main, 9150b2b9), each under 1 s as a rule; they pass
   when run again.
+- **JEKcad: "A dimension between two points goes with the pointer before anything is made…" (CB-146, CB-201)** failed twice on GitHub on 29 Dec 2026 (52e58c91, 821988a7) and passed between them,
+  with nothing of JEKcad's changed. Not looked into.
 - **Flaky browser checks** (passed on rerun, never reproduced locally):
   - "While the optimiser, a sensitivity run or the trials work…" (GitHub, 27 Dec 2026): it looks at work while it goes on, and a quick machine may be done too
     soon. Not proved: it now logs what it saw. ("The bench’s bar counts a heavy field’s beam segments…" was that, proved by its log on 29 Dec 2026 and mended.)

@@ -137,6 +137,16 @@ would open a new tab beside the bench they are meant for.
   before the run do not depend on one another, so they could be shared out over the render workers, as a sweep's steps are.
   Not started: the loop asks for its levels as it goes (`makeMap`, `engines/loop.js`), and would have to name them first.
 
+- **A bench of a set size, and the Bench settings window emptied** (owner, 29 Dec 2026). The table in 3D is sized round the
+  parts (`board` in `ui/view3d.js`), and 2D has no edge at all. Asked for: a size of the owner's own that stays as set. Where it
+  goes was left open; proposed: Settings › Bench size, a choice of Fit to the parts (as now), common sizes and Custom, kept
+  with the bench and drawn as an edge in 2D too. The window is to be cleaned up and as much as possible taken out of it.
+  Proposed: Light and Accuracy go (already in the Settings menu); Snap, Hardware and Field intensity become submenus there; Weak
+  reflections and Square links ticks there; Interactions per ray and Power floor go to Custom accuracy. Nothing is left, so
+  the window goes. Awaiting the owner's yes on the proposed places.
+- **The Bench panel's figures hop while a sweep turns a mirror**: System focal length changes between its rows as the light
+  goes on and off the lens's axis, so everything under it moves up and down (a scanning mirror, a lens and a screen).
+
 ## Later (agreed as the proper model, not scheduled)
 
 - **Coherent ray sums in Rays.** Rays carry no phase today, so in Rays a detector reached by one laser's light by two

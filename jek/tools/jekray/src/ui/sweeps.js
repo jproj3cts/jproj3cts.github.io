@@ -1614,7 +1614,7 @@ export function activityNow() {
   // (a preview on show: its box at the top of the bench says so and carries the bar, previewBox)
   if (sweepJob && sweepJob.preview === 'playing') return null;
   if (sweepJob) return sweepJobSaid();
-  if (HOLD.on) { const A = scatAheadEta(), eta = leftText(holdLeft(null)); return { text: 'The sweep plays once its steps are worked out' + (eta ? ' (' + eta + ')' : ''), frac: A ? A.done / A.of : null }; }
+  if (HOLD.on) { const A = scatAheadEta(), eta = leftText(holdLeft(null)); return { text: 'The sweep plays once its steps are worked out' + (A && A.of > 1 ? ': ' + Math.min(A.of, A.done + 1) + ' of ' + A.of : '') + (eta ? ' (' + eta + ')' : ''), frac: A ? A.done / A.of : null }; }
   // (a sweep with no field to render, played on the steps in so far while the workers trace the rest)
   if (TRACES.run && !TRACES.run.behind) return tracesSaid();
   if (studyJob) return { text: studyText(studyJob), frac: studyJob.n ? studyJob.i / studyJob.n : null };

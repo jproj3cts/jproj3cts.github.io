@@ -23452,6 +23452,19 @@ const TESTS = [
   },
   { group: 'Smoothness' },
   {
+    name: 'In 3D the diffracted field of light under a quick drive is shared among the workers, the same light as worked out whole',
+    why: 'the laser lock example, its modulator quick against the light’s way across the bench: its field goes through every moment’s beams, more of them than are drawn, and a worker given a share looked each up by its number among those drawn: past their end it failed (len3 of undefined), after which the page did without its workers. Its brightest point against the same field worked out in one piece, and every worker still in use. 1 when all hold.',
+    want: 1, tol: 0, unit: '',
+    run: () => asReader(async ({ J, until }) => {
+      J.load(await (await fetch('/jek/tools/demos/pdh-lock.jekray')).json()); await J.settled(40000); await J.view3d.set(true);
+      const F = () => J.view3d.field(); await until(() => { const f = F(); return f && !f.busy && f.peak; }, 1200);
+      const f = F(), W = J.workersOk(), V = J.vol3d();
+      const ok = !!f && f.segs === V.segs.length && f.segs > 8 && Math.abs(f.peak - V.peak) < 1e-9 * V.peak && Object.values(W).every(Boolean);
+      if (!ok) console.log('shared 3D field ' + JSON.stringify({ busy: f && f.busy, segs: f && f.segs, of: V.segs.length, peak: f && f.peak, whole: V.peak, W }));
+      return ok ? 1 : 0;
+    }),
+  },
+  {
     name: 'In 3D the diffracted field is drawn to one scale for the whole of a drive’s cycle, and to another once the bench is changed (TB-68)',
     why: 'a beam modulated at 1 Hz brought to a focus, Live, in 3D. The scale was fitted to each moment, its top going from 14.6 to 22.4 and back twice a second, so the steady beam before the modulator was seen to pulse and the modulated one was not. Once round, the top stands; another lens is another scale, not held to the brightest of the bench before; and in Steady state it is the one light’s own',
     want: 1, tol: 0, unit: '',

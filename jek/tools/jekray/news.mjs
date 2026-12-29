@@ -7,6 +7,9 @@
 export const NEWS_RECENT = 20;
 export const NEWS_ALL = [
   ['1.1', '12 October 2026', [
+    'A bench with a <b>drive or a sweep playing</b> moves more smoothly, and starts sooner after Play. The Faraday filter and frequency doubling examples had stopped for about half a second at a time.',
+    '<b>Mounts in 2D</b> show their real outlines sooner, above all when one bench is opened over another.',
+    'The <b>3D light of a quickly driven bench</b>, such as the laser lock, is shared among your computer’s cores again. An error had left it to one of them until the page was reloaded.',
     '<b>View › 3D graphics</b> sets how finely the 3D view is drawn, to suit your computer: Fast, Fine or Finest. It starts at Fast on a computer with no graphics card. The light and every reading are the same in all three.',
     '<b>View › In 3D › Background</b> puts a room behind the bench, out of focus: a laboratory, an office, a white room or a workshop. It starts plain.',
     'The <b>examples</b> stand on real mounts, posts and bases, each opening at its own view in 3D.',

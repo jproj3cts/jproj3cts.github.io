@@ -1,4 +1,4 @@
-import { shownBeams } from '../engines/travel.js';
+import { shownBeams, wholeBeams } from '../engines/travel.js';
 import { fibreSPMLater } from '../core/pulses.js';
 import { VSRC, allSources, getEl, loadProject } from '../state/elements.js';
 import { detectorReading, facesTwisted } from '../engines/fibre-face.js';
@@ -275,7 +275,8 @@ export function workerMain() {
         const srcs = popSources(), key = popKeyOf(shownBeams(), srcs);
         if (key !== args.key) out = { mismatch: true };
         else {
-          const segs = args.segs.map(q => { const b = shownBeams()[q.i]; return Object.assign({}, q, { b, src: getEl(q.src), leg: legAlong(q.eng === '2d' ? popLeg2(q.F0) : popLeg(q.F0), b) }); });
+          // (a segment's number is its place in the beams the run went through: every moment's, where a quick drive is seen at its mean)
+          const B = wholeBeams(shownBeams()), segs = args.segs.map(q => { const b = B[q.i]; return Object.assign({}, q, { b, src: getEl(q.src), leg: legAlong(q.eng === '2d' ? popLeg2(q.F0) : popLeg(q.F0), b) }); });
           out = volData(segs, args.tab, args.bb, new Map(args.only));
           for (const v of out.segs) transfer.push(v.I.buffer, v.ts.buffer, v.rmax.buffer, v.pack.buffer);
         }

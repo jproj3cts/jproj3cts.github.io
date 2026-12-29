@@ -24843,7 +24843,9 @@ function solidAhead(s, solids, lines, px, py, zh, d3, lim, wAt, lam) {
   // (worked out for the beam as it is now: a lens on the way makes another of it on the same line, which meets more of the solid, or less)
   const ws = [w(-R), w(0), w(R)];
   if (!S.ws || S.ws.some((v, i) => Math.abs(v - ws[i]) > 1e-6 * v)) {
-    const wM = Math.max(...ws);
+    // (a beam remade within the solid's length meets what is ahead of it: what is behind was met by the beam it was)
+    if (S.ws && tc < R) S.from = Math.max(S.from, -tc + 1e-6);
+    const wM = Math.max(w(Math.max(-R, S.from)), ws[2]);
     S.ws = ws; S.cuts = null;
     if (Math.hypot(P[0] - s.el.x, P[1] - s.el.y, P[2] - zOf(s.el)) <= R + 4 * wM) {
       // (light that comes this way again about as wide, each pass of a cavity a little wider or narrower, is cut at the same

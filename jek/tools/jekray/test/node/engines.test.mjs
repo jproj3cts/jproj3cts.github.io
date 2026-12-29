@@ -55,11 +55,11 @@ test('michelson: traced as the page traces it', () => {
   near(metricRaw(byName('Output port'), 'power'), 50 * 0.994 ** (2 * 12.7 / 25), 0.02, 'power at the output port, %');
 });
 test('other demo benches trace to the same counts as in the browser', () => {
-  assert.equal(trace('plano-convex').beams.length, 10);
+  assert.equal(trace('plano-convex').beams.length, 14);          // (each lens's mount and post meet the beam before the lens, and the beam the lens makes of it after)
   assert.equal(trace('plano-convex').rays.length, 222);
   assert.equal(trace('fabry-perot').beams.length, 97);
   const T = trace('lens-aberrations');
-  assert.equal(T.beams.length, 5); assert.equal(T.rays.length, 111);
+  assert.equal(T.beams.length, 6); assert.equal(T.rays.length, 111);
 });
 test('a project survives serialize and loadProject', () => {
   loadProject(demo('michelson'));

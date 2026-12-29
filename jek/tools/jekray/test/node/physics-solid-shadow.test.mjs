@@ -126,8 +126,8 @@ test('a solid beyond a lens cuts the beam the lens has made: a widened one as a 
   const open = await mw(wide), cut = await mw([...wide, slabAt(1.5, 1)]), knives = [await mw([...wide, knife(1.5, 1)]), await mw([...wide, knife(1.5, -1)])];
   assert.ok(Math.min(...knives.map(k => Math.abs(k - cut))) < 0.01 * open, 'past the solid ' + cut + ', past a knife edge there ' + knives + ', open ' + open);
   assert.ok(cut < 0.9 * open && cut > 0.5 * open, 'the solid takes a share: ' + cut + ' of ' + open);
-  // ten times narrower: 3 mm to 0.3 mm, a solid 2 mm off it
+  // ten times narrower: 3 mm to 0.3 mm, a solid 1.25 mm off it, more than four of its radii
   const { engine } = await import('../../headless.mjs'), E = await engine();
-  const B = await openBench({ format: 'jekray', version: 1, light: { envelope: true }, elements: [{ ...src, w0: 3 }, lens('L2', 100, 200), lens('L1', 320, 20), slabAt(2, 1), D], fibres: [] }); B.trace();
+  const B = await openBench({ format: 'jekray', version: 1, light: { envelope: true }, elements: [{ ...src, w0: 3 }, lens('L2', 100, 200), lens('L1', 320, 20), { ...slab(1.25, 1), x: 340 }, D], fibres: [] }); B.trace();
   assert.equal(E.TRACE.lastTrace.beams.filter(b => b.ev && b.ev.surf && b.ev.surf.shadowOf).length, 0, 'planes the narrow beam is cut at');
 });

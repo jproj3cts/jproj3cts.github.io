@@ -2705,9 +2705,11 @@ export function paintKeptView(id, f, tv, sc, o, colours) {
   const real = ctx, T = !exporting && !figure && !tintReal && real.globalAlpha === 1 && typeof real.getTransform === 'function' ? real.getTransform() : null;
   if (!T || T.b || T.c) { paintTopView(f, tv, sc, o); return; }
   const [ox, oy] = toWorld(f, 0, 0), [ax, ay] = toWorld(f, 1, 0), [bx, by] = toWorld(f, 0, 1);
-  const key = [sx(ox), sy(oy), sx(ax), sy(ay), sx(bx), sy(by), sc, V().scale, T.a, T.d, T.e, T.f, real.canvas.width, real.canvas.height, lightLayer, selInk(), colours].join();
+  // (where it stands is held against where it was drawn, to a hundredth of a pixel: a mirror swept through a wavelength moves
+  // its mount by less than that)
+  const at = [sx(ox), sy(oy), sx(ax), sy(ay), sx(bx), sy(by)], key = [sc, V().scale, T.a, T.d, T.e, T.f, real.canvas.width, real.canvas.height, lightLayer, selInk(), colours].join();
   let K = keptViews.get(id);
-  if (!K || K.key !== key || K.tv !== tv) { keptDrop(id); if (keptViews.size > 2000) { keptViews.clear(); keptPx = 0; } keptViews.set(id, { key, tv, pic: null }); keptDrawn.drawn++; paintTopView(f, tv, sc, o); return; }
+  if (!K || K.key !== key || K.tv !== tv || K.at6.some((v, i) => Math.abs(v - at[i]) * T.a > 0.01)) { keptDrop(id); if (keptViews.size > 2000) { keptViews.clear(); keptPx = 0; } keptViews.set(id, { key, tv, at6: at, pic: null }); keptDrawn.drawn++; paintTopView(f, tv, sc, o); return; }
   if (!K.pic) {
     // its box in the screen's pixels, with room for its lines and its shadow (as paintTopView has them)
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;

@@ -12922,10 +12922,12 @@ const TESTS = [
           out[theme] = { most: most(a, b), first: n0, put: n1.put - n0, bodies: J.serialize().elements.filter(e => e.type === 'stl').length };
         }
         const M = J.serialize().elements.find(e => e.type === 'mirror'), was = J.keptViews();
-        J.set(M.name, { x: M.x + 1 }); await redraw(); const now = J.keptViews(); out.moved = now.drawn - was.drawn;
+        // (a wavelength's slide, under a hundredth of a pixel: every mount put down as it was)
+        J.set(M.name, { x: M.x + 0.000633 }); await redraw(); await redraw(); out.slid = J.keptViews().drawn - was.drawn;
+        J.set(M.name, { x: M.x + 1 }); await redraw(); const now = J.keptViews(); out.moved = now.drawn - was.drawn - out.slid;
         await wait(300); await redraw(); await redraw(); const p = J.keptViews(); J.setView({ scale: 2.4 }); for (let i = 0; i < 100 && J.keptViews().drawn === p.drawn; i++) await wait(5); const q = J.keptViews(); out.zoomed = [q.drawn - p.drawn, q.put - p.put];
       } finally { pick('light'); }
-      const ok = out.still === 0 && ['dark', 'light'].every(k => out[k].most <= 4 && !out[k].first && out[k].put > out[k].bodies) && out.moved > 0 && out.zoomed[0] > 0 && out.zoomed[1] === 0;
+      const ok = out.still === 0 && ['dark', 'light'].every(k => out[k].most <= 4 && !out[k].first && out[k].put > out[k].bodies) && out.slid === 0 && out.moved > 0 && out.zoomed[0] > 0 && out.zoomed[1] === 0;
       if (!ok) console.log('kept views', JSON.stringify(out)); return ok ? 1 : 0;
     },
   },

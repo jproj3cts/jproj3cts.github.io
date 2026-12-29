@@ -1358,9 +1358,11 @@ function renderSweepFrames(list, onDone) {
    can play as the steps come in. They are rendered coarse to fine: every eighth first, then
    the fourths, the halves and the rest; once the first pass is in, it plays, each step it has
    not got yet shown as the nearest one before it that it has, so the motion is there at once
-   and fills in. As many workers as the computer has cores to spare, up to six. */
+   and fills in. As many workers as the computer has cores to spare, up to six: two are left to the page, one to
+   work out the frame and one to paint it. With one left, on four cores, the page waited for its own painting (the Michelson's
+   Play: tasks of 50 to 80 ms, 48 frames a second; with two left none, 59, and its steps done no later). */
 export const SW = { pool: [], look: null, failed: false, idle: null };
-const swSize = () => Math.max(1, Math.min(6, ((typeof navigator !== 'undefined' && navigator.hardwareConcurrency) || 4) - 1));
+const swSize = () => Math.max(1, Math.min(6, ((typeof navigator !== 'undefined' && navigator.hardwareConcurrency) || 4) - 2));
 function swNew() {
   const W = { w: newAppWorker(), sent: null, jobs: new Map(), seq: 0 };
   W.w.onmessage = e => { W.up = true; const j = W.jobs.get(e.data.id); if (!j) return; if (e.data.prog) { j.prog = e.data.prog; return; } W.jobs.delete(e.data.id); if (e.data.ok) j.resolve(e.data.out); else j.reject(new Error(e.data.err)); };

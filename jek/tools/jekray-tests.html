@@ -24753,7 +24753,10 @@ const TESTS = [
       J.load(bench(128)); await J.settled(20000); out.push(!box());
       const grid = n => { for (const q of ['A', 'B']) J.set(q, { popN: n }); };
       grid(1024); out.push(await until(box)); grid(128); await wait(600); out.push(!box(), !J.fieldJobs().length);
-      return out.every(Boolean) ? 1 : (console.log('field left', JSON.stringify(out)), 0);
+      if (out.every(Boolean)) return 1;
+      // (what was still at work, and for how long after, for a failure to say)
+      const left = JSON.stringify(J.fieldJobs()), t = performance.now(); await until(() => !J.fieldJobs().length);
+      console.log('field left', JSON.stringify(out), left, Math.round(performance.now() - t) + ' ms more'); return 0;
     }),
   },
   {

@@ -143,6 +143,9 @@ would open a new tab beside the bench they are meant for.
 
 ## Known problems
 
+- **'A field left before it is done is let go…' failed once on GitHub** (QA, 29 Dec 2026, `58fadf98`): its last part alone, the field
+  worker still on something 0.6 s after a quick field's grid was put to 1024 points and back. It would not fail here, alone or on
+  a loaded processor. The check now says which job was left and for how much longer: read that when it next fails.
 - The levitated trap's sweep takes well over a minute to start on a four-core machine (29 Dec 2026): its field's 24 steps are done in 44 s, then its particles' scattering is
   solved a step at a time on one worker (`SCW` in `ui/scatter.js`), which builds a step's answer from the ones before it. More workers would each need a share of steps that lie together.
 - JEKray's browser check 'A field left before it is done is let go…' failed twice on GitHub, two ways (899f24e0: the box “This field will take about…” not up within its fifth look;

@@ -3607,7 +3607,6 @@ export const V3D = (() => {
   }
   const LIGHT_KEEP = 256;                                 // a sweep's steps' light kept built (each a few meshes and textures)
   function build() {
-    R.builds = (R.builds || 0) + 1;
     const G = R.groups;
     R.builds = (R.builds || 0) + 1; R.nearBoxes = null;
     selDown();

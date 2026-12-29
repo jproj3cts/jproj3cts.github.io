@@ -770,8 +770,9 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <div class="dx-release">
 <div class="dx-version"><h3 id="jekcad-0-13-1">Version 0.13.1</h3><span>25 December 2026</span></div>
 <details>
-<summary>Release notes <small>3 changes</small></summary>
+<summary>Release notes <small>4 changes</small></summary>
 <ul>
+<li>The <b>view cube</b> is solid, as in JEKray’s 3D view, and the menus’ icons are the same ones in every app. The arrows for Import and Export pointed the wrong way round.</li>
 <li>A line that ends on a point already there, upright or level but for a pixel or two, is made exactly so. An outline closed a hair off straight no longer leans when a size is changed.</li>
 <li>A slot drawn level or upright is held so, whether its length is clicked or typed.</li>
 <li>Now and then nothing happened when a file or a picture was to be chosen: its window opens every time.</li>

@@ -208,6 +208,7 @@
   "ui/parts/registry.js",
   "ui/readouts.js",
   "ui/optimise.js",
+  "../../shared/ui/icons.js",
   "../../shared/ui/dom.js",
   "../../shared/ui/switcher.js",
   "../../shared/ui/stay-note.js",

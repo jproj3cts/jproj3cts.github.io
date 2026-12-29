@@ -208,6 +208,7 @@ import './ui/parts/elec.js';
 import './ui/parts/registry.js';
 import './ui/readouts.js';
 import './ui/optimise.js';
+import './../../shared/ui/icons.js';
 import './../../shared/ui/dom.js';
 import './../../shared/ui/switcher.js';
 import './../../shared/ui/stay-note.js';

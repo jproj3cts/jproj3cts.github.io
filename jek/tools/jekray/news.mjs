@@ -7,6 +7,7 @@
 export const NEWS_RECENT = 20;
 export const NEWS_ALL = [
   ['1.1', '12 October 2026', [
+    'The <b>Green cavity lock</b> example stands on mounts, its parts spaced as a real bench needs. A 35 mm lens now puts 96% of the green light into the cavity’s own mode, where it was 80%.',
     'A <b>thin crystal in a stock holder</b> stands on a pad of its own size, 5 mm clear of the platform. The light used to skim the platform past the crystal’s ends, which made a cavity round it slow to work out.',
     'Opening a bench whose lens stands in a kinematic mount no longer warns that the lens and its <b>own mount</b> sit at the same place.',
     'A first visit opens on a <b>working laser scanner</b>, in 3D and moving, in place of the welcome box (in 2D on a computer with no graphics card). It is an example too: Laser scanner, under Diffraction and imaging. The tour and the exercises are in the Help menu.',

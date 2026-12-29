@@ -162,9 +162,8 @@ would open a new tab beside the bench they are meant for.
   In 3D it turns at 45 to 60 frames a second at Fast, 36 to 57 at Fine, 18 to 30 at Finest.
 - JEKray's browser check 'A change of theme shows its colours…' failed once on main (d9a7edbb, run 52428859407): the page it opens in a frame had no Add button after up to 30 s. Not
   met again on crowded machines here; it now says what it found, so the next failure gives the reason.
-- **The green cavity lock example is not on mounts** (28–29 Dec 2026). What made it slow on them, the crystal's platform skimmed by the light, is mended: a thin part
-  stands on a pad of its own size (`PAD_CLEAR`, `core/holders.js`), and the lock on 15 stock holders solves in 43 s where it took 187 (20 s bare). Left: the example put on
-  its mounts, and its gallery picture in 3D.
+- **The green cavity lock example on its mounts** (29 Dec 2026) solves its lock in 42 s headless, 20 s bare: on 15 stock holders, its parts spaced so that none run into each other. The crystal's
+  platform, skimmed by the light, had made it 187 s (now a pad, `PAD_CLEAR` in `core/holders.js`). Where the other 20 s go is still to be found.
 - JEKray's browser check 'A sweep that cannot be played at its Hz says the rate it manages…' failed once on a merge of the third QA campaign (28 Dec 2026, run
   52203651033) and passed on the re-run and eight times alone. Again at 5c423fbe and 9150b2b9 the same day, in two of seven runs, never on another machine; the runner's log now
   keeps what a failed check says of itself, so the next failure gives its reason (`sweep pace`). It waits 6 s for words that need 1.5 s of made-up frames, which a very busy machine may not draw.

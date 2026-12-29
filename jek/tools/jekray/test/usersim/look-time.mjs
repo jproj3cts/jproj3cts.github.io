@@ -2,7 +2,8 @@
    a profile of its own thrown away afterwards. For each bench: loaded afresh past the cache, how long its mounts stay plain shapes in 2D, how
    3D opens and at which setting, then the frames a second turning it at Fast, Fine and Finest (the note's own script, twice).
      node look-time.mjs [out.json]          BASE=http://127.0.0.1:8123 for another copy; BENCHES=michelson,pdh-lock; HEADLESS=1 to try it with no screen;
-     EASE=1 for the change to Fast on a slow computer alone: 3D turned three times with no setting picked, as the computer is, then with its processor held back 8 times */
+     EASE=1 for the change to Fast on a slow computer alone: 3D turned three times with no setting picked, as the computer is, then with its processor held back 8 times;
+     WELCOME=1 for a first visit alone: nothing asked for in the address, the bench that opens left to itself for 8 s */
 import { spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -68,6 +69,16 @@ try {
   const ask = async e => { const r = await send('Runtime.evaluate', { expression: e, awaitPromise: true, returnByValue: true }); if (r.result?.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description || 'the page threw'); return r.result?.result?.value; };
   await send('Page.enable'); await send('Page.addScriptToEvaluateOnNewDocument', { source: WATCH });
   console.log((await send('Browser.getVersion')).result.product, '|', BASE);
+  if (process.env.WELCOME) {
+    // a first visit: a browser that has never seen the page, nothing touched; when the bench and its 3D were up, then the frames as it plays
+    const t0 = Date.now(), r = { bench: 'a first visit' }; await send('Page.navigate', { url: `${BASE}/jek/tools/jekray.html` });
+    while (Date.now() - t0 < 60000 && !(await ask('!!(window.JEKray && JEKray.settled)').catch(() => false))) await sleep(50);
+    r.pageMs = Date.now() - t0; while (Date.now() - t0 < 60000 && !(await ask('JEKray.view3d.on && JEKray.layers().playing > 0'))) await sleep(50);
+    r.movingIn3dMs = Date.now() - t0; await sleep(2000);
+    Object.assign(r, JSON.parse(await ask(`(async () => { const L = []; let last = 0; for (const end = performance.now() + 8000; performance.now() < end;) { const t = await new Promise(r => requestAnimationFrame(r)); if (last) L.push(t - last); last = t; }
+      L.sort((a, b) => a - b); const e = JEKray.serialize().elements; return JSON.stringify({ parts: e.length, in3d: !!JEKray.view3d.on, playing: JEKray.layers().playing, inView: document.visibilityState, fps: Math.round(1000 * L.length / L.reduce((a, b) => a + b, 0)), slowestMs: Math.round(L.at(-1)), over50ms: L.filter(x => x > 50).length, errors: __out.err.slice(0, 3) }); })()`)));
+    console.log(JSON.stringify(r, null, 1)); BENCHES.length = 0;
+  }
   for (const name of BENCHES) {
     const r = { bench: name }; all.push(r);
     try {

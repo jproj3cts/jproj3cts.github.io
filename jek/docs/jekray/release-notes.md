@@ -16,7 +16,7 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <div class="dx-release">
 <div class="dx-version"><h3 id="version-11">Version 1.1</h3><span>12 October 2026</span></div>
 <details>
-<summary>3D benches, STL models and data export <small>641 changes</small></summary>
+<summary>3D benches, STL models and data export <small>645 changes</small></summary>
 <details>
 <summary>Version highlights</summary>
 <ul>
@@ -31,6 +31,10 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 </ul>
 </details>
 <ul>
+<li>A <b>laser’s body stops light</b>, as a real one does. Light that came back to a plain laser module went on through its tube. For a source light can pass, set its Body to None.</li>
+<li>The <b>diffracted field in 3D on a light table</b> runs from orange to deep purple, deeper where there is more light. Its brightest was a cream that the table hid.</li>
+<li>If <b>3D turns slowly</b> on your computer and you have not picked a setting, it changes to Fast (View › 3D graphics) and says so, with a button to go back. The light is the same.</li>
+<li>Seven examples with a tight focus or a faint beam, the dipole trap among them, open with the field on a <b>logarithmic scale</b>, so all of the beam shows.</li>
 <li><b>White light in 3D</b> is grey on a light table until something parts its colours, as it is in 2D. The dispersing prism example drew it cyan.</li>
 <li>The <b>Aberrations</b> plot leaves the laser’s mount where it is. Each time it was drawn the mount was left a little further from the laser, and the bench was saved so. In the lens aberrations example the laser stood beside its mount.</li>
 <li>A <b>scan or tolerance trials</b> of a mirror on a kinematic mount put the mirror back exactly where it was. It could be left a third of a millimetre away.</li>
@@ -47,14 +51,14 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <li>The <b>3D light of a quickly driven bench</b>, such as the laser lock, is shared among your computer’s cores again. An error had left it to one of them until the page was reloaded.</li>
 <li><b>View › 3D graphics</b> sets how finely the 3D view is drawn, to suit your computer: Fast, Fine or Finest. It starts at Fast on a computer with no graphics card. The light and every reading are the same in all three.</li>
 <li><b>View › In 3D › Background</b> puts a room behind the bench, out of focus: a laboratory, an office, a white room or a workshop. It starts plain.</li>
+</ul>
+<details>
+<summary>Earlier changes <small>625</small></summary>
+<ul>
 <li>The <b>examples</b> stand on real mounts, posts and bases, each opening at its own view in 3D.</li>
 <li>A <b>mount beside the light</b> no longer changes it. A wide beam through a cube on its platform could read up to a tenth low, and the diffracted field past a mount well clear of it could lose some of its power.</li>
 <li>A step of a sweep worked out ahead <b>moves an optic’s mount with it</b>. The mount could stay where it was.</li>
 <li>A <b>tight focus in the 3D light</b> is as bright as it should be. At one place it could be drawn about 15% dim.</li>
-</ul>
-<details>
-<summary>Earlier changes <small>621</small></summary>
-<ul>
 <li>A <b>reel of fibre</b> in 3D lies clear of the parts and the other reels.</li>
 <li>A <b>Beam block</b> part ends a beam: a stack of blackened blades between two plates, an opaque solid the rays, the beams and the field all stop on.</li>
 <li>The <b>free-space parts and their mounts</b> look like the real ones in 3D: lens mounts with their retaining rings, engraved rotation mounts, clamping arms, and housings for the cameras, spectrometers, modulators and photodetectors.</li>

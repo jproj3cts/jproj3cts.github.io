@@ -70,7 +70,8 @@ import {
 } from '../engines/sweep-store.js';
 import { panelHeld, renderPanel, syncPanel } from './panel.js';
 import { h } from '../../../shared/ui/dom.js';
-import { magma, scatRamp } from './plots.js';
+import { TURN_N, turnsSlowly } from '../core/turn-rate.js';
+import { magma, magmaPaper, scatRamp } from './plots.js';
 import { QFree, beamQ, cavEventABCD, ccInv, mfree, qThrough } from '../engines/cavity.js';
 import { runLeftOut, runSaid, popKeyOf, popRun, popSources, popState } from '../engines/beam-tree.js';
 import { fieldCutShown } from './heavy.js';
@@ -739,8 +740,8 @@ export const V3D = (() => {
     fast: { name: 'Fast', title: 'The least work for the graphics: even light, nothing reflected, parts that do not shade one another. For a laptop, or a bench that turns slowly', px: () => 1, shadow: 1024, high: 256, soft: 128, lines: 7, steps: 8, room: 0, space: 0, table: 0, blur: 0, mirror: 0, grain: false, scuffs: 0 },
     fine: { name: 'Fine', title: 'Parts shade one another, metal shows its grain, and the table and the mirrors have a soft reflection of the bench', px: d => Math.min(2, d), shadow: 2048, high: 640, soft: 384, lines: 20, steps: 20, room: 1, space: 24, table: 0.5, blur: 6, mirror: 40, grain: true, scuffs: 6 },
     finest: { name: 'Finest', title: 'More pixels, sharper shadows and finer reflections. For a computer with a graphics card', px: d => Math.min(3, Math.max(2, 1.5 * d)), shadow: 4096, high: 640, soft: 384, lines: 20, steps: 20, room: 1, space: 48, table: 1, blur: 12, mirror: 80, grain: true, scuffs: 6 },
-  }, GFX_KEY = 'jek-3d-graphics', gfxRatio = () => GFX[gfx].px(window.devicePixelRatio || 1);
-  let gfx = 'fine', gfxPicked = false; try { const v = localStorage.getItem(GFX_KEY); if (Object.hasOwn(GFX, v || '')) { gfx = v; gfxPicked = true; } } catch (e) { /* fine */ }
+  }, GFX_KEY = 'jek-3d-graphics', GFX_SLOW = 'jek-3d-slow', gfxRatio = () => GFX[gfx].px(window.devicePixelRatio || 1);
+  let gfx = 'fine', gfxPicked = false; try { const v = localStorage.getItem(GFX_KEY); if (Object.hasOwn(GFX, v || '')) { gfx = v; gfxPicked = true; } else if (localStorage.getItem(GFX_SLOW)) gfx = 'fast'; } catch (e) { /* fine */ }
   // a computer drawing with no graphics card (its processor stands in for one) starts at Fast, until one is picked
   function gfxFor(gl) {
     if (gfxPicked) return;
@@ -749,7 +750,26 @@ export const V3D = (() => {
   }
   function setGfx(k) {
     if (!Object.hasOwn(GFX, k)) return;
-    gfx = k; gfxPicked = true; try { localStorage.setItem(GFX_KEY, k); } catch (e) { /* kept for this visit */ }
+    gfxPicked = true; try { localStorage.setItem(GFX_KEY, k); } catch (e) { /* kept for this visit */ }
+    gfxDraw(k);
+  }
+  /* A computer that turns the view slowly at Fine, with none picked, is taken to Fast once the turn is done, and told so; the
+     next visit starts there. Each frame drawn as the view turns is timed to the next one the browser gives, however slowly the
+     hand moves, and only one with nothing else going on: no sweep playing, no part made again, no light being worked out. */
+  let turnMs = [];
+  function turnTimed() {
+    if (gfxPicked || gfx !== 'fine' || TEST_MODE || playing.size || R.volBusy || !(performance.now() - R.camMoved < 100)) return;
+    const t = performance.now(), n = R.builds;
+    requestAnimationFrame(() => { if (R && R.builds === n && !playing.size && !answering() && !document.hidden) turnMs = turnMs.slice(1 - TURN_N).concat(performance.now() - t); });
+  }
+  function gfxEase() {
+    if (gfxPicked || gfx !== 'fine' || !turnsSlowly(turnMs)) return;
+    turnMs = []; try { localStorage.setItem(GFX_SLOW, '1'); } catch (e) { /* kept for this visit */ }
+    gfxDraw('fast'); gfxTick();
+    toast('3D was turning slowly on this computer, so it is now drawn at Fast. The light is the same.', false, { label: 'Back to Fine', fn: () => { setGfx('fine'); gfxTick(); } });
+  }
+  function gfxDraw(k) {
+    gfx = k;
     if (!R) return;
     R.gl.setPixelRatio(gfxRatio());
     R.sun.shadow.mapSize.setScalar(GFX[k].shadow); if (R.sun.shadow.map) { R.sun.shadow.map.dispose(); R.sun.shadow.map = null; }
@@ -882,6 +902,7 @@ export const V3D = (() => {
   }
   function draw(ahead) {                                   // (ahead: the first picture, drawn before the view is on: getReady)
     if (!R || !(active() || ahead)) return;
+    if (!ahead) turnTimed();
     R.draws = (R.draws || 0) + 1; R.cleared = false;
     untoned();
     const { gl, camera } = R;
@@ -1005,7 +1026,7 @@ export const V3D = (() => {
     if (sk !== R.selKey) { R.selKey = sk; highlight(); }
   }
   // (white light is grey as far as its colours run together on the screen, so nearer or further it may part elsewhere: whiteStep)
-  function rested() { handles(); if (whiteStep() !== R.whiteAt) requestRender(); }
+  function rested() { handles(); gfxEase(); if (whiteStep() !== R.whiteAt) requestRender(); }
   /* the canvas at the bench's size, and the scene built from the bench as it is now, if either has changed */
   function upToDate() {
     resize();
@@ -3586,6 +3607,7 @@ export const V3D = (() => {
   }
   const LIGHT_KEEP = 256;                                 // a sweep's steps' light kept built (each a few meshes and textures)
   function build() {
+    R.builds = (R.builds || 0) + 1;
     const G = R.groups;
     R.builds = (R.builds || 0) + 1; R.nearBoxes = null;
     selDown();
@@ -4052,7 +4074,7 @@ export const V3D = (() => {
     const loc = q => { if (!q) return none; const n = [dot(q.n3, ex), dot(q.n3, ey), dot(q.n3, ez)], r = [q.x - s.o[0], q.y - s.o[1], q.z - s.o[2]], pp = [dot(r, ex), dot(r, ey), dot(r, ez)]; return new T.Vector4(n[0], n[1], n[2], -dot(n, pp)); };
     return { pl: [loc(P.p0), loc(P.p1)], ext: [P.p0 ? Math.min(5, P.p0.tan) : 0, P.p1 ? Math.min(5, P.p1.tan) : 0] };
   }
-  let magmaTex = null;
+  const magmaTexs = {}, fieldRamp = () => (benchLight() ? magmaPaper : magma);       // (the field's colours, the dark table's or a light one's)
   // the scattered field's ramp (plots.js scatRamp), the dark bench's or paper's
   const scatTex = {};
   function scatMap(paper) {
@@ -4065,12 +4087,13 @@ export const V3D = (() => {
     return scatTex[k];
   }
   function magmaMap() {
-    if (!magmaTex) {
+    const k = benchLight() ? 'p' : 'd', ramp = fieldRamp();
+    if (!magmaTexs[k]) {
       const d = new Uint8Array(256 * 4);
-      for (let i = 0; i < 256; i++) { const c = magma(i / 255); d.set([c[0], c[1], c[2], 255], i * 4); }
-      magmaTex = new T.DataTexture(d, 256, 1, T.RGBAFormat); magmaTex.magFilter = magmaTex.minFilter = T.LinearFilter; magmaTex.needsUpdate = true;
+      for (let i = 0; i < 256; i++) { const c = ramp(i / 255); d.set([c[0], c[1], c[2], 255], i * 4); }
+      const t = magmaTexs[k] = new T.DataTexture(d, 256, 1, T.RGBAFormat); t.magFilter = t.minFilter = T.LinearFilter; t.needsUpdate = true;
     }
-    return magmaTex;
+    return magmaTexs[k];
   }
   // the field in the light's own colours (View › In 3D › True colour field in 3D; kept with the bench as light.field3d)
   const trueCol = () => lightOf().field3d === 'colour';
@@ -4544,7 +4567,7 @@ export const V3D = (() => {
     else if (beam) {
       const Sh = volShared(), pk = Sh ? Sh.line : volDispLine(R.vol), dec = fieldDec(lightOf().scale);
       const ticks = dec ? [[0, pk * 10 ** -dec], [0.5, pk * 10 ** (-dec / 2)], [1, pk]] : [[0, 0], [0.5, pk / 2], [1, pk]];
-      parts.push(h('b', { title: 'The irradiance added up along each line of sight, as light scattered evenly out of the beam would look: side-on through a beam\u2019s middle, its power per mm across it. More (looking along a beam, or into a focus) shows in the top colour' }, (R.volBusy ? 'A moment ago, being worked out again: light' : 'Light') + ' along the line of sight' + (dec ? ', log (' + dec * 10 + ' dB)' : '') + (trueCol() ? ', in the light\u2019s own colours' : '')), bar(trueCol() ? v => { const g = Math.round(255 * (0.25 + 0.75 * v) * Math.min(1, v / 0.06)); return [g, g, g]; } : magma), tks(ticks));
+      parts.push(h('b', { title: 'The irradiance added up along each line of sight, as light scattered evenly out of the beam would look: side-on through a beam\u2019s middle, its power per mm across it. More (looking along a beam, or into a focus) shows in the top colour' }, (R.volBusy ? 'A moment ago, being worked out again: light' : 'Light') + ' along the line of sight' + (dec ? ', log (' + dec * 10 + ' dB)' : '') + (trueCol() ? ', in the light\u2019s own colours' : '')), bar(trueCol() ? v => { const g = Math.round(255 * (0.25 + 0.75 * v) * Math.min(1, v / 0.06)); return [g, g, g]; } : fieldRamp()), tks(ticks));
     }
     // a particle's scattered field (scatVolMeshes): its own colours and scale, the light along a line of sight in W/mm as its
     // pass adds it up; its top the strongest direction's, seen passing rTop from the particle (the field's `line`)
@@ -5837,6 +5860,8 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
       // a network part's body in 3D: its size (mm) and the picture on its top, as a data URL
       // (tests) how a network part is drawn: 'paddles', 'tube', 'case' or 'box'; and the spools on the bench
       netShapeOf(name) { const el = project.elements.find(e => e.name === name); if (!el || !NET_3D.has(el.type)) return null; return netStyle(el) || 'box'; },
+      // (as if the view had turned with frames so many ms long: what a slow computer is told)
+      turnedAt(ms) { gfxPicked = false; gfxDraw('fine'); turnMs = Array(TURN_N).fill(ms); gfxEase(); return gfx; },
       graphics: k => { if (k) setGfx(k); return { is: gfx, px: R && R.gl.getPixelRatio(), shadow: R && R.sun.shadow.mapSize.x, table: !!(R && R.mRT) }; },
       spools: () => (R ? R.groups.wires.children.filter(o => o.userData.spool).length : 0),
       spoolsAt: () => (R ? R.groups.wires.children.filter(o => o.userData.spool).map(o => o.userData.spool) : []),

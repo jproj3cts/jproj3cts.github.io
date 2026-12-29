@@ -12902,6 +12902,27 @@ const TESTS = [
     },
   },
   {
+    name: '3D that turns slowly at Fine is taken to Fast and says so, and its button puts Fine back for good; on a light table the field\u2019s key runs from pale to deep',
+    why: 'forty frames of 20 ms leave Fine as it is; of 50 ms take it to Fast, with a message that says the light is the same and has Back to Fine, which is then the setting picked, kept in the browser. The key to the diffracted field in 3D darkens to its top on a light table, where cream was lost, and lightens on a dark one (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const W = rigWin(), D = rigDoc(), S = W.localStorage, keep = ['jek-3d-graphics', 'jek-3d-slow'].map(k => [k, S.getItem(k)]), out = {}, was = J.view3d.graphics().is;
+      const pick = v => D.querySelector('#themeMenu [data-theme="' + v + '"]').click(), sum = c => c[0] + c[1] + c[2];
+      const ends = async deeper => { let v = null; for (let i = 0; i < 100; i++) { J.redraw(); await new Promise(r => setTimeout(r, 50)); const cv = D.querySelector('.rt-v3dkey canvas'); if (!cv) continue; const g = cv.getContext('2d'); v = [2, 120, 237].map(x => sum(g.getImageData(x, 0, 1, 1).data)); if (v[0] > v[2] === deeper) break; } return v; };
+      try {
+        J.load({ format: 'jekray', version: 1, light: { rays: false, envelope: false, field: true }, elements: [{ type: 'source', id: 'S', x: -60, y: 0, angle: 0, wavelength: 633, w0: 0.5, gauss: true }, { type: 'screen', id: 'D', x: 60, y: 0, angle: 180, length: 20 }] });
+        await J.view3d.set(true);
+        out.quick = J.view3d.turnedAt(20); out.slow = J.view3d.turnedAt(50);
+        const t = D.getElementById('toast'); out.said = /drawn at Fast\. The light is the same/.test(t.textContent); out.noted = S.getItem('jek-3d-slow') === '1';
+        t.querySelector('button').click(); out.back = J.view3d.graphics().is; out.kept = S.getItem('jek-3d-graphics');
+        out.light = await ends(true); pick('dark'); out.dark = await ends(false);
+      } finally { pick('light'); J.view3d.graphics(was); for (const [k, v] of keep) v === null ? S.removeItem(k) : S.setItem(k, v); await J.view3d.set(false); }
+      const L = out.light, K = out.dark, ok = out.quick === 'fine' && out.slow === 'fast' && out.said && out.noted && out.back === 'fine' && out.kept === 'fine' && L && L[0] > L[1] + 60 && L[1] > L[2] + 60 && K && K[0] < K[1] - 60 && K[1] < K[2] - 60;
+      if (!ok) console.log('slow 3D', JSON.stringify(out));
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'The menus answer the keyboard: Down opens and walks a menu, Right and Left move to the menu beside it, Escape closes',
     why: 'on File, Down opens it with New bench focused, Down moves to the next item, Right opens Edit (File closed), Left goes back to File, Escape closes it with focus back on File (1 when all hold)',
     want: 1, tol: 0, unit: '',

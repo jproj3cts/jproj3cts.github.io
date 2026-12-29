@@ -79,7 +79,7 @@ The view turns about its middle, wherever the drag begins: zoom to a part (**Z**
 
 Drag a ring by its dot or anywhere on it; Shift turns in 15° steps and Alt a tenth as fast. Click the part a third time for its arrows again. Two mirrors tipped 45°, one over the other, make a periscope; a tipped source sends its light up at that angle. A tipped or rolled part shows by how much under its name in 2D.
 
-**3D graphics** (View menu) sets how finely the view is drawn, to suit your computer, and is remembered in this browser. It starts at Fine, or at Fast on a computer with no graphics card. The light, and every reading, is the same in all three.
+**3D graphics** (View menu) sets how finely the view is drawn, to suit your computer, and is remembered in this browser. It starts at Fine, or at Fast on a computer with no graphics card. If the view turns slowly at Fine and you have not picked a setting, JEKray changes to Fast and says so. The light, and every reading, is the same in all three.
 
 | Setting | What is drawn | For |
 |---|---|---|

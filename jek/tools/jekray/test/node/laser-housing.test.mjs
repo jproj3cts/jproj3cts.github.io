@@ -65,6 +65,15 @@ test('its housing and its posts stop light that crosses them; light over the top
   assert.equal(await across('head', 25, -60), await across(undefined, 25, -60), 'between the posts it goes by');
 });
 
+test('a plain laser module stops light that crosses it or comes back onto it; over its top, past it, or with a chip or no body, light goes by', async () => {
+  const hit = async (body, o) => { const at = await read([src({ body, power: 0 }), { ...src({ id: 'B', name: 'B', width: 1, w0: 0.3 }), ...o.b }, { type: 'detector', id: 'D', name: 'D', diode: true, length: 10, ...o.d }]); return JSON.stringify(at('D')); };
+  const across = (z, x) => ({ b: { x, y: -150, angle: 90, z }, d: { x, y: 150, z, angle: -90 } }), back = { b: { x: 150, y: 3, angle: 180 }, d: { x: -150, y: 3, angle: 0 } };      // (3 mm aside of where its own light leaves: there it ends whatever the body)
+  const free = await hit('none', across(75, -30));
+  assert.notEqual(await hit(undefined, across(75, -30)), free, 'across it'); assert.equal(await hit(undefined, across(75 + 9, -30)), await hit('none', across(75 + 9, -30)), 'over it');
+  assert.equal(await hit(undefined, across(75, -70)), await hit('none', across(75, -70)), 'behind it'); assert.equal(await hit(undefined, across(75, 5)), await hit('none', across(75, 5)), 'in front of it');
+  assert.notEqual(await hit(undefined, back), await hit('none', back), 'back onto its front'); assert.equal(await hit('chip', across(75, -30)), free, 'a chip is a millimetre deep');
+});
+
 test('its back is bare until it is under external control: then a BNC jack at each modulation port', async () => {
   const { portsOf } = await import('../../src/engines/fibre.js');
   for (const body of KINDS) {

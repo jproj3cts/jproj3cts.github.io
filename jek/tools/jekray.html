@@ -4246,6 +4246,9 @@ const LASER_BODIES = {
 };
 const LASER_KEYS = ['bodyL', 'bodyW', 'bodyH', 'bodyB', 'bodyColour', 'bodyText', 'bodyWarn'];
 const laserHoused = el => !!el && el.type === 'source' && !el.lamp && !el.mmw && Object.hasOwn(LASER_BODIES, el.body || '');
+/* the plain laser module, a source's body when none is chosen: 60 mm long and 11 across (as the common tube modules are),
+   or wide enough for a beam wider than 8. A closed metal cylinder, held in a V-clamp: as solid to light as a housing is */
+const laserModule = el => (!!el && el.type === 'source' && !el.lamp && !el.mmw && !el.body ? { L: 60, hw: Math.max(el.width / 2 + 1.5, 5.5) } : null);
 /* the housing's settings as kept: a size left out is its kind's own; the beam leaves between its underside and its top */
 function laserNorm(e) {
   const D = Object.hasOwn(LASER_BODIES, e.body || '') ? LASER_BODIES[e.body] : null; if (!D) return {};
@@ -4316,6 +4319,8 @@ const LH_BLACK = '#2b3338', LH_STEEL = '#b9c0c6', LH_FACE = -0.3;       // (its 
 const lhRings = el => [-0.22 * el.bodyL, -0.78 * el.bodyL];
 /* the housing's pieces, each { T: triangles, c: colour } */
 function laserPieces(el) {
+  const plain = laserModule(el);
+  if (plain) return [{ T: Float32Array.from(lhSolid(lhCircle(0, 0, plain.hw), -plain.L, LH_FACE)), c: LH_BLACK }];
   const L = el.bodyL, W = el.bodyW, w = W / 2, c = el.bodyColour, out = [], add = (colour, ...Ts) => out.push({ T: Float32Array.from(Ts.flat()), c: colour });
   const lo = -laserUnder(el), hi = laserTop(el), e = Math.min(4, L / 12);
   // the aperture's ring, as wide as the beam asks and no wider than the face
@@ -4393,16 +4398,17 @@ function rotatorHousingParts(doc) {
   }
   return out;
 }
-/* a laser's housing and the posts under it (core/laser-housing.js), one opaque solid for the trace, met in the same way */
+/* a laser's housing and the posts under it, or its plain module (core/laser-housing.js), one opaque solid for the trace, met
+   in the same way */
 const lasers = new Map();
 function laserHousingParts(doc) {
   const out = [];
   for (const el of doc.elements || []) {
-    if (!laserHoused(el)) continue;
+    const own = laserHoused(el); if (!own && !laserModule(el)) continue;
     const z = el.z !== undefined ? el.z : 75, k = JSON.stringify([el.body, el.bodyL, el.bodyW, el.bodyH, el.bodyB, el.width, z, !!(el.tip || el.roll)]);
     let M = lasers.get(k);
     if (!M) {
-      const S = laserStand(el, z), Ts = laserPieces(el).concat(S || []).map(p => p.T), T = new Float32Array(Ts.reduce((a, t) => a + t.length, 0));
+      const S = own ? laserStand(el, z) : null, Ts = laserPieces(el).concat(S || []).map(p => p.T), T = new Float32Array(Ts.reduce((a, t) => a + t.length, 0));
       let n = 0; for (const t of Ts) { T.set(t, n); n += t.length; }
       // (a mesh is kept about its bounding box's middle: where that is from the source)
       const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
@@ -15662,6 +15668,16 @@ const fanEdgeAuto = (width, popN = 256) => +(0.05 * width * 256 / (popN || 256))
 // a sweep of the edge sets it, whether or not it was automatic
 const fanEdgeIsAuto = src => src.softAuto !== false && !(src.sweeps && src.sweeps.soft);
 const fanEdge = src => fanEdgeIsAuto(src) ? fanEdgeAuto(src.width || 0, src.popN) : Math.max(0, src.soft || 0);
+/* Whether a computer turns the 3D view too slowly for how finely it is drawn (ui/view3d.js, View › 3D graphics): from the
+   times of its last TURN_N frames drawn while the view turned, ms, or of a dozen that took 3 s (a computer at a few frames
+   a second would take many turns to draw TURN_N). Its middle time, so a hitch (a shader made, a picture
+   loading) does not count, and past 36 ms: about 30 frames a second, but not a screen kept at 30 to save its battery. */
+const TURN_N = 40, TURN_SLOW = 36;
+function turnsSlowly(ms) {
+  const q = ms.slice(-TURN_N).sort((a, b) => a - b);
+  if (q.length < TURN_N && (q.length < 12 || q.reduce((a, b) => a + b, 0) < 3000)) return false;
+  return q[q.length >> 1] > TURN_SLOW;
+}
 /* Where a visit came from, as a short plain token for the usage counts (io/usage.js): the tag on the link
    that brought it (?src=ig-spectrometer, from a post), or else the social site it came through by its
    referrer; '' for neither. A tag names a post, never a person. */
@@ -16111,7 +16127,7 @@ const SOURCE = {
     fields: {
       fmBw: 'Hz: under external control, how quickly its frequency follows its fm input (one pole; 0 or left out: at once).', fmF0: 'Hz: a resonance in that response (a laser tuned by a piezo; 0 or left out: none).', fmQ: 'the Q of that resonance; 10 when left out.', modBw: 'Hz: how quickly its power follows its mod input (one pole; 0 or left out: at once).',
       round: 'true: the line of rays carries power as across a round beam (each ray the ring it stands for), so an iris at half the width passes a quarter, and one f-stop halves the light, as in 3D. Left out: each ray the same share, as a 2D bench.',
-    body: '"chip" (a die about a millimetre deep, a VCSEL\u2019s or an LED\u2019s) "none" (nothing drawn, for a source inside a device modelled round it), or a laser in its housing, standing on posts, which stops light that meets it: "head" (a compact laser head), "tunable" (a wide box, an external-cavity diode laser\u2019s) or "hene" (a tube in two ring mounts); left out, a laser module 20 mm long.', bodyL: 'mm: the housing\u2019s length, back from where the light leaves (head 120, tunable 240, hene 300 when left out).', bodyW: 'mm: its width; a hene\u2019s diameter (60, 90, 45).', bodyH: 'mm: its height (head 50, tunable 90).', bodyB: 'mm: how high above its underside the beam leaves (head 25, tunable 50).', bodyColour: '"#rrggbb": its colour.', bodyWarn: 'true: the yellow laser warning label on its top (a hene\u2019s is on when left out).', bodyText: 'lettering on its top, up to 40 characters.', wavelength: 'nm, 100 to 1000000 (1 mm); longer waves come from an RF feed horn (mmw).', width: 'mm: the full width of the ray fan (follows the beam when gauss is true).', softAuto: 'true (the default) sets soft for the field grid: 8% of the width at popN 256, in proportion to 256/popN; false keeps soft as given.', soft: 'mm: without gauss, the field of the fan is a uniform top-hat of its width whose edge rises over this distance (10% to 90%); 0 is a hard edge.',
+    body: '"chip" (a die about a millimetre deep, a VCSEL\u2019s or an LED\u2019s) "none" (nothing drawn, for a source inside a device modelled round it), or a laser in its housing, standing on posts, which stops light that meets it: "head" (a compact laser head), "tunable" (a wide box, an external-cavity diode laser\u2019s) or "hene" (a tube in two ring mounts); left out, a laser module: a tube 60 mm long and 11 across (wider for a beam over 8 mm), which stops light that meets it too.', bodyL: 'mm: the housing\u2019s length, back from where the light leaves (head 120, tunable 240, hene 300 when left out).', bodyW: 'mm: its width; a hene\u2019s diameter (60, 90, 45).', bodyH: 'mm: its height (head 50, tunable 90).', bodyB: 'mm: how high above its underside the beam leaves (head 25, tunable 50).', bodyColour: '"#rrggbb": its colour.', bodyWarn: 'true: the yellow laser warning label on its top (a hene\u2019s is on when left out).', bodyText: 'lettering on its top, up to 40 characters.', wavelength: 'nm, 100 to 1000000 (1 mm); longer waves come from an RF feed horn (mmw).', width: 'mm: the full width of the ray fan (follows the beam when gauss is true).', softAuto: 'true (the default) sets soft for the field grid: 8% of the width at popN 256, in proportion to 256/popN; false keeps soft as given.', soft: 'mm: without gauss, the field of the fan is a uniform top-hat of its width whose edge rises over this distance (10% to 90%); 0 is a hard edge.',
     divergence: 'degrees, full angle of the fan, up to 360 (a lamp shining all round: its rays evenly spaced, none doubled); negative converges.', rays: 'number of rays in the fan, 1 to 1001 (use 1 to 11 with gauss); a lamp\'s rays in all. Left at the bench\'s accuracy\'s own figure (11, a lamp 500, a flat lamp 180 at Normal; half at Draft, twice at Fine) it follows the accuracy.', raysSet: 'true: its rays were set by hand, and stay as set whatever the bench\'s accuracy.', angularSize: 'degrees: the source seen from far away is this wide (the sun 0.53°): from each point of its beam, angularRays rays (2 to 21, 5 if left out) across that angle, sharing its power. 0 or left out: a point at infinity.', angularRays: 'rays across the angular size, from each point of the beam (2 to 21).', lamp: 'true: a Lamp, its own part on the page (or write "type": "lamp"): it shines all round from its surface; width and divergence are not used. lampShape "sphere", "cylinder" (standing up) or "tube" (lying along its direction); lampD its diameter, mm (1; 0 is a point); lampL a cylinder\u2019s height or a tube\u2019s length, mm (1); rays: its rays in all, spread evenly over the directions it shines in, each from across its face as seen that way, in 3D (a glowing surface, Lambertian). Its body absorbs light that comes back to it.', lampShape: 'a Lamp\u2019s shape: "sphere" or "cylinder".', lampD: 'a Lamp\u2019s diameter, mm.', lampL: 'a cylinder Lamp\u2019s length, mm.', lampTip: 'a cylinder Lamp\u2019s axis tipped up from lying along its direction, degrees (90: standing up).', elev: 'a Lamp\u2019s light up and down, degrees (90, the default: every way): its rays spread over rings at k/rings of this above and below the bench plane, each ring\u2019s share by its cosine, every other ring turned half a step.', rings: 'how many rings of rays above (and below) the plane, 1 to 40; 0 (the default): as many as spaces its rays evenly.', lampFlat: 'true: a Circular lamp, a point shining round the bench plane only (its rays 360/N apart): quick, for 2D benches. A point lamp saved with no light up and down opens as one.', lampCone: 'a Lamp in a housing: the full angle of the cone its opening lets out, degrees (0 or left out: no housing, it shines every way). All its rays go through the opening, each with its share of the power that does: the cone\u2019s part of what the lamp sends every way (in its band, Up and down to); the housing takes the rest. A circular lamp\u2019s fan spans the opening, its share the angle over 360.', lampConeUp: 'a housed Lamp\u2019s opening tipped up from its direction, degrees (−90 to 90).',
     traceRays: 'always true: the bench\u2019s light (rays) turns the rays off, for every source.', gauss: 'true (a new source\u2019s): its field starts from a Gaussian beam, w0 and z0; false: from even illumination across the fan (a uniform pupil, its edge soft).', w0: 'mm: the 1/e² waist radius.', z0: 'mm: how far ahead of the source the waist is (negative: behind it).',
     m2: 'beam quality M² ≥ 1.', tem: '"gauss" (TEM00), "hg" (a Hermite–Gauss mode HG_mn) or "lg" (a Laguerre–Gauss mode LG_pl, a vortex of charge l when l ≠ 0), built on a Gaussian of waist w0; a higher-order mode uses the 2D field model and ignores m2.', hm: 'HG m: nodes across the beam in the bench plane, 0–10.', hn: 'HG n: nodes out of the bench plane, 0–10.', lp: 'LG p: radial order (rings), 0–10.', ll: 'LG l: vortex charge, −10 to 10; its phase is a delay of l·theta/2π waves, as a vortex mask of charge l writes it.',
@@ -19246,7 +19262,7 @@ const detR = el => Math.max(el.length / 2 + 1.5, 4);
 /* a source's body, in mm on the bench (so it zooms with everything else): its length and its half-width. A laser module
    60 mm long and 11 across (as the common tube modules are), or wide enough for a beam wider than 8; or a chip's die a millimetre deep, none (a point of light in a device), or a housing at its own size (core/laser-housing.js) */
 const srcBody = el => laserHoused(el) ? { L: el.bodyL, hw: el.bodyW / 2, housed: true } : el.body === 'none' ? { L: 0.2, hw: Math.max(el.width / 2, 0.3), none: true }
-  : el.body === 'chip' ? { L: 1, hw: Math.max(el.width / 2, 0.5) + 0.5, chip: true } : { L: 60, hw: Math.max(el.width / 2 + 1.5, 5.5) };
+  : el.body === 'chip' ? { L: 1, hw: Math.max(el.width / 2, 0.5) + 0.5, chip: true } : laserModule(el) || { L: 60, hw: Math.max(el.width / 2 + 1.5, 5.5) };
 /* A bench as small as it goes without losing anything, for a share link (io/share.js): what serialize() gives, less
    what opening it would put back by itself. serialize() is the one list of what a bench is: a field added there goes
    into a link as it stands unless it is named here, so none can be forgotten (test/node/share-slim.test.mjs). */
@@ -24312,7 +24328,7 @@ function rayPattern(src, n) {
 }
 const zOf = el => el && el.z !== undefined ? el.z : BEAM_Z;
 function setZ(el, z) { if (!isFinite(z)) return; z = clamp(+z, 0, Z_MAX); if (Math.abs(z - BEAM_Z) < 1e-9) delete el.z; else el.z = +z.toFixed(4); }
-const anyHeights = () => (!coversOff && (project.boxes || []).some(b => b.collapsed && b.wall)) || project.elements.some(e => detHoused(e) || isHoused(e) || laserHoused(e) || e.type === 'block' || e.type === 'stl' || e.retro || (e.z !== undefined && e.z !== BEAM_Z) || e.tip || e.roll || (e.type === 'source' && ((e.pattern && e.pattern !== 'line') || lampEmits(e))) || (e.type === 'fibre' && e.emitPattern) || (e.type === 'particle' && e.scatLight !== false));
+const anyHeights = () => (!coversOff && (project.boxes || []).some(b => b.collapsed && b.wall)) || project.elements.some(e => detHoused(e) || isHoused(e) || laserHoused(e) || laserModule(e) || e.type === 'block' || e.type === 'stl' || e.retro || (e.z !== undefined && e.z !== BEAM_Z) || e.tip || e.roll || (e.type === 'source' && ((e.pattern && e.pattern !== 'line') || lampEmits(e))) || (e.type === 'fibre' && e.emitPattern) || (e.type === 'particle' && e.scatLight !== false));
 // a mirror tipped out of the plane: degrees, up positive; kept only when not 0
 const tippable = el => FREE_3D.has(el.type) && el.type !== 'draw' && el.type !== 'link';
 // rolled about its own axis: degrees, right-handed about the way it faces; kept only when not 0
@@ -44439,8 +44455,8 @@ const V3D = (() => {
     fast: { name: 'Fast', title: 'The least work for the graphics: even light, nothing reflected, parts that do not shade one another. For a laptop, or a bench that turns slowly', px: () => 1, shadow: 1024, high: 256, soft: 128, lines: 7, steps: 8, room: 0, space: 0, table: 0, blur: 0, mirror: 0, grain: false, scuffs: 0 },
     fine: { name: 'Fine', title: 'Parts shade one another, metal shows its grain, and the table and the mirrors have a soft reflection of the bench', px: d => Math.min(2, d), shadow: 2048, high: 640, soft: 384, lines: 20, steps: 20, room: 1, space: 24, table: 0.5, blur: 6, mirror: 40, grain: true, scuffs: 6 },
     finest: { name: 'Finest', title: 'More pixels, sharper shadows and finer reflections. For a computer with a graphics card', px: d => Math.min(3, Math.max(2, 1.5 * d)), shadow: 4096, high: 640, soft: 384, lines: 20, steps: 20, room: 1, space: 48, table: 1, blur: 12, mirror: 80, grain: true, scuffs: 6 },
-  }, GFX_KEY = 'jek-3d-graphics', gfxRatio = () => GFX[gfx].px(window.devicePixelRatio || 1);
-  let gfx = 'fine', gfxPicked = false; try { const v = localStorage.getItem(GFX_KEY); if (Object.hasOwn(GFX, v || '')) { gfx = v; gfxPicked = true; } } catch (e) { /* fine */ }
+  }, GFX_KEY = 'jek-3d-graphics', GFX_SLOW = 'jek-3d-slow', gfxRatio = () => GFX[gfx].px(window.devicePixelRatio || 1);
+  let gfx = 'fine', gfxPicked = false; try { const v = localStorage.getItem(GFX_KEY); if (Object.hasOwn(GFX, v || '')) { gfx = v; gfxPicked = true; } else if (localStorage.getItem(GFX_SLOW)) gfx = 'fast'; } catch (e) { /* fine */ }
   // a computer drawing with no graphics card (its processor stands in for one) starts at Fast, until one is picked
   function gfxFor(gl) {
     if (gfxPicked) return;
@@ -44449,7 +44465,26 @@ const V3D = (() => {
   }
   function setGfx(k) {
     if (!Object.hasOwn(GFX, k)) return;
-    gfx = k; gfxPicked = true; try { localStorage.setItem(GFX_KEY, k); } catch (e) { /* kept for this visit */ }
+    gfxPicked = true; try { localStorage.setItem(GFX_KEY, k); } catch (e) { /* kept for this visit */ }
+    gfxDraw(k);
+  }
+  /* A computer that turns the view slowly at Fine, with none picked, is taken to Fast once the turn is done, and told so; the
+     next visit starts there. Each frame drawn as the view turns is timed to the next one the browser gives, however slowly the
+     hand moves, and only one with nothing else going on: no sweep playing, no part made again, no light being worked out. */
+  let turnMs = [];
+  function turnTimed() {
+    if (gfxPicked || gfx !== 'fine' || TEST_MODE || playing.size || R.volBusy || !(performance.now() - R.camMoved < 100)) return;
+    const t = performance.now(), n = R.builds;
+    requestAnimationFrame(() => { if (R && R.builds === n && !playing.size && !answering() && !document.hidden) turnMs = turnMs.slice(1 - TURN_N).concat(performance.now() - t); });
+  }
+  function gfxEase() {
+    if (gfxPicked || gfx !== 'fine' || !turnsSlowly(turnMs)) return;
+    turnMs = []; try { localStorage.setItem(GFX_SLOW, '1'); } catch (e) { /* kept for this visit */ }
+    gfxDraw('fast'); gfxTick();
+    toast('3D was turning slowly on this computer, so it is now drawn at Fast. The light is the same.', false, { label: 'Back to Fine', fn: () => { setGfx('fine'); gfxTick(); } });
+  }
+  function gfxDraw(k) {
+    gfx = k;
     if (!R) return;
     R.gl.setPixelRatio(gfxRatio());
     R.sun.shadow.mapSize.setScalar(GFX[k].shadow); if (R.sun.shadow.map) { R.sun.shadow.map.dispose(); R.sun.shadow.map = null; }
@@ -44582,6 +44617,7 @@ const V3D = (() => {
   }
   function draw(ahead) {                                   // (ahead: the first picture, drawn before the view is on: getReady)
     if (!R || !(active() || ahead)) return;
+    if (!ahead) turnTimed();
     R.draws = (R.draws || 0) + 1; R.cleared = false;
     untoned();
     const { gl, camera } = R;
@@ -44705,7 +44741,7 @@ const V3D = (() => {
     if (sk !== R.selKey) { R.selKey = sk; highlight(); }
   }
   // (white light is grey as far as its colours run together on the screen, so nearer or further it may part elsewhere: whiteStep)
-  function rested() { handles(); if (whiteStep() !== R.whiteAt) requestRender(); }
+  function rested() { handles(); gfxEase(); if (whiteStep() !== R.whiteAt) requestRender(); }
   /* the canvas at the bench's size, and the scene built from the bench as it is now, if either has changed */
   function upToDate() {
     resize();
@@ -47286,6 +47322,7 @@ const V3D = (() => {
   }
   const LIGHT_KEEP = 256;                                 // a sweep's steps' light kept built (each a few meshes and textures)
   function build() {
+    R.builds = (R.builds || 0) + 1;
     const G = R.groups;
     R.builds = (R.builds || 0) + 1; R.nearBoxes = null;
     selDown();
@@ -47752,7 +47789,7 @@ const V3D = (() => {
     const loc = q => { if (!q) return none; const n = [dot(q.n3, ex), dot(q.n3, ey), dot(q.n3, ez)], r = [q.x - s.o[0], q.y - s.o[1], q.z - s.o[2]], pp = [dot(r, ex), dot(r, ey), dot(r, ez)]; return new T.Vector4(n[0], n[1], n[2], -dot(n, pp)); };
     return { pl: [loc(P.p0), loc(P.p1)], ext: [P.p0 ? Math.min(5, P.p0.tan) : 0, P.p1 ? Math.min(5, P.p1.tan) : 0] };
   }
-  let magmaTex = null;
+  const magmaTexs = {}, fieldRamp = () => (benchLight() ? magmaPaper : magma);       // (the field's colours, the dark table's or a light one's)
   // the scattered field's ramp (plots.js scatRamp), the dark bench's or paper's
   const scatTex = {};
   function scatMap(paper) {
@@ -47765,12 +47802,13 @@ const V3D = (() => {
     return scatTex[k];
   }
   function magmaMap() {
-    if (!magmaTex) {
+    const k = benchLight() ? 'p' : 'd', ramp = fieldRamp();
+    if (!magmaTexs[k]) {
       const d = new Uint8Array(256 * 4);
-      for (let i = 0; i < 256; i++) { const c = magma(i / 255); d.set([c[0], c[1], c[2], 255], i * 4); }
-      magmaTex = new T.DataTexture(d, 256, 1, T.RGBAFormat); magmaTex.magFilter = magmaTex.minFilter = T.LinearFilter; magmaTex.needsUpdate = true;
+      for (let i = 0; i < 256; i++) { const c = ramp(i / 255); d.set([c[0], c[1], c[2], 255], i * 4); }
+      const t = magmaTexs[k] = new T.DataTexture(d, 256, 1, T.RGBAFormat); t.magFilter = t.minFilter = T.LinearFilter; t.needsUpdate = true;
     }
-    return magmaTex;
+    return magmaTexs[k];
   }
   // the field in the light's own colours (View › In 3D › True colour field in 3D; kept with the bench as light.field3d)
   const trueCol = () => lightOf().field3d === 'colour';
@@ -48244,7 +48282,7 @@ const V3D = (() => {
     else if (beam) {
       const Sh = volShared(), pk = Sh ? Sh.line : volDispLine(R.vol), dec = fieldDec(lightOf().scale);
       const ticks = dec ? [[0, pk * 10 ** -dec], [0.5, pk * 10 ** (-dec / 2)], [1, pk]] : [[0, 0], [0.5, pk / 2], [1, pk]];
-      parts.push(h('b', { title: 'The irradiance added up along each line of sight, as light scattered evenly out of the beam would look: side-on through a beam\u2019s middle, its power per mm across it. More (looking along a beam, or into a focus) shows in the top colour' }, (R.volBusy ? 'A moment ago, being worked out again: light' : 'Light') + ' along the line of sight' + (dec ? ', log (' + dec * 10 + ' dB)' : '') + (trueCol() ? ', in the light\u2019s own colours' : '')), bar(trueCol() ? v => { const g = Math.round(255 * (0.25 + 0.75 * v) * Math.min(1, v / 0.06)); return [g, g, g]; } : magma), tks(ticks));
+      parts.push(h('b', { title: 'The irradiance added up along each line of sight, as light scattered evenly out of the beam would look: side-on through a beam\u2019s middle, its power per mm across it. More (looking along a beam, or into a focus) shows in the top colour' }, (R.volBusy ? 'A moment ago, being worked out again: light' : 'Light') + ' along the line of sight' + (dec ? ', log (' + dec * 10 + ' dB)' : '') + (trueCol() ? ', in the light\u2019s own colours' : '')), bar(trueCol() ? v => { const g = Math.round(255 * (0.25 + 0.75 * v) * Math.min(1, v / 0.06)); return [g, g, g]; } : fieldRamp()), tks(ticks));
     }
     // a particle's scattered field (scatVolMeshes): its own colours and scale, the light along a line of sight in W/mm as its
     // pass adds it up; its top the strongest direction's, seen passing rTop from the particle (the field's `line`)
@@ -49537,6 +49575,8 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
       // a network part's body in 3D: its size (mm) and the picture on its top, as a data URL
       // (tests) how a network part is drawn: 'paddles', 'tube', 'case' or 'box'; and the spools on the bench
       netShapeOf(name) { const el = project.elements.find(e => e.name === name); if (!el || !NET_3D.has(el.type)) return null; return netStyle(el) || 'box'; },
+      // (as if the view had turned with frames so many ms long: what a slow computer is told)
+      turnedAt(ms) { gfxPicked = false; gfxDraw('fine'); turnMs = Array(TURN_N).fill(ms); gfxEase(); return gfx; },
       graphics: k => { if (k) setGfx(k); return { is: gfx, px: R && R.gl.getPixelRatio(), shadow: R && R.sun.shadow.mapSize.x, table: !!(R && R.mRT) }; },
       spools: () => (R ? R.groups.wires.children.filter(o => o.userData.spool).length : 0),
       spoolsAt: () => (R ? R.groups.wires.children.filter(o => o.userData.spool).map(o => o.userData.spool) : []),
@@ -51731,7 +51771,7 @@ function sourcePanel(el) {
     panel.append(h('h3', null, 'Body'), propTable(el, [
       { name: 'Body', choose: [['module', 'Laser module'], ['head', 'Laser head'], ['tunable', 'Tunable diode laser'], ['hene', 'HeNe tube'], ['chip', 'Chip'], ['none', 'None']], get: () => el.body || 'module',
         set: v => { const H = holderOf(el); if (H && H.bodies.some(b => b.stock) && !holderKind({ ...el, body: v })) setStockHolder(el, '', false); laserSet(el, v); setTimeout(renderPanel); },
-        title: 'How it is drawn and held. A laser module: 60 mm long and 11 mm across, in a V-clamp. A laser head, a tunable diode laser or a HeNe tube: a housing at its own size, standing on posts. A chip: a millimetre deep (a VCSEL\u2019s or an LED\u2019s die). None: for a source inside a device modelled round it. The light it gives is the same.' },
+        title: 'How it is drawn and held. A laser module: 60 mm long and 11 mm across, in a V-clamp; light that meets it stops there. A laser head, a tunable diode laser or a HeNe tube: a housing at its own size, standing on posts. A chip: a millimetre deep (a VCSEL\u2019s or an LED\u2019s die). None: for a source inside a device modelled round it, or one that light can pass. The light it gives is the same.' },
       ...(laserHoused(el) ? [
         { name: 'Length', path: 'bodyL', unit: 'mm' }, { name: el.body === 'hene' ? 'Diameter' : 'Width', path: 'bodyW', unit: 'mm' },
         ...(el.body === 'hene' ? [] : [{ name: 'Height', path: 'bodyH', unit: 'mm' }, { name: 'Beam above its base', path: 'bodyB', unit: 'mm' }]),
@@ -65282,6 +65322,10 @@ function magma(v) {
   const [a, ...c0] = MAGMA[i - 1], [b, ...c1] = MAGMA[i], t = (v - a) / (b - a);
   return c0.map((c, k) => Math.round(c + (c1[k] - c) * t));
 }
+/* the same colours over a light table (the diffracted field in 3D, ui/view3d.js): the other way round, orange to deep purple,
+   deeper as there is more, as magma's brightest is a cream that a pale table hides. Its ends stop short of magma's: the
+   palest still shows, the deepest is not the black of a mount. */
+const magmaPaper = v => magma(0.82 - 0.66 * Math.min(1, Math.max(0, v)));
 /* A particle's scattered field (engines/scatter-field.js) is drawn in a ramp of its own, cool where the beam's field is
    magma and the light's own colours are mostly warm, so the two can be told apart where they overlap (by any eye: they
    differ in blue and in lightness, not only red against green). On the dark bench navy to blue to cyan to near white,
@@ -97495,7 +97539,7 @@ function wireAutosave() {
 }
 // Generated by build.mjs from news.mjs: what the page shows under Help › What’s new. Do not edit: add an entry in news.mjs.
 const NEWS = [
-  ["1.1","12 October 2026",["<b>White light in 3D</b> is grey on a light table until something parts its colours, as it is in 2D. The dispersing prism example drew it cyan.","The <b>Aberrations</b> plot leaves the laser’s mount where it is. Each time it was drawn the mount was left a little further from the laser, and the bench was saved so. In the lens aberrations example the laser stood beside its mount.","A <b>scan or tolerance trials</b> of a mirror on a kinematic mount put the mirror back exactly where it was. It could be left a third of a millimetre away.","A <b>metal mesh filter</b> has its name in the parts list, which read “undefined filter”.","A bench with a <b>slow drive</b> no longer stops on one moment for up to half a minute as it plays with the diffracted field on show. It happened most in 3D, at a moment where the drive came back to a level it had already been at.","A <b>sweep that starts while the page is busy</b> picks up speed again. It was judged by its first second or two, so on a bench still being drawn it could stay at six steps a second until the bench was closed.","The <b>3D view turns as smoothly while a sweep plays</b> as when nothing does, with the same detail. Every shadow on the table was worked out again at each step, and the models of the laser or crystal being swept made again with their mounts, even when nothing to be seen had changed.","A sweep or a drive that plays with the <b>diffracted field</b> on show grows smoother as it plays. It starts on 24 steps a cycle, then the steps between are worked out in the same detail and added, up to 20 or more a second. The bar at the bottom left says how far that is, and it stops when you pause. A sweep given its own Steps keeps to them.","The <b>laser lock</b> example, and any bench whose drives play with the diffracted field on show, is no longer traced again at every step once its cycle has been round.","A <b>picture or figure</b> exported while the diffracted field is still being worked out waits for it, and says so, with a button to save it as it is. It came out with plain beams in place of the field. The light in a picture of the whole bench is drawn at the picture’s own size, where it could be a stretched copy of the screen’s.","Undo brings an <b>imported part</b> back whole. When it was the only step there was to undo, an STL or STEP part deleted and undone came back without its shape.","A bench with a <b>drive or a sweep playing</b> moves more smoothly, and starts sooner after Play. The Faraday filter and frequency doubling examples had stopped for about half a second at a time.","<b>Mounts in 2D</b> show their real outlines sooner, above all when one bench is opened over another.","The <b>3D light of a quickly driven bench</b>, such as the laser lock, is shared among your computer’s cores again. An error had left it to one of them until the page was reloaded.","<b>View › 3D graphics</b> sets how finely the 3D view is drawn, to suit your computer: Fast, Fine or Finest. It starts at Fast on a computer with no graphics card. The light and every reading are the same in all three.","<b>View › In 3D › Background</b> puts a room behind the bench, out of focus: a laboratory, an office, a white room or a workshop. It starts plain.","The <b>examples</b> stand on real mounts, posts and bases, each opening at its own view in 3D.","A <b>mount beside the light</b> no longer changes it. A wide beam through a cube on its platform could read up to a tenth low, and the diffracted field past a mount well clear of it could lose some of its power.","A step of a sweep worked out ahead <b>moves an optic’s mount with it</b>. The mount could stay where it was.","A <b>tight focus in the 3D light</b> is as bright as it should be. At one place it could be drawn about 15% dim."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],641],
+  ["1.1","12 October 2026",["A <b>laser’s body stops light</b>, as a real one does. Light that came back to a plain laser module went on through its tube. For a source light can pass, set its Body to None.","The <b>diffracted field in 3D on a light table</b> runs from orange to deep purple, deeper where there is more light. Its brightest was a cream that the table hid.","If <b>3D turns slowly</b> on your computer and you have not picked a setting, it changes to Fast (View › 3D graphics) and says so, with a button to go back. The light is the same.","Seven examples with a tight focus or a faint beam, the dipole trap among them, open with the field on a <b>logarithmic scale</b>, so all of the beam shows.","<b>White light in 3D</b> is grey on a light table until something parts its colours, as it is in 2D. The dispersing prism example drew it cyan.","The <b>Aberrations</b> plot leaves the laser’s mount where it is. Each time it was drawn the mount was left a little further from the laser, and the bench was saved so. In the lens aberrations example the laser stood beside its mount.","A <b>scan or tolerance trials</b> of a mirror on a kinematic mount put the mirror back exactly where it was. It could be left a third of a millimetre away.","A <b>metal mesh filter</b> has its name in the parts list, which read “undefined filter”.","A bench with a <b>slow drive</b> no longer stops on one moment for up to half a minute as it plays with the diffracted field on show. It happened most in 3D, at a moment where the drive came back to a level it had already been at.","A <b>sweep that starts while the page is busy</b> picks up speed again. It was judged by its first second or two, so on a bench still being drawn it could stay at six steps a second until the bench was closed.","The <b>3D view turns as smoothly while a sweep plays</b> as when nothing does, with the same detail. Every shadow on the table was worked out again at each step, and the models of the laser or crystal being swept made again with their mounts, even when nothing to be seen had changed.","A sweep or a drive that plays with the <b>diffracted field</b> on show grows smoother as it plays. It starts on 24 steps a cycle, then the steps between are worked out in the same detail and added, up to 20 or more a second. The bar at the bottom left says how far that is, and it stops when you pause. A sweep given its own Steps keeps to them.","The <b>laser lock</b> example, and any bench whose drives play with the diffracted field on show, is no longer traced again at every step once its cycle has been round.","A <b>picture or figure</b> exported while the diffracted field is still being worked out waits for it, and says so, with a button to save it as it is. It came out with plain beams in place of the field. The light in a picture of the whole bench is drawn at the picture’s own size, where it could be a stretched copy of the screen’s.","Undo brings an <b>imported part</b> back whole. When it was the only step there was to undo, an STL or STEP part deleted and undone came back without its shape.","A bench with a <b>drive or a sweep playing</b> moves more smoothly, and starts sooner after Play. The Faraday filter and frequency doubling examples had stopped for about half a second at a time.","<b>Mounts in 2D</b> show their real outlines sooner, above all when one bench is opened over another.","The <b>3D light of a quickly driven bench</b>, such as the laser lock, is shared among your computer’s cores again. An error had left it to one of them until the page was reloaded.","<b>View › 3D graphics</b> sets how finely the 3D view is drawn, to suit your computer: Fast, Fine or Finest. It starts at Fast on a computer with no graphics card. The light and every reading are the same in all three.","<b>View › In 3D › Background</b> puts a room behind the bench, out of focus: a laboratory, an office, a white room or a workshop. It starts plain."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],645],
   ["1.0","28 September 2026",["The free edition. An <b>examples gallery</b> with a picture of each bench, and a search.","<b>Guided tours</b>: focus a laser beam, and build a Michelson interferometer, step by step on a tab of their own.","<b>Earlier versions</b> (Open ▾): this browser keeps copies of your project as you work, and before you open something else.","<b>Embed</b> a live bench in a web page or course notes, from the Share link dialog.","A shared link opens with a bar to keep the bench, or go straight back to your own work.","A <b>Cite</b> button, and a licence page.","Short pulses, nonlinear optics, vapour cells and optical traps are no longer beta: each is now checked on the validation page. Polarisation spectroscopy, optical lattices and the gas damping of levitated particles stay in beta until they are checked too.","An <b>Experimental features</b> switch (under the toolbar): new features arrive there, off until you turn them on, before they reach beta.","<b>Photonic circuits</b> (experimental): grating couplers, directional couplers, MMIs, rings, phase shifters and on-chip photodiodes, joined by waveguides on a green palette, with a spectrum view; TE near 1550 nm, checked on the validation page against closed forms and SAX.","A <b>validation page</b> that runs JEKray against published results and independent codes in your browser. Vapour cells now use Alcock et al.’s vapour pressures, which put about 2.5% fewer atoms in a rubidium cell at 50 °C than before."],null,10],
   ["Before 1.0","23–27 September 2026",["Beams split where they cross an element’s edge: the part that misses carries on.","Aberration analysis across the field: Seidel and Zernike terms, spot diagrams, field curvature and distortion, with the chief ray aimed through the stop.","Nonlinear optics (beta): frequency doubling in PPLN and PPKTP, self-phase modulation and solitons in fibre.","Atoms and traps (beta): rubidium, caesium and potassium vapour cells, saturated absorption, Zeeman shifts (DAVLL, Faraday filters, polarisation spectroscopy), dipole traps, lattices, tweezers and levitated particles.","Short pulses (beta): spectral phase through glass, prisms, gratings, chirped mirrors and fibre; compressors and stretchers.","Lasers that settle at their output power; fibre subsystems with PM and multimode fibre and amplifiers.","Higher-order modes (Hermite–Gauss, Laguerre–Gauss, vortices) and SLM masks.","An optimiser over several parameters and goals, and tolerancing.","Tabs of benches joined by link planes; share links; an AI assistant guide; background tracing for big benches."],null,9]
 ];

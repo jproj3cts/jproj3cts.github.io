@@ -1,4 +1,4 @@
-import { laserHoused } from '../core/laser-housing.js';
+import { laserHoused, laserModule } from '../core/laser-housing.js';
 import { studiesNew } from '../engines/data-export.js';
 import { bxClone, bxNorm } from '../core/boxes.js';
 import { BEAM_Z, DESIGNER, PAGE_FORMAT, PAGE_FORMATS, VERSION, Z_MAX } from '../core/constants.js';
@@ -810,4 +810,4 @@ export const detR = el => Math.max(el.length / 2 + 1.5, 4);
 /* a source's body, in mm on the bench (so it zooms with everything else): its length and its half-width. A laser module
    60 mm long and 11 across (as the common tube modules are), or wide enough for a beam wider than 8; or a chip's die a millimetre deep, none (a point of light in a device), or a housing at its own size (core/laser-housing.js) */
 export const srcBody = el => laserHoused(el) ? { L: el.bodyL, hw: el.bodyW / 2, housed: true } : el.body === 'none' ? { L: 0.2, hw: Math.max(el.width / 2, 0.3), none: true }
-  : el.body === 'chip' ? { L: 1, hw: Math.max(el.width / 2, 0.5) + 0.5, chip: true } : { L: 60, hw: Math.max(el.width / 2 + 1.5, 5.5) };
+  : el.body === 'chip' ? { L: 1, hw: Math.max(el.width / 2, 0.5) + 0.5, chip: true } : laserModule(el) || { L: 60, hw: Math.max(el.width / 2 + 1.5, 5.5) };

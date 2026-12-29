@@ -62,6 +62,7 @@ import './core/beams-hom.js';
 import './core/colour.js';
 import './core/part-colours.js';
 import './core/fan-edge.js';
+import './core/turn-rate.js';
 import './../../shared/core/src-tag.js';
 import './core/exercise-benches.js';
 import './core/exercises.js';

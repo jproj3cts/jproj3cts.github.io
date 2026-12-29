@@ -62,6 +62,7 @@
   "core/colour.js",
   "core/part-colours.js",
   "core/fan-edge.js",
+  "core/turn-rate.js",
   "../../shared/core/src-tag.js",
   "core/exercise-benches.js",
   "core/exercises.js",

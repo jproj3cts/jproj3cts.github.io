@@ -1,3 +1,4 @@
+import { takeTyped } from './typed.js';
 import { allParts, project, setSuppressed, typeLabel } from '../state/project.js';
 import { accuracy, setAccuracy } from '../state/accuracy.js';
 import { normElement, normFibres, serialize } from '../state/elements.js';
@@ -144,7 +145,7 @@ export function scriptCalls() {
     hitsOn(name) { const el = this.byName(name), f = frame(el); return ((lastTrace.screens && lastTrace.screens[el.id]) || []).map(t => { const o = Object.fromEntries(Object.entries(t).filter(([k, v]) => typeof v === 'number' || typeof v === 'boolean' || k === 'path')); const [bx, by] = toWorld(f, 0, t.y); return Object.assign(o, { bx, by }); }); },
     // dB lost in one turn of standard single-mode fibre round a radius (mm) at a wavelength (nm): Marcuse's formula, core/bend.js
     bendDbPerTurn(Rmm, nm) { return bendDbPerTurn(+Rmm, +nm); },
-    serialize() { return serialize(); },
+    serialize() { takeTyped(); return serialize(); },
     // the bench's accuracy, 'draft', 'normal' or 'fine': read, or set (the parts' counts that follow it with it)
     accuracy(level) { if (level !== undefined) setAccuracy(level); return accuracy(); },
     trace() { setLastTraceKey(null); traceScene(); },

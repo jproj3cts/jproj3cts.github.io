@@ -4,6 +4,7 @@ import { VSRC, allSources, getEl, loadProject } from '../state/elements.js';
 import { detectorReading, facesTwisted } from '../engines/fibre-face.js';
 import { figsFor } from '../engines/screen-stats.js';
 import { hooks } from '../core/hooks.js';
+import { topView } from '../core/topview.js';
 import { lastTrace, lastTraceMs, setLastTraceKey, surfsNoted, traceKeepable, traceKeyRestNow, traceScene } from '../engines/trace.js';
 import { CLOCK } from '../state/clock.js';
 import { setStep } from '../engines/sweep-store.js';
@@ -31,7 +32,7 @@ function loadBench(proj) {
   STEADY.off = true;
   const d = JSON.parse(proj);
   loadProject(d);
-  CLOCK.live = isFinite(d.clock); CLOCK.at = CLOCK.live ? d.clock : null; CLOCK.on = d.drives ? new Map(d.drives) : null; CLOCK.rate = d.rate || 1;
+  CLOCK.live = isFinite(d.clock); CLOCK.at = CLOCK.live ? d.clock : null; CLOCK.on = d.drives ? new Map(d.drives) : null; CLOCK.rate = d.rate || 1; CLOCK.hold = new Map(d.held);
   loopTold(d.loops);
 }
 /* the 3D view's field volume for a step, cut to its board, keyed as the view asks for it (by the board as the light
@@ -75,6 +76,8 @@ export function workerMain() {
   let line = Promise.resolve();
   self.onmessage = e => {
     if (e.data && e.data.cancel !== undefined) { cancelled.add(e.data.cancel); return; }
+    // (a body's outline from above, from its triangles alone: ui/parts/stl.js)
+    if (e.data.kind === 'topview') { const { T, tip, roll } = e.data.args; self.postMessage({ id: e.data.id, view: topView(T, tip, roll) }); return; }
     if (e.data.kind === 'scatter' || e.data.kind === 'trap') { particleJob(e.data); return; }
     line = line.then(() => job(e));
   };

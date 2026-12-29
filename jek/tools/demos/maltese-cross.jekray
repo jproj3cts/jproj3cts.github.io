@@ -9,7 +9,7 @@
   },
   "snap": 0,
   "maxBounces": 20,
-  "minPower": 1e-06,
+  "minPower": 0.000001,
   "ghosts": false,
   "library": [],
   "elements": [
@@ -17,7 +17,7 @@
       "id": "ebtkjp34",
       "type": "source",
       "name": "Laser",
-      "x": -40,
+      "x": -70,
       "y": 0,
       "angle": 0,
       "wavelength": 633,
@@ -38,7 +38,8 @@
       "lines": [],
       "rays": 7,
       "pattern": "hex",
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-ebtkjp34"
     },
     {
       "id": "et67j1ti",
@@ -84,7 +85,8 @@
         }
       ],
       "source": null,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-et67j1ti"
     },
     {
       "id": "ekwdez66",
@@ -112,6 +114,132 @@
       "mapScale": "lin",
       "mtfFreq": 50,
       "sweeps": {}
+    },
+    {
+      "id": "ebtkjp34-mount",
+      "type": "stl",
+      "name": "Laser V-clamp",
+      "x": -100,
+      "y": 1.699607,
+      "angle": 0,
+      "group": "g-ebtkjp34",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "ebtkjp34-stud",
+      "type": "stl",
+      "name": "Laser clamp post",
+      "x": -100,
+      "y": 7.799213,
+      "angle": 0,
+      "group": "g-ebtkjp34",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "stud"
+      }
+    },
+    {
+      "id": "ebtkjp34-post",
+      "type": "stl",
+      "name": "Laser post",
+      "x": -99.999999,
+      "y": 0,
+      "angle": 0,
+      "group": "g-ebtkjp34",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "ebtkjp34-base",
+      "type": "stl",
+      "name": "Laser post holder",
+      "x": -100,
+      "y": 16.710001,
+      "angle": 0,
+      "group": "g-ebtkjp34",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "ebtkjp34-screw",
+      "type": "stl",
+      "name": "Laser thumbscrew",
+      "x": -100,
+      "y": 17.2,
+      "angle": 0,
+      "group": "g-ebtkjp34",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "et67j1ti-mount",
+      "type": "stl",
+      "name": "Steep lens mount",
+      "x": 1.90983,
+      "y": 0,
+      "angle": 0,
+      "group": "g-et67j1ti",
+      "stock": {
+        "kind": "ring",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "et67j1ti-post",
+      "type": "stl",
+      "name": "Steep lens post",
+      "x": 1.90983,
+      "y": 0,
+      "angle": 0,
+      "group": "g-et67j1ti",
+      "stock": {
+        "kind": "ring",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "et67j1ti-base",
+      "type": "stl",
+      "name": "Steep lens post holder",
+      "x": 1.90983,
+      "y": 16.710001,
+      "angle": 0,
+      "group": "g-et67j1ti",
+      "stock": {
+        "kind": "ring",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "et67j1ti-screw",
+      "type": "stl",
+      "name": "Steep lens thumbscrew",
+      "x": 1.90983,
+      "y": 17.2,
+      "angle": 0,
+      "group": "g-et67j1ti",
+      "stock": {
+        "kind": "ring",
+        "style": "fixed",
+        "piece": "screw"
+      }
     }
   ],
   "light": {

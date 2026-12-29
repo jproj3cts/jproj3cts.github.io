@@ -4,9 +4,9 @@
   "name": "Aberrations of a singlet across the field",
   "saved": "2026-09-27T19:16:46.541Z",
   "view": {
-    "cx": 40,
+    "cx": 10,
     "cy": 0,
-    "scale": 5
+    "scale": 4
   },
   "snap": 1,
   "maxBounces": 20,
@@ -19,9 +19,9 @@
       "id": "b1",
       "name": "Bench 1",
       "view": {
-        "cx": 40,
+        "cx": 10,
         "cy": 0,
-        "scale": 5
+        "scale": 4
       }
     }
   ],
@@ -31,7 +31,7 @@
       "id": "src",
       "type": "source",
       "name": "Collimated fan, 12 mm",
-      "x": -60,
+      "x": -95,
       "y": 0,
       "angle": 0,
       "bench": "b1",
@@ -69,13 +69,14 @@
       "pshape": "sech2",
       "rep": 80,
       "gdd0": 0,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-src"
     },
     {
       "id": "stop",
       "type": "stop",
       "name": "Aperture stop, 12.5 mm",
-      "x": -25,
+      "x": -40,
       "y": 0,
       "angle": 0,
       "bench": "b1",
@@ -88,7 +89,8 @@
       "offset": 0,
       "height": 0,
       "side": 1,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-stop"
     },
     {
       "id": "lens",
@@ -132,7 +134,8 @@
           "abs": 0
         }
       ],
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-lens"
     },
     {
       "id": "scr",
@@ -162,7 +165,263 @@
       "abH": 1,
       "abN": 9,
       "abRays": 61,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-scr"
+    },
+    {
+      "id": "src-mount",
+      "type": "stl",
+      "name": "Collimated fan, 12 mm V-clamp",
+      "x": -125,
+      "y": 2.135827,
+      "angle": 0,
+      "group": "g-src",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "src-stud",
+      "type": "stl",
+      "name": "Collimated fan, 12 mm clamp post",
+      "x": -125,
+      "y": 10.271654,
+      "angle": 0,
+      "group": "g-src",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "stud"
+      }
+    },
+    {
+      "id": "src-post",
+      "type": "stl",
+      "name": "Collimated fan, 12 mm post",
+      "x": -124.999999,
+      "y": 0,
+      "angle": 0,
+      "group": "g-src",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "src-base",
+      "type": "stl",
+      "name": "Collimated fan, 12 mm post holder",
+      "x": -125,
+      "y": 16.710001,
+      "angle": 0,
+      "group": "g-src",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "src-screw",
+      "type": "stl",
+      "name": "Collimated fan, 12 mm thumbscrew",
+      "x": -125,
+      "y": 17.2,
+      "angle": 0,
+      "group": "g-src",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "stop-post",
+      "type": "stl",
+      "name": "Aperture stop, 12.5 mm post",
+      "x": -40,
+      "y": 0,
+      "angle": 0,
+      "group": "g-stop",
+      "bench": "b1",
+      "stock": {
+        "kind": "post",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "stop-base",
+      "type": "stl",
+      "name": "Aperture stop, 12.5 mm post holder",
+      "x": -40,
+      "y": 16.710001,
+      "angle": 0,
+      "group": "g-stop",
+      "bench": "b1",
+      "stock": {
+        "kind": "post",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "stop-screw",
+      "type": "stl",
+      "name": "Aperture stop, 12.5 mm thumbscrew",
+      "x": -40,
+      "y": 17.2,
+      "angle": 0,
+      "group": "g-stop",
+      "bench": "b1",
+      "stock": {
+        "kind": "post",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "lens-mount",
+      "type": "stl",
+      "name": "LA1509, f 100 mm mount",
+      "x": 0.795241,
+      "y": 0,
+      "angle": 0,
+      "group": "g-lens",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "lens-post",
+      "type": "stl",
+      "name": "LA1509, f 100 mm post",
+      "x": 0.795241,
+      "y": 0,
+      "angle": 0,
+      "group": "g-lens",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "lens-base",
+      "type": "stl",
+      "name": "LA1509, f 100 mm post holder",
+      "x": 0.795241,
+      "y": 16.710001,
+      "angle": 0,
+      "group": "g-lens",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "lens-screw",
+      "type": "stl",
+      "name": "LA1509, f 100 mm thumbscrew",
+      "x": 0.795241,
+      "y": 17.2,
+      "angle": 0,
+      "group": "g-lens",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "scr-mount",
+      "type": "stl",
+      "name": "Image plane plate holder",
+      "x": 111.874,
+      "y": 0,
+      "angle": 180,
+      "group": "g-scr",
+      "bench": "b1",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "scr-knobs",
+      "type": "stl",
+      "name": "Image plane clamp screw",
+      "x": 125.333999,
+      "y": 0,
+      "angle": 180,
+      "group": "g-scr",
+      "bench": "b1",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "knobs"
+      }
+    },
+    {
+      "id": "scr-post",
+      "type": "stl",
+      "name": "Image plane post",
+      "x": 111.874,
+      "y": 0,
+      "angle": 180,
+      "group": "g-scr",
+      "bench": "b1",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "scr-base",
+      "type": "stl",
+      "name": "Image plane post holder",
+      "x": 111.874,
+      "y": -16.710001,
+      "angle": 180,
+      "group": "g-scr",
+      "bench": "b1",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "scr-screw",
+      "type": "stl",
+      "name": "Image plane thumbscrew",
+      "x": 111.874,
+      "y": -17.2,
+      "angle": 180,
+      "group": "g-scr",
+      "bench": "b1",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "screw"
+      }
     }
   ],
   "fibres": [],

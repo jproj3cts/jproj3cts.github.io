@@ -12,6 +12,7 @@ import { tippable } from '../engines/trace.js';
 import { stepInvalidate } from '../engines/sweep-store.js';
 import { W, answerFirst, openedFit, setSelFibreId } from '../ui/render.js';
 import { benchToSave, playing, stopAll } from '../ui/sweeps.js';
+import { takeTyped } from '../ui/typed.js';
 import { drivesRest } from '../state/clock.js';
 import { FC, FC_ORDER, fcNames, fcPortsOf, pkey, portsOf } from '../engines/fibre.js';
 import { PIC } from '../engines/pic.js';
@@ -207,6 +208,7 @@ export function parseProjectText(text) {
 /* open a project from its data, then the report if anything was changed. Undo stops at it: the bench that was here is among
    the versions kept in this browser. step: a merge of this bench, which one Undo takes back */
 export function openProjectData(data, label, step) {
+  takeTyped();
   // a design (.optic, .rfd) opened on a bench is put on it, linked (or sent to its own app's bench); a designer opens
   // its own kind alone; JEKray's bench is not JEKrf's, but JEKrf carries on with a JEKray bench (saved as a .jekrf)
   if (data && typeof data === 'object' && !Array.isArray(data)) {

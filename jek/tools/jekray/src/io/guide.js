@@ -131,6 +131,9 @@ export function docsParams() {
 /* an example as short as it can be: only what differs from the defaults, readable ids */
 function aiCompact(data) {
   const d = JSON.parse(JSON.stringify(data)), ids = new Map(), used = new Set();
+  // (without the stock mounts its parts stand on, which are only drawn, nor the groups that held them: the optics are the example)
+  const held = new Set(d.elements.filter(e => e.stock).map(e => e.group));
+  d.elements = d.elements.filter(e => !e.stock); for (const e of d.elements) if (held.has(e.group)) delete e.group;
   const slug = n => { let s = String(n).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'el'; let t = s, i = 2; while (used.has(t)) t = s + '-' + i++; used.add(t); return t; };
   d.elements.forEach((e, i) => { const k = slug(e.name); ids.set('#' + i, k); if (e.id) ids.set(e.id, k); });
   const els = d.elements.map((e0, i) => {
@@ -176,7 +179,7 @@ function aiCompact(data) {
 const AI_EXAMPLE_NOTES = {
   michelson: 'A laser, a 50/50 cube, two arms and two screens. Note the cube at angle 0 sends the reflected arm up (+y), the mirrors face back along their arms, and the screens face the light.',
   'fabry-perot': 'A linear cavity. The end mirror’s R = 500 mm is concave towards the cavity (it faces −x at angle 180), so with the flat input coupler 250 mm away the cavity is stable. The tool finds the cavity itself and solves its steady state.',
-  'pdh-lock': 'Pound–Drever–Hall: an EOM’s 20 MHz sidebands, a pick-off cube sending the cavity’s reflection to a detector demodulated at 20 MHz, its mixer at 90°: the quadrature that crosses zero steeply at resonance. The lock itself is in the electronics: a 20 MHz local oscillator and a mixer on the photodiode, a 1 MHz low-pass, and an integrating servo (elec kind servo) whose output, with a frequency-noise source added, drives the laser’s fm input (ext, fmk 1 MHz/V); the laser starts 300 kHz off the line and the loop, solved in time, pulls it onto the resonance (the cavity As built, cavityLock). The servo’s readout gives the loop’s unity gain, phase margin and the frequency noise left.',
+  'pdh-lock': 'Pound–Drever–Hall: one 20 MHz oscillator (elec kind sig) wired both to an EOM’s mod input, where it makes the sidebands, and to a mixer, so one setting is the frequency of both. The EOM’s own drive is off (beta 0) and its vpi of 2.909 V turns the oscillator’s 1 V into a depth of 1.08 rad. A pick-off cube sends the cavity’s reflection to a photodiode, and the mixer brings that down to an error that crosses zero steeply at resonance. The lock itself is in the electronics: a 1 MHz low-pass, and an integrating servo (elec kind servo) whose output, with a frequency-noise source added, drives the laser’s fm input (ext, fmk 1 MHz/V); the laser starts 300 kHz off the line and the loop, solved in time, pulls it onto the resonance (the cavity As built, cavityLock). The servo’s readout gives the loop’s unity gain, phase margin and the frequency noise left.',
   'split-laser': 'A fibre network on the bench: a fibre laser, a coupler and two fibre tips, each launching through a collimating lens (each tip 50.6 mm behind a biconvex N-BK7 lens of f \u2248 50 mm at 1550 nm). Fibres join [id, port] to [id, port]; "len" is in metres. The two launches are one laser, so they interfere on the cube.',
 };
 export function aiGuideText(examples) {

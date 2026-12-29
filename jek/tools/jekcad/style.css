@@ -8,7 +8,7 @@
   .cad-app .rt-toolbar .cad-fbar { margin: 0 -0.75rem -0.2rem; padding-left: 0.75rem; padding-right: 0.75rem; border-left: 0; border-right: 0; border-bottom: 0; border-radius: 0; }
   .cad-fbtn { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.25rem 0.5rem; font-size: 0.8rem; }
   .cad-fbtn svg.ic, .cad-con svg.ic, .cad-tool svg.ic, .cad-toolmenu svg.ic, .ic2 svg.ic, .cad-fkind svg.ic { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
-  .cad-fbtn.on, .cad-fbtn.on:hover { background: var(--jek-orange); color: #fff; }
+  .cad-fbtn.on, .cad-fbtn.on:hover { background: var(--jek-orange); color: var(--rt-on-orange); }
   .cad-fbtn[data-feature="sketch"] { font-weight: 700; color: var(--jek-orange); }
   .cad-grow { flex: 1; }
   .cad-filter { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.8rem; color: var(--jek-ink-soft); }
@@ -24,7 +24,7 @@
   .cad-skname { font-weight: 700; font-size: 0.82rem; margin: 0 0.5rem 0 0.2rem; color: var(--jek-orange); max-width: 7rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .cad-tool { width: 27px; height: 28px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
   .cad-tool[data-sktool="dim"] { width: auto; padding: 0 0.45rem; gap: 0.3rem; font-size: 0.78rem; }
-  .cad-tool.on, .cad-tool.on:hover, .cad-con:active { background: var(--jek-orange); color: #fff; }
+  .cad-tool.on, .cad-tool.on:hover, .cad-con:active { background: var(--jek-orange); color: var(--rt-on-orange); }
   .cad-toolgroup { display: inline-flex; align-items: center; }
   .cad-caret { width: 11px; height: 28px; padding: 0; margin-left: -3px; font-size: 0.6rem; line-height: 1; color: var(--jek-ink-soft); }
   .cad-caret:hover { color: var(--jek-ink); }
@@ -74,7 +74,7 @@
   .cad-main.side-off .cad-side { display: none; }
   /* the tab on the list's edge: it closes the list, and opens it again from the view's edge */
   .cad-sidetab { position: absolute; left: 272px; top: 50%; z-index: 12; transform: translateY(-50%); width: 15px; height: 58px; padding: 0; border: 1px solid var(--jek-line); border-left: 0; border-radius: 0 6px 6px 0; background: var(--rt-surface); color: var(--jek-ink-soft); font-size: 0.95rem; line-height: 1; cursor: pointer; }
-  .cad-sidetab:hover { background: var(--jek-orange); border-color: var(--jek-orange); color: #fff; }
+  .cad-sidetab:hover { background: var(--jek-orange); border-color: var(--jek-orange); color: var(--rt-on-orange); }
   .cad-main.side-off .cad-sidetab { left: 0; }
   .cad-shead { font-size: 0.72rem; font-weight: 700; text-transform: none; letter-spacing: 0.02em; color: var(--jek-ink-soft); margin: 0.4rem 0.4rem 0.2rem; }
   .cad-flist, .cad-plist { list-style: none; margin: 0 0 0.5rem; padding: 0; }
@@ -118,7 +118,7 @@
   .cad-part input[type="color"].need { opacity: 0.55; }
   .cad-matlist { flex-direction: row; gap: 0; max-height: calc(100vh - 16px); overflow: auto; } .cad-matlist > div { min-width: 12.5rem; } .cad-matlist > div + div { border-left: 1px solid var(--jek-line); }
   .cad-matlist button { display: flex; align-items: center; width: 100%; box-sizing: border-box; padding: 0.2rem 0.7rem; border: 0; border-radius: 0; background: none; color: var(--jek-ink); font: 0.8rem/1.4 var(--jek-sans); text-align: left; white-space: nowrap; cursor: pointer; }
-  .rt-menu.cad-matlist button:hover, .rt-menu.cad-matlist button:focus-visible { background: var(--jek-cyan); color: #fff; outline: none; } .rt-menu.cad-matlist button:hover .k, .rt-menu.cad-matlist button:focus-visible .k { color: rgba(255,255,255,0.85); }
+  .rt-menu.cad-matlist button:hover, .rt-menu.cad-matlist button:focus-visible { background: var(--rt-teal); color: #fff; outline: none; } .rt-menu.cad-matlist button:hover .k, .rt-menu.cad-matlist button:focus-visible .k { color: rgba(255,255,255,0.85); }
   .cad-matlist button[aria-selected="true"] { box-shadow: inset 3px 0 0 var(--jek-orange); font-weight: 600; }
   .cad-mathead { display: flex; padding: 0.35rem 0.7rem 0.15rem; font-size: 0.7rem; color: var(--jek-ink-soft); } .cad-mathead .k { margin-left: auto; }
   .cad-did { overflow: hidden; text-overflow: ellipsis; } #editMenu { max-width: min(26rem, 96vw); }
@@ -227,7 +227,7 @@
   .cad-seg { display: flex; border: 1px solid var(--jek-line); border-radius: 3px; overflow: hidden; }
   .cad-seg button { flex: 1; border: 0; padding: 0.3rem 0.2rem; font-size: 0.76rem; background: none; color: var(--jek-ink); cursor: pointer; }
   .cad-seg button + button { border-left: 1px solid var(--jek-line); }
-  .cad-seg button.on { background: var(--jek-orange); color: #fff; font-weight: 600; }
+  .cad-seg button.on { background: var(--jek-orange); color: var(--rt-on-orange); font-weight: 600; }
   .cad-selwrap { display: flex; gap: 0.2rem; }
   .cad-selbox { flex: 1; padding: 0.35rem 0.45rem; border: 1px solid var(--jek-line); border-radius: 3px; background: var(--jek-well); cursor: pointer; min-height: 1rem; line-height: 1.3; }
   .cad-axes { display: flex; gap: 0.3rem; margin-top: 0.3rem; } .cad-axes .rt-btn { flex: 1; font-size: 0.72rem; padding: 0.15rem 0.3rem; }

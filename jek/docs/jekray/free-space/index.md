@@ -440,7 +440,8 @@ with $$\theta_\parallel$$ the beam's angle to the face's normal across and $$\th
 ### Shaping and filtering
 
 <ul class="dx-cards">
-  <li><a class="free" href="/jek/docs/jekray/free-space/stop/"><b>Stop</b><small>Iris, slit, double slit, comb, knife edge or beam block.</small></a></li>
+  <li><a class="free" href="/jek/docs/jekray/free-space/stop/"><b>Stop</b><small>Iris, slit, double slit, comb, knife edge or opaque disc.</small></a></li>
+  <li><a class="free" href="/jek/docs/jekray/free-space/block/"><b>Beam block</b><small>Ends a beam: all the light that meets it stops.</small></a></li>
   <li><a class="free" href="/jek/docs/jekray/free-space/mask/"><b>Mask</b><small>Any amplitude and delay as a formula: SLM patterns, vortex plates, ideal lenses.</small></a></li>
   <li><a class="free" href="/jek/docs/jekray/free-space/filter/"><b>Filter</b><small>Long-pass, short-pass, band-pass, ND, or a dichroic.</small></a></li>
   <li><a class="free" href="/jek/docs/jekray/free-space/grating/"><b>Grating</b><small>Reflecting or transmitting, each order a branch.</small></a></li>

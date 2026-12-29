@@ -4,9 +4,9 @@
   "name": "Self-phase modulation and a soliton in fibre",
   "saved": "2026-09-27T21:11:40.739Z",
   "view": {
-    "cx": -134.9,
-    "cy": 30.4,
-    "scale": 1.78
+    "cx": -170,
+    "cy": 50,
+    "scale": 1.2
   },
   "snap": 1,
   "maxBounces": 20,
@@ -19,9 +19,9 @@
       "id": "b1",
       "name": "Bench 1",
       "view": {
-        "cx": -134.9,
-        "cy": 30.4,
-        "scale": 1.78
+        "cx": -170,
+        "cy": 50,
+        "scale": 1.2
       }
     }
   ],
@@ -31,8 +31,8 @@
       "id": "Mode-locked laser",
       "type": "fcomp",
       "name": "Mode-locked laser",
-      "x": -248.9,
-      "y": 30.4,
+      "x": -400,
+      "y": 170,
       "angle": 0,
       "bench": "b1",
       "kind": "laser",
@@ -51,8 +51,8 @@
       "id": "Coupler, 50:50",
       "type": "fcomp",
       "name": "Coupler, 50:50",
-      "x": -62.1,
-      "y": 34.6,
+      "x": -190,
+      "y": 0,
       "angle": 0,
       "bench": "b1",
       "kind": "coupler",
@@ -64,8 +64,8 @@
       "id": "tA",
       "type": "fibre",
       "name": "Tip, standard fibre",
-      "x": 40,
-      "y": 30,
+      "x": 70,
+      "y": 75,
       "angle": 0,
       "bench": "b1",
       "length": 2.5,
@@ -75,14 +75,15 @@
       "emitRays": 5,
       "mm": false,
       "absorb": true,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-tA"
     },
     {
       "id": "tB",
       "type": "fibre",
       "name": "Tip, normal-dispersion fibre",
-      "x": 40,
-      "y": -30,
+      "x": 70,
+      "y": -75,
       "angle": 0,
       "bench": "b1",
       "length": 2.5,
@@ -92,17 +93,18 @@
       "emitRays": 5,
       "mm": false,
       "absorb": true,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-tB"
     },
     {
       "id": "sA",
       "type": "screen",
       "name": "Soliton",
-      "x": 90,
-      "y": 30,
+      "x": 120,
+      "y": 75,
       "angle": 180,
       "bench": "b1",
-      "length": 20,
+      "length": 25.4,
       "absorb": true,
       "R": null,
       "binWidth": 0,
@@ -122,17 +124,18 @@
       "abH": 1,
       "abN": 7,
       "abRays": 61,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-sA"
     },
     {
       "id": "sB",
       "type": "screen",
       "name": "Broadened",
-      "x": 90,
-      "y": -30,
+      "x": 120,
+      "y": -75,
       "angle": 180,
       "bench": "b1",
-      "length": 20,
+      "length": 25.4,
       "absorb": true,
       "R": null,
       "binWidth": 0,
@@ -152,19 +155,380 @@
       "abH": 1,
       "abN": 7,
       "abRays": 61,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-sB"
     },
     {
       "id": "Terminator",
       "type": "fcomp",
       "name": "Terminator",
-      "x": -38,
-      "y": -96,
-      "angle": 0,
+      "x": -300,
+      "y": -70,
+      "angle": 180,
       "bench": "b1",
       "kind": "term",
       "rl": 60,
       "sweeps": {}
+    },
+    {
+      "id": "tA-front",
+      "type": "stl",
+      "name": "Tip, standard fibre front plate",
+      "x": 65,
+      "y": 75.000001,
+      "angle": 0,
+      "group": "g-tA",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "front"
+      }
+    },
+    {
+      "id": "tA-mount",
+      "type": "stl",
+      "name": "Tip, standard fibre mount",
+      "x": 52.655,
+      "y": 74.999999,
+      "angle": 0,
+      "group": "g-tA",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "tA-knobs",
+      "type": "stl",
+      "name": "Tip, standard fibre tilt adjuster",
+      "x": 43.99,
+      "y": 93.9,
+      "angle": 0,
+      "group": "g-tA",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "knobs"
+      }
+    },
+    {
+      "id": "tA-knob2",
+      "type": "stl",
+      "name": "Tip, standard fibre tip adjuster",
+      "x": 43.99,
+      "y": 56.1,
+      "angle": 0,
+      "group": "g-tA",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "knob2"
+      }
+    },
+    {
+      "id": "tA-post",
+      "type": "stl",
+      "name": "Tip, standard fibre post",
+      "x": 51.39,
+      "y": 75,
+      "angle": 0,
+      "group": "g-tA",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "tA-base",
+      "type": "stl",
+      "name": "Tip, standard fibre post holder",
+      "x": 51.39,
+      "y": 91.710001,
+      "angle": 0,
+      "group": "g-tA",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "tA-screw",
+      "type": "stl",
+      "name": "Tip, standard fibre thumbscrew",
+      "x": 51.39,
+      "y": 92.2,
+      "angle": 0,
+      "group": "g-tA",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "tB-front",
+      "type": "stl",
+      "name": "Tip, normal-dispersion fibre front plate",
+      "x": 65,
+      "y": -74.999999,
+      "angle": 0,
+      "group": "g-tB",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "front"
+      }
+    },
+    {
+      "id": "tB-mount",
+      "type": "stl",
+      "name": "Tip, normal-dispersion fibre mount",
+      "x": 52.655,
+      "y": -75.000001,
+      "angle": 0,
+      "group": "g-tB",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "tB-knobs",
+      "type": "stl",
+      "name": "Tip, normal-dispersion fibre tilt adjuster",
+      "x": 43.99,
+      "y": -56.1,
+      "angle": 0,
+      "group": "g-tB",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "knobs"
+      }
+    },
+    {
+      "id": "tB-knob2",
+      "type": "stl",
+      "name": "Tip, normal-dispersion fibre tip adjuster",
+      "x": 43.99,
+      "y": -93.9,
+      "angle": 0,
+      "group": "g-tB",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "knob2"
+      }
+    },
+    {
+      "id": "tB-post",
+      "type": "stl",
+      "name": "Tip, normal-dispersion fibre post",
+      "x": 51.39,
+      "y": -75,
+      "angle": 0,
+      "group": "g-tB",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "tB-base",
+      "type": "stl",
+      "name": "Tip, normal-dispersion fibre post holder",
+      "x": 51.39,
+      "y": -58.289999,
+      "angle": 0,
+      "group": "g-tB",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "tB-screw",
+      "type": "stl",
+      "name": "Tip, normal-dispersion fibre thumbscrew",
+      "x": 51.39,
+      "y": -57.8,
+      "angle": 0,
+      "group": "g-tB",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "sA-mount",
+      "type": "stl",
+      "name": "Soliton plate holder",
+      "x": 132.795,
+      "y": 75,
+      "angle": 180,
+      "group": "g-sA",
+      "bench": "b1",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "sA-knobs",
+      "type": "stl",
+      "name": "Soliton clamp screw",
+      "x": 146.254999,
+      "y": 75,
+      "angle": 180,
+      "group": "g-sA",
+      "bench": "b1",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "knobs"
+      }
+    },
+    {
+      "id": "sA-post",
+      "type": "stl",
+      "name": "Soliton post",
+      "x": 132.795,
+      "y": 75,
+      "angle": 180,
+      "group": "g-sA",
+      "bench": "b1",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "sA-base",
+      "type": "stl",
+      "name": "Soliton post holder",
+      "x": 132.795,
+      "y": 58.289999,
+      "angle": 180,
+      "group": "g-sA",
+      "bench": "b1",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "sA-screw",
+      "type": "stl",
+      "name": "Soliton thumbscrew",
+      "x": 132.795,
+      "y": 57.8,
+      "angle": 180,
+      "group": "g-sA",
+      "bench": "b1",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "sB-mount",
+      "type": "stl",
+      "name": "Broadened plate holder",
+      "x": 132.795,
+      "y": -75,
+      "angle": 180,
+      "group": "g-sB",
+      "bench": "b1",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "sB-knobs",
+      "type": "stl",
+      "name": "Broadened clamp screw",
+      "x": 146.254999,
+      "y": -75,
+      "angle": 180,
+      "group": "g-sB",
+      "bench": "b1",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "knobs"
+      }
+    },
+    {
+      "id": "sB-post",
+      "type": "stl",
+      "name": "Broadened post",
+      "x": 132.795,
+      "y": -75,
+      "angle": 180,
+      "group": "g-sB",
+      "bench": "b1",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "sB-base",
+      "type": "stl",
+      "name": "Broadened post holder",
+      "x": 132.795,
+      "y": -91.710001,
+      "angle": 180,
+      "group": "g-sB",
+      "bench": "b1",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "sB-screw",
+      "type": "stl",
+      "name": "Broadened thumbscrew",
+      "x": 132.795,
+      "y": -92.2,
+      "angle": 180,
+      "group": "g-sB",
+      "bench": "b1",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "screw"
+      }
     }
   ],
   "fibres": [
@@ -233,7 +597,12 @@
       "beat": 4,
       "per": 25,
       "seed": 1,
-      "path": [],
+      "path": [
+        {
+          "x": -50,
+          "y": 75
+        }
+      ],
       "ta": null,
       "tb": null
     },
@@ -256,7 +625,12 @@
       "beat": 4,
       "per": 25,
       "seed": 1,
-      "path": [],
+      "path": [
+        {
+          "x": -50,
+          "y": -75
+        }
+      ],
       "ta": null,
       "tb": null
     }

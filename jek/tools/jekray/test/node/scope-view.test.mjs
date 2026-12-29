@@ -44,8 +44,9 @@ test('a fast sine keeps its size, however many tones are beside it (TB-33)', () 
 test('a 2 GHz sine and a photodiode’s light at it are drawn, with a noise that is a number (TB-29)', () => {
   const S = on({ f: 2e9, amp: 2 }), N = { ...S, psd: new Float64Array(S.psd.length).fill(1e-16) };
   for (const span of [1.5e-9, 1e-8, 2e-8]) { const T = INST.trace(N, span, 1200); assert.ok(isFinite(T.sd), span + ' s: ' + T.sd); near(all(T)[1], 2, 0.01); }
-  // on a span the scope can follow its noise over, from 1/span to its 100 MHz: √(1e-16 × 50 MHz)
-  near(INST.trace(N, 2e-8, 1200).sd, Math.sqrt(1e-16 * 5e7), 0.05 * Math.sqrt(1e-16 * 5e7), 'over 20 ns');
+  // over 20 ns, its noise from 50 MHz up through its one pole at 100 MHz: 1e-16 × 100 MHz × (π/2 less atan ½, and less the last of it past 10 GHz)
+  const sd = Math.sqrt(1e-16 * 1e8 * (Math.atan(100) - Math.atan(0.5)));
+  near(INST.trace(ELEC.scopeBand(N), 2e-8, 1200).sd, sd, 0.01 * sd, 'over 20 ns');
   assert.ok(drawn([N, S], { mode: 'normal', span: 0 }).tr.every(T => T.range.every(isFinite)));
 });
 
@@ -101,7 +102,7 @@ test('a sweep’s record names every line it draws, however many there are (TB-2
   const T = m => [1, 2, 3, 4].map(n => c(m * n * 1e6, 1 / n));
   playing.set('X|x', { id: 'X', path: 'x' });
   try {
-    const b = seen(1, 1, () => drawn([sig(0.5, ...T(1)), sig(0.2, ...T(1.1))], { mode: 'roll', span: 4 })), names = b.said.filter(q => /swing$|level$/.test(q[0]));
+    const b = seen(1, 1, () => drawn([sig(0.5, ...T(1)), sig(0.2, ...T(1.1))], { mode: 'roll', span: 4 })), names = b.said.filter(q => /amplitude$|level$/.test(q[0]));
     assert.equal(names.length, 10, JSON.stringify(names.map(q => q[0]))); assert.ok(names.every(q => q[1] + 6 * q[0].length <= 420), 'all on the plot');
   } finally { playing.clear(); }
 });
@@ -124,4 +125,50 @@ test('a scope that runs draws the moments of a loop not solved yet dimmer, and s
     assert.ok(Math.abs((L[1].x1 - L[1].x0) / all - 1 / 3) < 0.03 && Math.abs((L[1].x0 - L[0].x0) / all - 1 / 3) < 0.03, 'the third of it that was late: ' + JSON.stringify(L));
     assert.ok(P.ops.words.some(t => /being worked out/.test(t)), P.ops.words.join(' | '));
   } finally { Object.assign(CLOCK, was); if (!wd) delete globalThis.window; }
+});
+
+test('two channels each on a scale of its own are drawn one above the other, and two alike too (TB-43)', () => {
+  // where on the screen each trace goes: 0 its foot, 1 its head
+  const at = T => { const [a, b] = T.range, v = Array.from(T.v); return [Math.min(...v), Math.max(...v)].map(q => (q - a) / (b - a)); };
+  const S1 = sig(0, c(1000, 1)), S2 = sig(0.02, c(1000, 0.01));
+  for (const two of [[S1, S2], [S1, S1], [sig(0.3), sig(0.3)]]) {
+    const [p, q] = drawn(two, { mode: 'normal', span: 0 }).tr.map(at);
+    assert.ok(p[0] > 0.5 && p[1] < 1 && q[1] < 0.5 && q[0] > 0, JSON.stringify([p, q]));
+  }
+  // the second's ticks are its own half's, as close as on the whole height: 0.01 to 0.03 V in steps of 5 mV, none beside the first's trace
+  const ticks = drawn([S1, S2], { mode: 'normal', span: 0 }).said.filter(q => q[1] > 330 && / ?m?V$/.test(q[0]) && !/^ch2/.test(q[0]));
+  assert.deepEqual(ticks.map(q => q[0]), ['10 mV', '15 mV', '20 mV', '25 mV', '30 mV']); for (let i = 1; i < ticks.length; i++) assert.ok(ticks[i - 1][2] - ticks[i][2] >= 10, 'room between them');
+  // the first's are in the upper half, none beside the second's trace
+  const own = drawn([S1, S2], { mode: 'normal', span: 0 }).said.filter(q => q[1] < 60 && / ?m?V$/.test(q[0]) && !/^ch1/.test(q[0])); assert.ok(own.length >= 3 && own.every(q => Math.abs(parseFloat(q[0].replace('\u2212', '-')) * (/mV/.test(q[0]) ? 1e-3 : 1)) <= 1.1 && q[2] < ticks[4][2] + 1), JSON.stringify(own));
+  // of a size and apart: one scale, as ever; a scale set by hand is kept
+  const one = drawn([S1, sig(0.5, c(1000, 0.9, 1))], { mode: 'normal', span: 0 }).tr; assert.deepEqual(one[0].range, one[1].range);
+  assert.deepEqual(drawn([S1, S2], { mode: 'normal', span: 0, ch: [{ vdiv: 1, off: 0 }, { vdiv: 0.01, off: 0 }] }).tr.map(T => T.range), [[-4, 4], [-0.04, 0.04]]);
+  assert.deepEqual(drawn([S1], { mode: 'normal', span: 0 }).tr[0].range.length, 2);
+});
+
+test('Display on XY draws the second channel against the first (TB-21)', () => {
+  // a quarter of a cycle apart: a circle, whatever the time span, and for a pair too quick for it
+  for (const [f, span] of [[1000, 2e-3], [1e6, 0.01]]) {
+    const b = drawn([sig(0, c(f, 1)), sig(0, c(f, 1, -Math.PI / 2))], { mode: 'normal', xy: true, span }), [x, y] = b.tr.xy;
+    assert.ok(x.length > 1000); x.forEach((q, k) => near(Math.hypot(q, y[k]), 1, 2e-3, f + ' Hz')); near(Math.max(...x), 1, 1e-3); near(Math.min(...y), -1, 1e-3);
+    assert.ok(b.said.some(q => /^ch1, V/.test(q[0])) && b.said.some(q => /^ch2, V/.test(q[0])) && !b.said.some(q => /time/.test(q[0])), JSON.stringify(b.said.map(q => q[0])));
+  }
+  // while the bench moves: a dot where it stands
+  const S = [sig(0, c(1, 1)), sig(0, c(1, 1, -Math.PI / 2))];
+  seen(0.25, 1, () => { const b = drawn(S, { mode: 'normal', xy: true, span: 0 }), [x, y] = b.tr.xy; assert.equal(b.dots.length, 1); near(x.at(-1), 0, 1e-6); near(y.at(-1), 1, 1e-6); });
+  assert.ok(drawn([S[0], null], { mode: 'normal', xy: true, span: 0 }).said.some(q => /both channels/.test(q[0])));
+});
+
+test('a math trace is drawn on a scale that is there to read it by: a channel\u2019s, widened to hold it, or its own ends said', () => {
+  const S1 = sig(0, c(1000, 1)), S2 = sig(0, c(1500, 0.01)), sum = sig(0, c(1000, 1), c(1500, 0.01)), big = sig(3, c(1000, 1)), sq = Object.assign(sig(0, c(500, 0.005), c(2500, 0.005)), { unit: 'V\u00b2' });
+  const inside = T => Math.min(...T.v) >= T.range[0] && Math.max(...T.v) <= T.range[1];
+  // 1 V and 10 mV: with the first, in its half, and none of it below that
+  const A = drawn([S1, S2, sum], { mode: 'normal', span: 0 }); assert.deepEqual(A.tr[2].range, A.tr[0].range); assert.ok(A.tr.every(inside));
+  const foot = (Math.min(...A.tr[2].v) - A.tr[2].range[0]) / (A.tr[2].range[1] - A.tr[2].range[0]); assert.ok(foot > 0.5, 'its foot at ' + foot); assert.ok(A.said.some(q => /^ch1, math V/.test(q[0])), JSON.stringify(A.said.map(q => q[0])));
+  // with the larger, where that is the second; and the scale both channels share is widened to it
+  const B = drawn([S2, S1, sum], { mode: 'normal', span: 0 }); assert.deepEqual(B.tr[2].range, B.tr[1].range); assert.ok(B.said.some(q => /^ch2, math on their own scale/.test(q[0])));
+  const C = drawn([S1, sig(0.5, c(1000, 0.9, 1)), big], { mode: 'normal', span: 0 }); assert.deepEqual(C.tr[2].range, C.tr[0].range); assert.deepEqual(C.tr[1].range, C.tr[0].range); assert.ok(C.tr.every(inside));
+  // a product is in V²: its own ends said
+  const D = drawn([S1, S2, sq], { mode: 'normal', span: 0 }); assert.ok(inside(D.tr[2])); assert.ok(D.said.some(q => /^math \u2212([\d.]+) to \1 mV\u00b2$/.test(q[0])), JSON.stringify(D.said.map(q => q[0])));
+  assert.ok(!drawn([S1, S2], { mode: 'normal', span: 0 }).said.some(q => /math/.test(q[0])));
 });

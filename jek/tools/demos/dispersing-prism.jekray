@@ -4,9 +4,9 @@
   "name": "Dispersing prism",
   "saved": "2026-09-26T23:38:17.814Z",
   "view": {
-    "cx": 40,
-    "cy": -20,
-    "scale": 6
+    "cx": 5,
+    "cy": -30,
+    "scale": 4.6
   },
   "snap": 1,
   "maxBounces": 20,
@@ -19,9 +19,9 @@
       "id": "b1",
       "name": "Bench 1",
       "view": {
-        "cx": 40,
-        "cy": -20,
-        "scale": 6
+        "cx": 5,
+        "cy": -30,
+        "scale": 4.6
       }
     }
   ],
@@ -31,7 +31,7 @@
       "id": "src",
       "type": "source",
       "name": "White light",
-      "x": -30,
+      "x": -60,
       "y": 4,
       "angle": 0,
       "bench": "b1",
@@ -67,7 +67,8 @@
       "pshape": "sech2",
       "rep": 80,
       "gdd0": 0,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-src"
     },
     {
       "id": "p",
@@ -88,7 +89,8 @@
         "mode": "bare",
         "R": 4
       },
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-p"
     },
     {
       "id": "scr",
@@ -106,7 +108,233 @@
       "mapScale": "lin",
       "vectorFocus": "auto",
       "mtfFreq": 50,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-scr"
+    },
+    {
+      "id": "src-mount",
+      "type": "stl",
+      "name": "White light V-clamp",
+      "x": -90,
+      "y": 5.699607,
+      "angle": 0,
+      "group": "g-src",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "src-stud",
+      "type": "stl",
+      "name": "White light clamp post",
+      "x": -90,
+      "y": 11.799213,
+      "angle": 0,
+      "group": "g-src",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "stud"
+      }
+    },
+    {
+      "id": "src-post",
+      "type": "stl",
+      "name": "White light post",
+      "x": -89.999999,
+      "y": 4,
+      "angle": 0,
+      "group": "g-src",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "src-base",
+      "type": "stl",
+      "name": "White light post holder",
+      "x": -90,
+      "y": 20.710001,
+      "angle": 0,
+      "group": "g-src",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "src-screw",
+      "type": "stl",
+      "name": "White light thumbscrew",
+      "x": -90,
+      "y": 21.2,
+      "angle": 0,
+      "group": "g-src",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "p-mount",
+      "type": "stl",
+      "name": "Prism, N-SF11 platform",
+      "x": 11.974316464,
+      "y": 3.020413763,
+      "angle": 56.829056236575276,
+      "group": "g-p",
+      "bench": "b1",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "p-stud",
+      "type": "stl",
+      "name": "Prism, N-SF11 clamp post",
+      "x": 6.28832827,
+      "y": 24.392222049,
+      "angle": 56.829056236575276,
+      "group": "g-p",
+      "bench": "b1",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "stud"
+      }
+    },
+    {
+      "id": "p-post",
+      "type": "stl",
+      "name": "Prism, N-SF11 post",
+      "x": 11.974317011,
+      "y": 3.0204146,
+      "angle": 56.829056236575276,
+      "group": "g-p",
+      "bench": "b1",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "p-base",
+      "type": "stl",
+      "name": "Prism, N-SF11 post holder",
+      "x": -2.012653807,
+      "y": 12.163104618,
+      "angle": 56.829056236575276,
+      "group": "g-p",
+      "bench": "b1",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "p-screw",
+      "type": "stl",
+      "name": "Prism, N-SF11 thumbscrew",
+      "x": -2.422803496,
+      "y": 12.431202086,
+      "angle": 56.829056236575276,
+      "group": "g-p",
+      "bench": "b1",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "scr-mount",
+      "type": "stl",
+      "name": "Screen plate holder",
+      "x": 57.234741306,
+      "y": -84.999490463,
+      "angle": 113.66,
+      "group": "g-scr",
+      "bench": "b1",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "scr-knobs",
+      "type": "stl",
+      "name": "Screen clamp screw",
+      "x": 62.636352315,
+      "y": -97.328082094,
+      "angle": 113.66,
+      "group": "g-scr",
+      "bench": "b1",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "knobs"
+      }
+    },
+    {
+      "id": "scr-post",
+      "type": "stl",
+      "name": "Screen post",
+      "x": 57.234741306,
+      "y": -84.999490463,
+      "angle": 113.66,
+      "group": "g-scr",
+      "bench": "b1",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "scr-base",
+      "type": "stl",
+      "name": "Screen post holder",
+      "x": 41.92933315,
+      "y": -91.705354657,
+      "angle": 113.66,
+      "group": "g-scr",
+      "bench": "b1",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "scr-screw",
+      "type": "stl",
+      "name": "Screen thumbscrew",
+      "x": 41.480522005,
+      "y": -91.901995385,
+      "angle": 113.66,
+      "group": "g-scr",
+      "bench": "b1",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "screw"
+      }
     }
   ],
   "fibres": [],

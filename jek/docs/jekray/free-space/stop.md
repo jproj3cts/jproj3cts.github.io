@@ -3,11 +3,11 @@ layout: docs
 title: Stop
 permalink: /jek/docs/jekray/free-space/stop/
 redirect_from: /jek/docs/jekray2d/free-space/stop/
-description: The JEKray stop, an iris, slit, double slit, slit comb, knife edge or beam block, acting on rays and on the diffracted field.
+description: The JEKray stop, an iris, slit, double slit, slit comb, knife edge or opaque disc, acting on rays and on the diffracted field.
 element: { palette: Free space, type: stop }
 ---
 
-<p class="dx-lead">A stop is an opaque plate with an opening: an iris, a slit, a double slit, a comb of slits, a knife edge, or the reverse, a beam block. It cuts the rays and the diffracted field alike, so diffraction from a slit or an edge comes out of the field.</p>
+<p class="dx-lead">A stop is an opaque plate with an opening: an iris, a slit, a double slit, a comb of slits, a knife edge, or the reverse, an opaque disc. It cuts the rays and the diffracted field alike, so diffraction from a slit or an edge comes out of the field.</p>
 
 ## The model
 
@@ -22,7 +22,7 @@ The stop is a plate of its outer size, set across the beam. Its opening is one o
 | Double slit | two slits, a separation apart, centre to centre |
 | Slit comb | $$N$$ slits a pitch apart |
 | Knife edge | everything on one side of the edge |
-| Beam block | an opaque disc, open round it |
+| Opaque disc | the disc alone stops light, and it is open round it |
 
 An offset moves the opening, the slits, the edge or the block along the stop.
 
@@ -59,5 +59,6 @@ A Gaussian beam's reference ray is not stopped by a blade: the beam's power is c
 
 ## Related
 
+- [Beam block](/jek/docs/jekray/free-space/block/), to end a beam.
 - [Mask](/jek/docs/jekray/free-space/mask/), for any amplitude and phase written as a formula.
 - [Screen](/jek/docs/jekray/free-space/screen/), to see the diffraction pattern.

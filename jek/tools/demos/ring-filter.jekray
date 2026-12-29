@@ -5,8 +5,8 @@
   "notes": "Experimental: photonic circuits (turn on Experimental features to add parts like these). A fibre laser near 1549.2 nm goes onto a silicon chip by a grating coupler, past an add-drop ring (radius 10 um, 3% coupling each side), and off it by a second coupler to a fibre photodiode. The ring's drop port feeds a photodiode on the chip. Press Play all: the laser tunes across one line of the ring, and the light moves from the through photodiode to the drop one. Select the ring for its spectrum.",
   "view": {
     "cx": -90,
-    "cy": -5.9,
-    "scale": 1.49
+    "cy": 50,
+    "scale": 1.4
   },
   "elements": [
     {
@@ -14,8 +14,8 @@
       "kind": "laser",
       "id": "laser",
       "name": "Tunable laser",
-      "x": -250.9,
-      "y": -5.9,
+      "x": -270,
+      "y": 120,
       "angle": 0,
       "wavelength": 1549.18,
       "power": 1,
@@ -64,7 +64,7 @@
       "kind": "pd",
       "id": "pdthru",
       "name": "Through photodiode",
-      "x": 160.9,
+      "x": 165,
       "y": -7.2,
       "angle": 0
     },
@@ -89,7 +89,8 @@
         1
       ],
       "len": 1,
-      "loss": 0.2
+      "loss": 0.2,
+      "path": []
     },
     {
       "a": [
@@ -103,7 +104,8 @@
       "wg": {
         "preset": "si",
         "len": 200
-      }
+      },
+      "path": []
     },
     {
       "a": [
@@ -117,7 +119,8 @@
       "wg": {
         "preset": "si",
         "len": 200
-      }
+      },
+      "path": []
     },
     {
       "a": [
@@ -131,7 +134,8 @@
       "wg": {
         "preset": "si",
         "len": 150
-      }
+      },
+      "path": []
     },
     {
       "a": [
@@ -143,7 +147,8 @@
         0
       ],
       "len": 1,
-      "loss": 0.2
+      "loss": 0.2,
+      "path": []
     }
   ]
 }

@@ -65,6 +65,15 @@ export function boxTris(x0, x1, y0, y1, z0, z1) {
   for (const [a, b, c, d] of [[0, 3, 2, 1], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]]) quadT(T, v[a], v[b], v[c], v[d]);
   return Float32Array.from(T);
 }
+/* a beam block's solids, about the middle of its blades: the stack of blades (depth along the light, length across it,
+   height up), a plate over it and one under it, the two rivets that hold them and the screw that goes down into its post */
+export function blockPieces(el) {
+  const X = el.depth / 2, Y = el.length / 2, Z = el.height / 2, t = 1.2, r = Math.min(3, 0.2 * X + 0.6), up = (R, z0, z1, y) => { const T = discTris(z1 - z0, R, (z0 + z1) / 2); for (let i = 0; i < T.length; i += 3) { const a = T[i]; T[i] = T[i + 1]; T[i + 1] = T[i + 2] + y; T[i + 2] = a; } return T; };
+  const join = (...L) => { const T = new Float32Array(L.reduce((n, q) => n + q.length, 0)); let o = 0; for (const q of L) { T.set(q, o); o += q.length; } return T; };
+  const plate = z => boxTris(-X - 1.5, X + 1.5, -Y - 3, Y + 3, z, z + t);
+  const y1 = 0.86 * Y, x1 = X - Math.min(2, 0.2 * X);      // (the blades' own steel shows at the stack's ends, a little behind its face)
+  return { blades: boxTris(-X, X, -y1, y1, -Z, Z), ends: join(boxTris(-x1, x1, -Y, -y1, -Z, Z), boxTris(-x1, x1, y1, Y, -Z, Z)), plates: join(plate(Z), plate(-Z - t)), rivets: join(up(r, Z + t, Z + t + 0.6, 0.55 * Y), up(r, Z + t, Z + t + 0.6, -0.55 * Y)), screw: up(Math.min(4.5, 0.8 * X), Z + t, Z + t + 4, 0) };
+}
 /* an outline on the bench ([x, y] corners) stood up: hz tall, about the beam's height */
 export function uprightTris(verts, hz) {
   const T = [], n = verts.length, h = hz / 2, cx = verts.reduce((a, p) => a + p[0], 0) / n, cy = verts.reduce((a, p) => a + p[1], 0) / n;
@@ -94,6 +103,7 @@ export function partSolids(el) {
     case 'mask': return [piece(discTris(1.5, L), '#d8b35a', true)];
     case 'gain': return [piece(discTris(4, L), '#ff6a3d', true)];
     case 'faraday': case 'isolator': return [piece(rotatorTube(el), '#ff9f6b')];
+    case 'block': { const B = blockPieces(el); return [piece(B.blades, '#17191b'), piece(B.ends, '#8d9296'), piece(B.plates, '#3a4147'), piece(B.rivets, '#c4c8cc'), piece(B.screw, '#22262a')]; }
     case 'stop': {
       const b = el.outer / 2;
       if (el.shape === 'round') return [piece(sagSolidTris(() => 0.75, b, -0.75, { hole: Math.min(b * 0.98, el.aperture / 2) }).T, '#3a4147')];
@@ -138,7 +148,7 @@ export function partSolids(el) {
       const R = Math.max(9, L + 5);
       return [piece(discTris(14, R, -11), '#2b3338'), piece(discTris(4.6, 4.7, -1.7), '#c4ccd2'), piece(el.areaH > 0 ? boxTris(0, 0.4, -L, L, -el.areaH / 2, el.areaH / 2) : discTris(0.4, Math.max(L, 0.5), 0.2), '#3f9a63')];
     }
-    case 'fibre': { const r = Math.max(L, 1.25), len = el.coll > 0 ? Math.max(el.coll * 1.4, 10) : 10; return [piece(discTris(len, r, -len / 2), '#cfd8dc')]; }
+    case 'fibre': { const r = el.coll > 0 ? L + 2.5 : Math.max(L, 1.25), len = el.coll > 0 ? Math.max(el.coll * 1.4, 10) : 10; return [piece(discTris(len, r, -len / 2), '#cfd8dc')]; }
     case 'ccd': { const hw = ccdWidth(el) / 2, hz = ccdHeight(el) / 2; return [piece(boxTris(-1.6, -0.3, -hw - 1.5, hw + 1.5, -hz - 1.5, hz + 1.5), '#2b3338'), piece(boxTris(-0.3, 0, -hw, hw, -hz, hz), '#4a5a86')]; }   // the chip on its carrier
     case 'spectrometer': { const hw = SPEC_W / 2; return [piece(boxTris(-SPEC_L, 0, -hw, hw, -hw, hw), '#2b3338')]; }
     case 'source': { if (el.lamp || el.mmw || el.body === 'none') return null; if (laserHoused(el)) return laserPieces(el).map(p => piece(p.T, p.c)); const { L: len, hw } = srcBody(el); return [piece(discTris(len, hw, -len / 2), '#2b2622')]; }

@@ -37,7 +37,8 @@
       "polAngle": 45,
       "lines": [],
       "rays": 41,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-eqrdn4g3"
     },
     {
       "id": "ey5y9dey",
@@ -63,7 +64,8 @@
           "phase": 0,
           "wave": "sine"
         }
-      }
+      },
+      "group": "g-ey5y9dey"
     },
     {
       "id": "eb4fh4eu",
@@ -79,7 +81,8 @@
       "binInterp": true,
       "mapScale": "lin",
       "mtfFreq": 50,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-eb4fh4eu"
     },
     {
       "id": "ytxspace",
@@ -94,6 +97,188 @@
       "align": "center",
       "fill": "#b8863b",
       "stroke": "none"
+    },
+    {
+      "id": "eqrdn4g3-mount",
+      "type": "stl",
+      "name": "Laser V-clamp",
+      "x": -130,
+      "y": 1.699607,
+      "angle": 0,
+      "group": "g-eqrdn4g3",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "eqrdn4g3-stud",
+      "type": "stl",
+      "name": "Laser clamp post",
+      "x": -130,
+      "y": 7.799213,
+      "angle": 0,
+      "group": "g-eqrdn4g3",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "stud"
+      }
+    },
+    {
+      "id": "eqrdn4g3-post",
+      "type": "stl",
+      "name": "Laser post",
+      "x": -129.999999,
+      "y": 0,
+      "angle": 0,
+      "group": "g-eqrdn4g3",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "eqrdn4g3-base",
+      "type": "stl",
+      "name": "Laser post holder",
+      "x": -130,
+      "y": 16.710001,
+      "angle": 0,
+      "group": "g-eqrdn4g3",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "eqrdn4g3-screw",
+      "type": "stl",
+      "name": "Laser thumbscrew",
+      "x": -130,
+      "y": 17.2,
+      "angle": 0,
+      "group": "g-eqrdn4g3",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "ey5y9dey-post",
+      "type": "stl",
+      "name": "Double slit post",
+      "x": 0,
+      "y": 0,
+      "angle": 0,
+      "group": "g-ey5y9dey",
+      "stock": {
+        "kind": "post",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "ey5y9dey-base",
+      "type": "stl",
+      "name": "Double slit post holder",
+      "x": 0,
+      "y": 16.710001,
+      "angle": 0,
+      "group": "g-ey5y9dey",
+      "stock": {
+        "kind": "post",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "ey5y9dey-screw",
+      "type": "stl",
+      "name": "Double slit thumbscrew",
+      "x": 0,
+      "y": 17.2,
+      "angle": 0,
+      "group": "g-ey5y9dey",
+      "stock": {
+        "kind": "post",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "eb4fh4eu-mount",
+      "type": "stl",
+      "name": "Screen, 1 m plate holder",
+      "x": 1012.795,
+      "y": 0,
+      "angle": 180,
+      "group": "g-eb4fh4eu",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "eb4fh4eu-knobs",
+      "type": "stl",
+      "name": "Screen, 1 m clamp screw",
+      "x": 1026.254999,
+      "y": 0,
+      "angle": 180,
+      "group": "g-eb4fh4eu",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "knobs"
+      }
+    },
+    {
+      "id": "eb4fh4eu-post",
+      "type": "stl",
+      "name": "Screen, 1 m post",
+      "x": 1012.795,
+      "y": 0,
+      "angle": 180,
+      "group": "g-eb4fh4eu",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "eb4fh4eu-base",
+      "type": "stl",
+      "name": "Screen, 1 m post holder",
+      "x": 1012.795,
+      "y": -16.710001,
+      "angle": 180,
+      "group": "g-eb4fh4eu",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "eb4fh4eu-screw",
+      "type": "stl",
+      "name": "Screen, 1 m thumbscrew",
+      "x": 1012.795,
+      "y": -17.2,
+      "angle": 180,
+      "group": "g-eb4fh4eu",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "screw"
+      }
     }
   ],
   "notes": "Two slits, each 0.1 mm wide and 0.5 mm apart, lit by a 633 nm laser, with a screen 1 m behind them. The bright fringes should be λL/d = 633 nm × 1 m / 0.5 mm = 1.266 mm apart, centre to centre, and the screen’s Diffraction tab, open beside the bench, draws them. The width at half maximum it gives is that of one fringe, about half the spacing (0.63 mm). The fringes fade towards λL/a = 6.33 mm either side of the middle, where light from across each slit of width a cancels, so about eleven show in between. Press Play on the Double slit’s separation: from 0.3 to 0.8 mm the spacing goes from 2.11 mm to 0.79 mm.",

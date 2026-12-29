@@ -251,14 +251,14 @@ A screen: records the rays and the field arriving on its face, and gives spot si
 
 ### "stop": Stop
 
-An aperture: iris, slit, double slit, slit comb, knife edge or beam block.
+An aperture: iris, slit, double slit, slit comb, knife edge or opaque disc.
 
 **angle:** its normal: 0 for a beam travelling ±x (the blades then lie along y).
 
 | field | default | meaning |
 |---|---|---|
 | aperture | `5` | mm: the opening (an iris’s diameter, a slit’s width). |
-| outer | `25.4` | mm: the outer size (a beam block’s diameter). |
+| outer | `25.4` | mm: the plate’s diameter (an opaque disc has none: its aperture is its diameter). |
 | shape | `"round"` | one of the stop shapes below. |
 | sep | `0.5` | mm: a double slit’s centre-to-centre separation. |
 | pitch | `0.2` | mm: a slit comb’s pitch. |
@@ -266,6 +266,18 @@ An aperture: iris, slit, double slit, slit comb, knife edge or beam block.
 | offset | `0` | mm: the opening’s centre along the stop. |
 | height | `0` | mm: a slit’s height out of the plane (0 unlimited). |
 | side | `1` | 1 or −1: which side a knife edge covers. |
+
+### "block": Beam block
+
+A beam block: a stack of blackened blades between two plates. All the light that meets it stops there.
+
+**angle:** the way its blades face: 0 for a beam travelling ±x.
+
+| field | default | meaning |
+|---|---|---|
+| length | `38` | mm: how wide its blades are across the beam. |
+| height | `19` | mm: how tall the stack is. |
+| depth | `22` | mm: how deep the stack is along the beam. |
 
 ### "cube": Beam splitter cube
 
@@ -985,7 +997,7 @@ Optical parts have electrical ports after their fibre ports: a "detector" (free 
 |---|---|---|
 | wave | `"sine"` | Waveform: "sine" (Sine), "square" (Square), "triangle" (Triangle), "pulse" (Pulse), "noise" (Noise) |
 | f | `1000` | Frequency (Hz) |
-| amp | `1` | Amplitude (V) |
+| amp | `1` | Amplitude (peak) (V) |
 | offset | `0` | Offset (V) |
 | phase | `0` | Phase (°) |
 | duty | `50` | Duty (%) |
@@ -1233,7 +1245,7 @@ Custom component is experimental. To add or edit one, enable it under Settings �
 
 **Prism shapes**: "right" (Right-angle prism), "equilateral" (Equilateral prism), "window" (Window), "dove" (Dove prism), "penta" (Pentaprism), "amici" (Amici roof prism), "pellin" (Pellin–Broca prism), "polygon" (Polygon (its corners)).
 
-**Stop shapes**: "round" (Iris), "slit" (Slit), "double" (Double slit), "comb" (Slit comb), "knife" (Knife edge), "disc" (Beam block).
+**Stop shapes**: "round" (Iris), "slit" (Slit), "double" (Double slit), "comb" (Slit comb), "knife" (Knife edge), "disc" (Opaque disc).
 
 **Filter types** ("ftype"): "longpass" (Long-pass), "shortpass" (Short-pass), "bandpass" (Band-pass), "nd" (Neutral density).
 
@@ -1257,12 +1269,12 @@ A laser, a 50/50 cube, two arms and two screens. Note the cube at angle 0 sends 
   "maxBounces": 40,
   "minPower": 0.001,
   "elements": [
-    {"type":"source","id":"laser","name":"Laser","x":-60,"y":0,"angle":0,"width":2,"pattern":"hex","gauss":true,"w0":1,"z0":60,"popN":128,"pol":"s","rays":3},
+    {"type":"source","id":"laser","name":"Laser","x":-130,"y":0,"angle":0,"width":2,"pattern":"hex","gauss":true,"w0":1,"z0":60,"popN":128,"pol":"s","rays":3},
     {"type":"cube","id":"50-50-cube","name":"50/50 cube","x":0,"y":0,"angle":0,"coat":{"mode":"custom","R":0}},
-    {"type":"mirror","id":"moving-mirror","name":"Moving mirror","x":50,"y":0,"angle":180},
-    {"type":"mirror","id":"fixed-mirror","name":"Fixed mirror","x":0,"y":50,"angle":-90},
-    {"type":"screen","id":"output-port","name":"Output port","x":0,"y":-45,"angle":90,"length":20},
-    {"type":"screen","id":"input-port","name":"Input port","x":-30,"y":0,"angle":0,"length":20}
+    {"type":"mirror","id":"moving-mirror","name":"Moving mirror","x":90,"y":0,"angle":180},
+    {"type":"mirror","id":"fixed-mirror","name":"Fixed mirror","x":0,"y":90,"angle":-90},
+    {"type":"screen","id":"output-port","name":"Output port","x":0,"y":-80,"angle":90,"length":25.4},
+    {"type":"screen","id":"input-port","name":"Input port","x":-60,"y":0,"angle":0,"length":25.4}
   ]
 }
 ```
@@ -1279,18 +1291,18 @@ A linear cavity. The end mirror’s R = 500 mm is concave towards the cavity (it
   "maxBounces": 40,
   "minPower": 0.001,
   "elements": [
-    {"type":"source","id":"laser","name":"Laser","x":-50,"y":0,"angle":0,"width":0.5,"gauss":true,"w0":0.3,"z0":50,"pol":"s","rays":1},
+    {"type":"source","id":"laser","name":"Laser","x":-120,"y":0,"angle":0,"width":0.5,"gauss":true,"w0":0.3,"z0":120,"pol":"s","rays":1},
     {"type":"mirror","id":"input-coupler","name":"Input coupler","x":0,"y":0,"angle":0,"reflect":99},
     {"type":"mirror","id":"end-mirror","name":"End mirror","x":250,"y":0,"angle":180,"reflect":99.9,"R":500},
-    {"type":"screen","id":"transmitted","name":"Transmitted","x":300,"y":0,"angle":180,"length":20},
-    {"type":"screen","id":"reflected","name":"Reflected","x":-20,"y":0,"angle":0,"length":20}
+    {"type":"screen","id":"transmitted","name":"Transmitted","x":325,"y":0,"angle":180,"length":20},
+    {"type":"screen","id":"reflected","name":"Reflected","x":-60,"y":0,"angle":0,"length":20}
   ]
 }
 ```
 
 ### Pound-Drever-Hall lock
 
-Pound–Drever–Hall: an EOM’s 20 MHz sidebands, a pick-off cube sending the cavity’s reflection to a detector demodulated at 20 MHz, its mixer at 90°: the quadrature that crosses zero steeply at resonance. The lock itself is in the electronics: a 20 MHz local oscillator and a mixer on the photodiode, a 1 MHz low-pass, and an integrating servo (elec kind servo) whose output, with a frequency-noise source added, drives the laser’s fm input (ext, fmk 1 MHz/V); the laser starts 300 kHz off the line and the loop, solved in time, pulls it onto the resonance (the cavity As built, cavityLock). The servo’s readout gives the loop’s unity gain, phase margin and the frequency noise left.
+Pound–Drever–Hall: one 20 MHz oscillator (elec kind sig) wired both to an EOM’s mod input, where it makes the sidebands, and to a mixer, so one setting is the frequency of both. The EOM’s own drive is off (beta 0) and its vpi of 2.909 V turns the oscillator’s 1 V into a depth of 1.08 rad. A pick-off cube sends the cavity’s reflection to a photodiode, and the mixer brings that down to an error that crosses zero steeply at resonance. The lock itself is in the electronics: a 1 MHz low-pass, and an integrating servo (elec kind servo) whose output, with a frequency-noise source added, drives the laser’s fm input (ext, fmk 1 MHz/V); the laser starts 300 kHz off the line and the loop, solved in time, pulls it onto the resonance (the cavity As built, cavityLock). The servo’s readout gives the loop’s unity gain, phase margin and the frequency noise left.
 
 ```json
 {
@@ -1300,25 +1312,26 @@ Pound–Drever–Hall: an EOM’s 20 MHz sidebands, a pick-off cube sending the 
   "maxBounces": 40,
   "minPower": 0.0001,
   "elements": [
-    {"type":"source","id":"laser","name":"Laser","x":-130,"y":0,"angle":0,"wavelength":1064,"width":0.5,"gauss":true,"w0":0.3,"z0":130,"pol":"s","rays":1,"ext":true,"fmk":0.001},
-    {"type":"eom","id":"eom-20-mhz","name":"EOM, 20 MHz","x":-100,"y":0,"angle":0},
-    {"type":"cube","id":"pick-off","name":"Pick-off","x":-50,"y":0,"angle":0,"coat":{"mode":"custom","R":0}},
+    {"type":"source","id":"laser","name":"Laser","x":-240,"y":0,"angle":0,"wavelength":1064,"width":0.5,"gauss":true,"w0":0.3,"z0":240,"pol":"s","rays":1,"ext":true,"fmk":0.001},
+    {"type":"eom","id":"eom","name":"EOM","x":-155,"y":0,"angle":0,"beta":0,"vpi":2.909},
+    {"type":"cube","id":"pick-off","name":"Pick-off","x":-65,"y":0,"angle":0,"coat":{"mode":"custom","R":0}},
     {"type":"mirror","id":"input-coupler","name":"Input coupler","x":0,"y":0,"angle":0,"reflect":99},
     {"type":"mirror","id":"end-mirror","name":"End mirror","x":250.000233,"y":0,"angle":180,"reflect":99.9,"R":500},
-    {"type":"screen","id":"beam-dump","name":"Beam dump","x":-50,"y":35,"angle":-90,"length":10},
-    {"type":"detector","id":"pdh-photodiode","name":"PDH photodiode","x":-50,"y":-40,"angle":90,"length":10,"material":"custom","resp":1,"gain":1000,"bandwidth":1000000000,"demodF":20,"demodPhase":90},
+    {"type":"screen","id":"beam-dump","name":"Beam dump","x":-65,"y":60,"angle":-90,"length":10},
+    {"type":"detector","id":"pdh-photodiode","name":"PDH photodiode","x":-65,"y":-60,"angle":90,"length":10,"material":"custom","resp":1,"gain":1000,"bandwidth":1000000000},
     {"type":"screen","id":"transmitted","name":"Transmitted","x":300,"y":0,"angle":180,"length":20},
-    {"type":"elec","kind":"sig","id":"local-oscillator-20-mhz","name":"Local oscillator, 20 MHz","x":-170,"y":-420,"angle":0,"wave":"sine","f":20000000,"amp":1,"offset":0,"phase":0,"duty":50,"nbw":1000000,"modn":"off","mfreq":100,"mdepth":100,"mdev":100,"out":"on","outsync":"on"},
-    {"type":"elec","kind":"mixer","id":"mixer","name":"Mixer","x":-60,"y":-130,"angle":0,"k":1},
-    {"type":"elec","kind":"lpf","id":"low-pass-1-mhz","name":"Low-pass, 1 MHz","x":80,"y":-150,"angle":0,"fc":1000000,"order":1},
-    {"type":"elec","kind":"servo","id":"servo","name":"Servo","x":240,"y":-150,"angle":0,"lock":"on","sign":-1,"sp":0,"kp":0,"ki":100000,"kd":0,"fd":100000,"ilim":10,"voff":0.3,"vmin":-10,"vmax":10,"bw":10000000,"ton":0,"tsim":0.02,"dt":0},
-    {"type":"elec","kind":"noise","id":"laser-frequency-noise","name":"Laser frequency noise","x":380,"y":-420,"angle":0,"psd":1000000,"bw":3000,"out":"on"},
-    {"type":"elec","kind":"sum","id":"sum","name":"Sum","x":380,"y":-150,"angle":0,"ga":1,"gb":1}
+    {"type":"elec","kind":"sig","id":"oscillator","name":"Oscillator","x":-150,"y":205,"angle":0,"wave":"sine","f":20000000,"amp":1,"offset":0,"phase":0,"duty":50,"nbw":1000000,"modn":"off","mfreq":100,"mdepth":100,"mdev":100,"out":"on","outsync":"on"},
+    {"type":"elec","kind":"mixer","id":"mixer","name":"Mixer","x":-50,"y":-150,"angle":0,"k":1},
+    {"type":"elec","kind":"lpf","id":"low-pass-1-mhz","name":"Low-pass, 1 MHz","x":25,"y":-152,"angle":0,"fc":1000000,"order":1},
+    {"type":"elec","kind":"servo","id":"servo","name":"Servo","x":110,"y":-150,"angle":0,"compact":true,"lock":"on","sign":1,"sp":0,"kp":0,"ki":100000,"kd":0,"fd":100000,"ilim":10,"voff":0.3,"vmin":-10,"vmax":10,"bw":10000000,"ton":0,"tsim":0.02,"dt":0},
+    {"type":"elec","kind":"noise","id":"laser-frequency-noise","name":"Laser frequency noise","x":200,"y":205,"angle":0,"psd":1000000,"bw":3000,"out":"on"},
+    {"type":"elec","kind":"sum","id":"sum","name":"Sum","x":200,"y":-150,"angle":0,"ga":1,"gb":1}
   ],
   "cavityLock": {"end-mirror@0.000000:R:100,0|input-coupler@0.000000:R:-100,0":"built"},
   "fibres": [
     {"a":["pdh-photodiode",0],"b":["mixer",0],"wire":true},
-    {"a":["local-oscillator-20-mhz",0],"b":["mixer",1],"wire":true},
+    {"a":["oscillator",0],"b":["eom",0],"wire":true},
+    {"a":["oscillator",0],"b":["mixer",1],"wire":true},
     {"a":["mixer",2],"b":["low-pass-1-mhz",0],"wire":true},
     {"a":["low-pass-1-mhz",1],"b":["servo",0],"wire":true},
     {"a":["servo",2],"b":["sum",0],"wire":true},
@@ -1339,15 +1352,15 @@ A fibre network on the bench: a fibre laser, a coupler and two fibre tips, each 
   "name": "Two launches from one laser",
   "minPower": 0.0001,
   "elements": [
-    {"type":"fcomp","kind":"laser","id":"laser","name":"Laser","x":-303.2,"y":145.4,"angle":0,"coh":3000,"cmode":"line"},
-    {"type":"fcomp","kind":"coupler","id":"splitter","name":"Splitter","x":-88.8,"y":156,"angle":0},
+    {"type":"fcomp","kind":"laser","id":"laser","name":"Laser","x":-330,"y":230,"angle":0,"coh":3000,"cmode":"line"},
+    {"type":"fcomp","kind":"coupler","id":"splitter","name":"Splitter","x":-170,"y":140,"angle":0},
     {"type":"fibre","id":"launch-a","name":"Launch A","x":-110.6,"y":0,"angle":0,"core":9,"na":0.14,"emitPattern":"hex"},
     {"type":"lens","id":"collimator-a","name":"Collimator A","x":-60,"y":0,"angle":0,"surfaces":[{"R":51.5,"hole":0},{"R":-51.5,"hole":0}],"gaps":[3.6],"materials":[{"glass":"N-BK7"}]},
     {"type":"fibre","id":"launch-b","name":"Launch B","x":0,"y":110.6,"angle":-90,"core":9,"na":0.14,"emitPattern":"hex"},
     {"type":"lens","id":"collimator-b","name":"Collimator B","x":0,"y":60,"angle":-90,"surfaces":[{"R":51.5,"hole":0},{"R":-51.5,"hole":0}],"gaps":[3.6],"materials":[{"glass":"N-BK7"}]},
-    {"type":"cube","id":"50-50-cube","name":"50/50 cube","x":0,"y":0,"angle":0,"coat":{"mode":"custom","R":0}},
-    {"type":"detector","id":"photodiode","name":"Photodiode","x":0,"y":-50,"angle":90,"length":10,"material":"custom","resp":1,"gain":1000},
-    {"type":"screen","id":"other-port","name":"Other port","x":60,"y":0,"angle":180,"length":20}
+    {"type":"cube","id":"50-50-cube","name":"50/50 cube","x":0,"y":0,"angle":0,"size":50.8,"coat":{"mode":"custom","R":0}},
+    {"type":"detector","id":"photodiode","name":"Photodiode","x":0,"y":-65,"angle":90,"length":10,"material":"custom","resp":1,"gain":1000},
+    {"type":"screen","id":"other-port","name":"Other port","x":75,"y":0,"angle":180,"length":50.8}
   ],
   "fibres": [
     {"a":["laser",0],"b":["splitter",0],"len":1},

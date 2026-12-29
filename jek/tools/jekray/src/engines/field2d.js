@@ -857,6 +857,26 @@ export const fillFrom = (ms, slit) => Math.max(...ms.map(m => fillHold(m, slit))
 const DARK_SAMPLE = 1e-16;
 /* Light a phase mask sends to the outer fifth of what the samples can carry: more than this share is flagged */
 const SPREAD_EDGE = 0.02;
+/* An object's shadow that none of the light comes near (a mount's platform under a beam, its post beside one): the shadow's
+   edge is further from the axis than any light on the grid, but for a million-millionth of it. The field goes by it as it
+   is, laid on no new grid, which would lose the faint light at the sides (the ring that goes past a lens) for nothing. */
+const SHADOW_LIT = 1e-12;
+export function shadowClear(F, ev) {
+  if (!ev || !ev.surf || !ev.surf.shadowOf || !ev.surf.maskMargin || !F.ax || ev.n2 !== F.n) return false;
+  const m = ev.surf.maskMargin(isFinite(ev.ly) ? ev.ly : 0, ev.hz !== undefined ? ev.hz - zOf(ev.surf.el) : 0), N = F.N;
+  if (!(m > 0)) return false;
+  if (Math.hypot(F.ax.d, F.ay.d) * N / 2 < m) return true;
+  if (F.g) return false;                       // (on the card: only by the size of its grid)
+  let all = 0, past = 0;
+  for (const [kr, ki] of fieldComps(F)) {
+    const R = F[kr], I = F[ki];
+    for (let j = 0, o = 0; j < N; j++) {
+      const y = (j - N / 2) * F.ay.d, x2 = m * m - y * y;
+      for (let i = 0; i < N; i++, o++) { const p = R[o] * R[o] + I[o] * I[o], x = (i - N / 2) * F.ax.d; all += p; if (x * x >= x2) past += p; }
+    }
+  }
+  return past <= SHADOW_LIT * all;
+}
 /* Through one surface. The pilot in each plane goes through the ABCD the traced
    quadratic implies (in the bench plane this is the tracer's own; out of it, it is
    the only way to know); the traced phase less that quadratic is the aberration,
@@ -1017,6 +1037,11 @@ export function* popSurface2Gen(F, ev, gain, paraxial, tNext, pol) {
   const holdOf = (c, w, A, d) => SinH && SinH.power > 0 ? Math.min(N * d, 2.4 * (Math.abs(c) + 1.5 * w) * A) : 0;
   const ax = { d: span(wxo, gx, ownX, holdOf(SinH && SinH.cx, SinH && SinH.wx, aAx, F.ax.d), F.ax.sub) / N, z: qxo[0], zR: qxo[1] };
   const ay = { d: span(wyo2, gy, ownY, holdOf(SinH && SinH.cy, SinH && SinH.wy, aAy, F.ay.d), F.ay.sub) / N, z: qyo[0], zR: qyo[1] };
+  // An object's shadow whose edge is three widths off the beam or more takes only the faint light out there: the field stays on
+  // the samples it is on, neither read between them nor laid on a grid of the beam's own width, which would lose the ring
+  // that goes past a lens
+  const farShadow = !replay && ev.surf && ev.surf.shadowOf && !swapped && ev.surf.maskMargin(isFinite(ev.ly) ? ev.ly : 0, ev.hz !== undefined ? ev.hz - zOf(ev.surf.el) : 0) >= 3 * Math.max(wix, wiy, statsIn().wx, statsIn().wy);
+  if (farShadow) { ax.d = F.ax.d; ay.d = F.ay.d; }
   // (and it is read between its samples past this surface too: a lens leaves as few of them to a fringe as the slit did)
   if (F.ax.sub || Ai && F.ay.sub) ax.sub = SLIT_SUB;
   if (F.ay.sub || Ai && F.ax.sub) ay.sub = SLIT_SUB;
@@ -1033,7 +1058,7 @@ export function* popSurface2Gen(F, ev, gain, paraxial, tNext, pol) {
       const M = ev.mask, off = Math.abs(ev.ly - M.o);
       const near = M.shape === 'knife' ? off < 3 * wix : M.shape === 'disc' ? off - M.a < 3 * wix : true;
       if (near) { ex = true; ey = M.shape !== 'knife' && (!M.slits || M.h > 0); }
-    } else if (ev.surf && ev.surf.shadowOf) ex = ey = true;        // an object's shadow: an edge across the beam
+    } else if (ev.surf && ev.surf.shadowOf) ex = ey = !farShadow;        // an object's shadow: an edge across the beam
     else if (maskFn) {
       ex = maskJumps(maskFn, ev.ly, 0, 3 * wix / ev.cth, 0, lam0);
       ey = maskJumps(maskFn, ev.ly, 0, 0, 3 * wiy, lam0);
@@ -1503,7 +1528,8 @@ export function* popSurface2Gen(F, ev, gain, paraxial, tNext, pol) {
     // that, which comes back in as light at the wrong angle
     if (spec.x.edge > SPREAD_EDGE || spec.y.edge > SPREAD_EDGE) steep = 1;
   }
-  const refitted = fixed ? (fixed.refit !== undefined ? fixed.refit : fixed.clipped) : clipped || spread;
+  // (nothing got through: there is no light to fit one to, and it stays as it was)
+  const refitted = fixed ? (fixed.refit !== undefined ? fixed.refit : fixed.clipped) : clipped && S.power > 0 || spread;
   if (refitted && card) {
     // (the card has no pass for the refit: the field is brought back, with the factors it was owed)
     const L = yield gpuDown(out), k = kPend;

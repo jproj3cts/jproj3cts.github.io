@@ -1,3 +1,4 @@
+import { settle } from './motion.js';
 import { RFAPP, appStoreKey } from '../core/constants.js';
 import { TEST_MODE } from '../../../shared/core/runtime.js';
 import { EXPERIMENTAL, expRead, expWrite } from '../../../shared/core/exp-list.js';
@@ -242,6 +243,7 @@ export function addPart(key, at) {
   const el = selected();
   if (el && put) { Object.assign(V(), v0); [el.x, el.y, el.angle] = [put.x, put.y, put.angle]; sheetShows(el); changed(true); }
   if (el) viewTakes(el, put && at);
+  if (el && put) settle(el.id);
   try { localStorage.setItem(RECENT_KEY, JSON.stringify([key, ...recentParts().filter(k => k !== key)].slice(0, 8))); } catch (err) { /* not kept: fine */ }
   railRecent();
 }

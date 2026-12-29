@@ -4,9 +4,9 @@
   "name": "Polarisation spectroscopy",
   "saved": "2026-09-27T19:37:28.711Z",
   "view": {
-    "cx": 205,
-    "cy": 0,
-    "scale": 1.15
+    "cx": 120,
+    "cy": 60,
+    "scale": 1.2
   },
   "snap": 1,
   "maxBounces": 30,
@@ -19,9 +19,9 @@
       "id": "b1",
       "name": "Bench 1",
       "view": {
-        "cx": 205,
-        "cy": 0,
-        "scale": 1.15
+        "cx": 120,
+        "cy": 60,
+        "scale": 1.2
       }
     }
   ],
@@ -31,8 +31,8 @@
       "id": "probe",
       "type": "source",
       "name": "Laser, 780 nm (probe)",
-      "x": -85,
-      "y": 40,
+      "x": -160,
+      "y": 50,
       "angle": 0,
       "bench": "b1",
       "wavelength": 780.24373,
@@ -77,14 +77,15 @@
           "wave": "triangle",
           "steps": 60
         }
-      }
+      },
+      "group": "g-probe"
     },
     {
       "id": "pump",
       "type": "source",
       "name": "Pump (from the same laser)",
-      "x": 52,
-      "y": -30,
+      "x": 75,
+      "y": -140,
       "angle": 90,
       "bench": "b1",
       "wavelength": 780.24373,
@@ -120,28 +121,30 @@
       "pshape": "sech2",
       "rep": 80,
       "gdd0": 0,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-pump"
     },
     {
       "id": "qwp",
       "type": "waveplate",
       "name": "Quarter-wave plate (pump)",
-      "x": 52,
-      "y": -5,
+      "x": 75,
+      "y": -75,
       "angle": 90,
       "bench": "b1",
-      "length": 12.7,
+      "length": 25.4,
       "retard": 0.25,
       "retardCustom": false,
       "axis": 45,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-qwp"
     },
     {
       "id": "cell",
       "type": "cell",
       "name": "Rb cell, 75 mm",
       "x": 0,
-      "y": 40,
+      "y": 50,
       "angle": 0,
       "bench": "b1",
       "length": 25,
@@ -150,17 +153,18 @@
       "line": "D2",
       "temp": 25,
       "bField": 0,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-cell"
     },
     {
       "id": "bs",
       "type": "cube",
       "name": "Beam splitter, 50:50",
-      "x": 52,
-      "y": 40,
+      "x": 75,
+      "y": 50,
       "angle": 90,
       "bench": "b1",
-      "size": 12.7,
+      "size": 25.4,
       "mode": "npbs",
       "reflect": 50,
       "reflectS": 99,
@@ -173,31 +177,33 @@
         "mode": "ar",
         "R": 0
       },
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-bs"
     },
     {
       "id": "hwp",
       "type": "waveplate",
       "name": "Half-wave plate at 22.5°",
-      "x": 75,
-      "y": 40,
+      "x": 130,
+      "y": 50,
       "angle": 0,
       "bench": "b1",
-      "length": 12.7,
+      "length": 25.4,
       "retard": 0.5,
       "retardCustom": false,
       "axis": 22.5,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-hwp"
     },
     {
       "id": "pbs",
       "type": "cube",
       "name": "Polarising cube",
-      "x": 100,
-      "y": 40,
+      "x": 190,
+      "y": 50,
       "angle": 0,
       "bench": "b1",
-      "size": 12.7,
+      "size": 25.4,
       "mode": "pbs",
       "reflect": 50,
       "reflectS": 99,
@@ -210,14 +216,15 @@
         "mode": "ar",
         "R": 0
       },
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-pbs"
     },
     {
       "id": "pdA",
       "type": "detector",
       "name": "Diode A (p)",
-      "x": 130,
-      "y": 40,
+      "x": 255,
+      "y": 50,
       "angle": 180,
       "bench": "b1",
       "length": 5,
@@ -231,14 +238,15 @@
       "demodF": 0,
       "demodPhase": 0,
       "absorb": true,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-pdA"
     },
     {
       "id": "pdB",
       "type": "detector",
       "name": "Diode B (s)",
-      "x": 100,
-      "y": 70,
+      "x": 190,
+      "y": 115,
       "angle": 270,
       "bench": "b1",
       "length": 5,
@@ -252,14 +260,15 @@
       "demodF": 0,
       "demodPhase": 0,
       "absorb": true,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-pdB"
     },
     {
       "id": "dump1",
       "type": "screen",
       "name": "Pump, past the cell",
-      "x": -48,
-      "y": 40,
+      "x": -70,
+      "y": 50,
       "angle": 0,
       "bench": "b1",
       "length": 6,
@@ -288,11 +297,11 @@
       "id": "dump2",
       "type": "screen",
       "name": "Beam dump",
-      "x": 52,
-      "y": 75,
+      "x": 75,
+      "y": 115,
       "angle": 270,
       "bench": "b1",
-      "length": 6,
+      "length": 25.4,
       "absorb": true,
       "R": null,
       "binWidth": 0,
@@ -312,14 +321,15 @@
       "abH": 1,
       "abN": 7,
       "abRays": 61,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-dump2"
     },
     {
       "id": "dump3",
       "type": "screen",
       "name": "Probe, at the pump",
-      "x": 52,
-      "y": 10,
+      "x": 75,
+      "y": -15,
       "angle": 90,
       "bench": "b1",
       "length": 6,
@@ -349,8 +359,8 @@
       "type": "elec",
       "kind": "sum",
       "name": "A − B",
-      "x": 150,
-      "y": -35,
+      "x": 280,
+      "y": -50,
       "angle": 0,
       "bench": "b1",
       "ga": 1,
@@ -361,12 +371,702 @@
       "type": "elec",
       "kind": "scope",
       "name": "Scope, A − B",
-      "x": 345,
-      "y": 0,
+      "x": 390,
+      "y": 260,
       "angle": 0,
       "bench": "b1",
       "mode": "roll",
       "span": 4
+    },
+    {
+      "id": "probe-mount",
+      "type": "stl",
+      "name": "Laser, 780 nm (probe) V-clamp",
+      "x": -190,
+      "y": 51.699607,
+      "angle": 0,
+      "group": "g-probe",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "probe-stud",
+      "type": "stl",
+      "name": "Laser, 780 nm (probe) clamp post",
+      "x": -190,
+      "y": 57.799213,
+      "angle": 0,
+      "group": "g-probe",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "stud"
+      }
+    },
+    {
+      "id": "probe-post",
+      "type": "stl",
+      "name": "Laser, 780 nm (probe) post",
+      "x": -189.999999,
+      "y": 50,
+      "angle": 0,
+      "group": "g-probe",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "probe-base",
+      "type": "stl",
+      "name": "Laser, 780 nm (probe) post holder",
+      "x": -190,
+      "y": 66.710001,
+      "angle": 0,
+      "group": "g-probe",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "probe-screw",
+      "type": "stl",
+      "name": "Laser, 780 nm (probe) thumbscrew",
+      "x": -190,
+      "y": 67.2,
+      "angle": 0,
+      "group": "g-probe",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "pump-mount",
+      "type": "stl",
+      "name": "Pump (from the same laser) V-clamp",
+      "x": 73.300393,
+      "y": -170,
+      "angle": 90,
+      "group": "g-pump",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "pump-stud",
+      "type": "stl",
+      "name": "Pump (from the same laser) clamp post",
+      "x": 67.200787,
+      "y": -170,
+      "angle": 90,
+      "group": "g-pump",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "stud"
+      }
+    },
+    {
+      "id": "pump-post",
+      "type": "stl",
+      "name": "Pump (from the same laser) post",
+      "x": 75,
+      "y": -169.999999,
+      "angle": 90,
+      "group": "g-pump",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "pump-base",
+      "type": "stl",
+      "name": "Pump (from the same laser) post holder",
+      "x": 58.289999,
+      "y": -170,
+      "angle": 90,
+      "group": "g-pump",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "pump-screw",
+      "type": "stl",
+      "name": "Pump (from the same laser) thumbscrew",
+      "x": 57.8,
+      "y": -170,
+      "angle": 90,
+      "group": "g-pump",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "qwp-mount",
+      "type": "stl",
+      "name": "Quarter-wave plate (pump) mount",
+      "x": 75,
+      "y": -74.875,
+      "angle": 90,
+      "group": "g-qwp",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "turn",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "qwp-ring",
+      "type": "stl",
+      "name": "Quarter-wave plate (pump) ring",
+      "x": 75,
+      "y": -75.025,
+      "angle": 90,
+      "group": "g-qwp",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "turn",
+        "piece": "ring"
+      }
+    },
+    {
+      "id": "qwp-lock",
+      "type": "stl",
+      "name": "Quarter-wave plate (pump) locking screw",
+      "x": 75,
+      "y": -75,
+      "angle": 90,
+      "group": "g-qwp",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "turn",
+        "piece": "lock"
+      }
+    },
+    {
+      "id": "qwp-post",
+      "type": "stl",
+      "name": "Quarter-wave plate (pump) post",
+      "x": 75,
+      "y": -75,
+      "angle": 90,
+      "group": "g-qwp",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "turn",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "qwp-base",
+      "type": "stl",
+      "name": "Quarter-wave plate (pump) post holder",
+      "x": 58.289999,
+      "y": -75,
+      "angle": 90,
+      "group": "g-qwp",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "turn",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "qwp-screw",
+      "type": "stl",
+      "name": "Quarter-wave plate (pump) thumbscrew",
+      "x": 57.8,
+      "y": -75,
+      "angle": 90,
+      "group": "g-qwp",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "turn",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "cell-mount",
+      "type": "stl",
+      "name": "Rb cell, 75 mm V-clamp",
+      "x": 0,
+      "y": 53.226378,
+      "angle": 0,
+      "group": "g-cell",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "cell-stud",
+      "type": "stl",
+      "name": "Rb cell, 75 mm clamp post",
+      "x": 0,
+      "y": 66.452756,
+      "angle": 0,
+      "group": "g-cell",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "stud"
+      }
+    },
+    {
+      "id": "cell-post",
+      "type": "stl",
+      "name": "Rb cell, 75 mm post",
+      "x": 0,
+      "y": 50,
+      "angle": 0,
+      "group": "g-cell",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "cell-base",
+      "type": "stl",
+      "name": "Rb cell, 75 mm post holder",
+      "x": 0,
+      "y": 66.710001,
+      "angle": 0,
+      "group": "g-cell",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "cell-screw",
+      "type": "stl",
+      "name": "Rb cell, 75 mm thumbscrew",
+      "x": 0,
+      "y": 67.2,
+      "angle": 0,
+      "group": "g-cell",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "bs-mount",
+      "type": "stl",
+      "name": "Beam splitter, 50:50 platform",
+      "x": 75,
+      "y": 50,
+      "angle": 90,
+      "group": "g-bs",
+      "bench": "b1",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "bs-stud",
+      "type": "stl",
+      "name": "Beam splitter, 50:50 clamp post",
+      "x": 58.300001,
+      "y": 66.699999,
+      "angle": 90,
+      "group": "g-bs",
+      "bench": "b1",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "stud"
+      }
+    },
+    {
+      "id": "bs-post",
+      "type": "stl",
+      "name": "Beam splitter, 50:50 post",
+      "x": 75,
+      "y": 50,
+      "angle": 90,
+      "group": "g-bs",
+      "bench": "b1",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "bs-base",
+      "type": "stl",
+      "name": "Beam splitter, 50:50 post holder",
+      "x": 58.289999,
+      "y": 50,
+      "angle": 90,
+      "group": "g-bs",
+      "bench": "b1",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "bs-screw",
+      "type": "stl",
+      "name": "Beam splitter, 50:50 thumbscrew",
+      "x": 57.8,
+      "y": 50,
+      "angle": 90,
+      "group": "g-bs",
+      "bench": "b1",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "hwp-mount",
+      "type": "stl",
+      "name": "Half-wave plate at 22.5° mount",
+      "x": 130.125,
+      "y": 50,
+      "angle": 0,
+      "group": "g-hwp",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "turn",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "hwp-ring",
+      "type": "stl",
+      "name": "Half-wave plate at 22.5° ring",
+      "x": 129.975,
+      "y": 50,
+      "angle": 0,
+      "group": "g-hwp",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "turn",
+        "piece": "ring"
+      }
+    },
+    {
+      "id": "hwp-lock",
+      "type": "stl",
+      "name": "Half-wave plate at 22.5° locking screw",
+      "x": 130,
+      "y": 50,
+      "angle": 0,
+      "group": "g-hwp",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "turn",
+        "piece": "lock"
+      }
+    },
+    {
+      "id": "hwp-post",
+      "type": "stl",
+      "name": "Half-wave plate at 22.5° post",
+      "x": 130,
+      "y": 50,
+      "angle": 0,
+      "group": "g-hwp",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "turn",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "hwp-base",
+      "type": "stl",
+      "name": "Half-wave plate at 22.5° post holder",
+      "x": 130,
+      "y": 66.710001,
+      "angle": 0,
+      "group": "g-hwp",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "turn",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "hwp-screw",
+      "type": "stl",
+      "name": "Half-wave plate at 22.5° thumbscrew",
+      "x": 130,
+      "y": 67.2,
+      "angle": 0,
+      "group": "g-hwp",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "turn",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "pbs-mount",
+      "type": "stl",
+      "name": "Polarising cube platform",
+      "x": 190,
+      "y": 50,
+      "angle": 0,
+      "group": "g-pbs",
+      "bench": "b1",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "pbs-stud",
+      "type": "stl",
+      "name": "Polarising cube clamp post",
+      "x": 206.699999,
+      "y": 66.699999,
+      "angle": 0,
+      "group": "g-pbs",
+      "bench": "b1",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "stud"
+      }
+    },
+    {
+      "id": "pbs-post",
+      "type": "stl",
+      "name": "Polarising cube post",
+      "x": 190,
+      "y": 50,
+      "angle": 0,
+      "group": "g-pbs",
+      "bench": "b1",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "pbs-base",
+      "type": "stl",
+      "name": "Polarising cube post holder",
+      "x": 190,
+      "y": 66.710001,
+      "angle": 0,
+      "group": "g-pbs",
+      "bench": "b1",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "pbs-screw",
+      "type": "stl",
+      "name": "Polarising cube thumbscrew",
+      "x": 190,
+      "y": 67.2,
+      "angle": 0,
+      "group": "g-pbs",
+      "bench": "b1",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "pdA-post",
+      "type": "stl",
+      "name": "Diode A (p) post",
+      "x": 265.7,
+      "y": 50,
+      "angle": 180,
+      "group": "g-pdA",
+      "bench": "b1",
+      "stock": {
+        "kind": "post",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "pdA-base",
+      "type": "stl",
+      "name": "Diode A (p) post holder",
+      "x": 265.7,
+      "y": 33.289999,
+      "angle": 180,
+      "group": "g-pdA",
+      "bench": "b1",
+      "stock": {
+        "kind": "post",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "pdB-post",
+      "type": "stl",
+      "name": "Diode B (s) post",
+      "x": 190,
+      "y": 125.7,
+      "angle": 270,
+      "group": "g-pdB",
+      "bench": "b1",
+      "stock": {
+        "kind": "post",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "pdB-base",
+      "type": "stl",
+      "name": "Diode B (s) post holder",
+      "x": 206.710001,
+      "y": 125.7,
+      "angle": 270,
+      "group": "g-pdB",
+      "bench": "b1",
+      "stock": {
+        "kind": "post",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "dump2-mount",
+      "type": "stl",
+      "name": "Beam dump plate holder",
+      "x": 75,
+      "y": 127.795,
+      "angle": 270,
+      "group": "g-dump2",
+      "bench": "b1",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "dump2-knobs",
+      "type": "stl",
+      "name": "Beam dump clamp screw",
+      "x": 75,
+      "y": 141.254999,
+      "angle": 270,
+      "group": "g-dump2",
+      "bench": "b1",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "knobs"
+      }
+    },
+    {
+      "id": "dump2-post",
+      "type": "stl",
+      "name": "Beam dump post",
+      "x": 75,
+      "y": 127.795,
+      "angle": 270,
+      "group": "g-dump2",
+      "bench": "b1",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "dump2-base",
+      "type": "stl",
+      "name": "Beam dump post holder",
+      "x": 91.710001,
+      "y": 127.795,
+      "angle": 270,
+      "group": "g-dump2",
+      "bench": "b1",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "dump2-screw",
+      "type": "stl",
+      "name": "Beam dump thumbscrew",
+      "x": 92.2,
+      "y": 127.795,
+      "angle": 270,
+      "group": "g-dump2",
+      "bench": "b1",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "screw"
+      }
     }
   ],
   "fibres": [

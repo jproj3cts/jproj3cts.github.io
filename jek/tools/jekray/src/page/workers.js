@@ -104,7 +104,7 @@ function laneWorker(L) {
 export function fieldWorker() { return laneWorker(FW); }
 /* the bench as the worker needs it: what is saved, less the view and when it was saved (the tab on show with it: the field
    is that tab's, popSources), and the clock's time where a slow drive moves a part, which stands where the page has it */
-export function fwProject() { const d = serialize(); delete d.mods; d.saved = ''; d.view = null; d.benches = d.benches.map(b => ({ id: b.id, name: b.name })); if (lastTrace && lastTrace.cavLoad) d.cavLoad = lastTrace.cavLoad; const loops = loopSent(); if (loops) d.loops = loops; if (CLOCK.on ? CLOCK.on.size : CLOCK.live && ELEC.drivesMoving()) { d.clock = clockShown(); if (CLOCK.on) d.drives = [...CLOCK.on]; d.rate = CLOCK.rate; } return JSON.stringify(d); }
+export function fwProject() { const d = serialize(); delete d.mods; d.saved = ''; d.view = null; d.benches = d.benches.map(b => ({ id: b.id, name: b.name })); if (lastTrace && lastTrace.cavLoad) d.cavLoad = lastTrace.cavLoad; const loops = loopSent(); if (loops) d.loops = loops; if (CLOCK.on ? CLOCK.on.size : CLOCK.live && ELEC.drivesMoving()) { d.clock = clockShown(); if (CLOCK.on) d.drives = [...CLOCK.on]; d.rate = CLOCK.rate; if (CLOCK.hold.size) d.held = [...CLOCK.hold].map(([k, { id, v }]) => [k, { id, v }]); } return JSON.stringify(d); }
 const FRESH_MS = 250;
 /* Asks the worker for a job; resolves with its answer, or null if it was replaced or
    abandoned, and rejects if the worker failed (the caller then does it on the page). proj: the bench as it stood for the
@@ -316,7 +316,7 @@ export function traceReply(d) {
    nothing to do: begun in the drag they took its first moved frame, and its light came a start-up later */
 let warming = false;
 function warmTracer() {
-  if (warming || TW.w || TW.failed || TEST_MODE || !WORKERS_OK || !(lightMs() > TRACE_ASYNC_MS) || typeof window.requestIdleCallback !== 'function') return;
+  if (warming || TW.w || TW.failed || TEST_MODE || !WORKERS_OK || !(lightMs() > TRACE_ASYNC_MS || bodiesOn()) || typeof window.requestIdleCallback !== 'function') return;
   warming = true;
   window.requestIdleCallback(() => { warming = false; if (!midDrag()) traceWorker(); }, { timeout: 2000 });
 }
@@ -430,7 +430,10 @@ export function traceWaits() {
   if (!(litMs() > asyncMs()) || !(midDrag() || traceAdoptable() && (TRACES.run ? !TRACES.run.cold : TRACES.edited || lightMs() > TRACE_HELD_MS && renderedPeriod() > 0))) return false;
   return !traceAtHand() && !!traceWorker();
 }
-const slowTrace = () => TW.away || lightMs() > TRACE_FULL_MS || project.elements.length >= TW.parts + TRACE_NEW_PARTS;
+// (an imported body: how long the last trace took says nothing of the next, where a beam now lands on one and its shadow is
+// to be worked out, some tens of ms for each of its planes)
+const bodiesOn = () => project.elements.some(e => e.type === 'stl' && e.mesh);
+const slowTrace = () => TW.away || lightMs() > TRACE_FULL_MS || project.elements.length >= TW.parts + TRACE_NEW_PARTS || bodiesOn();
 const fullOffloadAny = () => slowTrace() && traceAdoptable();
 const fullOffload = () => slowTrace() && !(project.fibres || []).length && !VSRC.size && project.elements.every(e => TW_FREE.has(e.type));
 /* Brings the trace up to date, or has it brought up to date in the background; true while

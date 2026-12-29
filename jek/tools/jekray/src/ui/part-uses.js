@@ -30,6 +30,7 @@ export const PART_USES = {
   halfwave: 'rotate polarisation retarder half wave hwp lambda/2 power control',
   waveplate: 'rotate polarisation retarder half wave quarter wave circular',
   polariser: USE_POL + ' polarizer polariser block',
+  block: 'beam block dump trap stop absorb terminate end safety stray reflection',
   stop: 'aperture iris slit double slit comb grating knife edge block limit stop pinhole spatial filter clip beam dump obstacle card',
   mask: 'aperture pattern formula custom block phase plate vortex diffraction mask',
   screen: 'view see image spot profile camera beam profile observe pattern ccd',

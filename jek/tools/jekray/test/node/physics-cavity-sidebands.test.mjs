@@ -14,8 +14,8 @@ const { allSources, loadProject, setLightMode } = await import('../../src/state/
 
 test('each sideband of a modulated laser builds up in a cavity as the laser would, detuned by its frequency; from one set of round trips', () => {
   const P = JSON.parse(readFileSync(new URL('../../../demos/pdh-lock.jekray', import.meta.url)));
-  // (the optics alone, the laser left where it is built; the end mirror 60 nm on, so that nothing sits at a peak)
-  P.elements = P.elements.filter(e => e.type !== 'elec'); P.fibres = [];
+  // (the optics alone, the modulator on a drive of its own, the laser left where it is built; the end mirror 60 nm on, so that nothing sits at a peak)
+  P.elements = P.elements.filter(e => e.type !== 'elec'); P.fibres = []; Object.assign(P.elements.find(e => e.type === 'eom'), { fm: 20, beta: 1.08 });
   const end = P.elements.find(e => e.id === 'end-mirror'); end.x += 6e-5;
   P.cavityLock = Object.fromEntries(Object.keys(P.cavityLock).map(k => [k.replace(/end-mirror@[^:]*/, 'end-mirror@0.000000'), 'built']));
   loadProject(P); setLightMode('field'); TR.setLastTraceKey(null); TR.traceScene();

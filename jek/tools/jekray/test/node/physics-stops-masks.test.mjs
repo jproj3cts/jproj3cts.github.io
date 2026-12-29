@@ -169,3 +169,20 @@ test('what an opening wider than the beam stops is as near as what it lets throu
     near(PC.blockedPct(b.el('M')) / 100, 1 - through(a), 1e-3, shape + ' of ' + k + ' beam radii stops');
   }
 });
+
+test('a beam block stops what lands on it, from its face or its side, and leaves what passes its edge', () => {
+  // (its blades 38 wide and 22 deep, their plates 3 and 1.5 beyond: the beam level with the blades, its middle at an edge or 1 mm off it)
+  const block = o => ({ type: 'block', id: 'M', name: 'M', x: 0, y: 0, angle: 0, ...o });
+  for (const m of ['rays', 'gauss', 'field']) {
+    const at = o => { const b = open(m, [laser({ x: -60, w0: 1, width: 2, rays: 41 }), block(o), screen({ x: 60 })]); return { b, pct: PC.blockedPct(b.el('M')) }; };
+    for (const [o, x] of [[{}, -11], [{ angle: 90 }, -19]]) {
+      const { b, pct } = at(o), s = b.screen();
+      near(pct, 100, 1e-6, m + ': all of it');
+      assert.ok(!s || s.empty || !(s.count > 0), m + ': none on the screen');
+      const end = m === 'rays' ? Math.max(...b.T.rays.map(r => r.pts[r.pts.length - 2])) : Math.max(...b.T.beams.map(q => q.x0 + q.dx * q.len)); assert.ok(Math.abs(end - x) < 0.01, m + ': at the face it meets, ' + end);
+    }
+    near(at({ y: 19 }).pct, 50, 0.03, m + ': half over the edge');
+    if (m !== 'rays') near(at({ y: 20 }).pct, 100 * (1 - 0.5 * (1 + erf(Math.SQRT2))), 0.05, m + ': its edge one radius off the middle');
+    assert.ok(!(at({ y: 40 }).pct > 1e-6), m + ': clear of it');
+  }
+});

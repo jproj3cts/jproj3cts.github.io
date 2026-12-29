@@ -3,9 +3,9 @@
   "version": 1,
   "name": "Two launches from one laser",
   "view": {
-    "cx": -177.1,
-    "cy": 113.2,
-    "scale": 1.6
+    "cx": -160,
+    "cy": 100,
+    "scale": 1.4
   },
   "snap": 0,
   "maxBounces": 200,
@@ -17,8 +17,8 @@
       "kind": "laser",
       "name": "Laser",
       "id": "Laser",
-      "x": -303.2,
-      "y": 145.4,
+      "x": -330,
+      "y": 230,
       "angle": 0,
       "power": 1,
       "wavelength": 1550,
@@ -29,8 +29,8 @@
       "kind": "coupler",
       "name": "Splitter",
       "id": "Splitter",
-      "x": -88.8,
-      "y": 156,
+      "x": -170,
+      "y": 140,
       "angle": 0
     },
     {
@@ -43,7 +43,8 @@
       "y": 0,
       "angle": 0,
       "core": 9,
-      "na": 0.14
+      "na": 0.14,
+      "group": "g-LaunchA"
     },
     {
       "type": "lens",
@@ -67,7 +68,9 @@
         {
           "glass": "N-BK7"
         }
-      ]
+      ],
+      "id": "collimator-a",
+      "group": "g-collimator-a"
     },
     {
       "type": "fibre",
@@ -79,7 +82,8 @@
       "y": 110.6,
       "angle": -90,
       "core": 9,
-      "na": 0.14
+      "na": 0.14,
+      "group": "g-LaunchB"
     },
     {
       "type": "lens",
@@ -103,7 +107,9 @@
         {
           "glass": "N-BK7"
         }
-      ]
+      ],
+      "id": "collimator-b",
+      "group": "g-collimator-b"
     },
     {
       "type": "cube",
@@ -111,7 +117,7 @@
       "x": 0,
       "y": 0,
       "angle": 0,
-      "size": 12.7,
+      "size": 50.8,
       "mode": "npbs",
       "reflect": 50,
       "material": {
@@ -120,26 +126,494 @@
       "coat": {
         "mode": "custom",
         "R": 0
-      }
+      },
+      "id": "50-50-cube",
+      "group": "g-50-50-cube"
     },
     {
       "type": "detector",
       "name": "Photodiode",
       "x": 0,
-      "y": -50,
+      "y": -65,
       "angle": 90,
       "length": 10,
       "material": "custom",
       "resp": 1,
-      "gain": 1000
+      "gain": 1000,
+      "id": "photodiode",
+      "group": "g-photodiode"
     },
     {
       "type": "screen",
       "name": "Other port",
-      "x": 60,
+      "x": 75,
       "y": 0,
       "angle": 180,
-      "length": 20
+      "length": 50.8,
+      "id": "other-port",
+      "group": "g-other-port"
+    },
+    {
+      "id": "LaunchA-front",
+      "type": "stl",
+      "name": "Launch A front plate",
+      "x": -115.6,
+      "y": 0.000001,
+      "angle": 0,
+      "group": "g-LaunchA",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "front"
+      }
+    },
+    {
+      "id": "LaunchA-mount",
+      "type": "stl",
+      "name": "Launch A mount",
+      "x": -127.945,
+      "y": -0.000001,
+      "angle": 0,
+      "group": "g-LaunchA",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "LaunchA-knobs",
+      "type": "stl",
+      "name": "Launch A tilt adjuster",
+      "x": -136.61,
+      "y": 18.9,
+      "angle": 0,
+      "group": "g-LaunchA",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "knobs"
+      }
+    },
+    {
+      "id": "LaunchA-knob2",
+      "type": "stl",
+      "name": "Launch A tip adjuster",
+      "x": -136.61,
+      "y": -18.9,
+      "angle": 0,
+      "group": "g-LaunchA",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "knob2"
+      }
+    },
+    {
+      "id": "LaunchA-post",
+      "type": "stl",
+      "name": "Launch A post",
+      "x": -129.21,
+      "y": 0,
+      "angle": 0,
+      "group": "g-LaunchA",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "LaunchA-base",
+      "type": "stl",
+      "name": "Launch A post holder",
+      "x": -129.21,
+      "y": 16.710001,
+      "angle": 0,
+      "group": "g-LaunchA",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "LaunchA-screw",
+      "type": "stl",
+      "name": "Launch A thumbscrew",
+      "x": -129.21,
+      "y": 17.2,
+      "angle": 0,
+      "group": "g-LaunchA",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "collimator-a-mount",
+      "type": "stl",
+      "name": "Collimator A mount",
+      "x": -60,
+      "y": 0,
+      "angle": 0,
+      "group": "g-collimator-a",
+      "stock": {
+        "kind": "ring",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "collimator-a-post",
+      "type": "stl",
+      "name": "Collimator A post",
+      "x": -60,
+      "y": 0,
+      "angle": 0,
+      "group": "g-collimator-a",
+      "stock": {
+        "kind": "ring",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "collimator-a-base",
+      "type": "stl",
+      "name": "Collimator A post holder",
+      "x": -60,
+      "y": 16.710001,
+      "angle": 0,
+      "group": "g-collimator-a",
+      "stock": {
+        "kind": "ring",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "collimator-a-screw",
+      "type": "stl",
+      "name": "Collimator A thumbscrew",
+      "x": -60,
+      "y": 17.2,
+      "angle": 0,
+      "group": "g-collimator-a",
+      "stock": {
+        "kind": "ring",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "LaunchB-front",
+      "type": "stl",
+      "name": "Launch B front plate",
+      "x": 0.000001,
+      "y": 115.6,
+      "angle": -90,
+      "group": "g-LaunchB",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "front"
+      }
+    },
+    {
+      "id": "LaunchB-mount",
+      "type": "stl",
+      "name": "Launch B mount",
+      "x": -0.000001,
+      "y": 127.945,
+      "angle": -90,
+      "group": "g-LaunchB",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "LaunchB-knobs",
+      "type": "stl",
+      "name": "Launch B tilt adjuster",
+      "x": 18.9,
+      "y": 136.61,
+      "angle": -90,
+      "group": "g-LaunchB",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "knobs"
+      }
+    },
+    {
+      "id": "LaunchB-knob2",
+      "type": "stl",
+      "name": "Launch B tip adjuster",
+      "x": -18.9,
+      "y": 136.61,
+      "angle": -90,
+      "group": "g-LaunchB",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "knob2"
+      }
+    },
+    {
+      "id": "LaunchB-post",
+      "type": "stl",
+      "name": "Launch B post",
+      "x": 0,
+      "y": 129.21,
+      "angle": -90,
+      "group": "g-LaunchB",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "LaunchB-base",
+      "type": "stl",
+      "name": "Launch B post holder",
+      "x": 16.710001,
+      "y": 129.21,
+      "angle": -90,
+      "group": "g-LaunchB",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "LaunchB-screw",
+      "type": "stl",
+      "name": "Launch B thumbscrew",
+      "x": 17.2,
+      "y": 129.21,
+      "angle": -90,
+      "group": "g-LaunchB",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "collimator-b-mount",
+      "type": "stl",
+      "name": "Collimator B mount",
+      "x": 0,
+      "y": 60,
+      "angle": -90,
+      "group": "g-collimator-b",
+      "stock": {
+        "kind": "ring",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "collimator-b-post",
+      "type": "stl",
+      "name": "Collimator B post",
+      "x": 0,
+      "y": 60,
+      "angle": -90,
+      "group": "g-collimator-b",
+      "stock": {
+        "kind": "ring",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "collimator-b-base",
+      "type": "stl",
+      "name": "Collimator B post holder",
+      "x": 16.710001,
+      "y": 60,
+      "angle": -90,
+      "group": "g-collimator-b",
+      "stock": {
+        "kind": "ring",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "collimator-b-screw",
+      "type": "stl",
+      "name": "Collimator B thumbscrew",
+      "x": 17.2,
+      "y": 60,
+      "angle": -90,
+      "group": "g-collimator-b",
+      "stock": {
+        "kind": "ring",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "50-50-cube-mount",
+      "type": "stl",
+      "name": "50/50 cube platform",
+      "x": 4.142501,
+      "y": 4.142501,
+      "angle": 0,
+      "group": "g-50-50-cube",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "50-50-cube-stud",
+      "type": "stl",
+      "name": "50/50 cube clamp post",
+      "x": 29.7,
+      "y": 29.7,
+      "angle": 0,
+      "group": "g-50-50-cube",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "stud"
+      }
+    },
+    {
+      "id": "50-50-cube-post",
+      "type": "stl",
+      "name": "50/50 cube post",
+      "x": 0,
+      "y": 0,
+      "angle": 0,
+      "group": "g-50-50-cube",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "50-50-cube-base",
+      "type": "stl",
+      "name": "50/50 cube post holder",
+      "x": 0,
+      "y": 16.710001,
+      "angle": 0,
+      "group": "g-50-50-cube",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "50-50-cube-screw",
+      "type": "stl",
+      "name": "50/50 cube thumbscrew",
+      "x": 0,
+      "y": 17.2,
+      "angle": 0,
+      "group": "g-50-50-cube",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "photodiode-post",
+      "type": "stl",
+      "name": "Photodiode post",
+      "x": 0,
+      "y": -75.7,
+      "angle": 90,
+      "group": "g-photodiode",
+      "stock": {
+        "kind": "post",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "photodiode-base",
+      "type": "stl",
+      "name": "Photodiode post holder",
+      "x": -16.710001,
+      "y": -75.7,
+      "angle": 90,
+      "group": "g-photodiode",
+      "stock": {
+        "kind": "post",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "other-port-mount",
+      "type": "stl",
+      "name": "Other port plate holder",
+      "x": 87.795,
+      "y": 0,
+      "angle": 180,
+      "group": "g-other-port",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "other-port-knobs",
+      "type": "stl",
+      "name": "Other port clamp screw",
+      "x": 101.254999,
+      "y": 0,
+      "angle": 180,
+      "group": "g-other-port",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "knobs"
+      }
+    },
+    {
+      "id": "other-port-post",
+      "type": "stl",
+      "name": "Other port post",
+      "x": 87.795,
+      "y": 0,
+      "angle": 180,
+      "group": "g-other-port",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "other-port-base",
+      "type": "stl",
+      "name": "Other port post holder",
+      "x": 87.795,
+      "y": -16.710001,
+      "angle": 180,
+      "group": "g-other-port",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "base"
+      }
     }
   ],
   "fibres": [

@@ -4,9 +4,9 @@
   "name": "Fibre amplifier and its noise",
   "saved": "2026-09-27T09:17:49.693Z",
   "view": {
-    "cx": -150,
-    "cy": -8.6,
-    "scale": 0.7
+    "cx": 60,
+    "cy": 50,
+    "scale": 0.9
   },
   "snap": 1,
   "maxBounces": 60,
@@ -19,9 +19,9 @@
       "id": "b1",
       "name": "Bench 1",
       "view": {
-        "cx": -150,
-        "cy": -8.6,
-        "scale": 0.7
+        "cx": 60,
+        "cy": 50,
+        "scale": 0.9
       }
     }
   ],
@@ -31,8 +31,8 @@
       "id": "Laser, 1545 nm",
       "type": "fcomp",
       "name": "Laser, 1545 nm",
-      "x": -630,
-      "y": -8.6,
+      "x": -300,
+      "y": 240,
       "angle": 0,
       "bench": "b1",
       "kind": "laser",
@@ -51,8 +51,8 @@
       "id": "EDFA",
       "type": "fcomp",
       "name": "EDFA",
-      "x": -210,
-      "y": -8.6,
+      "x": 40,
+      "y": 240,
       "angle": 0,
       "bench": "b1",
       "kind": "amp",
@@ -68,8 +68,8 @@
       "id": "Tap, 50:50",
       "type": "fcomp",
       "name": "Tap, 50:50",
-      "x": 0,
-      "y": -8.6,
+      "x": 240,
+      "y": -20,
       "angle": 0,
       "bench": "b1",
       "kind": "coupler",
@@ -81,8 +81,8 @@
       "id": "Band-pass, 1 nm",
       "type": "fcomp",
       "name": "Band-pass, 1 nm",
-      "x": 210,
-      "y": 51.4,
+      "x": 350,
+      "y": 20,
       "angle": 0,
       "bench": "b1",
       "kind": "wdm",
@@ -95,8 +95,8 @@
       "id": "Filtered",
       "type": "fcomp",
       "name": "Filtered",
-      "x": 420,
-      "y": 81.4,
+      "x": 480,
+      "y": 40,
       "angle": 0,
       "bench": "b1",
       "kind": "pd",
@@ -112,8 +112,8 @@
       "id": "Dump",
       "type": "fcomp",
       "name": "Dump",
-      "x": 420,
-      "y": 6.4,
+      "x": 450,
+      "y": -20,
       "angle": 0,
       "bench": "b1",
       "kind": "term",
@@ -124,8 +124,8 @@
       "id": "Unfiltered",
       "type": "fcomp",
       "name": "Unfiltered",
-      "x": 210,
-      "y": -83.6,
+      "x": 370,
+      "y": -80,
       "angle": 0,
       "bench": "b1",
       "kind": "pd",
@@ -157,7 +157,12 @@
       "beat": 4,
       "per": 25,
       "seed": 1,
-      "path": [],
+      "path": [
+        {
+          "x": -60,
+          "y": -20
+        }
+      ],
       "ta": null,
       "tb": null
     },

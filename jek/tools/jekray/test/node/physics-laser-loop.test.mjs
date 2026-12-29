@@ -32,7 +32,7 @@ test('the light inside a lasing cavity carries the steady state\u2019s power, an
 });
 
 const withWindow = (deg, pol) => {
-  const d = demo();
+  const d = demo(); d.elements = d.elements.filter(e => e.type !== 'stl');           // (its mounts leave no room for a tilted window: without them)
   for (const e of d.elements) { if (e.type === 'gain') e.g0 = 1.1; if (e.type === 'source') { e.pol = pol; } }
   d.elements.push({ type: 'lens', id: 'W', name: 'Window', x: 60, y: 0, angle: deg, diameter: 25.4, surfaces: [{ R: null }, { R: null }], gaps: [3], materials: [{ glass: 'N-BK7' }] });
   return run(d);

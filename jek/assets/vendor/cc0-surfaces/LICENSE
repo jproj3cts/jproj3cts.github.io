@@ -1,0 +1,11 @@
+The files here are made from works released under CC0 1.0 (public domain dedication,
+https://creativecommons.org/publicdomain/zero/1.0/). No attribution is required; the sources are named for the record.
+
+brushed-metal.webp  from "Metal009" by ambientCG (https://ambientcg.com/a/Metal009): its colour's brightness in red, its
+                    roughness in green and the up-down part of its normal map in blue.
+room.webp           from "Aerodynamics Workshop" by Poly Haven (https://polyhaven.com/a/aerodynamics_workshop), a photograph all round a
+                    room, made smaller, its colour all but taken out, its brightness b (held to 8) kept as (b / 8)^(1 / 3).
+back-*.webp         the rooms behind the bench, made smaller, put out of focus and toned for the screen, all by Poly Haven: lab from
+                    "Aerodynamics Workshop", office from "Poly Haven Studio" (https://polyhaven.com/a/poly_haven_studio), white from
+                    "Unfinished Office" (https://polyhaven.com/a/unfinished_office), workshop from "Machine Shop 02"
+                    (https://polyhaven.com/a/machine_shop_02).

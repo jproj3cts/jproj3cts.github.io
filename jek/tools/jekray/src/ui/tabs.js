@@ -12,6 +12,7 @@ import { normMates } from '../core/mates.js';
 import { benchName, curBench, ensureBenches, onTab } from '../state/tabs.js';
 import { requestRender, setSelection, setSelFibreId, tabView } from './render.js';
 import { drivesRest } from '../state/clock.js';
+import { takeTyped } from './typed.js';
 import { benchToSave, restParts, stopAll, sweepBenchEdited, sweepsBegan, sweepsCarry, sweepsThrough } from './sweeps.js';
 import { stopSweepsFor } from './optimise.js';
 import { renderPanel } from './panel.js';
@@ -30,6 +31,7 @@ import { LOCKED } from '../../../shared/core/runtime.js';
    ========================================================================== */
 
 export function switchTab(id) {
+  takeTyped();
   if (!project.benches.some(b => b.id === id)) return;
   const from = project.view;
   project.tab = id;
@@ -183,7 +185,6 @@ const isWhole = step => step.startsWith('{"whole":');
 /* (a setting a sweep is moving is kept as it was before the sweep began to play, s: where the sweeps away from their start began; now: as it stands at this step, for what is
    worked out from the bench on show) */
 export const snapshot = (whole, now) => {
-  if (!history.length && !future.length && !aside) MESH_POOL.clear();          // (nothing to go back to: only this bench's own are wanted)
   return JSON.stringify({ ...(whole === true ? { whole: wholeOf() } : {}), g: studiesOf(), boxes: project.boxes || [], e: now ? allParts() : restParts(allParts(), true), s: now ? [] : sweepsBegan(), b: project.benches.map(b => ({ id: b.id, name: b.name })), f: allFibres(), m: project.measures || [], a: project.assemblies || [], j: project.mates || [], acc: [project.accuracy || 'normal', project.minPower, !!project.floorSet, project.accCustom || null], ...(project.hardware === 'imperial' ? { h: 1 } : {}), l: Object.fromEntries(LIGHT_KEPT.map(k => [k, project[k]])) }, meshOut);     // (h: its holders' hardware, which their posts' lengths follow; l: the light, as Settings has it)
 };
 
@@ -288,6 +289,10 @@ export const redoWords = () => future.length ? stepWords(snapshot(), future[futu
 
 /* whole: another bench takes this one's place (File > New, a script's own), so its name, settings and views are kept too (WHOLE) */
 export function checkpoint(whole) {
+  takeTyped();
+  // (nothing to go back to: only this bench's own shapes are wanted. Cleared here and nowhere else: an Undo of the only step has taken it off the list while it
+  // still wants that step's shapes, and a step is often taken, and compared, before it is put on the list)
+  if (!history.length && !future.length && !aside) MESH_POOL.clear();
   history.push(snapshot(whole === true)); keepPicked(history[history.length - 1]);
   if (history.length > 150) history.shift();
   setFuture([]);
@@ -381,6 +386,7 @@ export function asideBack(A) {
   changed(true); markUnsaved(dot);
 }
 export function undo() {
+  takeTyped();
   if (!history.length) return;
   const what = undoWords(), step = history.pop();
   const before = snapshot(isWhole(step));        // (what the sweeps move, as it was before them)
@@ -391,6 +397,7 @@ export function undo() {
 }
 
 export function redo() {
+  takeTyped();
   if (!future.length) return;
   const what = redoWords(), step = future.pop();
   const before = snapshot(isWhole(step));

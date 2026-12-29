@@ -6,11 +6,11 @@ import { liveMates, mateSpread, matesCopied, normMates } from '../core/mates.js'
 import { designOne, makeAssembly, splitAssembly } from './assembly.js';
 import { fmtLen } from '../core/format.js';
 import { V, dropParts, extraSel, future, history, nextName, project, selectOne, selectedId, setSuppressed, uid } from '../state/project.js';
-import { makeElement, normElement } from '../state/elements.js';
+import { heldOff, getEl, makeElement, normElement } from '../state/elements.js';
 import { onTab } from '../state/tabs.js';
 import { lastTrace } from '../engines/trace.js';
 import { shownLight } from '../engines/steady.js';
-import {
+import { resize,
   answerFirst, H, W, canvas, ctx, fibreAtPx, figure, getCss, halfSize, hornShape, lightLayer, partsBw, removeFibre, requestRender,
   selection, setSelFibreId, setSelection, sx, sy, themeDark, worldBox, wx, wy, otherHalves, stage
 } from './render.js';
@@ -226,7 +226,16 @@ export function addElement(kind) {
   selectOne(el.id);
   changed(true);
 }
+/* the wires and fibres from parts copied to parts that are not: left out of the copy, and said so, by the parts they go to */
+export function linksLeft(list) {
+  const ids = new Set(list.map(e => e.id)), left = (project.fibres || []).filter(F => ids.has(F.a[0]) !== ids.has(F.b[0]));
+  if (!left.length) return '';
+  const to = [...new Set(left.map(F => (getEl(ids.has(F.a[0]) ? F.b[0] : F.a[0]) || {}).name).filter(Boolean))], wires = left.filter(F => F.wire).length, fibres = left.length - wires;
+  const count = (n, w) => (n ? [n + ' ' + w + (n > 1 ? 's' : '')] : []), names = to.length > 3 ? [...to.slice(0, 2), to.length - 2 + ' other parts'] : to;
+  return [...count(wires, 'wire'), ...count(fibres, 'fibre')].join(' and ') + ' to ' + names.join(', ').replace(/, ([^,]*)$/, ' and $1') + (left.length > 1 ? ' were' : ' was') + ' not copied';
+}
 export function duplicate(el) {
+  const left = linksLeft([el]);
   checkpoint();
   const c = normElement(JSON.parse(JSON.stringify(el)));
   c.id = uid(); c.name = nextName(el.name.replace(/\s+\d+$/, '')); delete c.group;
@@ -235,6 +244,7 @@ export function duplicate(el) {
   copyStandsClear([c]);
   selectOne(c.id);
   changed(true);
+  if (left) toast(left);
 }
 /* move, turn and remove several at once (locked ones stay) */
 export function moveEls(list, dx, dy) {
@@ -275,14 +285,15 @@ export function removeEls(list) {
 }
 /* suppressed, as a CAD feature is: out of the bench, in 2D and 3D, and out of every engine, until unsuppressed (the
    fibres plugged into it wait, as they are: state/project.js setSuppressed). One part suppressed stays chosen, its
-   panel saying so with Unsuppress; several are put down. One step for Undo */
+   panel saying so with Unsuppress, and so does one with its holder; several are put down. One step for Undo */
 export function suppressEls(list, on) {
   list = list.filter(e => !!e.suppressed !== !!on);
   if (!list.length) return;
   checkpoint();
   if (on) for (const e of list) stopSweepsFor(e);
   setSuppressed(list, on);
-  if (on) selectOne(list.length === 1 ? list[0].id : null);
+  const H = on ? heldOff(list[0]) : null, one = list.length === 1 ? list[0] : H && H.bodies.length + 1 === list.length ? H.optic : null;
+  if (on) selectOne(one ? one.id : null);
   else { const here = list.filter(onTab); setSelection(here.length ? here : []); }
   changed(true);
 }
@@ -291,9 +302,11 @@ export function partsListMenu(X, Y, el) {
   if (!el.suppressed) { if (!onTab(el)) switchTab(el.bench); benchMenu(X, Y, el, [el.x, el.y]); return; }
   selectOne(el.id); renderPanel(); requestRender();
   showCtxMenu(X, Y, [
-    { label: 'Unsuppress', fn: () => suppressEls([el], false) },
-    { label: 'Delete', key: 'Del', fn: () => removeEls([el]) }]);
+    { label: 'Unsuppress', fn: () => suppressEls(withMount(el), false) },
+    { label: 'Delete', key: 'Del', fn: () => removeEls(withMount(el)) }]);
 }
+/* a suppressed part, with the holder suppressed with it */
+export const withMount = el => { const H = heldOff(el); return H ? [H.optic, ...H.bodies] : [el]; };
 /* why parts locked in place do not move, or '' when one of them can */
 export const lockedSays = list => (list.length && list.every(e => e.locked) ? (list.length === 1 ? list[0].name + ' is' : 'They are') + ' locked in place' : '');
 export function setLocked(list, on) { checkpoint(); for (const e of list) { if (on) e.locked = true; else delete e.locked; } changed(true); }
@@ -369,7 +382,7 @@ export function pasteClip(clip, at) {
   changed(true);
   return true;
 }
-export function duplicateSel() { const list = selection(); if (list.length) pasteClip(clipOf(list)); }
+export function duplicateSel() { const list = selection(), left = linksLeft(list); if (list.length) pasteClip(clipOf(list)); if (left) toast(left); }
 /* the Edit menu's commands: what their keys do, to the selection on this tab */
 export function editCommand(k) {
   if (LOCKED) return;
@@ -738,9 +751,13 @@ function stageClear() {
    its edges in */
 export function viewTakes(el, at) {
   if (V3D.active()) return;
-  const B = worldBox(el), { mL, mR, mT, mB, vw, vh } = stageClear(), s0 = V().scale;
+  const first = !project.elements.some(e => e !== el && onTab(e)), most = first && !at ? 0.7 : 1, whole = stageClear();
+  // (its panel has opened beside the bench: one added with others there is fitted to the room that leaves. One dropped
+  // stays under the pointer, and the first is judged by the whole bench)
+  if (!at && !first && stage.clientWidth !== Math.round(W)) resize();
+  const B = worldBox(el), { mL, mR, mT, mB, vw, vh } = first ? whole : stageClear(), s0 = V().scale;
   for (let i = 0; i < portsOf(el).length; i++) { const Q = portWorld(el, i); B.x0 = Math.min(B.x0, Q.x); B.x1 = Math.max(B.x1, Q.x); B.y0 = Math.min(B.y0, Q.y); B.y1 = Math.max(B.y1, Q.y); }
-  const w = B.x1 - B.x0, hh = B.y1 - B.y0, first = !project.elements.some(e => e !== el && onTab(e)), most = first && !at ? 0.7 : 1;
+  const w = B.x1 - B.x0, hh = B.y1 - B.y0;
   if (!(w * s0 > most * vw || hh * s0 > most * vh)) return;
   const s = Math.max(0.05, Math.min(vw / w, vh / hh) * (!first ? 0.95 : at ? 0.6 : 0.35));
   if (first && !at) Object.assign(V(), { cx: (B.x0 + B.x1) / 2 - (mL - mR) / (2 * s), cy: (B.y0 + B.y1) / 2 + (mT - mB) / (2 * s), scale: s });

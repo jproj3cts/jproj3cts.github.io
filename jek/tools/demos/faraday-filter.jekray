@@ -4,9 +4,9 @@
   "name": "Faraday filter: a vapour cell between crossed polarisers",
   "saved": "2026-09-27T19:37:28.478Z",
   "view": {
-    "cx": 0,
+    "cx": -10,
     "cy": 0,
-    "scale": 4.5
+    "scale": 3
   },
   "snap": 1,
   "maxBounces": 30,
@@ -19,9 +19,9 @@
       "id": "b1",
       "name": "Bench 1",
       "view": {
-        "cx": 0,
+        "cx": -10,
         "cy": 0,
-        "scale": 4.5
+        "scale": 3
       }
     }
   ],
@@ -31,7 +31,7 @@
       "id": "laser",
       "type": "source",
       "name": "Laser, 780 nm",
-      "x": -80,
+      "x": -130,
       "y": 0,
       "angle": 0,
       "bench": "b1",
@@ -76,19 +76,21 @@
           "phase": 0,
           "wave": "triangle"
         }
-      }
+      },
+      "group": "g-laser"
     },
     {
       "id": "p1",
       "type": "polariser",
       "name": "Polariser (p)",
-      "x": -50,
+      "x": -65,
       "y": 0,
       "angle": 0,
       "bench": "b1",
-      "length": 12.7,
+      "length": 25.4,
       "axis": 0,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-p1"
     },
     {
       "id": "cell",
@@ -104,25 +106,27 @@
       "line": "D2",
       "temp": 80,
       "bField": 100,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-cell"
     },
     {
       "id": "p2",
       "type": "polariser",
       "name": "Crossed polariser (s)",
-      "x": 45,
+      "x": 65,
       "y": 0,
       "angle": 0,
       "bench": "b1",
-      "length": 12.7,
+      "length": 25.4,
       "axis": 90,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-p2"
     },
     {
       "id": "pd",
       "type": "detector",
       "name": "Photodiode",
-      "x": 75,
+      "x": 120,
       "y": 0,
       "angle": 180,
       "bench": "b1",
@@ -137,7 +141,368 @@
       "demodF": 0,
       "demodPhase": 0,
       "absorb": true,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-pd"
+    },
+    {
+      "id": "laser-mount",
+      "type": "stl",
+      "name": "Laser, 780 nm V-clamp",
+      "x": -160,
+      "y": 1.699607,
+      "angle": 0,
+      "group": "g-laser",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "laser-stud",
+      "type": "stl",
+      "name": "Laser, 780 nm clamp post",
+      "x": -160,
+      "y": 7.799213,
+      "angle": 0,
+      "group": "g-laser",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "stud"
+      }
+    },
+    {
+      "id": "laser-post",
+      "type": "stl",
+      "name": "Laser, 780 nm post",
+      "x": -159.999999,
+      "y": 0,
+      "angle": 0,
+      "group": "g-laser",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "laser-base",
+      "type": "stl",
+      "name": "Laser, 780 nm post holder",
+      "x": -160,
+      "y": 16.710001,
+      "angle": 0,
+      "group": "g-laser",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "laser-screw",
+      "type": "stl",
+      "name": "Laser, 780 nm thumbscrew",
+      "x": -160,
+      "y": 17.2,
+      "angle": 0,
+      "group": "g-laser",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "p1-mount",
+      "type": "stl",
+      "name": "Polariser (p) mount",
+      "x": -64.875,
+      "y": 0,
+      "angle": 0,
+      "group": "g-p1",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "turn",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "p1-ring",
+      "type": "stl",
+      "name": "Polariser (p) ring",
+      "x": -65.025,
+      "y": 0,
+      "angle": 0,
+      "group": "g-p1",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "turn",
+        "piece": "ring"
+      }
+    },
+    {
+      "id": "p1-lock",
+      "type": "stl",
+      "name": "Polariser (p) locking screw",
+      "x": -65,
+      "y": 0,
+      "angle": 0,
+      "group": "g-p1",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "turn",
+        "piece": "lock"
+      }
+    },
+    {
+      "id": "p1-post",
+      "type": "stl",
+      "name": "Polariser (p) post",
+      "x": -65,
+      "y": 0,
+      "angle": 0,
+      "group": "g-p1",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "turn",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "p1-base",
+      "type": "stl",
+      "name": "Polariser (p) post holder",
+      "x": -65,
+      "y": 16.710001,
+      "angle": 0,
+      "group": "g-p1",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "turn",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "p1-screw",
+      "type": "stl",
+      "name": "Polariser (p) thumbscrew",
+      "x": -65,
+      "y": 17.2,
+      "angle": 0,
+      "group": "g-p1",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "turn",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "cell-mount",
+      "type": "stl",
+      "name": "Rb cell, 80 °C, 100 G V-clamp",
+      "x": 0,
+      "y": 3.226378,
+      "angle": 0,
+      "group": "g-cell",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "cell-stud",
+      "type": "stl",
+      "name": "Rb cell, 80 °C, 100 G clamp post",
+      "x": 0,
+      "y": 16.452756,
+      "angle": 0,
+      "group": "g-cell",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "stud"
+      }
+    },
+    {
+      "id": "cell-post",
+      "type": "stl",
+      "name": "Rb cell, 80 °C, 100 G post",
+      "x": 0,
+      "y": 0,
+      "angle": 0,
+      "group": "g-cell",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "cell-base",
+      "type": "stl",
+      "name": "Rb cell, 80 °C, 100 G post holder",
+      "x": 0,
+      "y": 16.710001,
+      "angle": 0,
+      "group": "g-cell",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "cell-screw",
+      "type": "stl",
+      "name": "Rb cell, 80 °C, 100 G thumbscrew",
+      "x": 0,
+      "y": 17.2,
+      "angle": 0,
+      "group": "g-cell",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "p2-mount",
+      "type": "stl",
+      "name": "Crossed polariser (s) mount",
+      "x": 65.125,
+      "y": 0,
+      "angle": 0,
+      "group": "g-p2",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "turn",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "p2-ring",
+      "type": "stl",
+      "name": "Crossed polariser (s) ring",
+      "x": 64.975,
+      "y": 0,
+      "angle": 0,
+      "group": "g-p2",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "turn",
+        "piece": "ring"
+      }
+    },
+    {
+      "id": "p2-lock",
+      "type": "stl",
+      "name": "Crossed polariser (s) locking screw",
+      "x": 65,
+      "y": 0,
+      "angle": 0,
+      "group": "g-p2",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "turn",
+        "piece": "lock"
+      }
+    },
+    {
+      "id": "p2-post",
+      "type": "stl",
+      "name": "Crossed polariser (s) post",
+      "x": 65,
+      "y": 0,
+      "angle": 0,
+      "group": "g-p2",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "turn",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "p2-base",
+      "type": "stl",
+      "name": "Crossed polariser (s) post holder",
+      "x": 65,
+      "y": 16.710001,
+      "angle": 0,
+      "group": "g-p2",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "turn",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "p2-screw",
+      "type": "stl",
+      "name": "Crossed polariser (s) thumbscrew",
+      "x": 65,
+      "y": 17.2,
+      "angle": 0,
+      "group": "g-p2",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "turn",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "pd-post",
+      "type": "stl",
+      "name": "Photodiode post",
+      "x": 130.7,
+      "y": 0,
+      "angle": 180,
+      "group": "g-pd",
+      "bench": "b1",
+      "stock": {
+        "kind": "post",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "pd-base",
+      "type": "stl",
+      "name": "Photodiode post holder",
+      "x": 130.7,
+      "y": -16.710001,
+      "angle": 180,
+      "group": "g-pd",
+      "bench": "b1",
+      "stock": {
+        "kind": "post",
+        "style": "fixed",
+        "piece": "base"
+      }
     }
   ],
   "fibres": [],

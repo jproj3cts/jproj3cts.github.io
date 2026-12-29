@@ -9,8 +9,8 @@
       "kind": "laser",
       "id": "laser",
       "name": "1550 nm laser + amplifier",
-      "x": -411.5,
-      "y": 84.9,
+      "x": -250,
+      "y": 230,
       "angle": 0,
       "wavelength": 1550,
       "power": 1200,
@@ -21,8 +21,8 @@
       "kind": "pc",
       "id": "fpc",
       "name": "FPC",
-      "x": -149.7,
-      "y": 89.3,
+      "x": 20,
+      "y": 145,
       "angle": 0
     },
     {
@@ -30,8 +30,8 @@
       "kind": "coupler",
       "id": "split",
       "name": "50:50 splitter",
-      "x": 120.3,
-      "y": 79.6,
+      "x": 200,
+      "y": 145,
       "angle": 0
     },
     {
@@ -45,7 +45,8 @@
       "angle": 0,
       "core": 8.2,
       "na": 0.14,
-      "emitView": "field"
+      "emitView": "field",
+      "group": "g-tip-a"
     },
     {
       "type": "mask",
@@ -81,30 +82,34 @@
       "type": "cube",
       "id": "pickoff",
       "name": "90:10 pick-off",
-      "x": 35,
+      "x": 33,
       "y": 0,
       "angle": 90,
-      "reflect": 10
+      "reflect": 10,
+      "size": 25.4,
+      "group": "g-pickoff"
     },
     {
       "type": "detector",
       "id": "det",
       "name": "Detectors",
-      "x": 35,
-      "y": -30,
+      "x": 33,
+      "y": -55,
       "angle": 90,
       "material": "ingaas",
-      "length": 5
+      "length": 5,
+      "group": "g-det"
     },
     {
       "type": "detector",
       "id": "dump",
       "name": "Beam dump",
-      "x": 35,
-      "y": 20,
+      "x": 33,
+      "y": 55,
       "angle": -90,
       "length": 10,
-      "material": "ingaas"
+      "material": "ingaas",
+      "group": "g-dump"
     },
     {
       "type": "mask",
@@ -147,7 +152,8 @@
           "wave": "triangle",
           "field": true
         }
-      }
+      },
+      "group": "g-tip-b"
     },
     {
       "id": "trapScreen",
@@ -181,6 +187,328 @@
       "scatLight": true,
       "scatFan": true,
       "sweeps": {}
+    },
+    {
+      "id": "tip-a-front",
+      "type": "stl",
+      "name": "Launch A front plate",
+      "x": -80.4,
+      "y": 0.000001,
+      "angle": 0,
+      "group": "g-tip-a",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "front"
+      }
+    },
+    {
+      "id": "tip-a-mount",
+      "type": "stl",
+      "name": "Launch A mount",
+      "x": -92.745,
+      "y": -0.000001,
+      "angle": 0,
+      "group": "g-tip-a",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "tip-a-knobs",
+      "type": "stl",
+      "name": "Launch A tilt adjuster",
+      "x": -101.41,
+      "y": 18.9,
+      "angle": 0,
+      "group": "g-tip-a",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "knobs"
+      }
+    },
+    {
+      "id": "tip-a-knob2",
+      "type": "stl",
+      "name": "Launch A tip adjuster",
+      "x": -101.41,
+      "y": -18.9,
+      "angle": 0,
+      "group": "g-tip-a",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "knob2"
+      }
+    },
+    {
+      "id": "tip-a-post",
+      "type": "stl",
+      "name": "Launch A post",
+      "x": -94.01,
+      "y": 0,
+      "angle": 0,
+      "group": "g-tip-a",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "tip-a-base",
+      "type": "stl",
+      "name": "Launch A post holder",
+      "x": -94.01,
+      "y": 16.710001,
+      "angle": 0,
+      "group": "g-tip-a",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "tip-a-screw",
+      "type": "stl",
+      "name": "Launch A thumbscrew",
+      "x": -94.01,
+      "y": 17.2,
+      "angle": 0,
+      "group": "g-tip-a",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "pickoff-mount",
+      "type": "stl",
+      "name": "90:10 pick-off platform",
+      "x": 33,
+      "y": 0,
+      "angle": 90,
+      "group": "g-pickoff",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "pickoff-stud",
+      "type": "stl",
+      "name": "90:10 pick-off clamp post",
+      "x": 16.300001,
+      "y": 16.699999,
+      "angle": 90,
+      "group": "g-pickoff",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "stud"
+      }
+    },
+    {
+      "id": "pickoff-post",
+      "type": "stl",
+      "name": "90:10 pick-off post",
+      "x": 33,
+      "y": 0,
+      "angle": 90,
+      "group": "g-pickoff",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "pickoff-base",
+      "type": "stl",
+      "name": "90:10 pick-off post holder",
+      "x": 16.289999,
+      "y": 0,
+      "angle": 90,
+      "group": "g-pickoff",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "pickoff-screw",
+      "type": "stl",
+      "name": "90:10 pick-off thumbscrew",
+      "x": 15.8,
+      "y": 0,
+      "angle": 90,
+      "group": "g-pickoff",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "det-post",
+      "type": "stl",
+      "name": "Detectors post",
+      "x": 33,
+      "y": -65.7,
+      "angle": 90,
+      "group": "g-det",
+      "stock": {
+        "kind": "post",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "det-base",
+      "type": "stl",
+      "name": "Detectors post holder",
+      "x": 16.289999,
+      "y": -65.7,
+      "angle": 90,
+      "group": "g-det",
+      "stock": {
+        "kind": "post",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "dump-post",
+      "type": "stl",
+      "name": "Beam dump post",
+      "x": 33,
+      "y": 65.7,
+      "angle": -90,
+      "group": "g-dump",
+      "stock": {
+        "kind": "post",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "dump-base",
+      "type": "stl",
+      "name": "Beam dump post holder",
+      "x": 49.710001,
+      "y": 65.7,
+      "angle": -90,
+      "group": "g-dump",
+      "stock": {
+        "kind": "post",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "tip-b-front",
+      "type": "stl",
+      "name": "Launch B (move in y for delta_y) front plate",
+      "x": 80.4,
+      "y": -0.000001,
+      "angle": 180,
+      "group": "g-tip-b",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "front"
+      }
+    },
+    {
+      "id": "tip-b-mount",
+      "type": "stl",
+      "name": "Launch B (move in y for delta_y) mount",
+      "x": 92.745,
+      "y": 0.000001,
+      "angle": 180,
+      "group": "g-tip-b",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "tip-b-knobs",
+      "type": "stl",
+      "name": "Launch B (move in y for delta_y) tilt adjuster",
+      "x": 101.41,
+      "y": -18.9,
+      "angle": 180,
+      "group": "g-tip-b",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "knobs"
+      }
+    },
+    {
+      "id": "tip-b-knob2",
+      "type": "stl",
+      "name": "Launch B (move in y for delta_y) tip adjuster",
+      "x": 101.41,
+      "y": 18.9,
+      "angle": 180,
+      "group": "g-tip-b",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "knob2"
+      }
+    },
+    {
+      "id": "tip-b-post",
+      "type": "stl",
+      "name": "Launch B (move in y for delta_y) post",
+      "x": 94.01,
+      "y": 0,
+      "angle": 180,
+      "group": "g-tip-b",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "tip-b-base",
+      "type": "stl",
+      "name": "Launch B (move in y for delta_y) post holder",
+      "x": 94.01,
+      "y": -16.710001,
+      "angle": 180,
+      "group": "g-tip-b",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "tip-b-screw",
+      "type": "stl",
+      "name": "Launch B (move in y for delta_y) thumbscrew",
+      "x": 94.01,
+      "y": -17.2,
+      "angle": 180,
+      "group": "g-tip-b",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "screw"
+      }
     }
   ],
   "fibres": [
@@ -193,7 +521,8 @@
         "fpc",
         0
       ],
-      "len": 1
+      "len": 1,
+      "path": []
     },
     {
       "a": [
@@ -204,7 +533,8 @@
         "split",
         0
       ],
-      "len": 1
+      "len": 1,
+      "path": []
     },
     {
       "a": [
@@ -216,12 +546,7 @@
         0
       ],
       "len": 2,
-      "path": [
-        {
-          "x": -140,
-          "y": -50
-        }
-      ]
+      "path": []
     },
     {
       "a": [
@@ -233,12 +558,7 @@
         0
       ],
       "len": 2,
-      "path": [
-        {
-          "x": 620,
-          "y": 30
-        }
-      ]
+      "path": []
     }
   ],
   "view": {

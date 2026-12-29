@@ -57,7 +57,8 @@
       "rays": 15,
       "power": 1,
       "bench": "b1",
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-S"
     },
     {
       "type": "mirror",
@@ -69,7 +70,8 @@
       "length": 25.4,
       "R": 200,
       "bench": "b1",
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-M1"
     },
     {
       "type": "grating",
@@ -78,36 +80,39 @@
       "x": 12,
       "y": 32,
       "angle": -20,
-      "length": 25,
+      "length": 36,
       "lpmm": 1200,
       "blaze": 500,
       "mode": "reflect",
       "bench": "b1",
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-G"
     },
     {
       "type": "mirror",
       "id": "M2",
       "name": "Focusing mirror, f 100 mm",
-      "x": 100.7,
-      "y": 66,
+      "x": 137.9,
+      "y": 80.4,
       "angle": -172,
-      "length": 50.8,
+      "length": 76.2,
       "R": 200,
       "bench": "b1",
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-M2"
     },
     {
       "type": "screen",
       "id": "D",
       "name": "Detector plane",
-      "x": 7,
-      "y": 74.2,
-      "angle": -5,
+      "x": 44.2,
+      "y": 88.6,
+      "angle": 1,
       "length": 40,
       "absorb": true,
       "bench": "b1",
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-D"
     },
     {
       "type": "source",
@@ -128,8 +133,9 @@
       "divergence": 0,
       "rays": 5,
       "pattern": "hex",
-      "power": 2e-08,
-      "sweeps": {}
+      "power": 2e-8,
+      "sweeps": {},
+      "group": "g-S2"
     },
     {
       "type": "lens",
@@ -156,7 +162,8 @@
           "glass": "N-BK7"
         }
       ],
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-L2"
     },
     {
       "type": "spectrometer",
@@ -167,7 +174,608 @@
       "angle": 180,
       "bench": "b2",
       "preset": "compact",
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-SP"
+    },
+    {
+      "id": "S-mount",
+      "type": "stl",
+      "name": "Mercury lamp through a 50 µm slit V-clamp",
+      "x": -30,
+      "y": 1.699607,
+      "angle": 0,
+      "group": "g-S",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "S-stud",
+      "type": "stl",
+      "name": "Mercury lamp through a 50 µm slit clamp post",
+      "x": -30,
+      "y": 7.799213,
+      "angle": 0,
+      "group": "g-S",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "stud"
+      }
+    },
+    {
+      "id": "S-post",
+      "type": "stl",
+      "name": "Mercury lamp through a 50 µm slit post",
+      "x": -29.999999,
+      "y": 0,
+      "angle": 0,
+      "group": "g-S",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "S-base",
+      "type": "stl",
+      "name": "Mercury lamp through a 50 µm slit post holder",
+      "x": -30,
+      "y": 16.710001,
+      "angle": 0,
+      "group": "g-S",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "S-screw",
+      "type": "stl",
+      "name": "Mercury lamp through a 50 µm slit thumbscrew",
+      "x": -30,
+      "y": 17.2,
+      "angle": 0,
+      "group": "g-S",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "M1-front",
+      "type": "stl",
+      "name": "Collimating mirror, f 100 mm front plate",
+      "x": 104.713652489,
+      "y": -0.831143096,
+      "angle": 170,
+      "group": "g-M1",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "front"
+      }
+    },
+    {
+      "id": "M1-mount",
+      "type": "stl",
+      "name": "Collimating mirror, f 100 mm mount",
+      "x": 115.088601993,
+      "y": -2.660527633,
+      "angle": 170,
+      "group": "g-M1",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "M1-knobs",
+      "type": "stl",
+      "name": "Collimating mirror, f 100 mm tilt adjuster",
+      "x": 120.340010441,
+      "y": -22.778056609,
+      "angle": 170,
+      "group": "g-M1",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "knobs"
+      }
+    },
+    {
+      "id": "M1-knob2",
+      "type": "stl",
+      "name": "Collimating mirror, f 100 mm tip adjuster",
+      "x": 126.903911905,
+      "y": 14.447678425,
+      "angle": 170,
+      "group": "g-M1",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "knob2"
+      }
+    },
+    {
+      "id": "M1-post",
+      "type": "stl",
+      "name": "Collimating mirror, f 100 mm post",
+      "x": 116.334384786,
+      "y": -2.880192751,
+      "angle": 170,
+      "group": "g-M1",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "M1-base",
+      "type": "stl",
+      "name": "Collimating mirror, f 100 mm post holder",
+      "x": 113.432722578,
+      "y": -19.336331115,
+      "angle": 170,
+      "group": "g-M1",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "M1-screw",
+      "type": "stl",
+      "name": "Collimating mirror, f 100 mm thumbscrew",
+      "x": 113.34763613,
+      "y": -19.818886103,
+      "angle": 170,
+      "group": "g-M1",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "G-mount",
+      "type": "stl",
+      "name": "Grating, 1200 l/mm platform",
+      "x": 9.612312828,
+      "y": 34.211296612,
+      "angle": -20,
+      "group": "g-G",
+      "bench": "b1",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "G-stud",
+      "type": "stl",
+      "name": "Grating, 1200 l/mm clamp post",
+      "x": 23.667727466,
+      "y": 51.484458827,
+      "angle": -20,
+      "group": "g-G",
+      "bench": "b1",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "stud"
+      }
+    },
+    {
+      "id": "G-post",
+      "type": "stl",
+      "name": "Grating, 1200 l/mm post",
+      "x": 9.180922138,
+      "y": 33.02606043,
+      "angle": -20,
+      "group": "g-G",
+      "bench": "b1",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "G-base",
+      "type": "stl",
+      "name": "Grating, 1200 l/mm post holder",
+      "x": 14.896079075,
+      "y": 48.728325063,
+      "angle": -20,
+      "group": "g-G",
+      "bench": "b1",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "G-screw",
+      "type": "stl",
+      "name": "Grating, 1200 l/mm thumbscrew",
+      "x": 15.063668603,
+      "y": 49.188773507,
+      "angle": -20,
+      "group": "g-G",
+      "bench": "b1",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "M2-front",
+      "type": "stl",
+      "name": "Focusing mirror, f 100 mm front plate",
+      "x": 143.75242487,
+      "y": 81.222504676,
+      "angle": -172,
+      "group": "g-M2",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "front"
+      }
+    },
+    {
+      "id": "M2-mount",
+      "type": "stl",
+      "name": "Focusing mirror, f 100 mm mount",
+      "x": 162.379367243,
+      "y": 83.840350705,
+      "angle": -172,
+      "group": "g-M2",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "M2-knobs",
+      "type": "stl",
+      "name": "Focusing mirror, f 100 mm tilt adjuster",
+      "x": 181.032940151,
+      "y": 39.330761024,
+      "angle": -172,
+      "group": "g-M2",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "knobs"
+      }
+    },
+    {
+      "id": "M2-knob2",
+      "type": "stl",
+      "name": "Focusing mirror, f 100 mm tip adjuster",
+      "x": 168.041826763,
+      "y": 131.767335881,
+      "angle": -172,
+      "group": "g-M2",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "knob2"
+      }
+    },
+    {
+      "id": "M2-post",
+      "type": "stl",
+      "name": "Focusing mirror, f 100 mm post",
+      "x": 164.971393913,
+      "y": 84.204636297,
+      "angle": -172,
+      "group": "g-M2",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "M2-base",
+      "type": "stl",
+      "name": "Focusing mirror, f 100 mm post holder",
+      "x": 167.296976569,
+      "y": 67.657255878,
+      "angle": -172,
+      "group": "g-M2",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "D-mount",
+      "type": "stl",
+      "name": "Detector plane plate holder",
+      "x": 31.40694874,
+      "y": 88.37669646,
+      "angle": 1,
+      "group": "g-D",
+      "bench": "b1",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "D-knobs",
+      "type": "stl",
+      "name": "Detector plane clamp screw",
+      "x": 17.948999764,
+      "y": 88.141787086,
+      "angle": 1,
+      "group": "g-D",
+      "bench": "b1",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "knobs"
+      }
+    },
+    {
+      "id": "D-post",
+      "type": "stl",
+      "name": "Detector plane post",
+      "x": 31.40694874,
+      "y": 88.37669646,
+      "angle": 1,
+      "group": "g-D",
+      "bench": "b1",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "D-base",
+      "type": "stl",
+      "name": "Detector plane post holder",
+      "x": 31.115319011,
+      "y": 105.084152446,
+      "angle": 1,
+      "group": "g-D",
+      "bench": "b1",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "D-screw",
+      "type": "stl",
+      "name": "Detector plane thumbscrew",
+      "x": 31.10676735,
+      "y": 105.574076816,
+      "angle": 1,
+      "group": "g-D",
+      "bench": "b1",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "S2-mount",
+      "type": "stl",
+      "name": "Mercury lamp, collimated V-clamp",
+      "x": -90,
+      "y": 1.699607,
+      "angle": 0,
+      "group": "g-S2",
+      "bench": "b2",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "S2-stud",
+      "type": "stl",
+      "name": "Mercury lamp, collimated clamp post",
+      "x": -90,
+      "y": 7.799213,
+      "angle": 0,
+      "group": "g-S2",
+      "bench": "b2",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "stud"
+      }
+    },
+    {
+      "id": "S2-post",
+      "type": "stl",
+      "name": "Mercury lamp, collimated post",
+      "x": -89.999999,
+      "y": 0,
+      "angle": 0,
+      "group": "g-S2",
+      "bench": "b2",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "S2-base",
+      "type": "stl",
+      "name": "Mercury lamp, collimated post holder",
+      "x": -90,
+      "y": 16.710001,
+      "angle": 0,
+      "group": "g-S2",
+      "bench": "b2",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "S2-screw",
+      "type": "stl",
+      "name": "Mercury lamp, collimated thumbscrew",
+      "x": -90,
+      "y": 17.2,
+      "angle": 0,
+      "group": "g-S2",
+      "bench": "b2",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "L2-mount",
+      "type": "stl",
+      "name": "Lens, f 100 mm mount",
+      "x": 0.795241,
+      "y": 0,
+      "angle": 0,
+      "group": "g-L2",
+      "bench": "b2",
+      "stock": {
+        "kind": "ring",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "L2-post",
+      "type": "stl",
+      "name": "Lens, f 100 mm post",
+      "x": 0.795241,
+      "y": 0,
+      "angle": 0,
+      "group": "g-L2",
+      "bench": "b2",
+      "stock": {
+        "kind": "ring",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "L2-base",
+      "type": "stl",
+      "name": "Lens, f 100 mm post holder",
+      "x": 0.795241,
+      "y": 16.710001,
+      "angle": 0,
+      "group": "g-L2",
+      "bench": "b2",
+      "stock": {
+        "kind": "ring",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "L2-screw",
+      "type": "stl",
+      "name": "Lens, f 100 mm thumbscrew",
+      "x": 0.795241,
+      "y": 17.2,
+      "angle": 0,
+      "group": "g-L2",
+      "bench": "b2",
+      "stock": {
+        "kind": "ring",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "SP-post",
+      "type": "stl",
+      "name": "Spectrometer post",
+      "x": 129.899999,
+      "y": 0,
+      "angle": 180,
+      "group": "g-SP",
+      "bench": "b2",
+      "stock": {
+        "kind": "post",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "SP-base",
+      "type": "stl",
+      "name": "Spectrometer post holder",
+      "x": 129.9,
+      "y": -16.710001,
+      "angle": 180,
+      "group": "g-SP",
+      "bench": "b2",
+      "stock": {
+        "kind": "post",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "SP-screw",
+      "type": "stl",
+      "name": "Spectrometer thumbscrew",
+      "x": 129.9,
+      "y": -17.2,
+      "angle": 180,
+      "group": "g-SP",
+      "bench": "b2",
+      "stock": {
+        "kind": "post",
+        "style": "fixed",
+        "piece": "screw"
+      }
     }
   ]
 }

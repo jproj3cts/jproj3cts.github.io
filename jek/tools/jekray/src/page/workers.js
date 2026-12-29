@@ -427,12 +427,16 @@ function adoptAny(out, cav, job) {
    light (sampleShown), so none is passed by. Nor where the worker's trace could not be read; a part dragged as the
    sweep plays always is, as its light then follows the hand */
 export function traceWaits() {
+  if (firstSteps()) return !traceAtHand() && !!traceWorker();
   if (!(litMs() > asyncMs()) || !(midDrag() || traceAdoptable() && (TRACES.run ? !TRACES.run.cold : TRACES.edited || lightMs() > TRACE_HELD_MS && renderedPeriod() > 0))) return false;
   return !traceAtHand() && !!traceWorker();
 }
 // (an imported body: how long the last trace took says nothing of the next, where a beam now lands on one and its shadow is
 // to be worked out, some tens of ms for each of its planes)
 const bodiesOn = () => project.elements.some(e => e.type === 'stl' && e.mesh);
+// (so with the first steps of a sweep, played before any worker has traced one ahead: taken to be as quick as the bench at rest,
+// 20 ms, one that brought a beam onto a mount held the page for 160 to 500)
+const firstSteps = () => !!(TRACES.run && TRACES.run.cold && playing.size && !midDrag() && bodiesOn() && traceAdoptable());
 const slowTrace = () => TW.away || lightMs() > TRACE_FULL_MS || project.elements.length >= TW.parts + TRACE_NEW_PARTS || bodiesOn();
 const fullOffloadAny = () => slowTrace() && traceAdoptable();
 const fullOffload = () => slowTrace() && !(project.fibres || []).length && !VSRC.size && project.elements.every(e => TW_FREE.has(e.type));
@@ -456,7 +460,7 @@ export function traceLater() {
   // (with the particles' pictures ticked now, as traceScene has it)
   if (key === lastTraceKey && lastTrace.beams && traceHasPics(lastTrace)) { scatPics(lastTrace); return caughtUp(); }
   const dragging = midDrag(), anim = typeof playing !== 'undefined' && playing.size > 0, now = performance.now();
-  const bg = (dragging && TW.away || (dragging || anim) && litMs() > asyncMs()) && traceWorker();
+  const bg = (dragging && TW.away || (dragging || anim) && litMs() > asyncMs() || firstSteps() && !traceAtHand()) && traceWorker();
   if (bg && dragging) TW.away = true;
   // (let go of, with the worker on this very bench already: the trace on its way is taken as the bench's own)
   if (!dragging && !anim && TW.away && TW.busy && TW.busy.key === key) return true;

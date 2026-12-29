@@ -24238,8 +24238,8 @@ const TESTS = [
           await wait(2500);
           if (J.view3d.on()) J.view3d.set(false);
           await wait(1500);
-          const lt = [];
-          const ob = new W.PerformanceObserver(l => { for (const e of l.getEntries()) lt.push(Math.round(e.duration)); });
+          const lt = [], when = []; let doing = 'drag';          // (which of them held the page, for a failure to say)
+          const ob = new W.PerformanceObserver(l => { for (const e of l.getEntries()) { lt.push(Math.round(e.duration)); when.push(doing + ' ' + Math.round(e.duration)); } });
           ob.observe({ type: 'longtask' });
           const raf = () => new Promise(r => W.requestAnimationFrame(() => r()));
           // a part dragged: the first that is neither a source nor a drawing, from its middle
@@ -24251,10 +24251,11 @@ const TESTS = [
           const t0 = performance.now(); let k = 0;
           while (performance.now() - t0 < 1500) { k++; ev('pointermove', x0 + 30 * Math.sin(k / 9), y0 + 20 * Math.sin(k / 7)); await raf(); }
           const moved = J.byName(P.name).x !== P.x || J.byName(P.name).y !== P.y;
-          ev('pointerup', x0, y0, { buttons: 0 });
+          ev('pointerup', x0, y0, { buttons: 0 }); await wait(0); doing = 'let go';
           await wait(1200);
           // a number typed into the panel, a key at a time
           const inp = [...W.document.querySelectorAll('#panel input[inputmode=decimal]')].find(x => x.offsetParent);
+          doing = 'typing';
           if (inp) {
             inp.focus(); inp.value = '';
             for (const ch of String(Math.round((Number(inp.placeholder) || 10) + 3.5) + '.5')) { inp.value += ch; inp.dispatchEvent(new W.Event('input', { bubbles: true })); await wait(90); }
@@ -24263,11 +24264,11 @@ const TESTS = [
           await wait(1200);
           // the bench's sweeps played (where it has any), then paused
           const play = W.document.getElementById('btnPlayAll');
-          let played = null;
+          let played = null; doing = 'play';
           if (play && !play.disabled) { play.click(); await wait(2500); played = W.document.getElementById('btnPauseAll').disabled === false; J.sweepPause(); }
           await wait(1200);
           ob.disconnect();
-          worst[demo] = { worst: Math.max(0, ...lt), n: lt.length, moved, typed: !!inp, played };
+          worst[demo] = { worst: Math.max(0, ...lt), n: lt.length, when: when.join(', '), moved, typed: !!inp, played };
         } finally { f.remove(); }
       }
       const ok = Object.values(worst).every(w => w.worst < 200 && w.moved && w.typed && w.played !== false);

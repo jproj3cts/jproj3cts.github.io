@@ -147,8 +147,9 @@ would open a new tab beside the bench they are meant for.
   solved a step at a time on one worker (`SCW` in `ui/scatter.js`), which builds a step's answer from the ones before it. More workers would each need a share of steps that lie together.
 - JEKray's browser check 'In Slow motion a zoom draws the moment on show…' (TB-56) failed once on GitHub (2070cecc, 29 Dec 2026): 25 pictures and 18 traces in its 2 s, where it wants half as many
   pictures again as traces. A machine that draws 12 pictures a second hardly draws one between two of the drives' steps, so it cannot tell there; it needs a measure that a slow machine can meet.
-- JEKray's browser check 'A field left before it is done is let go…' failed once on GitHub (899f24e0, 29 Dec 2026): going back to the field, the box “This field will take about…” did
-  not come up within the check's wait (its fifth look). Not looked into yet: the time expected of a field follows how quickly the last one went.
+- JEKray's browser check 'A field left before it is done is let go…' failed twice on GitHub, two ways (899f24e0: the box “This field will take about…” not up within its fifth look;
+  d02bd997, 29 Dec 2026: the light's buttons were not on the framed page, which are made at the bench's first drawing). Opened 200 times here on crowded machines, the page
+  always drew. The heavy group 'The 2D field on the graphics card' runs beside it there: whether that keeps the frame from drawing is still to be tried.
 - Mounts in 2D stay plain shapes for a while on a laptop (Intel UHD, 29 Dec 2026, before the queue was mended: 2.7 s on the Michelson, 10 to 14 s on the laser lock; to be timed again there).
   In 3D it turns at 45 to 60 frames a second at Fast, 36 to 57 at Fine, 18 to 30 at Finest.
 - JEKray's browser check 'A change of theme shows its colours…' failed once on main (d9a7edbb, run 52428859407): the page it opens in a frame had no Add button after up to 30 s. Not

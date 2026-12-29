@@ -401,7 +401,18 @@ export function meshRay(el, o, d, tmin, info) {
    axis and n, how far along each first meets the object and where it is last clear of it again, over u from -R to R. Taken
    finer where the object's outline turns or ends, to a thousandth of R. Runs of [u, in, out], one for each stretch of
    lines that meet it. least: how far back along the axis the light set out (what is behind that is not met) */
+const acrossKept = new Map(), ACROSS_KEEP = 600;
 export function meshAcross(el, o, d, n, R, least = -Infinity) {
+  // (kept by the object as it stands and the very beam: a bench traced again has most of its beams where they were)
+  const M = meshOf(el); if (!M) return acrossRuns(el, o, d, n, R, least);
+  const key = [placeKey(el, M), ...o, ...d, ...n, R, least].join(), had = acrossKept.get(key);
+  if (had) { acrossKept.delete(key); acrossKept.set(key, had); return had; }
+  const runs = acrossRuns(el, o, d, n, R, least);
+  acrossKept.set(key, runs);
+  if (acrossKept.size > ACROSS_KEEP) acrossKept.delete(acrossKept.keys().next().value);
+  return runs;
+}
+function acrossRuns(el, o, d, n, R, least) {
   const Rb = Math.hypot(...meshSize(el)) / 2, C = [el.x - o[0], el.y - o[1], zOf(el) - o[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
   const tc = dot(C, d), uc = dot(C, n), a = Math.max(tc - Rb - 1, least), b = tc + Rb + 1, lo = Math.max(-R, uc - Rb - 0.01), hi = Math.min(R, uc + Rb + 0.01);
   if (!(hi > lo) || !(b > a)) return [];

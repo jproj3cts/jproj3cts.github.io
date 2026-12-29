@@ -307,8 +307,9 @@ export function tracedHere() {
   if (lastTraceMs > TRACES.max) R.cold = false;
   return true;
 }
-/* the step just set is one the worker traces (page/workers.js traceWaits): steps said to be in are not this bench's */
-export function tracesLeft() { if (TRACES.run && !TRACES.run.behind) tracesStop(); }
+/* the step just set is one the worker traces (page/workers.js traceWaits): steps said to be in are not this bench's
+   (but for the first of them, before any is: they are its own to trace where a mount may be met) */
+export function tracesLeft() { if (TRACES.run && !TRACES.run.behind && !TRACES.run.cold) tracesStop(); }
 /* ---- the steps a sweep plays on with no field to render ----
    Its own Steps, or, with none set, about PLAIN_HZ a second of its own clock, so that it moves evenly: 60 a cycle at 0.5 Hz.
    Never fewer than the field's count, nor more than its Steps may be or than the memory its traces may have holds (PLAIN_BYTES).

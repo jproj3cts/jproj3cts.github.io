@@ -614,15 +614,10 @@ export async function stats(req, env, user) {
 
 // The owner ends an approved partner's part in the programme (Partner Terms 7, after the 30 days' notice, which the owner gives):
 // as when they leave, the link stops crediting new people, subscriptions they brought go on earning and are paid, and their
-// free JEKrayPro ends. Unlike remove, nothing owed is taken back.
+// free JEKrayPro ends. Unlike remove, nothing owed is taken back. No email: the owner writes to them (owner, 29 Dec 2026).
 async function endPartner(env, p) {
   await env.DB.prepare("UPDATE partners SET status = 'closed', decide_hash = NULL WHERE id = ? AND status = 'active'").bind(p.id).run();
   await endPro(env, p);
-  await tell(env, await emailOf(env, p.user_id), 'Your JEKray partnership has ended', [
-    `Your part in the JEKray partner programme has now ended, as we said it would. Your link (${linkOf(env, p)}) no longer earns from new people, and JEKrayPro is no longer free on your account; your files stay.`,
-    'Subscriptions you brought go on earning for as long as they would have, and are paid in the usual way. Your partner page still shows your numbers.',
-    'Thank you for your work with us. Reply to this email with any questions.',
-  ], ['Open your partner page', pageOf(env)]);
 }
 
 // DELETE /v1/partner — leaves: the link stops earning from new people; what is earned already is still paid

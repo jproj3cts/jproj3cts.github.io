@@ -7,7 +7,7 @@
 //   node scripts/partners.mjs approve <instagram name or id>    (or use the button in the email)
 //   node scripts/partners.mjs decline <name or id>
 //   node scripts/partners.mjs end <name>                        (an ordinary ending, after you have given 30 days' notice: the link stops,
-//                                                                what they earned is still paid, and they are emailed)
+//                                                                what they earned is still paid; no email, you tell them)
 //   node scripts/partners.mjs remove <name>                     (for breaking the terms: the link stops, and nothing more is paid)
 //   node scripts/partners.mjs restore <name>
 //   node scripts/partners.mjs rate <name> <per cent> [months]   (for subscriptions from now on; months 0: no end)

@@ -17,7 +17,7 @@ import { mailOn, sendEmail } from './mail.js';
 import { ApiError, newId, newToken, now, sha256 } from './util.js';
 
 const DAY = 24 * 60 * 60 * 1000;
-export const TERMS_VERSION = '1.0';
+export const TERMS_VERSION = '1.1';
 const HANDLE = /^[a-z0-9_](?:[a-z0-9_.]{0,28}[a-z0-9_])?$/;       // as Instagram's: letters, digits, _ and .
 const TAG = /^[a-z0-9][a-z0-9_-]{0,39}$/;
 const MAX_TAGS = 200;                                             // posts counted apart for one partner; the rest count as no post
@@ -511,6 +511,7 @@ async function approve(env, p) {
   await tell(env, await emailOf(env, p.user_id), 'You are a JEKray partner', [
     `Welcome. Your link is ${linkOf(env, p)}. Put it in your bio, or add a name to the end for one post, such as ${linkOf(env, p)}/lasers, and your partner page counts it apart.`,
     `You earn ${P.rate}% of what we receive from people who subscribe through it${P.months ? `, for each one's first ${P.months} months` : ', for as long as they pay'}. JEKrayPro is free on your account while you are a partner.`,
+    'Post about JEKray at least once a month, starting next month, and tag @jeksystems in it.',
     'Say in each post about JEKray that it is an ad: UK law asks for it, and so do our Partner Terms.',
   ], ['Open your partner page', pageOf(env)]);
 }

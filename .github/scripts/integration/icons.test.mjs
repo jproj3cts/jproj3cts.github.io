@@ -5,9 +5,9 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
-import { SHARED_ICONS } from '../../../shared/ui/icons.js';
+import { SHARED_ICONS } from '../../../jek/tools/shared/ui/icons.js';
 
-const tools = fileURLToPath(new URL('../../../', import.meta.url));
+const tools = fileURLToPath(new URL('../../../jek/tools/', import.meta.url));
 const APPS = { jekray: ['src/io/packs.js', 'MENU_ICONS', []], jekion: ['src/ui/boot.js', 'MENU_ICONS', []], jekfilm: ['src/ui/bar.js', 'FILM_ICONS', []], jekcad: ['src/ui/app.js', 'CAD_ICONS', []] };
 const ownOf = app => { const [f, n] = APPS[app], s = readFileSync(join(tools, app, f), 'utf8'), i = s.indexOf('const ' + n), body = s.slice(s.indexOf('{', i), s.indexOf('\n};', i) + 2); return { body, own: new Function('SHARED_ICONS', 'return ' + body)({}) }; };
 const files = d => readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? files(join(d, e.name)) : /\.js$/.test(e.name) && !/^(worker-)?main\.js$|news-data/.test(e.name) ? [join(d, e.name)] : []);

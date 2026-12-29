@@ -38,6 +38,7 @@ function aheadSoon() {
   // (in Live a turn waits for the page to be idle no longer than a tick or two: there is always the next moment to draw)
   window.requestIdleCallback(() => { aheadAsked = false; if (!midDrag() && !playing.size && !studyJob && !readAhead()) aheadNext = performance.now() + 1000; }, { timeout: 80 });
 }
+const drivePace = (t = lastTraceMs || 0) => Math.max(40, (t < 50 ? 2 : 3) * t);
 function driveTick() {
   if (studyJob || (typeof document !== 'undefined' && document.hidden)) return;       // (a study: every step of it at the one instant)
   keepAll(); elecLeft(); aheadSoon();
@@ -55,13 +56,17 @@ function driveTick() {
   if (now < driveNext) return;
   // (a sweep's step has the bench traced with the drives at that moment too: only where a sweep's steps are further
   // apart than the drives' own do the drives move between them)
-  const t = lastTraceMs || 0, pace = Math.max(40, (t < 50 ? 2 : 3) * t);
+  const pace = drivePace();
   // (to the nearest of this timer's own turns, 40 ms apart)
   if (playing.size && now - CLOCK.swept < pace - 20) return;
   CLOCK.at = null; CLOCK.step = clockT;
   // (with a sweep stepping quickly, traced as it is drawn: its next step may come first, and stands for both)
-  if (playing.size && now - CLOCK.swept < 250) requestRender(); else driveDraw();
   driveNext = now + pace - 20;
+  if (playing.size && now - CLOCK.swept < 250) { requestRender(); return; }
+  driveDraw();
+  // (paced by what this turn's trace took of the page, not by the one before, made at the click on Play: a bench's first takes
+  // many times the next, and after one of 1.8 s the picture stood still for 5.4 s with nothing said)
+  driveNext = now + drivePace(Math.min(lastTraceMs || 0, performance.now() - now)) - 20;
 }
 /* the bench at step n of its drives' cycle, P seconds long, its field waited for and kept */
 function driveFieldStep(now, P, n) {

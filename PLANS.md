@@ -16,7 +16,7 @@ How to keep it:
 ## In progress
 
 - **The 3D look, what is left** (owner, 28 Dec 2026; the owner's QA session, branch `claude/intelligent-brahmagupta-h1s4f4`: main's four failed checks of 29 Dec first,
-  then a campaign whose plan waits for the owner's yes; hand-over in `QA-3D-LOOK.md` on `claude/happy-mayer-l3lfbs`, never to be merged). The look itself is on main. Left: Fast, Fine and Finest
+  then the campaign, sweeps and freezes first (owner, 29 Dec 2026; `test/usersim/sweep-stalls.mjs` plays every example that moves and lists each stall); hand-over in `QA-3D-LOOK.md` on `claude/happy-mayer-l3lfbs`, never to be merged). The look itself is on main. Left: Fast, Fine and Finest
   timed on heavy benches with a real graphics card; the examples gone through in 3D in both themes; closer gallery pictures for
   Fox–Li, Young's slits and Poisson's spot; mounts for the radio examples (the stock ones stop short of 100 to 200 mm optics and horns);
   the same icons in JEKion, JEKfilm and JEKcad, and the view cube in JEKcad; a moving bench in place of the welcome box, shown to the

@@ -5657,6 +5657,8 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
       draws: () => (R && R.draws) || 0,
       // (tests) the scene brought up to date (builds), its light made anew (lightBuilt) or taken as kept for a sweep's step
       // (lightReused), its cables' bends worked out (bends), and the GPU's shader programs, geometries and textures alive
+      // (tests) what the scene holds, each kind of shape and how many: shown or not, its kind, its material and its points
+      holds() { const L = {}; if (R) R.scene.traverse(o => { if (!o.geometry) return; let on = true; for (let q = o; q; q = q.parent) on = on && q.visible; const P = o.geometry.attributes.position, k = [on ? 'on' : 'off', o.type, o.userData.kind || Object.keys(o.userData).join('/'), o.material && o.material.type, P ? P.count : 0].join(' '); L[k] = (L[k] || 0) + 1; }); return L; },
       builds: () => R ? { builds: R.builds || 0, lightBuilt: R.lightBuilt || 0, lightReused: R.lightReused || 0, bends: R.bendsMade || 0, programs: ((R.gl.info && R.gl.info.programs) || []).length, geometries: R.gl.info.memory.geometries, textures: R.gl.info.memory.textures } : null,
       // each fibre's tube as drawn: the box round it on the bench (mm), by the fibre's id
       fibreBoxes() { if (!R) return null; sync(); const out = {}; for (const [id, c] of R.wireCache || []) { const g = c.obj.geometry; g.computeBoundingBox(); const b = g.boundingBox; out[id] = [b.min.x, b.min.y, b.max.x, b.max.y].map(v => +v.toFixed(3)); } return out; },

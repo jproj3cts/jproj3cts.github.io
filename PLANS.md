@@ -197,9 +197,9 @@ would open a new tab beside the bench they are meant for.
     "3D turned on as the field arrives keeps the workers" (7c9d88b) and "F fits the 2D bench; …" (393058c).
   - 'A rendered sweep plays with a screen open' failed once on CI (437da450, 23 Dec 2026), passed five times here, twice on one
     core; it now logs at which stage a screen's field was worked out on the spot.
-  - The same check on 29 Dec 2026 (its limit now 300 ms): 438 and 419 ms at 98014a2a and 07150cb8, 207 and 210 at 2070cecc and d02bd997, with nothing built again or traced in any of
-    them. Its orbit is a fixed number of frames, and 46 and 45 steps of the sweep went by in the slow two against 29 and 27: the machine drew about 1.6 times slower (no graphics card).
-    The view is drawn once a frame (counted). To be timed on a real card before its limit is thought about.
+  - The same check on 29 Dec 2026 (its limit now 300 ms): 438, 419 and 307 ms at 98014a2a, 07150cb8 and 86cd8808, 207 and 210 at 2070cecc and d02bd997, with nothing built again or
+    traced in any of them. Its orbit is a fixed number of frames, and 43 to 46 steps of the sweep went by in the slow three against 27 and 29. The slow three had 72 geometries and 33
+    textures in the scene, the quick two 70 and 32: not the graphics setting (Fine is far slower still on such a machine), nor a slow page (70 here at any speed). The check now lists the scene.
   - "Orbiting the 3D view while a rod's tilt sweep plays…" (Smoothness), two ways: a long task over its 200 ms limit
     on a loaded CI runner (227 ms on main 7c67b9fa, 204 ms on the servo branch), and one GPU geometry more after the
     counted orbit than before it (`gpu: [0,0,1]`). The orbit now goes round one closed loop, the warm-up and the counted

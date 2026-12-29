@@ -24041,6 +24041,8 @@ const TESTS = [
         const res = { b0, b1, steps: b1.builds - b0.builds, rebuilt: b1.lightBuilt - b0.lightBuilt, reused: b1.lightReused - b0.lightReused, gpu: [b1.programs - b0.programs, b1.textures - b0.textures, b1.geometries - b0.geometries], traced: tc1 - tc0, worst: Math.max(0, ...lt), n: lt.length, longest: when.sort((p, q) => q[1] - p[1]).slice(0, 5) };
         const ok = res.steps >= 2 && res.reused >= 2 && res.rebuilt === 0 && res.gpu.every(d => d <= 0) && res.traced === 0 && res.worst < TASK_3D;
         console.log('orbit while a sweep plays', JSON.stringify(res));
+        // (the scene, kind by kind: the slow runs on GitHub had two shapes and a texture more than the quick ones, not known which)
+        console.log('orbit: the scene', JSON.stringify(V.holds()).replace(/"/g, ''));
         return ok ? 1 : 0;
       } finally { f.remove(); }
     },

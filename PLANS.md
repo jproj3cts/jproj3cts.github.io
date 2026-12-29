@@ -187,6 +187,9 @@ would open a new tab beside the bench they are meant for.
   says to work on it (CLAUDE.md).
 - **API tests over their 5 s on a slow CI machine** (28 Dec 2026): `links.test.js` twice, `isolation.test.js` once (main, 9150b2b9), each under 1 s as a rule; they pass
   when run again.
+- **A picture exported while the diffracted field is still being worked out has the plain beams in it**, and says nothing of it (File › Export › Picture, seen 29 Dec 2026 on the
+  Michelson, optical tweezers, Mach-Zehnder and Fabry-Perot within a second of opening; the parts and mounts are right). To decide: wait for the field, with a line that says so, or
+  save at once and say so.
 - **Flaky browser checks** (passed on rerun, never reproduced locally):
   - "While the optimiser, a sensitivity run or the trials work…" (GitHub, 27 Dec 2026): it looks at work while it goes on, and a quick machine may be done too
     soon. Not proved: it now logs what it saw. ("The bench’s bar counts a heavy field’s beam segments…" was that, proved by its log on 29 Dec 2026 and mended.)

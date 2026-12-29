@@ -303,28 +303,35 @@ export function meshShadow(el, P, d, L, from, upTo = Infinity, N = 256) {
   let any = false;
   if (D) for (let o = 0; o < NF * NF; o++) if (D.Z[o] <= upTo) { dark[o] = 1; any = true; }
   if (!any) { shadowKept.set(key, null); return null; }
-  // the distance from each pixel to the nearest of the other kind (Felzenszwalb and Huttenlocher's exact transform)
+  // the squared distance (in pixels) from each pixel to the nearest of the other kind (Felzenszwalb and Huttenlocher's exact
+  // transform): along each row by going over it both ways, kept turned on its side so that the columns are then read straight
+  // through, each the lowest of the parabolas standing on its pixels
   const edt = want => {
-    const INF = 1e20, f = new Float64Array(NF * NF), g = new Float64Array(NF), v = new Int32Array(NF), z = new Float64Array(NF + 1);
-    for (let o = 0; o < NF * NF; o++) f[o] = dark[o] === want ? 0 : INF;
-    // the squared distance along one line of the grid (from o, every stride), in place
-    const line = (o, stride) => {
-      // (only the pixels something has been found from have a say; a line all of the kind wanted, or with none, stays as it is)
-      let first = -1, zero = true;
-      for (let q = 0; q < NF; q++) { const h = g[q] = f[o + q * stride]; if (h !== 0) zero = false; if (first < 0 && h < INF) first = q; }
-      if (zero || first < 0) return;
-      let k = 0; v[0] = first; z[0] = -INF; z[1] = INF;
-      for (let q = first + 1; q < NF; q++) {
-        if (g[q] >= INF) continue;
-        let r = v[k], s = ((g[q] + q * q) - (g[r] + r * r)) / (2 * (q - r));
-        while (s <= z[k]) { k--; r = v[k]; s = ((g[q] + q * q) - (g[r] + r * r)) / (2 * (q - r)); }
+    const INF = 1e20, d = new Float64Array(NF * NF), f = new Float64Array(NF * NF), v = new Int32Array(NF), z = new Float64Array(NF + 1);
+    for (let k = 0; k < NF; k++) {
+      const o = k * NF;
+      let far = INF;
+      for (let q = 0; q < NF; q++) { far = dark[o + q] === want ? 0 : far + 1; d[q * NF + k] = far; }
+      far = INF;
+      for (let q = NF - 1; q >= 0; q--) { far = dark[o + q] === want ? 0 : far + 1; const at = q * NF + k; if (far < d[at]) d[at] = far; }
+    }
+    for (let i = 0; i < NF; i++) {
+      const o = i * NF;
+      let k = -1, some = false;
+      for (let q = 0; q < NF; q++) {
+        const e = d[o + q]; if (e >= INF) continue;
+        const h = d[o + q] = e * e; if (h) some = true;
+        if (k < 0) { k = 0; v[0] = q; z[0] = -INF; z[1] = INF; continue; }
+        const top = h + q * q;
+        let r = v[k], s = (top - (d[o + r] + r * r)) / (2 * (q - r));
+        while (s <= z[k]) { k--; r = v[k]; s = (top - (d[o + r] + r * r)) / (2 * (q - r)); }
         k++; v[k] = q; z[k] = s; z[k + 1] = INF;
       }
+      if (k < 0) { for (let q = 0; q < NF; q++) f[q * NF + i] = INF; continue; }
+      if (!some && k === NF - 1) continue;                 // (all of the kind wanted: none of them any way off)
       k = 0;
-      for (let q = 0; q < NF; q++) { while (z[k + 1] < q) k++; const r = v[k]; f[o + q * stride] = (q - r) * (q - r) + g[r]; }
-    };
-    for (let k = 0; k < NF; k++) line(k * NF, 1);
-    for (let i = 0; i < NF; i++) line(i, NF);
+      for (let q = 0; q < NF; q++) { while (z[k + 1] < q) k++; const r = v[k]; f[q * NF + i] = (q - r) * (q - r) + d[o + r]; }
+    }
     return f;
   };
   const toDark = edt(1), toLight = edt(0), mf = new Float64Array(NF * NF);

@@ -57,7 +57,17 @@ export function topView(T, tipDeg, rollDeg, opt) {
     const ia = 1 / area, za = Z[a], zb = Z[b], zc = Z[c];
     for (let j = j0; j <= j1; j++) {
       const py = gy + (j + 0.5) * cell;
-      for (let i = i0; i <= i1; i++) {
+      // (of the row, the cells between the triangle's sides, and one more each way: each is still asked below)
+      let u0 = Infinity, u1 = -Infinity;
+      const side = (px, py0, qx, qy) => {
+        const lo = Math.min(py0, qy), hi = Math.max(py0, qy);
+        if (py < lo - cell || py > hi + cell) return;
+        if (hi - lo < cell) { u0 = Math.min(u0, px, qx); u1 = Math.max(u1, px, qx); return; }
+        const x = px + (qx - px) * (Math.min(hi, Math.max(lo, py)) - py0) / (qy - py0); if (x < u0) u0 = x; if (x > u1) u1 = x;
+      };
+      side(ax, ay, bx, by); side(bx, by, cx, cy); side(cx, cy, ax, ay);
+      const from = Math.max(i0, Math.floor((u0 - gx) / cell - 0.5) - 1), to = Math.min(i1, Math.ceil((u1 - gx) / cell - 0.5) + 1);
+      for (let i = from; i <= to; i++) {
         const px = gx + (i + 0.5) * cell;
         const w1 = ((px - ax) * (cy - ay) - (py - ay) * (cx - ax)) * ia, w2 = ((bx - ax) * (py - ay) - (by - ay) * (px - ax)) * ia, w0 = 1 - w1 - w2;
         if (w0 < -1e-9 || w1 < -1e-9 || w2 < -1e-9) continue;
@@ -140,7 +150,7 @@ export function topView(T, tipDeg, rollDeg, opt) {
   };
   const inGrid = L => { const P = new Float32Array(L.length); for (let i = 0; i < L.length; i += 2) { P[i] = gx + L[i] * cell; P[i + 1] = gy + L[i + 1] * cell; } return P; };
   const light = topLoops(gw, gh, o => K[o] >= 0 && toneOf(K[o]) === 0).map(inGrid), dark = topLoops(gw, gh, o => K[o] >= 0 && toneOf(K[o]) === 2).map(inGrid);
-  const loops = topLoops(gw, gh, o => D[o] > -Infinity).map(L => { const P = new Float32Array(L.length); for (let i = 0; i < L.length; i += 2) { P[i] = gx + L[i] * cell; P[i + 1] = gy + L[i + 1] * cell; } return P; });
+  const loops = topLoops(gw, gh, o => K[o] >= 0).map(inGrid);
   let top = -Infinity; for (let v = 0; v < nv; v++) if (Z[v] > top) top = Z[v];
   return { loops, edges: topChain(segs[0], q), folds: topChain(segs[1], q), cell, top, grid: Math.max(16, opt.grid || TOP_GRID), light, dark };
 }
@@ -180,7 +190,9 @@ function topLoops(gw, gh, has) {
   const next = new Map();                                              // corner → the corners its outline goes on to
   const put = (a, b) => { const L = next.get(a); if (L) L.push(b); else next.set(a, [b]); };
   for (let j = 0; j < gh; j++) for (let i = 0, q = (j + 1) * w + 1; i < gw; i++, q++) {
-    if (!B[q] || (B[q - 1] && B[q + 1] && B[q - w] && B[q + w])) continue;
+    // (on to the next covered cell of the row: most of a small part of a body is clear)
+    if (!B[q]) { const at = B.indexOf(1, q), end = q - i + gw; if (at < 0 || at >= end) break; i += at - q; q = at; }
+    if (B[q - 1] && B[q + 1] && B[q - w] && B[q + w]) continue;
     const c00 = j * W + i, c10 = c00 + 1, c01 = c00 + W, c11 = c01 + 1;
     if (!B[q - w]) put(c00, c10);
     if (!B[q + 1]) put(c10, c11);
@@ -266,6 +278,9 @@ export function bodyTop(el, z) {
 const topKeptAt = new Map(), viewKey = el => meshMark(el.mesh) + '|' + (el.tip || 0) + '|' + (el.roll || 0);
 /* whether a body's view is there to be drawn, or has still to be worked out */
 export const topViewMade = el => topViewCache.has('mesh\n' + viewKey(el));
+/* the same worked out elsewhere (a worker, ui/parts/stl.js): what it is worked out from, and its answer kept under the key */
+export const topViewAsk = el => { const M = meshOf(el); return M && M.n ? { key: viewKey(el), T: M.T, tip: el.tip || 0, roll: el.roll || 0 } : null; };
+export const topViewKeep = (key, view) => { topKept('mesh', key, () => view); };
 /* (an imported body's by its mesh, not the part: a copy of it is drawn with the view its original has) */
 export function meshTopView(el) {
   const M = meshOf(el); if (!M || !M.n) return null;

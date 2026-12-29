@@ -2654,11 +2654,12 @@ function drawStill(el) {
 function benchShadow(c, d) { c.shadowColor = lightLayer ? 'rgba(60,45,20,0.22)' : 'rgba(0,0,0,0.5)'; c.shadowBlur = 2.2 * d; c.shadowOffsetX = 0.6 * d; c.shadowOffsetY = d; }
 export function paintTopView(f, tv, sc, o) {
   const [ox, oy] = toWorld(f, 0, 0), [ax, ay] = toWorld(f, 1, 0), [bx, by] = toWorld(f, 0, 1);
-  const X = (u, v) => sx(ox + ((ax - ox) * u + (bx - ox) * v) * sc), Y = (u, v) => sy(oy + ((ay - oy) * u + (by - oy) * v) * sc);
+  // (a point of it to the screen: straight in its two places, so six numbers for them all, worked out once)
+  const k = V().scale * sc, x0 = sx(ox), y0 = sy(oy), xu = (ax - ox) * k, xv = (bx - ox) * k, yu = (oy - ay) * k, yv = (oy - by) * k;
   const trace = (lines, close) => {
     ctx.beginPath();
     for (const P of lines) {
-      for (let i = 0; i < P.length; i += 2) { const x = X(P[i], P[i + 1]), y = Y(P[i], P[i + 1]); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); }
+      for (let i = 0; i < P.length; i += 2) { const u = P[i], v = P[i + 1], x = x0 + xu * u + xv * v, y = y0 + yu * u + yv * v; if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); }
       if (close) ctx.closePath();
     }
   };

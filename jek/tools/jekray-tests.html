@@ -23576,6 +23576,25 @@ const TESTS = [
     }, { width: 640, height: 400 }),         // (a small window: a slow machine draws it more often than the drives step)
   },
   {
+    name: 'A cycle in the diffracted field plays on more steps once its first are in, each as a fresh run gives it, and no more are worked out after Pause',
+    why: 'a cycle of 24 steps that lasts eight seconds shows three pictures a second on any computer. A lens swept over 8 s before a screen, the field on show: the steps between are worked out as it plays, to 48 and on, and every kept step’s trace and field are those of a run made afresh (the sweep audit). Paused while more are being worked out, none is after; given Steps of its own the sweep keeps to them; and a drive gone through in Slow motion takes up the steps between too. 1 when all hold.',
+    want: 1, tol: 0, unit: '',
+    run: () => asReader(async ({ J, W, D, wait, until }) => {
+      const lens = { id: 'L', type: 'lens', name: 'Lens', x: 0, y: 0, angle: 0, diameter: 12.7, surfaces: [{ R: 40 }, { R: -40 }], gaps: [3], materials: [{ glass: 'N-BK7' }], sweeps: { y: { min: -0.5, max: 0.5, freq: 0.125, phase: 0, wave: 'ramp' } } };
+      const B = () => bench('finer', [src({ name: 'Laser', x: -60, gauss: true, w0: 0.5, rays: 1 }), JSON.parse(JSON.stringify(lens)), screen({ name: 'Screen', x: 60, length: 20 })], { light: { rays: false, envelope: false, field: true } });
+      J.load(B()); await J.settled(40000); D.getElementById('btnPlayAll').click();
+      const grew = await until(() => J.finer().steps >= 48, 1200), more = await until(() => J.finer().run && J.finer().run.i > 0 || J.finer().steps >= 192, 600);
+      J.sweepPause(); await wait(300); const at = J.finer(); await wait(1500); const after = J.finer(), still = !after.run && after.done === at.done;
+      D.getElementById('btnPlayAll').click(); await until(() => J.finer().steps >= 48, 1200); const A = await J.sweepAudit(); J.sweepPause();
+      const own = B(); own.elements.find(e => e.name === 'Lens').sweeps.y.steps = 24; J.load(own); await J.settled(40000); D.getElementById('btnPlayAll').click(); await wait(2500); const o = J.finer(), kept = o.steps === 24 && !o.run; J.sweepPause();
+      const p = await (await fetch('jekray/test/usersim/files/modulated-beam.jekray')).json(); p.light = { rays: false, envelope: false, field: true }; J.load(p); await J.settled(40000);
+      D.querySelector('.rt-viewswitch [data-view="slow"]').click(); const drive = await until(() => J.timeNow().at !== null && J.finer().steps >= 48, 1200); D.querySelector('.rt-viewswitch [data-view="steady"]').click();
+      const ok = grew && more && still && A.steps >= 48 && !A.bad.length && kept && drive;
+      if (!ok) console.log('finer steps: ' + JSON.stringify({ grew, more, at, after, steps: A.steps, bad: A.bad.slice(0, 3), o, drive }));
+      return ok ? 1 : 0;
+    }),
+  },
+  {
     name: 'A drive’s cycle in the diffracted field is traced once: from the second time round each step is the trace kept, with the readings it was made with',
     why: 'a modulator driven at 1 Hz, the diffracted field, Live. The field of each step was kept but not its trace, so a laser lock was traced afresh at every step of every cycle and showed 3 steps a second. Watched for three seconds once every step has been in: no trace is made; each step’s beams are the ones that came of its first trace; and back in Steady state the traces are let go. 1 when all hold.',
     want: 1, tol: 0, unit: '',

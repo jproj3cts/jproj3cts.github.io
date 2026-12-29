@@ -3,7 +3,7 @@ import { viewTime } from '../state/clock.js';
 import { lightMode } from '../state/elements.js';
 import { slowHz, steadySig } from './elec.js';
 import { meanBeams, steadyBusy } from './steady.js';
-import { lastTrace, traceStoreOn } from './trace.js';
+import { lastTrace } from './trace.js';
 
 /* ==========================================================================
    A quick drive's light at one moment. A drive that turns while light crosses the bench is written on it as sidebands
@@ -130,28 +130,18 @@ let shownMemo = { B: null, T: null, hz: 0, sig: '', out: null, turned: false }, 
 // (marked so and otherwise the trace's own, beam for beam: which trace's, for what is kept by it)
 const asTraced = new WeakMap();
 export const tracedOf = L => asTraced.get(L) || L;
-/* The moments of a cycle that is stepped through round after round, kept with the trace each is of while that is kept (engines/trace.js
-   traceStoreOn): the same beams each time round, with what is kept by them (the field's key). Up to so many beams in all */
-const MOMENT_BEAMS = 200000;
-let moments = { by: new WeakMap(), n: 0 };
-export const isShownNow = L => L === shownMemo.out && !!lastTrace && shownMemo.B === lastTrace.beams;
+/* L the last trace's beams as they are at the moment on show: which moment, in words (its key is kept by it with the trace); '' for any other */
+export const momentOf = L => (L && L === shownMemo.out && shownMemo.turned && !!lastTrace && shownMemo.B === lastTrace.beams ? '@' + shownMemo.T + '|' + shownMemo.hz + '|' + shownMemo.sig + '|' : '');
 export function shownBeams() {
   const B = lastTrace && lastTrace.beams, T = viewTime();
   if (!B || steadyBusy()) return B;
   const sig = lightMode() === 'field' ? steadySig(true) : '';
   if (T === null && !sig) return B;
   if (shownMemo.B !== B || shownMemo.T !== T || shownMemo.hz !== slowHz() || shownMemo.sig !== sig) {
-    const keep = T !== null && traceStoreOn(), at = T + '|' + slowHz() + '|' + sig, had = keep && moments.by.get(B), was = had && had.get(at);
-    if (was) { shownMemo = was; return was.out; }
     let out = atMoment(B, T);
     const turned = out !== B;
     if (sig) { out = Object.assign(out.slice(), { mean: sig }); if (!turned) asTraced.set(out, B); }
     shownMemo = { B, T, hz: slowHz(), sig, out, turned };
-    if (keep && turned) {
-      if (moments.n + out.length > MOMENT_BEAMS) moments = { by: new WeakMap(), n: 0 };
-      if (!moments.by.has(B)) moments.by.set(B, new Map());
-      moments.by.get(B).set(at, shownMemo); moments.n += out.length;
-    }
   }
   return shownMemo.out;
 }

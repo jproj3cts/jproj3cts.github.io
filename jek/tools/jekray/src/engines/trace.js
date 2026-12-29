@@ -939,7 +939,7 @@ export function holdTrace() {
    setTraceStoreTest: it is off in TEST_MODE otherwise.) */
 export const traceStore = stepMaps.trace;
 export let traceStoreHits = 0;
-const TRACE_STORE_RAYS = 400000, TRACE_CYCLES = 48;          // (and for drives alone, two of their cycles: ui/sweeps.js FIELD_FRAMES)
+const TRACE_STORE_RAYS = 400000, TRACE_CYCLES = 200;         // (and for drives alone, a cycle of theirs at its finest: ui/finer.js FINER_MAX)
 export const TRACE_STATEFUL = new Set(['gain', 'cell']);
 let traceStoreTest = false;
 export function setTraceStoreTest(on) { traceStoreTest = !!on; dropTraceStore(); }
@@ -985,7 +985,7 @@ export const traceKeepable = T => !!T && !!traceParts(T);
 export const traceKeyRestNow = () => traceKeyRest();
 export function keepTraceFrom(rest, T, ms, list, step, held) {
   // (while a sweep plays, or one's steps are being worked out ahead of it: stepStore.run)
-  if (!traceStoreCan() || !(hooks.playing() || stepStore.run) || !T || typeof rest !== 'string') return false;
+  if (!traceStoreCan() || !(hooks.playing() || cycleStep() || stepStore.run) || !T || typeof rest !== 'string') return false;
   // (held: traced with its particles' light held, as the page has it while their scattering is solved: heldMark)
   const key = loadGen + '|' + MODS.rev + '|' + (held ? 'H|' : '') + rest;
   // (one kept already, not read yet: read there, the very trace, it takes the figures)

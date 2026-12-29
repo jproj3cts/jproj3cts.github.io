@@ -143,6 +143,7 @@ import './ui/beam-hover.js';
 import './ui/say.js';
 import './ui/overlaps.js';
 import './state/params.js';
+import './ui/finer.js';
 import './ui/sweeps.js';
 import './ui/sweep-audit.js';
 import './ui/drives.js';

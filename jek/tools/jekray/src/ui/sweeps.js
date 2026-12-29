@@ -24,6 +24,7 @@ import { pins, syncPanel, vs } from './panel.js';
 import { tabsJoined } from '../state/tabs.js';
 import { h } from '../../../shared/ui/dom.js';
 import { cavJob, cavOwn } from './panel-cavity.js';
+import { FINER, finerAsk, finerSaid } from './finer.js';
 import { cavitiesOf } from '../engines/cavity.js';
 import { popKeyOf, popPerFor, popRun, popRunGen, popSources, popSourcesJoined, popState, runShare, runSlim } from '../engines/beam-tree.js';
 import { CLOSEUP_STEP, closeupImage } from '../engines/closeup.js';
@@ -226,7 +227,7 @@ export const TRACE_SHARE_MS = 30;
    minute's work, and each worker that was handed the step, to trace it, to render its field, to play it again after a pause,
    solved it anew. (It carries the name of the very bench it is of: loop.js loopTake; another bench does not find it) */
 const stepLoops = new Map();
-const loopFor = sets => stepLoops.get(stepKeyOf(sets)) || null;
+export const loopFor = sets => stepLoops.get(stepKeyOf(sets)) || null;
 /* A sweep that goes there and back (a sine, a triangle) passes most of its places twice, and the two are one step. Of order,
    the first at each place, and all those at each (twins) */
 export function stepsOnce(order, keyAt) {
@@ -351,7 +352,7 @@ export function plainPace(t, moved) {
   if (n() !== was) aheadPlain();
 }
 /* the steps of a cycle, coarse to fine: every 8th, then every 4th, 2nd, and the rest */
-function sweepCoarseToFine(n) {
+export function sweepCoarseToFine(n) {
   const order = [], seen = new Set();
   for (let st = 8; st >= 1; st >>= 1) for (let i = 0; i < n; i += st) if (!seen.has(i)) { seen.add(i); order.push(i); }
   return order;
@@ -618,6 +619,7 @@ export function sweepEdited(el, path, what) {
    playing plays on (as for a change of Steps). Looked at once the edits settle, at the sweep's first step. */
 let sweepEditTimer = 0, sweepEditTurn = 0, fieldWantedWas = null;
 export function sweepBenchEdited() {
+  FINER.edits++;                       // (the drives' cycle, by itself: from its first steps again, ui/drives.js)
   // The field asked for while a sweep plays without it (Light's tick, a screen's Diffraction tab opened, an Undo):
   // rendered for the steps it plays on, as if it had been played with the field on. Nothing rendered it otherwise, and
   // the page worked each step out as it came, dropped each for the next, and never showed one.
@@ -915,6 +917,17 @@ const strideNote = (n, k) => toast('This sweep\u2019s field is too large to keep
 export const sweepVol = { box: () => null, keep: () => {}, shown: () => null, has: () => true, boxKey: () => '', begin: () => {}, mark: () => {}, keyAt: () => null, said: () => null };
 export let sweepJob = null;                   // { list, i, n, cancel } while a sweep's field is rendering
 export let fieldRendered = null;              // { keys, period } of the sweeps last rendered, for stepping
+/* the rendered cycle taken on to m steps, once those between are in (ui/finer.js) */
+function finerTake(R, m) { if (fieldRendered !== R) return; fieldRendered = Object.assign({}, R, { n: m, rate: null, ref: R.ref && Object.assign({}, R.ref, { n: m }) }); framesLast = m; playStep = null; requestRender(); syncPanel(); }
+/* asked at each turn of a play over rendered steps (ui/optimise.js tick), P their period */
+export function sweepFiner(P) {
+  const R = fieldRendered;
+  if (!R || R.pending || R.preview || R.done || !R.ref || TRACES.edited) return;
+  const list = [...playing.values()].map(p => [getEl(p.id), p.path]).filter(([e, p]) => e && e.sweeps && e.sweeps[p]);
+  if (list.some(([e, p]) => e.sweeps[p].steps)) return;
+  finerAsk({ base: R, n: R.n, P, setsAt: (i, m) => stepSets(list, i, m, P), live: () => fieldRendered === R && playing.size > 0 && !TRACES.edited,
+    ready: m => { framesLast = m; sweepRun(list, m, () => P); }, take: m => finerTake(R, m) });
+}
 export let playStep = null, stepSince = 0;    // the rendered step on show while they play, and since when
 export function setStepSince(v) { return (stepSince = v); }
 export function setPlayStep(v) { return (playStep = v); }
@@ -1630,7 +1643,7 @@ export function activityNow() {
   // the playing, not something to wait for, and the bar was up nearly all the time)
   const seen = viewTime() !== null || playing.size > 0, busy = fwBusy().filter(k => !(k === 'steady' && seen)), at0 = busy.includes('loop') ? 'loop' : busy[0];
   if (!jobs.length && busy.length) jobs.push(KIND_SAID[at0] || 'the field');
-  if (!jobs.length) return null;
+  if (!jobs.length) return finerSaid();
   // (a servo's loop at work beside them, on a worker of its own, is what takes the longest: first, with its own count, which
   // is none of the field's)
   const own = jobs.length === 1 && jobs[0] === KIND_SAID[at0], J = loopSaid(fwJobSaid(at0), at0);

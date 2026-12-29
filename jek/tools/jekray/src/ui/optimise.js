@@ -18,7 +18,7 @@ import { answerFirst, getCss, inkA, renderNow } from './render.js';
 import { getPath, holdSettings, setParam } from '../state/params.js';
 import {
   allSweeps, animLast, fieldFramesOf, fieldRendered, pauseAll, plainPace, playStep, playStepsOf, playing, renderedPeriod, setSweepT, sweepT,
-  sampleShown, setAnimFrame, setAnimLast, setPlayStep, setStepSince, stepSince, stepValue, sweepHoldTick,
+  sampleShown, sweepFiner, setAnimFrame, setAnimLast, setPlayStep, setStepSince, stepSince, stepValue, sweepHoldTick,
   sweepJob, sweepLimit, sweepMoved, sweepRested, tracedHere, tracedStep, tracesLeft, tracesStop
 } from './sweeps.js';
 import { facePending, notRead, twoPaths } from '../engines/fibre-face.js';
@@ -933,6 +933,7 @@ export function tick(t) {
     tq = tracedStep(tq, n);
     // (a slow drive's mirror at the step's time, as it was rendered)
     if (tq !== null) CLOCK.at = tq * P / n / CLOCK.rate;
+    sweepFiner(P);
   } else { setPlayStep(null); CLOCK.at = null; }
   paceStep(t, last, clockT - from);
   let moved = !!P;

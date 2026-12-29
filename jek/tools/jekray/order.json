@@ -143,6 +143,7 @@
   "ui/say.js",
   "ui/overlaps.js",
   "state/params.js",
+  "ui/finer.js",
   "ui/sweeps.js",
   "ui/sweep-audit.js",
   "ui/drives.js",

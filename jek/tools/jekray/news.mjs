@@ -7,6 +7,8 @@
 export const NEWS_RECENT = 20;
 export const NEWS_ALL = [
   ['1.1', '12 October 2026', [
+    'A sweep or a drive that plays with the <b>diffracted field</b> on show grows smoother as it plays. It starts on 24 steps a cycle, then the steps between are worked out in the same detail and added, up to 20 or more a second. The bar at the bottom left says how far that is, and it stops when you pause. A sweep given its own Steps keeps to them.',
+    'The <b>laser lock</b> example, and any bench whose drives play with the diffracted field on show, is no longer traced again at every step once its cycle has been round.',
     'A <b>picture or figure</b> exported while the diffracted field is still being worked out waits for it, and says so, with a button to save it as it is. It came out with plain beams in place of the field. The light in a picture of the whole bench is drawn at the picture’s own size, where it could be a stretched copy of the screen’s.',
     'Undo brings an <b>imported part</b> back whole. When it was the only step there was to undo, an STL or STEP part deleted and undone came back without its shape.',
     'A bench with a <b>drive or a sweep playing</b> moves more smoothly, and starts sooner after Play. The Faraday filter and frequency doubling examples had stopped for about half a second at a time.',

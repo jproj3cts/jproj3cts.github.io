@@ -19,7 +19,7 @@ import { cavNone, cavDot, cavLS, cavLin, cavLoops, cavMiss, cavRunCache, cavSolv
 import { shadowClear, FILL_FULL, cardPre, field2Fill, fillFrom, field2Vector, popGaussAxes, popGaussian2, popLeg2, popStats2, popSurface2Gen } from './field2d.js';
 import { popSliceDraw, popSlices, popSlicesAhead, popSlicesMean } from './volume.js';
 import { digest } from '../core/digest.js';
-import { isShownNow, tracedOf, turnAt, wholeBeams } from './travel.js';
+import { momentOf, tracedOf, turnAt, wholeBeams } from './travel.js';
 import { keptTo } from './diffraction.js';
 import { fanShape, popFan2, popFanRound } from './diffraction.js';
 
@@ -105,9 +105,9 @@ export function popKeyOf(beams, srcs, all = beams, sub) {
   // (the last one asked for, until another trace is taken up: this one's, come round again, is read from what was kept)
   const turn = traceCount + traceStoreHits;
   if (popKeyMemo.beams === beams && popKeyMemo.cfg === cfg && popKeyMemo.turn === turn) return popKeyMemo.key;
-  const of = tracedOf(all), mark = cosmeticMark(), old = popKeyKept.get(of), had = old && old.mark === mark ? old : { mark, by: new Map() };
+  const now = momentOf(all), of = now ? lastTrace.beams : tracedOf(all), mark = cosmeticMark(), old = popKeyKept.get(of), had = old && old.mark === mark ? old : { mark, by: new Map() };
   if (had !== old) popKeyKept.set(of, had);
-  const whose = [...ids].join() + '|' + (beams === all ? '' : sub), last = popBodies.of === of && popBodies.mark === mark ? popBodies.by : null, told = (beams === all || sub !== undefined) && (had.by.get(whose) || last && last.get(whose));
+  const whose = now + [...ids].join() + '|' + (beams === all ? '' : sub), last = popBodies.of === of && popBodies.mark === mark ? popBodies.by : null, told = (beams === all || sub !== undefined) && (had.by.get(whose) || last && last.get(whose));
   if (told) { popKeyMemo = { beams, cfg, turn, key: '[' + cfg + ',' + told }; return popKeyMemo.key; }
   // (a beam's parent by its place among these beams, not the whole trace's (all, of which beams may be a part): the same
   // light keeps its key when other sources' beams come before it)
@@ -116,8 +116,8 @@ export function popKeyOf(beams, srcs, all = beams, sub) {
   let body = JSON.stringify(mine.map(b =>
     [b.parent >= 0 && all[b.parent] ? (at.has(all[b.parent]) ? at.get(all[b.parent]) : -2) : b.parent, b.x0, b.y0, b.dx, b.dy, b.len, b.qr, b.qi, b.n, b.nm, b.w, b.colour, b.ev, b.J, b.coh, evElementKey(b.ev), b.z0, b.uz, b.len3, b.d3, b.par, b.fo, !!b.fan, b.cutQ, b.gpl, b.ng]), keySorted) + ']';
   if (body.length > KEY_LONG) body = digest(body) + ']';
-  popKeyMemo = { beams, cfg, turn, key: '[' + cfg + ',' + body }; if ((beams === all || sub !== undefined) && (of === lastTrace.beams || isShownNow(of)) && traceIsBench()) {
-    if (beams === of) had.by.set(whose, body);
+  popKeyMemo = { beams, cfg, turn, key: '[' + cfg + ',' + body }; if ((beams === all || sub !== undefined) && of === lastTrace.beams && traceIsBench()) {
+    if (beams === of || now && beams === all) had.by.set(whose, body);
     else { if (!last) popBodies = { of, mark, by: new Map() }; popBodies.by.set(whose, body); }
   }
   return popKeyMemo.key;

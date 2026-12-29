@@ -3,6 +3,7 @@ import { shownLight } from '../engines/steady.js';
 import { shownBeams } from '../engines/travel.js';
 import { keptNote } from '../../../shared/ui/stay-note.js';
 import { wireVersionsLink } from '../../../shared/io/earlier.js';
+import { FINER } from './finer.js';
 import { benchView, CLOCK, drivesRest, viewTime } from '../state/clock.js';
 import { labelBoxes } from './drawings.js';
 import { wireBoxes } from './boxes.js';
@@ -61,7 +62,7 @@ import { MATE3D_API, wireMate3d } from './mate3d.js';
 import { INST } from './instruments.js';
 import { ELEC_UI } from './elec.js';
 import { takeTyped, wireTyped } from './typed.js';
-import { drivesHeld, drivesPause, drivesPlayAll, drivesPlaying, setView, wireDrives } from './drives.js';
+import { drivesHeld, drivesPause, drivesPlayAll, drivesPlaying, driveSteps, setView, wireDrives } from './drives.js';
 import { ELEC, MEAN, scopeBand } from '../engines/elec.js';
 import { LOOK } from '../engines/one-look.js';
 import { METRICS, metricRaw, optimise, optimiseMany, scanGen, scanSweep, sensitivity, updateSweepButtons, partHeadline } from './optimise.js';
@@ -302,6 +303,8 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     // (tests) the shelved quotes for RF lenses, on or off (io/order.js)
     quoting: on => setQuoting(on),
     // (tests) a sweep's traces kept while it plays, as off the tests they are (TEST_MODE keeps none unless asked)
+    /* (tests) the steps between of a cycle that plays (ui/finer.js): how many cycles were made finer, and how far the one under way is; false: none are made */
+    finer(on) { if (on !== undefined) FINER.off = !on; return { done: FINER.done, run: FINER.run ? { n: FINER.run.n, i: FINER.run.i, of: FINER.run.of } : null, steps: fieldRendered ? fieldRendered.n : driveSteps() }; },
     traceStoreTest(on) { setTraceStoreTest(on); },
     // (tests) the sweeps' one store (engines/sweep-store.js): what it holds, and every kept step against working it out again
     stepInfo() { return stepInfo(); },

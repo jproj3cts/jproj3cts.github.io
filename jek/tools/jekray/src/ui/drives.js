@@ -4,7 +4,7 @@ import { ELEC, ELEC_IN, elecLeft, readAhead } from '../engines/elec.js';
 import { fmtHz, fmtTime } from '../core/format.js';
 import { dropTraceStore, lastTraceMs, traceScene } from '../engines/trace.js';
 import { lockRun, loopSystem } from '../engines/loop.js';
-import { benchView, CLOCK, clockT, driveRuns, drivesHold, heldAlone, LOCK_ID, LOCK_SHOW, setClockT, viewTime } from '../state/clock.js';
+import { benchView, CLOCK, CLOCK_ID, clockT, driveRuns, drivesHold, heldAlone, LOCK_ID, LOCK_SHOW, setClockT, viewTime } from '../state/clock.js';
 import { getEl, selected } from '../state/elements.js';
 import { popState } from '../engines/beam-tree.js';
 import { requestRender } from './render.js';
@@ -13,6 +13,7 @@ import { studyJob, updateSweepButtons } from './optimise.js';
 import { recHolds } from '../io/video.js';
 import { bindSync, syncPanel } from './panel.js';
 import { FIELD_FRAMES, allSweeps, clockIdle, commonPeriod, fieldFrames, fieldWanted, keepFrame, pauseAll, playAll, playing, renderedPeriod, sampleShown, sweepBenchEdited, sweepHolding, sweepJob } from './sweeps.js';
+import { FINER, finerAsk } from './finer.js';
 import { sayText } from './say.js';
 import { midDrag } from '../page/workers.js';
 
@@ -53,7 +54,7 @@ function driveTick() {
   if (recHolds() || sweepHolding() || (sweepJob && !sweepJob.layered) || (playing.size && renderedPeriod())) { CLOCK.step = driveStep = null; return; }
   clockIdle();
   const now = performance.now(), P = !playing.size && fieldWanted() ? commonPeriod(ELEC.driveRates().map(freq => ({ freq }))) : null;
-  if (P) { CLOCK.step = null; driveFieldStep(now, P, FIELD_FRAMES); return; }
+  if (P) { CLOCK.step = null; driveFieldStep(now, P); return; }
   driveStep = null;
   if (now < driveNext) return;
   // (a sweep's step has the bench traced with the drives at that moment too: only where a sweep's steps are further
@@ -71,10 +72,21 @@ function driveTick() {
   driveNext = now + drivePace(Math.min(lastTraceMs || 0, performance.now() - now)) - 20;
 }
 /* the bench at step n of its drives' cycle, P seconds long, its field waited for and kept */
-function driveFieldStep(now, P, n) {
+/* the steps the cycle goes through: FIELD_FRAMES, and once each of them has been shown whole (seen) those between as they come in
+   (ui/finer.js); FIELD_FRAMES again for another bench, or another cycle */
+let ROUND = { n: 0, P: 0, seen: new Set(), edits: 0 };
+export const driveSteps = () => ROUND.n;
+function driveFieldStep(now, P) {
+  if (ROUND.P !== P || ROUND.edits !== FINER.edits) { if (ROUND.n !== FIELD_FRAMES) driveStep = null; ROUND = { n: FIELD_FRAMES, P, seen: new Set(), edits: FINER.edits }; }
+  const n = ROUND.n;
   const want = Math.round(clockT * n / P), shown = driveStep !== null && (TEST_MODE || sampleShown());       // (the tests' page works no field out live: none to wait for)
   if (shown && popState.key && popState.result && !fieldFrames.bench.has(popState.key)) keepFrame(fieldFrames.bench, popState.key, popState.result);
   if (driveStep !== null && want !== driveStep && !shown && now - driveSince < DRIVE_WAIT_MS) { setClockT((driveStep + 0.49) * P / n); return; }
+  if (shown && driveStep !== null) {
+    ROUND.seen.add(((driveStep % n) + n) % n);
+    const F = ROUND;
+    if (F.seen.size >= n) finerAsk({ base: F, n, P, setsAt: (i, m) => [[CLOCK_ID, '', i * P / m]], live: () => ROUND === F && F.n === n && driving && !playing.size && ELEC.drivesMoving(), take: m => { ROUND = { n: m, P, seen: new Set(), edits: F.edits }; driveStep = null; requestRender(); } });
+  }
   if (want === driveStep) return;
   driveStep = want; driveSince = now;
   CLOCK.at = ((want % n) + n) % n * P / n;

@@ -23494,11 +23494,13 @@ const TESTS = [
       J.load(P); await J.settled(5000);
       const see = v => D.querySelector('.rt-viewswitch [data-view="' + v + '"]').click();
       const tops = async ms => { const S = new Set(), t0 = performance.now(); let n = 0, was = null; while (performance.now() - t0 < ms) { await wait(60); const f = V.field(); if (f && f.top && !f.busy) { S.add(+f.top.toPrecision(5)); const k = V.field().peak; if (k !== was) { n++; was = k; } } } return { tops: [...S], moments: n }; };
+      // (the scale stands once each of the cycle's 24 moments has been shown: on a slow machine that takes longer than any set time)
+      const round = async () => { const at = new Set(); for (let i = 0; i < 1500 && at.size < 24; i++) { await wait(20); const f = V.field(), k = J.timeNow().at; if (f && f.top && !f.busy && k !== null) at.add(k); } await tops(500); };
       see('live'); await V.set(true);
       try {
-        await tops(2500);
+        await round();
         const a = await tops(2500);
-        J.set('Lens X', { surfaces: [{ R: 60 }, { R: -60 }] }); await tops(2500);
+        J.set('Lens X', { surfaces: [{ R: 60 }, { R: -60 }] }); await round();
         const b = await tops(2500);
         see('steady'); await tops(3000);
         const c = V.field(), ok = a.tops.length === 1 && a.moments > 5 && b.tops.length === 1 && b.tops[0] < 0.8 * a.tops[0] && !c.shared;
@@ -23569,9 +23571,9 @@ const TESTS = [
       see('slow'); await wait(500); D.getElementById('btnPlayAll').click(); await wait(500);
       const places = new Set(); let moves = 0, was = null; const S = await over(2000, () => { const x = J.project().elements.find(e => e.id === m.id).x; places.add(x); if (x !== was) moves++; was = x; }); J.sweepPause(); see('steady'); await J.settled(40000);
       const ok = Z.traces > 3 && Z.pictures > 1.5 * Z.traces && places.size > 3 && S.traces > 3 && S.traces <= 1.1 * S.pictures + 2 && S.traces > moves;
-      if (!ok) console.log('spectrum: traces ' + JSON.stringify({ Z, S, places: places.size, moves }));
+      console.log('zoom in Slow motion ' + JSON.stringify({ Z, S, places: places.size, moves }));
       return ok ? 1 : 0;
-    }),
+    }, { width: 640, height: 400 }),         // (a small window: a slow machine draws it more often than the drives step)
   },
   {
     name: 'A drive’s cycle in the diffracted field is traced once: from the second time round each step is the trace kept, with the readings it was made with',

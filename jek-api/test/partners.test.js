@@ -475,16 +475,31 @@ describe('payouts', () => {
     expect(calls.some((c) => /^\/(accounts|transfers)/.test(c.path))).toBe(false);
   });
 
-  it('a partner the owner ends is still paid what they earned, loses the free plan and is not emailed', async () => {
+  it('a partner the owner ends is given 30 days’ notice by email, then closed, and is still paid what they earned', async () => {
     const p = await owed('ended');
     await banked(p);
     mails.length = 0;
-    expect((await ops({ do: 'end', handle: 'ended' })).status).toBe(200);
-    expect((await (await call('/v1/me', { token: p.token })).json()).workspaces[0].active).toBe(false);
-    expect(mails.filter((m) => m.to[0] === p.user.email)).toHaveLength(0);
-    expect((await click('/r/ended')).headers.get('Location')).toBe('https://jeksys.net/jek/tools/jekray.html');
+    const res = await ops({ do: 'end', handle: 'ended' });
+    expect(res.status).toBe(200);
+    expect((await res.json()).ends_at).toBeGreaterThan(Date.now() + 29 * DAY);
+    const notice = mails.find((m) => m.to[0] === p.user.email);
+    expect(notice.subject).toBe('Your JEKray partnership is coming to an end');
+    expect(notice.text).toContain('30 days');
+    // during the notice nothing changes
+    expect((await (await call('/v1/me', { token: p.token })).json()).workspaces[0].active).toBe(true);
+    expect((await click('/r/ended')).headers.get('Location')).not.toBe('https://jeksys.net/jek/tools/jekray.html');
     expect((await ops({ do: 'end', handle: 'ended' })).status).toBe(409);
+    // the notice can be taken back, and given again
+    expect((await ops({ do: 'keep', handle: 'ended' })).status).toBe(200);
+    expect((await ops({ do: 'keep', handle: 'ended' })).status).toBe(409);
+    expect((await ops({ do: 'end', handle: 'ended' })).status).toBe(200);
+    const listed = (await (await call('/ops/partners', { origin: null, headers: OPS })).json()).partners.find((x) => x.handle === 'ended');
+    expect(listed.ends_at).toBeGreaterThan(Date.now());
+    // on the day (FIRST is after it) the daily run closes them; what they earned is still paid
     await partnersDaily(env, FIRST);
+    expect((await env.DB.prepare('SELECT status, ends_at FROM partners WHERE handle = ?').bind('ended').first())).toEqual({ status: 'closed', ends_at: null });
+    expect((await (await call('/v1/me', { token: p.token })).json()).workspaces[0].active).toBe(false);
+    expect((await click('/r/ended')).headers.get('Location')).toBe('https://jeksys.net/jek/tools/jekray.html');
     expect(S.transfers).toHaveLength(1);
     expect((await call('/v1/partner/stats', { token: p.token })).status).toBe(200);
   });

@@ -86,7 +86,7 @@
 
       <section class="acct-card">
         <h2>Partners</h2>
-        <p class="pd-note">End is the ordinary ending, after you have emailed them 30 days&rsquo; notice: the link stops and what they earned is still paid. End sends no email, so tell them yourself. Remove is for breaking the terms: the link stops and nothing more is paid. Both end their free JEKrayPro.</p>
+        <p class="pd-note">End is the ordinary ending: it emails them 30 days&rsquo; notice with the date, they stay a partner until then, and on the day their link stops and their free JEKrayPro ends; what they earned is still paid. Until the day you can cancel it. Remove is for breaking the terms, and takes effect at once: the link stops, nothing more is paid, and their free JEKrayPro ends.</p>
         <div class="pd-scroll"><table class="pd-table" id="pdPartners"></table></div>
       </section>
 
@@ -196,7 +196,7 @@
       var pb = el("tbody");
       on.forEach(function (p) {
         var tr = el("tr");
-        cell(tr, "@" + p.handle); cell(tr, p.name + (p.email ? " (" + p.email + ")" : ""), "l"); cell(tr, st(p.status), "l"); cell(tr, day(p.approved_at));
+        cell(tr, "@" + p.handle); cell(tr, p.name + (p.email ? " (" + p.email + ")" : ""), "l"); var sc = cell(tr, st(p.status), "l"); if (p.ends_at) sc.appendChild(el("div", { "class": "pd-note" }, "ends " + day(p.ends_at))); cell(tr, day(p.approved_at));
         cell(tr, p.rate + "%" + (p.months ? " \u00d7 " + p.months + " mo" : ""));
         cell(tr, p.clicks); cell(tr, p.signups); cell(tr, p.subscribers); cell(tr, pounds(p.earned)); cell(tr, pounds(p.paid)); cell(tr, pounds(Math.max(0, p.ready)));
         cell(tr, p.stripe_ready ? "ready" : p.stripe_account ? "unfinished" : (r.by === "hand" ? "by hand" : "not added"), "l");
@@ -209,7 +209,8 @@
             if (m === null) return;
             act("@" + p.handle + "\u2019s rate changed.", { do: "rate", handle: p.id, rate: Number(r), months: Number(m) });
           }));
-          td.appendChild(button("End\u2026", "", function () { act("@" + p.handle + " ended. They have not been emailed.", { do: "end", handle: p.id }, "End @" + p.handle + "\u2019s partnership?\n\nOnly after you have given them 30 days\u2019 notice. Their link stops, subscriptions they brought go on earning and are paid, and their free JEKrayPro ends. No email is sent: tell them yourself."); }));
+          if (p.ends_at) td.appendChild(button("Cancel the ending", "", function () { act("@" + p.handle + " stays a partner. They have not been emailed about it.", { do: "keep", handle: p.id }, "Take back @" + p.handle + "\u2019s notice? They stay a partner, and no email is sent: tell them yourself."); }));
+          else td.appendChild(button("End\u2026", "", function () { act("@" + p.handle + " has been emailed 30 days\u2019 notice.", { do: "end", handle: p.id }, "Give @" + p.handle + " 30 days\u2019 notice?\n\nThey are emailed now with the date. Until then nothing changes; on the day their link stops earning from new people and their free JEKrayPro ends. Subscriptions they brought go on earning and are paid."); }));
           td.appendChild(button("Remove\u2026", "bad", function () { act("@" + p.handle + " removed.", { do: "remove", handle: p.id }, "Remove @" + p.handle + " for breaking the terms?\n\nTheir link stops, payouts not yet sent are cancelled, nothing more is paid, and their free JEKrayPro ends."); }));
         } else {
           td.appendChild(button("Restore", "", function () { act("@" + p.handle + " restored.", { do: "restore", handle: p.id }, "Make @" + p.handle + " an active partner again? Their link earns again and JEKrayPro is free on their account."); }));

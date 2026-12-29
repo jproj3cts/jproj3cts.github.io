@@ -4,7 +4,7 @@ import { meshTopView, topViewAsk, topViewKeep, topViewMade } from '../../core/to
 import { WORKERS_OK, newAppWorker } from '../../page/workers.js';
 import { frame } from '../../core/mask.js';
 import { bodyInk, ctx, paintTopView, pathLocal, requestRender, selInk } from '../render.js';
-import { exporting } from '../../engines/trace.js';
+import { exporting, loadGen } from '../../engines/trace.js';
 import { inPolygon } from '../pointer.js';
 import { helpLine, fid, panel, param, selectField, setFid } from '../panel.js';
 import { h } from '../../../../shared/ui/dom.js';
@@ -17,11 +17,11 @@ import { acctMark } from '../../../../shared/ui/pro.js';
 
 /* STL object on the page: drawn on the bench, picked by the pointer, edited in its panel. What it is: parts/stl.js */
 
-/* A body's view from above is worked out in a worker (two of them): a tenth of a second each here, several times that on a
+/* A body's view from above is worked out in a worker (two of them, up to four on a computer of eight cores): a tenth of a second each here, several times that on a
    slow computer, and an example opens with a dozen mounts. Until its own is there a body is drawn by the last one it had (a
    mount a sweep tips), or by its hull; asked for again meanwhile, only the way it stands last is worked out. A figure or a
    file has them all at once, and so has a page with no worker. */
-const VW = { lanes: [{ w: null, busy: null }, { w: null, busy: null }], failed: false, seq: 0, want: new Map(), last: new Map(), rest: 0 };
+const VW = { lanes: Array.from({ length: Math.max(2, Math.min(4, Math.floor((typeof navigator !== 'undefined' && navigator.hardwareConcurrency || 4) / 2))) }, () => ({ w: null, busy: null })), failed: false, seq: 0, want: new Map(), last: new Map(), rest: 0, gen: 0 };
 export const viewsWaiting = () => VW.want.size > 0 || VW.lanes.some(L => L.busy);
 const viewWorkers = () => !VW.failed && !TEST_MODE && WORKERS_OK;
 function viewsEnd() { for (const L of VW.lanes) { if (L.w) L.w.terminate(); L.w = L.busy = null; } }
@@ -49,6 +49,8 @@ function viewSoon(el) {
     if (v && el.mesh) VW.last.set(el.id, { mark, v });
     return v;
   }
+  // (another bench: what the one before it still waited for is let go, or this one's came after all of it)
+  if (VW.gen !== loadGen) { VW.gen = loadGen; VW.want.clear(); }
   VW.want.set(el.id, el); viewNext();
   const was = VW.last.get(el.id);
   return was && was.mark === mark ? was.v : null;

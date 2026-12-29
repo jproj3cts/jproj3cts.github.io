@@ -20441,8 +20441,9 @@ function topView(T, tipDeg, rollDeg, opt) {
     return (tone[k] = up >= 0.8 ? 0 : up < 0.4 ? 2 : 1);
   };
   const inGrid = L => { const P = new Float32Array(L.length); for (let i = 0; i < L.length; i += 2) { P[i] = gx + L[i] * cell; P[i + 1] = gy + L[i + 1] * cell; } return P; };
-  const light = topLoops(gw, gh, o => K[o] >= 0 && toneOf(K[o]) === 0).map(inGrid), dark = topLoops(gw, gh, o => K[o] >= 0 && toneOf(K[o]) === 2).map(inGrid);
-  const loops = topLoops(gw, gh, o => K[o] >= 0).map(inGrid);
+  // (each cell looked up once for all three: 1, 2 and 3 for the ways a face can point, 0 for clear)
+  const C = new Uint8Array(K.length); for (let o = 0; o < K.length; o++) { const k = K[o]; if (k >= 0) C[o] = 1 + (tone[k] >= 0 ? tone[k] : toneOf(k)); }
+  const light = topLoops(gw, gh, C, 1).map(inGrid), dark = topLoops(gw, gh, C, 3).map(inGrid), loops = topLoops(gw, gh, C, 0).map(inGrid);
   let top = -Infinity; for (let v = 0; v < nv; v++) if (Z[v] > top) top = Z[v];
   return { loops, edges: topChain(segs[0], q), folds: topChain(segs[1], q), cell, top, grid: Math.max(16, opt.grid || TOP_GRID), light, dark };
 }
@@ -20474,11 +20475,13 @@ function topChain(S, q) {
   return out;
 }
 
-/* the outlines of the covered cells (corners in cells), material on the left, straightened */
-function topLoops(gw, gh, has) {
-  // (each cell asked once, into a map with a clear cell all round it, w cells a row)
+/* the outlines of the cells of C that are of one kind (0: of any but clear), corners in cells, material on the left, straightened */
+function topLoops(gw, gh, C, kind) {
+  // (into a map with a clear cell all round it, w cells a row)
   const W = gw + 1, w = gw + 2, B = new Uint8Array(w * (gh + 2));
-  for (let j = 0, o = 0; j < gh; j++) for (let i = 0, q = (j + 1) * w + 1; i < gw; i++, o++, q++) if (has(o)) B[q] = 1;
+  let any = false;
+  for (let j = 0, o = 0; j < gh; j++) for (let i = 0, q = (j + 1) * w + 1; i < gw; i++, o++, q++) if (kind ? C[o] === kind : C[o]) { B[q] = 1; any = true; }
+  if (!any) return [];
   const next = new Map();                                              // corner → the corners its outline goes on to
   const put = (a, b) => { const L = next.get(a); if (L) L.push(b); else next.set(a, [b]); };
   for (let j = 0; j < gh; j++) for (let i = 0, q = (j + 1) * w + 1; i < gw; i++, q++) {
@@ -53065,11 +53068,11 @@ const ISOLATOR_UI = {
 };
 /* STL object on the page: drawn on the bench, picked by the pointer, edited in its panel. What it is: parts/stl.js */
 
-/* A body's view from above is worked out in a worker (two of them): a tenth of a second each here, several times that on a
+/* A body's view from above is worked out in a worker (two of them, up to four on a computer of eight cores): a tenth of a second each here, several times that on a
    slow computer, and an example opens with a dozen mounts. Until its own is there a body is drawn by the last one it had (a
    mount a sweep tips), or by its hull; asked for again meanwhile, only the way it stands last is worked out. A figure or a
    file has them all at once, and so has a page with no worker. */
-const VW = { lanes: [{ w: null, busy: null }, { w: null, busy: null }], failed: false, seq: 0, want: new Map(), last: new Map(), rest: 0 };
+const VW = { lanes: Array.from({ length: Math.max(2, Math.min(4, Math.floor((typeof navigator !== 'undefined' && navigator.hardwareConcurrency || 4) / 2))) }, () => ({ w: null, busy: null })), failed: false, seq: 0, want: new Map(), last: new Map(), rest: 0, gen: 0 };
 const viewsWaiting = () => VW.want.size > 0 || VW.lanes.some(L => L.busy);
 const viewWorkers = () => !VW.failed && !TEST_MODE && WORKERS_OK;
 function viewsEnd() { for (const L of VW.lanes) { if (L.w) L.w.terminate(); L.w = L.busy = null; } }
@@ -53097,6 +53100,8 @@ function viewSoon(el) {
     if (v && el.mesh) VW.last.set(el.id, { mark, v });
     return v;
   }
+  // (another bench: what the one before it still waited for is let go, or this one's came after all of it)
+  if (VW.gen !== loadGen) { VW.gen = loadGen; VW.want.clear(); }
   VW.want.set(el.id, el); viewNext();
   const was = VW.last.get(el.id);
   return was && was.mark === mark ? was.v : null;

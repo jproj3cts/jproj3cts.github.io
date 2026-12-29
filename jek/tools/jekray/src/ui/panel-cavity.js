@@ -1,3 +1,4 @@
+import { updateActivity } from './sweeps.js';
 import { TEST_MODE } from '../../../shared/core/runtime.js';
 import { clamp } from '../../../shared/core/limits.js';
 import { fmtHz, fmtLen, fmtW } from '../core/format.js';
@@ -476,6 +477,7 @@ export function showAccCustom() {
     h('div', { class: 'rt-actions rt-actions-even', style: 'margin-top:0.6rem' }, from('draft'), from('normal'), from('fine')),
     // (what the change set going, said here too, the bench's own bar being under this window: ui/sweeps.js updateActivity)
     h('p', { class: 'rt-accbusy', id: 'accBusy', role: 'status' })]);
+  updateActivity();          // (a bar up as the window opens is said in it at once)
 }
 /* the bench's accuracy set, as one Undo step: the parts' counts that followed it and the power floor with it */
 export function applyAccuracy(level) {

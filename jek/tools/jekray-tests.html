@@ -24909,6 +24909,8 @@ const TESTS = [
         $('btnAccCustom').click(); await wait(200);
         const again = dlg.scrollTop, top = Math.max(first, again), room = dlg.scrollHeight - dlg.clientHeight;
         const grid = [...dlg.querySelectorAll('select')].find(s => [...s.options].some(o => o.value === '1024'));
+        // (the bar of the work before, which stays up a moment once that is done, is not this field's)
+        for (let i = 0; i < 100 && [...W.document.querySelectorAll('.rt-activity')].some(b => !b.hidden && b.offsetParent); i++) await wait(40);
         grid.value = '1024'; grid.dispatchEvent(new W.Event('change', { bubbles: true }));
         let bar = 0, said = 0, words = '';
         for (const t0 = performance.now(); performance.now() - t0 < 15000;) {

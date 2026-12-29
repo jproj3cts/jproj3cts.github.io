@@ -2686,6 +2686,49 @@ export function paintTopView(f, tv, sc, o) {
   ctx.lineJoin = 'miter'; ctx.lineCap = 'butt';
 }
 
+/* The same for a body that stands still (a mount, as a sweep plays): drawn alike twice running it is kept as a picture of its
+   own, its shadow with it, and put down from then on, on the same pixels. A bench has dozens of them, each with a soft
+   shadow, and a step that turns one mirror drew them all again. Anything that would draw it another way is in the key: where
+   it stands, the view, the screen's pixels, its colours. id: whose it is; one coloured by hand, or on its way to a file, is drawn */
+const KEPT_PX = 24e6;                                       // (the pixels kept in all, about 100 MB; past it, drawn)
+const keptViews = new Map(); let keptPx = 0;
+export const keptDrawn = { put: 0, drawn: 0 };
+export function keptForget() { keptViews.clear(); keptPx = 0; keptDrawn.put = keptDrawn.drawn = 0; }
+// (for the tests)
+function keptDrop(id) { const K = keptViews.get(id); if (K && K.pic) keptPx -= K.pic.width * K.pic.height; keptViews.delete(id); }
+/* room for so many more: those not put down for a second (another bench's, one gone) go first */
+function keptRoom(n, now) {
+  if (keptPx + n > KEPT_PX) for (const [id, K] of keptViews) if (K.pic && now - K.at > 1000) keptDrop(id);
+  return keptPx + n <= KEPT_PX;
+}
+export function paintKeptView(id, f, tv, sc, o, colours) {
+  const real = ctx, T = !exporting && !figure && !tintReal && real.globalAlpha === 1 && typeof real.getTransform === 'function' ? real.getTransform() : null;
+  if (!T || T.b || T.c) { paintTopView(f, tv, sc, o); return; }
+  const [ox, oy] = toWorld(f, 0, 0), [ax, ay] = toWorld(f, 1, 0), [bx, by] = toWorld(f, 0, 1);
+  const key = [sx(ox), sy(oy), sx(ax), sy(ay), sx(bx), sy(by), sc, V().scale, T.a, T.d, T.e, T.f, real.canvas.width, real.canvas.height, lightLayer, selInk(), colours].join();
+  let K = keptViews.get(id);
+  if (!K || K.key !== key || K.tv !== tv) { keptDrop(id); if (keptViews.size > 2000) { keptViews.clear(); keptPx = 0; } keptViews.set(id, { key, tv, pic: null }); keptDrawn.drawn++; paintTopView(f, tv, sc, o); return; }
+  if (!K.pic) {
+    // its box in the screen's pixels, with room for its lines and its shadow (as paintTopView has them)
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (const L of [tv.loops, tv.edges]) for (const P of L) for (let i = 0; i < P.length; i += 2) {
+      const [wx, wy] = toWorld(f, P[i] * sc, P[i + 1] * sc), x = sx(wx) * T.a + T.e, y = sy(wy) * T.d + T.f;
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+    }
+    const room = Math.ceil(30 * Math.max(T.a, 1)), cw = real.canvas.width, ch = real.canvas.height;
+    x0 = Math.floor(x0) - room; y0 = Math.floor(y0) - room; x1 = Math.ceil(x1) + room; y1 = Math.ceil(y1) + room;
+    const w = x1 - x0, h = y1 - y0;
+    // (one larger than the view, or out of it, or one too many: drawn)
+    if (!(w > 0 && h > 0) || w * h > cw * ch || x1 < 0 || y1 < 0 || x0 > cw || y0 > ch || !keptRoom(w * h, performance.now())) { keptDrawn.drawn++; paintTopView(f, tv, sc, o); return; }
+    const pic = document.createElement('canvas'); pic.width = w; pic.height = h;
+    const c = pic.getContext('2d'); c.setTransform(T.a, 0, 0, T.d, T.e - x0, T.f - y0);
+    ctx = c; try { paintTopView(f, tv, sc, o); } finally { ctx = real; }
+    K.pic = pic; K.x = x0; K.y = y0; keptPx += w * h;
+  }
+  keptDrawn.put++; K.at = performance.now();
+  real.save(); real.setTransform(1, 0, 0, 1, 0, 0); real.drawImage(K.pic, K.x, K.y); real.restore();
+}
+
 /* A part's body seen from above, piece by piece, kept for as long as the part stays what it is (every setting but
    where it stands and what it is called): make() gives its pieces, each { T: triangles, … }. */
 const BODY_KEEP = 300, BODY_VIEWS = new WeakMap(), BODY_SKIP = new Set(['x', 'y', 'angle', 'name', 'label', 'sweeps', 'z', 'id', 'group', 'locked', 'bench']);

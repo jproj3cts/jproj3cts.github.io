@@ -36,7 +36,7 @@ import {
   lastTrace, lastTraceKey, lastTraceMs, setLastTraceKey, keyCuts, keyRight, openWorked, traceCount, traceTaken, traceKeyNow, traceScene, setTraceStoreTest,
   traceStore, traceStoreHits, sourceMw
 } from '../engines/trace.js';
-import { worldBox,
+import { keptDrawn, keptForget, worldBox,
   beamPowerShare, benchStyleShown, bez, byPowerOn, fibreSegs, powerFade, powerTop, rayDensity, rayLegs,
   rayPowerShare, rayTops, handlePos, baseHandlePos, hornShape, requestRender, resize, segPlanes, selection,
   setSelection, sx, sy, toScr, wireRender, lightLayer, drawCount, bodiesMade, otherHalves
@@ -287,6 +287,8 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     // (tests) the answer a particle's light on the bench is launched from now, as the trace has it: { axis, key } or null
     scatShown(name) { traceScene(); const el = this.byName(name), S = el && scatterCached(el); return S ? { axis: S.axis, Psca: S.Psca } : null; },
     fieldJobs: () => fwJobs(),
+    // (still bodies put down as pictures, and drawn; true: none kept, counted from none)
+    keptViews: anew => { if (anew) keptForget(); return { ...keptDrawn }; },
     activity() { const a = activityNow(), s = scatActivity(); return { bench: a && a.text, scat: s && s.text, scatFrac: s ? s.frac : null }; },
     // (tests) a sweep's long render held: the limit lowered (none: put back), and whether it holds now with the frames drawn so far; the bars as drawn
     sweepHoldLimit(s) { setSweepHoldLimit(s); },

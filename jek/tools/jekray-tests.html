@@ -12902,6 +12902,34 @@ const TESTS = [
     },
   },
   {
+    name: 'A mount that stands still is put down as a picture of itself, as it is drawn to the eye, and drawn again when it, the view or the theme changes',
+    why: 'the Michelson in 2D, on a dark table and a light one: its picture as first drawn against the one with the mounts put down (the most any colour of any pixel differs, of 255, at most 4: see-through layers one on another each round by one when laid down in two goes). Then a mirror is moved, and the view: its pieces are drawn, not put down (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), cv = D.getElementById('bench'), out = {}, pick = v => D.querySelector('#themeMenu [data-theme="' + v + '"]').click();
+      const wait = ms => new Promise(r => setTimeout(r, ms)), drawnAt = () => { const k = J.keptViews(); return k.put + k.drawn; };
+      // (a picture asked for, and in: the count of bodies has gone up, and stands)
+      const redraw = async () => { const n = drawnAt(); J.redraw(); for (let i = 0; i < 200 && drawnAt() === n; i++) await wait(10); };
+      const shot = async () => { await redraw(); return cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; };
+      const most = (a, b) => { let m = 0; for (let i = 0; i < a.length; i++) { const d = Math.abs(a[i] - b[i]); if (d > m) m = d; } return m; };
+      const d = await (await fetch('/jek/tools/demos/michelson.jekray')).json();
+      try {
+        for (const theme of ['dark', 'light']) {
+          pick(theme); J.load(d); await J.settled(20000); J.setView({ scale: 2.3 });
+          // (once the bench has settled: drawn twice with none kept, the two are one picture)
+          let a, still = 999; for (let i = 0; i < 20 && still; i++) { J.keptViews(true); const x = await shot(); await wait(100); J.keptViews(true); a = await shot(); still = most(x, a); }
+          out.still = still; const n0 = J.keptViews().put; await shot(); await shot(); const b = await shot(), n1 = J.keptViews();
+          out[theme] = { most: most(a, b), first: n0, put: n1.put - n0, bodies: J.serialize().elements.filter(e => e.type === 'stl').length };
+        }
+        const M = J.serialize().elements.find(e => e.type === 'mirror'), was = J.keptViews();
+        J.set(M.name, { x: M.x + 1 }); await redraw(); const now = J.keptViews(); out.moved = now.drawn - was.drawn;
+        await wait(300); await redraw(); await redraw(); const p = J.keptViews(); J.setView({ scale: 2.4 }); for (let i = 0; i < 100 && J.keptViews().drawn === p.drawn; i++) await wait(5); const q = J.keptViews(); out.zoomed = [q.drawn - p.drawn, q.put - p.put];
+      } finally { pick('light'); }
+      const ok = out.still === 0 && ['dark', 'light'].every(k => out[k].most <= 4 && !out[k].first && out[k].put > out[k].bodies) && out.moved > 0 && out.zoomed[0] > 0 && out.zoomed[1] === 0;
+      if (!ok) console.log('kept views', JSON.stringify(out)); return ok ? 1 : 0;
+    },
+  },
+  {
     name: '3D that turns slowly at Fine is taken to Fast and says so, and its button puts Fine back for good; on a light table the field\u2019s key runs from pale to deep',
     why: 'forty frames of 20 ms leave Fine as it is; of 50 ms take it to Fast, with a message that says the light is the same and has Back to Fine, which is then the setting picked, kept in the browser. The key to the diffracted field in 3D darkens to its top on a light table, where cream was lost, and lightens on a dark one (1 when all hold)',
     want: 1, tol: 0, unit: '',

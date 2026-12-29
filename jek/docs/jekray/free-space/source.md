@@ -124,7 +124,7 @@ A source can be a launch from a single-mode fibre, given its core diameter and N
 
 ### Its body
 
-A source is drawn in 3D as a laser module, a tube 60 mm long and 11 mm across (wider for a beam over 8 mm) held in a V-clamp. The tube is solid: light that meets it stops there. For a source that light can pass, set its Body to **None**. The **Body** section of its panel gives it a laser's housing instead:
+A source is drawn in 3D as a laser module, a tube 60 mm long and 11 mm across (wider for a beam over 8 mm) held in a V-clamp. In its holder the tube is solid: light that meets it stops there. With no holder, or with its Body set to **None**, light goes past it. The **Body** section of its panel gives it a laser's housing instead:
 
 | Body | What it is | As it comes |
 |---|---|---|
@@ -136,7 +136,7 @@ Set its size, how high the beam leaves above its base, its colour, the lettering
 
 A housing is solid: it and its posts stop light that meets them, in the plane and at other heights. The light it gives is the same as with any other body.
 
-A source's body can also be a **Chip**, a die a millimetre deep with no holder (a VCSEL, an LED, a laser diode), or **None**, only its glowing face, for a source standing inside a device modelled round it (a phone's dot projector, a torch, a scanner). A chip and None stop no light but what comes straight back to where the light leaves, which ends there at any source.
+A source's body can also be a **Chip**, a die a millimetre deep with no holder (a VCSEL, an LED, a laser diode), or **None**, only its glowing face, for a source standing inside a device modelled round it (a phone's dot projector, a torch, a scanner). A chip, None and a module in no holder stop no light but what comes straight back to where the light leaves, which ends there at any source.
 
 ## Settings
 

@@ -16,7 +16,8 @@ export const LASER_BODIES = {
 const LASER_KEYS = ['bodyL', 'bodyW', 'bodyH', 'bodyB', 'bodyColour', 'bodyText', 'bodyWarn'];
 export const laserHoused = el => !!el && el.type === 'source' && !el.lamp && !el.mmw && Object.hasOwn(LASER_BODIES, el.body || '');
 /* the plain laser module, a source's body when none is chosen: 60 mm long and 11 across (as the common tube modules are),
-   or wide enough for a beam wider than 8. A closed metal cylinder, held in a V-clamp: as solid to light as a housing is */
+   or wide enough for a beam wider than 8. A closed metal cylinder: standing in its holder it is as solid
+   to light as a housing is (core/rotator-housing.js laserHousingParts) */
 export const laserModule = el => (!!el && el.type === 'source' && !el.lamp && !el.mmw && !el.body ? { L: 60, hw: Math.max(el.width / 2 + 1.5, 5.5) } : null);
 /* the housing's settings as kept: a size left out is its kind's own; the beam leaves between its underside and its top */
 export function laserNorm(e) {

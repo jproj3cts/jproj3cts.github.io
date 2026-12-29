@@ -35,13 +35,19 @@ export function rotatorHousingParts(doc) {
   }
   return out;
 }
-/* a laser's housing and the posts under it, or its plain module (core/laser-housing.js), one opaque solid for the trace, met
-   in the same way */
+/* a laser's housing and the posts under it (core/laser-housing.js), one opaque solid for the trace, met in the same way. A
+   plain module too where it stands in its holder, whose clamp is solid already. One in no holder is where light starts and
+   no more: a bench sketched without mounts may have it inside a cavity, or against another part. */
 const lasers = new Map();
 export function laserHousingParts(doc) {
-  const out = [];
+  const out = []; let held = null;
   for (const el of doc.elements || []) {
-    const own = laserHoused(el); if (!own && !laserModule(el)) continue;
+    const own = laserHoused(el);
+    if (!own) {
+      if (!el.group || !laserModule(el)) continue;
+      if (!held) held = new Set(doc.elements.filter(e => e.stock && e.group).map(e => e.bench + '|' + e.group));
+      if (!held.has(el.bench + '|' + el.group)) continue;
+    }
     const z = el.z !== undefined ? el.z : 75, k = JSON.stringify([el.body, el.bodyL, el.bodyW, el.bodyH, el.bodyB, el.width, z, !!(el.tip || el.roll)]);
     let M = lasers.get(k);
     if (!M) {

@@ -145,8 +145,6 @@ would open a new tab beside the bench they are meant for.
 
 - The levitated trap's sweep takes well over a minute to start on a four-core machine (29 Dec 2026): its field's 24 steps are done in 44 s, then its particles' scattering is
   solved a step at a time on one worker (`SCW` in `ui/scatter.js`), which builds a step's answer from the ones before it. More workers would each need a share of steps that lie together.
-- JEKray's browser check 'In Slow motion a zoom draws the moment on show…' (TB-56) failed once on GitHub (2070cecc, 29 Dec 2026): 25 pictures and 18 traces in its 2 s, where it wants half as many
-  pictures again as traces. A machine that draws 12 pictures a second hardly draws one between two of the drives' steps, so it cannot tell there; it needs a measure that a slow machine can meet.
 - JEKray's browser check 'A field left before it is done is let go…' failed twice on GitHub, two ways (899f24e0: the box “This field will take about…” not up within its fifth look;
   d02bd997, 29 Dec 2026: the light's buttons were not on the framed page, which are made at the bench's first drawing). Opened 200 times here on crowded machines, the page
   always drew. The heavy group 'The 2D field on the graphics card' runs beside it there: whether that keeps the frame from drawing is still to be tried.

@@ -9,7 +9,7 @@ import { grinDesign } from '../core/grin.js';
 import { VOL_ROWS, BEAM_Z, Z_MAX } from '../core/constants.js';
 import { clamp } from '../../../shared/core/limits.js';
 import { TEST_MODE } from '../../../shared/core/runtime.js';
-import { SWEEP_STEPS_MAX } from '../state/params.js';
+import { SWEEP_STEPS_MAX, getPath, setParam } from '../state/params.js';
 import { fmtIrr, fmtLine } from '../core/format.js';
 import { MOD_COLOURS } from '../core/modulators.js';
 import { m2Of } from '../core/pulses.js';
@@ -556,7 +556,7 @@ export const V3D = (() => {
       if (t === undefined) { W.of.set(o.id, t = twinOf(o)); if (t) W.sc.add(t); }
       if (t) { t.visible = o.visible; t.matrix.multiplyMatrices(W.flip, o.matrixWorld); t.matrixWorldNeedsUpdate = true; }
     } }
-    for (const id of gone) { const t = W.of.get(id); W.of.delete(id); if (t) { W.sc.remove(t); t.material.dispose(); if (t.userData.own) t.geometry.dispose(); } }
+    for (const id of gone) { const t = W.of.get(id); W.of.delete(id); if (t) { W.sc.remove(t); t.material.dispose(); t.geometry.dispose(); } }
     return W;
   }
   /* a drawing onto a picture of its own, the view's own settings put back after it */
@@ -572,7 +572,7 @@ export const V3D = (() => {
   const FULL_VS = 'varying vec2 u; void main() { u = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }', LIT_Z = 260;
   function litTable() {
     if (!R.boardBox || R.litKey === R.partsKey) return;
-    R.litKey = R.partsKey;
+    R.litKey = R.partsKey; R.shades = (R.shades || 0) + 1;
     const b = R.boardBox, w = b.max.x - b.min.x, h = b.max.y - b.min.y, { high: N, soft: M, lines, steps } = GFX[gfx], seen = !!(GFX[gfx].space || GFX[gfx].mirror);            // (M: its picture's own size; the heights it is worked out from are finer)
     if (!R.lit) {
       const rt = (type, n = N) => new T.WebGLRenderTarget(n, n, { type, minFilter: T.LinearFilter, magFilter: T.LinearFilter });
@@ -1074,7 +1074,16 @@ export const V3D = (() => {
      part moved or turned keeps its model and is only put in its new place (a screen showing its
      pattern on its face is made again each time, its picture changing with the light) */
   const POSE = new Set(['x', 'y', 'z', 'angle', 'tip', 'roll', 'name', 'label', 'sweeps', 'hide3d', 'locked', 'group']);
-  const shapeKey = el => { if (el.type === 'screen' && el.faceMap) return null; const o = {}; for (const k in el) if (!POSE.has(k)) o[k] = el[k]; return JSON.stringify(o) + (el.type === 'elec' && el.kind === 'node' ? '|' + teeOf(el, wiresShown()).side : '') + (el.mmw && el.type === 'detector' ? '|' + hornLam(el) : '') + ((el.type === 'detector' && !el.mmw) || laserHoused(el) ? '|z' + zOf(el) + (el.tip || el.roll ? 't' : '') : '') + (netStyle(el) === 'tube' ? '|' + (project.fibres || []).filter(F => F.a[0] === el.id || F.b[0] === el.id).map(F => (F.a[0] === el.id ? F.a[1] : F.b[1])).sort().join() : '') + (netStyle(el) === 'case' ? '|' + netLook(el)[0] : ''); };   // (an instrument's front as it is now: its menu, what is typed, a screen held)   // (a fused coupler caps the ports nothing is joined to)   // a receiving horn is built for the bench's frequency
+  /* the settings of a part that nothing of its model shows, by its type (each checked in the browser suite, from the model itself: modelPrint): swept, it is
+     not made again, with every shadow it casts, at each step. A bare laser module has its wavelength printed on it, in whole nm */
+  const DETECTS = ['resp', 'gain', 'bandwidth', 'dark', 'ampNoise', 'vmax', 'demodF', 'demodPhase'];
+  const UNSEEN = Object.fromEntries(Object.entries({ source: ['polAngle', 'coh', 'splitPhase', 'splitPath', 'bw', 'm2', 'tau', 'rep', 'gdd0', 'power', 'divergence'], mirror: ['gdd'], gain: ['g0', 'isat'], nlc: ['temp', 'period'], cell: ['temp', 'bField'],
+    isolator: ['axis', 'extinction'], eom: ['fm', 'beta', 'bias', 'loss', 'vpi'], detector: DETECTS, cube: ['reflectS', 'reflectP'] }).map(([k, v]) => [k, new Set(v)]));
+  // (a beam's width follows its waist and wavelength, a little at each step: its window is as wide to a micron. And a holder's piece is its mesh: what the
+  // holder was made for, its key, is another at each step of a sweep of anything its optic has)
+  const seenAs = (el, k) => el.type === 'source' && !el.mmw && k === 'wavelength' ? Math.round(el[k]) : el.type === 'source' && k === 'width' ? +(+el[k]).toFixed(3) : k === 'stock' && el.stock ? { ...el.stock, key: 0 } : el[k];
+  const shapeText = el => { const o = {}, un = UNSEEN[el.type]; for (const k in el) if (!POSE.has(k) && !(un && un.has(k))) o[k] = seenAs(el, k); return JSON.stringify(o); };
+  const shapeKey = el => { if (el.type === 'screen' && el.faceMap) return null; return shapeText(el) + (el.type === 'elec' && el.kind === 'node' ? '|' + teeOf(el, wiresShown()).side : '') + (el.mmw && el.type === 'detector' ? '|' + hornLam(el) : '') + ((el.type === 'detector' && !el.mmw) || laserHoused(el) ? '|z' + zOf(el) + (el.tip || el.roll ? 't' : '') : '') + (netStyle(el) === 'tube' ? '|' + (project.fibres || []).filter(F => F.a[0] === el.id || F.b[0] === el.id).map(F => (F.a[0] === el.id ? F.a[1] : F.b[1])).sort().join() : '') + (netStyle(el) === 'case' ? '|' + netLook(el)[0] : ''); };   // (an instrument's front as it is now: its menu, what is typed, a screen held)   // (a fused coupler caps the ports nothing is joined to)   // a receiving horn is built for the bench's frequency
   const disposeAll = g => { for (const o of [...g.children]) { g.remove(o); o.traverse(x => { if (x.geometry) x.geometry.dispose(); if (x.userData.texs) for (const t of x.userData.texs) { phosphorForget(t); t.dispose(); } const ms = Array.isArray(x.material) ? x.material : x.material ? [x.material] : []; for (const m of ms) if (m.map) m.map.dispose(); }); } };
   const col = c => new T.Color(c);
   /* In the Light theme the parts are seen as in a bright lab: a black-anodised housing (a laser, a photodiode, a
@@ -3569,7 +3578,7 @@ export const V3D = (() => {
     // (a model that cannot be made is left out, the rest of the bench drawn; it is said, or it only looks missing)
     const F = R.unmade || (R.unmade = new Map());
     try { p = part(el); if (p) glassShine(p); F.delete(el.id); } catch (e) { p = null; if (F.get(el.id) !== e.message) { F.set(el.id, e.message); console.warn('JEKray 3D: no model for ' + el.name + ': ' + e.message); } }
-    if (p) parts.set(el.id, { k, obj: p });
+    if (p) { parts.set(el.id, { k, obj: p }); if (k === null) p.userData.shade = el.id + '|' + shapeText(el) + benchLight(); }      // (a screen painted with its pattern, made again at each step: its shadow is its shape's)
     return p;
   }
   const LIGHT_KEEP = 256;                                 // a sweep's steps' light kept built (each a few meshes and textures)
@@ -3713,10 +3722,28 @@ export const V3D = (() => {
     // shadows drawn again only when what casts them moved or changed (a sweep's step that changes a value and not the
     // scene leaves them: drawing them every step cost an orbit half its frames)
     // (the table's soft shadows by the parts and wires alone, which are all they are made from: light that plays leaves them)
-    const placed = L => L.map(o => o.id + ':' + o.position.toArray().join(',') + ':' + o.rotation.toArray().slice(0, 3).join(',')).join();
-    R.partsKey = placed([...G.parts.children, ...G.wires.children]) + '|' + R.boardKey + '|' + [c.x, c.y, rad].join();
-    const shk = placed(G.light.children.filter(o => o.castShadow)) + '|' + R.partsKey;
-    if (shk !== R.shadowKey) { R.shadowKey = shk; R.gl.shadowMap.needsUpdate = true; }
+    const about = [c.x, c.y, rad], solid = [...G.parts.children, ...G.wires.children], lit = G.light.children.filter(o => o.castShadow);
+    G.wires.updateMatrixWorld(true); G.light.updateMatrixWorld();
+    if (!stoodStill('parts', solid, about, R.boardKey)) R.partsKey = (R.partsKey || 0) + 1;
+    if (!stoodStill('light', lit, [], R.partsKey)) R.gl.shadowMap.needsUpdate = true;
+  }
+  /* Whether what casts the shadows stands as it did when they were last drawn (which: parts or light; about: the sun's place over them; or: whatever else they
+     go by). A part that has moved less than SHADE_MM, a mirror pushed by part of a wavelength, casts the very shadow it did: the table's are worked out from
+     heights a millimetre or so apart, and working them out again at every step of such a sweep was most of a small graphics chip's time. Judged against where
+     each stood when they were drawn, not at the last step, so a slow drift is followed. */
+  const SHADE_MM = 0.02;
+  function stoodStill(which, L, about, or) {
+    const S = R.stood || (R.stood = {}), was = S[which];
+    const near = (a, b, i, r) => Math.abs(a[i] - b[i]) * r < SHADE_MM;
+    const at = L.map(o => {
+      let r = o.userData.shadeR;
+      if (r === undefined) { const b = new T.Box3().setFromObject(o); r = o.userData.shadeR = b.isEmpty() ? 1 : b.getSize(new T.Vector3()).length(); }
+      return { k: o.userData.shade || o.id, m: o.matrixWorld.elements.slice(), r };
+    });
+    if (was && was.or === or && was.at.length === at.length && was.about.every((v, i) => Math.abs(v - about[i]) < SHADE_MM)
+      && at.every((q, i) => { const w = was.at[i]; if (w.k !== q.k) return false; for (let j = 0; j < 15; j++) if (!near(q.m, w.m, j, j < 12 ? q.r : 1)) return false; return true; })) return true;
+    S[which] = { at, about, or };
+    return false;
   }
   /* the light: rays as lines, Gaussian beams as tubes as wide as the beam both ways */
   /* a stretch from (x0, y0) to (x1, y1) cut to the board: [t0, t1] of it, or null */
@@ -5667,7 +5694,31 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
         const g = R.gl.getContext(), e = g.getExtension('WEBGL_debug_renderer_info'), z = R.volRT;
         return { ...L, at: [gfx, g.drawingBufferWidth, g.drawingBufferHeight, z ? z.width + 'x' + z.height : '', String(g.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : g.RENDERER))].join(' ') };
       },
-      builds: () => R ? { builds: R.builds || 0, lightBuilt: R.lightBuilt || 0, lightReused: R.lightReused || 0, bends: R.bendsMade || 0, programs: ((R.gl.info && R.gl.info.programs) || []).length, geometries: R.gl.info.memory.geometries, textures: R.gl.info.memory.textures } : null,
+      /* a part's model made afresh with settings changed for it (sets: [path, value]), as one number: every point, normal and colour of it, where
+         each piece stands, what it is made of and what is painted on it. (Two that differ in nothing seen are the same) */
+      unseen: () => Object.fromEntries(Object.entries(UNSEEN).map(([k, v]) => [k, [...v]])),
+      modelPrint(id, sets = []) {
+        const el = getEl(id), was = sets.map(([p]) => getPath(el, p)); if (!R) return null;
+        let h1 = 2166136261; const mix = v => { h1 = Math.imul(h1 ^ v, 16777619); }, str = t => { for (let i = 0; i < t.length; i++) mix(t.charCodeAt(i)); };
+        const F = new Float32Array(1), I = new Int32Array(F.buffer), num = v => { F[0] = v; mix(I[0]); };
+        try {
+          for (const [p, v] of sets) setParam(el, p, v);
+          const g = part(el); if (!g) return 0;
+          g.updateMatrixWorld(true);
+          g.traverse(o => {
+            str(o.type); o.matrixWorld.elements.forEach(num); mix(+o.visible);
+            if (o.geometry) { for (const k in o.geometry.attributes) { str(k); for (const v of o.geometry.attributes[k].array) num(v); } if (o.geometry.index) for (const v of o.geometry.index.array) mix(v); }
+            for (const m of [].concat(o.material || [])) {
+              str(m.type); for (const k in m) { const v = m[k]; if (k === 'id' || k === 'version' || k === '_listeners') continue; if (typeof v === 'number') num(v); else if (typeof v === 'boolean') mix(+v); else if (v && v.isColor) v.toArray().forEach(num); }
+              for (const [k, u] of Object.entries(m.uniforms || {})) { str(k); const v = u.value; if (typeof v === 'number') num(v); else if (v && v.toArray && !v.isTexture) v.toArray().forEach(num); else if (Array.isArray(v)) str(JSON.stringify(v)); }
+              for (const k of ['map', 'normalMap', 'emissiveMap']) if (m[k] && m[k].image && m[k].image.toDataURL) str(m[k].image.toDataURL());
+            }
+          });
+          disposeObj(g);
+          return h1 >>> 0;
+        } finally { sets.forEach(([p], k) => setParam(el, p, was[k])); }
+      },
+      builds: () => R ? { builds: R.builds || 0, shades: R.shades || 0, lightBuilt: R.lightBuilt || 0, lightReused: R.lightReused || 0, bends: R.bendsMade || 0, programs: ((R.gl.info && R.gl.info.programs) || []).length, geometries: R.gl.info.memory.geometries, textures: R.gl.info.memory.textures } : null,
       // each fibre's tube as drawn: the box round it on the bench (mm), by the fibre's id
       fibreBoxes() { if (!R) return null; sync(); const out = {}; for (const [id, c] of R.wireCache || []) { const g = c.obj.geometry; g.computeBoundingBox(); const b = g.boundingBox; out[id] = [b.min.x, b.min.y, b.max.x, b.max.y].map(v => +v.toFixed(3)); } return out; },
       // a particle's scattered field as drawn (scatVolMeshes): its volumes; and what one frame takes, the GPU's work finished (ms)

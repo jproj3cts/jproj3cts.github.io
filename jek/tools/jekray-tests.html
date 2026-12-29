@@ -23562,9 +23562,10 @@ const TESTS = [
       const p = await (await fetch('jekray/test/usersim/files/driven-24.jekray')).json(); J.load(p); await J.settled(40000);
       const see = v => D.querySelector('.rt-viewswitch [data-view="' + v + '"]').click(), cv = D.getElementById('bench');
       const over = async (ms, go) => { const a = J.work(), t = W.performance.now(); let i = 0; while (W.performance.now() - t < ms) { if (go) go(i++); await raf(); } const z = J.work(); return { pictures: z.pictures - a.pictures, traces: z.traces - a.traces }; };
-      see('slow'); await wait(800);
+      const pace = v => { const q = D.querySelector('select[aria-label="How long a cycle takes in Slow motion"]'), w = q.value; q.value = v; q.dispatchEvent(new W.Event('change')); return w; };
+      see('slow'); const paced = pace('8'); await wait(800);         // (8 s a cycle: its steps far enough apart that a slow machine draws between them)
       const b = cv.getBoundingClientRect(), zoom = i => cv.dispatchEvent(new W.WheelEvent('wheel', { deltaY: i % 8 < 4 ? -20 : 20, bubbles: true, cancelable: true, clientX: b.left + b.width / 2, clientY: b.top + b.height / 2 }));
-      const Z = await over(2000, zoom);
+      const Z = await over(2000, zoom); pace(paced);
       see('steady'); await J.settled(40000);
       const q = await (await fetch('jekray/test/usersim/files/modulated-beam.jekray')).json(), m = q.elements.find(e => e.type === 'eom');
       m.sweeps = { x: { min: m.x - 2, max: m.x + 2, freq: 2, phase: 0, wave: 'sine' } }; J.load(q); await J.settled(40000);
@@ -23574,6 +23575,35 @@ const TESTS = [
       console.log('zoom in Slow motion ' + JSON.stringify({ Z, S, places: places.size, moves }));
       return ok ? 1 : 0;
     }, { width: 640, height: 400 }),         // (a small window: a slow machine draws it more often than the drives step)
+  },
+  {
+    name: 'In 3D a sweep of what is not seen on a part makes no model and no shadow again, and one that moves a part makes its shadows again',
+    why: 'turning the 3D view while a laser’s wavelength was swept redrew every shadow on the table at each step: the laser and its holder were made again, as were the crystal’s for its temperature, and a mirror pushed half a wavelength counted as moved. The settings said to be unseen are tried one by one on the model itself (its points, colours and lettering), and seen ones too; then the shadows are counted over steps of a wavelength, of a tenth of a micron and of 5 mm. 1 when all hold.',
+    want: 1, tol: 0, unit: '',
+    run: () => asReader(async ({ J, wait }) => {
+      const V = J.view3d, wrong = [];
+      const get = async n => (await (await fetch('demos/' + n + '.jekray')).json());
+      await V.set(true); const tried = new Set(), un = V.unseen();
+      for (const n of ['faraday-filter', 'frequency-doubling', 'saturated-absorption', 'optical-isolator', 'laser-threshold', 'michelson', 'pdh-lock', 'fabry-perot']) {
+        J.load(await get(n)); await wait(50);
+        for (const e of J.project().elements) {
+          if (!un[e.type] || e.mmw || tried.has(e.type + (e.body || ''))) continue;
+          const a = V.modelPrint(e.id); if (!a) continue; tried.add(e.type + (e.body || ''));
+          for (const k of un[e.type]) if (typeof e[k] === 'number') for (const v of [e[k] * 1.01 + 0.01, e[k] * 1.5 + 1, e[k] * 0.5]) if (V.modelPrint(e.id, [[k, v]]) !== a) { wrong.push(e.type + '.' + k + ' shows'); break; }
+          const seen = { source: 'width', nlc: 'nlLen', cell: 'cellLen', isolator: 'length', gain: 'length', eom: 'length', detector: 'length', cube: 'size', mirror: 'length' }[e.type];
+          if (V.modelPrint(e.id, [[seen, e[seen] * 1.3 + 1]]) === a) wrong.push(e.type + '.' + seen + ' does not');
+        }
+      }
+      const missed = Object.keys(un).filter(k => ![...tried].some(q => q.startsWith(k)));
+      J.load(await get('faraday-filter')); await V.set(true); await J.settled(20000); await wait(1200);
+      const L = J.project().elements.find(e => e.type === 'source'), P = J.project().elements.find(e => e.type === 'polariser') || J.project().elements.find(e => e.type === 'lens');
+      const over = async (id, k, d) => { const b = V.builds(); for (let i = 1; i <= 4; i++) { const e = J.project().elements.find(q => q.id === id); J.set(e.name, { [k]: e[k] + d }); await wait(120); } const c = V.builds(); return { shades: c.shades - b.shades, builds: c.builds - b.builds }; };
+      await over(L.id, 'wavelength', 0.001); await over(P.id, 'x', 0.0001);     // (a setting first written by a script tidies its part once)
+      const nm = await over(L.id, 'wavelength', 0.002), tiny = await over(P.id, 'x', 0.0001), far = await over(P.id, 'x', 5);
+      const ok = !wrong.length && !missed.length && nm.shades === 0 && nm.builds > 0 && tiny.shades === 0 && tiny.builds > 0 && far.shades >= 4;
+      if (!ok) console.log('unseen in 3D: ' + JSON.stringify({ wrong, missed, nm, tiny, far }));
+      return ok ? 1 : 0;
+    }),
   },
   {
     name: 'A cycle in the diffracted field plays on more steps once its first are in, each as a fresh run gives it, and no more are worked out after Pause',

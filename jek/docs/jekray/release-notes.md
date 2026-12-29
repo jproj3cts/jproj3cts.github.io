@@ -16,7 +16,7 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <div class="dx-release">
 <div class="dx-version"><h3 id="version-11">Version 1.1</h3><span>12 October 2026</span></div>
 <details>
-<summary>3D benches, STL models and data export <small>634 changes</small></summary>
+<summary>3D benches, STL models and data export <small>635 changes</small></summary>
 <details>
 <summary>Version highlights</summary>
 <ul>
@@ -31,6 +31,7 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 </ul>
 </details>
 <ul>
+<li>The <b>3D view turns as smoothly while a sweep plays</b> as when nothing does, with the same detail. Every shadow on the table was worked out again at each step, and the models of the laser or crystal being swept made again with their mounts, even when nothing to be seen had changed.</li>
 <li>A sweep or a drive that plays with the <b>diffracted field</b> on show grows smoother as it plays. It starts on 24 steps a cycle, then the steps between are worked out in the same detail and added, up to 20 or more a second. The bar at the bottom left says how far that is, and it stops when you pause. A sweep given its own Steps keeps to them.</li>
 <li>The <b>laser lock</b> example, and any bench whose drives play with the diffracted field on show, is no longer traced again at every step once its cycle has been round.</li>
 <li>A <b>picture or figure</b> exported while the diffracted field is still being worked out waits for it, and says so, with a button to save it as it is. It came out with plain beams in place of the field. The light in a picture of the whole bench is drawn at the picture’s own size, where it could be a stretched copy of the screen’s.</li>
@@ -50,11 +51,11 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <li>New <b>aspheres, diffractive lenses, prisms and gratings</b> start at 1″, as the other optics do. Isolators, Faraday rotators, choppers and laser crystals start nearer the size of real ones, and a rotator’s housing has a length of its own.</li>
 <li>A part put on the bench <b>settles into place</b>, and the panels and the Sweeps slide in and out. None of it moves if your computer is set to reduce motion.</li>
 <li>The 3D view’s <b>cube</b> takes the theme’s colours, can be dragged to turn the view, and has arrows for 15° at a time and a home button.</li>
-<li><b>Mirrors in 3D</b> look like polished metal, in the colour of their own metal, and clear glass is clearer. Coated and dichroic mirrors keep their coatings’ colours.</li>
 </ul>
 <details>
-<summary>Earlier changes <small>614</small></summary>
+<summary>Earlier changes <small>615</small></summary>
 <ul>
+<li><b>Mirrors in 3D</b> look like polished metal, in the colour of their own metal, and clear glass is clearer. Coated and dichroic mirrors keep their coatings’ colours.</li>
 <li>The <b>parts bar</b> has one set of drawn icons, the light in each in its palette’s colour, and the page’s own colours are quieter, so that the light on the bench stands out.</li>
 <li>Less text on the screen: a reading given in words is cut short, with an <b>i</b> for the rest; the Bench panel’s note is under <b>About these figures</b>; the 3D mouse help goes for good once you have turned the view (Help › Keyboard and mouse shortcuts has it).</li>
 <li>A tab on the bench’s bottom edge brings the <b>Sweeps</b> out and puts them away, as the one on its left does the Bench panel. The bench keeps its zoom.</li>

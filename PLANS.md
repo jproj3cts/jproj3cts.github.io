@@ -18,6 +18,9 @@ How to keep it:
 - **Green PDH example for the Reddit post** (owner, 28 Dec 2026; branch `claude/green-pdh-example`, ready, waiting for "push main").
   `demos/green-pdh-lock.jekray`: 1064 nm doubled in PPKTP, the green locked to a cavity by a servo on the laser's tuning
   (the end mirror's piezo was tried: the loop runs out of its 400 traces before it settles). First card in the JEKray page's examples.
+  Not on mounts yet: with stock holders on every part its lock solves in 335 s headless against 31 s bare (minutes in the
+  browser), so it ships bare until the owner decides; its gallery picture is still the 2D one.
+  Same branch: the site's JEKray pictures, the trailer and the share picture redone in the new 3D look (owner, 29 Dec 2026).
 - **The 3D look, what is left** (owner, 28 Dec 2026; for the next QA campaign). The look itself is on main. Left: Fast, Fine and Finest
   timed on heavy benches with a real graphics card; the examples gone through in 3D in both themes; closer gallery pictures for
   Fox–Li, Young's slits and Poisson's spot; mounts for the radio examples (the stock ones stop short of 100 to 200 mm optics and horns);

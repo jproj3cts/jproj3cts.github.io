@@ -23733,8 +23733,13 @@ const TESTS = [
         { type: 'source', id: 'S', name: 'Laser', x: -60, y: 0, angle: 0, wavelength: 1064, power: 100, gauss: true, w0: 0.4, popModel: '2d', popN: 512, popSet: true }, ...[0, 1, 2, 3, 4, 5].map(lens)] });
       let calm = false; J.settled(60000).then(() => { calm = true; });
       const one = await watch(() => calm), up = pct(one);
-      J.byName('Lens 0').sweeps = { y: { min: -0.2, max: 0.2, freq: 0.5, phase: 0, wave: 'triangle', steps: 24 } }; J.sweepPlay('Lens 0', 'y');
-      const many = await watch(() => /step ([2-9]|\d\d) of/.test(bar())), first = many.filter(t => /step 1 of 24/.test(t)); J.sweepPause();
+      // (a first step done before the bar is up, 250 ms on, has no segments left to count, and the bar begins at its 4%: the field is then made four times the work, once)
+      let many = [], first = [];
+      for (const N of [512, 1024]) {
+        J.byName('Laser').popN = N; J.byName('Lens 0').sweeps = { y: { min: -0.2, max: 0.2, freq: 0.5, phase: 0, wave: 'triangle', steps: 24 } }; J.trace(); J.sweepPlay('Lens 0', 'y');
+        many = await watch(() => /step ([2-9]|\d\d) of/.test(bar())); first = many.filter(t => /step 1 of 24/.test(t)); J.sweepPause();
+        if (first.length && !(pct(first)[0] >= 4 && !counts(first).length)) break;
+      }
       const ok = counts(one).length >= 2 && up.length >= 2 && up.every((v, i) => !i || v >= up[i - 1]) && counts(first).length >= 1 && !first.some(t => /step 1 of 24 0%/.test(t));
       if (!ok) console.warn('the bar: one field: ' + JSON.stringify(one) + '; a sweep: ' + JSON.stringify(many));
       return ok ? 1 : 0;

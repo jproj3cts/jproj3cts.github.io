@@ -188,9 +188,8 @@ would open a new tab beside the bench they are meant for.
 - **API tests over their 5 s on a slow CI machine** (28 Dec 2026): `links.test.js` twice, `isolation.test.js` once (main, 9150b2b9), each under 1 s as a rule; they pass
   when run again.
 - **Flaky browser checks** (passed on rerun, never reproduced locally):
-  - "While the optimiser, a sensitivity run or the trials work…" (GitHub, 27 Dec 2026) and "The bench’s bar counts a heavy field’s beam segments…"
-    (GitHub, the same day, twice, once on main e0e8eb77): each looks at work while it goes on, and a quick machine may be done too soon. Not proved: they
-    now log what they saw.
+  - "While the optimiser, a sensitivity run or the trials work…" (GitHub, 27 Dec 2026): it looks at work while it goes on, and a quick machine may be done too
+    soon. Not proved: it now logs what it saw. ("The bench’s bar counts a heavy field’s beam segments…" was that, proved by its log on 29 Dec 2026 and mended.)
   - "Going to 3D and back while a sweep’s field renders keeps the steps finished for each view" (Sweep store): once in a full
     local run, 27 Dec 2026; passed alone, in its group and on GitHub.
   - On `claude/qa-jekcad`, which does not change JEKray, its CI browser suite failed on one check, a different one each time (24 Dec 2026):

@@ -129,7 +129,8 @@ import {
   placeDesignFile, setOpticTabs, wireOptic
 } from '../io/designs.js';
 import { setQuoting, wireCart } from '../io/order.js';
-import { APP_VERSION, EXAMPLES, hideWelcome, showWelcome, wireNews } from './news.js';
+import { APP_VERSION, EXAMPLES, wireNews } from './news.js';
+import { firstVisit, hideWelcome, openWelcome } from './welcome.js';
 import { scriptCalls } from './script-calls.js';
 import { runScript, scriptRunning, stopScript, wireScripts } from './scripts.js';
 import { exportData, exportEverything, plotsData, wireDataExport } from '../io/data-export.js';
@@ -222,7 +223,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
   // a designer or JEKrf with nothing kept: no example bench, an empty one (a designer's new design: opticShow, below)
   if (PAGE_MODE !== 'ray' && !restored && !blankFirst) { project.elements = []; project.suppressed = []; project.parked = []; project.fibres = []; project.assemblies = []; project.name = DESIGNER ? 'New design' : 'Untitled bench'; }
   nameInput.value = project.name;
-  if (blankFirst) benchOpening(shared || short ? 'Opening the shared bench\u2026' : 'Opening the bench\u2026', true);
+  if (blankFirst) benchOpening(shared || short ? 'Opening the shared bench\u2026' : 'Opening the bench\u2026', !restored);
   renderBenchTabs();
   if (EMBED) embedMode();
   if (shared || short) {
@@ -240,7 +241,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     goal('landing');
     setTimeout(() => openDemo('michelson').then(() => playAll()), 300);
   }
-  else if (!restored && PAGE_MODE === 'ray' && !TEST_MODE && !EMBED && !/[#?&](demo=|tour=|examples|pro\b|ex=|place-optic)/.test(location.hash + '&' + location.search)) setTimeout(showWelcome, 400);
+  else if (!restored && PAGE_MODE === 'ray' && !TEST_MODE && !EMBED && !/[#?&](demo=|tour=|examples|pro\b|ex=|place-optic)/.test(location.hash + '&' + location.search) && firstVisit()) openWelcome();
   // the Optics designer: its design open, the page its workspace; a bench: its designs in the cloud that moved on, offered
   if (DESIGNER) opticShow();
   else if (restored && accountsOn()) whenAccount(() => setTimeout(opticOffers, 2500));

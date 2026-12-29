@@ -114,6 +114,8 @@
 
   <iframe class="tt-rig" id="rig" src="/jek/tools/jekray.html#test" title="Test rig"></iframe>
   <script>
+/* (the checks that open the page as a reader has it want the bench they load, not the first visit's: 'A first visit opens' has that) */
+try { localStorage.setItem('jek-raytracer-welcomed', '1'); } catch (err) { /* private browsing */ }
     // ?dev=1: the suite against the modules loaded directly (jekray-dev.html) instead of the built page
     if (/[?&]dev=1/.test(location.search)) document.getElementById('rig').src = '/jek/tools/jekray-dev.html#test';
   </script>
@@ -25126,6 +25128,38 @@ const TESTS = [
         console.log('accuracy jobs', JSON.stringify({ before, after }));
         return after.filter(j => j[1] !== 'draft').length;
       } finally { f.remove(); }
+    },
+  },
+  {
+    name: 'A first visit opens on the laser scanner at work, in 3D and playing, with one line under it; a bench opened meanwhile stays; Start my own bench empties it',
+    why: 'the page as a new reader has it (no welcome seen, no bench kept), 1200 × 720 px, in a frame of its own: the scanner is on the bench, in 3D, its mirror swinging, the Bench panel folded, nothing kept of it or of the bench under it, and nothing reported as amiss; the line says so and offers more examples and a bench of one’s own, which empties the bench, brings the panel back and is not a first visit again; opened again as the example it is, it reports nothing amiss (a lens and its own mount were said to sit at the same place). A second frame, a bench opened in it before the scanner has come: that bench, no line, 2D (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async () => {
+      const dev = /[?&]dev=1/.test(location.search), wait = ms => new Promise(r => setTimeout(r, ms)), out = {}, KEYS = ['jek-raytracer-welcomed', 'jek-raytracer-session-v1', 'jek-raytracer-snapshots'], was = KEYS.map(k => localStorage.getItem(k)), clear = () => KEYS.forEach(k => localStorage.removeItem(k));
+      const open = async () => {
+        const f = document.createElement('iframe'); f.style.cssText = 'position:absolute;left:-5000px;top:0;width:1200px;height:720px;border:0'; f.src = '/jek/tools/' + (dev ? 'jekray-dev.html' : 'jekray.html') + '?probe=first';
+        document.body.append(f); return f;
+      }, till = async (ok, ms) => { for (const t0 = performance.now(); performance.now() - t0 < ms;) { if (ok()) return true; await wait(20); } return false; };
+      let f, g;
+      try {
+        clear(); f = await open(); const W = f.contentWindow, $ = id => W.document.getElementById(id), scan = () => (W.JEKray.project().elements.find(e => e.id === 'scan') || {}).angle;
+        out.there = await till(() => W.JEKray && $('welcome') && W.JEKray.project().name === 'Laser scanner', 20000);
+        out.three = await till(() => W.JEKray.view3d.on(), 40000);
+        const a = scan(); out.moves = await till(() => Math.abs(scan() - a) > 0.05, 8000);
+        out.line = /This laser scanner is live/.test($('welcome').textContent) && $('welcome').querySelectorAll('.rt-btn').length === 2;
+        out.folded = $('btnSideTab').getAttribute('aria-pressed') === 'false'; out.kept = KEYS.every(k => localStorage.getItem(k) === null); out.quiet = !W.document.querySelector('dialog[open]');
+        $('welcome').querySelector('.rt-btn.primary').click(); await wait(300);
+        out.own = W.JEKray.project().elements.length === 0 && !$('welcome') && $('btnSideTab').getAttribute('aria-pressed') === 'true' && localStorage.getItem(KEYS[0]) === '1';
+        // (opened as the example it is, its lens in its mount: nothing amiss to report)
+        W.location.hash = '#demo=laser-scanner'; await till(() => W.JEKray.project().name === 'Laser scanner', 10000); await wait(300);
+        out.example = W.JEKray.project().elements.length === 29 && !W.document.querySelector('dialog[open]');
+        f.remove(); f = null; await wait(200); clear();
+        g = await open(); const V = g.contentWindow;
+        await till(() => V.JEKray && V.JEKray.load && V.JEKray.project() && V.document.getElementById('bench'), 20000);
+        V.JEKray.load({ format: 'jekray', version: 1, name: 'Mine', elements: [{ type: 'source', id: 'S', name: 'Laser', x: 0, y: 0, angle: 0, wavelength: 633 }] }); await wait(2500);
+        out.mine = V.JEKray.project().name === 'Mine' && V.JEKray.project().elements.length === 1 && !V.JEKray.view3d.on();
+      } finally { for (const q of [f, g]) if (q) q.remove(); await wait(100); KEYS.forEach((k, i) => (was[i] === null ? localStorage.removeItem(k) : localStorage.setItem(k, was[i]))); }
+      const ok = Object.values(out).every(Boolean); if (!ok) console.log('first visit', JSON.stringify(out)); return ok ? 1 : 0;
     },
   },
   {

@@ -40,7 +40,7 @@ import { layoutPalette } from './rail.js';
 import { packInstallText } from '../io/packs.js';
 import { saveBench, saver } from '../io/cloud.js';
 import { keepSnapshot, scheduleSave } from '../io/autosave.js';
-import { hideWelcome } from './news.js';
+import { hideWelcome } from './welcome.js';
 import { track } from '../../../shared/io/usage.js';
 import { account, accountsOn, signInRow } from '../../../shared/io/account.js';
 import { noteRecent } from '../io/recent.js';

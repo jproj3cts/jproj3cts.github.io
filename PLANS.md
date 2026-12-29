@@ -19,8 +19,8 @@ How to keep it:
   then the campaign, sweeps and freezes first (owner, 29 Dec 2026; `test/usersim/sweep-stalls.mjs` plays every example that moves and lists each stall); hand-over in `QA-3D-LOOK.md` on `claude/happy-mayer-l3lfbs`, never to be merged). The look itself is on main. Left: Fast, Fine and Finest
   timed on heavy benches with a real graphics card; the examples gone through in 3D in both themes; closer gallery pictures for
   Fox–Li, Young's slits and Poisson's spot; mounts for the radio examples (the stock ones stop short of 100 to 200 mm optics and horns);
-  the same icons in JEKion, JEKfilm and JEKcad, and the view cube in JEKcad; a moving bench in place of the welcome box (mock-up approved by
-  the owner, 29 Dec 2026). Turned down: true reflections in mirrors, wear and scratches, a beam glow, a blurred background, a photo button,
+  the same icons in JEKion, JEKfilm and JEKcad, and the view cube in JEKcad; a moving bench in place of the welcome box (built on the branch,
+  `ui/welcome.js`; the owner's review still to come). Turned down: true reflections in mirrors, wear and scratches, a beam glow, a blurred background, a photo button,
   a calmer side panel, a studio picture export.
 - **Partner programme** (owner, 27 Dec 2026; branch `claude/partners`). People with an audience link to JEKray and are paid a share of
   the subscriptions through their link: `jek-api/src/partners.js`, `jek/partners.html`, `jek/partner-terms.html`. Built and tested

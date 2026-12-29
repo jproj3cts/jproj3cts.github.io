@@ -696,8 +696,11 @@
   .rt-wx:hover, .rt-wx:focus-visible { color: #fff; background: var(--jek-red); }
   @media (pointer: coarse) { .rt-wx { width: 2.75rem; height: 2.75rem; top: 0.1rem; right: 0.1rem; } .rt-welcome h3 { padding-right: 2.6rem; } }
   .rt-welcome ul { margin: 0 0 0.6rem; padding-left: 1.1rem; color: var(--jek-ink-soft); }
-  .rt-welcome .rt-wstart { margin: 0 0 0.6rem; color: var(--jek-ink-soft); }
   .rt-welcome .rt-actions { display: flex; gap: 0.4rem; justify-content: flex-end; margin: 0; }
+  /* the first visit's line under its bench (ui/welcome.js): beside its two buttons, or over them where there is no room */
+  .rt-welcome.rt-wstrip { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1.4rem; max-width: calc(100% - 11rem); padding: 0.65rem 2.6rem 0.65rem 1rem; bottom: 3rem; }
+  .rt-wstrip p { margin: 0; } .rt-wstrip p span { display: block; color: var(--jek-ink-soft); }
+  .rt-stage:has(.rt-wstrip) .rt-v3dkey { display: none; }
 
 
   /* JEKsuite, at the bar's far left: the five-colour mark and the word, opening the hub in its own tab (as JEKion's) */
@@ -1201,7 +1204,6 @@
   .rt-plotleg i { display: inline-block; width: 1.4rem; }
 
 .rt-sheetbtn { display: none !important; }
-.rt-welcome .rt-wdesk { margin: 0 0 0.5rem; padding: 0.4rem 0.55rem; background: var(--rt-warm-bg); color: var(--rt-warm-ink); border-radius: 2px; }
 @media (max-width: 760px), (max-width: 960px) and (pointer: coarse), (max-height: 520px) and (pointer: coarse) {
   .rt-sweeptab { display: none; }               /* (its place is the panels’ handle; the Sweeps menu opens the dock) */
 
@@ -1217,6 +1219,7 @@
   .rt-picker { max-height: calc(100vh - 4rem); max-height: calc(100dvh - 4rem); overflow-y: auto; }
   .rt-app .rt-welcome { left: 0.5rem; right: 0.5rem; bottom: 2.2rem; max-width: none; max-height: calc(100% - 1.2rem); overflow-y: auto; }
   /* a sign-up note stands clear of the bench's settings handle at the bottom */
+  .rt-app .rt-welcome.rt-wstrip { bottom: 2.6rem; }
   .rt-app .rt-welcome.rt-coach { bottom: auto; width: auto; }       /* between the rail and the edge, as the note is: its own 24rem would overflow a phone, and the stage would scroll sideways to show its buttons */
   .rt-app .rt-welcome.rt-nudge { bottom: calc(0.45rem + 32px + 0.4rem); max-height: calc(100% - 32px - 1.6rem); }
   .rt-pin:not(.rt-close):not(.rt-sheetbtn):not(.rt-padlock), .rt-pinned { display: none !important; }
@@ -1226,7 +1229,7 @@
   .rt-pin { width: 2.2rem; height: 2.2rem; }
 }
 
-/* the phone's welcome: the link emailed for a computer (news.js remindForm) */
+/* the phone's welcome: the link emailed for a computer (ui/welcome.js remindForm) */
 .rt-welcome .rt-remind { margin: 0 0 0.6rem; }
 .rt-welcome .rt-remind label { display: block; font-weight: 600; margin-bottom: 0.25rem; }
 .rt-welcome .rt-remind > div { display: flex; gap: 0.4rem; }
@@ -1268,7 +1271,6 @@
 .rt-exacct { border-top: 1px solid var(--jek-line); margin-top: 0.5rem; padding-top: 0.4rem; }
 .rt-exacct p { margin: 0; font-size: 0.85rem; }
 .rt-exnote { border-left: 3px solid var(--jek-line-2); padding-left: 0.5rem; }
-.rt-exinvite { font-size: 0.85rem; margin: 0.4rem 0; }
 .rt-exlist { list-style: none; padding: 0; margin: 0.6rem 0; display: grid; gap: 0.3rem; counter-reset: ex; }
 .rt-exlist li { counter-increment: ex; }
 .rt-exitem { display: block; width: 100%; text-align: left; border: 1px solid var(--jek-line); background: none; border-radius: 6px; padding: 0.4rem 0.6rem; font: inherit; color: inherit; cursor: pointer; }

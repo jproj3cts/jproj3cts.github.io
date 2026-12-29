@@ -16,7 +16,7 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <div class="dx-release">
 <div class="dx-version"><h3 id="version-11">Version 1.1</h3><span>12 October 2026</span></div>
 <details>
-<summary>3D benches, STL models and data export <small>653 changes</small></summary>
+<summary>3D benches, STL models and data export <small>655 changes</small></summary>
 <details>
 <summary>Version highlights</summary>
 <ul>
@@ -31,6 +31,8 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 </ul>
 </details>
 <ul>
+<li>Opening a bench whose lens stands in a kinematic mount no longer warns that the lens and its <b>own mount</b> sit at the same place.</li>
+<li>A first visit opens on a <b>working laser scanner</b>, in 3D and moving, in place of the welcome box. It is an example too: Laser scanner, under Diffraction and imaging. The tour and the exercises are in the Help menu.</li>
 <li>A bench can be <b>a set size</b>: Settings › Bench size has common breadboard and table sizes, and Custom… for your own. The table is drawn at that size in 2D and 3D, instead of growing round the parts.</li>
 <li>The Bench settings window is gone. <b>Snap, Hardware, Field intensity, Follow weak reflections and Lay new links square</b> are in the Settings menu itself, and Interactions per ray and Power floor are under Accuracy › Custom….</li>
 <li>A <b>beam a lens has widened or narrowed</b> is cut by mounts and imported parts at the width it has where it meets them. Their shadows were worked out from its width at the laser, so a widened beam could go straight through one.</li>
@@ -49,12 +51,12 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <li>A <b>metal mesh filter</b> has its name in the parts list, which read “undefined filter”.</li>
 <li>A bench with a <b>slow drive</b> no longer stops on one moment for up to half a minute as it plays with the diffracted field on show. It happened most in 3D, at a moment where the drive came back to a level it had already been at.</li>
 <li>A <b>sweep that starts while the page is busy</b> picks up speed again. It was judged by its first second or two, so on a bench still being drawn it could stay at six steps a second until the bench was closed.</li>
-<li>The <b>3D view turns as smoothly while a sweep plays</b> as when nothing does, with the same detail. Every shadow on the table was worked out again at each step, and the models of the laser or crystal being swept made again with their mounts, even when nothing to be seen had changed.</li>
-<li>A sweep or a drive that plays with the <b>diffracted field</b> on show grows smoother as it plays. It starts on 24 steps a cycle, then the steps between are worked out in the same detail and added, up to 20 or more a second. The bar at the bottom left says how far that is, and it stops when you pause. A sweep given its own Steps keeps to them.</li>
 </ul>
 <details>
-<summary>Earlier changes <small>633</small></summary>
+<summary>Earlier changes <small>635</small></summary>
 <ul>
+<li>The <b>3D view turns as smoothly while a sweep plays</b> as when nothing does, with the same detail. Every shadow on the table was worked out again at each step, and the models of the laser or crystal being swept made again with their mounts, even when nothing to be seen had changed.</li>
+<li>A sweep or a drive that plays with the <b>diffracted field</b> on show grows smoother as it plays. It starts on 24 steps a cycle, then the steps between are worked out in the same detail and added, up to 20 or more a second. The bar at the bottom left says how far that is, and it stops when you pause. A sweep given its own Steps keeps to them.</li>
 <li>The <b>laser lock</b> example, and any bench whose drives play with the diffracted field on show, is no longer traced again at every step once its cycle has been round.</li>
 <li>A <b>picture or figure</b> exported while the diffracted field is still being worked out waits for it, and says so, with a button to save it as it is. It came out with plain beams in place of the field. The light in a picture of the whole bench is drawn at the picture’s own size, where it could be a stretched copy of the screen’s.</li>
 <li>Undo brings an <b>imported part</b> back whole. When it was the only step there was to undo, an STL or STEP part deleted and undone came back without its shape.</li>

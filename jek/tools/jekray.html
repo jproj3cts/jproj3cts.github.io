@@ -1829,8 +1829,11 @@ dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
   .rt-wx:hover, .rt-wx:focus-visible { color: #fff; background: var(--jek-red); }
   @media (pointer: coarse) { .rt-wx { width: 2.75rem; height: 2.75rem; top: 0.1rem; right: 0.1rem; } .rt-welcome h3 { padding-right: 2.6rem; } }
   .rt-welcome ul { margin: 0 0 0.6rem; padding-left: 1.1rem; color: var(--jek-ink-soft); }
-  .rt-welcome .rt-wstart { margin: 0 0 0.6rem; color: var(--jek-ink-soft); }
   .rt-welcome .rt-actions { display: flex; gap: 0.4rem; justify-content: flex-end; margin: 0; }
+  /* the first visit's line under its bench (ui/welcome.js): beside its two buttons, or over them where there is no room */
+  .rt-welcome.rt-wstrip { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1.4rem; max-width: calc(100% - 11rem); padding: 0.65rem 2.6rem 0.65rem 1rem; bottom: 3rem; }
+  .rt-wstrip p { margin: 0; } .rt-wstrip p span { display: block; color: var(--jek-ink-soft); }
+  .rt-stage:has(.rt-wstrip) .rt-v3dkey { display: none; }
 
 
   /* JEKsuite, at the bar's far left: the five-colour mark and the word, opening the hub in its own tab (as JEKion's) */
@@ -2334,7 +2337,6 @@ dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
   .rt-plotleg i { display: inline-block; width: 1.4rem; }
 
 .rt-sheetbtn { display: none !important; }
-.rt-welcome .rt-wdesk { margin: 0 0 0.5rem; padding: 0.4rem 0.55rem; background: var(--rt-warm-bg); color: var(--rt-warm-ink); border-radius: 2px; }
 @media (max-width: 760px), (max-width: 960px) and (pointer: coarse), (max-height: 520px) and (pointer: coarse) {
   .rt-sweeptab { display: none; }               /* (its place is the panels’ handle; the Sweeps menu opens the dock) */
 
@@ -2350,6 +2352,7 @@ dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
   .rt-picker { max-height: calc(100vh - 4rem); max-height: calc(100dvh - 4rem); overflow-y: auto; }
   .rt-app .rt-welcome { left: 0.5rem; right: 0.5rem; bottom: 2.2rem; max-width: none; max-height: calc(100% - 1.2rem); overflow-y: auto; }
   /* a sign-up note stands clear of the bench's settings handle at the bottom */
+  .rt-app .rt-welcome.rt-wstrip { bottom: 2.6rem; }
   .rt-app .rt-welcome.rt-coach { bottom: auto; width: auto; }       /* between the rail and the edge, as the note is: its own 24rem would overflow a phone, and the stage would scroll sideways to show its buttons */
   .rt-app .rt-welcome.rt-nudge { bottom: calc(0.45rem + 32px + 0.4rem); max-height: calc(100% - 32px - 1.6rem); }
   .rt-pin:not(.rt-close):not(.rt-sheetbtn):not(.rt-padlock), .rt-pinned { display: none !important; }
@@ -2359,7 +2362,7 @@ dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
   .rt-pin { width: 2.2rem; height: 2.2rem; }
 }
 
-/* the phone's welcome: the link emailed for a computer (news.js remindForm) */
+/* the phone's welcome: the link emailed for a computer (ui/welcome.js remindForm) */
 .rt-welcome .rt-remind { margin: 0 0 0.6rem; }
 .rt-welcome .rt-remind label { display: block; font-weight: 600; margin-bottom: 0.25rem; }
 .rt-welcome .rt-remind > div { display: flex; gap: 0.4rem; }
@@ -2401,7 +2404,6 @@ dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
 .rt-exacct { border-top: 1px solid var(--jek-line); margin-top: 0.5rem; padding-top: 0.4rem; }
 .rt-exacct p { margin: 0; font-size: 0.85rem; }
 .rt-exnote { border-left: 3px solid var(--jek-line-2); padding-left: 0.5rem; }
-.rt-exinvite { font-size: 0.85rem; margin: 0.4rem 0; }
 .rt-exlist { list-style: none; padding: 0; margin: 0.6rem 0; display: grid; gap: 0.3rem; counter-reset: ex; }
 .rt-exlist li { counter-increment: ex; }
 .rt-exitem { display: block; width: 100%; text-align: left; border: 1px solid var(--jek-line); background: none; border-radius: 6px; padding: 0.4rem 0.6rem; font: inherit; color: inherit; cursor: pointer; }
@@ -15957,9 +15959,6 @@ const OWN_LINK = /[#?&](p=|s=|demo=|tour=|examples|pro\b|benches|pack=|jekinvite
 function returnDue(s) {
   return !!(s.on && s.restored && !s.again && s.signedOut && s.parts > 0 && !s.busy && !OWN_LINK.test(s.arrived || '') && nudgeCapOk(s.last, s.now));
 }
-/* A free account offered in a note: only once the person is known to be signed out (not while the account is still being
-   looked up, nor when it could not be). s: { on, known, signedIn } */
-const offerDue = s => !!(s.on && s.known && !s.signedIn);
 /* The note after another bench was opened over one with changes not saved (io/nudges.js workLeft): never while someone
    builds, so it goes with the opening or not at all. The person is known to be signed out, has not been asked this
    session, the bench that was there had parts and changes not saved, and this browser keeps it (kept), as the note says.
@@ -91777,6 +91776,7 @@ function checkImport(raw, p, notes) {
   const spot = new Map();
   for (const e of p.elements) {
     if (e.fromScreen) continue;                      // a particle moved off a screen sits on it until the first trace places it
+    if (e.type === 'stl' && e.stock) continue;       // a stock holder's piece: its frame is round the optic it holds
     const z = typeof e.z === 'number' ? e.z : 75, k = e.bench + ':' + Math.round(e.x * 100) + ',' + Math.round(e.y * 100) + ',' + Math.round(z * 100);
     if (spot.has(k)) notes.push('<b>' + esc(spot.get(k)) + '</b> and <b>' + esc(e.name) + '</b> sit at the same place (' + e.x + ', ' + e.y + (z !== 75 ? ', at height ' + z : '') + ').');
     else spot.set(k, e.name);
@@ -97539,29 +97539,6 @@ function returnNudge(again, arrived) {
     freeLead('Create a free account to save it as a file.', 'With JEKrayPro, or a university licence, your benches save to the cloud and open anywhere.'), uniNote()],
   () => []);
 }
-/* ---------- A free account offered in a note ----------
-   The first-visit welcome note (where 'welcome') offers a free account, one click each way, to anyone signed out: a
-   first visit may only look, and never edit enough to be asked after its work. Its place is kept empty until the
-   account is known, which may be after the note is up. Counted as 'prompt' <where>.<answer>. */
-let offerWaits = null;                       // { box, where }: an offer whose account is still being looked up
-function accountOffer(where) {
-  if (!accountsOn()) return null;
-  offerWaits = { box: h('div', { class: 'rt-landacct', hidden: '' }), where };
-  const box = offerWaits.box;
-  offerShown();
-  return box;
-}
-function offerShown() {
-  if (!offerWaits || !offerDue({ on: accountsOn(), known: accountKnown, signedIn: !!account })) return;
-  const { box, where } = offerWaits;
-  offerWaits = null;
-  if (box.parentNode && !box.isConnected) return;        // its note was closed before the answer came
-  track('prompt', where + '.shown');
-  box.hidden = false;
-  box.append(
-    h('p', null, h('b', null, 'Free account, one click:'), ' save files, export images, part packs and the experimental features. Your bench stays as it is.'),
-    h('div', { class: 'rt-actions' }, ...signInRow(where, () => {})));
-}
 /* ---------- A bench worked on, then another opened over it, signed out ----------
    Nothing is asked of someone while they build. Save, an export and the rest ask when they are pressed (exportSignIn).
    Opening a file, an example or a link over a bench with changes not saved shows one note, once a session: that bench is
@@ -97679,7 +97656,7 @@ function wireNudges() {
     keepWork: () => { if (!EMBED) autosaveNow(true); },
     // a cloud bench with unsaved edits goes up once a plan, or the account, is there (edits made offline, or before a reload)
     planActive: () => { if (cloud && cloud.dirty) cloudPush({ quiet: true }); },
-    accountLoadedHere: () => { if (account && cloud && !saver.lease.held) saver.leaseStart(); if (account && cloud && cloud.dirty) cloudPush({ quiet: true }); offerShown(); workSignedIn(); },
+    accountLoadedHere: () => { if (account && cloud && !saver.lease.held) saver.leaseStart(); if (account && cloud && cloud.dirty) cloudPush({ quiet: true }); workSignedIn(); },
     accountChanged: () => cloudMenuShown(),
     // what was changed while the account was still being looked up, kept once it is known to be signed in
     keepNow: () => { if (!cloud) scheduleSave(); },
@@ -97740,7 +97717,7 @@ function wireAutosave() {
 }
 // Generated by build.mjs from news.mjs: what the page shows under Help › What’s new. Do not edit: add an entry in news.mjs.
 const NEWS = [
-  ["1.1","12 October 2026",["A bench can be <b>a set size</b>: Settings › Bench size has common breadboard and table sizes, and Custom… for your own. The table is drawn at that size in 2D and 3D, instead of growing round the parts.","The Bench settings window is gone. <b>Snap, Hardware, Field intensity, Follow weak reflections and Lay new links square</b> are in the Settings menu itself, and Interactions per ray and Power floor are under Accuracy › Custom….","A <b>beam a lens has widened or narrowed</b> is cut by mounts and imported parts at the width it has where it meets them. Their shadows were worked out from its width at the laser, so a widened beam could go straight through one.","<b>Sweeps play more smoothly</b> while their light is still being worked out: two of the computer’s cores are left to the page, and a mount that has not visibly moved is not drawn again.","JEKray, JEKion, JEKfilm and JEKcad have the <b>same menu icons</b>, and Open from Files… has its folder.","A new example, <b>Green cavity lock</b>: a 1 W Nd:YAG laser doubled to 532 nm in a PPKTP crystal, and the green locked to a cavity with 20 MHz sidebands, a mixer and a servo on the laser’s tuning.","The <b>Young’s double slit</b> and <b>Poisson’s spot</b> examples show their patterns on the screen in 3D, and Fox–Li opens on the logarithmic scale, so the light between its mirrors shows. All three have closer pictures in the gallery.","A <b>sweep plays more smoothly in 2D</b> on a bench with many mounts: one that stands still is no longer drawn again at every step.","A <b>laser in its holder stops light</b>, as a real one does. Light that came back to a plain laser module went on through its tube. One in no holder, or with its Body set to None, still lets light past.","The <b>diffracted field in 3D on a light table</b> runs from orange to deep purple, deeper where there is more light. Its brightest was a cream that the table hid.","If <b>3D turns slowly</b> on your computer and you have not picked a setting, it changes to Fast (View › 3D graphics) and says so, with a button to go back. The light is the same.","Seven examples with a tight focus or a faint beam, the dipole trap among them, open with the field on a <b>logarithmic scale</b>, so all of the beam shows.","<b>White light in 3D</b> is grey on a light table until something parts its colours, as it is in 2D. The dispersing prism example drew it cyan.","The <b>Aberrations</b> plot leaves the laser’s mount where it is. Each time it was drawn the mount was left a little further from the laser, and the bench was saved so. In the lens aberrations example the laser stood beside its mount.","A <b>scan or tolerance trials</b> of a mirror on a kinematic mount put the mirror back exactly where it was. It could be left a third of a millimetre away.","A <b>metal mesh filter</b> has its name in the parts list, which read “undefined filter”.","A bench with a <b>slow drive</b> no longer stops on one moment for up to half a minute as it plays with the diffracted field on show. It happened most in 3D, at a moment where the drive came back to a level it had already been at.","A <b>sweep that starts while the page is busy</b> picks up speed again. It was judged by its first second or two, so on a bench still being drawn it could stay at six steps a second until the bench was closed.","The <b>3D view turns as smoothly while a sweep plays</b> as when nothing does, with the same detail. Every shadow on the table was worked out again at each step, and the models of the laser or crystal being swept made again with their mounts, even when nothing to be seen had changed.","A sweep or a drive that plays with the <b>diffracted field</b> on show grows smoother as it plays. It starts on 24 steps a cycle, then the steps between are worked out in the same detail and added, up to 20 or more a second. The bar at the bottom left says how far that is, and it stops when you pause. A sweep given its own Steps keeps to them."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],653],
+  ["1.1","12 October 2026",["Opening a bench whose lens stands in a kinematic mount no longer warns that the lens and its <b>own mount</b> sit at the same place.","A first visit opens on a <b>working laser scanner</b>, in 3D and moving, in place of the welcome box. It is an example too: Laser scanner, under Diffraction and imaging. The tour and the exercises are in the Help menu.","A bench can be <b>a set size</b>: Settings › Bench size has common breadboard and table sizes, and Custom… for your own. The table is drawn at that size in 2D and 3D, instead of growing round the parts.","The Bench settings window is gone. <b>Snap, Hardware, Field intensity, Follow weak reflections and Lay new links square</b> are in the Settings menu itself, and Interactions per ray and Power floor are under Accuracy › Custom….","A <b>beam a lens has widened or narrowed</b> is cut by mounts and imported parts at the width it has where it meets them. Their shadows were worked out from its width at the laser, so a widened beam could go straight through one.","<b>Sweeps play more smoothly</b> while their light is still being worked out: two of the computer’s cores are left to the page, and a mount that has not visibly moved is not drawn again.","JEKray, JEKion, JEKfilm and JEKcad have the <b>same menu icons</b>, and Open from Files… has its folder.","A new example, <b>Green cavity lock</b>: a 1 W Nd:YAG laser doubled to 532 nm in a PPKTP crystal, and the green locked to a cavity with 20 MHz sidebands, a mixer and a servo on the laser’s tuning.","The <b>Young’s double slit</b> and <b>Poisson’s spot</b> examples show their patterns on the screen in 3D, and Fox–Li opens on the logarithmic scale, so the light between its mirrors shows. All three have closer pictures in the gallery.","A <b>sweep plays more smoothly in 2D</b> on a bench with many mounts: one that stands still is no longer drawn again at every step.","A <b>laser in its holder stops light</b>, as a real one does. Light that came back to a plain laser module went on through its tube. One in no holder, or with its Body set to None, still lets light past.","The <b>diffracted field in 3D on a light table</b> runs from orange to deep purple, deeper where there is more light. Its brightest was a cream that the table hid.","If <b>3D turns slowly</b> on your computer and you have not picked a setting, it changes to Fast (View › 3D graphics) and says so, with a button to go back. The light is the same.","Seven examples with a tight focus or a faint beam, the dipole trap among them, open with the field on a <b>logarithmic scale</b>, so all of the beam shows.","<b>White light in 3D</b> is grey on a light table until something parts its colours, as it is in 2D. The dispersing prism example drew it cyan.","The <b>Aberrations</b> plot leaves the laser’s mount where it is. Each time it was drawn the mount was left a little further from the laser, and the bench was saved so. In the lens aberrations example the laser stood beside its mount.","A <b>scan or tolerance trials</b> of a mirror on a kinematic mount put the mirror back exactly where it was. It could be left a third of a millimetre away.","A <b>metal mesh filter</b> has its name in the parts list, which read “undefined filter”.","A bench with a <b>slow drive</b> no longer stops on one moment for up to half a minute as it plays with the diffracted field on show. It happened most in 3D, at a moment where the drive came back to a level it had already been at.","A <b>sweep that starts while the page is busy</b> picks up speed again. It was judged by its first second or two, so on a bench still being drawn it could stay at six steps a second until the bench was closed."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],655],
   ["1.0","28 September 2026",["The free edition. An <b>examples gallery</b> with a picture of each bench, and a search.","<b>Guided tours</b>: focus a laser beam, and build a Michelson interferometer, step by step on a tab of their own.","<b>Earlier versions</b> (Open ▾): this browser keeps copies of your project as you work, and before you open something else.","<b>Embed</b> a live bench in a web page or course notes, from the Share link dialog.","A shared link opens with a bar to keep the bench, or go straight back to your own work.","A <b>Cite</b> button, and a licence page.","Short pulses, nonlinear optics, vapour cells and optical traps are no longer beta: each is now checked on the validation page. Polarisation spectroscopy, optical lattices and the gas damping of levitated particles stay in beta until they are checked too.","An <b>Experimental features</b> switch (under the toolbar): new features arrive there, off until you turn them on, before they reach beta.","<b>Photonic circuits</b> (experimental): grating couplers, directional couplers, MMIs, rings, phase shifters and on-chip photodiodes, joined by waveguides on a green palette, with a spectrum view; TE near 1550 nm, checked on the validation page against closed forms and SAX.","A <b>validation page</b> that runs JEKray against published results and independent codes in your browser. Vapour cells now use Alcock et al.’s vapour pressures, which put about 2.5% fewer atoms in a rubidium cell at 50 °C than before."],null,10],
   ["Before 1.0","23–27 September 2026",["Beams split where they cross an element’s edge: the part that misses carries on.","Aberration analysis across the field: Seidel and Zernike terms, spot diagrams, field curvature and distortion, with the chief ray aimed through the stop.","Nonlinear optics (beta): frequency doubling in PPLN and PPKTP, self-phase modulation and solitons in fibre.","Atoms and traps (beta): rubidium, caesium and potassium vapour cells, saturated absorption, Zeeman shifts (DAVLL, Faraday filters, polarisation spectroscopy), dipole traps, lattices, tweezers and levitated particles.","Short pulses (beta): spectral phase through glass, prisms, gratings, chirped mirrors and fibre; compressors and stretchers.","Lasers that settle at their output power; fibre subsystems with PM and multimode fibre and amplifiers.","Higher-order modes (Hermite–Gauss, Laguerre–Gauss, vortices) and SLM masks.","An optimiser over several parameters and goals, and tolerancing.","Tabs of benches joined by link planes; share links; an AI assistant guide; background tracing for big benches."],null,9]
 ];
@@ -97771,6 +97748,7 @@ const EXAMPLES = [
   ['Diffraction and imaging', false, [
     ['youngs-double-slit', 'Young’s double slit', 'Two slits and a screen 1 m away: fringes λL/d = 1.27 mm apart.'],
     ['poissons-spot', 'Poisson’s spot', 'The bright spot in the shadow of an opaque disc.'],
+    ['laser-scanner', 'Laser scanner', 'A mirror swings to and fro, and a lens one focal length away turns its angle into a place on the screen.'],
     ['plano-convex', 'Plano-convex lens, both ways round', 'Why the curved side should face the collimated beam.'],
     ['lens-aberrations', 'Aberrations of a singlet across the field', 'Seidel and Zernike terms, spot diagrams, field curvature and distortion.'],
     ['tight-focus', 'A tight focus, vector', 'A high-NA focus where polarisation shapes the spot.'],
@@ -97854,52 +97832,6 @@ const exampleHit = (group, [id, t, d], q) => { const s = (group + ' ' + t + ' ' 
    their own on the validation page yet (polarisation spectroscopy, a lattice), or fail one
    (a levitated sphere's gas damping, against Gieseler et al.'s measurements) */
 const BETA_EXAMPLES = new Set(['polarisation-spectroscopy', 'optical-lattice', 'levitated-nanoparticle']);
-/* on a phone: the link emailed, to open on a computer later. The address goes to the API, which sends one fixed
-   email and keeps no copy of it (jek-api src/remind.js) */
-function remindForm() {
-  const input = h('input', { type: 'email', id: 'remindAddr', autocomplete: 'email', placeholder: 'you@example.com', spellcheck: 'false', 'aria-label': 'Your email address' });
-  const btn = h('button', { class: 'rt-btn primary', type: 'submit' }, 'Send');
-  const say = h('p', { class: 'rt-wsay', hidden: '', role: 'status' });
-  const form = h('form', { class: 'rt-remind' }, h('label', { for: 'remindAddr' }, 'Email me a link for my computer'), h('div', null, input, btn), say);
-  form.addEventListener('submit', async e => {
-    e.preventDefault();
-    const v = input.value.trim();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) { say.textContent = 'That does not look like an email address.'; say.hidden = false; input.focus(); return; }
-    btn.disabled = true; say.hidden = true;
-    try {
-      const res = await fetch(API_BASE + '/v1/remind', { method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: v }) });
-      const body = await res.json().catch(() => null);
-      if (!res.ok) throw new Error(body && body.error && body.error.message || 'It could not be sent just now.');
-      goal('remind');
-      form.replaceChildren(h('p', { class: 'rt-wsay', role: 'status' }, 'Sent: open it on your computer. We keep no copy of your address.'));
-    } catch (err) { say.textContent = err.message; say.hidden = false; btn.disabled = false; }
-  });
-  return form;
-}
-/* the first visit: what to do first, and where the examples are */
-function hideWelcome() {
-  const w = document.getElementById('welcome');
-  if (w) w.remove();
-  try { localStorage.setItem('jek-raytracer-welcomed', '1'); } catch (err) { /* shown again next time: fine */ }
-}
-function showWelcome() {
-  try { if (localStorage.getItem('jek-raytracer-welcomed')) return; } catch (err) { return; }
-  const pick = h('button', { class: 'rt-btn', type: 'button', onclick: () => openGallery() }, 'Browse examples');
-  // on a touch screen, the touch ways; a phone is told the designers and plots want a desktop
-  const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches, phone = phoneSheet();
-  document.getElementById('stage').append(h('div', { class: 'rt-welcome', id: 'welcome', role: 'note' },
-    h('button', { class: 'rt-wx', type: 'button', title: 'Close', 'aria-label': 'Close the welcome note', onclick: hideWelcome }, '\u00d7'),
-    h('h3', null, 'Welcome to JEKray'),
-    phone ? h('p', { class: 'rt-wdesk' }, 'JEKray is best used on a desktop or laptop: the bench works here, but the designers, plots and shortcuts need a larger screen and a mouse.') : null,
-    phone ? remindForm() : null,
-    // (two lines to start from; the tour and the shortcuts have the rest)
-    h('p', { class: 'rt-wstart' }, touch ? 'Tap + Add for a part. Drag it to move it, tap it for its settings.' : 'Press A to add a part. Drag it to move it, click it for its settings.', h('br'),
-      touch ? 'Drag the empty bench to pan, pinch to zoom.' : 'Right-drag to pan, scroll to zoom. Press ? for every shortcut.'),
-    exerciseInvite(),
-    accountOffer('welcome'),
-    h('div', { class: 'rt-actions' }, pick, h('button', { class: 'rt-btn', type: 'button', onclick: () => startTour('focus') }, 'Take the tour'),
-      h('button', { class: 'rt-btn primary', type: 'button', onclick: hideWelcome }, 'Got it'))));
-}
 
 /* how a copy differs from the bench on the screen: its first differences, and how many more ('' for none) */
 function benchDiffers(json) { const s = changesSaid(benchToSave(), JSON.parse(json)); return s && 'Against now: ' + s; }
@@ -98054,6 +97986,78 @@ function wireNews() {
     });
   }
 
+}
+/* ==========================================================================
+   The first visit: a bench at work, in 3D and moving (the example demos/laser-scanner.jekray), with one line under it in
+   place of a box of instructions. It is a bench like any other, traced as it plays, and nobody's work: nothing of it is
+   kept until something on it is changed. Closing the line, or going on from it, is what makes the next visit a plain one.
+   ========================================================================== */
+const WELCOMED = 'jek-raytracer-welcomed';
+function firstVisit() { try { return !localStorage.getItem(WELCOMED); } catch (err) { return false; } }
+function hideWelcome() {
+  const w = document.getElementById('welcome');
+  if (w) w.remove();
+  try { localStorage.setItem(WELCOMED, '1'); } catch (err) { /* shown again next time: fine */ }
+}
+/* can the bench be shown in 3D here, without its download being unwelcome (a browser asked to save data) */
+function welcome3d() {
+  if (navigator.connection && navigator.connection.saveData) return false;
+  try { return !!document.createElement('canvas').getContext('webgl2'); } catch (err) { return false; }
+}
+async function openWelcome() {
+  const was = project;
+  benchOpening('Laser scanner', true);
+  const blank = project; let live = false;
+  try {
+    const res = await fetch('demos/laser-scanner.jekray'); if (!res.ok) throw new Error('not fetched');
+    const data = await res.json();
+    if (project !== blank) return;                         // (another bench opened meanwhile: that one stays)
+    loadProject(data); setHistory([]); setFuture([]); nameInput.value = project.name;
+    live = true;
+  } catch (err) { /* the bench that was here comes back: the first example, still */ }
+  finally { benchOpened(); }
+  if (!live && project !== was) return;
+  const folded = !phoneSheet() && !panelClosed;
+  if (folded) setPanelClosed(true);
+  renderPanel(); requestRender();
+  welcomeStrip(live, folded);
+  if (!live) return;
+  // (it moves in 2D at once, while the 3D view is fetched; still for someone whose computer asks for less motion)
+  if (motionOn()) playAll();
+  if (welcome3d()) await V3D.api.set(true);
+}
+function welcomeStrip(live, folded) {
+  const own = () => { hideWelcome(); if (folded) setPanelClosed(false); startNewBench(); };
+  const phone = phoneSheet(), mail = phone && h('button', { class: 'rt-link', type: 'button', onclick: () => { const f = remindForm(); mail.replaceWith(f); f.querySelector('input').focus(); } }, 'Email me a link for my computer');
+  document.getElementById('stage').append(h('div', { class: 'rt-welcome rt-wstrip', id: 'welcome', role: 'note' },
+    h('button', { class: 'rt-wx', type: 'button', title: 'Close', 'aria-label': 'Close the welcome note', onclick: hideWelcome }, '\u00d7'),
+    h('p', null, h('b', null, live ? 'This laser scanner is live.' : 'This bench is live.'), ' ', h('span', null, 'Drag a part and the light follows.')),
+    h('div', { class: 'rt-actions' },
+      h('button', { class: 'rt-btn', type: 'button', onclick: () => openGallery() }, 'See more examples'),
+      h('button', { class: 'rt-btn primary', type: 'button', onclick: own }, 'Start my own bench')),
+    mail || null));
+}
+/* on a phone: the link emailed, to open on a computer later. The address goes to the API, which sends one fixed
+   email and keeps no copy of it (jek-api src/remind.js) */
+function remindForm() {
+  const input = h('input', { type: 'email', id: 'remindAddr', autocomplete: 'email', placeholder: 'you@example.com', spellcheck: 'false', 'aria-label': 'Your email address' });
+  const btn = h('button', { class: 'rt-btn primary', type: 'submit' }, 'Send');
+  const say = h('p', { class: 'rt-wsay', hidden: '', role: 'status' });
+  const form = h('form', { class: 'rt-remind' }, h('label', { for: 'remindAddr' }, 'Email me a link for my computer'), h('div', null, input, btn), say);
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    const v = input.value.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) { say.textContent = 'That does not look like an email address.'; say.hidden = false; input.focus(); return; }
+    btn.disabled = true; say.hidden = true;
+    try {
+      const res = await fetch(API_BASE + '/v1/remind', { method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: v }) });
+      const body = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(body && body.error && body.error.message || 'It could not be sent just now.');
+      goal('remind');
+      form.replaceChildren(h('p', { class: 'rt-wsay', role: 'status' }, 'Sent: open it on your computer. We keep no copy of your address.'));
+    } catch (err) { say.textContent = err.message; say.hidden = false; btn.disabled = false; }
+  });
+  return form;
 }
 /* ---------- Python for Scripts: Pyodide, fetched the first time a Python script runs ----------
    Pyodide 314.0.7 (MPL-2.0: CPython 3.14 built for WebAssembly), vendored as it was published under
@@ -100414,10 +100418,11 @@ let held = null;
 const benchIsOpening = () => !!held;
 /* the link of the bench put aside, or the one given */
 const heldLink = link => (held ? held.cloud : link);
-function benchOpening(label) {
+/* nobodys: the bench here is only the one a first visit starts with, so not kept in Earlier versions */
+function benchOpening(label, nobodys) {
   if (held || !project) return;
   if (saveTimer) autosaveNow();
-  if (project.elements.length) keepSnapshot('Before opening another bench');
+  if (project.elements.length && !nobodys) keepSnapshot('Before opening another bench');
   held = { project, cloud, name: nameInput.value, place: placeNow(), history, future, text: cloud && cloud.dirty ? JSON.stringify(benchToSave()) : null };
   // (Undo has nothing to go back to meanwhile, nor past the bench that comes)
   setHistory([]); setFuture([]); updateUndoButtons();
@@ -100833,8 +100838,6 @@ function showExercises(from) {
   dlg.showModal();
   if (from === 'challenge') { const c = document.getElementById('exChallenges'); if (c && c.scrollIntoView) c.scrollIntoView({ block: 'start' }); }
 }
-/* a quiet line for the welcome note */
-const exerciseInvite = () => h('p', { class: 'rt-exinvite' }, 'New to optics benches? ', h('button', { type: 'button', class: 'rt-link', onclick: () => { const w = document.getElementById('welcome'); if (w) w.remove(); showExercises('welcome'); } }, EXERCISES.length + ' short exercises, about 2 minutes each.'));
 /* the page's wiring for this module: done once, from boot.js */
 function wireChallenge() {
   Object.assign(hooks, { exerciseDraw, exerciseTick, exercisePanel, exerciseStep });
@@ -104187,7 +104190,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
   // a designer or JEKrf with nothing kept: no example bench, an empty one (a designer's new design: opticShow, below)
   if (PAGE_MODE !== 'ray' && !restored && !blankFirst) { project.elements = []; project.suppressed = []; project.parked = []; project.fibres = []; project.assemblies = []; project.name = DESIGNER ? 'New design' : 'Untitled bench'; }
   nameInput.value = project.name;
-  if (blankFirst) benchOpening(shared || short ? 'Opening the shared bench\u2026' : 'Opening the bench\u2026', true);
+  if (blankFirst) benchOpening(shared || short ? 'Opening the shared bench\u2026' : 'Opening the bench\u2026', !restored);
   renderBenchTabs();
   if (EMBED) embedMode();
   if (shared || short) {
@@ -104205,7 +104208,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     goal('landing');
     setTimeout(() => openDemo('michelson').then(() => playAll()), 300);
   }
-  else if (!restored && PAGE_MODE === 'ray' && !TEST_MODE && !EMBED && !/[#?&](demo=|tour=|examples|pro\b|ex=|place-optic)/.test(location.hash + '&' + location.search)) setTimeout(showWelcome, 400);
+  else if (!restored && PAGE_MODE === 'ray' && !TEST_MODE && !EMBED && !/[#?&](demo=|tour=|examples|pro\b|ex=|place-optic)/.test(location.hash + '&' + location.search) && firstVisit()) openWelcome();
   // the Optics designer: its design open, the page its workspace; a bench: its designs in the cloud that moved on, offered
   if (DESIGNER) opticShow();
   else if (restored && accountsOn()) whenAccount(() => setTimeout(opticOffers, 2500));

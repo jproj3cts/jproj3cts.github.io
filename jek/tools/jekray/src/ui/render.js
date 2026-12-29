@@ -922,9 +922,10 @@ function drawRays() {
    while a launch's colours run together, closer than a pixel and a bit on the screen, they are drawn once, grey,
    as white light is drawn in a book (tinted where they no longer come in their source's shares: runColour), and each
    colour shows only from where it visibly parts from the others (inside a prism they are still a fraction of a pixel
-   apart: grey there too). Gives, for each such ray, its runs: { pts, colour }, the shared ones kept by one ray of the
-   launch only */
-function whiteRuns(rays) {
+   apart: grey there too). Gives, for each such ray, its runs: { pts, colour, at }, the shared ones kept by one ray of the
+   launch only; at is the point of the ray's own line a run begins at. For 3D (ui/view3d.js light), tol3 is a pixel and a
+   bit there, in mm, and colours that part in height alone have parted too */
+export function whiteRuns(rays, tol3 = 0) {
   const cols = new Map();
   for (const r of rays) if (r.bench === project.tab) { let c = cols.get(r.src); if (!c) cols.set(r.src, c = new Set()); c.add(r.colour); }
   const multi = new Set([...cols].filter(([, c]) => c.size > 1).map(([s]) => s));
@@ -933,16 +934,17 @@ function whiteRuns(rays) {
   // run on where another's ends (a face splits off a reflection of one colour and none worth keeping of the next, or
   // dims one enough to start a new line): the longer one is cut there too, and what is left of it launched again
   // from that point with the lines the others go on as, so it is not drawn in its own colour over their grey
-  const tol = 1.3 / V().scale, near = (p, q, i) => Math.abs(p[i] - q[i]) <= tol && Math.abs(p[i + 1] - q[i + 1]) <= tol;
+  const tol = tol3 || 1.3 / V().scale, zAt = (q, i) => q.r.zs[q.at + (i >> 1)];
+  const near = (a, b, i) => Math.abs(a.p[i] - b.p[i]) <= tol && Math.abs(a.p[i + 1] - b.p[i + 1]) <= tol && !(tol3 && a.r.zs && b.r.zs && Math.abs(zAt(a, i) - zAt(b, i)) > tol);
   const out = new Map(), tops = new Map();
   // each colour's strongest line of its source: the light as it was launched, against which a run's spectrum is read
   for (const r of rays) if (r.bench === project.tab && multi.has(r.src)) { const k = r.src + '|' + r.colour; if (!(tops.get(k) >= r.w)) tops.set(k, r.w); }
   let pieces = [];
-  for (const r of rays) if (r.bench === project.tab && multi.has(r.src) && r.pts.length >= 4) { out.set(r, []); pieces.push({ r, p: r.pts }); }
+  for (const r of rays) if (r.bench === project.tab && multi.has(r.src) && r.pts.length >= 4) { out.set(r, []); pieces.push({ r, p: r.pts, at: 0 }); }
   const group = () => {
     const launches = new Map();
     for (const q of pieces) {
-      const p = q.p, k = q.r.src + '|' + p[0].toFixed(4) + ',' + p[1].toFixed(4) + ',' + p[2].toFixed(3) + ',' + p[3].toFixed(3);
+      const p = q.p, k = q.r.src + '|' + p[0].toFixed(4) + ',' + p[1].toFixed(4) + ',' + p[2].toFixed(3) + ',' + p[3].toFixed(3) + (tol3 && q.r.zs ? ',' + zAt(q, 0).toFixed(4) + ',' + zAt(q, 2).toFixed(3) : '');
       let L = launches.get(k); if (!L) launches.set(k, L = []); L.push(q);
     }
     for (const L of launches.values()) {
@@ -950,7 +952,7 @@ function whiteRuns(rays) {
       L.together = 0; L.n = 0;
       if (new Set(L.map(q => q.r.colour)).size > 1) {
         L.n = Math.min(...L.map(q => q.p.length));
-        for (let i = 2; i < L.n; i += 2) { if (L.every(q => near(q.p, L[0].p, i - 2) && near(q.p, L[0].p, i))) L.together = i; else break; }
+        for (let i = 2; i < L.n; i += 2) { if (L.every(q => near(q, L[0], i - 2) && near(q, L[0], i))) L.together = i; else break; }
       }
     }
     return launches;
@@ -960,16 +962,16 @@ function whiteRuns(rays) {
     cutAny = false;
     const next = [];
     for (const L of group().values()) for (const q of L) {
-      if (L.together && L.together === L.n - 2 && q.p.length - L.together >= 4) { next.push({ r: q.r, p: q.p.slice(0, L.n) }, { r: q.r, p: q.p.slice(L.together) }); cutAny = true; }
+      if (L.together && L.together === L.n - 2 && q.p.length - L.together >= 4) { next.push({ r: q.r, p: q.p.slice(0, L.n), at: q.at }, { r: q.r, p: q.p.slice(L.together), at: q.at + L.together / 2 }); cutAny = true; }
       else next.push(q);
     }
     pieces = next;
   }
   for (const L of group().values()) L.forEach((q, qi) => {
     const p = q.p, runs = out.get(q.r);
-    if (L.together && qi === 0) runs.push({ pts: p.slice(0, L.together + 2), colour: runColour(L, tops) });
+    if (L.together && qi === 0) runs.push({ pts: p.slice(0, L.together + 2), colour: runColour(L, tops), at: q.at });
     const from = L.together;                      // the colour's own line from where it parts (the point it leaves the bundle)
-    if (p.length - from >= 4) runs.push({ pts: p.slice(from), colour: q.r.colour });
+    if (p.length - from >= 4) runs.push({ pts: p.slice(from), colour: q.r.colour, at: q.at + from / 2 });
   });
   return out;
 }

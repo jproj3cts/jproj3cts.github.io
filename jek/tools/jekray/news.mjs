@@ -7,6 +7,7 @@
 export const NEWS_RECENT = 20;
 export const NEWS_ALL = [
   ['1.1', '12 October 2026', [
+    '<b>White light in 3D</b> is grey on a light table until something parts its colours, as it is in 2D. The dispersing prism example drew it cyan.',
     'The <b>Aberrations</b> plot leaves the laser’s mount where it is. Each time it was drawn the mount was left a little further from the laser, and the bench was saved so. In the lens aberrations example the laser stood beside its mount.',
     'A <b>scan or tolerance trials</b> of a mirror on a kinematic mount put the mirror back exactly where it was. It could be left a third of a millimetre away.',
     'A <b>metal mesh filter</b> has its name in the parts list, which read “undefined filter”.',

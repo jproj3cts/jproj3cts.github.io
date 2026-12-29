@@ -16,7 +16,7 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <div class="dx-release">
 <div class="dx-version"><h3 id="version-11">Version 1.1</h3><span>12 October 2026</span></div>
 <details>
-<summary>3D benches, STL models and data export <small>640 changes</small></summary>
+<summary>3D benches, STL models and data export <small>641 changes</small></summary>
 <details>
 <summary>Version highlights</summary>
 <ul>
@@ -31,6 +31,7 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 </ul>
 </details>
 <ul>
+<li><b>White light in 3D</b> is grey on a light table until something parts its colours, as it is in 2D. The dispersing prism example drew it cyan.</li>
 <li>The <b>Aberrations</b> plot leaves the laser’s mount where it is. Each time it was drawn the mount was left a little further from the laser, and the bench was saved so. In the lens aberrations example the laser stood beside its mount.</li>
 <li>A <b>scan or tolerance trials</b> of a mirror on a kinematic mount put the mirror back exactly where it was. It could be left a third of a millimetre away.</li>
 <li>A <b>metal mesh filter</b> has its name in the parts list, which read “undefined filter”.</li>
@@ -50,11 +51,11 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <li>A <b>mount beside the light</b> no longer changes it. A wide beam through a cube on its platform could read up to a tenth low, and the diffracted field past a mount well clear of it could lose some of its power.</li>
 <li>A step of a sweep worked out ahead <b>moves an optic’s mount with it</b>. The mount could stay where it was.</li>
 <li>A <b>tight focus in the 3D light</b> is as bright as it should be. At one place it could be drawn about 15% dim.</li>
-<li>A <b>reel of fibre</b> in 3D lies clear of the parts and the other reels.</li>
 </ul>
 <details>
-<summary>Earlier changes <small>620</small></summary>
+<summary>Earlier changes <small>621</small></summary>
 <ul>
+<li>A <b>reel of fibre</b> in 3D lies clear of the parts and the other reels.</li>
 <li>A <b>Beam block</b> part ends a beam: a stack of blackened blades between two plates, an opaque solid the rays, the beams and the field all stop on.</li>
 <li>The <b>free-space parts and their mounts</b> look like the real ones in 3D: lens mounts with their retaining rings, engraved rotation mounts, clamping arms, and housings for the cameras, spectrometers, modulators and photodetectors.</li>
 <li>New <b>aspheres, diffractive lenses, prisms and gratings</b> start at 1″, as the other optics do. Isolators, Faraday rotators, choppers and laser crystals start nearer the size of real ones, and a rotator’s housing has a length of its own.</li>

@@ -53,7 +53,7 @@ import {
   H, W, getCss, answering, beamPowerShare, benchBg, benchHoles, benchLight, bez, byPowerOn, FIBRE_HANDLE_3D, cableFeet, cableFeetKey, fibreSegs, fibreSplit, filterColour,
   halfSize, hornShape, moveGrip, powerFade, powerTop, rayPowerShare, symbolCanvas, rayAlpha, rayDensity, rayLegs,
   rayTops, beamSkin, mostShare, requestRender, resize, bodyAhead, segPlanes, selFibre, selection, setSelFibreId, setSelection, surfPoints,
-  otherHalves, scatFadeOf, SC_FIELD_FADE, scatLevel, FSYM
+  otherHalves, scatFadeOf, SC_FIELD_FADE, scatLevel, FSYM, whiteRuns
 } from './render.js';
 import { groupOf } from './drawings.js';
 import { mateSpread, poseCarry, poseSnap, poseTurn } from '../core/mates.js';
@@ -1004,10 +1004,12 @@ export const V3D = (() => {
     const sk = gz.mode + '|' + gzView() + '|' + selection().map(e => [e.id, e.x, e.y, zOf(e), e.angle, e.tip || 0, e.roll || 0, e.locked ? 1 : 0].join()).join('|');
     if (sk !== R.selKey) { R.selKey = sk; highlight(); }
   }
+  // (white light is grey as far as its colours run together on the screen, so nearer or further it may part elsewhere: whiteStep)
+  function rested() { handles(); if (whiteStep() !== R.whiteAt) requestRender(); }
   /* the canvas at the bench's size, and the scene built from the bench as it is now, if either has changed */
   function upToDate() {
     resize();
-    const key = traceKeyNow() + '|' + netKey() + '|' + (lightOf().field3d || '') + '|' + picsKey() + '|' + project.tab + '|' + benchBg() + benchHoles() + names + '|' + R.w + 'x' + R.h + '|' + faceMapsKey() + '|' + project.elements.filter(e => e.hide3d).map(e => e.id).join() + '|L' + (lightOf().rays ? 'r' : '') + (lightOf().envelope ? 'e' : '') + (byPowerOn() ? 'p' : '') + (lightOf().field ? 'f|v' + VOL.rev + lightOf().scale + (fieldHeld() ? 'h' : '') : '') + '|' + scatVolKey();   // (a particle's Scale changes no trace)
+    const key = traceKeyNow() + '|' + netKey() + '|' + (lightOf().field3d || '') + '|' + picsKey() + '|' + project.tab + '|' + benchBg() + benchHoles() + whiteStep() + names + '|' + R.w + 'x' + R.h + '|' + faceMapsKey() + '|' + project.elements.filter(e => e.hide3d).map(e => e.id).join() + '|L' + (lightOf().rays ? 'r' : '') + (lightOf().envelope ? 'e' : '') + (byPowerOn() ? 'p' : '') + (lightOf().field ? 'f|v' + VOL.rev + lightOf().scale + (fieldHeld() ? 'h' : '') : '') + '|' + scatVolKey();   // (a particle's Scale changes no trace)
     const L = shownLight();
     if (key !== R.key || L !== R.trace) { R.key = key; R.trace = L; build(); }
   }
@@ -3679,7 +3681,7 @@ export const V3D = (() => {
     // (filed by the trace's light and the particle's scattered field it carries: a triangle sweep's step on the way up and its
     // twin on the way down trace to the same light but each with a field of its own, and filed by the light alone the two
     // took turns, the light built again at every step of every cycle)
-    const lk = [R.boardKey, benchLight(), lightMode(), byPowerOn(), lightOf().field3d || '', picsKey(), lightOf().scale, VL.data ? VL.data.id : VL.busy ? 'b' : '-', project.tab, (volShared(VL.data && !VL.busy ? VL.data : null) || {}).top, scatVolKey(), cycleGen()].join('|'), sig0 = traceStoreOn() ? lightSig(lastTrace) : null;
+    const lk = [R.boardKey, benchLight(), whiteStep(), lightMode(), byPowerOn(), lightOf().field3d || '', picsKey(), lightOf().scale, VL.data ? VL.data.id : VL.busy ? 'b' : '-', project.tab, (volShared(VL.data && !VL.busy ? VL.data : null) || {}).top, scatVolKey(), cycleGen()].join('|'), sig0 = traceStoreOn() ? lightSig(lastTrace) : null;
     const sig = sig0 !== null ? sig0 + '|' + scatVolKey() : null, got = sig !== null ? lc.get(sig) : null;
     if (got && got.k === lk) { stepTouch('light3d', sig); stepClaim('light3d', sig); for (const o of got.objs) G.light.add(o); R.nRays = got.nRays; R.nBeams = got.nBeams; R.lightReused = (R.lightReused || 0) + 1; }
     else {
@@ -3776,10 +3778,26 @@ export const V3D = (() => {
   }
   /* the light: rays as lines, Gaussian beams as tubes as wide as the beam both ways, each cut
      where it leaves the board (light off the table goes on, on the 2D bench) */
+  /* On a light table a source's colours are drawn grey while they run together, as in 2D (whiteRuns), or the colour drawn last
+     hides the rest: white light was cyan. Together is within a pixel and a bit on the screen, so how near the view is counts,
+     in steps of twice: whiteStep is the step, null where no light needs it. */
+  let whiteOf = null;
+  function whiteStep() {
+    if (!benchLight() || !R) return null;
+    const L = shownLight();
+    if (!whiteOf || whiteOf.L !== L || whiteOf.tab !== project.tab) {
+      const one = new Map(); let many = false;
+      for (const r of L.rays || []) if (r.bench === project.tab) { if (!one.has(r.src)) one.set(r.src, r.colour); else if (one.get(r.src) !== r.colour) { many = true; break; } }
+      whiteOf = { L, tab: project.tab, many };
+    }
+    return whiteOf.many ? Math.round(Math.log2(pxPerMm())) : null;
+  }
+  const pxPerMm = () => (R ? R.h / (2 * Math.tan(R.camera.fov / 2 * Math.PI / 180) * Math.max(1e-6, R.camera.position.distanceTo(R.target))) : 1);
   function light(box, bb) {
     const G = R.groups.light, add = !benchLight();
     const blend = add ? T.AdditiveBlending : T.NormalBlending;
     const groups = new Map(), rays = shownLight().rays || [], byPow = byPowerOn() ? powerTop(lastTrace, project.tab) : 0, CL = cycleLight(shownLight());
+    const ws = R.whiteAt = whiteStep(), white = ws === null ? null : whiteRuns(rays, 1.3 / 2 ** ws);
     let segs = 0; for (const r of rays) if (r.bench === project.tab && r.pts) segs += rayLegs(r) + 1;
     const dens = rayDensity(segs), tops = rayTops(rays, project.tab);
     // a ray that meets nothing ends a little past the parts, not at the board's far edge
@@ -3794,13 +3812,16 @@ export const V3D = (() => {
         : byPow ? Math.round(0.8 * powerFade(rayPowerShare(r, lastTrace, byPow, tops)) * dens * 12) : Math.max(1, Math.round(rayAlpha(r.w / (tops.get(r.src) || 1)) * dens * 12));
       if (!lvl) continue;
       // (a particle drawing its scattered field: its cones faded, as on the bench)
-      const fade = r.sc ? scatFadeOf(r.src) : 1, key = r.colour + '|' + lvl + '|' + fade;
-      if (!groups.has(key)) groups.set(key, { colour: r.colour, alpha: lvl / 12 * fade, pos: [], kind: r.sc ? 'cone' : 'ray' });
-      const P = groups.get(key).pos, p = r.pts, zs = r.zs;
-      for (let i = 2; i < p.length; i += 2) {
-        const x0 = p[i - 2], y0 = p[i - 1], x1 = p[i], y1 = p[i + 1], c = cut(x0, y0, x1, y1, rb);
-        const z0 = zs ? zs[(i >> 1) - 1] : BEAM_H, z1 = zs ? zs[i >> 1] : BEAM_H;
-        if (c) P.push(x0 + (x1 - x0) * c[0], y0 + (y1 - y0) * c[0], z0 + (z1 - z0) * c[0], x0 + (x1 - x0) * c[1], y0 + (y1 - y0) * c[1], z0 + (z1 - z0) * c[1]);
+      const fade = r.sc ? scatFadeOf(r.src) : 1;
+      for (const run of (white && white.get(r)) || [{ pts: r.pts, colour: r.colour, at: 0 }]) {
+        const key = run.colour + '|' + lvl + '|' + fade;
+        if (!groups.has(key)) groups.set(key, { colour: run.colour, alpha: lvl / 12 * fade, pos: [], kind: r.sc ? 'cone' : 'ray' });
+        const P = groups.get(key).pos, p = run.pts, zs = r.zs, k0 = run.at;
+        for (let i = 2; i < p.length; i += 2) {
+          const x0 = p[i - 2], y0 = p[i - 1], x1 = p[i], y1 = p[i + 1], c = cut(x0, y0, x1, y1, rb);
+          const z0 = zs ? zs[k0 + (i >> 1) - 1] : BEAM_H, z1 = zs ? zs[k0 + (i >> 1)] : BEAM_H;
+          if (c) P.push(x0 + (x1 - x0) * c[0], y0 + (y1 - y0) * c[0], z0 + (z1 - z0) * c[0], x0 + (x1 - x0) * c[1], y0 + (y1 - y0) * c[1], z0 + (z1 - z0) * c[1]);
+        }
       }
     }
     // a particle's fan (lastTrace.scat.fans): every ray of it, over the sphere, each as bright as the pattern is along it
@@ -4463,7 +4484,7 @@ export const V3D = (() => {
      holds still for VOL_STILL_MS, it is drawn again at full size. (A picture saved is always full size; in the tests a sweep
      playing does not lower it.) */
   const VOL_STILL_MS = 220;
-  function camMoved() { R.camMoved = performance.now(); clearTimeout(R.gzRest); R.gzRest = setTimeout(() => { if (R && active()) handles(); }, 60); }
+  function camMoved() { R.camMoved = performance.now(); clearTimeout(R.gzRest); R.gzRest = setTimeout(() => { if (R && active()) rested(); }, 60); }
   function volScale(full) {
     if (full) return 1;
     const now = performance.now(), moving = now - (R.camMoved || -1e9) < VOL_STILL_MS, play = playing.size > 0 && !TEST_MODE;
@@ -4931,7 +4952,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
       const u = Math.min(1, (performance.now() - t1) / dur), e = u < 0.5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2;
       const tt = t0.clone().lerp(t, e), dd = d0.clone().normalize().applyQuaternion(I.clone().slerp(q, e)).multiplyScalar(l0 + (l1 - l0) * e);
       R.camera.position.copy(tt).add(dd); R.target.copy(tt); aim(); if (s0 || sy0) { R.shift = s0 * (1 - e); R.shiftY = sy0 * (1 - e); lensShift(); } if (u < 1) camMoved(); draw();
-      if (u < 1) requestAnimationFrame(step); else { R.anim = null; keepCam(); handles(); }
+      if (u < 1) requestAnimationFrame(step); else { R.anim = null; keepCam(); rested(); }
     };
     step();
   }
@@ -5628,7 +5649,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
     // one, without the view cube, copied into c (cw × ch) before anything else is drawn on the canvas
     size: () => (R && active() ? [R.w, R.h] : null),
     // how big a millimetre is on the screen at what the view turns about (the snap's step: ui/pointer.js)
-    pxPerMm: () => (R ? R.h / (2 * Math.tan(R.camera.fov / 2 * Math.PI / 180) * Math.max(1e-6, R.camera.position.distanceTo(R.target))) : 1),
+    pxPerMm,
     snap(c, cw, ch, k) {
       if (!R || !active()) return false;
       sync();
@@ -5825,6 +5846,8 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
       outlines: () => ({ made: outlinesMade, drawn: R ? R.groups.sel.children.filter(o => o.userData.outline).length : 0 }),
       particleOf(name) { const el = project.elements.find(e => e.name === name), c = el && R && (sync(), R.partCache && R.partCache.get(el.id)); const o = c && c.obj.children.find(x => x.userData.particle); if (!o) return null; o.updateWorldMatrix(true, false); const v = new T.Vector3(1, 0, 0).transformDirection(o.matrixWorld); particleSizes(R.camera); const mmPx = R.h / (2 * Math.tan(R.camera.fov * deg / 2) * o.getWorldPosition(new T.Vector3()).sub(R.camera.position).dot(R.camera.getWorldDirection(new T.Vector3()))); return Object.assign({ axis: [v.x, v.y, v.z], at: o.getWorldPosition(new T.Vector3()).toArray(), px: o.scale.x * mmPx, mmPx, want: Math.min(PARTICLE_PX, Math.max(PARTICLE_MIN3, PARTICLE_MM3 * mmPx)) }, o.userData.particle); },
       // a particle's scattered light as drawn: the fan's rays, and the cones' (how many leave the bench plane)
+      // (tests) the rays as they are drawn: each stretch's two ends and its colour
+      rayInks() { if (!R) return null; sync(); const out = []; for (const o of R.groups.light.children) if (o.userData.kind === 'ray') { const p = o.geometry.attributes.position.array, c = o.material.color.getHexString(); for (let i = 0; i < p.length; i += 6) out.push([...p.slice(i, i + 6), c]); } return out; },
       scatLight() { if (!R) return null; sync(); const rs = (lastTrace.rays || []).filter(r => r.sc && r.bench === project.tab), top = k => Math.max(0, ...R.groups.light.children.filter(o => o.userData.kind === k).map(o => o.material.opacity)); return { fanA: top('fan'), coneA: top('cone'), fan: R.nFan || 0, cone: rs.length, coneUp: rs.filter(r => r.zs && r.zs.some(z => Math.abs(z - r.zs[0]) > 1e-6)).length, lines: R.nRays }; },
       screenOf(name) { const el = project.elements.find(e => e.name === name); if (!el || !R) return null; sync(); const v = new T.Vector3(el.x, el.y, z3(el)).project(R.camera); return { x: (v.x + 1) / 2 * R.w, y: (1 - v.y) / 2 * R.h }; },
     },

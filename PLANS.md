@@ -143,8 +143,7 @@ would open a new tab beside the bench they are meant for.
 
 ## Known problems
 
-- **3D in the light theme** (QA pass over the 53 examples, 29 Dec 2026): white light (Dispersing prism) is drawn cyan, the last
-  colour laid over the rest, where 2D blends them to a grey: to be fixed so. The diffracted field's brightest light (Fabry-Perot,
+- **3D in the light theme** (QA pass over the 53 examples, 29 Dec 2026): the diffracted field's brightest light (Fabry-Perot,
   Fox-Li) is the pale end of its scale and is lost against the pale table: which way the scale should run there is the owner's to say.
 - The levitated trap's sweep takes well over a minute to start on a four-core machine (29 Dec 2026): its field's 24 steps are done in 44 s, then its particles' scattering is
   solved a step at a time on one worker (`SCW` in `ui/scatter.js`), which builds a step's answer from the ones before it. More workers would each need a share of steps that lie together.

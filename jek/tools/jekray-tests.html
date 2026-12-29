@@ -12879,6 +12879,29 @@ const TESTS = [
     },
   },
   {
+    name: 'In 3D on a light table white light is grey until a prism parts it, then in its colours; on a dark table its colours are laid together',
+    why: 'the colour drawn last hid the rest: the white light of the Dispersing prism example was cyan in 3D with the Light theme, where 2D drew it grey. A fan of three colours, at several heights, into a prism of SF11: every stretch before the prism is one grey line, none is drawn twice, and past it all three colours show; in the Dark theme all three colours are drawn before the prism and no grey (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), pick = v => D.querySelector('#themeMenu [data-theme="' + v + '"]').click();
+      const demo = JSON.parse(await (await fetch('/jek/tools/demos/dispersing-prism.jekray')).text()), out = {};
+      const grey = c => { const v = [0, 2, 4].map(i => parseInt(c.slice(i, i + 2), 16)); return Math.max(...v) - Math.min(...v) < 30; };
+      try {
+        J.load(demo); await J.view3d.set(true);
+        const S = J.project().elements.find(e => e.type === 'source');
+        for (const th of ['light', 'dark']) {
+          pick(th); J.redraw();
+          const all = J.view3d.rayInks(), first = all.filter(q => Math.hypot(q[0] - S.x, q[1] - S.y) < 20 && Math.abs(q[0] - S.x) < 1), scr = J.project().elements.find(e => e.type === 'detector' || e.type === 'screen');
+          const last = all.filter(q => scr && Math.hypot(q[3] - scr.x, q[4] - scr.y) < 25);
+          out[th] = { n: first.length, own: new Set(first.map(q => q.slice(0, 3).map(v => v.toFixed(3)).join())).size, heights: new Set(first.map(q => q[2].toFixed(3))).size, grey: first.filter(q => grey(q[6])).length, cols: new Set(first.map(q => q[6])).size, past: new Set(last.filter(q => !grey(q[6])).map(q => q[6])).size, pastGrey: last.filter(q => grey(q[6])).length };
+        }
+      } finally { pick('light'); await J.view3d.set(false); }
+      const L = out.light, K = out.dark, ok = L.n > 5 && L.heights > 2 && L.grey === L.n && L.own === L.n && L.past === 3 && L.pastGrey === 0 && K.grey === 0 && K.cols === 3 && K.n === 3 * L.n;
+      if (!ok) console.log('white light in 3D', JSON.stringify(out));
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'The menus answer the keyboard: Down opens and walks a menu, Right and Left move to the menu beside it, Escape closes',
     why: 'on File, Down opens it with New bench focused, Down moves to the next item, Right opens Edit (File closed), Left goes back to File, Escape closes it with focus back on File (1 when all hold)',
     want: 1, tol: 0, unit: '',

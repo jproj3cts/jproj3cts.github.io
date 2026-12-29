@@ -23,7 +23,9 @@ import { leftText, TRACE_SHARE_MS, fieldFrames, fieldReadouts, keepFrame, loopFo
    its own Steps, nor beside light that is worked out elsewhere (a module's, a particle's, the close-up's). What is under way
    is let go as the play stops or the bench is changed: what came in by then is found again. */
 const FINER_RATE = 20, FINER_SHARE = 0.5, FINER_MAX = 192;
-export const FINER = { run: null, off: false, no: null, done: 0, edits: 0 };
+/* (room: the memory a drives' cycle's 3D volumes may take, bytes, once it is on finer steps: they are no render's, and the most kept of
+   a still bench's is less than a finer cycle of them: each let go before it came round was worked out again at every turn. 0: the usual) */
+export const FINER = { run: null, off: false, no: null, done: 0, edits: 0, room: 0 };
 /* what came of each step between, by its values: { bench: its field's key, screens }. (Only where to look: the worker traces the step
    and takes what is kept for its own only if the light has that very key) */
 let had = { gen: -1, at: new Map() };
@@ -45,7 +47,7 @@ export function finerAsk({ base, n, P, setsAt, live, ready, take }) {
   if (ready) ready(m);
   const name = i => JSON.stringify(setsAt(i, m)), there = new Set(Array.from({ length: n }, (_, i) => name(2 * i)));
   const order = stepsOnce(sweepCoarseToFine(m).filter(i => i % 2), name).once.filter(i => !there.has(name(i)));
-  let next = 0; const vols = [], trace = lightMs() > TRACE_SHARE_MS;
+  let next = 0, volsIn = 0; const vols = [], trace = lightMs() > TRACE_SHARE_MS;
   run.of = order.length; run.clock = poolClock(lanes.length); run.left = () => run.clock.left(order.length - next);
   const one = async W => {
     while (on() && next < order.length) {
@@ -61,12 +63,13 @@ export function finerAsk({ base, n, P, setsAt, live, ready, take }) {
       const at = step === null ? undefined : step;
       if (o.bench && !o.bench.same && !keptWhole('bench', o.bench.key)) keepFrame(fieldFrames.bench, o.bench.key, { packed: o.bench.R }, at);
       // (their volumes put by until all are in: the 3D view's one scale is taken over those there are)
+      if (o.vol) volsIn += sweepVol.bytes(o.vol.V);
       if (o.vol) vols.push(() => sweepVol.keep(o.vol.key, o.vol.tab, o.vol.bb, o.vol.V, at));
       for (const S of o.screens) if (S && !S.same && S.D && !keptWhole('screens', S.key)) keepFrame(fieldFrames.screens, S.key, diffFns(S.D), at);
       had.at.set(name(i), { bench: o.bench ? o.bench.key : null, screens: ids.map((id, k) => [id, o.screens[k] ? o.screens[k].key : null]) });
       run.i++;
       // (more than was thought: what is there stays as it is, and no more is asked for)
-      if (stepBytes() > FINER_SHARE * stepStore.budget * 1.2) { FINER.no = base; finerStop(); return; }
+      if (stepBytes() + volsIn > FINER_SHARE * stepStore.budget * 1.2) { FINER.no = base; finerStop(); return; }
     }
     run.clock.step(W, performance.now(), false);
   };
@@ -75,6 +78,7 @@ export function finerAsk({ base, n, P, setsAt, live, ready, take }) {
     if (FINER.run === run) FINER.run = null;
     if (!sweepJob) swRelease();
     if (!whole) return;
+    if (setsAt(1, m).every(s => s[0] === CLOCK_ID)) FINER.room = 1.2 * FINER_SHARE * stepStore.budget;
     for (const v of vols) v();
     FINER.done++; take(m);
   }, err => {

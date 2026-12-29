@@ -52,3 +52,13 @@ test('a drive too quick to be seen leaves its beam as ever; an edited bench begi
   by('L').power = 0.1;
   seen(0, 1, () => { for (const d of drawn()) near(d[2], 1, 1e-3, 'a tenth of the laser, at its most'); });
 });
+test('the two moments of a cycle at one level are one light, whichever was traced first: a page that kept the one and its worker that traced the other name it alike', async () => {
+  const { popKeyOf, popSources } = await import('../../src/engines/beam-tree.js');
+  const { shownBeams } = await import('../../src/engines/travel.js');
+  const fresh = i => { load(() => {}, { rays: false, envelope: false, field: true }); return seen(i / 24, 1, () => popKeyOf(shownBeams(), popSources())); };
+  let apart = 0;
+  // (going up at i, coming down at 12 - i: the sine's two values differ in their last digit)
+  for (let i = 1; i < 6; i++) { if (Math.sin(2 * Math.PI * i / 24) !== Math.sin(2 * Math.PI * (12 - i) / 24)) apart++; assert.equal(fresh(i), fresh(12 - i), 'moments ' + i + ' and ' + (12 - i)); }
+  assert.ok(apart, 'their levels do differ so');
+  assert.notEqual(fresh(1), fresh(2));
+});

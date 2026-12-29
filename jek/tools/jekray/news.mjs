@@ -7,6 +7,7 @@
 export const NEWS_RECENT = 20;
 export const NEWS_ALL = [
   ['1.1', '12 October 2026', [
+    'A bench with a <b>slow drive</b> no longer stops on one moment for up to half a minute as it plays with the diffracted field on show. It happened most in 3D, at a moment where the drive came back to a level it had already been at.',
     'A <b>sweep that starts while the page is busy</b> picks up speed again. It was judged by its first second or two, so on a bench still being drawn it could stay at six steps a second until the bench was closed.',
     'The <b>3D view turns as smoothly while a sweep plays</b> as when nothing does, with the same detail. Every shadow on the table was worked out again at each step, and the models of the laser or crystal being swept made again with their mounts, even when nothing to be seen had changed.',
     'A sweep or a drive that plays with the <b>diffracted field</b> on show grows smoother as it plays. It starts on 24 steps a cycle, then the steps between are worked out in the same detail and added, up to 20 or more a second. The bar at the bottom left says how far that is, and it stops when you pause. A sweep given its own Steps keeps to them.',

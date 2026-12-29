@@ -62,6 +62,7 @@ import {
   MOVES, SW, fieldHeld, playing, swAsk, swDrop, swPool, swRelease, renderedPeriod, sweepBenchEdited, sweepLeft, sweepsGiveWay,
   sweepJob, sweepVol
 } from './sweeps.js';
+import { FINER } from './finer.js';
 import { qW } from '../engines/fibre-face.js';
 import {
   stepClaim, stepDelete, stepDropLayer, stepKeep, stepMaps, stepNow, stepOnDrop, stepRunEntries, stepStore,
@@ -5840,7 +5841,7 @@ const volBytes = d => (d && d.segs ? d.segs.reduce((n, s) => n + (s.I ? s.I.leng
 function volKeep(key, d, step) {
   d.id = ++VOL.n; d.bytes = volBytes(d);
   VOL.rev++;
-  stepKeep('vol', key, d, { bytes: d.bytes, step, cap: VOL_KEEP, loose: { bytes: VOL_BYTES }, count: step !== undefined });
+  stepKeep('vol', key, d, { bytes: d.bytes, step, cap: VOL_KEEP, loose: { bytes: Math.max(VOL_BYTES, FINER.room) }, count: step !== undefined });
   return d;
 }
 /* whether any light falls on the tab on show (none: no volume asked for, at every step of a sweep, to fill the cache) */
@@ -5956,6 +5957,7 @@ export function wireView3d() {
     return VOL.fixBox;
   };
   sweepVol.shown = () => V3D.fieldReady();
+  sweepVol.bytes = V => volBytes(V);
   sweepVol.keep = (pk, tab, bb, V, step) => { const k = volKey(pk, tab, bb); if (!VOL.cache.has(k)) volKeep(k, V, step === undefined ? stepNow() : step); else { stepClaim('vol', k, step); VOL.claims++; } };
   // a sweep's render begins (its steps' volumes, as they come, set the scale they are all drawn at), and a step of it
   // whose volume the page has already

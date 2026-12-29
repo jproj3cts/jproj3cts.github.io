@@ -117,7 +117,7 @@ export async function checkSteps(b, base, ok, shot) {
   });
 
   await section('Signed out', { out: true, h: 700 }, async c => {
-    await c.wait(700); await c.press('#emptyExample');
+    await c.wait(700); await c.press('#emptyExample'); await c.q.waitForSelector('.cad-matbtn, .cad-partmat select', { timeout: 60000 });   // (its solids are made first: OpenCascade is read in)
     r = await c.J(() => { const m = document.querySelector('.cad-matbtn, .cad-partmat select'), i = document.querySelector('.cad-part input[type="color"]'); return [m.title, i.title, getComputedStyle(m, '::after').content]; }); await shot(c.q, 'steps-out');
     await c.press('.cad-matbtn'); r.push(await c.J(() => [document.getElementById('cadSignIn').open, !!document.querySelector('.cad-matlist')].join()));
     ok('Signed out, a part’s material and colour say that they need an account, before anything is chosen (CB-214)', /^Material.*free account/.test(r[0]) && /^Colour.*free account/.test(r[1]) && /Free account/.test(r[2]) && r[3] === 'true,false', JSON.stringify(r));

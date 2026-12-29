@@ -846,6 +846,7 @@ const FIELD_KEEP = 400;                // rendered fields kept, oldest dropped f
 /* (the frames are layers of the sweeps' one store, engines/sweep-store.js, where every step's kept things are, and which
    keeps them within the budget) */
 export const fieldFrames = { bench: stepMaps.bench, screens: stepMaps.screens, closeup: stepMaps.closeup };
+export const setFramesLast = n => { framesLast = n; };
 let framesLast = FIELD_FRAMES;         // samples a cycle in the render last run, for what is kept
 /* the samples a cycle for sweeps rendered together: the most any of them asks for */
 // (and where a slow drive moves a part beside them, at least DRIVE_STEPS to a cycle of its quickest tone over the P seconds
@@ -927,7 +928,7 @@ const strideNote = (n, k) => toast('This sweep\u2019s field is too large to keep
    volume filed under the key the view will ask for (both installed by the 3D view) */
 // (shown: in the 3D view, whether the step on show has its field there: null when the 3D view is not showing it)
 // (keyAt: the key a step's volume is kept under, for the bench's field key, or null when the 3D view shows no field)
-export const sweepVol = { box: () => null, keep: () => {}, shown: () => null, has: () => true, boxKey: () => '', begin: () => {}, mark: () => {}, keyAt: () => null, said: () => null };
+export const sweepVol = { box: () => null, keep: () => {}, shown: () => null, bytes: () => 0, has: () => true, boxKey: () => '', begin: () => {}, mark: () => {}, keyAt: () => null, said: () => null };
 export let sweepJob = null;                   // { list, i, n, cancel } while a sweep's field is rendering
 export let fieldRendered = null;              // { keys, period } of the sweeps last rendered, for stepping
 /* the rendered cycle taken on to m steps, once those between are in (ui/finer.js) */

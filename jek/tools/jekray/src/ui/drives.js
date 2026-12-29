@@ -12,7 +12,7 @@ import { viewSwitchShown } from './view-switch.js';
 import { studyJob, updateSweepButtons } from './optimise.js';
 import { recHolds } from '../io/video.js';
 import { bindSync, syncPanel } from './panel.js';
-import { FIELD_FRAMES, allSweeps, clockIdle, commonPeriod, fieldFrames, fieldWanted, keepFrame, pauseAll, playAll, playing, renderedPeriod, sampleShown, sweepBenchEdited, sweepHolding, sweepJob } from './sweeps.js';
+import { FIELD_FRAMES, allSweeps, clockIdle, commonPeriod, fieldFrames, fieldWanted, keepFrame, pauseAll, playAll, playing, renderedPeriod, sampleShown, setFramesLast, sweepBenchEdited, sweepHolding, sweepJob } from './sweeps.js';
 import { FINER, finerAsk } from './finer.js';
 import { sayText } from './say.js';
 import { midDrag } from '../page/workers.js';
@@ -77,7 +77,7 @@ function driveTick() {
 let ROUND = { n: 0, P: 0, seen: new Set(), edits: 0 };
 export const driveSteps = () => ROUND.n;
 function driveFieldStep(now, P) {
-  if (ROUND.P !== P || ROUND.edits !== FINER.edits) { if (ROUND.n !== FIELD_FRAMES) driveStep = null; ROUND = { n: FIELD_FRAMES, P, seen: new Set(), edits: FINER.edits }; }
+  if (ROUND.P !== P || ROUND.edits !== FINER.edits) { if (ROUND.n !== FIELD_FRAMES) driveStep = null; ROUND = { n: FIELD_FRAMES, P, seen: new Set(), edits: FINER.edits }; FINER.room = 0; }
   const n = ROUND.n;
   const want = Math.round(clockT * n / P), shown = driveStep !== null && (TEST_MODE || sampleShown());       // (the tests' page works no field out live: none to wait for)
   if (shown && popState.key && popState.result && !fieldFrames.bench.has(popState.key)) keepFrame(fieldFrames.bench, popState.key, popState.result);
@@ -85,7 +85,7 @@ function driveFieldStep(now, P) {
   if (shown && driveStep !== null) {
     ROUND.seen.add(((driveStep % n) + n) % n);
     const F = ROUND;
-    if (F.seen.size >= n) finerAsk({ base: F, n, P, setsAt: (i, m) => [[CLOCK_ID, '', i * P / m]], live: () => ROUND === F && F.n === n && driving && !playing.size && ELEC.drivesMoving(), take: m => { ROUND = { n: m, P, seen: new Set(), edits: F.edits }; driveStep = null; requestRender(); } });
+    if (F.seen.size >= n) finerAsk({ base: F, n, P, setsAt: (i, m) => [[CLOCK_ID, '', i * P / m]], live: () => ROUND === F && F.n === n && driving && !playing.size && ELEC.drivesMoving(), ready: setFramesLast, take: m => { ROUND = { n: m, P, seen: new Set(), edits: F.edits }; driveStep = null; requestRender(); } });
   }
   if (want === driveStep) return;
   driveStep = want; driveSince = now;

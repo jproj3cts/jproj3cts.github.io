@@ -40,7 +40,7 @@ import { stackMet, stackOrder } from '../core/sag.js';
 import { ffGrad, ffSag } from '../core/freeform.js';
 import { dpBend, dpPhase, dpPower, dpSlopeOverR } from '../core/diffractive.js';
 import { GR_REACH, grDelta, grH, grSlopeOverR, grStep } from '../core/gradient.js';
-import { elementSurfaces, meshCuts, meshFace, meshMark, meshRay, meshShadow, shadowOn, meshSize } from '../core/stl.js';
+import { CLEAR_OF, elementSurfaces, meshClears, meshCuts, meshFace, meshMark, meshRay, meshShadow, shadowOn, meshSize } from '../core/stl.js';
 import { ELEC } from './elec.js';
 import { reachAlong, reachIndex } from './reach.js';
 import {
@@ -1635,9 +1635,12 @@ function solidAhead(s, solids, lines, px, py, zh, d3, lim, wAt, lam) {
     if (Math.hypot(P[0] - s.el.x, P[1] - s.el.y, P[2] - zOf(s.el)) <= R + 4 * wM) {
       // (light that comes this way again, each pass of a cavity a little wider or narrower, is cut at the same planes, so
       // that its passes are told to be alike: cavLoops)
-      const k = [s.el.id, lam, ...P, ...d3, S.from].map(v => typeof v === 'number' ? +v.toFixed(6) : v).join(), had = lines.get(k);
-      S.cuts = had || meshCuts(s.el, P, d3, 4.5 * wM, w, lam, S.from);
-      if (!had && S.cuts) lines.set(k, S.cuts);
+      // (asked first whether it is clear of the light, as nearly every mount is, unless some line has been cut by it)
+      if (lines.has(s.el.id) || !meshClears(s.el, P, d3, CLEAR_OF * wM)) {
+        const k = [s.el.id, lam, ...P, ...d3, S.from].map(v => typeof v === 'number' ? +v.toFixed(6) : v).join(), had = lines.get(k);
+        S.cuts = had || meshCuts(s.el, P, d3, 4.5 * wM, w, lam, S.from);
+        if (!had && S.cuts) lines.set(k, S.cuts).set(s.el.id, true);
+      }
     }
   }
   if (!S.cuts) return null;

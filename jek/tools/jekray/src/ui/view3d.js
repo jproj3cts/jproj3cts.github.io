@@ -755,10 +755,11 @@ export const V3D = (() => {
   }
   /* A computer that turns the view slowly at Fine, with none picked, is taken to Fast once the turn is done, and told so; the
      next visit starts there. Each frame drawn as the view turns is timed to the next one the browser gives, however slowly the
-     hand moves, and only one with nothing else going on: no sweep playing, no part made again, no light being worked out. */
-  let turnMs = [];
+     hand moves, and only one with nothing else going on: no sweep playing, no part made again. (The bench's light being worked out is not that: it is the workers', and a
+     bench can be at it for a minute, all of which is turned at the pace the person sees.) */
+  let turnMs = [], turnTest = false;
   function turnTimed() {
-    if (gfxPicked || gfx !== 'fine' || TEST_MODE || playing.size || R.volBusy || !(performance.now() - R.camMoved < 100)) return;
+    if (gfxPicked || gfx !== 'fine' || TEST_MODE && !turnTest || playing.size || !(performance.now() - R.camMoved < 100)) return;
     const t = performance.now(), n = R.builds;
     requestAnimationFrame(() => { if (R && R.builds === n && !playing.size && !answering() && !document.hidden) turnMs = turnMs.slice(1 - TURN_N).concat(performance.now() - t); });
   }
@@ -5860,6 +5861,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
       // (tests) how a network part is drawn: 'paddles', 'tube', 'case' or 'box'; and the spools on the bench
       netShapeOf(name) { const el = project.elements.find(e => e.name === name); if (!el || !NET_3D.has(el.type)) return null; return netStyle(el) || 'box'; },
       // (as if the view had turned with frames so many ms long: what a slow computer is told)
+      turnCounts(on, look) { turnTest = on; if (on && !look) { gfxPicked = false; gfxDraw('fine'); turnMs = []; } return turnMs.length; },
       turnedAt(ms) { gfxPicked = false; gfxDraw('fine'); turnMs = Array(TURN_N).fill(ms); gfxEase(); return gfx; },
       graphics: k => { if (k) setGfx(k); return { is: gfx, px: R && R.gl.getPixelRatio(), shadow: R && R.sun.shadow.mapSize.x, table: !!(R && R.mRT) }; },
       spools: () => (R ? R.groups.wires.children.filter(o => o.userData.spool).length : 0),

@@ -12931,7 +12931,7 @@ const TESTS = [
   },
   {
     name: '3D that turns slowly at Fine is taken to Fast and says so, and its button puts Fine back for good; on a light table the field\u2019s key runs from pale to deep',
-    why: 'forty frames of 20 ms leave Fine as it is; of 50 ms take it to Fast, with a message that says the light is the same and has Back to Fine, which is then the setting picked, kept in the browser. The key to the diffracted field in 3D darkens to its top on a light table, where cream was lost, and lightens on a dark one (1 when all hold)',
+    why: 'forty frames of 20 ms leave Fine as it is; of 50 ms take it to Fast, with a message that says the light is the same and has Back to Fine, which is then the setting picked, kept in the browser. The key to the diffracted field in 3D darkens to its top on a light table, where cream was lost, and lightens on a dark one  (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const W = rigWin(), D = rigDoc(), S = W.localStorage, keep = ['jek-3d-graphics', 'jek-3d-slow'].map(k => [k, S.getItem(k)]), out = {}, was = J.view3d.graphics().is;
@@ -20161,6 +20161,37 @@ const TESTS = [
         if (!ok) console.log('sweep store: steps and budget', JSON.stringify({ per, b1, b2, b3, budget }));
         return ok ? 1 : 0;
       } finally { J.sweepPause(); J.frameBudget(0); }
+    },
+  },
+  {
+    name: 'The frames of a turn in 3D count towards the change to Fast while the light is still being worked out',
+    why: 'the page as a reader has it (workers on), in a frame of its own, turned with the right button while its 3D field is on its way. The laser lock example is at that for most of a minute: it turned at 15 to 20 frames a second on a laptop, none of them counted, and it was left at Fine (1 when a frame drawn with the field still on its way counts)',
+    want: 1, tol: 0, unit: '',
+    run: async () => {
+      const dev = /[?&]dev=1/.test(location.search), wait = ms => new Promise(r => setTimeout(r, ms)), f = document.createElement('iframe');
+      f.style.cssText = 'position:absolute;left:-5000px;top:0;width:900px;height:600px;border:0';
+      f.src = '/jek/tools/' + (dev ? 'jekray-dev.html' : 'jekray.html') + '?layers';
+      document.body.append(f);
+      let n = 0, busy = 0;
+      try {
+        const W = f.contentWindow;
+        for (let i = 0; i < 300 && !(W.JEKray && W.JEKray.load && W.JEKray.workersOk); i++) await wait(100);
+        const J = W.JEKray, V = J.view3d, held = { button: 2, buttons: 2 };
+        J.load(await (await fetch('/jek/tools/demos/pdh-lock.jekray')).json());
+        const frame = () => new Promise(r => W.requestAnimationFrame(() => setTimeout(r, 0)));
+        await V.set(true); V.turnCounts(true); V.pointer('pointerdown', 300, 300, held);
+        let was = 0, whole = false;
+        for (let i = 1; i <= 40 && !n; i++) {
+          V.pointer('pointermove', 300 + 4 * (i % 20), 300, held); await frame();
+          const b = V.field().busy, k = V.turnCounts(true, true);
+          if (b) busy++;
+          if (b && whole && k > was) n = k;          // (one more counted, with the field on its way at both ends of it and of the one before)
+          whole = b; was = k;
+        }
+        V.pointer('pointerup', 300, 300, { button: 2, buttons: 0 });
+      } finally { f.remove(); }
+      if (!n) console.log('turned while busy', busy, n);
+      return n > 0 ? 1 : 0;
     },
   },
   {

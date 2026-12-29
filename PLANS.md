@@ -131,6 +131,12 @@ and unsaved in another tab, and sends that file's changes as it leaves it. The h
 coating put on a face) and JEKsuite's Open find an app by its one tab name (`jekray`, `jekfilm`…), so with a name for each file they
 would open a new tab beside the bench they are meant for.
 
+- **A laser lock's first minute** (JEKray QA, 29 Dec 2026): the servo's loop of the `pdh-lock` example takes some 25 s before
+  its light moves (50 s on a slower machine), with its progress said and nothing frozen. Profiled: no one fault, but some 23
+  traces of the bench, one for each level of the drives, one after another on one worker, then the run in time. The levels
+  before the run do not depend on one another, so they could be shared out over the render workers, as a sweep's steps are.
+  Not started: the loop asks for its levels as it goes (`makeMap`, `engines/loop.js`), and would have to name them first.
+
 ## Later (agreed as the proper model, not scheduled)
 
 - **Coherent ray sums in Rays.** Rays carry no phase today, so in Rays a detector reached by one laser's light by two

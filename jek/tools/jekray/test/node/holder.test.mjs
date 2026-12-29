@@ -690,3 +690,14 @@ test('a mount alike in all its shape depends on is made once; anything it depend
   assert.ok(C.made >= n + 2, 'a longer crystal and a higher beam are other mounts');
   assert.notDeepEqual(c.map(q => q.mesh), a.map(q => q.mesh)); assert.notDeepEqual(d.map(q => q.mesh), a.map(q => q.mesh));
 });
+
+test('whether a body stands clear of a line of light: what is kept of the last asking says what the shape says, at every width, in any order, and is asked anew once the body moves', async () => {
+  const { meshClears, meshEncode, meshNear } = await import('../../src/core/stl.js');
+  run([{ type: 'stl', name: 'b', x: 0, y: 0, angle: 20, mesh: meshEncode(new Float32Array(cube), 'cube') }]);
+  const el = byName('b'); let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const ways = Array.from({ length: 40 }, () => { const t = 6.283 * rnd(), u = 0.4 * (rnd() - 0.5), c = Math.sqrt(1 - u * u); return [[30 * (rnd() - 0.5), 30 * (rnd() - 0.5), 30 * (rnd() - 0.5)], [c * Math.cos(t), c * Math.sin(t), u]]; });
+  const seen = { clear: 0, near: 0 };
+  const go = () => { for (let i = 0; i < 1200; i++) { const [P, d] = ways[Math.floor(rnd() * ways.length)], rho = 20 * rnd() ** 2, want = !meshNear(el, P, d, rho); assert.equal(meshClears(el, P, d, rho), want, JSON.stringify([P, d, rho])); seen[want ? 'clear' : 'near']++; } };
+  go(); el.x += 9; go(); el.angle += 35; go(); el.tip = 12; go(); el.z = (el.z || 0) + 6; go(); el.scale = 1.6; go();
+  assert.ok(seen.clear > 500 && seen.near > 500, 'both answers are asked for: ' + JSON.stringify(seen));
+});

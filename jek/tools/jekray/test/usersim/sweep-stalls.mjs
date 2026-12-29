@@ -42,7 +42,8 @@ try {
   const port = readFileSync(f, 'utf8').split('\n')[0], tab = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find(t => t.type === 'page');
   const ws = new WebSocket(tab.webSocketDebuggerUrl), wait = new Map(); let id = 0; await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
   ws.onmessage = m => { const d = JSON.parse(m.data); if (d.id) { wait.get(d.id)?.(d); wait.delete(d.id); } };
-  const send = (method, params = {}) => new Promise((r, j) => { const n = ++id, t = setTimeout(() => j(new Error('the page did not answer in 90 s: frozen')), 90000); wait.set(n, d => { clearTimeout(t); r(d); }); ws.send(JSON.stringify({ id: n, method, params })); });
+  const LIMIT = 90 + +secs;          // (the play itself, and what is waited for before and after it)
+  const send = (method, params = {}) => new Promise((r, j) => { const n = ++id, t = setTimeout(() => j(new Error('the page did not answer in ' + LIMIT + ' s: frozen')), LIMIT * 1000); wait.set(n, d => { clearTimeout(t); r(d); }); ws.send(JSON.stringify({ id: n, method, params })); });
   const ask = async e => { const r = await send('Runtime.evaluate', { expression: e, awaitPromise: true, returnByValue: true }); if (r.result?.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description || 'the page threw'); return r.result?.result?.value; };
   await send('Page.enable'); await send('Page.addScriptToEvaluateOnNewDocument', { source: WATCH });
   console.log((await send('Browser.getVersion')).result.product, '|', BASE, '|', mode);

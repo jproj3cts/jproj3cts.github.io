@@ -232,8 +232,31 @@ export function meshNear(el, P, d, rho) {
   }
   return false;
 }
+/* The same asked of a line of light again: a bench's mounts stand still while its light is traced at every level of a drive,
+   and a cavity's light goes the same way at every pass. Kept for each object where it stands, for each line, are the widest
+   beam found clear of it and the narrowest found not: whatever is clear of the one is clear of any narrower. */
+const clearKept = new Map(), CLEAR_LINES = 512;
+export function meshClears(el, P, d, rho) {
+  const M = meshOf(el), z = zOf(el), an = el.angle, tip = el.tip || 0, roll = el.roll || 0, sc = el.scale || 1;
+  let K = clearKept.get(el.id);
+  if (!K || K.M !== M || K.x !== el.x || K.y !== el.y || K.z !== z || K.an !== an || K.tip !== tip || K.roll !== roll || K.sc !== sc) {
+    if (clearKept.size > 400) clearKept.clear();
+    clearKept.set(el.id, K = { M, x: el.x, y: el.y, z, an, tip, roll, sc, lines: new Map() });
+  }
+  // (found by a number made of the six, and only those very six taken for the same)
+  const h = P[0] * 1.37 + P[1] * 2.71 + P[2] * 3.19 + d[0] * 641.3 + d[1] * 977.7 + d[2] * 1361.9;
+  let L = K.lines.get(h);
+  if (!L || L.a !== P[0] || L.b !== P[1] || L.c !== P[2] || L.d !== d[0] || L.e !== d[1] || L.f !== d[2]) {
+    if (K.lines.size >= CLEAR_LINES) K.lines.clear();
+    K.lines.set(h, L = { a: P[0], b: P[1], c: P[2], d: d[0], e: d[1], f: d[2], clear: -1, near: Infinity });
+  }
+  if (rho <= L.clear) return true;
+  if (rho >= L.near) return false;
+  if (meshNear(el, P, d, rho)) { L.near = rho; return false; }
+  L.clear = rho; return true;
+}
 // the light of a Gaussian beam further out than this many of its radii is under a million-millionth: exp(-2 x^2) = 1e-12, and a little over
-const CLEAR_OF = 3.8;
+export const CLEAR_OF = 3.8;
 /* The planes a solid cuts a beam at. Light meets it at the depth its surface has there, so the beam, which is one ray and a
    width, is cut in a few planes, from the first point of the solid in it to the last, at each of all the light the solid
    has met by then: a face square to the beam is one plane, a slope or a ball several. They stand where equal shares of the
@@ -247,7 +270,7 @@ export function meshCuts(el, P, d, L, w, lam, from) {
   const M = meshOf(el); if (!M) return null;
   const R = Math.hypot(...meshSize(el)) / 2;
   // (clear of the light: none of it, below, said without a map. Within R the beam is nowhere wider than at an end)
-  if (!meshNear(el, P, d, CLEAR_OF * Math.max(w(-R), w(0), w(R)))) return null;
+  if (meshClears(el, P, d, CLEAR_OF * Math.max(w(-R), w(0), w(R)))) return null;
   const key = [placeKey(el, M), ...P, ...d, L, w(-R), w(0), w(R), lam, from].map(v => typeof v === 'number' ? +v.toPrecision(9) : v).join();
   if (cutsKept.has(key)) return cutsKept.get(key);
   const D = meshDepth(el, P, d, L, 256, from);

@@ -32,9 +32,6 @@ How to keep it:
   2026; Partner Terms 1.1, branch `claude/partner-monthly-post`; the API needs a deploy for the version and the approval email).
   Still the owner's: deploying that
   branch once the pages are published, then one real purchase through a partner's link, refunded.
-  End gives notice (owner, 29 Dec 2026): the dashboard's End (or `partners.mjs end`) emails the partner 30 days' notice with the
-  date, they stay a partner till then, and the daily run closes them on it (`ends_at`, migration 0027); Cancel the ending (`keep`)
-  takes it back. Still the owner's: `npm run migrate:remote`, then `npm run deploy`, in `jek-api`.
 - **JEKsuite's QA campaign: files and saving** (branch `claude/qa-jeksuite`; the owner's session, 25 Dec 2026). Syllabus agreed
   (`jek/tools/jeksuite/test/usersim/SYLLABUS.md`), simulator built; the 62 visits come first, all fixing after them. Reset point
   `pre-qa-jeksuite`: never push to it, merge into it or delete it. All visits made (76): findings in

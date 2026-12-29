@@ -1,7 +1,8 @@
 /* The new 3D look timed on a real computer, as the owner's note of 29 Dec 2026 asks: the live page in an ordinary Chrome window, maximised,
    a profile of its own thrown away afterwards. For each bench: loaded afresh past the cache, how long its mounts stay plain shapes in 2D, how
    3D opens and at which setting, then the frames a second turning it at Fast, Fine and Finest (the note's own script, twice).
-     node look-time.mjs [out.json]          BASE=http://127.0.0.1:8123 for another copy; BENCHES=michelson,pdh-lock; HEADLESS=1 to try it with no screen */
+     node look-time.mjs [out.json]          BASE=http://127.0.0.1:8123 for another copy; BENCHES=michelson,pdh-lock; HEADLESS=1 to try it with no screen;
+     EASE=1 for the change to Fast on a slow computer alone: 3D turned three times with no setting picked, as the computer is, then with its processor held back 8 times */
 import { spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -42,6 +43,21 @@ const TURN = `(async () => {
   if (was) was.click();
   return JSON.stringify(out);
 })()`;
+// with no setting picked: three turns of 4 s with a rest after each, the setting and what was said after it
+const EASE = `(async () => {
+  const V = JEKray.view3d, raf = () => new Promise(r => requestAnimationFrame(r)), wait = ms => new Promise(r => setTimeout(r, ms)), out = [];
+  const at = () => [...document.querySelectorAll('[data-gfx]')].find(b => b.getAttribute('aria-checked') === 'true').textContent;
+  await V.set(true); await wait(4000); out.push('starts ' + at());
+  for (let n = 1; n <= 3; n++) {
+    const o = [400, 300], L = [], end = performance.now() + 4000; let last = 0;
+    V.pointer('pointerdown', ...o, { button: 2, buttons: 2 });
+    for (let k = 1; performance.now() < end; k++) { V.pointer('pointermove', o[0] + 120 * Math.sin(Math.PI * k / 45), o[1] + 20 * Math.sin(Math.PI * k / 22.5), { button: 2, buttons: 2 }); const t = await raf(); if (last) L.push(t - last); last = t; }
+    V.pointer('pointerup', ...o, { button: 2, buttons: 0 }); await wait(1200); L.sort((a, b) => a - b);
+    out.push('turn ' + n + ': ' + L.length + ' frames, middle ' + Math.round(L[L.length >> 1]) + ' ms, then ' + at());
+  }
+  const t = document.getElementById('toast'); out.push('said: ' + (/slowly/.test(t.textContent) ? t.textContent : 'nothing'), 'kept: ' + localStorage.getItem('jek-3d-slow'));
+  return JSON.stringify(out);
+})()`;
 
 try {
   const f = join(profile, 'DevToolsActivePort'); for (let i = 0; i < 200 && !existsSync(f); i++) await sleep(100); await sleep(300);
@@ -61,10 +77,15 @@ try {
       // (all are back once as many came back as were asked for, and nothing new for a second and a half)
       for (let was = -1, n = 0; n < 60; n++) { const [a, c] = JSON.parse(await ask('JSON.stringify([__out.asked.length,__out.back.length])')); if (a === c && a === was) break; was = a; await sleep(1500); }
       Object.assign(r, JSON.parse(await ask(`JSON.stringify({ window: innerWidth + ' x ' + innerHeight + ' at ' + devicePixelRatio, inView: document.visibilityState, outlines: __out.asked.length, firstAskedMs: Math.round(__out.asked[0] || 0), lastBackMs: Math.round(__out.back.at(-1) || 0), plainForMs: Math.round((__out.back.at(-1) || 0) - (__out.asked[0] || 0)), errors: __out.err.slice(0, 3) })`)));
+      if (process.env.EASE) {
+        r.asItIs = JSON.parse(await ask(EASE)); await ask("localStorage.removeItem('jek-3d-slow')"); await send('Page.reload', { ignoreCache: true }); await sleep(3000); await ask('JEKray.settled(60000)');
+        await send('Emulation.setCPUThrottlingRate', { rate: 8 }); r.heldBack = JSON.parse(await ask(EASE)); await send('Emulation.setCPUThrottlingRate', { rate: 1 }); await ask("localStorage.removeItem('jek-3d-slow')");
+        throw new Error('no more: the change to Fast alone');
+      }
       r.open3d = JSON.parse(await ask(OPEN3D)); r.turn = [];
       for (let k = 0; k < 2; k++) r.turn.push(JSON.parse(await ask(TURN)));
       r.errors = JSON.parse(await ask('JSON.stringify(__out.err.slice(0,3))'));
-    } catch (e) { r.failed = String(e.message || e); }
+    } catch (e) { if (!process.env.EASE || !/^no more/.test(e.message)) r.failed = String(e.message || e); }
     console.log(JSON.stringify(r, null, 1)); if (process.argv[2]) writeFileSync(process.argv[2], JSON.stringify(all, null, 1));
   }
   await send('Browser.close').catch(() => {});

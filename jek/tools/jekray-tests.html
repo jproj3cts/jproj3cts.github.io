@@ -11076,7 +11076,7 @@ const TESTS = [
       J.load(bench('menus', [src({ name: 'A', gauss: true, w0: 1 }), screen({ name: 'Sc', x: 80 })]));
       const doc = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), dlg = doc.getElementById('infoDialog');
       try {
-        const inSettings = ['btnLightRays', 'btnAccFine', 'btnBenchSet', 'btnExp'].every(id => doc.getElementById(id).closest('#settingsMenu'));
+        const inSettings = ['btnLightRays', 'btnAccFine', 'benchSizeSub', 'snapSub', 'hardwareSub', 'btnGhosts', 'btnSquare', 'btnExp'].every(id => doc.getElementById(id).closest('#settingsMenu'));
         doc.getElementById('btnLightRays').click(); await wait(30);
         const rays = J.light().rays === true && !J.light().gauss;
         doc.getElementById('btnDisplay').click(); await wait(50);
@@ -12899,6 +12899,30 @@ const TESTS = [
       const L = out.light, K = out.dark, ok = L.n > 5 && L.heights > 2 && L.grey === L.n && L.own === L.n && L.past === 3 && L.pastGrey === 0 && K.grey === 0 && K.cols === 3 && K.n === 3 * L.n;
       if (!ok) console.log('white light in 3D', JSON.stringify(out));
       return ok ? 1 : 0;
+    },
+  },
+  {
+    name: 'A bench of a set size: the same table in 2D and 3D whatever is on it, kept with its tab, undone, and back to one that fits',
+    why: 'Settings › Bench size › 600 × 450 mm with a laser and a screen: the bench keeps the size, 3D draws the table at it, and in 2D the bench past its edge is shaded; a part moved 500 mm away leaves the table as it is, and is counted as off it when a size is picked. Custom… takes 260 mm as 250, whole holes. The size is in the file and comes back from it, one Undo takes it away, and Fit to the parts draws a table round them again  (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), pick = v => D.querySelector('#benchSizeMenu [data-v="' + v + '"]').click(), on = () => J.serialize().benches[0].table || null, out = {};
+      const plate = async () => { for (let i = 0; i < 100; i++) { J.redraw(); await wait(30); const p = (J.view3d.stats() || {}).plate; if (p) return [p[2] - p[0], p[3] - p[1]].join(); } return ''; };
+      const cv = D.getElementById('bench'), at = (x, y) => { const v = J.setView({}), k = cv.width / cv.clientWidth; return [...cv.getContext('2d').getImageData(Math.round((cv.clientWidth / 2 + (x - v.cx) * v.scale) * k), Math.round((cv.clientHeight / 2 - (y - v.cy) * v.scale) * k), 1, 1).data].slice(0, 3).join(); };
+      try {
+        J.load(bench('sized', [src({ name: 'A', x: -100, y: 0, gauss: true, w0: 1 }), screen({ name: 'Sc', x: 100, y: 0 })]));
+        out.fits = on() === null; pick('600x450'); const t = on(); out.set = t && t.w === 600 && t.h === 450 && Math.abs(t.cx) <= 65 && Math.abs(t.cy) <= 13;
+        J.setView({ cx: 0, cy: 0, scale: 0.7 }); J.redraw(); await wait(150);
+        out.shaded = at(t.cx + 260, t.cy + 100) !== at(t.cx + 340, t.cy + 100) || at(t.cx + 256, t.cy + 106) !== at(t.cx + 336, t.cy + 106);
+        await J.view3d.set(true); out.three = await plate() === '600,450';
+        J.set('Sc', { x: 600 }); out.still = await plate() === '600,450' && on().w === 600;
+        pick('900x600'); out.off = /1 part stands off the bench/.test((D.querySelector('.rt-toast') || D.body).textContent);
+        pick('own'); const box = D.querySelector('#infoBody input'); box.focus(); box.value = '260'; box.dispatchEvent(new (rigWin().Event)('input', { bubbles: true })); box.dispatchEvent(new (rigWin().Event)('change', { bubbles: true })); await wait(30);
+        out.own = on().w === 250 && on().h === 600; D.getElementById('infoDialog').close();
+        const file = JSON.parse(JSON.stringify(J.serialize())); J.load(file); out.file = JSON.stringify(on()) === JSON.stringify(file.benches[0].table);
+        pick('fit'); out.gone = on() === null; J.undo(); out.undone = !!on() && on().w === 250; await J.view3d.set(true); out.kept = await plate() === '250,600'; pick('fit'); const p = (await plate()).split(',').map(Number); out.again = p[0] > 700;
+      } finally { await J.view3d.set(false); }
+      const ok = Object.values(out).every(Boolean); if (!ok) console.log('bench size', JSON.stringify(out)); return ok ? 1 : 0;
     },
   },
   {
@@ -15905,8 +15929,8 @@ const TESTS = [
     },
   },
   {
-    name: 'A bench’s hardware is metric or imperial, set in Bench settings: a stock holder’s post and post holder are lengths of that kind, and the optic stays where it is',
-    why: 'a mirror in a kinematic stock holder on a new bench: its post and post holder are metric lengths (whole millimetres, among the panel’s choices 20 to 300 mm); Hardware set to Imperial in Bench settings gives it an inch post and holder (the choices 19.05 to 304.8 mm), the mirror where it was; Undo takes it back, hardware and lengths. 1 = all of it',
+    name: 'A bench’s hardware is metric or imperial, set in the Settings menu: a stock holder’s post and post holder are lengths of that kind, and the optic stays where it is',
+    why: 'a mirror in a kinematic stock holder on a new bench: its post and post holder are metric lengths (whole millimetres, among the panel’s choices 20 to 300 mm); Hardware set to Imperial in the Settings menu gives it an inch post and holder (the choices 19.05 to 304.8 mm), the mirror where it was; Undo takes it back, hardware and lengths. 1 = all of it',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const D = rigDoc(), tick = () => new Promise(r => setTimeout(r, 150));
@@ -15921,10 +15945,9 @@ const TESTS = [
       const m = lens(), a0 = at(), pm = opts(/^Post length/), hm = opts(/^Post holder/);
       const metric = m.every(l => l > 0 && whole(l)) && pm.join() === '20,30,40,50,75,100,150,200,250,300' && hm.join() === '20,30,40,50,75,100,150' && J.project().hardware === 'metric';
       J.select(null); await tick();
-      D.getElementById('btnBenchSet').click(); await tick();
-      const lab = [...D.querySelectorAll('#infoBody label')].find(x => /^Hardware/.test(x.textContent)), hw = lab && D.getElementById(lab.htmlFor);
-      if (!hw || hw.value !== 'metric') { D.getElementById('infoDialog').close(); return 0; }
-      await pickIn(hw, 'imperial'); D.getElementById('infoDialog').close();
+      const hw = v => D.querySelector('#hardwareMenu [data-v="' + v + '"]'); D.getElementById('btnSettings').click();
+      if (hw('metric').getAttribute('aria-checked') !== 'true') return 0;
+      hw('imperial').click(); await tick(); D.body.click();
       J.select('M'); await tick();
       const i = lens(), pi = opts(/^Post length/), hi = opts(/^Post holder/);
       const imperial = i.every(l => l > 0) && !i.every(whole) && pi[0] === 19.05 && pi.includes(i[0]) && hi[0] === 25.4 && hi.includes(i[1]) && at() === a0 && J.project().hardware === 'imperial';
@@ -20366,8 +20389,8 @@ const TESTS = [
     },
   },
   {
-    name: 'Light in Bench settings and the Settings menu: the light model, one of three; Fade weak rays and beams in View › Display…; How the rays look… with the experimental features; True colour field in 3D in the View menu, kept with the bench',
-    why: 'Tools › Bench settings… opens a window whose Light section reads Rays, Gaussian beams and Diffracted field (one chosen), then Fade weak rays and beams (it was “Draw light by its power”, the bench’s light.byPower still). Unticked, light.byPower is false, and the View menu’s tick of the same name says so; the View menu’s Show the rays takes the rays off and the window, opened again, agrees. The Bench panel has none of them, and a Bench settings… button. The View menu’s How the rays look… is not shown until the experimental feature is on, and a bench with a ray width set keeps it either way. In 3D, View › True colour field in 3D sets the bench’s light.field3d to “colour” (saved with it), the key says the field is in the light’s own colours, and a three-colour beam’s volume has a segment of each colour. 1 when all hold',
+    name: 'Light in the Settings menu: the light model, one of three; Fade weak rays and beams in View › Display…; How the rays look… with the experimental features; True colour field in 3D in the View menu, kept with the bench',
+    why: 'Settings has Rays, Gaussian beams and Diffracted field (one chosen), Field intensity while the field is on, Snap, Hardware and Follow weak reflections, each setting the bench and ticked as it stands; there is no Bench settings window. Fade weak rays and beams is View › Display…’s (the bench’s light.byPower). Unticked, light.byPower is false, and the View menu’s tick of the same name says so; the View menu’s Show the rays takes the rays off and the window, opened again, agrees. The Bench panel has none of them, and a Bench settings… button. The View menu’s How the rays look… is not shown until the experimental feature is on, and a bench with a ray width set keeps it either way. In 3D, View › True colour field in 3D sets the bench’s light.field3d to “colour” (saved with it), the key says the field is in the light’s own colours, and a three-colour beam’s volume has a segment of each colour. 1 when all hold',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const doc = rigDoc();
@@ -20377,17 +20400,15 @@ const TESTS = [
       const before = J.experimental();
       try {
         J.experimental(false);
-        // (the Bench panel, brought out by the tab on the bench's left edge: no settings in it now, nor a button for them: they are in the Tools menu)
+        // (the Bench panel, brought out by the tab on the bench's left edge: no settings in it now, nor a button for them: they are in the Settings menu)
         const tab = doc.getElementById('btnSideTab'), wasOut = tab.getAttribute('aria-pressed') === 'true'; if (!wasOut) tab.click();
         const moved = !doc.querySelector('#benchPanel label.rt-check') && !doc.querySelector('#benchPanel select') && !doc.getElementById('benchSetOpen');
-        doc.getElementById('btnBenchSet').click();
-        const dlg = doc.getElementById('infoDialog'), fields = [...doc.querySelectorAll('#infoBody .rt-f label')].map(l => l.textContent).join('|');
-        const whole = dlg.open && doc.getElementById('infoTitle').textContent === 'Bench settings' && /Snap while dragging\|Hardware\|Interactions per ray\|Power floor/.test(fields) && [...doc.querySelectorAll('#infoBody label.rt-check')].some(l => /ghosts/.test(l.textContent));
-        const labels = () => [...doc.querySelectorAll('#infoBody label.rt-check')].map(l => l.textContent.trim());
-        const L0 = labels(), at = L0.indexOf('Rays');
-        if (at < 0) { console.log('sweep store: light settings, no light model', JSON.stringify(L0), doc.getElementById('btnSideTab').getAttribute('aria-pressed')); return 0; }
-        // (the light model, one of three, then the fade)
-        const order = L0[at + 1] === 'Gaussian beams' && /^Diffracted field/.test(L0[at + 2] || '') && !L0.includes('Fade weak rays and beams') && !L0.some(t => /by its power/.test(t));
+        const dlg = doc.getElementById('infoDialog'), P = J.project(), say = id => { const b = doc.querySelector('#' + id + ' [aria-checked="true"]'); return b && b.dataset.v; };
+        const pick = (id, v) => doc.querySelector('#' + id + ' [data-v="' + v + '"]').click();
+        doc.getElementById('btnSettings').click(); const scaleShown = !doc.getElementById('fieldScaleSub').hidden; pick('fieldScaleMenu', 'log'); pick('snapMenu', '5'); doc.getElementById('btnGhosts').click();
+        const whole = !doc.getElementById('btnBenchSet') && scaleShown && say('fieldScaleMenu') === 'log' && J.light().scale === 'log' && say('snapMenu') === '5' && J.serialize().snap === 5 && J.serialize().ghosts === true && doc.getElementById('btnGhosts').getAttribute('aria-checked') === 'true';
+        J.undo(); J.undo(); J.undo();
+        const fields = [J.serialize().snap, J.serialize().ghosts, J.light().scale].join(), order = fields === '1,false,lin'; doc.body.click();
         // (the fade is View › Display…'s)
         dlg.close(); doc.getElementById('btnDisplay').click(); await new Promise(r => setTimeout(r, 30));
         const fade = [...doc.querySelectorAll('#infoBody label.rt-check')].find(l => l.textContent.trim() === 'Fade weak rays and beams').querySelector('input');
@@ -20399,9 +20420,8 @@ const TESTS = [
         // the Settings menu's light model is the same setting
         doc.getElementById('btnLightRays').click();
         const viaMenu = J.light().rays === true && J.light().field === false && mi('btnLightRays') === 'true' && mi('btnLightFade') === 'true' && mi('btnLightField') === 'false';
-        doc.getElementById('btnBenchSet').click();
-        const agrees = dlg.open && [...doc.querySelectorAll('#infoBody label.rt-check')].find(l => l.textContent.trim() === 'Rays').querySelector('input').checked === true;
-        dlg.close(); doc.getElementById('btnLightField').click();
+        const agrees = doc.getElementById('fieldScaleSub').hidden;                  // (no field, no intensity for it)
+        doc.getElementById('btnLightField').click();
         if (!(moved && whole && viaMenu && agrees && J.light().field === true)) { console.log('bench settings', moved, whole, viaMenu, agrees, fields); return 0; }
         const btn = () => !doc.getElementById('btnRayLook').hidden, item = doc.getElementById('btnRayLook');
         const hidden = !btn() && item.hidden && J.light().rayWidth === 3;
@@ -20415,7 +20435,7 @@ const TESTS = [
         const set = J.light().field3d === 'colour' && tc.getAttribute('aria-checked') === 'true', key = (doc.querySelector('.rt-v3dkey') || {}).textContent || '';
         const cols = J.vol3d ? J.vol3d() : null, saved = J.light().field3d === 'colour';
         tc.click();
-        const res = { L0, order, on0, off, hidden, shown, there, set, key: key.slice(0, 80), saved, cols: cols && cols.rgb };
+        const res = { fields, order, on0, off, hidden, shown, there, set, key: key.slice(0, 80), saved, cols: cols && cols.rgb };
         const ok = order && on0 && off && hidden && shown && there && set && /own colours/.test(key) && saved && cols && cols.rgb >= 3;
         if (!ok) console.log('sweep store: light settings', JSON.stringify(res));
         return ok ? 1 : 0;
@@ -22899,7 +22919,7 @@ const TESTS = [
       const by = t => D.getElementById([...D.querySelectorAll('#panel label')].find(l => l.textContent.startsWith(t)).htmlFor);
       out.push(check(by('Wavelength')));
       D.getElementById('btnSweepsWin').click(); await wait(80); const s = [...D.querySelectorAll('#swPlayList input')].find(i => i.inputMode === 'decimal' && i.value.length > 1); out.push(!!s && check(s)); D.getElementById('sweepsClose').click();
-      D.getElementById('btnBenchSet').click(); const d = [...D.querySelectorAll('#infoBody input')].find(i => i.inputMode === 'decimal' && i.value.length > 1); out.push(!!d && check(d)); D.getElementById('infoDialog').close();
+      D.getElementById('btnAccCustom').click(); const d = [...D.querySelectorAll('#infoBody input')].find(i => i.inputMode === 'decimal' && i.value.length > 1); out.push(!!d && check(d)); D.getElementById('infoDialog').close();
       if (out.some(x => !x)) console.warn('first click', JSON.stringify(out));
       return out.every(Boolean) ? 1 : 0;
     },
@@ -25110,12 +25130,12 @@ const TESTS = [
   },
   {
     name: 'Custom accuracy opens at its top, and says inside itself what is being worked out',
-    why: 'the page as a reader has it (workers on), 1100 × 640 px, in a frame of its own: Bench settings scrolled to its end and shut, then Custom accuracy: at its top; that scrolled to its end, shut and opened again: at its top. Its field, in full 2D so that it takes long enough for the bar to come up, put at 1024 points: while the bench’s bar says Computing, the window says the same, and it says nothing once that is done (1 when all hold)',
+    why: 'the page as a reader has it (workers on), 1100 × 520 px, in a frame of its own: another window scrolled to its end and shut, then Custom accuracy: at its top; that scrolled to its end, shut and opened again: at its top. Its field, in full 2D so that it takes long enough for the bar to come up, put at 1024 points: while the bench’s bar says Computing, the window says the same, and it says nothing once that is done (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async () => {
       const dev = /[?&]dev=1/.test(location.search), wait = ms => new Promise(r => setTimeout(r, ms));
       const f = document.createElement('iframe');
-      f.style.cssText = 'position:absolute;left:-5000px;top:0;width:1100px;height:640px;border:0';
+      f.style.cssText = 'position:absolute;left:-5000px;top:0;width:1100px;height:520px;border:0';
       f.src = '/jek/tools/' + (dev ? 'jekray-dev.html' : 'jekray.html') + '?custom';
       document.body.append(f);
       try {
@@ -25126,7 +25146,7 @@ const TESTS = [
           { type: 'source', id: 'S', name: 'Laser', x: -60, y: 0, angle: 0, wavelength: 633, gauss: true, w0: 2, width: 8, rays: 11, popModel: '2d' }, bk7Lens({ id: 'L', name: 'Lens', gaps: [4] }), { type: 'screen', id: 'D', name: 'Screen', x: 90, y: 0, angle: 180, length: 12 }] });
         J.select(null); await J.settled(20000);
         const dlg = $('infoDialog');
-        $('btnBenchSet').click(); await wait(100); dlg.scrollTop = 9999; await wait(100); const down = dlg.scrollTop; dlg.close(); await wait(200);
+        $('btnUsing').click(); await wait(100); dlg.scrollTop = 9999; await wait(100); const down = dlg.scrollTop; dlg.close(); await wait(200);
         $('btnAccCustom').click(); await wait(200);
         const first = dlg.scrollTop; dlg.scrollTop = 9999; await wait(100); dlg.close(); await wait(200);
         $('btnAccCustom').click(); await wait(200);

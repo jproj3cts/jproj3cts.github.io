@@ -118,6 +118,7 @@
   "core/part-make.js",
   "state/elements.js",
   "state/slim.js",
+  "core/bench-size.js",
   "state/tabs.js",
   "core/geometry.js",
   "core/stl.js",

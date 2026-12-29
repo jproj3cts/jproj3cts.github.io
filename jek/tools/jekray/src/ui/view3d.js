@@ -35,6 +35,7 @@ import { INST } from './instruments.js';
 import { osaLines, osaPeak, osaSpan, osaTrace } from '../engines/detector.js';
 import { PIC_GREEN } from '../engines/pic.js';
 import { benchName, curBench, linkPartner, onTab } from '../state/tabs.js';
+import { tableEdges } from '../core/bench-size.js';
 import { lensSurfaces, polyVerts, rawSag, sagFn, lensStacks } from '../core/geometry.js';
 import { crystalGeom, elementSurfaces, meshOf } from '../core/stl.js';
 import { frame, stopBlades, toWorld } from '../core/mask.js';
@@ -1031,7 +1032,7 @@ export const V3D = (() => {
   /* the canvas at the bench's size, and the scene built from the bench as it is now, if either has changed */
   function upToDate() {
     resize();
-    const key = traceKeyNow() + '|' + netKey() + '|' + (lightOf().field3d || '') + '|' + picsKey() + '|' + project.tab + '|' + benchBg() + benchHoles() + whiteStep() + names + '|' + R.w + 'x' + R.h + '|' + faceMapsKey() + '|' + project.elements.filter(e => e.hide3d).map(e => e.id).join() + '|L' + (lightOf().rays ? 'r' : '') + (lightOf().envelope ? 'e' : '') + (byPowerOn() ? 'p' : '') + (lightOf().field ? 'f|v' + VOL.rev + lightOf().scale + (fieldHeld() ? 'h' : '') : '') + '|' + scatVolKey();   // (a particle's Scale changes no trace)
+    const key = traceKeyNow() + '|' + netKey() + '|' + (lightOf().field3d || '') + '|' + picsKey() + '|' + project.tab + JSON.stringify(curBench().table || '') + '|' + benchBg() + benchHoles() + whiteStep() + names + '|' + R.w + 'x' + R.h + '|' + faceMapsKey() + '|' + project.elements.filter(e => e.hide3d).map(e => e.id).join() + '|L' + (lightOf().rays ? 'r' : '') + (lightOf().envelope ? 'e' : '') + (byPowerOn() ? 'p' : '') + (lightOf().field ? 'f|v' + VOL.rev + lightOf().scale + (fieldHeld() ? 'h' : '') : '') + '|' + scatVolKey();   // (a particle's Scale changes no trace)
     const L = shownLight();
     if (key !== R.key || L !== R.trace) { R.key = key; R.trace = L; build(); }
   }
@@ -4712,10 +4713,16 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
     const b = box.isEmpty() ? new T.Box3(new T.Vector3(-150, -100, 0), new T.Vector3(150, 100, 0)) : box, mg = 75;
     const x0 = Math.floor((b.min.x - mg) / PITCH) * PITCH - PITCH / 2, x1 = Math.ceil((b.max.x + mg) / PITCH) * PITCH + PITCH / 2;
     const y0 = Math.floor((b.min.y - mg) / PITCH) * PITCH - PITCH / 2, y1 = Math.ceil((b.max.y + mg) / PITCH) * PITCH + PITCH / 2;
+    R.boardBox = new T.Box3(new T.Vector3(x0, y0, -BOARD_T), new T.Vector3(x1, y1, 0));      // (what the shadows, the light and its field are worked out over, whatever the size of the table)
+    R.boardKey = [x0, x1, y0, y1, benchBg(), benchHoles()].join();
+    const t = curBench().table; if (t) plate(tableEdges(t)); else plate({ x0, x1, y0, y1 });
+  }
+  /* the table as it is drawn: round the parts, or the size it was set to (core/bench-size.js) */
+  function plate({ x0, x1, y0, y1 }) {
     // made again only when its size or look changes, which it does a hole's pitch at a time
     const bk = [x0, x1, y0, y1, benchBg(), benchHoles()].join();
-    if (bk === R.boardKey && R.groups.board.children.length) return;
-    R.boardKey = bk; R.boardBelow = false;               // (a new board is opaque: draw fades it again if need be)
+    if (bk === R.plateKey && R.groups.board.children.length) return;
+    R.plateKey = bk; R.boardBelow = false;               // (a new board is opaque: draw fades it again if need be)
     disposeAll(R.groups.board);
     const paper = new T.Color(benchBg()).getHSL({}).l > 0.5, bg = paper ? '#d6d5d2' : '#aaa9a7', side = inRoom(new T.MeshStandardMaterial({ color: col(bg), roughness: 0.5, metalness: 0.85, envMapIntensity: ALU_ENV(paper) }));   // paper is matt, and a shade deeper, as the lights wash it out
     let top = side;
@@ -4748,8 +4755,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
     m.receiveShadow = !benchHoles();                       // (the metal one's shadows are litTable's)
     const edge = R.boardEdge = new T.LineSegments(new T.EdgesGeometry(boxG(x0, x1, y0, y1, -BOARD_T, 0)), new T.LineBasicMaterial({ color: paper ? 0x5f6468 : 0x8fa3ad }));
     edge.visible = false; edge.raycast = () => {};       // (shown from below only: draw)
-    R.groups.board.add(m, edge);
-    R.boardBox = new T.Box3(new T.Vector3(x0, y0, -BOARD_T), new T.Vector3(x1, y1, 0));
+    R.groups.board.add(m, edge); R.plate = [x0, y0, x1, y1];
   }
   /* the selected parts outlined, as a CAD program does */
   /* The handles are a fixed size on the screen, so the key they are rebuilt by holds how far the part is (in steps of a
@@ -5719,7 +5725,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
         const b = contentBox();
         const progs = (R.gl.info && R.gl.info.programs) || [];
         return { unmade: [...(R.unmade || [])].map(([id, m]) => { const e = getEl(id); return e && e.name + ': ' + m; }).filter(Boolean), programs: progs.reduce((m, q) => Math.max(m, q.id || 0), 0), parts: R.groups.parts.children.length, kinds, meshes, wires: R.groups.wires.children.filter(o => o.geometry).length, wireKinds: R.groups.wires.children.filter(o => o.geometry).map(o => { const F = (project.fibres || []).find(f => f.id === o.userData.fibre); return F ? (F.wg ? 'wg' : F.wire ? 'wire' : 'fibre') : '?'; }), rays: R.nRays || 0, beams: R.nBeams || 0, names: R.groups.names.children.length, outlined: R.groups.sel.children.length,
-          box: { min: b.min.toArray(), max: b.max.toArray() }, board: R.boardBox ? { min: R.boardBox.min.toArray(), max: R.boardBox.max.toArray() } : null };
+          box: { min: b.min.toArray(), max: b.max.toArray() }, plate: R.plate || null, board: R.boardBox ? { min: R.boardBox.min.toArray(), max: R.boardBox.max.toArray() } : null };
       },
       // (tests) the names as last drawn: each one's box on the canvas, css px, how far it stands over its place, and whether it shows
       names() { if (!R) return []; sync(); spreadNames(R.camera); return R.groups.names.children.map(sp => { const v = sp.position.clone().project(R.camera), [w, h] = sp.userData.px, y = (1 - v.y) / 2 * R.h + sp.center.y * h; return { name: (getEl(sp.userData.id) || {}).name, shown: sp.visible, x0: (v.x + 1) / 2 * R.w - w / 2, x1: (v.x + 1) / 2 * R.w + w / 2, y0: y - h, y1: y, up: -sp.center.y * h }; }); },

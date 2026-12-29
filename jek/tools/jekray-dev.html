@@ -161,6 +161,13 @@
             <button type="button" role="menuitemradio" id="btnLightRays" aria-checked="false" data-icon="check" title="The light as rays: each carries its power, with no phase, so two paths of one laser to a detector are not added. Every reading is the rays’">Rays</button>
             <button type="button" role="menuitemradio" id="btnLightEnv" aria-checked="true" data-icon="check" title="The light as Gaussian beams, drawn by their 1/e² edge; every reading is the beams’, added as fields where they come from one laser. A lamp or an LED is rays, added as power">Gaussian beams</button>
             <button type="button" role="menuitemradio" id="btnLightField" aria-checked="false" data-icon="check" title="The light as its diffracted field, worked out on a grid (slower). Every part reads the field; a screen’s Readout is still of the Gaussian beams, and its Diffraction tab has the field’s figures. A lamp or an LED is rays, added as power">Diffracted field (slower)</button>
+            <div class="rt-sub" role="menuitem" tabindex="0" aria-haspopup="true" data-icon="blank" id="fieldScaleSub" hidden title="How the diffracted field drawn on the bench between the parts runs from dark to bright. A screen’s map has a Map scale of its own, on its Diffraction tab">Field intensity
+              <div class="rt-menu rt-imenu" role="menu" id="fieldScaleMenu">
+                <button type="button" role="menuitemradio" aria-checked="false" data-icon="check" data-v="lin">Linear</button>
+                <button type="button" role="menuitemradio" aria-checked="false" data-icon="check" data-v="log">Logarithmic, 30 dB</button>
+                <button type="button" role="menuitemradio" aria-checked="false" data-icon="check" data-v="log60">Logarithmic, 60 dB</button>
+              </div>
+            </div>
             <div class="rt-sub" role="menuitem" tabindex="0" aria-haspopup="true" id="fieldOnSep" hidden title="Where the 2D diffracted field is worked out (an experimental feature gives the choice)">Field rendering
               <div class="rt-menu rt-imenu" role="menu">
                 <button type="button" role="menuitemradio" id="btnFieldOnCpu" aria-checked="false" data-icon="check" hidden title="The 2D diffracted field on the processor (an experimental feature gives the choice)">The processor</button>
@@ -175,7 +182,41 @@
             <button type="button" role="menuitemradio" id="btnAccFine" aria-checked="false" data-icon="check" title="Accuracy: twice the rays and samples, a finer field grid (512) and a 0.01% power floor (slower)">Fine</button>
             <button type="button" role="menuitemradio" id="btnAccCustom" aria-checked="false" data-icon="check" title="Accuracy: each setting chosen in a window of its own (rays, field grid, power floor and the samples each reading takes)">Custom…</button>
             <div class="sep"></div>
-            <button type="button" role="menuitem" id="btnBenchSet" data-icon="sliders" title="Snapping, metric or imperial hardware, how far each ray is followed, weak reflections and links laid square">Bench settings…</button>
+            <div class="rt-mhead" role="presentation">Bench</div>
+            <div class="rt-sub" role="menuitem" tabindex="0" aria-haspopup="true" data-icon="blank" id="benchSizeSub" title="The table this bench stands on: as large as its parts need, or a size of your own. It is drawn, in 2D and 3D; the light does not meet it">Bench size
+              <div class="rt-menu rt-imenu" role="menu" id="benchSizeMenu">
+                <button type="button" role="menuitemradio" aria-checked="false" data-icon="check" data-v="fit">Fit to the parts</button>
+                <button type="button" role="menuitemradio" aria-checked="false" data-icon="check" data-v="300x300">300 × 300 mm</button>
+                <button type="button" role="menuitemradio" aria-checked="false" data-icon="check" data-v="450x300">450 × 300 mm</button>
+                <button type="button" role="menuitemradio" aria-checked="false" data-icon="check" data-v="600x300">600 × 300 mm</button>
+                <button type="button" role="menuitemradio" aria-checked="false" data-icon="check" data-v="600x450">600 × 450 mm</button>
+                <button type="button" role="menuitemradio" aria-checked="false" data-icon="check" data-v="600x600">600 × 600 mm</button>
+                <button type="button" role="menuitemradio" aria-checked="false" data-icon="check" data-v="900x600">900 × 600 mm</button>
+                <button type="button" role="menuitemradio" aria-checked="false" data-icon="check" data-v="1200x900">1200 × 900 mm</button>
+                <button type="button" role="menuitemradio" aria-checked="false" data-icon="check" data-v="1500x900">1500 × 900 mm</button>
+                <button type="button" role="menuitemradio" aria-checked="false" data-icon="check" data-v="2400x1200">2400 × 1200 mm</button>
+                <button type="button" role="menuitemradio" aria-checked="false" data-icon="check" data-v="own">Custom…</button>
+              </div>
+            </div>
+            <div class="rt-sub" role="menuitem" tabindex="0" aria-haspopup="true" data-icon="blank" id="snapSub" title="The steps a part moves in while it is dragged. Hold Shift to move freely">Snap
+              <div class="rt-menu rt-imenu" role="menu" id="snapMenu">
+                <button type="button" role="menuitemradio" aria-checked="false" data-icon="check" data-v="0">Off</button>
+                <button type="button" role="menuitemradio" aria-checked="false" data-icon="check" data-v="0.1">0.1 mm</button>
+                <button type="button" role="menuitemradio" aria-checked="false" data-icon="check" data-v="1">1 mm, finer as you zoom in</button>
+                <button type="button" role="menuitemradio" aria-checked="false" data-icon="check" data-v="5">5 mm</button>
+                <button type="button" role="menuitemradio" aria-checked="false" data-icon="check" data-v="12.5">12.5 mm</button>
+                <button type="button" role="menuitemradio" aria-checked="false" data-icon="check" data-v="25">25 mm (hole pitch)</button>
+              </div>
+            </div>
+            <div class="rt-sub" role="menuitem" tabindex="0" aria-haspopup="true" data-icon="blank" id="hardwareSub" title="The posts and post holders that stock holders stand on, in metric or imperial lengths. Changed, each holder is given a post and post holder of the other kind, and its optic stays where it is">Hardware
+              <div class="rt-menu rt-imenu" role="menu" id="hardwareMenu">
+                <button type="button" role="menuitemradio" aria-checked="false" data-icon="check" data-v="metric">Metric</button>
+                <button type="button" role="menuitemradio" aria-checked="false" data-icon="check" data-v="imperial">Imperial</button>
+              </div>
+            </div>
+            <button type="button" role="menuitemcheckbox" id="btnGhosts" aria-checked="false" data-icon="check" title="The few percent a bare glass surface reflects is followed too: ghosts and back-reflections. Its loss counts against the power either way. Each one is another beam to work out, so with the diffracted field shown it can slow the bench down a lot">Follow weak reflections</button>
+            <button type="button" role="menuitemcheckbox" id="btnSquare" aria-checked="false" data-icon="check" title="New fibres, wires and waveguides laid square, as in a schematic: click for each corner. Links already laid keep their own way; a link’s panel changes it">Lay new links square</button>
+            <div class="sep"></div>
             <button type="button" role="menuitem" id="btnExp" data-icon="flask" data-need="account" data-what="use the experimental features" title="JEKray’s features still being built and checked, each switched on or off">Experimental features…<span class="rt-dot exp" id="expDot" hidden></span></button>
           </div>
         </div>
@@ -233,12 +274,11 @@
             <span class="rt-menunote">JEKray <span id="appVersion"></span> &middot; &copy; 2025&ndash;2026 JEK Systems</span>
           </div>
         </div>
-        <!-- the items a window holds now (Display…, Bench settings…, About JEKray…, the Export picture), and those one
+        <!-- the items a window holds now (Display…, About JEKray…, the Export picture), and those one
              item stands for: still found by Search commands, under their data-path, and clicked by the windows -->
         <div class="rt-menu rt-imenu" id="menuPool" role="menu" hidden>
           <button data-path="Tools › Optics designer" type="button" role="menuitem" id="btnNewLens" data-ws="lens" data-icon="new" title="An assembly to design: a stop and a singlet to start from, in the Optics designer">Optics designer, new…</button>
           <button data-path="Tools › Optics designer" type="button" role="menuitem" id="btnLensOfSel" data-ws="lens" data-icon="open" title="The selected lenses, mirrors and stops, on one axis, designed as one in the Optics designer">Optics designer, of the selection</button>
-          <button data-path="Settings › Bench settings" type="button" role="menuitemcheckbox" id="btnSquare" aria-checked="false" data-icon="check" title="New fibres, wires and waveguides laid square, as in a schematic: click for each corner. Links already laid keep their own way; a link’s panel changes it">Lay new links square</button>
           <button data-path="View › Display" type="button" role="menuitemcheckbox" id="btnLightFade" aria-checked="true" data-icon="check" title="Each ray and beam outline as bright as the power it carries, against the brightest source on the bench. Off: against its own source, and never gone. Sources equally strong look the same either way, but for light under a ten-thousandth">Fade weak rays and beams</button>
           <button data-path="View › Display" type="button" role="menuitem" id="btnNamesUp" data-icon="blank" title="Parts' names bigger on the bench, at every zoom">Larger names</button>
           <button data-path="View › Display" type="button" role="menuitem" id="btnNamesDown" data-icon="blank" title="Parts' names smaller on the bench, at every zoom">Smaller names</button>
@@ -323,7 +363,7 @@
     </div>
 
     <div class="rt-grid">
-      <aside class="rt-panel rt-benchbox" id="benchPanel" aria-label="Bench settings" style="display:none"></aside>
+      <aside class="rt-panel rt-benchbox" id="benchPanel" aria-label="Bench" style="display:none"></aside>
       <div class="rt-stagecol" id="stageCol">
       <div class="rt-stage" id="stage">
         <div class="rt-lock" id="cloudLock" hidden role="status">

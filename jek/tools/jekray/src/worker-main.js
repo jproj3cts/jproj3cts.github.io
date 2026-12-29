@@ -118,6 +118,7 @@ import './core/mirror-coat.js';
 import './core/part-make.js';
 import './state/elements.js';
 import './state/slim.js';
+import './core/bench-size.js';
 import './state/tabs.js';
 import './core/geometry.js';
 import './core/stl.js';

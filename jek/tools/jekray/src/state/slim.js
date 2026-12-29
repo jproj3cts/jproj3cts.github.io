@@ -57,7 +57,7 @@ export function slimBench(d) {
   }
   out.format = FORMAT;
   out.view = { cx: +d.view.cx.toPrecision(8), cy: +d.view.cy.toPrecision(8), scale: +d.view.scale.toPrecision(6) };
-  if (multi) out.benches = d.benches.map(b => ({ id: b.id, name: b.name, view: b.view, ...(b.look ? { look: b.look } : {}) })); else { delete out.benches; delete out.tab; if (d.benches[0] && d.benches[0].look) out.look = d.benches[0].look; }
+  if (multi) out.benches = d.benches.map(b => ({ id: b.id, name: b.name, view: b.view, ...(b.look ? { look: b.look } : {}), ...(b.table ? { table: b.table } : {}) })); else { delete out.benches; delete out.tab; if (d.benches[0] && d.benches[0].look) out.look = d.benches[0].look; if (d.benches[0] && d.benches[0].table) out.table = d.benches[0].table; }
   // (a stock holder's pieces without their shapes, some 20 kB each: they are made to their optic again as a bench opens,
   // state/elements.js seatHolder, told by the key left out. One with no optic beside it, or one hidden from its holder, keeps its own)
   const optics = new Set(d.elements.filter(e => e.type !== 'stl' && e.group && !e.suppressed).map(e => e.group + '|' + e.bench));
@@ -75,7 +75,7 @@ export function slimBench(d) {
    same; what is pinned, and 2D or 3D, count */
 export function linkKey(d) {
   const { view, tab, ui, ...rest } = d, pins = (ui && ui.pins) || [];
-  if (rest.benches) rest.benches = rest.benches.map(b => ({ id: b.id, name: b.name }));
+  if (rest.benches) rest.benches = rest.benches.map(b => ({ id: b.id, name: b.name, ...(b.table ? { table: b.table } : {}) }));
   const views = Object.fromEntries(Object.entries((ui && ui.views) || {}).filter(([id]) => pins.includes(id)));
   return JSON.stringify([rest, pins, views, !!(ui && ui.v3d)]);
 }

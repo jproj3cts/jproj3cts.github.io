@@ -19,8 +19,8 @@ How to keep it:
   then the campaign, sweeps and freezes first (owner, 29 Dec 2026; `test/usersim/sweep-stalls.mjs` plays every example that moves and lists each stall); hand-over in `QA-3D-LOOK.md` on `claude/happy-mayer-l3lfbs`, never to be merged). The look itself is on main. Left: Fast, Fine and Finest
   timed on heavy benches with a real graphics card; the examples gone through in 3D in both themes; closer gallery pictures for
   Fox–Li, Young's slits and Poisson's spot; mounts for the radio examples (the stock ones stop short of 100 to 200 mm optics and horns);
-  the same icons in JEKion, JEKfilm and JEKcad, and the view cube in JEKcad; a moving bench in place of the welcome box, shown to the
-  owner first. Turned down: true reflections in mirrors, wear and scratches, a beam glow, a blurred background, a photo button,
+  the same icons in JEKion, JEKfilm and JEKcad, and the view cube in JEKcad; a moving bench in place of the welcome box (mock-up approved by
+  the owner, 29 Dec 2026). Turned down: true reflections in mirrors, wear and scratches, a beam glow, a blurred background, a photo button,
   a calmer side panel, a studio picture export.
 - **Partner programme** (owner, 27 Dec 2026; branch `claude/partners`). People with an audience link to JEKray and are paid a share of
   the subscriptions through their link: `jek-api/src/partners.js`, `jek/partners.html`, `jek/partner-terms.html`. Built and tested
@@ -137,13 +137,6 @@ would open a new tab beside the bench they are meant for.
   before the run do not depend on one another, so they could be shared out over the render workers, as a sweep's steps are.
   Not started: the loop asks for its levels as it goes (`makeMap`, `engines/loop.js`), and would have to name them first.
 
-- **A bench of a set size, and the Bench settings window emptied** (owner, 29 Dec 2026). The table in 3D is sized round the
-  parts (`board` in `ui/view3d.js`), and 2D has no edge at all. Asked for: a size of the owner's own that stays as set. Where it
-  goes was left open; proposed: Settings › Bench size, a choice of Fit to the parts (as now), common sizes and Custom, kept
-  with the bench and drawn as an edge in 2D too. The window is to be cleaned up and as much as possible taken out of it.
-  Proposed: Light and Accuracy go (already in the Settings menu); Snap, Hardware and Field intensity become submenus there; Weak
-  reflections and Square links ticks there; Interactions per ray and Power floor go to Custom accuracy. Nothing is left, so
-  the window goes. Awaiting the owner's yes on the proposed places.
 - **The Bench panel's figures hop while a sweep turns a mirror**: System focal length changes between its rows as the light
   goes on and off the lens's axis, so everything under it moves up and down (a scanning mirror, a lens and a screen).
 

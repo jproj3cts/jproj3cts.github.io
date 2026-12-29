@@ -1,10 +1,9 @@
 import { POP_N_MAX } from '../engines/field.js';
-import { ACCURACIES, accuracy, autoPop, autoRays, countSet, popFollows, raysFollow } from '../state/accuracy.js';
+import { accuracy, autoPop, autoRays, countSet, popFollows, raysFollow } from '../state/accuracy.js';
 
 /* A part's rays and field grid in its panel: each follows the bench's accuracy (the row dimmed, its title saying so)
    until it is set by hand; a grid set by hand goes back to the bench's by choosing "Bench". */
 export const ACC_NAMES = { draft: 'Draft', normal: 'Normal', fine: 'Fine', custom: 'Custom' };
-export const ACC_CHOICES = ACCURACIES.map(a => [a, ACC_NAMES[a]]);
 const followTitle = what => 'Follows the bench\u2019s accuracy (' + ACC_NAMES[accuracy()] + ') until ' + what + ' is set by hand: Settings \u203a Accuracy';
 /* a row spec for propTable: a part's ray count */
 export function raysRow(el, name, path = 'rays') {

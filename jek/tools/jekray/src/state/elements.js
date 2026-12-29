@@ -1,3 +1,4 @@
+import { normTable } from '../core/bench-size.js';
 import { laserHoused, laserModule } from '../core/laser-housing.js';
 import { studiesNew } from '../engines/data-export.js';
 import { bxClone, bxNorm } from '../core/boxes.js';
@@ -775,9 +776,9 @@ export function loadProject(data) {
   }
   if (Array.isArray(data.benches) && data.benches.length) {
     const vw = v => ({ cx: num(v && v.cx, 0), cy: num(v && v.cy, 0), scale: Math.min(ZOOM_MAX, Math.max(0.05, num(v && v.scale, 4))) });
-    p.benches = data.benches.filter(b => b && typeof b.id === 'string').map((b, i) => ({ id: b.id, name: String(b.name || 'Bench ' + (i + 1)).slice(0, 40), view: vw(b.view), ...(normLook(b.look) ? { look: normLook(b.look) } : {}) }));
+    p.benches = data.benches.filter(b => b && typeof b.id === 'string').map((b, i) => ({ id: b.id, name: String(b.name || 'Bench ' + (i + 1)).slice(0, 40), view: vw(b.view), ...(normLook(b.look) ? { look: normLook(b.look) } : {}), ...(normTable(b.table) ? { table: normTable(b.table) } : {}) }));
     p.tab = data.tab;
-  } else p.benches = [{ id: 'b1', name: 'Bench 1', view: p.view, ...(normLook(data.look) ? { look: normLook(data.look) } : {}) }];
+  } else p.benches = [{ id: 'b1', name: 'Bench 1', view: p.view, ...(normLook(data.look) ? { look: normLook(data.look) } : {}), ...(normTable(data.table) ? { table: normTable(data.table) } : {}) }];
   ensureBenches(p);
   p.fibres = normFibres(data.fibres, p.elements);
   p.assemblies = normAssemblies(data.assemblies, p.elements);

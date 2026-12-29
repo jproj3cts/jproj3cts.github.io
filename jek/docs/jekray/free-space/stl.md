@@ -129,7 +129,7 @@ The plate turns about the ball, which is 18.9 mm across and 18.9 mm down from th
 
 Each stands on a post, in a post holder with a knurled steel thumbscrew, on a slotted base. A new holder's base runs out across the optic's axis from the post. Its post and post holder are the pair that stands at the optic's height with the most travel up and down from there.
 
-The posts and post holders are metric or imperial, as the bench's **Hardware** says (in **Settings › Bench settings**, under the snap setting). A new bench is metric. Change it and every stock holder on the bench is given a post and post holder of the other kind that reach its optic, with the optic where it was. A bench saved before the setting that stands on inch posts opens as imperial.
+The posts and post holders are metric or imperial, as the bench's **Hardware** says (in the **Settings** menu). A new bench is metric. Change it and every stock holder on the bench is given a post and post holder of the other kind that reach its optic, with the optic where it was. A bench saved before the setting that stands on inch posts opens as imperial.
 
 | Piece | Size, mm | Measured from |
 |---|---|---|

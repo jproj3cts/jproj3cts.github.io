@@ -14,7 +14,8 @@ import { JACKETS } from '../core/looks.js';
 import { detBox, detHoused } from '../core/det-housing.js';
 import { isHoused, rotatorOD } from '../core/rotator-housing.js';
 import { FIBRE_COLOUR, NET_3D, getEl, heldWhole, holderPost, lightMode, lightOf, selected, srcBody, holderOf } from '../state/elements.js';
-import { benchName, linkPartner, onTab } from '../state/tabs.js';
+import { benchName, curBench, linkPartner, onTab } from '../state/tabs.js';
+import { tableEdges } from '../core/bench-size.js';
 import { polyVerts, sagFn } from '../core/geometry.js';
 import { crystalGeom, elementSurfaces, meshAcross, meshHull, meshRay } from '../core/stl.js';
 import { SPEC_L, SPEC_W } from '../parts/spectrometer.js';
@@ -426,16 +427,32 @@ export function asOnBench(fn) {
   if (lightLayer) c.fillText = inkedText;
   try { return fn(); } finally { if (c.fillText === inkedText) delete c.fillText; lightLayer = keepL; inBench = keepB; }
 }
+/* the edge of a table of a set size, and what is off it shaded: its corners rounded, as in 3D */
+function drawTable(t, light) {
+  const X = sx(t.x0), Y = sy(t.y1), w = sx(t.x1) - X, h = sy(t.y0) - Y, r = 12 * V().scale;
+  ctx.save();
+  const edge = () => { if (ctx.roundRect) ctx.roundRect(X, Y, w, h, r); else ctx.rect(X, Y, w, h); };
+  // (the four sides of it, one beside another: an exported picture's fill has no rule for a hole)
+  const a = Math.max(0, Math.min(W, X)), b = Math.max(a, Math.min(W, X + w)), c = Math.max(0, Math.min(H, Y)), d = Math.max(c, Math.min(H, Y + h));
+  ctx.fillStyle = light ? 'rgba(70,55,30,0.11)' : 'rgba(0,0,0,0.3)';
+  for (const [x, y, u, v] of [[0, 0, W, c], [0, d, W, H - d], [0, c, a, d - c], [b, c, W - b, d - c]]) if (u > 0 && v > 0) ctx.fillRect(x, y, u, v);
+  ctx.beginPath(); edge();
+  ctx.strokeStyle = light ? 'rgba(80,65,40,0.45)' : 'rgba(170,190,200,0.4)'; ctx.lineWidth = 1.2; ctx.stroke();
+  ctx.restore();
+}
 function drawBench() {
   if (figure && figure.plain) return;                 // a figure's paper is its own (io/figure.js)
   const light = benchLight();
   ctx.fillStyle = benchBg();
   ctx.fillRect(0, 0, W, H);
+  const table = curBench().table ? tableEdges(curBench().table) : null;
+  if (table) drawTable(table, light);
   if (!benchHoles()) return;
   // 25 mm hole grid, like an M6 breadboard; finer grid when zoomed in
   const pitch = 25;
-  const x0 = Math.floor(wx(0) / pitch) * pitch, x1 = wx(W);
-  const y0 = Math.floor(wy(H) / pitch) * pitch, y1 = wy(0);
+  const T = table || { x0: -Infinity, x1: Infinity, y0: -Infinity, y1: Infinity };      // (a table of a set size has holes in it alone)
+  const x0 = Math.max(Math.floor(wx(0) / pitch) * pitch, T.x0 + pitch / 2), x1 = Math.min(wx(W), T.x1);
+  const y0 = Math.max(Math.floor(wy(H) / pitch) * pitch, T.y0 + pitch / 2), y1 = Math.min(wy(0), T.y1);
   const px = pitch * V().scale;
   if (px > 6) {
     if (px > 90) {

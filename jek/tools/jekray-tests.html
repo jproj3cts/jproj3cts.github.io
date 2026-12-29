@@ -23600,8 +23600,11 @@ const TESTS = [
       const over = async (id, k, d) => { const b = V.builds(); for (let i = 1; i <= 4; i++) { const e = J.project().elements.find(q => q.id === id); J.set(e.name, { [k]: e[k] + d }); await wait(120); } const c = V.builds(); return { shades: c.shades - b.shades, builds: c.builds - b.builds }; };
       await over(L.id, 'wavelength', 0.001); await over(P.id, 'x', 0.0001);     // (a setting first written by a script tidies its part once)
       const nm = await over(L.id, 'wavelength', 0.002), tiny = await over(P.id, 'x', 0.0001), far = await over(P.id, 'x', 5);
-      const ok = !wrong.length && !missed.length && nm.shades === 0 && nm.builds > 0 && tiny.shades === 0 && tiny.builds > 0 && far.shades >= 4;
-      if (!ok) console.log('unseen in 3D: ' + JSON.stringify({ wrong, missed, nm, tiny, far }));
+      // (an instrument made again for what its screen says: its shadow is its shape's)
+      J.load(await get('fibre-michelson')); await V.set(true); await J.settled(20000); await wait(1200);
+      const F = J.project().elements.find(e => e.kind === 'laser'); await over(F.id, 'wavelength', 0.001); const said = await over(F.id, 'wavelength', 0.03);
+      const ok = !wrong.length && !missed.length && nm.shades === 0 && nm.builds > 0 && tiny.shades === 0 && tiny.builds > 0 && far.shades >= 4 && said.shades === 0 && said.builds > 0;
+      if (!ok) console.log('unseen in 3D: ' + JSON.stringify({ wrong, missed, nm, tiny, far, said }));
       return ok ? 1 : 0;
     }),
   },

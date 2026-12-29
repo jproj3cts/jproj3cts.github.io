@@ -3578,7 +3578,7 @@ export const V3D = (() => {
     // (a model that cannot be made is left out, the rest of the bench drawn; it is said, or it only looks missing)
     const F = R.unmade || (R.unmade = new Map());
     try { p = part(el); if (p) glassShine(p); F.delete(el.id); } catch (e) { p = null; if (F.get(el.id) !== e.message) { F.set(el.id, e.message); console.warn('JEKray 3D: no model for ' + el.name + ': ' + e.message); } }
-    if (p) { parts.set(el.id, { k, obj: p }); if (k === null) p.userData.shade = el.id + '|' + shapeText(el) + benchLight(); }      // (a screen painted with its pattern, made again at each step: its shadow is its shape's)
+    if (p) parts.set(el.id, { k, obj: p });
     return p;
   }
   const LIGHT_KEEP = 256;                                 // a sweep's steps' light kept built (each a few meshes and textures)
@@ -3731,6 +3731,22 @@ export const V3D = (() => {
      go by). A part that has moved less than SHADE_MM, a mirror pushed by part of a wavelength, casts the very shadow it did: the table's are worked out from
      heights a millimetre or so apart, and working them out again at every step of such a sweep was most of a small graphics chip's time. Judged against where
      each stood when they were drawn, not at the last step, so a slow drift is followed. */
+  /* a model's solid pieces and their colours, as one number: an instrument made again for what its screen says, or a screen for the pattern painted on it, is
+     as it was to its shadow */
+  const geoPrints = new WeakMap();
+  function solidPrint(g) {
+    let hs = 2166136261; const mix = v => { hs = Math.imul(hs ^ v, 16777619); }, F = new Float32Array(1), I = new Int32Array(F.buffer), num = v => { F[0] = v; mix(I[0]); };
+    const to = g.matrixWorld.clone().invert(), M = new T.Matrix4();
+    g.traverse(o => {
+      const m = o.isMesh && [].concat(o.material)[0]; if (!m || !o.visible || m.transparent || !o.geometry.attributes.position) return;
+      let q = geoPrints.get(o.geometry);
+      if (q === undefined) { const k = hs; hs = 2166136261; for (const v of o.geometry.attributes.position.array) num(v); if (o.geometry.index) for (const v of o.geometry.index.array) mix(v); q = hs; hs = k; geoPrints.set(o.geometry, q); }
+      mix(q); mix(m.color ? m.color.getHex() : 1); mix(+o.castShadow);
+      for (const v of M.multiplyMatrices(to, o.matrixWorld).elements) mix(Math.round(v * 1e4));
+      if (o.isInstancedMesh) { mix(o.count); for (const v of o.instanceMatrix.array) num(v); }
+    });
+    return hs >>> 0;
+  }
   const SHADE_MM = 0.02;
   function stoodStill(which, L, about, or) {
     const S = R.stood || (R.stood = {}), was = S[which];
@@ -3738,7 +3754,7 @@ export const V3D = (() => {
     const at = L.map(o => {
       let r = o.userData.shadeR;
       if (r === undefined) { const b = new T.Box3().setFromObject(o); r = o.userData.shadeR = b.isEmpty() ? 1 : b.getSize(new T.Vector3()).length(); }
-      return { k: o.userData.shade || o.id, m: o.matrixWorld.elements.slice(), r };
+      return { k: o.userData.shade === undefined ? (o.userData.shade = solidPrint(o)) : o.userData.shade, m: o.matrixWorld.elements.slice(), r };
     });
     if (was && was.or === or && was.at.length === at.length && was.about.every((v, i) => Math.abs(v - about[i]) < SHADE_MM)
       && at.every((q, i) => { const w = was.at[i]; if (w.k !== q.k) return false; for (let j = 0; j < 15; j++) if (!near(q.m, w.m, j, j < 12 ? q.r : 1)) return false; return true; })) return true;

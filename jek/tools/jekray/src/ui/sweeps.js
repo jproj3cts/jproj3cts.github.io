@@ -318,14 +318,14 @@ export function tracesLeft() { if (TRACES.run && !TRACES.run.behind && !TRACES.r
    it keeps the field's count (fieldFramesOf). A computer that cannot draw so many steps is asked for fewer (plainPace): the
    steps are to take at most PLAIN_SHARE of its time, which leaves the page over 20 frames a second. */
 const PLAIN_HZ = 30, PLAIN_SHARE = 0.65, PLAIN_BYTES = 150e6, PLAIN_LOOK_MS = 1000;
-const PLAIN = { gen: -1, hz: PLAIN_HZ, most: SWEEP_STEPS_MAX, t0: null, n: 0, moved: 0, gap: 0, last: null };
+const PLAIN = { gen: -1, hz: PLAIN_HZ, spare: 0, raised: 0, most: SWEEP_STEPS_MAX, t0: null, n: 0, moved: 0, gap: 0, last: null };
 export function playStepsOf(sw) {
   if (!sw || sw.steps || !(sw.freq > 0) || fieldWanted() || project.elements.some(e => e.type === 'particle' && e.scatLight !== false)) return fieldFramesOf(sw);
   return Math.max(FIELD_FRAMES, Math.min(PLAIN.gen === loadGen ? PLAIN.most : SWEEP_STEPS_MAX, 2 * Math.round((PLAIN.gen === loadGen ? PLAIN.hz : PLAIN_HZ) / sw.freq / 2)));
 }
 /* (as a sweep starts, or its steps are other steps) */
 function plainBegin() {
-  if (PLAIN.gen !== loadGen) { PLAIN.gen = loadGen; PLAIN.hz = PLAIN_HZ; PLAIN.most = SWEEP_STEPS_MAX; }
+  if (PLAIN.gen !== loadGen) { PLAIN.gen = loadGen; PLAIN.hz = PLAIN_HZ; PLAIN.spare = PLAIN.raised = 0; PLAIN.most = SWEEP_STEPS_MAX; }
   PLAIN.t0 = null;
 }
 /* the steps a second a page can be asked for that drew `frames` frames in `ms`, `moved` of them a sweep's step: hz as it
@@ -336,16 +336,29 @@ export function plainHz(hz, frames, moved, ms) {
   const each = Math.max(1, ms - (frames - moved) * 1000 / 60) / moved;
   return Math.min(hz, PLAIN_SHARE * 1000 / each);
 }
+/* and where it was asked for fewer than PLAIN_HZ: the steps a second it has time for as it draws them now, if that is half as many again as it is asked
+   for, or more; else 0 */
+export function plainMore(hz, frames, moved, ms) {
+  if (!moved || hz >= PLAIN_HZ || frames * 1000 / ms < 22) return 0;
+  const could = Math.min(PLAIN_HZ, PLAIN_SHARE * 1000 / (Math.max(1, ms - (frames - moved) * 1000 / 60) / moved));
+  return could >= 1.5 * hz ? could : 0;
+}
 /* a frame of the play at t, its sweeps on steps of their own, moved: a new step of them. Looked at once a second: fewer
-   steps from then on where the page falls behind, for as long as the bench is open (never more again: the steps would be
-   others at every look). A second with one long halt in it (the 3D view opened, another window) says nothing of the rest */
+   steps from then on where the page falls behind. More again once two looks running find time to spare, and PLAIN_RAISES times at most for as long as
+   the bench is open (or the steps would be others at every look): the first second of a play is often the bench's busiest, its mounts still being drawn,
+   and a sweep judged by that alone kept to 6 steps a second on a page that stood idle. A second with one long halt in it (the 3D view opened, another
+   window) says nothing of the rest */
+const PLAIN_RAISES = 3;
 export function plainPace(t, moved) {
   if (PLAIN.gen !== loadGen) plainBegin();
   if (PLAIN.t0 === null) { PLAIN.t0 = PLAIN.last = t; PLAIN.n = PLAIN.moved = PLAIN.gap = 0; return; }
   PLAIN.gap = Math.max(PLAIN.gap, t - PLAIN.last); PLAIN.last = t; PLAIN.n++; if (moved) PLAIN.moved++;
   const ms = t - PLAIN.t0;
   if (ms < PLAIN_LOOK_MS) return;
-  const hz = PLAIN.gap > ms / 2 ? PLAIN.hz : plainHz(PLAIN.hz, PLAIN.n, PLAIN.moved, ms), n = () => [...playing.values()].map(p => { const e = getEl(p.id); return playStepsOf(e && e.sweeps && e.sweeps[p.path]); }).join();
+  const more = PLAIN.gap > ms / 2 || PLAIN.raised >= PLAIN_RAISES || TRACES.run ? 0 : plainMore(PLAIN.hz, PLAIN.n, PLAIN.moved, ms), up = more > 0 && ++PLAIN.spare >= 2;
+  if (!more || up) PLAIN.spare = 0;
+  if (up) PLAIN.raised++;
+  const hz = up ? more : PLAIN.gap > ms / 2 ? PLAIN.hz : plainHz(PLAIN.hz, PLAIN.n, PLAIN.moved, ms), n = () => [...playing.values()].map(p => { const e = getEl(p.id); return playStepsOf(e && e.sweeps && e.sweeps[p.path]); }).join();
   const was = n(), kept = stepMaps.trace.size;
   PLAIN.t0 = null; PLAIN.hz = hz;
   if (kept) PLAIN.most = Math.min(PLAIN.most, 2 * Math.floor(PLAIN_BYTES * kept / stepBytes(['trace']) / 2));

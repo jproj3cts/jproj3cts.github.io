@@ -475,13 +475,13 @@ describe('payouts', () => {
     expect(calls.some((c) => /^\/(accounts|transfers)/.test(c.path))).toBe(false);
   });
 
-  it('a partner the owner ends is still paid what they earned, loses the free plan and is told', async () => {
+  it('a partner the owner ends is still paid what they earned, loses the free plan and is not emailed', async () => {
     const p = await owed('ended');
     await banked(p);
     mails.length = 0;
     expect((await ops({ do: 'end', handle: 'ended' })).status).toBe(200);
     expect((await (await call('/v1/me', { token: p.token })).json()).workspaces[0].active).toBe(false);
-    expect(mails.find((m) => m.to[0] === p.user.email).subject).toBe('Your JEKray partnership has ended');
+    expect(mails.filter((m) => m.to[0] === p.user.email)).toHaveLength(0);
     expect((await click('/r/ended')).headers.get('Location')).toBe('https://jeksys.net/jek/tools/jekray.html');
     expect((await ops({ do: 'end', handle: 'ended' })).status).toBe(409);
     await partnersDaily(env, FIRST);

@@ -86,7 +86,7 @@
 
       <section class="acct-card">
         <h2>Partners</h2>
-        <p class="pd-note">End is the ordinary ending, after you have emailed them 30 days&rsquo; notice: the link stops and what they earned is still paid. Remove is for breaking the terms: the link stops and nothing more is paid. Both end their free JEKrayPro.</p>
+        <p class="pd-note">End is the ordinary ending, after you have emailed them 30 days&rsquo; notice: the link stops and what they earned is still paid. End sends no email, so tell them yourself. Remove is for breaking the terms: the link stops and nothing more is paid. Both end their free JEKrayPro.</p>
         <div class="pd-scroll"><table class="pd-table" id="pdPartners"></table></div>
       </section>
 
@@ -209,7 +209,7 @@
             if (m === null) return;
             act("@" + p.handle + "\u2019s rate changed.", { do: "rate", handle: p.id, rate: Number(r), months: Number(m) });
           }));
-          td.appendChild(button("End\u2026", "", function () { act("@" + p.handle + " ended and emailed.", { do: "end", handle: p.id }, "End @" + p.handle + "\u2019s partnership?\n\nOnly after you have given them 30 days\u2019 notice. Their link stops, subscriptions they brought go on earning and are paid, their free JEKrayPro ends, and they are emailed."); }));
+          td.appendChild(button("End\u2026", "", function () { act("@" + p.handle + " ended. They have not been emailed.", { do: "end", handle: p.id }, "End @" + p.handle + "\u2019s partnership?\n\nOnly after you have given them 30 days\u2019 notice. Their link stops, subscriptions they brought go on earning and are paid, and their free JEKrayPro ends. No email is sent: tell them yourself."); }));
           td.appendChild(button("Remove\u2026", "bad", function () { act("@" + p.handle + " removed.", { do: "remove", handle: p.id }, "Remove @" + p.handle + " for breaking the terms?\n\nTheir link stops, payouts not yet sent are cancelled, nothing more is paid, and their free JEKrayPro ends."); }));
         } else {
           td.appendChild(button("Restore", "", function () { act("@" + p.handle + " restored.", { do: "restore", handle: p.id }, "Make @" + p.handle + " an active partner again? Their link earns again and JEKrayPro is free on their account."); }));

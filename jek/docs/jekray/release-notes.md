@@ -31,7 +31,7 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 </ul>
 </details>
 <ul>
-<li>A <b>beam widened by a lens</b> is stopped by a mount or an imported part that stands in it. The part’s shadow was worked out from the beam’s width at the laser, so a widened beam could go straight through, and a narrowed one was taken to touch parts it cleared.</li>
+<li>A <b>beam a lens has widened or narrowed</b> is cut by mounts and imported parts at the width it has where it meets them. Their shadows were worked out from its width at the laser, so a widened beam could go straight through one.</li>
 <li>JEKray, JEKion, JEKfilm and JEKcad have the <b>same menu icons</b>, and Open from Files… has its folder.</li>
 <li>A new example, <b>Green cavity lock</b>: a 1 W Nd:YAG laser doubled to 532 nm in a PPKTP crystal, and the green locked to a cavity with 20 MHz sidebands, a mixer and a servo on the laser’s tuning.</li>
 <li>The <b>Young’s double slit</b> and <b>Poisson’s spot</b> examples show their patterns on the screen in 3D, and Fox–Li opens on the logarithmic scale, so the light between its mirrors shows. All three have closer pictures in the gallery.</li>

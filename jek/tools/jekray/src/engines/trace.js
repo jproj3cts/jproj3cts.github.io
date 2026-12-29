@@ -1622,8 +1622,6 @@ function shadowSurf(s, P, d3, Ls, from, upTo, N, grid) {
    The solid's planes are worked out for the beam on its line, and again where a part changes the beam (kept in solids, with what the beam has met of it so far and
    the share it has kept), and one is put in where another part stands among them (lim: how far off the next part met is),
    at the deepest of the solid short of it, so what stands beside the solid, or in it, is lit by what has got that far. */
-// beams on one line within this of each other's width are cut at the same planes
-const ALIKE_W = 1.5;
 function solidAhead(s, solids, lines, px, py, zh, d3, lim, wAt, lam) {
   if (Math.hypot(d3[0], d3[1]) < 1e-6) return null;
   const C = [s.el.x - px, s.el.y - py, zOf(s.el) - zh], tc = C[0] * d3[0] + C[1] * d3[1] + C[2] * d3[2], R = Math.hypot(...meshSize(s.el)) / 2;
@@ -1631,7 +1629,8 @@ function solidAhead(s, solids, lines, px, py, zh, d3, lim, wAt, lam) {
   const P = [px + d3[0] * tc, py + d3[1] * tc, zh + d3[2] * tc], near = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) < 1e-7;
   const w = e => wAt(tc + e);
   let S = solids.get(s.el.id);
-  if (!S || !near(S.P, P) || !near(S.d3, d3)) solids.set(s.el.id, S = { P, d3, from: tc > R ? -1e9 : -tc + 1e-6, done: -1e9, kept: 1, cuts: null, ws: null });
+  if (!S || !near(S.P, P) || !near(S.d3, d3) || tc > S.tc + 1e-6) solids.set(s.el.id, S = { P, d3, from: tc > R ? -1e9 : -tc + 1e-6, done: -1e9, kept: 1, cuts: null, ws: null });      // (further off again: it has come round a ring)
+  S.tc = tc;
   // (worked out for the beam as it is now: a lens on the way makes another of it on the same line, which meets more of the solid, or less)
   const ws = [w(-R), w(0), w(R)];
   if (!S.ws || S.ws.some((v, i) => Math.abs(v - ws[i]) > 1e-6 * v)) {
@@ -1640,14 +1639,13 @@ function solidAhead(s, solids, lines, px, py, zh, d3, lim, wAt, lam) {
     const wM = Math.max(w(Math.max(-R, S.from)), ws[2]);
     S.ws = ws; S.cuts = null;
     if (Math.hypot(P[0] - s.el.x, P[1] - s.el.y, P[2] - zOf(s.el)) <= R + 4 * wM) {
-      // (light that comes this way again about as wide, each pass of a cavity a little wider or narrower, is cut at the same
-      // planes, so that its passes are told to be alike: cavLoops)
+      // (light that sets out this way again from the same place, each pass of a cavity a little wider or narrower, is cut at
+      // the same planes, so that its passes are told to be alike: cavLoops)
       // (asked first whether it is clear of the light, as nearly every mount is, unless some line has been cut by it)
       if (lines.has(s.el.id) || !meshClears(s.el, P, d3, CLEAR_OF * wM)) {
-        const k = [s.el.id, lam, ...P, ...d3, S.from].map(v => typeof v === 'number' ? +v.toFixed(6) : v).join(), of = lines.get(k) || [];
-        const had = of.find(q => q.ws.every((v, i) => ws[i] < v * ALIKE_W && v < ws[i] * ALIKE_W));
-        S.cuts = had ? had.cuts : meshCuts(s.el, P, d3, 4.5 * wM, w, lam, S.from);
-        if (!had && S.cuts) lines.set(k, [...of, { ws, cuts: S.cuts }]).set(s.el.id, true);
+        const k = [s.el.id, lam, ...P, ...d3, S.from, tc].map(v => typeof v === 'number' ? +v.toFixed(6) : v).join(), had = lines.get(k);
+        S.cuts = had || meshCuts(s.el, P, d3, 4.5 * wM, w, lam, S.from);
+        if (!had && S.cuts) lines.set(k, S.cuts).set(s.el.id, true);
       }
     }
   }
@@ -1658,7 +1656,7 @@ function solidAhead(s, solids, lines, px, py, zh, d3, lim, wAt, lam) {
     if (e === undefined) return null;
     let upTo = 1e-6, N = 128;
     if (tc + e >= lim - 1e-9) { const to = lim - tc - 1e-6; e = S.cuts.before(to, S.done); if (e === null) return null; upTo = to - e; N = 256; }
-    if (e >= S.cuts.last) { upTo = 1e9; N = 256; }
+    if (e >= S.cuts.last) { upTo = S.cuts.on; N = 256; }
     ir = shadowSurf(s, P.map((v, k) => v + d3[k] * e), d3, 4.5 * w(e), S.from === -1e9 ? -1e9 : S.from - e, upTo, N);
     // (a plane the light goes by clear of the solid is done with: past the next lens it would be asked of another beam)
     if (!ir) S.done = e;

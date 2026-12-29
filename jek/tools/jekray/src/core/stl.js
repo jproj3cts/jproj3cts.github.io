@@ -262,7 +262,7 @@ export const CLEAR_OF = 3.8;
    has met by then: a face square to the beam is one plane, a slope or a ball several. They stand where equal shares of the
    light it takes have been met, at most SOLID_CUTS of them, and never closer than light needs to spread by a fiftieth of
    the beam's width (sqrt(lam s) = w / 50), below which one plane does for both. w: the beam's radius a depth along.
-   { ends: the planes' depths from P, last: that of all of it, before(s): the deepest of the light met short of depth s, of
+   { ends: the planes' depths from P, last: that of all of it, on: how far past that what stands deeper is told with it, before(s): the deepest of the light met short of depth s, of
    at least a ten-thousandth of the beam since since(null: none) }. Null when the solid takes none of the beam */
 export const SOLID_CUTS = 8;
 const cutsKept = new Map();
@@ -290,13 +290,18 @@ export function meshCuts(el, P, d, L, w, lam, from) {
     let run = 0, m = H.length;
     while (m > 1 && (run += H[m - 1][1]) < Math.min(1e-6, 1e-3 * W)) m--;
     if (m) {
+      // (but not where the beam is wider at that plane than where the rest stands, as an arm over a focus: it would take there
+      // light that goes clear of it)
+      const wl = w(H[m - 1][0]), one = Math.max(1e-6, wl * wl / (2500 * lam)); let deep = 0;
+      for (let k = 0; k < n; k++) for (let i = 0; i < n; i++) if (Z[k * n + i] !== Infinity && Z[k * n + i] > H[m - 1][0] + one) { const x = (i + 0.5) * px - L, y = (k + 0.5) * px - L; deep += Math.exp(-2 * (x * x + y * y) / (wl * wl)); }
+      const on = deep * px * px / (Math.PI / 2 * wl * wl) < 1e-5 ? 1e9 : one;
       const last = H[m - 1][0], ends = [], ws = w((H[0][0] + last) / 2), apart = Math.max(1e-6, ws * ws / (2500 * lam)), K = Math.min(SOLID_CUTS, Math.max(1, Math.ceil((last - H[0][0]) / apart)));
       const cum = new Float64Array(m); let c = 0;
       for (let i = 0; i < m; i++) cum[i] = c += H[i][1];
       for (let q = 1, i = 0; q <= K; q++) { while (i < m - 1 && cum[i] < q / K * c - 1e-12) i++; ends.push(q === K ? last : H[i][0]); }
       for (let i = ends.length - 2; i >= 0; i--) if (ends[i + 1] - ends[i] < apart) ends.splice(i, 1);
       const upTo = s => { let a = 0, b = m; while (a < b) { const q = (a + b) >> 1; if (H[q][0] < s) a = q + 1; else b = q; } return a; };
-      out = { ends, last, before: (s, since) => { const i = upTo(s), j = upTo(since + 1e-9); return i > j && cum[i - 1] - (j ? cum[j - 1] : 0) > 1e-4 ? H[i - 1][0] : null; } };
+      out = { ends, last, on, before: (s, since) => { const i = upTo(s), j = upTo(since + 1e-9); return i > j && cum[i - 1] - (j ? cum[j - 1] : 0) > 1e-4 ? H[i - 1][0] : null; } };
     }
   }
   if (cutsKept.size > 256) cutsKept.delete(cutsKept.keys().next().value);

@@ -307,6 +307,8 @@ function hLatheTris(x, y, prof, n = 64) {
 const HOLD_CHAMFER = 3.2;
 const hHolderTris = (x, y, z0, z1) => { const c = Math.min(HOLD_CHAMFER, (z1 - z0) / 3); return hLatheTris(x, y, [[0, z0], [HOLD_R, z0], [HOLD_R, z1 - c], [HOLD_R - c, z1], [POST_R, z1], [0, z1]]); };
 
+/* how far a platform's top stands under the light's axis at the least, mm */
+const PAD_CLEAR = 5;
 /* The pieces of the stock holder for an optic standing zc above the breadboard: each { piece, name, colour, T } with
    T its triangles in the optic's frame. null when the part takes none, or sits too low for one. */
 export function holderPieces(el, zc, style, opts) {
@@ -384,20 +386,23 @@ export function holderPieces(el, zc, style, opts) {
     // a platform under it, a post at one corner (clear of its faces' middles, where the light goes) and an arm from
     // the post over its top, with the pad that presses on it
     const q = Math.max(0.7, Math.min(1.1, Math.max(x1 - x0, y1 - y0) / 25.4)), t = (style === 'kin' ? 12.7 : 6.35) * q, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, hp = Math.max(24.32 * q, (x1 - x0) / 2 + 3, (y1 - y0) / 2 + 3);
-    const top = hJoin([hBox(cx - hp, cx + hp, cy - hp, cy + hp, z0 - t, z0), ...hArmTris(x1 + 3 * q + 1, y1 + 3 * q + 1, cx, cy, z1, q)]);
-    const stud = { piece: 'stud', name: 'clamp post', colour: STEEL, ...(style === 'kin' ? { ride: true } : {}), T: hStudTris(x1 + 3 * q + 1, y1 + 3 * q + 1, z0 - 1, z1, q) };
-    px = cx; py = cy; under = z0 - t;
+    // (a thin part, a crystal a millimetre high say, stands on a pad of its own size, as in an oven: laid on the platform itself
+    // the light would skim the platform past the part's ends, half a millimetre over it)
+    const zp = Math.min(z0, -PAD_CLEAR);
+    const top = hJoin([hBox(cx - hp, cx + hp, cy - hp, cy + hp, zp - t, zp), ...(zp < z0 ? [hBox(x0, x1, y0, y1, zp, z0)] : []), ...hArmTris(x1 + 3 * q + 1, y1 + 3 * q + 1, cx, cy, z1, q)]);
+    const stud = { piece: 'stud', name: 'clamp post', colour: STEEL, ...(style === 'kin' ? { ride: true } : {}), T: hStudTris(x1 + 3 * q + 1, y1 + 3 * q + 1, zp - 1, z1, q) };
+    px = cx; py = cy; under = zp - t;
     if (style === 'kin') {
       // a tilt platform (the KM100B: its platform bolted to the plate that tips, each 6.35 thick): the plate the part is
       // clamped to tips with it on two adjusters, over a plate that stays level
       // (a kinematic mount's two plates, lying flat), the ball it pivots on at a third corner
-      const g = 2.53 * q, tb = 10.16 * q, zb = z0 - t - g, k = 18.9 * q * hp / (24.32 * q);
+      const g = 2.53 * q, tb = 10.16 * q, zb = zp - t - g, k = 18.9 * q * hp / (24.32 * q);
       out.push({ piece: 'front', name: 'top plate', colour: BLACK, ride: true, T: top });
-      out.push({ piece: 'mount', name: 'platform', colour: BLACK, T: hJoin([hBox(cx - hp, cx + hp, cy - hp, cy + hp, zb - tb, zb), hStandTris(cx + k, cy + k, 3.96 * q, zb, z0 - t, 32)]) });
+      out.push({ piece: 'mount', name: 'platform', colour: BLACK, T: hJoin([hBox(cx - hp, cx + hp, cy - hp, cy + hp, zb - tb, zb), hStandTris(cx + k, cy + k, 3.96 * q, zb, zp - t, 32)]) });
       // the ball at (k, k), its middle in the plane of the top plate's underside; the adjuster behind it along the beam
       // turns the plate about the level line across (tip), the one beside it about the line along the beam (roll)
-      const adjP = (a, b) => hJoin([hStandTris(cx + a, cy + b, 3.17 * q, zb - tb - 5.9 * q, z0 - t, 32), hShift(hUpright(hJoin(hKnobBody(zb - tb - 5.9 * q - 11.43 * q, zb - tb - 5.9 * q, 7.35 * q, q))), cx + a, cy + b, 0)]);
-      out.pivot = [cx + k, cy + k, z0 - t];
+      const adjP = (a, b) => hJoin([hStandTris(cx + a, cy + b, 3.17 * q, zb - tb - 5.9 * q, zp - t, 32), hShift(hUpright(hJoin(hKnobBody(zb - tb - 5.9 * q - 11.43 * q, zb - tb - 5.9 * q, 7.35 * q, q))), cx + a, cy + b, 0)]);
+      out.pivot = [cx + k, cy + k, zp - t];
       out.push({ piece: 'knobs', name: 'tip adjuster', colour: BLACK, T: adjP(-k, k), adj: [-2 * k, 0, 0], up: true });
       out.push({ piece: 'knob2', name: 'roll adjuster', colour: BLACK, T: adjP(k, -k), adj: [0, -2 * k, 0], up: true });
       under = zb - tb;

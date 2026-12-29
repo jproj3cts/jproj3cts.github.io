@@ -450,6 +450,18 @@ test('the post turns in its holder, the optic round the post’s axis; the base 
   // moved across the bench: all of it, the base lying as it did
   const bx = K2.base.x; K2.o.x += 40; TRACE.traceScene(); near(K2.base.x, bx + 40, 1e-8); near(K2.base.angle, 200, 1e-9);
 });
+test('a thin part on a platform stands on a pad no larger than itself, the platform 5 mm or more under the light', () => {
+  for (const [part, pad] of [[{ type: 'nlc', length: 20, height: 1 }, true], [{ type: 'cube' }, false]]) {
+    run([{ name: 'P', x: 0, y: 0, angle: 0, ...part }]);
+    for (const [st] of holderStyles(byName('P'))) {
+      const o = byName('P'), T = holderPieces(o, 75, st).find(p => p.piece === (st === 'kin' ? 'front' : 'mount')).T, half = holderPieces(o, 75, st) && o.type === 'nlc' ? o.length / 2 : Infinity;
+      let out = -Infinity, top = -Infinity;
+      for (let i = 0; i < T.length; i += 3) if (T[i + 2] < 0) { if (T[i + 1] < 3 && Math.abs(T[i]) > half + 0.01) out = Math.max(out, T[i + 2]); top = Math.max(top, T[i + 2]); }
+      if (pad) { assert.ok(out <= -5 + 1e-6, part.type + ' ' + st + ': past its ends the platform is ' + out); assert.ok(top > -5, 'and it stands on something'); }
+      else assert.ok(top < -5, 'a cube on the platform itself');
+    }
+  }
+});
 test('a holder with no adjuster for it turns on its post: a lens in a fixed mount, a cube on a tilt platform', () => {
   run([{ type: 'lens', name: 'L1', x: 0, y: 0, angle: 0, f: 100, length: 25.4 }, { type: 'cube', name: 'C1', x: 0, y: 200, angle: 0 }]); stand('L1'); stand('C1');
   for (const n of ['L1', 'C1']) {

@@ -676,3 +676,17 @@ test('a body clear of a beam is told from one in it without a map of it', async 
   }
   assert.ok(clear > 8 && met > 8, clear + ' clear, ' + met + ' met');
 });
+
+// (each mount was made from nothing, its mesh and all, at each step of a sweep of an oven's temperature, and for each of two alike: half a second's hold-up of the page)
+test('a mount alike in all its shape depends on is made once; anything it depends on makes another', () => {
+  const O = { imperial: false }, L = q => normElement({ type: 'nlc', name: 'Crystal', x: 0, y: 0, angle: 0, temp: 25, ...q }), C = HOLD.piecesMade;
+  const st = HOLD.holderStyles(L())[0][0], a = HOLD.holderBodies(L(), 100, st, O), n = C.made;
+  assert.ok(a && a.length);
+  const b = HOLD.holderBodies(L({ temp: 90, x: 40, angle: 30, name: 'Another' }), 100, st, O);
+  assert.equal(C.made, n, 'made again for a temperature, a place and a name');
+  assert.deepEqual(b.map(q => q.mesh), a.map(q => q.mesh));
+  assert.ok(b.every(q => q.name.startsWith('Another ')) && b[0].angle === 30 && b[0].x !== a[0].x);
+  const c = HOLD.holderBodies(L({ length: 40 }), 100, st, O), d = HOLD.holderBodies(L(), 130, st, O);
+  assert.ok(C.made >= n + 2, 'a longer crystal and a higher beam are other mounts');
+  assert.notDeepEqual(c.map(q => q.mesh), a.map(q => q.mesh)); assert.notDeepEqual(d.map(q => q.mesh), a.map(q => q.mesh));
+});

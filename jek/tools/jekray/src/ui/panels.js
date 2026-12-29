@@ -1290,6 +1290,7 @@ export function cellInfo(el) {
   const dop = a => 2 * Math.sqrt(Math.LN2) * a.nu / C_SI * Math.sqrt(2 * KB * T / a.m);
   return { lines, nu0, beams, n: cellDensity(el), doppler: dop(lines[0]), natural: lines[0].A / (2 * Math.PI), Isat: lines[0].Isat0 || lines[0].Isat };
 }
+const CELL_ALONE = new Map();
 export function drawCellSpectrum(cv, el, span) {
   const dpr = window.devicePixelRatio || 1, w = cv.clientWidth || 280, hgt = 170;
   cv.width = Math.round(w * dpr); cv.height = Math.round(hgt * dpr); cv.style.height = hgt + 'px';
@@ -1310,14 +1311,18 @@ export function drawCellSpectrum(cv, el, span) {
   if (span === 'laser' && at !== null) { lo = at - 600e6; hi = at + 600e6; }
   const hands = el.bField !== 0;
   if (hands) { const zs = el.bField ? 3 * MU_B * 1e6 * Math.abs(el.bField) : 0; lo -= zs; hi += zs; }
-  const N = span === 'laser' ? 2400 : hands ? 3000 : 6000, xs = [], lin = [], sat = [], sp = [], sm = [];
+  const N = span === 'laser' ? 2400 : hands ? 3000 : 6000, sat = [];
+  // (the cell alone, no beam in it: kept while the cell and the span are what they were, as a sweep of the laser leaves them)
+  const alone = [el.atom, el.line, el.temp, el.cellLen, el.bField, C.n, C.nu0, lo, hi, N].join('|'), kept = CELL_ALONE.get(alone), { xs, lin, sp, sm } = kept || { xs: [], lin: [], sp: [], sm: [] };
   for (let i = 0; i < N; i++) {
     const d = lo + (hi - lo) * i / (N - 1), shift = probe ? d - at : 0;
-    xs.push(d / 1e9);
-    if (hands) { sp.push(cellResponse(el, C.nu0 + d, null, 1).amp ** 2); sm.push(cellResponse(el, C.nu0 + d, null, -1).amp ** 2); lin.push(0.5 * (sp[i] + sm[i])); }
+    if (!kept) xs.push(d / 1e9);
+    if (kept) { /* as it was */ }
+    else if (hands) { sp.push(cellResponse(el, C.nu0 + d, null, 1).amp ** 2); sm.push(cellResponse(el, C.nu0 + d, null, -1).amp ** 2); lin.push(0.5 * (sp[i] + sm[i])); }
     else lin.push(cellResponse(el, C.nu0 + d, null).amp ** 2);
     if (pumps.length && !hands) sat.push(scanned(shift));
   }
+  if (!kept) { CELL_ALONE.set(alone, { xs, lin, sp, sm }); if (CELL_ALONE.size > 8) CELL_ALONE.delete(CELL_ALONE.keys().next().value); }
   if (hands) plotCsv(cv, el.name + ' transmission', ['detuning_GHz', 'mean', 'sigma_plus', 'sigma_minus'], () => xs.map((x, i) => [x, lin[i], sp[i], sm[i]]));
   else plotCsv(cv, el.name + ' transmission', sat.length ? ['detuning_GHz', 'transmission', 'with_pumps'] : ['detuning_GHz', 'transmission'],
     () => xs.map((x, i) => sat.length ? [x, lin[i], sat[i]] : [x, lin[i]]));

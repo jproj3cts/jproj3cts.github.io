@@ -44,7 +44,7 @@ try {
   for (const name of names) {
     let r = { bench: name };
     try {
-      await send('Page.navigate', { url: 'about:blank' }); await sleep(300); await ask('try { localStorage.clear() } catch (e) {}'); await send('Page.navigate', { url: `${BASE}/jek/tools/jekray.html#demo=${name}` });
+      await send('Page.navigate', { url: 'about:blank' }); await sleep(300); await send('Storage.clearDataForOrigin', { origin: BASE, storageTypes: 'all' }); await send('Page.navigate', { url: `${BASE}/jek/tools/jekray.html#demo=${name}` });
       for (let i = 0; ; i++) { await sleep(200); if (await ask('!!(window.JEKray && JEKray.layers && JEKray.settled && document.readyState === "complete")').catch(() => false)) break; if (i > 200) throw new Error('the page did not open'); }
       r = { bench: name, ...JSON.parse(await ask(PLAY)) };
       const bad = [r.opening > 200 && 'freeze opening', r.playing > 200 && 'freeze playing', r.stopping > 200 && 'freeze stopping', r.gap > 1000 && 'picture stood still', r.left && 'still playing after Pause', r.after && 'still drawing after Pause', r.doneAfter === null && 'work never done', r.gaveUp.length && 'worker given up', r.errors.length && 'errors'].filter(Boolean);

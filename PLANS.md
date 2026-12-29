@@ -143,6 +143,8 @@ would open a new tab beside the bench they are meant for.
 
 ## Known problems
 
+- JEKray's browser check 'A field left before it is done is let go…' failed once on GitHub (899f24e0, 29 Dec 2026): going back to the field, the box “This field will take about…” did
+  not come up within the check's wait (its fifth look). Not looked into yet: the time expected of a field follows how quickly the last one went.
 - Mounts in 2D stay plain shapes a long while on a laptop (Intel UHD, 29 Dec 2026): 2.7 s on the Michelson, 10 to 14 s on the laser lock; and a bench opened over another waits for
   the outlines of the one left (`VW.want` in `ui/parts/stl.js` is not emptied). In 3D it turns at 45 to 60 frames a second at Fast, 36 to 57 at Fine, 18 to 30 at Finest.
 - JEKray's browser check 'A change of theme shows its colours…' failed once on main (d9a7edbb, run 52428859407): the page it opens in a frame had no Add button after up to 30 s. Not

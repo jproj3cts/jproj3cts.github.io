@@ -9572,8 +9572,10 @@ const TESTS = [
         J.setParam('Gen', 'f', 5e7); await wait(500); if (!/1 s here is 5 ns/.test(line()) || !/1 s here is 5 ns/.test(said())) bad.push('at 50 MHz: ' + line() + ' / ' + said());
         J.select('EOM'); await wait(100); J.setParam('Gen', 'f', 1e8); await wait(500); if (!/Gen, 100 MHz/.test(line())) bad.push('the EOM: ' + line());
         J.load({ format: 'jekray', version: 1, name: 't', light, elements: [src, { type: 'chopper', id: 'C', name: 'Chop', x: 0, y: 0, angle: 0, f: 0.5, duty: 50 }, pd], fibres: [] });
-        J.timeView('live'); J.select(null); const t0 = performance.now(); while (J.detector('PD').mw > 1e-6 && performance.now() - t0 < 3000) await wait(30);
-        const words = () => [...doc.querySelectorAll('[data-readout]')].map(e => e.textContent).join(' '), shut = J.detector('PD').mw < 1e-6 && /ends at/.test(words());
+        const words = () => [...doc.querySelectorAll('[data-readout]')].map(e => e.textContent).join(' ');
+        // (shut for a second at a time: the light is asked for at this moment, the words are as last drawn, a frame before it or more on a slow machine)
+        J.timeView('live'); J.select(null); const t0 = performance.now(); while ((J.detector('PD').mw > 1e-6 || !/ends at/.test(words())) && performance.now() - t0 < 3000) await wait(30);
+        const shut = J.detector('PD').mw < 1e-6 && /ends at/.test(words());
         J.setParam('Chop', 'f', 500); await wait(500); J.select('PD'); await wait(300);
         const read = parseFloat((doc.querySelector('#panel').textContent.match(/([\d.]+) mW on it, mean/) || [])[1]);
         J.select(null); await wait(200);
@@ -23844,8 +23846,9 @@ const TESTS = [
       f.src = '/jek/tools/' + (dev ? 'jekray-dev.html' : 'jekray.html') + '#test';
       document.body.append(f);
       try {
-        const W = f.contentWindow;
+        const W = f.contentWindow, t0 = performance.now();
         for (let i = 0; i < 1200 && !(W.JEKray && W.JEKray.load && W.document.querySelector('#themeMenu [data-theme]')); i++) await wait(25);
+        { const o = W.document; if (!o.getElementById('btnAddPart')) throw new Error('the page in the frame is not open: ' + JSON.stringify({ after: Math.round(performance.now() - t0), at: W.location.href, state: o.readyState, app: !!W.JEKray, length: o.body ? o.body.innerHTML.length : 0, rail: W.localStorage.getItem('jek-raytracer-rail') })); }
         const D = W.document, imgs = () => [...D.querySelectorAll('#picker .rt-ptile img')], inks = () => { const g = D.querySelector('#rail .rt-rgroup.free .rt-gicon'); return W.getComputedStyle(g).color + W.getComputedStyle(g.querySelector('.a')).stroke; }, left = () => imgs().filter(i => i.hasAttribute('data-wait')).length;
         D.getElementById('btnAddPart').click();
         for (let i = 0; i < 400 && (left() || !imgs().length); i++) await wait(25);
@@ -23871,8 +23874,9 @@ const TESTS = [
       f.src = '/jek/tools/' + (dev ? 'jekray-dev.html' : 'jekray.html') + '#test';
       document.body.append(f);
       try {
-        const W = f.contentWindow;
+        const W = f.contentWindow, t0 = performance.now();
         for (let i = 0; i < 1200 && !(W.JEKray && W.JEKray.load && W.document.getElementById('btnAddPart')); i++) await wait(25);
+        { const o = W.document; if (!o.getElementById('btnAddPart')) throw new Error('the page in the frame is not open: ' + JSON.stringify({ after: Math.round(performance.now() - t0), at: W.location.href, state: o.readyState, app: !!W.JEKray, length: o.body ? o.body.innerHTML.length : 0, rail: W.localStorage.getItem('jek-raytracer-rail') })); }
         const D = W.document, P = D.getElementById('picker'), tiles = () => [...P.querySelectorAll('.rt-ptile')], left = () => P.querySelectorAll('.rt-ptile img[data-wait]').length;
         D.getElementById('btnAddPart').click();
         const n = tiles().length, open = !P.hidden && n > 20 && tiles().every(t => t.textContent.trim()), some = left();
@@ -24842,14 +24846,19 @@ const TESTS = [
         const W = f.contentWindow;
         for (let i = 0; i < 300 && !(W.JEKray && W.JEKray.load && W.JEKray.fieldJobs); i++) await wait(100);
         const J = W.JEKray, D = W.document, L = (id, y) => ({ type: 'source', id, name: id, x: -60, y, angle: 0, wavelength: 1064, power: 10, rays: 22, width: 2, gauss: true, w0: 0.4, popModel: '2d', popN: 512 });
-        J.load({ format: 'jekray', version: 1, accuracy: 'fine', light: { rays: false, envelope: false, field: true }, elements: [L('A', 0), L('B', 2),
+        // (the order that the bench's, the screen's and its figures' jobs run in is not fixed: the screen's, left till last, can be done within the 300 ms.
+        // The bench is then worked out again, a hair different, until it is caught at work)
+        let tab, on, before = [];
+        for (let go = 0; go < 8 && !before.some(j => j[1] === 'fine'); go++) {
+        J.load({ format: 'jekray', version: 1, accuracy: 'fine', light: { rays: false, envelope: false, field: true }, elements: [L('A', 0), L('B', 2 + 0.01 * go),
           { type: 'lens', id: 'L', name: 'Lens', x: -10, y: 0, angle: 0, f: 40, length: 20 }, { type: 'screen', id: 'D', name: 'Screen', x: 30, y: 0, angle: 180, length: 20 }] });
         J.select('Screen'); await wait(200);
-        const tab = [...D.querySelectorAll('button')].find(b => /^Diffraction$/.test(b.textContent.trim()) && b.offsetWidth); if (tab) tab.click();
+        tab = [...D.querySelectorAll('button')].find(b => /^Diffraction$/.test(b.textContent.trim()) && b.offsetWidth); if (tab) tab.click();
         // (until the screen's is the one running)
-        let on = null; for (let i = 0; i < 1500 && !on; i++) { const j = J.fieldJobs()[0]; if (j && /^screen:/.test(j[0])) on = j; else await wait(20); }
-        await wait(300);
-        const before = J.fieldJobs(); D.getElementById('btnAccDraft').click(); await wait(300);
+        on = null; for (let i = 0; i < 1500 && !on; i++) { const j = J.fieldJobs()[0]; if (j && /^screen:/.test(j[0])) on = j; else await wait(20); }
+        await wait(300); before = J.fieldJobs();
+        }
+        D.getElementById('btnAccDraft').click(); await wait(300);
         const after = J.fieldJobs();
         let calm = false; for (let i = 0; i < 300 && !calm; i++) { calm = !J.fieldJobs().length; await wait(100); }
         if (!(on && before.some(j => j[1] === 'fine') && calm && J.accuracy() === 'draft')) throw new Error(JSON.stringify({ tab: !!tab, on, before, after, calm }));

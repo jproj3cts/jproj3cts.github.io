@@ -15,7 +15,8 @@ How to keep it:
 
 ## In progress
 
-- **The 3D look, what is left** (owner, 28 Dec 2026; for the next QA campaign). The look itself is on main. Left: Fast, Fine and Finest
+- **The 3D look, what is left** (owner, 28 Dec 2026; the owner's QA session, branch `claude/intelligent-brahmagupta-h1s4f4`: main's four failed checks of 29 Dec first,
+  then a campaign whose plan waits for the owner's yes; hand-over in `QA-3D-LOOK.md` on `claude/happy-mayer-l3lfbs`, never to be merged). The look itself is on main. Left: Fast, Fine and Finest
   timed on heavy benches with a real graphics card; the examples gone through in 3D in both themes; closer gallery pictures for
   Fox–Li, Young's slits and Poisson's spot; mounts for the radio examples (the stock ones stop short of 100 to 200 mm optics and horns);
   the same icons in JEKion, JEKfilm and JEKcad, and the view cube in JEKcad; a moving bench in place of the welcome box, shown to the
@@ -142,6 +143,10 @@ would open a new tab beside the bench they are meant for.
 
 ## Known problems
 
+- Mounts in 2D stay plain shapes a long while on a laptop (Intel UHD, 29 Dec 2026): 2.7 s on the Michelson, 10 to 14 s on the laser lock; and a bench opened over another waits for
+  the outlines of the one left (`VW.want` in `ui/parts/stl.js` is not emptied). In 3D it turns at 45 to 60 frames a second at Fast, 36 to 57 at Fine, 18 to 30 at Finest.
+- JEKray's browser check 'A change of theme shows its colours…' failed once on main (d9a7edbb, run 52428859407): the page it opens in a frame had no Add button after up to 30 s. Not
+  met again on crowded machines here; it now says what it found, so the next failure gives the reason.
   changed nothing of JEKray's own. Why was not seen: the log cuts the reason off.
 - Opening the Pound-Drever-Hall example in 3D logs an error from the 3D field workers while the servo's loop is worked out (`legAlong`, `len3` of
   undefined: `worker/main.js` looks a segment up in its own shown beams by the page's number). Also before the 3D look work (28 Dec 2026).

@@ -24191,7 +24191,7 @@ const TESTS = [
   },
   {
     name: 'A sweep of a bench slow to trace: its steps are traced by the workers, the nearest one in shown meanwhile, none traced on the page',
-    why: 'the page as a reader has it (its workers on, not the test rig), in a frame of its own: a mirror of the Fabry-Perot cavity swept over 24 steps. In its first cycle the page traced every step the workers were tracing too, half a second and more each, and stood still for it',
+    why: 'the page as a reader has it (its workers on, not the test rig), in a frame of its own: a mirror of the Fabry-Perot cavity swept over 24 steps. In its first cycle the page traced every step the workers were tracing too, half a second and more each, and stood still for it; later only its first three, before a worker had answered',
     want: 1, tol: 0, unit: '',
     run: async () => {
       const dev = /[?&]dev=1/.test(location.search), wait = ms => new Promise(r => setTimeout(r, ms)), f = document.createElement('iframe');
@@ -24212,8 +24212,9 @@ const TESTS = [
         let most = 0;
         for (let i = 0; i < 1200 && (i < 30 || J.layers().traced); i++) { await wait(50); places.add(at()); if (J.layers().traced) most = Math.max(most, J.layers().traced[0]); }
         for (let i = 0; i < 60; i++) { await wait(50); places.add(at()); }
-        const t1 = J.traceInfo(), here = t1.count - t0.count - J.layers().tracedHere; J.sweepPause();     // (but for those before a worker had started and answered)
-        const ok = !slow || (most > 0 && here <= 2 && places.size >= 8);
+        // (its own: all taken up but those that came from a worker. The first ones too, before any worker has a step in: a mount may be met in them)
+        const t1 = J.traceInfo(), here = (t1.count - t0.count) - (t1.taken - t0.taken); J.sweepPause();
+        const ok = !slow || (most > 0 && here <= 1 && places.size >= 8);
         if (!ok) console.log('a sweep traced ahead: traced on the page ' + here + ', most steps in ' + most + ', places shown ' + places.size + ', a trace and its figures ' + Math.round(t0.light) + ' ms');
         return ok ? 1 : 0;
       } finally { f.remove(); }

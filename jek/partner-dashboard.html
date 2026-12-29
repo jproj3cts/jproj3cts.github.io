@@ -1,0 +1,276 @@
+---
+# processed by Jekyll for the shared nav (_includes/site-nav.html) and the jek.css stamp (css_v in _config.yml)
+# JEK Systems' own view of the partner programme: it reads and changes /ops/partners with the ops token, which the
+# owner pastes in. The token is kept in this tab only (sessionStorage) and goes nowhere but api.jeksys.net.
+# Not in the nav, the site search or the sitemap.
+---
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Partner dashboard | JEK Systems</title>
+<meta name="description" content="JEK Systems' own view of the partner programme.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="JEK Systems">
+<meta property="og:title" content="Partner dashboard">
+<meta property="og:description" content="JEK Systems' own view of the partner programme.">
+<meta property="og:url" content="https://jeksys.net/jek/partner-dashboard.html">
+<meta property="og:image" content="https://jeksys.net/jek/assets/img/share-card.png">
+<style>
+.pd [hidden] { display: none !important; }
+.pd form.pd-token { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+.pd form.pd-token input { flex: 1 1 20rem; padding: 0.5rem 0.6rem; border: 1px solid var(--jek-line-2); font: inherit; font-family: var(--jek-mono); background: #fff; }
+.pd-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.5rem; margin-bottom: 0.8rem; }
+.pd-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.6rem; margin: 0 0 1.2rem; }
+@media (max-width: 700px) { .pd-tiles { grid-template-columns: repeat(2, 1fr); } }
+.pd-tiles > div { border: 1px solid var(--jek-line); background: #fff; padding: 0.7rem 0.85rem; }
+.pd-tiles dt { color: var(--jek-ink-soft); font-size: 0.85rem; }
+.pd-tiles dd { margin: 0.1rem 0 0; font-size: 1.45rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.pd-scroll { overflow-x: auto; }
+.pd-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.pd-table th, .pd-table td { text-align: right; padding: 0.4rem 0.5rem; border-top: 1px solid var(--jek-line); font-variant-numeric: tabular-nums; vertical-align: top; }
+.pd-table th:first-child, .pd-table td:first-child, .pd-table .l { text-align: left; }
+.pd-table thead th { border-top: 0; color: var(--jek-ink-soft); font-weight: 600; white-space: nowrap; }
+.pd-table td.acts { white-space: nowrap; }
+.pd-table td.acts button { font: inherit; font-size: 0.82rem; padding: 0.2rem 0.55rem; margin-left: 0.25rem; border: 1px solid var(--jek-line-2); background: #fff; color: var(--jek-ink); cursor: pointer; }
+.pd-table td.acts button.go { background: var(--jek-ink); color: #fff; border-color: var(--jek-ink); }
+.pd-table td.acts button.bad { color: #b3261e; border-color: #b3261e; }
+.pd-st { display: inline-block; font-size: 0.8rem; padding: 0.05rem 0.45rem; border: 1px solid var(--jek-line-2); }
+.pd-st.active, .pd-st.paid { border-color: #2e7d32; color: #2e7d32; }
+.pd-st.applied, .pd-st.due, .pd-st.held { border-color: #e8730c; color: #a8520a; }
+.pd-st.removed, .pd-st.returned { border-color: #b3261e; color: #b3261e; }
+.pd-note { color: var(--jek-ink-soft); font-size: 0.85rem; }
+.pd-msg { padding: 0.5rem 0.7rem; border: 1px solid var(--jek-line-2); background: #fff; margin-bottom: 0.8rem; }
+.pd-msg.bad { border-color: #b3261e; color: #b3261e; }
+</style>
+<link rel="icon" type="image/png" href="/jek/assets/img/favicon.png">
+<link rel="stylesheet" href="/jek/assets/css/jek.css?v={{ site.css_v }}">
+</head>
+<body>
+
+  {% include site-nav.html %}
+
+  <main class="main-content pd">
+    <h1 class="page-title">Partner dashboard</h1>
+    <p class="acct-sub">For JEK Systems only. It needs the ops token, and keeps it in this tab until the tab is closed.</p>
+
+    <section id="pdIn" class="acct-card">
+      <form class="pd-token" id="pdForm">
+        <label for="pdToken" class="visually-hidden">Ops token</label>
+        <input id="pdToken" type="password" autocomplete="off" spellcheck="false" placeholder="Ops token (the OPS_TOKEN secret)" required>
+        <button class="btn btn-primary" type="submit">Open the dashboard</button>
+      </form>
+      <p id="pdInMsg" class="pd-msg bad" hidden></p>
+    </section>
+
+    <div id="pdMain" hidden>
+      <div class="pd-bar">
+        <p id="pdProgramme" style="margin:0"></p>
+        <span>
+          <button class="btn" type="button" id="pdRefresh">Refresh</button>
+          <button class="btn" type="button" id="pdForget">Forget the token</button>
+        </span>
+      </div>
+      <p id="pdMsg" class="pd-msg" hidden role="status"></p>
+
+      <dl class="pd-tiles" id="pdTiles"></dl>
+
+      <section class="acct-card" id="pdAppsCard">
+        <h2>Applications</h2>
+        <p class="pd-note">Before approving, check on Instagram that the account sent @jeksystems its code.</p>
+        <div class="pd-scroll"><table class="pd-table" id="pdApps"></table></div>
+      </section>
+
+      <section class="acct-card">
+        <h2>Partners</h2>
+        <p class="pd-note">End is the ordinary ending, after you have emailed them 30 days&rsquo; notice: the link stops and what they earned is still paid. Remove is for breaking the terms: the link stops and nothing more is paid. Both end their free JEKrayPro.</p>
+        <div class="pd-scroll"><table class="pd-table" id="pdPartners"></table></div>
+      </section>
+
+      <section class="acct-card">
+        <h2>Payouts</h2>
+        <div class="pd-scroll"><table class="pd-table" id="pdPayouts"></table></div>
+      </section>
+
+      <section class="acct-card" id="pdTodoCard">
+        <h2>Payments not worked out yet</h2>
+        <p class="pd-note">Stripe events the API could not match yet. They are tried again each day.</p>
+        <div class="pd-scroll"><table class="pd-table" id="pdTodo"></table></div>
+      </section>
+    </div>
+  </main>
+
+<footer>
+  <a href="/jek/">
+    <img src="/jek/assets/img/jek-logo.png" class="bottom-image" alt="JEK Systems">
+  </a>
+  <span class="copyright">&copy; 2025&ndash;2026 JEK Systems Ltd, company number 16890025</span>
+  <div class="bar6">
+    <a href="mailto:sales@jeksys.net">sales@jeksys.net</a> |
+    <a href="mailto:support@jeksys.net">support@jeksys.net</a> |
+    <a href="mailto:vendors@jeksys.net">vendors@jeksys.net</a>
+  </div>
+</footer>
+
+<script src="/jek/assets/js/cart.js?v=20261015b"></script>
+<script src="/jek/assets/js/account.js?v=20261227"></script>
+<script>
+(function () {
+  var API = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? "http://localhost:8787" : "https://api.jeksys.net";
+  var KEY = "jek-ops-token", $ = function (id) { return document.getElementById(id); };
+  var token = null;
+  try { token = sessionStorage.getItem(KEY); } catch (e) {}
+
+  function el(tag, attrs, text) { var n = document.createElement(tag); for (var k in attrs || {}) n.setAttribute(k, attrs[k]); if (text !== undefined) n.textContent = text; return n; }
+  function pounds(p) { return "\u00a3" + ((p || 0) / 100).toFixed(2); }
+  function day(t) { return t ? new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : "\u2013"; }
+  function st(s) { return el("span", { "class": "pd-st " + s }, s); }
+  function head(table, cols) { var tr = el("tr"); cols.forEach(function (c) { tr.appendChild(el("th", { scope: "col", "class": c[1] || "" }, c[0])); }); var th = el("thead"); th.appendChild(tr); table.appendChild(th); }
+  function cell(tr, v, cls) { var td = el("td", cls ? { "class": cls } : null); if (v instanceof Node) td.appendChild(v); else td.textContent = v === undefined || v === null ? "" : String(v); tr.appendChild(td); return td; }
+  function say(text, bad) { var m = $("pdMsg"); m.textContent = text; m.className = "pd-msg" + (bad ? " bad" : ""); m.hidden = !text; }
+
+  function call(method, body) {
+    return fetch(API + "/ops/partners", {
+      method: method, cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer",
+      headers: Object.assign({ Authorization: "Bearer " + token }, body ? { "Content-Type": "application/json" } : {}),
+      body: body ? JSON.stringify(body) : undefined
+    }).then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (out) {
+        if (!res.ok) { var e = new Error((out.error && out.error.message) || ("HTTP " + res.status)); e.status = res.status; throw e; }
+        return out;
+      });
+    });
+  }
+
+  function act(what, body, ask) {
+    if (ask && !window.confirm(ask)) return;
+    say("Working\u2026");
+    call("POST", body).then(function () { say(what); load(); }, function (e) { say(e.message, true); });
+  }
+  function button(label, cls, fn) { var b = el("button", { type: "button", "class": cls || "" }, label); b.addEventListener("click", fn); return b; }
+
+  function render(r) {
+    var P = r.programme, all = r.partners, apps = all.filter(function (p) { return p.status === "applied"; });
+    var on = all.filter(function (p) { return p.status !== "applied" && p.status !== "declined"; });
+    $("pdProgramme").textContent = "The programme is " + (r.on ? "open" : "switched off") + ": " + P.rate + "% " +
+      (P.months ? "of each subscriber\u2019s first " + P.months + " months" : "for as long as they pay") +
+      ", paid from " + pounds(P.min_payout) + " after " + P.hold_days + " days" + ", by " + (r.by === "hand" ? "your bank transfer" : "Stripe") + ".";
+
+    var sum = function (k, list) { return (list || on).reduce(function (a, p) { return a + (p[k] || 0); }, 0); };
+    var tiles = [
+      ["Active partners", String(on.filter(function (p) { return p.status === "active"; }).length)],
+      ["Applications waiting", String(apps.length)],
+      ["Clicks", String(sum("clicks"))],
+      ["Sign-ups", String(sum("signups"))],
+      ["Subscribers", String(sum("subscribers"))],
+      ["Earned by partners", pounds(sum("earned"))],
+      ["Paid to partners", pounds(sum("paid"))],
+      ["Owed now", pounds(on.reduce(function (a, p) { return a + Math.max(0, p.ready || 0); }, 0))]
+    ];
+    var T = $("pdTiles"); T.textContent = "";
+    tiles.forEach(function (t) { var d = el("div"); d.appendChild(el("dt", null, t[0])); d.appendChild(el("dd", null, t[1])); T.appendChild(d); });
+
+    var A = $("pdApps"); A.textContent = "";
+    $("pdAppsCard").hidden = !apps.length;
+    if (apps.length) {
+      head(A, [["Instagram"], ["Name", "l"], ["Email", "l"], ["Applied"], ["Code to check"], ["Posts about", "l"], [""]]);
+      var ab = el("tbody");
+      apps.forEach(function (p) {
+        var tr = el("tr"), a = el("a", { href: "https://www.instagram.com/" + encodeURIComponent(p.handle) + "/", target: "_blank", rel: "noopener noreferrer" }, "@" + p.handle);
+        cell(tr, a); cell(tr, p.name, "l"); cell(tr, p.email || "no email", "l"); cell(tr, day(p.created_at)); cell(tr, p.check_code); cell(tr, p.audience || "not said", "l");
+        var td = cell(tr, "", "acts");
+        td.appendChild(button("Approve", "go", function () { act("@" + p.handle + " approved and emailed their link.", { do: "approve", handle: p.id }, "Approve @" + p.handle + "? They are emailed their link at once."); }));
+        td.appendChild(button("Decline", "", function () { act("@" + p.handle + " declined and told.", { do: "decline", handle: p.id }, "Decline @" + p.handle + "? They are emailed."); }));
+        ab.appendChild(tr);
+      });
+      A.appendChild(ab);
+    }
+
+    var PT = $("pdPartners"); PT.textContent = "";
+    if (!on.length) PT.appendChild(el("caption", { "class": "pd-note", style: "text-align:left" }, "No partners yet."));
+    else {
+      head(PT, [["Instagram"], ["Name", "l"], ["Status", "l"], ["Since"], ["Rate"], ["Clicks"], ["Sign-ups"], ["Subscribers"], ["Earned"], ["Paid"], ["Owed now"], ["Bank", "l"], [""]]);
+      var pb = el("tbody");
+      on.forEach(function (p) {
+        var tr = el("tr");
+        cell(tr, "@" + p.handle); cell(tr, p.name + (p.email ? " (" + p.email + ")" : ""), "l"); cell(tr, st(p.status), "l"); cell(tr, day(p.approved_at));
+        cell(tr, p.rate + "%" + (p.months ? " \u00d7 " + p.months + " mo" : ""));
+        cell(tr, p.clicks); cell(tr, p.signups); cell(tr, p.subscribers); cell(tr, pounds(p.earned)); cell(tr, pounds(p.paid)); cell(tr, pounds(Math.max(0, p.ready)));
+        cell(tr, p.stripe_ready ? "ready" : p.stripe_account ? "unfinished" : (r.by === "hand" ? "by hand" : "not added"), "l");
+        var td = cell(tr, "", "acts");
+        if (p.status === "active") {
+          td.appendChild(button("Rate\u2026", "", function () {
+            var r = window.prompt("New rate for @" + p.handle + ", in per cent, for subscriptions from now on:", p.rate);
+            if (r === null) return;
+            var m = window.prompt("For how many months of each subscription? (0: as long as they pay)", p.months);
+            if (m === null) return;
+            act("@" + p.handle + "\u2019s rate changed.", { do: "rate", handle: p.id, rate: Number(r), months: Number(m) });
+          }));
+          td.appendChild(button("End\u2026", "", function () { act("@" + p.handle + " ended and emailed.", { do: "end", handle: p.id }, "End @" + p.handle + "\u2019s partnership?\n\nOnly after you have given them 30 days\u2019 notice. Their link stops, subscriptions they brought go on earning and are paid, their free JEKrayPro ends, and they are emailed."); }));
+          td.appendChild(button("Remove\u2026", "bad", function () { act("@" + p.handle + " removed.", { do: "remove", handle: p.id }, "Remove @" + p.handle + " for breaking the terms?\n\nTheir link stops, payouts not yet sent are cancelled, nothing more is paid, and their free JEKrayPro ends."); }));
+        } else {
+          td.appendChild(button("Restore", "", function () { act("@" + p.handle + " restored.", { do: "restore", handle: p.id }, "Make @" + p.handle + " an active partner again? Their link earns again and JEKrayPro is free on their account."); }));
+        }
+        pb.appendChild(tr);
+      });
+      PT.appendChild(pb);
+    }
+
+    var PO = $("pdPayouts"); PO.textContent = "";
+    if (!r.payouts.length) PO.appendChild(el("caption", { "class": "pd-note", style: "text-align:left" }, "No payouts yet."));
+    else {
+      head(PO, [["Month"], ["Instagram", "l"], ["Amount"], ["Status", "l"], ["Paid"], ["Note", "l"], [""]]);
+      var ob = el("tbody");
+      r.payouts.forEach(function (o) {
+        var tr = el("tr");
+        cell(tr, o.period); cell(tr, "@" + o.handle, "l"); cell(tr, pounds(o.amount)); cell(tr, st(o.status), "l"); cell(tr, day(o.paid_at));
+        cell(tr, [o.transfer, o.error].filter(Boolean).join(" \u2013 "), "l");
+        var td = cell(tr, "", "acts");
+        if (o.status === "held") td.appendChild(button("Release", "", function () { act("Released: sent on the next daily run.", { do: "release", payout: o.id }, "Release " + pounds(o.amount) + " to @" + o.handle + "? It is over the payout limit, and goes on the next daily run."); }));
+        if (o.status === "due" || o.status === "held") td.appendChild(button("Paid by hand", "go", function () { act("Marked as paid; @" + o.handle + " is told.", { do: "by-hand", payout: o.id }, "Have you paid @" + o.handle + " " + pounds(o.amount) + " from your bank? They are emailed that it is paid."); }));
+        if (o.status === "paid") td.appendChild(button("Came back", "", function () { act("Marked as returned: owed to them again.", { do: "returned", payout: o.id }, "Did the " + pounds(o.amount) + " to @" + o.handle + " come back? It is owed to them again."); }));
+        ob.appendChild(tr);
+      });
+      PO.appendChild(ob);
+    }
+
+    var TD = $("pdTodo"); TD.textContent = "";
+    $("pdTodoCard").hidden = !r.todo.length;
+    if (r.todo.length) {
+      head(TD, [["Kind"], ["Reference", "l"], ["Since"], ["Error", "l"]]);
+      var tb = el("tbody");
+      r.todo.forEach(function (t) { var tr = el("tr"); cell(tr, t.kind); cell(tr, t.ref, "l"); cell(tr, day(t.at)); cell(tr, t.error || "", "l"); tb.appendChild(tr); });
+      TD.appendChild(tb);
+    }
+  }
+
+  function load() {
+    return call("GET").then(function (r) {
+      $("pdIn").hidden = true; $("pdMain").hidden = false; render(r);
+    }, function (e) {
+      if (e.status === 404 || e.status === 401) { forget(); $("pdInMsg").textContent = "That token was not accepted."; $("pdInMsg").hidden = false; }
+      else say("Could not reach the API: " + e.message, true);
+    });
+  }
+  function forget() {
+    token = null; try { sessionStorage.removeItem(KEY); } catch (e) {}
+    $("pdToken").value = ""; $("pdMain").hidden = true; $("pdIn").hidden = false; say("");
+  }
+
+  $("pdForm").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    token = $("pdToken").value.trim(); $("pdToken").value = ""; $("pdInMsg").hidden = true;
+    try { sessionStorage.setItem(KEY, token); } catch (e) {}
+    load();
+  });
+  $("pdRefresh").addEventListener("click", function () { say(""); load(); });
+  $("pdForget").addEventListener("click", forget);
+  if (token) load();
+})();
+</script>
+
+</body>
+</html>

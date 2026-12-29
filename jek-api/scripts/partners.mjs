@@ -1,10 +1,13 @@
 #!/usr/bin/env node
 // The partner programme, from your own computer: JEK Systems' side of /ops/partners.
+// The same, with buttons, on the site: https://jeksys.net/jek/partner-dashboard.html (paste the same token).
 //
 //   export JEK_OPS_TOKEN=...            (the same value as the OPS_TOKEN secret)
 //   node scripts/partners.mjs list [--json]                     (applications, partners, payouts, and payments not worked out yet)
 //   node scripts/partners.mjs approve <instagram name or id>    (or use the button in the email)
 //   node scripts/partners.mjs decline <name or id>
+//   node scripts/partners.mjs end <name>                        (an ordinary ending, after you have given 30 days' notice: the link stops,
+//                                                                what they earned is still paid, and they are emailed)
 //   node scripts/partners.mjs remove <name>                     (for breaking the terms: the link stops, and nothing more is paid)
 //   node scripts/partners.mjs restore <name>
 //   node scripts/partners.mjs rate <name> <per cent> [months]   (for subscriptions from now on; months 0: no end)
@@ -42,8 +45,8 @@ try {
       if (r.payouts.length) console.log('\nPayouts:\n' + r.payouts.map((o) => `  ${o.period}  @${o.handle}  ${pounds(o.amount)}  ${o.status}${o.transfer ? ' ' + o.transfer : ''}${o.error ? ` (${o.error})` : ''}  [${o.id}]`).join('\n'));
       if (r.todo.length) console.log('\nNot worked out yet:\n' + r.todo.map((t) => `  ${t.kind} ${t.ref}: ${t.error}`).join('\n'));
     }
-  } else if (['approve', 'decline', 'remove', 'restore'].includes(cmd) && a) { await api('POST', { do: cmd, handle: a }); console.log('Done.'); }
+  } else if (['approve', 'decline', 'end', 'remove', 'restore'].includes(cmd) && a) { await api('POST', { do: cmd, handle: a }); console.log('Done.'); }
   else if (cmd === 'rate' && a && b) { await api('POST', { do: 'rate', handle: a, rate: Number(b), ...(c === undefined ? {} : { months: Number(c) }) }); console.log('Done.'); }
   else if (['release', 'by-hand', 'returned'].includes(cmd) && a) { await api('POST', { do: cmd, payout: a }); console.log('Done.'); }
-  else { console.error('list, approve, decline, remove, restore, rate, release, by-hand or returned. See the top of this file.'); process.exitCode = 1; }
+  else { console.error('list, approve, decline, end, remove, restore, rate, release, by-hand or returned. See the top of this file.'); process.exitCode = 1; }
 } catch (err) { console.error(err.message); process.exitCode = 1; }

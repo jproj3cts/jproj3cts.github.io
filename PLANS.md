@@ -30,6 +30,10 @@ How to keep it:
   month (it is built, as a setting, for when there are many). No discount for followers; the link opens the plans (owner, 27 Dec 2026).
   Still the owner's: deploying that
   branch once the pages are published, then one real purchase through a partner's link, refunded.
+  Owner's dashboard and `end` (owner, 29 Dec 2026; branch `claude/elegant-babbage-djlhc3`): `jek/partner-dashboard.html` reads and
+  changes `/ops/partners` with the ops token pasted in (kept in that tab only; noindex, not in the nav or search); `end <name>` is the
+  ordinary ending after the 30 days' notice the owner gives (closed: earned still paid, free JEKrayPro ends, emailed), as against
+  `remove` for a breach. The API's preflight allows Authorization on `/ops/` for it, so the API needs deploying for the page to work.
 - **JEKsuite's QA campaign: files and saving** (branch `claude/qa-jeksuite`; the owner's session, 25 Dec 2026). Syllabus agreed
   (`jek/tools/jeksuite/test/usersim/SYLLABUS.md`), simulator built; the 62 visits come first, all fixing after them. Reset point
   `pre-qa-jeksuite`: never push to it, merge into it or delete it. All visits made (76): findings in

@@ -155,6 +155,13 @@ describe('joining', () => {
 
   it('/ops needs its token', async () => {
     expect((await call('/ops/partners', { origin: null })).status).toBe(404);
+    const pre = await call('/ops/partners', { method: 'OPTIONS', headers: { 'Access-Control-Request-Method': 'GET', 'Access-Control-Request-Headers': 'authorization' } });
+    expect(pre.status).toBe(204);
+    expect(pre.headers.get('Access-Control-Allow-Headers')).toContain('Authorization');
+    const other = await call('/v1/me', { method: 'OPTIONS', headers: { 'Access-Control-Request-Method': 'GET' } });
+    expect(other.headers.get('Access-Control-Allow-Headers')).not.toContain('Authorization');
+    const list = await call('/ops/partners', { origin: null, headers: OPS });
+    expect((await list.json()).by).toMatch(/^(hand|stripe)$/);
     expect((await call('/ops/partners', { method: 'POST', origin: null, body: '{}' })).status).toBe(404);
   });
 });
@@ -466,6 +473,20 @@ describe('payouts', () => {
     expect(mails).toHaveLength(4);
     expect((await stats(small)).totals.waiting).toBe(1000);
     expect(calls.some((c) => /^\/(accounts|transfers)/.test(c.path))).toBe(false);
+  });
+
+  it('a partner the owner ends is still paid what they earned, loses the free plan and is told', async () => {
+    const p = await owed('ended');
+    await banked(p);
+    mails.length = 0;
+    expect((await ops({ do: 'end', handle: 'ended' })).status).toBe(200);
+    expect((await (await call('/v1/me', { token: p.token })).json()).workspaces[0].active).toBe(false);
+    expect(mails.find((m) => m.to[0] === p.user.email).subject).toBe('Your JEKray partnership has ended');
+    expect((await click('/r/ended')).headers.get('Location')).toBe('https://jeksys.net/jek/tools/jekray.html');
+    expect((await ops({ do: 'end', handle: 'ended' })).status).toBe(409);
+    await partnersDaily(env, FIRST);
+    expect(S.transfers).toHaveLength(1);
+    expect((await call('/v1/partner/stats', { token: p.token })).status).toBe(200);
   });
 
   it('someone who leaves is still paid what they earned; someone removed is not', async () => {

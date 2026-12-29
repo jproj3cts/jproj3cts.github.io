@@ -612,6 +612,19 @@ export async function stats(req, env, user) {
   };
 }
 
+// The owner ends an approved partner's part in the programme (Partner Terms 7, after the 30 days' notice, which the owner gives):
+// as when they leave, the link stops crediting new people, subscriptions they brought go on earning and are paid, and their
+// free JEKrayPro ends. Unlike remove, nothing owed is taken back.
+async function endPartner(env, p) {
+  await env.DB.prepare("UPDATE partners SET status = 'closed', decide_hash = NULL WHERE id = ? AND status = 'active'").bind(p.id).run();
+  await endPro(env, p);
+  await tell(env, await emailOf(env, p.user_id), 'Your JEKray partnership has ended', [
+    `Your part in the JEKray partner programme has now ended, as we said it would. Your link (${linkOf(env, p)}) no longer earns from new people, and JEKrayPro is no longer free on your account; your files stay.`,
+    'Subscriptions you brought go on earning for as long as they would have, and are paid in the usual way. Your partner page still shows your numbers.',
+    'Thank you for your work with us. Reply to this email with any questions.',
+  ], ['Open your partner page', pageOf(env)]);
+}
+
 // DELETE /v1/partner — leaves: the link stops earning from new people; what is earned already is still paid
 export async function leave(env, user) {
   const p = await byUser(env, user.id);
@@ -644,7 +657,7 @@ export async function opsList(req, env) {
   const { results: todo } = await env.DB.prepare('SELECT * FROM partner_todo ORDER BY at').all();
   const partners = [];
   for (const { decide_hash: _, ...p } of results) partners.push({ ...p, ...(await balance(env, p.id, t)) });
-  return { on: partnersOn(env), programme: programme(env), partners, payouts, todo };
+  return { on: partnersOn(env), programme: programme(env), by: byStripe(env) ? 'stripe' : 'hand', partners, payouts, todo };
 }
 
 // POST /ops/partners  {do, handle | payout, rate?, months?}
@@ -677,6 +690,10 @@ export async function opsDo(req, env) {
     await env.DB.prepare("UPDATE partners SET status = 'removed' WHERE id = ?").bind(p.id).run();
     await env.DB.prepare("UPDATE partner_payouts SET status = 'returned', error = 'removed from the programme' WHERE partner_id = ? AND status IN ('due', 'held') AND tried = 0").bind(p.id).run();
     await endPro(env, p);
+  }
+  else if (body.do === 'end') {
+    if (p.status !== 'active') throw new ApiError(409, 'not_active', `@${p.handle} is not an active partner (${p.status}).`);
+    await endPartner(env, p);
   }
   else if (body.do === 'restore') { await env.DB.prepare("UPDATE partners SET status = 'active' WHERE id = ?").bind(p.id).run(); await givePro(env, p); }
   else if (body.do === 'rate') {

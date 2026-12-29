@@ -202,6 +202,7 @@ would open a new tab beside the bench they are meant for.
   - The same check on 29 Dec 2026 (its limit now 300 ms): 438, 419 and 307 ms at 98014a2a, 07150cb8 and 86cd8808, 207 and 210 at 2070cecc and d02bd997, with nothing built again or
     traced in any of them. Its orbit is a fixed number of frames, and 43 to 46 steps of the sweep went by in the slow three against 27 and 29. The slow three had 72 geometries and 33
     textures in the scene, the quick two 70 and 32: not the graphics setting (Fine is far slower still on such a machine), nor a slow page (70 here at any speed). The check now lists the scene.
+    (At 70de8199, 413 ms and 72 again: the scene held the same shapes as a quick run's, so the two more are in a scene drawn beside it, which the check now lists too.)
   - "Orbiting the 3D view while a rod's tilt sweep plays…" (Smoothness), two ways: a long task over its 200 ms limit
     on a loaded CI runner (227 ms on main 7c67b9fa, 204 ms on the servo branch), and one GPU geometry more after the
     counted orbit than before it (`gpu: [0,0,1]`). The orbit now goes round one closed loop, the warm-up and the counted

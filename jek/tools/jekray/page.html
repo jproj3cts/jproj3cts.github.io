@@ -141,7 +141,13 @@
             <button type="button" role="menuitem" id="btnFly3d" data-icon="fly" title="Full screen: W A S D and the mouse, Esc to land. In 2D, the 3D view opens first">Fly through the bench</button>
             <button type="button" role="menuitemcheckbox" id="btnNames3d" aria-checked="false" data-icon="check" title="The parts' names over them in the 3D view">Names in 3D</button>
             <button type="button" role="menuitemcheckbox" id="btnTrue3d" aria-checked="false" data-icon="check" title="In the 3D view, the diffracted field in the light's own colours (a prism's white light fanning out red to blue), where it is otherwise drawn by its brightness alone. Kept with the bench">True colour field in 3D</button>
+            <div class="rt-sub" role="menuitem" tabindex="0" aria-haspopup="true" data-icon="blank" id="back3dSub" title="What is behind the bench in 3D: a plain backdrop, or a photographed room out of focus">Background
+            <div class="rt-menu rt-imenu" role="menu" id="back3dMenu"></div>
             </div>
+            </div>
+            </div>
+            <div class="rt-sub" role="menuitem" tabindex="0" aria-haspopup="true" data-icon="blank" id="gfx3dSub" hidden title="How finely the 3D view is drawn, to suit your computer. The light worked out, and every reading, is the same in all three">3D graphics
+            <div class="rt-menu rt-imenu" role="menu" id="gfx3dMenu"></div>
             </div>
             <div class="sep"></div>
             <button type="button" role="menuitemcheckbox" id="btnShowPanel" aria-checked="false" data-icon="check" title="The Bench panel, the selected part's and the pinned ones. Unticked, they stay away whatever you pick, until you tick this again or press Show panels at the bench's edge">Panels</button>
@@ -342,6 +348,7 @@
         <div class="rt-menu rt-ctx" id="ctxMenu" role="menu" hidden></div>
         <div class="rt-coords" id="coords"></div>
         <button type="button" class="rt-sidetab" id="btnSideTab" aria-pressed="false" aria-label="Bench panel" title="The bench: its parts list and readout"><svg class="chev" viewBox="0 0 10 16" aria-hidden="true"><path d="M7 3L2.5 8L7 13"/></svg></button>
+        <button type="button" class="rt-sweeptab" id="btnSweepTab" aria-pressed="false" aria-controls="sweepsDock" aria-label="Sweeps" title="Sweeps: every swept setting, scans, the optimiser and tolerances"><svg class="chev" viewBox="0 0 16 10" aria-hidden="true"><path d="M3 7L8 2.5L13 7"/></svg></button>
         <button type="button" class="rt-panelsback" id="btnPanelsBack" hidden title="Bring back the panels that View › Panels put away"><svg class="chev" viewBox="0 0 10 16" aria-hidden="true"><path d="M7 3L2.5 8L7 13"/></svg>Show panels</button>
         <div class="rt-drop">Drop a .zmx, .stl, .jekray or .jekpack file</div>
         <div class="rt-toast" id="toast" role="status"></div>

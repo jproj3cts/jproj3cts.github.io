@@ -339,6 +339,7 @@ test('bench: two beams of one laser add as fields, and a rod runs as a dipole ar
 const demoFocus = async (name, nm) => {
   const bench = JSON.parse(readFileSync(new URL('../../../demos/' + name + '.jekray', import.meta.url), 'utf8'));
   bench.elements.find(e => e.type === 'source').wavelength = nm;
+  bench.elements = bench.elements.filter(e => e.type !== 'stl');            // (the figures' beam and lens alone: the lens's mount trims the beam's edge)
   const B = await openBench(bench); B.trace();
   const el = E.ST.project.elements.find(e => e.type === 'particle'), R = popRun(E.TRACE.lastTrace.beams, E.EL.allSources()), sd = particleDom(el, R);
   return { el, R, P: vfPupil(sd.dom.sg, R, { reach: 3.2, M: 64 }) };

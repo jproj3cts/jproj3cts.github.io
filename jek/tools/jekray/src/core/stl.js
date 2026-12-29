@@ -199,6 +199,41 @@ export function meshDepth(el, P, d, L, n, from = -Infinity) {
   }
   return any ? { Z, n, px, L } : null;
 }
+/* Whether any of the object comes within rho of a beam's axis, as meshDepth lays it on the plane through P: asked of the
+   tree of boxes, which holds a mount well clear of the light without a map of it. */
+export function meshNear(el, P, d, rho) {
+  const M = meshOf(el); if (!M || !M.n) return false;
+  const h = Math.hypot(d[0], d[1]); if (h < 1e-6) return false;
+  const a = el.angle * deg, ca = Math.cos(a), sa = Math.sin(a), t = (el.tip || 0) * deg, ct = Math.cos(t), st = Math.sin(t), r = (el.roll || 0) * deg, cr = Math.cos(r), sr = Math.sin(r);
+  const sc = el.scale || 1, z0 = zOf(el) - P[2], nx = d[0] / h, ny = d[1] / h, dn = d[0] * nx + d[1] * ny;
+  // where a point of the object falls (meshDepth's u and v): straight in its place, so a number and three slopes each
+  const at = (x0, y0, z) => {
+    const x = x0 * sc, y = y0 * sc, w = z * sc, y1 = y * cr - w * sr, z1 = y * sr + w * cr, x2 = x * ct - z1 * st, z2 = x * st + z1 * ct + z0;
+    const X = el.x + x2 * ca - y1 * sa - P[0], Y = el.y + x2 * sa + y1 * ca - P[1], s = (X * nx + Y * ny) / dn;
+    return [-(X - d[0] * s) * ny + (Y - d[1] * s) * nx, z2 - d[2] * s];
+  };
+  const [u0, v0] = at(0, 0, 0), A = [at(1, 0, 0), at(0, 1, 0), at(0, 0, 1)], U = A.map(q => q[0] - u0), V = A.map(q => q[1] - v0), r2 = rho * rho, T = M.T;
+  const u = o => u0 + U[0] * T[o] + U[1] * T[o + 1] + U[2] * T[o + 2], v = o => v0 + V[0] * T[o] + V[1] * T[o + 1] + V[2] * T[o + 2];
+  // how near the axis the side from (ax, ay) to (bx, by) comes, squared
+  const side = (ax, ay, bx, by) => { const ex = bx - ax, ey = by - ay, l = ex * ex + ey * ey, k = l > 0 ? Math.min(1, Math.max(0, -(ax * ex + ay * ey) / l)) : 0; return (ax + k * ex) ** 2 + (ay + k * ey) ** 2; };
+  const stack = [0];
+  while (stack.length) {
+    const N = M.nodes[stack.pop()];
+    let cu = u0, cv = v0, hu = 0, hv = 0;
+    for (let k = 0; k < 3; k++) { const c = (N.lo[k] + N.hi[k]) / 2, e = (N.hi[k] - N.lo[k]) / 2; cu += U[k] * c; cv += V[k] * c; hu += Math.abs(U[k]) * e; hv += Math.abs(V[k]) * e; }
+    if (Math.max(0, Math.abs(cu) - hu) ** 2 + Math.max(0, Math.abs(cv) - hv) ** 2 > r2) continue;
+    if (N.l >= 0) { stack.push(N.l, N.r); continue; }
+    for (let j = N.a; j < N.b; j++) {
+      const o = 9 * M.idx[j], ax = u(o), ay = v(o), bx = u(o + 3), by = v(o + 3), cx = u(o + 6), cy = v(o + 6);
+      if (side(ax, ay, bx, by) <= r2 || side(bx, by, cx, cy) <= r2 || side(cx, cy, ax, ay) <= r2) return true;
+      const p = ax * by - ay * bx, q = bx * cy - by * cx, w = cx * ay - cy * ax;
+      if ((p > 0 && q > 0 && w > 0) || (p < 0 && q < 0 && w < 0)) return true;      // (the axis goes through it)
+    }
+  }
+  return false;
+}
+// the light of a Gaussian beam further out than this many of its radii is under a million-millionth: exp(-2 x^2) = 1e-12, and a little over
+const CLEAR_OF = 3.8;
 /* The planes a solid cuts a beam at. Light meets it at the depth its surface has there, so the beam, which is one ray and a
    width, is cut in a few planes, from the first point of the solid in it to the last, at each of all the light the solid
    has met by then: a face square to the beam is one plane, a slope or a ball several. They stand where equal shares of the
@@ -210,7 +245,10 @@ export const SOLID_CUTS = 8;
 const cutsKept = new Map();
 export function meshCuts(el, P, d, L, w, lam, from) {
   const M = meshOf(el); if (!M) return null;
-  const R = Math.hypot(...meshSize(el)) / 2, key = [placeKey(el, M), ...P, ...d, L, w(-R), w(0), w(R), lam, from].map(v => typeof v === 'number' ? +v.toPrecision(9) : v).join();
+  const R = Math.hypot(...meshSize(el)) / 2;
+  // (clear of the light: none of it, below, said without a map. Within R the beam is nowhere wider than at an end)
+  if (!meshNear(el, P, d, CLEAR_OF * Math.max(w(-R), w(0), w(R)))) return null;
+  const key = [placeKey(el, M), ...P, ...d, L, w(-R), w(0), w(R), lam, from].map(v => typeof v === 'number' ? +v.toPrecision(9) : v).join();
   if (cutsKept.has(key)) return cutsKept.get(key);
   const D = meshDepth(el, P, d, L, 256, from);
   let out = null;
@@ -222,6 +260,8 @@ export function meshCuts(el, P, d, L, w, lam, from) {
       const x = (i + 0.5) * px - L, y = (k + 0.5) * px - L, ws = w(s), g = Math.exp(-2 * (x * x + y * y) / (ws * ws)) * px * px / (Math.PI / 2 * ws * ws);
       if (g > 1e-15) { H.push([s, g]); W += g; }
     }
+    // (a mount well clear of the beam stands in the far tail of its Gaussian: under a million-millionth of the light, none)
+    if (W < 1e-12) H.length = 0;
     H.sort((a, b) => a[0] - b[0]);
     // (what lies deeper than all but a millionth of the beam is met with the last of it)
     let run = 0, m = H.length;
@@ -242,6 +282,14 @@ export function meshCuts(el, P, d, L, w, lam, from) {
 }
 // an object as it stands, for what is kept of it (its shape and place, not its id: two alike in one place are one)
 const placeKey = (el, M) => [meshMark(el.mesh), M.size, el.x, el.y, zOf(el), el.angle, el.tip, el.roll, el.scale].map(v => typeof v === 'number' ? +v.toPrecision(9) : v).join();
+// a square grid of n by n over ±L read between its pixels' centres (a distance is near enough straight between them)
+const gridBetween = (G, n, p, L, u, v) => {
+  const fi = Math.min(n - 1, Math.max(0, (u + L) / p - 0.5)), fk = Math.min(n - 1, Math.max(0, (v + L) / p - 0.5));
+  const i = Math.min(n - 2, Math.floor(fi)), k = Math.min(n - 2, Math.floor(fk)), x = fi - i, y = fk - k;
+  return (G[k * n + i] * (1 - x) + G[k * n + i + 1] * x) * (1 - y) + (G[(k + 1) * n + i] * (1 - x) + G[(k + 1) * n + i + 1] * x) * y;
+};
+/* a shadow's margin from the grid it is kept as ({ m, N, L }: how it is sent with a trace, surfsNoted) */
+export const shadowOn = G => { const { m, N, L } = G, pc = 2 * L / N, margin = (u, v) => gridBetween(m, N, pc, L, u, v); margin.grid = G; return margin; };
 /* An opaque object's shadow on a beam at the plane through P: what it has met of the light by then (meshDepth, past from),
    kept as the signed distance to the shadow's edge (positive in the light, in mm), as a stop's edge is told to the beam and
    the field: (u, v) => margin, on a grid N by N over ±L. Null when the shadow misses the square. */
@@ -251,43 +299,48 @@ export function meshShadow(el, P, d, L, from, upTo = Infinity, N = 256) {
   const key = [placeKey(el, M), ...P, ...d, L, N, from, upTo].map(v => typeof v === 'number' ? +v.toPrecision(9) : v).join(',');
   if (shadowKept.has(key)) return shadowKept.get(key);
   // (laid on a grid twice as fine as the one kept, so the edge's place is good to a quarter of a kept pixel)
-  const NF = 2 * N, px = 2 * L / NF, D = meshDepth(el, P, d, L, NF, from), dark = new Uint8Array(NF * NF), u0 = 0, v0 = 0;
+  const NF = 2 * N, px = 2 * L / NF, D = meshDepth(el, P, d, L, NF, from), dark = new Uint8Array(NF * NF);
   let any = false;
   if (D) for (let o = 0; o < NF * NF; o++) if (D.Z[o] <= upTo) { dark[o] = 1; any = true; }
   if (!any) { shadowKept.set(key, null); return null; }
-  // the distance from each pixel to the nearest of the other kind (Felzenszwalb and Huttenlocher's exact transform)
+  // the squared distance (in pixels) from each pixel to the nearest of the other kind (Felzenszwalb and Huttenlocher's exact
+  // transform): along each row by going over it both ways, kept turned on its side so that the columns are then read straight
+  // through, each the lowest of the parabolas standing on its pixels
   const edt = want => {
-    const INF = 1e20, f = new Float64Array(NF * NF), g = new Float64Array(NF), v = new Int32Array(NF), z = new Float64Array(NF + 1);
-    for (let o = 0; o < NF * NF; o++) f[o] = dark[o] === want ? 0 : INF;
-    // the squared distance along one line of the grid (from o, every stride), in place
-    const line = (o, stride) => {
-      for (let q = 0; q < NF; q++) g[q] = f[o + q * stride];
-      let k = 0; v[0] = 0; z[0] = -INF; z[1] = INF;
-      for (let q = 1; q < NF; q++) {
-        let r = v[k], s = ((g[q] + q * q) - (g[r] + r * r)) / (2 * (q - r));
-        while (s <= z[k]) { k--; r = v[k]; s = ((g[q] + q * q) - (g[r] + r * r)) / (2 * (q - r)); }
+    const INF = 1e20, d = new Float64Array(NF * NF), f = new Float64Array(NF * NF), v = new Int32Array(NF), z = new Float64Array(NF + 1);
+    for (let k = 0; k < NF; k++) {
+      const o = k * NF;
+      let far = INF;
+      for (let q = 0; q < NF; q++) { far = dark[o + q] === want ? 0 : far + 1; d[q * NF + k] = far; }
+      far = INF;
+      for (let q = NF - 1; q >= 0; q--) { far = dark[o + q] === want ? 0 : far + 1; const at = q * NF + k; if (far < d[at]) d[at] = far; }
+    }
+    for (let i = 0; i < NF; i++) {
+      const o = i * NF;
+      let k = -1, some = false;
+      for (let q = 0; q < NF; q++) {
+        const e = d[o + q]; if (e >= INF) continue;
+        const h = d[o + q] = e * e; if (h) some = true;
+        if (k < 0) { k = 0; v[0] = q; z[0] = -INF; z[1] = INF; continue; }
+        const top = h + q * q;
+        let r = v[k], s = (top - (d[o + r] + r * r)) / (2 * (q - r));
+        while (s <= z[k]) { k--; r = v[k]; s = (top - (d[o + r] + r * r)) / (2 * (q - r)); }
         k++; v[k] = q; z[k] = s; z[k + 1] = INF;
       }
+      if (k < 0) { for (let q = 0; q < NF; q++) f[q * NF + i] = INF; continue; }
+      if (!some && k === NF - 1) continue;                 // (all of the kind wanted: none of them any way off)
       k = 0;
-      for (let q = 0; q < NF; q++) { while (z[k + 1] < q) k++; const r = v[k]; f[o + q * stride] = (q - r) * (q - r) + g[r]; }
-    };
-    for (let k = 0; k < NF; k++) line(k * NF, 1);
-    for (let i = 0; i < NF; i++) line(i, NF);
+      for (let q = 0; q < NF; q++) { while (z[k + 1] < q) k++; const r = v[k]; f[q * NF + i] = (q - r) * (q - r) + d[o + r]; }
+    }
     return f;
   };
   const toDark = edt(1), toLight = edt(0), mf = new Float64Array(NF * NF);
   // (half a pixel back: the edge lies between a pixel and its neighbour of the other kind)
   for (let o = 0; o < NF * NF; o++) mf[o] = dark[o] ? -(Math.sqrt(toLight[o]) - 0.5) * px : (Math.sqrt(toDark[o]) - 0.5) * px;
-  // read on the fine grid between its pixels' centres (a distance is near enough straight between them)
-  const lerp = (G, n, p, u, v) => {
-    const fi = Math.min(n - 1, Math.max(0, (u - u0 + L) / p - 0.5)), fk = Math.min(n - 1, Math.max(0, (v - v0 + L) / p - 0.5));
-    const i = Math.min(n - 2, Math.floor(fi)), k = Math.min(n - 2, Math.floor(fk)), x = fi - i, y = fk - k;
-    return (G[k * n + i] * (1 - x) + G[k * n + i + 1] * x) * (1 - y) + (G[(k + 1) * n + i] * (1 - x) + G[(k + 1) * n + i + 1] * x) * y;
-  };
   // kept on the coarser grid, read the same way
   const pc = 2 * L / N, m = new Float32Array(N * N);
-  for (let k = 0; k < N; k++) for (let i = 0; i < N; i++) m[k * N + i] = lerp(mf, NF, px, u0 - L + (i + 0.5) * pc, v0 - L + (k + 0.5) * pc);
-  const margin = (u, v) => lerp(m, N, pc, u, v);
+  for (let k = 0; k < N; k++) for (let i = 0; i < N; i++) m[k * N + i] = gridBetween(mf, NF, px, L, (i + 0.5) * pc - L, (k + 0.5) * pc - L);
+  const margin = shadowOn({ m, N, L });
   if (shadowKept.size > 256) shadowKept.delete(shadowKept.keys().next().value);
   shadowKept.set(key, margin);
   return margin;

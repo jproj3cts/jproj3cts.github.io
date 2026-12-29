@@ -252,6 +252,12 @@ export function holderAll(el) {
   const live = H ? H.bodies : [], dupes = off.filter(b => b.stock && live.some(q => q.stock && q.stock.piece === b.stock.piece));
   return { optic: H ? H.optic : optic[0], bodies: live.concat(off.filter(b => !dupes.includes(b))), ...(dupes.length ? { dupes } : {}) };
 }
+/* a mounted optic suppressed with all of its holder, from any of its parts: still one part to the person. { optic, bodies }; else null */
+export function heldOff(el) {
+  if (!el || !el.suppressed || !el.group) return null;
+  const all = allParts().filter(e => e.group === el.group && e.bench === el.bench), of = all.filter(e => e.type !== 'stl');
+  return of.length === 1 && of[0].type !== 'draw' && all.length > 1 && all.every(e => e.suppressed) ? { optic: of[0], bodies: all.filter(e => e.type === 'stl') } : null;
+}
 /* a selection that is one mounted optic, whole: { optic, bodies }; else null */
 export function heldWhole(list) {
   const H = list.length > 1 ? holderOf(list[0]) : null;
@@ -286,7 +292,8 @@ export function holdOptic(el) {
    optic where it is. Its height is the post sliding in its holder, as far as the post reaches (stock.reach). The optic is then put where the pose swings it to about the mount's ball, the moving plate
    with it, and each adjuster driven and turned as far as the pose needs. */
 const HELD = new WeakMap(), BASED = new WeakMap();
-const seatWrap = a => ((a % 360) + 540) % 360 - 180, seat6 = v => +v.toFixed(6), seat9 = v => +v.toFixed(9);
+const seatWay = a => { const w = seat9(seatWrap(a)); return w === -180 ? 180 : w; };        // (one way of writing an angle, so that a mount brought back is as it was, to the last digit)
+const seatWrap = a => ((a % 360) + 540) % 360 - 180, seat6 = v => +v.toFixed(6) + 0, seat9 = v => +v.toFixed(9) + 0;      // (+ 0: a hair under nought is nought, not minus it, which a file would not keep)
 const seatZ = (e, z) => { if (z === BEAM_Z) delete e.z; else e.z = z; };
 const seatTurn = (deg, u, v) => { const a = deg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a); return [u * c - v * s, u * s + v * c]; };
 /* what an optic in a stock holder is placed at: the way its post is turned, its tilt adjuster, and the pose its mount keeps */
@@ -379,11 +386,13 @@ function seatHolder(H) {
       const n = made.find(q => q.stock.piece === b.stock.piece);
       if (!n) { H.drop = (H.drop || []).concat(b); continue; }
       const mv = moved.get(b), [mx, my] = mv ? seatTurn(S.angle, mv[0], mv[1]) : [0, 0];
-      b.mesh = n.mesh; b.x = seat9(n.x + mx); b.y = seat9(n.y + my); b.angle = n.angle; seatZ(b, n.z); delete b.tip; delete b.roll; b.colour = n.colour;
+      b.mesh = n.mesh; b.x = seat9(n.x + mx); b.y = seat9(n.y + my); b.angle = n.angle; seatZ(b, n.z); delete b.tip; delete b.roll; if (b.stock.key || !b.stock.at) b.colour = n.colour;      // (from a link, without its shape: in the colour it has)
       b.stock = Object.assign({}, n.stock); HELD.delete(b);
     }
     for (const n of made) if (!stock.some(b => b.stock.piece === n.stock.piece)) {
       const b = normElement(Object.assign(n, { bench: o.bench, group: o.group }));
+      // (an adapter ring from an older file was kept as a plain body beside the holder: this one stands in its place)
+      if (n.stock.piece === 'adapter') { const old = H.bodies.filter(q => !q.stock && / adapter ring$/.test(q.name || '')); if (old.length) H.drop = (H.drop || []).concat(old); }
       H.add = (H.add || []).concat(b); H.bodies.push(b);
     }
     P = P2;
@@ -438,16 +447,27 @@ export function applyHolders() {
       if (typeof b.stock.dz !== 'number') b.stock.dz = seat6(zOf(b) - S.z);
       seatZ(b, seat6(S.z + b.stock.dz));
     }
+    if (b.stock) b.angle = seatWay(b.angle || 0);
     const m = HELD.get(b);
     if (!m || m.o !== o || (m.p[0] === S.x && m.p[1] === S.y && m.p[2] === S.angle)) {
-      const [u, v] = seatTurn(-S.angle, b.x - S.x, b.y - S.y);
-      HELD.set(b, { o, p: [S.x, S.y, S.angle], r: [u, v, (b.angle || 0) - S.angle], z: seat6(zOf(b) - S.z), oz: S.z, bz: zOf(b) });
+      // (where it was put and has not been moved from: its place in the holder is the one it was put there by, not read back
+      // from a rounded one, which crept by the last digit each time round a sweep. A stock piece's is the one it was made
+      // at, or was moved to by hand, to a nanometre: the same in every copy of the bench)
+      const mine = m && m.o === o && m.at && m.at[0] === b.x && m.at[1] === b.y && m.at[2] === (b.angle || 0);
+      let [u, v] = seatTurn(-S.angle, b.x - S.x, b.y - S.y), w = (b.angle || 0) - S.angle;
+      if (mine) [u, v, w] = m.r;
+      else if (b.stock) {
+        const at = b.stock.at;
+        [u, v] = at && Math.hypot(u - at[0], v - at[1]) < 3e-6 ? at : [seat6(u), seat6(v)]; w = seat6(seatWrap(w));
+        const [dx, dy] = seatTurn(S.angle, u, v); b.x = seat9(S.x + dx); b.y = seat9(S.y + dy); b.angle = seatWay(S.angle + w);
+      }
+      HELD.set(b, { o, p: [S.x, S.y, S.angle], at: [b.x, b.y, b.angle || 0], r: [u, v, w], z: seat6(zOf(b) - S.z), oz: S.z, bz: zOf(b) });
       continue;
     }
     const [dx, dy] = seatTurn(S.angle, m.r[0], m.r[1]);
     b.x = seat9(S.x + dx); b.y = seat9(S.y + dy);
-    b.angle = seat9(seatWrap(S.angle + m.r[2]));
-    m.p = [S.x, S.y, S.angle]; m.z = seat6(zOf(b) - S.z); m.oz = S.z; m.bz = zOf(b);
+    b.angle = b.stock ? seatWay(S.angle + m.r[2]) : seat9(seatWrap(S.angle + m.r[2]));
+    m.p = [S.x, S.y, S.angle]; m.at = [b.x, b.y, b.angle]; m.z = seat6(zOf(b) - S.z); m.oz = S.z; m.bz = zOf(b);
   }
   if (add) for (const b of add) { project.elements.push(b); const H = groups.get(b.group + '|' + b.bench); if (b.stock.ride !== undefined || b.stock.adj) posed.push([b, H]); else if (b.stock.unit && b.stock.at) seatUnit(b, H.seat); }
   // a piece that moves with its optic (a kinematic mount's front plate, a rotation mount's ring) stands where the optic
@@ -699,12 +719,15 @@ export function lensKind(el) {
 
 /* the parts the 3D view can show: a bench with others on it cannot go to 3D */
 export const FREE_3D = new Set(['source', 'detector', 'spectrometer', 'ccd', 'screen', 'fibre', 'mirror', 'lens', 'cube', 'waveplate', 'polariser', 'crystal', 'faraday', 'isolator',
-  'stop', 'mask', 'filter', 'grating', 'prism', 'gain', 'cell', 'nlc', 'particle', 'aom', 'eom', 'chopper', 'link', 'stl', 'draw']);
+  'stop', 'block', 'mask', 'filter', 'grating', 'prism', 'gain', 'cell', 'nlc', 'particle', 'aom', 'eom', 'chopper', 'link', 'stl', 'draw']);
 
 /* fibre components, circuit parts and chips: in the 3D view on the table, the fibres, wires and waveguides between
    them laid as tubes (ui/view3d.js); the light of free space does not meet them */
 export const NET_3D = new Set(['fcomp', 'elec', 'pic']);
 
+/* where a tab's 3D view opens from, when its bench says: [the way round the camera stands, degrees anticlockwise from +x;
+   how high, degrees above the table]. null: the view finds its own (openingDir in ui/view3d.js) */
+export const normLook = q => (Array.isArray(q) && q.length === 2 && q.every(v => typeof v === 'number' && isFinite(v)) ? [q[0] % 360, clamp(q[1], 5, 88)] : null);
 export function loadProject(data) {
   hooks.view3dReset();        // another project: back to 2D, its views forgotten
   setLoadGen(loadGen + 1);
@@ -746,14 +769,19 @@ export function loadProject(data) {
   }
   if (Array.isArray(data.benches) && data.benches.length) {
     const vw = v => ({ cx: num(v && v.cx, 0), cy: num(v && v.cy, 0), scale: Math.min(ZOOM_MAX, Math.max(0.05, num(v && v.scale, 4))) });
-    p.benches = data.benches.filter(b => b && typeof b.id === 'string').map((b, i) => ({ id: b.id, name: String(b.name || 'Bench ' + (i + 1)).slice(0, 40), view: vw(b.view) }));
+    p.benches = data.benches.filter(b => b && typeof b.id === 'string').map((b, i) => ({ id: b.id, name: String(b.name || 'Bench ' + (i + 1)).slice(0, 40), view: vw(b.view), ...(normLook(b.look) ? { look: normLook(b.look) } : {}) }));
     p.tab = data.tab;
-  } else p.benches = [{ id: 'b1', name: 'Bench 1', view: p.view }];
+  } else p.benches = [{ id: 'b1', name: 'Bench 1', view: p.view, ...(normLook(data.look) ? { look: normLook(data.look) } : {}) }];
   ensureBenches(p);
   p.fibres = normFibres(data.fibres, p.elements);
   p.assemblies = normAssemblies(data.assemblies, p.elements);
   p.mates = normMates(data.mates, p.elements);                 // faces of parts held together (core/mates.js)
+  // (a stock holder's pieces kept without their shapes, as the examples have them: made again from what they are)
+  if (p.elements.some(e => e.type === 'stl' && e.stock && !e.mesh)) applyHolders();
   partitionParts(p);                                           // the suppressed parts, and the fibres plugged into them, kept apart
+  // (what holds an optic is met where the file has it, now: a sweep's step set in a worker before its first trace would
+  // otherwise move the optic out of a mount that does not know it yet)
+  if (p.elements.some(e => e.type === 'stl' && e.group)) applyHolders();
   p.measures = normMeasures(data.measures, p.benches);
   p.notes = typeof data.notes === 'string' ? data.notes.slice(0, 20000) : '';
   if (isFinite(data.labelMm) && data.labelMm > 0) p.labelMm = clamp(+data.labelMm, 1e-6, 1e4);     // parts' names, mm high
@@ -773,8 +801,7 @@ export function loadProject(data) {
 /* a photodetector as the literature draws it: a semicircle, its flat side the active face towards the light */
 export const detR = el => Math.max(el.length / 2 + 1.5, 4);
 
-/* a source's body, in mm on the bench (so it zooms with everything else): its length, and its
-   half-height, a little more than its beam's */
-/* a source's body: a laser module 20 mm long, or a chip's die a millimetre deep, none (a point of light in a device), or a housing at its own size (core/laser-housing.js) */
+/* a source's body, in mm on the bench (so it zooms with everything else): its length and its half-width. A laser module
+   60 mm long and 11 across (as the common tube modules are), or wide enough for a beam wider than 8; or a chip's die a millimetre deep, none (a point of light in a device), or a housing at its own size (core/laser-housing.js) */
 export const srcBody = el => laserHoused(el) ? { L: el.bodyL, hw: el.bodyW / 2, housed: true } : el.body === 'none' ? { L: 0.2, hw: Math.max(el.width / 2, 0.3), none: true }
-  : el.body === 'chip' ? { L: 1, hw: Math.max(el.width / 2, 0.5) + 0.5, chip: true } : { L: 20, hw: Math.max(el.width / 2, 2) + 1.5 };
+  : el.body === 'chip' ? { L: 1, hw: Math.max(el.width / 2, 0.5) + 0.5, chip: true } : { L: 60, hw: Math.max(el.width / 2 + 1.5, 5.5) };

@@ -3130,7 +3130,7 @@ function elecMoreReadout(el, parts) {
   return [rows, parts ? parts[1] : ''];
 }
 function makeOptic(kind, x, y) {
-  if (kind === 'chopper') return normElement({ type: 'chopper', name: nextName('Chopper'), x, y, angle: 0 });
+  if (kind === 'chopper') return normElement({ type: 'chopper', name: nextName('Chopper'), x, y, angle: 0, length: 20 });
   return null;
 }
 // from: a filter's input, for what it does to each tone

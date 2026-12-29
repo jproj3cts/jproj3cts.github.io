@@ -131,6 +131,9 @@ export function docsParams() {
 /* an example as short as it can be: only what differs from the defaults, readable ids */
 function aiCompact(data) {
   const d = JSON.parse(JSON.stringify(data)), ids = new Map(), used = new Set();
+  // (without the stock mounts its parts stand on, which are only drawn, nor the groups that held them: the optics are the example)
+  const held = new Set(d.elements.filter(e => e.stock).map(e => e.group));
+  d.elements = d.elements.filter(e => !e.stock); for (const e of d.elements) if (held.has(e.group)) delete e.group;
   const slug = n => { let s = String(n).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'el'; let t = s, i = 2; while (used.has(t)) t = s + '-' + i++; used.add(t); return t; };
   d.elements.forEach((e, i) => { const k = slug(e.name); ids.set('#' + i, k); if (e.id) ids.set(e.id, k); });
   const els = d.elements.map((e0, i) => {

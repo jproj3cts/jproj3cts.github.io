@@ -31,7 +31,7 @@
       "id": "a",
       "type": "source",
       "name": "Beam A",
-      "x": -60,
+      "x": -70,
       "y": 0,
       "angle": 0,
       "bench": "b1",
@@ -68,13 +68,14 @@
       "pshape": "sech2",
       "rep": 80,
       "gdd0": 0,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-a"
     },
     {
       "id": "b",
       "type": "source",
       "name": "Beam B",
-      "x": 60,
+      "x": 70,
       "y": 0,
       "angle": 180,
       "bench": "b1",
@@ -111,14 +112,15 @@
       "pshape": "sech2",
       "rep": 80,
       "gdd0": 0,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-b"
     },
     {
       "id": "c",
       "type": "source",
       "name": "Beam C",
       "x": 0,
-      "y": -60,
+      "y": -70,
       "angle": 90,
       "bench": "b1",
       "wavelength": 1064,
@@ -154,14 +156,15 @@
       "pshape": "sech2",
       "rep": 80,
       "gdd0": 0,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-c"
     },
     {
       "id": "d",
       "type": "source",
       "name": "Beam D",
       "x": 0,
-      "y": 60,
+      "y": 70,
       "angle": 270,
       "bench": "b1",
       "wavelength": 1064,
@@ -197,7 +200,8 @@
       "pshape": "sech2",
       "rep": 80,
       "gdd0": 0,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-d"
     },
     {
       "id": "trap",
@@ -222,7 +226,383 @@
       "trapP": 1013.25,
       "trapT": 295,
       "mtfFreq": 50,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-trap"
+    },
+    {
+      "id": "a-mount",
+      "type": "stl",
+      "name": "Beam A V-clamp",
+      "x": -100,
+      "y": 1.699607,
+      "angle": 0,
+      "group": "g-a",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "a-stud",
+      "type": "stl",
+      "name": "Beam A clamp post",
+      "x": -100,
+      "y": 7.799213,
+      "angle": 0,
+      "group": "g-a",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "stud"
+      }
+    },
+    {
+      "id": "a-post",
+      "type": "stl",
+      "name": "Beam A post",
+      "x": -99.999999,
+      "y": 0,
+      "angle": 0,
+      "group": "g-a",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "a-base",
+      "type": "stl",
+      "name": "Beam A post holder",
+      "x": -100,
+      "y": 16.710001,
+      "angle": 0,
+      "group": "g-a",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "a-screw",
+      "type": "stl",
+      "name": "Beam A thumbscrew",
+      "x": -100,
+      "y": 17.2,
+      "angle": 0,
+      "group": "g-a",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "b-mount",
+      "type": "stl",
+      "name": "Beam B V-clamp",
+      "x": 100,
+      "y": -1.699607,
+      "angle": 180,
+      "group": "g-b",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "b-stud",
+      "type": "stl",
+      "name": "Beam B clamp post",
+      "x": 100,
+      "y": -7.799213,
+      "angle": 180,
+      "group": "g-b",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "stud"
+      }
+    },
+    {
+      "id": "b-post",
+      "type": "stl",
+      "name": "Beam B post",
+      "x": 99.999999,
+      "y": 0,
+      "angle": 180,
+      "group": "g-b",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "b-base",
+      "type": "stl",
+      "name": "Beam B post holder",
+      "x": 100,
+      "y": -16.710001,
+      "angle": 180,
+      "group": "g-b",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "b-screw",
+      "type": "stl",
+      "name": "Beam B thumbscrew",
+      "x": 100,
+      "y": -17.2,
+      "angle": 180,
+      "group": "g-b",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "c-mount",
+      "type": "stl",
+      "name": "Beam C V-clamp",
+      "x": -1.699607,
+      "y": -100,
+      "angle": 90,
+      "group": "g-c",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "c-stud",
+      "type": "stl",
+      "name": "Beam C clamp post",
+      "x": -7.799213,
+      "y": -100,
+      "angle": 90,
+      "group": "g-c",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "stud"
+      }
+    },
+    {
+      "id": "c-post",
+      "type": "stl",
+      "name": "Beam C post",
+      "x": 0,
+      "y": -99.999999,
+      "angle": 90,
+      "group": "g-c",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "c-base",
+      "type": "stl",
+      "name": "Beam C post holder",
+      "x": -16.710001,
+      "y": -100,
+      "angle": 90,
+      "group": "g-c",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "c-screw",
+      "type": "stl",
+      "name": "Beam C thumbscrew",
+      "x": -17.2,
+      "y": -100,
+      "angle": 90,
+      "group": "g-c",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "d-mount",
+      "type": "stl",
+      "name": "Beam D V-clamp",
+      "x": 1.699607,
+      "y": 100,
+      "angle": 270,
+      "group": "g-d",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "d-stud",
+      "type": "stl",
+      "name": "Beam D clamp post",
+      "x": 7.799213,
+      "y": 100,
+      "angle": 270,
+      "group": "g-d",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "stud"
+      }
+    },
+    {
+      "id": "d-post",
+      "type": "stl",
+      "name": "Beam D post",
+      "x": 0,
+      "y": 99.999999,
+      "angle": 270,
+      "group": "g-d",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "d-base",
+      "type": "stl",
+      "name": "Beam D post holder",
+      "x": 16.710001,
+      "y": 100,
+      "angle": 270,
+      "group": "g-d",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "d-screw",
+      "type": "stl",
+      "name": "Beam D thumbscrew",
+      "x": 17.2,
+      "y": 100,
+      "angle": 270,
+      "group": "g-d",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "trap-mount",
+      "type": "stl",
+      "name": "Lattice site plate holder",
+      "x": 12.795,
+      "y": 0,
+      "angle": 180,
+      "group": "g-trap",
+      "bench": "b1",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "trap-knobs",
+      "type": "stl",
+      "name": "Lattice site clamp screw",
+      "x": 26.254999,
+      "y": 0,
+      "angle": 180,
+      "group": "g-trap",
+      "bench": "b1",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "knobs"
+      }
+    },
+    {
+      "id": "trap-post",
+      "type": "stl",
+      "name": "Lattice site post",
+      "x": 12.795,
+      "y": 0,
+      "angle": 180,
+      "group": "g-trap",
+      "bench": "b1",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "trap-base",
+      "type": "stl",
+      "name": "Lattice site post holder",
+      "x": 12.795,
+      "y": -16.710001,
+      "angle": 180,
+      "group": "g-trap",
+      "bench": "b1",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "trap-screw",
+      "type": "stl",
+      "name": "Lattice site thumbscrew",
+      "x": 12.795,
+      "y": -17.2,
+      "angle": 180,
+      "group": "g-trap",
+      "bench": "b1",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "screw"
+      }
     }
   ],
   "fibres": [],

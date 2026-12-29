@@ -2,7 +2,7 @@ import { TEST_MODE } from '../../../shared/core/runtime.js';
 import { clamp } from '../../../shared/core/limits.js';
 import { fmtHz, fmtLen, fmtW } from '../core/format.js';
 import { allParts, project, selectOne, selectedId, suppressedPart, typeLabel } from '../state/project.js';
-import { allSources, getEl, holderOf, lightMode, lightOf, setLightMode } from '../state/elements.js';
+import { allSources, getEl, heldOff, holderOf, lightMode, lightOf, setLightMode } from '../state/elements.js';
 import { curBench } from '../state/tabs.js';
 import { ACC_PRESETS, accSpec, accuracy, normAccCustom, setAccuracy } from '../state/accuracy.js';
 import { ACC_CHOICES } from './accuracy.js';
@@ -336,15 +336,16 @@ export function renderOverview() {
         b.name + ' (' + every.filter(e => e.bench === b.id).length + ')'))));
     // as a CAD feature list: a heading for each kind of part with its count, a row each, one line, its kind small at the
     // end; the eye only on hover (or while hidden); the selected parts marked
+    const holds = el => (el.suppressed ? heldOff(el) : holderOf(el));
     const chosen = new Set(selection().map(e => e.id));
     if (suppressedPart(selectedId)) chosen.add(selectedId);
     for (const b of project.benches.filter(b2 => !multi || b2.id === listTab)) {
       const mine = every.filter(e => e.bench === b.id);
       // the groups on it, by number where there are several (a part and its holder are one part, not a group here)
-      const groups = [...new Set(mine.filter(e => e.group && !holderOf(e)).map(e => e.group))];
+      const groups = [...new Set(mine.filter(e => e.group && !holds(e)).map(e => e.group))];
       if (multi && !mine.length) list.append(h('li', { class: 'tabhead' }, 'No parts on ' + b.name + ' yet'));
       for (const [key, title] of LIST_KINDS) {
-        const of = mine.filter(e => listKind(e) === key && !(e.type === 'stl' && e.group && holderOf(e)));   // (a holder's bodies are part of their optic's row)
+        const of = mine.filter(e => listKind(e) === key && !(e.type === 'stl' && e.group && holds(e)));   // (a holder's bodies are part of their optic's row)
         if (!of.length) continue;
         list.append(h('li', { class: 'rt-plhead' }, title + ' (' + of.length + ')'));
         for (const el of of) {
@@ -354,8 +355,8 @@ export function renderOverview() {
             'aria-label': (el.hide3d ? 'Show ' : 'Hide ') + el.name + ' on the bench',
             onclick: () => { checkpoint(); if (el.hide3d) delete el.hide3d; else el.hide3d = true; changed(true); } }) : null;
           if (eye) eye.innerHTML = el.hide3d ? EYE_SHUT : EYE_OPEN;
-          const kind = typeLabel(el) + (el.group ? holderOf(el) ? ', in its holder' : groups.length > 1 ? ', group ' + (groups.indexOf(el.group) + 1) : ', grouped' : '');
-          const mates = el.group && !holderOf(el) ? mine.filter(e => e !== el && e.group === el.group).map(e => e.name) : [];
+          const kind = typeLabel(el) + (el.group ? holds(el) ? ', in its holder' : groups.length > 1 ? ', group ' + (groups.indexOf(el.group) + 1) : ', grouped' : '');
+          const mates = el.group && !holds(el) ? mine.filter(e => e !== el && e.group === el.group).map(e => e.name) : [];
           // suppressed: struck through, its menu's Unsuppress bringing it back (the bench's menu for the rest)
           list.append(h('li', { class: 'rt-plrow' + (chosen.has(el.id) ? ' on' : '') + (el.hide3d ? ' hid' : '') + (el.suppressed ? ' sup' : ''),
             oncontextmenu: ev => { ev.preventDefault(); partsListMenu(ev.clientX, ev.clientY, el); } },

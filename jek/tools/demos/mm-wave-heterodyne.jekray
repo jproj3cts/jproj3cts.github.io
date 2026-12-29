@@ -3,9 +3,9 @@
   "version": 1,
   "name": "Heterodyne link, 150 GHz",
   "view": {
-    "cx": 299.6,
-    "cy": -68.8,
-    "scale": 0.67
+    "cx": 220,
+    "cy": 110,
+    "scale": 0.9
   },
   "maxBounces": 40,
   "minPower": 0.000001,
@@ -15,8 +15,8 @@
       "type": "elec",
       "id": "sg",
       "name": "Signal generator",
-      "x": -208.7,
-      "y": -63.7,
+      "x": -60,
+      "y": 210,
       "angle": 0,
       "kind": "sig",
       "wave": "sine",
@@ -122,8 +122,8 @@
       "type": "elec",
       "id": "sa",
       "name": "Spectrum analyser",
-      "x": 737.9,
-      "y": -73.8,
+      "x": 500,
+      "y": 230,
       "angle": 0,
       "kind": "spec",
       "scale": "linear",
@@ -144,7 +144,8 @@
         "tx",
         0
       ],
-      "wire": true
+      "wire": true,
+      "path": []
     },
     {
       "a": [
@@ -155,7 +156,8 @@
         "sa",
         0
       ],
-      "wire": true
+      "wire": true,
+      "path": []
     }
   ]
 }

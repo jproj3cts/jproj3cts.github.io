@@ -16,7 +16,7 @@ import { playing } from './sweeps.js';
    stand at. Parts of one group (a cemented assembly, a part and its holder, mated parts) are meant to touch or sit in one
    another, as are a box and its parts; a drawing, a link, a particle, an imported body (its hollows are not known) and
    the fibre, circuit and chip parts are not solids standing in the light. */
-const SOLID = new Set(['source', 'lens', 'mirror', 'cube', 'prism', 'crystal', 'cell', 'nlc', 'gain', 'grating', 'filter', 'waveplate', 'polariser', 'faraday', 'isolator', 'aom', 'eom', 'detector', 'ccd', 'spectrometer', 'chopper']);
+const SOLID = new Set(['block', 'source', 'lens', 'mirror', 'cube', 'prism', 'crystal', 'cell', 'nlc', 'gain', 'grating', 'filter', 'waveplate', 'polariser', 'faraday', 'isolator', 'aom', 'eom', 'detector', 'ccd', 'spectrometer', 'chopper']);
 const TOUCH = 1e-6;                      // mm: faces that touch, to rounding, are not an overlap
 const NEAR = 0.05;                       // mm: how far off its curved edges' samples a body may reach
 /* a part's body: its edges as curves (t from 0 to 1, a point on the bench each), and how deep in it a point stands

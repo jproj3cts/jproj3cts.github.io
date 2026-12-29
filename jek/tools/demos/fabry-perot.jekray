@@ -3,9 +3,9 @@
   "version": 1,
   "name": "Fabry-Perot cavity",
   "view": {
-    "cx": 125,
+    "cx": 85,
     "cy": 0,
-    "scale": 2.8
+    "scale": 2.2
   },
   "snap": 0,
   "maxBounces": 40,
@@ -18,7 +18,7 @@
       "id": "e7oxfgjh",
       "type": "source",
       "name": "Laser",
-      "x": -50,
+      "x": -120,
       "y": 0,
       "angle": 0,
       "wavelength": 633,
@@ -28,7 +28,7 @@
       "divergence": 0,
       "gauss": true,
       "w0": 0.3,
-      "z0": 50,
+      "z0": 120,
       "beamView": "field",
       "beamScale": "lin",
       "popN": 256,
@@ -38,7 +38,8 @@
       "polAngle": 45,
       "lines": [],
       "rays": 1,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-e7oxfgjh"
     },
     {
       "id": "ei1oinlt",
@@ -52,7 +53,8 @@
       "offset": 0,
       "k": 0,
       "R": null,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-ei1oinlt"
     },
     {
       "id": "ecunzvmf",
@@ -66,13 +68,14 @@
       "offset": 0,
       "k": 0,
       "R": 500,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-ecunzvmf"
     },
     {
       "id": "e54s63nm",
       "type": "screen",
       "name": "Transmitted",
-      "x": 300,
+      "x": 325,
       "y": 0,
       "angle": 180,
       "length": 20,
@@ -83,13 +86,14 @@
       "mapScale": "lin",
       "vectorFocus": "auto",
       "mtfFreq": 50,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-e54s63nm"
     },
     {
       "id": "e9zxt6eh",
       "type": "screen",
       "name": "Reflected",
-      "x": -20,
+      "x": -60,
       "y": 0,
       "angle": 0,
       "length": 20,
@@ -100,7 +104,414 @@
       "mapScale": "lin",
       "vectorFocus": "auto",
       "mtfFreq": 50,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-e9zxt6eh"
+    },
+    {
+      "id": "e7oxfgjh-mount",
+      "type": "stl",
+      "name": "Laser V-clamp",
+      "x": -150,
+      "y": 1.699607,
+      "angle": 0,
+      "group": "g-e7oxfgjh",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "e7oxfgjh-stud",
+      "type": "stl",
+      "name": "Laser clamp post",
+      "x": -150,
+      "y": 7.799213,
+      "angle": 0,
+      "group": "g-e7oxfgjh",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "stud"
+      }
+    },
+    {
+      "id": "e7oxfgjh-post",
+      "type": "stl",
+      "name": "Laser post",
+      "x": -149.999999,
+      "y": 0,
+      "angle": 0,
+      "group": "g-e7oxfgjh",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "e7oxfgjh-base",
+      "type": "stl",
+      "name": "Laser post holder",
+      "x": -150,
+      "y": 16.710001,
+      "angle": 0,
+      "group": "g-e7oxfgjh",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "e7oxfgjh-screw",
+      "type": "stl",
+      "name": "Laser thumbscrew",
+      "x": -150,
+      "y": 17.2,
+      "angle": 0,
+      "group": "g-e7oxfgjh",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "ei1oinlt-front",
+      "type": "stl",
+      "name": "Input coupler front plate",
+      "x": -5.124016,
+      "y": 0,
+      "angle": 0,
+      "group": "g-ei1oinlt",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "front"
+      }
+    },
+    {
+      "id": "ei1oinlt-mount",
+      "type": "stl",
+      "name": "Input coupler mount",
+      "x": -15.493111,
+      "y": 0,
+      "angle": 0,
+      "group": "g-ei1oinlt",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "ei1oinlt-knobs",
+      "type": "stl",
+      "name": "Input coupler tilt adjuster",
+      "x": -24.021654,
+      "y": 18.602363,
+      "angle": 0,
+      "group": "g-ei1oinlt",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "knobs"
+      }
+    },
+    {
+      "id": "ei1oinlt-knob2",
+      "type": "stl",
+      "name": "Input coupler tip adjuster",
+      "x": -24.021654,
+      "y": -18.602363,
+      "angle": 0,
+      "group": "g-ei1oinlt",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "knob2"
+      }
+    },
+    {
+      "id": "ei1oinlt-post",
+      "type": "stl",
+      "name": "Input coupler post",
+      "x": -16.73819,
+      "y": 0,
+      "angle": 0,
+      "group": "g-ei1oinlt",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "ei1oinlt-base",
+      "type": "stl",
+      "name": "Input coupler post holder",
+      "x": -16.738189,
+      "y": 16.710001,
+      "angle": 0,
+      "group": "g-ei1oinlt",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "ei1oinlt-screw",
+      "type": "stl",
+      "name": "Input coupler thumbscrew",
+      "x": -16.73819,
+      "y": 17.2,
+      "angle": 0,
+      "group": "g-ei1oinlt",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "ecunzvmf-front",
+      "type": "stl",
+      "name": "End mirror front plate",
+      "x": 254.967741,
+      "y": 0,
+      "angle": 180,
+      "group": "g-ecunzvmf",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "front"
+      }
+    },
+    {
+      "id": "ecunzvmf-mount",
+      "type": "stl",
+      "name": "End mirror mount",
+      "x": 265.336836,
+      "y": 0,
+      "angle": 180,
+      "group": "g-ecunzvmf",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "ecunzvmf-knobs",
+      "type": "stl",
+      "name": "End mirror tilt adjuster",
+      "x": 273.86538,
+      "y": -18.602363,
+      "angle": 180,
+      "group": "g-ecunzvmf",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "knobs"
+      }
+    },
+    {
+      "id": "ecunzvmf-knob2",
+      "type": "stl",
+      "name": "End mirror tip adjuster",
+      "x": 273.86538,
+      "y": 18.602363,
+      "angle": 180,
+      "group": "g-ecunzvmf",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "knob2"
+      }
+    },
+    {
+      "id": "ecunzvmf-post",
+      "type": "stl",
+      "name": "End mirror post",
+      "x": 266.581915,
+      "y": 0,
+      "angle": 180,
+      "group": "g-ecunzvmf",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "ecunzvmf-base",
+      "type": "stl",
+      "name": "End mirror post holder",
+      "x": 266.581915,
+      "y": -16.710001,
+      "angle": 180,
+      "group": "g-ecunzvmf",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "ecunzvmf-screw",
+      "type": "stl",
+      "name": "End mirror thumbscrew",
+      "x": 266.581915,
+      "y": -17.2,
+      "angle": 180,
+      "group": "g-ecunzvmf",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "e54s63nm-mount",
+      "type": "stl",
+      "name": "Transmitted plate holder",
+      "x": 337.795,
+      "y": 0,
+      "angle": 180,
+      "group": "g-e54s63nm",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "e54s63nm-knobs",
+      "type": "stl",
+      "name": "Transmitted clamp screw",
+      "x": 351.254999,
+      "y": 0,
+      "angle": 180,
+      "group": "g-e54s63nm",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "knobs"
+      }
+    },
+    {
+      "id": "e54s63nm-post",
+      "type": "stl",
+      "name": "Transmitted post",
+      "x": 337.795,
+      "y": 0,
+      "angle": 180,
+      "group": "g-e54s63nm",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "e54s63nm-base",
+      "type": "stl",
+      "name": "Transmitted post holder",
+      "x": 337.795,
+      "y": -16.710001,
+      "angle": 180,
+      "group": "g-e54s63nm",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "e54s63nm-screw",
+      "type": "stl",
+      "name": "Transmitted thumbscrew",
+      "x": 337.795,
+      "y": -17.2,
+      "angle": 180,
+      "group": "g-e54s63nm",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "e9zxt6eh-mount",
+      "type": "stl",
+      "name": "Reflected plate holder",
+      "x": -72.795,
+      "y": 0,
+      "angle": 0,
+      "group": "g-e9zxt6eh",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "e9zxt6eh-knobs",
+      "type": "stl",
+      "name": "Reflected clamp screw",
+      "x": -86.254999,
+      "y": 0,
+      "angle": 0,
+      "group": "g-e9zxt6eh",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "knobs"
+      }
+    },
+    {
+      "id": "e9zxt6eh-post",
+      "type": "stl",
+      "name": "Reflected post",
+      "x": -72.795,
+      "y": 0,
+      "angle": 0,
+      "group": "g-e9zxt6eh",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "e9zxt6eh-base",
+      "type": "stl",
+      "name": "Reflected post holder",
+      "x": -72.795,
+      "y": 16.710001,
+      "angle": 0,
+      "group": "g-e9zxt6eh",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "e9zxt6eh-screw",
+      "type": "stl",
+      "name": "Reflected thumbscrew",
+      "x": -72.795,
+      "y": 17.2,
+      "angle": 0,
+      "group": "g-e9zxt6eh",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "screw"
+      }
     }
   ]
 }

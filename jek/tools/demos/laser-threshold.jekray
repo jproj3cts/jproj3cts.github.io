@@ -4,9 +4,9 @@
   "name": "Laser cavity with gain",
   "saved": "2026-09-27T09:17:37.808Z",
   "view": {
-    "cx": 60,
+    "cx": 40,
     "cy": 0,
-    "scale": 5
+    "scale": 3.2
   },
   "snap": 1,
   "maxBounces": 60,
@@ -19,9 +19,9 @@
       "id": "b1",
       "name": "Bench 1",
       "view": {
-        "cx": 60,
+        "cx": 40,
         "cy": 0,
-        "scale": 5
+        "scale": 3.2
       }
     }
   ],
@@ -31,7 +31,7 @@
       "id": "seed",
       "type": "source",
       "name": "Seed",
-      "x": -30,
+      "x": -95,
       "y": 0,
       "angle": 0,
       "bench": "b1",
@@ -42,7 +42,7 @@
       "divergence": 0,
       "gauss": true,
       "w0": 0.25,
-      "z0": 30,
+      "z0": 95,
       "beamView": "envelope",
       "beamScale": "lin",
       "popN": 256,
@@ -63,7 +63,8 @@
       "pshape": "sech2",
       "rep": 80,
       "gdd0": 0,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-seed"
     },
     {
       "id": "m1",
@@ -71,15 +72,16 @@
       "name": "Flat mirror, 99%",
       "x": 0,
       "y": 0,
-      "angle": 180,
+      "angle": 0,
       "bench": "b1",
-      "length": 12.7,
+      "length": 25.4,
       "reflect": 99,
       "offset": 0,
       "k": 0,
       "R": null,
       "gdd": 0,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-m1"
     },
     {
       "id": "gain",
@@ -102,7 +104,8 @@
           "phase": 0,
           "wave": "triangle"
         }
-      }
+      },
+      "group": "g-gain"
     },
     {
       "id": "m2",
@@ -112,19 +115,20 @@
       "y": 0,
       "angle": 180,
       "bench": "b1",
-      "length": 12.7,
+      "length": 25.4,
       "reflect": 95,
       "offset": 0,
       "k": 0,
       "R": 250,
       "gdd": 0,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-m2"
     },
     {
       "id": "out",
       "type": "detector",
       "name": "Output power",
-      "x": 130,
+      "x": 180,
       "y": 0,
       "angle": 180,
       "bench": "b1",
@@ -139,7 +143,383 @@
       "demodF": 0,
       "demodPhase": 0,
       "absorb": true,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-out"
+    },
+    {
+      "id": "seed-mount",
+      "type": "stl",
+      "name": "Seed V-clamp",
+      "x": -125,
+      "y": 1.699607,
+      "angle": 0,
+      "group": "g-seed",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "seed-stud",
+      "type": "stl",
+      "name": "Seed clamp post",
+      "x": -125,
+      "y": 7.799213,
+      "angle": 0,
+      "group": "g-seed",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "stud"
+      }
+    },
+    {
+      "id": "seed-post",
+      "type": "stl",
+      "name": "Seed post",
+      "x": -124.999999,
+      "y": 0,
+      "angle": 0,
+      "group": "g-seed",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "seed-base",
+      "type": "stl",
+      "name": "Seed post holder",
+      "x": -125,
+      "y": 16.710001,
+      "angle": 0,
+      "group": "g-seed",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "seed-screw",
+      "type": "stl",
+      "name": "Seed thumbscrew",
+      "x": -125,
+      "y": 17.2,
+      "angle": 0,
+      "group": "g-seed",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "m1-front",
+      "type": "stl",
+      "name": "Flat mirror, 99% front plate",
+      "x": -5.19,
+      "y": -0.000001,
+      "angle": 0,
+      "group": "g-m1",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "front"
+      }
+    },
+    {
+      "id": "m1-mount",
+      "type": "stl",
+      "name": "Flat mirror, 99% mount",
+      "x": -15.725001,
+      "y": 0,
+      "angle": 0,
+      "group": "g-m1",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "m1-knobs",
+      "type": "stl",
+      "name": "Flat mirror, 99% tilt adjuster",
+      "x": -24.390001,
+      "y": 18.900001,
+      "angle": 0,
+      "group": "g-m1",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "knobs"
+      }
+    },
+    {
+      "id": "m1-knob2",
+      "type": "stl",
+      "name": "Flat mirror, 99% tip adjuster",
+      "x": -24.390001,
+      "y": -18.900001,
+      "angle": 0,
+      "group": "g-m1",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "knob2"
+      }
+    },
+    {
+      "id": "m1-post",
+      "type": "stl",
+      "name": "Flat mirror, 99% post",
+      "x": -16.99,
+      "y": 0,
+      "angle": 0,
+      "group": "g-m1",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "m1-base",
+      "type": "stl",
+      "name": "Flat mirror, 99% post holder",
+      "x": -16.990001,
+      "y": 16.710001,
+      "angle": 0,
+      "group": "g-m1",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "m1-screw",
+      "type": "stl",
+      "name": "Flat mirror, 99% thumbscrew",
+      "x": -16.99,
+      "y": 17.2,
+      "angle": 0,
+      "group": "g-m1",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "gain-mount",
+      "type": "stl",
+      "name": "Nd:YAG gain mount",
+      "x": 30,
+      "y": 0,
+      "angle": 0,
+      "group": "g-gain",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "gain-post",
+      "type": "stl",
+      "name": "Nd:YAG gain post",
+      "x": 30,
+      "y": 0,
+      "angle": 0,
+      "group": "g-gain",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "gain-base",
+      "type": "stl",
+      "name": "Nd:YAG gain post holder",
+      "x": 30,
+      "y": 16.710001,
+      "angle": 0,
+      "group": "g-gain",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "gain-screw",
+      "type": "stl",
+      "name": "Nd:YAG gain thumbscrew",
+      "x": 30,
+      "y": 17.2,
+      "angle": 0,
+      "group": "g-gain",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "m2-front",
+      "type": "stl",
+      "name": "Output coupler, 95%, R 250 front plate",
+      "x": 104.867212,
+      "y": 0.000001,
+      "angle": 180,
+      "group": "g-m2",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "front"
+      }
+    },
+    {
+      "id": "m2-mount",
+      "type": "stl",
+      "name": "Output coupler, 95%, R 250 mount",
+      "x": 115.402213,
+      "y": 0,
+      "angle": 180,
+      "group": "g-m2",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "m2-knobs",
+      "type": "stl",
+      "name": "Output coupler, 95%, R 250 tilt adjuster",
+      "x": 124.067213,
+      "y": -18.900001,
+      "angle": 180,
+      "group": "g-m2",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "knobs"
+      }
+    },
+    {
+      "id": "m2-knob2",
+      "type": "stl",
+      "name": "Output coupler, 95%, R 250 tip adjuster",
+      "x": 124.067213,
+      "y": 18.900001,
+      "angle": 180,
+      "group": "g-m2",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "knob2"
+      }
+    },
+    {
+      "id": "m2-post",
+      "type": "stl",
+      "name": "Output coupler, 95%, R 250 post",
+      "x": 116.667212,
+      "y": 0,
+      "angle": 180,
+      "group": "g-m2",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "m2-base",
+      "type": "stl",
+      "name": "Output coupler, 95%, R 250 post holder",
+      "x": 116.667212,
+      "y": -16.710001,
+      "angle": 180,
+      "group": "g-m2",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "m2-screw",
+      "type": "stl",
+      "name": "Output coupler, 95%, R 250 thumbscrew",
+      "x": 116.667212,
+      "y": -17.2,
+      "angle": 180,
+      "group": "g-m2",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "out-post",
+      "type": "stl",
+      "name": "Output power post",
+      "x": 190.7,
+      "y": 0,
+      "angle": 180,
+      "group": "g-out",
+      "bench": "b1",
+      "stock": {
+        "kind": "post",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "out-base",
+      "type": "stl",
+      "name": "Output power post holder",
+      "x": 190.7,
+      "y": -16.710001,
+      "angle": 180,
+      "group": "g-out",
+      "bench": "b1",
+      "stock": {
+        "kind": "post",
+        "style": "fixed",
+        "piece": "base"
+      }
     }
   ],
   "fibres": [],

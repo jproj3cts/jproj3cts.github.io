@@ -75,8 +75,8 @@ An optic stands bare until you give it a holder. In its panel, **Holder › Stoc
 
 | Optic | Stock holders | What the holder lets it do |
 |---|---|---|
-| Mirror, corner cube, film mirror | **Kinematic mount** (two square plates, two knurled steel adjusters behind) or **Fixed mount** | Kinematic: tip and tilt, up to 4° either way each (3° for an optic over 38 mm), an adjuster for each. Fixed: level |
-| Lens (round), filter, mask, gain medium | **Fixed mount** (a plate with a bore, round above and flat below) or **Kinematic mount** | Fixed: level. Kinematic: tip and tilt, up to 4° either way each |
+| Mirror, corner cube, film mirror | **Kinematic mount** (two L-shaped plates, two knurled adjusters behind) or **Fixed mount** | Kinematic: tip and tilt, up to 4° either way each (3° for an optic over 38 mm), an adjuster for each. Fixed: level |
+| Lens (round), filter, mask, gain medium | **Fixed mount** (a ring on a foot, the optic held by a threaded ring) or **Kinematic mount** | Fixed: level. Kinematic: tip and tilt, up to 4° either way each |
 | Waveplate, polariser | **Rotation mount** (a round body with a locking screw, and the ring that turns in it, a mark every 2° and a number every 20° round the ring) | Roll freely, the ring turning with the optic's axis and roll; no tip |
 | Cylinder lens | **Rotation mount** with a square bore | Roll freely, the ring turning with it; no tip |
 | Fibre port | **Kinematic mount** or **Fixed mount**, the port through a connector adapter across the mount's bore | Kinematic: tip and tilt, up to 4° either way each. Fixed: level |
@@ -86,13 +86,15 @@ An optic stands bare until you give it a holder. In its panel, **Holder › Stoc
 | Faraday rotator, isolator | **V-clamp** (a V-block under the round body, an arm over its top) | Roll freely; no tip |
 | Vapour cell | **V-clamp** | Level |
 | Screen | **Plate holder** (the screen's foot between two jaws, closed by a screw) | Level |
+| Lamp | **Post and base**, the lamp in a socket on a thin stem | Level |
+| Camera, spectrometer, beam block | **Post and base** under the housing | Level |
 | Stop or iris | **Post and base** (the post goes into the part's own thread) | Level |
 | Detector | **Post and base**: a Photodetector's or QPD's post into the middle of its housing's base; a bare Photodiode screwed into a fixed lens mount on the post, through an SM05-to-SM1 adapter ring when its housing is the smaller thread | Level |
 | Chopper, steering mirror | **Post and base** under the motor's bracket | Level |
 
 Every post stands in a post holder, gripped by its thumbscrew, on a slotted base held to the table by a cap screw and washer through the slot. A detector stands on this post and base even without a holder chosen for it.
 
-A lamp and a spectrometer stand on their own feet and are offered none. A steering mirror's holder stays where it is while the mirror turns and tips on its drive.
+A steering mirror's holder stays where it is while the mirror turns and tips on its drive.
 
 A holder limits its optic as the hardware does, and an optic in a stock holder is set the way the hardware is. The **Holder** section of its panel has a row for each thing you can turn or slide:
 
@@ -116,14 +118,14 @@ The optic's Angle is Post + Tilt. Post, Tilt and Base can each be swept, and a s
 
 An adjustable holder moves as the hardware does. Its moving plate rests on three points of the plate that stays still: a ball at one corner and the tips of two adjuster screws, each along one side from the ball. Driving a screw in pushes its side of the plate out, so the plate turns about the line through the ball and the other screw.
 
-- **Kinematic mount.** The plates stand upright. The adjuster under the ball tips the optic; the one beside the ball tilts it left or right. The optic's Tip is the first and its Tilt the second: the front plate and that knob move, and the back plate, post and base stay where they are.
+- **Kinematic mount.** The plates stand upright. The adjuster over the ball tips the optic; the one beside the ball tilts it left or right. The optic's Tip is the first and its Tilt the second: the front plate and that knob move, and the back plate, post and base stay where they are.
 - **A sweep.** Sweep Post or Tilt from its row in the Holder section. A sweep of the Angle itself, as an older bench may have, is taken on the tilt adjuster if it is narrower than the adjuster's whole reach (the holder first seated facing the sweep's middle if it starts out of reach), and otherwise turns the holder with the optic.
 - **Tilt platform, kinematic V-mount.** The plates lie flat, so the two adjusters tip the part and roll it, up to 4° either way each. Neither turns it on the bench: its Angle is its Post.
 - **Rotation mount.** The ring turns in the body with the optic's roll, and with a waveplate's or polariser's axis. Its marks and numbers turn with it, and the body carries the line they are read against.
 
 Each adjuster drives one axis, so only its knob turns. A screw is a 1/4"-80 thread, 0.3175 mm a turn, and stands 37.8 mm from the ball in a mount for a 25.4 mm optic, so one turn of a knob moves the optic 8.4 mrad (Thorlabs give 8 mrad for the KM100) and 4° takes 8.3 turns. A mount for an optic over 38 mm is the larger one: its screws stand 62.23 mm from the ball, so a turn is 5.1 mrad (Thorlabs give 5 mrad for the KM200), and it goes 3° either way. The knob moves along its screw as it turns. A knob has no mark on it, as the real one has none, so seen from above its turn does not show: the **Holder** section of the optic's panel gives each adjuster's turns from its middle. With both axes set, the tip screw is driven further by 1/cos(tilt), 0.2% at 4°, because its tip meets the tilted plate a little further out.
 
-The plate turns about the ball, which is 18.9 mm across and 18.9 mm up from the optic's middle, so the optic's middle swings as it tips and tilts: about 1 mm along the beam at 3° of tip, and the beam walks across it as on the real mount. The Position in the optic's panel is where its middle is now. An optic with no holder, or in a fixed or rotation mount, tips and turns about its own middle.
+The plate turns about the ball, which is 18.9 mm across and 18.9 mm down from the optic's middle, in the corner of the mount's L, so the optic's middle swings as it tips and tilts: about 1 mm along the beam at 3° of tip, and the beam walks across it as on the real mount. The Position in the optic's panel is where its middle is now. An optic with no holder, or in a fixed or rotation mount, tips and turns about its own middle.
 
 Each stands on a post, in a post holder with a knurled steel thumbscrew, on a slotted base. A new holder's base runs out across the optic's axis from the post. Its post and post holder are the pair that stands at the optic's height with the most travel up and down from there.
 
@@ -138,8 +140,8 @@ The posts and post holders are metric or imperial, as the bench's **Hardware** s
 | Thumbscrew | head 14.4 across, 12.7 below the holder's top | TS25H |
 | Base | 58.42 by 25.4 by 9.53, one slot | BA1S |
 | Fixed mount | 30.48 wide, 10.16 thick, foot 22.1 below the optic's middle | LMR1 |
-| Kinematic mount | front plate 48.64 square, 8.38 thick; back plate 49.91 square, 10.16 thick; 2.53 apart; knobs 14.7 across, 11.43 long, a 5/64" hex socket in each; screws 1/4"-80, 37.8 from the ball | KM100 |
-| Kinematic mount, optics over 38 mm | front plate 74.93 square, 11.43 thick; back plate 76.45 square, 10.16 thick; 3.49 apart; screws 62.23 from the ball | KM200 |
+| Kinematic mount | front plate 48.64 on a side, 8.38 thick; back plate 49.91 on a side, 10.16 thick; 2.53 apart; knobs 14.7 across, 11.43 long, a 5/64" hex socket in each; screws 1/4"-80, 37.8 from the ball | KM100 |
+| Kinematic mount, optics over 38 mm | front plate 74.93 on a side, 11.43 thick; back plate 76.45 on a side, 10.16 thick; 3.49 apart; screws 62.23 from the ball | KM200 |
 | Rotation mount | 56.39 across, 15.49 thick; ring 49.5 across, marked every 2° and numbered every 20°; locking screw 4.17 across in the body's top | RSP1 |
 | Clamping platform | platform 48.64 square, 6.35 thick; arm 12.7 wide, 9.91 deep, on a 6 mm post | KM100B, PM4 |
 | Tilt platform | two plates 6.35 thick, one on the other, as the platform; under them a plate 10.16 thick, 2.53 apart, on a kinematic mount's two adjusters | KM100B, KM100 |
@@ -193,5 +195,5 @@ A flat face is exact. A curved one is not: a sphere of radius $$R$$ drawn with f
 
 ## Related
 
-- [Stop](/jek/docs/jekray/free-space/stop/), for an iris, a slit, a knife edge or a beam block that cuts the field too.
+- [Stop](/jek/docs/jekray/free-space/stop/), for an iris, a slit, a knife edge or an opaque disc that cuts the field too.
 - [Getting started: the 3D view](/jek/docs/jekray/getting-started/#the-3d-view), for placing it.

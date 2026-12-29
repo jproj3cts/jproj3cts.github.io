@@ -7,7 +7,7 @@ export const PRISM = {
   type: 'prism', label: 'Prism',
   picker: [{ key: 'prism', short: 'Prism' }],
   keys: ['prism'],
-  make: (x, y) => ({ type: 'prism', name: nextName('Prism'), x, y, shape: 'right', size: 20, material: { glass: 'N-BK7' } }),
+  make: (x, y) => ({ type: 'prism', name: nextName('Prism'), x, y, shape: 'right', size: 25.4, material: { glass: 'N-BK7' } }),
   norm(e, base) {
     // a polygon's corners kept: 3 to 16 finite x, y pairs, else a small triangle
     const polyCorners = v => {

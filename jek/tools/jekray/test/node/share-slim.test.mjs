@@ -66,3 +66,26 @@ test('a link made already is given again while only the view or the selection di
   assert.notEqual(at(null, d => { d.light.scale = 'lin'; }), k, 'the light');
   assert.notEqual(at(null, d => { d.name = 'Other'; }), k, 'its name');
 });
+
+test('a mounted optic goes into a link without its holder\u2019s shapes, and opens as it was: tilted, a piece moved aside, one recoloured, its post\u2019s lengths chosen', async () => {
+  const H = await import('../../src/core/holders.js');
+  EL.loadProject({ format: 'jekray', version: 1, name: 'Held', elements: [SOURCE, { type: 'mirror', id: 'm', name: 'M', x: 25, y: 0, angle: 135, length: 25.4, group: 'g' }] });
+  const m = ST.project.elements.find(e => e.id === 'm');
+  for (const b of H.holderBodies(m, 75, 'kin', { post: 50, hold: 50 })) ST.project.elements.push(EL.normElement({ ...b, id: 'h-' + b.stock.piece, group: 'g', bench: m.bench }));
+  EL.applyHolders(); m.held.tilt = 1.5; m.tip = 1; EL.applyHolders();
+  const of = p => ST.project.elements.find(e => e.stock && e.stock.piece === p);
+  of('mount').colour = '#aa3300'; of('post').x += 3; EL.applyHolders();
+  const file = JSON.parse(JSON.stringify(EL.serialize())), { a, b, link } = there(file), held = link.elements.filter(e => e.stock);
+  assert.ok(held.length >= 4 && held.every(e => !e.mesh), 'no shapes in the link'); assert.ok(JSON.stringify(link).length < 6000, 'its size ' + JSON.stringify(link).length);
+  assert.equal(of('mount').colour, '#aa3300');
+  // (made again, a place may differ in its last digit, 1e-9 mm)
+  const near = x => JSON.parse(JSON.stringify(x, (k, v) => typeof v === 'number' ? +v.toFixed(6) + 0 : v));
+  assert.deepEqual(near(b), near(a));
+});
+test('the examples\u2019 links are a few thousand characters, mounts and all', async () => {
+  const zlib = await import('node:zlib');
+  for (const f of fs.readdirSync(DEMOS).filter(f => f.endsWith('.jekray'))) {
+    const { link } = there(JSON.parse(fs.readFileSync(new URL(f, DEMOS), 'utf8'))), n = Math.ceil(zlib.deflateRawSync(JSON.stringify(link)).length * 4 / 3);
+    assert.ok(n < 8000, f + ': ' + n);
+  }
+});

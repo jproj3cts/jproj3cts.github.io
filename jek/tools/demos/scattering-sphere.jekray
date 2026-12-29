@@ -26,7 +26,7 @@
       "id": "laser",
       "type": "source",
       "name": "1550 nm laser, 100 mW",
-      "x": -40,
+      "x": -60,
       "y": 0,
       "angle": 0,
       "bench": "b1",
@@ -40,7 +40,7 @@
       "pattern": "hex",
       "gauss": true,
       "w0": 7.5,
-      "z0": 0,
+      "z0": 20,
       "popN": 256,
       "popModel": "auto",
       "traceRays": true,
@@ -66,7 +66,8 @@
       "pshape": "sech2",
       "rep": 80,
       "gdd0": 0,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-laser"
     },
     {
       "id": "obj",
@@ -133,7 +134,7 @@
       "id": "qpd",
       "type": "detector",
       "name": "QPD",
-      "x": 40,
+      "x": 60,
       "y": 0,
       "angle": 180,
       "bench": "b1",
@@ -150,7 +151,8 @@
       "qpd": true,
       "gap": 0.1,
       "absorb": true,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-qpd"
     },
     {
       "id": "side",
@@ -186,6 +188,111 @@
       "demodPhase": 0,
       "absorb": true,
       "sweeps": {}
+    },
+    {
+      "id": "laser-mount",
+      "type": "stl",
+      "name": "1550 nm laser, 100 mW V-clamp",
+      "x": -90,
+      "y": 2.462992,
+      "angle": 0,
+      "group": "g-laser",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "laser-stud",
+      "type": "stl",
+      "name": "1550 nm laser, 100 mW clamp post",
+      "x": -90,
+      "y": 12.125985,
+      "angle": 0,
+      "group": "g-laser",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "stud"
+      }
+    },
+    {
+      "id": "laser-post",
+      "type": "stl",
+      "name": "1550 nm laser, 100 mW post",
+      "x": -89.999999,
+      "y": 0,
+      "angle": 0,
+      "group": "g-laser",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "laser-base",
+      "type": "stl",
+      "name": "1550 nm laser, 100 mW post holder",
+      "x": -90,
+      "y": 16.710001,
+      "angle": 0,
+      "group": "g-laser",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "laser-screw",
+      "type": "stl",
+      "name": "1550 nm laser, 100 mW thumbscrew",
+      "x": -90,
+      "y": 17.2,
+      "angle": 0,
+      "group": "g-laser",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "qpd-post",
+      "type": "stl",
+      "name": "QPD post",
+      "x": 70.7,
+      "y": 0,
+      "angle": 180,
+      "group": "g-qpd",
+      "bench": "b1",
+      "stock": {
+        "kind": "post",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "qpd-base",
+      "type": "stl",
+      "name": "QPD post holder",
+      "x": 70.7,
+      "y": -16.710001,
+      "angle": 180,
+      "group": "g-qpd",
+      "bench": "b1",
+      "stock": {
+        "kind": "post",
+        "style": "fixed",
+        "piece": "base"
+      }
     }
   ],
   "mods": [],

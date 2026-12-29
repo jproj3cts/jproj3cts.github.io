@@ -3,9 +3,9 @@
   "version": 1,
   "name": "Michelson interferometer",
   "view": {
-    "cx": 0,
-    "cy": 0,
-    "scale": 4.5
+    "cx": -10,
+    "cy": 5,
+    "scale": 3
   },
   "snap": 0,
   "maxBounces": 40,
@@ -17,7 +17,7 @@
       "id": "e0m6sulk",
       "type": "source",
       "name": "Laser",
-      "x": -60,
+      "x": -130,
       "y": 0,
       "angle": 0,
       "wavelength": 633,
@@ -38,7 +38,8 @@
       "lines": [],
       "rays": 3,
       "pattern": "hex",
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-e0m6sulk"
     },
     {
       "id": "e4j38p7s",
@@ -61,13 +62,14 @@
         "R": 0
       },
       "source": null,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-e4j38p7s"
     },
     {
       "id": "ewcv39ks",
       "type": "mirror",
       "name": "Moving mirror",
-      "x": 50,
+      "x": 90,
       "y": 0,
       "angle": 180,
       "length": 25,
@@ -77,59 +79,539 @@
       "R": null,
       "sweeps": {
         "x": {
-          "min": 50,
-          "max": 50.000633,
+          "min": 90,
+          "max": 90.000633,
           "freq": 0.2,
           "phase": 0,
           "wave": "sine"
         }
-      }
+      },
+      "group": "g-ewcv39ks"
     },
     {
       "id": "eifgt28u",
       "type": "mirror",
       "name": "Fixed mirror",
       "x": 0,
-      "y": 50,
+      "y": 90,
       "angle": -90,
       "length": 25,
       "reflect": 100,
       "offset": 0,
       "k": 0,
       "R": null,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-eifgt28u"
     },
     {
       "id": "er75ll60",
       "type": "screen",
       "name": "Output port",
       "x": 0,
-      "y": -45,
+      "y": -80,
       "angle": 90,
-      "length": 20,
+      "length": 25.4,
       "absorb": true,
       "R": null,
       "binWidth": 0,
       "binInterp": true,
       "mapScale": "lin",
       "mtfFreq": 50,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-er75ll60"
     },
     {
       "id": "elfv9mrr",
       "type": "screen",
       "name": "Input port",
-      "x": -30,
+      "x": -60,
       "y": 0,
       "angle": 0,
-      "length": 20,
+      "length": 25.4,
       "absorb": false,
       "R": null,
       "binWidth": 0,
       "binInterp": true,
       "mapScale": "lin",
       "mtfFreq": 50,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-elfv9mrr"
+    },
+    {
+      "id": "e0m6sulk-mount",
+      "type": "stl",
+      "name": "Laser V-clamp",
+      "x": -160,
+      "y": 1.699607,
+      "angle": 0,
+      "group": "g-e0m6sulk",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "e0m6sulk-stud",
+      "type": "stl",
+      "name": "Laser clamp post",
+      "x": -160,
+      "y": 7.799213,
+      "angle": 0,
+      "group": "g-e0m6sulk",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "stud"
+      }
+    },
+    {
+      "id": "e0m6sulk-post",
+      "type": "stl",
+      "name": "Laser post",
+      "x": -159.999999,
+      "y": 0,
+      "angle": 0,
+      "group": "g-e0m6sulk",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "e0m6sulk-base",
+      "type": "stl",
+      "name": "Laser post holder",
+      "x": -160,
+      "y": 16.710001,
+      "angle": 0,
+      "group": "g-e0m6sulk",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "e0m6sulk-screw",
+      "type": "stl",
+      "name": "Laser thumbscrew",
+      "x": -160,
+      "y": 17.2,
+      "angle": 0,
+      "group": "g-e0m6sulk",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "e4j38p7s-mount",
+      "type": "stl",
+      "name": "50/50 cube platform",
+      "x": 0,
+      "y": 0,
+      "angle": 0,
+      "group": "g-e4j38p7s",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "e4j38p7s-stud",
+      "type": "stl",
+      "name": "50/50 cube clamp post",
+      "x": 9.45,
+      "y": 9.45,
+      "angle": 0,
+      "group": "g-e4j38p7s",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "stud"
+      }
+    },
+    {
+      "id": "e4j38p7s-post",
+      "type": "stl",
+      "name": "50/50 cube post",
+      "x": 0,
+      "y": 0,
+      "angle": 0,
+      "group": "g-e4j38p7s",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "e4j38p7s-base",
+      "type": "stl",
+      "name": "50/50 cube post holder",
+      "x": 0,
+      "y": 16.710001,
+      "angle": 0,
+      "group": "g-e4j38p7s",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "e4j38p7s-screw",
+      "type": "stl",
+      "name": "50/50 cube thumbscrew",
+      "x": 0,
+      "y": 17.2,
+      "angle": 0,
+      "group": "g-e4j38p7s",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "ewcv39ks-front",
+      "type": "stl",
+      "name": "Moving mirror front plate",
+      "x": 95.124016,
+      "y": 0,
+      "angle": 180,
+      "group": "g-ewcv39ks",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "front"
+      }
+    },
+    {
+      "id": "ewcv39ks-mount",
+      "type": "stl",
+      "name": "Moving mirror mount",
+      "x": 105.493111,
+      "y": 0,
+      "angle": 180,
+      "group": "g-ewcv39ks",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "ewcv39ks-knobs",
+      "type": "stl",
+      "name": "Moving mirror tilt adjuster",
+      "x": 114.021654,
+      "y": -18.602363,
+      "angle": 180,
+      "group": "g-ewcv39ks",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "knobs"
+      }
+    },
+    {
+      "id": "ewcv39ks-knob2",
+      "type": "stl",
+      "name": "Moving mirror tip adjuster",
+      "x": 114.021654,
+      "y": 18.602363,
+      "angle": 180,
+      "group": "g-ewcv39ks",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "knob2"
+      }
+    },
+    {
+      "id": "ewcv39ks-post",
+      "type": "stl",
+      "name": "Moving mirror post",
+      "x": 106.73819,
+      "y": 0,
+      "angle": 180,
+      "group": "g-ewcv39ks",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "ewcv39ks-base",
+      "type": "stl",
+      "name": "Moving mirror post holder",
+      "x": 106.738189,
+      "y": -16.710001,
+      "angle": 180,
+      "group": "g-ewcv39ks",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "ewcv39ks-screw",
+      "type": "stl",
+      "name": "Moving mirror thumbscrew",
+      "x": 106.73819,
+      "y": -17.2,
+      "angle": 180,
+      "group": "g-ewcv39ks",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "eifgt28u-front",
+      "type": "stl",
+      "name": "Fixed mirror front plate",
+      "x": 0,
+      "y": 95.124016,
+      "angle": -90,
+      "group": "g-eifgt28u",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "front"
+      }
+    },
+    {
+      "id": "eifgt28u-mount",
+      "type": "stl",
+      "name": "Fixed mirror mount",
+      "x": 0,
+      "y": 105.493111,
+      "angle": -90,
+      "group": "g-eifgt28u",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "eifgt28u-knobs",
+      "type": "stl",
+      "name": "Fixed mirror tilt adjuster",
+      "x": 18.602363,
+      "y": 114.021654,
+      "angle": -90,
+      "group": "g-eifgt28u",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "knobs"
+      }
+    },
+    {
+      "id": "eifgt28u-knob2",
+      "type": "stl",
+      "name": "Fixed mirror tip adjuster",
+      "x": -18.602363,
+      "y": 114.021654,
+      "angle": -90,
+      "group": "g-eifgt28u",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "knob2"
+      }
+    },
+    {
+      "id": "eifgt28u-post",
+      "type": "stl",
+      "name": "Fixed mirror post",
+      "x": 0,
+      "y": 106.73819,
+      "angle": -90,
+      "group": "g-eifgt28u",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "eifgt28u-base",
+      "type": "stl",
+      "name": "Fixed mirror post holder",
+      "x": 16.710001,
+      "y": 106.738189,
+      "angle": -90,
+      "group": "g-eifgt28u",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "eifgt28u-screw",
+      "type": "stl",
+      "name": "Fixed mirror thumbscrew",
+      "x": 17.2,
+      "y": 106.73819,
+      "angle": -90,
+      "group": "g-eifgt28u",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "er75ll60-mount",
+      "type": "stl",
+      "name": "Output port plate holder",
+      "x": 0,
+      "y": -92.795,
+      "angle": 90,
+      "group": "g-er75ll60",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "er75ll60-knobs",
+      "type": "stl",
+      "name": "Output port clamp screw",
+      "x": 0,
+      "y": -106.254999,
+      "angle": 90,
+      "group": "g-er75ll60",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "knobs"
+      }
+    },
+    {
+      "id": "er75ll60-post",
+      "type": "stl",
+      "name": "Output port post",
+      "x": 0,
+      "y": -92.795,
+      "angle": 90,
+      "group": "g-er75ll60",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "er75ll60-base",
+      "type": "stl",
+      "name": "Output port post holder",
+      "x": -16.710001,
+      "y": -92.795,
+      "angle": 90,
+      "group": "g-er75ll60",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "er75ll60-screw",
+      "type": "stl",
+      "name": "Output port thumbscrew",
+      "x": -17.2,
+      "y": -92.795,
+      "angle": 90,
+      "group": "g-er75ll60",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "elfv9mrr-mount",
+      "type": "stl",
+      "name": "Input port plate holder",
+      "x": -72.795,
+      "y": 0,
+      "angle": 0,
+      "group": "g-elfv9mrr",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "elfv9mrr-knobs",
+      "type": "stl",
+      "name": "Input port clamp screw",
+      "x": -86.254999,
+      "y": 0,
+      "angle": 0,
+      "group": "g-elfv9mrr",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "knobs"
+      }
+    },
+    {
+      "id": "elfv9mrr-post",
+      "type": "stl",
+      "name": "Input port post",
+      "x": -72.795,
+      "y": 0,
+      "angle": 0,
+      "group": "g-elfv9mrr",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "elfv9mrr-base",
+      "type": "stl",
+      "name": "Input port post holder",
+      "x": -72.795,
+      "y": 16.710001,
+      "angle": 0,
+      "group": "g-elfv9mrr",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "elfv9mrr-screw",
+      "type": "stl",
+      "name": "Input port thumbscrew",
+      "x": -72.795,
+      "y": 17.2,
+      "angle": 0,
+      "group": "g-elfv9mrr",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "screw"
+      }
     }
   ]
 }

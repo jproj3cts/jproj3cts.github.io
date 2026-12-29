@@ -90,13 +90,13 @@ test('a stock holder is offered for round optics and blocks of glass, and is a r
   assert.equal(holderKind(byName('L1')), 'ring'); assert.equal(holderKind(byName('C1')), 'platform');
   assert.equal(holderKind(byName('S')), 'vee', 'a laser is a tube, held in a V-clamp'); assert.equal(holderKind(byName('Cy')), 'ring', 'a cylinder lens goes in a rotation mount');
   assert.deepEqual(holderPieces(byName('L1'), 75).map(p => p.piece), ['mount', 'post', 'base', 'screw']);
-  assert.deepEqual(holderPieces(byName('C1'), 75).map(p => p.piece), ['mount', 'post', 'base', 'screw']);
+  assert.deepEqual(holderPieces(byName('C1'), 75).map(p => p.piece), ['mount', 'stud', 'post', 'base', 'screw']);
   // the base sits on the breadboard (0), and nothing of the holder is below it
   for (const n of ['L1', 'C1']) { let lo = Infinity; for (const p of holderPieces(byName(n), 75)) for (let i = 2; i < p.T.length; i += 3) lo = Math.min(lo, p.T[i]); near(lo, -75, 1e-4, n + ' reaches the breadboard'); }
-  // a mirror's mount has its two adjusters as a piece of their own, steel beside the black plates
+  // a mirror's mount has its two adjusters as a piece of their own, black as the plates are (Thorlabs' KM100)
   run([{ type: 'mirror', name: 'M1', x: 0, y: 0, angle: 0, length: 25.4 }]);
   const MP = holderPieces(byName('M1'), 75);
-  assert.deepEqual(MP.map(p => p.piece), ['front', 'mount', 'knobs', 'knob2', 'post', 'base', 'screw']); assert.notEqual(MP[2].colour, MP[1].colour);
+  assert.deepEqual(MP.map(p => p.piece), ['front', 'mount', 'knobs', 'knob2', 'post', 'base', 'screw']); assert.deepEqual([2, 3, 6].map(i => MP[i].colour), Array(3).fill(MP[1].colour)); assert.notEqual(MP[4].colour, MP[1].colour);
   run([{ type: 'lens', name: 'L1', x: 0, y: 0, angle: 0, f: 100, diameter: 25.4 }]);
   // too low to stand on a post: the mount alone
   assert.deepEqual(holderPieces(byName('L1'), 28).map(p => p.piece), ['mount']);
@@ -178,10 +178,10 @@ test('a kinematic mount: a tip turns its knob by what the screw’s pitch gives,
   const { ADJ_PITCH, adjTravel, adjTurn } = HOLD;
   near(ADJ_PITCH, 0.3175, 1e-12, 'a 1/4"-80 screw');
   run([{ type: 'mirror', name: 'M1', x: 10, y: 5, angle: 30, length: 25.4 }]); stand('M1');
-  const K = kin('M1'), arm = Math.hypot(...kin('M1').k2.stock.adj), rest = { a1: K.k1.roll || 0, a2: K.k2.roll || 0, x1: K.k1.x, y1: K.k1.y, x2: K.k2.x, y2: K.k2.y, bx: K.base.x, by: K.base.y, ba: K.base.angle, px: K.post.x };
-  near(Math.hypot(...K.k1.stock.adj), 37.8, 1e-4, 'the tilt screw 37.8 mm from the ball'); near(arm, 37.8, 1e-4);
+  const K = kin('M1'), arm = -kin('M1').k2.stock.adj[2], rest = { a1: K.k1.roll || 0, a2: K.k2.roll || 0, x1: K.k1.x, y1: K.k1.y, x2: K.k2.x, y2: K.k2.y, bx: K.base.x, by: K.base.y, ba: K.base.angle, px: K.post.x };
+  near(Math.hypot(...K.k1.stock.adj), 37.8, 1e-4, 'the tilt screw 37.8 mm from the ball'); near(arm, -37.8, 1e-4, 'the tip screw as far above it, as on a KM100: tipped up, it is driven back');
   assert.ok(Math.abs(K.k1.stock.adj[1]) > 1 && !K.k1.stock.adj[2], 'the tilt adjuster level with the ball, beside it');
-  assert.ok(Math.abs(K.k2.stock.adj[2]) > 1 && !K.k2.stock.adj[1], 'the tip adjuster under it');
+  assert.ok(Math.abs(K.k2.stock.adj[2]) > 1 && !K.k2.stock.adj[1], 'the tip adjuster over it');
   K.o.tip = 1.5; TRACE.traceScene();
   const d = arm * Math.tan(1.5 * Math.PI / 180), turns = d / 0.3175;
   near(adjTravel(K.k2.stock.adj, false, { tip: 1.5 }), d, 1e-9, 'the screw driven in by the arm times the tangent of the tip');
@@ -189,9 +189,9 @@ test('a kinematic mount: a tip turns its knob by what the screw’s pitch gives,
   const u = [Math.cos(30 * Math.PI / 180), Math.sin(30 * Math.PI / 180)];
   near((K.k2.x - rest.x2) * u[0] + (K.k2.y - rest.y2) * u[1], d, 1e-6, 'the knob driven along the screw');
   const wrap = a => ((a % 360) + 540) % 360 - 180;
-  near(wrap((K.k2.roll || 0) - wrap(360 * turns)), 0, 1e-4, `the knob turned ${turns.toFixed(3)} turns (${(1.5 * Math.PI / 180 * 1000 / turns).toFixed(2)} mrad a turn)`);
+  near(wrap((K.k2.roll || 0) - wrap(360 * turns)), 0, 1e-4, `the knob turned ${turns.toFixed(3)} turns (${(1.5 * Math.PI / 180 * 1000 / Math.abs(turns)).toFixed(2)} mrad a turn)`);
   near(adjTurn(d), 360 * turns, 1e-9);
-  near(1.5 * Math.PI / 180 * 1000 / turns, 8.4, 0.05, 'about Thorlabs’ 8 mrad a turn');
+  near(1.5 * Math.PI / 180 * 1000 / Math.abs(turns), 8.4, 0.05, 'about Thorlabs’ 8 mrad a turn');
   assert.ok(!K.k1.roll, 'the tilt knob has not turned'); near(K.k1.x, rest.x1, 1e-9, 'nor moved'); near(K.k1.y, rest.y1, 1e-9);
   near(K.front.tip, 1.5, 1e-9, 'the front plate tips with the optic'); assert.ok(!K.mount.tip && !K.post.tip, 'the back plate and the post do not');
   near(K.base.x, rest.bx, 1e-9, 'and the base stays put'); near(K.base.y, rest.by, 1e-9);
@@ -209,7 +209,7 @@ test('a kinematic mount: a turn of the optic within 4 degrees is the mount’s t
   near(K.post.x, rest.px, 1e-9, 'and the post'); near(K.mount.angle, rest.ma, 1e-9, 'and the back plate');
   near(K.front.angle, 32.5, 1e-9, 'the front plate turns with the optic');
   near(K.mount.stock.pose.tilt, 2.5, 1e-9, 'the mount tilted 2.5 degrees');
-  const d = Math.hypot(...K.k1.stock.adj) * Math.tan(2.5 * Math.PI / 180), u = [Math.cos(30 * Math.PI / 180), Math.sin(30 * Math.PI / 180)], wrap = a => ((a % 360) + 540) % 360 - 180;
+  const d = -K.k1.stock.adj[1] * Math.tan(2.5 * Math.PI / 180), u = [Math.cos(30 * Math.PI / 180), Math.sin(30 * Math.PI / 180)], wrap = a => ((a % 360) + 540) % 360 - 180;
   near((K.k1.x - rest.x1) * u[0] + (K.k1.y - rest.y1) * u[1], d, 1e-6, 'the tilt knob driven by the arm times the tangent');
   near(wrap((K.k1.roll || 0) - wrap(360 * d / 0.3175)), 0, 1e-4, 'and turned by that over the pitch');
   assert.ok(!K.k2.roll, 'the tip knob has not turned');
@@ -237,14 +237,14 @@ test('a kinematic mount pivots on the ball at its corner: the optic’s middle s
   const { kinShift } = HOLD;
   run([{ type: 'mirror', name: 'M1', x: 0, y: 0, angle: 0, length: 25.4 }, { type: 'mirror', name: 'M2', x: 0, y: 100, angle: 0, length: 25.4 }]); stand('M1');
   const K = kin('M1'), P = K.mount.stock.pivot, M2 = byName('M2');
-  near(P[1], 18.9, 1e-4, 'the ball 18.9 mm across from the optic’s middle'); near(P[2], 18.9, 1e-4, 'and 18.9 mm above it'); assert.ok(P[0] < 0, 'behind its face');
-  // tipped: about the level line through the ball, so the middle (18.9 below the ball) swings forward and a little up
+  near(P[1], -18.9, 1e-4, 'the ball 18.9 mm across from the optic’s middle'); near(P[2], -18.9, 1e-4, 'and 18.9 mm below it, in the lower corner of the L, as on a KM100'); assert.ok(P[0] < 0, 'behind its face');
+  // tipped: about the level line through the ball, so the middle (18.9 above the ball) swings back and a little down
   K.o.tip = 3; M2.tip = 3; TRACE.traceScene();
   const t = 3 * Math.PI / 180, ex = [P[0] - (P[0] * Math.cos(t) - P[2] * Math.sin(t)), 0, P[2] - (P[0] * Math.sin(t) + P[2] * Math.cos(t))];
   assert.deepEqual(kinShift(P, { tip: 3 }).map(v => +v.toFixed(9)), ex.map(v => +v.toFixed(9)));
   near(K.o.x, ex[0], 1e-8, 'the middle moves along the beam'); near(K.o.y, 0, 1e-9); near(TRACE.zOf(K.o), 75 + ex[2], 1e-8, 'and in height');
   near(K.o.x, P[2] * Math.sin(t) + P[0] * (1 - Math.cos(t)), 1e-8, 'by the ball’s height times the sine of the tip, nearly: ' + K.o.x.toFixed(4) + ' mm');
-  assert.ok(K.o.x > 0.9 && K.o.x < 1.1, 'about a millimetre at 3 degrees');
+  assert.ok(K.o.x < -0.9 && K.o.x > -1.1, 'about a millimetre at 3 degrees');
   near(M2.x, 0, 1e-12, 'a bare optic tips about its own middle'); near(TRACE.zOf(M2), 75, 1e-12);
   // the point of the plate at the ball has not moved: the front plate's middle is as far from the ball as at rest
   const fp = [K.front.x, K.front.y, TRACE.zOf(K.front)], rest = [K.front.stock.ride, K.front.stock.side || 0, 75 + (K.front.stock.rise || 0)], ball = [P[0], P[1], 75 + P[2]];
@@ -338,17 +338,18 @@ test('every free-space part that is held in a mount has a stock holder: its piec
     [{ type: 'fibre', name: 'P', x: 0, y: 0, angle: 180 }, 'ring', ['kin', 'fixed'], ['front', 'mount', 'knobs', 'knob2', 'post', 'base', 'screw'], false],
     [{ type: 'mirror', name: 'P', x: 0, y: 0, angle: 135, steer: true, length: 10 }, 'post', ['fixed'], ['mount', 'post', 'base', 'screw'], false],
     [{ type: 'stop', name: 'P', x: 0, y: 0, angle: 0, aperture: 8 }, 'post', ['fixed'], ['post', 'base', 'screw'], true],
+    [{ type: 'block', name: 'P', x: 0, y: 0, angle: 0 }, 'post', ['fixed'], ['post', 'base', 'screw'], false],
     [{ type: 'detector', name: 'P', x: 0, y: 0, angle: 180 }, 'post', ['fixed'], ['post', 'base', 'screw'], false],
     [{ type: 'chopper', name: 'P', x: 0, y: 0, angle: 0 }, 'post', ['fixed'], ['mount', 'post', 'base', 'screw'], true],
     [{ type: 'screen', name: 'P', x: 0, y: 0, angle: 180, length: 30 }, 'plate', ['fixed'], ['mount', 'knobs', 'post', 'base', 'screw'], false],
-    [{ type: 'source', name: 'P', x: -100, y: 0, angle: 0, wavelength: 633, rays: 5, width: 2 }, 'vee', ['fixed', 'kin'], ['mount', 'post', 'base', 'screw'], true],
-    [{ type: 'cell', name: 'P', x: 0, y: 0, angle: 0 }, 'vee', ['fixed'], ['mount', 'post', 'base', 'screw'], true],
-    [{ type: 'faraday', name: 'P', x: 0, y: 0, angle: 0 }, 'vee', ['turn'], ['mount', 'post', 'base', 'screw'], true],
-    [{ type: 'isolator', name: 'P', x: 0, y: 0, angle: 0 }, 'vee', ['turn'], ['mount', 'post', 'base', 'screw'], true],
-    [{ type: 'aom', name: 'P', x: 0, y: 0, angle: 0 }, 'platform', ['kin', 'fixed'], ['front', 'mount', 'knobs', 'knob2', 'post', 'base', 'screw'], true],
-    [{ type: 'eom', name: 'P', x: 0, y: 0, angle: 0 }, 'platform', ['kin', 'fixed'], ['front', 'mount', 'knobs', 'knob2', 'post', 'base', 'screw'], true],
-    [{ type: 'cube', name: 'P', x: 0, y: 0, angle: 0 }, 'platform', ['fixed', 'kin'], ['mount', 'post', 'base', 'screw'], true],
-    [{ type: 'grating', name: 'P', x: 0, y: 0, angle: 0 }, 'platform', ['fixed', 'kin'], ['mount', 'post', 'base', 'screw'], null],
+    [{ type: 'source', name: 'P', x: -100, y: 0, angle: 0, wavelength: 633, rays: 5, width: 2 }, 'vee', ['fixed', 'kin'], ['mount', 'stud', 'post', 'base', 'screw'], true],
+    [{ type: 'cell', name: 'P', x: 0, y: 0, angle: 0 }, 'vee', ['fixed'], ['mount', 'stud', 'post', 'base', 'screw'], true],
+    [{ type: 'faraday', name: 'P', x: 0, y: 0, angle: 0 }, 'vee', ['turn'], ['mount', 'stud', 'post', 'base', 'screw'], true],
+    [{ type: 'isolator', name: 'P', x: 0, y: 0, angle: 0 }, 'vee', ['turn'], ['mount', 'stud', 'post', 'base', 'screw'], true],
+    [{ type: 'aom', name: 'P', x: 0, y: 0, angle: 0 }, 'platform', ['kin', 'fixed'], ['front', 'mount', 'knobs', 'knob2', 'stud', 'post', 'base', 'screw'], true],
+    [{ type: 'eom', name: 'P', x: 0, y: 0, angle: 0 }, 'platform', ['kin', 'fixed'], ['front', 'mount', 'knobs', 'knob2', 'stud', 'post', 'base', 'screw'], true],
+    [{ type: 'cube', name: 'P', x: 0, y: 0, angle: 0 }, 'platform', ['fixed', 'kin'], ['mount', 'stud', 'post', 'base', 'screw'], true],
+    [{ type: 'grating', name: 'P', x: 0, y: 0, angle: 0 }, 'platform', ['fixed', 'kin'], ['mount', 'stud', 'post', 'base', 'screw'], null],
   ];
   const hits = () => (TRACE.lastTrace.screens[byName('Scr').id] || []).length;
   for (const [part, kind, styles, pieces, through] of cases) {
@@ -374,9 +375,9 @@ test('every free-space part that is held in a mount has a stock holder: its piec
       if (through !== null) assert.equal(stopped.length, 0, what + ' ' + st + ': no light stops on the holder');
     }
   }
-  // none for a lamp, a spectrometer or an RF part
+  // a lamp stands on its socket and a spectrometer on a post
   run([{ type: 'source', name: 'La', x: 0, y: 0, angle: 0, lamp: true }, { type: 'spectrometer', name: 'Sp', x: 50, y: 0, angle: 180 }]);
-  assert.equal(holderKind(byName('La')), null); assert.equal(holderKind(byName('Sp')), null);
+  assert.equal(holderKind(byName('La')), 'post'); assert.equal(holderKind(byName('Sp')), 'post');
 });
 
 
@@ -644,4 +645,34 @@ test('RB-67: a stock holder’s piece suppressed stays suppressed, is not made a
   STATE.project.suppressed.push(Object.assign(JSON.parse(JSON.stringify(post)), { id: 'dup', suppressed: true }));
   TRACE.setLastTraceKey(null); TRACE.traceScene();
   assert.equal(kinds(), all, 'the double is gone'); assert.ok(STATE.project.elements.includes(post));
+});
+test('a wide beam through a mounted cube goes as it does through the cube alone: the platform under it takes nothing, nor cuts it into pieces', async () => {
+  const { holderBodies } = await import('../../src/core/holders.js'), { openBench } = await import('../../headless.mjs'), { serialize } = await import('../../src/state/elements.js'), ST = await import('../../src/state/project.js');
+  const bench = size => ({ format: 'jekray', version: 1, light: { rays: false, envelope: true, field: false }, elements: [
+    { type: 'source', id: 'S', name: 'S', x: -100, y: 0, angle: 0, wavelength: 1550, gauss: true, w0: size * 0.157, width: 2, rays: 1, power: 1 },
+    { type: 'cube', id: 'C', name: 'C', x: 0, y: 0, angle: 90, reflect: 10, size, group: 'g' },
+    { type: 'screen', id: 'D', name: 'D', x: 100, y: 0, angle: 180, length: 60 }, { type: 'screen', id: 'V', name: 'V', x: 0, y: -100, angle: 90, length: 60 }] });
+  for (const size of [12.7, 25.4]) {
+    const read = async d => { const B = await openBench(d); B.trace(); return ['D', 'V'].map(n => B.screen(n).power); };
+    const alone = await read(bench(size)), d = serialize();
+    d.elements.push(...holderBodies(ST.project.elements.find(e => e.id === 'C'), 75, 'fixed', {}).map(b => ({ ...b, group: 'g', bench: 'b1' })));
+    const held = await read(JSON.parse(JSON.stringify(d)));
+    held.forEach((v, i) => assert.ok(Math.abs(v / alone[i] - 1) < 1e-4, size + ' mm, ' + 'DV'[i] + ': ' + v + ' for ' + alone[i]));
+  }
+});
+
+test('a body clear of a beam is told from one in it without a map of it', async () => {
+  const { meshDepth, meshEncode, meshNear } = await import('../../src/core/stl.js');
+  run([body('mount', 0, 0, 20)]);
+  const el = byName('mount'), L = 30; el.mesh = meshEncode(Float32Array.from(cube), 'cube.stl'); el.tip = 12; el.roll = -8;
+  let clear = 0, met = 0;
+  for (let i = 0; i < 60; i++) {
+    const a = i * 0.7, up = 0.3 * Math.sin(i * 1.3), d = [Math.cos(a) * Math.cos(up), Math.sin(a) * Math.cos(up), Math.sin(up)], P = [8 * Math.sin(i * 2.1), 8 * Math.cos(i * 1.7), TRACE.zOf(el) + 8 * Math.sin(i * 0.9)];
+    // how near the axis the map of it has it, to a pixel
+    const D = meshDepth(el, P, d, L, 256); let r = Infinity;
+    if (D) for (let o = 0; o < D.Z.length; o++) if (D.Z[o] < Infinity) r = Math.min(r, Math.hypot((o % 256 + 0.5) * D.px - L, (Math.floor(o / 256) + 0.5) * D.px - L));
+    if (r > 1) { assert.equal(meshNear(el, P, d, r - 0.5), false, 'clear at ' + i); clear++; } else met++;
+    if (D) assert.equal(meshNear(el, P, d, r + 0.01), true, 'met at ' + i);
+  }
+  assert.ok(clear > 8 && met > 8, clear + ' clear, ' + met + ' met');
 });

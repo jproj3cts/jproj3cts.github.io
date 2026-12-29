@@ -13,7 +13,7 @@ export function faradayPanel(el) {
   const rows = h('div', { class: 'rt-rows' });
   if (iso) rows.append(param('Input polariser from p (°)', el, 'axis', { wide: true }), param('Extinction (dB)', el, 'extinction'));
   else rows.append(param('Rotation (°)', el, 'rotation'));
-  rows.append(param('Aperture (mm)', el, 'length'), param('Outer diameter (mm)', el, 'outer'));
+  rows.append(param('Aperture (mm)', el, 'length'), param('Outer diameter (mm)', el, 'outer'), param('Housing length (mm)', el, 'tube'));
   panel.append(rows);
   panel.append(h('p', { style: 'margin-top:0.6rem' }, iso
     ? 'A polariser, a 45° Faraday rotator and a second polariser at 45° to the first. Light going the way of the arrow passes; light coming back is turned a further 45° and stopped, as far as the extinction ratio allows. Its housing, from the aperture out to the outer diameter, stops the light that meets it.'

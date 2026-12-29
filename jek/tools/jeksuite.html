@@ -245,7 +245,7 @@
   .rt-v3dswitch button:first-child { border-right: 1px solid rgba(0,0,0,0.12); }
   .rt-v3dswitch button:last-child { border-bottom-right-radius: var(--jek-radius); }
   .rt-v3dswitch button:hover { background: var(--rt-surface); color: var(--jek-ink); }
-  .rt-v3dswitch button.on { background: var(--rt-surface); color: var(--jek-ink); box-shadow: inset 0 2px 0 var(--jek-orange); }
+  .rt-v3dswitch button.on { background: var(--rt-surface); color: var(--jek-ink); box-shadow: inset 0 2px 0 var(--jek-ink); }
   .rt-v3dswitch button:disabled { opacity: 0.45; cursor: not-allowed; }
 
   .rt-flyhint { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 7; max-width: calc(100% - 32px); font: 0.78rem/1.35 var(--jek-sans); color: rgba(255,255,255,0.9); background: rgba(10,13,16,0.6); padding: 4px 10px; border-radius: 4px; pointer-events: none; text-align: center; }
@@ -265,8 +265,8 @@
   }
   .rt-benchtabs button:first-child { border-bottom-left-radius: var(--jek-radius); }
   .rt-benchtabs button:hover { background: var(--rt-surface); color: var(--jek-ink); }
-  .rt-benchtabs button.on { background: var(--rt-surface); color: var(--jek-ink); box-shadow: inset 0 2px 0 var(--jek-orange); }
-  .rt-benchtabs button.dragging { transition: none; z-index: 2; position: relative; background: var(--rt-surface); color: var(--jek-ink); box-shadow: 0 2px 8px rgba(0,0,0,0.3), inset 0 2px 0 var(--jek-orange); cursor: grabbing; }
+  .rt-benchtabs button.on { background: var(--rt-surface); color: var(--jek-ink); box-shadow: inset 0 2px 0 var(--jek-ink); }
+  .rt-benchtabs button.dragging { transition: none; z-index: 2; position: relative; background: var(--rt-surface); color: var(--jek-ink); box-shadow: 0 2px 8px rgba(0,0,0,0.3), inset 0 2px 0 var(--jek-ink); cursor: grabbing; }
   .rt-benchtabs button .x { margin-left: 0.45rem; opacity: 0.5; }
   .rt-benchtabs button .x:hover { opacity: 1; color: var(--jek-red); }
   .rt-benchtabs input { cursor: text; width: 9rem; color: var(--jek-ink); background: var(--rt-surface); outline: none; box-shadow: inset 0 2px 0 var(--jek-cyan); }
@@ -959,8 +959,8 @@
 dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; margin: 0.6rem 0; }
 
 /* Get Pro, in the bar: for anyone without JEKrayPro; the plans and prices, signed in or not */
-.rt-btn.rt-getpro { color: var(--rt-on-orange); background: var(--jek-orange); border-color: var(--jek-orange); font-weight: 600; }
-.rt-btn.rt-getpro:hover { filter: brightness(1.08); }
+.rt-btn.rt-getpro { color: var(--jek-ink); background: transparent; border-color: var(--jek-ink-soft); font-weight: 600; }
+.rt-btn.rt-getpro:hover { background: var(--jek-well); border-color: var(--jek-ink); }
 .rt-btn.rt-getpro[hidden] { display: none; }
 
 /* signed out, nothing is kept: the sign beside the bar's Save (ui/pro.js keepSign), which opens the sign-in */
@@ -1508,7 +1508,6 @@ html, body { margin: 0; background: var(--jek-well); }
 /* reds, blues and the orange's words, dark or light enough to read (4.5 to 1) */
 :root { --rt-danger-ink: #b8243d; --rt-help-ink: #006075; }
 :root[data-rt-theme="dark"] { --rt-danger-ink: #f27a8d; --rt-help-ink: var(--jek-sky); }
-.space-home .rt-btn.rt-getpro { color: #1a1a1a; }
 .space-home .rt-toast.bad { color: var(--rt-danger-ink); }
 /* the account menu's circle: the initials in its middle, in the ink that goes on it */
 .rt-hmenu.rt-acctmenu .rt-accthead .rt-avatar { display: inline-grid; place-items: center; color: var(--rt-on-strong); }
@@ -2058,12 +2057,13 @@ function backMarks(now, first) {
 const PART_WORDS = {
   "*": {"trapRho":"Density|kg/m³","trapT":"Temperature|K","trapP":"Pressure|mbar","R":"Radius|mm","length":"Width|mm","decay":"Decay time|s","abH":"Object height|±mm","abAng":"Field angle|±°","abN":"Fields","abRays":"Rays per field","mtfFreq":"MTF quoted at|lp/mm","reflect":"Reflectance|%","transmit":"Passes through|%","material.n":"Index n","mmw.span":"Span (% of the frequency)","mmw.points":"Points","mount.width":"Flange width|mm","mount.thick":"Flange thickness|mm","mount.holes":"Bolt holes","mount.hole":"Hole diameter|mm","mmw.ghz":"Frequency|GHz","mmw.L":"Slant length|mm","mmw.cl":"Conversion loss|dB","mmw.rv":"Responsivity|V/W","mmw.nep":"NEP|pW/√Hz","mmw.vbw":"Video bandwidth|MHz","vmax":"Output limit|V","mmw.lo":"Local oscillator|GHz","mmw.ifbw":"IF bandwidth|MHz","mmw.tant":"Looks into|K","spin":"Spin|°","coh":"Coherence length|mm","bw":"Bandwidth|nm","held.post":"Post|°","held.tilt":"Tilt|°","held.base":"Base|°","x":"X|mm","y":"Y|mm","z":"Z|mm","lift":"Z|mm","angle":"Angle|°","tip":"Tip|°","roll":"Roll|°"},
   "aom": {"rf":"Drive|MHz","v":"Sound speed|m/s","eff":"Diffraction efficiency|%","length":"Diameter|mm","fm":"Drive|MHz","beta":"Depth β|rad","bias":"Bias|°","loss":"Insertion loss|dB"},
+  "block": {"length":"Width|mm","height":"Height|mm","depth":"Depth|mm"},
   "ccd": {"exposure":"Exposure|ms","seed":"Seed","nx":"Pixels across","pixH":"Pixel height|µm","ny":"Rows","pitch":"Pitch|µm","fill":"Fill factor|%","qe":"Quantum efficiency|%","fR":"Red centre|nm","fG":"Green centre|nm","fB":"Blue centre|nm","fW":"Filter width|nm","fT":"Filter peak|%","well":"Full well|e⁻","dark":"Dark current|e⁻/s","read":"Read noise|e⁻","bits":"Bit depth","gain":"Gain|e⁻/count","offset":"Offset|counts"},
   "cell": {"temp":"Temperature|°C","bField":"Field|G","cellLen":"Length|mm","length":"Diameter|mm"},
   "crystal": {"length":"Length|mm","axisAngle":"Optic axis from the normal|°","wedge":"Wedge angle|°","size":"Diameter|mm"},
   "cube": {"reflectS":"s reflected|%","reflectP":"p reflected|%","reflect":"Reflected|%","size":"Size|mm"},
   "detector": {"bandwidth":"Bandwidth|Hz","dark":"Dark|nA","ampNoise":"Noise|pA/√Hz","resp":"Responsivity|A/W","length":"Diameter|mm","areaH":"Height|mm","gap":"Gap|mm","gain":"Gain|V/A","vmax":"Output limit|V"},
-  "faraday": {"axis":"Input polariser from p|°","extinction":"Extinction|dB","rotation":"Rotation|°","length":"Aperture|mm","outer":"Outer diameter|mm"},
+  "faraday": {"axis":"Input polariser from p|°","extinction":"Extinction|dB","rotation":"Rotation|°","length":"Aperture|mm","outer":"Outer diameter|mm","tube":"Housing length|mm"},
   "fcomp": {"resp":"Responsivity|A/W","cmrr":"Common-mode rejection|dB","bandwidth":"Bandwidth|Hz","dark":"Dark|nA","gain":"Gain|V/A","ampNoise":"Noise|pA/√Hz","vmax":"Output limit|V","pdg":"Polarisation-dependent gain|dB","polAngle":"Angle from s|°","tau":"Duration|fs","rep":"Repetition rate|MHz","gdd0":"Chirp at the laser, GDD|fs²"},
   "fibre": {"core":"Core|µm","na":"NA","coll":"Collimating lens f|mm","length":"Diameter|mm"},
   "filter": {"edge":"Edge|nm","slope":"10–90%|nm","centre":"Centre|nm","fwhm":"FWHM|nm","od":"Optical density","tmax":"Peak T|%","length":"Diameter|mm","meshF0":"Centre|GHz","meshQ":"Q","meshG":"Period g|mm","meshLoss":"Loss|dB"},
@@ -2139,6 +2139,7 @@ const PART_NORMS = {
   "lens": {"diameter":25.4,"surfaces":[{"R":null,"k":0,"a2":0,"A":[],"semi":null,"hole":0,"coat":{"mode":"bare","R":4}},{"R":null,"k":0,"a2":0,"A":[],"semi":null,"hole":0,"coat":{"mode":"bare","R":4}}],"gaps":[3],"materials":[{"glass":"N-BK7","abs":0}]},
   "screen": {"length":25,"absorb":true,"R":null,"binWidth":0,"binInterp":true,"mapScale":"lin","vectorFocus":"auto","trap":"none","trapF":"avg","mtfFreq":50,"abSrc":"","abAng":2,"abH":1,"abN":7,"abRays":61},
   "stop": {"aperture":5,"outer":25.4,"shape":"round","sep":0.5,"pitch":0.2,"count":5,"offset":0,"height":0,"side":1},
+  "block": {"length":38,"height":19,"depth":22},
   "cube": {"size":12.7,"mode":"npbs","reflect":50,"reflectS":99,"reflectP":1,"material":{"glass":"N-BK7","abs":0},"coat":{"mode":"bare","R":4}},
   "prism": {"shape":"right","size":20,"thickness":5,"material":{"glass":"N-BK7","abs":0},"coat":{"mode":"bare","R":4}},
   "waveplate": {"length":25.4,"retard":0.25,"retardCustom":false,"axis":45},
@@ -2225,6 +2226,7 @@ const PART_ZEROS = {
   "lens": ["z"],
   "screen": ["z"],
   "stop": ["z"],
+  "block": ["z"],
   "cube": ["z"],
   "prism": ["z"],
   "waveplate": ["z"],

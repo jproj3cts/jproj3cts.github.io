@@ -4,9 +4,9 @@
   "name": "Axicon: a Bessel beam",
   "saved": "2026-09-27T00:02:04.339Z",
   "view": {
-    "cx": 150,
+    "cx": 115,
     "cy": 0,
-    "scale": 3
+    "scale": 2.4
   },
   "snap": 1,
   "maxBounces": 20,
@@ -19,9 +19,9 @@
       "id": "b1",
       "name": "Bench 1",
       "view": {
-        "cx": 150,
+        "cx": 115,
         "cy": 0,
-        "scale": 3
+        "scale": 2.4
       }
     }
   ],
@@ -31,7 +31,7 @@
       "id": "laser",
       "type": "source",
       "name": "Laser",
-      "x": -20,
+      "x": -70,
       "y": 0,
       "angle": 0,
       "bench": "b1",
@@ -64,7 +64,8 @@
       "pshape": "sech2",
       "rep": 80,
       "gdd0": 0,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-laser"
     },
     {
       "id": "ax",
@@ -74,7 +75,7 @@
       "y": 0,
       "angle": 0,
       "bench": "b1",
-      "diameter": 12.7,
+      "diameter": 25.4,
       "surfaces": [
         {
           "R": null,
@@ -111,7 +112,8 @@
           "abs": 0
         }
       ],
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-ax"
     },
     {
       "id": "s1",
@@ -139,7 +141,7 @@
       "y": 0,
       "angle": 180,
       "bench": "b1",
-      "length": 12,
+      "length": 25.4,
       "absorb": true,
       "R": null,
       "binWidth": 0,
@@ -147,7 +149,218 @@
       "mapScale": "lin",
       "vectorFocus": "auto",
       "mtfFreq": 50,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-s2"
+    },
+    {
+      "id": "laser-mount",
+      "type": "stl",
+      "name": "Laser V-clamp",
+      "x": -100,
+      "y": 1.699607,
+      "angle": 0,
+      "group": "g-laser",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "laser-stud",
+      "type": "stl",
+      "name": "Laser clamp post",
+      "x": -100,
+      "y": 7.799213,
+      "angle": 0,
+      "group": "g-laser",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "stud"
+      }
+    },
+    {
+      "id": "laser-post",
+      "type": "stl",
+      "name": "Laser post",
+      "x": -99.999999,
+      "y": 0,
+      "angle": 0,
+      "group": "g-laser",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "laser-base",
+      "type": "stl",
+      "name": "Laser post holder",
+      "x": -100,
+      "y": 16.710001,
+      "angle": 0,
+      "group": "g-laser",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "laser-screw",
+      "type": "stl",
+      "name": "Laser thumbscrew",
+      "x": -100,
+      "y": 17.2,
+      "angle": 0,
+      "group": "g-laser",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "ax-mount",
+      "type": "stl",
+      "name": "Axicon, 1° mount",
+      "x": -0.11084,
+      "y": 0,
+      "angle": 0,
+      "group": "g-ax",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "ax-post",
+      "type": "stl",
+      "name": "Axicon, 1° post",
+      "x": -0.11084,
+      "y": 0,
+      "angle": 0,
+      "group": "g-ax",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "ax-base",
+      "type": "stl",
+      "name": "Axicon, 1° post holder",
+      "x": -0.11084,
+      "y": 16.710001,
+      "angle": 0,
+      "group": "g-ax",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "ax-screw",
+      "type": "stl",
+      "name": "Axicon, 1° thumbscrew",
+      "x": -0.11084,
+      "y": 17.2,
+      "angle": 0,
+      "group": "g-ax",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "s2-mount",
+      "type": "stl",
+      "name": "Ring plate holder",
+      "x": 312.795,
+      "y": 0,
+      "angle": 180,
+      "group": "g-s2",
+      "bench": "b1",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "s2-knobs",
+      "type": "stl",
+      "name": "Ring clamp screw",
+      "x": 326.254999,
+      "y": 0,
+      "angle": 180,
+      "group": "g-s2",
+      "bench": "b1",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "knobs"
+      }
+    },
+    {
+      "id": "s2-post",
+      "type": "stl",
+      "name": "Ring post",
+      "x": 312.795,
+      "y": 0,
+      "angle": 180,
+      "group": "g-s2",
+      "bench": "b1",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "s2-base",
+      "type": "stl",
+      "name": "Ring post holder",
+      "x": 312.795,
+      "y": -16.710001,
+      "angle": 180,
+      "group": "g-s2",
+      "bench": "b1",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "s2-screw",
+      "type": "stl",
+      "name": "Ring thumbscrew",
+      "x": 312.795,
+      "y": -17.2,
+      "angle": 180,
+      "group": "g-s2",
+      "bench": "b1",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "screw"
+      }
     }
   ],
   "fibres": [],

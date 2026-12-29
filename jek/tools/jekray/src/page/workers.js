@@ -316,7 +316,7 @@ export function traceReply(d) {
    nothing to do: begun in the drag they took its first moved frame, and its light came a start-up later */
 let warming = false;
 function warmTracer() {
-  if (warming || TW.w || TW.failed || TEST_MODE || !WORKERS_OK || !(lightMs() > TRACE_ASYNC_MS) || typeof window.requestIdleCallback !== 'function') return;
+  if (warming || TW.w || TW.failed || TEST_MODE || !WORKERS_OK || !(lightMs() > TRACE_ASYNC_MS || bodiesOn()) || typeof window.requestIdleCallback !== 'function') return;
   warming = true;
   window.requestIdleCallback(() => { warming = false; if (!midDrag()) traceWorker(); }, { timeout: 2000 });
 }
@@ -430,7 +430,10 @@ export function traceWaits() {
   if (!(litMs() > asyncMs()) || !(midDrag() || traceAdoptable() && (TRACES.run ? !TRACES.run.cold : TRACES.edited || lightMs() > TRACE_HELD_MS && renderedPeriod() > 0))) return false;
   return !traceAtHand() && !!traceWorker();
 }
-const slowTrace = () => TW.away || lightMs() > TRACE_FULL_MS || project.elements.length >= TW.parts + TRACE_NEW_PARTS;
+// (an imported body: how long the last trace took says nothing of the next, where a beam now lands on one and its shadow is
+// to be worked out, some tens of ms for each of its planes)
+const bodiesOn = () => project.elements.some(e => e.type === 'stl' && e.mesh);
+const slowTrace = () => TW.away || lightMs() > TRACE_FULL_MS || project.elements.length >= TW.parts + TRACE_NEW_PARTS || bodiesOn();
 const fullOffloadAny = () => slowTrace() && traceAdoptable();
 const fullOffload = () => slowTrace() && !(project.fibres || []).length && !VSRC.size && project.elements.every(e => TW_FREE.has(e.type));
 /* Brings the trace up to date, or has it brought up to date in the background; true while

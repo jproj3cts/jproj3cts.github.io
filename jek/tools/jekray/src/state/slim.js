@@ -57,8 +57,12 @@ export function slimBench(d) {
   }
   out.format = FORMAT;
   out.view = { cx: +d.view.cx.toPrecision(8), cy: +d.view.cy.toPrecision(8), scale: +d.view.scale.toPrecision(6) };
-  if (multi) out.benches = d.benches.map(b => ({ id: b.id, name: b.name, view: b.view })); else { delete out.benches; delete out.tab; }
-  out.elements = d.elements.map(e => slimPart(e, multi));
+  if (multi) out.benches = d.benches.map(b => ({ id: b.id, name: b.name, view: b.view, ...(b.look ? { look: b.look } : {}) })); else { delete out.benches; delete out.tab; if (d.benches[0] && d.benches[0].look) out.look = d.benches[0].look; }
+  // (a stock holder's pieces without their shapes, some 20 kB each: they are made to their optic again as a bench opens,
+  // state/elements.js seatHolder, told by the key left out. One with no optic beside it, or one hidden from its holder, keeps its own)
+  const optics = new Set(d.elements.filter(e => e.type !== 'stl' && e.group && !e.suppressed).map(e => e.group + '|' + e.bench));
+  const made = e => e.type === 'stl' && e.stock && e.stock.key && e.group && !e.suppressed && optics.has(e.group + '|' + e.bench);
+  out.elements = d.elements.map(e => { const o = slimPart(e, multi); if (made(e)) { delete o.mesh; o.stock = { ...e.stock }; delete o.stock.key; } return o; });
   if (d.fibres.length) out.fibres = slimFibres(d.fibres, d.elements);
   // (the light model: only what differs from the one every bench starts with)
   const L = normLight(null, d.elements), light = Object.fromEntries(Object.entries(d.light).filter(([k, v]) => !sameJson(L[k], v)));

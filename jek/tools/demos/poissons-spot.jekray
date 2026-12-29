@@ -38,7 +38,8 @@
       "lines": [],
       "rays": 7,
       "pattern": "hex",
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-eb9uv1ab"
     },
     {
       "id": "eqlba0h0",
@@ -80,6 +81,147 @@
           "phase": 0,
           "wave": "sine"
         }
+      },
+      "group": "g-eodd1wzd"
+    },
+    {
+      "id": "eb9uv1ab-mount",
+      "type": "stl",
+      "name": "Laser V-clamp",
+      "x": -130,
+      "y": 2.135827,
+      "angle": 0,
+      "group": "g-eb9uv1ab",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "eb9uv1ab-stud",
+      "type": "stl",
+      "name": "Laser clamp post",
+      "x": -130,
+      "y": 10.271654,
+      "angle": 0,
+      "group": "g-eb9uv1ab",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "stud"
+      }
+    },
+    {
+      "id": "eb9uv1ab-post",
+      "type": "stl",
+      "name": "Laser post",
+      "x": -129.999999,
+      "y": 0,
+      "angle": 0,
+      "group": "g-eb9uv1ab",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "eb9uv1ab-base",
+      "type": "stl",
+      "name": "Laser post holder",
+      "x": -130,
+      "y": 16.710001,
+      "angle": 0,
+      "group": "g-eb9uv1ab",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "eb9uv1ab-screw",
+      "type": "stl",
+      "name": "Laser thumbscrew",
+      "x": -130,
+      "y": 17.2,
+      "angle": 0,
+      "group": "g-eb9uv1ab",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "eodd1wzd-mount",
+      "type": "stl",
+      "name": "Screen, 500 mm plate holder",
+      "x": 512.795,
+      "y": 0,
+      "angle": 180,
+      "group": "g-eodd1wzd",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "eodd1wzd-knobs",
+      "type": "stl",
+      "name": "Screen, 500 mm clamp screw",
+      "x": 526.254999,
+      "y": 0,
+      "angle": 180,
+      "group": "g-eodd1wzd",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "knobs"
+      }
+    },
+    {
+      "id": "eodd1wzd-post",
+      "type": "stl",
+      "name": "Screen, 500 mm post",
+      "x": 512.795,
+      "y": 0,
+      "angle": 180,
+      "group": "g-eodd1wzd",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "eodd1wzd-base",
+      "type": "stl",
+      "name": "Screen, 500 mm post holder",
+      "x": 512.795,
+      "y": -16.710001,
+      "angle": 180,
+      "group": "g-eodd1wzd",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "eodd1wzd-screw",
+      "type": "stl",
+      "name": "Screen, 500 mm thumbscrew",
+      "x": 512.795,
+      "y": -17.2,
+      "angle": 180,
+      "group": "g-eodd1wzd",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "screw"
       }
     }
   ],

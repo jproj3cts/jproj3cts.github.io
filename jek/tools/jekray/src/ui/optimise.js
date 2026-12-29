@@ -871,7 +871,7 @@ export function stopSweepsFor(el, prefix) {
 /* How fast the sweeps' clock has run against real time over the last second or two of play, 1 when it keeps up: steps
    that take longer to draw than they last hold it back (tick), and the dock says so. null until it has played that long */
 const pace = { t0: null, gone: 0, rate: null };
-export const sweepPace = () => playing.size ? pace.rate : null;
+export const sweepPace = () => playing.size && animLast !== null ? pace.rate : null;      // (none of the last play's, before this one's first frame)
 function paceStep(t, last, gone) {
   // (a fresh start, or back from another window or tab, where nothing was drawn)
   if (last === null || t - last > 5000 || pace.t0 === null) { pace.t0 = t; pace.gone = 0; if (last === null) pace.rate = null; return; }
@@ -894,6 +894,7 @@ function loopStepped(from, moved) {
 }
 export function tick(t) {
   if (!playing.size) { setAnimFrame(null); return; }
+  if (animLast === null) pace.rate = null;
   // (a sweep being recorded: the recording sets each step, io/video.js, and the clock waits for it)
   if (recHolds()) { pace.t0 = null; setAnimLast(t); setAnimFrame(requestAnimationFrame(tick)); return; }
   // (a long render held: nothing moves until the whole cycle is ready, the clock with it)

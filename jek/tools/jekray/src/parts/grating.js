@@ -7,7 +7,7 @@ export const GRATING = {
   type: 'grating', label: 'Grating',
   picker: [{ key: 'grating', short: 'Grating' }],
   keys: ['grating'],
-  make: (x, y) => ({ type: 'grating', name: nextName('Grating'), x, y, angle: 180, length: 25, lpmm: 600, blaze: 500 }),
+  make: (x, y) => ({ type: 'grating', name: nextName('Grating'), x, y, angle: 180, length: 25.4, lpmm: 600, blaze: 500 }),
   norm(e, base) {
     return Object.assign(base, {
       length: Math.max(0.1, num(e.length, 25)),

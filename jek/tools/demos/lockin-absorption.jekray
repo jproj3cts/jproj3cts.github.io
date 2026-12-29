@@ -4,16 +4,16 @@
   "name": "Lock-in absorption measurement",
   "notes": "A sample's transmission measured with a lock-in, the light square-wave modulated at 1 kHz. A signal generator drives the laser's power input with a 1 kHz square (0 to -1 V on a 100%/V input: the laser on, then off), and its sync output, through a node, gives both lock-ins their reference. A 50:50 cube splits the beam: one half crosses the sample (an OD 0.5 filter here) to the sample detector, the other goes straight to the reference detector. Each lock-in reads only what is modulated at 1 kHz, so steady light and the detectors' offsets drop out, and the noise is only what lies within its 1.25 Hz equivalent bandwidth. The sample's transmission is the ratio of the two R readings: 10^-0.5 = 0.316 for OD 0.5. Change the sample's OD, or sweep it, and watch the ratio follow; the scope shows the chopped detector signal against the sync.",
   "view": {
-    "cx": 149.4,
-    "cy": 237.2,
-    "scale": 0.48
+    "cx": 80,
+    "cy": 90,
+    "scale": 1
   },
   "elements": [
     {
       "id": "laser",
       "type": "source",
       "name": "Laser, 633 nm",
-      "x": 0,
+      "x": -80,
       "y": 0,
       "angle": 0,
       "wavelength": 633,
@@ -23,67 +23,73 @@
       "rays": 1,
       "width": 1,
       "modk": 100,
-      "ext": true
+      "ext": true,
+      "group": "g-laser"
     },
     {
       "id": "bs",
       "type": "cube",
       "name": "50:50 cube",
-      "x": 40,
+      "x": 30,
       "y": 0,
       "angle": 0,
-      "size": 12.7,
-      "reflect": 50
+      "size": 25.4,
+      "reflect": 50,
+      "group": "g-bs"
     },
     {
       "id": "sample",
       "type": "filter",
       "name": "Sample (OD 0.5)",
-      "x": 80,
+      "x": 95,
       "y": 0,
       "angle": 0,
-      "length": 12.7,
+      "length": 25.4,
       "ftype": "nd",
-      "od": 0.5
+      "od": 0.5,
+      "group": "g-sample"
     },
     {
       "id": "pds",
       "type": "detector",
       "name": "Sample detector",
-      "x": 120,
+      "x": 165,
       "y": 0,
       "angle": 180,
-      "gain": 5000
+      "gain": 5000,
+      "group": "g-pds"
     },
     {
       "id": "pdr",
       "type": "detector",
       "name": "Reference detector",
-      "x": 40,
-      "y": 45,
+      "x": 30,
+      "y": 75,
       "angle": 270,
-      "gain": 5000
+      "gain": 5000,
+      "group": "g-pdr"
     },
     {
       "id": "gen",
       "type": "elec",
       "kind": "sig",
       "name": "1 kHz square",
-      "x": -523,
-      "y": -115,
+      "x": -120,
+      "y": -110,
       "angle": 0,
       "wave": "square",
       "f": 1000,
       "amp": 0.5,
-      "offset": -0.5
+      "offset": -0.5,
+      "compact": true
     },
     {
       "id": "node",
       "type": "elec",
       "kind": "node",
       "name": "Sync",
-      "x": 177,
-      "y": -115,
+      "x": 20,
+      "y": -120,
       "angle": 0
     },
     {
@@ -91,8 +97,8 @@
       "type": "elec",
       "kind": "lockin",
       "name": "Lock-in, sample",
-      "x": 406.2,
-      "y": 57.3,
+      "x": 300,
+      "y": 270,
       "angle": 0,
       "tau": 0.1,
       "slope": 2
@@ -102,8 +108,8 @@
       "type": "elec",
       "kind": "lockin",
       "name": "Lock-in, reference",
-      "x": 736.9,
-      "y": 572.5,
+      "x": -150,
+      "y": 270,
       "angle": 0,
       "tau": 0.1,
       "slope": 2
@@ -113,10 +119,263 @@
       "type": "elec",
       "kind": "scope",
       "name": "Scope",
-      "x": 660.2,
-      "y": -278.1,
+      "x": 270,
+      "y": -120,
       "angle": 0,
-      "span": 0.003
+      "span": 0.003,
+      "compact": true
+    },
+    {
+      "id": "laser-mount",
+      "type": "stl",
+      "name": "Laser, 633 nm V-clamp",
+      "x": -110,
+      "y": 1.699607,
+      "angle": 0,
+      "group": "g-laser",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "laser-stud",
+      "type": "stl",
+      "name": "Laser, 633 nm clamp post",
+      "x": -110,
+      "y": 7.799213,
+      "angle": 0,
+      "group": "g-laser",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "stud"
+      }
+    },
+    {
+      "id": "laser-post",
+      "type": "stl",
+      "name": "Laser, 633 nm post",
+      "x": -109.999999,
+      "y": 0,
+      "angle": 0,
+      "group": "g-laser",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "laser-base",
+      "type": "stl",
+      "name": "Laser, 633 nm post holder",
+      "x": -110,
+      "y": 16.710001,
+      "angle": 0,
+      "group": "g-laser",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "laser-screw",
+      "type": "stl",
+      "name": "Laser, 633 nm thumbscrew",
+      "x": -110,
+      "y": 17.2,
+      "angle": 0,
+      "group": "g-laser",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "bs-mount",
+      "type": "stl",
+      "name": "50:50 cube platform",
+      "x": 30,
+      "y": 0,
+      "angle": 0,
+      "group": "g-bs",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "bs-stud",
+      "type": "stl",
+      "name": "50:50 cube clamp post",
+      "x": 46.699999,
+      "y": 16.699999,
+      "angle": 0,
+      "group": "g-bs",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "stud"
+      }
+    },
+    {
+      "id": "bs-post",
+      "type": "stl",
+      "name": "50:50 cube post",
+      "x": 30,
+      "y": 0,
+      "angle": 0,
+      "group": "g-bs",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "bs-base",
+      "type": "stl",
+      "name": "50:50 cube post holder",
+      "x": 30,
+      "y": 16.710001,
+      "angle": 0,
+      "group": "g-bs",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "bs-screw",
+      "type": "stl",
+      "name": "50:50 cube thumbscrew",
+      "x": 30,
+      "y": 17.2,
+      "angle": 0,
+      "group": "g-bs",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "sample-mount",
+      "type": "stl",
+      "name": "Sample (OD 0.5) mount",
+      "x": 95,
+      "y": 0,
+      "angle": 0,
+      "group": "g-sample",
+      "stock": {
+        "kind": "ring",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "sample-post",
+      "type": "stl",
+      "name": "Sample (OD 0.5) post",
+      "x": 95,
+      "y": 0,
+      "angle": 0,
+      "group": "g-sample",
+      "stock": {
+        "kind": "ring",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "sample-base",
+      "type": "stl",
+      "name": "Sample (OD 0.5) post holder",
+      "x": 95,
+      "y": 16.710001,
+      "angle": 0,
+      "group": "g-sample",
+      "stock": {
+        "kind": "ring",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "sample-screw",
+      "type": "stl",
+      "name": "Sample (OD 0.5) thumbscrew",
+      "x": 95,
+      "y": 17.2,
+      "angle": 0,
+      "group": "g-sample",
+      "stock": {
+        "kind": "ring",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "pds-post",
+      "type": "stl",
+      "name": "Sample detector post",
+      "x": 175.7,
+      "y": 0,
+      "angle": 180,
+      "group": "g-pds",
+      "stock": {
+        "kind": "post",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "pds-base",
+      "type": "stl",
+      "name": "Sample detector post holder",
+      "x": 175.7,
+      "y": -16.710001,
+      "angle": 180,
+      "group": "g-pds",
+      "stock": {
+        "kind": "post",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "pdr-post",
+      "type": "stl",
+      "name": "Reference detector post",
+      "x": 30,
+      "y": 85.7,
+      "angle": 270,
+      "group": "g-pdr",
+      "stock": {
+        "kind": "post",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "pdr-base",
+      "type": "stl",
+      "name": "Reference detector post holder",
+      "x": 46.710001,
+      "y": 85.7,
+      "angle": 270,
+      "group": "g-pdr",
+      "stock": {
+        "kind": "post",
+        "style": "fixed",
+        "piece": "base"
+      }
     }
   ],
   "fibres": [

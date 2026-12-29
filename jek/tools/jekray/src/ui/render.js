@@ -1,3 +1,4 @@
+import { settleLeft } from './motion.js';
 import { hooks } from '../core/hooks.js';
 import { BEAM_Z } from '../core/constants.js';
 import { clamp } from '../../../shared/core/limits.js';
@@ -27,7 +28,9 @@ import { mirrorSolid, partSolids } from '../core/part-solids.js';
 import { drawHalf, drawToolOverlay, labelBoxes, partsLocked, textEdit } from './drawings.js';
 import { drag, guides } from './pointer.js';
 import { SPLIT_P, fcDepth, fcFit, fcH, fcLen, netPower, pkey, portName, portWorld, portsOf, portsOfOptic, thruPartner } from '../engines/fibre.js';
-import { netAccent } from '../core/net-size.js';
+import { holderKey, holderPieces } from '../core/holders.js';
+import { netAccent, netFull } from '../core/net-size.js';
+import { cableFoot, cableHits, cableMinds, cableNodes, cableOver, cableRound } from '../core/cable-route.js';
 import { PIC } from '../engines/pic.js';
 import { ELEC } from '../engines/elec.js';
 import { V3D } from './view3d.js';
@@ -97,7 +100,8 @@ function besidePanel(el) {
 /* the Sweeps dock about to open under the bench, or to grow (ui/sweeps-window.js): once the bench has given up the room,
    those of these parts that were in sight and are now under the dock are brought back by the least that shows them,
    smaller only where what is left of the bench cannot hold them at their size; while a sweep plays, nothing moves.
-   'closing': the dock giving the room back, the bench moved or made smaller for it is as it was, if it was left so */
+   'closing': the dock giving the room back, the bench moved or made smaller for it is as it was, if it was left so; 'back':
+   the same, but a bench opened with the dock out is not fitted again */
 let aboveIds = null, dockView = null;                            // { v, was, now }: the view before it was made smaller, and since
 export function showAboveDock(ids) { aboveIds = ids; }
 const viewAt = v => ({ cx: v.cx, cy: v.cy, scale: v.scale }), sameView = (a, b) => a.cx === b.cx && a.cy === b.cy && a.scale === b.scale;
@@ -163,7 +167,7 @@ export function resize() {
   if (v && v !== benchMidView && project !== benchMidOf && r.width < W && Math.abs(benchMid - shutMid()) < 1) benchMidView = v;
   const smaller = dockView && dockView.v === v && ['cx', 'cy', 'scale'].every(k => dockView.now[k] === v[k]) ? dockView : dockView = null;
   const under = Array.isArray(aboveIds) && !V3D.active() && r.height < H && v === benchMidView ? aboveIds.map(getEl).filter(e => e && onTab(e) && sx(e.x) >= 0 && sx(e.x) <= W && sy(e.y) >= 0 && sy(e.y) <= H) : [];
-  const closing = aboveIds === 'closing';
+  const closing = aboveIds === 'closing' || aboveIds === 'back', refit = aboveIds === 'closing';
   if (openFit && !(openFit.v === v && sameView(openFit.now, v))) openFit = null;
   aboveIds = null;
   const beside = besideId && !V3D.active() ? besideId.map(getEl).filter(e => e && onTab(e)) : [], several = beside.length > 1 && r.width < W && v === benchMidView && beside.length === selection().length ? beside.filter(e => sx(e.x) >= 0 && sx(e.x) <= W) : [];
@@ -188,7 +192,7 @@ export function resize() {
   else if (several.length) besideSeveral(several);
   aboveDock(under, true);
   if (dockView) dockView.now = viewAt(v);
-  if (openFit) { if (closing) fitView(); if (document.getElementById('sweepsDock').hidden) openFit = null; else openFit.now = viewAt(v); }
+  if (openFit) { if (refit) fitView(); if (document.getElementById('sweepsDock').hidden) openFit = null; else openFit.now = viewAt(v); }
   // a window narrowed until none of the bench's parts is left in it (a wide window made a phone's width): the bench is
   // fitted to what there is now, and on a phone the part chosen is brought out from under its sheet
   if (was > 0 && W > 0 && W < was && v) {
@@ -1269,6 +1273,7 @@ export function halfSize(el) {
   if (el.type === 'lens') return el.diameter / 2;
   if (el.type === 'source') return srcBody(el).hw;
   if (el.type === 'stop') return el.outer / 2;
+  if (el.type === 'block') return Math.hypot(el.length / 2 + 3, el.depth / 2 + 1.5);
   if (el.type === 'waveplate' || el.type === 'polariser') return el.length / 2;
   if (el.type === 'cube') return el.size / Math.SQRT2;
   if (el.type === 'prism') return el.shape === 'window' ? Math.hypot(el.size, el.thickness) / 2 : el.shape === 'dove' ? el.size * DOVE_RATIO / 2 : el.size * 0.72;
@@ -1711,7 +1716,7 @@ export function render() {
 export const benchHidden = e => hooks.boxHidden(e) || (!!e.hide3d && !(e.id === selectedId || extraSel.has(e.id)));
 function renderAll(stale) {
   drawBench();
-  const order = { lens: 0, prism: 0, cube: 0, crystal: 0, mirror: 1, grating: 1, screen: 2, stop: 2, waveplate: 2, polariser: 2,
+  const order = { lens: 0, prism: 0, cube: 0, crystal: 0, mirror: 1, grating: 1, screen: 2, stop: 2, block: 2, waveplate: 2, polariser: 2,
     mask: 2, fibre: 2, detector: 2, ccd: 2, faraday: 2, isolator: 2, filter: 2, gain: 2, cell: 1, nlc: 1, link: 2, fcomp: 2, pic: 2, aom: 2, eom: 2, chopper: 2, elec: 2, source: 3, stl: -1, draw: 0, particle: 2 };
   // (imported bodies first, the lowest of them first: a mount under the optic it holds, a post under the mount on it)
   const tops = new Map(), top = e => { if (!tops.has(e)) tops.set(e, bodyTop(e, zOf(e))); return tops.get(e); };
@@ -2069,7 +2074,7 @@ function boxRenderPort(el, i) { return hooks.boxPort(el, i) || portWorld(el, i);
    routes do not hang on how the 2D bench happens to be zoomed (unset when a bench opens straight in 3D). */
 // a node's handle as an offset: one left out, or set to null (a script writing a path), is none
 const hnd = v => Array.isArray(v) && v.length === 2 && isFinite(v[0]) && isFinite(v[1]) ? v : [0, 0];
-export function fibreSegs(F, endB, minHandle) {
+function plainSegs(F, endB, minHandle) {
   const A = getEl(F.a[0]);
   if (!A) return null;
   const viewPort = boxRenderPort;                     // (a covered box's port is on its side, in 2D and in 3D)
@@ -2091,6 +2096,92 @@ export function fibreSegs(F, endB, minHandle) {
     segs.push([P[i], c1, c2, P[i + 1]]);
   }
   return segs;
+}
+/* The route shown, in 2D and 3D: that curve, or, where nobody has set the way by hand (no node, no end pulled, not square)
+   and the curve would run through a part, a mount, a post or its base, a way round them (core/cable-route.js; today's
+   curve where there is none). The way round is worked out from the curve as the 3D view makes it, whatever the zoom, so
+   both views show one route. */
+export const FIBRE_HANDLE_3D = 6;               // mm: a route's own handles at their shortest in 3D, whatever the 2D zoom
+export function fibreSegs(F, endB, minHandle) {
+  const segs = plainSegs(F, endB, minHandle);
+  if (!segs || endB || !routedAlone(F)) return segs;
+  const base = minHandle === FIBRE_HANDLE_3D ? segs : plainSegs(F, null, FIBRE_HANDLE_3D), round = wayRound(F, base);
+  if (round) return round;
+  // (clear in 3D, but its longer handles on a bench zoomed out swing it through a part: the 3D view's curve then)
+  return round === false && base !== segs && cableHits(segs, partsFeet(getEl(F.a[0]).bench).feet).length ? base : segs;
+}
+const routedAlone = F => !F.wg && F.route !== 'square' && !(F.path && F.path.length) && F.ta == null && F.tb == null;
+/* a route's way round the parts (segments), null when it needs one and there is none, false when its own curve is clear:
+   kept until an end or a part it passes moves */
+const waysKept = new WeakMap();
+export let waysMade = 0;                        // (the tests: how many were looked for)
+function wayRound(F, base) {
+  const A = getEl(F.a[0]), B = getEl(F.b[0]), P = partsFeet(A.bench), last = base[base.length - 1];
+  const n = Math.max(0, (project.fibres || []).indexOf(F)) % 4, lead = [plugLead(F, A), plugLead(F, B)], k = [n, ...lead, ...base[0][0], ...base[0][1], ...last[2], ...last[3]].join(), w = waysKept.get(F);
+  if (w && w.k === k && w.v === P.v) { w.at = settledWays; return w.way; }
+  let way = false, by = null, minds = '';
+  if (cableHits(base, P.feet).length) {
+    // (parts have moved, but none it passes)
+    if (w && w.k === k && w.way) {
+      if (cableMinds(w.way, P.feet, w.by) === w.minds) { w.v = P.v; w.at = settledWays; return w.way; }
+      // (one it passes is on the move, dragged or swept, but not into it: laid afresh once things are still)
+      if (!exporting && w.at === settledWays && !cableHits(w.way, P.feet).length) { if (w.seen !== P.v) { w.seen = P.v; settleSoon(); } return w.way; }
+    }
+    waysMade++;
+    way = cableRound(boxRenderPort(A, F.a[1]), boxRenderPort(B, F.b[1]), P.feet, { lead, wide: 2.5 * n });
+    if (way) { by = new Set([...way.past].map(o => o.k)); minds = cableMinds(way, P.feet, by); }
+  }
+  waysKept.set(F, { k, v: P.v, way, by, minds, at: settledWays });
+  return way;
+}
+let settledWays = 0, settleT = 0;
+function settleSoon() { clearTimeout(settleT); settleT = setTimeout(() => { settledWays++; requestRender(); }, 250); }
+/* how far a cable runs straight out of a port before it may bend: a BNC plug's length and a little, or a boot's */
+const plugLead = (F, el) => F.wire && (el.type === 'detector' || el.type === 'source' || ((netFull(el) || {}).style === 'case' && !el.compact) || (el.kind === 'daq' && !el.compact)) ? 33 : 10;
+/* the footprints a tab's cables go round: every part and body shown, a covered box as one. Worked out once for whatever is
+   drawn in one go; v changes when one of them has moved (by a quarter of a millimetre or a tenth of a degree) */
+const FEET = new Map();
+function partsFeet(tab) {
+  let K = FEET.get(tab);
+  if (K && K.now) return K;
+  const feet = [], on = project.elements.filter(e => e.bench === tab && !e.hide3d && !hooks.boxHidden(e));
+  for (const e of on) {
+    if (e.type === 'draw' || e.type === 'link' || e.type === 'pic' || (e.type === 'elec' && e.kind === 'node') || (e.type === 'source' && e.body === 'none')) continue;
+    const o = cableFoot(bodyOutline(e), Math.round(e.x * 4) / 4, Math.round(e.y * 4) / 4, Math.round((e.angle || 0) * 10) / 10 * deg);
+    // (a body others stand on, a breadboard or a table, is no obstacle)
+    if (o && !(e.type === 'stl' && !e.stock && on.filter(q => q !== e && (!e.group || q.group !== e.group) && cableOver(o, [q.x, q.y])).length > 1)) feet.push(o);
+    const own = o && ownBase(e); if (own) feet.push(cableFoot(own, Math.round(e.x * 4) / 4, Math.round(e.y * 4) / 4, Math.round((e.angle || 0) * 10) / 10 * deg));
+  }
+  for (const b of tab === project.tab ? hooks.boxFrames() : []) if (b.covered) feet.push(cableFoot(b.corners.map(q => [q.x, q.y]), 0, 0, 0));
+  for (const o of feet) o.k = [o.x, o.y, o.c, o.s, o.hx, o.hy].map(v => v.toFixed(3)).join();
+  const sig = feet.map(o => o.k).join(';');
+  if (!K || K.sig !== sig) FEET.set(tab, K = { sig, v: K ? K.v + 1 : 0, feet });
+  K.now = true; queueMicrotask(() => { K.now = false; });
+  return K;
+}
+/* the base a detector stands on in 3D when it has no holder of its own: its outline from above, in the detector's frame */
+const OWN_BASES = new Map();
+function ownBase(e) {
+  if (e.type !== 'detector' || (e.mmw && !e.mmw.part) || e.tip || e.roll || holderOf(e)) return null;
+  const opts = { imperial: project.hardware === 'imperial' }, k = holderKey(e, zOf(e), 'post', opts);
+  if (!OWN_BASES.has(k)) {
+    if (OWN_BASES.size > 60) OWN_BASES.clear();
+    let P = null; try { P = holderPieces(e, zOf(e), 'post', opts); } catch (err) { P = null; }
+    const T = ((P || []).find(p => p.piece === 'base') || {}).T, q = [];
+    if (T) for (let i = 0; i < T.length; i += 3) q.push([T[i], T[i + 1]]);
+    const f = q.length ? cableFoot(q, 0, 0, 0) : null;
+    OWN_BASES.set(k, f && [[f.x - f.hx, f.y - f.hy], [f.x + f.hx, f.y + f.hy]]);
+  }
+  return OWN_BASES.get(k);
+}
+/* for the 3D view: the footprints its reels of fibre keep off */
+export const cableFeet = tab => partsFeet(tab).feet;
+/* for the 3D view: changes when the parts its cables go round have */
+export const cableFeetKey = tab => (project.fibres || []).length ? partsFeet(tab).v + '.' + settledWays : 0;
+/* a route laid round the parts taken up by hand: its bends made nodes, so it can be pulled about from where it is */
+function takeRoute(F) {
+  const way = routedAlone(F) && wayRound(F, plainSegs(F, null, FIBRE_HANDLE_3D));
+  if (way) Object.assign(F, cableNodes(way));
 }
 /* Square routing (a fibre, wire or waveguide with route 'square', laid as in a schematic program): a
    short straight stub out of each port along its direction, then only horizontal and vertical runs
@@ -2183,6 +2274,7 @@ export function fibreNearest(F, px, py) {
    split there (de Casteljau), the neighbours' handles shortened to match */
 export function fibreSplit(F, k, t) {
   const segs = fibreSegs(F), [P0, P1, P2, P3] = segs[k];
+  takeRoute(F);
   if (F.route === 'square') {                    // a corner put in where it was taken
     const M = bez(segs[k], t), i = segs[k].span;
     F.path = F.path || [];
@@ -2222,6 +2314,7 @@ export function fibreGrip(F, px, py) {
 }
 /* moving a grip to a point on the bench; free (Shift) lets a node's two handles part */
 export function moveGrip(F, g, X, Y, free) {
+  if (g.type === 'ta' || g.type === 'tb') takeRoute(F);
   const nodes = F.path || [];
   if (g.type === 'node') { nodes[g.i].x = X; nodes[g.i].y = Y; return; }
   if (g.type === 'h1' || g.type === 'h2') {
@@ -2540,6 +2633,14 @@ function drawLines(el) {
   try { tinted(partsBw() ? BW_LINE : el.lineColour || (oneInk(el) ? benchInk() : ''), '', sel ? selInk() : null, () => drawBody(el)); } finally { linesOnly = false; tintBars = false; }
 }
 export function draw(el) {
+  const up = exporting || linesOnly ? 0 : settleLeft(el.id);
+  if (!up) { drawStill(el); return; }
+  // (a part just put down: a little larger and above its place, coming to it)
+  const x = sx(el.x), y = sy(el.y);
+  ctx.save(); ctx.translate(x, y - 12 * up); ctx.scale(1 + 0.06 * up, 1 + 0.06 * up); ctx.translate(-x, -y);
+  try { drawStill(el); } finally { ctx.restore(); requestRender(); }
+}
+function drawStill(el) {
   if (partsBw() && el.type !== 'draw') { tinted(BW_LINE, BW_FILL, null, () => { drawBody(el); if (el.type !== 'fcomp') ELEC_UI.drawExtras(el); }); return; }
   if ((el.lineColour || el.fillColour) && el.type !== 'draw') tinted(el.lineColour || (oneInk(el) ? benchInk() : ''), el.fillColour, el.id === selectedId || extraSel.has(el.id) ? selInk() : null, () => drawBody(el));
   else if (oneInk(el)) { tintBars = true; try { tinted(benchInk(), '', el.id === selectedId || extraSel.has(el.id) ? selInk() : null, () => drawBody(el)); } finally { tintBars = false; } }
@@ -2553,11 +2654,12 @@ export function draw(el) {
 function benchShadow(c, d) { c.shadowColor = lightLayer ? 'rgba(60,45,20,0.22)' : 'rgba(0,0,0,0.5)'; c.shadowBlur = 2.2 * d; c.shadowOffsetX = 0.6 * d; c.shadowOffsetY = d; }
 export function paintTopView(f, tv, sc, o) {
   const [ox, oy] = toWorld(f, 0, 0), [ax, ay] = toWorld(f, 1, 0), [bx, by] = toWorld(f, 0, 1);
-  const X = (u, v) => sx(ox + ((ax - ox) * u + (bx - ox) * v) * sc), Y = (u, v) => sy(oy + ((ay - oy) * u + (by - oy) * v) * sc);
+  // (a point of it to the screen: straight in its two places, so six numbers for them all, worked out once)
+  const k = V().scale * sc, x0 = sx(ox), y0 = sy(oy), xu = (ax - ox) * k, xv = (bx - ox) * k, yu = (oy - ay) * k, yv = (oy - by) * k;
   const trace = (lines, close) => {
     ctx.beginPath();
     for (const P of lines) {
-      for (let i = 0; i < P.length; i += 2) { const x = X(P[i], P[i + 1]), y = Y(P[i], P[i + 1]); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); }
+      for (let i = 0; i < P.length; i += 2) { const u = P[i], v = P[i + 1], x = x0 + xu * u + xv * v, y = y0 + yu * u + yv * v; if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); }
       if (close) ctx.closePath();
     }
   };
@@ -2626,10 +2728,10 @@ export function bodyViews(el, make, grid = 256) {
    that say what it is); tipped or rolled, the body alone, since the symbol is a drawing of it standing level. Glass
    that is already drawn as its true outline level (a lens, a cube, a prism) keeps that drawing level. A mirror and an
    imported body draw themselves this way. */
-const SOLID_LEVEL = new Set(['waveplate', 'polariser', 'filter', 'mask', 'gain', 'faraday', 'isolator', 'stop', 'screen', 'grating', 'aom', 'eom', 'nlc', 'detector', 'spectrometer', 'ccd', 'source', 'lens', 'cube', 'prism', 'crystal']);
+const SOLID_LEVEL = new Set(['waveplate', 'polariser', 'filter', 'mask', 'gain', 'faraday', 'isolator', 'stop', 'block', 'screen', 'grating', 'aom', 'eom', 'nlc', 'detector', 'spectrometer', 'ccd', 'source', 'lens', 'cube', 'prism', 'crystal']);
 /* level, these are their body alone with a mark or two on it (an active area, an arrow): the body carries the selection
    and the lines over the light */
-const BODY_ONLY = new Set(['gain', 'faraday', 'isolator', 'aom', 'detector', 'spectrometer', 'source']);
+const BODY_ONLY = new Set(['block', 'gain', 'faraday', 'isolator', 'aom', 'detector', 'spectrometer', 'source']);
 /* level, glass already drawn as its true outline: the body gives its tone and shadow, the symbol its lines (its own
    fills left out, symFillOff) */
 const BODY_GLASS = new Set(['lens', 'cube', 'prism', 'crystal']);

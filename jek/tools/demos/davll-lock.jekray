@@ -4,9 +4,9 @@
   "name": "DAVLL: a laser lock from a magnetic field",
   "saved": "2026-09-27T19:37:28.369Z",
   "view": {
-    "cx": 180,
-    "cy": 0,
-    "scale": 1.2
+    "cx": 90,
+    "cy": 70,
+    "scale": 1.3
   },
   "snap": 1,
   "maxBounces": 30,
@@ -19,9 +19,9 @@
       "id": "b1",
       "name": "Bench 1",
       "view": {
-        "cx": 180,
-        "cy": 0,
-        "scale": 1.2
+        "cx": 90,
+        "cy": 70,
+        "scale": 1.3
       }
     }
   ],
@@ -31,7 +31,7 @@
       "id": "laser",
       "type": "source",
       "name": "Laser, 780 nm",
-      "x": -90,
+      "x": -130,
       "y": 0,
       "angle": 0,
       "bench": "b1",
@@ -77,13 +77,14 @@
           "wave": "triangle",
           "steps": 60
         }
-      }
+      },
+      "group": "g-laser"
     },
     {
       "id": "cell",
       "type": "cell",
       "name": "Rb cell in 80 G",
-      "x": -35,
+      "x": -50,
       "y": 0,
       "angle": 0,
       "bench": "b1",
@@ -93,31 +94,33 @@
       "line": "D2",
       "temp": 25,
       "bField": 80,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-cell"
     },
     {
       "id": "qwp",
       "type": "waveplate",
       "name": "Quarter-wave plate at 45°",
-      "x": 20,
+      "x": 10,
       "y": 0,
       "angle": 0,
       "bench": "b1",
-      "length": 12.7,
+      "length": 25.4,
       "retard": 0.25,
       "retardCustom": false,
       "axis": 45,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-qwp"
     },
     {
       "id": "pbs",
       "type": "cube",
       "name": "Polarising cube",
-      "x": 50,
+      "x": 65,
       "y": 0,
       "angle": 0,
       "bench": "b1",
-      "size": 12.7,
+      "size": 25.4,
       "mode": "pbs",
       "reflect": 50,
       "reflectS": 99,
@@ -130,13 +133,14 @@
         "mode": "ar",
         "R": 0
       },
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-pbs"
     },
     {
       "id": "pdA",
       "type": "detector",
       "name": "Diode A (p)",
-      "x": 85,
+      "x": 130,
       "y": 0,
       "angle": 180,
       "bench": "b1",
@@ -151,14 +155,15 @@
       "demodF": 0,
       "demodPhase": 0,
       "absorb": true,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-pdA"
     },
     {
       "id": "pdB",
       "type": "detector",
       "name": "Diode B (s)",
-      "x": 50,
-      "y": 35,
+      "x": 65,
+      "y": 65,
       "angle": 270,
       "bench": "b1",
       "length": 5,
@@ -172,15 +177,16 @@
       "demodF": 0,
       "demodPhase": 0,
       "absorb": true,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-pdB"
     },
     {
       "id": "diff",
       "type": "elec",
       "kind": "sum",
       "name": "A − B",
-      "x": 105,
-      "y": -85,
+      "x": 150,
+      "y": -90,
       "angle": 0,
       "bench": "b1",
       "ga": 1,
@@ -192,11 +198,386 @@
       "kind": "scope",
       "name": "Scope, A − B",
       "x": 300,
-      "y": 5,
+      "y": 230,
       "angle": 0,
       "bench": "b1",
       "mode": "roll",
       "span": 4
+    },
+    {
+      "id": "laser-mount",
+      "type": "stl",
+      "name": "Laser, 780 nm V-clamp",
+      "x": -160,
+      "y": 1.699607,
+      "angle": 0,
+      "group": "g-laser",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "laser-stud",
+      "type": "stl",
+      "name": "Laser, 780 nm clamp post",
+      "x": -160,
+      "y": 7.799213,
+      "angle": 0,
+      "group": "g-laser",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "stud"
+      }
+    },
+    {
+      "id": "laser-post",
+      "type": "stl",
+      "name": "Laser, 780 nm post",
+      "x": -159.999999,
+      "y": 0,
+      "angle": 0,
+      "group": "g-laser",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "laser-base",
+      "type": "stl",
+      "name": "Laser, 780 nm post holder",
+      "x": -160,
+      "y": 16.710001,
+      "angle": 0,
+      "group": "g-laser",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "laser-screw",
+      "type": "stl",
+      "name": "Laser, 780 nm thumbscrew",
+      "x": -160,
+      "y": 17.2,
+      "angle": 0,
+      "group": "g-laser",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "cell-mount",
+      "type": "stl",
+      "name": "Rb cell in 80 G V-clamp",
+      "x": -50,
+      "y": 3.226378,
+      "angle": 0,
+      "group": "g-cell",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "cell-stud",
+      "type": "stl",
+      "name": "Rb cell in 80 G clamp post",
+      "x": -50,
+      "y": 16.452756,
+      "angle": 0,
+      "group": "g-cell",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "stud"
+      }
+    },
+    {
+      "id": "cell-post",
+      "type": "stl",
+      "name": "Rb cell in 80 G post",
+      "x": -50,
+      "y": 0,
+      "angle": 0,
+      "group": "g-cell",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "cell-base",
+      "type": "stl",
+      "name": "Rb cell in 80 G post holder",
+      "x": -50,
+      "y": 16.710001,
+      "angle": 0,
+      "group": "g-cell",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "cell-screw",
+      "type": "stl",
+      "name": "Rb cell in 80 G thumbscrew",
+      "x": -50,
+      "y": 17.2,
+      "angle": 0,
+      "group": "g-cell",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "qwp-mount",
+      "type": "stl",
+      "name": "Quarter-wave plate at 45° mount",
+      "x": 10.125,
+      "y": 0,
+      "angle": 0,
+      "group": "g-qwp",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "turn",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "qwp-ring",
+      "type": "stl",
+      "name": "Quarter-wave plate at 45° ring",
+      "x": 9.975,
+      "y": 0,
+      "angle": 0,
+      "group": "g-qwp",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "turn",
+        "piece": "ring"
+      }
+    },
+    {
+      "id": "qwp-lock",
+      "type": "stl",
+      "name": "Quarter-wave plate at 45° locking screw",
+      "x": 10,
+      "y": 0,
+      "angle": 0,
+      "group": "g-qwp",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "turn",
+        "piece": "lock"
+      }
+    },
+    {
+      "id": "qwp-post",
+      "type": "stl",
+      "name": "Quarter-wave plate at 45° post",
+      "x": 10,
+      "y": 0,
+      "angle": 0,
+      "group": "g-qwp",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "turn",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "qwp-base",
+      "type": "stl",
+      "name": "Quarter-wave plate at 45° post holder",
+      "x": 10,
+      "y": 16.710001,
+      "angle": 0,
+      "group": "g-qwp",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "turn",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "qwp-screw",
+      "type": "stl",
+      "name": "Quarter-wave plate at 45° thumbscrew",
+      "x": 10,
+      "y": 17.2,
+      "angle": 0,
+      "group": "g-qwp",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "turn",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "pbs-mount",
+      "type": "stl",
+      "name": "Polarising cube platform",
+      "x": 65,
+      "y": 0,
+      "angle": 0,
+      "group": "g-pbs",
+      "bench": "b1",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "pbs-stud",
+      "type": "stl",
+      "name": "Polarising cube clamp post",
+      "x": 81.699999,
+      "y": 16.699999,
+      "angle": 0,
+      "group": "g-pbs",
+      "bench": "b1",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "stud"
+      }
+    },
+    {
+      "id": "pbs-post",
+      "type": "stl",
+      "name": "Polarising cube post",
+      "x": 65,
+      "y": 0,
+      "angle": 0,
+      "group": "g-pbs",
+      "bench": "b1",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "pbs-base",
+      "type": "stl",
+      "name": "Polarising cube post holder",
+      "x": 65,
+      "y": 16.710001,
+      "angle": 0,
+      "group": "g-pbs",
+      "bench": "b1",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "pbs-screw",
+      "type": "stl",
+      "name": "Polarising cube thumbscrew",
+      "x": 65,
+      "y": 17.2,
+      "angle": 0,
+      "group": "g-pbs",
+      "bench": "b1",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "pdA-post",
+      "type": "stl",
+      "name": "Diode A (p) post",
+      "x": 140.7,
+      "y": 0,
+      "angle": 180,
+      "group": "g-pdA",
+      "bench": "b1",
+      "stock": {
+        "kind": "post",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "pdA-base",
+      "type": "stl",
+      "name": "Diode A (p) post holder",
+      "x": 140.7,
+      "y": -16.710001,
+      "angle": 180,
+      "group": "g-pdA",
+      "bench": "b1",
+      "stock": {
+        "kind": "post",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "pdB-post",
+      "type": "stl",
+      "name": "Diode B (s) post",
+      "x": 65,
+      "y": 75.7,
+      "angle": 270,
+      "group": "g-pdB",
+      "bench": "b1",
+      "stock": {
+        "kind": "post",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "pdB-base",
+      "type": "stl",
+      "name": "Diode B (s) post holder",
+      "x": 81.710001,
+      "y": 75.7,
+      "angle": 270,
+      "group": "g-pdB",
+      "bench": "b1",
+      "stock": {
+        "kind": "post",
+        "style": "fixed",
+        "piece": "base"
+      }
     }
   ],
   "fibres": [

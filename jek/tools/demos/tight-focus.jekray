@@ -9,7 +9,7 @@
   },
   "snap": 0,
   "maxBounces": 20,
-  "minPower": 1e-06,
+  "minPower": 0.000001,
   "ghosts": false,
   "library": [],
   "elements": [
@@ -17,7 +17,7 @@
       "id": "eu6t5n3p",
       "type": "source",
       "name": "Laser",
-      "x": -20,
+      "x": -60,
       "y": 0,
       "angle": 0,
       "wavelength": 633,
@@ -38,7 +38,8 @@
       "lines": [],
       "rays": 7,
       "pattern": "hex",
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-eu6t5n3p"
     },
     {
       "id": "ekdczdom",
@@ -51,7 +52,8 @@
       "amp": "1",
       "delay": "-(sqrt(r^2+9)-3)/lambda",
       "preset": "custom",
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-ekdczdom"
     },
     {
       "id": "ew3n2rcz",
@@ -69,6 +71,132 @@
       "vectorFocus": "auto",
       "mtfFreq": 50,
       "sweeps": {}
+    },
+    {
+      "id": "eu6t5n3p-mount",
+      "type": "stl",
+      "name": "Laser V-clamp",
+      "x": -90,
+      "y": 1.699607,
+      "angle": 0,
+      "group": "g-eu6t5n3p",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "eu6t5n3p-stud",
+      "type": "stl",
+      "name": "Laser clamp post",
+      "x": -90,
+      "y": 7.799213,
+      "angle": 0,
+      "group": "g-eu6t5n3p",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "stud"
+      }
+    },
+    {
+      "id": "eu6t5n3p-post",
+      "type": "stl",
+      "name": "Laser post",
+      "x": -89.999999,
+      "y": 0,
+      "angle": 0,
+      "group": "g-eu6t5n3p",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "eu6t5n3p-base",
+      "type": "stl",
+      "name": "Laser post holder",
+      "x": -90,
+      "y": 16.710001,
+      "angle": 0,
+      "group": "g-eu6t5n3p",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "eu6t5n3p-screw",
+      "type": "stl",
+      "name": "Laser thumbscrew",
+      "x": -90,
+      "y": 17.2,
+      "angle": 0,
+      "group": "g-eu6t5n3p",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "ekdczdom-mount",
+      "type": "stl",
+      "name": "Perfect lens, f 3 mm mount",
+      "x": 0,
+      "y": 0,
+      "angle": 0,
+      "group": "g-ekdczdom",
+      "stock": {
+        "kind": "ring",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "ekdczdom-post",
+      "type": "stl",
+      "name": "Perfect lens, f 3 mm post",
+      "x": 0,
+      "y": 0,
+      "angle": 0,
+      "group": "g-ekdczdom",
+      "stock": {
+        "kind": "ring",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "ekdczdom-base",
+      "type": "stl",
+      "name": "Perfect lens, f 3 mm post holder",
+      "x": 0,
+      "y": 16.710001,
+      "angle": 0,
+      "group": "g-ekdczdom",
+      "stock": {
+        "kind": "ring",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "ekdczdom-screw",
+      "type": "stl",
+      "name": "Perfect lens, f 3 mm thumbscrew",
+      "x": 0,
+      "y": 17.2,
+      "angle": 0,
+      "group": "g-ekdczdom",
+      "stock": {
+        "kind": "ring",
+        "style": "fixed",
+        "piece": "screw"
+      }
     }
   ],
   "light": {

@@ -1,12 +1,13 @@
 import { kinTurn } from './holders.js';
 import { laserHoused, laserPieces, laserStand } from './laser-housing.js';
+import { blockPieces } from './part-solids.js';
 import { meshEncode } from './stl.js';
 
 /* The housing of a Faraday rotator, and of an isolator (a rotator between its two polarisers): the magnet round its crystal, a black tube (mm), its bore the aperture and its outside the outer
-   diameter, as long as its 3D model. The trace meets it as it meets any opaque solid (its ends, its bore and its barrel are the
+   diameter, `tube` long. The trace meets it as it meets any opaque solid (its ends, its bore and its barrel are the
    tube's own triangles): not a part of the bench, made for each trace from the part's record. */
 export const isHoused = el => el.type === 'faraday' || el.type === 'isolator';
-export const rotatorLength = el => Math.max(8, 0.7 * el.length);
+export const rotatorLength = el => el.tube > 0 ? el.tube : Math.max(8, 0.7 * el.length);          // (tube: as long as it is set; one from an older file goes by its aperture)
 export const rotatorOuter = length => Math.max(2 * length, length + 10);          // (one from an older file, or a new one: as thick a wall as the bore is wide across, at least 5)
 /* (its wall never thinner than 1 mm, whatever a sweep makes of the aperture) */
 export const rotatorOD = el => Math.max(el.outer || rotatorOuter(el.length), el.length + 2);
@@ -28,7 +29,7 @@ export function rotatorHousingParts(doc) {
   const out = [];
   for (const el of doc.elements || []) {
     if (!isHoused(el)) continue;
-    const k = el.length + ',' + rotatorOD(el); let mesh = tubes.get(k);
+    const k = el.length + ',' + rotatorOD(el) + ',' + rotatorLength(el); let mesh = tubes.get(k);
     if (!mesh) { if (tubes.size > 64) tubes.clear(); tubes.set(k, mesh = meshEncode(rotatorTube(el), 'housing')); }
     out.push({ id: el.id + ':housing', type: 'stl', name: el.name, bench: el.bench, x: el.x, y: el.y, angle: el.angle, ...(el.z !== undefined ? { z: el.z } : {}), tip: el.tip || 0, roll: el.roll || 0, scale: 1, mesh, housing: el.id });
   }
@@ -55,6 +56,27 @@ export function laserHousingParts(doc) {
     }
     const [x, y, h] = kinTurn({ tilt: el.angle, tip: el.tip, roll: el.roll }, M.mid);
     out.push({ id: el.id + ':housing', type: 'stl', name: el.name, bench: el.bench, x: el.x + x, y: el.y + y, angle: el.angle, z: z + h, tip: el.tip || 0, roll: el.roll || 0, scale: 1, mesh: M.mesh, housing: el.id });
+  }
+  return out;
+}
+/* a beam block's own solids (core/part-solids.js blockPieces), one opaque solid for the trace: it has no other surface, so
+   what the solid stops is told as the block's */
+const beamBlocks = new Map();
+export function beamBlockParts(doc) {
+  const out = [];
+  for (const el of doc.elements || []) {
+    if (el.type !== 'block') continue;
+    const k = [el.length, el.height, el.depth].join(); let M = beamBlocks.get(k);
+    if (!M) {
+      const Ts = Object.values(blockPieces(el)), T = new Float32Array(Ts.reduce((a, t) => a + t.length, 0));
+      let n = 0; for (const t of Ts) { T.set(t, n); n += t.length; }
+      let lo = Infinity, hi = -Infinity; for (let i = 2; i < T.length; i += 3) { lo = Math.min(lo, T[i]); hi = Math.max(hi, T[i]); }
+      const up = (lo + hi) / 2; for (let i = 2; i < T.length; i += 3) T[i] -= up;        // (a mesh is kept about its bounding box's middle)
+      if (beamBlocks.size > 64) beamBlocks.clear();
+      beamBlocks.set(k, M = { up, mesh: meshEncode(T, 'beam block') });
+    }
+    const [x, y, h] = kinTurn({ tilt: el.angle, tip: el.tip, roll: el.roll }, [0, 0, M.up]);
+    out.push({ id: el.id, type: 'stl', name: el.name, bench: el.bench, x: el.x + x, y: el.y + y, angle: el.angle, z: (el.z !== undefined ? el.z : 75) + h, tip: el.tip || 0, roll: el.roll || 0, scale: 1, mesh: M.mesh });
   }
   return out;
 }

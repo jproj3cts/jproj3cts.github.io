@@ -139,7 +139,7 @@ function swFold(folded) {
 
 /* the dock opened at a tab (or the one it was last on); with a sweep's key (sweepKey), at that sweep's row, or on Scan with it
    as the setting to scan */
-export function openSweeps(tab, focus) {
+export function openSweeps(tab, focus, still) {      // (still: the bench stays as it is on the screen, whatever the dock covers)
   const P = swPrefs();
   tab = tab || P.tab || 'play';
   if (SW_GATE[tab] && !SW_GATE[tab]()) return;
@@ -148,7 +148,8 @@ export function openSweeps(tab, focus) {
   if (opening && phoneSheet()) { setPanelClosed(true); renderPanel(); }
   if (opening) { swFilled = new Set(); swSigCheck(); dock.hidden = false; swHeight(P.h || 300); }
   if (dock.classList.contains('rt-folded')) swFold(false);
-  if (opening) swTakesRoom(focus);
+  if (still) showAboveDock(null); else if (opening) swTakesRoom(focus);
+  sweepTabShown();
   if (focus) { swFilled.delete(tab); swSigCheck(); }
   swShow(tab);
   swBusyNow();
@@ -169,16 +170,25 @@ export function openSweeps(tab, focus) {
 }
 /* a setting's ∿ pressed: its row on Play, or, with the dock open on Scan, the setting to scan there */
 export const sweepPressed = key => { const dock = swDock(); openSweeps(!dock.hidden && dock.dataset.tab === 'scan' ? 'scan' : 'play', key); };
-export function closeSweeps() {
+export function closeSweeps(still) {
   const dock = swDock();
   if (dock.hidden) return;
   dock.hidden = true;
-  showAboveDock('closing');
+  showAboveDock(still === true ? 'back' : 'closing');
+  sweepTabShown();
   // (a study at work stops with it: the bench as it was set)
   if (studyJob) studyJob.stop();
   dock.dispatchEvent(new Event('close'));
 }
 export const sweepsOpen = () => !swDock().hidden;
+/* the tab on the bench's bottom edge: the dock brought out, at the tab it was last on, or put away; the bench is not
+   zoomed or moved for it (only what the dock itself made smaller to show a part is put back). Its chevron says which */
+function sweepTabShown() {
+  const tab = document.getElementById('btnSweepTab'), out = sweepsOpen(); if (!tab) return;
+  tab.classList.toggle('open', out); tab.setAttribute('aria-pressed', String(out));
+  tab.title = out ? 'Hide the sweeps' : 'Sweeps: every swept setting, scans, the optimiser and tolerances';
+  tab.setAttribute('aria-label', out ? 'Hide the sweeps' : 'Sweeps');
+}
 
 /* the swept settings changed (a ∿ pressed, a sweep removed, another bench opened) while the dock is open: its tabs
    filled again for the new list, the one in view now and the others when next shown */
@@ -378,6 +388,7 @@ export function wireSweepsWindow() {
     e.preventDefault();
     swKeep({ h: swHeight(dock.getBoundingClientRect().height + (e.key === 'ArrowUp' ? 24 : -24)) });
   });
+  document.getElementById('btnSweepTab').addEventListener('click', () => { if (sweepsOpen()) closeSweeps(true); else openSweeps('', '', true); });
   document.getElementById('btnSweepsWin').addEventListener('click', () => openSweeps('play'));
   document.getElementById('btnScan').addEventListener('click', () => openSweeps('scan'));
   document.getElementById('swPlayAll').addEventListener('click', playAll);

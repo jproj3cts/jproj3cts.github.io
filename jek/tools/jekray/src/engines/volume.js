@@ -294,7 +294,7 @@ function volPackOf(spots, M, R) {
   const out = new Float64Array(M * M); let best = 0, least = Infinity;
   const lit = read.filter(m => m.P > 0 && m.main), thin = lit.length ? Math.min(...lit.map(({ P, Q }) => P * P / (Math.PI * Q))) : 0;
   for (const k of VOL_PACKS2) {
-    if (volNear(M, R, k) >= Math.sqrt(thin) && k < 12) continue;          // (too far apart for the narrowest)
+    if (volNear(M, R, k) >= 0.6 * Math.sqrt(thin) && k < 12) continue;          // (too far apart for the narrowest: a point or more within its radius each way, since its fringes with the rest are as fine as it is)
     const X = volAxis(M, R, k); let off = 0, all = true;
     for (const { P, Q, on } of lit) {
       const h = volMapHeld(on(X, out), X), dp = Math.abs(h[0] / P - 1), dq = Math.abs(h[1] / Q - 1);

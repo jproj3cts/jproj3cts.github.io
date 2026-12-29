@@ -226,6 +226,17 @@ function regionShare(shade, R, tol) {
   }
   return S;
 }
+/* The stretch of a beam's way, [from, to] along its axis from P, over which a body with a face at a slant to it stands: on an
+   upright plane there part of the beam would be through the slanted face and part not yet, so nothing else is to cut the
+   beam on such a plane (a mount's shadow is taken before the body, and after it). Null: no such face, or the beam goes by. */
+export function facetsLean(B, P, X, w) {
+  const rel = [B.C[0] - P[0], B.C[1] - P[1], B.C[2] - P[2]];
+  if (Math.hypot(dot3(rel, X.L), dot3(rel, X.U)) > B.r + REACH * w) return null;
+  if (!B.faces.some(f => { const c = Math.abs(dot3(f.n, X.d)); return c > 1e-6 && c < 1 - 1e-9; })) return null;
+  let a = Infinity, b = -Infinity;
+  for (const f of B.faces) for (const p of f.P) { const s = (p[0] - P[0]) * X.d[0] + (p[1] - P[1]) * X.d[1] + (p[2] - P[2]) * X.d[2]; if (s < a) a = s; if (s > b) b = s; }
+  return [a, b];
+}
 /* Where a beam of radius w that sets out from P on its way (axes X) lands on a body: from, the face plane it sets out from
    (null: across the beam at P), shade, its cuts. Null where all of it goes by; { whole: true, t } where it is all on the
    face its own axis meets (or next to all: less than a branch is followed for goes elsewhere); else { faces: [{ f, share, R, t }],

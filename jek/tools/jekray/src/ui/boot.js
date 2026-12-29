@@ -1,3 +1,4 @@
+import { wireMotion } from './motion.js';
 import { shownLight } from '../engines/steady.js';
 import { shownBeams } from '../engines/travel.js';
 import { keptNote } from '../../../shared/ui/stay-note.js';
@@ -21,6 +22,7 @@ import { beamAt, lgComps } from '../core/beams-hom.js';
 import { lensAntenna } from '../core/antenna.js';
 import { grinDesign, normGrin } from '../core/grin.js';
 import { TYPE_LABEL } from '../parts/registry.js';
+import { viewsWaiting } from './parts/stl.js';
 import { V, project, selectOne, setFuture, setHistory, setProject, uid, history } from '../state/project.js';
 import { PACKS } from '../state/packs.js';
 import { stackAmp } from '../../../shared/core/coatings.js';
@@ -187,7 +189,7 @@ installHooks({
   cavExperimental: () => TEST_MODE || exp('cavx'),
 });
 wirePanelSweeps(sweepPressed);
-wireTyped(); wireSecondPress(); wireBoxes(); wireBoxFiles(); wireRender(); wireDrives(); wireScatter(); wirePointer(); wireActions(); wireShare(); wireOpen(); wirePicker(); wireRail(); wirePacks(); wireNudges(); wireAccount(); wireCloud(); wireNews(); wireScripts(); wireDataExport(); wireFigure(); wireVideo(); wireTasters(); wireTours(); wireMenus(); wireNumbers(); wireSweepsWindow(); wireCoatDesign(); wireFilmCoats(); wireOptic(); wireMods(); wireView3d(); wireMate3d(); wireCart(); wireUsage(USAGE_CLICKS, 'jekray'); wireChallenge(); wireStep(); installHooks({ partHeadline, vecLightLayer: () => lightLayer }); wireCommands(); wireRecent(); wireAutosave(); wireFieldCard(); fieldWasmStart();
+wireTyped(); wireSecondPress(); wireBoxes(); wireBoxFiles(); wireRender(); wireDrives(); wireScatter(); wirePointer(); wireActions(); wireShare(); wireOpen(); wirePicker(); wireRail(); wireMotion(); wirePacks(); wireNudges(); wireAccount(); wireCloud(); wireNews(); wireScripts(); wireDataExport(); wireFigure(); wireVideo(); wireTasters(); wireTours(); wireMenus(); wireNumbers(); wireSweepsWindow(); wireCoatDesign(); wireFilmCoats(); wireOptic(); wireMods(); wireView3d(); wireMate3d(); wireCart(); wireUsage(USAGE_CLICKS, 'jekray'); wireChallenge(); wireStep(); installHooks({ partHeadline, vecLightLayer: () => lightLayer }); wireCommands(); wireRecent(); wireAutosave(); wireFieldCard(); fieldWasmStart();
 
 if (!TEST_MODE) setInterval(updateActivity, 150);
 
@@ -385,6 +387,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     handleScreen(name) { const q = handlePos(this.byName(name)); return Array.isArray(q) ? q : [q.x, q.y]; },
     portScreen(id, i) { const Q = portWorld(getEl(id), i); return [sx(Q.x), sy(Q.y)]; },
     fibrePoint(id, k, t) { const segs = fibreSegs(project.fibres.find(F => F.id === id)); return toScr(bez(segs[k], t)); },
+    fibreRoute(id) { return fibreSegs(project.fibres.find(F => F.id === id)); },
     fibreMid(id) { const segs = fibreSegs(project.fibres.find(F => F.id === id)); return toScr(bez(segs[Math.floor((segs.length - 1) / 2)], segs.length % 2 ? 0.5 : 1)); },
     // the Gaussian beams' field arriving at a point on a part's face (u across, v up), summed: [s re, s im, p re, p im]
     arrivalE(name, u, v) { const e = [0, 0, 0, 0]; for (const A of faceArrivals(this.byName(name))) { const f = arrivalField(A, u, v); for (let k = 0; k < 4; k++) e[k] += f[k]; } return e; },
@@ -438,7 +441,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
       // asked for a moment after the trace they follow, on timers of their own)
       for (let since = 0; performance.now() - t0 < limit;) {
         requestRender(); await frame(); await new Promise(r => setTimeout(r, 0));
-        const calm = lastTraceKey === traceKeyNow() && !activityNow() && !fwBusy().length && !fwWaiting().length && !V3D.api.opening() && !TW.full && !scatWork.job && !waiting() && !popState.timer && !popState.job;
+        const calm = lastTraceKey === traceKeyNow() && !activityNow() && !fwBusy().length && !fwWaiting().length && !V3D.api.opening() && !TW.full && !scatWork.job && !waiting() && !popState.timer && !popState.job && !viewsWaiting();
         if (!calm) since = 0; else if (!since) since = performance.now(); else if (performance.now() - since >= 320) return true;
       }
       return false;

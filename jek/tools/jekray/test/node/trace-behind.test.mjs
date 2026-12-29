@@ -41,16 +41,16 @@ for (const f of demos) test('a drag’s trace from the worker is all of the ligh
   if (!P) return;
   const [id, there, now] = P;
   let el = EL.getEl(id);
-  setParam(el, 'x', there);
+  setParam(el, 'x', there); EL.applyHolders();
   const proj = JSON.stringify(EL.serialize()), want = fresh(), rest = TR.traceKeyRestNow();
   const m = await ask({ id: 1, kind: 'trace', proj, args: { key: 'k' } });
   assert.ok(m.ok, m.err);
   assert.ok(m.out.T && m.out.T.beams, 'the whole trace comes back, its beams with it');
   // the page: the bench sent at one place, the part at another by the time the answer comes
   await openBench(JSON.parse(proj)); TR.traceScene();
-  el = EL.getEl(id); setParam(el, 'x', there);
+  el = EL.getEl(id); setParam(el, 'x', there); EL.applyHolders();
   const was = TR.benchPose();
-  setParam(el, 'x', now);
+  setParam(el, 'x', now); EL.applyHolders();
   let at = null;
   const sound = TR.traceBehind(m.out.rest, m.out.T, m.out.ms, m.out.V, was, () => { at = getPath(el, 'x'); });
   assert.equal(at, there, 'read with the part where the trace has it');

@@ -48,18 +48,18 @@ test('glass: N-BK7 at the d line, by its Sellmeier terms', () => {
 test('michelson: traced as the page traces it', () => {
   // (in the Rays model: its rays are what this counts)
   const T = trace('michelson', { rays: true, envelope: false, field: false });
-  assert.equal(T.beams.length, 21);                    // (the input port's screen lets the light through, to the source)
+  assert.equal(T.beams.length, 21);                    // (its mounts, clear of the light, not met; the input port's screen lets the light through, to the source)
   assert.equal(T.rays.length, 70);                     // hexapolar, 3 across: 7 rays a pass (a line begun again wherever the splitter halves it)
   near(metricRaw(byName('Output port'), 'rms'), Math.sqrt(3 / 7), 1e-9, 'rms spot at the output port (7 rays, a ring of 6 about the middle: across, sqrt(3/7) mm)');
   // half comes out this way, less what the cube's glass takes: twice through 12.7 mm of N-BK7 (0.994 at 620 and 660 nm in Schott's 25 mm)
   near(metricRaw(byName('Output port'), 'power'), 50 * 0.994 ** (2 * 12.7 / 25), 0.02, 'power at the output port, %');
 });
 test('other demo benches trace to the same counts as in the browser', () => {
-  assert.equal(trace('plano-convex').beams.length, 6);
+  assert.equal(trace('plano-convex').beams.length, 10);
   assert.equal(trace('plano-convex').rays.length, 222);
   assert.equal(trace('fabry-perot').beams.length, 97);
   const T = trace('lens-aberrations');
-  assert.equal(T.beams.length, 4); assert.equal(T.rays.length, 111);
+  assert.equal(T.beams.length, 5); assert.equal(T.rays.length, 111);
 });
 test('a project survives serialize and loadProject', () => {
   loadProject(demo('michelson'));
@@ -67,7 +67,8 @@ test('a project survives serialize and loadProject', () => {
   loadProject(JSON.parse(JSON.stringify(a)));
   const b = serialize();
   assert.deepEqual(b.elements, a.elements);
-  assert.equal(b.elements.length, 6);
+  assert.equal(b.elements.filter(e => e.type !== 'stl').length, 6);      // (its parts; the rest are their mounts)
+  assert.ok(b.elements.length > 6);
 });
 
 /* ---------- the makers' glass catalogues ---------- */

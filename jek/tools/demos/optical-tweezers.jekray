@@ -31,7 +31,7 @@
       "id": "laser",
       "type": "source",
       "name": "1064 nm laser, 100 mW",
-      "x": -30,
+      "x": -60,
       "y": 0,
       "angle": 0,
       "bench": "b1",
@@ -69,7 +69,8 @@
       "pshape": "sech2",
       "rep": 80,
       "gdd0": 0,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-laser"
     },
     {
       "id": "water",
@@ -104,7 +105,8 @@
       "amp": "1",
       "delay": "-1.3242*(sqrt(r^2+4)-2)/lambda",
       "preset": "custom",
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-obj"
     },
     {
       "id": "trap",
@@ -138,6 +140,141 @@
       "scatLight": true,
       "scatFan": true,
       "sweeps": {}
+    },
+    {
+      "id": "laser-mount",
+      "type": "stl",
+      "name": "1064 nm laser, 100 mW V-clamp",
+      "x": -90,
+      "y": 1.699607,
+      "angle": 0,
+      "group": "g-laser",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "laser-stud",
+      "type": "stl",
+      "name": "1064 nm laser, 100 mW clamp post",
+      "x": -90,
+      "y": 7.799213,
+      "angle": 0,
+      "group": "g-laser",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "stud"
+      }
+    },
+    {
+      "id": "laser-post",
+      "type": "stl",
+      "name": "1064 nm laser, 100 mW post",
+      "x": -89.999999,
+      "y": 0,
+      "angle": 0,
+      "group": "g-laser",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "laser-base",
+      "type": "stl",
+      "name": "1064 nm laser, 100 mW post holder",
+      "x": -90,
+      "y": 16.710001,
+      "angle": 0,
+      "group": "g-laser",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "laser-screw",
+      "type": "stl",
+      "name": "1064 nm laser, 100 mW thumbscrew",
+      "x": -90,
+      "y": 17.2,
+      "angle": 0,
+      "group": "g-laser",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "obj-mount",
+      "type": "stl",
+      "name": "Water-immersion objective, NA 1.2 mount",
+      "x": 0,
+      "y": 0,
+      "angle": 0,
+      "group": "g-obj",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "obj-post",
+      "type": "stl",
+      "name": "Water-immersion objective, NA 1.2 post",
+      "x": 0,
+      "y": 0,
+      "angle": 0,
+      "group": "g-obj",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "obj-base",
+      "type": "stl",
+      "name": "Water-immersion objective, NA 1.2 post holder",
+      "x": 0,
+      "y": 16.710001,
+      "angle": 0,
+      "group": "g-obj",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "obj-screw",
+      "type": "stl",
+      "name": "Water-immersion objective, NA 1.2 thumbscrew",
+      "x": 0,
+      "y": 17.2,
+      "angle": 0,
+      "group": "g-obj",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "fixed",
+        "piece": "screw"
+      }
     }
   ],
   "fibres": [],

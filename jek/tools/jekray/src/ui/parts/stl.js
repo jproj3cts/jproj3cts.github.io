@@ -1,7 +1,10 @@
-import { STL_UNITS, meshHull, meshHullCache } from '../../core/stl.js';
-import { meshTopView } from '../../core/topview.js';
+import { TEST_MODE } from '../../../../shared/core/runtime.js';
+import { STL_UNITS, meshHull, meshHullCache, meshMark } from '../../core/stl.js';
+import { meshTopView, topViewAsk, topViewKeep, topViewMade } from '../../core/topview.js';
+import { WORKERS_OK, newAppWorker } from '../../page/workers.js';
 import { frame } from '../../core/mask.js';
-import { bodyInk, ctx, paintTopView, pathLocal, selInk } from '../render.js';
+import { bodyInk, ctx, paintTopView, pathLocal, requestRender, selInk } from '../render.js';
+import { exporting } from '../../engines/trace.js';
 import { inPolygon } from '../pointer.js';
 import { helpLine, fid, panel, param, selectField, setFid } from '../panel.js';
 import { h } from '../../../../shared/ui/dom.js';
@@ -14,11 +17,48 @@ import { acctMark } from '../../../../shared/ui/pro.js';
 
 /* STL object on the page: drawn on the bench, picked by the pointer, edited in its panel. What it is: parts/stl.js */
 
+/* A body's view from above is worked out in a worker (two of them): a tenth of a second each here, several times that on a
+   slow computer, and an example opens with a dozen mounts. Until its own is there a body is drawn by the last one it had (a
+   mount a sweep tips), or by its hull; asked for again meanwhile, only the way it stands last is worked out. A figure or a
+   file has them all at once, and so has a page with no worker. */
+const VW = { lanes: [{ w: null, busy: null }, { w: null, busy: null }], failed: false, seq: 0, want: new Map(), last: new Map(), rest: 0 };
+export const viewsWaiting = () => VW.want.size > 0 || VW.lanes.some(L => L.busy);
+const viewWorkers = () => !VW.failed && !TEST_MODE && WORKERS_OK;
+function viewsEnd() { for (const L of VW.lanes) { if (L.w) L.w.terminate(); L.w = L.busy = null; } }
+function viewsFail() { VW.failed = true; VW.want.clear(); viewsEnd(); requestRender(); }
+function viewWorker(L) {
+  if (L.w) return;
+  L.w = newAppWorker();
+  L.w.onmessage = e => { const B = L.busy; if (!B || e.data.id !== B.id) return; if (!e.data.view) { viewsFail(); return; } L.busy = null; topViewKeep(B.key, e.data.view); requestRender(); viewNext(); };
+  L.w.onerror = e => { e.preventDefault(); viewsFail(); };
+}
+function viewNext() {
+  clearTimeout(VW.rest);
+  for (const L of VW.lanes) while (!L.busy && VW.want.size) {
+    const [id, el] = VW.want.entries().next().value; VW.want.delete(id);
+    const q = topViewMade(el) ? null : topViewAsk(el); if (!q || VW.lanes.some(o => o.busy && o.busy.key === q.key)) continue;
+    try { viewWorker(L); L.busy = { id: ++VW.seq, key: q.key }; L.w.postMessage({ id: VW.seq, kind: 'topview', args: { T: q.T, tip: q.tip, roll: q.roll } }); } catch (err) { viewsFail(); return; }
+  }
+  // (none asked for in a while: the workers let go)
+  if (!viewsWaiting()) VW.rest = setTimeout(() => { if (!viewsWaiting()) viewsEnd(); }, 20000);
+}
+function viewSoon(el) {
+  const mark = el.mesh ? meshMark(el.mesh) : '';
+  if (exporting || !el.mesh || topViewMade(el) || !viewWorkers()) {
+    const v = meshTopView(el);
+    if (v && el.mesh) VW.last.set(el.id, { mark, v });
+    return v;
+  }
+  VW.want.set(el.id, el); viewNext();
+  const was = VW.last.get(el.id);
+  return was && was.mark === mark ? was.v : null;
+}
+
 /* an imported body from above, as a drawing of it: what it covers filled (its holes left open), its
    outline and its sharp edges over that, less what a higher part of it hides (core/topview.js).
    Lines keep their width on screen; the inner ones fade out as the body gets small. */
 function drawStl(el, sel) {
-  const f = frame(el), tv = meshTopView(el);
+  const f = frame(el), tv = viewSoon(el);
   if (!tv || !tv.loops.length) {                        // nothing to see from above (or no shape yet): its hull
     pathLocal(f, meshHull(el), true);
     ctx.fillStyle = (el.colour || '#8a8f96') + 'cc'; ctx.fill();

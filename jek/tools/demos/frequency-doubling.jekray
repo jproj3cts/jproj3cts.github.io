@@ -6,7 +6,7 @@
   "view": {
     "cx": 30,
     "cy": 0,
-    "scale": 3.6
+    "scale": 2.8
   },
   "snap": 1,
   "maxBounces": 20,
@@ -21,7 +21,7 @@
       "view": {
         "cx": 30,
         "cy": 0,
-        "scale": 3.6
+        "scale": 2.8
       }
     }
   ],
@@ -31,8 +31,8 @@
       "id": "lA",
       "type": "source",
       "name": "Er fibre amplifier, 1560 nm, 2 W",
-      "x": -90,
-      "y": 25,
+      "x": -105,
+      "y": 45,
       "angle": 0,
       "bench": "b1",
       "wavelength": 1560,
@@ -69,14 +69,15 @@
       "pshape": "sech2",
       "rep": 80,
       "gdd0": 0,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-lA"
     },
     {
       "id": "fA",
       "type": "lens",
       "name": "Lens, f ≈ 100 mm (1560 nm)",
       "x": -50,
-      "y": 25,
+      "y": 45,
       "angle": 0,
       "bench": "b1",
       "diameter": 25.4,
@@ -113,14 +114,15 @@
           "abs": 0
         }
       ],
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-fA"
     },
     {
       "id": "xA",
       "type": "nlc",
       "name": "MgO:PPLN, 50 mm",
       "x": 65.4,
-      "y": 25,
+      "y": 45,
       "angle": 0,
       "bench": "b1",
       "length": 3,
@@ -138,17 +140,18 @@
           "phase": 0,
           "wave": "triangle"
         }
-      }
+      },
+      "group": "g-xA"
     },
     {
       "id": "fAf",
       "type": "filter",
       "name": "Short-pass, 1100 nm",
-      "x": 100,
-      "y": 25,
+      "x": 118,
+      "y": 45,
       "angle": 0,
       "bench": "b1",
-      "length": 12.7,
+      "length": 25.4,
       "ftype": "shortpass",
       "edge": 1100,
       "slope": 20,
@@ -157,14 +160,15 @@
       "od": 1,
       "tmax": 95,
       "reflect": false,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-fAf"
     },
     {
       "id": "dA",
       "type": "detector",
       "name": "Photodiode, 780 nm",
-      "x": 145,
-      "y": 25,
+      "x": 170,
+      "y": 45,
       "angle": 180,
       "bench": "b1",
       "length": 10,
@@ -178,14 +182,15 @@
       "demodF": 0,
       "demodPhase": 0,
       "absorb": true,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-dA"
     },
     {
       "id": "lB",
       "type": "source",
       "name": "Nd:YAG, 1064 nm, 1 W",
-      "x": -90,
-      "y": -25,
+      "x": -105,
+      "y": -45,
       "angle": 0,
       "bench": "b1",
       "wavelength": 1064,
@@ -222,14 +227,15 @@
       "pshape": "sech2",
       "rep": 80,
       "gdd0": 0,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-lB"
     },
     {
       "id": "fB",
       "type": "lens",
       "name": "Lens, f ≈ 100 mm (1064 nm)",
       "x": -50,
-      "y": -25,
+      "y": -45,
       "angle": 0,
       "bench": "b1",
       "diameter": 25.4,
@@ -266,14 +272,15 @@
           "abs": 0
         }
       ],
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-fB"
     },
     {
       "id": "xB",
       "type": "nlc",
       "name": "PPKTP, 20 mm",
       "x": 55.5,
-      "y": -25,
+      "y": -45,
       "angle": 0,
       "bench": "b1",
       "length": 2,
@@ -283,17 +290,18 @@
       "temp": 40,
       "axis": "s",
       "faces": "ar",
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-xB"
     },
     {
       "id": "fBf",
       "type": "filter",
       "name": "Short-pass, 800 nm",
-      "x": 100,
-      "y": -25,
+      "x": 118,
+      "y": -45,
       "angle": 0,
       "bench": "b1",
-      "length": 12.7,
+      "length": 25.4,
       "ftype": "shortpass",
       "edge": 800,
       "slope": 20,
@@ -302,14 +310,15 @@
       "od": 1,
       "tmax": 95,
       "reflect": false,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-fBf"
     },
     {
       "id": "dB",
       "type": "detector",
       "name": "Photodiode, 532 nm",
-      "x": 145,
-      "y": -25,
+      "x": 170,
+      "y": -45,
       "angle": 180,
       "bench": "b1",
       "length": 10,
@@ -323,7 +332,608 @@
       "demodF": 0,
       "demodPhase": 0,
       "absorb": true,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-dB"
+    },
+    {
+      "id": "lA-mount",
+      "type": "stl",
+      "name": "Er fibre amplifier, 1560 nm, 2 W V-clamp",
+      "x": -135,
+      "y": 46.699607,
+      "angle": 0,
+      "group": "g-lA",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "lA-stud",
+      "type": "stl",
+      "name": "Er fibre amplifier, 1560 nm, 2 W clamp post",
+      "x": -135,
+      "y": 52.799213,
+      "angle": 0,
+      "group": "g-lA",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "stud"
+      }
+    },
+    {
+      "id": "lA-post",
+      "type": "stl",
+      "name": "Er fibre amplifier, 1560 nm, 2 W post",
+      "x": -134.999999,
+      "y": 45,
+      "angle": 0,
+      "group": "g-lA",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "lA-base",
+      "type": "stl",
+      "name": "Er fibre amplifier, 1560 nm, 2 W post holder",
+      "x": -135,
+      "y": 61.710001,
+      "angle": 0,
+      "group": "g-lA",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "lA-screw",
+      "type": "stl",
+      "name": "Er fibre amplifier, 1560 nm, 2 W thumbscrew",
+      "x": -135,
+      "y": 62.2,
+      "angle": 0,
+      "group": "g-lA",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "fA-mount",
+      "type": "stl",
+      "name": "Lens, f ≈ 100 mm (1560 nm) mount",
+      "x": -49.204759,
+      "y": 45,
+      "angle": 0,
+      "group": "g-fA",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "fA-post",
+      "type": "stl",
+      "name": "Lens, f ≈ 100 mm (1560 nm) post",
+      "x": -49.204759,
+      "y": 45,
+      "angle": 0,
+      "group": "g-fA",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "fA-base",
+      "type": "stl",
+      "name": "Lens, f ≈ 100 mm (1560 nm) post holder",
+      "x": -49.204759,
+      "y": 61.710001,
+      "angle": 0,
+      "group": "g-fA",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "fA-screw",
+      "type": "stl",
+      "name": "Lens, f ≈ 100 mm (1560 nm) thumbscrew",
+      "x": -49.204759,
+      "y": 62.2,
+      "angle": 0,
+      "group": "g-fA",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "xA-mount",
+      "type": "stl",
+      "name": "MgO:PPLN, 50 mm platform",
+      "x": 69.534809,
+      "y": 45,
+      "angle": 0,
+      "group": "g-xA",
+      "bench": "b1",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "xA-stud",
+      "type": "stl",
+      "name": "MgO:PPLN, 50 mm clamp post",
+      "x": 94.699999,
+      "y": 50.8,
+      "angle": 0,
+      "group": "g-xA",
+      "bench": "b1",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "stud"
+      }
+    },
+    {
+      "id": "xA-post",
+      "type": "stl",
+      "name": "MgO:PPLN, 50 mm post",
+      "x": 65.4,
+      "y": 45,
+      "angle": 0,
+      "group": "g-xA",
+      "bench": "b1",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "xA-base",
+      "type": "stl",
+      "name": "MgO:PPLN, 50 mm post holder",
+      "x": 65.4,
+      "y": 61.710001,
+      "angle": 0,
+      "group": "g-xA",
+      "bench": "b1",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "xA-screw",
+      "type": "stl",
+      "name": "MgO:PPLN, 50 mm thumbscrew",
+      "x": 65.4,
+      "y": 62.2,
+      "angle": 0,
+      "group": "g-xA",
+      "bench": "b1",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "fAf-mount",
+      "type": "stl",
+      "name": "Short-pass, 1100 nm mount",
+      "x": 118,
+      "y": 45,
+      "angle": 0,
+      "group": "g-fAf",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "fAf-post",
+      "type": "stl",
+      "name": "Short-pass, 1100 nm post",
+      "x": 118,
+      "y": 45,
+      "angle": 0,
+      "group": "g-fAf",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "fAf-base",
+      "type": "stl",
+      "name": "Short-pass, 1100 nm post holder",
+      "x": 118,
+      "y": 61.710001,
+      "angle": 0,
+      "group": "g-fAf",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "fAf-screw",
+      "type": "stl",
+      "name": "Short-pass, 1100 nm thumbscrew",
+      "x": 118,
+      "y": 62.2,
+      "angle": 0,
+      "group": "g-fAf",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "dA-post",
+      "type": "stl",
+      "name": "Photodiode, 780 nm post",
+      "x": 180.7,
+      "y": 45,
+      "angle": 180,
+      "group": "g-dA",
+      "bench": "b1",
+      "stock": {
+        "kind": "post",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "dA-base",
+      "type": "stl",
+      "name": "Photodiode, 780 nm post holder",
+      "x": 180.7,
+      "y": 28.289999,
+      "angle": 180,
+      "group": "g-dA",
+      "bench": "b1",
+      "stock": {
+        "kind": "post",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "lB-mount",
+      "type": "stl",
+      "name": "Nd:YAG, 1064 nm, 1 W V-clamp",
+      "x": -135,
+      "y": -43.300393,
+      "angle": 0,
+      "group": "g-lB",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "lB-stud",
+      "type": "stl",
+      "name": "Nd:YAG, 1064 nm, 1 W clamp post",
+      "x": -135,
+      "y": -37.200787,
+      "angle": 0,
+      "group": "g-lB",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "stud"
+      }
+    },
+    {
+      "id": "lB-post",
+      "type": "stl",
+      "name": "Nd:YAG, 1064 nm, 1 W post",
+      "x": -134.999999,
+      "y": -45,
+      "angle": 0,
+      "group": "g-lB",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "lB-base",
+      "type": "stl",
+      "name": "Nd:YAG, 1064 nm, 1 W post holder",
+      "x": -135,
+      "y": -28.289999,
+      "angle": 0,
+      "group": "g-lB",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "lB-screw",
+      "type": "stl",
+      "name": "Nd:YAG, 1064 nm, 1 W thumbscrew",
+      "x": -135,
+      "y": -27.8,
+      "angle": 0,
+      "group": "g-lB",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "fB-mount",
+      "type": "stl",
+      "name": "Lens, f ≈ 100 mm (1064 nm) mount",
+      "x": -49.204759,
+      "y": -45,
+      "angle": 0,
+      "group": "g-fB",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "fB-post",
+      "type": "stl",
+      "name": "Lens, f ≈ 100 mm (1064 nm) post",
+      "x": -49.204759,
+      "y": -45,
+      "angle": 0,
+      "group": "g-fB",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "fB-base",
+      "type": "stl",
+      "name": "Lens, f ≈ 100 mm (1064 nm) post holder",
+      "x": -49.204759,
+      "y": -28.289999,
+      "angle": 0,
+      "group": "g-fB",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "fB-screw",
+      "type": "stl",
+      "name": "Lens, f ≈ 100 mm (1064 nm) thumbscrew",
+      "x": -49.204759,
+      "y": -27.8,
+      "angle": 0,
+      "group": "g-fB",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "xB-mount",
+      "type": "stl",
+      "name": "PPKTP, 20 mm platform",
+      "x": 55.5,
+      "y": -45,
+      "angle": 0,
+      "group": "g-xB",
+      "bench": "b1",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "xB-stud",
+      "type": "stl",
+      "name": "PPKTP, 20 mm clamp post",
+      "x": 68.862205,
+      "y": -40.637795,
+      "angle": 0,
+      "group": "g-xB",
+      "bench": "b1",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "stud"
+      }
+    },
+    {
+      "id": "xB-post",
+      "type": "stl",
+      "name": "PPKTP, 20 mm post",
+      "x": 55.5,
+      "y": -45,
+      "angle": 0,
+      "group": "g-xB",
+      "bench": "b1",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "xB-base",
+      "type": "stl",
+      "name": "PPKTP, 20 mm post holder",
+      "x": 55.5,
+      "y": -28.289999,
+      "angle": 0,
+      "group": "g-xB",
+      "bench": "b1",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "xB-screw",
+      "type": "stl",
+      "name": "PPKTP, 20 mm thumbscrew",
+      "x": 55.5,
+      "y": -27.8,
+      "angle": 0,
+      "group": "g-xB",
+      "bench": "b1",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "fBf-mount",
+      "type": "stl",
+      "name": "Short-pass, 800 nm mount",
+      "x": 118,
+      "y": -45,
+      "angle": 0,
+      "group": "g-fBf",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "fBf-post",
+      "type": "stl",
+      "name": "Short-pass, 800 nm post",
+      "x": 118,
+      "y": -45,
+      "angle": 0,
+      "group": "g-fBf",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "fBf-base",
+      "type": "stl",
+      "name": "Short-pass, 800 nm post holder",
+      "x": 118,
+      "y": -28.289999,
+      "angle": 0,
+      "group": "g-fBf",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "fBf-screw",
+      "type": "stl",
+      "name": "Short-pass, 800 nm thumbscrew",
+      "x": 118,
+      "y": -27.8,
+      "angle": 0,
+      "group": "g-fBf",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "dB-post",
+      "type": "stl",
+      "name": "Photodiode, 532 nm post",
+      "x": 180.7,
+      "y": -45,
+      "angle": 180,
+      "group": "g-dB",
+      "bench": "b1",
+      "stock": {
+        "kind": "post",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "dB-base",
+      "type": "stl",
+      "name": "Photodiode, 532 nm post holder",
+      "x": 180.7,
+      "y": -61.710001,
+      "angle": 180,
+      "group": "g-dB",
+      "bench": "b1",
+      "stock": {
+        "kind": "post",
+        "style": "fixed",
+        "piece": "base"
+      }
     }
   ],
   "fibres": [],

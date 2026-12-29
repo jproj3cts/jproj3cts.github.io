@@ -4,9 +4,9 @@
   "name": "Grating spectrometer",
   "saved": "2026-09-26T23:37:55.251Z",
   "view": {
-    "cx": 60,
+    "cx": 35,
     "cy": 0,
-    "scale": 5
+    "scale": 3.6
   },
   "snap": 1,
   "maxBounces": 40,
@@ -19,9 +19,9 @@
       "id": "b1",
       "name": "Bench 1",
       "view": {
-        "cx": 60,
+        "cx": 35,
         "cy": 0,
-        "scale": 5
+        "scale": 3.6
       }
     }
   ],
@@ -31,7 +31,7 @@
       "id": "lamp",
       "type": "source",
       "name": "Mercury lamp, collimated",
-      "x": -20,
+      "x": -70,
       "y": 0,
       "angle": 0,
       "bench": "b1",
@@ -68,13 +68,14 @@
       "pshape": "sech2",
       "rep": 80,
       "gdd0": 0,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-lamp"
     },
     {
       "id": "g",
       "type": "grating",
       "name": "Grating, 600 l/mm",
-      "x": 10,
+      "x": -5,
       "y": 0,
       "angle": 180,
       "bench": "b1",
@@ -83,7 +84,8 @@
       "mode": "transmit",
       "blaze": 546,
       "eff": 80,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-g"
     },
     {
       "id": "lens",
@@ -127,7 +129,8 @@
           "abs": 0
         }
       ],
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-lens"
     },
     {
       "id": "scr",
@@ -145,7 +148,263 @@
       "mapScale": "lin",
       "vectorFocus": "auto",
       "mtfFreq": 50,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-scr"
+    },
+    {
+      "id": "lamp-mount",
+      "type": "stl",
+      "name": "Mercury lamp, collimated V-clamp",
+      "x": -100,
+      "y": 1.699607,
+      "angle": 0,
+      "group": "g-lamp",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "lamp-stud",
+      "type": "stl",
+      "name": "Mercury lamp, collimated clamp post",
+      "x": -100,
+      "y": 7.799213,
+      "angle": 0,
+      "group": "g-lamp",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "stud"
+      }
+    },
+    {
+      "id": "lamp-post",
+      "type": "stl",
+      "name": "Mercury lamp, collimated post",
+      "x": -99.999999,
+      "y": 0,
+      "angle": 0,
+      "group": "g-lamp",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "lamp-base",
+      "type": "stl",
+      "name": "Mercury lamp, collimated post holder",
+      "x": -100,
+      "y": 16.710001,
+      "angle": 0,
+      "group": "g-lamp",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "lamp-screw",
+      "type": "stl",
+      "name": "Mercury lamp, collimated thumbscrew",
+      "x": -100,
+      "y": 17.2,
+      "angle": 0,
+      "group": "g-lamp",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "g-mount",
+      "type": "stl",
+      "name": "Grating, 600 l/mm platform",
+      "x": -4.25,
+      "y": 0,
+      "angle": 180,
+      "group": "g-g",
+      "bench": "b1",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "g-stud",
+      "type": "stl",
+      "name": "Grating, 600 l/mm clamp post",
+      "x": -8.952756,
+      "y": -16.452756,
+      "angle": 180,
+      "group": "g-g",
+      "bench": "b1",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "stud"
+      }
+    },
+    {
+      "id": "g-post",
+      "type": "stl",
+      "name": "Grating, 600 l/mm post",
+      "x": -4.25,
+      "y": 0,
+      "angle": 180,
+      "group": "g-g",
+      "bench": "b1",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "g-base",
+      "type": "stl",
+      "name": "Grating, 600 l/mm post holder",
+      "x": -4.25,
+      "y": -16.710001,
+      "angle": 180,
+      "group": "g-g",
+      "bench": "b1",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "g-screw",
+      "type": "stl",
+      "name": "Grating, 600 l/mm thumbscrew",
+      "x": -4.25,
+      "y": -17.2,
+      "angle": 180,
+      "group": "g-g",
+      "bench": "b1",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "lens-mount",
+      "type": "stl",
+      "name": "Lens, f 100 mm mount",
+      "x": 40,
+      "y": 0,
+      "angle": 0,
+      "group": "g-lens",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "lens-post",
+      "type": "stl",
+      "name": "Lens, f 100 mm post",
+      "x": 40,
+      "y": 0,
+      "angle": 0,
+      "group": "g-lens",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "lens-base",
+      "type": "stl",
+      "name": "Lens, f 100 mm post holder",
+      "x": 40,
+      "y": 16.710001,
+      "angle": 0,
+      "group": "g-lens",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "scr-mount",
+      "type": "stl",
+      "name": "Detector plane plate holder",
+      "x": 153.595,
+      "y": 0,
+      "angle": 180,
+      "group": "g-scr",
+      "bench": "b1",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "scr-knobs",
+      "type": "stl",
+      "name": "Detector plane clamp screw",
+      "x": 167.054999,
+      "y": 0,
+      "angle": 180,
+      "group": "g-scr",
+      "bench": "b1",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "knobs"
+      }
+    },
+    {
+      "id": "scr-post",
+      "type": "stl",
+      "name": "Detector plane post",
+      "x": 153.595,
+      "y": 0,
+      "angle": 180,
+      "group": "g-scr",
+      "bench": "b1",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "scr-base",
+      "type": "stl",
+      "name": "Detector plane post holder",
+      "x": 153.595,
+      "y": -16.710001,
+      "angle": 180,
+      "group": "g-scr",
+      "bench": "b1",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "base"
+      }
     }
   ],
   "fibres": [],

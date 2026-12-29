@@ -4,9 +4,9 @@
   "name": "Optical isolator",
   "saved": "2026-09-26T23:33:32.306Z",
   "view": {
-    "cx": 30,
-    "cy": -10,
-    "scale": 6
+    "cx": 15,
+    "cy": 0,
+    "scale": 3.6
   },
   "snap": 1,
   "maxBounces": 40,
@@ -19,9 +19,9 @@
       "id": "b1",
       "name": "Bench 1",
       "view": {
-        "cx": 30,
-        "cy": -10,
-        "scale": 6
+        "cx": 15,
+        "cy": 0,
+        "scale": 3.6
       }
     }
   ],
@@ -31,7 +31,7 @@
       "id": "laser",
       "type": "source",
       "name": "Laser",
-      "x": -40,
+      "x": -90,
       "y": 0,
       "angle": 0,
       "bench": "b1",
@@ -64,7 +64,8 @@
       "pshape": "sech2",
       "rep": 80,
       "gdd0": 0,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-laser"
     },
     {
       "id": "bs",
@@ -74,7 +75,7 @@
       "y": 0,
       "angle": 0,
       "bench": "b1",
-      "size": 12.7,
+      "size": 25.4,
       "mode": "npbs",
       "reflect": 50,
       "reflectS": 99,
@@ -87,17 +88,18 @@
         "mode": "ar",
         "R": 0
       },
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-bs"
     },
     {
       "id": "dump",
       "type": "screen",
       "name": "Beam dump",
       "x": 0,
-      "y": 30,
+      "y": 60,
       "angle": 270,
       "bench": "b1",
-      "length": 8,
+      "length": 25.4,
       "absorb": true,
       "R": null,
       "binWidth": 0,
@@ -105,26 +107,30 @@
       "mapScale": "lin",
       "vectorFocus": "auto",
       "mtfFreq": 50,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-dump"
     },
     {
       "id": "iso",
       "type": "isolator",
       "name": "Isolator",
-      "x": 40,
+      "x": 65,
       "y": 0,
       "angle": 0,
       "bench": "b1",
       "length": 5,
       "axis": 0,
       "extinction": 40,
-      "sweeps": {}
+      "sweeps": {},
+      "outer": 30,
+      "tube": 45,
+      "group": "g-iso"
     },
     {
       "id": "m",
       "type": "mirror",
       "name": "Mirror",
-      "x": 80,
+      "x": 130,
       "y": 0,
       "angle": 180,
       "bench": "b1",
@@ -134,17 +140,18 @@
       "k": 0,
       "R": null,
       "gdd": 0,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-m"
     },
     {
       "id": "back",
       "type": "screen",
       "name": "Back-reflection",
       "x": 0,
-      "y": -30,
+      "y": -60,
       "angle": 90,
       "bench": "b1",
-      "length": 10,
+      "length": 25.4,
       "absorb": true,
       "R": null,
       "binWidth": 0,
@@ -152,7 +159,488 @@
       "mapScale": "lin",
       "vectorFocus": "auto",
       "mtfFreq": 50,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-back"
+    },
+    {
+      "id": "laser-mount",
+      "type": "stl",
+      "name": "Laser V-clamp",
+      "x": -120,
+      "y": 1.699607,
+      "angle": 0,
+      "group": "g-laser",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "laser-stud",
+      "type": "stl",
+      "name": "Laser clamp post",
+      "x": -120,
+      "y": 7.799213,
+      "angle": 0,
+      "group": "g-laser",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "stud"
+      }
+    },
+    {
+      "id": "laser-post",
+      "type": "stl",
+      "name": "Laser post",
+      "x": -119.999999,
+      "y": 0,
+      "angle": 0,
+      "group": "g-laser",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "laser-base",
+      "type": "stl",
+      "name": "Laser post holder",
+      "x": -120,
+      "y": 16.710001,
+      "angle": 0,
+      "group": "g-laser",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "laser-screw",
+      "type": "stl",
+      "name": "Laser thumbscrew",
+      "x": -120,
+      "y": 17.2,
+      "angle": 0,
+      "group": "g-laser",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "bs-mount",
+      "type": "stl",
+      "name": "Pick-off, 50:50 platform",
+      "x": 0,
+      "y": 0,
+      "angle": 0,
+      "group": "g-bs",
+      "bench": "b1",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "bs-stud",
+      "type": "stl",
+      "name": "Pick-off, 50:50 clamp post",
+      "x": 16.699999,
+      "y": 16.699999,
+      "angle": 0,
+      "group": "g-bs",
+      "bench": "b1",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "stud"
+      }
+    },
+    {
+      "id": "bs-post",
+      "type": "stl",
+      "name": "Pick-off, 50:50 post",
+      "x": 0,
+      "y": 0,
+      "angle": 0,
+      "group": "g-bs",
+      "bench": "b1",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "bs-base",
+      "type": "stl",
+      "name": "Pick-off, 50:50 post holder",
+      "x": 0,
+      "y": 16.710001,
+      "angle": 0,
+      "group": "g-bs",
+      "bench": "b1",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "bs-screw",
+      "type": "stl",
+      "name": "Pick-off, 50:50 thumbscrew",
+      "x": 0,
+      "y": 17.2,
+      "angle": 0,
+      "group": "g-bs",
+      "bench": "b1",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "dump-mount",
+      "type": "stl",
+      "name": "Beam dump plate holder",
+      "x": 0,
+      "y": 72.795,
+      "angle": 270,
+      "group": "g-dump",
+      "bench": "b1",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "dump-knobs",
+      "type": "stl",
+      "name": "Beam dump clamp screw",
+      "x": 0,
+      "y": 86.254999,
+      "angle": 270,
+      "group": "g-dump",
+      "bench": "b1",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "knobs"
+      }
+    },
+    {
+      "id": "dump-post",
+      "type": "stl",
+      "name": "Beam dump post",
+      "x": 0,
+      "y": 72.795,
+      "angle": 270,
+      "group": "g-dump",
+      "bench": "b1",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "dump-base",
+      "type": "stl",
+      "name": "Beam dump post holder",
+      "x": 16.710001,
+      "y": 72.795,
+      "angle": 270,
+      "group": "g-dump",
+      "bench": "b1",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "dump-screw",
+      "type": "stl",
+      "name": "Beam dump thumbscrew",
+      "x": 17.2,
+      "y": 72.795,
+      "angle": 270,
+      "group": "g-dump",
+      "bench": "b1",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "iso-mount",
+      "type": "stl",
+      "name": "Isolator V-clamp",
+      "x": 65,
+      "y": 3.771654,
+      "angle": 0,
+      "group": "g-iso",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "turn",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "iso-stud",
+      "type": "stl",
+      "name": "Isolator clamp post",
+      "x": 65,
+      "y": 19.543307,
+      "angle": 0,
+      "group": "g-iso",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "turn",
+        "piece": "stud"
+      }
+    },
+    {
+      "id": "iso-post",
+      "type": "stl",
+      "name": "Isolator post",
+      "x": 65,
+      "y": 0,
+      "angle": 0,
+      "group": "g-iso",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "turn",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "iso-base",
+      "type": "stl",
+      "name": "Isolator post holder",
+      "x": 65,
+      "y": 16.710001,
+      "angle": 0,
+      "group": "g-iso",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "turn",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "iso-screw",
+      "type": "stl",
+      "name": "Isolator thumbscrew",
+      "x": 65,
+      "y": 17.2,
+      "angle": 0,
+      "group": "g-iso",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "turn",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "m-front",
+      "type": "stl",
+      "name": "Mirror front plate",
+      "x": 135.19,
+      "y": 0.000001,
+      "angle": 180,
+      "group": "g-m",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "front"
+      }
+    },
+    {
+      "id": "m-mount",
+      "type": "stl",
+      "name": "Mirror mount",
+      "x": 145.725001,
+      "y": 0,
+      "angle": 180,
+      "group": "g-m",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "m-knobs",
+      "type": "stl",
+      "name": "Mirror tilt adjuster",
+      "x": 154.390001,
+      "y": -18.900001,
+      "angle": 180,
+      "group": "g-m",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "knobs"
+      }
+    },
+    {
+      "id": "m-knob2",
+      "type": "stl",
+      "name": "Mirror tip adjuster",
+      "x": 154.390001,
+      "y": 18.900001,
+      "angle": 180,
+      "group": "g-m",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "knob2"
+      }
+    },
+    {
+      "id": "m-post",
+      "type": "stl",
+      "name": "Mirror post",
+      "x": 146.99,
+      "y": 0,
+      "angle": 180,
+      "group": "g-m",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "m-base",
+      "type": "stl",
+      "name": "Mirror post holder",
+      "x": 146.990001,
+      "y": -16.710001,
+      "angle": 180,
+      "group": "g-m",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "m-screw",
+      "type": "stl",
+      "name": "Mirror thumbscrew",
+      "x": 146.99,
+      "y": -17.2,
+      "angle": 180,
+      "group": "g-m",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "kin",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "back-mount",
+      "type": "stl",
+      "name": "Back-reflection plate holder",
+      "x": 0,
+      "y": -72.795,
+      "angle": 90,
+      "group": "g-back",
+      "bench": "b1",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "back-knobs",
+      "type": "stl",
+      "name": "Back-reflection clamp screw",
+      "x": 0,
+      "y": -86.254999,
+      "angle": 90,
+      "group": "g-back",
+      "bench": "b1",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "knobs"
+      }
+    },
+    {
+      "id": "back-post",
+      "type": "stl",
+      "name": "Back-reflection post",
+      "x": 0,
+      "y": -72.795,
+      "angle": 90,
+      "group": "g-back",
+      "bench": "b1",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "back-base",
+      "type": "stl",
+      "name": "Back-reflection post holder",
+      "x": -16.710001,
+      "y": -72.795,
+      "angle": 90,
+      "group": "g-back",
+      "bench": "b1",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "back-screw",
+      "type": "stl",
+      "name": "Back-reflection thumbscrew",
+      "x": -17.2,
+      "y": -72.795,
+      "angle": 90,
+      "group": "g-back",
+      "bench": "b1",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "screw"
+      }
     }
   ],
   "fibres": [],

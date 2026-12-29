@@ -170,3 +170,13 @@ test('a detector at its limit has no signal to noise, and says so; a bare photod
   await open(net(1000), 'gauss'); assert.match(readout('P').get('Signal to noise'), /dB$/);
   await open(net(1e6), 'gauss'); assert.equal(readout('P').get('Signal to noise'), 'none: at its limit');
 });
+
+test('a reading in words is cut to its first words, with all of it kept; a figure keeps every part of itself but the arm', () => {
+  const S = RO.readShort;
+  assert.deepEqual(S('none: Lens 2 stops the light along the source\u2019s axis'), ['none', 'none: Lens 2 stops the light along the source\u2019s axis']);
+  assert.equal(S('collimated: the beam leaves parallel, by the arm Pick-off reflects')[0], 'collimated');
+  assert.equal(S('100.2 mm, by the arm Cube passes, then reflects')[0], '100.2 mm');
+  assert.equal(S('the Gaussian beams; the Diffraction tab reads the field')[0], 'the Gaussian beams');
+  // a figure, a short reading, a number and words with no reason after them are left whole
+  for (const v of ['1.234 mW, 100% of what its sources emit', '19.93 dB (saturated from 20 dB)', 'dark: they cancel', 0.12, 'no Gaussian beam reaches the face']) assert.equal(S(v), null, String(v));
+});

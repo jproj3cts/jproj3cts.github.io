@@ -322,7 +322,8 @@ test('a sweep’s step is kept without its 2D legs’ samples: the grid, pilots 
   BT.runSlim(R2); BT.runSlim(R2);
   assert.ok(R2.slim && R2.segs.every(sg => sg.F0.slim && sg.leg === null && views(sg.F0) === 0), 'made slim in place');
   // a round leg is a line of samples: kept
-  const B3 = await openBench(demo('michelson')); B3.trace(); E.ST.project.light.field = true;
+  const plain = demo('michelson'); plain.elements = plain.elements.filter(e => e.type !== 'stl');        // (a mount near the light has its legs 2D)
+  const B3 = await openBench(plain); B3.trace(); E.ST.project.light.field = true;
   const b3 = E.TRACE.lastTrace.beams, R3 = BT.runSlim(BT.popRun(b3, BT.popSources(), {}));
   assert.ok(R3.segs.length && R3.segs.every(sg => sg.eng !== '2d' && sg.leg && views(sg.F0) > 0) && !R3.slim, 'round legs are left as they are');
 });

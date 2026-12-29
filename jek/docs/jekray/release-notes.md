@@ -16,7 +16,7 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <div class="dx-release">
 <div class="dx-version"><h3 id="version-11">Version 1.1</h3><span>12 October 2026</span></div>
 <details>
-<summary>3D benches, STL models and data export <small>608 changes</small></summary>
+<summary>3D benches, STL models and data export <small>627 changes</small></summary>
 <details>
 <summary>Version highlights</summary>
 <ul>
@@ -31,7 +31,30 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 </ul>
 </details>
 <ul>
+<li><b>View › 3D graphics</b> sets how finely the 3D view is drawn, to suit your computer: Fast, Fine or Finest. It starts at Fast on a computer with no graphics card. The light and every reading are the same in all three.</li>
+<li><b>View › In 3D › Background</b> puts a room behind the bench, out of focus: a laboratory, an office, a white room or a workshop. It starts plain.</li>
+<li>The <b>examples</b> stand on real mounts, posts and bases, each opening at its own view in 3D.</li>
+<li>A <b>mount beside the light</b> no longer changes it. A wide beam through a cube on its platform could read up to a tenth low, and the diffracted field past a mount well clear of it could lose some of its power.</li>
+<li>A step of a sweep worked out ahead <b>moves an optic’s mount with it</b>. The mount could stay where it was.</li>
+<li>A <b>tight focus in the 3D light</b> is as bright as it should be. At one place it could be drawn about 15% dim.</li>
+<li>A <b>reel of fibre</b> in 3D lies clear of the parts and the other reels.</li>
+<li>A <b>Beam block</b> part ends a beam: a stack of blackened blades between two plates, an opaque solid the rays, the beams and the field all stop on.</li>
+<li>The <b>free-space parts and their mounts</b> look like the real ones in 3D: lens mounts with their retaining rings, engraved rotation mounts, clamping arms, and housings for the cameras, spectrometers, modulators and photodetectors.</li>
+<li>New <b>aspheres, diffractive lenses, prisms and gratings</b> start at 1″, as the other optics do. Isolators, Faraday rotators, choppers and laser crystals start nearer the size of real ones, and a rotator’s housing has a length of its own.</li>
+<li>A part put on the bench <b>settles into place</b>, and the panels and the Sweeps slide in and out. None of it moves if your computer is set to reduce motion.</li>
+<li>The 3D view’s <b>cube</b> takes the theme’s colours, can be dragged to turn the view, and has arrows for 15° at a time and a home button.</li>
+<li><b>Mirrors in 3D</b> look like polished metal, in the colour of their own metal, and clear glass is clearer. Coated and dichroic mirrors keep their coatings’ colours.</li>
+<li>The <b>parts bar</b> has one set of drawn icons, the light in each in its palette’s colour, and the page’s own colours are quieter, so that the light on the bench stands out.</li>
+<li>Less text on the screen: a reading given in words is cut short, with an <b>i</b> for the rest; the Bench panel’s note is under <b>About these figures</b>; the 3D mouse help goes for good once you have turned the view (Help › Keyboard and mouse shortcuts has it).</li>
+<li>A tab on the bench’s bottom edge brings the <b>Sweeps</b> out and puts them away, as the one on its left does the Bench panel. The bench keeps its zoom.</li>
+<li>A cable or fibre you have not routed by hand <b>goes round the parts</b>, mounts and bases in its way, in 2D and 3D.</li>
+<li>A laser drawn as a <b>module</b> is 60 mm long and 11 mm across, the size of a common one. It was 20 mm long.</li>
+<li>Benchtop instruments are <b>150 mm deep</b>, half what they were, so a row of them leaves more of the bench to the optics.</li>
 <li>A number <b>typed and not yet taken</b> is on the bench before it is saved, shared, exported, undone or closed. “300 mV” saved with Ctrl+S while the cursor was still in the box was kept as 300 V, and a servo’s setting saved or closed within 0.7 s of the last key was lost.</li>
+</ul>
+<details>
+<summary>Earlier changes <small>607</small></summary>
+<ul>
 <li>The <b>Sweeps panel</b> keeps its columns in place whatever is typed in them, and says when a sweep waits for a servo’s loop to be solved at each step.</li>
 <li>A photodiode that a slow drive moves says <b>now</b>, and its tooltip names the quick drives it is averaged over. In the dark part of a chop it reads 0 mW, now, where it said that no beam reached it. <b>Paused</b> is said only when nothing moves, a sweep included.</li>
 <li>A <b>scope’s two channels</b> drawn in halves each have their ticks beside their own half. A <b>math trace</b> is drawn on the scale of a channel in its unit, or says what the foot and the top of the screen are for it.</li>
@@ -51,10 +74,6 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <li>In Live and Slow motion a <b>beam that a drive changes</b> is plainly seen to brighten and dim, in 2D and 3D: it is drawn in proportion to its power, against its own brightest moment. A laser whose own power is driven dims too.</li>
 <li>A photodiode, screen, camera or fibre says under its name whether its figure is a <b>mean, now or paused</b>, while something drives the light.</li>
 <li>Numbers can be typed <b>with their unit</b>: 50 MHz, 300 mV, 20k. A unit that does not fit is refused with a note.</li>
-</ul>
-<details>
-<summary>Earlier changes <small>588</small></summary>
-<ul>
 <li><b>Alt</b> with the up or down arrow steps a number in a panel.</li>
 <li>A <b>servo’s settings</b> wait for a pause in your typing before its loop is solved again. Enter takes them at once.</li>
 <li>A <b>scope’s traces</b> are at the top of its panel. Two channels that would lie over one another are drawn in the upper and lower halves, and Display on XY draws one against the other there.</li>

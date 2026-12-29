@@ -2,7 +2,7 @@ import { beamAxes } from './phase-screen.js';
 import { bxDue, bxHoles, bxLightKey, bxWallMargin, bxWallParts, setBxDue } from '../core/boxes.js';
 import { detHoused, detHousingParts } from '../core/det-housing.js';
 import { laserHoused } from '../core/laser-housing.js';
-import { isHoused, laserHousingParts, rotatorHousingParts } from '../core/rotator-housing.js';
+import { beamBlockParts, isHoused, laserHousingParts, rotatorHousingParts } from '../core/rotator-housing.js';
 import { BEAM_Z, EPS, FAR, TRACE_BUDGET, Z_MAX } from '../core/constants.js';
 import { hooks } from '../core/hooks.js';
 import { absorbAt, refIndex } from '../core/glass.js';
@@ -39,7 +39,7 @@ import { stackMet, stackOrder } from '../core/sag.js';
 import { ffGrad, ffSag } from '../core/freeform.js';
 import { dpBend, dpPhase, dpPower, dpSlopeOverR } from '../core/diffractive.js';
 import { GR_REACH, grDelta, grH, grSlopeOverR, grStep } from '../core/gradient.js';
-import { elementSurfaces, meshCuts, meshFace, meshMark, meshRay, meshShadow, meshSize } from '../core/stl.js';
+import { elementSurfaces, meshCuts, meshFace, meshMark, meshRay, meshShadow, shadowOn, meshSize } from '../core/stl.js';
 import { ELEC } from './elec.js';
 import { reachAlong, reachIndex } from './reach.js';
 import {
@@ -57,7 +57,7 @@ import { binCache } from './screen-stats.js';
 import { cabs2, cmul } from '../../../shared/core/numeric.js';
 import { coatOpaque, mirrorCoatAmps, mirrorCoated } from '../core/mirror-coat.js';
 import {
-  wayAxes, facetBody, facetsMet, litShare, regionAt, regionOnFace, regionUpright, shadeAgain, shadeLeg, shadeOn,
+  wayAxes, facetBody, facetsLean, facetsMet, litShare, regionAt, regionOnFace, regionUpright, shadeAgain, shadeLeg, shadeOn,
   shadeS, shadeWith
 } from './beam-cut.js';
 import { clamp } from '../../../shared/core/limits.js';
@@ -408,8 +408,9 @@ function extendedSurf(s) {
    them, whether a beam stays round, a mask's or a mirror's effect on it) then read a bare event, and one plain lens was
    found to be a cavity. So a trace is sent with where each came from (surfsNoted), and they are made again on the page from
    its own parts, the same ones, when the trace is taken (surfsBack).
-   surfHow: each surface made for one beam, by the one it was made from, how, and with what */
-const surfHow = new WeakMap(), surfsOfTrace = new WeakMap();      // (surfsOfTrace: a trace's beams to the bench's surfaces it met, by bench)
+   surfHow: each surface made for one beam, by the one it was made from, how, and with what
+   surfGrid: an object's shadow's map, sent as it is (made.grids): working it out again would hold the page up */
+const surfHow = new WeakMap(), surfGrid = new WeakMap(), surfsOfTrace = new WeakMap();      // (surfsOfTrace: a trace's beams to the bench's surfaces it met, by bench)
 function surfMade(s, from, how, ...a) { surfHow.set(s, [from, how, a]); return s; }
 const SURF_MAKE = {
   past: s => bypassSurf(s),
@@ -418,7 +419,7 @@ const SURF_MAKE = {
   rim: (s, a) => rimSurf(s, a[0]),
   mix: (s, a) => mixedFace(s, ...a, true),
   mesh: (s, a) => meshSurf(s, a[0], true),
-  shadow: (s, a) => shadowSurf(s, ...a),
+  shadow: (s, a, L, grid) => shadowSurf(s, ...a, grid),
   edge: (s, a) => bodyShadow(getEl(a[0]), a[1], a[2]),      // (made from no face: a lamp's body has none)
   plate: (s, a) => plateSurf(s, ...a),
   facet: (s, a) => facetSurf(s, a[0]),
@@ -429,7 +430,7 @@ const SURF_MAKE = {
    cannot be told (a vapour cell's); or, to be drawn only (some), sent without those, and marked so (made.some) */
 export function surfsNoted(T, some) {
   if (!T || !T.beams) return null;
-  const by = surfsOfTrace.get(T.beams), at = new Map(), list = [], base = new Map();
+  const by = surfsOfTrace.get(T.beams), at = new Map(), list = [], grids = {}, base = new Map();
   if (!by) return !T.beams.length ? T : some ? Object.assign({}, T, { made: { list: [], ev: [], end: [], roots: null, some: true } }) : null;
   for (const [bn, L] of by) L.forEach((s, i) => base.set(s, [bn, i]));
   let ok = true;
@@ -440,11 +441,12 @@ export function surfsNoted(T, some) {
     let q = base.get(s);
     if (!q) { const h = surfHow.get(s); if (!h) { ok = false; return -2; } const up = h[0] ? ref(h[0]) : -1; if (up === -2) return -2; q = [up, h[1], h[2]]; }
     list.push(q); at.set(s, list.length - 1);
+    if (surfGrid.has(s)) grids[list.length - 1] = surfGrid.get(s);
     return list.length - 1;
   };
   const ev = T.beams.map(b => ref(b.ev ? b.ev.surf : undefined)), end = T.beams.map(b => ref(b.endSurf));
   const roots = T.net && T.net.keys ? T.net.keys.map(K => (K.root && project.elements.includes(K.root) ? K.root.id : null)) : null;
-  return ok || some ? Object.assign({}, T, { made: { list, ev, end, roots, ...(ok ? {} : { some: true }) } }) : null;
+  return ok || some ? Object.assign({}, T, { made: { list, grids, ev, end, roots, ...(ok ? {} : { some: true }) } }) : null;
 }
 /* a trace sent from elsewhere, taken for the bench as it is now, the one it was made for: its surfaces made again */
 export function surfsBack(T) {
@@ -456,7 +458,7 @@ export function surfsBack(T) {
     const by = benchSurfs().surfsBy, S = [], bench = [];
     M.list.forEach(([a, b, args], i) => {
       if (args === undefined) { bench[i] = by.get(a) || []; S[i] = bench[i][b]; }
-      else { bench[i] = bench[a] || []; S[i] = SURF_MAKE[b](S[a], args, bench[i]); }
+      else { bench[i] = bench[a] || []; S[i] = SURF_MAKE[b](S[a], args, bench[i], M.grids && M.grids[i]); }
     });
     const put = (o, k, i) => { if (o && i >= -1) Object.defineProperty(o, k, { value: i < 0 ? null : S[i], enumerable: false, configurable: true }); };
     T.beams.forEach((b, i) => { put(b.ev, 'surf', M.ev[i]); put(b, 'endSurf', M.end[i]); });
@@ -679,7 +681,7 @@ export let lastTrace = { rays: [], screens: {} };
 /* the trace on show is of the bench in another light model, the one for this still being worked out: nothing is read from
    it, and the beams it has stay drawn until the rays are in; and whether a part's figures (the bench's, for none) wait for it */
 export const traceOther = () => !!lastTrace.light && lastTrace.light !== lightMode();
-const READS_LIGHT = new Set(['screen', 'detector', 'ccd', 'fibre', 'stop']);
+const READS_LIGHT = new Set(['screen', 'detector', 'ccd', 'fibre', 'stop', 'block']);
 export const waitsLight = el => (!el || READS_LIGHT.has(el.type)) && traceOther();
 export function setLastTrace(v) { return (lastTrace = v); }
 
@@ -775,10 +777,12 @@ const COSMETIC = new Set(['hide3d', 'label', 'name', 'assumed', 'design', 'sourc
    answer kept with a trace that comes back after a part was renamed is worked out again */
 export const cosmeticMark = () => project.elements.map(e => { let s = ''; for (const k of COSMETIC) if (e[k] !== undefined) s += k + ':' + (typeof e[k] === 'object' ? JSON.stringify(e[k]) : e[k]) + ';'; return s; }).join('|');
 // a Particle's density, and out of air its temperature and pressure: its trap's figures are read with them (trapReport), its light is not
+// how a mount was made and how its optic is held in it: the light meets its bodies where they stand, which are in the key themselves
+const HOLDING = new Set(['stock', 'held']);
 const UNLIT = new Set(['trapRho', 'trapT', 'trapP']);
 const PLACED = new Set(['x', 'y', 'angle']), DRAWN = new Set(['path', 'ta', 'tb', 'route']);
 function keyCut(k, v) {
-  if (COSMETIC.has(k)) return undefined;
+  if (COSMETIC.has(k) || HOLDING.has(k)) return undefined;
   if (UNLIT.has(k) && this && this.type === 'particle' && (k === 'trapRho' || this.trapMed !== 'air')) return undefined;
   if (k === 'mesh' && v && typeof v.data === 'string') return meshMark(v);      // (an imported body: its triangles by their mark, not their megabyte of text)
   if (PLACED.has(k) && this && (this.type === 'fcomp' || this.type === 'pic')) return undefined;
@@ -921,6 +925,7 @@ export function holdTrace() {
   return () => {
     lastTrace = T; lastTraceKey = K; lastTraceMs = ms; setVSRC(V); setGainSat(G); setNlcConv(N); cellPumps = C; setCellPlanMemo(P);
     statsCache.clear(); diffCache.clear(); binCache.clear();
+    if (read.length) applyHolders();              // (a mounted optic put back takes its mount back with it, as before a trace)
     if (read.length && traceIsBench()) for (const [M, kept] of read) for (const [k, v] of kept) M.set(k, v);
   };
 }
@@ -1009,13 +1014,15 @@ export function offerTrace(rest, T, ms, list) {
    (traceAnswers), so its trace is the one the page would make. Taken only if it is for the very bench (its key, as an
    offered one's), nothing on it traced statefully and no mod, and each particle's answer in it is the one the page has
    (or, still to come, the page has none either: the page then asks for it as after its own trace). */
-/* a trace to hand for the bench as it is (one offered, or kept by a sweep), which traceScene takes without tracing */
-export const traceAtHand = () => { const k = traceKeyBase(); return !!(traceOffer && traceOffer.key === k) || !!traceStore.get(k); };
+/* a trace to hand for the bench as it is (one offered, or kept by a sweep), which traceScene takes without tracing (its
+   mounts brought to where their optics are first, as traceScene does) */
+export const traceAtHand = () => { applyHolders(); const k = traceKeyBase(); return !!(traceOffer && traceOffer.key === k) || !!traceStore.get(k); };
 /* the same, a step's kept trace with its screens' figures too */
-export const traceReadAtHand = () => { const got = traceStore.get(traceKeyBase()); return !!(got && got.T.figs); };
+export const traceReadAtHand = () => { applyHolders(); const got = traceStore.get(traceKeyBase()); return !!(got && got.T.figs); };
 export const traceAdoptable = () => !MODS.packs.size && !project.elements.some(e => TRACE_STATEFUL.has(e.type));
 export const traceAnswers = () => project.elements.filter(e => e.type === 'particle').map(e => { const c = scatAnswer(e.id); return c && [e.id, c.key, c.S]; }).filter(Boolean);
 export function adoptTraceFrom(rest, T, ms, list, held) {
+  if (T) applyHolders();                         // (the mounts where their optics now are, as the worker had them)
   if (!T || typeof rest !== 'string' || T.made && T.made.some || !traceAdoptable() || loadGen + '|' + MODS.rev + '|' + (held ? 'H|' : '') + rest !== traceKeyBase() || !traceHasPics(T)) return false;
   for (const [id, R] of Object.entries((T.scat && T.scat.parts) || {})) {
     const have = R && R.key ? scatFind(id, R.key, true) : null;
@@ -1139,7 +1146,7 @@ export function rayPattern(src, n) {
 }
 export const zOf = el => el && el.z !== undefined ? el.z : BEAM_Z;
 export function setZ(el, z) { if (!isFinite(z)) return; z = clamp(+z, 0, Z_MAX); if (Math.abs(z - BEAM_Z) < 1e-9) delete el.z; else el.z = +z.toFixed(4); }
-const anyHeights = () => (!coversOff && (project.boxes || []).some(b => b.collapsed && b.wall)) || project.elements.some(e => detHoused(e) || isHoused(e) || laserHoused(e) || e.type === 'stl' || e.retro || (e.z !== undefined && e.z !== BEAM_Z) || e.tip || e.roll || (e.type === 'source' && ((e.pattern && e.pattern !== 'line') || lampEmits(e))) || (e.type === 'fibre' && e.emitPattern) || (e.type === 'particle' && e.scatLight !== false));
+const anyHeights = () => (!coversOff && (project.boxes || []).some(b => b.collapsed && b.wall)) || project.elements.some(e => detHoused(e) || isHoused(e) || laserHoused(e) || e.type === 'block' || e.type === 'stl' || e.retro || (e.z !== undefined && e.z !== BEAM_Z) || e.tip || e.roll || (e.type === 'source' && ((e.pattern && e.pattern !== 'line') || lampEmits(e))) || (e.type === 'fibre' && e.emitPattern) || (e.type === 'particle' && e.scatLight !== false));
 // a mirror tipped out of the plane: degrees, up positive; kept only when not 0
 export const tippable = el => FREE_3D.has(el.type) && el.type !== 'draw' && el.type !== 'link';
 // rolled about its own axis: degrees, right-handed about the way it faces; kept only when not 0
@@ -1599,11 +1606,11 @@ function meshSurf(s, info, note) {
 /* An opaque imported body in a beam's way, at one of the planes it cuts the beam at (meshCuts): on the upright plane through P,
    square to a beam along d3, the shadow of all of it the light has met between two depths along the beam from there (from:
    where the beam set out, upTo), reaching Ls across; null: none. (N: how fine a grid: finest for the edges light is read past, the last and one short of a part) */
-function shadowSurf(s, P, d3, Ls, from, upTo, N) {
-  const h0 = P[2] - zOf(s.el), margin = meshShadow(s.el, P, d3, Ls, from, upTo, N), hD = Math.hypot(d3[0], d3[1]);
+function shadowSurf(s, P, d3, Ls, from, upTo, N, grid) {
+  const h0 = P[2] - zOf(s.el), margin = grid ? shadowOn(grid) : meshShadow(s.el, P, d3, Ls, from, upTo, N), hD = Math.hypot(d3[0], d3[1]);
   if (!margin) return null;
   const ir = makeSurf(s.el, 0, 0, 0, 0, [], 1e9, { kind: 'iris', shadowOf: s.el.id, solidOf: s.el.id });
-  ir.f = { ox: P[0], oy: P[1], c: d3[0] / hD, s: d3[1] / hD }; ir.maskMargin = h0 ? (u, v) => margin(u, v - h0) : margin;
+  ir.f = { ox: P[0], oy: P[1], c: d3[0] / hD, s: d3[1] / hD }; ir.maskMargin = h0 ? (u, v) => margin(u, v - h0) : margin; surfGrid.set(ir, margin.grid);
   ir.at = (P[0] - s.el.x) * d3[0] + (P[1] - s.el.y) * d3[1] + (P[2] - zOf(s.el)) * d3[2];      // (which of its planes: cavKey)
   return surfMade(ir, s, 'shadow', P, d3, Ls, from, upTo, N);
 }
@@ -1630,13 +1637,17 @@ function solidAhead(s, solids, lines, px, py, zh, d3, lim, wAt, lam) {
     }
   }
   if (!S.cuts) return null;
-  let e = S.cuts.ends.find(q => q > S.done + 1e-6);
-  if (e === undefined) return null;
-  let upTo = 1e-6, N = 128;
-  if (tc + e >= lim - 1e-9) { const to = lim - tc - 1e-6; e = S.cuts.before(to, S.done); if (e === null) return null; upTo = to - e; N = 256; }
-  if (e >= S.cuts.last) { upTo = 1e9; N = 256; }
-  const ir = shadowSurf(s, P.map((v, k) => v + d3[k] * e), d3, 4.5 * w(e), S.from === -1e9 ? -1e9 : S.from - e, upTo, N);
-  if (!ir) return null;
+  let e, ir = null;
+  while (!ir) {
+    e = S.cuts.ends.find(q => q > S.done + 1e-6);
+    if (e === undefined) return null;
+    let upTo = 1e-6, N = 128;
+    if (tc + e >= lim - 1e-9) { const to = lim - tc - 1e-6; e = S.cuts.before(to, S.done); if (e === null) return null; upTo = to - e; N = 256; }
+    if (e >= S.cuts.last) { upTo = 1e9; N = 256; }
+    ir = shadowSurf(s, P.map((v, k) => v + d3[k] * e), d3, 4.5 * w(e), S.from === -1e9 ? -1e9 : S.from - e, upTo, N);
+    // (a plane the light goes by clear of the solid is done with: past the next lens it would be asked of another beam)
+    if (!ir) S.done = e;
+  }
   Object.defineProperties(ir, { solid: { value: S, enumerable: false }, depth: { value: e, enumerable: false } });      // (the trace's own notes: no part of the surface)
   return { t: Math.max(0, tc + e), ir };
 }
@@ -1776,7 +1787,7 @@ function benchSurfs() {
   const linkTo = new Map(), linkSurf = new Map();
   // (with the bench's parts, the walls and lids of its covered boxes: core/boxes.js)
   // (and each amplified photodetector's housing: core/det-housing.js; each Faraday rotator's and isolator's, a solid: core/rotator-housing.js; each laser's that has one: core/laser-housing.js)
-  for (const el of (coversOff ? project.elements : project.elements.concat(bxWallParts(project))).concat(detHousingParts(project), rotatorHousingParts(project), laserHousingParts(project))) {
+  for (const el of (coversOff ? project.elements : project.elements.concat(bxWallParts(project))).concat(detHousingParts(project), rotatorHousingParts(project), laserHousingParts(project), beamBlockParts(project))) {
     const surfs = surfsBy.get(el.bench), segs = segsBy.get(el.bench);
     if (!surfs) continue;
     const f = frame(el);
@@ -2287,8 +2298,18 @@ function traceSceneAsPosed() {
           if (!nearTakes) near = null;
           if (holeS && !(holeT < best - 1e-9 && stackZones(surfs, holeS))) holeS = null;
         }
-        if (bulk && !gr) for (const o of bulk) {
-          const G = solidAhead(o, solids, solidLines, px, py, zh, [dx, dy, uz || 0], Math.min(best, near ? nearT : Infinity, holeS ? holeT : Infinity), t => beamAt(qr + t, qi, nCur, nm, m2Env(src)).w, nm * 1e-6 / nCur);
+        // (not on a plane that a slanted face of a cube, a prism or a plate crosses within the beam: before that body or after it)
+        let clear = Infinity;
+        if (bulk && !gr) {
+          const X = wayAxes(dx, dy, uz), P = [px, py, zh];
+          if (X) for (const B of facetsBy.get(bn) || NONE) {
+            if (B.el.id === skipEl) continue;
+            const s = facetsLean(B, P, X, beamAt(qr, qi, nCur, nm, m2Env(src)).w);
+            if (s && s[1] > 1e-3 && s[0] < clear) clear = s[0];          // (one just left is behind it)
+          }
+        }
+        if (bulk && !gr && clear > 1e-6) for (const o of bulk) {
+          const G = solidAhead(o, solids, solidLines, px, py, zh, [dx, dy, uz || 0], Math.min(best, clear, near ? nearT : Infinity, holeS ? holeT : Infinity), t => beamAt(qr + t, qi, nCur, nm, m2Env(src)).w, nm * 1e-6 / nCur);
           if (G) { best = G.t; hit = G.ir; hitSeg = false; near = null; holeS = null; }
         }
         if (thru) for (let i = 0; i < thru.length; i += 2) if (thru[i + 1] < best) reachedStop(thru[i], src.id);
@@ -2644,7 +2665,7 @@ function traceSceneAsPosed() {
               const way = [dx, dy, uz || 0], at = [px, py, zh], of = cutBy(s), again = shade && shade.cuts.some(c => c.solid === S);
               const base = again ? { ...shade, cuts: shade.cuts.filter(c => c.solid !== S), S: null } : shadeAgain(shade, q => q === of, way, at, bwI), S0 = shadeS(again ? shade : base);
               shade = shadeWith(base, { ...cutLit(beamCut(s, px, py, zh, dx, dy, uz, anyZ, false), bwI, dx, dy), of, at, solid: S }, way, par);
-              through = S0 > 0 ? Math.min(1, shadeS(shade) / S0) : 0; S.kept *= through;
+              through = S0 > 0 ? Math.min(1, shadeS(shade) / S0) : 1; S.kept *= through;      // (from a beam a mask has left dark already it takes nothing)
             } else if (s.shadowOf) { through = beamShare(s, px, py, zh, dx, dy, uz, bwI, anyZ, shade); if (through < 1 && !s.outline) shade = shaded(shade, beamCut(s, px, py, zh, dx, dy, uz, anyZ, false), bwI, px, py, zh, dx, dy, uz, par, s); }
             else [through, shade] = cutThrough(s, px, py, zh, dx, dy, uz, bwI, anyZ, nm * 1e-6, shade, par);
             // (light that went round a part, and next to none of it through here: it ends)
@@ -3525,5 +3546,5 @@ export function paraxial(el, nm) {
 
 /* A bench whose trace can be done wholly in the worker: one with nothing that carries state
    from trace to trace on this page (fibre networks, lasers, vapour cells, crystals) */
-export const TW_FREE = new Set(['source', 'lens', 'mirror', 'screen', 'stop', 'mask', 'prism', 'cube', 'crystal', 'waveplate', 'polariser', 'grating',
+export const TW_FREE = new Set(['source', 'lens', 'mirror', 'screen', 'stop', 'block', 'mask', 'prism', 'cube', 'crystal', 'waveplate', 'polariser', 'grating',
   'filter', 'faraday', 'isolator', 'detector', 'ccd', 'aom', 'eom', 'link', 'draw']);

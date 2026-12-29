@@ -70,10 +70,10 @@ test('a Michelson: its two screens’ readouts, ray hits and field maps, its bea
   const Sw = rowsOf(byName(items, 'sweeps'));
   assert.deepEqual([Sw.length, Sw[0].part, Sw[0].parameter], [1, 'Moving mirror', 'x']);
   const P = rowsOf(byName(items, 'parts'));
-  assert.equal(P.length, 6); assert.equal(JSON.parse(P.find(p => p.name === 'Laser').settings).wavelength, B.element('Laser').wavelength);
-  assert.equal(byName(items, 'bench').value.elements.length, 6);
+  assert.equal(P.length, B.elements().length); assert.equal(P.filter(p => p.type !== 'stl').length, 6); assert.equal(JSON.parse(P.find(p => p.name === 'Laser').settings).wavelength, B.element('Laser').wavelength);
+  assert.equal(byName(items, 'bench').value.elements.length, P.length);
   // the counts the dialog shows
-  assert.deepEqual(DX.dataCounts(), { readouts: 2, screens: 2, beams: 0, sweeps: 1, bench: 6 });   // (the bench in Rays: no beams)
+  assert.deepEqual(DX.dataCounts(), { readouts: 2, screens: 2, beams: 0, sweeps: 1, bench: P.length });   // (the bench in Rays: no beams)
   // (a screen counts where there is something of it to give: in Gaussian beams neither ray hits nor a map, and the window
   // says what gives them; in the diffracted field its map, not worked out for the count)
   assert.equal(DX.screensWhy(), '');

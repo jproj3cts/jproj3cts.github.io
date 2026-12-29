@@ -4,9 +4,9 @@
   "name": "Saturated absorption spectroscopy",
   "saved": "2026-09-27T10:02:10.898Z",
   "view": {
-    "cx": 10,
-    "cy": 35,
-    "scale": 4.5
+    "cx": 0,
+    "cy": 0,
+    "scale": 2.4
   },
   "snap": 1,
   "maxBounces": 30,
@@ -31,7 +31,7 @@
       "id": "probe",
       "type": "source",
       "name": "Laser, 780 nm (probe)",
-      "x": -85,
+      "x": -170,
       "y": 40,
       "angle": 0,
       "bench": "b1",
@@ -71,14 +71,15 @@
           "phase": 0,
           "wave": "triangle"
         }
-      }
+      },
+      "group": "g-probe"
     },
     {
       "id": "pump",
       "type": "source",
       "name": "Pump (from the same laser)",
-      "x": 52,
-      "y": -20,
+      "x": 100,
+      "y": -130,
       "angle": 90,
       "bench": "b1",
       "wavelength": 780.2436724,
@@ -109,7 +110,8 @@
       "pshape": "sech2",
       "rep": 80,
       "gdd0": 0,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-pump"
     },
     {
       "id": "cell",
@@ -124,13 +126,14 @@
       "atom": "Rb",
       "line": "D2",
       "temp": 25,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-cell"
     },
     {
       "id": "bs",
       "type": "cube",
       "name": "Beam splitter, 50:50",
-      "x": 52,
+      "x": 100,
       "y": 40,
       "angle": 90,
       "bench": "b1",
@@ -147,13 +150,14 @@
         "mode": "ar",
         "R": 0
       },
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-bs"
     },
     {
       "id": "pd",
       "type": "detector",
       "name": "Photodiode",
-      "x": 92,
+      "x": 180,
       "y": 40,
       "angle": 180,
       "bench": "b1",
@@ -168,17 +172,18 @@
       "demodF": 0,
       "demodPhase": 0,
       "absorb": true,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-pd"
     },
     {
       "id": "dump1",
       "type": "screen",
       "name": "Pump, past the cell",
-      "x": -48,
+      "x": -90,
       "y": 40,
       "angle": 0,
       "bench": "b1",
-      "length": 6,
+      "length": 25.4,
       "absorb": false,
       "R": null,
       "binWidth": 0,
@@ -186,17 +191,18 @@
       "mapScale": "lin",
       "vectorFocus": "auto",
       "mtfFreq": 50,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-dump1"
     },
     {
       "id": "dump2",
       "type": "screen",
       "name": "Beam dump",
-      "x": 52,
-      "y": 75,
+      "x": 100,
+      "y": 110,
       "angle": 270,
       "bench": "b1",
-      "length": 6,
+      "length": 25.4,
       "absorb": true,
       "R": null,
       "binWidth": 0,
@@ -204,17 +210,18 @@
       "mapScale": "lin",
       "vectorFocus": "auto",
       "mtfFreq": 50,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-dump2"
     },
     {
       "id": "dump3",
       "type": "screen",
       "name": "Probe, at the pump",
-      "x": 52,
-      "y": 10,
+      "x": 100,
+      "y": -30,
       "angle": 90,
       "bench": "b1",
-      "length": 6,
+      "length": 25.4,
       "absorb": false,
       "R": null,
       "binWidth": 0,
@@ -222,7 +229,563 @@
       "mapScale": "lin",
       "vectorFocus": "auto",
       "mtfFreq": 50,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-dump3"
+    },
+    {
+      "id": "probe-mount",
+      "type": "stl",
+      "name": "Laser, 780 nm (probe) V-clamp",
+      "x": -200,
+      "y": 41.699607,
+      "angle": 0,
+      "group": "g-probe",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "probe-stud",
+      "type": "stl",
+      "name": "Laser, 780 nm (probe) clamp post",
+      "x": -200,
+      "y": 47.799213,
+      "angle": 0,
+      "group": "g-probe",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "stud"
+      }
+    },
+    {
+      "id": "probe-post",
+      "type": "stl",
+      "name": "Laser, 780 nm (probe) post",
+      "x": -199.999999,
+      "y": 40,
+      "angle": 0,
+      "group": "g-probe",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "probe-base",
+      "type": "stl",
+      "name": "Laser, 780 nm (probe) post holder",
+      "x": -200,
+      "y": 56.710001,
+      "angle": 0,
+      "group": "g-probe",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "probe-screw",
+      "type": "stl",
+      "name": "Laser, 780 nm (probe) thumbscrew",
+      "x": -200,
+      "y": 57.2,
+      "angle": 0,
+      "group": "g-probe",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "pump-mount",
+      "type": "stl",
+      "name": "Pump (from the same laser) V-clamp",
+      "x": 98.300393,
+      "y": -160,
+      "angle": 90,
+      "group": "g-pump",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "pump-stud",
+      "type": "stl",
+      "name": "Pump (from the same laser) clamp post",
+      "x": 92.200787,
+      "y": -160,
+      "angle": 90,
+      "group": "g-pump",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "stud"
+      }
+    },
+    {
+      "id": "pump-post",
+      "type": "stl",
+      "name": "Pump (from the same laser) post",
+      "x": 100,
+      "y": -159.999999,
+      "angle": 90,
+      "group": "g-pump",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "pump-base",
+      "type": "stl",
+      "name": "Pump (from the same laser) post holder",
+      "x": 83.289999,
+      "y": -160,
+      "angle": 90,
+      "group": "g-pump",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "pump-screw",
+      "type": "stl",
+      "name": "Pump (from the same laser) thumbscrew",
+      "x": 82.8,
+      "y": -160,
+      "angle": 90,
+      "group": "g-pump",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "cell-mount",
+      "type": "stl",
+      "name": "Rb cell, 75 mm V-clamp",
+      "x": 0,
+      "y": 43.226378,
+      "angle": 0,
+      "group": "g-cell",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "cell-stud",
+      "type": "stl",
+      "name": "Rb cell, 75 mm clamp post",
+      "x": 0,
+      "y": 56.452756,
+      "angle": 0,
+      "group": "g-cell",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "stud"
+      }
+    },
+    {
+      "id": "cell-post",
+      "type": "stl",
+      "name": "Rb cell, 75 mm post",
+      "x": 0,
+      "y": 40,
+      "angle": 0,
+      "group": "g-cell",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "cell-base",
+      "type": "stl",
+      "name": "Rb cell, 75 mm post holder",
+      "x": 0,
+      "y": 56.710001,
+      "angle": 0,
+      "group": "g-cell",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "cell-screw",
+      "type": "stl",
+      "name": "Rb cell, 75 mm thumbscrew",
+      "x": 0,
+      "y": 57.2,
+      "angle": 0,
+      "group": "g-cell",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "bs-mount",
+      "type": "stl",
+      "name": "Beam splitter, 50:50 platform",
+      "x": 100,
+      "y": 40,
+      "angle": 90,
+      "group": "g-bs",
+      "bench": "b1",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "bs-stud",
+      "type": "stl",
+      "name": "Beam splitter, 50:50 clamp post",
+      "x": 90.55,
+      "y": 49.45,
+      "angle": 90,
+      "group": "g-bs",
+      "bench": "b1",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "stud"
+      }
+    },
+    {
+      "id": "bs-post",
+      "type": "stl",
+      "name": "Beam splitter, 50:50 post",
+      "x": 100,
+      "y": 40,
+      "angle": 90,
+      "group": "g-bs",
+      "bench": "b1",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "bs-base",
+      "type": "stl",
+      "name": "Beam splitter, 50:50 post holder",
+      "x": 83.289999,
+      "y": 40,
+      "angle": 90,
+      "group": "g-bs",
+      "bench": "b1",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "bs-screw",
+      "type": "stl",
+      "name": "Beam splitter, 50:50 thumbscrew",
+      "x": 82.8,
+      "y": 40,
+      "angle": 90,
+      "group": "g-bs",
+      "bench": "b1",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "pd-post",
+      "type": "stl",
+      "name": "Photodiode post",
+      "x": 190.7,
+      "y": 40,
+      "angle": 180,
+      "group": "g-pd",
+      "bench": "b1",
+      "stock": {
+        "kind": "post",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "pd-base",
+      "type": "stl",
+      "name": "Photodiode post holder",
+      "x": 190.7,
+      "y": 23.289999,
+      "angle": 180,
+      "group": "g-pd",
+      "bench": "b1",
+      "stock": {
+        "kind": "post",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "dump1-mount",
+      "type": "stl",
+      "name": "Pump, past the cell plate holder",
+      "x": -102.795,
+      "y": 40,
+      "angle": 0,
+      "group": "g-dump1",
+      "bench": "b1",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "dump1-knobs",
+      "type": "stl",
+      "name": "Pump, past the cell clamp screw",
+      "x": -116.254999,
+      "y": 40,
+      "angle": 0,
+      "group": "g-dump1",
+      "bench": "b1",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "knobs"
+      }
+    },
+    {
+      "id": "dump1-post",
+      "type": "stl",
+      "name": "Pump, past the cell post",
+      "x": -102.795,
+      "y": 40,
+      "angle": 0,
+      "group": "g-dump1",
+      "bench": "b1",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "dump1-base",
+      "type": "stl",
+      "name": "Pump, past the cell post holder",
+      "x": -102.795,
+      "y": 56.710001,
+      "angle": 0,
+      "group": "g-dump1",
+      "bench": "b1",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "dump1-screw",
+      "type": "stl",
+      "name": "Pump, past the cell thumbscrew",
+      "x": -102.795,
+      "y": 57.2,
+      "angle": 0,
+      "group": "g-dump1",
+      "bench": "b1",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "dump2-mount",
+      "type": "stl",
+      "name": "Beam dump plate holder",
+      "x": 100,
+      "y": 122.795,
+      "angle": 270,
+      "group": "g-dump2",
+      "bench": "b1",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "dump2-knobs",
+      "type": "stl",
+      "name": "Beam dump clamp screw",
+      "x": 100,
+      "y": 136.254999,
+      "angle": 270,
+      "group": "g-dump2",
+      "bench": "b1",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "knobs"
+      }
+    },
+    {
+      "id": "dump2-post",
+      "type": "stl",
+      "name": "Beam dump post",
+      "x": 100,
+      "y": 122.795,
+      "angle": 270,
+      "group": "g-dump2",
+      "bench": "b1",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "dump2-base",
+      "type": "stl",
+      "name": "Beam dump post holder",
+      "x": 116.710001,
+      "y": 122.795,
+      "angle": 270,
+      "group": "g-dump2",
+      "bench": "b1",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "dump2-screw",
+      "type": "stl",
+      "name": "Beam dump thumbscrew",
+      "x": 117.2,
+      "y": 122.795,
+      "angle": 270,
+      "group": "g-dump2",
+      "bench": "b1",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "dump3-mount",
+      "type": "stl",
+      "name": "Probe, at the pump plate holder",
+      "x": 100,
+      "y": -42.795,
+      "angle": 90,
+      "group": "g-dump3",
+      "bench": "b1",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "dump3-knobs",
+      "type": "stl",
+      "name": "Probe, at the pump clamp screw",
+      "x": 100,
+      "y": -56.254999,
+      "angle": 90,
+      "group": "g-dump3",
+      "bench": "b1",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "knobs"
+      }
+    },
+    {
+      "id": "dump3-post",
+      "type": "stl",
+      "name": "Probe, at the pump post",
+      "x": 100,
+      "y": -42.795,
+      "angle": 90,
+      "group": "g-dump3",
+      "bench": "b1",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "dump3-base",
+      "type": "stl",
+      "name": "Probe, at the pump post holder",
+      "x": 83.289999,
+      "y": -42.795,
+      "angle": 90,
+      "group": "g-dump3",
+      "bench": "b1",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "dump3-screw",
+      "type": "stl",
+      "name": "Probe, at the pump thumbscrew",
+      "x": 82.8,
+      "y": -42.795,
+      "angle": 90,
+      "group": "g-dump3",
+      "bench": "b1",
+      "stock": {
+        "kind": "plate",
+        "style": "fixed",
+        "piece": "screw"
+      }
     }
   ],
   "fibres": [],

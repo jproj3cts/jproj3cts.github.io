@@ -53,6 +53,8 @@
       url: /jek/docs/jekray/free-space/isolator/
     - title: Stop
       url: /jek/docs/jekray/free-space/stop/
+    - title: Beam block
+      url: /jek/docs/jekray/free-space/block/
     - title: Mask
       url: /jek/docs/jekray/free-space/mask/
     - title: Filter

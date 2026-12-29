@@ -4,9 +4,9 @@
   "name": "Wollaston polarimeter",
   "saved": "2026-09-26T23:34:02.777Z",
   "view": {
-    "cx": 40,
+    "cx": 110,
     "cy": 0,
-    "scale": 5
+    "scale": 2.2
   },
   "snap": 1,
   "maxBounces": 20,
@@ -19,9 +19,9 @@
       "id": "b1",
       "name": "Bench 1",
       "view": {
-        "cx": 40,
+        "cx": 110,
         "cy": 0,
-        "scale": 5
+        "scale": 2.2
       }
     }
   ],
@@ -31,7 +31,7 @@
       "id": "laser",
       "type": "source",
       "name": "HeNe, p polarised",
-      "x": -40,
+      "x": -90,
       "y": 0,
       "angle": 0,
       "bench": "b1",
@@ -64,17 +64,18 @@
       "pshape": "sech2",
       "rep": 80,
       "gdd0": 0,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-laser"
     },
     {
       "id": "hwp",
       "type": "waveplate",
       "name": "Half-wave plate",
-      "x": -10,
+      "x": -35,
       "y": 0,
       "angle": 0,
       "bench": "b1",
-      "length": 12.7,
+      "length": 25.4,
       "retard": 0.5,
       "retardCustom": false,
       "axis": 22.5,
@@ -86,7 +87,8 @@
           "phase": 0,
           "wave": "triangle"
         }
-      }
+      },
+      "group": "g-hwp"
     },
     {
       "id": "w",
@@ -102,14 +104,15 @@
       "length": 10,
       "axisAngle": 45,
       "wedge": 30,
-      "sweeps": {}
+      "sweeps": {},
+      "group": "g-w"
     },
     {
       "id": "d1",
       "type": "detector",
       "name": "Diode A",
-      "x": 118,
-      "y": 9.5,
+      "x": 320,
+      "y": 29.07,
       "angle": 180,
       "bench": "b1",
       "length": 6,
@@ -124,14 +127,15 @@
       "demodPhase": 0,
       "absorb": true,
       "sweeps": {},
-      "diode": true
+      "diode": true,
+      "group": "g-d1"
     },
     {
       "id": "d2",
       "type": "detector",
       "name": "Diode B",
-      "x": 118,
-      "y": -9.5,
+      "x": 320,
+      "y": -29.07,
       "angle": 180,
       "bench": "b1",
       "length": 6,
@@ -146,7 +150,398 @@
       "demodPhase": 0,
       "absorb": true,
       "sweeps": {},
-      "diode": true
+      "diode": true,
+      "group": "g-d2"
+    },
+    {
+      "id": "laser-mount",
+      "type": "stl",
+      "name": "HeNe, p polarised V-clamp",
+      "x": -120,
+      "y": 1.699607,
+      "angle": 0,
+      "group": "g-laser",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "laser-stud",
+      "type": "stl",
+      "name": "HeNe, p polarised clamp post",
+      "x": -120,
+      "y": 7.799213,
+      "angle": 0,
+      "group": "g-laser",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "stud"
+      }
+    },
+    {
+      "id": "laser-post",
+      "type": "stl",
+      "name": "HeNe, p polarised post",
+      "x": -119.999999,
+      "y": 0,
+      "angle": 0,
+      "group": "g-laser",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "laser-base",
+      "type": "stl",
+      "name": "HeNe, p polarised post holder",
+      "x": -120,
+      "y": 16.710001,
+      "angle": 0,
+      "group": "g-laser",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "laser-screw",
+      "type": "stl",
+      "name": "HeNe, p polarised thumbscrew",
+      "x": -120,
+      "y": 17.2,
+      "angle": 0,
+      "group": "g-laser",
+      "bench": "b1",
+      "stock": {
+        "kind": "vee",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "hwp-mount",
+      "type": "stl",
+      "name": "Half-wave plate mount",
+      "x": -34.875,
+      "y": 0,
+      "angle": 0,
+      "group": "g-hwp",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "turn",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "hwp-ring",
+      "type": "stl",
+      "name": "Half-wave plate ring",
+      "x": -35.025,
+      "y": 0,
+      "angle": 0,
+      "group": "g-hwp",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "turn",
+        "piece": "ring"
+      }
+    },
+    {
+      "id": "hwp-lock",
+      "type": "stl",
+      "name": "Half-wave plate locking screw",
+      "x": -35,
+      "y": 0,
+      "angle": 0,
+      "group": "g-hwp",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "turn",
+        "piece": "lock"
+      }
+    },
+    {
+      "id": "hwp-post",
+      "type": "stl",
+      "name": "Half-wave plate post",
+      "x": -35,
+      "y": 0,
+      "angle": 0,
+      "group": "g-hwp",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "turn",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "hwp-base",
+      "type": "stl",
+      "name": "Half-wave plate post holder",
+      "x": -35,
+      "y": 16.710001,
+      "angle": 0,
+      "group": "g-hwp",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "turn",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "hwp-screw",
+      "type": "stl",
+      "name": "Half-wave plate thumbscrew",
+      "x": -35,
+      "y": 17.2,
+      "angle": 0,
+      "group": "g-hwp",
+      "bench": "b1",
+      "stock": {
+        "kind": "ring",
+        "style": "turn",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "w-mount",
+      "type": "stl",
+      "name": "Wollaston prism platform",
+      "x": 20,
+      "y": 0,
+      "angle": 0,
+      "group": "g-w",
+      "bench": "b1",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "w-stud",
+      "type": "stl",
+      "name": "Wollaston prism clamp post",
+      "x": 25.986751,
+      "y": 8.1,
+      "angle": 0,
+      "group": "g-w",
+      "bench": "b1",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "stud"
+      }
+    },
+    {
+      "id": "w-post",
+      "type": "stl",
+      "name": "Wollaston prism post",
+      "x": 20,
+      "y": 0,
+      "angle": 0,
+      "group": "g-w",
+      "bench": "b1",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "w-base",
+      "type": "stl",
+      "name": "Wollaston prism post holder",
+      "x": 20,
+      "y": 16.710001,
+      "angle": 0,
+      "group": "g-w",
+      "bench": "b1",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "w-screw",
+      "type": "stl",
+      "name": "Wollaston prism thumbscrew",
+      "x": 20,
+      "y": 17.2,
+      "angle": 0,
+      "group": "g-w",
+      "bench": "b1",
+      "stock": {
+        "kind": "platform",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "d1-mount",
+      "type": "stl",
+      "name": "Diode A lens mount",
+      "x": 322.42,
+      "y": 29.07,
+      "angle": 180,
+      "group": "g-d1",
+      "bench": "b1",
+      "stock": {
+        "kind": "post",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "d1-adapter",
+      "type": "stl",
+      "name": "Diode A adapter ring",
+      "x": 321.67,
+      "y": 29.07,
+      "angle": 180,
+      "group": "g-d1",
+      "bench": "b1",
+      "stock": {
+        "kind": "post",
+        "style": "fixed",
+        "piece": "adapter"
+      }
+    },
+    {
+      "id": "d1-post",
+      "type": "stl",
+      "name": "Diode A post",
+      "x": 322.42,
+      "y": 29.07,
+      "angle": 180,
+      "group": "g-d1",
+      "bench": "b1",
+      "stock": {
+        "kind": "post",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "d1-base",
+      "type": "stl",
+      "name": "Diode A post holder",
+      "x": 322.42,
+      "y": 12.359999,
+      "angle": 180,
+      "group": "g-d1",
+      "bench": "b1",
+      "stock": {
+        "kind": "post",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "d1-screw",
+      "type": "stl",
+      "name": "Diode A thumbscrew",
+      "x": 322.42,
+      "y": 11.87,
+      "angle": 180,
+      "group": "g-d1",
+      "bench": "b1",
+      "stock": {
+        "kind": "post",
+        "style": "fixed",
+        "piece": "screw"
+      }
+    },
+    {
+      "id": "d2-mount",
+      "type": "stl",
+      "name": "Diode B lens mount",
+      "x": 322.42,
+      "y": -29.07,
+      "angle": 180,
+      "group": "g-d2",
+      "bench": "b1",
+      "stock": {
+        "kind": "post",
+        "style": "fixed",
+        "piece": "mount"
+      }
+    },
+    {
+      "id": "d2-adapter",
+      "type": "stl",
+      "name": "Diode B adapter ring",
+      "x": 321.67,
+      "y": -29.07,
+      "angle": 180,
+      "group": "g-d2",
+      "bench": "b1",
+      "stock": {
+        "kind": "post",
+        "style": "fixed",
+        "piece": "adapter"
+      }
+    },
+    {
+      "id": "d2-post",
+      "type": "stl",
+      "name": "Diode B post",
+      "x": 322.42,
+      "y": -29.07,
+      "angle": 180,
+      "group": "g-d2",
+      "bench": "b1",
+      "stock": {
+        "kind": "post",
+        "style": "fixed",
+        "piece": "post"
+      }
+    },
+    {
+      "id": "d2-base",
+      "type": "stl",
+      "name": "Diode B post holder",
+      "x": 322.42,
+      "y": -45.780001,
+      "angle": 180,
+      "group": "g-d2",
+      "bench": "b1",
+      "stock": {
+        "kind": "post",
+        "style": "fixed",
+        "piece": "base"
+      }
+    },
+    {
+      "id": "d2-screw",
+      "type": "stl",
+      "name": "Diode B thumbscrew",
+      "x": 322.42,
+      "y": -46.27,
+      "angle": 180,
+      "group": "g-d2",
+      "bench": "b1",
+      "stock": {
+        "kind": "post",
+        "style": "fixed",
+        "piece": "screw"
+      }
     }
   ],
   "fibres": [],

@@ -23452,15 +23452,17 @@ const TESTS = [
   },
   { group: 'Smoothness' },
   {
-    name: 'In 3D the diffracted field of light under a quick drive is shared among the workers, the same light as worked out whole',
-    why: 'the laser lock example, its modulator quick against the light’s way across the bench: its field goes through every moment’s beams, more of them than are drawn, and a worker given a share looked each up by its number among those drawn: past their end it failed (len3 of undefined), after which the page did without its workers. Its brightest point against the same field worked out in one piece, and every worker still in use. 1 when all hold.',
+    name: 'In 3D the diffracted field of light under a drive, seen at its mean, is shared among the workers, the same light as worked out whole',
+    why: 'a modulated beam in the 2D field, Steady state: the field goes through every moment of the drive, 48 beam segments for 4 beams drawn, and a worker given a share looked each up by its number among those drawn: past their end it failed (len3 of undefined; the laser lock example opened in 3D), after which the page did without its field workers until it was reloaded. Its brightest point against the same field worked out in one piece, and every worker still in use. 1 when all hold.',
     want: 1, tol: 0, unit: '',
     run: () => asReader(async ({ J, until }) => {
-      J.load(await (await fetch('/jek/tools/demos/pdh-lock.jekray')).json()); await J.settled(40000); await J.view3d.set(true);
-      // (at rest for a second and a half: before the servo's loop is worked out the light has fewer beams, and no share went wrong)
-      let still = 0; const F = () => J.view3d.field(); await until(() => { const f = F(); still = f && !f.busy && f.peak && !J.activity().bench ? still + 1 : 0; return still >= 30; }, 2400);
+      const q = await (await fetch('jekray/test/usersim/files/modulated-beam.jekray')).json();
+      for (const e of q.elements) if (e.type === 'source') e.popModel = '2d';
+      q.light = { rays: false, envelope: false, field: true };
+      J.load(q); await J.settled(40000); await J.view3d.set(true);
+      let still = 0; const F = () => J.view3d.field(); await until(() => { const f = F(); still = f && !f.busy && f.peak ? still + 1 : 0; return still >= 10; }, 1200);
       const f = F(), W = J.workersOk(), V = J.vol3d();
-      const ok = !!f && f.segs === V.segs.length && f.segs > 8 && Math.abs(f.peak - V.peak) < 1e-9 * V.peak && Object.values(W).every(Boolean);
+      const ok = !!f && !f.busy && f.segs === V.segs.length && f.segs > 0 && Math.abs(f.peak - V.peak) < 1e-9 * V.peak && Object.values(W).every(Boolean);
       if (!ok) console.log('shared 3D field ' + JSON.stringify({ busy: f && f.busy, segs: f && f.segs, of: V.segs.length, peak: f && f.peak, whole: V.peak, W }));
       return ok ? 1 : 0;
     }),

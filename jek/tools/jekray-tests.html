@@ -25176,6 +25176,20 @@ const TESTS = [
     },
   },
   {
+    name: 'The Bench panel’s figures keep their places while a sweep turns a mirror',
+    why: 'the laser scanner example played for a cycle and a half, the places of the rows read at each picture. The focal length is one row, said to be in the bench plane once it has been, and what is under it moves once at the most, for that second line of its name. It was listed twice, one of the two blank, and all under it moved again and again',
+    want: 1, tol: 0, unit: '',
+    run: () => asReader(async ({ J, D, W, wait, raf }) => {
+      J.load(await (await fetch('demos/laser-scanner.jekray')).json()); J.select(null); await J.settled(20000); await wait(200);
+      const rows = () => [...D.querySelectorAll('.rt-benchbox dt, .rt-panel dt')].filter(d => d.offsetParent), places = new Set(); let two = 0, says = new Set();
+      D.getElementById('btnPlayAll').click();
+      for (const t0 = W.performance.now(); W.performance.now() - t0 < 6000;) { await raf(); const L = rows(), f = L.filter(d => /^System focal length/.test(d.textContent)), last = L.find(d => /^Working f/.test(d.textContent)); if (f.length > 1) two++; for (const d of f) says.add(d.textContent); if (last) places.add(Math.round(last.offsetTop)); }
+      J.sweepPause(); const ok = says.size === 2 && !two && places.size >= 1 && places.size <= 2;
+      if (!ok) console.log('figures in place', JSON.stringify({ two, says: [...says], places: [...places] }));
+      return ok ? 1 : 0;
+    }),
+  },
+  {
     name: 'Custom accuracy opens at its top, and says inside itself what is being worked out',
     why: 'the page as a reader has it (workers on), 1100 × 520 px, in a frame of its own: another window scrolled to its end and shut, then Custom accuracy: at its top; that scrolled to its end, shut and opened again: at its top. Its field, in full 2D so that it takes long enough for the bar to come up, put at 1024 points: while the bench’s bar says Computing, the window says the same, and it says nothing once that is done (1 when all hold)',
     want: 1, tol: 0, unit: '',

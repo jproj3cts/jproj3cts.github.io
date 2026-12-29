@@ -137,9 +137,6 @@ would open a new tab beside the bench they are meant for.
   before the run do not depend on one another, so they could be shared out over the render workers, as a sweep's steps are.
   Not started: the loop asks for its levels as it goes (`makeMap`, `engines/loop.js`), and would have to name them first.
 
-- **The Bench panel's figures hop while a sweep turns a mirror**: System focal length changes between its rows as the light
-  goes on and off the lens's axis, so everything under it moves up and down (a scanning mirror, a lens and a screen).
-
 ## Later (agreed as the proper model, not scheduled)
 
 - **Coherent ray sums in Rays.** Rays carry no phase today, so in Rays a detector reached by one laser's light by two

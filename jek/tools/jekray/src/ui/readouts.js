@@ -188,7 +188,7 @@ export function benchReadout() {
   const arm = S ? armSaid(S.arms) : '';
   const focuses = project.elements.some(e => onTab(e) && (e.type === 'lens' || e.type === 'mask' || e.type === 'stl' || (e.type === 'mirror' || e.type === 'grating') && e.R));
   if (S && !S.collimated && isFinite(S.efl)) {
-    rows.push(['System focal length' + (S.skew ? ', in the bench plane' : ''), fmtLen(S.efl) + arm]);
+    rows.push(['System focal length' + (S.skew ? IN_PLANE : ''), fmtLen(S.efl) + arm]);
     if (S.bfd !== null) { const L = getEl(S.last); rows.push(['Back focal distance' + (L ? ', from ' + L.name : ''), fmtLen(S.bfd) + arm]); }
     if (S.fnum) rows.push(['Working f/number', 'f/' + (+S.fnum.toPrecision(4))]);
     if (S.na) rows.push(['Working NA', (+S.na.toPrecision(4))]);
@@ -262,11 +262,13 @@ function cellCrossings(list) {
   return out;
 }
 /* what each row of a readout is, whatever wavelength or frequency its name gives ("EFL at 645 nm"), which a sweep may be
-   moving: its name without that number, and which of that name it is */
+   moving: its name without that number, and which of that name it is. Nor is a focal length another figure for being said to
+   be in the bench plane, or a back focal distance for the part it is from, which change as a mirror turns */
+const IN_PLANE = ', in the bench plane';
 export function rowKeys(rows) {
   const n = new Map();
   return rows.map(([a]) => {
-    const k = String(a).replace(/\d[\d.]*(?=\s*(?:[npm\u00b5\u03bc]m|[kMGT]?Hz)\b)|^\d[\d.]*(?=:|$)/g, '#'), i = n.get(k) || 0;
+    const k = String(a).replace(IN_PLANE, '').replace(/^(Back focal distance), from .*/, '$1').replace(/\d[\d.]*(?=\s*(?:[npm\u00b5\u03bc]m|[kMGT]?Hz)\b)|^\d[\d.]*(?=:|$)/g, '#'), i = n.get(k) || 0;
     n.set(k, i + 1);
     return k + '|' + i;
   });
@@ -551,6 +553,9 @@ export function updateReadoutsIn(container, el) {
   if (other || box._light !== lightMode()) { box._light = other ? null : lightMode(); box._rows = box._w = null; }
   if (live && box._rows) {
     const have = new Set(rowKeys(parts[0])), was = rowKeys(box._rows);
+    // (a figure said to be in the bench plane, as it is at most of a sweep's steps, goes on being said so at the others: its name does not come and go)
+    const said = new Map(box._rows.map((r, i) => [was[i], r[0]]));
+    rowKeys(parts[0]).forEach((k, i) => { const n = said.get(k); if (n && n !== parts[0][i][0] && n.endsWith(IN_PLANE)) parts[0][i] = [n, ...parts[0][i].slice(1)]; });
     box._rows.forEach((r, i) => { if (!have.has(was[i])) parts[0].splice(Math.min(i, parts[0].length), 0, [r[0], '\u2014']); });
   }
   box._rows = live && !other ? parts[0] : null;

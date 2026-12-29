@@ -23927,14 +23927,14 @@ const TESTS = [
       const watch = async until => { const said = []; for (let i = 0; i < 3000; i++) { const t = bar(); if (t && said.at(-1) !== t) said.push(t); if (i > 20 && until()) break; await wait(20); } return said; };
       const counts = said => said.map(t => /beam segment (\d+) of (\d+)/.exec(t)).filter(Boolean).map(m => +m[1] / +m[2]), pct = said => said.map(t => /(\d+)%/.exec(t)).filter(Boolean).map(m => +m[1]);
       const lens = i => ({ type: 'lens', id: 'L' + i, name: 'Lens ' + i, x: -50 + 10 * i, y: 0, angle: 0, f: 200, length: 20 });
-      J.load({ format: 'jekray', version: 1, light: { rays: false, envelope: false, field: true }, elements: [
-        { type: 'source', id: 'S', name: 'Laser', x: -60, y: 0, angle: 0, wavelength: 1064, power: 100, gauss: true, w0: 0.4, popModel: '2d', popN: 512, popSet: true }, ...[0, 1, 2, 3, 4, 5].map(lens)] });
-      let calm = false; J.settled(60000).then(() => { calm = true; });
+      const load = n => J.load({ format: 'jekray', version: 1, light: { rays: false, envelope: false, field: true }, elements: [
+        { type: 'source', id: 'S', name: 'Laser', x: -60, y: 0, angle: 0, wavelength: 1064, power: 100, gauss: true, w0: 0.4, popModel: '2d', popN: 512, popSet: true }, ...Array.from({ length: n }, (_, i) => lens(i))] });
+      load(6); let calm = false; J.settled(60000).then(() => { calm = true; });
       const one = await watch(() => calm), up = pct(one);
-      // (a first step done before the bar is up, 250 ms on, has no segments left to count, and the bar begins at its 4%: the field is then made four times the work, once)
+      // (a first step done before the bar is up, 250 ms on, has no segments left to count, and the bar begins at its 4%: the bench is then given more lenses, so more segments. A finer grid would not do: a sweep's preview, its first pass where the field is slow, is on 128 points whatever the field's own)
       let many = [], first = [];
-      for (const N of [512, 1024]) {
-        J.byName('Laser').popN = N; J.byName('Lens 0').sweeps = { y: { min: -0.2, max: 0.2, freq: 0.5, phase: 0, wave: 'triangle', steps: 24 } }; J.trace(); J.sweepPlay('Lens 0', 'y');
+      for (const n of [6, 12, 18]) {
+        if (n > 6) load(n); J.byName('Lens 0').sweeps = { y: { min: -0.2, max: 0.2, freq: 0.5, phase: 0, wave: 'triangle', steps: 24 } }; J.trace(); J.sweepPlay('Lens 0', 'y');
         many = await watch(() => /step ([2-9]|\d\d) of/.test(bar())); first = many.filter(t => /step 1 of 24/.test(t)); J.sweepPause();
         if (first.length && !(pct(first)[0] >= 4 && !counts(first).length)) break;
       }

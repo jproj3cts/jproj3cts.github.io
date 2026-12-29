@@ -200,7 +200,7 @@ would open a new tab beside the bench they are meant for.
   with nothing of JEKcad's changed. Not looked into.
 - **Flaky browser checks** (passed on rerun, never reproduced locally):
   - "While the optimiser, a sensitivity run or the trials work…" (GitHub, 27 Dec 2026): it looks at work while it goes on, and a quick machine may be done too
-    soon. Not proved: it now logs what it saw. ("The bench’s bar counts a heavy field’s beam segments…" was that, proved by its log on 29 Dec 2026 and mended.)
+    soon. Not proved: it now logs what it saw. ("The bench’s bar counts a heavy field’s beam segments…" was that, proved by its log on 29 Dec 2026 and mended; again the same evening, as its second try had a finer grid, which a sweep's 128-point preview does not feel: it adds lenses now.)
   - "Going to 3D and back while a sweep’s field renders keeps the steps finished for each view" (Sweep store): once in a full
     local run, 27 Dec 2026; passed alone, in its group and on GitHub.
   - On `claude/qa-jekcad`, which does not change JEKray, its CI browser suite failed on one check, a different one each time (24 Dec 2026):

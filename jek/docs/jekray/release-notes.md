@@ -16,7 +16,7 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <div class="dx-release">
 <div class="dx-version"><h3 id="version-11">Version 1.1</h3><span>12 October 2026</span></div>
 <details>
-<summary>3D benches, STL models and data export <small>647 changes</small></summary>
+<summary>3D benches, STL models and data export <small>648 changes</small></summary>
 <details>
 <summary>Version highlights</summary>
 <ul>
@@ -31,6 +31,7 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 </ul>
 </details>
 <ul>
+<li>A new example, <b>Green cavity lock</b>: a 1 W Nd:YAG laser doubled to 532 nm in a PPKTP crystal, and the green locked to a cavity with 20 MHz sidebands, a mixer and a servo on the laser’s tuning.</li>
 <li>The <b>Young’s double slit</b> and <b>Poisson’s spot</b> examples show their patterns on the screen in 3D, and Fox–Li opens on the logarithmic scale, so the light between its mirrors shows. All three have closer pictures in the gallery.</li>
 <li>A <b>sweep plays more smoothly in 2D</b> on a bench with many mounts: one that stands still is no longer drawn again at every step.</li>
 <li>A <b>laser in its holder stops light</b>, as a real one does. Light that came back to a plain laser module went on through its tube. One in no holder, or with its Body set to None, still lets light past.</li>
@@ -50,11 +51,11 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <li>Undo brings an <b>imported part</b> back whole. When it was the only step there was to undo, an STL or STEP part deleted and undone came back without its shape.</li>
 <li>A bench with a <b>drive or a sweep playing</b> moves more smoothly, and starts sooner after Play. The Faraday filter and frequency doubling examples had stopped for about half a second at a time.</li>
 <li><b>Mounts in 2D</b> show their real outlines sooner, above all when one bench is opened over another.</li>
-<li>The <b>3D light of a quickly driven bench</b>, such as the laser lock, is shared among your computer’s cores again. An error had left it to one of them until the page was reloaded.</li>
 </ul>
 <details>
-<summary>Earlier changes <small>627</small></summary>
+<summary>Earlier changes <small>628</small></summary>
 <ul>
+<li>The <b>3D light of a quickly driven bench</b>, such as the laser lock, is shared among your computer’s cores again. An error had left it to one of them until the page was reloaded.</li>
 <li><b>View › 3D graphics</b> sets how finely the 3D view is drawn, to suit your computer: Fast, Fine or Finest. It starts at Fast on a computer with no graphics card. The light and every reading are the same in all three.</li>
 <li><b>View › In 3D › Background</b> puts a room behind the bench, out of focus: a laboratory, an office, a white room or a workshop. It starts plain.</li>
 <li>The <b>examples</b> stand on real mounts, posts and bases, each opening at its own view in 3D.</li>

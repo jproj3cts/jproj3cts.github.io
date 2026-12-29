@@ -28,7 +28,8 @@ export function preflight(req, env) {
     headers: {
       ...cors,
       'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE',
-      'Access-Control-Allow-Headers': 'Content-Type, If-Match',
+      // the ops token is sent as Authorization by the site's own partner dashboard (jek/partner-dashboard.html), on /ops/ only
+      'Access-Control-Allow-Headers': new URL(req.url).pathname.startsWith('/ops/') ? 'Content-Type, If-Match, Authorization' : 'Content-Type, If-Match',
       'Access-Control-Max-Age': '86400',
     },
   });

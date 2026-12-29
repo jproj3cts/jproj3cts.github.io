@@ -42,6 +42,7 @@ export const EXAMPLES = [
     ['fabry-perot', 'Fabry–Perot cavity', 'Free spectral range, finesse, linewidth and the cavity’s Gaussian mode.'],
     ['fox-li', 'Fox–Li: a cavity finds its mode', 'Light bounced round a cavity settles into its lowest-loss mode.'],
     ['pdh-lock', 'Pound–Drever–Hall lock', 'Sidebands, a cavity and a photodiode give the error signal, and a servo on the laser’s tuning holds it on the cavity.'],
+    ['green-pdh-lock', 'Green cavity lock', 'A Nd:YAG laser doubled to 532 nm in PPKTP, its green locked to a cavity by sidebands, a mixer and a servo on the laser’s tuning.'],
     ['laser-threshold', 'Laser cavity with gain', 'A Nd:YAG gain sheet in a cavity: threshold, output power and the mode.']]],
   ['Diffraction and imaging', false, [
     ['youngs-double-slit', 'Young’s double slit', 'Two slits and a screen 1 m away: fringes λL/d = 1.27 mm apart.'],
@@ -106,7 +107,7 @@ export const EXAMPLES = [
    reading), its other names, and what is in it. Read by the search, not shown. */
 const EXAMPLE_WORDS = {
   michelson: 'experiment interference path difference beamsplitter', 'mach-zehnder': 'experiment interference beamsplitter mzi',
-  'fabry-perot': 'resonator etalon fsr mirrors', 'fox-li': 'resonator laser mode', 'pdh-lock': 'experiment pdh laser frequency stabilisation stabilization feedback eom modulator resonator',
+  'fabry-perot': 'resonator etalon fsr mirrors', 'fox-li': 'resonator laser mode', 'green-pdh-lock': 'experiment pdh doubled 532 green ppktp ktp resonator feedback servo eom', 'pdh-lock': 'experiment pdh laser frequency stabilisation stabilization feedback eom modulator resonator',
   'laser-threshold': 'experiment resonator pump slope', 'youngs-double-slit': 'experiment interference wave', 'poissons-spot': 'experiment arago fresnel shadow',
   'plano-convex': 'spherical aberration singlet focus focal length focusing', 'lens-aberrations': 'coma astigmatism focus focal', 'tight-focus': 'lens objective microscope numerical aperture',
   'maltese-cross': 'objective microscope polarization', 'off-axis-parabola': 'oap mirror', 'vortex-beams': 'oam spiral phase plate laguerre',

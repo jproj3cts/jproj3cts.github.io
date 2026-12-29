@@ -389,6 +389,7 @@ export async function partnersDaily(env, t = now()) {
     try { await work(env, j.kind, j.ref); await env.DB.prepare('DELETE FROM partner_todo WHERE kind = ? AND ref = ?').bind(j.kind, j.ref).run(); }
     catch (err) { await env.DB.prepare('UPDATE partner_todo SET error = ? WHERE kind = ? AND ref = ?').bind(String(err.message).slice(0, 300), j.kind, j.ref).run(); }
   }
+  await endDue(env, t);
   await keepPro(env, t);
   const period = monthOf(t), said = [], stripeToo = byStripe(env);
   if (new Date(t).getUTCDate() <= 5) {
@@ -612,6 +613,31 @@ export async function stats(req, env, user) {
   };
 }
 
+// The owner ends an approved partner's part in the programme with the 30 days' notice of Partner Terms 7: they are emailed
+// the date (endNotice) and stay a partner until it, and on it the daily run closes them (endPartner): as when they leave, the
+// link stops crediting new people, subscriptions they brought go on earning and are paid, and their free JEKrayPro ends.
+// Unlike remove, nothing owed is taken back. The owner can take the notice back before the day (keep).
+const NOTICE_DAYS = 30;
+async function endNotice(env, p, t = now()) {
+  const ends = t + NOTICE_DAYS * DAY, on = new Date(ends).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+  await env.DB.prepare("UPDATE partners SET ends_at = ? WHERE id = ? AND status = 'active'").bind(ends, p.id).run();
+  await tell(env, await emailOf(env, p.user_id), 'Your JEKray partnership is coming to an end', [
+    `We are ending the JEKray partner programme for your account, with the ${NOTICE_DAYS} days' notice our Partner Terms give. Your partnership ends on ${on}.`,
+    `Until then nothing changes: your link (${linkOf(env, p)}) earns as usual and JEKrayPro stays free on your account.`,
+    `From ${on} your link no longer earns from new people, and JEKrayPro is no longer free on your account; your files stay. Subscriptions you have brought go on earning for as long as they would have, and are paid in the usual way.`,
+    'Thank you for your work with us. Reply to this email with any questions.',
+  ], ['Open your partner page', pageOf(env)]);
+  return ends;
+}
+async function endPartner(env, p) {
+  await env.DB.prepare("UPDATE partners SET status = 'closed', ends_at = NULL, decide_hash = NULL WHERE id = ? AND status = 'active'").bind(p.id).run();
+  await endPro(env, p);
+}
+async function endDue(env, t) {
+  const { results } = await env.DB.prepare("SELECT * FROM partners WHERE status = 'active' AND ends_at IS NOT NULL AND ends_at <= ?").bind(t).all();
+  for (const p of results) await endPartner(env, p);
+}
+
 // DELETE /v1/partner — leaves: the link stops earning from new people; what is earned already is still paid
 export async function leave(env, user) {
   const p = await byUser(env, user.id);
@@ -644,7 +670,7 @@ export async function opsList(req, env) {
   const { results: todo } = await env.DB.prepare('SELECT * FROM partner_todo ORDER BY at').all();
   const partners = [];
   for (const { decide_hash: _, ...p } of results) partners.push({ ...p, ...(await balance(env, p.id, t)) });
-  return { on: partnersOn(env), programme: programme(env), partners, payouts, todo };
+  return { on: partnersOn(env), programme: programme(env), by: byStripe(env) ? 'stripe' : 'hand', partners, payouts, todo };
 }
 
 // POST /ops/partners  {do, handle | payout, rate?, months?}
@@ -678,7 +704,16 @@ export async function opsDo(req, env) {
     await env.DB.prepare("UPDATE partner_payouts SET status = 'returned', error = 'removed from the programme' WHERE partner_id = ? AND status IN ('due', 'held') AND tried = 0").bind(p.id).run();
     await endPro(env, p);
   }
-  else if (body.do === 'restore') { await env.DB.prepare("UPDATE partners SET status = 'active' WHERE id = ?").bind(p.id).run(); await givePro(env, p); }
+  else if (body.do === 'end') {
+    if (p.status !== 'active') throw new ApiError(409, 'not_active', `@${p.handle} is not an active partner (${p.status}).`);
+    if (p.ends_at) throw new ApiError(409, 'ending', `@${p.handle} has been given notice already.`);
+    return { ok: true, ends_at: await endNotice(env, p) };
+  }
+  else if (body.do === 'keep') {
+    if (!p.ends_at) throw new ApiError(409, 'not_ending', `@${p.handle} has not been given notice.`);
+    await env.DB.prepare('UPDATE partners SET ends_at = NULL WHERE id = ?').bind(p.id).run();
+  }
+  else if (body.do === 'restore') { await env.DB.prepare("UPDATE partners SET status = 'active', ends_at = NULL WHERE id = ?").bind(p.id).run(); await givePro(env, p); }
   else if (body.do === 'rate') {
     const rate = Number(body.rate), months = body.months === undefined ? p.months : Number(body.months);
     if (!(rate >= 0 && rate <= 100) || !(Number.isInteger(months) && months >= 0)) throw new ApiError(400, 'bad_request', 'A rate is 0 to 100, and months a whole number (0: no end).');

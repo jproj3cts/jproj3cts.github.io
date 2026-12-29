@@ -237,6 +237,8 @@ export async function check(pw, base, shots) {
       const railGo = t => p.evaluate(t => [...document.querySelectorAll('#homeRail button')].find(x => x.textContent.startsWith(t)).click(), t);
       const sent = re => calls.filter(c => re.test(c));
       // a folder's card says what it holds; a bench with no picture has its app's mark
+      // (a part studio marked JEKray's by an old API is counted as what it is once its content has been read)
+      await p.waitForFunction(() => { const c = document.querySelector('.rt-hcard.folder .rt-hcount'); return c && /part studio/.test(c.title); }, null, { timeout: 10000 }).catch(() => {});
       const cards = await p.evaluate(() => ({ counts: [...document.querySelectorAll('.rt-hcard.folder')].map(c => c.querySelector('.rt-hcount').textContent + ': ' + c.querySelector('.rt-hcount').title),
         pics: [...document.querySelectorAll('.rt-hcard[data-bench] .rt-hkindic')].map(x => x.className.split(' ').pop() + (x.querySelector('svg') ? '' : '?')) }));
       ok('A folder’s row: how many things are in it, and in its tip what of each app’s, counting the folders inside; a file: its app’s mark', cards.counts.join('|') === '3 items: 1 folder, 4 items, with what is in the folders inside it: 1 JEKray bench, 1 coating, 1 JEKcad part studio, 1 file|3 items: 3 items, with what is in the folders inside it: 1 JEKray bench, 1 optical design, 1 JEKcad part studio' && cards.pics.join() === 'jekion,jekray', JSON.stringify(cards));

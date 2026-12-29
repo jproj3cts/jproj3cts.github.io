@@ -7,6 +7,8 @@
 export const NEWS_RECENT = 20;
 export const NEWS_ALL = [
   ['1.1', '12 October 2026', [
+    'A <b>beam widened by a lens</b> is stopped by a mount or an imported part that stands in it. The part’s shadow was worked out from the beam’s width at the laser, so a widened beam could go straight through, and a narrowed one was taken to touch parts it cleared.',
+    'JEKray, JEKion, JEKfilm and JEKcad have the <b>same menu icons</b>, and Open from Files… has its folder.',
     'A new example, <b>Green cavity lock</b>: a 1 W Nd:YAG laser doubled to 532 nm in a PPKTP crystal, and the green locked to a cavity with 20 MHz sidebands, a mixer and a servo on the laser’s tuning.',
     'The <b>Young’s double slit</b> and <b>Poisson’s spot</b> examples show their patterns on the screen in 3D, and Fox–Li opens on the logarithmic scale, so the light between its mirrors shows. All three have closer pictures in the gallery.',
     'A <b>sweep plays more smoothly in 2D</b> on a bench with many mounts: one that stands still is no longer drawn again at every step.',

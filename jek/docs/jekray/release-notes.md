@@ -16,7 +16,7 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <div class="dx-release">
 <div class="dx-version"><h3 id="version-11">Version 1.1</h3><span>12 October 2026</span></div>
 <details>
-<summary>3D benches, STL models and data export <small>648 changes</small></summary>
+<summary>3D benches, STL models and data export <small>650 changes</small></summary>
 <details>
 <summary>Version highlights</summary>
 <ul>
@@ -31,6 +31,8 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 </ul>
 </details>
 <ul>
+<li>A <b>beam widened by a lens</b> is stopped by a mount or an imported part that stands in it. The part’s shadow was worked out from the beam’s width at the laser, so a widened beam could go straight through, and a narrowed one was taken to touch parts it cleared.</li>
+<li>JEKray, JEKion, JEKfilm and JEKcad have the <b>same menu icons</b>, and Open from Files… has its folder.</li>
 <li>A new example, <b>Green cavity lock</b>: a 1 W Nd:YAG laser doubled to 532 nm in a PPKTP crystal, and the green locked to a cavity with 20 MHz sidebands, a mixer and a servo on the laser’s tuning.</li>
 <li>The <b>Young’s double slit</b> and <b>Poisson’s spot</b> examples show their patterns on the screen in 3D, and Fox–Li opens on the logarithmic scale, so the light between its mirrors shows. All three have closer pictures in the gallery.</li>
 <li>A <b>sweep plays more smoothly in 2D</b> on a bench with many mounts: one that stands still is no longer drawn again at every step.</li>
@@ -49,12 +51,12 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <li>The <b>laser lock</b> example, and any bench whose drives play with the diffracted field on show, is no longer traced again at every step once its cycle has been round.</li>
 <li>A <b>picture or figure</b> exported while the diffracted field is still being worked out waits for it, and says so, with a button to save it as it is. It came out with plain beams in place of the field. The light in a picture of the whole bench is drawn at the picture’s own size, where it could be a stretched copy of the screen’s.</li>
 <li>Undo brings an <b>imported part</b> back whole. When it was the only step there was to undo, an STL or STEP part deleted and undone came back without its shape.</li>
-<li>A bench with a <b>drive or a sweep playing</b> moves more smoothly, and starts sooner after Play. The Faraday filter and frequency doubling examples had stopped for about half a second at a time.</li>
-<li><b>Mounts in 2D</b> show their real outlines sooner, above all when one bench is opened over another.</li>
 </ul>
 <details>
-<summary>Earlier changes <small>628</small></summary>
+<summary>Earlier changes <small>630</small></summary>
 <ul>
+<li>A bench with a <b>drive or a sweep playing</b> moves more smoothly, and starts sooner after Play. The Faraday filter and frequency doubling examples had stopped for about half a second at a time.</li>
+<li><b>Mounts in 2D</b> show their real outlines sooner, above all when one bench is opened over another.</li>
 <li>The <b>3D light of a quickly driven bench</b>, such as the laser lock, is shared among your computer’s cores again. An error had left it to one of them until the page was reloaded.</li>
 <li><b>View › 3D graphics</b> sets how finely the 3D view is drawn, to suit your computer: Fast, Fine or Finest. It starts at Fast on a computer with no graphics card. The light and every reading are the same in all three.</li>
 <li><b>View › In 3D › Background</b> puts a room behind the bench, out of focus: a laboratory, an office, a white room or a workshop. It starts plain.</li>

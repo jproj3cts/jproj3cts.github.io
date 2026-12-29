@@ -113,3 +113,21 @@ test('a lens\u2019s sphere carried on past its rim hides no solid behind it', as
   assert.ok(part > 0.4 && part < 0.85, 'an edge near the middle: ' + part);
   near(part + over, 1, 0.01, 'the two blocks\u2019 edges on the same line pass the beam between them');
 });
+
+/* What stands beyond a lens is met by the beam the lens makes of it. The light a solid takes had been worked out for the
+   beam as it left the laser, and kept: a widened beam went through whatever its narrow start would have cleared, and a
+   narrowed one was cut, by none of its light, at whatever its wide start would have touched */
+test('a solid beyond a lens cuts the beam the lens has made: a widened one as a knife edge there does, a narrowed one not at all', async () => {
+  const lens = (id, x, f) => ({ type: 'lens', id, name: id, x, y: 0, angle: 0, diameter: f < 50 ? 12 : 50, surfaces: [{ R: 1.03 * f }, { R: -1.03 * f }], gaps: [f < 50 ? 3 : 5], materials: [{ glass: 'N-BK7' }] });
+  const src = { ...laser, x: 0, w0: 0.3 }, D = { ...det, x: 500, length: 60 }, X = 400;
+  const slabAt = (e, side) => ({ ...slab(e, side), x: X }), knife = (e, side) => ({ type: 'stop', id: 'K', name: 'K', x: X, y: 0, angle: 0, shape: 'knife', offset: e, side, outer: 50, aperture: 5 });
+  // ten times wider: 0.3 mm to 3 mm
+  const wide = [lens('L1', 100, 20), lens('L2', 320, 200)], mw = async els => { const B = await bench([src, ...els, D], 'gauss'); B.trace(); return B.detector('D').mw; };
+  const open = await mw(wide), cut = await mw([...wide, slabAt(1.5, 1)]), knives = [await mw([...wide, knife(1.5, 1)]), await mw([...wide, knife(1.5, -1)])];
+  assert.ok(Math.min(...knives.map(k => Math.abs(k - cut))) < 0.01 * open, 'past the solid ' + cut + ', past a knife edge there ' + knives + ', open ' + open);
+  assert.ok(cut < 0.9 * open && cut > 0.5 * open, 'the solid takes a share: ' + cut + ' of ' + open);
+  // ten times narrower: 3 mm to 0.3 mm, a solid 2 mm off it
+  const { engine } = await import('../../headless.mjs'), E = await engine();
+  const B = await openBench({ format: 'jekray', version: 1, light: { envelope: true }, elements: [{ ...src, w0: 3 }, lens('L2', 100, 200), lens('L1', 320, 20), slabAt(2, 1), D], fibres: [] }); B.trace();
+  assert.equal(E.TRACE.lastTrace.beams.filter(b => b.ev && b.ev.surf && b.ev.surf.shadowOf).length, 0, 'planes the narrow beam is cut at');
+});

@@ -159,10 +159,11 @@ would open a new tab beside the bench they are meant for.
   In 3D it turns at 45 to 60 frames a second at Fast, 36 to 57 at Fine, 18 to 30 at Finest.
 - JEKray's browser check 'A change of theme shows its colours…' failed once on main (d9a7edbb, run 52428859407): the page it opens in a frame had no Add button after up to 30 s. Not
   met again on crowded machines here; it now says what it found, so the next failure gives the reason.
-- **The green cavity lock example is not on mounts** (28–29 Dec 2026). With stock holders on every part its lock solves in 335 s
-  headless against 31 s bare (minutes in the browser), so `demos/green-pdh-lock.jekray` ships bare and its gallery picture is the
-  2D one. A mounted copy that locks was made; it waits on the loop's traces being quicker with bodies on the bench.
-  changed nothing of JEKray's own. Why was not seen: the log cuts the reason off.
+- **The green cavity lock example is not on mounts** (28–29 Dec 2026). With stock holders on every part its lock solved in 335 s headless against 31 s bare, so
+  `demos/green-pdh-lock.jekray` ships bare and its gallery picture is the 2D one. The cause, found 29 Dec 2026: one body, the crystal's clamping platform. The crystal is 2 mm high and the platform
+  stands 14 mm out past each end of it, 1 mm under the light, so a few millionths of the green (0.4 mm wide there) graze it; a beam so cut is no longer round, and the whole cavity is then worked out in
+  the full two-dimensional field (187 s here, against 20 s bare). With every other part on its holder and the crystal on none it takes 34 s and locks at the same point to eight figures. It wants a
+  holder for thin crystals that stands no further out than the crystal (an oven, or a raised pad on the platform).
 - JEKray's browser check 'A sweep that cannot be played at its Hz says the rate it manages…' failed once on a merge of the third QA campaign (28 Dec 2026, run
   52203651033) and passed on the re-run and eight times alone. Again at 5c423fbe and 9150b2b9 the same day, in two of seven runs, never on another machine; the runner's log now
   keeps what a failed check says of itself, so the next failure gives its reason (`sweep pace`). It waits 6 s for words that need 1.5 s of made-up frames, which a very busy machine may not draw.

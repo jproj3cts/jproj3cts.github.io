@@ -83,7 +83,7 @@ Drag a ring by its dot or anywhere on it; Shift turns in 15° steps and Alt a te
 
 | Setting | What is drawn | For |
 |---|---|---|
-| Fast | Plain metals and one pixel to each of the screen's own at 100% zoom; the parts' shadows on the table; no reflections of the bench | A laptop, or a bench that turns slowly |
+| Fast | An even light from above in place of the room; the parts' shadows on the table, not on one another; plain finishes and nothing reflected; one pixel to each of the screen's own at 100% zoom | A laptop, or a bench that turns slowly |
 | Fine | Parts shade one another, metals show their grain, and the table and metal mirrors have a soft reflection of the bench | Most computers (as it starts) |
 | Finest | As Fine, with at least four times the pixels on an ordinary screen, sharper shadows and finer reflections | A computer with a graphics card |
 

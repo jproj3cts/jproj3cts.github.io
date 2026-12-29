@@ -44136,8 +44136,18 @@ const V3D = (() => {
       #endif
       vSpP = (modelMatrix * q).xyz; }`);
   }
+  /* at Fast no room is reflected: an even light, brighter from above, stands for it (the room's picture was looked up twice
+     for every pixel of every part, most of what a part cost to shade) */
+  function evenRoom(sh) {
+    if (GFX[gfx].room) return;
+    const was = T.ShaderChunk.envmap_physical_pars_fragment, now = was.replace('textureCubeUV( envMap, worldNormal, 1.0 )', 'evenLight(worldNormal, 1.0)').replace('textureCubeUV( envMap, reflectVec, roughness )', 'evenLight(reflectVec, roughness)');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <envmap_physical_pars_fragment>', `#ifdef USE_ENVMAP
+      vec4 evenLight(vec3 d, float r) { float u = 0.5 + 0.5 * d.z; return vec4(vec3(0.12 + 0.75 * mix(smoothstep(0.35, 0.95, u), u * u, r)), 1.0); }
+      #endif
+      ${now}`);
+  }
   function inSpace(sh) {
-    if (!GFX[gfx].space) return;
+    evenRoom(sh); if (!GFX[gfx].space) return;
     Object.assign(sh.uniforms, { spA: SP.spA, spB: SP.spB, spBox: SP.spBox, spZ: SP.spZ });
     spaceVary(sh);
     sh.fragmentShader = SP_VARY + `uniform sampler2D spA, spB; uniform vec4 spBox; uniform float spZ;
@@ -44158,7 +44168,7 @@ const V3D = (() => {
     const m = inRoom(new T.MeshStandardMaterial({ color: new T.Color(...rgb), metalness: 1, roughness: 0.2, side: T.DoubleSide, envMapIntensity: 1.2 }));
     m.customProgramCacheKey = () => 'silvered' + gfx;
     m.onBeforeCompile = sh => {
-      const n = GFX[gfx].mirror; if (!n) return;
+      const n = GFX[gfx].mirror; if (!n) { evenRoom(sh); return; }
       Object.assign(sh.uniforms, { spBox: SP.spBox, lo: SP.lo, hi: SP.hi, topC: SP.topC, tLit: SP.tLit, tCol: SP.tCol });
       spaceVary(sh);
       sh.fragmentShader = SP_VARY + SP_IN + 'uniform sampler2D topC, tLit; uniform vec3 tCol;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', `
@@ -44200,9 +44210,9 @@ const V3D = (() => {
      the view's size and samples (0: none); mirror: steps along a metal mirror's reflection (0: the room alone); grain: the
      metals' finish close up; scuffs: the table's */
   const GFX = {
-    fast: { name: 'Fast', title: 'The least work for the graphics: plain metals, no reflections of the bench. For a laptop, or a bench that turns slowly', px: () => 1, shadow: 1024, high: 256, soft: 128, lines: 7, steps: 8, space: 0, table: 0, blur: 0, mirror: 0, grain: false, scuffs: 1 },
-    fine: { name: 'Fine', title: 'Parts shade one another, metal shows its grain, and the table and the mirrors have a soft reflection of the bench', px: d => Math.min(2, d), shadow: 2048, high: 640, soft: 384, lines: 20, steps: 20, space: 24, table: 0.5, blur: 6, mirror: 40, grain: true, scuffs: 6 },
-    finest: { name: 'Finest', title: 'More pixels, sharper shadows and finer reflections. For a computer with a graphics card', px: d => Math.min(3, Math.max(2, 1.5 * d)), shadow: 4096, high: 640, soft: 384, lines: 20, steps: 20, space: 48, table: 1, blur: 12, mirror: 80, grain: true, scuffs: 6 },
+    fast: { name: 'Fast', title: 'The least work for the graphics: even light, nothing reflected, parts that do not shade one another. For a laptop, or a bench that turns slowly', px: () => 1, shadow: 1024, high: 256, soft: 128, lines: 7, steps: 8, room: 0, space: 0, table: 0, blur: 0, mirror: 0, grain: false, scuffs: 0 },
+    fine: { name: 'Fine', title: 'Parts shade one another, metal shows its grain, and the table and the mirrors have a soft reflection of the bench', px: d => Math.min(2, d), shadow: 2048, high: 640, soft: 384, lines: 20, steps: 20, room: 1, space: 24, table: 0.5, blur: 6, mirror: 40, grain: true, scuffs: 6 },
+    finest: { name: 'Finest', title: 'More pixels, sharper shadows and finer reflections. For a computer with a graphics card', px: d => Math.min(3, Math.max(2, 1.5 * d)), shadow: 4096, high: 640, soft: 384, lines: 20, steps: 20, room: 1, space: 48, table: 1, blur: 12, mirror: 80, grain: true, scuffs: 6 },
   }, GFX_KEY = 'jek-3d-graphics', gfxRatio = () => GFX[gfx].px(window.devicePixelRatio || 1);
   let gfx = 'fine', gfxPicked = false; try { const v = localStorage.getItem(GFX_KEY); if (Object.hasOwn(GFX, v || '')) { gfx = v; gfxPicked = true; } } catch (e) { /* fine */ }
   // a computer drawing with no graphics card (its processor stands in for one) starts at Fast, until one is picked
@@ -44220,7 +44230,7 @@ const V3D = (() => {
     R.gl.shadowMap.needsUpdate = true; R.litKey = null; if (R.lit) { for (const v of Object.values(R.lit)) if (v && v.dispose) v.dispose(); R.lit = null; }
     if (!GFX[k].table && R.mRT) { R.mRT.dispose(); R.mRT = null; BU.tR.value = null; }
     R.scene.traverse(o => { for (const m of [].concat(o.material || [])) if (m.isMeshStandardMaterial) m.needsUpdate = true; });      // (its shaders, made for the setting)
-    requestRender();
+    R.key = null; requestRender();
   }
   function gfxMenu() {
     const el = document.getElementById('gfx3dMenu'); if (!el) return;
@@ -44243,11 +44253,17 @@ const V3D = (() => {
     el.append(...BACKS.map(([k, name]) => h('button', { type: 'button', role: 'menuitemradio', 'data-icon': 'check', 'data-back': k, onclick: () => { backdrop = k; try { if (k) localStorage.setItem(BACK_KEY, k); else localStorage.removeItem(BACK_KEY); } catch (e) { /* kept for this visit */ } tick(); backdropShown(); } }, name)));
     tick();
   }
+  /* the scene with the backdrop behind it: drawn after everything solid, so only where none of that is (the table covers
+     most of the picture), and before what is seen through */
+  function drawScene() {
+    sky(); R.sky.q.visible = true;
+    try { R.gl.render(R.scene, R.camera); } finally { R.sky.q.visible = false; }
+  }
   function sky() {
     backdropShown();
     if (!R.sky) {
-      const m = new T.ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false, uniforms: { P: { value: null }, C: { value: null }, t: { value: null }, M: { value: new T.Matrix3().setFromMatrix4(new T.Matrix4().makeRotationFromEuler(new T.Euler(Math.PI / 2, ROOM_TURN, 0)).invert()) }, has: { value: 0 }, dim: { value: 1 }, mid: { value: new T.Vector3() }, up: { value: new T.Vector3() }, down: { value: new T.Vector3() } },
-        vertexShader: 'uniform mat4 P, C; varying vec3 vD; void main() { vec4 q = P * vec4(position.xy, 1.0, 1.0); vD = mat3(C) * (q.xyz / q.w); gl_Position = vec4(position.xy, 0.0, 1.0); }',
+      const m = new T.ShaderMaterial({ depthWrite: false, toneMapped: false, uniforms: { P: { value: null }, C: { value: null }, t: { value: null }, M: { value: new T.Matrix3().setFromMatrix4(new T.Matrix4().makeRotationFromEuler(new T.Euler(Math.PI / 2, ROOM_TURN, 0)).invert()) }, has: { value: 0 }, dim: { value: 1 }, mid: { value: new T.Vector3() }, up: { value: new T.Vector3() }, down: { value: new T.Vector3() } },
+        vertexShader: 'uniform mat4 P, C; varying vec3 vD; void main() { vec4 q = P * vec4(position.xy, 1.0, 1.0); vD = mat3(C) * (q.xyz / q.w); gl_Position = vec4(position.xy, 1.0, 1.0); }',
         fragmentShader: `uniform vec3 mid, up, down; uniform sampler2D t; uniform mat3 M; uniform float has, dim; varying vec3 vD;
           void main() {
             float e = asin(clamp(normalize(vD).z, -1.0, 1.0));
@@ -44259,14 +44275,13 @@ const V3D = (() => {
             gl_FragColor = vec4(c + (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0, 1.0);
           }` });
       const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
-      const q = new T.Mesh(g, m), sc = new T.Scene(); q.frustumCulled = false; sc.add(q);
-      R.sky = { m, sc, cam: new T.Camera() };
+      const q = new T.Mesh(g, m); q.frustumCulled = false; q.raycast = () => {}; q.renderOrder = 1e6; q.visible = false; R.scene.add(q);
+      R.sky = { m, q };
     }
     const u = R.sky.m.uniforms, L = benchLight(); R.camera.updateMatrixWorld();
     u.P.value = R.camera.projectionMatrixInverse; u.C.value = R.camera.matrixWorld;
     u.mid.value.set(...(L ? [0.965, 0.95, 0.925] : [0.175, 0.195, 0.215])); u.up.value.set(...(L ? [0.86, 0.835, 0.795] : [0.055, 0.067, 0.078])); u.down.value.set(...(L ? [0.8, 0.775, 0.735] : [0.045, 0.055, 0.065]));
     u.t.value = R.backPic || null; u.has.value = R.backPic ? 1 : 0; u.dim.value = L ? 0.6 : 0.14;
-    R.gl.render(R.sky.sc, R.sky.cam);
   }
   // (CUBE_M: the room kept round it for its arrows)
   const CUBE_PX = 104, CUBE_M = 22;
@@ -44343,9 +44358,9 @@ const V3D = (() => {
     if (!R || !(active() || ahead)) return;
     R.draws = (R.draws || 0) + 1; R.cleared = false;
     untoned();
-    const { gl, scene, camera } = R;
+    const { gl, camera } = R;
     gl.setViewport(0, 0, R.w, R.h); gl.setScissorTest(false);
-    gl.setClearColor(new T.Color(sceneBg()), 1); gl.clear(); sky();
+    gl.setClearColor(new T.Color(sceneBg()), 1); gl.clear();
     // seen from under the table, the breadboard fades so what is on it still shows, its edge drawn so it is still seen to be there
     const below = camera.position.z < -0.5;
     if (below !== !!R.boardBelow) {
@@ -44358,7 +44373,7 @@ const V3D = (() => {
     spreadNames(camera);
     nearPlane(); volPass(); litTable(); if (benchHoles()) mirrored();
     // (no ambient occlusion: it darkened corners only once the view stood still, so the picture changed as it stopped)
-    gl.render(scene, camera);
+    drawScene();
     // a tool's own overlay kept with the picture (as the view turns)
     if (tool && tool.frame) tool.frame();
     // the view cube, looking the way the camera looks
@@ -44630,8 +44645,9 @@ const V3D = (() => {
      is finer than the pixels can show */
   function knurled(N, diamond, y0, y1, rim) {
     const m = mat.anodised(), f = v => v.toFixed(4); m.roughness = 0.7;
-    m.customProgramCacheKey = () => ['knurl', N, diamond, f(y0), f(y1), f(rim)].join();
+    m.customProgramCacheKey = () => ['knurl', gfx, N, diamond, f(y0), f(y1), f(rim)].join();
     m.onBeforeCompile = sh => {
+      evenRoom(sh); if (!GFX[gfx].grain) return;
       sh.vertexShader = 'varying vec3 vKp, vKt, vKy;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vKp = position; vKt = normalMatrix * vec3(-position.z, 0.0, position.x); vKy = normalMatrix * vec3(0.0, 1.0, 0.0);');
       sh.fragmentShader = 'varying vec3 vKp, vKt, vKy; float knF, knA, knB;\n' + sh.fragmentShader
         .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
@@ -47162,6 +47178,7 @@ const V3D = (() => {
     const paper = benchLight();
     // (the sun split in two: half of it shaded by the parts, half not, so a shadow takes half its light, not all)
     const sunAll = paper ? 1.3 : 1.15;
+    R.sun.castShadow = !!GFX[gfx].room || !benchHoles();     // (at Fast the parts do not shade one another; the table has its own shadows, litTable's, but the plain one)
     R.sun.intensity = sunAll * 1.25; R.sunSoft.intensity = sunAll * 0.15;
     R.back.intensity = paper ? 0.3 : 0.3;
     R.scene.environmentIntensity = paper ? 0.8 : 0.5; R.hemi.intensity = paper ? 0.35 : 0.2; R.hemi.color.set(paper ? 0xfffaf4 : 0xffffff); R.hemi.groundColor.set(paper ? 0xb9b0a2 : 0x5a6470);
@@ -47537,11 +47554,14 @@ const V3D = (() => {
       if (sF <= sN) discard;
       float b = max(sqrt(max(b2, 0.0)), uRmin), a0 = atan((sN - sc) / b), a1 = atan((sF - sc) / b), da = (a1 - a0) / 48.0;
       float zs = texture2D(uDepth, gl_FragCoord.xy / uRes).r, jit = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453), sum = 0.0;
+      // (worked out once a line of sight: where it meets what is solid, its z and w there straight lines in s; and the
+      // tangent of each step from the last's, by the sum of two angles)
+      vec4 c0 = uMVP * vec4(ro, 1.0), c1 = uMVP * vec4(rd, 0.0); float k = 2.0 * zs - 1.0, q1 = c1.z - k * c1.w, sZ = q1 > 0.0 ? (k * c0.w - c0.z) / q1 : 1e30;
+      float t = tan(a0 + jit * da), dt = tan(da);
       for (int i = 0; i < 48; i++) {
-        float a = a0 + (float(i) + jit) * da, s = sc + b * tan(a);
+        float s = sc + b * t; t = (t + dt) / (1.0 - t * dt);
+        if (s > sZ) break;
         vec3 p = ro + rd * s;
-        vec4 c = uMVP * vec4(p, 1.0);
-        if (c.z / c.w * 0.5 + 0.5 > zs) break;
         float r = length(p);
         if (r < 1e-9) continue;
         vec3 d = p / r;
@@ -48015,7 +48035,7 @@ const V3D = (() => {
       if (scans.metal) R.aluMap.anisotropy = 8;
     }
     m.onBeforeCompile = sh => {
-      const { scuffs, blur, table } = GFX[gfx];
+      const { scuffs, blur, table } = GFX[gfx]; evenRoom(sh);
       sh.uniforms.aluMap = { value: R.aluMap }; Object.assign(sh.uniforms, BU);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vHoleW;')
         .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvHoleW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
@@ -48881,8 +48901,8 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
   function png() {
     if (!R) return;
     if (!accountGate('save a picture of the 3D view')) return;
-    const { gl, scene, camera } = R;
-    gl.setViewport(0, 0, R.w, R.h); gl.setScissorTest(false); gl.setClearColor(new T.Color(sceneBg()), 1); gl.clear(); sky(); nearPlane(); volPass(true); gl.render(scene, camera);
+    const { gl } = R;
+    gl.setViewport(0, 0, R.w, R.h); gl.setScissorTest(false); gl.setClearColor(new T.Color(sceneBg()), 1); gl.clear(); nearPlane(); volPass(true); drawScene();
     D.cv.toBlob(b => {
       if (!b) return;
       const a = h('a', { href: URL.createObjectURL(b), download: (project.name || 'bench').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-') + '-' + benchName(project.tab).replace(/\s+/g, '-') + '-3d.png' });
@@ -49043,11 +49063,11 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
     snap(c, cw, ch, k) {
       if (!R || !active()) return false;
       sync();
-      const { gl, scene, camera } = R, pr = gl.getPixelRatio(), other = k > 0 && Math.abs(k - pr) > 1e-6;
+      const { gl, camera } = R, pr = gl.getPixelRatio(), other = k > 0 && Math.abs(k - pr) > 1e-6;
       try {
         if (other) gl.setPixelRatio(k);
-        gl.setViewport(0, 0, R.w, R.h); gl.setScissorTest(false); gl.setClearColor(new T.Color(sceneBg()), 1); gl.clear(); sky();
-        particleSizes(camera); spreadNames(camera); nearPlane(); volPass(true); gl.render(scene, camera);
+        gl.setViewport(0, 0, R.w, R.h); gl.setScissorTest(false); gl.setClearColor(new T.Color(sceneBg()), 1); gl.clear();
+        particleSizes(camera); spreadNames(camera); nearPlane(); volPass(true); drawScene();
         c.drawImage(D.cv, 0, 0, cw, ch);
       } finally { if (other) gl.setPixelRatio(pr); need(); }
       return true;

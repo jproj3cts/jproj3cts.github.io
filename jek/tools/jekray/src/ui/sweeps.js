@@ -34,7 +34,7 @@ import { changed, toast } from './actions.js';
 import { checkpoint, checkpointWith, snapshot } from './tabs.js';
 import { scheduleSave } from '../io/autosave.js';
 import { ELEC } from '../engines/elec.js';
-import { TW, WORKERS_OK, fieldWorker, figIds, fwBusy, fwGiveUp, fwJobSaid, fwProg, fwProject, fwRequest, fwUnpackRun, midDrag, newAppWorker } from '../page/workers.js';
+import { TW, WORKERS_OK, fieldWorker, figIds, fwBusy, fwGiveUp, fwJobSaid, fwProg, fwProject, fwRequest, fwUnpackRun, fwWaiting, midDrag, newAppWorker } from '../page/workers.js';
 import { track } from '../../../shared/io/usage.js';
 import { clamp } from '../../../shared/core/limits.js';
 import {
@@ -1677,6 +1677,21 @@ export function studyText(j) {
   const el = (performance.now() - j.t0) / 1000, left = j.i > 0 && j.i < j.n && el > 1 ? el * (j.n - j.i) / j.i : null;
   const lt = left !== null ? leftText(left) : '';
   return j.what + ': ' + j.i + ' of ' + j.n + (j.unit ? ' ' + j.unit : '') + (lt ? ' (' + lt + ')' : '');
+}
+/* A picture of the bench asked for while its light is still being worked out waits for it (the plain beams stood in for the field in it, and nothing said so): a line says what for,
+   with a button to have it as it stands. true: make it now; false: another bench has come up meanwhile, and this one's picture is not made. Light that plays, a sweep or a drive on
+   the go, is taken as it is, and so is a page left out of sight, where nothing is drawn. busy(): more to wait for (the light in 3D) */
+export async function lightIn(what, busy) {
+  const bench = project, at = () => (TW.full || popState.timer || popState.job || lastTraceKey !== traceKeyNow() || activityNow() || fwBusy().length || fwWaiting().length || scatSaid() || (busy && busy()) || null);
+  if (TEST_MODE || playing.size || viewTime() !== null || !at()) return true;
+  let now = false, told = false, calm = 0;
+  for (const t0 = performance.now(); !now && calm < 4 && !document.hidden;) {
+    await new Promise(r => setTimeout(r, 80));
+    if (project !== bench) { toast('Another bench was opened: ' + what + ' was not saved', true); return false; }
+    calm = at() ? 0 : calm + 1; if (playing.size) break;
+    if (!told && !calm && performance.now() - t0 > 400) { told = true; toast('Waiting for the light, then ' + what + ' is saved', false, { label: 'Save it as it is now', fn: () => { now = true; }, stays: true }); }
+  }
+  return true;
 }
 /* two bars: what the bench is working out, and below it, apart, the particles' scattering (ui/scatter.js scatSaid:
    a sweep's steps solved ahead, or a solve on show), so a slow particle is seen to be at work beside the field */

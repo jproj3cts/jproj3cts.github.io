@@ -6,6 +6,7 @@ import { diffraction } from '../engines/pd-cavity.js';
 import { binnedField, screenStats } from '../engines/screen-stats.js';
 import { downloadFile, fitView, safeFileName, toast } from '../ui/actions.js';
 import { accountGate } from '../../../shared/ui/pro.js';
+import { lightIn } from '../ui/sweeps.js';
 import { onTab } from '../state/tabs.js';
 import { V3D } from '../ui/view3d.js';
 import { VecCtx, pdfDoc } from '../../../shared/io/pdf.js';
@@ -74,8 +75,9 @@ const layoutPdf = rec => pdfDoc([rec], project.name);
 export async function exportLayout(kind, view) {
   if (!accountGate('export the layout')) return;
   // what is on the screen in 3D is the 3D view, which comes as pixels alone
-  const in3d = view && V3D.active();
-  if (in3d && kind === 'png') { V3D.png(); return; }
+  const in3d = view && V3D.active(), dim3 = in3d && kind === 'png';
+  if (!await lightIn('the picture', dim3 ? () => (V3D.api.field() || {}).busy : null)) return;
+  if (dim3) { V3D.png(); return; }
   const base = safeFileName(project.name) + (project.benches.length > 1 ? ' - ' + safeFileName((project.benches.find(b => b.id === project.tab) || {}).name) : '') + (view ? ' - view' : '');
   const keep = Object.assign({}, V()), empty = project.elements.some(onTab) ? '' : '. There is nothing on the bench yet', above = (in3d ? ', the bench from above: the 3D view is saved as a PNG' : '') + empty;
   if (!view) fitView();                                         // put back as soon as it is drawn

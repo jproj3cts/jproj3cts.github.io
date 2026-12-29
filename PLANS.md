@@ -187,9 +187,6 @@ would open a new tab beside the bench they are meant for.
   says to work on it (CLAUDE.md).
 - **API tests over their 5 s on a slow CI machine** (28 Dec 2026): `links.test.js` twice, `isolation.test.js` once (main, 9150b2b9), each under 1 s as a rule; they pass
   when run again.
-- **A picture exported while the diffracted field is still being worked out has the plain beams in it**, and says nothing of it (File › Export › Picture, seen 29 Dec 2026 on the
-  Michelson, optical tweezers, Mach-Zehnder and Fabry-Perot within a second of opening; the parts and mounts are right). To decide: wait for the field, with a line that says so, or
-  save at once and say so.
 - **Flaky browser checks** (passed on rerun, never reproduced locally):
   - "While the optimiser, a sensitivity run or the trials work…" (GitHub, 27 Dec 2026): it looks at work while it goes on, and a quick machine may be done too
     soon. Not proved: it now logs what it saw. ("The bench’s bar counts a heavy field’s beam segments…" was that, proved by its log on 29 Dec 2026 and mended.)
@@ -204,7 +201,8 @@ would open a new tab beside the bench they are meant for.
     textures in the scene, the quick two 70 and 32: not the graphics setting (Fine is far slower still on such a machine), nor a slow page (70 here at any speed). The check now lists the scene.
     Settled that day from eight runs' logs: the machine. All of part 2 took 438 to 507 s in the runs where the worst was 173 to 210 ms, and 569 to 785 s where it was 307 to 438. At c55726bc (307 ms)
     the scene, the scenes beside it and the size drawn were the same as a quick run's, so the two geometries more are not drawn. The limit is in milliseconds, on a processor standing in for a
-    graphics card. To decide (the owner's): hold the worst against the same machine turning the same view with no sweep playing; what is built again stays counted exactly.
+    graphics card. The owner's decision (29 Dec 2026): the worst is held against the same machine
+    turning the same view with nothing playing (twice that, or 300 ms if more); what is built again stays counted exactly.
   - "Orbiting the 3D view while a rod's tilt sweep plays…" (Smoothness), two ways: a long task over its 200 ms limit
     on a loaded CI runner (227 ms on main 7c67b9fa, 204 ms on the servo branch), and one GPU geometry more after the
     counted orbit than before it (`gpu: [0,0,1]`). The orbit now goes round one closed loop, the warm-up and the counted

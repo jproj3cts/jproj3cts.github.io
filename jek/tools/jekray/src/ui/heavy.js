@@ -10,7 +10,7 @@ import { isHigherMode, srcModes } from '../core/beams-hom.js';
 import { V, project } from '../state/project.js';
 import { fieldDec, getEl, lightMode, lightOf } from '../state/elements.js';
 import { popSliceImage } from '../engines/volume.js';
-import { lastTrace, lastTraceKey, traceKeyNow } from '../engines/trace.js';
+import { exporting, lastTrace, lastTraceKey, traceKeyNow } from '../engines/trace.js';
 import { MODS } from '../core/modulators.js';
 import { DPR, H, W, clipSegPlanes, ctx, glowA, glowOp, lightLayer, requestRender, segPlanes, sx, sy } from './render.js';
 import { benchFrame, fieldFrames, fieldHeld, playing, showActivityNow, sweepJob, sweepVol } from './sweeps.js';
@@ -325,7 +325,8 @@ export function drawPop(stale) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalCompositeOperation = glowOp();
   ctx.imageSmoothingEnabled = true;
-  if (same && L.key !== key2 && !L.settled) {
+  // (a picture being saved is of its own view, so its light is drawn for that: moved and scaled from the screen's, it was blurred)
+  if (same && L.key !== key2 && !L.settled && !exporting) {
     // (where a layer drawn at the view v lies in the window now: its left, top and size there)
     const place = v => { const k = V().scale / v.scale; return [W / 2 * (1 - k) + (v.cx - V().cx) * V().scale, H / 2 * (1 - k) - (v.cy - V().cy) * V().scale, k]; };
     const put = (cv, [x, y, k]) => { ctx.setTransform(DPR * k, 0, 0, DPR * k, DPR * x, DPR * y); ctx.drawImage(cv, 0, 0, W, H); };

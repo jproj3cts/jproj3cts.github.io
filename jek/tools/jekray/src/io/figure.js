@@ -1,3 +1,4 @@
+import { lightIn } from '../ui/sweeps.js';
 import { project, V } from '../state/project.js';
 import { holderOf } from '../state/elements.js';
 import { lastTrace } from '../engines/trace.js';
@@ -437,6 +438,7 @@ export async function figureBlob(F) {
 /* File › Export › Figure…'s Export */
 export async function exportFigure(preset, o) {
   if (!accountGate('export a figure')) return null;
+  if (!await lightIn('the figure')) return null;
   try {
     const F = makeFigure(preset, o), ext = F.opts.fmt === 'svg' ? 'svg' : F.opts.fmt === 'pdf' ? 'pdf' : 'png';
     const name = safeFileName(project.name) + ' - ' + (FIGURE_PRESETS.find(p => p[0] === preset) || [0, 'figure'])[1].toLowerCase() + '.' + ext;

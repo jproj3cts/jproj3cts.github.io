@@ -23457,7 +23457,8 @@ const TESTS = [
     want: 1, tol: 0, unit: '',
     run: () => asReader(async ({ J, until }) => {
       J.load(await (await fetch('/jek/tools/demos/pdh-lock.jekray')).json()); await J.settled(40000); await J.view3d.set(true);
-      const F = () => J.view3d.field(); await until(() => { const f = F(); return f && !f.busy && f.peak; }, 1200);
+      // (at rest for a second and a half: before the servo's loop is worked out the light has fewer beams, and no share went wrong)
+      let still = 0; const F = () => J.view3d.field(); await until(() => { const f = F(); still = f && !f.busy && f.peak && !J.activity().bench ? still + 1 : 0; return still >= 30; }, 2400);
       const f = F(), W = J.workersOk(), V = J.vol3d();
       const ok = !!f && f.segs === V.segs.length && f.segs > 8 && Math.abs(f.peak - V.peak) < 1e-9 * V.peak && Object.values(W).every(Boolean);
       if (!ok) console.log('shared 3D field ' + JSON.stringify({ busy: f && f.busy, segs: f && f.segs, of: V.segs.length, peak: f && f.peak, whole: V.peak, W }));

@@ -72,6 +72,7 @@
       "binWidth": 0,
       "binInterp": true,
       "mapScale": "lin",
+      "faceMap": true,
       "mtfFreq": 50,
       "sweeps": {
         "x": {

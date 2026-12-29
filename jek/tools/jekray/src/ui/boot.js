@@ -304,7 +304,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     quoting: on => setQuoting(on),
     // (tests) a sweep's traces kept while it plays, as off the tests they are (TEST_MODE keeps none unless asked)
     /* (tests) the steps between of a cycle that plays (ui/finer.js): how many cycles were made finer, and how far the one under way is; false: none are made */
-    finer(on) { if (on !== undefined) FINER.off = !on; return { done: FINER.done, run: FINER.run ? { n: FINER.run.n, i: FINER.run.i, of: FINER.run.of } : null, steps: fieldRendered ? fieldRendered.n : driveSteps() }; },
+    finer(on) { if (on !== undefined) FINER.off = !on; return { done: FINER.done, run: FINER.run ? { n: FINER.run.n, i: FINER.run.i, of: FINER.run.of } : null, steps: playing.size ? (fieldRendered ? fieldRendered.n : 0) : driveSteps() }; },
     traceStoreTest(on) { setTraceStoreTest(on); },
     // (tests) the sweeps' one store (engines/sweep-store.js): what it holds, and every kept step against working it out again
     stepInfo() { return stepInfo(); },

@@ -143,6 +143,8 @@ would open a new tab beside the bench they are meant for.
 
 ## Known problems
 
+- JEKray's browser check 'In Slow motion a zoom draws the moment on show…' (TB-56) failed once on GitHub (2070cecc, 29 Dec 2026): 25 pictures and 18 traces in its 2 s, where it wants half as many
+  pictures again as traces. A machine that draws 12 pictures a second hardly draws one between two of the drives' steps, so it cannot tell there; it needs a measure that a slow machine can meet.
 - JEKray's browser check 'A field left before it is done is let go…' failed once on GitHub (899f24e0, 29 Dec 2026): going back to the field, the box “This field will take about…” did
   not come up within the check's wait (its fifth look). Not looked into yet: the time expected of a field follows how quickly the last one went.
 - Mounts in 2D stay plain shapes for a while on a laptop (Intel UHD, 29 Dec 2026, before the queue was mended: 2.7 s on the Michelson, 10 to 14 s on the laser lock; to be timed again there).

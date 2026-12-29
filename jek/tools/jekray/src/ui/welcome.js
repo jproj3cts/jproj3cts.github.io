@@ -9,7 +9,7 @@ import { panelClosed, phoneSheet, renderPanel, setPanelClosed } from './panel.js
 import { requestRender } from './render.js';
 import { motionOn } from './motion.js';
 import { playAll } from './sweeps.js';
-import { V3D } from './view3d.js';
+import { V3D, noCard } from './view3d.js';
 
 /* ==========================================================================
    The first visit: a bench at work, in 3D and moving (the example demos/laser-scanner.jekray), with one line under it in
@@ -23,10 +23,16 @@ export function hideWelcome() {
   if (w) w.remove();
   try { localStorage.setItem(WELCOMED, '1'); } catch (err) { /* shown again next time: fine */ }
 }
-/* can the bench be shown in 3D here, without its download being unwelcome (a browser asked to save data) */
+/* can the bench be shown in 3D here: with a graphics card to draw it (without one the browser draws it itself, some 10
+   pictures a second, and every click waits), and without its download being unwelcome (a browser asked to save data).
+   Where not, it plays in 2D, and 3D is a click away as on any bench */
 function welcome3d() {
   if (navigator.connection && navigator.connection.saveData) return false;
-  try { return !!document.createElement('canvas').getContext('webgl2'); } catch (err) { return false; }
+  try {
+    const c = document.createElement('canvas').getContext('webgl2'); if (!c) return false;
+    const card = !noCard(c), gone = c.getExtension('WEBGL_lose_context'); if (gone) gone.loseContext();      // (asked, and let go)
+    return card;
+  } catch (err) { return false; }
 }
 export async function openWelcome() {
   const was = project;

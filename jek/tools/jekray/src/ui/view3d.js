@@ -88,6 +88,8 @@ import { fillRail, setPalette } from './rail.js';
 import { fieldWorker, fwGiveUp, fwProject, fwRequest, fwUnpackRun } from '../page/workers.js';
 import { sayText, setMark, setProp } from './say.js';
 
+/* a computer drawing its 3D with no graphics card, its processor standing in for one (c: a WebGL context) */
+export const noCard = c => { const e = c.getExtension('WEBGL_debug_renderer_info'); return /swiftshader|llvmpipe|softpipe|basic render/i.test(String(c.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : c.RENDERER))); };
 /* ==========================================================================
    3D view: a tab of free-space parts seen in three dimensions, turned and zoomed as in a CAD
    program (the default mouse: right-drag turns, middle-drag pans, the wheel zooms;
@@ -746,7 +748,7 @@ export const V3D = (() => {
   // a computer drawing with no graphics card (its processor stands in for one) starts at Fast, until one is picked
   function gfxFor(gl) {
     if (gfxPicked) return;
-    try { const c = gl.getContext(), e = c.getExtension('WEBGL_debug_renderer_info'); if (/swiftshader|llvmpipe|softpipe|basic render/i.test(String(c.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : c.RENDERER)))) gfx = 'fast'; } catch (e) { /* fine */ }
+    try { if (noCard(gl.getContext())) gfx = 'fast'; } catch (e) { /* fine */ }
     gfxTick();
   }
   function setGfx(k) {

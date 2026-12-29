@@ -65,6 +65,7 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
 
 ## RB-6: A dead laser's microwatt seed draws at full brightness
 - Status: open: the owner's decision. Reported 12 and 16 Nov 2026 (vid/rleak.cjs, halve-the-pump).
+- Checked, 29 Dec 2026 (main d9a7edbb): Laser threshold example, gain 0.2 (below threshold): 1.5e-7 mW out, the seed still drawn at full strength (1).
 - Fix session, 28 Nov 2026: this is how the scale is built, and changing it is a design choice. Light is drawn against the bench's brightest source (`powerTop` in `ui/render.js`), so a bench whose only light is a dead laser's seed draws the seed as the brightest thing there. An absolute scale needs a reference power chosen somewhere (a bench setting); not changed without the owner's word.
 - Area: drawing light by power.
 - What happens: light is drawn relative to the brightest beam on the bench, so a laser below threshold (only its µW
@@ -106,6 +107,7 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
 
 ## RB-11: The Particle's scattered fan is drawn the same brightness at every wavelength
 - Status: open in part: the fan's brightness is the owner's decision; the rest can't be reproduced. Reported 26 Nov 2026 (vid/rsky.cjs).
+- Checked, 29 Dec 2026 (main d9a7edbb): `scatLevel` in `ui/render.js` is unchanged (read in the code, no pictures compared).
 - Fix session, 28 Nov 2026: the scattered fan is drawn at the faintest steps that show whatever its power (`scatLevel` in `ui/render.js`), on purpose: it is many decades below the beam that drives it, and by power it would not be drawn at all. Drawing it by its own power needs a scale chosen for scattered light, which is a design choice; not changed without the owner's word. A side detector behind an N-BK7 lens read the light the lens passes, more than with no lens, at 532 and 400 nm; a Gaussian source's extra lines were traced and scattered (beams at 532, 400 and 700 nm). The reading one trace late is the page's worker catching up: `await JEKray.settled()` (cd7dae2), then read.
 - Area: particle scattering, drawing.
 - What happens: the scattered fan is normalised (lin or log), so blue and red look equally bright although
@@ -315,6 +317,7 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
 
 ## RB-30: Request: a picture to look at: no object a CCD can image, so a kaleidoscope's copies cannot be shown
 - Status: open (request). Found 20 Dec 2026 (pitch for the 8:00 CAD-slot reel "I 3D-printed a kaleidoscope").
+- Checked, 29 Dec 2026 (main d9a7edbb): no picture source (read in the code).
 - Area: sources (parts/source.js), CCD sensor reading (parts/ccd.js, engines/ccd.js); related to RB-26.
 - What happens: the mirrors themselves work: a mirror tipped out of the plane reflects in 3D (a beam grazing a mirror
   facing +y with `tip` 0, 30, 60 lands on a screen 80 mm on at -1.3, +0.8, +5.2 mm, `dirDeg` 3, 1.5, -1.5), so two
@@ -331,7 +334,8 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
   mirrors and see its copies on a CCD behind a lens: no source makes one.
 
 ## RB-31: Request: smooth curves for glass shapes: a polygon prism has at most 16 corners, so a bend is faceted
-- Status: open (request). Found 20 Dec 2026 (pitch for the 8:00 CAD-slot reel "I 3D-printed a light pipe").
+- Status: open in part (request). Found 20 Dec 2026 (pitch for the 8:00 CAD-slot reel "I 3D-printed a light pipe").
+- Checked, 29 Dec 2026 (main d9a7edbb): an imported clear solid refracts now, so a pipe from JEKcad can be glass; a polygon prism still stops at 16 corners (`.slice(0, 16)`).
 - Area: prism part (parts/prism.js `polyCorners`, `.slice(0, 16)`), core/geometry.js.
 - What happens: a bent acrylic light pipe (4 mm wide, 90° bend) can only be drawn as a polygon of 16 corners, so each
   side of the bend has 7 flat facets about 13° apart. The facets are where light leaks in a tight bend, so the leak
@@ -359,6 +363,7 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
 
 ## RB-33: Request: a matte (diffuse) surface: paper, card or a wall cannot scatter light back, so a barcode cannot be read by its scattered light
 - Status: open (request). Found 20 Dec 2026 (hand-made reel "How does the checkout read a barcode?", chal/barcode.cjs in the reel repo).
+- Checked, 29 Dec 2026 (main d9a7edbb): no matte surface (read in the code).
 - Area: mirror part (parts/mirror.js), stop and STL parts; engines/trace.js. The particle part scatters, but it is one point.
 - What happens: every surface on the bench either reflects like a mirror (one direction), passes, or absorbs (stop, STL,
   a black wall: mirror reflect 0, transmit 0). Nothing scatters light into all directions as white paper does. A barcode
@@ -373,7 +378,8 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
   photodiode beside the laser looking at the card's spot: the photodiode reads 0 whatever the card is made of.
 
 ## RB-34: Request: a spinning polygon mirror, and a scope that shows what a moving beam did over time
-- Status: open (request). Found 20 Dec 2026 (hand-made reel "How does the checkout read a barcode?", vid/rbar.cjs in the reel repo).
+- Status: open in part (request). Found 20 Dec 2026 (hand-made reel "How does the checkout read a barcode?", vid/rbar.cjs in the reel repo).
+- Checked, 29 Dec 2026 (main d9a7edbb): the scope's part is better: a slow drive is followed at 17 levels to start and up to 257 where the light needs them. There is still no polygon mirror.
 - Area: mirror part (no polygon/spinning kind), engines/elec.js (opticalSignals, the quasi-static drive table), the
   oscilloscope (engines/elec.js scope, its 3D screen in ui/view3d.js).
 - What happens: a laser scanner's spinning polygon mirror (a checkout's barcode scanner, a laser printer, lidar) has no
@@ -425,6 +431,7 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
 
 ## RB-37: Request: a scattering medium (fog, haze, smoke, milky water) along a beam
 - Status: open (request). Found 20 Dec 2026 (hand-made reel "How does a laser shoot down a drone?").
+- Checked, 29 Dec 2026 (main d9a7edbb): no scattering medium (read in the code).
 - Area: no part for it; engines/trace.js, the field engine.
 - What happens: nothing on the bench scatters light out of a beam as it goes (the particle part is one point; no volume or
   sheet scatters). A laser weapon's, a lidar's or a free-space link's real enemy is fog, rain and smoke spreading and dimming
@@ -436,6 +443,7 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
 
 ## RB-38: A wide fan across several mirrors side by side (a segmented telescope mirror) gets no diffracted field: its beam follows only the fan's middle
 - Status: open. Found 20 Dec 2026 (hand-made reel "How do 18 mirrors act as one?", chal/webb.cjs, chal/webbprobe.mjs).
+- Checked, 29 Dec 2026 (main d9a7edbb): a uniform fan 40 mm wide on two flat mirrors side by side: 374 rays on the screen, diffracted field null. A Gaussian beam across the same two mirrors does get its field, except as in RB-80.
 - Area: engines/trace.js (a fan source's beam is one beam along its middle ray), engines/diffraction.js (popScreenPrep takes
   only beams that end on the screen or sensor), engines/ccd.js (with no field, light arrives ray by ray).
 - What happens: one uniform fan (gauss false, width 600 mm) shining on a row of four off-axis parabola segments (a Cassegrain:
@@ -460,6 +468,7 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
 
 ## RB-39: Request: a mirror with a hexagonal (or polygon) outline, for segmented mirrors
 - Status: open (request). Found 20 Dec 2026 (hand-made reel "How do 18 mirrors act as one?").
+- Checked, 29 Dec 2026 (main d9a7edbb): round or elliptical only (read in the code).
 - Area: parts/mirror.js (length, and height for an ellipse: the outline is round or elliptical), ui/view3d.js, engines/trace.js.
 - What happens: a segment of a segmented telescope mirror (Webb, Keck, the ELT) is a hexagon, but a mirror can only be a
   disc or an ellipse. The reel lays a round JEKray mirror 128 mm across on each of the four traced hexagonal segments (JEKcad
@@ -470,6 +479,7 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
 
 ## RB-40: A Michelson with Fabry-Perot arms: the dark port stops responding to the end mirrors once an arm has an input mirror
 - Status: open. Found 20 Dec 2026 (hand-made reel "How did we hear black holes?", LIGO; jek-insta chal/ligo-probe2.mjs).
+- Checked, 29 Dec 2026 (main d9a7edbb): with one input mirror the detector reads 0.55895 at every end-mirror position, 4 nm steps over 320 nm; with two, 0.99389 throughout. The plain Michelson fringes as it should.
 - Area: engines/trace.js (the beam tree's coherent sum through a two-mirror cavity), engines/fibre-face.js (detectorReading),
   engines/cavity.js.
 - What happens: the michelson demo with its screens taken out and a detector at the output port reads the interference as
@@ -487,6 +497,7 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
 
 ## RB-41: The 3D view's rays and beam envelopes ignore interference: a Michelson's dark port is drawn lit
 - Status: open. Found 20 Dec 2026 (hand-made reel "How did we hear black holes?", LIGO; jek-insta vid/rligo.cjs).
+- Checked, 29 Dec 2026 (main d9a7edbb): Michelson, dark port at 0 mW in the field: Rays and Gaussian beams draw its arm as bright as at the bright port. Diffracted field draws it dark.
 - Area: ui/view3d.js (rays and envelopes drawn by each ray's own power, rayPowerShare/powerFade), engines/trace.js.
 - What happens: a Michelson with equal arms (a 50% mirror at 45 degrees, two end mirrors 240 mm away, a housed photodetector
   at the output port) reads 1.6e-28 mW at the detector, but with Light: rays and envelope (field off) the 3D view draws the
@@ -502,6 +513,7 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
 ## RB-42: Request: a microscope objective that keeps a sharp focus off its axis (the sine condition), for tweezer arrays
 - Status: open (request). Found 20 Dec 2026 (hand-made reel "How do quantum computers hold single atoms?", jek-insta
   chal/qatoms-probe.cjs).
+- Checked, 29 Dec 2026 (main d9a7edbb): no such objective (read in the code).
 - Area: parts/mask.js (the ideal-lens delay formula), parts/lens.js; engines/diffraction.js (trapSolve).
 - What happens: the only high-NA objectives are a mask with the ideal-lens delay -(sqrt(r^2+f^2)-f)/lambda (as in the
   optical-tweezers demo) or one asphere. Both focus perfectly on axis, but a beam tilted into them (how one objective makes a
@@ -517,6 +529,7 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
 
 ## RB-43: Request: show the atom an atom trap holds in 3D; an STL marker at the focus stops the light and wrecks the trap
 - Status: open (request). Found 20 Dec 2026 (hand-made reel "How do quantum computers hold single atoms?").
+- Checked, 29 Dec 2026 (main d9a7edbb): Rb87 trap 1.14 mK (3 mW, 850 nm, w0 2.4 mm); no atom is drawn; with a 0.5 mm STL ball at the focus `J.trap` answers null. An STL body has no display-only setting.
 - Area: ui/view3d.js (particle3 draws a Particle part's sign, far larger than life; a screen's atom trap draws nothing),
   parts/stl.js (every STL stops light), engines/diffraction.js (trapBeams).
 - What happens: a screen set to an atom (trap Rb87, Cs133, ...) reads its trap in the Trap tab, but nothing in the 3D view
@@ -532,6 +545,7 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
 
 ## RB-44: A phosphor screen's glow is scaled to its own brightest point, so a weak spread-out beam glows as bright as a focused one
 - Status: open. Found 20 Dec 2026 (hand-made reel "How does a laser shoot down a drone?", vid/rdragon.cjs in the reel repo).
+- Checked, 29 Dec 2026 (main d9a7edbb): 100 mW and 0.1 mW over 20 mm glow equally bright in 3D; `engines/phosphor.js` still ends in `peakOne`.
 - Area: engines/phosphor.js (phosphorFromRays / phosphorFromMap end in peakOne: the excitation's peak set to 1), ui/phosphor.js,
   the 3D face (ui/view3d.js phosphorMesh).
 - What happens: the glow on a phosphor screen's face always peaks at full brightness, whatever power or intensity reaches it.
@@ -564,8 +578,9 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
 - Reel's handling: the struts are drawn in 3D and the camera's picture is computed without them (stated in the caption).
 
 ## RB-46: No material absorbs by wavelength: window glass passes 10 µm heat, germanium passes visible light
-- Status: open. Confirmed 20 Dec 2026 (planned hand-made reel "Why are thermal camera lenses grey like metal?"; probe
+- Status: open in part. Confirmed 20 Dec 2026 (planned hand-made reel "Why are thermal camera lenses grey like metal?"; probe
   chal/thermtrace in the reel repo's scratch, script below). The reel was not made: its whole story needs this.
+- Checked, 29 Dec 2026 (main d9a7edbb): at 10 µm N-BK7 passes 0 and fused silica 0.14, but B270 still 0.92; N-BK7 and silica pass over 0.95 at 4–6 µm; at 550 nm germanium passes 0.23 and silicon 0.42. No long-wave infrared detector material.
 - Area: core/glass.js (`absorbAt`: only a measured k table from refractiveindex.info, a fixed `abs`, or an RF loss
   tangent; the built-in GLASS table and the catalogues carry index only), engines/trace.js (uses `absorbAt`), core/looks.js
   (Germanium and Silicon are already drawn as grey metal "pass only the infrared", which the trace does not do), and
@@ -624,6 +639,7 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
 
 ## RB-49: Request: a fan-out grating (a dot-projector DOE) that splits a beam into an even N x M grid of orders
 - Status: open (request). 20 Dec 2026 (same reel).
+- Checked, 29 Dec 2026 (main d9a7edbb): no fan-out grating (read in the code).
 - Area: parts/grating.js, core/nlc.js `gratingOrders` (each order's share is `eff * sinc(m - blaze/nm)^2`: a blazed
   grating's envelope, so at most two orders carry most of the light).
 - What happens: Face ID's dot projector (and Kinect's, and a LiDAR's) sends a laser chip's pattern through a diffractive
@@ -642,6 +658,7 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
 ## RB-50: A Cassegrain's camera gets no diffracted field: the beam's middle stops on the back of the secondary
 - Status: open. Found 20 Dec 2026 (hand-made reel "Why did Hubble need glasses?", chal/hubble.cjs + chal/hubbleprobe.mjs in
   the reel repo), confirmed on 8239765.
+- Checked, 29 Dec 2026 (main d9a7edbb): field on: no field on the camera, both beams end on the secondary, CCD peak 3360.15 for the good mirror (k -1.0023) and the flawed one (k -1.0139) alike.
 - Area: engines/diffraction.js `popScreenPrep` (only beams whose `endEl` is the screen count), the beam tree (a source's
   pilot beam follows its middle ray), engines/ccd.js `ccdBands` (falls back to ray counts).
 - What happens: Hubble's optics at full size: one round source 2400 mm wide (pattern hex, 31 rays, 550 nm) on the axis,
@@ -777,8 +794,9 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
   the occlusion off the same views are steady. Handling: `NOAO=1` for the whole reel.
 
 ## RB-57: In 3D, water and every glass look the same, and a thin glass shell looks as full as a solid ball
-- Status: open. Found 21 Dec 2026 (hand-made reel "Why does Santa look bigger in a snow globe?", vid/rglobe.cjs and
+- Status: open in part. Found 21 Dec 2026 (hand-made reel "Why does Santa look bigger in a snow globe?", vid/rglobe.cjs and
   chal/globe.cjs in the reel repo), on main 6ed32f88.
+- Checked, 29 Dec 2026 (main d9a7edbb): the shell with air in the middle and the same with water now differ by about 22% in brightness (Finest). Water still has no look of its own, nor has any one glass.
 - Area: ui/view3d.js `mat.glass` (`0xa9d8e6`, opacity 0.3, both sides drawn) and `mat.of` (core/looks.js
   `BODY_LOOKS`: only Si, Ge, ZnSe and CaF2 have a look of their own; Water and every glass get the same light blue). The
   tint is per face, not by thickness.
@@ -798,8 +816,9 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
   "AIR inside (drained)".
 
 ## RB-58: A receiving horn reads 0 mW from any source but a horn: no far-away (plane-wave) radio source
-- Status: open. Found 21 Dec 2026 (hand-made reel "Why did Arecibo hang a dome over its dish?", chal/areci.cjs in the
+- Status: open in part. Found 21 Dec 2026 (hand-made reel "Why did Arecibo hang a dome over its dish?", chal/areci.cjs in the
   reel repo), on main 6ed32f88.
+- Checked, 29 Dec 2026 (main d9a7edbb): a plain Gaussian source gives the horn 0.287 mW now; a wide uniform (fan) source still reads 0, and a plain source stops at 1 mm wavelength (300 GHz).
 - Area: the RF parts (a detector set up as a millimetre-wave receiving horn, `mmw`) and the sources: the horn's reading
   is worked out only from a transmitting horn's own beam, not from rays or a field that reach it from a plain source.
 - What happens:
@@ -819,6 +838,7 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
 ## RB-63: The 3D view always draws a breadboard under the parts, with no way to hide it
 - Status: open (a request). Found 21 Dec 2026 (hand-made reel "How do satellites talk by laser across 5,000 km?",
   vid/rsat.cjs and chal/sat.cjs in the reel repo), on main 6ed32f88.
+- Checked, 29 Dec 2026 (main d9a7edbb): View has a Background menu for 3D now, but nothing hides the breadboard (read in the code).
 - Area: ui/view3d.js `board(box)`: the board is made to cover every part with 75 mm to spare, whatever the bench shows.
 - What happens:
   - A bench of two satellites 10 m apart (a scale model of a link in space) is drawn sitting on a 10 m breadboard.
@@ -832,6 +852,7 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
 
 ## RB-59: A beam's Gaussian envelope in 3D is too faint to see at metre scale, and has no strength setting
 - Status: open (a request). Found 21 Dec 2026 (the same reel), on main 6ed32f88.
+- Checked, 29 Dec 2026 (main d9a7edbb): the envelope's opacity is 0.2 on the dark theme (was 0.16); still no strength setting (read in the code).
 - Area: ui/view3d.js, the envelope tube (`MeshBasicMaterial`, opacity 0.16 additive in the dark theme, 0.22 otherwise,
   times the power share).
 - What happens:
@@ -846,8 +867,9 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
   are not merged into one envelope); the app's reading of the beam's width is the same as with one.
 
 ## RB-60: In 3D, a phosphor screen's glow comes and goes from frame to frame, and vanishes once the still view is drawn
-- Status: open. Found 21 Dec 2026 (hand-made reel "Your projector has a million tiny mirrors", vid/rdlp.cjs and
+- Status: can't reproduce. Found 21 Dec 2026 (hand-made reel "Your projector has a million tiny mirrors", vid/rdlp.cjs and
   chal/dlp.cjs in the reel repo), on main 6ed32f88.
+- Checked, 29 Dec 2026 (main d9a7edbb): a lit phosphor face stayed lit in every shot, at Fast and Finest, decay 0.05 to 30 s, camera moving, standing still 6 s and traced again after. If it comes back, add the bench's JSON here.
 - Area: ui/phosphor.js (`phosTick`, `phosphorKick`, `paint`), ui/view3d.js `phosphorMesh` (its CanvasTexture), and the 3D
   view's still-frame pass (ambient occlusion, drawn once the view stands still 180 ms).
 - What happens:
@@ -870,6 +892,7 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
 
 ## RB-61: A mirror can only be round (or an ellipse): no square or rectangular outline
 - Status: open. Found 21 Dec 2026 (the same reel).
+- Checked, 29 Dec 2026 (main d9a7edbb): round or elliptical only (read in the code).
 - Area: parts/mirror.js (`length`, `height`: a disc, or an ellipse "length across, height up"), engines/trace.js mirror
   aperture, ui/view3d.js `case 'mirror'` (sagSolid of a round outline).
 - What happens: a DLP chip's micromirrors are squares side by side. As the app's mirror parts they are 64 discs with
@@ -898,6 +921,7 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
 ## RB-64: In 3D, a thin metal coating looks like smoky tinted glass, not a (part) mirror of its colour
 - Status: open. Found 21 Dec 2026 (hand-made reel "Why are astronaut visors gold?", vid/rvisor.cjs and chal/visor.cjs in
   the reel repo), on main 6ed32f88.
+- Checked, 29 Dec 2026 (main d9a7edbb): Fast and Finest: 60 nm of gold looks gold-brown, 20 nm still brown-grey.
 - Area: ui/view3d.js `COAT_FS` / `coatMat` (a coated face's shell), from core/looks.js `coatLook`.
 - What happens:
   - A coated face is drawn as its reflectance colour times a fixed "room" of 0.5 (plus the view lights' small highlights,
@@ -916,8 +940,9 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
   visor towards the view's main light so its highlight shows.
 
 ## RB-65: In 3D, a Gaussian beam's envelope is drawn as straight lines between samples up to 156 mm apart, so a waist near its start looks like a cone
-- Status: open. Found 21 Dec 2026 (hand-made reel "How do satellites talk by laser across 5,000 km?", vid/rsat.cjs and
+- Status: fixed in 813eba97 (points are added about each waist). Found 21 Dec 2026 (hand-made reel "How do satellites talk by laser across 5,000 km?", vid/rsat.cjs and
   chal/sat.cjs in the reel repo), on main 6ed32f88.
+- Checked, 29 Dec 2026 (main d9a7edbb): w0 0.64 mm, 198.4 µm, 10 m leg: at 8 mm drawn 1.028 mm, true 1.016 (it was 1.397).
 - Area: ui/view3d.js, the envelope tubes (`steps = Math.max(8, Math.min(64, Math.round((tb - ta) / 4)))`, samples evenly
   spaced along the segment).
 - What happens: a 10 m segment is drawn from 64 rings 156 mm apart, joined by straight lines. A beam whose Rayleigh range
@@ -985,8 +1010,8 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
 - Reel's handling: recorded on the earlier build (the F1 copy of main), whose face map draws.
 
 ## RB-69: With stock holders on, the Michelson's 8 mm beam reads narrower and weaker at the output on the newer build
-- Status: reported (23 Dec 2026), to check: it may be correct physics (a holder piece now casting a shadow) rather than
-  a bug.
+- Status: not a bug: the Input port's plate holder and its clamp screw clip the 8 mm beam. Reported 23 Dec 2026.
+- Checked, 29 Dec 2026 (main d9a7edbb): power 0.4834 with the mounts, 0.495 without; taking off only the Input port's mounts gives 0.4943. At w0 1 mm there is no difference. The reading names the parts that clip.
 - Area: tracing through STL bodies (the opaque-STL shadow change), stock holders.
 - Found: 23 Dec 2026, same reel as RB-68.
 - What happens: the Michelson with every optic in its stock holder, Laser w0 4, Moving mirror 180.02, Output port face
@@ -1000,6 +1025,7 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
 
 ## RB-70: A broadband source's fringes ignore the path difference across the screen (tilted beams)
 - Status: reported (23 Dec 2026).
+- Checked, 29 Dec 2026 (main d9a7edbb): 560 nm, 150 nm wide, end mirror tilted 0.02°: the field agrees with the summed wavelengths at the centre, but 2 mm out its fringe contrast is 0.98 where the sum gives 0.17 (3 mm: 0.98 and 0.29).
 - Area: coherence in the diffracted field (`cmode` "broad" / "line" on screens and face maps; `engines/field2d.js`,
   `engines/diffraction.js`).
 - Found: 23 Dec 2026, the Michelson build reel's white-light beat (jek-insta vid/wlprobe.cjs, vid/wlcheck.py).
@@ -1019,6 +1045,7 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
 
 ## RB-71: Two holders can be placed overlapping with no warning
 - Status: reported (23 Dec 2026).
+- Checked, 29 Dec 2026 (main d9a7edbb): Michelson with the laser moved 60 mm onto the Input port: the holders overlap and nothing is said.
 - Area: stock holders (STL bodies), placement checks.
 - Found: 23 Dec 2026, same reel.
 - What happens: in the Michelson with every optic in its stock holder and the Laser at x −60, the Laser's V-clamp, post
@@ -1039,7 +1066,8 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
 - Reel's handling: shown as the app draws it.
 
 ## RB-73: In 3D, the field-only beam is hidden by a screen's face where it passes in front of it
-- Status: reported (23 Dec 2026).
+- Status: can't reproduce. Reported 23 Dec 2026.
+- Checked, 29 Dec 2026 (main d9a7edbb): the entry's own view (azimuth 66°, elevation 34°, 95 mm) and two from the other side: the beam is drawn in front of the face up to where it lands. The change that did it was not found.
 - Area: 3D view, draw order of the diffracted-field beam glow against screen faces and face maps (`ui/view3d.js`).
 - Found: 23 Dec 2026, the Michelson build reel's payoff (jek-insta vid/fieldonly.cjs; probe in the session scratchpad).
 - What happens: light set to field only (rays and envelope off). Looking at the Output port (0, −45, 75) from the beam's
@@ -1056,6 +1084,7 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
 
 ## RB-74: At an interference null, the Gaussian envelope into the dark port is still drawn at full brightness
 - Status: reported (23 Dec 2026).
+- Checked, 29 Dec 2026 (main d9a7edbb): see RB-41: the envelope into the dark port is as bright as at the bright port.
 - Area: 3D (and 2D) beam drawing of the Gaussian envelope (light › envelope), against the diffracted field's
   interference (`ui/view3d.js`, `engines/trace.js` beams).
 - Found: 23 Dec 2026, the Michelson build reel's payoff (jek-insta vid/rbuild.cjs, still
@@ -1102,7 +1131,8 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
 - Reel's handling: to be decided by the user (walk the in-plane knobs only, where the numbers are clean, or wait).
 
 ## RB-77: The "Three-layer broadband AR" preset has an eighth-wave middle layer where the design is a half-wave
-- Status: reported (26 Dec 2026).
+- Status: fixed in bffe5e8c. Reported 26 Dec 2026.
+- Checked, 29 Dec 2026 (main d9a7edbb): `core/film.js` has `2 * qwot(2.10, design)` for the middle layer.
 - Area: Coating designer presets (`jek/tools/shared/core/film.js`, `filmPreset`, kind `bb3`: `qwot(2.10, design) / 2`).
 - Found: 26 Dec 2026, the coating-designer tutorial reel (origin/main 8ca2c255).
 - What happens: the preset gives MgF2 1.000 / Ta2O5 0.500 / Al2O3 1.000 QWOT (32.74 nm of Ta2O5 at 550 nm). On N-BK7 over
@@ -1115,7 +1145,8 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
 - Reel's handling: the preset is not used; the reel adds its own layers.
 
 ## RB-78: Past a thin wire (a hair), the diffracted field stops before the first dark gap
-- Status: reported (27 Dec 2026).
+- Status: open in part. Reported 27 Dec 2026.
+- Checked, 29 Dec 2026 (main d9a7edbb): w0 0.2 mm: the grid runs to ±38 mm and shows the first gap at 18.78 mm; 0.1 mm: gaps at 18.79 and 38.98. w0 0.5 mm: it stops at ±17.3 mm, just short of the gap, and nothing says so.
 - Area: `engines/field2d.js`, the sampling chosen after a mask (`dHold`, `fine`); a slit gets its own finer sampling, a wire does not.
 - Found: 27 Dec 2026, probing the reel "How thick is your hair?" (origin/main 60f39885).
 - What happens: a 0.07 mm wire in a 0.5 mm waist beam, screen 2 m away. The computed window is about ±8 to ±11 mm wide,
@@ -1135,3 +1166,16 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
 - Expected: hidden by the card from the hole's edge on.
 - Reproduce: vid/rhair.cjs in jek-insta, KIND=hair, eye (-75, -95, 120), target (14, 0, 60).
 - Reel's handling: a view nearer the beam's axis.
+
+## RB-80: Two mirrors exactly in one plane: the diffracted field counts only one of them
+- Status: open. Confirmed 29 Dec 2026 (main d9a7edbb).
+- Area: not traced; likely where beams that end on a screen are gathered (`engines/diffraction.js`) or split between faces (`engines/trace.js`), two beams alike in every number being taken for one.
+- Found: 29 Dec 2026, checking RB-38.
+- What happens: one Gaussian beam falls on two flat mirrors side by side in the same plane. The screen's field has the
+  light of one mirror only: 0.3522 mW, with 2 arrivals, where each alone gives 0.3522 and the two together should give 0.70. With one
+  mirror moved 1 nm along its normal it reads 0.7066, with 4 arrivals. A laser 0.01 mm off centre reads half as well. With the mirrors
+  touching and w0 4 mm there is no field at all, though each alone gives 0.22 mW. Nothing says that light is missing.
+- Expected: both mirrors' light, added with its phase.
+- Reproduce: laser 633 nm, 1 mW, w0 12 mm at (-100, 0); flat mirrors, length 30, angle 135, at (212, 12) and (188, -12);
+  screen, length 80, angle -90, at (200, 400); field on. Then move one mirror 1 nm along its normal. Touching: mirrors at
+  (210.6066, 10.6066) and (189.3934, -10.6066), w0 4 mm.

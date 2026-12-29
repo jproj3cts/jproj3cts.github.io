@@ -1124,4 +1124,14 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
 - Expected: dark gaps every λL/d = 18.6 mm either side, as the bench shows for a slit of the same width.
 - Reproduce: laser 650 nm, w0 0.5 mm, field on, 1024 points; mask amp `1-rect(x/0.07)`; screen at 2000 mm, 120 mm long;
   Diffraction tab › Whole face. Then a slit stop of 0.07 mm instead.
-- Reel's handling: to be decided by the user (a slit of the hair's width, labelled as one, or wait).
+- Reel's handling (29 Dec 2026): a 0.08 mm hair as an STL object, laser focused on a wall 50 mm away; there the pattern matches an exact sum.
+
+## RB-79: In 3D, the beam past an opaque object is drawn over the object for a stretch
+- Status: reported (29 Dec 2026).
+- Area: `ui/view3d.js`, the diffracted field drawn as a volume (its depth against parts); cause not traced.
+- Found: 29 Dec 2026, recording the hair reel (origin/main fcab108e, 3D graphics Fine).
+- What happens: a beam goes through a 6 mm hole in a card (an STL object). Seen from the laser's side at an angle, the beam beyond the card,
+  which the card should hide, is drawn over the card for part of its length.
+- Expected: hidden by the card from the hole's edge on.
+- Reproduce: vid/rhair.cjs in jek-insta, KIND=hair, eye (-75, -95, 120), target (14, 0, 60).
+- Reel's handling: a view nearer the beam's axis.

@@ -417,7 +417,13 @@ function seatUnit(b, S) {
   if (typeof b.stock.zabs === 'number') seatZ(b, b.stock.zabs);
   BASED.set(b, [S.base, S.base]); HELD.delete(b);
 }
+/* While f runs the mounts stay where they stand, whatever becomes of their optics: a study that tries a laser's light from other
+   directions (a field angle: engines/pd-cavity.js aberSweep) and then puts it back moves no laser, and its mount is not to be
+   led about after it. (It was, by way of the post it turns on, and did not come back: a little further off at each plot.) */
+let mountsStill = 0;
+export function mountsHeld(f) { applyHolders(); mountsStill++; try { return f(); } finally { mountsStill--; } }
 export function applyHolders() {
+  if (mountsStill) return;
   const groups = new Map(), posed = [], stood = new Set();
   let drop = null, add = null;
   const off = project.suppressed || [];

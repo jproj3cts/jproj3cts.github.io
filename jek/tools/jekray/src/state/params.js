@@ -9,7 +9,7 @@ import { wavelengthColour } from '../core/colour.js';
 import { reachHeld } from '../core/geometry.js';
 import { project } from './project.js';
 import { ccdSettle } from '../parts/ccd.js';
-import { selected } from './elements.js';
+import { holderOf, selected } from './elements.js';
 import { isHoused, rotatorLength, rotatorOD } from '../core/rotator-housing.js';
 import { setRoll, setTip, setZ, zOf } from '../engines/trace.js';
 import { applyFibre } from '../engines/fibre-face.js';
@@ -60,7 +60,10 @@ function reachSet(el, path, v) {
 /* Parts as they are now, and the fibres: the function given back puts them so again, whatever was set since. A setting can
    change more than itself (a lens's diameter clears its faces' own clear radii, a splitter with fewer outputs loses the
    fibres on them), so a study puts its parts back by this, not by setting each number again. The objects stay the same
-   ones; a long list of numbers (a mesh) is never changed by a setting, so it is kept as it is. */
+   ones; a long list of numbers (a mesh) is never changed by a setting, so it is kept as it is.
+   A mounted optic's holder goes back with it: its mount keeps the pose its adjusters give (state/elements.js applyHolders), and
+   left at a study's last step it put the optic back about the wrong pose, a third of a millimetre from where it had been. Not
+   where a step has had the holder made again of other pieces: it is made again for the optic as it is. */
 export function holdSettings(els) {
   const plain = v => v !== null && typeof v === 'object' && (Array.isArray(v) ? !(v.length > 500 && typeof v[0] !== 'object') : Object.getPrototypeOf(v) === Object.prototype);
   const hold = v => plain(v) ? { v, len: v.length, keys: Object.keys(v).map(k => [k, hold(v[k])]) } : { v };
@@ -72,7 +75,11 @@ export function holdSettings(els) {
     return q.v;
   };
   const held = [...new Set(els)].filter(Boolean).map(hold), of = project, fibres = hold(project.fibres);
-  return () => { held.forEach(back); if (project === of) { const F = back(fibres); if (project.fibres !== F) project.fibres = F; } };
+  const piecesOf = o => { const H = o.group ? holderOf(o) : null; return H && H.optic === o ? H.bodies.filter(b => b.stock) : []; };
+  const mounts = held.map(q => q.v).map(o => ({ o, pieces: piecesOf(o) })).filter(m => m.pieces.length).map(m => Object.assign(m, { was: m.pieces.map(hold) }));
+  return () => {
+    for (const m of mounts) { const now = piecesOf(m.o); if (now.length === m.pieces.length && now.every(b => m.pieces.includes(b))) m.was.forEach(back); }
+    held.forEach(back); if (project === of) { const F = back(fibres); if (project.fibres !== F) project.fibres = F; } };
 }
 export function setParam(el, path, v) {
   setOne(el, path, v);

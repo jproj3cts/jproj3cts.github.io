@@ -95,7 +95,7 @@ through `core/hooks.js`.
 - **UI**: bench `ui/render.js`, `pointer.js`, `actions.js` (toast, context menu, save); panel framework `ui/panel.js`
   (`param`, `numInput`, `selectField`), shared sections `ui/panels.js`, readouts `ui/readouts.js`, plots `ui/plots.js`,
   sweeps `ui/sweeps.js` (what a sweep keeps for its steps, traces, field frames, 3D volumes and light, particles' answers, is one
-  store, `engines/sweep-store.js`: one run, a key per step, `stepInvalidate`; `J.sweepAudit()` checks kept against fresh), optimiser `ui/optimise.js`, 3D `ui/view3d.js` (its Line art style, View › In 3D › Style, draws stand-ins of the same meshes in `ui/line-art.js`; edges and inks `core/line-edges.js`), Optical designer `ui/lens-*.js`, RF designer
+  store, `engines/sweep-store.js`: one run, a key per step, `stepInvalidate`; `J.sweepAudit()` checks kept against fresh), optimiser `ui/optimise.js`, 3D `ui/view3d.js` (its Line art style, Display › Style, draws stand-ins of the same meshes in `ui/line-art.js`; edges and inks `core/line-edges.js`), Optical designer `ui/lens-*.js`, RF designer
   `ui/rf-workspace.js`, RF matching-layer workspace `ui/coat-workspace.js` (optical faces go to JEKfilm: `designInFilm` in `io/film-coats.js`), instruments `ui/instruments.js`, tours `ui/tours.js`,
   news/version `ui/news.js` (`APP_VERSION`; the notes themselves in `news.mjs`, see the checklist), experimental flags `ui/experimental.js`.
   Toolbar/menus/dialogs markup: `page.html`; wiring in each module's `wire…()`, called from `ui/boot.js`.

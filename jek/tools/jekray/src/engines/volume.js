@@ -935,7 +935,7 @@ export function popSlices(items, perIn) {
         dcols.push(col);
       }
     }
-    // kept linear, as the light is: the intensity scale (Light › Field intensity) is how it is drawn (popSliceImage), so
+    // kept linear, as the light is: the intensity scale (Display › Field intensity) is how it is drawn (popSliceImage), so
     // a change of scale draws the same field again and every frame a sweep rendered still holds
     const lin = new Float32Array(dts.length * POP_ROWS), gs = new Float32Array(dts.length);
     dcols.forEach((col, c) => { gs[c] = clamp(dgs[c], 0.03, 1); lin.set(col, c * POP_ROWS); });

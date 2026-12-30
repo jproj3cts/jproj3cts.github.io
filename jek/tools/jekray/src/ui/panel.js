@@ -713,7 +713,7 @@ export function pinTitle(title, id, onSelect) {
     onclick: () => togglePinId(id) });
   pinBtn.innerHTML = PIN_SVG;
   // and closed: a pinned panel is unpinned; the main one goes, the selection with it, until
-  // something is selected again (or View › Panels). On a wide screen the Bench panel's
+  // something is selected again (or View › Side panels). On a wide screen the Bench panel's
   // × is not shown: the tab on the bench's left edge (sideTab) closes it
   const host = panel, main = host === mainPanel || host === benchBox;
   const closeBtn = h('button', { class: 'rt-pin rt-close' + (main ? ' rt-mainclose' : '') + (main && id === BENCH_PIN ? ' rt-benchclose' : ''), type: 'button', title: main ? 'Close this panel' : 'Close: unpin this panel',
@@ -807,7 +807,7 @@ function sheetReveal(el) {
 /* (a part put somewhere after it was selected, a drop: shown above the sheet where it now is) */
 export const sheetShows = el => sheetReveal(el);
 export function setPanelClosed(v) { if (!v) hidBy = null; return (panelClosed = v); }
-/* View › Panels, ticked while a panel is out: it puts them all away (the Bench panel, the selection's, the pinned ones),
+/* View › Side panels, ticked while a panel is out: it puts them all away (the Bench panel, the selection's, the pinned ones),
    the selection kept, and brings back what it put away, or what a × closed last. They stay away, whatever is picked, till
    they are asked for: here, by Show panels on the bench, the tab on its left edge, a menu item for what is in one, a tour,
    or another bench opened (panelsAsked). On a phone a part newly picked brings its sheet, as after a × */

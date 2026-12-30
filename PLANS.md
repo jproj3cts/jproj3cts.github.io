@@ -16,6 +16,7 @@ How to keep it:
 ## In progress
 
 - **Line art style for the 3D view** (owner, 30 Dec 2026; branch `claude/happy-mayer-l3lfbs`): `ui/line-art.js`, `core/line-edges.js`.
+  With it, the View menu in two: View (where you look, what is open) and Display (how it is drawn), the Display window gone.
   Built, with tests and docs; waiting for the owner to look at it and approve the push to main.
 - **The 3D look, what is left** (owner, 28 Dec 2026; the owner's QA session, branch `claude/intelligent-brahmagupta-h1s4f4`: main's four failed checks of 29 Dec first,
   then the campaign, sweeps and freezes first (owner, 29 Dec 2026; `test/usersim/sweep-stalls.mjs` plays every example that moves and lists each stall); hand-over in `QA-3D-LOOK.md` on `claude/happy-mayer-l3lfbs`, never to be merged). The look itself is on main. Built and tested on the

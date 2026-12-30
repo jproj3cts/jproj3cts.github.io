@@ -513,7 +513,7 @@ export function wirePacks() {
   });
   // one open at a time; with one of the menu bar's open, pointing at another opens that one instead, as a desktop menu bar does
   const shows = new Map();
-  for (const [bId, mId] of [['btnFile', 'fileMenu'], ['btnEdit', 'editMenu'], ['btnView', 'viewMenu'], ['btnSettings', 'settingsMenu'], ['btnTools', 'toolsMenu'], ['btnSweeps', 'sweepsMenu'], ['btnHelpMenu', 'helpMenu'], ['btnAcct', 'acctMenu'], ['btnMore', 'moreMenu']]) {
+  for (const [bId, mId] of [['btnFile', 'fileMenu'], ['btnEdit', 'editMenu'], ['btnView', 'viewMenu'], ['btnDisplay', 'displayMenu'], ['btnSettings', 'settingsMenu'], ['btnTools', 'toolsMenu'], ['btnSweeps', 'sweepsMenu'], ['btnHelpMenu', 'helpMenu'], ['btnAcct', 'acctMenu'], ['btnMore', 'moreMenu']]) {
     const btn = document.getElementById(bId), menu = document.getElementById(mId);
     let tip = '', pointed = false;
     const show = on => {
@@ -538,7 +538,7 @@ export function wirePacks() {
     });
     shows.set(btn, show);
     if (btn.closest('.rt-menubar')) barAim(btn, menu, () => { btn.click(); pointed = true; });    // as a click opens it: the Edit menu sets its items then
-    menu.addEventListener('click', e => { if (e.target.closest('button')) show(false); });
+    menu.addEventListener('click', e => { const b = e.target.closest('button'); if (b && !b.hasAttribute('data-stay')) show(false); });      // (one pressed several times over, Larger names, leaves it open)
     document.addEventListener('click', e => { if (!menu.hidden && !menu.contains(e.target)) show(false); });
     // Escape shuts it, and only it: heard before the bench's own keys, which would drop the selection
     document.addEventListener('keydown', e => {
@@ -565,7 +565,7 @@ export function wirePacks() {
     if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); barBtns[(i + (e.key === 'ArrowRight' ? 1 : -1) + barBtns.length) % barBtns.length].focus(); }
     else if (e.key === 'ArrowDown') { e.preventDefault(); if (btn.getAttribute('aria-expanded') !== 'true') btn.click(); }
   });
-  for (const [, mId] of [['', 'fileMenu'], ['', 'editMenu'], ['', 'viewMenu'], ['', 'settingsMenu'], ['', 'toolsMenu'], ['', 'sweepsMenu'], ['', 'helpMenu'], ['', 'acctMenu'], ['', 'moreMenu']]) {
+  for (const [, mId] of [['', 'fileMenu'], ['', 'editMenu'], ['', 'viewMenu'], ['', 'displayMenu'], ['', 'settingsMenu'], ['', 'toolsMenu'], ['', 'sweepsMenu'], ['', 'helpMenu'], ['', 'acctMenu'], ['', 'moreMenu']]) {
     const top = document.getElementById(mId), btn = document.querySelector('[aria-controls="' + mId + '"]');
     top.addEventListener('keydown', e => {
       if (!['ArrowDown', 'ArrowUp', 'Home', 'End', 'ArrowRight', 'ArrowLeft'].includes(e.key)) return;
@@ -584,7 +584,7 @@ export function wirePacks() {
   document.getElementById('helpMenu').addEventListener('click', e => { const b = e.target.closest('[data-tour]'); if (b) startTour(b.dataset.tour); });
 
   // the menus' stand-ins for the bar's own buttons (a phone hides those)
-  for (const m of ['fileMenu', 'editMenu', 'viewMenu', 'settingsMenu', 'toolsMenu', 'sweepsMenu', 'helpMenu', 'moreMenu']) document.getElementById(m).addEventListener('click', e => { const b = e.target.closest('[data-click]'); if (b) setTimeout(() => document.getElementById(b.dataset.click).click()); });
+  for (const m of ['fileMenu', 'editMenu', 'viewMenu', 'displayMenu', 'settingsMenu', 'toolsMenu', 'sweepsMenu', 'helpMenu', 'moreMenu']) document.getElementById(m).addEventListener('click', e => { const b = e.target.closest('[data-click]'); if (b) setTimeout(() => document.getElementById(b.dataset.click).click()); });
 
   // the bar's own stand-ins (the beta pill, the fit and measure icons): they do what their menu items do
   for (const b of document.querySelectorAll('.rt-bar > [data-click], .rt-quick [data-click]')) b.addEventListener('click', e => { e.stopPropagation(); document.getElementById(b.dataset.click).click(); });

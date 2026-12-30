@@ -990,7 +990,7 @@ export function wireTours() {
        width), wherever it then clears both sides; else back in the gap */
     const centreName = () => {
       const file = nameInput.closest('.rt-file'), bar = file && file.parentElement;
-      if (bar) bar.classList.remove('rt-short', 'rt-shorter', 'rt-shortest');
+      if (bar) bar.classList.remove('rt-short', 'rt-shorter', 'rt-shortest', 'rt-close', 'rt-least');
       if (!bar || window.innerWidth <= 960) { if (file) file.classList.remove('rt-centred'); return; }
       file.classList.remove('rt-centred');
       const before = [...bar.children].slice(0, [...bar.children].indexOf(file)), right = bar.querySelector('.rt-right');
@@ -1001,7 +1001,9 @@ export function wireTours() {
       // too little room between the two sides to read it: the bar's own words and icons give way, one lot at a time
       const give = (room, ...words) => { for (const c of words) { const [a, b] = ends(); if (b - a >= room) return true; bar.classList.add(c); } const [a, b] = ends(); return b - a >= room; };
       // (first for the name with a word or two on whether it is saved, where Share's word and two icons are enough for that)
-      if (!give(112 + 24 + 96, 'rt-short', 'rt-shorter')) { bar.classList.remove('rt-short', 'rt-shorter'); give(112 + 24, 'rt-short', 'rt-shorter', 'rt-shortest'); }
+      if (!give(112 + 24 + 96, 'rt-short', 'rt-shorter')) { bar.classList.remove('rt-short', 'rt-shorter'); give(112 + 24, 'rt-short', 'rt-shorter', 'rt-shortest', 'rt-close'); }
+      // (and where even the least of the name does not fit, the bar's end would be off the window)
+      if (bar.classList.contains('rt-close')) give(56 + 40, 'rt-least');
       const B = bar.getBoundingClientRect(), F = file.getBoundingClientRect(), [leftEnd, rightStart] = ends();
       const l = B.left + B.width / 2 - F.width / 2;
       if (l > leftEnd + 12 && l + F.width < rightStart - 12) file.classList.add('rt-centred');

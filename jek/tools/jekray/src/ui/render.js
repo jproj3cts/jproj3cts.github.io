@@ -268,7 +268,7 @@ function resized() {
 /* ---------- The theme ----------
    The bench is warm paper (Light, the default) or the dark anodised breadboard (Dark, where the whole
    page goes dark: style.css's tokens under [data-rt-theme="dark"], and inkA / plotPaper / greyInk for
-   what the page draws itself), or as the computer is set (View › Display… › Theme): the viewer's own choice, kept in this browser, never the bench's
+   what the page draws itself), or as the computer is set (Display › Theme): the viewer's own choice, kept in this browser, never the bench's
    (a colour an older file was saved with is not used). On the light bench the words (names, the
    scale, captions) are drawn dark and the light is laid on in clear colours rather than glowing (white light grey: whiteRuns), so beams stand
    out as they do on the dark. Exports (PNG, SVG, PDF) come out in the theme they were made in. */
@@ -392,13 +392,13 @@ function inkedText(t, x, y, w) {
   if (w === undefined) proto.fillText.call(this, t, x, y); else proto.fillText.call(this, t, x, y, w);
   this.fillStyle = keep;
 }
-// View › Display…'s colours and holes, and the bench's own background, as the project has them
+// The Display menu's theme and holes, and the bench's own background, as the project has them
 export function benchStyleShown() {
   const menu = document.getElementById('themeMenu');
   if (!menu) return;
-  const pick = (v, e) => { if (e) e.stopPropagation(); setTheme(v); };
+  const pick = v => setTheme(v);
   menu.replaceChildren(...[['light', 'Light', BENCH_PAPER], ['dark', 'Dark', BENCH_DEFAULT], ['system', 'As the computer is set', null]].map(([v, name, c]) =>
-    h('button', { type: 'button', role: 'menuitemradio', 'aria-checked': v === themePref ? 'true' : 'false', 'data-theme': v, onclick: e => pick(v, e) },
+    h('button', { type: 'button', role: 'menuitemradio', 'aria-checked': v === themePref ? 'true' : 'false', 'data-theme': v, onclick: () => pick(v) },
       h('span', { class: 'rt-swatch' + (c ? '' : ' auto'), style: c ? 'background:' + c : null }), name, v === themePref ? h('span', { class: 'k' }, '✓') : null)),
     h('span', { class: 'rt-menunote' }, 'Yours, kept in this browser: a bench opens in your theme, whoever made it. Exported pictures come out in it too.'));
   document.getElementById('btnHoles').setAttribute('aria-checked', benchHoles() ? 'true' : 'false');

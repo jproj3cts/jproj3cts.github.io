@@ -1,7 +1,7 @@
 import { INKS, LINE_LOOK, beamInk, creaseEdges, inkOf, reaching } from '../core/line-edges.js';
 
 /* ==========================================================================
-   The 3D view as a line drawing on paper (View › 3D graphics › Style: Line art): the same scene, drawn another way.
+   The 3D view as a line drawing on paper (Display › Style: Line art): the same scene, drawn another way.
    Each frame:
    1. every solid is drawn once into a picture of its own, not in its looks but as which body it is, which ink it is in
       and how much it faces the light, twice as fine as the view (as fine, where the view is that fine already); every clear body likewise into a second one;

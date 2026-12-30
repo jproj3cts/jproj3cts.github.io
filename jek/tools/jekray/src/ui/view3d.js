@@ -111,7 +111,7 @@ export const V3D = (() => {
   let D = null, R = null;                                 // the page's parts, and the renderer's
   const st = new Map();                                   // per tab: { on, cam: { p, t } }
   let ctrl = (() => { try { return localStorage.getItem('jek-3d-mouse') === 'trackpad' ? 'trackpad' : 'default'; } catch (e) { return 'default'; } })();
-  let names = false;                                    // (the parts' names over them: View › In 3D › Names in 3D)
+  let names = false;                                    // (the parts' names over them: Display › Names)
   // a tool of the view's own (the mate tool, ui/mate3d.js): it sees the canvas's presses and the keys first, and takes
   // those it wants (the left button, as a rule: turning and panning stay the view's)
   let tool = null;
@@ -170,7 +170,7 @@ export const V3D = (() => {
     const b2 = h('button', { type: 'button', class: 'on', 'aria-pressed': 'true', title: 'The bench, from above (2D)', onclick: () => setOn(false) }, '2D');
     const b3 = h('button', { type: 'button', 'aria-pressed': 'false', onclick: () => setOn(true) }, '3D');
     const sw = h('div', { class: 'rt-v3dswitch', role: 'group', 'aria-label': 'View: 2D or 3D' }, b2, b3);
-    // the view's buttons, in the page's bar (page.html: Fly, the mouse, a picture); its parts' names in View; Fit is the bar's own
+    // the view's buttons, in the page's bar (page.html: Fly, the mouse, a picture); its parts' names in Display; Fit is the bar's own
     const byId = id => document.getElementById(id) || h('button', { type: 'button', hidden: true });
     const flyBtn = byId('btn3dFly'), mouse = byId('btn3dMouse'), pngBtn = byId('btn3dPng'), nm = byId('btnNames3d');
     const mouseSet = () => { mouse.setAttribute('aria-pressed', String(ctrl === 'trackpad')); mouse.classList.toggle('on', ctrl === 'trackpad'); cv.classList.toggle('turns', ctrl === 'trackpad');
@@ -183,7 +183,7 @@ export const V3D = (() => {
     const tc = byId('btnTrue3d');
     tc.addEventListener('click', () => { checkpoint(); const L = lightOf(); if (L.field3d === 'colour') delete L.field3d; else L.field3d = 'colour'; if (R) R.key = null; changed(false); });
     flyBtn.addEventListener('click', () => flyStart());
-    // (its item in View › In 3D, there in 2D too)
+    // (its item in the View menu, there in 2D too)
     byId('btnFly3d').addEventListener('click', async () => { if (!active()) await setOn(true); flyStart(); });
     pngBtn.addEventListener('click', png);
     const bar = [byId('v3dSep'), flyBtn, mouse, byId('btn3dMate'), pngBtn];
@@ -247,8 +247,10 @@ export const V3D = (() => {
     setProp(D.cv, 'hidden', !on || !R); if (!on || !R) setProp(D.cubeBar, 'hidden', true); setProp(D.hint, 'hidden', !on);
     for (const n of D.bar) setProp(n, 'hidden', !on || !R);
     if (D.touch) setProp(D.mouse, 'hidden', true);
-    setProp(D.nm, 'hidden', !there); setProp(D.tc, 'hidden', !there);
-    const sub3 = document.getElementById('view3dSub'); if (sub3) setProp(sub3, 'hidden', !there); const subG = document.getElementById('gfx3dSub'); if (subG) setProp(subG, 'hidden', !there);      // (View › In 3D, its names and true colour)
+    // the Display menu's 3D settings and Fly through: there where there is a 3D view (style.css shows the settings in 3D alone),
+    // and its names of the 2D bench greyed meanwhile
+    for (const n of document.querySelectorAll('#displayMenu .rt-in3d, #btnFly3d')) setProp(n, 'hidden', !there);
+    for (const id of ['btnNames', 'btnNamesFixed', 'btnNamesUp', 'btnNamesDown']) { const b = document.getElementById(id); if (b) setProp(b, 'disabled', on); }
     setMark(D.tc, 'aria-checked', String(lightOf().field3d === 'colour'));
     // drawings are 2D only: the rail's Draw palette goes while the 3D view shows, and comes back after
     if (on !== D.wasOn) { D.wasOn = on; if (on && palette === 'draw') setPalette('free'); else fillRail(); }
@@ -747,11 +749,11 @@ export const V3D = (() => {
     aside(gl => { gl.setRenderTarget(R.mRT); gl.setClearColor(0, 0); gl.clear(); gl.render(W.sc, R.camera); });
     BU.tR.value = R.mRT.texture; const z = R.gl.getDrawingBufferSize(new T.Vector2()); BU.uS.value = z;
   }
-  /* a photographed room behind it instead (View › In 3D › Background), out of focus: its picture fetched when it is first
+  /* a photographed room behind it instead (Display › Background), out of focus: its picture fetched when it is first
      picked, the plain one shown until then, or if it is not there */
   const BACKS = [['', 'Plain'], ['lab', 'Laboratory'], ['office', 'Office'], ['white', 'White room'], ['workshop', 'Workshop']], BACK_KEY = 'jek-3d-back';
   let backdrop = ''; try { const v = localStorage.getItem(BACK_KEY); if (BACKS.some(b => b[0] === v)) backdrop = v; } catch (e) { /* plain */ }
-  /* how finely the 3D view is drawn (View › 3D graphics), for the machine it is on: its looks alone, never the light worked
+  /* how finely the 3D view is drawn (Display › Quality), for the machine it is on: its looks alone, never the light worked
      out or how much of it is drawn. px: the most pixels to one of the page's; shadow: the sun's shadow map; high and soft: the
      heights the table's soft shadows are worked out from and their own picture, by so many lines out from each place in so many steps; space: lines out
      from each point of the light round the parts (0: no such light); table: the table's reflection, its picture's share of
@@ -806,7 +808,7 @@ export const V3D = (() => {
     gfxTick();
   }
   function gfxTick() { for (const b of (document.getElementById('gfx3dMenu') || { children: [] }).children) b.setAttribute('aria-checked', String(b.dataset.gfx === gfx)); }
-  /* what the view looks like (View › In 3D › Style): the bench as it is, or a line drawing on paper (ui/line-art.js) */
+  /* what the view looks like (Display › Style): the bench as it is, or a line drawing on paper (ui/line-art.js) */
   const STYLES = [['', 'Realistic', 'The parts in their own materials, lit, on the breadboard'], ['line', 'Line art', 'A line drawing on paper: parts outlined in ink by what they are, the light as thin lines in its own colour']], STYLE_KEY = 'jek-3d-style';
   let style = ''; try { if (localStorage.getItem(STYLE_KEY) === 'line') style = 'line'; } catch (e) { /* realistic */ }
   const lined = () => style === 'line';
@@ -826,6 +828,10 @@ export const V3D = (() => {
   }
   function styleTick() {
     for (const b of (document.getElementById('style3dMenu') || { children: [] }).children) b.setAttribute('aria-checked', String(b.dataset.style === style));
+    // (what it has no use for greyed, and why: its paper is plain, and it draws the field in the light's colours whatever is set)
+    const back = document.getElementById('back3dSub'), tc = document.getElementById('btnTrue3d'), say = (n, on, why) => { if (n.dataset.tip === undefined) n.dataset.tip = n.title; n.title = on ? why : n.dataset.tip; };
+    if (back) { back.setAttribute('aria-disabled', String(lined())); say(back, lined(), 'Line art is drawn on plain paper'); }
+    if (tc) { tc.disabled = lined(); say(tc, lined(), 'Line art always draws the field in the light\u2019s own colours'); }
   }
   /* a picture to keep, drawn twice as fine as it is wanted and brought down, so that thin lines are even and do not
      shimmer from one frame of a clip to the next. draw: draws the view; take: given the canvas, as large as it was drawn */
@@ -4153,7 +4159,7 @@ export const V3D = (() => {
     }
     return magmaTexs[k];
   }
-  // the field in the light's own colours (View › In 3D › True colour field in 3D; kept with the bench as light.field3d)
+  // the field in the light's own colours (Display › Field in true colour; kept with the bench as light.field3d)
   const trueCol = () => lined() || lightOf().field3d === 'colour';
   const VOL_LOOK = () => ({ vertexShader: VOL_VS, fragmentShader: VOL_FS, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4,
     blending: T.CustomBlending, blendEquation: T.AddEquation, blendSrc: T.OneFactor, blendDst: T.OneFactor });

@@ -109,7 +109,7 @@ const ccMul = (P, M) => [cz.a(cz.m(P[0], M[0]), cz.m(P[1], M[2])), cz.a(cz.m(P[0
 export const ccInv = M => { const det = cz.s(cz.m(M[0], M[3]), cz.m(M[1], M[2])); return [cz.d(M[3], det), cz.r(cz.d(M[1], det), -1), cz.r(cz.d(M[2], det), -1), cz.d(M[0], det)]; };
 const ccDet = M => cz.s(cz.m(M[0], M[3]), cz.m(M[1], M[2]));
 // through one event's matrices: its 4x4 blocks when it couples the axes, else its two planes
-function QThroughEvent(m, Q) {
+export function QThroughEvent(m, Q) {
   const A = m.m4 ? m.m4.A : [[m.x[0], 0], [0, m.y[0]]], C = m.m4 ? m.m4.C : [[m.x[2], 0], [0, m.y[2]]];
   const dA = A[0][0] * A[1][1] - A[0][1] * A[1][0], D = [[A[1][1] / dA, -A[1][0] / dA], [-A[0][1] / dA, A[0][0] / dA]];   // A^-T
   const num = rcMul(A, Q), den = rcMul(C, Q);

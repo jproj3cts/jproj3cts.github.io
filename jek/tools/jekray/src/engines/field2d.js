@@ -1477,12 +1477,10 @@ export function* popSurface2Gen(F, ev, gain, paraxial, tNext, pol) {
   };
   // The edges: each sample takes the step and so much of the ripple as brings the power to the open
   // area's, sum W (m + a q)^2 = sum W cov, W the light on the sample: a quadratic in a, of whose
-  // roots the smaller is taken (with no root, the nearest it can come). Two parts of one beam, what a part takes in and what
-  // goes by it, are one light where they meet again, and are to add to what it was: the one has the ripple up and the other
-  // down, which are the roots either side of nothing and all but the same size. A cavity's later passes
+  // roots the smaller is taken (with no root, the nearest it can come). A cavity's later passes
   // replay what the first worked out, sample by sample.
   if (EM) {
-    const disc = eB * eB - eA * eC, way = ev.bypass || ev.surf && ev.surf.aside ? -1 : ev.surf && !ev.mask && ev.surf.kind !== 'iris' && ev.surf.kind !== 'mask' ? 1 : eB >= 0 ? 1 : -1, al = eA > 0 ? (disc > 0 ? -eB + way * Math.sqrt(disc) : -eB) / eA : 0;
+    const disc = eB * eB - eA * eC, al = eA > 0 ? (disc > 0 ? (eB >= 0 ? -eB + Math.sqrt(disc) : -eB - Math.sqrt(disc)) : -eB) / eA : 0;
     for (const [kr, ki] of fieldComps(out)) { const R = out[kr], I = out[ki]; for (let o = 0; o < N * N; o++) { const f = EM[o] + al * EQ[o]; if (f !== 1) { R[o] *= f; I[o] *= f; } } }
     if (record) for (let o = 0; o < N * N; o++) { const f = EM[o] + al * EQ[o]; if (f !== 1) { record.c[2 * o] *= f; record.c[2 * o + 1] *= f; } }
   }

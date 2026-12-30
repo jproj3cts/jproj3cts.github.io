@@ -109,6 +109,16 @@ test('an interferometer with a lens in one arm: the Gouy phase between the two, 
   }
 });
 
+test('a horn’s light through two lenses to another horn: its modes keep their own Gouy phases', async () => {
+  const lens = (id, x, s) => ({ type: 'lens', id, name: id, x, y: 0, angle: 0, diameter: 100, surfaces: s, gaps: [22], materials: [{ glass: 'HDPE' }], mmw: {} }), got = [];
+  for (const light of BOTH) {
+    await open(light, [{ type: 'source', id: 'tx', name: 'tx', x: 0, y: 0, angle: 0, rays: 3, pattern: 'hex', mmw: { kind: 'corrugated', ghz: 300, dbm: 0, a: 7.5, L: 60 } }, lens('l1', 130.3, [{ R: null }, { R: -78.9 }]), lens('l2', 330.3, [{ R: 78.9 }, { R: null }]),
+      { type: 'detector', id: 'D', name: 'D', x: 520, y: 0, angle: 180, material: 'custom', mmw: { kind: 'corrugated', a: 7.5, L: 60, pol: 'both' } }]);
+    const r = E.FF.rfCoupling(E.EL.getEl('D')); got.push(r.mw / r.inMw);
+  }
+  near(got[0], got[1], 2e-3, 'the share it takes in, beams against the field');
+});
+
 test('a rolled cylindrical lens loses nothing: all its light is read at its focus and past it', async () => {
   for (const x of [115, 150]) for (const light of BOTH) {
     await open(light, [laser({ w0: 0.5 }), { type: 'lens', id: 'L', name: 'L', x: 0, y: 0, angle: 0, diameter: 20, cyl: 'plane', roll: 10, surfaces: [{ R: 60, coat: AR }, { R: null, coat: AR }], gaps: [2], materials: [GLASS] }, det({ x, length: 25 })]);

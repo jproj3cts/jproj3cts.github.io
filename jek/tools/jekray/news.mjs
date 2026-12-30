@@ -10,7 +10,7 @@ export const NEWS_ALL = [
     'Two <b>mirrors edge to edge</b> in one plane each reflect their own share of a beam. Light that went past one was not looked for on the other.',
     'In the <b>diffracted field</b>, a tilted mirror’s rim cuts the ellipse it is seen as (it cut a circle), and a beam centred on a rim is divided in two (the half that misses was lost).',
     'A <b>beam that is not round</b>, after a cylindrical lens or a slanted face, is cut at a stop or a mirror’s edge by both its widths. A 1 mm mirror 70 mm behind a cylindrical lens now takes the right share; it was judged by the beam’s width across the bench alone.',
-    'An <b>interferometer with different optics in its two arms</b> reads the right fringe in Gaussian beams. The Gouy phase between the arms was left out.',
+    'An <b>interferometer with different optics in its two arms</b> reads the right fringe in Gaussian beams. The Gouy phase between the arms was left out. So was that between the parts of a horn’s beam behind a lens: two horns through two lenses couple as the diffracted field has it.',
     'A beam sent into a <b>curved cavity off its axis</b> gives the right transmission in the diffracted field. In one case it read twice what it should.',
     'A <b>hair or a wire</b> made with a mask shows its dark gaps in the diffracted field whatever the width of the laser beam. With a wide beam the calculation stopped before the first gap.',
     'A <b>fibre behind an iris</b> gives its coupling as a share of the light that reaches it, in Gaussian beams too. It counted the light the iris had stopped.',

@@ -49,7 +49,7 @@ import {
 } from '../core/mask.js';
 import { fibreNetCached, tipSources } from './fibre.js';
 import { modJonesM } from './mods.js';
-import { cavEventABCD, cavPolProbes, cavPolStep, cavSolved, findCavities, laserSources, laserState, qThrough, setCavCache } from './cavity.js';
+import { cavEventABCD, ccInv, QFree, QThroughEvent, cavPolProbes, cavPolStep, cavSolved, findCavities, laserSources, laserState, qThrough, setCavCache } from './cavity.js';
 import { erfA } from './fibre-face.js';
 import { jonesOf, jonesRoll, rollJones } from './polarisation.js';
 import { diffCache } from './diffraction.js';
@@ -99,6 +99,30 @@ function qUpEnd(B, b) {
   const q = Q_UP.get(b);
   return q && [q[0] * b.n, q[1] * b.n];
 }
+/* The same for a beam a part has turned the axes of (a mirror that sends it out of the plane, a rolled cylinder), across and
+   up it no longer going each their own way: its whole Q at the end of its leg b (QThroughEvent), from the first such part on.
+   Null for a beam that has met none */
+const Q_TURNED = new WeakMap();
+function qTurnedEnd(B, b) {
+  const way = [];
+  for (let j = b; j && !Q_TURNED.has(j); j = j.parent >= 0 ? B[j.parent] : null) way.push(j);
+  for (const j of way.reverse()) {
+    const Q = qTurnedPast(B, j.parent >= 0 ? B[j.parent] : null, j.ev, j.nm * 1e-6);
+    Q_TURNED.set(j, Q && QFree(Q, (j.len3 || j.len) / j.n));
+  }
+  return Q_TURNED.get(b);
+}
+// that past a part (ev) at the end of the leg b
+function qTurnedPast(B, b, ev, lam) {
+  if (!b) return null;
+  const was = Q_TURNED.get(b) || null, m = ev ? cavEventABCD(ev, lam) : null;
+  if (!ev || !m || !was && !m.m4) return was;
+  if (was) return QThroughEvent(m, was);
+  const q = qUpEnd(B, b);
+  return q ? QThroughEvent(m, [[(b.qr + (b.len3 || b.len)) / b.n, b.qi / b.n], [0, 0], [0, 0], [q[0] / b.n, q[1] / b.n]]) : null;
+}
+// how many times as far up as across it an ellipse of light reaches (Q its whole q)
+function tallOfQ(Q) { const P = ccInv(Q), a = -P[0][1], d = -P[3][1]; return a > 0 && d > 0 ? Math.sqrt(a / d) : 1; }
 // the footprints met in this trace, by the face (emptied as each trace begins)
 let footsMet = new WeakMap();
 const NO_FIGS = Object.freeze([]);
@@ -385,7 +409,7 @@ function facetSurf(s, R) {
 }
 function asideSurf(el, P, d3, R) {
   const ir = makeSurf(el, 0, 0, 0, 0, [], 1e9, { kind: 'iris', shadowOf: el.id }), h = Math.hypot(d3[0], d3[1]);
-  ir.f = { ox: P[0], oy: P[1], c: d3[0] / h, s: d3[1] / h }; ir.maskMargin = (u, v) => regionAt(R, u, v); ir.aside = true;
+  ir.f = { ox: P[0], oy: P[1], c: d3[0] / h, s: d3[1] / h }; ir.maskMargin = (u, v) => regionAt(R, u, v);
   return surfMade(ir, null, 'aside', el.id, P, d3, R);
 }
 /* a surface carried on past its rim, for a reference ray that must meet it off the element */
@@ -2084,23 +2108,25 @@ function traceSceneAsPosed() {
       gr = gr || null;                  // inside a graded glass: its part, terms and own index (see grIn)
       // how many times as tall as it is wide the beam is, t on from here (1: round): by its q up it, from the parts it has met
       // (qUpEnd); and that q, from t before here to here, for the shadows it carries
-      let upFor = null, upEv = null, upQ = null;
+      let upFor = null, upEv = null, upQ = null, upTurned = null;
       const upHere = () => {
         if (upFor !== bid || upEv !== evt || !upQ) {
           upFor = bid; upEv = evt;
           const b = beams[bid], q = b && qUpEnd(beams, b), m = q && (evt ? cavEventABCD(evt, nm * 1e-6) : null);
           upQ = !b ? [qr / nCur, qi / nCur] : !q || evt && !m ? NO_FIGS : m ? qThrough(m.y, [q[0] / b.n, q[1] / b.n]) : [q[0] / b.n, q[1] / b.n];
-          upQ.at = qr;
+          upTurned = b ? (qTurnedEnd(beams, b), qTurnedPast(beams, b, evt, nm * 1e-6)) : null;
+          upQ = [upQ[0], upQ[1]]; upQ.at = qr;
         }
         return upQ;
       };
       const tall = t => {
         const q = isQ && !gr && !fan ? upHere() : NO_FIGS;
         if (!(q[1] > 0)) return 1;
+        if (upTurned) { const k = tallOfQ(QFree(upTurned, (qr - q.at + t) / nCur)); return Math.abs(k - 1) < 1e-6 || !(k > 0) ? 1 : k; }
         const z = (qr - q.at + t) / nCur, w2 = ((qr + t) ** 2 + qi * qi) / (nCur * nCur) * (nCur / qi), v2 = ((q[0] + z) ** 2 + q[1] * q[1]) / q[1], k = Math.sqrt(v2 / w2);
         return Math.abs(k - 1) < 1e-6 || !(k > 0) ? 1 : k;
       };
-      const tallQ = L => { const q = isQ && !gr && !fan ? upHere() : NO_FIGS, z = q[1] > 0 ? q[0] + (qr - q.at) / nCur : 0; return q[1] > 0 ? [z - L / nCur, z, q[1]] : null; };
+      const tallQ = L => { const q = isQ && !gr && !fan ? upHere() : NO_FIGS, z = q[1] > 0 ? q[0] + (qr - q.at) / nCur : 0; return q[1] > 0 && !upTurned ? [z - L / nCur, z, q[1]] : null; };
       let nlcPend = null;               // out of the plane: a doubling crystal's reference ray, until it leaves the crystal (see nlcSources)
       facet = facet || null;            // a face of a part of several the branch is to meet next, wherever its own axis crosses it: { s, cut }
       let cutNow = 1;                   // a beam: the share of it the part just met took in by its rim, told on that part's event (ev.cut)
